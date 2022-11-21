@@ -294,6 +294,9 @@ void GradExecutor::MakeNewTopGraph(const InputArgsInfoPtr &input_args_info) {
   if (!input_args_info->use_dynamic_shape_process) {
     (void)top_cell_list_.emplace_back(top_cell_);
   }
+  const auto &cell_id = input_args_info->obj_id.append(std::to_string(grad_order_));
+  is_cell_id_in_dynamic_detect_nodes_map_ =
+    (cell_id_with_dynamic_detect_nodes_.find(cell_id) != cell_id_with_dynamic_detect_nodes_.end());
   MS_LOG(DEBUG) << "New top graph, fg ptr " << fg.get() << " resource ptr " << resource.get();
 }
 
@@ -1487,8 +1490,8 @@ void GradExecutor::SetBpropGraphJitLevel(const py::object &obj) const {
   graph_executor->SetJitConfig(jit_config_dict);
 }
 
-void GradExecutor::SaveDynamicDetectNodeInfoInFirstTime(const std::string &cell_id, const CNodePtr &cnode,
-                                                        bool is_ms_function_node, const std::string &graph_phase) {
+void GradExecutor::SaveDynamicDetectNodeInfoInFirstTime(const CNodePtr &cnode, bool is_ms_function_node,
+                                                        const std::string &graph_phase) {
   MS_EXCEPTION_IF_NULL(cnode);
   auto node_info = std::make_shared<DynamicDetectNodeInfo>();
   if (!is_ms_function_node) {
@@ -1507,6 +1510,7 @@ void GradExecutor::SaveDynamicDetectNodeInfoInFirstTime(const std::string &cell_
     node_info->graph_phase = graph_phase;
   }
 
+  const auto &cell_id = top_cell()->obj_id() + std::to_string(top_cell()->grad_order());
   (void)cell_id_with_dynamic_detect_nodes_[cell_id].emplace_back(node_info);
 }
 
@@ -1529,7 +1533,7 @@ bool IsAbsDifferent(const AbstractBasePtr &old_abs, const AbstractBasePtr &new_a
     return true;
   }
   return false;
-};
+}
 
 bool IsValuePtrEqual(const ValuePtr &v1, const ValuePtr &v2) {
   MS_EXCEPTION_IF_NULL(v1);
@@ -1538,7 +1542,7 @@ bool IsValuePtrEqual(const ValuePtr &v1, const ValuePtr &v2) {
     return v1->cast<tensor::TensorPtr>()->ValueEqual(*(v2->cast<tensor::TensorPtr>()));
   }
   return *v1 == *v2;
-};
+}
 
 bool IsCnodeInputsDynamic(const std::vector<BasePtr> &old_inputs, const std::vector<AnfNodePtr> &new_anf_inputs) {
   if (old_inputs.size() != new_anf_inputs.size() - 1) {
@@ -1620,17 +1624,17 @@ bool IsDynamicDetectNodeInfoChange(const DynamicDetectNodeInfoPtr &old_node_info
 bool GradExecutor::IsGraphDynamic(const CNodePtr &cnode, const size_t &node_idx, bool is_ms_function_node,
                                   const std::string &graph_phase) {
   MS_EXCEPTION_IF_NULL(cnode);
-  const auto &node_iter = cell_id_with_dynamic_detect_nodes_.find(top_cell_->obj_id());
-  bool is_first_run = (node_iter == cell_id_with_dynamic_detect_nodes_.end());
-  MS_LOG(DEBUG) << " node:" << cnode->fullname_with_scope() << " is_first_run:" << is_first_run;
+  MS_LOG(DEBUG) << " node:" << cnode->fullname_with_scope()
+                << " is_first_run:" << is_cell_id_in_dynamic_detect_nodes_map_;
 
-  if (is_first_run) {
-    SaveDynamicDetectNodeInfoInFirstTime(top_cell_->obj_id(), cnode, is_ms_function_node, graph_phase);
+  if (!is_cell_id_in_dynamic_detect_nodes_map_) {
+    SaveDynamicDetectNodeInfoInFirstTime(cnode, is_ms_function_node, graph_phase);
     // The net is regarded as a static net by default in the first time.
     return false;
   }
 
-  const auto &dynamic_nodes = node_iter->second;
+  const auto &cell_id = top_cell()->obj_id() + std::to_string(top_cell()->grad_order());
+  const auto &dynamic_nodes = cell_id_with_dynamic_detect_nodes_[cell_id];
   if (node_idx >= dynamic_nodes.size()) {
     MS_LOG(DEBUG) << "old dynamic_nodes size:" << dynamic_nodes.size() << " cur node_idx is:" << node_idx
                   << ", graph is dynamic.";

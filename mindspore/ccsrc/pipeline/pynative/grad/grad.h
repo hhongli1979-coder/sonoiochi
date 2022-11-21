@@ -174,7 +174,7 @@ class GradExecutor {
   void RecordGradNodeToGraphInfoMap(const FuncGraphPtr &fg, const CNodePtr &cnode, const std::string &obj_id,
                                     const ValuePtrList &input_args) const;
 
-  void SaveDynamicDetectNodeInfoInFirstTime(const std::string &cell_id, const CNodePtr &cnode, bool is_ms_function_node,
+  void SaveDynamicDetectNodeInfoInFirstTime(const CNodePtr &cnode, bool is_ms_function_node,
                                             const std::string &graph_phase);
 
   bool IsGraphDynamic(const CNodePtr &cnode, const size_t &node_idx, bool is_ms_function_node,
@@ -184,6 +184,7 @@ class GradExecutor {
   bool need_renormalize_{false};
   bool eliminate_forward_{true};
   bool use_dynamic_shape_process_{false};
+  bool is_cell_id_in_dynamic_detect_nodes_map_{false};
   int custom_bprop_cell_count_{0};
   size_t cell_order_{0};
   // If grad_order=1, indicate first derivative; grad_order=2, indicate second derivative; ...
