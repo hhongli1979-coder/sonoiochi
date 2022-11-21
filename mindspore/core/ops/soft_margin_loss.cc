@@ -33,10 +33,14 @@ abstract::ShapePtr SoftMarginLossInferShape(const PrimitivePtr &primitive,
                                            kSoftMarginLossInputSize, op_name);
   auto predict = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape())[kShape];
   auto label = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[1]->BuildShape())[kShape];
-  CheckAndConvertUtils::Check("logits shape", predict, kEqual, label, op_name, ValueError);
-  auto out_shape = predict;
   int64_t reduction;
   CheckAndConvertUtils::GetReductionEnumValue(primitive->GetAttr(kReduction), &reduction);
+  if ((IsDynamicRank(predict) || IsDynamicRank(label)) && reduction == NONE) {
+    abstract::ShapePtr out_shape = std::make_shared<abstract::Shape>(std::vector<int64_t>{-2});
+    return out_shape;
+  }
+  CheckAndConvertUtils::Check("logits shape", predict, kEqual, label, op_name, ValueError);
+  auto out_shape = predict;
   if (reduction == REDUCTION_SUM || reduction == MEAN) {
     out_shape.resize(0);
   }
