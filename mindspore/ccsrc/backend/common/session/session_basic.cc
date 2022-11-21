@@ -445,8 +445,7 @@ void SessionBasic::GetSingleOpGraphInfo(const CNodePtr &kernel, const InputTenso
   auto prim = common::AnfAlgo::GetCNodePrimitive(kernel);
   MS_EXCEPTION_IF_NULL(prim);
   buf << GetOpRunDeviceTarget(prim) << "_";
-  buf << prim->id() << "_";
-  bool has_const_input = false;
+  buf << prim->name() << "_";
   for (size_t i = 0; i < input_tensors.size(); ++i) {
     auto &tensor = input_tensors[i];
     MS_EXCEPTION_IF_NULL(tensor);
@@ -472,7 +471,6 @@ void SessionBasic::GetSingleOpGraphInfo(const CNodePtr &kernel, const InputTenso
     }
     // For constant input
     if (input_tensors_mask[i] == kValueNodeTensorMask) {
-      has_const_input = true;
       buf << common::AnfAlgo::GetTensorValueString(tensor);
     }
     buf << "_";
@@ -483,20 +481,6 @@ void SessionBasic::GetSingleOpGraphInfo(const CNodePtr &kernel, const InputTenso
   (void)std::for_each(attr_map.begin(), attr_map.end(),
                       [&buf](const auto &element) { buf << element.second->ToString(); });
 
-  // Generally, different inputs can have different output; but different constant inputs may lead to different output
-  if (has_const_input) {
-    buf << "_";
-    const AbstractBasePtr &abstract = kernel->abstract();
-    MS_EXCEPTION_IF_NULL(abstract);
-    auto build_shape = abstract->BuildShape();
-    MS_EXCEPTION_IF_NULL(build_shape);
-    auto build_type = abstract->BuildType();
-    MS_EXCEPTION_IF_NULL(build_type);
-    // Get output shape
-    buf << build_shape->ToString();
-    // Get output dtype
-    buf << build_type->type_id();
-  }
   *graph_info = buf.str();
 }
 
@@ -1281,6 +1265,11 @@ std::shared_ptr<KernelGraph> SessionBasic::ConstructSingleOpGraph(const BackendO
   // set execution order
   auto cnode = graph->NewCNode(inputs);
   MS_EXCEPTION_IF_NULL(cnode);
+  auto is_dynamic_kernel = common::AnfAlgo::HasNodeAttr(kAttrMutableKernel, cnode) &&
+                           common::AnfAlgo::GetNodeAttr<bool>(cnode, kAttrMutableKernel);
+  if (is_dynamic_kernel) {
+    graph->set_flag(kAttrMutableKernel, true);
+  }
   // set abstract,which include inferred shapes and types
   cnode->set_abstract(op_run_info->base_op_run_info.abstract);
   common::AnfAlgo::SetNodeAttr(kAttrOutputIsDynamicShape, MakeValue(op_run_info->base_op_run_info.has_dynamic_output),
@@ -1293,7 +1282,7 @@ std::shared_ptr<KernelGraph> SessionBasic::ConstructSingleOpGraph(const BackendO
   // set execution order
   std::vector<CNodePtr> exe_order = {cnode};
   graph->set_execution_order(exe_order);
-  if (is_ascend) {
+  if (is_ascend && !is_dynamic_kernel) {
     graph->set_output(cnode);
   } else {
     CreateOutputNode(cnode, graph);
