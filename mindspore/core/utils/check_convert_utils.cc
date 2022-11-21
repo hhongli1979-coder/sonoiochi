@@ -282,6 +282,33 @@ bool CheckAndConvertUtils::ConvertAttrValueToString(const std::string &op_type, 
   return true;
 }
 
+std::vector<int64_t> CheckAndConvertUtils::CheckAttrSize(const PrimitivePtr &primitive, const std::string &attr_name,
+                                                         const size_t attr_size) {
+  MS_EXCEPTION_IF_NULL(primitive);
+  // size of send/recv_rank_ids equal to size of send/recv_shapes
+  std::vector<int64_t> attr_value;
+  try {
+    auto attr = primitive->GetAttr(attr_name);
+    if (attr->cast<ValueListPtr>() == nullptr) {
+      MS_EXCEPTION(TypeError) << "For '" << primitive->name() << "', attr '" << attr_name
+                              << "' must be a list and is necessary, but missing it.";
+    }
+    attr_value = GetValue<std::vector<int64_t>>(attr);
+  } catch (const std::exception &) {
+    MS_EXCEPTION(TypeError) << "For '" << primitive->name() << "', attr '" << attr_name
+                            << "' must be a list[int, int, ...].";
+  }
+
+  if (attr_value.size() != attr_size) {
+    MS_EXCEPTION(ValueError) << "For '" << primitive->name() << "', attr '" << attr_name
+                             << "' size must be equal to attr_value size"
+                             << ", but got attr " << attr_name << " size: " << attr_size
+                             << ", attr_value size: " << attr_value.size() << ".";
+  }
+
+  return attr_value;
+}
+
 void CheckAndConvertUtils::GetFormatStringVal(const PrimitivePtr &prim, std::string *format) {
   if (prim == nullptr || format == nullptr) {
     MS_LOG(DEBUG) << "Prim or format is nullptr.";

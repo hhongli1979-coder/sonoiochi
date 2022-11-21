@@ -73,6 +73,14 @@ bool HcomAllToAllKernel::Init(const AnfNodePtr &anf_node) {
     mutable_workspace_size_list_ = {
       LongToSize(hccl::HcclAdapter::GetInstance().CalcWorkspaceSize(anf_node, data_type_))};
   }
+
+  if (common::AnfAlgo::HasNodeAttr("unify_ir", cnode, )) {
+    params_.sendcounts = common::AnfAlgo::GetNodeAttr<std::vector<int64_t>>(cnode, kAttrSendCounts);
+    params_.recvcounts = common::AnfAlgo::GetNodeAttr<std::vector<int64_t>>(cnode, kAttrRecvCounts);
+    params_.sdispls = common::AnfAlgo::GetNodeAttr<std::vector<int64_t>>(cnode, kAttrSdispls);
+    params_.rdispls = common::AnfAlgo::GetNodeAttr<std::vector<int64_t>>(cnode, kAttrRdispls);
+    return true;
+  }
   uint32_t rank_size = 0;
   if (!CommManager::GetInstance().GetRankSize(group_, &rank_size)) {
     MS_LOG(EXCEPTION) << "Get hccl rank size for group " << group_ << " failed.";

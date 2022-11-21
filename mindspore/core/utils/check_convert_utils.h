@@ -327,6 +327,8 @@ class MS_CORE_API CheckAndConvertUtils {
                              const int64_t match_value, const std::string &prim_name);
   static bool HasDynamicShapeInput(const AbstractBasePtrList &abs_list);
   static void GetFormatStringVal(const PrimitivePtr &prim, std::string *format);
+  static std::vector<int64_t> CheckAttrSize(const PrimitivePtr &primitive, const std::string &attr_name,
+                                            const size_t attr_size);
 
  private:
   static TypePtr _CheckTypeSame(const std::map<std::string, TypePtr> &args, const std::string &prim_name,
