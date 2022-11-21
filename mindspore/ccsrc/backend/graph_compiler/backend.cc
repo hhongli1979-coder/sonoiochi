@@ -712,6 +712,7 @@ void MindRTBackend::RunGraphBySingleOp(const GraphCompilerInfo &graph_compiler_i
                                                         &graph_output_info);
         bool use_dynamic_shape_process = op_run_info->base_op_run_info.use_dynamic_shape_process;
         if (use_dynamic_shape_process) {
+          op_run_info->op_prim->AddAttr(kAttrIsAclKernel, MakeValue(true));
           RunOpDynamic(op_run_info, &op_outputs);
         } else {
           RunOp(op_run_info, &op_outputs);
@@ -748,7 +749,11 @@ void MindRTBackend::RunGraphByCondition(const ActorInfo &actor_info, const Graph
       (enable_backend_dynamic_detect_ && root_graph_->has_flag(kFlagIsPynativeBpropGraph) && is_dynamic)) {
     RunGraphBySingleOp(graph_compiler_info, args, outputs);
   } else {
-    RunGraphByActors(actor_info, graph_compiler_info, args, outputs);
+    if (root_graph_->has_flag(kFlagIsPynativeBpropGraph)) {
+      RunGraphBySingleOp(graph_compiler_info, args, outputs);
+    } else {
+      RunGraphByActors(actor_info, graph_compiler_info, args, outputs);
+    }
   }
 
   if (enable_backend_dynamic_detect_ && root_graph_->has_flag(kFlagIsPynativeBpropGraph)) {
