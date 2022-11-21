@@ -31,6 +31,7 @@ namespace {
 constexpr size_t kMinIndiceRank = 2;
 template <typename T>
 inline T RealDiv(const T &a, const T &b) {
+  printf("-----------------RealDiv-----------------");
   // constexpr T zero = T(0);
   T zero = static_cast<T>(0);
   if (b == zero) {
@@ -50,6 +51,7 @@ inline T RealDiv(const T &a, const T &b) {
 bool ScatterNdArithmeticCpuKernelMod::Init(const BaseOperatorPtr &base_operator,
                                            const std::vector<KernelTensorPtr> &inputs,
                                            const std::vector<KernelTensorPtr> &outputs) {
+  printf("-----------------Init-----------------\n");
   kernel_name_ = base_operator->name();
   return MatchKernelFunc(base_operator, inputs, outputs);
 }
@@ -58,6 +60,7 @@ int ScatterNdArithmeticCpuKernelMod::Resize(const BaseOperatorPtr &base_operator
                                             const std::vector<KernelTensorPtr> &inputs,
                                             const std::vector<KernelTensorPtr> &outputs,
                                             const std::map<uint32_t, tensor::TensorPtr> &) {
+  printf("-----------------Resize-----------------\n");
   if (int ret = KernelMod::Resize(base_operator, inputs, outputs); ret != KRET_OK) {
     return ret;
   }
@@ -103,6 +106,7 @@ int ScatterNdArithmeticCpuKernelMod::Resize(const BaseOperatorPtr &base_operator
 
 template <typename T>
 std::pair<bool, ScatterNdArithmeticCpuKernelMod::ComputeFunc<T>> ScatterNdArithmeticCpuKernelMod::InitComputeFunc() {
+  printf("-----------------InitComputeFunc-----------------");
   std::pair<bool, ComputeFunc<T>> init_result;
   ComputeFunc<T> compute_func;
   static const mindspore::HashMap<std::string, std::function<T(const T &a, const T &b)>> scatter_nd_arithmetic_func_map{
@@ -137,6 +141,7 @@ template <typename T, typename S>
 bool ScatterNdArithmeticCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr> &inputs,
                                                    const std::vector<kernel::AddressPtr> &,
                                                    const std::vector<kernel::AddressPtr> &) {
+  printf("-----------------LaunchKernel-----------------");
   auto init_compute_func_result = InitComputeFunc<T>();
   if (!init_compute_func_result.first) {
     return false;

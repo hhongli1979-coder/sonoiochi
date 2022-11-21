@@ -68,6 +68,7 @@ class ScatterNdArithmeticCpuKernelMod : public NativeCpuKernelMod,
   size_t inner_size_{1};
   std::vector<size_t> batch_strides_;
   std::vector<size_t> input_shape_;
+  TypeId dtype_{kTypeUnknown};
 };
 }  // namespace kernel
 }  // namespace mindspore
