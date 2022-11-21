@@ -4592,6 +4592,53 @@ def min(x, axis=0, keep_dims=False):
     return argmin_with_value_(x)
 
 
+def aminmax(x, axis=0, keep_dims=False):
+    """
+    Calculates the minimum value and maximum values.
+
+    Calculates the minimum value and maximum values along with the given axis for the input tensor.
+    It returns the minimum values and maximum values.
+
+    Note:
+    .. warning::
+        - The value range of "axis" is [-dims, dims - 1]. "dims" is the dimension length of "x".
+
+    Args:
+        x (Tensor): The input tensor, can be any dimension. Set the shape of input tensor as
+          :math:`(x_1, x_2, ..., x_N)` . Complex tensor is not supported.
+        axis (int): The dimension to reduce. Default: 0.
+        keep_dims (bool): Whether to reduce dimension, if true the output will keep the same dimension as the input,
+                          the output will reduce dimension if false. Default: False.
+
+    Returns:
+        tuple (Tensor), tuple of 2 tensors, containing the minimum value and maximum value of the input tensor.
+
+        - If `keep_dims` is true, the shape of output tensors is
+          :math:`(x_1, x_2, ..., x_{axis-1}, 1, x_{axis+1}, ..., x_N)`.
+          Otherwise, the shape is
+          :math:`(x_1, x_2, ..., x_{axis-1}, x_{axis+1}, ..., x_N)`.
+
+    Raises:
+        TypeError: If data type `x` is not uint16, uint32, int16, int32, float16, float32.
+        TypeError: If `keep_dims` is not a bool.
+        TypeError: If `axis` is not an int.
+
+    Supported Platforms:
+        ``Ascend``  ``CPU``
+
+    Examples:
+        >>> x = Tensor(np.array([0.0, 0.4, 0.6, 0.7, 0.1]), mindspore.float32)
+        >>> output0, output1 = ops.aminmax(x)
+        >>> print(output0, output1)
+        0.0 0.7
+    """
+    argmin_with_value_op = P.ArgMinWithValue(axis, keep_dims)
+    argmax_with_value_op = P.ArgMaxWithValue(axis, keep_dims)
+    _, output0 = argmin_with_value_op(x)
+    _, output1 = argmax_with_value_op(x)
+    return output0, output1
+
+
 def narrow(inputs, axis, start, length):
     """
     Returns a narrowed tensor from input tensor, and

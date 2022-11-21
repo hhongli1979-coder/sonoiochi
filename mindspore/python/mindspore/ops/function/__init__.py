@@ -116,6 +116,7 @@ from .array_func import (
     max,
     argmax,
     min,
+    aminmax,
     population_count,
     top_k,
     expand,
