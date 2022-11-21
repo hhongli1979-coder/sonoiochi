@@ -426,7 +426,7 @@ class Print(Primitive):
     """
     Outputs the inputs to stdout.
 
-    Refer to :func:`mindspore.ops.print` for more detail.
+    Refer to :func:`mindspore.ops.print` for more details.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``

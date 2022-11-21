@@ -135,7 +135,7 @@ class StandardNormal(Primitive):
     r"""
     Generates random numbers according to the standard Normal (or Gaussian) random number distribution.
 
-    Refer to :func:`mindspore.ops.standard_normal` for more detail.
+    Refer to :func:`mindspore.ops.standard_normal` for more details.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -800,7 +800,7 @@ class UniformCandidateSampler(PrimitiveWithInfer):
 
     This function samples a set of classes(sampled_candidates) from [0, range_max-1] based on uniform distribution.
 
-    Refer to :func:`mindspore.ops.uniform_candidate_sampler` for more detail.
+    Refer to :func:`mindspore.ops.uniform_candidate_sampler` for more details.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``

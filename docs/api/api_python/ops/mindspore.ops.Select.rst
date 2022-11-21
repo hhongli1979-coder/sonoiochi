@@ -1,5 +1,5 @@
 mindspore.ops.Select
-=========================
+=====================
 
 .. py:class:: mindspore.ops.Select
 
