@@ -94,7 +94,6 @@ py::object PyNativeExecutor::RealRunOp(const py::args &args) const {
     MsProfile::StatTime("pynative.RealRunOp", GetTime() - start);
     return PyNativeAlgo::DataConvert::ValueToPyObj(op_run_info->out_value);
   }
-  
 }
 
 py::object PyNativeExecutor::CallConstantFolding(const py::args &args) const {
@@ -235,6 +234,10 @@ void PyNativeExecutor::SetMsFunctionCompileStatus(bool is_compiling) const {
   forward_executor()->set_is_ms_function_compiling(is_compiling);
 }
 
+void PyNativeExecutor::SetDynamicInput(const py::object &cell, const py::args &args) const {
+  grad_executor()->set_use_dynamic_shape_process(true);
+}
+
 void RegPyNativeExecutor(const py::module *m) {
   (void)py::class_<PyNativeExecutor, std::shared_ptr<PyNativeExecutor>>(*m, "PyNativeExecutor_")
     .def_static("get_instance", &PyNativeExecutor::GetInstance, "PyNativeExecutor get_instance.")
@@ -253,6 +256,7 @@ void RegPyNativeExecutor(const py::module *m) {
     .def("set_hook_changed", &PyNativeExecutor::SetHookChanged, "set pynative hook changed")
     .def("set_grad_flag", &PyNativeExecutor::set_grad_flag, py::arg("flag") = py::bool_(false),
          "Executor set grad flag.")
+    .def("set_dynamic_input", &PyNativeExecutor::SetDynamicInput, "set dynamic input")
     .def("set_py_exe_path", &PyNativeExecutor::set_py_exe_path, py::arg("py_exe_path") = py::str(""),
          "set python executable path.")
     .def("set_kernel_build_server_dir", &PyNativeExecutor::set_kernel_build_server_dir,

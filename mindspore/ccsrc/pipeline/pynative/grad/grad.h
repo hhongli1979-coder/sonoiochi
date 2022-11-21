@@ -63,6 +63,10 @@ class GradExecutor {
     MS_EXCEPTION_IF_NULL(ms_function_);
     return ms_function_;
   }
+  inline void set_use_dynamic_shape_process(bool use_dynamic_shape_process) {
+    use_dynamic_shape_process_ = use_dynamic_shape_process;
+  }
+
   inline bool need_renormalize() const { return need_renormalize_; }
   inline void set_top_cell(TopCellInfoPtr top_cell) { top_cell_ = std::move(top_cell); }
   inline bool grad_flag() const { return grad_flag_; }
@@ -93,6 +97,7 @@ class GradExecutor {
                       const std::string &graph_phase) const;
   void CheckGraphDynamic(const CNodePtr &cnode, const size_t &node_idx, bool is_ms_function_node = false,
                          const std::string &graph_phase = "");
+
  private:
   ForwardExecutorPtr forward() const;
   inline FuncGraphPtr curr_g() const { return top_cell()->fg(); }
