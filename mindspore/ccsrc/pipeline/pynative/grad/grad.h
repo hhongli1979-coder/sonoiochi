@@ -25,7 +25,9 @@
 #include "pipeline/pynative/base.h"
 #include "pipeline/pynative/grad/top_cell.h"
 #include "pipeline/pynative/grad/ms_function_grad.h"
-
+#include "runtime/pynative/async/async_queue.h"
+#include "pipeline/pynative/grad/bprop_task.h"
+#include "pipeline/jit/resource.h"
 namespace mindspore {
 namespace pynative {
 namespace py = pybind11;
@@ -38,7 +40,10 @@ class GradExecutor {
   GradExecutor() = default;
   ~GradExecutor() = default;
   explicit GradExecutor(const ForwardExecutorPtr &forward_executor = nullptr)
-      : forward_executor_(ForwardExecutorWeakPtr(forward_executor)), ms_function_(std::make_shared<MsFunction>()) {}
+      : forward_executor_(ForwardExecutorWeakPtr(forward_executor)),
+        ms_function_(std::make_shared<MsFunction>()),
+        async_executor_(std::make_unique<AsyncQueue>()),
+        enable_async_(std::getenv("ENABLE_ASYNC")) {}
 
   std::function<void(const py::object &, const py::args &)> InitGraph = [this](auto &&PH1, auto &&PH2) {
     NewGraphInner(std::forward<decltype(PH1)>(PH1), std::forward<decltype(PH2)>(PH2));
@@ -70,6 +75,7 @@ class GradExecutor {
   // Construct grad graph for ms_function
   inline bool eliminate_forward() const { return eliminate_forward_; }
   inline void set_eliminate_forward(bool eliminate_forward) { eliminate_forward_ = eliminate_forward; }
+  inline size_t custom_bprop_cell_count() const { return custom_bprop_cell_count_; }
   void SetHookChanged(const py::object &cell) const;
   void GradNetInner(const prim::GradOperationPtr &grad, const py::object &obj, const py::object &weights,
                     const py::object &grad_position, const py::args &args);
@@ -77,8 +83,10 @@ class GradExecutor {
   CNodePtr ConstructForwardGraph(const FrontendOpRunInfoPtr &op_run_info) const;
   py::object CheckAlreadyRun(const prim::GradOperationPtr &grad, const py::object &obj, const py::args &args);
   void ProcessOpGradInfo(const FrontendOpRunInfoPtr &op_run_info) const;
+  void AsyncProcessOpGradInfo(const FrontendOpRunInfoPtr &op_run_info) const;
   void EndGraphInner(const py::object &obj, const py::object &out, const py::args &args);
   void EndGraphImpl(const InputArgsInfoPtr &input_args_info);
+  void AsyncEndGraphImpl(const InputArgsInfoPtr input_args_info);
   AnfNodePtr GetInput(const ValuePtr &v) const;
   AnfNodePtr GetParamInput(const ValuePtr &v, const std::string &id) const;
   void ClearRes();
@@ -109,7 +117,7 @@ class GradExecutor {
     }
   }
   inline bool is_high_order_top_cell() const {
-    return !input_args_info_stack_.empty() && top_cell()->grad_order() != grad_order_ && IsNestedGrad();
+    return !input_args_info_stack_.empty() && IsNestedGrad() && top_cell()->grad_order() != grad_order_;
   }
   void SwitchTopCell();
   void DoParameterReplace(const FuncGraphPtr &first_grad_fg, const std::vector<ValuePtr> &forward_args,
@@ -126,6 +134,7 @@ class GradExecutor {
   bool IsBpropGraph(const std::string &cell_id) const;
   void NewGraphInner(const py::object &obj, const py::args &args);
   void NewGraphImpl(const InputArgsInfoPtr &input_args_info);
+  void AsyncNewGraphImpl(const InputArgsInfoPtr &input_args_info);
   void SetForwardLastNodeInfo(const ValuePtr &v, const std::string &obj_id) const;
   void GetCustomBpropPrim(const py::object &obj, const py::args &args, const py::object &out,
                           const InputArgsInfoPtr &input_args_info);
@@ -144,8 +153,6 @@ class GradExecutor {
   AnfNodePtr GetObjNode(const ValuePtr &v, const std::string &obj_id) const;
   AnfNodePtr CreateMakeTupleGradNode(const ValuePtr &v, const std::string &obj_id) const;
   AnfNodePtr CreateTupleGetItemNode(const std::string &obj_id) const;
-  void RecordGradNodeToGraphInfoMap(const FuncGraphPtr &fg, const CNodePtr &cnode, const std::string &obj_id,
-                                    const ValuePtrList &input_args) const;
 
   bool grad_flag_{false};
   bool grad_is_running_{false};
@@ -167,6 +174,9 @@ class GradExecutor {
   std::stack<TopCellInfoPtr> high_order_stack_;
   ForwardExecutorWeakPtr forward_executor_;
   MsFunctionPtr ms_function_;
+  std::unique_ptr<AsyncQueue> async_executor_;
+  std::map<std::string, compile::BackendPtr> backends_;
+  bool enable_async_ = false;
 };
 }  // namespace pynative
 }  // namespace mindspore
