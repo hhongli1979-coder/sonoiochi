@@ -32,6 +32,9 @@ class RpcKernelMod : public NativeCpuKernelMod {
   void SetRemoteInput(MessageBase *const msg) { remote_input_ = msg; }
   MessageBase *GetRemoteInput() { return remote_input_; }
 
+  // Whether this RpcActor processes dynamic shape data.
+  bool is_dynamic_shape() const { return is_dynamic_shape_; }
+
  protected:
   MessageBase *remote_input_;
 

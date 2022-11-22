@@ -29,7 +29,9 @@ bool RpcSendKernelMod::Init(const BaseOperatorPtr &base_operator, const std::vec
   // The workspace's memory size changes if is_dynamic_shape_.
   is_dynamic_shape_ = std::any_of(inputs.begin(), inputs.end(),
                                   [](const auto &kernel_tensor) { return kernel_tensor->IsDynamicShape(); });
-  AssignWorkspaceSize(inputs);
+  if (is_dynamic_shape_) {
+    AssignWorkspaceSize(inputs);
+  }
   return true;
 }
 
@@ -38,7 +40,9 @@ int RpcSendKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::ve
                              const std::map<uint32_t, tensor::TensorPtr> &) {
   auto ret = KernelMod::Resize(base_operator, inputs, outputs);
   // After Resize, we still need to process the workspace size list so that it won't be empty.
-  AssignWorkspaceSize(inputs);
+  if (is_dynamic_shape_) {
+    AssignWorkspaceSize(inputs);
+  }
   return ret;
 }
 

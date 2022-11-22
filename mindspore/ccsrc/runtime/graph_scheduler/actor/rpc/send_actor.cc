@@ -63,6 +63,13 @@ bool SendActor::ConnectServer() {
   return true;
 }
 
+void SendActor::UpdateStatus() {
+  MS_EXCEPTION_IF_NULL(client_);
+  if (!client_->Flush(server_url_)) {
+    MS_LOG(EXCEPTION) << "Failed to flush client for server " << server_url_;
+  }
+}
+
 bool SendActor::LaunchKernel(OpContext<DeviceTensor> *const context) {
   MS_ERROR_IF_NULL_W_RET_VAL(context, false);
   // Set context for later usage in FreeMessage.
@@ -104,19 +111,19 @@ std::unique_ptr<MessageBase> SendActor::BuildRpcMessage(const kernel::AddressPtr
   MS_ERROR_IF_NULL_W_RET_VAL(message, nullptr);
   message->to = AID("", server_url);
 
-  // To reach optimal performance, we use workspace memory as the data sent to the remote. So the size must be
-  // strictly checked to avoid illegal memory access.
-  auto send_workspace = launch_info_.workspaces_;
-  if (send_workspace.empty()) {
-    MS_LOG(EXCEPTION) << "RpcSendKernel's workspace should not be empty.";
-  }
-  // Only use one piece of workspace memory to avoid extra memory copying and serialize inputs data to one message.
-  auto workspace_addr = send_workspace[kIndex0];
   if (is_dynamic_shape_) {
+    // To reach optimal performance, we use workspace memory as the data sent to the remote. So the size must be
+    // strictly checked to avoid illegal memory access.
+    auto send_workspace = launch_info_.workspaces_;
+    if (send_workspace.empty()) {
+      MS_LOG(EXCEPTION) << "RpcSendKernel's workspace should not be empty.";
+    }
+    // Only use one piece of workspace memory to avoid extra memory copying and serialize inputs data to one message.
+    auto workspace_addr = send_workspace[kIndex0];
     MS_LOG(INFO) << "This send actor builds message with dynamic shape.";
     SerializeDynamicShapeMessage(message.get(), data_list, workspace_addr);
   } else {
-    SerializeCommonMessage(message.get(), data_list, workspace_addr);
+    SerializeCommonMessage(message.get(), data_list);
   }
 
   size_t data_size = common::GetEnv("use_void").empty() ? message->body.size() : message->size;
@@ -133,13 +140,26 @@ bool SendActor::FreeMessage(void *data) {
 
 std::vector<DeviceTensor *> SendActor::FindDeviceTensorNeedsFree(const void *data) const {
   std::vector<DeviceTensor *> free_list;
-  // The sent data uses the memory of workspace. So query the DeviceTensor from workspace_device_tensors_.
-  for (const auto &device_tensor : workspace_device_tensors_) {
-    MS_ERROR_IF_NULL_W_RET_VAL(device_tensor, {});
-    if (data == device_tensor->GetMutablePtr()) {
-      free_list.push_back(device_tensor);
+  if (is_dynamic_shape_) {
+    // The sent data uses the memory of workspace. So query the DeviceTensor from workspace_device_tensors_.
+    for (const auto &device_tensor : workspace_device_tensors_) {
+      MS_ERROR_IF_NULL_W_RET_VAL(device_tensor, {});
+      if (data == device_tensor->GetMutablePtr()) {
+        free_list.push_back(device_tensor);
+      }
+    }
+  } else {
+    // The sent data is allocated as inputs, so return input addr.
+    if (data == input_device_tensors_[0]->GetMutablePtr()) {
+      for (const auto device_tensor : input_device_tensors_) {
+        MS_ERROR_IF_NULL_W_RET_VAL(device_tensor, {});
+        free_list.push_back(device_tensor);
+      }
+    } else {
+      MS_LOG(EXCEPTION) << "The sent data is not the inputs.";
     }
   }
+
   return free_list;
 }
 
@@ -240,11 +260,8 @@ void SendActor::SerializeDynamicShapeMessage(MessageBase *message, const kernel:
   }
 }
 
-void SendActor::SerializeCommonMessage(MessageBase *message, const kernel::AddressPtrList &data_list,
-                                       const kernel::AddressPtr &workspace_addr) const {
+void SendActor::SerializeCommonMessage(MessageBase *message, const kernel::AddressPtrList &data_list) const {
   MS_EXCEPTION_IF_NULL(message);
-  MS_EXCEPTION_IF_NULL(workspace_addr);
-  MS_EXCEPTION_IF_NULL(workspace_addr->addr);
   size_t total_size = 0;
   total_size =
     std::accumulate(data_list.begin(), data_list.end(), total_size,
@@ -252,25 +269,13 @@ void SendActor::SerializeCommonMessage(MessageBase *message, const kernel::Addre
 
   if (common::GetEnv("use_void").empty()) {
     message->body.reserve(total_size);
-    for (const auto &data : data_list) {
-      (void)message->body.append(static_cast<RpcDataPtr>(data->addr), data->size);
-    }
+    (void)message->body.append(static_cast<RpcDataPtr>(data_list[kIndex0]->addr), total_size);
   } else {
-    if (workspace_addr->size != total_size) {
-      MS_LOG(EXCEPTION) << "Workspace size should be the same as inputs size. But got " << workspace_addr->size
-                        << " and " << total_size;
-    }
-
-    RpcDataPtr rpc_data = static_cast<RpcDataPtr>(workspace_addr->addr);
+    // The input data is continueous.
+    RpcDataPtr rpc_data = static_cast<RpcDataPtr>(data_list[kIndex0]->addr);
     MS_EXCEPTION_IF_NULL(rpc_data);
-    for (size_t i = 0; i < data_list.size(); i++) {
-      MS_EXCEPTION_IF_NULL(data_list[i]);
-      if (!CopyRpcDataWithOffset(&rpc_data, data_list[i]->addr, data_list[i]->size)) {
-        MS_LOG(EXCEPTION) << "Failed to copy data for rpc send input " << i;
-      }
-    }
-    message->data = workspace_addr->addr;
-    message->size = workspace_addr->size;
+    message->data = rpc_data;
+    message->size = total_size;
   }
 }
 

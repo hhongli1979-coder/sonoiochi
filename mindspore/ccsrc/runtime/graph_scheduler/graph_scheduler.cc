@@ -2149,6 +2149,10 @@ void GraphScheduler::LinkControlArrowByCommunicationNode(const std::vector<CNode
     auto to_actor = FetchActor(communication_nodes[i]->fullname_with_scope());
     MS_EXCEPTION_IF_NULL(from_actor);
     MS_EXCEPTION_IF_NULL(to_actor);
+    // RpcSend and RpcRecv's execution order is not reliable.
+    if (IsRpcActor(communication_nodes[i - 1]) || IsRpcActor(communication_nodes[i])) {
+      continue;
+    }
     SchedulerHelper::AddControlArrow(from_actor, to_actor);
   }
 

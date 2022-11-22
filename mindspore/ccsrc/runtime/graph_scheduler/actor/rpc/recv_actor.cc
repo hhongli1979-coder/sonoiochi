@@ -164,10 +164,6 @@ void RecvActor::EraseInput(const OpContext<DeviceTensor> *context) {
   if (input_op_inter_process_.count(context->sequential_num_) != 0) {
     (void)input_op_inter_process_.erase(context->sequential_num_);
   }
-  // Release data allocated by AllocateMessage.
-  if (recv_data_ != nullptr) {
-    device_contexts_[0]->device_res_manager_->FreeMemory(recv_data_.get());
-  }
 }
 
 void RecvActor::Run(OpContext<DeviceTensor> *const context) {
@@ -195,22 +191,32 @@ void *RecvActor::AllocateMessage(size_t size) {
 }
 
 void *RecvActor::AllocateMemByDeviceRes(size_t size) {
-  // Only need to create recv_data_ once.
-  // The real data is allocated and freed multiple times as recv_data_->ptr_.
-  if (recv_data_ == nullptr) {
-    recv_data_ = std::make_shared<CPUDeviceAddress>(nullptr, size);
-    MS_ERROR_IF_NULL_W_RET_VAL(recv_data_, nullptr);
-  } else {
-    recv_data_->SetSize(size);
-  }
+  if (is_dynamic_shape_) {
+    // Only need to create recv_data_ once.
+    // The real data is allocated and freed multiple times as recv_data_->ptr_.
+    if (recv_data_ == nullptr) {
+      recv_data_ = std::make_shared<CPUDeviceAddress>(nullptr, size);
+      MS_ERROR_IF_NULL_W_RET_VAL(recv_data_, nullptr);
+    } else {
+      recv_data_->SetSize(size);
+    }
 
-  MS_ERROR_IF_NULL_W_RET_VAL(device_contexts_[kIndex0], nullptr);
-  MS_ERROR_IF_NULL_W_RET_VAL(device_contexts_[kIndex0]->device_res_manager_, nullptr);
-  if (!device_contexts_[kIndex0]->device_res_manager_->AllocateMemory(recv_data_.get())) {
-    MS_LOG(ERROR) << "Failed to allocate memory size " << size;
-    return nullptr;
+    MS_ERROR_IF_NULL_W_RET_VAL(device_contexts_[kIndex0], nullptr);
+    MS_ERROR_IF_NULL_W_RET_VAL(device_contexts_[kIndex0]->device_res_manager_, nullptr);
+    if (!device_contexts_[kIndex0]->device_res_manager_->AllocateMemory(recv_data_.get())) {
+      MS_LOG(ERROR) << "Failed to allocate memory size " << size;
+      return nullptr;
+    }
+    return recv_data_->GetMutablePtr();
+  } else {
+    MS_ERROR_IF_NULL_W_RET_VAL(op_context_, nullptr);
+    // Wait for data and control edges before return input addr to the rpc module.
+    while (!AbstractActor::CheckRunningCondition(op_context_)) {
+    }
+    FetchInputDeviceTensor(op_context_);
+    // The input memory is already allocated.
+    return input_device_tensors_[kIndex0]->GetMutablePtr();
   }
-  return recv_data_->GetMutablePtr();
 }
 
 void RecvActor::AddArgSpecForInput(AbstractBasePtrList *args_spec_list, const ShapeVector &shapes, TypeId data_type,

@@ -238,12 +238,17 @@ void RpcNodeScheduler::UpdateRpcActorRefCounts(RpcActorSetPtr rpc_actor_set) con
     MS_EXCEPTION_IF_NULL(send_actor);
     auto kernel_mod = AnfAlgo::GetKernelMod(send_actor->kernel_);
     MS_EXCEPTION_IF_NULL(kernel_mod);
+    // Update RpcSend's workspace ref count.
     size_t workspace_num = kernel_mod->GetWorkspaceSizeList().size();
-    if (workspace_num == 0) {
-      MS_LOG(EXCEPTION) << "Rpc send kernel must have workspace assigned.";
-    }
     for (size_t i = 0; i < workspace_num; ++i) {
       auto device_tensor = AnfAlgo::GetMutableWorkspaceAddr(send_actor->kernel_, i);
+      MS_EXCEPTION_IF_NULL(device_tensor);
+      UpdateRefCount(device_tensor.get());
+    }
+    // Update RpcSend's inputs ref count.
+    size_t input_num = kernel_mod->GetInputSizeList().size();
+    for (size_t i = 0; i < input_num; ++i) {
+      auto device_tensor = AnfAlgo::GetPrevNodeMutableOutputAddr(send_actor->kernel_, i);
       MS_EXCEPTION_IF_NULL(device_tensor);
       UpdateRefCount(device_tensor.get());
     }
@@ -279,6 +284,10 @@ void RpcActorStatusUpdater::UpdateRpcActorStatus() const {
     for (auto &recv_actor : rpc_actors_.lock()->recv_actors_) {
       MS_EXCEPTION_IF_NULL(recv_actor);
       recv_actor->UpdateStatus();
+    }
+    for (auto &send_actor : rpc_actors_.lock()->send_actors_) {
+      MS_EXCEPTION_IF_NULL(send_actor);
+      send_actor->UpdateStatus();
     }
   }
 }
