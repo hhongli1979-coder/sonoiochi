@@ -71,6 +71,14 @@ class FloorModNet(nn.Cell):
     def construct(self, x, y):
         return self.floor_mod(x, y)
 
+class RoundNet(nn.Cell):
+    def __init__(self):
+        super(RoundNet, self).__init__()
+        self.round = P.Round()
+
+    def construct(self, x):
+        return self.round(x)
+
 
 @pytest.mark.level0
 @pytest.mark.platform_x86_cpu
@@ -634,3 +642,58 @@ def test_floormod_cpu_onnx():
 
     os.chmod(filename, stat.S_IWRITE)
     os.remove(filename)
+
+@pytest.mark.level1
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+def test_div_cpu_onnx():
+    """
+    Feature: test Div op in cpu.
+    Description: test the ops export onnx.
+    Expectation: expect correct shape result.
+    """
+    context.set_context(mode=context.GRAPH_MODE, device_target='CPU')
+    net = DivNet()
+    x = np.array([[1, -22], [-3, 4]], dtype=np.float32)
+    y = np.array([[3, -2], [1, -4]], dtype=np.float32)
+    ms_output = net(Tensor(x), Tensor(y)).asnumpy()
+    filename = 'NetDiv.onnx'
+    export(net, Tensor(x), Tensor(y), file_name=filename, file_format="ONNX")
+    assert os.path.exists(filename)
+
+    import onnxruntime
+    sess = onnxruntime.InferenceSession(filename)
+    input_x = sess.get_inputs()[0].name
+    input_y = sess.get_inputs()[1].name
+    result = sess.run([], {input_x: x, input_y: y})[0]
+    assert np.all(ms_output == result)
+
+    os.chmod(filename, stat.S_IWRITE)
+    os.remove(filename)
+
+@pytest.mark.level1
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+def test_round_cpu_onnx():
+    """
+    Feature: Export onnx Round
+    Description: Export Onnx file and verify the result of onnx Round
+    Expectation: success
+    """
+    import onnxruntime
+
+    x = np.array([0.9920, -0.4077, 0.9734, -1.0362, 1.5, -2.5, 4.5], dtype=np.float32)
+    net = RoundNet()
+    ms_output = net(Tensor(x))
+    onnx_file = "NetRound.onnx"
+    export(net, Tensor(x), file_name=onnx_file, file_format='ONNX')
+
+    sess = onnxruntime.InferenceSession(onnx_file)
+    input_x = sess.get_inputs()[0].name
+    input_map = {input_x: x}
+    onnx_outputs = sess.run(None, input_map)
+    print(onnx_outputs[0])
+    assert np.allclose(ms_output.asnumpy(), onnx_outputs[0])
+    assert os.path.exists(onnx_file)
+    os.chmod(onnx_file, stat.S_IWRITE)
+    os.remove(onnx_file)
