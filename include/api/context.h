@@ -421,6 +421,16 @@ class MS_API AscendDeviceInfo : public DeviceInfoContext {
   /// \return The set type of model outputs
   inline std::string GetPrecisionMode() const;
 
+  /// \brief Set input shape range of model.
+  ///
+  /// \param[in] input_shape_range Optional
+  inline void SetInputShapeRange(const std::string &input_shape_range);
+
+  /// \brief Get input shape range of model.
+  ///
+  /// \return The input shape range of model outputs
+  inline std::string GetInputShapeRange() const;
+
   /// \brief Set op select implementation mode.
   ///
   /// \param[in] op_select_impl_mode Optional "high_performance" and "high_precision", "high_performance" is set as
@@ -456,6 +466,9 @@ class MS_API AscendDeviceInfo : public DeviceInfoContext {
 
   void SetPrecisionMode(const std::vector<char> &precision_mode);
   std::vector<char> GetPrecisionModeChar() const;
+
+  void SetInputShapeRange(const std::vector<char> &input_shape_range);
+  std::vector<char> GetInputShapeRangeChar() const;
 
   void SetOpSelectImplMode(const std::vector<char> &op_select_impl_mode);
   std::vector<char> GetOpSelectImplModeChar() const;
@@ -493,6 +506,11 @@ void AscendDeviceInfo::SetPrecisionMode(const std::string &precision_mode) {
   SetPrecisionMode(StringToChar(precision_mode));
 }
 std::string AscendDeviceInfo::GetPrecisionMode() const { return CharToString(GetPrecisionModeChar()); }
+
+void AscendDeviceInfo::SetInputShapeRange(const std::string &input_shape_range) {
+  SetInputShapeRange(StringToChar(input_shape_range));
+}
+std::string AscendDeviceInfo::GetInputShapeRange() const { return CharToString(GetInputShapeRangeChar()); }
 
 void AscendDeviceInfo::SetOpSelectImplMode(const std::string &op_select_impl_mode) {
   SetOpSelectImplMode(StringToChar(op_select_impl_mode));

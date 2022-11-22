@@ -51,6 +51,7 @@ INPUT_MAP(Shape) = {{1, INPUT_DESC(x)}};
 ATTR_MAP(Shape) = EMPTY_ATTR_MAP;
 OUTPUT_MAP(Shape) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(Shape, kNameShape, ADPT_DESC(Shape))
+REG_ADPT_DESC(TensorShape, kNameTensorShape, ADPT_DESC(Shape))
 
 // GetShape
 INPUT_MAP(GetShape) = EMPTY_INPUT_MAP;

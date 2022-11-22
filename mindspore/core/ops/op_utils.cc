@@ -183,11 +183,8 @@ abstract::ShapePtr ReduceBaseInferShape(const PrimitivePtr &primitive,
   ShapeVector out_min_shape = {};
   ShapeVector out_max_shape = {};
   int64_t max_v;
-  if (shape_ptr->IsDynamic()) {
-    max_v = *max_element(input_max_shape.begin(), input_max_shape.end());
-  } else {
-    max_v = *max_element(input_shape.begin(), input_shape.end());
-  }
+  max_v = *max_element(input_shape.begin(), input_shape.end());
+
   const uint64_t input_num_ascend = 2;
   if (CheckTensorShapeValid(input_args, input_num_ascend)) {
     auto axis_tensor = input_args[1]->cast<abstract::AbstractTensorPtr>();

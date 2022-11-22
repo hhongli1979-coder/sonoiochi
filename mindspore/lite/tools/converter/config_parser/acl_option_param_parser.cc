@@ -68,6 +68,7 @@ STATUS AclOptionParamParser::ParseCommon(const AclOptionCfgString &acl_option_st
   MS_LOG(DEBUG) << "Input format: " << acl_option_string.input_format
                 << ", Input shape: " << acl_option_string.input_shape
                 << ", Precision_mode: " << acl_option_string.precision_mode
+                << ", Dynamic_dims: " << acl_option_string.input_shape_range
                 << ", Op_select_impl_mode: " << acl_option_string.op_select_impl_mode
                 << ", Fusion_switch_config_file_path" << acl_option_string.fusion_switch_config_file_path
                 << ", Buffer_optimize: " << acl_option_string.buffer_optimize
@@ -76,6 +77,7 @@ STATUS AclOptionParamParser::ParseCommon(const AclOptionCfgString &acl_option_st
   acl_option_cfg->input_format = acl_option_string.input_format;
   acl_option_cfg->input_shape = acl_option_string.input_shape;
   acl_option_cfg->precision_mode = acl_option_string.precision_mode;
+  acl_option_cfg->input_shape_range = acl_option_string.input_shape_range;
   acl_option_cfg->op_select_impl_mode = acl_option_string.op_select_impl_mode;
   acl_option_cfg->fusion_switch_config_file_path = acl_option_string.fusion_switch_config_file_path;
   acl_option_cfg->buffer_optimize = acl_option_string.buffer_optimize;
