@@ -146,13 +146,13 @@ NodePtr Emitter::ZerosLike(const NodePtr &node) const {
   return Emit(prim::kZerosLike, {node});
 }
 
-NodePtr Emitter::Fill(const double &value, const ShapeVector &shape, TypeId data_type) const {
+NodePtr Emitter::Fill(double value, const ShapeVector &shape, TypeId data_type) const {
   size_t data_num = LongToSize(std::accumulate(shape.begin(), shape.end(), 1, std::multiplies<int64_t>()));
   std::vector<double> data(data_num, value);
   return Tensor(data_type, shape, &data[0], TypeId::kNumberTypeFloat64);
 }
 
-NodePtr Emitter::Fill(const int64_t &value, const ShapeVector &shape, TypeId data_type) const {
+NodePtr Emitter::Fill(int64_t value, const ShapeVector &shape, TypeId data_type) const {
   size_t data_num = LongToSize(std::accumulate(shape.begin(), shape.end(), 1, std::multiplies<int64_t>()));
   std::vector<int64_t> data(data_num, value);
   return Tensor(data_type, shape, &data[0], TypeId::kNumberTypeInt64);

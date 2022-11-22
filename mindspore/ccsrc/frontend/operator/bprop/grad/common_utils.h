@@ -16,6 +16,7 @@
 #ifndef MINDSPORE_CCSRC_FRONTEND_OPERATOR_BPROP_GRAD_COMMON_UTILS_H_
 #define MINDSPORE_CCSRC_FRONTEND_OPERATOR_BPROP_GRAD_COMMON_UTILS_H_
 
+#include <cmath>
 #include <vector>
 #include <utility>
 #include <set>
@@ -23,9 +24,9 @@
 #include "frontend/operator/bprop/bprop_irbuilder.h"
 
 namespace mindspore::expander::bprop {
-constexpr auto pi = acos(-1.0);
-constexpr auto log_2 = log(2.0);
-constexpr auto log_pi = log(pi);
+inline const auto pi = std::acos(-1.0);
+inline const auto log_2 = std::log(2.0);
+inline const auto log_pi = std::log(pi);
 
 std::vector<std::vector<int64_t>> BroadcastGradientArgs(const std::vector<int64_t> &x_shape,
                                                         const std::vector<int64_t> &y_shape);

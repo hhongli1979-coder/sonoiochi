@@ -52,7 +52,7 @@ REG_BPROP_BUILDER("SolveTriangular").SetBody([](const BpropIRBuilder *ib) -> Nod
   if (GetValue<bool>(unit_diagonal)) {
     auto fill = ib->Emit("Fill", {ib->EmitValue(ib->GetDtype(grad_a)), ib->Value<ShapeVector>(ShapeVector(1, row_size)),
                                   ib->Tensor(0, ib->GetDtype(grad_a))});
-    grad_a = ib->Emit("MatrixSetDiagV3", {grad_a, fill, ib->Fill(0L, {2}, TypeId::kNumberTypeInt32)},
+    grad_a = ib->Emit("MatrixSetDiagV3", {grad_a, fill, ib->Fill(int64_t(0), {2}, TypeId::kNumberTypeInt32)},
                       {{"align", MakeValue("RIGHT_LEFT")}, {"max_length", MakeValue<int64_t>(200000000)}});
   }
   return {grad_a, grad_b};
@@ -96,7 +96,7 @@ REG_BPROP_BUILDER("Eigh").SetBody([](const BpropIRBuilder *ib) -> NodePtrList {
   // constants in the computation
   std::vector<int32_t> zero_tensor_value = {0, 0};
   ShapeVector zero_shape{2};
-  auto zero_tensor = ib->Fill(0L, {2}, TypeId::kNumberTypeInt32);
+  auto zero_tensor = ib->Fill(int64_t(0), {2}, TypeId::kNumberTypeInt32);
   auto kValueNeg1 = ib->Value<int64_t>(-1);
   auto kValueNeg2 = ib->Value<int64_t>(-2);
 
