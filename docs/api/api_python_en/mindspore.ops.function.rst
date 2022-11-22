@@ -156,6 +156,7 @@ Element-by-Element Operations
     mindspore.ops.addcmul
     mindspore.ops.addn
     mindspore.ops.addr
+    mindspore.ops.angle
     mindspore.ops.arccos
     mindspore.ops.arccosh
     mindspore.ops.arcsin
@@ -184,6 +185,7 @@ Element-by-Element Operations
     mindspore.ops.bitwise_or
     mindspore.ops.bitwise_xor
     mindspore.ops.ceil
+    mindspore.ops.copysign
     mindspore.ops.cos
     mindspore.ops.cosh
     mindspore.ops.deg2rad
@@ -208,6 +210,8 @@ Element-by-Element Operations
     mindspore.ops.log2
     mindspore.ops.log10
     mindspore.ops.log1p
+    mindspore.ops.logaddexp
+    mindspore.ops.logaddexp2
     mindspore.ops.logical_and
     mindspore.ops.logical_not
     mindspore.ops.logical_or

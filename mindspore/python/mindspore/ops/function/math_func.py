@@ -62,6 +62,7 @@ from mindspore.ops.operations.math_ops import (
     InplaceUpdateV2,
     Igamma,
     Igammac,
+    Angle,
 )
 from mindspore.common.tensor import Tensor
 from mindspore._checkparam import Validator as validator
@@ -114,6 +115,7 @@ transpose_ = P.Transpose()
 # Private Operation Functions.
 #####################################
 addn_ = P.AddN()
+angle_ = Angle()
 log_ = P.Log()
 floor_ = P.Floor()
 logical_not_ = P.LogicalNot()
@@ -377,6 +379,34 @@ def addcmul(input_data, x1, x2, value):
          [ 4.  7. 10.]]
     """
     return _get_cache_prim(P.Addcmul)()(input_data, x1, x2, value)
+
+
+def angle(x):
+    """
+    Returns the element-wise argument of a complex tensor.
+    The elements in input are considered to be complex numbers of the form a+bj, where a is the real part and b
+    is the imaginary part. The argument returned by this function is of the form atan2(b,a).
+
+    Args:
+        x (Tensor) - The input tensor. types: complex64, complex128.
+
+    Returns:
+        Tensor, has the float32 or float64 type and the same shape as input.
+
+    Raises:
+        TypeError: If `x` is not a Tensor.
+        TypeError: If the dtype of input is not one of: complex64, complex128.
+
+    Supported Platforms:
+        ``CPU``
+
+    Examples:
+        >>> input = Tensor([-1.5 + 7.8j, 3 + 5.75j], mindspore.complex64)
+        >>> output = ops.angle(input)
+        >>> print(output)
+        [1.7607845 1.0899091]
+    """
+    return angle_(x)
 
 
 def exp2(x):
@@ -3240,7 +3270,6 @@ def isreal(x):
 
     Inputs:
         - **x** (Tensor) - The input tensor.
-          :math:`(N,*)` where :math:`*` means, any number of additional dimensions.
 
     Outputs:
         Tensor, has the same shape of input, and the dtype is bool.
@@ -3595,18 +3624,17 @@ def logaddexp(x1, x2):
     """
     Computes the logarithm of the sum of exponentiations of the inputs.
 
-    Calculates ``log(exp(x1) + exp(x2))``. This function is useful in statistics, where the
-    computed probability of an event may be so small that it exceeds the range of a normal
-    floating point number. In this case, the logarithm of the calculated probability is stored.
-    This function allows to add probabilities stored in this way.
+    .. math::
+
+        out_i = log(exp(x1_i) + exp(x2_i))
 
     Args:
         x1 (Tensor): Input Tensor.
-        x2 (Tensor): Input Tensor. If ``x1.shape != x2.shape``, they must be broadcastable to
+        x2 (Tensor): Input Tensor. If the shape of `x1` is not equal to the shape of `x2`, they must be broadcastable to
             a common shape (which becomes the shape of the output).
 
     Returns:
-        Tensor or scalar. This is a scalar if both `x1` and `x2` are scalars.
+        Tensor.
 
     Raises:
         TypeError: If `x1`, `x2` is not a Tensor.
@@ -3624,7 +3652,6 @@ def logaddexp(x1, x2):
 
     log_op = _get_cache_prim(P.Log)()
     exp_op = _get_cache_prim(P.Exp)()
-
     y = log_op(exp_op(x1) + exp_op(x2))
     return y
 
@@ -3633,10 +3660,9 @@ def logaddexp2(x1, x2):
     """
     Computes the logarithm of the sum of exponentiations in base of 2 of the inputs.
 
-    Calculates ``log2(2**x1 + 2**x2)``. This function is useful in machine learning when the computed
-    probability of an event may be small beyond the range of normal floating point numbers.
-    In this case, the base-2 logarithm of the calculated probability can be used instead.
-    This function allows to add probabilities stored in this way.
+    .. math::
+
+        out_i = log_2(2^{x1_i} + 2^{x2_i})
 
     Args:
         x1 (Tensor): Input tensor.
@@ -3644,7 +3670,7 @@ def logaddexp2(x1, x2):
             a common shape (which becomes the shape of the output).
 
     Returns:
-        Tensor or scalar. This is a scalar if both `x1` and `x2` are scalars.
+        Tensor.
 
     Raises:
         TypeError: If `x1`, `x2` is not a Tensor.
@@ -4908,13 +4934,7 @@ def vstack(inputs):
 
 def copysign(x, other):
     r"""
-    Changes the sign of `x` to that of `other`, element-wise.
-
-    If `other` is a scalar, its sign will be copied to all elements of `x`.
-
-    Note:
-        Numpy arguments `out`, `where`, `casting`, `order`, `subok`, `signature`, and `extobj` are
-        not supported. Complex inputs are not supported.
+    Create a new floating-point tensor with the magnitude of `x` and the sign of `other`, element-wise.
 
     Args:
         x (Union[Tensor]): Values to change the sign of.
@@ -4922,7 +4942,8 @@ def copysign(x, other):
             `other` must be broadcastable to the shape of `x` (which is also the shape of the output).
 
     Returns:
-        Tensor, float, the values of `x` with the sign of `other`, the shape is the same as `x`.
+        Tensor. The dtype of the tensor is float.
+        The values of `x` with the sign of `other`, the shape is the same as `x`.
 
     Raises:
         TypeError: If dtype of the input is not in the given types or
@@ -4933,6 +4954,7 @@ def copysign(x, other):
 
     Examples:
         >>> import mindspore.numpy as np
+        >>> import mindspore.ops as ops
         >>> x = np.array([[0.3, -0.7], [0.5, 0.5]])
         >>> other = np.array([[-0.4, 0.6], [0.4, -0.6]])
         >>> out = ops.copysign(x, other)
@@ -5657,7 +5679,7 @@ def stft(x, n_fft, hop_length=None, win_length=None, window=None, center=True,
     if return_complex is None:
         return_complex = _is_complex(x) or _is_complex(window)
     if center:
-        _check_input_dtype("center", center, [bool], "")
+        _check_attr_dtype("center", center, [bool], "stft")
         signal_dim = len(x.shape)
         pad = n_fft // 2
         if signal_dim == 1:
@@ -7313,6 +7335,7 @@ __all__ = [
     'addbmm',
     'addcdiv',
     'addcmul',
+    'angle',
     'argmin',
     'arccosh',
     'arcsin',

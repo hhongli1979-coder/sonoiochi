@@ -156,6 +156,7 @@ mindspore.ops.function
     mindspore.ops.addcmul
     mindspore.ops.addn
     mindspore.ops.addr
+    mindspore.ops.angle
     mindspore.ops.arccosh
     mindspore.ops.arcsin
     mindspore.ops.arctan
@@ -183,6 +184,7 @@ mindspore.ops.function
     mindspore.ops.bitwise_or
     mindspore.ops.bitwise_xor
     mindspore.ops.ceil
+    mindspore.ops.copysign
     mindspore.ops.cos
     mindspore.ops.cosh
     mindspore.ops.deg2rad
@@ -207,6 +209,8 @@ mindspore.ops.function
     mindspore.ops.log2
     mindspore.ops.log10
     mindspore.ops.log1p
+    mindspore.ops.logaddexp
+    mindspore.ops.logaddexp2
     mindspore.ops.logical_and
     mindspore.ops.logical_not
     mindspore.ops.logical_or

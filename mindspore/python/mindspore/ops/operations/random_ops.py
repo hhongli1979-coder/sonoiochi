@@ -136,7 +136,7 @@ class StandardNormal(Primitive):
     r"""
     Generates random numbers according to the standard Normal (or Gaussian) random number distribution.
 
-    Refer to :func:`mindspore.ops.standard_normal` for more detail.
+    Refer to :func:`mindspore.ops.standard_normal` for more details.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -284,7 +284,7 @@ class LogNormalReverse(Primitive):
 
     Inputs:
         - **input** (Tensor) - The tensor to be generated with log-normal distribution.
-          Must be one of the following types: float16, float32.
+        Must be one of the following types: float16, float32, float64.
 
     Outputs:
         Tensor. A Tensor with the same type and shape of input.
@@ -294,21 +294,22 @@ class LogNormalReverse(Primitive):
         ValueError: If `input` is NULL.
 
     Supported Platforms:
-        ``Ascend`` ``CPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
 
     Examples:
-        >>> x = Tensor(np.array([2, 2]), mstype.float32)
+        >>> x = Tensor(np.random.randn(3,4),mstype.float64)
         >>> mean = 2.0
         >>> std = 1.0
         >>> lognormalreverse = ops.LogNormalReverse(mean, std)
         >>> output = lognormalreverse(x)
-        >>> print(output)
-        (3, 1, 2)
+        >>> result = output.shape
+        >>> print(result)
+        (3, 4)
     """
 
     @prim_attr_register
-    def __init__(self, mean=2.0, std=1.0):
+    def __init__(self, mean=1.0, std=2.0):
         """Initialize LogNormalReverse"""
         Validator.check_value_type("mean", mean, [float], self.name)
         Validator.check_value_type("std", std, [float], self.name)
@@ -733,7 +734,7 @@ class RandomChoiceWithMask(Primitive):
     """
     Generates a random sample as index tensor with a mask tensor from a given tensor.
 
-    Refer to :func:`mindspore.ops.choice_with_mask` for more detail.
+    Refer to :func:`mindspore.ops.choice_with_mask` for more details.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -874,7 +875,7 @@ class MultinomialWithReplacement(Primitive):
         The rows of input do not need to sum to one (in which case we use the values as weights),
         but must be non-negative, finite and have a non-zero sum.
 
-    Refer to :func:`mindspore.ops.multinomial_with_replacement` for more detail.
+    Refer to :func:`mindspore.ops.multinomial_with_replacement` for more details.
 
     Supported Platforms:
         ``Ascend`` ``CPU``
@@ -901,7 +902,7 @@ class UniformCandidateSampler(PrimitiveWithInfer):
 
     This function samples a set of classes(sampled_candidates) from [0, range_max-1] based on uniform distribution.
 
-    Refer to :func:`mindspore.ops.uniform_candidate_sampler` for more detail.
+    Refer to :func:`mindspore.ops.uniform_candidate_sampler` for more details.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``

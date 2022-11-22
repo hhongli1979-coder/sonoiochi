@@ -166,6 +166,7 @@ BuiltInTypeMap &GetMethodMap() {
        {"addcmul", std::string("addcmul")},                                // C.addcmul
        {"all", std::string("all_")},                                       // C.reduce_all
        {"atan2", std::string("atan2")},                                    // P.Atan2
+       {"angle", std::string("angle")},                                    // C.reduce_any
        {"any", std::string("any_")},                                       // C.reduce_any
        {"__add__", std::string("add")},                                    // C.add
        {"__sub__", std::string("sub")},                                    // C.sub
@@ -234,6 +235,7 @@ BuiltInTypeMap &GetMethodMap() {
        {"index_fill", std::string("index_fill")},                          // index_fill()
        {"repeat_interleave", std::string("repeat_interleave")},            // repeat_interleave()
        {"copy", std::string("copy")},                                      // copy()
+       {"copysign", std::string("copysign")},                              // copysign()
        {"inplace_update", std::string("inplace_update")},                  // P.InplaceUpdate
        {"lerp", std::string("lerp")},                                      // lerp()
        {"lcm", std::string("lcm")},                                        // F.lcm()
@@ -256,6 +258,9 @@ BuiltInTypeMap &GetMethodMap() {
        {"remainder", std::string("remainder")},                            // remainder()
        {"log10", std::string("log10")},                                    // F.log10()
        {"log2", std::string("log2")},                                      // F.log2()
+       {"logaddexp", std::string("logaddexp")},                            // logaddexp()
+       {"logaddexp2", std::string("logaddexp2")},                          // logaddexp2()
+       {"logsumexp", std::string("logsumexp")},                            // logsumexp()
        {"minimum", std::string("minimum")},                                // P.Minimum()
        {"cosh", std::string("cosh")},                                      // P.Cosh()
        {"tanh", std::string("tanh")},                                      // P.Tanh()

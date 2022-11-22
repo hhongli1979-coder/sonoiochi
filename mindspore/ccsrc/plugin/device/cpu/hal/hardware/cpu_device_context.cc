@@ -20,6 +20,7 @@
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
 #include "plugin/device/cpu/hal/device/cpu_memory_manager.h"
 #include "plugin/device/cpu/optimizer/reg_cpu_const_input_to_attr.h"
+#include "plugin/device/cpu/optimizer/print_value_type.h"
 #include "plugin/device/cpu/hal/hardware/cpu_somas.h"
 #ifdef ENABLE_AKG
 #include "plugin/device/cpu/kernel/akg/akg_cpu_kernel_build.h"
@@ -36,6 +37,7 @@
 #include "backend/common/optimizer/dynamic_shape/dynamic_shape_helper.h"
 #include "plugin/device/cpu/optimizer/insert_cast_cpu.h"
 #include "plugin/device/cpu/optimizer/insert_format_transform_op.h"
+#include "plugin/device/cpu/optimizer/softmax_grad_fusion.h"
 #include "backend/common/pass/communication_op_fusion.h"
 #include "backend/common/pass/replace_node_by_proxy.h"
 #include "backend/common/pass/erase_visit_attr.h"
@@ -134,6 +136,8 @@ void CPUKernelExecutor::OptimizeGraph(const FuncGraphPtr &graph) const {
     SingleOpGraphOptimize(kernel_graph);
     UpdateKernelRefInfo(kernel_graph);
   } else {
+    // The passes in this function must be before ops select: SetOperatorInfo()
+    OptimizeMindIR(kernel_graph);
     // Update Graph Dynamic Shape Attr.
     opt::AddDynamicShapeAttrPass(kernel_graph);
 
@@ -172,6 +176,16 @@ void CPUKernelExecutor::UpdateKernelRefInfo(const KernelGraphPtr &graph) const {
   }
 }
 
+void CPUKernelExecutor::OptimizeMindIR(const KernelGraphPtr &graph) const {
+  MS_EXCEPTION_IF_NULL(graph);
+  auto optimizer = std::make_shared<opt::GraphOptimizer>();
+  auto pm = std::make_shared<opt::PassManager>();
+  pm->AddPass(std::make_shared<opt::SoftmaxGradFusionCpu>("softmax_grad_fusion_cpu"));
+  optimizer->AddPassManager(pm);
+  (void)optimizer->Optimize(graph);
+  graph->SetExecOrderByDefault();
+}
+
 void CPUKernelExecutor::OptimizeGraphImpl(const KernelGraphPtr &graph) const {
   MS_EXCEPTION_IF_NULL(graph);
   auto optimizer = std::make_shared<opt::GraphOptimizer>();
@@ -182,6 +196,7 @@ void CPUKernelExecutor::OptimizeGraphImpl(const KernelGraphPtr &graph) const {
   pm->AddPass(std::make_shared<opt::EraseVisitAttr>());
   pm->AddPass(std::make_shared<opt::InsertTensorMoveForCommunication>());
   pm->AddPass(std::make_shared<opt::AddTrainingAttr>());
+  pm->AddPass(std::make_shared<opt::PrintValueType>("print_value_type"));
   optimizer->AddPassManager(pm);
   (void)optimizer->Optimize(graph);
   graph->SetExecOrderByDefault();

@@ -180,6 +180,13 @@ def all_(x, axis=(), keep_dims=False):
     return reduce_all(x, axis)
 
 
+def angle(x):
+    r"""
+    For details, please refer to :func:`mindspore.ops.angle`.
+    """
+    return F.angle(x)
+
+
 def any_(x, axis=(), keep_dims=False):
     """
     Check any array element along a given axis evaluate to True.
@@ -1083,6 +1090,28 @@ def log2(x):
     return F.log2(x)
 
 
+def logaddexp(x, other):
+    """
+    Computes the logarithm of the sum of exponentiations of the inputs.
+    """
+    return F.logaddexp(x, other)
+
+
+def logaddexp2(x, other):
+    """
+    Computes the logarithm of the sum of exponentiations in base of 2 of the inputs.
+    """
+    return F.logaddexp2(x, other)
+
+
+def logsumexp(x, dim, keepdim=False):
+    """
+    Reduces a dimension of a tensor by calculating exponential for all elements in the dimension,
+    then calculate logarithm of the sum.
+    """
+    return F.logsumexp(x, dim, keepdim)
+
+
 def round_(x):
     """
     Returns half to even of a tensor element-wise.
@@ -1117,6 +1146,13 @@ def deg2rad(x):
     Calculates a new tensor with each of the elements of `x` converted from angles in degrees to radians.
     """
     return F.deg2rad(x)
+
+
+def copysign(x, other):
+    """
+    Create a new floating-point tensor with the magnitude of `x` and the sign of `other`, element-wise.
+    """
+    return F.copysign(x, other)
 
 
 def numel(x):

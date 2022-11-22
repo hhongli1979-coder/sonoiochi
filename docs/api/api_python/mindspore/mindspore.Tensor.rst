@@ -35,6 +35,7 @@ mindspore.Tensor
     mindspore.Tensor.amax
     mindspore.Tensor.amin
     mindspore.Tensor.any
+    mindspore.Tensor.angle
     mindspore.Tensor.approximate_equal
     mindspore.Tensor.arccos
     mindspore.Tensor.arccosh
@@ -72,6 +73,7 @@ mindspore.Tensor
     mindspore.Tensor.col2im
     mindspore.Tensor.conj
     mindspore.Tensor.copy
+    mindspore.Tensor.copysign
     mindspore.Tensor.cosh
     mindspore.Tensor.cross
     mindspore.Tensor.cummax
@@ -146,6 +148,9 @@ mindspore.Tensor
     mindspore.Tensor.log
     mindspore.Tensor.log10
     mindspore.Tensor.log2
+    mindspore.Tensor.logaddexp
+    mindspore.Tensor.logaddexp2
+    mindspore.Tensor.logsumexp
     mindspore.Tensor.log_matrix_determinant
     mindspore.Tensor.log1p
     mindspore.Tensor.logical_and
