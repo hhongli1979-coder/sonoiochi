@@ -124,6 +124,65 @@ AnfNodePtr NewUpdateStateWithAttach(const CNodePtr &update_state, const AnfNodeP
   return new_update_state;
 }
 
+bool SideEffectNode(const AnfNodePtr &node) {
+  if (!node->isa<CNode>()) {
+    return false;
+  }
+  auto cnode = dyn_cast<CNode>(node);
+  auto monad = cnode->inputs().back();
+  return !cnode->IsApply(prim::kPrimDepend) && !cnode->IsApply(prim::kPrimLoad) && HasAbstractMonad(monad);
+}
+
+bool CheckTupleNode(const AnfNodePtr &tuple) {
+  if (!tuple->isa<CNode>()) {
+    return false;
+  }
+  auto cnode = dyn_cast<CNode>(tuple);
+  auto inputs = cnode->inputs();
+  for (auto input : inputs) {
+    if (!input->isa<CNode>()) {
+      continue;
+    }
+    if (SideEffectNode(input)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+bool DependContainSideEffect(const CNodePtr &depend) {
+  MS_EXCEPTION_IF_NULL(depend);
+  auto real_input = depend->input(kInputIndex);
+  MS_EXCEPTION_IF_NULL(real_input);
+  if (!real_input->isa<CNode>()) {
+    return false;
+  }
+  auto real_input_cnode = dyn_cast<CNode>(real_input);
+  if (real_input_cnode->IsApply(prim::kPrimDepend)) {
+    auto attach_input = real_input_cnode->input(kAttachIndex);
+    // Depend(xx, effect_node), can not eliminate the depend node.
+    if (SideEffectNode(attach_input)) {
+      return true;
+    }
+    return DependContainSideEffect(real_input_cnode);
+  }
+  if (real_input_cnode->IsApply(prim::kPrimMakeTuple)) {
+    return CheckTupleNode(real_input_cnode);
+  }
+  if (real_input_cnode->IsApply(prim::kPrimTupleGetItem)) {
+    auto tuple_node = real_input_cnode->input(kInputIndex);
+    return CheckTupleNode(tuple_node);
+  }
+  if (SideEffectNode(real_input_cnode)) {
+    return true;
+  }
+  // For performance, call nodes are not checked.
+  // Insurance treatment, considered to have side effects, and unified does not eliminate such depend nodes.
+  // for example: depend(call(function, xxx), monad)
+  const auto &first_input = real_input_cnode->input(0);
+  return real_input_cnode->IsApply(prim::kPrimCall) || IsValueNode<FuncGraph>(first_input);
+}
+
 AnfNodePtr EliminateUpdateStateWithDepend(const CNodePtr &update_state) {
   auto depend = update_state->input(kAttachIndex)->cast<CNodePtr>();
   constexpr auto recur_2 = 2;
@@ -137,6 +196,13 @@ AnfNodePtr EliminateUpdateStateWithDepend(const CNodePtr &update_state) {
     // Skip if Depend attach input is not a monad.
     return nullptr;
   }
+  // If depend node contains side effects, it cannot be eliminated.
+  // node = MakeTuple(xxx, Assign, xxx) or node = Assign() or other situation
+  // depend(node, u)
+  if (DependContainSideEffect(depend)) {
+    return nullptr;
+  }
+
   auto update_monad = update_state->input(kInputIndex);
   if (!HasAbstractMonad(update_monad)) {
     // Skip if UpdateState input is not a monad.
