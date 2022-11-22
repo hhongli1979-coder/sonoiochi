@@ -494,7 +494,10 @@ def check_version_and_env_config():
     # Note: pre-load libgomp.so to solve error like "cannot allocate memory in statis TLS block"
     try:
         import ctypes
-        ctypes.cdll.LoadLibrary("libgomp.so.1")
+        if platform.system().lower() == "windows":
+            ctypes.cdll.LoadLibrary("vcomp140.dll")
+        else:
+            ctypes.cdll.LoadLibrary("libgomp.so.1")
     except OSError:
         logger.warning(
             "Pre-Load Lirary libgomp.so.1 failed, this might cause cannot allocate TLS memory problem, "
