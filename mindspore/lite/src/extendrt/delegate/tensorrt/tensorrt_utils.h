@@ -29,6 +29,7 @@
 #include "nnacl/pack.h"
 #include "include/api/context.h"
 #include "mindapi/base/types.h"
+#include "src/extendrt/delegate/tensorrt/op/print_plugin.h"
 
 #define kNCHW_N 0
 #define kNCHW_C 1
@@ -147,6 +148,11 @@ void DebugDims(const std::string &key, const nvinfer1::Dims &dims);
 nvinfer1::ITensor *ExpandDim(TensorRTContext *ctx, nvinfer1::ITensor *input_tensor, int axis);
 
 nvinfer1::ITensor *Broadcast(TensorRTContext *ctx, nvinfer1::ITensor *input, nvinfer1::ITensor *shape);
+
+std::string generate_file_path(const std::string &name, ITensorHelper output_helper, const std::string &file_type,
+                               const int &idx, const std::string &dump_file_output_dir);
+nvinfer1::ITensor *printOp(TensorRTContext *ctx, const std::string &name, ITensorHelper output_helper,
+                           const std::string &file_path);
 
 template <typename T>
 nvinfer1::DataType GetNvinferDataType();

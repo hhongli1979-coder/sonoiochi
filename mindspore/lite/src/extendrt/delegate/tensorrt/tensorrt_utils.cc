@@ -883,6 +883,38 @@ void DebugDims(const std::string &key, const nvinfer1::Dims &dims) {
   }
 }
 
+nvinfer1::ITensor *printOp(TensorRTContext *ctx, const std::string &name, ITensorHelper output_helper,
+                           const std::string &file_path) {
+  if (output_helper.trt_tensor_->getDimensions().nbDims == 1) {
+    MS_LOG(WARNING) << "print plugin not support for shape tensor";
+    return nullptr;
+  }
+  auto plugin = std::make_shared<PrintPlugin>(name, 0, file_path);
+  if (plugin == nullptr) {
+    MS_LOG(ERROR) << "create PrintPlugin failed";
+    return nullptr;
+  }
+  nvinfer1::ITensor *inputTensors[] = {output_helper.trt_tensor_};
+  nvinfer1::IPluginV2Layer *print_layer = ctx->network()->addPluginV2(inputTensors, 1, *plugin);
+  return print_layer->getOutput(0);
+}
+
+std::string generate_file_path(const std::string &name, ITensorHelper output_helper, const std::string &file_type,
+                               const int &idx, const std::string &dump_file_output_dir) {
+  std::string file_name = name;
+  auto pos = file_name.find_first_of('/');
+  while (pos != std::string::npos) {
+    file_name.replace(pos, 1, ".");
+    pos = file_name.find_first_of('/');
+  }
+  file_name += "_" + file_type + "_" + std::to_string(idx) + "_shape_";
+  for (int i = 0; i != output_helper.trt_tensor_->getDimensions().nbDims; ++i) {
+    file_name += std::to_string(output_helper.trt_tensor_->getDimensions().d[i]) + "_";
+  }
+  file_name += +".bin";
+  return dump_file_output_dir + "/" + file_name;
+}
+
 template <>
 nvinfer1::DataType GetNvinferDataType<float>() {
   return nvinfer1::DataType::kFLOAT;

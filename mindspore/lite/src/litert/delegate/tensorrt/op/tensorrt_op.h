@@ -15,17 +15,19 @@
  */
 #ifndef MINDSPORE_LITE_SRC_RUNTIME_DELEGATE_TENSORRT_OP_TENSORRT_OP_H_
 #define MINDSPORE_LITE_SRC_RUNTIME_DELEGATE_TENSORRT_OP_TENSORRT_OP_H_
-
+#include <experimental/any>
 #include <utility>
 #include <NvInfer.h>
 #include <string>
 #include <vector>
+#include <map>
 #include "include/api/kernel.h"
 #include "src/common/log_adapter.h"
 #include "include/errorcode.h"
 #include "src/litert/delegate/tensorrt/tensorrt_context.h"
 #include "src/litert/delegate/tensorrt/tensorrt_utils.h"
 #include "src/litert/delegate/auto_registration_factory.h"
+#include "src/litert/delegate/tensorrt/op/print_plugin.h"
 #include "src/common/log_util.h"
 
 namespace mindspore::lite {
@@ -104,6 +106,8 @@ class TensorRTOp {
 
   void SetRuntime(TensorRTRuntime *runtime);
 
+  void SetDumpInfo(std::map<std::string, std::experimental::any> dump_info);
+
   DynamicShapeParams GetDynamicShapeParams() const;
 
   nvinfer1::ILayer *layer() { return layer_; }
@@ -142,6 +146,8 @@ class TensorRTOp {
   std::vector<BindingHelper> op_binding_tensor_;
 
   TensorRTRuntime *runtime_{nullptr};
+
+  std::map<std::string, std::experimental::any> dump_info_;
 
   DynamicShapeParams dynamic_shape_params_;
 

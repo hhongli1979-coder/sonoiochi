@@ -17,6 +17,7 @@
 #include "src/litert/delegate/tensorrt/op/tensorrt_op.h"
 #include "src/litert/delegate/tensorrt/tensorrt_runtime.h"
 #include <unordered_map>
+#include <utility>
 
 namespace mindspore::lite {
 const schema::Primitive *TensorRTOp::GetPrimitive() { return this->op_primitive_; }
@@ -30,6 +31,23 @@ std::vector<mindspore::MSTensor> &TensorRTOp::outputs() { return this->out_tenso
 ITensorHelper TensorRTOp::input(TensorRTContext *ctx, size_t i) {
   auto in_ms_tensor = in_tensors_[i];
   ITensorHelper in_trt_tensor = ctx->MsName2Tensor(in_ms_tensor.Name());
+  if (!dump_info_.empty() && !in_ms_tensor.IsConst()) {
+    int dump_mode = std::experimental::any_cast<int>(dump_info_["dump_mode"]);
+    int input_output = std::experimental::any_cast<int>(dump_info_["dump_input_output"]);
+    std::vector<std::string> selectop_name =
+      std::experimental::any_cast<std::vector<std::string>>(dump_info_["dump_kernels"]);
+    std::string dump_output_dir = std::experimental::any_cast<std::string>(dump_info_["dump_output_dir"]);
+    auto dump_flag = (dump_mode == 0 || selectop_name.empty()) ||
+                     ((dump_mode == 1) && (std::find(selectop_name.begin(), selectop_name.end(), in_ms_tensor.Name()) !=
+                                           selectop_name.end()));
+    if (dump_flag && (input_output == 0 || input_output == 1)) {
+      auto file_name = generate_file_path(in_ms_tensor.Name() + "_input", in_trt_tensor, "input", i, dump_output_dir);
+      auto input_tensor = printOp(ctx, in_ms_tensor.Name(), in_trt_tensor, file_name);
+      if (input_tensor != nullptr) {
+        in_trt_tensor.trt_tensor_ = input_tensor;
+      }
+    }
+  }
 
   if (!GetSupportInputBool() && in_ms_tensor.DataType() == DataType::kNumberTypeBool) {
     ITensorHelper in_trt_tensor_cast = ctx->MsName2Tensor(in_ms_tensor.Name() + "_to_int32");
@@ -62,6 +80,8 @@ void TensorRTOp::SetRuntime(TensorRTRuntime *runtime) {
   this->runtime_ = runtime;
   device_id_ = runtime_->GetDeviceID();
 }
+
+void TensorRTOp::SetDumpInfo(std::map<std::string, std::experimental::any> dump_info) { this->dump_info_ = dump_info; }
 
 bool TensorRTOp::HasConst() const {
   return std::any_of(in_tensors_.begin(), in_tensors_.end(),
