@@ -471,6 +471,7 @@ void TbeKernelSelect::SetTbeBuildCommonInfo(const mindspore::kernel::OpInfo &op_
   MS_EXCEPTION_IF_NULL(builder);
   builder->SetProcessor(AICORE);
   std::string fusion_name = op_info.fusion_type();
+  MS_LOG(ERROR) << "jiaorui debug: fusion name :" << fusion_name;
   auto fusion_type = kernel::GetFusionTypeByName(fusion_name);
   if (fusion_type != UNKNOWN_FUSION_TYPE) {
     builder->SetFusionType(fusion_type);
@@ -867,6 +868,7 @@ void TbeKernelSelect::ConstructKernelBuildInfo(const KernelBuildInfoItem &input_
   auto builder = KernelBuildInfo::KernelBuildInfoBuilder();
   builder.SetProcessor(AICORE);
   std::string fusion_name = op_info_->fusion_type();
+  MS_LOG(ERROR) << "jiaorui debug: fusion name: " << fusion_name;
   auto fusion_type = GetFusionTypeByName(fusion_name);
   if (fusion_type != UNKNOWN_FUSION_TYPE) {
     builder.SetFusionType(fusion_type);

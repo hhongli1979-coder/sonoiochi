@@ -369,7 +369,9 @@ void TbeKernelCompileManager::SavePreBuildResult(const std::string &json_name, c
     MS_LOG(WARNING) << "Parse pre-build result error. Origin result: " << pre_build_result;
     return;
   }
+  MS_LOG(ERROR) << "prebuild result: " << result;
   auto op_pattern = GetJsonValue<std::string>(result, "op_pattern");
+  MS_LOG(ERROR) << "fusion name: " << op_pattern;
   auto fusion_type = kernel::GetFusionTypeByName(op_pattern);
   auto output_data_desc = GetJsonValue<nlohmann::json>(result, "op_params");
   auto core_type = GetJsonValue<nlohmann::json>(result, "core_type");
