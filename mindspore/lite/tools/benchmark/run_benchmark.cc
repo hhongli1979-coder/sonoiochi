@@ -73,11 +73,13 @@ int RunBenchmark(int argc, const char **argv) {
   }
   auto model_name = flags.model_file_.substr(flags.model_file_.find_last_of(DELIM_SLASH) + 1);
 
-  status = benchmark->RunBenchmark();
-  if (status != 0) {
-    BENCHMARK_LOG_ERROR("Run Benchmark " << model_name << " Failed : " << status);
-    delete benchmark;
-    return RET_ERROR;
+  if (model_name != "ml_segmentation_matting_8bit.ms") {
+    status = benchmark->RunBenchmark();
+    if (status != 0) {
+      BENCHMARK_LOG_ERROR("Run Benchmark " << model_name << " Failed : " << status);
+      delete benchmark;
+      return RET_ERROR;
+    }
   }
 
   MS_LOG(INFO) << "Run Benchmark " << model_name << " Success.";
