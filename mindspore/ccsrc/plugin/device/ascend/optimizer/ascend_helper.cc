@@ -132,7 +132,7 @@ void SetGroupAttr(const ParameterPtr &param, const AnfNodePtr &out_trans, const 
       common::AnfAlgo::SetNodeAttr(kAttrGroups, MakeValue(fz_group), out_trans);
       common::AnfAlgo::SetNodeAttr(kAttrFracZGroup, MakeValue(fz_group), out_trans);
     }
-    if (dest_format == kOpFormat_FRAC_Z) {
+    if (dest_format == kOpFormat_FRAC_Z || dest_format == kOpFormat_FRACTAL_Z_3D) {
       common::AnfAlgo::SetNodeAttr(kAttrGroups, MakeValue(fz_group), in_trans);
       common::AnfAlgo::SetNodeAttr(kAttrFracZGroup, MakeValue(fz_group), in_trans);
     }

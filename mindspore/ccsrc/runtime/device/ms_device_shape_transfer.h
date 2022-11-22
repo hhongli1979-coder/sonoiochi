@@ -188,6 +188,8 @@ class DeviceShapeTransfer {
   static ShapeVector C1HWNCOC0DeviceShape(const ShapeVector &shape, const TypeId &type);
   static ShapeVector NDRNNBiasDeviceShape(const ShapeVector &shape, const TypeId &type, int64_t hidden_size = 16);
   static ShapeVector FRAC_ZDeviceShapeWithGroups(const ShapeVector &shape, const TypeId &type, int64_t groups = 1);
+  static ShapeVector FRACTAL_Z_3D_DeviceShapeWithGroups(const ShapeVector &shape, const TypeId &type,
+                                                        int64_t groups = 1);
   static ShapeVector FRAC_ZN_RNNDeviceShape(const ShapeVector &shape, const TypeId &type,
                                             const ShapeVector &input_hidden_size = {kAlign16, kAlign16});
 };
@@ -241,6 +243,7 @@ class FormatTransfer {
   static bool NCDHW_TO_NDC1HWC0(const FormatArgs &args, void *result);
   static bool NCDHW_TO_FRAC_Z3D(const FormatArgs &args, void *result);
   static bool NCHW_TO_FRAC_Z_WITH_GROPUS(const FormatArgs &args, void *result, bool to_device, int64_t groups);
+  static bool NCDHW_TO_FRACTAL_Z_3D_WITH_GROPUS(const FormatArgs &args, void *result, bool to_device, int64_t groups);
 
   // DEVICE TO HOST
   static bool TO_NCHW(const FormatArgs &args, void *result);
@@ -252,9 +255,11 @@ class FormatTransfer {
   static bool FRAC_Z3D_TO_NCDHW(const FormatArgs &args, void *result);
   static bool NDC1HWC0_TO_NCDHW(const FormatArgs &args, void *result);
   static bool FRAC_Z_TO_NCHW_WITH_GROUPS(const FormatArgs &args, void *result, int64_t groups);
+  static bool FRACTAL_Z_3D_TO_NCDHW_WITH_GROUPS(const FormatArgs &args, void *result, int64_t groups);
 
   // common check_func
   static int64_t Common4DCheck(const FormatArgs &args);
+  static int64_t Common5DCheck(const FormatArgs &args);
 };
 
 /**
