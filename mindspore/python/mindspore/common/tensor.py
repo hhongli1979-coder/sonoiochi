@@ -444,6 +444,17 @@ class Tensor(Tensor_):
         return len(self._shape)
 
     @property
+    def H(self):
+        """
+        Returns a view of a matrix (2-D tensor) conjugated and transposed.
+        x.H is equivalent to x.swapaxes(0, 1).conj() for complex matrices and x.swapaxes(0, 1) for real matrices.
+        """
+        output = self.swapaxes(0, 1)
+        if self.dtype in (mstype.complex64, mstype.complex128):
+            return output.conj()
+        return output
+
+    @property
     def has_init(self):
         """Whether tensor is initialized."""
         return self.init is not None
@@ -2496,6 +2507,27 @@ class Tensor(Tensor_):
         else:
             self.assign_value(Tensor_.from_numpy(data))
         return self
+
+    def tolist(self):
+        """
+        Returns the tensor as a (nested) list. For scalars, a standard Python number is returned.
+        This operation is not differentiable.
+
+        Returns:
+            List.
+
+        Supported Platforms:
+            ``Ascend`` ``GPU`` ``CPU``
+
+        Examples:
+            >>> from mindspore import Tensor
+            >>> x = Tensor([[1, 1], [1, 1]])
+            >>> out = x.tolist()
+            >>> print(out)
+            [[1. 1.]
+             [1. 1.]]
+        """
+        return self.asnumpy().tolist()
 
     def to_tensor(self, slice_index=None, shape=None, opt_shard_group=None):
         """

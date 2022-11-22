@@ -219,6 +219,11 @@ def bincount(x, weights=None, minlength=0):
     return F.bincount(x, weights, minlength)
 
 
+def H(x):
+    """Returns a view of a matrix (2-D tensor) conjugated and transposed."""
+    return x.swapaxes(0, 1).conj()
+
+
 def size_(x):
     """
     Return the number of elements in tensor `x`.
@@ -235,6 +240,13 @@ def size_(x):
     if not shape_(x):
         return size_op_(x) + 1
     return size_op_(x)
+
+
+def tolist(x):
+    """
+    Returns the tensor as a (nested) list. For scalars, a standard Python number is returned.
+    """
+    return x.asnumpy().tolist()
 
 
 def itemsize_(x):
