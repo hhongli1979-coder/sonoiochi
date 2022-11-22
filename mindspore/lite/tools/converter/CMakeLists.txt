@@ -12,16 +12,11 @@ set(CCSRC_SRC
         ${CCSRC_DIR}/backend/common/optimizer/pattern_engine.cc
         ${CCSRC_DIR}/backend/common/optimizer/visit.cc
         ${CCSRC_DIR}/backend/common/optimizer/graph_optimizer.cc
-        )
-
-if(NOT WIN32)
-    set(CCSRC_SRC ${CCSRC_SRC}
         ${CCSRC_DIR}/utils/anfalgo.cc
         ${CCSRC_DIR}/utils/convert_utils.cc
         ${CCSRC_DIR}/utils/utils.cc
         ${CCSRC_DIR}/utils/parallel_context.cc
         )
-endif()
 
 if(MSLITE_ENABLE_GRAPH_KERNEL)
     add_compile_definitions(MSLITE_ENABLE_GRAPH_KERNEL)
@@ -337,6 +332,7 @@ add_dependencies(converter_src_mid fbs_src fbs_inner_src)
 
 add_library(ccsrc_src_mid OBJECT ${CCSRC_SRC})
 add_dependencies(ccsrc_src_mid fbs_src fbs_inner_src)
+target_compile_definitions(ccsrc_src_mid PRIVATE COMMON_DLL)
 target_compile_definitions(ccsrc_src_mid PRIVATE BACKEND_DLL)
 target_compile_definitions(converter_src_mid PRIVATE BACKEND_DLL)
 target_compile_definitions(quantizer_mid PRIVATE BACKEND_DLL)

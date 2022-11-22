@@ -202,11 +202,9 @@ void MindsporeImporter::RemoveUnusedGraphInput(const FuncGraphPtr &func_graph) {
   // drop unused input_parameter and disconnect edge
   auto graph_inputs = func_graph->get_inputs();
   std::vector<AnfNodePtr> graph_outputs;
-#if !defined(_WIN32) && !defined(_WIN64)
   auto graph_outputs_index = opt::GetNodeInputs(func_graph->get_return());
   std::transform(graph_outputs_index.begin(), graph_outputs_index.end(), std::back_inserter(graph_outputs),
                  [](const auto &item) { return item.first; });
-#endif
   auto manager = Manage(func_graph);
   MS_ASSERT(manager != nullptr);
   auto nodes_users = manager->node_users();
