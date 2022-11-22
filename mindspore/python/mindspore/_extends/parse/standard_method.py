@@ -40,6 +40,7 @@ from ...ops.operations import _csr_ops
 from ...ops.operations import _map_tensor_ops
 from ...ops.primitive import constexpr
 from ...common import dtype as mstype
+from ...ops.operations._sequence_ops import ListAppend
 
 __all__ = ['MultitypeFuncGraph', 'env_get', 'hyper_add', 'zeros_like', 'ones_like']
 
@@ -177,6 +178,13 @@ def all_(x, axis=(), keep_dims=False):
         axis = ()
     reduce_all = P.ReduceAll(keep_dims)
     return reduce_all(x, axis)
+
+
+def angle(x):
+    r"""
+    For details, please refer to :func:`mindspore.ops.angle`.
+    """
+    return F.angle(x)
 
 
 def any_(x, axis=(), keep_dims=False):
@@ -1082,6 +1090,28 @@ def log2(x):
     return F.log2(x)
 
 
+def logaddexp(x, other):
+    """
+    Computes the logarithm of the sum of exponentiations of the inputs.
+    """
+    return F.logaddexp(x, other)
+
+
+def logaddexp2(x, other):
+    """
+    Computes the logarithm of the sum of exponentiations in base of 2 of the inputs.
+    """
+    return F.logaddexp2(x, other)
+
+
+def logsumexp(x, dim, keepdim=False):
+    """
+    Reduces a dimension of a tensor by calculating exponential for all elements in the dimension,
+    then calculate logarithm of the sum.
+    """
+    return F.logsumexp(x, dim, keepdim)
+
+
 def round_(x):
     """
     Returns half to even of a tensor element-wise.
@@ -1116,6 +1146,13 @@ def deg2rad(x):
     Calculates a new tensor with each of the elements of `x` converted from angles in degrees to radians.
     """
     return F.deg2rad(x)
+
+
+def copysign(x, other):
+    """
+    Create a new floating-point tensor with the magnitude of `x` and the sign of `other`, element-wise.
+    """
+    return F.copysign(x, other)
 
 
 def numel(x):
@@ -1292,6 +1329,13 @@ def diagonal(x, offset=0, axis1=0, axis2=1):
     size += (last_dim_end,)
     res = F.tensor_slice(res, begin, size)
     return res.astype(dtype)
+
+
+def i0(x):
+    """
+    For details, please refer to :func:`mindspore.ops.i0`.
+    """
+    return F.i0(x)
 
 
 def isclose(x1, x2, rtol=1e-05, atol=1e-08, equal_nan=False):
@@ -2015,6 +2059,20 @@ def hardshrink(x, lambd=0.5):
         [ 0.      0.     -2.1233]]
     """
     return P.HShrink(lambd)(x)
+
+
+def heaviside(x, values):
+    r"""
+    For details, please refer to :func:`mindspore.ops.heaviside`.
+    """
+    return F.heaviside(x, values)
+
+
+def hypot(x, other):
+    r'''
+    For details, please refer to :func:`mindspore.ops.hypot`.
+    '''
+    return F.hypot(x, other)
 
 
 def soft_shrink(x, lambd=0.5):
@@ -3173,6 +3231,8 @@ def array_hasnext(xs):
 
 def list_append(self_, list_item):
     """Append into list"""
+    if F.is_sequence_shape_unknown(self_):
+        return ListAppend()(self_, list_item)
     return _append(self_, list_item)
 
 

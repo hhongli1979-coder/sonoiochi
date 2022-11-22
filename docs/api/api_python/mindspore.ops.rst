@@ -54,6 +54,7 @@ MindSpore中 `mindspore.ops` 接口与上一版本相比，新增、删除和支
     mindspore.ops.Conv3D
     mindspore.ops.Conv3DTranspose
     mindspore.ops.CTCGreedyDecoder
+    mindspore.ops.Dilation2D
     mindspore.ops.Dropout
     mindspore.ops.Dropout2D
     mindspore.ops.Dropout3D
@@ -61,6 +62,10 @@ MindSpore中 `mindspore.ops` 接口与上一版本相比，新增、删除和支
     mindspore.ops.DynamicRNN
     mindspore.ops.EmbeddingLookup
     mindspore.ops.Flatten
+    mindspore.ops.FractionalAvgPool
+    mindspore.ops.FractionalMaxPool
+    mindspore.ops.FractionalMaxPoolWithFixedKsize
+    mindspore.ops.FractionalMaxPool3DWithFixedKsize
     mindspore.ops.GridSampler3D
     mindspore.ops.LayerNorm
     mindspore.ops.LRN
@@ -189,6 +194,7 @@ MindSpore中 `mindspore.ops` 接口与上一版本相比，新增、删除和支
     :template: classtemplate.rst
     
     mindspore.ops.ComputeAccidentalHits
+    mindspore.ops.GridSampler2D
     mindspore.ops.LogUniformCandidateSampler
     mindspore.ops.UniformCandidateSampler
     mindspore.ops.UpsampleNearest3D
@@ -208,6 +214,7 @@ MindSpore中 `mindspore.ops` 接口与上一版本相比，新增、删除和支
     mindspore.ops.CheckValid
     mindspore.ops.CombinedNonMaxSuppression
     mindspore.ops.CropAndResize
+    mindspore.ops.ExtractGlimpse
     mindspore.ops.ExtractVolumePatches
     mindspore.ops.HSVToRGB
     mindspore.ops.IOU
@@ -222,7 +229,7 @@ MindSpore中 `mindspore.ops` 接口与上一版本相比，新增、删除和支
     mindspore.ops.ROIAlign
     mindspore.ops.SampleDistortedBoundingBoxV2
     mindspore.ops.ScaleAndTranslate
-    
+
 文本处理
 ^^^^^^^^^^
 
@@ -230,7 +237,7 @@ MindSpore中 `mindspore.ops` 接口与上一版本相比，新增、删除和支
     :toctree: ops
     :nosignatures:
     :template: classtemplate.rst
-    
+
     mindspore.ops.NoRepeatNGram
 
 数学运算算子
@@ -260,6 +267,7 @@ MindSpore中 `mindspore.ops` 接口与上一版本相比，新增、删除和支
     mindspore.ops.Complex
     mindspore.ops.ComplexAbs
     mindspore.ops.Cross
+    mindspore.ops.Gcd
 
 逐元素运算
 ^^^^^^^^^^^^^
@@ -291,6 +299,7 @@ MindSpore中 `mindspore.ops` 接口与上一版本相比，新增、删除和支
     mindspore.ops.Conj
     mindspore.ops.Cos
     mindspore.ops.Cosh
+    mindspore.ops.Digamma
     mindspore.ops.Div
     mindspore.ops.DivNoNan
     mindspore.ops.Einsum
@@ -302,6 +311,7 @@ MindSpore中 `mindspore.ops` 接口与上一版本相比，新增、删除和支
     mindspore.ops.Floor
     mindspore.ops.FloorDiv
     mindspore.ops.FloorMod
+    mindspore.ops.Geqrf
     mindspore.ops.Imag
     mindspore.ops.Inv
     mindspore.ops.Invert
@@ -352,6 +362,7 @@ Reduction算子
     mindspore.ops.ArgMaxWithValue
     mindspore.ops.Argmin
     mindspore.ops.ArgMinWithValue
+    mindspore.ops.EuclideanNorm
     mindspore.ops.ReduceAll
     mindspore.ops.ReduceAny
     mindspore.ops.ReduceMax
@@ -473,9 +484,12 @@ Array操作
     mindspore.ops.DepthToSpace
     mindspore.ops.DiagPart
     mindspore.ops.DType
+    mindspore.ops.Eig
+    mindspore.ops.Expand
     mindspore.ops.ExpandDims
     mindspore.ops.FFTWithSize
     mindspore.ops.FloatStatus
+    mindspore.ops.FillDiagonal
     mindspore.ops.Gather
     mindspore.ops.GatherD
     mindspore.ops.GatherNd
@@ -721,7 +735,7 @@ Parameter操作算子
 光谱算子
 ----------
 
-.. mscnautosummary::
+.. mscnplatformautosummary::
     :toctree: ops
     :nosignatures:
     :template: classtemplate.rst

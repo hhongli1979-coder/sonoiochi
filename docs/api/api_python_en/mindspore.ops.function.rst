@@ -156,6 +156,7 @@ Element-by-Element Operations
     mindspore.ops.addcmul
     mindspore.ops.addn
     mindspore.ops.addr
+    mindspore.ops.angle
     mindspore.ops.arccos
     mindspore.ops.arccosh
     mindspore.ops.arcsin
@@ -184,6 +185,7 @@ Element-by-Element Operations
     mindspore.ops.bitwise_or
     mindspore.ops.bitwise_xor
     mindspore.ops.ceil
+    mindspore.ops.copysign
     mindspore.ops.cos
     mindspore.ops.cosh
     mindspore.ops.deg2rad
@@ -196,6 +198,9 @@ Element-by-Element Operations
     mindspore.ops.floor
     mindspore.ops.floor_div
     mindspore.ops.floor_mod
+    mindspore.ops.heaviside
+    mindspore.ops.hypot
+    mindspore.ops.i0
     mindspore.ops.inv
     mindspore.ops.invert
     mindspore.ops.lcm
@@ -205,6 +210,8 @@ Element-by-Element Operations
     mindspore.ops.log2
     mindspore.ops.log10
     mindspore.ops.log1p
+    mindspore.ops.logaddexp
+    mindspore.ops.logaddexp2
     mindspore.ops.logical_and
     mindspore.ops.logical_not
     mindspore.ops.logical_or
@@ -355,6 +362,7 @@ Array Operation
 
     mindspore.ops.adaptive_max_pool2d
     mindspore.ops.affine_grid
+    mindspore.ops.arange
     mindspore.ops.batch_to_space_nd
     mindspore.ops.broadcast_to
     mindspore.ops.col2im
@@ -459,7 +467,7 @@ Sparse Functions
 COO Functions
 ++++++++++++++++
 
-.. mscnplatformautosummary::
+.. msplatformautosummary::
     :toctree: ops
     :nosignatures:
     :template: classtemplate.rst
@@ -500,7 +508,7 @@ COO Functions
 CSR Functions
 ++++++++++++++++
 
-.. mscnplatformautosummary::
+.. msplatformautosummary::
     :toctree: ops
     :nosignatures:
     :template: classtemplate.rst

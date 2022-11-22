@@ -27,7 +27,7 @@ class Assign(Primitive):
     """
     Assigns `Parameter` with a value.
 
-    Refer to :func:`mindspore.ops.assign` for more detail.
+    Refer to :func:`mindspore.ops.assign` for more details.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -154,33 +154,6 @@ class BoundingBoxEncode(PrimitiveWithInfer):
         validator.check_equal_int(len(stds), 4, "stds len", self.name)
 
 
-class BartlettWindow(Primitive):
-    r"""
-    Bartlett window function.
-
-    Refer to :func:`mindspore.ops.bartlett_window` for more details.
-
-    Supported Platforms:
-        ``GPU``
-
-    Examples:
-        >>> window_length = Tensor(5, mstype.int32)
-        >>> bartlett_window = ops.BartlettWindow(periodic=True, dtype=mstype.float32)
-        >>> output = bartlett_window(window_length)
-        >>> print(output)
-        [0.  0.4 0.8 0.8 0.4]
-    """
-
-    @prim_attr_register
-    def __init__(self, periodic=True, dtype=mstype.float32):
-        """Initialize BartlettWindow"""
-        self.add_prim_attr("max_length", 1000000)
-        validator.check_value_type("periodic", periodic, [bool], self.name)
-        validator.check_value_type("dtype", dtype, [mstype.Type], self.name)
-        valid_values = (mstype.float16, mstype.float32, mstype.float64)
-        validator.check_type_name("dtype", dtype, valid_values, self.name)
-
-
 class BoundingBoxDecode(Primitive):
     """
     Decodes bounding boxes locations.
@@ -250,22 +223,22 @@ class SampleDistortedBoundingBoxV2(Primitive):
     The latter is the generated distorted bounding box.
 
     Args:
-    seed (int, optional): If either `seed` or `seed2` is set to non-zero, the random number generator is
-        seeded by the given seed. Otherwise, it is seeded by a random seed. Default: 0.
-    seed2 (int, optional): A second seed to avoid seed collision. Default: 0.
-    aspect_ratio_range (Union[list(float), tuple(float)], optional): Specifying the valild range of aspect
-        ratio of cropped area. Aspect ratio of area = area_width / area_height. The value of this
-        attribute should be positive. Default: (0.75, 1.33).
-    area_range (Union[list(float), tuple(float)], optional): The cropped area of the image must contain a
-        fraction of the supplied image within this range. The value of this attribute should
-        be in range (0.0, 1.0]. Default: (0.05, 1.0).
-    max_attempts (int, optional): Number of attempts at generating a cropped region of the image
-        of the specified constraints. After max_attempts failures, return the entire image. The value of
-        this attribute should be positive. Default: 100.
-    use_image_if_no_bounding_boxes (bool, optional): Controls behavior if no bounding boxes supplied.
-        If no bounding boxes supplied (`bounding_boxes` in shape [0, N, 4] or [batch, 0, 4]), and this
-        attribute is set True, then assume an implicit bounding box covering the
-        whole input, else if this attribute is set False, then raise an error. Default: False.
+        seed (int, optional): If either `seed` or `seed2` is set to non-zero, the random number generator is
+            seeded by the given seed. Otherwise, it is seeded by a random seed. Default: 0.
+        seed2 (int, optional): A second seed to avoid seed collision. Default: 0.
+        aspect_ratio_range (Union[list(float), tuple(float)], optional): Specifying the valild range of aspect
+            ratio of cropped area. Aspect ratio of area = area_width / area_height. The value of this
+            attribute should be positive. Default: (0.75, 1.33).
+        area_range (Union[list(float), tuple(float)], optional): The cropped area of the image must contain a
+            fraction of the supplied image within this range. The value of this attribute should
+            be in range (0.0, 1.0]. Default: (0.05, 1.0).
+        max_attempts (int, optional): Number of attempts at generating a cropped region of the image
+            of the specified constraints. After max_attempts failures, return the entire image. The value of
+            this attribute should be positive. Default: 100.
+        use_image_if_no_bounding_boxes (bool, optional): Controls behavior if no bounding boxes supplied.
+            If no bounding boxes supplied (`bounding_boxes` in shape [0, N, 4] or [batch, 0, 4]), and this
+            attribute is set True, then assume an implicit bounding box covering the
+            whole input, else if this attribute is set False, then raise an error. Default: False.
 
     Inputs:
         - **image_size** (Tensor) - 1-D, containing [height, width, channels]. The value of this input
@@ -356,10 +329,8 @@ class CheckValid(Primitive):
     """
     Checks bounding box.
 
-    Checks whether the bounding box cross data and data border are valid.
-
-    .. warning::
-        specifying the valid boundary (heights x ratio, weights x ratio).
+    Checks whether the bounding boxes specified by `bboxes` is valid.
+    Returns True if the box is within borders specified by `img_metas`, False if not.
 
     Inputs:
         - **bboxes** (Tensor) - Bounding boxes tensor with shape (N, 4). "N" indicates the number of
@@ -412,7 +383,7 @@ class IOU(Primitive):
     Computes the intersection over union (IOU) or the intersection over foreground (IOF) based on the ground-truth and
     predicted regions.
 
-    Refer to :func:`mindspore.ops.iou` for more detail.
+    Refer to :func:`mindspore.ops.iou` for more details.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -450,10 +421,10 @@ class Partial(Primitive):
 
     Examples:
         >>> from mindspore import Tensor
-        >>> from mindspore.ops import operations as P
+        >>> import mindspore.ops as ops
         >>> def show_input(x, y, z):
         ...     return x, y, z
-        >>> partial = P.Partial()
+        >>> partial = ops.Partial()
         >>> partial_show_input = partial(show_input, Tensor(1))
         >>> output1 = partial_show_input(Tensor(2), Tensor(3))
         >>> print(output1)
@@ -569,7 +540,7 @@ class StopGradient(Primitive):
     StopGradient is used for eliminating the effect of a value on the gradient,
     such as truncating the gradient propagation from an output of a function.
 
-    Refer to :func:`mindspore.ops.stop_gradient` for more detail.
+    Refer to :func:`mindspore.ops.stop_gradient` for more details.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -824,64 +795,3 @@ class PyFunc(PrimitiveWithInfer):
         logger.warning("The function output are empty tuple. Add a placeholder instead. "
                        "Do not use it as it could be any uninitialized data.")
         return (mstype.int32,)
-
-
-class BlackmanWindow(Primitive):
-    r"""
-    Blackman window function.
-
-    The input "window_length" is a tensor that datatype must be a integer, which
-    controlling the returned window size. In particular, If "window_length" =1,
-    the returned window contains a single value 1.
-    Attr "periodic" determines whether the returned window trims off the last duplicate value
-    from the symmetric window and is ready to be used as a periodic window with functions.
-    Therefore, if attr "periodic" is true, the "N" in formula is in fact "window_length" + 1.
-
-    .. math::
-
-        w[n] = 0.42 - 0.5 cos(\frac{2\pi n}{N - 1}) + 0.08 cos(\frac{4\pi n}{N - 1})
-
-        \text{where : N is the full window size.}
-
-    Args:
-        periodic (bool): If True, returns a window to be used as periodic function.
-            If False, return a symmetric window. Default: True.
-        dtype (mindspore.dtype): the desired data type of returned tensor.
-            Only float16, float32 and float64 is allowed. Default: mindspore.float32.
-
-    Inputs:
-        - **window_length** (Tensor) - the size of returned window, with data type int32, int64.
-          The input data should be an integer with a value of [0, 1000000].
-
-    Outputs:
-        A 1-D tensor of size "window_length" containing the window. Its datatype is set by the attr 'dtype'.
-
-    Raises:
-        TypeError: If "window_length" is not a Tensor.
-        TypeError: If "periodic" is not a bool.
-        TypeError: If "dtype" is not one of: float16, float32, float64.
-        TypeError: If the type of "window_length" is not one of: int32, int64.
-        ValueError: If the value range of "window_length" is not [0,1000000].
-        ValueError: If the dimension of "window_length" is not 0.
-
-    Supported Platforms:
-        ``Ascend`` ``CPU``
-
-    Examples:
-        >>> window_length = Tensor(10, mindspore.int32)
-        >>> blackman_window = ops.BlackmanWindow(periodic = True, dtype = mindspore.float32)
-        >>> output = blackman_window(window_length)
-        >>> print(output)
-        [-2.9802322e-08  4.0212840e-02  2.0077014e-01  5.0978714e-01
-          8.4922993e-01  1.0000000e+00  8.4922981e-01  5.0978690e-01
-          2.0077008e-01  4.0212870e-02]
-    """
-
-    @prim_attr_register
-    def __init__(self, periodic=True, dtype=mstype.float32):
-        """Initialize BlackmanWindow"""
-        self.add_prim_attr("max_length", 1000000)
-        validator.check_value_type("periodic", periodic, [bool], self.name)
-        validator.check_value_type("dtype", dtype, [mstype.Type], self.name)
-        valid_values = (mstype.float16, mstype.float32, mstype.float64)
-        validator.check_type_name("dtype", dtype, valid_values, self.name)

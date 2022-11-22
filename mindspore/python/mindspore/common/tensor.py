@@ -1035,6 +1035,13 @@ class Tensor(Tensor_):
             axis = ()
         return tensor_operator_registry.get('all')(keep_dims)(self, axis)
 
+    def angle(self):
+        r"""
+        For details, please refer to :func:`mindspore.ops.angle`.
+        """
+        self._init_check()
+        return tensor_operator_registry.get('angle')(self)
+
     def any(self, axis=(), keep_dims=False):
         """
         Check any tensor element along a given axis evaluate to True.
@@ -1418,12 +1425,37 @@ class Tensor(Tensor_):
         validator.check_value_type('eps', eps, (float,), 'Tensor.logit')
         return tensor_operator_registry.get('logit')(self, eps)
 
+    def logaddexp(self, other):
+        r"""
+        For details, please refer to :func:`mindspore.ops.logaddexp`.
+        """
+        return tensor_operator_registry.get('logaddexp')(self, other)
+
+    def logaddexp2(self, other):
+        r"""
+        For details, please refer to :func:`mindspore.ops.logaddexp2`.
+        """
+        return tensor_operator_registry.get('logaddexp2')(self, other)
+
+    def logsumexp(self, dim, keepdim=False):
+        r"""
+        For details, please refer to :func:`mindspore.ops.logsumexp`.
+        """
+        return tensor_operator_registry.get('logsumexp')(self, dim, keepdim)
+
     def log_matrix_determinant(self):
         r"""
         For details, please refer to :func:`mindspore.ops.log_matrix_determinant`.
         """
         self._init_check()
         return tensor_operator_registry.get('log_matrix_determinant')(self)
+
+    def i0(self):
+        r"""
+        For details, please refer to :func:`mindspore.ops.i0`.
+        """
+        self._init_check()
+        return tensor_operator_registry.get('i0')(self)
 
     def isclose(self, x2, rtol=1e-05, atol=1e-08, equal_nan=False):
         """
@@ -1695,6 +1727,13 @@ class Tensor(Tensor_):
         """
         self._init_check()
         return tensor_operator_registry.get('rad2deg')(self)
+
+    def copysign(self, other):
+        r"""
+        For details, please refer to :func:`mindspore.ops.copysign`.
+        """
+        self._init_check()
+        return tensor_operator_registry.get('copysign')(self, other)
 
     def nelement(self):
         r"""
@@ -3343,6 +3382,21 @@ class Tensor(Tensor_):
         """
         self._init_check()
         return tensor_operator_registry.get('hardshrink')(lambd)(self)
+
+    def heaviside(self, values):
+        r"""
+        For details, please refer to :func:`mindspore.ops.heaviside`.
+        """
+        self._init_check()
+        return tensor_operator_registry.get('heaviside')(self, values)
+
+
+    def hypot(self, other):
+        r"""
+        For details, please refer to :func:`mindspore.ops.hypot`.
+        """
+        self._init_check()
+        return tensor_operator_registry.get('hypot')(self, other)
 
     def soft_shrink(self, lambd=0.5):
         r"""

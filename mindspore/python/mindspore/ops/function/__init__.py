@@ -25,6 +25,7 @@ from . import (
     math_func,
     nn_func,
     linalg_func,
+    clip_func,
 )
 from .array_func import (
     unique,
@@ -96,6 +97,7 @@ from .array_func import (
     space_to_batch_nd,
     batch_to_space_nd,
     range,
+    arange,
     select,
     one_hot,
     matrix_diag,
@@ -135,6 +137,7 @@ from .math_func import (
     absolute,
     abs,
     argmin,
+    angle,
     tensor_add,
     add,
     addcdiv,
@@ -248,6 +251,7 @@ from .math_func import (
     positive,
     numel,
     permute,
+    i0,
     bernoulli,
     bessel_i0,
     bessel_i0e,
@@ -533,6 +537,9 @@ from .sparse_unary_func import (
     coo_sigmoid,
     coo_sin
 )
+from .clip_func import (
+    clip_by_value,
+)
 
 __all__ = []
 __all__.extend(array_func.__all__)
@@ -548,4 +555,5 @@ __all__.extend(image_func.__all__)
 __all__.extend(spectral_func.__all__)
 __all__.extend(vmap_func.__all__)
 __all__.extend(sparse_unary_func.__all__)
+__all__.extend(clip_func.__all__)
 __all__.sort()

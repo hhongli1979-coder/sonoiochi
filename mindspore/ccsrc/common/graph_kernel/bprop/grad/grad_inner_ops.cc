@@ -182,7 +182,7 @@ REG_BPROP_BUILDER("FillV2").SetBody([](const BpropIRBuilder *ib) -> NodePtrList 
   return {ib->ZerosLike(shape), ib->Cast(dvalue, dout_typeptr)};
 });
 
-REG_BPROP_BUILDER(kTensorCopySlicesOpName).SetBody([](const BpropIRBuilder *ib) -> NodePtrList {
+REG_BPROP_BUILDER("TensorCopySlices").SetBody([](const BpropIRBuilder *ib) -> NodePtrList {
   auto update = ib->GetInput(kIndex1);
   auto begin = ib->GetInput(kIndex2);
   auto end = ib->GetInput(kIndex3);
@@ -205,7 +205,7 @@ REG_BPROP_BUILDER(kTensorCopySlicesOpName).SetBody([](const BpropIRBuilder *ib) 
 
 REG_BPROP_BUILDER("Roll").SetBody([](const BpropIRBuilder *ib) -> NodePtrList {
   auto dout = ib->GetInput(kIndex2);
-  std::vector<int64_t> shift = GetAxisList(ib->GetAttr("shift"));
+  std::vector<int64_t> shift = GetIntList(ib->GetAttr("shift"));
   std::transform(shift.begin(), shift.end(), shift.begin(), [](const int64_t &e) { return -e; });
   return {ib->Emit("Roll", {dout}, {{"axis", ib->GetAttr("axis")}, {"shift", MakeValue(shift)}})};
 });

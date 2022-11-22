@@ -54,12 +54,17 @@ Neural Network
     mindspore.ops.Conv3D
     mindspore.ops.Conv3DTranspose
     mindspore.ops.CTCGreedyDecoder
+    mindspore.ops.Dilation2D
     mindspore.ops.Dropout
     mindspore.ops.Dropout2D
     mindspore.ops.Dropout3D
     mindspore.ops.DynamicGRUV2
     mindspore.ops.DynamicRNN
     mindspore.ops.Flatten
+    mindspore.ops.FractionalAvgPool
+    mindspore.ops.FractionalMaxPool
+    mindspore.ops.FractionalMaxPoolWithFixedKsize
+    mindspore.ops.FractionalMaxPool3DWithFixedKsize
     mindspore.ops.GridSampler3D
     mindspore.ops.LayerNorm
     mindspore.ops.LRN
@@ -189,6 +194,7 @@ Sampling Operator
     :template: classtemplate.rst
     
     mindspore.ops.ComputeAccidentalHits
+    mindspore.ops.GridSampler2D
     mindspore.ops.LogUniformCandidateSampler
     mindspore.ops.UniformCandidateSampler
     
@@ -207,6 +213,7 @@ Image Processing
     mindspore.ops.CheckValid
     mindspore.ops.CombinedNonMaxSuppression
     mindspore.ops.CropAndResize
+    mindspore.ops.ExtractGlimpse
     mindspore.ops.ExtractVolumePatches
     mindspore.ops.HSVToRGB
     mindspore.ops.IOU
@@ -221,7 +228,7 @@ Image Processing
     mindspore.ops.ROIAlign
     mindspore.ops.SampleDistortedBoundingBoxV2
     mindspore.ops.ScaleAndTranslate
-    
+
 Text Processing
 ^^^^^^^^^^^^^^^
 
@@ -229,7 +236,7 @@ Text Processing
     :toctree: ops
     :nosignatures:
     :template: classtemplate.rst
-    
+
     mindspore.ops.NoRepeatNGram
 
 Mathematical Operators
@@ -259,6 +266,7 @@ Mathematical Operators
     mindspore.ops.Complex
     mindspore.ops.ComplexAbs
     mindspore.ops.Cross
+    mindspore.ops.Gcd
 
 Element-wise Operator
 ^^^^^^^^^^^^^^^^^^^^^
@@ -290,6 +298,7 @@ Element-wise Operator
     mindspore.ops.Conj
     mindspore.ops.Cos
     mindspore.ops.Cosh
+    mindspore.ops.Digamma
     mindspore.ops.Div
     mindspore.ops.DivNoNan
     mindspore.ops.Einsum
@@ -301,6 +310,7 @@ Element-wise Operator
     mindspore.ops.Floor
     mindspore.ops.FloorDiv
     mindspore.ops.FloorMod
+    mindspore.ops.Geqrf
     mindspore.ops.Imag
     mindspore.ops.Inv
     mindspore.ops.Invert
@@ -351,6 +361,7 @@ Reduction Operator
     mindspore.ops.ArgMaxWithValue
     mindspore.ops.Argmin
     mindspore.ops.ArgMinWithValue
+    mindspore.ops.EuclideanNorm
     mindspore.ops.ReduceAll
     mindspore.ops.ReduceAny
     mindspore.ops.ReduceMax
@@ -472,9 +483,12 @@ Array Operation
     mindspore.ops.DepthToSpace
     mindspore.ops.DiagPart
     mindspore.ops.DType
+    mindspore.ops.Eig
+    mindspore.ops.Expand
     mindspore.ops.ExpandDims
     mindspore.ops.FFTWithSize
     mindspore.ops.FloatStatus
+    mindspore.ops.FillDiagonal
     mindspore.ops.Gather
     mindspore.ops.GatherD
     mindspore.ops.GatherNd
@@ -718,7 +732,7 @@ Customizing Operator
 Spectral Operator
 -----------------
 
-.. autosummary::
+.. msplatformautosummary::
     :toctree: ops
     :nosignatures:
     :template: classtemplate.rst

@@ -302,7 +302,7 @@ class AdaptiveAvgPool2D(AdaptiveAvgPool2DV1):
     r"""
     2D adaptive average pooling for temporal data.
 
-    Refer to :func:`mindspore.ops.adaptive_avg_pool2d` for more detail.
+    Refer to :func:`mindspore.ops.adaptive_avg_pool2d` for more details.
 
     Supported Platforms:
         ``GPU``
@@ -415,7 +415,7 @@ class AdaptiveMaxPool3D(Primitive):
     r"""
     Applies a 3D adaptive max pooling over an input signal composed of several input planes.
 
-    Refer to :func:`mindspore.ops.adaptive_max_pool3d` for more detail.
+    Refer to :func:`mindspore.ops.adaptive_max_pool3d` for more details.
 
     Supported Platforms:
         ``GPU`` ``CPU``
@@ -446,7 +446,7 @@ class Softmax(Primitive):
     r"""
     Applies the Softmax operation to the input tensor on the specified axis.
 
-    Refer to :func:`mindspore.ops.softmax` for more detail.
+    Refer to :func:`mindspore.ops.softmax` for more details.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -474,7 +474,7 @@ class LogSoftmax(Primitive):
     r"""
     Log Softmax activation function.
 
-    Refer to :func:`mindspore.ops.log_softmax` for more detail.
+    Refer to :func:`mindspore.ops.log_softmax` for more details.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -809,7 +809,7 @@ class Elu(Primitive):
 
     Inputs:
         - **input_x** (Tensor) - The input of ELU is a Tensor of any dimension with data type of
-        float16, float32 or float64.
+          float16, float32 or float64.
 
     Outputs:
         Tensor, has the same shape and data type as `input_x`.
@@ -843,7 +843,7 @@ class HSwish(Primitive):
     r"""
     Hard swish activation function.
 
-    Refer to :func:`mindspore.ops.hardswish` for more detail.
+    Refer to :func:`mindspore.ops.hardswish` for more details.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -931,7 +931,7 @@ class Tanh(Primitive):
 
     Computes hyperbolic tangent of input element-wise.
 
-    Refer to :func:`mindspore.ops.tanh` for more detail.
+    Refer to :func:`mindspore.ops.tanh` for more details.
 
     Supported Platforms:
         ``Ascend`` ``GPU``  ``CPU``
@@ -1340,7 +1340,7 @@ class Conv2D(Primitive):
     r"""
     2D convolution layer.
 
-    Refer to :func:`mindspore.ops.conv2d` for more detail.
+    Refer to :func:`mindspore.ops.conv2d` for more details.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -2251,7 +2251,7 @@ class AvgPool(_Pool):
     r"""
     Average pooling operation.
 
-    Refer to :func:`mindspore.ops.avg_pool2d` for more detail.
+    Refer to :func:`mindspore.ops.avg_pool2d` for more details.
 
     Args:
         kernel_size (Union[int, tuple[int]]): The size of kernel used to take the average value,
@@ -2581,7 +2581,7 @@ class Conv2DTranspose(Conv2DBackpropInput):
         out_channel (int): The dimensionality of the output space.
         kernel_size (Union[int, tuple[int]]): The size of the convolution window.
         pad_mode (str): Modes to fill padding. It could be "valid", "same", or "pad". Default: "valid".
-            Please refer to :class:`mindspore.nn.Conv2DTranspose` for more specifications about `pad_mode`.
+            Please refer to :class:`mindspore.nn.Conv2dTranspose` for more specifications about `pad_mode`.
         pad (Union[int, tuple[int]]): The pad value to be filled. Default: 0. If `pad` is an integer, the paddings of
                     top, bottom, left and right are the same, equal to pad. If `pad` is a tuple of four integers, the
                     padding of top, bottom, left and right equal to pad[0], pad[1], pad[2], and pad[3] correspondingly.
@@ -2972,7 +2972,7 @@ class SmoothL1Loss(Primitive):
     r"""
     Calculate the smooth L1 loss, and the L1 loss function has robustness.
 
-    Refer to :func:`mindspore.ops.smooth_l1_loss` for more detail.
+    Refer to :func:`mindspore.ops.smooth_l1_loss` for more details.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -3645,7 +3645,7 @@ class ResizeBilinear(PrimitiveWithInfer):
     The resizing only affects the lower two dimensions which represent the height and width. The input images
     can be represented by different data types, but the data types of output images are always float32.
 
-    For general resize, refer to :func:`mindspore.ops.interpolate` for more detail.
+    For general resize, refer to :func:`mindspore.ops.interpolate` for more details.
 
     .. warning::
         This interface does not support dynamic shape and is subject to change or deletion,
@@ -3778,7 +3778,7 @@ class UpsampleTrilinear3D(Primitive):
         >>> out = ops(Tensor(input_data=np.random.randn(2, 3, 4, 512, 256)))
         >>> print(out.shape)
         (2, 3, 4, 64, 48)
-
+        ...
         >>> ops = P.UpsampleTrilinear3D(output_size=[2, 4, 4])
         >>> in_x = Tensor(np.arange(1, 5, dtype=np.float32).reshape((1, 1, 1, 2, 2)))
         >>> out = ops(in_x)
@@ -3957,7 +3957,7 @@ class FastGeLU(Primitive):
     r"""
     Fast Gaussian Error Linear Units activation function.
 
-    Refer to :func:`mindspore.ops.fast_gelu` for more detail.
+    Refer to :func:`mindspore.ops.fast_gelu` for more details.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -4071,7 +4071,7 @@ class LSTM(PrimitiveWithInfer):
     """
     Performs the Long Short-Term Memory (LSTM) on the input.
 
-    For detailed information, please refer to :class:`mindspore.nn.LSTM`.
+    For detailsed information, please refer to :class:`mindspore.nn.LSTM`.
 
     Args:
         input_size (int): Number of features of input.
@@ -4079,8 +4079,8 @@ class LSTM(PrimitiveWithInfer):
         num_layers (int): Number of layers of stacked LSTM.
         has_bias (bool): Whether the cell has bias `b_ih` and `b_hh`.
         bidirectional (bool): Specifies whether it is a bidirectional LSTM.
-        dropout (float, optional): If not 0, append `Dropout` layer on the outputs of each
-            LSTM layer except the last layer. The range of dropout is [0.0, 1.0]. Default: 0.0.
+        dropout (float): If not 0, append `Dropout` layer on the outputs of each
+            LSTM layer except the last layer. The range of dropout is [0.0, 1.0].
 
     Inputs:
         - **input** (Tensor) - Tensor of shape (seq_len, batch_size, `input_size`) or
@@ -4316,7 +4316,7 @@ class Pad(Primitive):
     r"""
     Pads the input tensor according to the paddings.
 
-    Refer to :func:`mindspore.ops.pad` for more detail. Use :func:`mindspore.ops.pad` instead if `paddings` has
+    Refer to :func:`mindspore.ops.pad` for more details. Use :func:`mindspore.ops.pad` instead if `paddings` has
     negative values.
 
     Args:
@@ -6517,7 +6517,7 @@ class ApplyProximalGradientDescent(Primitive):
     r"""
     Updates relevant entries according to the FOBOS(Forward Backward Splitting) algorithm.
     Refer to the paper `Efficient Learning using Forward-Backward Splitting
-    <http://papers.nips.cc//paper/3793-efficient-learning-using-forward-backward-splitting.pdf>`_ for more detail.
+    <http://papers.nips.cc//paper/3793-efficient-learning-using-forward-backward-splitting.pdf>`_ for more details.
 
     .. math::
         \begin{array}{ll} \\
@@ -6935,7 +6935,7 @@ class Dropout(PrimitiveWithCheck):
     with probability 1-`keep_prob` from a Bernoulli distribution. It plays the
     role of reducing neuron correlation and avoid overfitting.
 
-    Refer to :func:`mindspore.ops.dropout` for more detail.
+    Refer to :func:`mindspore.ops.dropout` for more details.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -6974,7 +6974,7 @@ class Dropout2D(PrimitiveWithInfer):
     Note:
         The keep probability :math:`keep\_prob` is equal to :math:`1 - p` in :func:`mindspore.ops.dropout2d`.
 
-    Refer to :func:`mindspore.ops.dropout2d` for more detail.
+    Refer to :func:`mindspore.ops.dropout2d` for more details.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -7007,7 +7007,7 @@ class Dropout3D(PrimitiveWithInfer):
     Note:
         The keep probability :math:`keep\_prob` is equal to :math:`1 - p` in :func:`mindspore.ops.dropout3d`.
 
-    Refer to :func:`mindspore.ops.dropout3d` for more detail.
+    Refer to :func:`mindspore.ops.dropout3d` for more details.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -7118,7 +7118,7 @@ class CTCGreedyDecoder(Primitive):
     r"""
     Performs greedy decoding on the logits given in inputs.
 
-    Refer to :func:`mindspore.ops.ctc_greedy_decoder` for more detail.
+    Refer to :func:`mindspore.ops.ctc_greedy_decoder` for more details.
 
     Supported Platforms:
         ``Ascend`` ``CPU``
@@ -7449,7 +7449,7 @@ class InTopK(Primitive):
     r"""
     Determines whether the targets are in the top `k` predictions.
 
-    Refer to :func:`mindspore.ops.intopk` for more detail.
+    Refer to :func:`mindspore.ops.intopk` for more details.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -7649,7 +7649,7 @@ class Conv3D(Primitive):
     r"""
     3D convolution layer.
 
-    Refer to :func:`mindspore.ops.conv3d` for more detail.
+    Refer to :func:`mindspore.ops.conv3d` for more details.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -7998,7 +7998,7 @@ class CTCLossV2(Primitive):
     """
 
     @prim_attr_register
-    def __init__(self, blank, reduction="none", zero_infinity=False):
+    def __init__(self, blank=0, reduction="none", zero_infinity=False):
         """Initialize CTCLossV2"""
         self.init_prim_io_names(inputs=["log_probs", "targets", "input_lengths", "target_lengths"],
                                 outputs=["neg_log_likelihood", "log_alpha"])
@@ -8256,7 +8256,7 @@ class Dilation2D(Primitive):
         \text{input}(N_i, C_j, s_0 \times h + d_0 \times m, s_1 \times w + d_1 \times n) + \text{filter}(C_j, m, n)
 
     .. warning::
-        This operator is an experimental operator, which has some accuracy problems for some inputs.
+        This operator is an experimental operator.
         If the input data type is float32, this operator is still executed in float16 mode.
 
     Args:
@@ -8368,7 +8368,7 @@ class SoftShrink(Primitive):
     r"""
     Applies the SoftShrink function element-wise.
 
-    Refer to :func:`mindspore.ops.soft_shrink` for more detail.
+    Refer to :func:`mindspore.ops.soft_shrink` for more details.
 
     Supported Platforms:
         ``Ascend`` ``CPU`` ``GPU``
@@ -8396,7 +8396,7 @@ class HShrink(Primitive):
     r"""
     Hard Shrink activation function.
 
-    Refer to :func:`mindspore.ops.hardshrink` for more detail.
+    Refer to :func:`mindspore.ops.hardshrink` for more details.
 
     Supported Platforms:
         ``Ascend`` ``CPU`` ``GPU``
@@ -9091,18 +9091,20 @@ class FractionalMaxPool(Primitive):
             Pooling ratio for each dimension of value should be >=0, currently only support for row and col
             dimension. The first and last elements must be 1.0 because we don't allow pooling on batch and
             channels dimensions.
-        pseudo_random(bool): An optional bool. Defaults to False. When set to True, generates the pooling
+        pseudo_random(bool, optional): When set to True, generates the pooling
             sequence in a pseudo random fashion, otherwise, in a random fashion.
             Check paper Benjamin Graham, Fractional Max-Pooling for difference between pseudo_random and
-            random.
-        overlapping(bool): An optional bool. Defaults to False. When set to True, it means when pooling,
+            random. Defaults to False.
+        overlapping(bool, optional): When set to True, it means when pooling,
             the values at the boundary of adjacent pooling cells are used by both cells.
-        deterministic(bool): An optional bool. Defaults to False. When set to True, a fixed pooling region
+            When set to False, the values are not reused. Defaults to False.
+        deterministic(bool, optional): When set to True, a fixed pooling region
             will be used when iterating over a FractionalMaxPool node in the computation graph. Mainly
-            used in unit test to make FractionalMaxPool deterministic.
-        seed(int): An optional int. Defaults to 0. If either seed or seed2 are set to be non-zero, the
-            random number generator is seeded by the given seed. Otherwise, it is seeded by a random seed.
-        seed2(int): An optional int. Defaults to 0. An second seed to avoid seed collision.
+            used in unit test to make FractionalMaxPool deterministic. When set to False,
+            fixed pool regions will not be used. Defaults to False.
+        seed(int, optional): If either seed or seed2 are set to be non-zero, the random number generator is
+            seeded by the given seed. Otherwise, it is seeded by a random seed. Defaults to 0.
+        seed2(int, optional): An second seed to avoid seed collision. Defaults to 0.
 
     Inputs:
         - **x** (Tensor) -The data type must be one of the following types: float32, float64, int32, int64.
@@ -9268,18 +9270,20 @@ class FractionalAvgPool(Primitive):
             Pooling ratio for each dimension of value should be >=0, currently only support for row and col
             dimension. The first and last elements must be 1.0 because we don't allow pooling on batch and
             channels dimensions.
-        pseudo_random(bool): An optional bool. Defaults to False. When set to True, generates the pooling
+        pseudo_random(bool, optional): When set to True, generates the pooling
             sequence in a pseudorandom fashion, otherwise, in a random fashion.
             Check paper Benjamin Graham, Fractional Max-Pooling for difference between pseudo_random and
-            random.
-        overlapping(bool): An optional bool. Defaults to False. When set to True, it means when pooling,
+            random. Defaults to False.
+        overlapping(bool, optional): When set to True, it means when pooling,
             the values at the boundary of adjacent pooling cells are used by both cells.
-        deterministic(bool): An optional bool. Defaults to False. When set to True, a fixed pooling region
+            When set to False, the values are not reused. Defaults to False.
+        deterministic(bool, optional): When set to True, a fixed pooling region
             will be used when iterating over a FractionalAvgPool node in the computation graph. Mainly
-            used in unit test to make FractionalAvgPool deterministic.
-        seed(int): An optional int. Defaults to 0. If either seed or seed2 are set to be non-zero, the
-            random number generator is seeded by the given seed. Otherwise, it is seeded by a random seed.
-        seed2(int): An optional int. Defaults to 0. An second seed to avoid seed collision.
+            used in unit test to make FractionalAvgPool deterministic. When set to False,
+            fixed pool regions will not be used. Defaults to False.
+        seed(int, optional): If either seed or seed2 are set to be non-zero, the random number generator
+            is seeded by the given seed. Otherwise, it is seeded by a random seed. Defaults to 0.
+        seed2(int, optional): An second seed to avoid seed collision. Defaults to 0.
 
     Inputs:
         - **x** (Tensor) -The data type must be one of the following types: float32, float64, int32, int64.
@@ -9357,7 +9361,7 @@ class NthElement(Primitive):
         ValueError**: If n is out of :math:`[0, input.shape[-1])`.
 
     Supported Platforms:
-         ``Ascend`` ``GPU`` ``CPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> input = Tensor(np.array([[1,2,3],[4,5,6]]) , mstype.int8)
@@ -9499,7 +9503,7 @@ class TripletMarginLoss(Primitive):
             `Learning local feature descriptors with triplets and shallow convolutional neural networks`
             by V. Balntas, E. Riba et al. Default: "False".
         reduction (str, optional): Apply specific reduction method to the
-        output: 'none', 'mean', 'sum'. Default: "mean".
+            output: 'none', 'mean', 'sum'. Default: "mean".
 
     Inputs:
         - **x** (Tensor) - A sample randomly selected from the training set. Data type must be BasicType.
@@ -9557,7 +9561,7 @@ class DeformableOffsets(Primitive):
     r"""
     Computes the deformed convolution output with the expected input.
 
-    Refer to :func:`mindspore.ops.deformable_conv2d` for more detail.
+    Refer to :func:`mindspore.ops.deformable_conv2d` for more details.
 
     Supported Platforms:
         ``Ascend`` ``CPU`` ``GPU``
@@ -9616,8 +9620,8 @@ class GridSampler2D(Primitive):
             "bilinear" or "nearest". Default: "bilinear".
         padding_mode (str): An optional string specifying the pad method. The optional values are "zeros", "border" or
             "reflection". Default: "zeros".
-        align_corners (bool): An optional bool. If "true", the centers of the corner pixels of the input and output
-            tensors are aligned. Defaults to "false".
+        align_corners (bool): An optional bool. When set to True, the centers of the corner pixels of the input
+            and output tensors are aligned. When set to False, it is not aligned. Defaults to False.
 
     Inputs:
         - **input_x** (Tensor) - A 4-D tensor with dtype of float16 or float32 and shape of :math:`(N, C,

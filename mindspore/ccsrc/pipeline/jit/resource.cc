@@ -117,7 +117,7 @@ BuiltInTypeMap &GetMethodMap() {
      }},
     {kObjectTypeTuple,
      {
-       {"__len__", prim::kPrimTupleLen},                  // P.tuple_len,
+       {"__len__", prim::kPrimSequenceLen},               // P.sequence_len,
        {"__getitem__", prim::kPrimTupleGetItem},          // P.tuple_getitem,
        {"__setitem__", prim::kPrimTupleSetItem},          // P.tuple_setitem,
        {"__ms_iter__", prim::kPrimIdentity},              // P.identity,
@@ -127,7 +127,7 @@ BuiltInTypeMap &GetMethodMap() {
      }},
     {kObjectTypeList,
      {
-       {"__len__", prim::kPrimListLen},                  // P.list_len,
+       {"__len__", prim::kPrimSequenceLen},              // P.sequence_len,
        {"__getitem__", prim::kPrimListGetItem},          // P.list_getitem,
        {"__setitem__", prim::kPrimListSetItem},          // P.list_setitem,
        {"__ms_iter__", prim::kPrimIdentity},             // P.identity
@@ -166,6 +166,7 @@ BuiltInTypeMap &GetMethodMap() {
        {"addcmul", std::string("addcmul")},                                // C.addcmul
        {"all", std::string("all_")},                                       // C.reduce_all
        {"atan2", std::string("atan2")},                                    // P.Atan2
+       {"angle", std::string("angle")},                                    // C.reduce_any
        {"any", std::string("any_")},                                       // C.reduce_any
        {"__add__", std::string("add")},                                    // C.add
        {"__sub__", std::string("sub")},                                    // C.sub
@@ -234,6 +235,7 @@ BuiltInTypeMap &GetMethodMap() {
        {"index_fill", std::string("index_fill")},                          // index_fill()
        {"repeat_interleave", std::string("repeat_interleave")},            // repeat_interleave()
        {"copy", std::string("copy")},                                      // copy()
+       {"copysign", std::string("copysign")},                              // copysign()
        {"inplace_update", std::string("inplace_update")},                  // P.InplaceUpdate
        {"lerp", std::string("lerp")},                                      // lerp()
        {"lcm", std::string("lcm")},                                        // F.lcm()
@@ -256,6 +258,9 @@ BuiltInTypeMap &GetMethodMap() {
        {"remainder", std::string("remainder")},                            // remainder()
        {"log10", std::string("log10")},                                    // F.log10()
        {"log2", std::string("log2")},                                      // F.log2()
+       {"logaddexp", std::string("logaddexp")},                            // logaddexp()
+       {"logaddexp2", std::string("logaddexp2")},                          // logaddexp2()
+       {"logsumexp", std::string("logsumexp")},                            // logsumexp()
        {"minimum", std::string("minimum")},                                // P.Minimum()
        {"cosh", std::string("cosh")},                                      // P.Cosh()
        {"tanh", std::string("tanh")},                                      // P.Tanh()
@@ -276,6 +281,7 @@ BuiltInTypeMap &GetMethodMap() {
        {"select", std::string("select")},                                  // P.Select()
        {"choose", std::string("choose")},                                  // P.Select()
        {"diagonal", std::string("diagonal")},                              // P.Eye()
+       {"i0", std::string("i0")},                                          // F.i0()
        {"isclose", std::string("isclose")},                                // P.IsClose()
        {"is_floating_point", std::string("is_floating_point")},            // is_floating_point()
        {"is_signed", std::string("is_signed")},                            // is_signed()
@@ -314,6 +320,8 @@ BuiltInTypeMap &GetMethodMap() {
        {"fliplr", std::string("fliplr")},                                  // fliplr
        {"flipud", std::string("flipud")},                                  // flipud
        {"hardshrink", std::string("hardshrink")},                          // P.hshrink
+       {"heaviside", std::string("heaviside")},                            // F.heaviside
+       {"hypot", std::string("hypot")},                                    // F.hypot
        {"soft_shrink", std::string("soft_shrink")},                        // P.SoftShrink
        {"gather_nd", std::string("gather_nd")},                            // P.GatherNd()
        {"unique_consecutive", std::string("unique_consecutive")},          // UniqueConsecutive()

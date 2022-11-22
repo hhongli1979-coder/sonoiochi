@@ -156,6 +156,7 @@ mindspore.ops.function
     mindspore.ops.addcmul
     mindspore.ops.addn
     mindspore.ops.addr
+    mindspore.ops.angle
     mindspore.ops.arccosh
     mindspore.ops.arcsin
     mindspore.ops.arctan
@@ -183,6 +184,7 @@ mindspore.ops.function
     mindspore.ops.bitwise_or
     mindspore.ops.bitwise_xor
     mindspore.ops.ceil
+    mindspore.ops.copysign
     mindspore.ops.cos
     mindspore.ops.cosh
     mindspore.ops.deg2rad
@@ -195,6 +197,9 @@ mindspore.ops.function
     mindspore.ops.floor
     mindspore.ops.floor_div
     mindspore.ops.floor_mod
+    mindspore.ops.heaviside
+    mindspore.ops.hypot
+    mindspore.ops.i0
     mindspore.ops.inv
     mindspore.ops.invert
     mindspore.ops.lcm
@@ -204,6 +209,8 @@ mindspore.ops.function
     mindspore.ops.log2
     mindspore.ops.log10
     mindspore.ops.log1p
+    mindspore.ops.logaddexp
+    mindspore.ops.logaddexp2
     mindspore.ops.logical_and
     mindspore.ops.logical_not
     mindspore.ops.logical_or
@@ -355,6 +362,7 @@ Array操作
 
     mindspore.ops.adaptive_max_pool2d
     mindspore.ops.affine_grid
+    mindspore.ops.arange
     mindspore.ops.batch_to_space_nd
     mindspore.ops.broadcast_to
     mindspore.ops.col2im

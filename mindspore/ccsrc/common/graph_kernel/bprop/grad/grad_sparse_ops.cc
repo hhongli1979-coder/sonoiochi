@@ -204,8 +204,8 @@ REG_BPROP_BUILDER("CSRReduceSum").SetBody([](const BpropIRBuilder *ib) -> NodePt
   auto shape = ib->GetInput(kIndex3);
   auto axis = ib->GetInput(kIndex4);
   auto dout = ib->GetInput(kIndex6);
-  auto shape_vec = GetAxisValue(shape);
-  auto output_shape_kept_dims = ReduceShape(shape_vec, GetAxisValue(axis));
+  auto shape_vec = GetIntList(shape);
+  auto output_shape_kept_dims = ReduceShape(shape_vec, GetIntList(axis));
   auto tile_scaling = TupleDiv(shape_vec, output_shape_kept_dims);
   auto values_grad_dense = ib->Tile(ib->Reshape(dout, output_shape_kept_dims), tile_scaling);
   auto values_grad = ib->Emit("CSRGather", {indptr, indices, values_grad_dense, shape});
@@ -231,7 +231,7 @@ REG_BPROP_BUILDER("CSRMV").SetBody([](const BpropIRBuilder *ib) -> NodePtrList {
   auto zero = ib->Value<int64_t>(0);
   auto cols_transposed = ib->Emit("Gather", {rows, cols_indexing, zero});
   auto values_transposed = ib->Emit("Gather", {values, cols_indexing, zero});
-  auto dense_shape_vec = GetAxisValue(dense_shape);
+  auto dense_shape_vec = GetIntList(dense_shape);
   auto indptr_transposed = ib->Emit("COO2CSR", {rows_transposed, ib->Value(dense_shape_vec.at(1))});
   NodePtr t1 = nullptr;
   NodePtr t2 = nullptr;
@@ -275,7 +275,7 @@ REG_BPROP_BUILDER("CSRDiv").SetBody([](const BpropIRBuilder *ib) -> NodePtrList 
   auto indptr = ib->GetInput(kIndex0);
   auto indices = ib->GetInput(kIndex1);
   auto shape_node = ib->GetInput(kIndex3);
-  auto shape = GetAxisValue(shape_node);
+  auto shape = GetIntList(shape_node);
   auto dense = ib->GetInput(kIndex4);
   auto out = ib->GetInput(kIndex5);
   auto dout = ib->GetInput(kIndex6);
@@ -477,15 +477,6 @@ REG_BPROP_BUILDER("CSRSparseMatrixToSparseTensor").SetBody([](const BpropIRBuild
                                                        ib->TupleGetItem(dout, kIndex2)});
   return {ib->TupleGetItem(dx, kIndex0), ib->TupleGetItem(dx, kIndex1), ib->TupleGetItem(dx, kIndex2),
           ib->TupleGetItem(dx, kIndex3), ib->TupleGetItem(dx, kIndex4)};
-});
-
-REG_BPROP_BUILDER("SparseToDenseV2").SetBody([](const BpropIRBuilder *ib) -> NodePtrList {
-  auto indices = ib->GetInput(kIndex0);
-  auto output_shape = ib->GetInput(kIndex1);
-  auto dout = ib->GetInput(kIndex5);
-  auto sparse_values_grad = ib->Emit("GatherNd", {dout, indices});
-  auto default_value_grad = ib->Sub(ib->ReduceSum(dout), ib->ReduceSum(sparse_values_grad));
-  return {ib->ZerosLike(indices), ib->ZerosLike(output_shape), sparse_values_grad, default_value_grad};
 });
 
 NodePtrList CommonSparseSegmentBprop(const BpropIRBuilder *ib, const std::string &grad_op, bool with_segments) {

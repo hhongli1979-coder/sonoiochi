@@ -15,6 +15,9 @@
 
 """Operators for function."""
 from __future__ import absolute_import
+
+import builtins
+
 import numpy as np
 
 import mindspore.common.dtype as mstype
@@ -114,6 +117,114 @@ def _check_attr_dtype(param_name, input_dtype, allow_dtypes, cls_name):
 ##############################
 # Tensor Creation Functions.
 ##############################
+
+
+def _cast_type(x, to_type):
+    """cast input to the specified type or cast input to tensor"""
+    if isinstance(x, Tensor):
+        x = cast_(x, to_type)
+    else:
+        x = scalar_to_tensor_(x, to_type)
+    return x
+
+
+def _get_type(x):
+    """get the dtype of input"""
+    if isinstance(x, Tensor):
+        return x.dtype
+    return type(x)
+
+
+def _get_max_type(start, end, step):
+    """get max input type with `level`"""
+    valid_dtypes = [mstype.int32, mstype.float32, mstype.int64, mstype.float64]
+    arg_map = [start, end, step]
+    arg_type_map = [str(_get_type(i)) for i in arg_map]
+    for arg_value in arg_map:
+        if not (isinstance(arg_value, (float, int))
+                or (isinstance(arg_value, Tensor) and arg_value.dtype in valid_dtypes)):
+            raise TypeError(
+                f"For arange, the input type must be int or float or a TensorScalar in {valid_dtypes},"
+                f" but got {_get_type(arg_value)}")
+
+    type_map = {'Float64': '3', 'Float32': '2', "<class 'float'>": '2', 'Int64': '1', "<class 'int'>": '1',
+                'Int32': '0'}
+    type_map_reverse = {'3': mstype.float64, '2': mstype.float32, '1': mstype.int64, '0': mstype.int32}
+    type_level = [type_map.get(i) for i in arg_type_map]
+    max_level = builtins.max(type_level)
+    return type_map_reverse.get(max_level)
+
+
+def arange(start=0, end=None, step=1, *, dtype=None):
+    r"""
+    Creates a sequence of numbers that begins at `start` and extends by increments of
+    `step` up to but not including `end`.
+
+    Args:
+        start (Union[float, int, Tensor], optional): The first number in the sequence.
+            If Tensor, the shape must be (). Default: 0.
+        end (Union[float, int, Tensor], optional): Upper or lower limit of the sequence, exclusive.
+            If Tensor, the shape must be ().
+            Default: None. If None, it defaults to the value of `start`, and 0 is used as the starting value.
+        step (Union[float, int, Tensor], optional): Number that increments `start`.
+            If Tensor, the shape must be (). Default: 1.
+
+    Keyword Args:
+        dtype (mindspore.dtype, optional): The desired data type of returned tensor. Default: None.
+            If dtype is not given or None, the dtype is inferred to be the type with the highest precision among
+            the `start`, `end` and `step` parameters.
+
+    Returns:
+        A 1-D Tensor, with the same type as the inputs.
+
+    Raises:
+        TypeError: If `start`, `end` or `step` is not an int or a float or a TensorScalar(Special Tensor with shape ())
+                   in valid dtypes.
+        ValueError: If `step` = 0.
+        ValueError: If `start` >= `end` when `step` > 0.
+        ValueError: If `start` <= `end` when `step` < 0.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> import mindspore as ms
+        >>> import mindspore.ops as ops
+        >>> output = ops.arange(1, 6)
+        >>> print(output)
+        >>> print(output.dtype)
+        [1 2 3 4 5]
+        Int64
+        >>> output = ops.arange(0, 3, 1.2)
+        >>> print(output)
+        >>> print(output.dtype)
+        [0.  1.2 2.4]
+        Float32
+        >>> output = ops.arange(7, 1, -2)
+        >>> print(output)
+        >>> print(output.dtype)
+        [7 5 3]
+        Int64
+        >>> output = ops.arange(ms.Tensor(12.0, dtype=ms.float64), 2, ms.Tensor(-1.0, dtype=ms.float32))
+        >>> print(output)
+        >>> print(output.dtype)
+        [12. 11. 10.  9.  8.  7.  6.  5.  4.  3.]
+        Float64
+    """
+    if end is None:
+        start, end = 0, start
+    max_type = _get_max_type(start, end, step)
+    start = _cast_type(start, max_type)
+    end = _cast_type(end, max_type)
+    step = _cast_type(step, max_type)
+
+    if start.shape != () or end.shape != () or step.shape != ():
+        raise ValueError(f"For arange, the input args must be a TensorScalar,"
+                         f" but got start shape:{start.shape}, end shape:{end.shape}, step shape:{step.shape}")
+    data = P.Range()(start, end, step)
+    if dtype is not None:
+        data = cast_(data, dtype)
+    return data
 
 
 def eye(n, m, t):
@@ -3692,17 +3803,17 @@ def broadcast_to(x, shape):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
-        >>> from mindspore.ops.function import broadcast_to
+        >>> import mindspore.ops as ops
         >>> from mindspore import Tensor
         >>> shape = (2, 3)
         >>> x = Tensor(np.array([1, 2, 3]).astype(np.float32))
-        >>> output = broadcast_to(x, shape)
+        >>> output = ops.broadcast_to(x, shape)
         >>> print(output)
         [[1. 2. 3.]
          [1. 2. 3.]]
         >>> shape = (-1, 2)
         >>> x = Tensor(np.array([[1], [2]]).astype(np.float32))
-        >>> output = broadcast_to(x, shape)
+        >>> output = ops.broadcast_to(x, shape)
         >>> print(output)
         [[1. 1.]
          [2. 2.]]
@@ -4481,6 +4592,52 @@ def min(x, axis=0, keep_dims=False):
     return argmin_with_value_(x)
 
 
+def aminmax(x, *, axis=0, keepdims=False):
+    """
+    Calculates the minimum value and maximum values.
+
+    Calculates the minimum value and maximum values along with the given axis for the input tensor.
+    It returns the minimum values and maximum values.
+
+    .. warning::
+        - The value range of "axis" is [-rank, rank). "rank" is the dimension length of "x".
+
+    Args:
+        x (Tensor): The input tensor, can be any dimension. Set the shape of input tensor as
+          :math:`(x_1, x_2, ..., x_N)` .
+        axis (int): The dimension to reduce. Default: 0.
+        keepdims (bool): Whether to reduce dimension, if true the output will keep the same dimension as the input,
+                          the output will reduce dimension if false. Default: False.
+
+    Returns:
+        tuple (Tensor), tuple of 2 tensors, containing the minimum value and maximum value of the input tensor.
+
+        - If `keepdims` is true, the shape of output tensors is
+          :math:`(x_1, x_2, ..., x_{axis-1}, 1, x_{axis+1}, ..., x_N)`.
+          Otherwise, the shape is
+          :math:`(x_1, x_2, ..., x_{axis-1}, x_{axis+1}, ..., x_N)`.
+
+    Raises:
+        TypeError: If `keepdims` is not a bool.
+        TypeError: If `axis` is not an int.
+        ValueError: If `axis` is not in range [-rank, rank).
+
+    Supported Platforms:
+        ``CPU``
+
+    Examples:
+        >>> x = Tensor(np.array([0.0, 0.4, 0.6, 0.7, 0.1]), mindspore.float32)
+        >>> output0, output1 = ops.aminmax(x)
+        >>> print(output0, output1)
+        0.0 0.7
+    """
+    argmin_with_value_op = P.ArgMinWithValue(axis, keepdims)
+    argmax_with_value_op = P.ArgMaxWithValue(axis, keepdims)
+    _, output0 = argmin_with_value_op(x)
+    _, output1 = argmax_with_value_op(x)
+    return output0, output1
+
+
 def narrow(inputs, axis, start, length):
     """
     Returns a narrowed tensor from input tensor, and
@@ -5025,6 +5182,7 @@ __all__ = [
     'dyn_shape',
     'rank',
     'range',
+    'arange',
     'reshape',
     'reshape_',
     'flatten',
