@@ -37,6 +37,7 @@
 #include "backend/common/session/kernel_graph.h"
 #include "kernel/common_utils.h"
 #include "kernel/oplib/oplib.h"
+#include "transform/graph_ir/transform_util.h"
 
 namespace mindspore {
 namespace kernel {
@@ -263,6 +264,9 @@ void SetNodeInputs(const std::shared_ptr<AnfNode> &anf_node, mindspore::NodeDef 
       mindspore::TensorShape_Dim *dim = tensorShape->add_dim();
       dim->set_size((::google::protobuf::int64)item);
     }
+    auto format = AnfAlgo::GetInputFormat(anf_node, input_index);
+    ::ge::Format ge_format = transform::TransformUtil::ConvertFormat(format, input_shape.size());
+    tensorShape->set_data_format((::google::protobuf::int32)ge_format);
     node_inputs->set_tensor_type(input_data_type);
     node_inputs->set_mem_device("HBM");
     node_inputs->set_data_size(input_size_list[input_index]);
@@ -301,7 +305,9 @@ void SetNodeOutputs(const std::shared_ptr<AnfNode> &anf_node, mindspore::NodeDef
                     << output_index;
       return;
     }
-
+    auto format = AnfAlgo::GetOutputFormat(anf_node, output_index);
+    ::ge::Format ge_format = transform::TransformUtil::ConvertFormat(format, output_shape.size());
+    tensorShape->set_data_format((::google::protobuf::int32)ge_format);
     node_outputs->set_tensor_type(output_data_type);
     node_outputs->set_mem_device("HBM");
     node_outputs->set_data_size(LongToSize(data_size));
