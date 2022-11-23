@@ -150,7 +150,7 @@ bool ScatterUpdateArithmeticCpuKernelMod::LaunchKernel(const std::vector<kernel:
   }
   return true;
 }
-
+// register complex64、complex128、FuncCreator
 using complex64 = std::complex<float>;
 using complex128 = std::complex<double>;
 using FuncCreator = std::function<std::shared_ptr<CpuKernelFunc>()>;
