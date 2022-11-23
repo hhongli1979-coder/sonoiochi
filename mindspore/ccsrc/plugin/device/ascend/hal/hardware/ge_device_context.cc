@@ -77,6 +77,7 @@ void GetMeRetDataType(const AbstractBasePtr &cnode_data, std::vector<TypeId> *me
   if (cnode_data->isa<abstract::AbstractScalar>()) {
     TypeId me_type = cnode_data->BuildType()->type_id();
     me_types->emplace_back(me_type);
+    return;
   }
   auto abstract_tuple = cnode_data->cast<abstract::AbstractTuplePtr>();
   MS_EXCEPTION_IF_NULL(abstract_tuple);
@@ -445,14 +446,16 @@ void GeDeviceContext::Initialize() {
   ms_context->set_param<bool>(MS_CTX_ENABLE_GE_HETEROGENOUS, is_heterogenous == 1);
   InitGe(ms_context);
   std::string rank_id = common::GetEnv("RANK_ID");
-  std::string rank_table_file = common::GetEnv("RANK_TABLE_FILE");
+  std::string rank_table_file = common::GetEnv("MINDSPORE_HCCL_CONFIG_PATH");
+  if (rank_table_file.empty()) {
+    rank_table_file = common::GetEnv("RANK_TABLE_FILE");
+  }
   if (!rank_id.empty() && !rank_table_file.empty()) {
     MsContext::GetInstance()->set_param<bool>(MS_CTX_ENABLE_HCCL, true);
     if (!mindspore::distributed::Initialize()) {
       MS_LOG(EXCEPTION) << "InitHccl failed.";
     }
   }
-
   initialized_ = true;
 }
 

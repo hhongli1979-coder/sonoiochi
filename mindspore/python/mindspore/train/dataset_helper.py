@@ -495,11 +495,8 @@ class _DatasetIterGE(_DatasetIter):
     def __init__(self, dataset, sink_size, epoch_num):
         super().__init__(dataset, sink_size, epoch_num)
         self.sink_count = self.get_sink_count(dataset)
-        batch_expand_num = 1
-        if _need_to_full():
-            batch_expand_num = _get_device_num() // _get_pipeline_stages()
         tensor_list_run = _construct_tensor_list(
-            self.dataset_types, self.dataset_shapes, batch_expand_num)
+            self.dataset_types, self.dataset_shapes, 1)
 
         def op():
             return tensor_list_run
