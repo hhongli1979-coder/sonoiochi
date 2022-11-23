@@ -331,6 +331,7 @@ class MS_CORE_API CheckAndConvertUtils {
                                      const std::string &prim_name, const std::string &name1, const std::string &name2);
   static void CheckAbstractTypeIdSame(const AbstractBasePtr &abs1, const AbstractBasePtr &abs2,
                                       const std::string &prim_name, const std::string &name1, const std::string &name2);
+  static bool CheckContainAnyValue(const ValuePtr &val);
 
  private:
   static TypePtr _CheckTypeSame(const std::map<std::string, TypePtr> &args, const std::string &prim_name,

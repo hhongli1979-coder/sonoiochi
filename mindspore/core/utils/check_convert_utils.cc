@@ -331,6 +331,20 @@ void CheckAndConvertUtils::CheckAbstractTypeIdSame(const AbstractBasePtr &abs1, 
   }
 }
 
+bool CheckAndConvertUtils::CheckContainAnyValue(const ValuePtr &val) {
+  if (!val->isa<ValueSequence>()) {
+    return val == kAnyValue;
+  }
+  auto val_seq = val->cast<ValueSequencePtr>();
+  const auto &elements = val_seq->value();
+  for (auto element : elements) {
+    if (CheckContainAnyValue(element)) {
+      return true;
+    }
+  }
+  return false;
+}
+
 void CheckAndConvertUtils::ConvertAttrValueInExport(const std::string &op_type, const std::string &attr_name,
                                                     ValuePtr *const value) {
   if (value == nullptr || *value == nullptr) {

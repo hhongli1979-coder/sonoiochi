@@ -758,9 +758,6 @@ ValuePtr AbstractSequence::ElementsBuildValue() const {
     MS_EXCEPTION_IF_NULL(element);
     ValuePtr element_value = element->BuildValue();
     MS_EXCEPTION_IF_NULL(element_value);
-    if (element_value->isa<AnyValue>()) {
-      return kAnyValue;
-    }
     element_value_list.push_back(element_value);
   }
   return std::make_shared<T>(element_value_list);
