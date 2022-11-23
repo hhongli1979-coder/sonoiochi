@@ -91,6 +91,10 @@ class KernelExec {
     this->out_kernels_.clear();
   }
 
+  KernelExec(const KernelExec &) = delete;
+
+  KernelExec &operator=(const KernelExec &) = delete;
+
   virtual ~KernelExec() = default;
 
   virtual int Execute() { return DoExecute(); }
@@ -305,9 +309,20 @@ class KernelExec {
     }
   }
 
+  inline void UpdateKernelInputInf() {
+    if (in_kernels_.size() <= 1) {
+      in_ready_num_ = 0;
+      is_single_in_ = true;
+    } else {
+      in_ready_num_ = in_kernels_.size() - 1;
+      is_single_in_ = false;
+    }
+  }
+
   void AddInKernel(KernelExec *kernel) {
     if (!lite::IsContain(this->in_kernels_, kernel)) {
       this->in_kernels_.emplace_back(kernel);
+      UpdateKernelInputInf();
     }
   }
 
@@ -343,7 +358,10 @@ class KernelExec {
 
   void RemoveOutKernel(KernelExec *kernel) { lite::VectorErase(&(this->out_kernels_), kernel); }
 
-  void set_in_kernels(const std::vector<KernelExec *> &kernel) { this->in_kernels_ = kernel; }
+  void set_in_kernels(const std::vector<KernelExec *> &kernel) {
+    this->in_kernels_ = kernel;
+    UpdateKernelInputInf();
+  }
 
   void set_out_kernels(const std::vector<KernelExec *> &kernel) { this->out_kernels_ = kernel; }
 
@@ -375,6 +393,24 @@ class KernelExec {
 
   bool GetOpenGLTextureEnable() { return enable_gl_texture_; }
 
+  inline void ClearReady() { ready_ = 0; }
+
+  inline bool IncCheckReady() {
+    if (is_single_in_) {
+      return true;
+    } else if (ready_.fetch_add(1) == in_ready_num_) {  // Ensure that one inference can only enter once
+      // Clear the count to prepare for the next operation
+      // In case of operation failure, the count should be cleared to zero elsewhere
+      ready_ = 0;
+      return true;
+    }
+    return false;
+  }
+
+  inline void SetKernelActorIndex(int index) { kernel_actor_index_ = index; }
+
+  inline int GetKernelActorIndex() const { return kernel_actor_index_; }
+
  protected:
   std::shared_ptr<Kernel> kernel_ = nullptr;
   KernelKey desc_;
@@ -387,6 +423,10 @@ class KernelExec {
   SubGraphType subgraph_type_ = kNotSubGraph;
   const lite::InnerContext *context_ = nullptr;
   bool enable_gl_texture_ = false;
+  std::atomic<int> ready_ = 0;  // 添加该标志是为了防止重复进入
+  bool is_single_in_ = false;
+  int in_ready_num_ = 0;
+  int kernel_actor_index_ = -1;
 };
 
 typedef LiteKernel *(*KernelCreator)(const std::vector<lite::Tensor *> &inputs,

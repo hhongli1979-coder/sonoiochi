@@ -341,6 +341,64 @@ void SubGraphKernel::DropNode(KernelExec *node) {
   lite::VectorErase(&out_nodes_, node);
 }
 
+std::vector<KernelExec *> &SubGraphKernel::GraphReadyNodes() { return graph_ready_nodes_; }
+
+int SubGraphKernel::UpdateGraphInformation() {
+  std::vector<KernelExec *> ready_nodes;
+  bool have_new_kernel = false;
+  auto graph_input = this->in_tensors();
+  for (auto kernel : nodes_) {
+    if (kernel == nullptr) {
+      MS_LOG(ERROR) << "input kernel is nullptr!";
+      return RET_ERROR;
+    }
+    if (kernel->subgraph_type() != kernel::kNotSubGraph) {
+      MS_LOG(ERROR) << "all nodes in should be kernel";
+      return RET_ERROR;
+    }
+    bool is_graph_input = true;
+    for (auto &in_tensor : kernel->in_tensors()) {
+      if (!(lite::IsContain(graph_input, in_tensor) || in_tensor->IsGraphInput() || in_tensor->IsConst())) {
+        is_graph_input = false;
+      }
+    }
+    if (is_graph_input) {
+      if (kernel->in_kernels().size() != 0) {
+        MS_LOG(ERROR) << "graph input node in_kernels num invalid!";
+        return RET_ERROR;
+      }
+      ready_nodes.push_back(kernel);
+    } else if (kernel->in_kernels().size() == 0) {
+      MS_LOG(ERROR) << "graph input node invalid!";
+      return RET_ERROR;
+    }
+    for (auto in_kernel : kernel->in_kernels()) {
+      if (!lite::IsContain(in_kernel->out_kernels(), kernel)) {
+        MS_LOG(ERROR) << "kernel's out_kernels is invalid.";
+        return RET_ERROR;
+      }
+    }
+    for (auto out_kernel : kernel->out_kernels()) {
+      if (!lite::IsContain(out_kernel->in_kernels(), kernel)) {
+        MS_LOG(ERROR) << "kernel's in_kernels is invalid.";
+        return RET_ERROR;
+      }
+    }
+
+    if (kernel->GetKernelActorIndex() < 0) {
+      have_new_kernel = true;
+    }
+    kernel->UpdateKernelInputInf();
+  }
+  if (have_new_kernel) {
+    for (auto kernel : nodes_) {
+      kernel->SetKernelActorIndex(-1);
+    }
+  }
+  graph_ready_nodes_ = ready_nodes;
+  return RET_OK;
+}
+
 int CustomSubGraph::Prepare() {
   auto ret = SubGraphKernel::Prepare();
   if (ret != RET_OK) {
