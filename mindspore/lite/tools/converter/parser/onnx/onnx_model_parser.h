@@ -52,6 +52,7 @@ class OnnxModelParser : public converter::ModelParser {
                           std::unordered_map<std::string, AnfNodePtr> *anf_nodes_map,
                           std::vector<AnfNodePtr> *graph_inputs, const std::string &root_node_name);
   STATUS BuildParameterNodeForQuantParam(const void *data, const std::string &name, TypeId type);
+  STATUS AddOnnxInfo(const onnx::NodeProto &onnx_node, const CNodePtr &new_cnode);
   STATUS BuildCNode(const onnx::NodeProto &onnx_node, const FuncGraphPtr &func_graph_ptr,
                     std::unordered_map<std::string, AnfNodePtr> *anf_nodes_map, std::vector<AnfNodePtr> *graph_inputs,
                     ops::PrimitiveCPtr primitive_c, std::string loop_name);
