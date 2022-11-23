@@ -71,6 +71,7 @@ class FloorModNet(nn.Cell):
     def construct(self, x, y):
         return self.floor_mod(x, y)
 
+
 class RoundNet(nn.Cell):
     def __init__(self):
         super(RoundNet, self).__init__()
@@ -643,6 +644,7 @@ def test_floormod_cpu_onnx():
     os.chmod(filename, stat.S_IWRITE)
     os.remove(filename)
 
+
 @pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
@@ -670,6 +672,7 @@ def test_div_cpu_onnx():
 
     os.chmod(filename, stat.S_IWRITE)
     os.remove(filename)
+
 
 @pytest.mark.level1
 @pytest.mark.platform_x86_cpu
