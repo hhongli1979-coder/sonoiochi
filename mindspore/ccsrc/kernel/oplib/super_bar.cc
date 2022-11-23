@@ -83,18 +83,18 @@ std::string SuperBar::GetSBNodeAttrDefaultValue(const std::string &op_name, cons
   return iter_attr_value->second;
 }
 
-std::optional<std::map<size_t, size_t>> SuperBar::GetKernelIdxToGraphIdx(const std::string &op_name) {
+std::map<size_t, size_t> SuperBar::GetKernelIdxToGraphIdx(const std::string &op_name) {
   auto iter = node_input_order_.find(op_name);
   if (iter == node_input_order_.end()) {
-    return std::nullopt;
+    return {};
   }
   return iter->second.first;
 }
 
-std::optional<std::map<size_t, size_t>> SuperBar::GetGraphIdxToKernelIdx(const std::string &op_name) {
+std::map<size_t, size_t> SuperBar::GetGraphIdxToKernelIdx(const std::string &op_name) {
   auto iter = node_input_order_.find(op_name);
   if (iter == node_input_order_.end()) {
-    return std::nullopt;
+    return {};
   }
   return iter->second.second;
 }
