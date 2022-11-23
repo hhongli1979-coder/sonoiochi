@@ -151,6 +151,7 @@ class MS_CORE_API ActorBase {
 
   void Terminate();
   void Await();
+  virtual void Run();
 
  private:
   friend class ActorMgr;
@@ -198,7 +199,6 @@ class MS_CORE_API ActorBase {
     (t->*method)(msg->from, std::move(msg->name), std::move(msg->body));
   }
 
-  void Run();
   void Quit();
   int EnqueMessage(std::unique_ptr<MessageBase> msg) const;
 
