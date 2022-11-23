@@ -2693,7 +2693,7 @@ class Histogram(Primitive):
     Elements lower than min and higher than max are ignored.
 
     Args:
-        bins (int, optional) : Number of histogram bins, optional. Default 100. If specified, must be positive.
+        bins (int, optional): Number of histogram bins, optional. Default 100. If specified, must be positive.
         min (float, optional): An optional float of the lower end of the range (inclusive). Default value is 0.0.
         max (float, optional): An optional float of the upper end of the range (inclusive). Default value is 0.0.
 
@@ -5622,7 +5622,7 @@ class MatrixLogarithm(Primitive):
           Must be one of the following types:complex64, complex128. And shape must be 2D-7D.
 
     Outputs:
-        - **y** (Tensor), has the same shape and type as input.
+        - **y** (Tensor) - has the same shape and type as input.
 
     Raises:
         TypeError: If `x` is not a Tensor.
@@ -5803,8 +5803,8 @@ class ComplexAbs(Primitive):
         - **x** (Tensor) - A Tensor, types: complex64, complex128.
 
     Outputs:
-        - **y** (Tensor) - Tensor, has the same shape as x. If the type of x is complex64, the type of y is float32.
-          If the type of x is complex128, the type of y is float64.
+        Tensor, has the same shape as x. If the type of x is complex64, the type of output is float32.
+          If the type of x is complex128, the type of output is float64.
 
     Raises:
        TypeError: If the input is not a Tensor.
@@ -5939,7 +5939,7 @@ class Angle(Primitive):
         TypeError: If the dtype of input is not one of: complex64, complex128.
 
     Supported Platforms:
-        ``Ascend`` ``CPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> input = Tensor([-1.5 + 7.8j, 3 + 5.75j], mindspore.complex64)
@@ -6593,17 +6593,17 @@ class RaggedRange(Primitive):
     """
     Returns a `RaggedTensor` containing the specified sequences of numbers.
 
-      Args:
+    Args:
         Tsplits (mindspore.dtype): An mindspore.dtype from: mindspore.int32, mindspore.int64.
 
-      Inputs:
+    Inputs:
         - **starts** (Tensor) - The starts of each range, whose type is int32, int64, float32 or float64,
           and shape is 0D or 1D.
         - **limits** (Tensor) - The limits of each range, whose type and shape should be same as input `starts`.
         - **deltas** (Tensor) - The deltas of each range, whose type and shape should be same as input `starts`,
           and each element in the tensor should not be equal to 0.
 
-      Outputs:
+    Outputs:
         - **rt_nested_splits** (Tensor) - The nested splits of the return `RaggedTensor`,
           and type of the tensor is `Tsplits`,
           shape of the tensor is equal to shape of input `starts` plus 1.
@@ -7505,7 +7505,7 @@ class TriuIndices(Primitive):
         row (int): number of rows in the 2-D matrix.
         col (int): number of columns in the 2-D matrix.
         offset (int, optional): diagonal offset from the main diagonal. Default: 0.
-        dtype (:class:`mindspore.dtype`): The specified type of output tensor.
+        dtype (:class:`mindspore.dtype`, optional): The specified type of output tensor.
             An optional data type of `mindspore.int32` and `mindspore.int64`. Default: `mindspore.int32`.
 
     Outputs:
@@ -7547,7 +7547,7 @@ class Eig(Primitive):
     Computes the eigenvalues and eigenvectors of a square matrix(batch square matrices).
 
     Args:
-        compute_v (bool): If `True`, compute both eigenvalues and eigenvectors;
+        compute_v (bool, optional): If `True`, compute both eigenvalues and eigenvectors;
             If `False`, just eigenvalues will be computed. Default: False.
     Inputs:
         - **x** (Tensor) - Square matrices of shape :math:`(*, N, N)`,
@@ -7782,3 +7782,63 @@ class Ormqr(Primitive):
         self.transpose = validator.check_value_type('transpose', transpose, [bool], self.name)
         self.add_prim_attr('left', self.left)
         self.add_prim_attr('transpose', self.transpose)
+
+
+class Roll(Primitive):
+    """
+    Rolls the elements of a tensor along an axis.
+
+    The elements are shifted positively (towards larger indices) by the offset of `shift` along the dimension of `axis`.
+    Negative `shift` values will shift elements in the opposite direction. Elements that roll passed the last position
+    will wrap around to the first and vice versa. Multiple shifts along multiple axes may be specified.
+
+    Note:
+        This inner operation is valid only if the axis is equal to 0. If the shift and the axis are tuples or lists,
+        this inner operation is valid only for the first pair of elements.
+
+    Args:
+        shift (Union[list(int), tuple(int), int]): Specifies the number of places by which elements are shifted
+            positively (towards larger indices) along the specified dimension. Negative shifts will roll the elements
+            in the opposite direction.
+        axis (Union[list(int), tuple(int), int]): Specifies the dimension indexes of shape to be rolled. The value is
+            forced to be zero in this operation.
+
+    Inputs:
+        - **input_x** (Tensor) - Input tensor.
+
+    Outputs:
+        Tensor, has the same shape and type as `input_x`.
+
+    Raises:
+        TypeError: If `shift` is not an int, a tuple or a list.
+        TypeError: If `axis` is not an int, a tuple or a list.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU``
+
+    Examples:
+        >>> input_x = Tensor(np.array([0, 1, 2, 3, 4]).astype(np.float32))
+        >>> op = ops.Roll(shift=2, axis=0)
+        >>> output = op(input_x)
+        >>> print(output)
+        [3. 4. 0. 1. 2.]
+        >>> input_x = Tensor(np.array([[0, 1, 2, 3, 4], [5, 6, 7, 8, 9]]).astype(np.float32))
+        >>> op = ops.Roll(shift=-1, axis=0)
+        >>> output = op(input_x)
+        >>> print(output)
+    """
+
+    @prim_attr_register
+    def __init__(self, shift, axis):
+        """Initialize Roll"""
+        if context.get_context("device_target") == "GPU":
+            validator.check_value_type("shift", shift, [int, tuple, list], self.name)
+            validator.check_value_type("axis", axis, [int, tuple, list], self.name)
+        else:
+            if isinstance(shift, (tuple, list)) and isinstance(axis, (tuple, list)):
+                validator.check_equal_int(len(shift), 1, "shift size", self.name)
+                validator.check_equal_int(len(axis), 1, "shift size", self.name)
+                validator.check_equal_int(axis[0], 0, "axis", self.name)
+            elif isinstance(shift, int) and isinstance(axis, int):
+                validator.check_equal_int(axis, 0, "axis", self.name)
+        self.init_prim_io_names(inputs=['input_x'], outputs=['output'])
