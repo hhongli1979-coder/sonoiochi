@@ -28,14 +28,20 @@ STATUS PackWeight::InitWeightManagerByBuf(const char *model_buf, size_t model_si
   }
   // model buf and weight use same allocator, create in weight pack manager
   std::shared_ptr<Allocator> allocator = nullptr;
+  if (numa_allocators_.find(numa_id) == numa_allocators_.end()) {
 #ifdef BFC_MEMORY
-  allocator = std::make_shared<DynamicMemAllocator>(numa_id);
+    allocator = std::make_shared<DynamicMemAllocator>(numa_id);
 #else
-  allocator = std::make_shared<DefaultAllocator>();
+    allocator = std::make_shared<DefaultAllocator>();
 #endif
-  if (allocator == nullptr) {
-    MS_LOG(ERROR) << "allocator is nullptr in pack weight manager.";
-    return RET_ERROR;
+    if (allocator == nullptr) {
+      MS_LOG(ERROR) << "allocator is nullptr in pack weight manager.";
+      return RET_ERROR;
+    }
+    numa_allocators_[numa_id] = allocator;
+  } else {
+    MS_LOG(INFO) << "reuse allocator in pack weight.";
+    allocator = numa_allocators_[numa_id];
   }
   auto *model_const_weight = new (std::nothrow) ModelConstWeight();
   if (model_const_weight == nullptr) {
@@ -285,6 +291,7 @@ void PackWeight::FreePackWeight(std::vector<const char *> model_bufs, bool all) 
 PackWeight::~PackWeight() {
   MS_LOG(INFO) << "free pack weight.";
   FreePackWeight({}, true);
+  numa_allocators_.clear();
   MS_LOG(INFO) << "free pack weight done.";
 }
 }  // namespace mindspore::lite
