@@ -266,6 +266,9 @@ int ShuffleTensorRT::AddReshapeOp(nvinfer1::IShuffleLayer *shuffle_layer) {
       MS_LOG(ERROR) << "ConvertCudaDims failed for " << op_name_;
       return RET_ERROR;
     }
+    if (reshape_dims.d[0] == 1) {
+      reshape_dims[0] = -1;
+    }
     shuffle_layer->setReshapeDimensions(reshape_dims);
   } else {
     if (in_tensors_.size() != INPUT_SIZE2) {
