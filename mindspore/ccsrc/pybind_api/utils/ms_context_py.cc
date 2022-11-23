@@ -81,7 +81,6 @@ void RegMsContext(py::module *m) {
     .value("precompile_only", MsCtxParam::MS_CTX_PRECOMPILE_ONLY)
     .value("enable_profiling", MsCtxParam::MS_CTX_ENABLE_PROFILING)
     .value("save_graphs", MsCtxParam::MS_CTX_SAVE_GRAPHS_FLAG)
-    .value("enable_parallel_split", MsCtxParam::MS_CTX_ENABLE_PARALLEL_SPLIT)
     .value("max_device_memory", MsCtxParam::MS_CTX_MAX_DEVICE_MEMORY)
     .value("mempool_block_size", MsCtxParam::MS_CTX_MEMPOOL_BLOCK_SIZE)
     .value("mode", MsCtxParam::MS_CTX_EXECUTION_MODE)

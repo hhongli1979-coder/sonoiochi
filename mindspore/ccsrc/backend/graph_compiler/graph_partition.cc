@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2021 Huawei Technologies Co., Ltd
+ * Copyright 2020-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -31,23 +31,6 @@
 namespace mindspore {
 namespace compile {
 namespace {
-std::string GetOtherTarget(const std::vector<AnfNodePtr> &nodes) {
-  auto context_ptr = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(context_ptr);
-  std::string default_target = context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET);
-  for (auto &node : nodes) {
-    MS_EXCEPTION_IF_NULL(node);
-    if (!node->isa<CNode>()) {
-      continue;
-    }
-    std::string cur_target = GetCNodeTarget(node);
-    if (cur_target != default_target) {
-      return cur_target;
-    }
-  }
-  return "";
-}
-
 void CalcNodeRefCount(const FuncGraphPtr &graph, std::map<AnfNodePtr, size_t> *nodes_ref) {
   MS_EXCEPTION_IF_NULL(graph);
   MS_EXCEPTION_IF_NULL(nodes_ref);
@@ -214,193 +197,6 @@ std::vector<AnfNodePtr> SplitSort(const FuncGraphPtr &graph, const std::string &
   return result;
 }
 
-struct GraphNodesDependencyInfo {
-  std::stack<AnfNodePtr> independent_nodes_;
-  std::map<AnfNodePtr, size_t> input_num_;
-  std::map<AnfNodePtr, std::vector<AnfNodePtr>> output_edges_;
-};
-
-GraphNodesDependencyInfo GetNodesDependencyInfo(const FuncGraphPtr &graph) {
-  MS_EXCEPTION_IF_NULL(graph);
-  GraphNodesDependencyInfo info;
-  std::stack<AnfNodePtr> to_visit;
-  std::map<AnfNodePtr, size_t> nodes_ref;
-  CalcNodeRefCount(graph, &nodes_ref);
-  to_visit.push(graph->get_return());
-  while (!to_visit.empty()) {
-    auto node = to_visit.top();
-    to_visit.pop();
-    if (node == nullptr || !node->isa<CNode>()) {
-      continue;
-    }
-    auto cnode = node->cast<CNodePtr>();
-    MS_EXCEPTION_IF_NULL(cnode);
-    auto node_inputs = cnode->inputs();
-    bool independent = true;
-    for (auto &input : node_inputs) {
-      MS_EXCEPTION_IF_NULL(input);
-      if (input->isa<CNode>()) {
-        independent = false;
-        auto output_edge_iter = info.output_edges_.find(input);
-        if (output_edge_iter != info.output_edges_.end()) {
-          auto &edges = output_edge_iter->second;
-          edges.emplace_back(node);
-        } else {
-          info.output_edges_[input] = {node};
-        }
-        auto input_num_iter = info.input_num_.find(node);
-        if (input_num_iter != info.input_num_.end()) {
-          input_num_iter->second++;
-        } else {
-          info.input_num_[node] = 1;
-        }
-      }
-      auto ref_iter = nodes_ref.find(input);
-      if (ref_iter != nodes_ref.end()) {
-        ref_iter->second--;
-        if (ref_iter->second != 0) {
-          continue;
-        }
-      }
-      to_visit.push(input);
-    }
-    if (independent) {
-      info.independent_nodes_.push(node);
-    }
-  }
-  return info;
-}
-
-struct VisitNodesInfo {
-  std::queue<AnfNodePtr> default_target_nodes_;
-  std::queue<AnfNodePtr> other_target_nodes_;
-  std::map<AnfNodePtr, AnfNodePtr> seed_cast_next_node_;
-};
-
-VisitNodesInfo GetVisitNodesInfo(const GraphNodesDependencyInfo &dependency_info, const std::string &default_target,
-                                 const std::string &other_target) {
-  VisitNodesInfo result;
-  auto independent_nodes = dependency_info.independent_nodes_;
-  while (!independent_nodes.empty()) {
-    auto seed_node = independent_nodes.top();
-    independent_nodes.pop();
-    MS_EXCEPTION_IF_NULL(seed_node);
-    auto node_target = GetCNodeTarget(seed_node);
-    if (IsPrimitiveCNode(seed_node, prim::kPrimCast)) {
-      auto output_edges_iter = dependency_info.output_edges_.find(seed_node);
-      if (output_edges_iter != dependency_info.output_edges_.end() && output_edges_iter->second.size() == 1) {
-        auto &cast_next_node = output_edges_iter->second[0];
-        auto input_num_iter = dependency_info.input_num_.find(cast_next_node);
-        if (input_num_iter == dependency_info.input_num_.end()) {
-          MS_LOG(EXCEPTION) << "Node input num not found!";
-        }
-        if (input_num_iter->second > 1 && node_target == GetCNodeTarget(cast_next_node)) {
-          result.seed_cast_next_node_[cast_next_node] = seed_node;
-          continue;
-        }
-      }
-    }
-    if (node_target == default_target) {
-      result.default_target_nodes_.push(seed_node);
-    } else if (node_target == other_target) {
-      result.other_target_nodes_.push(seed_node);
-    } else {
-      MS_LOG(EXCEPTION) << "Only support two difference targets";
-    }
-  }
-  return result;
-}
-
-std::string ParallelSortDecideNextHandleTarget(const std::vector<AnfNodePtr> &output_edges,
-                                               const std::string &node_target,
-                                               std::map<AnfNodePtr, std::string> *node_input_target_map) {
-  MS_EXCEPTION_IF_NULL(node_input_target_map);
-  std::string next_target = node_target;
-  for (auto &dst_node : output_edges) {
-    auto input_target_iter = node_input_target_map->find(dst_node);
-    if (input_target_iter != node_input_target_map->end() && input_target_iter->second != node_target) {
-      next_target = input_target_iter->second;
-      break;
-    }
-    auto dst_node_target = GetCNodeTarget(dst_node);
-    if (dst_node_target != node_target) {
-      next_target = dst_node_target;
-      break;
-    }
-  }
-  for (auto &dst_node : output_edges) {
-    (*node_input_target_map)[dst_node] = node_target;
-  }
-  return next_target;
-}
-
-void ParallelSortVisitNodeEdges(const std::vector<AnfNodePtr> &output_edges, GraphNodesDependencyInfo *dependency_info,
-                                VisitNodesInfo *visit_nodes_info, const std::string &default_target) {
-  MS_EXCEPTION_IF_NULL(dependency_info);
-  MS_EXCEPTION_IF_NULL(visit_nodes_info);
-  for (auto &dst_node : output_edges) {
-    auto dst_node_target = GetCNodeTarget(dst_node);
-    auto input_num_iter = dependency_info->input_num_.find(dst_node);
-    if (input_num_iter == dependency_info->input_num_.end()) {
-      MS_LOG(EXCEPTION) << "Node input num not found!";
-    }
-    input_num_iter->second--;
-    if (input_num_iter->second == 1 &&
-        visit_nodes_info->seed_cast_next_node_.find(dst_node) != visit_nodes_info->seed_cast_next_node_.end()) {
-      input_num_iter->second--;
-    }
-    if (input_num_iter->second > 0) {
-      continue;
-    }
-    if (dst_node_target == default_target) {
-      visit_nodes_info->default_target_nodes_.push(dst_node);
-    } else {
-      visit_nodes_info->other_target_nodes_.push(dst_node);
-    }
-  }
-}
-
-std::vector<AnfNodePtr> ParallelSort(const FuncGraphPtr &graph, const std::string &default_target,
-                                     const std::string &other_target) {
-  MS_EXCEPTION_IF_NULL(graph);
-  auto dependency_info = GetNodesDependencyInfo(graph);
-  auto visit_nodes_info = GetVisitNodesInfo(dependency_info, default_target, other_target);
-  std::vector<AnfNodePtr> result;
-  std::string handle_target;
-  if (!visit_nodes_info.default_target_nodes_.empty()) {
-    handle_target = default_target;
-  } else {
-    handle_target = other_target;
-  }
-  std::map<AnfNodePtr, std::string> node_input_target_map;
-  while (!visit_nodes_info.default_target_nodes_.empty() || !visit_nodes_info.other_target_nodes_.empty()) {
-    AnfNodePtr ready_node;
-    if ((!visit_nodes_info.default_target_nodes_.empty() && handle_target == default_target) ||
-        visit_nodes_info.other_target_nodes_.empty()) {
-      ready_node = visit_nodes_info.default_target_nodes_.front();
-      visit_nodes_info.default_target_nodes_.pop();
-      handle_target = default_target;
-    } else {
-      ready_node = visit_nodes_info.other_target_nodes_.front();
-      visit_nodes_info.other_target_nodes_.pop();
-      handle_target = other_target;
-    }
-    MS_EXCEPTION_IF_NULL(ready_node);
-    const auto &cast_map_iter = visit_nodes_info.seed_cast_next_node_.find(ready_node);
-    if (cast_map_iter != visit_nodes_info.seed_cast_next_node_.cend()) {
-      result.emplace_back(cast_map_iter->second);
-    }
-    result.emplace_back(ready_node);
-    auto output_edges_iter = dependency_info.output_edges_.find(ready_node);
-    if (output_edges_iter == dependency_info.output_edges_.end()) {
-      continue;
-    }
-    auto &output_edges = output_edges_iter->second;
-    handle_target = ParallelSortDecideNextHandleTarget(output_edges, handle_target, &node_input_target_map);
-    ParallelSortVisitNodeEdges(output_edges, &dependency_info, &visit_nodes_info, default_target);
-  }
-  return result;
-}
 
 void AddSegmentDependency(const FuncGraphPtr &graph, const std::map<AnfNodePtr, GraphSegmentPtr> &node_to_segment) {
   MS_EXCEPTION_IF_NULL(graph);
@@ -667,12 +463,7 @@ std::vector<GraphSegmentPtr> GraphPartition::Partition(const FuncGraphPtr &graph
   auto enable_loop_sink = context_ptr->get_param<bool>(MS_CTX_ENABLE_LOOP_SINK);
   std::string default_target = context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET);
   if (contain_multi_target || !enable_loop_sink) {
-    if (context_ptr->get_param<bool>(MS_CTX_ENABLE_PARALLEL_SPLIT)) {
-      auto other_target = GetOtherTarget(nodes);
-      nodes = ParallelSort(graph, default_target, other_target);
-    } else {
-      nodes = SplitSort(graph, default_target);
-    }
+    nodes = SplitSort(graph, default_target);
     nodes = ReorderVirtualNode(nodes, prim::kPrimTupleGetItem);
     nodes = ReorderVirtualNode(nodes, prim::kPrimDepend);
   }
