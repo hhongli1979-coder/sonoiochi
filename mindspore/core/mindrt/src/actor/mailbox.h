@@ -94,6 +94,20 @@ class HQueMailBox : public MailBox {
   HQueue<MessageBase> mailbox;
   static const int32_t MAX_MSG_QUE_SIZE = 4096;
 };
+
+class SingleMailBox : public MailBox {
+ public:
+  SingleMailBox() { takeAllMsgsEachTime = false; }
+  int EnqueueMessage(std::unique_ptr<MessageBase> msg) override {
+    mailbox_ = std::move(msg);
+    return 0;
+  }
+  std::list<std::unique_ptr<MessageBase>> *GetMsgs() override { return nullptr; }
+  std::unique_ptr<MessageBase> GetMsg() override { return std::move(mailbox_); }
+
+ private:
+  std::unique_ptr<MessageBase> mailbox_;
+};
 }  // namespace mindspore
 
 #endif  // MINDSPORE_MAILBOX_H
