@@ -31,8 +31,8 @@ class BACKEND_EXPORT SuperBar {
   static std::string GetSBMSAttrByKernelAttr(const std::string &op_name, const std::string &attr_name);
   static std::string GetSBKernelAttrByMSAttr(const std::string &op_name, const std::string &attr_name);
   static std::string GetSBNodeAttrDefaultValue(const std::string &op_name, const std::string &attr_name);
-  static std::optional<std::map<size_t, size_t>> GetKernelIdxToGraphIdx(const std::string &op_name);
-  static std::optional<std::map<size_t, size_t>> GetGraphIdxToKernelIdx(const std::string &op_name);
+  static std::map<size_t, size_t> GetKernelIdxToGraphIdx(const std::string &op_name);
+  static std::map<size_t, size_t> GetGraphIdxToKernelIdx(const std::string &op_name);
   static bool IsSkipNode(const std::string &op_name);
   static bool IsSkipDynamicCompileStaticNode(const std::string &op_name);
 

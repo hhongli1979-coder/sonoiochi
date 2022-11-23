@@ -838,12 +838,11 @@ size_t AnfRuntimeAlgorithm::GetInputGraphIdxByKernelIdx(const mindspore::AnfNode
     return input_index_in_kernel;
   }
   auto orders = kernel::SuperBar::GetKernelIdxToGraphIdx(node_name);
-  if (!orders.has_value()) {
+  if (orders.empty()) {
     return input_index_in_kernel;
   }
-  auto input_orders = orders.value();
-  auto find_iter = input_orders.find(input_index_in_kernel);
-  if (find_iter == input_orders.end()) {
+  auto find_iter = orders.find(input_index_in_kernel);
+  if (find_iter == orders.end()) {
     MS_LOG(EXCEPTION) << "Get input order failed. input_idx: " << input_index_in_kernel << ", op_name: " << node_name;
   }
   return find_iter->second;
@@ -858,12 +857,11 @@ size_t AnfRuntimeAlgorithm::GetInputKernelIdxByGraphIdx(const mindspore::AnfNode
     return input_index_in_graph;
   }
   auto orders = kernel::SuperBar::GetGraphIdxToKernelIdx(node_name);
-  if (!orders.has_value()) {
+  if (orders.empty()) {
     return input_index_in_graph;
   }
-  auto input_orders = orders.value();
-  auto find_iter = input_orders.find(input_index_in_graph);
-  if (find_iter == input_orders.end()) {
+  auto find_iter = orders.find(input_index_in_graph);
+  if (find_iter == orders.end()) {
     MS_LOG(EXCEPTION) << "Get input order failed. input_idx: " << input_index_in_graph << ", op_name: " << node_name;
   }
   return find_iter->second;

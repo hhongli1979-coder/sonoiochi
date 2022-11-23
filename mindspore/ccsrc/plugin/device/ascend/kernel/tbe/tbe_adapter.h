@@ -44,12 +44,11 @@ class TbeAdapter {
     MS_EXCEPTION_IF_NULL(inputs_json);
     auto op_name = common::AnfAlgo::GetCNodeName(anf_node);
     auto orders = kernel::SuperBar::GetKernelIdxToGraphIdx(op_name);
-    if (!orders.has_value()) {
+    if (orders.empty()) {
       (void)std::copy(inputs_list.begin(), inputs_list.end(), std::back_inserter((*inputs_json)));
     } else {
-      auto kernel_idx_to_graph_idx = orders.value();
-      for (size_t i = 0; i < kernel_idx_to_graph_idx.size(); ++i) {
-        (void)inputs_json->push_back(inputs_list.at(kernel_idx_to_graph_idx[i]));
+      for (auto & order : orders) {
+        (void)inputs_json->push_back(inputs_list.at(order));
       }
     }
   }

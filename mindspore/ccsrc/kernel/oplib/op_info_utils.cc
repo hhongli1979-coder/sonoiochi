@@ -546,17 +546,16 @@ bool OpInfoUtils::ParseOpIOInfoImpl(const nlohmann::json &item, bool is_input, c
 void OpInfoUtils::UpdateInputOrders(const OpInfoPtr &op_info_ptr) {
   auto op_name = op_info_ptr->op_name();
   auto orders = SuperBar::GetGraphIdxToKernelIdx(op_name);
-  if (!orders.has_value()) {
+  if (orders.empty()) {
     return;
   }
-  auto graph_idx_to_kernel_idx = orders.value();
   std::vector<std::shared_ptr<OpIOInfo>> tmp = op_info_ptr->inputs_ptr();
-  if (tmp.size() != graph_idx_to_kernel_idx.size()) {
-    MS_LOG(EXCEPTION) << "Op input size not equal order size, (" << tmp.size() << ", " << graph_idx_to_kernel_idx.size()
+  if (tmp.size() != orders.size()) {
+    MS_LOG(EXCEPTION) << "Op input size not equal order size, (" << tmp.size() << ", " << orders.size()
                       << ")";
   }
-  for (size_t i = 0; i < graph_idx_to_kernel_idx.size(); ++i) {
-    tmp[i] = op_info_ptr->inputs_ptr().at(graph_idx_to_kernel_idx[i]);
+  for (size_t i = 0; i < orders.size(); ++i) {
+    tmp[i] = op_info_ptr->inputs_ptr().at(orders[i]);
     tmp[i]->set_index(SizeToInt(i));
   }
   op_info_ptr->set_inputs_ptr(tmp);
