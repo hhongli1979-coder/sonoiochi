@@ -680,14 +680,14 @@ def test_round_cpu_onnx():
     Description: Export Onnx file and verify the result of onnx Round
     Expectation: success
     """
-    import onnxruntime
-
+    context.set_context(mode=context.GRAPH_MODE, device_target='CPU')
     x = np.array([0.9920, -0.4077, 0.9734, -1.0362, 1.5, -2.5, 4.5], dtype=np.float32)
     net = RoundNet()
     ms_output = net(Tensor(x))
     onnx_file = "NetRound.onnx"
     export(net, Tensor(x), file_name=onnx_file, file_format='ONNX')
 
+    import onnxruntime
     sess = onnxruntime.InferenceSession(onnx_file)
     input_x = sess.get_inputs()[0].name
     input_map = {input_x: x}
