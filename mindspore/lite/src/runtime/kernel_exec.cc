@@ -19,6 +19,7 @@
 #include "src/tensor.h"
 #include "src/common/utils.h"
 #include "src/common/version_manager.h"
+#include "src/runtime/parallel_lite_actor.h"
 
 namespace mindspore::kernel {
 using mindspore::lite::RET_ERROR;
@@ -98,4 +99,36 @@ void KernelExec::RepalceKernel(std::shared_ptr<Kernel> kernel) {
     kernel_ = kernel;
   }
 }
+
+void KernelExec::Run(const KernelCallBack &before, const KernelCallBack &after) {}
+
+void KernelExec::Run() {
+  auto parallel_lite_actor = reinterpret_cast<lite::ParallelLiteActor *>(parallel_lite_actor_);
+  mindspore::OpContext<lite::Tensor> *context = parallel_lite_actor->OpContext();
+
+  const KernelCallBack *before = reinterpret_cast<const KernelCallBack *>(context->kernel_call_back_before_);
+  const KernelCallBack *after = reinterpret_cast<const KernelCallBack *>(context->kernel_call_back_after_);
+  Run(before, after);
+  for (auto *kernel : nodes_) {
+    MS_ASSERT(kernel != nullptr);
+    auto ret = kernel->Execute(*before, *after);
+    if (ret != RET_OK) {
+      MS_LOG(ERROR) << "run kernel failed, name: " << kernel->name();
+      context->SetFailed(ret);
+      return;
+    }
+  }
+  auto output_size = output_data_arrows_.size();
+  for (size_t i = 0; i < output_size; ++i) {
+    auto data = outputs_data_[i];
+    Async(output_data_arrows_[i]->to_op_id_, get_actor_mgr(), &mindspore::OpActor<lite::Tensor>::RunOpData, data.get(),
+          context);
+  }
+  for (auto index : results_index_) {
+    context->SetResult(index, RET_OK);
+    p->AddResultCount();
+  }
+  p->CheckReadyActors(out_actors_indexs_);
+}
+
 }  // namespace mindspore::kernel
