@@ -6146,9 +6146,10 @@ class IsClose(Primitive):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import mindspore
         >>> import numpy as np
         >>> from mindspore import Tensor
-        >>> from mindspore.ops.operations.math_ops import IsClose
+        >>> from mindspore.ops import IsClose
         >>> input = Tensor(np.array([1.3, 2.1, 3.2, 4.1, 5.1]), mindspore.float16)
         >>> other = Tensor(np.array([1.3, 3.3, 2.3, 3.1, 5.1]), mindspore.float16)
         >>> isclose = IsClose()
@@ -6174,24 +6175,6 @@ class MatrixExp(Primitive):
     Computes the matrix exponential of a square matrix. Supports batched inputs.
 
     Refer to :func:`mindspore.ops.matrix_exp` for more details.
-
-    .. math::
-
-        matrix\_exp(x) = \sum_{k=0}^{\infty} \frac{1}{k !} x^{k} \in \mathbb{K}^{n \times n}
-
-    Inputs:
-        - **x** (Tensor) - The shape of tensor is :math:`(*, n, n)` where * is zero or more batch dimensions.
-          Must be one of the following types: float64, float32, float16, complex64, complex128.
-
-    Outputs:
-        Tensor, has the same shape and dtype as the `x`.
-
-    Raises:
-        TypeError: If `x` is not a Tensor.
-        TypeError: If the dtype of `x` is not one of the following dtype:
-                   float16, float32, float64, complex64, complex128.
-        ValueError: If the rank of `x` is less than 2.
-        ValueError: If the last two dimensions of `x` are not equal.
 
     Supported Platforms:
         ``Ascend`` ``CPU``
@@ -6486,7 +6469,7 @@ class Digamma(Primitive):
 
     Examples:
         >>> x = Tensor(np.array([1.5, 0.5, 9]).astype(np.float16))
-        >>> digamma = P.Digamma()
+        >>> digamma = ops.Digamma()
         >>> output = digamma(x)
         >>> print(output)
         [ 0.0365 -1.964   2.14  ]
@@ -7124,8 +7107,8 @@ class FFTWithSize(Primitive):
             - "ortho" has both direct and inverse transforms are scaled by 1/sqrt(n).
             - "forward" has the direct transforms scaled by 1/n and the inverse transforms unscaled.
 
-        onesided (bool): Controls whether the input is halved to avoid redundancy. Default: True.
-        signal_sizes (list): Size of the original signal (the signal before rfft, no batch dimension),
+        onesided (bool, optional): Controls whether the input is halved to avoid redundancy. Default: True.
+        signal_sizes (list, optional): Size of the original signal (the signal before rfft, no batch dimension),
             only in irfft mode and set onesided=true requires the parameter. Default: [].
 
     Inputs:
@@ -7724,14 +7707,14 @@ class Cauchy(Primitive):
         ValueError: If data of `size` is not a positive integer.
 
     Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
+        ``Ascend`` ``CPU``
 
     Examples:
         >>> size = [1]
         >>> net = ops.Cauchy(size)
         >>> y = net()
-        >>> print(y.shape)
-        (1,)
+        >>> print(y)
+        [0.03128606]
     """
 
     @prim_attr_register
