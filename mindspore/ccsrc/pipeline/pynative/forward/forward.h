@@ -69,6 +69,10 @@ class ForwardExecutor {
     MS_EXCEPTION_IF_NULL(infer_operation_);
     return infer_operation_;
   }
+  inline void set_is_ms_function_compiling(bool is_ms_function_compiling) {
+    is_ms_function_compiling_ = is_ms_function_compiling;
+  }
+  inline std::string device_target() { return device_target_; }
 
  private:
   GradExecutorPtr grad() const;
@@ -92,6 +96,7 @@ class ForwardExecutor {
  private:
   bool init_{false};
   bool lazy_build_{false};
+  bool is_ms_function_compiling_{false};
   uint32_t device_id_{0};
   std::string last_target_{"Unknown"};
   std::string device_target_;
