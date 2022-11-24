@@ -127,6 +127,11 @@ void UpdateRefNodeOutputDeviceAddress(const KernelGraphPtr &graph) {
     auto output_index = output_pair.second;
     auto &input_node = input_pair.first;
     auto input_node_output_index = input_pair.second;
+    if (!AnfAlgo::OutputAddrExist(input_node, input_node_output_index, false)) {
+      MS_LOG(WARNING) << "Output address not exist, node " << input_node->fullname_with_scope() << " index "
+                      << input_node_output_index;
+      continue;
+    }
     auto input_addr = AnfAlgo::GetMutableOutputAddr(input_node, input_node_output_index, false);
     AnfAlgo::SetOutputAddr(input_addr, output_index, ref_node.get());
   }

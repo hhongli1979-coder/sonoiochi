@@ -114,6 +114,8 @@ void AscendGraphOptimization::OptimizeSingleOpGraph(const KernelGraphPtr &graph)
 
 void AscendGraphOptimization::AclOpOptimize(const KernelGraphPtr &graph) {
   MS_EXCEPTION_IF_NULL(graph);
+  opt::RunOpAscendBackendIRFusionOptimization(graph);
+
   auto nodes = graph->execution_order();
   for (auto &node : nodes) {
     common::AnfAlgo::SetNodeAttr(kAttrMutableKernel, MakeValue(true), node);

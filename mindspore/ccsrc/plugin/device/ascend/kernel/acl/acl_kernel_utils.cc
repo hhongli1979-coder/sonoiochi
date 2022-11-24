@@ -615,6 +615,7 @@ std::vector<std::string> AclUtils::GetOpInputAnchorNames(const AnfNodePtr &node)
 
 std::vector<std::string> AclUtils::GetOpOutputAnchorNames(const AnfNodePtr &node) {
   auto op_info_ptr = GetKernelOpInfo(node);
+  MS_EXCEPTION_IF_NULL(op_info_ptr);
   auto outputs_ptr = op_info_ptr->outputs_ptr();
   std::vector<std::string> output_names;
   for (const auto &out_item : outputs_ptr) {
