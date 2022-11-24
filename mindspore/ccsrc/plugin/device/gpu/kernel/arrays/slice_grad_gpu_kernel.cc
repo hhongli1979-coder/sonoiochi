@@ -136,10 +136,15 @@ int SliceGradGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const st
     return ret;
   }
 
-  if (TryGetIntValue(inputs, kBeginIndex_, kernel_name_, &begin_) &&
-      TryGetIntValue(inputs, kSizeIndex_, kernel_name_, &size_)) {
-    ProccessAttr(inputs);
+  if (!TryGetIntValue(inputs, kBeginIndex_, kernel_name_, &begin_)) {
+    MS_LOG(EXCEPTION) << "For " << kernel_name_ << "can't get begin input!";
+    return KRET_RESIZE_FAILED;
   }
+  if (!TryGetIntValue(inputs, kBeginIndex_, kernel_name_, &size_)) {
+    MS_LOG(EXCEPTION) << "For " << kernel_name_ << "can't get size input!";
+    return KRET_RESIZE_FAILED;
+  }
+  ProccessAttr(inputs);
   helper_ptr_->SetKernelParam(attr_ptr_);
   std::vector<std::vector<int64_t>> input_shapes;
   std::vector<std::vector<int64_t>> output_shapes;
