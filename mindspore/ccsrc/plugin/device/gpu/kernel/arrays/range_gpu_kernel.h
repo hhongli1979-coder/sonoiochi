@@ -26,7 +26,7 @@
 #include "plugin/device/gpu/kernel/gpu_kernel.h"
 #include "plugin/device/gpu/kernel/gpu_kernel_factory.h"
 #include "mindspore/core/ops/range.h"
-
+// Nov18
 namespace mindspore {
 namespace kernel {
 constexpr size_t kInputSize = 3;

@@ -23,7 +23,7 @@
 
 #include "ops/base_operator.h"
 #include "mindapi/base/types.h"
-
+// Nov18
 namespace mindspore {
 namespace ops {
 constexpr auto kNameRange = "Range";

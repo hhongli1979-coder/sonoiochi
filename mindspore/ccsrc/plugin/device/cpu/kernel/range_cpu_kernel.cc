@@ -16,7 +16,7 @@
 
 #include "plugin/device/cpu/kernel/range_cpu_kernel.h"
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
-
+// Nov18
 namespace mindspore {
 namespace kernel {
 namespace {
@@ -42,6 +42,16 @@ bool RangeCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::ve
   CHECK_KERNEL_INPUTS_NUM(inputs.size(), kRangeInputsNum, kernel_name_);
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kRangeOutputsNum, kernel_name_);
   return MatchKernelFunc(base_operator, inputs, outputs);
+}
+
+int RangeCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+                              const std::vector<KernelTensorPtr> &outputs,
+                              const std::map<uint32_t, tensor::TensorPtr> &) {
+  int ret = KernelMod::Resize(base_operator, inputs, outputs);
+  if (ret != KRET_OK) {
+    return ret;
+  }
+  return ret;
 }
 
 template <typename T>
