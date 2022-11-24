@@ -2989,10 +2989,12 @@ class SmoothL1Loss(Primitive):
     @prim_attr_register
     def __init__(self, beta=1.0, reduction='none'):
         """Initialize SmoothL1Loss."""
+        self.add_prim_attr("cust_aicpu", 'SmoothL1LossV2')
         validator.check_value_type('beta', beta, [float], self.name)
         validator.check('beta', beta, '', 0, Rel.GT, self.name)
         validator.check_string(
             reduction, ['none', 'sum', 'mean'], 'reduction', self.name)
+        self.add_prim_attr('sigma', self.beta)
         self.init_prim_io_names(inputs=['prediction', 'target'], outputs=['output'])
 
 

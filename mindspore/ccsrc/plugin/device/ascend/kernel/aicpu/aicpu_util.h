@@ -183,6 +183,8 @@ constexpr auto kGLU = "GLU";
 constexpr auto kArgmax = "Argmax";
 constexpr auto kArgmin = "Argmin";
 constexpr auto kRange = "Range";
+constexpr auto kSmoothL1Loss = "SmoothL1Loss";
+constexpr auto kSmoothL1LossGrad = "SmoothL1LossGrad";
 constexpr auto kSliceGrad = "SliceGrad";
 constexpr auto kStatelessDropOutGenMask = "StatelessDropOutGenMask";
 constexpr auto kRaggedTensorToTensor = "RaggedTensorToTensor";
@@ -310,6 +312,8 @@ const std::map<std::string, std::string> kOpNameToAicpuOpNameMap{
   {kSampleDistortedBoundingBoxV2, "SampleDistortedBoundingBoxExt2"},
   {kSparseSoftmaxCrossEntropyWithLogitsV2, "SparseSoftmaxCrossEntropyWithLogits"},
   {kSparseToDenseV2, "SparseToDense"},
+  {kSmoothL1Loss, "SmoothL1LossV2"},
+  {kSmoothL1LossGrad, "SmoothL1LossGradV2"},
   {kAvgPoolV1, "AvgPool"},
   {kNonZero, "Where"},
   {kAvgPoolGradV1, "AvgPoolGrad"},
