@@ -30,6 +30,7 @@
 #include "ir/func_graph.h"
 #include "extendrt/infer_session.h"
 #include "src/common/config_infos.h"
+#include "extendrt/cxx_api/model/embedding_manager.h"
 
 #ifndef _WIN32
 #include <dlfcn.h>
@@ -218,6 +219,7 @@ class ModelImpl {
   // config info not in context
   ConfigInfos config_info_;
   std::map<std::string, TypeId> execution_plan_;
+  std::shared_ptr<EmbeddingManager> ebd_manager_ = nullptr;
 };
 }  // namespace mindspore
 #endif  // MINDSPORE_LITE_SRC_EXTENDRT_CXX_API_MODEL_MODEL_IMPL_H_

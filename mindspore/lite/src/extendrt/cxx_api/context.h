@@ -28,6 +28,7 @@
 #endif
 #include "include/api/context.h"
 #include "include/api/delegate_api.h"
+#include "model/embedding_manager.h"
 
 namespace mindspore {
 struct Context::Data {
@@ -39,6 +40,7 @@ struct Context::Data {
   std::vector<int32_t> affinity_core_list_;
   std::shared_ptr<AbstractDelegate> delegate = nullptr;
   bool float_mode = false;
+  std::shared_ptr<EmbeddingManager> ebd_manager = nullptr;
 };
 
 struct DeviceInfoContext::Data {

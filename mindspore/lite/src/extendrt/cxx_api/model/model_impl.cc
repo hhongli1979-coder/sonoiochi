@@ -27,6 +27,7 @@
 #include "mindapi/ir/func_graph.h"
 #include "mindapi/base/base.h"
 #include "src/extendrt/delegate/graph_executor/litert/func_graph_reuse_manager.h"
+
 namespace mindspore {
 namespace {
 const char *const kExecutionPlan = "execution_plan";
@@ -89,6 +90,14 @@ Status ModelImpl::BuildByBufferImpl(const void *model_data, size_t data_size, Mo
     mindir_path = model_path.substr(0, model_path.rfind("/"));
   }
   SetMsContext();
+  if (ebd_manager_ == nullptr) {
+    ebd_manager_ = std::make_shared<EmbeddingManager>();
+    if (ebd_manager_ == nullptr) {
+      MS_LOG(ERROR) << "Create EmbeddingManager failed.";
+      return kLiteFileError;
+    }
+  }
+  model_context->SetEmbeddingManager(ebd_manager_);
   session_ = InferSession::CreateSession(model_context, config_info_);
   if (session_ == nullptr) {
     MS_LOG(ERROR) << "Create session failed.";

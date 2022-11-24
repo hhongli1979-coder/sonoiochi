@@ -114,6 +114,7 @@ struct InnerContext {
   ThreadPool *thread_pool_ = nullptr;
   // key is the precursor tensor's pointer, value is the group of successors' pointer.
   std::unordered_map<void *, std::set<void *>> link_info_{};
+  EmbeddingManagerPtr ebd_manager_ = nullptr;
 
  private:
   int IsValid();
