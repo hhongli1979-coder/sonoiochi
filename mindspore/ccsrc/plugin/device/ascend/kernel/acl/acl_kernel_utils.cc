@@ -621,11 +621,8 @@ std::vector<GeTensorDescPtr> AclUtils::GetOutputTensorDesc(const AnfNodePtr &anf
 
 std::shared_ptr<OpInfo> AclUtils::GetKernelOpInfo(const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
-  auto node_name = common::AnfAlgo::GetCNodeName(node);
-  auto op_info_ptr = kernel::OpLib::FindOp(node_name, kernel::kImplyTBE);
-  if (op_info_ptr == nullptr) {
-    return kernel::OpLib::FindOp(node_name, kernel::kImplyAICPU);
-  }
+  auto op_type = GeOpConvertor::GetOpType(node, true);
+  auto op_info_ptr = kernel::OpLib::FindOp(op_type, kernel::kImplyTBE);
   return op_info_ptr;
 }
 
