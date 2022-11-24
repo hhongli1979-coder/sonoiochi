@@ -28,7 +28,8 @@ REG_ADPT_DESC(Relu, prim::kPrimRelu->name(), ADPT_DESC(Relu))
 INPUT_MAP(ReluV2) = {{1, INPUT_DESC(x)}};
 ATTR_MAP(ReluV2) = EMPTY_ATTR_MAP;
 OUTPUT_MAP(ReluV2) = {{0, OUTPUT_DESC(y)}, {1, OUTPUT_DESC(mask)}};
-REG_ADPT_DESC(ReluV2, kNameReluV2, ADPT_DESC(ReluV2))
+REG_ADPT_DESC(ReLUV2, kNameReLUV2, ADPT_DESC(ReluV2))
+REG_ADPT_DESC(ReluV2, kReluV2OpName, ADPT_DESC(ReluV2))
 
 // Elu
 INPUT_MAP(Elu) = {{1, INPUT_DESC(x)}};
@@ -157,6 +158,12 @@ ATTR_MAP(Gelu) = EMPTY_ATTR_MAP;
 OUTPUT_MAP(Gelu) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(Gelu, prim::kPrimGeLU->name(), ADPT_DESC(Gelu))
 
+// CeluV2
+INPUT_MAP(CeluV2) = {{1, INPUT_DESC(x)}};
+ATTR_MAP(CeluV2) = {{"alpha", ATTR_DESC(alpha, AnyTraits<float>())}};
+OUTPUT_MAP(CeluV2) = {{0, OUTPUT_DESC(y)}};
+REG_ADPT_DESC(CeluV2, prim::kPrimCeLU->name(), ADPT_DESC(CeluV2))
+
 // GeLUGrad
 INPUT_MAP(GeluGrad) = {{1, INPUT_DESC(dy)}, {2, INPUT_DESC(x)}, {3, INPUT_DESC(y)}};
 ATTR_MAP(GeluGrad) = EMPTY_ATTR_MAP;
@@ -180,4 +187,35 @@ INPUT_MAP(LeakyRelu) = {{1, INPUT_DESC(x)}};
 ATTR_MAP(LeakyRelu) = {{"alpha", ATTR_DESC(negative_slope, AnyTraits<float>())}};
 OUTPUT_MAP(LeakyRelu) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(LeakyRelu, prim::kPrimLeakyRelu->name(), ADPT_DESC(LeakyRelu))
+
+// HardShrink
+INPUT_MAP(HardShrink) = {{1, INPUT_DESC(input_x)}};
+ATTR_MAP(HardShrink) = {{"lambd", ATTR_DESC(lambd, AnyTraits<float>())}};
+OUTPUT_MAP(HardShrink) = {{0, OUTPUT_DESC(output_y)}};
+REG_ADPT_DESC(HardShrink, prim::kPrimHShrink->name(), ADPT_DESC(HardShrink))
+
+// SoftShrink
+INPUT_MAP(SoftShrink) = {{1, INPUT_DESC(input_x)}};
+ATTR_MAP(SoftShrink) = {{"lambd", ATTR_DESC(lambd, AnyTraits<float>())}};
+OUTPUT_MAP(SoftShrink) = {{0, OUTPUT_DESC(output_y)}};
+REG_ADPT_DESC(SoftShrink, prim::kPrimSoftShrink->name(), ADPT_DESC(SoftShrink))
+
+// SoftShrinkGrad
+INPUT_MAP(SoftShrinkGrad) = {{1, INPUT_DESC(input_grad)}, {2, INPUT_DESC(input_x)}};
+ATTR_MAP(SoftShrinkGrad) = {{"lambd", ATTR_DESC(lambd, AnyTraits<float>())}};
+OUTPUT_MAP(SoftShrinkGrad) = {{0, OUTPUT_DESC(output_y)}};
+REG_ADPT_DESC(SoftShrinkGrad, prim::kPrimSoftShrinkGrad->name(), ADPT_DESC(SoftShrinkGrad))
+
+// LogSigmoid
+INPUT_MAP(LogSigmoid) = {{1, INPUT_DESC(x)}};
+ATTR_MAP(LogSigmoid) = EMPTY_ATTR_MAP;
+OUTPUT_MAP(LogSigmoid) = {{0, OUTPUT_DESC(y)}};
+REG_ADPT_DESC(LogSigmoid, prim::kPrimLogSigmoid->name(), ADPT_DESC(LogSigmoid))
+
+// HardSigmoidGrad
+INPUT_MAP(HardSigmoidGrad) = {{1, INPUT_DESC(grads)}, {2, INPUT_DESC(input_x)}};
+ATTR_MAP(HardSigmoidGrad) = {{"alpha", ATTR_DESC(alpha, AnyTraits<float>())},
+                             {"beta", ATTR_DESC(beta, AnyTraits<float>())}};
+OUTPUT_MAP(HardSigmoidGrad) = {{0, OUTPUT_DESC(y)}};
+REG_ADPT_DESC(HardSigmoidGrad, prim::kPrimHSigmoidGrad->name(), ADPT_DESC(HardSigmoidGrad))
 }  // namespace mindspore::transform

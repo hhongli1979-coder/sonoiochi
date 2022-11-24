@@ -21,22 +21,18 @@
 namespace mindspore::transform {
 // Pad
 INPUT_MAP(Pad) = {{1, INPUT_DESC(x)}, {2, INPUT_DESC(paddings)}};
-ATTR_INPUT_MAP(Pad) = {{"paddings", 2}};
+ATTR_INPUT_MAP(Pad) = {{"paddings", "paddings"}};
 ATTR_MAP(Pad) = EMPTY_ATTR_MAP;
 OUTPUT_MAP(Pad) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(Pad, kNamePadD, ADPT_DESC(Pad))
 
-// BroadcastToD
-INPUT_MAP(BroadcastToD) = {{1, INPUT_DESC(x)}};
-ATTR_MAP(BroadcastToD) = {{"shape", ATTR_DESC(shape, AnyTraits<int64_t>(), AnyTraits<std::vector<int64_t>>())}};
-OUTPUT_MAP(BroadcastToD) = {{0, OUTPUT_DESC(y)}};
-REG_ADPT_DESC(BroadcastToD, kNameBroadcastTo, ADPT_DESC(BroadcastToD))
-
-// DynamicBroadcastTo
+// BroadcastTo
 INPUT_MAP(BroadcastTo) = {{1, INPUT_DESC(x)}, {2, INPUT_DESC(shape)}};
+ATTR_INPUT_MAP(BroadcastTo) = {{"shape", "shape"}};
 OUTPUT_MAP(BroadcastTo) = {{0, OUTPUT_DESC(y)}};
 ATTR_MAP(BroadcastTo) = EMPTY_ATTR_MAP;
-REG_ADPT_DESC(BroadcastTo, kDynamicBroadcastToOpName, ADPT_DESC(BroadcastTo))
+REG_ADPT_DESC(BroadcastTo, kNameBroadcastTo, ADPT_DESC(BroadcastTo))
+REG_ADPT_DESC(DynamicBroadcastTo, kDynamicBroadcastToOpName, ADPT_DESC(BroadcastTo))
 
 // Diag
 INPUT_MAP(Diag) = {{1, INPUT_DESC(x)}};

@@ -137,14 +137,14 @@ REG_ADPT_DESC(MaxPoolGradGradWithArgmax, kNameMaxPoolGradGradWithArgmax, ADPT_DE
 
 // Pooling
 INPUT_MAP(Pooling) = {{1, INPUT_DESC(x)}};
-ATTR_MAP(Pooling) = {{"mode", ATTR_DESC(mode, AnyTraits<int64_t>())},
-                     {"global", ATTR_DESC(global_pooling, AnyTraits<bool>())},
-                     {"kernel_size", ATTR_DESC(window, AnyTraits<int64_t>(), AnyTraits<std::vector<int64_t>>())},
-                     {"strides", ATTR_DESC(stride, AnyTraits<int64_t>(), AnyTraits<std::vector<int64_t>>())},
+ATTR_MAP(Pooling) = {{"window", ATTR_DESC(window, AnyTraits<int64_t>(), AnyTraits<std::vector<int64_t>>())},
+                     {"stride", ATTR_DESC(stride, AnyTraits<int64_t>(), AnyTraits<std::vector<int64_t>>())},
+                     {"mode", ATTR_DESC(mode, AnyTraits<int64_t>())},
                      {"pad", ATTR_DESC(pad, AnyTraits<int64_t>(), AnyTraits<std::vector<int64_t>>())},
+                     {"global_pooling", ATTR_DESC(global_pooling, AnyTraits<bool>())},
+                     {"ceil_mode", ATTR_DESC(ceil_mode, AnyTraits<int64_t>())},
                      {"dilation", ATTR_DESC(dilation, AnyTraits<int64_t>(), AnyTraits<std::vector<int64_t>>())},
-                     {"round_mode", ATTR_DESC(ceil_mode, AnyTraits<int64_t>())},
-                     {"format", ATTR_DESC(data_format, AnyTraits<std::string>())}};
+                     {"data_format", ATTR_DESC(data_format, AnyTraits<std::string>())}};
 OUTPUT_MAP(Pooling) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(Pooling, kNamePooling, ADPT_DESC(Pooling))
 
@@ -201,7 +201,7 @@ ATTR_MAP(AvgPool3DGrad) = {{"kernel_size", ATTR_DESC(ksize, AnyTraits<int64_t>()
                            {"count_include_pad", ATTR_DESC(count_include_pad, AnyTraits<bool>())},
                            {"divisor_override", ATTR_DESC(divisor_override, AnyTraits<int64_t>())},
                            {"format", ATTR_DESC(data_format, AnyTraits<std::string>())}};
-ATTR_INPUT_MAP(AvgPool3DGrad) = {{"origin_input_shape", 1}};
+ATTR_INPUT_MAP(AvgPool3DGrad) = {{"origin_input_shape", "orig_input_shape"}};
 OUTPUT_MAP(AvgPool3DGrad) = {{0, OUTPUT_DESC(output)}};
 REG_ADPT_DESC(AvgPool3DGrad, kAvgPool3DGradDOpName, ADPT_DESC(AvgPool3DGrad))
 

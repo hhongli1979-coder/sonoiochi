@@ -50,13 +50,14 @@ static const std::map<std::string, aclFormat> kMsSpecOriginFormat = {{"BatchMatM
                                                                      {"MatMul", ACL_FORMAT_ND}};
 }  // namespace
 
-AclOpDesc::AclOpDesc(const std::string &op_type) {
+AclOpDesc::AclOpDesc(const std::string &op_type, const AnfNodePtr &anf_node_ptr) {
   op_type_ = op_type;
   acl_attr_ = aclopCreateAttr();
   auto ret = aclrtMallocHost(&attr_to_input_, kMaxAttrToInputSize);
   if (ret != ACL_SUCCESS) {
     MS_LOG(WARNING) << "Malloc acl attr memory failed! error info:" << ret;
   }
+  anf_node_ = anf_node_ptr;
 }
 
 AclOpDesc::~AclOpDesc() {
@@ -138,14 +139,23 @@ void AclOpDesc::AddTensorDesc(const std::vector<GeTensorDescPtr> &inputs, const 
                        [this](const GeTensorDescPtr &desc) { return CreateTensorDesc(desc); });
 }
 
+void AclOpDesc::CreateNullAclTensor(const size_t idx, const bool is_input) {
+  auto null_desc = aclCreateTensorDesc(ACL_DT_UNDEFINED, 0, nullptr, ACL_FORMAT_UNDEFINED);
+  auto null_buf = aclCreateDataBuffer(nullptr, 0);
+  if (is_input) {
+    input_tensor_desc_[idx] = null_desc;
+    (void)input_tensor_data_.emplace_back(null_buf);
+    return;
+  }
+  output_tensor_desc_[idx] = null_desc;
+  (void)output_tensor_data_.emplace_back(null_buf);
+}
+
 void AclOpDesc::AddDataBuf(const std::vector<AddressPtr> &inputs, const std::vector<size_t> &input_size_list,
                            const std::vector<AddressPtr> &outputs, const std::vector<size_t> &output_size_list) {
   for (size_t i = 0; i < input_size_list.size(); ++i) {
     if (input_size_list[i] == SIZE_MAX) {
-      auto null_desc = aclCreateTensorDesc(ACL_DT_UNDEFINED, 0, nullptr, ACL_FORMAT_UNDEFINED);
-      auto null_buf = aclCreateDataBuffer(nullptr, 0);
-      input_tensor_desc_[i] = null_desc;
-      (void)input_tensor_data_.emplace_back(null_buf);
+      CreateNullAclTensor(i, true);
       continue;
     }
     if (input_size_list[i] == 0) {
@@ -156,6 +166,10 @@ void AclOpDesc::AddDataBuf(const std::vector<AddressPtr> &inputs, const std::vec
     (void)input_tensor_data_.emplace_back(data_buf);
   }
   for (size_t i = 0; i < output_size_list.size(); ++i) {
+    if (output_size_list[i] == SIZE_MAX) {
+      CreateNullAclTensor(i, false);
+      continue;
+    }
     auto data_buf = CreateDataBuf(outputs[i], output_size_list[i]);
     (void)output_tensor_data_.emplace_back(data_buf);
   }
@@ -331,6 +345,9 @@ void AclOpDesc::AddConstDescAndBuf(const T &val, const TypeId type, const std::s
       is_empty_vec = true;
     }
   } else {
+    if constexpr (std::is_same_v<T, int64_t>) {
+      new_type = kNumberTypeInt32;
+    }
     real_size = sizeof(T);
     shape.push_back(1);
     ret = aclrtMemcpy(current_addr, kMaxAttrToInputSize - attr_data_offset_, &val, real_size, ACL_MEMCPY_HOST_TO_HOST);
@@ -358,9 +375,22 @@ void AclOpDesc::AddConstDescAndBuf(const T &val, const TypeId type, const std::s
     return;
   }
   auto data_buf = aclCreateDataBuffer(current_addr, real_size);
-  auto index = attr_to_input_maps_[attr_name];
-  input_tensor_desc_.insert(input_tensor_desc_.begin() + index - 1, tensor_desc);
-  input_tensor_data_.insert(input_tensor_data_.begin() + index - 1, data_buf);
+
+  // Set by input name
+  auto node = anf_node_.lock();
+  const auto &attr_to_input_maps = GeOpConvertor::GetNeedAddInput(node, true);
+  auto to_input_name = attr_to_input_maps.at(attr_name);
+  const auto &input_names = kernel::AclUtils::GetOpInputAnchorNames(node);
+  auto iter = std::find(input_names.begin(), input_names.end(), to_input_name);
+  if (iter == input_names.end()) {
+    MS_LOG(EXCEPTION) << "Error input name!" << to_input_name;
+  }
+  size_t index = iter - input_names.begin();
+  if (index >= input_tensor_desc_.size() || index >= input_tensor_desc_.size()) {
+    MS_LOG(EXCEPTION) << "Please check before operator of acl tensor of index " << index;
+  }
+  input_tensor_desc_[index] = tensor_desc;
+  input_tensor_data_[index] = data_buf;
 }
 
 aclError AclOpDesc::AclSetAttrListListInt(const std::string &attr_name,
@@ -428,25 +458,6 @@ void AclOpDesc::CallAclAttrFunc(const T &val, const TypeId type, const std::stri
   }
 }
 
-void AclOpDesc::AddConstInputTensor(const AnfNodePtr &anf_node) {
-  MS_EXCEPTION_IF_NULL(anf_node);
-  auto cnode = anf_node->cast<CNodePtr>();
-  MS_EXCEPTION_IF_NULL(cnode);
-  auto prim = GetValueNode<PrimitivePtr>(cnode->inputs()[0]);
-  MS_EXCEPTION_IF_NULL(prim);
-
-  attr_to_input_maps_ = GeOpConvertor::GetNeedAddInput(anf_node, true);
-  for (const auto &[attr_name, index] : attr_to_input_maps_) {
-    auto value = prim->GetAttr(attr_name);
-    if (value == nullptr) {
-      MS_LOG(WARNING) << "Attr name " << attr_name
-                      << " isn't in current node, please check adaptor's attr name and index:" << index;
-      continue;
-    }
-    ProcessAclAttrs(attr_name, value, SET_ACL_INPUT);
-  }
-}
-
 aclDataType AclUtils::ConvertTypeIdToAclType(const ::ge::DataType &type) {
   auto iter = kMsTypeToAclType.find(type);
   if (iter == kMsTypeToAclType.end()) {
@@ -494,10 +505,21 @@ std::vector<GeTensorDescPtr> AclUtils::GetInputTensorDesc(const AnfNodePtr &anf_
 
   std::vector<GeTensorDescPtr> res;
   std::set<size_t> already_add_index;
+  auto useless_inputs = GetUselessInputs(anf_node);
+  auto input_anchor_names = GetOpInputAnchorNames(anf_node);
   for (size_t i = 0; i < input_num; ++i) {
     auto index = AnfAlgo::GetInputGraphIdxByKernelIdx(anf_node, i);
     if (index >= input_num) {
       MS_LOG(EXCEPTION) << "Error real index:" << index;
+    }
+    if (input_anchor_names.size() <= i) {
+      MS_LOG(EXCEPTION) << "Index [" << i
+                        << "] exceed the size of all input names, node:" << anf_node->fullname_with_scope();
+    }
+    if (useless_inputs.count(input_anchor_names[i])) {
+      MS_LOG(INFO) << "For op: [" << anf_node->fullname_with_scope() << "], current input anchor name:["
+                   << input_anchor_names[i] << "] is useless, need skip.";
+      continue;
     }
     if (remove_index.count(index + 1) != 0) {
       MS_LOG(INFO) << "Current node's input " << (index + 1) << " need convert to attr or useless input!";
@@ -515,25 +537,40 @@ std::vector<GeTensorDescPtr> AclUtils::GetInputTensorDesc(const AnfNodePtr &anf_
     auto input_shape = AnfAlgo::GetInputDeviceShape(anf_node, index);
     auto input_type = AnfAlgo::GetInputDeviceDataType(anf_node, index);
     auto input_format = AnfAlgo::GetInputFormat(anf_node, index);
-    auto input_desc = GeOpConvertor::GetTensorDesc(input_shape, input_type, input_format, ori_shape, kOpFormat_DEFAULT);
+    auto ori_format = IsOneOf3DFormat(input_format) ? kOpFormat_NCDHW : kOpFormat_DEFAULT;
+    auto input_desc = GeOpConvertor::GetTensorDesc(input_shape, input_type, input_format, ori_shape, ori_format);
     MS_EXCEPTION_IF_NULL(input_desc);
     (void)res.emplace_back(input_desc);
   }
 
-  const auto &add_index_info = GeOpConvertor::GetNeedAddInput(anf_node, true);
-  for (const auto &[attr_name, index] : add_index_info) {
-    if (already_add_index.count(index) != 0) {
-      MS_LOG(WARNING) << "Current node's input " << index
-                      << " is convert from attr, but already set input, please check adaptor of attr " << attr_name;
+  if (GeOpConvertor::GetAclInputSize(anf_node) > input_num) {
+    for (size_t i = input_num; i < GetOpInputAnchorNames(anf_node).size(); i++) {
+      auto desc = std::make_shared<GeTensorDesc>(GeShape(), GeFormat::FORMAT_ND, GeDataType::DT_UNDEFINED);
+      MS_EXCEPTION_IF_NULL(desc);
+      (void)res.emplace_back(desc);
     }
   }
   return res;
 }
 
+std::set<std::string> AclUtils::GetUselessInputs(const AnfNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(node);
+  static const std::map<std::string, std::set<std::string>> kMsUselessInputs = {
+    {prim::kPrimAvgPool->name(), {"filter", "bias"}}};
+  auto op_name = common::AnfAlgo::GetCNodeName(node);
+  auto iter = kMsUselessInputs.find(op_name);
+  if (iter != kMsUselessInputs.end()) {
+    return iter->second;
+  }
+  return {};
+}
+
 std::set<std::string> AclUtils::GetUselessOutputs(const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
   static const std::map<std::string, std::set<std::string>> kMsUselessOutputs = {
-    {prim::kPrimApplyMomentum->name(), {"accum"}}};
+    {prim::kPrimApplyMomentum->name(), {"accum"}},
+    {prim::kPrimApplyFtrlD->name(), {"accum", "linear"}},
+    {prim::kPrimSparseApplyFtrlV2D->name(), {"accum", "linear"}}};
   auto op_name = common::AnfAlgo::GetCNodeName(node);
   auto iter = kMsUselessOutputs.find(op_name);
   if (iter != kMsUselessOutputs.end()) {
@@ -562,18 +599,26 @@ std::vector<GeTensorDescPtr> AclUtils::GetOutputTensorDesc(const AnfNodePtr &anf
     auto output_shape = AnfAlgo::GetOutputDeviceShape(anf_node, i);
     auto output_type = AnfAlgo::GetOutputDeviceDataType(anf_node, i);
     auto output_format = AnfAlgo::GetOutputFormat(anf_node, i);
-    auto output_desc =
-      GeOpConvertor::GetTensorDesc(output_shape, output_type, output_format, ori_shape, kOpFormat_DEFAULT);
+    auto ori_format = IsOneOf3DFormat(output_format) ? kOpFormat_NCDHW : kOpFormat_DEFAULT;
+    auto output_desc = GeOpConvertor::GetTensorDesc(output_shape, output_type, output_format, ori_shape, ori_format);
     MS_EXCEPTION_IF_NULL(output_desc);
     (void)res.emplace_back(output_desc);
+  }
+
+  if (GeOpConvertor::GetAclOutputSize(anf_node) > output_num) {
+    for (size_t i = output_num; i < GetOpOutputAnchorNames(anf_node).size(); i++) {
+      auto desc = std::make_shared<GeTensorDesc>(GeShape(), GeFormat::FORMAT_ND, GeDataType::DT_UNDEFINED);
+      MS_EXCEPTION_IF_NULL(desc);
+      (void)res.emplace_back(desc);
+    }
   }
   return res;
 }
 
 std::shared_ptr<OpInfo> AclUtils::GetKernelOpInfo(const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
-  auto node_name = common::AnfAlgo::GetCNodeName(node);
-  auto op_info_ptr = kernel::OpLib::FindOp(node_name, kernel::kImplyTBE);
+  auto op_type = GeOpConvertor::GetOpType(node, true);
+  auto op_info_ptr = kernel::OpLib::FindOp(op_type, kernel::kImplyTBE);
   return op_info_ptr;
 }
 

@@ -1233,6 +1233,7 @@ void MindRTBackend::RunOpImpl(bool single_op_cache_hit, const OpCompilerInfoPtr 
   bool async_exec_disabled = is_dynamic_shape || op_compiler_info->need_erase_ ||
                              !op_run_info->base_op_run_info.lazy_build || OpInBlackList(op_run_info) ||
                              GetExecutionMode() == kGraphMode || EnablePyNativeSyncRunning();
+  async_exec_disabled = true;
   if (!async_exec_disabled) {
     MS_LOG(DEBUG) << "Async exec enabled, op: " << op_run_info->base_op_run_info.op_name;
     DispatchOpTask(single_op_cache_hit, outputs, op_compiler_info, op_run_info);
