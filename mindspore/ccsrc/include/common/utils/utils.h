@@ -288,6 +288,7 @@ constexpr auto kMulOpName = "Mul";
 constexpr auto kSubOpName = "Sub";
 constexpr auto kLogOpName = "Log";
 constexpr auto kPowOpName = "Pow";
+constexpr auto kQuantDTypeCastOpName = "QuantDTypeCast";
 constexpr auto kReciprocalOpName = "Reciprocal";
 constexpr auto kEqualOpName = "Equal";
 constexpr auto kLessOpName = "Less";
