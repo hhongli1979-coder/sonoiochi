@@ -485,6 +485,11 @@ STATUS ModelProcess::CheckAndInitInput(const std::vector<mindspore::MSTensor> &i
     MS_LOG(ERROR) << "Check input tensor failed.";
     return lite::RET_ERROR;
   }
+  if (IsDynamicShape()) {
+    for (size_t i = 0; i < inputs.size(); ++i) {
+      input_infos_[i].buffer_size = inputs[i].DataSize();
+    }
+  }
   // copy inputs
   for (size_t i = 0; i < input_infos_.size(); ++i) {
     auto &info = input_infos_[i];
