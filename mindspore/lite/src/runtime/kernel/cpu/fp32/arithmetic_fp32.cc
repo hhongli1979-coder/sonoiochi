@@ -47,9 +47,9 @@ int ArithmeticCPUKernel::ReSize() {
 }
 
 int ArithmeticCPUKernel::Run() {
-  if (in_tensors_[FIRST_INPUT]->data_type() != in_tensors_[SECOND_INPUT]->data_type()) {
-    MS_LOG(ERROR) << "The dataTypes of input0 and input1 should be the same. input0: "
-                  << in_tensors_[FIRST_INPUT]->data_type() << " vs input1" << in_tensors_[SECOND_INPUT]->data_type();
+  if (input0_data_type_ != input1_data_type_) {
+    MS_LOG(ERROR) << "The dataTypes of input0 and input1 should be the same. input0: " << input0_data_type_
+                  << " vs input1" << input1_data_type_;
     return RET_ERROR;
   }
   if (op_parameter_->is_train_session_) {
@@ -145,7 +145,7 @@ void ArithmeticCPUKernel::DoBroadcast(void *out_data, int input_index) {
 
 int ArithmeticCPUKernel::DoExecute(const void *input0, const void *input1, void *output, int64_t size) {
   int ret = RET_OK;
-  if (in_tensors_[0]->data_type() == kNumberTypeFloat32) {
+  if (input0_data_type_ == kNumberTypeFloat32) {
     if (scalar_opt_) {
       CHECK_NULL_RETURN(arithmetic_opt_run_fp32_);
       ret = arithmetic_opt_run_fp32_(reinterpret_cast<const float *>(input0), reinterpret_cast<const float *>(input1),
@@ -155,7 +155,7 @@ int ArithmeticCPUKernel::DoExecute(const void *input0, const void *input1, void 
       ret = arithmetic_run_fp32_(reinterpret_cast<const float *>(input0), reinterpret_cast<const float *>(input1),
                                  reinterpret_cast<float *>(output), size);
     }
-  } else if (in_tensors_[0]->data_type() == kNumberTypeBool) {
+  } else if (input0_data_type_ == kNumberTypeBool) {
     if (scalar_opt_) {
       CHECK_NULL_RETURN(arithmetic_opt_run_bool_);
       ret = arithmetic_opt_run_bool_(reinterpret_cast<const bool *>(input0), reinterpret_cast<const bool *>(input1),

@@ -56,6 +56,8 @@ int ArithmeticBaseCPUKernel::Prepare() {
   InitRunFunction(primitive_type_);
   a_matric_.is_const = in_tensors_[FIRST_INPUT]->IsConst();
   b_matric_.is_const = in_tensors_[SECOND_INPUT]->IsConst();
+  input0_data_type_ = in_tensors_[FIRST_INPUT]->data_type();
+  input1_data_type_ = in_tensors_[SECOND_INPUT]->data_type();
   if (!InferShapeDone()) {
     return RET_OK;
   }
@@ -96,12 +98,16 @@ int ArithmeticBaseCPUKernel::ResetStatus() {
   a_matric_.Reset();
   b_matric_.Reset();
   c_matric_.Reset();
-  auto dim_num = shape0.size() >= shape1.size() ? shape0.size() : shape1.size();
-  for (size_t i = 0; i < dim_num - shape0.size(); ++i) {
+  auto shape0_size = shape0.size();
+  auto shape1_size = shape1.size();
+  auto dim_num = shape0_size >= shape1_size ? shape0_size : shape1_size;
+  auto a_matric_size = dim_num - shape0_size;
+  for (size_t i = 0; i < a_matric_size; ++i) {
     a_matric_.shape.push_back(1);
   }
   a_matric_.shape.insert(a_matric_.shape.end(), shape0.begin(), shape0.end());
-  for (size_t i = 0; i < dim_num - shape1.size(); ++i) {
+  auto b_matric_size = dim_num - shape1_size;
+  for (size_t i = 0; i < b_matric_size; ++i) {
     b_matric_.shape.push_back(1);
   }
   b_matric_.shape.insert(b_matric_.shape.end(), shape1.begin(), shape1.end());
@@ -120,14 +126,18 @@ int ArithmeticBaseCPUKernel::ResetStatus() {
 int ArithmeticBaseCPUKernel::OptimizeShape() {
   auto shape0 = a_matric_.shape;
   auto shape1 = b_matric_.shape;
-  auto dim_num = shape0.size() >= shape1.size() ? shape0.size() : shape1.size();
+  auto shape0_size = shape0.size();
+  auto shape1_size = shape1.size();
+  auto dim_num = shape0_size >= shape1_size ? shape0_size : shape1_size;
   std::vector<int64_t> shape_0;
-  std::vector<int64_t> shape_1;
-  for (size_t i = 0; i < dim_num - shape0.size(); ++i) {
+  auto shape_0_size = dim_num - shape0_size;
+  for (size_t i = 0; i < shape_0_size; ++i) {
     shape_0.push_back(1);
   }
   shape_0.insert(shape_0.end(), shape0.begin(), shape0.end());
-  for (size_t i = 0; i < dim_num - shape1.size(); ++i) {
+  std::vector<int64_t> shape_1;
+  auto shape_1_size = dim_num - shape1_size;
+  for (size_t i = 0; i < shape_1_size; ++i) {
     shape_1.push_back(1);
   }
   shape_1.insert(shape_1.end(), shape1.begin(), shape1.end());
