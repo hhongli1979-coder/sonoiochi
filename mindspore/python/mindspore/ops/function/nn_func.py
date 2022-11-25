@@ -2025,6 +2025,8 @@ def interpolate(x, roi=None, scales=None, sizes=None, coordinate_transformation_
     """
     if not isinstance(x, (Tensor, Tensor_)):
         raise TypeError("For interpolate, the input x must be tensor")
+    if x.dtype in mstype.int_type + mstype.uint_type:
+        x = x.astype(mstype.float32)
     input_shape = x.shape
     input_dims = len(input_shape)
     _check_interpolate_inputs(input_dims, roi, scales, sizes, coordinate_transformation_mode, mode,
