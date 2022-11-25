@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 #include "backend/common/pass/communication_op_fusion.h"
-
+#include "frontend/parallel/ops_info/ops_utils.h"
 #include <vector>
 #include <set>
 #include <memory>
@@ -28,6 +28,7 @@
 #include "kernel/kernel_build_info.h"
 #include "backend/common/optimizer/helper.h"
 #include "include/common/utils/parallel_context.h"
+
 
 namespace mindspore {
 namespace opt {
@@ -431,7 +432,7 @@ AnfNodePtr CommunicationOpFusion::CreateFusedCommunicationOp(const FuncGraphPtr 
 }
 
 bool CommunicationOpFusion::DoFusion(const FuncGraphPtr &func_graph, const CommunicationOpInfo &communication_op_info,
-                                     const std::vector<size_t> &segment_index) const {
+                                     const std::vector<size_t> &segment_index, std::vector<AnfNodePtr> *fused_allreduce_list, std::vector<std::vector<AnfNodePtr>> *added_assignops_list) const {
   MS_EXCEPTION_IF_NULL(func_graph);
   auto manager = func_graph->manager();
   MS_EXCEPTION_IF_NULL(manager);
@@ -450,6 +451,10 @@ bool CommunicationOpFusion::DoFusion(const FuncGraphPtr &func_graph, const Commu
       CreateFusedCommunicationOp(func_graph, communication_op_info, start_index, end_index);
     AnfAlgo::SetGraphId(graph_id, new_communication_op.get());
     // replace old communication op with new communication op
+
+    std::vector<AnfNodePtr> assignop_list;
+    fused_allreduce_list->push_back(new_communication_op);
+
     for (auto idx = start_index; idx <= end_index; ++idx) {
       std::vector<AnfNodePtr> tuple_getitem_input;
       tuple_getitem_input.push_back(NewValueNode(prim::kPrimTupleGetItem));
@@ -474,13 +479,62 @@ bool CommunicationOpFusion::DoFusion(const FuncGraphPtr &func_graph, const Commu
       if (!manager->Replace(communication_op_node_item, tuple_getitem)) {
         MS_LOG(EXCEPTION) << "Manager replace node failed";
       }
+      assignop_list.push_back(tuple_getitem);
+
     }
+
+    added_assignops_list->push_back(assignop_list);
     start_index = end_index + 1;
     changed = true;
   }
   return changed;
 }
-
+void AnfNodeVectorDump(std::vector<AnfNodePtr> &v){
+  std::cout << "vector size = " << v.size() << std::endl;
+  for (size_t i = 0; i < v.size(); ++i) {
+      v[i]->dump();
+  }
+}
+void CommunicationOpFusion::InsertAllReduceDepend(std::vector<AnfNodePtr> &backward_start,std::vector<AnfNodePtr> &backward_start_next, std::vector<AnfNodePtr> &fused_allreduce_list,const FuncGraphPtr &func_graph){
+  std::cout << "fused_allreduce_list "<< std::endl; 
+  uint seg_num = backward_start.size();
+  for (size_t i = 0; i < fused_allreduce_list.size(); ++i) {
+    auto primitive = common::AnfAlgo::GetCNodePrimitive(fused_allreduce_list[i]);
+    MS_EXCEPTION_IF_NULL(primitive);
+    ValuePtr attr_fusion = primitive->GetAttr(kAttrFusion);
+    if (attr_fusion == nullptr) {
+      continue;
+    }
+    auto fusion = GetValue<int64_t>(attr_fusion);
+    std::cout << "fusion = " <<  fusion << std::endl; 
+    uint allreduce_seg = fusion-2;
+    std::cout << "allreduce_seg. = " <<  allreduce_seg << std::endl; 
+    fused_allreduce_list[i]->dump();
+    if(allreduce_seg == seg_num-1){
+      auto cnode = backward_start[seg_num-allreduce_seg+2]->cast<CNodePtr>();
+      auto seg = cnode->GetPrimalAttr(kAttrSegment);
+      MS_EXCEPTION_IF_NULL(seg);
+      auto seg_value = GetValue<int64_t>(seg);
+      std::cout << "append segment= " << seg_value << std::endl;
+      backward_start_next[seg_num-allreduce_seg+1]->dump();
+      //InsertDepend(fused_allreduce_list[i], backward_start_next[seg_num-allreduce_seg+2], func_graph->manager(), func_graph);
+    }
+    
+  } 
+   
+  // std::cout << "backward_start "<< std::endl; 
+  // for (size_t i = 1; i < backward_start.size(); ++i) {
+  //   auto cnode = backward_start[i]->cast<CNodePtr>();
+  //   auto seg = cnode->GetPrimalAttr(kAttrSegment);
+  //   MS_EXCEPTION_IF_NULL(seg);
+  //   auto seg_value = GetValue<int64_t>(seg);
+  //   std::cout << "seg_value = " <<  seg_value << std::endl; 
+  //   backward_start[i]->dump();
+  //   fused_allreduce_list[fused_allreduce_list.size()-i]->dump();
+  //   InsertDepend(fused_allreduce_list[fused_allreduce_list.size()-i], backward_start[i], func_graph->manager(), func_graph);
+  // }
+  
+}
 bool CommunicationOpFusion::Run(const FuncGraphPtr &func_graph) {
   MS_EXCEPTION_IF_NULL(func_graph);
   const float input_grad_size_num = 0.0;
@@ -488,6 +542,8 @@ bool CommunicationOpFusion::Run(const FuncGraphPtr &func_graph) {
   // divide candidate fusion groups with same (group,op,fusion,dtype) attrs, fusion==0 means not fusion
   mindspore::HashMap<std::string, CommunicationOpInfo> candidate_groups;
   std::vector<AnfNodePtr> node_list = TopoSort(func_graph->get_return());
+  std::vector<AnfNodePtr> backward_start;
+  std::vector<AnfNodePtr> backward_start_next;
   for (auto &node : node_list) {
     if (node != nullptr && node->isa<CNode>() && common::AnfAlgo::GetCNodeName(node) == op_name_) {
       std::string key = GetFusionGroupKey(node);
@@ -502,9 +558,40 @@ bool CommunicationOpFusion::Run(const FuncGraphPtr &func_graph) {
       candidate_groups[key].input_grad_size.push_back(input_grad_size_num);
       candidate_groups[key].input_grad_time.push_back(input_grad_time_num);
     }
+    /////////////////////////////////////////
+    if (!node->isa<CNode>()) {
+      continue;
+    }
+    if (IsPrimitiveCNode(node, prim::kPrimDepend) || IsPrimitiveCNode(node, prim::kPrimZerosLike)) {
+      continue;
+    }
+    constexpr char PIPELINE_END[] = "pipeline_end";
+    auto cnode = node->cast<CNodePtr>();
+    if (cnode->HasPrimalAttr(kPrimalAttrForwardNodeName)) {
+      if (cnode->HasPrimalAttr(PIPELINE_END)) {
+        auto micro = cnode->GetPrimalAttr(kAttrMicro);
+        MS_EXCEPTION_IF_NULL(micro);
+        auto micro_value = GetValue<int64_t>(micro);
+        if(micro_value == 0){
+          backward_start.push_back(node);
+          auto node_users = func_graph->manager()->node_users()[node];
+          auto user_node = node_users.front().first;
+          auto user_node_next = func_graph->manager()->node_users()[user_node].front().first;
+          backward_start_next.push_back(user_node_next);
+          
+          
+          //backward_start.push_back(node);
+        }
+      }
+    }
+    ////////////////////////////////////////////////////
   }
   // split candidate group to segments according to _group class member
   bool changed = false;
+
+  std::vector<AnfNodePtr> fused_allreduce_list;
+  std::vector<std::vector<AnfNodePtr>> added_assignops_list;
+
   for (auto &it : candidate_groups) {
     if (it.second.communication_op_nodes.size() <= 1) {
       continue;
@@ -521,12 +608,74 @@ bool CommunicationOpFusion::Run(const FuncGraphPtr &func_graph) {
     }
     std::vector<size_t> segment_index;
     if (GetSplitSegments(it.second, &segment_index, it.first)) {
-      if (DoFusion(func_graph, it.second, segment_index)) {
+      if (DoFusion(func_graph, it.second, segment_index, &fused_allreduce_list, &added_assignops_list)) {
         changed = true;
       }
     }
   }
+
+  // handle assign-ops
+  if (changed && fused_allreduce_list.size() > 1){
+    AnfNodePtr last_allreduce = nullptr;
+    int64_t min_fusion_value = 999;
+    for (size_t i = 0; i < fused_allreduce_list.size(); ++i) {   
+      auto primitive = common::AnfAlgo::GetCNodePrimitive(fused_allreduce_list[i]);
+      MS_EXCEPTION_IF_NULL(primitive);
+      ValuePtr attr_fusion = primitive->GetAttr(kAttrFusion);
+      if (attr_fusion == nullptr) {
+        continue;
+      }
+      auto fusion = GetValue<int64_t>(attr_fusion);
+
+      MS_LOG(INFO)<<"Fused comm: "<<fused_allreduce_list[i]->ToString() << " with min fusion value: "<<fusion;
+
+      if (fusion < min_fusion_value && common::AnfAlgo::GetCNodeName(fused_allreduce_list[i]) == kAllReduceOpName){
+        min_fusion_value = fusion ;
+        last_allreduce =fused_allreduce_list[i] ;
+      }
+
+    }
+
+    if (last_allreduce == nullptr){
+      return changed;
+    }
+
+    MS_LOG(INFO)<<"Last fused allreduce: "<<last_allreduce->ToString() << " with min fusion value: "<<min_fusion_value;
+    AnfNodeVectorDump(backward_start);
+    AnfNodeVectorDump(backward_start_next);
+    AnfNodeVectorDump(fused_allreduce_list);
+
+    
+    for (size_t i = 0; i < fused_allreduce_list.size(); ++i) {
+      auto primitive = common::AnfAlgo::GetCNodePrimitive(fused_allreduce_list[i]);
+      MS_EXCEPTION_IF_NULL(primitive);
+      ValuePtr attr_fusion = primitive->GetAttr(kAttrFusion);
+      if (attr_fusion == nullptr) {
+        continue;
+      }
+      auto fusion = GetValue<int64_t>(attr_fusion);
+      if (fusion > min_fusion_value && common::AnfAlgo::GetCNodeName(fused_allreduce_list[i]) == kAllReduceOpName) {
+        for (size_t j = 1; j < added_assignops_list[i].size(); ++j) {
+          InsertDepend(added_assignops_list[i][j-1], added_assignops_list[i][j], func_graph->manager(), func_graph);
+        }
+        InsertDepend(last_allreduce, added_assignops_list[i][0], func_graph->manager(), func_graph);
+      }
+    }
+    //InsertAllReduceDepend(backward_start, backward_start_next, fused_allreduce_list, func_graph);
+  }
+
   return changed;
+}
+
+void CommunicationOpFusion::InsertDepend(const AnfNodePtr &prior_node, const AnfNodePtr &post_node, const FuncGraphManagerPtr &manager,
+                  const FuncGraphPtr &root) const{
+  MS_EXCEPTION_IF_NULL(prior_node);
+  MS_EXCEPTION_IF_NULL(post_node);
+  auto post_cnode = post_node->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(post_cnode);
+  std::vector<AnfNodePtr> depend_input = {NewValueNode(prim::kPrimDepend), post_cnode->input(1), prior_node};
+  auto depend_node = root->NewCNode(depend_input);
+  manager->SetEdge(post_node, 1, depend_node);
 }
 }  // namespace opt
 }  // namespace mindspore
