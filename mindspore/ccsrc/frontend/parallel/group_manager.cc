@@ -200,6 +200,8 @@ Status GroupManager::CreateGroup(const std::string &group_name, const std::vecto
     std::pair<std::string, std::vector<uint32_t>> group_info = std::make_pair(group_name, ranks);
     group_info_.push_back(group_info);
 
+    MS_LOG(WARNING) << "Before create group by executor";
+
     bool ret = CreateGroupByExecutor(device_name, group_name, ranks, device_id);
     if (!ret) {
       MS_LOG(WARNING) << "Create group failed, group name is " << group_name;

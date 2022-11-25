@@ -35,8 +35,12 @@ AnfNodePtr FindGradAccuParameter(const std::vector<AnfNodePtr> &parameters, cons
 void HandleReceiveParam(const FuncGraphPtr &root, const std::vector<AnfNodePtr> &all_nodes);
 void AddVirtualAssignAdd(const FuncGraphPtr &root);
 bool CompFunc(const AnfNodePtr &node1, const AnfNodePtr &node2);
-void ReorderForForward(const std::vector<AnfNodePtr> &forward_start, const std::vector<AnfNodePtr> &forward_end,
-                       const FuncGraphPtr &root);
+bool CompFunc2(const AnfNodePtr &node1, const AnfNodePtr &node2);
+
+void ReorderForForward(const PipelinePair &forward_start, const PipelinePair &forward_end, int64_t seg_max, int64_t micro_max,
+                       const FuncGraphPtr &root, AnfNodePtr *end_of_forward);
+void ReorderForBackward(const PipelinePair &backward_start, const PipelinePair &backward_end, int64_t seg_max, int64_t micro_max,
+                       const FuncGraphPtr &root,  AnfNodePtr *start_of_backward);
 void ReorderForBackward(const PipelinePair &forward_start_pair, const PipelinePair &forward_end_pair,
                         const PipelinePair &backward_start_pair, const PipelinePair &backward_end_pair,
                         const PipelinePair &forward_end_before_pair, const FuncGraphPtr &root);
@@ -47,7 +51,8 @@ void ReorderForParams(const std::vector<AnfNodePtr> &backward_params, const std:
 int64_t GetMicroBatch(const AnfNodePtr &node);
 void InsertDepend(const AnfNodePtr &prior_node, const AnfNodePtr &post_node, const FuncGraphManagerPtr &manager,
                   const FuncGraphPtr &root);
-PipelinePair Deduplicate(const std::vector<AnfNodePtr> &node_vector, const FuncGraphPtr &root, int64_t micro_max);
+PipelinePair Deduplicate(const std::vector<AnfNodePtr> &node_vector, const FuncGraphPtr &root, int64_t micro_max, int64_t seg_max);
+PipelinePair Deduplicate2(const std::vector<AnfNodePtr> &node_vector, const FuncGraphPtr &root, int64_t micro_max, int64_t seg_max);
 AnfNodePtr GetActualOp(const AnfNodePtr &node);
 void GetBorderNode(std::vector<AnfNodePtr> *forward_start, std::vector<AnfNodePtr> *forward_end,
                    std::vector<AnfNodePtr> *backward_start, std::vector<AnfNodePtr> *backward_end,
