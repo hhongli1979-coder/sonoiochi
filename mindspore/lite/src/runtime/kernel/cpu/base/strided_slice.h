@@ -55,6 +55,8 @@ class StridedSliceCPUKernel : public LiteKernel {
   bool soft_copy_mode_{false};
   bool parallel_on_split_axis_{false};
   bool parallel_on_outer_{false};
+  TypeId input0_data_type_{kNumberTypeFloat32};
+  TypeId output_data_type_{kNumberTypeFloat32};
 };
 }  // namespace mindspore::kernel
 

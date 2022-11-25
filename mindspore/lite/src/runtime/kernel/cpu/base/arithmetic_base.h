@@ -68,6 +68,8 @@ class ArithmeticBaseCPUKernel : public LiteKernel {
   bool scalar_opt_{false};
   int in_data_size_{0};
   int out_data_size_{0};
+  TypeId input0_data_type_{kNumberTypeFloat32};
+  TypeId input1_data_type_{kNumberTypeFloat32};
   ArithmeticParameter *param_{nullptr};
   MatricInfo a_matric_;
   MatricInfo b_matric_;

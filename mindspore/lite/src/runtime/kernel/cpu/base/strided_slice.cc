@@ -38,6 +38,8 @@ int StridedSliceCPUKernel::Prepare() {
   CHECK_NULL_RETURN(in_tensors_[1]);
   CHECK_NULL_RETURN(out_tensors_[0]);
   CHECK_NULL_RETURN(param_);
+  input0_data_type_ = in_tensors_.front()->data_type();
+  output_data_type_ = out_tensors_.front()->data_type();
   if (!InferShapeDone()) {
     return RET_OK;
   }
@@ -93,7 +95,7 @@ bool StridedSliceCPUKernel::MatchInOutShapeEqualPattern() {
 
   auto in_shape = in_tensors_.front()->shape();
   auto out_shape = out_tensors_.front()->shape();
-  if (in_tensors_.front()->data_type() != out_tensors_.front()->data_type()) {
+  if (input0_data_type_ != output_data_type_) {
     return false;
   }
   if (in_shape.size() != out_shape.size() || in_shape.size() < 1) {
@@ -183,7 +185,7 @@ int StridedSliceCPUKernel::FastRun() {
   // Update length of inner size, because data type of tensor may be changed
   // from float32 to float16 during fp16 sub-graph partition process.
   auto input = in_tensors_.front();
-  switch (input->data_type()) {
+  switch (input0_data_type_) {
     case kNumberTypeInt8:
       inner_size_ = inner_ * sizeof(int8_t);
       break;
@@ -200,7 +202,7 @@ int StridedSliceCPUKernel::FastRun() {
       MS_LOG(ERROR) << "Not supported data type: " << input->data_type();
       return RET_ERROR;
   }
-  input_ptr_ = reinterpret_cast<uint8_t *>(in_tensors_.front()->data());
+  input_ptr_ = reinterpret_cast<uint8_t *>(input->data());
   CHECK_NULL_RETURN(input_ptr_);
   output_ptr_ = reinterpret_cast<uint8_t *>(out_tensors_.front()->data());
   CHECK_NULL_RETURN(output_ptr_);
@@ -214,7 +216,7 @@ int StridedSliceCPUKernel::FastRun() {
 
 int StridedSliceCPUKernel::NormalRun() {
   auto input = in_tensors_.at(0);
-  switch (input->data_type()) {
+  switch (input0_data_type_) {
     case kNumberTypeInt8:
       param_->data_type = ::kNumberTypeInt8;
       break;

@@ -197,9 +197,9 @@ void ReduceBaseCPUKernel::DecideIfOnlyCopy() {
 }
 
 int ReduceBaseCPUKernel::CopyInputToOutput() {
-  auto in_tensor = in_tensors().front();
+  auto in_tensor = in_tensors_.front();
   CHECK_NULL_RETURN(in_tensor);
-  auto out_tensor = out_tensors().front();
+  auto out_tensor = out_tensors_.front();
   CHECK_NULL_RETURN(out_tensor);
   if (in_tensor->allocator() == nullptr || in_tensor->allocator() != out_tensor->allocator() ||
       in_tensor->allocator() != ms_context_->allocator || op_parameter_->is_train_session_) {
