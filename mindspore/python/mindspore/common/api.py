@@ -33,6 +33,7 @@ from mindspore import context
 from mindspore import log as logger
 from mindspore._extends.remote import kernel_build_server
 from mindspore.common.tensor import Tensor as PythonTensor
+from mindspore.common.parameter import Parameter as PythonParameter
 from mindspore.common.sparse_tensor import CSRTensor as PythonCSRTensor
 from mindspore.common.sparse_tensor import COOTensor as PythonCOOTensor
 from mindspore.common.sparse_tensor import RowTensor as PythonRowTensor
@@ -50,6 +51,8 @@ from mindspore.common.mutable import mutable
 ms_compile_cache = set()
 # store cell compiled pipeline cache,
 cells_compile_cache = {}
+# used for MSAdapter.
+ms_adapter_config = {"Tensor": None, "Parameter": None}
 
 BROADCAST_PHASE = "_broadcast_"
 _PYNATIVE_PARALLEL_FUNC_NAME = "after_shard"
@@ -66,6 +69,11 @@ def _convert_python_data(data):
         data, a data convert C++ to python
     """
     if isinstance(data, Tensor) and not isinstance(data, PythonTensor):
+        if data.need_adapted:
+            PythonAdapterTensor = ms_adapter_config["Tensor"]
+            if PythonAdapterTensor is None:
+                raise ValueError("Before using Tensor in MSAdapter, please call 'set_adapter_tensor'.")
+            return PythonAdapterTensor(data)
         return PythonTensor(data, internal=True)
     if isinstance(data, CSRTensor) and not isinstance(data, PythonCSRTensor):
         return PythonCSRTensor(csr_tensor=data)
@@ -874,6 +882,28 @@ def jit_class(cls):
     return cls
 
 
+def set_adapter_tensor(cls):
+    if not issubclass(cls, PythonTensor):
+        raise TypeError(f"The input argument of 'set_adapter_tensor' should be a class inherited from ms.Tensor, " \
+                        f"but got {cls}.")
+    setattr(cls, "__adapter_tensor__", True)
+    global ms_adapter_config
+    if ms_adapter_config["Tensor"] is not None:
+        raise TypeError("'set_adapter_tensor' can only be called once.")
+    ms_adapter_config["Tensor"] = cls
+
+
+def set_adapter_parameter(cls):
+    if not issubclass(cls, PythonParameter):
+        raise TypeError(f"The input argument of 'set_adapter_parameter' should be a class inherited from ms.Parameter, " \
+                        f"but got {cls}.")
+    setattr(cls, "__adapter_tensor__", True)
+    global ms_adapter_config
+    if ms_adapter_config["Parameter"] is not None:
+        raise TypeError("'set_adapter_parameter' can only be called once.")
+    ms_adapter_config["Parameter"] = cls
+
+
 def _function_forbid_reuse(func):
     if not inspect.isfunction(func):
         raise TypeError(f'Decorator _function_forbid_reuse can only be used for function type, but got {func}.')
@@ -1535,4 +1565,4 @@ def _generate_pair_password(obf_password):
 _cell_graph_executor = _CellGraphExecutor()
 _pynative_executor = _PyNativeExecutor()
 
-__all__ = ['ms_function', 'ms_memory_recycle', 'ms_class', 'jit', 'jit_class']
+__all__ = ['ms_function', 'ms_memory_recycle', 'ms_class', 'jit', 'jit_class', 'set_adapter_tensor']

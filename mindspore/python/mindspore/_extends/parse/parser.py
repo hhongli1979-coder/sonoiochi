@@ -44,7 +44,8 @@ from .namespace import Namespace, CellNamespace, ClosureNamespace, ClassMemberNa
 from .resources import parse_object_map, ops_symbol_map, convert_object_map, convert_class_to_function_map, trope_ns
 from .resources import SYMBOL_UNDEFINE, NO_IMPLEMENT
 from .jit_fallback_modules import jit_fallback_third_party_modules_whitelist
-from ...common.api import _convert_python_data
+from ...common.api import _convert_python_data, ms_adapter_config
+from ...ops.operations._inner_ops import ConvertTensor
 
 # Define return value
 RET_SUCCESS = 0
@@ -91,11 +92,13 @@ SYNTAX_UNSUPPORTED_EXTERNAL_TYPE = 2   # Unsupported external type
 SYNTAX_HYBRID_TYPE = 3                 # Hybrid type
 SYNTAX_UNSUPPORTED_NAMESPACE = 4       # Unsupported namespace
 
+# Used for conversion between Tensor and MsAdapterTensor
+_convert_tensor = ConvertTensor()
 
 # Process expr statement white list
 # Add as needed, eg: "clear", "extend", "insert", "remove", "reverse"
 parse_expr_statement_white_list = (
-    "append", "insert", "clear", "reverse", "extend", "update",
+    "append", "insert", "clear", "reverse", "extend", "update", "cast_to_adapter_tensor", "cast_to_ms_tensor",
 )
 
 _builtin_function_or_method_type = type(abs)
@@ -537,6 +540,41 @@ def get_class_member_namespace_symbol(obj):
 def is_class_type(cls):
     """Check if cls is a class type."""
     return isinstance(cls, type)
+
+
+def _get_attr_from(cls, name):
+    """Get the method or @property modified function of the class, excluding those inherited from parent class."""
+    def cast_to_ms_tensor(x):
+        return _convert_tensor(x, False)
+
+    # The second output is used to determine whether it is an attribute or a method.
+    if name == "cast_to_ms_tensor":
+        return cast_to_ms_tensor, False
+    properties = [key for key, value in vars(cls).items() if isinstance(value, property)]
+    if name in properties:
+        return getattr(cls, name).fget, True
+    methods = [key for key, value in vars(cls).items() if inspect.isfunction(value)]
+    if name in methods:
+        return getattr(cls, name), False
+    return None, False
+
+
+def get_adapter_tensor_attr(name, is_parameter):
+    """Get attr/method of adapter tensor."""
+    if is_parameter:
+        adapter_parameter = ms_adapter_config["Parameter"]
+        if adapter_parameter is None:
+            raise ValueError("Before using Parameter in MSAdapter, please call 'set_adapter_parameter'.")
+        # If attr is not found, look for it from MsAdapterTensor, because MsAdapterParameter inherits from
+        # MsAdapterTensor. Otherwise, return attr.
+        attr = _get_attr_from(adapter_parameter, name)
+        if attr[0] is not None:
+            return attr
+
+    adapter_tensor = ms_adapter_config["Tensor"]
+    if adapter_tensor is None:
+        raise ValueError("Before using Tensor in MSAdapter, please call 'set_adapter_tensor'.")
+    return _get_attr_from(adapter_tensor, name)
 
 
 def get_ms_class_name(cls):

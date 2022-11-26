@@ -24,6 +24,7 @@
 #include "frontend/operator/composite/composite.h"
 #include "ir/func_graph_cloner.h"
 #include "ir/cell.h"
+#include "ir/adapter_tensor.h"
 #include "utils/symbolic.h"
 #include "utils/ms_context.h"
 #include "include/common/utils/utils.h"
@@ -47,6 +48,8 @@ using COOTensor = mindspore::tensor::COOTensor;
 using COOTensorPtr = mindspore::tensor::COOTensorPtr;
 using MapTensor = mindspore::tensor::MapTensor;
 using MapTensorPtr = mindspore::tensor::MapTensorPtr;
+using AdapterTensor = mindspore::tensor::AdapterTensor;
+using AdapterTensorPtr = mindspore::tensor::AdapterTensorPtr;
 
 using InstanceCheckFunc = std::function<bool(const py::object &)>;
 using InstanceConvertFunc = std::function<ValuePtr(const py::object &, bool, const TypePtr &)>;
@@ -171,6 +174,17 @@ FuncGraphPtr ConvertToBpropCut(const py::object &obj) {
 }
 
 namespace {
+ValuePtr ConvertAdapterTensor(const py::object &obj) {
+  // AdapterTensor needs to be converted before Tensor because it inherits from Tensor.
+  MS_LOG(DEBUG) << "Converting adapter tensor: " << py::str(obj);
+  if (data_converter::IsClassType(obj)) {
+    return nullptr;
+  }
+  // Use class AdapterTensor instead of Tensor to avoid circular dependencies.
+  auto tensor = obj.cast<TensorPtr>();
+  return std::make_shared<AdapterTensor>(*tensor);
+}
+
 ValuePtr ConvertTuple(const py::object &obj, bool use_signature) {
   MS_LOG(DEBUG) << "Converting python tuple";
   auto tuple = obj.cast<py::tuple>();
@@ -508,6 +522,7 @@ ValuePtr ObjCast(const py::object &obj) {
 static const std::vector<DataConverterPtr> &GetDataConverters() {
   static const std::vector<DataConverterPtr> data_converters{
     // Convert data by python object type.
+    std::make_shared<ByAttrDataConverter>(PYTHON_ADAPTER_TENSOR, ConvertAdapterTensor),
     std::make_shared<ByTypeDataConverter<Tensor>>(ObjCast<TensorPtr>),
     std::make_shared<ByTypeDataConverter<MetaTensor>>(ObjCast<MetaTensorPtr>),
     std::make_shared<ByTypeDataConverter<CSRTensor>>(ObjCast<CSRTensorPtr>),
@@ -557,8 +572,10 @@ bool ConvertData(const py::object &obj, ValuePtr *data, bool use_signature, cons
   for (auto &converter : converters) {
     if (converter->Matched(obj)) {
       converted = converter->ConvertPyObject(obj, use_signature, dtype);
-      matched = true;
-      break;
+      if (converted != nullptr) {
+        matched = true;
+        break;
+      }
     }
   }
   if (!matched) {

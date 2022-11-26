@@ -1076,6 +1076,33 @@ AbstractBasePtr InferImplStringGetItem(const AnalysisEnginePtr &, const Primitiv
   return std::make_shared<AbstractScalar>(res);
 }
 
+AbstractBasePtr InferImplConvertTensor(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                       const AbstractBasePtrList &args_spec_list) {
+  constexpr size_t args_num = 2;
+  constexpr size_t input_index = 0;
+  constexpr size_t adapted_flag_index = 1;
+  // Inputs: a tensor and a boolean.
+  const std::string op_name = primitive->name();
+  CheckArgsSize(op_name, args_spec_list, args_num);
+  auto abs_input = args_spec_list[input_index];
+  MS_EXCEPTION_IF_NULL(abs_input);
+  auto abs_adapted_flag = CheckArg<AbstractScalar>(op_name, args_spec_list, adapted_flag_index);
+  bool need_adapted = GetValue<bool>(abs_adapted_flag->BuildValue());
+
+  // Clone is needed here.
+  if (abs_input->isa<AbstractRefTensor>()) {
+    auto abs_ref = abs_input->Clone()->cast<AbstractRefPtr>();
+    abs_ref->set_is_adapter(need_adapted);
+    return abs_ref;
+  }
+  if (abs_input->isa<AbstractTensor>()) {
+    auto abs_tensor = abs_input->Clone()->cast<AbstractTensorPtr>();
+    abs_tensor->set_is_adapter(need_adapted);
+    return abs_tensor;
+  }
+  MS_LOG(EXCEPTION) << op_name << " requires a tensor as the first argument, but got " << abs_input->ToString();
+}
+
 #ifndef _MSC_VER
 // String
 REGISTER_PRIMITIVE_FRONT_EVAL_IMPL(StringMul, prim::kPrimStringMul, InferImplStringMul, nullptr);
@@ -1113,6 +1140,7 @@ REGISTER_PRIMITIVE_FRONT_EVAL_IMPL(Taylor, prim::kPrimTaylor, InferImplTaylor, n
 REGISTER_PRIMITIVE_FRONT_EVAL_IMPL(Shard, prim::kPrimShard, InferImplShard, nullptr);
 REGISTER_PRIMITIVE_FRONT_EVAL_IMPL(Vmap, prim::kPrimVmap, InferImplVmap, nullptr);
 REGISTER_PRIMITIVE_FRONT_EVAL_IMPL(Lower, prim::kPrimLower, InferImplLower, nullptr);
+REGISTER_PRIMITIVE_FRONT_EVAL_IMPL(ConvertTensor, prim::kPrimConvertTensor, InferImplConvertTensor, nullptr);
 #else
 void RegPrimitiveFrontEval() {
   // String
@@ -1151,6 +1179,7 @@ void RegPrimitiveFrontEval() {
   abstract::RegisterStandardPrimitiveEvalHelper(prim::kPrimShard, InferImplShard, nullptr);
   abstract::RegisterStandardPrimitiveEvalHelper(prim::kPrimVmap, InferImplVmap, nullptr);
   abstract::RegisterStandardPrimitiveEvalHelper(prim::kPrimLower, InferImplLower, nullptr);
+  abstract::RegisterStandardPrimitiveEvalHelper(prim::kPrimConvertTensor, InferImplConvertTensor, nullptr);
 }
 #endif
 }  // namespace abstract
