@@ -24,6 +24,7 @@ import time
 import ast
 import inspect
 import importlib
+import hashlib
 from collections import OrderedDict
 from functools import wraps
 import numpy as np
@@ -303,6 +304,15 @@ class _MindsporeFunctionExecutor:
         if context.get_context("mode") == context.PYNATIVE_MODE:
             _pynative_executor.set_graph_phase(phase)
             output = _pynative_executor.grad_ms_function(output, *new_inputs)
+        enable_ge = os.getenv("MS_ENABLE_GE") == "1"
+        if enable_ge and self.jit_config_dict is None:
+            raise RuntimeError("GE and jit_level=O3 should be used together, but jit_config is None.")
+        if self.jit_config_dict:
+            enable_jit_level_o3 = self.jit_config_dict.get('jit_level') == "O3"
+            if (enable_ge and not enable_jit_level_o3) or (not enable_ge and enable_jit_level_o3):
+                raise RuntimeError("GE and jit_level=O3 should be used together, but "
+                                   "got MS_ENABLE_GE={}, jit_level={}".format(
+                                       os.getenv("MS_ENABLE_GE"), self.jit_config_dict.get('jit_level')))
 
         return output
 
@@ -346,7 +356,7 @@ class _MindsporeFunctionExecutor:
             self.enable_tuple_broaden = self.obj.enable_tuple_broaden
 
         self._graph_executor.set_enable_tuple_broaden(self.enable_tuple_broaden)
-        key = self._graph_executor.generate_arguments_key(compile_args, self.enable_tuple_broaden)
+        key = self._graph_executor.generate_arguments_key(self.fn, compile_args, self.enable_tuple_broaden)
         phase = generate_name + '.' + str(key)
         if phase in ms_compile_cache:
             return phase
@@ -1290,7 +1300,7 @@ class _CellGraphExecutor:
             self.enable_tuple_broaden = obj.enable_tuple_broaden
 
         self._graph_executor.set_enable_tuple_broaden(self.enable_tuple_broaden)
-        key = self._graph_executor.generate_arguments_key(args_list, self.enable_tuple_broaden)
+        key = self._graph_executor.generate_arguments_key(obj, args_list, self.enable_tuple_broaden)
         obj.arguments_key = str(key)
         phase = phase + '.' + str(obj.create_time) + '.' + str(id(obj)) + '.' + obj.arguments_key
 
@@ -1398,8 +1408,19 @@ class _CellGraphExecutor:
             return self._exec_pip(obj, *args, phase=phase_real)
         raise KeyError('{} graph is not exist.'.format(phase_real))
 
-    def del_net_res(self, net_id):
-        self._graph_executor.del_net_res(net_id)
+    def del_net_res(self, obj, net_id):
+        self._graph_executor.del_net_res(obj, net_id)
+
+    def _get_obf_pair_password(self):
+        if ('obf_ratio' not in self.obfuscate_config.keys()) or (
+                'obf_password' not in self.obfuscate_config.keys()):
+            raise ValueError("'obf_ratio' and 'obf_password' must be in obfuscate_config.")
+        obf_password = self.obfuscate_config.get('obf_password')
+        if obf_password == 0:
+            append_password = 0
+        else:
+            obf_password, append_password = _generate_pair_password(obf_password)
+        return obf_password, append_password
 
     def _get_func_graph_proto(self, obj, exec_id, ir_type="onnx_ir", use_prefix=False):
         """Get graph proto from pipeline."""
@@ -1408,18 +1429,7 @@ class _CellGraphExecutor:
         if self._graph_executor.has_compiled(exec_id) is False:
             return None
         if self.obfuscate_config is not None:
-            if ('obf_ratio' not in self.obfuscate_config.keys()) or (
-                    'obf_password' not in self.obfuscate_config.keys()):
-                raise ValueError("'obf_ratio' and 'obf_password' must be in obfuscate_config.")
-            obf_password = self.obfuscate_config.get('obf_password')
-            if obf_password == 0:
-                append_password = 0
-            else:
-                seed_max = 2 ** 32 - 1
-                int_max = 2 ** 31 - 1
-                np.random.seed(obf_password % seed_max)
-                append_password = np.random.randint(int_max)
-                obf_password %= int_max
+            obf_password, append_password = self._get_obf_pair_password()
             return self._graph_executor.get_obfuscate_func_graph_proto(exec_id, self.obfuscate_config['obf_ratio'],
                                                                        obf_password, append_password)
         return self._graph_executor.get_func_graph_proto(exec_id, ir_type)
@@ -1460,13 +1470,38 @@ def ms_memory_recycle():
     To recycle these cached memory, users can call this function after training of one model.
     """
     if ms_compile_cache:
-        _cell_graph_executor.del_net_res(ms_compile_cache)
+        _cell_graph_executor.del_net_res(None, ms_compile_cache)
         ms_compile_cache.clear()
     for cell_cache in cells_compile_cache.values():
         if cell_cache:
-            _cell_graph_executor.del_net_res(cell_cache)
+            _cell_graph_executor.del_net_res(None, cell_cache)
             cell_cache.clear()
     _ms_memory_recycle()
+
+
+def _generate_pair_password(obf_password):
+    """Generate pair password for dynamic obfuscation in password mode."""
+    seed_max = 2 ** 32 - 1
+    int_max = 2 ** 31 - 1
+    np.random.seed(obf_password % seed_max)
+    # generate a string as hash function inputs
+    word_repo = "ABCDEFGHIJKLMNOPQRSTUVWXYZ" + "abcdefghigklmnopqrstuvwxyz" + "0123456789"
+    repo_len = len(word_repo)
+    sha_string = ''
+    string_len = 1024*1024
+    for _ in range(string_len):
+        rand_index = np.random.randint(0, repo_len)
+        sha_string += word_repo[rand_index]
+    # get hash result
+    sha_result = hashlib.sha256(sha_string.encode('utf-8')).hexdigest()  # len is 64
+    append_password = 1
+    hex_base = 16
+    for item in sha_result:
+        if int(item, hex_base) > 0:
+            append_password *= int(item, hex_base)
+    append_password %= int_max
+    obf_password %= int_max
+    return obf_password, append_password
 
 
 _cell_graph_executor = _CellGraphExecutor()

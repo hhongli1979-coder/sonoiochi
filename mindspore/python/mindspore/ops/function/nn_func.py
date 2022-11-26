@@ -2946,9 +2946,6 @@ def smooth_l1_loss(logits, labels, beta=1.0, reduction='none'):
     Here :math:`\text{beta}` controls the point where the loss function changes from quadratic to linear.
     Its default value is 1.0. :math:`N` is the batch size.
 
-    Note:
-        For Ascend platform, the float64 data type of `logits` is not support now.
-
     Args:
         logits (Tensor): Tensor of shape :math:`(N, *)` where :math:`*` means, any number of additional dimensions.
         labels (Tensor): Ground truth data, tensor of shape :math:`(N, *)`, same shape and dtype as the `logits`.
@@ -2963,10 +2960,9 @@ def smooth_l1_loss(logits, labels, beta=1.0, reduction='none'):
     Raises:
         TypeError: If `beta` is not a float.
         ValueError: If `reduction` is not one of 'none', 'mean', 'sum'.
-        TypeError: If dtype of `logits` or `labels` is neither float16 nor float32.
+        TypeError: If dtype of `logits` or `labels` is not one of float16, float32, float64.
         ValueError: If `beta` is less than or equal to 0.
         ValueError: If shape of `logits` is not the same as `labels`.
-        TypeError: The float64 data type of `logits` is support on Ascend platform.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -3567,7 +3563,7 @@ def hinge_embedding_loss(inputs, targets, margin=1.0, reduction='mean'):
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
 
-    Examplse:
+    Examples:
         >>> import numpy as np
         >>> import mindspore.common.dtype as mstype
         >>> import mindspore.ops as ops
@@ -4970,6 +4966,38 @@ def mse_loss(input_x, target, reduction='mean'):
     return _get_cache_prim(P.Cast)()(x, input_dtype)
 
 
+def msort(x):
+    r"""
+    Sorts the elements of the input tensor along its first dimension in ascending order by value.
+
+    ops.msort(t) is equivalent to ops.Sort(axis=0)(t)[0]. See also :class:`mindspore.ops.Sort()`.
+
+    Args:
+        x (Tensor): The input to sort, with float16 or float32 data type.
+
+    Returns:
+        A tensor whose values are the sorted values, with the same shape and data type as input.
+
+    Raises:
+        TypeError: If dtype of `x` is neither float16 nor float32.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU`` ``GPU``
+
+    Examples:
+        >>> import mindspore as ms
+        >>> import mindspore.ops as ops
+        >>> import numpy as np
+        >>> x = Tensor(np.array([[8, 2, 1], [5, 9, 3], [4, 6, 7]]), ms.float16)
+        >>> output = ops.msort(x)
+        >>> print(output)
+        [[4. 2. 1.]
+         [5. 6. 3.]
+         [8. 9. 7.]]
+    """
+    return ops.Sort(axis=0)(x)[0]
+
+
 __all__ = [
     'adaptive_avg_pool1d',
     'adaptive_avg_pool2d',
@@ -5042,5 +5070,6 @@ __all__ = [
     'max_unpool2d',
     'max_unpool3d',
     'mse_loss',
+    'msort',
 ]
 __all__.sort()

@@ -29,7 +29,7 @@ from mindspore.ops.operations.math_ops import STFT
 from mindspore.ops.operations.math_ops import ReduceStd
 from mindspore.ops.operations.math_ops import Logit
 from mindspore.ops.operations.math_ops import LuUnpack
-from mindspore.ops.operations._inner_ops import Roll
+from mindspore.ops.operations.math_ops import Roll
 from mindspore.nn import layer
 from mindspore._checkparam import check_is_number
 from mindspore._checkparam import Rel
@@ -57,6 +57,7 @@ from mindspore.ops.operations.math_ops import (
     Sinc,
     NanToNum,
     SparseSegmentMean,
+    TrilIndices,
     TriuIndices,
     InplaceIndexAdd,
     InplaceUpdateV2,
@@ -3141,7 +3142,6 @@ def approximate_equal(x, y, tolerance=1e-5):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
-        >>> import mindspore.ops as ops
         >>> tol = 1.5
         >>> x = Tensor(np.array([1, 2, 3]), mstype.float32)
         >>> y = Tensor(np.array([2, 4, 6]), mstype.float32)
@@ -4789,6 +4789,51 @@ def sparse_segment_mean(x, indices, segment_ids):
     return sparse_segment_mean_(x, indices, segment_ids)
 
 
+def tril_indices(row, col, offset=0, dtype=mstype.int64):
+    r"""
+    Returns the indices of the lower triangular part of a row-by- col matrix in a 2-by-N Tensor,
+    where the first row contains row coordinates of all indices and the second row contains column coordinates.
+    Indices are ordered based on rows and then columns.
+
+    The lower triangular part of the matrix is defined as the elements on and below the diagonal.
+
+    Note:
+        When running on CUDA, row * col must be less than 2^59 to prevent overflow during calculation.
+
+    Args:
+        row (int): number of rows in the 2-D matrix.
+        col (int): number of columns in the 2-D matrix.
+        offset (int): diagonal offset from the main diagonal. Default: 0.
+        dtype (:class:`mindspore.dtype`): The specified type of output tensor.
+            An optional data type of `mindspore.int32` and `mindspore.int64`. Default: `mindspore.int32`.
+
+    Outputs:
+        - **y** (Tensor) - indices of the elements in lower triangular part of matrix. The type is specified by `dtype`.
+          The shape of output is :math:`(2, tril_size)`, where :math:`tril_size` is the number of elements in the
+          lower triangular matrix.
+
+    Raises:
+        TypeError: If `row`, `col` or `offset` is not an int.
+        TypeError: If `dtype` is neither int32 nor int64.
+        ValueError: If `row` or `col` < 0.
+
+    Supported Platforms:
+        ``GPU`` ``CPU``
+
+    Examples:
+        >>> net = ops.TrilIndices(4, 3, -1, mindspore.int64)
+        >>> output = net()
+        >>> print(output)
+        [[1 2 2 3 3 3]
+         [0 0 1 0 1 2]]
+        >>> print(output.dtype)
+        Int64
+    """
+
+    tril_indices_ = TrilIndices(row=row, col=col, offset=offset, dtype=dtype)
+    return tril_indices_()
+
+
 def triu_indices(row, col, offset=0, dtype=mstype.int64):
     r"""
     Returns the indices of the upper triangular part of a row by col matrix in a 2-by-N Tensor,
@@ -6008,8 +6053,8 @@ def log2(x):
         y_i = log_2(x_i)
 
     .. warning::
-        If the input value of operator Log2 is within the range (0, 0.01] or [0.95, 1.05], the output accuracy may
-        be affacted. If the input value of operator Log2 is less than or equal to 0, it will not raise Error.
+        If the input value of operator log2 is within the range (0, 0.01] or [0.95, 1.05], the output accuracy may
+        be affected.
 
     .. note::
         The dimension of the input Tensor on Ascend should be less than or equal to 8, and the dimension of the
@@ -6220,8 +6265,8 @@ def log10(x):
         y_i = log_{10}(x_i)
 
     .. warning::
-        If the input value of operator Log10 is within the range (0, 0.01] or [0.95, 1.05], the output accuracy may
-        be affacted. If the input value of operator Log10 is less than or equal to 0, it will not raise Error.
+        If the input value of operator log10 is within the range (0, 0.01] or [0.95, 1.05], the output accuracy may
+        be affected.
 
     .. note::
         The dimension of the input Tensor on Ascend should be less than or equal to 8, and the dimension of the
@@ -7369,6 +7414,7 @@ __all__ = [
     'tensor_mul',
     'mul',
     'multiply',
+    'nan_to_num',
     'tensor_div',
     'div',
     'divide',

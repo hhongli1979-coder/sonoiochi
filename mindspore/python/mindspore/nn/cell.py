@@ -34,6 +34,7 @@ from mindspore._c_expression import init_pipeline, update_func_graph_hyper_param
 from mindspore._checkparam import Validator
 from mindspore.common import dtype as mstype
 from mindspore.common.api import _cell_graph_executor, _pynative_executor, _get_args_for_run, cells_compile_cache
+from mindspore.common.api import _generate_pair_password
 from mindspore.common.parameter import Parameter, ParameterTuple
 from mindspore.common.tensor import Tensor
 from mindspore.ops.operations import Cast
@@ -325,7 +326,7 @@ class Cell(Cell_):
         cells_compile_cache.pop(id(self), None)
         try:
             if self.compile_cache:
-                _cell_graph_executor.del_net_res(self.compile_cache)
+                _cell_graph_executor.del_net_res(self, self.compile_cache)
         except AttributeError:
             raise AttributeError(f"The '{type(self).__name__}' object does not inherit attribute from 'cell'. "
                                  f"Please use 'super().__init__()'.")
@@ -448,7 +449,7 @@ class Cell(Cell_):
 
     def _hook_fn_registered(self):
         '''Hook function in graph mode'''
-        #Check super().__init__() in graph mode.
+        # Check super().__init__() in graph mode.
         try:
             if self._enable_forward_pre_hook or self._enable_forward_hook or self._enable_backward_hook:
                 return True
@@ -840,7 +841,6 @@ class Cell(Cell_):
             This interface is deprecated.
         """
         logger.warning("'load_parameter_slice' function is deprecated.")
-
 
     def set_parallel_input_with_inputs(self, *inputs):
         """
@@ -1603,6 +1603,12 @@ class Cell(Cell_):
             logger.warning("For Cell, jit config can only be set once, ignore this setting.")
         else:
             self._jit_config_dict = jit_config.jit_config_dict
+            enable_ge = os.getenv("MS_ENABLE_GE") == '1'
+            enable_jit_level_o3 = self._jit_config_dict.get('jit_level') == "O3"
+            if (not enable_ge and enable_jit_level_o3) or (enable_ge and not enable_jit_level_o3):
+                raise RuntimeError("GE and jit_level=O3 should be used together, but "
+                                   "got MS_ENABLE_GE={}, jie_level={}".format(
+                                       os.getenv("MS_ENABLE_GE"), self.jit_config_dict.get('jit_level')))
 
     def flatten_weights(self, fusion_size=0):
         """
@@ -2255,19 +2261,10 @@ class GraphCell(Cell):
         self._add_attr("graph_load_from_mindir", self.graph)
         if not self.obf_password:
             return self.compile_and_run(*inputs)
-        append_input_1, append_input_2 = _obf_appended_inputs(self.obf_password)
+        obf_password, append_password = _generate_pair_password(self.obf_password)
+        append_input_1 = Tensor((numpy.ones((1, 1)) * obf_password).astype(numpy.int32))
+        append_input_2 = Tensor((numpy.ones((1, 1)) * append_password).astype(numpy.int32))
         return self.compile_and_run(*inputs, append_input_1, append_input_2)
-
-
-def _obf_appended_inputs(obf_password):
-    seed_max = 2 ** 32 - 1
-    int_max = 2 ** 31 - 1
-    numpy.random.seed(obf_password % seed_max)
-    append_password = numpy.random.randint(int_max)
-    obf_password %= int_max
-    append_input_1 = Tensor((numpy.ones((1, 1)) * obf_password).astype(numpy.int32))
-    append_input_2 = Tensor((numpy.ones((1, 1)) * append_password).astype(numpy.int32))
-    return append_input_1, append_input_2
 
 
 def _check_param_list_tuple(value):

@@ -943,7 +943,7 @@ bool AnfAlgo::IsInplaceNode(const mindspore::AnfNodePtr &kernel, const string &t
 bool AnfAlgo::IsCommunicationOp(const AnfNodePtr &node) {
   static const std::set<std::string> kCommunicationOpNames = {kAllReduceOpName,     kAllGatherOpName,  kBroadcastOpName,
                                                               kReduceScatterOpName, kHcomSendOpName,   kReceiveOpName,
-                                                              kAllToAllVOpName,     kMuxReceiveOpName, kMuxSendOpName};
+                                                              kAllToAllvOpName,     kMuxReceiveOpName, kMuxSendOpName};
   MS_EXCEPTION_IF_NULL(node);
   if (!node->isa<CNode>()) {
     return false;
@@ -1271,17 +1271,6 @@ bool AnfAlgo::HasDynamicShapeFlag(const PrimitivePtr &prim) {
   return get_bool_attr(prim, kAttrInputIsDynamicShape) || get_bool_attr(prim, kAttrOutputIsDynamicShape);
 }
 
-bool AnfAlgo::IsKernelDynamicImpl(const AnfNodePtr &node) {
-  MS_EXCEPTION_IF_NULL(node);
-  if (!node->isa<CNode>()) {
-    MS_LOG(DEBUG) << "Node is not a cnode.";
-    return false;
-  }
-  auto cnode = node->cast<CNodePtr>();
-  MS_EXCEPTION_IF_NULL(cnode);
-  return GetBooleanAttr(node, kAttrIsKernelDynamicImpl);
-}
-
 bool AnfAlgo::IsDynamicShape(const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
   if (!node->isa<CNode>()) {
@@ -1538,7 +1527,8 @@ bool AnfAlgo::IsNodeInputContainMonad(const AnfNodePtr &node) {
 
 bool AnfAlgo::IsNonTaskOp(const CNodePtr &node) {
   auto op_name = GetCNodeName(node);
-  return (op_name == kSplitOpName || op_name == kSplitVOpName) && AnfAlgo::HasNodeAttr(kAttrNonTask, node);
+  return (op_name == kSplitOpName || op_name == kSplitDOpName || op_name == kSplitVDOpName) &&
+         AnfAlgo::HasNodeAttr(kAttrNonTask, node);
 }
 
 bool AnfAlgo::IsNoneInput(const AnfNodePtr &node, size_t index) {
@@ -1749,6 +1739,17 @@ abstract::AbstractBasePtr AnfAlgo::GetNodeAbstractByIndex(const AnfNodePtr &node
     return nullptr;
   }
   return elements[index];
+}
+
+std::string AnfAlgo::GetJitLevel(const FuncGraphPtr &func_graph) {
+  MS_EXCEPTION_IF_NULL(func_graph);
+  if (!func_graph->has_attr(kAttrJitLevel)) {
+    MS_LOG(INFO) << "The func_graph:" << func_graph->ToString() << " has no jit_level attr, return default: None.";
+    return "";
+  }
+  auto jit_level_value = func_graph->get_attr(kAttrJitLevel);
+  auto jit_level = GetValue<std::string>(jit_level_value);
+  return jit_level;
 }
 }  // namespace common
 }  // namespace mindspore

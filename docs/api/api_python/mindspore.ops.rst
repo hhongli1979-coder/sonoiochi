@@ -54,6 +54,7 @@ MindSpore中 `mindspore.ops` 接口与上一版本相比，新增、删除和支
     mindspore.ops.Conv3D
     mindspore.ops.Conv3DTranspose
     mindspore.ops.CTCGreedyDecoder
+    mindspore.ops.DataFormatVecPermute
     mindspore.ops.Dilation2D
     mindspore.ops.Dropout
     mindspore.ops.Dropout2D
@@ -80,6 +81,7 @@ MindSpore中 `mindspore.ops` 接口与上一版本相比，新增、删除和支
     mindspore.ops.NuclearNorm
     mindspore.ops.Pad
     mindspore.ops.Padding
+    mindspore.ops.PadV3
     mindspore.ops.ResizeNearestNeighbor
     mindspore.ops.ResizeBilinear
     mindspore.ops.UpsampleNearest3D
@@ -220,6 +222,7 @@ MindSpore中 `mindspore.ops` 接口与上一版本相比，新增、删除和支
     mindspore.ops.IOU
     mindspore.ops.L2Normalize
     mindspore.ops.NMSWithMask
+    mindspore.ops.NonMaxSuppressionV3
     mindspore.ops.NonMaxSuppressionWithOverlaps
     mindspore.ops.PSROIPooling
     mindspore.ops.RGBToHSV
@@ -267,6 +270,7 @@ MindSpore中 `mindspore.ops` 接口与上一版本相比，新增、删除和支
     mindspore.ops.Complex
     mindspore.ops.ComplexAbs
     mindspore.ops.Cross
+    mindspore.ops.CumulativeLogsumexp
     mindspore.ops.Gcd
 
 逐元素运算
@@ -521,9 +525,12 @@ Array操作
     mindspore.ops.MaskedSelect
     mindspore.ops.MatrixBandPart
     mindspore.ops.MatrixDeterminant
+    mindspore.ops.MatrixDiagPartV3
+    mindspore.ops.MatrixDiagV3
     mindspore.ops.MatrixExp
     mindspore.ops.MatrixLogarithm
     mindspore.ops.MatrixPower
+    mindspore.ops.MatrixSetDiagV3
     mindspore.ops.MatrixSolve
     mindspore.ops.MatrixTriangularSolve
     mindspore.ops.Meshgrid
@@ -540,6 +547,7 @@ Array操作
     mindspore.ops.ReverseSequence
     mindspore.ops.ReverseV2
     mindspore.ops.RightShift
+    mindspore.ops.Roll
     mindspore.ops.ScatterAddWithAxis
     mindspore.ops.ScatterNd
     mindspore.ops.ScatterNdDiv
@@ -669,6 +677,7 @@ Parameter操作算子
     :nosignatures:
     :template: classtemplate.rst
 
+    mindspore.ops.Assert
     mindspore.ops.HistogramSummary
     mindspore.ops.ImageSummary
     mindspore.ops.ScalarSummary

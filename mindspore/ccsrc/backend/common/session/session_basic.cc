@@ -777,6 +777,11 @@ TensorPtr SessionBasic::GetValueNodeOutputTensor(const AnfNodePtr &node, size_t 
     return value->cast<tensor::CSRTensorPtr>()->GetTensorAt(output_index);
   } else if (value->isa<tensor::COOTensor>()) {
     return value->cast<tensor::COOTensorPtr>()->GetTensorAt(output_index);
+  } else if (value->isa<Type>()) {
+    int64_t type_id = value->cast<TypePtr>()->type_id();
+    auto tensor = std::make_shared<tensor::Tensor>(type_id, kInt64);
+    tensor->set_user_data(kTensorValueIsType, value);
+    return tensor;
   }
   return nullptr;
 }
@@ -867,7 +872,7 @@ void SessionBasic::GetOpInputTensors(const CNodePtr &cnode,
         }
       }
       input_tensor_info->input_tensors_mask.emplace_back(
-        (is_value_node || !is_forward_output) ? kValueNodeTensorMask : kParameterDataTensorMask);
+        (is_value_node && !is_forward_output) ? kValueNodeTensorMask : kParameterDataTensorMask);
     } else if (real_input->isa<Parameter>()) {
       tensor = GetParameterOutputTensor(real_input, parameter_index, graph_inputs);
       input_tensor_info->input_tensors_mask.emplace_back(tensor->is_parameter() ? kParameterWeightTensorMask
