@@ -114,11 +114,11 @@ if(ENABLE_MINDDATA)
         )
     endif()
     install(FILES ${opencv_LIBPATH}/libopencv_core.so.4.5.5
-      DESTINATION ${INSTALL_LIB_DIR} RENAME libopencv_core.so.4.5 COMPONENT mindspore)
+      DESTINATION ${INSTALL_LIB_DIR} RENAME libopencv_core.so.405 COMPONENT mindspore)
     install(FILES ${opencv_LIBPATH}/libopencv_imgcodecs.so.4.5.5
-      DESTINATION ${INSTALL_LIB_DIR} RENAME libopencv_imgcodecs.so.4.5 COMPONENT mindspore)
+      DESTINATION ${INSTALL_LIB_DIR} RENAME libopencv_imgcodecs.so.405 COMPONENT mindspore)
     install(FILES ${opencv_LIBPATH}/libopencv_imgproc.so.4.5.5
-      DESTINATION ${INSTALL_LIB_DIR} RENAME libopencv_imgproc.so.4.5 COMPONENT mindspore)
+      DESTINATION ${INSTALL_LIB_DIR} RENAME libopencv_imgproc.so.405 COMPONENT mindspore)
     install(FILES ${tinyxml2_LIBPATH}/libtinyxml2.so.8.0.0
       DESTINATION ${INSTALL_LIB_DIR} RENAME libtinyxml2.so.8 COMPONENT mindspore)
 
