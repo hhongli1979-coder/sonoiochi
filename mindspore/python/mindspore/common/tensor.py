@@ -3541,6 +3541,30 @@ class Tensor(Tensor_):
         """
         return tensor_operator_registry.get('split')(axis, output_num)(self)
 
+    def tensor_split(self, indices_or_sections, axis=0):
+        """
+        For details, please refer to :func:`mindspore.ops.tensor_split`.
+        """
+        return tensor_operator_registry.get('tensor_split')(indices_or_sections, axis)(self)
+
+    def vsplit(self, indices_or_sections):
+        """
+        For details, please refer to :func:`mindspore.ops.vsplit`.
+        """
+        return tensor_operator_registry.get('split')(indices_or_sections)(self)
+
+    def hsplit(self, indices_or_sections):
+        """
+        For details, please refer to :func:`mindspore.ops.hsplit`.
+        """
+        return tensor_operator_registry.get('split')(indices_or_sections)(self)
+
+    def dsplit(self, indices_or_sections):
+        """
+        For details, please refer to :func:`mindspore.ops.dsplit`.
+        """
+        return tensor_operator_registry.get('split')(indices_or_sections)(self)
+
     def xlogy(self, y):
         r"""
         For details, please refer to :func:`mindspore.ops.xlogy`.
