@@ -48,6 +48,8 @@ class ForwardExecutor {
     RunOpForward(std::forward<decltype(PH1)>(PH1));
   };
   void RunOpForward(const FrontendOpRunInfoPtr &op_run_info);
+  void DumpFrontendOpRunInfo(const FrontendOpRunInfoPtr &op_run_info);
+
   FrontendOpRunInfoPtr GenerateOpRunInfo(const py::args &args) const;
   void set_grad_executor(const GradExecutorPtr &grad_executor) { grad_executor_ = GradExecutorWeakPtr(grad_executor); }
   void ClearNodeAbsMap() const;

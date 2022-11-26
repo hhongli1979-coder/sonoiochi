@@ -208,7 +208,7 @@ class MS_CORE_API AbstractBase : public Base {
   std::string name() const { return name_; }
 
   void set_name(const std::string &name) { name_ = name; }
-
+  std::vector<AnfNodePtr> todos;
  protected:
   /// \brief Build a value when value is not set.
   ///

@@ -731,6 +731,7 @@ GVAR_DEF(PrimitivePtr, kPrimFractionalMaxPoolWithFixedKsize,
 GVAR_DEF(PrimitivePtr, kPrimFractionalMaxPoolGradWithFixedKsize,
          std::make_shared<Primitive>(kFractionalMaxPoolGradWithFixedKsize));
 GVAR_DEF(PrimitivePtr, kPrimCeLU, std::make_shared<Primitive>("CeLU"));
+GVAR_DEF(PrimitivePtr, kPrimEmbedding, std::make_shared<Primitive>("Embedding"));
 GVAR_DEF(PrimitivePtr, kPrimAdam, std::make_shared<Primitive>("Adam"));
 GVAR_DEF(PrimitivePtr, kPrimAdamWeightDecay, std::make_shared<Primitive>("AdamWeightDecay"));
 GVAR_DEF(PrimitivePtr, kPrimAdamNoUpdateParam, std::make_shared<Primitive>("AdamNoUpdateParam"));
@@ -1053,6 +1054,7 @@ GVAR_DEF(PrimitivePtr, kPrimAllSwap, std::make_shared<Primitive>("_AllSwap"));
 GVAR_DEF(PrimitivePtr, kPrimBroadcast, std::make_shared<Primitive>("Broadcast"));
 GVAR_DEF(PrimitivePtr, kPrimAllGather, std::make_shared<Primitive>("AllGather"));
 GVAR_DEF(PrimitivePtr, kPrimReduceScatter, std::make_shared<Primitive>("ReduceScatter"));
+GVAR_DEF(PrimitivePtr, kPrimReduceLogSumExp, std::make_shared<Primitive>("ReduceLogSumExp"));
 GVAR_DEF(PrimitivePtr, kPrimMemCpyAsync, std::make_shared<Primitive>("memcpy_async"));
 GVAR_DEF(PrimitivePtr, kPrimFill, std::make_shared<Primitive>("Fill"));
 GVAR_DEF(PrimitivePtr, kPrimFusedPushWeight, std::make_shared<Primitive>("FusedPushWeight"));

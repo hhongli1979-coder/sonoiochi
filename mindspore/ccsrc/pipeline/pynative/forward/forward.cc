@@ -15,6 +15,8 @@
  */
 
 #include "pipeline/pynative/forward/forward.h"
+#include <chrono>
+#include <time.h>
 #include <set>
 #include <algorithm>
 #include <vector>
@@ -22,6 +24,10 @@
 #include "include/common/utils/scoped_long_running.h"
 #include "backend/graph_compiler/transform.h"
 #include "utils/ms_context.h"
+#include "frontend/optimizer/expander.h"
+#include "common/graph_kernel/adapter/expander.h"
+
+#define DEBUG false
 
 namespace mindspore {
 namespace pynative {
@@ -179,6 +185,141 @@ void ForwardExecutor::RunOpForward(const FrontendOpRunInfoPtr &op_run_info) {
   SetCastForInputs(op_run_info);
   // 2. Infer output abstract
   InferOutputAbstract(op_run_info);
+
+  if (op_run_info->base_op_run_info.op_name == "ReduceLogSumExp") {
+    // DeCompositeExpander
+    auto todos = op_run_info->base_op_run_info.abstract->todos;
+    std::vector<ValuePtr> cur_input_value;
+    std::vector<std::string> cur_input_value_id;
+
+    for (const auto &n : todos) {
+      if (!n->isa<CNode>()) {
+        continue;
+      }
+      auto cnode = n->cast<CNodePtr>();
+      auto prim = GetCNodePrimitive(cnode);
+      if (prim->name() == "Return") {
+        // Fake node in composite
+        continue;
+      }
+      MS_LOG(ERROR)<<"cnode prim: "<< GetCNodePrimitive(cnode)->name() <<" abstract: "<< cnode->abstract();
+      BaseOpRunInfo base_op_run_info;
+      base_op_run_info.op_name = prim->name();
+      base_op_run_info.next_op_name = std::string();
+      base_op_run_info.graph_info = std::string();
+      base_op_run_info.device_target = op_run_info->base_op_run_info.device_target;
+      base_op_run_info.lazy_build = op_run_info->base_op_run_info.lazy_build;
+      base_op_run_info.use_dynamic_shape_process = op_run_info->base_op_run_info.use_dynamic_shape_process;
+      base_op_run_info.is_mixed_precision_cast = op_run_info->base_op_run_info.is_mixed_precision_cast;
+      base_op_run_info.abstract = cnode->abstract();
+      const auto &single_op_run_info = std::make_shared<FrontendOpRunInfo>();
+      single_op_run_info->op_prim = std::make_shared<PrimitivePy>(prim->name());
+      single_op_run_info->base_op_run_info = base_op_run_info;
+      single_op_run_info->custom_bprop_cell_count = op_run_info->custom_bprop_cell_count;
+      single_op_run_info->grad_flag = op_run_info->grad_flag;
+      single_op_run_info->run_in_vm = op_run_info->run_in_vm;
+      single_op_run_info->output_get_by_infer_value = op_run_info->output_get_by_infer_value;
+      single_op_run_info->mix_type = op_run_info->mix_type;
+      
+      auto inputs = cnode->inputs();
+      // Preprare input value_ptr
+      if (op_run_info->base_op_run_info.op_name == "Embedding") {
+        if (base_op_run_info.op_name == "Reshape") {
+          if (cur_input_value.empty()) {
+            // No.1
+            single_op_run_info->input_value.emplace_back(op_run_info->input_value[0]); // ids
+            single_op_run_info->input_value.emplace_back(op_run_info->input_value[2]); // axis
+            single_op_run_info->input_value_id.emplace_back(op_run_info->input_value_id[0]);
+            single_op_run_info->input_value_id.emplace_back(op_run_info->input_value_id[2]);
+          } else {
+            // No.4
+            single_op_run_info->input_value.emplace_back(cur_input_value.back()); // output_for_reshape
+            single_op_run_info->input_value_id.emplace_back(PyNativeAlgo::Common::GetIdByValue(single_op_run_info->input_value.back()));
+            single_op_run_info->input_value.emplace_back(op_run_info->input_value[3]); // out_shape
+            single_op_run_info->input_value_id.emplace_back(op_run_info->input_value_id[3]);
+          }
+        } else if (base_op_run_info.op_name == "OneHot") {
+          // No.2
+          single_op_run_info->input_value.emplace_back(cur_input_value.back()); // flat_ids
+          single_op_run_info->input_value_id.emplace_back(PyNativeAlgo::Common::GetIdByValue(single_op_run_info->input_value.back()));
+        } else if (base_op_run_info.op_name == "MatMul") {
+          // No.3
+          single_op_run_info->input_value.emplace_back(cur_input_value.back()); // one_hot_ids
+          single_op_run_info->input_value_id.emplace_back(PyNativeAlgo::Common::GetIdByValue(single_op_run_info->input_value.back()));
+          single_op_run_info->input_value.emplace_back(op_run_info->input_value[1]); // embedding_table
+          single_op_run_info->input_value_id.emplace_back(op_run_info->input_value_id[1]);
+        } else if (base_op_run_info.op_name == "Gather") {
+          // No.2
+          single_op_run_info->input_value.emplace_back(op_run_info->input_value[1]); // embedding_table
+          single_op_run_info->input_value_id.emplace_back(op_run_info->input_value_id[1]);
+          single_op_run_info->input_value.emplace_back(cur_input_value.back()); // flat_ids
+          single_op_run_info->input_value_id.emplace_back(PyNativeAlgo::Common::GetIdByValue(single_op_run_info->input_value.back()));
+        } else if (base_op_run_info.op_name == "Cast") {
+          single_op_run_info->input_value.emplace_back(cur_input_value.back()); // one_hot_ids
+          single_op_run_info->input_value_id.emplace_back(PyNativeAlgo::Common::GetIdByValue(single_op_run_info->input_value.back()));
+          single_op_run_info->input_value.emplace_back(op_run_info->input_value[4]); // fp16
+          single_op_run_info->input_value_id.emplace_back(op_run_info->input_value_id[4]);
+        } 
+      } else if (op_run_info->base_op_run_info.op_name == "ReduceLogSumExp") {
+        if (cur_input_value.empty()) {
+          // No.1
+          single_op_run_info->input_value.emplace_back(op_run_info->input_value[0]); // input_x
+          single_op_run_info->input_value_id.emplace_back(op_run_info->input_value_id[0]);
+        } else {
+          if (base_op_run_info.op_name == "Sub") {
+            // No.2
+            single_op_run_info->input_value.emplace_back(op_run_info->input_value[0]); // input_x
+            single_op_run_info->input_value_id.emplace_back(op_run_info->input_value_id[0]);
+          }
+          // No.3, No.5
+          single_op_run_info->input_value.emplace_back(cur_input_value.back()); // one_hot_ids
+          single_op_run_info->input_value_id.emplace_back(cur_input_value_id.back()); // one_hot_ids
+          // single_op_run_info->input_value_id.emplace_back(PyNativeAlgo::Common::GetIdByValue(single_op_run_info->input_value.back()));
+          if (base_op_run_info.op_name == "ReduceSum") {
+            // No.4
+            single_op_run_info->input_value.emplace_back(op_run_info->input_value[1]); // axis
+            single_op_run_info->input_value_id.emplace_back(op_run_info->input_value_id[1]);
+          } else if (base_op_run_info.op_name == "Add") {
+            // No.6
+            single_op_run_info->input_value.emplace_back(cur_input_value[0]); // x_max
+            single_op_run_info->input_value_id.emplace_back(cur_input_value_id.back()); // one_hot_ids
+          }
+        }
+      }
+
+      for (size_t i = 1; i < inputs.size(); i++) {
+        auto input_abs = inputs[i]->abstract();
+        single_op_run_info->input_abs.push_back(input_abs);
+        if (inputs[i]->isa<ValueNode>()) {
+          single_op_run_info->input_value.push_back(GetValueNode(inputs[i]));
+          single_op_run_info->input_value_id.push_back(PyNativeAlgo::Common::GetIdByValue(single_op_run_info->input_value.back()));
+        }
+      }
+      
+      single_op_run_info->input_size = single_op_run_info->input_value.size();
+
+      single_op_run_info->op_info = std::string();
+      single_op_run_info->out_value_id = std::string();
+
+      // 3. Launch kernel
+      GetOutput(single_op_run_info);
+
+      // 4. Do op grad and record op info
+      if (enable_async_) {
+        grad()->AsyncProcessOpGradInfo(single_op_run_info);
+      } else {
+        grad()->ProcessOpGradInfo(single_op_run_info);
+      }
+      
+      cur_input_value.emplace_back(single_op_run_info->out_value);
+      cur_input_value_id.emplace_back(single_op_run_info->out_value_id);
+      
+      op_run_info->out_value = single_op_run_info->out_value;
+      op_run_info->out_value_id = single_op_run_info->out_value_id;
+    }
+    return;
+  }  // endif CompositeOp
+  
   // 3. Run op with selected backend
   if (!op_run_info->output_get_by_infer_value) {
     GetOutput(op_run_info);
@@ -414,9 +555,51 @@ void ForwardExecutor::Sync() {
   }
 }
 
+void ForwardExecutor::DumpFrontendOpRunInfo(const FrontendOpRunInfoPtr &op_run_info) {
+  std::cout << ">>>>>>>> FrontendOpRunInfo:" << std::endl;
+  std::cout << " --- BaseOpRunInfo:--- " << std::endl;
+  std::cout << "op_name :" << op_run_info->base_op_run_info.op_name << std::endl;
+  std::cout << "next_op_name :" << op_run_info->base_op_run_info.next_op_name << std::endl;
+  std::cout << "graph_info :" << op_run_info->base_op_run_info.graph_info << std::endl;
+  std::cout << "lazy_build :" << op_run_info->base_op_run_info.lazy_build << std::endl;
+  std::cout << "input_tensor :[" << std::endl;
+  for (auto it : op_run_info->base_op_run_info.input_tensor) {
+    std::cout << "    " << it << std::endl;
+  }
+  std::cout << "]\ninput_mask : " << op_run_info->base_op_run_info.input_mask << std::endl;
+  std::cout << op_run_info->base_op_run_info.abstract << std::endl;
+  std::cout << " --- End BaseOpRunInfo:--- " << std::endl;
+
+  std::cout << "run_in_vm  " << op_run_info->run_in_vm << std::endl;
+  std::cout << "grad_flag  " << op_run_info->grad_flag << std::endl;
+  std::cout << "output_get_by_infer_value  " << op_run_info->output_get_by_infer_value << std::endl;
+  std::cout << "mix_type  " << op_run_info->mix_type << std::endl;
+  std::cout << "input_size  " << op_run_info->input_size << std::endl;
+  std::cout << "custom_bprop_cell_count  " << op_run_info->custom_bprop_cell_count << std::endl;
+  std::cout << "op_prim  " << op_run_info->op_prim << std::endl;
+  std::cout << "out_value  " << op_run_info->out_value << std::endl;
+  std::cout << "op_info  " << op_run_info->op_info << std::endl;
+  std::cout << "out_value_id  " << op_run_info->out_value_id << std::endl;
+  std::cout << "input_abs :[" << std::endl;
+  for (auto it : op_run_info->input_abs) {
+    std::cout << "    " << it << std::endl;
+    std::cout << "      BuildValue = " << it->BuildValue() << "\n";
+  }
+  std::cout << "]\ninput_value :[" << std::endl;
+  for (auto it : op_run_info->input_value) {
+    std::cout << "    " << it << " to abs " << it->ToAbstract() << " to str " << it->ToString() << std::endl;
+    std::cout << "        DebugSTring = " << it->DumpText() << "\n";
+  }
+  std::cout << "]\ninput_value_id : " << op_run_info->input_value_id << std::endl;
+  std::cout << "<<<<<<<<<< FrontendOpRunInfo:" << std::endl;
+}
+
 ValuePtr ForwardExecutor::RunOpInMs(const FrontendOpRunInfoPtr &op_run_info) {
   MS_EXCEPTION_IF_NULL(op_run_info);
   MS_LOG(DEBUG) << "RunOpInMs start";
+#if DEBUG
+  DumpFrontendOpRunInfo(op_run_info);
+#endif
   mindspore::ScopedLongRunning long_running;
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);

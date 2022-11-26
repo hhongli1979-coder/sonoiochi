@@ -99,25 +99,39 @@ class ReduceLogSumExp(Cell):
         >>> print(output.shape)
         (3, 1, 5, 6)
     """
+    if 0:
+        # NEW
+        def __init__(self, axis, keep_dims=False):
+            """Initialize ReduceLogSumExp."""
+            super(ReduceLogSumExp, self).__init__()
+            validator.check_value_type('axis', axis, [int, list, tuple], self.cls_name)
+            validator.check_value_type('keep_dims', keep_dims, [bool], self.cls_name)
+            self.axis = axis
+            self.composite_op = P.ReduceLogSumExp(axis)
 
-    def __init__(self, axis, keep_dims=False):
-        """Initialize ReduceLogSumExp."""
-        super(ReduceLogSumExp, self).__init__()
-        validator.check_value_type('axis', axis, [int, list, tuple], self.cls_name)
-        validator.check_value_type('keep_dims', keep_dims, [bool], self.cls_name)
-        self.axis = axis
-        self.exp = P.Exp()
-        self.sum = P.ReduceSum(keep_dims)
-        self.log = P.Log()
-        self.max = P.ReduceMax()
+        def construct(self, x):
+            return self.composite_op(x, self.axis)
 
-    def construct(self, x):
-        x_max = self.max(x)
-        exp = self.exp(x - x_max)
-        sumexp = self.sum(exp, self.axis)
-        logsumexp = self.log(sumexp)
-        return logsumexp + x_max
+    else:
+        # OLD
+        def __init__(self, axis, keep_dims=False):
+            """Initialize ReduceLogSumExp."""
+            super(ReduceLogSumExp, self).__init__()
+            validator.check_value_type('axis', axis, [int, list, tuple], self.cls_name)
+            validator.check_value_type('keep_dims', keep_dims, [bool], self.cls_name)
+            self.axis = axis
+            self.exp = P.Exp()
+            self.sum = P.ReduceSum(keep_dims)
+            self.log = P.Log()
+            self.max = P.ReduceMax()
 
+        def construct(self, x):
+            x_max = self.max(x)
+            exp = self.exp(x - x_max)
+            sumexp = self.sum(exp, self.axis)
+            logsumexp = self.log(sumexp)
+            res = logsumexp + x_max
+            return res
 
 class Range(Cell):
     r"""
