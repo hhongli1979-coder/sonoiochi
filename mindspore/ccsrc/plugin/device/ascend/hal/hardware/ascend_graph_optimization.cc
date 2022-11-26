@@ -74,11 +74,11 @@ void AscendGraphOptimization::OptimizeGraph(const KernelGraphPtr &graph) {
     graph->set_executable(false);
     MS_LOG(INFO) << "Status record: end optimize graph. graph id: " << graph->graph_id();
   }
-
   OptimizeGraphWithoutDeviceInfo(graph);
   SelectKernel(graph);
   OptimizeGraphWithDeviceInfo(graph);
-  OptimizeExecutionOrder(graph);
+  auto enable_auto_recomputed = MsContext::GetInstance()->get_param<bool>(MS_CTX_ENABLE_AUTO_RECOMPUTE);
+  OptimizeExecutionOrder(graph, !enable_auto_recomputed);
   PostOptimization(graph);
 
   memo_.clear();
@@ -132,12 +132,12 @@ void AscendGraphOptimization::OptimizeGraphWithDeviceInfo(const KernelGraphPtr &
   RemoveUnusedValueNode(graph);
 }
 
-void AscendGraphOptimization::OptimizeExecutionOrder(const KernelGraphPtr &graph) {
+void AscendGraphOptimization::OptimizeExecutionOrder(const KernelGraphPtr &graph, bool do_erase) {
   MS_EXCEPTION_IF_NULL(graph);
   MS_LOG(INFO) << "Status record: start optimize execution order. graph id: " << graph->graph_id();
   PROF_START(optimize_execution_order);
   // root root_graph validate,include generate execute order and so on
-  RootGraphExecutorValidate(NOT_NULL(graph));
+  RootGraphExecutorValidate(NOT_NULL(graph), do_erase);
 
 #ifdef ENABLE_DUMP_IR
   auto context_ptr = MsContext::GetInstance();
@@ -254,10 +254,10 @@ void AscendGraphOptimization::HandleControlFlow(const NotNull<KernelGraphPtr> gr
   MS_LOG(INFO) << "Status record: end handle control flow. graph id: " << graph->graph_id();
 }
 
-void AscendGraphOptimization::RootGraphExecutorValidate(const NotNull<KernelGraphPtr> graph) {
+void AscendGraphOptimization::RootGraphExecutorValidate(const NotNull<KernelGraphPtr> graph, bool do_erase) {
   MS_LOG(INFO) << "Status record: start graph executor validate. graph id: " << graph->graph_id();
   AscendAutoMonad auto_monad(graph);
-  auto_monad.GenerateExecuteOrder();
+  auto_monad.GenerateExecuteOrder(do_erase);
   MS_LOG(INFO) << "Status record: end graph executor validate. graph id: " << graph->graph_id();
 }
 

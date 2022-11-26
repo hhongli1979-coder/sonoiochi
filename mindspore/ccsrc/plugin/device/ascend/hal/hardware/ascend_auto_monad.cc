@@ -1581,11 +1581,15 @@ class ExecuteOrderGenerator {
   ExecuteOrderGenerator(Context &context, KernelGraphPtr graph) : context_(context), graph_(std::move(graph)) {}
   ~ExecuteOrderGenerator() = default;
 
-  void Run() {
+  void Run(bool do_erase) {
+    auto context_ptr = MsContext::GetInstance();
+    MS_EXCEPTION_IF_NULL(context_ptr);
     GenerateExecuteOrder();
-    EraseParameter();
-    EraseLabel();
-    UnfoldRepeatedLabels();
+    if (do_erase) {
+      EraseParameter();
+      EraseLabel();
+      UnfoldRepeatedLabels();
+    }
   }
 
  private:
@@ -1718,6 +1722,7 @@ class ExecuteOrderGenerator {
     graph_->SetExecOrderByDefault();
 
     std::vector<CNodePtr> execution_order;
+    std::map<CNodePtr, std::vector<KernelGraphPtr>> cnode_with_sub_graphs;
     const auto &cnodes = graph_->execution_order();
     for (auto &cnode : cnodes) {
       // Push current node to execution order list.
@@ -1744,6 +1749,16 @@ class ExecuteOrderGenerator {
         }
         // Clear ChildGraph attribute after execute order generated.
         common::AnfAlgo::EraseNodeAttr(kAttrChildGraph, cnode);
+        cnode_with_sub_graphs[cnode] = sub_graphs;
+      }
+    }
+
+    auto context_ptr = MsContext::GetInstance();
+    MS_EXCEPTION_IF_NULL(context_ptr);
+    auto enable_auto_recompute = context_ptr->get_param<bool>(MS_CTX_ENABLE_AUTO_RECOMPUTE);
+    if (enable_auto_recompute) {
+      for (auto &it : cnode_with_sub_graphs) {
+        common::AnfAlgo::SetNodeAttr(kAttrChildGraph, MakeValue(it.second), it.first);
       }
     }
     // Save generated execution order into the graph.
@@ -2018,11 +2033,11 @@ void AscendAutoMonad::Run() {
 #endif
 }
 
-void AscendAutoMonad::GenerateExecuteOrder() {
+void AscendAutoMonad::GenerateExecuteOrder(bool do_erase) {
   MS_LOG(DEBUG) << "Ascend generate execute order start.";
   ExecuteOrderGenerator::Context context;
   ExecuteOrderGenerator generator(context, kernel_graph_.get());
-  generator.Run();
+  generator.Run(do_erase);
   MS_LOG(DEBUG) << "Ascend generate execute order finish.";
 #ifndef ENABLE_SECURITY
   DumpExecuteOrder(kernel_graph_);

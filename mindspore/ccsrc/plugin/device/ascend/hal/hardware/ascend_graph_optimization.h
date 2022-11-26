@@ -50,7 +50,7 @@ class AscendGraphOptimization {
   // Graph Optimized level-2 interface
   void OptimizeGraphWithoutDeviceInfo(const KernelGraphPtr &graph);
   void OptimizeGraphWithDeviceInfo(const KernelGraphPtr &graph);
-  void OptimizeExecutionOrder(const KernelGraphPtr &graph);
+  void OptimizeExecutionOrder(const KernelGraphPtr &graph, bool do_erase = true);
   void PostOptimization(const KernelGraphPtr &graph) const;
 
   // Graph Optimized level-3 interface
@@ -63,7 +63,7 @@ class AscendGraphOptimization {
   void RecurseSelectKernelInfo(const KernelGraphPtr &graph);
   void HardWareOptimization(const KernelGraphPtr &graph);
   void HandleControlFlow(const NotNull<KernelGraphPtr> graph) const;
-  void RootGraphExecutorValidate(const NotNull<KernelGraphPtr> graph);
+  void RootGraphExecutorValidate(const NotNull<KernelGraphPtr> graph, bool do_erase);
 
   void GetAllGraphs(const KernelGraphPtr &root_graph);
   void CheckControlFlowDynamicShape(const KernelGraphPtr &root_graph);

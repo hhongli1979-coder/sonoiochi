@@ -200,6 +200,9 @@ class KernelExecutor {
   // Optimize the kernel graph for graph mode.
   virtual void OptimizeGraph(const FuncGraphPtr &graph) const {}
 
+  // Generate execute order
+  virtual void OptimizeExecutionOrder(const FuncGraphPtr &graph) const {}
+
   // Generate 'KernelMod' for all kernels and set 'KernelMod' into kernel,
   // 'KernelMod' is real executive object of kernel.
   virtual void CreateKernel(const std::vector<CNodePtr> &nodes) const {}
