@@ -18,12 +18,14 @@ from mindspore.ops.op_info_register import op_info_register, AiCPURegOp, DataTyp
 
 resize_bilinear_grad_op_info = AiCPURegOp("ResizeBilinearGrad") \
     .fusion_type("OPAQUE") \
-    .input(0, "output_grad", "required") \
-    .input(0, "input", "required") \
-    .output(1, "input_grad", "required") \
+    .input(0, "grads", "required") \
+    .input(1, "original_image", "required") \
+    .output(0, "y", "required") \
     .attr("align_corners", "bool") \
-    .dtype_format(DataType.F16_Default, DataType.F16_Default, DataType.F16_Default) \
-    .dtype_format(DataType.F32_Default, DataType.F32_Default, DataType.F32_Default) \
+    .attr("half_pixel_centers", "bool") \
+    .dtype_format(DataType.F32_Default) \
+    .dtype_format(DataType.F32_Default) \
+    .dtype_format(DataType.F32_Default) \
     .get_op_info()
 
 

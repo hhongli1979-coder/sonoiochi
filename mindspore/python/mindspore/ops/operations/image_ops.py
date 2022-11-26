@@ -741,9 +741,9 @@ class ResizeBilinearV2(Primitive):
                                                              half_pixel_centers, [bool], self.name)
         if half_pixel_centers and align_corners:
             raise ValueError(f"If half_pixel_centers is True, align_corners must be False, but got {align_corners}")
-        target = context.get_context("device_target")
-        if half_pixel_centers and target == "CPU":
-            raise ValueError(f"Currently `half_pixel_centers`=True is not supported in CPU device_target")
+        # target = context.get_context("device_target")
+        # if half_pixel_centers and target == "CPU":
+        #     raise ValueError(f"Currently `half_pixel_centers`=True is not supported in CPU device_target")
 
 
 class ResizeBicubic(Primitive):
