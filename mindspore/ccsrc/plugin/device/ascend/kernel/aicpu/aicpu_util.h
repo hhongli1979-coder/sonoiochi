@@ -97,6 +97,7 @@ constexpr auto kAvgPoolV1 = "AvgPoolV1";
 constexpr auto kAvgPoolGradV1 = "AvgPoolGradV1";
 constexpr auto kUniqueConsecutive = "UniqueConsecutive";
 constexpr auto kQuantDTypeCast = "QuantDTypeCast";
+constexpr auto kFSEDecode = "FSEDecode";
 
 const std::set<std::string> kCpuKernelOps{kIdentity,           kMaskedSelect,          kMaskedSelectGrad,
                                           kDynamicStitch,      kSearchSorted,          kResizeBilinear,
@@ -114,7 +115,8 @@ const std::set<std::string> kCpuKernelBaseOps{kRandomChoiceWithMask,
                                               kPriorityReplayBufferUpdate,
                                               kPriorityReplayBufferDestroy,
                                               kGatherDGradV2,
-                                              kQuantDTypeCast};
+                                              kQuantDTypeCast,
+                                              kFSEDecode};
 const std::set<std::string> kDynamicInputOps{
   kPrint,           kPack,           kMeshgrid,      kStackInitOpName,          kStackDestroyOpName,
   kStackPushOpName, kStackPopOpName, kDynamicStitch, kPriorityReplayBufferPush, kPriorityReplayBufferSample,
