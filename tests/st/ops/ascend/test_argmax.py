@@ -13,11 +13,12 @@
 # limitations under the License.
 # ============================================================================
 import numpy as np
+import pytest
 
 import mindspore.context as context
 import mindspore.nn as nn
-from mindspore import Tensor
-from mindspore.common.api import ms_function
+from mindspore import Tensor, ops
+from mindspore.common.api import jit
 from mindspore.ops import operations as P
 
 context.set_context(device_target="Ascend")
@@ -28,7 +29,7 @@ class Net(nn.Cell):
         super(Net, self).__init__()
         self.argmax = P.Argmax(axis=1)
 
-    @ms_function
+    @jit
     def construct(self, x):
         return self.argmax(x)
 
@@ -39,3 +40,26 @@ def test_net():
     output = argmax(Tensor(x))
     print(x)
     print(output.asnumpy())
+
+
+def adaptive_argmax_functional(nptype):
+    x = Tensor(np.array([[1, 20, 5], [67, 8, 9], [130, 24, 15]]).astype(nptype))
+    output = ops.argmax(x, axis=-1)
+    expected = np.array([1, 0, 0]).astype(np.int32)
+    np.testing.assert_array_almost_equal(output.asnumpy(), expected)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_argmax_float32_functional():
+    """
+    Feature: test argmax functional api.
+    Description: test float32 inputs.
+    Expectation: the result match with expected result.
+    """
+    context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
+    adaptive_argmax_functional(np.float32)
+    context.set_context(mode=context.PYNATIVE_MODE, device_target="Ascend")
+    adaptive_argmax_functional(np.float32)

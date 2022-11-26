@@ -46,13 +46,6 @@ bool CumSum::get_reverse() const {
   return GetValue<bool>(value_ptr);
 }
 
-void CumSum::set_axis(const int64_t axis) { (void)this->AddAttr(kAxis, api::MakeValue(axis)); }
-
-int64_t CumSum::get_axis() const {
-  auto value_ptr = this->GetAttr(kAxis);
-  return GetValue<int64_t>(value_ptr);
-}
-
 abstract::ShapePtr CumSumInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
@@ -60,6 +53,12 @@ abstract::ShapePtr CumSumInferShape(const PrimitivePtr &primitive, const std::ve
   if (x_shape_ptr->IsDynamic()) {
     return x_shape_ptr->cast<abstract::ShapePtr>();
   }
+  auto x_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(x_shape_ptr)[kShape];
+  if (IsDynamicRank(x_shape)) {
+    return std::make_shared<abstract::Shape>(std::vector<int64_t>{abstract::Shape::kShapeRankAny});
+  }
+  auto rank = SizeToLong(x_shape.size());
+  (void)CheckAndConvertUtils::CheckInteger("rank of 'x'", rank, kGreaterThan, 0, prim_name);
 
   int64_t axis;
   if (input_args[kInputIndex1]->isa<abstract::AbstractTensor>()) {
@@ -67,9 +66,21 @@ abstract::ShapePtr CumSumInferShape(const PrimitivePtr &primitive, const std::ve
     MS_EXCEPTION_IF_NULL(axis_ptr);
     auto axis_value_ptr = axis_ptr->BuildValue();
     MS_EXCEPTION_IF_NULL(axis_value_ptr);
-    auto axis_tensor = axis_value_ptr->cast<tensor::TensorPtr>();
-    MS_EXCEPTION_IF_NULL(axis_tensor);
-    axis = *static_cast<int64_t *>(axis_tensor->data_c());
+    if (axis_value_ptr->isa<tensor::Tensor>()) {
+      auto axis_tensor = axis_value_ptr->cast<tensor::TensorPtr>();
+      MS_EXCEPTION_IF_NULL(axis_tensor);
+      if (axis_tensor->data_type_c() == TypeId::kNumberTypeInt64) {
+        axis = *static_cast<int64_t *>(axis_tensor->data_c());
+      } else if (axis_tensor->data_type_c() == TypeId::kNumberTypeInt32) {
+        axis = *static_cast<int32_t *>(axis_tensor->data_c());
+      } else {
+        MS_LOG(EXCEPTION) << "For '" << primitive->name()
+                          << "', the second input type should be tensor with type int64 or int32, but got tensor type:"
+                          << TypeIdToString(axis_tensor->data_type());
+      }
+    } else {
+      return std::make_shared<abstract::Shape>(x_shape);
+    }
   } else if (input_args[kInputIndex1]->isa<abstract::AbstractScalar>()) {
     auto axis_ptr = input_args[kInputIndex1]->cast<abstract::AbstractScalarPtr>();
     MS_EXCEPTION_IF_NULL(axis_ptr);
@@ -79,9 +90,6 @@ abstract::ShapePtr CumSumInferShape(const PrimitivePtr &primitive, const std::ve
                       << "', the second input type should be tensor or scalar, but got invalid abstract type:"
                       << input_args[kInputIndex1]->type_name() << ".";
   }
-  auto x_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(x_shape_ptr)[kShape];
-  auto rank = SizeToLong(x_shape.size());
-  (void)CheckAndConvertUtils::CheckInteger("rank of 'x'", rank, kGreaterThan, 0, prim_name);
   CheckAndConvertUtils::CheckInRange<int64_t>("axis", axis, kIncludeBoth, {-rank, rank - 1}, prim_name);
   return std::make_shared<abstract::Shape>(x_shape);
 }
@@ -103,7 +111,7 @@ TypePtr CumSumInferType(const PrimitivePtr &primitive, const std::vector<Abstrac
   (void)CheckAndConvertUtils::CheckTensorTypeValid("x", x_type, valid_x_types, prim_name);
   // Second input.
   auto axis_type = input_args[kInputIndex1]->BuildType();
-  const std::set<TypePtr> valid_axis_types = {kInt64};
+  const std::set<TypePtr> valid_axis_types = {kInt32, kInt64};
   (void)CheckAndConvertUtils::CheckTypeValid("axis", axis_type, valid_axis_types, prim_name);
   return x_type;
 }

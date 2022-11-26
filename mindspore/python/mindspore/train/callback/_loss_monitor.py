@@ -38,13 +38,19 @@ class LossMonitor(Callback):
         ValueError: If per_print_times is not an integer or less than zero.
 
     Examples:
-        >>> import mindspore as ms
+        .. note::
+            Before running the following example, you need to customize the network LeNet5 and
+            dataset preparation function create_dataset. Refer to
+            `Building a Network <https://www.mindspore.cn/tutorials/en/master/beginner/model.html>`_
+            and `Dataset <https://www.mindspore.cn/tutorials/en/master/beginner/dataset.html>`_ .
+
         >>> from mindspore import nn
+        >>> from mindspore.train import Model, LossMonitor
         >>>
         >>> net = LeNet5()
         >>> loss = nn.SoftmaxCrossEntropyWithLogits(sparse=True, reduction='mean')
         >>> optim = nn.Momentum(net.trainable_params(), 0.01, 0.9)
-        >>> model = ms.Model(net, loss_fn=loss, optimizer=optim)
+        >>> model = Model(net, loss_fn=loss, optimizer=optim)
         >>> data_path = './MNIST_Data'
         >>> dataset = create_dataset(data_path)
         >>> loss_monitor = LossMonitor()
@@ -63,7 +69,7 @@ class LossMonitor(Callback):
 
         Args:
             run_context (RunContext): Include some information of the model.  For more details,
-                    please refer to :class:`mindspore.RunContext`.
+                    please refer to :class:`mindspore.train.RunContext`.
         """
         cb_params = run_context.original_args()
 
@@ -89,12 +95,12 @@ class LossMonitor(Callback):
 
     def on_train_epoch_end(self, run_context):
         """
-        When LossMoniter used in `model.fit`, print eval metrics at the end of epoch if current epoch
+        When LossMonitor used in `model.fit`, print eval metrics at the end of epoch if current epoch
         should do evaluation.
 
         Args:
             run_context (RunContext): Include some information of the model. For more details,
-                    please refer to :class:`mindspore.RunContext`.
+                    please refer to :class:`mindspore.train.RunContext`.
         """
         cb_params = run_context.original_args()
         metrics = cb_params.get("metrics")

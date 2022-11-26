@@ -16,11 +16,13 @@
 #include "minddata/dataset/kernels/image/image_utils.h"
 #include <opencv2/imgproc/types_c.h>
 #include <algorithm>
+#include <fstream>
 #include <limits>
 #include <string>
 #include <vector>
 #include <stdexcept>
 #include <opencv2/imgcodecs.hpp>
+#include "utils/file_utils.h"
 #include "utils/ms_utils.h"
 #include "minddata/dataset/core/cv_tensor.h"
 #include "minddata/dataset/core/tensor.h"
@@ -99,6 +101,7 @@ Status GetConvertShape(ConvertMode convert_mode, const std::shared_ptr<CVTensor>
 }
 
 Status ImageNumChannels(const std::shared_ptr<Tensor> &image, dsize_t *channels) {
+  RETURN_UNEXPECTED_IF_NULL(channels);
   if (image->Rank() < kMinImageRank) {
     RETURN_STATUS_UNEXPECTED(
       "GetImageNumChannels: invalid parameter, image should have at least two dimensions, but got: " +
@@ -775,10 +778,11 @@ Status MaskWithTensor(const std::shared_ptr<Tensor> &sub_mat, std::shared_ptr<Te
 
 Status CopyTensorValue(const std::shared_ptr<Tensor> &source_tensor, std::shared_ptr<Tensor> *dest_tensor,
                        const std::vector<int64_t> &source_indx, const std::vector<int64_t> &dest_indx) {
-  if (source_tensor->type() != (*dest_tensor)->type())
+  if (source_tensor->type() != (*dest_tensor)->type()) {
     RETURN_STATUS_UNEXPECTED(
       "CutMixBatch: CopyTensorValue failed: "
       "source and destination tensor must have the same type.");
+  }
   if (source_tensor->type() == DataType::DE_UINT8) {
     uint8_t pixel_value = 0;
     RETURN_IF_NOT_OK(source_tensor->GetItemAt(&pixel_value, source_indx));
@@ -1117,21 +1121,13 @@ Status NormalizePad(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor
   return Status::OK();
 }
 
-Status AdjustBrightness(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output, const float &alpha) {
+Status AdjustBrightness(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output, float alpha) {
   try {
+    RETURN_IF_NOT_OK(ValidateImage(input, "AdjustBrightness", {1, 2, 3, 4, 5, 6, 10, 11, 12}, {3}, {3}));
     std::shared_ptr<CVTensor> input_cv = CVTensor::AsCVTensor(input);
     cv::Mat input_img = input_cv->mat();
     if (!input_cv->mat().data) {
       RETURN_STATUS_UNEXPECTED("[Internal ERROR] AdjustBrightness: load image failed.");
-    }
-    CHECK_FAIL_RETURN_UNEXPECTED(
-      input_cv->shape().Size() > kChannelIndexHWC,
-      "AdjustBrightness: image rank should be 3, but got:" + std::to_string(input_cv->shape().Size()));
-    int num_channels = input_cv->shape()[kChannelIndexHWC];
-    // Rank of the image represents how many dimensions, image is expected to be HWC
-    if (input_cv->Rank() != kDefaultImageRank || num_channels != kDefaultImageChannel) {
-      RETURN_STATUS_UNEXPECTED("AdjustBrightness: image shape is not <H,W,C> or channel is not 3, got image rank: " +
-                               std::to_string(input_cv->Rank()) + ", and channel:" + std::to_string(num_channels));
     }
     std::shared_ptr<CVTensor> output_cv;
     RETURN_IF_NOT_OK(CVTensor::CreateEmpty(input_cv->shape(), input_cv->type(), &output_cv));
@@ -1143,22 +1139,13 @@ Status AdjustBrightness(const std::shared_ptr<Tensor> &input, std::shared_ptr<Te
   return Status::OK();
 }
 
-Status AdjustContrast(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output, const float &alpha) {
+Status AdjustContrast(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output, float alpha) {
   try {
-    RETURN_IF_NOT_OK(ValidateImage(input, "AdjustContrast", {3, 5, 11}));
+    RETURN_IF_NOT_OK(ValidateImage(input, "AdjustContrast", {3, 5, 11}, {3}, {3}));
     std::shared_ptr<CVTensor> input_cv = CVTensor::AsCVTensor(input);
     cv::Mat input_img = input_cv->mat();
     if (!input_cv->mat().data) {
       RETURN_STATUS_UNEXPECTED("[Internal ERROR] AdjustContrast: load image failed.");
-    }
-    CHECK_FAIL_RETURN_UNEXPECTED(
-      input_cv->shape().Size() > kChannelIndexHWC,
-      "AdjustContrast: image rank should be greater than: " + std::to_string(kChannelIndexHWC) +
-        ", but got: " + std::to_string(input_cv->shape().Size()));
-    int num_channels = static_cast<int>(input_cv->shape()[kChannelIndexHWC]);
-    if (input_cv->Rank() != kDefaultImageChannel || num_channels != kDefaultImageChannel) {
-      RETURN_STATUS_UNEXPECTED("AdjustContrast: image shape is not <H,W,C> or channel is not 3, got image rank: " +
-                               std::to_string(input_cv->Rank()) + ", and channel:" + std::to_string(num_channels));
     }
     cv::Mat gray, output_img;
     cv::cvtColor(input_img, gray, CV_RGB2GRAY);
@@ -1176,8 +1163,7 @@ Status AdjustContrast(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tens
   return Status::OK();
 }
 
-Status AdjustGamma(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output, const float &gamma,
-                   const float &gain) {
+Status AdjustGamma(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output, float gamma, float gain) {
   try {
     int num_channels = 1;
     if (input->Rank() < kMinImageRank) {
@@ -1237,7 +1223,7 @@ Status AdjustGamma(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor>
   return Status::OK();
 }
 
-Status AutoContrast(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output, const float &cutoff,
+Status AutoContrast(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output, float cutoff,
                     const std::vector<uint32_t> &ignore) {
   try {
     std::shared_ptr<CVTensor> input_cv = CVTensor::AsCVTensor(input);
@@ -1323,22 +1309,13 @@ Status AutoContrast(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor
   return Status::OK();
 }
 
-Status AdjustSaturation(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output, const float &alpha) {
+Status AdjustSaturation(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output, float alpha) {
   try {
-    RETURN_IF_NOT_OK(ValidateImage(input, "AdjustSaturation", {3, 5, 11}));
+    RETURN_IF_NOT_OK(ValidateImage(input, "AdjustSaturation", {3, 5, 11}, {3}, {3}));
     std::shared_ptr<CVTensor> input_cv = CVTensor::AsCVTensor(input);
     cv::Mat input_img = input_cv->mat();
     if (!input_cv->mat().data) {
       RETURN_STATUS_UNEXPECTED("[Internal ERROR] AdjustSaturation: load image failed.");
-    }
-    CHECK_FAIL_RETURN_UNEXPECTED(
-      input_cv->shape().Size() > kChannelIndexHWC,
-      "AdjustSaturation: image rank should be greater than: " + std::to_string(kChannelIndexHWC) +
-        ", but got: " + std::to_string(input_cv->shape().Size()));
-    int num_channels = static_cast<int>(input_cv->shape()[kChannelIndexHWC]);
-    if (input_cv->Rank() != kDefaultImageRank || num_channels != kDefaultImageChannel) {
-      RETURN_STATUS_UNEXPECTED("AdjustSaturation: image shape is not <H,W,C> or channel is not 3, but got rank: " +
-                               std::to_string(input_cv->Rank()) + ", and channel: " + std::to_string(num_channels));
     }
     std::shared_ptr<CVTensor> output_cv;
     RETURN_IF_NOT_OK(CVTensor::CreateEmpty(input_cv->shape(), input_cv->type(), &output_cv));
@@ -1354,25 +1331,13 @@ Status AdjustSaturation(const std::shared_ptr<Tensor> &input, std::shared_ptr<Te
   return Status::OK();
 }
 
-Status AdjustHue(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output, const float &hue) {
-  if (hue > 0.5 || hue < -0.5) {
-    RETURN_STATUS_UNEXPECTED("AdjustHue: invalid parameter, hue should within [-0.5, 0.5], but got: " +
-                             std::to_string(hue));
-  }
+Status AdjustHue(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output, float hue) {
   try {
-    RETURN_IF_NOT_OK(ValidateImage(input, "AdjustHue", {3, 11}));
+    RETURN_IF_NOT_OK(ValidateImage(input, "AdjustHue", {3, 11}, {3}, {3}));
     std::shared_ptr<CVTensor> input_cv = CVTensor::AsCVTensor(input);
     cv::Mat input_img = input_cv->mat();
     if (!input_cv->mat().data) {
       RETURN_STATUS_UNEXPECTED("[Internal ERROR] AdjustHue: load image failed.");
-    }
-    CHECK_FAIL_RETURN_UNEXPECTED(input_cv->shape().Size() > kMinImageRank,
-                                 "AdjustHue: image rank should be greater than: " + std::to_string(kMinImageRank) +
-                                   ", but got: " + std::to_string(input_cv->shape().Size()));
-    int num_channels = static_cast<int>(input_cv->shape()[2]);
-    if (input_cv->Rank() != kDefaultImageRank || num_channels != kDefaultImageChannel) {
-      RETURN_STATUS_UNEXPECTED("AdjustHue: image shape is not <H,W,C> or channel is not 3, but got rank: " +
-                               std::to_string(input_cv->Rank()) + ", and channel: " + std::to_string(num_channels));
     }
     std::shared_ptr<CVTensor> output_cv;
     RETURN_IF_NOT_OK(CVTensor::CreateEmpty(input_cv->shape(), input_cv->type(), &output_cv));
@@ -1539,7 +1504,7 @@ Status CutOut(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *out
         int64_t num_bytes = type_size * num_channels * (max_width - w_start);
         for (int x = h_start; x < max_height; x++) {
           auto ret = memset_s(buffer + (x * image_w + w_start) * num_channels * type_size, num_bytes, 0, num_bytes);
-          if (ret != 0) {
+          if (ret != EOK) {
             RETURN_STATUS_UNEXPECTED("CutOut: memset_s failed for HWC scenario.");
           }
         }
@@ -1549,7 +1514,7 @@ Status CutOut(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *out
           uchar *buffer = GetPtr(input_cv) + (type_size * c * image_h * image_w);
           for (int x = h_start; x < max_height; x++) {
             auto ret = memset_s(buffer + (x * image_w + w_start) * type_size, num_bytes, 0, num_bytes);
-            if (ret != 0) {
+            if (ret != EOK) {
               RETURN_STATUS_UNEXPECTED("CutOut: memset_s failed for CHW scenario.");
             }
           }
@@ -1599,7 +1564,7 @@ Status Erase(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *outp
 
     cv::Rect idx = cv::Rect(w_start, h_start, true_width, true_height);
     cv::Scalar fill_color = cv::Scalar(fill_r, fill_g, fill_b);
-    input_img(idx).setTo(fill_color);
+    (void)input_img(idx).setTo(fill_color);
 
     std::shared_ptr<CVTensor> output_cv;
     RETURN_IF_NOT_OK(CVTensor::CreateFromMat(input_img, input_cv->Rank(), &output_cv));
@@ -1649,6 +1614,39 @@ Status Pad(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output
   }
 }
 
+Status Perspective(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output,
+                   const std::vector<std::vector<int32_t>> &start_points,
+                   const std::vector<std::vector<int32_t>> &end_points, InterpolationMode interpolation) {
+  try {
+    RETURN_IF_NOT_OK(ValidateImage(input, "Perspective", {1, 2, 3, 4, 5, 6, 10, 11, 12}, {2, 3}));
+    std::shared_ptr<CVTensor> input_cv = CVTensor::AsCVTensor(input);
+    if (!input_cv->mat().data) {
+      RETURN_STATUS_UNEXPECTED("[Internal ERROR] Perspective: load image failed.");
+    }
+    const int kListSize = 4;
+    // Get Point
+    cv::Point2f cv_src_point[kListSize];
+    cv::Point2f cv_dst_point[kListSize];
+    for (int i = 0; i < kListSize; i++) {
+      cv_src_point[i] = cv::Point2f(start_points[i][0], start_points[i][1]);
+      cv_dst_point[i] = cv::Point2f(end_points[i][0], end_points[i][1]);
+    }
+
+    // Perspective Operation
+    std::shared_ptr<CVTensor> output_cv;
+    cv::Mat M = cv::getPerspectiveTransform(cv_src_point, cv_dst_point, cv::DECOMP_LU);
+    cv::Mat src_img = input_cv->mat();
+
+    cv::Mat dst_img;
+    cv::warpPerspective(src_img, dst_img, M, src_img.size(), GetCVInterpolationMode(interpolation));
+    RETURN_IF_NOT_OK(CVTensor::CreateFromMat(dst_img, input_cv->Rank(), &output_cv));
+    *output = std::static_pointer_cast<Tensor>(output_cv);
+    return Status::OK();
+  } catch (const cv::Exception &e) {
+    RETURN_STATUS_UNEXPECTED("Perspective: " + std::string(e.what()));
+  }
+}
+
 Status RandomLighting(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output, float rnd_r, float rnd_g,
                       float rnd_b) {
   try {
@@ -1669,8 +1667,8 @@ Status RandomLighting(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tens
     }
     auto input_type = input->type();
     CHECK_FAIL_RETURN_UNEXPECTED(input_type != DataType::DE_UINT32 && input_type != DataType::DE_UINT64 &&
-                                   input_type != DataType::DE_INT64 && input_type != DataType::DE_STRING,
-                                 "RandomLighting: invalid tensor type of uint32, int64, uint64 or string.");
+                                   input_type != DataType::DE_INT64 && !input_type.IsString(),
+                                 "RandomLighting: invalid tensor type of uint32, int64, uint64, string or bytes.");
 
     std::vector<std::vector<float>> eig = {{55.46 * -0.5675, 4.794 * 0.7192, 1.148 * 0.4009},
                                            {55.46 * -0.5808, 4.794 * -0.0045, 1.148 * -0.8140},
@@ -1843,8 +1841,59 @@ Status GetJpegImageInfo(const std::shared_ptr<Tensor> &input, int *img_width, in
   return Status::OK();
 }
 
-Status Affine(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output, const std::vector<float_t> &mat,
-              InterpolationMode interpolation, uint8_t fill_r, uint8_t fill_g, uint8_t fill_b) {
+Status GetAffineMatrix(const std::shared_ptr<Tensor> &input, std::vector<float_t> *matrix, float_t degrees,
+                       const std::vector<float_t> &translation, float_t scale, const std::vector<float_t> &shear) {
+  CHECK_FAIL_RETURN_UNEXPECTED(translation.size() >= 2, "AffineOp::Compute translation_ size should >= 2");
+  float_t translation_x = translation[0];
+  float_t translation_y = translation[1];
+  float_t degrees_tmp = 0.0;
+  RETURN_IF_NOT_OK(DegreesToRadians(degrees, &degrees_tmp));
+  CHECK_FAIL_RETURN_UNEXPECTED(shear.size() >= 2, "AffineOp::Compute shear_ size should >= 2");
+  float_t shear_x = shear[0];
+  float_t shear_y = shear[1];
+  RETURN_IF_NOT_OK(DegreesToRadians(shear_x, &shear_x));
+  RETURN_IF_NOT_OK(DegreesToRadians(-1 * shear_y, &shear_y));
+
+  // Apply Affine Transformation
+  //       T is translation matrix: [1, 0, tx | 0, 1, ty | 0, 0, 1]
+  //       C is translation matrix to keep center: [1, 0, cx | 0, 1, cy | 0, 0, 1]
+  //       RSS is rotation with scale and shear matrix
+  //       RSS(a, s, (sx, sy)) =
+  //       = R(a) * S(s) * SHy(sy) * SHx(sx)
+  //       = [ s*cos(a - sy)/cos(sy), s*(-cos(a - sy)*tan(x)/cos(y) - sin(a)), 0 ]
+  //         [ s*sin(a - sy)/cos(sy), s*(-sin(a - sy)*tan(x)/cos(y) + cos(a)), 0 ]
+  //         [ 0                    , 0                                      , 1 ]
+  //
+  // where R is a rotation matrix, S is a scaling matrix, and SHx and SHy are the shears:
+  // SHx(s) = [1, -tan(s)] and SHy(s) = [1      , 0]
+  //          [0, 1      ]              [-tan(s), 1]
+  //
+  // Thus, the affine matrix is M = T * C * RSS * C^-1
+
+  // image is hwc, rows = shape()[0]
+  float_t cx = ((input->shape()[1] - 1) / 2.0);
+  float_t cy = ((input->shape()[0] - 1) / 2.0);
+
+  CHECK_FAIL_RETURN_UNEXPECTED(cos(shear_y) != 0.0, "AffineOp: cos(shear_y) should not be zero.");
+
+  // Calculate RSS
+  *matrix = std::vector<float_t>{
+    static_cast<float>(scale * cos(degrees_tmp + shear_y) / cos(shear_y)),
+    static_cast<float>(scale * (-1 * cos(degrees_tmp + shear_y) * tan(shear_x) / cos(shear_y) - sin(degrees_tmp))),
+    0,
+    static_cast<float>(scale * sin(degrees_tmp + shear_y) / cos(shear_y)),
+    static_cast<float>(scale * (-1 * sin(degrees_tmp + shear_y) * tan(shear_x) / cos(shear_y) + cos(degrees_tmp))),
+    0};
+  // Compute T * C * RSS * C^-1
+  // Compute T * C * RSS * C^-1
+  (*matrix)[2] = (1 - (*matrix)[0]) * cx - (*matrix)[1] * cy + translation_x;
+  (*matrix)[5] = (1 - (*matrix)[4]) * cy - (*matrix)[3] * cx + translation_y;
+  return Status::OK();
+}
+
+Status Affine(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output, float_t degrees,
+              const std::vector<float_t> &translation, float_t scale, const std::vector<float_t> &shear,
+              InterpolationMode interpolation, const std::vector<uint8_t> &fill_value) {
   try {
     RETURN_IF_NOT_OK(ValidateImageRank("Affine", input->Rank()));
     dsize_t channel = 1;
@@ -1856,14 +1905,17 @@ Status Affine(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *out
       RETURN_STATUS_UNEXPECTED("[Internal ERROR] Affine: load image failed.");
     }
 
-    cv::Mat affine_mat(mat);
+    std::vector<float_t> matrix;
+    RETURN_IF_NOT_OK(GetAffineMatrix(input, &matrix, degrees, translation, scale, shear));
+    cv::Mat affine_mat(matrix);
     affine_mat = affine_mat.reshape(1, {2, 3});
 
     std::shared_ptr<CVTensor> output_cv;
     RETURN_IF_NOT_OK(CVTensor::CreateEmpty(input_cv->shape(), input_cv->type(), &output_cv));
     RETURN_UNEXPECTED_IF_NULL(output_cv);
     cv::warpAffine(input_cv->mat(), output_cv->mat(), affine_mat, input_cv->mat().size(),
-                   GetCVInterpolationMode(interpolation), cv::BORDER_CONSTANT, cv::Scalar(fill_r, fill_g, fill_b));
+                   GetCVInterpolationMode(interpolation), cv::BORDER_CONSTANT,
+                   cv::Scalar(fill_value[kRIndex], fill_value[kGIndex], fill_value[kBIndex]));
     (*output) = std::static_pointer_cast<Tensor>(output_cv);
     return Status::OK();
   } catch (const cv::Exception &e) {
@@ -2070,13 +2122,13 @@ Status ToTensor(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *o
 
 // round half to even
 float Round(float value) {
-  const float kHalf = 0.5;
+  float kHalf = 0.5;
   const int32_t kEven = 2;
   float rnd = round(value);
   float rnd_l = floor(value);
   float rnd_h = ceil(value);
   if (value - rnd_l == kHalf) {
-    if (fmod(rnd, kEven) == 0) {
+    if (common::IsDoubleEqual(fmod(rnd, kEven), 0.0)) {
       return rnd;
     } else if (value > 0) {
       return rnd_l;
@@ -2090,7 +2142,7 @@ float Round(float value) {
 std::vector<float> Linspace(float start, float end, int n, float scale, float offset, bool round) {
   std::vector<float> linear(n);
   float step = (n == 1) ? 0 : ((end - start) / (n - 1));
-  for (auto i = 0; i < linear.size(); ++i) {
+  for (size_t i = 0; i < linear.size(); ++i) {
     linear[i] = (start + i * step) * scale + offset;
     if (round) {
       linear[i] = Round(linear[i]);
@@ -2146,6 +2198,396 @@ Status ApplyAugment(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor
   } else {
     RETURN_STATUS_UNEXPECTED("ApplyAugment: the provided operator " + op_name + " is not supported.");
   }
+  return Status::OK();
+}
+
+Status EncodeJpeg(const std::shared_ptr<Tensor> &image, std::shared_ptr<Tensor> *output, int quality) {
+  RETURN_UNEXPECTED_IF_NULL(output);
+
+  std::string err_msg;
+  if (image->type() != DataType::DE_UINT8) {
+    err_msg = "EncodeJpeg: The type of the image data should be UINT8, but got " + image->type().ToString() + ".";
+    RETURN_STATUS_UNEXPECTED(err_msg);
+  }
+
+  TensorShape shape = image->shape();
+  int rank = shape.Rank();
+  if (rank < kMinImageRank || rank > kDefaultImageRank) {
+    err_msg = "EncodeJpeg: The image has invalid dimensions. It should have two or three dimensions, but got ";
+    err_msg += std::to_string(rank) + " dimensions.";
+    RETURN_STATUS_UNEXPECTED(err_msg);
+  }
+  int channels;
+  if (rank == kDefaultImageRank) {
+    channels = shape[kMinImageRank];
+    if (channels != kMinImageChannel && channels != kDefaultImageChannel) {
+      err_msg = "EncodeJpeg: The image has invalid channels. It should have 1 or 3 channels, but got ";
+      err_msg += std::to_string(channels) + " channels.";
+      RETURN_STATUS_UNEXPECTED(err_msg);
+    }
+  } else {
+    channels = 1;
+  }
+
+  if (quality < kMinJpegQuality || quality > kMaxJpegQuality) {
+    err_msg = "EncodeJpeg: Invalid quality " + std::to_string(quality) + ", should be in range of [" +
+              std::to_string(kMinJpegQuality) + ", " + std::to_string(kMaxJpegQuality) + "].";
+
+    RETURN_STATUS_UNEXPECTED(err_msg);
+  }
+
+  std::vector<int> params = {cv::IMWRITE_JPEG_QUALITY,  quality, cv::IMWRITE_JPEG_PROGRESSIVE,  0,
+                             cv::IMWRITE_JPEG_OPTIMIZE, 0,       cv::IMWRITE_JPEG_RST_INTERVAL, 0};
+
+  std::vector<unsigned char> buffer;
+  cv::Mat image_matrix;
+
+  std::shared_ptr<CVTensor> input_cv = CVTensor::AsCVTensor(image);
+  image_matrix = input_cv->mat();
+  if (!image_matrix.data) {
+    RETURN_STATUS_UNEXPECTED("EncodeJpeg: Load the image tensor failed.");
+  }
+
+  if (channels == kMinImageChannel) {
+    CHECK_FAIL_RETURN_UNEXPECTED(cv::imencode(".JPEG", image_matrix, buffer, params),
+                                 "EncodeJpeg: Failed to encode image.");
+  } else {
+    cv::Mat image_bgr;
+    cv::cvtColor(image_matrix, image_bgr, cv::COLOR_RGB2BGR);
+    CHECK_FAIL_RETURN_UNEXPECTED(cv::imencode(".JPEG", image_bgr, buffer, params),
+                                 "EncodeJpeg: Failed to encode image.");
+  }
+
+  TensorShape tensor_shape = TensorShape({(long int)buffer.size()});
+  RETURN_IF_NOT_OK(Tensor::CreateFromMemory(tensor_shape, DataType(DataType::DE_UINT8), buffer.data(), output));
+
+  return Status::OK();
+}
+
+Status EncodePng(const std::shared_ptr<Tensor> &image, std::shared_ptr<Tensor> *output, int compression_level) {
+  RETURN_UNEXPECTED_IF_NULL(output);
+
+  std::string err_msg;
+  if (image->type() != DataType::DE_UINT8) {
+    err_msg = "EncodePng: The type of the image data should be UINT8, but got " + image->type().ToString() + ".";
+    RETURN_STATUS_UNEXPECTED(err_msg);
+  }
+
+  TensorShape shape = image->shape();
+  int rank = shape.Rank();
+  if (rank < kMinImageRank || rank > kDefaultImageRank) {
+    err_msg = "EncodePng: The image has invalid dimensions. It should have two or three dimensions, but got ";
+    err_msg += std::to_string(rank) + " dimensions.";
+    RETURN_STATUS_UNEXPECTED(err_msg);
+  }
+  int channels;
+  if (rank == kDefaultImageRank) {
+    channels = shape[kMinImageRank];
+    if (channels != kMinImageChannel && channels != kDefaultImageChannel) {
+      err_msg = "EncodePng: The image has invalid channels. It should have 1 or 3 channels, but got ";
+      err_msg += std::to_string(channels) + " channels.";
+      RETURN_STATUS_UNEXPECTED(err_msg);
+    }
+  } else {
+    channels = 1;
+  }
+
+  if (compression_level < kMinPngCompression || compression_level > kMaxPngCompression) {
+    err_msg = "EncodePng: Invalid compression_level " + std::to_string(compression_level) +
+              ", should be in range of [" + std::to_string(kMinPngCompression) + ", " +
+              std::to_string(kMaxPngCompression) + "].";
+    RETURN_STATUS_UNEXPECTED(err_msg);
+  }
+
+  std::vector<int> params = {cv::IMWRITE_PNG_COMPRESSION, compression_level, cv::IMWRITE_PNG_STRATEGY,
+                             cv::IMWRITE_PNG_STRATEGY_RLE};
+  std::vector<unsigned char> buffer;
+  cv::Mat image_matrix;
+
+  std::shared_ptr<CVTensor> input_cv = CVTensor::AsCVTensor(image);
+  image_matrix = input_cv->mat();
+  if (!image_matrix.data) {
+    RETURN_STATUS_UNEXPECTED("EncodePng: Load the image tensor failed.");
+  }
+
+  if (channels == kMinImageChannel) {
+    CHECK_FAIL_RETURN_UNEXPECTED(cv::imencode(".PNG", image_matrix, buffer, params),
+                                 "EncodePng: Failed to encode image.");
+  } else {
+    cv::Mat image_bgr;
+    cv::cvtColor(image_matrix, image_bgr, cv::COLOR_RGB2BGR);
+    CHECK_FAIL_RETURN_UNEXPECTED(cv::imencode(".PNG", image_bgr, buffer, params), "EncodePng: Failed to encode image.");
+  }
+
+  TensorShape tensor_shape = TensorShape({(long int)buffer.size()});
+  RETURN_IF_NOT_OK(Tensor::CreateFromMemory(tensor_shape, DataType(DataType::DE_UINT8), buffer.data(), output));
+
+  return Status::OK();
+}
+
+Status ReadFile(const std::string &filename, std::shared_ptr<Tensor> *output) {
+  RETURN_UNEXPECTED_IF_NULL(output);
+
+  auto realpath = FileUtils::GetRealPath(filename.c_str());
+  if (!realpath.has_value()) {
+    RETURN_STATUS_UNEXPECTED("ReadFile: Invalid file path, " + filename + " does not exist.");
+  }
+  if (!Path(realpath.value()).IsFile()) {
+    RETURN_STATUS_UNEXPECTED("ReadFile: Invalid file path, " + filename + " is not a regular file.");
+  }
+
+  RETURN_IF_NOT_OK(Tensor::CreateFromFile(realpath.value(), output));
+  return Status::OK();
+}
+
+Status ReadImage(const std::string &filename, std::shared_ptr<Tensor> *output, ImageReadMode mode) {
+  RETURN_UNEXPECTED_IF_NULL(output);
+
+  auto realpath = FileUtils::GetRealPath(filename.c_str());
+  if (!realpath.has_value()) {
+    std::string err_msg = "ReadImage: Invalid file path, " + filename + " does not exist.";
+    RETURN_STATUS_UNEXPECTED(err_msg);
+  }
+  if (!Path(realpath.value()).IsFile()) {
+    RETURN_STATUS_UNEXPECTED("ReadImage: Invalid file path, " + filename + " is not a regular file.");
+  }
+
+  cv::Mat image;
+  int cv_mode = static_cast<int>(mode) - 1;
+  image = cv::imread(realpath.value(), cv_mode);
+  if (image.data == nullptr) {
+    RETURN_STATUS_UNEXPECTED("ReadImage: Failed to read file " + filename);
+  }
+
+  std::shared_ptr<CVTensor> output_cv;
+  if (mode == ImageReadMode::kCOLOR || image.channels() > 1) {
+    cv::Mat image_rgb;
+    cv::cvtColor(image, image_rgb, cv::COLOR_BGRA2RGB);
+    RETURN_IF_NOT_OK(CVTensor::CreateFromMat(image_rgb, kDefaultImageRank, &output_cv));
+  } else {
+    RETURN_IF_NOT_OK(CVTensor::CreateFromMat(image, kDefaultImageRank, &output_cv));
+  }
+  *output = std::static_pointer_cast<Tensor>(output_cv);
+
+  return Status::OK();
+}
+
+Status WriteFile(const std::string &filename, const std::shared_ptr<Tensor> &data) {
+  std::string err_msg;
+
+  if (data->type() != DataType::DE_UINT8) {
+    err_msg = "WriteFile: The type of the elements of data should be UINT8, but got " + data->type().ToString() + ".";
+    RETURN_STATUS_UNEXPECTED(err_msg);
+  }
+
+  long int data_size = data->Size();
+  const char *data_buffer;
+  if (data_size >= kDeMaxDim || data_size < 0) {
+    err_msg = "WriteFile: Invalid data->Size() , should be >= 0 && < " + std::to_string(kDeMaxDim);
+    err_msg += " , but got " + std::to_string(data_size) + " for " + filename;
+    RETURN_STATUS_UNEXPECTED(err_msg);
+  }
+  if (data_size > 0) {
+    data_buffer = (const char *)data->GetBuffer();
+    if (data_buffer == nullptr) {
+      err_msg = "WriteFile: Invalid data->GetBufferSize() , should not be nullptr.";
+      RETURN_STATUS_UNEXPECTED(err_msg);
+    }
+    TensorShape shape = data->shape();
+    int rank = shape.Rank();
+    if (rank != kMinImageChannel) {
+      err_msg = "WriteFile: The data has invalid dimensions. It should have only one dimension, but got ";
+      err_msg += std::to_string(rank) + " dimensions.";
+      RETURN_STATUS_UNEXPECTED(err_msg);
+    }
+  }
+
+  Path file(filename);
+  if (!file.Exists()) {
+    int file_descriptor;
+    RETURN_IF_NOT_OK(file.CreateFile(&file_descriptor));
+    RETURN_IF_NOT_OK(file.CloseFile(file_descriptor));
+  }
+  auto realpath = FileUtils::GetRealPath(filename.c_str());
+  if (!realpath.has_value()) {
+    RETURN_STATUS_UNEXPECTED("WriteFile: Invalid file path, " + filename + " failed to get the real path.");
+  }
+  if (!Path(realpath.value()).IsFile()) {
+    RETURN_STATUS_UNEXPECTED("WriteFile: Invalid file path, " + filename + " is not a regular file.");
+  }
+
+  std::ofstream fs(realpath.value().c_str(), std::ios::out | std::ios::trunc | std::ios::binary);
+  CHECK_FAIL_RETURN_UNEXPECTED(!fs.fail(), "WriteFile: Failed to open the file: " + filename + " for writing.");
+
+  if (data_size > 0) {
+    fs.write(data_buffer, data_size);
+    if (fs.fail()) {
+      err_msg = "WriteFile: Failed to write the file " + filename;
+      fs.close();
+      RETURN_STATUS_UNEXPECTED(err_msg);
+    }
+  }
+  fs.close();
+  return Status::OK();
+}
+
+Status WriteJpeg(const std::string &filename, const std::shared_ptr<Tensor> &image, int quality) {
+  std::string err_msg;
+
+  if (image->type() != DataType::DE_UINT8) {
+    err_msg = "WriteJpeg: The type of the elements of image should be UINT8, but got " + image->type().ToString() + ".";
+    RETURN_STATUS_UNEXPECTED(err_msg);
+  }
+  TensorShape shape = image->shape();
+  int rank = shape.Rank();
+  if (rank < kMinImageRank || rank > kDefaultImageRank) {
+    err_msg = "WriteJpeg: The image has invalid dimensions. It should have two or three dimensions, but got ";
+    err_msg += std::to_string(rank) + " dimensions.";
+    RETURN_STATUS_UNEXPECTED(err_msg);
+  }
+  int channels;
+  if (rank == kDefaultImageRank) {
+    channels = shape[kMinImageRank];
+    if (channels != kMinImageChannel && channels != kDefaultImageChannel) {
+      err_msg = "WriteJpeg: The image has invalid channels. It should have 1 or 3 channels, but got ";
+      err_msg += std::to_string(channels) + " channels.";
+      RETURN_STATUS_UNEXPECTED(err_msg);
+    }
+  } else {
+    channels = 1;
+  }
+
+  if (quality < kMinJpegQuality || quality > kMaxJpegQuality) {
+    err_msg = "WriteJpeg: Invalid quality " + std::to_string(quality) + ", should be in range of [" +
+              std::to_string(kMinJpegQuality) + ", " + std::to_string(kMaxJpegQuality) + "].";
+    RETURN_STATUS_UNEXPECTED(err_msg);
+  }
+
+  std::vector<int> params = {cv::IMWRITE_JPEG_QUALITY,  quality, cv::IMWRITE_JPEG_PROGRESSIVE,  0,
+                             cv::IMWRITE_JPEG_OPTIMIZE, 0,       cv::IMWRITE_JPEG_RST_INTERVAL, 0};
+
+  std::vector<unsigned char> buffer;
+  cv::Mat image_matrix;
+
+  std::shared_ptr<CVTensor> input_cv = CVTensor::AsCVTensor(image);
+  image_matrix = input_cv->mat();
+  if (!image_matrix.data) {
+    RETURN_STATUS_UNEXPECTED("WriteJpeg: Load the image tensor failed.");
+  }
+
+  if (channels == kMinImageChannel) {
+    CHECK_FAIL_RETURN_UNEXPECTED(cv::imencode(".JPEG", image_matrix, buffer, params),
+                                 "WriteJpeg: Failed to encode image.");
+  } else {
+    cv::Mat image_bgr;
+    cv::cvtColor(image_matrix, image_bgr, cv::COLOR_RGB2BGR);
+    CHECK_FAIL_RETURN_UNEXPECTED(cv::imencode(".JPEG", image_bgr, buffer, params),
+                                 "WriteJpeg: Failed to encode image.");
+  }
+
+  Path file(filename);
+  if (!file.Exists()) {
+    int file_descriptor;
+    RETURN_IF_NOT_OK(file.CreateFile(&file_descriptor));
+    RETURN_IF_NOT_OK(file.CloseFile(file_descriptor));
+  }
+  auto realpath = FileUtils::GetRealPath(filename.c_str());
+  if (!realpath.has_value()) {
+    RETURN_STATUS_UNEXPECTED("WriteJpeg: Invalid file path, " + filename + " failed to get the real path.");
+  }
+  if (!Path(realpath.value()).IsFile()) {
+    RETURN_STATUS_UNEXPECTED("WriteJpeg: Invalid file path, " + filename + " is not a regular file.");
+  }
+
+  std::ofstream fs(realpath.value().c_str(), std::ios::out | std::ios::trunc | std::ios::binary);
+  CHECK_FAIL_RETURN_UNEXPECTED(!fs.fail(), "WriteJpeg: Failed to open the file " + filename + " for writing.");
+
+  fs.write((const char *)buffer.data(), (long int)buffer.size());
+  if (fs.fail()) {
+    fs.close();
+    RETURN_STATUS_UNEXPECTED("WriteJpeg: Failed to write the file " + filename);
+  }
+  fs.close();
+  return Status::OK();
+}
+
+Status WritePng(const std::string &filename, const std::shared_ptr<Tensor> &image, int compression_level) {
+  std::string err_msg;
+
+  if (image->type() != DataType::DE_UINT8) {
+    err_msg = "WritePng: The type of the elements of image should be UINT8, but got " + image->type().ToString() + ".";
+    RETURN_STATUS_UNEXPECTED(err_msg);
+  }
+  TensorShape shape = image->shape();
+  int rank = shape.Rank();
+  if (rank < kMinImageRank || rank > kDefaultImageRank) {
+    err_msg = "WritePng: The image has invalid dimensions. It should have two or three dimensions, but got ";
+    err_msg += std::to_string(rank) + " dimensions.";
+    RETURN_STATUS_UNEXPECTED(err_msg);
+  }
+  int channels;
+  if (rank == kDefaultImageRank) {
+    channels = shape[kMinImageRank];
+    if (channels != kMinImageChannel && channels != kDefaultImageChannel) {
+      err_msg = "WritePng: The image has invalid channels. It should have 1 or 3 channels, but got ";
+      err_msg += std::to_string(channels) + " channels.";
+      RETURN_STATUS_UNEXPECTED(err_msg);
+    }
+  } else {
+    channels = 1;
+  }
+
+  if (compression_level < kMinPngCompression || compression_level > kMaxPngCompression) {
+    err_msg = "WritePng: Invalid compression_level " + std::to_string(compression_level) + ", should be in range of [" +
+              std::to_string(kMinPngCompression) + ", " + std::to_string(kMaxPngCompression) + "].";
+    RETURN_STATUS_UNEXPECTED(err_msg);
+  }
+
+  std::vector<int> params = {cv::IMWRITE_PNG_COMPRESSION, compression_level, cv::IMWRITE_PNG_STRATEGY,
+                             cv::IMWRITE_PNG_STRATEGY_RLE};
+  std::vector<unsigned char> buffer;
+  cv::Mat image_matrix;
+
+  std::shared_ptr<CVTensor> input_cv = CVTensor::AsCVTensor(image);
+  image_matrix = input_cv->mat();
+  if (!image_matrix.data) {
+    RETURN_STATUS_UNEXPECTED("WritePng: Load the image tensor failed.");
+  }
+
+  if (channels == kMinImageChannel) {
+    CHECK_FAIL_RETURN_UNEXPECTED(cv::imencode(".PNG", image_matrix, buffer, params),
+                                 "WritePng: Failed to encode image.");
+  } else {
+    cv::Mat image_bgr;
+    cv::cvtColor(image_matrix, image_bgr, cv::COLOR_RGB2BGR);
+    CHECK_FAIL_RETURN_UNEXPECTED(cv::imencode(".PNG", image_bgr, buffer, params), "WritePng: Failed to encode image.");
+  }
+
+  Path file(filename);
+  if (!file.Exists()) {
+    int file_descriptor;
+    RETURN_IF_NOT_OK(file.CreateFile(&file_descriptor));
+    RETURN_IF_NOT_OK(file.CloseFile(file_descriptor));
+  }
+  auto realpath = FileUtils::GetRealPath(filename.c_str());
+  if (!realpath.has_value()) {
+    RETURN_STATUS_UNEXPECTED("WritePng: Invalid file path, " + filename + " failed to get the real path.");
+  }
+  struct stat sb;
+  stat(realpath.value().c_str(), &sb);
+  if (S_ISREG(sb.st_mode) == 0) {
+    RETURN_STATUS_UNEXPECTED("WritePng: Invalid file path, " + filename + " is not a regular file.");
+  }
+
+  std::ofstream fs(realpath.value().c_str(), std::ios::out | std::ios::trunc | std::ios::binary);
+  CHECK_FAIL_RETURN_UNEXPECTED(!fs.fail(), "WritePng: Failed to open the file " + filename + " for writing.");
+
+  fs.write((const char *)buffer.data(), (long int)buffer.size());
+  if (fs.fail()) {
+    fs.close();
+    RETURN_STATUS_UNEXPECTED("WritePng: Failed to write the file " + filename);
+  }
+  fs.close();
   return Status::OK();
 }
 }  // namespace dataset

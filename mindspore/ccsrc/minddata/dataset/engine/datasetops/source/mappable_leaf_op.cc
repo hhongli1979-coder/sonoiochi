@@ -22,7 +22,7 @@
 namespace mindspore {
 namespace dataset {
 MappableLeafOp::MappableLeafOp(int32_t num_wkrs, int32_t queue_size, std::shared_ptr<SamplerRT> sampler)
-    : ParallelOp(num_wkrs, queue_size, std::move(sampler)) {}
+    : ParallelOp(num_wkrs, queue_size, std::move(sampler)), sample_ids_(nullptr), curr_row_(0), prepared_data_{false} {}
 
 #ifdef ENABLE_PYTHON
 Status MappableLeafOp::ImageDecrypt(const std::string &path, std::shared_ptr<Tensor> *tensor,
@@ -68,7 +68,8 @@ Status MappableLeafOp::operator()() {
   RETURN_IF_NOT_OK(callback_manager_.Begin(CallbackParam(0, ep_step, total_step)));
   TensorRow sample_row;
   RETURN_IF_NOT_OK(sampler_->GetNextSample(&sample_row));
-  while (true) {  // each iteration is 1 epoch, breaks when IsLastIteration() is true
+  while (true) {  // each iteration is 1 repeat (usually =1 epoch, unless we have a repeat node above us), breaks when
+                  // IsLastIteration() is true
     if (op_current_repeats_ % GetOpNumRepeatsPerEpoch() == 0) {
       ep_step = 0;
       RETURN_IF_NOT_OK(callback_manager_.EpochBegin(CallbackParam(op_current_epochs_ + 1, ep_step, total_step)));
@@ -114,8 +115,10 @@ Status MappableLeafOp::Reset() {
 
 // hand shake with Sampler, allow Sampler to call RandomAccessOp's functions to get NumRows
 Status MappableLeafOp::InitSampler() {
-  RETURN_IF_NOT_OK(sampler_->HandshakeRandomAccessOp(this));
-  return Status::OK();
+  // Let the sampler know if we are resetting the pipeline to a specific epoch (op_current_repeats_ > 0)
+  // to mimic the behaviour in that state and have repeatability.
+  // Note that number of repeats is used since in each epoch we may reset sampler multiple times.
+  return sampler_->HandshakeRandomAccessOp(this, op_current_repeats_);
 }
 
 // contains the main logic of pulling a IOBlock from IOBlockQueue, load a row and push the row to out_connector_
@@ -153,6 +156,31 @@ Status MappableLeafOp::SendWaitFlagToWorker(int32_t worker_id) {
 
 Status MappableLeafOp::SendQuitFlagToWorker(int32_t worker_id) {
   RETURN_IF_NOT_OK(worker_in_queues_[worker_id]->Add(std::make_unique<IOBlock>(IOBlock::kDeIoBlockNone)));
+  return Status::OK();
+}
+
+Status MappableLeafOp::GetNextRowPullMode(TensorRow *const row) {
+  RETURN_UNEXPECTED_IF_NULL(row);
+  row->clear();
+  if (!prepared_data_) {
+    RETURN_IF_NOT_OK(InitPullMode());
+    prepared_data_ = true;
+  }
+  if (sample_ids_ == nullptr) {
+    RETURN_IF_NOT_OK(this->InitSampler());
+    TensorRow sample_row;
+    RETURN_IF_NOT_OK(sampler_->GetNextSample(&sample_row));
+    CHECK_FAIL_RETURN_UNEXPECTED(sample_row.size() > 0, "GetNextRowPullMode: Expect at least one sample in sampler.");
+    sample_ids_ = sample_row[0];
+  }
+  if (curr_row_ + 1 > sample_ids_->Size()) {
+    *row = TensorRow(TensorRow::kFlagEOE);
+    return Status::OK();
+  }
+  int64_t key;
+  RETURN_IF_NOT_OK(sample_ids_->GetItemAt(&key, {curr_row_}));
+  RETURN_IF_NOT_OK(LoadTensorRow(key, row));
+  curr_row_++;
   return Status::OK();
 }
 }  // namespace dataset

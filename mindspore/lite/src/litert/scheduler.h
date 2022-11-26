@@ -64,7 +64,7 @@ class Scheduler {
  private:
   bool CheckRunNCXPass();
   int SchedulePreProcess();
-  int CheckInputParam(std::vector<kernel::KernelExec *> *dst_kernels);
+  int CheckInputParam(const std::vector<kernel::KernelExec *> *dst_kernels) const;
   void FindNodeInoutTensors(const LiteGraph::Node &node, std::vector<Tensor *> *inputs, std::vector<Tensor *> *outputs);
   LiteGraph::Node *NodeInputIsPartial(const LiteGraph::Node *node);
   int InferPartialShape(const LiteGraph::Node *node);
@@ -139,9 +139,9 @@ class Scheduler {
   int InitDelegateKernels(std::vector<kernel::KernelExec *> *dst_kernels) { return RET_OK; }
 #endif
 
-  bool GetEnableGLTexture() { return context_->GetDeviceInfo(DT_GPU).gpu_device_info_.enable_gl_texture_; }
-  void *GetGLContext() { return context_->GetDeviceInfo(DT_GPU).gpu_device_info_.gl_context_; }
-  void *GetGLDisplay() { return context_->GetDeviceInfo(DT_GPU).gpu_device_info_.gl_display_; }
+  bool GetEnableGLTexture() const { return context_->GetDeviceInfo(DT_GPU).gpu_device_info_.enable_gl_texture_; }
+  void *GetGLContext() const { return context_->GetDeviceInfo(DT_GPU).gpu_device_info_.gl_context_; }
+  void *GetGLDisplay() const { return context_->GetDeviceInfo(DT_GPU).gpu_device_info_.gl_display_; }
 
  protected:
   InnerContext *context_ = nullptr;
@@ -171,6 +171,7 @@ class Scheduler {
   std::map<std::string, TypeId> *execution_plan_ = nullptr;
   const std::map<std::string, std::map<std::string, std::string>> *config_info_ = nullptr;
   std::shared_ptr<ShapeFusionPass> shape_fusion_pass_ = nullptr;
+  std::vector<int> infer_subgraph_index_;
 };
 }  // namespace mindspore::lite
 

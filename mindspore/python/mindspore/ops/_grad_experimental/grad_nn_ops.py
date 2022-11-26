@@ -15,48 +15,58 @@
 
 
 """Define the grad rules of neural network related operations."""
+from __future__ import absolute_import
+
 from mindspore import Tensor
+from mindspore.ops import matmul
 from mindspore.ops.operations.nn_ops import GridSampler2D
 from mindspore.ops.operations.nn_ops import GridSampler3D
 from mindspore.ops.primitive import constexpr
 from mindspore.common import dtype as mstype
-from .._grad.grad_base import bprop_getters
-from .. import operations as P
-from ..composite.multitype_ops.zeros_like_impl import zeros_like
-from ..operations import _grad_ops as G
-from ..operations.nn_ops import MaxUnpool2D
-from ..operations.nn_ops import MaxUnpool3D
-from ..operations.nn_ops import Dilation2D
-from ..operations.nn_ops import FractionalMaxPool
-from ..operations._grad_ops import FractionalMaxPoolGrad
-from ..operations.nn_ops import FractionalMaxPool3DWithFixedKsize
-from ..operations._grad_ops import FractionalMaxPool3DGradWithFixedKsize
-from ..operations.nn_ops import FractionalAvgPool
-from ..operations._grad_ops import FractionalAvgPoolGrad
-from ..operations.nn_ops import MultiMarginLoss
-from ..operations.nn_ops import MultilabelMarginLoss
-from ..operations.nn_ops import NthElement
-from ..operations.nn_ops import UpsampleTrilinear3D
-from ..operations._grad_ops import UpsampleTrilinear3DGrad
-from ..operations.nn_ops import Pdist
-from ..operations._grad_ops import PdistGrad
-from ..operations.nn_ops import PSROIPooling
-from ..operations._grad_ops import PSROIPoolingGrad
-from ..operations.nn_ops import PadV3
-from ..operations._grad_ops import PadV3Grad
-from ..operations.nn_ops import AvgPoolV1
-from ..operations._grad_ops import AvgPoolGradV1
-from ..operations.nn_ops import UpsampleNearest3D
-from ..operations._grad_ops import UpsampleNearest3DGrad
-from ..operations.nn_ops import MaxPoolV1
-from ..operations._grad_ops import MaxPoolGradV1
-from ..operations.nn_ops import ReLUV3
-from ..operations._grad_ops import ReluGrad
-from ..operations.image_ops import ResizeLinear1D
-from ..operations.nn_ops import MaxPool3DWithArgmax
-from ..operations.nn_ops import FractionalMaxPoolWithFixedKsize
-from ..operations._grad_ops import FractionalMaxPoolGradWithFixedKsize
-from ..operations.nn_ops import AdaptiveAvgPool3D
+from mindspore.ops._grad.grad_base import bprop_getters
+from mindspore.ops import operations as P
+from mindspore.ops.composite.multitype_ops.zeros_like_impl import zeros_like
+from mindspore.ops.operations import _grad_ops as G
+from mindspore.ops.operations.nn_ops import MaxUnpool2D
+from mindspore.ops.operations.nn_ops import MaxUnpool3D
+from mindspore.ops.operations.nn_ops import Dilation2D
+from mindspore.ops.operations.nn_ops import FractionalMaxPool
+from mindspore.ops.operations.nn_ops import SparseSoftmaxCrossEntropyWithLogitsV2
+from mindspore.ops.operations._grad_ops import FractionalMaxPoolGrad
+from mindspore.ops.operations.nn_ops import FractionalMaxPool3DWithFixedKsize
+from mindspore.ops.operations._grad_ops import FractionalMaxPool3DGradWithFixedKsize
+from mindspore.ops.operations.nn_ops import FractionalAvgPool
+from mindspore.ops.operations._grad_ops import FractionalAvgPoolGrad
+from mindspore.ops.operations.nn_ops import InstanceNormV2
+from mindspore.ops.operations._grad_ops import InstanceNormV2Grad
+from mindspore.ops.operations.nn_ops import MultiMarginLoss
+from mindspore.ops.operations.nn_ops import MultilabelMarginLoss
+from mindspore.ops.operations.nn_ops import NthElement
+from mindspore.ops.operations.nn_ops import UpsampleTrilinear3D
+from mindspore.ops.operations._grad_ops import UpsampleTrilinear3DGrad
+from mindspore.ops.operations.nn_ops import Pdist
+from mindspore.ops.operations._grad_ops import PdistGrad
+from mindspore.ops.operations.nn_ops import PSROIPooling
+from mindspore.ops.operations._grad_ops import PSROIPoolingGrad
+from mindspore.ops.operations.nn_ops import PadV3
+from mindspore.ops.operations._grad_ops import PadV3Grad
+from mindspore.ops.operations.nn_ops import AvgPoolV1
+from mindspore.ops.operations._grad_ops import AvgPoolGradV1
+from mindspore.ops.operations.nn_ops import AdaptiveAvgPool2DV1
+from mindspore.ops.operations._grad_ops import AdaptiveAvgPool2DGradV1
+from mindspore.ops.operations.nn_ops import UpsampleNearest3D
+from mindspore.ops.operations._grad_ops import UpsampleNearest3DGrad
+from mindspore.ops.operations.nn_ops import MaxPoolV1
+from mindspore.ops.operations._grad_ops import MaxPoolGradV1
+from mindspore.ops.operations.nn_ops import ReLUV3
+from mindspore.ops.operations._grad_ops import ReluGrad
+from mindspore.ops.operations.image_ops import ResizeLinear1D
+from mindspore.ops.operations.nn_ops import MaxPool3DWithArgmax
+from mindspore.ops.operations.nn_ops import FractionalMaxPoolWithFixedKsize
+from mindspore.ops.operations._grad_ops import FractionalMaxPoolGradWithFixedKsize
+from mindspore.ops.operations.nn_ops import AdaptiveAvgPool3D
+from mindspore.ops.operations.nn_ops import GLU
+from mindspore.ops.operations.nn_ops import AdaptiveMaxPool3D
 
 
 @bprop_getters.register(P.CTCLossV2)
@@ -67,6 +77,24 @@ def get_bprop_ctc_loss_v2(self):
     def bprop(log_probs, targets, input_lengths, target_lengths, out, dout):
         grad = ctc_loss_grad(dout[0], log_probs, targets, input_lengths, target_lengths, out[0], out[1])
         return grad, zeros_like(targets), zeros_like(input_lengths), zeros_like(target_lengths)
+
+    return bprop
+
+
+@bprop_getters.register(InstanceNormV2)
+def get_bprop_instance_norm_v2(self):
+    """Grad definition for `InstanceNormV2` operation."""
+    grad_ops = InstanceNormV2Grad(self.is_training, self.epsilon)
+
+    def bprop(x, gamma, beta, mean, variance, out, dout):
+        saved_mean = out[1]
+        saved_variance = out[2]
+        grad_ops_out = grad_ops(dout[0], x, gamma, mean, variance, saved_mean, saved_variance)
+        dx = grad_ops_out[0]
+        dgamma = grad_ops_out[1]
+        dbeta = grad_ops_out[2]
+        pd_res = (dx, dgamma, dbeta, zeros_like(mean), zeros_like(variance))
+        return pd_res
 
     return bprop
 
@@ -116,6 +144,7 @@ def get_bprop_pad_v3(self):
         pad_v3_grad = PadV3(mode, self.paddings_contiguous)
     else:
         pad_v3_grad = PadV3Grad(mode, self.paddings_contiguous)
+
     def bprop(x, paddings, constant_values, out, dout):
         if mode == 'constant':
             neg_paddings = tuple(-x for x in paddings)
@@ -201,6 +230,7 @@ def get_bprop_upsample_nearest_3d(self):
     """Grad definition for `UpsampleNearest3D` operation."""
     output_size = self.output_size
     scales = self.scales
+
     def bprop(x, out, dout):
         x_shape = P.Shape()(x)
         grad_op = UpsampleNearest3DGrad(x_shape, output_size, scales)
@@ -216,6 +246,7 @@ def get_bprop_upsample_trilinear_3d(self):
     output_size = self.output_size
     scales = self.scales
     align_corners = self.align_corners
+
     def bprop(x, out, dout):
         input_size = P.Shape()(x)
         grad_op = UpsampleTrilinear3DGrad(input_size, output_size, scales, align_corners)
@@ -292,6 +323,7 @@ def get_bprop_nth_element(self):
     equal = P.Equal()
     reduce_sum = P.ReduceSum()
     divide = P.Div()
+
     def bprop(input_x, n, out, dout):
         indicators = cast(equal(expand_dims(out, -1), input_x), input_x.dtype)
         dout = expand_dims(dout, -1)
@@ -310,6 +342,19 @@ def get_bprop_adaptiveavgpool3d(self):
         get_x_shape = P.TensorShape()
         x_shape = get_x_shape(x).astype(mstype.int32)
         dx = grad(dout, x_shape)
+        return (dx,)
+
+    return bprop
+
+
+@bprop_getters.register(AdaptiveAvgPool2DV1)
+def get_bprop_adaptive_avg_pool_2d_v1(self):
+    """Grad definition for `AdaptiveAvgPool2DV1` operation."""
+
+    shape = P.Shape()
+    def bprop(x, out, dout):
+        adaptive_avgpool_grad = AdaptiveAvgPool2DGradV1(orig_input_shape=shape(x))
+        dx = adaptive_avgpool_grad(dout)
         return (dx,)
 
     return bprop
@@ -372,6 +417,18 @@ def get_bprop_p_s_r_o_i_pooling(self):
     return bprop
 
 
+@bprop_getters.register(AdaptiveMaxPool3D)
+def get_bprop_adaptive_max_pool_3d(self):
+    """Grad definition for `AdaptiveMaxPool3D` operation."""
+    grad = G.AdaptiveMaxPool3DGrad()
+
+    def bprop(x, output_size, out, dout):
+        dx = grad(dout[0], x, out[1])
+        return (dx, P.ZerosLike()(output_size))
+
+    return bprop
+
+
 @bprop_getters.register(AvgPoolV1)
 def get_bprop_avg_pool_v1_grad(self):
     """Grad definition for `AvgPoolV1` operation."""
@@ -406,6 +463,27 @@ def get_bprop_max_pool_v1_grad(self):
     return bprop
 
 
+@bprop_getters.register(SparseSoftmaxCrossEntropyWithLogitsV2)
+def get_bprop_sparse_softmax_cross_entropy_with_logits_v2(self):
+    """Grad definition for `SparseSoftmaxCrossEntropyWithLogitsV2` operation."""
+    mul = P.Mul()
+    squeeze = P.Squeeze(axis=1)
+    softmax_op = P.Softmax()
+    expand_dims = P.ExpandDims()
+
+    def bprop(logits, labels, out, dout):
+        grad_loss = dout[0]
+        softmax_grad = out[1]
+        grad_loss = expand_dims(grad_loss, -1)
+        grad = mul(grad_loss, softmax_grad)
+        if dout[1] is not None:
+            softmax = softmax_op(logits)
+            grad += ((dout[1] - squeeze(matmul(expand_dims(dout[1], 1), expand_dims(softmax, 2)))) * softmax)
+        return grad, zeros_like(labels)
+
+    return bprop
+
+
 @bprop_getters.register(GridSampler2D)
 def get_bprop_grid_sampler_2d(self):
     """Grad definition for `GridSampler2D` operation."""
@@ -426,6 +504,18 @@ def get_bprop_resize_bilinear(self):
     def bprop(input_x, size, out, dout):
         dx = resize_grad(dout, input_x)
         return (dx, zeros_like(size))
+
+    return bprop
+
+
+@bprop_getters.register(GLU)
+def get_bprop_glu(self):
+    """Grad definition for `Glu` operation."""
+    input_grad = G.GluGrad(self.axis)
+
+    def bprop(x, out, dout):
+        dx = input_grad(dout, x)
+        return (dx,)
 
     return bprop
 

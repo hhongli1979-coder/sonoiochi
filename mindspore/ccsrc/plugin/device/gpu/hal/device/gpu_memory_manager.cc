@@ -18,7 +18,6 @@
 #include "plugin/device/gpu/hal/device/gpu_memory_allocator.h"
 #include "utils/ms_context.h"
 #include "include/common/utils/convert_utils.h"
-#include "ps/ps_cache/ps_cache_manager.h"
 #include "plugin/device/gpu/hal/device/gpu_device_manager.h"
 #include "plugin/device/gpu/hal/device/gpu_common.h"
 namespace mindspore {
@@ -34,6 +33,13 @@ void GPUMemoryManager::FreeMemFromMemPool(void *device_ptr) {
 
 std::vector<void *> GPUMemoryManager::MallocContinuousMemFromMemPool(const std::vector<size_t> &size_list) {
   return GPUMemoryAllocator::GetInstance().AllocContinuousTensorMem(size_list);
+}
+
+size_t GPUMemoryManager::GetAvailableMemSize() {
+  auto available_mem_size = GPUMemoryAllocator::GetInstance().free_mem_size() +
+                            GPUMemoryAllocator::GetInstance().TotalMemStatistics() -
+                            GPUMemoryAllocator::GetInstance().TotalUsedMemStatistics();
+  return available_mem_size;
 }
 
 bool GPUMemoryManager::MallocContinuousMemFromMemPool(const DeviceAddressPtrList &addr_list, size_t total_size,
@@ -73,9 +79,6 @@ bool GPUMemoryManager::MallocContinuousMemFromMemPool(const DeviceAddressPtrList
 void GPUMemoryManager::Initialize() {
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
-  if (ps::ps_cache_instance.initialized_ps_cache()) {
-    return;
-  }
   auto device_addr = MallocMemFromMemPool(1, false);
   if (!device_addr) {
     MS_LOG(EXCEPTION) << "Dynamic memory pool init error.";

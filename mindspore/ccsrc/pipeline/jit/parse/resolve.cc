@@ -24,6 +24,7 @@
 
 #include "ir/param_info.h"
 #include "ir/value.h"
+#include "ir/map_tensor.h"
 #include "pipeline/jit/parse/data_converter.h"
 #include "pipeline/jit/parse/parse.h"
 #include "include/common/utils/python_adapter.h"
@@ -107,8 +108,7 @@ abstract::AbstractBasePtr ClassType::ToAbstract() {
 
   // The fallback feature is enabled in default.
   // Not support change the flag during the process is alive.
-  static const auto support_fallback = common::GetEnv("MS_DEV_ENABLE_FALLBACK");
-  static const auto use_fallback = (support_fallback != "0");
+  static const auto use_fallback = (common::GetEnv("MS_DEV_ENABLE_FALLBACK") != "0");
   if (use_fallback && !IsSupportedCreateInstanceType(obj())) {
     return abs_scalar;
   }
@@ -127,6 +127,23 @@ std::string GetPyObjId(const py::object &obj) {
     MS_LOG(EXCEPTION) << "Get pyobj failed";
   }
   return out.cast<std::string>();
+}
+using tensor::MapTensorPtr;
+// Get parameter value from a python parameter object.
+// If it is a map parameter, return the map tensor value in it,
+// otherwise, return parameter itself as a meta tensor value.
+ValuePtr GetParameterValue(const py::object &param_obj) {
+  constexpr char attr_map_tensor[] = "_map_tensor";
+  constexpr char attr_param_info[] = "param_info";
+  if (py::hasattr(param_obj, attr_map_tensor)) {
+    auto map_tensor = py::cast<MapTensorPtr>(python_adapter::GetPyObjAttr(param_obj, attr_map_tensor));
+    MS_EXCEPTION_IF_NULL(map_tensor);
+    auto param_info = py::cast<ParamInfoPtr>(python_adapter::GetPyObjAttr(param_obj, attr_param_info));
+    MS_EXCEPTION_IF_NULL(param_info);
+    map_tensor->set_param_info(param_info);
+    return map_tensor;
+  }
+  return py::cast<tensor::MetaTensorPtr>(param_obj);
 }
 
 // If any mixed precision flag add a cast node after the parameter node.
@@ -180,14 +197,13 @@ AnfNodePtr ResolveParameterObj(const FuncGraphPtr &func_graph, const py::object 
     }
   }
   if (para_node == nullptr) {
-    auto value = py::cast<tensor::MetaTensorPtr>(obj);
+    auto value = GetParameterValue(obj);
     para_node = top_func_graph->AddFvParameter(param_name, value);
     (void)param_obj_ids.emplace_back(obj_id);
     MS_LOG(DEBUG) << "Created a new weight parameter for " << func_graph->ToString()
                   << ", param: " << para_node->DebugString() << ", top_func_graph: " << top_func_graph->ToString();
   }
   func_graph->add_parameter_obj_node(para_node);
-
   return para_node;
 }
 
@@ -215,27 +231,49 @@ void ConvertLoadedGraph(const FuncGraphPtr &func_graph, const ValuePtr &value) {
   }
   auto top_graph = Parser::GetTopFuncGraph();
   std::vector<AnfNodePtr> input_params;
+  auto resolved_graph_count = resolved_graph->fv_param_count();
+  std::vector<ParameterPtr> drop_node_list;
   for (auto const &param : resolved_graph->parameters()) {
     auto param_ptr = dyn_cast<Parameter>(param);
     MS_EXCEPTION_IF_NULL(param_ptr);
     if (param_ptr->has_default()) {
       param_ptr->set_func_graph(top_graph);
       func_graph->add_parameter_obj_node(param_ptr);
-
       // Update top_graph
       top_graph->add_parameter(param_ptr);
       size_t fv_param_count = top_graph->fv_param_count();
-      top_graph->set_fv_param_count(fv_param_count + 1);
+      top_graph->set_fv_param_count(++fv_param_count);
+      (void)drop_node_list.emplace_back(param_ptr);
+      resolved_graph->set_fv_param_count(--resolved_graph_count);
     } else {
       input_params.push_back(param_ptr);
     }
+  }
+  for (const auto &param_ptr : drop_node_list) {
+    resolved_graph->DropNode(param_ptr);
   }
   resolved_graph->set_parameters(input_params);
   BroadenCNodeAbstract(resolved_graph);
 }
 
+bool HasConstArgAttr(const py::object &obj) {
+  constexpr char const_arg_attr[] = "const_arg";
+  return py::hasattr(obj, const_arg_attr) && py::cast<bool>(py::getattr(obj, const_arg_attr));
+}
+
+bool HasMutableAttr(const py::object &obj) {
+  constexpr char mutable_attr[] = "__ms_mutable__";
+  return py::hasattr(obj, mutable_attr) && py::cast<bool>(py::getattr(obj, mutable_attr));
+}
+
+bool HasVariableLenAttr(const py::object &obj) {
+  constexpr char variable_len_attr[] = "__ms_dynamic_len__";
+  return py::hasattr(obj, variable_len_attr) && py::cast<bool>(py::getattr(obj, variable_len_attr));
+}
+
 AnfNodePtr ConvertObjectToNode(const AnfNodePtr &origin_node, const py::object &obj, const FuncGraphPtr &func_graph) {
   // When the cell is set recomputed, it should not use old scope from cache.
+  MS_EXCEPTION_IF_NULL(origin_node);
   auto scope = origin_node->scope();
   bool has_recompute_scope = (scope == nullptr) ? false : scope->name().find(kAttrRecompute) == 0;
   ValuePtr convert_result = nullptr;
@@ -245,6 +283,27 @@ AnfNodePtr ConvertObjectToNode(const AnfNodePtr &origin_node, const py::object &
     MS_LOG(ERROR) << "Convert data failed";
     return nullptr;
   }
+  // For the bprop which is loaded from mindir file, the sub function should be resolved after loading.
+  if (common::GetEnv("MS_DEV_EXPORT_BPROP_MINDIR") == "1" && IsPrimitiveCNode(origin_node, prim::kPrimResolve)) {
+    auto name_space = GetValueNode<NameSpacePtr>(origin_node->cast<CNodePtr>()->input(1));
+    MS_EXCEPTION_IF_NULL(name_space);
+    auto obj_type = data_converter::GetObjType(obj);
+    if (obj_type == RESOLVE_TYPE_FUNCTION && convert_result->isa<FuncGraph>() &&
+        name_space->module() != RESOLVE_NAMESPACE_NAME_COMMON_OPS) {
+      return origin_node;
+    }
+  }
+
+  bool interpret_without_internal =
+    (IsPrimitiveCNode(origin_node, prim::kPrimPyInterpret) && !origin_node->interpret_internal_type()) ||
+    origin_node->interpret();
+  if (!interpret_without_internal && convert_result->isa<InterpretedObject>()) {
+    auto type_str = python_adapter::CallPyFn(parse::PYTHON_MOD_PARSE_MODULE, parse::PYTHON_PARSE_GET_TYPE, obj);
+    MS_EXCEPTION(TypeError) << "Do not support to convert " << py::str(type_str) << " object into graph node."
+                            << ".\nFor more details, please refer to "
+                            << "https://mindspore.cn/docs/zh-CN/master/search.html?q=Do+not+support+to+convert+object"
+                            << "+into+graph+node&check_keywords=yes&area=default\n";
+  }
   MS_EXCEPTION_IF_NULL(convert_result);
   if (convert_result->isa<FuncGraph>() && has_recompute_scope) {
     UpdateDebugInfo(convert_result->cast<FuncGraphPtr>(), origin_node->scope(), origin_node->debug_info());
@@ -253,6 +312,14 @@ AnfNodePtr ConvertObjectToNode(const AnfNodePtr &origin_node, const py::object &
   AnfNodePtr output = NewValueNode(convert_result);
   if (convert_result->isa<tensor::Tensor>()) {
     output = GetMixedPrecisionCastHelp(func_graph, output);
+    if (HasConstArgAttr(obj)) {
+      MS_LOG(WARNING) << "The tensor " << convert_result->ToString()
+                      << " which is not used for network input argument should not be set const.";
+    }
+  }
+  if (HasMutableAttr(obj)) {
+    auto dynamic_len = HasVariableLenAttr(obj);
+    output = func_graph->NewCNodeInOrder({NewValueNode(prim::kPrimMutable), output, NewValueNode(dynamic_len)});
   }
   return output;
 }
@@ -332,7 +399,7 @@ bool TransformVectorFuncValueNode(const FuncGraphManagerPtr &manager, const Func
     return false;
   }
   std::vector<AnfNodePtr> nodes;
-  nodes.emplace_back(NewValueNode(prim::kPrimMakeTuple));
+  (void)nodes.emplace_back(NewValueNode(prim::kPrimMakeTuple));
   bool is_all_func = true;
   for (auto &elem : value_vec) {
     MS_EXCEPTION_IF_NULL(elem);
@@ -387,6 +454,7 @@ AnfNodePtr ResolveObjectAndAddToManager(const FuncGraphManagerPtr &manager, cons
 }  // namespace
 
 std::pair<NameSpacePtr, SymbolPtr> GetNamespaceAndSymbol(const AnfNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(node);
   if (IsPrimitiveCNode(node, prim::kPrimResolve)) {
     auto resolve_cnode = node->cast<CNodePtr>();
     constexpr size_t namespace_index = 1;
@@ -455,7 +523,9 @@ AnfNodePtr ResolveCellWithAttr(const FuncGraphManagerPtr &manager, const py::obj
   py::module mod = python_adapter::GetPyModule(PYTHON_MOD_PARSE_MODULE);
   py::object namespace_obj = python_adapter::CallPyModFn(mod, PYTHON_MOD_GET_MEMBER_NAMESPACE_SYMBOL, obj);
   auto new_namespace = std::make_shared<NameSpace>(RESOLVE_NAMESPACE_NAME_CLASS_MEMBER, namespace_obj);
-  const std::string &attr_as_string = GetValuePtr<StringImm>(attr)->value();
+  auto attr_string = GetValuePtr<StringImm>(attr);
+  MS_EXCEPTION_IF_NULL(attr_string);
+  const std::string &attr_as_string = attr_string->value();
   auto new_symbol = std::make_shared<Symbol>(attr_as_string);
   MS_LOG(DEBUG) << "name_space: " << new_namespace->ToString() << ", symbol: " << new_symbol->ToString();
 
@@ -507,6 +577,7 @@ AnfNodePtr ResolveSequenceWithAttr(const FuncGraphManagerPtr &manager, const py:
 
   constexpr auto prim_index = 0;
   constexpr auto index_index = 2;
+  MS_EXCEPTION_IF_NULL(get_attr_node);
   auto fg = get_attr_node->func_graph();
   MS_EXCEPTION_IF_NULL(fg);
   auto make_tuple_node = fg->NewCNodeInOrder(inputs);
@@ -517,6 +588,8 @@ AnfNodePtr ResolveSymbolWithAttr(const FuncGraphManagerPtr &manager, const AnfNo
                                  const AnfNodePtr &attr_node, const AnfNodePtr &get_attr_node) {
   // {prim::kPrimGetAttr, {prim::kPrimResolve, namespace, symbol}, attr}
   auto [name_space, symbol] = GetNamespaceAndSymbol(object_node);
+  MS_EXCEPTION_IF_NULL(name_space);
+  MS_EXCEPTION_IF_NULL(symbol);
   auto module_name = name_space->module();
   constexpr std::string_view parse_super_name = "namespace";
   if (module_name.find(RESOLVE_NAMESPACE_NAME_CLASS_MEMBER) != std::string::npos &&
@@ -643,9 +716,6 @@ AnfNodePtr ResolveMsClassWithAttr(const FuncGraphManagerPtr &manager, const py::
     return nullptr;
   }
   py::object attr_obj = py::getattr(cls_obj, common::SafeCStr(attr));
-  if (py::isinstance<py::none>(attr_obj)) {
-    return nullptr;
-  }
   AnfNodePtr res_node = ResolveObjectAndAddToManager(manager, attr_obj, get_attr_node);
   TraceManager::ClearParseOrResolveDebugInfo();
   return res_node;

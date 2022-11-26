@@ -94,12 +94,15 @@ static inline bool isTraversable(const AnfNodePtr &node) {
   auto value_node = dyn_cast_ptr<ValueNode>(node);
   MS_EXCEPTION_IF_NULL(value_node);
   const auto &value = value_node->value();
-  return (value != nullptr) && (value->isa<FuncGraph>() || value->isa<RefKey>());
+  return (value != nullptr) && (value->isa<FuncGraph>() || value->isa<RefKey>() || value->isa<MindIRClassType>() ||
+                                value->isa<MindIRMetaFuncGraph>() || value->isa<parse::ClassType>() ||
+                                value->isa<prim::DoSignaturePrimitive>());
 }
 
 static AnfNodePtr DoTransform(const OptimizerPtr &optimizer, const AnfNodePtr &node,
                               const SubstitutionPtr &substitution) {
   auto manager = optimizer->manager();
+  MS_EXCEPTION_IF_NULL(manager);
   bool is_match = substitution->predicate_(node);
   if (is_match) {
     TraceGuard trace_guard(std::make_shared<TraceOpt>(node->debug_info()));
@@ -164,6 +167,7 @@ static void UpdateTransformingListWithUserNodes(const OptimizerPtr &optimizer, c
     return;
   }
   auto manager = optimizer->manager();
+  MS_EXCEPTION_IF_NULL(manager);
   auto &node_users = manager->node_users();
   auto users_iterator = node_users.find(node);
   if (users_iterator == node_users.end()) {
@@ -226,9 +230,10 @@ bool SubstitutionList::ApplySubstitutionToIR(const OptimizerPtr &optimizer, cons
   double start = GetTime();
 #endif
   FuncGraphManagerPtr manager = optimizer->manager();
+  MS_EXCEPTION_IF_NULL(manager);
   auto seen = NewSeenGeneration();
   std::deque<AnfNodePtr> todo;
-  todo.emplace_back(func_graph->output());
+  (void)todo.emplace_back(func_graph->output());
   bool changes = false;
 
   auto &all_nodes = manager->all_nodes();
@@ -300,9 +305,13 @@ bool SubstitutionList::ApplySubstitutionsToIR(const OptimizerPtr &optimizer, con
       if (enable_dump_pass_ir && MsContext::GetInstance()->get_param<bool>(MS_CTX_SAVE_GRAPHS_FLAG)) {
         auto fg_name = optimizer->name() + "_r" + std::to_string(optimizer->CurPass_.counter) + "_" +
                        optimizer->CurPass_.name + "_" + substitution->name_;
-        DumpIR(fg_name + ".ir", func_graph);
-        if (MsContext::GetInstance()->get_param<int>(MS_CTX_EXECUTION_MODE) != kPynativeMode) {
-          ExportIR(fg_name + ".dat", func_graph);
+        static const auto switch_order = (common::GetEnv("MS_DEV_SAVE_GRAPHS_SORT_MODE") == "1");
+        if (switch_order) {
+          ExportIR(fg_name + ".ir", func_graph);
+        } else {
+          DumpIR(fg_name + ".ir", func_graph);
+        }
+        if (MsContext::GetInstance()->get_param<bool>(MS_CTX_SAVE_GRAPH_DOT)) {
           draw::Draw(fg_name + ".dot", func_graph);
         }
       }
@@ -330,6 +339,7 @@ bool SubstitutionList::operator()(const FuncGraphPtr &func_graph, const Optimize
   MS_EXCEPTION_IF_NULL(optimizer);
   MS_EXCEPTION_IF_NULL(func_graph);
   FuncGraphManagerPtr manager = optimizer->manager();
+  MS_EXCEPTION_IF_NULL(manager);
   manager->AddFuncGraph(func_graph);
   bool changes = false;
   static const auto traverse_mode =

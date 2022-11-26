@@ -19,7 +19,7 @@ import mindspore.context as context
 import mindspore.nn as nn
 from mindspore import Tensor
 from mindspore.ops.operations.sparse_ops import SparseToDenseV2
-from mindspore.common.api import ms_function
+from mindspore.common.api import jit
 import mindspore.common.dtype as mstype
 
 
@@ -28,12 +28,12 @@ class SparseToDenseNet(nn.Cell):
         super(SparseToDenseNet, self).__init__()
         self.sparsetodense = SparseToDenseV2()
 
-    @ms_function
+    @jit
     def construct(self, indices, output_shape, values, default_value):
         return self.sparsetodense(indices, output_shape, values, default_value)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_sparsetodense_2d_int32():
@@ -55,7 +55,7 @@ def test_sparsetodense_2d_int32():
         assert (output.asnumpy() == sparse_expect).all()
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_sparsetodense_2d_double():

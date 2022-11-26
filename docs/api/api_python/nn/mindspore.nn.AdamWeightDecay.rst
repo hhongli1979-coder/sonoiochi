@@ -25,8 +25,6 @@ mindspore.nn.AdamWeightDecay
              \boldsymbol{g}_{t} \\
             &\hspace{5mm}\boldsymbol{v}_{t} \leftarrow \beta_{2} \boldsymbol{v}_{t-1}+\left(1-\beta_{2}\right)
              \boldsymbol{g}_{t}^{2} \\
-            &\hspace{5mm}\hat{\boldsymbol{m}}_{t} \leftarrow \boldsymbol{m}_{t} /\left(1-\beta_{1}^{t}\right) \\
-            &\hspace{5mm}\hat{\boldsymbol{v}}_{t} \leftarrow \boldsymbol{v}_{t} /\left(1-\beta_{2}^{t}\right) \\
             &\hspace{5mm}\boldsymbol{w}_{t} \leftarrow \boldsymbol{w}_{t-1}-\left(\gamma \hat{\boldsymbol{m}}_{t}
              /\left(\sqrt{\hat{\boldsymbol{v}}_{t}}+\epsilon\right)+\lambda \boldsymbol{w}_{t-1}\right) \\
             &\textbf{until}\text { stopping criterion is met } \\[-1.ex]
@@ -54,7 +52,7 @@ mindspore.nn.AdamWeightDecay
 
           .. include:: mindspore.nn.optim_group_order.rst
 
-        - **learning_rate** (Union[float, Tensor, Iterable, LearningRateSchedule]) - 默认值：1e-3。
+        - **learning_rate** (Union[float, int, Tensor, Iterable, LearningRateSchedule]) - 默认值：1e-3。
 
           .. include:: mindspore.nn.optim_arg_dynamic_lr.rst
 
@@ -79,5 +77,3 @@ mindspore.nn.AdamWeightDecay
         - **ValueError** - `eps` 小于等于0。
         - **ValueError** - `beta1` 、 `beta2` 不在（0.0,1.0）范围内。
         - **ValueError** - `weight_decay` 小于0。
-
-    .. include:: mindspore.nn.optim_target_unique_for_sparse.rst

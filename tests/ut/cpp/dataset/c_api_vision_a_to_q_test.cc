@@ -13,6 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+#include <opencv2/opencv.hpp>
+
 #include "common/common.h"
 #include "minddata/dataset/include/dataset/datasets.h"
 #include "minddata/dataset/include/dataset/transforms.h"
@@ -2559,7 +2561,7 @@ TEST_F(MindDataTestPipeline, TestPosterizeParamCheck) {
 }
 
 /// Feature：AdjustHue op
-/// Description: Test function of operator when hue_factor is 0.2
+/// Description: Test function of operation when hue_factor is 0.2
 /// Expectation: Create an ImageFolder dataset then do auto AjustHue on it
 TEST_F(MindDataTestPipeline, TestAdjustHue) {
   MS_LOG(INFO) << "Doing MindDataTestPipeline-TestAdjustHue.";
@@ -2659,4 +2661,255 @@ TEST_F(MindDataTestPipeline, TestAdjustContrastParamCheck) {
   std::shared_ptr<Iterator> iter1 = ds1->CreateIterator();
   // Expect failure: invalid value of AdjustContrast
   EXPECT_EQ(iter1, nullptr);
+}
+
+/// Feature: Perspective
+/// Description: Test Perspective pipeline
+/// Expectation: The returned result is as expected
+TEST_F(MindDataTestPipeline, TestPerspective){
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestPerspective.";
+
+  // Create an ImageFolder Dataset
+  std::string folder_path = datasets_root_path_ + "/testPK/data/";
+  std::shared_ptr<Dataset> ds = ImageFolder(folder_path, true, std::make_shared<RandomSampler>(false, 10));
+  EXPECT_NE(ds, nullptr);
+
+  // Create a Repeat operation on ds
+  int32_t repeat_num = 2;
+  ds = ds->Repeat(repeat_num);
+  EXPECT_NE(ds, nullptr);
+
+  // Create objects for the tensor ops
+  std::vector<std::vector<int32_t>> src = {{0, 200}, {400, 200}, {400, 0}, {0, 0}};
+  std::vector<std::vector<int32_t>> dst = {{0, 180}, {400, 180}, {400, 0}, {0, 0}};
+
+  auto perspective_op = vision::Perspective(src, dst, InterpolationMode::kLinear);
+
+  // Create a Map operation on ds
+  ds = ds->Map({perspective_op});
+  EXPECT_NE(ds, nullptr);
+
+  // Create a Batch operation on ds
+  int32_t batch_size = 1;
+  ds = ds->Batch(batch_size);
+  EXPECT_NE(ds, nullptr);
+
+  // Create an iterator over the result of the above dataset
+  // This will trigger the creation of the Execution Tree and launch it.
+  std::shared_ptr<Iterator> iter = ds->CreateIterator();
+  EXPECT_NE(iter, nullptr);
+
+  // Iterate the dataset and get each row
+  std::unordered_map<std::string, mindspore::MSTensor> row;
+  ASSERT_OK(iter->GetNextRow(&row));
+
+  uint64_t i = 0;
+  while (row.size() != 0) {
+    i++;
+    auto image = row["image"];
+    MS_LOG(INFO) << "Tensor image shape: " << image.Shape();
+    ASSERT_OK(iter->GetNextRow(&row));
+  }
+  EXPECT_EQ(i, 20);
+
+  iter->Stop();
+}
+
+/// Feature: Perspective
+/// Description: test Perspective with invalid input
+/// Expectation: the returned result is as expected
+TEST_F(MindDataTestPipeline, TestPerspectiveParamCheck) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestPosterizeParamCheck.";
+  std::string MindDataPath = "data/dataset";
+  std::string folder_path = MindDataPath + "/testImageNetData/train/";
+  std::shared_ptr<Dataset> ds = ImageFolder(folder_path, true, std::make_shared<RandomSampler>(false, 2));
+  EXPECT_NE(ds, nullptr);
+
+  // Case 1: invalid start point lists
+  // Create objects for the tensor ops
+  std::vector<std::vector<int32_t>> src = {{0, 200}, {400, 200}, {400, 0}, {0}};
+  std::vector<std::vector<int32_t>> dst = {{0, 200}, {400, 200}, {400, 0}, {0, 0}};
+
+  auto perspective = vision::Perspective(src, dst, InterpolationMode::kLinear);
+  ds = ds->Map({perspective});
+  EXPECT_NE(ds, nullptr);
+  // Create an iterator over the result of the above dataset
+  std::shared_ptr<Iterator> iter = ds->CreateIterator();
+  // Expect failure: invalid value of Perspective
+  EXPECT_EQ(iter, nullptr);
+
+  // Case 2: invalid end point lists
+  // Create objects for the tensor ops
+  std::vector<std::vector<int32_t>> src1 = {{0, 200}, {400, 200}, {400, 0}, {0, 0}};
+  std::vector<std::vector<int32_t>> dst1 = {{0, 200}, {400, 180}, {400}, {0, 0}};
+  auto perspective1 = vision::Perspective(src1, dst1, InterpolationMode::kLinear);
+  ds = ds->Map({perspective1});
+  EXPECT_NE(ds, nullptr);
+  // Create an iterator over the result of the above dataset
+  std::shared_ptr<Iterator> iter1 = ds->CreateIterator();
+  // Expect failure: invalid value of Perspective
+  EXPECT_EQ(iter1, nullptr);
+}
+
+/// Feature: EncodeJpeg
+/// Description: Test EncodeJpeg by encoding the image as JPEG data according to the quality
+/// Expectation: Output is equal to the expected output
+TEST_F(MindDataTestPipeline, TestEncodeJpegNormal) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TesEncodeJpegNormal.";
+  mindspore::MSTensor output;
+  std::string folder_path = "./data/dataset/";
+  std::string filename;
+  const UINT8 *data;
+
+  filename = folder_path + "apple.jpg";
+  cv::Mat image_bgr = cv::imread(filename, cv::ImreadModes::IMREAD_UNCHANGED);
+  cv::Mat image;
+  cv::cvtColor(image_bgr, image, cv::COLOR_BGRA2RGB);
+
+  TensorShape img_tensor_shape = TensorShape({image.size[0], image.size[1], image.channels()});
+  DataType pixel_type = DataType(DataType::DE_UINT8);
+
+  std::shared_ptr<Tensor> input;
+  Tensor::CreateFromMemory(img_tensor_shape, pixel_type, image.data, &input);
+  auto input_ms_tensor = mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(input));
+
+  ASSERT_OK(mindspore::dataset::vision::EncodeJpeg(input_ms_tensor, &output));
+  data = (const UINT8 *) (output.Data().get());
+  EXPECT_EQ(data[0], 255);
+  EXPECT_EQ(data[1], 216);
+  EXPECT_EQ(data[2], 255);
+
+  int quality;
+  for (quality = 20; quality <= 100 ; quality+= 40) {
+    ASSERT_OK(mindspore::dataset::vision::EncodeJpeg(input_ms_tensor, &output, quality));
+    data = (const UINT8 *) (output.Data().get());
+    EXPECT_EQ(data[1], 216);
+  }
+}
+
+/// Feature: EncodeJpeg
+/// Description: Test EncodeJpeg with invalid parameter
+/// Expectation: Error is caught when the parameter is invalid
+TEST_F(MindDataTestPipeline, TestEncodeJpegException) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TesEncodeJpegException.";
+  mindspore::MSTensor output;
+  std::string folder_path = "./data/dataset/";
+  std::string filename;
+
+  filename = folder_path + "apple.jpg";
+  cv::Mat image = cv::imread(filename, cv::ImreadModes::IMREAD_UNCHANGED);
+
+  TensorShape img_tensor_shape = TensorShape({image.size[0], image.size[1], image.channels()});
+  DataType pixel_type = DataType(DataType::DE_UINT8);
+
+  std::shared_ptr<Tensor> input;
+  Tensor::CreateFromMemory(img_tensor_shape, pixel_type, image.data, &input);
+  auto input_ms_tensor = mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(input));
+
+  // Test with an invalid integer for the quality
+  ASSERT_ERROR(mindspore::dataset::vision::EncodeJpeg(input_ms_tensor, &output, 0));
+  ASSERT_ERROR(mindspore::dataset::vision::EncodeJpeg(input_ms_tensor, &output, 101));
+
+  // Test with an invalid image containing float32 elements
+  std::shared_ptr<Tensor> float32_de_tensor;
+  Tensor::CreateEmpty(TensorShape({5, 4, 3 }), DataType(DataType::DE_FLOAT32), &float32_de_tensor);
+  input_ms_tensor = mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(float32_de_tensor));
+  ASSERT_ERROR(mindspore::dataset::vision::EncodeJpeg(input_ms_tensor, &output));
+
+  // Test with an invalid image with only one dimension
+  input->Reshape(TensorShape({image.size[0] * image.size[1] * image.channels()}));
+  input_ms_tensor = mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(input));
+  ASSERT_ERROR(mindspore::dataset::vision::EncodeJpeg(input_ms_tensor, &output));
+
+  // Test with an invalid image with four dimensions
+  input->Reshape(TensorShape({image.size[0] / 2, image.size[1], image.channels(), 2}));
+  input_ms_tensor = mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(input));
+  ASSERT_ERROR(mindspore::dataset::vision::EncodeJpeg(input_ms_tensor, &output));
+
+  // Test with an invalid image with two channels
+  input->Reshape(TensorShape({image.size[0] * image.channels() / 2, image.size[1], 2}));
+  input_ms_tensor = mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(input));
+  ASSERT_ERROR(mindspore::dataset::vision::EncodeJpeg(input_ms_tensor, &output));
+}
+
+/// Feature: EncodePng
+/// Description: Test EncodePng by encoding the image as PNG data according to the compression_level
+/// Expectation: Output is equal to the expected output
+TEST_F(MindDataTestPipeline, TestEncodePngNormal) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TesEncodePngNormal.";
+  mindspore::MSTensor output;
+  std::string folder_path = "./data/dataset/";
+  std::string filename;
+  const UINT8 *data;
+
+  filename = folder_path + "apple.jpg";
+  cv::Mat image_bgr = cv::imread(filename, cv::ImreadModes::IMREAD_UNCHANGED);
+  cv::Mat image;
+  cv::cvtColor(image_bgr, image, cv::COLOR_BGRA2RGB);
+
+  TensorShape tensor_shape = TensorShape({image.size[0], image.size[1], image.channels()});
+  DataType pixel_type = DataType(DataType::DE_UINT8);
+
+  std::shared_ptr<Tensor> input;
+  Tensor::CreateFromMemory(tensor_shape, pixel_type, image.data, &input);
+  auto input_ms_tensor = mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(input));
+
+  ASSERT_OK(mindspore::dataset::vision::EncodePng(input_ms_tensor, &output));
+  data = (const UINT8 *) (output.Data().get());
+  EXPECT_EQ(data[0], 137);
+  EXPECT_EQ(data[1], 80);
+  EXPECT_EQ(data[2], 78);
+  EXPECT_EQ(data[3], 71);
+
+  int compression_level;
+  for (compression_level = 0; compression_level <= 9 ; compression_level++) {
+    ASSERT_OK(mindspore::dataset::vision::EncodePng(input_ms_tensor, &output, compression_level));
+    data = (const UINT8 *) (output.Data().get());
+    EXPECT_EQ(data[1], 80);
+  }
+}
+
+/// Feature: EncodePng
+/// Description: Test EncodePng with invalid parameter
+/// Expectation: Error is caught when the parameter is invalid
+TEST_F(MindDataTestPipeline, TestEncodePngException) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TesEncodePngException.";
+  mindspore::MSTensor output;
+  std::string folder_path = "./data/dataset/";
+  std::string filename;
+
+  filename = folder_path + "apple.jpg";
+  cv::Mat image = cv::imread(filename, cv::ImreadModes::IMREAD_UNCHANGED);
+
+  TensorShape tensor_shape = TensorShape({image.size[0], image.size[1], image.channels()});
+  DataType pixel_type = DataType(DataType::DE_UINT8);
+
+  std::shared_ptr<Tensor> input;
+  Tensor::CreateFromMemory(tensor_shape, pixel_type, image.data, &input);
+  auto input_ms_tensor = mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(input));
+
+  // Test with an invalid compression_level integer
+  ASSERT_ERROR(mindspore::dataset::vision::EncodePng(input_ms_tensor, &output, -1));
+  ASSERT_ERROR(mindspore::dataset::vision::EncodePng(input_ms_tensor, &output, 10));
+
+  // Test with an invalid image with the type of float
+  std::shared_ptr<Tensor> float32_de_tensor;
+  Tensor::CreateEmpty(TensorShape({5, 4, 3 }), DataType(DataType::DE_FLOAT32), &float32_de_tensor);
+  input_ms_tensor = mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(float32_de_tensor));
+  ASSERT_ERROR(mindspore::dataset::vision::EncodePng(input_ms_tensor, &output));
+
+  // Test with an invalid image with only one dimension
+  input->Reshape(TensorShape({image.size[0] * image.size[1] * image.channels()}));
+  input_ms_tensor = mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(input));
+  ASSERT_ERROR(mindspore::dataset::vision::EncodePng(input_ms_tensor, &output));
+
+  // Test with an invalid image with four dimensions
+  input->Reshape(TensorShape({image.size[0] / 2, image.size[1], image.channels(), 2}));
+  input_ms_tensor = mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(input));
+  ASSERT_ERROR(mindspore::dataset::vision::EncodePng(input_ms_tensor, &output));
+
+  // Test with an invalid image with two channels
+  input->Reshape(TensorShape({image.size[0] * image.channels() / 2, image.size[1], 2}));
+  input_ms_tensor = mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(input));
+  ASSERT_ERROR(mindspore::dataset::vision::EncodePng(input_ms_tensor, &output));
 }

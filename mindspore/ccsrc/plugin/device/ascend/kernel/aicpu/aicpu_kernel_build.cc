@@ -161,6 +161,24 @@ void ParseAttrValue(const std::string &type, const std::string &attr_name, const
       input_shape_attr_list->add_f(shape);
     }
     (*node_attr)[attr_name] = input_shape_attr;
+  } else if (type == "listStr") {
+    std::vector<std::string> attr_value;
+    auto value_type = value->type();
+    MS_EXCEPTION_IF_NULL(value_type);
+    auto value_type_str = value_type->ToString();
+    if (value_type_str == "string") {
+      auto data = GetValue<std::string>(value);
+      attr_value.push_back(data);
+    } else {
+      attr_value = GetValue<std::vector<std::string>>(value);
+    }
+    mindspore::AttrValue input_shape_attr;
+    mindspore::AttrValue_ArrayValue *input_shape_attr_list = input_shape_attr.mutable_array();
+    MS_EXCEPTION_IF_NULL(input_shape_attr_list);
+    for (const auto shape : attr_value) {
+      input_shape_attr_list->add_s(shape);
+    }
+    (*node_attr)[attr_name] = input_shape_attr;
   } else {
     MS_LOG(EXCEPTION) << "type: " << type << "not support";
   }
@@ -177,7 +195,7 @@ void SetNodeAttr(const std::shared_ptr<AnfNode> &anf_node, mindspore::NodeDef *p
     return;
   }
 
-  auto op_info_ptr = mindspore::kernel::OpLib::FindOp(op_name, OpImplyType::kAICPU);
+  auto op_info_ptr = mindspore::kernel::OpLib::FindOp(op_name, OpImplyType::kImplyAICPU);
   MS_EXCEPTION_IF_NULL(op_info_ptr);
   auto attrs_ptr = op_info_ptr->attrs_ptr();
   auto primitive = common::AnfAlgo::GetCNodePrimitive(anf_node);
@@ -344,7 +362,7 @@ uint64_t SetExtInfoInputShapeType(char *ext_info_buf, uint64_t ext_info_offset,
   // deal2:input ShapeAndType
   auto *info = reinterpret_cast<ExtInfo *>(ext_info_buf + ext_info_offset);
   info->infoType = static_cast<int32_t>(FWK_ADPT_EXT_INPUT_SHAPE);
-  info->infoLen = SizeToInt(input_num * sizeof(ShapeAndType));
+  info->infoLen = SizeToUint(input_num * sizeof(ShapeAndType));
   ext_info_offset += kExtInfoHeadSize;
 
   auto *inputs = reinterpret_cast<ShapeAndType *>(ext_info_buf + ext_info_offset);
@@ -384,7 +402,7 @@ uint64_t SetExtInfoOutputShapeType(char *ext_info_buf, uint64_t ext_info_offset,
   // deal3:output ShapeAndType
   auto *info = reinterpret_cast<ExtInfo *>(ext_info_buf + ext_info_offset);
   info->infoType = static_cast<int32_t>(FWK_ADPT_EXT_OUTPUT_SHAPE);
-  info->infoLen = SizeToInt(output_num * sizeof(ShapeAndType));
+  info->infoLen = SizeToUint(output_num * sizeof(ShapeAndType));
   ext_info_offset += kExtInfoHeadSize;
 
   auto *outputs = reinterpret_cast<ShapeAndType *>(ext_info_buf + ext_info_offset);

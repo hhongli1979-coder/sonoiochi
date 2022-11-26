@@ -29,7 +29,7 @@
 #include "utils/hashing.h"
 #include "utils/log_adapter.h"
 #include "base/base.h"
-#include "utils/shape_utils.h"
+#include "mindapi/base/shape_vector.h"
 
 namespace mindspore {
 namespace abstract {
@@ -113,7 +113,10 @@ GVAR_DEF(std::shared_ptr<NoShape>, kNoShape, std::make_shared<NoShape>());
 /// \brief Shape defines dimensions of tensor.
 class MS_CORE_API Shape final : public BaseShape {
  public:
-  static const ShapeValueDType SHP_ANY = -1;
+  static constexpr ShapeValueDType kShapeDimAny = -1;
+  static constexpr ShapeValueDType kShapeRankAny = -2;
+  static constexpr ShapeValueDType kShapeError = -3;
+  static constexpr size_t kDynamicRankLen = 1;
 
   /// \brief Constructor of Shape.
   Shape() : shape_() {}
@@ -187,7 +190,7 @@ class MS_CORE_API Shape final : public BaseShape {
   /// \return Maximum shape dimensions.
   const ShapeVector &max_shape() const { return max_shape_; }
 
-  bool IsDynamic() const override { return mindspore::IsDynamic(shape_); }
+  bool IsDynamic() const override;
 
   bool IsDimZero() const override { return shape_.empty(); };
 
@@ -196,12 +199,37 @@ class MS_CORE_API Shape final : public BaseShape {
   }
 
  private:
-  ShapeVector shape_;      // use SHP_ANY to implement the any shape in python
+  ShapeVector shape_;      // use kShapeDimAny to implement the any shape in python
   ShapeVector min_shape_;  // record minimum length for each dynamic dimension
   ShapeVector max_shape_;  // record maximum length for each dynamic dimension
 };
 using ShapePtr = std::shared_ptr<Shape>;
 using ShapePtrList = std::vector<ShapePtr>;
+
+/// \brief DynamicSequenceShape defines shape of dynamic sequence.
+class MS_CORE_API DynamicSequenceShape : public BaseShape {
+ public:
+  /// \brief Constructor of DynamicSequenceShape.
+  DynamicSequenceShape() {}
+
+  /// \brief Destructor of DynamicSequenceShape.
+  ~DynamicSequenceShape() override = default;
+  MS_DECLARE_PARENT(DynamicSequenceShape, BaseShape);
+
+  /// \brief Get the description string about the DynamicSequenceShape object.
+  ///
+  /// \return The description string about the DynamicSequenceShape object.
+  std::string ToString() const override { return type_name(); }
+
+  bool IsDynamic() const override { return true; }
+
+  bool IsDimZero() const override { return false; };
+
+  bool IsDimUnknown() const override { return true; }
+
+  BaseShapePtr Clone() const override { return std::make_shared<DynamicSequenceShape>(); }
+};
+GVAR_DEF(std::shared_ptr<DynamicSequenceShape>, kDynamicSequenceShape, std::make_shared<DynamicSequenceShape>());
 
 /// \brief SequequeShape defines base class of multiple-shape classes.
 class MS_CORE_API SequenceShape : public BaseShape {

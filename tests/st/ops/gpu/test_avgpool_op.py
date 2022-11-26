@@ -1,4 +1,4 @@
-# Copyright 2019 Huawei Technologies Co., Ltd
+# Copyright 2019-2022 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -23,6 +23,7 @@ import mindspore.nn as nn
 import mindspore.ops.operations as P
 from mindspore.ops import composite as C
 from mindspore.ops.functional import vmap
+from mindspore.ops import functional as F
 
 context.set_context(mode=context.GRAPH_MODE, device_target="GPU")
 
@@ -50,7 +51,7 @@ class AvgPoolGrad(nn.Cell):
         return self.grad(self.forward)(x, sens)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_avgpool2d_valid():
@@ -84,7 +85,7 @@ def test_avgpool2d_valid():
     assert np.allclose(actual_grad[0].asnumpy(), expect_grad)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_avgpool2d_same():
@@ -118,7 +119,7 @@ def test_avgpool2d_same():
     assert np.allclose(actual_grad[0].asnumpy(), expect_grad)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_avgpool3d_1():
@@ -163,7 +164,7 @@ def test_avgpool3d_1():
     assert np.allclose(actual_grad[0].asnumpy(), expect_grad)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_avgpool3d_2():
@@ -208,7 +209,7 @@ def test_avgpool3d_2():
     assert np.allclose(actual_grad[0].asnumpy(), expect_grad)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_avgpool3d_3():
@@ -250,7 +251,7 @@ def test_avgpool3d_3():
     assert np.allclose(actual_grad[0].asnumpy(), expect_grad)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_avgpool3d_4():
@@ -307,7 +308,7 @@ def test_avgpool3d_4():
     assert np.allclose(actual_grad[0].asnumpy(), expect_grad)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_avgpool_vmap():
@@ -324,7 +325,7 @@ def test_avgpool_vmap():
     assert out.shape == (6, 3, 1, 1, 3, 3)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_avgpool_grad_vmap():
@@ -357,7 +358,7 @@ class DynamicShapeAvgPool3DGrad(nn.Cell):
         return self.net(x_shape, sens)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_avgpool3d_grad_dynamic_shape():
@@ -400,3 +401,84 @@ def test_avgpool3d_grad_dynamic_shape():
                                [14.875, 30., 30.5, 15.375],
                                [7.6875, 15.5, 15.75, 7.9375]]]]]).astype(np.float32)
     assert np.allclose(actual_grad[0].asnumpy(), expect_grad)
+
+
+def avg_pool1d_forward_functional(nptype):
+    """
+    Feature: test avg_pool1d forward for given input dtype.
+    Description: test inputs for given input dtype.
+    Expectation: the result match with expected result.
+    """
+    input_x = Tensor(np.ones((2, 3, 6)).astype(nptype))
+    output = F.avg_pool1d(input_x, kernel_size=6, stride=1)
+    expected = np.ones((2, 3, 1)).astype(nptype)
+    np.testing.assert_array_almost_equal(output.asnumpy(), expected)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.env_onecard
+def test_avg_pool1d_forward_float32_functional():
+    """
+    Feature: test avg_pool1d forward.
+    Description: test float32 inputs.
+    Expectation: the result match with expected result.
+    """
+    context.set_context(mode=context.GRAPH_MODE, device_target="GPU")
+    avg_pool1d_forward_functional(np.float32)
+    context.set_context(mode=context.PYNATIVE_MODE, device_target="GPU")
+    avg_pool1d_forward_functional(np.float32)
+
+
+def avg_pool2d_forward_functional(nptype):
+    """
+    Feature: test avg_pool2d forward for given input dtype.
+    Description: test inputs for given input dtype.
+    Expectation: the result match with expected result.
+    """
+    input_x = Tensor(np.ones((2, 3, 4, 6)).astype(nptype))
+    output = F.avg_pool2d(input_x, kernel_size=3, stride=1)
+    expected = np.ones((2, 3, 2, 4)).astype(nptype)
+    np.testing.assert_array_almost_equal(output.asnumpy(), expected)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.env_onecard
+def test_avg_pool2d_forward_float32_functional():
+    """
+    Feature: test avg_pool2d forward.
+    Description: test float32 inputs.
+    Expectation: the result match with expected result.
+    """
+    context.set_context(mode=context.GRAPH_MODE, device_target="GPU")
+    avg_pool2d_forward_functional(np.float32)
+    context.set_context(mode=context.PYNATIVE_MODE, device_target="GPU")
+    avg_pool2d_forward_functional(np.float32)
+
+
+def avg_pool3d_forward_functional(nptype):
+    """
+    Feature: test avg_pool3d forward for given input dtype.
+    Description: test inputs for given input dtype.
+    Expectation: the result match with expected result.
+    """
+    input_x = Tensor(np.ones((2, 3, 6, 3, 6)).astype(nptype))
+    output = F.avg_pool3d(input_x, kernel_size=3, stride=1)
+    expected = np.ones((2, 3, 4, 1, 4)).astype(nptype)
+    np.testing.assert_array_almost_equal(output.asnumpy(), expected)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.env_onecard
+def test_avg_pool3d_forward_float32_functional():
+    """
+    Feature: test avg_pool3d forward.
+    Description: test float32 inputs.
+    Expectation: the result match with expected result.
+    """
+    context.set_context(mode=context.GRAPH_MODE, device_target="GPU")
+    avg_pool3d_forward_functional(np.float32)
+    context.set_context(mode=context.PYNATIVE_MODE, device_target="GPU")
+    avg_pool3d_forward_functional(np.float32)

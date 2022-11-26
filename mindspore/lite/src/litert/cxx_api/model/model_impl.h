@@ -46,11 +46,11 @@ namespace mindspore {
 
 typedef std::shared_ptr<lite::LiteSession>(CreateTrainSessionProto)(std::shared_ptr<Graph::GraphData> graph_data,
                                                                     std::shared_ptr<TrainCfg> cfg,
-                                                                    lite::InnerContext *context);
+                                                                    const std::shared_ptr<lite::InnerContext> &context);
 CreateTrainSessionProto *CreateTrainSessionCallbackHolder(CreateTrainSessionProto *proto = nullptr);
 
 using ExpressionLoader = std::function<Status(const char *, Graph *)>;
-ExpressionLoader CreateExpressionLoader(ExpressionLoader loader = nullptr);
+ExpressionLoader CreateExpressionLoader(const ExpressionLoader &loader = nullptr);
 
 namespace session {
 class Metrics;
@@ -74,7 +74,15 @@ class ModelImpl {
 
   Status Predict(const MSKernelCallBack &before, const MSKernelCallBack &after);
 
-  lite::LiteSession *CreateLiteSession(lite::InnerContext *context);
+#if defined(ENABLE_PRE_INFERENCE) && defined(__linux__) && !defined(Debug)
+  // note that: BuildAndRun interface is used for pre-build and pre-inferenence in child process.
+  Status BuildAndRun(const void *model_data, size_t data_size, ModelType model_type,
+                     const std::shared_ptr<Context> &model_context);
+  Status BuildAndRun(const std::string &model_path, ModelType model_type,
+                     const std::shared_ptr<Context> &model_context);
+  Status BuildAndRun();
+#endif
+  lite::LiteSession *CreateLiteSession(const std::shared_ptr<lite::InnerContext> &context);
 
   Status LoadConfig(const std::string &config_path);
   Status UpdateConfig(const std::string &section, const std::pair<std::string, std::string> &config);
@@ -128,6 +136,8 @@ class ModelImpl {
   void SetContext(const std::shared_ptr<Context> &context) { context_ = context; }
   void SetConfig(const std::shared_ptr<TrainCfg> cfg) { cfg_ = cfg; }
   Status RunGraph(const MSKernelCallBack &before, const MSKernelCallBack &after);
+  bool IsEnableModelSharing(const std::string &model_path);
+  bool IsEnableModelSharing(const std::pair<const void *, size_t> &model_buff);
   std::map<std::string, TypeId> execution_plan_;
   std::map<std::string, std::map<std::string, std::string>> config_info_;
 };

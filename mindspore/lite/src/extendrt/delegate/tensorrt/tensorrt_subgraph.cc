@@ -24,32 +24,32 @@
 #include <numeric>
 #include <functional>
 #include <fstream>
+#include <limits>
+#include <unordered_map>
 #include "src/extendrt/delegate/delegate_utils.h"
+#include "src/common/utils.h"
 
 #include "ops/transpose.h"
 #include "ops/reshape.h"
 #include "ops/strided_slice.h"
 #include "ops/expand_dims.h"
 #include "ops/fusion/topk_fusion.h"
+#include "ops/broadcast_to.h"
 
 namespace mindspore::lite {
 TensorRTSubGraph::TensorRTSubGraph(std::vector<TensorRTOp *> ops, const std::vector<TensorInfo> &inputs,
                                    const std::vector<TensorInfo> &outputs, const mindspore::Context *ctx,
                                    std::shared_ptr<GPUDeviceInfo> device_info, TensorRTRuntime *runtime,
                                    bool support_resize, bool support_hw_resize,
-                                   const std::vector<nvinfer1::Dims> &min_dims,
-                                   const std::vector<nvinfer1::Dims> &opt_dims,
-                                   const std::vector<nvinfer1::Dims> &max_dims)
+                                   const ProfileConfigs &trt_profile_config)
     : inputs_(inputs),
       outputs_(outputs),
       all_ops_(std::move(ops)),
       device_info_(device_info),
       runtime_(runtime),
-      min_dims_(min_dims),
-      opt_dims_(opt_dims),
-      max_dims_(max_dims) {
+      trt_profile_config_(trt_profile_config) {
   trt_specific_weight_handled_inner_ = {
-    ops::kNameTranspose, ops::kNameReshape, ops::kNameStridedSlice, ops::kNameExpandDims, ops::kNameTopKFusion,
+    ops::kNameTranspose, ops::kNameReshape, ops::kNameExpandDims, ops::kNameTopKFusion, ops::kNameBroadcastTo,
   };
   if (!support_resize) {
     input_batchsize_index_ = -1;
@@ -85,34 +85,77 @@ TensorRTSubGraph::~TensorRTSubGraph() {
   }
 }
 
-int TensorRTSubGraph::Init(cudaStream_t stream) {
+bool TensorRTSubGraph::IsValidProfileDims() const {
+  if (trt_profile_config_.profiles.empty()) {
+    MS_LOG(INFO) << "Number of profiles is 0.";
+    return false;
+  }
+  for (auto &profile : trt_profile_config_.profiles) {
+    if (profile.inputs.size() != trt_profile_config_.input_infos.size()) {
+      MS_LOG(WARNING) << "Profile input size " << profile.inputs.size() << " != input shape size "
+                      << trt_profile_config_.input_infos.size();
+      return false;
+    }
+    for (size_t i = 0; i < profile.inputs.size(); i++) {
+      const auto &profile_input = profile.inputs[i];
+      const auto &input_info = trt_profile_config_.input_infos[i];
+      if (profile_input.min_dims.size() != input_info.input_shape.size()) {
+        MS_LOG(WARNING) << "Profile input " << input_info.name << " min dims number " << profile_input.min_dims.size()
+                        << " != input shape dim number " << input_info.input_shape.size();
+        return false;
+      }
+      if (profile_input.max_dims.size() != input_info.input_shape.size()) {
+        MS_LOG(WARNING) << "Profile input " << input_info.name << " max dims number " << profile_input.max_dims.size()
+                        << " != input shape dim number " << input_info.input_shape.size();
+        return false;
+      }
+      if (profile_input.opt_dims.size() != input_info.input_shape.size()) {
+        MS_LOG(WARNING) << "Profile input " << input_info.name << " opt dims number " << profile_input.opt_dims.size()
+                        << " != input shape dim number " << input_info.input_shape.size();
+        return false;
+      }
+    }
+  }
+  return true;
+}
+
+int TensorRTSubGraph::Init(cudaStream_t stream, cublasHandle_t cublas_handle, cublasLtHandle_t cublaslt_handle) {
   auto ret = GetGraphInOutOps(inputs_, outputs_, &in_ops_, &out_ops_, all_ops_);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Get TensorRT subgraph input and output ops failed.";
     return RET_ERROR;
   }
-  profile_ = runtime_->GetBuilder()->createOptimizationProfile();
-  if (profile_ == nullptr) {
-    MS_LOG(ERROR) << "createOptimizationProfile failed.";
-    return RET_ERROR;
-  }
   ctx_ = new (std::nothrow) TensorRTContext();
   if (ctx_ == nullptr) {
     MS_LOG(ERROR) << "New TensorRTContext failed.";
-    return RET_OK;
+    return RET_ERROR;
   }
   ctx_->SetRuntime(runtime_);
   if (!ctx_->Init()) {
     MS_LOG(ERROR) << "New TensorRTContext failed.";
-    return RET_OK;
+    return RET_ERROR;
   }
-  if (SetDeviceConfig(stream) != RET_OK) {
+  if (SetDeviceConfig(stream, cublas_handle, cublaslt_handle) != RET_OK) {
     MS_LOG(WARNING) << "set tensorrt config failed.";
   }
   serializer_ = std::make_shared<TensorRTSerializer>(serialize_file_path_);
   if (serializer_ == nullptr) {
     MS_LOG(ERROR) << "create Serializer failed.";
     return RET_ERROR;
+  }
+  using_input_ranges_ = IsValidProfileDims();
+  if (using_input_ranges_) {
+    for (size_t i = 0; i != trt_profile_config_.profiles.size(); ++i) {
+      profiles_.push_back(runtime_->GetBuilder()->createOptimizationProfile());
+    }
+  } else {
+    profiles_.push_back(runtime_->GetBuilder()->createOptimizationProfile());
+  }
+  for (size_t i = 0; i != profiles_.size(); ++i) {
+    if (profiles_[i] == nullptr) {
+      MS_LOG(ERROR) << "create optimization profile failed.";
+      return RET_ERROR;
+    }
   }
   engine_ = serializer_->GetSerializedEngine();
   if (engine_ != nullptr) {
@@ -129,9 +172,11 @@ int TensorRTSubGraph::Init(cudaStream_t stream) {
 
 int TensorRTSubGraph::BuildEngine() {
   // print all network ops
-  if (this->config_->addOptimizationProfile(profile_) == -1) {
-    MS_LOG(ERROR) << "addOptimizationProfile failed.";
-    return RET_ERROR;
+  for (auto &profile : profiles_) {
+    if (this->config_->addOptimizationProfile(profile) == -1) {
+      MS_LOG(ERROR) << "addOptimizationProfile failed.";
+      return RET_ERROR;
+    }
   }
   MS_LOG(INFO) << "build engine for tensorrt network: " << ctx_->network()->getName();
   for (int i = 0; i < ctx_->network()->getNbLayers(); i++) {
@@ -150,7 +195,8 @@ int TensorRTSubGraph::BuildEngine() {
   return RET_OK;
 }
 
-int TensorRTSubGraph::SetDeviceConfig(cudaStream_t stream) {
+int TensorRTSubGraph::SetDeviceConfig(cudaStream_t stream, cublasHandle_t cublas_handle,
+                                      cublasLtHandle_t cublaslt_handle) {
   if (config_ == nullptr) {
     this->config_ = runtime_->GetBuilder()->createBuilderConfig();
     if (this->config_ == nullptr) {
@@ -175,13 +221,15 @@ int TensorRTSubGraph::SetDeviceConfig(cudaStream_t stream) {
   } else {
     MS_LOG(INFO) << "inputs no quant params or platform not support int8.";
   }
-  runtime_->SetCudaStream(stream);
+  runtime_->SetCudaStream(stream, cublas_handle, cublaslt_handle);
   config_->setProfileStream(stream);
   stream_ = stream;
+
   MS_LOG(INFO) << GetRankID() << " tensorrt subgraph stream: " << stream_;
 
   // config setMaxWorkspaceSize to 2047 MB for max limit
-  config_->setMaxWorkspaceSize(2047 * (1 << 20));
+  constexpr size_t kWorkspaceSize = 2047 * (1 << 20);
+  config_->setMaxWorkspaceSize(kWorkspaceSize);
   return RET_OK;
 }
 
@@ -194,7 +242,10 @@ bool TensorRTSubGraph::IsInt8Mode() {
   return false;
 }
 
-nvinfer1::ITensor *TensorRTSubGraph::SetTensorRTNetworkInput(const TensorInfo &in_tensor, size_t index) {
+nvinfer1::ITensor *TensorRTSubGraph::SetTensorRTNetworkInput(const TensorInfo &in_tensor, int index) {
+  if (index < 0) {
+    return nullptr;
+  }
   for (int i = 0; i < ctx_->network()->getNbInputs(); i++) {
     if (in_tensor.Name().compare(ctx_->network()->getInput(i)->getName()) == 0) {
       MS_LOG(INFO) << "input tensor is already added in network: " << in_tensor.Name();
@@ -208,118 +259,97 @@ nvinfer1::ITensor *TensorRTSubGraph::SetTensorRTNetworkInput(const TensorInfo &i
     return nullptr;
   }
   nvinfer1::Dims input_dims;
-  if (min_dims_.size() != 0 && min_dims_.size() == opt_dims_.size() && min_dims_.size() == max_dims_.size()) {
+  if (using_input_ranges_) {
     input_dims = SetInputDimsProfile(in_tensor, index);
   } else {
-    input_dims = ParseInputDimsProfile(in_tensor);
+    input_dims = ParseInputDimsProfile(in_tensor, index);
   }
   MS_LOG(INFO) << "add network input: " << in_tensor.Name();
   return ctx_->network()->addInput(in_tensor.Name().c_str(), cuda_dtype, input_dims);
 }
 
-nvinfer1::Dims TensorRTSubGraph::SetInputDimsProfile(const TensorInfo &in_tensor, size_t index) {
-  nvinfer1::Dims input_dims;
-  input_dims.nbDims = min_dims_[index].nbDims;
-  for (int i = 0; i != input_dims.nbDims; ++i) {
-    input_dims.d[i] = (max_dims_[index].d[i] != min_dims_[index].d[i]) ? -1 : min_dims_[index].d[i];
+nvinfer1::Dims TensorRTSubGraph::SetInputDimsProfile(const TensorInfo &in_tensor, int index) {
+  auto input_info = trt_profile_config_.input_infos[index];
+  auto input_dims = ConvertCudaDims(input_info.input_shape);
+  DebugDims("input dims", input_dims);
+  for (size_t i = 0; i < trt_profile_config_.profiles.size(); i++) {
+    auto &profile = trt_profile_config_.profiles[i];
+    auto min_dims = ConvertCudaDims(profile.inputs[index].min_dims);
+    if (!profiles_[i]->setDimensions(input_info.name.c_str(), nvinfer1::OptProfileSelector::kMIN, min_dims)) {
+      MS_LOG(ERROR) << "setDimensions of kMIN failed for " << input_info.name;
+      return input_dims;
+    }
+    auto opt_dims = ConvertCudaDims(profile.inputs[index].opt_dims);
+    if (!profiles_[i]->setDimensions(input_info.name.c_str(), nvinfer1::OptProfileSelector::kOPT, opt_dims)) {
+      MS_LOG(ERROR) << "setDimensions of kOPT failed for " << input_info.name;
+      return input_dims;
+    }
+
+    auto max_dims = ConvertCudaDims(profile.inputs[index].max_dims);
+    if (!profiles_[i]->setDimensions(input_info.name.c_str(), nvinfer1::OptProfileSelector::kMAX, max_dims)) {
+      MS_LOG(ERROR) << "setDimensions of kMAX failed for " << input_info.name;
+      return input_dims;
+    }
+    DebugDims("min dims", min_dims);
+    DebugDims("opt dims", opt_dims);
+    DebugDims("max dims", max_dims);
   }
-  if (profile_ == nullptr) {
-    MS_LOG(ERROR) << "profile is null.";
-    return input_dims;
-  }
-  if (!profile_->setDimensions(in_tensor.Name().c_str(), nvinfer1::OptProfileSelector::kMIN, min_dims_[index])) {
-    MS_LOG(ERROR) << "setDimensions of kMIN failed for " << in_tensor.Name();
-    return input_dims;
-  }
-  if (!profile_->setDimensions(in_tensor.Name().c_str(), nvinfer1::OptProfileSelector::kOPT, opt_dims_[index])) {
-    MS_LOG(ERROR) << "setDimensions of kOPT failed for " << in_tensor.Name();
-    return input_dims;
-  }
-  if (!profile_->setDimensions(in_tensor.Name().c_str(), nvinfer1::OptProfileSelector::kMAX, max_dims_[index])) {
-    MS_LOG(ERROR) << "setDimensions of kMAX failed for " << in_tensor.Name();
-    return input_dims;
-  }
-  DebugDims(min_dims_[index]);
-  DebugDims(opt_dims_[index]);
-  DebugDims(max_dims_[index]);
   return input_dims;
 }
 
-nvinfer1::Dims TensorRTSubGraph::ParseInputDimsProfile(const TensorInfo &in_tensor) {
+nvinfer1::Dims TensorRTSubGraph::ParseInputDimsProfile(const TensorInfo &in_tensor, int index) {
   nvinfer1::Dims input_dims = ConvertCudaDims(in_tensor.Shape());
-  if (profile_ == nullptr) {
-    MS_LOG(ERROR) << "profile is null.";
-    return input_dims;
-  }
-  if (runtime_->GetBatchSize() == 0) {
-    runtime_->SetBatchSize(input_dims.d[0]);
-    MS_LOG(INFO) << "batch size init as " << runtime_->GetBatchSize();
-    if (input_batchsize_index_ != -1) {
-      input_dims.d[0] = -1;  // dynamic batch size with wildcard N, default batchsize is first dims
-      input_batchsize_index_ = 0;
-    }
-  } else {
-    if (input_batchsize_index_ != -1) {
-      for (int n = 0; n < input_dims.nbDims; n++) {
-        if (input_dims.d[n] == runtime_->GetBatchSize()) {
-          runtime_->SetBatchSize(std::max(input_dims.d[0], runtime_->GetBatchSize()));
-          // first dims equals to batchsize
-          input_dims.d[n] = -1;
-          input_batchsize_index_ = n;
-          break;
-        }
-      }
-    }
-  }
-  // only support NHWC HW dim resize
-  if (input_hw_index_ != -1) {
-    MS_LOG(INFO) << "input tensor format is (NHWC:1, NCHW:0): " << in_tensor.format();
-    input_hw_index_ = in_tensor.format() == Format::NHWC ? 1 : 2;  // NCHW is 2
-    input_dims.d[input_hw_index_] = -1;
-    input_dims.d[input_hw_index_ + 1] = -1;
-  }
-  auto shape = in_tensor.Shape();
-  // We do not need to check the return of setDimension and addOptimizationProfile here as all dims are explicitly set
-  nvinfer1::Dims input_dims_min = ConvertCudaDims(shape);
-  if (input_batchsize_index_ != -1) {
-    input_dims_min.d[input_batchsize_index_] = 1;
-    if (input_hw_index_ != -1) {
-      input_dims_min.d[input_hw_index_] = 1;
-      input_dims_min.d[input_hw_index_ + 1] = 1;
-    }
-  }
-  if (!profile_->setDimensions(in_tensor.Name().c_str(), nvinfer1::OptProfileSelector::kMIN, input_dims_min)) {
+  nvinfer1::Dims input_dims_min = ConvertCudaDims(in_tensor.Shape());
+  if (!profiles_.front()->setDimensions(in_tensor.Name().c_str(), nvinfer1::OptProfileSelector::kMIN, input_dims_min)) {
     MS_LOG(ERROR) << "setDimensions of kMIN failed for " << in_tensor.Name();
     return input_dims;
   }
-  nvinfer1::Dims input_dims_opt = ConvertCudaDims(shape);
-  if (!profile_->setDimensions(in_tensor.Name().c_str(), nvinfer1::OptProfileSelector::kOPT, input_dims_opt)) {
+  nvinfer1::Dims input_dims_opt = ConvertCudaDims(in_tensor.Shape());
+  if (!profiles_.front()->setDimensions(in_tensor.Name().c_str(), nvinfer1::OptProfileSelector::kOPT, input_dims_opt)) {
     MS_LOG(ERROR) << "setDimensions of kOPT failed for " << in_tensor.Name();
     return input_dims;
   }
-  nvinfer1::Dims input_dims_max = ConvertCudaDims(shape);
+  nvinfer1::Dims input_dims_max = ConvertCudaDims(in_tensor.Shape());
   // input_dims_max should be the same with input network dims
-  if (!profile_->setDimensions(in_tensor.Name().c_str(), nvinfer1::OptProfileSelector::kMAX, input_dims_max)) {
+  if (!profiles_.front()->setDimensions(in_tensor.Name().c_str(), nvinfer1::OptProfileSelector::kMAX, input_dims_max)) {
     MS_LOG(ERROR) << "setDimensions of kMAX failed for " << in_tensor.Name();
     return input_dims;
   }
-  DebugDims(input_dims);
-  DebugDims(input_dims_min);
-  DebugDims(input_dims_opt);
-  DebugDims(input_dims_max);
+  if (trt_profile_config_.profiles.empty()) {
+    ProfileItem profile_item;
+    profile_item.inputs.resize(inputs_.size());
+    trt_profile_config_.profiles.push_back(profile_item);
+  }
+  auto &profile_item = trt_profile_config_.profiles.back();
+  profile_item.inputs[index].min_dims = ConvertMSShape(input_dims_min);
+  profile_item.inputs[index].opt_dims = ConvertMSShape(input_dims_opt);
+  profile_item.inputs[index].max_dims = ConvertMSShape(input_dims_max);
+
+  DebugDims("input min dims", input_dims_min);
+  DebugDims("input opt dims", input_dims_opt);
+  DebugDims("input max dims", input_dims_max);
   return input_dims;
 }
 
 int TensorRTSubGraph::ParseInputsProfile() {
   MS_LOG(INFO) << "using serialied engine.";
-  for (auto in_tensor : inputs()) {
-    auto dim = ParseInputDimsProfile(in_tensor);
+  for (size_t i = 0; i < inputs_.size(); i++) {
+    auto dim = ParseInputDimsProfile(inputs_[i], i);
     if (dim.nbDims <= 0) {
       MS_LOG(ERROR) << "input dims is invalid.";
       return RET_ERROR;
     }
   }
   return RET_OK;
+}
+
+int TensorRTSubGraph::GetInputIndexByName(const std::string &name) {
+  for (size_t i = 0; i != inputs().size(); ++i) {
+    if (inputs()[i].Name() == name) {
+      return i;
+    }
+  }
+  return -1;
 }
 
 int TensorRTSubGraph::BuildTensorRTGraph() {
@@ -335,7 +365,7 @@ int TensorRTSubGraph::BuildTensorRTGraph() {
       // Data From CPU
       auto in_tensor = cur_op->inputs()[i];
       if (IsSubGraphInputTensor(this->inputs(), in_tensor)) {
-        nvinfer1::ITensor *trt_tensor = SetTensorRTNetworkInput(in_tensor, i);
+        nvinfer1::ITensor *trt_tensor = SetTensorRTNetworkInput(in_tensor, GetInputIndexByName(in_tensor.Name()));
         if (trt_tensor == nullptr) {
           MS_LOG(ERROR) << "SetTensorRTNetworkInput failed for " << in_tensor.Name();
           return RET_ERROR;
@@ -401,6 +431,27 @@ int TensorRTSubGraph::BuildTensorRTGraph() {
 int TensorRTSubGraph::MarkOutputs() {
   // Mark NetWork Output Tensor.
   for (const auto &out_tensor : outputs_) {
+    if (out_tensor.IsConst()) {
+      MS_LOG(INFO) << "markOutput for: " << out_tensor.Name();
+      auto output_helper = ctx_->MsName2Tensor(out_tensor.Name());
+      if (output_helper.trt_tensor_ == nullptr) {
+        output_helper.trt_tensor_ = lite::ConvertConstantTensor(ctx_, out_tensor, out_tensor.Name());
+        output_helper.format_ = Format::NCHW;
+        MS_LOG(INFO) << "auto convert constant tensor for: " << out_tensor.Name();
+        ctx_->RegisterTensor(output_helper, out_tensor.Name());
+      }
+      nvinfer1::ITensor *out_trt_tensor = output_helper.trt_tensor_;
+      out_trt_tensor->setName(("__" + out_tensor.Name()).c_str());
+      out_trt_tensor = ctx_->network()->addIdentity(*out_trt_tensor)->getOutput(0);
+      out_trt_tensor->setName(out_tensor.Name().c_str());
+      ctx_->network()->markOutput(*out_trt_tensor);
+      for (int n = 0; n < out_trt_tensor->getDimensions().nbDims; n++) {
+        if (out_trt_tensor->getDimensions().d[n] == -1) {
+          output_batchsize_index_ = n;
+          break;
+        }
+      }
+    }
     for (auto out_op : this->out_ops_) {
       for (size_t index = 0; index < out_op->outputs().size(); index++) {
         if (out_op->outputs()[index] == out_tensor) {
@@ -408,7 +459,12 @@ int TensorRTSubGraph::MarkOutputs() {
           auto output_helper = out_op->output(ctx_, index);
           nvinfer1::ITensor *out_trt_tensor = output_helper.trt_tensor_;
           out_trt_tensor->setName(("__" + out_tensor.Name()).c_str());
-          out_trt_tensor = ctx_->network()->addIdentity(*out_trt_tensor)->getOutput(0);
+          auto out_layer = ctx_->network()->addIdentity(*out_trt_tensor);
+          if (out_tensor.DataType() == DataType::kNumberTypeFloat16) {
+            MS_LOG(WARNING) << "Cast output tensor " << out_tensor.Name() << " to fp16";
+            out_layer->setOutputType(0, nvinfer1::DataType::kHALF);
+          }
+          out_trt_tensor = out_layer->getOutput(0);
           out_trt_tensor->setName(out_tensor.Name().c_str());
           ctx_->network()->markOutput(*out_trt_tensor);
           for (int n = 0; n < out_trt_tensor->getDimensions().nbDims; n++) {
@@ -439,7 +495,7 @@ int TensorRTSubGraph::Prepare() {
     return RET_ERROR;
   }
   int binding_num = this->engine_->getNbBindings();
-  if (binding_num < 0) {
+  if (binding_num <= 0) {
     MS_LOG(ERROR) << "TensorRTSubGraph binding num < 0.";
     return RET_ERROR;
   }
@@ -449,28 +505,36 @@ int TensorRTSubGraph::Prepare() {
     return RET_ERROR;
   }
 
-  for (auto tensor : inputs_) {
-    auto device_ptr = runtime_->GetAllocator()->MallocDeviceMem(tensor, tensor.DataSize());
+  profile_index_ = MaxVolumnProfileIndex();
+  if (this->trt_context_->setOptimizationProfile(profile_index_)) {
+    MS_LOG(INFO) << "setOptimizationProfile: " << profile_index_;
+  }
+  const auto &profile = trt_profile_config_.profiles[profile_index_];
+  for (size_t i = 0; i != inputs_.size(); ++i) {
+    auto &tensor = inputs_[i];
+    auto max_profile_dims = profile.inputs[i].max_dims;
+    tensor.SetShape(max_profile_dims);
+    int volumn = std::accumulate(max_profile_dims.begin(), max_profile_dims.end(), 1, std::multiplies<int>());
+    auto type_size = lite::DataTypeSize(static_cast<enum TypeId>(tensor.DataType()));
+    auto device_ptr = runtime_->GetAllocator()->MallocDeviceMem(tensor, volumn * type_size);
     if (device_ptr == nullptr) {
       MS_LOG(ERROR) << "malloc for inputs tensor device memory failed.";
       return RET_ERROR;
     }
-    runtime_->SetBatchSize(tensor.Shape()[0]);
-    int index = this->engine_->getBindingIndex(tensor.Name().c_str());
-    MS_LOG(INFO) << "device index " << index << " for tensor : " << tensor.Name() << " attr: " << device_ptr;
+    auto tensor_name = tensor.Name();
+    trt_in_tensor_name_.push_back(tensor_name);
+    int index = GetProfileBindingIndex(tensor_name, profile_index_);
+    MS_LOG(INFO) << "device index " << index << " for tensor : " << tensor_name << " attr: " << device_ptr;
     tensor_bindings_[index] = device_ptr;
-    trt_in_tensor_name_.push_back(tensor.Name());
-    nvinfer1::Dims input_dims = ConvertCudaDims(tensor.Shape());
+    nvinfer1::Dims input_dims = ConvertCudaDims(profile.inputs[i].max_dims);
     for (int od = 0; od < input_dims.nbDims; od++) {
       MS_LOG(DEBUG) << "in tensor " << tensor.Name() << " dims at " << od << " is " << input_dims.d[od];
     }
-
     if (!this->trt_context_->setBindingDimensions(index, input_dims)) {
       MS_LOG(ERROR) << "invalid input dims of " << tensor.Name();
       return RET_ERROR;
     }
   }
-
   if (!this->trt_context_->allInputDimensionsSpecified()) {
     MS_LOG(ERROR) << "input dims need to be specified.";
     return RET_ERROR;
@@ -482,66 +546,105 @@ int TensorRTSubGraph::Prepare() {
       return RET_ERROR;
     }
   }
-  for (auto tensor : outputs_) {
-    int index = this->engine_->getBindingIndex(tensor.Name().c_str());
-    auto out_dims = trt_context_->getBindingDimensions(index);
+  for (auto &tensor : outputs_) {
+    int max_index = GetProfileBindingIndex(tensor.Name(), profile_index_);
+    auto out_dims = trt_context_->getBindingDimensions(max_index);
     int elem_num = std::accumulate(out_dims.d, out_dims.d + out_dims.nbDims, 1, std::multiplies<int>());
-    DebugDims(out_dims);
-    std::map<enum DataType, size_t> TypeByte = {
-      {DataType::kTypeUnknown, 0},       {DataType::kObjectTypeString, 0},  {DataType::kNumberTypeBool, 1},
-      {DataType::kNumberTypeInt8, 1},    {DataType::kNumberTypeInt16, 2},   {DataType::kNumberTypeInt32, 4},
-      {DataType::kNumberTypeInt64, 8},   {DataType::kNumberTypeUInt8, 1},   {DataType::kNumberTypeUInt16, 2},
-      {DataType::kNumberTypeUInt32, 4},  {DataType::kNumberTypeUInt64, 8},  {DataType::kNumberTypeFloat16, 2},
-      {DataType::kNumberTypeFloat32, 4}, {DataType::kNumberTypeFloat64, 8},
-    };
-    if (tensor.Data() == nullptr) {
-      MS_LOG(INFO) << "Set output shape by tensorrt binding output";
-      tensor.SetShape(lite::ConvertMSShape(out_dims));
-      tensor.MutableData();
+    DebugDims("out dims", out_dims);
+    MS_LOG(INFO) << "Set output shape by tensorrt binding output";
+    tensor.SetShape(lite::ConvertMSShape(out_dims));
+    auto type_size = lite::DataTypeSize(static_cast<enum TypeId>(tensor.DataType()));
+    if (tensor.DataType() == DataType::kNumberTypeBool) {
+      type_size = lite::DataTypeSize(static_cast<enum TypeId>(DataType::kNumberTypeInt32));
     }
-    auto device_ptr = runtime_->GetAllocator()->MallocDeviceMem(tensor, elem_num * TypeByte[tensor.DataType()]);
+    auto device_ptr = runtime_->GetAllocator()->MallocDeviceMem(tensor, elem_num * type_size);
     if (device_ptr == nullptr) {
       MS_LOG(ERROR) << "malloc for outputs tensor device memory failed.";
       return RET_ERROR;
     }
-    tensor_bindings_[index] = device_ptr;
+    for (size_t j = 0; j != profiles_.size(); ++j) {
+      int index = GetProfileBindingIndex(tensor.Name(), j);
+      tensor_bindings_[index] = device_ptr;
+    }
     trt_out_tensor_name_.push_back(tensor.Name());
   }
   return RET_OK;
 }
 
-int TensorRTSubGraph::ReSizeIfNeed(const std::vector<tensor::Tensor> &inputs) {
-  bool need_resize = false;
-  if (inputs_.size() != inputs.size()) {
-    MS_LOG(ERROR) << "Graph inputs size " << inputs_.size() << " != resize input size " << inputs.size();
-    return RET_ERROR;
-  }
-  for (size_t i = 0; i < inputs_.size(); i++) {
-    if (inputs_[i].Shape() != inputs[i].shape()) {
-      need_resize = true;
-      break;
+int TensorRTSubGraph::SelectProfile(const std::vector<ShapeVector> &new_shapes) const {
+  std::vector<int> profile_index;
+  for (size_t i = 0; i < profiles_.size(); ++i) {
+    const auto &profile = trt_profile_config_.profiles[i];
+    bool condition = true;
+    for (size_t j = 0; j < trt_in_tensor_name_.size(); ++j) {
+      auto new_shape = new_shapes[j];
+      auto profile_input = profile.inputs[j];
+      if (new_shape.size() != profile_input.max_dims.size()) {
+        condition = false;
+      } else {
+        for (size_t od = 0; od < new_shape.size(); od++) {
+          if (new_shape[od] < profile_input.min_dims[od] || new_shape[od] > profile_input.max_dims[od]) {
+            condition = false;
+            break;
+          }
+        }
+      }
+    }
+    if (condition) {
+      profile_index.push_back(i);
     }
   }
-  if (need_resize) {
-    return ReSize(inputs);
-  }
-  return RET_OK;
+  return profile_index.empty() ? -1 : profile_index.front();
 }
 
-int TensorRTSubGraph::ReSize(const std::vector<tensor::Tensor> &inputs) {
-  if (inputs_.size() != inputs.size()) {
-    MS_LOG(ERROR) << "Graph inputs size " << inputs_.size() << " != resize input size " << inputs.size();
+size_t TensorRTSubGraph::MaxVolumnProfileIndex() const {
+  int max_volumn = std::numeric_limits<int>::min();
+  size_t max_volumn_index = 0;
+  for (size_t i = 0; i < trt_profile_config_.profiles.size(); ++i) {
+    const auto &profile = trt_profile_config_.profiles[i];
+    // depend on the first input tensor
+    int64_t volumn = std::accumulate(profile.inputs[0].max_dims.begin(), profile.inputs[0].max_dims.end(), 1,
+                                     std::multiplies<int64_t>());
+    if (volumn > max_volumn) {
+      max_volumn_index = i;
+      max_volumn = volumn;
+    }
+  }
+  return max_volumn_index;
+}
+
+int TensorRTSubGraph::GetProfileBindingIndex(const std::string &name, size_t profile_index) {
+  std::string binding_name = name;
+  if (profile_index != 0) {
+    binding_name += " [profile " + std::to_string(profile_index) + "]";
+  }
+  return this->engine_->getBindingIndex(binding_name.c_str());
+}
+
+int TensorRTSubGraph::OnNewInputShapes(const std::vector<ShapeVector> &new_shapes) {
+  if (inputs_.size() != new_shapes.size()) {
+    MS_LOG(ERROR) << "Graph inputs size " << inputs_.size() << " != resize input size " << new_shapes.size();
     return RET_ERROR;
   }
-  if (input_batchsize_index_ == -1) {
-    MS_LOG(ERROR) << "current network don't support resize.";
+  auto select_profile_index = SelectProfile(new_shapes);
+  if (select_profile_index < 0) {
+    MS_LOG(ERROR) << "Not support input shape " << new_shapes;
     return RET_ERROR;
   }
+  profile_index_ = static_cast<size_t>(select_profile_index);
+  if (this->trt_context_->setOptimizationProfile(profile_index_)) {
+    MS_LOG(INFO) << "setOptimizationProfile: " << profile_index_;
+  }
+  int batch_size = -1;
   for (size_t i = 0; i < trt_in_tensor_name_.size(); i++) {
-    if (inputs_[i].Shape() == inputs[i].shape()) {
+    if (inputs_[i].Shape() == new_shapes[i]) {
       continue;
     }
-    inputs_[i].SetShape(inputs[i].shape());
+    if (input_batchsize_index_ == -1) {
+      MS_LOG(ERROR) << "current network don't support resize.";
+      return RET_ERROR;
+    }
+    inputs_[i].SetShape(new_shapes[i]);
     if (ctx_->network() != nullptr) {
       for (int j = 0; j < ctx_->network()->getNbInputs(); j++) {
         if (trt_in_tensor_name_[i].compare(ctx_->network()->getInput(j)->getName()) != 0) {
@@ -558,18 +661,15 @@ int TensorRTSubGraph::ReSize(const std::vector<tensor::Tensor> &inputs) {
 
     MS_LOG(INFO) << "resize at input_batch_index " << input_batchsize_index_ << ", update batch size to "
                  << inputs_[i].Shape()[input_batchsize_index_];
-    runtime_->SetBatchSize(inputs_[i].Shape()[input_batchsize_index_]);
-
-    // inputs_ is dupulated by mindrt, name is untustable.
-    auto device_ptr = runtime_->GetAllocator()->MallocDeviceMem(trt_in_tensor_name_[i], inputs_[i].DataSize(),
-                                                                ConvertDataType(inputs_[i].DataType()));
-    if (device_ptr == nullptr) {
-      MS_LOG(ERROR) << "realloc for input tensor device memory failed.";
+    int new_batch_size = inputs_[i].Shape()[input_batchsize_index_];
+    if (batch_size != -1 && batch_size != new_batch_size) {
+      MS_LOG(ERROR) << "Batch size " << batch_size << " of input 0 != batch size " << new_batch_size << " of input "
+                    << i;
       return RET_ERROR;
     }
-    int index = this->engine_->getBindingIndex(trt_in_tensor_name_[i].c_str());
-    MS_LOG(INFO) << "device index " << index << " for tensor : " << trt_in_tensor_name_[i] << " attr: " << device_ptr;
-    tensor_bindings_[index] = device_ptr;
+    batch_size = new_batch_size;
+
+    int index = GetProfileBindingIndex(trt_in_tensor_name_[i], profile_index_);
     // Set actual input size
     nvinfer1::Dims input_dims = ConvertCudaDims(inputs_[i].Shape());
     for (int od = 0; od < input_dims.nbDims; od++) {
@@ -577,13 +677,151 @@ int TensorRTSubGraph::ReSize(const std::vector<tensor::Tensor> &inputs) {
     }
 
     if (!this->trt_context_->setBindingDimensions(index, input_dims)) {
-      MS_LOG(ERROR) << "invalid input dims of " << inputs_[i].Name();
+      MS_LOG(ERROR) << "invalid input dims of " << inputs_[i].Name() << ", profile index: " << profile_index_
+                    << ", dst dims: " << CudaDimsAsString(input_dims);
       return RET_ERROR;
     }
   }
   if (!this->trt_context_->allInputDimensionsSpecified()) {
     MS_LOG(ERROR) << "input dims need to be specified.";
     return RET_ERROR;
+  }
+  if (batch_size != -1) {
+    for (size_t i = 0; i < trt_out_tensor_name_.size(); i++) {
+      auto index = GetProfileBindingIndex(trt_out_tensor_name_[i], profile_index_);
+      auto out_dims = trt_context_->getBindingDimensions(index);
+      DebugDims("out dims", out_dims);
+      auto new_shape = lite::ConvertMSShape(out_dims);
+      MS_LOG(INFO) << "Set output shape of " << trt_out_tensor_name_[i] << " to " << new_shape
+                   << "  by tensorrt binding output";
+      outputs_[i].SetShape(new_shape);
+    }
+  }
+  return RET_OK;
+}
+
+int TensorRTSubGraph::PreExecute(const std::vector<tensor::Tensor> &inputs,
+                                 const std::vector<tensor::Tensor> &outputs) {
+  if (inputs_.size() != inputs.size()) {
+    MS_LOG(ERROR) << "Graph inputs size " << inputs_.size() << " != execute inputs size " << inputs.size();
+    return RET_ERROR;
+  }
+  if (!outputs.empty() && outputs.size() != outputs_.size()) {
+    MS_LOG(ERROR) << "Graph outputs size " << outputs_.size() << " != execute outputs size " << outputs.size();
+    return RET_ERROR;
+  }
+  std::vector<ShapeVector> new_shapes;
+  std::transform(inputs.begin(), inputs.end(), std::back_inserter(new_shapes), [](auto &t) { return t.shape_c(); });
+  auto ret = OnNewInputShapes(new_shapes);
+  if (ret != RET_OK) {
+    return ret;
+  }
+  for (size_t i = 0; i < trt_in_tensor_name_.size(); i++) {
+    auto trt_tensor_name = trt_in_tensor_name_[i];
+    void *device_ptr = nullptr;
+    auto input_device_address = inputs[i].device_address();
+    if (input_device_address != nullptr && input_device_address->GetMutablePtr() != nullptr) {
+      device_ptr = input_device_address->GetMutablePtr();
+    } else {
+      device_ptr = runtime_->GetAllocator()->MallocDeviceMem(trt_tensor_name, inputs_[i].DataSize(),
+                                                             ConvertDataType(inputs_[i].DataType()));
+      if (device_ptr == nullptr) {
+        MS_LOG(ERROR) << "realloc for input tensor device memory failed.";
+        return RET_ERROR;
+      }
+      ret = runtime_->GetAllocator()->SyncMemHostToDevice(inputs[i], trt_tensor_name);
+      if (ret != RET_OK) {
+        MS_LOG(ERROR) << "sync mem from host to device failed for " << trt_tensor_name;
+        return RET_ERROR;
+      }
+      runtime_->GetAllocator()->MarkMemValid(trt_tensor_name, true);
+    }
+    int index = GetProfileBindingIndex(trt_tensor_name, profile_index_);
+    MS_LOG(INFO) << "device index " << index << " for tensor : " << trt_tensor_name << " attr: " << device_ptr;
+    tensor_bindings_[index] = device_ptr;
+  }
+  for (size_t i = 0; i < trt_out_tensor_name_.size(); i++) {
+    const auto &trt_out_tensor_name = trt_out_tensor_name_[i];
+    int index = GetProfileBindingIndex(trt_out_tensor_name, profile_index_);
+    void *device_ptr = nullptr;
+    if (outputs.size() > i) {
+      auto &output = outputs[i];
+      if (output.device_address() && output.device_address()->GetMutablePtr()) {
+        if (output.Size() < outputs_[i].DataSize()) {
+          MS_LOG(ERROR) << "Specified output device data size " << output.Size()
+                        << " cannot less than execute output data size " << outputs_[i].DataSize()
+                        << ", output shape: " << outputs_[i].Shape();
+          return RET_ERROR;
+        }
+        device_ptr = output.device_address()->GetMutablePtr();
+      }
+    }
+    if (!device_ptr) {
+      device_ptr = runtime_->GetAllocator()->MallocDeviceMem(trt_out_tensor_name, outputs_[i].DataSize(),
+                                                             ConvertDataType(outputs_[i].DataType()));
+      if (device_ptr == nullptr) {
+        MS_LOG(ERROR) << "realloc for outputs tensor device memory failed.";
+        return RET_ERROR;
+      }
+    }
+    tensor_bindings_[index] = device_ptr;
+  }
+  return RET_OK;
+}
+
+int TensorRTSubGraph::PostExecute(std::vector<tensor::Tensor> *outputs) {
+  if (!outputs->empty() && outputs->size() != outputs_.size()) {
+    MS_LOG(ERROR) << "Graph outputs size " << outputs_.size() << " != execute outputs size " << outputs->size();
+    return RET_ERROR;
+  }
+  auto has_outputs = !outputs->empty();
+  for (size_t i = 0; i < trt_out_tensor_name_.size(); i++) {
+    const auto &trt_out_tensor_name = trt_out_tensor_name_[i];
+    auto index = GetProfileBindingIndex(trt_out_tensor_name, profile_index_);
+    // actual output tensor dims
+    auto out_dims = this->trt_context_->getBindingDimensions(index);
+    std::vector<int64_t> new_shape = lite::ConvertMSShape(out_dims);
+    outputs_[i].SetShape(new_shape);
+    for (int od = 0; od < out_dims.nbDims; od++) {
+      MS_LOG(DEBUG) << "out tensor " << trt_out_tensor_name << " dims at " << od << " is " << new_shape[od];
+    }
+    runtime_->GetAllocator()->MarkMemValid(trt_out_tensor_name, true);
+    if (has_outputs) {
+      auto &tensor = outputs->at(i);
+      auto dst_device = tensor.device_address();
+      if (dst_device == nullptr || dst_device->GetMutablePtr() == nullptr) {
+        if (tensor.Size() < outputs_[i].DataSize()) {
+          MS_LOG(ERROR) << "Specified output host data size " << tensor.Size()
+                        << " cannot less than execute output data size " << outputs_[i].DataSize()
+                        << ", output shape: " << new_shape;
+          return RET_ERROR;
+        }
+        auto host_address = tensor.data_c();
+        if (host_address == nullptr) {
+          MS_LOG(ERROR) << "Specified output device or host address cannot be nullptr";
+          return RET_ERROR;
+        }
+        int sync_ret =
+          runtime_->GetAllocator()->SyncMemDeviceToHost(host_address, outputs_[i].DataSize(), trt_out_tensor_name);
+        if (sync_ret != RET_OK) {
+          MS_LOG(ERROR) << "sync mem from device to host failed for " << trt_out_tensor_name;
+          return sync_ret;
+        }
+      }
+    } else {
+      tensor::Tensor output_tensor(static_cast<enum TypeId>(outputs_[i].DataType()), new_shape);
+      int sync_ret = runtime_->GetAllocator()->SyncMemDeviceToHost(&output_tensor, trt_out_tensor_name);
+      if (sync_ret != RET_OK) {
+        MS_LOG(ERROR) << "sync mem from device to host failed for " << trt_out_tensor_name;
+        return sync_ret;
+      }
+      outputs->push_back(output_tensor);
+    }
+    runtime_->GetAllocator()->MarkMemValid(trt_out_tensor_name, false);
+  }
+  // make mem invalid, prepare for next execute
+  for (size_t i = 0; i < inputs_.size(); i++) {
+    runtime_->GetAllocator()->MarkMemValid(trt_in_tensor_name_[i], false);
   }
   return RET_OK;
 }
@@ -594,81 +832,27 @@ bool TensorRTSubGraph::ValidInputResizeDims(const nvinfer1::Dims &construct_dims
     MS_LOG(ERROR) << "invalid resize input.";
     return false;
   }
-  if (input_hw_index_ == -1) {
-    // only NHWC format support HW resize, otherwise only support batchsize resize
-    for (int d = 0; d < construct_dims.nbDims; d++) {
-      if (d != input_batchsize_index_ && construct_dims.d[d] != resize_input_shape[d]) {
-        MS_LOG(ERROR) << "only support dynamic batch size resize input.";
-        return false;
-      }
-    }
-  } else if ((input_hw_index_ == 1 && construct_dims.d[DIMENSION_3D] != resize_input_shape[DIMENSION_3D]) ||
-             (input_hw_index_ == DIMENSION_2D && construct_dims.d[1] != resize_input_shape[1])) {
-    // input may be nhwc || nchw
-    MS_LOG(ERROR) << "don't support dynamic channel resize input.";
-    return false;
-  }
   return true;
 }
 
 int TensorRTSubGraph::Execute(const std::vector<tensor::Tensor> &inputs, std::vector<tensor::Tensor> *outputs) {
-  int ret = ReSizeIfNeed(inputs);
+  int ret = lite::SetCudaDevice(device_info_);
   if (ret != RET_OK) {
     return ret;
   }
-  ret = lite::SetCudaDevice(device_info_);
+  ret = PreExecute(inputs, *outputs);
   if (ret != RET_OK) {
     return ret;
   }
-  for (size_t i = 0; i < inputs.size(); i++) {
-    if (runtime_->GetAllocator()->GetMemIsValid(trt_in_tensor_name_[i])) {
-      MS_LOG(INFO) << "no need memcpy to cuda for input tensor: " << trt_in_tensor_name_[i];
-      continue;
-    }
-    ret = runtime_->GetAllocator()->SyncMemHostToDevice(inputs[i], trt_in_tensor_name_[i]);
-    if (ret != RET_OK) {
-      MS_LOG(ERROR) << "sync mem from host to device failed for " << trt_in_tensor_name_[i];
-      return ret;
-    }
-    runtime_->GetAllocator()->MarkMemValid(trt_in_tensor_name_[i], true);
-  }
-
   if (!this->trt_context_->executeV2(tensor_bindings_)) {
     MS_LOG(ERROR) << "TensorRT execute failed.";
     return RET_ERROR;
   }
+  return PostExecute(outputs);
+}
 
-  for (size_t i = 0; i < trt_out_tensor_name_.size(); i++) {
-    int index = this->engine_->getBindingIndex(trt_out_tensor_name_[i].c_str());
-    // actual output tensor dims
-    auto out_dims = this->trt_context_->getBindingDimensions(index);
-    std::vector<int64_t> new_shape = lite::ConvertMSShape(out_dims);
-    // batchsize resize need set new batch size
-    if (input_batchsize_index_ != -1) {
-      if (runtime_->GetBatchSize() != new_shape[output_batchsize_index_]) {
-        new_shape[output_batchsize_index_] = runtime_->GetBatchSize();
-      }
-    }
-    for (int od = 0; od < out_dims.nbDims; od++) {
-      MS_LOG(DEBUG) << "out tensor " << trt_out_tensor_name_[i] << " dims at " << od << " is " << new_shape[od];
-    }
-    tensor::Tensor output_tensor(static_cast<enum TypeId>(outputs_[i].DataType()), new_shape);
-    outputs_[i].SetShape(new_shape);
-
-    runtime_->GetAllocator()->MarkMemValid(trt_out_tensor_name_[i], true);
-    int sync_ret = runtime_->GetAllocator()->SyncMemDeviceToHost(&output_tensor, trt_out_tensor_name_[i]);
-    if (sync_ret != RET_OK) {
-      MS_LOG(ERROR) << "sync mem from device to host failed for " << trt_out_tensor_name_[i];
-      return sync_ret;
-    }
-    runtime_->GetAllocator()->MarkMemValid(trt_out_tensor_name_[i], false);
-    outputs->push_back(output_tensor);
-  }
-  // make mem invalid, prepare for next execute
-  for (size_t i = 0; i < inputs_.size(); i++) {
-    runtime_->GetAllocator()->MarkMemValid(trt_in_tensor_name_[i], false);
-  }
-  return RET_OK;
+int TensorRTSubGraph::Resize(const std::vector<tensor::Tensor> &, const std::vector<ShapeVector> &new_shapes) {
+  return OnNewInputShapes(new_shapes);
 }
 
 ITensorHelper TensorRTSubGraph::FindTensorRTInputs(TensorRTOp *cur_op, const TensorInfo &in_tensor) {

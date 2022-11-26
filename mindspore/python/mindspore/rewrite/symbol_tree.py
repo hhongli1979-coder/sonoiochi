@@ -18,11 +18,15 @@ from typing import Optional, Union, Tuple, Any
 import os
 import sys
 import ast
-import tempfile
+import importlib
+import types
+import time
+
 import astunparse
 
 from mindspore.nn import Cell
 from mindspore import log as logger
+from mindspore.rewrite.ast_creator_register import ast_creator_registry
 from .node import Node, TreeNode, PASS_THROUGH_METHOD
 from .api.node_type import NodeType
 from .ast_helpers import AstModifier, AstReplacer, StrChecker, AstFinder
@@ -84,6 +88,7 @@ class FieldFinder(AstFinder):
         self._field_name = ""
 
     def visit_Attribute(self, node: ast.Attribute) -> Any:
+        """Visit a node of type ast.Attribute."""
         value = node.value
         if not isinstance(value, ast.Name):
             return super(FieldFinder, self).generic_visit(node)
@@ -115,6 +120,7 @@ class IfFixer(ast.NodeTransformer):
     """
 
     def visit_If(self, node: ast.If) -> Any:
+        """Visit a node of type ast.If."""
         if not node.body and node.orelse:
             node.body.append(ast.Pass())
         return super().generic_visit(node)
@@ -272,7 +278,91 @@ class SymbolTree(Observer, Observable):
                 allow_class_name.append(sub_stree._class_ast.name)
 
     def finish_build(self):
+        """Add Event.TopologicalChangeEvent event when build is finished."""
         self.add_event(Event.TopologicalChangeEvent)
+
+    def create_assign_node(self, targets, func_name, args, kwargs):
+        """
+        Create a ast.Assign type node.
+
+        Args:
+            targets (list): _description_
+            func_name (_type_): _description_
+            args (_type_): _description_
+            kwargs (_type_): _description_
+
+        Returns:
+            _type_: _description_
+        """
+        # create targets
+        ast_targets = [ast_creator_registry.get("Name")(targets)]
+        # create call
+        ast_func = ast_creator_registry.get("Attribute")(func_name)
+        ast_args = ast_creator_registry.get("Args")(args)
+        ast_kwargs = ast_creator_registry.get("KwArgs")(kwargs) if kwargs else []
+        ast_value = ast_creator_registry.get("Call")(func=ast_func, args=ast_args, keywords=ast_kwargs)
+        # create assign
+        ast_node = ast_creator_registry.get("Assign")(targets=ast_targets, value=ast_value)
+        return ast_node
+
+    def create_call_function(self, func, targets, args, kwargs):
+        """
+        Create a Node object and generate the execution code to insert into the source code.
+        The source code calls the 'func' function with 'args' and' kwargs' as parameters.
+
+        Args:
+            func (FunctionType) - The function to be called.
+            targets (list [str]) - indicates the output name. As the output of the node in the source code.
+            args (ParamType) - parameter name of the node. Used as a parameter to a code statement in source
+                code. The default value is None, which means there is no parameter input in the cell.
+            kwargs ({str: ParamType}) - The key type must be str, and the value type must be ParamType. The
+                input parameter name used to describe the formal parameter with a keyword. Enter the name in the source
+                code as the 'kwargs' in the statement expression. The default value is None, which means there is no
+                'kwargs' input.
+
+        Returns:
+            An instance of `Node`.
+        """
+        if not isinstance(func, types.FunctionType):
+            raise TypeError("The 'func' parameter must be a Function, but got ", type(func))
+
+        _package = func.__globals__['__package__']
+        func_name = ".".join([_package, func.__name__]) if _package else func.__name__
+
+        ast_assign = self.create_assign_node(targets, func_name, args, kwargs)
+        scope_targets = [ScopedValue.create_naming_value(targets[0])]
+        scope_func = ScopedValue.create_naming_value(func_name, "")
+        call_args = list()
+        for arg in args:
+            if isinstance(arg, Node):
+                call_args.append(ScopedValue.create_variable_value(arg.get_targets()[0].value))
+            else:
+                call_args.append(ScopedValue.create_variable_value(arg))
+        call_kwargs = {}
+        for k, v in kwargs.items():
+            call_kwargs[k] = ScopedValue.create_variable_value(v)
+        node = self.inner_create_call_function(func_name, ast_assign, scope_func, func, scope_targets, call_args,
+                                               call_kwargs)
+        return node
+
+    def inner_create_call_function(self, node_name, ast_node, func_name, func, targets, args, kwargs):
+        '''
+        Instantiate an instance of node whose type is `CallFunction`.
+
+        Args:
+            node_name (str): Name of node.
+            func_name (str): Name of function.
+            ast_node ([ast.AST, optional]): An instance of ast.AST represents corresponding node in ast.
+            targets (list[ScopedValue]): A list of instance of `ScopedValue`. See detail in docstring of Node class.
+            func ([ScopedValue, optional]): An instance of `ScopedValue`. See detail in docstring of Node class.
+            args (list[ScopedValue]): A list of instance of `ScopedValue`. See detail in docstring of Node class.
+            kwargs (dict{str: ScopedValue}): A list of instance of `ScopedValue`. See detail in docstring of `Node`
+                class.
+        '''
+        logger.info(f"func name: {func_name}; func: {func}; targets: {targets}; args: {args}; kwargs: {kwargs}")
+        node = Node(NodeType.CallFunction, ast_node, targets, func_name, args, kwargs, node_name, func)
+        node.set_belong_symbol_tree(self)
+        return node
 
     def get_ori_cls_name(self) -> str:
         """
@@ -395,9 +485,11 @@ class SymbolTree(Observer, Observable):
         return self._origin_network
 
     def get_global_vars(self):
+        """Get global variables."""
         return self._global_vars
 
     def add_global_vars(self, key: str, value):
+        """Add global variables."""
         if self._global_vars.get(key) is not None:
             logger.info(f"The key '{key}' is duplicated")
             return
@@ -421,9 +513,9 @@ class SymbolTree(Observer, Observable):
         while True:
             try:
                 n = next(it)
-                yield n
             except StopIteration:
                 return None
+            yield n
 
     def get_node(self, node_name: str) -> Optional[Node]:
         """
@@ -873,6 +965,17 @@ class SymbolTree(Observer, Observable):
         new_arg = targets[out_idx]
         self.set_node_arg(real_dst_node, arg_idx, new_arg)
 
+    def print_node_tabulate(self):
+        try:
+            from tabulate import tabulate
+        except ImportError:
+            print("`print_tabular` relies on the library `tabulate`, "
+                  "which could not be found on this machine. Run `pip "
+                  "install tabulate` to install the library.")
+        node_specs = [[n.get_node_type(), n.get_name(), n.get_targets(), n.get_args(), n.get_kwargs()]
+                      for n in self.nodes()]
+        print(tabulate(node_specs, headers=['node type', 'name', 'target', 'args', 'kwargs']))
+
     def dump(self):
         """Dump graph."""
         dump_st = SymbolTreeDumper(self)
@@ -953,6 +1056,8 @@ class SymbolTree(Observer, Observable):
             body = self._module_ast.body[i]
             if not isinstance(body, (ast.Import, ast.ImportFrom)):
                 continue
+            if isinstance(body, ast.Import):
+                continue
             if isinstance(body, ast.ImportFrom) and body.module == "cell":
                 self._module_ast.body.remove(body)
                 continue
@@ -967,7 +1072,6 @@ class SymbolTree(Observer, Observable):
 
     def _filter_out_to_delete_field(self, to_delete_field):
         """filter out used field from `to_delete_field`"""
-
         # filter _handler field
         if to_delete_field.get("_handler"):
             to_delete_field.pop("_handler")
@@ -981,8 +1085,20 @@ class SymbolTree(Observer, Observable):
                 var_name = node.get_args()[0].value
                 if to_delete_field.get(var_name):
                     to_delete_field.pop(var_name)
-        # filter field used in test-of-if
+        # filter field used in test-of-if of construct function
         for body in self._root_ast.body:
+            if not isinstance(body, ast.If):
+                continue
+            test = body.test
+            field_finder = FieldFinder(test)
+            to_delete_to_delete_keys = []
+            for key, _ in to_delete_field.items():
+                if field_finder.check(key):
+                    to_delete_to_delete_keys.append(key)
+            for key in to_delete_to_delete_keys:
+                to_delete_field.pop(key)
+        # filter field used in test-of-if of init function
+        for body in self._init_func_ast.body:
             if not isinstance(body, ast.If):
                 continue
             test = body.test
@@ -1200,19 +1316,15 @@ class SymbolTree(Observer, Observable):
         Returns:
             A class handle.
         """
-        source = self.get_code()
-        tmp_file = tempfile.NamedTemporaryFile(suffix='.py')
-        tmp_file.write(source.encode('utf8'))
-        tmp_file.flush()
-        tmp_file_name = tmp_file.name
-        if len(self._tmp_files) >= self._tmp_file_limits:
-            raise RuntimeError(f"Too many tmp file generated, it may caused by calling get_network method too much "
-                               f"times. Only support open {self._tmp_file_limits} tmp file at most now!")
-        self._tmp_files.append(tmp_file)
-        tmp_module_path, tmp_module_file = os.path.split(tmp_file_name)
+        file_name = "new_network_{0}.py".format(int(time.time() * 10000))
+        with os.fdopen(os.open(file_name, os.O_WRONLY | os.O_CREAT, stat.S_IRWXU), 'wb') as f:
+            source = self.get_code()
+            f.write(source.encode('utf-8'))
+            f.flush()
+        tmp_module_path, tmp_module_file = os.path.split(file_name)
         tmp_module_name = tmp_module_file[:-3]
         sys.path.append(tmp_module_path)
-        tmp_module = __import__(tmp_module_name)
+        tmp_module = importlib.import_module(tmp_module_name)
         network_cls = getattr(tmp_module, self._opt_cls_name)
         if network_cls is None:
             raise RuntimeError("Can not find network class:", self._opt_cls_name)

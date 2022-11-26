@@ -19,7 +19,7 @@ import mindspore.context as context
 import mindspore.nn as nn
 import mindspore.ops as ops
 from mindspore import Tensor
-from mindspore.common.api import ms_function
+from mindspore.common.api import jit
 from mindspore.common.initializer import initializer
 from mindspore.common.parameter import Parameter
 from mindspore.ops.functional import vmap
@@ -33,7 +33,7 @@ class SpaceToBatchNDNet(nn.Cell):
         data_np = np.arange(input_size).reshape(input_shape).astype(nptype)
         self.x1 = Parameter(initializer(Tensor(data_np), input_shape), name='x1')
 
-    @ms_function
+    @jit
     def construct(self):
         y1 = self.space_to_batch_nd(self.x1)
         return y1
@@ -103,7 +103,7 @@ def test_space_to_batch_nd_function():
     Description: test interface.
     Expectation: the result match with numpy result
     """
-    context.set_context(device_target="CPU")
+    context.set_context(mode=context.GRAPH_MODE, device_target="CPU")
     x = Tensor(np.arange(16).reshape((1, 1, 4, 4)).astype(np.float32), mindspore.float32)
     output = ops.space_to_batch_nd(x, 2, [[0, 0], [0, 0]])
     expect = np.array([[[[0, 2],

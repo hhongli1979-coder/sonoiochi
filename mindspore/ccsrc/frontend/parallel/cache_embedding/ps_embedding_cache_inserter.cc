@@ -26,6 +26,9 @@
 #include "include/common/utils/utils.h"
 #include "utils/ms_context.h"
 
+#include "mindspore/ccsrc/distributed/embedding_cache/embedding_cache_utils.h"
+#include "mindspore/ccsrc/distributed/embedding_cache/embedding_store.h"
+
 namespace mindspore {
 namespace parallel {
 // One dimensional shape placeholder.
@@ -49,6 +52,7 @@ constexpr size_t kEmbeddingTableDims = 2;
 
 constexpr char kEmbeddingRemoteCacheNode[] = "EmbeddingRemoteCacheNode";
 constexpr char kEmbeddingLocalCacheNode[] = "EmbeddingLocalCacheNode";
+
 namespace {
 ValueNodePtr CreateFakeValueNode(const AnfNodePtr &origin_node) {
   MS_EXCEPTION_IF_NULL(origin_node);
@@ -109,7 +113,7 @@ void PsEmbeddingCacheInserter::GetEmbeddingLookupNodes() {
     }
 
     const std::string kernel_name = common::AnfAlgo::GetCNodeName(node);
-    if (kernel_name != kGatherV2OpName && kernel_name != kSparseGatherV2OpName) {
+    if (kernel_name != kGatherOpName && kernel_name != kSparseGatherV2OpName) {
       return;
     }
 
@@ -280,19 +284,26 @@ FuncGraphPtr PsEmbeddingCacheInserter::ConstructEmbeddingLookupSubGraph(const An
   input_indices->set_abstract(std::make_shared<abstract::AbstractTensor>(
     kInt32, std::make_shared<abstract::Shape>(kOneDimDynamicShape, kOneDimShape, kOneDimShape)));
 
-  // 2. Create EmbeddingLookup node.
-  PrimitivePtr emb_lookup_primitive = std::make_shared<Primitive>(kEmbeddingLookupOpName);
-  std::vector<AnfNodePtr> emb_lookup_inputs{NewValueNode(emb_lookup_primitive), input_param, input_indices};
-  auto embedding_cache_lookup_node = graph->NewCNode(emb_lookup_inputs);
-  MS_EXCEPTION_IF_NULL(embedding_cache_lookup_node);
-
   if (!common::AnfAlgo::HasNodeAttr(kAttrOffset, dyn_cast<CNode>(node))) {
     MS_LOG(EXCEPTION) << "Can not find offset attr of kernel: " << node->fullname_with_scope();
   }
   int64_t offset = common::AnfAlgo::GetNodeAttr<int64_t>(node, kAttrOffset);
-  common::AnfAlgo::SetNodeAttr(kAttrOffset, MakeValue(offset), embedding_cache_lookup_node);
+  ValueNodePtr offset_value_node = NewValueNode(offset);
+
+  // 2. Create EmbeddingLookup node.
+  PrimitivePtr emb_lookup_primitive = std::make_shared<Primitive>(kEmbeddingLookupOpName);
+  std::vector<AnfNodePtr> emb_lookup_inputs{NewValueNode(emb_lookup_primitive), input_param, input_indices,
+                                            offset_value_node};
+  auto embedding_cache_lookup_node = graph->NewCNode(emb_lookup_inputs);
+  MS_EXCEPTION_IF_NULL(embedding_cache_lookup_node);
+
   common::AnfAlgo::SetNodeAttr(kAttrInputIsDynamicShape, MakeValue(true), embedding_cache_lookup_node);
   common::AnfAlgo::SetNodeAttr(kAttrOutputIsDynamicShape, MakeValue(true), embedding_cache_lookup_node);
+
+  if (embedding_store_manager.IsExists(std::to_string(param_key))) {
+    common::AnfAlgo::SetNodeAttr(kAttrUseEmbeddingStore, MakeValue(true), embedding_cache_lookup_node);
+    common::AnfAlgo::SetNodeAttr(kAttrParameterKey, MakeValue(param_key), embedding_cache_lookup_node);
+  }
 
   // 3. Create RpcSend node.
   std::vector<AnfNodePtr> send_inputs = {NewValueNode(std::make_shared<Primitive>(kRpcSendOpName))};
@@ -316,7 +327,8 @@ FuncGraphPtr PsEmbeddingCacheInserter::ConstructEmbeddingLookupSubGraph(const An
 }
 
 FuncGraphPtr PsEmbeddingCacheInserter::ConstructUpdateEmbeddingSubGraph(const ParameterPtr &param,
-                                                                        const AnfNodePtr &node) const {
+                                                                        const AnfNodePtr &node,
+                                                                        int32_t param_key) const {
   MS_EXCEPTION_IF_NULL(param);
   MS_EXCEPTION_IF_NULL(node);
 
@@ -358,6 +370,11 @@ FuncGraphPtr PsEmbeddingCacheInserter::ConstructUpdateEmbeddingSubGraph(const Pa
   auto embedding_cache_update_node = graph->NewCNode(embedding_cache_update_inputs);
   MS_EXCEPTION_IF_NULL(embedding_cache_update_node);
   common::AnfAlgo::SetNodeAttr(kAttrInputIsDynamicShape, MakeValue(true), embedding_cache_update_node);
+
+  if (embedding_store_manager.IsExists(std::to_string(param_key))) {
+    common::AnfAlgo::SetNodeAttr(kAttrUseEmbeddingStore, MakeValue(true), embedding_cache_update_node);
+    common::AnfAlgo::SetNodeAttr(kAttrParameterKey, MakeValue(param_key), embedding_cache_update_node);
+  }
 
   // 3. Create return node.
   CNodePtr return_node = CreateReturnNode(graph, embedding_cache_update_node);
@@ -453,7 +470,7 @@ bool PsEmbeddingCacheInserter::ConstructEmbeddingCacheServicesSubGraphs(
     make_tuple_inputs->push_back(emb_lookup_partial_node);
 
     // 2. Construct updating embedding service sub graph.
-    auto update_emb_sub_graph = ConstructUpdateEmbeddingSubGraph(param, node);
+    auto update_emb_sub_graph = ConstructUpdateEmbeddingSubGraph(param, node, key);
     MS_EXCEPTION_IF_NULL(update_emb_sub_graph);
     auto update_emb_graph_value = NewValueNode(update_emb_sub_graph);
     MS_EXCEPTION_IF_NULL(update_emb_graph_value);
@@ -523,12 +540,57 @@ bool PsEmbeddingCacheInserter::ConstructEmbeddingCacheGraph() const {
   return graph_manager->Replace(root_graph_->output(), final_output_node);
 }
 
+void PsEmbeddingCacheInserter::BuildEmbeddingStores() {
+  for (const auto &item : keys_to_params_) {
+    int32_t key = item.first;
+    ParameterPtr param = item.second;
+    MS_EXCEPTION_IF_NULL(param);
+
+    auto param_info = param->param_info();
+    MS_EXCEPTION_IF_NULL(param_info);
+    const std::vector<int64_t> &origin_shape = param_info->parameter_shape();
+    size_t origin_capacity = LongToSize(origin_shape.front());
+    size_t origin_emb_dim = LongToSize(origin_shape.back());
+    MS_LOG(INFO) << "Get a parameter for embedding store: " << param->name() << ", origin emb_dim: " << origin_emb_dim
+                 << ", origin capacity: " << origin_capacity;
+
+    if (!param_info->use_persistent_storage()) {
+      MS_LOG(INFO) << "No need to use embedding store for this parameter(key): " << key;
+      continue;
+    }
+
+    const std::vector<int64_t> &slice_shape = param_info->parameter_persistent_slice_shape();
+    if (slice_shape.size() != kEmbeddingTableDims) {
+      MS_LOG(EXCEPTION)
+        << "When build Embedding store, Embedding table should be 2 dims for embedding cache mode, but got: "
+        << slice_shape.size() << " dims, param name: " << param->name() << ", param key: " << key;
+    }
+    size_t capacity = LongToSize(slice_shape.front());
+    size_t emb_dim = LongToSize(slice_shape.back());
+    std::string name = std::to_string(key);
+
+    auto emb_store = std::make_shared<distributed::EmbeddingStore<int32_t, float>>(name, capacity, emb_dim);
+    MS_EXCEPTION_IF_NULL(emb_store);
+    if (!emb_store->Initialize()) {
+      MS_LOG(EXCEPTION) << "Failed to Initialize for parameter(key): " << key;
+    }
+    embedding_store_manager.Add(name, emb_store);
+
+    MS_LOG(INFO) << "Add a new embedding store: " << name << ", emb_dim: " << emb_dim << ", capacity: " << capacity
+                 << ", origin emb_dim:" << origin_emb_dim << ", origin capacity: " << origin_capacity;
+  }
+}
+
 bool PsEmbeddingCacheInserter::Run() {
   // Get EmbeddingLookup nodes which are executed on server from origin function graph.
   GetEmbeddingLookupNodes();
 
   // Get parameters enabled embedding cache of origin function graph.
   GetCacheEnableParameters();
+
+  // Build Embedding store for parameters enabled embedding cache to read/write embedding table from/to persistent
+  // storage.
+  BuildEmbeddingStores();
 
   // Construct the embedding cache graph of server.
   RETURN_IF_FALSE_WITH_LOG(ConstructEmbeddingCacheGraph(), "Construct embedding cache graph failed.");

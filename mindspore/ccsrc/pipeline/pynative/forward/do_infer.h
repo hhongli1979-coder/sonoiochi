@@ -14,14 +14,14 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_MINDSPORE_CCSRC_PIPELINE_PYNATIVE_DO_INFER_H_
-#define MINDSPORE_MINDSPORE_CCSRC_PIPELINE_PYNATIVE_DO_INFER_H_
+#ifndef MINDSPORE_CCSRC_PIPELINE_PYNATIVE_FORWARD_DO_INFER_H_
+#define MINDSPORE_CCSRC_PIPELINE_PYNATIVE_FORWARD_DO_INFER_H_
 
 #include <vector>
 #include <string>
 #include <memory>
 #include <set>
-#include "pipeline/pynative/pynative_utils.h"
+#include "pipeline/pynative/base.h"
 #include "pipeline/pynative/pynative_cache.h"
 
 namespace mindspore {
@@ -30,17 +30,18 @@ class InferOperation {
  public:
   InferOperation() = default;
   ~InferOperation() = default;
-  ValuePtr DoInfer(const FrontendOpRunInfoPtr &op_run_info);
+  void DoInfer(const FrontendOpRunInfoPtr &op_run_info);
   // Manage node abs cache.
-  void ClearNodeAbsCache() { node_abs_cache_.clear(); }
-  void EraseElemFromNodeAbsCache(const std::string &id) { (void)node_abs_cache_.erase(id); }
-  void SetNodeAbsCacheByValue(const ValuePtr &value, const abstract::AbstractBasePtr &abs);
+  inline void ClearNodeAbsCache() { node_abs_cache_.clear(); }
+  void SetNodeAbsCacheByValue(const FrontendOpRunInfoPtr &op_run_info);
   void SetNodeAbsCacheById(const std::string &id, const abstract::AbstractBasePtr &abs);
-  const NodeAbsCache &node_abs_cache() const { return node_abs_cache_; }
+  inline const NodeAbsCache &node_abs_cache() const { return node_abs_cache_; }
   // Manage primitive output abstract cache.
-  void ClearPrimAbsList() { prim_abs_list_.clear(); }
+  inline void ClearPrimAbsList() { prim_abs_list_.clear(); }
   // Manage constant flag primitive cache.
-  void ClearConstFlagPrimCache() { no_const_flag_prims_.clear(); }
+  inline void ClearConstFlagPrimCache() { no_const_flag_prims_.clear(); }
+  py::object CallConstantFolding(const py::args &args) const;
+  void set_only_single_op_run(bool only_single_op_run) { only_single_op_run_ = only_single_op_run; }
 
  private:
   // Set abstract for each input value.
@@ -49,17 +50,19 @@ class InferOperation {
                                    size_t input_index, bool marked_const);
   AbstractBasePtr GetInputTupleValueAbstract(const FrontendOpRunInfoPtr &op_run_info,
                                              const ValueSequencePtr &tuple_value, size_t input_index,
-                                             const std::string &input_id, bool marked_const);
+                                             bool marked_const);
   AbstractBasePtr GetAbstractByValue(const ValuePtr &value, size_t input_index, const std::string &input_id,
                                      bool marked_const);
   // Infer output abstract.
-  ValuePtr InferOutputAbstract(const FrontendOpRunInfoPtr &op_run_info);
+  void InferOutputAbstract(const FrontendOpRunInfoPtr &op_run_info);
   bool GetOutputAbstractByCache(const FrontendOpRunInfoPtr &op_run_info) const;
   void SaveOutputAbstractToCache(const FrontendOpRunInfoPtr &op_run_info);
-
+  void SaveSpecifiedOutputToCache(const std::string &op_name, const ValuePtrList &value_list,
+                                  const AbstractBasePtrList &abs_list);
   // Check whether primitive has constant flag or input position has been marked constant.
   std::vector<bool> CheckPrimitiveConstFlag(const FrontendOpRunInfoPtr &op_run_info);
 
+  bool only_single_op_run_{true};
   // The primitive has no constant flag(const prim or const input) will be saved in this map.
   mindspore::HashSet<std::string> no_const_flag_prims_;
   // This map is used to get the input abstract of input value form cache.
@@ -68,7 +71,8 @@ class InferOperation {
   // This map is used to cache op output abstract.
   PrimAbsCache prim_abs_list_;
 };
+using InferOperationPtr = std::shared_ptr<InferOperation>;
 }  // namespace pynative
 }  // namespace mindspore
 
-#endif  // MINDSPORE_MINDSPORE_CCSRC_PIPELINE_PYNATIVE_DO_INFER_H_
+#endif  // MINDSPORE_CCSRC_PIPELINE_PYNATIVE_FORWARD_DO_INFER_H_

@@ -100,7 +100,7 @@ std::string CNode::DebugString(int recursive_level) const {
   std::ostringstream buffer;
   if (recursive_level > 0) {
     if (func_graph() != nullptr) {
-      buffer << func_graph()->ToString() << ":";
+      buffer << "@" << func_graph()->ToString() << ":";
     }
     buffer << ToString() << "{";
     bool is_first_node = true;
@@ -175,7 +175,7 @@ std::string Parameter::DebugString(int recursive_level) const {
   std::ostringstream buffer;
   if (recursive_level > 0) {
     if (func_graph() != nullptr) {
-      buffer << func_graph()->ToString() << ":";
+      buffer << "@" << func_graph()->ToString() << ":";
     }
   }
   buffer << ToString();
@@ -412,6 +412,18 @@ bool IsStateEquivalent(const AnfNodePtr &outer, const AnfNodePtr &inner) {
                      [&monad, kMonadInput](const CNodePtr &load) { return load->inputs().at(kMonadInput) == monad; });
 }
 
+// Check if the node is DeadNode.
+bool IsDeadNode(const AnfNodePtr &node) {
+  auto value = GetValuePtr<ErrorValue>(node);
+  return (value != nullptr) && (value->IsDead());
+}
+
+// Check if the node is PolyNode.
+bool IsPolyNode(const AnfNodePtr &node) {
+  auto value = GetValuePtr<ErrorValue>(node);
+  return (value != nullptr) && (value->IsPoly());
+}
+
 SeenNum NewSeenGeneration() {
   static SeenNum seen_generation = 0;
   return ++seen_generation;
@@ -431,7 +443,7 @@ std::string get_id(const AnfNodePtr &node) {
   // The id with offset means the user called reset_id_with_offset() and expect the operated id generated from 0 with an
   // identified offset.
   if (offset != 0) {
-    return std::to_string(offset) + "_" + base_id;
+    return base_id + '_' + std::to_string(offset);
   }
   return base_id;
 }

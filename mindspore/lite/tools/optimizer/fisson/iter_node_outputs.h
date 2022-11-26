@@ -15,16 +15,16 @@
  */
 
 #include "ir/anf.h"
-#include "mindspore/ccsrc/backend/common/optimizer/node_pass.h"
+#include "tools/optimizer/common/node_pass_extends.h"
 
 #ifndef MINDSPORE_LITE_TOOLS_OPTIMIZER_FISSON_ITER_NODE_OUTPUTS_H_
 #define MINDSPORE_LITE_TOOLS_OPTIMIZER_FISSON_ITER_NODE_OUTPUTS_H_
 
 namespace mindspore {
 namespace opt {
-class IterNodeOutputs : public opt::NodePass {
+class IterNodeOutputs : public opt::LiteNodePass {
  public:
-  IterNodeOutputs() : NodePass("iter_node_outputs") {}
+  IterNodeOutputs() : LiteNodePass("iter_node_outputs") {}
   ~IterNodeOutputs() override = default;
   AnfNodePtr Run(const FuncGraphPtr &func_graph, const AnfNodePtr &node) override;
 };

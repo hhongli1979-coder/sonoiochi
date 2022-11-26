@@ -29,7 +29,7 @@ using mindspore::lite::RET_INPUT_PARAM_INVALID;
 using mindspore::lite::RET_OK;
 
 Flags::Flags() {
-  AddFlag(&Flags::fmkIn, "fmk", "Input model framework type. TF | TFLITE | CAFFE | MINDIR | ONNX", "");
+  AddFlag(&Flags::fmkIn, "fmk", "Input model framework type. TF | TFLITE | CAFFE | MINDIR | ONNX | PYTORCH", "");
   AddFlag(&Flags::modelFile, "modelFile",
           "Input model file. TF: *.pb | TFLITE: *.tflite | CAFFE: *.prototxt | MINDIR: *.mindir | ONNX: *.onnx", "");
   AddFlag(&Flags::outputFile, "outputFile", "Output model file path.", "");
@@ -158,7 +158,7 @@ int Flags::InitInTensorShape() const {
     constexpr int kMinShapeSizeInStr = 2;
     if (string_split.size() < kMinShapeSizeInStr) {
       MS_LOG(ERROR) << "shape size must not be less than " << kMinShapeSizeInStr;
-      return mindspore::lite::RET_ERROR;
+      return lite::RET_INPUT_PARAM_INVALID;
     }
     auto name = string_split[0];
     for (size_t i = 1; i < string_split.size() - 1; ++i) {
@@ -166,17 +166,17 @@ int Flags::InitInTensorShape() const {
     }
     if (name.empty()) {
       MS_LOG(ERROR) << "input tensor name is empty";
-      return lite::RET_ERROR;
+      return lite::RET_INPUT_PARAM_INVALID;
     }
     auto dim_strs = string_split[string_split.size() - 1];
     if (dim_strs.empty()) {
       MS_LOG(ERROR) << "input tensor dim string is empty";
-      return lite::RET_ERROR;
+      return lite::RET_INPUT_PARAM_INVALID;
     }
     auto dims = lite::StrSplit(dim_strs, std::string(","));
     if (dims.empty()) {
       MS_LOG(ERROR) << "input tensor dim is empty";
-      return lite::RET_ERROR;
+      return lite::RET_INPUT_PARAM_INVALID;
     }
     for (const auto &dim : dims) {
       int64_t dim_value;
@@ -184,7 +184,7 @@ int Flags::InitInTensorShape() const {
         dim_value = std::stoi(dim);
       } catch (const std::exception &e) {
         MS_LOG(ERROR) << "Get dim failed: " << e.what();
-        return lite::RET_ERROR;
+        return lite::RET_INPUT_PARAM_INVALID;
       }
       shape.push_back(dim_value);
     }
@@ -249,6 +249,10 @@ int Flags::InitExportMindIR() {
   } else {
     std::cerr << "INPUT ILLEGAL: exportMindIR must be MINDIR|MINDIR_LITE " << std::endl;
     return RET_INPUT_PARAM_INVALID;
+  }
+
+  if (this->exportMindIR == "MINDIR") {
+    this->disableFusion = true;
   }
   return RET_OK;
 }
@@ -342,17 +346,19 @@ int Flags::Init(int argc, const char **argv) {
     std::cerr << "Init pre inference failed." << std::endl;
     return RET_INPUT_PARAM_INVALID;
   }
-  ret = InitNoFusion();
-  if (ret != RET_OK) {
-    std::cerr << "Init no fusion failed." << std::endl;
-    return RET_INPUT_PARAM_INVALID;
-  }
 
   ret = InitExportMindIR();
   if (ret != RET_OK) {
     std::cerr << "Init export mindir failed." << std::endl;
     return RET_INPUT_PARAM_INVALID;
   }
+
+  ret = InitNoFusion();
+  if (ret != RET_OK) {
+    std::cerr << "Init no fusion failed." << std::endl;
+    return RET_INPUT_PARAM_INVALID;
+  }
+
   return RET_OK;
 }
 }  // namespace mindspore::converter

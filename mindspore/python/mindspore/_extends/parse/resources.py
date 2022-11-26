@@ -21,6 +21,8 @@ import ast
 import math
 
 from mindspore import RowTensor, SparseTensor, COOTensor, CSRTensor
+from mindspore.experimental import MapParameter
+from mindspore.common.sparse_tensor import RowTensorInner
 from mindspore.ops import functional as F, composite as C
 from mindspore.ops import Primitive
 from mindspore.ops.composite import multitype_ops
@@ -90,6 +92,8 @@ ops_symbol_map = {
     ast.Pow:        '**',
     ast.LShift:     '<<',
     ast.RShift:     '>>',
+    ast.BitAnd:     '&',
+    ast.BitOr:      '|',
     ast.BitXor:     '^',
 
     # undefined type
@@ -108,11 +112,12 @@ convert_object_map = {
     T.floordiv:     multitype_ops.floordiv,
     T.mod:          multitype_ops.mod,
     T.pow:          multitype_ops.pow_,
-    T.lshift:       NO_IMPLEMENT,
-    T.rshift:       NO_IMPLEMENT,
+    T.matmul:       F.matmul,
+    T.lshift:       multitype_ops.left_shift,
+    T.rshift:       multitype_ops.right_shift,
     T.and_:         multitype_ops.bitwise_and,
     T.or_:          multitype_ops.bitwise_or,
-    T.xor:          NO_IMPLEMENT,
+    T.xor:          multitype_ops.bitwise_xor,
     T.pos:          multitype_ops.uadd,
     T.neg:          multitype_ops.negative,
     T.invert:       F.logical_not,
@@ -130,8 +135,6 @@ convert_object_map = {
 
     # system function
     T.abs:          M.ms_abs,
-    T.all:          M.ms_all,
-    T.any:          M.ms_any,
     T.round:        M.ms_round,
     T.len:          M.ms_len,
     T.bool_:        M.bool_,
@@ -143,6 +146,7 @@ convert_object_map = {
     T.isinstance:   Primitive('isinstance'),
     T.max:          M.ms_max,
     T.min:          M.ms_min,
+    T.sum:          M.ms_sum,
     T.getattr:      Primitive('getattr'),
     T.hasattr:      M.hasattr,
 
@@ -156,6 +160,7 @@ convert_object_map = {
     T.make_slice:   F.make_slice,
     T.range:        F.make_range,
     T.while_cond:   M.while_cond,
+    T.mutable:      Primitive('mutable'),
 
     # lib function
     math.floor:     NO_IMPLEMENT,
@@ -167,10 +172,12 @@ convert_object_map = {
     math.tan:       NO_IMPLEMENT,
 
     # user defined
+    RowTensorInner: F.make_row_tensor_inner,
     RowTensor:      F.make_row_tensor,
     SparseTensor:   F.make_sparse_tensor,
     COOTensor:      F.make_coo_tensor,
-    CSRTensor:      F.make_csr_tensor
+    CSRTensor:      F.make_csr_tensor,
+    MapParameter:   F.make_map_parameter
 }
 
 if not security.enable_security():
@@ -182,4 +189,6 @@ convert_class_to_function_map = {
     "class 'tuple'": M.tuple_func,
     "class 'int'":   M.int_func,
     "class 'float'": M.float_func,
+    "class 'bool'":  M.bool_func,
+    "class 'str'":   M.str_func
 }

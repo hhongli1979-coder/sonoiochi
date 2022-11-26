@@ -15,137 +15,117 @@
  */
 
 #include "plugin/device/gpu/kernel/arrays/strided_slice_gpu_kernel.h"
+#include <bitset>
+#include <algorithm>
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/complex.h"
+#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/slice_impl.cuh"
 
 namespace mindspore {
 namespace kernel {
 template <typename T>
 using Complex = mindspore::utils::Complex<T>;
 
-MS_REG_GPU_KERNEL_ONE(StridedSlice, KernelAttr().AddInputAttr(kNumberTypeComplex64).AddOutputAttr(kNumberTypeComplex64),
-                      StridedSliceGpuKernelMod, Complex<float>)
-MS_REG_GPU_KERNEL_ONE(StridedSlice,
-                      KernelAttr().AddInputAttr(kNumberTypeComplex128).AddOutputAttr(kNumberTypeComplex128),
-                      StridedSliceGpuKernelMod, Complex<double>)
-MS_REG_GPU_KERNEL_ONE(StridedSlice, KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64),
-                      StridedSliceGpuKernelMod, double)
-MS_REG_GPU_KERNEL_ONE(StridedSlice, KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32),
-                      StridedSliceGpuKernelMod, float)
-MS_REG_GPU_KERNEL_ONE(StridedSlice, KernelAttr().AddInputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeFloat16),
-                      StridedSliceGpuKernelMod, half)
-MS_REG_GPU_KERNEL_ONE(StridedSlice, KernelAttr().AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeInt64),
-                      StridedSliceGpuKernelMod, int64_t)
-MS_REG_GPU_KERNEL_ONE(StridedSlice, KernelAttr().AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt32),
-                      StridedSliceGpuKernelMod, int)
-MS_REG_GPU_KERNEL_ONE(StridedSlice, KernelAttr().AddInputAttr(kNumberTypeInt16).AddOutputAttr(kNumberTypeInt16),
-                      StridedSliceGpuKernelMod, short)  // NOLINT
-MS_REG_GPU_KERNEL_ONE(StridedSlice, KernelAttr().AddInputAttr(kNumberTypeInt8).AddOutputAttr(kNumberTypeInt8),
-                      StridedSliceGpuKernelMod, int8_t)
-MS_REG_GPU_KERNEL_ONE(StridedSlice, KernelAttr().AddInputAttr(kNumberTypeUInt64).AddOutputAttr(kNumberTypeUInt64),
-                      StridedSliceGpuKernelMod, uint64_t)
-MS_REG_GPU_KERNEL_ONE(StridedSlice, KernelAttr().AddInputAttr(kNumberTypeUInt32).AddOutputAttr(kNumberTypeUInt32),
-                      StridedSliceGpuKernelMod, uint32_t)
-MS_REG_GPU_KERNEL_ONE(StridedSlice, KernelAttr().AddInputAttr(kNumberTypeUInt16).AddOutputAttr(kNumberTypeUInt16),
-                      StridedSliceGpuKernelMod, uint16_t)
-MS_REG_GPU_KERNEL_ONE(StridedSlice, KernelAttr().AddInputAttr(kNumberTypeUInt8).AddOutputAttr(kNumberTypeUInt8),
-                      StridedSliceGpuKernelMod, uchar)
-MS_REG_GPU_KERNEL_ONE(StridedSlice, KernelAttr().AddInputAttr(kNumberTypeBool).AddOutputAttr(kNumberTypeBool),
-                      StridedSliceGpuKernelMod, bool)
-MS_REG_GPU_KERNEL_TWO(StridedSlice,
-                      KernelAttr()
-                        .AddInputAttr(kNumberTypeFloat64)
-                        .AddInputAttr(kNumberTypeInt64)
-                        .AddInputAttr(kNumberTypeInt64)
-                        .AddInputAttr(kNumberTypeInt64)
-                        .AddOutputAttr(kNumberTypeFloat64),
-                      StridedSliceGpuKernelMod, double, int64_t)
-MS_REG_GPU_KERNEL_TWO(StridedSlice,
-                      KernelAttr()
-                        .AddInputAttr(kNumberTypeFloat32)
-                        .AddInputAttr(kNumberTypeInt64)
-                        .AddInputAttr(kNumberTypeInt64)
-                        .AddInputAttr(kNumberTypeInt64)
-                        .AddOutputAttr(kNumberTypeFloat32),
-                      StridedSliceGpuKernelMod, float, int64_t)
-MS_REG_GPU_KERNEL_TWO(StridedSlice,
-                      KernelAttr()
-                        .AddInputAttr(kNumberTypeFloat16)
-                        .AddInputAttr(kNumberTypeInt64)
-                        .AddInputAttr(kNumberTypeInt64)
-                        .AddInputAttr(kNumberTypeInt64)
-                        .AddOutputAttr(kNumberTypeFloat16),
-                      StridedSliceGpuKernelMod, half, int64_t)
-MS_REG_GPU_KERNEL_TWO(StridedSlice,
-                      KernelAttr()
-                        .AddInputAttr(kNumberTypeInt64)
-                        .AddInputAttr(kNumberTypeInt64)
-                        .AddInputAttr(kNumberTypeInt64)
-                        .AddInputAttr(kNumberTypeInt64)
-                        .AddOutputAttr(kNumberTypeInt64),
-                      StridedSliceGpuKernelMod, int64_t, int64_t)
-MS_REG_GPU_KERNEL_TWO(StridedSlice,
-                      KernelAttr()
-                        .AddInputAttr(kNumberTypeInt32)
-                        .AddInputAttr(kNumberTypeInt64)
-                        .AddInputAttr(kNumberTypeInt64)
-                        .AddInputAttr(kNumberTypeInt64)
-                        .AddOutputAttr(kNumberTypeInt32),
-                      StridedSliceGpuKernelMod, int, int64_t)
-MS_REG_GPU_KERNEL_TWO(StridedSlice,
-                      KernelAttr()
-                        .AddInputAttr(kNumberTypeInt16)
-                        .AddInputAttr(kNumberTypeInt64)
-                        .AddInputAttr(kNumberTypeInt64)
-                        .AddInputAttr(kNumberTypeInt64)
-                        .AddOutputAttr(kNumberTypeInt16),
-                      StridedSliceGpuKernelMod, short, int64_t)  // NOLINT
-MS_REG_GPU_KERNEL_TWO(StridedSlice,
-                      KernelAttr()
-                        .AddInputAttr(kNumberTypeInt8)
-                        .AddInputAttr(kNumberTypeInt64)
-                        .AddInputAttr(kNumberTypeInt64)
-                        .AddInputAttr(kNumberTypeInt64)
-                        .AddOutputAttr(kNumberTypeInt8),
-                      StridedSliceGpuKernelMod, int8_t, int64_t)
-MS_REG_GPU_KERNEL_TWO(StridedSlice,
-                      KernelAttr()
-                        .AddInputAttr(kNumberTypeUInt64)
-                        .AddInputAttr(kNumberTypeInt64)
-                        .AddInputAttr(kNumberTypeInt64)
-                        .AddInputAttr(kNumberTypeInt64)
-                        .AddOutputAttr(kNumberTypeUInt64),
-                      StridedSliceGpuKernelMod, uint64_t, int64_t)
-MS_REG_GPU_KERNEL_TWO(StridedSlice,
-                      KernelAttr()
-                        .AddInputAttr(kNumberTypeUInt32)
-                        .AddInputAttr(kNumberTypeInt64)
-                        .AddInputAttr(kNumberTypeInt64)
-                        .AddInputAttr(kNumberTypeInt64)
-                        .AddOutputAttr(kNumberTypeUInt32),
-                      StridedSliceGpuKernelMod, uint32_t, int64_t)
-MS_REG_GPU_KERNEL_TWO(StridedSlice,
-                      KernelAttr()
-                        .AddInputAttr(kNumberTypeUInt16)
-                        .AddInputAttr(kNumberTypeInt64)
-                        .AddInputAttr(kNumberTypeInt64)
-                        .AddInputAttr(kNumberTypeInt64)
-                        .AddOutputAttr(kNumberTypeUInt16),
-                      StridedSliceGpuKernelMod, uint16_t, int64_t)
-MS_REG_GPU_KERNEL_TWO(StridedSlice,
-                      KernelAttr()
-                        .AddInputAttr(kNumberTypeUInt8)
-                        .AddInputAttr(kNumberTypeInt64)
-                        .AddInputAttr(kNumberTypeInt64)
-                        .AddInputAttr(kNumberTypeInt64)
-                        .AddOutputAttr(kNumberTypeUInt8),
-                      StridedSliceGpuKernelMod, uchar, int64_t)
-MS_REG_GPU_KERNEL_TWO(StridedSlice,
-                      KernelAttr()
-                        .AddInputAttr(kNumberTypeBool)
-                        .AddInputAttr(kNumberTypeInt64)
-                        .AddInputAttr(kNumberTypeInt64)
-                        .AddInputAttr(kNumberTypeInt64)
-                        .AddOutputAttr(kNumberTypeBool),
-                      StridedSliceGpuKernelMod, bool, int64_t)
+template <typename T, typename S = int64_t>
+bool StridedSliceGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &,
+                                            const std::vector<AddressPtr> &outputs, void *stream_ptr) {
+  T *input = GetDeviceAddress<T>(inputs, 0);
+  T *output = GetDeviceAddress<T>(outputs, 0);
+  StridedSlice(input_shape_, begin_, strides_, output_shape_, input, output,
+               reinterpret_cast<cudaStream_t>(stream_ptr));
+  return true;
+}
+
+bool StridedSliceGpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+                                    const std::vector<KernelTensorPtr> &outputs) {
+  kernel_name_ = base_operator->name();
+  auto kernel_attr = GetKernelAttrFromTensors(inputs, outputs);
+  auto [is_match, index] = MatchKernelAttr(kernel_attr, GetOpSupport());
+  if (!is_match) {
+    MS_LOG(ERROR) << "For '" << kernel_name_ << "', it does not support this kernel type: " << kernel_attr;
+    return false;
+  }
+  kernel_func_ = func_list_[index].second;
+  return true;
+}
+
+int StridedSliceGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+                                     const std::vector<KernelTensorPtr> &outputs,
+                                     const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost) {
+  auto ret = KernelMod::Resize(base_operator, inputs, outputs, inputsOnHost);
+  if (ret != KRET_OK) {
+    return ret;
+  }
+
+  auto shape_signed = inputs[0]->GetShapeVector();
+  input_shape_ = Convert2SizeTClipNeg(shape_signed);
+  null_output_ = CHECK_SHAPE_NULL(input_shape_, kernel_name_, "input");
+  if (null_output_) {
+    return true;
+  }
+  if (input_shape_.size() > MAX_DIMS) {
+    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the dimension of input cannot be greater than " << MAX_DIMS
+                      << ", but got " << input_shape_.size();
+  }
+
+  TryGetIntValue(inputs, kBeginIndex_, kernel_name_, &begin_);
+  TryGetIntValue(inputs, kEndIndex_, kernel_name_, &end_);
+  TryGetIntValue(inputs, kStrideIndex_, kernel_name_, &strides_);
+  CollectInfo(base_operator);
+
+  return ret;
+}
+
+#define STRIDEDSLICE_GPU_REG(TYPEID, TYPE) \
+  KernelAttr().AddInputAttr(TYPEID).AddOutputAttr(TYPEID), &StridedSliceGpuKernelMod::LaunchKernel<TYPE>
+
+#define STRIDEDSLICE_DYNAMIC_GPU_REG(TYPEID_1, TYPEID_2, TYPE_1, TYPE_2) \
+  KernelAttr()                                                           \
+    .AddInputAttr(TYPEID_1)                                              \
+    .AddInputAttr(TYPEID_2)                                              \
+    .AddInputAttr(TYPEID_2)                                              \
+    .AddInputAttr(TYPEID_2)                                              \
+    .AddOutputAttr(TYPEID_1),                                            \
+    &StridedSliceGpuKernelMod::LaunchKernel<TYPE_1, TYPE_2>
+
+std::vector<std::pair<KernelAttr, StridedSliceGpuKernelMod::StridedSliceFunc>> StridedSliceGpuKernelMod::func_list_ = {
+  {STRIDEDSLICE_DYNAMIC_GPU_REG(kNumberTypeFloat64, kNumberTypeInt64, double, int64_t)},
+  {STRIDEDSLICE_DYNAMIC_GPU_REG(kNumberTypeFloat32, kNumberTypeInt64, float, int64_t)},
+  {STRIDEDSLICE_DYNAMIC_GPU_REG(kNumberTypeFloat16, kNumberTypeInt64, half, int64_t)},
+  {STRIDEDSLICE_DYNAMIC_GPU_REG(kNumberTypeInt64, kNumberTypeInt64, int64_t, int64_t)},
+  {STRIDEDSLICE_DYNAMIC_GPU_REG(kNumberTypeInt32, kNumberTypeInt64, int32_t, int64_t)},
+  {STRIDEDSLICE_DYNAMIC_GPU_REG(kNumberTypeInt16, kNumberTypeInt64, int16_t, int64_t)},
+  {STRIDEDSLICE_DYNAMIC_GPU_REG(kNumberTypeInt8, kNumberTypeInt64, int8_t, int64_t)},
+  {STRIDEDSLICE_DYNAMIC_GPU_REG(kNumberTypeUInt64, kNumberTypeInt64, uint64_t, int64_t)},
+  {STRIDEDSLICE_DYNAMIC_GPU_REG(kNumberTypeUInt32, kNumberTypeInt64, uint32_t, int64_t)},
+  {STRIDEDSLICE_DYNAMIC_GPU_REG(kNumberTypeUInt16, kNumberTypeInt64, uint16_t, int64_t)},
+  {STRIDEDSLICE_DYNAMIC_GPU_REG(kNumberTypeUInt8, kNumberTypeInt64, uint8_t, int64_t)},
+  {STRIDEDSLICE_DYNAMIC_GPU_REG(kNumberTypeBool, kNumberTypeInt64, bool, int64_t)},
+  {STRIDEDSLICE_DYNAMIC_GPU_REG(kNumberTypeComplex64, kNumberTypeInt64, Complex<float>, int64_t)},
+  {STRIDEDSLICE_DYNAMIC_GPU_REG(kNumberTypeComplex128, kNumberTypeInt64, Complex<double>, int64_t)},
+
+  {STRIDEDSLICE_DYNAMIC_GPU_REG(kNumberTypeFloat64, kNumberTypeInt32, double, int32_t)},
+  {STRIDEDSLICE_DYNAMIC_GPU_REG(kNumberTypeFloat32, kNumberTypeInt32, float, int32_t)},
+  {STRIDEDSLICE_DYNAMIC_GPU_REG(kNumberTypeFloat16, kNumberTypeInt32, half, int32_t)},
+  {STRIDEDSLICE_DYNAMIC_GPU_REG(kNumberTypeInt64, kNumberTypeInt32, int64_t, int32_t)},
+  {STRIDEDSLICE_DYNAMIC_GPU_REG(kNumberTypeInt32, kNumberTypeInt32, int32_t, int32_t)},
+  {STRIDEDSLICE_DYNAMIC_GPU_REG(kNumberTypeInt16, kNumberTypeInt32, int16_t, int32_t)},
+  {STRIDEDSLICE_DYNAMIC_GPU_REG(kNumberTypeInt8, kNumberTypeInt32, int8_t, int32_t)},
+  {STRIDEDSLICE_DYNAMIC_GPU_REG(kNumberTypeUInt64, kNumberTypeInt32, uint64_t, int32_t)},
+  {STRIDEDSLICE_DYNAMIC_GPU_REG(kNumberTypeUInt32, kNumberTypeInt32, uint32_t, int32_t)},
+  {STRIDEDSLICE_DYNAMIC_GPU_REG(kNumberTypeUInt16, kNumberTypeInt32, uint16_t, int32_t)},
+  {STRIDEDSLICE_DYNAMIC_GPU_REG(kNumberTypeUInt8, kNumberTypeInt32, uint8_t, int32_t)},
+  {STRIDEDSLICE_DYNAMIC_GPU_REG(kNumberTypeBool, kNumberTypeInt32, bool, int32_t)},
+  {STRIDEDSLICE_DYNAMIC_GPU_REG(kNumberTypeComplex64, kNumberTypeInt32, Complex<float>, int32_t)},
+  {STRIDEDSLICE_DYNAMIC_GPU_REG(kNumberTypeComplex128, kNumberTypeInt32, Complex<double>, int32_t)},
+};
+
+std::vector<KernelAttr> StridedSliceGpuKernelMod::GetOpSupport() {
+  std::vector<KernelAttr> support_list;
+  (void)std::transform(func_list_.begin(), func_list_.end(), std::back_inserter(support_list),
+                       [](const std::pair<KernelAttr, StridedSliceFunc> &pair) { return pair.first; });
+  return support_list;
+}
+
+MS_KERNEL_FACTORY_REG(NativeGpuKernelMod, StridedSlice, StridedSliceGpuKernelMod);
 }  // namespace kernel
 }  // namespace mindspore

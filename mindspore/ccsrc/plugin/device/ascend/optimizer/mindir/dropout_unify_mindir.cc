@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2021 Huawei Technologies Co., Ltd
+ * Copyright 2020-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -199,7 +199,7 @@ CNodePtr CreateDropoutGenMaskCNode(const FuncGraphPtr &func_graph, const CNodePt
 
   std::shared_ptr<abstract::AbstractTensor> gen_mask_abstract;
   if (input_shape->IsDynamic()) {
-    ShapeVector mask_shp = {abstract::Shape::SHP_ANY};
+    ShapeVector mask_shp = {abstract::Shape::kShapeDimAny};
     ShapeVector mask_min_shp = CalGenMaskOutputShape(input_shape->min_shape());
     ShapeVector mask_max_shp = CalGenMaskOutputShape(input_shape->max_shape());
     auto gen_mask_shape = std::make_shared<abstract::Shape>(mask_shp, mask_min_shp, mask_max_shp);
@@ -231,7 +231,7 @@ CNodePtr CreateDropoutDoMaskCNode(const FuncGraphPtr &func_graph, const CNodePtr
   std::vector<AnfNodePtr> dropout_do_mask_inputs =
     use_v3 ? std::vector<AnfNodePtr>{NewValueNode(std::make_shared<Primitive>(kDropoutDoMaskV3OpName)), inputs[kIndex0],
                                      inputs[kIndex1]}
-           : std::vector<AnfNodePtr>{NewValueNode(std::make_shared<Primitive>(kDropoutDoMaskOpName)), inputs[kIndex0],
+           : std::vector<AnfNodePtr>{NewValueNode(std::make_shared<Primitive>(kDropOutDoMaskOpName)), inputs[kIndex0],
                                      inputs[kIndex1], inputs[kIndex2]};
   auto dropout_do_mask = opt::NewCNode(dropout_do_mask_inputs, func_graph, {dropout});
   MS_EXCEPTION_IF_NULL(dropout_do_mask);
@@ -252,17 +252,30 @@ abstract::ShapePtr GetDropoutInputShape(const AnfNodePtr &input) {
   MS_EXCEPTION_IF_NULL(input_shape);
   return input_shape;
 }
+
+bool NotDuplicatedDropout(const BaseRef &n) {
+  if (utils::isa<CNodePtr>(n)) {
+    auto in = utils::cast<CNodePtr>(n);
+    MS_EXCEPTION_IF_NULL(in);
+    if (IsPrimitiveCNode(in, prim::kPrimDropout)) {
+      if (!in->HasAttr(kAttrDuplicated) || GetValue<bool>(in->GetAttr(kAttrDuplicated)) != true) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
 }  // namespace
 
 const BaseRef DropoutAndDropoutGradUnifyMindIR::DefinePattern() const {
   VarPtr X = std::make_shared<Var>();
   VarPtr Y = std::make_shared<Var>();
-  auto dropout_prim = std::make_shared<Primitive>(kDropoutOpName);
+  auto dropout_var = std::make_shared<CondVar>(NotDuplicatedDropout);
   auto tuple_getitem_prim = prim::kPrimTupleGetItem;
   auto dropout_grad_prim = std::make_shared<Primitive>(kDropoutGradOpName);
-  MS_EXCEPTION_IF_NULL(dropout_prim);
+  MS_EXCEPTION_IF_NULL(dropout_var);
   MS_EXCEPTION_IF_NULL(dropout_grad_prim);
-  auto ref0 = VectorRef({dropout_prim, X});
+  auto ref0 = VectorRef({dropout_var, X});
   auto ref1 = VectorRef({tuple_getitem_prim, ref0, Y});
   return VectorRef({dropout_grad_prim, grad_input_, ref1});
 }

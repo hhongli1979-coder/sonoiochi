@@ -18,13 +18,12 @@
 #include "src/tensor.h"
 
 namespace mindspore::kernel {
-int EntranceSubGraphKernel::Execute(const KernelCallBack &before, const KernelCallBack &after) { return lite::RET_OK; }
+int EntranceSubGraphKernel::Execute(const KernelCallBack &, const KernelCallBack &) { return lite::RET_OK; }
 
 SubGraphKernel *EntranceSubGraphKernel::Create(Kernel *kernel) {
   auto sub_kernel = new kernel::EntranceSubGraphKernel(kernel);
   if (sub_kernel == nullptr) {
     MS_LOG(ERROR) << "create entrance subgraph failed!";
-    return nullptr;
   }
   return sub_kernel;
 }

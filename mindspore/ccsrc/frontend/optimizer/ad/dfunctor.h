@@ -146,18 +146,15 @@ class KPrim {
   // current_primal_fg is the specialized and AutoMonaded primal_fg.
   FuncGraphPtr KUserDefinedCellBprop(const FuncGraphPtr &bprop_fg, const FuncGraphPtr &current_primal_fg);
 
+  bool CheckCustomVjp(const FuncGraphPtr &bprop_fg) const;
+  FuncGraphPtr GetCustomVjpBprop(const FuncGraphPtr &bprop_fg);
   void clear() {
     bprop_registry_meta_.clear();
     bprop_registry_.clear();
   }
   FuncGraphPtr GetPossibleBprop(const PrimitivePtr &prim);
 
-#ifndef _WIN32
-  static void ExportBpropMindir(const py::object &obj);
-#endif
-
  private:
-  FuncGraphPtr GetBprop(const PrimitivePtr &prim, const pipeline::ResourceBasePtr &resources = nullptr) const;
   FuncGraphPtr GetFprop(const PrimitivePtr &prim) const;
   FuncGraphPtr GetPrimBprop(const PrimitivePtr &prim, const ValueNodePtr &value_node,
                             const pipeline::ResourceBasePtr &resources);

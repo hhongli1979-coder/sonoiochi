@@ -19,7 +19,7 @@ import mindspore.context as context
 import mindspore.nn as nn
 import mindspore.ops.operations._grad_ops as P
 from mindspore import Tensor
-from mindspore.common.api import ms_function
+from mindspore.common.api import jit
 
 
 class TraceGradNet(nn.Cell):
@@ -27,12 +27,12 @@ class TraceGradNet(nn.Cell):
         super(TraceGradNet, self).__init__()
         self.trace = P.TraceGrad()
 
-    @ms_function
+    @jit
     def construct(self, y_grad, x_shape):
         return self.trace(y_grad, x_shape)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_trace_grad_2d_int32():
@@ -51,7 +51,7 @@ def test_trace_grad_2d_int32():
         assert (x_grad.asnumpy() == grad_expect).all()
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_trace_grad_2d_double():

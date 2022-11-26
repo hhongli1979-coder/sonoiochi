@@ -17,7 +17,7 @@ from __future__ import absolute_import
 
 from mindspore.common import dtype as mstype
 from mindspore.common.initializer import initializer
-from mindspore.common.api import ms_function
+from mindspore.common.api import jit
 from mindspore.ops import operations as P
 from mindspore.ops import composite as C
 from mindspore.ops import functional as F
@@ -28,6 +28,7 @@ from mindspore._checkparam import Rel
 from mindspore.nn.optim.optimizer import Optimizer
 from mindspore.nn.optim.optimizer import opt_init_args_register
 from mindspore.nn.optim._dist_optimizer_registry import _register_dist_optimizer
+from mindspore.common._decorator import deprecated
 
 _lazy_adam_opt = C.MultitypeFuncGraph("lazy_adam_opt")
 
@@ -156,6 +157,40 @@ def _run_opt_with_sparse(opt, sparse_opt, push, pull, use_locking, use_nesterov,
 
 
 @_lazy_adam_opt.register("Function", "Function", "Function", "Function", "Bool", "Bool", "Bool", "Tensor", "Tensor",
+                         "Tensor", "Tensor", "Tensor", "Tensor", "MapTensor", "MapTensor", "MapTensor", "MapTensor",
+                         "Bool", "Bool")
+def _run_map_tensor_opt_with_sparse(opt, sparse_opt, push, pull, use_locking, use_nesterov, target, beta1_power,
+                                    beta2_power, beta1, beta2, eps, lr, gradient, params, m, v, ps_parameter,
+                                    cache_enable):
+    """Apply sparse lazy adam optimizer to the weight parameter when the gradient is sparse(MapTensor)."""
+    success = True
+    indices, values = gradient.get_data()
+
+    op_sqrt = P.Sqrt()
+
+    m_slice = m.get(indices)
+    v_slice = v.get(indices)
+
+    next_m = m_slice * beta1 + values * (1 - beta1)
+    next_v = v_slice * beta2 + values * values * (1 - beta2)
+
+    lr_t = lr * op_sqrt(1 - beta2_power) / (1 - beta1_power)
+
+    if use_nesterov:
+        m_temp = beta1 * next_m + values * (1 - beta1)
+        param_update = m_temp / (op_sqrt(next_v) + eps)
+    else:
+        param_update = next_m / (op_sqrt(next_v) + eps)
+
+    params_need_update = params.get(indices)
+    params.put(indices, params_need_update - lr_t * param_update)
+    m.put(indices, next_m)
+    v.put(indices, next_v)
+
+    return success
+
+
+@_lazy_adam_opt.register("Function", "Function", "Function", "Function", "Bool", "Bool", "Bool", "Tensor", "Tensor",
                          "Tensor", "Tensor", "Tensor", "Tensor", "Tensor", "Tensor", "Tensor", "Tensor", "Bool", "Bool")
 def _run_opt_with_one_number(opt, sparse_opt, push, pull, use_locking, use_nesterov, target, beta1_power, beta2_power,
                              beta1, beta2, eps, lr, gradient, params, moment1, moment2, ps_parameter, cache_enable):
@@ -209,9 +244,10 @@ class LazyAdam(Optimizer):
     Note:
         The sparse strategy is applied while the SparseGatherV2 operator is used for forward network. If the sparse
         strategy wants to be executed on the host, set the target to the CPU.
-        Please note, the sparse behavior is not equivalent to the original Adam algorithm, as only the current
-        indices parames will be updated.
-        The sparse feature is under continuous development.
+        Please note, the optimizer only updates the current index position of the network parameters
+        when the gradient is sparse.
+        The sparse behavior is not equivalent to the original Adam algorithm.
+        If you want to execute a sparse policy, target needs to be set to CPU.
 
         If parameters are not grouped, the `weight_decay` in optimizer will be applied on the network parameters without
         'beta' or 'gamma' in their names. Users can group parameters to change the strategy of decaying weight. When
@@ -284,7 +320,7 @@ class LazyAdam(Optimizer):
         loss_scale (float): A floating point value for the loss scale. Should be equal to or greater than 1. In general,
             use the default value. Only when `FixedLossScaleManager` is used for training and the `drop_overflow_update`
             in `FixedLossScaleManager` is set to False, then this value needs to be the same as the `loss_scale` in
-            `FixedLossScaleManager`. Refer to class :class:`mindspore.FixedLossScaleManager` for more details.
+            `FixedLossScaleManager`. Refer to class :class:`mindspore.amp.FixedLossScaleManager` for more details.
             Default: 1.0.
 
     Inputs:
@@ -331,6 +367,7 @@ class LazyAdam(Optimizer):
         >>> model = ms.Model(net, loss_fn=loss, optimizer=optim)
     """
 
+    @deprecated("2.0", "Adam", False)
     @opt_init_args_register
     def __init__(self, params, learning_rate=1e-3, beta1=0.9, beta2=0.999, eps=1e-8, use_locking=False,
                  use_nesterov=False, weight_decay=0.0, loss_scale=1.0):
@@ -351,14 +388,14 @@ class LazyAdam(Optimizer):
         self.moment2 = self._parameters.clone(prefix="moment2", init='zeros')
         self.opt = P.Adam(use_locking, use_nesterov)
         self.sparse_opt = P.FusedSparseLazyAdam(use_locking, use_nesterov)
-        self.sparse_opt.add_prim_attr("primitive_target", "CPU")
+        self.sparse_opt.set_device("CPU")
         self._ps_pull = P.Pull()
         self._ps_push = P.Push("Adam", [0, 1, 2])
         self._ps_push.add_prim_attr("use_nesterov", use_nesterov)
 
         self._init_distributed_opts(use_locking, use_nesterov)
 
-    @ms_function
+    @jit
     def construct(self, gradients):
         gradients = self.flatten_gradients(gradients)
         gradients = self.decay_weight(gradients)

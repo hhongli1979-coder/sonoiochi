@@ -22,12 +22,75 @@
 
 namespace mindspore {
 namespace pynative {
+namespace {
+template <typename S>
+ValuePtr Cast(S in, const TypeId &dst_type_id) {
+  switch (dst_type_id) {
+    case kNumberTypeInt32:
+      return std::make_shared<tensor::Tensor>(static_cast<int>(in), kInt32);
+    case kNumberTypeFloat16:
+      return std::make_shared<tensor::Tensor>(static_cast<float16>(in), kFloat16);
+    case kNumberTypeFloat32:
+      return std::make_shared<tensor::Tensor>(static_cast<float>(in), kFloat32);
+    case kNumberTypeBool:
+      return std::make_shared<tensor::Tensor>(static_cast<bool>(in), kBool);
+    case kNumberTypeInt64:
+      return std::make_shared<tensor::Tensor>(static_cast<int64_t>(in), kInt64);
+    case kNumberTypeFloat64:
+      return std::make_shared<tensor::Tensor>(static_cast<double>(in), kFloat64);
+    case kNumberTypeInt16:
+      return std::make_shared<tensor::Tensor>(static_cast<int16_t>(in), kInt16);
+    case kNumberTypeInt8:
+      return std::make_shared<tensor::Tensor>(static_cast<int8_t>(in), kInt8);
+    case kNumberTypeUInt64:
+      return std::make_shared<tensor::Tensor>(static_cast<uint64_t>(in), kUInt64);
+    case kNumberTypeUInt32:
+      return std::make_shared<tensor::Tensor>(static_cast<uint32_t>(in), kUInt32);
+    case kNumberTypeUInt16:
+      return std::make_shared<tensor::Tensor>(static_cast<uint16_t>(in), kUInt16);
+    case kNumberTypeUInt8:
+      return std::make_shared<tensor::Tensor>(static_cast<uint8_t>(in), kUInt8);
+    default:
+      MS_LOG(DEBUG) << "Not support cast to dst type: " << TypeIdToType(dst_type_id)->ToString();
+      return nullptr;
+  }
+}
+
+// This function is used to convert scalar value to another scalar value with destination data type.
+// The scope of scalar type includes common data types, such as `FP64`, `FP32`, `FP16, `Int64`, `Int32`, ...
+// The following sort is based on the hot spots of the data type.
+ValuePtr ScalarToDstDtypeValue(const ValuePtr &src_value, const TypeId &dst_type_id) {
+  MS_EXCEPTION_IF_NULL(src_value);
+  if (src_value->isa<Int64Imm>()) {
+    const auto &int64_v = src_value->cast<Int64ImmPtr>();
+    return Cast<int64_t>(int64_v->value(), dst_type_id);
+  } else if (src_value->isa<FP32Imm>()) {
+    const auto &fp32_v = src_value->cast<FP32ImmPtr>();
+    return Cast<float>(fp32_v->value(), dst_type_id);
+  } else if (src_value->isa<Int32Imm>()) {
+    const auto &int32_v = src_value->cast<Int32ImmPtr>();
+    return Cast<int32_t>(int32_v->value(), dst_type_id);
+  } else if (src_value->isa<FP64Imm>()) {
+    const auto &fp64_v = src_value->cast<FP64ImmPtr>();
+    return Cast<double>(fp64_v->value(), dst_type_id);
+  } else if (src_value->isa<BoolImm>()) {
+    const auto &bool_v = src_value->cast<BoolImmPtr>();
+    return Cast<bool>(bool_v->value(), dst_type_id);
+  } else if (src_value->isa<Int16Imm>()) {
+    const auto &int16_v = src_value->cast<Int16ImmPtr>();
+    return Cast<int16_t>(int16_v->value(), dst_type_id);
+  } else {
+    MS_LOG(DEBUG) << "Now, the value [" << src_value->ToString() << "] is not supported to cast directly.";
+    return nullptr;
+  }
+}
+}  // namespace
 const char kOpsFunctionModelName[] = "mindspore.ops.functional";
 
 void CastOperation::DoCast(const FrontendOpRunInfoPtr &op_run_info) {
   if (cast_prim_ == nullptr) {
     const auto &cast_prim = python_adapter::GetPyFn(kOpsFunctionModelName, "cast");
-    const auto &adapter = py::cast<PrimitivePyAdapterPtr>(cast_prim);
+    const auto &adapter = cast_prim.cast<PrimitivePyAdapterPtr>();
     MS_EXCEPTION_IF_NULL(adapter);
     cast_prim_ = adapter->attached_primitive();
     if (cast_prim_ == nullptr) {
@@ -118,10 +181,9 @@ void CastOperation::GetDstType(const FrontendOpRunInfoPtr &op_run_info,
     bool has_scalar_int64 = false;
     bool has_tensor_int8 = false;
     // Find the maximum priority of the same dtype
-    size_t input_size = op_run_info->input_value.size();
     for (size_t index : indexes) {
-      if (index >= input_size) {
-        MS_LOG(EXCEPTION) << "The index " << index << " exceeds the size of py_args " << input_size;
+      if (index >= op_run_info->input_size) {
+        MS_LOG(EXCEPTION) << "The index " << index << " exceeds the size of py_args " << op_run_info->input_size;
       }
       const auto &v = op_run_info->input_value[index];
       if (v->isa<FloatImm>()) {
@@ -191,9 +253,19 @@ void CastOperation::GetTypeIndex(const std::vector<SignatureEnumDType> &dtypes,
 
 ValuePtr CastOperation::DoAutoCast(const FrontendOpRunInfoPtr &op_run_info, const ValuePtr &v, const TypeId &type_id,
                                    const std::string &op_name, size_t index) const {
+  // Step 1: Cast scalar value to another scalar value with destination data type.
+  // It is used to avoid to call `cast infer value function` or launch cast op to backend.
+  ValuePtr dst_value = ScalarToDstDtypeValue(v, type_id);
+  if (dst_value != nullptr) {
+    MS_LOG(DEBUG) << "Source value: " << v->ToString() << " cast to value: " << dst_value->ToString();
+    return dst_value;
+  }
+  // When step 1 does not work, creating a cast op to get destination data type value.
   MS_EXCEPTION_IF_NULL(op_run_info);
   MS_EXCEPTION_IF_NULL(v);
+  constexpr auto input_size = 2;
   const auto &cast_run_info = std::make_shared<FrontendOpRunInfo>();
+  cast_run_info->grad_flag = op_run_info->grad_flag;
   MS_EXCEPTION_IF_NULL(cast_prim_);
   cast_run_info->op_prim = cast_prim_;
   cast_run_info->base_op_run_info.op_name = prim::kPrimCast->name();
@@ -203,7 +275,9 @@ ValuePtr CastOperation::DoAutoCast(const FrontendOpRunInfoPtr &op_run_info, cons
   cast_run_info->base_op_run_info.lazy_build = op_run_info->base_op_run_info.lazy_build;
   (void)cast_run_info->input_value.emplace_back(v);
   (void)cast_run_info->input_value.emplace_back(GetDstType(type_id));
-  return PyNativeAlgo::Common::GetPyNativeExecutor()->forward_executor()->RunOpForward(cast_run_info);
+  cast_run_info->input_size = input_size;
+  PyNativeAlgo::Common::GetPyNativeExecutor()->forward_executor()->RunOpForward(cast_run_info);
+  return cast_run_info->out_value;
 }
 
 ValuePtr CastOperation::DoParamMixPrecisionCast(const FrontendOpRunInfoPtr &op_run_info, bool *is_cast,
@@ -300,14 +374,14 @@ void CastOperation::DoSignatureCast(const FrontendOpRunInfoPtr &op_run_info,
     }
 
     if (IsValueTypeInvalid(v)) {
+      std::string type_str = v->type() == nullptr ? "None, value is \"" + v->ToString() + "\"" : v->type()->ToString();
       MS_EXCEPTION(TypeError) << "For '" << op_run_info->op_prim->name() << "', the " << (i + 1) << "th input "
                               << signature[i].name << " can not be implicitly converted. "
-                              << "Its type is " << v->ToString() << ". Only support Tensor or Scalar.";
+                              << "Its type is " << type_str << ". Only support Tensor or Scalar.";
     }
     MS_LOG(DEBUG) << "Implicit cast for " << op_run_info->base_op_run_info.op_name << " " << i
                   << "th input, and to type " << TypeIdToType(it->second)->ToString();
-    const auto &cast_output = DoAutoCast(op_run_info, v, it->second, op_run_info->base_op_run_info.op_name, i);
-    input_args[i] = cast_output;
+    input_args[i] = DoAutoCast(op_run_info, v, it->second, op_run_info->base_op_run_info.op_name, i);
   }
 }
 
@@ -321,7 +395,7 @@ void CastOperation::SetTensorMixPrecisionCast(const FrontendOpRunInfoPtr &op_run
   }
   MS_EXCEPTION_IF_NULL(op_run_info->op_prim);
   const auto &signature = op_run_info->op_prim->signatures();
-  for (size_t i = 0; i < op_run_info->input_value.size(); i++) {
+  for (size_t i = 0; i < op_run_info->input_size; i++) {
     const auto &v = op_run_info->input_value[i];
     auto sig = SignatureEnumRW::kRWDefault;
     if (!signature.empty()) {
@@ -376,9 +450,8 @@ void CastOperation::SetImplicitCast(const FrontendOpRunInfoPtr &op_run_info) {
         --sig_size;
       }
     }
-    auto size = op_run_info->input_value.size();
-    if (sig_size > 0 && sig_size != size) {
-      MS_EXCEPTION(ValueError) << op_run_info->base_op_run_info.op_name << " inputs size " << size
+    if (sig_size > 0 && sig_size != op_run_info->input_size) {
+      MS_EXCEPTION(ValueError) << op_run_info->base_op_run_info.op_name << " inputs size " << op_run_info->input_size
                                << " does not match the requires "
                                << "signature size " << sig_size;
     }

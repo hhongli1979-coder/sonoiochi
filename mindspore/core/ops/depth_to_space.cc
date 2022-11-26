@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+#include <set>
 #include "ops/depth_to_space.h"
 #include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
@@ -34,6 +35,11 @@ void DepthToSpace::set_format(const Format &format) {
 
 Format DepthToSpace::get_format() const { return Format(GetValue<int64_t>(GetAttr(kFormat))); }
 
+std::string DepthToSpace::get_mode() const {
+  auto mode_ptr = GetAttr(kMode);
+  return GetValue<std::string>(mode_ptr);
+}
+
 void DepthToSpace::Init(const int64_t block_size, const Format &format) {
   this->set_block_size(block_size);
   this->set_format(format);
@@ -53,9 +59,12 @@ abstract::ShapePtr DepthToSpaceInferShape(const PrimitivePtr &primitive,
 
   auto shape_map = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex0]->BuildShape());
   auto x_shape = shape_map[kShape];
+  if (IsDynamicRank(x_shape)) {
+    return std::make_shared<abstract::Shape>(std::vector<int64_t>{-2});
+  }
   auto data_format_ptr = primitive->GetAttr("format");
   int64_t format = CheckAndConvertUtils::GetAndCheckFormat(primitive->GetAttr("format"));
-  primitive->AddAttr("data_format", data_format_ptr);
+  (void)primitive->AddAttr("data_format", data_format_ptr);
   const int64_t dim_0 = 0;
   const int64_t dim_1 = 1;
   const int64_t dim_2 = 2;
@@ -72,12 +81,18 @@ abstract::ShapePtr DepthToSpaceInferShape(const PrimitivePtr &primitive,
                              << block_size;
   }
   (void)CheckAndConvertUtils::CheckInteger("block_size", block_size % dim_1, kEqual, 0, prim_name);
-  (void)CheckAndConvertUtils::CheckInteger("x_shape[1] % (block_size*block_size)",
-                                           x_shape[dim_1] % (block_size * block_size), kEqual, 0, prim_name);
   auto out_shape = x_shape;
-  out_shape[dim_1] /= block_size * block_size;
-  out_shape[dim_2] *= block_size;
-  out_shape[dim_3] *= block_size;
+  if (out_shape[dim_1] != abstract::Shape::kShapeDimAny) {
+    (void)CheckAndConvertUtils::CheckInteger("x_shape[1] % (block_size*block_size)",
+                                             x_shape[dim_1] % (block_size * block_size), kEqual, 0, prim_name);
+    out_shape[dim_1] /= block_size * block_size;
+  }
+  if (out_shape[dim_2] != abstract::Shape::kShapeDimAny) {
+    out_shape[dim_2] *= block_size;
+  }
+  if (out_shape[dim_3] != abstract::Shape::kShapeDimAny) {
+    out_shape[dim_3] *= block_size;
+  }
   if (format == Format::NHWC) {
     out_shape = {out_shape[dim_0], out_shape[dim_2], out_shape[dim_3], out_shape[dim_1]};
   }

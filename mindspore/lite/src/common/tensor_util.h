@@ -38,7 +38,7 @@ void FreeTensorListC(TensorListC *tensorlist_c, std::shared_ptr<Allocator> alloc
 int TensorList2TensorListC(TensorList *src, TensorListC *dst, std::shared_ptr<Allocator> allocator = nullptr);
 int TensorListC2TensorList(const TensorListC *src, TensorList *dst);
 int GenerateInTensorC(const std::vector<lite::Tensor *> &inputs, std::vector<TensorC *> *in_tensor_c,
-                      std::shared_ptr<Allocator> allocator = nullptr);
+                      const std::shared_ptr<Allocator> &allocator = nullptr);
 int GenerateOutTensorC(const OpParameter *const parameter, const std::vector<lite::Tensor *> &outputs,
                        std::vector<TensorC *> *out_tensor_c, std::shared_ptr<Allocator> allocator = nullptr);
 int CheckTensorsInvalid(const std::vector<Tensor *> &tensors);
@@ -58,7 +58,7 @@ int CastCommonTensorData(Tensor *dst, Tensor *src, bool support_fp16);
 int CastTensorListTensorData(TensorList *dst_tensorlist, TensorList *src_tensorlist, bool support_fp16);
 TypeId TensorListDataType(Tensor *tensor);
 TensorList *MallocTensorListDataAccordingToTensorListC(Tensor *tensor, TensorListC *tensor_list_c);
-int DecodeTensorLsit(Tensor *tensor, const int *src_data);
+int DecodeTensorLsit(Tensor *tensor, const int *src_data, size_t length);
 Tensor *CreateTensorList(const std::vector<int> &shape, const Category &src_category, const void *src_data);
 int CopyTensorListTensorDataType(TensorList *dst_tensorlist, TensorList *src_tensorlist);
 void SetTensorListTensorDataType(const TypeId &data_type, Tensor *tensor);

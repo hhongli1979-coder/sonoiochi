@@ -16,10 +16,9 @@
 #ifndef MINDSPORE_CCSRC_MINDDATA_DATASET_UTIL_PATH_H_
 #define MINDSPORE_CCSRC_MINDDATA_DATASET_UTIL_PATH_H_
 
-#include <dirent.h>
 #include <memory>
 #include <string>
-
+#include "utils/os.h"
 #include "minddata/dataset/util/status.h"
 
 namespace mindspore {
@@ -93,6 +92,8 @@ class Path {
   bool Exists();
 
   bool IsDirectory();
+
+  bool IsFile();
 
   Status CreateDirectory(bool is_common_dir = false);
 

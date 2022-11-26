@@ -51,7 +51,7 @@ TEST_F(MindDataTestPipeline, TestTFRecordDatasetBasic) {
   EXPECT_NE(random_horizontal_flip_op, nullptr);
 
   // Create a Map operation on ds
-  ds = ds->Map({decode_op, random_horizontal_flip_op}, {}, {}, {"image"});
+  ds = ds->Map({decode_op, random_horizontal_flip_op}, {}, {});
   EXPECT_NE(ds, nullptr);
 
   // Create a Batch operation on ds
@@ -109,7 +109,7 @@ TEST_F(MindDataTestPipeline, TestTFRecordDatasetBasicGetters) {
   EXPECT_NE(random_horizontal_flip_op, nullptr);
 
   // Create a Map operation on ds
-  ds = ds->Map({random_horizontal_flip_op}, {}, {}, {"image"});
+  ds = ds->Map({random_horizontal_flip_op}, {}, {});
   EXPECT_NE(ds, nullptr);
 
   // Create a Batch operation on ds
@@ -489,7 +489,7 @@ TEST_F(MindDataTestPipeline, TestTFRecordDatasetExeception) {
   EXPECT_EQ(ds2->CreateIterator(), nullptr);
 
   // This case expected to fail because the file of schema is not exist.
-  std::shared_ptr<Dataset> ds4 = TFRecord({file_path, "notexist.json"});
+  std::shared_ptr<Dataset> ds4 = TFRecord({file_path}, "notexist.json");
   EXPECT_EQ(ds4->CreateIterator(), nullptr);
 
   // This case expected to fail because num_samples is negative.

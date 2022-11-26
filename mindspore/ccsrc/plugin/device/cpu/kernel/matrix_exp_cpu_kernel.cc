@@ -56,25 +56,6 @@ array2d<double, num_prods_18, num_prods_18> b18 = {
    {0., 0., -9.23364619367118555360e-02, -1.69364939002081722752e-02, -1.40086798182036094347e-05}}};
 }  // namespace
 
-bool MatrixExpCpuKernelMod::CheckInputShape() {
-  static constexpr int kNumber1 = 1;
-  static constexpr int kNumber2 = 2;
-  size_t shape_size_x = input_shape_.size();
-  if (shape_size_x < kNumber2) {
-    MS_LOG(ERROR) << "For MatrixExp, the input x must be at least rank 2.";
-    return false;
-  }
-  if (input_shape_.at(shape_size_x - kNumber1) < kNumber1) {
-    MS_LOG(ERROR) << "For MatrixExp, the input x's last dimension must be at least 1.";
-    return false;
-  }
-  if (input_shape_.at(shape_size_x - kNumber2) != input_shape_.at(shape_size_x - kNumber1)) {
-    MS_LOG(ERROR) << "For MatrixExp, the last two dimensions of input x must be equal.";
-    return false;
-  }
-  return true;
-}
-
 bool MatrixExpCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
                                  const std::vector<KernelTensorPtr> &outputs) {
   auto kernel_ptr = std::dynamic_pointer_cast<ops::MatrixExp>(base_operator);
@@ -92,22 +73,17 @@ int MatrixExpCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const st
                                   const std::map<uint32_t, tensor::TensorPtr> &others) {
   int ret = 0;
   if ((ret = NativeCpuKernelMod::Resize(base_operator, inputs, outputs, others)) != 0) {
-    MS_LOG(WARNING) << kernel_name_ << " reinit failed.";
     return ret;
   }
   auto input_shape = inputs.at(kIndex0)->GetShapeVector();
   (void)std::transform(input_shape.begin(), input_shape.end(), std::back_inserter(input_shape_), LongToSize);
-  if (!CheckInputShape()) {
-    MS_LOG(ERROR) << "For '" << kernel_name_ << "', input shape is invalid";
-    return KRET_RESIZE_FAILED;
-  }
   return 0;
 }
 
 template <typename Derived1, typename Derived2, typename Derived3>
 void MatrixExpCpuKernelMod::MTaylorApproximant(const Eigen::MatrixBase<Derived1> &A,
                                                const Eigen::MatrixBase<Derived2> &I, int order,
-                                               Eigen::MatrixBase<Derived3> *E) {
+                                               Eigen::MatrixBase<Derived3> *E) const {
   constexpr int exp_order_1 = 1, exp_order_2 = 2, exp_order_4 = 4, exp_order_8 = 8, exp_order_12 = 12;
   auto A2 = A * A;
   auto A3 = A * A2;
@@ -144,10 +120,11 @@ void MatrixExpCpuKernelMod::MTaylorApproximant(const Eigen::MatrixBase<Derived1>
 
 template <typename Derived1, typename Derived2>
 void MatrixExpCpuKernelMod::MexpImpl(const Eigen::MatrixBase<Derived1> &A, const Eigen::MatrixBase<Derived2> &I,
-                                     Eigen::MatrixBase<Derived1> *mexp) {
+                                     Eigen::MatrixBase<Derived1> *mexp) const {
   const auto norm = A.cwiseAbs().colwise().sum().maxCoeff();
   constexpr std::array<int, total_n_degs> m_vals = {1, 2, 4, 8, 12, 18};
   constexpr int cut_deg = 2;
+  int64_t s = -1;
   if (data_type_ == kNumberTypeFloat16 || data_type_ == kNumberTypeFloat || data_type_ == kNumberTypeComplex64) {
     constexpr std::array<float, total_n_degs> thetas_float = {1.192092800768788e-07, 5.978858893805233e-04,
                                                               5.116619363445086e-02, 5.800524627688768e-01,
@@ -159,16 +136,7 @@ void MatrixExpCpuKernelMod::MexpImpl(const Eigen::MatrixBase<Derived1> &A, const
       }
     }
     if (norm >= thetas_float[total_n_degs - cut_deg]) {
-      int64_t s = ceil(log2(norm / thetas_float[total_n_degs - 1]));
-      if (s <= 0) {
-        s = 0;
-      }
-      const auto pow2s = pow(2, s);
-      const auto A_scaled = A / pow2s;
-      MTaylorApproximant(A_scaled, I, m_vals[total_n_degs - 1], mexp);
-      for (int k = 0; k < s; k++) {
-        *mexp = (*mexp) * (*mexp);
-      }
+      s = ceil(log2(norm / thetas_float[total_n_degs - 1]));
     }
   } else {
     constexpr std::array<double, total_n_degs> thetas_double = {2.220446049250313e-16, 2.580956802971767e-08,
@@ -181,17 +149,17 @@ void MatrixExpCpuKernelMod::MexpImpl(const Eigen::MatrixBase<Derived1> &A, const
       }
     }
     if (norm >= thetas_double[total_n_degs - cut_deg]) {
-      int64_t s = ceil(log2(norm / thetas_double[total_n_degs - 1]));
-      if (s <= 0) {
-        s = 0;
-      }
-      const auto pow2s = pow(2, s);
-      const auto A_scaled = A / pow2s;
-      MTaylorApproximant(A_scaled, I, m_vals[total_n_degs - 1], mexp);
-      for (int k = 0; k < s; k++) {
-        *mexp = (*mexp) * (*mexp);
-      }
+      s = ceil(log2(norm / thetas_double[total_n_degs - 1]));
     }
+  }
+  if (s <= 0) {
+    s = 0;
+  }
+  const auto pow2s = pow(2, s);
+  const auto A_scaled = A / pow2s;
+  MTaylorApproximant(A_scaled, I, m_vals[total_n_degs - 1], mexp);
+  for (int k = 0; k < s; k++) {
+    *mexp = (*mexp) * (*mexp);
   }
 }
 
@@ -203,12 +171,12 @@ bool MatrixExpCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr> &
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kMatrixExpOutputsNum, kernel_name_);
   auto input_x = reinterpret_cast<T *>(inputs[0]->addr);
   auto output_y = reinterpret_cast<T *>(outputs[0]->addr);
-  int64_t m = *(input_shape_.end() - 1);
+  int64_t m = SizeToLong(*(input_shape_.end() - 1));
   int64_t size_mm = m * m;
   typedef Eigen::Matrix<T, Eigen::Dynamic, Eigen::Dynamic, Eigen::RowMajor> MatrixXd;
   MatrixXd I(m, m);
-  I.setIdentity();
-  int64_t total = inputs[0]->size / sizeof(T);
+  (void)I.setIdentity();
+  int64_t total = SizeToLong(inputs[0]->size / sizeof(T));
   int64_t matrix_num = total / size_mm;
   auto task = [this, &input_x, &output_y, &I, m](size_t start, size_t end) {
     for (size_t i = start; i < end; i++) {
@@ -223,11 +191,11 @@ bool MatrixExpCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr> &
   return true;
 }
 
-void MatrixExpCpuKernelMod::TyepChangeForFp16(int64_t i, int64_t m, int64_t size_mm, mindspore::Float16 *input_x,
-                                              mindspore::Float16 *output_y) {
+void MatrixExpCpuKernelMod::TyepChangeForFp16(int64_t i, int64_t m, int64_t size_mm, const mindspore::Float16 *input_x,
+                                              mindspore::Float16 *output_y) const {
   typedef Eigen::Matrix<float, Eigen::Dynamic, Eigen::Dynamic, Eigen::RowMajor> MatrixXd;
   MatrixXd I(m, m);
-  I.setIdentity();
+  (void)I.setIdentity();
   MatrixXd matrix_x(m, m);
   MatrixXd matrix_y(m, m);
   for (int p = 0; p < m; p++) {
@@ -253,12 +221,12 @@ bool MatrixExpCpuKernelMod::LaunchKernelFP16(const std::vector<kernel::AddressPt
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kMatrixExpOutputsNum, kernel_name_);
   auto input_x = reinterpret_cast<T *>(inputs[0]->addr);
   auto output_y = reinterpret_cast<T *>(outputs[0]->addr);
-  int64_t m = *(input_shape_.end() - 1);
+  int64_t m = SizeToLong(*(input_shape_.end() - 1));
   int64_t size_mm = m * m;
   typedef Eigen::Matrix<T, Eigen::Dynamic, Eigen::Dynamic, Eigen::RowMajor> MatrixXd;
   MatrixXd I(m, m);
-  I.setIdentity();
-  int64_t total = inputs[0]->size / sizeof(T);
+  (void)I.setIdentity();
+  int64_t total = SizeToLong(inputs[0]->size / sizeof(T));
   int64_t matrix_num = total / size_mm;
   auto task = [this, &input_x, &output_y, m, size_mm](size_t start, size_t end) {
     for (size_t i = start; i < end; i++) {

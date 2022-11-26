@@ -28,6 +28,19 @@
 #include "include/backend/visible.h"
 
 namespace mindspore {
+namespace plugin_loader {
+class PluginLoader {
+ public:
+  static bool LoadDynamicLib(const std::string &plugin_file, std::map<std::string, void *> *all_handles,
+                             std::stringstream *err_msg);
+  static void CloseDynamicLib(const std::string &dl_name, void *handle);
+  static bool GetPluginPath(std::string *file_path);
+
+ private:
+  static std::string GetDynamicLibName(const std::string &plugin_file);
+};
+}  // namespace plugin_loader
+
 namespace device {
 using DeviceContextCreator = std::function<std::shared_ptr<DeviceContext>(const DeviceContextKey &)>;
 
@@ -35,23 +48,32 @@ class BACKEND_EXPORT DeviceContextManager {
  public:
   static DeviceContextManager &GetInstance();
   void Register(const std::string &device_name, DeviceContextCreator &&device_context_creator);
-  DeviceContext *GetOrCreateDeviceContext(const DeviceContextKey &device_context_key);
+  DeviceContext *GetOrCreateDeviceContext(const DeviceContextKey &device_context_key, string jit_level = "");
   void UpdateDeviceContextKey(const DeviceContextKey &old_key, const DeviceContextKey &new_key);
   void ClearDeviceContexts();
   void WaitTaskFinishOnDevice() const;
+  void UnloadPlugin();
+  std::string GetErrorMsg() const;
 
  private:
   DeviceContextManager() = default;
   ~DeviceContextManager() = default;
   DISABLE_COPY_AND_ASSIGN(DeviceContextManager);
+  void LoadPlugin();
+
+  std::map<std::string, void *> plugin_maps_;
+  bool load_init_;
+  std::string plugin_path_;
 
   // The string converted from DeviceContextKey -> DeviceContextPtr.
   std::map<std::string, DeviceContextPtr> device_contexts_;
   // The name of device -> DeviceContextCreator.
   std::map<std::string, DeviceContextCreator> device_context_creators_;
+  // record error message of dlopen, print when create device_context failed.
+  std::stringstream dlopen_error_msg_;
 };
 
-class DeviceContextRegister {
+class BACKEND_EXPORT DeviceContextRegister {
  public:
   DeviceContextRegister(const std::string &device_name, DeviceContextCreator &&runtime_creator) {
     DeviceContextManager::GetInstance().Register(device_name, std::move(runtime_creator));

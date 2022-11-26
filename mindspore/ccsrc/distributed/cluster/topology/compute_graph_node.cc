@@ -63,7 +63,7 @@ bool ComputeGraphNode::Initialize() {
   bool success = false;
   if (!enable_ssl) {
     success = ReconnectIfNeeded(std::bind(&ComputeGraphNode::Register, this),
-                                "Failed to register and try to reconnect to the meta server.", kExecuteRetryNum);
+                                "Failed to register and try to reconnect to the meta server.", kCgnExecuteRetryNum);
   } else {
     const auto &server_url = meta_server_addr_.GetUrl();
     size_t retry = 10;
@@ -155,6 +155,7 @@ bool ComputeGraphNode::Finalize(bool force) {
 
 bool ComputeGraphNode::Register() {
   MS_EXCEPTION_IF_NULL(hb_client_);
+  MS_EXCEPTION_IF_NULL(tcp_client_);
   const auto &server_url = meta_server_addr_.GetUrl();
   if (!hb_client_->IsConnected(server_url)) {
     if (!hb_client_->Connect(server_url, kNoRetry)) {
@@ -264,9 +265,9 @@ bool ComputeGraphNode::Heartbeat() {
             if (abnormal_callback_ != nullptr) {
               (*abnormal_callback_)();
             }
-            MS_LOG(EXCEPTION) << "Failed to connect to the meta server.";
+            MS_LOG(EXCEPTION) << "Failed to connect to the meta server. Maybe it has exited. Please check log.";
           } else {
-            MS_LOG(ERROR) << "Failed to connect to the meta server.";
+            MS_LOG(ERROR) << "Failed to connect to the meta server. Maybe it has exited. Please check log.";
           }
         }
       } else {
@@ -281,9 +282,11 @@ bool ComputeGraphNode::Heartbeat() {
           if (abnormal_callback_ != nullptr) {
             (*abnormal_callback_)();
           }
+          delete response;
           MS_LOG(EXCEPTION) << "The state of the cluster is error, total nodes num: " << nodes_num
                             << ", abnormal nodes num: " << abnormal_nodes_num;
         }
+        delete response;
       }
 
       (void)sleep(interval);
@@ -314,6 +317,9 @@ bool ComputeGraphNode::ReconnectIfNeeded(const std::function<bool(void)> &func, 
 }
 
 bool ComputeGraphNode::Reconnect() {
+  MS_ERROR_IF_NULL_W_RET_VAL(tcp_client_, false);
+  MS_ERROR_IF_NULL_W_RET_VAL(hb_client_, false);
+
   auto server_url = meta_server_addr_.GetUrl();
   // Disconnect from meta server node firstly.
   while (tcp_client_->IsConnected(server_url)) {
@@ -344,7 +350,7 @@ bool ComputeGraphNode::SendMessageToMSN(const std::string msg_name, const std::s
 
   if (sync) {
     auto retval = tcp_client_->SendSync(std::move(message));
-    if (retval > 0) {
+    if (retval) {
       return true;
     } else {
       return false;
@@ -424,6 +430,7 @@ bool ComputeGraphNode::ExchangeMetadata(const std::string &biz, const size_t &ra
                                         const std::vector<std::string> &values,
                                         std::map<std::string, std::string> *results, uint32_t timeout) {
   std::unique_lock<std::shared_mutex> lock(exchange_meta_mutex_);
+  MS_ERROR_IF_NULL_W_RET_VAL(results, false);
   MS_LOG(INFO) << "Start to exchange metadata for the biz: " << biz;
   if (names_prefix.size() != values.size()) {
     return false;

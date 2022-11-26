@@ -34,6 +34,9 @@ abstract::ShapePtr GerInferShape(const PrimitivePtr &primitive, const std::vecto
   }
   auto first_input_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape())[kShape];
   auto second_input_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[1]->BuildShape())[kShape];
+  if (IsDynamicRank(first_input_shape) || IsDynamicRank(second_input_shape)) {
+    return std::make_shared<abstract::Shape>(std::vector<int64_t>{-2});
+  }
 
   int64_t batch_rank = 0;
   if (primitive->HasAttr(kBatchRank)) {
@@ -77,8 +80,8 @@ TypePtr GerInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr
     MS_EXCEPTION_IF_NULL(item);
   }
   std::map<std::string, TypePtr> types;
-  types.emplace("x1", input_args[0]->BuildType());
-  types.emplace("x2", input_args[1]->BuildType());
+  (void)types.emplace("x1", input_args[0]->BuildType());
+  (void)types.emplace("x2", input_args[1]->BuildType());
   return CheckAndConvertUtils::CheckTensorTypeSame(types, valid_types, prim_name);
 }
 }  // namespace

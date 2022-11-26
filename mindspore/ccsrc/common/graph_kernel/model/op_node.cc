@@ -33,35 +33,42 @@
 
 namespace mindspore::graphkernel::inner {
 std::vector<int64_t> GetListInt(const ValuePtr &attr_value) {
-  bool is_int64 = true;
-  auto get_int_value = [&is_int64](const ValuePtr &value) -> int64_t {
-    if (value->isa<Int64Imm>()) {
-      return GetValue<int64_t>(value);
-    }
-    is_int64 = false;
-    return static_cast<int64_t>(GetValue<int>(value));
-  };
   std::vector<int64_t> list_int;
   const auto &vals = attr_value->cast<ValueSequencePtr>()->value();
-  (void)std::transform(vals.begin(), vals.end(), std::back_inserter(list_int), get_int_value);
-  if (!is_int64) {
-    MS_LOG(WARNING) << "Vector type should be 'int64_t' but got 'int'";
-  }
+  (void)std::transform(vals.begin(), vals.end(), std::back_inserter(list_int),
+                       [](const ValuePtr &v) { return AnfUtils::GetIntValue(v); });
   return list_int;
 }
 
-AbstractBasePtr InferShapeTypeWithAbstract(const PrimitivePtr &prim, const AbstractBasePtrList &abs_list) {
+BaseShapePtr InferShapeWithAbstract(const PrimitivePtr &prim, const AbstractBasePtrList &abs_list) {
   auto &frontend_infer_func = abstract::GetPrimitiveToEvalImplMap();
   auto iter = frontend_infer_func.find(prim);
   if (iter != frontend_infer_func.end()) {
     MS_EXCEPTION_IF_CHECK_FAIL(iter->second.IsImplInferShapeAndType(), "There is no infer-abstract implement!");
-    return iter->second.InferShapeAndType(nullptr, prim, abs_list);
+    return iter->second.InferShape(prim, abs_list);
   }
   auto &backend_infer_func = abstract::GetPrimitiveToBackendEvalImplMap();
   auto iter2 = backend_infer_func.find(prim);
   if (iter2 != backend_infer_func.end()) {
     MS_EXCEPTION_IF_CHECK_FAIL(iter2->second.IsImplInferShapeAndType(), "There is no infer-abstract implement!");
-    return iter2->second.InferShapeAndType(nullptr, prim, abs_list);
+    return iter2->second.InferShape(prim, abs_list);
+  } else {
+    MS_LOG(EXCEPTION) << "The infer function of [" << prim->name() << "] is not defined.";
+  }
+}
+
+TypePtr InferTypeWithAbstract(const PrimitivePtr &prim, const AbstractBasePtrList &abs_list) {
+  auto &frontend_infer_func = abstract::GetPrimitiveToEvalImplMap();
+  auto iter = frontend_infer_func.find(prim);
+  if (iter != frontend_infer_func.end()) {
+    MS_EXCEPTION_IF_CHECK_FAIL(iter->second.IsImplInferShapeAndType(), "There is no infer-abstract implement!");
+    return iter->second.InferType(prim, abs_list);
+  }
+  auto &backend_infer_func = abstract::GetPrimitiveToBackendEvalImplMap();
+  auto iter2 = backend_infer_func.find(prim);
+  if (iter2 != backend_infer_func.end()) {
+    MS_EXCEPTION_IF_CHECK_FAIL(iter2->second.IsImplInferShapeAndType(), "There is no infer-abstract implement!");
+    return iter2->second.InferType(prim, abs_list);
   } else {
     MS_LOG(EXCEPTION) << "The infer function of [" << prim->name() << "] is not defined.";
   }
@@ -81,21 +88,6 @@ tensor::TensorPtr InferValueWithAbstract(const PrimitivePtr &prim, const Abstrac
   return nullptr;
 }
 
-NodeBase ExtractAbstract(const AbstractBasePtr &abs) {
-  NodeBase node;
-  if (abs->isa<abstract::AbstractTensor>()) {
-    auto shape_ptr = abs->BuildShape()->cast<abstract::ShapePtr>();
-    if (shape_ptr != nullptr) {
-      node.shape = shape_ptr->shape();
-    }
-    node.type = abs->cast<abstract::AbstractTensorPtr>()->element()->BuildType()->type_id();
-  } else {  // abstract::AbstractScalar
-    // leave the node.shape empty
-    node.type = abs->BuildType()->type_id();
-  }
-  return node;
-}
-
 void PrimOp::SetAbastractsFromAttrs(const PrimitivePtr &primitive, const mindspore::HashSet<size_t> &convert_input_list,
                                     AbstractBasePtrList *inputs_abstract, std::vector<std::string> input_names_vec) {
   for (size_t index = 0; index < input_names_vec.size(); ++index) {
@@ -112,31 +104,61 @@ void PrimOp::SetAbastractsFromAttrs(const PrimitivePtr &primitive, const mindspo
   }
 }
 
-NodeBaseList PrimOp::InferShapeType(const NodePtrList &inputs, const DAttrs &attrs) {
-  auto op_primc_fns = ops::OpPrimCRegister::GetInstance().GetPrimCMap();
+std::pair<PrimitivePtr, AbstractBasePtrList> PrimOp::GenPrimAndAbstract(const NodePtrList &inputs,
+                                                                        const DAttrs &attrs) const {
+  const auto &op_primc_fns = ops::OpPrimCRegister::GetInstance().GetPrimCMap();
   const auto iter = op_primc_fns.find(op_);
   if (iter == op_primc_fns.end()) {
-    MS_LOG(EXCEPTION) << "The PrimitiveC of [" << op_ << "] is not defined.";
+    return std::pair<PrimitivePtr, AbstractBasePtrList>(nullptr, {});
   }
   auto primc = iter->second();
   (void)primc->SetAttrs(attrs);
-  AbstractBasePtrList inputs_abstract;
-  (void)std::transform(inputs.begin(), inputs.end(), std::back_inserter(inputs_abstract),
-                       [](const NodePtr &node) -> AbstractBasePtr {
-                         return std::make_shared<abstract::AbstractTensor>(TypeIdToType(node->type), node->shape);
-                       });
-  RectifyAbstract(primc, &inputs_abstract);
-  AbstractBasePtr infer_result = InferShapeTypeWithAbstract(primc, inputs_abstract);
-  MS_EXCEPTION_IF_NULL(infer_result);
-  NodeBaseList result;
-  if (infer_result->isa<abstract::AbstractTuple>()) {
-    for (auto abs : infer_result->cast<abstract::AbstractTuplePtr>()->elements()) {
-      (void)result.emplace_back(ExtractAbstract(abs));
-    }
-  } else {
-    (void)result.emplace_back(ExtractAbstract(infer_result));
+  AbstractBasePtrList abs_list(inputs.size());
+  (void)std::transform(inputs.cbegin(), inputs.cend(), abs_list.begin(),
+                       [](const NodePtr &node) { return node->ToAbstract(); });
+  return std::make_pair(primc->cast<PrimitivePtr>(), abs_list);
+}
+
+std::vector<DShape> PrimOp::InferShape(const NodePtrList &inputs, const DAttrs &attrs) {
+  auto [primc, abs_list] = GenPrimAndAbstract(inputs, attrs);
+  if (primc == nullptr) {
+    MS_LOG(EXCEPTION) << "The PrimitiveC of [" << op_ << "] is not defined.";
   }
-  return result;
+  RectifyAbstract(primc, &abs_list);
+  auto baseshape = InferShapeWithAbstract(primc, abs_list);
+  MS_EXCEPTION_IF_NULL(baseshape);
+  if (baseshape->isa<abstract::TupleShape>()) {
+    auto tuple_shape = baseshape->cast<abstract::TupleShapePtr>();
+    MS_EXCEPTION_IF_NULL(tuple_shape);
+    const auto &shape_elements = tuple_shape->shape();
+    std::vector<DShape> result(shape_elements.size());
+    (void)std::transform(shape_elements.cbegin(), shape_elements.cend(), result.begin(),
+                         [](const BaseShapePtr &s) { return s->cast<abstract::ShapePtr>()->shape(); });
+    return result;
+  }
+  auto shape = baseshape->cast<abstract::ShapePtr>();
+  if (shape != nullptr) {
+    return {shape->shape()};
+  }
+  return {DShape()};
+}
+
+std::vector<TypeId> PrimOp::InferType(const NodePtrList &inputs, const DAttrs &attrs) {
+  auto [primc, abs_list] = GenPrimAndAbstract(inputs, attrs);
+  MS_EXCEPTION_IF_NULL(primc);
+  RectifyAbstract(primc, &abs_list);
+  auto type = InferTypeWithAbstract(primc, abs_list);
+  MS_EXCEPTION_IF_NULL(type);
+  auto get_type_id = [](const TypePtr &t) {
+    return t->isa<TensorType>() ? t->cast<TensorTypePtr>()->element()->type_id() : t->type_id();
+  };
+  if (type->isa<Tuple>()) {
+    auto elements = type->cast<TuplePtr>()->elements();
+    std::vector<TypeId> result(elements.size());
+    (void)std::transform(elements.cbegin(), elements.cend(), result.begin(), get_type_id);
+    return result;
+  }
+  return {get_type_id(type)};
 }
 
 NodeBaseList PrimOp::Infer(const NodePtrList &inputs, const DAttrs &attrs) {
@@ -145,36 +167,12 @@ NodeBaseList PrimOp::Infer(const NodePtrList &inputs, const DAttrs &attrs) {
   auto format = InferFormat(inputs, attrs);
   auto shapes = InferShape(inputs, attrs);
   auto types = InferType(inputs, attrs);
-  // use PrimitiveC's inference function when InferShape or InferType returns empty result.
-  if (shapes.empty() || types.empty()) {
-    result = InferShapeType(inputs, attrs);
-    if (!shapes.empty()) {
-      if (shapes.size() != result.size()) {
-        MS_LOG(EXCEPTION) << "The expected shapes num is " << result.size() << " but got " << shapes.size();
-      }
-      for (size_t i = 0; i < shapes.size(); i++) {
-        result[i].shape = shapes[i];
-      }
-    }
-    if (!types.empty()) {
-      if (types.size() != result.size()) {
-        MS_LOG(EXCEPTION) << "The expected types num is " << result.size() << " but got " << types.size();
-      }
-      for (size_t i = 0; i < types.size(); i++) {
-        result[i].type = types[i];
-      }
-    }
-    for (auto &r : result) {
-      r.format = format;
-    }
-  } else {
-    if (shapes.size() != types.size()) {
-      MS_LOG(EXCEPTION) << "The num of shapes and types should be equal. (" << shapes.size() << " vs " << types.size()
-                        << ")";
-    }
-    for (size_t i = 0; i < shapes.size(); i++) {
-      (void)result.emplace_back(NodeBase{shapes[i], types[i], format});
-    }
+  if (shapes.size() != types.size()) {
+    MS_LOG(EXCEPTION) << "The num of shapes and types should be equal. (" << shapes.size() << " vs " << types.size()
+                      << ")";
+  }
+  for (size_t i = 0; i < shapes.size(); i++) {
+    (void)result.emplace_back(NodeBase{shapes[i], types[i], format});
   }
   return result;
 }
@@ -351,18 +349,10 @@ NodePtr PrimOp::InferValue(const NodePtrList &inputs, const DAttrs &attrs) {
       return nullptr;
   }
   if (res == nullptr) {
-    auto op_primc_fns = ops::OpPrimCRegister::GetInstance().GetPrimCMap();
-    const auto iter = op_primc_fns.find(op_);
-    if (iter == op_primc_fns.end()) {
+    auto [primc, inputs_abstract] = GenPrimAndAbstract(inputs, attrs);
+    if (primc == nullptr) {
       return nullptr;
     }
-    auto primc = iter->second();
-    (void)primc->SetAttrs(attrs);
-    AbstractBasePtrList inputs_abstract;
-    (void)std::transform(inputs.begin(), inputs.end(), std::back_inserter(inputs_abstract),
-                         [](const NodePtr &node) -> AbstractBasePtr {
-                           return std::make_shared<abstract::AbstractTensor>(TypeIdToType(node->type), node->shape);
-                         });
     RectifyAbstract(primc, &inputs_abstract);
     res = InferValueWithAbstract(primc, inputs_abstract);
   }
@@ -487,8 +477,12 @@ std::vector<TypeId> ArgReduceOp::InferType(const NodePtrList &, const DAttrs &at
 }
 
 DFormat TransposeOp::InferFormat(const NodePtrList &inputs, const DAttrs &attrs) {
+  if (attrs.count(kAttrDstFormat) != 0) {
+    return GetValue<std::string>(attrs.find(kAttrDstFormat)->second);
+  }
   // only support NCHW/NHWC now
-  if (inputs[0]->shape.size() != 4) {
+  constexpr size_t kRank4 = 4;
+  if (inputs[0]->shape.size() != kRank4) {
     return kOpFormat_DEFAULT;
   }
   CHECK_ATTR(attrs, "perm");
@@ -528,7 +522,7 @@ NodePtr ConstantOfShapeOp::InferValue(const NodePtrList &inputs, const DAttrs &a
   return std::make_shared<ConstTensorNode>(tensor);
 }
 
-std::vector<DShape> ConstantOfShapeOp::InferShape(const NodePtrList &, const DAttrs &attrs) {
+std::vector<DShape> ConstantOfShapeOp::InferShape(const NodePtrList &inputs, const DAttrs &attrs) {
   const auto &value = attrs.find("shape")->second;
   std::vector<int64_t> res;
   if (value->isa<ValueSequence>()) {
@@ -555,10 +549,10 @@ std::vector<DShape> ConstantOfShapeOp::InferShape(const NodePtrList &, const DAt
       return {res};
     }
   }
-  return {};
+  return PrimOp::InferShape(inputs, attrs);
 }
 
-NodePtr ShapeOp::InferValue(const NodePtrList &inputs, const DAttrs &attrs) {
+NodePtr ShapeOp::InferValue(const NodePtrList &inputs, const DAttrs &) {
   auto tensor = std::make_shared<tensor::Tensor>(this->type, this->shape, inputs[0]->shape.data(), kNumberTypeInt64);
   return std::make_shared<ConstTensorNode>(tensor);
 }
@@ -814,10 +808,11 @@ tensor::TensorPtr ConcatOp::CalcConcat(const NodePtrList &inputs, const DAttrs &
     const size_t first_dim_size = all_shps[0][first_dim];
     for (size_t i = 0; i < first_dim_size; i++) {
       for (size_t t = 0; t < inputs_tm.size(); t++) {
-        for (size_t j = 0; j < all_shps[t][second_dim]; j++)
+        for (size_t j = 0; j < all_shps[t][second_dim]; j++) {
           for (size_t k = 0; k < third_dim_size; k++) {
             (void)res.emplace_back(inputs_tm[t][i * all_shps[t][second_dim] * third_dim_size + j * third_dim_size + k]);
           }
+        }
       }
     }
     return std::make_shared<tensor::Tensor>(this->type, this->shape, &res[0], this->type);
@@ -885,10 +880,10 @@ NodePtr ConcatOp::InferValue(const NodePtrList &inputs, const DAttrs &attrs) {
 }
 
 std::vector<DShape> LayoutTransformOp::InferShape(const NodePtrList &inputs, const DAttrs &attrs) {
-  CHECK_ATTR(attrs, "src_format");
-  CHECK_ATTR(attrs, "dst_format");
-  auto src_format = GetValue<std::string>(attrs.find("src_format")->second);
-  auto dst_format = GetValue<std::string>(attrs.find("dst_format")->second);
+  CHECK_ATTR(attrs, kAttrSrcFormat);
+  CHECK_ATTR(attrs, kAttrDstFormat);
+  auto src_format = GetValue<std::string>(attrs.find(kAttrSrcFormat)->second);
+  auto dst_format = GetValue<std::string>(attrs.find(kAttrDstFormat)->second);
   std::vector<int64_t> data_shape = inputs[0]->shape;
   if (src_format == kOpFormat_NHWC) {
     auto n = data_shape[0];
@@ -993,11 +988,21 @@ std::vector<DShape> StandardNormalOp::InferShape(const NodePtrList &, const DAtt
 }
 
 void StridedSliceOp::RectifyAbstract(const PrimitivePtr &primitive, AbstractBasePtrList *inputs_abstract) {
-  primitive->AddAttr("new_axis_mask", MakeValue((int64_t(0))));
-  primitive->AddAttr("shrink_axis_mask", MakeValue((int64_t(0))));
-  primitive->AddAttr("end_mask", MakeValue((int64_t(0))));
-  primitive->AddAttr("begin_mask", MakeValue((int64_t(0))));
-  primitive->AddAttr("ellipsis_mask", MakeValue((int64_t(0))));
+  if (!primitive->HasAttr("new_axis_mask")) {
+    (void)primitive->AddAttr("new_axis_mask", MakeValue((int64_t(0))));
+  }
+  if (!primitive->HasAttr("shrink_axis_mask")) {
+    (void)primitive->AddAttr("shrink_axis_mask", MakeValue((int64_t(0))));
+  }
+  if (!primitive->HasAttr("end_mask")) {
+    (void)primitive->AddAttr("end_mask", MakeValue((int64_t(0))));
+  }
+  if (!primitive->HasAttr("begin_mask")) {
+    (void)primitive->AddAttr("begin_mask", MakeValue((int64_t(0))));
+  }
+  if (!primitive->HasAttr("ellipsis_mask")) {
+    (void)primitive->AddAttr("ellipsis_mask", MakeValue((int64_t(0))));
+  }
   const mindspore::HashSet<size_t> &convert_input_list{1, 2, 3};
   auto input_names = primitive->GetAttr(kAttrInputNames);
   auto input_names_vec = GetValue<std::vector<std::string>>(input_names);
@@ -1005,7 +1010,7 @@ void StridedSliceOp::RectifyAbstract(const PrimitivePtr &primitive, AbstractBase
 }
 
 template <typename TM>
-tensor::TensorPtr StridedSliceOnnxOp::CalcStridedSliceOnnx(const NodePtrList &inputs, const DAttrs &attrs) {
+tensor::TensorPtr StridedSliceOnnxOp::CalcStridedSliceOnnx(const NodePtrList &inputs, const DAttrs &) {
   constexpr size_t input_index = 0;
   constexpr size_t begin_index = 1;
   constexpr size_t end_index = 2;
@@ -1131,10 +1136,93 @@ NodePtr StridedSliceOnnxOp::InferValue(const NodePtrList &inputs, const DAttrs &
   return res == nullptr ? nullptr : std::make_shared<ConstTensorNode>(res);
 }
 
-void MatMulOp::RectifyAbstract(const PrimitivePtr &primitive, AbstractBasePtrList *inputs_abstract) {
-  if (primitive->HasAttr("dst_type")) {
-    auto out_type = primitive->GetAttr("dst_type");
-    primitive->AddAttr("cast_type", out_type);
+std::vector<DShape> MatMulOp::InferShape(const NodePtrList &inputs, const DAttrs &attrs) {
+  // the prim's infer shape does not supports batch dims
+  constexpr size_t kMatMulRank = 2;
+  if (inputs[0]->shape.size() > kMatMulRank || inputs[1]->shape.size() > kMatMulRank) {
+    NodePtrList new_inputs = inputs;
+    std::vector<DShape> batches(inputs.size());
+    auto cut_batches = [&new_inputs, &batches](size_t i) -> void {
+      const auto &shape_i = new_inputs[i]->shape;
+      if (shape_i.size() > kMatMulRank) {
+        DShape real_shape(shape_i.cend() - kMatMulRank, shape_i.cend());
+        new_inputs[i] = std::make_shared<inner::Node>(NodeBase{real_shape, new_inputs[i]->type, new_inputs[i]->format});
+        batches[i].assign(shape_i.cbegin(), shape_i.cend() - kMatMulRank);
+      }
+    };
+
+    cut_batches(0);
+    cut_batches(1);
+    if (batches[0].size() != batches[1].size()) {
+      MS_LOG(EXCEPTION) << "The Matmul's batch rank should be equal, but got " << batches[0].size() << " vs "
+                        << batches[1].size();
+    }
+    DShape batch;
+    for (size_t i = 0; i < batches[0].size(); i++) {
+      if (batches[0][i] != batches[1][i]) {
+        if (batches[0][i] != 1 && batches[1][i] != 1) {
+          MS_LOG(EXCEPTION) << "The Matmul's batch dim is unmatched. got " << inputs[0]->shape << " and "
+                            << inputs[1]->shape;
+        }
+      }
+      batch.push_back(std::max(batches[0][i], batches[1][i]));
+    }
+
+    auto out_shape = PrimOp::InferShape(new_inputs, attrs)[0];
+    // just reuse the `batch` vector
+    (void)batch.insert(batch.end(), out_shape.begin(), out_shape.end());
+    return {batch};
+  }
+  return PrimOp::InferShape(inputs, attrs);
+}
+
+std::vector<TypeId> MatMulOp::InferType(const NodePtrList &inputs, const DAttrs &attrs) {
+  if (attrs.count("dst_type") != 0) {
+    return {attrs.find("dst_type")->second->cast<TypePtr>()->type_id()};
+  }
+  if (inputs[0]->type == TypeId::kNumberTypeInt8) {
+    return {TypeId::kNumberTypeInt32};
+  }
+  return {inputs[0]->type};
+}
+
+void TupleGetItemOp::RectifyAbstract(const PrimitivePtr &prim, AbstractBasePtrList *abs_list) {
+  if (prim->HasAttr("index")) {
+    (void)abs_list->emplace_back(prim->GetAttr("index")->ToAbstract());
+  }
+}
+
+void ReduceOp::RectifyAbstract(const PrimitivePtr &prim, AbstractBasePtrList *abs_list) {
+  if (prim->HasAttr("axis")) {
+    (void)abs_list->emplace_back(prim->GetAttr("axis")->ToAbstract());
+  }
+}
+
+void ReshapeOp::RectifyAbstract(const PrimitivePtr &prim, AbstractBasePtrList *abs_list) {
+  if (prim->HasAttr("shape")) {
+    (void)abs_list->emplace_back(prim->GetAttr("shape")->ToAbstract());
+  } else if (prim->HasAttr("input_shape")) {
+    (void)abs_list->emplace_back(prim->GetAttr("input_shape")->ToAbstract());
+  }
+}
+
+void TransposeOp::RectifyAbstract(const PrimitivePtr &prim, AbstractBasePtrList *abs_list) {
+  if (prim->HasAttr("input_perm")) {
+    (void)abs_list->emplace_back(prim->GetAttr("input_perm")->ToAbstract());
+  } else if (prim->HasAttr("perm")) {
+    (void)abs_list->emplace_back(prim->GetAttr("perm")->ToAbstract());
+  }
+}
+
+void TileOp::RectifyAbstract(const PrimitivePtr &prim, AbstractBasePtrList *abs_list) {
+  if (prim->HasAttr("multiples")) {
+    (void)abs_list->emplace_back(prim->GetAttr("multiples")->ToAbstract());
+  }
+}
+
+void OneHotOp::RectifyAbstract(const PrimitivePtr &prim, AbstractBasePtrList *abs_list) {
+  if (prim->HasAttr("depth")) {
+    (void)abs_list->emplace_back(prim->GetAttr("depth")->ToAbstract());
   }
 }
 }  // namespace mindspore::graphkernel::inner

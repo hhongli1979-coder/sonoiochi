@@ -84,6 +84,15 @@ if [[ $backend == "all" || $backend == "x86-all" || $backend == "x86_onnx" || $b
     fi
 fi
 
+if [[ $backend == "all" || $backend == "x86_cloud_onnx" || $backend == "x86_cloud_tf" ]]; then
+    sh $cur_path/scripts/run_benchmark_x86_cloud.sh -r $release_path -m $models_path -e $backend -l $level -p $fail_not_return
+    x86_status=$?
+    if [[ $x86_status -ne 0 ]]; then
+      echo "Run x86_cloud failed"
+      exit 1
+    fi
+fi
+
 if [[ $backend == "all" || $backend == "x86-all" || $backend == "x86_avx512" || $backend == "x86_avx512_onnx" || $backend == "x86_avx512_tf" || \
       $backend == "x86_avx512_tflite" || $backend == "x86_avx512_caffe" || $backend == "x86_avx512_mindir" ]]; then
     sh $cur_path/scripts/run_benchmark_x86.sh -r $release_path -m $models_path -e $backend -l $level -p $fail_not_return
@@ -94,7 +103,7 @@ if [[ $backend == "all" || $backend == "x86-all" || $backend == "x86_avx512" || 
     fi
 fi
 
-if [[ $backend == "all" || $backend == "codegen" || $backend == "cortex_codegen" ]]; then
+if [[ $backend == "all" || $backend == "codegen" || $backend == "cortex_codegen" || $backend == "quant_codegen" ]]; then
     # run codegen
     sh $cur_path/scripts/run_benchmark_codegen.sh -r $release_path -m $models_path -d $device_id -e $backend -l $level
     x86_status=$?
@@ -130,6 +139,12 @@ if [[ $backend == "all" || $backend == "arm32_3516D" ]]; then
       echo "Run nnie hi3516 failed"
       exit 1
     fi
+    sh $cur_path/scripts/nnie/run_converter_nnie_micro.sh -r $release_path -m $models_path -d $device_id -e $backend -l $level
+    hi3516_micro_status=$?
+    if [[ $hi3516_micro_status -ne 0 ]]; then
+      echo "Run micro nnie hi3516 failed"
+      exit 1
+    fi
 fi
 
 if [[ $backend == "all" || $backend == "simulation_sd3403" ]]; then
@@ -159,7 +174,7 @@ if [[ $backend == "all" || $backend == "x86_gpu" ]]; then
     fi
 fi
 
-if [[ $backend == "all" || $backend == "x86_ascend310" || $backend == "x86_ascend710" ]]; then
+if [[ $backend == "all" || $backend =~ "x86_ascend310" || $backend =~ "x86_ascend710" || $backend =~ "arm_ascend310" ]]; then
     sh $cur_path/scripts/ascend/run_ascend.sh -r $release_path -m $models_path -d $device_id -e $backend -l $level
     ascend_status=$?
     if [[ ascend_status -ne 0 ]]; then
@@ -179,6 +194,15 @@ fi
 
 if [[ $backend == "all" || $backend == "server_inference_x86_gpu" ]]; then
     sh $cur_path/scripts/run_benchmark_server_inference_tensorrt.sh -r $release_path -m $models_path -d $device_id -e $backend -l $level
+    server_inference_gpu_status=$?
+    if [[ server_inference_gpu_status -ne 0 ]]; then
+      echo "Run server inference gpu failed"
+      exit 1
+    fi
+fi
+
+if [[ $backend == "all" || $backend == "server_inference_x86_cloud_gpu" ]]; then
+    sh $cur_path/scripts/run_benchmark_server_inference_tensorrt_cloud.sh -r $release_path -m $models_path -d $device_id -e $backend -l $level
     server_inference_gpu_status=$?
     if [[ server_inference_gpu_status -ne 0 ]]; then
       echo "Run server inference gpu failed"

@@ -60,6 +60,9 @@ class TopoManager(Observable):
         return unique_results
 
     def topo_changed(self):
+        """
+        The function is executed when an Event.TopologicalChangeEvent event is received.
+        """
         self.changed(Event.TopologicalChangeEvent)
 
     def _add_consumer(self, product: ScopedValue, consumer: Node, index):
@@ -75,7 +78,7 @@ class TopoManager(Observable):
         if consumers is None:
             self._target_consumer[product] = [(consumer, index)]
         else:
-            self._target_consumer[product].append((consumer, index))
+            self._target_consumer.get(product).append((consumer, index))
 
     def _erase_provider(self, product: ScopedValue):
         """

@@ -19,6 +19,7 @@
 #include <memory>
 #include <tuple>
 #include <string>
+#include <set>
 #include "kernel/common_utils.h"
 #include "plugin/factory/ms_factory.h"
 #include "plugin/device/gpu/kernel/gpu_kernel.h"
@@ -33,6 +34,8 @@
 #include "utils/ms_context.h"
 #include "utils/ms_utils.h"
 #include "include/common/utils/utils.h"
+#include "mindspore/core/ops/core_ops.h"
+#include "mindspore/core/ops/op_name.h"
 
 namespace mindspore {
 namespace device {
@@ -40,9 +43,30 @@ namespace gpu {
 using AnfAlgo = mindspore::session::AnfRuntimeAlgorithm;
 using mindspore::kernel::KernelBuildInfo;
 namespace {
+static const std::set<std::string> kVmapGPUWhiteList = {kUnsortedSegmentSumOpName,
+                                                        kUnsortedSegmentProdOpName,
+                                                        kUniqueWithPadOpName,
+                                                        kMaskedFillOpName,
+                                                        kDataFormatDimMapOpName,
+                                                        kInstanceNorm,
+                                                        kInstanceNormGradOpName,
+                                                        kRandomChoiceWithMaskOpName,
+                                                        kUniformCandidateSamplerOpName,
+                                                        kAdamOpName,
+                                                        kSplitOpName,
+                                                        kApplyAdagradDAOpName,
+                                                        kApplyRMSPropOpName,
+                                                        kApplyCenteredRMSPropOpName,
+                                                        kRandomShuffleOpName,
+                                                        kApplyAdamWithAmsgradOpName,
+                                                        kApplyProximalAdagradOpName,
+                                                        prim::kMatrixBandPart,
+                                                        prim::kDiag,
+                                                        prim::kSparseSegmentMean};
+
 kernel::OpImplyType GetImplyType(KernelType kernel_type) {
   kernel::OpImplyType imply_type =
-    kernel_type == KernelType::GPU_KERNEL ? kernel::OpImplyType::kGPU : kernel::OpImplyType::kAKG;
+    kernel_type == KernelType::GPU_KERNEL ? kernel::OpImplyType::kImplyGPU : kernel::OpImplyType::kImplyAKG;
   return imply_type;
 }
 
@@ -85,6 +109,7 @@ bool CheckKernelInfo(const std::shared_ptr<KernelBuildInfo> &alternative_kernel_
 }
 
 std::string GetSupportedTypesStr(const CNodePtr &kernel_node, KernelType kernel_type) {
+  MS_EXCEPTION_IF_NULL(kernel_node);
   std::string supported_type_lists;
   // Custom op gets reg info from OpLib instead of NativeGpuKernelMod.
   if (!IsPrimitiveCNode(kernel_node, prim::kPrimCustom)) {
@@ -96,12 +121,12 @@ std::string GetSupportedTypesStr(const CNodePtr &kernel_node, KernelType kernel_
           std::string type_list = "input[";
           auto attr = kernel_attr_list[attr_index];
           for (size_t input_index = 0; input_index < attr.GetInputSize(); ++input_index) {
-            type_list = type_list + TypeIdToString(attr.GetInputAttr(input_index).first) +
+            type_list = type_list + TypeIdToString(attr.GetInputAttr(input_index).dtype) +
                         ((input_index == (attr.GetInputSize() - 1)) ? "" : " ");
           }
           type_list = type_list + "], output[";
           for (size_t input_index = 0; input_index < attr.GetOutputSize(); ++input_index) {
-            type_list = type_list + TypeIdToString(attr.GetOutputAttr(input_index).first) +
+            type_list = type_list + TypeIdToString(attr.GetOutputAttr(input_index).dtype) +
                         ((input_index == (attr.GetOutputSize() - 1)) ? "" : " ");
           }
           supported_type_lists = supported_type_lists + type_list + "]; ";
@@ -156,7 +181,7 @@ bool SelectAkgKernel(const CNodePtr &kernel_node, const std::shared_ptr<KernelBu
 
   std::string op_name = common::AnfAlgo::GetCNodeName(kernel_node);
 
-  auto op_info_ptr = mindspore::kernel::OpLib::FindOp(op_name, kernel::OpImplyType::kAKG);
+  auto op_info_ptr = mindspore::kernel::OpLib::FindOp(op_name, kernel::OpImplyType::kImplyAKG);
   if (op_info_ptr == nullptr) {
     MS_LOG(DEBUG) << "Not find op[" << op_name << "] in akg";
     return false;
@@ -200,8 +225,10 @@ bool SelectCustomKernel(const CNodePtr &kernel_node, const std::shared_ptr<Kerne
   }
   kernel::OpImplyType imply_type = GetImplyType(*kernel_type);
   auto op_info_ptr = mindspore::kernel::OpLib::FindOp(op_name, imply_type);
-  // If Custom op has not set reg info, then infer info from inputs
-  if (op_info_ptr == nullptr) {
+  // If Custom op has not set reg info,
+  // or the no info about inputs in reg info(the case of undetermined input size),
+  // then infer info from inputs
+  if (op_info_ptr == nullptr || op_info_ptr->inputs_ptr().size() == 0) {
     MS_LOG(WARNING) << "Not find operator information for op[" << op_name
                     << "]. Infer operator information from inputs.";
     return true;
@@ -293,6 +320,7 @@ void TransformFormatPosition(std::vector<size_t> *format_position, size_t positi
 }
 
 bool IsNeedProcessFormatInfo(const CNodePtr &kernel_node, const std::vector<TypeId> &inputs_type) {
+  MS_EXCEPTION_IF_NULL(kernel_node);
   if (!FormatTransformChecker::GetInstance().format_transform()) {
     return false;
   }
@@ -374,6 +402,8 @@ void UpdateKernelFormatInfo(const CNodePtr &kernel_node, const std::vector<TypeI
 }
 
 void SetGraphKernelInfo(const CNodePtr &kernel_node, const FuncGraphPtr &func_graph) {
+  MS_EXCEPTION_IF_NULL(kernel_node);
+  MS_EXCEPTION_IF_NULL(func_graph);
   std::vector<AnfNodePtr> node_list, input_list, output_list;
   kernel::GetValidKernelNodes(func_graph, &node_list, &input_list, &output_list);
 
@@ -393,6 +423,7 @@ void SetGraphKernelInfo(const CNodePtr &kernel_node, const FuncGraphPtr &func_gr
 
   // set graph kernel innner nodes kernel info.
   auto kernel_info_setter = GraphKernelInfoManager::Instance().GetGraphKernelInfo(kGPUDevice);
+  MS_EXCEPTION_IF_NULL(kernel_info_setter);
   for (size_t i = 0; i < node_list.size(); ++i) {
     const auto &anf_node = node_list[i];
     MS_EXCEPTION_IF_NULL(anf_node);
@@ -507,6 +538,56 @@ void FormatTransformChecker::CheckSupportFormatTransform(const std::shared_ptr<s
   format_transform_ = false;
 }
 
+bool GetSelectKernelResult(const CNodePtr &kernel_node,
+                           const std::shared_ptr<KernelBuildInfo::KernelBuildInfoBuilder> &builder,
+                           KernelType *kernel_type,
+                           std::vector<std::tuple<size_t, TypeId, TypeId>> *input_reduce_index) {
+  bool result = false;
+  std::vector<std::tuple<size_t, TypeId, TypeId>> output_reduce_index;
+  if (IsPrimitiveCNode(kernel_node, prim::kPrimCustom)) {
+    // Custom op select kernel from OpLib
+    result = SelectCustomKernel(kernel_node, builder->Build(), kernel_type);
+  } else if (*kernel_type == UNKNOWN_KERNEL_TYPE) {
+    auto kernel_name = common::AnfAlgo::GetCNodeName(kernel_node);
+    if (kernel::Factory<kernel::NativeGpuKernelMod>::Instance().IsRegistered(kernel_name)) {
+      result = kernel::NativeGpuKernelMod::GpuCheckSupport(kernel_name, GetKernelAttrFromBuildInfo(builder->Build()));
+      if (!result) {
+        std::tie(result, *input_reduce_index, output_reduce_index) =
+          kernel::NativeGpuKernelMod::GpuReducePrecisionCheck(kernel_name,
+                                                              GetKernelAttrFromBuildInfo(builder->Build()));
+        if (result) {
+          const size_t kReduceToTypeIdx = 2;
+          for (const auto &item : *input_reduce_index) {
+            auto idx = std::get<0>(item);
+            auto to_type_id = std::get<kReduceToTypeIdx>(item);
+            builder->SetInputDeviceType(to_type_id, idx);
+          }
+          for (const auto &item : output_reduce_index) {
+            auto idx = std::get<0>(item);
+            auto to_type_id = std::get<kReduceToTypeIdx>(item);
+            builder->SetOutputDeviceType(to_type_id, idx);
+          }
+        }
+      }
+    } else {
+      result = kernel::NativeGpuKernelModFactory::GetInstance().SearchRegistered(
+        common::AnfAlgo::GetCNodeName(kernel_node), builder->Build());
+      if (!result) {
+        result = kernel::NativeGpuKernelModFactory::GetInstance().ReducePrecision(
+          common::AnfAlgo::GetCNodeName(kernel_node), builder);
+      }
+    }
+
+    if (!result && (!common::AnfAlgo::IsControlOpExecInBackend(kernel_node))) {
+      result = SelectAkgKernel(kernel_node, builder->Build());
+      *kernel_type = AKG_KERNEL;
+    }
+  } else if (*kernel_type == AKG_KERNEL) {
+    result = SelectAkgKernel(kernel_node, builder->Build());
+  }
+  return result;
+}
+
 std::pair<std::string, ExceptionType> SetKernelInfoWithMsg(const CNodePtr &kernel_node, KernelType kernel_type) {
   MS_EXCEPTION_IF_NULL(kernel_node);
   if (common::AnfAlgo::IsGraphKernel(kernel_node)) {
@@ -514,6 +595,14 @@ std::pair<std::string, ExceptionType> SetKernelInfoWithMsg(const CNodePtr &kerne
     MS_EXCEPTION_IF_NULL(func_graph);
     SetGraphKernelInfo(kernel_node, func_graph);
     return {};
+  }
+  if (common::AnfAlgo::HasNodeAttr(ops::kBatchRank, kernel_node) &&
+      !kVmapGPUWhiteList.count(common::AnfAlgo::GetCNodeName(kernel_node))) {
+    std::stringstream ss;
+    ss << common::AnfAlgo::GetCNodeName(kernel_node)
+       << " does not support 'batch_rank' on GPU, which means that 'vmap' cannot support "
+       << common::AnfAlgo::GetCNodeName(kernel_node) << " on GPU currently.";
+    return {ss.str(), NotSupportError};
   }
   std::vector<std::string> inputs_format;
   std::vector<TypeId> inputs_type;
@@ -539,49 +628,8 @@ std::pair<std::string, ExceptionType> SetKernelInfoWithMsg(const CNodePtr &kerne
   builder->SetInputsDeviceType(inputs_type);
   builder->SetOutputsFormat(outputs_format);
   builder->SetOutputsDeviceType(outputs_type);
-  bool result = false;
   std::vector<std::tuple<size_t, TypeId, TypeId>> input_reduce_index;
-  std::vector<std::tuple<size_t, TypeId, TypeId>> output_reduce_index;
-  if (IsPrimitiveCNode(kernel_node, prim::kPrimCustom)) {
-    // Custom op select kernel from OpLib
-    result = SelectCustomKernel(kernel_node, builder->Build(), &kernel_type);
-  } else if (kernel_type == UNKNOWN_KERNEL_TYPE) {
-    auto kernel_name = common::AnfAlgo::GetCNodeName(kernel_node);
-    if (kernel::Factory<kernel::NativeGpuKernelMod>::Instance().IsRegistered(kernel_name)) {
-      result = kernel::NativeGpuKernelMod::GpuCheckSupport(kernel_name, GetKernelAttrFromBuildInfo(builder->Build()));
-      if (!result) {
-        std::tie(result, input_reduce_index, output_reduce_index) = kernel::NativeGpuKernelMod::GpuReducePrecisionCheck(
-          kernel_name, GetKernelAttrFromBuildInfo(builder->Build()));
-        if (result) {
-          const size_t kReduceToTypeIdx = 2;
-          for (const auto &item : input_reduce_index) {
-            auto idx = std::get<0>(item);
-            auto to_type_id = std::get<kReduceToTypeIdx>(item);
-            builder->SetInputDeviceType(to_type_id, idx);
-          }
-          for (const auto &item : output_reduce_index) {
-            auto idx = std::get<0>(item);
-            auto to_type_id = std::get<kReduceToTypeIdx>(item);
-            builder->SetOutputDeviceType(to_type_id, idx);
-          }
-        }
-      }
-    } else {
-      result = kernel::NativeGpuKernelModFactory::GetInstance().SearchRegistered(
-        common::AnfAlgo::GetCNodeName(kernel_node), builder->Build());
-      if (!result) {
-        result = kernel::NativeGpuKernelModFactory::GetInstance().ReducePrecision(
-          common::AnfAlgo::GetCNodeName(kernel_node), builder);
-      }
-    }
-
-    if (!result && (!common::AnfAlgo::IsControlOpExecInBackend(kernel_node))) {
-      result = SelectAkgKernel(kernel_node, builder->Build());
-      kernel_type = AKG_KERNEL;
-    }
-  } else if (kernel_type == AKG_KERNEL) {
-    result = SelectAkgKernel(kernel_node, builder->Build());
-  }
+  bool result = GetSelectKernelResult(kernel_node, builder, &kernel_type, &input_reduce_index);
   if (!result && (!common::AnfAlgo::IsControlOpExecInBackend(kernel_node))) {
     return PrintUnsupportedTypeWarning(kernel_node, inputs_type, outputs_type, kernel_type);
   }

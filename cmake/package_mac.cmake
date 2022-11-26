@@ -18,23 +18,15 @@ set(CPACK_PYTHON_EXE ${Python3_EXECUTABLE})
 set(CPACK_PYTHON_VERSION ${Python3_VERSION_MAJOR}.${Python3_VERSION_MINOR})
 set(CPACK_OSX_DEPLOYMENT_TARGET ${CMAKE_OSX_DEPLOYMENT_TARGET})
 
-
 if(ENABLE_CPU)
     set(CPACK_MS_BACKEND "ms")
-    set(CPACK_MS_TARGET "cpu")
-    if(BUILD_DEV_MODE)
-        set(CPACK_MS_PACKAGE_NAME "mindspore-dev")
-    else()
-        set(CPACK_MS_PACKAGE_NAME "mindspore")
-    endif()
 else()
     set(CPACK_MS_BACKEND "debug")
-    set(CPACK_MS_TARGET "ascend or gpu or cpu")
-    if(BUILD_DEV_MODE)
-        set(CPACK_MS_PACKAGE_NAME "mindspore-dev")
-    else()
-        set(CPACK_MS_PACKAGE_NAME "mindspore")
-    endif()
+endif()
+if(BUILD_DEV_MODE)
+    set(CPACK_MS_PACKAGE_NAME "mindspore-dev")
+else()
+    set(CPACK_MS_PACKAGE_NAME "mindspore")
 endif()
 include(CPack)
 
@@ -133,13 +125,6 @@ if(ENABLE_CPU)
 endif()
 
 if(ENABLE_MPI)
-    if(ENABLE_GPU)
-        install(
-            TARGETS _ms_mpi
-            DESTINATION ${INSTALL_BASE_DIR}
-            COMPONENT mindspore
-        )
-  endif()
     if(ENABLE_CPU)
         install(
             TARGETS mpi_adapter
@@ -150,13 +135,6 @@ if(ENABLE_MPI)
 endif()
 
 if(ENABLE_GPU)
-    if(ENABLE_MPI)
-        install(
-            TARGETS gpu_collective
-            DESTINATION ${INSTALL_LIB_DIR}
-            COMPONENT mindspore
-        )
-    endif()
     install(
         TARGETS gpu_queue
         DESTINATION ${INSTALL_LIB_DIR}
@@ -189,6 +167,7 @@ install(
     ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/compression
     ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/rewrite
     ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/run_check
+    ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/experimental
     DESTINATION ${INSTALL_PY_DIR}
     COMPONENT mindspore
 )

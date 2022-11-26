@@ -14,12 +14,12 @@
 # ============================================================================
 
 """Implementation for internal polymorphism `not in` operations."""
-
+from __future__ import absolute_import
 from mindspore.ops.operations import _inner_ops as inner
-from . import _constexpr_utils as const_utils
-from . import _compile_utils as compile_utils
-from ... import functional as F
-from ...composite import base
+from mindspore.ops.composite.multitype_ops import _constexpr_utils as const_utils
+from mindspore.ops.composite.multitype_ops import _compile_utils as compile_utils
+from mindspore.ops import functional as F
+from mindspore.ops.composite import base
 
 not_in_ = base.MultitypeFuncGraph("not_in", True)
 """
@@ -103,13 +103,16 @@ def _string_not_in_list(x, y):
     return not const_utils.scalar_in_sequence(x, y)
 
 
+@not_in_.register("Tensor", "Dictionary")
+@not_in_.register("Tuple", "Dictionary")
+@not_in_.register("Number", "Dictionary")
 @not_in_.register("String", "Dictionary")
 def _str_not_in_dict(x, y):
     """
-    Determine if a str not in dict.
+    Determine if an element is not in dict.
 
     Args:
-       x: str
+       x: Tensor, Tuple, Number, String
        y: dict
 
     Returns:

@@ -20,8 +20,8 @@ from mindspore._checkparam import Validator as validator
 from mindspore.ops.primitive import constexpr
 from mindspore.ops import functional as F
 from mindspore.ops.operations._inner_ops import DynamicResizeNearestNeighbor
-from ..function.math_func import cummin as cummin_
-from .. import operations as P
+from mindspore.ops.function.math_func import cummin as cummin_
+from mindspore.ops import operations as P
 
 
 @constexpr
@@ -60,6 +60,10 @@ def count_nonzero(x, axis=(), keep_dims=False, dtype=mstype.int32):
 
     Returns:
           Tensor, number of nonzero element. The data type is `dtype`.
+
+    Raises:
+        TypeError: If axis is not int or tuple.
+        ValueError: If axis is not in range [-x.ndim, x.ndim).
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -102,7 +106,9 @@ def count_nonzero(x, axis=(), keep_dims=False, dtype=mstype.int32):
     not_equal = P.NotEqual()
     cast = P.Cast()
     reduce_sum = P.ReduceSum(keep_dims)
-    nonzero_bool = not_equal(x, 0)
+    zeros = P.Zeros()
+    tensor_0 = zeros(x.shape, x.dtype)
+    nonzero_bool = not_equal(x, tensor_0)
     # ReduceSum only support float16 or float32 tensor.
     nonzero_val = cast(nonzero_bool, mstype.float32)
     nonzero_num = cast(reduce_sum(nonzero_val, axis), dtype)
@@ -245,7 +251,7 @@ def tensor_dot(x1, x2, axes):
 
     Selected dims in both inputs must also match.
 
-    axes = 0 leads to outer product
+    axes = 0 leads to outer product.
     axes = 1 leads to normal matrix multiplication when inputs both 2D.
     axes = 1 is the same as axes = ((1,),(0,)) where both `a` and `b` are 2D.
     axes = 2 is the same as axes = ((1,2),(0,1)) where both `a` and `b` are 3D.
@@ -358,8 +364,8 @@ def dot(x1, x2):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
-        >>> from mindspore import Tensor, ops
         >>> import mindspore
+        >>> from mindspore import Tensor, ops
         >>> input_x1 = Tensor(np.ones(shape=[2, 3]), mindspore.float32)
         >>> input_x2 = Tensor(np.ones(shape=[1, 3, 2]), mindspore.float32)
         >>> output = ops.dot(input_x1, input_x2)
@@ -723,6 +729,48 @@ def matmul(x1, x2, dtype=None):
     if dtype is not None:
         res = res.astype(dtype)
     return res
+
+
+def mm(mat1, mat2):
+    r"""
+    Returns the matrix product of two arrays.
+    If `mat1` is a :math:`(n \times m)` Tensor, `mat2` is a
+    :math:`(m \times p)` Tensor, `out` will be a :math:`(n \times p)` Tensor.
+
+    Note:
+        This function does not broadcast. For broadcasting matrix products, see :func:`mindspore.ops.matmul`.
+
+    Args:
+        mat1 (Tensor): The first matrix to be matrix multiplied.
+          The last dimension of `mat1` must be the same size as the first dimension of `mat2`.
+        mat2 (Tensor): The second matrix to be matrix multiplied.
+          The last dimension of `mat1` must be the same size as the first dimension of `mat2`.
+
+    Returns:
+        Tensor or scalar, the matrix product of the inputs.
+
+    Raises:
+        ValueError: If the last dimension of `mat1` is not the same size as the
+            second-to-last dimension of `mat2`.
+        ValueError: If `mat1` or `mat2` is not a matrix.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> import mindspore as ms
+        >>> import mindspore.ops as ops
+        >>> import numpy as np
+        >>> x1 = ms.Tensor(np.random.rand(2, 3))
+        >>> x2 = ms.Tensor(np.random.rand(3, 4))
+        >>> out = ops.mm(x1, x2)
+        >>> print(out.shape)
+        (2, 4)
+    """
+    if mat1.ndim != 2 or mat2.ndim != 2:
+        raise ValueError(f"For mm, the input tensor must be a matrix, "
+                         f"but got mat1.ndim:{mat1.ndim}, mat2.ndim:{mat2.ndim}")
+    return matmul(mat1, mat2)
 
 
 def cummin(x, axis):

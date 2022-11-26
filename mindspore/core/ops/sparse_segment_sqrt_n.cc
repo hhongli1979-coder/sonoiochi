@@ -46,10 +46,17 @@ abstract::ShapePtr SparseSegmentSqrtNInferShape(const PrimitivePtr &prim,
   (void)CheckAndConvertUtils::CheckInteger("segment_ids_shape", SizeToLong(segment_ids_shape.size()), kEqual,
                                            kInputIndex1, prim->name());
   if (x_shape.size() < kInputIndex1) {
-    MS_EXCEPTION(ValueError) << "For '" << prim_name << "', x's rank less than 1.";
+    MS_EXCEPTION(ValueError) << "For '" << prim_name << "', "
+                             << "x's rank must be greater than 1, but got [" << x_shape.size() << "].";
   }
-  if (indices_shape[kInputIndex0] != segment_ids_shape[kInputIndex0]) {
-    MS_EXCEPTION(ValueError) << "For '" << prim_name << "', ranks of indices and segment_ids mismatch.";
+  if (!(IsDynamic(indices_shape) || IsDynamic(segment_ids_shape)) &&
+      indices_shape[kInputIndex0] != segment_ids_shape[kInputIndex0]) {
+    MS_EXCEPTION(ValueError) << "For '" << prim_name << "', the rank of indices and segment_ids must be the same, "
+                             << "but got indices [" << indices_shape[kInputIndex0] << "] "
+                             << "and segment_ids [" << segment_ids_shape[kInputIndex0] << "].";
+  }
+  if (IsDynamicRank(x_shape)) {
+    return std::make_shared<abstract::Shape>(std::vector<int64_t>{-2});
   }
   if (!input_args[kInputIndex2]->BuildValue()->isa<AnyValue>() &&
       !input_args[kInputIndex2]->BuildValue()->isa<None>()) {
@@ -57,16 +64,18 @@ abstract::ShapePtr SparseSegmentSqrtNInferShape(const PrimitivePtr &prim,
     MS_EXCEPTION_IF_NULL(segment_ids_value_ptr);
     auto segment_ids_value_ptr_tensor =
       CheckAndConvertUtils::CheckTensorIntValue("segment_ids", segment_ids_value_ptr, prim->name());
-    size_t dim_zero = segment_ids_value_ptr_tensor.back() + kInputIndex1;
+    size_t dim_zero = static_cast<size_t>(segment_ids_value_ptr_tensor.back()) + kInputIndex1;
     if (dim_zero < kInputIndex1) {
-      MS_EXCEPTION(ValueError) << "For '" << prim_name << "', segment_ids must >= 0!";
+      MS_EXCEPTION(ValueError) << "For '" << prim_name << "', segment_ids must be greater or equal to 0, "
+                               << "but got [" << dim_zero << "].";
     } else {
       ShapeVector y_shape = x_shape;
-      y_shape[kInputIndex0] = dim_zero;
+      y_shape[kInputIndex0] = static_cast<int64_t>(dim_zero);
       return std::make_shared<abstract::Shape>(y_shape);
     }
   } else {
-    std::vector<int64_t> output_shape = {-2};
+    ShapeVector output_shape = x_shape;
+    output_shape[kInputIndex0] = -1;
     return std::make_shared<abstract::Shape>(output_shape);
   }
 }
@@ -78,9 +87,11 @@ TypePtr SparseSegmentSqrtNInferType(const PrimitivePtr &prim, const std::vector<
   auto segment_ids_type = input_args[kInputIndex2]->BuildType();
   const std::set<TypePtr> valid_types = {kFloat16, kFloat32, kFloat64};
   const std::set<TypePtr> common_valid_types = {kInt32, kInt64};
-  CheckAndConvertUtils::CheckTensorTypeValid("x", x_type, valid_types, prim->name());
-  CheckAndConvertUtils::CheckTensorTypeValid("indices", indices_type, common_valid_types, prim->name());
-  CheckAndConvertUtils::CheckTensorTypeValid("segment_ids", segment_ids_type, common_valid_types, prim->name());
+  (void)CheckAndConvertUtils::CheckTensorTypeValid("x", x_type, valid_types, prim->name());
+  std::map<std::string, TypePtr> types;
+  (void)types.emplace("indices", indices_type);
+  (void)types.emplace("segment_ids", segment_ids_type);
+  (void)CheckAndConvertUtils::CheckTensorTypeSame(types, common_valid_types, prim->name());
   return input_args[kInputIndex0]->BuildType();
 }
 }  // namespace
@@ -90,7 +101,7 @@ AbstractBasePtr SparseSegmentSqrtNInfer(const abstract::AnalysisEnginePtr &, con
                                         const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(prim);
   auto prim_name = prim->name();
-  const int64_t input_num = kInputIndex3;
+  const int64_t input_num = static_cast<int64_t>(kInputIndex3);
   CheckAndConvertUtils::CheckInputArgs(input_args, kEqual, input_num, prim_name);
   auto types = SparseSegmentSqrtNInferType(prim, input_args);
   auto shapes = SparseSegmentSqrtNInferShape(prim, input_args);

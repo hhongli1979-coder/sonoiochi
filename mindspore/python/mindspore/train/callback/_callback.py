@@ -85,7 +85,7 @@ class Callback:
     Each method of Callback class corresponds to a stage in training or eval process, and those methods
     have the same input `run_context`, which hold context information of the model in
     training or eval process. When defining a Callback subclass or creating a custom Callback,
-    Note that you should override methods with names prefixed with "on_train" or "on_eval",
+    note that you should override methods with names prefixed with "on_train" or "on_eval",
     otherwise ValueError will be raised if the custimized Callbacks used in `model.fit`.
 
     When creating a custom Callback, model context information can be obtained in Callback
@@ -97,10 +97,10 @@ class Callback:
 
     Examples:
         >>> import numpy as np
-        >>> import mindspore as ms
         >>> from mindspore import nn
         >>> from mindspore import dataset as ds
-        >>> class Print_info(ms.Callback):
+        >>> from mindspore.train import Model, Callback
+        >>> class Print_info(Callback):
         ...     def step_end(self, run_context):
         ...         cb_params = run_context.original_args()
         ...         print("step_num: ", cb_params.cur_step_num)
@@ -111,7 +111,7 @@ class Callback:
         >>> net = nn.Dense(10, 5)
         >>> loss = nn.SoftmaxCrossEntropyWithLogits(sparse=True, reduction='mean')
         >>> optim = nn.Momentum(net.trainable_params(), 0.01, 0.9)
-        >>> model = ms.Model(net, loss_fn=loss, optimizer=optim)
+        >>> model = Model(net, loss_fn=loss, optimizer=optim)
         >>> model.train(1, dataset, callbacks=print_cb)
         step_num: 2
     """
@@ -433,8 +433,8 @@ class RunContext:
     `RunContext` is mainly used to collect context-related information about the model during
     training or eval and pass it into the Callback object as an input parameter to share information.
 
-    Callback objects not only can obtain the Model context information by callingby
-    `RunContext.original_args()` and add extral attributes to the information, but also can stop the
+    Callback objects not only can obtain the Model context information by calling by
+    `RunContext.original_args()` and add extra attributes to the information, but also can stop the
     training process by calling `request_stop` method. For details of custom Callback,
     please check
     `Callback <:https//www.mindspore.cn/tutorials/experts/en/master/debug/custom_debug.html>`_.
@@ -509,7 +509,7 @@ class RunContext:
 
     def request_stop(self):
         """
-        Set stop requirement during training.
+        Set stop requirement during training or eval.
 
         Callbacks can use this function to request stop of iterations.
         model.train() checks whether this is called or not.

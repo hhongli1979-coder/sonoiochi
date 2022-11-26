@@ -34,19 +34,25 @@ abstract::ShapePtr NonMaxSuppressionWithOverlapsInferShape(const PrimitivePtr &p
   for (const auto &i : input_args) {
     MS_EXCEPTION_IF_NULL(i);
   }
-  CheckAndConvertUtils::CheckArgs<abstract::AbstractTensor>(prim_name, input_args, 0);
-  CheckAndConvertUtils::CheckArgs<abstract::AbstractTensor>(prim_name, input_args, 1);
+  (void)CheckAndConvertUtils::CheckArgs<abstract::AbstractTensor>(prim_name, input_args, 0);
+  (void)CheckAndConvertUtils::CheckArgs<abstract::AbstractTensor>(prim_name, input_args, 1);
 
   auto overlaps_shape = std::make_shared<abstract::Shape>(
-    CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape())[kShape]);
+    CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex0]->BuildShape())[kShape]);
   auto scores_shape = std::make_shared<abstract::Shape>(
-    CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[1]->BuildShape())[kShape]);
+    CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex1]->BuildShape())[kShape]);
   auto max_output_size_shape = std::make_shared<abstract::Shape>(
-    CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[2]->BuildShape())[kShape]);
+    CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex2]->BuildShape())[kShape]);
   auto overlap_threshold_shape = std::make_shared<abstract::Shape>(
-    CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[3]->BuildShape())[kShape]);
+    CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex3]->BuildShape())[kShape]);
   auto score_threshold_shape = std::make_shared<abstract::Shape>(
-    CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[4]->BuildShape())[kShape]);
+    CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex4]->BuildShape())[kShape]);
+  // support dynamic rank
+  if (IsDynamicRank(overlaps_shape->shape()) || IsDynamicRank(scores_shape->shape()) ||
+      IsDynamicRank(max_output_size_shape->shape()) || IsDynamicRank(overlap_threshold_shape->shape()) ||
+      IsDynamicRank(score_threshold_shape->shape())) {
+    return std::make_shared<abstract::Shape>(ShapeVector({abstract::Shape::kShapeRankAny}));
+  }
 
   auto scores_shape_map = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[1]->BuildShape());
   if (scores_shape_map[kShape][0] != -1) {
@@ -66,7 +72,7 @@ abstract::ShapePtr NonMaxSuppressionWithOverlapsInferShape(const PrimitivePtr &p
   }
 
   // calculate output shape
-  ShapeVector selected_indices_shape = {abstract::Shape::SHP_ANY};
+  ShapeVector selected_indices_shape = {abstract::Shape::kShapeDimAny};
   ShapeVector selected_indices_min_shape = {0};
   ShapeVector selected_indices_max_shape;
   if (scores_shape_map[kShape].size() > 0 && scores_shape_map[kShape][0] == -1) {
@@ -89,26 +95,26 @@ TypePtr NonMaxSuppressionWithOverlapsInferType(const PrimitivePtr &prim,
     MS_EXCEPTION_IF_NULL(i);
   }
 
-  auto overlaps_type = input_args[0]->BuildType();
-  auto scores_type = input_args[1]->BuildType();
-  auto max_output_size_type = input_args[2]->BuildType();
-  auto overlap_threshold_type = input_args[3]->BuildType();
-  auto score_threshold_type = input_args[4]->BuildType();
+  auto overlaps_type = input_args[kInputIndex0]->BuildType();
+  auto scores_type = input_args[kInputIndex1]->BuildType();
+  auto max_output_size_type = input_args[kInputIndex2]->BuildType();
+  auto overlap_threshold_type = input_args[kInputIndex3]->BuildType();
+  auto score_threshold_type = input_args[kInputIndex4]->BuildType();
 
   const std::set<TypePtr> valid_types = {kFloat16, kFloat32, kFloat64};
   std::map<std::string, TypePtr> args;
-  args.insert({"overlaps", overlaps_type});
-  args.insert({"scores", scores_type});
+  (void)args.emplace("overlaps", overlaps_type);
+  (void)args.emplace("scores", scores_type);
   (void)CheckAndConvertUtils::CheckTensorTypeSame(args, valid_types, prim_name);
   // overlap_threshold,score_threshold must be scalar
   std::map<std::string, TypePtr> args2;
-  args2.insert({"overlap_threshold", overlap_threshold_type});
-  args2.insert({"score_threshold", score_threshold_type});
+  (void)args2.emplace("overlap_threshold", overlap_threshold_type);
+  (void)args2.emplace("score_threshold", score_threshold_type);
   (void)CheckAndConvertUtils::CheckScalarOrTensorTypesSame(args2, valid_types, prim_name);
   // max_output_size must be scalar
   const std::set<TypePtr> valid_types2 = {kInt32};
   std::map<std::string, TypePtr> args3;
-  args3.insert({"max_output_size", max_output_size_type});
+  (void)args3.emplace("max_output_size", max_output_size_type);
   (void)CheckAndConvertUtils::CheckTensorTypeSame(args3, valid_types2, prim_name);
   return max_output_size_type;
 }

@@ -18,13 +18,12 @@
 #define MINDSPORE_SHAPE_UTILS_INFO_H_
 
 #include <algorithm>
-#include "mindapi/base/shape_vector.h"
+#include <vector>
+#include <string>
+#include "abstract/dshape.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
-constexpr size_t kDynamicRankLen = 1;
-static const ShapeValueDType UNKNOWN_DIM = -1;
-static const ShapeValueDType UNKNOWN_RANK = -2;
-
 inline size_t SizeOf(const ShapeVector &shape) {
   ShapeValueDType data_size = 1;
   for (auto dim : shape) {
@@ -37,12 +36,42 @@ inline size_t SizeOf(const ShapeVector &shape) {
   return static_cast<size_t>(data_size);
 }
 
-inline bool IsDynamic(const ShapeVector &shape) {
-  return std::any_of(shape.begin(), shape.end(), [](ShapeValueDType s) { return s < 0; });
+inline bool IsDynamicRank(const ShapeVector &shape) {
+  if ((shape.size() == abstract::Shape::kDynamicRankLen) && (shape[0] == abstract::Shape::kShapeRankAny)) {
+    return true;
+  }
+  if (std::any_of(shape.cbegin(), shape.cend(),
+                  [](ShapeValueDType s) { return s == abstract::Shape::kShapeRankAny; })) {
+    MS_EXCEPTION(ValueError) << "Shape should have only one -2 or no -2 at all but got (" << shape << ").";
+  }
+  return false;
 }
 
-inline bool IsDynamicRank(const ShapeVector &shape) {
-  return ((shape.size() == kDynamicRankLen) && (shape[0] == UNKNOWN_RANK));
+inline bool IsDynamicShape(const ShapeVector &shape) {
+  return std::any_of(shape.cbegin(), shape.cend(),
+                     [](ShapeValueDType s) { return s == abstract::Shape::kShapeDimAny; });
+}
+
+inline bool IsDynamic(const ShapeVector &shape) {
+  if (std::any_of(shape.begin(), shape.end(), [](ShapeValueDType s) { return s < abstract::Shape::kShapeRankAny; })) {
+    MS_EXCEPTION(ValueError) << "Shape should not have values less than -2 but got (" << shape << ").";
+  }
+  return IsDynamicRank(shape) || IsDynamicShape(shape);
+}
+
+template <typename T>
+std::string VectorToString(const std::vector<T> &values) {
+  std::stringstream ss;
+  ss << "[";
+  auto size = values.size();
+  for (size_t i = 0; i < size; ++i) {
+    ss << values[i];
+    if (i != size - 1) {
+      ss << ", ";
+    }
+  }
+  ss << "]";
+  return ss.str();
 }
 }  // namespace mindspore
 

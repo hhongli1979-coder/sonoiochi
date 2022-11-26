@@ -13,8 +13,10 @@
 # limitations under the License.
 # ============================================================================
 import mindspore.context as context
-from mindspore import Tensor, ms_function
-from mindspore.common import dtype as mstype
+from mindspore import Tensor, jit
+from mindspore.common import dtype as mstype, Parameter
+from mindspore.nn import Cell
+import pytest
 
 
 def setup_module():
@@ -29,7 +31,7 @@ def test_while_return_in_else():
     Expectation: success
     """
 
-    @ms_function
+    @jit
     def foo(x, y, bias):
         if bias > y:
             y = x + y
@@ -55,7 +57,7 @@ def test_if_return_in_while_in_else():
     Expectation: success
     """
 
-    @ms_function
+    @jit
     def foo(x, y, bias):
         if bias > y:
             y = x + y
@@ -84,7 +86,7 @@ def test_if_return_else_break_in_while_in_else():
     Expectation: success
     """
 
-    @ms_function
+    @jit
     def foo(x, y, bias):
         if bias > y:
             y = x + y
@@ -112,7 +114,7 @@ def test_if_return_else_return_in_while_in_else():
     Expectation: success
     """
 
-    @ms_function
+    @jit
     def foo(x, y, bias):
         if bias > y:
             y = x + y
@@ -140,7 +142,7 @@ def test_if_break_else_return_in_while_in_else_take_break():
     Expectation: take the break branch, success
     """
 
-    @ms_function
+    @jit
     def foo(x, y, bias):
         if bias > y:
             y = x + y
@@ -168,7 +170,7 @@ def test_if_break_else_return_in_while_in_else_take_return():
     Expectation: take the return branch, success
     """
 
-    @ms_function
+    @jit
     def foo(x, y, bias):
         if bias > y:
             y = x + y
@@ -196,7 +198,7 @@ def test_while_return_in_while_in_else():
     Expectation: success
     """
 
-    @ms_function
+    @jit
     def foo(x, y, bias):
         if bias > y:
             y = x + y
@@ -223,7 +225,7 @@ def test_if_return_in_while_in_while_in_else():
     Expectation: success
     """
 
-    @ms_function
+    @jit
     def foo(x, y, bias):
         if bias > y:
             y = x + y
@@ -253,7 +255,7 @@ def test_if_return_else_return_in_while_in_while_in_else():
     Expectation: success
     """
 
-    @ms_function
+    @jit
     def foo(x, y, bias):
         if bias > y:
             y = x + y
@@ -282,7 +284,7 @@ def test_while_return_after_if_else_in_else():
     Expectation: success
     """
 
-    @ms_function
+    @jit
     def foo(x, y, bias):
         if bias > y:
             y = x + y
@@ -313,7 +315,7 @@ def test_if_else_after_while_return_in_else():
     Expectation: success
     """
 
-    @ms_function
+    @jit
     def foo(x, y, bias):
         if bias > y:
             y = x + y
@@ -344,7 +346,7 @@ def test_if_return_after_if_else_in_else():
     Expectation: success
     """
 
-    @ms_function
+    @jit
     def foo(x, y, bias):
         if bias > y:
             y = x + y
@@ -375,7 +377,7 @@ def test_if_else_after_if_return_in_else():
     Expectation: success
     """
 
-    @ms_function
+    @jit
     def foo(x, y, bias):
         if bias > y:
             y = x + y
@@ -405,7 +407,7 @@ def test_while_return_in_else_after_if_else():
     Expectation: success
     """
 
-    @ms_function
+    @jit
     def foo(x, y, bias):
         if x > y:
             x = x + y
@@ -436,7 +438,7 @@ def test_if_else_after_by_while_return_in_else():
     Expectation: success
     """
 
-    @ms_function
+    @jit
     def foo(x, y, bias):
         if bias > y:
             y = x + y
@@ -466,7 +468,7 @@ def test_if_return_in_else_after_if_else():
     Expectation: success
     """
 
-    @ms_function
+    @jit
     def foo(x, y, bias):
         if x > y:
             x = x + y
@@ -497,7 +499,7 @@ def test_if_else_after_by_if_return_in_else():
     Expectation: success
     """
 
-    @ms_function
+    @jit
     def foo(x, y, bias):
         if bias > y:
             y = x + y
@@ -528,7 +530,7 @@ def test_if_else_in_if_while_return_in_else():
     Expectation: success
     """
 
-    @ms_function
+    @jit
     def foo(x, y, bias):
         if bias > y:
             y = x + y
@@ -558,7 +560,7 @@ def test_if_else_in_if_if_return_in_else():
     Expectation: success
     """
 
-    @ms_function
+    @jit
     def foo(x, y, bias):
         if bias > y:
             y = x + y
@@ -588,7 +590,7 @@ def test_for_return_in_else():
     Expectation: success
     """
 
-    @ms_function
+    @jit
     def foo(x, y, bias):
         if bias > y:
             y = x + y
@@ -614,7 +616,7 @@ def test_if_return_in_for_in_else():
     Expectation: success
     """
 
-    @ms_function
+    @jit
     def foo(x, y, bias):
         if bias > y:
             y = x + y
@@ -643,7 +645,7 @@ def test_if_return_else_break_in_for_in_else():
     Expectation: success
     """
 
-    @ms_function
+    @jit
     def foo(x, y, bias):
         if bias > y:
             y = x + y
@@ -671,7 +673,7 @@ def test_if_return_else_return_in_for_in_else():
     Expectation: success
     """
 
-    @ms_function
+    @jit
     def foo(x, y, bias):
         if bias > y:
             y = x + y
@@ -699,7 +701,7 @@ def test_for_return_in_for_in_else():
     Expectation: success
     """
 
-    @ms_function
+    @jit
     def foo(x, y, bias):
         if bias > y:
             y = x + y
@@ -726,7 +728,7 @@ def test_if_return_in_for_in_for_in_else():
     Expectation: success
     """
 
-    @ms_function
+    @jit
     def foo(x, y, bias):
         if bias > y:
             y = x + y
@@ -756,7 +758,7 @@ def test_if_return_else_return_in_for_in_for_in_else():
     Expectation: success
     """
 
-    @ms_function
+    @jit
     def foo(x, y, bias):
         if bias > y:
             y = x + y
@@ -785,7 +787,7 @@ def test_for_return_after_if_else_in_else():
     Expectation: success
     """
 
-    @ms_function
+    @jit
     def foo(x, y, bias):
         if bias > y:
             y = x + y
@@ -816,7 +818,7 @@ def test_if_else_after_for_return_in_else():
     Expectation: success
     """
 
-    @ms_function
+    @jit
     def foo(x, y, bias):
         if bias > y:
             y = x + y
@@ -847,7 +849,7 @@ def test_for_return_in_else_after_if_else():
     Expectation: success
     """
 
-    @ms_function
+    @jit
     def foo(x, y, bias):
         if x > y:
             x = x + y
@@ -878,7 +880,7 @@ def test_if_else_after_by_for_return_in_else():
     Expectation: success
     """
 
-    @ms_function
+    @jit
     def foo(x, y, bias):
         if bias > y:
             y = x + y
@@ -908,7 +910,7 @@ def test_if_else_in_if_for_return_in_else():
     Expectation: success
     """
 
-    @ms_function
+    @jit
     def foo(x, y, bias):
         if bias > y:
             y = x + y
@@ -926,4 +928,222 @@ def test_if_else_in_if_for_return_in_else():
     bias = Tensor([-5], mstype.int32)
     expect = Tensor([-5], mstype.int32)
     ret = foo(x, y, bias)
+    assert ret == expect
+
+
+def test_if_by_if_break_in_if_in_while():
+    """
+    Feature: Parallel if transformation.
+    Description: break in if in while loop requires that the after-if func graph should not
+                 be called, and this information should be propagated through for to
+                 the outer if part. The by if can be transformed.
+    Expectation: success
+    """
+
+    @jit
+    def foo(x, y, z):
+        out = z
+        while x < y:
+            if y > 2 * x:
+                out = out + out
+                if y > 3 * x:
+                    y = y - 1
+                if y == 3 * x:
+                    break
+        out = out + out
+        return out
+
+    x = Tensor(2, mstype.int32)
+    y = Tensor(8, mstype.int32)
+    z = Tensor([5], mstype.int32)
+    expect = Tensor([40], mstype.int32)
+    ret = foo(x, y, z)
+    assert ret == expect
+
+
+def test_if_raise_raise():
+    """
+    Feature: Parallel if transformation.
+    Description: raise in if requires that the after-if func graph should not
+                 be called, so it cannot be transformed. The outer if can be
+                 transformed.
+    Expectation: success
+    """
+
+    @jit
+    def foo(x, y, z):
+        out = z
+        if x >= y:
+            if x > y:
+                raise ValueError("x is bigger y")
+        else:
+            out = out * 2
+        out = out + out
+        return out
+
+    x = 3
+    y = 2
+    z = Tensor([5], mstype.int32)
+    with pytest.raises(ValueError):
+        foo(x, y, z)
+
+
+def test_if_raise_not_raise():
+    """
+    Feature: Parallel if transformation.
+    Description: raise in if requires that the after-if func graph should not
+                 be called, so it cannot be transformed. The outer if can be
+                 transformed.
+    Expectation: success
+    """
+
+    @jit
+    def foo(x, y, z):
+        out = z
+        if x >= y:
+            if x > y:
+                raise ValueError("x is bigger y")
+        else:
+            out = out * 2
+        out = out + out
+        return out
+
+    x = 2
+    y = 2
+    z = Tensor([5], mstype.int32)
+    expected = Tensor([10], mstype.int32)
+    ret = foo(x, y, z)
+    assert ret == expected
+
+
+def test_if_assert_success():
+    """
+    Feature: Parallel if transformation.
+    Description: assert in if will not affect the inner and outer if transformation.
+    Expectation: success
+    """
+
+    @jit
+    def foo(x, y, z):
+        out = z
+        out = z
+        if x >= y:
+            if x > y:
+                assert x > y
+                out = out * 3
+        else:
+            out = out * 2
+        out = out + out
+        return out
+
+    x = 3
+    y = 2
+    z = Tensor([5], mstype.int32)
+    expected = Tensor([30], mstype.int32)
+    ret = foo(x, y, z)
+    assert ret == expected
+
+
+def test_if_assert_failure():
+    """
+    Feature: Parallel if transformation.
+    Description: assert in if will not affect the inner and outer if transformation.
+    Expectation: success
+    """
+
+    @jit
+    def foo(x, y, z):
+        out = z
+        if x >= y:
+            if x > y:
+                assert x == y
+                out = out * 3
+        else:
+            out = out * 2
+        out = out + out
+        return out
+
+    x = 3
+    y = 2
+    z = Tensor([5], mstype.int32)
+    with pytest.raises(Exception):
+        foo(x, y, z)
+
+
+def test_weight_multiple_one_in_if():
+    """
+    Feature: Parallel if transformation.
+    Description: If the return value of the subgraph is Load, need to insert TensorMove.
+                 "x = self.w * 1" mean that x is a copy of self.w, x and self.w are not the same object.
+    Expectation: success
+    """
+
+    class Net(Cell):
+        def __init__(self):
+            super().__init__()
+            self.w = Parameter(Tensor([4], mstype.int32), name='weight')
+
+        def construct(self, x, y):
+            if y != self.w:
+                x = self.w * 1
+                self.w = self.w - 1
+            return x + y
+
+    x = Tensor([2], mstype.int32)
+    y = Tensor([3], mstype.int32)
+    expect = Tensor([7], mstype.int32)
+    ret = Net()(x, y)
+    assert ret == expect
+
+
+def test_weight_in_if():
+    """
+    Feature: Parallel if transformation.
+    Description: "x = self.w" mean that x is another name for self.w, x and self.w are the same object.
+    Expectation: success
+    """
+
+    class Net(Cell):
+        def __init__(self):
+            super().__init__()
+            self.w = Parameter(Tensor([4], mstype.int32), name='weight')
+
+        def construct(self, x, y):
+            if y != self.w:
+                x = self.w
+                self.w = self.w - 1
+            return x + y
+
+    x = Tensor([2], mstype.int32)
+    y = Tensor([3], mstype.int32)
+    expect = Tensor([6], mstype.int32)
+    ret = Net()(x, y)
+    assert ret == expect
+
+
+def test_weight_tuple_in_if():
+    """
+    Feature: Parallel if transformation.
+    Description: If the return value of the subgraph is Tuple(Load), need to insert TensorMove to each load.
+    Expectation: success
+    """
+
+    class Net(Cell):
+        def __init__(self):
+            super().__init__()
+            self.w1 = Parameter(Tensor([4], mstype.int32), name='weight1')
+            self.w2 = Parameter(Tensor([5], mstype.int32), name='weight2')
+
+        def construct(self, x, y):
+            if y != self.w1:
+                x = self.w1 * 1
+                self.w1 = self.w1 - 1
+                y = self.w2 / 1
+                self.w2 = self.w2 - 1
+            return x + y
+    input_x = Tensor([2], mstype.int32)
+    input_y = Tensor([3], mstype.int32)
+    expect = Tensor([9], mstype.int32)
+    net = Net()
+    ret = net(input_x, input_y)
     assert ret == expect

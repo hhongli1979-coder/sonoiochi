@@ -29,6 +29,7 @@
 #include "include/common/debug/draw.h"
 #include "frontend/operator/ops.h"
 #include "frontend/optimizer/optimizer.h"
+#include "utils/ms_context.h"
 
 namespace mindspore {
 namespace ad {
@@ -42,6 +43,8 @@ class TestAD : public UT::Common {
 
  protected:
   void AssertExpect(const std::string& testCase) {
+    auto ms_context = MsContext::GetInstance();
+    ms_context->set_param<int>(MS_CTX_EXECUTION_MODE, kGraphMode);
     FuncGraphPtr g = getPyFun(testCase);
     resourcePtr->manager()->RemoveRoots();
     resourcePtr->manager()->AddFuncGraph(g, true);
@@ -160,11 +163,6 @@ TEST_F(TestAD, test_prim_tuple_getitem) {
 TEST_F(TestAD, test_prim_identity) {
   FuncGraphPtr dg = Kprim(NewValueNode(prim::kPrimIdentity), resourcePtr);
   AssertExpect("test_prim_identity", dg);
-}
-
-TEST_F(TestAD, test_prim_scalar_to_array) {
-  FuncGraphPtr dg = Kprim(NewValueNode(prim::kPrimScalarToArray), resourcePtr);
-  AssertExpect("test_prim_scalar_to_array", dg);
 }
 
 TEST_F(TestAD, test_prim_array_to_scalar) {

@@ -28,9 +28,10 @@ from mindspore.ops import functional as F
 from mindspore.ops import composite as C
 
 import mindspore.common.dtype as mstype
-from mindspore.common.tensor import Tensor, RowTensor
+from mindspore.common.tensor import Tensor
+from mindspore.common.sparse_tensor import RowTensorInner
 from mindspore.common.parameter import Parameter
-from mindspore.common.initializer import initializer, HeUniform, Uniform, _calculate_correct_fan, One
+from mindspore.common.initializer import initializer, _calculate_correct_fan, One
 
 import mindspore.nn as nn
 from mindspore.nn.learning_rate_schedule import LearningRateSchedule
@@ -99,7 +100,7 @@ def tensor_grad_scale(scale, grad):
 
 @_grad_scale.register("Tensor", "RowTensor")
 def tensor_grad_scale_row_tensor(scale, grad):
-    return RowTensor(grad.indices, grad.values * F.cast(reciprocal(scale), F.dtype(grad.values)), grad.dense_shape)
+    return RowTensorInner(grad.indices, grad.values * F.cast(reciprocal(scale), F.dtype(grad.values)), grad.dense_shape)
 
 
 clip_grad = C.MultitypeFuncGraph("clip_grad")
@@ -122,7 +123,7 @@ def _clip_grad(clip_type, clip_value, grad):
         return grad
     dt = F.dtype(grad)
     if clip_type == 0:
-        new_grad = C.clip_by_value(
+        new_grad = ops.clip_by_value(
             grad, F.cast(F.tuple_to_array((-clip_value,)),
                          dt), F.cast(F.tuple_to_array((clip_value,)), dt)
         )
@@ -250,7 +251,7 @@ class TrainAccumulationAllReduceEachWithLossScaleCell(nn.Cell):
 
             accu_succ = self.hyper_map(reset_accu_grads, self.accu_grads)
 
-        ret = (mean_loss, overflow, scaling_sens, overflow)
+        ret = (mean_loss, overflow, scaling_sens.value(), overflow)
         return F.depend(ret, accu_succ)
 
     def start_overflow_check(self, pre_cond, compute_input):
@@ -537,15 +538,14 @@ class Conv2d(nn.Cell):
                  negative_slope=math.sqrt(5), mode="fan_in", nonlinerity="leaky_relu"):
         super(Conv2d, self).__init__()
         kaiming_uniform_0 = initializer(
-            HeUniform(negative_slope=negative_slope,
-                      mode=mode, nonlinearity=nonlinerity),
+            0.5,
             (out_channel, in_channel, kernel_size, kernel_size),
         )
         fan_in = _calculate_correct_fan(
             (out_channel, in_channel, kernel_size, kernel_size), mode=mode)
         scale = 1 / math.sqrt(fan_in)
         bias_init_0 = initializer(
-            Uniform(scale), [out_channel], mindspore.float32)
+            scale, [out_channel], mindspore.float32)
         self.conv2d = nn.Conv2d(
             in_channel,
             out_channel,
@@ -585,7 +585,7 @@ class CustomDense(nn.Dense):
             x_dyn_shape = self.dyn_shape(x)
             x_dyn_shape = self.cast(x_dyn_shape, mstype.float32)
             if len(x_dyn_shape) != 2:
-                new_shape = x_dyn_shape[1:]
+                new_shape = x_dyn_shape.copy()[1:]
                 new_shape[0] = x_dyn_shape[0:1] * x_dyn_shape[1:2]
                 new_shape = self.cast(new_shape, mstype.int64)
                 x = self.reshape(x, new_shape)
@@ -634,8 +634,7 @@ class Dense(nn.Cell):
                  mode="fan_in", nonlinearity="leaky_relu"):
         super(Dense, self).__init__()
         kaiming_uniform_0 = initializer(
-            HeUniform(negative_slope=negative_slope, mode=mode,
-                      nonlinearity=nonlinearity), (out_channel, in_channel)
+            0.5, (out_channel, in_channel)
         )
         bias_init_0 = "zeros"
         if has_bias:
@@ -643,7 +642,7 @@ class Dense(nn.Cell):
                 (out_channel, in_channel), mode=mode)
             scale = 1 / math.sqrt(fan_in)
             bias_init_0 = initializer(
-                Uniform(scale), [out_channel], mindspore.float32)
+                scale, [out_channel], mindspore.float32)
         self.dense = CustomDense(
             in_channel,
             out_channel,
@@ -1722,7 +1721,6 @@ def init_asr_model(input_dim, vocab_size):
 
 
 def create_dataset(batch_size=32, label_len=30, mel_bins=80):
-    np.random.seed(0)
     seq_len_list = [701, 474, 314, 502, 288, 629]
     data_list = []
     upper_limit = 50
@@ -1731,10 +1729,11 @@ def create_dataset(batch_size=32, label_len=30, mel_bins=80):
         mask_len = int(seq_len // 4) - 1
         xs_pad = np.random.randn(batch_size, seq_len, mel_bins).astype(np.float32)
         xs_masks = np.random.randint(0, 2, (batch_size, 1, mask_len)).astype(np.float32)
-        ys_pad = np.random.randint(0, 10, (batch_size, label_len))
-        ys_in_pad = np.random.randint(0, 10, (batch_size, label_len + 1))
-        ys_out_pad = np.random.randint(0, 10, (batch_size, label_len + 1))
-        ys_lengths = np.random.randint(int(seq_len // upper_limit), int(seq_len // lower_limit), (batch_size,))
+        ys_pad = np.random.randint(0, 10, (batch_size, label_len)).astype(np.int32)
+        ys_in_pad = np.random.randint(0, 10, (batch_size, label_len + 1)).astype(np.int32)
+        ys_out_pad = np.random.randint(0, 10, (batch_size, label_len + 1)).astype(np.int32)
+        ys_lengths = \
+            np.random.randint(int(seq_len // upper_limit), int(seq_len // lower_limit), (batch_size,)).astype(np.int32)
         ys_masks = np.random.randint(0, 2, (batch_size, 1, label_len + 1)).astype(np.float32)
         ys_sub_masks = np.random.randint(0, 2, (batch_size, label_len + 1, label_len + 1)).astype(np.float32)
         data_list.append((xs_pad, xs_masks, ys_pad, ys_in_pad, ys_out_pad, ys_lengths, ys_masks, ys_sub_masks))
@@ -1746,29 +1745,11 @@ def create_dataset(batch_size=32, label_len=30, mel_bins=80):
     return ds
 
 
-@pytest.mark.level0
-@pytest.mark.platform_arm_ascend_training
-@pytest.mark.platform_x86_ascend_training
-@pytest.mark.env_onecard
-def test_train():
-    """
-    Feature: Test the simplified dynamic shape WeNet-ASR network with small data.
-    Description:  The sequence length of inputs is dynamic.
-    Expectation: Assert that the training loss of fixed data is consistent with the expected loss.
-    """
-    # set random seed
-    set_seed(0)
-
-    context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
-
-    logging.info("Initializing training dataset.")
-
+def get_train_loss(train_dataset, run_mode):
+    context.set_context(mode=run_mode, device_target="Ascend")
     bs = BATCH_SIZE
     ll = LABLE_LEN
     mb = MEL_BINS
-
-    train_dataset = create_dataset(bs, ll, mb)
-
     steps_size = train_dataset.get_dataset_size()
     logging.warning("Training dataset has %d steps in each epoch.", steps_size)
 
@@ -1792,7 +1773,6 @@ def test_train():
     )
 
     callback = TimeMonitor(steps_size)
-
     xs_pad = Tensor(shape=[bs, None, mb], dtype=mindspore.float32)
     xs_masks = Tensor(shape=[bs, 1, None], dtype=mindspore.float32)
     ys_pad = Tensor(shape=[bs, ll], dtype=mindspore.int32, init=One())
@@ -1815,7 +1795,25 @@ def test_train():
         callbacks=callback,
         dataset_sink_mode=True
     )
+    return callback.loss
 
-    train_loss = callback.loss
-    expect_loss = 114.664
-    assert np.allclose(train_loss, expect_loss, 0.001, 0.001)
+
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_train():
+    """
+    Feature: Test the simplified dynamic shape WeNet-ASR network with small data.
+    Description:  The sequence length of inputs is dynamic.
+    Expectation: Assert that the training loss of fixed data is consistent with the expected loss.
+    """
+    # Set random seed
+    logging.info("Initializing training dataset.")
+    bs = BATCH_SIZE
+    ll = LABLE_LEN
+    mb = MEL_BINS
+    set_seed(0)
+    train_dataset = create_dataset(bs, ll, mb)
+    expect_graph_loss = get_train_loss(train_dataset, context.GRAPH_MODE)
+    assert np.allclose(expect_graph_loss, 111.1163, 0.0001, 0.0001)

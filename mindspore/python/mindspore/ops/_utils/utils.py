@@ -14,12 +14,13 @@
 # ============================================================================
 
 """utils for operator"""
+from __future__ import absolute_import
 
 from mindspore.common.tensor import Tensor
-from ..._checkparam import Validator as validator
-from ..._checkparam import Rel
-from ...common import dtype as mstype
-from ..primitive import constexpr
+from mindspore._checkparam import Validator as validator
+from mindspore._checkparam import Rel
+from mindspore.common import dtype as mstype
+from mindspore.ops.primitive import constexpr
 
 
 def get_broadcast_shape(x_shape, y_shape, prim_name, shape_type="", arg_name1="x", arg_name2="y"):
@@ -61,8 +62,8 @@ def get_broadcast_shape(x_shape, y_shape, prim_name, shape_type="", arg_name1="x
             broadcast_shape_back.append(x_shape[i])
         elif x_shape[i] == y_shape[i]:
             broadcast_shape_back.append(x_shape[i])
-        elif (x_shape[i] == -1 and y_shape[i] != -1 and y_shape[i] != 1) or \
-             (y_shape[i] == -1 and x_shape[i] != -1 and x_shape[i] != 1):
+        elif (x_shape[i] == -1 and abs(y_shape[i]) != 1) or \
+             (y_shape[i] == -1 and abs(x_shape[i]) != 1):
             broadcast_shape_back.append(max(x_shape[i], y_shape[i]))
         elif x_shape[i] == -1 or y_shape[i] == -1:
             broadcast_shape_back.append(-1)
@@ -75,8 +76,8 @@ def get_broadcast_shape(x_shape, y_shape, prim_name, shape_type="", arg_name1="x
                 raise ValueError(f"For '{prim_name}', {arg_name1}.shape and {arg_name2}.shape need to "
                                  f"broadcast. The value of {arg_name1}.shape[{i}] or {arg_name2}.shape[{i}]"
                                  f" must be 1 or -1 when they are not the same, "
-                                 f"but got {arg_name1}.shape[{i}] = {x_shape} "
-                                 f"and {arg_name2}.shape[{i}] = {y_shape}.")
+                                 f"but got {arg_name1}.shape = {x_shape} "
+                                 f"and {arg_name2}.shape = {y_shape}.")
 
     broadcast_shape_front = y_shape[0: y_len - length] if length == x_len else x_shape[0: x_len - length]
     broadcast_shape = list(broadcast_shape_front) + broadcast_shape_back
@@ -102,7 +103,7 @@ def get_concat_offset(x_shp, x_type, axis, prim_name):
     for i in range(1, len(x_shp)):
         v = x_shp[i]
         for j in range(rank_base):
-            if j != axis and v[j] != x_shp[0][j]:
+            if j != axis and v[j] != x_shp[0][j] and v[j] >= 0 and x_shp[0][j] >= 0:
                 raise ValueError(f"The shape of the two input elements of the Concat operator do not match:"
                                  f"shape[0] = {x_shp[0]} and shape[{i}] = {x_shp[i]}.")
         offset.append(all_shp)

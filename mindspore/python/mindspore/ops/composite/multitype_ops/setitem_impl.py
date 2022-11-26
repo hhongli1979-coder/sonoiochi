@@ -1,4 +1,4 @@
-# Copyright 2020 Huawei Technologies Co., Ltd
+# Copyright 2020-2022 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -15,11 +15,13 @@
 
 """Implementation for internal polymorphism `setitem` operations."""
 
-from . import _compile_utils as compile_utils
-from ... import functional as F
-from ...operations._inner_ops import SliceGetItem
-from ...composite import base
-from ....common import Tensor
+from __future__ import absolute_import
+from mindspore.ops.composite.multitype_ops import _compile_utils as compile_utils
+from mindspore.ops import functional as F
+from mindspore.ops.operations._inner_ops import SliceGetItem
+from mindspore.ops.operations import _map_tensor_ops
+from mindspore.ops.composite import base
+from mindspore.common import Tensor
 
 setitem = base.MultitypeFuncGraph('setitem')
 
@@ -45,6 +47,7 @@ class _ListSliceSetItem(base.ListSliceSetItem_):
 
     def __call__(self, *args):
         pass
+
 
 _list_slice_set_item = _ListSliceSetItem('list_slice_set_item')
 """_list_slice_set_item is a MetaFuncGraph object which assign a list will slice."""
@@ -198,79 +201,34 @@ def _list_slice_setitem_with_number(data, slice_index, value):
     raise TypeError("must assign iterable to extended slice")
 
 
+@setitem.register("Dictionary", "Tensor", "Tuple")
+@setitem.register("Dictionary", "Tensor", "Dictionary")
+@setitem.register("Dictionary", "Tensor", "List")
+@setitem.register("Dictionary", "Tensor", "Number")
+@setitem.register("Dictionary", "Tensor", "Tensor")
+@setitem.register("Dictionary", "Tuple", "Tuple")
+@setitem.register("Dictionary", "Tuple", "Dictionary")
+@setitem.register("Dictionary", "Tuple", "List")
+@setitem.register("Dictionary", "Tuple", "Number")
+@setitem.register("Dictionary", "Tuple", "Tensor")
+@setitem.register("Dictionary", "Number", "Tuple")
+@setitem.register("Dictionary", "Number", "Dictionary")
+@setitem.register("Dictionary", "Number", "List")
+@setitem.register("Dictionary", "Number", "Number")
+@setitem.register("Dictionary", "Number", "Tensor")
+@setitem.register("Dictionary", "String", "Tuple")
+@setitem.register("Dictionary", "String", "Dictionary")
+@setitem.register("Dictionary", "String", "List")
+@setitem.register("Dictionary", "String", "Number")
 @setitem.register("Dictionary", "String", "Tensor")
 def _dict_setitem_with_tensor(data, key, value):
     """
     Assigns value to dictionary.
 
     Inputs:
-        data (dict): Data of type dict.
-        key (str): Key of the data.
-        value (Tensor): Value given.
-
-    Outputs:
-        dict, type is as same as the element type of data.
-    """
-    return F.dict_setitem(data, key, value)
-
-
-@setitem.register("Dictionary", "String", "Number")
-def _dict_setitem_with_number(data, key, value):
-    """
-    Assigns value to dictionary.
-
-    Inputs:
-        data (dict): Data of type dict.
-        key (str): Key of the data.
-        value (Number): Value given.
-
-    Outputs:
-        dict, type is as same as the element type of data.
-    """
-    return F.dict_setitem(data, key, value)
-
-
-@setitem.register("Dictionary", "String", "List")
-def _dict_setitem_with_list(data, key, value):
-    """
-    Assigns value to dictionary.
-
-    Inputs:
-        data (dict): Data of type dict.
-        key (str): Key of the data.
-        value (List): Value given.
-
-    Outputs:
-        dict, type is as same as the element type of data.
-    """
-    return F.dict_setitem(data, key, value)
-
-
-@setitem.register("Dictionary", "String", "Dictionary")
-def _dict_setitem_with_dict(data, key, value):
-    """
-    Assigns value to dictionary.
-
-    Inputs:
-        data (dict): Data of type dict.
-        key (str): Key of the data.
-        value (dict): Value given.
-
-    Outputs:
-        dict, type is as same as the element type of data.
-    """
-    return F.dict_setitem(data, key, value)
-
-
-@setitem.register("Dictionary", "String", "Tuple")
-def _dict_setitem_with_tuple(data, key, value):
-    """
-    Assigns value to dictionary.
-
-    Inputs:
-        data (dict): Data of type dict.
-        key (str): Key of the data.
-        value (Tuple): Value given.
+        data: Data of type dict.
+        key: Key of the data.
+        value: Value given.
 
     Outputs:
         dict, type is as same as the element type of data.
@@ -876,3 +834,19 @@ def _tensor_setitem_by_list_with_list(data, index, value):
     if isinstance(index, Tensor):
         return compile_utils.tensor_setitem_by_tensor_with_sequence(data, index, value)
     return compile_utils.tensor_setitem_by_tuple_with_sequence(data, index, value)
+
+
+@setitem.register("MapTensor", "Tensor", "Tensor")
+def _map_tensor_setitem(map_tensor, key_tensor, value_tensor):
+    """
+    Update or insert to map tensor by key tensor and value tensor.
+
+    Inputs:
+        map_tensor (MapTensor): A map tensor.
+        key_tensor (Tensor): The key tensor.
+        value_tensor (Tensor): The value tensor.
+
+    Outputs:
+        MapTensor, the map tensor be updated.
+    """
+    return _map_tensor_ops.put(map_tensor, key_tensor, value_tensor)

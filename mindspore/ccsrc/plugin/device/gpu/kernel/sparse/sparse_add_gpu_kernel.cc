@@ -52,9 +52,9 @@ bool SparseAddGpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std
   }
   is_need_retrieve_output_shape_ = true;  // SparseAdd is a dynamic shape operator.
   kernel_func_ = func_list_[index].second;
-  indices_size_ = abstract::TypeIdSize(kernel_attr.GetInputAttr(kSparseAddIndex0).first);
-  values_size_ = abstract::TypeIdSize(kernel_attr.GetInputAttr(kSparseAddIndex1).first);
-  threshold_size_ = abstract::TypeIdSize(kernel_attr.GetInputAttr(kSparseAddIndex2).first);
+  indices_size_ = abstract::TypeIdSize(kernel_attr.GetInputAttr(kSparseAddIndex0).dtype);
+  values_size_ = abstract::TypeIdSize(kernel_attr.GetInputAttr(kSparseAddIndex1).dtype);
+  threshold_size_ = abstract::TypeIdSize(kernel_attr.GetInputAttr(kSparseAddIndex6).dtype);
   return true;
 }
 
@@ -103,7 +103,9 @@ int SparseAddGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const st
   auto dense_shape = inputs.at(kSparseAddIndex2)->GetShapeVector();
   auto b_indices_shape = inputs.at(kSparseAddIndex3)->GetShapeVector();
   auto b_values_shape = inputs.at(kSparseAddIndex4)->GetShapeVector();
-  rank_ = a_indices_shape.at(1);
+  if (a_indices_shape.size() >= kDim2 && a_indices_shape.at(1) >= 0) {
+    rank_ = LongToSize(a_indices_shape.at(1));
+  }
   (void)std::transform(a_indices_shape.begin(), a_indices_shape.end(), std::back_inserter(a_indices_shape_),
                        [](int64_t x) { return x < 0 ? 0 : LongToSize(x); });
   (void)std::transform(a_values_shape.begin(), a_values_shape.end(), std::back_inserter(a_values_shape_),
@@ -114,7 +116,6 @@ int SparseAddGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const st
                        [](int64_t x) { return x < 0 ? 0 : LongToSize(x); });
   (void)std::transform(b_values_shape.begin(), b_values_shape.end(), std::back_inserter(b_values_shape_),
                        [](int64_t x) { return x < 0 ? 0 : LongToSize(x); });
-  // rank_ = input_shape_.size();
   a_indices_size_ = std::accumulate(a_indices_shape_.begin(), a_indices_shape_.end(), 1, std::multiplies{});
   a_values_size_ = std::accumulate(a_values_shape_.begin(), a_values_shape_.end(), 1, std::multiplies{});
   dense_shape_size_ = std::accumulate(dense_shape_.begin(), dense_shape_.end(), 1, std::multiplies{});
@@ -134,7 +135,7 @@ int SparseAddGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const st
   CalWorkSpace();
   output_size_list_.push_back((a_row_num + b_row_num) * rank_ * indices_size_);
   output_size_list_.push_back((a_row_num + b_row_num) * values_size_);
-  output_size_list_.push_back(dense_shape_size_ * threshold_size_);
+  output_size_list_.push_back(dense_shape_size_ * indices_size_);
   return KRET_OK;
 }
 
@@ -165,7 +166,7 @@ bool SparseAddGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs,
   auto sum_values_ptr = GetDeviceAddress<S>(outputs, kSparseAddIndex1);
   MS_EXCEPTION_IF_NULL(sum_values_ptr);
   auto sum_shape_ptr = GetDeviceAddress<T>(outputs, kSparseAddIndex2);
-  MS_EXCEPTION_IF_NULL(sum_indices_ptr);
+  MS_EXCEPTION_IF_NULL(sum_shape_ptr);
 
   auto a_value_index_ptr = GetDeviceAddress<size_t>(workspace, kSparseAddIndex0);
   MS_EXCEPTION_IF_NULL(a_value_index_ptr);
@@ -229,7 +230,7 @@ bool SparseAddGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs,
     cudaMemcpyAsync(&real_output_size_, sum_count_ptr, sizeof(int64_t), cudaMemcpyDeviceToHost, cuda_stream_),
     "For SparseAdd, cudaMemcpyAsync failed.");
   CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(cudaMemcpyAsync(sum_shape_ptr, dense_shape_ptr, dense_shape_size_ * indices_size_,
-                                                     cudaMemcpyHostToHost, cuda_stream_),
+                                                     cudaMemcpyDeviceToDevice, cuda_stream_),
                                      "For SparseAdd, cudaMemcpyAsync failed.");
   return true;
 }

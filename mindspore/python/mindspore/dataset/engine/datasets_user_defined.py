@@ -15,9 +15,6 @@
 """
 This file contains basic classes that help users do flexible dataset loading.
 You can define your own dataset loading class, and use GeneratorDataset to help load data.
-You can refer to the
-`tutorial <https://www.mindspore.cn/tutorials/zh-CN/master/advanced/dataset/custom.html>`_
-to help define your dataset loading.
 After declaring the dataset object, you can further apply dataset operations
 (e.g. filter, skip, concat, map, batch) on it.
 """
@@ -140,9 +137,7 @@ def _convert_row(row):
     # convert single item to np.array
     prim_type = (int, float, str, bytes, np.ndarray, Tensor)
     if isinstance(row, prim_type):
-        if isinstance(row, bytes):         # bytes
-            item = np.frombuffer(row, np.uint8)
-        elif isinstance(row, Tensor):      # mindspore.Tensor
+        if isinstance(row, Tensor):      # mindspore.Tensor
             item = row.asnumpy()
         else:
             item = np.array(row, copy=False)
@@ -156,9 +151,7 @@ def _convert_row(row):
     idx = 0
     for x in row:
         idx += 1
-        if isinstance(x, bytes):         # bytes
-            value.append(np.frombuffer(x, np.uint8))
-        elif isinstance(x, Tensor):      # mindspore.Tensor
+        if isinstance(x, Tensor):      # mindspore.Tensor
             value.append(x.asnumpy())
         elif isinstance(x, dict):
             raise TypeError("The {}th item of input data is expected to be " \
@@ -179,8 +172,10 @@ class SamplerFn:
 
     def __init__(self, dataset, num_worker, multi_process, max_rowsize):
         self.workers = []
+        self.dataset = dataset
         self.num_worker = num_worker
         self.multi_process = multi_process
+        self.max_rowsize = max_rowsize
         self.need_join = False
         self.ppid = os.getpid()
         self.pids = []
@@ -257,6 +252,11 @@ class SamplerFn:
                 start_time = int(time.time())
                 wait_count = 1
                 while self.workers[i % self.num_worker].res_queue.empty():
+                    if self.eof.is_set():
+                        logger.warning("Generator receives a termination signal, stop waiting for data "
+                                       "from subprocess.")
+                        self._stop_subprocess()
+                        return
                     time.sleep(0.1)
                     cost_time = int(time.time()) - start_time
                     if cost_time / self.check_interval >= wait_count:
@@ -345,6 +345,9 @@ class SamplerFn:
             self._stop_subprocess()
         except TypeError:
             pass
+
+    def __deepcopy__(self, memodict, exclude=()):
+        self.__init__(self.dataset, self.num_worker, self.multi_process, self.max_rowsize)
 
 
 def _subprocess_handle(eof, signum, frame):
@@ -508,28 +511,29 @@ class GeneratorDataset(MappableDataset, UnionBaseDataset):
             iter(source).next().
             Random accessible source is required to return a tuple of NumPy arrays as a row of the dataset on
             source[idx].
-        column_names (Union[str, list[str]], optional): List of column names of the dataset (default=None). Users are
+        column_names (Union[str, list[str]], optional): List of column names of the dataset. Default: None. Users are
             required to provide either column_names or schema.
-        column_types (list[mindspore.dtype], optional): List of column data types of the dataset (default=None).
+        column_types (list[mindspore.dtype], optional): List of column data types of the dataset. Default: None.
             If provided, sanity check will be performed on generator output.
-        schema (Union[Schema, str], optional): Path to the JSON schema file or schema object (default=None). Users are
-            required to provide either column_names or schema. If both are provided, schema will be used.
-        num_samples (int, optional): The number of samples to be included in the dataset
-            (default=None, all images).
-        num_parallel_workers (int, optional): Number of subprocesses used to fetch the dataset in parallel (default=1).
+        schema (Union[str, Schema], optional): Data format policy, which specifies the data types and shapes of the data
+            column to be read. Both JSON file path and objects constructed by mindspore.dataset.Schema are acceptable.
+            Default: None.
+        num_samples (int, optional): The number of samples to be included in the dataset.
+            Default: None, all images.
+        num_parallel_workers (int, optional): Number of subprocesses used to fetch the dataset in parallel. Default: 1.
         shuffle (bool, optional): Whether or not to perform shuffle on the dataset. Random accessible input is required.
-            (default=None, expected order behavior shown in the table).
+            Default: None, expected order behavior shown in the table below.
         sampler (Union[Sampler, Iterable], optional): Object used to choose samples from the dataset. Random accessible
-            input is required (default=None, expected order behavior shown in the table).
-        num_shards (int, optional): Number of shards that the dataset will be divided into (default=None).
+            input is required. Default: None, expected order behavior shown in the table below.
+        num_shards (int, optional): Number of shards that the dataset will be divided into. Default: None.
             Random accessible input is required. When this argument is specified, `num_samples` reflects the maximum
             sample number of per shard.
-        shard_id (int, optional): The shard ID within `num_shards` (default=None). This argument must be specified only
+        shard_id (int, optional): The shard ID within `num_shards` . Default: None. This argument must be specified only
             when num_shards is also specified. Random accessible input is required.
         python_multiprocessing (bool, optional): Parallelize Python operations with multiple worker process. This
-            option could be beneficial if the Python operation is computational heavy (default=True).
+            option could be beneficial if the Python operation is computational heavy. Default: True.
         max_rowsize(int, optional): Maximum size of row in MB that is used for shared memory allocation to copy
-            data between processes.  This is only used if python_multiprocessing is set to True (default 6 MB).
+            data between processes.  This is only used if python_multiprocessing is set to True. Default: 6 MB.
 
     Raises:
         RuntimeError: If source raises an exception during execution.
@@ -543,8 +547,8 @@ class GeneratorDataset(MappableDataset, UnionBaseDataset):
 
     Note:
         - Input `source` accepts user-defined Python functions (PyFuncs), Do not add network computing operators from
-          mindspore.nn and mindspore.ops or others into this `source`.
-        - This dataset can take in a `sampler`. `sampler` and `shuffle` are mutually exclusive.
+          mindspore.nn and mindspore.ops or others into this `source` .
+        - This dataset can take in a `sampler` . `sampler` and `shuffle` are mutually exclusive.
           The table below shows what input arguments are allowed and their expected behavior.
 
     .. list-table:: Expected Order Behavior of Using `sampler` and `shuffle`
@@ -652,7 +656,7 @@ class GeneratorDataset(MappableDataset, UnionBaseDataset):
                 " to replace it with python implemented operator like numpy etc. Here decrease 'num_parallel_workers' "
                 "into 1.")
 
-        if python_multiprocessing and platform.system().lower() == 'windows':
+        if platform.system().lower() == 'windows' and num_parallel_workers > 1 and python_multiprocessing:
             logger.warning("Python multiprocessing is not supported on Windows platform.")
         self.python_multiprocessing = python_multiprocessing if platform.system().lower() != 'windows' else False
 
@@ -778,10 +782,8 @@ class _NumpySlicesDataset:
             data = self.process_dict(data)
 
         if isinstance(data, tuple):
-            self.data = ()
+            self.data = data
             data_len = len(data)
-            for i in range(data_len):
-                self.data = self.data + (np.array(data[i]),)
         else:
             self.data = (np.array(data),)
 
@@ -800,7 +802,7 @@ class _NumpySlicesDataset:
                 self.column_list.append("column_" + str(i))
 
     def __getitem__(self, index):
-        data_row = [d[index, ...] for d in self.data]
+        data_row = [d[index] for d in self.data]
         data_res = tuple(data_row)
         return data_res
 
@@ -843,23 +845,22 @@ class NumpySlicesDataset(GeneratorDataset):
             NumPy formats. Input data will be sliced along the first dimension and generate additional rows, if input is
             list, there will be one column in each row, otherwise there tends to be multi columns. Large data is not
             recommended to be loaded in this way as data is loading into memory.
-        column_names (list[str], optional): List of column names of the dataset (default=None). If column_names is not
+        column_names (list[str], optional): List of column names of the dataset. Default: None. If column_names is not
             provided, the output column names will be named as the keys of dict when the input data is a dict,
             otherwise they will be named like column_0, column_1 ...
-        num_samples (int, optional): The number of samples to be included in the dataset (default=None, all samples).
-        num_parallel_workers (int, optional): Number of subprocesses used to fetch the dataset in parallel (default=1).
-        shuffle (bool, optional): Whether or not to perform shuffle on the dataset. Random accessible input is required.
-            (default=None, expected order behavior shown in the table).
-        sampler (Union[Sampler, Iterable], optional): Object used to choose samples from the dataset. Random accessible
-            input is required (default=None, expected order behavior shown in the table).
-        num_shards (int, optional): Number of shards that the dataset will be divided into (default=None).
-            Random accessible input is required. When this argument is specified, `num_samples` reflects the max
-            sample number of per shard.
-        shard_id (int, optional): The shard ID within `num_shards` (default=None). This argument must be specified only
-            when num_shards is also specified. Random accessible input is required.
+        num_samples (int, optional): The number of samples to be included in the dataset. Default: None, all samples.
+        num_parallel_workers (int, optional): Number of subprocesses used to fetch the dataset in parallel. Default: 1.
+        shuffle (bool, optional): Whether or not to perform shuffle on the dataset.
+            Default: None, expected order behavior shown in the table below.
+        sampler (Union[Sampler, Iterable], optional): Object used to choose samples from the dataset.
+            Default: None, expected order behavior shown in the table below.
+        num_shards (int, optional): Number of shards that the dataset will be divided into. Default: None.
+            When this argument is specified, `num_samples` reflects the max sample number of per shard.
+        shard_id (int, optional): The shard ID within `num_shards` . Default: None. This argument must be specified only
+            when num_shards is also specified.
 
     Note:
-        - This dataset can take in a `sampler`. `sampler` and `shuffle` are mutually exclusive.
+        - This dataset can take in a `sampler` . `sampler` and `shuffle` are mutually exclusive.
           The table below shows what input arguments are allowed and their expected behavior.
 
     .. list-table:: Expected Order Behavior of Using `sampler` and `shuffle`

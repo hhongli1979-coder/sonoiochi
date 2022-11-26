@@ -28,7 +28,7 @@
 #include "ir/graph_utils.h"
 #include "utils/ms_context.h"
 #include "utils/trace_base.h"
-#ifdef WITH_BACKEND
+#if defined(__linux__) && defined(WITH_BACKEND)
 #include "ps/ps_context.h"
 #endif
 
@@ -567,6 +567,7 @@ BackendPtr CreateBackend() {
   MS_EXCEPTION_IF_NULL(context_ptr);
   std::string name = context_ptr->backend_policy();
   MS_LOG(INFO) << "CreateBackend is: " << name;
+  context_ptr->Refresh();
 
   if (name == kMsConvert || name == kGeVm) {
     std::string target = context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET);
@@ -578,18 +579,8 @@ BackendPtr CreateBackend() {
     } else {
       backend = std::make_shared<MsBackend>(name, target, device_id);
     }
-
-    if (target == kAscendDevice) {
-      if (MsContext::GetInstance()->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode) {
-        backend->set_is_multi_graph_sink(false);
-        context_ptr->set_param<bool>(MS_CTX_IS_MULTI_GRAPH_SINK, false);
-      } else {
-        auto single_op = common::GetEnv(kGraphOpRun);
-        if (single_op == "1") {
-          context_ptr->set_param<bool>(MS_CTX_ENABLE_TASK_SINK, false);
-          context_ptr->set_param<bool>(MS_CTX_ENABLE_MEM_SCHEDULER, true);
-        }
-      }
+    if (target == kAscendDevice && context_ptr->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode) {
+      backend->set_is_multi_graph_sink(false);
     }
     return backend;
   }
@@ -601,7 +592,7 @@ void SetMindRTEnable() {
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
 
-#ifdef WITH_BACKEND
+#if defined(__linux__) && defined(WITH_BACKEND)
   if (ps::PSContext::instance()->is_ps_mode() && !ps::PSContext::instance()->enable_distributed_mindrt()) {
     context_ptr->set_param<bool>(MS_CTX_ENABLE_MINDRT, false);
     return;

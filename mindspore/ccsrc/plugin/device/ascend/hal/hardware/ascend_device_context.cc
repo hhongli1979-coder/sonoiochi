@@ -16,32 +16,59 @@
 
 #include "plugin/device/ascend/hal/hardware/ascend_device_context.h"
 #include <memory>
-#include "plugin/device/ascend/hal/hardware/ascend_utils.h"
+#include "plugin/device/ascend/hal/common/ascend_utils.h"
 #ifdef ENABLE_DEBUGGER
 #include "debug/tensor_load.h"
 #include "debug/debugger/proto_exporter.h"
 #else
 #include "debug/debugger/proto_exporter_stub.h"
 #endif
+#ifndef ENABLE_SECURITY
+#include "plugin/device/ascend/hal/profiler/ascend_profiling.h"
+#include "plugin/device/ascend/hal/device/profiling/profiling_manager.h"
+#include "distributed/collective/collective_manager.h"
+
+using mindspore::profiler::ascend::AscendProfiler;
+#endif
 
 namespace mindspore {
 namespace device {
 namespace ascend {
-using KernelGraph = mindspore::session::KernelGraph;
-
 void AscendDeviceContext::Initialize() {
   MS_LOG(INFO) << "Start Initialize...";
   if (initialized_) {
     MS_EXCEPTION_IF_NULL(runtime_instance_);
     runtime_instance_->SetContext();
     return;
+  } else {
+#ifndef ENABLE_SECURITY
+    AscendProfiler::GetInstance()->MsprofInitProfiler();
+#endif
   }
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
+  runtime_instance_ = dynamic_cast<AscendKernelRuntime *>(
+    device::KernelRuntimeManager::Instance().GetKernelRuntime(kAscendDevice, device_id));
+  MS_EXCEPTION_IF_NULL(runtime_instance_);
+#ifndef ENABLE_SECURITY
+  runtime_instance_->PreInit();
+#endif
+  MS_EXCEPTION_IF_NULL(GetDeprecatedInterface());
+  GetDeprecatedInterface()->OpenTsd(MsContext::GetInstance());
+  runtime_instance_->SetRtDevice(device_id);
+
+  // enable hccl and init hccl not done, skip the rest step.
+  if (ms_context->get_param<bool>(MS_CTX_ENABLE_HCCL) &&
+      !distributed::collective::CollectiveManager::instance()->initialized()) {
+    return;
+  }
+
   MS_EXCEPTION_IF_NULL(device_res_manager_);
   device_res_manager_->Initialize();
   auto ascend_res_manager = dynamic_cast<AscendDeviceResManager *>(device_res_manager_.get());
   MS_EXCEPTION_IF_NULL(ascend_res_manager);
   runtime_instance_ = ascend_res_manager->runtime_instance_;
-  MS_EXCEPTION_IF_NULL(runtime_instance_);
   auto ascend_kernel_executor = dynamic_cast<AscendKernelExecutor *>(kernel_executor_.get());
   MS_EXCEPTION_IF_NULL(ascend_kernel_executor);
   ascend_kernel_executor->Initialize();
@@ -53,6 +80,9 @@ void AscendDeviceContext::Initialize() {
 }
 
 void AscendDeviceContext::Destroy() {
+#ifndef ENABLE_SECURITY
+  AscendProfiler::GetInstance()->MsprofStopProfiler();
+#endif
 #ifdef ENABLE_DEBUGGER
   auto debugger = Debugger::GetInstance();
   if (debugger && debugger->debugger_enabled()) {
@@ -66,7 +96,7 @@ void AscendDeviceContext::Destroy() {
   MS_LOG(INFO) << "Enter Destroy...";
   if (!initialized_) {
     if (deprecated_interface_ != nullptr) {
-      deprecated_interface_->CloseTsd(MsContext::GetInstance(), true);
+      (void)deprecated_interface_->CloseTsd(MsContext::GetInstance(), true);
     }
     return;
   }
@@ -81,7 +111,7 @@ void AscendDeviceContext::Destroy() {
     runtime_instance_ = nullptr;
   }
   if (deprecated_interface_ != nullptr) {
-    deprecated_interface_->CloseTsd(MsContext::GetInstance(), true);
+    (void)deprecated_interface_->CloseTsd(MsContext::GetInstance(), true);
   }
   initialized_ = false;
   MS_LOG(INFO) << "Destroy success.";
@@ -113,6 +143,22 @@ DeprecatedInterface *AscendDeviceContext::GetDeprecatedInterface() {
 }
 
 MS_REGISTER_DEVICE(kAscendDevice, AscendDeviceContext);
+MS_REGISTER_DEVICE(kDavinciMultiGraphInferenceDevice, AscendDeviceContext);
+#ifdef WITH_BACKEND
+MSCONTEXT_REGISTER_INIT_FUNC(kAscendDevice, [](MsContext *ctx) -> void {
+  MS_EXCEPTION_IF_NULL(ctx);
+  auto enable_ge = mindspore::common::GetEnv("MS_ENABLE_GE");
+  if (enable_ge == "1") {
+    if (ctx->backend_policy() != "ge") {
+      ctx->set_backend_policy("ge");
+    }
+  } else {
+    if (ctx->backend_policy() != "ms") {
+      ctx->set_backend_policy("ms");
+    }
+  }
+});
+#endif
 }  // namespace ascend
 }  // namespace device
 }  // namespace mindspore

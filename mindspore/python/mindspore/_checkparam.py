@@ -601,7 +601,7 @@ class Validator:
             arg_key, arg_val = arg
             if isinstance(arg_val, type(mstype.tensor)):
                 arg_val = arg_val.element_type()
-            if not arg_val in valid_values:
+            if arg_val not in valid_values:
                 raise TypeError(f'For \'{prim_name}\', the type of \'{arg_key}\' must be in {valid_values},'
                                 f' but got {arg_val}.')
             return arg
@@ -627,7 +627,8 @@ class Validator:
                                 f" and '{arg2_name}' with type {arg2_type}.")
             return arg1
 
-        reduce(_check_types_same, map(_check_argument_type, args.items()))
+        args_map = map(_check_argument_type, args.items())
+        reduce(_check_types_same, args_map)
 
     @staticmethod
     def check_value_type(arg_name, arg_value, valid_types, prim_name=None):
@@ -641,7 +642,7 @@ class Validator:
             msg_prefix = f"For '{prim_name}', the" if prim_name else "The"
             raise TypeError(f'{msg_prefix} type of \'{arg_name}\' should be {"one of " if num_types > 1 else ""}'
                             f'\'{type_names if num_types > 1 else type_names[0]}\', '
-                            f'but got \'{arg_value}\' with type \'{type(arg_value).__name__}\'.')
+                            f'but got type \'{type(arg_value).__name__}\'.')
 
         # Notice: bool is subclass of int, so `check_value_type('x', True, [int])` will check fail, and
         #         `check_value_type('x', True, [bool, int])` will check pass
@@ -970,9 +971,13 @@ class Validator:
             err_msg1 = "For CSRTensor, indices and values must equal in their shape, "
             err_msg2 = f"but got indices shape: {indices_shp[0]}, values shape: {values_shp[0]}."
             raise ValueError(err_msg1 + err_msg2)
+        if len(values_shp) + 1 != len(csr_shp):
+            raise ValueError(f"Values' dimension should equal to CSRTensor's dimension - 1, but got"\
+                            f"Values' dimension: {len(values_shp)} , CSRTensor's dimension: "\
+                            f"{len(csr_shp)}")
         if values_shp[1: ] != csr_shp[2: ]:
-            raise ValueError(f"csr_tensor's shape[2: ] must be equal to  value's shape[1: ],"\
-                            f"but csr_tensor's shape[2: ] got: {csr_shp[2: ]} and value's shape[1: ]"\
+            raise ValueError(f"CSRTensor's shape[2: ] must be equal to value's shape[1: ],"\
+                            f"but CSRTensor's shape[2: ] got: {csr_shp[2: ]} and value's shape[1: ]"\
                             f"got: {values_shp[1: ]}")
 
     @staticmethod
@@ -995,11 +1000,15 @@ class Validator:
         """Checks input tensors' shapes for COOTensor."""
         if len(coo_shp) != 2:
             raise ValueError(f"For COOTensor, the length of 'shape' must be 2, but got {coo_shp}.")
+        shp_mul = 1
         for sh in coo_shp:
             if sh <= 0:
                 raise ValueError(f"For COOTensor, the element of 'shape' must be positive, but got {sh} in {coo_shp}.")
             if not isinstance(sh, int):
                 raise TypeError(f"For COOTensor, the element type of 'shape' must be int, but got {type(sh)}")
+            shp_mul *= sh
+        if shp_mul < values_shp[0]:
+            raise ValueError(f"For COOTensor, shape is too small: ({shp_mul}) to hold all values({values_shp[0]}).")
         if len(indices_shp) != 2:
             raise ValueError(f"For COOTensor, 'indices' must be a 2-dimensional tensor, but got a {len(indices_shp)}"
                              f"-dimensional tensor.")
@@ -1142,9 +1151,8 @@ def check_input_data(*data, data_class):
             else:
                 ret = _check_data_type_valid(item, data_class)
             if not ret:
-                data_class_str = tuple(i.__name__ if hasattr(i, '__name__') else i for i in data_class) \
-                                 if isinstance(data_class, (tuple, list)) else \
-                                 (data_class if data_class is None else data_class.__name__)
+                data_class_str = tuple(i.__name__ if hasattr(i, '__name__') else i for i in data_class) if isinstance(
+                    data_class, (tuple, list)) else (data_class if data_class is None else data_class.__name__)
                 raise TypeError(f'The type of input data must be in the Union({data_class_str}, '
                                 f'tuple[{data_class_str}], list[{data_class_str}], dict[{data_class_str}]), '
                                 f'but got type {item if item is None else type(item).__name__}.')

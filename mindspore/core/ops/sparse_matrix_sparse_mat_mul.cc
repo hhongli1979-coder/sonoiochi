@@ -119,8 +119,8 @@ abstract::TupleShapePtr SparseMatrixSparseMatMulInferShape(const PrimitivePtr &p
   abstract::ShapePtr y_col_shape = nullptr;
   abstract::ShapePtr y_values_shape = nullptr;
 
-  ShapeVector col_shape = {abstract::Shape::SHP_ANY};
-  ShapeVector values_shape = {abstract::Shape::SHP_ANY};
+  ShapeVector col_shape = {abstract::Shape::kShapeDimAny};
+  ShapeVector values_shape = {abstract::Shape::kShapeDimAny};
   ShapeVector infer_shape_min = {1};
   ShapeVector infer_shape_max = {MAX_LENGTH};
   y_col_shape = std::make_shared<abstract::Shape>(col_shape, infer_shape_min, infer_shape_max);
@@ -199,7 +199,7 @@ TuplePtr SparseMatrixSparseMatMulInferType(const PrimitivePtr &prim, const std::
 }
 }  // namespace
 
-MIND_API_BASE_IMPL(SparseMatrixSparseMatMul, PrimitiveC, BaseOperator);
+MIND_API_OPERATOR_IMPL(SparseMatrixSparseMatMul, BaseOperator);
 AbstractBasePtr SparseMatrixSparseMatMulInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                               const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);

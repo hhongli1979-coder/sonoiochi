@@ -14,12 +14,13 @@
 # ============================================================================
 
 """Implementation for internal polymorphism `add` operations."""
+from __future__ import absolute_import
 
-from . import _compile_utils as utils
-from ...composite import base
-from ... import functional as F
-from ...composite.multitype_ops._constexpr_utils import make_tensor, check_equal
-from ....common import CSRTensor, COOTensor
+from mindspore.ops.composite.multitype_ops import _compile_utils as utils
+from mindspore.ops.composite import base
+from mindspore.ops import functional as F
+from mindspore.ops.composite.multitype_ops._constexpr_utils import make_tensor, check_equal
+from mindspore.common import CSRTensor, COOTensor
 
 
 add = base.MultitypeFuncGraph('add', True)
@@ -512,5 +513,21 @@ def _add_tuple_cootensor(x, y):
     x = utils.heck_coo_tensor_input_length(x)
     x = COOTensor(x[0], x[1], y.shape)
     return _add_cootensor_cootensor(x, y)
+
+
+@_add_backward.register("MapTensor", "MapTensor")
+def _map_tensor_add_backward(x, y):
+    """
+   Adds MapTensors for backward.
+
+   Args:
+       x (MapTensor): x
+       y (MapTensor): y
+
+   Returns:
+       MapTensor.
+   """
+    return x
+
 
 hyper_add = base.HyperMap(_add_backward)

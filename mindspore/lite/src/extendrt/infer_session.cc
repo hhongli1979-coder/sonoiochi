@@ -15,17 +15,15 @@
  */
 #include "extendrt/infer_session.h"
 
-#include "extendrt/single_op_session.h"
+#include "extendrt/session/single_op_session.h"
 #include "plugin/factory/ms_factory.h"
 #include "kernel/common_utils.h"
-// #include "backend/common/session/session_basic.h"
 #include "backend/graph_compiler/graph_partition.h"
 #include "plugin/device/cpu/kernel/cpu_kernel_mod.h"
 #include "extendrt/utils/kernel_graph_utils.h"
 #include "include/common/utils/anfalgo.h"
 #include "backend/common/session/anf_runtime_algorithm.h"
 #include "extendrt/delegate/factory.h"
-#include "extendrt/delegate/graph_executor/factory.h"
 #include "extendrt/session/factory.h"
 #include "extendrt/delegate/plugin/tensorrt_executor_plugin.h"
 
@@ -33,25 +31,25 @@ namespace mindspore {
 static const std::vector<PrimitivePtr> ms_infer_cut_list = {prim::kPrimReturn,   prim::kPrimPartial,
                                                             prim::kPrimSwitch,   prim::kPrimMakeTuple,
                                                             prim::kPrimBpropCut, prim::kPrimSwitchLayer};
-static bool is_infer_single_op = false;
-static bool is_use_lite_session = true;
+static bool is_infer_single_op = true;
+static bool is_use_lite_session = false;
 
+/// \brief Default Infer Session Implementation, using kernelmod, not implemented now.
 class DefaultInferSession : public InferSession {
  public:
-  DefaultInferSession() = default;
+  explicit DefaultInferSession(const std::shared_ptr<Context> &context) {}
   virtual ~DefaultInferSession() = default;
-  Status Init(const std::shared_ptr<Context> context) override;
+  Status Init(const std::shared_ptr<Context> &context) override;
   Status CompileGraph(FuncGraphPtr graph, const void *data = nullptr, size_t size = 0) override;
-  Status RunGraph() override;
-  Status RunGraph(const std::vector<tensor::TensorPtr> &inputs, std::vector<tensor::TensorPtr> *outputs) override;
-  Status Resize(const std::vector<tensor::TensorPtr> &inputs, const std::vector<std::vector<int64_t>> &dims) override;
-
-  std::vector<tensor::TensorPtr> GetOutputs() override;
-  std::vector<tensor::TensorPtr> GetInputs() override;
+  Status RunGraph(const std::vector<tensor::Tensor> &inputs, std::vector<tensor::Tensor> *outputs) override;
+  Status RunGraph(const std::vector<tensor::Tensor> &inputs, std::vector<tensor::Tensor> *outputs,
+                  const MSKernelCallBack &before, const MSKernelCallBack &after) override;
+  std::vector<MutableTensorImplPtr> GetOutputs() override;
+  std::vector<MutableTensorImplPtr> GetInputs() override;
   std::vector<std::string> GetOutputNames() override;
   std::vector<std::string> GetInputNames() override;
-  tensor::TensorPtr GetOutputByTensorName(const std::string &tensorName) override;
-  tensor::TensorPtr GetInputByTensorName(const std::string &name) override;
+  MutableTensorImplPtr GetOutputByTensorName(const std::string &tensorName) override;
+  MutableTensorImplPtr GetInputByTensorName(const std::string &name) override;
 
  private:
   KernelGraphUtilsPtr kernel_graph_utils_;
@@ -59,7 +57,7 @@ class DefaultInferSession : public InferSession {
   std::vector<KernelGraphPtr> kernel_graphs_;
 };
 
-Status DefaultInferSession::Init(const std::shared_ptr<Context> context) {
+Status DefaultInferSession::Init(const std::shared_ptr<Context> &context) {
   MS_LOG(INFO) << "DefaultInferSession::Init";
   kernel_graph_utils_ = std::make_shared<mindspore::KernelGraphUtils>();
   partition_ = std::make_shared<compile::GraphPartition>(ms_infer_cut_list, "ms");
@@ -70,96 +68,106 @@ Status DefaultInferSession::CompileGraph(FuncGraphPtr graph, const void *data, s
   return kSuccess;
 }
 
-Status DefaultInferSession::RunGraph() { return kSuccess; }
-Status DefaultInferSession::RunGraph(const std::vector<tensor::TensorPtr> &inputs,
-                                     std::vector<tensor::TensorPtr> *outputs) {
+Status DefaultInferSession::RunGraph(const std::vector<tensor::Tensor> &inputs, std::vector<tensor::Tensor> *outputs,
+                                     const MSKernelCallBack &before, const MSKernelCallBack &after) {
   return kSuccess;
-}
-Status DefaultInferSession::Resize(const std::vector<tensor::TensorPtr> &inputs,
-                                   const std::vector<std::vector<int64_t>> &dims) {
-  return kSuccess;
-}
-std::vector<tensor::TensorPtr> DefaultInferSession::GetOutputs() { return std::vector<tensor::TensorPtr>(); }
-std::vector<tensor::TensorPtr> DefaultInferSession::GetInputs() { return std::vector<tensor::TensorPtr>(); }
-std::vector<std::string> DefaultInferSession::GetOutputNames() { return std::vector<std::string>(); }
-std::vector<std::string> DefaultInferSession::GetInputNames() { return std::vector<std::string>(); }
-tensor::TensorPtr DefaultInferSession::GetOutputByTensorName(const std::string &tensorName) { return nullptr; }
-tensor::TensorPtr DefaultInferSession::GetInputByTensorName(const std::string &name) { return nullptr; }
-std::shared_ptr<InferSession> InferSession::CreateSession(const std::shared_ptr<Context> context) {
-  HandleGPUContext(context);
-  auto config = SelectSessionArg(context);
-  return SessionRegistry::GetInstance().GetSession(config.type_, config);
 }
 
-void InferSession::HandleGPUContext(const std::shared_ptr<Context> &context) {
+Status DefaultInferSession::RunGraph(const std::vector<tensor::Tensor> &inputs, std::vector<tensor::Tensor> *outputs) {
+  return kSuccess;
+}
+std::vector<MutableTensorImplPtr> DefaultInferSession::GetOutputs() { return {}; }
+std::vector<MutableTensorImplPtr> DefaultInferSession::GetInputs() { return {}; }
+std::vector<std::string> DefaultInferSession::GetOutputNames() { return std::vector<std::string>(); }
+std::vector<std::string> DefaultInferSession::GetInputNames() { return std::vector<std::string>(); }
+MutableTensorImplPtr DefaultInferSession::GetOutputByTensorName(const std::string &tensorName) { return nullptr; }
+MutableTensorImplPtr DefaultInferSession::GetInputByTensorName(const std::string &name) { return nullptr; }
+
+std::shared_ptr<InferSession> InferSession::CreateSession(const std::shared_ptr<Context> &context,
+                                                          const ConfigInfos &config_info) {
+  HandleContext(context);
+  auto session_type = SelectSession(context);
+  MS_LOG(DEBUG) << "Session type " << static_cast<int64_t>(session_type);
+  return SessionRegistry::GetInstance().GetSession(session_type, context, config_info);
+}
+
+void InferSession::HandleContext(const std::shared_ptr<Context> &context) {
   if (!context) {
     return;
   }
   constexpr auto default_gpu_provider = "tensorrt";
+  constexpr auto default_cpu_provider = "litert";
   auto device_infos = context->MutableDeviceInfo();
   for (auto &device_info : device_infos) {
-    if (!device_info || device_info->GetDeviceType() != kGPU) {
+    if (!device_info) {
       continue;
     }
-    auto gpu_device = device_info->Cast<GPUDeviceInfo>();
-    if (!gpu_device) {
-      continue;
-    }
-    auto provider = gpu_device->GetProvider();
-    if (provider.empty() || provider == default_gpu_provider) {
-      if (!lite::TensorRTPlugin::GetInstance().Register()) {
-        MS_LOG_WARNING << "Failed to register TensorRT plugin";
-        return;
+    if (device_info->GetDeviceType() == kGPU) {
+      auto gpu_device = device_info->Cast<GPUDeviceInfo>();
+      if (!gpu_device) {
+        continue;
       }
-      gpu_device->SetProvider(default_gpu_provider);
+      auto provider = gpu_device->GetProvider();
+      if (provider.empty() || provider == default_gpu_provider) {
+        if (!lite::TensorRTExecutorPlugin::GetInstance().Register()) {
+          MS_LOG_WARNING << "Failed to register TensorRT plugin";
+          return;
+        }
+        gpu_device->SetProvider(default_gpu_provider);
+      }
+      continue;
+    }
+    if (device_info->GetDeviceType() == kAscend) {
+      auto ascend_device = device_info->Cast<AscendDeviceInfo>();
+      if (!ascend_device) {
+        continue;
+      }
+    }
+    if (device_info->GetDeviceType() == kCPU) {
+      auto cpu_device = device_info->Cast<CPUDeviceInfo>();
+      if (!cpu_device) {
+        continue;
+      }
+      auto provider = cpu_device->GetProvider();
+      if (provider.empty()) {
+        cpu_device->SetProvider(default_cpu_provider);
+      }
+      continue;
     }
   }
 }
 
-SessionConfig InferSession::SelectSessionArg(const std::shared_ptr<Context> &context) {
-  SessionConfig config;
-  config.context_ = context;
+SessionType InferSession::SelectSession(const std::shared_ptr<Context> &context) {
   if (context != nullptr) {
-    if (context->GetDelegate() != nullptr) {
-      config.delegates_.emplace_back(context->GetDelegate());
-    }
-    auto delegate_config = std::make_shared<mindspore::DelegateConfig>(context);
     auto &device_contexts = context->MutableDeviceInfo();
     for (auto device_context : device_contexts) {
       MS_EXCEPTION_IF_NULL(device_context);
       if (device_context->GetDeviceType() == kAscend) {
-        config.type_ = kSingleOpSession;
-        return config;
+        if (device_context->GetProvider() == "ge") {
+          return kDelegateSession;
+        }
+        return kSingleOpSession;
       }
-      // get graph executor delegate
-      auto delegate = mindspore::DelegateRegistry::GetInstance().GetDelegate(
-        device_context->GetDeviceType(), device_context->GetProvider(), delegate_config);
-      if (delegate == nullptr) {
-        continue;
+      if (device_context->GetDeviceType() == kGPU || device_context->GetDeviceType() == kCPU) {
+        return kDelegateSession;
       }
-      config.delegates_.emplace_back(delegate);
     }
   }
 
-  if (!config.delegates_.empty()) {
-    // create delegate session object
-    config.type_ = kDelegateSession;
-    return config;
-  }
   if (is_infer_single_op) {
-    config.type_ = kSingleOpSession;
-    return config;
+    return kSingleOpSession;
   }
   if (is_use_lite_session) {
-    config.type_ = kLiteInferSession;
-    return config;
+    return kLiteInferSession;
   }
-  config.type_ = kDefaultSession;
-  return config;
+  return kDefaultSession;
 }
 
-static std::shared_ptr<InferSession> DefaultSessionCreator(const SessionConfig &config) {
-  return std::make_shared<DefaultInferSession>();
+static std::shared_ptr<InferSession> DefaultSessionCreator(const std::shared_ptr<Context> &ctx,
+                                                           const ConfigInfos &config_infos) {
+  auto session = std::make_shared<DefaultInferSession>(ctx);
+  session->Init(ctx);
+  return session;
 }
 REG_SESSION(kDefaultSession, DefaultSessionCreator);
 }  // namespace mindspore

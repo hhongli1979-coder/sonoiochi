@@ -36,7 +36,7 @@ int TopKCPUKernel::Prepare() {
 
 int TopKCPUKernel::ReSize() {
   lite::Tensor *input = in_tensors_.at(0);
-  topk_param_->dim_size_ = input->shape().at(topk_param_->axis_);
+  topk_param_->dim_size_ = input->shape().at(static_cast<size_t>(topk_param_->axis_));
   topk_param_->outer_loop_num_ = 1;
   for (size_t i = 0; i < static_cast<size_t>(topk_param_->axis_); ++i) {
     topk_param_->outer_loop_num_ *= input->shape().at(i);
@@ -56,7 +56,12 @@ int TopKCPUKernel::Run() {
   auto output_index = reinterpret_cast<int32_t *>(out_tensors_.at(1)->data());
   CHECK_NULL_RETURN(output_index);
 
-  if (in_tensors_.size() == 2) {
+  if (in_tensors_.size() == C2NUM) {
+    if (in_tensors_.at(SECOND_INPUT)->data_type() != kNumberTypeInt32) {
+      MS_LOG(ERROR) << in_tensors_.at(SECOND_INPUT)->tensor_name() << " data type "
+                    << in_tensors_.at(SECOND_INPUT)->data_type() << " is not support.";
+      return RET_ERROR;
+    }
     auto input_k = reinterpret_cast<int *>(in_tensors_.at(1)->data());
     CHECK_NULL_RETURN(input_k);
     topk_param_->k_ = input_k[0];
@@ -71,7 +76,7 @@ int TopKCPUKernel::Run() {
   }
   MS_ASSERT(ms_context_->allocator != nullptr);
   topk_param_->topk_node_list_ =
-    ms_context_->allocator->Malloc(static_cast<int>(sizeof(TopkNode)) * topk_param_->dim_size_);
+    ms_context_->allocator->Malloc(sizeof(TopkNode) * static_cast<size_t>(topk_param_->dim_size_));
   if (topk_param_->topk_node_list_ == nullptr) {
     MS_LOG(ERROR) << "Memory allocation failed";
     return RET_ERROR;

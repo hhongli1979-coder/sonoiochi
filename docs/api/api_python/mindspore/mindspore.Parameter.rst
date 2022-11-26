@@ -15,7 +15,7 @@
         - **name** (str) - 参数的名称。默认值：None。如果一个网络中存在两个及以上相同名称的 `Parameter` 对象，在定义时将提示设置一个特有的名称。
         - **requires_grad** (bool) - 是否需要微分求梯度。默认值：True。
         - **layerwise_parallel** (bool) - 在数据/混合并行模式下，`layerwise_parallel` 配置为True时，参数广播和梯度聚合时会过滤掉该参数。默认值：False。
-        - **parallel_optimizer** (bool) - 用于在 `semi_auto_parallel` 或 `auto_parallel` 并行模式下区分参数是否进行优化器切分。仅在 `mindspore.context.set_auto_parallel_context()` 并行配置模块中设置 `enable_parallel_optimizer` 启用优化器并行时有效。默认值：True。
+        - **parallel_optimizer** (bool) - 用于在 `semi_auto_parallel` 或 `auto_parallel` 并行模式下区分参数是否进行优化器切分。仅在 `mindspore.set_auto_parallel_context()` 并行配置模块中设置 `enable_parallel_optimizer` 启用优化器并行时有效。默认值：True。
 
     .. py:method:: cache_enable
         :property:
@@ -32,7 +32,7 @@
         克隆参数。
 
         参数：
-            - **init** (Union[Tensor, str, numbers.Number]) - 初始化参数的形状和数据类型。如果 `init` 是 `Tensor` 或 `numbers.Number` ，则克隆一个具有相同数值、形状和数据类型的新参数。 如果 `init` 是 `str` ，则 `init` 将继承 `Initializer` 模块中对应的同名的类。例如，如果 `init` 是'same'，则克隆一个具有相同数据、形状和数据类型的新参数。默认值：'same'。
+            - **init** (Union[Tensor, str, numbers.Number]) - 初始化参数的形状和数据类型。如果 `init` 是 `Tensor` 或 `numbers.Number` ，则克隆一个具有相同数值、形状和数据类型的新参数。如果 `init` 是 `str` ，则 `init` 将继承 `Initializer` 模块中对应的同名的类。例如，如果 `init` 是'same'，则克隆一个具有相同数据、形状和数据类型的新参数。默认值：'same'。
 
         返回：
             Parameter，返回克隆的新参数。
@@ -43,6 +43,13 @@
         获取此参数的通信算子的融合类型（int）。
 
         在 `AUTO_PARALLEL` 和 `SEMI_AUTO_PARALLEL` 模式下，一些用于参数或梯度聚合的通信算子将自动插入。fusion的值必须大于等于0。当fusion的值为0时，算子不会融合在一起。
+
+    .. py:method:: copy
+
+        拷贝参数。
+
+        返回：
+            Parameter，返回拷贝的新参数。
 
     .. py:method:: data
         :property:
@@ -102,7 +109,7 @@
 
         获取此参数的优化器并行状态（bool）。
 
-        用于在 `AUTO_PARALLEL` 和 `SEMI_AUTO_PARALLEL` 模式下过滤权重切分操作。当在 `mindspore.context.set_auto_parallel_context()` 中启用优化器并行时，它才有效。
+        用于在 `AUTO_PARALLEL` 和 `SEMI_AUTO_PARALLEL` 模式下过滤权重切分操作。当在 `mindspore.set_auto_parallel_context()` 中启用优化器并行时，它才有效。
 
     .. py:method:: parallel_optimizer_comm_recompute
         :property:
@@ -144,7 +151,9 @@
 
         表示可训练参数是否由参数服务器更新，以及可训练参数是否在服务器上初始化。
 
-        .. note:: 仅当运行的任务处于参数服务器模式下有效。
+        .. note:: 
+            仅当运行的任务处于参数服务器模式下有效。
+            只支持在图模式下调用。
 
         参数：
             - **init_in_server** (bool) - 表示参数服务器更新的可训练参数是否在服务器上初始化。默认值：False。
@@ -158,3 +167,7 @@
         :property:
 
         表示参数是否唯一。
+
+    .. py:method:: value()
+
+        返回参数的值。

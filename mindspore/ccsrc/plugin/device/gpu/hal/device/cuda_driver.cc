@@ -15,6 +15,7 @@
  */
 
 #include "plugin/device/gpu/hal/device/cuda_driver.h"
+#include <nvrtc.h>
 #include "utils/log_adapter.h"
 #include "include/common/utils/convert_utils.h"
 
@@ -22,6 +23,9 @@ namespace mindspore {
 namespace device {
 namespace gpu {
 size_t CudaDriver::AllocDeviceMem(size_t size, DeviceMemPtr *addr) {
+  if (size <= 0) {
+    MS_LOG(EXCEPTION) << "cudaMalloc alloc size is under 0.";
+  }
   size_t retreat_count = 0;
   auto ret = cudaMalloc(reinterpret_cast<void **>(addr), size);
   // If free memory is not enough, then retry with mem_malloc_retry_rate_.
@@ -43,6 +47,9 @@ size_t CudaDriver::AllocDeviceMem(size_t size, DeviceMemPtr *addr) {
 }
 
 bool CudaDriver::FreeDeviceMem(const DeviceMemPtr &addr) {
+  if (addr == nullptr) {
+    return true;
+  }
   auto ret = cudaFree(addr);
   if (ret != cudaSuccess) {
     MS_LOG(ERROR) << "cudaFree failed, ret[" << static_cast<int>(ret) << "], " << cudaGetErrorString(ret);
@@ -83,6 +90,15 @@ bool CudaDriver::CopyHostMemToDevice(const DeviceMemPtr &dst, const void *src, s
 
 bool CudaDriver::CopyDeviceMemToHost(const HostMemPtr &dst, const DeviceMemPtr &src, size_t size) {
   auto ret = cudaMemcpy(dst, src, size, cudaMemcpyDeviceToHost);
+  if (ret != cudaSuccess) {
+    MS_LOG(ERROR) << "cudaMemcpy failed, ret[" << static_cast<int>(ret) << "], " << cudaGetErrorString(ret);
+    return false;
+  }
+  return true;
+}
+
+bool CudaDriver::CopyHostMemToHost(const HostMemPtr &dst, const void *src, size_t size) {
+  auto ret = cudaMemcpy(dst, src, size, cudaMemcpyHostToHost);
   if (ret != cudaSuccess) {
     MS_LOG(ERROR) << "cudaMemcpy failed, ret[" << static_cast<int>(ret) << "], " << cudaGetErrorString(ret);
     return false;
@@ -255,6 +271,12 @@ bool CudaDriver::SetDevice(int index) {
          "'device_id' can be 0,1,2 at the moment, 'device_id' starts from 0, and 'device_id'=0 means using GPU of "
          "number 4.";
     return false;
+  }
+  int major = 0;
+  int minor = 0;
+  auto curtc_ret = nvrtcVersion(&major, &minor);
+  if (curtc_ret == nvrtcResult::NVRTC_SUCCESS) {
+    MS_LOG(DEBUG) << "NVRTC version is " << major << "." << minor;
   }
   return true;
 }

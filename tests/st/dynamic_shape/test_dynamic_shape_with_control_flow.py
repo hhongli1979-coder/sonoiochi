@@ -21,6 +21,7 @@ import mindspore.nn as nn
 from mindspore import Tensor
 from mindspore.ops import operations as P
 from mindspore.common import dtype as mstype
+from mindspore import Parameter
 
 
 class UniqueIf(nn.Cell):
@@ -90,3 +91,16 @@ def test_unique_while():
     net = UniqueWhile()
     x_shape = net(x, y, index)
     assert x_shape == 3
+
+
+class DynShapeJointNet(nn.Cell):
+    def __init__(self):
+        super(DynShapeJointNet, self).__init__()
+        self.cond = Parameter(Tensor([True]))
+
+    def construct(self, x, y):
+        if self.cond:
+            out = x
+        else:
+            out = y
+        return out

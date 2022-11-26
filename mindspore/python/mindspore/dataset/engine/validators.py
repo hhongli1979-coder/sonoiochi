@@ -20,10 +20,10 @@ import inspect as ins
 import os
 import re
 from functools import wraps
-
 import numpy as np
-from mindspore import log
+
 from mindspore._c_expression import typing
+from mindspore import log as logger
 from ..core.validator_helpers import parse_user_args, type_check, type_check_list, check_value, \
     INT32_MAX, check_valid_detype, check_dir, check_file, check_sampler_shuffle_shard_options, \
     validate_dataset_param_value, check_padding_options, check_gnn_list_or_ndarray, check_gnn_list_of_pair_or_ndarray, \
@@ -578,10 +578,31 @@ def check_tfrecorddataset(method):
         dataset_files = param_dict.get('dataset_files')
         if not isinstance(dataset_files, (str, list)):
             raise TypeError("dataset_files should be type str or a list of strings.")
+        if not dataset_files:
+            raise ValueError("Input dataset_files can not be empty, but got '" + str(dataset_files) + "'.")
 
         validate_dataset_param_value(nreq_param_int, param_dict, int)
         validate_dataset_param_value(nreq_param_list, param_dict, list)
         validate_dataset_param_value(nreq_param_bool, param_dict, bool)
+
+        compression_type = param_dict.get('compression_type')
+        if compression_type is not None and compression_type not in ['', 'ZLIB', 'GZIP']:
+            raise ValueError("Input compression_type can only be either '' (no compression), 'ZLIB', or 'GZIP', \
+                             but got '" + str(compression_type) + "'.")
+        if compression_type is not None and compression_type in ['ZLIB', 'GZIP']:
+            if param_dict.get('num_shards') is not None and ((isinstance(dataset_files, str) and \
+                param_dict.get('num_shards') > 1) or (isinstance(dataset_files, list) and \
+                len(dataset_files) < param_dict.get('num_shards'))):
+                num_files = len(dataset_files) if isinstance(dataset_files, list) else 1
+                act_num_shard = param_dict.get('num_shards') if param_dict.get('num_shards') is not None else 1
+                raise ValueError("When compression_type is provided, the number of dataset files cannot be less " +
+                                 "than num_shards, but the actual number of files is " + str(num_files) +
+                                 " and actual num_shards is " + str(act_num_shard) + ".")
+            if param_dict.get('num_samples') is None or param_dict.get('num_samples') <= 0:
+                raise ValueError("When compression_type is provided, num_samples must be provided and > 0, but got " +
+                                 str(param_dict.get('num_samples')) + " for num_samples.")
+            if param_dict.get('shard_equal_rows') is None or not param_dict.get('shard_equal_rows'):
+                logger.warning("If compression_type is set, shard_equal_rows will be ignored.")
 
         check_sampler_shuffle_shard_options(param_dict)
 
@@ -933,7 +954,7 @@ def check_lfw_dataset(method):
 
 
 def check_save(method):
-    """A wrapper that wraps a parameter checker around the saved operator."""
+    """A wrapper that wraps a parameter checker around the saved operation."""
 
     @wraps(method)
     def new_method(self, *args, **kwargs):
@@ -1045,7 +1066,7 @@ def check_source_function(source):
             elif '__next__' in source_attr:
                 var = var + ins.getclosurevars(source.__class__.__next__)
                 source_doc = source_doc + ins.getsource(source.__class__.__next__)
-        except TypeError:
+        except (TypeError, OSError):
             # case: like input is LambdaType or GeneratorType, it will go to else branch, and unable to run normally
             pass
     return str(var) + source_doc
@@ -1227,14 +1248,26 @@ def check_bucket_batch_by_length(method):
     return new_method
 
 
+def get_batch_kwargs_from_dict(param_dict):
+    """get batch operation kwargs parameters."""
+    if param_dict is not None:
+        per_batch_map = param_dict.get("per_batch_map", None)
+        input_columns = param_dict.get("input_columns", None)
+        output_columns = param_dict.get("output_columns", None)
+        python_multiprocessing = param_dict.get("python_multiprocessing", False)
+        max_rowsize = param_dict.get("max_rowsize", 16)
+    return per_batch_map, input_columns, output_columns, python_multiprocessing, max_rowsize
+
+
 def check_batch(method):
     """check the input arguments of batch."""
 
     @wraps(method)
     def new_method(self, *args, **kwargs):
-        [batch_size, drop_remainder, num_parallel_workers, per_batch_map,
-         input_columns, output_columns, column_order, pad_info,
-         python_multiprocessing, max_rowsize], param_dict = parse_user_args(method, *args, **kwargs)
+        [batch_size, drop_remainder, num_parallel_workers, param_dict], _ = parse_user_args(method, *args, **kwargs)
+
+        (per_batch_map, input_columns, output_columns, python_multiprocessing, max_rowsize) = \
+            get_batch_kwargs_from_dict(param_dict)
 
         if not (isinstance(batch_size, int) or (callable(batch_size))):
             raise TypeError("batch_size should either be an int or a callable.")
@@ -1252,14 +1285,6 @@ def check_batch(method):
         type_check(max_rowsize, (int,), "max_rowsize")
         check_pos_int32(max_rowsize, "max_rowsize")
 
-        if (pad_info is not None) and (per_batch_map is not None):
-            raise ValueError("pad_info and per_batch_map can't both be set.")
-
-        if pad_info is not None:
-            type_check(param_dict["pad_info"], (dict,), "pad_info")
-            for k, v in param_dict.get('pad_info').items():
-                check_pad_info(k, v)
-
         if (input_columns is not None) and (per_batch_map is None):
             # input_columns must be None when per_batch_map is not set
             raise ValueError("input_columns can be specified only when per_batch_map is set.")
@@ -1272,11 +1297,39 @@ def check_batch(method):
         if output_columns is not None:
             check_columns(output_columns, "output_columns")
 
-        if column_order is not None:
-            check_columns(column_order, "column_order")
-
         if python_multiprocessing is not None:
             type_check(python_multiprocessing, (bool,), "python_multiprocessing")
+
+        return method(self, *args, **kwargs)
+
+    return new_method
+
+
+def check_padded_batch(method):
+    """check the input arguments of padded_batch."""
+
+    @wraps(method)
+    def new_method(self, *args, **kwargs):
+        [batch_size, drop_remainder, num_parallel_workers, pad_info], _ = parse_user_args(method, *args, **kwargs)
+
+        if not (isinstance(batch_size, int) or (callable(batch_size))):
+            raise TypeError("batch_size should either be an int or a callable.")
+
+        if callable(batch_size):
+            sig = ins.signature(batch_size)
+            if len(sig.parameters) != 1:
+                raise ValueError("callable batch_size should take one parameter (BatchInfo).")
+        else:
+            check_pos_int32(int(batch_size), "batch_size")
+
+        if num_parallel_workers is not None:
+            check_num_parallel_workers(num_parallel_workers)
+        type_check(drop_remainder, (bool,), "drop_remainder")
+
+        if pad_info is not None:
+            type_check(pad_info, (dict,), "pad_info")
+            for k, v in pad_info.items():
+                check_pad_info(k, v)
 
         return method(self, *args, **kwargs)
 
@@ -1314,15 +1367,41 @@ def check_shuffle(method):
     return new_method
 
 
+def get_map_kwargs_from_dict(param_dict):
+    """get map operation kwargs parameters."""
+    if param_dict is not None:
+        python_multiprocessing = param_dict.get("python_multiprocessing", False)
+        max_rowsize = param_dict.get("max_rowsize", 16)
+        cache = param_dict.get("cache", None)
+        callbacks = param_dict.get("callbacks", None)
+        offload = param_dict.get("offload", None)
+    return python_multiprocessing, max_rowsize, cache, callbacks, offload
+
+
 def check_map(method):
     """check the input arguments of map."""
 
     @wraps(method)
     def new_method(self, *args, **kwargs):
         from mindspore.dataset.callback import DSCallback
-        [operations, input_columns, output_columns, column_order, num_parallel_workers, python_multiprocessing, cache,
-         callbacks, max_rowsize, offload], _ = \
+        [operations, input_columns, output_columns, column_order, num_parallel_workers, param_dict], _ = \
             parse_user_args(method, *args, **kwargs)
+
+        if column_order is not None:
+            raise ValueError("The parameter 'column_order' had been deleted in map operation. "
+                             "Please use '.project' operation instead.\n"
+                             ">> # Usage of old api:\n"
+                             ">> dataset = dataset.map(operations=PyFunc,\n"
+                             ">>                       input_columns=[\"column_a\"],\n"
+                             ">>                       output_columns=[\"column_b\", \"column_c\"],\n"
+                             ">>                       column_order=[\"column_b\", \"column_c\"])\n"
+                             ">> # Usage of new api:\n"
+                             ">> dataset = dataset.map(operations=PyFunc,\n"
+                             ">>                       input_columns=[\"column_a\"],\n"
+                             ">>                       output_columns=[\"column_b\", \"column_c\"])\n"
+                             ">> dataset = dataset.project([\"column_b\", \"column_c\"])")
+
+        (python_multiprocessing, max_rowsize, cache, callbacks, offload) = get_map_kwargs_from_dict(param_dict)
 
         # check whether network computing operator exist in input operations(python function)
         # check used variable and function document whether contain computing operator
@@ -1348,10 +1427,8 @@ def check_map(method):
                 raise ValueError("Input operations should not contain network computing operator like in "
                                  "mindspore.nn or mindspore.ops, got operation: ", str(item))
 
-        nreq_param_columns = ['input_columns', 'output_columns', 'column_order']
+        nreq_param_columns = ['input_columns', 'output_columns']
 
-        if column_order is not None:
-            type_check(column_order, (list,), "column_order")
         if num_parallel_workers is not None:
             check_num_parallel_workers(num_parallel_workers)
         type_check(python_multiprocessing, (bool,), "python_multiprocessing")
@@ -1367,7 +1444,7 @@ def check_map(method):
             else:
                 type_check(callbacks, (DSCallback,), "callbacks")
 
-        for param_name, param in zip(nreq_param_columns, [input_columns, output_columns, column_order]):
+        for param_name, param in zip(nreq_param_columns, [input_columns, output_columns]):
             if param is not None:
                 check_columns(param, param_name)
         if callbacks is not None:
@@ -1465,7 +1542,7 @@ def check_positive_int32(method):
 
 
 def check_device_send(method):
-    """check the input argument for to_device and device_que."""
+    """check the input argument of device_que."""
 
     @wraps(method)
     def new_method(self, *args, **kwargs):
@@ -1492,7 +1569,7 @@ def check_zip(method):
 
 
 def check_zip_dataset(method):
-    """check the input arguments of zip method in `Dataset`."""
+    """check the input arguments of zip method in `Dataset` ."""
 
     @wraps(method)
     def new_method(self, *args, **kwargs):
@@ -1505,7 +1582,7 @@ def check_zip_dataset(method):
 
 
 def check_concat(method):
-    """check the input arguments of concat method in `Dataset`."""
+    """check the input arguments of concat method in `Dataset` ."""
 
     @wraps(method)
     def new_method(self, *args, **kwargs):
@@ -1623,6 +1700,8 @@ def check_cluedataset(method):
 
         dataset_files = param_dict.get('dataset_files')
         type_check(dataset_files, (str, list), "dataset files")
+        if not dataset_files:
+            raise ValueError("Input dataset_files can not be empty, but got '" + str(dataset_files) + "'.")
 
         # check task
         task_param = param_dict.get('task')
@@ -1657,6 +1736,8 @@ def check_csvdataset(method):
         # check dataset_files; required argument
         dataset_files = param_dict.get('dataset_files')
         type_check(dataset_files, (str, list), "dataset files")
+        if not dataset_files:
+            raise ValueError("Input dataset_files can not be empty, but got '" + str(dataset_files) + "'.")
 
         # check field_delim
         field_delim = param_dict.get('field_delim')
@@ -1741,6 +1822,9 @@ def check_textfiledataset(method):
 
         dataset_files = param_dict.get('dataset_files')
         type_check(dataset_files, (str, list), "dataset files")
+        if not dataset_files:
+            raise ValueError("Input dataset_files can not be empty, but got '" + str(dataset_files) + "'.")
+
         validate_dataset_param_value(nreq_param_int, param_dict, int)
         check_sampler_shuffle_shard_options(param_dict)
 
@@ -2950,29 +3034,6 @@ def check_multi30k_dataset(method):
         return method(self, *args, **kwargs)
 
     return new_method
-
-
-def deprecated(version, substitute=None):
-    """deprecated warning
-
-    Args:
-        version (str): version that the operator or function is deprecated.
-        substitute (str): the substitute name for deprecated operator or function.
-    """
-
-    def decorate(func):
-        def wrapper(*args, **kwargs):
-            name = func.__name__
-            message = f"'{name}' is deprecated from version {version} and will be removed in a future version. "
-            if substitute:
-                message += f"Use '{substitute}' instead."
-            log.warning(message)
-            ret = func(*args, **kwargs)
-            return ret
-
-        return wrapper
-
-    return decorate
 
 
 def check_obsminddataset(method):

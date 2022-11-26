@@ -33,15 +33,14 @@ abstract::ShapePtr DataFormatVecPermuteInferShape(const PrimitivePtr &primitive,
   auto prim_name = primitive->name();
   auto x_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex0]->BuildShape())[kShape];
   auto x_shape_ptr = input_args[kInputIndex0]->BuildShape()->cast<abstract::ShapePtr>();
-  if (input_args[kInputIndex0]->isa<abstract::AbstractTensor>() &&
-      !input_args[kInputIndex0]->BuildValue()->isa<AnyValue>() &&
-      !input_args[kInputIndex0]->BuildValue()->isa<None>()) {
-    std::vector<int64_t> shape1 = {4};
-    std::vector<int64_t> shape2 = {4, 2};
-    if (x_shape != shape1 && x_shape != shape2) {
-      MS_EXCEPTION(ValueError) << "For " << prim_name << ", input shape must be (4, ) or (4, 2), but got " << x_shape
-                               << ".";
-    }
+  if (IsDynamic(x_shape)) {
+    return x_shape_ptr;
+  }
+  std::vector<int64_t> shape1 = {4};
+  std::vector<int64_t> shape2 = {4, 2};
+  if (x_shape != shape1 && x_shape != shape2) {
+    MS_EXCEPTION(ValueError) << "For " << prim_name << ", input shape must be (4, ) or (4, 2), but got " << x_shape
+                             << ".";
   }
   return x_shape_ptr;
 }
@@ -60,12 +59,12 @@ void DataFormatVecPermute::Init(const std::string &src_format, const std::string
 }
 
 void DataFormatVecPermute::set_src_format(const std::string &src_format) {
-  CheckAndConvertUtils::CheckString(kSrcFormat, src_format, {"NHWC", "NCHW"}, this->name());
+  (void)CheckAndConvertUtils::CheckString(kSrcFormat, src_format, {"NHWC", "NCHW"}, this->name());
   (void)this->AddAttr(kSrcFormat, api::MakeValue(src_format));
 }
 
 void DataFormatVecPermute::set_dst_format(const std::string &dst_format) {
-  CheckAndConvertUtils::CheckString(kSrcFormat, dst_format, {"NHWC", "NCHW"}, this->name());
+  (void)CheckAndConvertUtils::CheckString(kSrcFormat, dst_format, {"NHWC", "NCHW"}, this->name());
   (void)this->AddAttr(kDstFormat, api::MakeValue(dst_format));
 }
 
@@ -84,7 +83,7 @@ AbstractBasePtr DataFormatVecPermuteInfer(const abstract::AnalysisEnginePtr &, c
                                           const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   const int64_t kInputNum = 1;
-  (void)CheckAndConvertUtils::CheckInputArgs(input_args, kEqual, kInputNum, primitive->name());
+  CheckAndConvertUtils::CheckInputArgs(input_args, kEqual, kInputNum, primitive->name());
   auto infer_type = DataFormatVecPermuteInferType(primitive, input_args);
   auto infer_shape = DataFormatVecPermuteInferShape(primitive, input_args);
   return abstract::MakeAbstract(infer_shape, infer_type);

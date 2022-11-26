@@ -34,7 +34,12 @@ int ConvolutionDepthwiseSWCPUKernel::InitPackedInputOutput() {
   if (conv_param_->input_channel_ % C4NUM != 0) {
     need_align_ = true;
     int IC4 = UP_DIV(conv_param_->input_channel_, C4NUM);
-    int pack_input_size = conv_param_->input_batch_ * conv_param_->input_h_ * conv_param_->input_w_ * C4NUM * IC4;
+    MS_CHECK_INT_MUL_NOT_OVERFLOW(conv_param_->input_h_, conv_param_->input_w_, RET_ERROR);
+    int conv_input_hw = conv_param_->input_h_ * conv_param_->input_w_;
+    MS_CHECK_INT_MUL_NOT_OVERFLOW(conv_param_->input_batch_, conv_input_hw, RET_ERROR);
+    int conv_input_bhw = conv_param_->input_batch_ * conv_input_hw;
+    MS_CHECK_INT_MUL_NOT_OVERFLOW(conv_input_bhw, C4NUM * IC4, RET_ERROR);
+    int pack_input_size = conv_input_bhw * C4NUM * IC4;
     packed_input_ = reinterpret_cast<float *>(ms_context_->allocator->Malloc(pack_input_size * sizeof(float)));
     if (packed_input_ == nullptr) {
       MS_LOG(ERROR) << "Malloc buffer failed.";
@@ -42,7 +47,12 @@ int ConvolutionDepthwiseSWCPUKernel::InitPackedInputOutput() {
     }
 
     int OC4 = UP_DIV(conv_param_->output_channel_, C4NUM);
-    int pack_output_size = conv_param_->output_batch_ * conv_param_->output_h_ * conv_param_->output_w_ * C4NUM * OC4;
+    MS_CHECK_INT_MUL_NOT_OVERFLOW(conv_param_->output_h_, conv_param_->output_w_, RET_ERROR);
+    int output_hw = conv_param_->output_h_ * conv_param_->output_w_;
+    MS_CHECK_INT_MUL_NOT_OVERFLOW(conv_param_->output_batch_, output_hw, RET_ERROR);
+    int output_bhw = conv_param_->output_batch_ * output_hw;
+    MS_CHECK_INT_MUL_NOT_OVERFLOW(output_bhw, C4NUM * OC4, RET_ERROR);
+    int pack_output_size = output_bhw * C4NUM * OC4;
     packed_output_ = reinterpret_cast<float *>(ms_context_->allocator->Malloc(pack_output_size * sizeof(float)));
     if (packed_output_ == nullptr) {
       MS_LOG(ERROR) << "Malloc buffer failed.";
@@ -63,8 +73,13 @@ int ConvolutionDepthwiseSWCPUKernel::Prepare() {
   }
   if (op_parameter_->is_train_session_) {
     auto weight_tensor = in_tensors_.at(kWeightIndex);
+    CHECK_NULL_RETURN(weight_tensor);
+    MS_CHECK_TRUE_MSG(weight_tensor->shape().size() == C4NUM, RET_ERROR, "Conv-like: weight-shape only support 4D.");
     int OC4 = UP_DIV(weight_tensor->Batch(), C4NUM);
-    int pack_weight_size = C4NUM * OC4 * weight_tensor->Height() * weight_tensor->Width();
+    MS_CHECK_INT_MUL_NOT_OVERFLOW(weight_tensor->Height(), weight_tensor->Width(), RET_ERROR);
+    int weight_size_hw = weight_tensor->Height() * weight_tensor->Width();
+    MS_CHECK_INT_MUL_NOT_OVERFLOW(C4NUM * OC4, weight_size_hw, RET_ERROR);
+    int pack_weight_size = C4NUM * OC4 * weight_size_hw;
     set_workspace_size(pack_weight_size * sizeof(float));
   }
   auto ret = InitConvWeightBias();
@@ -124,7 +139,7 @@ int ConvolutionDepthwiseSWCPUKernel::Run() {
   auto input_tensor = in_tensors_.at(kInputIndex);
   CHECK_NULL_RETURN(input_tensor);
   auto input_ptr = reinterpret_cast<float *>(input_tensor->data());
-  MS_ASSERT(input_ptr != nullptr);
+  CHECK_NULL_RETURN(input_ptr);
   if (need_align_) {
     PackNHWCToNHWC4Fp32(input_ptr, packed_input_, conv_param_->input_batch_,
                         conv_param_->input_h_ * conv_param_->input_w_, conv_param_->input_channel_);
@@ -135,7 +150,7 @@ int ConvolutionDepthwiseSWCPUKernel::Run() {
   auto output_tensor = out_tensors_.at(kOutputIndex);
   CHECK_NULL_RETURN(output_tensor);
   auto output_ptr = reinterpret_cast<float *>(output_tensor->data());
-  MS_ASSERT(output_ptr != nullptr);
+  CHECK_NULL_RETURN(output_ptr);
   if (!need_align_) {
     packed_output_ = output_ptr;
   }

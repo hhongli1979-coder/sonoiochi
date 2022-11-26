@@ -17,10 +17,11 @@ import torch
 import pytest
 import mindspore.context as context
 import mindspore.nn as nn
-import mindspore.ops.operations.other_ops as P
+import mindspore.ops.operations.spectral_ops as P
 from mindspore import Tensor
 from mindspore.common import dtype as mstype
-from mindspore.common.api import ms_function
+from mindspore.common.api import jit
+from mindspore.ops import functional as F
 
 
 class BartlettWindowNet(nn.Cell):
@@ -28,7 +29,7 @@ class BartlettWindowNet(nn.Cell):
         super(BartlettWindowNet, self).__init__()
         self.bartlettwindow = P.BartlettWindow(periodic=periodic, dtype=dtype)
 
-    @ms_function
+    @jit
     def construct(self, input_x):
         return self.bartlettwindow(input_x)
 
@@ -75,7 +76,7 @@ def bartlett_window_pynative(periodic, dtype, loss):
     assert np.allclose(bartlett_window_output.asnumpy(), bartlett_window_expect.numpy().astype(nptype), loss, loss)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_bartlett_window_graph_int32_true_float32():
@@ -87,7 +88,7 @@ def test_bartlett_window_graph_int32_true_float32():
     bartlett_window(periodic=True, dtype="float32", loss=1.0e-4)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_bartlett_window_pynative_int64_false_float64():
@@ -97,3 +98,20 @@ def test_bartlett_window_pynative_int64_false_float64():
     Expectation: the result match to torch
     """
     bartlett_window_pynative(periodic=False, dtype="float64", loss=1.0e-5)
+
+
+@pytest.mark.level1
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.env_onecard
+@pytest.mark.parametrize('mode', [context.GRAPH_MODE, context.PYNATIVE_MODE])
+def test_bartlett_window_functional_api(mode):
+    """
+    Feature: test bartlett_window functional api for PyNative and Graph modes.
+    Description: test bartlett_window functional api and compare with expected output.
+    Expectation: the result match with expected result.
+    """
+    context.set_context(mode=mode, device_target="GPU")
+    window_length = Tensor(5, mstype.int32)
+    output = F.bartlett_window(window_length, periodic=True, dtype=mstype.float32)
+    expected = np.array([0, 0.4, 0.8, 0.8, 0.4], np.float32)
+    np.testing.assert_array_equal(output.asnumpy(), expected)

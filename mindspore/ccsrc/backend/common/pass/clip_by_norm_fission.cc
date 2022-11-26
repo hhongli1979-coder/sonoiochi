@@ -51,8 +51,8 @@ std::vector<int64_t> InferBroadcastShape(const std::vector<int64_t> &x_shape, co
       broadcast_shape.push_back(x_shape[x_length - i]);
     } else if (x_shape[x_length - i] == y_shape[y_length - i]) {
       broadcast_shape.push_back(x_shape[x_length - i]);
-    } else if ((x_shape[x_length - i] == abstract::Shape::SHP_ANY) ||
-               (y_shape[y_length - i] == abstract::Shape::SHP_ANY)) {
+    } else if ((x_shape[x_length - i] == abstract::Shape::kShapeDimAny) ||
+               (y_shape[y_length - i] == abstract::Shape::kShapeDimAny)) {
       MS_EXCEPTION(ValueError) << "For '" << op_name << "', input dynamic shape args is not supported.";
     } else {
       MS_EXCEPTION(ValueError) << "For '" << op_name << "', the two input '" << op_x_name << "' and '" << op_y_name
@@ -69,6 +69,7 @@ AnfNodePtr ClipByNormFission::CreateCNodeBase(const FuncGraphPtr &func_graph, co
   MS_EXCEPTION_IF_NULL(func_graph);
   std::vector<AnfNodePtr> new_node_inputs = {NewValueNode(std::make_shared<Primitive>(op_name))};
   for (const auto &inp : inps) {
+    MS_EXCEPTION_IF_NULL(inp);
     (void)new_node_inputs.emplace_back(inp);
   }
   auto new_node = NewCNode(new_node_inputs, func_graph);
@@ -90,7 +91,7 @@ AnfNodePtr ClipByNormFission::CreateSquareNode(const FuncGraphPtr &func_graph, c
 AnfNodePtr ClipByNormFission::CreateReduceSumNode(const FuncGraphPtr &func_graph, const AnfNodePtr &square,
                                                   const AnfNodePtr &clip_by_norm, const ShapeVector &shape_vec,
                                                   const TypeId &type_id) const {
-  auto reduce_sum = CreateCNodeBase(func_graph, {square}, kReduceSumOpName, square);
+  auto reduce_sum = CreateCNodeBase(func_graph, {square}, kReduceSumDOpName, square);
   MS_EXCEPTION_IF_NULL(reduce_sum);
   // Sync the attribute of `ClipByNorm` to `ReduceSum`
   auto clip_by_norm_prim = common::AnfAlgo::GetCNodePrimitive(clip_by_norm);
@@ -140,6 +141,7 @@ AnfNodePtr ClipByNormFission::CreateConstantNode(const FuncGraphPtr &func_graph,
   auto kernel_graph = func_graph->cast<KernelGraphPtr>();
   MS_EXCEPTION_IF_NULL(kernel_graph);
   ValueNodePtr value_node = kernel_graph->NewValueNode(tensor->ToAbstract(), tensor);
+  MS_EXCEPTION_IF_NULL(value_node);
   kernel_graph->AddValueNodeToGraph(value_node);
   auto constant_node = CreateCNodeBase(func_graph, {value_node}, op_name, inp);
   MS_EXCEPTION_IF_NULL(constant_node);
@@ -208,7 +210,7 @@ AnfNodePtr ClipByNormFission::CreateMulNode(const FuncGraphPtr &func_graph, cons
 AnfNodePtr ClipByNormFission::CreateDivNode(const FuncGraphPtr &func_graph, const AnfNodePtr &dividend,
                                             const AnfNodePtr &divisor, const ShapeVector &shape_vec,
                                             const TypeId &type_id) const {
-  auto div = CreateCNodeBase(func_graph, {dividend, divisor}, kDivOpName, divisor);
+  auto div = CreateCNodeBase(func_graph, {dividend, divisor}, kTruncateDivOpName, divisor);
   MS_EXCEPTION_IF_NULL(div);
   auto abs = std::make_shared<abstract::AbstractTensor>(TypeIdToType(type_id), shape_vec);
   div->set_abstract(abs);

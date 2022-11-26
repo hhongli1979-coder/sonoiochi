@@ -37,6 +37,7 @@ from mindspore.common.parameter import Parameter
 from mindspore.train import Model
 from mindspore.common import set_seed
 from mindspore.communication.management import init
+from mindspore.parallel._ps_context import _is_role_worker
 
 parser = argparse.ArgumentParser(description='test_ps_lenet')
 parser.add_argument("--device_target", type=str, default="GPU")
@@ -141,8 +142,8 @@ class NetFactory:
         context.set_ps_context(enable_ps=False)
         net = Menet(self.in_channels, self.out_channels, self.kernel_size, self.vocab_size,
                     self.embedding_size, self.output_channels, self.target, self.sparse)
-        net.conv.conv2d.add_prim_attr('primitive_target', 'CPU')
-        net.conv.bias_add.add_prim_attr('primitive_target', 'CPU')
+        net.conv.conv2d.set_device('CPU')
+        net.conv.bias_add.set_device('CPU')
         net.set_train()
         loss = SoftmaxCrossEntropyWithLogits(sparse=True, reduction='mean')
         opt = Adam(params=filter(lambda x: x.requires_grad, net.get_parameters()))
@@ -158,8 +159,8 @@ class NetFactory:
         net = Menet(self.in_channels, self.out_channels, self.kernel_size, self.vocab_size,
                     self.embedding_size, self.output_channels, self.target, self.sparse)
         net.embedding_lookup.set_param_ps()
-        net.conv.conv2d.add_prim_attr('primitive_target', 'CPU')
-        net.conv.bias_add.add_prim_attr('primitive_target', 'CPU')
+        net.conv.conv2d.set_device('CPU')
+        net.conv.bias_add.set_device('CPU')
         net.set_train()
         loss = SoftmaxCrossEntropyWithLogits(sparse=True, reduction='mean')
         opt = Adam(params=filter(lambda x: x.requires_grad, net.get_parameters()))
@@ -177,7 +178,8 @@ class NetFactory:
         no_ps = self.no_ps_impl(ds2)
         print(part_ps)
         print(no_ps)
-        assert np.allclose(no_ps, part_ps, rtol=1.0e-4, atol=1.0e-4)
+        if _is_role_worker():
+            assert np.allclose(no_ps, part_ps, rtol=1.0e-4, atol=1.0e-4)
 
 
 if __name__ == "__main__":

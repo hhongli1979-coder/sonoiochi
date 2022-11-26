@@ -21,6 +21,8 @@ import mindspore.context as context
 import mindspore.nn as nn
 from mindspore import Tensor
 from mindspore.ops import operations as P
+from mindspore.ops import functional as F
+from mindspore.common import dtype as mstype
 
 
 class NetBoundingBoxEncode(nn.Cell):
@@ -30,6 +32,7 @@ class NetBoundingBoxEncode(nn.Cell):
 
     def construct(self, anchor, groundtruth):
         return self.encode(anchor, groundtruth)
+
 
 def bbox2delta(proposals, gt, means, stds):
     px = (proposals[..., 0] + proposals[..., 2]) * 0.5
@@ -53,6 +56,7 @@ def bbox2delta(proposals, gt, means, stds):
 
     return deltas
 
+
 @pytest.mark.level0
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
@@ -75,6 +79,62 @@ def test_boundingbox_encode():
 
     context.set_context(mode=context.PYNATIVE_MODE, device_target='CPU')
     boundingbox_encode = NetBoundingBoxEncode(means, stds)
+    output = boundingbox_encode(anchor_box, groundtruth_box)
+    diff = output.asnumpy() - expect_deltas
+    assert np.all(abs(diff) < error)
+
+
+def test_bounding_box_encode_functional():
+    """
+    Feature: test bounding_box_encode functional API.
+    Description: test case for bounding_box_encode functional API.
+    Expectation: the result match with expected result.
+    """
+    anchor_box = Tensor([[2, 2, 2, 3], [2, 2, 2, 3]], mstype.float32)
+    groundtruth_box = Tensor([[1, 2, 1, 4], [1, 2, 1, 4]], mstype.float32)
+    output = F.bounding_box_encode(anchor_box, groundtruth_box, means=(0.0, 0.0, 0.0, 0.0), stds=(1.0, 1.0, 1.0, 1.0))
+    expected = np.array([[-1., 0.25, 0., 0.40551758], [-1., 0.25, 0., 0.40551758]]).astype(np.float32)
+    np.testing.assert_array_almost_equal(output.asnumpy(), expected, decimal=4)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+def test_bounding_box_encode_functional_modes():
+    """
+    Feature: test bounding_box_encode functional API in PyNative and Graph modes.
+    Description: test case for bounding_box_encode functional API.
+    Expectation: the result match with expected result.
+    """
+    context.set_context(mode=context.GRAPH_MODE, device_target="CPU")
+    test_bounding_box_encode_functional()
+    context.set_context(mode=context.PYNATIVE_MODE, device_target="CPU")
+    test_bounding_box_encode_functional()
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+def test_dynamic_shape_boundingbox_encode():
+    """
+    Feature: Test dynamic shape of BoundingBoxEncode operator
+    Description: dynamic input
+    Expectation: success.
+    """
+    anchor = np.array([[4, 1, 6, 9], [2, 5, 5, 9]]).astype(np.float32)
+    gt = np.array([[3, 2, 7, 7], [1, 5, 5, 8]]).astype(np.float32)
+    means = (0.1, 0.1, 0.2, 0.2)
+    stds = (2.0, 2.0, 3.0, 3.0)
+    anchor_box = Tensor(anchor, mindspore.float32)
+    groundtruth_box = Tensor(gt, mindspore.float32)
+    expect_deltas = bbox2delta(anchor, gt, means, stds)
+
+    error = np.ones(shape=[2, 4]) * 1.0e-6
+    context.set_context(mode=context.GRAPH_MODE, device_target='CPU')
+    boundingbox_encode = NetBoundingBoxEncode(means, stds)
+    input_dyn = Tensor(shape=[None, 4], dtype=anchor_box.dtype)
+    groundtruth_box_dyn = Tensor(shape=[None, 4], dtype=groundtruth_box.dtype)
+    boundingbox_encode.set_inputs(input_dyn, groundtruth_box_dyn)
     output = boundingbox_encode(anchor_box, groundtruth_box)
     diff = output.asnumpy() - expect_deltas
     assert np.all(abs(diff) < error)

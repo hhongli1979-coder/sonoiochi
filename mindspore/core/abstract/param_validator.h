@@ -26,7 +26,7 @@
 #include "abstract/utils.h"
 #include "utils/any.h"
 #include "ir/primitive.h"
-#include "utils/macros.h"
+#include "mindapi/base/macros.h"
 
 namespace mindspore {
 namespace abstract {
@@ -83,6 +83,7 @@ ABSTRACT_REPORT_NAME_TRAITS(KeywordArg)
 ABSTRACT_REPORT_NAME_TRAITS(RowTensor)
 ABSTRACT_REPORT_NAME_TRAITS(COOTensor)
 ABSTRACT_REPORT_NAME_TRAITS(CSRTensor)
+ABSTRACT_REPORT_NAME_TRAITS(MapTensor)
 ABSTRACT_REPORT_NAME_TRAITS(Sequence)
 
 template <typename T>

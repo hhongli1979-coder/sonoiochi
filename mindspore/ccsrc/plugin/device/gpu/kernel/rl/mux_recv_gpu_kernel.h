@@ -105,7 +105,8 @@ class MuxRecvGpuKernel : public MuxBaseGpuKernel {
       size_t output_size =
         std::accumulate(output_shape.begin(), output_shape.end(), data_size, std::multiplies<size_t>());
       output_size_list_.push_back(output_size);
-      total_size_ += output_size;
+      // Framework memory allocation ensures memory alignment.
+      total_size_ += device::gpu::GPUMemoryAllocator::GetInstance().AlignMemorySize(output_size);
     }
 
     SelectCollectiveHandle();
@@ -130,12 +131,14 @@ class MuxRecvGpuKernel : public MuxBaseGpuKernel {
       tcp_server_->SetMessageHandler([this](MessageBase *const message) -> MessageBase *const {
         // This CAS operation will be success only if the `Launch` operation is ready to run.
         bool expected = true;
+        const ssize_t interval = 100000;
         while (true) {
           auto rt = idle_.compare_exchange_strong(expected, false);
           if (rt) {
             break;
           } else {
             expected = true;
+            std::this_thread::sleep_for(std::chrono::nanoseconds(interval));
             continue;
           }
         }

@@ -33,7 +33,17 @@ namespace mindspore::kernel {
 int GatherInt8CPUKernel::Prepare() {
   CHECK_LESS_RETURN(in_tensors_.size(), C2NUM);
   CHECK_LESS_RETURN(out_tensors_.size(), 1);
+  CHECK_NULL_RETURN(in_tensors_[0]);
+  CHECK_NULL_RETURN(in_tensors_[1]);
+  CHECK_NULL_RETURN(out_tensors_[0]);
+  if (in_tensors_[0]->data_type() != mindspore::kNumberTypeInt8 ||
+      out_tensors_[0]->data_type() != mindspore::kNumberTypeInt8) {
+    MS_LOG(ERROR) << "Datatype error, input0 data_type is " << in_tensors_[0]->data_type() << ", output data_type is "
+                  << out_tensors_[0]->data_type();
+    return RET_ERROR;
+  }
   if (in_tensors_.size() == kInputSize2) {
+    CHECK_NULL_RETURN(in_tensors_.at(C2NUM));
     auto axis_data = reinterpret_cast<int *>(in_tensors_.at(C2NUM)->data());
     if (axis_data == nullptr) {
       MS_LOG(ERROR) << "GatherInt8CPUkernel input[2] data nullptr.";
@@ -144,7 +154,7 @@ int GatherInt8CPUKernel::Run() {
 
 kernel::LiteKernel *GatherInt8CPUKernelCreator(const std::vector<lite::Tensor *> &inputs,
                                                const std::vector<lite::Tensor *> &outputs, OpParameter *parameter,
-                                               const lite::Context *ctx, const kernel::KernelKey &desc) {
+                                               const lite::InnerContext *ctx, const kernel::KernelKey &desc) {
   if (parameter == nullptr) {
     MS_LOG(ERROR) << "parameter is nullptr.";
     return nullptr;
@@ -152,16 +162,14 @@ kernel::LiteKernel *GatherInt8CPUKernelCreator(const std::vector<lite::Tensor *>
 
   LiteKernel *kernel = nullptr;
   if (parameter->quant_type_ == schema::QuantType_QUANT_ALL) {
-    kernel =
-      new (std::nothrow) GatherInt8CPUKernel(parameter, inputs, outputs, static_cast<const lite::InnerContext *>(ctx));
+    kernel = new (std::nothrow) GatherInt8CPUKernel(parameter, inputs, outputs, ctx);
   } else if (parameter->quant_type_ == schema::QuantType_QUANT_DYNAMIC) {
     const int axis_index = 2;
     if (inputs.size() > axis_index + 1 && inputs.at(axis_index)) {
       MS_LOG(ERROR) << "kernel: " << parameter->name_ << " is unsupported Axis is not const.";
       return nullptr;
     }
-    kernel = new (std::nothrow)
-      DynamicGatherInt8CPUKernel(parameter, inputs, outputs, static_cast<const lite::InnerContext *>(ctx));
+    kernel = new (std::nothrow) DynamicGatherInt8CPUKernel(parameter, inputs, outputs, ctx);
   } else {
     MS_LOG(ERROR) << "kernel: " << parameter->name_ << " is unsupported quant type:" << parameter->quant_type_;
     free(parameter);

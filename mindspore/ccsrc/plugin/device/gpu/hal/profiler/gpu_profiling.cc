@@ -27,6 +27,7 @@
 #include <ctime>
 #include <thread>
 #include <sstream>
+#include "backend/common/session/kernel_graph.h"
 #include "plugin/device/gpu/hal/profiler/cupti_interface.h"
 #include "plugin/device/gpu/hal/profiler/gpu_data_saver.h"
 #include "include/common/pybind_api/api_register.h"
@@ -71,6 +72,7 @@ int posix_memalign(void **ptr, size_t align, size_t size) {
 namespace mindspore {
 namespace profiler {
 namespace gpu {
+using KernelGraph = mindspore::session::KernelGraph;
 namespace {
 PROFILER_REG(kGPUDevice, GPUProfiler);
 }  // namespace
@@ -274,11 +276,6 @@ std::shared_ptr<GPUProfiler> GPUProfiler::GetInstance() {
   auto instance = Profiler::GetInstance(kGPUDevice);
   MS_EXCEPTION_IF_NULL(instance);
   return std::dynamic_pointer_cast<GPUProfiler>(instance);
-}
-
-void GPUProfiler::SyncEnable(const bool enable_flag) {
-  MS_LOG(INFO) << "GPU Profiler synchronous enable flag:" << enable_flag;
-  sync_enable_flag_ = enable_flag;
 }
 
 void GPUProfiler::StepProfilingEnable(const bool enable_flag) {
@@ -587,11 +584,13 @@ void GPUProfiler::RecordFrameWorkInfo(const CNodePtr &kernel) {
   if (begin_iter != std::string::npos && end_iter != std::string::npos && begin_iter < end_iter) {
     cur_kernel_info_.op_type = op_name.substr(begin_iter, end_iter - begin_iter);
     cur_kernel_info_.op_name = op_name.substr(begin_iter, op_name.length() - begin_iter);
+    auto kernel_graph = std::dynamic_pointer_cast<KernelGraph>(kernel->func_graph());
+    cur_kernel_info_.graph_id = kernel_graph->graph_id();
   }
   for (uint32_t i = 0; i < (uint32_t)kernel->inputs().size(); i++) {
     if (kernel->input(i)->Shape() != nullptr) {
       cur_kernel_input_info_.input_id = i;
-      cur_kernel_input_info_.shape = kernel->input(i)->Shape()->DumpText();
+      cur_kernel_input_info_.shape = kernel->input(i)->Shape()->ToString();
       cur_kernel_info_.cur_kernel_all_inputs_info.push_back(cur_kernel_input_info_);
     }
   }
@@ -612,7 +611,7 @@ void GPUProfiler::ClearInst() {
   sync_enable_flag_ = true;
   init_flag_ = false;
   enable_flag_ = false;
-  has_find = false;
+  has_find_ = false;
   cupti_callback_events_count_ = 0l;
   cupti_callback_events_drop_count_ = 0l;
   cupti_activity_events_count_ = 0l;

@@ -26,11 +26,6 @@ ATTR_MAP(CumsumD) = {{"exclusive", ATTR_DESC(exclusive, AnyTraits<bool>())},
 OUTPUT_MAP(CumsumD) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(CumsumD, kNameCumSum, ADPT_DESC(CumsumD))
 
-// GatherV2
-INPUT_MAP(GatherV2) = {{1, INPUT_DESC(x)}, {2, INPUT_DESC(indices)}, {3, INPUT_DESC(axis)}};
-ATTR_MAP(GatherV2) = EMPTY_ATTR_MAP;
-OUTPUT_MAP(GatherV2) = {{0, OUTPUT_DESC(y)}};
-
 // CumprodD
 INPUT_MAP(CumprodD) = {{1, INPUT_DESC(x)}};
 INPUT_ATTR_MAP(CumprodD) = {{2, ATTR_DESC(axis, AnyTraits<int64_t>())}};
@@ -38,6 +33,12 @@ ATTR_MAP(CumprodD) = {{"exclusive", ATTR_DESC(exclusive, AnyTraits<bool>())},
                       {"reverse", ATTR_DESC(reverse, AnyTraits<bool>())}};
 OUTPUT_MAP(CumprodD) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(CumprodD, kNameCumProd, ADPT_DESC(CumprodD))
+
+INPUT_MAP(Tile) = {{1, INPUT_DESC(x)}, {2, INPUT_DESC(multiples)}};
+ATTR_INPUT_MAP(Tile) = {{"multiples", 2}};
+ATTR_MAP(Tile) = EMPTY_ATTR_MAP;
+OUTPUT_MAP(Tile) = {{0, OUTPUT_DESC(y)}};
+REG_ADPT_DESC(Tile, kNameTile, ADPT_DESC(Tile))
 
 INPUT_MAP(Slice) = {{1, INPUT_DESC(x)}, {2, INPUT_DESC(offsets)}, {3, INPUT_DESC(size)}};
 ATTR_MAP(Slice) = EMPTY_ATTR_MAP;
@@ -56,26 +57,19 @@ ATTR_MAP(InTopKD) = {{"k", ATTR_DESC(k, AnyTraits<int64_t>())}};
 OUTPUT_MAP(InTopKD) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(InTopKD, kNameInTopKD, ADPT_DESC(InTopKD))
 
-// TileD
-INPUT_MAP(TileD) = {{1, INPUT_DESC(x)}};
-INPUT_ATTR_MAP(TileD) = {{2, ATTR_DESC(multiples, AnyTraits<int64_t>(), AnyTraits<std::vector<int64_t>>())}};
-ATTR_MAP(TileD) = EMPTY_ATTR_MAP;
-OUTPUT_MAP(TileD) = {{0, OUTPUT_DESC(y)}};
-REG_ADPT_DESC(TileD, kNameTile, ADPT_DESC(TileD))
-
 // OneHot
 INPUT_MAP(OneHot) = {{1, INPUT_DESC(x)}, {2, INPUT_DESC(depth)}, {3, INPUT_DESC(on_value)}, {4, INPUT_DESC(off_value)}};
 ATTR_MAP(OneHot) = {{"axis", ATTR_DESC(axis, AnyTraits<int64_t>())}};
 OUTPUT_MAP(OneHot) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(OneHot, prim::kPrimOneHot->name(), ADPT_DESC(OneHot))
 
-// GatherV2D
-INPUT_MAP(GatherV2D) = {{1, INPUT_DESC(x)}, {2, INPUT_DESC(indices)}};
-INPUT_ATTR_MAP(GatherV2D) = {{3, ATTR_DESC(axis, AnyTraits<int64_t>())}};
-ATTR_MAP(GatherV2D) = EMPTY_ATTR_MAP;
-OUTPUT_MAP(GatherV2D) = {{0, OUTPUT_DESC(y)}};
-REG_ADPT_DESC(GatherV2D, prim::kPrimGather->name(), ADPT_DESC(GatherV2D))
-REG_ADPT_DESC(Gather, kNameGather, ADPT_DESC(GatherV2D))
+// GatherV2
+INPUT_MAP(GatherV2) = {{1, INPUT_DESC(x)}, {2, INPUT_DESC(indices)}, {3, INPUT_DESC(axis)}};
+ATTR_INPUT_MAP(GatherV2) = {{"axis", 3}};
+ATTR_MAP(GatherV2) = EMPTY_ATTR_MAP;
+OUTPUT_MAP(GatherV2) = {{0, OUTPUT_DESC(y)}};
+REG_ADPT_DESC(GatherV2, prim::kPrimGather->name(), ADPT_DESC(GatherV2))
+REG_ADPT_DESC(Gather, prim::kPrimGather->name(), ADPT_DESC(GatherV2))
 
 // ScatterNd
 INPUT_MAP(ScatterNd) = {{1, INPUT_DESC(indices)}, {2, INPUT_DESC(x)}, {3, INPUT_DESC(shape)}};
@@ -108,6 +102,12 @@ ATTR_MAP(RangeD) = {{"start", ATTR_DESC(start, AnyTraits<float>())},
                     {"delta", ATTR_DESC(delta, AnyTraits<float>())}};
 OUTPUT_MAP(RangeD) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(RangeD, kNameRange, ADPT_DESC(RangeD))
+
+// RangeV2
+INPUT_MAP(Range) = {{1, INPUT_DESC(start)}, {2, INPUT_DESC(limit)}, {3, INPUT_DESC(delta)}};
+ATTR_MAP(Range) = EMPTY_ATTR_MAP;
+OUTPUT_MAP(Range) = {{0, OUTPUT_DESC(y)}};
+REG_ADPT_DESC(RangeV2, kNameRangeV2, ADPT_DESC(Range))
 
 // InplaceAddD
 INPUT_MAP(InplaceAddD) = {{1, INPUT_DESC(x)}, {2, INPUT_DESC(v)}};
@@ -146,6 +146,7 @@ REG_ADPT_DESC(StridedSliceGrad, kNameStridedSliceGrad, ADPT_DESC(StridedSliceGra
 
 // StridedSlice
 INPUT_MAP(StridedSlice) = {{1, INPUT_DESC(x)}, {2, INPUT_DESC(begin)}, {3, INPUT_DESC(end)}, {4, INPUT_DESC(strides)}};
+ATTR_INPUT_MAP(StridedSlice) = {{"begin", 2}, {"end", 3}, {"strides", 4}};
 ATTR_MAP(StridedSlice) = {{"begin_mask", ATTR_DESC(begin_mask, AnyTraits<int64_t>())},
                           {"end_mask", ATTR_DESC(end_mask, AnyTraits<int64_t>())},
                           {"ellipsis_mask", ATTR_DESC(ellipsis_mask, AnyTraits<int64_t>())},
@@ -167,16 +168,18 @@ REG_ADPT_DESC(StridedSliceV2, kNameStridedSliceV2, ADPT_DESC(StridedSliceV2))
 
 // UnsortedSegmentSum
 INPUT_MAP(UnsortedSegmentSum) = {{1, INPUT_DESC(x)}, {2, INPUT_DESC(segment_ids)}, {3, INPUT_DESC(num_segments)}};
+ATTR_INPUT_MAP(UnsortedSegmentSum) = {{"num_segments", 3}};
 ATTR_MAP(UnsortedSegmentSum) = EMPTY_ATTR_MAP;
 OUTPUT_MAP(UnsortedSegmentSum) = {{0, OUTPUT_DESC(y)}};
+REG_ADPT_DESC(UnsortedSegmentSumD, prim::kPrimUnsortedSegmentSumD->name(), ADPT_DESC(UnsortedSegmentSum))
 REG_ADPT_DESC(UnsortedSegmentSum, prim::kPrimUnsortedSegmentSum->name(), ADPT_DESC(UnsortedSegmentSum))
 
-// UnsortedSegmentProdD
-INPUT_MAP(UnsortedSegmentProdD) = {{1, INPUT_DESC(x)}, {2, INPUT_DESC(segment_ids)}};
-INPUT_ATTR_MAP(UnsortedSegmentProdD) = {{3, ATTR_DESC(num_segments, AnyTraits<int64_t>())}};
-ATTR_MAP(UnsortedSegmentProdD) = EMPTY_ATTR_MAP;
-OUTPUT_MAP(UnsortedSegmentProdD) = {{0, OUTPUT_DESC(y)}};
-REG_ADPT_DESC(UnsortedSegmentProdD, kNameUnsortedSegmentProdD, ADPT_DESC(UnsortedSegmentProdD))
+// UnsortedSegmentProd
+INPUT_MAP(UnsortedSegmentProd) = {{1, INPUT_DESC(x)}, {2, INPUT_DESC(segment_ids)}, {3, INPUT_DESC(num_segments)}};
+ATTR_INPUT_MAP(UnsortedSegmentProd) = {{"num_segments", 3}};
+ATTR_MAP(UnsortedSegmentProd) = EMPTY_ATTR_MAP;
+OUTPUT_MAP(UnsortedSegmentProd) = {{0, OUTPUT_DESC(y)}};
+REG_ADPT_DESC(UnsortedSegmentProd, kNameUnsortedSegmentProdD, ADPT_DESC(UnsortedSegmentProd))
 
 // UnsortedSegmentMaxD
 INPUT_MAP(UnsortedSegmentMaxD) = {{1, INPUT_DESC(x)}, {2, INPUT_DESC(segment_ids)}};
@@ -202,4 +205,10 @@ INPUT_MAP(MaskedSelect) = {{1, INPUT_DESC(x)}, {2, INPUT_DESC(mask)}};
 ATTR_MAP(MaskedSelect) = EMPTY_ATTR_MAP;
 OUTPUT_MAP(MaskedSelect) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(MaskedSelect, kNameMaskedSelect, ADPT_DESC(MaskedSelect))
+
+// MaskedFill
+INPUT_MAP(MaskedFill) = {{1, INPUT_DESC(x)}, {2, INPUT_DESC(mask)}, {3, INPUT_DESC(value)}};
+ATTR_MAP(MaskedFill) = EMPTY_ATTR_MAP;
+OUTPUT_MAP(MaskedFill) = {{0, OUTPUT_DESC(y)}};
+REG_ADPT_DESC(MaskedFill, prim::kPrimMaskedFill->name(), ADPT_DESC(MaskedFill))
 }  // namespace mindspore::transform

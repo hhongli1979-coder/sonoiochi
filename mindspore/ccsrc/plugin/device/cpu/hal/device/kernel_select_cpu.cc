@@ -18,7 +18,8 @@
 #include <string>
 #include <memory>
 #include <algorithm>
-#include "kernel/common_utils.h"
+#include <set>
+#include <unordered_set>
 #include "plugin/factory/ms_factory.h"
 #include "plugin/device/cpu/kernel/cpu_kernel.h"
 #include "kernel/oplib/oplib.h"
@@ -27,6 +28,9 @@
 #include "plugin/device/cpu/kernel/custom/custom_julia_cpu_kernel.h"
 #include "utils/trace_base.h"
 #include "include/common/utils/convert_utils.h"
+#include "include/common/utils/utils.h"
+#include "mindspore/core/ops/core_ops.h"
+#include "mindspore/core/ops/op_name.h"
 
 namespace mindspore {
 namespace device {
@@ -35,6 +39,42 @@ using AnfAlgo = mindspore::session::AnfRuntimeAlgorithm;
 using mindspore::kernel::KernelBuildInfo;
 namespace {
 constexpr auto kParamDynamic = "dynamic";
+
+static const std::set<std::string> kVmapCPUWhiteList = {kUnsortedSegmentMinOpName,
+                                                        kUnsortedSegmentMaxOpName,
+                                                        kUnsortedSegmentSumOpName,
+                                                        kUnsortedSegmentProdOpName,
+                                                        kUniqueWithPadOpName,
+                                                        kMaskedFillOpName,
+                                                        kDataFormatDimMapOpName,
+                                                        kSTFTOpName,
+                                                        kRandomChoiceWithMaskOpName,
+                                                        kAdamOpName,
+                                                        kUniformCandidateSamplerOpName,
+                                                        kSplitOpName,
+                                                        kLinSpaceOpName,
+                                                        kSquareSumAllOpName,
+                                                        kApplyAdaMaxOpName,
+                                                        kApplyAdadeltaOpName,
+                                                        kApplyProximalAdagradOpName,
+                                                        kApplyGradientDescentOpName,
+                                                        kApplyProximalGradientDescentOpName,
+                                                        kApplyPowerSignOpName,
+                                                        kApplyAdagradV2OpName,
+                                                        kApplyAdagradDAOpName,
+                                                        kApplyRMSPropOpName,
+                                                        kApplyCenteredRMSPropOpName,
+                                                        kSparseApplyAdagradOpName,
+                                                        kSparseApplyAdagradV2OpName,
+                                                        kSparseApplyFtrlOpName,
+                                                        kRandomShuffleOpName,
+                                                        kApplyAdamWithAmsgradOpName,
+                                                        kApplyFtrlOpName,
+                                                        prim::kMatrixBandPart,
+                                                        prim::kGer,
+                                                        prim::kCdist,
+                                                        prim::kCdistGrad,
+                                                        prim::kSparseSegmentMean};
 
 void GetOutputDtypes(const CNodePtr &kernel_node, std::vector<TypeId> *output_types) {
   size_t output_num = common::AnfAlgo::GetOutputTensorNum(kernel_node);
@@ -71,11 +111,8 @@ void GetOutputFormatsAndDtypes(const CNodePtr &kernel_node, const kernel::Kernel
                                std::vector<std::string> *output_formats, std::vector<TypeId> *output_types) {
   size_t output_num = common::AnfAlgo::GetOutputTensorNum(kernel_node);
   for (size_t output_index = 0; output_index < output_num; ++output_index) {
-    output_formats->emplace_back(kernel_attr.GetOutputAttr(output_index).second);
-    auto dtype = kernel_attr.GetOutputAttr(output_index).first;
-    if (dtype == TypeId::kObjectTypeUMonad) {
-      dtype = TypeId::kNumberTypeInt32;
-    }
+    output_formats->emplace_back(kernel_attr.GetOutputAttr(output_index).format);
+    auto dtype = kernel_attr.GetOutputAttr(output_index).dtype;
     output_types->emplace_back(dtype);
   }
 }
@@ -103,8 +140,8 @@ int GetOutputDtypeMatchedNum(const kernel::KernelAttr &kernel_attr, const std::v
   int data_type_matched_num = 0;
   auto output_num = output_types.size();
   for (size_t i = 0; i < output_num; ++i) {
-    if (kernel_attr.GetOutputAttr(i).first != output_types[i]) {
-      MS_LOG(DEBUG) << "required dtype:" << kernel_attr.GetOutputAttr(i).first
+    if (kernel_attr.GetOutputAttr(i).dtype != output_types[i]) {
+      MS_LOG(DEBUG) << "required dtype:" << kernel_attr.GetOutputAttr(i).dtype
                     << ", actual output dtype:" << output_types[i];
     } else {
       data_type_matched_num++;
@@ -122,8 +159,8 @@ int GetInputDtypeFormatMatchedNum(const kernel::KernelAttr &kernel_attr, const s
   int data_type_matched_num = 0;
   auto input_num = input_types.size();
   for (size_t i = 0; i < input_num; ++i) {
-    if (!InputDtypeMatch(kernel_attr.GetInputAttr(i).first, input_types[i], strict)) {
-      MS_LOG(DEBUG) << "required dtype:" << kernel_attr.GetInputAttr(i).first
+    if (!InputDtypeMatch(kernel_attr.GetInputAttr(i).dtype, input_types[i], strict)) {
+      MS_LOG(DEBUG) << "required dtype:" << kernel_attr.GetInputAttr(i).dtype
                     << ", actual input dtype:" << input_types[i];
     } else {
       data_type_matched_num++;
@@ -146,18 +183,71 @@ void ExpandKernelAttr(const CNodePtr &kernel_node, kernel::KernelAttr *kernel_at
   std::vector<DataType> attr_list;
   size_t each_attr_input_num = input_num / attr_num;
   for (size_t i = 0; i < attr_num; ++i) {
-    TypeId input_dtype = kernel_attr->GetInputAttr(i).first;
+    TypeId input_dtype = kernel_attr->GetInputAttr(i).dtype;
     for (size_t j = 0; j < each_attr_input_num; ++j) {
-      (void)attr_list.emplace_back(input_dtype, format);
+      (void)attr_list.emplace_back(DataType(input_dtype, format));
     }
   }
   kernel_attr->SetInputAttrList(attr_list);
 
-  TypeId output_dtype = kernel_attr->GetOutputAttr(0).first;
+  TypeId output_dtype = kernel_attr->GetOutputAttr(0).dtype;
   size_t output_num = common::AnfAlgo::GetOutputTensorNum(kernel_node);
   for (size_t i = 1; i < output_num; ++i) {
     (void)kernel_attr->AddOutputAttr(output_dtype);
   }
+}
+
+void ExpandMultiDynamicAttr(const CNodePtr &kernel_node, const std::vector<int64_t> &dyn_input_sizes,
+                            kernel::KernelAttr *kernel_attr) {
+  MS_EXCEPTION_IF_NULL(kernel_attr);
+  // Judge whether the inputs are consistent
+  std::unordered_set<int64_t> dyn_input_sizes_no_repetition(dyn_input_sizes.begin(), dyn_input_sizes.end());
+  if (dyn_input_sizes_no_repetition.size() == 1 && kernel_attr->GetInputSize() == 1) {
+    MS_LOG(EXCEPTION)
+      << "For single dynamic input, the cpu kernel should register the 'AddSkipCheckAttr' or 'AddAllSameAttr'.";
+  }
+  MS_LOG(DEBUG) << "Process multi dynamic inputs.";
+
+  size_t inpyt_attr_num = kernel_attr->GetInputSize();
+  size_t dyn_input_size = dyn_input_sizes.size();
+  size_t input_num = common::AnfAlgo::GetInputTensorNum(kernel_node);
+  if (inpyt_attr_num == 0 || input_num == 0) {
+    MS_LOG(EXCEPTION) << "Input size is empty";
+  }
+  if (inpyt_attr_num != dyn_input_size) {
+    MS_LOG(EXCEPTION) << "Input size: " << inpyt_attr_num << ", is not equal to dynamic input size: " << dyn_input_size;
+  }
+  // Expand input kernel attr, support multi dynamic inputs
+  std::string format = kOpFormat_DEFAULT;
+  std::vector<DataType> input_attr_list;
+  for (size_t input_index = 0; input_index < inpyt_attr_num; ++input_index) {
+    TypeId input_dtype = kernel_attr->GetInputAttr(input_index).dtype;
+    int64_t dyn_input_num = dyn_input_sizes[input_index];
+    if (dyn_input_num < 0) {
+      dyn_input_num = 1;
+    }
+    for (size_t j = 0; j < LongToSize(dyn_input_num); ++j) {
+      (void)input_attr_list.emplace_back(input_dtype, format);
+    }
+  }
+  kernel_attr->SetInputAttrList(input_attr_list);
+
+  size_t output_attr_num = kernel_attr->GetOutputSize();
+  size_t output_num = common::AnfAlgo::GetOutputTensorNum(kernel_node);
+  if (output_attr_num == output_num) {
+    MS_LOG(DEBUG) << "Output is not dynamic.";
+    return;
+  }
+  if (output_attr_num == 0) {
+    MS_LOG(EXCEPTION) << "Output size is empty";
+  }
+  // Expand output kernel attr, only support one dynamic output. TODO: support multi dynamic outputs
+  std::vector<DataType> output_attr_list;
+  for (size_t output_index = 0; output_index < output_num; ++output_index) {
+    TypeId output_dtype = kernel_attr->GetOutputAttr(0).dtype;
+    (void)output_attr_list.emplace_back(output_dtype, format);
+  }
+  kernel_attr->SetOutputAttrList(output_attr_list);
 }
 
 void SetKernelBuildInfo(const std::vector<std::string> &input_formats, const std::vector<TypeId> &input_types,
@@ -281,7 +371,7 @@ void UpdateCustomKernelBuildInfo(const CNodePtr &kernel_node, bool is_akg_op) {
 #else
     builder->SetKernelType(KernelType::AKG_KERNEL);
 #endif
-    kernel_attr = mindspore::kernel::OpLib::FindOp(op_name, kernel::OpImplyType::kAKG);
+    kernel_attr = mindspore::kernel::OpLib::FindOp(op_name, kernel::OpImplyType::kImplyAKG);
     if (kernel_attr == nullptr) {
       MS_LOG(WARNING) << "Not find operator information for Custom operator[" << op_name << "]. "
                       << "Infer operator information from inputs. For more details, "
@@ -346,31 +436,31 @@ kernel::KernelAttr FillNoneInKernelAttr(const CNodePtr &kernel_node, const std::
   // Fill inputs info.
   for (size_t i = 0; i < input_num; ++i) {
     auto type_format = kernel_attr.GetInputAttr(i);
-    if (type_format.first == TypeId::kMetaTypeNone) {
-      type_format.first = input_types[i];
+    if (type_format.dtype == TypeId::kMetaTypeNone) {
+      type_format.dtype = input_types[i];
     }
-    if (type_format.second.empty()) {
-      type_format.second = kOpFormat_DEFAULT;
+    if (type_format.format.empty()) {
+      type_format.format = kOpFormat_DEFAULT;
     }
-    (void)result.AddInputAttr(type_format.first, type_format.second);
+    (void)result.AddInputAttr(type_format.dtype, type_format.format);
   }
   // Fill outputs info.
   for (size_t i = 0; i < output_num; ++i) {
     auto type_format = kernel_attr.GetOutputAttr(i);
-    if (type_format.first == TypeId::kMetaTypeNone) {
-      type_format.first = output_types[i];
+    if (type_format.dtype == TypeId::kMetaTypeNone) {
+      type_format.dtype = output_types[i];
     }
-    if (type_format.second.empty()) {
-      type_format.second = kOpFormat_DEFAULT;
+    if (type_format.format.empty()) {
+      type_format.format = kOpFormat_DEFAULT;
     }
-    (void)result.AddOutputAttr(type_format.first, type_format.second);
+    (void)result.AddOutputAttr(type_format.dtype, type_format.format);
   }
   return result;
 }
 }  // namespace
 
 bool IsDynamicParamKernel(const std::string &op_name) {
-  const auto &op_info = kernel::OpLib::FindOp(op_name, kernel::OpImplyType::kCPU);
+  const auto &op_info = kernel::OpLib::FindOp(op_name, kernel::OpImplyType::kImplyCPU);
   if (op_info == nullptr) {
     return false;
   }
@@ -395,9 +485,16 @@ bool SelectKernel(const CNodePtr &kernel_node, kernel::KernelAttr *selected_kern
   MS_EXCEPTION_IF_NULL(selected_kernel_attr);
   MS_EXCEPTION_IF_NULL(matched);
   MS_LOG(DEBUG) << "Select kernel for op: " << common::AnfAlgo::GetCNodeName(kernel_node);
+  std::vector<int64_t> dyn_input_sizes = {};
+  if (common::AnfAlgo::HasNodeAttr(kAttrDynInputSizes, kernel_node)) {
+    dyn_input_sizes = common::AnfAlgo::GetNodeAttr<std::vector<int64_t>>(kernel_node, kAttrDynInputSizes);
+  }
   for (auto kernel_attr : kernel_attrs) {
     if (kernel_attr.GetAllSame()) {
       ExpandKernelAttr(kernel_node, &kernel_attr);
+    } else if (!kernel_attrs[0].GetSkipCheck() && !dyn_input_sizes.empty()) {
+      // if there are multi dynamic inputs, expand the kernel attr.
+      ExpandMultiDynamicAttr(kernel_node, dyn_input_sizes, &kernel_attr);
     }
     size_t output_num = common::AnfAlgo::GetOutputTensorNum(kernel_node);
     if (kernel_attr.GetOutputSize() != output_num) {
@@ -434,9 +531,32 @@ kernel::KernelAttr BuildKernelFromInput(const std::vector<TypeId> &inputs, const
   return attr;
 }
 
+void SetCustomOpKernelInfo(const std::string &custom_op_type, const std::string &op_name) {
+  if (custom_op_type == kCustomTypePyfunc) {
+    kernel::Factory<kernel::NativeCpuKernelMod>::Instance().Register(
+      op_name, []() { return std::make_shared<kernel::PyFuncCpuKernelMod>(); });
+  } else if (custom_op_type == kCustomTypeAOT) {
+    kernel::Factory<kernel::NativeCpuKernelMod>::Instance().Register(
+      op_name, []() { return std::make_shared<kernel::CustomAOTCpuKernelMod>(); });
+  } else if (custom_op_type == kCustomTypeJULIA) {
+    kernel::Factory<kernel::NativeCpuKernelMod>::Instance().Register(
+      op_name, []() { return std::make_shared<kernel::CustomJULIACpuKernelMod>(); });
+  } else {
+    MS_LOG(EXCEPTION) << "Unsupported func type for Custom operator on CPU, it should be "
+                      << "'hybrid', 'akg', 'pyfunc' or 'aot' or 'julia', "
+                      << "but got [" << custom_op_type << "] for Custom operator [" << op_name << "]";
+  }
+}
+
 std::pair<std::string, ExceptionType> SetKernelInfoWithMsg(const CNodePtr &kernel_node) {
   MS_EXCEPTION_IF_NULL(kernel_node);
   const std::string &op_name = common::AnfAlgo::GetCNodeName(kernel_node);
+  if (common::AnfAlgo::HasNodeAttr(ops::kBatchRank, kernel_node) && !kVmapCPUWhiteList.count(op_name)) {
+    std::stringstream ss;
+    ss << op_name << " does not support 'batch_rank' on CPU, which means that 'vmap' cannot support " << op_name
+       << " on CPU currently.";
+    return {ss.str(), NotSupportError};
+  }
   if (IsPrimitiveCNode(kernel_node, prim::kPrimCustom)) {
     auto tp = common::AnfAlgo::GetNodeAttr<std::string>(kernel_node, kAttrFuncType);
     if (IsOneOfCustomAkgType(tp)) {
@@ -444,23 +564,13 @@ std::pair<std::string, ExceptionType> SetKernelInfoWithMsg(const CNodePtr &kerne
       return {};
     }
     if (!kernel::Factory<kernel::NativeCpuKernelMod>::Instance().IsRegistered(op_name)) {
-      if (tp == kCustomTypePyfunc) {
-        kernel::Factory<kernel::NativeCpuKernelMod>::Instance().Register(
-          op_name, []() { return std::make_shared<kernel::PyFuncCpuKernelMod>(); });
-      } else if (tp == kCustomTypeAOT) {
-        kernel::Factory<kernel::NativeCpuKernelMod>::Instance().Register(
-          op_name, []() { return std::make_shared<kernel::CustomAOTCpuKernelMod>(); });
-      } else if (tp == kCustomTypeJULIA) {
-        kernel::Factory<kernel::NativeCpuKernelMod>::Instance().Register(
-          op_name, []() { return std::make_shared<kernel::CustomJULIACpuKernelMod>(); });
-      } else {
-        MS_LOG(EXCEPTION) << "Unsupported func type for Custom operator on CPU, it should be "
-                          << "'hybrid', 'akg', 'pyfunc' or 'aot' or 'julia', "
-                          << "but got [" << tp << "] for Custom operator [" << op_name << "]";
-      }
+      SetCustomOpKernelInfo(tp, op_name);
     }
-    // If Custom op has not set reg info, then infer info from inputs
-    if (mindspore::kernel::OpLib::FindOp(op_name, kernel::OpImplyType::kCPU) == nullptr) {
+    // If Custom op has not set reg info,
+    // or the no info about inputs in reg info(the case of undetermined input size),
+    // then infer info from inputs
+    auto op_reg_info = mindspore::kernel::OpLib::FindOp(op_name, kernel::OpImplyType::kImplyCPU);
+    if (op_reg_info == nullptr || op_reg_info->inputs_ptr().size() == 0) {
       MS_LOG(WARNING) << "Not find operator information for Custom operator[" << op_name << "]. "
                       << "Infer operator information from inputs. For more details, "
                       << "please refer to 'mindspore.ops.Custom' at https://www.mindspore.cn.";
@@ -508,15 +618,15 @@ std::pair<std::string, ExceptionType> SetKernelInfoWithMsg(const CNodePtr &kerne
     MS_LOG(INFO) << "Input format and dtype is matched";
     GetOutputFormatsAndDtypes(kernel_node, selected_kernel_attr, &selected_output_formats, &selected_output_types);
     for (size_t index = 0; index < selected_kernel_attr.GetInputSize(); index++) {
-      input_types[index] = selected_kernel_attr.GetInputAttr(index).first;
-      (void)input_formats.emplace_back(selected_kernel_attr.GetInputAttr(index).second);
+      input_types[index] = selected_kernel_attr.GetInputAttr(index).dtype;
+      (void)input_formats.emplace_back(selected_kernel_attr.GetInputAttr(index).format);
     }
   }
   SetKernelBuildInfo(input_formats, input_types, selected_output_formats, selected_output_types, kernel_node.get());
   return {};
 }
 
-void CPUGraphKernelInfo::SetKernelInfo(const CNodePtr &kernel_node, KernelType kernel_type) {
+void CPUGraphKernelInfo::SetKernelInfo(const CNodePtr &kernel_node, KernelType) {
   MS_EXCEPTION_IF_NULL(kernel_node);
   auto [msg, etype] = SetKernelInfoWithMsg(kernel_node);
   if (msg.empty()) {

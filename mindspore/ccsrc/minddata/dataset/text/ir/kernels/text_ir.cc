@@ -14,9 +14,9 @@
  * limitations under the License.
  */
 
-#include <unistd.h>
 #include "minddata/dataset/text/ir/kernels/text_ir.h"
 
+#include "minddata/dataset/text/kernels/add_token_op.h"
 #ifndef _WIN32
 #include "minddata/dataset/text/kernels/basic_tokenizer_op.h"
 #include "minddata/dataset/text/kernels/bert_tokenizer_op.h"
@@ -56,6 +56,34 @@ namespace text {
 /* ####################################### Derived TensorOperation classes ################################# */
 
 // (In alphabetical order)
+
+// AddToken
+AddTokenOperation::AddTokenOperation(const std::string &token, bool begin) : token_(token), begin_(begin) {}
+
+AddTokenOperation::~AddTokenOperation() = default;
+
+std::shared_ptr<TensorOp> AddTokenOperation::Build() {
+  std::shared_ptr<AddTokenOp> tensor_op = std::make_shared<AddTokenOp>(token_, begin_);
+  return tensor_op;
+}
+
+Status AddTokenOperation::ValidateParams() {
+  if (token_.empty()) {
+    std::string err_msg = "AddToken: Parameter token is not provided.";
+    LOG_AND_RETURN_STATUS_SYNTAX_ERROR(err_msg);
+  }
+  return Status::OK();
+}
+
+std::string AddTokenOperation::Name() const { return kAddTokenOperation; }
+
+Status AddTokenOperation::to_json(nlohmann::json *out_json) {
+  nlohmann::json args;
+  args["token"] = token_;
+  args["begin"] = begin_;
+  *out_json = args;
+  return Status::OK();
+}
 
 #ifndef _WIN32
 // BasicTokenizerOperation
@@ -183,10 +211,14 @@ Status ValidateMPPPath(const std::string &dict_path) {
   cppjieba::DictUnit node_info;
   for (size_t lineno = 0; std::getline(ifs, line); lineno++) {
     cppjieba::Split(line, buf, " ");
-    CHECK_FAIL_RETURN_UNEXPECTED(buf.size() == cppjieba::DICT_COLUMN_NUM,
-                                 "JiebaTokenizer: Split result illegal, line: " + line);
-    CHECK_FAIL_RETURN_UNEXPECTED(MakeNodeInfo(node_info, buf[0], std::atof(buf[1].c_str()), buf[2]),
-                                 "JiebaTokenizer: Failed to make node info.");
+    if (buf.size() != cppjieba::DICT_COLUMN_NUM) {
+      ifs.close();
+      RETURN_STATUS_UNEXPECTED("JiebaTokenizer: Split result illegal, line: " + line);
+    }
+    if (!(MakeNodeInfo(node_info, buf[0], std::atof(buf[1].c_str()), buf[2]))) {
+      ifs.close();
+      RETURN_STATUS_UNEXPECTED("JiebaTokenizer: Failed to make node info.");
+    }
     static_node_infos.push_back(node_info);
   }
   freq_sum = CalcFreqSum(static_node_infos);
@@ -218,9 +250,12 @@ Status ValidateHMMPath(const std::string &dict_path) {
   std::vector<std::string> buf;
 
   // Load startProb
-  CHECK_FAIL_RETURN_UNEXPECTED(GetLine(ifs, &line),
-                               "JiebaTokenizer: The file format of the MPSegment algorithm is incorrect, and the "
-                               "content fails to be obtained when startProb is loaded.");
+  if (!GetLine(ifs, &line)) {
+    ifs.close();
+    RETURN_STATUS_UNEXPECTED(
+      "JiebaTokenizer: The file format of the MPSegment algorithm is incorrect, and the "
+      "content fails to be obtained when startProb is loaded.");
+  }
   cppjieba::Split(line, buf, " ");
   CHECK_FAIL_RETURN_UNEXPECTED(buf.size() == kStatusSum,
                                "JiebaTokenizer: The file format of the MPSegment algorithm is incorrect, and the "
@@ -228,15 +263,21 @@ Status ValidateHMMPath(const std::string &dict_path) {
 
   // Load transProb
   for (size_t i = 0; i < kStatusSum; i++) {
-    CHECK_FAIL_RETURN_UNEXPECTED(GetLine(ifs, &line),
-                                 "JiebaTokenizer: The file format of the MPSegment algorithm is incorrect, and the "
-                                 "content fails to be obtained when transProb is loaded.");
+    if (!GetLine(ifs, &line)) {
+      ifs.close();
+      RETURN_STATUS_UNEXPECTED(
+        "JiebaTokenizer: The file format of the MPSegment algorithm is incorrect, and the "
+        "content fails to be obtained when transProb is loaded.");
+    }
     cppjieba::Split(line, buf, " ");
     CHECK_FAIL_RETURN_UNEXPECTED(buf.size() == kStatusSum,
                                  "JiebaTokenizer: The file format of the MPSegment algorithm is incorrect, and the "
                                  "content fails to be obtained when transProb is loaded.");
   }
-  CHECK_FAIL_RETURN_UNEXPECTED(GetLine(ifs, &line), "JiebaTokenizer: HMMSegment algorithm file format is incorrect.");
+  if (!GetLine(ifs, &line)) {
+    ifs.close();
+    RETURN_STATUS_UNEXPECTED("JiebaTokenizer: HMMSegment algorithm file format is incorrect.");
+  }
   ifs.close();
   return Status::OK();
 }

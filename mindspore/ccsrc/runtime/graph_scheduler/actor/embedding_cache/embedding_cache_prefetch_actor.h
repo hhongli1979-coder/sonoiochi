@@ -18,10 +18,12 @@
 #define MINDSPORE_CCSRC_RUNTIME_GRAPH_SCHEDULER_ACTOR_EMBEDDING_CACHE_EMBEDDING_CACHE_PREFETCH_ACTOR_H_
 
 #include <map>
+#include <set>
 #include <memory>
 #include <string>
 #include <vector>
 #include <utility>
+#include <random>
 
 #include "runtime/graph_scheduler/actor/actor_common.h"
 #include "ir/anf.h"
@@ -30,6 +32,7 @@
 #include "distributed/rpc/tcp/tcp_client.h"
 #include "distributed/rpc/tcp/tcp_server.h"
 #include "utils/hash_map.h"
+#include "include/common/random.h"
 #include "distributed/embedding_cache/embedding_cache_utils.h"
 
 // Note: After the code in ps/ps_cache are removed into runtime/addons/embedding_cache/,
@@ -64,6 +67,10 @@ using distributed::cluster::ActorRouteTableProxyPtr;
 using distributed::rpc::TCPClient;
 using distributed::rpc::TCPServer;
 
+using DataType = float;
+using Generator = random::Philox;
+using Distribution = random::NormalDistribution<double>;
+
 // The EmbeddingCachePrefetchActor is used to cache large embedding table scenarios. The cache level is: Device
 // Cache->Local Host Cache->Remote Cache. This Actor is used to perform Local and Device Cache hit analysis and cache
 // prefetching (the feature weights corresponding to the ids of subsequent batches are assigned in advance Prefetching
@@ -72,7 +79,7 @@ using distributed::rpc::TCPServer;
 class EmbeddingCachePrefetchActor : public ActorBase {
  public:
   explicit EmbeddingCachePrefetchActor(device::DeviceContext *device_context)
-      : ActorBase("EmbeddingCachePrefetchActor"), device_context_(device_context) {}
+      : ActorBase("EmbeddingCachePrefetchActor"), device_context_(device_context), cpu_device_context_(nullptr) {}
 
   ~EmbeddingCachePrefetchActor() override = default;
 
@@ -143,6 +150,9 @@ class EmbeddingCachePrefetchActor : public ActorBase {
   bool PullCacheFromRemoteToLocalHost(const HashTableInfo &hash_info);
   // Pull missing embeddings on device cache from local host.
   bool PullCacheFromLocalHostToDevice(const HashTableInfo &hash_info);
+
+  // Initialize local cache values using the random number generator.
+  bool InitLocalCacheForNewIds(const HashTableInfo &hash_info);
 
   // Insert weights into the local host embedding cache.
   bool InsertLocalHostCache(size_t embedding_size, size_t insert_indices_size, const int *insert_indices,
@@ -246,6 +256,8 @@ class EmbeddingCachePrefetchActor : public ActorBase {
 
   // The device interface.
   device::DeviceContext *device_context_;
+  // The CPU device context used for allocating rpc message data.
+  device::DeviceContext *cpu_device_context_;
   // The device stream used to async memcpy operators and launch device kernels, such as embedding cache look up and
   // update kernel.
   size_t stream_id_{0};
@@ -335,6 +347,12 @@ class EmbeddingCachePrefetchActor : public ActorBase {
 
   // Record latest error information user related.
   std::string error_info_{""};
+
+  // The random number generator is used to initialize the embedding values when needed.
+  std::unique_ptr<distributed::RandomGenerator<DataType, Generator, Distribution>> rnd_gen_;
+
+  // The feature ids that have been initialized already.
+  std::set<int> initialized_ids_;
 };
 
 // RpcOperator is used to do rpc with other processes in distributed execution.
@@ -364,7 +382,11 @@ class RpcOperator {
 // Sender is used to send data to other process.
 class Sender : public RpcOperator {
  public:
-  Sender() : server_url_(""), client_(nullptr) {}
+  explicit Sender(device::DeviceContext *cpu_device_context)
+      : server_url_(""),
+        client_(nullptr),
+        cpu_device_context_(cpu_device_context),
+        use_void_(!common::GetEnv("use_void").empty()) {}
   ~Sender() override;
 
   // Send buffer to peer.
@@ -388,6 +410,13 @@ class Sender : public RpcOperator {
                                                const std::string &from_url, const std::string &to_url,
                                                bool finalize_remote) const;
 
+  // Free message after it's sent to remote.
+  bool FreeMessage(void *data);
+
+  // Calculate the dynamic shape message size.
+  size_t CalDataSize(const std::vector<ShapeVector> &shapes, const std::vector<TypeId> data_types,
+                     const AddressPtrList &data_list, bool finalize_remote) const;
+
   // The url of the peer receiver's tcp server.
   std::string server_url_;
 
@@ -396,12 +425,25 @@ class Sender : public RpcOperator {
   // The sender and the receiver are used in pairs. The information sent by the sender contains the url of the
   // corresponding receiver, so a reference to the receiver is maintained in the sender.
   ReceiverPtr receiver_;
+
+  // The CPU device context used for allocating rpc message data.
+  device::DeviceContext *cpu_device_context_;
+
+  // Whether use void * protocol.
+  bool use_void_;
 };
 
 // Receiver is used to receive data from other process.
 class Receiver : public RpcOperator {
  public:
-  Receiver() : ip_(""), port_(0), server_(nullptr), received_buffer_(nullptr), received_msg_(false) {}
+  explicit Receiver(device::DeviceContext *cpu_device_context)
+      : ip_(""),
+        port_(0),
+        server_(nullptr),
+        received_buffer_(nullptr),
+        received_msg_(false),
+        cpu_device_context_(cpu_device_context),
+        use_void_(!common::GetEnv("use_void").empty()) {}
   ~Receiver() override;
 
   // Receive message from the peer sender, this interface is a synchronous interface and will wait for the message
@@ -424,6 +466,9 @@ class Receiver : public RpcOperator {
   // The output parameter 'data' contains real data addr and size.
   bool ParseDynamicShapeData(const char *msg_body, size_t msg_len, std::pair<const void *, size_t> *data) const;
 
+  // The callback set to rpc module to allocate message(Raw pointer).
+  void *AllocateMessage(size_t size);
+
   // The network address of this receiver. It's generated automatically by rpc module.
   std::string ip_;
   uint32_t port_;
@@ -439,6 +484,12 @@ class Receiver : public RpcOperator {
   // The interface 'Receive' is a synchronous, use condition variable to block thread and wait for the message.
   std::condition_variable received_msg_cv_;
   std::mutex received_msg_mtx_;
+
+  // The CPU device context used for allocating rpc message data.
+  device::DeviceContext *cpu_device_context_;
+
+  // Whether use void * protocol.
+  bool use_void_;
 };
 
 using EmbeddingCachePrefetchActorPtr = std::shared_ptr<EmbeddingCachePrefetchActor>;

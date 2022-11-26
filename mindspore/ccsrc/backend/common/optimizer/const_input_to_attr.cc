@@ -88,8 +88,7 @@ ConstInputToAttrInfoRegistry::ConstInputToAttrInfoRegistry() {
   Register(kErfOpName, {1});
   Register(kSparseApplyAdagradOpName, {2});
   Register(kResizeNearestNeighborGradOpName, {1});
-  Register(kApplyRMSPropOpname, {5, 6, 7});
-  Register(kResizeBilinearV2OpName, {1});
+  Register(kApplyRMSPropOpName, {5, 6, 7});
   Register(kReduceProdOpName, {1});
   Register(kCumprodOpName, {1});
   Register(kSpaceToBatchOpName, {1});
@@ -164,7 +163,7 @@ CNodePtr ConstInputToAttr(const CNodePtr &cnode, const mindspore::HashSet<size_t
       auto value = value_node->value();
       if (value->isa<tensor::Tensor>()) {
         auto tensor = value->cast<tensor::TensorPtr>();
-        if (tensor->data().const_data() == nullptr) {
+        if (tensor->data().const_data() == nullptr && !tensor->has_user_data(kTensorValueIsEmpty)) {
           need_update = false;
           break;
         }

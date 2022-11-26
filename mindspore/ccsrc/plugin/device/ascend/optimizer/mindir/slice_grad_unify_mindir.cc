@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -68,7 +68,7 @@ const AnfNodePtr SliceGradUnifyMindIR::Process(const FuncGraphPtr &graph, const 
                       << "] of node " + slice_grad->DebugString() + " is not equal to " << kSliceGradInputTensorNum
                       << " or " << kSliceGradCangjieInputTensorNum << trace::DumpSourceLines(node);
   }
-  std::vector<AnfNodePtr> pad_inputs = {NewValueNode(std::make_shared<Primitive>(kPadOpName)),
+  std::vector<AnfNodePtr> pad_inputs = {NewValueNode(std::make_shared<Primitive>(kPadDOpName)),
                                         slice_grad->input(kIndex1)};
   auto pad = NewCNode(pad_inputs, graph);
   MS_EXCEPTION_IF_NULL(pad);
@@ -80,6 +80,12 @@ const AnfNodePtr SliceGradUnifyMindIR::Process(const FuncGraphPtr &graph, const 
   std::vector<int64_t> begins;
   std::vector<int64_t> sizes;
   if (input_num == kSliceGradInputTensorNum) {
+    auto begin_value = GetValueNode(slice_grad->input(kIndex3));
+    auto size_value = GetValueNode(slice_grad->input(kIndex4));
+    if (IsDynamic(x_shape) || begin_value == nullptr || size_value == nullptr || !begin_value->isa<ValueSequence>() ||
+        !size_value->isa<ValueSequence>()) {
+      return nullptr;
+    }
     begins = GetTupleValue(slice_grad->input(kIndex3));
     sizes = GetTupleValue(slice_grad->input(kIndex4));
   } else {

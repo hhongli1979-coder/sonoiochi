@@ -15,14 +15,29 @@
  */
 
 #include "ir/dtype/container.h"
+#include <string>
 #include <cstdlib>
 #include <algorithm>
+#include "ir/dtype.h"
 #include "utils/log_adapter.h"
 #include "utils/ms_utils.h"
 
 namespace mindspore {
-static std::string DumpTypeVector(const std::vector<TypePtr> &elements, bool is_dumptext) {
+static std::string DumpTypeVector(const std::vector<TypePtr> &elements, bool is_dumptext, bool is_dynamic = false,
+                                  const TypePtr &dynamic_element_type = nullptr) {
   std::ostringstream oss;
+  if (is_dynamic) {
+    oss << "element: ";
+    if (dynamic_element_type != nullptr) {
+      oss << (is_dumptext ? dynamic_element_type->DumpText() : dynamic_element_type->ToString());
+    } else {
+      oss << "Undetermined";
+    }
+    return oss.str();
+  }
+  if (elements.empty() || elements.front().get() == nullptr) {
+    return oss.str();
+  }
   bool begin = true;
   size_t cnt = 0;
   // write 'Tuple[Bool, Bool, Bool, Int, Float, Float]' as 'Tuple[Bool...3, Int, Float...2]'
@@ -57,18 +72,26 @@ static std::string DumpTypeVector(const std::vector<TypePtr> &elements, bool is_
 }
 
 TypePtr List::DeepCopy() const {
+  ListPtr ret = nullptr;
   if (IsGeneric()) {
-    return std::make_shared<List>();
+    ret = std::make_shared<List>();
   } else {
     TypePtrList elements;
     (void)std::transform(elements_.begin(), elements_.end(), std::back_inserter(elements),
                          [](const TypePtr &ele) { return ele->DeepCopy(); });
-    auto copy = std::make_shared<List>(elements);
-    return copy;
+    ret = std::make_shared<List>(elements);
   }
+  if (dynamic_len_) {
+    ret->set_dynamic_len(true);
+    ret->set_dynamic_element_type(dynamic_element_type_);
+  }
+  return ret;
 }
 
 const TypePtr List::operator[](std::size_t dim) const {
+  if (dynamic_len_) {
+    MS_LOG(EXCEPTION) << "Dynamic length list " << ToString() << " can not get element.";
+  }
   if (dim >= size()) {
     MS_LOG(EXCEPTION) << "Index " << dim << " is out range of the List size " << size() << ".";
   }
@@ -80,48 +103,76 @@ bool List::operator==(const Type &other) const {
     return false;
   }
   const List &other_list = static_cast<const List &>(other);
-  if (elements_.size() != other_list.elements_.size()) {
-    return false;
-  }
-  for (size_t i = 0; i < elements_.size(); ++i) {
-    if (!common::IsEqual(elements_[i], other_list.elements_[i])) {
+  if (dynamic_len_ || other_list.dynamic_len()) {
+    if (dynamic_len_ != other_list.dynamic_len()) {
       return false;
     }
+    if (dynamic_element_type_ == other_list.dynamic_element_type()) {
+      return true;
+    }
+    if (dynamic_element_type_ == nullptr || other_list.dynamic_element_type() == nullptr) {
+      return false;
+    }
+    return *dynamic_element_type_ == *(other_list.dynamic_element_type());
   }
-  return true;
+  return TypeListEqual()(elements_, other_list.elements_);
 }
 
 size_t List::hash() const {
   size_t hash_value = hash_combine(static_cast<size_t>(kMetaTypeObject), static_cast<size_t>(object_type()));
-  hash_value = hash_combine(hash_value, elements_.size());
-  for (auto &e : elements_) {
-    hash_value = hash_combine(hash_value, (e == nullptr ? 0 : e->hash()));
+  if (dynamic_len_) {
+    size_t next_hash_value = hash_combine(hash_value, static_cast<size_t>(dynamic_len_));
+    if (dynamic_element_type_ != nullptr) {
+      return hash_combine(next_hash_value, static_cast<size_t>(dynamic_element_type_->object_type()));
+    }
+    return next_hash_value;
   }
-  return hash_value;
+  return hash_combine(hash_value, TypeListHasher()(elements_));
 }
 
 std::string List::DumpContent(bool is_dumptext) const {
   std::ostringstream buffer;
+  auto type_name = dynamic_len_ ? "Dynamic List " : "List ";
   if (IsGeneric()) {
-    buffer << "List";
+    buffer << type_name;
   } else {
-    buffer << "List[";
-    buffer << DumpTypeVector(elements_, is_dumptext);
+    buffer << type_name;
+    buffer << "[";
+    buffer << DumpTypeVector(elements_, is_dumptext, dynamic_len_, dynamic_element_type_);
     buffer << "]";
   }
   return buffer.str();
 }
 
+TypePtr List::dynamic_element_type() const {
+  if (!dynamic_len_) {
+    MS_LOG(EXCEPTION) << "Constant list " << ToString() << " can not get the dynamic element type.";
+  }
+  return dynamic_element_type_;
+}
+
+void List::set_dynamic_element_type(TypePtr dynamic_element_type) {
+  if (!dynamic_len_) {
+    MS_LOG(EXCEPTION) << "Constant list " << ToString() << " can not set the dynamic element type.";
+  }
+  dynamic_element_type_ = dynamic_element_type;
+}
+
 TypePtr Tuple::DeepCopy() const {
+  TuplePtr ret = nullptr;
   if (IsGeneric()) {
-    return std::make_shared<Tuple>();
+    ret = std::make_shared<Tuple>();
   } else {
     TypePtrList elements;
     (void)std::transform(elements_.begin(), elements_.end(), std::back_inserter(elements),
                          [](const TypePtr &ele) { return ele->DeepCopy(); });
-    auto copy = std::make_shared<Tuple>(elements);
-    return copy;
+    ret = std::make_shared<Tuple>(elements);
   }
+  if (dynamic_len_) {
+    ret->set_dynamic_len(true);
+    ret->set_dynamic_element_type(dynamic_element_type_);
+  }
+  return ret;
 }
 
 bool Tuple::operator==(const Type &other) const {
@@ -129,27 +180,37 @@ bool Tuple::operator==(const Type &other) const {
     return false;
   }
   auto other_tuple = static_cast<const Tuple &>(other);
-  if (elements_.size() != other_tuple.elements_.size()) {
-    return false;
-  }
-  for (size_t i = 0; i < elements_.size(); ++i) {
-    if (!common::IsEqual(elements_[i], other_tuple.elements_[i])) {
+  if (dynamic_len_ || other_tuple.dynamic_len()) {
+    if (dynamic_len_ != other_tuple.dynamic_len()) {
       return false;
     }
+    if (dynamic_element_type_ == other_tuple.dynamic_element_type()) {
+      return true;
+    }
+    if (dynamic_element_type_ == nullptr || other_tuple.dynamic_element_type() == nullptr) {
+      return false;
+    }
+    return *dynamic_element_type_ == *(other_tuple.dynamic_element_type());
   }
-  return true;
+  return TypeListEqual()(elements_, other_tuple.elements_);
 }
 
 size_t Tuple::hash() const {
   size_t hash_value = hash_combine(static_cast<size_t>(kMetaTypeObject), static_cast<size_t>(object_type()));
-  hash_value = hash_combine(hash_value, elements_.size());
-  for (auto &e : elements_) {
-    hash_value = hash_combine(hash_value, (e == nullptr ? 0 : e->hash()));
+  if (dynamic_len_) {
+    size_t next_hash_value = hash_combine(hash_value, static_cast<size_t>(dynamic_len_));
+    if (dynamic_element_type_ != nullptr) {
+      return hash_combine(next_hash_value, static_cast<size_t>(dynamic_element_type_->object_type()));
+    }
+    return next_hash_value;
   }
-  return hash_value;
+  return hash_combine(hash_value, TypeListHasher()(elements_));
 }
 
 const TypePtr Tuple::operator[](std::size_t dim) const {
+  if (dynamic_len_) {
+    MS_LOG(EXCEPTION) << "Dynamic length tuple " << ToString() << " can not get element.";
+  }
   if (dim >= size()) {
     MS_LOG(EXCEPTION) << "Index " << dim << " is out range of the Tuple size " << size() << ".";
   }
@@ -158,24 +219,40 @@ const TypePtr Tuple::operator[](std::size_t dim) const {
 
 std::string Tuple::DumpContent(bool is_dumptext) const {
   std::ostringstream buffer;
+  auto type_name = dynamic_len_ ? "Dynamic Tuple " : "Tuple ";
   if (IsGeneric()) {
-    buffer << "Tuple";
+    buffer << type_name;
   } else {
-    buffer << "Tuple[";
-    buffer << DumpTypeVector(elements_, is_dumptext);
+    buffer << type_name;
+    buffer << DumpTypeVector(elements_, is_dumptext, dynamic_len_, dynamic_element_type_);
     buffer << "]";
   }
   return buffer.str();
+}
+
+TypePtr Tuple::dynamic_element_type() const {
+  if (!dynamic_len_) {
+    MS_LOG(EXCEPTION) << "Constant tuple " << ToString() << " can not get the dynamic element type.";
+  }
+  return dynamic_element_type_;
+}
+
+void Tuple::set_dynamic_element_type(TypePtr dynamic_element_type) {
+  if (!dynamic_len_) {
+    MS_LOG(EXCEPTION) << "Constant tuple " << ToString() << " can not set the dynamic element type.";
+  }
+  dynamic_element_type_ = dynamic_element_type;
 }
 
 TypePtr Dictionary::DeepCopy() const {
   if (IsGeneric()) {
     return std::make_shared<Dictionary>();
   } else {
-    std::vector<std::pair<std::string, TypePtr>> kv;
-    (void)std::transform(
-      key_values_.begin(), key_values_.end(), std::back_inserter(kv),
-      [](const std::pair<std::string, TypePtr> &item) { return std::make_pair(item.first, item.second->DeepCopy()); });
+    std::vector<std::pair<TypePtr, TypePtr>> kv;
+    (void)std::transform(key_values_.cbegin(), key_values_.cend(), std::back_inserter(kv),
+                         [](const std::pair<TypePtr, TypePtr> &item) {
+                           return std::make_pair(item.first->DeepCopy(), item.second->DeepCopy());
+                         });
     return std::make_shared<Dictionary>(kv);
   }
 }
@@ -190,7 +267,7 @@ std::string DumpKeyVector(std::vector<std::string> keys) {
 
 std::string Dictionary::DumpContent(bool) const {
   std::ostringstream buffer;
-  std::vector<std::string> keys;
+  std::vector<TypePtr> keys;
   std::vector<TypePtr> values;
   for (const auto &kv : key_values_) {
     keys.push_back(kv.first);
@@ -200,7 +277,7 @@ std::string Dictionary::DumpContent(bool) const {
     buffer << "Dictionary";
   } else {
     buffer << "Dictionary[";
-    buffer << "[" << DumpKeyVector(keys) << "],";
+    buffer << "[" << DumpTypeVector(keys, false) << "],";
     buffer << "[" << DumpTypeVector(values, false) << "]";
     buffer << "]";
   }
@@ -220,7 +297,7 @@ bool Dictionary::operator==(const mindspore::Type &other) const {
   for (size_t i = 0; i < size; ++i) {
     const auto &a = key_values_[i];
     const auto &b = other_dict.key_values_[i];
-    if (a.first != b.first || !common::IsEqual(a.second, b.second)) {
+    if (!common::IsEqual(a.first, b.first) || !common::IsEqual(a.second, b.second)) {
       return false;
     }
   }
@@ -231,7 +308,7 @@ size_t Dictionary::hash() const {
   size_t hash_value = hash_combine(static_cast<size_t>(kMetaTypeObject), static_cast<size_t>(object_type()));
   hash_value = hash_combine(hash_value, key_values_.size());
   for (auto &kv : key_values_) {
-    hash_value = hash_combine(hash_value, std::hash<std::string>{}(kv.first));
+    hash_value = hash_combine(hash_value, (kv.first == nullptr ? 0 : kv.first->hash()));
     hash_value = hash_combine(hash_value, (kv.second == nullptr ? 0 : kv.second->hash()));
   }
   return hash_value;

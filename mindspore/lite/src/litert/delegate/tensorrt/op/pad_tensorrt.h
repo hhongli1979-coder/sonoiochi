@@ -35,8 +35,14 @@ class PadTensorRT : public TensorRTOp {
                 const std::vector<mindspore::MSTensor> &out_tensors) override;
 
  private:
+  int ParasePaddingParam(TensorRTContext *ctx, int element_cnt, nvinfer1::ITensor *pad_input, const int *padding_data);
   const int index_NHWC_ = 4;
+  const int index_NHC_ = 3;
   float constant_value_ = 0.0f;
+  int h_pre_ = 0;
+  int h_post_ = 0;
+  int w_pre_ = 0;
+  int w_post_ = 0;
 };
 }  // namespace mindspore::lite
 #endif  // MINDSPORE_LITE_SRC_RUNTIME_DELEGATE_TENSORRT_OP_PAD_TENSORRT_H_

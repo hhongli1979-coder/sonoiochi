@@ -14,7 +14,6 @@
 # ==============================================================================
 import numpy as np
 import mindspore.dataset as ds
-import mindspore.dataset.text as text
 import mindspore.dataset.vision as vision
 
 DATA_DIR = "../data/dataset/testCOCO/train/"
@@ -43,7 +42,7 @@ def test_coco_detection():
     bbox = []
     category_id = []
     for data in data1.create_dict_iterator(num_epochs=1, output_numpy=True):
-        file_name.append(text.to_str(data["filename"]))
+        file_name.append(data["filename"])
         image_shape.append(data["image"].shape)
         bbox.append(data["bbox"])
         category_id.append(data["category_id"])
@@ -86,7 +85,7 @@ def test_coco_stuff():
     segmentation = []
     iscrowd = []
     for data in data1.create_dict_iterator(num_epochs=1, output_numpy=True):
-        file_name.append(text.to_str(data["filename"]))
+        file_name.append(data["filename"])
         image_shape.append(data["image"].shape)
         segmentation.append(data["segmentation"])
         iscrowd.append(data["iscrowd"])
@@ -137,7 +136,7 @@ def test_coco_keypoint():
     keypoints = []
     num_keypoints = []
     for data in data1.create_dict_iterator(num_epochs=1, output_numpy=True):
-        file_name.append(text.to_str(data["filename"]))
+        file_name.append(data["filename"])
         image_shape.append(data["image"].shape)
         keypoints.append(data["keypoints"])
         num_keypoints.append(data["num_keypoints"])
@@ -176,7 +175,7 @@ def test_coco_panoptic():
     iscrowd = []
     area = []
     for data in data1.create_dict_iterator(num_epochs=1, output_numpy=True):
-        file_name.append(text.to_str(data["filename"]))
+        file_name.append(data["filename"])
         image_shape.append(data["image"].shape)
         bbox.append(data["bbox"])
         category_id.append(data["category_id"])
@@ -211,22 +210,22 @@ def test_coco_captioning():
     image_shape = []
     captions_list = []
     for data in data1.create_dict_iterator(num_epochs=1, output_numpy=True):
-        file_name.append(text.to_str(data["filename"]))
+        file_name.append(data["filename"])
         image_shape.append(data["image"].shape)
         captions_list.append(data["captions"])
         num_iter += 1
     assert num_iter == 2
     assert file_name == ["000000391895", "000000318219"]
     assert image_shape[0] == (2268, 4032, 3)
-    np.testing.assert_array_equal(np.array([[b"This is a banana"], [b"This banana is yellow"],
-                                            [b"This banana is on a white table"],
-                                            [b"The tail of this banana is facing up"],
-                                            [b"This banana has spots"]]), captions_list[0])
+    np.testing.assert_array_equal(np.array([["This is a banana"], ["This banana is yellow"],
+                                            ["This banana is on a white table"],
+                                            ["The tail of this banana is facing up"],
+                                            ["This banana has spots"]]), captions_list[0])
     assert image_shape[1] == (561, 595, 3)
-    np.testing.assert_array_equal(np.array([[b"This is an orange"], [b"This orange is orange"],
-                                            [b"This orange is on a dark cloth"],
-                                            [b"The head of this orange is facing up"],
-                                            [b"This orange has spots"]]), captions_list[1])
+    np.testing.assert_array_equal(np.array([["This is an orange"], ["This orange is orange"],
+                                            ["This orange is on a dark cloth"],
+                                            ["The head of this orange is facing up"],
+                                            ["This orange has spots"]]), captions_list[1])
 
 
 def test_coco_meta_column():
@@ -295,7 +294,7 @@ def test_coco_case_0():
     """
     data1 = ds.CocoDataset(DATA_DIR, annotation_file=ANNOTATION_FILE, task="Detection", decode=True)
     data1 = data1.shuffle(10)
-    data1 = data1.batch(3, pad_info={})
+    data1 = data1.padded_batch(3, pad_info={})
     num_iter = 0
     for _ in data1.create_dict_iterator(num_epochs=1):
         num_iter += 1
@@ -430,7 +429,7 @@ def test_coco_case_exception():
             pass
         assert False
     except RuntimeError as e:
-        assert "map operation: [PyFunc] failed. The corresponding data files" in str(e)
+        assert "map operation: [PyFunc] failed. The corresponding data file is" in str(e)
 
     try:
         data1 = ds.CocoDataset(DATA_DIR, annotation_file=ANNOTATION_FILE, task="Detection")
@@ -440,7 +439,7 @@ def test_coco_case_exception():
             pass
         assert False
     except RuntimeError as e:
-        assert "map operation: [PyFunc] failed. The corresponding data files" in str(e)
+        assert "map operation: [PyFunc] failed. The corresponding data file is" in str(e)
 
     try:
         data1 = ds.CocoDataset(DATA_DIR, annotation_file=ANNOTATION_FILE, task="Detection")
@@ -449,7 +448,7 @@ def test_coco_case_exception():
             pass
         assert False
     except RuntimeError as e:
-        assert "map operation: [PyFunc] failed. The corresponding data files" in str(e)
+        assert "map operation: [PyFunc] failed. The corresponding data file is" in str(e)
 
     try:
         data1 = ds.CocoDataset(DATA_DIR, annotation_file=ANNOTATION_FILE, task="Detection")
@@ -458,7 +457,7 @@ def test_coco_case_exception():
             pass
         assert False
     except RuntimeError as e:
-        assert "map operation: [PyFunc] failed. The corresponding data files" in str(e)
+        assert "map operation: [PyFunc] failed. The corresponding data file is" in str(e)
 
     try:
         data1 = ds.CocoDataset(DATA_DIR, annotation_file=ANNOTATION_FILE, task="Stuff")
@@ -467,7 +466,7 @@ def test_coco_case_exception():
             pass
         assert False
     except RuntimeError as e:
-        assert "map operation: [PyFunc] failed. The corresponding data files" in str(e)
+        assert "map operation: [PyFunc] failed. The corresponding data file is" in str(e)
 
     try:
         data1 = ds.CocoDataset(DATA_DIR, annotation_file=ANNOTATION_FILE, task="Stuff")
@@ -477,7 +476,7 @@ def test_coco_case_exception():
             pass
         assert False
     except RuntimeError as e:
-        assert "map operation: [PyFunc] failed. The corresponding data files" in str(e)
+        assert "map operation: [PyFunc] failed. The corresponding data file is" in str(e)
 
     try:
         data1 = ds.CocoDataset(DATA_DIR, annotation_file=ANNOTATION_FILE, task="Stuff")
@@ -486,7 +485,7 @@ def test_coco_case_exception():
             pass
         assert False
     except RuntimeError as e:
-        assert "map operation: [PyFunc] failed. The corresponding data files" in str(e)
+        assert "map operation: [PyFunc] failed. The corresponding data file is" in str(e)
 
     try:
         data1 = ds.CocoDataset(DATA_DIR, annotation_file=ANNOTATION_FILE, task="Stuff")
@@ -495,7 +494,7 @@ def test_coco_case_exception():
             pass
         assert False
     except RuntimeError as e:
-        assert "map operation: [PyFunc] failed. The corresponding data files" in str(e)
+        assert "map operation: [PyFunc] failed. The corresponding data file is" in str(e)
 
     try:
         data1 = ds.CocoDataset(DATA_DIR, annotation_file=KEYPOINT_FILE, task="Keypoint")
@@ -504,7 +503,7 @@ def test_coco_case_exception():
             pass
         assert False
     except RuntimeError as e:
-        assert "map operation: [PyFunc] failed. The corresponding data files" in str(e)
+        assert "map operation: [PyFunc] failed. The corresponding data file is" in str(e)
 
     try:
         data1 = ds.CocoDataset(DATA_DIR, annotation_file=KEYPOINT_FILE, task="Keypoint")
@@ -514,7 +513,7 @@ def test_coco_case_exception():
             pass
         assert False
     except RuntimeError as e:
-        assert "map operation: [PyFunc] failed. The corresponding data files" in str(e)
+        assert "map operation: [PyFunc] failed. The corresponding data file is" in str(e)
 
     try:
         data1 = ds.CocoDataset(DATA_DIR, annotation_file=KEYPOINT_FILE, task="Keypoint")
@@ -523,7 +522,7 @@ def test_coco_case_exception():
             pass
         assert False
     except RuntimeError as e:
-        assert "map operation: [PyFunc] failed. The corresponding data files" in str(e)
+        assert "map operation: [PyFunc] failed. The corresponding data file is" in str(e)
 
     try:
         data1 = ds.CocoDataset(DATA_DIR, annotation_file=KEYPOINT_FILE, task="Keypoint")
@@ -532,7 +531,7 @@ def test_coco_case_exception():
             pass
         assert False
     except RuntimeError as e:
-        assert "map operation: [PyFunc] failed. The corresponding data files" in str(e)
+        assert "map operation: [PyFunc] failed. The corresponding data file is" in str(e)
 
     try:
         data1 = ds.CocoDataset(DATA_DIR, annotation_file=PANOPTIC_FILE, task="Panoptic")
@@ -541,7 +540,7 @@ def test_coco_case_exception():
             pass
         assert False
     except RuntimeError as e:
-        assert "map operation: [PyFunc] failed. The corresponding data files" in str(e)
+        assert "map operation: [PyFunc] failed. The corresponding data file is" in str(e)
 
     try:
         data1 = ds.CocoDataset(DATA_DIR, annotation_file=PANOPTIC_FILE, task="Panoptic")
@@ -551,7 +550,7 @@ def test_coco_case_exception():
             pass
         assert False
     except RuntimeError as e:
-        assert "map operation: [PyFunc] failed. The corresponding data files" in str(e)
+        assert "map operation: [PyFunc] failed. The corresponding data file is" in str(e)
 
     try:
         data1 = ds.CocoDataset(DATA_DIR, annotation_file=PANOPTIC_FILE, task="Panoptic")
@@ -560,7 +559,7 @@ def test_coco_case_exception():
             pass
         assert False
     except RuntimeError as e:
-        assert "map operation: [PyFunc] failed. The corresponding data files" in str(e)
+        assert "map operation: [PyFunc] failed. The corresponding data file is" in str(e)
 
     try:
         data1 = ds.CocoDataset(DATA_DIR, annotation_file=PANOPTIC_FILE, task="Panoptic")
@@ -569,7 +568,7 @@ def test_coco_case_exception():
             pass
         assert False
     except RuntimeError as e:
-        assert "map operation: [PyFunc] failed. The corresponding data files" in str(e)
+        assert "map operation: [PyFunc] failed. The corresponding data file is" in str(e)
 
     try:
         data1 = ds.CocoDataset(DATA_DIR, annotation_file=PANOPTIC_FILE, task="Panoptic")
@@ -578,7 +577,7 @@ def test_coco_case_exception():
             pass
         assert False
     except RuntimeError as e:
-        assert "map operation: [PyFunc] failed. The corresponding data files" in str(e)
+        assert "map operation: [PyFunc] failed. The corresponding data file is" in str(e)
 
     try:
         data1 = ds.CocoDataset(DATA_DIR, annotation_file=CAPTIONS_FILE, task="Captioning")
@@ -587,7 +586,7 @@ def test_coco_case_exception():
             pass
         assert False
     except RuntimeError as e:
-        assert "map operation: [PyFunc] failed. The corresponding data files" in str(e)
+        assert "map operation: [PyFunc] failed. The corresponding data file is" in str(e)
 
     try:
         data1 = ds.CocoDataset(DATA_DIR, annotation_file=CAPTIONS_FILE, task="Captioning")
@@ -596,7 +595,7 @@ def test_coco_case_exception():
             pass
         assert False
     except RuntimeError as e:
-        assert "map operation: [PyFunc] failed. The corresponding data files" in str(e)
+        assert "map operation: [PyFunc] failed. The corresponding data file is" in str(e)
 
 
 if __name__ == '__main__':

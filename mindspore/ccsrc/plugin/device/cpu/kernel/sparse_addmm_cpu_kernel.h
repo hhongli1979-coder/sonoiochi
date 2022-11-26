@@ -17,6 +17,7 @@
 #ifndef MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_SPARSE_ADDMM_CPU_KERNEL_H_
 #define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_SPARSE_ADDMM_CPU_KERNEL_H_
 
+#include <map>
 #include <vector>
 #include <utility>
 #include "plugin/device/cpu/kernel/cpu_kernel.h"
@@ -24,12 +25,16 @@
 
 namespace mindspore {
 namespace kernel {
-class SparseAddmmCpuKernelMod : public DeprecatedNativeCpuKernelMod {
+class SparseAddmmCpuKernelMod : public NativeCpuKernelMod {
  public:
   SparseAddmmCpuKernelMod() = default;
   ~SparseAddmmCpuKernelMod() override = default;
 
-  void InitKernel(const CNodePtr &kernel_node) override;
+  bool Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+            const std::vector<KernelTensorPtr> &outputs) override;
+
+  int Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+             const std::vector<KernelTensorPtr> &outputs, const std::map<uint32_t, tensor::TensorPtr> &) override;
 
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs) override {
@@ -51,7 +56,6 @@ class SparseAddmmCpuKernelMod : public DeprecatedNativeCpuKernelMod {
   std::vector<size_t> b_shape_;
   size_t output_size_{0};
   size_t values_size_{0};
-  enum input_list_ { INDICES, VALUES, SPARSE_SHAPE, DENSE, DENSE_X2, ALPHA, BETA };
 };
 }  // namespace kernel
 }  // namespace mindspore

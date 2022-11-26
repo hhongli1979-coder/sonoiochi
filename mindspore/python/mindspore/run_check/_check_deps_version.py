@@ -13,8 +13,11 @@
 # limitations under the License.
 # ============================================================================
 """dependency package version check"""
+from __future__ import absolute_import
+
 from argparse import ArgumentParser
 import sys
+
 
 def parse_args():
     """
@@ -52,22 +55,22 @@ def check_deps_version(mindspore_version, supported_version):
         if v not in supported_version:
             print(f"MindSpore version {mindspore_version} and \"hccl\" wheel package version {v} does not "
                   "match, reference to the match info on: https://www.mindspore.cn/install")
-        import te
-        v = '.'.join(te.__version__.split('.')[0:2])
+        from te import version as tever
+        v = '.'.join(tever.version.split('.')[0:2])
         if v not in supported_version:
             print(f"MindSpore version {mindspore_version} and \"te\" wheel package version {v} does not "
                   "match, reference to the match info on: https://www.mindspore.cn/install")
-        import topi
-        v = '.'.join(topi.__version__.split('.')[0:2])
+        from topi import version as topiver
+        v = '.'.join(topiver.version.split('.')[0:2])
         if v not in supported_version:
             print(f"MindSpore version {mindspore_version} and \"topi\" wheel package version {v} does not "
                   "match, reference to the match info on: https://www.mindspore.cn/install")
 
     except ImportError as e:
         print("CheckFailed: ", e.args)
-        print("MindSpore relies on the 3 whl packages of \"te\", \"topi\" and \"hccl\" in the \"fwkacllib\" "
-              "folder of the Ascend AI software package (Ascend Data Center Solution), please check whether they are "
-              "installed correctly or not, reference to the match info on: https://www.mindspore.cn/install")
+        print("MindSpore relies on the 3 whl packages of \"te\", \"topi\" and \"hccl\" in the \"latest\" "
+              "folder of the Ascend AI software package (Ascend Data Center Solution), please check whether they "
+              "are installed correctly or not, reference to the match info on: https://www.mindspore.cn/install")
 
 
 def main():
@@ -76,5 +79,5 @@ def main():
 
 
 if __name__ == "__main__":
-    sys.path = sys.path[1:] # avoid the impact of relative path env, only affect this process
+    sys.path = sys.path[1:]  # avoid the impact of relative path env, only affect this process
     main()

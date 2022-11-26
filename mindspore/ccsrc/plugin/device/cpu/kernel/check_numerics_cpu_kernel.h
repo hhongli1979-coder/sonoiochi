@@ -27,12 +27,13 @@
 
 namespace mindspore {
 namespace kernel {
-class CheckNumericsCpuKernelMod : public DeprecatedNativeCpuKernelMod {
+class CheckNumericsCpuKernelMod : public NativeCpuKernelMod {
  public:
   CheckNumericsCpuKernelMod() = default;
   ~CheckNumericsCpuKernelMod() override = default;
 
-  void InitKernel(const CNodePtr &kernelNode) override;
+  bool Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+            const std::vector<KernelTensorPtr> &outputs) override;
 
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs) override;
@@ -47,7 +48,7 @@ class CheckNumericsCpuKernelMod : public DeprecatedNativeCpuKernelMod {
 
  private:
   template <typename T>
-  void LaunchKernelFloat(const std::vector<AddressPtr> &inputs, const std::vector<kernel::AddressPtr> &outputs);
+  void LaunchKernelFloat(const std::vector<AddressPtr> &inputs, const std::vector<kernel::AddressPtr> &outputs) const;
 
   template <typename T>
   void CheckNanOrInf(T value) const;

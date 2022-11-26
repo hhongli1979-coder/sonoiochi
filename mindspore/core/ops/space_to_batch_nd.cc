@@ -32,6 +32,12 @@ constexpr size_t PADDING_SHAPE_1 = 2;
 ShapeVector SpaceToBatchNDInferShapeImpl(const string &kernel_name_, const std::vector<int64_t> &block_size_,
                                          const std::vector<std::vector<int64_t>> &paddings_,
                                          const ShapeVector &input_shape_) {
+  if (input_shape_.size() < block_size_.size()) {
+    MS_LOG(EXCEPTION) << "For '" << kernel_name_
+                      << "', the input size should be no less than the block size, but get input size: "
+                      << input_shape_.size() << " block size: " << block_size_.size();
+  }
+
   auto block_rank_ = block_size_.size();
   auto off_set_ = input_shape_.size() - block_size_.size();
 
@@ -88,6 +94,12 @@ abstract::ShapePtr SpaceToBatchNDInferShape(const PrimitivePtr &primitive,
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
   (void)CheckAndConvertUtils::CheckInteger("input numbers", SizeToLong(input_args.size()), kEqual, 1, prim_name);
+  auto x_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape())[kShape];
+  if (x_shape.size() != 0 && (IsDynamicRank(x_shape) || x_shape[0] == -1)) {
+    return std::make_shared<abstract::Shape>(std::vector<int64_t>{-2});
+  }
+  constexpr size_t x_min_len = 2;
+  CheckAndConvertUtils::CheckInteger("input_x rank", SizeToLong(x_shape.size()), kGreaterEqual, x_min_len, prim_name);
   for (const auto &item : input_args) {
     MS_EXCEPTION_IF_NULL(item);
   }

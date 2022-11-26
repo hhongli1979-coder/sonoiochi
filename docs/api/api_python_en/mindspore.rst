@@ -1,8 +1,11 @@
 mindspore
 =========
 
+Data Presentation
+------------------
+
 Tensor
-------
+^^^^^^^
 
 .. autosummary::
     :toctree: mindspore
@@ -16,7 +19,7 @@ Tensor
     mindspore.SparseTensor
 
 Parameter
----------
+^^^^^^^^^^
 
 .. autosummary::
     :toctree: mindspore
@@ -27,7 +30,7 @@ Parameter
     mindspore.ParameterTuple
 
 DataType
---------
+^^^^^^^^^
 
 .. class:: mindspore.dtype
 
@@ -137,21 +140,9 @@ DataType
     :template: classtemplate.rst
 
     mindspore.dtype_to_nptype
-    mindspore.issubclass_
     mindspore.dtype_to_pytype
     mindspore.pytype_to_dtype
     mindspore.get_py_obj_dtype
-
-Seed
-----
-
-.. autosummary::
-    :toctree: mindspore
-    :nosignatures:
-    :template: classtemplate.rst
-
-    mindspore.set_seed
-    mindspore.get_seed
 
 Context
 --------
@@ -174,59 +165,16 @@ Context
     mindspore.get_algo_parameters
     mindspore.reset_algo_parameters
 
-Model
------
+Seed
+----
 
 .. autosummary::
     :toctree: mindspore
     :nosignatures:
     :template: classtemplate.rst
 
-    mindspore.Model
-
-Callback
---------
-
-.. autosummary::
-    :toctree: mindspore
-    :nosignatures:
-    :template: classtemplate.rst
-
-    mindspore.Callback
-    mindspore.CheckpointConfig
-    mindspore.EarlyStopping
-    mindspore.History
-    mindspore.LambdaCallback
-    mindspore.LearningRateScheduler
-    mindspore.LossMonitor
-    mindspore.ModelCheckpoint
-    mindspore.ReduceLROnPlateau
-    mindspore.RunContext
-    mindspore.TimeMonitor
-
-Dataset Helper
----------------
-
-.. autosummary::
-    :toctree: mindspore
-    :nosignatures:
-    :template: classtemplate.rst
-
-    mindspore.DatasetHelper
-    mindspore.connect_network_with_dataset
-
-Loss Scale
--------------
-
-.. autosummary::
-    :toctree: mindspore
-    :nosignatures:
-    :template: classtemplate.rst
-
-    mindspore.LossScaleManager
-    mindspore.FixedLossScaleManager
-    mindspore.DynamicLossScaleManager
-    mindspore.build_train_network
+    mindspore.set_seed
+    mindspore.get_seed
 
 Serialization
 -------------
@@ -244,10 +192,53 @@ Serialization
     mindspore.load_checkpoint
     mindspore.load_distributed_checkpoint
     mindspore.load_param_into_net
+    mindspore.merge_pipeline_strategys
     mindspore.merge_sliced_parameter
+    mindspore.obfuscate_model
     mindspore.parse_print
+    mindspore.rank_list_for_transform
     mindspore.restore_group_info_list
     mindspore.save_checkpoint
+    mindspore.transform_checkpoint_by_rank
+    mindspore.transform_checkpoints
+
+Automatic Differentiation
+---------------------------------
+
+.. autosummary::
+    :toctree: mindspore
+    :nosignatures:
+    :template: classtemplate.rst
+
+    mindspore.grad
+    mindspore.value_and_grad
+    mindspore.jacfwd
+    mindspore.jacrev
+    mindspore.jvp
+    mindspore.vjp
+
+Parallel Optimization
+-----------------------
+
+Automatic Vectorization
+^^^^^^^^^^^^^^^^^^^^^^^^^
+
+.. autosummary::
+    :toctree: mindspore
+    :nosignatures:
+    :template: classtemplate.rst
+
+    mindspore.vmap
+
+Parallel
+^^^^^^^^^^
+
+.. autosummary::
+    :toctree: mindspore
+    :nosignatures:
+    :template: classtemplate.rst
+
+    mindspore.shard
 
 JIT
 ---
@@ -258,33 +249,30 @@ JIT
     :template: classtemplate.rst
 
     mindspore.JitConfig
-    mindspore.ms_function
+    mindspore.jit
+    mindspore.jit_class
     mindspore.ms_class
+    mindspore.ms_function
+    mindspore.ms_memory_recycle
     mindspore.mutable
 
-Log
----
+Tool
+-----
+
+Dataset Helper
+^^^^^^^^^^^^^^^
 
 .. autosummary::
     :toctree: mindspore
     :nosignatures:
     :template: classtemplate.rst
 
-    mindspore.get_level
-    mindspore.get_log_config
-
-Installation Verification
---------------------------
-
-.. autosummary::
-    :toctree: mindspore
-    :nosignatures:
-    :template: classtemplate.rst
-
-    mindspore.run_check
+    mindspore.DatasetHelper
+    mindspore.connect_network_with_dataset
+    mindspore.data_sink
 
 Debugging and Tuning
---------------------------
+^^^^^^^^^^^^^^^^^^^^^
 
 .. autosummary::
     :toctree: mindspore
@@ -295,25 +283,25 @@ Debugging and Tuning
     mindspore.SummaryCollector
     mindspore.SummaryLandscape
     mindspore.SummaryRecord
-    mindspore.set_dump
+    mindspore.set_dump 
 
-Memory Recycle
---------------------------
-
-.. autosummary::
-    :toctree: mindspore
-    :nosignatures:
-    :template: classtemplate.rst
-
-    mindspore.ms_memory_recycle
-
-Thor
----------------
+Log
+^^^^
 
 .. autosummary::
     :toctree: mindspore
     :nosignatures:
     :template: classtemplate.rst
 
-    mindspore.ConvertModelUtils
-    mindspore.ConvertNetUtils
+    mindspore.get_level
+    mindspore.get_log_config
+
+Installation Verification
+^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+.. autosummary::
+    :toctree: mindspore
+    :nosignatures:
+    :template: classtemplate.rst
+
+    mindspore.run_check

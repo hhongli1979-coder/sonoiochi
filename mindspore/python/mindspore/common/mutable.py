@@ -16,6 +16,7 @@
 from __future__ import absolute_import
 
 from mindspore.common.tensor import Tensor
+from mindspore._c_expression import Tensor as Tensor_
 
 
 class _Tuple(tuple):
@@ -30,22 +31,22 @@ class _Dict(dict):
     pass
 
 
-def _check_all_tensor(value):
+def _check_element_type(value):
     """Check if all the elements are Tensor."""
     if isinstance(value, (tuple, list)):
         for element in value:
-            if not _check_all_tensor(element):
+            if not _check_element_type(element):
                 return False
         return True
     if isinstance(value, dict):
         for element in value.values():
-            if not _check_all_tensor(element):
+            if not _check_element_type(element):
                 return False
         return True
-    return isinstance(value, Tensor)
+    return isinstance(value, Tensor_)
 
 
-def mutable(input_data):
+def mutable(input_data, dynamic_len=False):
     """
     Make a constant value mutable.
 
@@ -67,9 +68,6 @@ def mutable(input_data):
         - This is an experimental prototype that is subject to change or deletion.
         - The runtime has not yet supported to handle the scalar data flow. So we only support tuple[Tensor],
           list[Tensor] or dict[Tensor] for network input to avoid the re-compiled problem now.
-        - Tensor is mutable by default, when the `input_data` is Tensor, we just return the origin Tensor and nothing
-          is done.
-        - Currently we only support to use this api outside the network temporarily.
         - Currently this api only works in GRAPH mode.
 
     Returns:
@@ -85,7 +83,6 @@ def mutable(input_data):
     Examples:
         >>> import mindspore.nn as nn
         >>> import mindspore.ops as ops
-        >>> from mindspore.ops.composite import GradOperation
         >>> from mindspore.common import mutable
         >>> from mindspore.common import dtype as mstype
         >>> from mindspore import Tensor
@@ -104,7 +101,7 @@ def mutable(input_data):
         ...     def __init__(self, net):
         ...         super(GradNetWrtX, self).__init__()
         ...         self.net = net
-        ...         self.grad_op = GradOperation()
+        ...         self.grad_op = ops.GradOperation()
         ...
         ...     def construct(self, z):
         ...         gradient_function = self.grad_op(self.net)
@@ -122,10 +119,7 @@ def mutable(input_data):
          [ 1.50000000e+00, 1.50000000e+00, 1.50000000e+00]]))
     """
 
-    if isinstance(input_data, Tensor):
-        return input_data
-
-    if not _check_all_tensor(input_data):
+    if not dynamic_len and not _check_element_type(input_data):
         raise TypeError(
             f"For 'mutable', the 'input_data' should be one of (Tensor, tuple[Tensor], list[Tensor], dict[Tensor]) "
             f"or their nested structures, but got {input_data}.")
@@ -137,6 +131,12 @@ def mutable(input_data):
         ret = _Tuple(input_data)
     elif isinstance(input_data, dict):
         ret = _Dict(input_data)
+    elif isinstance(input_data, Tensor):
+        ret.set_const_arg(False)
+    elif isinstance(input_data, Tensor_):
+        ret = Tensor(input_data, internal=True)
+        ret.set_const_arg(False)
 
     setattr(ret, "__ms_mutable__", True)
+    setattr(ret, "__ms_dynamic_len__", dynamic_len)
     return ret

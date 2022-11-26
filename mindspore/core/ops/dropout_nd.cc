@@ -36,6 +36,11 @@ abstract::TupleShapePtr Dropout2DInferShape(const PrimitivePtr &primitive,
   auto input_shape_ptr = input_args[kInputIndex0]->BuildShape();
   auto input_shape_map = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex0]->BuildShape());
   auto input_shape = input_shape_map[kShape];
+  if (IsDynamicRank(input_shape)) {
+    abstract::ShapePtr out_shape =
+      std::make_shared<abstract::Shape>(std::vector<int64_t>{abstract::Shape::kShapeRankAny});
+    return std::make_shared<abstract::TupleShape>(std::vector<abstract::BaseShapePtr>{out_shape, out_shape});
+  }
   // Check Dropout2d input shape whether equal to 4D.
   const int64_t input_rank = 4;
   (void)CheckAndConvertUtils::CheckValue<int64_t>("rank of input ", SizeToLong(input_shape.size()), kEqual, input_rank,
@@ -55,6 +60,10 @@ abstract::TupleShapePtr Dropout3DInferShape(const PrimitivePtr &primitive,
   auto input_shape_ptr = input_args[kInputIndex0]->BuildShape();
   auto input_shape_map = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex0]->BuildShape());
   auto input_shape = input_shape_map[kShape];
+  if (IsDynamicRank(input_shape)) {
+    auto unknow_shape_p = std::make_shared<abstract::Shape>(ShapeVector{abstract::Shape::kShapeRankAny});
+    return std::make_shared<abstract::TupleShape>(std::vector<abstract::BaseShapePtr>{unknow_shape_p, unknow_shape_p});
+  }
   // Check Dropout3d input shape whether equal to 5D.
   const int64_t input_rank = 5;
   (void)CheckAndConvertUtils::CheckValue<int64_t>("rank of input ", SizeToLong(input_shape.size()), kEqual, input_rank,

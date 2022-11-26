@@ -39,7 +39,8 @@ class CPUDeviceResManager : public DeviceResManager {
   std::vector<void *> AllocateContinuousMemory(const std::vector<size_t> &size_list) const override;
 
   DeviceAddressPtr CreateDeviceAddress(void *const device_ptr, size_t device_size, const string &format, TypeId type_id,
-                                       const ShapeVector &shape = ShapeVector()) const override;
+                                       const ShapeVector &shape = ShapeVector(),
+                                       const UserDataPtr &user_data = nullptr) const override;
 
   bool LoadCollectiveCommLib() override;
 
@@ -63,15 +64,17 @@ class CPUKernelExecutor : public KernelExecutor {
   void PreprocessBeforeRun(const FuncGraphPtr &graph) const override;
 
   bool LaunchKernel(const CNodePtr &kernel, const std::vector<AddressPtr> &inputs,
-                    const std::vector<AddressPtr> &workspace, const std::vector<AddressPtr> &outputs) const override;
+                    const std::vector<AddressPtr> &workspace, const std::vector<AddressPtr> &outputs,
+                    size_t /* stream_id */) const override;
 
  private:
   // Select the matching backend kernels according to the data type and format of input and output for all
   // execution operators, and set final device data type and format information for backend kernels, device
   // data type and format which replace original data type and format will use for executing kernels.
   void SetOperatorInfo(const KernelGraphPtr &graph) const;
-
+  void SingleOpGraphOptimize(const KernelGraphPtr &graph) const;
   void OptimizeGraphImpl(const KernelGraphPtr &graph) const;
+  void OptimizeMindIR(const KernelGraphPtr &graph) const;
 #ifndef ENABLE_SECURITY
   // Launch a kernel and record the elapsed time end to end.
   bool LaunchKernelWithProfiling(const CNodePtr &kernel, const std::vector<AddressPtr> &inputs,

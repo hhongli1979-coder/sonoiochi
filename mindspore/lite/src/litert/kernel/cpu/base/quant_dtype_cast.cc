@@ -50,6 +50,14 @@ int QuantDTypeCastCPUKernel::Prepare() {
     MS_LOG(ERROR) << "param data type and tensor data type do not match.";
     return RET_ERROR;
   }
+  if (src_dtype != TypeId::kNumberTypeFloat32 && in_tensors_.front()->quant_params().empty()) {
+    MS_LOG(ERROR) << in_tensors_.front()->tensor_name() << " quant param is empty.";
+    return RET_ERROR;
+  }
+  if (dst_dtype != TypeId::kNumberTypeFloat32 && out_tensors_.front()->quant_params().empty()) {
+    MS_LOG(ERROR) << out_tensors_.front()->tensor_name() << " quant param is empty.";
+    return RET_ERROR;
+  }
 
   if (!InferShapeDone()) {
     return RET_OK;
@@ -59,10 +67,16 @@ int QuantDTypeCastCPUKernel::Prepare() {
 
 int QuantDTypeCastCPUKernel::ReSize() {
   auto in_tensor = in_tensors_.front();
+  MS_CHECK_TRUE_MSG(in_tensor != nullptr, RET_NULL_PTR, "in_tensor is nullptr.");
   num_unit_ = static_cast<int>(in_tensor->ElementsNum());
   thread_n_num_ = MSMIN(thread_num_, num_unit_);
   MS_CHECK_GT(thread_n_num_, 0, RET_ERROR);
   thread_n_stride_ = UP_DIV(num_unit_, thread_n_num_);
+  if (in_tensors_.front()->shape() != out_tensors_.front()->shape()) {
+    MS_LOG(ERROR) << "in_tensors shape is " << in_tensors_.front()->shape() << " != out_tensors shape "
+                  << out_tensors_.front()->shape();
+    return RET_ERROR;
+  }
   return RET_OK;
 }
 
@@ -132,8 +146,8 @@ int QuantDTypeCastCPUKernel::QuantDTypeCast(int task_id) {
 }
 
 int QuantDTypeCastRun(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
-  CHECK_NULL_RETURN(cdata);
   auto g_kernel = reinterpret_cast<QuantDTypeCastCPUKernel *>(cdata);
+  CHECK_NULL_RETURN(g_kernel);
   auto ret = g_kernel->QuantDTypeCast(task_id);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "QuantDTypeCastRun error task_id[" << task_id << "] error_code[" << ret << "]";
@@ -143,6 +157,8 @@ int QuantDTypeCastRun(void *cdata, int task_id, float lhs_scale, float rhs_scale
 }
 
 int QuantDTypeCastCPUKernel::Run() {
+  CHECK_NULL_RETURN(in_tensors_[0]);
+  CHECK_NULL_RETURN(out_tensors_[0]);
   if (in_tensors_[0]->data_type() == TypeId::kNumberTypeInt8 &&
       out_tensors_[0]->data_type() == TypeId::kNumberTypeFloat32) {
     int8_ptr_ = reinterpret_cast<int8_t *>(in_tensors_[0]->data());

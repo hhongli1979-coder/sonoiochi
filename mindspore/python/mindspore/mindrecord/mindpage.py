@@ -34,7 +34,7 @@ class MindPage:
             It should not be smaller than 1 or larger than the number of processor cores.
 
     Raises:
-        ParamValueError: If `file_name`, `num_consumer` or columns is invalid.
+        ParamValueError: If `file_name` , `num_consumer` or columns is invalid.
         MRMInitSegmentError: If failed to initialize ShardSegment.
     """
     @check_parameter
@@ -53,6 +53,16 @@ class MindPage:
             list[str], by which data could be grouped.
         """
         return self._candidate_fields
+
+    @property
+    def category_field(self):
+        """
+        Getter function for category fields.
+
+        Returns:
+            list[str], by which data could be grouped.
+        """
+        return self._category_field
 
     def get_category_fields(self):
         """
@@ -86,16 +96,6 @@ class MindPage:
             raise MRMDefineCategoryError("Field '{}' is not a candidate category field.".format(category_field))
         return self._segment.set_category_field(category_field)
 
-    @property
-    def category_field(self):
-        """
-        Getter function for category fields.
-
-        Returns:
-            list[str], by which data could be grouped.
-        """
-        return self._category_field
-
     @category_field.setter
     def category_field(self, category_field):
         """
@@ -128,7 +128,7 @@ class MindPage:
         Query by category id in pagination.
 
         Args:
-             category_id (int): Category id, referred to the return of `read_category_info`.
+             category_id (int): Category id, referred to the return of `read_category_info` .
              page (int): Index of page.
              num_row (int): Number of rows in a page.
 
@@ -154,7 +154,7 @@ class MindPage:
 
         Args:
             category_name (str): String of category field's value,
-                referred to the return of `read_category_info`.
+                referred to the return of `read_category_info` .
             page (int): Index of page.
             num_row (int): Number of row in a page.
 

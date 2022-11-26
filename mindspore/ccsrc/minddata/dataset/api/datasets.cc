@@ -66,7 +66,7 @@
 #ifndef ENABLE_ANDROID
 #include "minddata/dataset/engine/ir/datasetops/skip_node.h"
 #include "minddata/dataset/engine/ir/datasetops/take_node.h"
-#include "minddata/dataset/engine/ir/datasetops/transfer_node.h"
+#include "minddata/dataset/engine/ir/datasetops/data_queue_node.h"
 #include "minddata/dataset/engine/ir/datasetops/zip_node.h"
 #endif
 
@@ -168,18 +168,10 @@ TensorRow FuncPtrConverter(const std::function<MSTensorVec(MSTensorVec)> &func, 
 }
 
 // Function to create the iterator, which will build and launch the execution tree.
-std::shared_ptr<Iterator> Dataset::CreateIteratorCharIF(const std::vector<std::vector<char>> &columns,
-                                                        int32_t num_epochs) {
+std::shared_ptr<Iterator> Dataset::CreateIteratorCharIF(int32_t num_epochs) {
   std::shared_ptr<Iterator> iter;
   try {
     auto ds = shared_from_this();
-
-    // The specified columns will be selected from the dataset and passed down the pipeline
-    // in the order specified, other columns will be discarded.
-    if (!VectorCharToString(columns).empty()) {
-      ds = ds->Project(VectorCharToString(columns));
-    }
-
     iter = std::make_shared<Iterator>();
     Status rc = iter->BuildAndLaunchTree(ds, num_epochs);
     if (rc.IsError()) {
@@ -195,15 +187,8 @@ std::shared_ptr<Iterator> Dataset::CreateIteratorCharIF(const std::vector<std::v
 }
 
 // Function to create the iterator, which will build and launch the execution tree.
-std::shared_ptr<PullIterator> Dataset::CreatePullBasedIterator(const std::vector<std::vector<char>> &columns) {
-  // The specified columns will be selected from the dataset and passed down the pipeline
-  // in the order specified, other columns will be discarded.
-  // This code is not in a try/catch block because there is no execution tree class that will be created.
+std::shared_ptr<PullIterator> Dataset::CreatePullBasedIterator() {
   auto ds = shared_from_this();
-  if (!VectorCharToString(columns).empty()) {
-    ds = ds->Project(VectorCharToString(columns));
-  }
-
   std::shared_ptr<PullIterator> iter = std::make_shared<PullIterator>();
   Status rc = iter->BuildAndLaunchTree(ds, 1);
   if (rc.IsError()) {
@@ -228,10 +213,10 @@ bool Dataset::DeviceQueueCharIF(const std::vector<char> &queue_name, const std::
     return false;
   }
 
-  // Add TransferNode IR on top of dataset
+  // Add DataQueueNode IR on top of dataset
   auto ds =
-    std::make_shared<TransferNode>(shared_from_this()->IRNode(), CharToString(queue_name), CharToString(device_type),
-                                   device_id, send_epoch_end, total_batches, create_data_info_queue);
+    std::make_shared<DataQueueNode>(shared_from_this()->IRNode(), CharToString(queue_name), CharToString(device_type),
+                                    device_id, send_epoch_end, total_batches, create_data_info_queue);
 
   // Get ToDevice consumer
   auto consumer = std::make_unique<ToDevice>(num_epochs);
@@ -460,9 +445,9 @@ BucketBatchByLengthDataset::BucketBatchByLengthDataset(
   if (input == nullptr) {
     ir_node_ = nullptr;
   } else {
-    auto ds = std::make_shared<BucketBatchByLengthNode>(
-      input->IRNode(), VectorCharToString(column_names), bucket_boundaries, bucket_batch_sizes, c_func,
-      PadInfoCharToString(map), pad_to_bucket_boundary, drop_remainder);
+    auto ds = std::make_shared<BucketBatchByLengthNode>(input->IRNode(), VectorCharToString(column_names),
+                                                        bucket_boundaries, bucket_batch_sizes, c_func,
+                                                        MapCharToString(map), pad_to_bucket_boundary, drop_remainder);
 
     ir_node_ = std::static_pointer_cast<DatasetNode>(ds);
   }
@@ -498,16 +483,13 @@ FilterDataset::FilterDataset(const std::shared_ptr<Dataset> &input,
 MapDataset::MapDataset(const std::shared_ptr<Dataset> &input,
                        const std::vector<std::shared_ptr<TensorOperation>> &operations,
                        const std::vector<std::vector<char>> &input_columns,
-                       const std::vector<std::vector<char>> &output_columns,
-                       const std::vector<std::vector<char>> &project_columns,
-                       const std::shared_ptr<DatasetCache> &cache,
+                       const std::vector<std::vector<char>> &output_columns, const std::shared_ptr<DatasetCache> &cache,
                        const std::vector<std::shared_ptr<DSCallback>> &callbacks) {
   if (input == nullptr) {
     ir_node_ = nullptr;
   } else {
     auto ds = std::make_shared<MapNode>(input->IRNode(), operations, VectorCharToString(input_columns),
-                                        VectorCharToString(output_columns), VectorCharToString(project_columns), cache,
-                                        callbacks);
+                                        VectorCharToString(output_columns), cache, callbacks);
 
     ir_node_ = std::static_pointer_cast<DatasetNode>(ds);
   }
@@ -2023,10 +2005,11 @@ SpeechCommandsDataset::SpeechCommandsDataset(const std::vector<char> &dataset_di
 TFRecordDataset::TFRecordDataset(const std::vector<std::vector<char>> &dataset_files, const std::vector<char> &schema,
                                  const std::vector<std::vector<char>> &columns_list, int64_t num_samples,
                                  ShuffleMode shuffle, int32_t num_shards, int32_t shard_id, bool shard_equal_rows,
-                                 const std::shared_ptr<DatasetCache> &cache) {
+                                 const std::shared_ptr<DatasetCache> &cache,
+                                 const std::vector<char> &compression_type) {
   auto ds = std::make_shared<TFRecordNode>(VectorCharToString(dataset_files), CharToString(schema),
                                            VectorCharToString(columns_list), num_samples, shuffle, num_shards, shard_id,
-                                           shard_equal_rows, cache);
+                                           shard_equal_rows, cache, CharToString(compression_type));
   ir_node_ = std::static_pointer_cast<DatasetNode>(ds);
 }
 
@@ -2034,9 +2017,11 @@ TFRecordDataset::TFRecordDataset(const std::vector<std::vector<char>> &dataset_f
                                  const std::shared_ptr<SchemaObj> &schema,
                                  const std::vector<std::vector<char>> &columns_list, int64_t num_samples,
                                  ShuffleMode shuffle, int32_t num_shards, int32_t shard_id, bool shard_equal_rows,
-                                 const std::shared_ptr<DatasetCache> &cache) {
+                                 const std::shared_ptr<DatasetCache> &cache,
+                                 const std::vector<char> &compression_type) {
   auto ds = std::make_shared<TFRecordNode>(VectorCharToString(dataset_files), schema, VectorCharToString(columns_list),
-                                           num_samples, shuffle, num_shards, shard_id, shard_equal_rows, cache);
+                                           num_samples, shuffle, num_shards, shard_id, shard_equal_rows, cache,
+                                           CharToString(compression_type));
   ir_node_ = std::static_pointer_cast<DatasetNode>(ds);
 }
 

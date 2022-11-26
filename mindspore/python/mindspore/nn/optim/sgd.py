@@ -18,7 +18,7 @@ from __future__ import absolute_import
 from mindspore.ops import functional as F, composite as C, operations as P
 from mindspore.common.parameter import Parameter
 from mindspore.common.tensor import Tensor
-from mindspore.common.api import ms_function
+from mindspore.common.api import jit
 import mindspore.common.dtype as mstype
 from mindspore._checkparam import Validator as validator
 from mindspore.nn.optim.optimizer import Optimizer
@@ -39,7 +39,7 @@ class SGD(Optimizer):
     r"""
     Implements stochastic gradient descent. Momentum is optional.
 
-    Introduction to SGD can be found at https://en.wikipedia.org/wiki/Stochastic_gradient_descent.
+    Introduction to SGD can be found at `SGD <https://en.wikipedia.org/wiki/Stochastic_gradient_dencent>`_ .
     Nesterov momentum is based on the formula from paper `On the importance of initialization and
     momentum in deep learning <http://proceedings.mlr.press/v28/sutskever13.html>`_.
 
@@ -56,7 +56,7 @@ class SGD(Optimizer):
     .. math::
             p_{t+1} = p_{t} - lr \ast v_{t+1}
 
-    To be noticed, for the first step, :math:`v_{t+1} = gradient`
+    To be noticed, for the first step, :math:`v_{t+1} = gradient`.
 
     Here : where p, v and u denote the parameters, accum, and momentum respectively.
 
@@ -110,7 +110,7 @@ class SGD(Optimizer):
         loss_scale (float): A floating point value for the loss scale, which must be larger than 0.0. In general, use
             the default value. Only when `FixedLossScaleManager` is used for training and the `drop_overflow_update` in
             `FixedLossScaleManager` is set to False, then this value needs to be the same as the `loss_scale` in
-            `FixedLossScaleManager`. Refer to class :class:`mindspore.FixedLossScaleManager` for more details.
+            `FixedLossScaleManager`. Refer to class :class:`mindspore.amp.FixedLossScaleManager` for more details.
             Default: 1.0.
 
     Inputs:
@@ -193,7 +193,7 @@ class SGD(Optimizer):
         self.accum = self._parameters.clone(prefix="accum", init='zeros')
         self.stat = self._parameters.clone(prefix="stat", init='ones')
 
-    @ms_function
+    @jit
     def construct(self, gradients):
         params = self._parameters
         accum = self.accum

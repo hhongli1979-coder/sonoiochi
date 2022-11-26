@@ -100,16 +100,20 @@ static irpb::DataType GetNumberDataType(const TypePtr &type) {
   }
 }
 
+static inline bool IsKindOfTensorType(const TypePtr &type) {
+  return type->isa<TensorType>() || type->isa<RowTensorType>() || type->isa<CSRTensorType>() ||
+         type->isa<COOTensorType>() || type->isa<MapTensorType>();
+}
+
 void CheckIfValidType(const TypePtr &type) {
   MS_EXCEPTION_IF_NULL(type);
   if (type->isa<Problem>()) {
     MS_LOG(WARNING) << "The type: " << type->type_name();
     return;
   }
-  if (!(type->isa<Number>() || type->isa<TensorType>() || type->isa<Tuple>() || type->isa<TypeType>() ||
+  if (!(type->isa<Number>() || IsKindOfTensorType(type) || type->isa<Tuple>() || type->isa<TypeType>() ||
         type->isa<List>() || type->isa<TypeAnything>() || type->isa<RefKeyType>() || type->isa<RefType>() ||
-        type->isa<Function>() || type->isa<TypeNone>() || type->isa<String>() || type->isa<RowTensorType>() ||
-        type->isa<CSRTensorType>() || type->isa<UndeterminedType>() || type->isa<COOTensorType>() ||
+        type->isa<Function>() || type->isa<TypeNone>() || type->isa<String>() || type->isa<UndeterminedType>() ||
         type->isa<SymbolicKeyType>() || type->isa<MonadType>())) {
     MS_LOG(EXCEPTION) << "Unknown type: " << type->type_name();
   }
@@ -327,7 +331,10 @@ void ProtoExporter::SetDictionaryToProto(const ValueDictionaryPtr &val, irpb::Va
   value_proto->set_dtype(irpb::DT_DICT);
   for (const auto &item : val->value()) {
     irpb::NamedValueProto *named_val = value_proto->add_dict_val();
-    named_val->set_key(item.first);
+    if (!item.first->isa<StringImm>()) {
+      MS_LOG(EXCEPTION) << "The key of NamedValueProto should be string type, but got " << item.first->ToString();
+    }
+    named_val->set_key(GetValue<std::string>(item.first));
     SetValueToProto(item.second, named_val->mutable_value());
   }
 }

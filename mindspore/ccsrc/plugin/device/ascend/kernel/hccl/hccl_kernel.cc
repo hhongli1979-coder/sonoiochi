@@ -23,11 +23,12 @@
 #include "utils/ms_context.h"
 #include "runtime/device/kernel_runtime.h"
 #include "plugin/device/ascend/hal/hccl_adapter/hccl_adapter.h"
-#include "plugin/device/ascend/hal/device/distribute/ascend_collective.h"
 #include "plugin/device/ascend/hal/device/ascend_memory_adapter.h"
+#include "plugin/device/ascend/hal/hardware/ascend_collective_comm_lib.h"
 
 using HcclTaskInfoPtr = std::shared_ptr<mindspore::ge::model_runner::HcclTaskInfo>;
 using mindspore::ge::model_runner::HcclTaskInfo;
+using AscendCollectiveCommLib = mindspore::device::ascend::AscendCollectiveCommLib;
 
 namespace {
 static std::map<std::string, std::string> kMsOpNameToHcomHcclType = {
@@ -67,14 +68,20 @@ HcclKernelFactory &HcclKernelFactory::Get() {
 }
 
 HcclKernel::HcclKernel()
-    : hccl_count_(0), op_type_(::HcclReduceOp::HCCL_REDUCE_SUM), root_id_(0), src_rank_(0), dest_rank_(0) {}
+    : hccl_count_(0),
+      op_type_(::HcclReduceOp::HCCL_REDUCE_SUM),
+      root_id_(0),
+      src_rank_(0),
+      dest_rank_(0),
+      comm_(nullptr) {}
 HcclKernel::HcclKernel(const AnfNodePtr &anf_node)
     : AscendKernelMod(),
       hccl_count_(0),
       op_type_(::HcclReduceOp::HCCL_REDUCE_SUM),
       root_id_(0),
       src_rank_(0),
-      dest_rank_(0) {}
+      dest_rank_(0),
+      comm_(nullptr) {}
 HcclKernel::~HcclKernel() {
   hccl_kernel_input_shape_list_.clear();
   hccl_kernel_output_shape_list_.clear();
@@ -90,13 +97,13 @@ HcclKernel::~HcclKernel() {
 bool HcclKernel::Init(const AnfNodePtr &anf_node) {
   MS_EXCEPTION_IF_NULL(anf_node);
   op_name_ = common::AnfAlgo::GetCNodeName(anf_node);
-  if (op_name_ == kHcomSend) {
+  if (op_name_ == kHcomSendOpName) {
     if (!HcomUtil::GetHcomDestRank(anf_node, &dest_rank_)) {
       MS_LOG(ERROR) << "GetHcomDestRank fail!";
       return false;
     }
   }
-  if (op_name_ == kReceive) {
+  if (op_name_ == kReceiveOpName) {
     if (!HcomUtil::GetHcomSrcRank(anf_node, &src_rank_)) {
       MS_LOG(ERROR) << "GetHcomSrcRank fail!";
       return false;
@@ -114,7 +121,7 @@ bool HcclKernel::Init(const AnfNodePtr &anf_node) {
     MS_LOG(ERROR) << "GetHcomDataType fail!";
     return false;
   }
-  if (op_name_ == kReceive) {
+  if (op_name_ == kReceiveOpName) {
     if (!HcomUtil::GetHcomCount(anf_node, hccl_data_type_list_, hccl_kernel_output_shape_list_, &hccl_count_)) {
       MS_LOG(ERROR) << "GetHcomCount fail!";
       return false;
@@ -125,23 +132,24 @@ bool HcclKernel::Init(const AnfNodePtr &anf_node) {
       return false;
     }
   }
-  if (op_name_ == kAllReduce || op_name_ == kReduceScatter) {
+  if (op_name_ == kAllReduceOpName || op_name_ == kReduceScatterOpName) {
     if (!HcomUtil::GetHcomOperationType(anf_node, &op_type_)) {
       MS_LOG(ERROR) << "GetHcomOperationType fail!";
       return false;
     }
   }
-  if (op_name_ == kBroadcast) {
+  if (op_name_ == kBroadcastOpName) {
     if (!HcomUtil::GetHcomRootId(anf_node, &root_id_)) {
       MS_LOG(ERROR) << "GetHcomRootId fail!";
       return false;
     }
   }
   HcomUtil::GetHcomGroup(NOT_NULL(anf_node), NOT_NULL(&group_));
-  if (common::UseMPI()) {
-    auto comm = HcclCollectiveGroup::instance().GetGroupComm(group_);
-    MS_EXCEPTION_IF_NULL(comm);
-    common::AnfAlgo::SetNodeAttr(kAttrComm, MakeValue<int64_t>((int64_t)comm), anf_node);
+  // pynative with ranktable also need hccl_comm
+  comm_ = AscendCollectiveCommLib::GetInstance().HcclCommunicator(group_);
+  if (common::UseHostCollective()) {
+    MS_EXCEPTION_IF_NULL(comm_);
+    common::AnfAlgo::SetNodeAttr(kAttrComm, MakeValue<int64_t>(reinterpret_cast<int64_t>(comm_)), anf_node);
   }
   anf_node_ = anf_node;
   CalLoopSize();
@@ -248,7 +256,7 @@ std::vector<TaskInfoPtr> HcclKernel::GenTask(const std::vector<AddressPtr> &inpu
     MS_LOG(EXCEPTION) << "anf_node pointer is expired.";
   }
   std::string hccl_type = common::AnfAlgo::GetCNodeName(anf_node);
-  if (hccl_type == kReceive) {
+  if (hccl_type == kReceiveOpName) {
     if (outputs.empty()) {
       MS_LOG(EXCEPTION) << "Outputs is empty";
     }
@@ -257,7 +265,7 @@ std::vector<TaskInfoPtr> HcclKernel::GenTask(const std::vector<AddressPtr> &inpu
   }
   stream_id_ = stream_id;
   void *input_data_addr = nullptr;
-  if (hccl_type != kReceive) {
+  if (hccl_type != kReceiveOpName) {
     MS_EXCEPTION_IF_NULL(inputs.at(0));
     input_data_addr = inputs.at(0)->addr;
   }

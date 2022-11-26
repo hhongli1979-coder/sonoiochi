@@ -50,7 +50,7 @@
 #include "utils/symbolic.h"
 #include "mindspore/core/utils/parallel_node_check.h"
 #include "frontend/parallel/parallel_optimizer/opt_param_mgr.h"
-#ifdef WITH_BACKEND
+#if defined(__linux__) && defined(WITH_BACKEND)
 #include "ps/util.h"
 #include "ps/ps_context.h"
 #endif
@@ -1063,22 +1063,17 @@ static bool CheckInsertMirrorOps(const MirrorOps &mirror_ops, const CNodePtr &no
 // only used for InsertMirrorOps
 CNodePtr SkipTrivialNodesMoveUp(CNodePtr node) {
   MS_EXCEPTION_IF_NULL(node);
-  while (!IsSomePrimitive(node, LOAD)) {
-    if (IsInTrivialNodeList(node) || IsInAllGatherNodeList(node)) {
-      node = node->input(1)->cast<CNodePtr>();
-    }
-  }
-  auto prev_node = node->input(1)->cast<CNodePtr>();
-  if (prev_node != nullptr) {
-    if (IsSomePrimitive(prev_node, DEPEND)) {
-      auto prev_prev_node = prev_node->input(1)->cast<CNodePtr>();
-      if (IsSomePrimitive(node, LOAD)) {
-        node = prev_prev_node;
-        MS_LOG(INFO) << "Moving to the Load node before Depend node.";
+  while (True) {
+    if (IsPrimitiveCNode(node, prim::kPrimLoad) || IsInTrivialNodeList(node) || IsInAllGatherNodeList(node)) {
+      if (node->input(1)->isa<Parameter>()) {
+        return node;
       }
+      node = node->input(1)->cast<CNodePtr>();
+    } else {
+      MS_LOG(EXCEPTION) << "The node " << node->fullname_with_scope()
+                        << " is a abnormal node in inserting mirror node.";
     }
   }
-  return node;
 }
 
 std::string MirrorOpName() {
@@ -1691,6 +1686,10 @@ bool FindPreNodes(const AnfNodePtr &node, std::vector<std::string> *unique_ids, 
   }
   bool find = false;
   for (size_t index = 1; index < pre_cnode->inputs().size(); ++index) {
+    if (IsPrimitiveCNode(pre_cnode, prim::kPrimDepend) && index > 1) {
+      // For Depend, only the first input will be output.
+      break;
+    }
     auto next_node = pre_cnode->inputs()[index];
     if (!next_node->isa<CNode>() || next_node->isa<Parameter>()) {
       return false;
@@ -1699,9 +1698,8 @@ bool FindPreNodes(const AnfNodePtr &node, std::vector<std::string> *unique_ids, 
     if (!IsValueNode<Primitive>(cnode->input(0))) {
       return false;
     }
-    ValueNodePtr prim_anf_node = cnode->input(0)->cast<ValueNodePtr>();
-    PrimitivePtr prim = prim_anf_node->value()->cast<PrimitivePtr>();
-    if (IsParallelCareNode(cnode) && prim->name() != MAKE_TUPLE && prim->name() != MAKE_LIST) {
+    if (IsParallelCareNode(cnode) && !IsPrimitiveCNode(cnode, prim::kPrimMakeTuple) &&
+        !IsPrimitiveCNode(cnode, prim::kPrimMakeList)) {
       unique_ids->push_back(pre_cnode->UniqueId());
       indexes->push_back(index);
       find = true;
@@ -1709,7 +1707,6 @@ bool FindPreNodes(const AnfNodePtr &node, std::vector<std::string> *unique_ids, 
     }
     if (FindPreNodes(cnode, unique_ids, indexes, ++curr_depth)) {
       find = true;
-      continue;
     }
   }
   return find;
@@ -1728,9 +1725,10 @@ StrategyPtr GenerateBatchParallelStrategy(const OperatorInfoPtr operator_, const
   MS_EXCEPTION_IF_NULL(operator_);
   MS_EXCEPTION_IF_NULL(prim);
   StrategyPtr strategyPtr;
-  std::shared_ptr<Strategies> strategy_v_ptr = operator_->GenerateBatchStrategies();
+  std::shared_ptr<Strategies> strategy_v_ptr = operator_->GenerateBatchStrategiesWithCheck();
   MS_EXCEPTION_IF_NULL(strategy_v_ptr);
-  strategyPtr = NewStrategy(0, *strategy_v_ptr);
+  auto stage_id = g_device_manager->stage_id();
+  strategyPtr = NewStrategy(stage_id, *strategy_v_ptr);
   std::vector<ValuePtr> elements;
   for (size_t i = 0; i < strategy_v_ptr->size(); i++) {
     elements.push_back(MakeValue((*strategy_v_ptr)[i]));
@@ -2870,7 +2868,7 @@ bool CreateGroupsByCkptFile(const std::string &file) {
 void ReorderForPipelineSplit(const FuncGraphPtr &root, const FuncGraphManagerPtr &manager, int64_t pipeline_stages) {
   if (!root->has_flag(BACKWARD) && pipeline_stages > 1) {
     root->set_flag(BACKWARD, true);
-    if (root->has_flag(kTraining)) {
+    if (IsTraining(manager)) {
       Reorder(root);
     } else {
       ReorderForPredict(root, manager);
@@ -3113,7 +3111,7 @@ static void HandlGlobalNormScale(const FuncGraphPtr &root, const FuncGraphManage
 }
 
 bool StepParallel(const FuncGraphPtr &root, const opt::OptimizerPtr &optimizer) {
-#ifdef WITH_BACKEND
+#if defined(__linux__) && defined(WITH_BACKEND)
   if (ps::PSContext::instance()->is_server() || ps::PSContext::instance()->is_scheduler()) {
     return false;
   }
@@ -3131,7 +3129,7 @@ bool StepParallel(const FuncGraphPtr &root, const opt::OptimizerPtr &optimizer) 
   // assume no change to graph
   bool changes = false;
   // control whether use model_parallel mode
-  if (!IsAutoParallelCareGraph(root) || (root->has_flag(SEMI_AUTO_PARALLEL_RUN_ONCE_ONLY))) {
+  if (!IsAutoParallelCareGraph(root) || (root->has_flag(SEMI_AUTO_PARALLEL_RUN_ONCE_ONLY)) || HasNestedMetaFg(root)) {
     if (!root->has_flag(CHECK_SET_STRATEGY_VALID_ONCE_ONLY)) {
       MS_LOG(INFO) << "Strategies would be ignored in " << parallel_mode
                    << ", shard() only valid in [semi_]auto_parallel.";

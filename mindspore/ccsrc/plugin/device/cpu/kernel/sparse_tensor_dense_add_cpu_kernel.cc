@@ -32,46 +32,60 @@ using complex64 = std::complex<float>;
 using complex128 = std::complex<double>;
 }  // namespace
 
-void SparseTensorDenseAddCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
-  MS_EXCEPTION_IF_NULL(kernel_node);
-  kernel_name_ = common::AnfAlgo::GetCNodeName(kernel_node);
-  auto indices_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, INDICES);
-  if (indices_shape.size() != kIndicesShapeSize) {
-    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', it requires 'x1_indices' must be a " << kIndicesShapeSize
-                      << "-D Tensor, but got " << indices_shape.size() << "-D";
-  }
-  auto values_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, VALUES);
-  if (values_shape.size() != 1 || values_shape[0] != indices_shape[0]) {
-    MS_LOG(EXCEPTION) << "For '" << kernel_name_
-                      << "', it requires 'x1_values' must be a 1-D Tensor and the first dimension length "
-                      << "must be equal to the first dimension length of 'indices', but got 'x1_values' shape: "
-                      << Vector2Str(values_shape) << " and 'x1_indices' shape: " << Vector2Str(indices_shape);
-  }
-  auto shape_shape_ = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, SPARSE_SHAPE);
-  x2_shape_ = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, DENSE);
-  size_t x1_rank = shape_shape_[0];
-  size_t x2_rank = x2_shape_.size();
-  if (x1_rank != x2_rank) {
-    MS_LOG(EXCEPTION) << "For '" << kernel_name_
-                      << "', x1 and x2 must have same ranks, but got 'x1' shape: " << Vector2Str(shape_shape_)
-                      << "and 'x2' shape: " << Vector2Str(x2_shape_);
-  }
-  values_size_ = values_shape[0];
-  output_shape_ = common::AnfAlgo::GetOutputInferShape(kernel_node, 0);
-  auto kernel_attr = GetKernelAttrFromNode(kernel_node);
+bool SparseTensorDenseAddCpuKernelMod::Init(const BaseOperatorPtr &base_operator,
+                                            const std::vector<KernelTensorPtr> &inputs,
+                                            const std::vector<KernelTensorPtr> &outputs) {
+  MS_EXCEPTION_IF_NULL(base_operator);
+  kernel_name_ = base_operator->name();
+  CHECK_KERNEL_INPUTS_NUM(inputs.size(), kSparseTensorDenseAddInputsNum, kernel_name_);
+  CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kSparseTensorDenseAddOutputsNum, kernel_name_);
+  auto kernel_attr = GetKernelAttrFromTensors(inputs, outputs);
   auto [is_match, index] = MatchKernelAttr(kernel_attr, GetOpSupport());
   if (!is_match) {
     MS_LOG(EXCEPTION) << "For '" << kernel_name_
                       << "SparseTensorDenseAdd does not support this kernel data type: " << kernel_attr;
   }
   kernel_func_ = func_list_[index].second;
+  return true;
+}
+
+int SparseTensorDenseAddCpuKernelMod::Resize(const BaseOperatorPtr &base_operator,
+                                             const std::vector<KernelTensorPtr> &inputs,
+                                             const std::vector<KernelTensorPtr> &outputs,
+                                             const std::map<uint32_t, tensor::TensorPtr> &) {
+  if (auto ret = KernelMod::Resize(base_operator, inputs, outputs); ret != KRET_OK) {
+    return ret;
+  }
+  auto indices_shape = inputs.at(kIndex0)->GetShapeVector();
+  auto values_shape = inputs.at(kIndex1)->GetShapeVector();
+  auto shape_shape = inputs.at(kIndex2)->GetShapeVector();
+  auto x2_shape = inputs.at(kIndex3)->GetShapeVector();
+  values_size_ = static_cast<size_t>(values_shape[0]);
+  output_shape_ = outputs.at(kIndex0)->GetShapeVector();
+  x2_shape_ = x2_shape;
+  size_t x1_rank = static_cast<size_t>(shape_shape[0]);
+  size_t x2_rank = x2_shape_.size();
+  if (indices_shape.size() != kIndicesShapeSize) {
+    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', it requires 'x1_indices' must be a " << kIndicesShapeSize
+                      << "-D Tensor, but got " << indices_shape.size() << "-D";
+  }
+  if (values_shape.size() != 1 || values_shape[0] != indices_shape[0]) {
+    MS_LOG(EXCEPTION) << "For '" << kernel_name_
+                      << "', it requires 'x1_values' must be a 1-D Tensor and the first dimension length "
+                      << "must be equal to the first dimension length of 'indices', but got 'x1_values' shape: "
+                      << Vector2Str(values_shape) << " and 'x1_indices' shape: " << Vector2Str(indices_shape);
+  }
+  if (x1_rank != x2_rank) {
+    MS_LOG(EXCEPTION) << "For '" << kernel_name_
+                      << "', x1 and x2 must have same ranks, but got 'x1' shape: " << Vector2Str(shape_shape)
+                      << "and 'x2' shape: " << Vector2Str(x2_shape_);
+  }
+  return KRET_OK;
 }
 
 template <typename I, typename T>
 bool SparseTensorDenseAddCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr> &inputs,
                                                     const std::vector<kernel::AddressPtr> &outputs) {
-  CHECK_KERNEL_INPUTS_NUM(inputs.size(), kSparseTensorDenseAddInputsNum, kernel_name_);
-  CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kSparseTensorDenseAddOutputsNum, kernel_name_);
   if (outputs[0]->size == 0) {
     MS_LOG(WARNING) << "For '" << kernel_name_ << "', output memory size must be greater than 0, but got 0.";
     return true;
@@ -80,11 +94,11 @@ bool SparseTensorDenseAddCpuKernelMod::LaunchKernel(const std::vector<kernel::Ad
   if (ret != EOK) {
     MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', memset output failed. Error no: " << ret;
   }
-  const auto *indices_addr = reinterpret_cast<I *>(inputs[0]->addr);
-  const auto *values_addr = reinterpret_cast<T *>(inputs[1]->addr);
-  const auto *shape_addr = reinterpret_cast<I *>(inputs[2]->addr);
-  const auto *x2_addr = reinterpret_cast<T *>(inputs[3]->addr);
-  auto *output_addr = reinterpret_cast<T *>(outputs[0]->addr);
+  const auto *indices_addr = static_cast<I *>(inputs[0]->addr);
+  const auto *values_addr = static_cast<T *>(inputs[1]->addr);
+  const auto *shape_addr = static_cast<I *>(inputs[2]->addr);
+  const auto *x2_addr = static_cast<T *>(inputs[3]->addr);
+  auto *output_addr = static_cast<T *>(outputs[0]->addr);
   const size_t indices_length = inputs[0]->size / sizeof(I);
   const size_t values_length = inputs[1]->size / sizeof(T);
   const size_t x2_length = inputs[3]->size / sizeof(T);
@@ -97,8 +111,8 @@ bool SparseTensorDenseAddCpuKernelMod::LaunchKernel(const std::vector<kernel::Ad
     output_addr[i] = x2_addr[i];
   }
   for (size_t i = 0; i < rank; i++) {
-    size_t x1_shape_i = shape_addr[i];
-    size_t x2_shape_i = x2_shape_[i];
+    size_t x1_shape_i = static_cast<size_t>(shape_addr[i]);
+    size_t x2_shape_i = static_cast<size_t>(x2_shape_[i]);
     if (x1_shape_i != x2_shape_i) {
       MS_EXCEPTION(RuntimeError) << "For '" << kernel_name_ << "', Dimension [" << i << "] does not equal"
                                  << "(no broadcasting is supported): x1_shape side " << x1_shape_i
@@ -114,15 +128,16 @@ bool SparseTensorDenseAddCpuKernelMod::LaunchKernel(const std::vector<kernel::Ad
       if (i * rank + j >= indices_length) {
         MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the index of 'x1_indices' out of bounds.";
       }
-      int index = indices_addr[i * rank + j];
-      if (index >= SizeToInt(output_shape_[j]) || index < 0) {
+      int index = static_cast<int>(indices_addr[i * rank + j]);
+      int output_shape_j = static_cast<int>(output_shape_[j]);
+      if (index >= output_shape_j || index < 0) {
         MS_EXCEPTION(ValueError) << "For '" << kernel_name_ << "', the " << i << "th x1_value in " << j
                                  << "th dimension index: " << index << " of 'output' out of bounds: [0, "
-                                 << output_shape_[j] << ")";
+                                 << output_shape_j << ")";
       }
       size_t count = 1;
       for (size_t k = j + 1; k < rank; k++) {
-        count *= output_shape_[k];
+        count *= static_cast<size_t>(output_shape_[k]);
       }
       out_index += IntToSize(index) * count;
     }

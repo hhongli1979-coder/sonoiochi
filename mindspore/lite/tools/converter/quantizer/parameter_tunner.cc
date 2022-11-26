@@ -13,7 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#define USE_DEPRECATED_API
 
 #include "tools/converter/quantizer/parameter_tunner.h"
 #include <set>
@@ -68,22 +67,6 @@ static Status ExtendBatchSize(const std::shared_ptr<mindspore::Model> &model, st
   return model->Resize(*inputs, dims);
 }
 
-int ParameterOptimizer::CloneFuncGraph(const FuncGraphPtr &func_graph, const std::shared_ptr<ConverterPara> &param,
-                                       FuncGraphPtr *func_graph_bak) {
-  CHECK_NULL_RETURN(func_graph_bak);
-  CHECK_NULL_RETURN(param);
-  std::map<FuncGraphPtr, FuncGraphPtr> cloned_func_graph;
-  *func_graph_bak = lite::CloneFuncGraph(func_graph, param, &cloned_func_graph);
-  CHECK_NULL_RETURN(*func_graph_bak);
-  static auto root_func_manager = Manage(*func_graph_bak);
-  std::set<FuncGraphPtr> all_func_graphs = {};
-  lite::GetAllFuncGraph(*func_graph_bak, &all_func_graphs);
-  for (const auto &graph : all_func_graphs) {
-    graph->set_manager(root_func_manager);
-  }
-  return RET_OK;
-}
-
 int ParameterOptimizer::CopyDataAndRun(const std::shared_ptr<mindspore::Model> &origin_model,
                                        const std::shared_ptr<mindspore::Model> &quant_model) {
   auto weight_quant_inputs = quant_model->GetInputs();
@@ -117,7 +100,6 @@ int ParameterOptimizer::WeightQuantModelInference(const FuncGraphPtr &func_graph
   CHECK_NULL_RETURN(best_compress_ratio);
   CHECK_NULL_RETURN(found_valid_scale);
   CHECK_NULL_RETURN(s_param);
-  auto origin_out_tensor = origin_model->GetOutputs();
   const float threshold = 0.995f;
   *best_compress_ratio = 0.0f;
   *found_valid_scale = false;
@@ -130,9 +112,9 @@ int ParameterOptimizer::WeightQuantModelInference(const FuncGraphPtr &func_graph
       return ret;
     }
 
-    auto quantizer = std::make_unique<quant::WeightQuantizer>(param);
+    auto quantizer = std::make_unique<quant::WeightQuantizer>(param, 1.0f / scale);
     CHECK_NULL_RETURN(quantizer);
-    auto status = quantizer->DoQuantize(func_graph_bak, 1.0f / scale);
+    auto status = quantizer->DoQuantize(func_graph_bak);
     if (status != RET_OK) {
       MS_LOG(WARNING) << "DoQuantization failed " << status;
       continue;

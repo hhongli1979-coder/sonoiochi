@@ -51,6 +51,10 @@ int DepthToSpaceCPUKernel::ReSize() {
     MS_LOG(ERROR) << "Input shape size should be " << DIMENSION_4D;
     return RET_PARAM_INVALID;
   }
+  if (out_tensors_[0]->shape().size() != DIMENSION_4D) {
+    MS_LOG(ERROR) << "OutPut shape size should be " << DIMENSION_4D;
+    return RET_PARAM_INVALID;
+  }
   if (out_tensors_[kOutputIndex]->shape().size() != DIMENSION_4D) {
     MS_LOG(ERROR) << "Output shape size should be " << DIMENSION_4D;
     return RET_ERROR;
@@ -76,7 +80,16 @@ int DepthToSpaceCPUKernel::Run() {
   auto in_shape = input->shape();
   MS_CHECK_TRUE_MSG(in_shape.size() == DIMENSION_4D, RET_ERROR, "input shape should be 4!");
   if (input->format() == mindspore::NHWC) {
-    DepthToSpaceForNHWC(input_data, output_data, in_shape.data(), param_);
+    if (param_->mode_ == 0) {
+      // RCD
+      DepthToSpaceForNHWC(input_data, output_data, in_shape.data(), param_);
+    } else if (param_->mode_ == 1) {
+      // CRD
+      DepthToSpaceCRDForNHWC(input_data, output_data, in_shape.data(), param_);
+    } else {
+      MS_LOG(ERROR) << "Depth_to_space only support mode 0(DCR) and mode 1(CRD)";
+      return RET_ERROR;
+    }
     return RET_OK;
   } else {
     MS_LOG(ERROR) << "Depth_to_space only support NHWC now!";

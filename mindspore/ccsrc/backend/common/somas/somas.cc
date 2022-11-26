@@ -69,6 +69,7 @@ constexpr auto kLifeStart = "life_start";
 constexpr auto kLifeEnd = "life_end";
 constexpr auto kOffset = "offset";
 constexpr auto kCachedResultThreshold = 2000;
+constexpr size_t kLogMergedBlockSize = 10;
 
 // set somas result
 void SetSomasResult(std::vector<std::pair<size_t, size_t>> &&output_somas_result,
@@ -90,12 +91,12 @@ void MergeBlocks(std::vector<Block> *block_list, std::stack<Block> *merged_block
     return (block1.start_offset_ < block2.start_offset_) ||
            ((block1.start_offset_ == block2.start_offset_) && (block1.end_offset_ < block2.end_offset_));
   });
-  merged_blocks->push(Block((*block_list)[0].start_offset_, (*block_list)[0].size_));
+  merged_blocks->emplace((*block_list)[0].start_offset_, (*block_list)[0].size_);
   for (size_t i = 1; i < block_list->size(); i++) {
     Block &top = merged_blocks->top();
     auto &block = (*block_list)[i];
     if (block.start_offset_ >= top.end_offset_) {
-      merged_blocks->push(Block(block.start_offset_, block.size_));
+      merged_blocks->emplace(block.start_offset_, block.size_);
     } else if (block.end_offset_ > top.end_offset_) {
       top.end_offset_ = block.end_offset_;
       top.size_ = top.end_offset_ - top.start_offset_;
@@ -103,10 +104,27 @@ void MergeBlocks(std::vector<Block> *block_list, std::stack<Block> *merged_block
   }
 }
 
+bool Somas::IsSupportSomas(const session::KernelGraph &graph) {
+  if (graph.is_dynamic_shape()) {
+    MS_LOG(WARNING) << "Somas can't allocate graph with dynamic shape now.";
+    return false;
+  }
+
+  auto &execution_order = graph.execution_order();
+  for (auto &kernel : execution_order) {
+    auto kernel_name = common::AnfAlgo::GetCNodeName(kernel);
+    if ((kernel_name == kRpcSendOpName) || (kernel_name == kRpcRecvOpName)) {
+      MS_LOG(WARNING) << "Somas can't allocate graph with rpc op now.";
+      return false;
+    }
+  }
+
+  return true;
+}
+
 bool Somas::Assign(const session::KernelGraph &graph) {
   MS_LOG(INFO) << "Start Somas Assign for graph " << graph.graph_id();
-  if (graph.is_dynamic_shape()) {
-    MS_LOG(WARNING) << "Somas can't allocate graph with dynamic_shape now.";
+  if (!IsSupportSomas(graph)) {
     return false;
   }
   auto ret = ConfigSomas(graph);
@@ -118,10 +136,7 @@ bool Somas::Assign(const session::KernelGraph &graph) {
                << "\nEnable debug log: " << save_debug_info_ << "\nDebug log path: " << debug_info_path_;
   MS_LOG(INFO) << "Start Initialize SOMAS Model";
 
-  ret = InitSomasModel(graph);
-  if (!ret) {
-    MS_LOG(EXCEPTION) << "Somas modeling Failed for graph " << graph.graph_id();
-  }
+  InitSomasModel(graph);
   MS_LOG(INFO) << "End Initialize SOMAS Model";
 
   if (tensors_list_.empty()) {
@@ -136,7 +151,7 @@ bool Somas::Assign(const session::KernelGraph &graph) {
       UpdateSomasResultToGraph(graph);
       DumpSomasModelInfo("somas_tensor_offset", graph.graph_id());
       MS_LOG(INFO) << "Somas Allocate end.";
-      return ret;
+      return true;
     }
   }
 
@@ -145,12 +160,8 @@ bool Somas::Assign(const session::KernelGraph &graph) {
   ComputeConflictMatrix();
   MS_LOG(INFO) << "End Computing Conflict Matrix";
 
-  ret = Solve(graph);
-  if (!ret) {
-    MS_LOG(EXCEPTION) << "Somas Assign Failed.";
-  }
+  Solve(graph);
 
-  GenGraphStatisticInfo();
   if (enable_cache_) {
     SaveSomasResult(graph);
   }
@@ -159,7 +170,7 @@ bool Somas::Assign(const session::KernelGraph &graph) {
   DumpSomasModelInfo("somas_tensor_offset", graph.graph_id());
 
   MS_LOG(INFO) << "Somas Allocate end.";
-  return ret;
+  return true;
 }
 
 bool Somas::Assign(const KernelGraphPtr &graph_ptr) {
@@ -178,6 +189,8 @@ bool Somas::Assign(const KernelGraphPtr &graph_ptr) {
 
 size_t Somas::GetCommunicationReservedSize() const { return 0; }
 
+void Somas::CommunicationTensorProcess(const std::vector<SomasTensorPtr> &tensors) const {}
+
 bool Somas::GetEnableCacheFlag(const session::KernelGraph &graph) const {
   return graph.execution_order().size() >= kCachedResultThreshold;
 }
@@ -193,17 +206,17 @@ std::pair<bool, std::string> Somas::GetDebugConfig() const {
   return std::make_pair(enable_save_graphs, save_graphs_path);
 }
 
-std::vector<vector<uint32_t>> Somas::GetStreamGroupInfo(const session::KernelGraph &graph) const {
+std::vector<vector<uint32_t>> Somas::GetStreamGroupInfo() const {
   std::vector<vector<uint32_t>> stream_group;
   return stream_group;
 }
 
-std::map<std::string, UnReuseType> Somas::GetUnReuseNodeType(const session::KernelGraph &graph) const {
+std::map<std::string, UnReuseType> Somas::GetUnReuseNodeType() const {
   std::map<std::string, UnReuseType> node_type;
   return node_type;
 }
 
-std::map<std::string, UnReuseType> Somas::GetUnReuseNodeName(const session::KernelGraph &graph) const {
+std::map<std::string, UnReuseType> Somas::GetUnReuseNodeName() const {
   std::map<std::string, UnReuseType> name_type;
   return name_type;
 }
@@ -221,12 +234,12 @@ bool Somas::ConfigSomas(const session::KernelGraph &graph) {
   auto debug_config = GetDebugConfig();
   save_debug_info_ = debug_config.first;
   debug_info_path_ = debug_config.second;
-  streams_groups_ = GetStreamGroupInfo(graph);
+  streams_groups_ = GetStreamGroupInfo();
   un_reuse_node_type_.clear();
-  auto device_un_reuse_type = GetUnReuseNodeType(graph);
+  auto device_un_reuse_type = GetUnReuseNodeType();
   un_reuse_node_type_.insert(device_un_reuse_type.begin(), device_un_reuse_type.end());
   un_reuse_node_name_.clear();
-  auto device_un_reuse_name = GetUnReuseNodeName(graph);
+  auto device_un_reuse_name = GetUnReuseNodeName();
   un_reuse_node_name_.insert(device_un_reuse_name.begin(), device_un_reuse_name.end());
   return true;
 }
@@ -237,7 +250,7 @@ bool Somas::LoadSomasCache(const session::KernelGraph &graph) {
   if (ret) {
     std::string filename = Common::GetCompilerCachePath() + "/somas_meta/somas_graph_" +
                            std::to_string(graph.graph_id()) + "_" + hash_id_ + ".json";
-    ret = LoadSomasResult(graph, filename);
+    ret = LoadSomasResult(filename);
     if (ret) {
       MS_LOG(INFO) << "Load Somas Cache file " << filename << " Successfully.";
     }
@@ -257,7 +270,7 @@ bool Somas::CalcSomasModelHash(const session::KernelGraph &graph) {
   return Common::SaveStringToFile(filename, model_str);
 }
 
-bool Somas::SaveSomasResult(const session::KernelGraph &graph) {
+void Somas::SaveSomasResult(const session::KernelGraph &graph) {
   nlohmann::json somas_json;
   somas_json[kGraphId] = graph.graph_id();
   somas_json[kHashId] = hash_id_;
@@ -286,29 +299,38 @@ bool Somas::SaveSomasResult(const session::KernelGraph &graph) {
   std::string filename = Common::GetCompilerCachePath() + "/somas_meta/somas_graph_" +
                          std::to_string(graph.graph_id()) + "_" + hash_id_ + ".json";
   (void)Common::SaveStringToFile(filename, somas_json.dump());
-  return true;
 }
 
-bool Somas::UpdateSomasResultToGraph(const session::KernelGraph &graph) {
+void Somas::UpdateSomasResultToGraph(const session::KernelGraph &graph) {
   auto &execution_nodes = graph.execution_order();
   std::vector<Block> block_list;
+  for (const auto &tensor : tensors_list_) {
+    MS_EXCEPTION_IF_NULL(tensor);
+    if (tensor->GetAlignedSize() > 0) {
+      block_list.emplace_back(tensor->GetOffset(), tensor->GetAlignedSize());
+    }
+  }
+
+  // Contiguous gaps postprocessing
+  for (auto list : contiguous_tensors_list_) {
+    size_t offset = tensors_list_[list[0]]->offset_;
+    size_t all_size = 0;
+    for (auto i : list) {
+      offset = std::min(offset, tensors_list_[i]->offset_);
+      all_size += tensors_list_[i]->aligned_size_;
+    }
+    if (all_size > 0) {
+      block_list.emplace_back(offset, all_size);
+    }
+    // for allocator
+    tensors_list_[list[0]]->offset_ += communication_gap_size_;
+  }
+
   for (auto &node : execution_nodes) {
     auto kernel_mod = AnfAlgo::GetKernelMod(node);
     MS_EXCEPTION_IF_NULL(kernel_mod);
     auto output_somas_result = GetNodeOutputSomasResult(node);
     auto workspace_somas_result = GetNodeWorkSpaceSomasResult(node);
-
-    for (const auto &somas_offset_aligned_size : output_somas_result) {
-      if (somas_offset_aligned_size.second > 0) {
-        block_list.emplace_back(somas_offset_aligned_size.first, somas_offset_aligned_size.second);
-      }
-    }
-    for (const auto &somas_offset_aligned_size : workspace_somas_result) {
-      if (somas_offset_aligned_size.second > 0) {
-        block_list.emplace_back(somas_offset_aligned_size.first, somas_offset_aligned_size.second);
-      }
-    }
-
     SetSomasResult(std::move(output_somas_result), std::move(workspace_somas_result), node.get());
   }
 
@@ -316,16 +338,29 @@ bool Somas::UpdateSomasResultToGraph(const session::KernelGraph &graph) {
   MergeBlocks(&block_list, &merged_blocks);
   session::SomasInfo *somas_info = graph.MutableSomasInfo();
   somas_info->whole_block_size_ = reused_memory_size_;
+  std::vector<std::pair<size_t, size_t>> log_merged_blocks;
+  size_t all_block_size = 0;
   while (!merged_blocks.empty()) {
     auto block = merged_blocks.top();
     merged_blocks.pop();
     somas_info->merged_blocks_map_[block.start_offset_] = block.size_;
     dump_merged_blocks_.emplace_back(block.start_offset_, block.size_);
+    log_merged_blocks.emplace_back(block.start_offset_, block.size_);
+    all_block_size = std::max(block.start_offset_ + block.size_, all_block_size);
   }
-  return true;
+  std::sort(log_merged_blocks.begin(), log_merged_blocks.end(),
+            [](const std::pair<size_t, size_t> &A, const std::pair<size_t, size_t> &B) { return A.second > B.second; });
+  MS_LOG(INFO) << "Merged Block size: " << log_merged_blocks.size();
+  for (size_t i = 0; i < std::min(kLogMergedBlockSize, log_merged_blocks.size()); i++) {
+    MS_LOG(INFO) << "Merged Block: " << i << ", offset: " << log_merged_blocks[i].first
+                 << ", size: " << log_merged_blocks[i].second;
+  }
+  MS_EXCEPTION_IF_CHECK_FAIL(all_block_size == reused_memory_size_,
+                             "All block size and Reused memory size not equal: " + std::to_string(all_block_size) +
+                               ", " + std::to_string(reused_memory_size_));
 }
 
-bool Somas::LoadSomasResult(const session::KernelGraph &graph, const string &filename) {
+bool Somas::LoadSomasResult(const string &filename) {
   std::ifstream somas_json_fs(filename);
   if (!somas_json_fs.is_open()) {
     MS_LOG(INFO) << "Open json file: " << filename << " error, Somas Cache Missed.";
@@ -348,7 +383,7 @@ bool Somas::LoadSomasResult(const session::KernelGraph &graph, const string &fil
     retry_tmp.close();
   }
 
-  auto ret = VerifySomasResult(graph, somas_json);
+  auto ret = VerifySomasResult(somas_json);
   if (!ret) {
     MS_LOG(WARNING) << "Verify Somas Result Failed.";
     return false;
@@ -358,7 +393,7 @@ bool Somas::LoadSomasResult(const session::KernelGraph &graph, const string &fil
   return ret;
 }
 
-bool Somas::VerifySomasResult(const session::KernelGraph &graph, const nlohmann::json &somas_json) const {
+bool Somas::VerifySomasResult(const nlohmann::json &somas_json) const {
   const auto &hash_id = somas_json[kHashId];
   const auto &node_size = somas_json[kNodeSize];
   const auto &tensor_size = somas_json[kTensorSize];
@@ -465,7 +500,7 @@ bool Somas::UpdateTensorsOffset(const std::vector<nlohmann::json> &tensors_json)
   return ret;
 }
 
-bool Somas::InitSomasModel(const session::KernelGraph &graph) {
+void Somas::InitSomasModel(const session::KernelGraph &graph) {
   MS_EXCEPTION_IF_CHECK_FAIL(InitBasicInfoFromGraph(graph), "Init SOMAS basic info from graph failed.");
 #if defined(ENABLE_DUMP_IR) && !defined(ENABLE_SECURITY)
   SubModuleId module = SubModuleId::SM_OPTIMIZER;
@@ -487,7 +522,7 @@ bool Somas::InitSomasModel(const session::KernelGraph &graph) {
   UpdateContiguousTensorList();
   if (tensors_list_.empty()) {
     MS_LOG(INFO) << "No Tensor from graph " << graph.graph_id();
-    return true;
+    return;
   }
 
   MS_LOG(INFO) << "Created " << streams_map_.size() << " streams (" << streams_groups_.size() << " groups), "
@@ -507,7 +542,6 @@ bool Somas::InitSomasModel(const session::KernelGraph &graph) {
       "/" + device_name_ + "_somas_offline_log_" + std::to_string(graph.graph_id()) + ".ir", debug_info_path_);
     DumpOfflineIR(offline_file_path);
   }
-  return true;
 }
 
 void Somas::AddControlTensor(const SomasNodePtr &from, const SomasNodePtr &to) {
@@ -525,7 +559,7 @@ void Somas::AddControlTensor(const SomasNodePtr &from, const SomasNodePtr &to) {
   control_tensors_list_.push_back(tensor);
 }
 
-void Somas::AddControlTensorFromExecOrder(const session::KernelGraph &graph) {
+void Somas::AddControlTensorFromExecOrder() {
   // Loop to add control edges within each stream (node order within stream)
   for (const auto &stream_kv : streams_map_) {
     auto stream = stream_kv.second;
@@ -583,9 +617,9 @@ void Somas::AddControlTensorFromExecOrder(const session::KernelGraph &graph) {
   }
 }
 
-void Somas::InitControlTensors(const session::KernelGraph &graph) {
+void Somas::InitControlTensors() {
   if (depend_exec_order_) {
-    AddControlTensorFromExecOrder(graph);
+    AddControlTensorFromExecOrder();
   }
 }
 
@@ -594,7 +628,7 @@ bool Somas::CommonSpecNodeProcess(const session::KernelGraph &graph) {
   SummaryInputProcess(graph);
 #endif
   RefNodeProcess(graph);
-  CommunicationNodeProcess(graph);
+  CommunicationNodeProcess();
   return true;
 }
 
@@ -657,9 +691,9 @@ void Somas::InitSomasOutputAndWorkspaceTensors(const session::KernelGraph &graph
       if (aligned_size == 0) {
         // Device Address still need to be allocated when output_size is 0
         aligned_size = GetAlignSize(kZeroAlignSize);
+        MS_LOG(INFO) << "Node output size is zero: " << kernel->fullname_with_scope() << " output size " << size
+                     << " align size " << aligned_size;
       }
-      MS_LOG(INFO) << "Node " << kernel->fullname_with_scope() << " output size " << size << " align size "
-                   << aligned_size;
       auto tensor =
         std::make_shared<SomasTensor>(output_tensor_index, node->GetId(), stream_id, size, aligned_size, kLifeLongNone);
       MS_EXCEPTION_IF_NULL(tensor);
@@ -741,12 +775,12 @@ void Somas::InitCommonNodeInputs(const CNodePtr &kernel) {
       if ((op_name == kDynamicRNNOpName || op_name == kDynamicGRUV2OpName) && input_origin_type == kMetaTypeNone) {
         continue;
       }
-      auto index = AnfAlgo::GetInputIndexInKernel(kernel, i);
+      auto index = AnfAlgo::GetInputKernelIdxByGraphIdx(kernel, i);
       size_t input_size = 0;
       if (index >= input_size_list.size()) {
-        MS_LOG(WARNING) << "Node: " << kernel->fullname_with_scope() << " input idx: " << index
-                        << " greater than the size of input_size_list: " << input_size_list.size()
-                        << ", so use 0 as parameter size.";
+        MS_LOG(INFO) << "Node: " << kernel->fullname_with_scope() << " input idx: " << index
+                     << " greater than the size of input_size_list: " << input_size_list.size()
+                     << ", so use 0 as parameter size.";
       } else {
         input_size = input_size_list.at(index);
       }
@@ -858,9 +892,9 @@ SomasParameterPtr Somas::CreateSomasParameter(const AnfNodePtr &node, size_t ind
     }
     addr = device_addr->GetPtr();
     if (device_addr->GetSize() != param_size) {
-      MS_LOG(WARNING) << "Dev Size and Param Size is not equal, Node: " << node->fullname_with_scope()
-                      << " Dev Size: " << device_addr->GetSize() << " param_size: " << param_size
-                      << " Kernel: " << kernel_name;
+      MS_LOG(INFO) << "Dev Size and Param Size is not equal, Node: " << node->fullname_with_scope()
+                   << " Dev Size: " << device_addr->GetSize() << " param_size: " << param_size
+                   << " Kernel: " << kernel_name;
     }
   }
 
@@ -894,7 +928,7 @@ bool Somas::InitBasicInfoFromGraph(const session::KernelGraph &graph) {
   InitSomasStreamAndNode(graph);
   InitSomasOutputAndWorkspaceTensors(graph);
   InitSomasInputTensors(graph);
-  InitControlTensors(graph);
+  InitControlTensors();
   GraphOutputProcess(graph);
   return true;
 }
@@ -946,7 +980,8 @@ void Somas::SummaryInputProcess(const session::KernelGraph &graph) {
 void Somas::GraphOutputProcess(const session::KernelGraph &graph) {
   size_t count = 0;
   auto outputs = common::AnfAlgo::GetAllOutputWithIndex(graph.output());
-  for (auto output_with_index : outputs) {
+  for (auto &output : outputs) {
+    auto output_with_index = common::AnfAlgo::FetchRealNodeSkipMonadControl(output);
     auto output_kernel = output_with_index.first;
     MS_EXCEPTION_IF_NULL(output_kernel);
     while (AnfUtils::IsRealCNodeKernel(output_kernel) && nodes_map_.find(output_kernel.get()) == nodes_map_.end()) {
@@ -1011,42 +1046,43 @@ void Somas::RefNodeProcess(const session::KernelGraph &graph) {
         output_tensor->type_ = kUnion;
         total_output_size += size;
 
-        if (AnfUtils::IsRealCNodeKernel(origin_pair.first)) {
-          if (nodes_map_.find(origin_pair.first.get()) == nodes_map_.end()) {
-            auto cnode = origin_pair.first->cast<CNodePtr>();
-            if (!common::AnfAlgo::IsNopNode(cnode)) {
-              MS_LOG(EXCEPTION) << "Node[" << origin_pair.first->fullname_with_scope() << "] find input node["
-                                << cnode->fullname_with_scope()
-                                << "] doesn't exist in nodes_map and is not a nop node!!!!";
-            }
-            origin_pair = common::AnfAlgo::VisitKernelWithReturnType(cnode->input(kNopNodeRealInputIndex), 0, false);
-          }
-          if (!origin_pair.first->isa<CNode>()) {
-            MS_LOG(EXCEPTION) << "The origin_pair.first is not a cnode. Info origin_pair.first: "
-                              << origin_pair.first->DebugString();
-          }
-          auto ori_node = origin_pair.first->cast<CNodePtr>();
-          auto ori_index = origin_pair.second;
-          if (nodes_map_.find(ori_node.get()) == nodes_map_.end()) {
-            MS_LOG(EXCEPTION)
-              << "The ori_node is not included in nodes_map_ constructed from exec_order of graph. Info ori_node: "
-              << ori_node->DebugString();
-          }
-          auto &repeat_node = nodes_map_[ori_node.get()].at(0);
-          MS_EXCEPTION_IF_NULL(repeat_node);
-          auto input_tensor = repeat_node->output_tensors_[ori_index];
-          MS_EXCEPTION_IF_NULL(input_tensor);
-          input_tensor->type_ = kUnion;
-          total_input_size += input_tensor->aligned_size_;
-          std::vector<size_t> refnode_input_output;
-          refnode_input_output.push_back(input_tensor->GetId());
-          refnode_input_output.push_back(output_tensor->GetId());
-          union_tensors_list_.push_back(refnode_input_output);
-          MS_LOG(INFO) << "RefNode: input " << input_tensor->GetId() << " output " << output_tensor->GetId();
-        } else {
+        if (!AnfUtils::IsRealCNodeKernel(origin_pair.first)) {
           output_tensor->type_ = kGraphInput;
           output_tensor->aligned_size_ = 0;
+          continue;
         }
+
+        if (nodes_map_.find(origin_pair.first.get()) == nodes_map_.end()) {
+          auto cnode = origin_pair.first->cast<CNodePtr>();
+          if (!common::AnfAlgo::IsNopNode(cnode)) {
+            MS_LOG(EXCEPTION) << "Node[" << origin_pair.first->fullname_with_scope() << "] find input node["
+                              << cnode->fullname_with_scope()
+                              << "] doesn't exist in nodes_map and is not a nop node!!!!";
+          }
+          origin_pair = common::AnfAlgo::VisitKernelWithReturnType(cnode->input(kNopNodeRealInputIndex), 0, false);
+        }
+        if (!origin_pair.first->isa<CNode>()) {
+          MS_LOG(EXCEPTION) << "The origin_pair.first is not a cnode. Info origin_pair.first: "
+                            << origin_pair.first->DebugString();
+        }
+        auto ori_node = origin_pair.first->cast<CNodePtr>();
+        auto ori_index = origin_pair.second;
+        if (nodes_map_.find(ori_node.get()) == nodes_map_.end()) {
+          MS_LOG(EXCEPTION)
+            << "The ori_node is not included in nodes_map_ constructed from exec_order of graph. Info ori_node: "
+            << ori_node->DebugString();
+        }
+        auto &repeat_node = nodes_map_[ori_node.get()].at(0);
+        MS_EXCEPTION_IF_NULL(repeat_node);
+        auto input_tensor = repeat_node->output_tensors_[ori_index];
+        MS_EXCEPTION_IF_NULL(input_tensor);
+        input_tensor->type_ = kUnion;
+        total_input_size += input_tensor->aligned_size_;
+        std::vector<size_t> refnode_input_output;
+        refnode_input_output.push_back(input_tensor->GetId());
+        refnode_input_output.push_back(output_tensor->GetId());
+        union_tensors_list_.push_back(refnode_input_output);
+        MS_LOG(INFO) << "RefNode: input " << input_tensor->GetId() << " output " << output_tensor->GetId();
       }
     }
   }
@@ -1117,7 +1153,7 @@ void Somas::UnReuseNodeProcess(const session::KernelGraph &graph) {
   }
 }
 
-void Somas::CommunicationNodeProcess(const session::KernelGraph &graph) {
+void Somas::CommunicationNodeProcess() {
   for (const auto &node : nodes_list_) {
     MS_EXCEPTION_IF_NULL(node);
     if (node->GetType() != kCommunicationNode) {
@@ -1126,14 +1162,7 @@ void Somas::CommunicationNodeProcess(const session::KernelGraph &graph) {
 
     // Contiguous input
     if ((!node->input_tensors_.empty()) && (!node->input_tensors_[0]->contiguous_)) {
-      // add gap for first and last input
-      if (node->input_tensors_[0]->aligned_size_ != 0) {
-        node->input_tensors_[0]->aligned_size_ += communication_gap_size_;
-      }
-      if (node->input_tensors_[node->input_tensors_.size() - 1]->aligned_size_ != 0) {
-        node->input_tensors_[node->input_tensors_.size() - 1]->aligned_size_ += communication_gap_size_;
-      }
-
+      CommunicationTensorProcess(node->input_tensors_);
       std::vector<size_t> inputs;
       for (const auto &input_tensor : node->input_tensors_) {
         MS_EXCEPTION_IF_NULL(input_tensor);
@@ -1150,13 +1179,7 @@ void Somas::CommunicationNodeProcess(const session::KernelGraph &graph) {
 
     // Contiguous output
     if ((!node->output_tensors_.empty()) && (!node->output_tensors_[0]->contiguous_)) {
-      // add gap for first and last output
-      if (node->output_tensors_[0]->aligned_size_ != 0) {
-        node->output_tensors_[0]->aligned_size_ += communication_gap_size_;
-      }
-      if (node->output_tensors_[node->output_tensors_.size() - 1]->aligned_size_ != 0) {
-        node->output_tensors_[node->output_tensors_.size() - 1]->aligned_size_ += communication_gap_size_;
-      }
+      CommunicationTensorProcess(node->output_tensors_);
 
       std::vector<size_t> outputs;
       for (const auto &output_tensor : node->output_tensors_) {
@@ -1189,6 +1212,8 @@ bool Somas::NodeSort(const SomasNodePtr &node1, const SomasNodePtr &node2) { ret
 
 void Somas::BuildConflictInfo(const std::shared_ptr<SomasTensor> &tensor, TensorConflictInfo *tensor_conflict_info,
                               std::vector<size_t> *destination_node_list) {
+  MS_EXCEPTION_IF_NULL(tensor);
+  MS_EXCEPTION_IF_NULL(tensor_conflict_info);
   const auto &consumer_list = tensor->consumer_list_;
   tensor_conflict_info->destination_num = consumer_list.size();
 
@@ -1218,7 +1243,7 @@ void Somas::ComputeBasicMatrix() {
 
   size_t count = nodes_list_.back()->GetId() + 1;
   for (size_t i = 0; i < count; i++) {
-    nodes_dependency.emplace_back(count);
+    (void)nodes_dependency.emplace_back(count);
   }
 
   MS_LOG(INFO) << "Start Path Computing";
@@ -1234,7 +1259,7 @@ void Somas::ComputeBasicMatrix() {
   MS_LOG(INFO) << "Start Tensor Relation Computing";
   count = tensors_list_.back()->GetId() + 1;
   for (size_t i = 0; i < count; i++) {
-    reuse_matrix_.emplace_back(count);
+    (void)reuse_matrix_.emplace_back(count);
   }
 
   std::vector<TensorConflictInfo> tensor_conflict_info_list;
@@ -1260,6 +1285,9 @@ void Somas::ComputeBasicMatrix() {
                  << kParallelComputeSizeThreshold;
     MS_LOG(INFO) << "Enter Multi-Thread Mode...";
     size_t process_num = common::ThreadPool::GetInstance().GetSyncRunThreadNum();
+    if (process_num == IntToSize(0)) {
+      MS_LOG(EXCEPTION) << "Threads Num is Zero !!!!!";
+    }
     MS_LOG(INFO) << "Threads Num is " << process_num;
 
     int64_t start_index = 0;
@@ -1278,11 +1306,11 @@ void Somas::ComputeBasicMatrix() {
                                           &reuse_matrix_);
         return common::SUCCESS;
       };
-      tasks.emplace_back(task);
+      (void)tasks.emplace_back(task);
       start_index += job_size;
     }
 
-    common::ThreadPool::GetInstance().SyncRun(tasks);
+    (void)common::ThreadPool::GetInstance().SyncRun(tasks);
   }
 
   auto end_conflict = std::chrono::system_clock::now();
@@ -1451,11 +1479,11 @@ void Somas::ComputeOneTensorConflicts(const std::shared_ptr<SomasTensor> &target
   }
 }
 
-bool Somas::Solve(const session::KernelGraph &graph) {
+void Somas::Solve(const session::KernelGraph &graph) {
   MS_LOG(INFO) << "Somas Assign start...";
   if (tensors_list_.empty()) {
     MS_LOG(INFO) << "No Tensor for Assigner";
-    return true;
+    return;
   }
 
   // Compute number of constraints for each tensor which will used in solver
@@ -1477,15 +1505,17 @@ bool Somas::Solve(const session::KernelGraph &graph) {
   MS_LOG(INFO) << "Start Solving";
   if (solver_tensor_desc_map_.empty()) {
     MS_LOG(INFO) << "solver_tensor_desc_list is empty.";
-    return true;
+    return;
   }
 
   somas_solver_ = std::make_shared<SomasSolverPre>();
   auto status =
     somas_solver_->Solving(graph, &solver_tensor_desc_map_, &reuse_matrix_, processed_contiguous_tensors_list_, false);
   MS_LOG(INFO) << "End Solving";
+
+  GenGraphStatisticInfo();
+
   if (status != SUCCESS) {
-    GenGraphStatisticInfo();
     MS_LOG(EXCEPTION) << "SOMAS Solving Failed.";
   }
 
@@ -1501,14 +1531,11 @@ bool Somas::Solve(const session::KernelGraph &graph) {
   reused_memory_size_ = static_cast<size_t>(somas_solver_->GetMaxOffset());
 
   MS_LOG(INFO) << "Somas Assign end.";
-  return true;
 }
 
-void Somas::GetContiguousListContainUnionTensor() {
-  // key: contiguous list index with first union tensor; value: contiguous list index with other union tensor
-  contiguous_list_with_ref_index_map_.clear();
-  std::map<size_t, size_t> ref_tensors_in_contiguous_map = GetRefTensorsInContiguousList();
+std::map<size_t, std::map<size_t, std::set<size_t>>> Somas::GetContiguousRefListErrorCheckMap() {
   std::map<size_t, std::map<size_t, std::set<size_t>>> contiguous_ref_list_error_check_map;
+  std::map<size_t, size_t> ref_tensors_in_contiguous_map = GetRefTensorsInContiguousList();
   for (const auto &ref_pair : ref_tensors_in_contiguous_map) {
     size_t ref_first = ref_pair.first;
     size_t ref_second = ref_pair.second;
@@ -1524,7 +1551,7 @@ void Somas::GetContiguousListContainUnionTensor() {
           std::find(contiguous_tensors_list_[index].begin(), contiguous_tensors_list_[index].end(), ref_first);
         if (iterator_first != contiguous_tensors_list_[index].end()) {
           index_first = index;
-          index_in_list_first = iterator_first - contiguous_tensors_list_[index].begin();
+          index_in_list_first = IntToSize(iterator_first - contiguous_tensors_list_[index].begin());
           found_first = true;
         }
       }
@@ -1533,7 +1560,7 @@ void Somas::GetContiguousListContainUnionTensor() {
           std::find(contiguous_tensors_list_[index].begin(), contiguous_tensors_list_[index].end(), ref_second);
         if (iterator_second != contiguous_tensors_list_[index].end()) {
           index_second = index;
-          index_in_list_second = iterator_second - contiguous_tensors_list_[index].begin();
+          index_in_list_second = IntToSize(iterator_second - contiguous_tensors_list_[index].begin());
           found_second = true;
         }
       }
@@ -1554,13 +1581,20 @@ void Somas::GetContiguousListContainUnionTensor() {
                         << index_in_list_first << " of contiguous list " << index_first << " and tensor " << ref_second
                         << " in position " << index_in_list_second << " of contiguous list " << index_second;
       }
-      contiguous_ref_list_error_check_map[index_first][index_second].insert(index_in_list_first);
+      (void)contiguous_ref_list_error_check_map[index_first][index_second].insert(index_in_list_first);
     } else {
       MS_LOG(WARNING) << "Contiguous list " << index_first << " associated (ref node) with two other contiguous lists: "
                       << contiguous_list_with_ref_index_map_[index_first] << " and " << index_second;
     }
   }
+  return contiguous_ref_list_error_check_map;
+}
 
+void Somas::GetContiguousListContainUnionTensor() {
+  // key: contiguous list index with first union tensor; value: contiguous list index with other union tensor
+  contiguous_list_with_ref_index_map_.clear();
+  std::map<size_t, std::map<size_t, std::set<size_t>>> contiguous_ref_list_error_check_map =
+    GetContiguousRefListErrorCheckMap();
   for (const auto &check_list_pair : contiguous_ref_list_error_check_map) {
     auto first_list = check_list_pair.first;
     auto index_set_map = check_list_pair.second;
@@ -1615,11 +1649,6 @@ void Somas::UpdateContiguousTensorsOffset(const std::map<size_t, size_t> &contig
         tensors_list_[contiguous_tensors_list_[index_first][x]]->aligned_size_;
     }
   }
-
-  // Contiguous gaps postprocessing
-  for (auto list : contiguous_tensors_list_) {
-    tensors_list_[list[0]]->offset_ += communication_gap_size_;
-  }
 }
 
 void Somas::UpdateUnionTensorsOffset() {
@@ -1632,8 +1661,45 @@ void Somas::UpdateUnionTensorsOffset() {
   }
 }
 
+// Disjoint-set
+size_t find_father(std::vector<size_t> *father, size_t x) {
+  if (x == (*father)[x]) {
+    return x;
+  }
+  (*father)[x] = find_father(father, (*father)[x]);
+  return (*father)[x];
+}
+
 void Somas::UpdateUnionTensorsConflict() {
   // Keep all constraints for first tensor in list
+  size_t cnt = tensors_list_.back()->GetId() + 1;
+  std::vector<size_t> father;
+  for (size_t i = 0; i < cnt; i++) {
+    father.push_back(i);
+  }
+  for (auto union_node_list : union_tensors_list_) {
+    size_t tid_0 = union_node_list[0];
+    for (size_t i = 1; i < union_node_list.size(); ++i) {
+      size_t tid_1 = union_node_list[i];
+      father[find_father(&father, tid_1)] = find_father(&father, tid_0);
+    }
+  }
+
+  std::map<size_t, size_t> kv;
+  std::vector<vector<size_t>> tmp_union;
+  for (const auto &union_node_list : union_tensors_list_) {
+    for (size_t tid : union_node_list) {
+      size_t fa = find_father(&father, tid);
+      if (kv.find(fa) == kv.end()) {
+        tmp_union.emplace_back();
+        kv.emplace(fa, tmp_union.size() - 1);
+      }
+      tmp_union[kv.at(fa)].push_back(tid);
+    }
+  }
+
+  union_tensors_list_ = tmp_union;
+
   for (auto union_node_list : union_tensors_list_) {
     size_t tid_0 = union_node_list[0];
     for (const SomasTensorPtr &tensor : tensors_list_) {
@@ -1645,6 +1711,14 @@ void Somas::UpdateUnionTensorsConflict() {
         }
       }
     }
+    // if union_tensors_list has a zero, when need set all union_tensors in this list is zero
+    bool zero_flag = std::any_of(union_node_list.begin(), union_node_list.end(),
+                                 [this](size_t i) { return tensors_list_[i]->aligned_size_ == 0; });
+    if (zero_flag) {
+      for (size_t i : union_node_list) {
+        tensors_list_[i]->aligned_size_ = 0;
+      }
+    }
     // Set rest to size 0, so that solver ignores them (if not contiguous)
     for (size_t i = 1; i < union_node_list.size(); ++i) {
       if (!tensors_list_[union_node_list[i]]->contiguous_) {
@@ -1652,9 +1726,18 @@ void Somas::UpdateUnionTensorsConflict() {
           MS_LOG(WARNING) << "The aligned_size of union tensor " << tensors_list_[union_node_list[i]]->GetId()
                           << " is bigger than the aligned_size of union tensor "
                           << tensors_list_[union_node_list[0]]->GetId();
+          tensors_list_[union_node_list[0]]->aligned_size_ = tensors_list_[union_node_list[i]]->aligned_size_;
         }
         tensors_list_[union_node_list[i]]->aligned_size_ = 0;
       }
+    }
+  }
+
+  // solver should ignore union contiguous tensors.
+  for (auto ref_list_pair : contiguous_list_with_ref_index_map_) {
+    size_t index_second = ref_list_pair.second;
+    for (size_t x : contiguous_tensors_list_[index_second]) {
+      tensors_list_[x]->aligned_size_ = 0;
     }
   }
 }
@@ -1796,24 +1879,10 @@ void Somas::DumpTensors(std::ostringstream &oss) const {
       << "\tlife_start:"
       << "\tlife_end:"
       << "\tsource node name:\n";
-
-  for (const auto &tensor : tensors_list_) {
-    MS_EXCEPTION_IF_NULL(tensor);
-    auto node = GetSomasNode(tensor->GetSourceNodeId());
-    MS_EXCEPTION_IF_NULL(node);
-    auto scope_name = node->scope_full_name_;
-    std::string split_name = GetSplitName(scope_name);
-    oss << "%" << tensor->GetId() << "T"
-        << "\t"
-        << "#" << tensor->GetAlignedSize() << "S"
-        << "\t"
-        << "#" << tensor->GetOriginalSize() << "S"
-        << "\t"
-        << "&" << tensor->GetOffset() << ""
-        << "\t" << tensor->GetTypeString() << "\t" << tensor->GetLifelongString() << "\t" << tensor->lifetime_.start_
-        << "\t" << tensor->lifetime_.end_ << "\t" << split_name << "\n";
-  }
-  for (const auto &tensor : control_tensors_list_) {
+  std::vector<SomasTensorPtr> dump_tensors_list;
+  dump_tensors_list.insert(dump_tensors_list.end(), tensors_list_.begin(), tensors_list_.end());
+  dump_tensors_list.insert(dump_tensors_list.end(), control_tensors_list_.begin(), control_tensors_list_.end());
+  for (const auto &tensor : dump_tensors_list) {
     MS_EXCEPTION_IF_NULL(tensor);
     auto node = GetSomasNode(tensor->GetSourceNodeId());
     MS_EXCEPTION_IF_NULL(node);
@@ -1872,7 +1941,7 @@ std::string Somas::Offline() const {
     } else {
       std::map<size_t, size_t> dest_node_streams;
       for (const auto &dest_node : tensor->destination_nodes_) {
-        auto node = GetSomasNode(tensor->GetSourceNodeId());
+        auto node = GetSomasNode(dest_node);
         MS_EXCEPTION_IF_NULL(node);
         (void)dest_node_streams.emplace(dest_node, node->GetStreamId());
       }
@@ -2040,5 +2109,12 @@ common::KernelWithIndex Somas::GetVisitKernelWithReturnType(const AnfNodePtr &or
   }
   return prenode;
 }
+
+SomasManager &SomasManager::Instance() {
+  static SomasManager instance{};
+  return instance;
+}
+
+void SomasManager::Clear() { base_map_.clear(); }
 }  // namespace somas
 }  // namespace mindspore

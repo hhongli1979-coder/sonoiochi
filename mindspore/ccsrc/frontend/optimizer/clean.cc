@@ -176,10 +176,14 @@ class SimplifyDataStructuresRewriter : public BaseRewriter {
     return str->value();
   }
 
-  static int64_t GetAttrIndex(const std::vector<AbstractAttribute> &attrs, const std::string &name) {
+  static int64_t GetAttrIndex(const std::vector<AbstractAttribute> &attrs, const AnfNodePtr &name) {
     auto n_attrs = attrs.size();
+    auto name_abstract = GetAbstract<AbstractBase>(name);
+    MS_EXCEPTION_IF_NULL(name_abstract);
+    auto name_value = name_abstract->BuildValue();
+    MS_EXCEPTION_IF_NULL(name_value);
     for (size_t i = 0; i < n_attrs; ++i) {
-      if (attrs[i].first == name) {
+      if (*name_value == *attrs[i].first->BuildValue()) {
         return SizeToLong(i);
       }
     }
@@ -188,14 +192,14 @@ class SimplifyDataStructuresRewriter : public BaseRewriter {
 
   static CNodePtr NewTupleGetCNode(const AnfNodePtr &cnode, const AnfNodePtr &data_node,
                                    const std::vector<AbstractAttribute> &attributes, const AnfNodePtr &name_node) {
-    int64_t index = GetAttrIndex(attributes, GetStringValue(name_node));
+    int64_t index = GetAttrIndex(attributes, name_node);
     auto index_node = NewValueNode(index);
     auto prim_node = NewValueNode(prim::kPrimTupleGetItem);
     return cnode->func_graph()->NewCNode({prim_node, data_node, index_node});
   }
 
   // From:
-  //   DictGetItem(data:AbstractDictionary, cons:StringImm)
+  //   DictGetItem(data:AbstractDictionary, cons:AbstractBase)
   // To:
   //   TupleGetItem(data, index:Int64Imm)
   AnfNodePtr ConvertDictGetItemToTupleGetItem(const CNodePtr &node) {
@@ -222,7 +226,7 @@ class SimplifyDataStructuresRewriter : public BaseRewriter {
   }
 
   // From:
-  //   DictSetItem(data:AbstractDictionary, cons:StringImm, value)
+  //   DictSetItem(data:AbstractDictionary, cons:AbstractBase, value)
   // To:
   //   TupleSetItem(data, index:Int64Imm, value)
   // Or:
@@ -249,7 +253,7 @@ class SimplifyDataStructuresRewriter : public BaseRewriter {
     if (abs_dict == nullptr) {
       return nullptr;
     }
-    int64_t index = GetAttrIndex(abs_dict->elements(), GetStringValue(cons));
+    int64_t index = GetAttrIndex(abs_dict->elements(), cons);
     if (index >= static_cast<int64_t>(abs_dict->elements().size())) {
       // For dictionary set, if the key does not exist, we should create a new item.
       std::vector<AnfNodePtr> make_tuple_inputs = {NewValueNode(prim::kPrimMakeTuple)};
@@ -310,7 +314,8 @@ class SimplifyDataStructuresRewriter : public BaseRewriter {
     (void)new_inputs.emplace_back(NewValueNode(prim::kPrimMakeList));
     for (size_t i = 0; i < elements.size(); ++i) {
       auto index_node = NewValueNode(static_cast<int64_t>(i));
-      auto key_node = NewValueNode(elements[i].first);
+      MS_EXCEPTION_IF_NULL(elements[i].first->BuildValue());
+      auto key_node = NewValueNode(elements[i].first->BuildValue());
       auto value_node = fg->NewCNode({NewValueNode(prim::kPrimTupleGetItem), input, index_node});
       auto tuple_node = fg->NewCNode({NewValueNode(prim::kPrimMakeTuple), key_node, value_node});
       (void)new_inputs.emplace_back(tuple_node);
@@ -542,11 +547,11 @@ class CleanAfterOptARewriter : public BaseRewriter {
     return new_node;
   }
 
-  static inline const mindspore::HashMap<PrimitivePtr, int64_t> sparse_attr_map = {
-    {prim::kPrimCSRTensorGetIndptr, 0},     {prim::kPrimCSRTensorGetIndices, 1}, {prim::kPrimCSRTensorGetValues, 2},
-    {prim::kPrimCSRTensorGetDenseShape, 3}, {prim::kPrimCOOTensorGetIndices, 0}, {prim::kPrimCOOTensorGetValues, 1},
-    {prim::kPrimCOOTensorGetDenseShape, 2}, {prim::kPrimRowTensorGetIndices, 0}, {prim::kPrimRowTensorGetValues, 1},
-    {prim::kPrimRowTensorGetDenseShape, 2}};
+  static inline const mindspore::HashMap<std::string, int64_t> sparse_attr_map = {
+    {prim::kCSRTensorGetIndptr, 0},     {prim::kCSRTensorGetIndices, 1}, {prim::kCSRTensorGetValues, 2},
+    {prim::kCSRTensorGetDenseShape, 3}, {prim::kCOOTensorGetIndices, 0}, {prim::kCOOTensorGetValues, 1},
+    {prim::kCOOTensorGetDenseShape, 2}, {prim::kRowTensorGetIndices, 0}, {prim::kRowTensorGetValues, 1},
+    {prim::kRowTensorGetDenseShape, 2}};
 
   // From:
   //   SparseTensorGetXXX(sparse) # index
@@ -561,13 +566,15 @@ class CleanAfterOptARewriter : public BaseRewriter {
     CheckInputsSize(node, kExpectInputSize);
 
     auto prim = GetValueNode<PrimitivePtr>(node->input(0));
-    auto iter = sparse_attr_map.find(prim);
-    if (iter != sparse_attr_map.end()) {
-      const auto &sparse = node->input(kSparseAttrIndex);
-      auto index_node = NewValueNode(iter->second);
-      auto new_node = node->func_graph()->NewCNode({NewValueNode(prim::kPrimTupleGetItem), sparse, index_node});
-      new_node->set_abstract(node->abstract());
-      return new_node;
+    if (prim != nullptr) {
+      auto iter = sparse_attr_map.find(prim->name());
+      if (iter != sparse_attr_map.end()) {
+        const auto &sparse = node->input(kSparseAttrIndex);
+        auto index_node = NewValueNode(iter->second);
+        auto new_node = node->func_graph()->NewCNode({NewValueNode(prim::kPrimTupleGetItem), sparse, index_node});
+        new_node->set_abstract(node->abstract());
+        return new_node;
+      }
     }
     return nullptr;
   }
@@ -640,13 +647,17 @@ class CleanAfterOptARewriter : public BaseRewriter {
   }
 
   // AbstractSequence, AbstractDict, AbstractRowTensor --> AbstractTuple.
-  static AbstractTuplePtr ConvertToAbstractTuple(const AbstractBasePtr &abs, size_t depth) {
+  static AbstractBasePtr ConvertToAbstractTuple(const AbstractBasePtr &abs, size_t depth) {
     if (depth > kMaxSeqRecursiveDepth) {
       MS_LOG(EXCEPTION) << "List or Dict nesting is not allowed more than " << kMaxSeqRecursiveDepth << " levels.";
     }
     // AbstractList --> AbstractTuple.
     auto abs_seq = abs->cast<AbstractSequencePtr>();
     if (abs_seq != nullptr) {
+      // Dynamic length sequence do not convert.
+      if (abs_seq->dynamic_len()) {
+        return abs->Clone();
+      }
       const auto &seq_elements = abs_seq->elements();
       // First we check if elements should be converted,
       // changed_elements maps old element to new element.

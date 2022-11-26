@@ -20,8 +20,7 @@
 namespace mindspore {
 namespace kernel {
 namespace {
-constexpr size_t kCumSumStaticInputsNum = 1;
-constexpr size_t kCumSumDynamicInputsNum = 2;
+constexpr size_t kCumSumInputsNum = 2;
 using complex64 = std::complex<float>;
 using complex128 = std::complex<double>;
 
@@ -119,12 +118,9 @@ inline void CumSumKernel(const T *input, T *output, size_t dim0, size_t dim1, si
 bool CumSumCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
                               const std::vector<KernelTensorPtr> &outputs) {
   kernel_name_ = base_operator->GetPrim()->name();
+  is_dynamic_shape_ = inputs[kIndex0]->IsDynamicShape();
   auto input_num = inputs.size();
-  if (input_num == kCumSumStaticInputsNum) {
-    is_dynamic_shape_ = false;
-  } else if (input_num == kCumSumDynamicInputsNum) {
-    is_dynamic_shape_ = true;
-  } else {
+  if (input_num != kCumSumInputsNum) {
     MS_LOG(ERROR) << "For '" << kernel_name_ << "', the number of inputs must be 2 or 3, but got " << input_num;
     return false;
   }
@@ -152,15 +148,16 @@ int CumSumCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::
   MS_EXCEPTION_IF_NULL(kernel_ptr);
   exclusive_ = kernel_ptr->get_exclusive();
   reverse_ = kernel_ptr->get_reverse();
-  if (!is_dynamic_shape_) {
-    axis_ = static_cast<int>(kernel_ptr->get_axis());
-    Reshape();
-  }
   workspace_size_list_.push_back(input_size_list_.at(kIndex0));
   return KRET_OK;
 }
 
 void CumSumCpuKernelMod::Reshape() {
+  int shape_size = SizeToInt(shape_.size());
+  if (axis_ < -shape_size || axis_ >= shape_size) {
+    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the `axis` should be in [" << -shape_size << ", " << shape_size
+                      << "), but got " << axis_;
+  }
   axis_ = (axis_ < 0) ? axis_ + SizeToInt(shape_.size()) : axis_;
   dims_[kIndex0] = 1;
   dims_[kIndex1] = shape_[IntToSize(axis_)];
@@ -185,14 +182,18 @@ bool CumSumCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, con
   if (any(input, ws, output)) {
     return false;
   }
-  if (is_dynamic_shape_) {
-    auto axis_addr = reinterpret_cast<int64_t *>(inputs[kIndex1]->addr);
-    if (axis_addr == nullptr) {
-      return false;
-    }
-    axis_ = static_cast<int>(*axis_addr);
-    Reshape();
+  const auto &axis_addr = inputs.at(kIndex1);
+  MS_EXCEPTION_IF_NULL(axis_addr);
+  if (axis_addr->size == sizeof(int)) {
+    axis_ = *reinterpret_cast<int *>(axis_addr->addr);
+  } else if (axis_addr->size == sizeof(int64_t)) {
+    axis_ = static_cast<int>(*reinterpret_cast<int64_t *>(axis_addr->addr));
+  } else {
+    MS_LOG(ERROR) << "The dtype of 'axis' should be int or int64";
+    return false;
   }
+  Reshape();
+
   // multithreading
   size_t lens = inputs[kIndex0]->size > 0 ? static_cast<size_t>(inputs[kIndex0]->size / sizeof(T)) : 1;
   auto task = [this, &input, &output, &ws](size_t start, size_t end) {
@@ -222,33 +223,6 @@ bool CumSumCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, con
 }
 
 std::vector<std::pair<KernelAttr, CumSumCpuKernelMod::CumSumLaunchFunc>> CumSumCpuKernelMod::func_list_ = {
-  {KernelAttr().AddInputAttr(kNumberTypeInt8).AddOutputAttr(kNumberTypeInt8),
-   &CumSumCpuKernelMod::LaunchKernel<int8_t>},
-  {KernelAttr().AddInputAttr(kNumberTypeInt16).AddOutputAttr(kNumberTypeInt16),
-   &CumSumCpuKernelMod::LaunchKernel<int16_t>},
-  {KernelAttr().AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt32),
-   &CumSumCpuKernelMod::LaunchKernel<int32_t>},
-  {KernelAttr().AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeInt64),
-   &CumSumCpuKernelMod::LaunchKernel<int64_t>},
-  {KernelAttr().AddInputAttr(kNumberTypeUInt8).AddOutputAttr(kNumberTypeUInt8),
-   &CumSumCpuKernelMod::LaunchKernel<uint8_t>},
-  {KernelAttr().AddInputAttr(kNumberTypeUInt16).AddOutputAttr(kNumberTypeUInt16),
-   &CumSumCpuKernelMod::LaunchKernel<uint16_t>},
-  {KernelAttr().AddInputAttr(kNumberTypeUInt32).AddOutputAttr(kNumberTypeUInt32),
-   &CumSumCpuKernelMod::LaunchKernel<uint32_t>},
-  {KernelAttr().AddInputAttr(kNumberTypeUInt64).AddOutputAttr(kNumberTypeUInt64),
-   &CumSumCpuKernelMod::LaunchKernel<uint64_t>},
-  {KernelAttr().AddInputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeFloat16),
-   &CumSumCpuKernelMod::LaunchKernel<float16>},
-  {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32),
-   &CumSumCpuKernelMod::LaunchKernel<float>},
-  {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64),
-   &CumSumCpuKernelMod::LaunchKernel<double>},
-  {KernelAttr().AddInputAttr(kNumberTypeComplex64).AddOutputAttr(kNumberTypeComplex64),
-   &CumSumCpuKernelMod::LaunchKernel<std::complex<float>>},
-  {KernelAttr().AddInputAttr(kNumberTypeComplex128).AddOutputAttr(kNumberTypeComplex128),
-   &CumSumCpuKernelMod::LaunchKernel<std::complex<double>>},
-  // Dynamic shape related.
   {KernelAttr().AddInputAttr(kNumberTypeInt8).AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeInt8),
    &CumSumCpuKernelMod::LaunchKernel<int8_t>},
   {KernelAttr().AddInputAttr(kNumberTypeInt16).AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeInt16),
@@ -271,6 +245,32 @@ std::vector<std::pair<KernelAttr, CumSumCpuKernelMod::CumSumLaunchFunc>> CumSumC
    &CumSumCpuKernelMod::LaunchKernel<float>},
   {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeFloat64),
    &CumSumCpuKernelMod::LaunchKernel<double>},
+  {KernelAttr().AddInputAttr(kNumberTypeInt8).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt8),
+   &CumSumCpuKernelMod::LaunchKernel<int8_t>},
+  {KernelAttr().AddInputAttr(kNumberTypeInt16).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt16),
+   &CumSumCpuKernelMod::LaunchKernel<int16_t>},
+  {KernelAttr().AddInputAttr(kNumberTypeInt32).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt32),
+   &CumSumCpuKernelMod::LaunchKernel<int32_t>},
+  {KernelAttr().AddInputAttr(kNumberTypeInt64).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt64),
+   &CumSumCpuKernelMod::LaunchKernel<int64_t>},
+  {KernelAttr().AddInputAttr(kNumberTypeUInt8).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeUInt8),
+   &CumSumCpuKernelMod::LaunchKernel<uint8_t>},
+  {KernelAttr().AddInputAttr(kNumberTypeUInt16).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeUInt16),
+   &CumSumCpuKernelMod::LaunchKernel<uint16_t>},
+  {KernelAttr().AddInputAttr(kNumberTypeUInt32).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeUInt32),
+   &CumSumCpuKernelMod::LaunchKernel<uint32_t>},
+  {KernelAttr().AddInputAttr(kNumberTypeUInt64).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeUInt64),
+   &CumSumCpuKernelMod::LaunchKernel<uint64_t>},
+  {KernelAttr().AddInputAttr(kNumberTypeFloat16).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeFloat16),
+   &CumSumCpuKernelMod::LaunchKernel<float16>},
+  {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeFloat32),
+   &CumSumCpuKernelMod::LaunchKernel<float>},
+  {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeFloat64),
+   &CumSumCpuKernelMod::LaunchKernel<double>},
+  {KernelAttr().AddInputAttr(kNumberTypeComplex64).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeComplex64),
+   &CumSumCpuKernelMod::LaunchKernel<std::complex<float>>},
+  {KernelAttr().AddInputAttr(kNumberTypeComplex128).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeComplex128),
+   &CumSumCpuKernelMod::LaunchKernel<std::complex<double>>},
 };
 
 std::vector<KernelAttr> CumSumCpuKernelMod::GetOpSupport() {

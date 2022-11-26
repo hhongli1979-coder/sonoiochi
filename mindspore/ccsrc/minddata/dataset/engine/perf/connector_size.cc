@@ -54,9 +54,9 @@ json ConnectorSize::ParseOpInfo(const DatasetOp &node) const {
   json_node["op_type"] = node.Name();
   json_node["num_workers"] = node.NumWorkers();
   json metrics;
-  // DeviceQueueOp is a special op,it is not inlined but its output queue is invalid.
+  // DataQueueOp is a special op,it is not inlined but its output queue is invalid.
   // So we should not output its queue size.
-  if (!node.inlined() && node.Name() != "DeviceQueueOp") {
+  if (!node.inlined() && node.Name() != "DataQueueOp") {
     metrics["output_queue"] = {{"length", node.ConnectorCapacity()}};
   }
   json_node["metrics"] = metrics;
@@ -90,7 +90,7 @@ Status ConnectorSize::SaveToFile(const std::string &dir_path, const std::string 
                          [&](const ConnectorSizeSample &sample) { return sample[idx]; });
 
     auto &ops_data = output["op_info"];
-    if (ops_data[idx]["metrics"].contains("output_queue") && ops_data[idx]["op_type"] != "DeviceQueueOp") {
+    if (ops_data[idx]["metrics"].contains("output_queue") && ops_data[idx]["op_type"] != "DataQueueOp") {
       ops_data[idx]["metrics"]["output_queue"]["size"] = cur_queue_size;
     }
   }
@@ -123,6 +123,7 @@ void ConnectorSize::Clear() {
 
 Status ConnectorSize::GetOpConnectorSize(int32_t op_id, uint64_t start_time, uint64_t end_time,
                                          std::vector<int32_t> *result) {
+  RETURN_UNEXPECTED_IF_NULL(result);
   MS_LOG(DEBUG) << "Op_id: " << op_id << " start_ts: " << start_time << " end_ts: " << end_time;
   CHECK_FAIL_RETURN_UNEXPECTED(start_time < end_time,
                                "Expected start_time < end_time. Got start_ts: " + std::to_string(start_time) +

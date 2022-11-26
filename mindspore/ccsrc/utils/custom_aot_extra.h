@@ -20,20 +20,24 @@
 #include <string>
 #include <vector>
 #include "ir/anf.h"
+#include "mindspore/ccsrc/include/common/utils/anfalgo.h"
 
 namespace mindspore {
 class AotKernelData {
  public:
   AotKernelData() = default;
-  virtual ~AotKernelData() = 0;
+  virtual ~AotKernelData() = default;
 };
 
 class AotExtra {
  public:
+  AotExtra() = default;
+  virtual ~AotExtra() = default;
   virtual bool HasAttr(std::string name) = 0;
 
   template <typename T>
-  inline T Attr(std::string name) {
+  inline T Attr(std::string name) const {
+    MS_EXCEPTION_IF_CHECK_FAIL(name.length() > 0, "The input name is an empty string");
     return T();
   }
 
@@ -44,21 +48,19 @@ class AotExtra {
   AotKernelData *KernelData() const { return kernel_data_; }
 
   void DestructKernelData() {
-    if (kernel_data_ != nullptr) {
-      delete kernel_data_;
-      kernel_data_ = nullptr;
-    }
+    delete kernel_data_;
+    kernel_data_ = nullptr;
   }
 
  private:
   virtual bool GetAttrBool(std::string name) = 0;
-  virtual int GetAttrInt(std::string name) = 0;
+  virtual int64_t GetAttrInt(std::string name) = 0;
   virtual float GetAttrFloat(std::string name) = 0;
   virtual std::string GetAttrStr(std::string name) = 0;
 
-  virtual std::vector<int> GetAttrIntVec(std::string name) = 0;
+  virtual std::vector<int64_t> GetAttrIntVec(std::string name) = 0;
   virtual std::vector<float> GetAttrFloatVec(std::string name) = 0;
-  virtual std::vector<std::vector<int>> GetAttrInt2DVec(std::string name) = 0;
+  virtual std::vector<std::vector<int64_t>> GetAttrInt2DVec(std::string name) = 0;
   virtual std::vector<std::vector<float>> GetAttrFloat2DVec(std::string name) = 0;
   std::vector<size_t> workspace_;
 
@@ -67,29 +69,78 @@ class AotExtra {
 
 class AotExtraImpl : public AotExtra {
  public:
-  AotExtraImpl() : cnode_(nullptr) {}
-  void SetKernelNode(CNodePtr cnode) { cnode_ = cnode; }
-  bool HasAttr(std::string name) final { return common::AnfAlgo::HasNodeAttr(name, cnode_); }
+  AotExtraImpl() : prim_(nullptr) {}
+  virtual ~AotExtraImpl() = default;
+  void SetKernelPrim(const PrimitivePtr &prim) { prim_ = prim; }
+  bool HasAttr(std::string name) final { return prim_ != nullptr && prim_->HasAttr(name); }
 
  private:
-  bool GetAttrBool(std::string name) { return common::AnfAlgo::GetNodeAttr<bool>(this->cnode_, name); }
-  int GetAttrInt(std::string name) { return common::AnfAlgo::GetNodeAttr<int>(this->cnode_, name); }
-  float GetAttrFloat(std::string name) { return common::AnfAlgo::GetNodeAttr<float>(this->cnode_, name); }
-  std::string GetAttrStr(std::string name) { return common::AnfAlgo::GetNodeAttr<std::string>(this->cnode_, name); }
+  bool GetAttrBool(std::string name) {
+    MS_EXCEPTION_IF_NULL(prim_);
+    auto value = prim_->GetAttr(name);
+    if (value == nullptr) {
+      MS_LOG(EXCEPTION) << "For '" << prim_->ToString() << ", there is no attribute called " << name << "! ";
+    }
+    return GetValue<bool>(value);
+  }
+  int64_t GetAttrInt(std::string name) {
+    MS_EXCEPTION_IF_NULL(prim_);
+    auto value = prim_->GetAttr(name);
+    if (value == nullptr) {
+      MS_LOG(EXCEPTION) << "For '" << prim_->ToString() << ", there is no attribute called " << name << "! ";
+    }
+    return GetValue<int64_t>(value);
+  }
+  float GetAttrFloat(std::string name) {
+    MS_EXCEPTION_IF_NULL(prim_);
+    auto value = prim_->GetAttr(name);
+    if (value == nullptr) {
+      MS_LOG(EXCEPTION) << "For '" << prim_->ToString() << ", there is no attribute called " << name << "! ";
+    }
+    return GetValue<float>(value);
+  }
+  std::string GetAttrStr(std::string name) {
+    MS_EXCEPTION_IF_NULL(prim_);
+    auto value = prim_->GetAttr(name);
+    if (value == nullptr) {
+      MS_LOG(EXCEPTION) << "For '" << prim_->ToString() << ", there is no attribute called " << name << "! ";
+    }
+    return GetValue<std::string>(value);
+  }
 
-  std::vector<int> GetAttrIntVec(std::string name) {
-    return common::AnfAlgo::GetNodeAttr<std::vector<int>>(this->cnode_, name);
+  std::vector<int64_t> GetAttrIntVec(std::string name) {
+    MS_EXCEPTION_IF_NULL(prim_);
+    auto value = prim_->GetAttr(name);
+    if (value == nullptr) {
+      MS_LOG(EXCEPTION) << "For '" << prim_->ToString() << ", there is no attribute called " << name << "! ";
+    }
+    return GetValue<std::vector<int64_t>>(value);
   }
   std::vector<float> GetAttrFloatVec(std::string name) {
-    return common::AnfAlgo::GetNodeAttr<std::vector<float>>(this->cnode_, name);
+    MS_EXCEPTION_IF_NULL(prim_);
+    auto value = prim_->GetAttr(name);
+    if (value == nullptr) {
+      MS_LOG(EXCEPTION) << "For '" << prim_->ToString() << ", there is no attribute called " << name << "! ";
+    }
+    return GetValue<std::vector<float>>(value);
   }
-  std::vector<std::vector<int>> GetAttrInt2DVec(std::string name) {
-    return common::AnfAlgo::GetNodeAttr<std::vector<std::vector<int>>>(this->cnode_, name);
+  std::vector<std::vector<int64_t>> GetAttrInt2DVec(std::string name) {
+    MS_EXCEPTION_IF_NULL(prim_);
+    auto value = prim_->GetAttr(name);
+    if (value == nullptr) {
+      MS_LOG(EXCEPTION) << "For '" << prim_->ToString() << ", there is no attribute called " << name << "! ";
+    }
+    return GetValue<std::vector<std::vector<int64_t>>>(value);
   }
   std::vector<std::vector<float>> GetAttrFloat2DVec(std::string name) {
-    return common::AnfAlgo::GetNodeAttr<std::vector<std::vector<float>>>(this->cnode_, name);
+    MS_EXCEPTION_IF_NULL(prim_);
+    auto value = prim_->GetAttr(name);
+    if (value == nullptr) {
+      MS_LOG(EXCEPTION) << "For '" << prim_->ToString() << ", there is no attribute called " << name << "! ";
+    }
+    return GetValue<std::vector<std::vector<float>>>(value);
   }
-  CNodePtr cnode_;
+  PrimitivePtr prim_;
 };
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_UTILS_CUSTOM_AOT_EXTRA_H

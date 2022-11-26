@@ -44,6 +44,8 @@ using StringIndex = AutoIndexObj<std::string>;
 
 class NonMappableLeafOp : public ParallelOp<std::unique_ptr<IOBlock>, TensorRow> {
  public:
+  enum class CompressionType { None = 0, GZIP = 1, ZLIB = 2 };
+
   // Constructor of TFReaderOp (2)
   // @note The builder class should be used to call this constructor.
   // @param num_workers - number of worker threads reading data from tf_file files.
@@ -54,8 +56,10 @@ class NonMappableLeafOp : public ParallelOp<std::unique_ptr<IOBlock>, TensorRow>
   // @param columns_to_load - the names of the columns to load data from.
   // @param shuffle_files - whether or not to shuffle the files before reading data.
   // @param equal_rows_per_shard - whether or not to get equal rows for each process.
+  // @param compression_type - the compression type of the tf_file files
   NonMappableLeafOp(int32_t num_workers, int32_t worker_connector_size, int64_t total_num_rows,
-                    int32_t op_connector_size, bool shuffle_files, int32_t num_devices, int32_t device_id);
+                    int32_t op_connector_size, bool shuffle_files, int32_t num_devices, int32_t device_id,
+                    const CompressionType &compression_type = CompressionType::None);
 
   // Default destructor
   ~NonMappableLeafOp() = default;
@@ -78,6 +82,13 @@ class NonMappableLeafOp : public ParallelOp<std::unique_ptr<IOBlock>, TensorRow>
   // Op name getter
   // @return Name of the current Op
   std::string Name() const override { return "NonMappableLeafOp"; }
+
+  // \brief During tree prepare phase, operators may have specific post-operations to perform depending on
+  //     their role.
+  // \notes Derived versions of this function should always call their superclass version first
+  //     before providing their own implementations.
+  // @return Status The status code returned
+  Status PrepareOperator() override;
 
  protected:
   // The entry point for when workers are launched.
@@ -135,7 +146,7 @@ class NonMappableLeafOp : public ParallelOp<std::unique_ptr<IOBlock>, TensorRow>
   // @return Status - the error code returned.
   virtual Status CalculateNumRowsPerShard() = 0;
 
-  static void ShuffleKeys(std::vector<int64_t> *i_keys, uint32_t seed);
+  void ShuffleKeys();
 
   // Fill the IOBlockQueue.
   // @para i_keys - keys of file to fill to the IOBlockQueue
@@ -150,7 +161,9 @@ class NonMappableLeafOp : public ParallelOp<std::unique_ptr<IOBlock>, TensorRow>
   QueueList<std::unique_ptr<FilenameBlock>> io_block_queues_;
   std::map<std::string, int64_t> filename_numrows_;
   bool finished_reading_dataset_;
+  // Note: If compression_type_ is not empty, then total_rows_ is the total rows that will be read per shard
   int64_t total_rows_;
+  CompressionType compression_type_;
 
   WaitPost io_block_queue_wait_post_;
   bool load_io_block_queue_;
@@ -159,6 +172,10 @@ class NonMappableLeafOp : public ParallelOp<std::unique_ptr<IOBlock>, TensorRow>
   bool shuffle_files_;
   int64_t num_rows_per_shard_;
   int64_t num_rows_;
+
+ private:
+  std::vector<int64_t> shuffled_keys_;  // to store shuffled filename indices
+  uint32_t seed_;                       // used to shuffle filename indices
 };
 }  // namespace dataset
 }  // namespace mindspore

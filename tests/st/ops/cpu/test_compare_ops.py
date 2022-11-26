@@ -18,6 +18,8 @@ import numpy as np
 from mindspore import Tensor
 import mindspore.nn as nn
 import mindspore.context as context
+from mindspore.ops import functional as F
+from mindspore.common import dtype as mstype
 
 context.set_context(mode=context.GRAPH_MODE, device_target='CPU')
 
@@ -80,3 +82,132 @@ def test_greater_greaterequal_ops_infer_value_shape():
     assert greater_out_shape == (2, 3)
     assert not greater_equal_out
     assert greater_equal_out_shape == (2, 3)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+@pytest.mark.parametrize('mode', [context.GRAPH_MODE, context.PYNATIVE_MODE])
+def test_greater_equal_functional_api_modes(mode):
+    """
+    Feature: Test greater_equal functional api.
+    Description: Test greater_equal functional api for Graph and PyNative modes.
+    Expectation: The result match to the expect value.
+    """
+    context.set_context(mode=mode, device_target="CPU")
+
+    x = Tensor(np.array([1, 2, 3]), mstype.int32)
+    y = Tensor(np.array([1, 1, 4]), mstype.int32)
+    output = F.greater_equal(x, y)
+    expected = np.array([True, True, False])
+    np.testing.assert_array_equal(output.asnumpy(), expected)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+@pytest.mark.parametrize('mode', [context.GRAPH_MODE, context.PYNATIVE_MODE])
+def test_greater_equal_tensor_api_modes(mode):
+    """
+    Feature: Test greater_equal tensor api.
+    Description: Test greater_equal tensor api for Graph and PyNative modes.
+    Expectation: The result match to the expect value.
+    """
+    context.set_context(mode=mode, device_target="CPU")
+
+    x = Tensor(np.array([1, 2, 3]), mstype.int32)
+    y = Tensor(np.array([1, 1, 4]), mstype.int32)
+    output = x.greater_equal(y)
+    expected = np.array([True, True, False])
+    np.testing.assert_array_equal(output.asnumpy(), expected)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+@pytest.mark.parametrize('mode', [context.GRAPH_MODE, context.PYNATIVE_MODE])
+def test_greater_functional_api_modes(mode):
+    """
+    Feature: Test greater functional api.
+    Description: Test greater functional api for Graph and PyNative modes.
+    Expectation: The result match to the expect value.
+    """
+    context.set_context(mode=mode, device_target="CPU")
+
+    x = Tensor(np.array([1, 2, 3]), mstype.int32)
+    y = Tensor(np.array([1, 1, 4]), mstype.int32)
+    output = F.greater(x, y)
+    expected = np.array([False, True, False])
+    np.testing.assert_array_equal(output.asnumpy(), expected)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+@pytest.mark.parametrize('mode', [context.GRAPH_MODE, context.PYNATIVE_MODE])
+def test_greater_tensor_api_modes(mode):
+    """
+    Feature: Test greater tensor api.
+    Description: Test greater tensor api for Graph and PyNative modes.
+    Expectation: The result match to the expect value.
+    """
+    context.set_context(mode=mode, device_target="CPU")
+
+    x = Tensor(np.array([1, 2, 3]), mstype.int32)
+    y = Tensor(np.array([1, 1, 4]), mstype.int32)
+    output = x.greater(y)
+    expected = np.array([False, True, False])
+    np.testing.assert_array_equal(output.asnumpy(), expected)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+@pytest.mark.parametrize('mode', [context.GRAPH_MODE, context.PYNATIVE_MODE])
+def test_le_tensor_api_modes(mode):
+    """
+    Feature: Test le tensor api.
+    Description: Test le tensor api for Graph and PyNative modes.
+    Expectation: The result match to the expect value.
+    """
+    context.set_context(mode=mode, device_target="CPU")
+    x = Tensor([1, 2, 3], mstype.int32)
+    y = Tensor([1, 1, 4], mstype.int32)
+    output = x.le(y)
+    expected = np.array([True, False, True])
+    np.testing.assert_array_equal(output.asnumpy(), expected)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+@pytest.mark.parametrize('mode', [context.GRAPH_MODE, context.PYNATIVE_MODE])
+def test_less_tensor_api_modes(mode):
+    """
+    Feature: Test less tensor api.
+    Description: Test less tensor api for Graph and PyNative modes.
+    Expectation: The result match to the expect value.
+    """
+    context.set_context(mode=mode, device_target="CPU")
+    x = Tensor([1, 2, 3], mstype.int32)
+    y = Tensor([1, 1, 4], mstype.int32)
+    output = x.less(y)
+    expected = np.array([False, False, True])
+    np.testing.assert_array_equal(output.asnumpy(), expected)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+@pytest.mark.parametrize('mode', [context.GRAPH_MODE, context.PYNATIVE_MODE])
+def test_ne_tensor_api_modes(mode):
+    """
+    Feature: Test ne tensor api.
+    Description: Test ne tensor api for Graph and PyNative modes.
+    Expectation: The result match to the expect value.
+    """
+    context.set_context(mode=mode, device_target="CPU")
+    x = Tensor([1, 2, 3], mstype.float32)
+    output = x.ne(2.0)
+    expected = np.array([True, False, True])
+    np.testing.assert_array_equal(output.asnumpy(), expected)

@@ -74,6 +74,12 @@ int TensorScatterOpCpuKernelMode::Resize(const BaseOperatorPtr &base_operator,
     MS_EXCEPTION(ValueError) << "For '" << kernel_name_ << "', the dimension of 'indices' must be at least 2, but got "
                              << indices_shape.size();
   }
+  if (input_shape_.size() < slice_size_) {
+    MS_EXCEPTION(ValueError) << "For '" << kernel_name_
+                             << "', the dimension of 'input_x' must not be less than the last dim of 'indices', "
+                             << "but got the dimension of 'input_x' is " << indices_shape.size()
+                             << ", and the last dim of 'indices' is " << slice_size_;
+  }
 
   for (size_t i = 0; i < update_rank; ++i) {
     if (i <= indices_rank - min_indices_rank) {
@@ -195,6 +201,8 @@ const TensorScatterOpCpuKernelMode::TensorScatterSupportListType &TensorScatterO
                                     double, int64_t)},
     {TENSOR_SCATTER_OP_CPU_REGISTER(kNumberTypeFloat32, kNumberTypeInt64, kNumberTypeFloat32, kNumberTypeFloat32, float,
                                     int64_t)},
+    {TENSOR_SCATTER_OP_CPU_REGISTER(kNumberTypeFloat16, kNumberTypeInt64, kNumberTypeFloat16, kNumberTypeFloat16,
+                                    float16, int64_t)},
     {TENSOR_SCATTER_OP_CPU_REGISTER(kNumberTypeInt64, kNumberTypeInt64, kNumberTypeInt64, kNumberTypeInt64, int64_t,
                                     int64_t)},
     {TENSOR_SCATTER_OP_CPU_REGISTER(kNumberTypeInt32, kNumberTypeInt64, kNumberTypeInt32, kNumberTypeInt32, int32_t,
@@ -215,6 +223,8 @@ const TensorScatterOpCpuKernelMode::TensorScatterSupportListType &TensorScatterO
                                     double, int32_t)},
     {TENSOR_SCATTER_OP_CPU_REGISTER(kNumberTypeFloat32, kNumberTypeInt32, kNumberTypeFloat32, kNumberTypeFloat32, float,
                                     int32_t)},
+    {TENSOR_SCATTER_OP_CPU_REGISTER(kNumberTypeFloat16, kNumberTypeInt32, kNumberTypeFloat16, kNumberTypeFloat16,
+                                    float16, int32_t)},
     {TENSOR_SCATTER_OP_CPU_REGISTER(kNumberTypeInt64, kNumberTypeInt32, kNumberTypeInt64, kNumberTypeInt64, int64_t,
                                     int32_t)},
     {TENSOR_SCATTER_OP_CPU_REGISTER(kNumberTypeInt32, kNumberTypeInt32, kNumberTypeInt32, kNumberTypeInt32, int32_t,

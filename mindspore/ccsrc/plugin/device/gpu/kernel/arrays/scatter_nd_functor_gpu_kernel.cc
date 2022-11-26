@@ -15,6 +15,7 @@
  */
 
 #include "plugin/device/gpu/kernel/arrays/scatter_nd_functor_gpu_kernel.h"
+#include <complex>
 #include <type_traits>
 #include <numeric>
 #include <functional>
@@ -85,6 +86,7 @@ bool ScatterNdFunctorGPUKernelMod::LaunchKernel(const std::vector<AddressPtr> &i
 bool ScatterNdFunctorGPUKernelMod::Init(const BaseOperatorPtr &base_operator,
                                         const std::vector<KernelTensorPtr> &inputs,
                                         const std::vector<KernelTensorPtr> &outputs) {
+  MS_EXCEPTION_IF_NULL(base_operator);
   kernel_name_ = base_operator->name();
   auto iter = kScatterNdFunctorTypeMap.find(kernel_name_);
   if (iter == kScatterNdFunctorTypeMap.end()) {
@@ -144,6 +146,7 @@ int ScatterNdFunctorGPUKernelMod::Resize(const BaseOperatorPtr &base_operator,
   }
 
   index_depth_ = SizeToInt(index_depth);
+  out_strides_.clear();
   int32_t out_stride = 1;
   out_strides_.push_back(out_stride);
   for (int i = SizeToInt(index_depth_) - kMinIndiceRank; i >= 0; i--) {
@@ -163,6 +166,9 @@ int ScatterNdFunctorGPUKernelMod::Resize(const BaseOperatorPtr &base_operator,
 
   return KRET_OK;
 }
+
+using complex64 = std::complex<float>;
+using complex128 = std::complex<double>;
 
 #define DTYPE_REGISTER(INPUT, INDICES, UPDATES, OUTPUT, T, S)                                           \
   {                                                                                                     \
@@ -208,9 +214,19 @@ const std::vector<std::pair<KernelAttr, KernelRunFunc>> &ScatterNdFunctorGPUKern
     // Data type: bool, only for scatter_nd_update
     DTYPE_REGISTER(kNumberTypeBool, kNumberTypeInt32, kNumberTypeBool, kNumberTypeBool, bool, int),
     DTYPE_REGISTER(kNumberTypeBool, kNumberTypeInt64, kNumberTypeBool, kNumberTypeBool, bool, int64_t),
+    // Data type: complex64, only for scatter_nd_update
+    DTYPE_REGISTER(kNumberTypeComplex64, kNumberTypeInt32, kNumberTypeComplex64, kNumberTypeComplex64, complex64, int),
+    DTYPE_REGISTER(kNumberTypeComplex64, kNumberTypeInt64, kNumberTypeComplex64, kNumberTypeComplex64, complex64,
+                   int64_t),
+    // Data type: complex128, only for scatter_nd_update
+    DTYPE_REGISTER(kNumberTypeComplex128, kNumberTypeInt32, kNumberTypeComplex128, kNumberTypeComplex128, complex128,
+                   int),
+    DTYPE_REGISTER(kNumberTypeComplex128, kNumberTypeInt64, kNumberTypeComplex128, kNumberTypeComplex128, complex128,
+                   int64_t),
   };
   return func_list;
 }
+
 MS_KERNEL_FACTORY_REG(NativeGpuKernelMod, ScatterNdUpdate, ScatterNdFunctorGPUKernelMod);
 MS_KERNEL_FACTORY_REG(NativeGpuKernelMod, ScatterNdAdd, ScatterNdFunctorGPUKernelMod);
 MS_KERNEL_FACTORY_REG(NativeGpuKernelMod, ScatterNdSub, ScatterNdFunctorGPUKernelMod);

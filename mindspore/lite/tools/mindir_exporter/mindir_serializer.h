@@ -19,6 +19,7 @@
 
 #include <string>
 #include <memory>
+#include <vector>
 #include <unordered_map>
 #include <fstream>
 #include <set>
@@ -31,7 +32,7 @@
 namespace mindspore::lite {
 class MindIRSerializer {
  public:
-  MindIRSerializer() = default;
+  explicit MindIRSerializer(bool isRuntimeConvert) : isRuntimeConvert_(isRuntimeConvert) {}
   virtual ~MindIRSerializer() {
     if (data_fs_ != nullptr) {
       data_fs_->close();
@@ -40,6 +41,7 @@ class MindIRSerializer {
     }
   }
   int Save(const std::shared_ptr<ConverterPara> &param, const FuncGraphPtr &func_graph);
+  int GetBuffAndSize(void **buff, size_t *size);
 
  private:
   int ParserPath(const std::string &output_path);
@@ -47,18 +49,23 @@ class MindIRSerializer {
   int SaveMindIRTogether();
   int SplitSave();
   int SaveProtoToFile(mind_ir::ModelProto *model_proto, const std::string &output_file);
+  int ConvertQuantHolderToQuantizationParam(const FuncGraphPtr &func_graph);
+  std::shared_ptr<mindspore::QuantizationParam> ConvertQuantParamTToQuantizationParam(
+    std::vector<schema::QuantParamT> quant_param);
 
  private:
   int ParamDict(const FuncGraphPtr &func_graph);
   int CreateParameterDir();
   std::shared_ptr<Parameter> GetFgParaAccordingToProtoName(const std::string &proto_name);
   int ChangeParaDataFile(const std::string &file);
-  bool IsSystemLittleEndidan();
+  bool IsSystemLittleEndidan() const;
   int GetDataFile(const std::string &data_file_name, std::ofstream *fout, int64_t *parameter_size, int64_t *offset);
   std::string CreateExternalPath(const std::string &external_file);
   int RemoveQuantParameterHolder(FuncGraphPtr func_graph);
 
  private:
+  bool isRuntimeConvert_ = false;
+  bool is_fusion_ = true;
   std::string model_name_;
   std::string save_path_;
   std::string save_model_path_;
@@ -72,6 +79,7 @@ class MindIRSerializer {
   std::shared_ptr<system::FileSystem> fs_{};
 };
 // export func_graph
-int MindIRSerialize(const std::shared_ptr<ConverterPara> &param, const FuncGraphPtr &func_graph);
+int MindIRSerialize(const std::shared_ptr<ConverterPara> &param, const FuncGraphPtr &func_graph, bool isRuntimeConvert,
+                    void **buff, size_t *size);
 }  // namespace mindspore::lite
 #endif  // MINDSPORE_LITE_TOOLS_MINDIR_EXPORTER_MINDIR_SERIALIZER_H_

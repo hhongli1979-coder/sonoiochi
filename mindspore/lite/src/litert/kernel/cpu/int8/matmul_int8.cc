@@ -35,6 +35,9 @@ constexpr int min_matmul_output = 1;
 int MatmulInt8CPUKernel::Prepare() {
   CHECK_LESS_RETURN(in_tensors_.size(), min_matmul_input);
   CHECK_LESS_RETURN(out_tensors_.size(), min_matmul_output);
+  CHECK_NULL_RETURN(in_tensors_[0]);
+  CHECK_NULL_RETURN(in_tensors_[1]);
+  CHECK_NULL_RETURN(out_tensors_[0]);
   InitParameter();
 
   auto ret = MatmulBaseInt8CPUKernel::Prepare();
@@ -67,7 +70,7 @@ int MatmulInt8CPUKernel::ReSize() {
   param_->col_ = o_shape[o_shape.size() - col_offset];
   param_->deep_ = param_->a_transpose_ ? x_shape[x_shape.size() - row_offset] : x_shape[x_shape.size() - col_offset];
 
-  auto ret = MatmulBaseInt8CPUKernel::ReSize();
+  auto ret = MatmulBaseInt8CPUKernel::MatmulReSize();
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "MatmulBaseInt8CPUKernel failed";
     return ret;
@@ -77,7 +80,7 @@ int MatmulInt8CPUKernel::ReSize() {
 
 kernel::LiteKernel *MatmulInt8CPUKernelCreator(const std::vector<lite::Tensor *> &inputs,
                                                const std::vector<lite::Tensor *> &outputs, OpParameter *parameter,
-                                               const lite::Context *ctx, const kernel::KernelKey &desc) {
+                                               const lite::InnerContext *ctx, const kernel::KernelKey &desc) {
   if (parameter == nullptr) {
     MS_LOG(ERROR) << "parameter is nullptr.";
     return nullptr;
@@ -85,19 +88,16 @@ kernel::LiteKernel *MatmulInt8CPUKernelCreator(const std::vector<lite::Tensor *>
 
   LiteKernel *kernel = nullptr;
   if (parameter->quant_type_ == schema::QuantType_QUANT_ALL) {
-    kernel =
-      new (std::nothrow) MatmulInt8CPUKernel(parameter, inputs, outputs, static_cast<const lite::InnerContext *>(ctx));
+    kernel = new (std::nothrow) MatmulInt8CPUKernel(parameter, inputs, outputs, ctx);
   } else if (parameter->quant_type_ == schema::QuantType_QUANT_DYNAMIC) {
     if (inputs.front()->IsConst()) {
       MS_LOG(ERROR) << "kernel: " << parameter->name_ << " is unsupported A is const.";
       return nullptr;
     }
     if (lite::IsSupportSDot()) {
-      kernel = new (std::nothrow)
-        MatMulDynamicSdotInt8Kernel(parameter, inputs, outputs, static_cast<const lite::InnerContext *>(ctx));
+      kernel = new (std::nothrow) MatMulDynamicSdotInt8Kernel(parameter, inputs, outputs, ctx);
     } else {
-      kernel = new (std::nothrow)
-        MatmulDynamicInt8CPUKernel(parameter, inputs, outputs, static_cast<const lite::InnerContext *>(ctx));
+      kernel = new (std::nothrow) MatmulDynamicInt8CPUKernel(parameter, inputs, outputs, ctx);
     }
   } else {
     MS_LOG(ERROR) << "kernel: " << parameter->name_ << " is unsupported quant type:" << parameter->quant_type_;

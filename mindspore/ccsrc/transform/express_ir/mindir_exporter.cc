@@ -25,6 +25,7 @@
 #include "ir/tensor.h"
 #include "ir/param_info.h"
 #include "ir/func_graph.h"
+#include "ir/quantization_param.h"
 #include "mindspore/core/ops/core_ops.h"
 #include "proto/mind_ir.pb.h"
 #include "utils/check_convert_utils.h"
@@ -41,6 +42,7 @@ namespace mindspore {
 using FloatPtr = std::shared_ptr<Float>;
 using IntPtr = std::shared_ptr<Int>;
 using UIntPtr = std::shared_ptr<UInt>;
+using ComplexPtr = std::shared_ptr<Complex>;
 using ModelProtoPtr = std::shared_ptr<mind_ir::ModelProto>;
 
 // anf type to mindir type map
@@ -48,6 +50,7 @@ static mindspore::HashMap<int, mind_ir::TensorProto_DataType> g_data_type_map = 
   {kNumberTypeBool, mind_ir::TensorProto_DataType_BOOL},
   {kNumberTypeInt8, mind_ir::TensorProto_DataType_INT8},
   {kNumberTypeInt16, mind_ir::TensorProto_DataType_INT16},
+  {kNumberTypeInt, mind_ir::TensorProto_DataType_INT32},
   {kNumberTypeInt32, mind_ir::TensorProto_DataType_INT32},
   {kNumberTypeInt64, mind_ir::TensorProto_DataType_INT64},
   {kNumberTypeUInt8, mind_ir::TensorProto_DataType_UINT8},
@@ -55,6 +58,7 @@ static mindspore::HashMap<int, mind_ir::TensorProto_DataType> g_data_type_map = 
   {kNumberTypeUInt32, mind_ir::TensorProto_DataType_UINT32},
   {kNumberTypeUInt64, mind_ir::TensorProto_DataType_UINT64},
   {kNumberTypeFloat16, mind_ir::TensorProto_DataType_FLOAT16},
+  {kNumberTypeFloat, mind_ir::TensorProto_DataType_FLOAT},
   {kNumberTypeFloat32, mind_ir::TensorProto_DataType_FLOAT},
   {kNumberTypeFloat64, mind_ir::TensorProto_DataType_DOUBLE},
   {kObjectTypeString, mind_ir::TensorProto_DataType_STRING},
@@ -81,6 +85,11 @@ static mindspore::HashMap<int, mind_ir::TensorProto_DataType> g_data_bits_float_
   {64, mind_ir::TensorProto_DataType_FLOAT64},
 };
 
+static mindspore::HashMap<int, mind_ir::TensorProto_DataType> g_data_bits_complex_map = {
+  {64, mind_ir::TensorProto_DataType_COMPLEX64},
+  {128, mind_ir::TensorProto_DataType_COMPLEX128},
+};
+
 static std::set<std::string> g_export_attr_blacklist = {kAttrDump};
 
 // Can build different builder according to format
@@ -101,7 +110,8 @@ using IrExporterPtr = std::shared_ptr<IrExporter>;
 
 class IrExportBuilder {
  public:
-  IrExportBuilder() : model_(std::make_shared<mind_ir::ModelProto>()) {}
+  explicit IrExportBuilder(const bool &incremental = false)
+      : model_(std::make_shared<mind_ir::ModelProto>()), incremental_(incremental) {}
   ~IrExportBuilder() = default;
   std::string GetProtoString() const;
   void BuildModelInfo();
@@ -118,10 +128,14 @@ class IrExportBuilder {
   bool BuildNodes(const FuncGraphPtr &func_graph, mind_ir::GraphProto *const graph_proto);
   bool BuildOutput(const CNodePtr &node, mind_ir::GraphProto *const graph_proto);
   bool BuildCNode(const CNodePtr &node, mind_ir::GraphProto *const graph_proto);
+  bool BuildValueNode(const ValueNodePtr &node, const std::string &node_name, mind_ir::GraphProto *const graph_proto);
   std::string BuildInputNode(const AnfNodePtr &node, mind_ir::GraphProto *const graph_proto);
 
   bool SetValueInfoProto(const AnfNodePtr &node, mind_ir::ValueInfoProto *const value_proto);
   bool SetParamToTensorProto(const ParameterPtr &param, mind_ir::TensorProto *const tensor_proto);
+  bool ConvertMapParameterToMapTensorProto(const ParameterPtr &map_parameter,
+                                           mind_ir::MapTensorProto *const map_tensor_proto);
+  bool ConvertAbstractMapTensorToAttrProto(const AbstractBasePtr &abstract, mind_ir::AttributeProto *const attr_proto);
   bool SetTensorProto(const AbstractBasePtr &abstract, mind_ir::TensorProto *const tensor_proto);
   bool SetCSRTensorToProto(const AbstractBasePtr &abstract, mind_ir::AttributeProto *const attr_proto);
   bool SetCOOTensorToProto(const AbstractBasePtr &abstract, mind_ir::AttributeProto *const attr_proto);
@@ -129,6 +143,7 @@ class IrExportBuilder {
   bool SetAbstractToNodeProto(const CNodePtr &node, mind_ir::NodeProto *const node_proto);
   bool SetAbstractToNodeProto(const abstract::AbstractBasePtr &abstract, mind_ir::AttributeProto *const attr_proto);
   bool SetValueToAttributeProto(const ValuePtr &value, mind_ir::AttributeProto *const attr_proto);
+  bool SetNamedValueToAttributeProto(const ValuePtr &value, mind_ir::AttributeProto *const attr_proto);
   bool SetTypeToAttributeProto(const ValuePtr &value, mind_ir::AttributeProto *const attr_proto);
   bool SetScalarToAttributeProto_ir(const ValuePtr &value, mind_ir::AttributeProto *const attr_proto) const;
   bool SetScalarToAttributeProtoForInt_ir(const ValuePtr &value, mind_ir::AttributeProto *const attr_proto) const;
@@ -137,12 +152,16 @@ class IrExportBuilder {
   bool SetTypeToAttributeProto_irs(const ValuePtr &value, mind_ir::AttributeProto *const attr_proto);
   bool SetTensorToAttributeProto(const ValuePtr &value, mind_ir::AttributeProto *const attr_proto);
   bool SetSequenceToAttributeProto(const ValueSequencePtr &value, mind_ir::AttributeProto *const attr_proto);
+  bool SetDictToAttributeProto(const ValueDictionaryPtr &value, mind_ir::AttributeProto *const attr_proto);
   bool SetSeqElemToAttributeProto(const ValuePtr &value, mind_ir::AttributeProto *const attr_proto);
+  bool SetQuantizationParamToAttrProto(const std::shared_ptr<QuantizationParam> &quantization_param,
+                                       mind_ir::TensorProto_QuantParamProto *const quant_param_proto);
 
   mind_ir::TensorProto_DataType GetMindirDataType(TypeId type_id) const;
   mind_ir::TensorProto_DataType GetMindirDataBitsIntType(int bits) const;
   mind_ir::TensorProto_DataType GetMindirDataBitsFloatType(int bits) const;
   mind_ir::TensorProto_DataType GetMindirDataBitsUIntType(int bits) const;
+  mind_ir::TensorProto_DataType GetMindirDataBitsComplexType(int bits) const;
   std::string GetNodeName(const AnfNodePtr &node) const;
   std::string GetUniqueNodeName(const AnfNodePtr &node);
   std::string GetOpTypeName(const AnfNodePtr &node);
@@ -162,6 +181,8 @@ class IrExportBuilder {
   std::set<std::string> nodeName_;
   size_t unique_id_{0};
   bool top_graph{true};
+  std::map<FuncGraphPtr, mind_ir::GraphProto *> graph_protos_;
+  bool incremental_{false};
 };
 
 bool IrExportBuilder::SetAbstractFuncToAttributeProto(const abstract::AbstractBasePtr &abstract,
@@ -334,12 +355,14 @@ bool IrExportBuilder::BuildModel(const FuncGraphPtr &func_graph) {
   mind_ir::GraphProto *graph_proto = model_->mutable_graph();
   graph_proto->set_name(func_graph->ToString());
   graph_proto->set_bprop_hash(func_graph->bprop_hash());
+  graph_proto->set_bprop_filepath(func_graph->bprop_filepath());
   todo_.clear();
   nodeName_.clear();
   primitive_name_map_.clear();
   // Build the main funcGraph
   (void)nodeName_.insert(func_graph->ToString());
   top_graph = true;
+
   if (!BuildFuncGraph(func_graph, graph_proto)) {
     MS_LOG(ERROR) << "Build func_graph " << func_graph->ToString() << " failed.";
     return false;
@@ -375,10 +398,12 @@ bool IrExportBuilder::BuildModel(const FuncGraphPtr &func_graph) {
   nodeName_.clear();
   node_name_map_.clear();
   primitive_name_map_.clear();
+  graph_protos_.clear();
   return true;
 }
 
 bool IrExportBuilder::BuildFuncGraph(const FuncGraphPtr &func_graph, mind_ir::GraphProto *const graph_proto) {
+  graph_protos_[func_graph] = graph_proto;
   // Export funcGraph name.
   graph_proto->set_name(func_graph->ToString());
   // Export parameters
@@ -431,10 +456,36 @@ bool IrExportBuilder::BuildParameters(const FuncGraphPtr &func_graph, mind_ir::G
     std::string param_name = GetUniqueNodeName(param);
     if (top_graph && param->has_default()) {
       MS_LOG(DEBUG) << "Parameter: '" << item->DebugString();
-      mind_ir::TensorProto *parameter_proto = graph_proto->add_parameter();
-      parameter_proto->set_name(param_name);
-      if (!SetParamToTensorProto(param, parameter_proto)) {
-        MS_LOG(ERROR) << "Set parameter " << param->DebugString() << " to TensorProto failed.";
+      if (param->abstract()->isa<abstract::AbstractMapTensor>()) {
+        auto *map_parameter_proto = graph_proto->add_map_parameter();
+        if (!ConvertMapParameterToMapTensorProto(param, map_parameter_proto)) {
+          MS_LOG(ERROR) << "Convert MapParameter " << param->ToString() << " to MapTensorProto failed.";
+          return false;
+        }
+      } else if (param->abstract()->isa<abstract::AbstractTensor>()) {
+        mind_ir::TensorProto *parameter_proto = graph_proto->add_parameter();
+        parameter_proto->set_name(param_name);
+        if (!SetParamToTensorProto(param, parameter_proto)) {
+          MS_LOG(ERROR) << "Set parameter " << param->DebugString() << " to TensorProto failed.";
+          return false;
+        }
+        auto tensor = param->default_param()->cast<tensor::TensorPtr>();
+        if (tensor != nullptr) {
+          parameter_proto->set_compression_type(
+            static_cast<mind_ir::TensorProto_CompressionType>(tensor->compression_type()));
+        }
+        auto quant_params = tensor->quant_params();
+        for (size_t i = 0; i < quant_params.size(); i++) {
+          auto quant_param_proto = parameter_proto->add_quant_params();
+          auto ret = SetQuantizationParamToAttrProto(quant_params[i], quant_param_proto);
+          if (ret != true) {
+            MS_LOG(ERROR) << "QuantizationParam Set Value to AttributeProto Error";
+            return false;
+          }
+        }
+      } else {
+        MS_LOG(ERROR) << "Only support MapTensor or Tensor as default param of Parameter, got: "
+                      << param->default_param()->ToString();
         return false;
       }
     } else {
@@ -450,6 +501,23 @@ bool IrExportBuilder::BuildParameters(const FuncGraphPtr &func_graph, mind_ir::G
       return false;
     }
     (void)nodeName_.insert(param_name);
+  }
+  return true;
+}
+
+bool IrExportBuilder::SetQuantizationParamToAttrProto(const std::shared_ptr<QuantizationParam> &quantization_param,
+                                                      mind_ir::TensorProto_QuantParamProto *const quant_param_proto) {
+  quant_param_proto->set_quant_algo_name(quantization_param->quant_algo_name());
+  auto quant_param_attrs = quantization_param->attrs();
+  for (auto &quant_param_attr : quant_param_attrs) {
+    auto attr_proto = quant_param_proto->add_attribute();
+    attr_proto->set_name(quant_param_attr.first);
+    auto value_ptr = quant_param_attr.second;
+    auto ret = SetValueToAttributeProto(value_ptr, attr_proto);
+    if (!ret) {
+      MS_LOG(ERROR) << "QuantizationParam Set Value to AttributeProto Error";
+      return false;
+    }
   }
   return true;
 }
@@ -484,6 +552,15 @@ mind_ir::TensorProto_DataType IrExportBuilder::GetMindirDataBitsUIntType(int bit
 mind_ir::TensorProto_DataType IrExportBuilder::GetMindirDataBitsFloatType(int bits) const {
   auto iter = g_data_bits_float_map.find(bits);
   if (iter == g_data_bits_float_map.end()) {
+    MS_LOG(ERROR) << "Convert bits float error, unsupported bits! " << bits;
+    return mind_ir::TensorProto_DataType_UNDEFINED;
+  }
+  return iter->second;
+}
+
+mind_ir::TensorProto_DataType IrExportBuilder::GetMindirDataBitsComplexType(int bits) const {
+  auto iter = g_data_bits_complex_map.find(bits);
+  if (iter == g_data_bits_complex_map.end()) {
     MS_LOG(ERROR) << "Convert bits float error, unsupported bits! " << bits;
     return mind_ir::TensorProto_DataType_UNDEFINED;
   }
@@ -629,6 +706,101 @@ bool IrExportBuilder::SetParamToTensorProto(const ParameterPtr &param, mind_ir::
   return SetTensorProto(param->abstract(), tensor_proto);
 }
 
+bool IrExportBuilder::ConvertMapParameterToMapTensorProto(const ParameterPtr &map_parameter,
+                                                          mind_ir::MapTensorProto *const map_tensor_proto) {
+  if (map_parameter == nullptr || map_tensor_proto == nullptr) {
+    MS_LOG(EXCEPTION) << "MapParameter or MapTensorProto is null!";
+  }
+  MS_LOG(DEBUG) << "ConvertMapParameterToMapTensorProto: " << map_parameter->ToString();
+
+  // parameter name
+  map_tensor_proto->set_name(GetUniqueNodeName(map_parameter));
+
+  auto param_default = map_parameter->default_param();
+  MS_EXCEPTION_IF_NULL(param_default);
+  auto map_tensor = param_default->cast<tensor::MapTensorPtr>();
+  MS_EXCEPTION_IF_NULL(map_tensor);
+  // default value
+  auto default_value = map_tensor->default_value();
+  MS_EXCEPTION_IF_NULL(default_value);
+  auto *default_value_proto = map_tensor_proto->mutable_default_value();
+  MS_EXCEPTION_IF_NULL(default_value_proto);
+  if (!SetValueToAttributeProto(default_value, default_value_proto)) {
+    MS_LOG(ERROR) << "Export default value of MapTensor failed, default_value: " << default_value->ToString();
+    return false;
+  }
+  tensor::MapTensor::ExportData export_data = map_tensor->Export(!this->incremental_);
+  // key_tensor
+  auto *key_tensor_proto = map_tensor_proto->mutable_key_tensor();
+  MS_EXCEPTION_IF_NULL(key_tensor_proto);
+  auto &key_tensor = export_data.key_tensor;
+  MS_EXCEPTION_IF_NULL(key_tensor);
+  if (!SetTensorProto(key_tensor->ToAbstract(), key_tensor_proto)) {
+    MS_LOG(ERROR) << "Export key tensor of MapTensor failed, key_tensor: " << key_tensor->ToString();
+    return false;
+  }
+  // value_tensor
+  auto *value_tensor_proto = map_tensor_proto->mutable_value_tensor();
+  MS_EXCEPTION_IF_NULL(value_tensor_proto);
+  auto &value_tensor = export_data.value_tensor;
+  MS_EXCEPTION_IF_NULL(value_tensor);
+  if (!SetTensorProto(value_tensor->ToAbstract(), value_tensor_proto)) {
+    MS_LOG(ERROR) << "Export value tensor of MapTensor failed, value_tensor: " << value_tensor->ToString();
+    return false;
+  }
+  // status_tensor
+  auto *status_tensor_proto = map_tensor_proto->mutable_status_tensor();
+  MS_EXCEPTION_IF_NULL(status_tensor_proto);
+  auto &status_tensor = export_data.status_tensor;
+  MS_EXCEPTION_IF_NULL(status_tensor);
+  if (!SetTensorProto(status_tensor->ToAbstract(), status_tensor_proto)) {
+    MS_LOG(ERROR) << "Export status tensor of MapTensor failed, status_tensor: " << status_tensor->ToString();
+    return false;
+  }
+  return true;
+}
+
+bool IrExportBuilder::ConvertAbstractMapTensorToAttrProto(const AbstractBasePtr &abstract,
+                                                          mind_ir::AttributeProto *const attr_proto) {
+  auto map_tensor_abs = abstract->cast<abstract::AbstractMapTensorPtr>();
+  MS_EXCEPTION_IF_NULL(map_tensor_abs);
+
+  auto map_tensor_type = map_tensor_abs->map_tensor_type();
+  MS_EXCEPTION_IF_NULL(map_tensor_type);
+  attr_proto->set_type(mind_ir::AttributeProto_AttributeType_MAP_TENSOR);
+  // key_tensor
+  auto key_dtype = map_tensor_type->key_dtype();
+  auto key_shape = {abstract::Shape::kShapeDimAny};
+  auto key_tensor_abs = std::make_shared<abstract::AbstractTensor>(key_dtype, key_shape);
+  auto *key_tensor_proto = attr_proto->add_tensors();
+  MS_EXCEPTION_IF_NULL(key_tensor_proto);
+  if (!SetTensorProto(key_tensor_abs, key_tensor_proto)) {
+    MS_LOG(ERROR) << "Export key tensor abstract of AbstractMapTensor failed, abstract_map_tensor: "
+                  << abstract->ToString();
+    return false;
+  }
+  // value_dtype value_shape
+  auto value_dtype = map_tensor_type->key_dtype();
+  auto value_shape = map_tensor_abs->value_shape()->shape();
+  auto value_tensor_abs = std::make_shared<abstract::AbstractTensor>(value_dtype, value_shape);
+  auto *value_tensor_proto = attr_proto->add_tensors();
+  MS_EXCEPTION_IF_NULL(value_tensor_proto);
+  if (!SetTensorProto(value_tensor_abs, value_tensor_proto)) {
+    MS_LOG(ERROR) << "Export value tensor abstract of AbstractMapTensor failed, abstract_map_tensor: "
+                  << abstract->ToString();
+    return false;
+  }
+  // default_value
+  auto default_value = map_tensor_abs->default_value();
+  auto *default_value_proto = attr_proto->add_values();
+  MS_EXCEPTION_IF_NULL(default_value_proto);
+  if (!SetValueToAttributeProto(default_value, default_value_proto)) {
+    MS_LOG(ERROR) << "Export default value of AbstractMapTensor failed, abstract_map_tensor: " << abstract->ToString();
+    return false;
+  }
+  return true;
+}
+
 bool IrExportBuilder::BuildNodes(const FuncGraphPtr &func_graph, mind_ir::GraphProto *const graph_proto) {
   std::vector<AnfNodePtr> nodes = TopoSort(func_graph->get_return(), SuccIncoming, AlwaysInclude);
   for (const AnfNodePtr &node : nodes) {
@@ -644,7 +816,13 @@ bool IrExportBuilder::BuildNodes(const FuncGraphPtr &func_graph, mind_ir::GraphP
         return false;
       }
     } else {
-      if (!BuildCNode(cnode, graph_proto)) {
+      auto iter = graph_protos_.find(node->func_graph());
+      if (iter == graph_protos_.end()) {
+        MS_LOG(ERROR) << "Can not find the graph proto of func_graph " << node->func_graph()->ToString();
+        return false;
+      }
+      auto owner_graph_proto = iter->second;
+      if (!BuildCNode(cnode, owner_graph_proto)) {
         MS_LOG(ERROR) << "Build proto for cnode " << cnode->DebugString() << " failed.";
         return false;
       }
@@ -677,7 +855,13 @@ std::string IrExportBuilder::GetOpTypeName(const AnfNodePtr &node) {
   if (IsValueNode<Primitive>(node)) {
     PrimitivePtr prim = GetValueNode<PrimitivePtr>(node);
     MS_EXCEPTION_IF_NULL(prim);
-    type_name = "REF::" + GetPrimitiveUniqueName(prim);
+    auto do_sign_prim = prim->cast_ptr<prim::DoSignaturePrimitive>();
+    if (do_sign_prim != nullptr && do_sign_prim->function() != nullptr &&
+        do_sign_prim->function()->isa<MetaFuncGraph>()) {
+      type_name = "REF::MetaFuncGraph::" + do_sign_prim->function()->cast_ptr<MetaFuncGraph>()->name();
+    } else {
+      type_name = "REF::" + GetPrimitiveUniqueName(prim);
+    }
   } else if (IsValueNode<FuncGraph>(node)) {
     FuncGraphPtr fg = GetValueNode<FuncGraphPtr>(node);
     MS_EXCEPTION_IF_NULL(fg);
@@ -690,8 +874,18 @@ std::string IrExportBuilder::GetOpTypeName(const AnfNodePtr &node) {
       MS_LOG(ERROR) << "There is not the name: " << nodeName;
       return "";
     }
+  } else if (IsValueNode<MindIRClassType>(node)) {
+    auto class_type = GetValueNode<MindIRClassTypePtr>(node)->name();
+    // class 'XXX' -> XXX
+    constexpr int64_t path_begin_index = 7;
+    auto str = std::string(class_type.begin() + path_begin_index, class_type.end() - 1);
+    type_name = "REF::ClassType::" + str;
+  } else if (IsValueNode<MetaFuncGraph>(node)) {
+    auto meta_fg = GetValueNode<MetaFuncGraphPtr>(node);
+    MS_EXCEPTION_IF_NULL(meta_fg);
+    type_name = "REF::MetaFuncGraph::" + meta_fg->name();
   } else {
-    MS_LOG(ERROR) << "Need to support op type: " << node->type_name();
+    MS_LOG(ERROR) << "Need to support op type: " << node->DebugString();
     return "";
   }
   MS_LOG(DEBUG) << "ExportType: " << type_name;
@@ -744,10 +938,15 @@ bool IrExportBuilder::SetAbstractToNodeProto(const AbstractBasePtr &abs, mind_ir
     if (!SetCOOTensorToProto(coo_tensor_abs, attr_proto)) {
       return false;
     }
+  } else if (type->isa<TypeNone>()) {
+    attr_proto->set_type(mind_ir::AttributeProto_AttributeType_NONE);
+  } else if (type->isa<MapTensorType>()) {
+    return ConvertAbstractMapTensorToAttrProto(abs, attr_proto);
   } else {
     MS_LOG(ERROR) << "Type of cnode need to be supported: " << type->type_name();
     return false;
   }
+
   return true;
 }
 
@@ -765,7 +964,7 @@ bool IrExportBuilder::SetAbstractToNodeProto(const CNodePtr &node, mind_ir::Node
   }
   mind_ir::AttributeProto *attr_proto = node_proto->add_attribute();
   if (!SetAbstractToNodeProto(abs, attr_proto)) {
-    MS_LOG(ERROR) << "Set shape to NodeProto for " << node->DebugString() << " failed.";
+    MS_LOG(WARNING) << "Set shape to NodeProto for " << node->DebugString() << " failed. abs: " << abs->ToString();
     return false;
   }
   attr_proto->set_name("shape");
@@ -792,11 +991,12 @@ bool IrExportBuilder::BuildCNode(const CNodePtr &node, mind_ir::GraphProto *cons
   }
 
   // Build cnode
-  mind_ir::NodeProto *node_proto = graph_proto->add_node();
   std::string output_name = GetUniqueNodeName(node);
   if (nodeName_.count(output_name) > 0) {
-    MS_LOG(EXCEPTION) << "There is a duplicate name: " << output_name;
+    MS_LOG(INFO) << "There is a duplicate name: " << output_name;
+    return true;
   }
+  mind_ir::NodeProto *node_proto = graph_proto->add_node();
   (void)nodeName_.insert(output_name);
   node_proto->add_output(output_name);
   node_proto->set_name(output_name);
@@ -809,9 +1009,8 @@ bool IrExportBuilder::BuildCNode(const CNodePtr &node, mind_ir::GraphProto *cons
   }
   node_proto->set_op_type(type_name);
   last_node_ = node_proto;
-  // Maybe Tensor or Function or nullptr
   if (!SetAbstractToNodeProto(node, node_proto)) {
-    return false;
+    MS_LOG(DEBUG) << "Fail to export abstract of the node: " << node->DebugString();
   }
 
   (void)std::for_each(input_names.begin(), input_names.end(),
@@ -819,29 +1018,32 @@ bool IrExportBuilder::BuildCNode(const CNodePtr &node, mind_ir::GraphProto *cons
   return true;
 }
 
-std::string IrExportBuilder::BuildInputNode(const AnfNodePtr &node, mind_ir::GraphProto *const graph_proto) {
-  // Return the NodeName that the node has been processed.
-  auto iter = node_name_map_.find(node);
-  if (iter != node_name_map_.end()) {
-    return iter->second;
+bool IrExportBuilder::BuildValueNode(const ValueNodePtr &node, const string &node_name,
+                                     mind_ir::GraphProto *const graph_proto) {
+  // FuncGraphNode don't need to be exported to the proto in this step
+  // check the node has been exported before
+  if (IsValueNode<FuncGraph>(node) || nodeName_.count(node_name) > 0) {
+    return true;
   }
+  (void)nodeName_.insert(node_name);
+  // When node input is a ValueNode, need to create a Constant Node
+  mind_ir::NodeProto *node_proto = graph_proto->add_node();
+  node_proto->set_name(node_name);
+  node_proto->add_output(node_name);
+  if (!SetAttributeProto(node, node_proto)) {
+    return false;
+  }
+  return true;
+}
 
+std::string IrExportBuilder::BuildInputNode(const AnfNodePtr &node, mind_ir::GraphProto *const graph_proto) {
   std::string node_name = GetUniqueNodeName(node);
-  // FuncGraph will be added to functions and the input name is the function name.
-  if (IsValueNode<FuncGraph>(node)) {
-    FuncGraphPtr fg = GetValueNode<FuncGraphPtr>(node);
-    todo_.push_back(fg);
-    return fg->ToString();
-  }
   if (node->isa<ValueNode>()) {
-    (void)nodeName_.insert(node_name);
-    // When node input is a ValueNode, need to create a Constant Node
-    mind_ir::NodeProto *node_proto = graph_proto->add_node();
-    node_proto->set_name(node_name);
-    node_proto->add_output(node_name);
-    if (!SetAttributeProto(node, node_proto)) {
+    if (!BuildValueNode(node->cast<ValueNodePtr>(), node_name, graph_proto)) {
+      MS_LOG(ERROR) << "Export ValueNode Failed";
       return "";
     }
+    MS_LOG(DEBUG) << "Export ValueNode " << node->DebugString() << " success";
   }
   return node_name;
 }
@@ -853,19 +1055,24 @@ std::string IrExportBuilder::GetUniqueNodeName(const AnfNodePtr &node) {
   auto iter = node_name_map_.find(node);
   if (iter != node_name_map_.end()) {
     return iter->second;
-  } else {
-    std::string node_name = GetNodeName(node);
-    // Compatible before. CNode = FuncGraphName:CNodeName:index ,Parameter = FuncGraphName:ParameterName
-    if (node->isa<CNode>()) {
-      node_name = node_name + ":" + std::to_string(GetUniqueID());
-    }
-    // Avoid duplicate name.
-    while (nodeName_.count(node_name) > 0) {
-      node_name = node_name + "_" + std::to_string(GetUniqueID());
-    }
-    node_name_map_[node] = node_name;
-    return node_name;
   }
+  // FuncGraph will be added to functions and the input name is the function name.
+  if (IsValueNode<FuncGraph>(node)) {
+    FuncGraphPtr fg = GetValueNode<FuncGraphPtr>(node);
+    todo_.push_back(fg);
+    return fg->ToString();
+  }
+  std::string node_name = GetNodeName(node);
+  // Compatible before. CNode = FuncGraphName:CNodeName:index ,Parameter = FuncGraphName:ParameterName
+  if (node->isa<CNode>()) {
+    node_name = node_name + ":" + std::to_string(GetUniqueID());
+  }
+  // Avoid duplicate name.
+  while (nodeName_.count(node_name) > 0) {
+    node_name = node_name + "_" + std::to_string(GetUniqueID());
+  }
+  node_name_map_[node] = node_name;
+  return node_name;
 }
 
 std::string IrExportBuilder::GetNodeName(const AnfNodePtr &node) const {
@@ -928,6 +1135,14 @@ bool IrExportBuilder::SetTypeToAttributeProto(const ValuePtr &value, mind_ir::At
       return false;
     }
     tensor_proto->set_data_type(data_type);
+  } else if (value->isa<Complex>()) {
+    tensor_proto->set_name("value0");
+    auto complex_value = value->cast<ComplexPtr>();
+    auto data_type = GetMindirDataBitsComplexType(complex_value->nbits());
+    if (data_type == mind_ir::TensorProto_DataType_UNDEFINED) {
+      return false;
+    }
+    tensor_proto->set_data_type(data_type);
   } else if (value->isa<Bool>()) {
     tensor_proto->set_name("value0");
     tensor_proto->set_data_type(mind_ir::TensorProto_DataType_BOOL);
@@ -958,6 +1173,30 @@ bool IrExportBuilder::SetTypeToAttributeProto(const ValuePtr &value, mind_ir::At
   return true;
 }
 
+bool IrExportBuilder::SetNamedValueToAttributeProto(const ValuePtr &value, mind_ir::AttributeProto *const attr_proto) {
+  if (value->isa<None>()) {
+    attr_proto->set_type(mind_ir::AttributeProto_AttributeType_NONE);
+    MS_LOG(DEBUG) << "Attr string: " << value->type_name();
+  } else if (value->isa<MindIRClassType>()) {
+    attr_proto->set_type(mind_ir::AttributeProto_AttributeType_CLASS_TYPE);
+    auto class_type = GetValue<MindIRClassTypePtr>(value)->name();
+    // class 'XXX' -> XXX
+    constexpr int64_t path_begin_index = 7;
+    auto str = std::string(class_type.begin() + path_begin_index, class_type.end() - 1);
+    attr_proto->set_s(str);
+  } else if (value->isa<MindIRNameSpace>()) {
+    attr_proto->set_type(mind_ir::AttributeProto_AttributeType_NAME_SPACE);
+    attr_proto->set_s(GetValue<MindIRNameSpacePtr>(value)->name_space());
+  } else if (value->isa<MindIRSymbol>()) {
+    attr_proto->set_type(mind_ir::AttributeProto_AttributeType_SYMBOL);
+    attr_proto->set_s(GetValue<MindIRSymbolPtr>(value)->symbol());
+  } else {
+    MS_LOG(ERROR) << "Unsupported named type: " << value->type_name();
+    return false;
+  }
+  return true;
+}
+
 bool IrExportBuilder::SetValueToAttributeProto(const ValuePtr &value, mind_ir::AttributeProto *const attr_proto) {
   if (value == nullptr || attr_proto == nullptr) {
     MS_LOG(EXCEPTION) << "ValuePtr or AttributeProto is null!";
@@ -972,10 +1211,18 @@ bool IrExportBuilder::SetValueToAttributeProto(const ValuePtr &value, mind_ir::A
       return false;
     }
     MS_LOG(DEBUG) << "Attr string: " << value->type_name();
+  } else if (value->isa<ValueDictionary>()) {
+    if (!SetDictToAttributeProto(value->cast<ValueDictionaryPtr>(), attr_proto)) {
+      MS_LOG(ERROR) << "Set dictionary to AttributeProto failed.";
+      return false;
+    }
+    MS_LOG(DEBUG) << "Attr string: " << value->type_name();
   } else if (value->isa<tensor::Tensor>()) {
     return SetTensorToAttributeProto(value, attr_proto);
-  } else if (value->isa<None>()) {
-    attr_proto->set_type(mind_ir::AttributeProto_AttributeType_NONE);
+  } else if (value->isa<Named>()) {
+    return SetNamedValueToAttributeProto(value, attr_proto);
+  } else if (value->isa<TypeNull>()) {
+    attr_proto->set_type(mind_ir::AttributeProto_AttributeType_TYPE_NULL);
     MS_LOG(DEBUG) << "Attr string: " << value->type_name();
   } else if (value->isa<Monad>()) {
     if (value->isa<UMonad>()) {
@@ -984,6 +1231,17 @@ bool IrExportBuilder::SetValueToAttributeProto(const ValuePtr &value, mind_ir::A
       attr_proto->set_type(mind_ir::AttributeProto_AttributeType_IOMONAD);
     } else {
       MS_LOG(ERROR) << "Unsupported Monad type: " << value->type_name();
+      return false;
+    }
+  } else if (value->isa<QuantizationParam>()) {
+    auto quantization_param = value->cast<std::shared_ptr<QuantizationParam>>();
+    attr_proto->set_type(mind_ir::AttributeProto_AttributeType_TENSORS);
+    auto tensor_proto = attr_proto->add_tensors();
+    tensor_proto->set_name(attr_proto->name());
+    auto quant_param_proto = tensor_proto->add_quant_params();
+    auto ret = SetQuantizationParamToAttrProto(quantization_param, quant_param_proto);
+    if (ret != true) {
+      MS_LOG(ERROR) << "QuantizationParam Set Value to AttributeProto Error";
       return false;
     }
   } else {
@@ -1202,8 +1460,54 @@ bool IrExportBuilder::SetSequenceToAttributeProto(const ValueSequencePtr &value,
   return true;
 }
 
-std::string GetBinaryProtoString(const FuncGraphPtr &func_graph) {
-  auto builder = std::make_shared<IrExportBuilder>();
+bool IrExportBuilder::SetDictToAttributeProto(const ValueDictionaryPtr &value_dict,
+                                              mind_ir::AttributeProto *const attr_proto) {
+  if (value_dict == nullptr || attr_proto == nullptr) {
+    MS_LOG(EXCEPTION) << "ValueDictionaryPtr or AttributeProto is null!";
+  }
+  attr_proto->set_type(mind_ir::AttributeProto_AttributeType_DICT);
+  const auto &values = value_dict->value();
+  if (values.empty()) {
+    MS_LOG(DEBUG) << "SetDictToAttributeProto dictionary size is 0";
+    return true;
+  }
+  for (const auto &item : values) {
+    mind_ir::AttributeProto *dict_item_proto = attr_proto->add_values();
+    const auto &key = item.first;
+    dict_item_proto->set_name(GetValue<std::string>(key));
+    const auto &value = item.second;
+    MS_EXCEPTION_IF_NULL(value);
+    mind_ir::AttributeProto *dict_item_value = dict_item_proto->add_values();
+    if (value->isa<ValueSequence>()) {
+      if (!SetSequenceToAttributeProto(value->cast<ValueSequencePtr>(), dict_item_value)) {
+        MS_LOG(ERROR) << "Set sequence to AttributeProto failed.";
+        return false;
+      }
+    } else if (value->isa<ValueDictionary>()) {
+      if (!SetDictToAttributeProto(value->cast<ValueDictionaryPtr>(), dict_item_value)) {
+        MS_LOG(ERROR) << "Set dictionary to AttributeProto failed.";
+        return false;
+      }
+    } else if (value->isa<StringImm>() || value->isa<Scalar>()) {
+      if (!SetScalarToAttributeProto_irs(value, dict_item_value)) {
+        MS_LOG(ERROR) << "Set StringImm or Scalar to AttributeProto failed.";
+        return false;
+      }
+    } else if (value->isa<Number>() || value->isa<tensor::Tensor>()) {
+      if (!SetTypeToAttributeProto_irs(value, dict_item_value)) {
+        MS_LOG(ERROR) << "Set Number or Tensor to AttributeProto failed.";
+        return false;
+      }
+    } else {
+      MS_LOG(EXCEPTION) << "Unsupported type while converting ValueDictionary to AttributeProto: "
+                        << value->type_name();
+    }
+  }
+  return true;
+}
+
+std::string GetBinaryProtoString(const FuncGraphPtr &func_graph, const bool &incremental) {
+  auto builder = std::make_shared<IrExportBuilder>(incremental);
   if (builder == nullptr) {
     MS_LOG(ERROR) << "Create ir exporter failed!";
     return "";

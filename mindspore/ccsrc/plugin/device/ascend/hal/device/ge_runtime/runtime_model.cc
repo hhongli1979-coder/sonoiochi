@@ -116,7 +116,7 @@ void RuntimeModel::InitLabel(const std::shared_ptr<DavinciModel> &davinci_model)
       continue;
     }
     auto label_set_task_info = std::static_pointer_cast<LabelSetTaskInfo>(task_info);
-
+    MS_EXCEPTION_IF_NULL(label_set_task_info);
     if (label_set_task_info->stream_id() >= stream_list_.size()) {
       MS_LOG(EXCEPTION) << "Invalid stream id " << label_set_task_info->stream_id() << " total stream num "
                         << stream_list_.size();
@@ -208,7 +208,7 @@ void RuntimeModel::DistributeTask() {
       }
     }
     if (task->task_name() == kEndGraph) {
-      end_graph_info_map_.emplace(task_id, stream_id);
+      (void)end_graph_info_map_.emplace(task_id, stream_id);
     }
   }
   if (task_list_.empty()) {

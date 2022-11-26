@@ -16,6 +16,7 @@
 
 #include "ops/fractional_max_pool_with_fixed_ksize.h"
 
+#include <iostream>
 #include <string>
 #include <algorithm>
 #include <memory>
@@ -45,34 +46,36 @@ constexpr size_t kOutputShapeDimSize1 = 1;
 constexpr size_t kOutputShapeDimSize2 = 2;
 constexpr size_t kOutputShapeIndex0 = 0;
 constexpr size_t kOutputShapeIndex1 = 1;
+constexpr int kDynamicShape = -1;
 
-abstract::TupleShapePtr FractionalMaxPoolWithFixedKsizeInferShape(const PrimitivePtr &primitive,
-                                                                  const std::vector<AbstractBasePtr> &input_args) {
+void InputCheck(const PrimitivePtr &primitive, const std::vector<int64_t> &x_shape,
+                const std::vector<int64_t> &random_samples_shape) {
   auto data_format = GetValue<std::string>(primitive->GetAttr(kFormat));
   if (data_format != "NCHW") {
-    MS_EXCEPTION(ValueError) << "data_format must be NCHW." << data_format;
+    MS_EXCEPTION(ValueError) << "data_format must be NCHW, but got " << data_format;
   }
 
-  auto x_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->GetShapeTrack())[kShape];
   if (x_shape.size() != kInputDimSize) {
     MS_EXCEPTION(ValueError) << "For FractionalMaxPoolWithFixedKsize, the dimension of input_x must be 4, but got "
                              << x_shape.size();
   }
 
-  auto random_samples_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[1]->GetShapeTrack())[kShape];
   if (random_samples_shape.size() != kRandomSamplesDimSize) {
     MS_EXCEPTION(ValueError) << "For FractionalMaxPoolWithFixedKsize, the dimension of random_samples must be 3, "
                              << "but got " << random_samples_shape.size();
   }
-  if (random_samples_shape[kRandomSamplesDimIndex2] != kRandomSamplesLastDimSize) {
+  if (random_samples_shape[kRandomSamplesDimIndex2] != kRandomSamplesLastDimSize &&
+      random_samples_shape[kRandomSamplesDimIndex2] != kDynamicShape) {
     MS_EXCEPTION(ValueError) << "For FractionalMaxPoolWithFixedKsize, the last dimension size of random_samples must "
                              << "be 2, but got " << random_samples_shape[kRandomSamplesDimIndex2];
   }
 
-  if (x_shape[kInputsDimIndex0] != random_samples_shape[kInputsDimIndex0]) {
+  if (x_shape[kInputsDimIndex0] != random_samples_shape[kInputsDimIndex0] &&
+      x_shape[kInputsDimIndex0] != kDynamicShape && random_samples_shape[kInputsDimIndex0] != kDynamicShape) {
     MS_EXCEPTION(ValueError) << "The first dimension size of input_x and random_samples must be equal.";
   }
-  if (x_shape[kInputsDimIndex1] != random_samples_shape[kInputsDimIndex1]) {
+  if (x_shape[kInputsDimIndex1] != random_samples_shape[kInputsDimIndex1] &&
+      x_shape[kInputsDimIndex1] != kDynamicShape && random_samples_shape[kInputsDimIndex1] != kDynamicShape) {
     MS_EXCEPTION(ValueError) << "The second dimension size of input_x and random_samples must be equal.";
   }
 
@@ -80,6 +83,18 @@ abstract::TupleShapePtr FractionalMaxPoolWithFixedKsizeInferShape(const Primitiv
   if (std::any_of(ksize.begin(), ksize.end(), [](int64_t ksize) { return ksize <= 0; })) {
     MS_EXCEPTION(ValueError) << "invalid ksize, ksize items must be all positive.";
   }
+}
+abstract::TupleShapePtr FractionalMaxPoolWithFixedKsizeInferShape(const PrimitivePtr &primitive,
+                                                                  const std::vector<AbstractBasePtr> &input_args) {
+  auto x_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape())[kShape];
+  if (IsDynamicRank(x_shape)) {
+    abstract::ShapePtr output0_shape = std::make_shared<abstract::Shape>(std::vector<int64_t>{-1, -1, -1, -1});
+    abstract::ShapePtr output1_shape = std::make_shared<abstract::Shape>(std::vector<int64_t>{-1, -1, -1, -1});
+    return std::make_shared<abstract::TupleShape>(std::vector<abstract::BaseShapePtr>{output0_shape, output1_shape});
+  }
+  auto random_samples_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[1]->BuildShape())[kShape];
+  auto ksize = GetValue<std::vector<int64_t>>(primitive->GetAttr("ksize"));
+  InputCheck(primitive, x_shape, random_samples_shape);
   int64_t ksize_h = 0;
   int64_t ksize_w = 0;
   if (ksize.size() == kKsizeDimSize1) {
@@ -109,13 +124,15 @@ abstract::TupleShapePtr FractionalMaxPoolWithFixedKsizeInferShape(const Primitiv
                              << "but got " << output_shape.size();
   }
 
-  if (output_h + ksize_h - 1 > x_shape[kInputsDimIndex2]) {
+  if (output_h + ksize_h - 1 > x_shape[kInputsDimIndex2] &&
+      random_samples_shape[kRandomSamplesDimIndex2] != kDynamicShape) {
     MS_EXCEPTION(ValueError) << "For FractionalMaxPoolWithFixedKsize, ksize height [" << ksize_h
                              << "] + output_shape_h [" << output_h << "] too large relative to input height ["
                              << x_shape[kInputsDimIndex2]
                              << "], conflict with the rule: ksize_h + output_shape_h - 1 <= input_h";
   }
-  if (output_w + ksize_w - 1 > x_shape[kInputsDimIndex3]) {
+  if (output_w + ksize_w - 1 > x_shape[kInputsDimIndex3] &&
+      random_samples_shape[kRandomSamplesDimIndex2] != kDynamicShape) {
     MS_EXCEPTION(ValueError) << "For FractionalMaxPoolWithFixedKsize, ksize width [" << ksize_w
                              << "] + output_shape_w [" << output_w << "] too large relative to input width ["
                              << x_shape[kInputsDimIndex3]
@@ -144,7 +161,7 @@ TuplePtr FractionalMaxPoolWithFixedKsizeInferType(const PrimitivePtr &primitive,
 }
 }  // namespace
 
-MIND_API_BASE_IMPL(FractionalMaxPoolWithFixedKsize, PrimitiveC, BaseOperator);
+MIND_API_OPERATOR_IMPL(FractionalMaxPoolWithFixedKsize, BaseOperator);
 AbstractBasePtr FractionalMaxPoolWithFixedKsizeInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                                      const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
@@ -155,6 +172,37 @@ AbstractBasePtr FractionalMaxPoolWithFixedKsizeInfer(const abstract::AnalysisEng
   auto shapes = FractionalMaxPoolWithFixedKsizeInferShape(primitive, input_args);
   return abstract::MakeAbstract(shapes, types);
 }
+
+void FractionalMaxPoolWithFixedKsize::Init(const std::vector<int64_t> ksize, const std::vector<int64_t> output_shape,
+                                           const std::string data_format) {
+  set_ksize(ksize);
+  set_output_shape(output_shape);
+  set_data_format(data_format);
+}
+
+void FractionalMaxPoolWithFixedKsize::set_ksize(const std::vector<int64_t> ksize) {
+  (void)this->AddAttr("ksize", api::MakeValue(ksize));
+}
+
+void FractionalMaxPoolWithFixedKsize::set_output_shape(const std::vector<int64_t> output_shape) {
+  (void)this->AddAttr("output_shape", api::MakeValue(output_shape));
+}
+
+void FractionalMaxPoolWithFixedKsize::set_data_format(const std::string data_format) {
+  (void)this->AddAttr(kFormat, api::MakeValue(data_format));
+}
+
+std::vector<int64_t> FractionalMaxPoolWithFixedKsize::get_ksize() const {
+  auto value_ptr = GetAttr("ksize");
+  return GetValue<std::vector<int64_t>>(value_ptr);
+}
+
+std::vector<int64_t> FractionalMaxPoolWithFixedKsize::get_output_shape() const {
+  auto value_ptr = GetAttr("output_shape");
+  return GetValue<std::vector<int64_t>>(value_ptr);
+}
+
+std::string FractionalMaxPoolWithFixedKsize::get_data_format() const { return GetValue<std::string>(GetAttr(kFormat)); }
 
 REGISTER_PRIMITIVE_EVAL_IMPL(FractionalMaxPoolWithFixedKsize, prim::kPrimFractionalMaxPoolWithFixedKsize,
                              FractionalMaxPoolWithFixedKsizeInfer, nullptr, true);

@@ -12,63 +12,69 @@ if(MODE_ASCEND_ACL)
     string(STRIP "${PY3_LIBG}" PY3_LIBG)
     message("Python3 general library = " ${PY3_LIBG})
 endif()
+
+if(WIN32)
+    # define this for msvc:dllexport or dllimport
+    add_compile_definitions(BUILDING_DLL)
+endif()
+
 # build mindspore_shared_lib
 include_directories(${CMAKE_SOURCE_DIR}/mindspore/ccsrc)
 include_directories(${CMAKE_SOURCE_DIR}/mindspore/ccsrc/minddata/dataset)
-
-file(GLOB_RECURSE API_OPS_SRC ${CMAKE_CURRENT_SOURCE_DIR} "ops/*.cc")
 
 if(ENABLE_D OR ENABLE_ACL)
     # build 910 and 310 code into one distro, files needed for 310 mode
     add_compile_definitions(ENABLE_ACL)
     include_directories(${CMAKE_SOURCE_DIR}/graphengine/ge)
     include_directories(${CMAKE_BINARY_DIR}/proto/ge)
+endif()
 
+if(MODE_ASCEND_ACL OR BUILD_LITE)
+    add_compile_definitions(MODE_ASCEND_ACL)
     file(GLOB_RECURSE API_ACL_SRC ${CMAKE_CURRENT_SOURCE_DIR}
-            "akg_kernel_register.cc"
             "model/acl/*.cc"
             "model/model_converter_utils/*.cc"
             "graph/acl/*.cc"
             )
 endif()
 
-if(ENABLE_D)
-    # for 910 mode
-    file(GLOB_RECURSE API_MS_INFER_SRC ${CMAKE_CURRENT_SOURCE_DIR}
-        "model/ms/*.cc" "graph/ascend/*.cc")
-endif()
-
-if(ENABLE_GPU)
-    file(GLOB_RECURSE API_MS_INFER_SRC ${CMAKE_CURRENT_SOURCE_DIR}
-        "akg_kernel_register.cc" "model/ms/*.cc" "graph/gpu/*.cc")
-endif()
-
 set(MSLIB_SRC ${CMAKE_CURRENT_SOURCE_DIR}/types.cc
               ${CMAKE_CURRENT_SOURCE_DIR}/context.cc
               ${CMAKE_CURRENT_SOURCE_DIR}/cell.cc
+              ${CMAKE_CURRENT_SOURCE_DIR}/factory.cc
+              ${CMAKE_CURRENT_SOURCE_DIR}/any_utils.cc
               ${CMAKE_CURRENT_SOURCE_DIR}/serialization.cc
               ${CMAKE_CURRENT_SOURCE_DIR}/graph/graph.cc
               ${CMAKE_CURRENT_SOURCE_DIR}/graph/graph_data.cc
               ${CMAKE_CURRENT_SOURCE_DIR}/model/model.cc
               ${CMAKE_CURRENT_SOURCE_DIR}/model/model_impl.cc
-              ${API_MS_INFER_SRC}
               ${API_ACL_SRC}
-              ${API_OPS_SRC}
               )
+if(ENABLE_D OR ENABLE_GPU)
+    list(APPEND MSLIB_SRC ${CMAKE_CURRENT_SOURCE_DIR}/akg_kernel_register.cc)
+endif()
 
-if(ENABLE_D)
-  list(APPEND MSLIB_SRC
-          "${CMAKE_SOURCE_DIR}/mindspore/ccsrc/frontend/parallel/strategy_checkpoint/parallel_strategy_checkpoint.cc"
-          "${CMAKE_SOURCE_DIR}/mindspore/ccsrc/frontend/parallel/tensor_layout/array.cc"
-          "${CMAKE_SOURCE_DIR}/mindspore/ccsrc/frontend/parallel/tensor_layout/map.cc"
-          "${CMAKE_SOURCE_DIR}/mindspore/ccsrc/frontend/parallel/tensor_layout/arrangement.cc"
-          "${CMAKE_SOURCE_DIR}/mindspore/ccsrc/frontend/parallel/tensor_layout/shape_util.cc"
-          "${CMAKE_SOURCE_DIR}/mindspore/ccsrc/backend/common/optimizer/pattern_engine.cc"
-          "${CMAKE_SOURCE_DIR}/mindspore/ccsrc/backend/common/optimizer/helper.cc"
-          "${CMAKE_SOURCE_DIR}/mindspore/ccsrc/backend/common/optimizer/node_pass.cc"
-          "${CMAKE_SOURCE_DIR}/mindspore/ccsrc/backend/common/optimizer/visit.cc"
-          "${CMAKE_SOURCE_DIR}/mindspore/ccsrc/kernel/kernel_build_info.cc"
-          "${CMAKE_SOURCE_DIR}/mindspore/ccsrc/runtime/device/kernel_info.cc")
+if(NOT BUILD_LITE)
+    list(APPEND MSLIB_SRC_DEPEND
+            ${CMAKE_SOURCE_DIR}/mindspore/ccsrc/frontend/parallel/strategy_checkpoint/parallel_strategy_checkpoint.cc)
+    list(APPEND MSLIB_SRC_DEPEND ${CMAKE_SOURCE_DIR}/mindspore/ccsrc/frontend/parallel/tensor_layout/array.cc)
+    list(APPEND MSLIB_SRC_DEPEND ${CMAKE_SOURCE_DIR}/mindspore/ccsrc/frontend/parallel/tensor_layout/map.cc)
+    list(APPEND MSLIB_SRC_DEPEND ${CMAKE_SOURCE_DIR}/mindspore/ccsrc/frontend/parallel/tensor_layout/arrangement.cc)
+    list(APPEND MSLIB_SRC_DEPEND ${CMAKE_SOURCE_DIR}/mindspore/ccsrc/frontend/parallel/tensor_layout/shape_util.cc)
+    list(APPEND MSLIB_SRC_DEPEND ${CMAKE_CURRENT_SOURCE_DIR}/utils.cc)
+endif()
+
+if((MODE_ASCEND_ACL) AND NOT BUILD_LITE)
+    list(APPEND MSLIB_SRC
+        "${CMAKE_SOURCE_DIR}/mindspore/ccsrc/plugin/device/ascend/optimizer/enhancer/add_placeholder_for_dynamic_rnn.cc"
+        "${CMAKE_SOURCE_DIR}/mindspore/ccsrc/backend/common/optimizer/pattern_engine.cc"
+        "${CMAKE_SOURCE_DIR}/mindspore/ccsrc/backend/common/optimizer/helper.cc"
+        "${CMAKE_SOURCE_DIR}/mindspore/ccsrc/backend/common/optimizer/node_pass.cc"
+        "${CMAKE_SOURCE_DIR}/mindspore/ccsrc/backend/common/optimizer/visit.cc"
+        "${CMAKE_SOURCE_DIR}/mindspore/ccsrc/kernel/kernel_build_info.cc"
+        "${CMAKE_SOURCE_DIR}/mindspore/ccsrc/runtime/device/kernel_info.cc")
+    # MODE_ASCEND_ACL don't need reg akg kernel
+    list(REMOVE_ITEM MSLIB_SRC "${CMAKE_CURRENT_SOURCE_DIR}/akg_kernel_register.cc")
 endif()
 
 if(NOT ENABLE_TESTCASES AND NOT BUILD_LITE)
@@ -76,22 +82,11 @@ if(NOT ENABLE_TESTCASES AND NOT BUILD_LITE)
     set(MSLIB_SRC ${MSLIB_SRC} ${CMAKE_SOURCE_DIR}/mindspore/core/utils/status.cc)
 endif()
 
-if(ENABLE_D OR ENABLE_ACL)
-    list(APPEND MSLIB_SRC
-      "${CMAKE_SOURCE_DIR}/mindspore/ccsrc/plugin/device/ascend/optimizer/enhancer/add_placeholder_for_dynamic_rnn.cc")
-endif()
-
-if(ENABLE_GPU)
-    list(APPEND MSLIB_SRC "${CMAKE_SOURCE_DIR}/mindspore/ccsrc/plugin/device/gpu/hal/device/cuda_driver.cc")
-endif()
-
 if(BUILD_LITE)
     list(APPEND MSLIB_SRC "${CMAKE_CURRENT_SOURCE_DIR}/../../../mindspore/ccsrc/utils/config_manager.cc")
     file(GLOB_RECURSE ACL_REMOVE_SRC ${CMAKE_CURRENT_SOURCE_DIR}
             "model/acl/acl_vm/*.cc"
             )
-    list(REMOVE_ITEM MSLIB_SRC
-      "${CMAKE_SOURCE_DIR}/mindspore/ccsrc/plugin/device/ascend/optimizer/enhancer/add_placeholder_for_dynamic_rnn.cc")
     list(REMOVE_ITEM MSLIB_SRC "${CMAKE_CURRENT_SOURCE_DIR}/akg_kernel_register.cc"
             "${CMAKE_CURRENT_SOURCE_DIR}/model/acl/acl_model_multi.cc"
             "${CMAKE_CURRENT_SOURCE_DIR}/model/acl/acl_model.cc"
@@ -103,32 +98,44 @@ if(BUILD_LITE)
 endif()
 
 add_library(mindspore_shared_lib_obj OBJECT ${MSLIB_SRC})
-add_library(mindspore_shared_lib SHARED $<TARGET_OBJECTS:mindspore_shared_lib_obj>)
+add_library(mindspore_shared_lib SHARED $<TARGET_OBJECTS:mindspore_shared_lib_obj> ${MSLIB_SRC_DEPEND})
 if(BUILD_LITE)
     target_link_libraries(mindspore_shared_lib PRIVATE $<TARGET_OBJECTS:_mindspore_transform_graph_ir_obj>)
     add_dependencies(mindspore_shared_lib _mindspore_transform_graph_ir_obj)
 elseif(MODE_ASCEND_ACL)
-    target_link_libraries(mindspore_shared_lib PRIVATE $<TARGET_OBJECTS:_mindspore_transform_graph_ir_obj>
-            $<TARGET_OBJECTS:_mindspore_backend_graph_compiler_obj>
-            $<TARGET_OBJECTS:_mindspore_debug_obj> mindspore_backend_static)
+    target_link_libraries(mindspore_shared_lib PRIVATE _mindspore_transform_graph_ir_obj
+            _mindspore_backend_graph_compiler_obj _mindspore_debug_obj mindspore_backend_static)
     if(MS_BUILD_GRPC)
         target_link_libraries(mindspore_shared_lib PRIVATE mindspore::grpc++)
     endif()
-endif()
-if(NOT BUILD_LITE)
     set_target_properties(mindspore_shared_lib PROPERTIES OUTPUT_NAME mindspore)
+else()
+    if(CMAKE_SYSTEM_NAME MATCHES "Linux")
+        # wheel package and ut
+        add_library(api_lib SHARED ${CMAKE_CURRENT_SOURCE_DIR}/types.cc
+            ${CMAKE_CURRENT_SOURCE_DIR}/context.cc
+            ${CMAKE_CURRENT_SOURCE_DIR}/cell.cc
+            ${CMAKE_CURRENT_SOURCE_DIR}/serialization.cc
+            ${CMAKE_CURRENT_SOURCE_DIR}/graph/graph.cc
+            ${CMAKE_CURRENT_SOURCE_DIR}/graph/graph_data.cc
+            ${CMAKE_CURRENT_SOURCE_DIR}/model/model.cc
+            ${CMAKE_SOURCE_DIR}/mindspore/core/utils/status.cc
+            )
+        target_link_libraries(api_lib PRIVATE mindspore_shared_lib -Wl,--no-as-needed ${PYTHON_LIBRARIES})
+        set_target_properties(api_lib PROPERTIES OUTPUT_NAME mindspore)
+        set_target_properties(api_lib PROPERTIES INSTALL_RPATH "$ORIGIN")
+    endif()
 endif()
 
 if(ENABLE_D OR ENABLE_GPU)
-    target_link_libraries(mindspore_shared_lib PRIVATE -Wl,--as-needed ${PYTHON_LIBRARIES} ${SECUREC_LIBRARY}
-        mindspore_backend mindspore_core mindspore_common proto_input
-        mindspore::protobuf)
+    target_link_libraries(mindspore_shared_lib PRIVATE -Wl,--as-needed ${SECUREC_LIBRARY}
+            mindspore_backend mindspore_core mindspore_common proto_input mindspore::protobuf)
 else()
     if(BUILD_LITE)
         target_link_libraries(mindspore_shared_lib PRIVATE mindspore_core ${SECUREC_LIBRARY})
     else()
         target_link_libraries(mindspore_shared_lib PRIVATE ${PY3_LIBG} ${SECUREC_LIBRARY}
-                mindspore mindspore_core mindspore_common proto_input mindspore::protobuf)
+                mindspore_backend mindspore mindspore_core mindspore_common proto_input mindspore::protobuf)
     endif()
 endif()
 
@@ -144,7 +151,7 @@ if(CMAKE_SYSTEM_NAME MATCHES "Linux")
     target_link_options(mindspore_shared_lib PRIVATE -Wl,-init,common_log_init)
 endif()
 
-if(ENABLE_D OR ENABLE_ACL)
+if(MODE_ASCEND_ACL OR MSLITE_ENABLE_ACL)
     # 310 mode
     add_compile_definitions(ENABLE_DVPP_INTERFACE)
     find_library(acl libascendcl.so ${ASCEND_CANN_RUNTIME_PATH} ${ASCEND_TOOLKIT_RUNTIME_PATH})
@@ -158,45 +165,34 @@ if(ENABLE_D OR ENABLE_ACL)
     find_library(libaicore_utils libaicore_utils.so ${ASCEND_CANN_RUNTIME_PATH} ${ASCEND_TOOLKIT_RUNTIME_PATH})
     find_library(libaicpu_engine_common libaicpu_engine_common.so ${ASCEND_CANN_RUNTIME_PATH}
             ${ASCEND_TOOLKIT_RUNTIME_PATH})
+    find_library(GE_RUNNER ge_runner ${ASCEND_CANN_RUNTIME_PATH} ${ASCEND_TOOLKIT_RUNTIME_PATH})
 
     target_link_libraries(mindspore_shared_lib PRIVATE -Wl,--no-as-needed graph ${ge_compiler}
             ${acl_retr} ${acl_cblas} ${acl_dvpp} ${acl_runtime} ${libplatform} ${libcompress} ${libopskernel}
-            ${libaicore_utils} ${libaicpu_engine_common} ${acl})
+            ${libaicore_utils} ${libaicpu_engine_common} ${acl} ${GE_RUNNER})
     add_dependencies(mindspore_shared_lib_obj graph)
     add_dependencies(mindspore_shared_lib graph)
 endif()
 
-
-# Before build inference
-if(ENABLE_D)
-    find_library(adump_server libadump_server.a ${ASCEND_CANN_RUNTIME_PATH} ${ASCEND_TOOLKIT_RUNTIME_PATH})
-    target_link_libraries(mindspore_shared_lib PRIVATE ${adump_server})
-endif()
-
-if(ENABLE_GPU)
-    target_link_libraries(mindspore_shared_lib PRIVATE cuda_ops
-                          ${CUBLAS_LIBRARY_PATH}
-                          ${CUDA_PATH}/lib64/libcurand.so
-                          ${CUDNN_LIBRARY_PATH}
-                          ${CUDA_PATH}/lib64/libcudart.so
-                          ${CUDA_PATH}/lib64/stubs/libcuda.so
-                          ${CUDA_PATH}/lib64/libcusolver.so
-                          ${CUDA_PATH}/lib64/libcufft.so)
-endif()
-
 if(CMAKE_SYSTEM_NAME MATCHES "Linux")
 # duplicate, should be remove after backend decoupling is done
-    set(MINDSPORE_RPATH $ORIGIN)
-    if(ENABLE_D OR ENABLE_ACL)
-        set(MINDSPORE_RPATH ${MINDSPORE_RPATH}:/usr/local/Ascend/nnae/latest/lib64)
-        set(MINDSPORE_RPATH ${MINDSPORE_RPATH}:/usr/local/Ascend/ascend-toolkit/latest/lib64)
-        set(MINDSPORE_RPATH ${MINDSPORE_RPATH}:/usr/local/Ascend/latest/lib64)
-        set(MINDSPORE_RPATH ${MINDSPORE_RPATH}:/usr/local/Ascend/opp/op_impl/built-in/ai_core/tbe/op_tiling)
-        set(MINDSPORE_RPATH
-            ${MINDSPORE_RPATH}:/usr/local/Ascend/nnae/latest/opp/op_impl/built-in/ai_core/tbe/op_tiling)
-        set(MINDSPORE_RPATH
-            ${MINDSPORE_RPATH}:/usr/local/Ascend/ascend-toolkit/latest/opp/op_impl/built-in/ai_core/tbe/op_tiling)
-        set(MINDSPORE_RPATH ${MINDSPORE_RPATH}:/usr/local/Ascend/latest/opp/op_impl/built-in/ai_core/tbe/op_tiling)
+    set(MINDSPORE_SHARED_LIB_RPATH $ORIGIN)
+    if(MODE_ASCEND_ACL)
+        set(MINDSPORE_SHARED_LIB_RPATH ${MINDSPORE_SHARED_LIB_RPATH}:/usr/local/Ascend/nnae/latest/lib64)
+        set(MINDSPORE_SHARED_LIB_RPATH ${MINDSPORE_SHARED_LIB_RPATH}:/usr/local/Ascend/ascend-toolkit/latest/lib64)
+        set(MINDSPORE_SHARED_LIB_RPATH ${MINDSPORE_SHARED_LIB_RPATH}:/usr/local/Ascend/latest/lib64)
+        set(MINDSPORE_SHARED_LIB_RPATH
+            ${MINDSPORE_SHARED_LIB_RPATH}:/usr/local/Ascend/opp/op_impl/built-in/ai_core/tbe/op_tiling)
+        set(MINDSPORE_SHARED_LIB_RPATH
+            ${MINDSPORE_SHARED_LIB_RPATH}:/usr/local/Ascend/nnae/latest/opp/op_impl/built-in/ai_core/tbe/op_tiling)
+        set(MINDSPORE_SHARED_LIB_RPATH "${MINDSPORE_SHARED_LIB_RPATH}\
+            :/usr/local/Ascend/ascend-toolkit/latest/opp/op_impl/built-in/ai_core/tbe/op_tiling")
+        set(MINDSPORE_SHARED_LIB_RPATH
+            ${MINDSPORE_SHARED_LIB_RPATH}:/usr/local/Ascend/latest/opp/op_impl/built-in/ai_core/tbe/op_tiling)
+        set(MINDSPORE_SHARED_LIB_RPATH "${MINDSPORE_SHARED_LIB_RPATH}\
+            :/usr/local/Ascend/ascend-toolkit/latest/opp/built-in/op_impl/ai_core/tbe/op_tiling")
+        set(MINDSPORE_SHARED_LIB_RPATH
+            ${MINDSPORE_SHARED_LIB_RPATH}:/usr/local/Ascend/latest/opp/built-in/op_impl/ai_core/tbe/op_tiling)
     endif()
-    set_target_properties(mindspore_shared_lib PROPERTIES INSTALL_RPATH ${MINDSPORE_RPATH})
+    set_target_properties(mindspore_shared_lib PROPERTIES INSTALL_RPATH ${MINDSPORE_SHARED_LIB_RPATH})
 endif()

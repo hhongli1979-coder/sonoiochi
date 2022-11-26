@@ -21,17 +21,29 @@
 #include <memory>
 #include <string>
 #include <utility>
+#include "kernel/oplib/op_info_keys.h"
 #include "ir/dtype.h"
 #include "ir/kernel_info_dev.h"
 #include "kernel/kernel.h"
 
+#ifdef OPAQUE
+#undef OPAQUE
+#endif
+
 namespace mindspore {
 namespace kernel {
-class KernelBuildInfo {
+enum KernelObjectType : int {
+  TENSOR = 0,
+  SCALAR,
+  TUPLE,
+  TUPLE_UNFOLD,
+};
+
+class BACKEND_EXPORT KernelBuildInfo {
  public:
   class KernelBuildInfoBuilder;
 
-  KernelBuildInfo() {}
+  KernelBuildInfo() = default;
 
   ~KernelBuildInfo() = default;
 
@@ -46,8 +58,6 @@ class KernelBuildInfo {
   TypeId GetOutputDeviceType(size_t output_index) const;
 
   std::string GetInputReshapeType(size_t input_index) const;
-
-  std::string GetInputValueDepend(size_t input_index) const;
 
   bool IsInputDefaultPadding() const;
 
@@ -64,6 +74,10 @@ class KernelBuildInfo {
   const std::vector<TypeId> &GetAllInputDeviceTypes() const;
 
   const std::vector<TypeId> &GetAllOutputDeviceTypes() const;
+
+  const std::vector<KernelObjectType> &GetAllInputKernelObjectTypes() const;
+
+  const std::vector<KernelObjectType> &GetAllOutputKernelObjectTypes() const;
 
   std::vector<std::string> GetAllOutputReshapeType() const;
 
@@ -114,14 +128,15 @@ class KernelBuildInfo {
   std::vector<std::string> output_reshape_type_;
   std::vector<TypeId> inputs_device_type_;
   std::vector<TypeId> outputs_device_type_;
+  std::vector<KernelObjectType> inputs_kernel_object_type_;
+  std::vector<KernelObjectType> outputs_kernel_object_type_;
   std::vector<nlohmann::json> output_data_desc_;
-  std::vector<std::string> input_value_depend_;
-  FusionType fusion_type_{OPAQUE};
+  FusionType fusion_type_{kernel::FusionType::OPAQUE};
   Processor processor_{AICORE};
 };
 using KernelBuildInfoPtr = std::shared_ptr<KernelBuildInfo>;
 
-class KernelBuildInfo::KernelBuildInfoBuilder {
+class BACKEND_EXPORT KernelBuildInfo::KernelBuildInfoBuilder {
  public:
   KernelBuildInfoBuilder() { kernel_build_info_ = std::make_shared<KernelBuildInfo>(); }
 
@@ -137,7 +152,6 @@ class KernelBuildInfo::KernelBuildInfoBuilder {
       (void)kernel_build_info_->inputs_device_type_.emplace_back(kernel_build_info->GetInputDeviceType(index));
       (void)kernel_build_info_->inputs_format_.emplace_back(kernel_build_info->GetInputFormat(index));
       (void)kernel_build_info_->input_reshape_type_.emplace_back(kernel_build_info->GetInputReshapeType(index));
-      (void)kernel_build_info_->input_value_depend_.emplace_back(kernel_build_info->GetInputValueDepend(index));
     }
     for (size_t index = 0; index < kernel_build_info->GetOutputNum(); ++index) {
       (void)kernel_build_info_->outputs_device_type_.emplace_back(kernel_build_info->GetOutputDeviceType(index));
@@ -161,8 +175,6 @@ class KernelBuildInfo::KernelBuildInfoBuilder {
   void SetOutputsDeviceType(const std::vector<TypeId> &outputs_device_type);
 
   void SetInputsReshapeType(const std::vector<std::string> &input_reshape_type);
-
-  void SetInputsValueDepend(const std::vector<std::string> &input_value_depend);
 
   void SetOutputsReshapeType(const std::vector<std::string> &output_reshape_type);
 

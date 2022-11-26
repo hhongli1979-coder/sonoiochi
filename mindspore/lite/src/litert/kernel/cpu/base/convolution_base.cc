@@ -109,8 +109,12 @@ int ConvolutionBaseCPUKernel::Prepare() {
   auto input = this->in_tensors_.front();
   auto output = this->out_tensors_.front();
   CHECK_NULL_RETURN(input);
+  CHECK_NULL_RETURN(in_tensors_[1]);
   CHECK_NULL_RETURN(output);
   CHECK_NULL_RETURN(conv_param_);
+  MS_CHECK_TRUE_MSG(input->shape().size() == C4NUM, RET_ERROR, "Conv-like: input-shape should be 4D.");
+  MS_CHECK_TRUE_MSG(in_tensors_[1]->shape().size() == C4NUM, RET_ERROR, "Conv-like: weight-shape only support 4D.");
+  MS_CHECK_TRUE_MSG(output->shape().size() == C4NUM, RET_ERROR, "Conv-like: out-shape should be 4D.");
   conv_param_->input_batch_ = input->Batch();
   conv_param_->input_h_ = input->Height();
   conv_param_->input_w_ = input->Width();
@@ -136,8 +140,8 @@ bool ConvolutionBaseCPUKernel::CheckParamsValid() const {
   MS_CHECK_GT(conv_param_->dilation_w_, 0, false);
   MS_CHECK_GT(conv_param_->stride_h_, 0, false);
   MS_CHECK_GT(conv_param_->stride_w_, 0, false);
-  MS_CHECK_TRUE_MSG(conv_param_->kernel_h_ = weight->Height(), false, "Invalid kernel height in conv params.");
-  MS_CHECK_TRUE_MSG(conv_param_->kernel_w_ = weight->Width(), false, "Invalid kernel Width in conv params.");
+  MS_CHECK_TRUE_MSG(conv_param_->kernel_h_ == weight->Height(), false, "Invalid kernel height in conv params.");
+  MS_CHECK_TRUE_MSG(conv_param_->kernel_w_ == weight->Width(), false, "Invalid kernel Width in conv params.");
   if (conv_param_->group_ > conv_param_->input_channel_) {
     conv_param_->group_ = conv_param_->input_channel_;
   }
@@ -216,6 +220,19 @@ int ConvolutionBaseCPUKernel::CheckResizeValid() {
   auto filter_in_channel = filter_tensor->Channel();
   int resize_in_channel = in_tensors_.at(kInputIndex)->Channel();
   if (filter_in_channel != resize_in_channel) {
+    MS_LOG(ERROR) << "Channel of resized input should be equal to in channel of filter.";
+    return RET_ERROR;
+  }
+  return RET_OK;
+}
+
+int ConvolutionBaseCPUKernel::CheckDeconvResizeValid() {
+  // ===============check in channel================= //
+  auto filter_tensor = in_tensors_.at(kWeightIndex);
+  CHECK_NULL_RETURN(filter_tensor);
+  auto filter_out_channel = filter_tensor->Batch();
+  int resize_out_channel = in_tensors_.at(kInputIndex)->Channel();
+  if (filter_out_channel != resize_out_channel) {
     MS_LOG(ERROR) << "Channel of resized input should be equal to in channel of filter.";
     return RET_ERROR;
   }
@@ -308,6 +325,7 @@ int ConvolutionBaseCPUKernel::MallocQuantParam() {
 
 int ConvolutionBaseCPUKernel::SetInputTensorQuantParam() {
   auto input_tensor = in_tensors_.at(kInputIndex);
+  CHECK_NULL_RETURN(input_tensor);
   auto in_arg_num = conv_quant_arg_->input_arg_num_;
   if (in_arg_num == kPerTensor) {
     auto input_quant_arg = input_tensor->quant_params().front();
@@ -323,6 +341,7 @@ int ConvolutionBaseCPUKernel::SetInputTensorQuantParam() {
 
 int ConvolutionBaseCPUKernel::SetFilterTensorQuantParam() {
   auto weight_tensor = in_tensors_.at(kWeightIndex);
+  CHECK_NULL_RETURN(weight_tensor);
   auto weight_arg_num = conv_quant_arg_->filter_arg_num_;
   if (weight_arg_num == kPerTensor) {
     auto weight_quant_arg = weight_tensor->quant_params().front();
@@ -340,6 +359,7 @@ int ConvolutionBaseCPUKernel::SetFilterTensorQuantParam() {
 
 int ConvolutionBaseCPUKernel::SetOutputTensorQuantParam() {
   auto output_tensor = out_tensors_.at(kOutputIndex);
+  CHECK_NULL_RETURN(output_tensor);
   auto out_arg_num = conv_quant_arg_->output_arg_num_;
   if (out_arg_num == kPerTensor) {
     auto output_quant_arg = output_tensor->quant_params().front();
@@ -478,7 +498,8 @@ void ConvolutionBaseCPUKernel::UpdateOriginWeightAndBias() {
   if (in_tensors_.at(kWeightIndex)->data() != nullptr) {
     origin_weight_ = in_tensors_.at(kWeightIndex)->data();
   }
-  if (in_tensors_.size() == kInputSize2 && in_tensors_.at(kBiasIndex)->data() != nullptr) {
+  if (in_tensors_.size() == kInputSize2 && in_tensors_.at(kBiasIndex) != nullptr &&
+      in_tensors_.at(kBiasIndex)->data() != nullptr) {
     origin_bias_ = in_tensors_.at(kBiasIndex)->data();
   }
 }

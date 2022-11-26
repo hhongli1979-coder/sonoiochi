@@ -21,6 +21,7 @@ from mindspore.ops import functional as F, composite as C, operations as P
 from mindspore.common.initializer import initializer
 from mindspore.common.parameter import Parameter, ParameterTuple
 from mindspore.common.tensor import Tensor
+import mindspore.ops as ops
 import mindspore.nn as nn
 import mindspore.common.dtype as mstype
 import mindspore.log as logger
@@ -87,8 +88,8 @@ def _clip_grad(clip_type, clip_value, grad):
         return grad
     dt = F.dtype(grad)
     if clip_type == 0:
-        new_grad = C.clip_by_value(grad, F.cast(F.tuple_to_array((-clip_value,)), dt),
-                                   F.cast(F.tuple_to_array((clip_value,)), dt))
+        new_grad = ops.clip_by_value(grad, F.cast(F.tuple_to_array((-clip_value,)), dt),
+                                     F.cast(F.tuple_to_array((clip_value,)), dt))
     else:
         new_grad = nn.ClipByNorm()(grad, F.cast(F.tuple_to_array((clip_value,)), dt))
     return new_grad
@@ -210,7 +211,7 @@ def find_net_layertype_recur(net, layertype_map):
             if subcell.gamma.requires_grad:
                 layertype_map.append(BatchNorm)
         elif isinstance(subcell, (nn.Conv2d, nn.Dense, nn.Embedding, nn.Conv2dTranspose, nn.Conv1d, nn.Conv1dTranspose,
-                                  nn.BatchNorm1d, nn.GroupNorm, nn.GlobalBatchNorm)):
+                                  nn.BatchNorm1d, nn.GroupNorm)):
             if isinstance(subcell, (nn.Dense, nn.Conv2d)):
                 get_layer_type_for_dense_and_conv(subcell, prefix, layertype_map)
             else:
@@ -270,11 +271,11 @@ def thor(net, learning_rate, damping, momentum, weight_decay=0.0, loss_scale=1.0
             \otimes\left(G_{i}^{(k)}+\lambda I\right)^{-1}\right) \nabla_{w_{i}} J^{(k)}
         \end{array}
 
-    :math:`a_{i-1}` represents the input of i-th layer,and which is the activations of previous layer,
-    :math:`D_{s_i}` represents the derivative of the loss function of the output of the i-th layer,
-    :math:`I` represents the identity matrix,
-    :math:`\lambda` represents :math:`damping`, :math:`g_i` represents gradients of the i-th layer,
-    :math:`\otimes` represents Kronecker product, :math:`\gamma` represents 'learning rate'
+    :math:`a_{i-1}` represents the input of i-th layer,and which is the activations of previous layer.
+    :math:`D_{s_i}` represents the derivative of the loss function of the output of the i-th layer.
+    :math:`I` represents the identity matrix.
+    :math:`\lambda` represents :math:`damping`, :math:`g_i` represents gradients of the i-th layer.
+    :math:`\otimes` represents Kronecker product, :math:`\gamma` represents 'learning rate'.
 
     Note:
         When a parameter group is separated, 'weight_decay' of each group is applied to the corresponding parameter.
@@ -337,6 +338,12 @@ def thor(net, learning_rate, damping, momentum, weight_decay=0.0, loss_scale=1.0
         ``Ascend`` ``GPU``
 
     Examples:
+        .. note::
+            Before running the following example, you need to customize the network Net and
+            dataset preparation function create_dataset. Refer to
+            `Building a Network <https://www.mindspore.cn/tutorials/en/master/beginner/model.html>`_
+            and `Dataset <https://www.mindspore.cn/tutorials/en/master/beginner/dataset.html>`_ .
+
         >>> import mindspore as ms
         >>> from mindspore.nn import thor
         >>> from mindspore import nn

@@ -150,7 +150,8 @@ class GradOperation : public MetaFuncGraph {
   MS_DECLARE_PARENT(GradOperation, MetaFuncGraph)
 
   FuncGraphPtr GetGrad(const AnfNodePtr &j, const AnfNodePtr &weights, const AnfNodePtr &position,
-                       const std::vector<AnfNodePtr> &forward_graph_params, bool enable_tuple_grad) const;
+                       const std::vector<AnfNodePtr> &forward_graph_params, bool enable_tuple_grad,
+                       bool is_weights_none) const;
 
   FuncGraphPtr GenerateFuncGraph(const AbstractBasePtrList &args_spec_list) override;
 
@@ -164,7 +165,8 @@ class GradOperation : public MetaFuncGraph {
 
  private:
   void GradByParameter(const FuncGraphPtr &k_child, const AnfNodePtr &f_app, const AnfNodePtr &bprop,
-                       const AnfNodePtr &weights, const AnfNodePtr &position, bool enable_tuple_grad) const;
+                       const AnfNodePtr &weights, const AnfNodePtr &position, bool enable_tuple_grad,
+                       bool is_weights_none) const;
 };
 using GradOperationPtr = std::shared_ptr<GradOperation>;
 
@@ -267,17 +269,22 @@ class Shard : public MetaFuncGraph {
  public:
   explicit Shard(const string &name) : MetaFuncGraph(name) {
     signatures_ =
-      // def shard(func:read, weight_list:read, in_axes:read, out_axes:read, device:read, level:read):
+      // def shard(func:read, weight_list:read, in_axes:read, out_axes:read, parameter_plan:read, device:read,
+      // level:read):
       std::vector<Signature>({{"func", SignatureEnumRW::kRWRead, SignatureEnumKind::kKindDefault},
                               {"in_axes", SignatureEnumRW::kRWRead, SignatureEnumKind::kKindDefault},
                               {"out_axes", SignatureEnumRW::kRWRead, SignatureEnumKind::kKindDefault},
                               {"device", SignatureEnumRW::kRWRead, SignatureEnumKind::kKindDefault},
                               {"level", SignatureEnumRW::kRWRead, SignatureEnumKind::kKindDefault}});
+    kShardInputSize = signatures_.size();
   }
   ~Shard() override = default;
   MS_DECLARE_PARENT(Shard, MetaFuncGraph)
 
   FuncGraphPtr GenerateFuncGraph(const AbstractBasePtrList &args_spec_list) override;
+
+ private:
+  size_t kShardInputSize = 0;
 };
 
 class VmapOperation : public MetaFuncGraph {
@@ -286,7 +293,7 @@ class VmapOperation : public MetaFuncGraph {
   ~VmapOperation() override = default;
   MS_DECLARE_PARENT(VmapOperation, MetaFuncGraph)
 
-  FuncGraphPtr GetVmap(const AnfNodePtr &vmap, const std::vector<AnfNodePtr> &forward_graph_params) const;
+  FuncGraphPtr GetVmap(const AnfNodePtr &vmap, int param_number) const;
 
   FuncGraphPtr GenerateFuncGraph(const AbstractBasePtrList &args_spec_list) override;
 };

@@ -60,7 +60,7 @@ def _check_input_dtype_same_and_valid(args_name, args_value, valid_values, cls_n
     validator.check_types_same_and_valid(args, valid_values, cls_name)
 
 
-@constexpr
+@constexpr(check=False)
 def _check_is_tensor(param_name, input_data, cls_name):
     """Internal function, used to check whether the input data is Tensor."""
     if input_data is not None and not isinstance(P.typeof(input_data), mstype.tensor_type):
@@ -666,7 +666,7 @@ class GRU(_RNNBase):
 
     Apply GRU layer to the input.
 
-    There are two gates in a GRU model; one is update gate and the other is reset gate.
+    There are two gates in a GRU model. One is update gate and the other is reset gate.
     Denote two consecutive time nodes as :math:`t-1` and :math:`t`.
     Given an input :math:`x_t` at time :math:`t`, a hidden state :math:`h_{t-1}`, the update and reset gate at
     time :math:`t` is computed using a gating mechanism. Update gate :math:`z_t` is designed to protect the cell
@@ -674,7 +674,7 @@ class GRU(_RNNBase):
     information should be reset from old hidden state. New memory state :math:`{n}_t` is
     calculated with the current input, on which the reset gate will be applied. Finally, current hidden state
     :math:`h_{t}` is computed with the calculated update grate and new memory state. The complete
-    formulation is as follows.
+    formulation is as follows:
 
     .. math::
         \begin{array}{ll}

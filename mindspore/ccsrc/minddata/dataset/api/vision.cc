@@ -15,10 +15,10 @@
  */
 
 #include "minddata/dataset/include/dataset/vision.h"
-#ifdef ENABLE_ACL
+#if defined(WITH_BACKEND) || defined(ENABLE_ACL) || defined(ENABLE_DVPP)
 #include "minddata/dataset/include/dataset/vision_ascend.h"
-#include "minddata/dataset/kernels/ir/vision/ascend_vision_ir.h"
 #endif
+#include "minddata/dataset/kernels/ir/vision/ascend_vision_ir.h"
 
 #include "minddata/dataset/kernels/ir/vision/adjust_brightness_ir.h"
 #include "minddata/dataset/kernels/ir/vision/adjust_contrast_ir.h"
@@ -45,9 +45,10 @@
 #include "minddata/dataset/kernels/ir/vision/mixup_batch_ir.h"
 #include "minddata/dataset/kernels/ir/vision/normalize_ir.h"
 #include "minddata/dataset/kernels/ir/vision/normalize_pad_ir.h"
-#include "minddata/dataset/kernels/ir/vision/pad_ir.h"
 #include "minddata/dataset/kernels/ir/vision/pad_to_size_ir.h"
+#include "minddata/dataset/kernels/ir/vision/perspective_ir.h"
 #include "minddata/dataset/kernels/ir/vision/posterize_ir.h"
+#include "minddata/dataset/kernels/ir/vision/rand_augment_ir.h"
 #include "minddata/dataset/kernels/ir/vision/random_adjust_sharpness_ir.h"
 #include "minddata/dataset/kernels/ir/vision/random_affine_ir.h"
 #include "minddata/dataset/kernels/ir/vision/random_auto_contrast_ir.h"
@@ -72,7 +73,6 @@
 #include "minddata/dataset/kernels/ir/vision/random_solarize_ir.h"
 #include "minddata/dataset/kernels/ir/vision/random_vertical_flip_ir.h"
 #include "minddata/dataset/kernels/ir/vision/random_vertical_flip_with_bbox_ir.h"
-#include "minddata/dataset/kernels/ir/vision/rescale_ir.h"
 #include "minddata/dataset/kernels/ir/vision/resize_ir.h"
 #include "minddata/dataset/kernels/ir/vision/resize_preserve_ar_ir.h"
 #include "minddata/dataset/kernels/ir/vision/resize_with_bbox_ir.h"
@@ -84,12 +84,17 @@
 #include "minddata/dataset/kernels/ir/vision/rotate_ir.h"
 #include "minddata/dataset/kernels/ir/vision/slice_patches_ir.h"
 #include "minddata/dataset/kernels/ir/vision/solarize_ir.h"
-#include "minddata/dataset/kernels/ir/vision/swap_red_blue_ir.h"
 #include "minddata/dataset/kernels/ir/vision/to_tensor_ir.h"
 #include "minddata/dataset/kernels/ir/vision/trivial_augment_wide_ir.h"
 #include "minddata/dataset/kernels/ir/vision/uniform_aug_ir.h"
 #include "minddata/dataset/kernels/ir/vision/vertical_flip_ir.h"
 #include "minddata/dataset/util/log_adapter.h"
+
+#if !defined(ENABLE_ANDROID) || defined(ENABLE_CLOUD_FUSION_INFERENCE)
+#include "minddata/dataset/kernels/ir/vision/pad_ir.h"
+#include "minddata/dataset/kernels/ir/vision/rescale_ir.h"
+#include "minddata/dataset/kernels/ir/vision/swap_red_blue_ir.h"
+#endif
 
 #ifndef ENABLE_ANDROID
 #include "minddata/dataset/kernels/image/image_utils.h"
@@ -277,13 +282,13 @@ std::shared_ptr<TensorOperation> CenterCrop::Parse() { return std::make_shared<C
 
 std::shared_ptr<TensorOperation> CenterCrop::Parse(const MapTargetDevice &env) {
   if (env == MapTargetDevice::kAscend310) {
-#ifdef ENABLE_ACL
+#if defined(WITH_BACKEND) || defined(ENABLE_ACL) || defined(ENABLE_DVPP)
     std::vector<uint32_t> usize_;
     usize_.reserve(data_->size_.size());
     std::transform(data_->size_.begin(), data_->size_.end(), std::back_inserter(usize_),
                    [](int32_t i) { return (uint32_t)i; });
     return std::make_shared<DvppCropJpegOperation>(usize_);
-#endif  // ENABLE_ACL
+#endif
   } else if (env == MapTargetDevice::kCpu) {
     return std::make_shared<CenterCropOperation>(data_->size_);
   }
@@ -366,17 +371,16 @@ std::shared_ptr<TensorOperation> Decode::Parse() { return std::make_shared<Decod
 
 std::shared_ptr<TensorOperation> Decode::Parse(const MapTargetDevice &env) {
   if (env == MapTargetDevice::kAscend310) {
-#ifdef ENABLE_ACL
+#if defined(WITH_BACKEND) || defined(ENABLE_ACL) || defined(ENABLE_DVPP)
     return std::make_shared<DvppDecodeJpegOperation>();
-#endif  // ENABLE_ACL
+#endif
   } else if (env == MapTargetDevice::kCpu) {
     return std::make_shared<DecodeOperation>(data_->rgb_);
   }
   MS_LOG(ERROR) << "Unsupported MapTargetDevice, only supported kCpu and kAscend310.";
   return nullptr;
 }
-
-#ifdef ENABLE_ACL
+#if defined(WITH_BACKEND) || defined(ENABLE_ACL) || defined(ENABLE_DVPP)
 // DvppDecodeVideo Transform Operation.
 struct DvppDecodeVideo::Data {
   Data(const std::vector<uint32_t> &size, VdecStreamFormat type, VdecOutputFormat out_format, const std::string &output)
@@ -442,7 +446,9 @@ std::shared_ptr<TensorOperation> DvppDecodeResizeCropJpeg::Parse() {
 
 std::shared_ptr<TensorOperation> DvppDecodeResizeCropJpeg::Parse(const MapTargetDevice &env) {
   if (env == MapTargetDevice::kAscend310) {
+#if defined(WITH_BACKEND) || defined(ENABLE_ACL)
     return std::make_shared<DvppDecodeResizeCropOperation>(data_->crop_, data_->resize_);
+#endif
   }
   MS_LOG(ERROR) << "Unsupported MapTargetDevice, only supported kAscend310.";
   return nullptr;
@@ -460,9 +466,35 @@ std::shared_ptr<TensorOperation> DvppDecodePng::Parse(const MapTargetDevice &env
   MS_LOG(ERROR) << "Unsupported MapTargetDevice, only supported kAscend310.";
   return nullptr;
 }
-#endif  // ENABLE_ACL
-
+#endif
 #ifndef ENABLE_ANDROID
+
+// EncodeJpeg Function.
+Status EncodeJpeg(const mindspore::MSTensor &image, mindspore::MSTensor *output, int quality) {
+  RETURN_UNEXPECTED_IF_NULL(output);
+  std::shared_ptr<dataset::Tensor> input;
+  RETURN_IF_NOT_OK(Tensor::CreateFromMSTensor(image, &input));
+  std::shared_ptr<dataset::Tensor> de_tensor;
+  RETURN_IF_NOT_OK(mindspore::dataset::EncodeJpeg(input, &de_tensor, quality));
+  CHECK_FAIL_RETURN_UNEXPECTED(de_tensor->HasData(),
+                               "EncodeJpeg: get an empty tensor with shape " + de_tensor->shape().ToString());
+  *output = mindspore::MSTensor(std::make_shared<DETensor>(de_tensor));
+  return Status::OK();
+}
+
+// EncodePng Function.
+Status EncodePng(const mindspore::MSTensor &image, mindspore::MSTensor *output, int compression_level) {
+  RETURN_UNEXPECTED_IF_NULL(output);
+  std::shared_ptr<dataset::Tensor> input;
+  RETURN_IF_NOT_OK(Tensor::CreateFromMSTensor(image, &input));
+  TensorPtr de_tensor;
+  RETURN_IF_NOT_OK(mindspore::dataset::EncodePng(input, &de_tensor, compression_level));
+  CHECK_FAIL_RETURN_UNEXPECTED(de_tensor->HasData(),
+                               "EncodePng: get an empty tensor with shape " + de_tensor->shape().ToString());
+  *output = mindspore::MSTensor(std::make_shared<DETensor>(de_tensor));
+  return Status::OK();
+}
+
 // Equalize Transform Operation.
 Equalize::Equalize() = default;
 
@@ -507,6 +539,7 @@ std::shared_ptr<TensorOperation> GaussianBlur::Parse() {
 #ifndef ENABLE_ANDROID
 // GetImageNumChannels Function.
 Status GetImageNumChannels(const mindspore::MSTensor &image, dsize_t *channels) {
+  RETURN_UNEXPECTED_IF_NULL(channels);
   std::shared_ptr<dataset::Tensor> input;
   Status rc = Tensor::CreateFromMSTensor(image, &input);
   if (rc.IsError()) {
@@ -578,9 +611,9 @@ std::shared_ptr<TensorOperation> Normalize::Parse(const MapTargetDevice &env) {
   }
 #endif
   if (env == MapTargetDevice::kAscend310) {
-#ifdef ENABLE_ACL
+#if defined(WITH_BACKEND) || defined(ENABLE_ACL) || defined(ENABLE_DVPP)
     return std::make_shared<DvppNormalizeOperation>(data_->mean_, data_->std_);
-#endif  // ENABLE_ACL
+#endif
   } else if (env == MapTargetDevice::kCpu) {
     return std::make_shared<NormalizeOperation>(data_->mean_, data_->std_, data_->is_hwc_);
   }
@@ -606,6 +639,7 @@ NormalizePad::NormalizePad(const std::vector<float> &mean, const std::vector<flo
 std::shared_ptr<TensorOperation> NormalizePad::Parse() {
   return std::make_shared<NormalizePadOperation>(data_->mean_, data_->std_, data_->dtype_, data_->is_hwc_);
 }
+#endif  // not ENABLE_ANDROID
 
 // Pad Transform Operation.
 struct Pad::Data {
@@ -620,9 +654,15 @@ Pad::Pad(const std::vector<int32_t> &padding, const std::vector<uint8_t> &fill_v
     : data_(std::make_shared<Data>(padding, fill_value, padding_mode)) {}
 
 std::shared_ptr<TensorOperation> Pad::Parse() {
+#if !defined(ENABLE_ANDROID) || defined(ENABLE_CLOUD_FUSION_INFERENCE)
   return std::make_shared<PadOperation>(data_->padding_, data_->fill_value_, data_->padding_mode_);
+#else
+  MS_LOG(ERROR) << "Unsupported Pad.";
+  return nullptr;
+#endif
 }
 
+#ifndef ENABLE_ANDROID
 // PadToSize Transform Operation.
 struct PadToSize::Data {
   Data(const std::vector<int32_t> &size, const std::vector<int32_t> &offset, const std::vector<uint8_t> &fill_value,
@@ -642,6 +682,24 @@ std::shared_ptr<TensorOperation> PadToSize::Parse() {
   return std::make_shared<PadToSizeOperation>(data_->size_, data_->offset_, data_->fill_value_, data_->padding_mode_);
 }
 
+// Perspective Transform Operation.
+struct Perspective::Data {
+  Data(const std::vector<std::vector<int32_t>> &start_points, const std::vector<std::vector<int32_t>> &end_points,
+       InterpolationMode interpolation)
+      : start_points_(start_points), end_points_(end_points), interpolation_(interpolation) {}
+  std::vector<std::vector<int32_t>> start_points_;
+  std::vector<std::vector<int32_t>> end_points_;
+  InterpolationMode interpolation_;
+};
+
+Perspective::Perspective(const std::vector<std::vector<int32_t>> &start_points,
+                         const std::vector<std::vector<int32_t>> &end_points, InterpolationMode interpolation)
+    : data_(std::make_shared<Data>(start_points, end_points, interpolation)) {}
+
+std::shared_ptr<TensorOperation> Perspective::Parse() {
+  return std::make_shared<PerspectiveOperation>(data_->start_points_, data_->end_points_, data_->interpolation_);
+}
+
 // Posterize Transform Operation
 struct Posterize::Data {
   explicit Data(uint8_t bits) : bits_(bits) {}
@@ -651,6 +709,31 @@ struct Posterize::Data {
 Posterize::Posterize(uint8_t bits) : data_(std::make_shared<Data>(bits)) {}
 
 std::shared_ptr<TensorOperation> Posterize::Parse() { return std::make_shared<PosterizeOperation>(data_->bits_); }
+
+// RandAugment Transform Operation
+struct RandAugment::Data {
+  Data(int32_t num_ops, int32_t magnitude, int32_t num_magnitude_bins, InterpolationMode interpolation,
+       const std::vector<uint8_t> &fill_value)
+      : num_ops_(num_ops),
+        magnitude_(magnitude),
+        num_magnitude_bins_(num_magnitude_bins),
+        interpolation_(interpolation),
+        fill_value_(fill_value) {}
+  int32_t num_ops_;
+  int32_t magnitude_;
+  int32_t num_magnitude_bins_;
+  InterpolationMode interpolation_;
+  std::vector<uint8_t> fill_value_;
+};
+
+RandAugment::RandAugment(int32_t num_ops, int32_t magnitude, int32_t num_magnitude_bins,
+                         InterpolationMode interpolation, const std::vector<uint8_t> &fill_value)
+    : data_(std::make_shared<Data>(num_ops, magnitude, num_magnitude_bins, interpolation, fill_value)) {}
+
+std::shared_ptr<TensorOperation> RandAugment::Parse() {
+  return std::make_shared<RandAugmentOperation>(data_->num_ops_, data_->magnitude_, data_->num_magnitude_bins_,
+                                                data_->interpolation_, data_->fill_value_);
+}
 
 // RandomAdjustSharpness Transform Operation.
 struct RandomAdjustSharpness::Data {
@@ -1082,6 +1165,32 @@ std::shared_ptr<TensorOperation> RandomVerticalFlipWithBBox::Parse() {
   return std::make_shared<RandomVerticalFlipWithBBoxOperation>(data_->probability_);
 }
 
+// ReadFile Function.
+Status ReadFile(const std::string &filename, mindspore::MSTensor *output) {
+  RETURN_UNEXPECTED_IF_NULL(output);
+
+  std::shared_ptr<Tensor> de_tensor;
+  RETURN_IF_NOT_OK(mindspore::dataset::ReadFile(filename, &de_tensor));
+  CHECK_FAIL_RETURN_UNEXPECTED(de_tensor->HasData(),
+                               "ReadFile: Get an empty tensor with shape " + de_tensor->shape().ToString());
+  *output = mindspore::MSTensor(std::make_shared<DETensor>(de_tensor));
+
+  return Status::OK();
+}
+
+// ReadImage Function.
+Status ReadImage(const std::string &filename, mindspore::MSTensor *output, ImageReadMode mode) {
+  RETURN_UNEXPECTED_IF_NULL(output);
+
+  std::shared_ptr<Tensor> de_tensor;
+  RETURN_IF_NOT_OK(mindspore::dataset::ReadImage(filename, &de_tensor, mode));
+  CHECK_FAIL_RETURN_UNEXPECTED(de_tensor->HasData(),
+                               "ReadImage: get an empty tensor with shape " + de_tensor->shape().ToString());
+  *output = mindspore::MSTensor(std::make_shared<DETensor>(de_tensor));
+  return Status::OK();
+}
+#endif  // not ENABLE_ANDROID
+
 // Rescale Transform Operation.
 struct Rescale::Data {
   Data(float rescale, float shift) : rescale_(rescale), shift_(shift) {}
@@ -1092,9 +1201,13 @@ struct Rescale::Data {
 Rescale::Rescale(float rescale, float shift) : data_(std::make_shared<Data>(rescale, shift)) {}
 
 std::shared_ptr<TensorOperation> Rescale::Parse() {
+#if !defined(ENABLE_ANDROID) || defined(ENABLE_CLOUD_FUSION_INFERENCE)
   return std::make_shared<RescaleOperation>(data_->rescale_, data_->shift_);
+#else
+  MS_LOG(ERROR) << "Unsupported Rescale.";
+  return nullptr;
+#endif
 }
-#endif  // not ENABLE_ANDROID
 
 // Resize Transform Operation.
 struct Resize::Data {
@@ -1113,13 +1226,13 @@ std::shared_ptr<TensorOperation> Resize::Parse() {
 
 std::shared_ptr<TensorOperation> Resize::Parse(const MapTargetDevice &env) {
   if (env == MapTargetDevice::kAscend310) {
-#ifdef ENABLE_ACL
+#if defined(WITH_BACKEND) || defined(ENABLE_ACL) || defined(ENABLE_DVPP)
     std::vector<uint32_t> usize_;
     usize_.reserve(data_->size_.size());
     std::transform(data_->size_.begin(), data_->size_.end(), std::back_inserter(usize_),
                    [](int32_t i) { return (uint32_t)i; });
     return std::make_shared<DvppResizeJpegOperation>(usize_);
-#endif  // ENABLE_ACL
+#endif
   } else if (env == MapTargetDevice::kCpu) {
     return std::make_shared<ResizeOperation>(data_->size_, data_->interpolation_);
   }
@@ -1265,11 +1378,20 @@ struct Solarize::Data {
 Solarize::Solarize(const std::vector<float> &threshold) : data_(std::make_shared<Data>(threshold)) {}
 
 std::shared_ptr<TensorOperation> Solarize::Parse() { return std::make_shared<SolarizeOperation>(data_->threshold_); }
+#endif  // not ENABLE_ANDROID
 
 // SwapRedBlue Transform Operation.
 SwapRedBlue::SwapRedBlue() = default;
-std::shared_ptr<TensorOperation> SwapRedBlue::Parse() { return std::make_shared<SwapRedBlueOperation>(); }
+std::shared_ptr<TensorOperation> SwapRedBlue::Parse() {
+#if !defined(ENABLE_ANDROID) || defined(ENABLE_CLOUD_FUSION_INFERENCE)
+  return std::make_shared<SwapRedBlueOperation>();
+#else
+  MS_LOG(ERROR) << "Unsupported SwapRedBlue.";
+  return nullptr;
+#endif
+}
 
+#ifndef ENABLE_ANDROID
 // ToTensor Transform Operation.
 struct ToTensor::Data {
   explicit Data(const std::string &output_type) : output_type_(DataType(output_type)) {}
@@ -1341,6 +1463,30 @@ std::shared_ptr<TensorOperation> UniformAugment::Parse() {
 VerticalFlip::VerticalFlip() = default;
 
 std::shared_ptr<TensorOperation> VerticalFlip::Parse() { return std::make_shared<VerticalFlipOperation>(); }
+
+// WriteFile Function.
+Status WriteFile(const std::string &filename, const mindspore::MSTensor &data) {
+  std::shared_ptr<dataset::Tensor> de_tensor;
+  RETURN_IF_NOT_OK(Tensor::CreateFromMSTensor(data, &de_tensor));
+  RETURN_IF_NOT_OK(mindspore::dataset::WriteFile(filename, de_tensor));
+  return Status::OK();
+}
+
+// WriteJpeg Function.
+Status WriteJpeg(const std::string &filename, const mindspore::MSTensor &image, int quality) {
+  std::shared_ptr<dataset::Tensor> image_de_tensor;
+  RETURN_IF_NOT_OK(Tensor::CreateFromMSTensor(image, &image_de_tensor));
+  RETURN_IF_NOT_OK(mindspore::dataset::WriteJpeg(filename, image_de_tensor, quality));
+  return Status::OK();
+}
+
+// WritePNG Function.
+Status WritePng(const std::string &filename, const mindspore::MSTensor &image, int compression_level) {
+  std::shared_ptr<dataset::Tensor> image_de_tensor;
+  RETURN_IF_NOT_OK(Tensor::CreateFromMSTensor(image, &image_de_tensor));
+  RETURN_IF_NOT_OK(mindspore::dataset::WritePng(filename, image_de_tensor, compression_level));
+  return Status::OK();
+}
 #endif  // not ENABLE_ANDROID
 }  // namespace vision
 }  // namespace dataset

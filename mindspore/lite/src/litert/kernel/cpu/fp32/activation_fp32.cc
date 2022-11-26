@@ -36,6 +36,8 @@ namespace mindspore::kernel {
 int ActivationCPUKernel::Prepare() {
   CHECK_LESS_RETURN(in_tensors_.size(), 1);
   CHECK_NOT_EQUAL_RETURN(out_tensors_.size(), 1);
+  CHECK_NULL_RETURN(in_tensors_[0]);
+  CHECK_NULL_RETURN(out_tensors_[0]);
 
   if (in_tensors().front()->data_type() == kNumberTypeInt32) {
     if (type_ != schema::ActivationType_RELU) {
@@ -82,11 +84,12 @@ int ActivationCPUKernel::DoActivation(int task_id) {
 int ActivationCPUKernel::DoActivationInt32(int task_id) {
   auto input_addr = reinterpret_cast<int32_t *>(in_tensors_.at(0)->data());
   auto output_addr = reinterpret_cast<int32_t *>(out_tensors_.at(0)->data());
-  MS_ASSERT(input_addr != nullptr);
-  MS_ASSERT(output_addr != nullptr);
+  CHECK_NULL_RETURN(input_addr);
+  CHECK_NULL_RETURN(output_addr);
   auto length = in_tensors_.at(0)->ElementsNum();
 
   int stride = UP_DIV(length, thread_num_);
+  MS_CHECK_INT_MUL_NOT_OVERFLOW(stride, task_id, RET_ERROR);
   int count = MSMIN(stride, length - stride * task_id);
   if (count <= 0) {
     return RET_OK;
@@ -111,11 +114,12 @@ int ActivationCPUKernel::DoActivationInt32(int task_id) {
 int ActivationCPUKernel::DoActivationFp32(int task_id) {
   auto input_addr = reinterpret_cast<float *>(in_tensors_.at(0)->MutableData());
   auto output_addr = reinterpret_cast<float *>(out_tensors_.at(0)->MutableData());
-  MS_ASSERT(input_addr != nullptr);
-  MS_ASSERT(output_addr != nullptr);
+  CHECK_NULL_RETURN(input_addr);
+  CHECK_NULL_RETURN(output_addr);
   auto length = in_tensors_.at(0)->ElementsNum();
 
   int stride = UP_DIV(length, thread_num_);
+  MS_CHECK_INT_MUL_NOT_OVERFLOW(stride, task_id, RET_ERROR);
   int count = MSMIN(stride, length - stride * task_id);
   if (count <= 0) {
     return RET_OK;

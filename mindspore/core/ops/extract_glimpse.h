@@ -33,6 +33,16 @@ class MIND_API ExtractGlimpse : public BaseOperator {
  public:
   MIND_API_BASE_MEMBER(ExtractGlimpse);
   ExtractGlimpse() : BaseOperator(kNameExtractGlimpse) { InitIOName({"input", "size", "offsets"}, {"output"}); }
+
+  void Init(const bool centered = true, const bool normalized = true, const bool uniform_noise = true,
+            const string noise = "uniform");
+  void set_centered(const bool centered);
+  bool get_centered() const;
+  void set_normalized(const bool normalized);
+  bool get_normalized() const;
+  void set_uniform_noise(const bool uniform_noise);
+  bool get_uniform_noise() const;
+  std::string get_noise() const;
 };
 abstract::AbstractBasePtr ExtractGlimpseInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                               const std::vector<AbstractBasePtr> &input_args);

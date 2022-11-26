@@ -2952,3 +2952,51 @@ TEST_F(MindDataTestExecute, TestResizedCrop) {
 
   EXPECT_EQ(rc, Status::OK());
 }
+
+/// Feature: RandAugment
+/// Description: test RandAugment eager
+/// Expectation: load one image data and process rand augmentation on it
+TEST_F(MindDataTestExecute, TestRandAugmentEager) {
+  MS_LOG(INFO) << "Doing MindDataTestExecute-TestRandAugmentEager.";
+  auto image = ReadFileToTensor("data/dataset/apple.jpg");
+  auto decode = vision::Decode();
+  auto rand_augment_op = vision::RandAugment(3, 4, 5, InterpolationMode::kLinear, {0, 0, 0});
+  auto transform = Execute({decode, rand_augment_op});
+  Status rc = transform(image, &image);
+  EXPECT_EQ(rc, Status::OK());
+}
+
+/// Feature: Perspective
+/// Description: Test executing Perspective op in eager mode
+/// Expectation: The data is processed successfully
+TEST_F(MindDataTestExecute, TestPerspective) {
+  MS_LOG(INFO) << "Doing MindDataTestExecute-TestPerspective.";
+  // Read images
+  auto image = ReadFileToTensor("data/dataset/apple.jpg");
+
+  // Transform params
+  auto decode = vision::Decode();
+  std::vector<std::vector<int32_t>> src = {{0, 200}, {400, 200}, {400, 0}, {0, 0}};
+  std::vector<std::vector<int32_t>> dst = {{0, 180}, {400, 180}, {400, 0}, {0, 0}};
+  auto perspective_op = vision::Perspective(src, dst, InterpolationMode::kLinear);
+
+  auto transform = Execute({decode, perspective_op});
+  Status rc = transform(image, &image);
+  EXPECT_EQ(rc, Status::OK());
+}
+
+/// Feature: AddToken op
+/// Description: Test basic usage of AddToken op
+/// Expectation: The data is processed successfully
+TEST_F(MindDataTestExecute, TestAddToken) {
+  MS_LOG(INFO) << "Doing MindDataTestExecute-TestAddToken.";
+  std::vector<std::string> input_vectors = {"a", "b", "c", "d", "e"};
+  std::shared_ptr<Tensor> input;
+  ASSERT_OK(Tensor::CreateFromVector(input_vectors, &input));
+  auto input_ms = mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(input));
+  std::shared_ptr<TensorTransform> add_token_op = std::make_shared<text::AddToken>("Token", true);
+  // apply AddToken
+  mindspore::dataset::Execute trans({add_token_op});
+  Status status = trans(input_ms, &input_ms);
+  EXPECT_TRUE(status.IsOk());
+}

@@ -14,7 +14,7 @@
 # ============================================================================
 import pytest
 import numpy as np
-
+import mindspore
 import mindspore.context as context
 import mindspore.nn as nn
 from mindspore import Tensor
@@ -36,6 +36,20 @@ class Net(nn.Cell):
             out = self.ops(x, self.padding, self.value)
         else:
             out = self.ops(x, self.padding)
+        return out
+
+
+class NetDynamic(nn.Cell):
+    def __init__(self, mode, paddings_contiguous=True):
+        super(NetDynamic, self).__init__()
+        self.ops = nn_ops.PadV3(mode, paddings_contiguous)
+        self.mode = mode
+
+    def construct(self, x, paddings, value=0):
+        if self.mode == "constant":
+            out = self.ops(x, paddings, value)
+        else:
+            out = self.ops(x, paddings)
         return out
 
 
@@ -118,3 +132,123 @@ def test_padv3_vmap():
     expect_out = [[[[[4., 5., 4.], [1., 2., 1.], [4., 5., 4.]]]],
                   [[[[13., 14., 13.], [10., 11., 10.], [13., 14., 13.]]]]]
     np.testing.assert_almost_equal(output.asnumpy(), expect_out)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.env_onecard
+def test_padv3_x_padding_dynamic_shape():
+    """
+    Feature: test padv3 x and padding dynamic shape
+    Description: test padv3 dynamic shape
+    Expectation: Success
+    """
+    mode = 'constant'
+    context.set_context(device_target="GPU", save_graphs=True)
+    x = Tensor(np.arange(9).reshape(3, 3).astype(np.float32))
+    padding = Tensor((1, 1, 2, 2), dtype=mindspore.int64)
+    value = Tensor(1.5)
+
+    net = NetDynamic(mode, True)
+
+    x_dyn = Tensor(shape=(3, None), dtype=mindspore.float32)
+    padding_dyn = Tensor(shape=(None,), dtype=padding.dtype)
+    net.set_inputs(x_dyn, padding_dyn, value)
+
+    out = net(x, padding, value)
+    expect = np.array([[1.5, 1.5, 1.5, 1.5, 1.5],
+                       [1.5, 1.5, 1.5, 1.5, 1.5],
+                       [1.5, 0., 1., 2., 1.5],
+                       [1.5, 3., 4., 5., 1.5],
+                       [1.5, 6., 7., 8., 1.5],
+                       [1.5, 1.5, 1.5, 1.5, 1.5],
+                       [1.5, 1.5, 1.5, 1.5, 1.5]]).astype(np.float32)
+    np.testing.assert_almost_equal(expect, out.asnumpy())
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.env_onecard
+def test_padv3_x_dynamic_shape():
+    """
+    Feature: test padv3 x dynamic shape
+    Description: test padv3 dynamic shape
+    Expectation: Success
+    """
+    mode = 'constant'
+    context.set_context(device_target="GPU", save_graphs=True)
+    x = Tensor(np.arange(9).reshape(3, 3).astype(np.float32))
+    padding = Tensor((1, 1, 2, 2), dtype=mindspore.int64)
+    value = Tensor(1.5)
+
+    net = NetDynamic(mode, True)
+
+    x_dyn = Tensor(shape=(None, None), dtype=mindspore.float32)
+    net.set_inputs(x_dyn, padding, value)
+
+    out = net(x, padding, value)
+    expect = np.array([[1.5, 1.5, 1.5, 1.5, 1.5],
+                       [1.5, 1.5, 1.5, 1.5, 1.5],
+                       [1.5, 0., 1., 2., 1.5],
+                       [1.5, 3., 4., 5., 1.5],
+                       [1.5, 6., 7., 8., 1.5],
+                       [1.5, 1.5, 1.5, 1.5, 1.5],
+                       [1.5, 1.5, 1.5, 1.5, 1.5]]).astype(np.float32)
+    np.testing.assert_almost_equal(expect, out.asnumpy())
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.env_onecard
+def test_padv3_padding_dynamic_shape():
+    """
+    Feature: test padv3 padding dynamic shape
+    Description: test padv3 dynamic shape
+    Expectation: Success
+    """
+    mode = 'constant'
+    context.set_context(device_target="GPU", save_graphs=True)
+    x = Tensor(np.arange(9).reshape(3, 3).astype(np.float32))
+    padding = Tensor((1, 1, 2, 2), dtype=mindspore.int32)
+    value = Tensor(1.5)
+
+    net = NetDynamic(mode, True)
+
+    padding_dyn = Tensor(shape=(None,), dtype=padding.dtype)
+    net.set_inputs(x, padding_dyn, value)
+
+    out = net(x, padding, value)
+    expect = np.array([[1.5, 1.5, 1.5, 1.5, 1.5],
+                       [1.5, 1.5, 1.5, 1.5, 1.5],
+                       [1.5, 0., 1., 2., 1.5],
+                       [1.5, 3., 4., 5., 1.5],
+                       [1.5, 6., 7., 8., 1.5],
+                       [1.5, 1.5, 1.5, 1.5, 1.5],
+                       [1.5, 1.5, 1.5, 1.5, 1.5]]).astype(np.float32)
+    np.testing.assert_almost_equal(expect, out.asnumpy())
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.env_onecard
+def test_padv3_padding_list():
+    """
+    Feature: test padv3 padding dynamic shape
+    Description: test padv3 dynamic shape
+    Expectation: Success
+    """
+    mode = 'constant'
+    context.set_context(device_target="GPU", save_graphs=True)
+    x = Tensor(np.arange(9).reshape(3, 3).astype(np.float32))
+    padding = (1, 1, 2, 2)
+    value = Tensor(1.5)
+    net = NetDynamic(mode, True)
+    out = net(x, padding, value)
+    expect = np.array([[1.5, 1.5, 1.5, 1.5, 1.5],
+                       [1.5, 1.5, 1.5, 1.5, 1.5],
+                       [1.5, 0., 1., 2., 1.5],
+                       [1.5, 3., 4., 5., 1.5],
+                       [1.5, 6., 7., 8., 1.5],
+                       [1.5, 1.5, 1.5, 1.5, 1.5],
+                       [1.5, 1.5, 1.5, 1.5, 1.5]]).astype(np.float32)
+    np.testing.assert_almost_equal(expect, out.asnumpy())

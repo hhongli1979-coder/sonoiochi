@@ -20,11 +20,13 @@ import copy
 from mindspore.common.api import _wrap_func
 from mindspore.log import _LogActionOnce
 from mindspore import context, log as logger
-from mindspore.parallel._utils import _is_in_auto_parallel_mode
+from mindspore.parallel._utils import _is_in_auto_parallel_mode, _is_in_data_parallel_mode, _is_in_hybrid_parallel_mode
+from mindspore.parallel._ps_context import _is_ps_mode, _is_role_sched
 from mindspore.common.parameter import Parameter
-from .._c_expression import Primitive_, real_run_op, prim_type
-from .._checkparam import Validator
-from . import signature as sig
+from mindspore.common.api import _pynative_executor
+from mindspore._c_expression import Primitive_, prim_type
+from mindspore._checkparam import Validator
+from mindspore.ops import signature as sig
 
 
 class Primitive(Primitive_):
@@ -35,7 +37,7 @@ class Primitive(Primitive_):
         name (str): Name for the current Primitive.
 
     Examples:
-        >>> from mindspore.ops.primitive import prim_attr_register, Primitive
+        >>> from mindspore.ops import prim_attr_register, Primitive
         >>> add = Primitive('add')
         >>>
         >>> # or work with prim_attr_register:
@@ -60,6 +62,43 @@ class Primitive(Primitive_):
             out = self._fill_signature(self.__class__.__mindspore_signature__)
             self.set_signatures(out)
 
+    def add_prim_attr(self, name, value):
+        """
+        Add primitive attribute.
+
+        Args:
+            name (str): Attribute Name.
+            value (Any): Attribute value.
+
+        Examples:
+            >>> import mindspore.ops as ops
+            >>> a = ops.Add()
+            >>> a = a.add_prim_attr("attr",1)
+            >>> out = a.attrs["attr"]
+            >>> print(out)
+            1
+        """
+        self.__dict__[name] = value
+        self.attrs[name] = value
+        self.add_attr(name, value)
+        return self
+
+    def set_device(self, device_target):
+        """
+        Set primitive been executed device.
+
+        Args:
+            device_target (str): The target device to run, support "Ascend", "GPU", and "CPU".
+
+        Examples:
+            >>> import mindspore.ops as ops
+            >>> a = ops.Add()
+            >>> a = a.set_device("GPU")
+            >>> print(a.primitive_target)
+            GPU
+        """
+        return self.add_prim_attr("primitive_target", device_target)
+
     def _fill_signature(self, signatures):
         """fills signature."""
         signatures_new = []
@@ -82,8 +121,10 @@ class Primitive(Primitive_):
         flag self.__setattr_flag__ is True.
         """
         cloned = copy.deepcopy(self)
-        init_params = inspect.getfullargspec(cloned.__init__.decorated_func).args[1:]
-        init_args = {}
+        init_params = list()
+        if hasattr(cloned.__init__, 'decorated_func'):
+            init_params = inspect.getfullargspec(cloned.__init__.decorated_func).args[1:]
+        init_args = self.init_attrs
         for name in init_params:
             value = self.attrs[name]
             init_args[name] = value
@@ -95,27 +136,6 @@ class Primitive(Primitive_):
         if hasattr(self, 'instance_name'):
             cloned.set_prim_instance_name(self.instance_name)
         return cloned
-
-    def add_prim_attr(self, name, value):
-        """
-        Add primitive attribute.
-
-        Args:
-            name (str): Attribute Name.
-            value (Any): Attribute value.
-
-        Examples:
-            >>> import mindspore.ops as ops
-            >>> a = ops.Add()
-            >>> a = a.add_prim_attr("attr",1)
-            >>> out = a.attrs["attr"]
-            >>> print(out)
-            1
-        """
-        self.__dict__[name] = value
-        self.attrs[name] = value
-        self.add_attr(name, value)
-        return self
 
     def del_prim_attr(self, name):
         """
@@ -229,6 +249,7 @@ class Primitive(Primitive_):
 
         Args:
             instance_name (str): Instance name of primitive operator set by user.
+
         Examples:
             >>> import mindspore.ops as ops
             >>> a = ops.Add()
@@ -263,9 +284,10 @@ class Primitive(Primitive_):
             the second element is calculated result.
 
         Examples:
-            >>> from mindspore.ops.primitive import prim_attr_register, Primitive
-            >>> from mindspore import Tensor
             >>> import numpy as np
+            >>> import mindspore
+            >>> from mindspore import Tensor
+            >>> from mindspore.ops import prim_attr_register, Primitive
             >>> class AddN(Primitive):
             ...     @prim_attr_register
             ...     def __init__(self):
@@ -303,7 +325,7 @@ class Primitive(Primitive_):
         return type(self)(**self.init_attrs)
 
     def __repr__(self):
-        attr = ', '.join([f'{k}={self.attrs[k]}' for k in self.attrs if not k in Primitive._repr_ignore_list])
+        attr = ', '.join([f'{k}={self.attrs.get(k)}' for k in self.attrs if k not in Primitive._repr_ignore_list])
         info_str = f'Prim[{self.name}]'
         if attr:
             info_str += f'<{attr}>'
@@ -349,6 +371,7 @@ class Primitive(Primitive_):
 
         Args:
             mode (bool): Specifies whether the primitive is recomputed. Default: True.
+
         Examples:
             >>> import numpy as np
             >>> import mindspore as ms
@@ -384,6 +407,57 @@ class Primitive(Primitive_):
         self.add_prim_attr("recompute", mode)
         return self
 
+    def place(self, role, rank_id):
+        """
+        Set the label for this primitive.
+        This label tells MindSpore compiler on which process this operator should be launched.
+        And each process's identical label consists of input 'role' and 'rank_id'.
+        So by setting different operators with different labels,
+        which will be launched on different processes, users can launch a distributed training job.
+
+        Note:
+            - This method is effective only after
+              "mindspore.communication.init()" is called for dynamic cluster building.
+
+        Args:
+            role (str): The role of the process on which this operator will be launched.
+                        Only 'MS_WORKER' is supported for now.
+            rank_id (int): The rank id of the process on which this operator will be launched.
+                           The rank_id is unique in processes with the same role.
+
+        Examples:
+            >>> import mindspore.ops as ops
+            >>> matmul = ops.MatMul()
+            >>> matmul.place('MS_WORKER', 0)
+        """
+        if _is_role_sched():
+            return
+
+        Validator.check_non_negative_int(rank_id, "rank_id", "Primitive.place")
+        Validator.check_string(role, "MS_WORKER", "role", "Primitive.place")
+
+        if context.get_context("mode") == context.PYNATIVE_MODE:
+            raise RuntimeError("You are calling Primitive.place in pynative mode."
+                               "It's only supported in graph mode. Please switch to graph mode.")
+
+        # Get the execution context and check whether calling of this 'place' method is valid.
+        # This is because placing operators to arbitrary processes while other distributed training mode
+        # is enabled is very unpredictable and may cause fatal error.
+        # Some of these cases are under development and others should not be supported.
+        if _is_ps_mode():
+            raise RuntimeError(
+                "You are calling Primitive.place mixed with Parameter Server training. "
+                "This case is not supported yet. "
+                "Please call Primitive.place without Parameter Server training.")
+        if _is_in_auto_parallel_mode() or _is_in_data_parallel_mode() or _is_in_hybrid_parallel_mode():
+            raise RuntimeError(
+                "You are calling Primitive.place mixed with other parallel features: "
+                "'auto_parallel', 'data_parallel' and 'hybrid_parallel'. "
+                "This case is still under development and not supported yet. "
+                "Please call Primitive.place without these features.")
+        self.add_prim_attr("ms_role", role)
+        self.add_prim_attr("rank_id", rank_id)
+
 
 class PrimitiveWithCheck(Primitive):
     """
@@ -402,7 +476,7 @@ class PrimitiveWithCheck(Primitive):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
-        >>> from mindspore.ops.primitive import prim_attr_register, PrimitiveWithCheck
+        >>> from mindspore.ops import prim_attr_register, PrimitiveWithCheck
         >>> # init a Primitive class with check
         >>> class Flatten(PrimitiveWithCheck):
         ...     @prim_attr_register
@@ -421,6 +495,13 @@ class PrimitiveWithCheck(Primitive):
     def __init__(self, name):
         Primitive.__init__(self, name)
         self.set_prim_type(prim_type.py_infer_check)
+
+    def __check__(self, *args):
+        """Checking the input shape and the input type of ops is valid """
+        tracks = ['dtype', 'shape']
+        for track in tracks:
+            fn = getattr(self, 'check_' + track)
+            fn(*(x[track] for x in args))
 
     def _clone(self):
         """
@@ -459,13 +540,6 @@ class PrimitiveWithCheck(Primitive):
         """
         return None
 
-    def __check__(self, *args):
-        """Checking the input shape and the input type of ops is valid """
-        tracks = ['dtype', 'shape']
-        for track in tracks:
-            fn = getattr(self, 'check_' + track)
-            fn(*(x[track] for x in args))
-
 
 class PrimitiveWithInfer(Primitive):
     """
@@ -484,7 +558,7 @@ class PrimitiveWithInfer(Primitive):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
-        >>> from mindspore.ops.primitive import prim_attr_register, PrimitiveWithCheck
+        >>> from mindspore.ops import prim_attr_register, PrimitiveWithInfer
         >>> # init a Primitive class with infer
         >>> class Add(PrimitiveWithInfer):
         ...     @prim_attr_register
@@ -618,7 +692,7 @@ def prim_attr_register(fn):
         function, original function.
 
     Examples:
-        >>> from mindspore.ops.primitive import prim_attr_register, PrimitiveWithCheck
+        >>> from mindspore.ops import prim_attr_register, PrimitiveWithCheck
         >>> class MatMul(PrimitiveWithCheck):
         ...     @prim_attr_register
         ...     def __init__(self, transpose_a=False, transpose_b=False):
@@ -654,7 +728,7 @@ def prim_attr_register(fn):
     return deco
 
 
-def constexpr(fn=None, get_instance=True, name=None, reuse_result=True):
+def constexpr(fn=None, get_instance=True, name=None, reuse_result=True, check=True):
     """
     Creates a PrimitiveWithInfer operator that can infer the value at compile time. We can use it to define a function
     to compute constant value using the constants in the constructor.
@@ -666,6 +740,8 @@ def constexpr(fn=None, get_instance=True, name=None, reuse_result=True):
         name (str): Defines the operator name. If `name` is None, use the function name as op name. Default: None.
         reuse_result (bool): If true, the operator will be executed once and reuse the result next time,
                              otherwise the operator will always be executed. Default: True.
+        check (bool): If ture, the parameters will be checked
+            and the warning message will raised if the parameter is not const value. Default: True.
 
     Examples:
         >>> from mindspore.ops import constexpr
@@ -698,11 +774,18 @@ def constexpr(fn=None, get_instance=True, name=None, reuse_result=True):
                 op_name = name if name else fn.__name__
                 PrimitiveWithInfer.__init__(self, op_name)
                 self.set_const_prim(True)
+                self.fn = fn
                 if not reuse_result:
                     self.add_prim_attr('forbid_reuse_result', True)
 
-            def infer_value(self, *args):
-                return fn(*args)
+            def __infer__(self, *args):
+                value_args = []
+                for item in args:
+                    if (item["dtype"] is not None and item["value"] is None and check):
+                        logger.warning("The \"" + self.name + "\" is a constexpr function." \
+                                                              " The input arguments must be all constant value.")
+                    value_args.append(item["value"])
+                return {'dtype': None, 'shape': None, 'value': fn(*value_args)}
 
             def __call__(self, *args, **kwargs):
                 return fn(*args)
@@ -719,5 +802,5 @@ def constexpr(fn=None, get_instance=True, name=None, reuse_result=True):
 @_wrap_func
 def _run_op(obj, op_name, args):
     """Single op execution function supported by ge in PyNative mode."""
-    output = real_run_op(obj, op_name, args)
+    output = _pynative_executor.real_run_op(obj, op_name, args)
     return output

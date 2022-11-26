@@ -15,17 +15,18 @@
 """Top-level reference to dtype of common module."""
 from __future__ import absolute_import
 from mindspore.common import dtype
-from mindspore.common.api import ms_function, ms_memory_recycle, ms_class, _convert_python_data
+from mindspore.common.api import no_recursive, ms_function, ms_memory_recycle, ms_class, jit, jit_class
 from mindspore.common.dtype import Type, int8, byte, int16, short, int32, intc, int64, intp, \
     uint8, ubyte, uint16, ushort, uint32, uintc, uint64, uintp, float16, half, \
     float32, single, float64, double, bool_, float_, list_, tuple_, int_, \
     uint, number, tensor, string, type_none, tensor_type, Int, \
-    complex64, complex128, dtype_to_nptype, issubclass_, \
+    complex64, complex128, dtype_to_nptype, _null, _null_type, \
     dtype_to_pytype, pytype_to_dtype, get_py_obj_dtype
 from mindspore.common.dump import set_dump
 from mindspore.common.parameter import Parameter, ParameterTuple
 from mindspore.common.seed import set_seed, get_seed
-from mindspore.common.tensor import Tensor, RowTensor, SparseTensor, COOTensor, CSRTensor
+from mindspore.common.tensor import Tensor
+from mindspore.common.sparse_tensor import RowTensor, RowTensorInner, SparseTensor, COOTensor, CSRTensor
 from mindspore.common.mutable import mutable
 from mindspore.common.jit_config import JitConfig
 
@@ -47,19 +48,20 @@ __all__ = [
     "int_", "uint",
     "number", "tensor",
     "string", "type_none",
+    "_null",
     "tensor_type",
-    "Type", "Int",
+    "Type", "Int", "_null_type",
     "complex64", "complex128",
     # __method__ from dtype
-    "dtype_to_nptype", "issubclass_", "dtype_to_pytype",
+    "dtype_to_nptype", "dtype_to_pytype",
     "pytype_to_dtype", "get_py_obj_dtype"
 ]
 
 __all__.extend([
-    "Tensor", "RowTensor", "SparseTensor", "COOTensor", "CSRTensor",  # tensor
-    'ms_function', 'ms_class',  # api
-    'Parameter', 'ParameterTuple',  # parameter
-    "dtype", "_convert_python_data",
+    "Tensor", "RowTensor", "SparseTensor", "COOTensor", "CSRTensor", # tensor
+    "no_recursive", "ms_function", "ms_class", 'jit', 'jit_class',  # api
+    "Parameter", "ParameterTuple",  # parameter
+    "dtype",
     "set_seed", "get_seed",  # random seed
     "set_dump",
     "ms_memory_recycle",

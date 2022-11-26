@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2021 Huawei Technologies Co., Ltd
+ * Copyright 2019-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -19,6 +19,8 @@
 
 #include <string>
 #include <memory>
+#include <map>
+#include "ir/value.h"
 #include "utils/hash_map.h"
 #include "transform/graph_ir/op_adapter.h"
 #include "transform/graph_ir/op_adapter_desc.h"
@@ -46,10 +48,6 @@ namespace mindspore::transform {
 #define DECLARE_OP_USE_SUBGRAPH(T) \
   template <>                      \
   const mindspore::HashMap<int, SubGraphDesc> OpAdapter<T>::subgraph_map_;
-
-#define DECLARE_OP_USE_ENUM(T) \
-  template <>                  \
-  const mindspore::HashMap<std::string, int> OpAdapter<T>::enum_map_{};
 
 #define DECLARE_OP_USE_INPUT_ATTR(T) \
   template <>                        \
@@ -146,6 +144,10 @@ namespace mindspore::transform {
     [](const OperatorPtr op, const ValuePtr& value) { \
         auto p = std::static_pointer_cast<OpType>(op); \
         (void)p->set_attr_##name(ConvertAny(value, __VA_ARGS__)); \
+    },                     \
+    [](ValuePtr* ms_value) { \
+        auto real_value = ConvertAny(*ms_value, __VA_ARGS__); \
+        *ms_value = GetRealValue<decltype(real_value)>(real_value); \
     }                     \
   }
 
@@ -153,9 +155,14 @@ namespace mindspore::transform {
   template <>             \
   const mindspore::HashMap<unsigned int, AttrDesc> OpAdapter<T>::input_attr_map_
 
+#define ATTR_INPUT_MAP(T) \
+  template <>             \
+  const std::map<std::string, unsigned int> OpAdapter<T>::attr_input_map_
+
 #define OUTPUT_MAP(T) \
   template <>         \
   const mindspore::HashMap<int, OutputDesc> OpAdapter<T>::output_map_
+#define EMPTY_OUTPUT_MAP mindspore::HashMap<int, OutputDesc>()
 #define OUTPUT_DESC(name) \
   {                       \
 #name, \

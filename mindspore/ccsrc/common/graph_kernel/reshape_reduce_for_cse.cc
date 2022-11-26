@@ -57,6 +57,7 @@ void InsertReshape(const FuncGraphPtr &graph, const AnfNodePtr &node, const Type
   MS_EXCEPTION_IF_NULL(reshape);
   common::AnfAlgo::SetNodeAttr(kAttrShape, MakeValue(infer_shape), reshape);
   common::AnfAlgo::SetOutputInferTypeAndShape({infer_type}, {infer_shape}, reshape.get());
+  reshape->set_kernel_info(std::make_shared<device::KernelInfo>());
   auto graph_sel_info =
     BuildSelectKernelBuildInfo({kOpFormat_DEFAULT}, {device_type}, {kOpFormat_DEFAULT}, {device_type});
   AnfAlgo::SetSelectKernelBuildInfo(graph_sel_info, reshape.get());
@@ -101,12 +102,11 @@ AnfNodePtr CanCSE(const FuncGraphPtr &graph, const CNodePtr &cnode) {
       return nullptr;
     }
     auto axis = primitive->GetAttr(kAttrAxis);
-    PrimitivePtr prim = GetValueNode<PrimitivePtr>(cnode);
     auto input = cnode->input(1);
     auto used_node_list = opt::GetRealNodeUsedList(graph, input);
     MS_EXCEPTION_IF_NULL(used_node_list);
-    auto func = [&prim, &axis](const std::pair<AnfNodePtr, int> &output) {
-      if (IsPrimitiveCNode(output.first, prim)) {
+    auto func = [&primitive, &axis](const std::pair<AnfNodePtr, int> &output) {
+      if (IsPrimitiveCNode(output.first, primitive)) {
         auto target_primitive = common::AnfAlgo::GetCNodePrimitive(output.first->cast<CNodePtr>());
         if (target_primitive->HasAttr(kAttrKeepDims) && GetValue<bool>(target_primitive->GetAttr(kAttrKeepDims))) {
           return IsSameAxis(axis, target_primitive->GetAttr(kAttrAxis));

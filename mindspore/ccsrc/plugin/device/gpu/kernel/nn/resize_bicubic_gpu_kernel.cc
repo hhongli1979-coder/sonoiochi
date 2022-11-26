@@ -44,8 +44,8 @@ const std::vector<std::pair<KernelAttr, ResizeBicubicPtrCreatorFunc>> kernel_att
    CreateResizeBicubicKernelPtr<half, float>},
   {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeFloat32),
    CreateResizeBicubicKernelPtr<float, float>},
-  {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeFloat64),
-   CreateResizeBicubicKernelPtr<double, double>}};
+  {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeFloat32),
+   CreateResizeBicubicKernelPtr<double, float>}};
 }  // namespace
 
 bool ResizeBicubicGpuKernelMod::Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
@@ -73,7 +73,6 @@ bool ResizeBicubicGpuKernelMod::Init(const BaseOperatorPtr &base_operator, const
   helper_ptr_ = std::move(kernel_attr[index].second(kernel_name_, device_id_));
   helper_ptr_->SetKernelParam(attr_ptr_);
 
-  Resize(base_operator, inputs, outputs);
   return true;
 }
 

@@ -89,8 +89,12 @@ template <typename T>
 CUDA_LIB_EXPORT void SumTreeSample(T *tree, curandState *state, const size_t &capacity, float *beta,
                                    const size_t &batch_size, size_t *indices, float *weights, cudaStream_t stream);
 
+CUDA_LIB_EXPORT void SumTreeGetGlobalIdx(size_t batch_size, size_t *indices, size_t total_num, size_t capacity,
+                                         cudaStream_t stream);
+
 // Update item priority.
 template <typename T>
-CUDA_LIB_EXPORT void SumTreeUpdate(T *tree, const size_t &capacity, const float &alpha, float *max_priority,
-                                   size_t *indices, float *priorities, const size_t &batch_size, cudaStream_t stream);
+CUDA_LIB_EXPORT void SumTreeUpdate(T *tree, const size_t &capacity, const size_t &last_idx, const float &alpha,
+                                   float *max_priority, size_t *indices, float *priorities, const size_t &batch_size,
+                                   cudaStream_t stream);
 #endif  // MINDSPORE_CCSRC_PLUGIN_DEVICE_GPU_KERNEL_CUDA_IMP_PRIORITY_REPLAY_BUFFER_IMPL_H_

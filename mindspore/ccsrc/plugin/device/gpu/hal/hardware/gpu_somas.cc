@@ -23,6 +23,8 @@
 namespace mindspore {
 namespace device {
 namespace gpu {
+constexpr size_t ALONE = 1;
+
 bool GPUSomas::Initialize() { return true; }
 
 std::string GPUSomas::GetDeviceName() const { return "GPU"; }
@@ -80,13 +82,13 @@ void GPUSomas::InitEventInfo(const session::KernelGraph &graph) {
     auto pair = event.second;
     auto send_iter = nodes_map_.find(pair.send_.get());
     if (send_iter == nodes_map_.end()) {
-      MS_LOG(WARNING) << "Can't find somas node for " << pair.send_->fullname_with_scope();
+      MS_LOG(WARNING) << "Can't find GPU somas node for " << pair.send_->fullname_with_scope();
       continue;
     }
 
     auto recv_iter = nodes_map_.find(pair.recv_.get());
     if (recv_iter == nodes_map_.end()) {
-      MS_LOG(WARNING) << "Can't find somas node for " << pair.recv_->fullname_with_scope();
+      MS_LOG(WARNING) << "Can't find GPU somas node for " << pair.recv_->fullname_with_scope();
       continue;
     }
 
@@ -94,7 +96,7 @@ void GPUSomas::InitEventInfo(const session::KernelGraph &graph) {
     auto &somas_recv = recv_iter->second.at(0);
     AddControlTensor(somas_send, somas_recv);
   }
-  MS_LOG(DEBUG) << "Somas InitEventInfo end.";
+  MS_LOG(DEBUG) << "GPU Somas InitEventInfo end.";
 }
 
 bool GPUSomas::DevSpecNodeProcess(const session::KernelGraph &graph) { return InplaceNodeProcess(graph); }
@@ -135,6 +137,16 @@ bool GPUSomas::InplaceNodeProcess(const session::KernelGraph &graph) {
     }
   }
   return true;
+}
+
+void GPUSomas::CommunicationTensorProcess(const std::vector<somas::SomasTensorPtr> &tensors) const {
+  if (tensors.size() != ALONE) {
+    for (auto &tensor : tensors) {
+      MS_EXCEPTION_IF_NULL(tensor);
+      MS_EXCEPTION_IF_CHECK_FAIL(tensor->aligned_size_ != 0, "The size of communication tensor is zero, tensor id: " +
+                                                               std::to_string(tensor->GetId()));
+    }
+  }
 }
 }  // namespace gpu
 }  // namespace device

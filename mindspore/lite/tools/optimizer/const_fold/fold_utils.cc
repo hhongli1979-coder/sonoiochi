@@ -34,12 +34,14 @@
 #include "src/common/ops/anf_utils.h"
 #include "src/litert/infer_manager.h"
 #include "tools/optimizer/graph/lite_tensor_extractor.h"
+#include "tools/optimizer/common/helper.h"
 
 using mindspore::lite::KernelRegistry;
 using mindspore::lite::Tensor;
 namespace mindspore {
 namespace opt {
 namespace {
+bool IsInferInRunning(const CNodePtr &cnode) { return CheckPrimitiveType(cnode, prim::kPrimWhere); }
 ParameterPtr CreateNewParamter(const FuncGraphPtr &func_graph, Tensor *tensor) {
   MS_ASSERT(func_graph != nullptr);
   MS_ASSERT(tensor != nullptr);
@@ -70,8 +72,9 @@ ParameterPtr CreateNewParamter(const FuncGraphPtr &func_graph, Tensor *tensor) {
   }
   return parameter;
 }
+
 kernel::KernelExec *GetKernelExec(std::vector<Tensor *> inputs, std::vector<Tensor *> *outputs, const CNodePtr &cnode,
-                                  lite::InnerContext *context, mindspore::Context *ms_context) {
+                                  const lite::InnerContext *context, const mindspore::Context *ms_context) {
   MS_ASSERT(outputs != nullptr && cnode != nullptr && context != nullptr && ms_context != nullptr);
   OpParameter *parameter = nullptr;
   auto ret = lite::FetchOpParameterFromNode(cnode->input(0), &parameter);
@@ -79,9 +82,10 @@ kernel::KernelExec *GetKernelExec(std::vector<Tensor *> inputs, std::vector<Tens
     MS_LOG(ERROR) << cnode->fullname_with_scope() << " FetchOpParameterFromNode failed. ";
     return nullptr;
   }
+  MS_CHECK_TRUE_MSG(parameter != nullptr, nullptr, "parameter is nullptr");
   parameter->thread_num_ = 1;
   ret = KernelInferShape(inputs, *outputs, parameter);
-  if (ret != lite::RET_OK) {
+  if (ret != lite::RET_OK && (ret != lite::RET_INFER_INVALID || !IsInferInRunning(cnode))) {
     if (parameter->destroy_func_ != nullptr) {
       parameter->destroy_func_(parameter);
     }
@@ -90,8 +94,7 @@ kernel::KernelExec *GetKernelExec(std::vector<Tensor *> inputs, std::vector<Tens
     return nullptr;
   }
   auto data_type = inputs.front()->data_type();
-  kernel::KernelKey desc{kernel::KERNEL_ARCH::kCPU, data_type, NHWC,
-                         static_cast<schema::PrimitiveType>(parameter->type_)};
+  kernel::KernelKey desc{kernel::KERNEL_ARCH::kCPU, data_type, NHWC, parameter->type_};
   kernel::KernelExec *kernel_exec = nullptr;
   ret = lite::KernelRegistry::GetInstance()->GetKernelExec(inputs, *outputs, context, ms_context, desc, parameter,
                                                            &kernel_exec);
@@ -117,7 +120,7 @@ lite::STATUS ReplaceCNode(const FuncGraphPtr &func_graph, const CNodePtr &cnode,
   MS_CHECK_TRUE_RET(manager != nullptr, lite::RET_NULL_PTR);
   if (output_tensors.size() != 1) {
     for (size_t k = 0; k < output_tensors.size(); k++) {
-      auto used_node_list = GetRealNodeUsedListByOutputIdx(func_graph, cnode, k);
+      auto used_node_list = Helper::GetRealNodeUsedListByOutputIdx(func_graph, cnode, k);
       if (used_node_list->empty()) {
         MS_LOG(DEBUG) << "this output don't be used by other node.";
         continue;
@@ -204,7 +207,7 @@ bool ConstFoldProcessor::Init() {
     }
   }
   if (ms_context_ == nullptr) {
-    ms_context_ = std::shared_ptr<mindspore::Context>(lite::MSContextFromContext(context_.get()));
+    ms_context_ = std::shared_ptr<mindspore::Context>(lite::MSContextFromContext(context_));
     MS_CHECK_TRUE_RET(ms_context_ != nullptr, false);
   }
   return true;

@@ -13,25 +13,28 @@
 # limitations under the License.
 # ============================================================================
 """version and config check"""
+from __future__ import absolute_import
 import os
 import platform
 import sys
 import time
 import subprocess
 import glob
+from copy import deepcopy
 from pathlib import Path
 from abc import abstractmethod, ABCMeta
 from packaging import version
 import numpy as np
 from mindspore import log as logger
+from mindspore._c_expression import MSContext, ms_ctx_param
 from ..version import __version__
-from ..default_config import __package_name__
+
 
 class EnvChecker(metaclass=ABCMeta):
     """basic class for environment check"""
 
     @abstractmethod
-    def check_env(self, e):
+    def check_env(self):
         pass
 
     @abstractmethod
@@ -43,12 +46,35 @@ class EnvChecker(metaclass=ABCMeta):
         pass
 
 
+class CPUEnvChecker(EnvChecker):
+    """CPU environment check."""
+
+    def __init__(self, library_path):
+        self.library_path = library_path
+
+    def check_env(self):
+        pass
+
+    def check_version(self):
+        pass
+
+    def set_env(self):
+        """set env for cpu"""
+        plugin_dir = os.path.dirname(self.library_path)
+        akg_dir = os.path.join(plugin_dir, "plugin/cpu")
+        if os.getenv('LD_LIBRARY_PATH'):
+            os.environ['LD_LIBRARY_PATH'] = akg_dir + ":" + os.environ['LD_LIBRARY_PATH']
+        else:
+            os.environ['LD_LIBRARY_PATH'] = akg_dir
+
+
 class GPUEnvChecker(EnvChecker):
     """GPU environment check."""
 
-    def __init__(self):
+    def __init__(self, library_path):
         self.version = ["10.1", "11.1", "11.6"]
-        self.lib_key_to_lib_name = {'libcu': 'libcuda.so'}
+        self.lib_key_to_lib_name = {'libcu': 'libcuda.so', 'libcudnn': 'libcudnn.so'}
+        self.library_path = library_path
         # env
         self.path = os.getenv("PATH")
         self.ld_lib_path = os.getenv("LD_LIBRARY_PATH")
@@ -59,11 +85,65 @@ class GPUEnvChecker(EnvChecker):
         self.cuda_bin_path = self._get_bin_path("cuda")
         self.cudnn_lib_path = self._get_lib_path("libcudnn")
 
-    def check_env(self, e):
-        raise e
+    def check_env(self):
+        pass
+
+    def check_version(self):
+        """Check cuda version."""
+        version_match = False
+        if self._check_version():
+            version_match = True
+        if not version_match:
+            if self.v == "0":
+                logger.warning("Can not found cuda libs, please confirm that the correct "
+                               "cuda version has been installed, you can refer to the "
+                               "installation guidelines: https://www.mindspore.cn/install")
+            else:
+                logger.warning(f"MindSpore version {__version__} and cuda version {self.v} does not match, "
+                               f"CUDA version [{self.version}] are supported by MindSpore officially. "
+                               "Please refer to the installation guide for version matching "
+                               "information: https://www.mindspore.cn/install.")
+        nvcc_version = self._get_nvcc_version(False)
+        if nvcc_version and (nvcc_version not in self.version):
+            logger.warning(f"MindSpore version {__version__} and nvcc(cuda bin) version {nvcc_version} "
+                           "does not match, please refer to the installation guide for version matching "
+                           "information: https://www.mindspore.cn/install")
+        cudnn_version = self._get_cudnn_version()
+        if cudnn_version and int(cudnn_version) < 760:
+            logger.warning(f"MindSpore version {__version__} and cudDNN version {cudnn_version} "
+                           "does not match, please refer to the installation guide for version matching "
+                           "information: https://www.mindspore.cn/install. The recommended version is "
+                           "CUDA10.1 with cuDNN7.6.x, CUDA11.1 with cuDNN8.0.x and CUDA11.6 with cuDNN8.5.x.")
+        if cudnn_version and int(cudnn_version) < 800 and int(str(self.v).split('.')[0]) > 10:
+            logger.warning(f"CUDA version {self.v} and cuDNN version {cudnn_version} "
+                           "does not match, please refer to the installation guide for version matching "
+                           "information: https://www.mindspore.cn/install. The recommended version is "
+                           "CUDA11.1 with cuDNN8.0.x or CUDA11.6 with cuDNN8.5.x.")
+
+    def get_cudart_version(self):
+        """Get cuda runtime version by libcudart.so."""
+        for path in self.cuda_lib_path:
+            real_path = glob.glob(path + "/lib*/libcudart.so.*.*.*")
+            if real_path == []:
+                continue
+            ls_cudart = subprocess.run(["ls", real_path[0]], timeout=10, text=True,
+                                       capture_output=True, check=False)
+            if ls_cudart.returncode == 0:
+                self.v = ls_cudart.stdout.split('/')[-1].strip('libcudart.so.').strip()
+                break
+        return self.v
 
     def set_env(self):
-        return
+        """set env for gpu"""
+        v = self.get_cudart_version()
+        v = version.parse(v)
+        v_str = str(v.major) + "." + str(v.minor)
+        plugin_dir = os.path.dirname(self.library_path)
+        akg_dir = os.path.join(plugin_dir, "gpu" + v_str)
+        if os.getenv('LD_LIBRARY_PATH'):
+            os.environ['LD_LIBRARY_PATH'] = akg_dir + ":" + os.environ['LD_LIBRARY_PATH']
+        else:
+            os.environ['LD_LIBRARY_PATH'] = akg_dir
 
     def _get_bin_path(self, bin_name):
         """Get bin path by bin name."""
@@ -75,7 +155,7 @@ class GPUEnvChecker(EnvChecker):
         """Get cuda bin path by lib path."""
         path_list = []
         for path in self.cuda_lib_path:
-            path = os.path.abspath(path.strip()+"/bin/")
+            path = os.path.abspath(path.strip() + "/bin/")
             if Path(path).is_dir():
                 path_list.append(path)
         return np.unique(path_list)
@@ -112,57 +192,12 @@ class GPUEnvChecker(EnvChecker):
                 if len(cudnn_version) == 2:
                     cudnn_version.append('0')
                 break
-        version_str = ''.join([n for n in cudnn_version])
+        version_str = ''.join(cudnn_version)
         return version_str[0:3]
-
-    def _get_cudart_version(self):
-        """Get cuda runtime version by libcudart.so."""
-        for path in self.cuda_lib_path:
-            real_path = glob.glob(path + "/lib*/libcudart.so.*.*.*")
-            if real_path == []:
-                continue
-            ls_cudart = subprocess.run(["ls", real_path[0]], timeout=10, text=True,
-                                       capture_output=True, check=False)
-            if ls_cudart.returncode == 0:
-                self.v = ls_cudart.stdout.split('/')[-1].strip('libcudart.so.').strip()
-                break
-        return self.v
-
-    def check_version(self):
-        """Check cuda version."""
-        version_match = False
-        if self._check_version():
-            version_match = True
-        if not version_match:
-            if self.v == "0":
-                logger.warning("Can not found cuda libs, please confirm that the correct "
-                               "cuda version has been installed, you can refer to the "
-                               "installation guidelines: https://www.mindspore.cn/install")
-            else:
-                logger.warning(f"MindSpore version {__version__} and cuda version {self.v} does not match, "
-                               "CUDA version [{self.version}] are supported by MindSpore officially. "
-                               "Please refer to the installation guide for version matching "
-                               "information: https://www.mindspore.cn/install.")
-        nvcc_version = self._get_nvcc_version(False)
-        if nvcc_version and (nvcc_version not in self.version):
-            logger.warning(f"MindSpore version {__version__} and nvcc(cuda bin) version {nvcc_version} "
-                           "does not match, please refer to the installation guide for version matching "
-                           "information: https://www.mindspore.cn/install")
-        cudnn_version = self._get_cudnn_version()
-        if cudnn_version and int(cudnn_version) < 760:
-            logger.warning(f"MindSpore version {__version__} and cudDNN version {cudnn_version} "
-                           "does not match, please refer to the installation guide for version matching "
-                           "information: https://www.mindspore.cn/install. The recommended version is "
-                           "CUDA10.1 with cuDNN7.6.x and CUDA11.1 with cuDNN8.0.x")
-        if cudnn_version and int(cudnn_version) < 800 and int(str(self.v).split('.')[0]) > 10:
-            logger.warning(f"CUDA version {self.v} and cuDNN version {cudnn_version} "
-                           "does not match, please refer to the installation guide for version matching "
-                           "information: https://www.mindspore.cn/install. The recommended version is "
-                           "CUDA11.1 with cuDNN8.0.x")
 
     def _check_version(self):
         """Check cuda version"""
-        v = self._get_cudart_version()
+        v = self.get_cudart_version()
         v = version.parse(v)
         v_str = str(v.major) + "." + str(v.minor)
         if v_str not in self.version:
@@ -173,18 +208,18 @@ class GPUEnvChecker(EnvChecker):
         """Get gpu lib path by ldd command."""
         path_list = []
         current_path = os.path.split(os.path.realpath(__file__))[0]
-        mindspore_path = os.path.join(current_path, "../")
+        mindspore_path = os.path.join(current_path, "../lib/plugin")
         try:
-            real_path = glob.glob(mindspore_path + "/_c_expression*.so*")
+            real_path = self.library_path
             if real_path == []:
                 logger.error(f"{self.lib_key_to_lib_name[lib_name]} (need by mindspore-gpu) is not found, please "
-                             f"confirm that _c_expression.so is in directory:{mindspore_path} and the correct cuda "
+                             f"confirm that libmindspore_gpu.so is in directory:{mindspore_path} and the correct cuda "
                              "version has been installed, you can refer to the installation "
                              "guidelines: https://www.mindspore.cn/install")
                 return path_list
-            ldd_r = subprocess.Popen(['ldd', real_path[0]], stdout=subprocess.PIPE)
-            ldd_result = subprocess.Popen(['grep', lib_name], stdin=ldd_r.stdout, stdout=subprocess.PIPE)
-            result = ldd_result.communicate()[0].decode()
+            ldd_r = subprocess.Popen(['ldd', self.library_path], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+            ldd_result = subprocess.Popen(['/bin/grep', lib_name], stdin=ldd_r.stdout, stdout=subprocess.PIPE)
+            result = ldd_result.communicate(timeout=5)[0].decode()
             for i in result.split('\n'):
                 path = i.partition("=>")[2]
                 if path.lower().find("not found") > 0:
@@ -218,35 +253,36 @@ class GPUEnvChecker(EnvChecker):
 class AscendEnvChecker(EnvChecker):
     """ascend environment check"""
 
-    def __init__(self):
+    def __init__(self, library_path):
+        self.library_path = library_path
         self.version = ["1.83"]
-        atlas_nnae_version = "/usr/local/Ascend/nnae/latest/fwkacllib/version.info"
-        atlas_toolkit_version = "/usr/local/Ascend/ascend-toolkit/latest/fwkacllib/version.info"
-        hisi_fwk_version = "/usr/local/Ascend/latest/fwkacllib/version.info"
+        atlas_nnae_version = "/usr/local/Ascend/nnae/latest/compiler/version.info"
+        atlas_toolkit_version = "/usr/local/Ascend/ascend-toolkit/latest/compiler/version.info"
+        hisi_fwk_version = "/usr/local/Ascend/latest/compiler/version.info"
         if os.path.exists(atlas_nnae_version):
             # atlas default path
-            self.fwk_path = "/usr/local/Ascend/nnae/latest/fwkacllib"
+            self.fwk_path = "/usr/local/Ascend/nnae/latest"
             self.op_impl_path = "/usr/local/Ascend/nnae/latest/opp/op_impl/built-in/ai_core/tbe"
             self.tbe_path = self.fwk_path + "/lib64"
-            self.cce_path = self.fwk_path + "/ccec_compiler/bin"
+            self.cce_path = self.fwk_path + "/compiler/ccec_compiler/bin"
             self.fwk_version = atlas_nnae_version
             self.op_path = "/usr/local/Ascend/nnae/latest/opp"
             self.aicpu_path = "/usr/local/Ascend/nnae/latest"
         elif os.path.exists(atlas_toolkit_version):
             # atlas default path
-            self.fwk_path = "/usr/local/Ascend/ascend-toolkit/latest/fwkacllib"
+            self.fwk_path = "/usr/local/Ascend/ascend-toolkit/latest"
             self.op_impl_path = "/usr/local/Ascend/ascend-toolkit/latest/opp/op_impl/built-in/ai_core/tbe"
             self.tbe_path = self.fwk_path + "/lib64"
-            self.cce_path = self.fwk_path + "/ccec_compiler/bin"
+            self.cce_path = self.fwk_path + "/compiler/ccec_compiler/bin"
             self.fwk_version = atlas_toolkit_version
             self.op_path = "/usr/local/Ascend/ascend-toolkit/latest/opp"
             self.aicpu_path = "/usr/local/Ascend/ascend-toolkit/latest"
         elif os.path.exists(hisi_fwk_version):
             # hisi default path
-            self.fwk_path = "/usr/local/Ascend/latest/fwkacllib"
+            self.fwk_path = "/usr/local/Ascend/latest"
             self.op_impl_path = "/usr/local/Ascend/latest/opp/op_impl/built-in/ai_core/tbe"
             self.tbe_path = self.fwk_path + "/lib64"
-            self.cce_path = self.fwk_path + "/ccec_compiler/bin"
+            self.cce_path = self.fwk_path + "/compiler/ccec_compiler/bin"
             self.fwk_version = hisi_fwk_version
             self.op_path = "/usr/local/Ascend/latest/opp"
             self.aicpu_path = "/usr/local/Ascend/latest"
@@ -268,16 +304,15 @@ class AscendEnvChecker(EnvChecker):
         self.ascend_aicpu_path = os.getenv("ASCEND_AICPU_PATH")
 
         # check content
-        self.path_check = "/fwkacllib/ccec_compiler/bin"
+        self.path_check = "/compiler/ccec_compiler/bin"
         self.python_path_check = "opp/op_impl/built-in/ai_core/tbe"
-        self.ld_lib_path_check_fwk = "/fwkacllib/lib64"
+        self.ld_lib_path_check_fwk = "/lib64"
         self.ld_lib_path_check_addons = "/add-ons"
         self.ascend_opp_path_check = "/op"
         self.v = ""
 
-    def check_env(self, e):
+    def check_env(self):
         self._check_env()
-        raise e
 
     def check_version(self):
         if not Path(self.fwk_version).is_file():
@@ -306,7 +341,7 @@ class AscendEnvChecker(EnvChecker):
                                             "_check_deps_version.py")
         call_cmd = [sys.executable, deps_version_checker] + input_args
         try:
-            process = subprocess.run(call_cmd, timeout=3, text=True, capture_output=True, check=False)
+            process = subprocess.run(call_cmd, timeout=30, text=True, capture_output=True, check=False)
             if process.stdout.strip() != "":
                 logger.warning(process.stdout.strip())
                 warning_countdown = 3
@@ -317,19 +352,25 @@ class AscendEnvChecker(EnvChecker):
             logger.info("Package te, topi, hccl version check timed out, skip.")
 
     def set_env(self):
+        plugin_dir = os.path.dirname(self.library_path)
+        akg_dir = os.path.join(plugin_dir, "ascend")
+        if os.getenv('LD_LIBRARY_PATH'):
+            os.environ['LD_LIBRARY_PATH'] = akg_dir + ":" + os.environ['LD_LIBRARY_PATH']
+        else:
+            os.environ['LD_LIBRARY_PATH'] = akg_dir
+
         if not self.tbe_path:
             self._check_env()
             return
 
         try:
+            origin_path = deepcopy(sys.path)
             import te  # pylint: disable=unused-import
         # pylint: disable=broad-except
         except Exception:
+            sys.path = deepcopy(origin_path)
             if Path(self.tbe_path).is_dir():
-                if os.getenv('LD_LIBRARY_PATH'):
-                    os.environ['LD_LIBRARY_PATH'] = self.tbe_path + ":" + os.environ['LD_LIBRARY_PATH']
-                else:
-                    os.environ['LD_LIBRARY_PATH'] = self.tbe_path
+                os.environ['LD_LIBRARY_PATH'] = self.tbe_path + ":" + os.environ['LD_LIBRARY_PATH']
             else:
                 raise EnvironmentError(
                     f"No such directory: {self.tbe_path}, Please check if Ascend AI software package (Ascend Data "
@@ -413,10 +454,44 @@ class AscendEnvChecker(EnvChecker):
         return self.v
 
 
+def check_env(device, _):
+    """callback function for checking environment variables"""
+    if device.lower() == "ascend":
+        env_checker = AscendEnvChecker(None)
+    elif device.lower() == "gpu":
+        env_checker = GPUEnvChecker(None)
+    else:
+        logger.info(f"Device {device} does not need to check any environment variable, skipping.")
+        return
+    env_checker.check_env()
+
+
+def set_env(device, library_path):
+    """callback function for setting environment variables"""
+    if not os.getenv("MS_DEV_CLOSE_VERSION_CHECK") is None:
+        if device in os.environ["MS_DEV_CLOSE_VERSION_CHECK"]:
+            return
+        os.environ["MS_DEV_CLOSE_VERSION_CHECK"] = os.environ["MS_DEV_CLOSE_VERSION_CHECK"] + ":" + device
+    else:
+        os.environ["MS_DEV_CLOSE_VERSION_CHECK"] = device
+
+    if device.lower() == "ascend":
+        env_checker = AscendEnvChecker(library_path)
+    elif device.lower() == "gpu":
+        env_checker = GPUEnvChecker(library_path)
+    elif device.lower() == "cpu":
+        env_checker = CPUEnvChecker(library_path)
+    else:
+        logger.info(f"Device {device} does not need to check any environment variable, skipping.")
+        return
+
+    env_checker.check_version()
+    env_checker.set_env()
+
+
 def check_version_and_env_config():
     """check version and env config"""
-    if __package_name__.lower() == "mindspore-ascend":
-        env_checker = AscendEnvChecker()
+    if platform.system().lower() == 'linux':
         # Note: pre-load libgomp.so to solve error like "cannot allocate memory in statis TLS block"
         try:
             import ctypes
@@ -425,22 +500,12 @@ def check_version_and_env_config():
             logger.warning(
                 "Pre-Load Lirary libgomp.so.1 failed, this might cause cannot allocate TLS memory problem, "
                 "if so find solution in FAQ in https://www.mindspore.cn/docs/en/master/faq/installation.html.")
-    elif __package_name__.lower() == "mindspore-gpu":
-        env_checker = GPUEnvChecker()
-    else:
-        logger.info(f"Package version {__package_name__} does not need to check any environment variable, skipping.")
+    if not os.getenv("MS_DEV_CLOSE_VERSION_CHECK") is None:
         return
-    if os.getenv("MS_DEV_CLOSE_VERSION_CHECK") == "ON":
-        return
-    os.environ["MS_DEV_CLOSE_VERSION_CHECK"] = "ON"
-
-    try:
-        # check version of ascend site or cuda
-        env_checker.check_version()
-        from .. import _c_expression  # pylint: disable=unused-import
-        env_checker.set_env()
-    except ImportError as e:
-        env_checker.check_env(e)
+    MSContext.get_instance().register_check_env_callback(check_env)
+    MSContext.get_instance().register_set_env_callback(set_env)
+    MSContext.get_instance().set_param(ms_ctx_param.device_target,
+                                       MSContext.get_instance().get_param(ms_ctx_param.device_target))
 
 
 def _set_pb_env():
@@ -457,13 +522,26 @@ def _set_pb_env():
 
 
 def _add_cuda_path():
+    """add cuda path on windows."""
     if platform.system().lower() == 'windows':
-        if __package_name__.lower() == "mindspore_gpu":
-            cuda_home = os.environ.get('CUDA_PATH')
-            if cuda_home is None:
-                logger.error("mindspore-gpu on windows need CUDA_PATH, but not set it now")
+        cuda_home = os.environ.get('CUDA_PATH')
+        if cuda_home is None:
+            pass
+        else:
+            cuda_bin_path = os.path.join(os.environ['CUDA_PATH'], 'bin')
+            if sys.version_info >= (3, 8):
+                os.add_dll_directory(cuda_bin_path)
             else:
-                os.add_dll_directory(os.path.join(os.environ['CUDA_PATH'], 'bin'))
+                os.environ['PATH'] += os.pathsep + cuda_bin_path
+        cudann_home = os.environ.get('CUDNN_HOME')
+        if cudann_home is None:
+            pass
+        else:
+            cuda_home_bin_path = os.path.join(os.environ['CUDNN_HOME'], 'bin')
+            if sys.version_info >= (3, 8):
+                os.add_dll_directory(cuda_home_bin_path)
+            else:
+                os.environ['PATH'] += os.pathsep + cuda_home_bin_path
 
 
 check_version_and_env_config()

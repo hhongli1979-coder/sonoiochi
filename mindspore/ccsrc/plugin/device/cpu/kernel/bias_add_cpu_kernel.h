@@ -14,31 +14,55 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_BIAS_ADD_CPU_KERNEL_H_
-#define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_BIAS_ADD_CPU_KERNEL_H_
+#ifndef MINDSPORE_CCSRC_PLUGIN_DEVICE_CPU_KERNEL_BIAS_ADD_CPU_KERNEL_H_
+#define MINDSPORE_CCSRC_PLUGIN_DEVICE_CPU_KERNEL_BIAS_ADD_CPU_KERNEL_H_
 
+#include <map>
 #include <vector>
 #include <memory>
+#include <utility>
+#include <string>
 
 #include "plugin/device/cpu/kernel/cpu_kernel.h"
 #include "plugin/factory/ms_factory.h"
+#include "mindspore/core/ops/bias_add.h"
 
 namespace mindspore {
 namespace kernel {
-class BiasAddCpuKernelMod : public DeprecatedNativeCpuKernelMod {
+using OpsBiasAddPtr = std::shared_ptr<ops::BiasAdd>;
+
+class BiasAddCpuKernelMod : public NativeCpuKernelMod, public MatchKernelHelper<BiasAddCpuKernelMod> {
  public:
   BiasAddCpuKernelMod() = default;
   ~BiasAddCpuKernelMod() override = default;
 
-  void InitKernel(const CNodePtr &kernel_node) override;
+  bool Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+            const std::vector<KernelTensorPtr> &outputs) override;
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs) override;
+  int Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+             const std::vector<KernelTensorPtr> &outputs, const std::map<uint32_t, tensor::TensorPtr> &) override;
+
+  template <typename T>
+  std::pair<KernelAttr, BiasAddCpuKernelMod::KernelRunFunc> MakeKernelFunc(TypeId type_id) const;
+
+  const std::vector<std::pair<KernelAttr, KernelRunFunc>> &GetFuncList() const override;
+  std::vector<KernelAttr> GetOpSupport() override { return OpSupport(); }
 
  private:
+  template <typename T>
+  bool ComputeNHWC(const T *src_addr, const T *bias_addr, T *output_addr, size_t num_value, size_t num_bias);
+  template <typename T>
+  bool ComputeNCHW(const T *src_addr, const T *bias_addr, T *output_addr, size_t num_value, size_t num_bias);
+  template <typename T>
+  bool LaunchKernel(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
+                    const std::vector<AddressPtr> &outputs);
   size_t data_shape_{0};
-  std::vector<int64_t> input_shape_;
-  std::vector<int64_t> bias_shape_;
+  std::vector<size_t> input_shape_;
+  std::vector<size_t> bias_shape_;
+  OpsBiasAddPtr deformable_kernel_operator_;
+  std::string data_format_ = "NCHW";
 };
 }  // namespace kernel
 }  // namespace mindspore
-#endif  // MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_BIAS_ADD_CPU_KERNEL_H_
+#endif  // MINDSPORE_CCSRC_PLUGIN_DEVICE_CPU_KERNEL_BIAS_ADD_CPU_KERNEL_H_

@@ -17,10 +17,12 @@
 #include "src/litert/lite_model.h"
 #include <sys/stat.h>
 #include <iostream>
+#include <sstream>
 #include <functional>
 #include <vector>
 #include <algorithm>
 #include <set>
+#include <unordered_set>
 #include <unordered_map>
 #include <memory>
 #include <numeric>
@@ -136,9 +138,11 @@ int LiteModel::VersionVerify(flatbuffers::Verifier *verify) {
 
 int LiteModel::NodeVerify() const {
   auto tensor_size = this->graph_.all_tensors_.size();
+  uint32_t node_size = this->graph_.all_nodes_.size();
   uint32_t subgraph_size = static_cast<uint32_t>(this->graph_.sub_graphs_.size());
 
-  for (auto &node : this->graph_.all_nodes_) {
+  for (uint32_t node_index = 0; node_index < node_size; node_index++) {
+    auto &node = this->graph_.all_nodes_.at(node_index);
     if (node == nullptr || node->primitive_ == nullptr) {
       MS_LOG(ERROR) << "node or its primitive_ is null.";
       return RET_ERROR;
@@ -160,11 +164,31 @@ int LiteModel::NodeVerify() const {
       MS_LOG(ERROR) << "node output tensor node type is ValueNode, node name: " << node->name_;
       return RET_ERROR;
     }
+    if (node->output_indices_.size() !=
+        std::unordered_set<uint32_t>(node->output_indices_.begin(), node->output_indices_.end()).size()) {
+      MS_LOG(ERROR) << "node output indices contain duplicate.";
+      return RET_ERROR;
+    }
+
     if (IsPartialNode(node->primitive_, schema_version_)) {
-      auto subgraph_index = GetPartialGraphIndex(node->primitive_, schema_version_);
-      if (static_cast<uint32_t>(subgraph_index) >= subgraph_size) {
+      auto partial_fusion = reinterpret_cast<const schema::Primitive *>(node->primitive_)->value_as_PartialFusion();
+      MS_CHECK_FALSE(partial_fusion == nullptr, RET_ERROR);
+      int64_t subgraph_index = partial_fusion->sub_graph_index();
+      if (subgraph_index < 0) {
+        MS_LOG(ERROR) << "invalid subgraph index：" << subgraph_index;
+        return RET_ERROR;
+      }
+      if (subgraph_index >= static_cast<int64_t>(subgraph_size)) {
         MS_LOG(ERROR) << "subgraph index：" << subgraph_index << " is beyond subgraph_size: " << subgraph_size;
         return RET_ERROR;
+      }
+      for (uint32_t graph_index = 0; graph_index < subgraph_size; graph_index++) {
+        auto &graph = this->graph_.sub_graphs_.at(graph_index);
+        if (IsContain(graph->node_indices_, node_index) && graph_index == static_cast<uint32_t>(subgraph_index)) {
+          MS_LOG(ERROR) << "The subgraph called by PartialNode is the subgraph where it is located, subgraph index: "
+                        << subgraph_index;
+          return RET_ERROR;
+        }
       }
     }
     if ((!IsTensorListNode(node->primitive_, schema_version_)) && (!IsPartialNode(node->primitive_, schema_version_))) {
@@ -228,6 +252,35 @@ int LiteModel::SubGraphVerify() const {
       return ret;
     }
   }
+  return RET_OK;
+}
+
+int LiteModel::GraphInOutVerify() const {
+  std::unordered_set<uint32_t> all_subgraphs_inputs;
+  std::unordered_set<uint32_t> all_subgraphs_outputs;
+  for (auto subgraph : this->graph_.sub_graphs_) {
+    for (auto input_idx : subgraph->input_indices_) {
+      all_subgraphs_inputs.emplace(input_idx);
+    }
+    for (auto output_idx : subgraph->output_indices_) {
+      all_subgraphs_outputs.emplace(output_idx);
+    }
+  }
+
+  for (auto input_idx : this->graph_.input_indices_) {
+    if (all_subgraphs_inputs.count(input_idx) == 0) {
+      MS_LOG(ERROR) << "The graph input is not valid.";
+      return RET_ERROR;
+    }
+  }
+
+  for (auto output_idx : this->graph_.output_indices_) {
+    if (all_subgraphs_outputs.count(output_idx) == 0) {
+      MS_LOG(ERROR) << "The graph output is not valid.";
+      return RET_ERROR;
+    }
+  }
+
   return RET_OK;
 }
 
@@ -318,6 +371,11 @@ bool LiteModel::ModelVerify() const {
     return false;
   }
 
+  if (GraphInOutVerify() != RET_OK) {
+    MS_LOG(ERROR) << "The model has invalid input and output.";
+    return false;
+  }
+
   return NodeVerify() == RET_OK && SubGraphVerify() == RET_OK;
 }
 
@@ -338,8 +396,8 @@ int LiteModel::GenerateModelByVersion() {
   if (schema_version_ == SCHEMA_VERSION::SCHEMA_CUR) {
 #ifdef ENABLE_MODEL_OBF
     if (IsMetaGraphObfuscated<schema::MetaGraph>(*reinterpret_cast<const schema::MetaGraph *>(meta_graph))) {
-      model_deobf =
-        GetModelDeObfuscator<schema::MetaGraph>(*reinterpret_cast<const schema::MetaGraph *>(meta_graph), this);
+      model_deobf = GetModelDeObfuscator<schema::MetaGraph>(*reinterpret_cast<const schema::MetaGraph *>(meta_graph),
+                                                            this, this->buf_size_);
       this->graph_.model_obfuscated_ = true;
       if (model_deobf == nullptr) {
         return RET_ERROR;
@@ -393,13 +451,18 @@ int InitModelBuffer(LiteModel *model, const char *model_buf, size_t size, bool t
 }
 }  // namespace
 
+#ifdef ENABLE_LITE_HELPER
+int LiteModel::ConstructModel(const char *model_buf, size_t size, bool take_buf,
+                              mindspore::infer::helper::InferHelpers *infer_helpers) {
+#else
 int LiteModel::ConstructModel(const char *model_buf, size_t size, bool take_buf) {
+#endif
   auto ret = InitModelBuffer(this, model_buf, size, take_buf);
   if (ret != RET_OK) {
     return ret;
   }
 
-  flatbuffers::Verifier verify((const uint8_t *)this->buf, this->buf_size_);
+  flatbuffers::Verifier verify((const uint8_t *)this->buf, this->buf_size_, INT32_MAX, INT32_MAX);
   schema_version_ = VersionVerify(&verify);
   if (schema_version_ == SCHEMA_INVALID) {
     MS_LOG(ERROR) << "The model buffer is invalid and fail to create graph.";
@@ -423,7 +486,11 @@ int LiteModel::ConstructModel(const char *model_buf, size_t size, bool take_buf)
     }
     return RET_ERROR;
   }
+#ifdef ENABLE_LITE_HELPER
+  if (!PrepareInnerTensors(infer_helpers)) {
+#else
   if (!PrepareInnerTensors()) {
+#endif
     MS_LOG(ERROR) << "PrepareInnerTensors failed.";
     if (take_buf) {
       this->buf = nullptr;
@@ -434,7 +501,11 @@ int LiteModel::ConstructModel(const char *model_buf, size_t size, bool take_buf)
   return RET_OK;
 }
 
+#ifdef ENABLE_LITE_HELPER
+bool LiteModel::PrepareInnerTensors(mindspore::infer::helper::InferHelpers *infer_helpers) {
+#else
 bool LiteModel::PrepareInnerTensors() {
+#endif
   if (!this->inner_all_tensors_.empty()) {
     MS_LOG(ERROR) << "Already prepared tensors";
     return false;
@@ -447,7 +518,12 @@ bool LiteModel::PrepareInnerTensors() {
       MS_LOG(ERROR) << "Create SchemaTensorWrapper return nullptr";
       return false;
     }
+#ifdef ENABLE_LITE_HELPER
+    if (!tensor_wrapper->Init(*(graph_.all_tensors_.at(i)), static_cast<SCHEMA_VERSION>(schema_version_), dir,
+                              infer_helpers)) {
+#else
     if (!tensor_wrapper->Init(*(graph_.all_tensors_.at(i)), static_cast<SCHEMA_VERSION>(schema_version_), dir)) {
+#endif
       delete tensor_wrapper;
       return false;
     }
@@ -504,8 +580,13 @@ bool LiteModel::CheckQuantAllInit(
 
 Model *ImportFromPath(const char *model_path) { return LiteImportFromPath(model_path); }
 
+#ifdef ENABLE_LITE_HELPER
+Model *ImportFromBuffer(const char *model_buf, size_t size, bool take_buf, mindspore::ModelType model_type,
+                        const std::string &path, mindspore::infer::helper::InferHelpers *infer_helpers) {
+#else
 Model *ImportFromBuffer(const char *model_buf, size_t size, bool take_buf, mindspore::ModelType model_type,
                         const std::string &path) {
+#endif
   auto model_loader = mindspore::infer::ModelLoaderRegistry::GetInstance()->GetModelLoader(model_type);
   if (model_loader != nullptr) {
     MS_LOG(INFO) << "import model from model loader";
@@ -521,7 +602,11 @@ Model *ImportFromBuffer(const char *model_buf, size_t size, bool take_buf, minds
     MS_LOG(ERROR) << "new model fail!";
     return nullptr;
   }
+#ifdef ENABLE_LITE_HELPER
+  auto status = model->ConstructModel(model_buf, size, take_buf, infer_helpers);
+#else
   auto status = model->ConstructModel(model_buf, size, take_buf);
+#endif
   if (status != RET_OK) {
     MS_LOG(ERROR) << "construct model failed.";
     delete model;
@@ -582,5 +667,72 @@ int Model::Export(Model *model, const char *filename) {
 #else
   return chmod(filename, S_IRUSR);
 #endif
+}
+
+std::string ModelDebugString(Model *model) {
+  if (model == nullptr) {
+    return "";
+  }
+  std::ostringstream oss;
+  std::string deli = "\n";
+  oss << "{" << deli;
+  oss << "model_type: " << model->model_type_ << deli;
+
+  // debug graph
+  oss << "graph: {" << deli;
+  oss << "name: " << model->graph_.name_ << deli;
+  oss << "version: " << model->graph_.version_;
+
+  // input indices
+  oss << "input_indices: [" << deli;
+  for (auto i : model->graph_.input_indices_) {
+    oss << i << ", " << deli;
+  }
+  oss << "]" << deli;
+
+  // output indices
+  oss << "output_indices: [" << deli;
+  for (auto i : model->graph_.output_indices_) {
+    oss << i << ", " << deli;
+  }
+  oss << "]" << deli;
+
+  // all tensors
+  oss << "all_tensors: [" << deli;
+  for (auto tensor : model->graph_.all_tensors_) {
+    oss << "{" << tensor->name() << "}";
+  }
+  oss << "]" << deli;
+
+  // all nodes
+  oss << "all_nodes: [" << deli;
+  for (auto node : model->graph_.all_nodes_) {
+    oss << "{" << deli;
+    oss << "name: " << node->name_ << deli;
+    oss << "op_type: " << node->op_type_ << deli;
+    oss << "node_type: " << node->node_type_ << deli;
+    oss << "input: [";
+    for (auto i : node->input_indices_) {
+      oss << i << ", ";
+    }
+    oss << "]" << deli;
+    oss << "output: [";
+    for (auto i : node->output_indices_) {
+      oss << i << ", ";
+    }
+    oss << "]" << deli;
+
+    // // primitive
+    // auto *primitive = reinterpret_cast<schema
+
+    oss << "}" << deli;
+  }
+  oss << "]" << deli;
+
+  oss << "}" << deli;
+  oss << "}" << deli;
+
+  // dump
+  return oss.str();
 }
 }  // namespace mindspore::lite

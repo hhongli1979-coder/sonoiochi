@@ -18,7 +18,6 @@
 #include <sys/stat.h>
 #include <dirent.h>
 #include <fstream>
-#include <vector>
 #include <set>
 #include "mindspore/ccsrc/include/common/debug/dump_proto.h"
 #include "mindspore/ccsrc/include/common/utils/utils.h"
@@ -26,10 +25,15 @@
 #include "src/common/common.h"
 #include "tools/converter/parser/parser_utils.h"
 #include "mindspore/core/utils/file_utils.h"
+#include "mindspore/core/ir/quantization_param.h"
+#include "mindspore/lite/tools/converter/quantizer/quant_param_holder.h"
+#include "mindspore/lite/tools/converter/quantizer/quant_params.h"
+#include "mindspore/lite/tools/converter/quantizer/quantize_util.h"
 
 namespace mindspore::lite {
 // unit is byte. model size more than 1G need split.
 constexpr const size_t TOTAL_SAVE = 1024 * 1024 * 1024;
+constexpr const size_t PARA_ROUND = 1024;
 constexpr const int64_t OFFSET = 64;
 
 namespace {
@@ -39,7 +43,7 @@ bool DeleteDirRecursively(const std::string &dir_name) {
   std::vector<std::string> file_names{};
   while ((dirent = readdir(dir)) != 0) {
     if (strcmp(dirent->d_name, ".") != 0 && strcmp(dirent->d_name, "..") != 0) {
-      file_names.push_back(dirent->d_name);
+      file_names.emplace_back(dirent->d_name);
     }
   }
   for (auto &file_name : file_names) {
@@ -47,10 +51,12 @@ bool DeleteDirRecursively(const std::string &dir_name) {
     auto real_file_path = RealPath(file_path.c_str());
     auto result = unlink(real_file_path.c_str());
     if (result != 0) {
+      closedir(dir);
       MS_LOG(ERROR) << "Delete the file(" << real_file_path << ") failed." << ErrnoToString(errno);
       return false;
     }
   }
+  closedir(dir);
   return true;
 }
 }  // namespace
@@ -99,12 +105,23 @@ int MindIRSerializer::Save(const std::shared_ptr<ConverterPara> &param, const Fu
     MS_LOG(ERROR) << "func_graph is nullptr.";
     return RET_NULL_PTR;
   }
+  if (param == nullptr) {
+    MS_LOG(ERROR) << "param is nullptr.";
+    return RET_NULL_PTR;
+  }
   auto output_file = param->output_file;
   auto ret = ParserPath(output_file);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "parse path failed.";
     return ret;
   }
+
+  ret = ConvertQuantHolderToQuantizationParam(func_graph);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "add quant parameter holder failed.";
+    return ret;
+  }
+
   ret = RemoveQuantParameterHolder(func_graph);
   if (ret != RET_OK && ret != RET_NO_CHANGE) {
     MS_LOG(ERROR) << "remove quant parameter holder failed.";
@@ -133,7 +150,7 @@ int MindIRSerializer::Save(const std::shared_ptr<ConverterPara> &param, const Fu
     MS_LOG(ERROR) << "error occur when check condition of saving together.";
     return ret;
   }
-
+  is_fusion_ = !param->no_fusion;
   if (save_together_) {
     ret = SaveMindIRTogether();
   } else {
@@ -144,6 +161,101 @@ int MindIRSerializer::Save(const std::shared_ptr<ConverterPara> &param, const Fu
     return ret;
   }
   return RET_OK;
+}
+
+int MindIRSerializer::ConvertQuantHolderToQuantizationParam(const FuncGraphPtr &func_graph) {
+  std::set<FuncGraphPtr> all_func_graphs = {};
+  GetAllFuncGraph(func_graph, &all_func_graphs);
+  for (auto &graph : all_func_graphs) {
+    auto node_list = TopoSort(graph->get_return());
+    for (auto &node : node_list) {
+      if (!utils::isa<CNodePtr>(node)) {
+        continue;
+      }
+      auto cnode = node->cast<CNodePtr>();
+      if (cnode->inputs().empty() || cnode->input(0) == nullptr) {
+        MS_LOG(ERROR) << "the cnode is invalid.";
+        return lite::RET_NULL_PTR;
+      }
+      auto primitive = GetValueNode<std::shared_ptr<Primitive>>(cnode->input(0));
+      if (primitive == nullptr) {
+        MS_LOG(DEBUG) << cnode->fullname_with_scope() << " : primitive is nullptr";
+        return RET_OK;
+      }
+      auto quant_params_holder = quant::GetCNodeQuantHolder(primitive);
+      if (quant_params_holder == nullptr ||
+          quant_params_holder->quant_type() == mindspore::schema::QuantType_QUANT_NONE) {
+        continue;
+      }
+
+      auto quant_type = MakeValue(static_cast<int>(quant_params_holder->quant_type()));
+      MS_CHECK_TRUE_MSG(quant_type != nullptr, RET_ERROR, "quant_type is nullptr.");
+
+      primitive->AddAttr(quant::kQuantType, quant_type);
+      auto input_quant_params = quant_params_holder->get_input_quant_params();
+      for (unsigned int index = 0; index < input_quant_params.size(); index++) {
+        auto input = cnode->input(index + quant::kPrimOffset);
+        if (!input->isa<Parameter>()) {
+          continue;
+        }
+        auto parameter_ptr = input->cast<ParameterPtr>();
+        auto tensor = parameter_ptr->default_param()->cast<tensor::TensorPtr>();
+        auto quant_cluster = quant_params_holder->GetQuantClusters(index);
+        if (!quant_cluster.empty()) {
+          QuantizationParam quantization(quant::kClusterQuant);
+          quantization.AddAttr(quant::kClusterCentroidList, MakeValue(quant_cluster));
+          tensor->set_quant_param(std::vector<std::shared_ptr<mindspore::QuantizationParam>>{
+            std::make_shared<mindspore::QuantizationParam>(quantization)});
+          continue;
+        }
+        if (quant_params_holder->CheckInit(index, true)) {
+          auto quantization_ptr = ConvertQuantParamTToQuantizationParam(input_quant_params[index]);
+          tensor->set_quant_param(std::vector<std::shared_ptr<mindspore::QuantizationParam>>{quantization_ptr});
+        }
+      }
+
+      auto output_quant_params = quant_params_holder->get_output_quant_params();
+      for (unsigned int index = 0; index < output_quant_params.size(); index++) {
+        if (quant_params_holder->CheckInit(index, false)) {
+          auto quantization_ptr = ConvertQuantParamTToQuantizationParam(output_quant_params[index]);
+          primitive->AddAttr(quant::kQuantParam, quantization_ptr);
+        }
+      }
+    }
+  }
+  return RET_OK;
+}
+
+std::shared_ptr<mindspore::QuantizationParam> MindIRSerializer::ConvertQuantParamTToQuantizationParam(
+  std::vector<schema::QuantParamT> quant_param) {
+  QuantizationParam quantization(quant::kLinearQuant);
+  std::vector<ValuePtr> scale_list;
+  std::vector<ValuePtr> zeroPoint_list;
+  std::vector<ValuePtr> min_list;
+  std::vector<ValuePtr> max_list;
+  std::vector<ValuePtr> varCorr_list;
+  std::vector<ValuePtr> meanCorr_list;
+  std::vector<ValuePtr> numBits_list;
+  std::vector<ValuePtr> narrowRange_list;
+  for (auto quantparamt : quant_param) {
+    scale_list.push_back(MakeValue(quantparamt.scale));
+    zeroPoint_list.push_back(MakeValue(quantparamt.zeroPoint));
+    min_list.push_back(MakeValue(quantparamt.min));
+    max_list.push_back(MakeValue(quantparamt.max));
+    varCorr_list.push_back(MakeValue(quantparamt.varCorr));
+    meanCorr_list.push_back(MakeValue(quantparamt.meanCorr));
+    numBits_list.push_back(MakeValue(quantparamt.numBits));
+    narrowRange_list.push_back(MakeValue(quantparamt.narrowRange));
+  }
+  quantization.AddAttr(quant::kScaleList, std::make_shared<ValueList>(scale_list));
+  quantization.AddAttr(quant::kZeroPointList, std::make_shared<ValueList>(zeroPoint_list));
+  quantization.AddAttr(quant::kMinList, std::make_shared<ValueList>(min_list));
+  quantization.AddAttr(quant::kMaxList, std::make_shared<ValueList>(max_list));
+  quantization.AddAttr(quant::kVarCorrList, std::make_shared<ValueList>(varCorr_list));
+  quantization.AddAttr(quant::kMeanCorrList, std::make_shared<ValueList>(meanCorr_list));
+  quantization.AddAttr(quant::kNumBitList, std::make_shared<ValueList>(numBits_list));
+  quantization.AddAttr(quant::kNarrowRangeList, std::make_shared<ValueList>(narrowRange_list));
+  return std::make_shared<mindspore::QuantizationParam>(quantization);
 }
 
 int MindIRSerializer::SaveMindIRTogether() {
@@ -206,28 +318,36 @@ std::shared_ptr<Parameter> MindIRSerializer::GetFgParaAccordingToProtoName(const
 }
 
 int MindIRSerializer::ChangeParaDataFile(const std::string &file) {
-  data_fs_->close();
-  delete data_fs_;
   auto real_path = CreateExternalPath(file);
   if (fs_->FileExist(real_path)) {
-    fs_->DeleteFile(real_path);
+    if (!fs_->DeleteFile(real_path)) {
+      MS_LOG(ERROR) << "delete file failed.";
+      return RET_ERROR;
+    }
   }
   ChangeFileMode(real_path, S_IWUSR);
   data_fs_ = OpenFile(real_path, std::ios::app);
+  if (data_fs_ == nullptr) {
+    MS_LOG(ERROR) << "data_fs_ is nullptr.";
+    return RET_NULL_PTR;
+  }
   char front_info[OFFSET]{0};
   front_info[0] = IsSystemLittleEndidan();
-  data_fs_->write(front_info, OFFSET);
+  (void)data_fs_->write(front_info, OFFSET);
   return RET_OK;
 }
 
-bool MindIRSerializer::IsSystemLittleEndidan() {
+bool MindIRSerializer::IsSystemLittleEndidan() const {
   int check = 0x01;
   auto address = reinterpret_cast<char *>(&check);
   return *address == 0x01;
 }
 
-int MindIRSerializer::GetDataFile(const std::string &data_file_name, std::ofstream *fout, int64_t *parameter_size,
-                                  int64_t *offset) {
+int MindIRSerializer::GetDataFile(const std::string &data_file_name, std::ofstream *fout, int64_t *, int64_t *offset) {
+  if (offset == nullptr) {
+    MS_LOG(ERROR) << "offset is nullptr.";
+    return RET_NULL_PTR;
+  }
   *offset = OFFSET;
   std::shared_ptr<system::FileSystem> fs = system::Env::GetFileSystem();
   if (fs == nullptr) {
@@ -240,7 +360,7 @@ int MindIRSerializer::GetDataFile(const std::string &data_file_name, std::ofstre
 
   std::byte place_holder[OFFSET];
   fout = new std::ofstream;
-  fout->write(reinterpret_cast<const char *>(place_holder), *offset);
+  (void)fout->write(reinterpret_cast<const char *>(place_holder), *offset);
 
   return RET_OK;
 }
@@ -268,7 +388,10 @@ int MindIRSerializer::SplitSave() {
   std::string external_local = model_name_ + "_data_" + std::to_string(index);
   auto external_local_path = CreateExternalPath(external_local);
   if (fs_->FileExist(external_local_path)) {
-    fs_->DeleteFile(external_local_path);
+    if (!fs_->DeleteFile(external_local_path)) {
+      MS_LOG(ERROR) << "delete file failed.";
+      return RET_ERROR;
+    }
   }
   int64_t parameter_size = 0;
   int64_t offset = OFFSET;
@@ -276,7 +399,12 @@ int MindIRSerializer::SplitSave() {
   data_fs_ = OpenFile(external_local_path, std::ios::out | std::ios::binary | std::ios::trunc);
   if (data_fs_ == nullptr) {
     MS_LOG(ERROR) << "Open " << external_local_path << " failed";
-    return false;
+    return RET_ERROR;
+  }
+  ret = ChangeParaDataFile(external_local);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "change parameter data file failed.";
+    return ret;
   }
 
   for (auto &param_proto : *(model_proto_.mutable_graph()->mutable_parameter())) {
@@ -293,30 +421,30 @@ int MindIRSerializer::SplitSave() {
     int64_t append_size = 0;
     if (data_length % OFFSET != 0) {
       append_size = OFFSET - (data_length % OFFSET);
-      parameter_size += (append_size + data_length);
-    } else {
-      parameter_size += data_length;
     }
+    parameter_size += ((append_size + data_length) / PARA_ROUND);
     if (parameter_size > static_cast<int64_t>(TOTAL_SAVE)) {
       index++;
       external_local = model_name_ + "data_" + std::to_string(index);
+      data_fs_->close();
+      delete data_fs_;
       ret = ChangeParaDataFile(external_local);
       if (ret != RET_OK) {
         MS_LOG(ERROR) << "change parameter data file failed.";
         return ret;
       }
-      parameter_size = OFFSET;
+      parameter_size = OFFSET / PARA_ROUND;
     }
     *(param_proto.mutable_external_data()->mutable_location()) = external_local;
-    param_proto.mutable_external_data()->set_length(parameter_size);
-    param_proto.mutable_external_data()->set_offset(append_size);
+    param_proto.mutable_external_data()->set_length(data_length);
+    param_proto.mutable_external_data()->set_offset(offset);
     data_fs_->write(static_cast<const char *>(data->data_c()), data_length);
     auto append_data = new char[append_size];
     if (append_data == nullptr) {
       return RET_NULL_PTR;
     }
-    offset += (data_length + append_size);
     data_fs_->write(append_data, append_size);
+    offset += (data_length + append_size);
     delete[] append_data;
   }
 
@@ -384,7 +512,10 @@ int MindIRSerializer::SaveProtoToFile(mind_ir::ModelProto *model_proto, const st
   if (attr_proto != nullptr) {
     attr_proto->set_name(kIsOptimized);
     attr_proto->set_type(mind_ir::AttributeProto_AttributeType_BOOL);
-    attr_proto->set_i(1);
+    attr_proto->set_i(is_fusion_);
+  }
+  if (isRuntimeConvert_) {
+    return RET_OK;
   }
 
   auto realpath = Common::CreatePrefixPath(output_file, true);
@@ -410,8 +541,32 @@ int MindIRSerializer::SaveProtoToFile(mind_ir::ModelProto *model_proto, const st
   return RET_OK;
 }
 
-int MindIRSerialize(const std::shared_ptr<ConverterPara> &param, const FuncGraphPtr &func_graph) {
-  mindspore::lite::MindIRSerializer serializer;
-  return serializer.Save(param, func_graph);
+int MindIRSerializer::GetBuffAndSize(void **buff, size_t *size) {
+  if (buff == nullptr || size == nullptr) {
+    MS_LOG(ERROR) << "param is nullptr";
+    return RET_ERROR;
+  }
+  *size = model_proto_.ByteSize();
+  *buff = malloc(*size);
+  if (*buff == nullptr) {
+    MS_LOG(ERROR) << "Malloc fail";
+    return RET_ERROR;
+  }
+  model_proto_.SerializeToArray(*buff, *size);
+  return RET_OK;
+}
+
+int MindIRSerialize(const std::shared_ptr<ConverterPara> &param, const FuncGraphPtr &func_graph, bool isRuntimeConvert,
+                    void **buff, size_t *size) {
+  mindspore::lite::MindIRSerializer serializer(isRuntimeConvert);
+  auto ret = serializer.Save(param, func_graph);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "MindIR serialize fail";
+    return ret;
+  }
+  if (isRuntimeConvert) {
+    return serializer.GetBuffAndSize(buff, size);
+  }
+  return RET_OK;
 }
 }  // namespace mindspore::lite

@@ -72,7 +72,7 @@ class EarlyStopping(Callback):
         baseline (float): Baseline value for the monitor. When the monitor value shows
             improvement over the history best value and the baseline, the internal
             wait counter will be set to zero. Default: None.
-        restore_best_weights: Whether to restore model weights from
+        restore_best_weights (bool): Whether to restore model weights from
             the epoch with the best value of the monitored quantity.
             If False, the model weights obtained at the last step of
             training are used. Default: False.
@@ -82,8 +82,14 @@ class EarlyStopping(Callback):
         ValueError: The monitor value is not a scalar.
 
     Examples:
-        >>> from mindspore.train.callback import EarlyStopping
-        >>> from mindspore import Model, nn
+        .. note::
+            Before running the following example, you need to customize the network LeNet5 and
+            dataset preparation function create_dataset. Refer to
+            `Building a Network <https://www.mindspore.cn/tutorials/en/master/beginner/model.html>`_
+            and `Dataset <https://www.mindspore.cn/tutorials/en/master/beginner/dataset.html>`_ .
+
+        >>> from mindspore import nn
+        >>> from mindspore.train import Model, EarlyStopping
         >>> net = LeNet5()
         >>> loss = nn.SoftmaxCrossEntropyWithLogits(sparse=True, reduction='mean')
         >>> optim = nn.Momentum(net.trainable_params(), 0.01, 0.9)
@@ -126,7 +132,7 @@ class EarlyStopping(Callback):
 
         Args:
             run_context (RunContext): Context information of the model. For more details,
-                    please refer to :class:`mindspore.RunContext`.
+                    please refer to :class:`mindspore.train.RunContext`.
         """
 
         self.wait = 0
@@ -144,7 +150,7 @@ class EarlyStopping(Callback):
 
         Args:
             run_context (RunContext): Context information of the model. For more details,
-                    please refer to :class:`mindspore.RunContext`.
+                    please refer to :class:`mindspore.train.RunContext`.
         """
         cb_params = run_context.original_args()
 
@@ -185,7 +191,7 @@ class EarlyStopping(Callback):
 
         Args:
             run_context (RunContext): Context information of the model. For more details,
-                    please refer to :class:`mindspore.RunContext`.
+                    please refer to :class:`mindspore.train.RunContext`.
         """
 
         if self.stopped_epoch > 0 and self.verbose:
@@ -201,7 +207,7 @@ class EarlyStopping(Callback):
 
         Args:
             cb_params (dict): A dictionary stores context information of the model. For more details,
-                    please refer to :class:`mindspore.RunContext`.
+                    please refer to :class:`mindspore.train.RunContext`.
         """
         monitor_candidates = {}
         if self.monitor == "loss":

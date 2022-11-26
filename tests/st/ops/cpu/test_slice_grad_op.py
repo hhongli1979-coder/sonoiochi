@@ -20,7 +20,7 @@ import mindspore.context as context
 import mindspore.nn as nn
 from mindspore import Tensor
 from mindspore.common import dtype as mstype
-from mindspore.common.api import ms_function
+from mindspore.common.api import jit
 from mindspore.ops.operations import _grad_ops as G
 from mindspore.ops import operations as P
 
@@ -32,7 +32,7 @@ class SliceGrad(nn.Cell):
         super(SliceGrad, self).__init__()
         self.slice_grad = G.SliceGrad()
 
-    @ms_function
+    @jit
     def construct(self, dy, x):
         return self.slice_grad(dy, x, (0, 1, 0), (2, 1, 3))
 
@@ -99,7 +99,7 @@ class SliceGrad8D(nn.Cell):
         super(SliceGrad8D, self).__init__()
         self.slice_grad = G.SliceGrad()
 
-    @ms_function
+    @jit
     def construct(self, dy, x):
         return self.slice_grad(dy, x, (1, 0, 2, 0, 0, 0, 0, 0), (1, 2, 1, 1, 1, 1, 1, 2))
 
@@ -168,12 +168,3 @@ def test_strided_slice_grad_float32_type():
     output = slice_op(dy)
     expected_output = np.array([[[0, 0, 0], [0, 0, 0]], [[3, 3, 3], [0, 0, 0]], [[0, 0, 0], [0, 0, 0]]])
     assert (output.asnumpy() == expected_output).all()
-
-
-if __name__ == '__main__':
-    test_slice_grad()
-    test_slice_grad2()
-    test_slice_grad3()
-    test_slice_grad_8d()
-    test_strided_slice_grad_bool_type()
-    test_strided_slice_grad_float32_type()

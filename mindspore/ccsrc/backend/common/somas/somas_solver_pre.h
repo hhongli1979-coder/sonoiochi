@@ -25,6 +25,7 @@
 #include <memory>
 #include <stack>
 #include <vector>
+#include <climits>
 #include "utils/hash_map.h"
 #include "backend/common/session/kernel_graph.h"
 
@@ -63,6 +64,12 @@ enum FittingType {
   kWorst,
 #endif
   kNumFittingTypes
+};
+
+struct BestInfo {
+  size_t best_sol, worst, best, best_timing;
+  AlgorithmType best_algo;
+  BestInfo() : best_sol(0), worst(0), best(SIZE_MAX), best_timing(SIZE_MAX), best_algo(kManyObjects) {}
 };
 
 class DynamicBitSet {

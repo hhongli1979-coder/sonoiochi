@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2021 Huawei Technologies Co., Ltd
+ * Copyright 2020-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -55,7 +55,7 @@ namespace device {
 #ifndef ENABLE_SECURITY
 using device::ascend::ProfilingUtils;
 #endif
-void KernelAdjust::ReorderGetNext(const std::shared_ptr<session::KernelGraph> &kernel_graph_ptr) {
+void KernelAdjust::ReorderGetNext(const std::shared_ptr<session::KernelGraph> &kernel_graph_ptr) const {
   MS_EXCEPTION_IF_NULL(kernel_graph_ptr);
   const std::vector<CNodePtr> &origin_cnode_list = kernel_graph_ptr->execution_order();
   std::vector<CNodePtr> getnext_list;
@@ -131,7 +131,7 @@ bool KernelAdjust::ExistIndependent(const std::shared_ptr<session::KernelGraph> 
 
 void KernelAdjust::InsertIndepentParallel(const std::shared_ptr<session::KernelGraph> &kernel_graph_ptr,
                                           const std::map<std::string, mindspore::ParameterPtr> &switch_loop_input,
-                                          std::vector<CNodePtr> *exec_order) {
+                                          std::vector<CNodePtr> *exec_order) const {
   MS_EXCEPTION_IF_NULL(kernel_graph_ptr);
   MS_EXCEPTION_IF_NULL(exec_order);
   device::ascend::AscendStreamMng &resource_manager = device::ascend::AscendStreamMng::GetInstance();
@@ -149,7 +149,7 @@ void KernelAdjust::InsertIndepentParallel(const std::shared_ptr<session::KernelG
 void KernelAdjust::InsertFpBpLoopStreamSwitch(const std::shared_ptr<session::KernelGraph> &kernel_graph_ptr,
                                               const std::map<std::string, mindspore::ParameterPtr> &switch_loop_input,
                                               std::vector<CNodePtr> *exec_order, uint32_t *fpbp_stream_id,
-                                              uint32_t *fpbp_switch_stream_id) {
+                                              uint32_t *fpbp_switch_stream_id) const {
   MS_EXCEPTION_IF_NULL(kernel_graph_ptr);
   MS_EXCEPTION_IF_NULL(exec_order);
   MS_EXCEPTION_IF_NULL(fpbp_stream_id);
@@ -173,12 +173,19 @@ bool KernelAdjust::IsTaskSink() const {
   MS_EXCEPTION_IF_NULL(ms_context);
   return ms_context->get_param<bool>(MS_CTX_ENABLE_TASK_SINK);
 }
+bool KernelAdjust::ExistInitDataSetQueue(const std::shared_ptr<session::KernelGraph> &kernel_graph_ptr) const {
+  MS_EXCEPTION_IF_NULL(kernel_graph_ptr);
+  const std::vector<CNodePtr> &cnode_list = kernel_graph_ptr->execution_order();
+  return std::any_of(cnode_list.begin(), cnode_list.end(), [](const CNodePtr &cnode) {
+    return common::AnfAlgo::GetCNodeName(cnode) == kInitDatasetQueueOpName;
+  });
+}
 
-void KernelAdjust::InsertEndGraphTaskSink(const std::shared_ptr<session::KernelGraph> &kernel_graph_ptr) {
+void KernelAdjust::InsertEndGraphTaskSink(const std::shared_ptr<session::KernelGraph> &kernel_graph_ptr) const {
   MS_EXCEPTION_IF_NULL(kernel_graph_ptr);
   if (IsTaskSink()) {
     auto exec_order = kernel_graph_ptr->execution_order();
-    if (exec_order.empty()) {
+    if (exec_order.empty() || ExistInitDataSetQueue(kernel_graph_ptr)) {
       return;
     }
     CNodePtr fpbp_endgraph_app = CreateEndGraphOp(kernel_graph_ptr);
@@ -190,7 +197,7 @@ void KernelAdjust::InsertEndGraphTaskSink(const std::shared_ptr<session::KernelG
 }
 
 void KernelAdjust::InsertEndGraph(const std::shared_ptr<session::KernelGraph> &kernel_graph_ptr,
-                                  std::vector<CNodePtr> *exec_order, uint32_t stream_id) {
+                                  std::vector<CNodePtr> *exec_order, uint32_t stream_id) const {
   MS_EXCEPTION_IF_NULL(kernel_graph_ptr);
   MS_EXCEPTION_IF_NULL(exec_order);
   CNodePtr end_graph_op = CreateEndGraphOp(kernel_graph_ptr);
@@ -202,7 +209,7 @@ void KernelAdjust::InsertEndGraph(const std::shared_ptr<session::KernelGraph> &k
 
 void KernelAdjust::CopyMemcpyList(const std::shared_ptr<session::KernelGraph> &kernel_graph_ptr,
                                   const std::vector<CNodePtr> &orders, size_t order_index,
-                                  std::vector<CNodePtr> *memcpy_list, std::vector<CNodePtr> *other_list) {
+                                  std::vector<CNodePtr> *memcpy_list, std::vector<CNodePtr> *other_list) const {
   MS_EXCEPTION_IF_NULL(kernel_graph_ptr);
   MS_EXCEPTION_IF_NULL(memcpy_list);
   MS_EXCEPTION_IF_NULL(other_list);
@@ -225,7 +232,7 @@ void KernelAdjust::CopyMemcpyList(const std::shared_ptr<session::KernelGraph> &k
 
 void KernelAdjust::InsertEosDoneRecv(const std::shared_ptr<session::KernelGraph> &kernel_graph_ptr,
                                      std::vector<CNodePtr> *exec_order, uint32_t eos_done_event_id,
-                                     uint32_t fpbp_stream_id) {
+                                     uint32_t fpbp_stream_id) const {
   MS_EXCEPTION_IF_NULL(kernel_graph_ptr);
   MS_EXCEPTION_IF_NULL(exec_order);
   CNodePtr eos_done_recv = CreateRecvApplyKernel(kernel_graph_ptr, eos_done_event_id);
@@ -236,7 +243,7 @@ void KernelAdjust::InsertEosDoneRecv(const std::shared_ptr<session::KernelGraph>
 
 void KernelAdjust::InsertGetNextLoopStreamActive(const std::shared_ptr<session::KernelGraph> &kernel_graph_ptr,
                                                  std::vector<CNodePtr> *exec_order,
-                                                 const std::vector<uint32_t> &getnext_active_streams) {
+                                                 const std::vector<uint32_t> &getnext_active_streams) const {
   MS_EXCEPTION_IF_NULL(kernel_graph_ptr);
   MS_EXCEPTION_IF_NULL(exec_order);
   CNodePtr getnext_active_app = CreateStreamActiveOp(kernel_graph_ptr);
@@ -249,7 +256,7 @@ void KernelAdjust::InsertGetNextLoopStreamActive(const std::shared_ptr<session::
 
 void KernelAdjust::InsertFpBpStartRecv(const std::shared_ptr<session::KernelGraph> &kernel_graph_ptr,
                                        std::vector<CNodePtr> *exec_order, uint32_t fpbp_start_event_id,
-                                       uint32_t fpbp_stream_id) {
+                                       uint32_t fpbp_stream_id) const {
   MS_EXCEPTION_IF_NULL(kernel_graph_ptr);
   MS_EXCEPTION_IF_NULL(exec_order);
   CNodePtr fpbp_start_recv = CreateRecvApplyKernel(kernel_graph_ptr, fpbp_start_event_id);
@@ -261,7 +268,7 @@ void KernelAdjust::InsertFpBpStartRecv(const std::shared_ptr<session::KernelGrap
 void KernelAdjust::InsertNextLoopAssignAdd(const std::shared_ptr<session::KernelGraph> &kernel_graph_ptr,
                                            std::vector<CNodePtr> *exec_order,
                                            const std::map<std::string, mindspore::ParameterPtr> &switch_loop_input,
-                                           uint32_t fpbp_stream_id) {
+                                           uint32_t fpbp_stream_id) const {
   MS_EXCEPTION_IF_NULL(kernel_graph_ptr);
   MS_EXCEPTION_IF_NULL(exec_order);
   CNodePtr assign_add_one = CreateStreamAssignAddnOP(kernel_graph_ptr, switch_loop_input, false);
@@ -271,9 +278,9 @@ void KernelAdjust::InsertNextLoopAssignAdd(const std::shared_ptr<session::Kernel
   MS_LOG(INFO) << "FpBp loop insert next loop AssignAdd " << assign_add_one->fullname_with_scope();
 }
 
-void KernelAdjust::InsertCurrentLoopAssignAdd(const std::shared_ptr<session::KernelGraph> &kernel_graph_ptr,
-                                              std::vector<CNodePtr> *exec_order,
-                                              const std::map<std::string, mindspore::ParameterPtr> &switch_loop_input) {
+void KernelAdjust::InsertCurrentLoopAssignAdd(
+  const std::shared_ptr<session::KernelGraph> &kernel_graph_ptr, std::vector<CNodePtr> *exec_order,
+  const std::map<std::string, mindspore::ParameterPtr> &switch_loop_input) const {
   MS_EXCEPTION_IF_NULL(kernel_graph_ptr);
   MS_EXCEPTION_IF_NULL(exec_order);
   CNodePtr cur_assign_add = CreateStreamAssignAddnOP(kernel_graph_ptr, switch_loop_input, true);
@@ -285,7 +292,7 @@ void KernelAdjust::InsertCurrentLoopAssignAdd(const std::shared_ptr<session::Ker
 
 void KernelAdjust::InsertFpBpAndEosLoopStreamActive(const std::shared_ptr<session::KernelGraph> &kernel_graph_ptr,
                                                     std::vector<CNodePtr> *exec_order,
-                                                    const std::vector<uint32_t> &fpbp_active_streams) {
+                                                    const std::vector<uint32_t> &fpbp_active_streams) const {
   MS_EXCEPTION_IF_NULL(kernel_graph_ptr);
   MS_EXCEPTION_IF_NULL(exec_order);
   CNodePtr fpbp_active_app = CreateStreamActiveOp(kernel_graph_ptr);
@@ -299,7 +306,7 @@ void KernelAdjust::InsertFpBpAndEosLoopStreamActive(const std::shared_ptr<sessio
 void KernelAdjust::InsertGetNextLoopStreamSwitch(
   const std::shared_ptr<session::KernelGraph> &kernel_graph_ptr, std::vector<CNodePtr> *exec_order,
   uint32_t *getnext_switch_stream_id, uint32_t *getnext_stream_id,
-  const std::map<std::string, mindspore::ParameterPtr> &switch_loop_input) {
+  const std::map<std::string, mindspore::ParameterPtr> &switch_loop_input) const {
   MS_EXCEPTION_IF_NULL(kernel_graph_ptr);
   MS_EXCEPTION_IF_NULL(exec_order);
   MS_EXCEPTION_IF_NULL(getnext_switch_stream_id);
@@ -319,7 +326,8 @@ void KernelAdjust::InsertGetNextLoopStreamSwitch(
 }
 
 void KernelAdjust::SetBeforeGetNextStreamID(std::vector<CNodePtr> *exec_order, const std::vector<CNodePtr> &orders,
-                                            size_t *order_index, CNodePtr getnext_cnode, uint32_t getnext_stream_id) {
+                                            size_t *order_index, CNodePtr *getnext_cnode,
+                                            uint32_t getnext_stream_id) const {
   MS_EXCEPTION_IF_NULL(exec_order);
   MS_EXCEPTION_IF_NULL(order_index);
   for (; *order_index < orders.size(); (*order_index)++) {
@@ -327,7 +335,7 @@ void KernelAdjust::SetBeforeGetNextStreamID(std::vector<CNodePtr> *exec_order, c
     (*exec_order).push_back(node);
     AnfAlgo::SetStreamId(getnext_stream_id, (*exec_order)[(*exec_order).size() - 1].get());
     if (common::AnfAlgo::GetCNodeName(node) == kGetNextOpName) {
-      getnext_cnode = node;
+      *getnext_cnode = node;
       break;
     }
   }
@@ -335,7 +343,7 @@ void KernelAdjust::SetBeforeGetNextStreamID(std::vector<CNodePtr> *exec_order, c
 
 void KernelAdjust::InsertGetNextLoopFpBpStartSend(const std::shared_ptr<session::KernelGraph> &kernel_graph_ptr,
                                                   std::vector<CNodePtr> *exec_order, uint32_t *fpbp_start_event_id,
-                                                  uint32_t getnext_stream_id) {
+                                                  uint32_t getnext_stream_id) const {
   MS_EXCEPTION_IF_NULL(kernel_graph_ptr);
   MS_EXCEPTION_IF_NULL(exec_order);
   MS_EXCEPTION_IF_NULL(fpbp_start_event_id);
@@ -349,7 +357,7 @@ void KernelAdjust::InsertGetNextLoopFpBpStartSend(const std::shared_ptr<session:
 
 void KernelAdjust::InsertGetNextLoopEosStartSend(const std::shared_ptr<session::KernelGraph> &kernel_graph_ptr,
                                                  std::vector<CNodePtr> *exec_order, uint32_t *eos_start_event_id,
-                                                 uint32_t getnext_stream_id) {
+                                                 uint32_t getnext_stream_id) const {
   MS_EXCEPTION_IF_NULL(kernel_graph_ptr);
   MS_EXCEPTION_IF_NULL(exec_order);
   MS_EXCEPTION_IF_NULL(eos_start_event_id);
@@ -364,7 +372,7 @@ void KernelAdjust::InsertGetNextLoopEosStartSend(const std::shared_ptr<session::
 void KernelAdjust::InsertEosStreamSwitch(const std::shared_ptr<session::KernelGraph> &kernel_graph_ptr,
                                          const std::map<std::string, mindspore::ParameterPtr> &switch_loop_input,
                                          std::vector<CNodePtr> *exec_order, uint32_t *eos_switch_stream_id,
-                                         uint32_t *eos_stream_id) {
+                                         uint32_t *eos_stream_id) const {
   MS_EXCEPTION_IF_NULL(kernel_graph_ptr);
   MS_EXCEPTION_IF_NULL(exec_order);
   MS_EXCEPTION_IF_NULL(eos_switch_stream_id);
@@ -385,7 +393,7 @@ void KernelAdjust::InsertEosStreamSwitch(const std::shared_ptr<session::KernelGr
 
 void KernelAdjust::InsertGetNextLoopEosStartRecv(const std::shared_ptr<session::KernelGraph> &kernel_graph_ptr,
                                                  std::vector<CNodePtr> *exec_order, uint32_t eos_start_event_id,
-                                                 uint32_t eos_stream_id) {
+                                                 uint32_t eos_stream_id) const {
   MS_EXCEPTION_IF_NULL(kernel_graph_ptr);
   MS_EXCEPTION_IF_NULL(exec_order);
   CNodePtr eos_start_recv = CreateRecvApplyKernel(kernel_graph_ptr, eos_start_event_id);
@@ -396,7 +404,7 @@ void KernelAdjust::InsertGetNextLoopEosStartRecv(const std::shared_ptr<session::
 
 void KernelAdjust::InsertEosOp(const std::shared_ptr<session::KernelGraph> &kernel_graph_ptr,
                                std::vector<CNodePtr> *exec_order, const CNodePtr &getnext_cnode,
-                               uint32_t eos_stream_id) {
+                               uint32_t eos_stream_id) const {
   MS_EXCEPTION_IF_NULL(kernel_graph_ptr);
   MS_EXCEPTION_IF_NULL(exec_order);
   MS_EXCEPTION_IF_NULL(getnext_cnode);
@@ -409,7 +417,7 @@ void KernelAdjust::InsertEosOp(const std::shared_ptr<session::KernelGraph> &kern
 
 void KernelAdjust::InsertEosDoneSend(const std::shared_ptr<session::KernelGraph> &kernel_graph_ptr,
                                      std::vector<CNodePtr> *exec_order, uint32_t *eos_done_event_id,
-                                     uint32_t eos_stream_id) {
+                                     uint32_t eos_stream_id) const {
   MS_EXCEPTION_IF_NULL(kernel_graph_ptr);
   MS_EXCEPTION_IF_NULL(exec_order);
   MS_EXCEPTION_IF_NULL(eos_done_event_id);
@@ -421,7 +429,7 @@ void KernelAdjust::InsertEosDoneSend(const std::shared_ptr<session::KernelGraph>
   MS_LOG(INFO) << "EoS loop insert EoS done Send " << eos_done_send->fullname_with_scope();
 }
 
-void KernelAdjust::ProcessLoopSink(const std::shared_ptr<session::KernelGraph> &kernel_graph_ptr) {
+void KernelAdjust::ProcessLoopSink(const std::shared_ptr<session::KernelGraph> &kernel_graph_ptr) const {
   MS_EXCEPTION_IF_NULL(kernel_graph_ptr);
   device::ascend::AscendStreamMng &resource_manager = device::ascend::AscendStreamMng::GetInstance();
   resource_manager.ResetResource();
@@ -458,7 +466,7 @@ void KernelAdjust::ProcessLoopSink(const std::shared_ptr<session::KernelGraph> &
   if (exist_getnext) {
     InsertGetNextLoopStreamSwitch(kernel_graph_ptr, &exec_order, &getnext_switch_stream_id, &getnext_stream_id,
                                   switch_loop_input);
-    SetBeforeGetNextStreamID(&exec_order, orders, &order_index, getnext_cnode, getnext_stream_id);
+    SetBeforeGetNextStreamID(&exec_order, orders, &order_index, &getnext_cnode, getnext_stream_id);
     InsertGetNextLoopFpBpStartSend(kernel_graph_ptr, &exec_order, &fpbp_start_event_id, getnext_stream_id);
     if (eos_mode) {
       InsertGetNextLoopEosStartSend(kernel_graph_ptr, &exec_order, &eos_start_event_id, getnext_stream_id);
@@ -532,7 +540,7 @@ kernel::KernelBuildInfo::KernelBuildInfoBuilder KernelAdjust::CreateMngKernelBui
 
 CNodePtr KernelAdjust::CreateStreamSwitchOp(const std::shared_ptr<session::KernelGraph> &kernel_graph_ptr,
                                             const std::map<std::string, mindspore::ParameterPtr> &switch_loop_input,
-                                            StreamSwitchKind kind) {
+                                            StreamSwitchKind kind) const {
   kernel::KernelBuildInfo::KernelBuildInfoBuilder selected_kernel_builder = CreateMngKernelBuilder(
     {kOpFormat_DEFAULT, kOpFormat_DEFAULT}, {TypeId::kNumberTypeInt32, TypeId::kNumberTypeInt32});
   auto typeNone_abstract = std::make_shared<abstract::AbstractNone>();
@@ -565,7 +573,7 @@ CNodePtr KernelAdjust::CreateStreamSwitchOp(const std::shared_ptr<session::Kerne
   return stream_switch_app;
 }
 
-CNodePtr KernelAdjust::CreateEndGraphOp(const std::shared_ptr<session::KernelGraph> &kernel_graph_ptr) {
+CNodePtr KernelAdjust::CreateEndGraphOp(const std::shared_ptr<session::KernelGraph> &kernel_graph_ptr) const {
   kernel::KernelBuildInfo::KernelBuildInfoBuilder selected_kernel_builder = CreateMngKernelBuilder(
     {kOpFormat_DEFAULT, kOpFormat_DEFAULT}, {TypeId::kNumberTypeInt32, TypeId::kNumberTypeInt32});
   auto abstract = std::make_shared<abstract::AbstractNone>();
@@ -580,7 +588,7 @@ CNodePtr KernelAdjust::CreateEndGraphOp(const std::shared_ptr<session::KernelGra
   return end_graph_node;
 }
 
-CNodePtr KernelAdjust::CreateStreamActiveOp(const std::shared_ptr<session::KernelGraph> &kernel_graph_ptr) {
+CNodePtr KernelAdjust::CreateStreamActiveOp(const std::shared_ptr<session::KernelGraph> &kernel_graph_ptr) const {
   kernel::KernelBuildInfo::KernelBuildInfoBuilder selected_kernel_builder = CreateMngKernelBuilder(
     {kOpFormat_DEFAULT, kOpFormat_DEFAULT}, {TypeId::kNumberTypeInt32, TypeId::kNumberTypeInt32});
   abstract::AbstractBasePtr typeNone_abstract = std::make_shared<abstract::AbstractNone>();
@@ -612,7 +620,7 @@ CNodePtr KernelAdjust::CreatTupleGetItemNode(const std::shared_ptr<session::Kern
 }
 
 CNodePtr KernelAdjust::CreateEndOfSequenceOP(const std::shared_ptr<session::KernelGraph> &kernel_graph_ptr,
-                                             const CNodePtr &getnext_cnode) {
+                                             const CNodePtr &getnext_cnode) const {
   MS_EXCEPTION_IF_NULL(kernel_graph_ptr);
   kernel::KernelBuildInfo::KernelBuildInfoBuilder selected_kernel_builder;
   selected_kernel_builder.SetInputsFormat({kOpFormat_DEFAULT});
@@ -646,7 +654,7 @@ CNodePtr KernelAdjust::CreateEndOfSequenceOP(const std::shared_ptr<session::Kern
 
 CNodePtr KernelAdjust::CreateStreamAssignAddnOP(const std::shared_ptr<session::KernelGraph> &kernel_graph_ptr,
                                                 const std::map<std::string, mindspore::ParameterPtr> &switch_loop_input,
-                                                bool cur_loop) {
+                                                bool cur_loop) const {
   MS_EXCEPTION_IF_NULL(kernel_graph_ptr);
   kernel::KernelBuildInfo::KernelBuildInfoBuilder selected_kernel_builder = CreateMngKernelBuilder(
     {kOpFormat_DEFAULT, kOpFormat_DEFAULT}, {TypeId::kNumberTypeInt32, TypeId::kNumberTypeInt32});
@@ -685,7 +693,8 @@ CNodePtr KernelAdjust::CreateStreamAssignAddnOP(const std::shared_ptr<session::K
 
 #ifndef ENABLE_SECURITY
 void KernelAdjust::Profiling(NotNull<session::KernelGraph *> kernel_graph_ptr) {
-  if (!ascend::ProfilingManager::GetInstance().IsProfilingInitialized()) {
+  if (!ascend::ProfilingManager::GetInstance().IsProfilingInitialized() ||
+      ascend::ProfilingManager::GetInstance().IsMsprofiling()) {
     MS_LOG(INFO) << "No need to profiling";
     return;
   }
@@ -772,7 +781,7 @@ CNodePtr KernelAdjust::CreateNPUClearStatus(const std::shared_ptr<session::Kerne
   return npu_clear_cnode;
 }
 
-CNodePtr KernelAdjust::CreateNPUAllocStatus(const std::shared_ptr<session::KernelGraph> &kernel_graph_ptr) {
+CNodePtr KernelAdjust::CreateNPUAllocStatus(const std::shared_ptr<session::KernelGraph> &kernel_graph_ptr) const {
   MS_EXCEPTION_IF_NULL(kernel_graph_ptr);
   // create npu_alloc_cnode
   auto npu_alloc_primitive = std::make_shared<Primitive>(kNPUAllocFloatStatusOpName);
@@ -794,7 +803,7 @@ CNodePtr KernelAdjust::CreateNPUAllocStatus(const std::shared_ptr<session::Kerne
 }
 
 CNodePtr KernelAdjust::CreateAssignAdd(const std::shared_ptr<session::KernelGraph> &kernel_graph_ptr,
-                                       const CNodePtr &npu_alloc_cnode, const AnfNodePtr &specify_para) {
+                                       const CNodePtr &npu_alloc_cnode, const AnfNodePtr &specify_para) const {
   MS_EXCEPTION_IF_NULL(kernel_graph_ptr);
   MS_EXCEPTION_IF_NULL(npu_alloc_cnode);
   MS_EXCEPTION_IF_NULL(specify_para);
@@ -827,7 +836,7 @@ CNodePtr KernelAdjust::CreateAssignAdd(const std::shared_ptr<session::KernelGrap
 }
 
 CNodePtr KernelAdjust::CreateAssign(const std::shared_ptr<session::KernelGraph> &kernel_graph_ptr,
-                                    const AnfNodePtr &specify_para) {
+                                    const AnfNodePtr &specify_para) const {
   MS_EXCEPTION_IF_NULL(kernel_graph_ptr);
   MS_EXCEPTION_IF_NULL(specify_para);
 
@@ -876,7 +885,7 @@ CNodePtr KernelAdjust::CreateAssign(const std::shared_ptr<session::KernelGraph> 
   return assign_cnode;
 }
 
-void KernelAdjust::InsertOverflowCheckOperations(const std::shared_ptr<session::KernelGraph> &kernel_graph_ptr) {
+void KernelAdjust::InsertOverflowCheckOperations(const std::shared_ptr<session::KernelGraph> &kernel_graph_ptr) const {
   MS_LOG(INFO) << "Start Insert Overflow Check Operations.";
 
   MS_EXCEPTION_IF_NULL(kernel_graph_ptr);
@@ -929,7 +938,7 @@ void KernelAdjust::InsertOverflowCheckOperations(const std::shared_ptr<session::
 }
 
 void KernelAdjust::InsertGradientOverflowCheckOperations(
-  const AnfNodePtr &specify_para, const std::shared_ptr<session::KernelGraph> &kernel_graph_ptr) {
+  const AnfNodePtr &specify_para, const std::shared_ptr<session::KernelGraph> &kernel_graph_ptr) const {
   MS_LOG(INFO) << "Start Insert Gradient Overflow Check Operations.";
   MS_EXCEPTION_IF_NULL(kernel_graph_ptr);
 
@@ -987,7 +996,7 @@ void KernelAdjust::InsertGradientOverflowCheckOperations(
 }
 
 void KernelAdjust::InsertDynamicLossScaleCheckOperations(const std::shared_ptr<session::KernelGraph> &kernel_graph_ptr,
-                                                         std::vector<AnfNodePtr> *dynamic_loss_scale_param_list) {
+                                                         std::vector<AnfNodePtr> *dynamic_loss_scale_param_list) const {
   MS_LOG(INFO) << "Start Insert Dynamic Loss Scale Operations.";
   MS_EXCEPTION_IF_NULL(kernel_graph_ptr);
   auto execution_order = kernel_graph_ptr->execution_order();
@@ -1099,7 +1108,7 @@ std::shared_ptr<Parameter> KernelAdjust::CreateParameter(const std::shared_ptr<s
   return graph_parameter;
 }
 
-void KernelAdjust::InsertDeviceLoopCtrl(const std::shared_ptr<session::KernelGraph> &kernel_graph_ptr) {
+void KernelAdjust::InsertDeviceLoopCtrl(const std::shared_ptr<session::KernelGraph> &kernel_graph_ptr) const {
   MS_EXCEPTION_IF_NULL(kernel_graph_ptr);
   std::map<std::string, tensor::TensorPtr> device_loop_ctrl_tensors;
   std::map<std::string, mindspore::ParameterPtr> device_loop_ctrl_params;
@@ -1138,7 +1147,7 @@ void KernelAdjust::InsertDeviceLoopCtrl(const std::shared_ptr<session::KernelGra
 }
 
 void KernelAdjust::AssignLoopCtrlTensorMem(const session::KernelGraph &kernel_graph, KernelRuntime *runtime_instance,
-                                           const string name) {
+                                           const string name) const {
   MS_EXCEPTION_IF_NULL(runtime_instance);
   auto device_loop_control_params = kernel_graph.device_loop_control_params();
   if (device_loop_control_params.count(name) == 0) {
@@ -1183,7 +1192,7 @@ void KernelAdjust::AssignLoopCtrlTensorMem(const session::KernelGraph &kernel_gr
   }
 }
 
-void KernelAdjust::AssignLoopCtrlMemory(const session::KernelGraph &kernel_graph_ptr) {
+void KernelAdjust::AssignLoopCtrlMemory(const session::KernelGraph &kernel_graph_ptr) const {
   auto device_loop_control_tensors = kernel_graph_ptr.device_loop_control_tensors();
   if (device_loop_control_tensors.empty()) {
     return;
@@ -1202,7 +1211,7 @@ void KernelAdjust::AssignLoopCtrlMemory(const session::KernelGraph &kernel_graph
 }
 
 void KernelAdjust::SetDeviceLoopCtrlTensor(const std::shared_ptr<session::KernelGraph> &kernel_graph_ptr,
-                                           const std::string name, int32_t value) {
+                                           const std::string name, int32_t value) const {
   MS_EXCEPTION_IF_NULL(kernel_graph_ptr);
   auto device_loop_control_tensors = kernel_graph_ptr->device_loop_control_tensors();
   if (device_loop_control_tensors.count(name) == 0) {
@@ -1223,7 +1232,7 @@ void KernelAdjust::SetDeviceLoopCtrlTensor(const std::shared_ptr<session::Kernel
   }
 }
 
-void KernelAdjust::LoadDeviceLoopCtrlParameters(const std::shared_ptr<session::KernelGraph> &kernel_graph_ptr) {
+void KernelAdjust::LoadDeviceLoopCtrlParameters(const std::shared_ptr<session::KernelGraph> &kernel_graph_ptr) const {
   MS_EXCEPTION_IF_NULL(kernel_graph_ptr);
   auto device_loop_control_tensors = kernel_graph_ptr->device_loop_control_tensors();
   if (device_loop_control_tensors.empty()) {

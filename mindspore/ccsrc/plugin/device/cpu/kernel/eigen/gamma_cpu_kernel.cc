@@ -16,7 +16,6 @@
 
 #include "plugin/device/cpu/kernel/eigen/gamma_cpu_kernel.h"
 #include <cmath>
-#include <ctime>
 #include <random>
 #include <functional>
 #include "Eigen/Core"
@@ -55,7 +54,6 @@ bool GammaCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::ve
 template <typename T>
 void GammaCpuKernelMod::InferShape(const std::vector<AddressPtr> &inputs) {
   const auto *shape_value = reinterpret_cast<T *>(inputs[0]->addr);
-
   for (int64_t i = 0; i < shape_shape_[0]; i++) {
     output_shape_.emplace_back(static_cast<int64_t>(shape_value[i]));
   }
@@ -70,12 +68,14 @@ int GammaCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::v
   CHECK_KERNEL_INPUTS_NUM(inputs.size(), INPUT_NUM, kernel_name_);
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), OUTPUT_NUM, kernel_name_);
   int ret = KernelMod::Resize(base_operator, inputs, outputs, inputsOnHost);
-
   if (ret != KRET_OK) {
-    dyamic_shape_ = ret == KRET_UNKNOWN_OUT_SHAPE;
+    ret = KRET_UNKNOWN_OUT_SHAPE;
     return ret;
   }
-
+  alpha_shape_ = inputs[1]->GetShapeVector();
+  alpha_dtype_ = inputs[1]->GetDtype();
+  shape_dtype_ = inputs[0]->GetDtype();
+  shape_shape_ = inputs[0]->GetShapeVector();
   return KRET_OK;
 }
 
@@ -138,7 +138,7 @@ void GammaCpuKernelMod::Generate(const std::vector<AddressPtr> &inputs, const st
         for (int64_t sample_idx = output_idx % sample_shape_per_al;
              sample_idx < sample_shape_per_al && output_idx < limit_output; sample_idx++, output_idx++) {
           MSPhiloxRandom gen = rng;
-          gen.Skip(kReservedSamplesPerOutput * output_idx);
+          gen.Skip(static_cast<uint64_t>(kReservedSamplesPerOutput * output_idx));
           int64_t uniform_remaining = 0;
           UNIFORM(u);
           const double res = -log(1.0 - u);
@@ -155,8 +155,8 @@ void GammaCpuKernelMod::Generate(const std::vector<AddressPtr> &inputs, const st
         for (int64_t sample_idx = output_idx % sample_shape_per_al;
              sample_idx < sample_shape_per_al && output_idx < limit_output; sample_idx++, output_idx++) {
           MSPhiloxRandom gen = rng;
-          gen.Skip(kReservedSamplesPerOutput * output_idx);
-          int16_t norm_remaining = 0;
+          gen.Skip(static_cast<uint64_t>(kReservedSamplesPerOutput * output_idx));
+          size_t norm_remaining = 0;
           int16_t uniform_remaining = 0;
 
           while (true) {
@@ -175,7 +175,6 @@ void GammaCpuKernelMod::Generate(const std::vector<AddressPtr> &inputs, const st
 
             double u_max = 1 - 0.0331 * (x * x) * (x * x);
             double u_lmax = 0.5 * x * x + su * (1 - v + log(v));
-
             if ((u < u_max) || (log(u) < u_lmax)) {
               double res = su * v;
               if (alpha_less_than_one) {
@@ -191,24 +190,21 @@ void GammaCpuKernelMod::Generate(const std::vector<AddressPtr> &inputs, const st
     }
   };
 #undef UNIFORM
-  ParallelLaunchAutoSearch(DoWork, num_alphas * sample_shape_per_al, this, &parallel_search_info_);
+  ParallelLaunchAutoSearch(DoWork, static_cast<size_t>(num_alphas * sample_shape_per_al), this, &parallel_search_info_);
 }
 
 bool GammaCpuKernelMod::Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
                                const std::vector<AddressPtr> &outputs) {
-  if (dyamic_shape_) {
-    output_shape_.clear();
-    if (output_shape_.empty()) {
-      if (shape_dtype_ == kNumberTypeInt32) {
-        InferShape<int32_t>(inputs);
-      } else if (shape_dtype_ == kNumberTypeInt64) {
-        InferShape<int64_t>(inputs);
-      }
-      outputs_[0]->SetShapeVector(output_shape_);
-    } else {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "' output size and input size mismatch.";
-      return KRET_RESIZE_FAILED;
+  output_shape_.clear();
+  if (output_shape_.empty()) {
+    if (shape_dtype_ == kNumberTypeInt32) {
+      InferShape<int32_t>(inputs);
+    } else if (shape_dtype_ == kNumberTypeInt64) {
+      InferShape<int64_t>(inputs);
     }
+    outputs_[0]->SetShapeVector(output_shape_);
+  } else {
+    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "' output size and input size mismatch.";
   }
 
   if (alpha_dtype_ == kNumberTypeFloat16) {

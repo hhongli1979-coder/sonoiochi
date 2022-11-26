@@ -14,6 +14,7 @@
 # ============================================================================
 """test vmap in graph mode"""
 
+import platform
 import pytest
 import numpy as np
 import mindspore.nn as nn
@@ -24,7 +25,7 @@ import mindspore.ops.functional as F
 from mindspore import dtype as mstype
 from mindspore.common import Tensor
 from mindspore.ops.functional import vmap
-from mindspore.common.api import ms_function
+from mindspore.common.api import jit
 from mindspore.common.parameter import Parameter
 
 context.set_context(mode=context.GRAPH_MODE)
@@ -72,7 +73,7 @@ def test_vmap_cond():
     assert np.allclose(result.asnumpy(), expect_result.asnumpy())
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.platform_x86_gpu_training
@@ -160,7 +161,8 @@ def test_vmap_monad():
         def construct(self, assign_add_val, assign_add_var, scatter_ref, indices, updates):
             self.assign(self.assign_ref, self.replace_tensor)
             F.print(self.assign_ref)
-            out = self.assign_add(assign_add_var, assign_add_val) + self.scatter_add(scatter_ref, indices, updates)
+            self.assign_add(assign_add_var, assign_add_val)
+            out = assign_add_var + self.scatter_add(scatter_ref, indices, updates)
             return out
 
     class VmapMonadNet(nn.Cell):
@@ -192,7 +194,7 @@ def test_vmap_monad():
     assert np.allclose(assign_add_var.asnumpy(), expect_assign_add_var.asnumpy())
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.platform_x86_gpu_training
@@ -265,7 +267,7 @@ def test_vmap_reduce():
     assert np.allclose(result6.asnumpy(), expect_result6.asnumpy())
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.platform_x86_gpu_training
@@ -304,7 +306,7 @@ def test_vmap_general_rule():
     assert np.allclose(result2.asnumpy(), expect_result2.asnumpy())
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.platform_x86_gpu_training
@@ -354,7 +356,7 @@ def test_vmap_nested_axes():
     assert np.allclose(res5.asnumpy(), expect_res5.asnumpy())
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.platform_x86_gpu_training
@@ -370,7 +372,7 @@ def test_vmap_with_tuple_input():
         return x * y
 
     def foo(fn):
-        @ms_function
+        @jit
         def wrapped(*args):
             def fn2(x, y):
                 return F.jvp(fn, x, y)
@@ -389,3 +391,122 @@ def test_vmap_with_tuple_input():
     assert isinstance(res[1], Tensor)
     assert np.allclose(res[0].asnumpy(), np.array([[2, 2, 2], [2, 2, 2]]))
     assert np.allclose(res[1].asnumpy(), np.array([[4, 4, 4], [4, 4, 4]]))
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+def test_vmap_with_celllist_input():
+    """
+    Feature: vmap
+    Description: When vmap use celllist inputs in graph, it is executing the model ensembling parallel scenario.
+    Expectation: success
+    """
+    class AssignNet(nn.Cell):
+        def __init__(self):
+            super(AssignNet, self).__init__()
+            self.assign = P.Assign()
+            self.ref_a = Parameter(Tensor([0, 1, 2], mstype.float32), name='ref_a')
+            self.ref_b = Parameter(Tensor([0, 1, 2], mstype.float32), name='ref_b')
+
+        def construct(self, replace_tensor):
+            self.assign(self.ref_a, replace_tensor)
+            out = self.ref_b + self.ref_a
+            return out
+
+    if platform.system() == "Linux":
+        m1 = AssignNet()
+        m2 = AssignNet()
+        m3 = AssignNet()
+        mm = nn.CellList([m1, m2, m3])
+        replace_tensor = Tensor([[1, 2, 3], [4, 5, 6], [7, 8, 9]], mstype.float32)
+
+        output = F.vmap(mm, 0)(replace_tensor)
+
+        expect_res1 = Tensor([[1, 3, 5], [4, 6, 8], [7, 9, 11]], mstype.float32)
+        expect_res2 = Tensor([1, 2, 3], mstype.float32)
+        expect_res3 = Tensor([4, 5, 6], mstype.float32)
+        expect_res4 = Tensor([7, 8, 9], mstype.float32)
+        expect_res5 = Tensor([0, 1, 2], mstype.float32)
+
+        assert np.allclose(output.asnumpy(), expect_res1.asnumpy())
+        assert np.allclose(m1.ref_a.asnumpy(), expect_res2.asnumpy())
+        assert np.allclose(m2.ref_a.asnumpy(), expect_res3.asnumpy())
+        assert np.allclose(m3.ref_a.asnumpy(), expect_res4.asnumpy())
+        assert np.allclose(m1.ref_b.asnumpy(), expect_res5.asnumpy())
+        assert np.allclose(m2.ref_b.asnumpy(), expect_res5.asnumpy())
+        assert np.allclose(m3.ref_b.asnumpy(), expect_res5.asnumpy())
+    else:
+        pass
+
+
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+def test_vmap_as_vmap_input():
+    """
+    Feature: vmap
+    Description: When the output of a vmap function is used as the input of another vmap function.
+    Expectation: success
+    """
+    class VmapNet(nn.Cell):
+        def __init__(self):
+            super(VmapNet, self).__init__()
+            self.tensor = Tensor(np.ones((3, 4), dtype=int), mstype.float32)
+            self.matmul_vmap = F.vmap(F.matmul, in_axes=(1, None), out_axes=1)
+            self.relu_vmap = F.vmap(nn.ReLU(), in_axes=1, out_axes=1)
+
+        def construct(self, x):
+            x = self.matmul_vmap(x, self.tensor)
+            x = self.relu_vmap(x)
+            return x
+
+    x = Tensor(np.ones((4, 4, 3), dtype=int), mstype.float32)
+    output = VmapNet()(x)
+    expect_res = Tensor(np.ones((4, 4, 4), dtype=int), mstype.float32) * 3
+    assert np.allclose(output.asnumpy(), expect_res.asnumpy())
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+def test_vmap_with_celllist_nested_grad():
+    """
+    Feature: vmap
+    Description: This case mainly tests the following `vmap` application scenarios in graph mode:
+        1. `vmap` and `grad` are used in combination.
+        2. `vmap` accepts celllist type inputs.
+    Expectation: success
+    """
+    class AssignNet(nn.Cell):
+        def __init__(self):
+            super(AssignNet, self).__init__()
+            self.assign = P.Assign()
+            self.ref_a = Parameter(Tensor([0, 1, 2], mstype.float32), name='ref_a')
+
+        def construct(self, replace_tensor):
+            replace_tensor = replace_tensor * 2
+            self.assign(self.ref_a, replace_tensor)
+            out = self.ref_a + replace_tensor
+            return out
+
+    if platform.system() == "Linux":
+        m1 = AssignNet()
+        m2 = AssignNet()
+        m3 = AssignNet()
+        mm = nn.CellList([m1, m2, m3])
+        vmap_net = F.vmap(mm)
+
+        replace_tensor = Tensor([[1, 2, 3], [4, 5, 6], [7, 8, 9]], mstype.float32)
+
+        output_grad = F.grad(vmap_net)(replace_tensor)
+
+        expect_res = Tensor([[2, 2, 2], [2, 2, 2], [2, 2, 2]], mstype.float32)
+        assert np.allclose(output_grad.asnumpy(), expect_res.asnumpy())
+    else:
+        pass

@@ -29,7 +29,6 @@ class LiteSwitchOpActor : public LiteOpActor {
  public:
   explicit LiteSwitchOpActor(kernel::KernelExec *kernel, lite::InnerContext *ctx) : LiteOpActor(kernel, ctx) {}
   ~LiteSwitchOpActor() override {
-    delete call_node_;
     delete switch_type_node_;
     for (auto &partial_node : partial_nodes_) {
       delete partial_node;
@@ -37,20 +36,20 @@ class LiteSwitchOpActor : public LiteOpActor {
   };
   void RunOpData(OpData<Tensor> *inputs, OpContext<Tensor> *context = nullptr) override;
   int CompileArrow(const std::unordered_map<void *, std::set<std::pair<AID, size_t>>> &receivers_map) override;
-  int PrepareOutputData() override;
   std::set<kernel::KernelExec *> GetPartialKernels() const override {
     std::set<kernel::KernelExec *> ret{};
     for (auto &item : partial_nodes_) {
-      ret.insert(item);
+      (void)ret.insert(item);
     }
     return ret;
   }
 
  protected:
   int UpdateActorOutput() override;
+  int PrepareOutputData() override;
 
  private:
-  void AsyncBranchOutput(const size_t &index, OpContext<Tensor> *context);
+  STATUS AsyncBranchOutput(const size_t &index, OpContext<Tensor> *context);
   void DecreaseOtherBranchInputTensor(const size_t &index);
   int GetSwitchAndCallNode(kernel::SubGraphKernel *subgraph_kernel);
   void AppendOutputTensors();
@@ -67,7 +66,6 @@ class LiteSwitchOpActor : public LiteOpActor {
 
   std::vector<kernel::KernelExec *> partial_nodes_{};
   kernel::KernelExec *switch_type_node_ = nullptr;
-  kernel::KernelExec *call_node_ = nullptr;
 
   // each element is a set of output data which is going to be send to the next target actor.
   std::vector<std::vector<OpDataPtr<Tensor>>> all_branchs_output_data_;

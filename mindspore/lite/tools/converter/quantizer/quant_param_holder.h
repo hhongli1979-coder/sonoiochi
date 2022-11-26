@@ -22,6 +22,7 @@
 #include <map>
 #include "ir/anf.h"
 #include "schema/inner/model_generated.h"
+#include "nnacl/op_base.h"
 
 namespace mindspore {
 namespace lite {
@@ -47,6 +48,14 @@ class QuantParamHolder : public Value {
     output_quant_params_ = output_quant_params;
   }
 
+  QuantParamHolder(const QuantParamHolder &obj) {
+    input_quant_params_ = obj.input_quant_params_;
+    output_quant_params_ = obj.output_quant_params_;
+    quant_type_ = obj.quant_type_;
+    enable_huffman_code_ = obj.enable_huffman_code_;
+    quant_clusters = obj.quant_clusters;
+  }
+
   ~QuantParamHolder() override = default;
 
   MS_DECLARE_PARENT(QuantParamHolder, Value);
@@ -66,6 +75,7 @@ class QuantParamHolder : public Value {
         }
         auto *params = reinterpret_cast<const int8_t *>(this->input_quant_params_.at(i).data());
         auto *params_rhs = reinterpret_cast<const int8_t *>(input_quant_params_rhs.at(i).data());
+        MS_CHECK_TRUE_RET(params != nullptr && params_rhs != nullptr, false);
         for (size_t j = 0; j < input_quant_params_rhs.at(i).size() * sizeof(schema::QuantParamT); ++j) {
           if (params[j] != params_rhs[j]) {
             return false;
@@ -78,6 +88,7 @@ class QuantParamHolder : public Value {
         }
         auto *params = reinterpret_cast<const int8_t *>(this->output_quant_params_.at(i).data());
         auto *params_rhs = reinterpret_cast<const int8_t *>(output_quant_params_rhs.at(i).data());
+        MS_CHECK_TRUE_RET(params != nullptr && params_rhs != nullptr, false);
         for (size_t j = 0; j < output_quant_params_rhs.at(i).size() * sizeof(schema::QuantParamT); ++j) {
           if (params[j] != params_rhs[j]) {
             return false;

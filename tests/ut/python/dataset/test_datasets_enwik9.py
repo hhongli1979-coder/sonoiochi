@@ -60,7 +60,7 @@ def test_enwik9_total_rows_dataset_shuffle_false_parallel_worker_two():
             "    </revision>",
             "  </page>"]
     for i in data.create_dict_iterator(num_epochs=1, output_numpy=True):
-        strs = i["text"].item().decode("utf8")
+        strs = i["text"]
         assert strs == line[count]
         count += 1
     assert count == 13
@@ -93,7 +93,7 @@ def test_enwik9_total_rows_dataset_shuffle_false_parallel_worker_one():
             "    </revision>",
             "  </page>"]
     for i in data.create_dict_iterator(num_epochs=1, output_numpy=True):
-        strs = i["text"].item().decode("utf8")
+        strs = i["text"]
         assert strs == line[count]
         count += 1
     assert count == 13
@@ -126,7 +126,7 @@ def test_enwik9_total_rows_dataset_shuffle_true_parallel_worker_two():
             "      <text xml:space=\"preserve\">666</text>",
             "      <contributor>"]
     for i in data.create_dict_iterator(num_epochs=1, output_numpy=True):
-        strs = i["text"].item().decode("utf8")
+        strs = i["text"]
         assert strs == line[count]
         count += 1
     assert count == 13
@@ -159,7 +159,7 @@ def test_enwik9_total_rows_dataset_shuffle_true_parallel_worker_one():
             "      <text xml:space=\"preserve\">666</text>",
             "      <contributor>"]
     for i in data.create_dict_iterator(num_epochs=1, output_numpy=True):
-        strs = i["text"].item().decode("utf8")
+        strs = i["text"]
         assert strs == line[count]
         count += 1
     assert count == 13
@@ -230,7 +230,7 @@ def test_enwik9_total_rows_dataset_repeat():
             "    </revision>",
             "  </page>"]
     for i in data.create_dict_iterator(num_epochs=1, output_numpy=True):
-        strs = i["text"].item().decode("utf8")
+        strs = i["text"]
         assert strs == line[count]
         count += 1
     assert count == 26
@@ -247,14 +247,14 @@ def test_enwik9_total_rows_dataset_get_datasetsize():
     assert size == 13
 
 
-def test_enwik9_total_rows_dataset_to_device():
+def test_enwik9_total_rows_dataset_device_que():
     """
     Feature: EnWik9Dataset
-    Description: Test the function, to_device()
+    Description: Test the function, device_que()
     Expectation: size = 13
     """
     data = ds.EnWik9Dataset(DATA_FILE, shuffle=False)
-    data = data.to_device()
+    data = data.device_que()
     data.send()
 
 
@@ -279,7 +279,7 @@ def test_enwik9_dataset_exceptions():
         data = data.map(operations=exception_func, input_columns=["text"], num_parallel_workers=1)
         for _ in data.__iter__():
             pass
-    assert "map operation: [PyFunc] failed. The corresponding data files" in str(error_info.value)
+    assert "map operation: [PyFunc] failed. The corresponding data file is" in str(error_info.value)
 
 
 if __name__ == "__main__":
@@ -292,5 +292,5 @@ if __name__ == "__main__":
     test_enwik9_dataset_distribution()
     test_enwik9_total_rows_dataset_repeat()
     test_enwik9_total_rows_dataset_get_datasetsize()
-    test_enwik9_total_rows_dataset_to_device()
+    test_enwik9_total_rows_dataset_device_que()
     test_enwik9_dataset_exceptions()

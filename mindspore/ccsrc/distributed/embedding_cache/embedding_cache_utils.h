@@ -23,6 +23,7 @@
 #include <utility>
 #include "kernel/kernel.h"
 #include "distributed/embedding_cache/embedding_hash_map.h"
+#include "distributed/embedding_cache/embedding_store.h"
 #include "runtime/hardware/device_context.h"
 #include "include/backend/visible.h"
 
@@ -41,6 +42,18 @@ static constexpr size_t kMaxIdsPerThread = 10000;
 
 using mindspore::kernel::Address;
 
+// The type of embedding tables.
+enum ParamType { kUnKnown = 0, kWeight = 1, kAccumulation = 2 };
+
+// The initialization information for embedding tables.
+struct ParamInitInfo {
+  std::string param_name_;
+  ParamType param_type_{kUnKnown};
+  size_t global_seed_{0};
+  size_t op_seed_{0};
+  float init_val_{0};
+};
+
 // The hash tables records information such as the dimension, memory address, and cache size of the embedding table
 // with the embedding cache enabled.
 struct HashTableInfo {
@@ -50,6 +63,7 @@ struct HashTableInfo {
   size_t vocab_size{0};
   Address device_address{nullptr, 0};
   std::shared_ptr<float> host_address{nullptr};
+  ParamInitInfo param_init_info_;
   int32_t param_key_{-1};
 };
 
@@ -86,6 +100,7 @@ struct EmbeddingHostCache {
     host_to_server_ids = std::make_unique<int[]>(batch_ids_num);
     server_to_host_index = std::make_unique<int[]>(batch_ids_num);
     server_to_host_ids = std::make_unique<int[]>(batch_ids_num);
+    new_id_index = std::make_unique<int[]>(batch_ids_num);
     host_to_device_index = std::make_unique<int[]>(batch_ids_num);
     device_to_host_index = std::make_unique<int[]>(batch_ids_num);
     host_hash_map_ = std::make_shared<EmbeddingHashMap>(0, host_cache_vocab_size);
@@ -95,6 +110,7 @@ struct EmbeddingHostCache {
   std::unique_ptr<int[]> host_to_server_ids;
   std::unique_ptr<int[]> server_to_host_index;
   std::unique_ptr<int[]> server_to_host_ids;
+  std::unique_ptr<int[]> new_id_index;
   std::unique_ptr<int[]> host_to_device_index;
   std::unique_ptr<int[]> device_to_host_index;
   std::shared_ptr<EmbeddingHashMap> host_hash_map_;
@@ -107,10 +123,46 @@ struct EmbeddingCacheStatisticsInfo {
   size_t host_to_device_size_{0};
   size_t host_to_server_size_{0};
   size_t server_to_host_size_{0};
+  size_t new_id_size_{0};
   size_t hash_hit_count_{0};
   size_t mem_cache_swap_out_size_{0};
   size_t mem_cache_swap_in_size_{0};
   size_t mem_cache_hit_count_{0};
+};
+
+// The RandomGenerator class is used to continuously generate random numbers using specified algorithm.
+template <typename T, typename Generator, typename Distribution>
+class RandomGenerator {
+ public:
+  RandomGenerator(std::uint64_t seed, size_t skip) : seed_(seed), skip_(skip), gen_(nullptr), distri_(nullptr) {}
+  virtual ~RandomGenerator() = default;
+
+  template <typename... Args>
+  bool Initialize(Args... args) {
+    if (gen_ != nullptr || distri_ != nullptr) {
+      return false;
+    }
+    gen_ = std::make_unique<Generator>(seed_);
+    gen_->discard(skip_);
+    distri_ = std::make_unique<Distribution>(args...);
+    return true;
+  }
+
+  bool Finalize() { return true; }
+
+  // Generate a next random number with type `T`.
+  T Next() { return T((*distri_)(*gen_)); }
+
+ private:
+  // The seed of the random number generation algorithm.
+  std::uint64_t seed_;
+
+  // The number of skipped random numbers before generation.
+  size_t skip_;
+
+  // The random number generator and it's range distribution.
+  std::unique_ptr<Generator> gen_;
+  std::unique_ptr<Distribution> distri_;
 };
 
 // The EmbeddingCacheTableManager class is used to save all Parameter information for enabling cache, such as device
@@ -132,6 +184,9 @@ class BACKEND_EXPORT EmbeddingCacheTableManager {
   // the parameter.
   void ReInsertHashTableSize(const std::string &new_param_name, const std::string &cur_param_name,
                              size_t cache_vocab_size, size_t embedding_size);
+
+  // Insert the initial value for the accumulation value of embedding's optimizer.
+  void InsertAccumuInitInfo(const std::string &param_name, float init_val);
 
   // Clone a hash table, such as the optimizer's state parameters are generally cloned from weight.
   void CloneHashTable(const std::string &dest_param_name, int32_t dest_param_key, const std::string &src_param_name,
@@ -155,6 +210,9 @@ class BACKEND_EXPORT EmbeddingCacheTableManager {
   //  Get the offset of the id range corresponding to the embedding cache table slice on each worker in a multi-worker
   //  automatic parallel scenario.
   int cache_indices_lower_bound() const;
+
+  // Get vocab cache size on device.
+  size_t vocab_cache_size() const { return device_cache_size_; }
 
   void DumpHashTables() const;
 
@@ -197,8 +255,26 @@ class BACKEND_EXPORT EmbeddingCacheTableManager {
 
   friend class mindspore::runtime::EmbeddingCachePrefetchActor;
 };
+class BACKEND_EXPORT EmbeddingStoreManager {
+ public:
+  static EmbeddingStoreManager &GetInstance() {
+    static EmbeddingStoreManager instance{};
+    return instance;
+  }
+  void Add(const std::string &name, std::shared_ptr<EmbeddingStore<int32_t, float>> emb_store) {}
+  std::shared_ptr<EmbeddingStore<int32_t, float>> Get(const std::string &name) { return nullptr; }
+
+  bool IsExists(const std::string &name) const { return false; }
+
+ private:
+  EmbeddingStoreManager() = default;
+  ~EmbeddingStoreManager() = default;
+  DISABLE_COPY_AND_ASSIGN(EmbeddingStoreManager);
+};
 }  // namespace distributed
 static distributed::EmbeddingCacheTableManager &embedding_cache_table_manager =
   distributed::EmbeddingCacheTableManager::GetInstance();
+
+static distributed::EmbeddingStoreManager &embedding_store_manager = distributed::EmbeddingStoreManager::GetInstance();
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_DISTRIBUTED_EMBEDDING_CACHE_EMBEDDING_CHCHE_UTILS_H_

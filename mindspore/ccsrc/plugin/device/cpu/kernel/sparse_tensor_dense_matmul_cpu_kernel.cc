@@ -32,21 +32,44 @@ constexpr size_t kIndicesSizeNum = 2;
 constexpr size_t kIndices2rdDimNum = 2;
 }  // namespace
 
-void SparseTensorDenseMatmulCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
-  MS_EXCEPTION_IF_NULL(kernel_node);
-  kernel_name_ = common::AnfAlgo::GetCNodeName(kernel_node);
-  adj_st_ = common::AnfAlgo::GetNodeAttr<bool>(kernel_node, ADJ_ST);
-  adj_dt_ = common::AnfAlgo::GetNodeAttr<bool>(kernel_node, ADJ_dT);
-  auto indices_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, INDICES);
+bool SparseTensorDenseMatmulCpuKernelMod::Init(const BaseOperatorPtr &base_operator,
+                                               const std::vector<KernelTensorPtr> &inputs,
+                                               const std::vector<KernelTensorPtr> &outputs) {
+  MS_EXCEPTION_IF_NULL(base_operator);
+  kernel_name_ = base_operator->name();
+  auto prim = base_operator->GetPrim();
+  adj_st_ = GetValue<bool>(prim->GetAttr(ADJ_ST));
+  adj_dt_ = GetValue<bool>(prim->GetAttr(ADJ_dT));
+  auto kernel_attr = GetKernelAttrFromTensors(inputs, outputs);
+  auto [is_match, index] = MatchKernelAttr(kernel_attr, GetOpSupport());
+  if (!is_match) {
+    MS_LOG(EXCEPTION) << "SparseTensorDenseMatmul does not support this kernel data type: " << kernel_attr;
+  }
+  kernel_func_ = func_list_[index].second;
+  return true;
+}
+
+int SparseTensorDenseMatmulCpuKernelMod::Resize(const BaseOperatorPtr &base_operator,
+                                                const std::vector<KernelTensorPtr> &inputs,
+                                                const std::vector<KernelTensorPtr> &outputs,
+                                                const std::map<uint32_t, tensor::TensorPtr> &) {
+  if (auto ret = KernelMod::Resize(base_operator, inputs, outputs); ret != KRET_OK) {
+    return ret;
+  }
+  auto indices_shape = inputs.at(kIndex0)->GetShapeVector();
+  auto values_shape = inputs.at(kIndex1)->GetShapeVector();
+  auto b_shape = inputs.at(kIndex3)->GetShapeVector();
+  auto output_shape = outputs.at(kIndex0)->GetShapeVector();
+  std::vector<std::vector<int64_t>> all_shapes = {indices_shape, values_shape, b_shape, output_shape};
+  bool is_dynamic = std::any_of(all_shapes.begin(), all_shapes.end(), IsDynamic);
+  if (is_dynamic) {
+    return KRET_OK;
+  }
   if (indices_shape.size() != kIndicesSizeNum && indices_shape[1] != kIndices2rdDimNum) {
     MS_LOG(EXCEPTION) << "For '" << kernel_name_
                       << "', it requires 'indices' must be a 2-D Tensor and the second dimension length "
                          "must be 2, but got 'indices' shape: "
                       << Vector2Str(indices_shape);
-  }
-  auto values_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, VALUES);
-  if (AnfAlgo::IsShapesDynamic({values_shape, indices_shape})) {
-    return;
   }
   if (values_shape.size() != 1 || values_shape[0] != indices_shape[0]) {
     MS_LOG(EXCEPTION) << "For '" << kernel_name_
@@ -54,9 +77,9 @@ void SparseTensorDenseMatmulCpuKernelMod::InitKernel(const CNodePtr &kernel_node
                          " must be equal to the first dimension length of 'indices', but got 'values' shape: "
                       << Vector2Str(values_shape) << " and 'indices' shape: " << Vector2Str(indices_shape);
   }
-  output_shape_ = Convert2SizeT(common::AnfAlgo::GetOutputInferShape(kernel_node, 0));
+  output_shape_ = Convert2SizeT(output_shape);
   values_size_ = LongToSize(values_shape[0]);
-  b_shape_ = Convert2SizeT(common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, static_cast<size_t>(DENSE)));
+  b_shape_ = Convert2SizeT(b_shape);
   if (b_shape_.size() != kSparseTensorDenseMatmulDenseShapeSize) {
     MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the dimension of 'dense' must be "
                       << kSparseTensorDenseMatmulDenseShapeSize << "-D, but got " << b_shape_.size() << "-D";
@@ -65,13 +88,7 @@ void SparseTensorDenseMatmulCpuKernelMod::InitKernel(const CNodePtr &kernel_node
     MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the dimension of output must be "
                       << kSparseTensorDenseMatmulOutputShapeSize << "-D, but got " << output_shape_.size() << "-D";
   }
-
-  auto kernel_attr = GetKernelAttrFromNode(kernel_node);
-  auto [is_match, index] = MatchKernelAttr(kernel_attr, GetOpSupport());
-  if (!is_match) {
-    MS_LOG(EXCEPTION) << "SparseTensorDenseMatmul does not support this kernel data type: " << kernel_attr;
-  }
-  kernel_func_ = func_list_[index].second;
+  return KRET_OK;
 }
 
 template <typename I, typename T>
@@ -89,10 +106,10 @@ bool SparseTensorDenseMatmulCpuKernelMod::LaunchKernel(const std::vector<kernel:
   }
 
   const size_t b_index = 3;
-  const auto *a_indices = reinterpret_cast<I *>(inputs[0]->addr);
-  const auto *a_values = reinterpret_cast<T *>(inputs[1]->addr);
-  const auto *b = reinterpret_cast<T *>(inputs[b_index]->addr);
-  auto *out = reinterpret_cast<T *>(outputs[0]->addr);
+  const auto *a_indices = static_cast<I *>(inputs[0]->addr);
+  const auto *a_values = static_cast<T *>(inputs[1]->addr);
+  const auto *b = static_cast<T *>(inputs[b_index]->addr);
+  auto *out = static_cast<T *>(outputs[0]->addr);
   const size_t indices_length = inputs[0]->size / sizeof(I);
   const size_t values_length = inputs[1]->size / sizeof(T);
   const size_t b_length = inputs[b_index]->size / sizeof(T);
@@ -125,72 +142,14 @@ bool SparseTensorDenseMatmulCpuKernelMod::LaunchKernel(const std::vector<kernel:
         if (n * b_dim_1 + col_s >= b_length) {
           MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the index of 'b' out of bounds.";
         }
-        const T b_value = b[n * b_dim_1 + col_s];
-        out[row_s * out_dim_1 + n] += a_values[i] * b_value;
-      } else {
-        if (col_s * b_dim_1 + n >= b_length) {
-          MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the index of 'b' out of bounds.";
+        T b_value;
+        if constexpr (std::is_same_v<T, std::complex<float>>) {
+          b_value = std::conj(b[n * b_dim_1 + col_s]);
+        } else if constexpr (std::is_same_v<T, std::complex<double>>) {
+          b_value = std::conj(b[n * b_dim_1 + col_s]);
+        } else {
+          b_value = b[n * b_dim_1 + col_s];
         }
-        const T b_value = b[col_s * b_dim_1 + n];
-        out[row_s * out_dim_1 + n] += a_values[i] * b_value;
-      }
-    }
-  }
-  return true;
-}
-
-template <typename I, typename T>
-bool SparseTensorDenseMatmulCpuKernelMod::LaunchKernelComplex(const std::vector<kernel::AddressPtr> &inputs,
-                                                              const std::vector<kernel::AddressPtr> &outputs) {
-  CHECK_KERNEL_INPUTS_NUM(inputs.size(), kSparseTensorDenseMatmulInputsNum, kernel_name_);
-  CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kSparseTensorDenseMatmulOutputsNum, kernel_name_);
-  if (outputs[0]->size == 0) {
-    MS_LOG(ERROR) << "For '" << kernel_name_ << "', output memory size must be greater than 0, but got 0.";
-    return false;
-  }
-  auto ret = memset_s(outputs[0]->addr, outputs[0]->size, 0, outputs[0]->size);
-  if (ret != EOK) {
-    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', memset output failed. Error no: " << ret;
-  }
-
-  const size_t b_index = 3;
-  const auto *a_indices = reinterpret_cast<I *>(inputs[0]->addr);
-  const auto *a_values = reinterpret_cast<T *>(inputs[1]->addr);
-  const auto *b = reinterpret_cast<T *>(inputs[b_index]->addr);
-  auto *out = reinterpret_cast<T *>(outputs[0]->addr);
-  const size_t indices_length = inputs[0]->size / sizeof(I);
-  const size_t values_length = inputs[1]->size / sizeof(T);
-  const size_t b_length = inputs[b_index]->size / sizeof(T);
-
-  const size_t dim_num = 2;
-  const size_t out_dim_0 = output_shape_[0];
-  const size_t out_dim_1 = output_shape_[1];
-  const size_t b_dim_0 = b_shape_[0];
-  const size_t b_dim_1 = b_shape_[1];
-  const size_t same_dim = adj_dt_ ? b_dim_1 : b_dim_0;
-
-  for (size_t i = 0; i < values_size_; ++i) {
-    if (i * dim_num + 1 >= indices_length) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the index of 'indices' out of bounds.";
-    }
-    if (i >= values_length) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the index of 'values' out of bounds.";
-    }
-    const int row = adj_st_ ? a_indices[i * dim_num + 1] : a_indices[i * dim_num];
-    const int col = adj_st_ ? a_indices[i * dim_num] : a_indices[i * dim_num + 1];
-    if (row >= SizeToInt(out_dim_0) || row < 0 || col >= SizeToInt(same_dim) || col < 0) {
-      MS_EXCEPTION(ValueError) << "For '" << kernel_name_
-                               << "', the indices including out of bounds index, row range: [0, " << out_dim_0
-                               << "), col range: [0, " << same_dim << "), but got row: " << row << ", col: " << col;
-    }
-    const size_t row_s = IntToSize(row);
-    const size_t col_s = IntToSize(col);
-    for (size_t n = 0; n < out_dim_1; ++n) {
-      if (adj_dt_) {
-        if (n * b_dim_1 + col_s >= b_length) {
-          MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the index of 'b' out of bounds.";
-        }
-        T b_value = std::conj(b[n * b_dim_1 + col_s]);
         out[row_s * out_dim_1 + n] += a_values[i] * b_value;
       } else {
         if (col_s * b_dim_1 + n >= b_length) {
@@ -240,14 +199,14 @@ std::vector<std::pair<KernelAttr, SparseTensorDenseMatmulCpuKernelMod::SparseTen
        .AddInputAttr(kNumberTypeInt64)
        .AddInputAttr(kNumberTypeComplex64)
        .AddOutputAttr(kNumberTypeComplex64),
-     &SparseTensorDenseMatmulCpuKernelMod::LaunchKernelComplex<int32_t, std::complex<float>>},
+     &SparseTensorDenseMatmulCpuKernelMod::LaunchKernel<int32_t, std::complex<float>>},
     {KernelAttr()
        .AddInputAttr(kNumberTypeInt32)
        .AddInputAttr(kNumberTypeComplex128)
        .AddInputAttr(kNumberTypeInt32)
        .AddInputAttr(kNumberTypeComplex128)
        .AddOutputAttr(kNumberTypeComplex128),
-     &SparseTensorDenseMatmulCpuKernelMod::LaunchKernelComplex<int32_t, std::complex<double>>}};
+     &SparseTensorDenseMatmulCpuKernelMod::LaunchKernel<int32_t, std::complex<double>>}};
 
 std::vector<KernelAttr> SparseTensorDenseMatmulCpuKernelMod::GetOpSupport() {
   std::vector<KernelAttr> support_list;

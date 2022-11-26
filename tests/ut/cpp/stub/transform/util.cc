@@ -16,6 +16,7 @@
 
 #include "include/transform/graph_ir/utils.h"
 
+#include <string>
 #include <utility>
 #include <map>
 
@@ -28,6 +29,15 @@
 #include "transform/graph_ir/op_adapter_desc.h"
 #include "transform/graph_ir/op_adapter_util.h"
 #include "graph/operator.h"
+
+namespace ge {
+void Operator::InputRegister(char const *, char const *) {}
+void Operator::OutputRegister(char const *, char const *) {}
+void Operator::OptionalInputRegister(char const *, char const *) {}
+void Operator::DynamicInputRegister(char const *, unsigned int, char const *, bool) {}
+void Operator::DynamicOutputRegister(char const *, unsigned int, char const *, bool) {}
+std::string Operator::GetOpType() const { return ""; }
+}  // namespace ge
 
 namespace mindspore {
 namespace transform {
@@ -72,10 +82,13 @@ int OpAdapterImpl::setInput(const OperatorPtr &op, int index,
 }
 void OpAdapterImpl::updateOutputDesc(const OperatorPtr &op, const abstract::BaseShapePtr &shp, const TypePtr &type,
                                      const AnfNodePtr &node) {}
+std::map<std::string, ValuePtr> OpAdapterImpl::GetNormalOpAttrList(const AnfNodePtr &node) const { return {}; }
 OutHandler OpAdapterImpl::getOutput(const OperatorPtr &op, int index) {
   OutHandler handler;
   return handler;
 }
+
+std::vector<OutHandler> OpAdapterImpl::getOutputs(const OperatorPtr &op) const { return std::vector<OutHandler>(); }
 
 Status OpAdapterImpl::SetOpSubgraphFunc(const OperatorPtr &op, int index,
                                         const std::shared_ptr<std::vector<DfGraph>> &branches) {

@@ -25,6 +25,7 @@
 
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_INFER_INVALID;
+using mindspore::lite::RET_NULL_PTR;
 using mindspore::lite::RET_OK;
 
 namespace mindspore::kernel {
@@ -42,15 +43,28 @@ int ConvolutionIm2ColBaseCPUKernel::InitTmpBuffer() {
   CHECK_NULL_RETURN(out_tensors_[0]);
   CHECK_NULL_RETURN(out_tensors_[0]->MutableData());
 
-  int unit_size =
-    conv_param_->kernel_h_ * conv_param_->kernel_w_ * conv_param_->input_channel_ * row_tile_ * thread_count_;
-
+  MS_CHECK_INT_MUL_NOT_OVERFLOW(conv_param_->kernel_h_, conv_param_->kernel_w_, RET_ERROR);
+  int kernel_hw = conv_param_->kernel_h_ * conv_param_->kernel_w_;
+  MS_CHECK_INT_MUL_NOT_OVERFLOW(kernel_hw, conv_param_->input_channel_, RET_ERROR);
+  int kernel_chw = kernel_hw * conv_param_->input_channel_;
+  MS_CHECK_INT_MUL_NOT_OVERFLOW(kernel_chw, thread_count_, RET_ERROR);
+  int total_kernel_chw = kernel_chw * thread_count_;
+  MS_CHECK_INT_MUL_NOT_OVERFLOW(total_kernel_chw, row_tile_, RET_ERROR);
+  int unit_size = total_kernel_chw * row_tile_;
+  if (packed_input_ != nullptr) {
+    ctx_->allocator->Free(packed_input_);
+    packed_input_ = nullptr;
+  }
   packed_input_ = reinterpret_cast<float *>(ctx_->allocator->Malloc(unit_size * sizeof(float)));
   if (packed_input_ == nullptr) {
     MS_LOG(ERROR) << "malloc packed input failed.";
     return RET_ERROR;
   }
 
+  if (col_major_input_ != nullptr) {
+    ctx_->allocator->Free(col_major_input_);
+    col_major_input_ = nullptr;
+  }
   col_major_input_ = reinterpret_cast<float *>(ctx_->allocator->Malloc(unit_size * sizeof(float)));
   if (col_major_input_ == nullptr) {
     MS_LOG(ERROR) << "malloc col_major_input_ failed.";
@@ -70,8 +84,12 @@ int ConvolutionIm2ColBaseCPUKernel::Prepare() {
     size_t in_channel = filter_tensor->Channel();
     size_t out_channel = filter_tensor->Batch();
     size_t oc_block_num = UP_ROUND(out_channel, oc_tile_);
-    size_t kernel_plane = filter_tensor->Height() * filter_tensor->Width();
-    size_t pack_weight_size = oc_block_num * in_channel * kernel_plane;
+    MS_CHECK_INT_MUL_NOT_OVERFLOW(filter_tensor->Height(), filter_tensor->Width(), RET_ERROR);
+    size_t kernel_hw = filter_tensor->Height() * filter_tensor->Width();
+    MS_CHECK_INT_MUL_NOT_OVERFLOW(in_channel, kernel_hw, RET_ERROR);
+    size_t kernel_chw = in_channel * kernel_hw;
+    MS_CHECK_INT_MUL_NOT_OVERFLOW(oc_block_num, kernel_chw, RET_ERROR);
+    size_t pack_weight_size = oc_block_num * kernel_chw;
     set_workspace_size(pack_weight_size * sizeof(float));
   }
   auto ret = InitConvWeightBias();
@@ -118,6 +136,7 @@ int ConvolutionIm2ColBaseCPUKernel::ReSize() {
 
 int ConvolutionIm2ColBaseCPUKernel::RunImpl(int task_id) {
   auto ori_input_data = reinterpret_cast<float *>(in_tensors_.at(kInputIndex)->data());
+  CHECK_NULL_RETURN(ori_input_data);
 
   if (use_batch_cut_flag_) {
     ConvFp32CutByBatch(ori_input_data, packed_input_, reinterpret_cast<float *>(packed_weight_),
@@ -148,6 +167,7 @@ int ConvolutionIm2ColBaseCPUKernel::Run() {
     return RET_ERROR;
   }
   auto output_addr = reinterpret_cast<float *>(out_tensors_.at(kOutputIndex)->MutableData());
+  CHECK_NULL_RETURN(output_addr);
   if (!output_need_align_) {
     tmp_output_ = output_addr;
   }

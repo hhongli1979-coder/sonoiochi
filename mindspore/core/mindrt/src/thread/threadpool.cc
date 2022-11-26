@@ -72,6 +72,7 @@ void Worker::SetAffinity() {
 }
 
 void Worker::InitWorkerMask(const std::vector<int> &core_list, const size_t workers_size) {
+  core_list_ = core_list;
 #ifdef _WIN32
   static uint32_t windows_core_index = 0;
   core_id_ = windows_core_index++;
@@ -90,7 +91,9 @@ void Worker::InitWorkerMask(const std::vector<int> &core_list, const size_t work
 }
 
 void Worker::Run() {
-  SetAffinity();
+  if (!core_list_.empty()) {
+    SetAffinity();
+  }
 #if !defined(__APPLE__) && !defined(_MSC_VER)
   static std::atomic_int index = {0};
   (void)pthread_setname_np(pthread_self(), ("KernelThread_" + std::to_string(index++)).c_str());
@@ -179,6 +182,11 @@ void Worker::WaitUntilActive() {
   if (active_num_ > 0) {
     active_num_--;
   }
+  // When active_num > 0, status = kThreadIdle, a task may enqueue,
+  // because of spint_count = 0, the status may switch to kThreadIdle without handle this task,
+  // then a new task may enqueue to override the old one, which cause task missed.
+  // So, after wait, the status_ should be kThreadBusy.
+  status_.store(kThreadBusy);
 }
 
 void Worker::set_scale(float lhs_scale, float rhs_scale) {
@@ -191,10 +199,15 @@ void Worker::Active(std::vector<TaskSplit> *task_list, int task_id_start, int ta
     std::lock_guard<std::mutex> _l(mutex_);
     // add the first to task_, and others to queue.
     status_ = kThreadBusy;
-    task_id_.store(task_id_start, std::memory_order_relaxed);
-    THREAD_TEST_TRUE(task_ == nullptr);
-    task_.store((*task_list)[0].task_, std::memory_order_release);
-    for (int i = task_id_start + 1; i < task_id_end; ++i) {
+    Task *task = task_.load(std::memory_order_consume);
+    int to_atomic_task = 0;
+    if (task == nullptr) {
+      task_id_.store(task_id_start, std::memory_order_relaxed);
+      THREAD_TEST_TRUE(task_ == nullptr);
+      task_.store((*task_list)[0].task_, std::memory_order_release);
+      to_atomic_task = 1;
+    }
+    for (int i = task_id_start + to_atomic_task; i < task_id_end; ++i) {
       while (!local_task_queue_->Enqueue(&(*task_list)[i])) {
       }
     }
@@ -204,7 +217,7 @@ void Worker::Active(std::vector<TaskSplit> *task_list, int task_id_start, int ta
 }
 
 void Worker::Active() {
-  if (active_num_ != 0) {
+  if (active_num_ > 0) {
     return;
   }
   {
@@ -213,13 +226,6 @@ void Worker::Active() {
     status_ = kThreadBusy;
   }
   cond_var_.notify_one();
-}
-
-void Worker::FastActive() {
-  if (active_num_ == 0) {
-    active_num_++;
-    cond_var_.notify_one();
-  }
 }
 
 bool Worker::available() {
@@ -256,7 +262,7 @@ int ThreadPool::TaskQueuesInit(size_t thread_num) {
       return THREAD_ERROR;
     }
   }
-  THREAD_ERROR("init task queues success.");
+  THREAD_INFO("init task queues success.");
   return THREAD_OK;
 }
 

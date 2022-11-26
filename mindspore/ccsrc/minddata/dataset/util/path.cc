@@ -17,9 +17,13 @@
 
 #include <sys/stat.h>
 #include <fcntl.h>
-#include <unistd.h>
 #include <new>
 #include <sstream>
+
+#ifdef _MSC_VER
+#include <direct.h>   // for _mkdir
+#define stat _stat64  //  for file size exceeds (1<<31)-1 bytes
+#endif
 
 #include "./securec.h"
 #ifndef BUILD_LITE
@@ -54,7 +58,7 @@ Path::Path(const char *p) {
 #endif
 }
 
-Path::Path(const Path &p) : path_(p.path_) {}
+Path::Path(const Path &p) = default;
 
 Path &Path::operator=(const Path &p) {
   if (&p != this) {
@@ -135,7 +139,7 @@ std::string Path::Extension() const {
 }
 
 bool Path::Exists() {
-  struct stat sb;
+  struct stat sb {};
   int rc = stat(common::SafeCStr(path_), &sb);
   if (rc == -1 && errno != ENOENT) {
     MS_LOG(WARNING) << "Unable to query the status of " << path_ << ". Errno = " << errno << ".";
@@ -144,7 +148,7 @@ bool Path::Exists() {
 }
 
 bool Path::IsDirectory() {
-  struct stat sb;
+  struct stat sb {};
   int rc = stat(common::SafeCStr(path_), &sb);
   if (rc == 0) {
     return S_ISDIR(sb.st_mode);
@@ -153,10 +157,24 @@ bool Path::IsDirectory() {
   }
 }
 
+bool Path::IsFile() {
+  struct stat sb {};
+  int rc = stat(common::SafeCStr(path_), &sb);
+  if (rc == 0) {
+    return S_ISREG(sb.st_mode);
+  } else {
+    return false;
+  }
+}
+
 Status Path::CreateDirectory(bool is_common_dir) {
   if (!Exists()) {
 #if defined(_WIN32) || defined(_WIN64)
+#ifndef _MSC_VER
     int rc = mkdir(common::SafeCStr(path_));
+#else
+    int rc = _mkdir(common::SafeCStr(path_));
+#endif
 #else
     int rc = mkdir(common::SafeCStr(path_), S_IRUSR | S_IWUSR | S_IXUSR);
     if (rc == 0 && is_common_dir) {
@@ -181,7 +199,7 @@ Status Path::CreateDirectory(bool is_common_dir) {
 }
 
 std::string Path::ParentPath() {
-  std::string r("");
+  std::string r;
   std::size_t found = path_.find_last_of(separator_);
   if (found != std::string::npos) {
     if (found == 0) {
@@ -216,7 +234,11 @@ Status Path::CreateCommonDirectories() { return CreateDirectories(true); }
 Status Path::Remove() {
   if (Exists()) {
     if (IsDirectory()) {
+#ifndef _MSC_VER
       errno_t err = rmdir(common::SafeCStr(path_));
+#else
+      errno_t err = _rmdir(common::SafeCStr(path_));
+#endif
       if (err == -1) {
         std::ostringstream oss;
         oss << "Unable to delete directory " << path_ << ". Errno = " << errno;
@@ -302,7 +324,11 @@ Status Path::CloseFile(int fd) const {
 }
 
 Status Path::TruncateFile(int fd) const {
+#ifdef _MSC_VER
+  int rc = _chsize(fd, 0);
+#else
   int rc = ftruncate(fd, 0);
+#endif
   if (rc == 0) {
     return Status::OK();
   } else {

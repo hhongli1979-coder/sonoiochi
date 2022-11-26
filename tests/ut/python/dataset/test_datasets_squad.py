@@ -35,7 +35,7 @@ def test_squad_basic():
                        "Where is John von Neumann's birthplace?"]
     count = 0
     for d in data.create_dict_iterator(num_epochs=1, output_numpy=True):
-        assert d['question'].item().decode("utf8") == expected_result[count]
+        assert d['question'] == expected_result[count]
         count += 1
     assert count == 3
 
@@ -51,7 +51,7 @@ def test_squad_num_shards():
     expected_result = ["Where is John von Neumann's birthplace?"]
     count = 0
     for d in data.create_dict_iterator(num_epochs=1, output_numpy=True):
-        assert d['question'].item().decode("utf8") == expected_result[count]
+        assert d['question'] == expected_result[count]
         count += 1
     assert count == 1
 
@@ -93,7 +93,7 @@ def test_squad_version1():
                        "Where is John von Neumann's birthplace?"]
     count = 0
     for d in data.create_dict_iterator(num_epochs=1, output_numpy=True):
-        assert d['question'].item().decode("utf8") == expected_result[count]
+        assert d['question'] == expected_result[count]
         count += 1
     assert count == 3
 
@@ -105,7 +105,7 @@ def test_squad_version1():
                        "of physics created by British Cognitive Isaac Newton. It was first published in 1687."]
     count = 0
     for d in data.create_dict_iterator(num_epochs=1, output_numpy=True):
-        assert d['context'].item().decode("utf8") == expected_result[count]
+        assert d['context'] == expected_result[count]
         count += 1
     assert count == 2
 
@@ -134,7 +134,7 @@ def test_squad_version2():
                        "is one of the greatest modern physicists."]
     count = 0
     for d in data.create_dict_iterator(num_epochs=1, output_numpy=True):
-        assert d['context'].item().decode("utf8") == expected_result[count]
+        assert d['context'] == expected_result[count]
         count += 1
     assert count == 2
 
@@ -144,7 +144,7 @@ def test_squad_version2():
                        "Who ate the squid?"]
     count = 0
     for d in data.create_dict_iterator(num_epochs=1, output_numpy=True):
-        assert d['question'].item().decode("utf8") == expected_result[count]
+        assert d['question'] == expected_result[count]
         count += 1
     assert count == 2
 
@@ -156,20 +156,20 @@ def test_squad_version2():
                        ["January 8, 1942"], [""]]
     count = 0
     for d in data.create_dict_iterator(num_epochs=1, output_numpy=True):
-        result = [i.item().decode("utf8") for i in d['text']]
+        result = [i for i in d['text']]
         assert result == expected_result[count]
         count += 1
     assert count == 4
 
 
-def test_squad_to_device():
+def test_squad_device_que():
     """
     Feature: SQuADDataset.
-    Description: Test SQuAD with to_device.
+    Description: Test SQuAD with device_que.
     Expectation: The data is processed successfully.
     """
     data = ds.SQuADDataset(DATASET_DIR_V1, usage='train', shuffle=False)
-    data = data.to_device()
+    data = data.device_que()
     data.send()
 
 
@@ -205,7 +205,7 @@ def test_squad_exception():
             pass
         assert False
     except RuntimeError as e:
-        assert "map operation: [PyFunc] failed. The corresponding data files" \
+        assert "map operation: [PyFunc] failed. The corresponding data file is" \
             in str(e)
 
     try:
@@ -216,7 +216,7 @@ def test_squad_exception():
             pass
         assert False
     except RuntimeError as e:
-        assert "map operation: [PyFunc] failed. The corresponding data files" \
+        assert "map operation: [PyFunc] failed. The corresponding data file is" \
             in str(e)
 
     try:
@@ -227,7 +227,7 @@ def test_squad_exception():
             pass
         assert False
     except RuntimeError as e:
-        assert "map operation: [PyFunc] failed. The corresponding data files" \
+        assert "map operation: [PyFunc] failed. The corresponding data file is" \
             in str(e)
 
     try:
@@ -238,7 +238,7 @@ def test_squad_exception():
             pass
         assert False
     except RuntimeError as e:
-        assert "map operation: [PyFunc] failed. The corresponding data files" \
+        assert "map operation: [PyFunc] failed. The corresponding data file is" \
             in str(e)
 
 
@@ -249,6 +249,6 @@ if __name__ == "__main__":
     test_squad_dataset_get_datasetsize()
     test_squad_version1()
     test_squad_version2()
-    test_squad_to_device()
+    test_squad_device_que()
     test_squad_invalid_dir()
     test_squad_exception()

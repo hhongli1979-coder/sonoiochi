@@ -30,6 +30,7 @@ using KernelRunFunc = LinSpaceCpuKernelMod::KernelRunFunc;
 bool LinSpaceCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
                                 const std::vector<KernelTensorPtr> &outputs) {
   kernel_name_ = base_operator->name();
+  num_dtype_ = inputs[kIndex2]->GetDtype();
 
   if (!MatchKernelFunc(base_operator, inputs, outputs)) {
     return false;
@@ -52,7 +53,6 @@ int LinSpaceCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std
   multi_dims_ = (batch_num_ != 1);
 
   const auto dtype_size = abstract::TypeIdSize(inputs.at(kIndex0)->GetDtype());
-
   // Deal with workspace_size_list_
   workspace_size_list_.clear();
   workspace_size_list_ = {LongToSize(batch_num_) * dtype_size};
@@ -64,13 +64,19 @@ template <typename T>
 bool LinSpaceCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr> &inputs,
                                         const std::vector<kernel::AddressPtr> &workspace,
                                         const std::vector<kernel::AddressPtr> &outputs) {
-  const int64_t num = *reinterpret_cast<int64_t *>(inputs[kIndex2]->addr);
+  int64_t num;
+  if (num_dtype_ == kNumberTypeInt32) {
+    int32_t num_val = *static_cast<int32_t *>(inputs[kIndex2]->addr);
+    num = IntToLong(num_val);
+  } else {
+    num = *static_cast<int64_t *>(inputs[kIndex2]->addr);
+  }
   // Deal wtih num equal to 1
   if (num == 1) {
     const auto input = inputs[kIndex0];
     const auto output = outputs[kIndex0];
-    if (int ret = memcpy_s(output->addr, output->size, input->addr, input->size); ret != 0) {
-      MS_LOG(ERROR) << "For '" << kernel_name_ << "', it launch memcpy_s failed, ret = " << ret << ".";
+    if (memcpy_s(output->addr, output->size, input->addr, input->size) != EOK) {
+      MS_LOG(ERROR) << "For '" << kernel_name_ << "', it launch memcpy_s failed.";
     }
     return true;
   }
@@ -104,8 +110,8 @@ bool LinSpaceCpuKernelMod::LaunchVmapKernel(const std::vector<AddressPtr> &input
   auto stops = reinterpret_cast<T *>(inputs[kIndex1]->addr);
   const int64_t num = *reinterpret_cast<int64_t *>(inputs[kIndex2]->addr);
 
-  auto steps = reinterpret_cast<T *>(workspace[kIndex0]->addr);
-  auto output = reinterpret_cast<T *>(outputs[kIndex0]->addr);
+  auto steps = static_cast<T *>(workspace[kIndex0]->addr);
+  auto output = static_cast<T *>(outputs[kIndex0]->addr);
 
   for (int64_t i = 0; i < batch_num_; ++i) {
     steps[i] = ((stops[i] - starts[i]) / (num - 1));
@@ -143,7 +149,18 @@ const std::vector<std::pair<KernelAttr, KernelRunFunc>> &LinSpaceCpuKernelMod::G
        .AddInputAttr(kNumberTypeInt64)
        .AddOutputAttr(kNumberTypeFloat64),
      &LinSpaceCpuKernelMod::LaunchKernel<double>},
-  };
+    {KernelAttr()
+       .AddInputAttr(kNumberTypeFloat32)
+       .AddInputAttr(kNumberTypeFloat32)
+       .AddInputAttr(kNumberTypeInt32)
+       .AddOutputAttr(kNumberTypeFloat32),
+     &LinSpaceCpuKernelMod::LaunchKernel<float>},
+    {KernelAttr()
+       .AddInputAttr(kNumberTypeFloat64)
+       .AddInputAttr(kNumberTypeFloat64)
+       .AddInputAttr(kNumberTypeInt32)
+       .AddOutputAttr(kNumberTypeFloat64),
+     &LinSpaceCpuKernelMod::LaunchKernel<double>}};
   return func_list;
 }
 MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, LinSpace, LinSpaceCpuKernelMod);

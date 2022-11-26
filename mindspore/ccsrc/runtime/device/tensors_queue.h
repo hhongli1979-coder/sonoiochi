@@ -29,7 +29,7 @@
 
 namespace mindspore {
 namespace device {
-class TensorsQueue {
+class BACKEND_EXPORT TensorsQueue {
  public:
   // Base TensorsQueue. Constructed by name, dtype, size, elements_num and shapes.
   TensorsQueue(const string &name, const TypePtr &dtype, const int64_t size, const int64_t elements_num,
@@ -70,7 +70,7 @@ class TensorsQueue {
  private:
   // Using a vector of address list to store the tensors.
   // Using to cursors to simulate the behavior of circular queue.
-  std::vector<mindspore::kernel::AddressPtrList> tensors_q;
+  std::vector<mindspore::kernel::AddressPtrList> tensors_q_;
   size_t front_ = 0;
   size_t rear_ = 0;
 };

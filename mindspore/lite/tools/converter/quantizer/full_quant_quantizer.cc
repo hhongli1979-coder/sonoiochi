@@ -288,7 +288,7 @@ int FullQuantQuantizer::QuantNode(const FuncGraphPtr &func_graph) {
     auto primitive = GetValueNode<PrimitivePtr>(cnode->input(0));
     if (primitive == nullptr) {
       MS_LOG(ERROR) << "primitive is nullptr";
-      continue;
+      return RET_ERROR;
     }
     auto primitive_quant_holder = GetCNodeQuantHolder(primitive);
     MS_CHECK_TRUE_MSG(primitive_quant_holder != nullptr, RET_NULL_PTR, "primitive_quant_holder is nullptr.");
@@ -499,7 +499,8 @@ void FullQuantQuantizer::InitDSPConfig() {
                        prim::kPrimStack,
                        prim::kPrimSubFusion,
                        prim::kPrimTileFusion,
-                       prim::kPrimTranspose};
+                       prim::kPrimTranspose,
+                       prim::kPrimUnsqueeze};
   skip_check_dtype_ops_ = {prim::kPrimTupleGetItem, prim::kPrimShape};
   per_channel_ops_ = {prim::kPrimConv2DFusion, prim::kPrimConv2dTransposeFusion};
   support_activation_ = {RELU, RELU6, SIGMOID, TANH};
@@ -574,7 +575,6 @@ int FullQuantQuantizer::InitDeviceConfig(const FuncGraphPtr &func_graph) {
     default:
       MS_LOG(ERROR) << " Unsupported device " << param_->fullQuantParam.target_device;
       return RET_ERROR;
-      break;
   }
   InitQMinMax();
   calibrator_ =
@@ -695,12 +695,19 @@ int FullQuantQuantizer::DoQuantize(FuncGraphPtr func_graph) {
   if (init_param_.activation_target_data_type_ == kNumberTypeInt8 ||
       init_param_.activation_target_data_type_ == kNumberTypeUInt8) {
     // add quant_cast
-    quant::InsertQuantNodeManager inset_quant_node_pass;
-    status = inset_quant_node_pass.InsertQuantDtypeCastNode(func_graph);
-    if (status != RET_OK) {
-      MS_LOG(ERROR) << "add QuantCast error";
-      ReturnCode::GetSingleReturnCode()->UpdateReturnCode(status);
-      return RET_ERROR;
+    for (auto &cnode : func_graph->GetOrderedCnodes()) {
+      schema::QuantType curr_quant_type;
+      if (GetQuantType(cnode, &curr_quant_type) != RET_OK) {
+        MS_LOG(ERROR) << "Get quant type failed, cnode name: " << cnode->fullname_with_scope();
+        return RET_ERROR;
+      }
+      quant::InsertQuantNodeManager insert_node_manager;
+      status = insert_node_manager.InsertCastNodeForFullQuant(func_graph, cnode, kNumberTypeFloat32, curr_quant_type);
+      if (status != RET_OK) {
+        MS_LOG(ERROR) << "InsertForwardCastNode failed, cnode name: " << cnode->fullname_with_scope();
+        ReturnCode::GetSingleReturnCode()->UpdateReturnCode(status);
+        return status;
+      }
     }
   }
 

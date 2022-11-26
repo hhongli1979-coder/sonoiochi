@@ -59,13 +59,6 @@ int ElementWiseTensorRT::IsSupport(const schema::Primitive *primitive,
     return RET_ERROR;
   }
 
-  // if constant tensor is scalar, it needs to know another input tensor's shape to broadcast
-  if ((in_tensors[0].Shape().size() > 0 && in_tensors[0].Shape()[0] == -1 && in_tensors[1].Shape().size() == 0) ||
-      (in_tensors[1].Shape().size() > 0 && in_tensors[1].Shape()[0] == -1 && in_tensors[0].Shape().size() == 0)) {
-    MS_LOG(ERROR) << "invalid all input tensor shape unknown for: " << op_name_;
-    return RET_ERROR;
-  }
-
   bool is_not_bool_arith = NOT_BOOL_PRIM2NV_ELEM_OP.find(type_) != NOT_BOOL_PRIM2NV_ELEM_OP.end();
   if (is_not_bool_arith) {
     if (std::any_of(in_tensors.begin(), in_tensors.end(),
@@ -158,10 +151,42 @@ int ElementWiseTensorRT::AddInnerOp(TensorRTContext *ctx) {
     MS_LOG(INFO) << "bool result cast to int32" << op_name_;
   }
 #endif
-  auto output_helper = ITensorHelper{op_out_tensor, x_input.format_, x_input.same_format_};
+  auto output_helper =
+    ITensorHelper{op_out_tensor, x_input.format_, x_input.same_format_, x_input.is_tensor_ || y_input.is_tensor_};
   ctx->RegisterTensor(output_helper, out_tensors_[0].Name());
   MS_LOG(DEBUG) << "output " << GetTensorFormat(output_helper);
   return RET_OK;
+}
+
+int ElementWiseTensorRT::BroadcastInputTensors(TensorRTContext *ctx, ITensorHelper *x_input, ITensorHelper *y_input) {
+  if (GetDimsVolume(x_input->trt_tensor_->getDimensions()) == GetDimsVolume(y_input->trt_tensor_->getDimensions()) &&
+      x_input->trt_tensor_->getDimensions().nbDims != y_input->trt_tensor_->getDimensions().nbDims) {
+    bool x_large = x_input->trt_tensor_->getDimensions().nbDims > y_input->trt_tensor_->getDimensions().nbDims;
+    auto input_tensor = x_large ? y_input : x_input;
+    auto output_dim = x_large ? x_input->trt_tensor_->getDimensions() : y_input->trt_tensor_->getDimensions();
+    auto reshape_layer = ctx->network()->addShuffle(*input_tensor->trt_tensor_);
+    if (reshape_layer == nullptr) {
+      MS_LOG(ERROR) << "add reshape failed for " << op_name_;
+      return RET_ERROR;
+    }
+    reshape_layer->setReshapeDimensions(output_dim);
+    input_tensor->trt_tensor_ = reshape_layer->getOutput(0);
+    return RET_OK;
+  } else if (GetDimsVolume(x_input->trt_tensor_->getDimensions()) !=
+               GetDimsVolume(y_input->trt_tensor_->getDimensions()) &&
+             x_input->trt_tensor_->getDimensions().nbDims != y_input->trt_tensor_->getDimensions().nbDims) {
+    bool x_large = x_input->trt_tensor_->getDimensions().nbDims > y_input->trt_tensor_->getDimensions().nbDims;
+    auto input_tensor = x_large ? y_input : x_input;
+    auto output_dim = x_large ? x_input->trt_tensor_->getDimensions() : y_input->trt_tensor_->getDimensions();
+    nvinfer1::Dims in_tensor_dims = input_tensor->trt_tensor_->getDimensions();
+    while (in_tensor_dims.nbDims < output_dim.nbDims) {
+      input_tensor->trt_tensor_ = ExpandDim(ctx, input_tensor->trt_tensor_, 0);
+      in_tensor_dims = input_tensor->trt_tensor_->getDimensions();
+    }
+    return RET_OK;
+  } else {
+    return RET_OK;
+  }
 }
 
 int ElementWiseTensorRT::PreprocessInputTensors(TensorRTContext *ctx, ITensorHelper *x_input, ITensorHelper *y_input) {
@@ -195,20 +220,8 @@ int ElementWiseTensorRT::PreprocessInputTensors(TensorRTContext *ctx, ITensorHel
   }
   MS_LOG(DEBUG) << "after transpose " << GetTensorFormat(*x_input);
   MS_LOG(DEBUG) << "after transpose " << GetTensorFormat(*y_input);
-  if (GetDimsVolume(x_input->trt_tensor_->getDimensions()) == GetDimsVolume(y_input->trt_tensor_->getDimensions()) &&
-      x_input->trt_tensor_->getDimensions().nbDims != y_input->trt_tensor_->getDimensions().nbDims) {
-    bool x_large = x_input->trt_tensor_->getDimensions().nbDims > y_input->trt_tensor_->getDimensions().nbDims;
-    auto input_tensor = x_large ? y_input : x_input;
-    auto output_dim = x_large ? x_input->trt_tensor_->getDimensions() : y_input->trt_tensor_->getDimensions();
-    auto reshape_layer = ctx->network()->addShuffle(*input_tensor->trt_tensor_);
-    if (reshape_layer == nullptr) {
-      MS_LOG(ERROR) << "add reshape failed for " << op_name_;
-      return RET_ERROR;
-    }
-    reshape_layer->setReshapeDimensions(output_dim);
-    input_tensor->trt_tensor_ = reshape_layer->getOutput(0);
-  }
-  return RET_OK;
+  int ret = BroadcastInputTensors(ctx, x_input, y_input);
+  return ret;
 }
 
 nvinfer1::ITensor *ElementWiseTensorRT::AddActivation(TensorRTContext *ctx, nvinfer1::ITensor *in_tensor) {
@@ -268,35 +281,17 @@ nvinfer1::ITensor *ElementWiseTensorRT::AddActivation(TensorRTContext *ctx, nvin
 
 int ElementWiseTensorRT::AddConstTensor(TensorRTContext *ctx) {
   int const_tensor_index = (in_tensors_[0].Data() != nullptr && in_tensors_[0].IsConst()) ? 0 : 1;
-  nvinfer1::ITensor *constant_input = ConvertConstantTensorWithDims(
-    ctx, in_tensors_[const_tensor_index], in_tensors_[1 - const_tensor_index].Shape(), op_name_);
+  auto expect_shape = ConvertMSShape(input(ctx, 1 - const_tensor_index).trt_tensor_->getDimensions());
+  nvinfer1::ITensor *constant_input =
+    ConvertConstantTensorWithDims(ctx, in_tensors_[const_tensor_index], expect_shape, op_name_);
   CHECK_NULL_RETURN(constant_input);
-  auto const_helper = ITensorHelper{constant_input, input(ctx, 1 - const_tensor_index).format_, true};
+  bool is_tensor = !in_tensors_[const_tensor_index].Shape().empty();
+  auto const_helper = ITensorHelper{constant_input, input(ctx, 1 - const_tensor_index).format_,
+                                    input(ctx, 1 - const_tensor_index).same_format_, is_tensor};
   ctx->RegisterTensor(const_helper, in_tensors_[const_tensor_index].Name());
   return RET_OK;
 }
 
-bool ElementWiseTensorRT::SameTensor(nvinfer1::ITensor *trt_tensor, mindspore::MSTensor *ms_tensor) {
-  if (SameDims(trt_tensor->getDimensions(), ms_tensor->Shape())) {
-    return true;
-  }
-  if (ms_tensor->Shape().size() == DIMENSION_4D) {
-    // nhwc nchw
-    auto nchw_shape = NHWC2NCHW(ms_tensor->Shape());
-    if (SameDims(trt_tensor->getDimensions(), nchw_shape)) {
-      return true;
-    }
-  }
-  auto str_name = strstr(trt_tensor->getName(), ms_tensor->Name().c_str());
-  if (str_name != nullptr) {
-    return true;
-  }
-  str_name = strstr(ms_tensor->Name().c_str(), trt_tensor->getName());
-  if (str_name != nullptr) {
-    return true;
-  }
-  return false;
-}
 REGISTER_TENSORRT_CREATOR(schema::PrimitiveType_SubFusion, ElementWiseTensorRT)
 REGISTER_TENSORRT_CREATOR(schema::PrimitiveType_DivFusion, ElementWiseTensorRT)
 REGISTER_TENSORRT_CREATOR(schema::PrimitiveType_RealDiv, ElementWiseTensorRT)
@@ -311,5 +306,6 @@ REGISTER_TENSORRT_CREATOR(schema::PrimitiveType_BiasAdd, ElementWiseTensorRT)
 REGISTER_TENSORRT_CREATOR(schema::PrimitiveType_Equal, ElementWiseTensorRT)
 REGISTER_TENSORRT_CREATOR(schema::PrimitiveType_Less, ElementWiseTensorRT)
 REGISTER_TENSORRT_CREATOR(schema::PrimitiveType_Greater, ElementWiseTensorRT)
+REGISTER_TENSORRT_CREATOR(schema::PrimitiveType_FloorDiv, ElementWiseTensorRT)
 #endif
 }  // namespace mindspore::lite

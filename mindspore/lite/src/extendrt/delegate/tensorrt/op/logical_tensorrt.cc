@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+#include "src/extendrt/delegate/tensorrt/op/logical_tensorrt.h"
 #include <cuda_runtime.h>
 #include <numeric>
 #include <memory>
@@ -22,7 +23,6 @@
 #include <unordered_map>
 #include "src/extendrt/delegate/tensorrt/tensorrt_utils.h"
 #include "NvInferRuntimeCommon.h"
-#include "src/extendrt/delegate/tensorrt/op/logical_tensorrt.h"
 #include "src/extendrt/delegate/tensorrt/cuda_impl/logical.cuh"
 #include "ops/logical_and.h"
 #include "ops/logical_or.h"
@@ -125,6 +125,11 @@ nvinfer1::IPluginV2DynamicExt *LogicalPlugin::clone() const noexcept {
   auto *plugin = new LogicalPlugin(*this);
   plugin->setPluginNamespace(name_space_.c_str());
   return plugin;
+}
+
+bool LogicalPlugin::supportsFormatCombination(int pos, const nvinfer1::PluginTensorDesc *tensorsDesc, int nbInputs,
+                                              int nbOutputs) noexcept {
+  return tensorsDesc[pos].format == nvinfer1::TensorFormat::kLINEAR;
 }
 
 size_t LogicalPlugin::getSerializationSize() const noexcept { return sizeof(schema::PrimitiveType); }

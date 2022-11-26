@@ -14,12 +14,13 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_MINDSPORE_CCSRC_PIPELINE_PYNATIVE_DO_CAST_H_
-#define MINDSPORE_MINDSPORE_CCSRC_PIPELINE_PYNATIVE_DO_CAST_H_
+#ifndef MINDSPORE_CCSRC_PIPELINE_PYNATIVE_FORWARD_DO_CAST_H_
+#define MINDSPORE_CCSRC_PIPELINE_PYNATIVE_FORWARD_DO_CAST_H_
 
 #include <vector>
 #include <string>
-#include "pipeline/pynative/pynative_utils.h"
+#include <memory>
+#include "pipeline/pynative/base.h"
 #include "pipeline/pynative/pynative_cache.h"
 
 namespace mindspore {
@@ -58,7 +59,8 @@ class CastOperation {
   PrimitivePyPtr cast_prim_{nullptr};
   ImplicitCastCache implicit_cast_map_;
 };
+using CastOperationPtr = std::shared_ptr<CastOperation>;
 }  // namespace pynative
 }  // namespace mindspore
 
-#endif  // MINDSPORE_MINDSPORE_CCSRC_PIPELINE_PYNATIVE_DO_CAST_H_
+#endif  // MINDSPORE_CCSRC_PIPELINE_PYNATIVE_FORWARD_DO_CAST_H_

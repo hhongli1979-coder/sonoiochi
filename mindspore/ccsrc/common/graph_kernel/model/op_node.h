@@ -19,6 +19,7 @@
 #include <memory>
 #include <string>
 #include <vector>
+#include <utility>
 
 #include "ops/primitive_c.h"
 #include "common/graph_kernel/model/node.h"
@@ -65,17 +66,17 @@ class PrimOp : public Node {
   virtual DFormat InferFormat(const NodePtrList &inputs, const DAttrs &) { return inputs[0]->format; }
 
   // Infer shape. returning an empty vector means using PrimitiveC's infer_shape function.
-  virtual std::vector<DShape> InferShape(const NodePtrList &, const DAttrs &) { return {}; }
+  virtual std::vector<DShape> InferShape(const NodePtrList &, const DAttrs &);
 
   // Infer type. returning an empty vector means using PrimitiveC's infer_type function.
-  virtual std::vector<TypeId> InferType(const NodePtrList &, const DAttrs &) { return {}; }
+  virtual std::vector<TypeId> InferType(const NodePtrList &, const DAttrs &);
 
   // calculate const inputs, used for InferValue
   template <typename TM>
   tensor::TensorPtr CalcByOperator(const NodePtrList &inputs, const DAttrs &);
 
-  // Infer shape and type with PrimitiveC's inference function.
-  NodeBaseList InferShapeType(const NodePtrList &inputs, const DAttrs &attrs);
+  // Gen PrimitiveC and abstract list to call PrimitiveC's inference function.
+  std::pair<PrimitivePtr, AbstractBasePtrList> GenPrimAndAbstract(const NodePtrList &inputs, const DAttrs &attrs) const;
 
   // rectify abstract before calling PrimitiveC's inference function.
   virtual void RectifyAbstract(const PrimitivePtr &, AbstractBasePtrList *) {}
@@ -95,6 +96,7 @@ class ReshapeOp : public PrimOp {
   ~ReshapeOp() = default;
 
  protected:
+  void RectifyAbstract(const PrimitivePtr &prim, AbstractBasePtrList *abs_list);
   DFormat InferFormat(const NodePtrList &, const DAttrs &attrs) override {
     return attrs.find("format") == attrs.end() ? kOpFormat_DEFAULT
                                                : GetValue<std::string>(attrs.find("format")->second);
@@ -117,12 +119,22 @@ class BroadcastOp : public PrimOp {
   ~BroadcastOp() = default;
 };
 
+class TileOp : public BroadcastOp {
+ public:
+  explicit TileOp(const std::string &op) : BroadcastOp(op) {}
+  ~TileOp() = default;
+
+ protected:
+  void RectifyAbstract(const PrimitivePtr &prim, AbstractBasePtrList *abs_list) override;
+};
+
 class ReduceOp : public PrimOp {
  public:
   explicit ReduceOp(const std::string &op) : PrimOp(op, ComputeType::REDUCE) {}
   ~ReduceOp() = default;
 
  protected:
+  void RectifyAbstract(const PrimitivePtr &prim, AbstractBasePtrList *abs_list) override;
   DFormat InferFormat(const NodePtrList &, const DAttrs &) override { return kOpFormat_DEFAULT; };
 };
 
@@ -158,9 +170,18 @@ class TransposeOp : public OpaqueOp {
   ~TransposeOp() = default;
 
  protected:
+  void RectifyAbstract(const PrimitivePtr &prim, AbstractBasePtrList *abs_list) override;
   DFormat InferFormat(const NodePtrList &inputs, const DAttrs &attrs) override;
 };
 
+class OneHotOp : public OpaqueOp {
+ public:
+  explicit OneHotOp(const std::string &op) : OpaqueOp(op) {}
+  ~OneHotOp() = default;
+
+ protected:
+  void RectifyAbstract(const PrimitivePtr &prim, AbstractBasePtrList *abs_list) override;
+};
 class LayoutTransformOp : public OpaqueOp {
  public:
   explicit LayoutTransformOp(const std::string &op) : OpaqueOp(op) {}
@@ -188,7 +209,7 @@ class ShapeOp : public OpaqueOp {
  public:
   explicit ShapeOp(const std::string &op) : OpaqueOp(op) {}
   ~ShapeOp() = default;
-  NodePtr InferValue(const NodePtrList &inputs, const DAttrs &attrs) override;
+  NodePtr InferValue(const NodePtrList &inputs, const DAttrs &) override;
 
  protected:
   std::vector<DShape> InferShape(const NodePtrList &inputs, const DAttrs &) override {
@@ -206,7 +227,7 @@ class ConstantOfShapeOp : public OpaqueOp {
   NodePtr InferValue(const NodePtrList &inputs, const DAttrs &attrs) override;
 
  protected:
-  std::vector<DShape> InferShape(const NodePtrList &, const DAttrs &attrs) override;
+  std::vector<DShape> InferShape(const NodePtrList &inputs, const DAttrs &attrs) override;
   std::vector<TypeId> InferType(const NodePtrList &, const DAttrs &attrs) override {
     return {static_cast<TypeId>(GetValue<int64_t>(attrs.find("data_type")->second))};
   }
@@ -334,7 +355,7 @@ class StridedSliceOnnxOp : public OpaqueOp {
 
  protected:
   template <typename TM>
-  tensor::TensorPtr CalcStridedSliceOnnx(const NodePtrList &inputs, const DAttrs &attrs);
+  tensor::TensorPtr CalcStridedSliceOnnx(const NodePtrList &inputs, const DAttrs &);
   std::vector<DShape> InferShape(const NodePtrList &, const DAttrs &attrs) override {
     return GetValue<std::vector<DShape>>(attrs.find("output_shape")->second);
   }
@@ -348,7 +369,17 @@ class MatMulOp : public OpaqueOp {
   ~MatMulOp() = default;
 
  protected:
-  void RectifyAbstract(const PrimitivePtr &primitive, AbstractBasePtrList *inputs_abstract) override;
+  std::vector<DShape> InferShape(const NodePtrList &inputs, const DAttrs &attrs) override;
+  std::vector<TypeId> InferType(const NodePtrList &inputs, const DAttrs &attrs) override;
+};
+
+class TupleGetItemOp : public VirtualOp {
+ public:
+  using VirtualOp::VirtualOp;
+  ~TupleGetItemOp() = default;
+
+ protected:
+  void RectifyAbstract(const PrimitivePtr &prim, AbstractBasePtrList *abs_list) override;
 };
 }  // namespace mindspore::graphkernel::inner
 #endif

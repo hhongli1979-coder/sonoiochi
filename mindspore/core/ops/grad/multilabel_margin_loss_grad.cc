@@ -28,6 +28,9 @@ abstract::ShapePtr MultilabelMarginLossGradInferShape(const PrimitivePtr &primit
   auto op_name = primitive->name();
   auto x = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex1]->BuildShape())[kShape];
   auto target = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex2]->BuildShape())[kShape];
+  if (IsDynamic(x) || IsDynamic(target)) {
+    return std::make_shared<abstract::Shape>(x);
+  }
   if ((x.size() != kDim1 && x.size() != kDim2) || (target.size() != kDim1 && target.size() != kDim2)) {
     MS_EXCEPTION(ValueError) << "For " << op_name << ", the rank of input x and target should be 1 or 2, "
                              << "while rank of x is : " << x.size() << ", rank of target is : " << target.size() << ".";
@@ -36,15 +39,13 @@ abstract::ShapePtr MultilabelMarginLossGradInferShape(const PrimitivePtr &primit
     MS_EXCEPTION(ValueError) << "For " << op_name << ", x_shape and target_shape should be the same, "
                              << "while x_shape is : " << x << ", target_shape is : " << target << ".";
   }
-  int64_t reduction;
-  (void)CheckAndConvertUtils::GetReductionEnumValue(primitive->GetAttr(kReduction), &reduction);
   return std::make_shared<abstract::Shape>(x);
 }
 
 TypePtr MultilabelMarginLossGradInferType(const PrimitivePtr &primitive,
                                           const std::vector<AbstractBasePtr> &input_args) {
   auto op_name = primitive->name();
-  const std::set<TypePtr> valid_types1 = {kFloat16, kFloat32};
+  const std::set<TypePtr> valid_types1 = {kFloat16, kFloat32, kFloat64};
   const std::set<TypePtr> valid_types2 = {kInt32};
   std::map<std::string, TypePtr> types;
   (void)types.emplace("y_grad", input_args[kInputIndex0]->BuildType());
@@ -61,11 +62,19 @@ AbstractBasePtr MultilabelMarginLossGradInfer(const abstract::AnalysisEnginePtr 
                                               const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   const int64_t kInputsNum = 4;
-  (void)CheckAndConvertUtils::CheckInputArgs(input_args, kEqual, kInputsNum, primitive->name());
+  CheckAndConvertUtils::CheckInputArgs(input_args, kEqual, kInputsNum, primitive->name());
   auto infer_type = MultilabelMarginLossGradInferType(primitive, input_args);
   auto infer_shape = MultilabelMarginLossGradInferShape(primitive, input_args);
   return abstract::MakeAbstract(infer_shape, infer_type);
 }
+
+int64_t MultilabelMarginLossGrad::get_reduction() const {
+  static std::map<std::string, int64_t> kReductionModeMap{{"none", 0}, {"mean", 1}, {"sum", 2}};
+  string reduc_str = GetValue<string>(GetAttr(kReduction));
+  int64_t res = kReductionModeMap[reduc_str];
+  return res;
+}
+
 REGISTER_PRIMITIVE_EVAL_IMPL(MultilabelMarginLossGrad, prim::kPrimMultilabelMarginLossGrad,
                              MultilabelMarginLossGradInfer, nullptr, true);
 }  // namespace ops

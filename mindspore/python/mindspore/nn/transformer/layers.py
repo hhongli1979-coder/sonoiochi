@@ -37,7 +37,8 @@ from mindspore._checkparam import Validator
 from mindspore.ops.primitive import constexpr
 from mindspore.parallel._utils import _get_parallel_mode, _is_sharding_propagation
 from mindspore.context import ParallelMode
-from mindspore.nn.transformer.op_parallel_config import default_dpmp_config, OpParallelConfig
+from mindspore.nn.transformer.op_parallel_config import default_dpmp_config, OpParallelConfig, MoEParallelConfig
+from mindspore import log as logger
 
 __all__ = [
     "FixedSparseAttention"
@@ -154,6 +155,30 @@ class _LayerInputCheck:
                              f"but got {input_shape[dim]}")
         return True
 
+    @staticmethod
+    def check_shape_equal_without_batch(input_shape, param_name, func_name, target_shape):
+        """
+        Check the input shape's is equal to the expected shape, the value on 0-th is viewed as batch, and the
+        batch size will not be checked.
+        """
+        target_shape = target_shape
+        length, hidden = target_shape
+        if isinstance(input_shape, tuple):
+            input_shape = list(input_shape)
+        _LayerInputCheck.check_shape_length(input_shape, param_name, func_name,
+                                            [len(target_shape), len(target_shape) + 1])
+        if input_shape[-1] != hidden:
+            raise ValueError(f"For {func_name}, the last dimension of {param_name} shape must be {hidden},"
+                             f"but got the last dimension {input_shape[-1]} in {input_shape}.")
+        if input_shape[0] == 0:
+            raise ValueError(f"For {func_name}, the first dimension of {param_name} shape greater than 0,"
+                             f"but got the first dimension {input_shape[0]} in {input_shape}.")
+        if len(input_shape) == 2 and input_shape[0] % length != 0:
+            raise ValueError(f"For {func_name}, the first dimension of {param_name} shape should be divisible "
+                             f"by {length}, "
+                             f"but got the first dimension {input_shape[0]} in {input_shape}.")
+        return True
+
 
 @constexpr
 def _check_past_none_input_none(use_past, param_name, func_name, default_value, is_tensor, is_default):
@@ -190,6 +215,11 @@ def _check_shape_equal(input_shape, param_name, func_name, target_shape):
 @constexpr
 def _check_input_shape_value(input_shape, dim, param_name, cls_name, target_value):
     _LayerInputCheck.check_shape_value_on_axis(input_shape, dim, param_name, cls_name, target_value)
+
+
+@constexpr
+def _check_shape_equal_without_batch(input_shape, param_name, func_name, target_shape):
+    _LayerInputCheck.check_shape_equal_without_batch(input_shape, param_name, func_name, target_shape)
 
 
 class _Dropout(nn.Cell):
@@ -266,7 +296,7 @@ class _LayerNorm(Cell):
             Tensor of shape :math:`(batch, seq_length, hidden_size)`.
     """
 
-    def __init__(self, normalized_shape, eps=1e-5, param_init_type=mstype.float32, is_self_defined=True):
+    def __init__(self, normalized_shape, eps=1e-5, param_init_type=mstype.float32, is_self_defined=False):
         super(_LayerNorm, self).__init__()
         if param_init_type not in [mstype.float32, mstype.float16]:
             raise TypeError("The type of parameter 'param_init_type' should in [float32, float16], "
@@ -361,7 +391,7 @@ class _Linear(Cell):
             same as `x`. The values of str refer to the function `initializer`. Default: 'zeros'.
         has_bias (bool): Specifies whether the layer uses a bias vector. Default: True.
         activation (str): activate function applied to the output of the fully connected layer,
-            eg. 'ReLU'.Default: None.
+            eg. 'ReLU'. Default: None.
         expert_num (int): The number of experts used in this Linear. Here, for the case expert_num > 1, BatchMatMul is
             used and the first dimension in BatchMatMul indicate expert_num. Default: 1.
         outer_batch (int): The replication number of experts. The replication is effective only when MoE is applied.
@@ -392,7 +422,6 @@ class _Linear(Cell):
     @_args_type_validator_check(in_channels=Validator.check_positive_int,
                                 out_channels=Validator.check_positive_int,
                                 has_bias=Validator.check_bool,
-                                activation=_valid_type_checks([type(None), str], "Linear"),
                                 transpose_b=Validator.check_bool,
                                 expert_num=Validator.check_positive_int,
                                 outer_batch=Validator.check_positive_int,
@@ -416,7 +445,9 @@ class _Linear(Cell):
         super(_Linear, self).__init__()
         self.in_channels = in_channels
         self.out_channels = out_channels
-        if isinstance(weight_init, Tensor) and (weight_init.ndim != 2 or weight_init.shape[0] != out_channels or \
+        if not (isinstance(activation, str) or activation is None or issubclass(activation, nn.Cell)):
+            raise TypeError(f"For Linear cell, the activation should str type or nn.Cell type, but got {activation}.")
+        if isinstance(weight_init, Tensor) and (weight_init.ndim != 2 or weight_init.shape[0] != out_channels or
                                                 weight_init.shape[1] != in_channels):
             raise ValueError("The shape of parameter 'weight_init' is error, please check shape of 'weight_init'.")
         weight_shape = [out_channels, in_channels] if transpose_b else [in_channels, out_channels]
@@ -449,7 +480,10 @@ class _Linear(Cell):
             self.bias.parallel_optimizer = False
             self.bias_add = P.Add()
         self.act_name = activation
-        self.activation = get_activation(activation) if isinstance(activation, str) else activation
+        if callable(activation):
+            self.activation = activation()
+        else:
+            self.activation = get_activation(activation) if isinstance(activation, str) else activation
         self.activation_flag = self.activation is not None
         self.dtype = compute_dtype
         self.cast = P.Cast()
@@ -476,22 +510,22 @@ class _Linear(Cell):
 
     def shard(self, strategy_matmul, strategy_bias=None, strategy_activation=None):
         r"""
-         Set the shard for the linear. the strategy size should be equal to the inputs.
+        Set the shard for the linear. the strategy size should be equal to the inputs.
 
-         Note:
+        Note:
             It is valid only in semi auto parallel or auto parallel mode.
             In other parallel modes, strategies set here will be ignored.
 
-         Args:
-             strategy_matmul (tuple): The strategy for the matmul. Should be the same shape as the inputs.
-             strategy_bias (tuple): The strategy for the bias_add. Should be the same shape as the inputs.
-             strategy_activation (tuple): The strategy for the strategy_activation. Should be the same shape as
-                the inputs.
-         """
+        Args:
+            strategy_matmul (tuple): The strategy for the matmul. Should be the same shape as the inputs.
+            strategy_bias (tuple): The strategy for the bias_add. Should be the same shape as the inputs.
+            strategy_activation (tuple): The strategy for the strategy_activation. Should be the same shape as
+            the inputs.
+        """
         self.matmul.shard(strategy_matmul)
         if self.has_bias:
             self.bias_add.shard(strategy_bias)
-        if self.activation_flag:
+        if self.activation_flag and isinstance(self.act_name, str):
             # some operations has many primitives, need to manually set the shard
             if self.act_name.lower() == "leakyrelu":
                 self.activation.select_op.shard((strategy_activation[0], strategy_activation[0]))
@@ -506,17 +540,38 @@ class _Linear(Cell):
                                  "or auto parallel mode.")
             else:
                 getattr(self.activation, self.act_name).shard(strategy_activation)
-
+        elif self.activation_flag and isinstance(self.activation, Cell):
+            if hasattr(self.activation, 'activation_shard') and strategy_activation:
+                shard_tuple = strategy_activation[0]
+                if len(shard_tuple) == 2:
+                    parallel_config = OpParallelConfig(data_parallel=shard_tuple[0],
+                                                       model_parallel=shard_tuple[1])
+                elif len(shard_tuple) == 4:
+                    parallel_config = MoEParallelConfig(data_parallel=shard_tuple[0],
+                                                        expert_parallel=shard_tuple[1],
+                                                        model_parallel=shard_tuple[2])
+                else:
+                    raise ValueError("The user-defined activation function currently only supports the case where the "
+                                     "input policy is 2 or 4, so that relevant policies can be extracted from it."
+                                     "To avoid this error, you need to add the function of extracting "
+                                     "'ParallelConfig' or 'OpParallelConfig' for the incoming strategy_activation ")
+                self.activation.activation_shard(parallel_config)
+            else:
+                logger.warning(f"The user passed the custom defined activation function {self.activation_flag}. "
+                               f"If the user want to enable shard for the activation cell, "
+                               f"the user should set the shard for each primitives in the cell.")
         return self
 
 
 class FixedSparseAttention(nn.Cell):
     """
-    Fixed Sparse Attention Layer
+    Fixed Sparse Attention Layer.
 
-    This function contains the sparse attention primitives used in Sparse Transformers (see paper).
+    This function contains the sparse attention primitives used in Sparse Transformers (see paper)
     `Generating Long Sequences with Sparse Transformers <https://arxiv.org/abs/1904.10509>`_.
+
     Specifically, it includes the following:
+
     1. A faster implementation of normal attention (the upper triangle is not computed, and many operations are fused).
     2. An implementation of "strided" and "fixed" attention, as in the Sparse Transformers paper.
 
@@ -651,26 +706,36 @@ class FixedSparseAttention(nn.Cell):
         self.div = P.RealDiv().shard(((mp, dp, 1, 1), ()))
         self.slice1 = P.StridedSlice().shard(((dp, 1, 1),))
 
-    def _transpose_inputs(self, q, k, v):
-        """
-        do reshape and transpose to inputs
-        """
-        q = self.transpose(
-            self.reshape(
-                q,
-                (-1, 16, self.num_heads * self.size_per_head // 16, 16)),
-            (2, 0, 1, 3))
-        k = self.transpose(
-            self.reshape(
-                k, (-1, 16, self.num_heads * self.size_per_head // 16, 16)),
-            (2, 0, 1, 3))
-        v = self.transpose(
-            self.reshape(
-                v,
-                (-1, 16, self.num_heads * self.size_per_head // 16, 16)),
-            (0, 2, 3, 1))
+    def construct(self, q, k, v, attention_mask):
+        _check_shape_equal(F.shape(q), "q", self.cls_name,
+                           [self.batch_size, self.seq_length, self.hidden_size])
+        _check_input_dtype(F.dtype(q), "q", [mstype.float16], self.cls_name)
+        _check_shape_equal(F.shape(k), "k", self.cls_name,
+                           [self.batch_size, self.seq_length, self.hidden_size])
+        _check_input_dtype(F.dtype(k), "k", [mstype.float16], self.cls_name)
+        _check_shape_equal(F.shape(v), "v", self.cls_name,
+                           [self.batch_size, self.seq_length, self.hidden_size])
+        _check_input_dtype(F.dtype(v), "v", [mstype.float16], self.cls_name)
+        _check_shape_equal(F.shape(attention_mask), "attention_mask", self.cls_name,
+                           [self.batch_size, self.seq_length, self.seq_length])
+        _check_input_dtype(F.dtype(attention_mask), "attention_mask", [mstype.float32, mstype.float16], self.cls_name)
 
-        return q, k, v
+        q, k, v = self._transpose_inputs(q, k, v)
+        local_mask, global_mask = self._generate_attention_mask(attention_mask)
+        q = self.div(q, F.cast(self.scale_factor, F.dtype(q)))
+        k = self.div(k, F.cast(self.scale_factor, F.dtype(k)))
+        local_prob, global_prob = self.matmul_dds(q, k, local_mask, global_mask)
+        attention = self.matmul_dsd(local_prob, global_prob, v)
+        attention_merge = self.transpose3(attention, (0, 1, 3, 4, 2, 5))
+        attention_merge = F.reshape(
+            attention_merge,
+            (-1, self.num_heads, self.seq_length, self.size_per_head))
+        attention_merge = self.transpose4(attention_merge, (0, 2, 1, 3))
+        attention_merge = F.reshape(
+            attention_merge,
+            (-1, self.seq_length, self.size_per_head * self.num_heads))
+
+        return attention_merge
 
     def _generate_attention_mask(self, attention_mask):
         """
@@ -707,33 +772,23 @@ class FixedSparseAttention(nn.Cell):
 
         return local_mask, global_mask
 
-    def construct(self, q, k, v, attention_mask):
-        _check_shape_equal(F.shape(q), "q", self.cls_name,
-                           [self.batch_size, self.seq_length, self.hidden_size])
-        _check_input_dtype(F.dtype(q), "q", [mstype.float16], self.cls_name)
-        _check_shape_equal(F.shape(k), "k", self.cls_name,
-                           [self.batch_size, self.seq_length, self.hidden_size])
-        _check_input_dtype(F.dtype(k), "k", [mstype.float16], self.cls_name)
-        _check_shape_equal(F.shape(v), "v", self.cls_name,
-                           [self.batch_size, self.seq_length, self.hidden_size])
-        _check_input_dtype(F.dtype(v), "v", [mstype.float16], self.cls_name)
-        _check_shape_equal(F.shape(attention_mask), "attention_mask", self.cls_name,
-                           [self.batch_size, self.seq_length, self.seq_length])
-        _check_input_dtype(F.dtype(attention_mask), "attention_mask", [mstype.float32, mstype.float16], self.cls_name)
+    def _transpose_inputs(self, q, k, v):
+        """
+        do reshape and transpose to inputs
+        """
+        q = self.transpose(
+            self.reshape(
+                q,
+                (-1, 16, self.num_heads * self.size_per_head // 16, 16)),
+            (2, 0, 1, 3))
+        k = self.transpose(
+            self.reshape(
+                k, (-1, 16, self.num_heads * self.size_per_head // 16, 16)),
+            (2, 0, 1, 3))
+        v = self.transpose(
+            self.reshape(
+                v,
+                (-1, 16, self.num_heads * self.size_per_head // 16, 16)),
+            (0, 2, 3, 1))
 
-        q, k, v = self._transpose_inputs(q, k, v)
-        local_mask, global_mask = self._generate_attention_mask(attention_mask)
-        q = self.div(q, F.cast(self.scale_factor, F.dtype(q)))
-        k = self.div(k, F.cast(self.scale_factor, F.dtype(k)))
-        local_prob, global_prob = self.matmul_dds(q, k, local_mask, global_mask)
-        attention = self.matmul_dsd(local_prob, global_prob, v)
-        attention_merge = self.transpose3(attention, (0, 1, 3, 4, 2, 5))
-        attention_merge = F.reshape(
-            attention_merge,
-            (-1, self.num_heads, self.seq_length, self.size_per_head))
-        attention_merge = self.transpose4(attention_merge, (0, 2, 1, 3))
-        attention_merge = F.reshape(
-            attention_merge,
-            (-1, self.seq_length, self.size_per_head * self.num_heads))
-
-        return attention_merge
+        return q, k, v

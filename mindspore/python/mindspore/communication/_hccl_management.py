@@ -14,8 +14,12 @@
 # limitations under the License.
 # ============================================================================
 """HCCL management API"""
+from __future__ import absolute_import
+from __future__ import division
+
 import ctypes
 import os
+
 from mindspore import context
 from mindspore._c_expression import get_hccl_rank_id, get_hccl_rank_size
 
@@ -78,7 +82,7 @@ def load_lib():
     """load hccl lib"""
     try:
         base_dir = os.path.dirname(os.path.realpath(__file__))
-        lib_path = os.path.join(base_dir, "../lib", HCCL_LIB)
+        lib_path = os.path.join(base_dir, "../lib/plugin/ascend", HCCL_LIB)
         hccl_lib = ctypes.CDLL(lib_path)
     except Exception:
         raise RuntimeError('Get hccl lib error.')

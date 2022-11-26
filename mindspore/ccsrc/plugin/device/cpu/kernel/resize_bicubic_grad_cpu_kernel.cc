@@ -19,6 +19,7 @@
 #include <utility>
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
 #include "kernel/common_utils.h"
+#include "mindspore/core/ops/grad/resize_bicubic_grad.h"
 
 namespace mindspore {
 namespace kernel {
@@ -27,9 +28,6 @@ constexpr size_t kResizeBicubicGradInputsNum = 2;
 constexpr size_t kResizeBicubicGradOutputNum = 1;
 constexpr size_t kResizeBicubicGradInputs0ShapeSize = 4;
 constexpr size_t kResizeBicubicGradInputs1ShapeSize = 4;
-constexpr size_t indexid4 = 4;
-constexpr size_t indexid3 = 3;
-constexpr size_t indexid2 = 2;
 constexpr int64_t cached_values_hand_max = 4;
 constexpr size_t caseid2 = 2;
 constexpr size_t caseid3 = 3;
@@ -44,22 +42,16 @@ std::vector<int64_t> shape0;
 std::vector<int64_t> shape1;
 bool align_corners = false;
 bool half_pixel_centers = false;
-TypeId dtype0_{kTypeUnknown};
-TypeId dtype1_{kTypeUnknown};
-AnfNodePtr kernel_node_ptr;
 }  // namespace
 
 struct ResizerGradState {
-  void CalculateSize(const AnfNodePtr &kernel_node) {
-    MS_EXCEPTION_IF_NULL(kernel_node);
-    shape0 = AnfAlgo::GetInputDeviceShape(kernel_node, 0);
-    shape1 = AnfAlgo::GetInputDeviceShape(kernel_node, 1);
+  void CalculateSize(const std::vector<int64_t> &shape0, const std::vector<int64_t> &shape1) {
     batch_size = shape0[0];
-    channels = shape0[indexid3];
+    channels = shape0[kIndex3];
     resized_height = shape0[1];
-    resized_width = shape0[indexid2];
+    resized_width = shape0[kIndex2];
     original_height = shape1[1];
-    original_width = shape1[indexid2];
+    original_width = shape1[kIndex2];
     height_scale = Scaling(original_height, resized_height, align_corners);
     width_scale = Scaling(original_width, resized_width, align_corners);
   }
@@ -82,8 +74,7 @@ struct WeightsAndIndices {
   int64_t index_1;
   int64_t index_2;
   int64_t index_3;
-
-  int advance;
+  size_t advance;
 };
 
 struct HalfPixelScalerGrad {
@@ -100,10 +91,10 @@ struct LegacyScalerGrad {
 class CachedInterpolationCalculator {
  public:
   CachedInterpolationCalculator() : indexes_{-1, -1, -1, -1} {}
-  inline int Advance(const int64_t x_0, const int64_t x_1, const int64_t x_2, const int64_t x_3) {
+  inline size_t Advance(const int64_t x_0, const int64_t x_1, const int64_t x_2, const int64_t x_3) {
     const std::array<int64_t, 4> new_x_indices{{x_0, x_1, x_2, x_3}};
-    int64_t cached_values_hand = 0;
-    int64_t new_indices_hand = 0;
+    size_t cached_values_hand = 0;
+    size_t new_indices_hand = 0;
     while (cached_values_hand < cached_values_hand_max) {
       if (indexes_[cached_values_hand] == new_x_indices[new_indices_hand]) {
         if (new_indices_hand < cached_values_hand) {
@@ -118,12 +109,15 @@ class CachedInterpolationCalculator {
     switch (new_indices_hand) {
       case 0:
         indexes_[0] = x_0;
+        break;
       case 1:
         indexes_[1] = x_1;
+        break;
       case caseid2:
-        indexes_[indexid2] = x_2;
+        indexes_[kIndex2] = x_2;
+        break;
       case caseid3:
-        indexes_[indexid3] = x_3;
+        indexes_[kIndex3] = x_3;
         break;
     }
     return new_indices_hand;
@@ -195,19 +189,21 @@ inline void GetWeightsAndIndicesGrad(const float scale, const int64_t out_loc, c
   }
 }
 
-static void ComputeGradientXWeightsAndIndices(const ResizerGradState &RGS, const bool half_pixel_centers,
+static void ComputeGradientXWeightsAndIndices(const ResizerGradState &RGS, const bool half_pixel_centers_,
                                               std::vector<WeightsAndIndices> *x_wais) {
   CachedInterpolationCalculator calc;
-  if (half_pixel_centers) {
+  if (half_pixel_centers_) {
     for (int64_t x = 0; x < RGS.resized_width; ++x) {
-      GetWeightsAndIndicesGrad<HalfPixelScalerGrad, true>(RGS.width_scale, x, RGS.original_width, &(*x_wais)[x]);
-      auto &x_wai = (*x_wais)[x];
+      GetWeightsAndIndicesGrad<HalfPixelScalerGrad, true>(RGS.width_scale, x, RGS.original_width,
+                                                          &(*x_wais)[static_cast<size_t>(x)]);
+      auto &x_wai = (*x_wais)[static_cast<size_t>(x)];
       x_wai.advance = calc.Advance(x_wai.index_0, x_wai.index_1, x_wai.index_2, x_wai.index_3);
     }
   } else {
     for (int64_t x = 0; x < RGS.resized_width; ++x) {
-      GetWeightsAndIndicesGrad<LegacyScalerGrad, false>(RGS.width_scale, x, RGS.original_width, &(*x_wais)[x]);
-      auto &x_wai = (*x_wais)[x];
+      GetWeightsAndIndicesGrad<LegacyScalerGrad, false>(RGS.width_scale, x, RGS.original_width,
+                                                        &(*x_wais)[static_cast<size_t>(x)]);
+      auto &x_wai = (*x_wais)[static_cast<size_t>(x)];
       x_wai.advance = calc.Advance(x_wai.index_0, x_wai.index_1, x_wai.index_2, x_wai.index_3);
     }
   }
@@ -217,76 +213,84 @@ const int64_t Calindex(const ResizerGradState &RGS, const int64_t &x1, const int
   if (!flag_) {
     return static_cast<int64_t>(static_cast<int64_t>(x1 * RGS.original_height * RGS.original_width * RGS.channels) +
                                 static_cast<int64_t>(x2 * RGS.original_width * RGS.channels) +
-                                static_cast<int64_t>(x3 * RGS.channels) + static_cast<size_t>(x4));
+                                static_cast<int64_t>(x3 * RGS.channels) + static_cast<int64_t>(x4));
   } else {
     return static_cast<int64_t>(static_cast<int64_t>(x1 * RGS.resized_height * RGS.resized_width * RGS.channels) +
                                 static_cast<int64_t>(x2 * RGS.resized_width * RGS.channels) +
-                                static_cast<int64_t>(x3 * RGS.channels) + static_cast<size_t>(x4));
+                                static_cast<int64_t>(x3 * RGS.channels) + static_cast<int64_t>(x4));
   }
 }
+template <typename T>
+void ResizeCommomCalc(const ResizerGradState &RGS, const bool half_pixel_centers,
+                      const std::vector<WeightsAndIndices> &x_wais, const bool flag, const float *input_grad,
+                      T *output_grad, int64_t b, int64_t y) {
+  WeightsAndIndices y_wai;
+  if (half_pixel_centers) {
+    GetWeightsAndIndicesGrad<HalfPixelScalerGrad, true>(RGS.height_scale, y, RGS.original_height, &y_wai);
+  } else {
+    GetWeightsAndIndicesGrad<LegacyScalerGrad, false>(RGS.height_scale, y, RGS.original_height, &y_wai);
+  }
+  for (int64_t x = 0; x < RGS.resized_width; ++x) {
+    const WeightsAndIndices &x_wai = x_wais[static_cast<size_t>(x)];
+    for (int64_t c = 0; c < RGS.channels; ++c) {
+      T curr_input_grad = input_grad[Calindex(RGS, b, y, x, c, flag)];
+      // row 0 of 0, 1, 2, 3
+      output_grad[Calindex(RGS, b, y_wai.index_0, x_wai.index_0, c, !flag)] +=
+        T(curr_input_grad * y_wai.weight_0 * x_wai.weight_0);
+      output_grad[Calindex(RGS, b, y_wai.index_0, x_wai.index_1, c, !flag)] +=
+        T(curr_input_grad * y_wai.weight_0 * x_wai.weight_1);
+      output_grad[Calindex(RGS, b, y_wai.index_0, x_wai.index_2, c, !flag)] +=
+        T(curr_input_grad * y_wai.weight_0 * x_wai.weight_2);
+      output_grad[Calindex(RGS, b, y_wai.index_0, x_wai.index_3, c, !flag)] +=
+        T(curr_input_grad * y_wai.weight_0 * x_wai.weight_3);
+
+      // row 1 of 0, 1, 2, 3
+      output_grad[Calindex(RGS, b, y_wai.index_1, x_wai.index_0, c, !flag)] +=
+        T(curr_input_grad * y_wai.weight_1 * x_wai.weight_0);
+      output_grad[Calindex(RGS, b, y_wai.index_1, x_wai.index_1, c, !flag)] +=
+        T(curr_input_grad * y_wai.weight_1 * x_wai.weight_1);
+      output_grad[Calindex(RGS, b, y_wai.index_1, x_wai.index_2, c, !flag)] +=
+        T(curr_input_grad * y_wai.weight_1 * x_wai.weight_2);
+      output_grad[Calindex(RGS, b, y_wai.index_1, x_wai.index_3, c, !flag)] +=
+        T(curr_input_grad * y_wai.weight_1 * x_wai.weight_3);
+      // row 2 of 0, 1, 2, 3
+      output_grad[Calindex(RGS, b, y_wai.index_2, x_wai.index_0, c, !flag)] +=
+        T(curr_input_grad * y_wai.weight_2 * x_wai.weight_0);
+      output_grad[Calindex(RGS, b, y_wai.index_2, x_wai.index_1, c, !flag)] +=
+        T(curr_input_grad * y_wai.weight_2 * x_wai.weight_1);
+      output_grad[Calindex(RGS, b, y_wai.index_2, x_wai.index_2, c, !flag)] +=
+        T(curr_input_grad * y_wai.weight_2 * x_wai.weight_2);
+      output_grad[Calindex(RGS, b, y_wai.index_2, x_wai.index_3, c, !flag)] +=
+        T(curr_input_grad * y_wai.weight_2 * x_wai.weight_3);
+      // row 3 of 0, 1, 2, 3
+      output_grad[Calindex(RGS, b, y_wai.index_3, x_wai.index_0, c, !flag)] +=
+        T(curr_input_grad * y_wai.weight_3 * x_wai.weight_0);
+      output_grad[Calindex(RGS, b, y_wai.index_3, x_wai.index_1, c, !flag)] +=
+        T(curr_input_grad * y_wai.weight_3 * x_wai.weight_1);
+      output_grad[Calindex(RGS, b, y_wai.index_3, x_wai.index_2, c, !flag)] +=
+        T(curr_input_grad * y_wai.weight_3 * x_wai.weight_2);
+      output_grad[Calindex(RGS, b, y_wai.index_3, x_wai.index_3, c, !flag)] +=
+        T(curr_input_grad * y_wai.weight_3 * x_wai.weight_3);
+    }
+  }
+}
+
 template <typename T>
 void CalNonUtil(const ResizerGradState &RGS, const bool half_pixel_centers,
                 const std::vector<WeightsAndIndices> &x_wais, const bool flag, const float *input_grad,
                 T *output_grad) {
   for (int64_t b = 0; b < RGS.batch_size; ++b) {
     for (int64_t y = 0; y < RGS.resized_height; ++y) {
-      WeightsAndIndices y_wai;
-      if (half_pixel_centers) {
-        GetWeightsAndIndicesGrad<HalfPixelScalerGrad, true>(RGS.height_scale, y, RGS.original_height, &y_wai);
-      } else {
-        GetWeightsAndIndicesGrad<LegacyScalerGrad, false>(RGS.height_scale, y, RGS.original_height, &y_wai);
-      }
-      for (int64_t x = 0; x < RGS.resized_width; ++x) {
-        const WeightsAndIndices &x_wai = x_wais[x];
-        for (int64_t c = 0; c < RGS.channels; ++c) {
-          T curr_input_grad = input_grad[Calindex(RGS, b, y, x, c, flag)];
-          // row 0 of 0, 1, 2, 3
-          output_grad[Calindex(RGS, b, y_wai.index_0, x_wai.index_0, c, !flag)] +=
-            T(curr_input_grad * y_wai.weight_0 * x_wai.weight_0);
-          output_grad[Calindex(RGS, b, y_wai.index_0, x_wai.index_1, c, !flag)] +=
-            T(curr_input_grad * y_wai.weight_0 * x_wai.weight_1);
-          output_grad[Calindex(RGS, b, y_wai.index_0, x_wai.index_2, c, !flag)] +=
-            T(curr_input_grad * y_wai.weight_0 * x_wai.weight_2);
-          output_grad[Calindex(RGS, b, y_wai.index_0, x_wai.index_3, c, !flag)] +=
-            T(curr_input_grad * y_wai.weight_0 * x_wai.weight_3);
-
-          // row 1 of 0, 1, 2, 3
-          output_grad[Calindex(RGS, b, y_wai.index_1, x_wai.index_0, c, !flag)] +=
-            T(curr_input_grad * y_wai.weight_1 * x_wai.weight_0);
-          output_grad[Calindex(RGS, b, y_wai.index_1, x_wai.index_1, c, !flag)] +=
-            T(curr_input_grad * y_wai.weight_1 * x_wai.weight_1);
-          output_grad[Calindex(RGS, b, y_wai.index_1, x_wai.index_2, c, !flag)] +=
-            T(curr_input_grad * y_wai.weight_1 * x_wai.weight_2);
-          output_grad[Calindex(RGS, b, y_wai.index_1, x_wai.index_3, c, !flag)] +=
-            T(curr_input_grad * y_wai.weight_1 * x_wai.weight_3);
-          // row 2 of 0, 1, 2, 3
-          output_grad[Calindex(RGS, b, y_wai.index_2, x_wai.index_0, c, !flag)] +=
-            T(curr_input_grad * y_wai.weight_2 * x_wai.weight_0);
-          output_grad[Calindex(RGS, b, y_wai.index_2, x_wai.index_1, c, !flag)] +=
-            T(curr_input_grad * y_wai.weight_2 * x_wai.weight_1);
-          output_grad[Calindex(RGS, b, y_wai.index_2, x_wai.index_2, c, !flag)] +=
-            T(curr_input_grad * y_wai.weight_2 * x_wai.weight_2);
-          output_grad[Calindex(RGS, b, y_wai.index_2, x_wai.index_3, c, !flag)] +=
-            T(curr_input_grad * y_wai.weight_2 * x_wai.weight_3);
-          // row 3 of 0, 1, 2, 3
-          output_grad[Calindex(RGS, b, y_wai.index_3, x_wai.index_0, c, !flag)] +=
-            T(curr_input_grad * y_wai.weight_3 * x_wai.weight_0);
-          output_grad[Calindex(RGS, b, y_wai.index_3, x_wai.index_1, c, !flag)] +=
-            T(curr_input_grad * y_wai.weight_3 * x_wai.weight_1);
-          output_grad[Calindex(RGS, b, y_wai.index_3, x_wai.index_2, c, !flag)] +=
-            T(curr_input_grad * y_wai.weight_3 * x_wai.weight_2);
-          output_grad[Calindex(RGS, b, y_wai.index_3, x_wai.index_3, c, !flag)] +=
-            T(curr_input_grad * y_wai.weight_3 * x_wai.weight_3);
-        }
-      }
+      ResizeCommomCalc(RGS, half_pixel_centers, x_wais, flag, input_grad, output_grad, b, y);
     }
   }
 }
+
 template <typename T>
-inline void ResizeBicubicGrad(const float *input_grad, const ResizerGradState &RGS, const bool half_pixel_centers,
+inline void ResizeBicubicGrad(const float *input_grad, const ResizerGradState &RGS, const bool half_pixel_centers_,
                               T *output_grad) {
   std::vector<WeightsAndIndices> x_wais(RGS.resized_width);
-  ComputeGradientXWeightsAndIndices(RGS, half_pixel_centers, &x_wais);
+  ComputeGradientXWeightsAndIndices(RGS, half_pixel_centers_, &x_wais);
   const bool flag = true;
   bool utils_flag = false;
   if (RGS.original_width * RGS.original_height * RGS.channels * RGS.batch_size >= kParallelDataNum) {
@@ -296,130 +300,64 @@ inline void ResizeBicubicGrad(const float *input_grad, const ResizerGradState &R
     for (int64_t b = 0; b < RGS.batch_size; ++b) {
       auto task = [&](int64_t start, int64_t end) {
         for (int64_t y = start; y < end; ++y) {
-          WeightsAndIndices y_wai;
-          if (half_pixel_centers) {
-            GetWeightsAndIndicesGrad<HalfPixelScalerGrad, true>(RGS.height_scale, y, RGS.original_height, &y_wai);
-          } else {
-            GetWeightsAndIndicesGrad<LegacyScalerGrad, false>(RGS.height_scale, y, RGS.original_height, &y_wai);
-          }
-          for (int64_t x = 0; x < RGS.resized_width; ++x) {
-            const WeightsAndIndices &x_wai = x_wais[x];
-            for (int64_t c = 0; c < RGS.channels; ++c) {
-              T curr_input_grad = input_grad[Calindex(RGS, b, y, x, c, flag)];
-              // row 0 of 0, 1, 2, 3
-              output_grad[Calindex(RGS, b, y_wai.index_0, x_wai.index_0, c, !flag)] +=
-                T(curr_input_grad * y_wai.weight_0 * x_wai.weight_0);
-              output_grad[Calindex(RGS, b, y_wai.index_0, x_wai.index_1, c, !flag)] +=
-                T(curr_input_grad * y_wai.weight_0 * x_wai.weight_1);
-              output_grad[Calindex(RGS, b, y_wai.index_0, x_wai.index_2, c, !flag)] +=
-                T(curr_input_grad * y_wai.weight_0 * x_wai.weight_2);
-              output_grad[Calindex(RGS, b, y_wai.index_0, x_wai.index_3, c, !flag)] +=
-                T(curr_input_grad * y_wai.weight_0 * x_wai.weight_3);
-              // row 1 of 0, 1, 2, 3
-              output_grad[Calindex(RGS, b, y_wai.index_1, x_wai.index_0, c, !flag)] +=
-                T(curr_input_grad * y_wai.weight_1 * x_wai.weight_0);
-              output_grad[Calindex(RGS, b, y_wai.index_1, x_wai.index_1, c, !flag)] +=
-                T(curr_input_grad * y_wai.weight_1 * x_wai.weight_1);
-              output_grad[Calindex(RGS, b, y_wai.index_1, x_wai.index_2, c, !flag)] +=
-                T(curr_input_grad * y_wai.weight_1 * x_wai.weight_2);
-              output_grad[Calindex(RGS, b, y_wai.index_1, x_wai.index_3, c, !flag)] +=
-                T(curr_input_grad * y_wai.weight_1 * x_wai.weight_3);
-              // row 2 of 0, 1, 2, 3
-              output_grad[Calindex(RGS, b, y_wai.index_2, x_wai.index_0, c, !flag)] +=
-                T(curr_input_grad * y_wai.weight_2 * x_wai.weight_0);
-              output_grad[Calindex(RGS, b, y_wai.index_2, x_wai.index_1, c, !flag)] +=
-                T(curr_input_grad * y_wai.weight_2 * x_wai.weight_1);
-              output_grad[Calindex(RGS, b, y_wai.index_2, x_wai.index_2, c, !flag)] +=
-                T(curr_input_grad * y_wai.weight_2 * x_wai.weight_2);
-              output_grad[Calindex(RGS, b, y_wai.index_2, x_wai.index_3, c, !flag)] +=
-                T(curr_input_grad * y_wai.weight_2 * x_wai.weight_3);
-              // row 3 of 0, 1, 2, 3
-              output_grad[Calindex(RGS, b, y_wai.index_3, x_wai.index_0, c, !flag)] +=
-                T(curr_input_grad * y_wai.weight_3 * x_wai.weight_0);
-              output_grad[Calindex(RGS, b, y_wai.index_3, x_wai.index_1, c, !flag)] +=
-                T(curr_input_grad * y_wai.weight_3 * x_wai.weight_1);
-              output_grad[Calindex(RGS, b, y_wai.index_3, x_wai.index_2, c, !flag)] +=
-                T(curr_input_grad * y_wai.weight_3 * x_wai.weight_2);
-              output_grad[Calindex(RGS, b, y_wai.index_3, x_wai.index_3, c, !flag)] +=
-                T(curr_input_grad * y_wai.weight_3 * x_wai.weight_3);
-            }
-          }
+          ResizeCommomCalc(RGS, half_pixel_centers_, x_wais, flag, input_grad, output_grad, b, y);
         }
       };
-      CPUKernelUtils::ParallelFor(task, RGS.resized_height);
+      CPUKernelUtils::ParallelFor(task, static_cast<size_t>(RGS.resized_height));
     }
   } else {
-    CalNonUtil(RGS, half_pixel_centers, x_wais, flag, input_grad, output_grad);
+    CalNonUtil(RGS, half_pixel_centers_, x_wais, flag, input_grad, output_grad);
   }
 }
 
-void ResizeBicubicGradCPUKernelMod::InitKernel(const CNodePtr &kernel_node) {
-  kernel_node_ptr = kernel_node;
-  MS_EXCEPTION_IF_NULL(kernel_node);
-  kernel_name_ = common::AnfAlgo::GetCNodeName(kernel_node);
-  shape0 = AnfAlgo::GetInputDeviceShape(kernel_node, 0);
-  shape1 = AnfAlgo::GetInputDeviceShape(kernel_node, 1);
-  align_corners = common::AnfAlgo::GetNodeAttr<bool>(kernel_node, "align_corners");
-  half_pixel_centers = common::AnfAlgo::GetNodeAttr<bool>(kernel_node, "half_pixel_centers");
-  dtype1_ = AnfAlgo::GetInputDeviceDataType(kernel_node, 1);
-  dtype0_ = AnfAlgo::GetInputDeviceDataType(kernel_node, 0);
-  if (shape0.size() != kResizeBicubicGradInputs0ShapeSize) {
-    MS_EXCEPTION(ValueError) << "For '" << kernel_name_ << "', grads shape size should be "
-                             << kResizeBicubicGradInputs0ShapeSize << ", but got " << shape0.size();
-  }
-  if (shape1.size() != kResizeBicubicGradInputs1ShapeSize) {
-    MS_EXCEPTION(ValueError) << "For '" << kernel_name_ << "', original image shape size should be "
-                             << kResizeBicubicGradInputs1ShapeSize << ", but got " << shape1.size();
-  }
-
-  auto kernel_attr = GetKernelAttrFromNode(kernel_node);
+bool ResizeBicubicGradCPUKernelMod::Init(const BaseOperatorPtr &base_operator,
+                                         const std::vector<KernelTensorPtr> &inputs,
+                                         const std::vector<KernelTensorPtr> &outputs) {
+  MS_EXCEPTION_IF_NULL(base_operator);
+  kernel_name_ = base_operator->name();
+  CHECK_KERNEL_INPUTS_NUM(inputs.size(), kResizeBicubicGradInputsNum, kernel_name_);
+  CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kResizeBicubicGradOutputNum, kernel_name_);
+  auto kernel_attr = GetKernelAttrFromTensors(inputs, outputs);
   auto [is_match, index] = MatchKernelAttr(kernel_attr, GetOpSupport());
   if (!is_match) {
-    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "' does not support this kernel data type: " << kernel_attr;
+    MS_LOG(ERROR) << "For '" << kernel_name_ << "', it does not support this kernel data type: " << kernel_attr;
+    return false;
+  }
+  kernel_func_ = func_list_[index].second;
+
+  auto kernel_ptr = std::dynamic_pointer_cast<ops::ResizeBicubicGrad>(base_operator);
+  MS_EXCEPTION_IF_NULL(kernel_ptr);
+  align_corners = kernel_ptr->get_align_corners();
+  half_pixel_centers = kernel_ptr->get_half_pixel_centers();
+  return true;
+}
+
+int ResizeBicubicGradCPUKernelMod::Resize(const BaseOperatorPtr &base_operator,
+                                          const std::vector<KernelTensorPtr> &inputs,
+                                          const std::vector<KernelTensorPtr> &outputs,
+                                          const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost) {
+  if (auto ret = KernelMod::Resize(base_operator, inputs, outputs, inputsOnHost); ret != KRET_OK) {
+    return ret;
   }
 
-  kernel_func_ = func_list_[index].second;
+  shape0 = inputs[kIndex0]->GetDeviceShapeAdaptively();
+  shape1 = inputs[kIndex1]->GetDeviceShapeAdaptively();
+  return KRET_OK;
 }
 
 template <typename T>
 bool ResizeBicubicGradCPUKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs,
-                                                 const std::vector<AddressPtr> &outputs) const {
-  auto input0_addr = reinterpret_cast<float *>(inputs[0]->addr);
-  auto output_addr = reinterpret_cast<T *>(outputs[0]->addr);
-  ResizerGradState sta;
-  sta.CalculateSize(kernel_node_ptr);
-  ResizeBicubicGrad(input0_addr, sta, half_pixel_centers, output_addr);
-  std::vector<int64_t> out_shape = {sta.batch_size, sta.original_height, sta.original_width, sta.channels};
-  std::vector<TypeId> out_dtypes(1);
-  out_dtypes[0] = dtype1_;
-  common::AnfAlgo::SetOutputInferTypeAndShape(out_dtypes, {out_shape}, kernel_node_ptr.get());
-
-  return true;
-}
-
-bool ResizeBicubicGradCPUKernelMod::Launch(const std::vector<kernel::AddressPtr> &inputs,
-                                           const std::vector<kernel::AddressPtr> &,
-                                           const std::vector<kernel::AddressPtr> &outputs) {
-  auto output_addr = outputs[0]->addr;
+                                                 const std::vector<AddressPtr> &outputs) {
+  auto input0_addr = static_cast<float *>(inputs[0]->addr);
+  auto output_addr = static_cast<T *>(outputs[0]->addr);
   size_t output_size = outputs[0]->size;
   if (memset_s(output_addr, output_size, 0, output_size) != EOK) {
     MS_EXCEPTION(ValueError) << "Memset Failed!";
   }
-  CHECK_KERNEL_INPUTS_NUM(inputs.size(), kResizeBicubicGradInputsNum, kernel_name_);
-  CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kResizeBicubicGradOutputNum, kernel_name_);
-  if (dtype0_ == kNumberTypeFloat32) {
-    if (dtype1_ == kNumberTypeFloat64) {
-      return LaunchKernel<double>(inputs, outputs);
-    } else if (dtype1_ == kNumberTypeFloat32) {
-      return LaunchKernel<float>(inputs, outputs);
-    } else {
-      MS_EXCEPTION(TypeError) << "For '" << kernel_name_ << "', unsupported Original image data type: " << dtype1_;
-      return false;
-    }
-  } else {
-    MS_EXCEPTION(TypeError) << "For '" << kernel_name_ << "', unsupported Grads data type: " << dtype0_;
-    return false;
-  }
+  ResizerGradState sta;
+  sta.CalculateSize(shape0, shape1);
+  ResizeBicubicGrad(input0_addr, sta, half_pixel_centers, output_addr);
+  return true;
 }
 
 std::vector<std::pair<KernelAttr, ResizeBicubicGradCPUKernelMod::ResizeBicubicGradFunc>>
@@ -431,8 +369,8 @@ std::vector<std::pair<KernelAttr, ResizeBicubicGradCPUKernelMod::ResizeBicubicGr
 
 std::vector<KernelAttr> ResizeBicubicGradCPUKernelMod::GetOpSupport() {
   std::vector<KernelAttr> support_list;
-  std::transform(func_list_.begin(), func_list_.end(), std::back_inserter(support_list),
-                 [](const std::pair<KernelAttr, ResizeBicubicGradFunc> &pair) { return pair.first; });
+  (void)std::transform(func_list_.begin(), func_list_.end(), std::back_inserter(support_list),
+                       [](const std::pair<KernelAttr, ResizeBicubicGradFunc> &pair) { return pair.first; });
 
   return support_list;
 }

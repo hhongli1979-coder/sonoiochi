@@ -64,10 +64,13 @@ TEST_F(TestHWConstInputToTensorInput, test_onehot_fg) {
   EXPECT_TRUE(IsValueNode<tensor::Tensor>(cnode->input(2)));
 }
 
-TEST_F(TestHWConstInputToTensorInput, test_onehot_kg) {
-  FuncGraphPtr g = getPyFun_.CallAndParseRet("test_convert_onehot_input_to_tensor2", "before");
+/// Feature: Const input to tensor input.
+/// Description: Test if can change const input to tensor input successfully.
+/// Expectation: Success.
+TEST_F(TestHWConstInputToTensorInput, onehot_kg_case) {
+  FuncGraphPtr g = getPyFun_.CallAndParseRet("convert_onehot_input_to_tensor2", "before");
   ASSERT_TRUE(g != nullptr);
-  FuncGraphPtr g_after = getPyFun_.CallAndParseRet("test_convert_onehot_input_to_tensor2", "after_kernel_graph");
+  FuncGraphPtr g_after = getPyFun_.CallAndParseRet("convert_onehot_input_to_tensor2", "after_kernel_graph");
   ASSERT_TRUE(g_after != nullptr);
   EXPECT_FALSE(CheckEqualGraph(g, g_after));
   std::vector<int64_t> shp_x{16};

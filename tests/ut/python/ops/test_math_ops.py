@@ -28,8 +28,14 @@ from mindspore.ops import operations as P
 from mindspore.ops import functional as F
 from mindspore.ops.operations._grad_ops import IgammaGradA
 from mindspore.ops import prim_attr_register, PrimitiveWithInfer
-from mindspore.ops.operations.math_ops import Zeta, Igamma, Igammac
+from mindspore.ops.operations.math_ops import Zeta, Igamma, Igammac, BatchMatMul
+from mindspore.ops.operations.math_ops import MatrixTriangularSolve
 from mindspore.ops.operations.sparse_ops import DenseToDenseSetOperation
+from mindspore.ops.operations.sparse_ops import DenseToSparseSetOperation
+from mindspore.ops.function.math_func import inplace_index_add
+
+from mindspore.common.parameter import Parameter
+from mindspore.common.initializer import initializer
 from ..ut_filter import non_graph_engine
 from ....mindspore_test_framework.mindspore_test import mindspore_test
 from ....mindspore_test_framework.pipeline.forward.compile_forward \
@@ -368,7 +374,8 @@ class AssignAdd(nn.Cell):
 
     def construct(self, input_):
         self.inputdata = input_
-        return self.op(self.inputdata, input_)
+        self.op(self.inputdata, input_)
+        return self.inputdata
 
 
 class FloorNet(nn.Cell):
@@ -405,6 +412,33 @@ class LdexpFunc(nn.Cell):
 
     def construct(self, x, other):
         return self.ldexp(x, other)
+
+
+class AtLeast2DFunc(nn.Cell):
+    def __init__(self):
+        super(AtLeast2DFunc, self).__init__()
+        self.atleast_2d = ops.atleast_2d
+
+    def construct(self, x1, x2, x3):
+        return self.atleast_2d([x1, x2, x3])
+
+
+class VstackFunc(nn.Cell):
+    def __init__(self):
+        super(VstackFunc, self).__init__()
+        self.vstack = ops.vstack
+
+    def construct(self, x1, x2):
+        return self.vstack([x1, x2])
+
+
+class CopysignFunc(nn.Cell):
+    def __init__(self):
+        super(CopysignFunc, self).__init__()
+        self.copysign = ops.copysign
+
+    def construct(self, x, other):
+        return self.copysign(x, other)
 
 
 class HypotFunc(nn.Cell):
@@ -502,6 +536,16 @@ class Deg2radNet(nn.Cell):
 
     def construct(self, x):
         return self.deg2rad(x)
+
+
+class InplaceIndexAddFunc(nn.Cell):
+    def __init__(self):
+        super(InplaceIndexAddFunc, self).__init__()
+        self.inplace_index_add = inplace_index_add
+        self.var = Parameter(Tensor(np.array([[1, 2, 3], [4, 5, 6], [7, 8, 9]]).astype(np.float32)))
+
+    def construct(self, indices, updates, axis=1):
+        return self.inplace_index_add(self.var, indices, updates, axis)
 
 
 class IsRealFunc(nn.Cell):
@@ -608,6 +652,16 @@ class RemainderNet(nn.Cell):
         return self.remainder(x, y)
 
 
+class TrapzFunc(nn.Cell):
+    def __init__(self):
+        super(TrapzFunc, self).__init__()
+        self.trapz = ops.trapz
+
+    def construct(self, y, x=None, dx=1.0, dim=-1):
+        out = self.trapz(y, x, dx, dim)
+        return out
+
+
 test_case_math_ops = [
     ('MatMulGrad', {
         'block': GradWrap(NetWithLoss(MatMulNet())),
@@ -653,6 +707,11 @@ test_case_math_ops = [
         'desc_inputs': [Tensor(np.array([[1., 0., -2.]], np.float32))],
         'desc_bprop': [Tensor(np.array([[1., 0., -2.]], np.float32))],
         'skip': ['backward']}),
+    ('InplaceIndexAdd', {
+        'block': InplaceIndexAddFunc(),
+        'desc_inputs': [Tensor(np.array([0, 1, 2], np.int32)),
+                        Tensor(np.array([[0.5, 1.0, 1.5], [1.0, 1.5, 2.0], [2.0, 2.5, 3.0]], np.float32))],
+        'desc_bprop': [Tensor(np.array([[1, 1, 1], [1, 1, 1], [1, 1, 1]], np.float32))]}),
     ('Log1p', {
         'block': Log1pNet(),
         'desc_inputs': [Tensor(np.array([[1.0, 2.0, 4.0]], np.float32))],
@@ -668,6 +727,22 @@ test_case_math_ops = [
         'desc_inputs': [Tensor(np.array([1.]), dtype=ms.float32),
                         Tensor(np.array([1, 2, 3, 4]), dtype=ms.int32)],
         'skip': ['backward']
+    }),
+    ('AtLeast2D', {
+        'block': AtLeast2DFunc(),
+        'desc_inputs': [Tensor(np.array([[1, 1, 1], [1, 1, 1]]), ms.float64),
+                        Tensor(np.array(1), ms.float64),
+                        Tensor(np.array([1, 1, 1, 1, 1]), ms.float64)]
+    }),
+    ('Vstack', {
+        'block': VstackFunc(),
+        'desc_inputs': [Tensor(np.array([1, 2, 3]), ms.int32),
+                        Tensor(np.array([4, 5, 6]), ms.int32)]
+    }),
+    ('Copysign', {
+        'block': CopysignFunc(),
+        'desc_inputs': [Tensor(np.array([[0.3, -0.7], [0.5, 0.5]])),
+                        Tensor(np.array([[-0.4, 0.6], [0.4, -0.6]]))]
     }),
     ('LogAddExp2', {
         'block': LogAddExp2Func(),
@@ -716,10 +791,23 @@ test_case_math_ops = [
         'block': Exp2Func(),
         'desc_inputs': [Tensor(np.array([1.0, 2.0, 3.0], np.float16))],
     }),
+    ('Trapz', {
+        'block': TrapzFunc(),
+        'desc_inputs': [Tensor(np.array([[0, 1, 2], [3, 4, 5], [6, 7, 8]], np.float32))],
+        'desc_bprop': [Tensor(np.array([2, 8, 14], np.float32))],
+    }),
     ('DenseToDenseSetOperation', {
         'block': DenseToDenseSetOperation(set_operation="a-b", validate_indices=True),
         'desc_inputs': [Tensor(np.array([[1, 2, 4], [3, 4, 5]], np.int32)),
                         Tensor(np.array([[3, 2, 5], [1, 4, 7]], np.int32))],
+        'skip': ['backward']
+    }),
+    ('DenseToSparseSetOperation', {
+        'block': DenseToSparseSetOperation(set_operation="a-b", validate_indices=True),
+        'desc_inputs': [Tensor(np.array([[1, 2, 4], [3, 4, 5]], np.int32)),
+                        Tensor(np.array([[0, 1], [1, 0]], np.int64)),
+                        Tensor(np.array([1, 6], np.int32)),
+                        Tensor(np.array([2, 3], np.int64))],
         'skip': ['backward']
     }),
     ('Deg2rad', {
@@ -823,6 +911,11 @@ raise_set = [
         'block': P.Trunc(),
         'desc_inputs': [Tensor(np.array([[1.1, 2.2, -4.1]], np.float32))],
         'skip': ['backward']}),
+    ('MatrixTriangularSolve', {
+        'block': MatrixTriangularSolve(adjoint=False, lower=True),
+        'desc_inputs': [Tensor(np.array([4, 4, 4]).astype(np.float32)),
+                        Tensor(np.array([4, 4, 4]).astype(np.float32))],
+        'desc_bprop': [Tensor(np.array([4, 4, 4]).astype(np.float32))]}),
     ('Gcd', {
         'block': GcdFunc(),
         'desc_inputs': [Tensor(np.array([2, 5, 8]).astype(np.int32)),
@@ -935,6 +1028,11 @@ raise_set = [
         'desc_inputs': [Tensor(np.array([-4.0, 5.0, 6.0]), ms.float32),
                         Tensor(np.array([3.0, 2.0]), ms.float32)],
         'skip': ['backward']}),
+    ('BatchMatMul', {
+        'block': BatchMatMul(),
+        'desc_inputs': [Tensor(np.ones([2, 4, 2, 2]).astype(np.float32)),
+                        Tensor(np.ones([2, 4, 2, 2]).astype(np.float32))],
+        'desc_bprop': [Tensor(np.ones([2, 4, 2, 2]).astype(np.float32))]}),
 ]
 
 

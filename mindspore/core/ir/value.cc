@@ -122,6 +122,7 @@ bool UInt64Imm::operator==(const Value &other) const {
   }
 }
 bool UInt64Imm::operator==(const UInt64Imm &other) const { return v_ == other.v_; }
+
 bool FP32Imm::operator==(const Value &other) const {
   if (other.isa<FP32Imm>()) {
     auto other_ = static_cast<const FP32Imm &>(other);
@@ -194,19 +195,23 @@ bool StringImm::operator==(const Value &other) const {
   if (other.isa<StringImm>()) {
     auto other_ = static_cast<const StringImm &>(other);
     return *this == other_;
-  } else {
-    return false;
   }
+  return false;
 }
+
 bool StringImm::operator==(const StringImm &other) const { return str_ == other.str_; }
 
-bool AnyValue::operator==(const Value &other) const {
-  if (other.isa<AnyValue>()) {
-    return true;
-  } else {
-    return false;
+bool AnyValue::operator==(const Value &other) const { return other.isa<AnyValue>(); }
+
+bool ErrorValue::operator==(const Value &other) const {
+  if (other.isa<ErrorValue>()) {
+    auto other_ = static_cast<const ErrorValue &>(other);
+    return err_type_ == other_.err_type_;
   }
+  return false;
 }
+
+bool ErrorValue::operator==(const ErrorValue &other) const { return err_type_ == other.err_type_; }
 
 std::size_t ValueSlice::hash() const {
   MS_EXCEPTION_IF_NULL(start_);
@@ -270,11 +275,11 @@ std::string KeywordArg::ToString() const {
   return buffer.str();
 }
 
-const ValuePtr ValueDictionary::operator[](const std::string &key) const {
-  auto it = std::find_if(key_values_.begin(), key_values_.end(),
-                         [key](const std::pair<std::string, ValuePtr> &item) { return item.first == key; });
+const ValuePtr ValueDictionary::operator[](const ValuePtr &key) const {
+  auto it = std::find_if(key_values_.cbegin(), key_values_.cend(),
+                         [key](const std::pair<ValuePtr, ValuePtr> &item) { return item.first == key; });
   if (it == key_values_.end()) {
-    MS_LOG(EXCEPTION) << "The key " << key << " is not in the map";
+    MS_LOG(EXCEPTION) << "The key " << key->ToString() << " is not in the map";
   }
   return it->second;
 }
@@ -293,12 +298,9 @@ bool ValueDictionary::operator==(const ValueDictionary &other) const {
     return false;
   }
   for (size_t index = 0; index < key_values_.size(); index++) {
-    if (key_values_[index].first != other.key_values_[index].first) {
+    if (!(*key_values_[index].first == *other.key_values_[index].first) ||
+        !(*key_values_[index].second == *other.key_values_[index].second))
       return false;
-    }
-    if (!(*key_values_[index].second == *other.key_values_[index].second)) {
-      return false;
-    }
   }
   return true;
 }

@@ -13,23 +13,23 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include <fstream>
-#include <stack>
-#include <iomanip>
 #include "minddata/dataset/engine/serdes.h"
 
-#include "minddata/dataset/core/pybind_support.h"
-#include "utils/file_utils.h"
+#include <fstream>
+#include <iomanip>
+#include <stack>
+
 #include "include/common/utils/utils.h"
+#include "minddata/dataset/core/pybind_support.h"
 #ifndef BUILD_LITE
 #include "mindspore/core/utils/file_utils.h"
 #else
 #include "mindspore/lite/src/common/file_utils.h"
 #endif
+#include "minddata/dataset/kernels/image/dvpp/acl_adapter.h"
 
 namespace mindspore {
 namespace dataset {
-
 std::map<std::string, Status (*)(nlohmann::json json_obj, std::shared_ptr<TensorOperation> *operation)>
   Serdes::func_ptr_ = Serdes::InitializeFuncPtr();
 
@@ -222,7 +222,7 @@ Status Serdes::CreateDatasetOperationNode(const std::shared_ptr<DatasetNode> &ds
   } else if (op_type == kSkipNode) {
     RETURN_IF_NOT_OK(SkipNode::from_json(json_obj, ds, result));
   } else if (op_type == kTransferNode) {
-    RETURN_IF_NOT_OK(TransferNode::from_json(json_obj, ds, result));
+    RETURN_IF_NOT_OK(DataQueueNode::from_json(json_obj, ds, result));
   } else if (op_type == kTakeNode) {
     RETURN_IF_NOT_OK(TakeNode::from_json(json_obj, ds, result));
   } else {
@@ -300,12 +300,14 @@ Serdes::InitializeFuncPtr() {
   ops_ptr[vision::kCutMixBatchOperation] = &(vision::CutMixBatchOperation::from_json);
   ops_ptr[vision::kCutOutOperation] = &(vision::CutOutOperation::from_json);
   ops_ptr[vision::kDecodeOperation] = &(vision::DecodeOperation::from_json);
-#ifdef ENABLE_ACL
-  ops_ptr[vision::kDvppCropJpegOperation] = &(vision::DvppCropJpegOperation::from_json);
-  ops_ptr[vision::kDvppDecodeResizeOperation] = &(vision::DvppDecodeResizeOperation::from_json);
-  ops_ptr[vision::kDvppDecodeResizeCropOperation] = &(vision::DvppDecodeResizeCropOperation::from_json);
-  ops_ptr[vision::kDvppNormalizeOperation] = &(vision::DvppNormalizeOperation::from_json);
-  ops_ptr[vision::kDvppResizeJpegOperation] = &(vision::DvppResizeJpegOperation::from_json);
+#if defined(WITH_BACKEND) || defined(ENABLE_ACL)
+  if (AclAdapter::GetInstance().HasAclPlugin()) {
+    ops_ptr[vision::kDvppCropJpegOperation] = &(vision::DvppCropJpegOperation::from_json);
+    ops_ptr[vision::kDvppDecodeResizeOperation] = &(vision::DvppDecodeResizeOperation::from_json);
+    ops_ptr[vision::kDvppDecodeResizeCropOperation] = &(vision::DvppDecodeResizeCropOperation::from_json);
+    ops_ptr[vision::kDvppNormalizeOperation] = &(vision::DvppNormalizeOperation::from_json);
+    ops_ptr[vision::kDvppResizeJpegOperation] = &(vision::DvppResizeJpegOperation::from_json);
+  }
 #endif
   ops_ptr[vision::kEqualizeOperation] = &(vision::EqualizeOperation::from_json);
   ops_ptr[vision::kGaussianBlurOperation] = &(vision::GaussianBlurOperation::from_json);
@@ -471,8 +473,10 @@ extern "C" {
 // which is incompatible with C
 void ParseMindIRPreprocess_C(const std::vector<std::string> &dataset_json,
                              std::vector<std::shared_ptr<mindspore::dataset::Execute>> *data_graph, Status *s) {
-  Status ret = Serdes::ParseMindIRPreprocess(dataset_json, data_graph);
-  *s = Status(ret);
+  if (s != nullptr) {
+    Status ret = Serdes::ParseMindIRPreprocess(dataset_json, data_graph);
+    *s = Status(ret);
+  }
 }
 }
 

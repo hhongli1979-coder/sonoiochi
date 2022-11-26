@@ -55,6 +55,10 @@ constexpr dsize_t kGIndex = 1;               // index of green channel in RGB fo
 constexpr dsize_t kBIndex = 2;               // index of blue channel in RGB format
 constexpr dsize_t kHeightIndex = 0;          // index of height of HWC images
 constexpr dsize_t kWidthIndex = 1;           // index of width of HWC images
+constexpr dsize_t kMinJpegQuality = 1;       // the minimum quality for JPEG
+constexpr dsize_t kMaxJpegQuality = 100;     // the maximum quality for JPEG
+constexpr dsize_t kMinPngCompression = 0;    // the minimum compression level for PNG
+constexpr dsize_t kMaxPngCompression = 9;    // the maximum compression level for PNG
 
 void JpegErrorExitCustom(j_common_ptr cinfo);
 
@@ -151,7 +155,7 @@ Status Decode(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *out
 
 Status DecodeCv(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output);
 
-bool IsNonEmptyJPEG(const std::shared_ptr<Tensor> &input);
+DATASET_API bool IsNonEmptyJPEG(const std::shared_ptr<Tensor> &input);
 
 bool IsNonEmptyPNG(const std::shared_ptr<Tensor> &input);
 
@@ -266,7 +270,7 @@ Status NormalizePad(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor
 ///               This will output original image multiplied by alpha. 0 gives a black image, 1 gives the
 ///               original image while 2 increases the brightness by a factor of 2.
 /// \param output: Adjusted image of same shape and type.
-Status AdjustBrightness(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output, const float &alpha);
+Status AdjustBrightness(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output, float alpha);
 
 /// \brief Returns image with adjusted contrast.
 /// \param input: Tensor of shape <H,W,3> in RGB order and any OpenCv compatible type, see CVTensor.
@@ -275,14 +279,14 @@ Status AdjustBrightness(const std::shared_ptr<Tensor> &input, std::shared_ptr<Te
 ///               0 gives a solid gray image, 1 gives the original image while 2 increases
 ///               the contrast by a factor of 2.
 /// \param output: Adjusted image of same shape and type.
-Status AdjustContrast(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output, const float &alpha);
+Status AdjustContrast(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output, float alpha);
 
 /// \brief Returns image with contrast maximized.
 /// \param input: Tensor of shape <H,W,3>/<H,W,1>/<H,W> in RGB/Grayscale and any OpenCv compatible type, see CVTensor.
 /// \param cutoff: Cutoff percentage of how many pixels are to be removed (high pixels change to 255 and low change
 ///     to 0) from the high and low ends of the histogram.
 /// \param ignore: Pixel values to be ignored in the algorithm.
-Status AutoContrast(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output, const float &cutoff,
+Status AutoContrast(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output, float cutoff,
                     const std::vector<uint32_t> &ignore);
 
 /// \brief Returns image with gamma correction.
@@ -292,8 +296,7 @@ Status AutoContrast(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor
 ///     darker, while gamma smaller than 1 make dark regions lighter.
 /// \param[in] gain: The constant multiplier.
 /// \param[out] output: Adjusted image of same shape and type.
-Status AdjustGamma(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output, const float &gamma,
-                   const float &gain);
+Status AdjustGamma(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output, float gamma, float gain);
 
 /// \brief Returns image with adjusted saturation.
 /// \param input: Tensor of shape <H,W,3> in RGB order and any OpenCv compatible type, see CVTensor.
@@ -302,7 +305,7 @@ Status AdjustGamma(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor>
 ///               0 will give a black and white image, 1 will give the original image while
 ///               2 will enhance the saturation by a factor of 2.
 /// \param output: Adjusted image of same shape and type.
-Status AdjustSaturation(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output, const float &alpha);
+Status AdjustSaturation(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output, float alpha);
 
 /// \brief Returns image with adjusted hue.
 /// \param input: Tensor of shape <H,W,3> in RGB order and any OpenCv compatible type, see CVTensor.
@@ -310,7 +313,7 @@ Status AdjustSaturation(const std::shared_ptr<Tensor> &input, std::shared_ptr<Te
 ///             completely.
 ///             If user input one value in python, the range is [-value, value].
 /// \param output: Adjusted image of same shape and type.
-Status AdjustHue(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output, const float &hue);
+Status AdjustHue(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output, float hue);
 
 /// \brief Returns image with equalized histogram.
 /// \param[in] input: Tensor of shape <H,W,3>/<H,W,1>/<H,W> in RGB/Grayscale and
@@ -399,16 +402,28 @@ Status RgbToGray(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *
 /// \param img_height: the jpeg image height
 Status GetJpegImageInfo(const std::shared_ptr<Tensor> &input, int *img_width, int *img_height);
 
+/// \brief Get an affine matrix that applies affine transformation
+/// \param[in] input Input Tensor
+/// \param[in] matrix The transformation matrix
+/// \param[in] degrees Range of the rotation degrees
+/// \param[in] translation The horizontal and vertical translations
+/// \param[in] scale The scaling factor
+/// \param[in] shear The shear angle
+Status GetAffineMatrix(const std::shared_ptr<Tensor> &input, std::vector<float_t> *matrix, float_t degrees,
+                       const std::vector<float_t> &translation, float_t scale, const std::vector<float_t> &shear);
+
 /// \brief Geometrically transform the input image
 /// \param[in] input Input Tensor
 /// \param[out] output Transformed Tensor
-/// \param[in] mat The transformation matrix
+/// \param[in] degrees Range of the rotation degrees
+/// \param[in] translation The horizontal and vertical translations
+/// \param[in] scale The scaling factor
+/// \param[in] shear The shear angle
 /// \param[in] interpolation The interpolation mode
-/// \param[in] fill_r Red fill value for pad
-/// \param[in] fill_g Green fill value for pad
-/// \param[in] fill_b Blue fill value for pad
-Status Affine(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output, const std::vector<float_t> &mat,
-              InterpolationMode interpolation, uint8_t fill_r = 0, uint8_t fill_g = 0, uint8_t fill_b = 0);
+/// \param[in] fill_value Fill value for pad
+Status Affine(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output, float_t degrees,
+              const std::vector<float_t> &translation, float_t scale, const std::vector<float_t> &shear,
+              InterpolationMode interpolation, const std::vector<uint8_t> &fill_value);
 
 /// \brief Filter the input image with a Gaussian kernel
 /// \param[in] input Input Tensor
@@ -419,6 +434,18 @@ Status Affine(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *out
 /// \param[in] sigma_y Gaussian kernel standard deviation of height
 Status GaussianBlur(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output, int32_t kernel_size_x,
                     int32_t kernel_size_y, float sigma_x, float sigma_y);
+
+/// \brief Apply perspective transformation on input image.
+/// \param[in] input Input Tensor.
+/// \param[out] output Transformed Tensor.
+/// \param[in] start_points List containing four lists of two integers corresponding to four
+///     corners [top-left, top-right, bottom-right, bottom-left] of the original image.
+/// \param[in] end_points List containing four lists of two integers corresponding to four
+///     corners [top-left, top-right, bottom-right, bottom-left] of the transformed image.
+/// \param[in] interpolation Method of interpolation.
+Status Perspective(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output,
+                   const std::vector<std::vector<int32_t>> &start_points,
+                   const std::vector<std::vector<int32_t>> &end_points, InterpolationMode interpolation);
 
 /// \brief Slice tensor to multiple patches.
 /// \param[in] input Input Tensor
@@ -477,6 +504,59 @@ float Round(float value);
 /// \param[in] fill_value Values used to fill.
 Status ApplyAugment(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output, const std::string &op_name,
                     float magnitude, InterpolationMode interpolation, const std::vector<uint8_t> &fill_value);
+
+/// \brief Encode the image as JPEG data.
+/// \param[in] image The image to be encoded.
+/// \param[out] output The Tensor data.
+/// \param[in] quality The quality for the output tensor, in range of [1, 100]. Default: 75.
+/// \return The status code.
+Status EncodeJpeg(const std::shared_ptr<Tensor> &image, std::shared_ptr<Tensor> *output, int quality = 75);
+
+/// \brief Encode the image as PNG data.
+/// \param[in] image The image to be encoded.
+/// \param[out] output The Tensor data.
+/// \param[in] compression_level The compression_level for encoding, in range of [0, 9]. Default: 6.
+/// \return The status code.
+Status EncodePng(const std::shared_ptr<Tensor> &image, std::shared_ptr<Tensor> *output, int compression_level = 6);
+
+/// \brief Reads a file in binary mode.
+/// \param[in] filename The path to the file to be read.
+/// \param[out] output The binary data.
+/// \return The status code.
+Status ReadFile(const std::string &filename, std::shared_ptr<Tensor> *output);
+
+/// \brief Reads a image file and decode it into one or three channels data.
+/// \param[in] filename The path to the image file to be read.
+/// \param[out] output Output Tensor.
+/// \param[in] mode The read mode used for optionally converting the image, can be one of
+///    [ImageReadMode::kUNCHANGED, ImageReadMode::kGRAYSCALE, ImageReadMode::kCOLOR]. Default:
+///    ImageReadMode::kUNCHANGED.
+///    - ImageReadMode::kUNCHANGED, remain the output in the original format.
+///    - ImageReadMode::kGRAYSCALE, convert the output into one channel grayscale data.
+///    - ImageReadMode::kCOLOR, convert the output into three channels RGB color data.
+/// \return The status code.
+Status ReadImage(const std::string &filename, std::shared_ptr<Tensor> *output,
+                 ImageReadMode mode = ImageReadMode::kUNCHANGED);
+
+/// \brief Write the one dimension uint8 data into a file using binary mode.
+/// \param[in] filename The path to the file to be written.
+/// \param[in] data The tensor data.
+/// \return The status code.
+Status WriteFile(const std::string &filename, const std::shared_ptr<Tensor> &data);
+
+/// \brief Write the image data into a JPEG file.
+/// \param[in] filename The path to the file to be written.
+/// \param[in] image The data tensor.
+/// \param[in] quality The quality for JPEG file, in range of [1, 100]. Default: 75.
+/// \return Status code.
+Status WriteJpeg(const std::string &filename, const std::shared_ptr<Tensor> &image, int quality = 75);
+
+/// \brief Write the image into a PNG file.
+/// \param[in] filename The path to the file to be written.
+/// \param[in] image The data tensor.
+/// \param[in] compression_level The compression level for PNG file, in range of [0, 9]. Default: 6.
+/// \return Status code.
+Status WritePng(const std::string &filename, const std::shared_ptr<Tensor> &image, int compression_level = 6);
 }  // namespace dataset
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_MINDDATA_DATASET_KERNELS_IMAGE_IMAGE_UTILS_H_

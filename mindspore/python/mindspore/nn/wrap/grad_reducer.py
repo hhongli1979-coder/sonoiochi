@@ -19,14 +19,13 @@ from mindspore import context
 from mindspore import log as logger
 from mindspore.nn.cell import Cell
 from mindspore.communication.management import GlobalComm, get_group_size
-from mindspore.common.tensor import RowTensor
+from mindspore.common.sparse_tensor import RowTensorInner
 from mindspore.ops import functional as F, composite as C
 from mindspore.ops.operations.comm_ops import AllReduce, AllGather
 from mindspore.parallel._auto_parallel_context import auto_parallel_context
 import mindspore.common.dtype as mstype
-from mindspore.common.tensor import Tensor
-from mindspore.common.api import ms_function
-from mindspore.common.api import is_pynative_parallel
+from mindspore.common.sparse_tensor import Tensor
+from mindspore.common.api import jit
 
 
 reduce_opt = C.MultitypeFuncGraph("reduce_opt")
@@ -126,8 +125,6 @@ def _tensors_allreduce_post(degree, mean, allreduce_filter, grad):
     Args:
         degree (int): The mean coefficient.
         mean (bool): When mean is true, the mean coefficient (degree) would apply on gradients.
-        allgather (Primitive): The communication operator for sparse gradients.
-        allreduce (Primitive): The communication operator for gradients.
         allreduce_filter (bool): When it is true, allreduce would apply.
         grad (Tensor): The gradient tensor before operation.
 
@@ -137,7 +134,7 @@ def _tensors_allreduce_post(degree, mean, allreduce_filter, grad):
     if allreduce_filter:
         if mean:
             grad = F.tensor_mul(grad, F.cast(degree, F.dtype(grad)))
-        return grad
+            return grad
     return grad
 
 
@@ -191,7 +188,7 @@ def _tensors_allreduce_with_sparse(degree, mean, allgather, allreduce, allreduce
         dout = allgather(grad.values)
         if mean:
             dout = F.tensor_mul(dout, F.cast(degree, F.dtype(dout)))
-        grad = RowTensor(indices, dout, grad.dense_shape)
+        grad = RowTensorInner(indices, dout, grad.dense_shape)
     return grad
 
 
@@ -221,7 +218,7 @@ def _tensors_allreduce_with_sparse_ps(degree, mean, allgather, allreduce, allred
         dout = allgather(grad.values)
         if mean:
             dout = F.tensor_mul(dout, F.cast(degree, F.dtype(dout)))
-        grad = RowTensor(indices, dout, grad.dense_shape)
+        grad = RowTensorInner(indices, dout, grad.dense_shape)
     return grad
 
 
@@ -287,15 +284,14 @@ def _tensors_cast_datatype_with_sparse(datatype, grad):
         RowTensor, the gradient after operation.
     """
     dout = F.cast(grad.values, datatype)
-    return RowTensor(grad.indices, dout, grad.dense_shape)
+    return RowTensorInner(grad.indices, dout, grad.dense_shape)
 
 
 class DistributedGradReducer(Cell):
     """
     A distributed optimizer.
 
-    Constructs a gradient reducer Cell, which applies communication and average operations on
-    single-process gradient values. Used in data parallel.
+    Aggregate the gradients for all cards by using AllReduce in data parallel.
 
     Args:
         parameters (list): the parameters to be updated.
@@ -312,10 +308,19 @@ class DistributedGradReducer(Cell):
         ``Ascend`` ``GPU``
 
     Examples:
-        >>> # This example should be run with multiple processes.
-        >>> # Please refer to the Programming Guide > Distributed Training -> Distributed Parallel Usage Example
-        >>> # on mindspore.cn and focus on the contents of these three parts: Configuring Distributed Environment
-        >>> # Variables, Calling the Collective Communication Library, Running The Script.
+        .. note::
+            Before running the following examples, you need to configure the communication environment variables.
+
+            For the Ascend devices, users need to prepare the rank table, set rank_id and device_id.
+            Please see the `Ascend tutorial
+            <https://www.mindspore.cn/tutorials/experts/en/master/parallel/train_ascend.html#preparations>`_
+            for more details.
+
+            For the GPU devices, users need to prepare the host file and mpi, please see the `GPU tutorial
+            <https://www.mindspore.cn/tutorials/experts/en/master/parallel/train_gpu.html#preparation>`_ .
+
+            This example should be run with multiple devices.
+
         >>> import numpy as np
         >>> import mindspore as ms
         >>> from mindspore.communication import init
@@ -395,7 +400,7 @@ class DistributedGradReducer(Cell):
             self.degree = degree
         self.degree = Tensor(1.0 / self.degree, mstype.float32)
         self.mean = mean
-        self.allreduce_filter = tuple(x.layerwise_parallel is False for x in parameters)
+        self.allreduce_filter = tuple((x.layerwise_parallel is False) and (x.is_in_shard is False) for x in parameters)
         is_parallel_optimizer = context.get_auto_parallel_context("enable_parallel_optimizer")
         split_indices = auto_parallel_context().get_all_reduce_fusion_split_indices()
         if is_parallel_optimizer and split_indices:
@@ -413,10 +418,9 @@ class DistributedGradReducer(Cell):
         self.ps_parameters = tuple(ps_filter(x) for x in parameters)
         self.enable_parameter_server = any(self.ps_parameters)
         self.mode = context.get_context("mode")
-        self.is_pynative_parallel = is_pynative_parallel()
         self.enable_tuple_broaden = True
 
-    @ms_function
+    @jit
     def construct(self, grads):
         """
         Under certain circumstances, the data precision of grads could be mixed with float16 and float32. Thus, the
@@ -431,9 +435,8 @@ class DistributedGradReducer(Cell):
         """
         datatypes = self.map_(F.partial(_get_datatype), grads)
         grads = self.map_(F.partial(_cast_datatype, mstype.float32), grads)
-        if self.is_pynative_parallel:
-            new_grad = self.map_(F.partial(reduce_opt, self.degree, self.mean), self.allreduce_filter, grads)
-        elif self.split_fusion:
+
+        if self.split_fusion:
             if self.enable_parameter_server:
                 new_grad = self.map_(F.partial(reduce_opt, self.degree, self.mean, self.allgather),
                                      self.op_list, self.allreduce_filter, grads, self.ps_parameters)

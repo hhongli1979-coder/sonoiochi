@@ -1,4 +1,4 @@
-# Copyright 2020 Huawei Technologies Co., Ltd
+# Copyright 2020-2022 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -15,12 +15,15 @@
 
 import numpy as np
 import pytest
-
 import mindspore.context as context
 import mindspore.nn as nn
+import mindspore as ms
+import mindspore.ops as op
+from mindspore.nn import Cell
 from mindspore import Tensor
 from mindspore.common import dtype as mstype
 from mindspore.ops import operations as P
+from mindspore.ops import functional as F
 
 
 class BatchMatMulNet(nn.Cell):
@@ -30,6 +33,19 @@ class BatchMatMulNet(nn.Cell):
 
     def construct(self, x, y):
         return self.batch_matmul(x, y)
+
+
+class BatchMatMulDynamicRank(nn.Cell):
+    def __init__(self, transpose_a=False, transpose_b=False):
+        super(BatchMatMulDynamicRank, self).__init__()
+        self.op = P.BatchMatMul(transpose_a, transpose_b)
+        self.reduce_sum = P.ReduceSum(keep_dims=False)
+
+    def construct(self, x, y, dyn_reduce_axis):
+        x = self.reduce_sum(x, dyn_reduce_axis)
+        y = self.reduce_sum(y, dyn_reduce_axis)
+        res = self.op(x, y)
+        return res
 
 
 def judge_result_correct(result, expect):
@@ -42,8 +58,10 @@ def judge_result_correct(result, expect):
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_4d_no_transpose_vec():
-    input_x = Tensor(np.arange(2 * 4 * 1 * 3).reshape((2, 4, 1, 3)), mstype.float32)
-    input_y = Tensor(np.arange(2 * 4 * 3 * 4).reshape((2, 4, 3, 4)), mstype.float32)
+    x = np.arange(2 * 4 * 1 * 3).reshape((2, 4, 1, 3)).astype(np.float32)
+    y = np.arange(2 * 4 * 3 * 4).reshape((2, 4, 3, 4)).astype(np.float32)
+    input_x = Tensor(x, mstype.float32)
+    input_y = Tensor(y, mstype.float32)
 
     context.set_context(mode=context.GRAPH_MODE, device_target='CPU')
     net = BatchMatMulNet()
@@ -56,6 +74,26 @@ def test_4d_no_transpose_vec():
                         [[3080, 3128, 3176, 3224]],
                         [[4340, 4397, 4454, 4511]],
                         [[5816, 5882, 5948, 6014]]]], dtype=np.float32)
+    judge_result_correct(output.asnumpy(), expect)
+
+    # test dynamic_shape
+    dyn_shape_net = BatchMatMulNet()
+    input_x_dyn = Tensor(shape=[2, None, 1, 3], dtype=mstype.float32)
+    input_y_dyn = Tensor(shape=[2, None, 3, 4], dtype=mstype.float32)
+    dyn_shape_net.set_inputs(input_x_dyn, input_y_dyn)
+    output = dyn_shape_net(input_x, input_y)
+    judge_result_correct(output.asnumpy(), expect)
+
+    # test dynamic_rank
+    dyn_rank_net = BatchMatMulDynamicRank()
+    input_x_dyn = Tensor(shape=[2, None, 1, 3, 1], dtype=mstype.float32)
+    input_y_dyn = Tensor(shape=[2, None, 3, 4, 1], dtype=mstype.float32)
+    dyn_reduce_axis = Tensor(shape=[None], dtype=mstype.int64)
+    dyn_rank_net.set_inputs(input_x_dyn, input_y_dyn, dyn_reduce_axis)
+
+    reduce_axis = np.array([-1], dtype=np.int64)
+    output = dyn_rank_net(Tensor(np.expand_dims(x, -1)),
+                          Tensor(np.expand_dims(y, -1)), Tensor(reduce_axis))
     judge_result_correct(output.asnumpy(), expect)
 
 
@@ -157,3 +195,467 @@ def test_4d_transpose_ab():
                         [[5860., 6148., 6436., 6724.],
                          [6043., 6340., 6637., 6934.]]]], np.float16)
     judge_result_correct(output.asnumpy(), expect)
+
+
+def test_bmm_forward_tensor_api(nptype):
+    """
+    Feature: test bmm forward tensor api for given input dtype.
+    Description: test inputs for given input dtype.
+    Expectation: the result match with expected result.
+    """
+    x = Tensor(np.ones(shape=[2, 4, 1, 3]).astype(nptype))
+    y = Tensor(np.ones(shape=[2, 4, 3, 4]).astype(nptype))
+    output = x.bmm(y)
+    expected = 3 * np.ones(shape=[2, 4, 1, 4]).astype(nptype)
+    np.testing.assert_array_almost_equal(output.asnumpy(), expected)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+def test_bmm_forward_float32_tensor_api():
+    """
+    Feature: test bmm forward tensor api.
+    Description: test float32 inputs.
+    Expectation: the result match with expected result.
+    """
+    context.set_context(mode=context.GRAPH_MODE, device_target="CPU")
+    test_bmm_forward_tensor_api(np.float32)
+    context.set_context(mode=context.PYNATIVE_MODE, device_target="CPU")
+    test_bmm_forward_tensor_api(np.float32)
+
+
+def test_bmm_forward_functional_api(nptype):
+    """
+    Feature: test bmm forward functional api for given input dtype.
+    Description: test inputs for given input dtype.
+    Expectation: the result match with expected result.
+    """
+    x = Tensor(np.ones(shape=[2, 4, 1, 3]).astype(nptype))
+    y = Tensor(np.ones(shape=[2, 4, 3, 4]).astype(nptype))
+    output = F.bmm(x, y)
+    expected = 3 * np.ones(shape=[2, 4, 1, 4]).astype(nptype)
+    np.testing.assert_array_almost_equal(output.asnumpy(), expected)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+def test_bmm_forward_float32_functional_api():
+    """
+    Feature: test bmm forward functional api.
+    Description: test float32 inputs.
+    Expectation: the result match with expected result.
+    """
+    context.set_context(mode=context.GRAPH_MODE, device_target="CPU")
+    test_bmm_forward_functional_api(np.float32)
+    context.set_context(mode=context.PYNATIVE_MODE, device_target="CPU")
+    test_bmm_forward_functional_api(np.float32)
+
+
+if __name__ == '__main__':
+    test_bmm_forward_float32_tensor_api()
+    test_bmm_forward_float32_functional_api()
+
+
+class BatchMatMul(Cell):
+    def __init__(self):
+        super().__init__()
+        self.batchmatmul = op.matmul
+
+    def construct(self, x1, x2):
+        return self.batchmatmul(x1, x2)
+
+
+class BatchMatMulTestNet(Cell):
+    def __init__(self, inputs=None):
+        super().__init__()
+        self.input_x1 = inputs[0]
+        self.input_x2 = inputs[1]
+
+    def forward_mindspore_impl(self):
+        input_x1 = Tensor(self.input_x1)
+        input_x2 = Tensor(self.input_x2)
+        net = BatchMatMul()
+        out = net(input_x1, input_x2)
+        return out
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+def test_batchmatmul_type_float16():
+    """
+    Feature: test bmm with dtype float16.
+    Description: test bmm with dtype float16.
+    Expectation: the result match with expected result.
+    """
+    context.set_context(mode=context.GRAPH_MODE, device_target="CPU")
+    input_list = []
+    input_x1 = Tensor(np.ones(shape=[4, 1, 3]), ms.float16)
+    input_x2 = Tensor(np.ones(shape=[4, 3, 4]), ms.float16)
+    input_list.append(input_x1)
+    input_list.append(input_x2)
+    fact = BatchMatMulTestNet(inputs=input_list)
+    float16_out = fact.forward_mindspore_impl()
+    expect = np.array([[[3., 3., 3., 3.]],
+                       [[3., 3., 3., 3.]],
+                       [[3., 3., 3., 3.]],
+                       [[3., 3., 3., 3.]]], np.float16)
+    assert (float16_out.asnumpy() == expect).all()
+    assert str(float16_out.dtype) == "Float16"
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+def test_batchmatmul_type_float32():
+    """
+    Feature: test bmm with dtype float32.
+    Description: test bmm with dtype float32.
+    Expectation: the result match with expected result.
+    """
+    context.set_context(mode=context.GRAPH_MODE, device_target="CPU")
+    input_list = []
+    input_x1 = Tensor(np.ones(shape=[4, 1, 3]), ms.float32)
+    input_x2 = Tensor(np.ones(shape=[4, 3, 4]), ms.float32)
+    input_list.append(input_x1)
+    input_list.append(input_x2)
+    fact = BatchMatMulTestNet(inputs=input_list)
+    float32_out = fact.forward_mindspore_impl()
+    expect = np.array([[[3., 3., 3., 3.]],
+                       [[3., 3., 3., 3.]],
+                       [[3., 3., 3., 3.]],
+                       [[3., 3., 3., 3.]]], np.float32)
+    assert (float32_out.asnumpy() == expect).all()
+    assert str(float32_out.dtype) == "Float32"
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+def test_batchmatmul_type_float64():
+    """
+    Feature: test bmm with dtype float64.
+    Description: test bmm with dtype float64.
+    Expectation: the result match with expected result.
+    """
+    context.set_context(mode=context.GRAPH_MODE, device_target="CPU")
+    input_list = []
+    input_x1 = Tensor(np.ones(shape=[4, 1, 3]), ms.float64)
+    input_x2 = Tensor(np.ones(shape=[4, 3, 4]), ms.float64)
+    input_list.append(input_x1)
+    input_list.append(input_x2)
+    fact = BatchMatMulTestNet(inputs=input_list)
+    float64_out = fact.forward_mindspore_impl()
+    expect = np.array([[[3., 3., 3., 3.]],
+                       [[3., 3., 3., 3.]],
+                       [[3., 3., 3., 3.]],
+                       [[3., 3., 3., 3.]]], np.float64)
+    assert (float64_out.asnumpy() == expect).all()
+    assert str(float64_out.dtype) == "Float64"
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+def test_batchmatmul_type_int8():
+    """
+    Feature: test bmm with dtype int8.
+    Description: test bmm with dtype int8.
+    Expectation: the result match with expected result.
+    """
+    context.set_context(mode=context.GRAPH_MODE, device_target="CPU")
+    input_list = []
+    input_x1 = Tensor(np.ones(shape=[4, 1, 3]), ms.int8)
+    input_x2 = Tensor(np.ones(shape=[4, 3, 4]), ms.int8)
+    input_list.append(input_x1)
+    input_list.append(input_x2)
+    fact = BatchMatMulTestNet(inputs=input_list)
+    out = fact.forward_mindspore_impl()
+    expect = np.array([[[3, 3, 3, 3]],
+                       [[3, 3, 3, 3]],
+                       [[3, 3, 3, 3]],
+                       [[3, 3, 3, 3]]], np.int8)
+    assert (out.asnumpy() == expect).all()
+    assert str(out.dtype) == "Int32"
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+def test_batchmatmul_type_int16():
+    """
+    Feature: test bmm with dtype int16.
+    Description: test bmm with dtype int16.
+    Expectation: the result match with expected result.
+    """
+    context.set_context(mode=context.GRAPH_MODE, device_target="CPU")
+    input_list = []
+    input_x1 = Tensor(np.ones(shape=[4, 1, 3]), ms.int16)
+    input_x2 = Tensor(np.ones(shape=[4, 3, 4]), ms.int16)
+    input_list.append(input_x1)
+    input_list.append(input_x2)
+    fact = BatchMatMulTestNet(inputs=input_list)
+    int16_out = fact.forward_mindspore_impl()
+    expect = np.array([[[3, 3, 3, 3]],
+                       [[3, 3, 3, 3]],
+                       [[3, 3, 3, 3]],
+                       [[3, 3, 3, 3]]], np.int16)
+    assert (int16_out.asnumpy() == expect).all()
+    assert str(int16_out.dtype) == "Int16"
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+def test_batchmatmul_type_int32():
+    """
+    Feature: test bmm with dtype int32.
+    Description: test bmm with dtype int32.
+    Expectation: the result match with expected result.
+    """
+    context.set_context(mode=context.GRAPH_MODE, device_target="CPU")
+    input_list = []
+    input_x1 = Tensor(np.ones(shape=[4, 1, 3]), ms.int32)
+    input_x2 = Tensor(np.ones(shape=[4, 3, 4]), ms.int32)
+    input_list.append(input_x1)
+    input_list.append(input_x2)
+    fact = BatchMatMulTestNet(inputs=input_list)
+    int32_out = fact.forward_mindspore_impl()
+    expect = np.array([[[3, 3, 3, 3]],
+                       [[3, 3, 3, 3]],
+                       [[3, 3, 3, 3]],
+                       [[3, 3, 3, 3]]], np.int32)
+    assert (int32_out.asnumpy() == expect).all()
+    assert str(int32_out.dtype) == "Int32"
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+def test_batchmatmul_type_int64():
+    """
+    Feature: test bmm with dtype int64.
+    Description: test bmm with dtype int64.
+    Expectation: the result match with expected result.
+    """
+    context.set_context(mode=context.GRAPH_MODE, device_target="CPU")
+    input_list = []
+    input_x1 = Tensor(np.ones(shape=[4, 1, 3]), ms.int64)
+    input_x2 = Tensor(np.ones(shape=[4, 3, 4]), ms.int64)
+    input_list.append(input_x1)
+    input_list.append(input_x2)
+    fact = BatchMatMulTestNet(inputs=input_list)
+    int64_out = fact.forward_mindspore_impl()
+    expect = np.array([[[3, 3, 3, 3]],
+                       [[3, 3, 3, 3]],
+                       [[3, 3, 3, 3]],
+                       [[3, 3, 3, 3]]], np.int64)
+    assert (int64_out.asnumpy() == expect).all()
+    assert str(int64_out.dtype) == "Int64"
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+def test_batchmatmul_type_uint8():
+    """
+    Feature: test bmm with dtype uint8.
+    Description: test bmm with dtype uint8.
+    Expectation: the result match with expected result.
+    """
+    context.set_context(mode=context.GRAPH_MODE, device_target="CPU")
+    input_list = []
+    input_x1 = Tensor(np.ones(shape=[4, 1, 3]), ms.uint8)
+    input_x2 = Tensor(np.ones(shape=[4, 3, 4]), ms.uint8)
+    input_list.append(input_x1)
+    input_list.append(input_x2)
+    fact = BatchMatMulTestNet(inputs=input_list)
+    uint8_out = fact.forward_mindspore_impl()
+    expect = np.array([[[3, 3, 3, 3]],
+                       [[3, 3, 3, 3]],
+                       [[3, 3, 3, 3]],
+                       [[3, 3, 3, 3]]], np.int8)
+    assert (uint8_out.asnumpy() == expect).all()
+    assert str(uint8_out.dtype) == "UInt8"
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+def test_batchmatmul_type_uint16():
+    """
+    Feature: test bmm with dtype uint16.
+    Description: test bmm with dtype uint16.
+    Expectation: the result match with expected result.
+    """
+    context.set_context(mode=context.GRAPH_MODE, device_target="CPU")
+    input_list = []
+    input_x1 = Tensor(np.ones(shape=[4, 1, 3]), ms.uint16)
+    input_x2 = Tensor(np.ones(shape=[4, 3, 4]), ms.uint16)
+    input_list.append(input_x1)
+    input_list.append(input_x2)
+    fact = BatchMatMulTestNet(inputs=input_list)
+    uint16_out = fact.forward_mindspore_impl()
+    expect = np.array([[[3, 3, 3, 3]],
+                       [[3, 3, 3, 3]],
+                       [[3, 3, 3, 3]],
+                       [[3, 3, 3, 3]]], np.int16)
+    assert (uint16_out.asnumpy() == expect).all()
+    assert str(uint16_out.dtype) == "UInt16"
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+def test_batchmatmul_type_uint32():
+    """
+    Feature: test bmm with dtype uint32.
+    Description: test bmm with dtype uint32.
+    Expectation: the result match with expected result.
+    """
+    context.set_context(mode=context.GRAPH_MODE, device_target="CPU")
+    input_list = []
+    input_x1 = Tensor(np.ones(shape=[4, 1, 3]), ms.uint32)
+    input_x2 = Tensor(np.ones(shape=[4, 3, 4]), ms.uint32)
+    input_list.append(input_x1)
+    input_list.append(input_x2)
+    fact = BatchMatMulTestNet(inputs=input_list)
+    uint32_out = fact.forward_mindspore_impl()
+    expect = np.array([[[3, 3, 3, 3]],
+                       [[3, 3, 3, 3]],
+                       [[3, 3, 3, 3]],
+                       [[3, 3, 3, 3]]], np.uint32)
+    assert (uint32_out.asnumpy() == expect).all()
+    assert str(uint32_out.dtype) == "UInt32"
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+def test_batchmatmul_type_uint64():
+    """
+    Feature: test bmm with dtype uint64.
+    Description: test bmm with dtype uint64.
+    Expectation: the result match with expected result.
+    """
+    context.set_context(mode=context.GRAPH_MODE, device_target="CPU")
+    input_list = []
+    input_x1 = Tensor(np.ones(shape=[4, 1, 3]), ms.uint64)
+    input_x2 = Tensor(np.ones(shape=[4, 3, 4]), ms.uint64)
+    input_list.append(input_x1)
+    input_list.append(input_x2)
+    fact = BatchMatMulTestNet(inputs=input_list)
+    uint64_out = fact.forward_mindspore_impl()
+    expect = np.array([[[3, 3, 3, 3]],
+                       [[3, 3, 3, 3]],
+                       [[3, 3, 3, 3]],
+                       [[3, 3, 3, 3]]], np.uint64)
+    assert (uint64_out.asnumpy() == expect).all()
+    assert str(uint64_out.dtype) == "UInt64"
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+def test_batchmatmul_type_complex64():
+    """
+    Feature: test bmm with dtype complex64.
+    Description: test bmm with dtype complex64.
+    Expectation: the result match with expected result.
+    """
+    context.set_context(mode=context.GRAPH_MODE, device_target="CPU")
+    input_list = []
+    input_x1 = Tensor(np.array([[[1 + 1j, 1 + 1j, 1 + 1j, 1 + 1j]],
+                                [[1 + 1j, 1 + 1j, 1 + 1j, 1 + 1j]],
+                                [[1 + 1j, 1 + 1j, 1 + 1j, 1 + 1j]],
+                                [[1 + 1j, 1 + 1j, 1 + 1j, 1 + 1j]]]).astype(np.complex64))
+    input_x2 = Tensor(np.array([[[1 - 1j, 1 - 1j, 1 - 1j, 1 - 1j],
+                                 [1 - 1j, 1 - 1j, 1 - 1j, 1 - 1j],
+                                 [1 - 1j, 1 - 1j, 1 - 1j, 1 - 1j],
+                                 [1 - 1j, 1 - 1j, 1 - 1j, 1 - 1j]],
+                                [[1 - 1j, 1 - 1j, 1 - 1j, 1 - 1j],
+                                 [1 - 1j, 1 - 1j, 1 - 1j, 1 - 1j],
+                                 [1 - 1j, 1 - 1j, 1 - 1j, 1 - 1j],
+                                 [1 - 1j, 1 - 1j, 1 - 1j, 1 - 1j]],
+                                [[1 - 1j, 1 - 1j, 1 - 1j, 1 - 1j],
+                                 [1 - 1j, 1 - 1j, 1 - 1j, 1 - 1j],
+                                 [1 - 1j, 1 - 1j, 1 - 1j, 1 - 1j],
+                                 [1 - 1j, 1 - 1j, 1 - 1j, 1 - 1j]],
+                                [[1 - 1j, 1 - 1j, 1 - 1j, 1 - 1j],
+                                 [1 - 1j, 1 - 1j, 1 - 1j, 1 - 1j],
+                                 [1 - 1j, 1 - 1j, 1 - 1j, 1 - 1j],
+                                 [1 - 1j, 1 - 1j, 1 - 1j, 1 - 1j]]]).astype(np.complex64))
+    input_list.append(input_x1)
+    input_list.append(input_x2)
+    fact = BatchMatMulTestNet(inputs=input_list)
+    out = fact.forward_mindspore_impl()
+    expect = np.array([[[8+0j, 8+0j, 8+0j, 8+0j]],
+                       [[8+0j, 8+0j, 8+0j, 8+0j]],
+                       [[8+0j, 8+0j, 8+0j, 8+0j]],
+                       [[8+0j, 8+0j, 8+0j, 8+0j]]], np.complex64)
+    assert (out.asnumpy() == expect).all()
+    assert str(out.dtype) == "Complex64"
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+def test_batchmatmul_type_complex128():
+    """
+    Feature: test bmm with dtype complex128.
+    Description: test bmm with dtype complex128.
+    Expectation: the result match with expected result.
+    """
+    context.set_context(mode=context.GRAPH_MODE, device_target="CPU")
+    input_list = []
+    input_x1 = Tensor(np.array([[[1 + 1j, 1 + 1j, 1 + 1j, 1 + 1j]],
+                                [[1 + 1j, 1 + 1j, 1 + 1j, 1 + 1j]],
+                                [[1 + 1j, 1 + 1j, 1 + 1j, 1 + 1j]],
+                                [[1 + 1j, 1 + 1j, 1 + 1j, 1 + 1j]]]).astype(np.complex128))
+    input_x2 = Tensor(np.array([[[1 - 1j, 1 - 1j, 1 - 1j, 1 - 1j],
+                                 [1 - 1j, 1 - 1j, 1 - 1j, 1 - 1j],
+                                 [1 - 1j, 1 - 1j, 1 - 1j, 1 - 1j],
+                                 [1 - 1j, 1 - 1j, 1 - 1j, 1 - 1j]],
+                                [[1 - 1j, 1 - 1j, 1 - 1j, 1 - 1j],
+                                 [1 - 1j, 1 - 1j, 1 - 1j, 1 - 1j],
+                                 [1 - 1j, 1 - 1j, 1 - 1j, 1 - 1j],
+                                 [1 - 1j, 1 - 1j, 1 - 1j, 1 - 1j]],
+                                [[1 - 1j, 1 - 1j, 1 - 1j, 1 - 1j],
+                                 [1 - 1j, 1 - 1j, 1 - 1j, 1 - 1j],
+                                 [1 - 1j, 1 - 1j, 1 - 1j, 1 - 1j],
+                                 [1 - 1j, 1 - 1j, 1 - 1j, 1 - 1j]],
+                                [[1 - 1j, 1 - 1j, 1 - 1j, 1 - 1j],
+                                 [1 - 1j, 1 - 1j, 1 - 1j, 1 - 1j],
+                                 [1 - 1j, 1 - 1j, 1 - 1j, 1 - 1j],
+                                 [1 - 1j, 1 - 1j, 1 - 1j, 1 - 1j]]]).astype(np.complex128))
+    input_list.append(input_x1)
+    input_list.append(input_x2)
+    fact = BatchMatMulTestNet(inputs=input_list)
+    out = fact.forward_mindspore_impl()
+    expect = np.array([[[8+0j, 8+0j, 8+0j, 8+0j]],
+                       [[8+0j, 8+0j, 8+0j, 8+0j]],
+                       [[8+0j, 8+0j, 8+0j, 8+0j]],
+                       [[8+0j, 8+0j, 8+0j, 8+0j]]], np.complex128)
+    assert (out.asnumpy() == expect).all()
+    assert str(out.dtype) == "Complex128"
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+def test_batchmatmul_default_transpose():
+    """
+    Feature: test bmm with default transpose.
+    Description: test bmm with default transpose.
+    Expectation: the result match with expected result.
+    """
+    context.set_context(mode=context.GRAPH_MODE, device_target="CPU")
+    input_a = [[[1.73676595], [0.12718279]]]
+    input_b = [[[1.04756699, 0.40877772, -0.05073088]]]
+    net = BatchMatMulNet()
+    output = net(Tensor(input_a), Tensor(input_b))
+    expected = [[[1.8193787, 0.7099512, -0.08810767],
+                 [0.1332325, 0.05198949, -0.0064521]]]
+    np.testing.assert_array_almost_equal(output.asnumpy(), expected)

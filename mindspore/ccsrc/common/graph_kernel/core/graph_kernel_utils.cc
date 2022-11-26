@@ -14,25 +14,17 @@
  * limitations under the License.
  */
 #include "common/graph_kernel/core/graph_kernel_utils.h"
-#include <algorithm>
 #include <map>
 #include <memory>
 #include <sstream>
 #include <utility>
 
-#ifdef ENABLE_GPU
-#include <cuda.h>
-#endif
-
 #include "mindspore/core/ops/core_ops.h"
 #include "utils/anf_utils.h"
 #include "utils/ms_context.h"
-#include "include/common/utils/utils.h"
 #include "common/graph_kernel/model/op_node.h"
 #include "common/graph_kernel/model/graph_builder.h"
-#include "ops/primitive_c.h"
-
-constexpr int MINIMUM_MAJOR_VERSION = 7;
+#include "runtime/hardware/device_context_manager.h"
 
 namespace mindspore::graphkernel {
 std::string GkUtils::ExtractGraphKernelName(const AnfNodePtrList &nodes, const std::string &prefix,
@@ -101,53 +93,42 @@ std::vector<PrimitivePtr> GkUtils::GetValidOps(const std::vector<OpWithLevel> &o
 }
 
 std::vector<PrimitivePtr> GkUtils::FilterExcludedOps(const std::vector<PrimitivePtr> &ops) {
-#ifdef ENABLE_GPU
+#ifndef MSLITE_ENABLE_GRAPH_KERNEL
   if (Callback::Instance()->GetTargetFromContext() != kGPUDevice) {
     return ops;
   }
-
-  // Check device computing capacity.
-  int major_version = 0;
-  auto ret = cuDeviceGetAttribute(&major_version, CU_DEVICE_ATTRIBUTE_COMPUTE_CAPABILITY_MAJOR, 0);
-  if (ret != CUDA_SUCCESS) {
-    const char *msg = nullptr;
-    cuGetErrorName(ret, &msg);
-    MS_LOG(ERROR) << "Get CU_DEVICE_ATTRIBUTE_COMPUTE_CAPABILITY_MAJOR fail, error message: " << msg;
-  }
-  if (major_version >= MINIMUM_MAJOR_VERSION) {
-    return ops;
-  }
-
-  // Filter excluded ops.
-  std::vector<std::string> excluded_ops{prim::kPrimConv2D->name(), prim::kPrimMatMul->name(),
-                                        prim::kPrimBatchMatMul->name()};
-  std::vector<PrimitivePtr> res;
-  (void)std::copy_if(ops.begin(), ops.end(), std::back_inserter(res), [&excluded_ops](const PrimitivePtr &p) {
-    return std::find(excluded_ops.begin(), excluded_ops.end(), p->name()) == excluded_ops.end();
-  });
-
-  // Give hint for excluded ops.
-  static bool give_hint = false;
-  if (!give_hint && res.size() != ops.size()) {
-    give_hint = true;
-    std::stringstream ss;
-    ss << "(";
-    for (size_t i = 0; i < excluded_ops.size(); ++i) {
-      if (i > 0) {
-        ss << ", ";
-      }
-      ss << excluded_ops[i];
+  std::vector<PrimitivePtr> dst_ops;
+  const auto &device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
+    {kGPUDevice, MsContext::GetInstance()->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
+  MS_EXCEPTION_IF_NULL(device_context);
+  auto deprecated_ptr = device_context->GetDeprecatedInterface();
+  MS_EXCEPTION_IF_NULL(deprecated_ptr);
+  auto major_compute_capability = deprecated_ptr->GetGPUCapabilityMajor();
+  std::unordered_map<std::string, int> limited_capacity_ops = {
+    {prim::kPrimConv2D->name(), 7}, {prim::kPrimMatMul->name(), 7}, {prim::kPrimBatchMatMul->name(), 7}};
+  std::vector<std::string> final_filter_ops;
+  for (auto op : ops) {
+    if (limited_capacity_ops.find(op->name()) != limited_capacity_ops.end() &&
+        limited_capacity_ops[op->name()] != major_compute_capability) {
+      final_filter_ops.emplace_back(op->name());
+    } else {
+      dst_ops.emplace_back(op);
     }
-    ss << ")";
-    MS_LOG(WARNING) << "Some operators" << ss.str()
-                    << " can not be enabled in GraphKernel because the current device's computing capacity is "
-                    << major_version << ", which is < " << MINIMUM_MAJOR_VERSION
-                    << ". For better performance, it is recommended to use devices with a computing capacity >= "
-                    << MINIMUM_MAJOR_VERSION;
   }
-  return res;
-#endif
+  // Give hint for excluded src_ops.
+  static bool give_hint = false;
+  if (!give_hint && final_filter_ops.size() > 0) {
+    give_hint = true;
+    for (size_t i = 0; i < final_filter_ops.size(); ++i) {
+      MS_LOG(WARNING) << "For op : " << final_filter_ops[i]
+                      << " can not be enabled in GraphKernel because the current device's computing capacity is "
+                      << major_compute_capability << ", which is != " << limited_capacity_ops[final_filter_ops[i]];
+    }
+  }
+  return dst_ops;
+#else
   return ops;
+#endif
 }
 
 bool GkUtils::IsKeepBasicNode(const AnfNodePtr &node) {
@@ -189,8 +170,8 @@ CNodePtr GkUtils::NewRealCNode(const std::vector<AnfNodePtr> &inputs, const Func
   auto cnode = func_graph->NewCNode(inputs);
   MS_EXCEPTION_IF_NULL(cnode);
 
-  if (!AnfUtils::IsRealKernel(cnode) || out_info_list.size() == 0) {
-    MS_LOG(EXCEPTION) << "CNode must be real kernel and has output!";
+  if (out_info_list.size() == 0) {
+    MS_LOG(EXCEPTION) << "CNode must have output!";
   }
 
   // Setup abstract.
@@ -250,7 +231,11 @@ FuncGraphPtr GkUtils::LiteGraph2AnfGraph(const inner::LiteGraphPtr &lite_graph, 
                              return value_node;
                            }
                          });
-    auto cnode = NewRealCNode(inputs, func_graph, {{op->shape, op->type, op->format}}, cb);
+    auto output_info_list = op->outputs();
+    if (output_info_list.empty()) {
+      (void)output_info_list.emplace_back(static_cast<inner::NodeBase>(*op));
+    }
+    auto cnode = NewRealCNode(inputs, func_graph, output_info_list, cb);
     MS_EXCEPTION_IF_NULL(cnode);
     node_map[op_node] = cnode;
   }
@@ -357,7 +342,7 @@ void GkUtils::UpdateFuncGraphManager(const FuncGraphManagerPtr &mng, const FuncG
 }
 
 PrimitivePtr GkUtils::GetOpsPrim(const std::string &name) {
-  auto op_primc_fns = ops::OpPrimCRegister::GetInstance().GetPrimCMap();
+  const auto &op_primc_fns = ops::OpPrimCRegister::GetInstance().GetPrimCMap();
   auto const iter = op_primc_fns.find(name);
   if (iter == op_primc_fns.end()) {
     return nullptr;

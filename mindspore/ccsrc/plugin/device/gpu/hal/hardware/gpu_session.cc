@@ -76,8 +76,7 @@
 #include "plugin/device/gpu/hal/device/kernel_info_setter.h"
 #include "runtime/device/kernel_runtime_manager.h"
 #include "plugin/device/gpu/hal/device/cuda_driver.h"
-#include "plugin/device/gpu/hal/device/distribution/collective_init.h"
-#include "plugin/device/gpu/hal/device/gpu_bucket.h"
+#include "distributed/init.h"
 #include "plugin/device/gpu/hal/device/gpu_device_address.h"
 #include "utils/ms_utils.h"
 #include "include/common/utils/config_manager.h"
@@ -88,20 +87,21 @@
 #include "kernel/graph_kernel_info.h"
 #ifdef WITH_BACKEND
 #include "ps/util.h"
-#include "ps/ps_cache/ps_cache_manager.h"
+#include "ps/ps_context.h"
+#endif
+
+#ifndef ENABLE_SECURITY
+#include "debug/data_dump/dump_json_parser.h"
 #endif
 
 namespace mindspore {
 namespace session {
 namespace gpu {
 using AnfAlgo = mindspore::session::AnfRuntimeAlgorithm;
-using CollectiveInitializer = device::gpu::CollectiveInitializer;
-using GetLocalRankId = device::gpu::GetLocalRankId;
-using InitNCCLComm = device::gpu::InitNCCLComm;
 
 void GPUSession::Init(uint32_t device_id) {
-  if (CollectiveInitializer::instance().collective_inited()) {
-    device_id = CollectiveInitializer::instance().local_rank_id();
+  if (distributed::collective::CollectiveManager::instance()->initialized()) {
+    device_id = distributed::collective::CollectiveManager::instance()->local_rank_id();
   }
   bool ret = device::gpu::CudaDriver::SetDevice(UintToInt(device_id));
   if (!ret) {
@@ -110,21 +110,12 @@ void GPUSession::Init(uint32_t device_id) {
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   ms_context->set_param<uint32_t>(MS_CTX_DEVICE_ID, device_id);
-  if (CollectiveInitializer::instance().collective_inited()) {
-    auto collective_handle = CollectiveInitializer::instance().collective_handle();
-    if (collective_handle != nullptr) {
+  if (distributed::collective::CollectiveManager::instance()->initialized()) {
 #ifndef _WIN32
-      MS_LOG(INFO) << "Start initializing NCCL communicator for device " << device_id;
-      auto init_nccl_comm_funcptr =
-        reinterpret_cast<InitNCCLComm>(dlsym(const_cast<void *>(collective_handle), "InitNCCLComm"));
-      MS_EXCEPTION_IF_NULL(init_nccl_comm_funcptr);
-      (*init_nccl_comm_funcptr)();
-      MS_LOG(INFO) << "End initializing NCCL communicator.";
-      rank_id_ = GetRankId();
+    rank_id_ = GetRankId();
 #else
-      MS_LOG(EXCEPTION) << "windows not support nccl.";
+    MS_LOG(EXCEPTION) << "windows not support nccl.";
 #endif
-    }
   }
 #ifndef ENABLE_SECURITY
   auto &json_parser = DumpJsonParser::GetInstance();
@@ -235,11 +226,13 @@ void GPUSession::RunOpHardwareOptimize(const std::shared_ptr<KernelGraph> &kerne
 }
 
 void GPUSession::GraphKernelOptimize(const std::shared_ptr<KernelGraph> &kernel_graph) {
+#ifdef ENABLE_AKG
   if (!graphkernel::GraphKernelFlags::GetInstance().IsEnableGraphKernel()) {
     return;
   }
   graphkernel::GraphKernelOptimize(kernel_graph);
   kernel_graph->SetExecOrderByDefault();
+#endif
 }
 
 void GPUSession::AssignStream(const std::shared_ptr<KernelGraph> &kernel_graph) {
@@ -362,12 +355,6 @@ void GPUSession::LoadInputData(const std::shared_ptr<KernelGraph> &kernel_graph,
     auto input_node = input_nodes[i];
     MS_EXCEPTION_IF_NULL(input_node);
     if (input_node->isa<Parameter>() && AnfAlgo::OutputAddrExist(input_node, 0)) {
-#ifdef WITH_BACKEND
-      const std::string &param_name = input_node->fullname_with_scope();
-      if (ps::ps_cache_instance.IsHashTable(param_name)) {
-        continue;
-      }
-#endif
       auto pk_node = input_node->cast<ParameterPtr>();
       auto device_address = AnfAlgo::GetMutableOutputAddr(pk_node, 0);
       MS_EXCEPTION_IF_NULL(device_address);
@@ -443,9 +430,6 @@ GraphId GPUSession::CompileGraphImpl(const KernelGraphPtr &graph) {
   GraphKernelOptimize(graph);
   // Start gpu kernel runtime
   StartKernelRT();
-#ifdef WITH_BACKEND
-  InitPsWorker(graph);
-#endif
   // Assign CUDA streams
   AssignStream(graph);
 #ifdef ENABLE_DUMP_IR
@@ -475,9 +459,6 @@ GraphId GPUSession::CompileGraphImpl(const KernelGraphPtr &graph) {
 #ifndef ENABLE_SECURITY
   // GPU old runtime.
   if (json_parser.e2e_dump_enabled()) {
-    if (graph->is_dynamic_shape()) {
-      MS_LOG(EXCEPTION) << "Dump is not supported for dynamic shape!";
-    }
     graph->set_root_graph_id(graph->graph_id());
     std::string final_graph = "trace_code_graph_" + std::to_string(graph->graph_id());
     std::string root_dir = json_parser.path() + "/rank_" + std::to_string(rank_id_);
@@ -498,7 +479,6 @@ GraphId GPUSession::CompileGraphImpl(const KernelGraphPtr &graph) {
     graph->set_manager(manager);
   }
 
-  InitAllBucket(graph);
   // Alloc memory in graph mode, including static memory and dynamic memory
   if (!pynative_mode) {
     AllocateMemory(graph.get());
@@ -524,11 +504,6 @@ void GPUSession::PreExecuteGraph(const std::shared_ptr<KernelGraph> &kernel_grap
   }
 
   E2eDump::UpdateIterOldRTDump(kernel_graph.get());
-#endif
-
-#ifdef WITH_BACKEND
-  // Initialize parameter server
-  InitPSParamAndOptim(kernel_graph, inputs);
 #endif
 }
 
@@ -563,12 +538,6 @@ void GPUSession::ExecuteGraph(const std::shared_ptr<KernelGraph> &kernel_graph) 
   int kernel_num = kernel_graph->execution_order().size();
   int64_t loopsize = (kernel_num > 1) ? ConfigManager::GetInstance().gpu_loopsink_size() : 1;
   for (int64_t i = 0; i < loopsize; i++) {
-#ifdef WITH_BACKEND
-    std::string channel_name;
-    if (ps::PsDataPrefetch::GetInstance().cache_enable() && IsGetNextGraph(kernel_graph, &channel_name)) {
-      ps::ps_cache_instance.IncreaseGraphStep(channel_name);
-    }
-#endif
     Execute(kernel_graph);
   }
 }
@@ -717,10 +686,6 @@ void GPUSession::RunOpImpl(const GraphInfo &graph_info, const BackendOpRunInfoPt
   // Fetch outputs
   std::map<tensor::TensorPtr, session::KernelWithIndex> tensor_to_node;
   UpdateOutputs(kernel_graph, outputs, *input_tensors, &tensor_to_node);
-  // update output abstract of dynamic op to op_run_info
-  if (op_run_info->base_op_run_info.has_dynamic_output) {
-    UpdateOutputAbstract(kernel_graph, op_run_info);
-  }
   RunOpClearMemory(kernel_graph.get());
   if (IsOneOfCacheBlackList(op_run_info->base_op_run_info.op_name)) {
     run_op_graphs_.erase(graph_info);
@@ -754,21 +719,6 @@ void GPUSession::SyncStream() const {
   if (!ret) {
     MS_LOG(EXCEPTION) << "Sync stream error!";
   }
-}
-
-std::shared_ptr<device::Bucket> GPUSession::CreateBucket(uint32_t bucket_id, uint32_t bucket_size) {
-  auto bucket = std::make_shared<device::gpu::GPUBucket>(bucket_id, bucket_size, device_id_);
-
-  auto kernel_runtime = device::KernelRuntimeManager::Instance().GetCurrentKernelRuntime();
-  MS_EXCEPTION_IF_NULL(kernel_runtime);
-  auto compute_stream = kernel_runtime->compute_stream();
-  auto communication_stream = kernel_runtime->communication_stream();
-  MS_EXCEPTION_IF_NULL(compute_stream);
-  MS_EXCEPTION_IF_NULL(communication_stream);
-
-  MS_EXCEPTION_IF_NULL(bucket);
-  bucket->Init({compute_stream}, {communication_stream});
-  return bucket;
 }
 }  // namespace gpu
 }  // namespace session

@@ -30,11 +30,13 @@
 #include "common/graph_kernel/graph_kernel_flags.h"
 #include "common/graph_kernel/adapter/callback_impl.h"
 #include "common/graph_kernel/core/graph_kernel_utils.h"
+#include "common/graph_kernel/core/convert_op_input_attr.h"
 #include "backend/common/pass/inplace_assign_for_custom_op.h"
 #include "kernel/common_utils.h"
 #include "utils/ms_context.h"
 #include "include/common/debug/anf_ir_dump.h"
 #include "ir/func_graph_cloner.h"
+#include "mindspore/core/ops/op_name.h"
 
 namespace mindspore::graphkernel {
 ExpanderPtr GetExpander(const AnfNodePtr &node, bool abstract) {
@@ -63,6 +65,8 @@ ExpanderPtr GetExpander(const AnfNodePtr &node, bool abstract) {
     {prim::kPrimArgMaxWithValue->name(), {ArgWithValueDeco::Creator}},
     {prim::kPrimArgMinWithValue->name(), {ArgWithValueDeco::Creator}},
     {prim::kPrimSolveTriangular->name(), {ProcessCustomOpDeco::Creator}},
+    {prim::kPrimLU->name(), {ProcessCustomOpDeco::Creator}},
+    {prim::kPrimVmapUnstackAssign->name(), {AttrToInputDeco::Creator}},
   };
   const auto iter = creators.find(GetCNodePrimitive(node)->name());
   if (iter != creators.end()) {
@@ -81,15 +85,20 @@ bool CanExpandFallback(const AnfNodePtr &node) {
   if (common::GetEnv("MS_DEV_EXPANDER_FALLBACK") == "off") {
     return false;
   }
+  // Operators with 'batch_rank' attribute, which only appears in the vmap scenario, are not supported currently.
+  if (common::AnfAlgo::HasNodeAttr(ops::kBatchRank, node->cast<CNodePtr>())) {
+    return false;
+  }
   static const std::vector<OpWithLevel> expander_fallback_ops_with_level = {
     {kAllTarget, OpLevel_0, prim::kPrimEqualCount},
     {kAllTarget, OpLevel_0, prim::kPrimSoftsign},
     {kAllTarget, OpLevel_0, prim::kPrimSquare},
     {kAllTarget, OpLevel_0, prim::kPrimBiasAdd},
+    {kAllTarget, OpLevel_0, prim::kPrimReLU},
     {kAllTarget, OpLevel_0, prim::kPrimRelu},
     {kAllTarget, OpLevel_0, prim::kPrimSigmoid},
     {kAllTarget, OpLevel_0, prim::kPrimBiasAdd},
-    {kAllTarget, OpLevel_0, prim::kPrimRelu},
+    {kAllTarget, OpLevel_0, prim::kPrimReLU},
     {kAllTarget, OpLevel_0, prim::kPrimSoftplus},
     {kAllTarget, OpLevel_0, prim::kPrimSoftplusGrad},
     {kAllTarget, OpLevel_0, prim::kPrimAssignAdd},
@@ -98,8 +107,11 @@ bool CanExpandFallback(const AnfNodePtr &node) {
     {kAllTarget, OpLevel_0, prim::kPrimAdamWeightDecay},
     {kAllTarget, OpLevel_0, prim::kPrimStandardNormal},
     {kAllTarget, OpLevel_0, prim::kPrimAdam},
+    {kAllTarget, OpLevel_0, prim::kPrimVmapStackAssign},
+    {kAllTarget, OpLevel_0, prim::kPrimVmapUnstackAssign},
     // some ops including custom op are only used expand fallbak on Ascend.
     {kAscendDevice, OpLevel_0, prim::kPrimSolveTriangular},
+    {kAscendDevice, OpLevel_0, prim::kPrimLU},
     // disabled
     {kAllTarget, OpLevel_1, prim::kPrimAddN},
     {kAllTarget, OpLevel_1, prim::kPrimErfc},
@@ -120,6 +132,7 @@ bool CanExpandFallback(const AnfNodePtr &node) {
     {kAllTarget, OpLevel_1, prim::kPrimLayerNorm},
     {kAllTarget, OpLevel_1, prim::kPrimLayerNormGrad},
     {kAllTarget, OpLevel_1, prim::kPrimLogSoftmax},
+    {kAllTarget, OpLevel_1, prim::kPrimLogSoftmaxV2},
     {kAllTarget, OpLevel_1, prim::kPrimLogSoftmaxGrad},
     {kAllTarget, OpLevel_1, prim::kPrimMatMul},
     {kAllTarget, OpLevel_1, prim::kPrimReduceMean},
@@ -129,6 +142,7 @@ bool CanExpandFallback(const AnfNodePtr &node) {
     {kAllTarget, OpLevel_1, prim::kPrimSigmoidCrossEntropyWithLogitsGrad},
     {kAllTarget, OpLevel_1, prim::kPrimSlice},
     {kAllTarget, OpLevel_1, prim::kPrimSoftmax},
+    {kAllTarget, OpLevel_1, prim::kPrimSoftmaxV2},
     {kAllTarget, OpLevel_1, prim::kPrimSoftmaxCrossEntropyWithLogits},
     {kAllTarget, OpLevel_1, prim::kPrimSquaredDifference},
     {kAllTarget, OpLevel_1, prim::kPrimSqueeze},
@@ -147,10 +161,14 @@ bool CanExpandFallback(const AnfNodePtr &node) {
 }
 
 AnfNodePtr ProcessCustomOpDeco::Run(const AnfNodePtr &node) {
-  if (node == nullptr) return nullptr;
+  if (node == nullptr) {
+    return nullptr;
+  }
   auto new_node = decorated_->Run(node);
   auto graph = GetCNodeFuncGraph(new_node);
-  if (graph == nullptr) return nullptr;
+  if (graph == nullptr) {
+    return nullptr;
+  }
   auto optimizer = std::make_shared<opt::GraphOptimizer>();
   auto pm = std::make_shared<opt::PassManager>();
   pm->AddPass(std::make_shared<opt::InplaceAssignForCustomOp>());
@@ -163,7 +181,9 @@ AnfNodePtr TryExpandCNode(const AnfNodePtr &node, const std::function<bool(const
   if (!CanExpandFallback(node)) {
     return nullptr;
   }
-  auto res = GetExpander(node)->Run(node);
+  auto expander = GetExpander(node);
+  expander = AttrToInputDeco::Creator(expander);
+  auto res = expander->Run(node);
   auto expand_fg = GetCNodeFuncGraph(res);
   if (expand_fg != nullptr) {
     auto todos = TopoSort(expand_fg->get_return());
@@ -224,48 +244,6 @@ AnfNodePtr SetDynamicShapeAttrDeco::Run(const AnfNodePtr &node) {
   return new_cnode;
 }
 
-void ConvertAttrToInput(const FuncGraphPtr &graph) {
-  auto todos = TopoSort(graph->get_return());
-  for (const auto &node : todos) {
-    if (!node->isa<CNode>() || !AnfUtils::IsRealKernel(node)) {
-      continue;
-    }
-    auto primitive = GetCNodePrimitive(node);
-    if (!primitive) {
-      continue;
-    }
-    primitive = primitive->Clone();
-    std::map<std::string, std::set<size_t>> attr2input_map = {
-      {prim::kPrimCast->name(), {1}},      {prim::kPrimReshape->name(), {1}},   {prim::kPrimReduceMax->name(), {1}},
-      {prim::kPrimReduceMin->name(), {1}}, {prim::kPrimReduceSum->name(), {1}}, {prim::kPrimTranspose->name(), {1}}};
-    if (attr2input_map.count(primitive->name()) != 0) {
-      auto input_names = primitive->GetAttr(kAttrInputNames);
-      auto cnode = dyn_cast<CNode>(node);
-      AnfNodePtrList inputs = cnode->inputs();
-      AnfNodePtrList new_inputs{inputs[0]};
-      auto input_names_vec = GetValue<std::vector<std::string>>(input_names);
-      auto attrs_map = attr2input_map[primitive->name()];
-      size_t j = 1;
-      for (size_t i = 0; i < input_names_vec.size(); ++i) {
-        if (attrs_map.count(i) != 0) {
-          auto value = primitive->GetAttr(input_names_vec[i]);
-          auto value_node = std::make_shared<ValueNode>(value);
-          value_node->set_abstract(value->ToAbstract());
-          new_inputs.push_back(value_node);
-        } else {
-          if (j >= inputs.size()) {
-            MS_LOG(EXCEPTION) << "Index " << j << " is larger than input size [" << inputs.size() << "]";
-          }
-          new_inputs.push_back(inputs[j]);
-          j++;
-        }
-      }
-      new_inputs[0] = NewValueNode(primitive);
-      cnode->set_inputs(new_inputs);
-    }
-  }
-}
-
 AnfNodePtr AttrToInputDeco::Run(const AnfNodePtr &node) {
   auto new_node = decorated_->Run(node);
   if (new_node == nullptr) {
@@ -273,7 +251,10 @@ AnfNodePtr AttrToInputDeco::Run(const AnfNodePtr &node) {
   }
   auto new_cnode = dyn_cast<CNode>(new_node);
   auto expand_fg = GetCNodeFuncGraph(new_cnode);
-  ConvertAttrToInput(expand_fg);
+  auto todos = TopoSort(expand_fg->get_return());
+  for (const auto &node : todos) {
+    ConvertOpUtils::ConvertAttrToInput(node);
+  }
   new_cnode->set_input(0, NewValueNode(expand_fg));
   return new_cnode;
 }

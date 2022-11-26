@@ -20,7 +20,6 @@ import mindspore.nn as nn
 from mindspore import Tensor
 from mindspore import context
 from mindspore.ops import operations as P
-
 context.set_context(mode=context.GRAPH_MODE, device_target="CPU")
 
 
@@ -36,16 +35,14 @@ class NetAtan2(nn.Cell):
 @pytest.mark.level0
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
-def test_atan2():
-    np_array = np.array([1, 2, 3, 4, 5]).astype('float32')
-    input_x = Tensor(np_array)
-    net = NetAtan2()
-    output = net(input_x, input_x)
-    print(output)
-    expect = np.arctan2(np_array, np_array)
-    assert np.allclose(output.asnumpy(), expect)
-
-    np_array = np.array([1, 2, 3, 4, 5], dtype=np.float64)
+@pytest.mark.parametrize('dtype', [np.float16, np.float32, np.float64])
+def test_atan2(dtype):
+    """
+    Feature: ALL To ALL
+    Description: test cases for Atan2
+    Expectation: the result match to numpy
+    """
+    np_array = np.array([1, 2, 3, 4, 5]).astype(dtype)
     input_x = Tensor(np_array)
     net = NetAtan2()
     output = net(input_x, input_x)

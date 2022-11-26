@@ -43,7 +43,7 @@ AbstractBasePtr CTCGreedyDecoderInfer(const abstract::AnalysisEnginePtr &, const
   const int64_t kInputNum = 2;
   const int64_t kInputsRank = 3;
   const int64_t kSeqLenRank = 1;
-  (void)CheckAndConvertUtils::CheckInputArgs(input_args, kGreaterEqual, kInputNum, prim_name);
+  CheckAndConvertUtils::CheckInputArgs(input_args, kGreaterEqual, kInputNum, prim_name);
   auto inputs_x_ptr = abstract::CheckArg<abstract::AbstractTensor>(prim_name, input_args, 0);
   auto inputs_x_dtype = input_args[kInputIndex0]->BuildType();
   auto sequence_length_dtype = input_args[kInputIndex1]->BuildType();
@@ -83,12 +83,12 @@ AbstractBasePtr CTCGreedyDecoderInfer(const abstract::AnalysisEnginePtr &, const
     return std::make_shared<abstract::AbstractTuple>(ret);
   }
 
-  if (inputs_x_shape.size() != kInputsRank) {
+  if (inputs_x_shape.size() != kInputsRank && !IsDynamicRank(inputs_x_shape)) {
     MS_EXCEPTION(ValueError) << "For '" << prim_name << "', inputs's dim must be 3, but got: " << inputs_x_shape.size()
                              << ".";
   }
 
-  if (sequence_length_shape.size() != kSeqLenRank) {
+  if (sequence_length_shape.size() != kSeqLenRank && !IsDynamicRank(sequence_length_shape)) {
     MS_EXCEPTION(ValueError) << "For '" << prim_name
                              << "', sequence_length's dims must be 1, but got: " << sequence_length_shape.size() << ".";
   }

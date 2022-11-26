@@ -6,6 +6,8 @@ endif()
 set(API_SRC "")
 set(LITE_SRC "")
 
+add_compile_definitions(ENABLE_LITE_HELPER)
+
 set(MOCK_SRC
         ${MOCK_SRC}
         ${LITE_DIR}/src/extendrt/mock/lite_runtime/converters.cc
@@ -24,13 +26,14 @@ set(LITE_SRC
         ${LITE_DIR}/src/common/log.cc
         ${LITE_DIR}/src/common/prim_util.cc
         ${LITE_DIR}/src/common/tensor_util.cc
+        ${LITE_DIR}/src/common/config_infos.cc
         ${LITE_DIR}/src/litert/allocator.cc
         ${LITE_DIR}/src/litert/inner_allocator.cc
         ${LITE_DIR}/src/litert/runtime_allocator.cc
         ${LITE_DIR}/src/litert/infer_manager.cc
         ${LITE_DIR}/src/litert/runtime_shape_fusion_pass.cc
         ${LITE_DIR}/src/litert/runtime_pass.cc
-        ${LITE_DIR}/src/litert/pass/runtime_ncx_pass.cc
+        # ${LITE_DIR}/src/litert/pass/runtime_ncx_pass.cc
         ${LITE_DIR}/src/litert/schema_tensor_wrapper.cc
         ${LITE_DIR}/src/tensor.cc
         ${LITE_DIR}/src/tensorlist.cc
@@ -77,6 +80,17 @@ set(LITE_SRC
         ${MINDIR_KERNEL_SRC}
         )
 
+set(INFER_HELPER_SRC
+        ${INFER_HELPER_SRC}
+        ${LITE_DIR}/src/common/helper/external_tensor/file_helper.cc
+        ${LITE_DIR}/src/common/helper/external_tensor/memory_helper.cc
+        )
+
+set(LITE_SRC
+        ${LITE_SRC}
+        ${INFER_HELPER_SRC}
+        )
+
 if(MSLITE_ENABLE_MODEL_ENCRYPTION)
     set(LITE_SRC
             ${LITE_SRC}
@@ -88,9 +102,9 @@ endif()
 if(MSLITE_ENABLE_BFC_MEMORY)
     set(LITE_SRC
         ${LITE_SRC}
-        ${LITE_DIR}/src/litert/dynamic_mem_allocator.cc
-        ${LITE_DIR}/src/litert/dynamic_mem_manager.cc
-        ${LITE_DIR}/src/litert/numa_adapter.cc
+        ${LITE_DIR}/src/extendrt/dynamic_mem_allocator.cc
+        ${LITE_DIR}/src/extendrt/dynamic_mem_manager.cc
+        ${LITE_DIR}/src/extendrt/numa_adapter.cc
         )
 endif()
 
@@ -117,8 +131,7 @@ endif()
 
 if(MSLITE_ENABLE_EXPERIMENTAL_KERNEL)
     file(GLOB EXPERIMENT_SRC
-        ${LITE_DIR}/src/../experimental/src/exec_env_utils.cc
-        ${LITE_DIR}/src/../experimental/kernel/*.cc)
+        ${LITE_DIR}/src/../experimental/src/exec_env_utils.cc)
     set(LITE_SRC ${LITE_SRC} ${EXPERIMENT_SRC})
 endif()
 
@@ -303,7 +316,7 @@ endif()
 set(MSLITE_GE_LITERT_SRC
     ${MSLITE_GE_LITERT_SRC}
     ${LITE_DIR}/src/extendrt/delegate/graph_executor/litert/graph_executor.cc
-    # ${LITE_DIR}/src/extendrt/delegate/graph_executor/litert/converters.cc
+    ${LITE_DIR}/src/extendrt/delegate/graph_executor/litert/func_graph_reuse_manager.cc
     )
 
 set(LITE_SRC ${LITE_SRC} ${MSLITE_GE_LITERT_SRC})
@@ -332,17 +345,6 @@ if(MSLITE_ENABLE_MINDRT)
     target_link_libraries(msplugin-ge-litert mindrt_mid)
 endif()
 
-if(SUPPORT_TENSORRT)
-    target_link_libraries(msplugin-ge-litert tensorrt_kernel_mid cuda_kernel_mid gpu_distribution_collective)
-endif()
-
-if(MSLITE_GPU_BACKEND STREQUAL opencl)
-    target_link_libraries(msplugin-ge-litert opencl_kernel_mid)
-endif()
-
-if(SUPPORT_NPU)
-    target_link_libraries(msplugin-ge-litert npu_kernel_mid)
-endif()
 if(PLATFORM_ARM32 OR PLATFORM_ARM64 AND NOT TARGET_HIMIX
         AND NOT TARGET_MIX210 AND NOT TARGET_OHOS_LITE AND NOT MACHINE_LINUX_ARM64)
     target_link_libraries(msplugin-ge-litert log)
@@ -369,15 +371,8 @@ if(MSLITE_ENABLE_RUNTIME_CONVERT)
             mindir_serializer_mid mindspore::protobuf ${SECUREC_LIBRARY})
     target_link_libraries(msplugin-ge-litert
             ccsrc_debug_common_mid_ mindir_proto_mid _mindspore_transform_express_ir_obj)
-    if(MSLITE_ENABLE_ACL)
-        target_link_libraries(msplugin-ge-litert lite_acl_mid
-                mindspore_shared_lib)
-    endif()
 endif()
 
-if(SUPPORT_CUDA AND NOT MSLITE_ENABLE_CLOUD_FUSION_INFERENCE)
-    target_link_libraries(msplugin-ge-litert cuda_lite_kernel_mid cuda_ops mindspore_core)
-endif()
 
 target_link_libraries(msplugin-ge-litert mindspore::protobuf)
 

@@ -16,10 +16,11 @@
 """Defines parameter operators with functional form."""
 
 from mindspore.ops import operations as P
-from .._primitive_cache import _get_cache_prim
-
+from mindspore.ops._primitive_cache import _get_cache_prim
 
 assign_ = P.Assign()
+
+
 def assign(variable, value):
     """
     Assigns `Parameter` with a value.
@@ -48,14 +49,16 @@ def assign(variable, value):
     Examples:
         >>> value = Tensor([2.0], mindspore.float32)
         >>> variable = mindspore.Parameter(Tensor([1.0], mindspore.float32), name="variable")
-        >>> output = ops.assign(variable, value)
-        >>> print(output)
+        >>> ops.assign(variable, value)
+        >>> print(variable.asnumpy())
         [2.]
     """
     return assign_(variable, value)
 
 
 assign_sub_ = P.AssignSub()
+
+
 def assign_sub(variable, value):
     """
     Updates a `Parameter` by subtracting a value from it.
@@ -75,8 +78,8 @@ def assign_sub(variable, value):
     Args:
         variable (Parameter): The `Parameter`.
             :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank be should be less than 8.
-        value (Union[numbers.Number, Tensor]): The value to be subtracted from the `variable`.
-            It must have the same shape as `variable` if it is a Tensor.
+        value (Tensor): The value to be subtracted from the `variable`.
+            It must have the same shape as `variable`.
             it is recommended to use the same data type when using this operator.
 
     Returns:
@@ -88,19 +91,21 @@ def assign_sub(variable, value):
                       when data type conversion of Parameter is not supported.
 
     Supported Platforms:
-        ``Ascend`` ``CPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> variable = mindspore.Parameter(initializer(1, [1], mindspore.int32), name="global_step")
         >>> value = Tensor(np.ones([1]).astype(np.int32) * 100)
-        >>> output = ops.assign_sub(variable, value)
-        >>> print(output)
+        >>> ops.assign_sub(variable, value)
+        >>> print(variable.asnumpy())
         [-99]
     """
     return assign_sub_(variable, value)
 
 
 assign_add_ = P.AssignAdd()
+
+
 def assign_add(variable, value):
     """
     Updates a `Parameter` by adding a value to it.
@@ -120,8 +125,8 @@ def assign_add(variable, value):
     Args:
         variable (Parameter): The `Parameter`.
             :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should be less than 8.
-        value (Union[numbers.Number, Tensor]): The value to be added to the `variable`.
-            It must have the same shape as `variable` if it is a Tensor.
+        value (Tensor): The value to be added to the `variable`.
+            It must have the same shape as `variable`.
             it is recommended to use the same data type when using this operator.
 
     Returns:
@@ -138,7 +143,7 @@ def assign_add(variable, value):
     Examples:
         >>> variable = mindspore.Parameter(initializer(1, [1], mindspore.int32), name="global_step")
         >>> value = Tensor(np.ones([1]).astype(np.int32) * 100)
-        >>> output = ops.assign_add(variable, value)
+        >>> ops.assign_add(variable, value)
         >>> print(variable.asnumpy())
         [101]
     """
@@ -148,7 +153,7 @@ def assign_add(variable, value):
 def index_add(x, indices, y, axis, use_lock=True, check_index_bound=True):
     """
     Adds tensor `y` to specified axis and indices of Parameter `x`. The axis should be in [0,  len(x.dim) - 1],
-    and indices should be in [0, the size of `x` - 1] at the axis dimension.
+    and indices should be in [0, x.shape[axis] - 1] at the axis dimension.
 
     Args:
         x (Parameter): The input Parameter to add to.

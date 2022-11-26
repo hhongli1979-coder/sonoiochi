@@ -17,6 +17,7 @@
  */
 
 #include "abstract/dshape.h"
+#include "utils/shape_utils.h"
 
 namespace mindspore {
 namespace abstract {
@@ -76,13 +77,15 @@ std::string Shape::DumpText() const {
   buffer << "[";
   for (size_t i = 0; i < shape_.size(); i++) {
     buffer << (i > 0 ? ", " : "") << shape_[i];
-    if (shape_[i] == SHP_ANY && min_shape_.size() == shape_.size() && max_shape_.size() == shape_.size()) {
+    if (shape_[i] == kShapeDimAny && min_shape_.size() == shape_.size() && max_shape_.size() == shape_.size()) {
       buffer << "_" << min_shape_[i] << "^" << max_shape_[i];
     }
   }
   buffer << "]";
   return buffer.str();
 }
+
+bool Shape::IsDynamic() const { return mindspore::IsDynamic(shape_); }
 
 bool Shape::operator==(const BaseShape &other) const {
   if (tid() != other.tid()) {
@@ -98,10 +101,9 @@ bool Shape::operator==(const BaseShape &other) const {
   return (min_shape_ == other_shape.min_shape_) && (max_shape_ == other_shape.max_shape_);
 }
 
-const int64_t Shape::SHP_ANY;
 void Shape::Broaden() {
   for (size_t i = 0; i < shape_.size(); i++) {
-    shape_[i] = SHP_ANY;
+    shape_[i] = kShapeDimAny;
   }
 }
 

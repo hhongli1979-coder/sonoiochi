@@ -37,6 +37,7 @@ class OptimizeIRPassLib {
   SubstitutionPtr special_op_eliminate_;
   SubstitutionPtr ad_related_special_op_eliminate_;
   SubstitutionPtr zero_like_fill_zero_;
+  SubstitutionPtr mutable_op_eliminate_;
   SubstitutionPtr adjust_all_reduce_mul_add_;
   SubstitutionPtr float_depend_g_call_;
   //  ops eliminate
@@ -90,9 +91,6 @@ class OptimizeIRPassLib {
   SubstitutionPtr addn_zero_filter_;
   SubstitutionPtr addn_check_dump_;
 
-  // linspace
-  SubstitutionPtr lin_space_val_;
-
   // AccumulateNV2
   SubstitutionPtr accumulaten_eliminater_;
 
@@ -137,9 +135,6 @@ class OptimizeIRPassLib {
   // RowTensor Eliminate
   SubstitutionPtr row_tensor_eliminate_;
 
-  // MakeRowTensor Subsititution
-  SubstitutionPtr make_sparse_tensor_to_make_tuple_;
-
   // RowTensorAddZerosLike Eliminate
   SubstitutionPtr row_tensor_add_zeros_like_;
 
@@ -166,23 +161,6 @@ class OptimizeIRPassLib {
 
   // Workaround
   SubstitutionPtr stop_gradient_special_op_;
-
-  // ge TensorArray process
-  SubstitutionPtr ge_tensor_array_add_flow_;
-  SubstitutionPtr ge_tensor_array_cast_index_;
-
-  // sparse_softmax_cross_entropy_with_logits split for GE
-  SubstitutionPtr sparse_softmax_cross_entropy_with_logits_;
-  // ge AvgPoolGrad process
-  SubstitutionPtr avg_pool_grad_for_ge_;
-
-  // ge Dropout DropoutGrad process
-  SubstitutionPtr dropout_for_ge_;
-  SubstitutionPtr dropout_grad_for_ge_;
-  // ge Lamb process
-  SubstitutionPtr lamb_for_ge_;
-  // ge ClipByNorm process
-  SubstitutionPtr clip_by_norm_for_ge_;
 };
 
 // the collection of irpass for resolve action
@@ -198,6 +176,20 @@ class MetaUnpackPrepareLib {
   MetaUnpackPrepareLib();
   ~MetaUnpackPrepareLib() = default;
   SubstitutionPtr meta_unpack_prepare_;
+};
+
+class BpropMindIRPassLib {
+ public:
+  BpropMindIRPassLib();
+  ~BpropMindIRPassLib() = default;
+  SubstitutionPtr get_constexpr_ops_;
+  SubstitutionPtr get_class_type_;
+  SubstitutionPtr get_meta_fg_;
+  SubstitutionPtr get_primal_attr_;
+  SubstitutionPtr get_sub_func_graph_;
+  SubstitutionPtr class_type_resolve_;
+  SubstitutionPtr do_signature_resolve_;
+  SubstitutionPtr resolve_node_resolve_;
 };
 
 // predicate functions
@@ -259,6 +251,15 @@ inline bool IsCNodeSwitch(const AnfNodePtr &node) {
     }
   }
   return false;
+}
+
+// check if the cnode is a do_signature cnode
+inline bool IsCNodeDoSignature(const AnfNodePtr &node) {
+  auto cnode = dyn_cast_ptr<CNode>(node);
+  if (cnode == nullptr) {
+    return false;
+  }
+  return IsValueNode<prim::DoSignaturePrimitive>(cnode->input(0));
 }
 }  // namespace irpass
 }  // namespace opt

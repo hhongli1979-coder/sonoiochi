@@ -53,6 +53,13 @@ class ExecutionTree {
 
   class Iterator {
    public:
+    // support iterator traits
+    using iterator_category = std::bidirectional_iterator_tag;
+    using value_type = DatasetOp;
+    using difference_type = ptrdiff_t;
+    using pointer = DatasetOp *;
+    using reference = DatasetOp &;
+
     // Constructor
     // @param root The root node to start iterating from
     explicit Iterator(const std::shared_ptr<DatasetOp> &root = nullptr);
@@ -178,8 +185,9 @@ class ExecutionTree {
   std::shared_ptr<DatasetOp> root() const { return root_; }
 
   /// \brief The prepare phase walks the tree in post-order to perform modifications to get it ready for execution.
+  /// \param is_pull_mode - an indicator if it's in pull mode or not
   /// \return Status The status code returned
-  Status Prepare();
+  Status Prepare(bool is_pull_mode = false);
 
   /// \brief Return the pointer to the TaskGroup
   /// \return raw pointer to the TaskGroup

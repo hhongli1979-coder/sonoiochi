@@ -68,9 +68,9 @@ int GetPreferredDim(const CNodePtr &cnode, int input_index, const std::vector<in
 
 std::vector<int> ConvertShapeVectorToInt32(const ShapeVector &dims);
 
-int DeQuantData(const mindspore::MSTensor *tensor, std::vector<double> *dequant_data, int preferred_dim = 0);
+int DeQuantData(const mindspore::MSTensor *tensor, std::vector<double> *dequant_data);
 
-int GetQuantType(const CNodePtr &cnode);
+int GetQuantType(const CNodePtr &cnode, schema::QuantType *quant_type);
 
 void GetFuncGraphs(const FuncGraphPtr &func_graph, std::set<FuncGraphPtr> *all_func_graphs);
 
@@ -78,7 +78,9 @@ int UpdateDataType(const AnfNodePtr &cnode, TypeId new_data_type);
 
 ValueNodePtr NewQuantCastPrimitive(int src_type, int dst_type,
                                    const std::vector<schema::QuantParamT> &input_quant_params,
-                                   const std::vector<schema::QuantParamT> &output_quant_params);
+                                   const std::vector<schema::QuantParamT> &output_quant_params, int axis = 0,
+                                   bool set_quant_flag = true);
+
 bool IsGraphInDTypeCast(const CNodePtr &cnode);
 
 bool IsGraphOutDTypeCast(const FuncGraphPtr &func_graph, const CNodePtr &cnode);
@@ -87,7 +89,7 @@ int GetCastNodeType(const FuncGraphPtr &func_graph, const CNodePtr &cnode, CastN
 
 template <typename T>
 int DeQuantData(const int8_t *tensor_data, int64_t elements_num, std::vector<mindspore::QuantParam> quant_params,
-                std::vector<T> *dequant_data, int preferred_dim = 0) {
+                std::vector<T> *dequant_data) {
   if (quant_params.size() != 1) {
     MS_LOG(ERROR) << "unexpected quant_params size: " << quant_params.size() << " only support per-layer now.";
     return RET_ERROR;
@@ -117,6 +119,11 @@ bool CheckNodeInSet(const CNodePtr &cnode, const std::set<PrimitivePtr> &support
 int GetElementNumFromShape(const std::vector<int> &dims, int *total_size);
 
 int GetBucketAllIndex(const std::vector<int> &dims, int preferred_dim,
-                      std::vector<std::vector<int>> *buckets_data_index);
+                      std::vector<std::vector<size_t>> *buckets_data_index);
+
+bool CheckControlFlowType(const AnfNodePtr &node);
+
+int CloneFuncGraph(const FuncGraphPtr &func_graph, const std::shared_ptr<ConverterPara> &param,
+                   FuncGraphPtr *func_graph_bak);
 }  // namespace mindspore::lite::quant
 #endif  // MINDSPORE_LITE_TOOLS_CONVERTER_QUANTIZER_QUANTIZE_UTIL_H_

@@ -13,7 +13,7 @@
 # limitations under the License.
 # ==============================================================================
 """
-Test USPS dataset operators
+Test USPS dataset operations
 """
 import os
 
@@ -76,7 +76,7 @@ def test_sbu_content_check():
     # in this example, each dictionary has keys "image" and "caption"
     for i, data in enumerate(dataset.create_dict_iterator(num_epochs=1, output_numpy=True)):
         assert data["image"].shape == images[i].shape
-        assert data["caption"].item().decode("utf8") == captions[i]
+        assert data["caption"] == captions[i]
         num_iter += 1
     assert num_iter == 5
 
@@ -93,7 +93,7 @@ def test_sbu_case():
     repeat_num = 4
     dataset = dataset.repeat(repeat_num)
     batch_size = 2
-    dataset = dataset.batch(batch_size, drop_remainder=True, pad_info={})
+    dataset = dataset.batch(batch_size, drop_remainder=True)
 
     num = 0
     for _ in dataset.create_dict_iterator(num_epochs=1, output_numpy=True):
@@ -107,7 +107,7 @@ def test_sbu_case():
     repeat_num = 4
     dataset = dataset.repeat(repeat_num)
     batch_size = 2
-    dataset = dataset.batch(batch_size, drop_remainder=True, pad_info={})
+    dataset = dataset.batch(batch_size, drop_remainder=True)
 
     num = 0
     for _ in dataset.create_dict_iterator(num_epochs=1, output_numpy=True):
@@ -232,7 +232,7 @@ def test_sbu_exception():
     def exception_func(item):
         raise Exception("Error occur!")
 
-    error_msg_8 = "The corresponding data files"
+    error_msg_8 = "The corresponding data file is"
     with pytest.raises(RuntimeError, match=error_msg_8):
         dataset = ds.SBUDataset(DATA_DIR, decode=True)
         dataset = dataset.map(operations=exception_func, input_columns=["image"], num_parallel_workers=1)
@@ -271,13 +271,13 @@ def test_sbu_visualize(plot=False):
     image_list, caption_list = [], []
     for item in dataset.create_dict_iterator(num_epochs=1, output_numpy=True):
         image = item["image"]
-        caption = item["caption"].item().decode("utf8")
+        caption = item["caption"]
         image_list.append(image)
         caption_list.append("caption {}".format(caption))
         assert isinstance(image, np.ndarray)
 
         assert image.dtype == np.uint8
-        assert isinstance(caption, str)
+        assert caption.dtype.type == np.str_
         num_iter += 1
     assert num_iter == 5
     if plot:

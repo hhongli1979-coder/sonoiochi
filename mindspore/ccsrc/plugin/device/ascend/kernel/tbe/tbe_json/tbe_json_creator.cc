@@ -32,6 +32,8 @@
 #include "include/common/utils/json_operation_utils.h"
 #include "include/common/utils/convert_utils.h"
 #include "plugin/device/ascend/kernel/tbe/tbe_json/tbe_json_utils.h"
+#include "plugin/device/ascend/kernel/tbe/tbe_kernel_select/tbe_select_utils.h"
+#include "kernel/oplib/super_bar.h"
 
 namespace mindspore::kernel {
 namespace {
@@ -77,36 +79,69 @@ static std::map<ATTR_DTYPE, std::string> tbe_attr_dtype_to_string_map = {
   {ATTR_LIST_LIST_FLOAT, "list_list_float"},
 };
 
-bool ParseListIntValue(const mindspore::ValuePtr &value, std::vector<int64_t> *attr_value) {
+bool ParseAttrListInt(const mindspore::ValuePtr &value, nlohmann::json *attr_obj) {
+  MS_EXCEPTION_IF_NULL(value);
+  MS_EXCEPTION_IF_NULL(attr_obj);
+  std::vector<int64_t> attr_value;
   auto value_type = value->type();
   if (value_type == nullptr) {
     MS_LOG(ERROR) << "Value's type is null.";
     return false;
   }
   if (value_type->ToString() == kVTypeInt64) {
-    attr_value->push_back(GetValue<int64_t>(value));
+    attr_value.push_back(GetValue<int64_t>(value));
   } else {
     auto vec = value->isa<ValueTuple>() ? value->cast<ValueTuplePtr>()->value() : value->cast<ValueListPtr>()->value();
     if (!vec.empty()) {
       if (vec[0]->isa<Int32Imm>()) {
         std::vector<int32_t> attr_value_me = GetValue<std::vector<int32_t>>(value);
-        (void)std::transform(attr_value_me.begin(), attr_value_me.end(), std::back_inserter(*attr_value),
+        (void)std::transform(attr_value_me.begin(), attr_value_me.end(), std::back_inserter(attr_value),
                              [](const int &value) { return static_cast<int64_t>(value); });
       } else {
-        *attr_value = GetValue<std::vector<int64_t>>(value);
+        attr_value = GetValue<std::vector<int64_t>>(value);
       }
     }
   }
+  (*attr_obj)[kJValue] = attr_value;
   return true;
 }
 
-void ParseFloat(const mindspore::ValuePtr &value, nlohmann::json *attr_obj) {
+bool ParseAttrListFloat(const mindspore::ValuePtr &value, nlohmann::json *attr_obj) {
+  MS_EXCEPTION_IF_NULL(value);
+  MS_EXCEPTION_IF_NULL(attr_obj);
+  auto value_type = value->type();
+  if (value_type == nullptr) {
+    MS_LOG(ERROR) << "Value's type is null.";
+    return false;
+  }
+  (*attr_obj)[kJValue] = value_type->ToString() == kVTypeFloat ? std::vector<float>{GetValue<float>(value)}
+                                                               : GetValue<std::vector<float>>(value);
+  return true;
+}
+
+bool ParseAttrFloat(const mindspore::ValuePtr &value, nlohmann::json *attr_obj) {
   auto attr_value = GetValue<float>(value);
   if (std::isinf(attr_value)) {
     (*attr_obj)[kJValue] = (attr_value < 0) ? "-inf" : "inf";
-    return;
+    return true;
   }
   (*attr_obj)[kJValue] = attr_value;
+  return true;
+}
+
+bool ParseAttrInt32(const mindspore::ValuePtr &value, nlohmann::json *attr_obj) {
+  MS_EXCEPTION_IF_NULL(value);
+  MS_EXCEPTION_IF_NULL(attr_obj);
+  if (value->isa<Int32Imm>()) {
+    (*attr_obj)[kJValue] = GetValue<int>(value);
+  } else if (value->isa<Int64Imm>()) {
+    (*attr_obj)[kJValue] = GetValue<int64_t>(value);
+  } else {
+    MS_LOG(ERROR) << "Parse int32 attr value failed. Attr value:" << value->ToString()
+                  << ", Type:" << value->type_name();
+    return false;
+  }
+  return true;
 }
 
 bool ParseAttrValue(const std::string &type, const mindspore::ValuePtr &value, nlohmann::json *attr_obj) {
@@ -130,8 +165,7 @@ bool ParseAttrValue(const std::string &type, const mindspore::ValuePtr &value, n
 
   switch (result->second) {
     case ATTR_DTYPE::ATTR_INT32:
-      (*attr_obj)[kJValue] = value->isa<Int32Imm>() ? GetValue<int>(value) : GetValue<int64_t>(value);
-      break;
+      return ParseAttrInt32(value, attr_obj);
     case ATTR_DTYPE::ATTR_INT64:
       (*attr_obj)[kJValue] = GetValue<int64_t>(value);
       break;
@@ -144,36 +178,20 @@ bool ParseAttrValue(const std::string &type, const mindspore::ValuePtr &value, n
       (*attr_obj)[kJValue] = GetValue<bool>(value);
       break;
     case ATTR_DTYPE::ATTR_FLOAT32:
-      ParseFloat(value, attr_obj);
-      break;
-    case ATTR_DTYPE::ATTR_LIST_INT32: {
-      std::vector<int64_t> attr_value;
-      if (!ParseListIntValue(value, &attr_value)) {
-        MS_LOG(ERROR) << "Parse list_value failed, maybe the input is a nullptr.";
-        return false;
-      }
-      (*attr_obj)[kJValue] = attr_value;
-      break;
-    }
-    case ATTR_DTYPE::ATTR_LIST_FLOAT32: {
-      auto value_type = value->type();
-      if (value_type == nullptr) {
-        MS_LOG(ERROR) << "Value's type is null.";
-        return false;
-      }
-      (*attr_obj)[kJValue] = value_type->ToString() == kVTypeFloat ? std::vector<float>{GetValue<float>(value)}
-                                                                   : GetValue<std::vector<float>>(value);
-      break;
-    }
+      return ParseAttrFloat(value, attr_obj);
+    case ATTR_DTYPE::ATTR_LIST_INT32:
+      return ParseAttrListInt(value, attr_obj);
+    case ATTR_DTYPE::ATTR_LIST_FLOAT32:
+      return ParseAttrListFloat(value, attr_obj);
     case ATTR_DTYPE::ATTR_LIST_UINT64:
       (*attr_obj)[kJValue] = GetValue<std::vector<size_t>>(value);
       break;
     case ATTR_DTYPE::ATTR_LIST_LIST_INT64:
       (*attr_obj)[kJValue] = GetValue<std::vector<std::vector<int64_t>>>(value);
       break;
-
     default:
-      MS_LOG(ERROR) << "Type: " << type << "not support";
+      MS_LOG(ERROR) << "Parse attr value failed. Attr Type: " << type << "not support. Attr value:" << value->ToString()
+                    << ", Type:" << value->type_name();
       return false;
   }
   return true;
@@ -338,32 +356,41 @@ void TbeJsonCreator::GenAttrsJson(const AnfNodePtr &anf_node, const OpInfoPtr &o
   auto primitive = common::AnfAlgo::GetCNodePrimitive(anf_node);
   MS_EXCEPTION_IF_NULL(primitive);
   for (const auto &attr_ptr : attrs_ptr) {
-    std::string attr_name = attr_ptr->name();
+    std::string op_info_attr_name = attr_ptr->name();
+    auto attr_name = SuperBar::GetSBMSAttrByKernelAttr(op_name, op_info_attr_name);
     nlohmann::json attr_obj;
-    attr_obj[kJName] = attr_name;
-    if (primitive->GetAttr(attr_name) != nullptr) {
+    attr_obj[kJName] = op_info_attr_name;
+    if (primitive->HasAttr(attr_name)) {
       if (!ParseAttrValue(attr_ptr->type(), primitive->GetAttr(attr_name), &attr_obj)) {
-        MS_LOG(EXCEPTION) << "op [ " << op_info->op_name() << " ]'s attr [ " << attr_name << " ] generates failed";
+        MS_LOG(EXCEPTION) << "Parse op [ " << op_info->op_name() << " ]'s kernel attr [ " << op_info_attr_name
+                          << " ], ms attr name [" << attr_name << "] "
+                          << ", attr text:" << primitive->GetAttrsText() << "node: " << anf_node->DebugString()
+                          << ", full name:" << anf_node->fullname_with_scope();
       }
       attr_obj[kJValid] = true;
     } else {
       auto default_value = attr_ptr->default_value();
-      if (!default_value.empty()) {
-        if (!ParseAttrDefaultValue(attr_ptr->type(), default_value, &attr_obj)) {
-          MS_LOG(EXCEPTION) << "op [ " << op_info->op_name() << " ]'s default attr [ " << attr_name
-                            << " ] generates failed";
-        }
-        attr_obj[kJValid] = true;
-      } else {
-        MS_LOG(DEBUG) << "Op " << op_name << "'s attr \"" << attr_name
-                      << "\" should have a default value, node:" << anf_node->fullname_with_scope();
-        if (!op_info->impl_path().empty() && attr_ptr->param_type() == kJParamRequred) {
-          MS_LOG(EXCEPTION) << "Op " << op_info->op_name() << "'s attr \"" << attr_name
-                            << "\" is required, but not set, node: " << anf_node->fullname_with_scope();
-        } else {
-          attr_obj[kJValid] = false;
-        }
+      if (default_value.empty()) {
+        default_value = kernel::SuperBar::GetSBNodeAttrDefaultValue(op_name, op_info_attr_name);
       }
+      if (default_value.empty()) {
+        if (attr_ptr->param_type() == kJParamRequred) {
+          MS_LOG(EXCEPTION) << "Get op [ " << op_info->op_name() << " ]'s kernel attr [ " << op_info_attr_name
+                            << " ], ms attr name [" << attr_name << "] "
+                            << ", attr text:" << primitive->GetAttrsText() << "node: " << anf_node->DebugString()
+                            << ", full name:" << anf_node->fullname_with_scope();
+        }
+        attr_obj[kJValid] = false;
+        continue;
+      }
+
+      if (!ParseAttrDefaultValue(attr_ptr->type(), default_value, &attr_obj)) {
+        MS_LOG(EXCEPTION) << "Get op [ " << op_info->op_name() << " ]'s kernel attr [ " << op_info_attr_name
+                          << " ], ms attr name [" << attr_name << "] "
+                          << ", attr text:" << primitive->GetAttrsText() << "node: " << anf_node->DebugString()
+                          << ", full name:" << anf_node->fullname_with_scope();
+      }
+      attr_obj[kJValid] = true;
     }
     (*attrs_json).push_back(attr_obj);
   }
@@ -388,7 +415,7 @@ void TbeJsonCreator::GenAttrsDescJson(const AnfNodePtr &anf_node, nlohmann::json
 
   nlohmann::json attrs_desc;
   for (const auto &attr : attrs_json) {
-    if (GetJsonValue<std::string>(attr, kJName) != kJIsRef && GetJsonValue<bool>(attr, kJValid)) {
+    if (GetJsonValue<bool>(attr, kJValid)) {
       attrs_desc.push_back(attr.at(kJValue));
     }
   }
@@ -404,7 +431,7 @@ void TbeJsonCreator::GenComputeCommonJson(const AnfNodePtr &anf_node, nlohmann::
   MS_EXCEPTION_IF_NULL(cnode);
   auto op_name = common::AnfAlgo::GetCNodeName(cnode);
   auto op_info_ptr = tbe::TbeDynamicShapeUtil::FindOp(op_name, cnode);
-  auto func_name = op_info_ptr->kernel_name();
+  auto func_name = op_info_ptr->kernel();
   (*compute_json)[kJFuncName] = func_name;
   auto python_module_path = op_info_ptr->impl_path();
   if (python_module_path.empty()) {
@@ -412,10 +439,8 @@ void TbeJsonCreator::GenComputeCommonJson(const AnfNodePtr &anf_node, nlohmann::
   }
 
   auto dynamic_compile_static = op_info_ptr->dynamic_compile_static();
-  auto is_dynamic = op_info_ptr->dynamic_shape() && tbe::TbeDynamicShapeUtil::GetDynamicShapeAttr(anf_node);
-  auto is_dynamic_impl = is_dynamic || dynamic_compile_static || common::AnfAlgo::IsKernelDynamicImpl(anf_node);
-  auto iter = tbe::opTypeAdapter.find(op_name);
-  (*compute_json)[kJType] = (iter != tbe::opTypeAdapter.end()) ? iter->second : op_name;
+  auto is_dynamic_impl = IsKernelDynamicImpl(anf_node);
+  (*compute_json)[kJType] = op_name;
   (*compute_json)[kJPyModulePath] = python_module_path;
   (*compute_json)[kJDynamicCompileStatic] = dynamic_compile_static;
   (*compute_json)[kJIsDynamicImpl] = is_dynamic_impl;
@@ -475,6 +500,7 @@ void TbeJsonCreator::GenDesJsonCommon(nlohmann::json *output_desc) const {
 }
 
 void ParseConstValue(const mindspore::ValuePtr &value, nlohmann::json *json_obj) {
+  MS_EXCEPTION_IF_NULL(json_obj);
   if (value->isa<tensor::Tensor>()) {
     auto tensor = value->cast<tensor::TensorPtr>();
     MS_EXCEPTION_IF_NULL(tensor);
@@ -531,20 +557,46 @@ void ParseConstValue(const mindspore::ValuePtr &value, nlohmann::json *json_obj)
   }
 }
 
+size_t RealInputIdxToOpInfoIdx(const AnfNodePtr &anf_node, size_t real_input_index) {
+  MS_EXCEPTION_IF_NULL(anf_node);
+  auto cnode = anf_node->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(cnode);
+  if (!common::AnfAlgo::HasNodeAttr(kAttrDynInputSizes, cnode)) {
+    return real_input_index;
+  }
+  auto dyn_input_sizes = common::AnfAlgo::GetNodeAttr<std::vector<int64_t>>(cnode, kAttrDynInputSizes);
+  size_t index = 0;
+  size_t ret = UINT_MAX;
+  for (size_t i = 0; i < dyn_input_sizes.size(); ++i) {
+    index += dyn_input_sizes[i] == -1 ? 1 : dyn_input_sizes[i];
+    if (index > real_input_index) {
+      ret = i;
+      break;
+    }
+  }
+
+  if (ret == UINT_MAX) {
+    MS_LOG(ERROR) << "Can't get op info index for node " << anf_node->fullname_with_scope()
+                  << ", real input index:" << real_input_index << ", dynamic input sizes:" << dyn_input_sizes;
+  }
+  return ret;
+}
+
 void TbeJsonCreator::GenInputConstValue(const AnfNodePtr &anf_node, size_t real_input_index,
                                         nlohmann::json *input_desc) const {
   MS_EXCEPTION_IF_NULL(anf_node);
   MS_EXCEPTION_IF_NULL(input_desc);
-  auto kernel_info = dynamic_cast<device::KernelInfo *>(anf_node->kernel_info());
-  MS_EXCEPTION_IF_NULL(kernel_info);
-  auto build_info = kernel_info->select_kernel_build_info();
-  MS_EXCEPTION_IF_NULL(build_info);
-  auto value_depend = build_info->GetInputValueDepend(real_input_index);
+  auto cnode = anf_node->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(cnode);
+  auto op_info_index = RealInputIdxToOpInfoIdx(anf_node, real_input_index);
+  auto op_name = common::AnfAlgo::GetCNodeName(cnode);
+  auto op_info_ptr = tbe::TbeDynamicShapeUtil::FindOp(op_name, cnode);
+  MS_EXCEPTION_IF_NULL(op_info_ptr);
+  auto op_io_info = op_info_ptr->inputs_ptr().at(op_info_index);
+  auto value_depend = op_io_info->value_depend();
   if (value_depend.empty() || value_depend == kIgnored) {
     return;
   }
-  auto cnode = anf_node->cast<CNodePtr>();
-  MS_EXCEPTION_IF_NULL(cnode);
   auto input_node = cnode->inputs()[real_input_index + 1];
   if (common::AnfAlgo::CheckPrimitiveType(input_node, prim::kPrimDepend)) {
     input_node = common::AnfAlgo::VisitKernel(input_node, 0).first;

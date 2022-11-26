@@ -31,6 +31,9 @@
 #include "abstract/ops/infer_functions.h"
 #include "include/common/utils/convert_utils_py.h"
 #include "include/common/utils/utils.h"
+#ifdef _MSC_VER
+#include "include/common/pybind_api/api_register.h"
+#endif
 
 namespace mindspore {
 namespace abstract {
@@ -264,6 +267,7 @@ bool CheckPythonIsInstance(const py::object &x, const AbstractBasePtr &cmp, cons
 }
 
 bool CheckIsInstanceForFunc(const py::object &x_py_obj, const AbstractBasePtr &cmp, const py::module &mod) {
+  MS_EXCEPTION_IF_NULL(cmp);
   if (cmp->isa<abstract::AbstractTuple>()) {
     const auto &cmp_tuple_elements = cmp->cast<abstract::AbstractTuplePtr>()->elements();
     return std::any_of(
@@ -283,6 +287,7 @@ bool CheckIsInstanceForFunc(const py::object &x_py_obj, const AbstractBasePtr &c
 }
 
 bool CheckIsInstanceForSparse(const AbstractBasePtr &cmp, const std::string &target) {
+  MS_EXCEPTION_IF_NULL(cmp);
   if (!cmp->isa<abstract::AbstractTuple>()) {
     return cmp->ToString() == target;
   }
@@ -292,6 +297,7 @@ bool CheckIsInstanceForSparse(const AbstractBasePtr &cmp, const std::string &tar
 }
 
 py::object GetPrimitivePyObj(const abstract::PrimitiveAbstractClosurePtr &prim_abs) {
+  MS_EXCEPTION_IF_NULL(prim_abs);
   auto prim = prim_abs->prim();
   MS_EXCEPTION_IF_NULL(prim);
   auto prim_signature = prim->cast<prim::DoSignaturePrimitivePtr>();
@@ -303,24 +309,20 @@ py::object GetPrimitivePyObj(const abstract::PrimitiveAbstractClosurePtr &prim_a
 }
 
 py::object GetMsClassPyObj(const abstract::PartialAbstractClosurePtr &ms_class_abs) {
+  MS_EXCEPTION_IF_NULL(ms_class_abs);
   const auto &ms_class_args = ms_class_abs->args();
   if (ms_class_args.size() != 1) {
     MS_LOG(EXCEPTION) << "When the first input to IsInstance is PartialAbstractClosure, its args size should be 1 but "
                       << "got: " << ms_class_args.size() << ".";
   }
   auto first_arg = ms_class_args[0];
-  auto arg_type = first_arg->BuildType();
-  auto arg_type_id = arg_type->type_id();
-  if (arg_type_id != kObjectTypeClass) {
-    MS_LOG(EXCEPTION) << "When the first input to IsInstance is PartialAbstractClosure, its first arg should be of "
-                      << "type kObjectTypeClass but got: " << TypeIdToString(arg_type_id) << ".";
-  }
   auto class_value = first_arg->BuildValue();
   MS_EXCEPTION_IF_NULL(class_value);
   return ValueToPyData(class_value);
 }
 
 bool CheckCmpValid(const AbstractBasePtr &cmp) {
+  MS_EXCEPTION_IF_NULL(cmp);
   if (cmp->isa<abstract::AbstractSequence>()) {
     if (!cmp->isa<abstract::AbstractTuple>()) {
       return false;
@@ -352,7 +354,7 @@ bool CheckCmpValid(const AbstractBasePtr &cmp) {
     }
     return cmp_type_id == kMetaTypeTypeType;
   }
-  return std::find(kSparsePrimStr.begin(), kSparsePrimStr.end(), cmp->ToString()) != kSparsePrimStr.end();
+  return std::find(kSparsePrimStr.cbegin(), kSparsePrimStr.cend(), cmp->ToString()) != kSparsePrimStr.cend();
 }
 
 AbstractBasePtr InferImplIsInstance(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
@@ -360,6 +362,7 @@ AbstractBasePtr InferImplIsInstance(const AnalysisEnginePtr &, const PrimitivePt
   MS_EXCEPTION_IF_NULL(primitive);
   constexpr size_t args_num = 2;
   CheckArgsSize(primitive->name(), args_spec_list, args_num);
+  py::gil_scoped_acquire gil;
   py::module mod = python_adapter::GetPyModule(parse::PYTHON_MOD_PARSE_MODULE);
   auto x = args_spec_list[0];
   auto cmp = args_spec_list[1];
@@ -374,6 +377,7 @@ AbstractBasePtr InferImplIsInstance(const AnalysisEnginePtr &, const PrimitivePt
   }
 
   // x is Cell object.
+  MS_EXCEPTION_IF_NULL(x);
   if (x->isa<abstract::FuncGraphAbstractClosure>()) {
     auto x_fg = x->cast<abstract::FuncGraphAbstractClosurePtr>()->func_graph();
     MS_EXCEPTION_IF_NULL(x_fg);
@@ -611,12 +615,14 @@ AbstractBasePtr InferImplTupleDiv(const AnalysisEnginePtr &, const PrimitivePtr 
   MS_LOG(INFO) << "The shape of dividend:" << shape_x->ToString() << ", the shape of divisor:" << div_shp->ToString();
 
   auto div_shp_value = div_shp->BuildValue();
+  MS_EXCEPTION_IF_NULL(div_shp_value);
   if (div_shp_value->isa<AnyValue>()) {
     MS_LOG(EXCEPTION) << "The 'tuple_div' operator shape's data field can't be anything, but got "
                       << args_spec_list[0]->ToString() << ".";
   }
 
   auto shape_x_value = shape_x->BuildValue();
+  MS_EXCEPTION_IF_NULL(shape_x_value);
   if (shape_x_value->isa<AnyValue>()) {
     MS_LOG(EXCEPTION) << "The 'tuple_div' operator shape's data field can't be anything, but got "
                       << args_spec_list[1]->ToString() << ".";
@@ -626,12 +632,16 @@ AbstractBasePtr InferImplTupleDiv(const AnalysisEnginePtr &, const PrimitivePtr 
     MS_LOG(EXCEPTION) << "The size of inputs of 'tuple_div' operator must be the same, but the size of divisor tuple is"
                       << " " << div_shp->size() << ", the size of dividend tuple is " << shape_x->size() << ".";
   }
-
-  auto shape_x_data = shape_x_value->cast<ValueTuplePtr>()->value();
-  auto div_shape_data = div_shp_value->cast<ValueTuplePtr>()->value();
+  auto shape_x_tuple_value = shape_x_value->cast<ValueTuplePtr>();
+  auto div_shape_tuple_value = div_shp_value->cast<ValueTuplePtr>();
+  MS_EXCEPTION_IF_NULL(shape_x_tuple_value);
+  MS_EXCEPTION_IF_NULL(div_shape_tuple_value);
+  auto shape_x_data = shape_x_tuple_value->value();
+  auto div_shape_data = div_shape_tuple_value->value();
   AbstractBasePtrList values;
 
   for (size_t i = 0; i < div_shape_data.size(); i++) {
+    MS_EXCEPTION_IF_NULL(div_shape_data[i]);
     if (div_shape_data[i]->cast<Int64ImmPtr>() == nullptr) {
       auto value_type = div_shape_data[i]->type();
       std::string str_type;
@@ -643,8 +653,8 @@ AbstractBasePtr InferImplTupleDiv(const AnalysisEnginePtr &, const PrimitivePtr 
       MS_LOG(EXCEPTION) << "The data type of inputs of 'tuple_div' operator should be an int64 number, but got a "
                         << str_type << " number " << div_shape_data[i]->ToString() << ".";
     }
-    int64_t shapex_value = GetValue<int64_t>(shape_x_data[i]);
-    int64_t div_value = GetValue<int64_t>(div_shape_data[i]);
+    auto shapex_value = GetValue<int64_t>(shape_x_data[i]);
+    auto div_value = GetValue<int64_t>(div_shape_data[i]);
     MS_LOG(DEBUG) << "div_shp_shape data shapex_value :" << shapex_value << " div_value: " << div_value;
     if (div_value == 0) {
       MS_LOG(EXCEPTION) << "The divisor value should not be 0!";
@@ -939,18 +949,32 @@ AbstractBasePtr InferImplVmap(const AnalysisEnginePtr &, const PrimitivePtr &pri
   auto fn_arg = args_spec_list[0];
   MS_LOG(DEBUG) << "Evaluate Vmap: " << fn_arg->ToString() << ".";
 
-  AbstractFunctionPtr x = dyn_cast<AbstractFunction>(fn_arg);
-  MS_EXCEPTION_IF_NULL(x);
-
+  AbstractFuncAtomPtrList vmap_v;
   ValuePtr in_axes = primitive->GetAttr("in_axes");
   ValuePtr out_axes = primitive->GetAttr("out_axes");
+  ValuePtr cell_size_value = primitive->GetAttr("cell_size");
+  MS_EXCEPTION_IF_NULL(cell_size_value);
+  auto cell_size = cell_size_value->isa<UInt64Imm>() ? dyn_cast<UInt64Imm>(cell_size_value)->value() : 0;
 
-  AbstractFuncAtomPtrList vmap_v;
-  auto build_vmap_v = [&vmap_v, &in_axes, &out_axes](const AbstractFuncAtomPtr &func) {
-    auto vmap_closure = std::make_shared<VmapTransformedAbstractClosure>(func, in_axes, out_axes);
-    vmap_v.push_back(vmap_closure);
+  auto traverse_fn = [&vmap_v, &in_axes, &out_axes, &cell_size](const AbstractBasePtr &fn_arg) {
+    AbstractFunctionPtr x = dyn_cast<AbstractFunction>(fn_arg);
+    MS_EXCEPTION_IF_NULL(x);
+    auto build_vmap_v = [&vmap_v, &in_axes, &out_axes, &cell_size](const AbstractFuncAtomPtr &func) {
+      auto vmap_closure = std::make_shared<VmapTransformedAbstractClosure>(func, in_axes, out_axes, cell_size);
+      vmap_v.push_back(vmap_closure);
+    };
+    x->Visit(build_vmap_v);
   };
-  x->Visit(build_vmap_v);
+
+  AbstractTuplePtr cell_list = dyn_cast<AbstractTuple>(fn_arg);
+  if (cell_list != nullptr) {
+    const auto &cell_list_fns = cell_list->elements();
+    for (const auto &fn : cell_list_fns) {
+      traverse_fn(fn);
+    }
+  } else {
+    traverse_fn(fn_arg);
+  }
 
   return AbstractFunction::MakeAbstractFunction(vmap_v);
 }
@@ -1030,10 +1054,11 @@ AbstractBasePtr InferImplStringGetItem(const AnalysisEnginePtr &, const Primitiv
     num += len;
   }
   std::string res;
-  res.append(1, str.at(num));
+  (void)res.append(1, str.at(num));
   return std::make_shared<AbstractScalar>(res);
 }
 
+#ifndef _MSC_VER
 // String
 REGISTER_PRIMITIVE_FRONT_EVAL_IMPL(StringMul, prim::kPrimStringMul, InferImplStringMul, nullptr);
 REGISTER_PRIMITIVE_FRONT_EVAL_IMPL(StringGetItem, prim::kPrimStringGetItem, InferImplStringGetItem, nullptr);
@@ -1069,5 +1094,44 @@ REGISTER_PRIMITIVE_FRONT_EVAL_IMPL(MakeRange, prim::kPrimMakeRange, InferImplMak
 REGISTER_PRIMITIVE_FRONT_EVAL_IMPL(Taylor, prim::kPrimTaylor, InferImplTaylor, nullptr);
 REGISTER_PRIMITIVE_FRONT_EVAL_IMPL(Shard, prim::kPrimShard, InferImplShard, nullptr);
 REGISTER_PRIMITIVE_FRONT_EVAL_IMPL(Vmap, prim::kPrimVmap, InferImplVmap, nullptr);
+#else
+void RegPrimitiveFrontEval() {
+  // String
+  abstract::RegisterStandardPrimitiveEvalHelper(prim::kPrimStringMul, InferImplStringMul, nullptr);
+  abstract::RegisterStandardPrimitiveEvalHelper(prim::kPrimStringGetItem, InferImplStringGetItem, nullptr);
+  // Tuple
+  abstract::RegisterStandardPrimitiveEvalHelper(prim::kPrimTupleReversed, InferImplTupleReversed, nullptr);
+  abstract::RegisterStandardPrimitiveEvalHelper(prim::kPrimTupleDiv, InferImplTupleDiv, nullptr);
+  abstract::RegisterStandardPrimitiveEvalHelper(prim::kPrimTupleToArray, InferImplTuple2Array, nullptr);
+  abstract::RegisterStandardPrimitiveEvalHelper(prim::kPrimTupleEqual, InferImplTupleEqual, nullptr);
+  // List
+  abstract::RegisterStandardPrimitiveEvalHelper(prim::kPrimListReduce, InferImplListReduce, nullptr);
+  abstract::RegisterStandardPrimitiveEvalHelper(prim::kPrimListEqual, InferImplListEqual, nullptr);
+  // Dict
+  abstract::RegisterStandardPrimitiveEvalHelper(prim::kPrimDictLen, InferImplDictLen, nullptr);
+  // Slice
+  abstract::RegisterStandardPrimitiveEvalHelper(prim::kPrimMakeSlice, InferImplMakeSlice, nullptr);
+  abstract::RegisterStandardPrimitiveEvalHelper(prim::kPrimSliceGetItem, InferImplSliceGetItem, nullptr);
+  // Type
+  abstract::RegisterStandardPrimitiveEvalHelper(prim::kPrimTypeOf, InferImplTypeof, nullptr);
+  abstract::RegisterStandardPrimitiveEvalHelper(prim::kPrimTopTypeOf, InferImplTopTypeof, nullptr);
+  abstract::RegisterStandardPrimitiveEvalHelper(prim::kPrimHasType, InferImplHasType, nullptr);
+  abstract::RegisterStandardPrimitiveEvalHelper(prim::kPrimIsInstance, InferImplIsInstance, nullptr);
+  // Shape
+  abstract::RegisterStandardPrimitiveEvalHelper(prim::kPrimReducedShape, InferImplReduceShape, nullptr);
+  abstract::RegisterStandardPrimitiveEvalHelper(prim::kPrimShapeMul, InferImplShapeMul, nullptr);
+  // Auto-Grad
+  abstract::RegisterStandardPrimitiveEvalHelper(prim::kPrimStopGradient, InferImplStopGradient, nullptr);
+  abstract::RegisterStandardPrimitiveEvalHelper(prim::kPrimFakeBprop, InferImplFakeBprop, nullptr);
+  abstract::RegisterStandardPrimitiveEvalHelper(prim::kPrimJ, InferImplJ, nullptr);
+  abstract::RegisterStandardPrimitiveEvalHelper(prim::kPrimBroadcastGradientArgs, InferImplBroadcastGradientArgs,
+                                                nullptr);
+  // Other
+  abstract::RegisterStandardPrimitiveEvalHelper(prim::kPrimMakeRange, InferImplMakeRange, nullptr);
+  abstract::RegisterStandardPrimitiveEvalHelper(prim::kPrimTaylor, InferImplTaylor, nullptr);
+  abstract::RegisterStandardPrimitiveEvalHelper(prim::kPrimShard, InferImplShard, nullptr);
+  abstract::RegisterStandardPrimitiveEvalHelper(prim::kPrimVmap, InferImplVmap, nullptr);
+}
+#endif
 }  // namespace abstract
 }  // namespace mindspore

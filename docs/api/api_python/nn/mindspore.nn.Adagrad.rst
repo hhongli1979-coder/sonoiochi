@@ -8,6 +8,8 @@ mindspore.nn.Adagrad
     Adagrad用于在线学习和随机优化。
     请参阅论文 `Efficient Learning using Forward-Backward Splitting <https://proceedings.neurips.cc/paper/2009/file/621bf66ddb7c962aa0d22ac97d69b793-Paper.pdf>`_。
 
+    Adagrad可以根据不同参数的样本数量不均，自适应地给每个参数分配不同的学习率。
+
     公式如下：
 
     .. math::
@@ -33,7 +35,7 @@ mindspore.nn.Adagrad
             &\hline \\
        \end{array}
 
-    :math:`state\_sum` 表示梯度平方的累积和 :math:`accum` ，:math:`g` 表示 `grads` ，:math:`\lambda` 代表 `weight_decay`  。
+    :math:`state\_sum` 表示梯度平方的累积和 :math:`accum` 。:math:`g` 表示 `grads` ，:math:`\lambda` 代表 `weight_decay`  。
     :math:`\gamma` 代表 `learning_rate`，:math:`w` 代表 `params` 。
 
     .. note::
@@ -49,7 +51,7 @@ mindspore.nn.Adagrad
           .. include:: mindspore.nn.optim_group_order.rst
 
         - **accum** (float) - 累加器 :math:`h` 的初始值，必须大于等于零。默认值：0.1。
-        - **learning_rate** (Union[float, Tensor, Iterable, LearningRateSchedule]) - 默认值：0.001。
+        - **learning_rate** (Union[float, int, Tensor, Iterable, LearningRateSchedule]) - 默认值：0.001。
 
           .. include:: mindspore.nn.optim_arg_dynamic_lr.rst
 
@@ -57,7 +59,11 @@ mindspore.nn.Adagrad
 
         .. include:: mindspore.nn.optim_arg_loss_scale.rst
 
-        - **weight_decay** (Union[float, int]) - 要乘以权重的权重衰减值，必须大于等于0.0。默认值：0.0。
+        - **weight_decay** (Union[float, int, Cell]) - 要乘以权重的权重衰减值，必须大于等于0.0。默认值：0.0。
+
+          - float：固定的权量衰减值。必须等于或大于0。
+          - int：固定的权量衰减值。必须等于或大于0。它将会被转换为float类型。
+          - Cell：权重衰减此时是动态的。在训练期间，优化器调用该Cell的实例，以获取当前阶段所要使用的权重衰减值。
 
     输入：
         - **grads** (tuple[Tensor]) - 优化器中 `params` 的梯度，形状（shape）与 `params` 相同。

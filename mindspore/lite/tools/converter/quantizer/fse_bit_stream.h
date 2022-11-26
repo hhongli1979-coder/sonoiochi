@@ -17,6 +17,7 @@
 #ifndef MINDSPORE_LITE_TOOLS_CONVERTER_QUANTIZER_FSE_BIT_STREAM_H_
 #define MINDSPORE_LITE_TOOLS_CONVERTER_QUANTIZER_FSE_BIT_STREAM_H_
 #include <cstdint>
+#include <cstring>
 
 namespace mindspore::lite::quant {
 class FSEBitStream {
@@ -29,16 +30,16 @@ class FSEBitStream {
   int Create(uint64_t bit_capacity);
   void Free();
   void Empty();
-  int64_t Pop(uint8_t bit_count);
+  uint64_t Pop(uint8_t bit_count);
   void Push(int64_t state, uint8_t bit_count);
   void Flush();
-  static int CountBits(int32_t x);
+  static size_t CountBits(size_t x);
 
-  int32_t GetCurrChunkIndex() { return this->curr_chunk_index_; }
-  uint64_t GetCurrChunk() { return this->curr_chunk_; }
-  int8_t GetCurrBitCount() { return this->curr_bit_count_; }
-  uint64_t *GetChunks() { return this->chunks_; }
-  int GetChunkCount() { return this->chunk_count_; }
+  int32_t GetCurrChunkIndex() const { return this->curr_chunk_index_; }
+  uint64_t GetCurrChunk() const { return this->curr_chunk_; }
+  int8_t GetCurrBitCount() const { return this->curr_bit_count_; }
+  uint64_t *GetChunks() const { return this->chunks_; }
+  int GetChunkCount() const { return this->chunk_count_; }
 
   void SetCurrChunkIndex(int32_t curr_chunk_index) { this->curr_chunk_index_ = curr_chunk_index; }
   void SetCurrChunk(uint64_t curr_chunk) { this->curr_chunk_ = curr_chunk; }

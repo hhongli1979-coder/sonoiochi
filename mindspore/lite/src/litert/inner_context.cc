@@ -35,81 +35,15 @@
 
 namespace mindspore::lite {
 namespace {
-const constexpr int kMaxLiteContextDeviceNums = 2;
 const constexpr int kMaxInnerContextDeviceNums = 3;
+const constexpr int kNumCoreNumTimes = 5;
 }  // namespace
 
-void InnerContext::InitDeviceFp16() {
+InnerContext::InnerContext() {
 #if defined(ENABLE_ARM) && defined(ENABLE_FP16)
   CpuInfo cpu_info;
   device_and_pkg_support_fp16_ = cpu_info.ArmIsSupportFp16();
-#else
-  device_and_pkg_support_fp16_ = false;
 #endif
-}
-
-InnerContext::InnerContext(const Context *context) {
-  if (context != nullptr) {
-    this->allocator = context->allocator;
-    this->thread_num_ = context->thread_num_;
-    this->enable_parallel_ = context->enable_parallel_;
-    this->affinity_core_list_ = context->affinity_core_list_;
-    SetContextDevice(context);
-    this->delegate = context->delegate;
-    this->float_mode = context->float_mode;
-  }
-  InitDeviceFp16();
-}
-
-void InnerContext::SetContextDevice(const Context *context) {
-  this->device_list_.clear();
-
-  if (context->device_list_.size() > kMaxLiteContextDeviceNums || context->device_list_.size() <= 0) {
-    return;
-  }
-  if (context->device_list_.front().device_type_ != DT_CPU) {
-    return;
-  }
-
-  /* user set order for different device */
-  if (context->device_list_.size() < kMaxLiteContextDeviceNums) {
-    this->device_list_.push_back(context->device_list_.front());
-    return;
-  }
-
-  /* keep compatibility :
-   * if user set CPU & NPU/GPU
-   * NPU/GPU higher priority */
-  bool isUserSetNPU = context->device_list_.end() !=
-                      std::find_if(this->device_list_.begin(), this->device_list_.end(),
-                                   [](const DeviceContext &device) { return device.device_type_ == DT_NPU; });
-  bool isUserSetGPU = context->device_list_.end() !=
-                      std::find_if(this->device_list_.begin(), this->device_list_.end(),
-                                   [](const DeviceContext &device) { return device.device_type_ == DT_GPU; });
-  if (isUserSetGPU == false && isUserSetNPU == false) {
-    return;
-  }
-
-  /* add GPU/NPU first */
-  for (auto &device_ctx : context->device_list_) {
-    if (device_ctx.device_type_ != DT_CPU) {
-      this->device_list_.push_back(device_ctx);
-    }
-  }
-
-  /* add CPU */
-  for (auto &device_ctx : context->device_list_) {
-    if (device_ctx.device_type_ == DT_CPU) {
-      if (isUserSetNPU || (isUserSetGPU && enable_parallel_ == false)) {
-        auto cpu_ctx = device_ctx;
-        cpu_ctx.device_info_.cpu_device_info_.cpu_bind_mode_ = NO_BIND;
-        this->device_list_.push_back(cpu_ctx);
-      } else {
-        this->device_list_.push_back(device_ctx);
-      }
-    }
-  }
-  return;
 }
 
 void InnerContext::InitExperimentalExecEnv() {
@@ -178,10 +112,6 @@ int InnerContext::Init() {
     }
 #endif
   }
-  if (IsDeviceTypeEnabled(DT_GPU)) {
-    MS_LOG(DEBUG) << "GPU enabled.";
-  }
-
   InitExperimentalExecEnv();
   return RET_OK;
 }
@@ -207,8 +137,7 @@ int InnerContext::IsValid() {
     return RET_NOT_SUPPORT;
   }
   int core_num = static_cast<int>(std::max<size_t>(1, std::thread::hardware_concurrency()));
-  int core_num_times = 5;
-  int Threshold_thread_num = core_num_times * core_num;
+  int Threshold_thread_num = kNumCoreNumTimes * core_num;
   if (thread_num_ > Threshold_thread_num) {
     MS_LOG(WARNING) << "Thread num: " << thread_num_ << " is more than 5 times core num: " << Threshold_thread_num
                     << ", change it to 5 times core num. Please check whether Thread num is reasonable.";
@@ -276,6 +205,16 @@ bool InnerContext::IsGpuFloat16Enabled() const {
 #endif
 }
 
+bool InnerContext::IsNpuFloat16Enabled() const {
+  if (!IsDeviceTypeEnabled(DT_NPU)) {
+    return false;
+  }
+  if (!device_and_pkg_support_fp16_) {
+    return false;
+  }
+  return GetDeviceInfo(DT_NPU).npu_device_info_.enable_float16_;
+}
+
 bool InnerContext::IsGLTextureEnabled() const {
 #ifdef GPU_OPENCL
   if (!IsDeviceTypeEnabled(DT_GPU)) {
@@ -313,6 +252,8 @@ bool InnerContext::IsCpuBindModeInvalid() const {
          });
 }
 
+int InnerContext::GetDelegateMode() const { return delegate_mode_; }
+
 std::set<std::string> InnerContext::GetProviders() const {
   std::set<std::string> providers;
   for (auto &&device : device_list_) {
@@ -333,10 +274,6 @@ DeviceInfo InnerContext::GetDeviceInfo(DeviceType type) const {
   }
 }
 
-ThreadPool *InnerContext::thread_pool() const { return thread_pool_; }
-
-bool InnerContext::device_and_pkg_support_fp16() const { return this->device_and_pkg_support_fp16_; }
-
 std::set<void *> InnerContext::GetLinkInfo(void *pre) const {
   auto iter = link_info_.find(pre);
   if (iter == link_info_.end()) {
@@ -351,7 +288,7 @@ std::unordered_map<void *, std::set<void *>> InnerContext::GetAllLinkInfo() cons
 void InnerContext::SetLinkInfo(void *pre, void *suc) {
   auto iter = link_info_.find(pre);
   if (iter != link_info_.end()) {
-    iter->second.insert(suc);
+    (void)iter->second.insert(suc);
     return;
   }
   std::set<void *> suc_set{suc};
@@ -367,8 +304,8 @@ void InnerContext::ReplaceLinkInfoReceiverWithNewOne(void *new_receiver, void *o
     auto &receivers = info.second;
     auto iter = receivers.find(old_receiver);
     if (iter != receivers.end()) {
-      receivers.erase(iter);
-      receivers.insert(new_receiver);
+      (void)receivers.erase(iter);
+      (void)receivers.insert(new_receiver);
     }
   }
 }
@@ -380,8 +317,8 @@ void InnerContext::ReplaceLinkInfoSenderWithNewOne(void *new_sender, void *old_s
   }
 }
 
-int ParallelLaunch(const Context *context, const Func &func, Content content, int task_num) {
-  ThreadPool *pool = static_cast<const lite::InnerContext *>(context)->thread_pool();
+int ParallelLaunch(const InnerContext *context, const Func &func, Content content, int task_num) {
+  ThreadPool *pool = context->thread_pool_;
   if (pool == nullptr) {
     MS_LOG(ERROR) << "thread pool is nullptr";
     return RET_NULL_PTR;

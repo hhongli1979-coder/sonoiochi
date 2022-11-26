@@ -1,5 +1,5 @@
 /**
- * Copyright 2019 Huawei Technologies Co., Ltd
+ * Copyright 2019-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -52,6 +52,9 @@ ATTR_MAP(Shape) = EMPTY_ATTR_MAP;
 OUTPUT_MAP(Shape) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(Shape, kNameShape, ADPT_DESC(Shape))
 
+// TensorShape
+REG_ADPT_DESC(TensorShape, kNameTensorShape, ADPT_DESC(Shape))
+
 // GetShape
 INPUT_MAP(GetShape) = EMPTY_INPUT_MAP;
 DYN_INPUT_MAP(GetShape) = {{1, DYN_INPUT_DESC(x)}};
@@ -85,6 +88,12 @@ ATTR_MAP(MirrorPadGrad) = {{"mode", ATTR_DESC(mode, AnyTraits<std::string>())}};
 OUTPUT_MAP(MirrorPadGrad) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(MirrorPadGrad, kNameMirrorPadGrad, ADPT_DESC(MirrorPadGrad))
 
+// Expand
+INPUT_MAP(Expand) = {{1, INPUT_DESC(x)}, {2, INPUT_DESC(shape)}};
+ATTR_MAP(Expand) = EMPTY_ATTR_MAP;
+OUTPUT_MAP(Expand) = {{0, OUTPUT_DESC(y)}};
+REG_ADPT_DESC(Expand, "Expand", ADPT_DESC(Expand))
+
 // ExpandDims
 INPUT_MAP(ExpandDims) = {{1, INPUT_DESC(x)}, {2, INPUT_DESC(axis)}};
 ATTR_MAP(ExpandDims) = EMPTY_ATTR_MAP;
@@ -96,6 +105,11 @@ INPUT_MAP(Squeeze) = {{1, INPUT_DESC(x)}};
 ATTR_MAP(Squeeze) = {{"axis", ATTR_DESC(axis, AnyTraits<int64_t>(), AnyTraits<std::vector<int64_t>>())}};
 OUTPUT_MAP(Squeeze) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(Squeeze, prim::kPrimSqueeze->name(), ADPT_DESC(Squeeze))
+
+INPUT_MAP(SqueezeV3) = {{1, INPUT_DESC(x)}, {2, INPUT_DESC(axes)}};
+ATTR_MAP(SqueezeV3) = EMPTY_ATTR_MAP;
+OUTPUT_MAP(SqueezeV3) = {{0, OUTPUT_DESC(y)}};
+REG_ADPT_DESC(SqueezeV3, prim::kPrimSqueezeV3->name(), ADPT_DESC(SqueezeV3))
 
 // ReverseSequence
 INPUT_MAP(ReverseSequence) = {{1, INPUT_DESC(x)}, {2, INPUT_DESC(seq_lengths)}};
@@ -129,4 +143,38 @@ INPUT_MAP(Unsqueeze) = {{1, INPUT_DESC(x)}};
 ATTR_MAP(Unsqueeze) = {{"axis", ATTR_DESC(axes, AnyTraits<int64_t>(), AnyTraits<std::vector<int64_t>>())}};
 OUTPUT_MAP(Unsqueeze) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(Unsqueeze, kNameUnsqueeze, ADPT_DESC(Unsqueeze))
+
+// Identity
+INPUT_MAP(Identity) = {{1, INPUT_DESC(x)}};
+ATTR_MAP(Identity) = EMPTY_ATTR_MAP;
+OUTPUT_MAP(Identity) = {{0, OUTPUT_DESC(y)}};
+REG_ADPT_DESC(IdentityLoad, kNameLoad, ADPT_DESC(Identity))
+REG_ADPT_DESC(IdentityTupleGetItem, kNameTupleGetItem, ADPT_DESC(Identity))
+
+// IdentityN
+INPUT_MAP(IdentityN) = EMPTY_INPUT_MAP;
+DYN_INPUT_MAP(IdentityN) = {{1, DYN_INPUT_DESC(x)}};
+ATTR_MAP(IdentityN) = EMPTY_ATTR_MAP;
+DYN_OUTPUT_MAP(IdentityN) = {{0, DYN_OUTPUT_DESC(y)}};
+REG_ADPT_DESC(IdentityNMakeTuple, kNameMakeTuple, ADPT_DESC(IdentityN))
+REG_ADPT_DESC(IdentityNDepend, kNameDepend, ADPT_DESC(IdentityN))
+REG_ADPT_DESC(IdentityNReturn, kNameReturn, ADPT_DESC(IdentityN))
+
+// Where
+INPUT_MAP(SelectV2) = {{1, INPUT_DESC(condition)}, {2, INPUT_DESC(then)}, {3, INPUT_DESC(else)}};
+ATTR_MAP(SelectV2) = EMPTY_ATTR_MAP;
+OUTPUT_MAP(SelectV2) = {{0, OUTPUT_DESC(result)}};
+REG_ADPT_DESC(SelectV2, kNameWhere, ADPT_DESC(SelectV2))
+
+// Unique
+INPUT_MAP(Unique) = {{1, INPUT_DESC(x)}};
+ATTR_MAP(Unique) = EMPTY_ATTR_MAP;
+OUTPUT_MAP(Unique) = {{0, OUTPUT_DESC(y)}, {1, OUTPUT_DESC(idx)}};
+REG_ADPT_DESC(Unique, kNameUnique, ADPT_DESC(Unique))
+
+// BroadcastGradientArgs
+INPUT_MAP(BroadcastGradientArgs) = {{1, INPUT_DESC(x1)}, {2, INPUT_DESC(x2)}};
+ATTR_MAP(BroadcastGradientArgs) = EMPTY_ATTR_MAP;
+OUTPUT_MAP(BroadcastGradientArgs) = {{0, OUTPUT_DESC(y1)}, {1, OUTPUT_DESC(y2)}};
+REG_ADPT_DESC(BroadcastGradientArgs, kNameDynamicBroadcastGradientArgs, ADPT_DESC(BroadcastGradientArgs))
 }  // namespace mindspore::transform

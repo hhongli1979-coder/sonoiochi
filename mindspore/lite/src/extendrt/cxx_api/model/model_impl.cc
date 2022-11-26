@@ -15,42 +15,149 @@
  */
 
 #include <algorithm>
-
 #include "extendrt/cxx_api/model/model_impl.h"
 #include "extendrt/cxx_api/dlutils.h"
 #include "extendrt/cxx_api/file_utils.h"
 #include "extendrt/utils/tensor_utils.h"
 #include "mindspore/core/utils/ms_context.h"
-
+#include "extendrt/mindir_loader/mindir_model/mindir_model_util.h"
+#include "src/extendrt/convert/runtime_convert.h"
+#include "src/common/config_file.h"
+#include "src/extendrt/utils/serialization.h"
+#include "mindapi/ir/func_graph.h"
+#include "mindapi/base/base.h"
+#include "src/extendrt/delegate/graph_executor/litert/func_graph_reuse_manager.h"
 namespace mindspore {
-Status ModelImpl::Build(const void *model_data, size_t data_size, ModelType model_type,
-                        const std::shared_ptr<Context> &model_context) {
-  graph_ = std::make_shared<Graph>();
-  auto ret = Serialization::Load(model_data, data_size, model_type, graph_.get());
-  if (ret != kSuccess) {
-    return ret;
+namespace {
+const char *const kExecutionPlan = "execution_plan";
+const char *const kConfigModelFileSection = "model_file";
+const char *const kConfigMindIRPathKey = "mindir_path";
+constexpr size_t kMaxSectionNum = 100;
+constexpr size_t kMaxConfigNumPerSection = 1000;
+}  // namespace
+void ModelImpl::SetMsContext() {
+  if (MsContext::GetInstance() != nullptr) {
+    auto back_policy_env = std::getenv("MSLITE_ENABLE_HELPER");
+    if (back_policy_env != nullptr) {
+      MsContext::GetInstance()->set_backend_policy("ge");
+    }
   }
-  session_ = InferSession::CreateSession(model_context);
+}
+
+ConverterPlugin::~ConverterPlugin() {
+#ifndef _WIN32
+  if (handle_ != nullptr) {
+    (void)dlclose(handle_);
+    handle_ = nullptr;
+  }
+#endif
+}
+
+ConverterPlugin &ConverterPlugin::Instance() {
+  static ConverterPlugin instance;
+  return instance;
+}
+
+ConverterFunc ConverterPlugin::GetConverterFunc() {
+#ifndef _WIN32
+  if (converter_func_ == nullptr) {
+    std::string plugin_path;
+    auto ret = DLSoPath({"libmindspore-lite.so", "_c_lite"}, "libruntime_convert_plugin.so", &plugin_path);
+    if (ret != kSuccess) {
+      MS_LOG(ERROR) << "Get path of libruntime_convert_plugin.so failed. error: " << ret;
+      return nullptr;
+    }
+    void *function = nullptr;
+    ret = DLSoOpen(plugin_path, "RuntimeConvert", &handle_, &function, true);
+    if (ret != kSuccess) {
+      MS_LOG(WARNING) << "DLSoOpen RuntimeConvert failed, so path: " << plugin_path;
+      return nullptr;
+    }
+    converter_func_ = reinterpret_cast<ConverterFunc>(function);
+  }
+#endif
+  return converter_func_;
+}
+
+Status ModelImpl::BuildByBufferImpl(const void *model_data, size_t data_size, ModelType model_type,
+                                    const std::shared_ptr<Context> &model_context, const std::string &model_path) {
+  const void *model_buff = model_data;
+  size_t model_size = data_size;
+  auto mindir_path = GetConfig(kConfigModelFileSection, kConfigMindIRPathKey);
+  if (mindir_path == "") {
+    // user does not set mindir_path, convert from model_path
+    mindir_path = model_path.substr(0, model_path.rfind("/"));
+  }
+  SetMsContext();
+  session_ = InferSession::CreateSession(model_context, config_info_);
   if (session_ == nullptr) {
+    MS_LOG(ERROR) << "Create session failed.";
     return kLiteNullptr;
   }
-  ret = session_->Init(model_context);
+  auto ret = session_->Init(model_context);
   if (ret != kSuccess) {
+    MS_LOG(ERROR) << "Init session failed.";
     return ret;
   }
-  if (MsContext::GetInstance() == nullptr) {
-    MS_LOG(INFO) << "MsContext::GetInstance() is nullptr.";
-    MsContext::device_type_seter([](std::shared_ptr<MsContext> &device_type_seter) {
-      device_type_seter.reset(new (std::nothrow) MsContext("vm", kCPUDevice));
-    });
+  if (infer::mindir::MindirModelUtil::NeedRuntimeConvert(model_data, data_size, model_context)) {
+    return CompileGraphOnline(model_data, data_size, model_context);
   }
-  return session_->CompileGraph(graph_->graph_data_->GetFuncGraph(), model_data, data_size);
+  graph_ = std::make_shared<Graph>();
+  ret = mindspore::infer::Serialization::Load(model_buff, model_size, model_type, graph_.get(), Key{}, kDecModeAesGcm,
+                                              mindir_path);
+  if (ret != kSuccess) {
+    MS_LOG(ERROR) << "Serialization::Load model failed.";
+    return ret;
+  }
+  return session_->CompileGraph(graph_->graph_data_->GetFuncGraph());
+}
+
+Status ModelImpl::Build(const void *model_data, size_t data_size, ModelType model_type,
+                        const std::shared_ptr<Context> &model_context) {
+  return BuildByBufferImpl(model_data, data_size, model_type, model_context);
 }
 
 Status ModelImpl::Build(const std::string &model_path, ModelType model_type,
                         const std::shared_ptr<Context> &model_context) {
+  if (model_path.empty()) {
+    MS_LOG(ERROR) << "Model path cannot be empty";
+    return kLiteNullptr;
+  }
   auto buffer = ReadFile(model_path);
-  return this->Build(buffer.Data(), buffer.DataSize(), model_type, model_context);
+  if (buffer.DataSize() == 0) {
+    MS_LOG(ERROR) << "Failed to read buffer from model file: " << model_path;
+    return kLiteNullptr;
+  }
+  return BuildByBufferImpl(buffer.Data(), buffer.DataSize(), model_type, model_context, model_path);
+}
+
+Status ModelImpl::CompileGraphOnline(const void *model_data, size_t data_size,
+                                     const std::shared_ptr<Context> &model_context) {
+  MS_LOG(INFO) << "Need runtime convert";
+  FuncGraphPtr func_graph = FuncGraphReuseManager::GetInstance()->GetSharedFuncGraph(config_info_);
+  if (func_graph == nullptr) {
+    auto convert = ConverterPlugin::Instance().GetConverterFunc();
+    if (convert == nullptr) {
+      MS_LOG(ERROR) << "convert is nullptr";
+      return kLiteNullptr;
+    }
+    auto api_graph = convert(static_cast<const char *>(model_data), data_size, model_context, config_info_);
+    if (api_graph == nullptr) {
+      MS_LOG(ERROR) << "Failed to converter graph";
+      return kLiteNullptr;
+    }
+    auto impl = api_graph->impl();
+    func_graph = std::dynamic_pointer_cast<FuncGraph>(impl);
+    auto status = FuncGraphReuseManager::GetInstance()->StoreFuncGraph(func_graph, config_info_);
+    if (status != kSuccess) {
+      MS_LOG(ERROR) << "store function graph failed.";
+      return kLiteError;
+    }
+  } else {
+    MS_LOG(INFO) << "the model buffer is the same as the last time. We do not need to perform repeated online "
+                    "conversion, and we can directly use the cached function graph.";
+  }
+  return session_->CompileGraph(func_graph);
 }
 
 Status ModelImpl::Resize(const std::vector<MSTensor> &inputs, const std::vector<std::vector<int64_t>> &dims) {
@@ -77,7 +184,7 @@ Status ModelImpl::Resize(const std::vector<MSTensor> &inputs, const std::vector<
     MS_LOG(ERROR) << "The size of inputs is incorrect.";
     return kLiteInputParamInvalid;
   }
-  std::vector<mindspore::tensor::TensorPtr> resize_inputs = TensorUtils::MSTensorToTensorPtr(inputs);
+  std::vector<mindspore::tensor::Tensor> resize_inputs = TensorUtils::MSTensorToTensor(inputs);
   return session_->Resize(resize_inputs, dims);
 }
 
@@ -86,21 +193,10 @@ std::vector<MSTensor> ModelImpl::GetInputs() {
   std::vector<MSTensor> inputs;
 
   auto graph_inputs = session_->GetInputs();
-  auto graph_input_names = session_->GetInputNames();
 
   for (size_t i = 0; i < graph_inputs.size(); i++) {
-    auto graph_input = graph_inputs[i];
-    std::string graph_input_name = graph_input_names[i];
-    auto type_id = graph_input->data_type_c();
-    auto data_type = static_cast<mindspore::DataType>(type_id);
-    auto ms_tensor_ptr = MSTensor::CreateRefTensor(graph_input_name, data_type, graph_input->shape_c(),
-                                                   graph_input->data_c(), graph_input->Size());
-    if (ms_tensor_ptr == nullptr) {
-      MS_LOG_WARNING << "Failed to create input tensor ";
-      return {};
-    }
-    inputs.push_back(*ms_tensor_ptr);
-    delete ms_tensor_ptr;
+    auto tensor_impl = graph_inputs[i];
+    inputs.push_back(MSTensor(tensor_impl));
   }
   return inputs;
 }
@@ -108,23 +204,10 @@ std::vector<MSTensor> ModelImpl::GetInputs() {
 std::vector<MSTensor> ModelImpl::GetOutputs() {
   MS_EXCEPTION_IF_NULL(session_);
   std::vector<MSTensor> outputs;
-
   auto graph_outputs = session_->GetOutputs();
-  auto graph_output_names = session_->GetOutputNames();
-
   for (size_t i = 0; i < graph_outputs.size(); i++) {
-    auto graph_output = graph_outputs[i];
-    std::string graph_output_name = graph_output_names[i];
-    auto type_id = graph_output->data_type_c();
-    auto data_type = static_cast<mindspore::DataType>(type_id);
-    auto ms_tensor_ptr = MSTensor::CreateRefTensor(graph_output_name, data_type, graph_output->shape_c(),
-                                                   graph_output->data_c(), graph_output->Size());
-    if (ms_tensor_ptr == nullptr) {
-      MS_LOG_WARNING << "Failed to create output tensor ";
-      return {};
-    }
-    outputs.push_back(*ms_tensor_ptr);
-    delete ms_tensor_ptr;
+    auto tensor_impl = graph_outputs[i];
+    outputs.push_back(MSTensor(tensor_impl));
   }
   return outputs;
 }
@@ -134,17 +217,12 @@ MSTensor ModelImpl::GetInputByTensorName(const std::string &name) {
     MS_LOG(ERROR) << "Session is null.";
     return MSTensor(nullptr);
   }
-  auto tensor_ptr = session_->GetInputByTensorName(name);
-  if (tensor_ptr == nullptr) {
+  auto tensor_impl = session_->GetInputByTensorName(name);
+  if (tensor_impl == nullptr) {
     MS_LOG(ERROR) << "Model does not contains tensor " << name << " .";
     return MSTensor(nullptr);
   }
-  auto ms_inputs = TensorUtils::TensorPtrToMSTensor({tensor_ptr}, {name});
-  if (ms_inputs.empty()) {
-    MS_LOG(ERROR) << "Tensor to ms tensor failed." << name << " .";
-    return MSTensor(nullptr);
-  }
-  return ms_inputs[0];
+  return MSTensor(tensor_impl);
 }
 
 std::vector<std::string> ModelImpl::GetOutputTensorNames() {
@@ -161,42 +239,85 @@ MSTensor ModelImpl::GetOutputByTensorName(const std::string &name) {
     MS_LOG(ERROR) << "Session is null.";
     return MSTensor(nullptr);
   }
-  auto tensor_ptr = session_->GetOutputByTensorName(name);
-  if (tensor_ptr == nullptr) {
+  auto tensor_impl = session_->GetOutputByTensorName(name);
+  if (tensor_impl == nullptr) {
     MS_LOG(ERROR) << "Model does not contains tensor " << name << " .";
     return MSTensor(nullptr);
   }
-  auto ms_outputs = TensorUtils::TensorPtrToMSTensor({tensor_ptr}, {name});
-  if (ms_outputs.empty()) {
-    MS_LOG(ERROR) << "Tensor to ms tensor failed." << name << " .";
-    return MSTensor(nullptr);
-  }
-  return ms_outputs[0];
+  return MSTensor(tensor_impl);
 }
 
-Status ModelImpl::Predict(const std::vector<MSTensor> &inputs, std::vector<MSTensor> *outputs) {
+Status ModelImpl::Predict(const std::vector<MSTensor> &inputs, std::vector<MSTensor> *outputs,
+                          const MSKernelCallBack &before, const MSKernelCallBack &after) {
   MS_EXCEPTION_IF_NULL(session_);
   MS_EXCEPTION_IF_NULL(outputs);
-  outputs->clear();
-  std::vector<mindspore::tensor::TensorPtr> graph_inputs = TensorUtils::MSTensorToTensorPtr(inputs);
-  std::vector<mindspore::tensor::TensorPtr> graph_outputs;
-  auto ret = session_->RunGraph(graph_inputs, &graph_outputs);
+  std::vector<mindspore::tensor::Tensor> graph_inputs = TensorUtils::MSTensorToTensor(inputs);
+  std::vector<mindspore::tensor::Tensor> graph_outputs;
+  std::vector<mindspore::tensor::Tensor> org_graph_outputs;
+  if (!outputs->empty()) {
+    graph_outputs = TensorUtils::MSTensorToTensor(*outputs);
+    org_graph_outputs = graph_outputs;
+  }
+  auto ret = session_->RunGraph(graph_inputs, &graph_outputs, before, after);
   if (ret != kSuccess) {
     MS_LOG(ERROR) << "ModelImpl::Predict RunGraph failed with " << ret;
     return ret;
   }
-  auto ms_outputs = TensorUtils::TensorPtrToMSTensor(graph_outputs, session_->GetOutputNames());
-  (void)std::copy(ms_outputs.begin(), ms_outputs.end(), std::back_inserter(*outputs));
+  bool output_remain = false;
+  if (!org_graph_outputs.empty() && org_graph_outputs.size() == graph_outputs.size()) {
+    output_remain = true;
+    for (size_t i = 0; i < org_graph_outputs.size(); i++) {
+      if (org_graph_outputs[i].data_ptr() != graph_outputs[i].data_ptr() ||
+          org_graph_outputs[i].device_address() != graph_outputs[i].device_address()) {
+        output_remain = false;
+        break;
+      }
+    }
+  }
+  if (!output_remain) {
+    auto session_outputs = session_->GetOutputNames();
+    if (session_outputs.empty() || session_outputs.size() != graph_outputs.size()) {
+      MS_LOG(ERROR) << "output name is wrong.";
+      return kLiteError;
+    }
+    *outputs = TensorUtils::TensorToMSTensor(graph_outputs, session_outputs);
+  }
+  auto session_outputs = GetOutputs();
+  if (graph_outputs.size() != session_outputs.size()) {
+    MS_LOG(ERROR) << "Outputs count get from session " << session_outputs.size() << " != outputs count of RunGraph "
+                  << graph_outputs.size();
+    return kCoreFailed;
+  }
+  for (size_t i = 0; i < session_outputs.size(); i++) {
+    auto &session_output = session_outputs[i];
+    auto &execute_output = outputs->at(i);
+    session_output.SetShape(execute_output.Shape());
+    if (session_output.Data().get() != execute_output.Data().get()) {
+      session_output.SetData(execute_output.MutableData(), false);
+    }
+    if (session_output.GetDeviceData() != execute_output.GetDeviceData()) {
+      session_output.SetDeviceData(execute_output.GetDeviceData());
+    }
+  }
   return kSuccess;
 }
 
+Status ModelImpl::Predict(const std::vector<MSTensor> &inputs, std::vector<MSTensor> *outputs) {
+  return Predict(inputs, outputs, nullptr, nullptr);
+}
+
+Status ModelImpl::Predict() {
+  auto inputs = GetInputs();
+  auto outputs = GetOutputs();
+  return Predict(inputs, &outputs);
+}
 bool ModelImpl::HasPreprocess() { return graph_->graph_data_->GetPreprocess().empty() ? false : true; }
 
 Status ModelImpl::Preprocess(const std::vector<std::vector<MSTensor>> &inputs, std::vector<MSTensor> *outputs) {
 #if !defined(_WIN32) && !defined(_WIN64)
   // Config preprocessor, temporary way to let mindspore.so depends on _c_dataengine
   std::string dataengine_so_path;
-  Status dlret = DLSoPath("libmindspore.so", "_c_dataengine", &dataengine_so_path);
+  Status dlret = DLSoPath({"libmindspore.so"}, "_c_dataengine", &dataengine_so_path);
   CHECK_FAIL_AND_RELEASE(dlret, nullptr, "Parse dataengine_so failed: " + dlret.GetErrDescription());
 
   // Run preprocess
@@ -278,4 +399,47 @@ Status ModelImpl::PredictWithPreprocess(const std::vector<std::vector<MSTensor>>
   return Status(kMEFailed, "Predict with data preprocess is not supported on Windows yet.");
 #endif
 }
+
+Status ModelImpl::LoadConfig(const std::string &config_path) {
+  ConfigInfos all_config_info;
+  int ret = lite::GetAllSectionInfoFromConfigFile(config_path, &all_config_info);
+  if (ret != kSuccess) {
+    MS_LOG(ERROR) << "GetAllSectionInfoFromConfigFile fail!ret: " << ret;
+    return kLiteFileError;
+  }
+  config_info_ = all_config_info;
+  return kSuccess;
+}
+
+Status ModelImpl::UpdateConfig(const std::string &section, const std::pair<std::string, std::string> &config) {
+  auto iter = config_info_.find(section);
+  if (iter == config_info_.end()) {
+    if (config_info_.size() >= kMaxSectionNum) {
+      MS_LOG(ERROR) << "config too many sections!";
+      return kLiteError;
+    }
+    config_info_[section][config.first] = config.second;
+    return kSuccess;
+  }
+  if (iter->second.size() >= kMaxConfigNumPerSection) {
+    MS_LOG(ERROR) << "config too many items!";
+    return kLiteError;
+  }
+  iter->second[config.first] = config.second;
+  return kSuccess;
+}
+
+std::string ModelImpl::GetConfig(const std::string &section, const std::string &key) {
+  auto iter = config_info_.find(section);
+  if (iter == config_info_.end()) {
+    return "";
+  }
+  auto elem_iter = iter->second.find(key);
+  if (elem_iter == iter->second.end()) {
+    return "";
+  }
+  return elem_iter->second;
+}
+
+ModelImpl::~ModelImpl() { FuncGraphReuseManager::GetInstance()->ReleaseSharedFuncGraph(config_info_); }
 }  // namespace mindspore

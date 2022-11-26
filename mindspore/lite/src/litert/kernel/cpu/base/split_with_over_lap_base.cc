@@ -89,12 +89,14 @@ int SplitWithOverlapBaseCPUKernel::ReSize() {
 
   for (int i = 0; i < static_cast<int>(input_shape.size()); i++) {
     if (i < param_->split_dim_) {
+      MS_CHECK_FALSE_MSG(INT_MUL_OVERFLOW(param_->outer_total_dim_, input_shape[i]), RET_ERROR, "Mul overflow!");
       param_->outer_total_dim_ *= input_shape[i];
     }
     if (i == param_->split_dim_) {
       param_->split_dim_size_ = input_shape[param_->split_dim_];
     }
     if (i > param_->split_dim_) {
+      MS_CHECK_FALSE_MSG(INT_MUL_OVERFLOW(param_->inner_stride_, input_shape[i]), RET_ERROR, "Mul overflow!");
       param_->inner_stride_ *= input_shape[i];
     }
   }
@@ -114,8 +116,8 @@ int SplitWithOverlapBaseCPUKernel::Split(int task_id) {
 }
 
 int SplitWithOverlapRun(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
-  CHECK_NULL_RETURN(cdata);
   auto g_kernel = reinterpret_cast<SplitWithOverlapBaseCPUKernel *>(cdata);
+  CHECK_NULL_RETURN(g_kernel);
   auto ret = g_kernel->Split(task_id);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "SplitWithOverlapRun error task_id[" << task_id << "] error_code[" << ret << "]";

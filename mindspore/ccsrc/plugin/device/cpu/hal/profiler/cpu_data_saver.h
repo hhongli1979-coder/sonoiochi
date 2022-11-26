@@ -27,7 +27,7 @@
 namespace mindspore {
 namespace profiler {
 namespace cpu {
-class CpuDataSaver : public DataSaver {
+class BACKEND_EXPORT CpuDataSaver : public DataSaver {
  public:
   static std::shared_ptr<CpuDataSaver> &GetInstance();
 
@@ -42,8 +42,6 @@ class CpuDataSaver : public DataSaver {
   OpTimestampInfo &GetOpTimeStampInfo();
 
   void WriteFile(const std::string out_path);
-
-  void WriteFrameWork(const std::string &base_dir, const std::vector<CurKernelInfo> &all_kernel_info_);
 
  private:
   static std::shared_ptr<CpuDataSaver> cpu_data_saver_inst_;

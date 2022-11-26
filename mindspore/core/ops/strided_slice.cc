@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2021 Huawei Technologies Co., Ltd
+ * Copyright 2020-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -26,6 +26,7 @@
 #include "abstract/ops/primitive_infer_map.h"
 #include "ops/primitive_c.h"
 #include "mindapi/src/helper.h"
+#include "include/common/utils/utils.h"
 
 namespace mindspore {
 namespace ops {
@@ -36,9 +37,10 @@ std::vector<int64_t> TenToTwo(int64_t num) {
     output.push_back(0);
     return output;
   }
+  const int64_t factor = 2;
   while (num) {
-    output.push_back(num % 2);
-    num /= 2;
+    output.push_back(num % factor);
+    num /= factor;
   }
 
   return output;
@@ -59,7 +61,6 @@ void GetAndCheckAttrMask(const PrimitivePtr &primitive, std::vector<int64_t> *be
   *ellipsis_pos = TenToTwo(ellipsis_mask);
   *new_axis_pos = TenToTwo(new_axis_mask);
   *shrink_axis_pos = TenToTwo(shrink_axis_mask);
-  return;
 }
 
 int64_t GetSlicingLengthForPositiveStrides(int64_t start_pos, int64_t end_pos, int64_t strides, int64_t x_dim) {
@@ -319,7 +320,8 @@ bool CheckAndGetDynamicSlice(const AbstractBasePtr &input_arg, const std::string
     *slice_value = CheckAndConvertUtils::CheckTupleInt(arg_name, input_value, "StridedSlice");
     *slice_len = (*slice_value).size();
   } else if (input_arg->isa<abstract::AbstractTensor>()) {
-    (void)CheckAndConvertUtils::CheckTensorTypeValid(arg_name, input_arg->BuildType(), {kInt64}, "StridedSlice");
+    (void)CheckAndConvertUtils::CheckTensorTypeValid(arg_name, input_arg->BuildType(), {kInt32, kInt64},
+                                                     "StridedSlice");
     if (input_value->isa<tensor::Tensor>()) {
       *slice_value = CheckAndConvertUtils::CheckTensorIntValue(arg_name, input_value, "StridedSlice");
       *slice_len = (*slice_value).size();
@@ -354,8 +356,9 @@ abstract::ShapePtr StridedSliceInferShape(const PrimitivePtr &primitive,
   const size_t x_index = 0;
   auto shape_map = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[x_index]->BuildShape());
   auto x_shape = shape_map[kShape];
-  bool x_is_dyn =
-    std::any_of(x_shape.begin(), x_shape.end(), [](int64_t value) { return value == abstract::Shape::SHP_ANY; });
+  if (IsDynamicRank(x_shape)) {
+    return std::make_shared<abstract::Shape>(std::vector<int64_t>{abstract::Shape::kShapeRankAny});
+  }
 
   ShapeVector begin_v;
   ShapeVector end_v;
@@ -376,7 +379,7 @@ abstract::ShapePtr StridedSliceInferShape(const PrimitivePtr &primitive,
                              << ", 'strides': " << stride_len << ".";
   }
   bool slice_dynamic = false;
-  if (begin_dynamic || end_dynamic || stride_dynamic || x_is_dyn) {
+  if (begin_dynamic || end_dynamic || stride_dynamic || IsDynamic(x_shape)) {
     slice_dynamic = true;
   }
   if (!slice_dynamic) {
@@ -444,6 +447,20 @@ int64_t StridedSlice::get_shrink_axis_mask() const {
   auto value_ptr = GetAttr(kShrinkAxisMask);
   return GetValue<int64_t>(value_ptr);
 }
+
+std::vector<int64_t> StridedSlice::get_begin() const {
+  auto value_ptr = GetAttr(kAttrBegin);
+  return GetValue<std::vector<int64_t>>(value_ptr);
+}
+std::vector<int64_t> StridedSlice::get_end() const {
+  auto value_ptr = GetAttr(kAttrEnd);
+  return GetValue<std::vector<int64_t>>(value_ptr);
+}
+std::vector<int64_t> StridedSlice::get_strides() const {
+  auto value_ptr = GetAttr(kAttrStrides);
+  return GetValue<std::vector<int64_t>>(value_ptr);
+}
+
 void StridedSlice::Init(int64_t begin_mask, int64_t end_mask, int64_t ellipsis_mask, int64_t new_axis_mask,
                         int64_t shrink_axis_mask) {
   this->set_begin_mask(begin_mask);

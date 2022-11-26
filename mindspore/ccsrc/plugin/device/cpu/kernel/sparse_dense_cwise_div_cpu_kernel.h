@@ -17,20 +17,25 @@
 #ifndef MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_SPARSE_DENSE_CWISE_DIV_CPU_KERNEL_H_
 #define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_SPARSE_DENSE_CWISE_DIV_CPU_KERNEL_H_
 
+#include <map>
 #include <vector>
-#include <memory>
-#include <string>
 #include <functional>
 #include "plugin/device/cpu/kernel/cpu_kernel.h"
 #include "plugin/factory/ms_factory.h"
 
 namespace mindspore {
 namespace kernel {
-class SparseDenseCwiseDivCpuKernelMod : public DeprecatedNativeCpuKernelMod {
+class SparseDenseCwiseDivCpuKernelMod : public NativeCpuKernelMod {
  public:
   SparseDenseCwiseDivCpuKernelMod() = default;
   ~SparseDenseCwiseDivCpuKernelMod() override = default;
-  void InitKernel(const CNodePtr &kernel_node) override;
+
+  bool Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+            const std::vector<KernelTensorPtr> &outputs) override;
+
+  int Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+             const std::vector<KernelTensorPtr> &outputs, const std::map<uint32_t, tensor::TensorPtr> &) override;
+
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs) override;
 
@@ -38,11 +43,11 @@ class SparseDenseCwiseDivCpuKernelMod : public DeprecatedNativeCpuKernelMod {
   std::vector<KernelAttr> GetOpSupport() override;
 
  private:
-  std::vector<int64_t> indices_shape;
-  std::vector<int64_t> values_shape;
-  std::vector<int64_t> shape_shape;
-  std::vector<int64_t> dense_shape;
-  TypeId data_type = {kTypeUnknown};
+  std::vector<int64_t> indices_shape_;
+  std::vector<int64_t> values_shape_;
+  std::vector<int64_t> shape_shape_;
+  std::vector<int64_t> dense_shape_;
+  TypeId data_type_ = {kTypeUnknown};
   template <typename T>
   void ComputeDiv(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &outputs);
   template <typename T>

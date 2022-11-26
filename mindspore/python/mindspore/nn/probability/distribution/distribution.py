@@ -17,6 +17,7 @@ from mindspore import context
 from mindspore.ops import operations as P
 from mindspore.nn.cell import Cell
 from mindspore.ops.primitive import constexpr
+from mindspore.ops.operations import _inner_ops as inner
 from mindspore._checkparam import Validator as validator
 from ._utils.utils import raise_none_error, cast_to_tensor, set_param_type, cast_type_for_device,\
     raise_not_implemented_util
@@ -112,13 +113,17 @@ class Distribution(Cell):
         # ops needed for the base class
         self.cast_base = P.Cast()
         self.dtype_base = P.DType()
-        self.exp_base = exp_generic
         self.fill_base = P.Fill()
-        self.log_base = log_generic
-        self.sametypeshape_base = P.SameTypeShape()
+        self.sametypeshape_base = inner.SameTypeShape()
         self.sq_base = P.Square()
         self.sqrt_base = P.Sqrt()
         self.shape_base = P.Shape()
+        if self.device_target != "Ascend":
+            self.log_base = P.Log()
+            self.exp_base = P.Exp()
+        else:
+            self.exp_base = exp_generic
+            self.log_base = log_generic
 
     @property
     def name(self):
@@ -427,7 +432,8 @@ class Distribution(Cell):
 
     def prob(self, value, *args, **kwargs):
         """
-        Evaluate the probability (pdf or pmf) at given value.
+        Evaluate the probability (pdf or pmf) at given value. For a discrete distribution,
+        it is a probability mass function, while for a continuous distribution, it is probability density function.
 
         Args:
             value (Tensor): value to be evaluated.
@@ -755,7 +761,6 @@ class Distribution(Cell):
         Sampling function.
 
         Args:
-            shape (tuple): shape of the sample.
             *args (list): the list of positional arguments forwarded to subclasses.
             **kwargs (dict): the dictionary of keyword arguments forwarded to subclasses.
 

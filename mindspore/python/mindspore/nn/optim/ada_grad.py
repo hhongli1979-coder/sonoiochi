@@ -17,7 +17,7 @@ from __future__ import absolute_import
 
 from mindspore.ops import functional as F, composite as C, operations as P
 from mindspore._checkparam import Validator as validator
-from mindspore.common.api import ms_function
+from mindspore.common.api import jit
 from mindspore.nn.optim.optimizer import Optimizer
 from mindspore.nn.optim.optimizer import opt_init_args_register
 
@@ -49,7 +49,8 @@ class Adagrad(Optimizer):
     <https://proceedings.neurips.cc/paper/2009/file/621bf66ddb7c962aa0d22ac97d69b793-Paper.pdf>`_.
     Adagrad can adaptively assign different learning rates to each parameter in response to the uneven number of
     samples for different parameters.
-    The updating Pseudo codes are as follows,
+
+    The updating Pseudo codes are as follows:
 
     .. math::
        \begin{aligned} \\
@@ -73,6 +74,10 @@ class Adagrad(Optimizer):
             &\newline
             &\hline \\
        \end{aligned}
+
+    :math:`state\_sum` stands for the accumulated squared sum of the gradients :math:`accum`.
+    :math:`g` stands for `grads`, :math:`\lambda` stands for `weight_decay`.
+    :math:`\gamma` stands for `learning_rate`, :math:`w` stands for `params`.
 
     Note:
         If parameters are not grouped, the `weight_decay` in optimizer will be applied on the network parameters without
@@ -126,7 +131,7 @@ class Adagrad(Optimizer):
         loss_scale (float): Value for the loss scale. It must be greater than 0.0. In general, use the default value.
             Only when `FixedLossScaleManager` is used for training and the `drop_overflow_update` in
             `FixedLossScaleManager` is set to False, then this value needs to be the same as the `loss_scale` in
-            `FixedLossScaleManager`. Refer to class :class:`mindspore.FixedLossScaleManager` for more details.
+            `FixedLossScaleManager`. Refer to class :class:`mindspore.amp.FixedLossScaleManager` for more details.
             Default: 1.0.
         weight_decay (Union[float, int, Cell]): Weight decay (L2 penalty). Default: 0.0.
 
@@ -189,7 +194,7 @@ class Adagrad(Optimizer):
         self.accum = self._parameters.clone(prefix="accum", init=accum)
         self.opt = P.ApplyAdagrad(update_slots=update_slots)
 
-    @ms_function
+    @jit
     def construct(self, grads):
         params = self._parameters
         accum = self.accum

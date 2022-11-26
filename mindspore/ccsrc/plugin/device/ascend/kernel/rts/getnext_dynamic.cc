@@ -43,6 +43,7 @@ bool GetNextDynamic::Launch(const std::vector<AddressPtr> &, const std::vector<A
 }
 
 bool GetNextDynamic::Init(const mindspore::AnfNodePtr &anf_node) {
+  MS_EXCEPTION_IF_NULL(anf_node);
   anf_node_ = anf_node;
   auto output_num = common::AnfAlgo::GetOutputTensorNum(anf_node);
   std::vector<size_t> size_list;
@@ -56,10 +57,7 @@ bool GetNextDynamic::Init(const mindspore::AnfNodePtr &anf_node) {
 int GetNextDynamic::Resize(const BaseOperatorPtr &, const std::vector<KernelTensorPtr> &,
                            const std::vector<KernelTensorPtr> &, const std::map<uint32_t, tensor::TensorPtr> &) {
   auto data_kernel = anf_node_.lock();
-  bool ret = device::PopDataFromDataQueue(data_kernel);
-  if (!ret) {
-    return KernelErrorCode::KRET_RESIZE_FAILED;
-  }
+  device::UpdateGetNextNode(data_kernel);
   return KernelErrorCode::KRET_OK;
 }
 

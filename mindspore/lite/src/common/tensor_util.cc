@@ -136,7 +136,7 @@ int GenerateOutTensorC(const OpParameter *const parameter, const std::vector<lit
 }
 
 int GenerateInTensorC(const std::vector<lite::Tensor *> &inputs, std::vector<TensorC *> *in_tensor_c,
-                      std::shared_ptr<Allocator> allocator) {
+                      const std::shared_ptr<Allocator> &allocator) {
   MS_CHECK_TRUE_RET(in_tensor_c != nullptr, RET_ERROR);
   int ret = RET_OK;
   for (auto input : inputs) {
@@ -264,8 +264,9 @@ int CheckGraphInputShapes(const std::vector<Tensor *> &inputs,
 
 std::vector<mindspore::MSTensor> LiteTensorsToMSTensors(const std::vector<lite::Tensor *> &lite_tensors) {
   std::vector<mindspore::MSTensor> tensors;
-  std::transform(lite_tensors.begin(), lite_tensors.end(), std::back_inserter(tensors),
-                 [](lite::Tensor *tensor) { return mindspore::MSTensor(std::make_shared<LiteTensorImpl>(tensor)); });
+  (void)std::transform(lite_tensors.begin(), lite_tensors.end(), std::back_inserter(tensors), [](lite::Tensor *tensor) {
+    return mindspore::MSTensor(std::make_shared<LiteTensorImpl>(tensor));
+  });
 
   return tensors;
 }
@@ -334,18 +335,21 @@ int CastTensorData(Tensor *dst, Tensor *src, bool support_fp16) {
 }
 
 int CastCommonTensorData(Tensor *dst, Tensor *src, bool support_fp16) {
-  dst->ReallocData();
+  auto dst_data = dst->ReallocData(); /* using MutableData to sync GPU data */
+  if (dst_data == nullptr) {
+    MS_LOG(ERROR) << "Remalloc memory failed.";
+    return RET_NULL_PTR;
+  }
   dst->ResetRefCount();
   if (dst->shape() != src->shape()) {
     MS_LOG(ERROR) << "dst tensor: " << dst->tensor_name() << " shape: " << dst->shape() << " vs "
                   << "src tensor: " << src->tensor_name() << " shape: " << src->shape();
     return RET_PARAM_INVALID;
   }
-  auto dst_data = dst->MutableData(); /* using MutableData to sync GPU data */
   auto src_data = src->MutableData();
-  auto src_nums_size = src->ElementsNum();
-  auto dst_data_type = static_cast<int>(dst->data_type());
-  auto src_data_type = static_cast<int>(src->data_type());
+  size_t src_nums_size = static_cast<size_t>(src->ElementsNum());
+  auto dst_data_type = dst->data_type();
+  auto src_data_type = src->data_type();
   // Some case dst data type is unknown, we will set to float32. In this case, need case is true, but actually no need
   // cast data
   if (dst_data_type == src_data_type) {
@@ -367,9 +371,11 @@ int CastCommonTensorData(Tensor *dst, Tensor *src, bool support_fp16) {
     return RET_NOT_SUPPORT;
 #endif
   } else if (dst_data_type == kNumberTypeFloat32 && src_data_type == kNumberTypeInt32) {
-    Int32ToFloat32(static_cast<const int32_t *>(src_data), static_cast<float *>(dst_data), src_nums_size);
+    Int32ToFloat32(static_cast<const int32_t *>(src_data), static_cast<float *>(dst_data),
+                   static_cast<int>(src_nums_size));
   } else if (dst_data_type == kNumberTypeInt32 && src_data_type == kNumberTypeFloat32) {
-    Float32ToInt32(static_cast<const float *>(src_data), static_cast<int32_t *>(dst_data), src_nums_size);
+    Float32ToInt32(static_cast<const float *>(src_data), static_cast<int32_t *>(dst_data),
+                   static_cast<int>(src_nums_size));
   } else {
     MS_LOG(ERROR) << "not support dst_data_type: " << dst_data_type << " src_data_type: " << src_data_type;
     return RET_NOT_SUPPORT;
@@ -425,10 +431,12 @@ int CastTensorListTensorData(TensorList *dst_tensorlist, TensorList *src_tensorl
   }
   if (!dst_tensorlist->shape().empty()) {
     if (src_tensorlist->tensors_data_type() == kNumberTypeFloat16) {
-      dst_tensorlist->MallocTensorListData(kNumberTypeFloat32, tensors_shapes);
+      auto ret = dst_tensorlist->MallocTensorListData(kNumberTypeFloat32, tensors_shapes);
+      MS_CHECK_FALSE_MSG(ret != RET_OK, ret, "dst_tensorlist MallocTensorListData failed.");
     }
     if (src_tensorlist->tensors_data_type() == kNumberTypeFloat32) {
-      dst_tensorlist->MallocTensorListData(kNumberTypeFloat16, tensors_shapes);
+      auto ret = dst_tensorlist->MallocTensorListData(kNumberTypeFloat16, tensors_shapes);
+      MS_CHECK_FALSE_MSG(ret != RET_OK, ret, "dst_tensorlist MallocTensorListData failed.");
     }
   }
   dst_tensorlist->set_allocator(src_tensorlist->allocator());
@@ -533,7 +541,7 @@ int TensorList2TensorListC(TensorList *src, TensorListC *dst, std::shared_ptr<Al
   }
   memset(dst->tensors_, 0, dst->element_num_ * sizeof(TensorC));
   for (size_t i = 0; i < dst->element_num_; i++) {
-    auto ret = Tensor2TensorC(src->tensors().at(i), &dst->tensors_[i]);
+    auto ret = Tensor2TensorC(src->tensors()[i], &dst->tensors_[i]);
     if (ret != RET_OK) {
       MS_LOG(ERROR) << "Tensor to TensorC failed.";
       return ret;
@@ -588,13 +596,14 @@ TensorList *MallocTensorListDataAccordingToTensorListC(Tensor *tensor, TensorLis
   auto tensor_shape = std::vector<std::vector<int>>(
     tensor_list_c->element_num_, std::vector<int>(tensor_list_c->element_shape_,
                                                   tensor_list_c->element_shape_ + tensor_list_c->element_shape_size_));
-  tensor_list->MallocTensorListData(static_cast<TypeId>(tensor_list_c->data_type_), tensor_shape);
+  auto ret = tensor_list->MallocTensorListData(static_cast<TypeId>(tensor_list_c->data_type_), tensor_shape);
+  MS_CHECK_FALSE_MSG(ret != RET_OK, nullptr, "tensor list MallocTensorListData");
   return tensor_list;
 }
 
-int DecodeTensorLsit(Tensor *tensor, const int *src_data) {
+int DecodeTensorLsit(Tensor *tensor, const int *src_data, size_t length) {
   auto tensor_list = reinterpret_cast<TensorList *>(tensor);
-  if (tensor_list->Decode(src_data) != RET_OK) {
+  if (tensor_list->Decode(src_data, length) != RET_OK) {
     MS_LOG(ERROR) << "Decode tensorlist data failed";
     return RET_ERROR;
   }
@@ -769,7 +778,7 @@ TensorList *MallocTensorListDataAccordingToTensorListC(Tensor *tensor, TensorLis
   return nullptr;
 }
 
-int DecodeTensorLsit(Tensor *tensor, const int *src_data) {
+int DecodeTensorLsit(Tensor *tensor, const int *src_data, size_t length) {
   MS_LOG(ERROR) << unsupport_controlflow_tensorlist_log;
   return RET_ERROR;
 }

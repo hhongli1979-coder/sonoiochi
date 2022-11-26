@@ -70,14 +70,14 @@ class CommonFunc():
             8 * 16 * 3).reshape(8, 16, 3).astype(np.float32)
         self.input_np1 = np.arange(
             16 * 32 * 3).reshape(16, 32, 3).astype(np.float32)
-        self.input_np0_bp = self.input_np0.copy()
-        self.input_np1_bp = self.input_np1.copy()
+        self.input_np0_t = Tensor(self.input_np0)
+        self.input_np1_t = Tensor(self.input_np1)
         self.out_np0 = np.array(1).astype(self.input_np0.dtype)
         self.out_np1 = np.array(1).astype(self.input_np1.dtype)
 
     def forward_cmp(self):
         out_ms0, out_ms1 = self.ms_net(
-            Tensor(self.input_np0), Tensor(self.input_np1))
+            self.input_np0_t, self.input_np1_t)
         self.out_np0, self.out_np1 = self. np_net(
             self.input_np0, self.input_np1)
         assert np.all(out_ms0.asnumpy() == self.out_np0)
@@ -86,7 +86,7 @@ class CommonFunc():
     def grad_impl(self):
         grad_net = GradOfAllInputs(self.ms_net)
         grad_net.set_train()
-        grad_net(Tensor(self.input_np0_bp), Tensor(self.input_np1_bp),
+        grad_net(self.input_np0_t, self.input_np1_t,
                  (Tensor(self.out_np0), Tensor(self.out_np1)))
 
 
@@ -140,7 +140,7 @@ def test_dynamic_setitem_int_number():
     fact.grad_impl()
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
@@ -167,7 +167,7 @@ def test_dynamic_setitem_int_tensor():
     fact.grad_impl()
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
@@ -220,7 +220,7 @@ def test_dynamic_setitem_tensor_number():
     fact.grad_impl()
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
@@ -248,7 +248,7 @@ def test_dynamic_setitem_tensor_tensor():
     fact.grad_impl()
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
@@ -291,17 +291,13 @@ def test_dynamic_setitem_none_number():
     value = 88.0
     ms_net = TensorSetItem(index, value)
     np_net = NumpySetItem(index, value)
-    context.set_context(mode=context.PYNATIVE_MODE)
-    fact = CommonFunc(ms_net, np_net)
-    fact.forward_cmp()
-    fact.grad_impl()
     context.set_context(mode=context.GRAPH_MODE)
     fact = CommonFunc(ms_net, np_net)
     fact.forward_cmp()
     fact.grad_impl()
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
@@ -318,17 +314,13 @@ def test_dynamic_setitem_none_tensor():
         (1 * 3)).astype(np.float32), mstype.float32)
     ms_net = TensorSetItem(index, value)
     np_net = NumpySetItem(index, value.asnumpy())
-    context.set_context(mode=context.PYNATIVE_MODE)
-    fact = CommonFunc(ms_net, np_net)
-    fact.forward_cmp()
-    fact.grad_impl()
     context.set_context(mode=context.GRAPH_MODE)
     fact = CommonFunc(ms_net, np_net)
     fact.forward_cmp()
     fact.grad_impl()
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
@@ -344,17 +336,13 @@ def test_dynamic_setitem_none_sequence():
     value = (1.0, Tensor(5, mstype.float32), 8.0)
     ms_net = TensorSetItem(index, value)
     np_net = NumpySetItem(index, value)
-    context.set_context(mode=context.PYNATIVE_MODE)
-    fact = CommonFunc(ms_net, np_net)
-    fact.forward_cmp()
-    fact.grad_impl()
     context.set_context(mode=context.GRAPH_MODE)
     fact = CommonFunc(ms_net, np_net)
     fact.forward_cmp()
     fact.grad_impl()
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
@@ -370,17 +358,13 @@ def test_dynamic_setitem_ellipsis_number():
     value = 88.0
     ms_net = TensorSetItem(index, value)
     np_net = NumpySetItem(index, value)
-    context.set_context(mode=context.PYNATIVE_MODE)
-    fact = CommonFunc(ms_net, np_net)
-    fact.forward_cmp()
-    fact.grad_impl()
     context.set_context(mode=context.GRAPH_MODE)
     fact = CommonFunc(ms_net, np_net)
     fact.forward_cmp()
     fact.grad_impl()
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
@@ -397,17 +381,13 @@ def test_dynamic_setitem_ellipsis_tensor():
         (1 * 3)).astype(np.float32), mstype.float32)
     ms_net = TensorSetItem(index, value)
     np_net = NumpySetItem(index, value.asnumpy())
-    context.set_context(mode=context.PYNATIVE_MODE)
-    fact = CommonFunc(ms_net, np_net)
-    fact.forward_cmp()
-    fact.grad_impl()
     context.set_context(mode=context.GRAPH_MODE)
     fact = CommonFunc(ms_net, np_net)
     fact.forward_cmp()
     fact.grad_impl()
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
@@ -423,10 +403,6 @@ def test_dynamic_setitem_ellipsis_sequence():
     value = (1.0, Tensor(5, mstype.float32), 8.0)
     ms_net = TensorSetItem(index, value)
     np_net = NumpySetItem(index, value)
-    context.set_context(mode=context.PYNATIVE_MODE)
-    fact = CommonFunc(ms_net, np_net)
-    fact.forward_cmp()
-    fact.grad_impl()
     context.set_context(mode=context.GRAPH_MODE)
     fact = CommonFunc(ms_net, np_net)
     fact.forward_cmp()
@@ -449,17 +425,13 @@ def test_dynamic_setitem_bool_number():
     value = 88.0
     ms_net = TensorSetItem(index, value)
     np_net = NumpySetItem(index, value)
-    context.set_context(mode=context.PYNATIVE_MODE)
-    fact = CommonFunc(ms_net, np_net)
-    fact.forward_cmp()
-    fact.grad_impl()
     context.set_context(mode=context.GRAPH_MODE)
     fact = CommonFunc(ms_net, np_net)
     fact.forward_cmp()
     fact.grad_impl()
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
@@ -476,17 +448,13 @@ def test_dynamic_setitem_bool_tensor():
         (1 * 3)).astype(np.float32), mstype.float32)
     ms_net = TensorSetItem(index, value)
     np_net = NumpySetItem(index, value.asnumpy())
-    context.set_context(mode=context.PYNATIVE_MODE)
-    fact = CommonFunc(ms_net, np_net)
-    fact.forward_cmp()
-    fact.grad_impl()
     context.set_context(mode=context.GRAPH_MODE)
     fact = CommonFunc(ms_net, np_net)
     fact.forward_cmp()
     fact.grad_impl()
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
@@ -502,10 +470,6 @@ def test_dynamic_setitem_bool_sequence():
     value = (1.0, Tensor(5, mstype.float32), 8.0)
     ms_net = TensorSetItem(index, value)
     np_net = NumpySetItem(index, value)
-    context.set_context(mode=context.PYNATIVE_MODE)
-    fact = CommonFunc(ms_net, np_net)
-    fact.forward_cmp()
-    fact.grad_impl()
     context.set_context(mode=context.GRAPH_MODE)
     fact = CommonFunc(ms_net, np_net)
     fact.forward_cmp()
@@ -538,7 +502,7 @@ def test_dynamic_setitem_list_number():
     fact.grad_impl()
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
@@ -565,7 +529,7 @@ def test_dynamic_setitem_list_tensor():
     fact.grad_impl()
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training

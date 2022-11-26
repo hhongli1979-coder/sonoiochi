@@ -2,23 +2,24 @@ mindspore.communication
 ========================
 集合通信接口。
 
-注意，集合通信接口需要预先设置环境变量。对于Ascend，用户需要配置rank_table，设置rank_id和device_id，相关教程可参考：
-`Ascend指导文档 <https://www.mindspore.cn/tutorials/experts/zh-CN/master/parallel/train_ascend.html>`_。
-对于GPU，用户需要预先配置host_file以及mpi，相关教程参考：
-`GPU指导文档 <https://www.mindspore.cn/tutorials/experts/zh-CN/master/parallel/train_gpu.html>`_。
+注意，集合通信接口需要预先设置环境变量。
+
+针对Ascend设备，用户需要准备rank表，设置rank_id和device_id，详见 `Ascend指导文档 <https://www.mindspore.cn/tutorials/experts/zh-CN/master/parallel/train_ascend.html#准备环节>`_ 。
+
+针对GPU设备，用户需要准备host文件和mpi，详见 `GPU指导文档 <https://www.mindspore.cn/tutorials/experts/zh-CN/master/parallel/train_gpu.html#准备环节>`_ 。
 
 目前尚不支持CPU。
 
 .. py:class:: mindspore.communication.GlobalComm
 
-    GlobalComm 是一个储存通信信息的全局类。 成员包含：BACKEND、WORLD_COMM_GROUP。
+    GlobalComm 是一个储存通信信息的全局类。成员包含：BACKEND、WORLD_COMM_GROUP。
 
     - BACKEND：使用的通信库，HCCL或者NCCL。
     - WORLD_COMM_GROUP：全局通信域。
 
 .. py:function:: mindspore.communication.init(backend_name=None)
 
-    初始化通信服务需要的分布式后端，例如 `HCCL` 或 `NCCL` 服务。
+    初始化通信服务需要的分布式后端，例如 `HCCL` 或 `NCCL` 服务。通常在分布式并行场景下使用，并在使用通信服务前设置。
 
     .. note::
         - HCCL的全称是华为集合通信库（Huawei Collective Communication Library）。
@@ -27,7 +28,7 @@ mindspore.communication
         - 在运行以下示例之前，用户需要预设通信环境变量，请查看mindspore.communication的文档注释。
 
     参数：
-        - **backend_name** (str) - 分布式后端的名称，可选HCCL或NCCL。如果未设置则根据硬件平台类型（device_target）进行推断，默认值为None。
+        - **backend_name** (str) - 分布式后端的名称，可选HCCL或NCCL。在Ascend硬件平台下，应使用HCCL，在GPU硬件平台下，应使用NCCL。如果未设置则根据硬件平台类型（device_target）自动进行推断，默认值为None。
 
     异常：
         - **TypeError** - 参数 `backend_name` 不是字符串。
@@ -135,7 +136,7 @@ mindspore.communication
         - 列表rank_ids的长度应大于1。
         - 列表rank_ids内不能有重复数据。
         - `create_group` 方法应该在 `init` 方法之后使用。
-        - PyNative模式下仅支持全局单通信组。
+        - 如果没有使用mpirun启动，PyNative模式下仅支持全局单通信组。
         - 在运行以下示例之前，用户需要预设通信环境变量，请查看mindspore.communication的文档注释。
 
     参数：

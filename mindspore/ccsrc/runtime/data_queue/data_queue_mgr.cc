@@ -38,29 +38,33 @@ void DataQueueMgr::RegisterDataQueueCreator(const std::string &device_name, Data
   data_queue_creator_map_.emplace(device_name, std::forward<DataQueueCreator>(creator));
 }
 
+void DataQueueMgr::Clear() { data_queue_creator_map_.clear(); }
+
 std::shared_ptr<DataQueue> DataQueueMgr::CreateDataQueue(const std::string &device_name,
                                                          const std::string &channel_name, bool dynamic_shape,
-                                                         size_t capacity, void *addr,
-                                                         const std::vector<size_t> &shape) {
+                                                         size_t capacity, const std::vector<size_t> &shape) {
   auto iter = data_queue_creator_map_.find(device_name);
   if (iter == data_queue_creator_map_.end()) {
     return nullptr;
   }
 
-  return iter->second(channel_name, dynamic_shape, capacity, addr, shape);
+  return iter->second(channel_name, dynamic_shape, capacity, shape);
 }
 
-DataQueueStatus DataQueueMgr::Create(const std::string &channel_name, void *addr, const std::vector<size_t> &shape,
-                                     const size_t &capacity) {
-  MS_LOG(INFO) << "Static GPU queue: " << channel_name << " created";
+void DataQueueMgr::Manage(const std::string &channel_name, const std::shared_ptr<BlockingQueue> &queue) {
+  (void)name_queue_map_.insert(std::make_pair(channel_name, queue));
+}
+
+DataQueueStatus DataQueueMgr::Create(const std::string &channel_name, const std::vector<size_t> &shape,
+                                     const size_t capacity) {
+  MS_LOG(INFO) << "Data queue: " << channel_name << " created";
   if (name_queue_map_.find(channel_name) != name_queue_map_.end()) {
-    MS_LOG(ERROR) << "Queue already exist: " << channel_name;
     return DataQueueStatus::QUEUE_EXIST;
   }
 
   MS_EXCEPTION_IF_NULL(MsContext::GetInstance());
   std::shared_ptr<DataQueue> data_queue = CreateDataQueue(
-    MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET), channel_name, false, capacity, addr, shape);
+    MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET), channel_name, false, capacity, shape);
   if (data_queue != nullptr) {
     std::shared_ptr<BlockingQueue> queue = std::make_shared<BlockingQueue>();
     DataQueueStatus rt = queue->Create(data_queue);
@@ -72,15 +76,13 @@ DataQueueStatus DataQueueMgr::Create(const std::string &channel_name, void *addr
     init_ = true;
     return DataQueueStatus::SUCCESS;
   }
-
-  MS_LOG(ERROR) << "Static data queue only support GPU target.";
   return DataQueueStatus::INTERNAL_ERROR;
 }
 
 DataQueueStatus DataQueueMgr::Open(const std::string &channel_name, const std::function<void(void *, int32_t)> func) {
-  MS_LOG(INFO) << "Gpu queue: " << channel_name << " open.";
+  MS_LOG(INFO) << "Data queue: " << channel_name << " opened by dataset";
   if (name_queue_map_.find(channel_name) == name_queue_map_.end()) {
-    MS_LOG(ERROR) << "Queue not exist " << channel_name;
+    MS_LOG(ERROR) << "Data queue not exist " << channel_name;
     return DataQueueStatus::QUEUE_NOT_EXIST;
   }
 
@@ -88,39 +90,15 @@ DataQueueStatus DataQueueMgr::Open(const std::string &channel_name, const std::f
   open_by_dataset_++;
   return DataQueueStatus::SUCCESS;
 }
-DataQueueStatus DataQueueMgr::OpenDynamicBufQueue(const std::string &channel_name,
-                                                  const std::function<void(void *, int32_t)> func) {
-  std::unique_lock<std::mutex> locker(mutex_);
-  if (name_queue_map_.find(channel_name) == name_queue_map_.end()) {
-    DataQueueStatus status = CreateDynamicBufQueue(channel_name, default_capacity_);
-    MS_EXCEPTION_IF_CHECK_FAIL(status == DataQueueStatus::SUCCESS, "Create dynamic buffer queue failed");
-    MS_LOG_INFO << "Create dynamic buffer queue: " << channel_name;
-    cv_.notify_all();
-  }
-  name_queue_map_[channel_name]->RegisterRelease(func);
-  open_by_dataset_++;
-  return DataQueueStatus::SUCCESS;
-}
-
-DataQueueStatus DataQueueMgr::OpenDynamicBufQueue(const std::string &channel_name) {
-  std::unique_lock<std::mutex> locker(mutex_);
-  auto time_out = cv_.wait_for(locker, std::chrono::seconds(MAX_WAIT_TIME_IN_SEC),
-                               [this, &channel_name] { return name_queue_map_.count(channel_name); });
-  if (!time_out) {
-    return DataQueueStatus::TIMEOUT;
-  }
-  return DataQueueStatus::SUCCESS;
-}
 
 DataQueueStatus DataQueueMgr::CreateDynamicBufQueue(const std::string &channel_name, const size_t &capacity) {
   if (name_queue_map_.find(channel_name) != name_queue_map_.end()) {
-    MS_LOG(ERROR) << "Queue already exist: " << channel_name;
     return DataQueueStatus::QUEUE_EXIST;
   }
   MS_EXCEPTION_IF_NULL(MsContext::GetInstance());
   std::string device_name = MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET);
-  std::shared_ptr<DataQueue> device_queue = CreateDataQueue(device_name, channel_name, true, capacity, nullptr, {});
-  if (device_queue != nullptr && (device_name == kGPUDevice || device_name == kAscendDevice)) {
+  std::shared_ptr<DataQueue> device_queue = CreateDataQueue(device_name, channel_name, true, capacity);
+  if (device_queue != nullptr) {
     std::shared_ptr<BlockingQueue> queue = std::make_shared<BlockingQueue>();
     DataQueueStatus rt = queue->Create(device_queue);
     if (rt != DataQueueStatus::SUCCESS) {
@@ -133,7 +111,7 @@ DataQueueStatus DataQueueMgr::CreateDynamicBufQueue(const std::string &channel_n
   }
 
   MS_LOG(ERROR) << "Dynamic data queue only support Ascend/GPU target, bug got " << device_name;
-  return DataQueueStatus::QUEUE_EXIST;
+  return DataQueueStatus::INTERNAL_ERROR;
 }
 
 DataQueueStatus DataQueueMgr::Open(const std::string &channel_name) const {
@@ -160,8 +138,15 @@ DataQueueStatus DataQueueMgr::Front(const std::string &channel_name, std::vector
     MS_LOG(ERROR) << "Queue not exist " << channel_name;
     return DataQueueStatus::QUEUE_NOT_EXIST;
   }
-
   return iter->second->Front(data);
+}
+DataQueueStatus DataQueueMgr::FrontAsync(const std::string &channel_name, std::vector<DataQueueItem> *data) {
+  auto iter = name_queue_map_.find(channel_name);
+  if (iter == name_queue_map_.end()) {
+    MS_LOG(ERROR) << "Queue not exist " << channel_name;
+    return DataQueueStatus::QUEUE_NOT_EXIST;
+  }
+  return iter->second->FrontAsync(data);
 }
 
 DataQueueStatus DataQueueMgr::Pop(const std::string &channel_name) {
@@ -172,6 +157,15 @@ DataQueueStatus DataQueueMgr::Pop(const std::string &channel_name) {
   }
 
   return iter->second->Pop();
+}
+
+void DataQueueMgr::Release() { name_queue_map_.clear(); }
+
+void DataQueueMgr::Free(const std::string &channel_name) {
+  auto iter = name_queue_map_.find(channel_name);
+  if (iter != name_queue_map_.end()) {
+    name_queue_map_.erase(iter);
+  }
 }
 
 DataQueueStatus DataQueueMgr::Clear(const std::string &channel_name) {
@@ -193,22 +187,7 @@ bool DataQueueMgr::IsInit() const { return init_; }
 
 bool DataQueueMgr::IsClosed() const { return closed_; }
 
-bool DataQueueMgr::Destroy() {
-  MS_LOG(INFO) << "Destroy all data queue.";
-  for (auto iter = name_queue_map_.begin(); iter != name_queue_map_.end(); ++iter) {
-    std::shared_ptr<BlockingQueue> queue = iter->second;
-    if (queue != nullptr) {
-      if (!queue->Destroy()) {
-        return false;
-      }
-      queue.reset();
-    }
-  }
-  name_queue_map_.clear();
-  return true;
-}
-
-inline bool DataQueueMgr::isCreated(const std::string &channel_name) const {
+bool DataQueueMgr::IsCreated(const std::string &channel_name) const {
   return name_queue_map_.find(channel_name) != name_queue_map_.end();
 }
 
@@ -251,43 +230,28 @@ size_t DataQueueMgr::Capacity(const std::string &channel_name) {
   return name_queue_map_.at(channel_name)->Capacity();
 }
 
-std::shared_ptr<DataQueue> DataQueueMgr::GetDataQueue(const std::string &channel_name) const {
+std::shared_ptr<BlockingQueue> DataQueueMgr::GetDataQueue(const std::string &channel_name) const {
   auto iter = name_queue_map_.find(channel_name);
   if (iter == name_queue_map_.end()) {
     MS_LOG(ERROR) << "Queue not exist " << channel_name;
     return nullptr;
   }
   MS_EXCEPTION_IF_NULL(iter->second);
-  return iter->second->Queue();
+  return iter->second;
 }
 
-DataQueueStatus DataQueueMgr::SetThreadDevice(const std::string &device_name) {
-  auto tmp_queue = CreateDataQueue(device_name, {}, false, 0, nullptr, {});
-  if (tmp_queue == nullptr) {
+DataQueueStatus DataQueueMgr::SetThreadDevice(const std::string &channel_name) const {
+  auto queue = GetDataQueue(channel_name);
+  if (queue == nullptr || queue->Queue() == nullptr) {
     return DataQueueStatus::QUEUE_NOT_EXIST;
   }
-  tmp_queue->SetThreadDevice();
+  queue->Queue()->SetThreadDevice();
   return DataQueueStatus::SUCCESS;
 }
 
-std::shared_ptr<void> DataQueueMgr::AllocHostMem(const std::string &device_name, size_t size) {
-  auto tmp_queue = CreateDataQueue(device_name, {}, false, 0, nullptr, {});
-  if (tmp_queue == nullptr) {
-    return std::shared_ptr<void>(::malloc(size), ::free);
-  }
-
-  return tmp_queue->AllocHostMem(size);
-}
 #ifndef BUILD_LITE
-bool PopDataFromDataQueue(const AnfNodePtr &data_kernel) {
-  auto queue_name = common::AnfAlgo::GetNodeAttr<std::string>(data_kernel, "shared_name");
-  device::DataQueueMgr &buf_mgr = device::DataQueueMgr::GetInstance();
-  auto ret = buf_mgr.OpenDynamicBufQueue(queue_name);
-  MS_EXCEPTION_IF_CHECK_FAIL(ret == device::DataQueueStatus::SUCCESS, "Open dynamic data queue failed");
-  std::vector<device::DataQueueItem> data;
+void UpdateGetNextWithDataQueueItems(const AnfNodePtr &data_kernel, const std::vector<device::DataQueueItem> &data) {
   auto kernel_info = dynamic_cast<device::KernelInfo *>(data_kernel->kernel_info());
-  (void)buf_mgr.Front(queue_name, &data);
-  (void)buf_mgr.Pop(queue_name);
   std::vector<std::shared_ptr<device::DeviceAddress>> device_tensors;
   for (auto &device_tensor : kernel_info->output_address_list()) {
     MS_EXCEPTION_IF_NULL(device_tensor);
@@ -299,19 +263,44 @@ bool PopDataFromDataQueue(const AnfNodePtr &data_kernel) {
   std::vector<TypeId> types;
   std::vector<size_t> output_size_list;
   for (size_t i = 0; i < data.size(); ++i) {
-    device_tensors[i]->set_ptr(data[i].device_addr_);
-    device_tensors[i]->SetSize(data[i].data_len_);
+    device_tensors[i]->SetSize(data[i].data_len);
     device_tensors[i]->set_from_mem_pool(true);
-    output_size_list.push_back(data[i].data_len_);
-    (void)kernel_info->SetOutputAddr(device_tensors[i], i);
-    shapes.push_back(data[i].shapes_);
+    output_size_list.push_back(data[i].data_len);
+    shapes.push_back(data[i].shapes);
     types.push_back(common::AnfAlgo::GetOutputInferDataType(data_kernel, i));
   }
   auto kernel_mod = kernel_info->MutableKernelMod();
   kernel_mod->SetOutputSizeList(output_size_list);
   common::AnfAlgo::SetOutputInferTypeAndShape(types, shapes, data_kernel.get());
-  return true;
 }
+
+void RetryPeakItemFromDataQueue(const AnfNodePtr &data_kernel, const std::shared_ptr<BlockingQueue> &data_queue,
+                                std::vector<device::DataQueueItem> *data) {
+  auto front_ret = DataQueueStatus::TIMEOUT;
+  int trys = MAX_POP_TIMES;
+  while (front_ret == DataQueueStatus::TIMEOUT && trys > 0) {
+    front_ret = data_queue->FrontAsync(data);
+    trys--;
+  }
+  if (front_ret != DataQueueStatus::SUCCESS) {
+    if (front_ret == DataQueueStatus::TIMEOUT) {
+      MS_LOG(ERROR) << "Getnext gets peek data time out, that most likely caused by data processing being too slow";
+    }
+    MS_LOG(EXCEPTION) << "Getnext gets peek data from data queue failed: " << front_ret;
+  }
+}
+
+void UpdateGetNextNode(const AnfNodePtr &data_kernel) {
+  auto queue_name = common::AnfAlgo::GetNodeAttr<std::string>(data_kernel, "shared_name");
+  device::DataQueueMgr &buf_mgr = device::DataQueueMgr::GetInstance();
+  auto ret = buf_mgr.Open(queue_name);
+  MS_EXCEPTION_IF_CHECK_FAIL(ret == device::DataQueueStatus::SUCCESS, "Open dynamic data queue failed");
+  auto data_queue = buf_mgr.GetDataQueue(queue_name);
+  std::vector<device::DataQueueItem> data;
+  RetryPeakItemFromDataQueue(data_kernel, data_queue, &data);
+  UpdateGetNextWithDataQueueItems(data_kernel, data);
+}
+
 #endif
 }  // namespace device
 }  // namespace mindspore

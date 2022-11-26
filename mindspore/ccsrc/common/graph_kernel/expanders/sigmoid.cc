@@ -32,7 +32,7 @@ class Sigmoid : public OpDesc {
     auto const_one = gb.Const(1.0, dtype);
     auto neg_x = gb.Neg(input_x);
     auto exp_neg_x = gb.Exp(neg_x);
-    auto add_exp = gb.Add(const_one, exp_neg_x);
+    auto add_exp = gb.Add(exp_neg_x, const_one);
     auto result = gb.Div(const_one, add_exp);
     return result;
   }

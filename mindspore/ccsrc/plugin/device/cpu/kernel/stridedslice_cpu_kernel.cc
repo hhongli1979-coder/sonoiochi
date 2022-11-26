@@ -19,43 +19,76 @@
 #include <functional>
 #include <algorithm>
 #include <unordered_map>
+#include <complex>
 #include "include/common/thread_pool.h"
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
 #include "kernel/common_utils.h"
+#include "ops/strided_slice.h"
 
 namespace mindspore {
 namespace kernel {
 namespace {
-constexpr size_t kStridedSliceInputsNum = 1;
-constexpr size_t kStridedSliceDynamicInputsNum = 4;
+constexpr size_t kStridedSliceInputsNum = 4;
 constexpr size_t kStridedSliceOutputsNum = 1;
+
+using complex64 = std::complex<float>;
+using complex128 = std::complex<double>;
 }  // namespace
 
-void StridedSliceCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
-  MS_EXCEPTION_IF_NULL(kernel_node);
-  kernel_name_ = common::AnfAlgo::GetCNodeName(kernel_node);
-  cnode_ptr_ = kernel_node;
-  input_shape_ = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
-  output_shape_ = common::AnfAlgo::GetOutputInferShape(kernel_node, 0);
-  if (input_shape_.size() > DIMENSION_8D || input_shape_.empty()) {
-    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the dimension of 'input_x' must be in range [1D, 8D], but got "
-                      << input_shape_.size() << "D.";
+bool StridedSliceCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+                                    const std::vector<KernelTensorPtr> &outputs) {
+  MS_EXCEPTION_IF_NULL(base_operator);
+  kernel_name_ = base_operator->name();
+  base_operator_ = base_operator;
+  auto kernel_attr = GetKernelAttrFromTensors(inputs, outputs);
+  auto [is_match, index] = MatchKernelAttr(kernel_attr, GetOpSupport());
+  if (!is_match) {
+    MS_LOG(ERROR) << "For '" << kernel_name_ << "', it does not support this kernel type: " << kernel_attr;
+    return false;
   }
-  dtype_ = AnfAlgo::GetInputDeviceDataType(kernel_node, 0);
-  size_t input_num = common::AnfAlgo::GetInputTensorNum(kernel_node);
-  if (input_num != 1) {
-    return;
-  }
-  // for begin, end, stride are const input
-  auto begin = common::AnfAlgo::GetNodeAttr<std::vector<int64_t>>(kernel_node, kAttrBegin);
-  auto end = common::AnfAlgo::GetNodeAttr<std::vector<int64_t>>(kernel_node, kAttrEnd);
-  auto stride = common::AnfAlgo::GetNodeAttr<std::vector<int64_t>>(kernel_node, kAttrStrides);
-  InitSliceParam(kernel_node, &begin, &end, &stride);
+  kernel_func_ = func_list_[index].second;
+  return true;
+}
 
+int StridedSliceCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+                                     const std::vector<KernelTensorPtr> &outputs,
+                                     const std::map<uint32_t, tensor::TensorPtr> &) {
+  auto ret = KernelMod::Resize(base_operator, inputs, outputs);
+  if (ret != KRET_OK) {
+    return ret;
+  }
+  if (inputs.size() != kStridedSliceInputsNum) {
+    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the number of inputs must be " << kStridedSliceInputsNum
+                      << ", but got " << inputs.size();
+  }
+
+  CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kStridedSliceOutputsNum, kernel_name_);
+  input_shape_ = inputs[0]->GetShapeVector();
+  dtype_ = inputs[0]->GetDtype();
+  output_shape_ = outputs[0]->GetShapeVector();
+  if (input_shape_.size() > DIMENSION_8D || input_shape_.empty()) {
+    MS_LOG(ERROR) << "For '" << kernel_name_ << "', the dimension of 'input_x' must be in range [1D, 8D], but got "
+                  << input_shape_.size() << "D.";
+    return KRET_RESIZE_FAILED;
+  }
   parallel_ = MatchParallelPattern();
   if (parallel_) {
     InitParallelParam();
   }
+
+  // for begin, end, stride are not const input
+  begin_shape_ = inputs[kIndex1]->GetShapeVector();
+  end_shape_ = inputs[kIndex2]->GetShapeVector();
+  stride_shape_ = inputs[kIndex3]->GetShapeVector();
+  if (begin_shape_.size() != 1 || end_shape_.size() != 1 || stride_shape_.size() != 1) {
+    MS_LOG(EXCEPTION) << "For '" << kernel_name_
+                      << "', the dimension of 'begin', 'end', 'strides' must be equal "
+                         "to 1, but got the dimension of 'begin': "
+                      << begin_shape_.size() << ", the dimension of 'end': " << end_shape_.size()
+                      << ", and the dimension of 'strides': " << stride_shape_.size();
+  }
+
+  return ret;
 }
 
 bool StridedSliceCpuKernelMod::MatchParallelPattern() {
@@ -89,7 +122,8 @@ void StridedSliceCpuKernelMod::InitParallelParam() {
   inner_ = LongToInt(std::accumulate(input_shape_.begin() + IntToLong(split_axis_) + 1, input_shape_.end(), int64_t(1),
                                      std::multiplies<int64_t>()));
 
-  int max_thread_num = SizeToInt(common::ThreadPool::GetInstance().GetSyncRunThreadNum());
+  auto thread_pool = GetActorMgrInnerThreadPool();
+  int max_thread_num = SizeToInt(thread_pool->GetKernelThreadNum());
   int thread_num = 1;
   if (outer_ == 1) {
     parallel_strategy_ = kOnSplitAxis;
@@ -103,25 +137,33 @@ void StridedSliceCpuKernelMod::InitParallelParam() {
   slice_param_.op_parameter_.thread_num_ = thread_num;
 }
 
-void StridedSliceCpuKernelMod::InitSliceParam(const CNodePtr &kernel_node, std::vector<int64_t> *begin,
+void StridedSliceCpuKernelMod::InitSliceParam(const BaseOperatorPtr &base_operator, std::vector<int64_t> *begin,
                                               std::vector<int64_t> *end, std::vector<int64_t> *stride) {
   static const std::unordered_map<TypeId, std::pair<TypeIdC, int>> type_convert_map = {
     {kNumberTypeBool, {::kNumberTypeBool, sizeof(bool)}},
-    {kNumberTypeInt32, {::kNumberTypeInt32, sizeof(int)}},
+    {kNumberTypeInt8, {::kNumberTypeInt8, sizeof(int8_t)}},
+    {kNumberTypeInt16, {::kNumberTypeInt16, sizeof(int16_t)}},
+    {kNumberTypeInt32, {::kNumberTypeInt32, sizeof(int32_t)}},
+    {kNumberTypeInt64, {::kNumberTypeInt64, sizeof(int64_t)}},
+    {kNumberTypeUInt8, {::kNumberTypeUInt8, sizeof(uint8_t)}},
+    {kNumberTypeUInt16, {::kNumberTypeUInt16, sizeof(uint16_t)}},
+    {kNumberTypeUInt32, {::kNumberTypeUInt32, sizeof(uint32_t)}},
+    {kNumberTypeUInt64, {::kNumberTypeUInt64, sizeof(uint64_t)}},
     {kNumberTypeFloat32, {::kNumberTypeFloat32, sizeof(float)}},
-    {kNumberTypeFloat64, {::kNumberTypeFloat64, sizeof(double)}}};
+    {kNumberTypeFloat64, {::kNumberTypeFloat64, sizeof(double)}},
+    {kNumberTypeComplex64, {::kNumberTypeComplex64, sizeof(complex64)}},
+    {kNumberTypeComplex128, {::kNumberTypeComplex128, sizeof(complex128)}}};
 
   auto type_pair = type_convert_map.find(dtype_);
   if (type_pair == type_convert_map.end()) {
-    MS_LOG(EXCEPTION) << "For '" << kernel_name_
-                      << "', the dtype of 'input_x' must be bool, int32, float32 or float64, but got "
-                      << TypeIdToType(dtype_)->ToString();
+    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the dtype of 'input_x' is " << TypeIdToType(dtype_)->ToString()
+                      << ", which is not supported.";
   }
   data_size_ = type_pair->second.second;
   slice_param_.data_type = type_pair->second.first;
   auto input_shape_pad = input_shape_;
-  FillEmptyDims(kernel_node, begin, end, stride, &input_shape_pad);
-  ParseStrideSliceMasks(kernel_node, begin, end, stride, input_shape_pad);
+  FillEmptyDims(base_operator, begin, end, stride, &input_shape_pad);
+  ParseStrideSliceMasks(base_operator, begin, end, stride, input_shape_pad);
 
   std::vector<int64_t> &_begin = *begin;
   std::vector<int64_t> &_end = *end;
@@ -190,43 +232,35 @@ void StridedSliceCpuKernelMod::ParallelRun(const uint8_t *input_addr, uint8_t *o
   ParallelLaunch(tasks);
 }
 
-bool StridedSliceCpuKernelMod::Launch(const std::vector<kernel::AddressPtr> &inputs,
-                                      const std::vector<kernel::AddressPtr> & /* workspace */,
-                                      const std::vector<kernel::AddressPtr> &outputs) {
-  if (inputs.size() != kStridedSliceInputsNum && inputs.size() != kStridedSliceDynamicInputsNum) {
+template <typename T, typename S>
+bool StridedSliceCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr> &inputs,
+                                            const std::vector<kernel::AddressPtr> & /* workspace */,
+                                            const std::vector<kernel::AddressPtr> &outputs) {
+  if (inputs.size() != kStridedSliceInputsNum) {
     MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the number of inputs must be " << kStridedSliceInputsNum
-                      << " or " << kStridedSliceDynamicInputsNum << ", but got " << inputs.size();
+                      << ", but got " << inputs.size();
   }
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kStridedSliceOutputsNum, kernel_name_);
   auto input_addr = reinterpret_cast<uint8_t *>(inputs[0]->addr);
   auto output_addr = reinterpret_cast<uint8_t *>(outputs[0]->addr);
 
-  auto cnode = cnode_ptr_.lock();
-  size_t input_num = common::AnfAlgo::GetInputTensorNum(cnode);
-  if (input_num == kStridedSliceDynamicInputsNum) {
-    // for begin, end, stride are not const input
-    auto begin_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(cnode, 1);
-    auto end_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(cnode, 2);
-    auto stride_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(cnode, 3);
-    if (begin_shape.size() != 1 || end_shape.size() != 1 || stride_shape.size() != 1) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name_
-                        << "', the dimension of 'begin', 'end', 'strides' must be equal "
-                           "to 1, but got the dimension of 'begin': "
-                        << begin_shape.size() << ", the dimension of 'end': " << end_shape.size()
-                        << ", and the dimension of 'strides': " << stride_shape.size();
-    }
-    auto begin_ptr = reinterpret_cast<int64_t *>(inputs[1]->addr);
-    auto end_ptr = reinterpret_cast<int64_t *>(inputs[2]->addr);
-    auto strides_ptr = reinterpret_cast<int64_t *>(inputs[3]->addr);
-    std::vector<int64_t> begin{begin_ptr, begin_ptr + begin_shape[0]};
-    std::vector<int64_t> end{end_ptr, end_ptr + end_shape[0]};
-    std::vector<int64_t> stride{strides_ptr, strides_ptr + stride_shape[0]};
-    InitSliceParam(cnode, &begin, &end, &stride);
-    parallel_ = MatchParallelPattern();
-    if (parallel_) {
-      InitParallelParam();
-    }
+  // for begin, end, stride are tensors
+  std::vector<int64_t> begin;
+  std::vector<int64_t> end;
+  std::vector<int64_t> stride;
+  auto begin_ptr = reinterpret_cast<S *>(inputs[kIndex1]->addr);
+  auto end_ptr = reinterpret_cast<S *>(inputs[kIndex2]->addr);
+  auto strides_ptr = reinterpret_cast<S *>(inputs[kIndex3]->addr);
+  for (int64_t i = 0; i < begin_shape_[0]; i++) {
+    begin.push_back(static_cast<int64_t>(begin_ptr[i]));
   }
+  for (int64_t i = 0; i < end_shape_[0]; i++) {
+    end.push_back(static_cast<int64_t>(end_ptr[i]));
+  }
+  for (int64_t i = 0; i < stride_shape_[0]; i++) {
+    stride.push_back(static_cast<int64_t>(strides_ptr[i]));
+  }
+  InitSliceParam(base_operator_, &begin, &end, &stride);
 
   int thread_num = slice_param_.op_parameter_.thread_num_;
   if (parallel_ && thread_num >= 2) {
@@ -236,6 +270,70 @@ bool StridedSliceCpuKernelMod::Launch(const std::vector<kernel::AddressPtr> &inp
   }
   return true;
 }
+
+std::vector<KernelAttr> StridedSliceCpuKernelMod::GetOpSupport() {
+  std::vector<KernelAttr> support_list;
+  (void)std::transform(
+    func_list_.begin(), func_list_.end(), std::back_inserter(support_list),
+    [](const std::pair<KernelAttr, StridedSliceCpuKernelMod::StridedSliceFunc> &pair) { return pair.first; });
+  return support_list;
+}
+
+#define STRIDEDSLICE_CPU_REG(TYPEID, TYPE) \
+  KernelAttr().AddInputAttr(TYPEID).AddOutputAttr(TYPEID), &StridedSliceCpuKernelMod::LaunchKernel<TYPE>
+
+#define STRIDEDSLICE_DYNAMIC_CPU_REG(TYPEID_1, TYPEID_2, TYPE_1, TYPE_2) \
+  KernelAttr()                                                           \
+    .AddInputAttr(TYPEID_1)                                              \
+    .AddInputAttr(TYPEID_2)                                              \
+    .AddInputAttr(TYPEID_2)                                              \
+    .AddInputAttr(TYPEID_2)                                              \
+    .AddOutputAttr(TYPEID_1),                                            \
+    &StridedSliceCpuKernelMod::LaunchKernel<TYPE_1, TYPE_2>
+
+std::vector<std::pair<KernelAttr, StridedSliceCpuKernelMod::StridedSliceFunc>> StridedSliceCpuKernelMod::func_list_ = {
+  {STRIDEDSLICE_CPU_REG(kNumberTypeFloat64, double)},
+  {STRIDEDSLICE_CPU_REG(kNumberTypeFloat32, float)},
+  {STRIDEDSLICE_CPU_REG(kNumberTypeInt64, int64_t)},
+  {STRIDEDSLICE_CPU_REG(kNumberTypeInt32, int32_t)},
+  {STRIDEDSLICE_CPU_REG(kNumberTypeInt16, int16_t)},
+  {STRIDEDSLICE_CPU_REG(kNumberTypeInt8, int8_t)},
+  {STRIDEDSLICE_CPU_REG(kNumberTypeUInt64, uint64_t)},
+  {STRIDEDSLICE_CPU_REG(kNumberTypeUInt32, uint32_t)},
+  {STRIDEDSLICE_CPU_REG(kNumberTypeUInt16, uint16_t)},
+  {STRIDEDSLICE_CPU_REG(kNumberTypeUInt8, uint8_t)},
+  {STRIDEDSLICE_CPU_REG(kNumberTypeBool, bool)},
+  {STRIDEDSLICE_CPU_REG(kNumberTypeComplex64, complex64)},
+  {STRIDEDSLICE_CPU_REG(kNumberTypeComplex128, complex128)},
+
+  {STRIDEDSLICE_DYNAMIC_CPU_REG(kNumberTypeFloat64, kNumberTypeInt64, double, int64_t)},
+  {STRIDEDSLICE_DYNAMIC_CPU_REG(kNumberTypeFloat32, kNumberTypeInt64, float, int64_t)},
+  {STRIDEDSLICE_DYNAMIC_CPU_REG(kNumberTypeInt64, kNumberTypeInt64, int64_t, int64_t)},
+  {STRIDEDSLICE_DYNAMIC_CPU_REG(kNumberTypeInt32, kNumberTypeInt64, int32_t, int64_t)},
+  {STRIDEDSLICE_DYNAMIC_CPU_REG(kNumberTypeInt16, kNumberTypeInt64, int16_t, int64_t)},
+  {STRIDEDSLICE_DYNAMIC_CPU_REG(kNumberTypeInt8, kNumberTypeInt64, int8_t, int64_t)},
+  {STRIDEDSLICE_DYNAMIC_CPU_REG(kNumberTypeUInt64, kNumberTypeInt64, uint64_t, int64_t)},
+  {STRIDEDSLICE_DYNAMIC_CPU_REG(kNumberTypeUInt32, kNumberTypeInt64, uint32_t, int64_t)},
+  {STRIDEDSLICE_DYNAMIC_CPU_REG(kNumberTypeUInt16, kNumberTypeInt64, uint16_t, int64_t)},
+  {STRIDEDSLICE_DYNAMIC_CPU_REG(kNumberTypeUInt8, kNumberTypeInt64, uint8_t, int64_t)},
+  {STRIDEDSLICE_DYNAMIC_CPU_REG(kNumberTypeBool, kNumberTypeInt64, bool, int64_t)},
+  {STRIDEDSLICE_DYNAMIC_CPU_REG(kNumberTypeComplex64, kNumberTypeInt64, complex64, int64_t)},
+  {STRIDEDSLICE_DYNAMIC_CPU_REG(kNumberTypeComplex128, kNumberTypeInt64, complex128, int64_t)},
+
+  {STRIDEDSLICE_DYNAMIC_CPU_REG(kNumberTypeFloat64, kNumberTypeInt32, double, int32_t)},
+  {STRIDEDSLICE_DYNAMIC_CPU_REG(kNumberTypeFloat32, kNumberTypeInt32, float, int32_t)},
+  {STRIDEDSLICE_DYNAMIC_CPU_REG(kNumberTypeInt64, kNumberTypeInt32, int64_t, int32_t)},
+  {STRIDEDSLICE_DYNAMIC_CPU_REG(kNumberTypeInt32, kNumberTypeInt32, int32_t, int32_t)},
+  {STRIDEDSLICE_DYNAMIC_CPU_REG(kNumberTypeInt16, kNumberTypeInt32, int16_t, int32_t)},
+  {STRIDEDSLICE_DYNAMIC_CPU_REG(kNumberTypeInt8, kNumberTypeInt32, int8_t, int32_t)},
+  {STRIDEDSLICE_DYNAMIC_CPU_REG(kNumberTypeUInt64, kNumberTypeInt32, uint64_t, int32_t)},
+  {STRIDEDSLICE_DYNAMIC_CPU_REG(kNumberTypeUInt32, kNumberTypeInt32, uint32_t, int32_t)},
+  {STRIDEDSLICE_DYNAMIC_CPU_REG(kNumberTypeUInt16, kNumberTypeInt32, uint16_t, int32_t)},
+  {STRIDEDSLICE_DYNAMIC_CPU_REG(kNumberTypeUInt8, kNumberTypeInt32, uint8_t, int32_t)},
+  {STRIDEDSLICE_DYNAMIC_CPU_REG(kNumberTypeBool, kNumberTypeInt32, bool, int32_t)},
+  {STRIDEDSLICE_DYNAMIC_CPU_REG(kNumberTypeComplex64, kNumberTypeInt32, complex64, int32_t)},
+  {STRIDEDSLICE_DYNAMIC_CPU_REG(kNumberTypeComplex128, kNumberTypeInt32, complex128, int32_t)},
+};
 
 MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, StridedSlice, StridedSliceCpuKernelMod);
 }  // namespace kernel

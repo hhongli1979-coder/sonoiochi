@@ -51,7 +51,7 @@ generate_simd_code(AVX 8 "\"avx\", \"avx2\"")
 generate_simd_code(AVX512 16 \"avx512f\")
 generate_simd_header_code()
 
-if(ENABLE_CPU)
+if(ENABLE_CPU AND NOT MSVC)
     set(CMAKE_C_FLAGS "-Wno-attributes ${CMAKE_C_FLAGS}")
 endif()
 
@@ -63,6 +63,11 @@ if(APPLE OR PLATFORM_ARM32 OR PLATFORM_ARM64 OR PLATFORM_MCU)
     if("${CMAKE_BUILD_TYPE}" STREQUAL "Release" AND NOT DEFINED ARCHS)
         set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS}  -fomit-frame-pointer -fstrict-aliasing \
         -ffunction-sections -fdata-sections -ffast-math")
+    endif()
+elseif(NOT MSVC)
+    if("${CMAKE_BUILD_TYPE}" STREQUAL "Release")
+        set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS}  -fomit-frame-pointer -fstrict-aliasing -ffunction-sections \
+            -fdata-sections")
     endif()
 endif()
 
@@ -90,9 +95,12 @@ file(GLOB KERNEL_SRC
     ${NNACL_DIR}/fp32_grad/*.c
     ${NNACL_DIR}/kernel/*.c
     ${NNACL_DIR}/experimental/*.c
+    ${NNACL_DIR}/fp32/online_fusion/*.c
 )
 
-set(KERNEL_AVX512_FILE ${NNACL_DIR}/fp32/matmul_avx512_fp32.c)
+set(KERNEL_AVX512_FILE  ${NNACL_DIR}/fp32/matmul_avx512_fp32.c
+                        ${NNACL_DIR}/fp32/conv_im2col_avx512_fp32.c
+)
 list(REMOVE_ITEM KERNEL_SRC ${KERNEL_AVX512_FILE})
 
 set(KERNEL_AVX_FILE ${NNACL_DIR}/fp32/conv_sw_avx_fp32.c
@@ -216,6 +224,12 @@ if(NOT MSVC)
 string(REPLACE "-fvisibility=hidden" "-fvisibility=default" CMAKE_C_FLAGS "${CMAKE_C_FLAGS}")
 endif()
 
+if(PLATFORM_ARM)
+    set(NO_FAST_MATH_OPTI ${NNACL_DIR}/fp32/resize_fp32.c)
+    set_source_files_properties(${NO_FAST_MATH_OPTI} PROPERTIES LANGUAGE C
+        COMPILE_FLAGS "${CMAKE_C_FLAGS} -fno-fast-math")
+endif()
+
 add_library(nnacl_mid OBJECT ${KERNEL_SRC} ${TRAIN_SRC} ${ASSEMBLY_SRC} ${MS_X86_SIMD_SRC})
 
 if("${CMAKE_BUILD_TYPE}" STREQUAL "Debug")
@@ -233,11 +247,15 @@ if(ENABLE_CPU)
     elseif("${X86_64_SIMD}" STREQUAL "avx512")
         target_compile_definitions(nnacl_mid PRIVATE ENABLE_SSE ENABLE_AVX ENABLE_AVX512)
     endif()
-    target_compile_options(nnacl_mid PRIVATE -fPIC)
-    add_library(nnacl SHARED $<TARGET_OBJECTS:nnacl_mid>)
+    if(NOT MSVC)
+        target_compile_options(nnacl_mid PRIVATE -fPIC)
+        add_library(nnacl SHARED $<TARGET_OBJECTS:nnacl_mid>)
+    else()
+        add_library(nnacl STATIC $<TARGET_OBJECTS:nnacl_mid>)
+    endif()
     if(NOT CMAKE_SYSTEM_NAME MATCHES "Windows")
         if(NOT CMAKE_SYSTEM_NAME MATCHES "Darwin")
-            target_link_options(nnacl PRIVATE -Wl,-z,relro,-z,now,-z,noexecstack)
+            target_link_options(nnacl PRIVATE -Wl,-z,relro,-z,now,-z,noexecstack -fstack-protector-all)
             target_link_libraries(nnacl PRIVATE m)
         endif()
         if("${CMAKE_BUILD_TYPE}" STREQUAL "Release")

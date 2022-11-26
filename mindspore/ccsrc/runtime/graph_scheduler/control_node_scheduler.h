@@ -40,7 +40,7 @@ class ControlNodeScheduler {
   // Transform the control nodes to control actors.
   ControlActorSetPtr Build(const GraphCompilerInfo &graph_compiler_info, const AID &memory_manager_aid);
   // Link control actors.
-  void Link(ActorSet *const actor_set, const GraphCompilerInfo &graph_compiler_info);
+  void Link(ActorSet *const actor_set, const GraphCompilerInfo &graph_compiler_info) const;
 
   void BuildDataSourceActorForControlNode(const GraphCompilerInfo &graph_compiler_info,
                                           const HostTensorQueuePtr &host_queue,
@@ -48,17 +48,17 @@ class ControlNodeScheduler {
                                           std::vector<DataSourceActorPtr> *data_source_actors) const;
 
   // The control flow actor will generate some data in the loop body execution, so need clear on the end of execution.
-  void ClearActorData(const ControlActorSet *control_actor_set);
+  void ClearActorData(const ControlActorSet *control_actor_set) const;
 
  private:
   // Interface to create control actors.
-  std::vector<SwitchActorPtr> BuildSwitchActor(const GraphCompilerInfo &graph_compiler_info);
-  std::vector<GatherActorPtr> BuildGatherActor(const GraphCompilerInfo &graph_compiler_info);
-  std::vector<EntranceActorPtr> BuildEntranceActor(const GraphCompilerInfo &graph_compiler_info);
-  std::vector<ExitActorPtr> BuildExitActor(const GraphCompilerInfo &graph_compiler_info);
-  std::vector<StackActorPtr> BuildStackActor(const GraphCompilerInfo &graph_compiler_info);
+  std::vector<SwitchActorPtr> BuildSwitchActor(const GraphCompilerInfo &graph_compiler_info) const;
+  std::vector<GatherActorPtr> BuildGatherActor(const GraphCompilerInfo &graph_compiler_info) const;
+  std::vector<EntranceActorPtr> BuildEntranceActor(const GraphCompilerInfo &graph_compiler_info) const;
+  std::vector<ExitActorPtr> BuildExitActor(const GraphCompilerInfo &graph_compiler_info) const;
+  std::vector<StackActorPtr> BuildStackActor(const GraphCompilerInfo &graph_compiler_info) const;
   void BuildStackActorForControlNode(const GraphCompilerInfo &graph_compiler_info,
-                                     std::vector<StackActorPtr> *const stack_actors);
+                                     std::vector<StackActorPtr> *const stack_actors) const;
   // Interface to link control actors.
   void LinkControlArrowForControlActor(ActorSet *const actor_set, const GraphCompilerInfo &graph_compiler_info) const;
   void LinkControlArrowForEntranceActor(ActorSet *const actor_set, const GraphCompilerInfo &graph_compiler_info) const;
@@ -100,6 +100,8 @@ class ControlNodeScheduler {
   void LinkControlArrowByAutoMonad(ControlActor *to_actor, const AnfNodePtr &from_node,
                                    const ControlNodeParserPtr &parser) const;
 
+  // Add time summary info for counting the execution time between two actors.
+  void SetTimeSummaryForControlActor(const GraphCompilerInfo &graph_compiler_info) const;
   bool IsNoInputActor(const ControlActor *control_actor) const;
 
   // The id of memory manager actor.

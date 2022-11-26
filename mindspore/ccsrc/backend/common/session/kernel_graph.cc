@@ -148,7 +148,10 @@ void SetInternalOutputAttr(const AnfNodePtr &node) {
     return;
   }
   auto prim_node = NewValueNode(p->Clone());
-  node->cast<CNodePtr>()->set_input(kAnfPrimitiveIndex, prim_node);
+  MS_EXCEPTION_IF_NULL(node);
+  auto cnode = node->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(cnode);
+  cnode->set_input(kAnfPrimitiveIndex, prim_node);
   common::AnfAlgo::SetNodeAttr(kAttrIsInternalOutputNopNode, MakeValue(true), node);
 }
 
@@ -644,18 +647,14 @@ ValueNodePtr KernelGraph::NewValueNode(const tensor::TensorPtr &input_tensor) {
   ValueNodePtr value_node = nullptr;
   if (input_tensor->data_type() == kObjectTypeString) {
     std::string value_string;
-    value_string.assign(static_cast<char *>(input_tensor->data_c()), LongToSize(input_tensor->data().size()));
+    (void)value_string.assign(static_cast<char *>(input_tensor->data_c()), LongToSize(input_tensor->data().size()));
     StringImmPtr string_imm_value = std::make_shared<StringImm>(value_string);
     value_node = std::make_shared<ValueNode>(string_imm_value);
   } else {
     value_node = std::make_shared<ValueNode>(input_tensor);
   }
   MS_EXCEPTION_IF_NULL(value_node);
-  // construct abstract of value node
-  auto type_of_tensor = input_tensor->Dtype();
-  auto shape_of_tensor = input_tensor->shape();
-  auto abstract = std::make_shared<abstract::AbstractTensor>(type_of_tensor, shape_of_tensor);
-  value_node->set_abstract(abstract);
+  value_node->set_abstract(input_tensor->ToAbstract());
   // add value node to graph
   auto input_value_node = NewValueNode(value_node);
   AddValueNodeToGraph(input_value_node);
@@ -916,10 +915,6 @@ bool KernelGraph::IsRefOutputMapValue(const AnfWithOutIndex &pair) const {
 }
 
 AnfWithOutIndex KernelGraph::GetRefCorrespondOutput(const AnfWithOutIndex &out_pair) const {
-  if (!IsInRefOutputMap(out_pair)) {
-    MS_LOG(EXCEPTION) << "Out_pair is not in RefOutputMap, node is " << out_pair.first->DebugString() << ", index is "
-                      << out_pair.second;
-  }
   return ref_out_in_map_.at(out_pair);
 }
 
@@ -1053,7 +1048,7 @@ std::vector<CNodePtr> KernelGraph::FindNodeByPrimitive(const std::vector<Primiti
 }
 
 void KernelGraph::PrintGraphExecuteOrder() const {
-  if (!(IS_OUTPUT_ON(INFO))) {
+  if (!(IS_OUTPUT_ON(mindspore::kInfo))) {
     return;
   }
   MS_LOG(INFO) << "Graph " << graph_id_ << " execution order:";
@@ -1254,6 +1249,22 @@ void KernelGraph::CacheInternalParameterToFrontNode(const AnfNodePtr &parameter,
 AnfWithOutIndex KernelGraph::GetFrontNodeByInternalParameter(const AnfNodePtr &parameter) const {
   auto iter = internal_parameter_to_front_node_map_.find(parameter);
   if (iter != internal_parameter_to_front_node_map_.end()) {
+    // The load/depend node need fetch the real parameter node.
+    const mindspore::HashSet<PrimitivePtr, PrimitiveHasher, PrimitiveEqual> auto_monad_prims = {prim::kPrimDepend,
+                                                                                                prim::kPrimLoad};
+    if (IsOneOfPrimitiveCNode(iter->second.first, auto_monad_prims)) {
+      return common::AnfAlgo::VisitKernelWithReturnType(iter->second.first, iter->second.second, false);
+    } else {
+      return iter->second;
+    }
+  }
+
+  return AnfWithOutIndex();
+}
+
+AnfWithOutIndex KernelGraph::GetOriginFrontNodeByInternalParameter(const AnfNodePtr &parameter) const {
+  auto iter = internal_parameter_to_front_node_map_.find(parameter);
+  if (iter != internal_parameter_to_front_node_map_.end()) {
     return iter->second;
   }
   return AnfWithOutIndex();
@@ -1411,9 +1422,9 @@ void KernelGraph::SetInputNodes() {
   input_nodes_.clear();
   for (const auto &input_node : inputs()) {
     auto params = common::AnfAlgo::GetAllOutput(input_node);
-    if (params.size() == 1) {
-      FrontBackendlMapUpdate(input_node, params[0]);
-    } else {
+    auto abs = input_node->abstract();
+    MS_EXCEPTION_IF_NULL(abs);
+    if (params.size() > 1 || abs->isa<abstract::AbstractSequence>() || abs->isa<abstract::AbstractDictionary>()) {
       if (backend_front_anf_map_.find(input_node) == backend_front_anf_map_.end()) {
         MS_EXCEPTION_IF_NULL(input_node);
         MS_LOG(WARNING) << "Cannot find input_node: " << input_node->DebugString() << " in backend_front_anf_map.";
@@ -1424,6 +1435,8 @@ void KernelGraph::SetInputNodes() {
         FrontBackendlMapUpdate(input_node, params[i]);
         tuple_backend_front_anf_index_map_[params[i]] = AnfWithOutIndex(front_node, i);
       }
+    } else if (params.size() == 1) {
+      FrontBackendlMapUpdate(input_node, params[0]);
     }
     std::copy(params.begin(), params.end(), std::back_inserter(input_nodes_));
   }

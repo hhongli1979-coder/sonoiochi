@@ -41,6 +41,18 @@ QuantizedAddCPUKernel::~QuantizedAddCPUKernel() {
 }
 
 int QuantizedAddCPUKernel::Prepare() {
+  CHECK_LESS_RETURN(in_tensors_.size(), C2NUM);
+  CHECK_LESS_RETURN(out_tensors_.size(), C1NUM);
+  CHECK_NULL_RETURN(in_tensors_[0]);
+  CHECK_NULL_RETURN(in_tensors_[1]);
+  CHECK_NULL_RETURN(out_tensors_[0]);
+  if (in_tensors_[0]->data_type() != mindspore::kNumberTypeInt8 ||
+      in_tensors_[1]->data_type() != mindspore::kNumberTypeInt8 ||
+      out_tensors_[0]->data_type() != mindspore::kNumberTypeInt8) {
+    MS_LOG(ERROR) << "Datatype error, input0 data_type is " << in_tensors_[0]->data_type() << ", input1 data_type is "
+                  << in_tensors_[1]->data_type() << ", output data_type is " << out_tensors_[0]->data_type();
+    return RET_ERROR;
+  }
   para_ = reinterpret_cast<AddQuantParameter *>(malloc(sizeof(AddQuantParameter)));
   if (para_ == nullptr) {
     MS_LOG(ERROR) << "Malloc AddQuantParameter for add int8 op failed!";
@@ -248,8 +260,11 @@ int QuantizedAddCPUKernel::DoExecute(int task_id) {
 
 int QuantizedAddCPUKernel::Run() {
   input0_data_ = static_cast<int8_t *>(in_tensors_.at(0)->data());
+  MSLITE_CHECK_PTR(input0_data_);
   input1_data_ = static_cast<int8_t *>(in_tensors_.at(1)->data());
+  MSLITE_CHECK_PTR(input1_data_);
   output_data_ = static_cast<int8_t *>(out_tensors_.at(0)->data());
+  MSLITE_CHECK_PTR(output_data_);
   MS_CHECK_FALSE_MSG(input0_data_ == nullptr || input1_data_ == nullptr, RET_ERROR, "Input data nullptr.");
   auto ret = ParallelLaunch(this->ms_context_, AddInt8Run, this, thread_count_);
 

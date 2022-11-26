@@ -21,7 +21,7 @@
 
 #include "minddata/dataset/engine/ir/datasetops/root_node.h"
 #include "minddata/dataset/engine/ir/datasetops/skip_node.h"
-#include "minddata/dataset/engine/ir/datasetops/transfer_node.h"
+#include "minddata/dataset/engine/ir/datasetops/data_queue_node.h"
 #include "minddata/dataset/util/status.h"
 
 namespace mindspore {
@@ -60,12 +60,12 @@ Status AddSkipPass::InjectionFinder::Visit(std::shared_ptr<BuildSentenceVocabNod
 }
 #endif
 
-Status AddSkipPass::InjectionFinder::VisitAfter(std::shared_ptr<TransferNode> node, bool *const modified) {
+Status AddSkipPass::InjectionFinder::VisitAfter(std::shared_ptr<DataQueueNode> node, bool *const modified) {
   RETURN_UNEXPECTED_IF_NULL(node);
   RETURN_UNEXPECTED_IF_NULL(modified);
   CHECK_FAIL_RETURN_UNEXPECTED(node->Children().size() > 0,
                                "Invalid data, the number of children should be greater than zero.");
-  // Assumption: There is only one TransferNode in a pipeline. This assumption is not validated here.
+  // Assumption: There is only one DataQueueNode in a pipeline. This assumption is not validated here.
   // Move the injection point to the child of this node.
   injection_point_ = node->Children()[0];
   return Status::OK();
@@ -87,7 +87,8 @@ Status AddSkipPass::RunOnTree(std::shared_ptr<DatasetNode> root_ir, bool *const 
   CHECK_FAIL_RETURN_UNEXPECTED(node != nullptr, "Failed to inject SkipOp.");
 
   int64_t dataset_size = -1;
-  RETURN_IF_NOT_OK(root_ir->GetDatasetSize(nullptr, false, &dataset_size));
+  std::shared_ptr<DatasetSizeGetter> size_getter = std::make_shared<DatasetSizeGetter>();
+  RETURN_IF_NOT_OK(root_ir->GetDatasetSize(size_getter, false, &dataset_size));
   CHECK_FAIL_RETURN_UNEXPECTED(dataset_size > 0, "Cannot reset the pipeline, dataset size is undefined");
   int32_t num_epochs = finder.GetNumEpochs();
   int64_t step = finder.GetStep();
@@ -100,14 +101,20 @@ Status AddSkipPass::RunOnTree(std::shared_ptr<DatasetNode> root_ir, bool *const 
     MS_LOG(ERROR) << err_msg;
     RETURN_STATUS_UNEXPECTED(err_msg);
   }
-  int32_t new_num_epochs = num_epochs - static_cast<int32_t>(step / dataset_size);
-  int64_t skip_num = step % dataset_size;
-
-  root_ir->SetNumEpochs(new_num_epochs);
-
-  auto skip_node = std::make_shared<SkipNode>(skip_num);
-  skip_node->SetFirstEpochOnly(true);
-  RETURN_IF_NOT_OK(node->InsertAbove(skip_node));
+  if (step == 0) {
+    return Status::OK();
+  }
+  // in fast recovery, we start from current epoch and skip remaining steps (skip node will also be pushed down)
+  if (GlobalContext::config_manager()->fast_recovery()) {
+    int64_t skip_num = step % dataset_size;
+    auto skip_node = std::make_shared<SkipNode>(skip_num);
+    skip_node->SetOnceOnly(true);
+    RETURN_IF_NOT_OK(node->InsertAbove(skip_node));
+  } else {  // in non-fast we only add a skip node on top of the tree (to get same augmentations)
+    auto skip_node = std::make_shared<SkipNode>(step);
+    skip_node->SetOnceOnly(true);
+    RETURN_IF_NOT_OK(node->InsertAbove(skip_node));
+  }
 
   MS_LOG(INFO) << "Pre pass: AddSkipPass complete.";
   return Status::OK();

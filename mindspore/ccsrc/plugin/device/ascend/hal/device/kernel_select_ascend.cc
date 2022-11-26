@@ -29,18 +29,21 @@
 #include "kernel/oplib/oplib.h"
 #include "plugin/device/ascend/kernel/tbe/tbe_dynamic_shape_util.h"
 #include "plugin/device/ascend/kernel/aicpu/aicpu_attr_to_input_registry.h"
+#include "plugin/device/ascend/kernel/aicpu/aicpu_input_to_attr_registry.h"
+#include "plugin/device/ascend/optimizer/ascend_helper.h"
 #include "backend/common/optimizer/helper.h"
 #include "include/common/debug/anf_ir_dump.h"
 #include "frontend/operator/ops.h"
 #include "utils/trace_base.h"
+#include "mindspore/core/ops/op_name.h"
 
 namespace mindspore {
 namespace device {
 namespace ascend {
 namespace {
-const int kWeightUnInitScore = 1;
-const int kWeightInitScore = 2;
-const int kFeatureMapBaseScore = 10;
+constexpr int kWeightUnInitScore = 1;
+constexpr int kWeightInitScore = 2;
+constexpr int kFeatureMapBaseScore = 10;
 constexpr auto kPriChoosenFormat = "pri_format";
 enum MatchCountPriority : size_t {
   MATCH_COUNT_PRIORITY_BEGIN = 0,
@@ -51,6 +54,23 @@ enum MatchCountPriority : size_t {
   MATCH_OUTPUT_DTYPE_COUNT,
   MATCH_COUNT_PRIORITY_END
 };
+static const std::unordered_set<std::string> kAclKernelSet = {kConv2DOpName,
+                                                              kConv2DBackpropFilterOpName,
+                                                              kConv2DBackpropInputOpName,
+                                                              kBNInferOpName,
+                                                              kBNTrainingUpdateGradOpName,
+                                                              kBNTrainingReduceGradOpName,
+                                                              kBNTrainingReduceOpName,
+                                                              kBNTrainingUpdateOpName,
+                                                              kMatMulOpName,
+                                                              kBatchMatMulOpName,
+                                                              kCastOpName,
+                                                              kReLUOpName,
+                                                              kReluOpName};
+static const std::unordered_set<std::string> kAclBlackList = {
+  kAddNOpName,   kGatherV2OpName,  kAvgPool3DOpName, kResizeBilinearV2OpName, kIndexAddOpName,
+  kOneHotOpName, kTransDataOpName, kCastOpName,      kROIAlignGradName,       kSquareSumV1OpName};
+
 const std::map<std::string, std::vector<std::string>> kNextOpFormatList = {
   {prim::kPrimConv2D->name(), {kOpFormat_NC1HWC0, kOpFormat_FRAC_Z}}};
 
@@ -233,98 +253,6 @@ std::vector<std::shared_ptr<kernel::KernelBuildInfo>> FilteredKernelInfoByDtype(
   return result;
 }
 
-bool CheckHitTargetDtype(const std::map<TypeId, TypeId> &type_map, const TypeId &in_dtype, const TypeId &device_dtype,
-                         bool *flag) {
-  auto iter = type_map.find(in_dtype);
-  // if infer dtype node in type_map and the infer dtype not equal kernel info dtype, return false
-  if (iter == type_map.end() && in_dtype != device_dtype) {
-    return false;
-  }
-  // infer dtype in type_map, but can not find dst dtype that supported raise or reduce,
-  // or infer dtype not equal kernel info dtype, return false
-  if (iter != type_map.end() && iter->second != device_dtype && in_dtype != device_dtype) {
-    return false;
-  }
-  if (in_dtype == kNumberTypeInt64 && device_dtype == kNumberTypeInt32) {
-    *flag = true;
-  }
-  return true;
-}
-
-bool TagRaiseReduce(const std::shared_ptr<kernel::KernelBuildInfo> &kernel_build_info, const CNodePtr &cnode,
-                    const std::map<TypeId, TypeId> &type_map, bool *int64_flag) {
-  // filte kernel info that unsupported raise or reduce datatype
-  MS_EXCEPTION_IF_NULL(cnode);
-  MS_EXCEPTION_IF_NULL(kernel_build_info);
-  for (size_t input_index = 0; input_index < kernel_build_info->GetInputNum(); ++input_index) {
-    auto in_dtype = common::AnfAlgo::GetPrevNodeOutputInferDataType(cnode, input_index);
-    auto device_dtype = kernel_build_info->GetInputDeviceType(input_index);
-    if (device_dtype == kNumberTypeFloat || device_dtype == kNumberTypeFloat32) {
-      device_dtype = kNumberTypeFloat32;
-    }
-    if (!CheckHitTargetDtype(type_map, in_dtype, device_dtype, int64_flag)) {
-      return false;
-    }
-  }
-
-  for (size_t output_index = 0; output_index < kernel_build_info->GetOutputNum(); ++output_index) {
-    auto in_dtype = common::AnfAlgo::GetOutputInferDataType(cnode, output_index);
-    auto device_dtype = kernel_build_info->GetOutputDeviceType(output_index);
-    if (device_dtype == kNumberTypeFloat || device_dtype == kNumberTypeFloat32) {
-      device_dtype = kNumberTypeFloat32;
-    }
-
-    if (!CheckHitTargetDtype(type_map, in_dtype, device_dtype, int64_flag)) {
-      return false;
-    }
-  }
-  return true;
-}
-
-std::vector<std::shared_ptr<kernel::KernelBuildInfo>> FilterRaisedOrReducePrecisionMatchedKernelInfo(
-  const CNodePtr &cnode, const std::vector<std::shared_ptr<kernel::KernelBuildInfo>> &kernel_info_list,
-  bool *precision_reduce) {
-  MS_EXCEPTION_IF_NULL(precision_reduce);
-  std::vector<std::shared_ptr<kernel::KernelBuildInfo>> filtered_kernel_info_list;
-  const std::map<TypeId, TypeId> raise_map = {{kNumberTypeFloat16, kNumberTypeFloat32}};
-  const std::map<TypeId, TypeId> reduce_map = {{kNumberTypeInt64, kNumberTypeInt32},
-                                               {kNumberTypeFloat, kNumberTypeFloat16},
-                                               {kNumberTypeFloat32, kNumberTypeFloat16}};
-  bool int64_reduce = false;
-  // raise precision
-  for (size_t info_index = 0; info_index < kernel_info_list.size(); ++info_index) {
-    MS_EXCEPTION_IF_NULL(kernel_info_list[info_index]);
-    if (TagRaiseReduce(kernel_info_list[info_index], cnode, raise_map, &int64_reduce)) {
-      filtered_kernel_info_list.push_back(kernel_info_list[info_index]);
-    }
-  }
-
-  if (!filtered_kernel_info_list.empty()) {
-    *precision_reduce = false;
-    return filtered_kernel_info_list;
-  }
-
-  // reduce precision
-  auto context_ptr = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(context_ptr);
-  if (context_ptr->get_param<bool>(MS_CTX_ENABLE_REDUCE_PRECISION)) {
-    for (size_t info_index = 0; info_index < kernel_info_list.size(); ++info_index) {
-      MS_EXCEPTION_IF_NULL(kernel_info_list[info_index]);
-      if (TagRaiseReduce(kernel_info_list[info_index], cnode, reduce_map, &int64_reduce)) {
-        filtered_kernel_info_list.push_back(kernel_info_list[info_index]);
-      }
-    }
-  }
-  if (!filtered_kernel_info_list.empty()) {
-    *precision_reduce = true;
-  }
-  if (int64_reduce) {
-    MS_LOG(WARNING) << "Operator:[" << cnode->fullname_with_scope()
-                    << "] don't support int64, reduce precision from int64 to int32.";
-  }
-  return filtered_kernel_info_list;
-}
-
 void SetCastAndWeightFormat(const CNodePtr &kernel_node) {
   MS_EXCEPTION_IF_NULL(kernel_node);
   if (!common::AnfAlgo::HasNodeAttr(kAttrPynativeNextIndex, kernel_node) ||
@@ -497,17 +425,20 @@ KernelSelectStatus SelectCustomKernelInfo(const CNodePtr &kernel_node, KernelTyp
     *kernel_type = KernelType::AKG_KERNEL;
   } else if (func_type == kCustomTypeAICPU) {
     *kernel_type = KernelType::AICPU_KERNEL;
+  } else if (func_type == kCustomTypeAOT) {
+    *kernel_type = KernelType::BISHENG_KERNEL;
   } else {
     MS_LOG(EXCEPTION) << "Unsupported func type for Custom operator on Ascend, it should be 'tbe', 'ir_builder', "
                       << "'tvm_compute' or 'hybrid', but got [" << func_type << "]"
                       << " for Custom operator [" << op_name << "]";
   }
   static const std::map<KernelType, kernel::OpImplyType> kKernelImplyTypeMap{
-    {KernelType::TBE_KERNEL, kernel::OpImplyType::kTBE},
-    {KernelType::AKG_KERNEL, kernel::OpImplyType::kAKG},
-    {KernelType::AICPU_KERNEL, kernel::OpImplyType::kAICPU}};
+    {KernelType::TBE_KERNEL, kernel::OpImplyType::kImplyTBE},
+    {KernelType::AKG_KERNEL, kernel::OpImplyType::kImplyAKG},
+    {KernelType::AICPU_KERNEL, kernel::OpImplyType::kImplyAICPU},
+    {KernelType::BISHENG_KERNEL, kernel::OpImplyType::kImplyBISHENG}};
   auto it = kKernelImplyTypeMap.find(*kernel_type);
-  kernel::OpImplyType imply_type = kernel::OpImplyType::kAKG;
+  kernel::OpImplyType imply_type = kernel::OpImplyType::kImplyAKG;
   if (it != kKernelImplyTypeMap.end()) {
     imply_type = it->second;
   }
@@ -752,6 +683,56 @@ void ConvertAttrToInput(const CNodePtr &kernel_node, std::vector<std::pair<strin
   kernel_node->set_inputs(new_inputs);
 }
 
+bool ConvertConstInputToAttr(const CNodePtr &cnode, const std::map<size_t, std::string> &input_to_attr_info) {
+  AnfNodePtrList new_inputs;
+  auto primitive = GetCNodePrimitive(cnode);
+  MS_EXCEPTION_IF_NULL(primitive);
+  auto inputs = cnode->inputs();
+  new_inputs.push_back(inputs[0]);
+  for (size_t i = 0; i < inputs.size() - 1; ++i) {
+    auto input_node = inputs[i + 1];
+    MS_EXCEPTION_IF_NULL(input_node);
+    auto iter = input_to_attr_info.find(i);
+    if (iter != input_to_attr_info.end() && input_node->isa<ValueNode>()) {
+      auto value_node = input_node->cast<ValueNodePtr>();
+      MS_EXCEPTION_IF_NULL(value_node);
+      auto value = value_node->value();
+      MS_EXCEPTION_IF_NULL(value);
+      if (value->isa<tensor::Tensor>()) {
+        auto tensor = value->cast<tensor::TensorPtr>();
+        if (tensor->data().const_data() == nullptr && !tensor->has_user_data(kTensorValueIsEmpty)) {
+          MS_LOG(DEBUG) << "Const input data ptr is null from op " << cnode->fullname_with_scope() << "'s input " << i;
+          return false;
+        }
+        value = opt::CreateValueFromTensor(tensor);
+        value = opt::UpdateValueByAttrDataType(value, iter->second);
+        MS_LOG(DEBUG) << "new attr value:" << value_node->ToString() << ", Type:" << value_node->type_name();
+      }
+
+      std::string attr_name = opt::GetInputName(cnode, i);
+      if (attr_name.empty()) {
+        return false;
+      }
+
+      if (cnode->HasAttr(attr_name)) {
+        auto origin_primitive = GetCNodePrimitive(cnode);
+        MS_EXCEPTION_IF_NULL(origin_primitive);
+        MS_LOG(ERROR) << "Origin op already has this attr " << attr_name
+                      << ". op attrs:" << origin_primitive->GetAttrsText() << ". DebugString:" << cnode->DebugString();
+        return false;
+      }
+
+      primitive->set_attr(attr_name, value);
+    } else {
+      new_inputs.push_back(inputs[i + 1]);
+    }
+  }
+  if (new_inputs.size() != inputs.size()) {
+    cnode->set_inputs(new_inputs);
+  }
+  return true;
+}
+
 std::string KernelInfoCandidateList(const std::vector<std::shared_ptr<kernel::KernelBuildInfo>> &ai_core,
                                     const std::vector<std::shared_ptr<kernel::KernelBuildInfo>> &ai_cpu) {
   std::ostringstream buffer;
@@ -792,7 +773,7 @@ std::pair<std::string, ExceptionType> CollectNotMatchMessage(
   } else {
     auto candidates = KernelInfoCandidateList(ai_core, ai_cpu);
     ss << "Can not select a valid kernel info for [" << full_name
-       << "] in AI CORE or AI CPU kernel info candidates list: " << candidates
+       << "] in AI CORE or AI CPU kernel info candidates list.#umsg#Kernel Info Candidates List:#umsg#" << candidates
        << "Please check the given data type or shape:"
        << "\nAI CORE: " << aicore_info.str() << "\nAI CPU: " << aicpu_info.str()
        << "\nFor more details, please refer to 'Kernel Select Failed' at "
@@ -811,6 +792,48 @@ void SetRaiseOrReduceFlag(const CNodePtr &kernel_node, KernelSelectStatus status
   }
 }
 
+void SetAclKernelInfo(const CNodePtr &kernel_node) {
+  MS_EXCEPTION_IF_NULL(kernel_node);
+  KernelType kernel_type = AnfAlgo::GetKernelType(kernel_node);
+  if (kernel_type != AICPU_KERNEL && kernel_type != TBE_KERNEL) {
+    MS_LOG(INFO) << "Current node don't support acl kernel launch! Node info:" << kernel_node->DebugString();
+    return;
+  }
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  auto mode = ms_context->get_param<int>(MS_CTX_EXECUTION_MODE);
+  auto device_target = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+  if (mode != kPynativeMode || device_target != kAscendDevice) {
+    MS_LOG(INFO) << "Current mode or device don't support acl kernel launch! Node info:" << kernel_node->DebugString();
+    return;
+  }
+  if (common::AnfAlgo::IsGraphKernel(kernel_node) || IsPrimitiveCNode(kernel_node, prim::kPrimCustom)) {
+    MS_LOG(INFO) << "Current node is graph kernel or custom io! Node info:" << kernel_node->DebugString();
+    return;
+  }
+  if (!common::AnfAlgo::IsDynamicShape(kernel_node)) {
+    MS_LOG(INFO) << "Current node isn't a dynamic node! Node info:" << kernel_node->DebugString();
+    return;
+  }
+  auto op_type = common::AnfAlgo::GetCNodeName(kernel_node);
+  if (kAclKernelSet.count(op_type) == 0) {
+    MS_LOG(INFO) << "Current node not in acl kernel list! Node info:" << kernel_node->DebugString();
+    return;
+  }
+  if (kAclBlackList.count(op_type) != 0) {
+    MS_LOG(INFO) << "Current node in acl black list! Node info:" << kernel_node->DebugString();
+    return;
+  }
+
+  // Update node's kernel type to acl.
+  auto new_builder =
+    std::make_shared<kernel::KernelBuildInfo::KernelBuildInfoBuilder>(AnfAlgo::GetSelectKernelBuildInfo(kernel_node));
+  MS_EXCEPTION_IF_NULL(new_builder);
+  new_builder->SetKernelType(ACL_KERNEL);
+  MS_LOG(INFO) << "SUCCESS SET ACL KERNEL FOR" << kernel_node->DebugString();
+  AnfAlgo::SetSelectKernelBuildInfo(new_builder->Build(), kernel_node.get());
+}
+
 std::tuple<KernelSelectStatus, std::string, ExceptionType> SelectKernelInfoWithMsg(const CNodePtr &kernel_node,
                                                                                    KernelType kernel_type) {
   std::vector<std::shared_ptr<kernel::KernelBuildInfo>> kernel_info_list;
@@ -824,6 +847,14 @@ std::tuple<KernelSelectStatus, std::string, ExceptionType> SelectKernelInfoWithM
     MS_EXCEPTION_IF_NULL(func_graph);
     SelectGraphKernelInfo(kernel_node, func_graph);
     return result;
+  }
+
+  if (common::AnfAlgo::HasNodeAttr(ops::kBatchRank, kernel_node)) {
+    std::stringstream ss;
+    ss << common::AnfAlgo::GetCNodeName(kernel_node)
+       << " does not support 'batch_rank' on Ascend, which means that 'vmap' cannot support "
+       << common::AnfAlgo::GetCNodeName(kernel_node) << " on Ascend currently.";
+    return std::make_tuple(kNoMatched, ss.str(), NotSupportError);
   }
 
   if (IsPrimitiveCNode(kernel_node, prim::kPrimCustom)) {
@@ -843,19 +874,38 @@ std::tuple<KernelSelectStatus, std::string, ExceptionType> SelectKernelInfoWithM
     SetTensorDeviceInfo(kernel_node);
     select_status = kStatusAllMatched;
   }
-  if (IsPrimitiveCNode(kernel_node, prim::kPrimGetNext) && !common::AnfAlgo::IsDynamicShape(kernel_node)) {
-    select_status = kNoMatched;
-  }
-  // If node can't find valid ai_core kernel info, re-find in ai_cpu kernel info
-  if (select_status == kNoMatched) {
+  if (select_status != kNoMatched) {
+    // If match the conditions of acl, current op run on acl mode.
+    SetAclKernelInfo(kernel_node);
+  } else {
+    // If node can't find valid ai_core kernel info, re-find in ai_cpu kernel info
     GatherInputAndOutputInferType(aicore_in_out_info, kernel_node);
     MS_LOG(DEBUG) << "The node [" << kernel_node->fullname_with_scope()
                   << "] cannot find valid TBE kernel info, try to get ai_cpu kernel info";
+    if (common::AnfAlgo::HasNodeAttr(kAttrMeOpName, kernel_node)) {
+      std::string op_name = common::AnfAlgo::GetCNodeName(kernel_node);
+      auto me_op_name = common::AnfAlgo::GetNodeAttr<std::string>(kernel_node, kAttrMeOpName);
+      auto primitive = GetCNodePrimitive(kernel_node);
+      MS_EXCEPTION_IF_NULL(primitive);
+      primitive->set_name(me_op_name);
+      // reset full scope name
+      kernel_node->set_fullname_with_scope("");
+      MS_LOG(INFO) << "Rename op type from " << op_name << " to " << me_op_name << " for op "
+                   << kernel_node->fullname_with_scope() << " in aicpu kernel select.";
+    }
+
     std::vector<std::pair<string, size_t>> attr_to_input_infos;
     if (kernel::GetAicpuOpAttrToInputInfo(kernel_node, &attr_to_input_infos) &&
         !common::AnfAlgo::IsDynamicShape(kernel_node)) {
       ConvertAttrToInput(kernel_node, &attr_to_input_infos);
     }
+
+    std::map<size_t, std::string> input_to_attr_info;
+    if (kernel::GetAicpuOpInputToAttrInfo(kernel_node, &input_to_attr_info) &&
+        !common::AnfAlgo::IsDynamicShape(kernel_node)) {
+      ConvertConstInputToAttr(kernel_node, input_to_attr_info);
+    }
+
     kernel::AICPUQuery(kernel_node, &aicpu_kernel_info_list);
     select_status = SetMatchedKernelInfo(kernel_node, aicpu_kernel_info_list);
     common::AnfAlgo::SetNodeAttr(kAttrIsAiCpuKernel, MakeValue(true), kernel_node);

@@ -7,6 +7,9 @@ mindspore.ms_function
 
     MindSpore可以在运行时对图进行优化。
 
+    .. note::
+        `ms_function` 将在未来版本中弃用和移除，请改用 :func:`mindspore.jit`。
+
     参数：
         - **fn** (Function) - 要编译成图的Python函数。默认值：None。
         - **input_signature** (Tensor) - 用于表示输入参数的Tensor。Tensor的shape和dtype将作为函数的输入shape和dtype。默认值：None。
@@ -18,4 +21,3 @@ mindspore.ms_function
 
     返回：
         函数，如果 `fn` 不是None，则返回一个已经将输入 `fn` 编译成图的可执行函数；如果 `fn` 为None，则返回一个装饰器。当这个装饰器使用单个 `fn` 参数进行调用时，等价于 `fn` 不是None的场景。
-

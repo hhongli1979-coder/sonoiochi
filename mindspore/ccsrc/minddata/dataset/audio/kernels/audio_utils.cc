@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2021-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -984,6 +984,8 @@ Status ComputeCmnWaveform(const std::shared_ptr<Tensor> &input, std::shared_ptr<
       auto cmn_it = reinterpret_cast<T *>(const_cast<uchar *>((*cmn_waveform_p)->GetBuffer()));
       it += (m * num_frames * num_feats + i * num_feats);
       cmn_it += (m * num_frames * num_feats + i * num_feats);
+      CHECK_FAIL_RETURN_UNEXPECTED(cmn_window_frames != 0,
+                                   "SlidingWindowCmn: invalid parameter, 'cmn_window_frames' can not be zero.");
       Eigen::Map<ArrayXT>(cmn_it, 1, num_feats) =
         Eigen::Map<ArrayXT>(it, 1, num_feats) - cur_sum.row(m) / cmn_window_frames;
       if (norm_vars) {
@@ -1284,8 +1286,8 @@ Status Onesided(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *o
 }
 
 template <typename T>
-Status PowerStft(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output, float power, int n_fft,
-                 int n_columns, int n_length) {
+Status PowerStft(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output, float power, int n_columns,
+                 int n_length) {
   auto spec_f_begin = input->begin<T>();
   std::vector<int> spec_f_slice = {n_length * n_columns * 2, n_columns * 2, 2};
   std::vector<int> spec_p_slice = {n_length * n_columns, n_columns};
@@ -1311,8 +1313,8 @@ Status PowerStft(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *
 
 template <typename T>
 Status Stft(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output, int n_fft,
-            const std::shared_ptr<Tensor> &win, int win_length, int hop_length, int n_columns, bool normalized,
-            float power, bool onesided) {
+            const std::shared_ptr<Tensor> &win, int win_length, int n_columns, bool normalized, float power,
+            bool onesided) {
   CHECK_FAIL_RETURN_UNEXPECTED(win_length != 0, "Spectrogram: win_length can not be zero.");
   double win_sum = 0.;
   float twice = 2.0;
@@ -1390,7 +1392,7 @@ Status Stft(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *outpu
       return Status::OK();
     }
     RETURN_IF_NOT_OK(Tensor::CreateEmpty(TensorShape({input->shape()[0], n_fft, n_columns}), input->type(), &spec_p));
-    RETURN_IF_NOT_OK(PowerStft<T>(output_onsided, &spec_p, power, n_fft, n_columns, n_fft));
+    RETURN_IF_NOT_OK(PowerStft<T>(output_onsided, &spec_p, power, n_columns, n_fft));
     *output = spec_p;
     return Status::OK();
   }
@@ -1398,7 +1400,7 @@ Status Stft(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *outpu
     *output = spec_f;
     return Status::OK();
   }
-  RETURN_IF_NOT_OK(PowerStft<T>(spec_f, &spec_p, power, n_fft, n_columns, n_fft / TWO + 1));
+  RETURN_IF_NOT_OK(PowerStft<T>(spec_f, &spec_p, power, n_columns, n_fft / TWO + 1));
   *output = spec_p;
   return Status::OK();
 }
@@ -1479,8 +1481,8 @@ Status SpectrogramImpl(const std::shared_ptr<Tensor> &input, std::shared_ptr<Ten
       }
     }
   }
-  RETURN_IF_NOT_OK(Stft<T>(input_win, &stft_compute, n_fft, fft_window_later, n_fft, hop_length, n_columns, normalized,
-                           power, onesided));
+  RETURN_IF_NOT_OK(
+    Stft<T>(input_win, &stft_compute, n_fft, fft_window_later, n_fft, n_columns, normalized, power, onesided));
   if (onesided) {
     output_shape.push_back(n_fft / TWO + 1);
   } else {
@@ -1687,7 +1689,7 @@ Status WindowSumSquare(const Eigen::MatrixXf &window_matrix, Eigen::VectorXf *wi
 /// \return Status code.
 template <typename T>
 Status ISTFT(const Eigen::MatrixXcd &stft_matrix, std::shared_ptr<Tensor> *output, int32_t n_fft, int32_t hop_length,
-             int32_t win_length, WindowType window_type, bool center, bool normalized, bool onesided, int32_t length) {
+             int32_t win_length, WindowType window_type, bool center, int32_t length) {
   // check input
   CHECK_FAIL_RETURN_UNEXPECTED(n_fft == ((stft_matrix.rows() - 1) * 2),
                                "GriffinLim: the frequency of the input should equal to n_fft / 2 + 1");
@@ -1837,8 +1839,7 @@ Status GriffinLimImpl(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tens
     for (int iter = 0; iter < n_iter; iter++) {
       // istft
       std::shared_ptr<Tensor> inverse;
-      RETURN_IF_NOT_OK(
-        ISTFT<T>(stft_complex, &inverse, n_fft, hop_length, win_length, window_type, true, false, true, length));
+      RETURN_IF_NOT_OK(ISTFT<T>(stft_complex, &inverse, n_fft, hop_length, win_length, window_type, true, length));
       // stft
       std::shared_ptr<Tensor> stft_out;
       RETURN_IF_NOT_OK(SpectrogramImpl<T>(inverse, &stft_out, 0, window_type, n_fft, hop_length, win_length, 0, false,
@@ -1869,8 +1870,7 @@ Status GriffinLimImpl(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tens
     // istft calculate final phase
     auto stft_complex_fin = angles.cwiseProduct(spec_matrix);
     std::shared_ptr<Tensor> waveform;
-    RETURN_IF_NOT_OK(
-      ISTFT<T>(stft_complex_fin, &waveform, n_fft, hop_length, win_length, window_type, true, false, true, length));
+    RETURN_IF_NOT_OK(ISTFT<T>(stft_complex_fin, &waveform, n_fft, hop_length, win_length, window_type, true, length));
 
     if (shape.Rank() == TWO) {
       // do not expand dim
@@ -2009,120 +2009,78 @@ Status InverseMelScale(const std::shared_ptr<Tensor> &input, std::shared_ptr<Ten
 template <typename T>
 Status GetSincResampleKernel(int32_t orig_freq, int32_t des_freq, ResampleMethod resample_method,
                              int32_t lowpass_filter_width, float rolloff, float beta, DataType datatype,
-                             std::shared_ptr<Tensor> *kernel, int32_t *width) {
+                             Eigen::MatrixX<T> *kernel_ptr, int32_t *width) {
+  CHECK_FAIL_RETURN_UNEXPECTED(orig_freq != 0, "Resample: invalid parameter, 'orig_freq' can not be zero.");
+  CHECK_FAIL_RETURN_UNEXPECTED(des_freq != 0, "Resample: invalid parameter, 'des_freq' can not be zero.");
   float base_freq = static_cast<float>(std::min(orig_freq, des_freq));
-  // Removing the highest frequencies to perform antialiasing filtering. This is needed in both upsampling and
-  // downsampling
+  // Removing the highest frequencies to perform antialiasing filtering. This is
+  // needed in both upsampling and downsampling
   base_freq *= rolloff;
-  // The key idea of the algorithm is that x(t) can be exactly reconstructed from x[i] (tensor) using the sinc
-  // interpolation formula:
-  //  x(t) = sum_i x[i] sinc(pi * orig_freq * (i / orig_freq - t))
-  // We can then sample the function x(t) with a different sample rate:
-  //  y[j] = sum_i x[i] sinc(pi * orig_freq * (i / orig_freq - j / des_freq))
   *width = static_cast<int32_t>(ceil(static_cast<float>(lowpass_filter_width * orig_freq) / base_freq));
   int32_t kernel_length = 2 * (*width) + orig_freq;
-  std::shared_ptr<Tensor> idx;
-  RETURN_IF_NOT_OK(Tensor::CreateEmpty(TensorShape({1, kernel_length}), datatype, &idx));
-  auto idx_it = idx->begin<T>();
+  Eigen::MatrixX<T> idx(1, kernel_length);
+  auto idx_it = idx.data();
   for (int32_t i = -(*width); i < (*width + orig_freq); i++) {
-    *idx_it = static_cast<T>(i);
-    idx_it++;
+    *idx_it = static_cast<T>(i) / orig_freq;
+    ++idx_it;
   }
-  std::vector<std::shared_ptr<Tensor>> kernels_vec;
-  std::shared_ptr<Tensor> filter;
-  RETURN_IF_NOT_OK(Tensor::CreateFromTensor(idx, &filter));
-  auto filter_begin = filter->begin<T>();
-  auto filter_end = filter->end<T>();
-  std::shared_ptr<Tensor> window;
-  RETURN_IF_NOT_OK(Tensor::CreateEmpty(filter->shape(), filter->type(), &window));
-  auto window_it = window->begin<T>();
-  idx_it = idx->begin<T>();
-  // Compute the filter for resample, sinc interpolation
-  for (int32_t i = 0; i < des_freq; i++) {
-    while (filter_begin != filter_end) {
-      *filter_begin = (static_cast<T>(-i) / des_freq + *idx_it / orig_freq) * base_freq;
-      *filter_begin =
-        std::clamp(*filter_begin, static_cast<T>(-lowpass_filter_width), static_cast<T>(lowpass_filter_width));
-      // Build window
-      if (resample_method == ResampleMethod::kSincInterpolation) {
-        *window_it = *filter_begin * PI / lowpass_filter_width / 2.0;
-        *window_it = pow(cos(*window_it), 2);
-      } else {
+  Eigen::VectorX<T> filter(des_freq);
+  auto filter_it = filter.data();
+  for (int32_t i = 0; i > -des_freq; i--) {
+    *filter_it = static_cast<T>(i) / des_freq;
+    ++filter_it;
+  }
+  Eigen::MatrixX<T> kernel_matrix(kernel_length, des_freq);
+  kernel_matrix.noalias() = filter.replicate(1, kernel_length) + idx.replicate(des_freq, 1);
+  kernel_matrix *= base_freq;
+  // clamp
+  kernel_matrix.noalias() = kernel_matrix.cwiseMin(lowpass_filter_width).cwiseMax(-lowpass_filter_width);
+  Eigen::MatrixX<T> window;
+  if (resample_method == ResampleMethod::kSincInterpolation) {
+    window = kernel_matrix * PI / lowpass_filter_width / TWO;
+    window.noalias() = window.unaryExpr([=](T x) -> T {
+      T temp = cos(x);
+      return temp * temp;
+    });
+  } else {
+    // kaiser_window
 #ifdef __APPLE__
-        RETURN_STATUS_ERROR(StatusCode::kMDNotImplementedYet,
-                            "Resample: ResampleMethod of Kaiser Window is not supported on MacOS yet.");
+    RETURN_STATUS_ERROR(StatusCode::kMDNotImplementedYet,
+                        "Resample: ResampleMethod of Kaiser Window is not "
+                        "supported on MacOS yet.");
 #else
-        *window_it =
-          static_cast<T>(std::cyl_bessel_i(3.0, beta * sqrt(1 - pow((*filter_begin / lowpass_filter_width), 2)))) /
-          (static_cast<T>(std::cyl_bessel_if(3.0, beta)));
+    T beta_bessel = std::cyl_bessel_if(0, beta);
+    window.noalias() = kernel_matrix.unaryExpr([=](T x) -> T {
+      return std::cyl_bessel_i(0, beta * sqrt(1 - pow((x / lowpass_filter_width), TWO))) / beta_bessel;
+    });
 #endif
-      }
-      *filter_begin *= PI;
-      // sinc function
-      if (*filter_begin == 0) {
-        *filter_begin = 1.0;
-      } else {
-        *filter_begin = sin(*filter_begin) / *filter_begin;
-      }
-      *filter_begin *= (*window_it);
-      ++window_it;
-      ++filter_begin;
-      ++idx_it;
-    }
-    std::shared_ptr<Tensor> temp_filter;
-    RETURN_IF_NOT_OK(Tensor::CreateFromTensor(filter, &temp_filter));
-    kernels_vec.emplace_back(temp_filter);
-    window_it = window->begin<T>();
-    filter_begin = filter->begin<T>();
-    idx_it = idx->begin<T>();
   }
-  T scale = static_cast<T>(base_freq) / orig_freq;
-  RETURN_IF_NOT_OK(Tensor::CreateEmpty(TensorShape({des_freq, kernel_length}), datatype, kernel));
-  T temp;
-  for (int32_t i = 0; i < des_freq; i++) {
-    for (int32_t j = 0; j < kernel_length; j++) {
-      RETURN_IF_NOT_OK(kernels_vec.at(i)->GetItemAt<T>(&temp, {0, j}));
-      temp *= scale;
-      RETURN_IF_NOT_OK((*kernel)->SetItemAt<T>({i, j}, temp));
-    }
-  }
+  kernel_matrix *= PI;
+  T scale = base_freq / orig_freq;
+  kernel_matrix = kernel_matrix.unaryExpr([=](T x) -> T { return x == 0 ? scale : scale * (sin(x) / x); });
+  kernel_matrix = kernel_matrix.cwiseProduct(window);
+  *kernel_ptr = kernel_matrix;
   return Status::OK();
 }
 
 template <typename T>
-Status ResampleSingle(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output,
-                      const std::shared_ptr<Tensor> &kernel, int32_t orig_freq, int32_t target_length) {
-  int32_t pad_length = input->shape()[-1];
-  RETURN_IF_NOT_OK(input->Reshape(TensorShape({pad_length})));
-  int32_t kernel_x = kernel->shape()[0];
-  int32_t kernel_y = kernel->shape()[1];
-  std::shared_ptr<Tensor> multi_input;
+std::shared_ptr<Eigen::MatrixX<T>> Cov1dStride(const Eigen::MatrixX<T> &waveform_pad_matrix,
+                                               const Eigen::MatrixX<T> &kernel, int32_t num_waveform, int32_t orig_freq,
+                                               int32_t target_length, int32_t pad_length) {
+  Eigen::MatrixX<T> output_matrix(target_length, num_waveform);
+  Eigen::MatrixX<T> mul_matrix;
+  int32_t kernel_x = kernel.rows();
+  int32_t kernel_y = kernel.cols();
   int32_t resample_num = static_cast<int32_t>(ceil(static_cast<float>(target_length) / kernel_x));
-  RETURN_IF_NOT_OK(Tensor::CreateEmpty(TensorShape({resample_num, kernel_y}), input->type(), &multi_input));
-  int x_dim = 0;
-  // Slice the waveform with stride orig_freq and length kernel_y
-  for (int i = 0; i + kernel_y < pad_length && x_dim < resample_num; i += orig_freq) {
-    std::vector<dsize_t> slice_idx(kernel_y);
-    std::iota(slice_idx.begin(), slice_idx.end(), i);
-    std::shared_ptr<Tensor> input_slice;
-    RETURN_IF_NOT_OK(input->Slice(&input_slice, std::vector<SliceOption>({SliceOption(slice_idx)})));
-    RETURN_IF_NOT_OK(multi_input->InsertTensor({x_dim}, input_slice));
-    ++x_dim;
+  Eigen::MatrixX<T> multi_input(kernel_y, resample_num);
+  for (int32_t i = 0; i < num_waveform; i++) {
+    for (int32_t j = 0, x_dim = 0; j + kernel_y < pad_length && x_dim < resample_num; j += orig_freq, ++x_dim) {
+      multi_input.col(x_dim) = waveform_pad_matrix(Eigen::seqN(j, kernel_y), Eigen::seqN(i, 1));
+    }
+    mul_matrix.noalias() = kernel * multi_input;
+    output_matrix.col(i) = Eigen::Map<Eigen::MatrixX<T>>(mul_matrix.data(), target_length, 1);
   }
-  auto multi_input_ptr = &*multi_input->begin<T>();
-  auto kernel_ptr = &*kernel->begin<T>();
-  Eigen::Map<Eigen::Matrix<T, Eigen::Dynamic, Eigen::Dynamic>> multi_input_matrix(multi_input_ptr, kernel_y,
-                                                                                  resample_num);
-  Eigen::Map<Eigen::Matrix<T, Eigen::Dynamic, Eigen::Dynamic>> kernel_matrix(kernel_ptr, kernel_y, kernel_x);
-  Eigen::Matrix<T, Eigen::Dynamic, Eigen::Dynamic> mul_matrix =
-    (multi_input_matrix.transpose() * (kernel_matrix)).transpose();
-  std::vector<T> mul_mat(mul_matrix.data(), mul_matrix.data() + mul_matrix.size());
-  std::shared_ptr<Tensor> resampled;
-  RETURN_IF_NOT_OK(Tensor::CreateFromVector(mul_mat, &resampled));
-  std::vector<dsize_t> resampled_idx(target_length);
-  std::iota(resampled_idx.begin(), resampled_idx.end(), 0);
-  RETURN_IF_NOT_OK(resampled->Slice(output, std::vector<SliceOption>({SliceOption(resampled_idx)})));
-  return Status::OK();
+  return std::make_shared<Eigen::MatrixX<T>>(output_matrix);
 }
 
 template <typename T>
@@ -2135,34 +2093,37 @@ Status Resample(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *o
   RETURN_IF_NOT_OK(input->Reshape(to_shape));
 
   int32_t gcd = std::gcd(static_cast<int32_t>(orig_freq), static_cast<int32_t>(des_freq));
-  CHECK_FAIL_RETURN_UNEXPECTED(gcd != 0, "Resample: gcd cannet be equal to 0.");
+  CHECK_FAIL_RETURN_UNEXPECTED(gcd != 0, "Resample: gcd cannot be equal to 0.");
   int32_t orig_freq_prime = static_cast<int32_t>(floor(orig_freq / gcd));
   int32_t des_freq_prime = static_cast<int32_t>(floor(des_freq / gcd));
-  std::shared_ptr<Tensor> kernel;
+  CHECK_FAIL_RETURN_UNEXPECTED(orig_freq_prime != 0, "Resample: invalid parameter, 'orig_freq_prime' cannot be zero.");
+  Eigen::MatrixX<T> kernel;
   int32_t width = 0;
   RETURN_IF_NOT_OK(GetSincResampleKernel<T>(orig_freq_prime, des_freq_prime, resample_method, lowpass_filter_width,
                                             rolloff, beta, input->type(), &kernel, &width));
+  const int32_t ZERO = 0;
+  const int32_t kernel_rows = kernel.rows();
+  const int32_t kernel_cols = kernel.cols();
+  ValidateGreaterThan("Resample", "kernel.cols()", kernel_cols, "boundary", ZERO);
+  ValidateGreaterThan("Resample", "kernel.rows()", kernel_rows, "boundary", ZERO);
+
   // padding
   int32_t pad_length = waveform_length + 2 * width + orig_freq_prime;
   std::shared_ptr<Tensor> waveform_pad;
   RETURN_IF_NOT_OK(Tensor::CreateEmpty(TensorShape({1, pad_length}), input->type(), &waveform_pad));
   RETURN_IF_NOT_OK(Pad<T>(input, &waveform_pad, width, width + orig_freq_prime, BorderType::kConstant));
-
+  Eigen::MatrixX<T> waveform_pad_matrix =
+    Eigen::Map<Eigen::MatrixX<T>>(&*waveform_pad->begin<T>(), waveform_pad->shape()[1], waveform_pad->shape()[0]);
   int32_t target_length =
     static_cast<int32_t>(std::ceil(static_cast<double>(des_freq_prime * waveform_length) / orig_freq_prime));
-  RETURN_IF_NOT_OK(Tensor::CreateEmpty(TensorShape({num_waveform, target_length}), input->type(), output));
-  for (int32_t i = 0; i < num_waveform; i++) {
-    std::shared_ptr<Tensor> single_waveform;
-    RETURN_IF_NOT_OK(waveform_pad->Slice(
-      &single_waveform, std::vector<SliceOption>({SliceOption(std::vector<dsize_t>{i}), SliceOption(true)})));
-    std::shared_ptr<Tensor> resampled_single;
-    RETURN_IF_NOT_OK(ResampleSingle<T>(single_waveform, &resampled_single, kernel, orig_freq_prime, target_length));
-    RETURN_IF_NOT_OK((*output)->InsertTensor({i}, resampled_single));
-  }
+
+  // cov1d with stide = orig_freq_prime
+  std::shared_ptr<Eigen::MatrixX<T>> output_ptr =
+    Cov1dStride<T>(waveform_pad_matrix, kernel, num_waveform, orig_freq_prime, target_length, pad_length);
   std::vector<dsize_t> shape_vec = input_shape.AsVector();
   shape_vec.at(shape_vec.size() - 1) = static_cast<dsize_t>(target_length);
-  TensorShape output_shape(shape_vec);
-  RETURN_IF_NOT_OK((*output)->Reshape(output_shape));
+  const auto output_data = reinterpret_cast<const uchar *>(output_ptr->data());
+  RETURN_IF_NOT_OK(Tensor::CreateFromMemory(TensorShape(shape_vec), DataType::FromCType<T>(), output_data, output));
   return Status::OK();
 }
 

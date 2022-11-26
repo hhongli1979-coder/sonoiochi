@@ -36,7 +36,7 @@ namespace mindspore::lite {
 #ifndef CONTROLFLOW_TENSORLIST_CLIP
 class ControlFlowScheduler {
  public:
-  ControlFlowScheduler(InnerContext *ctx, const mindspore::Context *ms_ctx, std::vector<Tensor *> *src_tensors)
+  ControlFlowScheduler(InnerContext *ctx, const mindspore::Context *, std::vector<Tensor *> *src_tensors)
       : context_(ctx), src_tensors_(src_tensors) {}
   ~ControlFlowScheduler() = default;
   int Schedule(std::vector<kernel::KernelExec *> *dst_kernels);
@@ -90,7 +90,6 @@ class ControlFlowScheduler {
   int RecordAllNonTailCallLinkInfo(std::vector<kernel::KernelExec *> *dst_kernels);
   int RecordNonTailCallLinkInfo(kernel::KernelExec *non_tail_call);
 
- private:
   InnerContext *context_ = nullptr;
   int schema_version_ = SCHEMA_VERSION::SCHEMA_CUR;
   std::vector<Tensor *> *src_tensors_ = nullptr;

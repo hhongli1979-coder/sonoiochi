@@ -30,8 +30,11 @@ class MIND_API SeLU : public BaseOperator {
  public:
   MIND_API_BASE_MEMBER(SeLU);
   SeLU() : BaseOperator(kNameSeLU) { InitIOName({"x"}, {"output"}); }
-  void Init() {}
+  void Init() const {}
 };
+
+abstract::AbstractBasePtr SeLUInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                    const std::vector<abstract::AbstractBasePtr> &input_args);
 }  // namespace ops
 }  // namespace mindspore
 

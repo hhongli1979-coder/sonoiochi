@@ -15,11 +15,14 @@
  */
 
 #include "pipeline/pynative/forward/do_infer.h"
+#include "pipeline/pynative/pynative_utils.h"
 
 namespace mindspore {
 namespace pynative {
 namespace {
-const mindspore::HashSet<std::string> kForceInferPrim = {prim::kPrimTopK->name(), prim::kPrimDropoutGenMask->name()};
+const mindspore::HashSet<std::string> kForceInferPrim = {prim::kTopK, prim::kDropoutGenMask,
+                                                         prim::kStatelessDropOutGenMask};
+constexpr size_t kCacheThreshold = 10000;
 
 void SetAnyValue(const AbstractBasePtr &abs) {
   MS_EXCEPTION_IF_NULL(abs);
@@ -28,12 +31,8 @@ void SetAnyValue(const AbstractBasePtr &abs) {
   } else if (abs->isa<abstract::AbstractTuple>() || abs->isa<abstract::AbstractList>()) {
     const auto &abs_seq = abs->cast<abstract::AbstractSequencePtr>();
     MS_EXCEPTION_IF_NULL(abs_seq);
-    for (auto &item_abs : abs_seq->elements()) {
-      MS_EXCEPTION_IF_NULL(item_abs);
-      if (item_abs->isa<abstract::AbstractTensor>()) {
-        item_abs->set_value(kAnyValue);
-      }
-    }
+    std::for_each(abs_seq->elements().begin(), abs_seq->elements().end(),
+                  [](const AbstractBasePtr &elem) { return SetAnyValue(elem); });
   }
 }
 
@@ -74,8 +73,8 @@ ValuePtr GetInferValueFromAbstract(const AbstractBasePtr &abs) {
 
 void PynativeInfer(const FrontendOpRunInfoPtr &op_run_info) {
   MS_EXCEPTION_IF_NULL(op_run_info);
-  MS_LOG(DEBUG) << "Op " << op_run_info->base_op_run_info.op_name << " input abs "
-                << mindspore::ToString(op_run_info->input_abs);
+  MS_LOG(DEBUG) << "Op " << op_run_info->base_op_run_info.op_name
+                << " infer input: " << mindspore::ToString(op_run_info->input_abs);
   const auto &prim = op_run_info->op_prim;
   MS_EXCEPTION_IF_NULL(prim);
   prim->BeginRecordAddAttr();
@@ -85,13 +84,13 @@ void PynativeInfer(const FrontendOpRunInfoPtr &op_run_info) {
   MS_EXCEPTION_IF_NULL(infer_res);
   prim->EndRecordAddAttr();
   op_run_info->base_op_run_info.abstract = infer_res;
-  MS_LOG(DEBUG) << "Op " << op_run_info->base_op_run_info.op_name << " infer result " << infer_res->ToString();
+  MS_LOG(DEBUG) << "Op " << op_run_info->base_op_run_info.op_name << " infer result: " << infer_res->ToString();
 }
 }  // namespace
 
-ValuePtr InferOperation::DoInfer(const FrontendOpRunInfoPtr &op_run_info) {
+void InferOperation::DoInfer(const FrontendOpRunInfoPtr &op_run_info) {
   SetInputAbstract(op_run_info);
-  return InferOutputAbstract(op_run_info);
+  InferOutputAbstract(op_run_info);
 }
 
 void InferOperation::SetInputAbstract(const FrontendOpRunInfoPtr &op_run_info) {
@@ -99,10 +98,10 @@ void InferOperation::SetInputAbstract(const FrontendOpRunInfoPtr &op_run_info) {
   const auto &input_const_flag = CheckPrimitiveConstFlag(op_run_info);
   // Get input abstract by input value and set it to `op_run_info`.
   MS_EXCEPTION_IF_NULL(op_run_info);
-  size_t input_value_size = op_run_info->input_value.size();
-  for (size_t i = 0; i < input_value_size; ++i) {
-    op_run_info->input_abs.emplace_back(
-      GetInputValueAbs(op_run_info, op_run_info->input_value[i], i, input_const_flag[i]));
+  op_run_info->input_value_id.resize(op_run_info->input_size);
+  op_run_info->input_abs.resize(op_run_info->input_size);
+  for (size_t i = 0; i < op_run_info->input_size; ++i) {
+    op_run_info->input_abs[i] = GetInputValueAbs(op_run_info, op_run_info->input_value[i], i, input_const_flag[i]);
   }
 }
 
@@ -110,40 +109,24 @@ AbstractBasePtr InferOperation::GetInputValueAbs(const FrontendOpRunInfoPtr &op_
                                                  size_t input_index, bool marked_const) {
   // Get tuple or list abs
   MS_EXCEPTION_IF_NULL(input_value);
-  const auto &input_id = PyNativeAlgo::Common::GetIdByValue(input_value);
+  op_run_info->input_value_id[input_index] = PyNativeAlgo::Common::GetIdByValue(input_value);
   if (input_value->isa<ValueSequence>()) {
     const auto &tuple_value = input_value->cast<ValueSequencePtr>();
-    return GetInputTupleValueAbstract(op_run_info, tuple_value, input_index, input_id, marked_const);
+    return GetInputTupleValueAbstract(op_run_info, tuple_value, input_index, marked_const);
   }
   // Get non-tuple and non-list abs.
-  const auto &dynamic_shape_info = PyNativeAlgo::Common::GetPyNativeExecutor()->forward_executor()->dynamic_shape();
-  const auto &id_with_dynamic_abs = dynamic_shape_info->id_with_dynamic_abs();
-  auto iter = id_with_dynamic_abs.find(input_id);
-  if (iter != id_with_dynamic_abs.end()) {
-    MS_EXCEPTION_IF_NULL(op_run_info);
-    op_run_info->base_op_run_info.has_dynamic_input = true;
-    dynamic_shape_info->SaveIdWithDynamicShape(op_run_info, input_id, input_value, iter->second);
-    MS_LOG(DEBUG) << "Get abstract of input " << input_index << " value is " << iter->second->ToString() << ", id "
-                  << input_id;
-    return iter->second;
-  } else {
-    const auto &abs = GetAbstractByValue(input_value, input_index, input_id, marked_const);
-    MS_EXCEPTION_IF_NULL(abs);
-    const auto &shape = abs->BuildShape();
-    MS_EXCEPTION_IF_NULL(shape);
-    if (shape->IsDynamic()) {
-      op_run_info->base_op_run_info.has_dynamic_input = true;
-    }
-    MS_LOG(DEBUG) << "Get abstract of input " << input_index << " value is " << abs->ToString() << ", id " << input_id;
-    return abs;
-  }
+  const auto &abs =
+    GetAbstractByValue(input_value, input_index, op_run_info->input_value_id[input_index], marked_const);
+  MS_LOG(DEBUG) << "Get abstract of input " << input_index << " is " << abs->ToString() << ", id "
+                << op_run_info->input_value_id[input_index];
+  return abs;
 }
 
 AbstractBasePtr InferOperation::GetInputTupleValueAbstract(const FrontendOpRunInfoPtr &op_run_info,
                                                            const ValueSequencePtr &tuple_value, size_t input_index,
-                                                           const std::string &input_id, bool marked_const) {
+                                                           bool marked_const) {
   if (!marked_const) {
-    auto iter = node_abs_cache_.find(input_id);
+    auto iter = node_abs_cache_.find(op_run_info->input_value_id[input_index]);
     if (iter != node_abs_cache_.end()) {
       MS_LOG(DEBUG) << "The abstract of tuple input " << input_index << " hits cache.";
       return iter->second;
@@ -153,17 +136,10 @@ AbstractBasePtr InferOperation::GetInputTupleValueAbstract(const FrontendOpRunIn
   MS_EXCEPTION_IF_NULL(tuple_value);
   size_t tuple_value_size = tuple_value->size();
   abstract::AbstractBasePtrList abs_list(tuple_value_size);
-  const auto &dynamic_shape_info = PyNativeAlgo::Common::GetPyNativeExecutor()->forward_executor()->dynamic_shape();
-  const auto &id_with_dynamic_abs = dynamic_shape_info->id_with_dynamic_abs();
   for (size_t i = 0; i < tuple_value_size; ++i) {
     const auto &item = tuple_value->value()[i];
     const auto &item_id = PyNativeAlgo::Common::GetIdByValue(item);
-    auto item_iter = id_with_dynamic_abs.find(item_id);
-    if (item_iter != id_with_dynamic_abs.end()) {
-      abs_list[i] = item_iter->second;
-    } else {
-      abs_list[i] = GetAbstractByValue(item, input_index, item_id, marked_const);
-    }
+    abs_list[i] = GetAbstractByValue(item, input_index, item_id, marked_const);
   }
   // Create output abstract by value type.
   AbstractBasePtr abs;
@@ -172,15 +148,8 @@ AbstractBasePtr InferOperation::GetInputTupleValueAbstract(const FrontendOpRunIn
   } else {
     abs = std::make_shared<abstract::AbstractList>(abs_list);
   }
-  // Update dynamic shape info.
-  MS_EXCEPTION_IF_NULL(abs);
-  const auto &shape = abs->BuildShape();
-  MS_EXCEPTION_IF_NULL(shape);
-  if (shape->IsDynamic()) {
-    op_run_info->base_op_run_info.has_dynamic_input = true;
-    dynamic_shape_info->SaveIdWithDynamicShape(op_run_info, input_id, tuple_value, abs);
-  }
-  MS_LOG(DEBUG) << "Get abstract of tuple input " << input_index << " is " << abs->ToString() << ", id " << input_id;
+  MS_LOG(DEBUG) << "Get abstract of tuple input " << input_index << " is " << abs->ToString() << ", id "
+                << op_run_info->input_value_id[input_index];
   return abs;
 }
 
@@ -205,7 +174,7 @@ AbstractBasePtr InferOperation::GetAbstractByValue(const ValuePtr &value, size_t
   return abs;
 }
 
-ValuePtr InferOperation::InferOutputAbstract(const FrontendOpRunInfoPtr &op_run_info) {
+void InferOperation::InferOutputAbstract(const FrontendOpRunInfoPtr &op_run_info) {
   // Step 1 : Get output abstract from cache.
   bool abs_cache_hit = GetOutputAbstractByCache(op_run_info);
 
@@ -220,7 +189,7 @@ ValuePtr InferOperation::InferOutputAbstract(const FrontendOpRunInfoPtr &op_run_
   MS_EXCEPTION_IF_NULL(shape);
   op_run_info->base_op_run_info.has_dynamic_output = shape->IsDynamic();
   MS_LOG(DEBUG) << "Op " << op_run_info->base_op_run_info.op_name << " is dynamic "
-                << PyNativeAlgo::Common::IsDynamicShape(op_run_info);
+                << op_run_info->base_op_run_info.has_dynamic_output;
 
   // Step 4: Get infer value from output abstract.
   auto infer_value = GetInferValueFromAbstract(op_run_info->base_op_run_info.abstract);
@@ -232,11 +201,11 @@ ValuePtr InferOperation::InferOutputAbstract(const FrontendOpRunInfoPtr &op_run_
     MS_LOG(DEBUG) << "Get output by const prim.";
     op_run_info->output_get_by_infer_value = true;
     infer_value = MakeValue("");
-  } else if (!abs_cache_hit && !PyNativeAlgo::Common::IsDynamicShape(op_run_info)) {
+  } else if (!abs_cache_hit) {
     // Cache output abstract, the const infer value needs to infer every step.
     SaveOutputAbstractToCache(op_run_info);
   }
-  return infer_value;
+  op_run_info->out_value = infer_value;
 }
 
 bool InferOperation::GetOutputAbstractByCache(const FrontendOpRunInfoPtr &op_run_info) const {
@@ -273,20 +242,19 @@ void InferOperation::SaveOutputAbstractToCache(const FrontendOpRunInfoPtr &op_ru
 
 std::vector<bool> InferOperation::CheckPrimitiveConstFlag(const FrontendOpRunInfoPtr &op_run_info) {
   MS_EXCEPTION_IF_NULL(op_run_info);
-  size_t input_value_num = op_run_info->input_value.size();
   const auto &prim = op_run_info->op_prim;
   MS_EXCEPTION_IF_NULL(prim);
 
   if (no_const_flag_prims_.find(prim->name()) != no_const_flag_prims_.end()) {
-    return std::vector<bool>(input_value_num, false);
+    return std::vector<bool>(op_run_info->input_size, false);
   }
   // Check whether primitive has constant flag.
   if (prim->is_const_prim()) {
     MS_LOG(DEBUG) << "Op " << op_run_info->base_op_run_info.op_name << " has const prim flag.";
-    return std::vector<bool>(input_value_num, true);
+    return std::vector<bool>(op_run_info->input_size, true);
   }
   // Check whether input position has been marked constant.
-  std::vector<bool> input_const_flag(input_value_num, false);
+  std::vector<bool> input_const_flag(op_run_info->input_size, false);
   const auto &const_input_index = prim->get_const_input_indexes();
   for (const auto &index : const_input_index) {
     input_const_flag[index] = true;
@@ -300,27 +268,62 @@ std::vector<bool> InferOperation::CheckPrimitiveConstFlag(const FrontendOpRunInf
   return input_const_flag;
 }
 
-void InferOperation::SetNodeAbsCacheByValue(const ValuePtr &value, const abstract::AbstractBasePtr &abs) {
-  SetAnyValue(abs);
-  node_abs_cache_[PyNativeAlgo::Common::GetIdByValue(value)] = abs;
+void InferOperation::SetNodeAbsCacheByValue(const FrontendOpRunInfoPtr &op_run_info) {
+  SetAnyValue(op_run_info->base_op_run_info.abstract);
+  node_abs_cache_[op_run_info->out_value_id] = op_run_info->base_op_run_info.abstract;
   // If value is a `value tuple` or `value list`, cache the abstract of each element value.
-  if (value->isa<ValueSequence>()) {
-    const auto &seq_value = value->cast<ValueSequencePtr>();
-    const auto &seq_abs = abs->cast<abstract::AbstractSequencePtr>();
+  if (op_run_info->out_value->isa<ValueSequence>()) {
+    const auto &seq_value = op_run_info->out_value->cast<ValueSequencePtr>();
+    const auto &seq_abs = op_run_info->base_op_run_info.abstract->cast<abstract::AbstractSequencePtr>();
     MS_EXCEPTION_IF_NULL(seq_abs);
 
     const auto &value_elems = seq_value->value();
     const auto &abs_elems = seq_abs->elements();
     size_t num = value_elems.size();
-    MS_EXCEPTION_IF_CHECK_FAIL(num == abs_elems.size(), "The size of value is not equal to the size of abstract.");
+    if (num != abs_elems.size()) {
+      SaveSpecifiedOutputToCache(op_run_info->base_op_run_info.op_name, value_elems, abs_elems);
+      MS_LOG(DEBUG) << "The size of value " << num << " is not equal to the size of abstract " << abs_elems.size();
+      return;
+    }
     for (size_t i = 0; i < num; ++i) {
       node_abs_cache_[PyNativeAlgo::Common::GetIdByValue(value_elems[i])] = abs_elems[i];
     }
   }
+  // If Just call run op and have no cell or function running, node_abs_cache_ will not be clear.
+  // So, set a threshold for clear it.
+  if (only_single_op_run_ && node_abs_cache_.size() > kCacheThreshold) {
+    node_abs_cache_.clear();
+  }
+}
+
+void InferOperation::SaveSpecifiedOutputToCache(const std::string &op_name, const ValuePtrList &value_list,
+                                                const AbstractBasePtrList &abs_list) {
+  if (value_list.empty() || abs_list.empty()) {
+    return;
+  }
+  // BatchNormal forward only use first output
+  if (op_name == kBatchNormOpName) {
+    node_abs_cache_[PyNativeAlgo::Common::GetIdByValue(value_list[0])] = abs_list[0];
+  }
 }
 
 void InferOperation::SetNodeAbsCacheById(const std::string &id, const abstract::AbstractBasePtr &abs) {
+  SetAnyValue(abs);
   node_abs_cache_[id] = abs;
+}
+
+py::object InferOperation::CallConstantFolding(const py::args &args) const {
+  const auto &op_run_info = std::make_shared<FrontendOpRunInfo>();
+  PyNativeAlgo::PyParser::SetPrim(op_run_info, args[0]);
+  op_run_info->base_op_run_info.op_name = op_run_info->op_prim->name();
+  const auto &v = PyNativeAlgo::DataConvert::PyObjToValue(args[1]);
+  (void)op_run_info->input_abs.emplace_back(v->ToAbstract());
+  PynativeInfer(op_run_info);
+  auto infer_value = GetInferValueFromAbstract(op_run_info->base_op_run_info.abstract);
+  if (infer_value->isa<AnyValue>()) {
+    MS_LOG(EXCEPTION) << "Can not get value from abstract";
+  }
+  return PyNativeAlgo::DataConvert::ValueToPyObj(infer_value);
 }
 }  // namespace pynative
 }  // namespace mindspore

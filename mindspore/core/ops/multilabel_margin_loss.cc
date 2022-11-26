@@ -42,8 +42,9 @@ abstract::TupleShapePtr MultilabelMarginLossInferShape(const PrimitivePtr &primi
   ShapeVector out_shape0 = {batch};
   ShapeVector out_shape1 = target;
   int64_t reduction;
-  (void)CheckAndConvertUtils::GetReductionEnumValue(primitive->GetAttr(kReduction), &reduction);
-  if (reduction == REDUCTION_SUM || reduction == MEAN) {
+  CheckAndConvertUtils::GetReductionEnumValue(primitive->GetAttr(kReduction), &reduction);
+  mindspore::Reduction reduction_ = static_cast<mindspore::Reduction>(reduction);
+  if (reduction_ == REDUCTION_SUM || reduction_ == MEAN) {
     out_shape0.resize(0);
   }
   if (x.size() == xsizemin) {
@@ -56,7 +57,7 @@ abstract::TupleShapePtr MultilabelMarginLossInferShape(const PrimitivePtr &primi
 
 TuplePtr MultilabelMarginLossInferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   auto op_name = primitive->name();
-  const std::set<TypePtr> valid_types1 = {kFloat16, kFloat32};
+  const std::set<TypePtr> valid_types1 = {kFloat16, kFloat32, kFloat64};
   const std::set<TypePtr> valid_types2 = {kInt32};
   auto x = input_args[kInputIndex0]->BuildType();
   auto target = input_args[kInputIndex1]->BuildType();
@@ -72,11 +73,19 @@ AbstractBasePtr MultilabelMarginLossInfer(const abstract::AnalysisEnginePtr &, c
                                           const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   const int64_t kInputsNum = 2;
-  (void)CheckAndConvertUtils::CheckInputArgs(input_args, kEqual, kInputsNum, primitive->name());
+  CheckAndConvertUtils::CheckInputArgs(input_args, kEqual, kInputsNum, primitive->name());
   auto infer_type = MultilabelMarginLossInferType(primitive, input_args);
   auto infer_shape = MultilabelMarginLossInferShape(primitive, input_args);
   return abstract::MakeAbstract(infer_shape, infer_type);
 }
+
+int64_t MultilabelMarginLoss::get_reduction() const {
+  static std::map<std::string, int64_t> kReductionModeMap{{"none", 0}, {"mean", 1}, {"sum", 2}};
+  string reduc_str = GetValue<string>(GetAttr(kReduction));
+  int64_t res = kReductionModeMap[reduc_str];
+  return res;
+}
+
 REGISTER_PRIMITIVE_EVAL_IMPL(MultilabelMarginLoss, prim::kPrimMultilabelMarginLoss, MultilabelMarginLossInfer, nullptr,
                              true);
 }  // namespace ops

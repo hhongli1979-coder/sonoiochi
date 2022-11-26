@@ -31,8 +31,8 @@ namespace mindspore {
 namespace ops {
 namespace {
 template <typename T>
-int64_t CalculateShape(tensor::TensorPtr starts_ptr, tensor::TensorPtr limits_ptr, tensor::TensorPtr deltas_ptr,
-                       int64_t nrows) {
+int64_t CalculateShape(const tensor::TensorPtr starts_ptr, const tensor::TensorPtr limits_ptr,
+                       const tensor::TensorPtr deltas_ptr, int64_t nrows) {
   T *starts_val = reinterpret_cast<T *>(starts_ptr->data_c());
   T *limits_val = reinterpret_cast<T *>(limits_ptr->data_c());
   T *deltas_val = reinterpret_cast<T *>(deltas_ptr->data_c());
@@ -64,6 +64,12 @@ abstract::TupleShapePtr RaggedRangeInferShape(const PrimitivePtr &primitive,
   auto in_shape_limits = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[1]->BuildShape())[kShape];
   auto in_shape_deltas =
     CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex2]->BuildShape())[kShape];
+  // support dynamic rank
+  if (IsDynamicRank(in_shape_starts) || IsDynamicRank(in_shape_limits) || IsDynamicRank(in_shape_deltas)) {
+    auto unknow_rank_ptr = std::make_shared<abstract::Shape>(std::vector<int64_t>{abstract::Shape::kShapeRankAny});
+    return std::make_shared<abstract::TupleShape>(std::vector<abstract::BaseShapePtr>{unknow_rank_ptr});
+  }
+
   (void)CheckAndConvertUtils::CheckInteger("dimension of RaggedRange input starts", SizeToLong(in_shape_starts.size()),
                                            kLessThan, max_dim, prim_name);
   (void)CheckAndConvertUtils::CheckInteger("dimension of RaggedRange input limits", SizeToLong(in_shape_limits.size()),
@@ -118,8 +124,8 @@ abstract::TupleShapePtr RaggedRangeInferShape(const PrimitivePtr &primitive,
     }
     ShapeVector rt_dense_values_shape_vec = {};
     ShapeVector rt_nested_splits_shape_vec = {};
-    (void)rt_dense_values_shape_vec.push_back(shape_size);
-    (void)rt_nested_splits_shape_vec.push_back(nrows + 1);
+    rt_dense_values_shape_vec.push_back(shape_size);
+    rt_nested_splits_shape_vec.push_back(nrows + 1);
     if (rt_dense_values_shape_vec[0] > max_length) {
       MS_EXCEPTION(ValueError) << "For RaggedRange"
                                << ", the number of elements of output must be less than max length: " << max_length
@@ -137,8 +143,8 @@ abstract::TupleShapePtr RaggedRangeInferShape(const PrimitivePtr &primitive,
     return (std::make_shared<abstract::TupleShape>(
       std::vector<abstract::BaseShapePtr>{rt_nested_splits_shape, rt_dense_values_shape}));
   }
-  std::vector<int64_t> rt_nested_splits_shape_vec = {abstract::Shape::SHP_ANY};
-  std::vector<int64_t> rt_dense_values_shape_vec = {abstract::Shape::SHP_ANY};
+  std::vector<int64_t> rt_nested_splits_shape_vec = {abstract::Shape::kShapeDimAny};
+  std::vector<int64_t> rt_dense_values_shape_vec = {abstract::Shape::kShapeDimAny};
   std::vector<int64_t> infer_shape_min = {0};
   std::vector<int64_t> infer_shape_max = {max_length};
   abstract::ShapePtr rt_nested_splits_shape =

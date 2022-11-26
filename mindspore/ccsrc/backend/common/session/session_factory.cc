@@ -20,8 +20,12 @@
 namespace mindspore {
 namespace session {
 SessionFactory &SessionFactory::Get() {
-  static SessionFactory instance{};
-  return instance;
+  std::call_once(instance_flag_, []() {
+    if (instance_ == nullptr) {
+      instance_ = std::make_shared<SessionFactory>();
+    }
+  });
+  return *instance_;
 }
 
 void SessionFactory::Register(const std::string &device_name, SessionCreator &&session_creator) {
@@ -29,6 +33,8 @@ void SessionFactory::Register(const std::string &device_name, SessionCreator &&s
     (void)session_creators_.emplace(device_name, session_creator);
   }
 }
+
+void SessionFactory::Clear() { session_creators_.clear(); }
 
 std::shared_ptr<SessionBasic> SessionFactory::Create(const std::string &device_name) {
   auto iter = session_creators_.find(device_name);

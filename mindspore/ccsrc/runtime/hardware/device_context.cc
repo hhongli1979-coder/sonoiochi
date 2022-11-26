@@ -15,54 +15,12 @@
  */
 
 #include "runtime/hardware/device_context.h"
-#include "utils/ms_context.h"
 
 namespace mindspore {
 namespace device {
-bool DeviceResManager::CreateStream(size_t *stream_id) {
-  MS_EXCEPTION_IF_NULL(stream_id);
-  std::lock_guard<std::mutex> locker(stream_mutex_);
-  void *stream = nullptr;
-  if (!CreateStream(&stream)) {
-    MS_LOG(ERROR) << "Create stream failed.";
-    return false;
-  }
-  MS_EXCEPTION_IF_NULL(stream);
+void *DeviceResManager::AllocateOffloadMemory(size_t size) const { return offloaded_mem_pool_->MallocHost(size); }
 
-  // Because the default value of the stream_id parameter in the current SyncStream interface is 0, the stream_id is not
-  // used when sync computation stream currently, and the current stream creation method is not unified. In order not to
-  // affect the synchronization of ordinary computation streams, the stream id here starts from 1. After unifying
-  // stream creation method in the future, this restriction can be lifted.
-  static size_t stream_id_cnt = 1;
-  stream_ids_[stream_id_cnt] = stream;
-  *stream_id = stream_id_cnt++;
-  return true;
-}
-
-bool DeviceResManager::DestroyAllStreams() {
-  for (auto &item : stream_ids_) {
-    if (item.second != nullptr) {
-      if (!DestroyStream(item.second)) {
-        MS_LOG(ERROR) << "Destroy stream failed";
-        return false;
-      }
-      item.second = nullptr;
-    }
-  }
-
-  stream_ids_.clear();
-  return true;
-}
-
-void *DeviceResManager::GetStream(size_t stream_id) const {
-  auto iter = stream_ids_.find(stream_id);
-  if (iter == stream_ids_.end()) {
-    MS_LOG(ERROR) << "Can not find stream for stream id[" << stream_id << "]";
-    return nullptr;
-  }
-
-  return iter->second;
-}
+void DeviceResManager::FreeOffloadMemory(void *ptr) const { offloaded_mem_pool_->FreeHost(ptr); }
 
 bool DeviceResManager::AllocateMemory(DeviceAddress *const &address) const {
   MS_EXCEPTION_IF_NULL(address);
@@ -73,7 +31,7 @@ bool DeviceResManager::AllocateMemory(DeviceAddress *const &address) const {
 
   auto device_ptr = AllocateMemory(address->GetSize());
   if (!device_ptr) {
-    MS_LOG(WARNING) << "Allocate Memory failed for size: " << address->GetSize();
+    MS_LOG(WARNING) << "Allocate memory failed for size: " << address->GetSize();
     return false;
   }
   address->set_ptr(device_ptr);

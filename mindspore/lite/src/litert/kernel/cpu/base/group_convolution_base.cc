@@ -57,21 +57,23 @@ int GroupConvolutionBaseCPUKernel::ReSize() {
 
 GroupConvolutionBaseCPUKernel::~GroupConvolutionBaseCPUKernel() {
   for (auto &sub_conv : group_convs_) {
-    // free sub conv input tensors / output tensors manually
-    auto sub_in_tensors = sub_conv->in_tensors();
-    auto sub_in_tensor_num = sub_in_tensors.size();
-    for (size_t i = 0; i < sub_in_tensor_num; ++i) {
-      delete sub_in_tensors[i];
-      sub_in_tensors[i] = nullptr;
+    if (sub_conv != nullptr) {
+      // free sub conv input tensors / output tensors manually
+      auto sub_in_tensors = sub_conv->in_tensors();
+      auto sub_in_tensor_num = sub_in_tensors.size();
+      for (size_t i = 0; i < sub_in_tensor_num; ++i) {
+        delete sub_in_tensors[i];
+        sub_in_tensors[i] = nullptr;
+      }
+      auto sub_out_tensors = sub_conv->out_tensors();
+      auto sub_out_tensor_num = sub_out_tensors.size();
+      for (size_t i = 0; i < sub_out_tensor_num; ++i) {
+        delete sub_out_tensors[i];
+        sub_out_tensors[i] = nullptr;
+      }
+      delete sub_conv;
+      sub_conv = nullptr;
     }
-    auto sub_out_tensors = sub_conv->out_tensors();
-    auto sub_out_tensor_num = sub_out_tensors.size();
-    for (size_t i = 0; i < sub_out_tensor_num; ++i) {
-      delete sub_out_tensors[i];
-      sub_out_tensors[i] = nullptr;
-    }
-    delete sub_conv;
-    sub_conv = nullptr;
   }
   group_convs_.clear();
   if (group_conv_creator_ != nullptr) {
@@ -149,6 +151,7 @@ int GroupConvolutionBaseCPUKernel::InitGroupParam() {
     return RET_ERROR;
   }
   sub_in_channel_ = conv_param_->input_channel_;
+  MS_CHECK_FALSE_MSG(INT_MUL_OVERFLOW(sub_in_channel_, group_num_), RET_ERROR, "Mul overflow.");
   ori_in_channel_ = sub_in_channel_ * group_num_;
   in_thread_num_ = MSMIN(MSMAX(1, ctx_->thread_num_), in_plane_);
 
@@ -160,6 +163,7 @@ int GroupConvolutionBaseCPUKernel::InitGroupParam() {
     return RET_ERROR;
   }
   sub_out_channel_ = conv_param_->output_channel_;
+  MS_CHECK_FALSE_MSG(INT_MUL_OVERFLOW(sub_out_channel_, group_num_), RET_ERROR, "Mul overflow.");
   ori_out_channel_ = sub_out_channel_ * group_num_;
   out_thread_num_ = MSMIN(MSMAX(1, ctx_->thread_num_), out_plane_);
   return RET_OK;

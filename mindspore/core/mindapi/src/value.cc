@@ -32,10 +32,14 @@ using StringImmImpl = mindspore::StringImm;
 using ScalarImpl = mindspore::Scalar;
 using BoolImmImpl = mindspore::BoolImm;
 using IntegerImmImpl = mindspore::IntegerImm;
+using Int8ImmImpl = mindspore::Int8Imm;
+using Int16ImmImpl = mindspore::Int16Imm;
+using Int32ImmImpl = mindspore::Int32Imm;
 using Int64ImmImpl = mindspore::Int64Imm;
 using UInt8ImmImpl = mindspore::UInt8Imm;
 using FloatImmImpl = mindspore::FloatImm;
 using FP32ImmImpl = mindspore::FP32Imm;
+using FP64ImmImpl = mindspore::FP64Imm;
 
 MIND_API_BASE_IMPL(Value, ValueImpl, Base);
 
@@ -79,6 +83,24 @@ bool BoolImm::value() const { return ToRef<BoolImmImpl>(impl_).value(); }
 
 MIND_API_BASE_IMPL(IntegerImm, IntegerImmImpl, Scalar);
 
+MIND_API_BASE_IMPL(Int8Imm, Int8ImmImpl, IntegerImm);
+
+Int8Imm::Int8Imm(int8_t value) : IntegerImm(std::make_shared<Int8ImmImpl>(value)) {}
+
+int8_t Int8Imm::value() const { return ToRef<Int8ImmImpl>(impl_).value(); }
+
+MIND_API_BASE_IMPL(Int16Imm, Int16ImmImpl, IntegerImm);
+
+Int16Imm::Int16Imm(int16_t value) : IntegerImm(std::make_shared<Int16ImmImpl>(value)) {}
+
+int16_t Int16Imm::value() const { return ToRef<Int16ImmImpl>(impl_).value(); }
+
+MIND_API_BASE_IMPL(Int32Imm, Int32ImmImpl, IntegerImm);
+
+Int32Imm::Int32Imm(int32_t value) : IntegerImm(std::make_shared<Int32ImmImpl>(value)) {}
+
+int32_t Int32Imm::value() const { return ToRef<Int32ImmImpl>(impl_).value(); }
+
 MIND_API_BASE_IMPL(Int64Imm, Int64ImmImpl, IntegerImm);
 
 Int64Imm::Int64Imm(int64_t value) : IntegerImm(std::make_shared<Int64ImmImpl>(value)) {}
@@ -98,4 +120,10 @@ MIND_API_BASE_IMPL(FP32Imm, FP32ImmImpl, FloatImm);
 FP32Imm::FP32Imm(float value) : FloatImm(std::make_shared<FP32ImmImpl>(value)) {}
 
 float FP32Imm::value() const { return ToRef<FP32ImmImpl>(impl_).value(); }
+
+MIND_API_BASE_IMPL(FP64Imm, FP64ImmImpl, FloatImm);
+
+FP64Imm::FP64Imm(double value) : FloatImm(std::make_shared<FP64ImmImpl>(value)) {}
+
+double FP64Imm::value() const { return ToRef<FP64ImmImpl>(impl_).value(); }
 }  // namespace mindspore::api

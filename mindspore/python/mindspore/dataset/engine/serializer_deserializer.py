@@ -27,18 +27,24 @@ def serialize(dataset, json_filepath=""):
     Serialize dataset pipeline into a JSON file.
 
     Note:
-        Currently some Python objects are not supported to be serialized.
-        For Python function serialization of map operator, de.serialize will only return its function name.
+        Complete serialization of Python objects is not currently supported.
+        Scenarios that are not supported include data pipelines that use `GeneratorDataset`
+        or `map` or `batch` operations that contain custom Python functions.
+        For Python objects, serialization operations do not yield the full object content,
+        which means that deserialization of the JSON file obtained by serialization may result in errors.
+        For example, when serializing the data pipeline of Python user-defined functions,
+        a related warning message is reported and the obtained JSON file cannot be deserialized
+        into a usable data pipeline.
 
     Args:
         dataset (Dataset): The starting node.
-        json_filepath (str): The filepath where a serialized JSON file will be generated (default="").
+        json_filepath (str): The filepath where a serialized JSON file will be generated. Default: ''.
 
     Returns:
-       Dict, The dictionary contains the serialized dataset graph.
+       Dict, the dictionary contains the serialized dataset graph.
 
     Raises:
-        OSError: Can not open a file
+        OSError: Cannot open a file.
 
     Examples:
         >>> dataset = ds.MnistDataset(mnist_dataset_dir, num_samples=100)
@@ -53,14 +59,12 @@ def serialize(dataset, json_filepath=""):
 
 def deserialize(input_dict=None, json_filepath=None):
     """
-    Construct dataset pipeline from a JSON file produced by de.serialize().
-
-    Note:
-        Currently Python function deserialization of map operator are not supported.
+    Construct dataset pipeline from a JSON file produced by dataset serialize function.
 
     Args:
-        input_dict (dict): A Python dictionary containing a serialized dataset graph (default=None).
-        json_filepath (str): A path to the JSON file (default=None).
+        input_dict (dict): A Python dictionary containing a serialized dataset graph. Default: None.
+        json_filepath (str): A path to the JSON file containing dataset graph.
+            User can obtain this file by calling API `mindspore.dataset.serialize()` . Default: None.
 
     Returns:
         de.Dataset or None if error occurs.
@@ -105,7 +109,7 @@ def show(dataset, indentation=2):
     Args:
         dataset (Dataset): The starting node.
         indentation (int, optional): The indentation used by the JSON print.
-            Do not indent if indentation is None (default=2).
+            Do not indent if indentation is None. Default: 2.
 
     Examples:
         >>> dataset = ds.MnistDataset(mnist_dataset_dir, num_samples=100)

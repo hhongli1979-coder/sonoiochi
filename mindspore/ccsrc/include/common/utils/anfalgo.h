@@ -54,10 +54,15 @@ class COMMON_EXPORT AnfAlgo {
     const AnfNodePtr &anf_node, size_t index, bool skip_nop_node = false,
     const std::vector<PrimitivePtr> &return_types = {prim::kPrimMakeTuple},
     abstract::AbstractBasePtr *abstract = nullptr);
+
+  // Skip the monad node to get the real node.
+  static KernelWithIndex FetchRealNodeSkipMonadControl(const KernelWithIndex &node_with_index);
+
   static std::vector<AnfNodePtr> GetAllOutput(const AnfNodePtr &node,
                                               const std::vector<PrimitivePtr> &return_types = {});
-  static std::vector<KernelWithIndex> GetAllOutputIndexByReturnTypes(
-    const AnfNodePtr &node, const std::vector<PrimitivePtr> &return_types = {});
+  static std::vector<KernelWithIndex> GetAllOutputIndexByReturnTypes(const AnfNodePtr &node,
+                                                                     const std::vector<PrimitivePtr> &return_types = {},
+                                                                     bool need_make_tuple = false);
   static std::vector<KernelWithIndex> GetAllOutputWithIndex(const AnfNodePtr &node);
   // get cnode primitive
   static AnfNodePtr GetCNodePrimitiveNode(const CNodePtr &node);
@@ -91,6 +96,8 @@ class COMMON_EXPORT AnfAlgo {
   static bool IsTupleOutput(const AnfNodePtr &anf);
   // set attr of anf node
   static void SetNodeAttr(const std::string &key, const ValuePtr &value, const AnfNodePtr &node);
+  // set attr of anf node safely(use a copy of primitive)
+  static void SetNodeAttrSafely(const std::string &key, const ValuePtr &value, const AnfNodePtr &node);
   // set attr of key from 'from' node to 'to' node
   static void CopyNodeAttr(const std::string &key, const AnfNodePtr &from, const AnfNodePtr &to);
   // set a new key for attr from 'from' node to 'to' node
@@ -164,7 +171,6 @@ class COMMON_EXPORT AnfAlgo {
   // get fix output precision from prev node, input_idx is the input index of current node related to prev node.
   static TypeId GetPrevNodeOutputPrecision(const AnfNodePtr &node, size_t input_idx);
   static bool IsNodeInputDynamicShape(const CNodePtr &anf_node_ptr);
-  static bool IsKernelDynamicImpl(const AnfNodePtr &node);
   static bool IsDynamicShape(const AnfNodePtr &node);
   static bool HasDynamicShapeFlag(const PrimitivePtr &prim);
   static bool IsCondControlKernel(const CNodePtr &node);
@@ -253,6 +259,20 @@ class COMMON_EXPORT AnfAlgo {
     return (abs != nullptr) && abs->isa<abstract::AbstractRefTensor>();
   }
 
+  // Check whether the sequence node has Ref abstract.
+  static inline bool SequenceHasAbstractRef(const AnfNodePtr &node) {
+    MS_EXCEPTION_IF_NULL(node);
+    auto &abs = node->abstract();
+    if ((abs != nullptr) && (abs->isa<abstract::AbstractSequence>())) {
+      auto abs_seq = abs->cast_ptr<abstract::AbstractSequence>();
+      const auto &elements = abs_seq->elements();
+      return std::any_of(elements.begin(), elements.end(), [](const AbstractBasePtr &element) {
+        return (element != nullptr) && element->isa<abstract::AbstractRefTensor>();
+      });
+    }
+    return false;
+  }
+
   // Get the real output node and indexes of get item, make tuple, depend, load.
   static AnfNodePtr GetTupleIndexes(const AnfNodePtr &node, std::vector<size_t> *const index_stack);
   static bool IsNopNode(const AnfNodePtr &node);
@@ -264,6 +284,10 @@ class COMMON_EXPORT AnfAlgo {
   static TypeId GetSparseTypeIdAt(const AnfNodePtr &node, size_t idx);
 
   static std::string GetTensorValueString(const tensor::TensorPtr &tensor);
+  static abstract::AbstractBasePtr GetNodeAbstractByIndex(const AnfNodePtr &node, size_t index);
+
+  // Get jit level from func_graph
+  static std::string GetJitLevel(const FuncGraphPtr &func_graph);
 };
 }  // namespace common
 }  // namespace mindspore

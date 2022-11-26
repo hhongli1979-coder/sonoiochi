@@ -20,7 +20,7 @@ import math
 import numpy as np
 
 import mindspore.common.dtype as mstype
-from mindspore import context
+from mindspore import context, log as logger
 from mindspore.ops.composite.multitype_ops import _constexpr_utils as const_utils
 from mindspore.common.seed import _get_graph_seed
 from mindspore.common.tensor import Tensor
@@ -36,8 +36,8 @@ from mindspore.nn.cell import Cell
 from mindspore.nn.layer.activation import get_activation
 
 __all__ = ['Dropout', 'Flatten', 'Dense', 'ClipByNorm', 'Norm', 'OneHot', 'Pad', 'Unfold', 'Tril', 'Triu',
-           'ResizeBilinear', 'MatrixDiag', 'MatrixDiagPart', 'MatrixSetDiag', 'L1Regularizer', 'Dropout2d',
-           'Dropout3d', 'Roll', 'Identity', 'Unflatten']
+           'ResizeBilinear', 'MatrixDiag', 'MatrixDiagPart', 'MatrixSetDiag', 'L1Regularizer', 'Dropout1d',
+           'Dropout2d', 'Dropout3d', 'Roll', 'Identity', 'Unflatten']
 
 
 class L1Regularizer(Cell):
@@ -107,7 +107,7 @@ class Dropout(Cell):
     Randomly set some elements of the input tensor to zero with probability :math:`1 - keep\_prob` during training
     using samples from a Bernoulli distribution.
 
-    The outputs are scaled by a factor of :math:`\frac{1}{keep\_prob}`    during training so
+    The outputs are scaled by a factor of :math:`\frac{1}{keep\_prob}` during training so
     that the output layer remains at a similar scale. During inference, this
     layer returns the same tensor as the `x`.
 
@@ -119,6 +119,7 @@ class Dropout(Cell):
 
     Note:
         Each channel will be zeroed out independently on every construct call.
+        Parameter `dtype` will be removed in a future version. It is not recommended to define this parameter.
 
     Args:
         keep_prob (float): The keep rate, greater than 0 and less equal than 1. E.g. rate=0.9,
@@ -159,6 +160,8 @@ class Dropout(Cell):
             raise ValueError(f"For '{self.cls_name}', the 'keep_prob' must be a number in range (0, 1], "
                              f"but got {keep_prob}.")
         Validator.check_subclass("dtype", dtype, mstype.number_type, self.cls_name)
+        if dtype != mstype.float32:
+            logger.info("This parameter `dtype` will be deleted or invisible in the future. Please don't use it.")
         self.keep_prob = keep_prob
         seed0, seed1 = _get_graph_seed(0, "dropout")
         self.seed0 = seed0
@@ -179,10 +182,79 @@ class Dropout(Cell):
         return 'keep_prob={}'.format(self.keep_prob)
 
 
+class Dropout1d(Cell):
+    r"""
+    During training, randomly zeroes entire channels of the input tensor with probability `p`
+    from a Bernoulli distribution (For a 3-dimensional tensor with a shape of :math:`NCL`,
+    the channel feature map refers to a 1-dimensional feature map with the shape of :math:`L`).
+
+    For example, the :math:`j\_th` channel of the :math:`i\_th` sample in the batched input is a to-be-processed
+    `1D` tensor input[i,j].
+    Each channel will be zeroed out independently on every forward call with probability `p` using samples
+    from a Bernoulli distribution.
+
+    The parper `Dropout: A Simple Way to Prevent Neural Networks from Overfitting
+    <http://www.cs.toronto.edu/~rsalakhu/papers/srivastava14a.pdf>`_ mentioned this technology，And it is proved that
+    it can effectively reduce over fitting and prevent neuronal coadaptation.
+    For more details, refer to `Improving neural networks by preventing co-adaptation of feature detectors
+    <https://arxiv.org/pdf/1207.0580.pdf>`_ .
+
+    `Dropout1d` can improve the independence between channel feature maps.
+
+    Args:
+        p (float): The dropping probability of a channel, between 0 and 1, e.g. `p` = 0.8,
+            which means an 80% chance of clearing. Default: 0.5.
+
+    Inputs:
+        - **x** (Tensor) - A tensor with shape :math:`(N, C, L)` or :math:`(C, L)`, where `N` is the batch size,
+          `C` is the number of channels, `L` is the feature length. The data type must be int8, int16, int32,
+          int64, float16, float32 or float64.
+
+    Outputs:
+        Tensor, output, with the same shape and data type as `x`.
+
+    Raises:
+        TypeError: If `x` is not a Tensor.
+        TypeError: If dtype of `x` is not int8, int16, int32, int64, float16, float32 or float64.
+        TypeError: If the data type of `p` is not float.
+        ValueError: If `p` is out of the range `[0.0, 1.0]`.
+        ValueError: If `x` shape is not `2D` or `3D`.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> dropout = nn.Dropout1d(p=0.5)
+        >>> x = Tensor(np.ones([4, 3]), mindspore.float32)
+        >>> output = dropout(x)
+        >>> print(output.shape)
+        (4, 3)
+    """
+
+    def __init__(self, p=0.5):
+        """Initialize Dropout1d."""
+        super(Dropout1d, self).__init__()
+        Validator.check_value_type('p', p, [float], self.cls_name)
+        if p < 0 or p > 1:
+            raise ValueError(f"For '{self.cls_name}', the 'p' must be a number in range [0, 1], "
+                             f"but got {p}.")
+        self.prob = p
+
+    def construct(self, x):
+        if not self.training:
+            return x
+
+        if self.prob == 0:
+            return x
+
+        out = F.dropout1d(x, self.prob)
+        return out
+
+
 class Dropout2d(Cell):
     r"""
     During training, randomly zeroes some channels of the input tensor with probability `p`
-    from a Bernoulli distribution(For a 4-dimensional tensor with a shape of :math:`NCHW`,
+    from a Bernoulli distribution (For a 4-dimensional tensor with a shape of :math:`NCHW`,
     the channel feature map refers to a 2-dimensional feature map with the shape of :math:`HW`).
 
     For example, the :math:`j\_th` channel of the :math:`i\_th` sample in the batched input is a to-be-processed
@@ -232,7 +304,7 @@ class Dropout2d(Cell):
 class Dropout3d(Cell):
     r"""
     During training, randomly zeroes some channels of the input tensor
-    with probability `p` from a Bernoulli distribution(For a 5-dimensional tensor with
+    with probability `p` from a Bernoulli distribution (For a 5-dimensional tensor with
     a shape of :math:`NCDHW`, the channel feature map refers to a 3-dimensional feature
     map with a shape of :math:`DHW`).
 
@@ -1227,7 +1299,7 @@ class Triu(Cell):
     The upper triangular part of the matrix is defined as the elements on and above the diagonal.
 
     The parameter `k` controls the diagonal to be considered. If `k` = 0, all elements on and above the main diagonal
-    are retained. Positive values do not include as many diagonals above the main diagonal, and similarly,
+    are retained. Positive values do not include as many diagonals above the main diagonal. Similarly,
     negative values include as many diagonals below the main diagonal.
 
     Inputs:
@@ -1327,7 +1399,7 @@ class MatrixDiag(Cell):
 
     Assume `x` has :math:`k` dimensions :math:`[I, J, K, ..., N]`, then the output is a tensor of rank
     :math:`k+1` with dimensions :math:`[I, J, K, ..., N, N]` where:
-    :math:`output[i, j, k, ..., m, n] = 1\{m=n\} * x[i, j, k, ..., n]`
+    :math:`output[i, j, k, ..., m, n] = 1\{m=n\} * x[i, j, k, ..., n]`.
 
     Inputs:
         - **x** (Tensor) - The diagonal values. It can be one of the following data types:
@@ -1402,7 +1474,7 @@ class MatrixDiagPart(Cell):
 
     Assume `x` has :math:`k` dimensions :math:`[I, J, K, ..., M, N]`, then the output is a tensor of rank
     :math:`k-1` with dimensions :math:`[I, J, K, ..., min(M, N)]` where:
-    :math:`output[i, j, k, ..., n] = x[i, j, k, ..., n, n]`
+    :math:`output[i, j, k, ..., n] = x[i, j, k, ..., n, n]`.
 
     Inputs:
         - **x** (Tensor) - The batched tensor. It can be one of the following data types:
@@ -1458,11 +1530,11 @@ class MatrixSetDiag(Cell):
     Modifies the batched diagonal part of a batched tensor.
 
     Assume `x` has :math:`k+1` dimensions :math:`[I, J, K, ..., M, N]` and `diagonal` has :math:`k`
-    dimensions :math:`[I, J, K, ..., min(M, N)]`. Then the output is a tensor of rank :math:`k+1` with dimensions
-    :math:`[I, J, K, ..., M, N]` where:
+    dimensions :math:`[I, J, K, ..., min(M, N)]`, the output is a tensor of rank :math:`k+1` with dimensions
+    :math:`[I, J, K, ..., M, N]`, where:
 
     .. math::
-        output[i, j, k, ..., m, n] = diagnoal[i, j, k, ..., n]\ for\ m == n
+        output[i, j, k, ..., m, n] = diagonal[i, j, k, ..., n]\ for\ m == n
 
     .. math::
         output[i, j, k, ..., m, n] = x[i, j, k, ..., m, n]\ for\ m != n
@@ -1584,7 +1656,7 @@ class Roll(Cell):
                 Validator.check_is_int(s_axis, "axis", "Roll")
             for s_shift in self.shift:
                 Validator.check_is_int(s_shift, "shift", "Roll")
-            self.roll = inner.Roll(self.shift, self.axis)
+            self.roll = P.Roll(self.shift, self.axis)
             self.gpu = True
             if len(self.shift) != len(self.axis):
                 raise ValueError(f"For '{self.cls_name}', the shape of 'shift' and the shape of 'axis' must be "
@@ -1592,14 +1664,14 @@ class Roll(Cell):
                                  f"and the length of 'axis' {len(self.axis)}.")
         else:
             if not isinstance(self.axis, (list, tuple)):
-                self.op_list.append((inner.Roll(shift=self.shift, axis=0), self.axis))
+                self.op_list.append((P.Roll(shift=self.shift, axis=0), self.axis))
             else:
                 if len(self.shift) != len(self.axis):
                     raise ValueError(f"For '{self.cls_name}', the shape of 'shift' and the shape of 'axis' must be "
                                      f"the same, but got the length of 'shift' {len(self.shift)} "
                                      f"and the length of 'axis' {len(self.axis)}.")
                 for idx, _ in enumerate(self.axis):
-                    self.op_list.append((inner.Roll(shift=self.shift[idx], axis=0), self.axis[idx]))
+                    self.op_list.append((P.Roll(shift=self.shift[idx], axis=0), self.axis[idx]))
 
     def construct(self, input_x):
         dim = len(self.shape_op(input_x))
@@ -1675,5 +1747,5 @@ class Unflatten(Cell):
         new_shape += input_shape[: self.axis]
         new_shape += self.unflattened_size
         if self.axis != -1:
-            new_shape += input_shape[self.axis+1 :]
+            new_shape += input_shape[self.axis + 1:]
         return self.reshape(input_x, new_shape)

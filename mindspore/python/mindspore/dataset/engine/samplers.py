@@ -160,11 +160,13 @@ class BuiltinSampler:
 
     def get_num_samples(self):
         """
-        All samplers can contain a numeric num_samples value (or it can be set to None).
-        A child sampler can exist or be None.
-        If a child sampler exists, then the child sampler count can be a numeric value or None.
-        These conditions impact the resultant sampler count that is used.
-        The following table shows the possible results from calling this function.
+        Get num_samples value of the current sampler instance.
+        This parameter can be optionally passed in when defining the Sampler. Default: None.
+        This method will return the num_samples value.
+        If the current sampler has child samplers,
+        it will continue to access the child samplers and process the obtained value according to certain rules.
+
+        The following table shows the various possible combinations, and the final results returned.
 
         .. list-table::
            :widths: 25 25 25 25
@@ -326,13 +328,13 @@ class DistributedSampler(BuiltinSampler):
 
     Args:
         num_shards (int): Number of shards to divide the dataset into.
-        shard_id (int): Shard ID of the current shard, which should within the range of [0, `num_shards`-1].
-        shuffle (bool, optional): If True, the indices are shuffled, otherwise it will not be shuffled(default=True).
-        num_samples (int, optional): The number of samples to draw (default=None, which means sample all elements).
+        shard_id (int): Shard ID of the current shard, which should within the range of [0, `num_shards` - 1].
+        shuffle (bool, optional): If True, the indices are shuffled, otherwise it will not be shuffled. Default: True.
+        num_samples (int, optional): The number of samples to draw. Default: None, which means sample all elements.
         offset(int, optional): The starting shard ID where the elements in the dataset are sent to, which
-            should be no more than `num_shards`. This parameter is only valid when a ConcatDataset takes
-            a DistributedSampler as its sampler. It will affect the number of samples of per shard
-            (default=-1, which means each shard has the same number of samples).
+            should be no more than `num_shards` . This parameter is only valid when a ConcatDataset takes
+            a DistributedSampler as its sampler. It will affect the number of samples of per shard.
+            Default: -1, which means each shard has the same number of samples.
 
     Raises:
         TypeError: If `num_shards` is not of type int.
@@ -342,8 +344,8 @@ class DistributedSampler(BuiltinSampler):
         TypeError: If `offset` is not of type int.
         ValueError: If `num_samples` is a negative value.
         RuntimeError: If `num_shards` is not a positive value.
-        RuntimeError: If `shard_id` is smaller than 0 or equal to `num_shards` or larger than `num_shards`.
-        RuntimeError: If `offset` is greater than `num_shards`.
+        RuntimeError: If `shard_id` is smaller than 0 or equal to `num_shards` or larger than `num_shards` .
+        RuntimeError: If `offset` is greater than `num_shards` .
 
     Examples:
         >>> # creates a distributed sampler with 10 shards in total. This shard is shard 5.
@@ -376,7 +378,10 @@ class DistributedSampler(BuiltinSampler):
         self.num_shards = num_shards
         self.shard_id = shard_id
         self.shuffle = shuffle
-        self.seed = 0
+        # get seed in distributed scenario
+        # Example 1. if user set seeds by ds.config.set_seed(4321), then seed 4321 is used
+        # Example 2. if user does not set the seed, then existing or default seed (like 5489) is used
+        self.seed = ds.config.get_seed()
         self.offset = offset
         super().__init__(num_samples)
 
@@ -427,12 +432,12 @@ class PKSampler(BuiltinSampler):
 
     Args:
         num_val (int): Number of elements to sample for each class.
-        num_class (int, optional): Number of classes to sample (default=None, sample all classes).
+        num_class (int, optional): Number of classes to sample. Default: None, sample all classes.
             The parameter does not support to specify currently.
         shuffle (bool, optional): If True, the class IDs are shuffled, otherwise it will not be
-            shuffled (default=False).
-        class_column (str, optional): Name of column with class labels for MindDataset (default='label').
-        num_samples (int, optional): The number of samples to draw (default=None, which means sample all elements).
+            shuffled. Default: False.
+        class_column (str, optional): Name of column with class labels for MindDataset. Default: 'label'.
+        num_samples (int, optional): The number of samples to draw. Default: None, which means sample all elements.
 
     Raises:
         TypeError: If `shuffle` is not of type bool.
@@ -514,8 +519,8 @@ class RandomSampler(BuiltinSampler):
     Samples the elements randomly.
 
     Args:
-        replacement (bool, optional): If True, put the sample ID back for the next draw (default=False).
-        num_samples (int, optional): Number of elements to sample (default=None, which means sample all elements).
+        replacement (bool, optional): If True, put the sample ID back for the next draw. Default: False.
+        num_samples (int, optional): Number of elements to sample. Default: None, which means sample all elements.
 
     Raises:
         TypeError: If `replacement` is not of type bool.
@@ -579,8 +584,8 @@ class SequentialSampler(BuiltinSampler):
     Samples the dataset elements sequentially that is equivalent to not using a sampler.
 
     Args:
-        start_index (int, optional): Index to start sampling at. (default=None, start at first ID)
-        num_samples (int, optional): Number of elements to sample (default=None, which means sample all elements).
+        start_index (int, optional): Index to start sampling at. Default: None, start at first ID.
+        num_samples (int, optional): Number of elements to sample. Default: None, which means sample all elements.
 
     Raises:
         TypeError: If `start_index` is not of type int.
@@ -647,8 +652,8 @@ class SubsetSampler(BuiltinSampler):
     Samples the elements from a sequence of indices.
 
     Args:
-        indices (Any iterable Python object but string): A sequence of indices.
-        num_samples (int, optional): Number of elements to sample (default=None, which means sample all elements).
+        indices (Iterable): A sequence of indices (Any iterable Python object but string).
+        num_samples (int, optional): Number of elements to sample. Default: None, which means sample all elements.
 
     Raises:
         TypeError: If elements of `indices` are not of type number.
@@ -735,8 +740,8 @@ class SubsetRandomSampler(SubsetSampler):
     Samples the elements randomly from a sequence of indices.
 
     Args:
-        indices (Any iterable Python object but string): A sequence of indices.
-        num_samples (int, optional): Number of elements to sample (default=None, which means sample all elements).
+        indices (Iterable): A sequence of indices (Any iterable Python object but string).
+        num_samples (int, optional): Number of elements to sample. Default: None, which means sample all elements.
 
     Raises:
         TypeError: If elements of `indices` are not of type number.
@@ -776,12 +781,12 @@ class IterSampler(Sampler):
     User provided an iterable object without inheriting from our Sampler class.
 
     Note:
-        This class exists to allow handshake logic between dataset operators and user defined samplers.
+        This class exists to allow handshake logic between dataset operations and user defined samplers.
         By constructing this object we avoid the user having to inherit from our Sampler class.
 
     Args:
         sampler (iterable object): an user defined iterable object.
-        num_samples (int, optional): Number of elements to sample (default=None, which means sample all elements).
+        num_samples (int, optional): Number of elements to sample. Default: None, which means sample all elements.
 
     Examples:
         >>> class MySampler:
@@ -812,8 +817,8 @@ class WeightedRandomSampler(BuiltinSampler):
 
     Args:
         weights (list[float, int]): A sequence of weights, not necessarily summing up to 1.
-        num_samples (int, optional): Number of elements to sample (default=None, which means sample all elements).
-        replacement (bool): If True, put the sample ID back for the next draw (default=True).
+        num_samples (int, optional): Number of elements to sample. Default: None, which means sample all elements.
+        replacement (bool): If True, put the sample ID back for the next draw. Default: True.
 
     Raises:
         TypeError: If elements of `weights` are not of type number.

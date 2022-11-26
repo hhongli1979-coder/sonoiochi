@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -16,6 +16,7 @@
 
 #include "src/litert/scheduler.h"
 #include <map>
+#include <unordered_set>
 #include <queue>
 #include <string>
 #include <vector>
@@ -168,7 +169,7 @@ int CopyConstTensorData(const std::vector<Tensor *> &tensors, int op_type) {
     // only copy non-copied const tensor
     if (!tensor->IsConst() && tensor->data() != nullptr) {
       MS_LOG(ERROR) << "Illegitimate tensor : " << tensor->tensor_name();
-      continue;
+      return RET_ERROR;
     }
     if (!tensor->IsConst() || tensor->own_data()) {
       continue;
@@ -203,7 +204,7 @@ int Scheduler::HandleBuildinCpuKernelWeight(const kernel::SubGraphType &belong_s
       kernel->desc().provider != kernel::kBuiltin) {
     return RET_OK;
   }
-  auto ret = CastKernelWeight(belong_subgraph_type, kernel, context_->device_and_pkg_support_fp16());
+  auto ret = CastKernelWeight(belong_subgraph_type, kernel, context_->device_and_pkg_support_fp16_);
   if (ret != RET_OK) {
     MS_LOG(DEBUG) << "CastKernelWeight failed: " << ret;
     return RET_NOT_SUPPORT;
@@ -267,6 +268,12 @@ int Scheduler::InitKernels(std::vector<kernel::KernelExec *> &&dst_kernels) {
 int Scheduler::SchedulePreProcess() {
   schema_version_ = reinterpret_cast<LiteModel *>(src_model_)->GetSchemaVersion();
 
+#ifndef AUTO_PARALLEL_CLIP
+  auto search_sub_graph =
+    SearchSubGraph(context_, src_model_, src_tensors_, &op_parameters_, &graph_output_node_indexes_);
+  search_sub_graph.DoOnlineFusion();
+#endif
+
   this->graph_output_node_indexes_ = GetGraphOutputNodes(src_model_);
 
   if (src_model_->model_type_ != ModelType_MSLite) {
@@ -282,9 +289,6 @@ int Scheduler::SchedulePreProcess() {
 
   if (context_->enable_parallel_ || context_->inter_op_parallel_num_ > 1) {
 #ifndef AUTO_PARALLEL_CLIP
-    auto search_sub_graph =
-      SearchSubGraph(context_, src_model_, src_tensors_, &op_parameters_, &graph_output_node_indexes_);
-
     if (context_->enable_parallel_) {
       if (*is_infershape_ != RET_INFER_INVALID) {
         search_sub_graph.SubGraphSplit();
@@ -525,7 +529,7 @@ int Scheduler::Schedule(std::vector<kernel::KernelExec *> *dst_kernels) {
   return RET_OK;
 }
 
-int Scheduler::CheckInputParam(std::vector<kernel::KernelExec *> *dst_kernels) {
+int Scheduler::CheckInputParam(const std::vector<kernel::KernelExec *> *dst_kernels) const {
   if (dst_kernels == nullptr) {
     return RET_ERROR;
   }
@@ -624,7 +628,7 @@ int Scheduler::InitDelegateKernels(std::vector<kernel::KernelExec *> *dst_kernel
   }
 
   /* set delegate spin count */
-  context_->thread_pool()->SetSpinCountMinValue();
+  context_->thread_pool_->SetSpinCountMinValue();
 
   /* external delegate */
   if (delegate_device_type_ == -1) {
@@ -754,6 +758,10 @@ int Scheduler::InferNodeShape(const lite::LiteGraph::Node *node) {
     return InferCallShape(node);
   }
   ret = KernelInferShape(inputs, outputs, parameter, context_->allocator);
+  if (ret != RET_OK && ret != RET_INFER_INVALID) {
+    FreeOpParameters();
+    return RET_ERROR;
+  }
 
   if (*is_control_flow_) {
     for (auto &output : outputs) {
@@ -888,6 +896,11 @@ int Scheduler::InferSubGraphShape(size_t subgraph_index) {
   MS_ASSERT(src_model_ != nullptr);
   MS_ASSERT(!src_model_->graph_.sub_graphs_.empty());
   MS_ASSERT(src_model_->graph_.sub_graphs_.size() > subgraph_index);
+  if (find(infer_subgraph_index_.begin(), infer_subgraph_index_.end(), subgraph_index) != infer_subgraph_index_.end()) {
+    MS_LOG(ERROR) << "The subgraph has been infer shape, subgraph index: " << subgraph_index;
+    return RET_INFER_INVALID;
+  }
+  infer_subgraph_index_.push_back(subgraph_index);
   auto subgraph = src_model_->graph_.sub_graphs_.at(subgraph_index);
   int subgraph_infershape_ret = RET_OK;
   for (auto node_index : subgraph->node_indices_) {
@@ -1038,7 +1051,7 @@ void Scheduler::ResetByExecutionPlan(std::string node_name, TypeId *data_type) {
 int Scheduler::FindCpuKernel(const std::vector<Tensor *> &in_tensors, const std::vector<Tensor *> &out_tensors,
                              OpParameter *op_parameter, const kernel::KernelKey &desc, TypeId kernel_data_type,
                              kernel::KernelExec **kernel) {
-  MS_ASSERT(op_parameter != nullptr);
+  MS_CHECK_TRUE_MSG(op_parameter != nullptr, RET_ERROR, "op parameter is nullptr.");
   auto op_type = op_parameter->type_;
   if (!KernelRegistry::GetInstance()->SupportKernel(desc)) {
     return RET_NOT_SUPPORT;
@@ -1061,7 +1074,7 @@ int Scheduler::FindCpuKernel(const std::vector<Tensor *> &in_tensors, const std:
 
   if (is_train_session_) {
     ret = CastConstTensorsData(in_tensors, &restored_origin_tensors, kernel_data_type,
-                               context_->device_and_pkg_support_fp16());
+                               context_->device_and_pkg_support_fp16_);
     if (ret != RET_OK) {
       MS_LOG(DEBUG) << "CastConstTensorsData failed: " << ret;
       return RET_NOT_SUPPORT;
@@ -1184,6 +1197,10 @@ kernel::KernelExec *Scheduler::FindBackendKernel(const std::vector<Tensor *> &in
     }
   } else {
     data_type = GetFirstFp32Fp16OrInt8Type(in_tensors);
+    if (data_type == kTypeUnknown) {
+      MS_LOG(ERROR) << "GetFirstFp32Fp16OrInt8Type is unknown.";
+      return nullptr;
+    }
   }
   if (context_->float_mode) {
     for (auto tensor : out_tensors) {
@@ -1302,9 +1319,7 @@ kernel::SubGraphType GetKernelSubGraphType(const kernel::KernelExec *kernel, con
   } else if (desc.arch == kernel::KERNEL_ARCH::kCPU) {
     if (desc.data_type == kNumberTypeFloat16) {
       return kernel::kCpuFP16SubGraph;
-    } else if (desc.data_type == kNumberTypeFloat32 || desc.data_type == kNumberTypeInt8 ||
-               desc.data_type == kNumberTypeInt64 || desc.data_type == kNumberTypeUInt8 ||
-               desc.data_type == kNumberTypeBool || desc.data_type == kNumberTypeInt32) {
+    } else {
       return kernel::kCpuFP32SubGraph;
     }
   } else if (desc.arch == kernel::KERNEL_ARCH::kCustom) {
@@ -1323,6 +1338,12 @@ kernel::KernelExec *Scheduler::SchedulePartialToKernel(const lite::LiteGraph::No
     return nullptr;
   }
   auto subgraph_index = GetPartialGraphIndex(src_node->primitive_, schema_version_);
+  if (SubGraphHasScheduled(subgraph_index)) {
+    MS_LOG(INFO) << "Subgraph has been scheduled.";
+    return {};
+  } else {
+    SubGraphMarkScheduled(subgraph_index);
+  }
   auto subgraph_kernel = SchedulePartialToSubGraphKernel(subgraph_index);
   if (subgraph_kernel == nullptr) {
     MS_LOG(ERROR) << "SchedulePartialToSubGraphKernel failed, subgraph_index: " << subgraph_index;
@@ -1528,10 +1549,10 @@ int Scheduler::ScheduleSubGraphToKernels(size_t subgraph_index, std::vector<kern
       if (IsControlFlowPattern(*node)) {
         kernel = ScheduleNodeToKernel(node, prefer_data_type);
         auto partial_subgraph_index = GetPartialGraphIndex(primitive, schema_version_);
+        MS_CHECK_TRUE_MSG(control_flow_scheduler_ != nullptr, RET_ERROR, "control flow scheduler is nullptr.");
         control_flow_scheduler_->RecordSubgraphCaller(partial_subgraph_index, kernel);
         if (SubGraphHasScheduled(partial_subgraph_index)) {
           partial_kernel_subgraph_index_map_[kernel] = static_cast<size_t>(partial_subgraph_index);
-          MS_CHECK_TRUE_MSG(control_flow_scheduler_ != nullptr, RET_ERROR, "control flow scheduler is nullptr.");
           MS_LOG(INFO) << "subgraph has scheduled. ";
         } else {
           SubGraphMarkScheduled(partial_subgraph_index);
@@ -1539,6 +1560,9 @@ int Scheduler::ScheduleSubGraphToKernels(size_t subgraph_index, std::vector<kern
           subgraphs_to_schedule_.push_back(partial_subgraph_index);
         }
       } else {
+        MS_CHECK_TRUE_MSG(
+          subgraph_index != static_cast<size_t>(GetPartialGraphIndex(node->primitive_, schema_version_)), RET_ERROR,
+          "Unreasonable cycles exist in subgraph.");
         kernel = SchedulePartialToKernel(node);
       }
     } else {
@@ -1593,6 +1617,11 @@ bool KernelFitCurrentSubGraph(const kernel::SubGraphType subgraph_type, const ke
       if (desc.arch != kernel::KERNEL_ARCH::kCPU) {
         return false;
       }
+#ifdef ENABLE_FP16
+      if (desc.data_type == kNumberTypeInt8 || desc.data_type == kNumberTypeUInt8) {
+        return true;
+      }
+#endif
       return (desc.data_type == kNumberTypeFloat16);
     }
     case kernel::SubGraphType::kCpuFP32SubGraph: {
@@ -1682,16 +1711,18 @@ int Scheduler::ConstructNormalSubGraphs(const std::vector<kernel::KernelExec *> 
 TypeId Scheduler::GetFirstFp32Fp16OrInt8Type(const std::vector<Tensor *> &in_tensors) {
   for (const auto &tensor : in_tensors) {
     auto dtype = tensor->data_type();
-    if (dtype == kObjectTypeString) {
-      return kNumberTypeFloat32;
-    }
     if (dtype == kObjectTypeTensorType) {
       return TensorListDataType(tensor);
     }
-    if (dtype == kNumberTypeFloat32 || dtype == kNumberTypeFloat16 || dtype == kNumberTypeInt8 ||
-        dtype == kNumberTypeInt32 || dtype == kNumberTypeBool || dtype == kNumberTypeUInt8) {
+    std::unordered_set<TypeId> type_set = {kNumberTypeFloat32, kNumberTypeFloat16, kNumberTypeInt8,  kNumberTypeInt32,
+                                           kNumberTypeBool,    kNumberTypeUInt8,   kObjectTypeString};
+    if (type_set.find(dtype) != type_set.end()) {
       return dtype;
     }
+  }
+  if (in_tensors.empty()) {
+    MS_LOG(ERROR) << "in tensor is empty.";
+    return kTypeUnknown;
   }
   MS_ASSERT(!in_tensors.empty());
   return in_tensors[0]->data_type() == kObjectTypeTensorType ? kNumberTypeFloat32 : in_tensors[0]->data_type();

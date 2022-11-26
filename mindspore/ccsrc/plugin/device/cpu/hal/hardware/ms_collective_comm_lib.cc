@@ -17,12 +17,15 @@
 #include "plugin/device/cpu/hal/hardware/ms_collective_comm_lib.h"
 
 #include "distributed/constants.h"
+#include "distributed/recovery/recovery_context.h"
 #include "runtime/collective/collective_communication_lib.h"
 #include "plugin/device/cpu/hal/hardware/allreduce_impl.h"
 
 namespace mindspore {
 namespace device {
 namespace cpu {
+using distributed::recovery::RecoveryContext;
+
 // These keywords is used for synchronization of collective communication's metadata(eg. unique id).
 constexpr char kGroupInfoPrefix[] = "group_info_";
 constexpr char kGroupName[] = "group_name";
@@ -33,7 +36,7 @@ MsCollectiveCommLib::MsCollectiveCommLib() {
   MS_LOG(INFO) << "Global group name of MindSpore collective communication library is " << global_group_name_;
 }
 
-bool MsCollectiveCommLib::Initialize(uint32_t global_rank, uint32_t global_rank_size) {
+bool MsCollectiveCommLib::Initialize(uint32_t global_rank, uint32_t global_rank_size, uint32_t local_rank_id) {
   if (initialized_) {
     MS_LOG(WARNING) << "MsCollectiveCommLib has already been initialized.";
     return true;
@@ -51,6 +54,7 @@ bool MsCollectiveCommLib::Initialize(uint32_t global_rank, uint32_t global_rank_
 
   global_rank_id_ = global_rank;
   global_rank_size_ = global_rank_size;
+  local_rank_id_ = local_rank_id;
   initialized_ = true;
   finalized_ = false;
   return true;
@@ -64,13 +68,15 @@ bool MsCollectiveCommLib::Finalize() {
 }
 
 bool MsCollectiveCommLib::CreateCommunicationGroup(const std::string &group_name,
-                                                   const std::vector<uint32_t> &group_ranks) {
+                                                   const std::vector<uint32_t> &group_ranks, uint32_t local_group_rank,
+                                                   uint32_t local_group_size) {
   if (groups_.count(group_name) != 0) {
     MS_LOG(WARNING) << "The group " << group_name << " has already existed.";
     return true;
   }
 
-  MsCommunicationGroupPtr group = std::make_shared<MsCommunicationGroup>(group_name, group_ranks, global_rank_id_);
+  MsCommunicationGroupPtr group = std::make_shared<MsCommunicationGroup>(group_name, group_ranks, global_rank_id_,
+                                                                         local_group_rank, local_group_size);
   CHECK_IF_NULL(group);
   groups_[group_name] = group;
   return true;
@@ -78,11 +84,14 @@ bool MsCollectiveCommLib::CreateCommunicationGroup(const std::string &group_name
 
 bool MsCollectiveCommLib::AllGatherHostHashName(size_t host_hash_name, std::vector<size_t> *host_hash_names) const {
   CHECK_IF_NULL(host_hash_names);
+  CHECK_IF_NULL(cgn_);
 
-  bool success = false;
-  const size_t interval = 3;
   auto role = common::GetEnv(distributed::kEnvRole);
-  while (!success) {
+  bool success = false;
+  // It this is not recovery scenario, retry for 3*80s, which is 4 minutes.
+  const size_t interval = 3;
+  size_t retry = RecoveryContext::GetInstance()->enable_recovery() ? SIZE_MAX : kMSCollectiveRetryTime;
+  while (!success && --retry > 0) {
     auto hostnames = cgn_->GetHostNames(role);
     if (hostnames.size() < host_hash_names->size()) {
       (void)sleep(interval);
@@ -99,6 +108,9 @@ bool MsCollectiveCommLib::AllGatherHostHashName(size_t host_hash_name, std::vect
     }
     success = true;
   }
+  if (!success) {
+    MS_LOG(EXCEPTION) << "Failed to AllGather host's hash name due to timeout.";
+  }
 
   return true;
 }
@@ -106,13 +118,12 @@ bool MsCollectiveCommLib::AllGatherHostHashName(size_t host_hash_name, std::vect
 bool MsCollectiveCommLib::BroadcastUniqueID(const std::string &group_name, size_t root_info_size, void *root_info) {
   CHECK_IF_NULL(root_info);
   CHECK_IF_NULL(node_);
+  CHECK_IF_NULL(cgn_);
   auto group = GetGroup(group_name);
   CHECK_IF_NULL(group);
 
   if (!synchronized_) {
-    if (!node_->SynchronizeAddresses()) {
-      return false;
-    }
+    node_->SynchronizeAddresses();
   } else {
     synchronized_ = false;
   }
@@ -149,9 +160,20 @@ bool MsCollectiveCommLib::SendUniqueID(const std::string &group_name, size_t roo
   // Create the group info which contains the unique id and send it to the meta server.
   std::string node_role_prefix = cgn_->role() + "_";
   std::string group_info_key = node_role_prefix + kGroupInfoPrefix + group_name;
-  if (!cgn_->PutMetadata(group_info_key, root_info, root_info_size)) {
-    MS_LOG(WARNING) << "Failed to send unique id to the meta server.";
-    return false;
+
+  bool success = false;
+  // It this is not recovery scenario, retry for 3*80s, which is 4 minutes.
+  const size_t interval = 3;
+  size_t retry = RecoveryContext::GetInstance()->enable_recovery() ? SIZE_MAX : kMSCollectiveRetryTime;
+  while (!success && --retry > 0) {
+    success = cgn_->PutMetadata(group_info_key, root_info, root_info_size);
+    if (!success) {
+      MS_LOG(WARNING) << "Failed to send unique id for group " << group_name << ". Retry time " << retry;
+      (void)sleep(interval);
+    }
+  }
+  if (!success) {
+    MS_LOG(EXCEPTION) << "Failed to send unique id to the meta server node due to timeout.";
   }
   MS_LOG(INFO) << "The unique id for group " << group_name << " has been registered to the meta server.";
   return true;
@@ -166,9 +188,9 @@ bool MsCollectiveCommLib::QueryUniqueID(const std::string &group_name, size_t ro
   std::string group_info_key = node_role_prefix + kGroupInfoPrefix + group_name;
 
   bool success = false;
-  // Retry for 3*80s, which is 4 minutes.
+  // It this is not recovery scenario, retry for 3*80s, which is 4 minutes.
   const size_t interval = 3;
-  size_t retry = 80;
+  size_t retry = RecoveryContext::GetInstance()->enable_recovery() ? SIZE_MAX : kMSCollectiveRetryTime;
   while (!success && --retry > 0) {
     auto unique_id = cgn_->GetMetadata(group_info_key);
     if (unique_id.length() > 0) {
@@ -193,7 +215,7 @@ bool MsCollectiveCommLib::AllReduce(const void *send_buff, void *recv_buff, size
                                     CollectiveOpReduceType reduce_op, const std::string &group_name, void *) {
   CHECK_IF_NULL(send_buff);
   CHECK_IF_NULL(recv_buff);
-  CHECK_IF_NULL(node_);
+  CHECK_IF_NULL(launcher_);
   if (data_type != TypeId::kNumberTypeFloat32) {
     MS_LOG(EXCEPTION) << "AllReduce only support float32.";
   }
@@ -238,6 +260,7 @@ bool MsCollectiveCommLib::Broadcast(const void *send_buff, void *recv_buff, size
   }
 
   auto group = groups_[group_name];
+  CHECK_IF_NULL(group);
   CommunicationGroupInfo group_info = {};
   group_info.size = group->group_size();
   group_info.global_rank = global_rank_id_;

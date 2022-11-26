@@ -17,13 +17,15 @@ import glob
 import tempfile
 import numpy as np
 import pytest
+
+import mindspore
 import mindspore.context as context
+import mindspore.dataset as ds
 import mindspore.nn as nn
+from mindspore import Model
+from mindspore import Profiler
 from mindspore import Tensor
 from mindspore.ops import operations as P
-import mindspore.dataset as ds
-from mindspore import Profiler
-from mindspore import Model
 from tests.security_utils import security_off_wrap
 
 
@@ -73,7 +75,28 @@ def test_ascend_profiling():
         add = Net()
         add(Tensor(x), Tensor(y))
         profiler.analyse()
-        assert len(glob.glob(f"{tmpdir}/profiler*/*PROF*/device_*/data/Framework*")) == 4
+        assert len(glob.glob(f"{tmpdir}/profiler*/*PROF*/device_*/data/Framework.task_desc_info*")) == 2
+        assert len(glob.glob(f"{tmpdir}/profiler*/*PROF*/device_*/data/Framework.tensor_data_info*")) == 2
+
+
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+@security_off_wrap
+def test_ascend_profiling_l2():
+    """
+    Feature: profiling l2 cache data.
+    Description: profiling l2 cache data, analyze performance issues.
+    Expectation: No exception.
+    """
+    context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
+    with tempfile.TemporaryDirectory() as tmpdir:
+        profiler = Profiler(output_path=tmpdir, l2_cache=True)
+        add = Net()
+        add(Tensor(x), Tensor(y))
+        profiler.analyse()
+        assert len(glob.glob(f"{tmpdir}/profiler*/*PROF*/device_*/data/l2_cache.data*")) >= 2
 
 
 @pytest.mark.level0
@@ -112,7 +135,9 @@ def test_shape():
         network = NetWork()
         profiler = Profiler(output_path=tmpdir)
         dataset = ds.GeneratorDataset(dataset_generator, ["data1", "data2"])
-        dataset.set_dynamic_columns(columns={"data1": [32, None], "data2": [32, None]})
+        t0 = Tensor(dtype=mindspore.float32, shape=[32, None])
+        t1 = Tensor(dtype=mindspore.float32, shape=[32, None])
+        network.set_inputs(t0, t1)
         model = Model(network)
         model.train(1, dataset, dataset_sink_mode=True)
         profiler.analyse()

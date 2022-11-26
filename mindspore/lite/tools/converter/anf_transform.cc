@@ -26,7 +26,9 @@
 #include "src/common/log_adapter.h"
 #include "tools/converter/optimizer_manager.h"
 #include "tools/optimizer/common/gllo_utils.h"
+#include "tools/optimizer/common/pass_manager_extends.h"
 #include "ir/primitive.h"
+#include "tools/optimizer/fusion/add_activation_fusion.h"
 #include "tools/optimizer/fusion/affine_activation_fusion.h"
 #include "tools/optimizer/fusion/affine_fusion.h"
 #include "tools/optimizer/fusion/conv_biasadd_fusion.h"
@@ -36,7 +38,9 @@
 #include "tools/optimizer/fusion/conv_bn_fusion.h"
 #include "tools/optimizer/fusion/conv_tuplegetitem_fusion.h"
 #include "tools/optimizer/const_fold/constant_folding_fusion.h"
+#include "tools/optimizer/fusion/hard_swish_fusion.h"
 #include "tools/optimizer/fusion/norm_fusion.h"
+#include "tools/optimizer/fusion/prelu_fusion.h"
 #include "tools/optimizer/fusion/batchmatmul_fusion.h"
 #include "tools/optimizer/fusion/batchnorm_to_scale_fusion.h"
 #include "tools/optimizer/fusion/sigmoid_mul_fusion.h"
@@ -56,9 +60,11 @@
 #include "tools/optimizer/fusion/onnx_gelu_fusion.h"
 #include "tools/optimizer/fusion/squeeze_fusion.h"
 #include "tools/optimizer/fusion/reshape_reshape_fusion.h"
+#include "tools/optimizer/fusion/reshape_transpose_fusion.h"
 #include "tools/optimizer/fusion/transpose_matmul_fusion.h"
 #include "tools/optimizer/fusion/scale_activation_fusion.h"
 #include "tools/optimizer/fusion/scale_scale_fusion.h"
+#include "tools/optimizer/fusion/resize_fusion.h"
 #include "tools/optimizer/fusion/fullconnected_fusion.h"
 #include "tools/optimizer/fusion/fullconnected_add_fusion.h"
 #include "tools/optimizer/fusion/add_concat_activation_fusion.h"
@@ -96,20 +102,83 @@
 #include "tools/converter/adapter/acl/acl_pass.h"
 #endif
 #include "src/common/log_util.h"
+#include "src/common/string_utils.h"
+#include "src/common/config_infos.h"
 #include "tools/optimizer/fusion/groupnorm_fusion.h"
 #include "tools/optimizer/fusion/mul_reduce_fusion.h"
+#include "tools/optimizer/fusion/reshape_like_operator_ablation.h"
+#include "tools/optimizer/fusion/concat_concat_fusion.h"
+#include "tools/optimizer/fusion/strided_slice_fusion.h"
+#include "tools/optimizer/fusion/reduce_stack_fusion.h"
 #include "tools/converter/import/cast_op_adjust.h"
 #include "tools/converter/quantizer/quant_helper/remove_unused_quant_param.h"
 #include "tools/converter/adapter/acl/plugin/acl_pass_plugin.h"
 #include "tools/converter/quantizer/quant_helper/quant_type_determiner.h"
-#include "tools/converter/quantizer/quant_helper/propagete_quant_param_pass.h"
-#include "tools/converter/quantizer/quant_helper/dtype_transform_pass.h"
-#include "tools/converter/quantizer/quant_helper/graph_inout_transform_pass.h"
+#include "tools/converter/quantizer/quant_helper/propagate_quant_param_pass.h"
+#include "tools/converter/quantizer/quant_helper/transform_uint8_pass.h"
 #include "tools/converter/quantizer/quant_helper/quant_node_pass.h"
 #include "tools/converter/quantizer/insert_quant_node_manager.h"
+#include "tools/converter/quantizer/weight_quantizer.h"
+#include "tools/converter/parser/conv2d_transpose_input_adjust.h"
+#include "tools/converter/parser/parser_utils.h"
+#include "tools/converter/parser/unify_format.h"
+#include "tools/optimizer/fusion/quant_dtype_cast_fusion.h"
+#include "backend/common/optimizer/graph_optimizer.h"
 
 using std::string;
 namespace mindspore::lite {
+namespace {
+constexpr auto kOriginalFmkType = "original_fmk_type";
+constexpr auto kConverterInputShape = "converter_input_shape";
+
+std::string TransInputShapesToString(const std::map<std::string, std::vector<int64_t>> &shapes) {
+  std::stringstream str_stream;
+  size_t shape_index = 0;
+  for (auto &item : shapes) {
+    str_stream << item.first << ":";
+    auto &shape = item.second;
+    for (size_t d = 0; d < shape.size(); d++) {
+      str_stream << shape[d];
+      if (d + 1 != shape.size()) {
+        str_stream << ",";
+      }
+    }
+    if (shape_index + 1 != shapes.size()) {
+      str_stream << ";";
+    }
+    shape_index++;
+  }
+  return str_stream.str();
+}
+
+std::map<std::string, std::vector<int64_t>> TransStringToInputShapes(const std::string &shapes_str) {
+  std::map<std::string, std::vector<int64_t>> shapes;
+  auto shapes_pairs = lite::SplitStringToVector(shapes_str, ';');
+  for (auto &kv_str : shapes_pairs) {
+    auto pos = kv_str.rfind(':');
+    if (pos == std::string::npos || pos + 1 == kv_str.size()) {
+      MS_LOG_ERROR << "Invalid input shapes string: " << shapes_str;
+      return {};
+    }
+    auto name = kv_str.substr(0, pos);
+    auto shape_str = kv_str.substr(pos + 1);
+    auto shape_dims_str = lite::SplitStringToVector(shape_str, ',');
+    std::vector<int64_t> shape;
+    shape.reserve(shape_dims_str.size());
+    for (auto &dim_str : shape_dims_str) {
+      int dim = 0;
+      if (!lite::ConvertIntNum(dim_str, &dim)) {
+        MS_LOG_ERROR << "Invalid input shapes string: " << shapes_str;
+        return {};
+      }
+      shape.push_back(dim);
+    }
+    shapes[name] = shape;
+  }
+  return shapes;
+}
+}  // namespace
+
 AnfTransform::AnfTransform() = default;
 
 AnfTransform::~AnfTransform() = default;
@@ -194,15 +263,18 @@ int AnfTransform::RunFusionPass(const FuncGraphPtr &old_graph, const std::shared
   }
   auto optimizer = std::make_shared<opt::GraphOptimizer>();
   CHECK_NULL_RETURN(optimizer);
-  auto fusion_pm = std::make_shared<opt::PassManager>("anf fusion pass manager", false);
+  auto fusion_pm = std::make_shared<opt::LitePassManager>("anf fusion pass manager", false);
   CHECK_NULL_RETURN(fusion_pm);
 
   // The training model only does the fusion of the inference part
   // remove quantdtype when awaretraining
   std::vector<opt::PassPtr> fusions{std::make_shared<opt::AddConcatActivationFusion>(),
+                                    std::make_shared<opt::HardSwishFusion>(),
+                                    std::make_shared<opt::PReluFusion>(),
                                     std::make_shared<opt::SqueezeFusion>(),
                                     std::make_shared<opt::TransposeFusion>(),
                                     std::make_shared<opt::ReshapeReshapeFusion>(),
+                                    std::make_shared<opt::ReshapeTransposeFusion>(),
                                     std::make_shared<opt::ConvBiasaddFusion>(),
                                     std::make_shared<opt::ConvBatchNormFusion>(param->fmk_type),
                                     std::make_shared<opt::ConvScaleFusion>(param->fmk_type),
@@ -224,6 +296,7 @@ int AnfTransform::RunFusionPass(const FuncGraphPtr &old_graph, const std::shared
                                     std::make_shared<opt::OnnxGeLUFusion>(),
                                     std::make_shared<opt::TfliteRelPosMultiHeadAttentionFusion>(),
                                     std::make_shared<opt::GLUFusion>(),
+                                    std::make_shared<opt::ResizeFusion>(),
                                     std::make_shared<opt::ConstFoldPass>(param->fmk_type, param->train_model),
                                     std::make_shared<opt::AffineFusion>(),
                                     std::make_shared<opt::AffineActivationFusion>(),
@@ -239,9 +312,14 @@ int AnfTransform::RunFusionPass(const FuncGraphPtr &old_graph, const std::shared
                                     std::make_shared<opt::FullconnectedAddFusion>(),
                                     std::make_shared<opt::TensorDotFusion>(),
                                     std::make_shared<opt::MatMulActivationFusion>(param),
-                                    std::make_shared<opt::MulActivationFusion>()};
+                                    std::make_shared<opt::MulActivationFusion>(),
+                                    std::make_shared<opt::AddActivationFusion>()};
+#ifdef ENABLE_CLOUD_FUSION_INFERENCE
+  fusions.push_back(std::make_shared<opt::MultiHeadAttentionFusion>());
+#endif
   for (size_t index = 0; index < fusions.size(); index++) {
     auto pass_ptr = fusions.at(index);
+    MS_CHECK_TRUE_RET(pass_ptr != nullptr, RET_ERROR);
     auto pass_name = pass_ptr->name();
     if (param->fusion_blacklists.find(pass_name) != param->fusion_blacklists.end()) {
       MS_LOG(INFO) << "Disable fusion: " << pass_name;
@@ -256,7 +334,9 @@ int AnfTransform::RunFusionPass(const FuncGraphPtr &old_graph, const std::shared
   }
 
   // the following pass needs to check the return value.
-  fusions = {std::make_shared<opt::MulReduceFusion>(), std::make_shared<opt::ReshapeReduceFusion>()};
+  fusions = {std::make_shared<opt::MulReduceFusion>(),     std::make_shared<opt::ReshapeReduceFusion>(),
+             std::make_shared<opt::AblateReshapeLikeOp>(), std::make_shared<opt::ConcatConcatFusion>(),
+             std::make_shared<opt::ReduceStackFusion>(),   std::make_shared<opt::StridedSliceFusion>()};
   for (auto &pass : fusions) {
     MS_CHECK_TRUE_MSG(pass != nullptr, RET_ERROR, "pass is a nullptr.");
     if (param->fusion_blacklists.find(pass->name()) != param->fusion_blacklists.end()) {
@@ -304,7 +384,7 @@ int AnfTransform::RunParallelPass(const FuncGraphPtr &old_graph, const std::shar
       return RET_OK;
     }
     opt::Spliter::GetInstance()->RecordGraphInfo(old_graph);
-    auto parallel_pm = std::make_shared<opt::PassManager>("anf parallel pass manager", true);
+    auto parallel_pm = std::make_shared<opt::LitePassManager>("anf parallel pass manager", true);
     CHECK_NULL_RETURN(parallel_pm);
     // 2. preceding parallel pass
     parallel_pm->AddPass(std::make_shared<opt::IterNodeOutputs>());
@@ -331,7 +411,7 @@ int AnfTransform::RunParallelPass(const FuncGraphPtr &old_graph, const std::shar
 int AnfTransform::RunGraphPass(const FuncGraphPtr &old_graph, const std::shared_ptr<ConverterPara> &param) {
   auto optimizer = std::make_shared<opt::GraphOptimizer>();
   CHECK_NULL_RETURN(optimizer);
-  auto graph_pm = std::make_shared<opt::PassManager>("anf graph pass manager", true);
+  auto graph_pm = std::make_shared<opt::LitePassManager>("anf graph pass manager", true);
   CHECK_NULL_RETURN(graph_pm);
   if (param->fmk_type == converter::kFmkTypeTflite || param->fmk_type == converter::kFmkTypeTf ||
       param->fmk_type == converter::kFmkTypeOnnx) {
@@ -350,19 +430,15 @@ int AnfTransform::RunGraphPass(const FuncGraphPtr &old_graph, const std::shared_
 }
 
 int AnfTransform::RunConvertPass(const FuncGraphPtr &old_graph, const std::shared_ptr<ConverterPara> &param) {
-#ifndef ENABLE_CLOUD_FUSION_INFERENCE
-  auto acl_pass = std::make_shared<opt::AclPass>(param);
-  CHECK_NULL_RETURN(acl_pass);
-  if (!acl_pass->Run(old_graph)) {
-    MS_LOG(ERROR) << "Acl pass failed.";
-    return RET_ERROR;
-  }
-#endif
   if (param->device.find("Ascend") != std::string::npos) {
     if (opt::AclPassPlugin::GetInstance().HasPluginSo()) {
       auto acl_pass_ptr = opt::AclPassPlugin::GetInstance().CreateAclPass(param);
       if (acl_pass_ptr == nullptr) {
         MS_LOG(ERROR) << "Acl pass ptr is nullptr.";
+        return RET_ERROR;
+      }
+      if (SpecInputFormat(old_graph, param) != RET_OK) {
+        MS_LOG(ERROR) << "Failed to specify input format, spec input format: " << param->spec_input_format;
         return RET_ERROR;
       }
       if (!acl_pass_ptr->Run(old_graph)) {
@@ -373,9 +449,22 @@ int AnfTransform::RunConvertPass(const FuncGraphPtr &old_graph, const std::share
       opt::AclPassPlugin::GetInstance().DestroyAclPass(acl_pass_ptr);
     }
   }
+  // adjust for conv2d_transpose
+  if (!(param->no_fusion && param->export_mindir == kMindIR)) {
+    std::set<FuncGraphPtr> all_func_graphs = {};
+    GetAllFuncGraph(old_graph, &all_func_graphs);
+    auto conv2d_transpose_adjust = std::make_shared<Conv2DTransposeInputAdjust>();
+    MS_CHECK_TRUE_MSG(conv2d_transpose_adjust != nullptr, RET_NULL_PTR, "conv2d_transpose_adjust is nullptr.");
+    for (auto sub_graph : all_func_graphs) {
+      if (!conv2d_transpose_adjust->Run(old_graph)) {
+        MS_LOG(ERROR) << "adjust conv2d_transpose failed";
+        return RET_ERROR;
+      }
+    }
+  }
   auto optimizer = std::make_shared<opt::GraphOptimizer>();
   CHECK_NULL_RETURN(optimizer);
-  auto convert_pm = std::make_shared<opt::PassManager>("anf graph convert pass manager", true);
+  auto convert_pm = std::make_shared<opt::LitePassManager>("anf graph convert pass manager", true);
   CHECK_NULL_RETURN(convert_pm);
   convert_pm->AddPass(std::make_shared<opt::RemoveRedundantOpPass>(param->train_model));
   convert_pm->AddPass(std::make_shared<opt::InferShapePass>(param->fmk_type, param->train_model));
@@ -391,7 +480,7 @@ int AnfTransform::RunConvertPass(const FuncGraphPtr &old_graph, const std::share
 
 int AnfTransform::RunConstFoldPass(const FuncGraphPtr &old_graph, const std::shared_ptr<ConverterPara> &param) {
   auto optimizer = std::make_shared<opt::GraphOptimizer>();
-  auto const_fold_pm = std::make_shared<opt::PassManager>("const fold fusion pass manager", false);
+  auto const_fold_pm = std::make_shared<opt::LitePassManager>("const fold fusion pass manager", false);
   CHECK_NULL_RETURN(optimizer);
   CHECK_NULL_RETURN(const_fold_pm);
   const_fold_pm->AddPass(std::make_shared<opt::InferShapePass>(param->fmk_type, param->train_model));
@@ -408,11 +497,35 @@ int AnfTransform::RunConstFoldPass(const FuncGraphPtr &old_graph, const std::sha
   return RET_OK;
 }
 
+int RunDecreaseTransposePass(const FuncGraphPtr &old_graph, const std::shared_ptr<ConverterPara> &param) {
+  MS_ASSERT(old_graph != nullptr && param != nullptr);
+  auto pass = std::make_shared<opt::DecreaseTransposeAlgo>(param->fmk_type, param->train_model, false);
+  MS_CHECK_TRUE_RET(pass != nullptr, RET_ERROR);
+  if (!pass->Run(old_graph)) {
+    MS_LOG(ERROR) << "Run DecreaseTransposeAlgo pass failed";
+    return RET_ERROR;
+  }
+
+  auto optimizer = std::make_shared<opt::GraphOptimizer>();
+  auto decrease_trans_pm = std::make_shared<opt::LitePassManager>("decrease transpose fusion pass manager", false);
+  CHECK_NULL_RETURN(optimizer);
+  CHECK_NULL_RETURN(decrease_trans_pm);
+  decrease_trans_pm->AddPass(std::make_shared<opt::ReshapeTransposeFusion>());
+  decrease_trans_pm->AddPass(std::make_shared<opt::TransposeFusion>());
+  optimizer->AddPassManager(decrease_trans_pm);
+  if (optimizer->Optimize(old_graph) == nullptr) {
+    MS_LOG(ERROR) << "run decrease transpose failed.";
+    return RET_ERROR;
+  }
+  return RET_OK;
+}
+
 bool AnfTransform::CheckExternalExtension(const std::shared_ptr<ConverterPara> &param) {
   return (!param->plugins_path.empty() && param->commonQuantParam.quant_type != schema::QuantType_QUANT_NONE);
 }
 
-STATUS AnfTransform::QATTransform(const FuncGraphPtr &func_graph, const std::shared_ptr<ConverterPara> &param) {
+STATUS AnfTransform::DoSingleGraphQATTransform(const FuncGraphPtr &func_graph,
+                                               const std::shared_ptr<ConverterPara> &param) {
   if (param->fullQuantParam.target_device == quant::TargetDevice::DSP &&
       param->commonQuantParam.quant_type != schema::QuantType_QUANT_ALL) {
     auto remove_quant_param_pass = quant::RemoveQuantParam(func_graph);
@@ -434,9 +547,25 @@ STATUS AnfTransform::QATTransform(const FuncGraphPtr &func_graph, const std::sha
     MS_LOG(ERROR) << "Run quant type determine failed.";
     return ret;
   }
+
+  const std::set<PrimitivePtr> support_primitive_types = {prim::kPrimConv2DFusion, prim::kPrimConv2dTransposeFusion,
+                                                          prim::kPrimMatMulFusion, prim::kPrimFullConnection,
+                                                          prim::kPrimLstm,         prim::kPrimGather,
+                                                          prim::kPrimAdam,         prim::kPrimSGD,
+                                                          prim::kPrimApplyMomentum};
+  std::set<PrimitivePtr> per_layer_primitive_types = {
+    prim::kPrimMatMulFusion, prim::kPrimFullConnection, prim::kPrimLstm, prim::kPrimGather, prim::kPrimAdam,
+    prim::kPrimSGD,          prim::kPrimApplyMomentum};
+  auto weight_quantizer = quant::WeightQuantizer();
+  ret = weight_quantizer.WeightQuant(func_graph, support_primitive_types, per_layer_primitive_types,
+                                     support_primitive_types, true, true, false);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Run supplement weight quant param pass failed.";
+    return ret;
+  }
   auto transform_uint8_pass = quant::TransformUint8Pass(func_graph);
   ret = transform_uint8_pass.Transform();
-  if (ret != RET_OK) {
+  if (ret != RET_OK && ret != RET_NO_CHANGE) {
     MS_LOG(ERROR) << "Run dtype transform pass failed.";
     return ret;
   }
@@ -447,10 +576,39 @@ STATUS AnfTransform::QATTransform(const FuncGraphPtr &func_graph, const std::sha
     return ret;
   }
   quant::InsertQuantNodeManager inset_quant_node_pass;
-  ret = inset_quant_node_pass.InsertQuantDtypeCastNode(func_graph);
+  ret = inset_quant_node_pass.InsertFP32DtypeCastNode(func_graph);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Add QuantCast error";
     return RET_ERROR;
+  }
+
+  {
+    auto optimizer = std::make_shared<opt::GraphOptimizer>();
+    CHECK_NULL_RETURN(optimizer);
+    auto fusion_pm = std::make_shared<opt::LitePassManager>("fusion pass manager after quant", false);
+    CHECK_NULL_RETURN(fusion_pm);
+    fusion_pm->AddPass(std::make_shared<opt::QuantDtypeCastFusion>());
+    fusion_pm->AddPass(std::make_shared<opt::InferShapePass>(param->fmk_type, param->train_model));
+    optimizer->AddPassManager(fusion_pm);
+    if (optimizer->Optimize(func_graph) == nullptr) {
+      MS_LOG(ERROR) << "run cast node fusion failed.";
+      return RET_ERROR;
+    }
+  }
+
+  return RET_OK;
+}
+
+STATUS AnfTransform::QATTransform(const FuncGraphPtr &func_graph, const std::shared_ptr<ConverterPara> &param) {
+  std::set<FuncGraphPtr> all_func_graphs{};
+  quant::GetFuncGraphs(func_graph, &all_func_graphs);
+  // Support for multi-subgraph models
+  for (auto &item : all_func_graphs) {
+    auto status = DoSingleGraphQATTransform(item, param);
+    if (status != RET_OK) {
+      MS_LOG(ERROR) << "Do QATTransform failed.";
+      return status;
+    }
   }
   return RET_OK;
 }
@@ -465,6 +623,23 @@ int AnfTransform::DoQuantize(const FuncGraphPtr &old_graph, const std::shared_pt
   return RET_OK;
 }
 
+int AnfTransform::SpecInputFormat(const FuncGraphPtr &old_graph, const std::shared_ptr<ConverterPara> &param) {
+  auto spec_input_format = param->spec_input_format;
+  if (spec_input_format == Format::DEFAULT_FORMAT) {
+    return RET_OK;
+  }
+  Format cur_input_format = DEFAULT_FORMAT;
+  if (!opt::SpecifyGraphInputFormat::GetCurGraphInputFormat(old_graph, param->fmk_type, &cur_input_format)) {
+    MS_LOG(ERROR) << "Failed to get current format of graph input";
+    return RET_ERROR;
+  }
+  opt::SpecifyGraphInputFormat pass(true, spec_input_format, cur_input_format);
+  if (!pass.Run(old_graph)) {
+    MS_LOG(ERROR) << "Failed to Specify graph input format to " << spec_input_format;
+  }
+  return RET_OK;
+}
+
 int AnfTransform::DoFormatForMindIR(const FuncGraphPtr &old_graph, const std::shared_ptr<ConverterPara> &param) {
   if (param->export_mindir == kMindIR) {
     MS_LOG(INFO) << "export MindIR, run pass ToNCHWFormat";
@@ -472,115 +647,179 @@ int AnfTransform::DoFormatForMindIR(const FuncGraphPtr &old_graph, const std::sh
       MS_LOG(ERROR) << "Run ToNCHWFormat pass failed";
       return RET_ERROR;
     }
-    if (!RunOptimizerPass(old_graph, {"SpecifyGraphInputFormatMindIR", "DecreaseTransposeAlgo"})) {
-      MS_LOG(ERROR) << "Run SpecifyGraphInputFormatMindIR pass failed";
+    if (param->device.find("Ascend") == std::string::npos) {
+      if (SpecInputFormat(old_graph, param) != RET_OK) {
+        MS_LOG(ERROR) << "Failed to specify input format, spec input format: " << param->spec_input_format;
+        return RET_ERROR;
+      }
+    }
+    if (!RunOptimizerPass(old_graph, {"DecreaseTransposeAlgo"})) {
+      MS_LOG(ERROR) << "Run ToNCHWFormat pass failed";
       return RET_ERROR;
     }
+    old_graph->set_attr(kOriginalFmkType, MakeValue(static_cast<int32_t>(param->fmk_type)));
+  }
+  return RET_OK;
+}
+
+int AnfTransform::RunFormatTrans(const FuncGraphPtr &old_graph) {
+  if (!RunOptimizerPass(old_graph, {"ToNHWCFormat", "DecreaseTransposeAlgo"})) {
+    MS_LOG(ERROR) << "Run ToNHWCFormat pass failed";
+    return RET_ERROR;
   }
   return RET_OK;
 }
 
 bool RunEliminateRedundantPass(const FuncGraphPtr &old_graph, const std::shared_ptr<ConverterPara> &param) {
-  auto eliminate_cast_pass = std::make_shared<opt::EliminateRedundantCastPass>(param->fmk_type, param->train_model);
-  MS_CHECK_TRUE_RET(eliminate_cast_pass != nullptr, false);
-  if (!eliminate_cast_pass->Run(old_graph)) {
-    MS_LOG(ERROR) << "Run cast elimination pass failed.";
+  if (!RunOptimizerPass(old_graph, {"InferShapePass"})) {
+    MS_LOG(WARNING) << "Run infershape opt pass failed.";
+  } else if (!RunOptimizerPass(old_graph, {"DecreaseTransposeAlgo"})) {
+    MS_LOG(ERROR) << "Run transpose opt pass failed.";
     return false;
   }
 
-  auto reduce_act_pass = std::make_shared<opt::ReduceSameActPass>();
-  MS_CHECK_TRUE_RET(reduce_act_pass != nullptr, false);
-  if (!reduce_act_pass->Run(old_graph)) {
-    MS_LOG(ERROR) << "Run reduce same act pass failed.";
-    return false;
-  }
-
-  auto split_one_pass = std::make_shared<opt::SplitOnePass>();
-  MS_CHECK_TRUE_RET(split_one_pass != nullptr, false);
-  if (!split_one_pass->Run(old_graph)) {
-    MS_LOG(ERROR) << "Run split one pass failed.";
-    return false;
-  }
-  auto mul_constant_pass = std::make_shared<opt::MulConstantPass>();
-  MS_CHECK_TRUE_RET(mul_constant_pass != nullptr, false);
-  if (!mul_constant_pass->Run(old_graph)) {
-    MS_LOG(ERROR) << "Run mul constant pass failed!";
+  auto optimizer = std::make_shared<opt::GraphOptimizer>();
+  MS_CHECK_TRUE_RET(optimizer != nullptr, false);
+  auto eliminate_pm = std::make_shared<opt::LitePassManager>("anf graph eliminate redundant pass manager", true);
+  MS_CHECK_TRUE_RET(eliminate_pm != nullptr, false);
+  eliminate_pm->AddPass(std::make_shared<opt::RemoveRedundantOpPass>(param->train_model));
+  eliminate_pm->AddPass(std::make_shared<opt::EliminateRedundantCastPass>(param->fmk_type, param->train_model));
+  eliminate_pm->AddPass(std::make_shared<opt::ReduceSameActPass>());
+  eliminate_pm->AddPass(std::make_shared<opt::SplitOnePass>());
+  eliminate_pm->AddPass(std::make_shared<opt::MulConstantPass>());
+  optimizer->AddPassManager(eliminate_pm);
+  if (optimizer->Optimize(old_graph) == nullptr) {
+    MS_LOG(ERROR) << "run graph convert pass failed.";
     return false;
   }
   return true;
 }
 
-FuncGraphPtr AnfTransform::TransformFuncGraph(const FuncGraphPtr &old_graph,
-                                              const std::shared_ptr<ConverterPara> &param) {
-  MS_ASSERT(old_graph != nullptr);
-  MS_ASSERT(param != nullptr);
+STATUS AnfTransform::ProcOnlineTransform(const FuncGraphPtr &old_graph, const std::shared_ptr<ConverterPara> &param) {
+  if (!RunOptimizerPass(old_graph, {"RemoveRedundantOpPass", "InferShapePass", "ConstFoldPass"})) {
+    MS_LOG(WARNING) << "Run infershape opt pass failed.";
+  }
+  auto status = DoFormatForMindIR(old_graph, param);
+  if (status != RET_OK) {
+    MS_LOG(ERROR) << "Do format for mindir failed.";
+    return lite::RET_ERROR;
+  }
+  if (!param->input_shape.empty()) {
+    auto graph_inputs = old_graph->get_inputs();
+    std::map<std::string, std::vector<int64_t>> input_shape;
+    for (auto &input : graph_inputs) {
+      auto abstract = input->abstract();
+      if (abstract) {
+        input_shape[abstract->name()] = opt::GetAnfNodeOutputShape(input, 0);
+      }
+    }
+    old_graph->set_attr(kConverterInputShape, MakeValue(TransInputShapesToString(input_shape)));
+  }
+  return lite::RET_OK;
+}
 
+int AnfTransform::RunPass(const FuncGraphPtr &old_graph, const std::shared_ptr<ConverterPara> &param) {
   auto status = RunConvertPass(old_graph, param);
   if (status != RET_OK) {
     MS_LOG(ERROR) << "Run convert pass failed.";
-    return nullptr;
+    return RET_ERROR;
   }
 
   if (!RunExternalPass(old_graph, registry::POSITION_BEGIN)) {
     MS_LOG(ERROR) << "Run external pass failed, place is BEGIN";
-    return nullptr;
+    return RET_ERROR;
   }
 
   status = RunConstFoldPass(old_graph, param);
   if (status != RET_OK) {
     MS_LOG(ERROR) << "Run const fold pass failed.";
-    return nullptr;
-  }
-
-  if (!RunOptimizerPass(old_graph, {"InferShapePass"})) {
-    MS_LOG(WARNING) << "Run infershape opt pass failed.";
-  } else {
-    if (!RunOptimizerPass(old_graph, {"DecreaseTransposeAlgo"})) {
-      MS_LOG(ERROR) << "Run transpose opt pass failed.";
-      return nullptr;
-    }
+    return RET_ERROR;
   }
 
   if (!RunEliminateRedundantPass(old_graph, param)) {
     MS_LOG(ERROR) << "Run elimination of redundant pass failed.";
-    return nullptr;
+    return RET_ERROR;
   }
 
   if (!param->no_fusion) {
     status = RunFusionPass(old_graph, param);
     if (status != RET_OK) {
       MS_LOG(ERROR) << "Run fusion pass failed.";
-      return nullptr;
+      return RET_ERROR;
     }
   }
 
   if (!RunExternalPass(old_graph, registry::POSITION_END)) {
     MS_LOG(ERROR) << "Run external pass failed, place is END";
-    return nullptr;
+    return RET_ERROR;
   }
 
   if (!RunOptimizerPass(old_graph, {"InferShapePass"})) {
     MS_LOG(WARNING) << "Run infershape opt pass failed.";
-    if (!RunOptimizerPass(old_graph, {"SpecifyGraphInputFormat", "SpecialNodePostProcess"})) {
-      MS_LOG(ERROR) << "specify the input format of exported model failed.";
-      return nullptr;
-    }
+    status = RunOptimizerPass(old_graph, {"SpecifyGraphInputFormat", "SpecialNodePostProcess"}) ? RET_OK : RET_ERROR;
   } else {
-    if (!RunOptimizerPass(old_graph, {"SpecifyGraphInputFormat", "SpecialNodePostProcess", "DecreaseTransposeAlgo"})) {
-      MS_LOG(ERROR) << "Run transpose opt pass failed.";
-      return nullptr;
-    }
+    status = RunOptimizerPass(old_graph, {"SpecifyGraphInputFormat", "SpecialNodePostProcess"})
+               ? RunDecreaseTransposePass(old_graph, param)
+               : RET_ERROR;
+  }
+  if (status != RET_OK) {
+    MS_LOG(ERROR) << "Run transpose opt pass failed.";
+    return RET_ERROR;
   }
 
   status = RunGraphPass(old_graph, param);
   if (status != RET_OK) {
     MS_LOG(ERROR) << "Run convert pass failed.";
-    return nullptr;
+    return RET_ERROR;
   }
 
   status = RunParallelPass(old_graph, param);
   if (status != RET_OK) {
     MS_LOG(ERROR) << "Run convert pass failed.";
+    return RET_ERROR;
+  }
+  return RET_OK;
+}
+
+FuncGraphPtr AnfTransform::TransformFuncGraph(const FuncGraphPtr &old_graph,
+                                              const std::shared_ptr<ConverterPara> &param) {
+  MS_ASSERT(old_graph != nullptr);
+  MS_ASSERT(param != nullptr);
+  if (param->no_fusion && param->export_mindir == kMindIR) {  // converter, online
+    if (ProcOnlineTransform(old_graph, param) != lite::RET_OK) {
+      MS_LOG(ERROR) << "Proc online transform failed.";
+      return nullptr;
+    }
+    return old_graph;
+  }
+  auto value = old_graph->get_attr(kIsOptimized);
+  auto is_ascend = (param->device.find("Ascend") != std::string::npos);
+  if (param->is_runtime_converter) {  // load online
+    if (value != nullptr) {           // other models converted to MindIR
+      if (RunFormatTrans(old_graph) != RET_OK) {
+        MS_LOG(ERROR) << "Run format trans failed";
+        return nullptr;
+      }
+    } else if (!is_ascend) {
+      auto redundant_op_remove_pass = std::make_shared<mindspore::opt::RemoveRedundantOpPass>(param->train_model, true);
+      MS_CHECK_TRUE_MSG(redundant_op_remove_pass != nullptr, nullptr, "redundant_op_remove_pass is nullptr.");
+      if (!redundant_op_remove_pass->Run(old_graph)) {
+        MS_LOG(ERROR) << "Run remove redundant op failed";
+        return nullptr;
+      }
+
+      auto unify_format =
+        std::make_shared<UnifyFormatToNHWC>(converter::kFmkTypeMs, param->train_model, param->export_mindir);
+      MS_CHECK_TRUE_MSG(unify_format != nullptr, nullptr, "unify_format is nullptr.");
+      if (!unify_format->Run(old_graph)) {
+        MS_LOG(ERROR) << "Run insert transpose failed.";
+        return nullptr;
+      }
+    }
+  }
+
+  if (RunPass(old_graph, param) != RET_OK) {
+    MS_LOG(ERROR) << "Proc online transform failed.";
     return nullptr;
   }
 
@@ -589,7 +828,7 @@ FuncGraphPtr AnfTransform::TransformFuncGraph(const FuncGraphPtr &old_graph,
     return nullptr;
   }
 
-  status = QATTransform(old_graph, param);
+  auto status = QATTransform(old_graph, param);
   if (status != RET_OK) {
     MS_LOG(ERROR) << "Do QATTransform failed.";
     return nullptr;
@@ -614,32 +853,21 @@ bool AnfTransform::StoreBuiltinPass(const std::shared_ptr<ConverterPara> &param)
   }
   auto fmk = param->fmk_type;
   auto is_train = param->train_model;
-  auto spec_input_format = param->spec_input_format;
-  if (spec_input_format == Format::DEFAULT_FORMAT) {
-    if (param->export_mindir == kMindIR) {
-      if (fmk == converter::FmkType::kFmkTypeTf || fmk == converter::FmkType::kFmkTypeTflite) {
-        spec_input_format = Format::NHWC;
-      } else {
-        spec_input_format = Format::NCHW;
-      }
-    } else {
-      spec_input_format = Format::NHWC;
-    }
-  }
+  auto export_mindir = param->export_mindir;
+
   // pass_name, pass and boolean value to indicate whether can be called by external extension,
   std::vector<std::tuple<std::string, opt::PassPtr, bool>> pass_infos = {
     {"DumpGraph", std::make_shared<opt::DumpGraph>(param), true},
     {"RemoveRedundantOpPass", std::make_shared<opt::RemoveRedundantOpPass>(param->train_model), false},
-    {"ToNCHWFormat", std::make_shared<opt::ToNCHWFormat>(fmk, is_train), true},
-    {"ToNHWCFormat", std::make_shared<opt::ToNHWCFormat>(fmk, is_train), true},
+    {"ToNCHWFormat", std::make_shared<opt::ToNCHWFormat>(fmk, is_train, export_mindir), true},
+    {"ToNHWCFormat", std::make_shared<opt::ToNHWCFormat>(fmk, is_train, export_mindir), true},
     {"ConstFoldPass", std::make_shared<opt::ConstFoldPass>(fmk, is_train), true},
     {"InferShapePass", std::make_shared<opt::InferShapePass>(fmk, is_train), false},
     {"DeleteRedundantTranspose", std::make_shared<opt::DeleteRedundantTranspose>(), false},
     {"SpecialNodePostProcess", std::make_shared<opt::SpecialNodePostProcess>(), false},
     {"DecreaseTransposeAlgo", std::make_shared<opt::DecreaseTransposeAlgo>(fmk, is_train), true},
-    {"SpecifyGraphInputFormat", std::make_shared<opt::SpecifyGraphInputFormat>(param->input_format), false},
-    {"SpecifyGraphInputFormatMindIR", std::make_shared<opt::SpecifyGraphInputFormat>(spec_input_format, Format::NCHW),
-     false}};
+    {"SpecifyGraphInputFormat",
+     std::make_shared<opt::SpecifyGraphInputFormat>(export_mindir != kMindIR, param->input_format), false}};
   for (const auto &pass_info : pass_infos) {
     MS_CHECK_TRUE_RET(std::get<1>(pass_info) != nullptr, false);
     PassStorage::StorePass(std::get<0>(pass_info), std::get<1>(pass_info), std::get<opt::kInputIndexTwo>(pass_info));
@@ -653,9 +881,35 @@ bool AnfTransform::StoreBuiltinPass(const std::shared_ptr<ConverterPara> &param)
 FuncGraphPtr AnfTransform::Transform(const FuncGraphPtr &main_graph, const std::shared_ptr<ConverterPara> &param) {
   MS_CHECK_TRUE_MSG(main_graph != nullptr, nullptr, "Input func_graph is nullptr");
   MS_CHECK_TRUE_MSG(param != nullptr, nullptr, "Input converter param is nullptr");
+  manager_ = Manage(main_graph, true);
+
+  if (main_graph->has_attr(kOriginalFmkType)) {
+    auto val_ptr = main_graph->get_attr(kOriginalFmkType);
+    MS_CHECK_TRUE_MSG(val_ptr != nullptr, nullptr, "Val ptr is nullptr.");
+    param->fmk_type = static_cast<converter::FmkType>(GetValue<int32_t>(val_ptr));
+  }
+  if (main_graph->has_attr(kConverterInputShape)) {
+    auto val_ptr = main_graph->get_attr(kConverterInputShape);
+    MS_CHECK_TRUE_MSG(val_ptr != nullptr, nullptr, "Val ptr is nullptr.");
+    param->input_shape = TransStringToInputShapes(GetValue<std::string>(val_ptr));
+    for (auto &kv : param->input_shape) {
+      lite::ConverterInnerContext::GetInstance()->UpdateGraphInputTensorShape(kv.first, kv.second);
+    }
+  }
   if (!StoreBuiltinPass(param)) {
     MS_LOG(ERROR) << "store pass failed.";
     return nullptr;
+  }
+  auto value = main_graph->get_attr(kIsOptimized);
+  if (value != nullptr) {
+    if (GetValue<bool>(value)) {  // offline optimized, only CPU backend during loading
+      auto ret = RunFormatTrans(main_graph);
+      if (ret != RET_OK) {
+        MS_LOG(ERROR) << "Run Format trans pass failed.";
+        return nullptr;
+      }
+      return main_graph;
+    }
   }
   auto new_graph = TransformFuncGraph(main_graph, param);
   if (new_graph == nullptr) {

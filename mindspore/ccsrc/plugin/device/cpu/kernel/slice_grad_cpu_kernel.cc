@@ -15,75 +15,121 @@
  */
 
 #include "plugin/device/cpu/kernel/slice_grad_cpu_kernel.h"
+
 #include <algorithm>
 #include <string>
 #include <map>
+#include <complex>
+#include <utility>
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
 #include "ir/primitive.h"
+#include "ir/dtype/type.h"
 
 namespace mindspore {
 namespace kernel {
 namespace {
-constexpr size_t kSliceGradDynamicInputsNum = 4;
-constexpr size_t kStridedSliceGradDynamicInputsNum = 5;
+constexpr size_t kSliceGradInputsNum = 4;
+constexpr size_t kStridedSliceGradInputsNum = 5;
 constexpr size_t kOutputsNum = 1;
 constexpr size_t kSliceGradMaxInputShapeSize = 8;
-}  // namespace
+constexpr auto kBegin = "begin";
+constexpr auto kEnd = "end";
+constexpr auto kStrides = "strides";
+constexpr auto kSize = "size";
 
-void SliceGradCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
-  MS_EXCEPTION_IF_NULL(kernel_node);
-  kernel_name_ = common::AnfAlgo::GetCNodeName(kernel_node);
-  cnode_ptr_ = kernel_node;
-  constexpr size_t kInputNum2 = 2;
+std::vector<int64_t> GetIntValueFormAddress(const TypeId &dtype, const kernel::AddressPtr &address,
+                                            const size_t elem_size) {
+  std::vector<int64_t> res;
+  if (dtype == kNumberTypeInt32) {
+    MS_EXCEPTION_IF_CHECK_FAIL(address->size == elem_size * sizeof(int32_t),
+                               "Address data size should be " + std::to_string(elem_size * sizeof(int32_t)) +
+                                 ", but got " + std::to_string(address->size));
+    auto data_ptr = reinterpret_cast<int32_t *>(address->addr);
+    res.assign(data_ptr, data_ptr + elem_size);
+  } else if (dtype == kNumberTypeInt64) {
+    MS_EXCEPTION_IF_CHECK_FAIL(address->size == elem_size * sizeof(int64_t),
+                               "Address data size should be " + std::to_string(elem_size * sizeof(int64_t)) +
+                                 ", but got " + std::to_string(address->size));
+    auto data_ptr = reinterpret_cast<int64_t *>(address->addr);
+    res.assign(data_ptr, data_ptr + elem_size);
+  } else {
+    MS_LOG(EXCEPTION) << "Only support int32 or int64, but got " << TypeIdLabel(dtype);
+  }
+
+  return res;
+}
+}  // namespace
+using complex64 = std::complex<float>;
+using complex128 = std::complex<double>;
+
+bool SliceGradCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+                                 const std::vector<KernelTensorPtr> &outputs) {
+  kernel_name_ = base_operator->name();
+  auto input_num = inputs.size();
+  MS_EXCEPTION_IF_CHECK_FAIL(input_num == kSliceGradInputsNum || input_num == kStridedSliceGradInputsNum,
+                             "Input number check failed!");
+  dtype_ = inputs.at(0)->GetDtype();
+  begin_dtype_ = inputs.at(kBeginIndex_)->GetDtype();
+  return true;
+}
+
+std::pair<bool, bool> GetSliceGradParamValue(const std::vector<KernelTensorPtr> &inputs, const size_t idx,
+                                             const std::string &kernel_name, std::vector<int64_t> *attr_value,
+                                             const std::string &param_name, size_t *len) {
+  auto res = TryGetIntValue(inputs, idx, kernel_name, attr_value, false);
+  if (!res) {
+    auto shape = inputs[idx]->GetShapeVector();
+    if (shape.size() != 1) {
+      MS_LOG(ERROR) << kernel_name << "'s `" << param_name << "` shape should be one dim, but got " << shape.size();
+      return {false, false};
+    }
+    MS_EXCEPTION_IF_NULL(len);
+    *len = shape[0];
+    return {false, true};
+  }
+  return {true, true};
+}
+
+int SliceGradCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+                                  const std::vector<KernelTensorPtr> &outputs,
+                                  const std::map<uint32_t, tensor::TensorPtr> &) {
+  auto ret = KernelMod::Resize(base_operator, inputs, outputs);
+  if (ret != KRET_OK) {
+    return ret;
+  }
+
   ClearVectors();
-  auto input_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
+  auto input_shape = inputs[0]->GetShapeVector();
   if (input_shape.size() > kSliceGradMaxInputShapeSize) {
     MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the dimension of input tensor must be 8D or lower, but got "
                       << input_shape.size() << "D.";
   }
-  output_shape_ = common::AnfAlgo::GetOutputInferShape(kernel_node, 0);
-  dtype_ = AnfAlgo::GetInputDeviceDataType(kernel_node, 0);
-  size_t input_num = common::AnfAlgo::GetInputTensorNum(kernel_node);
-  if (input_num == kSliceGradDynamicInputsNum || input_num == kStridedSliceGradDynamicInputsNum) {
-    strides_dtype_ = AnfAlgo::GetInputDeviceDataType(kernel_node, kInputNum2);
-    return;
-  }
-  // in the case that begin, end, size, stride are const value.
-  std::vector<int64_t> begin_me = common::AnfAlgo::GetNodeAttr<std::vector<int64_t>>(kernel_node, BEGIN);
-  (void)std::transform(begin_me.begin(), begin_me.end(), std::back_inserter(begin_),
-                       [](const int64_t &value) { return LongToInt(value); });
-  auto prim = common::AnfAlgo::GetCNodePrimitive(kernel_node);
-  MS_EXCEPTION_IF_NULL(prim);
-  auto strides = prim->GetAttr(STRIDES);
-  if (strides != nullptr) {  // StridedSliceGrad
-    std::vector<int64_t> strides_me = common::AnfAlgo::GetNodeAttr<std::vector<int64_t>>(kernel_node, STRIDES);
-    std::vector<int64_t> end_me = common::AnfAlgo::GetNodeAttr<std::vector<int64_t>>(kernel_node, END);
-    (void)std::transform(strides_me.begin(), strides_me.end(), std::back_inserter(strides_),
-                         [](const int64_t &value) { return LongToInt(value); });
-    (void)std::transform(end_me.begin(), end_me.end(), std::back_inserter(end_),
-                         [](const int64_t &value) { return LongToInt(value); });
-    if (strides_.size() != end_.size() || strides_.size() != output_shape_.size()) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name_
-                        << "', the dimension of 'strides|end|output' must be equal, but got the dimension of "
-                        << "'strides': " << strides_.size() << ", the dimension of 'end': " << end_.size()
-                        << ", and the dimension of output: " << output_shape_.size();
-    }
-    FormatArgs(true);
-  } else {  // SliceGrad
-    std::vector<int64_t> size_me = common::AnfAlgo::GetNodeAttr<std::vector<int64_t>>(kernel_node, SIZE);
-    (void)std::transform(size_me.begin(), size_me.end(), std::back_inserter(size_),
-                         [](const int64_t &value) { return LongToInt(value); });
-    if (size_.size() != output_shape_.size() || begin_.size() != output_shape_.size()) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name_
-                        << "', 'begin|size|input' size must be equal, but got 'begin' size: " << begin_.size()
-                        << ", 'size' size: " << size_.size() << " and 'input' size: " << output_shape_.size();
-    }
-    FormatArgs(false);
-  }
-  ExpandAllMemberDims(kSliceGradMaxInputShapeSize);
+  output_shape_ = outputs[0]->GetShapeVector();
 
-  CPUKernelUtils::GetElementNumEveryDim(input_shape_, &input_element_num_);
-  CPUKernelUtils::GetElementNumEveryDim(output_shape_, &output_element_num_);
+  auto got_begin = GetSliceGradParamValue(inputs, kBeginIndex_, kernel_name_, &begin_, kBegin, &begin_len_);
+  if (kernel_name_ == prim::kPrimStridedSliceGrad->name()) {
+    auto got_end = GetSliceGradParamValue(inputs, kEndIndex_, kernel_name_, &end_, kEnd, &end_len_);
+    auto got_strides = GetSliceGradParamValue(inputs, kStrideIndex_, kernel_name_, &strides_, kStrides, &strides_len_);
+    if (!got_end.second || !got_strides.second) {
+      return static_cast<int>(KRET_RESIZE_FAILED);
+    }
+    get_attr_value_ = got_begin.first && got_end.first && got_strides.first;
+  } else {
+    auto got_size = GetSliceGradParamValue(inputs, kSizeIndex_, kernel_name_, &size_, kSize, &size_len_);
+    if (!got_size.second) {
+      return static_cast<int>(KRET_RESIZE_FAILED);
+    }
+    get_attr_value_ = got_begin.first && got_size.first;
+  }
+
+  if (get_attr_value_) {
+    FormatArgs(kernel_name_ == prim::kPrimStridedSliceGrad->name());
+    ExpandAllMemberDims(kSliceGradMaxInputShapeSize);
+    CPUKernelUtils::GetElementNumEveryDim(input_shape_, &input_element_num_);
+    CPUKernelUtils::GetElementNumEveryDim(output_shape_, &output_element_num_);
+  }
+
+  return static_cast<int>(KRET_OK);
 }
 
 void SliceGradCpuKernelMod::ClearVectors() {
@@ -100,14 +146,18 @@ void SliceGradCpuKernelMod::ClearVectors() {
 void SliceGradCpuKernelMod::ExpandAllMemberDims(size_t expand_dims) {
   auto output_len = output_shape_.size();
   auto strides_len = strides_.size();
+  // expand begin, end, strides dims equal to output dims
+  if (strides_len < output_len) {
+    for (size_t i = strides_len; i < output_len; ++i) {
+      begin_.push_back(0);
+      end_.push_back(output_shape_[i]);
+      strides_.push_back(1);
+    }
+  }
+  // expand output, begin, end, strides dims equal to max dims 8
   if (output_len < expand_dims) {
     for (size_t i = 0; i < expand_dims - output_len; ++i) {
       (void)output_shape_.insert(output_shape_.begin(), 1);
-    }
-  }
-
-  if (strides_len < expand_dims) {
-    for (size_t i = 0; i < expand_dims - strides_len; ++i) {
       (void)begin_.insert(begin_.begin(), 0);
       (void)strides_.insert(strides_.begin(), 1);
       (void)end_.insert(end_.begin(), 1);
@@ -115,75 +165,12 @@ void SliceGradCpuKernelMod::ExpandAllMemberDims(size_t expand_dims) {
   }
 
   for (size_t i = 0; i < expand_dims; ++i) {
-    if (SignOfStride(i)) {
-      int ax = (end_[i] - begin_[i]) * SignOfStride(i);
-      if (ax < 0) {
-        ax = 0;
-      }
-      input_shape_.push_back(ax);
+    int ax = (end_[i] - begin_[i]) * SignOfStride(i);
+    if (ax < 0) {
+      ax = 0;
     }
+    input_shape_.push_back(ax);
   }
-}
-
-template <typename T>
-void SliceGradCpuKernelMod::InitParams(const std::vector<kernel::AddressPtr> &inputs) {
-  auto cnode = cnode_ptr_.lock();
-  ClearVectors();
-  output_shape_ = common::AnfAlgo::GetOutputInferShape(cnode, 0);
-  std::string kernel_name = common::AnfAlgo::GetCNodeName(cnode);
-  auto begin_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(cnode, 2);
-  auto begin_ptr = reinterpret_cast<T *>(inputs[2]->addr);
-  std::vector<T> begin{begin_ptr, begin_ptr + begin_shape[0]};
-  (void)std::transform(begin.begin(), begin.end(), std::back_inserter(begin_),
-                       [](const T &value) { return static_cast<int>(value); });
-  if (kernel_name == prim::kPrimStridedSliceGrad->name()) {  // StridedSliceGrad
-    auto end_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(cnode, 3);
-    auto stride_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(cnode, 4);
-    if (begin_shape.size() != 1 || end_shape.size() != 1 || stride_shape.size() != 1) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name_
-                        << "', the dimensions of 'begin', 'end', 'strides' must be 1, "
-                           "but got the dimension of 'begin': "
-                        << begin_shape.size() << ", the dimension of 'end': " << end_shape.size()
-                        << ", and the dimension of 'strides': " << stride_shape.size();
-    }
-
-    auto end_ptr = reinterpret_cast<T *>(inputs[3]->addr);
-    auto strides_ptr = reinterpret_cast<T *>(inputs[4]->addr);
-
-    std::vector<T> end{end_ptr, end_ptr + end_shape[0]};
-    std::vector<T> strides{strides_ptr, strides_ptr + stride_shape[0]};
-    (void)std::transform(strides.begin(), strides.end(), std::back_inserter(strides_),
-                         [](const T &value) { return static_cast<int>(value); });
-    (void)std::transform(end.begin(), end.end(), std::back_inserter(end_), [](const T &value) { return value; });
-    if (strides_.size() != end_.size()) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name_
-                        << "', the dimension of 'strides|end|output' must be equal, but got the dimension of "
-                        << "'strides': " << strides_.size() << ", the dimension of 'end': " << end_.size()
-                        << ", and the dimension of output: " << output_shape_.size();
-    }
-    FormatArgs(true);
-  } else {  // SliceGrad
-    auto size_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(cnode, 3);
-    if (begin_shape.size() != 1 || size_shape.size() != 1) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name_
-                        << "', the dimensions of 'begin', 'end' must be 1, but got the dimension of 'begin': "
-                        << begin_shape.size() << ", and the dimension of 'end': " << size_shape.size();
-    }
-    auto size_ptr = reinterpret_cast<T *>(inputs[3]->addr);
-    std::vector<T> size{size_ptr, size_ptr + size_shape[0]};
-    (void)std::transform(size.begin(), size.end(), std::back_inserter(size_),
-                         [](const T &value) { return static_cast<int>(value); });
-    if (size_.size() != output_shape_.size() || begin_.size() != output_shape_.size()) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name_
-                        << "', 'begin|size|input' size must be equal, but got 'begin' size: " << begin_.size()
-                        << ", 'size' size: " << size_.size() << " and 'input' size: " << output_shape_.size();
-    }
-    FormatArgs(false);
-  }
-  ExpandAllMemberDims(kSliceGradMaxInputShapeSize);
-
-  CPUKernelUtils::GetElementNumEveryDim(input_shape_, &input_element_num_);
-  CPUKernelUtils::GetElementNumEveryDim(output_shape_, &output_element_num_);
 }
 
 bool SliceGradCpuKernelMod::Launch(const std::vector<kernel::AddressPtr> &inputs,
@@ -203,6 +190,24 @@ bool SliceGradCpuKernelMod::Launch(const std::vector<kernel::AddressPtr> &inputs
     ret = LaunchKernel<bool>(inputs, outputs);
   } else if (dtype_ == kNumberTypeFloat64) {
     ret = LaunchKernel<double>(inputs, outputs);
+  } else if (dtype_ == kNumberTypeInt16) {
+    ret = LaunchKernel<int16_t>(inputs, outputs);
+  } else if (dtype_ == kNumberTypeInt64) {
+    ret = LaunchKernel<int64_t>(inputs, outputs);
+  } else if (dtype_ == kNumberTypeInt8) {
+    ret = LaunchKernel<int8_t>(inputs, outputs);
+  } else if (dtype_ == kNumberTypeUInt64) {
+    ret = LaunchKernel<uint64_t>(inputs, outputs);
+  } else if (dtype_ == kNumberTypeUInt32) {
+    ret = LaunchKernel<uint32_t>(inputs, outputs);
+  } else if (dtype_ == kNumberTypeUInt16) {
+    ret = LaunchKernel<uint16_t>(inputs, outputs);
+  } else if (dtype_ == kNumberTypeUInt8) {
+    ret = LaunchKernel<uint8_t>(inputs, outputs);
+  } else if (dtype_ == kNumberTypeComplex64) {
+    ret = LaunchKernel<complex64>(inputs, outputs);
+  } else if (dtype_ == kNumberTypeComplex128) {
+    ret = LaunchKernel<complex128>(inputs, outputs);
   } else {
     MS_LOG(EXCEPTION) << "For '" << kernel_name_
                       << "', the dtype of input must be bool, int32, float32 or float64, but got "
@@ -214,17 +219,23 @@ bool SliceGradCpuKernelMod::Launch(const std::vector<kernel::AddressPtr> &inputs
 template <typename T>
 bool SliceGradCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr> &inputs,
                                          const std::vector<kernel::AddressPtr> &outputs) {
+  if (!get_attr_value_) {
+    begin_ = GetIntValueFormAddress(begin_dtype_, inputs[kBeginIndex_], begin_len_);
+    if (kernel_name_ == prim::kPrimStridedSliceGrad->name()) {
+      end_ = GetIntValueFormAddress(begin_dtype_, inputs[kEndIndex_], end_len_);
+      strides_ = GetIntValueFormAddress(begin_dtype_, inputs[kStrideIndex_], strides_len_);
+    } else {
+      size_ = GetIntValueFormAddress(begin_dtype_, inputs[kSizeIndex_], size_len_);
+    }
+
+    FormatArgs(kernel_name_ == prim::kPrimStridedSliceGrad->name());
+    ExpandAllMemberDims(kSliceGradMaxInputShapeSize);
+    CPUKernelUtils::GetElementNumEveryDim(input_shape_, &input_element_num_);
+    CPUKernelUtils::GetElementNumEveryDim(output_shape_, &output_element_num_);
+  }
+
   auto *input_addr = reinterpret_cast<T *>(inputs[0]->addr);
   auto *output_addr = reinterpret_cast<T *>(outputs[0]->addr);
-
-  // init params for not const inputs
-  if (inputs.size() == kSliceGradDynamicInputsNum || inputs.size() == kStridedSliceGradDynamicInputsNum) {
-    if (strides_dtype_ == kNumberTypeInt32) {
-      InitParams<int32_t>(inputs);
-    } else {
-      InitParams<int64_t>(inputs);
-    }
-  }
   auto ret = memset_s(output_addr, outputs[0]->size, 0, outputs[0]->size);
   if (ret != EOK) {
     MS_LOG(ERROR) << "For '" << kernel_name_ << "', output buff memset failed. Error no: " << ret;
@@ -272,7 +283,7 @@ bool SliceGradCpuKernelMod::SliceGrad8D(const std::vector<kernel::AddressPtr> &i
       size_t out_h_offset = out_start_offset[2];
       for (int k = begin_[2]; stride_signs[2] * k < stride_signs[2] * end_[2];
            k += strides_[2], in_h_offset += input_element_num_[2], out_h_offset += out_step_size[2]) {
-        if (can_copy_memory[2]) {
+        if (can_copy_memory[kSecondIndex]) {
           CopyDataToOutput<T>(inputs, in_n_offset + in_c_offset + in_h_offset, outputs,
                               out_n_offset + out_c_offset + out_h_offset, input_element_num_[2], 2);
           continue;
@@ -288,7 +299,7 @@ bool SliceGradCpuKernelMod::SliceGrad8D(const std::vector<kernel::AddressPtr> &i
           }
           size_t in_4_offset = 0;
           size_t out_4_offset = out_start_offset[4];
-          for (int m = begin_[4]; stride_signs[4] * m < stride_signs[4] * end_[4];
+          for (int m = begin_[kIndex4]; stride_signs[kIndex4] * m < stride_signs[kIndex4] * end_[kIndex4];
                m += strides_[4], in_4_offset += input_element_num_[4], out_4_offset += out_step_size[4]) {
             if (can_copy_memory[4]) {
               CopyDataToOutput<T>(inputs, in_n_offset + in_c_offset + in_h_offset + in_w_offset + in_4_offset, outputs,
@@ -412,14 +423,19 @@ void SliceGradCpuKernelMod::FormatArgs(bool stride) {
   }
 }
 
+#define STRIDEDSLICE_GRAD_CPU_REG(TYPEID_1, TYPEID_2) \
+  KernelAttr()                                        \
+    .AddInputAttr(TYPEID_1)                           \
+    .AddInputAttr(TYPEID_2)                           \
+    .AddInputAttr(TYPEID_2)                           \
+    .AddInputAttr(TYPEID_2)                           \
+    .AddInputAttr(TYPEID_2)                           \
+    .AddOutputAttr(TYPEID_1)
+
 std::vector<KernelAttr> SliceGradCpuKernelMod::GetOpSupport() {
   static std::map<std::string, std::vector<KernelAttr>> support_list_map = {
     {kSliceGrad,
-     {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32),
-      KernelAttr().AddInputAttr(kNumberTypeFloat64).AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64),
-      KernelAttr().AddInputAttr(kNumberTypeInt32).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt32),
-      KernelAttr().AddInputAttr(kNumberTypeBool).AddInputAttr(kNumberTypeBool).AddOutputAttr(kNumberTypeBool),
-      KernelAttr()
+     {KernelAttr()
         .AddInputAttr(kNumberTypeFloat32)
         .AddInputAttr(kNumberTypeFloat32)
         .AddInputAttr(kNumberTypeInt32)
@@ -440,70 +456,60 @@ std::vector<KernelAttr> SliceGradCpuKernelMod::GetOpSupport() {
       KernelAttr()
         .AddInputAttr(kNumberTypeBool)
         .AddInputAttr(kNumberTypeBool)
-        .AddInputAttr(kNumberTypeInt32)
-        .AddInputAttr(kNumberTypeInt32)
-        .AddOutputAttr(kNumberTypeBool)}},
-    {kStridedSliceGrad,
-     {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32),
-      KernelAttr().AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt32),
-      KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64),
-      KernelAttr().AddInputAttr(kNumberTypeBool).AddOutputAttr(kNumberTypeBool),
-      KernelAttr()
-        .AddInputAttr(kNumberTypeFloat32)
-        .AddInputAttr(kNumberTypeInt32)
-        .AddInputAttr(kNumberTypeInt32)
-        .AddInputAttr(kNumberTypeInt32)
-        .AddInputAttr(kNumberTypeInt32)
-        .AddOutputAttr(kNumberTypeFloat32),
-      KernelAttr()
-        .AddInputAttr(kNumberTypeInt32)
-        .AddInputAttr(kNumberTypeInt32)
-        .AddInputAttr(kNumberTypeInt32)
-        .AddInputAttr(kNumberTypeInt32)
-        .AddInputAttr(kNumberTypeInt32)
-        .AddOutputAttr(kNumberTypeInt32),
-      KernelAttr()
-        .AddInputAttr(kNumberTypeFloat64)
-        .AddInputAttr(kNumberTypeInt32)
-        .AddInputAttr(kNumberTypeInt32)
-        .AddInputAttr(kNumberTypeInt32)
-        .AddInputAttr(kNumberTypeInt32)
-        .AddOutputAttr(kNumberTypeFloat64),
-      KernelAttr()
-        .AddInputAttr(kNumberTypeBool)
-        .AddInputAttr(kNumberTypeInt32)
-        .AddInputAttr(kNumberTypeInt32)
         .AddInputAttr(kNumberTypeInt32)
         .AddInputAttr(kNumberTypeInt32)
         .AddOutputAttr(kNumberTypeBool),
       KernelAttr()
         .AddInputAttr(kNumberTypeFloat32)
-        .AddInputAttr(kNumberTypeInt64)
-        .AddInputAttr(kNumberTypeInt64)
+        .AddInputAttr(kNumberTypeFloat32)
         .AddInputAttr(kNumberTypeInt64)
         .AddInputAttr(kNumberTypeInt64)
         .AddOutputAttr(kNumberTypeFloat32),
       KernelAttr()
-        .AddInputAttr(kNumberTypeInt32)
-        .AddInputAttr(kNumberTypeInt64)
-        .AddInputAttr(kNumberTypeInt64)
-        .AddInputAttr(kNumberTypeInt64)
-        .AddInputAttr(kNumberTypeInt64)
-        .AddOutputAttr(kNumberTypeInt32),
-      KernelAttr()
         .AddInputAttr(kNumberTypeFloat64)
-        .AddInputAttr(kNumberTypeInt64)
-        .AddInputAttr(kNumberTypeInt64)
+        .AddInputAttr(kNumberTypeFloat64)
         .AddInputAttr(kNumberTypeInt64)
         .AddInputAttr(kNumberTypeInt64)
         .AddOutputAttr(kNumberTypeFloat64),
       KernelAttr()
+        .AddInputAttr(kNumberTypeInt32)
+        .AddInputAttr(kNumberTypeInt32)
+        .AddInputAttr(kNumberTypeInt64)
+        .AddInputAttr(kNumberTypeInt64)
+        .AddOutputAttr(kNumberTypeInt32),
+      KernelAttr()
+        .AddInputAttr(kNumberTypeBool)
         .AddInputAttr(kNumberTypeBool)
         .AddInputAttr(kNumberTypeInt64)
         .AddInputAttr(kNumberTypeInt64)
-        .AddInputAttr(kNumberTypeInt64)
-        .AddInputAttr(kNumberTypeInt64)
-        .AddOutputAttr(kNumberTypeBool)}}};
+        .AddOutputAttr(kNumberTypeBool)}},
+    {kStridedSliceGrad,
+     {STRIDEDSLICE_GRAD_CPU_REG(kNumberTypeFloat64, kNumberTypeInt32),
+      STRIDEDSLICE_GRAD_CPU_REG(kNumberTypeFloat32, kNumberTypeInt32),
+      STRIDEDSLICE_GRAD_CPU_REG(kNumberTypeInt64, kNumberTypeInt32),
+      STRIDEDSLICE_GRAD_CPU_REG(kNumberTypeInt32, kNumberTypeInt32),
+      STRIDEDSLICE_GRAD_CPU_REG(kNumberTypeInt16, kNumberTypeInt32),
+      STRIDEDSLICE_GRAD_CPU_REG(kNumberTypeInt8, kNumberTypeInt32),
+      STRIDEDSLICE_GRAD_CPU_REG(kNumberTypeUInt64, kNumberTypeInt32),
+      STRIDEDSLICE_GRAD_CPU_REG(kNumberTypeUInt32, kNumberTypeInt32),
+      STRIDEDSLICE_GRAD_CPU_REG(kNumberTypeUInt16, kNumberTypeInt32),
+      STRIDEDSLICE_GRAD_CPU_REG(kNumberTypeUInt8, kNumberTypeInt32),
+      STRIDEDSLICE_GRAD_CPU_REG(kNumberTypeBool, kNumberTypeInt32),
+      STRIDEDSLICE_GRAD_CPU_REG(kNumberTypeComplex64, kNumberTypeInt32),
+      STRIDEDSLICE_GRAD_CPU_REG(kNumberTypeComplex128, kNumberTypeInt32),
+      STRIDEDSLICE_GRAD_CPU_REG(kNumberTypeFloat64, kNumberTypeInt64),
+      STRIDEDSLICE_GRAD_CPU_REG(kNumberTypeFloat32, kNumberTypeInt64),
+      STRIDEDSLICE_GRAD_CPU_REG(kNumberTypeInt64, kNumberTypeInt64),
+      STRIDEDSLICE_GRAD_CPU_REG(kNumberTypeInt32, kNumberTypeInt64),
+      STRIDEDSLICE_GRAD_CPU_REG(kNumberTypeInt16, kNumberTypeInt64),
+      STRIDEDSLICE_GRAD_CPU_REG(kNumberTypeInt8, kNumberTypeInt64),
+      STRIDEDSLICE_GRAD_CPU_REG(kNumberTypeUInt64, kNumberTypeInt64),
+      STRIDEDSLICE_GRAD_CPU_REG(kNumberTypeUInt32, kNumberTypeInt64),
+      STRIDEDSLICE_GRAD_CPU_REG(kNumberTypeUInt16, kNumberTypeInt64),
+      STRIDEDSLICE_GRAD_CPU_REG(kNumberTypeUInt8, kNumberTypeInt64),
+      STRIDEDSLICE_GRAD_CPU_REG(kNumberTypeBool, kNumberTypeInt64),
+      STRIDEDSLICE_GRAD_CPU_REG(kNumberTypeComplex64, kNumberTypeInt64),
+      STRIDEDSLICE_GRAD_CPU_REG(kNumberTypeComplex128, kNumberTypeInt64)}}};
 
   auto iter = support_list_map.find(kernel_type_);
   if (iter == support_list_map.end()) {

@@ -26,7 +26,7 @@ mindspore.ops.KLDivLoss
 
     .. note::
         - 目前Ascend平台不支持数据类型float64。
-        - 仅当 `reduction` 设置为"batchmean"时输出才与KL散度的数学定义一致。
+        - 仅当 `reduction` 设置为"batchmean"时输出才与Kullback-Leibler散度的数学定义一致。
 
     参数：
         - **reduction** (str) - 指定输出结果的计算方式。默认值: "mean"。
@@ -46,4 +46,5 @@ mindspore.ops.KLDivLoss
         - **TypeError** - `reduction` 不是str。
         - **TypeError** - `logits` 或 `labels` 不是Tensor。
         - **TypeError** - `logits` 或 `labels` 的数据类型不是支持的类型。
+        - **ValueError** - `logits` 和 `labels` 的shape不一致。
         - **RuntimeError** - `logits` 或 `labels` 是标量并且 `reduction` 是"batchmean"。

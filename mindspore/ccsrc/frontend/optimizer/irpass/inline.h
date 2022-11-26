@@ -103,11 +103,14 @@ class InlinerBase : public AnfVisitor {
   explicit InlinerBase(const std::vector<std::vector<CriterionFuncType>> &criterions, bool use_move = true)
       : use_move_(use_move), criterions_(criterions) {}
   ~InlinerBase() override = default;
-  AnfNodePtr operator()(const OptimizerPtr &, const AnfNodePtr &node) override {
+  AnfNodePtr operator()(const OptimizerPtr &optimizer, const AnfNodePtr &node) override {
     auto cnode = dyn_cast<CNode>(node);
     if (cnode == nullptr || cnode->size() < 1) {
       return nullptr;
     }
+
+    // Check if no recursive flag was set in top graph.
+    CheckNoRecursive(optimizer);
 
     auto &inputs = cnode->inputs();
     // G
@@ -176,6 +179,22 @@ class InlinerBase : public AnfVisitor {
     return InlineClone(fg, node->func_graph(), args, inputs[0]->scope());
   }
 
+  bool IsRecursive(const FuncGraphPtr &fg) {
+    // The user guarantees that fg has no recursive.
+    if (no_recursive_) {
+      return false;
+    }
+
+    if (!is_checked_) {
+      is_checked_ = true;
+      is_recursive_ = fg->recursive();
+    }
+    return is_recursive_;
+  }
+
+  bool no_recursive() { return no_recursive_; }
+
+ private:
   AnfNodePtr InlineMove(const AnfNodePtr &node, const FuncGraphPtr &fg, const std::vector<AnfNodePtr> &args,
                         const std::vector<AnfNodePtr> &inputs) const {
     auto mng = fg->manager();
@@ -187,7 +206,7 @@ class InlinerBase : public AnfVisitor {
   }
 
   AnfNodePtr InlineForUniqueUse(const AnfNodePtr &node, const FuncGraphPtr &fg, const std::vector<AnfNodePtr> &args,
-                                const std::vector<AnfNodePtr> &inputs) {
+                                const std::vector<AnfNodePtr> &inputs) const {
     if (use_move_) {
       return InlineMove(node, fg, args, inputs);
     }
@@ -233,12 +252,19 @@ class InlinerBase : public AnfVisitor {
     }
   }
 
-  bool IsRecursive(const FuncGraphPtr &fg) {
-    if (!is_checked_) {
-      is_checked_ = true;
-      is_recursive_ = fg->recursive();
+  void CheckNoRecursive(const OptimizerPtr &optimizer) {
+    // Check if no recursive flag was set in top graph.
+    const auto &resource = std::dynamic_pointer_cast<pipeline::Resource>(optimizer->resource());
+    if (resource == nullptr) {
+      return;
     }
-    return is_recursive_;
+    const auto &top_graph = resource->func_graph();
+    if (top_graph == nullptr) {
+      return;
+    }
+    if (top_graph->has_flag(FUNC_GRAPH_FLAG_NO_RECURSIVE)) {
+      no_recursive_ = true;
+    }
   }
 
   void Reset() {
@@ -257,7 +283,7 @@ class InlinerBase : public AnfVisitor {
     bool should_simplify = false;
     for (size_t i = 0; i < fg_params.size(); i++) {
       if (mng->node_users()[fg_params[i]].size() != 0) {
-        used_param_index.emplace_back(i);
+        (void)used_param_index.emplace_back(i);
       } else {
         MS_LOG(DEBUG) << "Not used parameter " << fg_params[i]->DebugString() << " for calling " << fg->ToString();
         should_simplify = true;
@@ -282,25 +308,10 @@ class InlinerBase : public AnfVisitor {
     return node->func_graph()->NewCNode(node_inputs);
   }
 
-  bool CheckSwitchBranchAbstract(const AbstractBasePtr &branch_abstract) {
-    if (branch_abstract != nullptr && branch_abstract->isa<abstract::AbstractError>()) {
-      auto branch_abstract_value = branch_abstract->GetValueTrack();
-      MS_EXCEPTION_IF_NULL(branch_abstract_value);
-      auto branch_abstract_value_string_imm = branch_abstract_value->cast<StringImmPtr>();
-      if (branch_abstract_value_string_imm != nullptr) {
-        auto branch_abstract_value_string_imm_value = branch_abstract_value_string_imm->value();
-        return branch_abstract_value_string_imm_value == kDeadNodeName ||
-               branch_abstract_value_string_imm_value == kPolyNodeName;
-      }
-    }
-    return false;
-  }
-
   bool CheckSwitchInputs(const std::vector<AnfNodePtr> &sw_inputs) {
-    auto true_branch_abstract = sw_inputs[kSwitchTrueBranchIndex]->abstract();
-    auto false_branch_abstract = sw_inputs[kSwitchFalseBranchIndex]->abstract();
     // When branch has dead node or poly node, do not perform inline.
-    if (CheckSwitchBranchAbstract(true_branch_abstract) || CheckSwitchBranchAbstract(false_branch_abstract)) {
+    if (IsDeadNode(sw_inputs[kSwitchTrueBranchIndex]) || IsPolyNode(sw_inputs[kSwitchTrueBranchIndex]) ||
+        IsDeadNode(sw_inputs[kSwitchFalseBranchIndex]) || IsPolyNode(sw_inputs[kSwitchFalseBranchIndex])) {
       return true;
     }
     return !sw_inputs[1]->isa<ValueNode>() || IsValueNode<tensor::Tensor>(sw_inputs[1]);
@@ -356,7 +367,10 @@ class InlinerBase : public AnfVisitor {
   }
 
  private:
-  bool is_checked_{false}, is_recursive_{false};
+  bool is_checked_{false};
+  bool is_recursive_{false};
+  // If the user guarantee that fg has no recursive.
+  bool no_recursive_{false};
   bool use_move_;
   std::vector<std::vector<CriterionFuncType>> criterions_;
   mindspore::HashMap<FuncGraphPtr, bool> graph_branch_cache_;
@@ -383,9 +397,9 @@ bool IsInside(InlinerBase *, const FuncGraphPtr &, const AnfNodePtr &node) {
 
 bool IsCore(InlinerBase *, const FuncGraphPtr &fg, const AnfNodePtr &) { return fg->has_flag("core"); }
 
-bool IsDirectParentCall(InlinerBase *, const FuncGraphPtr &fg, const AnfNodePtr &node) {
+bool IsDirectParentCall(InlinerBase *inliner, const FuncGraphPtr &fg, const AnfNodePtr &node) {
   bool unique_use = IsUniqueUse(nullptr, fg, nullptr);
-  bool is_recursive = fg->recursive();
+  bool is_recursive = (inliner->no_recursive() ? false : fg->recursive());
   if (fg->parent() != nullptr && is_recursive) {
     if (fg->parent() == node->func_graph() && unique_use) {
       return true;

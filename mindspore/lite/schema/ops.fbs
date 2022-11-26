@@ -229,6 +229,8 @@ union PrimitiveType {
     FormatTranspose,
     GatherD,
     GroupNormFusion,
+    Log1p,
+    TensorScatterAdd
 }
 
 table Abs {
@@ -389,6 +391,9 @@ table Concat {
 }
 
 table Attention {
+    head_num: long;
+    head_size: long;
+    cross: bool;
 }
 
 table Conv2DBackpropFilterFusion {
@@ -493,6 +498,7 @@ table Depend {
 table DepthToSpace {
     block_size: long;
     format: Format = 0;
+    mode: string;
 }
 
 table DetectionPostProcess {
@@ -880,6 +886,7 @@ table Rsqrt {
 table QuantDTypeCast {
     src_t: long;
     dst_t: long;
+    axis: long = 0;
 }
 
 table ScaleFusion {
@@ -1283,4 +1290,10 @@ table GroupNormFusion {
     num_groups: long;
     epsilon: float = 1e-5;
     affine: bool = true;
+}
+
+table Log1p {
+}
+
+table TensorScatterAdd {
 }

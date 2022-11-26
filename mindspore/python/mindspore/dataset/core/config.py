@@ -45,7 +45,9 @@ __all__ = ['set_sending_batches', 'load', '_init_device_info',
            'set_autotune_interval', 'get_autotune_interval',
            'set_auto_offload', 'get_auto_offload',
            'set_enable_watchdog', 'get_enable_watchdog',
-           'set_multiprocessing_timeout_interval', 'get_multiprocessing_timeout_interval']
+           'set_fast_recovery', 'get_fast_recovery',
+           'set_multiprocessing_timeout_interval', 'get_multiprocessing_timeout_interval',
+           'set_debug_mode', 'get_debug_mode']
 
 INT32_MAX = 2147483647
 UINT32_MAX = 4294967295
@@ -204,7 +206,7 @@ def set_num_parallel_workers(num):
 
     Examples:
         >>> # Set a new global configuration value for the number of parallel workers.
-        >>> # Now parallel dataset operators will run with 8 workers.
+        >>> # Now parallel dataset operations will run with 8 workers.
         >>> ds.config.set_num_parallel_workers(8)
     """
     if not isinstance(num, int) or isinstance(num, bool):
@@ -243,7 +245,7 @@ def set_numa_enable(numa_enable):
 
     Examples:
         >>> # Set a new global configuration value for the state of numa enabled.
-        >>> # Now parallel dataset operators will run with numa bind function
+        >>> # Now parallel dataset operations will run with numa bind function
         >>> ds.config.set_numa_enable(True)
     """
     if not isinstance(numa_enable, bool):
@@ -612,13 +614,13 @@ def get_enable_shared_mem():
 def set_enable_shared_mem(enable):
     """
     Set the default state of shared memory flag. If shared_mem_enable is True, will use shared memory queues
-    to pass data to processes that are created for operators that set python_multiprocessing=True.
+    to pass data to processes that are created for operations that set python_multiprocessing=True.
 
     Note:
         `set_enable_shared_mem` is not supported on Windows and MacOS platforms yet.
 
     Args:
-        enable (bool): Whether to use shared memory in operators when python_multiprocessing=True.
+        enable (bool): Whether to use shared memory in operations when python_multiprocessing=True.
 
     Raises:
         TypeError: If `enable` is not a boolean data type.
@@ -760,7 +762,7 @@ def get_multiprocessing_timeout_interval():
 
     Returns:
         int, interval (in seconds) for multiprocessing/multithreading timeout when main process/thread gets data from
-        subprocesses/child threads (default is 300s).
+        subprocesses/child threads. Default: 300s.
 
     Examples:
         >>> # Get the global configuration of multiprocessing/multithreading timeout when main process/thread gets data
@@ -799,3 +801,75 @@ def get_dynamic_shape():
         >>> is_dynamic_shape = ds.config.get_dynamic_shape()
     """
     return _config.get_dynamic_shape()
+
+
+def set_fast_recovery(fast_recovery):
+    """
+    Set whether dataset pipeline should recover in fast mode during failover
+    (yet with slightly different random augmentations).
+
+    Args:
+        fast_recovery (bool): Whether the dataset pipeline recovers in fast mode.
+
+    Raises:
+        TypeError: If `fast_recovery` is not a boolean data type.
+
+    Examples:
+        >>> ds.config.set_fast_recovery(False)
+    """
+    if not isinstance(fast_recovery, bool):
+        raise TypeError("fast_recovery must be a boolean dtype.")
+    _config.set_fast_recovery(fast_recovery)
+
+
+def get_fast_recovery():
+    """
+    Get whether the fast recovery mode is enabled for the current dataset pipeline.
+
+    Returns:
+        bool, whether the dataset recovers fast in failover reset.
+
+    Examples:
+        >>> is_fast_recovery = ds.config.get_fast_recovery()
+    """
+    return _config.get_fast_recovery()
+
+
+def set_debug_mode(debug_mode_flag):
+    """
+    Set the debug_mode flag of the dataset pipeline
+    Notes:
+        1. If both debug_mode and auto_offload are enabled, then during runtime, auto_offload is forcibly disabled.
+        2. If both debug_mode is enabled and a dataset pipeline has Map operation with offload set, then offload is
+           ignored.
+        3. If both debug_mode is enabled and a dataset operation has cache set, then the cache is dropped.
+
+    Args:
+        debug_mode_flag (bool): Whether dataset pipeline debugger is enabled, which forces the pipeline
+            to run synchronously and sequentially.
+
+    Raises:
+        TypeError: If `debug_mode_flag` is not a boolean data type.
+
+    Examples:
+        >>> ds.config.set_debug_mode(True)
+    """
+    if not isinstance(debug_mode_flag, bool):
+        raise TypeError("debug_mode_flag isn't of type boolean.")
+    if debug_mode_flag:
+        logger.warning("MindData Debug mode is enabled. Performance will be impacted because the pipeline will be"
+                       " running in a single thread.")
+    _config.set_debug_mode(debug_mode_flag)
+
+
+def get_debug_mode():
+    """
+    Get the debug_mode flag of the dataset pipeline
+
+    Returns:
+        bool, whether enables dataset pipeline debugger
+
+    Examples:
+        >>> debug_mode = ds.config.get_debug_mode()
+    """
+    return _config.get_debug_mode()

@@ -13,9 +13,14 @@
 # limitations under the License.
 # ============================================================================
 """CusCholeskyTrsm"""
-from mindspore.ops.op_info_register import op_info_register, TBERegOp, DataType
+from __future__ import absolute_import
+import logging
+
 from te import tik
 from topi.cce import util
+from mindspore.ops.op_info_register import op_info_register, TBERegOp, DataType
+
+logging.basicConfig(level=logging.DEBUG, format="%(asctime)s %(levelname)s %(message)s")
 
 cus_cholesky_trsm_op_info = TBERegOp("CusCholeskyTrsm") \
     .fusion_type("OPAQUE") \

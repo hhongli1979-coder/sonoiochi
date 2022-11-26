@@ -102,11 +102,34 @@ std::list<CNodePtr> GetOrderedCNodes(const FuncGraphPtr fg) {
   }
   return cnodes;
 }
+
+std::unique_ptr<schema::TensorT> CreateTensorFromDataInfo(const lite::DataInfo &data_info, const std::string &name,
+                                                          const bool has_default) {
+  auto schema_tensor = std::make_unique<schema::TensorT>();
+  MS_CHECK_TRUE_MSG(schema_tensor != nullptr, nullptr, "schema_tensor is nullptr");
+  schema_tensor->format = static_cast<schema::Format>(data_info.format_);
+  schema_tensor->name = name;
+  schema_tensor->dims = data_info.shape_;
+  schema_tensor->dataType = data_info.data_type_;
+  schema_tensor->data = data_info.data_;
+  if (has_default) {
+    schema_tensor->nodeType = NodeType_ValueNode;
+  } else {
+    schema_tensor->nodeType = NodeType_CNode;
+  }
+  schema_tensor->enableHuffmanCode = data_info.enable_huffman_code_;
+  schema_tensor->weightQuantCompressType =
+    static_cast<mindspore::schema::WeightQuantCompressType>(data_info.compress_type_);
+  return schema_tensor;
+}
 }  // namespace
 
 int AnfExporter::SetPostTrainOutputTensorType(const std::unique_ptr<schema::MetaGraphT> &meta_graph,
                                               const std::shared_ptr<mindspore::Primitive> &primitive,
                                               const std::unique_ptr<schema::CNodeT> &dst_node) {
+  MS_CHECK_TRUE_MSG(meta_graph != nullptr, RET_NULL_PTR, "meta_graph is nullptr");
+  MS_CHECK_TRUE_MSG(primitive != nullptr, RET_NULL_PTR, "primitive is nullptr");
+  MS_CHECK_TRUE_MSG(dst_node != nullptr, RET_NULL_PTR, "dst_node is nullptr");
   MS_CHECK_TRUE_MSG(dst_node->outputIndex.size() > 0, RET_ERROR, "dst_node->outputIndex is empty.");
   auto first_output_index = dst_node->outputIndex[0];
   MS_CHECK_TRUE_MSG(meta_graph->allTensors.size() > first_output_index, RET_ERROR, "allTensors size is wrong.");
@@ -138,12 +161,10 @@ int AnfExporter::ConvertQuantParam(const std::unique_ptr<schema::MetaGraphT> &me
   QuantParamsVector output_quant_params;
   dst_node->quantType = schema::QuantType_QUANT_NONE;
   auto quant_tensor_info_ptr = primitive->GetAttr("quant_params");
-  QuantParamHolderPtr quant_param_holder = nullptr;
-  if (quant_tensor_info_ptr == nullptr ||
-      (quant_param_holder = quant_tensor_info_ptr->cast<QuantParamHolderPtr>()) == nullptr) {
-    quant_param_holder = std::make_shared<QuantParamHolder>(dst_node->inputIndex.size(), dst_node->outputIndex.size());
+  if (quant_tensor_info_ptr == nullptr) {
+    return RET_OK;
   }
-
+  auto quant_param_holder = quant_tensor_info_ptr->cast<QuantParamHolderPtr>();
   CHECK_NULL_RETURN(quant_param_holder);
   input_quant_params = quant_param_holder->get_input_quant_params();
   output_quant_params = quant_param_holder->get_output_quant_params();
@@ -201,6 +222,8 @@ int AnfExporter::ConvertQuantParam(const std::unique_ptr<schema::MetaGraphT> &me
 
 int AnfExporter::CreateNewTensorForParameter(const std::unique_ptr<schema::MetaGraphT> &meta_graphT,
                                              const AnfNodePtr &input) {
+  MS_CHECK_TRUE_MSG(meta_graphT != nullptr, RET_NULL_PTR, "meta_graphT is nullptr");
+  MS_CHECK_TRUE_MSG(input != nullptr, RET_NULL_PTR, "input is nullptr");
   lite::DataInfo data_info;
   auto param_node = input->cast<ParameterPtr>();
   MS_CHECK_TRUE_MSG(param_node != nullptr, RET_NULL_PTR, "cast ptr failed");
@@ -208,16 +231,7 @@ int AnfExporter::CreateNewTensorForParameter(const std::unique_ptr<schema::MetaG
     MS_LOG(ERROR) << "FetchFromDefaultParam failed.";
     return RET_ERROR;
   }
-  auto schema_tensor = std::make_unique<schema::TensorT>();
-  MS_CHECK_TRUE_MSG(schema_tensor != nullptr, RET_ERROR, "schema_tensor is nullptr");
-  schema_tensor->format = static_cast<schema::Format>(data_info.format_);
-  schema_tensor->name = param_node->name();
-  schema_tensor->dims = data_info.shape_;
-  schema_tensor->dataType = data_info.data_type_;
-  schema_tensor->data = data_info.data_;
-  schema_tensor->enableHuffmanCode = data_info.enable_huffman_code_;
-  schema_tensor->weightQuantCompressType = static_cast<schema::WeightQuantCompressType>(data_info.compress_type_);
-  schema_tensor->nodeType = NodeType_CNode;
+  auto schema_tensor = CreateTensorFromDataInfo(data_info, param_node->name(), param_node->has_default());
   auto key = std::make_pair(input, 0);
   node_id_map_[key] = static_cast<int>(meta_graphT->allTensors.size());
   meta_graphT->allTensors.emplace_back(std::move(schema_tensor));
@@ -226,6 +240,7 @@ int AnfExporter::CreateNewTensorForParameter(const std::unique_ptr<schema::MetaG
 
 int AnfExporter::SetSubGraphInputIndex(const std::unique_ptr<schema::MetaGraphT> &meta_graphT,
                                        const size_t &subgraph_index) {
+  MS_CHECK_TRUE_MSG(meta_graphT != nullptr, RET_NULL_PTR, "meta_graphT is nullptr");
   auto &subgraph = meta_graphT->subGraph.at(subgraph_index);
   FuncGraphPtr fg = nullptr;
   std::for_each(fg_subgraph_map_.begin(), fg_subgraph_map_.end(),
@@ -280,6 +295,11 @@ int AnfExporter::SetSubGraphOutputIndex(const CNodePtr &cnode, const size_t subg
         }
         return_node->inputIndex.emplace_back(meta_graphT->allTensors.size() - 1);
       }
+      if (IsContain(graph_inputs_, input_node->cast<AnfNodePtr>()) &&
+          graph_inputs_has_exported_.find(input_node) == graph_inputs_has_exported_.end()) {
+        graph_inputs_has_exported_.insert(input_node);
+        graph_inputs_map_[input_node] = meta_graphT->allTensors.size() - 1;
+      }
     } else {
       MS_LOG(ERROR) << "the node " << input_node->fullname_with_scope().c_str() << "is not output node";
       return RET_ERROR;
@@ -301,6 +321,9 @@ bool AnfExporter::HasExported(const FuncGraphPtr &func_graph) {
 int AnfExporter::ExportPartialNode(const std::unique_ptr<schema::MetaGraphT> &meta_graphT, const bool &keep_graph,
                                    const bool &copy_primitive, const CNodePtr &partial_cnode,
                                    const std::unique_ptr<schema::CNodeT> &schema_cnode) {
+  MS_CHECK_TRUE_MSG(meta_graphT != nullptr, RET_NULL_PTR, "meta_graphT is nullptr");
+  MS_CHECK_TRUE_MSG(partial_cnode != nullptr, RET_NULL_PTR, "partial_cnode is nullptr");
+  MS_CHECK_TRUE_MSG(schema_cnode != nullptr, RET_NULL_PTR, "schema_cnode is nullptr");
   auto prim = GetValueNode<std::shared_ptr<mindspore::Primitive>>(partial_cnode->input(0));
   MS_CHECK_TRUE_MSG(prim != nullptr, RET_NULL_PTR, "GetValueNode failed");
   if (prim->name() != mindspore::ops::kNamePartialFusion) {
@@ -329,6 +352,7 @@ int AnfExporter::ExportPartialNode(const std::unique_ptr<schema::MetaGraphT> &me
 }
 
 std::list<CNodePtr> AnfExporter::InsertCallNode(const FuncGraphPtr &func_graph) {
+  MS_CHECK_TRUE_MSG(func_graph != nullptr, {}, "func_graph is nullptr");
   auto cnodes = GetOrderedCNodes(func_graph);
   for (auto it = cnodes.begin(); it != cnodes.end();) {
     auto prim = GetValueNode<std::shared_ptr<mindspore::Primitive>>((*it)->input(kPrimIndex));
@@ -353,6 +377,10 @@ std::list<CNodePtr> AnfExporter::InsertCallNode(const FuncGraphPtr &func_graph) 
 }
 
 void AnfExporter::SetNonTailCall(const CNodePtr &cnode, schema::CNodeT *node) {
+  if (cnode == nullptr || node == nullptr) {
+    MS_LOG(ERROR) << "conde or node is nullptr";
+    return;
+  }
   if (!opt::CheckPrimitiveType(cnode, prim::kPrimCall)) {
     return;
   }
@@ -362,6 +390,7 @@ void AnfExporter::SetNonTailCall(const CNodePtr &cnode, schema::CNodeT *node) {
 }
 
 int AnfExporter::SetTailCallForReturn(const CNodePtr &return_cnode) {
+  MS_CHECK_TRUE_MSG(return_cnode != nullptr, RET_NULL_PTR, "return_cnode is nullptr");
   auto return_cnode_input_size = return_cnode->inputs().size();
   for (size_t i = 1; i < return_cnode_input_size; ++i) {
     if (!utils::isa<CNodePtr>(return_cnode->input(i))) {
@@ -403,6 +432,8 @@ bool AnfExporter::CaseToContinue(const string &prim_name) {
 
 int AnfExporter::Anf2Fb(const FuncGraphPtr &func_graph, const std::unique_ptr<schema::MetaGraphT> &meta_graphT,
                         const size_t &subgraph_index, const bool &keep_graph, const bool &copy_primitive) {
+  MS_CHECK_TRUE_MSG(func_graph != nullptr, RET_NULL_PTR, "func_graph is nullptr");
+  MS_CHECK_TRUE_MSG(meta_graphT != nullptr, RET_NULL_PTR, "meta_graphT is nullptr");
   int ret = RET_OK;
   auto cnodes = InsertCallNode(func_graph);
   for (const auto &cnode : cnodes) {
@@ -491,6 +522,8 @@ int AnfExporter::Anf2Fb(const FuncGraphPtr &func_graph, const std::unique_ptr<sc
 
 int AnfExporter::ExportSubgraph(const FuncGraphPtr &func_graph, const std::unique_ptr<schema::MetaGraphT> &meta_graphT,
                                 bool keep_graph, bool copy_primitive, const std::shared_ptr<AnfNode> &partial_anode) {
+  MS_CHECK_TRUE_MSG(func_graph != nullptr, RET_NULL_PTR, "func_graph is nullptr");
+  MS_CHECK_TRUE_MSG(meta_graphT != nullptr, RET_NULL_PTR, "meta_graphT is nullptr");
   if (HasExported(func_graph)) {
     MS_LOG(INFO) << "Has been exported.";
     return RET_OK;
@@ -526,6 +559,7 @@ int AnfExporter::ExportSubgraph(const FuncGraphPtr &func_graph, const std::uniqu
 }
 
 FuncGraphPtr GetFinalGraph(const FuncGraphPtr &func_graph, int i) {
+  MS_CHECK_TRUE_MSG(func_graph != nullptr, nullptr, "func_graph is nullptr");
   if (i > kMaxDepth) {
     MS_LOG(ERROR) << "exceed max depth 2048, i " << i;
     return nullptr;
@@ -563,11 +597,14 @@ FuncGraphPtr GetFinalGraph(const FuncGraphPtr &func_graph, int i) {
 
 int AnfExporter::SetMetaGraphInput(const FuncGraphPtr &func_graph,
                                    const std::unique_ptr<schema::MetaGraphT> &meta_graphT) {
+  MS_CHECK_TRUE_MSG(func_graph != nullptr, RET_NULL_PTR, "func_graph is nullptr");
+  MS_CHECK_TRUE_MSG(meta_graphT != nullptr, RET_NULL_PTR, "meta_graphT is nullptr");
   MS_ASSERT(func_graph != nullptr);
   meta_graphT->inputIndex.clear();
   for (const auto &input : func_graph->get_inputs()) {
     auto iter = graph_inputs_map_.find(input);
     if (iter == graph_inputs_map_.end()) {
+      MS_LOG(ERROR) << "input " << input->ToString() << " not found in graph" << std::endl;
       return RET_ERROR;
     }
     meta_graphT->inputIndex.emplace_back(iter->second);
@@ -577,8 +614,10 @@ int AnfExporter::SetMetaGraphInput(const FuncGraphPtr &func_graph,
 
 int AnfExporter::SetMetaGraphOutput(const FuncGraphPtr &func_graph,
                                     const std::unique_ptr<schema::MetaGraphT> &meta_graphT) {
+  MS_CHECK_TRUE_MSG(func_graph != nullptr, RET_NULL_PTR, "func_graph is nullptr");
+  MS_CHECK_TRUE_MSG(meta_graphT != nullptr, RET_NULL_PTR, "meta_graphT is nullptr");
   FuncGraphPtr final_fg = nullptr;
-  if (meta_graphT->fmkType == converter::kFmkTypeMs) {
+  if (meta_graphT->fmkType == static_cast<int32_t>(converter::kFmkTypeMs)) {
     final_fg = func_graph;
   } else {
     int i = 0;
@@ -599,6 +638,7 @@ int AnfExporter::SetMetaGraphOutput(const FuncGraphPtr &func_graph,
 
 schema::MetaGraphT *AnfExporter::Export(const FuncGraphPtr &func_graph, bool keep_graph, bool copy_primitive,
                                         bool train_flag) {
+  MS_CHECK_TRUE_MSG(func_graph != nullptr, nullptr, "func_graph is nullptr");
   this->train_flag_ = train_flag;
   // hardcode for nnie and train
   this->graph_inputs_map_.clear();
@@ -729,6 +769,10 @@ int AnfExporter::ConvertInputCNode(const std::shared_ptr<AnfNode> &input_anode, 
 int AnfExporter::ConvertInputParameter(const CNodePtr &cnode, size_t index, const PrimitivePtr &primitive,
                                        const std::unique_ptr<schema::MetaGraphT> &meta_graphT,
                                        schema::CNodeT *op_node) {
+  MS_CHECK_TRUE_MSG(cnode != nullptr, RET_NULL_PTR, "cnode is nullptr");
+  MS_CHECK_TRUE_MSG(primitive != nullptr, RET_NULL_PTR, "primitive is nullptr");
+  MS_CHECK_TRUE_MSG(meta_graphT != nullptr, RET_NULL_PTR, "meta_graphT is nullptr");
+  MS_CHECK_TRUE_MSG(op_node != nullptr, RET_NULL_PTR, "op_node is nullptr");
   auto param_node = cnode->input(index)->cast<ParameterPtr>();
   MS_ASSERT(param_node != nullptr);
   auto key = std::make_pair(param_node, 0);
@@ -741,21 +785,7 @@ int AnfExporter::ConvertInputParameter(const CNodePtr &cnode, size_t index, cons
     MS_LOG(ERROR) << "parse const node failed.";
     return RET_ERROR;
   }
-  auto schema_tensor = std::make_unique<schema::TensorT>();
-  MS_CHECK_TRUE_MSG(schema_tensor != nullptr, RET_ERROR, "schema_tensor is nullptr");
-  schema_tensor->format = static_cast<schema::Format>(data_info.format_);
-  schema_tensor->name = param_node->name();
-  schema_tensor->dims = data_info.shape_;
-  schema_tensor->dataType = data_info.data_type_;
-  schema_tensor->data = data_info.data_;
-  if (param_node->has_default()) {
-    schema_tensor->nodeType = NodeType_ValueNode;
-  } else {
-    schema_tensor->nodeType = NodeType_CNode;
-  }
-  schema_tensor->enableHuffmanCode = data_info.enable_huffman_code_;
-  schema_tensor->weightQuantCompressType =
-    static_cast<mindspore::schema::WeightQuantCompressType>(data_info.compress_type_);
+  auto schema_tensor = CreateTensorFromDataInfo(data_info, param_node->name(), param_node->has_default());
   node_id_map_[key] = meta_graphT->allTensors.size();
   op_node->inputIndex.emplace_back(meta_graphT->allTensors.size());
   meta_graphT->allTensors.emplace_back(std::move(schema_tensor));
@@ -765,6 +795,17 @@ int AnfExporter::ConvertInputParameter(const CNodePtr &cnode, size_t index, cons
 int AnfExporter::ConvertInputValueNode(const CNodePtr &cnode, size_t index, const PrimitivePtr &primitive,
                                        const std::unique_ptr<schema::MetaGraphT> &meta_graphT,
                                        schema::CNodeT *op_node) {
+  MS_CHECK_TRUE_MSG(cnode != nullptr, RET_NULL_PTR, "cnode is nullptr");
+  MS_CHECK_TRUE_MSG(primitive != nullptr, RET_NULL_PTR, "primitive is nullptr");
+  MS_CHECK_TRUE_MSG(meta_graphT != nullptr, RET_NULL_PTR, "meta_graphT is nullptr");
+  MS_CHECK_TRUE_MSG(op_node != nullptr, RET_NULL_PTR, "op_node is nullptr");
+  auto value_node = cnode->input(index)->cast<ValueNodePtr>();
+  MS_ASSERT(value_node != nullptr);
+  auto key = std::make_pair(value_node, 0);
+  if (node_id_map_.find(key) != node_id_map_.end()) {
+    op_node->inputIndex.emplace_back(node_id_map_[key]);
+    return RET_OK;
+  }
   DataInfo data_info;
   auto status =
     FetchDataFromValueNode(cnode, index, converter::FmkType(meta_graphT->fmkType), train_flag_, &data_info, true);
@@ -777,13 +818,12 @@ int AnfExporter::ConvertInputValueNode(const CNodePtr &cnode, size_t index, cons
   }
   auto schema_tensor = std::make_unique<schema::TensorT>();
   MS_CHECK_TRUE_MSG(schema_tensor != nullptr, RET_ERROR, "schema is nullptr");
-  schema_tensor->name = cnode->input(index)->fullname_with_scope();
+  schema_tensor->name = value_node->fullname_with_scope();
   schema_tensor->format = static_cast<schema::Format>(data_info.format_);
   schema_tensor->dataType = data_info.data_type_;
   schema_tensor->dims = data_info.shape_;
   schema_tensor->data = data_info.data_;
 
-  auto key = std::make_pair(cnode->input(index), 0);
   node_id_map_[key] = meta_graphT->allTensors.size();
   op_node->inputIndex.emplace_back(meta_graphT->allTensors.size());
   meta_graphT->allTensors.emplace_back(std::move(schema_tensor));

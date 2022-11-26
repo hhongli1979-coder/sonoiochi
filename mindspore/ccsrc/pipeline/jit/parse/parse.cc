@@ -35,11 +35,13 @@
 #include "pipeline/jit/debug/trace.h"
 #include "mindspore/core/ir/cell.h"
 #include "include/common/utils/utils.h"
+#include "include/common/utils/python_adapter.h"
 
 namespace mindspore {
 namespace parse {
 FuncGraphPtr ParsePythonCode(const py::object &obj, const std::string &python_mod_get_parse_method) {
   (void)python_adapter::set_python_scoped();
+  py::gil_scoped_acquire gil;
 
   if (!obj || py::isinstance<py::none>(obj)) {
     MS_LOG(ERROR) << "Parse the python code failed, obj is nullptr or none";
@@ -153,6 +155,7 @@ void CheckFuncReturn(const FuncGraphPtr &fn, const std::shared_ptr<ParseFunction
 std::vector<std::pair<CNodePtr, size_t>> GetFreeVariable(const FuncGraphPtr &func_graph) {
   // Considering the performance, we didn't use Manager here.
   std::vector<std::pair<CNodePtr, size_t>> free_variables;
+  MS_EXCEPTION_IF_NULL(func_graph);
   std::vector<AnfNodePtr> nodes =
     TopoSort(func_graph->get_return(), SuccIncoming, [&func_graph](const AnfNodePtr &node) -> IncludeType {
       MS_EXCEPTION_IF_NULL(node);
@@ -206,12 +209,15 @@ void Parser::LiftIfBranchGraphFV() {
   for (auto &branch_call_tuple : if_branch_calls_) {
     auto call_cnode = std::get<0>(branch_call_tuple);
     auto true_branch_graph = std::get<1>(branch_call_tuple)->func_graph();
+    MS_EXCEPTION_IF_NULL(true_branch_graph);
     auto false_branch_graph = std::get<2>(branch_call_tuple)->func_graph();
+    MS_EXCEPTION_IF_NULL(false_branch_graph);
     const auto &true_free_variables = GetFreeVariable(true_branch_graph);
     const auto &false_free_variables = GetFreeVariable(false_branch_graph);
     // Handle true branch.
     for (auto &free_node_pair : true_free_variables) {
       auto &cnode = free_node_pair.first;
+      MS_EXCEPTION_IF_NULL(cnode);
       auto index = free_node_pair.second;
       // Move the free variable to parent.
       auto &free_node = cnode->input(index);
@@ -227,6 +233,7 @@ void Parser::LiftIfBranchGraphFV() {
     // Handle false branch.
     for (auto &free_node_pair : false_free_variables) {
       auto &cnode = free_node_pair.first;
+      MS_EXCEPTION_IF_NULL(cnode);
       auto index = free_node_pair.second;
       // Move the free variable to parent.
       auto &free_node = cnode->input(index);
@@ -256,6 +263,7 @@ bool IsDependOfIsolatedNodes(const AnfNodePtr &node) {
 }
 
 std::pair<CNodePtr, AnfNodePtr> GetRealOutputNodes(const FuncGraphPtr &call_graph) {
+  MS_EXCEPTION_IF_NULL(call_graph);
   auto graph_output = call_graph->output();
   if (graph_output == nullptr) {
     MS_LOG(EXCEPTION) << "graph_output is null, call_graph: " << call_graph->ToString();
@@ -280,6 +288,7 @@ void TransformParallelCallFormerToMiddle(const FuncGraphPtr &former_call_graph, 
   // The 'former_graph_output' is middle graph call or depend.
   const auto &[former_graph_output_cnode, former_graph_dependency_node] = GetRealOutputNodes(former_call_graph);
   MS_EXCEPTION_IF_NULL(former_graph_output_cnode);
+  MS_EXCEPTION_IF_NULL(former_call_graph);
   std::vector<AnfNodePtr> inputs({NewValueNode(latter_call_graph)});
   if (use_arguments_pack) {
     for (size_t i = 0; i < middle_graph_output_cnode_size - 1; ++i) {
@@ -305,6 +314,8 @@ bool TransformParallelCallMiddleToLatter(const FuncGraphPtr &middle_call_graph,
                                          const CNodePtr &middle_graph_output_cnode,
                                          const AnfNodePtr &middle_graph_dependency_node,
                                          size_t middle_graph_output_cnode_size) {
+  MS_EXCEPTION_IF_NULL(middle_graph_output_cnode);
+  MS_EXCEPTION_IF_NULL(middle_call_graph);
   bool use_arguments_pack = false;
   constexpr auto output_inputs_num = 2;
   AnfNodePtr new_middle_graph_output = nullptr;
@@ -350,6 +361,7 @@ bool CheckMiddleGraphOutputContainScalar(
     constexpr auto recur_2 = 2;
     const auto &middle_graph_output_pair = GetRealOutputNodes(middle_call_graph);
     const auto middle_graph_output_cnode = middle_graph_output_pair.first;
+    MS_EXCEPTION_IF_NULL(middle_graph_output_cnode);
     auto middle_graph_output_cnode_size = middle_graph_output_cnode->inputs().size();
     if (middle_graph_output_cnode_size <= 1) {
       MS_LOG(DEBUG) << "CNode's inputs size should exceed 1, " << middle_graph_output_cnode->DebugString(recur_2);
@@ -377,6 +389,7 @@ bool CheckMiddleGraphOutputPyInterpret(
     constexpr auto recur_2 = 2;
     const auto &middle_graph_output_pair = GetRealOutputNodes(middle_call_graph);
     const auto middle_graph_output_cnode = middle_graph_output_pair.first;
+    MS_EXCEPTION_IF_NULL(middle_graph_output_cnode);
     auto middle_graph_output_cnode_size = middle_graph_output_cnode->inputs().size();
     if (middle_graph_output_cnode_size <= 1) {
       MS_LOG(DEBUG) << "CNode's inputs size should exceed 1, " << middle_graph_output_cnode->DebugString(recur_2);
@@ -583,6 +596,10 @@ ScopePtr Parser::GetScopeForParseFunction() {
 }
 
 FunctionBlockPtr Parser::ParseDefFunction(const py::object &node, const FunctionBlockPtr &block) {
+  const std::string cell_construct = "construct";
+  const std::string cell_scope_name_split_reserve = "-";
+  const std::string cell_scope_name_split_no_reserve = "/";
+  const std::string cell_name_split = ".";
   ScopePtr scope = GetScopeForParseFunction();
   // The node created in the parsefunction context, will inherit the scope created using scope_guard
   ScopeGuard scope_guard(scope);
@@ -597,6 +614,22 @@ FunctionBlockPtr Parser::ParseDefFunction(const py::object &node, const Function
   auto current_fg = func_block->func_graph();
   auto function_name = py::cast<std::string>(python_adapter::GetPyObjAttr(node, "name"));
   MS_LOG(DEBUG) << "The function name is " << function_name;
+  // Replace the construct function name with the cell name
+  if (function_name == cell_construct) {
+    auto find = scope->name().rfind(cell_scope_name_split_reserve);
+    if (find != std::string::npos) {
+      function_name = scope->name().substr(find + 1);
+    } else {
+      find = scope->name().rfind(cell_scope_name_split_no_reserve);
+      if (find != std::string::npos) {
+        function_name = scope->name().substr(find + 1);
+      } else {
+        function_name = scope->name();
+      }
+    }
+    function_name = cell_construct + cell_name_split + function_name;
+    MS_LOG(DEBUG) << scope->name() << " func name:" << function_name;
+  }
   MS_EXCEPTION_IF_NULL(current_fg->debug_info());
   current_fg->debug_info()->set_name(function_name);
   MS_EXCEPTION_IF_NULL(ast_);
@@ -663,6 +696,7 @@ FunctionBlockPtr Parser::ParseLambdaFunction(const py::object &node, const Funct
   func_block->Mature();
   auto current_fg = func_block->func_graph();
 
+  MS_EXCEPTION_IF_NULL(current_fg);
   auto function_name = ast_->function_name();
   MS_LOG(DEBUG) << "The function name is " << function_name;
   MS_EXCEPTION_IF_NULL(current_fg->debug_info());
@@ -677,7 +711,7 @@ FunctionBlockPtr Parser::ParseLambdaFunction(const py::object &node, const Funct
   return func_block;
 }
 
-FunctionBlockPtr Parser::ParseStatements(FunctionBlockPtr block, const py::object &nodes) {
+FunctionBlockPtr Parser::ParseStatements(const FunctionBlockPtr &block, const py::object &nodes) {
   auto node_list = py::cast<py::list>(nodes);
   size_t count = py::len(node_list);
   MS_LOG(DEBUG) << "The nodes count is " << count;
@@ -696,6 +730,12 @@ FunctionBlockPtr Parser::ParseStatements(FunctionBlockPtr block, const py::objec
       MS_LOG(DEBUG) << "Sub block: " << sub_block->ToString()
                     << " has return statement inside, propagate flag back to block: " << block->ToString();
       block->SetReturnStatementInside();
+    }
+    // Propagate flag of break or continue statement back;
+    if (sub_block != block && sub_block->is_break_continue_statement_inside()) {
+      MS_LOG(DEBUG) << "Sub block: " << sub_block->ToString()
+                    << " has break or continue statement inside, propagate flag back to block: " << block->ToString();
+      block->SetBreakContinueStatementInside();
     }
     sub_block = next_block;
     // Insert appropriate depended items for the function block if it has a return node
@@ -802,7 +842,9 @@ FunctionBlockPtr Parser::ParseExpr(const FunctionBlockPtr &block, const py::obje
       // Expand the assign statement,
       // e.g.: x.append(y)  -> x = x.append(y)
       py::object target_node = expand_info[2];
-      if (ast_->target_type() == PARSE_TARGET_OBJECT_INSTANCE && ast_->IsClassMember(target_node)) {
+      // Check whether the target_node is class member recursively.
+      // e.g.: self.a1.a1.update()
+      if (ast_->target_type() == PARSE_TARGET_OBJECT_INSTANCE && ast_->IsClassMemberRecursive(target_node)) {
         // self.x = [xx, xx]
         // self.x.append()
         MS_LOG(DEBUG) << "The variables whose type is not parameter do not support assign operation.";
@@ -1244,6 +1286,7 @@ AnfNodePtr Parser::GenerateAnfNodeForCall(const FunctionBlockPtr &block, const A
 
 void Parser::ParseArgsInCall(const FunctionBlockPtr &block, const py::list &args, ArgsContext *args_context) {
   MS_LOG(DEBUG) << "Process ast args in call";
+  MS_EXCEPTION_IF_NULL(args_context);
   for (size_t i = 0; i < args.size(); i++) {
     auto arg_node = AstSubType(py::cast<int32_t>(ast_->CallParseModFunction(PYTHON_PARSE_GET_AST_TYPE, args[i])));
     if (arg_node == AST_SUB_TYPE_STARRED) {
@@ -1329,6 +1372,42 @@ AnfNodePtr Parser::ProcessAttributeWithClassMember(const FunctionBlockPtr &block
   return var_node;
 }
 
+AnfNodePtr Parser::ParseMsTensor(const FunctionBlockPtr &block, const py::object &node, const py::object &value_body,
+                                 const AnfNodePtr &value_node) {
+  if (py::hasattr(value_body, "id")) {
+    std::string module_name = py::cast<std::string>(python_adapter::GetPyObjAttr(value_body, "id"));
+    py::dict global_dict = const_cast<py::dict &>(block->global_py_params());
+    if (global_dict.contains(module_name)) {
+      py::object module_obj = global_dict[py::str(module_name)];
+      std::string module_str = py::cast<std::string>(py::str(module_obj));
+      bool the_module_is_mindspore = module_str.find("module 'mindspore'") != std::string::npos;
+      if (the_module_is_mindspore) {
+        std::string script_text = py::cast<std::string>(ast()->GetAstNodeText(node));
+        AnfNodePtr interpret_node = MakeInterpretNode(block, value_node, script_text);
+        interpret_node->set_interpret(true);
+        interpret_node->set_interpret_internal_type(true);
+        return interpret_node;
+      }
+    }
+  }
+  return nullptr;
+}
+
+AnfNodePtr Parser::ParseNull(const FunctionBlockPtr &block, const py::object &value_body) const {
+  if (py::hasattr(value_body, "id")) {
+    std::string module_name = py::cast<std::string>(python_adapter::GetPyObjAttr(value_body, "id"));
+    py::dict global_dict = const_cast<py::dict &>(block->global_py_params());
+    if (global_dict.contains(module_name)) {
+      py::object module_obj = global_dict[py::str(module_name)];
+      std::string module_str = py::cast<std::string>(py::str(module_obj));
+      if (module_str.find("module 'mindspore.common.dtype'") != std::string::npos) {
+        return NewValueNode(std::make_shared<TypeNull>());
+      }
+    }
+  }
+  return nullptr;
+}
+
 // Process call attributes of class type define, eg: x.y()
 AnfNodePtr Parser::ParseAttribute(const FunctionBlockPtr &block, const py::object &node) {
   MS_LOG(DEBUG) << "Process ast Attribute";
@@ -1356,24 +1435,18 @@ AnfNodePtr Parser::ParseAttribute(const FunctionBlockPtr &block, const py::objec
   MS_LOG(DEBUG) << "Attr = " << attr_str;
   // The fallback feature is enabled in default.
   static const auto use_fallback = (support_fallback() != "0");
-  // Process xxx.Tensor() and xxx is mindspore. Check it with global dict.
   if (use_fallback && attr_str == "Tensor") {
-    // Check the module is mindspore
-    if (py::hasattr(value_body, "id")) {
-      std::string module_name = py::cast<std::string>(python_adapter::GetPyObjAttr(value_body, "id"));
-      py::dict global_dict = const_cast<py::dict &>(block->global_py_params());
-      if (global_dict.contains(module_name)) {
-        py::object module_obj = global_dict[py::str(module_name)];
-        std::string module_str = py::cast<std::string>(py::str(module_obj));
-        bool the_module_is_mindspore = module_str.find("module 'mindspore'") != std::string::npos;
-        if (the_module_is_mindspore) {
-          std::string script_text = py::cast<std::string>(ast()->GetAstNodeText(node));
-          AnfNodePtr interpret_node = MakeInterpretNode(block, value_node, script_text);
-          interpret_node->set_interpret(true);
-          interpret_node->set_interpret_internal_type(true);
-          return interpret_node;
-        }
-      }
+    // Process xxx.Tensor() and xxx is mindspore.
+    auto ret = ParseMsTensor(block, node, value_body, value_node);
+    if (ret != nullptr) {
+      return ret;
+    }
+  }
+  if (attr_str == "_null") {
+    // For stype._null, return TypeNull value node directly.
+    auto ret = ParseNull(block, value_body);
+    if (ret != nullptr) {
+      return ret;
     }
   }
   AnfNodePtr attr_node = nullptr;
@@ -1479,9 +1552,10 @@ AnfNodePtr Parser::ProcessBoolOpValueList(const FunctionBlockPtr &block, const p
     b1->func_graph()->set_output(rest_node);
     b2->func_graph()->set_output(test_node);
 
-    // Interpret node will be converted to scalar, no need to convert to boolean.
-    auto cond_node =
-      IsPrimitiveCNode(test_node, prim::kPrimPyInterpret) ? test_node : block->ForceToBoolNode(test_node);
+    AnfNodePtr cond_node = block->ForceToBoolNode(test_node);
+    UpdateInterpretForUserNode(cond_node, test_node);
+    cond_node = HandleInterpret(block, cond_node, first);
+
     auto switch_app =
       block_fg->NewCNodeInOrder({NewValueNode(prim::kPrimSwitch), cond_node, NewValueNode(true_block->func_graph()),
                                  NewValueNode(false_block->func_graph())});
@@ -1700,8 +1774,8 @@ AnfNodePtr Parser::HandleInterpretForAugassign(const FunctionBlockPtr &block, co
     py::cast<std::string>(ast()->CallParseModFunction(PYTHON_PARSE_GET_OPERATION_SYMBOL, op_object));
   // Check the symbol in the Augasssign expression.
   if (op_text.empty()) {
-    MS_LOG(EXCEPTION)
-      << "Invalid augasssign operator, only support `+=`, `-=`, `*=`, `/=`, `%=`, `**=`, `//=`, `<<=`, `>>=`, `^=`.";
+    MS_LOG(EXCEPTION) << "Invalid augasssign operator, only support `+=`, `-=`, `*=`, `/=`, `%=`, `**=`, `//=`, `<<=`, "
+                      << "`>>=`, `&=`, `|=`, `^=`.";
   }
 
   const auto target_text = py::cast<std::string>(ast()->GetAstNodeText(target_object));
@@ -1770,19 +1844,13 @@ FunctionBlockPtr Parser::ParseGlobal(const FunctionBlockPtr &block, const py::ob
 
 void Parser::CheckControlFlowAlterationInIf(std::pair<FunctionBlockPtr, FunctionBlockPtr> *branch_graphs_pair,
                                             const FunctionBlockPtr &branch_block, const FunctionBlockPtr &branch_end,
-                                            const FunctionBlockPtr &after_block, const FunctionBlockPtr &block) {
+                                            const FunctionBlockPtr &after_block, const FunctionBlockPtr &block) const {
   if (branch_block->is_return_statement_inside()) {
     MS_LOG(DEBUG)
       << "Inside the branch block has return statement, ignore for transformation to parallel-if call, branch block:"
       << branch_block->ToString() << ", block: " << block->ToString();
     block->SetReturnStatementInside();
     return;
-  }
-  if (branch_end->func_graph()->get_return() != nullptr) {
-    MS_LOG(DEBUG) << "Ignore the block as branch_end will not call after_block, branch_block: "
-                  << branch_block->ToString() << ", branch_end: " << branch_end->ToString()
-                  << ", after_block: " << after_block->ToString();
-    branch_block->SetBreakContinueStatementInside();
   }
   if (branch_block->is_break_continue_statement_inside()) {
     MS_LOG(DEBUG) << "Inside the branch block has break or continue statement, ignore for transformation to "
@@ -1792,6 +1860,13 @@ void Parser::CheckControlFlowAlterationInIf(std::pair<FunctionBlockPtr, Function
     MS_LOG(DEBUG) << "Propagate flag of break or continue statement from branch block to block, branch block:"
                   << branch_block->ToString() << ", block: " << block->ToString();
     block->SetBreakContinueStatementInside();
+  } else if (branch_end->func_graph()->get_return() != nullptr) {
+    // Currently, this can only happen with raise statement inside. As try/expect is not supported now,
+    // and contional for raise will be evaluated in Compile time. If raise condition is met, it will
+    // cause compile fail, so no need to propagate the flag back.
+    MS_LOG(DEBUG) << "Ignore the block as branch_end will not call after_block, branch_block: "
+                  << branch_block->ToString() << ", branch_end: " << branch_end->ToString()
+                  << ", after_block: " << after_block->ToString();
   } else {
     branch_graphs_pair->second = branch_end;
   }
@@ -1804,6 +1879,7 @@ FunctionBlockPtr Parser::ParseIf(const FunctionBlockPtr &block, const py::object
   py::object test_node = python_adapter::GetPyObjAttr(node, "test");
   AnfNodePtr condition_node = ParseExprNode(block, test_node);
   condition_node = HandleInterpret(block, condition_node, test_node);
+
   AnfNodePtr bool_node = block->ForceToBoolNode(condition_node);
   UpdateInterpretForUserNode(bool_node, condition_node);
   bool_node = HandleInterpret(block, bool_node, test_node);
@@ -1894,8 +1970,7 @@ FunctionBlockPtr Parser::ParseIf(const FunctionBlockPtr &block, const py::object
   return after_block;
 }
 
-void Parser::CheckReturnInLoop(const FunctionBlockPtr &block, const FunctionBlockPtr &header_block,
-                               const FunctionBlockPtr &body_block, const FunctionBlockPtr &after_block) {
+void Parser::CheckReturnInLoop(const FunctionBlockPtr &block, const FunctionBlockPtr &body_block) const {
   // Propagate flag of return statement in body_block back.
   if (body_block->is_return_statement_inside()) {
     MS_LOG(DEBUG) << "Propagate flag of return statement in body_block back, body_block: " << body_block->ToString()
@@ -1966,11 +2041,11 @@ FunctionBlockPtr Parser::ParseWhile(const FunctionBlockPtr &block, const py::obj
   if (end_block) {
     after_block->Jump(end_block, {});
     end_block->Mature();
-    CheckReturnInLoop(block, header_block, body_block, after_block);
+    CheckReturnInLoop(block, body_block);
     return end_block;
   }
   // No 'break', no end_block.
-  CheckReturnInLoop(block, header_block, body_block, after_block);
+  CheckReturnInLoop(block, body_block);
   return after_block;
 }
 
@@ -1996,7 +2071,7 @@ FunctionBlockPtr Parser::ParseFor(const FunctionBlockPtr &block, const py::objec
 }
 
 AnfNodePtr Parser::ConvertInterpretIterNodeToList(const FunctionBlockPtr &block, const AnfNodePtr &iter_node,
-                                                  const py::object iter_obj) {
+                                                  const py::object &iter_obj) {
   // For interpret iter_node, convert it to list. xs --> list(xs).
   py::object iter_id = python_adapter::GetPyObjAttr(iter_obj, "id");
   if (!py::isinstance<py::none>(iter_id)) {
@@ -2049,8 +2124,12 @@ CNodePtr GenerateInterpretGetItem(const FuncGraphPtr &fg, const AnfNodePtr &iter
 FunctionBlockPtr Parser::ParseForUnroll(const FunctionBlockPtr &block, const py::object &node) {
   MS_LOG(DEBUG) << "Process ast For by loop variable";
   MS_EXCEPTION_IF_NULL(block);
-  AnfNodePtr op_len = block->MakeResolveSymbol(NAMED_PRIMITIVE_LEN);
+
+  const py::function len_with_check = python_adapter::GetPyFn(kStandardMethodModelName, kMsLenWithCheck);
+  auto len_with_check_fg = ParsePythonCode(len_with_check);
+  auto op_len_with_check = NewValueNode(len_with_check_fg);
   AnfNodePtr op_getitem = block->MakeResolveOperation(NAMED_PRIMITIVE_GETITEM);
+  AnfNodePtr op_iter = block->MakeResolveOperation(NAMED_PRIMITIVE_ITER);
 
   // Get variable name of 'x' in statement 'for x in xs'
   py::object target_node = python_adapter::GetPyObjAttr(node, "target");
@@ -2063,7 +2142,7 @@ FunctionBlockPtr Parser::ParseForUnroll(const FunctionBlockPtr &block, const py:
   if (iter_node->interpret() && !IsPrimitiveCNode(iter_node, prim::kPrimPyInterpret)) {
     iter_node = HandleInterpret(block, iter_node, iter_obj);
   }
-  CNodePtr scalar_len = block->func_graph()->NewCNodeInOrder({op_len, iter_node});
+  CNodePtr scalar_len = block->func_graph()->NewCNodeInOrder({op_len_with_check, iter_node});
   FunctionBlockPtr header_block = GenerateBlock(std::make_shared<TraceForHeader>(block->func_graph()->debug_info()));
   MS_EXCEPTION_IF_NULL(header_block);
   // Create loop variable 'i'
@@ -2085,7 +2164,8 @@ FunctionBlockPtr Parser::ParseForUnroll(const FunctionBlockPtr &block, const py:
   if (iter_node->interpret() || interpret_without_internal) {
     target_var = GenerateInterpretGetItem(body_func_graph, iter_node, loop_var);
   } else {
-    target_var = body_func_graph->NewCNodeInOrder({op_getitem, iter_node, loop_var});
+    CNodePtr iterated_node = body_func_graph->NewCNodeInOrder({op_iter, iter_node});
+    target_var = body_func_graph->NewCNodeInOrder({op_getitem, iterated_node, loop_var});
   }
   static const auto use_fallback = (support_fallback() != "0");
   if (use_fallback) {
@@ -2138,11 +2218,11 @@ FunctionBlockPtr Parser::ParseForUnroll(const FunctionBlockPtr &block, const py:
     // end_block exists if we encounter 'break' in loop body.
     after_block->Jump(end_block, {});
     end_block->Mature();
-    CheckReturnInLoop(block, header_block, body_block, after_block);
+    CheckReturnInLoop(block, body_block);
     return end_block;
   }
   // No 'break', no end_block.
-  CheckReturnInLoop(block, header_block, body_block, after_block);
+  CheckReturnInLoop(block, body_block);
   return after_block;
 }
 
@@ -2279,9 +2359,10 @@ AnfNodePtr Parser::ParseIfExp(const FunctionBlockPtr &block, const py::object &n
   MS_EXCEPTION_IF_NULL(block);
   py::object test_node = python_adapter::GetPyObjAttr(node, "test");
   AnfNodePtr condition_node = ParseExprNode(block, test_node);
-  condition_node = HandleInterpret(block, condition_node, test_node);
-  AnfNodePtr bool_node =
-    IsPrimitiveCNode(condition_node, prim::kPrimPyInterpret) ? condition_node : block->ForceToBoolNode(condition_node);
+
+  AnfNodePtr bool_node = block->ForceToBoolNode(condition_node);
+  UpdateInterpretForUserNode(bool_node, condition_node);
+  bool_node = HandleInterpret(block, bool_node, test_node);
 
   FunctionBlockPtr true_block = nullptr;
   FunctionBlockPtr false_block = nullptr;
@@ -2341,9 +2422,6 @@ FunctionBlockPtr Parser::ParseListCompIter(const FunctionBlockPtr &block, const 
   if (iter_anf_node->interpret() || interpret_without_internal) {
     iter_anf_node = ConvertInterpretIterNodeToList(block, iter_anf_node, iter_node);
   }
-  AnfNodePtr op_iter = top_block->MakeResolveOperation(NAMED_PRIMITIVE_ITER);
-  MS_EXCEPTION_IF_NULL(top_block->func_graph());
-  CNodePtr iter_apply = top_block->func_graph()->NewCNodeInOrder({op_iter, iter_anf_node});
 
   // Create header graph.
   FunctionBlockPtr list_header_block =
@@ -2367,7 +2445,7 @@ FunctionBlockPtr Parser::ParseListCompIter(const FunctionBlockPtr &block, const 
   list_param->debug_info()->set_name(list_param_name);
   auto empty_list = std::vector<ValuePtr>();
   AnfNodePtr empty_list_node = NewValueNode(std::make_shared<ValueList>(empty_list));
-  top_block->Jump(list_header_block, {iter_apply, empty_list_node});
+  top_block->Jump(list_header_block, {iter_anf_node, empty_list_node});
 
   // Create body graph.
   FunctionBlockPtr list_body_block = GenerateBlock(std::make_shared<TraceForBody>(block->func_graph()->debug_info()));
@@ -2779,7 +2857,7 @@ AnfNodePtr Parser::MakeInterpretNode(const FunctionBlockPtr &block, const AnfNod
   return interpreted_node;
 }
 
-bool Parser::IsPopOperation(const AnfNodePtr &node) {
+bool Parser::IsPopOperation(const AnfNodePtr &node) const {
   auto cnode = node->cast<CNodePtr>();
   if (cnode == nullptr) {
     return false;
@@ -2860,6 +2938,9 @@ FunctionBlockPtr Parser::ParseBreak(const FunctionBlockPtr &block, const py::obj
     TraceGuard trace_guard(std::make_shared<TraceLoopEnd>(block->func_graph()->debug_info()));
     loop.end = MakeFunctionBlock(*this);
   }
+  block->SetBreakContinueStatementInside();
+  MS_LOG(DEBUG) << "Inside the block has break statement, block: " << block->ToString();
+
   // Jump to the end_block.
   block->Jump(loop.end, {});
   return block;
@@ -2876,6 +2957,9 @@ FunctionBlockPtr Parser::ParseContinue(const FunctionBlockPtr &block, const py::
   if (loop.iterator != nullptr) {
     args.emplace_back(loop.iterator);
   }
+  block->SetBreakContinueStatementInside();
+  MS_LOG(DEBUG) << "Inside the block has continue statement, block: " << block->ToString();
+
   block->Jump(loop.header, args);
   return block;
 }
@@ -2933,11 +3017,13 @@ FunctionBlockPtr Parser::MakeAssertErrorBlock(const FunctionBlockPtr &block, con
 //     raise AssertionError(arguments)
 FunctionBlockPtr Parser::ParseAssert(const FunctionBlockPtr &block, const py::object &node) {
   MS_LOG(DEBUG) << "Process ast Assert";
+  MS_EXCEPTION_IF_NULL(block);
   py::object test_node = python_adapter::GetPyObjAttr(node, "test");
   AnfNodePtr condition_node = ParseExprNode(block, test_node);
-  condition_node = HandleInterpret(block, condition_node, test_node);
-  MS_EXCEPTION_IF_NULL(block);
-  CNodePtr bool_node = block->ForceToBoolNode(condition_node);
+
+  AnfNodePtr bool_node = block->ForceToBoolNode(condition_node);
+  UpdateInterpretForUserNode(bool_node, condition_node);
+  bool_node = HandleInterpret(block, bool_node, test_node);
 
   FunctionBlockPtr true_block = MakeFunctionBlock(*this);
   FunctionBlockPtr false_block = MakeFunctionBlock(*this);
@@ -3018,7 +3104,7 @@ FunctionBlockPtr Parser::ParseWith(const FunctionBlockPtr &block, const py::obje
 
 void Parser::PrintPhiArgMaps(const std::map<ParameterPtr, std::set<AnfNodePtr>> &phi_to_args,
                              const std::map<AnfNodePtr, std::set<ParameterPtr>> &arg_to_phis) {
-  if (!IS_OUTPUT_ON(DEBUG)) {
+  if (!IS_OUTPUT_ON(mindspore::kDebug)) {
     return;
   }
   std::ostringstream oss;
@@ -3027,22 +3113,22 @@ void Parser::PrintPhiArgMaps(const std::map<ParameterPtr, std::set<AnfNodePtr>> 
   size_t m = 0;
   for (const auto &[phi, args] : phi_to_args) {
     MS_EXCEPTION_IF_NULL(phi);
-    oss << "phi:[" << m++ << "]:" << phi->DebugString() << "\n";
+    oss << "phi[" << m++ << "]: " << phi->DebugString() << "\n";
     size_t n = 0;
     for (auto &arg : args) {
       MS_EXCEPTION_IF_NULL(arg);
-      oss << "    args:[" << n++ << "]:" << arg->DebugString() << "\n";
+      oss << "    args[" << n++ << "]: " << arg->DebugString() << "\n";
     }
   }
 
   m = 0;
   for (const auto &[arg, phis] : arg_to_phis) {
     MS_EXCEPTION_IF_NULL(arg);
-    oss << "arg:[" << m++ << "]:" << arg->DebugString() << "\n";
+    oss << "arg[" << m++ << "]: " << arg->DebugString() << "\n";
     size_t n = 0;
     for (auto &phi : phis) {
       MS_EXCEPTION_IF_NULL(phi);
-      oss << "    phis:[" << n++ << "]:" << phi->DebugString() << "\n";
+      oss << "    phis[" << n++ << "]: " << phi->DebugString() << "\n";
     }
   }
   oss << "===============================End==============================="
@@ -3061,7 +3147,7 @@ bool UpdatePhiArgMaps(std::map<ParameterPtr, std::set<AnfNodePtr>> *phi_to_args,
     }
     auto phi_arg = *args.begin();
     MS_EXCEPTION_IF_NULL(phi_arg);
-    MS_LOG(DEBUG) << "phi:" << phi->DebugString() << ", get one arg:" << phi_arg->DebugString();
+    MS_LOG(DEBUG) << "phi: " << phi->DebugString() << ", get one arg: " << phi_arg->DebugString();
     // If this phi is a arg of other phi.
     auto arg_to_phi_it = arg_to_phis->find(phi);
     if (arg_to_phi_it == arg_to_phis->end()) {
@@ -3069,11 +3155,11 @@ bool UpdatePhiArgMaps(std::map<ParameterPtr, std::set<AnfNodePtr>> *phi_to_args,
     }
     // Use the new phi arg as the arg of other phi's arg. Usually other phi is a deeper subgraph's phi node.
     auto other_phis = arg_to_phi_it->second;
-    MS_LOG(DEBUG) << "Find phi as arg of other phi, other phis num:" << other_phis.size();
+    MS_LOG(DEBUG) << "Find phi as arg of other phi, other phis num: " << other_phis.size();
     // Update all other phis' arg from phi to phi_arg.
     for (auto &other_phi : other_phis) {
       MS_EXCEPTION_IF_NULL(other_phi);
-      MS_LOG(DEBUG) << "other phi:" << other_phi->DebugString();
+      MS_LOG(DEBUG) << "other phi: " << other_phi->DebugString();
       phi_arg_updated = true;
       // The phi will not be arg of any other phis.Erase map1.
       (void)(*phi_to_args)[other_phi].erase(phi);
@@ -3082,13 +3168,14 @@ bool UpdatePhiArgMaps(std::map<ParameterPtr, std::set<AnfNodePtr>> *phi_to_args,
         MS_LOG(DEBUG) << "Get phi arg of phi self.";
         continue;
       }
-      MS_LOG(DEBUG) << "phi arg:" << phi_arg->DebugString() << " as new arg of other phi:" << other_phi->DebugString();
+      MS_LOG(DEBUG) << "phi arg: " << phi_arg->DebugString()
+                    << " as new arg of other phi: " << other_phi->DebugString();
       // Replace other phi's arg as this phi's arg, instead of phi. (other_phi , phi) -> (other_phi, phi_arg)
       (void)(*phi_to_args)[other_phi].insert(phi_arg);
       // Add other phi to the phi_arg's phis set. (phi_arg, {phi_x, }) -> (phi_arg, {phi_x, other_phi})
       (void)(*arg_to_phis)[phi_arg].insert(other_phi);
     }
-    MS_LOG(DEBUG) << "Remove phi type arg:" << phi;
+    MS_LOG(DEBUG) << "Remove phi type arg: " << phi;
     // The phi will not be arg of any other phis.Erase map2.
     (void)(*arg_to_phis).erase(phi);
   }
@@ -3100,7 +3187,7 @@ void Parser::UpdatePhiArgMapsRepeatedly(std::map<ParameterPtr, std::set<AnfNodeP
   bool phi_arg_updated = true;
   size_t loop_count = 0;
   while (phi_arg_updated) {
-    MS_LOG(DEBUG) << "update loop count:" << loop_count++;
+    MS_LOG(DEBUG) << "update loop count: " << loop_count++;
     PrintPhiArgMaps(*phi_to_args, *arg_to_phis);
     phi_arg_updated = UpdatePhiArgMaps(phi_to_args, arg_to_phis);
   }
@@ -3136,15 +3223,15 @@ std::shared_ptr<std::map<ParameterPtr, AnfNodePtr>> Parser::CollectRemovablePhiA
       (*need_remove_phi_args)[phi] = *(args.begin());
     }
   }
-  if (IS_OUTPUT_ON(DEBUG)) {
+  if (IS_OUTPUT_ON(mindspore::kDebug)) {
     size_t m = 0;
     std::ostringstream oss;
     oss << "=====================Need removed phis and args====================="
         << "\n";
     for (const auto &[phi, arg] : *need_remove_phi_args) {
       MS_EXCEPTION_IF_NULL(phi);
-      oss << "phi:[" << m << "]:" << phi->DebugString() << "\n";
-      oss << "arg:[" << m++ << "]:" << arg->DebugString() << "\n";
+      oss << "phi[" << m << "]: " << phi->DebugString() << "\n";
+      oss << "arg[" << m++ << "]: " << arg->DebugString() << "\n";
     }
     MS_LOG(DEBUG) << "\n" << oss.str();
   }
@@ -3162,10 +3249,10 @@ std::shared_ptr<std::map<ParameterPtr, AnfNodePtr>> Parser::CalRemovablePhis() {
 }
 
 void ReplacePhiAsArg(const std::map<ParameterPtr, AnfNodePtr> &removable_phis, const FuncGraphManagerPtr &manager) {
-  MS_LOG(DEBUG) << "Removable phi size:" << removable_phis.size();
+  MS_LOG(DEBUG) << "Removable phi size: " << removable_phis.size();
   for (const auto &[phi, arg] : removable_phis) {
-    MS_LOG(DEBUG) << "Removable phi:" << phi->DebugString()
-                  << ", arg:" << (arg == nullptr ? "null" : arg->DebugString());
+    MS_LOG(DEBUG) << "Removable phi: " << phi->DebugString()
+                  << ", arg: " << (arg == nullptr ? "null" : arg->DebugString());
     if (arg != nullptr) {
       (void)manager->Replace(phi, arg);
     }
@@ -3193,8 +3280,8 @@ HashSet<size_t> RemovePhiParametersAndGetRemoveIndex(const FunctionBlockPtr &blo
     // Record all removed indexes.
     (void)need_removed_indexes.insert(i);
   }
-  MS_LOG(DEBUG) << "parameters.size():" << parameters.size()
-                << ", need_removed_indexes.size():" << need_removed_indexes.size();
+  MS_LOG(DEBUG) << "parameters.size(): " << parameters.size()
+                << ", need_removed_indexes.size(): " << need_removed_indexes.size();
   // Only if need_removed_indexes not empty, parameters need be updated.
   if (!need_removed_indexes.empty()) {
     func_graph->set_parameters(new_parameters);
@@ -3243,7 +3330,7 @@ void Parser::RemoveUnnecessaryPhis() {
   // Remove the unnecessary phi parameters.
   for (const auto &block : func_block_list_) {
     MS_EXCEPTION_IF_NULL(block);
-    MS_LOG(DEBUG) << "Start remove phi of block:" << block->ToString();
+    MS_LOG(DEBUG) << "Start remove phi of block: " << block->ToString();
     // Remove the unnecessary phi parameters.
     const auto &need_removed_indexes = RemovePhiParametersAndGetRemoveIndex(block, *removable_phis);
     // Remove all block->prev_blocks()'s jump node corresponding args.
@@ -3354,6 +3441,15 @@ AstSubType ParseFunctionAst::GetOpType(const py::object &node) {
 
 bool ParseFunctionAst::IsClassMember(const py::object &node) {
   py::object ret = CallParseModFunction(PYTHON_MOD_PARSE_CHECK_IS_CLASS_MEMBER, node);
+  if (!py::isinstance<py::bool_>(ret)) {
+    MS_LOG(ERROR) << "The result of mod function parse, should be bool type.";
+    return false;
+  }
+  return ret.cast<bool>();
+}
+
+bool ParseFunctionAst::IsClassMemberRecursive(const py::object &node) {
+  py::object ret = CallParseModFunction(PYTHON_MOD_PARSE_CHECK_IS_CLASS_MEMBER_RECURSIVE, node);
   if (!py::isinstance<py::bool_>(ret)) {
     MS_LOG(ERROR) << "The result of mod function parse, should be bool type.";
     return false;

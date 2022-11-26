@@ -79,6 +79,7 @@ class ParamInfo {
     this->be_cloned_index_.push_back(index);
     clone->init_in_server_ = this->init_in_server_;
     clone->requires_aggr_ = this->requires_aggr_;
+    clone->param_strategy_ = this->param_strategy_;
     clone->ClearParameter();
     return clone;
   }
@@ -94,11 +95,22 @@ class ParamInfo {
     parallel_optimizer_comm_recompute_ = parallel_optimizer_comm_recompute;
   }
 
-  std::vector<int64_t> parameter_shape() const { return parameter_shape_; }
+  const std::vector<int64_t> &parameter_shape() const { return parameter_shape_; }
   void set_parameter_shape(const std::vector<int64_t> &tensor_shape) { parameter_shape_ = tensor_shape; }
+
+  bool use_persistent_storage() const { return use_persistent_storage_; }
+  void set_use_persistent_storage(bool use_persistent_storage) { use_persistent_storage_ = use_persistent_storage; }
+
+  const std::vector<int64_t> &parameter_persistent_slice_shape() const { return parameter_persistent_slice_shape_; }
+  void set_parameter_persistent_slice_shape(const std::vector<int64_t> &parameter_persistent_slice_shape) {
+    parameter_persistent_slice_shape_ = parameter_persistent_slice_shape;
+  }
 
   bool cache_enable() const { return cache_enable_; }
   void set_cache_enable(bool cache_enable) { cache_enable_ = cache_enable; }
+
+  const std::vector<int64_t> &param_strategy() const { return param_strategy_; }
+  void set_param_strategy(const std::vector<int64_t> &param_strategy) { param_strategy_ = param_strategy; }
 
   std::vector<int64_t> cache_shape() const { return cache_shape_; }
   void set_cache_shape(const std::vector<int64_t> &cache_shape) { cache_shape_ = cache_shape; }
@@ -126,8 +138,13 @@ class ParamInfo {
   ParameterWeakPtr parameter_;
   bool requires_aggr_{true};
   std::vector<int64_t> parameter_shape_;
+  // Used at embedding cache. The slice after cut huge parameter to a small one.
+  std::vector<int64_t> parameter_persistent_slice_shape_;
+  bool use_persistent_storage_{false};
   // Used to identify the same Parameter for Worker and Server in the embedding cache scenario.
   int32_t key_{-1};
+  // Used to indicate parameter strategy, only take effect in cell shard
+  std::vector<int64_t> param_strategy_;
 };
 }  // namespace mindspore
 #endif  // MINDSPORE_CORE_IR_PARAM_INFO_H_

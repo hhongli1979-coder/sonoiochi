@@ -15,6 +15,7 @@
 """Built-in iterators.
 """
 from abc import abstractmethod
+import json
 import os
 import signal
 import weakref
@@ -23,6 +24,7 @@ import numpy as np
 import mindspore._c_dataengine as cde
 from mindspore.common.tensor import Tensor
 import mindspore.dataset.engine.offload as offload
+from mindspore.dataset.core.config import get_debug_mode
 
 from mindspore import log as logger
 
@@ -74,7 +76,10 @@ class Iterator:
 
         self._runtime_context = cde.PythonRuntimeContext()
         self._runtime_context.Init()
-        consumer = cde.PythonIteratorConsumer(num_epochs)
+        if get_debug_mode():
+            consumer = cde.PythonPullBasedIteratorConsumer(num_epochs)
+        else:
+            consumer = cde.PythonIteratorConsumer(num_epochs)
         consumer.Init(self.ir_tree)
         self._runtime_context.AssignConsumer(consumer)
         self._iterator = self._runtime_context.GetConsumer()
@@ -84,12 +89,12 @@ class Iterator:
         self.__index = 0
 
         self.offload_model = None
-        offload_model = offload.GetOffloadModel(consumer, self.__ori_dataset.get_col_names())
+        json_offload = json.loads(consumer.GetOffload())
 
-        # See if GetOffloadModel identified any operations set to be offloaded.
-        if offload_model.transform_list != []:
+        # See if GetOffload identified any operations set to be offloaded.
+        if json_offload is not None:
             offload.check_concat_zip_dataset(self.__ori_dataset)
-            self.offload_model = offload_model
+            self.offload_model = offload.GetOffloadModel(consumer, self.__ori_dataset.get_col_names())
 
         ITERATORS_LIST.append(weakref.ref(self))
         _unset_iterator_cleanup()
@@ -168,14 +173,15 @@ class Iterator:
             self._col_names = self.__ori_dataset.get_col_names()
         return self._col_names
 
-    def _reset(self, step):
+    def _reset(self, step, epoch):
         """
-        Reset the iterator to the given step number.
+        Reset the iterator to the given step number and epoch number.
 
         Args:
-            step (int): Global step number.
+            step (int): Global step number
+            epoch (int): Global epoch number
         """
-        self._iterator.Reset(step)
+        self._iterator.Reset(step, epoch)
 
     def _transform_md_to_output(self, t):
         if self._output_numpy:
@@ -183,7 +189,7 @@ class Iterator:
         return self._transform_md_to_tensor(t)
 
     def _transform_md_to_tensor(self, t):
-        array = t.as_decoded_array()
+        array = t.as_array()
         if self._do_copy:
             return Tensor(array)
         return Tensor.from_numpy(array)

@@ -30,12 +30,15 @@ constexpr size_t kMirrorPadGradOutputsNum = 1;
 constexpr size_t kPadMaxSupportDim = 5;
 }  // namespace
 
-void MirrorPadGradCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
-  MS_EXCEPTION_IF_NULL(kernel_node);
-  kernel_name_ = common::AnfAlgo::GetCNodeName(kernel_node);
-  std::string mode = common::AnfAlgo::GetNodeAttr<std::string>(kernel_node, "mode");
-  dtype_ = AnfAlgo::GetInputDeviceDataType(kernel_node, 0);
-  pad_dtype_ = AnfAlgo::GetInputDeviceDataType(kernel_node, 1);
+bool MirrorPadGradCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+                                     const std::vector<KernelTensorPtr> &outputs) {
+  MS_EXCEPTION_IF_NULL(base_operator);
+  kernel_name_ = base_operator->name();
+  auto prim = base_operator->GetPrim();
+  MS_EXCEPTION_IF_NULL(prim);
+  std::string mode = GetValue<std::string>(prim->GetAttr("mode"));
+  dtype_ = inputs[0]->GetDtype();
+  pad_dtype_ = inputs[1]->GetDtype();
   if (mode == "REFLECT") {
     mode_ = 1;
   } else if (mode == "SYMMETRIC") {
@@ -44,23 +47,30 @@ void MirrorPadGradCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
     MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the 'mode' should be 'REFLECT' or 'SYMMETRIC', but got "
                       << mode;
   }
+  return true;
+}
 
-  ShapeVector input_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
-  dims_ = SizeToLong(input_shape.size());
-
-  for (int64_t i = 0; i < dims_; ++i) {
-    input_size_ *= input_shape[i];
-    input_shape_.push_back(SizeToLong(input_shape[i]));
+int MirrorPadGradCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+                                      const std::vector<KernelTensorPtr> &outputs,
+                                      const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost) {
+  int ret = KernelMod::Resize(base_operator, inputs, outputs, inputsOnHost);
+  if (ret != 0) {
+    return ret;
+  }
+  input_shape_ = inputs.at(kIndex0)->GetShapeVector();
+  dims_ = int64_t(input_shape_.size());
+  for (auto x : input_shape_) {
+    input_size_ *= x;
   }
 
-  auto padding_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 1);
+  ShapeVector padding_shape = inputs.at(kIndex1)->GetShapeVector();
   num_paddings_ = padding_shape[0];
 
-  ShapeVector output_shape = common::AnfAlgo::GetOutputInferShape(kernel_node, 0);
-  for (auto x : output_shape) {
-    output_size_ *= SizeToLong(x);
-    output_shape_.push_back(SizeToLong(x));
+  output_shape_ = outputs.at(kIndex0)->GetShapeVector();
+  for (auto x : output_shape_) {
+    output_size_ *= x;
   }
+  return ret;
 }
 
 template <typename T>
@@ -116,7 +126,7 @@ template <typename T>
 void MirrorPadGradCpuKernelMod::slice(std::vector<int64_t> extents, std::vector<int64_t> rhs_offsets,
                                       std::vector<int64_t> input_strides, std::vector<T> inputs_addr,
                                       const std::vector<AddressPtr> &outputs) const {
-  auto *outputs_addr = reinterpret_cast<T *>(outputs[0]->addr);
+  auto *outputs_addr = static_cast<T *>(outputs[0]->addr);
   int64_t output_inx = 0;
   while (output_inx < output_size_) {
     int64_t tmp = output_inx;
@@ -145,8 +155,8 @@ std::vector<std::pair<int64_t, int64_t>> MirrorPadGradCpuKernelMod::extract_padd
 template <typename T1, typename T2>
 void MirrorPadGradCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs,
                                              const std::vector<AddressPtr> &outputs) const {
-  auto *inputs_data = reinterpret_cast<T1 *>(inputs[0]->addr);
-  auto *paddings_arg = reinterpret_cast<T2 *>(inputs[1]->addr);
+  auto *inputs_data = static_cast<T1 *>(inputs[0]->addr);
+  auto *paddings_arg = static_cast<T2 *>(inputs[1]->addr);
   int64_t block_num = 1;
 
   std::vector<T1> inputs_addr;

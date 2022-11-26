@@ -53,7 +53,12 @@ Status ComputeShuffleSize(int64_t num_files, int64_t num_devices, int64_t num_ro
   CHECK_FAIL_RETURN_UNEXPECTED(num_files != 0, "The size of dataset_files must be greater than 0.");
   int64_t avg_rows_per_file = num_rows / num_files;
 
-  *shuffle_size = std::max(avg_rows_per_file * average_files_multiplier, shuffle_max);
+  if (avg_rows_per_file != 0) {
+    *shuffle_size = std::min(avg_rows_per_file * average_files_multiplier, shuffle_max);
+  } else {
+    *shuffle_size = shuffle_max;
+  }
+
   return Status::OK();
 }
 
@@ -96,11 +101,11 @@ Status ValidateDatasetDirParam(const std::string &dataset_name, std::string data
 Status ValidateDatasetFilesParam(const std::string &dataset_name, const std::vector<std::string> &dataset_files,
                                  const std::string &file_name) {
   if (dataset_files.empty()) {
-    std::string err_msg = dataset_name + ": dataset_files is not specified.";
+    std::string err_msg = dataset_name + ": dataset files list is empty, check input dataset_files.";
     LOG_AND_RETURN_STATUS_SYNTAX_ERROR(err_msg);
   }
 
-  for (auto f : dataset_files) {
+  for (const auto &f : dataset_files) {
     Path dataset_file(f);
     if (!dataset_file.Exists()) {
       std::string err_msg = dataset_name + ": " + file_name + ": [" + f + "] is invalid or does not exist.";

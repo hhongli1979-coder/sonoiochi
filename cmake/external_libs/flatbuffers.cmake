@@ -1,7 +1,10 @@
 if(MSVC)
-    set(flatbuffers_CXXFLAGS "${CMAKE_CXX_FLAGS}")
+    set(flatbuffers_CXXFLAGS "/DWIN32 /D_WINDOWS /W3 /GR /EHsc")
     set(flatbuffers_CFLAGS "${CMAKE_C_FLAGS}")
     set(flatbuffers_LDFLAGS "${CMAKE_SHARED_LINKER_FLAGS}")
+    set(_ms_tmp_CMAKE_STATIC_LIBRARY_PREFIX ${CMAKE_STATIC_LIBRARY_PREFIX})
+    # flatbuffers.lib cimplied by msvc
+    set(CMAKE_STATIC_LIBRARY_PREFIX "")
 else()
     set(flatbuffers_CXXFLAGS "-fPIC -fPIE -D_FORTIFY_SOURCE=2 -O2 -fstack-protector-strong")
     set(flatbuffers_CFLAGS "-fPIC -fPIE -D_FORTIFY_SOURCE=2 -O2 -fstack-protector-strong")
@@ -13,10 +16,10 @@ endif()
 if(ENABLE_GITEE_EULER)
     set(GIT_REPOSITORY "https://gitee.com/src-openeuler/flatbuffers.git")
     set(GIT_TAG "openEuler-22.03-LTS")
-    set(MD5 "f1c724296be49a29ded69278a9a770c7")
+    set(SHA256 "d94ef2fb0c22198c7ffe2a6044e864bd467ca70b8cfdc52720dc94313321777b")
     set(FLATBUFFER_SRC "${TOP_DIR}/mindspore/lite/build/_deps/flatbuffers-src")
     set(FLATBUFFER_DIR "${FLATBUFFER_SRC}/flatbuffers-2.0.0")
-    __download_pkg_with_git(flatbuffers ${GIT_REPOSITORY} ${GIT_TAG} ${MD5})
+    __download_pkg_with_git(flatbuffers ${GIT_REPOSITORY} ${GIT_TAG} ${SHA256})
     execute_process(COMMAND tar -xf ${FLATBUFFER_SRC}/v2.0.0.tar.gz WORKING_DIRECTORY ${FLATBUFFER_SRC})
 
     foreach(_SUBMODULE_FILE ${PKG_SUBMODULES})
@@ -28,10 +31,10 @@ if(ENABLE_GITEE_EULER)
 else()
 if(ENABLE_GITEE)
     set(REQ_URL "https://gitee.com/mirrors/flatbuffers/repository/archive/v2.0.0.tar.gz")
-    set(MD5 "5c23d17c0486b81d4c11907e8f7bf36b")
+    set(SHA256 "3d1eabe298ddac718de34d334aefc22486064dcd8e7a367a809d87393d59ac5a")
 else()
     set(REQ_URL "https://github.com/google/flatbuffers/archive/v2.0.0.tar.gz")
-    set(MD5 "a27992324c3cbf86dd888268a23d17bd")
+    set(SHA256 "9ddb9031798f4f8754d00fca2f1a68ecf9d0f83dfac7239af1311e4fd9a565c4")
 endif()
 endif()
 
@@ -44,7 +47,7 @@ if(APPLE)
             LIBS flatbuffers
             EXE flatc
             URL ${REQ_URL}
-            MD5 ${MD5}
+            SHA256 ${SHA256}
             CMAKE_OPTION -DFLATBUFFERS_BUILD_TESTS=OFF -DCMAKE_INSTALL_LIBDIR=lib)
 else()
     mindspore_add_pkg(flatbuffers
@@ -52,7 +55,7 @@ else()
             LIBS flatbuffers
             EXE flatc
             URL ${REQ_URL}
-            MD5 ${MD5}
+            SHA256 ${SHA256}
             DIR ${FLATBUFFER_DIR}
             CMAKE_OPTION -DCMAKE_C_COMPILER=${FLATC_GCC_COMPILER} -DCMAKE_CXX_COMPILER=${FLATC_GXX_COMPILER}
             -DFLATBUFFERS_BUILD_TESTS=OFF -DCMAKE_INSTALL_LIBDIR=lib -DCMAKE_BUILD_TYPE=Release)
@@ -61,6 +64,12 @@ endif()
 include_directories(${flatbuffers_INC})
 add_library(mindspore::flatbuffers ALIAS flatbuffers::flatbuffers)
 add_executable(mindspore::flatc ALIAS flatbuffers::flatc)
+
+# recover original value
+if(MSVC)
+    set(CMAKE_STATIC_LIBRARY_PREFIX, ${_ms_tmp_CMAKE_STATIC_LIBRARY_PREFIX})
+endif()
+
 function(ms_build_flatbuffers source_schema_files
                               source_schema_dirs
                               custom_target_name

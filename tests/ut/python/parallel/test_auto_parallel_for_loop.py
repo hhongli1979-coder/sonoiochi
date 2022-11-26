@@ -18,7 +18,7 @@ import mindspore as ms
 from mindspore import context, Tensor, Parameter
 from mindspore.nn import Cell
 import mindspore.nn as nn
-from mindspore.ops import operations as P, functional as F
+from mindspore.ops import operations as P
 from mindspore.common.initializer import initializer
 import mindspore.common.dtype as mstype
 from mindspore.common.api import _cell_graph_executor
@@ -62,11 +62,15 @@ class LayerNorm(nn.Cell):
         self.add = P.Add()
         self.mul = P.Mul()
         self.div = P.RealDiv()
+        self.square = P.Square()
+        self.sqrt = P.Sqrt()
 
     def construct(self, x):
         mean = self.mean(x, -1)
-        variance = self.mean(F.square(self.sub(x, mean)))
-        output = self.div(self.sub(x, mean), F.sqrt(self.add(variance, self.eps)))
+        variance = self.mean(self.square(self.sub(x, mean)))
+        add_variance = self.add(variance, self.eps)
+        sqrt_variance = self.sqrt(add_variance)
+        output = self.div(self.sub(x, mean), sqrt_variance)
         rescaled_output = self.add(self.mul(output, self.gamma), self.beta)
         return rescaled_output
 
@@ -126,7 +130,6 @@ def test_auto_parallel():
     context.set_auto_parallel_context(parallel_mode="auto_parallel", device_num=16, global_rank=0)
     _set_algo_single_loop(True)
     net = Full(_w1, 3)
-    net.set_auto_parallel()
     net.set_train()
     _cell_graph_executor.compile(net, _x, phase='train')
     num_ops = _cell_graph_executor._get_num_parallel_ops(net)

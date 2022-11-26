@@ -45,6 +45,8 @@ using CSRTensor = mindspore::tensor::CSRTensor;
 using CSRTensorPtr = mindspore::tensor::CSRTensorPtr;
 using COOTensor = mindspore::tensor::COOTensor;
 using COOTensorPtr = mindspore::tensor::COOTensorPtr;
+using MapTensor = mindspore::tensor::MapTensor;
+using MapTensorPtr = mindspore::tensor::MapTensorPtr;
 
 using InstanceCheckFunc = std::function<bool(const py::object &)>;
 using InstanceConvertFunc = std::function<ValuePtr(const py::object &, bool, const TypePtr &)>;
@@ -219,19 +221,16 @@ ValuePtr ConvertDict(const py::object &obj, bool use_signature) {
   MS_LOG(DEBUG) << "Converting python dict";
 
   auto dict_values = obj.cast<py::dict>();
-  std::vector<std::pair<std::string, ValuePtr>> key_values;
+  std::vector<std::pair<ValuePtr, ValuePtr>> key_values;
   for (auto item : dict_values) {
-    if (!py::isinstance<py::str>(item.first)) {
-      MS_LOG(ERROR) << "The key of dict is only support str.";
-      return nullptr;
-    }
-    std::string key = py::str(item.first);
-    ValuePtr out = nullptr;
-    bool success = ConvertData(dict_values[item.first], &out, use_signature);
+    ValuePtr key = nullptr;
+    ValuePtr value = nullptr;
+    bool success = ConvertData(py::cast<py::object>(item.first), &key, use_signature) &&
+                   ConvertData(py::cast<py::object>(item.second), &value, use_signature);
     if (!success) {
       return nullptr;
     }
-    key_values.emplace_back(key, out);
+    key_values.emplace_back(key, value);
   }
   return std::make_shared<ValueDictionary>(key_values);
 }
@@ -248,7 +247,7 @@ ValuePtr ConvertModuleNameSpace(const py::object &obj) {
 
 ValuePtr ConvertMsClass(const py::object &obj) {
   MS_LOG(DEBUG) << "Converting ms class";
-  // Convert class instance decorated with ms_class.
+  // Convert class instance decorated with jit_class.
   if (py::hasattr(obj, PYTHON_PARSE_METHOD)) {
     MS_LOG(DEBUG) << "Convert obj to func graph.";
     FuncGraphPtr func_graph = ConvertToFuncGraph(obj);
@@ -404,13 +403,13 @@ ValuePtr ConvertOtherObj(const py::object &obj, bool forbid_reuse = false) {
   // Start RESOLVE_TYPE_INVALID...
   // The fallback feature is enabled in default.
   // Not support change the flag during the process is alive.
-  static const auto support_fallback = common::GetEnv("MS_DEV_ENABLE_FALLBACK");
-  static const auto use_fallback = (support_fallback != "0");
+  static const auto use_fallback = (common::GetEnv("MS_DEV_ENABLE_FALLBACK") != "0");
   if (use_fallback) {
     if (obj_type == RESOLVE_TYPE_NUMPY_INT_NUMBER || obj_type == RESOLVE_TYPE_NUMPY_FLOAT_NUMBER) {
       return ConvertConstantNumpyNumber(obj, obj_type);
     }
     auto res = std::make_shared<InterpretedObject>(obj, py::str(obj));
+    MS_EXCEPTION_IF_NULL(res);
     MS_LOG(DEBUG) << "Get interpreted object: " << res->ToString();
     return res;
   }
@@ -513,6 +512,7 @@ static const std::vector<DataConverterPtr> &GetDataConverters() {
     std::make_shared<ByTypeDataConverter<MetaTensor>>(ObjCast<MetaTensorPtr>),
     std::make_shared<ByTypeDataConverter<CSRTensor>>(ObjCast<CSRTensorPtr>),
     std::make_shared<ByTypeDataConverter<COOTensor>>(ObjCast<COOTensorPtr>),
+    std::make_shared<ByTypeDataConverter<MapTensor>>(ObjCast<MapTensorPtr>),
     std::make_shared<ByTypeDataConverter<py::tuple>>(ConvertTuple),
     std::make_shared<ByTypeDataConverter<py::list>>(ConvertList),
     std::make_shared<ByTypeDataConverter<py::bool_>>(PyCast<BoolImm, bool>),

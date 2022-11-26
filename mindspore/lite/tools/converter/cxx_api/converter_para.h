@@ -51,13 +51,14 @@ struct ConverterPara {
   DataType output_data_type = DataType::kNumberTypeFloat32;
   ModelType export_mindir = kMindIR_Lite;
   std::string decrypt_key;
-  std::string decrypt_mode;
+  std::string decrypt_mode = "AES-GCM";
   std::string encrypt_key;
   std::string encrypt_mode = "AES-GCM";  // inner
   bool enable_encryption = false;
   bool pre_infer = false;
   bool train_model = false;
   bool no_fusion = false;
+  bool is_runtime_converter = false;
   std::set<std::string> fusion_blacklists;
 
   // inner
@@ -65,6 +66,7 @@ struct ConverterPara {
   lite::quant::CommonQuantParam commonQuantParam;
   lite::quant::MixedBitWeightQuantParam mixedBitWeightQuantParam;
   lite::quant::FullQuantParam fullQuantParam;
+  lite::quant::WeightQuantParam weightQuantParam;
   lite::preprocess::DataPreProcessParam dataPreProcessParam;
   lite::acl::AclModelOptionCfg aclModelOptionCfgParam;
   lite::micro::MicroParam microParam;

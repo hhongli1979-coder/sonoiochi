@@ -46,9 +46,9 @@ bool CopySameTypeMem(void *dst_ptr, size_t dst_size, const void *src_ptr, size_t
   }
 }
 }  // namespace
-CPUDeviceAddress::~CPUDeviceAddress() { ClearDeviceMemory(); }
+CPUDeviceAddress::~CPUDeviceAddress() { DoClearDeviceMemory(); }
 
-void CPUDeviceAddress::ClearDeviceMemory() {
+void CPUDeviceAddress::DoClearDeviceMemory() {
   if (ptr_ == nullptr) {
     return;
   }
@@ -57,6 +57,8 @@ void CPUDeviceAddress::ClearDeviceMemory() {
     ptr_ = nullptr;
   }
 }
+
+void CPUDeviceAddress::ClearDeviceMemory() { DoClearDeviceMemory(); }
 
 bool CPUDeviceAddress::DumpMemToFile(const std::string &filepath, const std::string &, const ShapeVector &host_shape,
                                      TypeId host_type, bool) const {
@@ -144,10 +146,10 @@ bool CPUDeviceAddress::SyncHostToDevice(const ShapeVector &, size_t size, TypeId
     }
 
     // If the value of host is a scalar type, then the host addr is a temporary address, which will be released after
-    // the sync ends. Therefore, if the value is less than 16, it needs to be copied.
+    // the sync ends. Therefore, if the value is a string type or whose length is less than 16, it needs to be copied.
 #ifndef __APPLE__
     const size_t kCopySize = 16;
-    if (size <= kCopySize) {
+    if (size <= kCopySize || type == kObjectTypeString) {
       return ((memcpy_s(ptr_, size, host_ptr, size) != EOK) ? false : true);
     }
 #endif

@@ -18,6 +18,7 @@ from __future__ import absolute_import
 
 from copy import copy
 import sys
+import math
 import numbers
 import numpy as np
 from mindspore import log as logger
@@ -26,6 +27,7 @@ from mindspore._c_expression import ParamInfo
 from mindspore.common import dtype as mstype
 from mindspore import context
 from mindspore.parallel._utils import _get_parallel_mode
+from mindspore.common._utils import split_to_slice_if_need
 from mindspore.common.initializer import initializer
 from mindspore.common.tensor import Tensor
 from mindspore._checkparam import Validator
@@ -33,10 +35,11 @@ from mindspore._c_expression import Tensor as Tensor_
 from mindspore.parallel._tensor import _get_slice_index
 from mindspore.parallel._auto_parallel_context import auto_parallel_context
 from mindspore.parallel._ps_context import _is_role_worker, _is_role_pserver, _is_role_sched, _clone_hash_table, \
-    _is_fl_mode, _enable_distributed_mindrt
+                                           _is_ps_mode
 from mindspore.parallel._ps_context import _reinsert_hash_table_size
 from mindspore.parallel._ps_context import _insert_weight_init_info, _insert_accumu_init_info
 from mindspore.common.seed import _get_global_and_op_seed
+import mindspore.common._monad as monad
 
 __all__ = ['Parameter', 'ParameterTuple']
 
@@ -89,7 +92,7 @@ def _get_unique_parameter_key():
 class Parameter(Tensor_):
     """
     `Parameter` is a `Tensor` subclass, when they are assigned as Cell attributes they are automatically added to
-    the list of its parameters, and will appear e.g. in `cell.get_parameters()` iterator.
+    the list of its parameters, and will appear, e.g. in `cell.get_parameters()` iterator.
 
     Note:
         In auto_parallel mode of  "semi_auto_parallel" and "auto_parallel", if init `Parameter` by
@@ -144,7 +147,7 @@ class Parameter(Tensor_):
         layerwise_parallel (bool): When layerwise_parallel is true in data/hybrid parallel mode,
             broadcast and gradients communication would not be applied to parameters. Default: False.
         parallel_optimizer (bool): It is used to filter the weight shard operation in semi auto or auto parallel
-            mode. It works only when enable parallel optimizer in `mindspore.context.set_auto_parallel_context()`.
+            mode. It works only when enable parallel optimizer in `mindspore.set_auto_parallel_context()`.
             Default: True.
 
     Examples:
@@ -217,9 +220,23 @@ class Parameter(Tensor_):
         self._cast_type = None
         self._unique = False
         self.is_in_parallel = _is_in_parallel_mode()
+        self.is_in_shard = False
         self._pipeline_stage_list = []
+        if -1 in self.shape:
+            raise ValueError(f"All shape elements of the Parameter must be positive. But got None.")
         if isinstance(default_input, (Tensor_, Tensor)):
             Tensor_.__init__(self, default_input.dtype, default_input.shape)
+
+            # At embedding cache scenes, we need limit the size of memory for parameter.
+            # And save out range data to persistent storage to support TB-Level size parameter.
+            slice_num_of_persistent_data = split_to_slice_if_need(default_input.dtype, default_input.shape)
+            if slice_num_of_persistent_data > 1:
+                data_shape = list(default_input.shape)
+                slice_first_dim = math.ceil(data_shape[0] / slice_num_of_persistent_data)
+                data_shape[0] = slice_first_dim
+                self.param_info.parameter_persistent_slice_shape = data_shape
+                self.param_info.use_persistent_storage = True
+
         elif isinstance(default_input, int):
             Tensor_.__init__(self, mstype.int64, ())
         elif isinstance(default_input, float):
@@ -230,6 +247,9 @@ class Parameter(Tensor_):
             raise TypeError(f"The type of the argument 'default_input' must be in ['Tensor', 'int', 'float',"
                             f" 'numpy.ndarray', 'list']. But got type {type(default_input)}.")
         self.param_info.parameter_shape = self.shape
+
+        import mindspore.ops.operations.other_ops as other_ops
+        self.load = other_ops.Load()
 
     def __deepcopy__(self, memodict):
         new_obj = Parameter(self)
@@ -258,13 +278,6 @@ class Parameter(Tensor_):
         return new_type
 
     @staticmethod
-    def _not_init_data():
-        is_worker_or_server = (_is_role_worker() or _is_role_pserver()) and not _enable_distributed_mindrt()
-        if not _is_fl_mode() and (is_worker_or_server or _is_role_sched() or _is_in_parallel_mode()):
-            return True
-        return False
-
-    @staticmethod
     def _get_parameter_new_args(data, rc):
         """Set `set_data` of current `Parameter`."""
         if isinstance(data, bool):
@@ -278,8 +291,7 @@ class Parameter(Tensor_):
                 # make a copy of Tensor to init the parameter.
                 return (Tensor, data.asnumpy())
 
-            is_worker_or_server = (_is_role_worker() or _is_role_pserver()) and not _enable_distributed_mindrt()
-            not_init_data = not _is_fl_mode() and (is_worker_or_server or _is_role_sched() or _is_in_parallel_mode())
+            not_init_data = _is_role_sched() or _is_in_parallel_mode()
             if not_init_data:
                 # do not init data while in auto parallel.
                 return (Tensor, None, data.dtype, data.shape, data.init)
@@ -297,19 +309,33 @@ class Parameter(Tensor_):
 
         Note:
             It only works when a running task is in the parameter server mode.
+            It is supported only in graph mode.
 
         Args:
             init_in_server (bool): Whether trainable parameter updated by parameter server is
                 initialized on server. Default: False.
         """
-        if not(_is_role_worker() or _is_role_pserver() or _is_role_sched()):
+        if not _is_ps_mode() or not (_is_role_worker() or _is_role_pserver() or _is_role_sched()):
             raise RuntimeError("Must complete following two steps before calling set_param_ps: \n"
                                "1. context.set_ps_context(enable_ps=True) \n"
                                "2. export MS_ROLE environment variable \n"
                                "Please refer to the official website for detailed usage.")
+
+        if context.get_context("mode") == context.PYNATIVE_MODE:
+            raise RuntimeError("Parameter server training is not supported in pynative mode currently."
+                               "Please switch to graph mode and retry.")
         self.is_param_ps = True
         self.init_in_server = init_in_server
         self.param_info.init_in_server = init_in_server
+
+    def copy(self):
+        """
+        Copy the parameter.
+
+        Returns:
+            Parameter, a new parameter.
+        """
+        return self.clone(init='same')
 
     def set_param_fl(self, push_to_server=False, pull_from_server=False, requires_aggr=True):
         """
@@ -337,6 +363,16 @@ class Parameter(Tensor_):
         `init_data` the initialized Parameter with data will be recorded here.
         """
         return self._inited_param
+
+    @property
+    def param_info(self):
+        return self._param_info
+
+    @param_info.setter
+    def param_info(self, param_info_):
+        param_info_.obj = self
+        self._param_info = param_info_
+        Tensor_.param_info.fset(self, param_info_)
 
     @property
     def name(self):
@@ -406,9 +442,10 @@ class Parameter(Tensor_):
         """
         Get the communication recompute status(bool) of optimizer parallel for the parameter.
 
-        In `AUTO_PARALLEL` and `SEMI_AUTO_PARALLEL` mode, when applying parallel optimizer, some AllGather operators
+        In `AUTO_PARALLEL` and `SEMI_AUTO_PARALLEL` mode, when applying parallel optimizer,
+        some :class:`mindspore.ops.AllGather` operators
         used for parameters gathering are inserted automatically. It is used to control the recompute attr for those
-        AllGather operators.
+        :class:`mindspore.ops.AllGather` operators.
 
         Note:
             - Only `Graph` mode is supported.
@@ -447,7 +484,15 @@ class Parameter(Tensor_):
             Parameter, a new parameter.
         """
         x = copy(self)
-        x.param_info = self.param_info.clone()
+        param_info_clone = self.param_info.clone()
+        info = self.param_info
+        if hasattr(info, "cloned_obj"):
+            info.cloned_obj.append(x)
+        else:
+            info.cloned_obj = [x]
+        self.param_info = info
+        param_info_clone.obj = x
+        x.param_info = param_info_clone
         x.is_init = False
         x.init = self.init
         x.is_param_ps = self.is_param_ps
@@ -486,7 +531,7 @@ class Parameter(Tensor_):
         Get the optimizer parallel status(bool) of the parameter.
 
         It is used to filter the weight shard operation in `AUTO_PARALLEL` and `SEMI_AUTO_PARALLEL` mode. It works only
-        when enable parallel optimizer in `mindspore.context.set_auto_parallel_context()`.
+        when enable parallel optimizer in `mindspore.set_auto_parallel_context()`.
         """
         return self.param_info.parallel_optimizer
 
@@ -534,10 +579,6 @@ class Parameter(Tensor_):
     def requires_grad(self):
         """
         Return whether the parameter requires gradient.
-
-        The main function of requires_grad is to tell auto grad to start recording operations on a Tensor.
-        If a Tensor has requires_grad=False, then Tensor requires_grad will make auto grad start recording
-        operations on the tensor.
         """
         return self.param_info.requires_grad
 
@@ -551,6 +592,20 @@ class Parameter(Tensor_):
     def data(self):
         """Return the parameter object."""
         return self
+
+    def value(self):
+        """
+        Return the value of parameter object.
+
+        Examples:
+            >>> from mindspore import Tensor, Parameter
+            >>> import numpy as np
+            >>> x = Parameter(Tensor(np.array([1, 2], dtype=np.float32)), name="param")
+            >>> x_value = x.value()
+            >>> print(x_value)
+            [1.  2.]
+        """
+        return self.load(self, monad.U)
 
     def _update_tensor_data(self, data):
         """Update the parameter by a Tensor."""
@@ -698,11 +753,8 @@ class Parameter(Tensor_):
 
         init_data_args = self._get_init_data_args(layout)
 
-        if _is_role_pserver() and not _enable_distributed_mindrt():
-            return self
-
         if self.init_in_server and self.is_param_ps and isinstance(self.init_mode, Tensor) and \
-           self.init_mode.init is not None and (_is_role_worker() or _is_role_sched()):
+                self.init_mode.init is not None and (_is_role_worker() or _is_role_sched()):
             if self.cache_enable:
                 data = self.init_mode.init_data(*init_data_args)
             else:
@@ -725,6 +777,7 @@ class ParameterTuple(tuple):
     Note:
         It is used to store the parameters of the network into the parameter tuple collection.
     """
+
     def __new__(cls, iterable):
         """Create instance object of ParameterTuple."""
         data = tuple(iterable)
@@ -753,11 +806,12 @@ class ParameterTuple(tuple):
 
             init (Union[Tensor, str, numbers.Number]): Clone the shape and dtype of Parameters in ParameterTuple and
                 set  data according to `init`. Default: 'same'.
-                If `init` is a `Tensor` , set the new Parameter data to the input Tensor.
-                If `init` is `numbers.Number` , set the new Parameter data to the input number.
-                If `init` is a `str`, data will be seted according to the initialization method of the same name in
-                the `Initializer`.
-                If `init` is 'same', the new Parameter has the same value with the original Parameter.
+
+                - If `init` is a `Tensor` , set the new Parameter data to the input Tensor.
+                - If `init` is `numbers.Number` , set the new Parameter data to the input number.
+                - If `init` is a `str`, data will be set according to the initialization method of the same name in
+                  the `Initializer`.
+                - If `init` is 'same', the new Parameter has the same value with the original Parameter.
 
 
         Returns:

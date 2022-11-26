@@ -60,14 +60,10 @@ class FileWriter:
         ...         {"file_name": "3.jpg", "label": 99,
         ...          "data": b"\xaf\xafU<\xb8|6\xbd}\xc1\x99[\xeaj+\x8f\x84\xd3\xcc\xa0,i\xbb\xb9-\xcdz\xecp{T\xb1"}]
         >>> writer = FileWriter(file_name="test.mindrecord", shard_num=1, overwrite=True)
-        >>> writer.add_schema(schema_json, "test_schema")
-        0
-        >>> writer.add_index(indexes)
-        MSRStatus.SUCCESS
-        >>> writer.write_raw_data(data)
-        MSRStatus.SUCCESS
-        >>> writer.commit()
-        MSRStatus.SUCCESS
+        >>> schema_id = writer.add_schema(schema_json, "test_schema")
+        >>> status = writer.add_index(indexes)
+        >>> status = writer.write_raw_data(data)
+        >>> status = writer.commit()
     """
 
     def __init__(self, file_name, shard_num=1, overwrite=False):
@@ -130,17 +126,12 @@ class FileWriter:
             >>> data = [{"file_name": "1.jpg", "label": 0,
             ...          "data": b"\x10c\xb3w\xa8\xee$o&<q\x8c\x8e(\xa2\x90\x90\x96\xbc\xb1\x1e\xd4QER\x13?\xff"}]
             >>> writer = FileWriter(file_name="test.mindrecord", shard_num=1, overwrite=True)
-            >>> writer.add_schema(schema_json, "test_schema")
-            0
-            >>> writer.write_raw_data(data)
-            MSRStatus.SUCCESS
-            >>> writer.commit()
-            MSRStatus.SUCCESS
+            >>> schema_id = writer.add_schema(schema_json, "test_schema")
+            >>> status = writer.write_raw_data(data)
+            >>> status = writer.commit()
             >>> write_append = FileWriter.open_for_append("test.mindrecord")
-            >>> write_append.write_raw_data(data)
-            MSRStatus.SUCCESS
-            >>> write_append.commit()
-            MSRStatus.SUCCESS
+            >>> status = write_append.write_raw_data(data)
+            >>> status = write_append.commit()
         """
         if platform.system().lower() == "windows":
             file_name = file_name.replace("\\", "/")
@@ -172,7 +163,7 @@ class FileWriter:
         The schema is added to describe the raw data to be written.
 
         Note:
-            Please refer to the Examples of class: `mindspore.mindrecord.FileWriter`.
+            Please refer to the Examples of class: `mindspore.mindrecord.FileWriter` .
 
         Args:
             content (dict): Dictionary of schema content.
@@ -195,13 +186,14 @@ class FileWriter:
     def add_index(self, index_fields):
         """
         Select index fields from schema to accelerate reading.
+        schema is added through `add_schema` .
 
         Note:
             The index fields should be primitive type. e.g. int/float/str.
             If the function is not called, the fields of the primitive type
             in schema are set as indexes by default.
 
-            Please refer to the Examples of class: `mindspore.mindrecord.FileWriter`.
+            Please refer to the Examples of class: `mindspore.mindrecord.FileWriter` .
 
         Args:
             index_fields (list[str]): fields from schema.
@@ -225,56 +217,10 @@ class FileWriter:
                 raise ParamTypeError('index field', 'str')
         return self._header.add_index_fields(index_fields)
 
-    def _verify_based_on_schema(self, raw_data):
-        """
-        Verify data according to schema and remove invalid data if validation failed.
-
-        1) allowed data type contains: "int32", "int64", "float32", "float64", "string", "bytes".
-
-        Args:
-           raw_data (list[dict]): List of raw data.
-        """
-        error_data_dic = {}
-        schema_content = self._header.schema
-        for field in schema_content:
-            for i, v in enumerate(raw_data):
-                if i in error_data_dic:
-                    continue
-
-                if field not in v:
-                    error_data_dic[i] = "for schema, {} th data is wrong, " \
-                                        "there is not '{}' object in the raw data.".format(i, field)
-                    continue
-                field_type = type(v[field]).__name__
-                if field_type not in VALUE_TYPE_MAP:
-                    error_data_dic[i] = "for schema, {} th data is wrong, " \
-                                        "data type for '{}' is not matched.".format(i, field)
-                    continue
-
-                if schema_content[field]["type"] not in VALUE_TYPE_MAP[field_type]:
-                    error_data_dic[i] = "for schema, {} th data is wrong, " \
-                                        "data type for '{}' is not matched.".format(i, field)
-                    continue
-
-                if field_type == 'ndarray':
-                    if 'shape' not in schema_content[field]:
-                        error_data_dic[i] = "for schema, {} th data is wrong, " \
-                                            "data type for '{}' is not matched.".format(i, field)
-                    else:
-                        try:
-                            np.reshape(v[field], schema_content[field]['shape'])
-                        except ValueError:
-                            error_data_dic[i] = "for schema, {} th data is wrong, " \
-                                                "data type for '{}' is not matched.".format(i, field)
-        error_data_dic = sorted(error_data_dic.items(), reverse=True)
-        for i, v in error_data_dic:
-            raw_data.pop(i)
-            logger.warning(v)
-
     def open_and_set_header(self):
         """
         Open writer and set header which stores meta information. The function is only used for parallel \
-        writing and is called before the `write_raw_data`.
+        writing and is called before the `write_raw_data` .
 
         Returns:
             MSRStatus, SUCCESS or FAILED.
@@ -297,7 +243,7 @@ class FileWriter:
         files after the raw data is verified against the schema.
 
         Note:
-            Please refer to the Examples of class: `mindspore.mindrecord.FileWriter`.
+            Please refer to the Examples of class: `mindspore.mindrecord.FileWriter` .
 
         Args:
            raw_data (list[dict]): List of raw data.
@@ -320,7 +266,7 @@ class FileWriter:
         if not isinstance(raw_data, list):
             raise ParamTypeError('raw_data', 'list')
         if self._flush and not self._append:
-            raise RuntimeError("Unexpected error. Not allow to call `write_raw_data` on flushed MindRecord files." \
+            raise RuntimeError("Not allowed to call `write_raw_data` on flushed MindRecord files." \
                                "When creating new Mindrecord files, please remove `commit` before `write_raw_data`." \
                                "In other cases, when appending to existing MindRecord files, " \
                                "please call `open_for_append` first and then `write_raw_data`.")
@@ -337,7 +283,6 @@ class FileWriter:
         the MindRecord file can store. If the size of header is larger than \
         the default size (16MB), users need to call the API to set a proper size.
 
-
         Args:
             header_size (int): Size of header, between 16*1024(16KB) and
                 128*1024*1024(128MB).
@@ -352,8 +297,7 @@ class FileWriter:
         Examples:
             >>> from mindspore.mindrecord import FileWriter
             >>> writer = FileWriter(file_name="test.mindrecord", shard_num=1)
-            >>> writer.set_header_size(1 << 25) # 32MB
-            MSRStatus.SUCCESS
+            >>> status = writer.set_header_size(1 << 25) # 32MB
         """
         return self._writer.set_header_size(header_size)
 
@@ -378,8 +322,7 @@ class FileWriter:
         Examples:
             >>> from mindspore.mindrecord import FileWriter
             >>> writer = FileWriter(file_name="test.mindrecord", shard_num=1)
-            >>> writer.set_page_size(1 << 26) # 128MB
-            MSRStatus.SUCCESS
+            >>> status = writer.set_page_size(1 << 26)  # 64MB
         """
         return self._writer.set_page_size(page_size)
 
@@ -388,7 +331,7 @@ class FileWriter:
         Flush data in memory to disk and generate the corresponding database files.
 
         Note:
-            Please refer to the Examples of class: `mindspore.mindrecord.FileWriter`.
+            Please refer to the Examples of class: `mindspore.mindrecord.FileWriter` .
 
         Returns:
             MSRStatus, SUCCESS or FAILED.
@@ -457,6 +400,52 @@ class FileWriter:
             error = "Field '{}' contains illegal attributes.".format(v)
             return False, error
         return True, ''
+
+    def _verify_based_on_schema(self, raw_data):
+        """
+        Verify data according to schema and remove invalid data if validation failed.
+
+        1) allowed data type contains: "int32", "int64", "float32", "float64", "string", "bytes".
+
+        Args:
+           raw_data (list[dict]): List of raw data.
+        """
+        error_data_dic = {}
+        schema_content = self._header.schema
+        for field in schema_content:
+            for i, v in enumerate(raw_data):
+                if i in error_data_dic:
+                    continue
+
+                if field not in v:
+                    error_data_dic[i] = "for schema, {} th data is wrong, " \
+                                        "there is not '{}' object in the raw data.".format(i, field)
+                    continue
+                field_type = type(v[field]).__name__
+                if field_type not in VALUE_TYPE_MAP:
+                    error_data_dic[i] = "for schema, {} th data is wrong, " \
+                                        "data type for '{}' is not matched.".format(i, field)
+                    continue
+
+                if schema_content[field]["type"] not in VALUE_TYPE_MAP[field_type]:
+                    error_data_dic[i] = "for schema, {} th data is wrong, " \
+                                        "data type for '{}' is not matched.".format(i, field)
+                    continue
+
+                if field_type == 'ndarray':
+                    if 'shape' not in schema_content[field]:
+                        error_data_dic[i] = "for schema, {} th data is wrong, " \
+                                            "data type for '{}' is not matched.".format(i, field)
+                    else:
+                        try:
+                            np.reshape(v[field], schema_content[field]['shape'])
+                        except ValueError:
+                            error_data_dic[i] = "for schema, {} th data is wrong, " \
+                                                "data type for '{}' is not matched.".format(i, field)
+        error_data_dic = sorted(error_data_dic.items(), reverse=True)
+        for i, v in error_data_dic:
+            raw_data.pop(i)
+            logger.warning(v)
 
     def _validate_schema(self, content):
         """

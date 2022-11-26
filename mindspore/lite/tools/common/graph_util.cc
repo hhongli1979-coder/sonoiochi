@@ -24,7 +24,6 @@
 #include "tools/common/meta_graph_utils.h"
 #include "schema/inner/model_generated.h"
 #include "tools/common/tensor_util.h"
-#include "tools/common/node_util.h"
 #include "src/common/log_adapter.h"
 #include "src/common/utils.h"
 #include "nnacl/op_base.h"
@@ -232,6 +231,7 @@ OpDefCopyer GetSimpleOpCopyer() {
 
 STATUS AddTensor2Node(schema::MetaGraphT *graphT, uint32_t nodeIdx, std::unique_ptr<TensorT> tensor,
                       InsertPlace place) {
+  MS_CHECK_TRUE_MSG(graphT != nullptr, RET_NULL_PTR, "graphT is nullptr");
   if (nodeIdx >= graphT->nodes.size()) {
     MS_LOG(ERROR) << "nodeIdx out of range: " << nodeIdx;
     return RET_PARAM_INVALID;
@@ -472,6 +472,10 @@ STATUS ValidateFileStr(const std::string &modelFile, const std::string &fileType
 }
 
 void SetSubgraphTensorIndices(schema::MetaGraphT *meta_graphT) {
+  if (meta_graphT == nullptr) {
+    MS_LOG(ERROR) << "meta_graphT is nullptr.";
+    return;
+  }
   for (auto &subgraph : meta_graphT->subGraph) {
     std::vector<uint32_t> subgraph_indices{};
     subgraph_indices.assign(subgraph->inputIndices.begin(), subgraph->inputIndices.end());
@@ -535,14 +539,18 @@ TypeId GetAbstractTensorDtype(const abstract::AbstractTensorPtr &tensor) {
     return kTypeUnknown;
   }
   auto type_ptr = tensor->element()->GetTypeTrack();
+  MS_CHECK_TRUE_MSG(type_ptr != nullptr, kTypeUnknown, "type_ptr is nullptr");
   return type_ptr->type_id();
 }
 
 TypeId GetParameterDtype(const ParameterPtr &param_node) {
+  MS_CHECK_TRUE_MSG(param_node != nullptr, kTypeUnknown, "param_node is nullptr");
   auto abstract_base = param_node->abstract();
+  MS_CHECK_TRUE_MSG(abstract_base != nullptr, kTypeUnknown, "abstract_base is nullptr");
   auto abstract_tensor = abstract_base->cast<abstract::AbstractTensorPtr>();
   MS_CHECK_TRUE_MSG(abstract_tensor != nullptr, kTypeUnknown, "Cast to abstract tensor failed!");
   auto type_ptr = abstract_tensor->element()->GetTypeTrack();
+  MS_CHECK_TRUE_MSG(type_ptr != nullptr, kTypeUnknown, "type_ptr is nullptr");
   return type_ptr->type_id();
 }
 
@@ -607,7 +615,9 @@ STATUS UpdateFuncGraphInputAndOutputNames(const FuncGraphPtr &func_graph) {
   for (auto &input : func_graph->get_inputs()) {
     auto abstract = input->abstract();
     MS_CHECK_TRUE_MSG(abstract != nullptr, RET_ERROR, "Abstract is nullptr.");
-    abstract->set_name(input->fullname_with_scope());
+    if (abstract->name().empty()) {
+      abstract->set_name(input->fullname_with_scope());
+    }
   }
   // update graph output names
   std::vector<std::pair<AnfNodePtr, int64_t>> outputs;
@@ -627,9 +637,7 @@ STATUS UpdateFuncGraphInputAndOutputNames(const FuncGraphPtr &func_graph) {
   for (size_t i = 0; i < updated_output_names.size(); ++i) {
     auto abstract = GetAbstractFromCNode(outputs[i]);
     if (abstract == nullptr) {
-      MS_LOG(ERROR) << "Get abstract failed from node: " << outputs[i].first->fullname_with_scope()
-                    << " output idx: " << outputs[i].second;
-      return lite::RET_ERROR;
+      abstract = outputs[i].first->abstract();
     }
     abstract->set_name(updated_output_names[i]);
   }
@@ -637,6 +645,7 @@ STATUS UpdateFuncGraphInputAndOutputNames(const FuncGraphPtr &func_graph) {
 }
 
 STATUS UpdateGraphOutputName(schema::MetaGraphT *meta_graph) {
+  MS_CHECK_TRUE_MSG(meta_graph != nullptr, RET_NULL_PTR, "meta_graph is nullptr");
   auto output_names = ConverterInnerContext::GetInstance()->GetGraphOutputTensorNames();
   if (output_names.size() > meta_graph->outputIndex.size()) {
     MS_LOG(ERROR) << "the num of setting output_names is greater than actual, " << output_names.size() << " > "
@@ -676,7 +685,7 @@ int TransferMetaGraph(const schema::MetaGraphT &graph, void **model_buf, size_t 
     MS_LOG(ERROR) << "GetBufferPointer nullptr";
     return RET_ERROR;
   }
-  *model_buf = new char[*size];
+  *model_buf = new (std::nothrow) char[*size];
   if (*model_buf == nullptr) {
     MS_LOG(ERROR) << "malloc model_buf failed";
     return RET_ERROR;

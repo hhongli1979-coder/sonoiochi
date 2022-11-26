@@ -14,12 +14,11 @@
  * limitations under the License.
  */
 #include "minddata/dataset/util/arena.h"
-#include <unistd.h>
 #include <utility>
 #include "minddata/dataset/util/log_adapter.h"
 #include "minddata/dataset/util/system_pool.h"
 #ifdef WITH_BACKEND
-#include "mindspore/ccsrc/include/backend/data_queue/data_queue_mgr.h"
+#include "mindspore/ccsrc/runtime/hardware/device_context_manager.h"
 #endif
 namespace mindspore {
 namespace dataset {
@@ -160,7 +159,7 @@ Status ArenaImpl::FreeAndAlloc(void **pp, size_t old_sz, size_t new_sz) {
   void *q = *pp;
   RETURN_IF_NOT_OK(Allocate(new_sz, &p));
   errno_t err = memmove_s(p, new_sz, q, old_sz);
-  if (err) {
+  if (err != EOK) {
     RETURN_STATUS_UNEXPECTED("Error from memmove: " + std::to_string(err));
   }
   *pp = p;
@@ -202,7 +201,7 @@ Status ArenaImpl::Reallocate(void **pp, size_t old_sz, size_t new_sz) {
       if (addr != hdr.addr) {
         errno_t err =
           memmove_s(get_user_addr(newHdr), (req_blk * ARENA_BLK_SZ) - ARENA_WALL_OVERHEAD_SZ, oldAddr, old_sz);
-        if (err) {
+        if (err != EOK) {
           RETURN_STATUS_UNEXPECTED("Error from memmove: " + std::to_string(err));
         }
       }
@@ -247,9 +246,15 @@ Status Arena::Init() {
     int64_t sz = size_in_MB_ * 1048576L;
 #ifdef WITH_BACKEND
     if (is_cuda_malloc_) {
-      ptr_ = device::DataQueueMgr::GetInstance().AllocHostMem("GPU", sz);
+      auto ms_context = MsContext::GetInstance();
+      RETURN_UNEXPECTED_IF_NULL(ms_context);
+      auto device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
+        {ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET), ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
+      RETURN_UNEXPECTED_IF_NULL(device_context);
+      RETURN_UNEXPECTED_IF_NULL(device_context->device_res_manager_);
+      ptr_ = device_context->device_res_manager_->AllocateHostMemory(sz);
     } else {
-      ptr_ = device::DataQueueMgr::GetInstance().AllocHostMem("Others", sz);
+      ptr_ = std::shared_ptr<void>(::malloc(sz), ::free);
     }
 #else
     ptr_ = std::shared_ptr<void>(::malloc(sz), ::free);

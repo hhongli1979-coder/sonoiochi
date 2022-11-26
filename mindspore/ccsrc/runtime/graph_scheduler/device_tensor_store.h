@@ -44,6 +44,7 @@ class DeviceTensorStore {
   //  Support value modifiable.
   void Insert(AnfNode *key, const DeviceTensorPtr &value) {
     MS_EXCEPTION_IF_NULL(key);
+    MS_EXCEPTION_IF_NULL(value);
     std::unique_lock<std::shared_mutex> lock(map_mutex_);
     const auto &iter = device_tensors_.find(key);
     if (iter == device_tensors_.end()) {
@@ -52,6 +53,7 @@ class DeviceTensorStore {
     }
 
     for (size_t i = 0; i < iter->second.size(); ++i) {
+      MS_EXCEPTION_IF_NULL(iter->second[i]);
       if (iter->second[i]->GetDeviceType() == value->GetDeviceType()) {
         iter->second[i] = value;
         return;
@@ -81,7 +83,7 @@ class DeviceTensorStore {
     }
   }
 
-  DeviceTensor *Fetch(AnfNode *key, DeviceTensorType value_type) const {
+  DeviceTensorPtr Fetch(AnfNode *key, DeviceTensorType value_type) const {
     MS_EXCEPTION_IF_NULL(key);
     std::shared_lock<std::shared_mutex> lock(map_mutex_);
     const auto &iter = device_tensors_.find(key);
@@ -89,7 +91,7 @@ class DeviceTensorStore {
       for (const auto &device_tensor : iter->second) {
         MS_EXCEPTION_IF_NULL(device_tensor);
         if (device_tensor->GetDeviceType() == value_type) {
-          return device_tensor.get();
+          return device_tensor;
         }
       }
     }

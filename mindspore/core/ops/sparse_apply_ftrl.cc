@@ -53,20 +53,22 @@ abstract::TupleShapePtr SparseApplyFtrlInferShape(const PrimitivePtr &primitive,
   auto indices_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kIndicesIndex]->BuildShape())[kShape];
   auto grad_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kGradIndex]->BuildShape())[kShape];
 
+  int64_t batch_rank = 0;
+  if (primitive->HasAttr(kBatchRank)) {
+    batch_rank = GetValue<int64_t>(primitive->GetAttr(kBatchRank));
+  }
   (void)CheckAndConvertUtils::CheckValue("var shape", var_shape, kEqual, "accum shape", accum_shape, prim_name);
   (void)CheckAndConvertUtils::CheckValue("var shape", var_shape, kEqual, "linear shape", linear_shape, prim_name);
   // indices rank == 1
-  (void)CheckAndConvertUtils::CheckInteger("indices rank", indices_shape.size(), kEqual, 1, prim_name);
+  (void)CheckAndConvertUtils::CheckInteger("indices rank", indices_shape.size(), kEqual, batch_rank + 1, prim_name);
   // grad_shape[0] == indices_shape[0]
-  (void)CheckAndConvertUtils::CheckInteger("grad rank", grad_shape.size(), kGreaterEqual, 1, prim_name);
-  (void)CheckAndConvertUtils::CheckValue("grad_shape[0]", grad_shape[0], kEqual, "indices_shape[0]", indices_shape[0],
-                                         prim_name);
+  (void)CheckAndConvertUtils::CheckInteger("grad rank", grad_shape.size(), kGreaterEqual, batch_rank + 1, prim_name);
+  (void)CheckAndConvertUtils::CheckValue("grad_shape[0]", grad_shape[batch_rank], kEqual, "indices_shape[0]",
+                                         indices_shape[batch_rank], prim_name);
   // grad_shape[1:] == var_shape[1:] while grad_shape[0] == indices_shape[0]
-  if (var_shape.size() > 1) {
-    auto left_shape = var_shape;
-    auto right_shape = grad_shape;
-    left_shape.erase(left_shape.begin());
-    right_shape.erase(right_shape.begin());
+  if (var_shape.size() > LongToSize(batch_rank + 1)) {
+    ShapeVector left_shape(var_shape.begin() + batch_rank + 1, var_shape.end());
+    ShapeVector right_shape(grad_shape.begin() + batch_rank + 1, grad_shape.end());
     (void)CheckAndConvertUtils::CheckValue("var_shape[1:]", left_shape, kEqual, "grad_shape[1:]", right_shape,
                                            prim_name);
   }
@@ -134,7 +136,6 @@ void SparseApplyFtrl::Init(float lr, float l1, float l2, float lr_power, bool us
   set_use_locking(use_locking);
 }
 
-MIND_API_OPERATOR_IMPL(SparseApplyFtrl, BaseOperator);
 AbstractBasePtr SparseApplyFtrlInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                      const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
@@ -152,14 +153,14 @@ AbstractBasePtr SparseApplyFtrlInfer(const abstract::AnalysisEnginePtr &, const 
   (void)CheckAndConvertUtils::CheckValue(kL1, l1, kGreaterEqual, 0.0f, op_name);
   (void)CheckAndConvertUtils::CheckValue(kL2, l2, kGreaterEqual, 0.0f, op_name);
   (void)CheckAndConvertUtils::CheckValue(kLrPower, lr_power, kLessEqual, 0.0f, op_name);
-
-  (void)CheckAndConvertUtils::CheckInteger("input numbers", SizeToLong(input_args.size()), kGreaterEqual,
-                                           sparse_apply_ftrl::kSparseApplyFtrlInputNum, op_name);
+  (void)CheckAndConvertUtils::CheckInteger("input numbers", CheckAndConvertUtils::GetRemoveMonadAbsNum(input_args),
+                                           kEqual, sparse_apply_ftrl::kSparseApplyFtrlInputNum, op_name);
   auto types = sparse_apply_ftrl::SparseApplyFtrlInferType(primitive, input_args);
   auto shapes = sparse_apply_ftrl::SparseApplyFtrlInferShape(primitive, input_args);
   return abstract::MakeAbstract(shapes, types);
 }
 
+MIND_API_OPERATOR_IMPL(SparseApplyFtrl, BaseOperator);
 REGISTER_PRIMITIVE_EVAL_IMPL(SparseApplyFtrl, prim::kPrimSparseApplyFtrl, SparseApplyFtrlInfer, nullptr, true);
 }  // namespace ops
 }  // namespace mindspore

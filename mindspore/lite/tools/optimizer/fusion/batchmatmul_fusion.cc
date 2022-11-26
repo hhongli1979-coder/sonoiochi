@@ -128,7 +128,7 @@ std::shared_ptr<ops::MatMulFusion> BuildMatMulPrim(const CNodePtr &stack_cnode) 
   rmatmul_quant_params.pop_back();
   auto quant_params_holder = std::make_shared<lite::QuantParamHolder>(rmatmul_quant_params, output_quant_params);
   MS_CHECK_TRUE_RET(quant_params_holder != nullptr, nullptr);
-  matmul_prim_c->AddAttr("quant_params", quant_params_holder);
+  (void)matmul_prim_c->AddAttr("quant_params", quant_params_holder);
   return matmul_cvalue;
 }
 
@@ -187,19 +187,18 @@ bool ConnectTransposeConcat(const AnfNodePtr &node) {
     return false;
   }
   auto right_transpose_node = cnode->input(1);
+  MS_CHECK_TRUE_RET(right_transpose_node != nullptr, false);
   auto right_transpose_cnode = right_transpose_node->cast<CNodePtr>();
-  if (right_transpose_cnode == nullptr) {
-    MS_LOG(ERROR) << "cnode is null";
-    return false;
+  MS_CHECK_TRUE_RET(right_transpose_cnode != nullptr, false);
+  if (CheckPrimitiveType(right_transpose_cnode, prim::kPrimConcat)) {
+    return true;
   }
   auto front_node = right_transpose_cnode->input(1);
+  MS_CHECK_TRUE_RET(front_node != nullptr, false);
   auto front_cnode = front_node->cast<CNodePtr>();
-  if (front_cnode == nullptr) {
-    MS_LOG(ERROR) << "cnode is null";
-    return false;
-  }
+  MS_CHECK_TRUE_RET(front_cnode != nullptr, false);
   if (CheckPrimitiveType(right_transpose_cnode, prim::kPrimTranspose) &&
-      (CheckPrimitiveType(front_cnode, prim::kPrimTranspose) || CheckPrimitiveType(front_cnode, prim::kPrimConcat))) {
+      CheckPrimitiveType(front_cnode, prim::kPrimConcat)) {
     return true;
   }
   return false;
@@ -218,6 +217,10 @@ int ResetReshapeParameters(const AnfNodePtr &reshape_node) {
     MS_LOG(ERROR) << "Create tensor info failed";
     return RET_ERROR;
   } else if (shape[0] < kFcRightInputDims) {
+    if (INT_ADD_OVERFLOW_THRESHOLD(rmatmul_input_shape[0], 1, INT64_MAX)) {
+      MS_LOG(ERROR) << "rmatmul_input_shape[0] overflow: " << rmatmul_input_shape[0];
+      return RET_ERROR;
+    }
     shape[0] = rmatmul_input_shape[0] + 1;
   }
 
@@ -234,7 +237,11 @@ int ResetReshapeParameters(const AnfNodePtr &reshape_node) {
     tensor_data[i] = reshape_data[i - 1];
   }
 
-  lite::InitParameterFromTensorInfo(reshape_shape_param, tensor_info);
+  auto ret = lite::InitParameterFromTensorInfo(reshape_shape_param, tensor_info);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "init parameter from tensor info failed";
+    return RET_ERROR;
+  }
   return RET_OK;
 }
 }  // namespace

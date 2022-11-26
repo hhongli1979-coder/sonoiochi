@@ -23,6 +23,7 @@
 #include "abstract/ops/primitive_infer_map.h"
 #include "utils/log_adapter.h"
 #include "mindapi/src/helper.h"
+#include "include/common/utils/utils.h"
 
 #include "ops/primitive_c.h"
 #include "ops/op_utils.h"
@@ -47,9 +48,33 @@ abstract::ShapePtr ExpandDimsInferShape(const PrimitivePtr &primitive, const std
   constexpr auto kExpandDimsInputsNum = 2;
   int64_t axis = 0;
   if (input_args.size() == kExpandDimsInputsNum) {
-    axis = GetValue<int64_t>(input_args[kInputIndex1]->BuildValue());
+    auto input_value = input_args[kInputIndex1]->BuildValue();
+    if (input_args[kInputIndex1]->isa<abstract::AbstractScalar>()) {
+      axis = GetValue<int64_t>(input_value);
+    } else if (input_args[kInputIndex1]->isa<abstract::AbstractTensor>()) {
+      if (input_value->isa<tensor::Tensor>()) {
+        auto axis_vec = CheckAndConvertUtils::CheckTensorIntValue("axis", input_value, prim_name);
+        if (axis_vec.size() != 1) {
+          MS_LOG(EXCEPTION) << " The input number of ExpandDims axis must be int, but got " << axis_vec;
+        }
+        axis = axis_vec[0];
+      } else {
+        ShapeVector out_shape;
+        (void)out_shape.insert(out_shape.end(), x_shape.size() + 1, -1);
+        return std::make_shared<abstract::Shape>(out_shape);
+      }
+    }
   } else if (input_args.size() == 1) {
-    axis = GetValue<int64_t>(primitive->GetAttr(kAxis));
+    auto value_ptr = primitive->GetAttr(kAxis);
+    if (value_ptr->isa<tensor::Tensor>()) {
+      auto axis_vec = CheckAndConvertUtils::CheckTensorIntValue("axis", value_ptr, prim_name);
+      if (axis_vec.size() != 1) {
+        MS_LOG(EXCEPTION) << " The input number of ExpandDims axis must be int, but got " << axis_vec;
+      }
+      axis = axis_vec[0];
+    } else {
+      axis = GetValue<int64_t>(primitive->GetAttr(kAxis));
+    }
   } else {
     MS_LOG(EXCEPTION) << " The input number of ExpandDims must be 1 or 2, but got " << input_args.size();
   }
@@ -66,21 +91,25 @@ abstract::ShapePtr ExpandDimsInferShape(const PrimitivePtr &primitive, const std
 TypePtr ExpandDimsInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
   auto prim_name = prim->name();
   (void)CheckAndConvertUtils::CheckArgs<abstract::AbstractTensor>(prim_name, input_args, kInputIndex0);
-
   constexpr auto kExpandDimsInputsNum = 2;
-  ValuePtr num_value = nullptr;
   if (input_args.size() == kExpandDimsInputsNum) {
-    num_value = input_args[kInputIndex1]->BuildValue();
+    auto dim_type = input_args[kInputIndex1]->BuildType();
+    if (dim_type->isa<TensorType>()) {
+      std::set<TypePtr> check_list = {kInt32, kInt64};
+      (void)CheckAndConvertUtils::CheckTensorTypeValid("dim dtype", dim_type, check_list, prim_name);
+    } else if (dim_type->type_id() != kNumberTypeInt64 && dim_type->type_id() != kNumberTypeInt32) {
+      MS_EXCEPTION(TypeError) << "For primitive[" << prim_name << "], the 'axis' must be a Int, but got "
+                              << dim_type->ToString();
+    }
   } else if (input_args.size() == 1) {
-    num_value = prim->GetAttr("axis");
+    auto num_value = prim->GetAttr("axis");
+    MS_EXCEPTION_IF_NULL(num_value);
+    if (!num_value->isa<Int64Imm>() && !num_value->isa<Int32Imm>()) {
+      MS_EXCEPTION(TypeError) << "For primitive[" << prim_name << "], the 'axis' must be a Int, but got "
+                              << num_value->ToString();
+    }
   } else {
     MS_LOG(EXCEPTION) << " The num of ExpandDims must be 1 or 2, but got " << input_args.size();
-  }
-
-  MS_EXCEPTION_IF_NULL(num_value);
-  if (!num_value->isa<Int64Imm>()) {
-    MS_EXCEPTION(TypeError) << "For primitive[" << prim_name << "], the 'axis' must be a Int, but got "
-                            << num_value->ToString();
   }
 
   return input_args[kInputIndex0]->BuildType();
@@ -102,6 +131,7 @@ AbstractBasePtr ExpandDimsInfer(const abstract::AnalysisEnginePtr &, const Primi
   auto infer_shape = ExpandDimsInferShape(primitive, input_args);
   return abstract::MakeAbstract(infer_shape, infer_type);
 }
+REGISTER_HOST_DEPENDS(kNameExpandDims, {1});
 REGISTER_PRIMITIVE_EVAL_IMPL(ExpandDims, prim::kPrimExpandDims, ExpandDimsInfer, nullptr, true);
 }  // namespace ops
 }  // namespace mindspore

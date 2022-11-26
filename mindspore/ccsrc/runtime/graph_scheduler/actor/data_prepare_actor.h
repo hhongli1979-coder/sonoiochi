@@ -22,6 +22,7 @@
 #include <memory>
 #include <utility>
 #include <map>
+#include <set>
 #include "utils/hash_map.h"
 #include "runtime/graph_scheduler/graph_compiler.h"
 #include "runtime/graph_scheduler/actor/actor_common.h"
@@ -77,7 +78,7 @@ class DataPrepareActor : public DebugAwareActor {
   void UpdateDynamicShape(const AnfNodePtr &input_node, const TensorPtr &input_tensor) const;
 
   void UpdateDeviceAddressForDataNode(const AnfNodePtr &input_node, const TensorPtr &input_tensor,
-                                      const KernelGraphPtr &graph, const DeviceContext *device_context) const;
+                                      const KernelGraphPtr &graph, const DeviceContext *device_context);
 
   void PrepareDataForDeviceTensorStore(const std::vector<std::vector<TensorPtr>> &input_tensors,
                                        OpContext<DeviceTensor> *const context);
@@ -89,22 +90,22 @@ class DataPrepareActor : public DebugAwareActor {
                                 const DeviceContext *device_context, OpContext<DeviceTensor> *const context);
   // Prepare the device data for persistent device tensor of value node.
   void PrepareDataForValueNode(const ValueNodePtr &node, const AnfNodePtr &front_node,
-                               const DeviceContext *device_context, OpContext<DeviceTensor> *const context);
+                               const DeviceContext *device_context, OpContext<DeviceTensor> *const context) const;
   //  The branch processing of PrepareDataForValueNode that value type is tensor.
   void PrepareDataForValueNodeTensor(const ValueNodePtr &node, const ValuePtr &node_value, const AnfNodePtr &front_node,
-                                     const DeviceContext *device_context, OpContext<DeviceTensor> *const context);
+                                     const DeviceContext *device_context, OpContext<DeviceTensor> *const context) const;
 
   // The data prepare in the control flow scene.
   // If the parameters in the root graph are only used by the control node, these parameters will not be initialized
   // by the kernel graph, and addresses need to be specially allocated for these parameters.
   void PrepareDeviceTensorStoreForControlNode(const ControlNodeParserPtr &control_node_parser,
                                               const std::vector<TensorPtr> &tensors,
-                                              OpContext<DeviceTensor> *const context);
+                                              OpContext<DeviceTensor> *const context) const;
   void PrepareHostTensorQueueForControlNode(const std::vector<TensorPtr> &tensors,
                                             std::vector<TensorPtr> *const host_tensors,
                                             OpContext<DeviceTensor> *const context);
   void PrepareDataForControlValueNode(const KernelWithIndex &node_with_index, const DeviceContext *device_context,
-                                      OpContext<DeviceTensor> *const context);
+                                      OpContext<DeviceTensor> *const context, const ControlNodeParserPtr &parser) const;
 
   // The device tensor stores may exist the two device tensors and need copy data in the heterogeneous scene.
   void CopyDataFromDeviceTensorStore(const AnfNodePtr &front_node, const AnfNodePtr &backend_node,
@@ -132,6 +133,9 @@ class DataPrepareActor : public DebugAwareActor {
   std::vector<size_t> total_size_list_;
   std::vector<const DeviceContext *> continuous_memory_device_contexts_;
   std::vector<std::vector<TensorPtr>> init_tensors_;
+
+  // Record the address modified input ndoes to refresh the ref node.
+  std::set<AnfNode *> address_modified_input_nodes_;
 };  // namespace runtime
 
 using DataPrepareActorPtr = std::shared_ptr<DataPrepareActor>;

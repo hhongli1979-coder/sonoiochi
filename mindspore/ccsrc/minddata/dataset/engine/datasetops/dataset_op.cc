@@ -23,7 +23,7 @@
 #include <string>
 #include <algorithm>
 
-#include "minddata/dataset/engine/datasetops/device_queue_op.h"
+#include "minddata/dataset/engine/datasetops/data_queue_op.h"
 #include "minddata/dataset/engine/datasetops/source/sampler/sampler.h"
 
 #include "minddata/dataset/engine/operator_connector.h"
@@ -54,7 +54,7 @@ DatasetOp::DatasetOp(int32_t op_connector_size, std::shared_ptr<SamplerRT> sampl
 
 // Adds a operator to become our child.
 Status DatasetOp::AddChild(std::shared_ptr<DatasetOp> child) {
-  if (std::dynamic_pointer_cast<DeviceQueueOp>(child) != nullptr) {
+  if (std::dynamic_pointer_cast<DataQueueOp>(child) != nullptr) {
     std::string err_msg(
       "Unsupported scenario, \'send\' operator can only be after \'device_queue\' operation, but got " + Name());
     RETURN_STATUS_UNEXPECTED(err_msg);
@@ -255,6 +255,10 @@ void DatasetOp::Print(std::ostream &out, bool show_all) const {
 
 Status DatasetOp::GetNextRowPullMode(TensorRow *const row) {
   RETURN_UNEXPECTED_IF_NULL(row);
+  if (child_.empty()) {
+    MS_LOG(DEBUG) << "No child for operator [" << Name() << "].";
+    return Status::OK();
+  }
   RETURN_UNEXPECTED_IF_NULL(child_[0]);
   return child_[0]->GetNextRowPullMode(row);
 }
@@ -320,6 +324,14 @@ Status DatasetOp::PrepareOperator() {
   }
   RETURN_IF_NOT_OK(this->RegisterWorkerConnectors());
 
+  // Generate the column name map for the current op.
+  RETURN_IF_NOT_OK(this->ComputeColMap());
+
+  return Status::OK();
+}
+
+// During tree prepare phase, operators may have specific post-operations to perform depending on their role.
+Status DatasetOp::PrepareOperatorPullBased() {
   // Generate the column name map for the current op.
   RETURN_IF_NOT_OK(this->ComputeColMap());
 
@@ -433,6 +445,15 @@ void DatasetOp::UpdateRepeatAndEpochCounter() {
     op_current_epochs_++;
   }
   MS_LOG(DEBUG) << Name() << " current repeats: " << op_current_repeats_ << ", current epochs: " << op_current_epochs_;
+}
+
+Status DatasetOp::SetEpoch(const int64_t epoch) {
+  CHECK_FAIL_RETURN_UNEXPECTED(epoch >= 0,
+                               "New epoch value must be greater than or equal to 0, got: " + std::to_string(epoch));
+  while (op_current_epochs_ < epoch) {
+    UpdateRepeatAndEpochCounter();
+  }
+  return Status::OK();
 }
 
 int64_t DatasetOp::GetTreeBatchSize() {

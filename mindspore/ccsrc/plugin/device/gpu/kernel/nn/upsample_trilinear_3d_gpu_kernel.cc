@@ -88,8 +88,8 @@ bool UpsampleTrilinear3DGpuKernelMod::GetUpsampleTrilinear3DAttr(const BaseOpera
   }
   auto kernel_ptr = std::make_shared<ops::UpsampleTrilinear3D>(base_operator->GetPrim());
   align_corners_ = kernel_ptr->get_align_corners();
-  out_spatial_size_me_ = kernel_ptr->get_out_spatial_size();
-  scale_factors_ = kernel_ptr->get_scale_factors();
+  out_spatial_size_me_ = kernel_ptr->get_output_size_attr();
+  scale_factors_ = kernel_ptr->get_scales_attr();
   return true;
 }
 
@@ -109,7 +109,7 @@ bool UpsampleTrilinear3DGpuKernelMod::Init(const BaseOperatorPtr &base_operator,
     MS_LOG(ERROR) << "For '" << kernel_name_ << "', it does not support this kernel type: " << kernel_attr;
     return false;
   }
-  t_size_ = abstract::TypeIdSize(kernel_attr.GetOutputAttr(kIndex0).first);
+  t_size_ = abstract::TypeIdSize(kernel_attr.GetOutputAttr(kIndex0).dtype);
   kernel_func_ = func_list_[index].second;
   return GetUpsampleTrilinear3DAttr(base_operator);
 }

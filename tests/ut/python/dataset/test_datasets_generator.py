@@ -23,6 +23,7 @@ import mindspore.dataset.engine.iterators as it
 from mindspore import log as logger
 from mindspore import Tensor
 import mindspore.ops as ops
+from util import config_get_set_seed, save_and_check_dict
 
 
 # Generate 1d int numpy array from 0 - 63
@@ -47,7 +48,7 @@ class DatasetGeneratorLarge:
         self.data = np.array(range(4000))
 
     def __getitem__(self, item):
-        return (self.data + item, self.data *10)
+        return (self.data + item, self.data * 10)
 
     def __len__(self):
         return 10
@@ -293,7 +294,8 @@ def test_generator_8():
     data1 = data1.map(operations=(lambda x: x * 3), input_columns="col0", output_columns="out0",
                       num_parallel_workers=2)
     data1 = data1.map(operations=(lambda x: (x * 7, x)), input_columns="col1", output_columns=["out1", "out2"],
-                      num_parallel_workers=2, column_order=["out0", "out1", "out2"])
+                      num_parallel_workers=2)
+    data1 = data1.project(["out0", "out1", "out2"])
     data1 = data1.map(operations=(lambda x: x + 1), input_columns="out2", output_columns="out2",
                       num_parallel_workers=2)
 
@@ -325,8 +327,6 @@ def test_generator_9():
                       num_parallel_workers=4)
 
     # Expected column order is not changed.
-    # data1 = data[0] is "image" and data[1] is "label"
-    # data2 = data[0] is "label" and data[1] is "image"
     i = 0
     for data1, data2 in zip(data1, data2):  # each data is a dictionary
         golden = np.array([i])
@@ -352,7 +352,8 @@ def test_generator_10():
     # apply dataset operations
     data1 = ds.GeneratorDataset(generator_mc(2048), ["col0", "col1"])
     data1 = data1.map(operations=(lambda x: (x, x * 5)), input_columns="col1", output_columns=["out1", "out2"],
-                      column_order=['col0', 'out1', 'out2'], num_parallel_workers=2)
+                      num_parallel_workers=2)
+    data1 = data1.project(['col0', 'out1', 'out2'])
 
     # Expected column order is |col0|out1|out2|
     i = 0
@@ -369,21 +370,21 @@ def test_generator_10():
 def test_generator_11():
     """
     Feature: GeneratorDataset
-    Description: Test map column order len(input_columns) != len(output_columns), column_order drops some columns
+    Description: Test .project drops some columns
     Expectation: The dataset is processed as expected
     """
-    logger.info("Test map column order when len(input_columns) != len(output_columns), "
-                "and column_order drops some columns.")
+    logger.info("Test .project drops some columns.")
 
     # apply dataset operations
     data1 = ds.GeneratorDataset(generator_mc(2048), ["col0", "col1"])
     data1 = data1.map(operations=(lambda x: (x, x * 5)), input_columns="col1", output_columns=["out1", "out2"],
-                      column_order=['out1', 'out2'], num_parallel_workers=2)
+                      num_parallel_workers=2)
+    data1 = data1.project(["out1", "out2"])
 
     # Expected column order is |out1|out2|
     i = 0
     for item in data1.create_tuple_iterator(num_epochs=1, output_numpy=True):
-        # len should be 2 because col0 is dropped (not included in column_order)
+        # len should be 2 because col0 is dropped
         assert len(item) == 2
         golden = np.array([[i, i + 1], [i + 2, i + 3]])
         np.testing.assert_array_equal(item[0], golden)
@@ -415,7 +416,8 @@ def test_generator_12():
         i = i + 1
 
     data1 = ds.GeneratorDataset(generator_mc(2048), ["col0", "col1"])
-    data1 = data1.map(operations=(lambda x: (x * 5)), column_order=["col1", "col0"], num_parallel_workers=2)
+    data1 = data1.map(operations=(lambda x: (x * 5)), num_parallel_workers=2)
+    data1 = data1.project(["col1", "col0"])
 
     # Expected column order is |col0|col1|
     i = 0
@@ -451,7 +453,7 @@ def test_generator_13():
         i = i + 1
 
     for item in data1.create_dict_iterator(num_epochs=1, output_numpy=True):  # each data is a dictionary
-        # len should be 2 because col0 is dropped (not included in column_order)
+        # len should be 2 because col0 is dropped
         assert len(item) == 2
         golden = np.array([i * 5])
         np.testing.assert_array_equal(item["out0"], golden)
@@ -488,6 +490,7 @@ def test_generator_14():
 
     ds.config.set_prefetch_size(prefetch_original)
 
+
 def test_generator_15():
     """
     Feature: GeneratorDataset
@@ -513,6 +516,7 @@ def test_generator_15():
             i = 0
 
     ds.config.set_prefetch_size(prefetch_original)
+
 
 def test_generator_16():
     """
@@ -585,12 +589,13 @@ def test_generator_18():
         i = i + 1
 
     for item in data1.create_dict_iterator(num_epochs=1, output_numpy=True):  # each data is a dictionary
-        # len should be 2 because col0 is dropped (not included in column_order)
+        # len should be 2 because col0 is dropped
         assert len(item) == 2
         golden = np.array([i * 5])
         np.testing.assert_array_equal(item["out0"], golden)
 
     ds.config.set_enable_shared_mem(mem_original)
+
 
 def test_generator_19():
     """
@@ -598,7 +603,7 @@ def test_generator_19():
     Description: Test multiprocessing 2 different large columns
     Expectation: The dataset is processed as expected
     """
-    logger.info("Test map column order when input_columns is None.")
+    logger.info("Test map multiprocessing 2 different large columns.")
 
     # apply dataset operations
     data1 = ds.GeneratorDataset(DatasetGeneratorLarge(), ["col0", "col1"], python_multiprocessing=True, shuffle=False)
@@ -680,6 +685,7 @@ def test_generator_error_1():
     Description: Test GeneratorDataset with no data type of the converted NumPy array
     Expectation: Error is raised as expected
     """
+
     def generator_np():
         for i in range(64):
             yield (np.array([{i}]),)
@@ -697,6 +703,7 @@ def test_generator_error_2():
     Description: Test GeneratorDataset with no data type of 1th item of the input
     Expectation: Error is raised as expected
     """
+
     def generator_np():
         for i in range(64):
             yield ({i},)
@@ -706,24 +713,6 @@ def test_generator_error_2():
         for _ in data1:
             pass
     assert "Data type of 1th item of the input or its converted Numpy array is expected" in str(info.value)
-
-
-def test_generator_error_3():
-    """
-    Feature: GeneratorDataset
-    Description: Test GeneratorDataset when len(input_columns) != len(output_columns) and column_order is not specified
-    Expectation: Error is raised as expected
-    """
-    with pytest.raises(ValueError) as info:
-        # apply dataset operations
-        data1 = ds.GeneratorDataset(generator_mc(2048), ["label", "image"])
-        data1 = data1.map(operations=(lambda x: (x, x * 5)), input_columns=["label"], output_columns=["out1", "out2"],
-                          num_parallel_workers=2)
-
-        for _ in data1:
-            pass
-    assert "When length of input_columns and output_columns are not equal, column_order must be specified." in \
-           str(info.value)
 
 
 def test_generator_error_4():
@@ -740,7 +729,7 @@ def test_generator_error_4():
 
         for _ in data1:
             pass
-    assert "the number of columns returned in 'map' operations should match the number of 'output_columns'"\
+    assert "the number of columns returned in 'map' operations should match the number of 'output_columns'" \
            in str(info.value)
 
 
@@ -1022,6 +1011,7 @@ def test_explicit_deepcopy():
     for d1, d2 in zip(ds1, ds2):
         assert d1 == d2
 
+
 def test_func_generator_dataset_005():
     """
     Feature: GeneratorDataset
@@ -1050,12 +1040,14 @@ def test_func_generator_dataset_005():
         i += 1
     assert i == 2
 
+
 def test_func_generator_dataset_with_zip_source():
     """
     Feature: Verify the source is zip
     Description: The source input is zip
     Expectation: Success
     """
+
     def synthetic_data(w, b, num_examples):
         """生成 y = Xw + b + 噪声。"""
         X = np.random.normal(0, 1, (num_examples, len(w)))
@@ -1107,6 +1099,7 @@ def test_generator_single_input_0():
     Description: Input int
     Expectation: Success
     """
+
     def generator_int():
         for i in range(64):
             yield i
@@ -1254,7 +1247,7 @@ def test_generator_single_input_2():
         i = 0
         for item in data1.create_dict_iterator(num_epochs=1, output_numpy=True):  # each data is a dictionary
             s = chr(ord('a') + i)
-            golden = np.array(bytes(s, encoding='utf8'))
+            golden = np.array(s)
             np.testing.assert_array_equal(item["data"], golden)
             i = i + 1
 
@@ -1309,7 +1302,7 @@ def test_generator_single_input_3():
         i = 0
         for item in data1.create_dict_iterator(num_epochs=1, output_numpy=True):  # each data is a dictionary
             b = bytes('a' * i, encoding='UTF-8')
-            golden = np.frombuffer(b, dtype=np.uint8)
+            golden = np.array(b)
             np.testing.assert_array_equal(item["data"], golden)
             i = i + 1
 
@@ -1432,6 +1425,7 @@ def test_generator_single_input_6():
     Description: Input np.array
     Expectation: Throw exception
     """
+
     def generator_nested_np():
         for i in range(64):
             yield np.array([[i, i + 1], [i, i + 1, i + 2]])
@@ -1479,12 +1473,99 @@ def test_generator_single_input_6():
     assert_generator_single_input_6(SequentialAccessDatasetInner())
 
 
+def test_generator_with_seed_5489_when_dist():
+    """
+    Feature: With default seed (5489) when distributed
+    Description: Default seed is 5489
+    Expectation: Shuffle by seed 5489 and shard
+    """
+
+    data1 = np.array([1, 2, 3, 4], dtype=np.uint8)
+    data2 = np.array([5, 6, 7, 8], dtype=np.uint8)
+    data3 = np.array([9, 10, 11, 12], dtype=np.uint8)
+    data4 = np.array([13, 14, 15, 16], dtype=np.uint8)
+    data5 = np.array([17, 18, 19, 20], dtype=np.uint8)
+    data6 = np.array([21, 22, 23, 24], dtype=np.uint8)
+    data7 = np.array([25, 26, 27, 28], dtype=np.uint8)
+    data8 = np.array([29, 30, 31, 32], dtype=np.uint8)
+    data9 = np.array([33, 34, 35, 36], dtype=np.uint8)
+    data10 = np.array([37, 38, 39, 40], dtype=np.uint8)
+    data11 = np.array([41, 42, 43, 44], dtype=np.uint8)
+    data12 = np.array([45, 46, 47, 48], dtype=np.uint8)
+    data13 = np.array([49, 50, 51, 52], dtype=np.uint8)
+    data14 = np.array([53, 54, 55, 56], dtype=np.uint8)
+    data15 = np.array([57, 58, 59, 60], dtype=np.uint8)
+    data16 = np.array([61, 62, 63, 64], dtype=np.uint8)
+    data17 = np.array([65, 66, 67, 68], dtype=np.uint8)
+    data18 = np.array([69, 70, 71, 72], dtype=np.uint8)
+    data19 = np.array([73, 74, 75, 76], dtype=np.uint8)
+    data20 = np.array([77, 78, 79, 80], dtype=np.uint8)
+
+    data = [data1, data2, data3, data4, data5, data6, data7, data8, data9, data10,
+            data11, data12, data13, data14, data15, data16, data17, data18, data19, data20]
+
+    label = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]
+
+    assert ds.config.get_seed() == 5489
+
+    dataset = ds.NumpySlicesDataset((data, label), ["data", "label"], num_shards=4, shard_id=2)
+    dataset = dataset.batch(batch_size=2)
+
+    save_and_check_dict(dataset, "test_seed_when_distributed_01.npz", False)
+
+
+def test_generator_with_set_seed_when_dist():
+    """
+    Feature: Test GeneratorDataset with ds.config.set_seed(4321) when distributed
+    Description: Support ds.config.set_seed when user use ds.config.set_seed(4321)
+    Expectation: Shuffle by seed 4321 and shard
+    """
+
+    data1 = np.array([1, 2, 3, 4], dtype=np.uint8)
+    data2 = np.array([5, 6, 7, 8], dtype=np.uint8)
+    data3 = np.array([9, 10, 11, 12], dtype=np.uint8)
+    data4 = np.array([13, 14, 15, 16], dtype=np.uint8)
+    data5 = np.array([17, 18, 19, 20], dtype=np.uint8)
+    data6 = np.array([21, 22, 23, 24], dtype=np.uint8)
+    data7 = np.array([25, 26, 27, 28], dtype=np.uint8)
+    data8 = np.array([29, 30, 31, 32], dtype=np.uint8)
+    data9 = np.array([33, 34, 35, 36], dtype=np.uint8)
+    data10 = np.array([37, 38, 39, 40], dtype=np.uint8)
+    data11 = np.array([41, 42, 43, 44], dtype=np.uint8)
+    data12 = np.array([45, 46, 47, 48], dtype=np.uint8)
+    data13 = np.array([49, 50, 51, 52], dtype=np.uint8)
+    data14 = np.array([53, 54, 55, 56], dtype=np.uint8)
+    data15 = np.array([57, 58, 59, 60], dtype=np.uint8)
+    data16 = np.array([61, 62, 63, 64], dtype=np.uint8)
+    data17 = np.array([65, 66, 67, 68], dtype=np.uint8)
+    data18 = np.array([69, 70, 71, 72], dtype=np.uint8)
+    data19 = np.array([73, 74, 75, 76], dtype=np.uint8)
+    data20 = np.array([77, 78, 79, 80], dtype=np.uint8)
+
+    data = [data1, data2, data3, data4, data5, data6, data7, data8, data9, data10,
+            data11, data12, data13, data14, data15, data16, data17, data18, data19, data20]
+
+    label = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]
+
+    original_seed = config_get_set_seed(4321)
+    assert ds.config.get_seed() == 4321
+
+    dataset = ds.NumpySlicesDataset((data, label), ["data", "label"], num_shards=4, shard_id=2)
+    dataset = dataset.batch(batch_size=2)
+
+    save_and_check_dict(dataset, "test_seed_when_distributed_02.npz", False)
+
+    # Restore config setting
+    ds.config.set_seed(original_seed)
+
+
 def test_generator_with_single_numpy():
     """
     Feature: Test GeneratorDataset with single numpy and multi columns when use __getitem__
     Description: Single numpy, tuple numpy with single columns and multi columns
     Expectation: Success
     """
+
     class get_dataset_generator:
         def __init__(self, value):
             np.random.seed(58)
@@ -1693,6 +1774,7 @@ def test_generator_with_single_numpy_with_next():
     Description: Single numpy, tuple numpy with single columns and multi columns
     Expectation: Success
     """
+
     class get_dataset_generator:
         def __init__(self, value):
             np.random.seed(58)
@@ -1920,6 +2002,7 @@ def test_generator_with_single_numpy_with_yield():
     Description: Single numpy, tuple numpy with single columns and multi columns
     Expectation: Success
     """
+
     def get_dataset_generator(value):
         for _ in range(20):
             yield value
@@ -2176,3 +2259,5 @@ if __name__ == "__main__":
     test_generator_with_single_numpy()
     test_generator_with_single_numpy_with_next()
     test_generator_with_single_numpy_with_yield()
+    test_generator_with_seed_5489_when_dist()
+    test_generator_with_set_seed_when_dist()

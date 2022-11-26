@@ -36,7 +36,7 @@ std::set<lite::Tensor *> KernelExecUtil::AllOutTensor(const std::vector<KernelEx
   std::set<lite::Tensor *> all_out_tensors{};
   for (const auto &kernel_in_subgraph : kernels) {
     for (auto *tensor : kernel_in_subgraph->out_tensors()) {
-      all_out_tensors.insert(tensor);
+      (void)all_out_tensors.insert(tensor);
     }
   }
   return all_out_tensors;
@@ -69,7 +69,7 @@ std::vector<KernelExec *> KernelExecUtil::SubgraphInputNodes(const std::vector<K
 std::vector<KernelExec *> KernelExecUtil::SubgraphOutputNodes(const std::vector<KernelExec *> &kernels) {
   std::set<KernelExec *> all_kernels{};
   for (const auto &kernel : kernels) {
-    all_kernels.insert(kernel);
+    (void)all_kernels.insert(kernel);
   }
   std::vector<KernelExec *> output_nodes;
   // if kernel has no post-kernel, kernel is a graph output, it must be a subgraph output
@@ -260,13 +260,13 @@ void KernelExecUtil::FindAllInoutKernelsInSubgraphKernel(const std::vector<Kerne
     auto sub_graph = reinterpret_cast<SubGraphKernel *>(kernel);
     MS_ASSERT(sub_graph != nullptr);
     auto kernel_in_subgraph = sub_graph->nodes();
-    all_kernels.insert(all_kernels.end(), kernel_in_subgraph.begin(), kernel_in_subgraph.end());
+    (void)all_kernels.insert(all_kernels.end(), kernel_in_subgraph.begin(), kernel_in_subgraph.end());
   }
 
   KernelExecUtil::FindAllInoutKernels(all_kernels);
 }
 
-KernelExec *KernelExecUtil::FindInKernelForInTensor(KernelExec *kernel, lite::Tensor *tensor) {
+KernelExec *KernelExecUtil::FindInKernelForInTensor(const KernelExec *kernel, lite::Tensor *tensor) {
   for (auto in_kernel : kernel->in_kernels()) {
     if (lite::IsContain(in_kernel->out_tensors(), tensor)) {
       return in_kernel;
@@ -275,7 +275,7 @@ KernelExec *KernelExecUtil::FindInKernelForInTensor(KernelExec *kernel, lite::Te
   return nullptr;
 }
 
-std::vector<KernelExec *> KernelExecUtil::FindOutKernelsForOutTensor(KernelExec *kernel, lite::Tensor *tensor) {
+std::vector<KernelExec *> KernelExecUtil::FindOutKernelsForOutTensor(const KernelExec *kernel, lite::Tensor *tensor) {
   std::vector<KernelExec *> out_kernels;
   for (auto out_kernel : kernel->out_kernels()) {
     if (lite::IsContain(out_kernel->in_tensors(), tensor)) {
@@ -285,7 +285,7 @@ std::vector<KernelExec *> KernelExecUtil::FindOutKernelsForOutTensor(KernelExec 
   return out_kernels;
 }
 
-int KernelExecUtil::SetKernelTensorDataType(kernel::KernelExec *kernel) {
+int KernelExecUtil::SetKernelTensorDataType(const kernel::KernelExec *kernel) {
   CHECK_NULL_RETURN(kernel);
   if (kernel->desc().arch != kernel::KERNEL_ARCH::kCPU) {
     return RET_OK;
@@ -311,7 +311,7 @@ int KernelExecUtil::SetKernelTensorDataType(kernel::KernelExec *kernel) {
   return RET_OK;
 }
 
-bool KernelExecUtil::IsOutputSubGraph(KernelExec *subgraph_kernel) {
+bool KernelExecUtil::IsOutputSubGraph(const KernelExec *subgraph_kernel) {
   return !subgraph_kernel->out_tensors().empty() &&
          std::all_of(subgraph_kernel->out_tensors().begin(), subgraph_kernel->out_tensors().end(),
                      [](lite::Tensor *tensor) { return tensor->IsGraphOutput(); });
@@ -456,7 +456,7 @@ SubGraphKernel *KernelExecUtil::BelongToWhichSubGraph(const std::vector<KernelEx
       continue;
     }
     if (std::any_of(subgraph->nodes().begin(), subgraph->nodes().end(),
-                    [&kernel](KernelExec *node) { return node == kernel; })) {
+                    [&kernel](const KernelExec *node) { return node == kernel; })) {
       return subgraph;
     }
   }
@@ -483,12 +483,20 @@ bool KernelExecUtil::IsSwitchTypeCall(KernelExec *kernel) {
   return false;
 }
 
-bool KernelExecUtil::IsNonTailCall(KernelExec *node) {
-  return node->type() == schema::PrimitiveType_Call &&
-         !(reinterpret_cast<CallParameter *>(node->op_parameter())->is_tail_call);
+bool KernelExecUtil::IsNonTailCall(const KernelExec *node) {
+  if (node == nullptr) {
+    MS_LOG(ERROR) << "node is nullptr";
+    return false;
+  }
+  auto parameter = reinterpret_cast<CallParameter *>(node->op_parameter());
+  if (parameter == nullptr) {
+    MS_LOG(ERROR) << "Parameter is nullptr";
+    return false;
+  }
+  return node->type() == schema::PrimitiveType_Call && !(parameter->is_tail_call);
 }
 
-bool KernelExecUtil::IsTailCall(KernelExec *node) {
+bool KernelExecUtil::IsTailCall(const KernelExec *node) {
   return node->type() == schema::PrimitiveType_Call &&
          (reinterpret_cast<CallParameter *>(node->op_parameter())->is_tail_call);
 }
@@ -499,7 +507,8 @@ bool KernelExecUtil::IsNonTailCallSubGraph(KernelExec *kernel) {
     return false;
   }
   auto nodes = subgraph_kernel->nodes();
-  return std::any_of(nodes.begin(), nodes.end(), [](KernelExec *node) { return KernelExecUtil::IsNonTailCall(node); });
+  return std::any_of(nodes.begin(), nodes.end(),
+                     [](const KernelExec *node) { return KernelExecUtil::IsNonTailCall(node); });
 }
 
 bool KernelExecUtil::IsTailCallSubGraph(KernelExec *kernel) {
@@ -511,13 +520,13 @@ bool KernelExecUtil::IsTailCallSubGraph(KernelExec *kernel) {
     return false;
   }
   auto output_nodes = subgraph_kernel->out_nodes();
-  if (std::any_of(output_nodes.begin(), output_nodes.end(), [](KernelExec *node) { return IsTailCall(node); })) {
+  if (std::any_of(output_nodes.begin(), output_nodes.end(), [](const KernelExec *node) { return IsTailCall(node); })) {
     return true;
   }
   return false;
 }
 
-std::vector<KernelExec *> KernelExecUtil::GetCallInputPartials(KernelExec *call_node) {
+std::vector<KernelExec *> KernelExecUtil::GetCallInputPartials(const KernelExec *call_node) {
   if (call_node->type() != schema::PrimitiveType_Call) {
     MS_LOG(ERROR) << "input node is not call node.";
     return {};
@@ -574,7 +583,7 @@ std::vector<KernelExec *> KernelExecUtil::GetCallInputPartialsCorrespondingOutpu
   return all_subgraphs;
 }
 
-KernelExec *KernelExecUtil::GetPartialOutputCall(KernelExec *partial_node) {
+KernelExec *KernelExecUtil::GetPartialOutputCall(const KernelExec *partial_node) {
   if (partial_node->type() != schema::PrimitiveType_PartialFusion) {
     MS_LOG(ERROR) << "input node is not partial node.";
     return nullptr;
@@ -620,21 +629,21 @@ KernelExec *KernelExecUtil::GetPartialOutputCall(KernelExec *partial_node) {
 
 bool KernelExecUtil::IsSwitchTypeCall(KernelExec *kernel) { return false; }
 
-bool KernelExecUtil::IsNonTailCall(KernelExec *node) { return false; }
+bool KernelExecUtil::IsNonTailCall(const KernelExec *node) { return false; }
 
-bool KernelExecUtil::IsTailCall(KernelExec *node) { return false; }
+bool KernelExecUtil::IsTailCall(const KernelExec *node) { return false; }
 
 bool KernelExecUtil::IsNonTailCallSubGraph(KernelExec *kernel) { return false; }
 
 bool KernelExecUtil::IsTailCallSubGraph(KernelExec *kernel) { return false; }
 
-std::vector<KernelExec *> KernelExecUtil::GetCallInputPartials(KernelExec *call_node) { return {}; }
+std::vector<KernelExec *> KernelExecUtil::GetCallInputPartials(const KernelExec *call_node) { return {}; }
 
 std::vector<KernelExec *> KernelExecUtil::GetCallInputPartialsCorrespondingOutputSubgraph(KernelExec *call_node) {
   return {};
 }
 
-KernelExec *KernelExecUtil::GetPartialOutputCall(KernelExec *partial_node) { return nullptr; }
+KernelExec *KernelExecUtil::GetPartialOutputCall(const KernelExec *partial_node) { return nullptr; }
 
 #endif
 }  // namespace mindspore::kernel

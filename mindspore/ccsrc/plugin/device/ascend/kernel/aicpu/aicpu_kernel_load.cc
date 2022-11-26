@@ -105,7 +105,7 @@ bool AicpuOpKernelLoad::GetSoNeedLoadPath(std::string *file_path) const {
     MS_LOG(ERROR) << "Current path [" << cust_kernel_so_path << "] is invalid.";
     return false;
   }
-  auto real_cust_kernel_so_path = cust_kernel_so_path.substr(0, pos) + "/";
+  auto real_cust_kernel_so_path = cust_kernel_so_path.substr(0, pos);
   if (real_cust_kernel_so_path.size() > PATH_MAX) {
     MS_LOG(ERROR) << "Current path [" << real_cust_kernel_so_path << "] is too long.";
     return false;
@@ -125,7 +125,7 @@ bool AicpuOpKernelLoad::PackageBinaryFile(const std::string &so_name,
   }
 
   std::string bin_file_path;
-  ret = GetBinaryFileName(so_name, bin_folder_path, &bin_file_path);
+  ret = GetBinaryFileName(so_name, bin_folder_path + "/ascend", &bin_file_path);
   if (!ret) {
     MS_LOG(ERROR) << "GetBinaryFileName failed.";
     return false;

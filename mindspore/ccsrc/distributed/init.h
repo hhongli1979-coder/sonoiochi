@@ -18,7 +18,7 @@
 #define MINDSPORE_CCSRC_DISTRIBUTED_INIT_H_
 
 #include "distributed/collective/collective_manager.h"
-#ifdef WITH_BACKEND
+#if defined(__linux__) && defined(WITH_BACKEND)
 #include "distributed/cluster/cluster_context.h"
 #else
 #include "distributed/cluster/dummy_cluster_context.h"
@@ -40,6 +40,10 @@ bool FinalizeCluster();
 // Initialize and finalize collective communication for distributed execution.
 bool InitializeCollective();
 bool FinalizeCollective();
+
+// Set and get whether this process in cluster exits with exception.
+BACKEND_EXPORT void set_cluster_exit_with_exception();
+BACKEND_EXPORT bool cluster_exit_with_exception();
 }  // namespace distributed
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_DISTRIBUTED_INIT_H_

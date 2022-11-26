@@ -193,7 +193,7 @@ std::vector<ShapeVector> CalAllToAllvOutputShape(const ShapeVector &base_shape, 
 
 std::vector<AnfNodePtr> CreateAllToAllvInput(const std::vector<std::vector<AnfNodePtr>> &split_outputs,
                                              const std::vector<int64_t> &send_rank_ids) {
-  std::vector<AnfNodePtr> all_to_all_v_input = {NewValueNode(std::make_shared<Primitive>(kAllToAllVOpName))};
+  std::vector<AnfNodePtr> all_to_all_v_input = {NewValueNode(std::make_shared<Primitive>(kAllToAllvOpName))};
   std::vector<size_t> split_idx = {0, 5, 3, 7, 1, 6, 2, 4};
   std::vector<bool> is_begin = {true, false, false, false, false, true, true, true};
   for (size_t idx = 0; idx < send_rank_ids.size(); ++idx) {
@@ -255,7 +255,7 @@ std::vector<AnfNodePtr> CreateAllToAllvInputForGrad(const std::vector<int64_t> &
   if (split_nodes.size() != kSizeFour) {
     MS_LOG(EXCEPTION) << "Wrong split_nodes size: " << split_nodes.size() << ", expect size: 4.";
   }
-  std::vector<AnfNodePtr> all_to_all_v_input = {NewValueNode(std::make_shared<Primitive>(kAllToAllVOpName))};
+  std::vector<AnfNodePtr> all_to_all_v_input = {NewValueNode(std::make_shared<Primitive>(kAllToAllvOpName))};
   // only have top-bottom split
   std::vector<size_t> side_idx = {1, 2, 3, 5, 6, 7};
   bool no_send_side = std::all_of(side_idx.begin(), side_idx.end(),
@@ -353,8 +353,8 @@ CNodePtr CreateAllToAllvNode(const FuncGraphPtr &graph, const CNodePtr &neighbor
   }
 
   // output shapes and dtypes
-  auto base_dtype = common::AnfAlgo::GetOutputInferDataType(base_node, 0);
-  auto base_shape = common::AnfAlgo::GetOutputInferShape(base_node, 0);
+  auto base_dtype = common::AnfAlgo::GetOutputInferDataType(base_node, 0UL);
+  auto base_shape = common::AnfAlgo::GetOutputInferShape(base_node, 0UL);
   if (SizeToLong(base_shape.size()) != kShapeSize) {
     MS_LOG(EXCEPTION) << "Invalid shape size " << base_shape.size() << ", only support NCHW input now!";
   }
@@ -440,11 +440,11 @@ std::vector<CNodePtr> NeighborExchangeV2UnifyMindIR::CreateSplitNodes(const Func
 
   auto neighbor_exchange_v2_input = neighbor_exchange_v2->input(kNeighborExchangeV2InputIdx);
 
-  auto dtype = common::AnfAlgo::GetOutputInferDataType(neighbor_exchange_v2_input, 0);
-  auto shape = common::AnfAlgo::GetOutputInferShape(neighbor_exchange_v2_input, 0);
+  auto dtype = common::AnfAlgo::GetOutputInferDataType(neighbor_exchange_v2_input, 0UL);
+  auto shape = common::AnfAlgo::GetOutputInferShape(neighbor_exchange_v2_input, 0UL);
   auto is_dynamic = IsDynamic(shape);
-  auto max_shape = common::AnfAlgo::GetOutputMaxShape(neighbor_exchange_v2_input, 0);
-  auto min_shape = common::AnfAlgo::GetOutputMinShape(neighbor_exchange_v2_input, 0);
+  auto max_shape = common::AnfAlgo::GetOutputMaxShape(neighbor_exchange_v2_input, 0UL);
+  auto min_shape = common::AnfAlgo::GetOutputMinShape(neighbor_exchange_v2_input, 0UL);
   auto shape_pair = std::make_pair(min_shape, max_shape);
   if (SizeToLong(shape.size()) != kShapeSize) {  // only support NCHW now
     MS_LOG(EXCEPTION) << "Invalid shape size " << shape.size() << ", only support NCHW input now!"
@@ -463,7 +463,7 @@ std::vector<CNodePtr> NeighborExchangeV2UnifyMindIR::CreateSplitNodes(const Func
     int64_t num_split = 0;
     CNodePtr split_v = nullptr;
     if (splitvs_is_exist[i]) {
-      std::vector<AnfNodePtr> split_input = {NewValueNode(std::make_shared<Primitive>(prim::kPrimSplitV->name())),
+      std::vector<AnfNodePtr> split_input = {NewValueNode(std::make_shared<Primitive>(prim::kPrimSplitVD->name())),
                                              neighbor_exchange_v2_input};
 
       split_v = CreateSplitNode(graph, split_input, shape, splitvs_is_first[i], !splitvs_is_first[i], splitvs_dim[i],
@@ -500,7 +500,7 @@ std::vector<CNodePtr> NeighborExchangeV2UnifyMindIR::CreateSplitNodes(const Func
     CNodePtr split_v = nullptr;
     if (corner_splitvs_is_exist[i]) {
       auto shape_tmp = shape;
-      std::vector<AnfNodePtr> split_input = {NewValueNode(std::make_shared<Primitive>(prim::kPrimSplitV->name()))};
+      std::vector<AnfNodePtr> split_input = {NewValueNode(std::make_shared<Primitive>(prim::kPrimSplitVD->name()))};
       if (corner_splitvs_is_input_top[i]) {
         (void)split_input.insert(split_input.end(), split_outputs_top.begin(), split_outputs_top.begin() + 1);
         shape_tmp[kHDim] = send_lens[0];
@@ -546,13 +546,11 @@ CNodePtr NeighborExchangeV2UnifyMindIR::CreateLeftRightConcat(const FuncGraphPtr
   size_t first_ids = is_left ? kIndex7 : kIndex1;
   size_t middle_ids = is_left ? kIndex6 : kIndex2;
   size_t last_ids = is_left ? kIndex5 : kIndex3;
+  auto output_idx = LongToSize(AllToAllRealIds(middle_ids, recv_rank_ids));
 
-  auto single_shape = common::AnfAlgo::GetOutputInferShape(
-    all_to_all_v_outputs[LongToSize(AllToAllRealIds(middle_ids, recv_rank_ids))], 0);
-  auto max_shape =
-    common::AnfAlgo::GetOutputMaxShape(all_to_all_v_outputs[LongToSize(AllToAllRealIds(middle_ids, recv_rank_ids))], 0);
-  auto min_shape =
-    common::AnfAlgo::GetOutputMinShape(all_to_all_v_outputs[LongToSize(AllToAllRealIds(middle_ids, recv_rank_ids))], 0);
+  auto single_shape = common::AnfAlgo::GetOutputInferShape(all_to_all_v_outputs[output_idx], 0UL);
+  auto max_shape = common::AnfAlgo::GetOutputMaxShape(all_to_all_v_outputs[output_idx], 0UL);
+  auto min_shape = common::AnfAlgo::GetOutputMinShape(all_to_all_v_outputs[output_idx], 0UL);
 
   auto is_dynamic = IsDynamic(single_shape);
   if (recv_rank_ids[first_ids] != kInvalidId) {
@@ -597,9 +595,9 @@ CNodePtr NeighborExchangeV2UnifyMindIR::CreateMiddleConcat(
   std::vector<AnfNodePtr> concat_input_all = {NewValueNode(std::make_shared<Primitive>(kConcatOpName))};
   int64_t input_num_all = 0;
   auto neighbor_exchange_v2_input = neighbor_exchange_v2->input(kNeighborExchangeV2InputIdx);
-  auto single_shape = common::AnfAlgo::GetOutputInferShape(neighbor_exchange_v2_input, 0);
-  auto max_shape = common::AnfAlgo::GetOutputMaxShape(neighbor_exchange_v2_input, 0);
-  auto min_shape = common::AnfAlgo::GetOutputMinShape(neighbor_exchange_v2_input, 0);
+  auto single_shape = common::AnfAlgo::GetOutputInferShape(neighbor_exchange_v2_input, 0UL);
+  auto max_shape = common::AnfAlgo::GetOutputMaxShape(neighbor_exchange_v2_input, 0UL);
+  auto min_shape = common::AnfAlgo::GetOutputMinShape(neighbor_exchange_v2_input, 0UL);
   auto is_dynamic = IsDynamic(single_shape);
   size_t first_idx = kIndex0;
   size_t last_idx = kIndex4;
@@ -651,7 +649,7 @@ CNodePtr NeighborExchangeV2UnifyMindIR::CreateMiddleConcat(
     }
   }
 
-  std::vector<TypeId> concat_output_dtype = {common::AnfAlgo::GetOutputInferDataType(all_to_all_v_outputs[0], 0)};
+  std::vector<TypeId> concat_output_dtype = {common::AnfAlgo::GetOutputInferDataType(all_to_all_v_outputs[0], 0UL)};
   auto concat_all = CreateConcatNode(graph, concat_input_all, SizeToLong(concat_dim), input_num_all);
   if (is_dynamic) {
     BaseShapePtr base_shape = std::make_shared<abstract::Shape>(single_shape, min_shape, max_shape);
@@ -722,7 +720,7 @@ CNodePtr NeighborExchangeV2UnifyMindIR::CreateConcatNodes(const FuncGraphPtr &gr
 
   std::vector<AnfNodePtr> concat_input_all = {NewValueNode(std::make_shared<Primitive>(kConcatOpName))};
   auto neighbor_exchange_v2_input = neighbor_exchange_v2->input(kNeighborExchangeV2InputIdx);
-  auto shape_all = common::AnfAlgo::GetOutputInferShape(neighbor_exchange_v2_input, 0);
+  auto shape_all = common::AnfAlgo::GetOutputInferShape(neighbor_exchange_v2_input, 0UL);
   shape_all[kDim2] = recv_rank_ids[kRankIdZero] != kInvalidId ? shape_all[kDim2] + recv_lens[0] : shape_all[kDim2];
   shape_all[kDim2] = recv_rank_ids[kRankIdFour] != kInvalidId ? shape_all[kDim2] + recv_lens[1] : shape_all[kDim2];
   int64_t input_nums_all = 0;
@@ -732,7 +730,7 @@ CNodePtr NeighborExchangeV2UnifyMindIR::CreateConcatNodes(const FuncGraphPtr &gr
 
     // connect to concat_all
     std::vector<AnfNodePtr> concat_left_outputs;
-    CreateMultipleOutputsOfAnfNode(graph, concat_left, 1, &concat_left_outputs);
+    CreateMultipleOutputsOfAnfNode(graph, concat_left, 1UL, &concat_left_outputs);
     if (concat_left_outputs.empty()) {
       MS_LOG(EXCEPTION) << "The node " << concat_left->DebugString() << " should have at least one output, but got 0."
                         << trace::DumpSourceLines(concat_left);
@@ -744,7 +742,7 @@ CNodePtr NeighborExchangeV2UnifyMindIR::CreateConcatNodes(const FuncGraphPtr &gr
 
   // middle concat connect to concat_all
   std::vector<AnfNodePtr> concat_middle_outputs;
-  CreateMultipleOutputsOfAnfNode(graph, concat_middle, 1, &concat_middle_outputs);
+  CreateMultipleOutputsOfAnfNode(graph, concat_middle, 1UL, &concat_middle_outputs);
   if (concat_middle_outputs.empty()) {
     MS_LOG(EXCEPTION) << "The node " << concat_middle->DebugString() << " should have at least one output, but got 0."
                       << trace::DumpSourceLines(concat_middle);
@@ -757,7 +755,7 @@ CNodePtr NeighborExchangeV2UnifyMindIR::CreateConcatNodes(const FuncGraphPtr &gr
 
     // connect to concat_all
     std::vector<AnfNodePtr> concat_right_outputs;
-    CreateMultipleOutputsOfAnfNode(graph, concat_right, 1, &concat_right_outputs);
+    CreateMultipleOutputsOfAnfNode(graph, concat_right, 1UL, &concat_right_outputs);
     if (concat_right_outputs.empty()) {
       MS_LOG(EXCEPTION) << "The node " << concat_right->DebugString() << " should have at least one output, but got 0."
                         << trace::DumpSourceLines(concat_right);
@@ -810,7 +808,7 @@ std::vector<CNodePtr> NeighborExchangeV2GradUnifyMindIR::CreateSplitNodesForGrad
   CNodePtr split_v_top_bottom = nullptr;
   int64_t num_split_h = 0;
   if (is_top || is_bottom) {
-    std::vector<AnfNodePtr> split_input = {NewValueNode(std::make_shared<Primitive>(prim::kPrimSplitV->name())),
+    std::vector<AnfNodePtr> split_input = {NewValueNode(std::make_shared<Primitive>(prim::kPrimSplitVD->name())),
                                            neighbor_exchange_v2_grad_input};
     auto pair_tmp = std::make_pair(min_shape, max_shape);
     split_v_top_bottom = CreateSplitNode(graph, split_input, shape, is_top, is_bottom, kHDim, send_lens, dtype,
@@ -847,7 +845,7 @@ std::vector<CNodePtr> NeighborExchangeV2GradUnifyMindIR::CreateSplitNodesForGrad
       split_num->push_back(0);
     }
     for (size_t i = 0; i < split_outputs_top_bottom.size(); ++i) {
-      std::vector<AnfNodePtr> split_input = {NewValueNode(std::make_shared<Primitive>(prim::kPrimSplitV->name())),
+      std::vector<AnfNodePtr> split_input = {NewValueNode(std::make_shared<Primitive>(prim::kPrimSplitVD->name())),
                                              split_outputs_top_bottom[i]};
 
       int64_t num_split_w = 0;
@@ -888,7 +886,7 @@ CNodePtr NeighborExchangeV2GradUnifyMindIR::CreatePadNode(const FuncGraphPtr &gr
   auto shape = shape_info.first;
   auto shape_base = shape_info.second;
   MS_EXCEPTION_IF_NULL(shape_base);
-  std::vector<AnfNodePtr> pad_inputs = {NewValueNode(std::make_shared<Primitive>(kPadOpName)), input};
+  std::vector<AnfNodePtr> pad_inputs = {NewValueNode(std::make_shared<Primitive>(kPadDOpName)), input};
   auto pad = NewCNode(pad_inputs, graph);
   std::vector<std::vector<int64_t>> paddings;
   for (size_t i = 0; i < shape.size(); ++i) {
@@ -916,9 +914,9 @@ CNodePtr NeighborExchangeV2GradUnifyMindIR::CreateSplitGradNodes(const FuncGraph
     common::AnfAlgo::GetNodeAttr<std::vector<int64_t>>(neighbor_exchange_v2_grad, kAttrRecvLens);
 
   auto centerx = GetCenter(graph, neighbor_exchange_v2_grad, split_nodes, split_num, send_rank_ids);
-  auto centerx_dtype = common::AnfAlgo::GetOutputInferDataType(centerx, 0);
-  auto centerx_shape = common::AnfAlgo::GetOutputInferShape(centerx, 0);
-  auto base_shape = common::AnfAlgo::GetOutputDetailShape(centerx, 0);
+  auto centerx_dtype = common::AnfAlgo::GetOutputInferDataType(centerx, 0UL);
+  auto centerx_shape = common::AnfAlgo::GetOutputInferShape(centerx, 0UL);
+  auto base_shape = common::AnfAlgo::GetOutputDetailShape(centerx, 0UL);
   // empty
   int64_t all_to_all_output_num =
     std::count_if(recv_rank_ids.begin(), recv_rank_ids.end(), [](int64_t ids) { return ids != kInvalidId; });

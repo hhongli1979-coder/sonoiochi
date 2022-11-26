@@ -71,7 +71,7 @@ def _compile_akg_task_ascend(json_strs, attrs):
     akg_compile_dir = compile_dirs.get("akg_compile_dir")
     tbe_compile_dir = compile_dirs.get("tbe_compile_dir")
     composite_graph_dir = compile_dirs.get("composite_graph_dir")
-    attrs = update_attr(attrs, {"dump_composite_graph": composite_graph_dir})
+    attrs = update_attr(attrs, {"dump_composite_graph": composite_graph_dir, "optimize_for_tbe": True})
     for json_str in json_strs:
         json_desc = json.loads(json_str)
         op_name = json_desc["op"]
@@ -87,17 +87,19 @@ def _compile_akg_task_ascend(json_strs, attrs):
         _compile_subprocess(compiler, akg_compile_dir, info_path, "AKG", attrs, compile_log, log_level)
 
         # Load composite optimized json str and compile it with TBE
-        tbe_support = check_tbe_support(json_desc)
-        if tbe_support:
-            composite_graph_path = os.path.join(composite_graph_dir, op_name + ".info")
-            if not os.path.isfile(composite_graph_path):
-                composite_graph_path = info_path
+        composite_graph_path = os.path.join(composite_graph_dir, op_name + ".info")
+        if not os.path.isfile(composite_graph_path):
+            composite_graph_path = info_path
+        with open(composite_graph_path, 'r') as f:
+            composite_graph = f.read()
+        if "buffer_stitch" not in json_desc and "parallel_fusion" not in json_desc and \
+                check_tbe_support(json.loads(composite_graph)):
             _compile_subprocess(compiler, tbe_compile_dir, composite_graph_path, "TBE", attrs, compile_log, log_level)
 
         print_compile_log(compile_log)
         # Select best compile result
-        res = select_best([os.path.join(akg_compile_dir, "kernel_meta"), os.path.join(tbe_compile_dir, "kernel_meta")],
-                          kernel_meta_dir, op_name)
+        res = select_best([os.path.join(akg_compile_dir, "akg_kernel_meta"), os.path.join(
+            tbe_compile_dir, "kernel_meta")], kernel_meta_dir, op_name)
         if not res:
             if log_level == "ERROR":
                 raise ValueError("Compile error, json str: {}! build attrs: {}".format(json_str, attrs))

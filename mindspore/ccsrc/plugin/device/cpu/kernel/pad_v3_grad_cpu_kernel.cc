@@ -16,6 +16,7 @@
 
 #include "plugin/device/cpu/kernel/pad_v3_grad_cpu_kernel.h"
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
+#include "mindspore/core/ops/grad/pad_v3_grad.h"
 
 namespace mindspore {
 namespace kernel {
@@ -42,39 +43,61 @@ constexpr int64_t padding_pos_4 = 4;
 const std::vector<std::string> mode_list = {"reflect", "edge"};
 }  // namespace
 
-void PadV3GradCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
-  MS_EXCEPTION_IF_NULL(kernel_node);
-  mode_ = common::AnfAlgo::GetNodeAttr<std::string>(kernel_node, "mode");
-  kernel_name_ = common::AnfAlgo::GetCNodeName(kernel_node);
+bool PadV3GradCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+                                 const std::vector<KernelTensorPtr> &outputs) {
+  MS_EXCEPTION_IF_NULL(base_operator);
+  kernel_name_ = base_operator->name();
+  CHECK_KERNEL_INPUTS_NUM(inputs.size(), kInputsNum, kernel_name_);
+  CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kOutputsNum, kernel_name_);
+
+  auto kernel_ptr = std::dynamic_pointer_cast<ops::PadV3Grad>(base_operator);
+  MS_EXCEPTION_IF_NULL(kernel_ptr);
+  mode_ = kernel_ptr->get_mode();
   const bool is_mode_available = std::find(mode_list.begin(), mode_list.end(), mode_) != mode_list.end();
   if (is_mode_available == false) {
-    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the 'mode' should be, 'reflect' or 'edge', but got " << mode_;
+    MS_LOG(ERROR) << "For '" << kernel_name_ << "', the 'mode' should be 'constant', 'reflect' or 'edge', but got "
+                  << mode_;
+    return false;
   }
-  paddings_contiguous_ = common::AnfAlgo::GetNodeAttr<bool>(kernel_node, "paddings_contiguous");
-  auto input_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
-  input_dim_ = SizeToLong(input_shape.size());
-  input_shape_ = AnfAlgo::GetInputDeviceShape(kernel_node, 0);
-  output_shape_ = AnfAlgo::GetInputDeviceShape(kernel_node, 0);
 
-  auto padding_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 1);
+  paddings_contiguous_ = kernel_ptr->get_paddings_contiguous();
+  auto kernel_attr = GetKernelAttrFromTensors(inputs, outputs);
+  auto [is_match, index] = MatchKernelAttr(kernel_attr, GetOpSupport());
+  if (!is_match) {
+    MS_LOG(ERROR) << "For '" << kernel_name_ << "', it does not support this kernel data type: " << kernel_attr;
+    return false;
+  }
+  kernel_func_ = func_list_[index].second;
+
+  dtype_ = inputs[kIndex0]->GetDtype();
+  return true;
+}
+
+int PadV3GradCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+                                  const std::vector<KernelTensorPtr> &outputs,
+                                  const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost) {
+  if (auto ret = KernelMod::Resize(base_operator, inputs, outputs, inputsOnHost); ret != KRET_OK) {
+    return ret;
+  }
+  auto input_shape = inputs[kIndex0]->GetShapeVector();
+  input_dim_ = SizeToLong(input_shape.size());
+  input_shape_ = inputs[kIndex0]->GetDeviceShapeAdaptively();
+  output_shape_ = outputs[kIndex0]->GetDeviceShapeAdaptively();
+
+  auto padding_shape = inputs[kIndex1]->GetShapeVector();
   // get padding_num
   if (padding_shape.size() != 1) {
     paddings_num_ = 1;
   } else {
     paddings_num_ = SizeToLong(padding_shape[0]);
   }
-  auto kernel_attr = GetKernelAttrFromNode(kernel_node);
-  auto [is_match, index] = MatchKernelAttr(kernel_attr, GetOpSupport());
-  if (!is_match) {
-    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', does not support this kernel data type: ";
-  }
-  kernel_func_ = func_list_[index].second;
+  return KRET_OK;
 }
 
 template <typename S>
 bool PadV3GradCpuKernelMod::GetPaddings(const std::vector<AddressPtr> &inputs) {
   // get paddings
-  auto paddings_arg = reinterpret_cast<S *>(inputs[1]->addr);
+  auto paddings_arg = static_cast<S *>(inputs[1]->addr);
   if (paddings_num_ == 1) {
     paddings_num_ = k2Num * (input_dim_ - k2Num);
     for (int64_t i = 0; i < paddings_num_; ++i) {
@@ -104,15 +127,11 @@ bool PadV3GradCpuKernelMod::GetPaddings(const std::vector<AddressPtr> &inputs) {
     paddings_[1] = tmp[padding_pos_2];
     paddings_[padding_pos_2] = tmp[1];
   }
-  output_shape_.end()[-kwidth] -= (paddings_[kpad_l] + paddings_[kpad_l + 1]);
-  output_shape_.end()[-kheight] -= (paddings_[kpad_t] + paddings_[kpad_t + 1]);
-  output_shape_.end()[-kchannel] -= (paddings_[kpad_f] + paddings_[kpad_f + 1]);
-
   return true;
 }
 
 template <typename T>
-void PadV3GradCpuKernelMod::PadV3GradCompute(T *input, T *output, int64_t p) {
+void PadV3GradCpuKernelMod::PadV3GradCompute(T *input, T *output, int64_t p) const {
   if (paddings_num_ == k1DNum) {
     PadV3GradCompute1D<T>(input, output, p);
   } else if (paddings_num_ == k2DNum) {
@@ -127,7 +146,7 @@ void PadV3GradCpuKernelMod::PadV3GradCompute(T *input, T *output, int64_t p) {
 }
 
 template <typename T>
-void PadV3GradCpuKernelMod::PadV3GradCompute1D(T *input, T *output, int64_t p) {
+void PadV3GradCpuKernelMod::PadV3GradCompute1D(T *input, T *output, int64_t p) const {
   for (int j = 0; j < input_w_; j++) {
     auto ip_x = IndexCalculate(pad_l_, j, output_w_, o_start_x_, i_start_x_);
     T *src_p = input + p * input_w_ + j;
@@ -137,7 +156,7 @@ void PadV3GradCpuKernelMod::PadV3GradCompute1D(T *input, T *output, int64_t p) {
 }
 
 template <typename T>
-void PadV3GradCpuKernelMod::PadV3GradCompute2D(T *input, T *output, int64_t p, int64_t i) {
+void PadV3GradCpuKernelMod::PadV3GradCompute2D(T *input, T *output, int64_t p, int64_t i) const {
   for (int j = 0; j < input_w_; j++) {
     auto ip_x = IndexCalculate(pad_l_, j, output_w_, o_start_x_, i_start_x_);
     auto ip_y = IndexCalculate(pad_t_, i, output_h_, o_start_y_, i_start_y_);
@@ -148,7 +167,7 @@ void PadV3GradCpuKernelMod::PadV3GradCompute2D(T *input, T *output, int64_t p, i
 }
 
 template <typename T>
-void PadV3GradCpuKernelMod::PadV3GradCompute3D(T *input, T *output, int64_t p, int64_t z) {
+void PadV3GradCpuKernelMod::PadV3GradCompute3D(T *input, T *output, int64_t p, int64_t z) const {
   for (int i = 0; i < input_h_; i++) {
     for (int j = 0; j < input_w_; j++) {
       auto ip_x = IndexCalculate(pad_l_, j, output_w_, o_start_x_, i_start_x_);
@@ -163,7 +182,7 @@ void PadV3GradCpuKernelMod::PadV3GradCompute3D(T *input, T *output, int64_t p, i
 }
 
 int64_t PadV3GradCpuKernelMod::IndexCalculate(int64_t pad_value, int64_t now, int64_t output_value, int64_t o_start,
-                                              int64_t i_start) {
+                                              int64_t i_start) const {
   int64_t ip = 0;
   if (now < pad_value) {
     if (mode_ == "reflect") {
@@ -187,9 +206,6 @@ int64_t PadV3GradCpuKernelMod::IndexCalculate(int64_t pad_value, int64_t now, in
 template <typename T, typename S>
 bool PadV3GradCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &,
                                          const std::vector<AddressPtr> &outputs) {
-  CHECK_KERNEL_INPUTS_NUM(inputs.size(), kInputsNum, kernel_name_);
-  CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kOutputsNum, kernel_name_);
-
   if (!GetPaddings<S>(inputs)) {
     MS_LOG(EXCEPTION) << "get paddings failed";
   }
@@ -217,10 +233,18 @@ bool PadV3GradCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, 
     output_num_ *= output_shape_[i];
   }
 
-  auto input = reinterpret_cast<T *>(inputs[0]->addr);
-  auto output = reinterpret_cast<T *>(outputs[0]->addr);
+  auto input = static_cast<T *>(inputs[0]->addr);
+  auto output = static_cast<T *>(outputs[0]->addr);
 
-  std::memset(output, 0, sizeof(T) * output_num_);
+  if (dtype_ == kNumberTypeComplex64 || dtype_ == kNumberTypeComplex128) {
+    for (size_t i = 0; i < LongToSize(output_num_); ++i) {
+      output[i] = static_cast<T>(0);
+    }
+  } else {
+    if (memset_s(output, sizeof(T) * output_num_, 0, sizeof(T) * output_num_) != 0) {
+      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', Failed to initialize output memory";
+    }
+  }
 
   auto task = [&](int64_t start, int64_t end) {
     for (int p = start; p < end; p++) {

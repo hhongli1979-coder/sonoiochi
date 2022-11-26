@@ -22,11 +22,12 @@
 
 #include "distributed/rpc/tcp/tcp_comm.h"
 #include "utils/ms_utils.h"
+#include "include/backend/visible.h"
 
 namespace mindspore {
 namespace distributed {
 namespace rpc {
-class TCPServer {
+class BACKEND_EXPORT TCPServer {
  public:
   explicit TCPServer(bool enable_ssl = false) : enable_ssl_(enable_ssl) {}
   ~TCPServer() = default;
@@ -51,7 +52,7 @@ class TCPServer {
   bool InitializeImpl(const std::string &url, const MemAllocateCallback &allocate_cb);
 
   // The basic TCP communication component used by the server.
-  std::unique_ptr<TCPComm> tcp_comm_;
+  std::unique_ptr<TCPComm> tcp_comm_{nullptr};
 
   std::string ip_{""};
   uint32_t port_{0};

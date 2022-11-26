@@ -14,7 +14,7 @@
 # ==============================================================================
 import pytest
 import mindspore.dataset as ds
-from util import config_get_set_num_parallel_workers
+from util import config_get_set_num_parallel_workers, config_get_set_seed
 
 
 # test5trainimgs.json contains 5 images whose un-decoded shape is [83554, 54214, 65512, 54214, 64631]
@@ -103,11 +103,11 @@ def test_unmappable_split():
 
     s1_output = []
     for item in s1.create_dict_iterator(num_epochs=1, output_numpy=True):
-        s1_output.append(item["text"].item().decode("utf8"))
+        s1_output.append(item["text"])
 
     s2_output = []
     for item in s2.create_dict_iterator(num_epochs=1, output_numpy=True):
-        s2_output.append(item["text"].item().decode("utf8"))
+        s2_output.append(item["text"])
 
     assert s1_output == text_file_data[0:4]
     assert s2_output == text_file_data[4:]
@@ -117,11 +117,11 @@ def test_unmappable_split():
 
     s1_output = []
     for item in s1.create_dict_iterator(num_epochs=1, output_numpy=True):
-        s1_output.append(item["text"].item().decode("utf8"))
+        s1_output.append(item["text"])
 
     s2_output = []
     for item in s2.create_dict_iterator(num_epochs=1, output_numpy=True):
-        s2_output.append(item["text"].item().decode("utf8"))
+        s2_output.append(item["text"])
 
     assert s1_output == text_file_data[0:4]
     assert s2_output == text_file_data[4:]
@@ -131,11 +131,11 @@ def test_unmappable_split():
 
     s1_output = []
     for item in s1.create_dict_iterator(num_epochs=1, output_numpy=True):
-        s1_output.append(item["text"].item().decode("utf8"))
+        s1_output.append(item["text"])
 
     s2_output = []
     for item in s2.create_dict_iterator(num_epochs=1, output_numpy=True):
-        s2_output.append(item["text"].item().decode("utf8"))
+        s2_output.append(item["text"])
 
     assert s1_output == text_file_data[0:2]
     assert s2_output == text_file_data[2:]
@@ -153,7 +153,7 @@ def test_unmappable_randomize_deterministic():
     original_num_parallel_workers = config_get_set_num_parallel_workers(4)
 
     # the labels outputted by ShuffleOp for seed 53 is [0, 2, 1, 4, 3]
-    ds.config.set_seed(53)
+    original_seed = config_get_set_seed(53)
 
     d = ds.TextFileDataset(text_file_dataset_path, shuffle=False)
     s1, s2 = d.split([0.8, 0.2])
@@ -161,11 +161,11 @@ def test_unmappable_randomize_deterministic():
     for _ in range(10):
         s1_output = []
         for item in s1.create_dict_iterator(num_epochs=1, output_numpy=True):
-            s1_output.append(item["text"].item().decode("utf8"))
+            s1_output.append(item["text"])
 
         s2_output = []
         for item in s2.create_dict_iterator(num_epochs=1, output_numpy=True):
-            s2_output.append(item["text"].item().decode("utf8"))
+            s2_output.append(item["text"])
 
         # note no overlap
         assert s1_output == [text_file_data[0], text_file_data[2], text_file_data[1], text_file_data[4]]
@@ -173,6 +173,7 @@ def test_unmappable_randomize_deterministic():
 
     # Restore configuration num_parallel_workers
     ds.config.set_num_parallel_workers(original_num_parallel_workers)
+    ds.config.set_seed(original_seed)
 
 
 def test_unmappable_randomize_repeatable():
@@ -184,7 +185,7 @@ def test_unmappable_randomize_repeatable():
     original_num_parallel_workers = config_get_set_num_parallel_workers(4)
 
     # the labels outputted by ShuffleOp for seed 53 is [0, 2, 1, 4, 3]
-    ds.config.set_seed(53)
+    original_seed = config_get_set_seed(53)
 
     d = ds.TextFileDataset(text_file_dataset_path, shuffle=False)
     s1, s2 = d.split([0.8, 0.2])
@@ -195,11 +196,11 @@ def test_unmappable_randomize_repeatable():
 
     s1_output = []
     for item in s1.create_dict_iterator(num_epochs=1, output_numpy=True):
-        s1_output.append(item["text"].item().decode("utf8"))
+        s1_output.append(item["text"])
 
     s2_output = []
     for item in s2.create_dict_iterator(num_epochs=1, output_numpy=True):
-        s2_output.append(item["text"].item().decode("utf8"))
+        s2_output.append(item["text"])
 
     # note no overlap
     assert s1_output == [text_file_data[0], text_file_data[2], text_file_data[1], text_file_data[4]] * num_epochs
@@ -207,6 +208,7 @@ def test_unmappable_randomize_repeatable():
 
     # Restore configuration num_parallel_workers
     ds.config.set_num_parallel_workers(original_num_parallel_workers)
+    ds.config.set_seed(original_seed)
 
 
 def test_unmappable_get_dataset_size():
@@ -233,7 +235,7 @@ def test_unmappable_multi_split():
     original_num_parallel_workers = config_get_set_num_parallel_workers(4)
 
     # the labels outputted by ShuffleOp for seed 53 is [0, 2, 1, 4, 3]
-    ds.config.set_seed(53)
+    original_seed = config_get_set_seed(53)
 
     d = ds.TextFileDataset(text_file_dataset_path, shuffle=False)
     s1, s2 = d.split([4, 1])
@@ -242,7 +244,7 @@ def test_unmappable_multi_split():
 
     s1_output = []
     for item in s1.create_dict_iterator(num_epochs=1, output_numpy=True):
-        s1_output.append(item["text"].item().decode("utf8"))
+        s1_output.append(item["text"])
     assert s1_output == s1_correct_output
 
     # no randomize in second split
@@ -250,15 +252,15 @@ def test_unmappable_multi_split():
 
     s1s1_output = []
     for item in s1s1.create_dict_iterator(num_epochs=1, output_numpy=True):
-        s1s1_output.append(item["text"].item().decode("utf8"))
+        s1s1_output.append(item["text"])
 
     s1s2_output = []
     for item in s1s2.create_dict_iterator(num_epochs=1, output_numpy=True):
-        s1s2_output.append(item["text"].item().decode("utf8"))
+        s1s2_output.append(item["text"])
 
     s1s3_output = []
     for item in s1s3.create_dict_iterator(num_epochs=1, output_numpy=True):
-        s1s3_output.append(item["text"].item().decode("utf8"))
+        s1s3_output.append(item["text"])
 
     assert s1s1_output == [s1_correct_output[0]]
     assert s1s2_output == [s1_correct_output[1], s1_correct_output[2]]
@@ -266,7 +268,7 @@ def test_unmappable_multi_split():
 
     s2_output = []
     for item in s2.create_dict_iterator(num_epochs=1, output_numpy=True):
-        s2_output.append(item["text"].item().decode("utf8"))
+        s2_output.append(item["text"])
     assert s2_output == [text_file_data[3]]
 
     # randomize in second split
@@ -277,15 +279,15 @@ def test_unmappable_multi_split():
 
     s1s1_output = []
     for item in s1s1.create_dict_iterator(num_epochs=1, output_numpy=True):
-        s1s1_output.append(item["text"].item().decode("utf8"))
+        s1s1_output.append(item["text"])
 
     s1s2_output = []
     for item in s1s2.create_dict_iterator(num_epochs=1, output_numpy=True):
-        s1s2_output.append(item["text"].item().decode("utf8"))
+        s1s2_output.append(item["text"])
 
     s1s3_output = []
     for item in s1s3.create_dict_iterator(num_epochs=1, output_numpy=True):
-        s1s3_output.append(item["text"].item().decode("utf8"))
+        s1s3_output.append(item["text"])
 
     assert s1s1_output == [s1_correct_output[shuffled_ids[0]]]
     assert s1s2_output == [s1_correct_output[shuffled_ids[1]], s1_correct_output[shuffled_ids[2]]]
@@ -293,11 +295,12 @@ def test_unmappable_multi_split():
 
     s2_output = []
     for item in s2.create_dict_iterator(num_epochs=1, output_numpy=True):
-        s2_output.append(item["text"].item().decode("utf8"))
+        s2_output.append(item["text"])
     assert s2_output == [text_file_data[3]]
 
     # Restore configuration num_parallel_workers
     ds.config.set_num_parallel_workers(original_num_parallel_workers)
+    ds.config.set_seed(original_seed)
 
 
 def test_mappable_invalid_input():
@@ -428,7 +431,7 @@ def test_mappable_randomize_deterministic():
     Expectation: Output is equal to the expected output
     """
     # the labels outputted by ManifestDataset for seed 53 is [0, 1, 3, 4, 2]
-    ds.config.set_seed(53)
+    original_seed = config_get_set_seed(53)
 
     d = ds.ManifestDataset(manifest_file, shuffle=False)
     s1, s2 = d.split([0.8, 0.2])
@@ -446,6 +449,8 @@ def test_mappable_randomize_deterministic():
         assert s1_output == [0, 1, 3, 4]
         assert s2_output == [2]
 
+    ds.config.set_seed(original_seed)
+
 
 def test_mappable_randomize_repeatable():
     """
@@ -454,7 +459,7 @@ def test_mappable_randomize_repeatable():
     Expectation: Output is equal to the expected output
     """
     # the labels outputted by ManifestDataset for seed 53 is [0, 1, 3, 4, 2]
-    ds.config.set_seed(53)
+    original_seed = config_get_set_seed(53)
 
     d = ds.ManifestDataset(manifest_file, shuffle=False)
     s1, s2 = d.split([0.8, 0.2])
@@ -475,6 +480,8 @@ def test_mappable_randomize_repeatable():
     assert s1_output == [0, 1, 3, 4] * num_epochs
     assert s2_output == [2] * num_epochs
 
+    ds.config.set_seed(original_seed)
+
 
 def test_mappable_sharding():
     """
@@ -484,7 +491,7 @@ def test_mappable_sharding():
     """
     # set arbitrary seed for repeatability for shard after split
     # the labels outputted by ManifestDataset for seed 53 is [0, 1, 3, 4, 2]
-    ds.config.set_seed(53)
+    original_seed = config_get_set_seed(53)
 
     num_epochs = 5
     first_split_num_rows = 4
@@ -544,6 +551,8 @@ def test_mappable_sharding():
     assert s2_output == [2]
     assert d2s2_output == [2]
 
+    ds.config.set_seed(original_seed)
+
 
 def test_mappable_get_dataset_size():
     """
@@ -567,7 +576,7 @@ def test_mappable_multi_split():
     Expectation: Output is equal to the expected output
     """
     # the labels outputted by ManifestDataset for seed 53 is [0, 1, 3, 4, 2]
-    ds.config.set_seed(53)
+    original_seed = config_get_set_seed(53)
 
     d = ds.ManifestDataset(manifest_file, shuffle=False)
     s1, s2 = d.split([4, 1])
@@ -629,6 +638,8 @@ def test_mappable_multi_split():
     for item in s2.create_dict_iterator(num_epochs=1, output_numpy=True):
         s2_output.append(manifest_map.get((item["image"].shape[0], item["label"].item())))
     assert s2_output == [2]
+
+    ds.config.set_seed(original_seed)
 
 
 def test_rounding():

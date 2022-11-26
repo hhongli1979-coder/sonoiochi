@@ -76,6 +76,7 @@ int ReduceNPUOp::Init(const schema::Primitive *primitive, const std::vector<mind
 int ReduceNPUOp::SetNPUInputs(const std::vector<mindspore::MSTensor> &in_tensors,
                               const std::vector<mindspore::MSTensor> &out_tensors,
                               const std::vector<ge::Operator *> &npu_inputs) {
+  CHECK_LESS_RETURN(npu_inputs.size(), 1);
   if (reduce_mode_ == schema::ReduceMode_ReduceMean) {
     auto reduce_mean = reinterpret_cast<hiai::op::ReduceMean *>(reduce_);
     reduce_mean->set_input_x(*npu_inputs[0]).set_input_axes(*npu_inputs[1]);
@@ -88,7 +89,7 @@ int ReduceNPUOp::SetNPUInputs(const std::vector<mindspore::MSTensor> &in_tensors
 
 ge::Operator *ReduceNPUOp::GetNPUOp() { return this->reduce_; }
 
-int ReduceNPUOp::HandleAxis() {
+int ReduceNPUOp::HandleAxisAndConstantInputs(std::vector<mindspore::MSTensor *> *all_tensors) {
   auto reduce_axes = inputs_.at(1);
   int num_axes = reduce_axes.Shape().at(0);
   MS_CHECK_TRUE_RET(reduce_axes.MutableData() != nullptr, RET_ERROR);

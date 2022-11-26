@@ -90,7 +90,7 @@ class MuxSendGpuKernel : public MuxBaseGpuKernel {
     auto prim = common::AnfAlgo::GetCNodePrimitive(kernel_node);
     MS_EXCEPTION_IF_NULL(prim);
 
-    src_rank_ = GetValue<int64_t>(prim->GetAttr("sr_tag"));
+    src_rank_ = cgn_->rank_id();
     dest_rank_ = GetValue<int64_t>(prim->GetAttr("dest_rank"));
 
     nccl_data_type_ = nccl_dtype(AnfAlgo::GetInputDeviceDataType(kernel_node, 0));
@@ -99,7 +99,7 @@ class MuxSendGpuKernel : public MuxBaseGpuKernel {
     total_size_ = 0;
     size_t input_num = common::AnfAlgo::GetInputTensorNum(kernel_node);
     for (size_t i = 0; i < input_num; ++i) {
-      auto shape_signed = common::AnfAlgo::GetOutputInferShape(kernel_node, i);
+      auto shape_signed = AnfAlgo::GetInputDeviceShape(kernel_node, i);
       if (IsDynamic(shape_signed)) {
         return true;
       }
@@ -118,7 +118,8 @@ class MuxSendGpuKernel : public MuxBaseGpuKernel {
       }
       size_t input_size = std::accumulate(input_shape.begin(), input_shape.end(), data_size, std::multiplies<size_t>());
       input_size_list_.push_back(input_size);
-      total_size_ += input_size;
+      // Framework memory allocation ensures memory alignment.
+      total_size_ += device::gpu::GPUMemoryAllocator::GetInstance().AlignMemorySize(input_size);
     }
     output_size_list_.push_back(0);
 

@@ -25,7 +25,7 @@ from tbe.common.rl_bank.bank_manager import set_current_op_name
 from tbe.common.repository_manager.interface import cann_kb_finalize, cann_kb_init
 from te.platform.cce_conf import te_set_version
 from te.platform.cce_policy import set_L1_info
-from te_fusion.compile_task_manager import dispatch_prebuild_task, dispatch_single_op_compile_task, import_py_module, \
+from te_fusion.compile_task_manager import dispatch_prebuild_task, dispatch_single_op_compile_task, \
     dispatch_fusion_op_compile_task, dispatch_autotune_task, sync_op_tune_params
 from te_fusion.compile_task_manager import sync_syspath
 from te_fusion.fusion_manager import call_op_func, clear_fusion_params, check_op_impl_mode, \
@@ -132,7 +132,7 @@ def __init_tune_env(job, need_ga):
               "No module named `auto_tune` or `schedule_search`. If you want tune your op's performance," \
               "please configure `auto_tune` or `schedule_search` related environment variables." \
               "Try to set the following environment variables:" \
-              "export fwk_path=/usr/local/Ascend/fwkacllib" \
+              "export fwk_path=/usr/local/Ascend/latest" \
               "export PYTHONPATH=${fwk_path}/python/site-packages:$PYTHONPATH" \
               "export PYTHONPATH=${fwk_path}/python/site-packages/auto_tune.egg/auto_tune:$PYTHONPATH" \
               "export PYTHONPATH=${fwk_path}/python/site-packages/schedule_search.egg:$PYTHONPATH"
@@ -239,6 +239,10 @@ def tbe_initialize(job: TbeJob):
     :param job:
     :return:
     """
+    if os.getenv("LD_PRELOAD"):
+        os.environ["LD_PRELOAD"] = "libgomp.so.1:" + os.environ["LD_PRELOAD"]
+    else:
+        os.environ["LD_PRELOAD"] = "libgomp.so.1"
     os.environ["CONTEXT_MODELCOMPILING"] = "TRUE"
     soc_info = get_soc_info(job.content)
     res = te_set_version(*soc_info)
@@ -309,7 +313,9 @@ def check_support(job: TbeJob):
     py_module_path = compute_op_info["py_module_path"]
     _normalize_module_name(op_module_name, py_module_path)
     func_name = "check_supported"
-    res = call_op_func((inputs, outputs, attrs), op_module_name, func_name)
+    op_type = compute_op_info["type"]
+    impl_mode = {op_type: "high_performance"}
+    res = call_op_func((inputs, outputs, attrs), op_module_name, func_name, op_type, impl_mode)
     if isinstance(res, tuple):
         result, reason = res
         result_str = str(result)
@@ -491,27 +497,6 @@ def before_build_process(job: TbeJob):
     offline_tune = job.sys_offline_tune
     if offline_tune:
         dump_fusion_json(json.dumps(job.content), job.sys_tune_dump_path)
-
-
-def sync_fusion_env(fusion_need_sync, module_list):
-    """
-    Sync fusion env
-    :param fusion_need_sync:
-    :param module_list:
-    :return:
-    """
-    if fusion_need_sync == 0:
-        return True
-
-    module_using = []
-    for key, value in module_list.items():
-        if value > 0:
-            module_using.append(str(key))
-        module_list[key] = 0
-
-    module_str = ",".join(module_using)
-    import_py_module(module_str)
-    return True
 
 
 def parallel_compile_fusion_op(job: TbeJob):

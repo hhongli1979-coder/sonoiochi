@@ -56,7 +56,7 @@ class Net(nn.Cell):
         super().__init__()
         if shape is None:
             shape = [64, 64]
-        self.gatherv2 = P.SparseGatherV2().shard(strategy1).add_prim_attr("primitive_target", target)
+        self.gatherv2 = P.SparseGatherV2().shard(strategy1).set_device(target)
         self.mul = P.Mul().shard(strategy2)
         self.index = Tensor(np.ones(shape), dtype=ms.int32)
         self.axis = axis
@@ -68,7 +68,6 @@ class Net(nn.Cell):
 
 def compile_net(net, index_shape, emb_shape, device_num=8, parallel_mode="semi_auto_parallel"):
     context.set_auto_parallel_context(device_num=device_num, global_rank=0, parallel_mode=parallel_mode)
-    net.set_auto_parallel()
     x = Tensor(np.ones(index_shape), dtype=ms.float32)
     y = Tensor(np.ones(emb_shape), dtype=ms.float32)
     net.set_train()

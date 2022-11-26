@@ -31,16 +31,14 @@
 #include "ir/anf.h"
 #include "ir/tensor.h"
 #include "pipeline/jit/action.h"
+#include "abstract/abstract_value.h"
 #include "backend/graph_compiler/segment_runner.h"
 #include "backend/graph_compiler/transform.h"
 #include "pipeline/jit/base.h"
 #include "frontend/parallel/strategy.h"
-#include "include/api/visible.h"
+#include "include/common/visible.h"
 
 namespace mindspore {
-extern const char kMsConvert[];
-extern const char kMsVm[];
-
 // namespace to support pipeline structures definition
 namespace pipeline {
 
@@ -90,7 +88,9 @@ class GraphExecutorPy : public std::enable_shared_from_this<GraphExecutorPy> {
   FuncGraphPtr GetFuncGraph(const std::string &phase);
   FuncGraphPtr GetGradGraph(const std::string &phase);
   void SetGradGraph(const FuncGraphPtr &grad_graph, const std::string &phase);
-  py::bytes GetFuncGraphProto(const std::string &phase, const std::string &ir_type);
+  py::bytes GetFuncGraphProto(const std::string &phase, const std::string &ir_type, const bool &incremental);
+  py::bytes GetObfuscateFuncGraphProto(const std::string &phase, const bool &incremental, const float obf_ratio,
+                                       const int obf_password, const int append_password);
 #ifndef ENABLE_SECURITY
   py::bytes GetOptimizeGraphProto(const std::string &phase);
 #endif
@@ -98,11 +98,11 @@ class GraphExecutorPy : public std::enable_shared_from_this<GraphExecutorPy> {
   compile::VmEvalFuncPtr GetVmEvalFunc(const std::string &phase);
   bool HasCompiled(const std::string &phase) const;
 
-  FuncGraphPtr BuildGraph(const py::dict &init_params, const std::string &phase,
-                          const py::object &broadcast_params = {}) const;
-  void ExportGraph(const std::string &file_name, const std::string &model_type, const std::string &phase,
-                   const py::object encrypt = py::none(), char *key = nullptr);
+  FuncGraphPtr BuildGraph(const py::dict &init_params, const std::string &phase) const;
+  void ExportGraph(const std::string &file_name, const std::string &phase, const py::object encrypt = py::none(),
+                   char *key = nullptr);
 
+  py::dict GetParams(const std::string &phase);
   void UpdataParamNodeDefaultInput(const std::string &phase,
                                    const std::unordered_map<std::string, tensor::TensorPtr> &params_value);
   void PyExePath(const py::object &py_exe_path) const;
@@ -116,8 +116,9 @@ class GraphExecutorPy : public std::enable_shared_from_this<GraphExecutorPy> {
   size_t GetNumOpsInfo(const std::string &phase);
   void SetNumOpsInfo(size_t num_ops);
   py::dict GetAllreduceFusion(const std::string &phase);
-  void DelNetRes(const py::set &id);
+  void DelNetRes(const py::object &source_obj, const py::set &id);
   void ReleaseResource(const py::object &phase);
+  void CleanCompileRes(const ResourcePtr &resource);
   static void ClearRes();
   void set_queue_name(const std::string &queue_name) { queue_name_ = queue_name; }
   void set_enable_tuple_broaden(bool enable_tuple_broaden) { enable_tuple_broaden_ = enable_tuple_broaden; }
@@ -133,12 +134,15 @@ class GraphExecutorPy : public std::enable_shared_from_this<GraphExecutorPy> {
     const std::string &phase);
 
   // Generate a key for mapping function graph
-  py::object GenerateArgumentsKey(const py::tuple &args, bool enable_tuple_broaden = false);
+  py::object GenerateArgumentsKey(const py::object &obj, const py::tuple &args, bool enable_tuple_broaden = false);
+
+  void ClearCurConvertInput();
 
  private:
   GraphExecutorPy() = default;
   void GetWeightInfo(const CNodePtr &root_node, const AnfNodePtr &weight_node,
                      std::map<std::string, std::pair<PrimitivePyAdapterPtr, std::string>> *fake_quant_table) const;
+  void ParallelPostProcess(const string &phase);
   void GetGeBackendPolicy() const;
   // filter some pipeline actions according to phase, e.g. when exporting onnx, it is no need to execute actions after
   // 'validate' stage
@@ -166,6 +170,8 @@ using GraphExecutorPyPtr = std::shared_ptr<GraphExecutorPy>;
 
 std::string GetJitLevel();
 
+std::string GetObjDesc(const py::object &source_obj);
+bool IsPhaseLoadFromMindIR(const std::string &phase);
 void CheckArgsValid(const py::object &source_obj, const py::tuple &args);
 py::bool_ VerifyInputSignature(const py::list &input_signature, const py::tuple &inputs);
 
@@ -179,17 +185,18 @@ uint32_t GetHcclRankId();
 uint32_t GetHcclRankSize();
 void InitPipeline();
 void FinalizeBackend();
-void MS_API ClearResAtexit();
+void ME_EXPORT ClearResAtexit();
 void CloseTsd(bool force = false);
 void MemoryRecycle();
 
 FuncGraphPtr LoadMindIR(const std::string &file_name, const char *dec_key, const size_t key_len,
-                        const std::string &dec_mode, const py::object decrypt = py::none());
+                        const std::string &dec_mode, const py::object decrypt = py::none(),
+                        const bool obfuscated = false);
 
 // init and exec dataset sub graph
-bool MS_API InitExecDataset(const std::string &queue_name, int64_t iter_num, int64_t batch_size,
-                            const std::vector<TypePtr> &types, const std::vector<std::vector<int64_t>> &shapes,
-                            const std::vector<int64_t> &input_indexes, const std::string &phase, bool need_run);
+bool ME_EXPORT InitExecDataset(const std::string &queue_name, int64_t iter_num, int64_t batch_size,
+                               const std::vector<TypePtr> &types, const std::vector<std::vector<int64_t>> &shapes,
+                               const std::vector<int64_t> &input_indexes, const std::string &phase, bool need_run);
 
 // Build and run dataset subgraph for ms backend
 bool InitExecDatasetVm(const std::string &queue_name, int64_t size, int64_t batch_size,
@@ -202,6 +209,9 @@ py::bytes PyEncrypt(char *plain_data, size_t plain_len, char *key, size_t key_le
 py::bytes PyDecrypt(const std::string &encrypt_data_path, char *key, size_t key_len, const std::string &dec_mode);
 bool PyIsCipherFile(const std::string &file_path);
 void FinalizeCluster();
+FuncGraphPtr DynamicObfuscateMindIR(const std::string &file_name, float obf_ratio, int obf_password,
+                                    int append_password, char *dec_key, const size_t key_len,
+                                    const std::string &dec_mode);
 }  // namespace pipeline
 }  // namespace mindspore
 

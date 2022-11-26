@@ -122,9 +122,9 @@ STATUS GetDataTypeAndShape(const ParameterPtr &param_node, TypeId *data_type, Sh
   return RET_OK;
 }
 
-int FetchFromTensorValue(const ValueNodePtr &value_node, const PrimitivePtr &primitive, converter::FmkType fmk_type,
-                         bool train_flag, DataInfo *data_info, bool copy_data) {
-  MS_ASSERT(value_node != nullptr && primitive != nullptr && data_info != nullptr);
+int FetchFromTensorValue(const ValueNodePtr &value_node, converter::FmkType fmk_type, bool train_flag,
+                         DataInfo *data_info, bool copy_data) {
+  MS_ASSERT(value_node != nullptr && data_info != nullptr);
   auto valueAbstract = value_node->abstract();
   MS_CHECK_TRUE_MSG(valueAbstract != nullptr, RET_ERROR, "valueAbstract is nullptr");
   auto abstract_tensor = valueAbstract->cast<abstract::AbstractTensorPtr>();
@@ -163,8 +163,8 @@ int FetchFromTensorValue(const ValueNodePtr &value_node, const PrimitivePtr &pri
   return RET_OK;
 }
 
-int FetchFromInt32OrInt64ImmValue(const ValueNodePtr &value_node, const PrimitivePtr &primitive, DataInfo *data_info) {
-  MS_ASSERT(value_node != nullptr && primitive != nullptr && data_info != nullptr);
+int FetchFromInt32OrInt64ImmValue(const ValueNodePtr &value_node, DataInfo *data_info) {
+  MS_ASSERT(value_node != nullptr && data_info != nullptr);
   // data of int64 is converted to int32 here.
   data_info->data_type_ = kNumberTypeInt32;
   data_info->shape_ = {1};
@@ -179,8 +179,8 @@ int FetchFromInt32OrInt64ImmValue(const ValueNodePtr &value_node, const Primitiv
   return RET_OK;
 }
 
-int FetchFromBoolImmValue(const ValueNodePtr &value_node, const PrimitivePtr &primitive, DataInfo *data_info) {
-  MS_ASSERT(value_node != nullptr && primitive != nullptr && data_info != nullptr);
+int FetchFromBoolImmValue(const ValueNodePtr &value_node, DataInfo *data_info) {
+  MS_ASSERT(value_node != nullptr && data_info != nullptr);
   data_info->data_type_ = kNumberTypeBool;
   data_info->shape_ = {1};
   data_info->data_.resize(sizeof(bool));
@@ -196,8 +196,8 @@ int FetchFromBoolImmValue(const ValueNodePtr &value_node, const PrimitivePtr &pr
   return RET_OK;
 }
 
-int FetchFromNumberValue(const ValueNodePtr &value_node, const PrimitivePtr &primitive, DataInfo *data_info) {
-  MS_ASSERT(value_node != nullptr && primitive != nullptr && data_info != nullptr);
+int FetchFromNumberValue(const ValueNodePtr &value_node, DataInfo *data_info) {
+  MS_ASSERT(value_node != nullptr && data_info != nullptr);
   data_info->data_type_ = kNumberTypeInt32;
   data_info->shape_ = {1};
   data_info->data_.resize(sizeof(int));
@@ -214,8 +214,8 @@ int FetchFromNumberValue(const ValueNodePtr &value_node, const PrimitivePtr &pri
   return RET_OK;
 }
 
-int FetchFromSequenceValue(const ValueNodePtr &value_node, const PrimitivePtr &primitive, DataInfo *data_info) {
-  MS_ASSERT(value_node != nullptr && primitive != nullptr && data_info != nullptr);
+int FetchFromSequenceValue(const ValueNodePtr &value_node, DataInfo *data_info) {
+  MS_ASSERT(value_node != nullptr && data_info != nullptr);
   auto value = value_node->value();
   MS_CHECK_TRUE_MSG(value != nullptr, RET_ERROR, "value is nullptr");
   std::vector<int32_t> shape;
@@ -246,7 +246,7 @@ int FetchFromSequenceValue(const ValueNodePtr &value_node, const PrimitivePtr &p
 }
 }  // namespace
 
-int FetchFromDefaultParam(const ParameterPtr &param_node, const converter::FmkType &fmk_type, DataInfo *data_info,
+int FetchFromDefaultParam(const ParameterPtr &param_node, const converter::FmkType &, DataInfo *data_info,
                           bool copy_data) {
   MS_ASSERT(param_node != nullptr && data_info != nullptr);
   ShapeVector shape_vector;
@@ -343,18 +343,18 @@ int FetchDataFromValueNode(const CNodePtr &cnode, size_t index, converter::FmkTy
   auto prim = GetValueNode<PrimitivePtr>(cnode->input(0));
   MS_CHECK_TRUE_MSG(prim != nullptr, RET_ERROR, "prim is nullptr");
   if (value->isa<tensor::Tensor>()) {
-    ret = FetchFromTensorValue(value_node, prim, fmk_type, train_flag, data_info, copy_data);
+    ret = FetchFromTensorValue(value_node, fmk_type, train_flag, data_info, copy_data);
     if (index == kNumWeightIndex && prim->GetAttr(mindspore::ops::kFormat) != nullptr) {
       data_info->format_ = GetValue<int64_t>(prim->GetAttr(mindspore::ops::kFormat));
     }
   } else if (value->isa<mindspore::Int32Imm>() || value->isa<mindspore::Int64Imm>()) {
-    ret = FetchFromInt32OrInt64ImmValue(value_node, prim, data_info);
+    ret = FetchFromInt32OrInt64ImmValue(value_node, data_info);
   } else if (value->isa<mindspore::BoolImm>()) {
-    ret = FetchFromBoolImmValue(value_node, prim, data_info);
+    ret = FetchFromBoolImmValue(value_node, data_info);
   } else if (value->isa<mindspore::ValueSequence>()) {
-    ret = FetchFromSequenceValue(value_node, prim, data_info);
+    ret = FetchFromSequenceValue(value_node, data_info);
   } else if (value->isa<Number>()) {
-    ret = FetchFromNumberValue(value_node, prim, data_info);
+    ret = FetchFromNumberValue(value_node, data_info);
   } else if (value->isa<FuncGraph>()) {
     MS_LOG(INFO) << "op name:" << value_node->fullname_with_scope() << " input is func_graph";
     return RET_NO_CHANGE;
@@ -481,34 +481,20 @@ int RemoveIfDepend(const CNodePtr &cnode) {
   return RET_OK;
 }
 
-int TraceRealInputOfMakeTuple(const CNodePtr &cnode, std::vector<AnfNodePtr> *inputs, bool *has_make_tuple) {
+int GetFlattenInputsIfMakeTuple(const CNodePtr &cnode, std::vector<AnfNodePtr> *inputs, bool *has_make_tuple) {
   MS_CHECK_TRUE_MSG(cnode != nullptr, RET_NULL_PTR, "Cnode is nullptr.");
   MS_CHECK_TRUE_MSG(inputs != nullptr, RET_NULL_PTR, "Inputs is nullptr.");
   MS_CHECK_TRUE_MSG(has_make_tuple != nullptr, RET_NULL_PTR, "Has make tuple is nullptr.");
   for (size_t i = 1; i < cnode->inputs().size(); ++i) {
     AnfNodePtr input_node = cnode->input(i);
     MS_CHECK_TRUE_MSG(input_node != nullptr, RET_NULL_PTR, "Input_node is nullptr");
-    if (!input_node->isa<CNode>()) {
-      inputs->emplace_back(cnode->input(i));
-      continue;
-    }
     auto input_cnode = utils::cast<CNodePtr>(input_node);
-    MS_CHECK_TRUE_MSG(input_cnode != nullptr, RET_NULL_PTR, "input_cnode is nullptr");
-    if (opt::CheckPrimitiveType(input_cnode, prim::kPrimMakeTuple) ||
-        opt::CheckPrimitiveType(input_cnode, opt::kPrimMakeTupleV2)) {
+    if (input_cnode && (opt::CheckPrimitiveType(input_cnode, prim::kPrimMakeTuple) ||
+                        opt::CheckPrimitiveType(input_cnode, opt::kPrimMakeTupleV2))) {
       *has_make_tuple = true;
-      for (size_t j = 1; j < input_cnode->inputs().size(); ++j) {
-        auto make_tuple_input = utils::cast<CNodePtr>(input_cnode->input(j));
-        MS_CHECK_TRUE_MSG(make_tuple_input != nullptr, RET_NULL_PTR, "Make tuple input is invalid.");
-        if (opt::CheckPrimitiveType(make_tuple_input, prim::kPrimMakeTuple) ||
-            opt::CheckPrimitiveType(make_tuple_input, opt::kPrimMakeTupleV2)) {
-          TraceRealInputOfMakeTuple(make_tuple_input, inputs, has_make_tuple);
-        } else {
-          inputs->emplace_back(input_cnode->input(j));
-        }
-      }
+      GetFlattenInputsIfMakeTuple(input_cnode, inputs, has_make_tuple);
     } else {
-      inputs->emplace_back(cnode->input(i));
+      inputs->emplace_back(input_node);
     }
   }
   return RET_OK;
@@ -521,7 +507,7 @@ int RemoveIfMakeTuple(const CNodePtr &cnode) {
   inputs.clear();
 
   inputs.emplace_back(cnode->input(0));
-  if (TraceRealInputOfMakeTuple(cnode, &inputs, &has_make_tuple) != RET_OK) {
+  if (GetFlattenInputsIfMakeTuple(cnode, &inputs, &has_make_tuple) != RET_OK) {
     MS_LOG(ERROR) << "Trace real input of make tuple failed, name: " << cnode->fullname_with_scope();
     return RET_ERROR;
   }
@@ -576,6 +562,7 @@ int FetchOpParameterFromFuncGraph(const FuncGraphPtr &func_graph, std::map<std::
       MS_LOG(ERROR) << cnode->fullname_with_scope() << " FetchOpParameterFromNode failed. ";
       return ret;
     }
+    CHECK_NULL_RETURN(parameter);
     parameter->thread_num_ = 1;
     op_parameters->emplace(std::pair<std::string, OpParameter *>(cnode->fullname_with_scope(), parameter));
   }

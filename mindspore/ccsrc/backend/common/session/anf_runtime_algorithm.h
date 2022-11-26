@@ -45,6 +45,7 @@ using DeviceAddress = device::DeviceAddress;
 using DeviceAddressPtr = device::DeviceAddressPtr;
 using Address = kernel::Address;
 using AddressPtr = kernel::AddressPtr;
+using kernel::KernelObjectType;
 
 class BACKEND_EXPORT AnfRuntimeAlgorithm {
  public:
@@ -66,6 +67,8 @@ class BACKEND_EXPORT AnfRuntimeAlgorithm {
   static std::string GetOutputFormat(const AnfNodePtr &node, size_t output_idx);
   // get input format select of anf node
   static std::string GetInputFormat(const AnfNodePtr &node, size_t input_idx);
+  // Judge whether the format is equivalent by converting between default format and real format.
+  static bool IsEquivalentFormat(const std::string &src_format, const std::string &dst_format);
   // get output format from prev node,input_index is the input index of current node related to prev node
   static std::string GetPrevNodeOutputFormat(const AnfNodePtr &anf_node, size_t input_idx);
   // get reshape_type of from the output of input node.
@@ -75,11 +78,15 @@ class BACKEND_EXPORT AnfRuntimeAlgorithm {
   // get input shapes which will built and run in device
   static std::vector<int64_t> GetInputDeviceShape(const AnfNodePtr &node, size_t input_idx);
   // get output shapes for tbe build
-  static std::vector<int64_t> GetOutputDeviceShapeForTbeBuild(const AnfNodePtr &node, const size_t output_idx,
+  static std::vector<int64_t> GetOutputDeviceShapeForTbeBuild(const AnfNodePtr &node, size_t output_idx,
                                                               const std::string &format);
   // get input shapes for tbe build
-  static std::vector<int64_t> GetInputDeviceShapeForTbeBuild(const AnfNodePtr &node, const size_t input_idx,
+  static std::vector<int64_t> GetInputDeviceShapeForTbeBuild(const AnfNodePtr &node, size_t input_idx,
                                                              const std::string &format);
+  // get input kernel object type
+  static std::vector<KernelObjectType> GetInputKernelObjectTypes(const AnfNodePtr &node);
+  // get output kernel object type
+  static std::vector<KernelObjectType> GetOutputKernelObjectTypes(const AnfNodePtr &node);
   // Get Input Padding Axis
   static std::string GetInputReshapeType(const AnfNodePtr &node, size_t input_idx);
   // Get Output Padding Axis
@@ -153,15 +160,15 @@ class BACKEND_EXPORT AnfRuntimeAlgorithm {
   // charge if the node's input is from a feature map output
   static bool IsFeatureMapInput(const AnfNodePtr &node, size_t input_index);
   // get input index in graph for some tbe ops which input order is different between graph and tbe kernel
-  static size_t GetInputIndexInGraph(const AnfNodePtr &anf_node, const size_t input_index_in_kernel);
+  static size_t GetInputGraphIdxByKernelIdx(const AnfNodePtr &anf_node, size_t input_index_in_kernel);
   // get input index in kernel for some tbe ops which input order is different between graph and tbe kernel
-  static size_t GetInputIndexInKernel(const AnfNodePtr &anf_node, const size_t input_index_in_graph);
+  static size_t GetInputKernelIdxByGraphIdx(const AnfNodePtr &anf_node, size_t input_index_in_graph);
   static std::vector<KernelGraphPtr> GetCallSwitchKernelGraph(const CNodePtr &cnode);
   static bool IsIndependentNode(const CNodePtr &node);
   static void InferShape(const CNodePtr &node, std::map<uint32_t, tensor::TensorPtr> *depend_tensors = nullptr);
   static ShapeVector GetInputDeviceShapeAdaptively(const AnfNodePtr &anf_node, size_t index);
   static ShapeVector GetOutputDeviceShapeAdaptively(const AnfNodePtr &anf_node, size_t index);
-  static KernelGraphPtr FetchKernelGraph(const AnfNodePtr &node);
+  static KernelGraphPtr FetchKernelGraph(const AnfNode *node);
   static AnfNodePtr FetchFrontNodeByBackendNode(const AnfNodePtr &backend_node, const KernelGraph &graph);
   static void InsertMakeTupleForOutput(const NotNull<KernelGraphPtr> &root_graph);
   // Save inputs/outputs/workspace address in kernel_mod.
@@ -170,6 +177,7 @@ class BACKEND_EXPORT AnfRuntimeAlgorithm {
   static void CacheAddrForAtomicClean(const AnfNodePtr &node, kernel::KernelMod *kernel_mod);
 
   static void UpdateGraphValidRefPair(const KernelGraphPtr &graph);
+  static bool IsDynamicShapeSkipExecute(const bool skip_mode, const ShapeVector &axes_shape);
   static bool IsDynamicShapeSkipExecute(const CNodePtr &cnode);
   // return true if need to update output's shape and type after launch
   static bool IsNeedUpdateShapeAndTypeAfterLaunch(const AnfNodePtr &cnode);
@@ -182,6 +190,8 @@ class BACKEND_EXPORT AnfRuntimeAlgorithm {
   static bool IsShapesDynamic(const std::vector<ShapeVector> &shapes);
 
   static void AddOutInRefToGraph(const KernelGraphPtr &graph);
+  static bool HasOriginFormat(const AnfNodePtr &anf_node);
+  static std::string GetOriginFormat(const AnfNodePtr &anf_node);
 };
 }  // namespace session
 using AnfAlgo = session::AnfRuntimeAlgorithm;

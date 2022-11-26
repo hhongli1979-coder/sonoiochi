@@ -52,8 +52,8 @@ class TensorOperation:
         """
         # Check if Python implementation of op, or PIL input
         if (self.implementation == Implementation.PY) or \
-                (len(input_tensor_list) == 1 and is_pil(input_tensor_list[0]) and getattr(self, 'execute_py', None)):
-            return self.execute_py(*input_tensor_list)
+                (len(input_tensor_list) == 1 and is_pil(input_tensor_list[0]) and getattr(self, '_execute_py', None)):
+            return self._execute_py(*input_tensor_list)
 
         tensor_row = []
         for tensor in input_tensor_list:
@@ -65,7 +65,7 @@ class TensorOperation:
         if not hasattr(self, 'callable_op_') or self.callable_op_ is None:
             self.callable_op_ = cde.Execute(self.parse())
         output_tensor_list = self.callable_op_(tensor_row)
-        output_numpy_list = [x.as_decoded_array() for x in output_tensor_list]
+        output_numpy_list = [x.as_array() for x in output_tensor_list]
         return output_numpy_list[0] if len(output_numpy_list) == 1 else tuple(output_numpy_list)
 
     @staticmethod
@@ -93,7 +93,7 @@ class PyTensorOperation:
         Returns:
             PIL Image, augmented image.
         """
-        return self.execute_py(img)
+        return self._execute_py(img)
 
     @classmethod
     def from_json(cls, json_string):
@@ -203,9 +203,9 @@ class Compose(CompoundOperation):
     Compose a list of transforms into a single transform.
 
     .. Note::
-        Compose takes a list of transformations either provided in transforms.py or from user-defined implementation;
-        each can be an initialized transformation class or a lambda function, as long as the output from the last
-        transformation is a single tensor of type numpy.ndarray.
+        Compose takes a list of transformations in `mindspore.dataset.transforms` / `mindspore.dataset.vision`
+        and user-defined Python callable objects to combine as single data augmentation.
+        For user-defined Python callable objects, the return value is required to be type numpy.ndarray.
 
     Args:
         transforms (list): List of transformations to be applied.
@@ -277,7 +277,7 @@ class Compose(CompoundOperation):
         Remove all compose operation from the given list of operations.
 
         Args:
-            operations: list of transforms
+            operations (list): list of transforms.
 
         Returns:
             list of operations without compose operations.
@@ -326,8 +326,12 @@ class Compose(CompoundOperation):
             new_ops.append(composed_op)
         return new_ops
 
+    def parse(self):
+        operations = self.parse_transforms()
+        return cde.ComposeOperation(operations)
+
     @check_compose_call
-    def execute_py(self, *args):
+    def _execute_py(self, *args):
         """
         Execute method.
 
@@ -336,20 +340,16 @@ class Compose(CompoundOperation):
         """
         return util.compose(self.transforms, *args)
 
-    def parse(self):
-        operations = self.parse_transforms()
-        return cde.ComposeOperation(operations)
-
 
 class Concatenate(TensorOperation):
     """
     Tensor operation that concatenates all columns into a single tensor, only 1D tenspr is supported.
 
     Args:
-        axis (int, optional): Concatenate the tensors along given axis (Default=0).
-        prepend (numpy.array, optional): NumPy array to be prepended to the already concatenated tensors
-            (Default=None).
-        append (numpy.array, optional): NumPy array to be appended to the already concatenated tensors (Default=None).
+        axis (int, optional): Concatenate the tensors along given axis. Default: 0.
+        prepend (numpy.ndarray, optional): NumPy array to be prepended to the already concatenated tensors.
+            Default: None.
+        append (numpy.ndarray, optional): NumPy array to be appended to the already concatenated tensors. Default: None.
 
     Raises:
         TypeError: If `axis` is not of type int.
@@ -402,8 +402,7 @@ class Duplicate(TensorOperation):
         >>> numpy_slices_dataset = ds.NumpySlicesDataset(data, ["x"])
         >>> numpy_slices_dataset = numpy_slices_dataset.map(operations=transforms.Duplicate(),
         ...                                                 input_columns=["x"],
-        ...                                                 output_columns=["x", "y"],
-        ...                                                 column_order=["x", "y"])
+        ...                                                 output_columns=["x", "y"])
         >>> # Data after
         >>> # |  x      |  y      |
         >>> # +---------+---------+
@@ -425,7 +424,7 @@ class Fill(TensorOperation):
     The output tensor will have the same shape and type as the input tensor.
 
     Args:
-        fill_value (Union[str, bytes, int, float, bool]) : scalar value
+        fill_value (Union[str, bytes, int, float, bool]): scalar value
             to fill the tensor with.
 
     Raises:
@@ -514,7 +513,7 @@ class OneHot(TensorOperation):
         num_classes (int): Number of classes of objects in dataset.
             It should be larger than the largest label number in the dataset.
         smoothing_rate (float, optional): Adjustable hyperparameter for label smoothing level.
-            (Default=0.0 means no smoothing is applied.)
+            Default: 0.0, means no smoothing is applied.
 
     Raises:
         TypeError: `num_classes` is not of type int.
@@ -630,7 +629,7 @@ class RandomApply(CompoundOperation):
 
     Args:
         transforms (list): List of transformations to be applied.
-        prob (float, optional): The probability to apply the transformation list (default=0.5).
+        prob (float, optional): The probability to apply the transformation list. Default: 0.5.
 
     Raises:
         TypeError: If `transforms` is not of type list.
@@ -659,7 +658,11 @@ class RandomApply(CompoundOperation):
         super().__init__(transforms)
         self.prob = prob
 
-    def execute_py(self, img):
+    def parse(self):
+        operations = self.parse_transforms()
+        return cde.RandomApplyOperation(self.prob, operations)
+
+    def _execute_py(self, img):
         """
         Execute method.
 
@@ -670,10 +673,6 @@ class RandomApply(CompoundOperation):
             img (PIL image), Transformed image.
         """
         return util.random_apply(img, self.transforms, self.prob)
-
-    def parse(self):
-        operations = self.parse_transforms()
-        return cde.RandomApplyOperation(self.prob, operations)
 
 
 class RandomChoice(CompoundOperation):
@@ -708,7 +707,11 @@ class RandomChoice(CompoundOperation):
     def __init__(self, transforms):
         super().__init__(transforms)
 
-    def execute_py(self, img):
+    def parse(self):
+        operations = self.parse_transforms()
+        return cde.RandomChoiceOperation(operations)
+
+    def _execute_py(self, img):
         """
         Execute method.
 
@@ -720,10 +723,6 @@ class RandomChoice(CompoundOperation):
             img (PIL image), Transformed image.
         """
         return util.random_choice(img, self.transforms)
-
-    def parse(self):
-        operations = self.parse_transforms()
-        return cde.RandomChoiceOperation(operations)
 
 
 class RandomOrder(PyTensorOperation):
@@ -759,7 +758,7 @@ class RandomOrder(PyTensorOperation):
         self.transforms = transforms
         self.implementation = Implementation.PY
 
-    def execute_py(self, img):
+    def _execute_py(self, img):
         """
         Execute method.
 
@@ -845,10 +844,10 @@ class Slice(TensorOperation):
                 `slice <https://docs.python.org/3.7/library/functions.html?highlight=slice#slice>`_ object along the
                 first dimension. Similar to start:stop:step.
             4.  :py:obj:`None`: Slice the whole dimension. Similar to :py:obj:`[:]` in Python indexing.
-            5.  :py:obj:`Ellipsis`: Slice the whole dimension, same result with `None`.
+            5.  :py:obj:`Ellipsis`: Slice the whole dimension, same result with `None` .
 
     Raises:
-        TypeError: If `slices` is not of type int, list[int], :py:obj:`slice`, :py:obj:`None` or :py:obj:`Ellipsis`.
+        TypeError: If `slices` is not of type int, list[int], :py:obj:`slice` , :py:obj:`None` or :py:obj:`Ellipsis` .
 
     Supported Platforms:
         ``CPU``
@@ -894,7 +893,7 @@ class TypeCast(TensorOperation):
             to be cast to.
 
     Raises:
-        TypeError: If `data_type` is not of MindSpore data type bool, int, float, string or type :class:`numpy.dtype`.
+        TypeError: If `data_type` is not of MindSpore data type bool, int, float, string or type :class:`numpy.dtype` .
 
     Supported Platforms:
         ``CPU`` ``Ascend`` ``GPU``
@@ -957,8 +956,7 @@ class Unique(TensorOperation):
         >>> dataset = ds.NumpySlicesDataset(data, ["x"])
         >>> dataset = dataset.map(operations=transforms.Unique(),
         ...                       input_columns=["x"],
-        ...                       output_columns=["x", "y", "z"],
-        ...                       column_order=["x", "y", "z"])
+        ...                       output_columns=["x", "y", "z"])
         >>> # Data after
         >>> # |  x      |  y              |z        |
         >>> # +---------+-----------------+---------+

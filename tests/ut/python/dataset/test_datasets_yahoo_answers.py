@@ -43,10 +43,10 @@ def test_yahoo_answers_dataset_quoted():
     data = ds.YahooAnswersDataset(DATA_DIR, usage="test", shuffle=False)
     buffer = []
     for d in data.create_dict_iterator(num_epochs=1, output_numpy=True):
-        buffer.extend([d['class'].item().decode("utf8"),
-                       d['title'].item().decode("utf8"),
-                       d['content'].item().decode("utf8"),
-                       d['answer'].item().decode("utf8")])
+        buffer.extend([d['class'],
+                       d['title'],
+                       d['content'],
+                       d['answer']])
     assert buffer == ["4", "My pet", "My pet is a toy bear.", "He is white.",
                       "1", "My favourite seasion", "My favorite season is summer.",
                       "In summer it is often sunny and hot."]
@@ -122,7 +122,7 @@ def test_yahoo_answers_dataset_exception():
             pass
         assert False
     except RuntimeError as e:
-        assert "map operation: [PyFunc] failed. The corresponding data files" in str(e)
+        assert "map operation: [PyFunc] failed. The corresponding data file is" in str(e)
     try:
         data = ds.YahooAnswersDataset(DATA_DIR, usage="test", shuffle=False)
         data = data.map(operations=exception_func, input_columns=["content"], num_parallel_workers=1)
@@ -130,7 +130,7 @@ def test_yahoo_answers_dataset_exception():
             pass
         assert False
     except RuntimeError as e:
-        assert "map operation: [PyFunc] failed. The corresponding data files" in str(e)
+        assert "map operation: [PyFunc] failed. The corresponding data file is" in str(e)
 
 
 if __name__ == "__main__":

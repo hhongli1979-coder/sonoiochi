@@ -29,7 +29,9 @@ set(DATASET_KERNELS_IR_VISION_SRC_FILES
         normalize_pad_ir.cc
         pad_ir.cc
         pad_to_size_ir.cc
+        perspective_ir.cc
         posterize_ir.cc
+        rand_augment_ir.cc
         random_adjust_sharpness_ir.cc
         random_affine_ir.cc
         random_auto_contrast_ir.cc
@@ -71,12 +73,7 @@ set(DATASET_KERNELS_IR_VISION_SRC_FILES
         trivial_augment_wide_ir.cc
         uniform_aug_ir.cc
         vertical_flip_ir.cc
+        ascend_vision_ir.cc
         )
-
-if(ENABLE_ACL)
-    set(DATASET_KERNELS_IR_VISION_SRC_FILES
-            ${DATASET_KERNELS_IR_VISION_SRC_FILES}
-            ascend_vision_ir.cc)
-endif()
 
 add_library(kernels-ir-vision OBJECT ${DATASET_KERNELS_IR_VISION_SRC_FILES})

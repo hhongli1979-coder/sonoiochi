@@ -20,6 +20,7 @@
 #include "utils/check_convert_utils.h"
 #include "abstract/ops/primitive_infer_map.h"
 #include "mindapi/src/helper.h"
+#include "include/common/utils/utils.h"
 
 namespace mindspore {
 namespace ops {
@@ -27,16 +28,13 @@ void Reduce::set_keep_dims(const bool keep_dims) { (void)this->AddAttr(kKeepDims
 
 bool Reduce::get_keep_dims() const { return GetValue<bool>(GetAttr(kKeepDims)); }
 
-void Reduce::Init(const bool keep_dims) { this->set_keep_dims(keep_dims); }
+void Reduce::set_skip_mode(const bool skip_mode) { (void)this->AddAttr(kSkipMode, api::MakeValue(skip_mode)); }
 
-void Reduce::set_axis(const std::vector<int64_t> &axis) { (void)this->AddAttr(kAxis, api::MakeValue(axis)); }
+bool Reduce::get_skip_mode() const { return GetValue<bool>(GetAttr(kSkipMode)); }
 
-std::vector<int64_t> Reduce::get_axis() const {
-  auto value_ptr = this->GetAttr(kAxis);
-  if (value_ptr->isa<api::Int64Imm>()) {
-    return {GetValue<int64_t>(value_ptr)};
-  }
-  return GetValue<std::vector<int64_t>>(value_ptr);
+void Reduce::Init(const bool keep_dims, const bool skip_mode) {
+  this->set_keep_dims(keep_dims);
+  this->set_skip_mode(skip_mode);
 }
 
 MIND_API_OPERATOR_IMPL(Reduce, BaseOperator);

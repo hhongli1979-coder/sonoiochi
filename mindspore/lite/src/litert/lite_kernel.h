@@ -42,7 +42,7 @@ class LiteKernel : public Abstractkernel {
   LiteKernel() = default;
 
   LiteKernel(OpParameter *parameter, std::vector<lite::Tensor *> in_tensors, std::vector<lite::Tensor *> out_tensors,
-             const lite::Context *ctx)
+             const lite::InnerContext *ctx)
       : op_parameter_(parameter),
         in_tensors_(std::move(in_tensors)),
         out_tensors_(std::move(out_tensors)),
@@ -69,10 +69,6 @@ class LiteKernel : public Abstractkernel {
   virtual int PreProcess();
   // called after Run
   virtual int PostProcess() { return FreeInWorkTensor(); }
-
-  virtual int UpdateThreadNumProcess(int32_t kernel_type, int64_t per_unit_load_num, int64_t per_unit_store_num,
-                                     int64_t unit_num);
-  int UpdateThreadNumPass(int32_t kernel_type, int64_t per_unit_load_num, int64_t per_unit_store_num, int64_t unit_num);
 
   virtual bool CheckInputsValid() const { return true; }
 
@@ -168,11 +164,11 @@ class LiteKernel : public Abstractkernel {
     return mindspore::lite::RET_OK;
   }
 
-  virtual int SetupVirtualBatch(int virtual_batch_multiplier, int param) { return mindspore::lite::RET_OK; }
+  virtual int SetupVirtualBatch(int, int) { return mindspore::lite::RET_OK; }
 
   bool IsEval() const override { return !this->train_mode_; }
 
-  void SetTrainable(bool trainable = true) override { this->trainable_ = trainable; }
+  void SetTrainable(bool trainable) override { this->trainable_ = trainable; }
 
   bool IsTrainable() const override { return this->trainable_; }
 
@@ -190,8 +186,12 @@ class LiteKernel : public Abstractkernel {
       workspace_ = ws;
     }
   }
-  const lite::Context *context() const { return this->ms_context_; }
   bool ws_allocated_ = false;
+
+ protected:
+  virtual int UpdateThreadNumProcess(int32_t kernel_type, int64_t per_unit_load_num, int64_t per_unit_store_num,
+                                     int64_t unit_num);
+  int UpdateThreadNumPass(int32_t kernel_type, int64_t per_unit_load_num, int64_t per_unit_store_num, int64_t unit_num);
 
  protected:
   OpParameter *op_parameter_ = nullptr;
@@ -203,7 +203,7 @@ class LiteKernel : public Abstractkernel {
   TypeId registry_data_type_ = kTypeUnknown;
   size_t workspace_size_ = 0;
   void *workspace_ = nullptr;
-  const lite::Context *ms_context_ = nullptr;
+  const lite::InnerContext *ms_context_ = nullptr;
 
   int thread_num_ = 1;
 };

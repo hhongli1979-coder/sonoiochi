@@ -29,36 +29,47 @@
 #include "ir/graph_utils.h"
 #include "utils/ms_utils.h"
 #include "backend/common/optimizer/helper.h"
+#include "backend/common/optimizer/graph_optimizer.h"
 #include "include/backend/visible.h"
 
 namespace mindspore {
 namespace opt {
 using PatternListType = std::initializer_list<BaseRef>;
 
-class BACKEND_EXPORT PatternProcessPass : public NodePass {
+class BACKEND_EXPORT PatternPass : public NodePass {
  public:
-  explicit PatternProcessPass(const std::string &name = "", bool multigraph = true);
-  ~PatternProcessPass() override = default;
-  virtual const AnfNodePtr Process(const FuncGraphPtr &, const AnfNodePtr &, const EquivPtr &) const = 0;
-  virtual const BaseRef DefinePattern() const;
-  AnfNodePtr Run(const FuncGraphPtr &func_graph, const AnfNodePtr &node) override;
+  explicit PatternPass(const std::string &name = "", bool multigraph = true)
+      : NodePass(name),
+        multigraph_(multigraph),
+        pattern_engine_(PatternEngine(std::make_shared<Visitor>())),
+        primitive_vars_(std::make_shared<PrimitiveVarMap>()),
+        equiv_(std::make_shared<Equiv>()) {}
+  ~PatternPass() override = default;
   CNodePtr NewCNode(const std::vector<AnfNodePtr> &inputs, const FuncGraphPtr &fg) const;
   CNodePtr NewCNode(const CNodePtr &cnode, const KernelGraphPtr &fg) const;
 
  protected:
   virtual std::vector<AnfNodePtr> GetOrigNodes() const;
-
- private:
-  void Build();
-
-  AnfNodePtr pattern_ = nullptr;
   bool multigraph_ = true;
   PatternEngine pattern_engine_;
   PrimitiveVarMapPtr primitive_vars_;
   EquivPtr equiv_;
 };
 
-class MultipleOutputPatternProcessPass : public PatternProcessPass {
+class BACKEND_EXPORT PatternProcessPass : public PatternPass {
+ public:
+  explicit PatternProcessPass(const std::string &name = "", bool multigraph = true) : PatternPass(name, multigraph) {}
+  ~PatternProcessPass() override = default;
+  virtual const AnfNodePtr Process(const FuncGraphPtr &, const AnfNodePtr &, const EquivPtr &) const = 0;
+  virtual const BaseRef DefinePattern() const;
+  AnfNodePtr Run(const FuncGraphPtr &func_graph, const AnfNodePtr &node) override;
+
+ private:
+  void Build();
+  AnfNodePtr pattern_ = nullptr;
+};
+
+class BACKEND_EXPORT MultipleOutputPatternProcessPass : public PatternProcessPass {
  public:
   explicit MultipleOutputPatternProcessPass(const std::string &name = "", bool multigraph = true)
       : PatternProcessPass(name, multigraph),
@@ -76,20 +87,6 @@ class MultipleOutputPatternProcessPass : public PatternProcessPass {
   PatternEngine child_pattern_engine_;
   PrimitiveVarMapPtr child_primitive_vars_;
   EquivPtr child_equiv_;
-};
-
-class BACKEND_EXPORT GraphOptimizer {
- public:
-  explicit GraphOptimizer(const std::string &name = "graph_optimizer") : name_(name) {}
-  virtual ~GraphOptimizer() = default;
-
-  void AddPassManager(const PassManagerPtr &pass_manager);
-  FuncGraphPtr Optimize(const FuncGraphPtr &func_graph, bool run_only_once = true);
-
- private:
-  const std::string name_ = "graph_optimizer";
-  std::vector<PassManagerPtr> pass_managers_{};
-  bool run_only_once_ = true;
 };
 }  // namespace opt
 }  // namespace mindspore

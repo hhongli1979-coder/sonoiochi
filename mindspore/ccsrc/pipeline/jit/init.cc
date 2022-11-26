@@ -29,14 +29,10 @@
 #include "include/common/utils/config_manager.h"
 #include "include/common/utils/mpi/mpi_config.h"
 #include "utils/ms_utils.h"
+#include "utils/ms_context.h"
 #include "include/common/utils/parallel_context.h"
 #include "frontend/parallel/costmodel_context.h"
-#include "frontend/optimizer/ad/dfunctor.h"
-#ifdef ENABLE_GPU_COLLECTIVE
-#include "plugin/device/gpu/hal/device/distribution/collective_init.h"
-#else
-#include "runtime/collective/collective_fake_init.h"
-#endif
+#include "frontend/optimizer/ad/bprop_utils.h"
 #if ((defined ENABLE_CPU) && (!defined _WIN32))
 #include "ps/util.h"
 #endif
@@ -44,8 +40,13 @@
 #include "distributed/init.h"
 #include "distributed/recovery/recovery_context.h"
 #include "distributed/collective/collective_manager.h"
+#include "frontend/parallel/tensor_layout/tensor_transform.h"
 
 #include "pybind_api/gil_scoped_long_running.h"
+
+#ifndef ENABLE_SECURITY
+#include "profiler/device/profiling.h"
+#endif
 
 namespace py = pybind11;
 
@@ -59,10 +60,72 @@ using EventWriter = mindspore::summary::EventWriter;
 using OpLib = mindspore::kernel::OpLib;
 using ParallelContext = mindspore::parallel::ParallelContext;
 using CostModelContext = mindspore::parallel::CostModelContext;
+using TensorTransform = mindspore::parallel::TensorTransform;
 using mindspore::MsCtxParam;
 using PSContext = mindspore::ps::PSContext;
 using CollectiveManager = mindspore::distributed::collective::CollectiveManager;
 using RecoveryContext = mindspore::distributed::recovery::RecoveryContext;
+
+#ifndef ENABLE_SECURITY
+namespace mindspore {
+namespace profiler {
+void RegProfiler(py::module *m) {
+  (void)py::class_<Profiler, std::shared_ptr<Profiler>>(*m, "Profiler")
+    .def_static("get_instance", &Profiler::GetInstance, py::arg("device_name"), "Profiler get_instance.")
+    .def("init", &Profiler::Init, py::arg("profiling_path"), py::arg("device_id") = py::int_(0),
+         py::arg("profiling_options") = py::str(""), "init")
+    .def("start", &Profiler::Start, "start")
+    .def("stop", &Profiler::Stop, "stop")
+    .def("finalize", &Profiler::Finalize, "finalize")
+    .def("sync_enable", &Profiler::SyncEnable, py::arg("enable_flag"))
+    .def("step_profiling_enable", &Profiler::StepProfilingEnable, py::arg("enable_flag"),
+         "enable or disable step profiling");
+}
+void RegProfilerManager(py::module *m) {
+  (void)py::class_<ProfilerManager, std::shared_ptr<ProfilerManager>>(*m, "ProfilerManager")
+    .def_static("get_instance", &ProfilerManager::GetInstance, "ProfilerManager get_instance.")
+    .def("dynamic_status", &ProfilerManager::GetNetDynamicShapeStatus, "dynamic_status");
+}
+}  // namespace profiler
+}  // namespace mindspore
+#endif  // ENABLE_SECURITY
+
+namespace mindspore {
+void RegModule(py::module *m) {
+  RegTyping(m);
+  RegCNode(m);
+  RegCell(m);
+  RegMetaFuncGraph(m);
+  RegFuncGraph(m);
+  RegUpdateFuncGraphHyperParams(m);
+  RegParamInfo(m);
+  RegPrimitive(m);
+  RegSignatureEnumRW(m);
+  mindspore::tensor::RegMetaTensor(m);
+  mindspore::tensor::RegCSRTensor(m);
+  mindspore::tensor::RegCOOTensor(m);
+  mindspore::tensor::RegRowTensor(m);
+  mindspore::tensor::RegMapTensor(m);
+  RegValues(m);
+  mindspore::initializer::RegRandomNormal(m);
+  RegMsContext(m);
+  RegSecurity(m);
+  mindspore::pynative::RegPyNativeExecutor(m);
+  mindspore::prim::RegCompositeOpsGroup(m);
+#ifndef ENABLE_SECURITY
+  mindspore::profiler::RegProfilerManager(m);
+  mindspore::profiler::RegProfiler(m);
+#endif
+#ifdef _MSC_VER
+  mindspore::abstract::RegPrimitiveFrontEval();
+#endif
+}
+
+void RegModuleHelper(py::module *m) {
+  static std::once_flag onlyCalledOnce;
+  std::call_once(onlyCalledOnce, RegModule, m);
+}
+}  // namespace mindspore
 
 // Interface with python
 PYBIND11_MODULE(_c_expression, m) {
@@ -71,47 +134,24 @@ PYBIND11_MODULE(_c_expression, m) {
 
   m.doc() = "MindSpore c plugin";
 
-  auto fns = mindspore::PybindDefineRegister::AllFuncs();
-  auto inheritance_map = mindspore::PybindDefineRegister::GetInheritanceMap();
-  std::set<std::string> has_inited = {""};
-
-  auto get_inherit_stack = [&inheritance_map](const string &class_name) -> std::vector<std::string> {
-    std::vector<string> parent_names;
-    for (auto parent_name = inheritance_map.find(class_name); parent_name != inheritance_map.end();
-         parent_name = inheritance_map.find(parent_name->second)) {
-      (void)parent_names.emplace_back(parent_name->second);
-    }
-    return parent_names;
-  };
-
-  for (const auto &item : fns) {
-    if (has_inited.find(item.first) != has_inited.end()) {
-      continue;
-    }
-    auto parent_names = get_inherit_stack(item.first);
-    // Init parent class
-    (void)std::for_each(parent_names.rbegin(), parent_names.rend(),
-                        [&fns, &has_inited, &m](const std::string &parent_name) {
-                          if (has_inited.find(parent_name) == has_inited.end()) {
-                            fns[parent_name](&m);
-                            (void)has_inited.emplace(parent_name);
-                          }
-                        });
-    // Init current class
-    item.second(&m);
-    (void)has_inited.emplace(item.first);
-  }
-
+  mindspore::RegModuleHelper(&m);
   mindspore::ScopedLongRunning::SetHook(std::make_unique<mindspore::GilScopedLongRunningHook>());
 
   // Class Pipeline interface
   (void)py::class_<GraphExecutorPy, std::shared_ptr<GraphExecutorPy>>(m, "GraphExecutor_")
     .def_static("get_instance", &GraphExecutorPy::GetInstance, "Executor get_instance.")
     .def("__call__", &GraphExecutorPy::Run, py::arg("args"), py::arg("phase") = py::str(""), "Executor run function.")
-    .def("del_net_res", &GraphExecutorPy::DelNetRes, py::arg("network_id") = py::set(), "Delete network resource.")
+    .def("del_net_res", &GraphExecutorPy::DelNetRes, py::arg("obj"), py::arg("network_id") = py::set(),
+         "Delete network resource.")
     .def("get_func_graph", &GraphExecutorPy::GetFuncGraph, py::arg("phase") = py::str(""), "Get graph pointer.")
     .def("get_func_graph_proto", &GraphExecutorPy::GetFuncGraphProto, py::arg("phase") = py::str(""),
-         py::arg("type") = py::str("onnx_ir"), "Get graph proto string by specifying ir type.")
+         py::arg("type") = py::str("onnx_ir"), py::arg("incremental") = py::bool_(false),
+         "Get graph proto string by specifying ir type.")
+    .def("get_obfuscate_func_graph_proto", &GraphExecutorPy::GetObfuscateFuncGraphProto, py::arg("phase") = py::str(""),
+         py::arg("incremental") = py::bool_(false), py::arg("obf_ratio") = py::float_(1.0),
+         py::arg("obf_pasword") = py::int_(0), py::arg("append_password") = py::int_(0),
+         "Get graph proto of dynamic-obfuscated model.")
+    .def("get_params", &GraphExecutorPy::GetParams, py::arg("phase") = py::str(""), "Get Parameters from graph")
     .def("compile", &GraphExecutorPy::Compile, py::arg("obj"), py::arg("args"), py::arg("phase") = py::str(""),
          py::arg("use_vm") = py::bool_(false), "Compile obj by executor.")
     .def("updata_param_node_default_input", &GraphExecutorPy::UpdataParamNodeDefaultInput, py::arg("phase"),
@@ -131,8 +171,8 @@ PYBIND11_MODULE(_c_expression, m) {
     .def("fetch_info_for_quant_export", &GraphExecutorPy::FetchInfoForQuantExport, py::arg("phase") = py::str("train"),
          "Fetch the inputs of Conv or Matmul for quant export.")
     .def("build_data_graph", &GraphExecutorPy::BuildGraph, py::arg("build_params"), py::arg("phase") = py::str("train"),
-         py::arg("broadcast_params") = py::dict(), "Build data graph.")
-    .def("export_graph", &GraphExecutorPy::ExportGraph, py::arg("file_name"), py::arg("model_type"), py::arg("phase"),
+         "Build data graph.")
+    .def("export_graph", &GraphExecutorPy::ExportGraph, py::arg("file_name"), py::arg("phase"),
          py::arg("encrypt") = py::none(), py::arg("key") = nullptr, "Export Graph.")
     .def("has_compiled", &GraphExecutorPy::HasCompiled, py::arg("phase") = py::str(""), "Get if cell compiled.")
     .def("set_py_exe_path", &GraphExecutorPy::PyExePath, py::arg("py_exe_path") = py::str(""),
@@ -152,7 +192,6 @@ PYBIND11_MODULE(_c_expression, m) {
     .def("set_jit_config", &GraphExecutorPy::SetJitConfig, py::arg("jit_config") = py::dict(), "Set the jit config.")
     .def("generate_arguments_key", &GraphExecutorPy::GenerateArgumentsKey, "Generate unique key of argument.");
 
-  (void)m.def("real_run_op", &mindspore::pynative::RealRunOp, "Run op pynatively.");
   (void)m.def("reset_op_id", &mindspore::pipeline::ResetOpId, "Reset Operator Id");
   (void)m.def("reset_op_id_with_offset", &mindspore::pipeline::ResetOpIdWithOffset, "Reset Operator Id With Offset");
   (void)m.def("init_hccl", &mindspore::pipeline::InitHccl, "Init Hccl");
@@ -165,19 +204,25 @@ PYBIND11_MODULE(_c_expression, m) {
               py::arg("phase") = py::str("dataset"), py::arg("need_run") = py::bool_(true), "Init and exec dataset.");
   (void)m.def("_set_dataset_mode_config", &mindspore::ConfigManager::SetDatasetModeConfig, "API for set dataset mode.");
   (void)m.def("init_pipeline", &mindspore::pipeline::InitPipeline, "Init Pipeline.");
-
   (void)m.def("load_mindir", &mindspore::pipeline::LoadMindIR, py::arg("file_name"), py::arg("dec_key") = nullptr,
               py::arg("key_len") = py::int_(0), py::arg("dec_mode") = py::str("AES-GCM"),
-              py::arg("decrypt") = py::none(), "Load model as Graph.");
-
+              py::arg("decrypt") = py::none(), py::arg("obfuscated") = py::bool_(false), "Load model as Graph.");
+  (void)m.def("dynamic_obfuscate_mindir", &mindspore::pipeline::DynamicObfuscateMindIR, py::arg("file_name"),
+              py::arg("obf_ratio"), py::arg("obf_password") = py::int_(0), py::arg("append_password") = py::int_(0),
+              py::arg("dec_key") = nullptr, py::arg("key_len") = py::int_(0), py::arg("dec_mode") = py::str("AES-GCM"),
+              "Obfuscate a mindir model by dynamic obfuscation.");
   (void)m.def("init_cluster", &mindspore::distributed::Initialize, "Init Cluster");
-  (void)m.def("get_dyn_shape", &mindspore::pynative::GetDynShape, "Get Dynamic Shape of Tensor");
-  (void)m.def("call_constant_folding", &mindspore::pynative::CallConstantFolding, "Call Constant Folding Primitive");
+  (void)m.def("set_cluster_exit_with_exception", &mindspore::distributed::set_cluster_exit_with_exception,
+              "Set this process exits with exception.");
 
   (void)py::class_<mindspore::MpiConfig, std::shared_ptr<mindspore::MpiConfig>>(m, "MpiConfig")
     .def_static("get_instance", &mindspore::MpiConfig::GetInstance, "Get mpi config instance.")
     .def("get_enable_mpi", &mindspore::MpiConfig::enable_mpi, "Get whether enable mpi.")
     .def("set_enable_mpi", &mindspore::MpiConfig::set_enable_mpi, "Set whether to enable mpi.");
+
+  (void)py::class_<TensorTransform, std::shared_ptr<TensorTransform>>(m, "TensorTransform")
+    .def_static("get_instance", &TensorTransform::GetInstance, "Get tensor_transform instance.")
+    .def("transform_tensor_sharding", &TensorTransform::TransformOperators, "Transform the tensor sharding.");
 
   (void)py::class_<ParallelContext, std::shared_ptr<ParallelContext>>(m, "AutoParallelContext")
     .def_static("get_instance", &ParallelContext::GetInstance, "Get auto parallel context instance.")
@@ -252,6 +297,7 @@ PYBIND11_MODULE(_c_expression, m) {
     .def("get_pipeline_stage_split_num", &ParallelContext::pipeline_stage_split_num, "Get pipeline stage split num.")
     .def("set_full_batch", &ParallelContext::set_full_batch, "Set whether load full batch on each device.")
     .def("get_full_batch", &ParallelContext::full_batch, "Get whether load full batch on each device.")
+    .def("get_full_batch_is_set", &ParallelContext::full_batch_is_set, "Get whether attr full_batch is set.")
     .def("set_dataset_strategy", &ParallelContext::set_dataset_strategy, "Set dataset sharding strategy.")
     .def("get_dataset_strategy", &ParallelContext::dataset_strategy, "Get dataset sharding strategy.")
     .def("set_enable_parallel_optimizer", &ParallelContext::set_enable_parallel_optimizer,
@@ -374,13 +420,22 @@ PYBIND11_MODULE(_c_expression, m) {
     .def("reset_algo_parameters", &CostModelContext::ResetAlgoParameters, "Reset the AlgoParameters.");
 
   (void)py::module::import("atexit").attr("register")(py::cpp_function{[&]() -> void {
+    mindspore::MsContext::GetInstance()->RegisterCheckEnv(nullptr);
+    mindspore::MsContext::GetInstance()->RegisterSetEnv(nullptr);
+#ifndef ENABLE_SECURITY
+    try {
+      py::module profiler = py::module::import("mindspore.profiler").attr("EnvProfiler")();
+      profiler.attr("analyse")();
+    } catch (const std::exception &e) {
+      MS_LOG(ERROR) << "Failed to parse profiler data." << e.what();
+    }
+#endif
 #ifdef ENABLE_MINDDATA
     MS_LOG(INFO) << "Start releasing dataset handles...";
     py::module iterators = py::module::import("mindspore.dataset.engine.iterators");
     (void)iterators.attr("_cleanup")();
     MS_LOG(INFO) << "End release dataset handles.";
 #endif
-    // Finalize MindSpore cluster when this process exits.
     mindspore::pipeline::FinalizeCluster();
 
     // only in case that c++ calling python interface, ClearResAtexit should be called.
@@ -403,29 +458,19 @@ PYBIND11_MODULE(_c_expression, m) {
 
   (void)py::class_<OpLib, std::shared_ptr<OpLib>>(m, "Oplib")
     .def(py::init())
-    .def_static("reg_op", &OpLib::RegOp, "Register op info.");
-#ifdef ENABLE_GPU_COLLECTIVE
-  (void)m.def("init_gpu_collective", &mindspore::device::gpu::CollectiveInitializer::InitCollective,
-              "Init gpu collective communication mode.");
-  (void)m.def("finalize_gpu_collective", &mindspore::device::gpu::CollectiveInitializer::FinalizeCollective,
-              "Finalize gpu collective communication mode.");
-  (void)m.def("get_rank_id", &mindspore::device::gpu::CollectiveInitializer::GetRankID,
-              "Finalize gpu collective communication mode.");
-  (void)m.def("get_rank_size", &mindspore::device::gpu::CollectiveInitializer::GetRankSize,
-              "Finalize gpu collective communication mode.");
-#else
-  (void)m.def("init_gpu_collective", &mindspore::device::gpu::CollectiveFakeInitializer::InitCollective,
-              "Init gpu collective communication mode.");
-  (void)m.def("finalize_gpu_collective", &mindspore::device::gpu::CollectiveFakeInitializer::FinalizeCollective,
-              "Finalize gpu collective communication mode.");
-  (void)m.def("get_rank_id", &mindspore::device::gpu::CollectiveFakeInitializer::GetRankID,
-              "Finalize gpu collective communication mode.");
-  (void)m.def("get_rank_size", &mindspore::device::gpu::CollectiveFakeInitializer::GetRankSize,
-              "Finalize gpu collective communication mode.");
-#endif
+    .def_static("reg_op", &OpLib::RegOp, "Register op info.")
+    .def_static("load_super_bar_config", &OpLib::LoadSuperBarConfig, "Load super bar config.");
 
   (void)py::class_<CollectiveManager, std::shared_ptr<CollectiveManager>>(m, "CollectiveManager")
     .def_static("get_instance", &CollectiveManager::instance, "Get collective manager instance.")
+    .def("create_group", &CollectiveManager::CreateCommunicationGroup, "Create collective group.")
+    .def("destroy_group", &CollectiveManager::DestroyCommunicationGroup, "Destroy collective group.")
+    .def("get_local_rank_id", &CollectiveManager::GetLocalRankId, "Get the node rank id.")
+    .def("get_local_group_size", &CollectiveManager::GetLocalGroupSize, "Get the node rank id.")
+    .def("get_world_rank_from_group_rank", &CollectiveManager::GetWorldRankFromGroupRank,
+         "Get world rank by group rank.")
+    .def("get_group_rank_from_world_rank", &CollectiveManager::GetGroupRankFromWorldRank,
+         "Get group rank by world rank.")
     .def("get_rank_id", &CollectiveManager::GetRankId, "Get the node rank id.")
     .def("get_group_size", &CollectiveManager::GetGroupSize, "Get the nodes number in the collective communication.");
 
@@ -459,72 +504,9 @@ PYBIND11_MODULE(_c_expression, m) {
     .def("scheduler_ip", &PSContext::scheduler_ip, "Get scheduler ip.")
     .def("set_scheduler_port", &PSContext::set_scheduler_port, "Set scheduler port.")
     .def("scheduler_port", &PSContext::scheduler_port, "Get scheduler port.")
-    .def("set_fl_server_port", &PSContext::set_fl_server_port, "Set federated learning server port.")
-    .def("fl_server_port", &PSContext::fl_server_port, "Get federated learning server port.")
-    .def("set_fl_client_enable", &PSContext::set_fl_client_enable, "Set federated learning client.")
-    .def("fl_client_enable", &PSContext::fl_client_enable, "Get federated learning client.")
-    .def("set_start_fl_job_threshold", &PSContext::set_start_fl_job_threshold,
-         "Set threshold count for startFLJob round.")
-    .def("start_fl_job_threshold", &PSContext::start_fl_job_threshold, "Get threshold count for startFLJob round.")
-    .def("set_start_fl_job_time_window", &PSContext::set_start_fl_job_time_window,
-         "Set time window for startFLJob round.")
-    .def("start_fl_job_time_window", &PSContext::start_fl_job_time_window, "Get time window for startFLJob round.")
-    .def("set_update_model_ratio", &PSContext::set_update_model_ratio,
-         "Set threshold count ratio for updateModel round.")
-    .def("update_model_ratio", &PSContext::update_model_ratio, "Get threshold count ratio for updateModel round.")
-    .def("set_update_model_time_window", &PSContext::set_update_model_time_window,
-         "Set time window for updateModel round.")
-    .def("update_model_time_window", &PSContext::update_model_time_window, "Get time window for updateModel round.")
-    .def("set_share_secrets_ratio", &PSContext::set_share_secrets_ratio,
-         "Set threshold count ratio for share secrets round.")
-    .def("share_secrets_ratio", &PSContext::share_secrets_ratio, "Get threshold count ratio for share secrets round.")
-    .def("set_cipher_time_window", &PSContext::set_cipher_time_window, "Set time window for each cipher round.")
-    .def("cipher_time_window", &PSContext::cipher_time_window, "Get time window for cipher rounds.")
-    .def("set_reconstruct_secrets_threshold", &PSContext::set_reconstruct_secrets_threshold,
-         "Set threshold count for reconstruct secrets round.")
-    .def("reconstruct_secrets_threshold", &PSContext::reconstruct_secrets_threshold,
-         "Get threshold count for reconstruct secrets round.")
-    .def("set_fl_name", &PSContext::set_fl_name, "Set federated learning name.")
-    .def("fl_name", &PSContext::fl_name, "Get federated learning name.")
-    .def("set_fl_iteration_num", &PSContext::set_fl_iteration_num, "Set federated learning iteration number.")
-    .def("fl_iteration_num", &PSContext::fl_iteration_num, "Get federated learning iteration number.")
-    .def("set_client_epoch_num", &PSContext::set_client_epoch_num, "Set federated learning client epoch number.")
-    .def("client_epoch_num", &PSContext::client_epoch_num, "Get federated learning client epoch number.")
-    .def("set_client_batch_size", &PSContext::set_client_batch_size, "Set federated learning client batch size.")
-    .def("client_batch_size", &PSContext::client_batch_size, "Get federated learning client batch size.")
-    .def("set_client_learning_rate", &PSContext::set_client_learning_rate,
-         "Set federated learning client learning rate.")
-    .def("client_learning_rate", &PSContext::client_learning_rate,
-         "Get worker's standalone training step number before communicating with server.")
-    .def("set_worker_step_num_per_iteration", &PSContext::set_worker_step_num_per_iteration,
-         "Set worker's standalone training step number before communicating with server..")
-    .def("worker_step_num_per_iteration", &PSContext::worker_step_num_per_iteration,
-         "Get federated learning client learning rate.")
-    .def("set_secure_aggregation", &PSContext::set_secure_aggregation,
-         "Set federated learning client using secure aggregation.")
-    .def("set_dp_eps", &PSContext::set_dp_eps, "Set dp epsilon for federated learning secure aggregation.")
-    .def("dp_eps", &PSContext::dp_eps, "Get dp epsilon for federated learning secure aggregation.")
-    .def("set_dp_delta", &PSContext::set_dp_delta, "Set dp delta for federated learning secure aggregation.")
-    .def("dp_delta", &PSContext::dp_delta, "Get dp delta for federated learning secure aggregation.")
-    .def("set_dp_norm_clip", &PSContext::set_dp_norm_clip,
-         "Set dp norm clip for federated learning secure aggregation.")
-    .def("dp_norm_clip", &PSContext::dp_norm_clip, "Get dp norm clip for federated learning secure aggregation.")
-    .def("set_encrypt_type", &PSContext::set_encrypt_type,
-         "Set encrypt type for federated learning secure aggregation.")
-    .def("encrypt_type", &PSContext::encrypt_type, "Get encrypt type for federated learning secure aggregation.")
-    .def("set_root_first_ca_path", &PSContext::set_root_first_ca_path, "Set root first ca path.")
-    .def("root_first_ca_path", &PSContext::root_first_ca_path, "Get root first ca path.")
-    .def("set_root_second_ca_path", &PSContext::set_root_second_ca_path, "Set root second ca path.")
-    .def("root_second_ca_path", &PSContext::root_second_ca_path, "Get root second ca path.")
-    .def("set_pki_verify", &PSContext::set_pki_verify, "Set pki verify.")
-    .def("pki_verify", &PSContext::pki_verify, "Get pki verify.")
     .def("set_scheduler_manage_port", &PSContext::set_scheduler_manage_port,
          "Set scheduler manage port used to scale out/in.")
     .def("scheduler_manage_port", &PSContext::scheduler_manage_port, "Get scheduler manage port used to scale out/in.")
-    .def("set_equip_crl_path", &PSContext::set_equip_crl_path, "Set root second crl path.")
-    .def("set_replay_attack_time_diff", &PSContext::set_replay_attack_time_diff, "Set replay attack time diff.")
-    .def("equip_crl_path", &PSContext::equip_crl_path, "Get root second crl path.")
-    .def("replay_attack_time_diff", &PSContext::replay_attack_time_diff, "Get replay attack time diff.")
     .def("set_enable_ssl", &PSContext::set_enable_ssl, "Set PS SSL mode enabled or disabled.")
     .def("enable_ssl", &PSContext::enable_ssl, "Get PS SSL mode enabled or disabled.")
     .def("set_client_password", &PSContext::set_client_password, "Set the client password to decode the p12 file.")
@@ -535,37 +517,6 @@ PYBIND11_MODULE(_c_expression, m) {
          "Set configuration files required by the communication layer.")
     .def("config_file_path", &PSContext::config_file_path,
          "Get configuration files required by the communication layer.")
-    .def("set_encrypt_type", &PSContext::set_encrypt_type,
-         "Set encrypt type for federated learning secure aggregation.")
-    .def("set_sign_k", &PSContext::set_sign_k, "Set sign k for federated learning SignDS.")
-    .def("sign_k", &PSContext::sign_k, "Get sign k for federated learning SignDS.")
-    .def("set_sign_eps", &PSContext::set_sign_eps, "Set sign eps for federated learning SignDS.")
-    .def("sign_eps", &PSContext::sign_eps, "Get sign eps for federated learning SignDS.")
-    .def("set_sign_thr_ratio", &PSContext::set_sign_thr_ratio, "Set sign thr ratio for federated learning SignDS.")
-    .def("sign_thr_ratio", &PSContext::sign_thr_ratio, "Get sign thr ratio for federated learning SignDS.")
-    .def("set_sign_global_lr", &PSContext::set_sign_global_lr, "Set sign global lr for federated learning SignDS.")
-    .def("sign_global_lr", &PSContext::sign_global_lr, "Get sign global lr for federated learning SignDS.")
-    .def("set_sign_dim_out", &PSContext::set_sign_dim_out, "Set sign dim out for federated learning SignDS.")
-    .def("sign_dim_out", &PSContext::sign_dim_out, "Get sign dim out for federated learning SignDS.")
-    .def("set_http_url_prefix", &PSContext::set_http_url_prefix, "Set http url prefix for http communication.")
-    .def("http_url_prefix", &PSContext::http_url_prefix, "http url prefix for http communication.")
-    .def("set_global_iteration_time_window", &PSContext::set_global_iteration_time_window,
-         "Set global iteration time window.")
-    .def("global_iteration_time_window", &PSContext::global_iteration_time_window, "Get global iteration time window.")
-    .def("set_upload_compress_type", &PSContext::set_upload_compress_type, "Set upload compress type.")
-    .def("upload_compress_type", &PSContext::upload_compress_type, "Get upload compress type.")
-    .def("set_upload_sparse_rate", &PSContext::set_upload_sparse_rate, "Set upload sparse rate.")
-    .def("upload_sparse_rate", &PSContext::upload_sparse_rate, "Get upload sparse rate.")
-    .def("set_download_compress_type", &PSContext::set_download_compress_type, "Set download compress type.")
-    .def("download_compress_type", &PSContext::download_compress_type, "Get download compress type.")
-    .def("set_checkpoint_dir", &PSContext::set_checkpoint_dir, "Set server checkpoint directory.")
-    .def("checkpoint_dir", &PSContext::checkpoint_dir, "Server checkpoint directory.")
-    .def("set_instance_name", &PSContext::set_instance_name, "Set instance name.")
-    .def("instance_name", &PSContext::instance_name, "Get instance name.")
-    .def("set_participation_time_level", &PSContext::set_participation_time_level, "Set participation time level.")
-    .def("participation_time_level", &PSContext::participation_time_level, "Get participation time level.")
-    .def("set_continuous_failure_times", &PSContext::set_continuous_failure_times, "Set continuous failure times")
-    .def("continuous_failure_times", &PSContext::continuous_failure_times, "Get continuous failure times.")
     .def("enable_distributed_mindrt", &PSContext::enable_distributed_mindrt, "Whether distributed MindRT is enabled.");
   (void)m.def("_encrypt", &mindspore::pipeline::PyEncrypt, "Encrypt the data.");
   (void)m.def("_decrypt", &mindspore::pipeline::PyDecrypt, "Decrypt the data.");
@@ -587,8 +538,10 @@ PYBIND11_MODULE(_c_expression, m) {
     .def("set_ckpt_path", &RecoveryContext::SetCkptPath, "Set the recovery path used to save checkpoint.");
 
 #ifndef _WIN32
-  (void)m.def("_export_bprop_mindir", &mindspore::ad::KPrim::ExportBpropMindir,
+  (void)m.def("_export_bprop_mindir", &mindspore::ad::ExportBpropToMindir,
               "Export the backpropagation function to mindir file.");
+  (void)m.def("_check_bprop_mindir", &mindspore::ad::CheckMindir,
+              "Check whether a mindir file can be loaded and up to date.");
 #endif
   (void)m.def("_ms_memory_recycle", &mindspore::pipeline::MemoryRecycle, "Recycle memory used by mindspore.");
 }

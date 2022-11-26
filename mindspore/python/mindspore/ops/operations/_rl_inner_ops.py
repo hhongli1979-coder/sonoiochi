@@ -19,10 +19,11 @@ from __future__ import absolute_import
 import functools
 from mindspore.common.dtype import type_size_in_bytes
 import mindspore.context as context
-from ..._checkparam import Validator as validator
-from ...common import dtype as mstype
-from ..primitive import prim_attr_register, PrimitiveWithInfer, Primitive
-from ..._checkparam import Rel
+from mindspore._checkparam import Validator as validator
+from mindspore.common import dtype as mstype
+from mindspore.ops.primitive import prim_attr_register, PrimitiveWithInfer, Primitive
+from mindspore._checkparam import Rel
+from mindspore.communication.management import GlobalComm
 
 
 class EnvCreate(PrimitiveWithInfer):
@@ -318,6 +319,90 @@ class GRUV2(PrimitiveWithInfer):
         return x_dtype, x_dtype, x_dtype, x_dtype
 
 
+class LSTMV2(Primitive):
+    """
+    Performs the Long Short-Term Memory (LSTM) on the input.
+
+    For detailed information, please refer to :class:`mindspore.nn.LSTM`.
+
+    Args:
+        input_size (int): Number of features of input.
+        hidden_size (int):  Number of features of hidden layer.
+        num_layers (int): Number of layers of stacked LSTM.
+        has_bias (bool): Whether the cell has bias `b_ih` and `b_hh`.
+        bidirectional (bool): Specifies whether it is a bidirectional LSTM.
+        dropout (float, optional): If not 0, append `Dropout` layer on the outputs of each
+            LSTM layer except the last layer. The range of dropout is [0.0, 1.0]. Default: 0.0.
+        is_train (bool): Specifies whether it is training mode or inference mode.
+
+    Inputs:
+        - **input** (Tensor) - Tensor of shape (seq_len, batch_size, `input_size`).
+        - **h** (Tensor) - Tensor of shape (num_directions * `num_layers`, batch_size, `hidden_size`).
+        - **c** (Tensor) - Tensor of shape (num_directions * `num_layers`, batch_size, `hidden_size`).
+        - **w** (Tensor) - The input tensor which states for weights.
+        - **seq_lengths** (Tensor) - The Tensor[Int32] of shape (batch_size, ),
+          indicates the seq_length of each batch dim.
+
+    Outputs:
+        Tuple, a tuple contains (`output`, `h_n`, `c_n`, `reserve`, `state`).
+
+        - **output** (Tensor) - Tensor of shape (seq_len, batch_size, num_directions * `hidden_size`).
+        - **h_n** (Tensor) - Tensor of shape (num_directions * `num_layers`, batch_size, `hidden_size`).
+        - **c_n** (Tensor) - Tensor of shape (num_directions * `num_layers`, batch_size, `hidden_size`).
+        - **reserve** (Tensor) - Tensor of shape (r, 1).
+        - **state** (Tensor) - Random number generator state and its shape is (s, 1).
+
+    Raises:
+        TypeError: If `input_size`, `hidden_size` or `num_layers` is not an int.
+        TypeError: If `has_bias` or `bidirectional` is not a bool.
+        TypeError: If `dropout` is not a float.
+        ValueError: If `dropout` is not in range [0.0, 1.0].
+
+    Supported Platforms:
+        ``GPU``
+
+    Examples:
+        >>> input_size = 10
+        >>> hidden_size = 2
+        >>> num_layers = 1
+        >>> max_seq_len = 5
+        >>> batch_size = 2
+        >>>
+        >>> import mindspore.ops.operations._rl_inner_ops as rl_ops
+        >>> net = rl_ops.LSTMV2(input_size, hidden_size, num_layers, True, False, 0.0)
+        >>> input_tensor = Tensor(np.ones([max_seq_len, batch_size, input_size]).astype(np.float32))
+        >>> h0 = Tensor(np.ones([num_layers, batch_size, hidden_size]).astype(np.float32))
+        >>> c0 = Tensor(np.ones([num_layers, batch_size, hidden_size]).astype(np.float32))
+        >>> w = Tensor(np.ones([112, 1, 1]).astype(np.float32))
+        >>> seq_lengths = Tensor(np.array([4, 3]).astype(np.int32))
+        >>> output, hn, cn, _, _ = net(input_tensor, h0, c0, w, seq_lengths)
+        >>> print(output)
+        Tensor(shape=[5, 2, 2], dtype=Float32, value=
+        [[[ 9.64026690e-01, 9.64026690e-01],
+        [ 9.64026690e-01, 9.64026690e-01]],
+        [[ 9.95053887e-01, 9.95053887e-01],
+        [ 9.95053887e-01, 9.95053887e-01]],
+        [[ 9.99328434e-01, 9.99328434e-01],
+        [ 9.99328434e-01, 9.99328434e-01]],
+        [[ 9.99908388e-01, 9.99908388e-01],
+        [ 0.00000000e+00, 0.00000000e+00]],
+        [[ 0.00000000e+00, 0.00000000e+00],
+        [ 0.00000000e+00, 0.00000000e+00]]])
+    """
+
+    @prim_attr_register
+    def __init__(self, input_size, hidden_size, num_layers, has_bias, bidirectional, dropout, is_train=True):
+        """Initialize GRU."""
+        validator.check_positive_int(input_size, "input_size", self.name)
+        validator.check_positive_int(hidden_size, "hidden_size", self.name)
+        validator.check_positive_int(num_layers, "num_layers", self.name)
+        validator.check_value_type("has_bias", has_bias, (bool,), self.name)
+        validator.check_value_type("bidirectional", bidirectional, (bool,), self.name)
+        validator.check_value_type("dropout", dropout, [float], self.name)
+        validator.check_float_range(dropout, 0, 1, Rel.INC_BOTH, 'dropout', self.name)
+        validator.check_value_type("is_train", is_train, (bool,), self.name)
+
+
 class CudnnGRU(PrimitiveWithInfer):
     """
     Performs the Stacked GRU (Gated Recurrent Unit) on the input.
@@ -429,7 +514,7 @@ class PriorityReplayBufferCreate(PrimitiveWithInfer):
     PriorityReplayBuffer is experience container used in Deep Q-Networks.
     The algorithm is proposed in `Prioritized Experience Replay <https://arxiv.org/abs/1511.05952>`.
     Same as the normal replay buffer, it lets the reinforcement learning agents remember and reuse experiences from the
-    past. Besides, it replays important transitions more frequently and improve sample effciency.
+    past. Besides, it replays important transitions more frequently and improve sample efficiency.
 
     Args:
         capcity (int64): Capacity of the buffer. It is recommended that set capacity to pow(2, N).
@@ -462,7 +547,7 @@ class PriorityReplayBufferCreate(PrimitiveWithInfer):
 
         schema = []
         for shape, dtype in zip(shapes, dtypes):
-            num_element = functools.reduce(lambda x, y: x * y, shape)
+            num_element = functools.reduce(lambda x, y: x * y, shape, 1)
             schema.append(num_element * type_size_in_bytes(dtype))
         self.add_prim_attr("schema", schema)
 
@@ -535,7 +620,7 @@ class PriorityReplayBufferSample(PrimitiveWithInfer):
 
         schema = []
         for shape, dtype in zip(shapes, dtypes):
-            num_element = functools.reduce(lambda x, y: x * y, shape)
+            num_element = functools.reduce(lambda x, y: x * y, shape, 1)
             schema.append(num_element * type_size_in_bytes(dtype))
         self.add_prim_attr("schema", schema)
 
@@ -648,7 +733,7 @@ class ReservoirReplayBufferCreate(Primitive):
 
         schema = []
         for shape, dtype in zip(shapes, dtypes):
-            num_element = functools.reduce(lambda x, y: x * y, shape)
+            num_element = functools.reduce(lambda x, y: x * y, shape, 1)
             schema.append(num_element * type_size_in_bytes(dtype))
         self.add_prim_attr("schema", schema)
 
@@ -709,7 +794,7 @@ class ReservoirReplayBufferSample(Primitive):
 
         schema = []
         for shape, dtype in zip(shapes, dtypes):
-            num_element = functools.reduce(lambda x, y: x * y, shape)
+            num_element = functools.reduce(lambda x, y: x * y, shape, 1)
             schema.append(num_element * type_size_in_bytes(dtype))
         self.add_prim_attr("schema", schema)
 
@@ -1047,3 +1132,121 @@ class TensorsQueueClear(PrimitiveWithInfer):
     def infer_dtype(self, handle_type):
         validator.check_type_name("handle", handle_type, (mstype.int64), self.name)
         return mstype.int64
+
+
+class MuxSend(PrimitiveWithInfer):
+    r"""
+    Send tensors to the specified dest_rank.
+
+    .. warning::
+        This is an experimental prototype that is subject to change and/or deletion.
+
+    Note:
+        Send and Receive must be used in combination.
+        Send must be used between servers.
+
+    Args:
+        dest_rank (int): A required integer identifying the destination rank.
+        group (str): The communication group to work on. Default: "hccl_world_group/nccl_world_group".
+
+    Inputs:
+        - **input_x** (Tensor) - The shape of tensor is :math:`(x_1, x_2, ..., x_R)`.
+
+    Examples:
+        >>> import mindspore.ops as ops
+        >>> import mindspore.nn as nn
+        >>> from mindspore.communication import init
+        >>> from mindspore import Tensor
+        >>> import numpy as np
+        >>>
+        >>> init()
+        >>> class Net(nn.Cell):
+        >>>     def __init__(self):
+        >>>         super(Net, self).__init__()
+        >>>         self.depend = ops.Depend()
+        >>>         self.send = ops.Send(dest_rank=8, group="hccl_world_group")
+        >>>
+        >>>     def construct(self, x):
+        >>>         out = self.depend(x, self.send(x))
+        >>>         return out
+        >>>
+        >>> input_ = Tensor(np.ones([2, 8]).astype(np.float32))
+        >>> net = Net()
+        >>> output = net(input_)
+    """
+
+    @prim_attr_register
+    def __init__(self, dest_rank, group=GlobalComm.WORLD_COMM_GROUP):
+        self.dest_rank = dest_rank
+        self.group = group
+        self.add_prim_attr("fusion", 1)
+        self.add_prim_attr('side_effect_mem', True)
+
+    def infer_shape(self, x_shape):
+        self.add_prim_attr("shape", x_shape)
+        return []
+
+    def infer_dtype(self, x_dtype):
+        return x_dtype[0]
+
+
+class MuxReceive(PrimitiveWithInfer):
+    r"""
+    receive tensors from src_rank.
+
+    .. warning::
+        This is an experimental prototype that is subject to change and/or deletion.
+
+    Note:
+        Send and Receive must be used in combination.
+        Receive must be used between servers.
+
+    Args:
+        shape (list[int]): A required list identifying the shape of the tensor to be received.
+        dtype (Type): A required Type identifying the type of the tensor to be received. The supported types:
+                       int8, int16, int32, float16, float32.
+        group (str): The communication group to work on. Default: "hccl_world_group/nccl_world_group".
+
+    Inputs:
+        - **input_x** (Tensor) - The shape of tensor is :math:`(x_1, x_2, ..., x_R)`.
+
+    Examples:
+        >>> import mindspore.ops as ops
+        >>> import mindspore.nn as nn
+        >>> from mindspore.communication import init
+        >>> from mindspore import Tensor
+        >>> import numpy as np
+        >>>
+        >>> init()
+        >>> class Net(nn.Cell):
+        >>>     def __init__(self):
+        >>>         super(Net, self).__init__()
+        >>>         self.recv = ops.Receive(shape=[2, 8], dtype=np.float32, group="hccl_world_group")
+        >>>
+        >>>     def construct(self):
+        >>>         out = self.recv()
+        >>>         return out
+        >>>
+        >>> net = Net()
+        >>> output = net()
+    """
+
+    @prim_attr_register
+    def __init__(self, shape, dtype, group=GlobalComm.WORLD_COMM_GROUP):
+        self.shape = shape
+        self.dtype = dtype
+        self.group = group
+        valid_type = [mstype.float16, mstype.float32, mstype.int32, mstype.int8, mstype.uint8]
+        args = {"dtype": dtype}
+        self.add_prim_attr('side_effect_mem', True)
+        self.add_prim_attr("fusion", 1)
+        validator.check_scalar_or_tensor_types_same(args, valid_type, self.name)
+
+    def infer_shape(self, x_shape=None):
+        return tuple(self.get_attr_dict()['shape'])
+
+    def infer_dtype(self, x_dtype=None):
+        out_type = []
+        for _ in self.shape:
+            out_type.append(self.dtype)
+        return tuple(out_type)

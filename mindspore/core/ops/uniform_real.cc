@@ -24,6 +24,7 @@
 namespace mindspore {
 namespace ops {
 MIND_API_OPERATOR_IMPL(UniformReal, BaseOperator);
+MIND_API_OPERATOR_IMPL(CudnnUniformReal, BaseOperator);
 void UniformReal::Init(int64_t seed, int64_t seed2) {
   this->set_seed(seed);
   this->set_seed2(seed2);
@@ -52,6 +53,7 @@ abstract::AbstractBasePtr UniformRealInfer(const abstract::AnalysisEnginePtr &, 
   const std::string &op_name = primitive->name();
   const int64_t kMinInputNum = 1;
   const int64_t kMaxInputNum = 3;
+  // Check Input
   (void)CheckAndConvertUtils::CheckInteger("input numbers", SizeToLong(input_args.size()), kGreaterEqual, kMinInputNum,
                                            op_name);
   (void)CheckAndConvertUtils::CheckInteger("input numbers", SizeToLong(input_args.size()), kLessEqual, kMaxInputNum,
@@ -59,13 +61,14 @@ abstract::AbstractBasePtr UniformRealInfer(const abstract::AnalysisEnginePtr &, 
 
   ShapeVector shape;
   abstract::ShapePtr output_shape;
-  auto shape_value = input_args[0]->BuildValue();
+  auto shape_value = input_args[kInputIndex0]->BuildValue();
   if (!shape_value->isa<AnyValue>() && !shape_value->isa<None>()) {
     shape = shape_value->isa<tensor::Tensor>()
               ? CheckAndConvertUtils::CheckTensorIntValue("input[shape]", shape_value, op_name)
               : CheckAndConvertUtils::CheckTupleInt("input[shape]", shape_value, op_name);
     output_shape = std::make_shared<abstract::Shape>(shape);
   } else {
+    // ToSupport Dynamic
     shape = {-2};  // unknown dimension.
     output_shape = std::make_shared<abstract::Shape>(shape);
   }
@@ -73,6 +76,8 @@ abstract::AbstractBasePtr UniformRealInfer(const abstract::AnalysisEnginePtr &, 
 }
 
 REGISTER_HOST_DEPENDS(kNameUniformReal, {0});
+REGISTER_HOST_DEPENDS(kNameCudnnUniformReal, {0});
 REGISTER_PRIMITIVE_EVAL_IMPL(UniformReal, prim::kPrimUniformReal, UniformRealInfer, nullptr, true);
+REGISTER_PRIMITIVE_EVAL_IMPL(CudnnUniformReal, prim::kPrimCudnnUniformReal, UniformRealInfer, nullptr, true);
 }  // namespace ops
 }  // namespace mindspore

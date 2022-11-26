@@ -14,75 +14,85 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_EIGEN_NUCLEAR_NORM_CPU_KERNEL_H
-#define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_EIGEN_NUCLEAR_NORM_CPU_KERNEL_H
+#ifndef MINDSPORE_CCSRC_PLUGIN_DEVICE_CPU_KERNEL_EIGEN_NUCLEAR_NORM_CPU_KERNEL_H
+#define MINDSPORE_CCSRC_PLUGIN_DEVICE_CPU_KERNEL_EIGEN_NUCLEAR_NORM_CPU_KERNEL_H
 
 #include <utility>
 #include <vector>
+#include <map>
 
 #include "plugin/device/cpu/kernel/cpu_kernel.h"
 #include "plugin/factory/ms_factory.h"
 
 namespace mindspore {
 namespace kernel {
-class NuclearNormCpuKernelMod : public DeprecatedNativeCpuKernelMod {
+class NuclearNormCpuKernelMod : public NativeCpuKernelMod, public MatchKernelHelper<NuclearNormCpuKernelMod> {
  public:
   NuclearNormCpuKernelMod() = default;
   ~NuclearNormCpuKernelMod() override = default;
 
-  void InitKernel(const CNodePtr &kernel_node) override;
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs) override {
-    return kernel_func_(this, inputs, outputs);
+    MS_EXCEPTION_IF_NULL(kernel_func_);
+    return kernel_func_(this, inputs, workspace, outputs);
   }
 
+  bool Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+            const std::vector<KernelTensorPtr> &outputs) override;
+
+  int Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+             const std::vector<KernelTensorPtr> &outputs, const std::map<uint32_t, tensor::TensorPtr> &) override;
+
+  const std::vector<std::pair<KernelAttr, KernelRunFunc>> &GetFuncList() const override;
+
  protected:
-  std::vector<KernelAttr> GetOpSupport() override;
+  std::vector<KernelAttr> GetOpSupport() override { return OpSupport(); }
+
+  template <typename T>
+  bool LaunchKernel(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
+                    const std::vector<AddressPtr> &outputs);
 
  private:
   template <typename T>
-  void GivensL(T *S_, const size_t dim[2], size_t m, T a, T b);
+  void GivensL(T *S_, const size_t dim[], const size_t m, const T a, const T b);
 
   template <typename T>
-  void GivensR(T *S_, const size_t dim[2], size_t m, T a, T b);
+  void GivensR(T *S_, const size_t dim[], const size_t m, const T a, const T b);
 
   template <typename T>
-  void SVD_head(size_t i, std::vector<T> *house_vec, const size_t dim[2], T *U_, T *S_);
+  void SVD_head(size_t i, std::vector<T> *house_vec, const size_t dim[], T *U_, T *S_);
 
   template <typename T>
-  void SVD(const size_t dim[2], T *U_, T *S_, T *V_, T eps);
+  void SVD(const size_t dim[], T *U_, T *S_, T *V_, T eps);
 
   template <typename T>
-  void SVD_tail(const size_t dim[2], T *U_, T *S_, T *V_, T eps);
+  void SVD_tail(const size_t dim[], T *U_, T *S_, T *V_, T eps);
 
   template <typename T>
-  void SVD_tail_cal(const size_t dim[2], T *U_, T *S_, T *V_, T eps, size_t n, size_t k0, T alpha, T beta, T S_max);
+  void SVD_tail_cal(const size_t dim[], T *U_, T *S_, T *V_, const T eps, const size_t n, const size_t k0, T alpha,
+                    T beta, const T S_max);
 
   template <typename T>
-  void svd(int *M, int *N, T *A, int *LDA, T *S, T *U, int *LDU, T *VT, int *LDVT);
+  void svd(int *M, int *N, const T *A, const int *LDA, T *S, T *U, const int *LDU, T *VT, const int *LDVT,
+           const std::vector<AddressPtr> &workspace);
 
   template <typename T>
-  void svd_tail(int *M, int *N, T *S, T *S_, T *U, T *VT, T *U_, T *V_, const size_t dim[2], int *LDU, int *LDVT);
+  void svd_tail(const int *M, const int *N, T *S, const T *S_, T *U, T *VT, const T *U_, const T *V_,
+                const size_t dim[], const int *LDU, const int LDVT);
 
   template <typename T>
-  T ComputeMatrixNuclearNorm(int dim0, int dim1, T mat[]);
+  T ComputeMatrixNuclearNorm(size_t dim0, size_t dim1, const T *mat, const std::vector<AddressPtr> &workspace);
 
   template <typename T, int32_t RANK>
-  bool ComputeTensorNuclearNorm(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &outputs);
-
-  template <typename T>
-  bool LaunchKernel(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &outputs);
-  using NuclearNormFunc = std::function<bool(NuclearNormCpuKernelMod *, const std::vector<kernel::AddressPtr> &,
-                                             const std::vector<kernel::AddressPtr> &)>;
-  static std::vector<std::pair<KernelAttr, NuclearNormFunc>> func_list_;
-  NuclearNormFunc kernel_func_;
+  bool ComputeTensorNuclearNorm(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
+                                const std::vector<AddressPtr> &outputs);
 
   std::vector<int64_t> input_shape;
   TypeId input_dtype{kTypeUnknown};
-  std::vector<int64_t> dim = {0, 1};
+  std::vector<int64_t> dim_ = {0, 1};
   bool keepdim = false;
 };
 }  // namespace kernel
 }  // namespace mindspore
 
-#endif  // MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_EIGEN_NUCLEAR_NORM_CPU_KERNEL_H
+#endif  // MINDSPORE_CCSRC_PLUGIN_DEVICE_CPU_KERNEL_EIGEN_NUCLEAR_NORM_CPU_KERNEL_H

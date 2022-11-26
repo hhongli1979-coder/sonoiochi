@@ -20,8 +20,11 @@ namespace mindspore {
 namespace device {
 namespace gpu {
 NvidiaCommunicationGroup::NvidiaCommunicationGroup(const std::string &name, const std::vector<uint32_t> &group_ranks,
-                                                   uint32_t global_rank)
-    : CommunicationGroup(name, group_ranks, global_rank), unique_id_({}), comm_(nullptr) {}
+                                                   uint32_t global_rank, uint32_t local_group_rank,
+                                                   uint32_t local_group_size)
+    : CommunicationGroup(name, group_ranks, global_rank, local_group_rank, local_group_size),
+      unique_id_({}),
+      comm_(nullptr) {}
 
 bool NvidiaCommunicationGroup::Initialize(void *root_info) {
   if (initialized_) {
@@ -33,8 +36,9 @@ bool NvidiaCommunicationGroup::Initialize(void *root_info) {
   uint32_t group_rank = GetGroupRank(global_rank_);
   // Initialize the NCCL communicator while the group created. Pay attention that 'ncclCommInitRank' should be called
   // after GPU device id is set.
-  CHECK_RET(ncclCommInitRank(&comm_, static_cast<int>(size_), unique_id_, static_cast<int>(group_rank)), ncclSuccess,
-            "Initializing NCCL communicator failed.");
+  if (ncclCommInitRank(&comm_, static_cast<int>(size_), unique_id_, static_cast<int>(group_rank)) != ncclSuccess) {
+    return false;
+  }
   initialized_ = true;
   return true;
 }
@@ -47,7 +51,9 @@ bool NvidiaCommunicationGroup::Finalize() {
   // Finalize could be called after any exception is thrown. So we use 'ncclCommAbort' instead of 'ncclCommDestroy'
   // because 'ncclCommAbort' will abort any uncompleted operations before destroying the communicator, e.g.,
   // ncclAllReduce.
-  CHECK_RET(ncclCommAbort(comm_), ncclSuccess, "Failed to abort NCCL communicator.");
+  if (ncclCommAbort(comm_) != ncclSuccess) {
+    return false;
+  }
   initialized_ = false;
   return true;
 }

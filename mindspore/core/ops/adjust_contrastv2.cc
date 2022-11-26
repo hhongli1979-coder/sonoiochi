@@ -31,8 +31,20 @@ abstract::ShapePtr AdjustContrastv2InferShape(const PrimitivePtr &primitive,
                                               const std::vector<AbstractBasePtr> &input_args) {
   auto prim_name = primitive->name();
   auto input_images_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape())[kShape];
+  // support dynamic rank and dynamic shape.
+  if (IsDynamic(input_images_shape)) {
+    return std::make_shared<abstract::Shape>(input_images_shape);
+  }
   auto input_contrast_factor_shape =
     CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[1]->BuildShape())[kShape];
+  auto input_images_shape_ptr = input_args[0]->BuildShape();
+  auto input_contrast_factor_shape_ptr = input_args[1]->BuildShape();
+  if (input_images_shape_ptr->IsDynamic() || input_contrast_factor_shape_ptr->IsDynamic()) {
+    return std::make_shared<abstract::Shape>(input_images_shape);
+  }
+  if (IsDynamicRank(input_images_shape) || IsDynamicRank(input_contrast_factor_shape)) {
+    return std::make_shared<abstract::Shape>(input_images_shape);
+  }
   const int64_t min_images_dim = 3;
   const int64_t contrast_factor_dim = 0;
   (void)CheckAndConvertUtils::CheckInteger("dimension of AdjustContrastv2 input images",
@@ -69,7 +81,7 @@ AbstractBasePtr AdjustContrastv2Infer(const abstract::AnalysisEnginePtr &, const
                                       const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   const int64_t kInputsNum = 2;
-  (void)CheckAndConvertUtils::CheckInputArgs(input_args, kEqual, kInputsNum, primitive->name());
+  CheckAndConvertUtils::CheckInputArgs(input_args, kEqual, kInputsNum, primitive->name());
   auto infer_type = AdjustContrastv2InferType(primitive, input_args);
   auto infer_shape = AdjustContrastv2InferShape(primitive, input_args);
   return abstract::MakeAbstract(infer_shape, infer_type);

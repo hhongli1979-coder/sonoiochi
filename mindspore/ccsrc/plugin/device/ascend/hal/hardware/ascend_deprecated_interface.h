@@ -20,6 +20,8 @@
 #include <memory>
 #include <string>
 #include <map>
+#include "pybind11/pybind11.h"
+#include "pybind11/pytypes.h"
 #include "runtime/hardware/device_context.h"
 #include "runtime/device/memory_manager.h"
 #include "utils/ms_context.h"
@@ -45,13 +47,14 @@ class AscendDeprecatedInterface : public DeprecatedInterface {
   void ClearGraphWrapper() override;
   void ClearOpAdapterMap() override;
   void EraseGeResource() override;
-  // for ascend
-  uint32_t InitCollective() override;
   void DumpProfileParallelStrategy(const FuncGraphPtr &func_graph) override;
 
   bool OpenTsd(const std::shared_ptr<MsContext> &ms_context_ptr) override;
   bool CloseTsd(const std::shared_ptr<MsContext> &ms_context_ptr, bool force) override;
   bool IsTsdOpened(const std::shared_ptr<MsContext> &inst_context) override;
+  void AclOptimizer(const FuncGraphPtr &graph) override;
+  bool CheckIsAscend910Soc() override;
+  void AclLoadModel(Buffer *om_data) override;
 
  private:
   GeDeviceContext *const ge_device_context_;

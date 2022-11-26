@@ -33,7 +33,7 @@ const BaseRef PostBatchNormAddReluFusion::DefinePattern() const {
   VectorRef batch_norm = VectorRef({prim::kPrimBatchNorm, x_, scale_, bias_, mean_, var_, umonad_});
   VectorRef tuple_get_item = VectorRef({prim::kPrimTupleGetItem, batch_norm, index_});
   VectorRef tensor_add = VectorRef({prim::kPrimAdd, z_, tuple_get_item});
-  VectorRef relu = VectorRef({prim::kPrimRelu, tensor_add});
+  VectorRef relu = VectorRef({prim::kPrimReLU, tensor_add});
   return relu;
 }
 
@@ -100,6 +100,7 @@ const AnfNodePtr PostBatchNormAddReluFusion::Process(const FuncGraphPtr &graph, 
   MS_EXCEPTION_IF_NULL(manager);
   manager->Replace(batch_norm, fused_batch_norm_with_add_relu);
   auto kernel_info_setter = GraphKernelInfoManager::Instance().GetGraphKernelInfo(kGPUDevice);
+  MS_EXCEPTION_IF_NULL(kernel_info_setter);
   kernel_info_setter->SetKernelInfo(fused_batch_norm_with_add_relu, KernelType::UNKNOWN_KERNEL_TYPE);
   return tuple_get_item;
 }

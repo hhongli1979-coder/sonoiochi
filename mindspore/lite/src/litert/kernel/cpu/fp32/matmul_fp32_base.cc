@@ -61,8 +61,8 @@ MatmulFp32BaseCPUKernel::~MatmulFp32BaseCPUKernel() {
 void MatmulFp32BaseCPUKernel::InitGlobalVariable() {
   matrix_a_.need_pack = true;
   matrix_b_.need_pack = true;
-  matrix_a_pack_fun_ = params_->a_transpose_ ? RowMajor2Row12Major : RowMajor2Col12Major;
-  matrix_b_pack_fun_ = params_->b_transpose_ ? RowMajor2Col8Major : RowMajor2Row8Major;
+  matrix_a_pack_fun_ = params_->a_transpose_ ? RowMajor2Row12MajorParallel : RowMajor2Col12MajorParallel;
+  matrix_b_pack_fun_ = params_->b_transpose_ ? RowMajor2Col8MajorParallel : RowMajor2Row8MajorParallel;
   row_tile_ = C12NUM;
   col_tile_ = C8NUM;
   col_min_unit_ = C8NUM;
@@ -99,9 +99,16 @@ int MatmulFp32BaseCPUKernel::ParallelRunByBatch(int task_id) const {
   return RET_OK;
 }
 
-int MatmulFp32BaseCPUKernel::ParallelRunByRow(int task_id) const { return RET_ERROR; }
+int MatmulFp32BaseCPUKernel::ParallelRunByRow(int task_id) const {
+  (void)task_id;
+  return RET_ERROR;
+}
 
 int MatmulFp32BaseCPUKernel::ParallelRunByOC(int task_id) const {
+  if (task_id < 0 || task_id >= thread_count_) {
+    MS_LOG(ERROR) << "task_id " << task_id << " is out of range, node is " << name_;
+    return RET_ERROR;
+  }
   int start_oc = split_points_[task_id];
   int end_oc = col_step_;
   if (task_id < (thread_count_ - 1)) {
@@ -143,7 +150,7 @@ int MatmulFp32BaseCPUKernel::BackupConstMatrix(MatrixInfo *matrix_info, int inde
   MS_CHECK_TRUE_MSG(matrix_info->origin_ptr != nullptr, RET_ERROR, "matrix is invalid.");
   auto src_ptr = in_tensors_[index]->data();
   MS_CHECK_TRUE_MSG(src_ptr != nullptr, RET_ERROR, "matrix is invalid.");
-  memcpy(matrix_info->origin_ptr, src_ptr, element_num * sizeof(float));
+  (void)memcpy(matrix_info->origin_ptr, src_ptr, element_num * sizeof(float));
   matrix_info->has_origin = true;
   return RET_OK;
 }
@@ -189,9 +196,9 @@ int MatmulFp32BaseCPUKernel::PackMatrixAImpl() {
     const float *src = src_ptr + i * params_->deep_ * params_->row_;
     float *dst = matrix_a_.pack_ptr + i * params_->deep_ * params_->row_align_;
     if (params_->a_transpose_) {
-      matrix_a_pack_fun_(src, dst, params_->deep_, params_->row_);
+      matrix_a_pack_fun_(src, dst, params_->deep_, params_->row_, 0, params_->deep_);
     } else {
-      matrix_a_pack_fun_(src, dst, params_->row_, params_->deep_);
+      matrix_a_pack_fun_(src, dst, params_->row_, params_->deep_, 0, params_->row_);
     }
   }
   return RET_OK;
@@ -232,6 +239,29 @@ int MatmulFp32BaseCPUKernel::PackMatrixB() {
   return PackMatrixBImpl();
 }
 
+int PackMatrixBRun(void *cdata, int task_id, float, float) {
+  CHECK_NULL_RETURN(cdata);
+  auto op = reinterpret_cast<const MatmulFp32BaseCPUKernel *>(cdata);
+  auto error_code = op->PackMatrixBParallelRunByBatch(task_id);
+  if (error_code != RET_OK) {
+    MS_LOG(ERROR) << "PackMatrixBRun error task_id[" << task_id << "] error_code[" << error_code << "]";
+    return RET_ERROR;
+  }
+  return RET_OK;
+}
+
+int MatmulFp32BaseCPUKernel::PackMatrixBParallelRunByBatch(int task_id) const {
+  int start = task_id * pack_b_stride_;
+  if (params_->b_transpose_) {
+    int end = MSMIN(params_->col_, start + pack_b_stride_);
+    matrix_b_pack_fun_(pack_b_src_, pack_b_dst_, params_->col_, params_->deep_, start, end);
+  } else {
+    int end = MSMIN(params_->deep_, start + pack_b_stride_);
+    matrix_b_pack_fun_(pack_b_src_, pack_b_dst_, params_->deep_, params_->col_, start, end);
+  }
+  return RET_OK;
+}
+
 int MatmulFp32BaseCPUKernel::PackMatrixBImpl() {
   auto src_ptr = matrix_b_.has_origin
                    ? matrix_b_.origin_ptr
@@ -241,12 +271,17 @@ int MatmulFp32BaseCPUKernel::PackMatrixBImpl() {
   MS_CHECK_TRUE_MSG(matrix_b_.pack_ptr != nullptr, RET_ERROR, "matrix-b pack ptr is a nullptr.");
   MS_CHECK_TRUE_MSG(matrix_b_pack_fun_ != nullptr, RET_ERROR, "matrix-b func is a nullptr.");
   for (int i = 0; i < b_batch_; i++) {
-    const float *src = src_ptr + i * params_->deep_ * params_->col_;
-    float *dst = matrix_b_.pack_ptr + i * params_->deep_ * params_->col_align_;
     if (params_->b_transpose_) {
-      matrix_b_pack_fun_(src, dst, params_->col_, params_->deep_);
+      pack_b_stride_ = UP_DIV(params_->col_, op_parameter_->thread_num_);
     } else {
-      matrix_b_pack_fun_(src, dst, params_->deep_, params_->col_);
+      pack_b_stride_ = UP_DIV(params_->deep_, op_parameter_->thread_num_);
+    }
+    pack_b_src_ = src_ptr + i * params_->deep_ * params_->col_;
+    pack_b_dst_ = matrix_b_.pack_ptr + i * params_->deep_ * params_->col_align_;
+    auto ret = ParallelLaunch(this->ms_context_, PackMatrixBRun, this, op_parameter_->thread_num_);
+    if (ret != RET_OK) {
+      MS_LOG(ERROR) << "MatmulRun failed in split by batch";
+      return ret;
     }
   }
   return RET_OK;
@@ -291,7 +326,7 @@ int MatmulFp32BaseCPUKernel::PackBiasMatrix() {
     }
   } else {
     (void)memcpy(matrix_c_.pack_ptr, bias_src, bias_num * static_cast<int>(sizeof(float)));
-    memset(matrix_c_.pack_ptr + bias_num, 0, (matrix_c_.pack_size - bias_num) * sizeof(float));
+    (void)memset(matrix_c_.pack_ptr + bias_num, 0, (matrix_c_.pack_size - bias_num) * sizeof(float));
   }
   if (matrix_c_.has_origin) {
     ms_context_->allocator->Free(matrix_c_.origin_ptr);
@@ -447,25 +482,26 @@ int MatmulFp32BaseCPUKernel::MatmulPrepare() {
 
 int MatmulFp32BaseCPUKernel::Conv1x1Prepare() {
   CHECK_LESS_RETURN(in_tensors_.size(), C2NUM);
-  CHECK_LESS_RETURN(out_tensors_.size(), 1);
+  CHECK_LESS_RETURN(out_tensors_.size(), C1NUM);
 
-  if (params_->a_const_ || InferShapeDone()) {
+  if (InferShapeDone() || params_->a_const_) {
     auto input = in_tensors_.at(0);
     params_->row_ = in_tensors_.at(0)->Batch() * input->Height() * input->Width();
     params_->deep_ = input->Channel();
   }
 
-  if (params_->b_const_ || InferShapeDone()) {
+  if (InferShapeDone() || params_->b_const_) {
     auto weight = in_tensors_.at(1);
     params_->col_ = weight->Batch();
     params_->deep_ = weight->Channel();
   }
 
+  a_batch_ = 1;
+  b_batch_ = 1;
   params_->batch = 1;
   a_offset_.resize(params_->batch, 0);
   b_offset_.resize(params_->batch, 0);
-  a_batch_ = 1;
-  b_batch_ = 1;
+
   params_->a_transpose_ = false;
   params_->b_transpose_ = true;
 
@@ -504,19 +540,23 @@ int MatmulFp32BaseCPUKernel::ReSize() {
   return RET_OK;
 }
 
-int MatmulFp32BaseCPUKernel::InitBroadcastParams() {
-  auto a_shape = in_tensors_[kInputIndex]->shape();
-  if (a_shape.size() < kNCHWDimNumber) {
-    size_t add_nums = kNCHWDimNumber - a_shape.size();
+int MatmulFp32BaseCPUKernel::InitBroadcastParams(const std::vector<int> &a_shape_const,
+                                                 const std::vector<int> &b_shape_const, MatMulParameter *params,
+                                                 std::vector<int> *a_offsets, std::vector<int> *b_offsets) {
+  size_t max_dim_size = std::max(a_shape_const.size(), b_shape_const.size());
+  max_dim_size = std::max(max_dim_size, static_cast<size_t>(kNCHWDimNumber));
+  std::vector<int> a_shape = a_shape_const;
+  if (a_shape.size() < max_dim_size) {
+    size_t add_nums = max_dim_size - a_shape.size();
     for (size_t i = 0; i < add_nums; ++i) {
-      a_shape.insert(a_shape.begin(), 1);
+      (void)a_shape.insert(a_shape.begin(), 1);
     }
   }
-  auto b_shape = in_tensors_[kWeightIndex]->shape();
-  if (b_shape.size() < kNCHWDimNumber) {
-    size_t add_nums = kNCHWDimNumber - b_shape.size();
+  std::vector<int> b_shape = b_shape_const;
+  if (b_shape.size() < max_dim_size) {
+    size_t add_nums = max_dim_size - b_shape.size();
     for (size_t i = 0; i < add_nums; ++i) {
-      b_shape.insert(b_shape.begin(), 1);
+      (void)b_shape.insert(b_shape.begin(), 1);
     }
   }
 
@@ -545,11 +585,11 @@ int MatmulFp32BaseCPUKernel::InitBroadcastParams() {
       return RET_ERROR;
     }
   }
-  params_->batch = out_batch;
+  params->batch = out_batch;
 
-  a_offset_.resize(params_->batch, 0);
-  b_offset_.resize(params_->batch, 0);
-  for (int i = 0; i < params_->batch; ++i) {
+  a_offsets->resize(params->batch, 0);
+  b_offsets->resize(params->batch, 0);
+  for (int i = 0; i < params->batch; ++i) {
     int delta = i;
     int a_offset = 0;
     int b_offset = 0;
@@ -565,8 +605,8 @@ int MatmulFp32BaseCPUKernel::InitBroadcastParams() {
         b_offset += (delta * b_shape[j] / std::max(a_shape[j], b_shape[j]));
       }
     }
-    a_offset_[i] = a_offset;
-    b_offset_[i] = b_offset;
+    (*a_offsets)[i] = a_offset;
+    (*b_offsets)[i] = b_offset;
   }
 
   return RET_OK;
@@ -575,12 +615,17 @@ int MatmulFp32BaseCPUKernel::InitBroadcastParams() {
 int MatmulFp32BaseCPUKernel::MatmulReSize() {
   InitShapeA();
   InitShapeB();
-  (void)InitBroadcastParams();
-
+  auto ret = MatmulFp32BaseCPUKernel::InitBroadcastParams(
+    in_tensors_[kInputIndex]->shape(), in_tensors_[kWeightIndex]->shape(), params_, &a_offset_, &b_offset_);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "InitBroadcastParams failed.";
+    return RET_ERROR;
+  }
   return MatmulFp32BaseCPUKernel::ReSize();
 }
 
 int MatmulFp32BaseCPUKernel::FullConnectionReSize() {
+  MS_CHECK_TRUE_MSG(out_tensors_.at(0)->shape().size() > 0, RET_ERROR, "Invalid output tensor shape");
   int row = 1;
   for (size_t i = 0; i < out_tensors_.at(0)->shape().size() - 1; ++i) {
     row *= (out_tensors_.at(0)->shape())[i];
@@ -611,13 +656,13 @@ int MatmulFp32BaseCPUKernel::InitParameter() {
   InitGlobalVariable();
   if (CheckRow1OptimalConditions()) {
     row_tile_ = 1;
-    matrix_a_pack_fun_ = params_->a_transpose_ ? RowMajor2ColMajor : RowMajor2RowMajor;
+    matrix_a_pack_fun_ = params_->a_transpose_ ? RowMajor2ColMajorParallel : RowMajor2RowMajorParallel;
     matrix_a_.need_pack = false;
     pack_opt_ = false;
     if (!params_->b_const_ && params_->col_ <= C128NUM) {
       col_tile_ = 1;
       out_need_aligned_ = false;
-      matrix_b_pack_fun_ = params_->b_transpose_ ? RowMajor2ColMajor : RowMajor2RowMajor;
+      matrix_b_pack_fun_ = params_->b_transpose_ ? RowMajor2ColMajorParallel : RowMajor2RowMajorParallel;
       matrix_b_.need_pack = params_->b_transpose_;
     }
   }
@@ -625,8 +670,8 @@ int MatmulFp32BaseCPUKernel::InitParameter() {
     out_need_aligned_ = false;
     row_tile_ = 1;
     col_tile_ = 1;
-    matrix_a_pack_fun_ = params_->a_transpose_ ? RowMajor2ColMajor : RowMajor2RowMajor;
-    matrix_b_pack_fun_ = params_->b_transpose_ ? RowMajor2ColMajor : RowMajor2RowMajor;
+    matrix_a_pack_fun_ = params_->a_transpose_ ? RowMajor2ColMajorParallel : RowMajor2RowMajorParallel;
+    matrix_b_pack_fun_ = params_->b_transpose_ ? RowMajor2ColMajorParallel : RowMajor2RowMajorParallel;
     matrix_a_.need_pack = params_->a_transpose_ && params_->row_ != 1;
     matrix_b_.need_pack = false;
     pack_opt_ = false;

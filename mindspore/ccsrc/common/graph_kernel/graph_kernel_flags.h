@@ -22,6 +22,7 @@
 #include <string>
 #include <vector>
 #include <utility>
+#include "include/backend/visible.h"
 
 namespace mindspore::graphkernel {
 constexpr unsigned int OptLevel_0 = 0;  // Disabled
@@ -36,7 +37,7 @@ constexpr unsigned int OpLevel_2 = 2;
 constexpr unsigned int OpLevel_MAX = 3;
 constexpr unsigned int default_cpu_refer_tread_num = 8;
 
-class GraphKernelFlags {
+class BACKEND_EXPORT GraphKernelFlags {
  public:
   static const GraphKernelFlags &GetInstance();
 
@@ -98,6 +99,11 @@ class GraphKernelFlags {
   bool enable_auto_tensor_inplace{false};
 
   /**
+   * Enable dynamic batch size for akg kernels, default is false.
+   */
+  bool enable_dynamic_batch{false};
+
+  /**
    * Enable low precision in data transferring between graph kernel and computing in graph kernel
    * in graph kernel.
    * Experimental feature, enabled by the enable_low_precision flag
@@ -114,6 +120,11 @@ class GraphKernelFlags {
    * Enable conv tuning on mindspore lite.
    */
   bool enable_lite_conv_tuning{false};
+
+  /**
+   * Enable vectorization on akg.
+   */
+  bool enable_vectorization{true};
 
   /**
    * Expand and cluster AKG's operators by level.
@@ -165,9 +176,27 @@ class GraphKernelFlags {
   int64_t recompute_peak_threshold{0};
 
   /**
+   * Threshold for composite ops number.
+   */
+  int64_t composite_op_limit_size{200};
+
+  /**
    * AKG's operator repository file path.
    */
   std::string repository_path;
+
+  /**
+   * Target info.
+   * These flags can be used for cross-compiling. Available when the device target is cpu.
+   * target_os: the operating system to run kernels.
+   * cpu_arch: the architecture, default value is related to the building environment (e.g. "arm" or "x86_64")
+   * cpu_feature: the instruction set to be used. (e.g. "avx" or "avx512")
+   * cpu_type: the cpu processor type. (e.g. "core-avx2" or "skylake-avx512")
+   */
+  std::string target_os{"linux"};
+  std::string cpu_arch;
+  std::string cpu_feature;
+  std::string cpu_type;
 
   /**
    * Additional expanding operators (case sensitive).

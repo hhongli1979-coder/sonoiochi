@@ -20,6 +20,7 @@
 #include <memory>
 #include <map>
 #include <set>
+#include <optional>
 #include "nlohmann/json.hpp"
 #include "ir/anf.h"
 #include "ir/dtype.h"
@@ -30,8 +31,13 @@
 #include "utils/log_adapter.h"
 #include "abstract/ops/primitive_infer_map.h"
 #include "include/api/format.h"
+#include "include/backend/visible.h"
 
 #ifdef _MSC_VER
+#undef OPAQUE
+#endif
+
+#ifdef OPAQUE
 #undef OPAQUE
 #endif
 
@@ -46,6 +52,8 @@ enum KernelType : int {
   HOST_KERNEL,
   CPU_KERNEL,
   GPU_KERNEL,
+  BISHENG_KERNEL,
+  ACL_KERNEL,
 };
 namespace kernel {
 // Supported fusion type
@@ -96,14 +104,9 @@ enum FusionType {
   BATCH_MATMUL,
   CONFUSION_TRANSPOSE,
   DROPOUT_DOMASKV3D,
+  TRANSDATA,
+  NORM,
   UNKNOWN_FUSION_TYPE = -1,
-};
-
-enum OpPattern {
-  kCommonPattern = 0,
-  kFormatAgnosticPattern = 1,
-  kBroadcastPattern = 2,
-  kReducePattern = 3,
 };
 
 // Backend processor
@@ -128,13 +131,20 @@ struct KernelJsonInfo {
   std::string magic;
   std::vector<size_t> parameters;
   std::string sha256;
+  std::vector<size_t> workspaces_type;
   std::vector<size_t> workspaces;
   bool has_kernel_list = false;
   uint32_t op_para_size;
+  int32_t KBHit;
+  uint32_t mode_in_args_first_field;
+  uint32_t batch_bind_only;
+  uint32_t task_ration;
+  std::string core_type;
+  std::vector<std::vector<size_t>> args_remap;
   KernelJsonInfo() : block_dim(0), op_para_size(0) {}
 };
 
-class KernelPack {
+class BACKEND_EXPORT KernelPack {
  public:
   KernelPack() : json_(nullptr), kernel_(nullptr) {}
   KernelPack(const KernelPack &) = default;
@@ -158,6 +168,24 @@ class KernelPack {
  private:
   bool ReadFromJsonFileHelper(std::ifstream &kernel_bin);
   void ParseKernelJson(const nlohmann::json &js);
+  static void ParseKernelName(const std::string &key, const nlohmann::json &js, KernelJsonInfo *kernel_json_info);
+  static void ParseBinFileName(const std::string &key, const nlohmann::json &js, KernelJsonInfo *kernel_json_info);
+  static void ParseBinFileSuffix(const std::string &key, const nlohmann::json &js, KernelJsonInfo *kernel_json_info);
+  static void ParseMagic(const std::string &key, const nlohmann::json &js, KernelJsonInfo *kernel_json_info);
+  static void ParseBlockDim(const std::string &key, const nlohmann::json &js, KernelJsonInfo *kernel_json_info);
+  static void ParseTaskRatio(const std::string &key, const nlohmann::json &js, KernelJsonInfo *kernel_json_info);
+  static void ParseCoreType(const std::string &key, const nlohmann::json &js, KernelJsonInfo *kernel_json_info);
+  static void ParseParameters(const std::string &key, const nlohmann::json &js, KernelJsonInfo *kernel_json_info);
+  static void ParseWorkSpace(const std::string &key, const nlohmann::json &js, KernelJsonInfo *kernel_json_info);
+  static void ParseOpParaSize(const std::string &key, const nlohmann::json &js, KernelJsonInfo *kernel_json_info);
+  static void ParseSHA256(const std::string &key, const nlohmann::json &js, KernelJsonInfo *kernel_json_info);
+  static void ParseKBHit(const std::string &key, const nlohmann::json &js, KernelJsonInfo *kernel_json_info);
+  static void ParseBatchBindOnly(const std::string &key, const nlohmann::json &js, KernelJsonInfo *kernel_json_info);
+  static void ParseKernelList(const std::string &key, const nlohmann::json &js, KernelJsonInfo *kernel_json_info);
+  static void ParseModeInArgsFirstField(const std::string &key, const nlohmann::json &js,
+                                        KernelJsonInfo *kernel_json_info);
+  static void ParseArgsRemap(const std::string &key, const nlohmann::json &js, KernelJsonInfo *kernel_json_info);
+
   KernelJsonInfo kernel_json_info_;
   FlexArray *json_;
   FlexArray *kernel_;
@@ -190,7 +218,8 @@ struct TensorInfo {
 using TensorInfoPtr = std::shared_ptr<TensorInfo>;
 using BaseOperatorPtr = std::shared_ptr<ops::BaseOperator>;
 
-class KernelTensor {
+class KernelAttr;
+class BACKEND_EXPORT KernelTensor {
  public:
   KernelTensor() = default;
   ~KernelTensor() = default;
@@ -198,6 +227,7 @@ class KernelTensor {
   bool IsDynamicShape() const;
   size_t GetSizeInBytes() const;
   AddressPtr GetData() const { return data_; }
+  AddressPtr GetHostData() const { return host_data_; }
   TypeId GetDtype() const;
   mindspore::Format GetFormat() const { return tensor_info_.format; }
   // If real type is not a list or tuple tensor, it will return kTypeUnknown.
@@ -207,9 +237,13 @@ class KernelTensor {
   // If real type is not a list or tuple shape vector, it will return empty.
   std::vector<ShapeVector> GetListOrTupleShapeVector() const;
   void SetData(const AddressPtr &data) { data_ = data; }
+  void SetHostData(const AddressPtr &data) { host_data_ = data; }
   void SetDtype(const TypePtr &dtype);
   void SetFormat(mindspore::Format format) { tensor_info_.format = format; }
   void SetShapeVector(const ShapeVector &shape);
+
+  // max shape is only used in compute-depended ops
+  ShapeVector GetMaxShape() const;
 
   abstract::BaseShapePtr GetBaseShape() const;
   // If the shape need to be List or Tuple, `SetBaseShape` should be called.
@@ -223,7 +257,8 @@ class KernelTensor {
 
  private:
   TensorInfo tensor_info_;
-  AddressPtr data_{nullptr};
+  AddressPtr data_{nullptr};       // Device data address.
+  AddressPtr host_data_{nullptr};  // Host data address.
   string GetAbstractName() const;
 };
 using KernelTensorPtr = std::shared_ptr<KernelTensor>;
@@ -242,7 +277,7 @@ enum class KernelModType {
 
 enum KernelErrorCode : int { KRET_OK = 0, KRET_RESIZE_FAILED = 1, KRET_UNKNOWN_SHAPE = 2, KRET_UNKNOWN_OUT_SHAPE = 3 };
 
-class KernelMod {
+class BACKEND_EXPORT KernelMod {
  public:
   KernelMod() {}
   virtual ~KernelMod() = default;
@@ -252,6 +287,8 @@ class KernelMod {
   virtual const std::vector<size_t> &GetInputSizeList() const { return input_size_list_; }
   virtual const std::vector<size_t> &GetOutputSizeList() const { return output_size_list_; }
   virtual const std::vector<size_t> &GetWorkspaceSizeList() const { return workspace_size_list_; }
+  virtual const std::vector<std::vector<int64_t>> &GetInputShapes() const { return input_shapes_; }
+  virtual const std::vector<std::vector<int64_t>> &GetOutputShapes() const { return output_shapes_; }
   virtual bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
                       const std::vector<AddressPtr> &outputs, void *stream_ptr) = 0;
   virtual std::vector<size_t> GenParameters() { return {}; }
@@ -261,11 +298,9 @@ class KernelMod {
                     const std::vector<KernelTensorPtr> & /* outputs */) {
     return true;
   }
-
-  // Resize is for updating shape related information and performing shape related operation(e.g., calculate output
-  // tensor size and allocate output tensor memory).
-  // sometimes resize need the input tensor data, framework will sync and retain these tensor data from device to host
-  // and pass them by the param inputsOnHost
+  virtual std::vector<KernelAttr> GetOpSupport() = 0;
+  // Resize() is for validating input/output shape and calculating the workspace size, framework will invoke this
+  // routine after infer shape.
   virtual int Resize(
     const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
     const std::vector<KernelTensorPtr> &outputs,
@@ -277,17 +312,22 @@ class KernelMod {
     SyncData();
     return GetOutputs();
   }
+
+  // Get input kernel tensor.
+  virtual std::vector<KernelTensorPtr> GetInputKernelTensor() { return {}; }
+
   void set_unique_name(const std::string &unique_name) { unique_name_ = unique_name; }
   void set_fullname(const std::string &fullname) { fullname_ = fullname; }
   void set_is_monad(bool is_monad) { is_monad_ = is_monad; }
   void set_inputs_addr(const std::vector<AddressPtr> &addr) { inputs_addr_ = addr; }
   void set_workspaces_addr(const std::vector<AddressPtr> &addr) { workspaces_addr_ = addr; }
   void set_outputs_addr(const std::vector<AddressPtr> &addr) { outputs_addr_ = addr; }
+  // User data is the extra data required when the kernel is launched, It will be set before launch by runtime.
+  virtual void set_input_user_data(UserData *user_data, size_t input_index) {}
+  virtual void set_output_user_data(UserData *user_data, size_t output_index) {}
   const std::vector<AddressPtr> &GetInputsAddr() const { return inputs_addr_; }
   const std::vector<AddressPtr> &GetWorkSpacesAddr() const { return workspaces_addr_; }
   const std::vector<AddressPtr> &GetOutputsAddr() const { return outputs_addr_; }
-  void set_stream(StreamType stream) { stream_ = stream; }
-  StreamType stream() const { return stream_; }
   void SetDevicedId(uint32_t device_id) { device_id_ = device_id; }
   virtual enum KernelModType GetKernelModType() const { return KernelModType::KernelMod; }
   bool Launch(const KernelLaunchInfo &kernel_launch_address, void *stream_ptr) {
@@ -309,12 +349,13 @@ class KernelMod {
   std::string unique_name_;
   std::string fullname_;
   bool is_monad_{false};
-  StreamType stream_{nullptr};
   std::vector<size_t> input_size_list_;
+  std::vector<std::vector<int64_t>> input_shapes_;
   std::vector<size_t> output_size_list_;
+  std::vector<std::vector<int64_t>> output_shapes_;
   std::vector<size_t> workspace_size_list_;
   bool is_need_retrieve_output_shape_ = false;
-  uint32_t device_id_;
+  uint32_t device_id_ = 0;
 
  private:
   std::vector<AddressPtr> inputs_addr_;
@@ -337,51 +378,27 @@ inline T *GetDeviceAddress(const std::vector<AddressPtr> &addr_list, size_t inde
   }
 
   if (addr_list[index]->addr == nullptr) {
-    MS_LOG(ERROR) << "The memory of device address is nullptr, address index: " << index
-                  << ", and the length of 'addr_list' is " << addr_list.size();
+    MS_LOG(WARNING) << "The memory of device address is nullptr, address index: " << index
+                    << ", and the length of 'addr_list' is " << addr_list.size();
     return nullptr;
   }
 
   if (addr_list[index]->size == 0) {
-    MS_LOG(ERROR) << "The size of device address is zero, address index: " << index
-                  << ", and the length of 'addr_list' is " << addr_list.size();
+    MS_LOG(WARNING) << "The size of device address is zero, address index: " << index
+                    << ", and the length of 'addr_list' is " << addr_list.size();
     return nullptr;
   }
-
   return reinterpret_cast<T *>(addr_list[index]->addr);
 }
 
-inline std::vector<int64_t> GetTensorIntValue(const tensor::TensorPtr input_tensor, const size_t input_index,
-                                              const std::string &kernel_name) {
-  std::vector<int64_t> tensor_value;
-  MS_EXCEPTION_IF_NULL(input_tensor);
-  size_t data_size = input_tensor->DataSize();
-  auto tensor_type = input_tensor->Dtype();
-  if (tensor_type->type_id() == kNumberTypeInt32) {
-    auto tensor_data = reinterpret_cast<int32_t *>(input_tensor->data_c());
-    MS_EXCEPTION_IF_NULL(tensor_data);
-    tensor_value.assign(tensor_data, tensor_data + data_size);
-  } else if (tensor_type->type_id() == kNumberTypeInt64) {
-    auto tensor_data = reinterpret_cast<int64_t *>(input_tensor->data_c());
-    MS_EXCEPTION_IF_NULL(tensor_data);
-    tensor_value.assign(tensor_data, tensor_data + data_size);
-  } else {
-    MS_EXCEPTION(TypeError) << "For '" << kernel_name << "', the " << input_index
-                            << "th input must be a Tensor[Int64] or Tensor[Int32] type, but got "
-                            << input_tensor->ToString();
-  }
-  return tensor_value;
-}
+BACKEND_EXPORT std::optional<std::vector<int64_t>> TryGetIntValueFromInputs(const std::vector<KernelTensorPtr> &inputs,
+                                                                            const size_t input_index,
+                                                                            const std::string &kernel_name,
+                                                                            bool data_from_host);
 
-std::optional<std::vector<int64_t>> GetDynamicAttrIntValue(const std::vector<KernelTensorPtr> &inputs,
-                                                           const size_t input_index,
-                                                           const std::map<uint32_t, tensor::TensorPtr> &depends,
-                                                           const std::string &kernel_name);
-
-inline bool GetDynamicAttrIntValue(const std::vector<KernelTensorPtr> &inputs, const size_t input_index,
-                                   const std::map<uint32_t, tensor::TensorPtr> &depends, const std::string &kernel_name,
-                                   int64_t *attr_value) {
-  auto res = GetDynamicAttrIntValue(inputs, input_index, depends, kernel_name);
+inline bool TryGetIntValue(const std::vector<KernelTensorPtr> &inputs, const size_t input_index,
+                           const std::string &kernel_name, int64_t *attr_value, bool data_from_host = true) {
+  auto res = TryGetIntValueFromInputs(inputs, input_index, kernel_name, data_from_host);
   if (!res.has_value()) {
     return false;
   }
@@ -392,16 +409,61 @@ inline bool GetDynamicAttrIntValue(const std::vector<KernelTensorPtr> &inputs, c
   return true;
 }
 
-inline bool GetDynamicAttrIntValue(const std::vector<KernelTensorPtr> &inputs, const size_t input_index,
-                                   const std::map<uint32_t, tensor::TensorPtr> &depends, const std::string &kernel_name,
-                                   std::vector<int64_t> *attr_value) {
-  auto res = GetDynamicAttrIntValue(inputs, input_index, depends, kernel_name);
+inline bool TryGetIntValue(const std::vector<KernelTensorPtr> &inputs, const size_t input_index,
+                           const std::string &kernel_name, std::vector<int64_t> *attr_value,
+                           bool data_from_host = true) {
+  auto res = TryGetIntValueFromInputs(inputs, input_index, kernel_name, data_from_host);
   if (!res.has_value()) {
     return false;
   }
   *attr_value = res.value();
   return true;
 }
+
+BACKEND_EXPORT bool TryGetIntValue(const CNodePtr &kernel_node, const size_t input_index,
+                                   std::vector<int64_t> *attr_value, bool data_from_host = true);
+template <typename T>
+inline bool CheckNullInput(const std::vector<T> &input_shape) {
+  // If input_shape.size() == 0, it means a scalar input; If input_shape.size() != 0 and input_shape contains 0,
+  // it means a null input. Just return a null output.
+  if (input_shape.size() != 0) {
+    if (std::any_of(input_shape.begin(), input_shape.end(), [](T i) { return i == 0; })) {
+      return true;
+    }
+  }
+  return false;
+}
+#define CHECK_NULL_INPUT(input_shape) mindspore::kernel::CheckNullInput(input_shape)
+
+template <typename T>
+inline std::string ConvertVectorToString(const std::vector<T> &value) {
+  std::stringstream ss;
+  ss << "(";
+  for (auto it = value.begin(); it != value.end(); it++) {
+    if (it == value.begin()) {
+      ss << *it;
+    } else {
+      ss << ", " << *it;
+    }
+  }
+  ss << ")";
+  return ss.str();
+}
+
+#define CONVERT_VECTOR_TO_STRING(value) mindspore::kernel::ConvertVectorToString(value)
+
+template <typename T>
+inline bool CheckShapeNull(const std::vector<T> &shape, std::string kernel_name, std::string param_name) {
+  if (CHECK_NULL_INPUT(shape)) {
+    MS_LOG(WARNING) << "For '" << kernel_name << "', the shape of " << param_name << " cannot contain zero, but got "
+                    << CONVERT_VECTOR_TO_STRING(shape);
+    return true;
+  }
+  return false;
+}
+
+#define CHECK_SHAPE_NULL(shape, kernel_name, param_name) \
+  mindspore::kernel::CheckShapeNull(shape, kernel_name, param_name)
 }  // namespace kernel
 }  // namespace mindspore
 

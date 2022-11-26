@@ -14,16 +14,16 @@
 # ============================================================================
 
 """inner_ops"""
-from mindspore import context
-from .._grad.grad_base import bprop_getters
-from ..operations import _inner_ops as inner
-from ..operations import _grad_ops as G
-from ..operations.comm_ops import _VirtualPipelineEnd
-from .. import functional as F
-from .. import operations as P
-from ..composite.multitype_ops.zeros_like_impl import zeros_like
-from ...common import dtype as mstype
+from __future__ import absolute_import
 
+from mindspore.ops.operations.comm_ops import _VirtualPipelineEnd
+from mindspore.ops._grad.grad_base import bprop_getters
+from mindspore.ops.operations import _inner_ops as inner
+from mindspore.ops.operations import _grad_ops as G
+from mindspore.ops import functional as F
+from mindspore.ops import operations as P
+from mindspore.ops.composite.multitype_ops.zeros_like_impl import zeros_like
+from mindspore.common import dtype as mstype
 
 
 @bprop_getters.register(inner.TensorCopySlices)
@@ -35,27 +35,6 @@ def get_bprop_tensor_copy_slices(self):
         x_grad = tensor_copy_slices(dout, zeros_like(update), begin, end, stride)
         update_grad = F.strided_slice(dout, begin, end, stride)
         return x_grad, update_grad, zeros_like(begin), zeros_like(end), zeros_like(stride)
-
-    return bprop
-
-
-@bprop_getters.register(inner.Roll)
-def get_bprop_roll(self):
-    """Generate bprop for Roll"""
-    if context.get_context("device_target") == "GPU":
-        shift = []
-        axis = self.axis
-        for tmp in enumerate(self.shift):
-            shift.append(-tmp[1])
-        roll_grad = inner.Roll(shift, axis)
-    else:
-        shift = self.shift
-        axis = self.axis
-        roll_grad = inner.Roll(-shift, axis)
-
-    def bprop(x_input, out, dout):
-        dx = roll_grad(dout)
-        return (dx,)
 
     return bprop
 
@@ -120,4 +99,13 @@ def get_bprop_fill_v2(self):
         dvalue = sum_op(dout)
         return zeros_like(shape), cast_op(dvalue, dout_type)
 
+    return bprop
+
+
+@bprop_getters.register(inner.ConvertToDynamic)
+def get_bprop_gpu_convert_to_dynamic_rank(self):
+    """Get backprop for ConvertToDynamic."""
+
+    def bprop(x, out, dout):
+        return (dout,)
     return bprop

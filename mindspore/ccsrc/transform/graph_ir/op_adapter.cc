@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2021 Huawei Technologies Co., Ltd
+ * Copyright 2019-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,6 +14,9 @@
  * limitations under the License.
  */
 #include "transform/graph_ir/op_adapter.h"
+#include <algorithm>
+#include <utility>
+#include <map>
 #include "utils/check_convert_utils.h"
 #include "ops/split_combination_ops.h"
 
@@ -272,6 +275,13 @@ OutHandler OpAdapterImpl::getOutput(const OperatorPtr &op, int index) {
   return getNormalOutput(op, index);
 }
 
+std::vector<OutHandler> OpAdapterImpl::getOutputs(const OperatorPtr &op) const {
+  if (IsCustomOp(op)) {
+    return getCustomOutputs(op);
+  }
+  return getNormalOutputs(op);
+}
+
 OutHandler OpAdapterImpl::getCustomOutput(const OperatorPtr &op, int index) const {
   MS_EXCEPTION_IF_NULL(op);
   auto it = cus_output_map_->find(op->GetOpType());
@@ -306,6 +316,38 @@ OutHandler OpAdapterImpl::getNormalOutput(const OperatorPtr &op, int index) {
   }
 }
 
+std::vector<OutHandler> OpAdapterImpl::getNormalOutputs(const OperatorPtr &op) const {
+  MS_EXCEPTION_IF_NULL(op);
+  if (!dyn_output_map_.empty() && !output_map_.empty()) {
+    MS_LOG(ERROR) << "OpAdpator(" << op->GetName() << ") has both OUTPUT and DYN_OUTPUT is not supported!";
+    return std::vector<OutHandler>{};
+  }
+  std::vector<OutHandler> handles;
+  std::transform(output_map_.begin(), output_map_.end(), std::back_inserter(handles),
+                 [&op](const auto &item) { return OutHandler(op, item.second.name); });
+  if (!dyn_output_map_.empty()) {
+    auto dyn_output_name = dyn_output_map_.begin()->second.name;
+    auto dyn_output_size = op->GetDynamicOutputNum(dyn_output_name);
+    for (int i = 0; i < dyn_output_size; i++) {
+      handles.emplace_back(OutHandler(op, dyn_output_name + std::to_string(i)));
+    }
+  }
+  return handles;
+}
+
+std::vector<OutHandler> OpAdapterImpl::getCustomOutputs(const OperatorPtr &op) const {
+  MS_EXCEPTION_IF_NULL(op);
+  std::vector<OutHandler> handles;
+  auto it = cus_output_map_->find(op->GetOpType());
+  if (it == cus_output_map_->end()) {
+    MS_LOG(ERROR) << "OpAdpator(" << op->GetName() << ")'s OUTPUT is not supported!";
+    return handles;
+  }
+  std::transform(it->second.begin(), it->second.end(), std::back_inserter(handles),
+                 [&op](const auto &item) { return OutHandler(op, item.second); });
+  return handles;
+}
+
 Status OpAdapterImpl::UpdateSingleOutputDesc(const OperatorPtr &op, const abstract::BaseShapePtr &shp,
                                              const TypePtr &type, const std::string &format) {
   MS_EXCEPTION_IF_NULL(type);
@@ -327,11 +369,14 @@ Status OpAdapterImpl::UpdateSingleOutputDesc(const OperatorPtr &op, const abstra
     mindspore::HashMap<int, std::string> output_map = (*cus_output_map_)[op->GetOpType()];
     (void)cus_op->UpdateOutputDesc(output_map[0], *desc);
   } else {
-    if (output_map_.empty()) {
+    if (!output_map_.empty()) {
+      output_map_.begin()->second.update_out_desc(op, *desc);
+    } else if (!dyn_output_map_.empty()) {
+      dyn_output_map_.begin()->second.update_dyn_output_desc(op, 0, *desc);
+    } else {
       MS_LOG(INFO) << "This op does not have output map";
       return FAILED;
     }
-    output_map_.begin()->second.update_out_desc(op, *desc);
   }
   return SUCCESS;
 }
@@ -371,7 +416,8 @@ Status OpAdapterImpl::UpdateMultiOutputDesc(const OperatorPtr &op, const abstrac
   if (is_custom_op) {
     output_size = GetCustomOpOutputSize(std::dynamic_pointer_cast<CustomOperator>(op));
   } else {
-    output_size = output_map_.size();
+    output_size =
+      output_map_.empty() ? op->GetDynamicOutputNum(dyn_output_map_.begin()->second.name) : output_map_.size();
   }
 
   if (output_size == 0) {
@@ -404,6 +450,8 @@ Status OpAdapterImpl::UpdateMultiOutputDesc(const OperatorPtr &op, const abstrac
       auto it = output_map_.find(i);
       if (it != output_map_.end()) {
         it->second.update_out_desc(op, *desc);
+      } else if (!dyn_output_map_.empty()) {
+        dyn_output_map_.begin()->second.update_dyn_output_desc(op, i, *desc);
       }
     }
   }
@@ -587,6 +635,63 @@ int OpAdapterImpl::SetCustomOpAttr(const CusOperatorPtr &op, const PrimitivePtr 
     }
   }
   return 0;
+}
+
+std::map<std::string, ValuePtr> OpAdapterImpl::GetNormalOpAttrList(const AnfNodePtr &node) const {
+  MS_EXCEPTION_IF_NULL(node);
+  if (!node->isa<CNode>()) {
+    return {};
+  }
+  auto cnode = node->cast<CNodePtr>();
+  if (cnode == nullptr) {
+    return {};
+  }
+  auto &inputs = cnode->inputs();
+  if (inputs.empty()) {
+    return {};
+  }
+  if (!IsValueNode<Primitive>(inputs[0])) {
+    return {};
+  }
+
+  auto prim = GetValueNode<PrimitivePtr>(inputs[0]);
+  std::map<std::string, ValuePtr> attr_list;
+  for (auto &it : attr_map_) {
+    auto value = prim->GetAttr(it.first);
+    if (value != nullptr) {
+      it.second.get_attr(&value);
+    } else {
+      // set attr from extra_attr
+      auto it_extra = extra_attr_->find(it.first);
+      if (it_extra != extra_attr_->end()) {
+        value = it_extra->second;
+      }
+    }
+    (void)attr_list.emplace(it.second.name, value);
+  }
+
+  // set attr from const input
+  for (auto &it : input_attr_map_) {
+    if (inputs.size() <= it.first || !inputs[it.first]->isa<ValueNode>()) {
+      continue;
+    }
+    auto const_value = GetValueNode(inputs[it.first]);
+    MS_LOG(INFO) << "Get input attr: input_" << it.first << "(" << it.second.name
+                 << "), value: " << const_value->ToString();
+    if (const_value->isa<None>()) {
+      continue;
+    }
+    (void)attr_list.emplace(it.second.name, const_value);
+  }
+
+  // remove attr from convert to input
+  for (auto &it : attr_input_map_) {
+    auto iter = attr_list.find(it.first);
+    if (iter != attr_list.end()) {
+      (void)attr_list.erase(iter);
+    }
+  }
+  return attr_list;
 }
 
 int OpAdapterImpl::SetNormalOpAttr(const OperatorPtr &op, const PrimitivePtr &prim) {

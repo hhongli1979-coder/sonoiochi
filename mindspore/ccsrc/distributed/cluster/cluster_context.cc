@@ -35,6 +35,7 @@ namespace cluster {
 ClusterContext::ClusterContext()
     : inited_(false),
       finalized_(true),
+      cluster_exit_with_exception_(false),
       node_num_each_role_({}),
       scheduler_host_(kLocalHost),
       scheduler_port_(kDefaultSchedPort),
@@ -54,11 +55,15 @@ ClusterContext::~ClusterContext() {
 }
 
 std::shared_ptr<ClusterContext> ClusterContext::instance() {
+  static std::once_flag init_flag;
   static std::shared_ptr<ClusterContext> cluster_instance = nullptr;
-  if (cluster_instance == nullptr) {
-    cluster_instance.reset(new (std::nothrow) ClusterContext());
-    MS_EXCEPTION_IF_NULL(cluster_instance);
-  }
+  std::call_once(init_flag, [&]() {
+    if (cluster_instance == nullptr) {
+      cluster_instance.reset(new (std::nothrow) ClusterContext());
+      MS_EXCEPTION_IF_NULL(cluster_instance);
+    }
+  });
+
   return cluster_instance;
 }
 
@@ -82,6 +87,7 @@ bool ClusterContext::Initialize() {
   if (!IsScheduler()) {
     // Only node which is not the scheduler needs route table proxy.
     auto cgn = std::dynamic_pointer_cast<distributed::cluster::topology::ComputeGraphNode>(node_base_);
+    MS_EXCEPTION_IF_NULL(cgn);
     actor_route_table_proxy_ = std::make_shared<ActorRouteTableProxy>(cgn);
     MS_EXCEPTION_IF_NULL(actor_route_table_proxy_);
   }
@@ -137,6 +143,10 @@ bool ClusterContext::initialized() const { return inited_; }
 
 const ActorRouteTableProxyPtr &ClusterContext::actor_route_table_proxy() const { return actor_route_table_proxy_; }
 
+void ClusterContext::set_cluster_exit_with_exception() { cluster_exit_with_exception_ = true; }
+
+bool ClusterContext::cluster_exit_with_exception() const { return cluster_exit_with_exception_; }
+
 void ClusterContext::InitClusterConfig() {
   InitNodeRole();
   InitSchedulerIp();
@@ -159,11 +169,14 @@ bool ClusterContext::BuildCluster() {
     node_id = ps::core::CommUtil::GenerateUUID();
   }
   // Init the node according to the process role.
+  size_t retry_num;
   if (node_role_ == kEnvRoleOfScheduler) {
     auto node_num = node_num_each_role_[kEnvRoleOfWorker] + node_num_each_role_[kEnvRoleOfServer];
     node_base_ = std::make_shared<topology::MetaServerNode>(node_id, node_role_, node_num);
+    retry_num = topology::kMsnExecuteRetryNum;
   } else {
     node_base_ = std::make_shared<topology::ComputeGraphNode>(node_id, node_role_);
+    retry_num = topology::kCgnExecuteRetryNum;
   }
   MS_EXCEPTION_IF_NULL(node_base_);
   RETURN_IF_FALSE_WITH_LOG(node_base_->Initialize(), "Failed to initialize the node.");
@@ -174,7 +187,7 @@ bool ClusterContext::BuildCluster() {
     MsException::Instance().CheckException();
     return this->node_base_->Initialized();
   };
-  EXECUTE_WITH_RETRY(check_func, topology::kExecuteRetryNum, topology::kExecuteInterval, "Topology build timed out.");
+  EXECUTE_WITH_RETRY(check_func, retry_num, topology::kExecuteInterval, "Topology build timed out.");
 
   MS_LOG(INFO) << "Cluster is successfully initialized.";
   return true;
@@ -189,10 +202,13 @@ void ClusterContext::InitNodeRole() {
   // If node role is valid, judge the execution mode.
   // MindSpore cluster does not support PyNative mode.
   if (MsContext::GetInstance()->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode) {
-    MS_LOG(EXCEPTION) << "PyNative mode is not supported in MindSpore cluster.";
+    MS_LOG(EXCEPTION) << "PyNative mode is not supported in dynamic networking for now.";
   }
 
   if (common::GetEnv(kEnvWorkerNum).empty()) {
+    if (node_role_ == kEnvRoleOfWorker) {
+      MS_LOG(EXCEPTION) << "Please set env 'WORKER_NUM' to a number greater than 0.";
+    }
     node_num_each_role_[kEnvRoleOfWorker] = 0;
   } else {
     TRY_AND_CATCH_WITH_EXCEPTION(
@@ -202,6 +218,9 @@ void ClusterContext::InitNodeRole() {
 
   // MS_PSERVER is supported for now. It should be deprecated after we use cluster for distributed training.
   if (common::GetEnv(kEnvServerNum).empty()) {
+    if (node_role_ == kEnvRoleOfServer || node_role_ == kEnvRoleOfPServer) {
+      MS_LOG(EXCEPTION) << "Please set env 'SERVER_NUM' to a number greater than 0.";
+    }
     node_num_each_role_[kEnvRoleOfServer] = 0;
     node_num_each_role_[kEnvRoleOfPServer] = 0;
   } else {

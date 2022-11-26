@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2021 Huawei Technologies Co., Ltd
+ * Copyright 2020-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -28,6 +28,7 @@
 #include "utils/trace_base.h"
 #include "backend/common/optimizer/helper.h"
 #include "runtime/device/kernel_info.h"
+#include "plugin/device/ascend/optimizer/ascend_helper.h"
 #include "backend/common/session/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 
@@ -72,61 +73,29 @@ bool NeedUpdate(const CNodePtr &conv2d, ShapeVector in_shape, ShapeVector out_sh
   return true;
 }
 
-bool IsPynative() {
-  auto ms_context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(ms_context);
-  return (ms_context->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode) ||
-         (ms_context->get_param<int>(MS_CTX_ENABLE_PYNATIVE_INFER) != 0);
-}
-
-ValueNodePtr CreatePermValueNode(const FuncGraphPtr &func_graph, const std::vector<int64_t> &perm) {
-  MS_EXCEPTION_IF_NULL(func_graph);
-  auto kernel_graph = func_graph->cast<KernelGraphPtr>();
-  MS_EXCEPTION_IF_NULL(kernel_graph);
-  std::vector<ValuePtr> axis_values{};
-  abstract::AbstractBasePtrList abs{};
-  for (const auto &axis : perm) {
-    axis_values.push_back(MakeValue(axis));
-    abs.push_back(std::make_shared<abstract::AbstractScalar>(axis));
-  }
-  auto perm_value_tuple = std::make_shared<ValueTuple>(axis_values);
-  MS_EXCEPTION_IF_NULL(perm_value_tuple);
-  auto abstract = std::make_shared<abstract::AbstractTuple>(abs);
-  MS_EXCEPTION_IF_NULL(abstract);
-  auto perm_value = kernel_graph->NewValueNode(abstract, perm_value_tuple);
-  MS_EXCEPTION_IF_NULL(perm_value);
-  kernel_graph->AddValueNodeToGraph(perm_value);
-  return perm_value;
-}
-
 CNodePtr CreateTranspose(const FuncGraphPtr &graph, const CNodePtr &conv2d, const AnfNodePtr &input_node,
                          bool need_trans_output, const PatternProcessPass &pass) {
   MS_EXCEPTION_IF_NULL(graph);
   MS_EXCEPTION_IF_NULL(conv2d);
   MS_EXCEPTION_IF_NULL(input_node);
   auto perm = std::vector<int64_t>{1, 0, 2, 3};
-  std::vector<AnfNodePtr> transpose_inputs;
-  if (IsPynative()) {
-    transpose_inputs = {NewValueNode(std::make_shared<Primitive>(kTransposeOpName)), input_node};
-  } else {
-    transpose_inputs = {NewValueNode(std::make_shared<Primitive>(kTransposeOpName)), input_node,
-                        CreatePermValueNode(graph, perm)};
-  }
+  std::vector<AnfNodePtr> transpose_inputs = {NewValueNode(std::make_shared<Primitive>(kTransposeOpName)), input_node,
+                                              CreatePermValueNode(graph, perm)};
   auto transpose = pass.NewCNode(transpose_inputs, graph);
   MS_EXCEPTION_IF_NULL(transpose);
   transpose->set_scope(conv2d->scope());
 
   if (need_trans_output) {
-    auto types = {common::AnfAlgo::GetOutputInferDataType(input_node, 0)};
-    auto out_shape = common::AnfAlgo::GetOutputInferShape(input_node, 0);
+    auto types = {common::AnfAlgo::GetOutputInferDataType(input_node, 0UL)};
+    auto out_shape = common::AnfAlgo::GetOutputInferShape(input_node, 0UL);
     if (out_shape.size() != kConv2DAxisNum) {
       MS_LOG(EXCEPTION) << "Conv2D's output axis number should be " << kConv2DAxisNum << ", but got "
                         << out_shape.size() << trace::DumpSourceLines(conv2d);
     }
     std::swap(out_shape[kDim0], out_shape[kDim1]);
     if (IsDynamic(out_shape)) {
-      auto min_shape = common::AnfAlgo::GetOutputMinShape(input_node, 0);
-      auto max_shape = common::AnfAlgo::GetOutputMaxShape(input_node, 0);
+      auto min_shape = common::AnfAlgo::GetOutputMinShape(input_node, 0UL);
+      auto max_shape = common::AnfAlgo::GetOutputMaxShape(input_node, 0UL);
       if (!min_shape.empty() && !max_shape.empty()) {
         std::swap(min_shape[kDim0], min_shape[kDim1]);
         std::swap(max_shape[kDim0], max_shape[kDim1]);
@@ -146,9 +115,6 @@ CNodePtr CreateTranspose(const FuncGraphPtr &graph, const CNodePtr &conv2d, cons
   auto output_names = std::vector<std::string>{"output"};
   common::AnfAlgo::SetNodeAttr(kAttrInputNames, MakeValue(input_names), transpose);
   common::AnfAlgo::SetNodeAttr(kAttrOutputNames, MakeValue(output_names), transpose);
-  if (IsPynative()) {
-    common::AnfAlgo::SetNodeAttr(kAttrPerm, MakeValue(perm), transpose);
-  }
   return transpose;
 }
 
@@ -226,8 +192,8 @@ const AnfNodePtr Conv2DUnifyMindIR::Process(const FuncGraphPtr &graph, const Anf
 
   auto conv2d = node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(conv2d);
-  auto input_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(conv2d, 0);
-  auto output_shape = common::AnfAlgo::GetOutputInferShape(conv2d, 0);
+  auto input_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(conv2d, 0UL);
+  auto output_shape = common::AnfAlgo::GetOutputInferShape(conv2d, 0UL);
   if (!NeedUpdate(conv2d, input_shape, output_shape)) {
     return nullptr;
   }
@@ -278,8 +244,8 @@ const AnfNodePtr Conv2DBackpropInputUnifyMindIR::Process(const FuncGraphPtr &gra
 
   auto conv2d_backin = node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(conv2d_backin);
-  auto input_shape = common::AnfAlgo::GetOutputInferShape(conv2d_backin, 0);
-  auto output_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(conv2d_backin, 0);
+  auto input_shape = common::AnfAlgo::GetOutputInferShape(conv2d_backin, 0UL);
+  auto output_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(conv2d_backin, 0UL);
   if (!NeedUpdate(conv2d_backin, input_shape, output_shape)) {
     return nullptr;
   }
@@ -323,16 +289,16 @@ CNodePtr Conv2DBackpropFilterUnifyMindIR::CreateDepthwiseConv2DBackpropFilter(co
   MS_EXCEPTION_IF_NULL(depth_conv_backfil);
   depth_conv_backfil->set_scope(conv2d_backfil->scope());
 
-  auto types = {common::AnfAlgo::GetOutputInferDataType(conv2d_backfil, 0)};
-  auto out_shape = common::AnfAlgo::GetOutputInferShape(conv2d_backfil, 0);
+  auto types = {common::AnfAlgo::GetOutputInferDataType(conv2d_backfil, 0UL)};
+  auto out_shape = common::AnfAlgo::GetOutputInferShape(conv2d_backfil, 0UL);
   if (out_shape.size() != kConv2DAxisNum) {
     MS_LOG(EXCEPTION) << "Conv2DBackpropFilter's output axis number should be " << kConv2DAxisNum << ", but got "
                       << out_shape.size() << trace::DumpSourceLines(conv2d_backfil);
   }
   std::swap(out_shape[0], out_shape[1]);
   if (IsDynamic(out_shape)) {
-    auto min_shape = common::AnfAlgo::GetOutputMinShape(conv2d_backfil, 0);
-    auto max_shape = common::AnfAlgo::GetOutputMaxShape(conv2d_backfil, 0);
+    auto min_shape = common::AnfAlgo::GetOutputMinShape(conv2d_backfil, 0UL);
+    auto max_shape = common::AnfAlgo::GetOutputMaxShape(conv2d_backfil, 0UL);
     if (!min_shape.empty() && !max_shape.empty()) {
       std::swap(min_shape[0], min_shape[1]);
       std::swap(max_shape[0], max_shape[1]);
@@ -362,8 +328,8 @@ const AnfNodePtr Conv2DBackpropFilterUnifyMindIR::Process(const FuncGraphPtr &gr
 
   auto conv2d_backfil = node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(conv2d_backfil);
-  auto input_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(conv2d_backfil, 1);
-  auto output_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(conv2d_backfil, 0);
+  auto input_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(conv2d_backfil, 1UL);
+  auto output_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(conv2d_backfil, 0UL);
   if (!NeedUpdate(conv2d_backfil, input_shape, output_shape)) {
     return nullptr;
   }

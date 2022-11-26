@@ -86,6 +86,8 @@ constexpr char kNormalizeOp[] = "NormalizeOp";
 constexpr char kNormalizePadOp[] = "NormalizePadOp";
 constexpr char kPadOp[] = "PadOp";
 constexpr char kPadToSizeOp[] = "PadToSizeOp";
+constexpr char kPerspectiveOp[] = "PerspectiveOp";
+constexpr char kRandAugmentOp[] = "RandAugmentOp";
 constexpr char kRandomAdjustSharpnessOp[] = "RandomAdjustSharpnessOp";
 constexpr char kRandomAffineOp[] = "RandomAffineOp";
 constexpr char kRandomAutoContrastOp[] = "RandomAutoContrastOp";
@@ -131,6 +133,7 @@ constexpr char kVerticalFlipOp[] = "VerticalFlipOp";
 constexpr char kDvppDecodeVideoOp[] = "DvppDecodeVideoOp";
 
 // text
+constexpr char kAddTokenOp[] = "AddTokenOp";
 constexpr char kBasicTokenizerOp[] = "BasicTokenizerOp";
 constexpr char kBertTokenizerOp[] = "BertTokenizerOp";
 constexpr char kCaseFoldOp[] = "CaseFoldOp";

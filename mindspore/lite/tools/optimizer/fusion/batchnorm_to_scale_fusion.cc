@@ -26,6 +26,7 @@
 #include "securec/include/securec.h"
 #include "nnacl/op_base.h"
 #include "ops/op_utils.h"
+#include "src/common/utils.h"
 
 namespace mindspore::opt {
 namespace {
@@ -143,7 +144,7 @@ int CalEstimatedData(const AnfNodePtr &origin_node, const AnfNodePtr &scale_fact
   }
   MS_CHECK_TRUE_RET(scale_factor_tensor->data_c() != nullptr, lite::RET_ERROR);
   auto scale_factor_data = (reinterpret_cast<float *>(scale_factor_tensor->data_c()))[0];
-  float scale_factor = scale_factor_data == 0 ? 0 : 1 / scale_factor_data;
+  float scale_factor = mindspore::lite::FloatCompare(scale_factor_data) ? 0 : 1 / scale_factor_data;
   for (size_t i = 0; i < origin_tensor->DataSize(); i++) {
     origin_data[i] = origin_data[i] * scale_factor;
   }
@@ -177,7 +178,7 @@ int CalculateScaleAndBiasFromBN(const CNodePtr &bn_node, int kernel_num, float *
   if (eps < kEps) {
     eps = kEps;
   }
-  if (CheckPrimitiveType(bn_node, prim::kPrimBatchNorm)) {
+  if (CheckPrimitiveType(bn_node, prim::kPrimBatchNorm) || bn_node->size() == kCaffeBNInputSize) {
     MS_CHECK_TRUE_RET(bn_node->size() == kCaffeBNInputSize, lite::RET_ERROR);
     bn_mean_node = bn_node->input(kCaffeBNMeanIndex);
     MS_CHECK_TRUE_RET(bn_mean_node != nullptr, lite::RET_ERROR);
@@ -247,6 +248,8 @@ bool BatchNormToScaleFusion::CheckBNCanFused(const AnfNodePtr &node) {
 bool BatchNormToScaleFusion::Run(const FuncGraphPtr &func_graph) {
   MS_ASSERT(func_graph != nullptr);
   auto node_list = TopoSort(func_graph->get_return());
+  auto manager = func_graph->manager();
+  MS_ASSERT(manager != nullptr);
   for (auto &node : node_list) {
     MS_ASSERT(node != nullptr);
     if (!CheckBNCanFused(node)) {
@@ -255,6 +258,18 @@ bool BatchNormToScaleFusion::Run(const FuncGraphPtr &func_graph) {
 
     auto cnode = node->cast<CNodePtr>();
     MS_ASSERT(cnode != nullptr);
+    bool can_delete = true;
+    auto node_users = manager->node_users()[cnode];
+    for (auto &node_user : node_users) {
+      auto post_node = node_user.first;
+      if (opt::CheckPrimitiveType(post_node, prim::kPrimTupleGetItem)) {
+        can_delete = false;
+        break;
+      }
+    }
+    if (!can_delete) {
+      continue;
+    }
     auto bn_mean_node =
       CheckPrimitiveType(cnode, prim::kPrimBatchNorm) ? cnode->input(kCaffeBNMeanIndex) : cnode->input(kTFBNMeanIndex);
     MS_CHECK_TRUE_RET(bn_mean_node != nullptr, false);
@@ -305,8 +320,6 @@ bool BatchNormToScaleFusion::Run(const FuncGraphPtr &func_graph) {
     new_weight_param->set_name(cnode->fullname_with_scope() + "_scale");
     new_bias_param->set_name(cnode->fullname_with_scope() + "_bias");
 
-    auto manager = func_graph->manager();
-    MS_ASSERT(manager != nullptr);
     auto scale_primitive = std::make_shared<ops::ScaleFusion>();
     if (scale_primitive == nullptr) {
       MS_LOG(ERROR) << "new scale primitive failed";

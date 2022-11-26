@@ -124,11 +124,11 @@ AbstractBasePtr InferImplBatchNorm(const AnalysisEnginePtr &, const PrimitivePtr
                                    const AbstractBasePtrList &args_spec_list) {
   // Inference inputs: 5 tensors (x, gamma, beta, mean, variance).
   // Training inputs: 6 (x, gamma, beta, mean, variance, Umonad).
-  constexpr auto kBatchNormInferInputNum = 5;
-  constexpr auto kBatchNormTrainInputNum = 6;
+  constexpr auto batch_norm_infer_input_num = 5;
+  constexpr auto batch_norm_train_input_num = 6;
   const std::string op_name = primitive->name();
   MS_EXCEPTION_IF_CHECK_FAIL(
-    args_spec_list.size() == kBatchNormInferInputNum || args_spec_list.size() == kBatchNormTrainInputNum,
+    args_spec_list.size() == batch_norm_infer_input_num || args_spec_list.size() == batch_norm_train_input_num,
     "Check BatchNorm input size fail!");
   CheckArgsSize(op_name, args_spec_list, args_spec_list.size());
   AbstractTensorPtr input_x = CheckArg<AbstractTensor>(op_name, args_spec_list, 0);
@@ -142,10 +142,10 @@ AbstractBasePtr InferImplBatchNorm(const AnalysisEnginePtr &, const PrimitivePtr
   (void)CheckTensorDType(input_tensor, {kFloat16, kFloat32}, "For 'BatchNorm', input argument \'input_x\'");
   AbstractTensorPtrList tensorPtrList = std::vector<AbstractTensorPtr>();
   // In GE process, the input of mean and variance is None
-  constexpr size_t kNumofValidInputInGE = 3;
-  constexpr size_t kNumofValidInputInVM = 5;
+  constexpr size_t num_of_valid_input_ge = 3;
+  constexpr size_t num_of_valid_input_vm = 5;
   auto env_ge = common::GetEnv("MS_ENABLE_GE");
-  size_t args_spec_list_size = env_ge == "1" ? kNumofValidInputInGE : kNumofValidInputInVM;
+  size_t args_spec_list_size = env_ge == "1" ? num_of_valid_input_ge : num_of_valid_input_vm;
   for (size_t i = 1; i < args_spec_list_size; ++i) {
     auto param = CheckArg<AbstractTensor>(op_name, args_spec_list, i);
     tensorPtrList.push_back(param);
@@ -169,7 +169,7 @@ AbstractBasePtr InferImplBatchNorm(const AnalysisEnginePtr &, const PrimitivePtr
     if (arg_shape.size() != 1) {
       MS_LOG(EXCEPTION) << "Arg " << i << " rank should be 1, but got " << arg_shape.size();
     }
-    if ((x_shape[c_axis] != Shape::SHP_ANY) && (arg_shape[0] != x_shape[c_axis])) {
+    if ((x_shape[c_axis] != Shape::kShapeDimAny) && (arg_shape[0] != x_shape[c_axis])) {
       MS_EXCEPTION(ValueError) << "Arg " << i << " shape[0] should equal to x_shape[" << c_axis
                                << "]=" << x_shape[c_axis] << ", but got " << arg_shape[0];
     }
@@ -207,29 +207,6 @@ AbstractBasePtr InferImplBiasAddGrad(const AnalysisEnginePtr &, const PrimitiveP
   AbstractBasePtr ret = args_spec_list[0]->Broaden();
   ret->set_shape(ret_shape);
   return ret;
-}
-
-AbstractBasePtr InferImplHSigmoid(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                                  const AbstractBasePtrList &args_spec_list) {
-  // Inputs: a tensor.
-  CheckArgsSize(primitive->name(), args_spec_list, 1);
-  // add check, types other than half and float are from cpu
-  auto tensor = CheckArg<AbstractTensor>(primitive->name(), args_spec_list, 0);
-  (void)CheckTensorDType(tensor, {kInt8, kInt16, kInt32, kInt64, kFloat16, kFloat32}, "Input of HSigmoid should be %s");
-  return args_spec_list[0]->Broaden();
-}
-
-AbstractBasePtr InferImplHSigmoidGrad(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                                      const AbstractBasePtrList &args_spec_list) {
-  // Inputs: a tensor.
-  CheckArgsSize(primitive->name(), args_spec_list, 2);
-  // add check, types other than half and float are from cpu
-  auto dout = CheckArg<AbstractTensor>(primitive->name(), args_spec_list, 0);
-  auto x = CheckArg<AbstractTensor>(primitive->name(), args_spec_list, 1);
-  (void)CheckTensorDType(dout, {kInt8, kInt16, kInt32, kInt64, kFloat16, kFloat32},
-                         "Dout of HSigmoidGrad should be %s");
-  (void)CheckTensorDType(x, {kInt8, kInt16, kInt32, kInt64, kFloat16, kFloat32}, "X of HSigmoidGrad should be %s");
-  return args_spec_list[1]->Broaden();
 }
 
 AbstractBasePtr InferImplBpropCut(const AnalysisEnginePtr &, const PrimitivePtr &,
@@ -277,7 +254,9 @@ AbstractBasePtr InferImplPad(const AnalysisEnginePtr &, const PrimitivePtr &prim
   std::vector<ValuePtr> paddings = padding_attr->cast<ValueTuplePtr>()->value();
   std::vector<std::vector<int64_t>> paddings_vec;
   for (ValuePtr paddings_elements : paddings) {
-    std::vector<ValuePtr> paddings_elements_tuple = paddings_elements->cast<ValueTuplePtr>()->value();
+    auto item = paddings_elements->cast<ValueTuplePtr>();
+    MS_EXCEPTION_IF_NULL(item);
+    std::vector<ValuePtr> paddings_elements_tuple = item->value();
     std::vector<int64_t> paddings_vec_item;
     (void)std::transform(std::begin(paddings_elements_tuple), std::end(paddings_elements_tuple),
                          std::back_inserter(paddings_vec_item),
@@ -298,9 +277,9 @@ AbstractBasePtr InferImplPad(const AnalysisEnginePtr &, const PrimitivePtr &prim
 
 AbstractBasePtr InferImplBiasDropoutAdd(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                         const AbstractBasePtrList &args_spec_list) {
-  size_t kInputSize = 3;
+  size_t input_size = 3;
   auto op_name = primitive->name();
-  CheckArgsSize(op_name, args_spec_list, kInputSize);
+  CheckArgsSize(op_name, args_spec_list, input_size);
   auto x = abstract::CheckArg<abstract::AbstractTensor>(op_name, args_spec_list, 0);
   MS_EXCEPTION_IF_NULL(x);
   MS_EXCEPTION_IF_NULL(x->shape());
@@ -324,7 +303,7 @@ AbstractBasePtr InferImplComputeAccidentalHits(const AnalysisEnginePtr &, const 
   if (shape->shape().size() != size_expected) {
     MS_LOG(EXCEPTION) << "Rank of " << op_name << "'s input must be 2.";
   }
-  ShapeVector indices_shape = {Shape::SHP_ANY};
+  ShapeVector indices_shape = {Shape::kShapeDimAny};
   ShapeVector min_shape = {1};
   ShapeVector max_shape = {shape->shape()[0] * shape->shape()[1]};
 

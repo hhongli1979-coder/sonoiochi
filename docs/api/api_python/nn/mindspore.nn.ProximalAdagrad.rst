@@ -35,7 +35,7 @@ mindspore.nn.ProximalAdagrad
 
         - **accum** (float) - 累加器 `accum` 的初始值，起始值必须为零或正值。默认值：0.1。
 
-        - **learning_rate** (Union[float, Tensor, Iterable, LearningRateSchedule]) - 默认值：1e-3。
+        - **learning_rate** (Union[float, int, Tensor, Iterable, LearningRateSchedule]) - 默认值：1e-3。
 
           .. include:: mindspore.nn.optim_arg_dynamic_lr.rst
 
@@ -62,6 +62,3 @@ mindspore.nn.ProximalAdagrad
         - **TypeError** - `weight_decay` 不是float或int。
         - **ValueError** - `loss_scale` 小于或等于0。
         - **ValueError** - `accum`、`l1`、`l2` 或 `weight_decay` 小于0。
-
-
-    .. include:: mindspore.nn.optim_target_unique_for_sparse.rst

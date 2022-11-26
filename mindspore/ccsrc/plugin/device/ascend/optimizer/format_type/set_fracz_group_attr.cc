@@ -23,11 +23,9 @@
 #include "backend/common/session/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 #include "include/common/utils/utils.h"
-#include "runtime/device/kernel_info.h"
 #include "backend/common/optimizer/helper.h"
 
-namespace mindspore {
-namespace opt {
+namespace mindspore::opt {
 namespace {
 using KernelWithIndex = std::pair<AnfNodePtr, size_t>;
 constexpr auto kTupleGetItemName = "TupleGetItem";
@@ -37,12 +35,15 @@ constexpr auto kDependName = "Depend";
 constexpr auto kLoadName = "Load";
 constexpr size_t kAvgpoolInputSize = 2;
 const std::set<std::string> kInOutOperatorSet = {kAllReduceOpName, kBroadcastOpName, kMakeTupleName};
+const std::set<std::string> kNeedSetGroupNodes = {kConv2DOpName, kConv2DBackpropInputOpName,
+                                                  kConv2DBackpropFilterOpName, kConv2DBackpropInputDOpName,
+                                                  kConv2DBackpropFilterDOpName};
 
 int64_t GetAvgpoolGroups(const AnfNodePtr &node, const std::string &node_name) {
   if (node_name == kAvgPoolOpName && common::AnfAlgo::GetInputTensorNum(node) == kAvgpoolInputSize &&
       AnfAlgo::GetInputFormat(node, 1) == kOpFormat_FRAC_Z) {
     auto filter_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(node, 1);
-    if (filter_shape.size() > 0 && filter_shape[0] > 0) {
+    if (!filter_shape.empty() && filter_shape[0] > 0) {
       return filter_shape[0];
     }
   }
@@ -140,11 +141,13 @@ std::vector<KernelWithIndex> GetCNodeNeighborFraczNodes(const FuncGraphManagerPt
   for (size_t i = 0; i < input_num; ++i) {
     if (AnfAlgo::GetInputFormat(cnode, i) == kOpFormat_FRAC_Z) {
       auto input = cnode->input(i + 1);
+      MS_EXCEPTION_IF_NULL(input);
       if (node_name == kTupleGetItemName) {
         auto item_index = common::AnfAlgo::GetTupleGetItemOutIndex(cnode);
         while (input->isa<CNode>() && common::AnfAlgo::GetCNodeName(input) == kDependName) {
           common::AnfAlgo::SetNodeAttr(kAttrFracZGroup, MakeValue(groups), input);
           input = input->cast<CNodePtr>()->input(1);
+          MS_EXCEPTION_IF_NULL(input);
         }
         (void)ret.emplace_back(input, item_index);
       } else {
@@ -252,7 +255,8 @@ bool SetFraczGroupAttr::Run(const FuncGraphPtr &func_graph) {
   std::vector<AnfNodePtr> node_list = TopoSort(func_graph->get_return());
   // clear cnode fracz_group first, since the fracz_group info may be out-of-date in later graph of multi-graph scene
   for (auto &node : node_list) {
-    if (node->isa<CNode>() && common::AnfAlgo::HasNodeAttr(kAttrFracZGroup, node->cast<CNodePtr>()) &&
+    if (node != nullptr && node->isa<CNode>() &&
+        common::AnfAlgo::HasNodeAttr(kAttrFracZGroup, node->cast<CNodePtr>()) &&
         common::AnfAlgo::GetCNodeName(node) != kTransDataOpName) {
       common::AnfAlgo::EraseNodeAttr(kAttrFracZGroup, node);
     }
@@ -274,8 +278,7 @@ bool SetFraczGroupAttr::Run(const FuncGraphPtr &func_graph) {
         continue;
       }
       auto node_name = common::AnfAlgo::GetCNodeName(cnode);
-      if (node_name == kConv2DOpName || node_name == kConv2DBackpropInputOpName ||
-          node_name == kConv2DBackpropFilterOpName) {
+      if (kNeedSetGroupNodes.count(node_name) != 0) {
         changed = SetAttrFraczGroup(func_graph, cnode) || changed;
       }
       if (int64_t avgpool_group = GetAvgpoolGroups(node, node_name); avgpool_group != 1) {
@@ -286,5 +289,4 @@ bool SetFraczGroupAttr::Run(const FuncGraphPtr &func_graph) {
   }
   return changed;
 }
-}  // namespace opt
-}  // namespace mindspore
+}  // namespace mindspore::opt

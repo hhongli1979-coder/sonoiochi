@@ -75,6 +75,10 @@ PYBIND_REGISTER(ConfigManager, 0, ([](const py::module *m) {
                     .def("get_multiprocessing_timeout_interval", &ConfigManager::multiprocessing_timeout_interval)
                     .def("set_dynamic_shape", &ConfigManager::set_dynamic_shape)
                     .def("get_dynamic_shape", &ConfigManager::dynamic_shape)
+                    .def("set_fast_recovery", &ConfigManager::set_fast_recovery)
+                    .def("get_fast_recovery", &ConfigManager::fast_recovery)
+                    .def("set_debug_mode", &ConfigManager::set_debug_mode)
+                    .def("get_debug_mode", &ConfigManager::get_debug_mode)
                     .def("load", [](ConfigManager &c, const std::string &s) { THROW_IF_ERROR(c.LoadFile(s)); });
                 }));
 
@@ -93,23 +97,11 @@ PYBIND_REGISTER(Tensor, 0, ([](const py::module *m) {
                     .def("__str__", &Tensor::ToString)
                     .def("shape", &Tensor::shape)
                     .def("type", &Tensor::type)
-                    .def("as_array",
-                         [](py::object &t) {
-                           auto &tensor = py::cast<Tensor &>(t);
-                           if (tensor.type() == DataType::DE_STRING) {
-                             py::array res;
-                             THROW_IF_ERROR(tensor.GetDataAsNumpyStrings(&res));
-                             return res;
-                           }
-                           py::buffer_info info;
-                           THROW_IF_ERROR(Tensor::GetBufferInfo(&tensor, &info));
-                           return py::array(pybind11::dtype(info), info.shape, info.strides, info.ptr, t);
-                         })
-                    .def("as_decoded_array", [](py::object &t) {
+                    .def("as_array", [](py::object &t) {
                       auto &tensor = py::cast<Tensor &>(t);
-                      if (tensor.type() == DataType::DE_STRING) {
+                      if (tensor.type().IsString()) {
                         py::array res;
-                        THROW_IF_ERROR(tensor.GetDataAsNumpyUnicodeStrings(&res));
+                        THROW_IF_ERROR(tensor.GetDataAsNumpyStrings(&res));
                         return res;
                       }
                       py::buffer_info info;
@@ -197,6 +189,14 @@ PYBIND_REGISTER(ConvertMode, 0, ([](const py::module *m) {
                     .value("DE_COLOR_GRAY2RGBA", ConvertMode::COLOR_GRAY2RGBA)
                     .value("DE_COLOR_BGRA2GRAY", ConvertMode::COLOR_BGRA2GRAY)
                     .value("DE_COLOR_RGBA2GRAY", ConvertMode::COLOR_RGBA2GRAY)
+                    .export_values();
+                }));
+
+PYBIND_REGISTER(ImageReadMode, 0, ([](const py::module *m) {
+                  (void)py::enum_<ImageReadMode>(*m, "ImageReadMode", py::arithmetic())
+                    .value("DE_IMAGE_READ_MODE_UNCHANGED", ImageReadMode::kUNCHANGED)
+                    .value("DE_IMAGE_READ_MODE_GRAYSCALE", ImageReadMode::kGRAYSCALE)
+                    .value("DE_IMAGE_READ_MODE_COLOR", ImageReadMode::kCOLOR)
                     .export_values();
                 }));
 }  // namespace dataset

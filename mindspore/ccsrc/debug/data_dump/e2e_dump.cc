@@ -358,9 +358,10 @@ void E2eDump::DumpSingleAnfNode(const AnfNodePtr &anf_node, const size_t output_
       bool ret = addr->LoadMemToHost(tensor_name, 0, format, int_shapes, type, 0, true, root_graph_id, false, true);
       if (!ret) {
         MS_LOG(ERROR) << "LoadMemToHost failed, tensor_name: " << tensor_name;
+      } else {
+        TensorStatDump stat_dump("Parameter", dump_name, task_id, stream_id, timestamp, false, 0, 0);
+        (void)stat_dump.DumpTensorStatsToFile(node_name, dump_path, debugger);
       }
-      TensorStatDump stat_dump("Parameter", dump_name, task_id, stream_id, timestamp, false, 0, 0);
-      (void)stat_dump.DumpTensorStatsToFile(node_name, dump_path, debugger);
     }
     if (dump_json_parser.IsTensorDump()) {
       DumpMemToFile(file_path, *addr, int_shapes, type, trans_flag);
@@ -537,10 +538,6 @@ void E2eDump::UpdateIterMindRTDump() {
  * each epoch and dumps all the iterations in the epoch to the graph history file.
  */
 void E2eDump::DumpRunIter(const KernelGraphPtr &graph, uint32_t rank_id) {
-  if (graph->is_dynamic_shape()) {
-    MS_LOG(INFO) << "Dump is not supported for dynamic shape!";
-    return;
-  }
   auto &json_parser = DumpJsonParser::GetInstance();
   if (!(json_parser.async_dump_enabled() || json_parser.e2e_dump_enabled())) {
     return;
@@ -598,9 +595,6 @@ void E2eDump::DumpRunIter(const KernelGraphPtr &graph, uint32_t rank_id) {
  */
 void E2eDump::DumpData(const session::KernelGraph *graph, uint32_t rank_id, const Debugger *debugger) {
   MS_EXCEPTION_IF_NULL(graph);
-  if (graph->is_dynamic_shape()) {
-    MS_LOG(EXCEPTION) << "Dump is not supported for dynamic shape!";
-  }
   bool success = false;
   auto &dump_json_parser = DumpJsonParser::GetInstance();
   uint32_t graph_id = graph->graph_id();

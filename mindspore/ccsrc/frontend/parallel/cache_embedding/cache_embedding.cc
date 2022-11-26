@@ -152,7 +152,7 @@ void MemCopyFromHostToCache(void *hashmap_addr, void *host_addr, void *cache_add
       if (host_offset + single_col_bytes <= host_max) {
         auto ret =
           memcpy_s(cache_data + cache_offset, cache_max - cache_offset, host_data + host_offset, single_col_bytes);
-        if (ret != 0) {
+        if (ret != EOK) {
           MS_LOG(EXCEPTION) << "Memcpy failed.";
         }
       }
@@ -208,7 +208,7 @@ void InitHashMapData(void *data, const int64_t host_size, const int64_t cache_si
   HashmapEntry<T> *hashmap_data = static_cast<HashmapEntry<T> *>(data);
   MS_EXCEPTION_IF_NULL(hashmap_data);
   int ret = memset_s(hashmap_data, byte_size, 0, byte_size);
-  if (ret != 0) {
+  if (ret != EOK) {
     MS_LOG(EXCEPTION) << "Memset failed.";
   }
   std::vector<T> host_range;
@@ -216,7 +216,7 @@ void InitHashMapData(void *data, const int64_t host_size, const int64_t cache_si
   for (int64_t i = 0; i < host_size; ++i) {
     host_range.emplace_back(static_cast<T>(i));
   }
-#if defined(__APPLE__)
+#if defined(__APPLE__) || defined(_MSC_VER)
   std::random_device rd;
   std::mt19937 rng(rd());
   std::shuffle(host_range.begin(), host_range.end(), rng);
@@ -353,8 +353,8 @@ AnfNodePtr CreateEmbeddingLookup(const FuncGraphPtr &graph, AnfNodePtr params, A
   MS_EXCEPTION_IF_NULL(graph);
   PrimitivePtr emb_lookup_primitive = std::make_shared<Primitive>(kEmbeddingLookupOpName);
   emb_lookup_primitive->set_attr(kAttrPrimitiveTarget, MakeValue("CPU"));
-  emb_lookup_primitive->set_attr(kAttrOffset, MakeValue<int64_t>(0));
-  std::vector<AnfNodePtr> emb_lookup_nodes{NewValueNode(emb_lookup_primitive), params, indices};
+  ValueNodePtr offset_value_node = NewValueNode(static_cast<int64_t>(0));
+  std::vector<AnfNodePtr> emb_lookup_nodes{NewValueNode(emb_lookup_primitive), params, indices, offset_value_node};
   auto emb_lookup = graph->NewCNode(emb_lookup_nodes);
   return emb_lookup;
 }

@@ -17,31 +17,54 @@ import numpy as np
 import pytest
 import mindspore.context as context
 import mindspore.nn as nn
+import mindspore as ms
 import mindspore.ops.operations.array_ops as P
 from mindspore import Tensor
-from mindspore.common.api import ms_function
+from mindspore.common.api import jit
 
 
 class TrilNet(nn.Cell):
+
     def __init__(self, nptype, diagonal):
         super(TrilNet, self).__init__()
         self.tril = P.Tril(diagonal=diagonal)
         self.x_np = np.random.randn(2, 3, 4).astype(nptype)
         self.x_ms = Tensor(self.x_np)
 
-    @ms_function
+    @jit
     def construct(self):
         return self.tril(self.x_ms)
 
 
+class TrilDynNet(nn.Cell):
+
+    def __init__(self, diagonal=0):
+        super(TrilDynNet, self).__init__()
+        self.op = P.Tril(diagonal=diagonal)
+
+    def construct(self, x):
+        return self.op(x)
+
+
+class TriuDynNet(nn.Cell):
+
+    def __init__(self, diagonal=0):
+        super(TriuDynNet, self).__init__()
+        self.op = P.Triu(diagonal=diagonal)
+
+    def construct(self, x):
+        return self.op(x)
+
+
 class TriuNet(nn.Cell):
+
     def __init__(self, nptype, diagonal):
         super(TriuNet, self).__init__()
         self.triu = P.Triu(diagonal=diagonal)
         self.x_np = np.random.randn(2, 3, 4).astype(nptype)
         self.x_ms = Tensor(self.x_np)
 
-    @ms_function
+    @jit
     def construct(self):
         return self.triu(self.x_ms)
 
@@ -70,7 +93,55 @@ def tril_triu_pynative(nptype, diagonal):
     assert (triu_output.asnumpy() == triu_expect).all()
 
 
-@pytest.mark.level0
+@pytest.mark.level1
+@pytest.mark.platform_x86_gpu
+@pytest.mark.env_onecard
+def test_tril_dyn():
+    """
+    Feature: test Tril op in gpu.
+    Description: test the ops in dynamic shape.
+    Expectation: expect correct shape result.
+    """
+    context.set_context(mode=context.GRAPH_MODE, device_target='GPU')
+    for i in range(-1, 2, 1):
+        net = TrilDynNet(diagonal=i)
+        x_dyn = Tensor(shape=[None, None], dtype=ms.float32)
+        net.set_inputs(x_dyn)
+
+        x = Tensor(
+            [[1, 2, 3, 4], [5, 6, 7, 8], [10, 11, 12, 13], [14, 15, 16, 17]],
+            dtype=ms.float32)
+        out = net(x)
+
+        expect_shape = (4, 4)
+        assert out.asnumpy().shape == expect_shape
+
+
+@pytest.mark.level1
+@pytest.mark.platform_x86_gpu
+@pytest.mark.env_onecard
+def test_triu_dyn():
+    """
+    Feature: test Triu op in gpu.
+    Description: test the ops in dynamic shape.
+    Expectation: expect correct shape result.
+    """
+    context.set_context(mode=context.GRAPH_MODE, device_target='GPU')
+    for i in range(-1, 2, 1):
+        net = TriuDynNet(diagonal=i)
+        x_dyn = Tensor(shape=[None, None], dtype=ms.float32)
+        net.set_inputs(x_dyn)
+
+        x = Tensor(
+            [[1, 2, 3, 4], [5, 6, 7, 8], [10, 11, 12, 13], [14, 15, 16, 17]],
+            dtype=ms.float32)
+        out = net(x)
+
+        expect_shape = (4, 4)
+        assert out.asnumpy().shape == expect_shape
+
+
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_tril_triu_graph_uint8():
@@ -82,7 +153,7 @@ def test_tril_triu_graph_uint8():
     tril_triu(np.uint8, -5)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_tril_triu_graph_uint16():
@@ -94,7 +165,7 @@ def test_tril_triu_graph_uint16():
     tril_triu(np.uint16, -4)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_tril_triu_graph_uint32():
@@ -106,7 +177,7 @@ def test_tril_triu_graph_uint32():
     tril_triu(np.uint32, -3)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_tril_triu_graph_uint64():
@@ -118,7 +189,7 @@ def test_tril_triu_graph_uint64():
     tril_triu(np.uint64, -2)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_tril_triu_graph_int8():
@@ -130,7 +201,7 @@ def test_tril_triu_graph_int8():
     tril_triu(np.int8, -1)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_tril_triu_graph_int16():
@@ -142,7 +213,7 @@ def test_tril_triu_graph_int16():
     tril_triu(np.int16, 0)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_tril_triu_graph_int32():
@@ -154,7 +225,7 @@ def test_tril_triu_graph_int32():
     tril_triu(np.int32, 1)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_tril_triu_graph_int64():
@@ -166,7 +237,7 @@ def test_tril_triu_graph_int64():
     tril_triu(np.int64, 2)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_tril_triu_graph_float16():
@@ -178,7 +249,7 @@ def test_tril_triu_graph_float16():
     tril_triu(np.float16, 3)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_tril_triu_graph_float32():
@@ -190,7 +261,7 @@ def test_tril_triu_graph_float32():
     tril_triu(np.float32, 4)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_tril_triu_graph_float64():
@@ -202,7 +273,7 @@ def test_tril_triu_graph_float64():
     tril_triu(np.float64, 5)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_tril_triu_graph_bool():
@@ -214,7 +285,7 @@ def test_tril_triu_graph_bool():
     tril_triu(np.bool, 6)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_tril_triu_pynative_uint8():
@@ -226,7 +297,7 @@ def test_tril_triu_pynative_uint8():
     tril_triu_pynative(np.uint8, -5)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_tril_triu_pynative_uint16():
@@ -238,7 +309,7 @@ def test_tril_triu_pynative_uint16():
     tril_triu_pynative(np.uint16, -4)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_tril_triu_pynative_uint32():
@@ -250,7 +321,7 @@ def test_tril_triu_pynative_uint32():
     tril_triu_pynative(np.uint32, -3)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_tril_triu_pynative_uint64():
@@ -262,7 +333,7 @@ def test_tril_triu_pynative_uint64():
     tril_triu_pynative(np.uint64, -2)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_tril_triu_pynative_int8():
@@ -274,7 +345,7 @@ def test_tril_triu_pynative_int8():
     tril_triu_pynative(np.int8, -1)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_tril_triu_pynative_int16():
@@ -286,7 +357,7 @@ def test_tril_triu_pynative_int16():
     tril_triu_pynative(np.int16, 0)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_tril_triu_pynative_int32():
@@ -298,7 +369,7 @@ def test_tril_triu_pynative_int32():
     tril_triu_pynative(np.int32, 1)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_tril_triu_pynative_int64():
@@ -310,7 +381,7 @@ def test_tril_triu_pynative_int64():
     tril_triu_pynative(np.int64, 2)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_tril_triu_pynative_float16():
@@ -322,7 +393,7 @@ def test_tril_triu_pynative_float16():
     tril_triu_pynative(np.float16, 3)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_tril_triu_pynative_float32():
@@ -334,7 +405,7 @@ def test_tril_triu_pynative_float32():
     tril_triu_pynative(np.float32, 4)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_tril_triu_pynative_float64():
@@ -346,7 +417,7 @@ def test_tril_triu_pynative_float64():
     tril_triu_pynative(np.float64, 5)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_tril_triu_pynative_bool():

@@ -45,6 +45,11 @@ class MS_CORE_API Named : public Value {
   ///
   /// \return The name of object.
   const std::string &name() const { return name_; }
+  /// \brief Setting name of object.
+  ///
+  /// \param[in] name The name set for the object.
+  /// \no return.
+  void set_name(const std::string &name) { name_ = name; }
   /// \brief Check whether two Named objects are the same.
   ///
   /// \param[in] other The other Named to be compared with.
@@ -66,8 +71,8 @@ class MS_CORE_API Named : public Value {
   /// \brief Get hash id for named.
   ///
   /// \return The restored hash id of Named.
-  std::size_t Hash() const { return hash_id_; }
-  std::size_t hash() const override { return hash_id_; }
+  std::size_t Hash() const { return std::hash<std::string>{}(name_); }
+  std::size_t hash() const override { return std::hash<std::string>{}(name_); }
   /// \brief Overloads operator << for Named.
   ///
   /// \param os The output stream.
@@ -146,5 +151,48 @@ class MS_CORE_API Ellipsis final : public Named {
   abstract::AbstractBasePtr ToAbstract() override;
 };
 GVAR_DEF(NamedPtr, kEllipsis, std::make_shared<Ellipsis>());
+
+class MS_CORE_API MindIRClassType final : public Named {
+ public:
+  explicit MindIRClassType(const std::string &class_type) : Named(class_type) {}
+  ~MindIRClassType() override = default;
+  MS_DECLARE_PARENT(MindIRClassType, Named);
+  abstract::AbstractBasePtr ToAbstract() override;
+};
+using MindIRClassTypePtr = std::shared_ptr<MindIRClassType>;
+
+class MindIRMetaFuncGraph final : public Named {
+ public:
+  explicit MindIRMetaFuncGraph(const std::string &name) : Named(name) {}
+  ~MindIRMetaFuncGraph() override = default;
+  MS_DECLARE_PARENT(MindIRMetaFuncGraph, Named);
+};
+using MindIRMetaFuncGraphPtr = std::shared_ptr<MindIRMetaFuncGraph>;
+
+class MS_CORE_API MindIRNameSpace final : public Named {
+ public:
+  explicit MindIRNameSpace(const std::string &name_space) : Named(name_space), name_space_(name_space) {}
+  ~MindIRNameSpace() override = default;
+  MS_DECLARE_PARENT(MindIRNameSpace, Named);
+  const std::string &name_space() const { return name_space_; }
+  abstract::AbstractBasePtr ToAbstract() override;
+
+ private:
+  std::string name_space_;
+};
+using MindIRNameSpacePtr = std::shared_ptr<MindIRNameSpace>;
+
+class MS_CORE_API MindIRSymbol final : public Named {
+ public:
+  explicit MindIRSymbol(const std::string &symbol) : Named(symbol), symbol_(symbol) {}
+  ~MindIRSymbol() override = default;
+  MS_DECLARE_PARENT(MindIRSymbol, Named);
+  const std::string &symbol() const { return symbol_; }
+  abstract::AbstractBasePtr ToAbstract() override;
+
+ private:
+  std::string symbol_;
+};
+using MindIRSymbolPtr = std::shared_ptr<MindIRSymbol>;
 }  // namespace mindspore
 #endif  // MINDSPORE_CORE_IR_NAMED_H_

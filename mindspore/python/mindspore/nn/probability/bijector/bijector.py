@@ -16,6 +16,7 @@
 from mindspore import context
 from mindspore.nn.cell import Cell
 from mindspore.ops import operations as P
+from mindspore.ops.operations import _inner_ops as inner
 from mindspore.common import dtype as mstype
 from mindspore.common.tensor import Tensor
 from mindspore._checkparam import Validator as validator
@@ -96,8 +97,8 @@ class Bijector(Cell):
         self.dtype_base = P.DType()
         self.shape_base = P.Shape()
         self.fill_base = P.Fill()
-        self.sametypeshape_base = P.SameTypeShape()
-        self.issubclass_base = P.IsSubClass()
+        self.sametypeshape_base = inner.SameTypeShape()
+        self.issubclass_base = inner.IsSubClass()
 
     @property
     def name(self):
@@ -230,6 +231,9 @@ class Bijector(Cell):
         Args:
             value (Tensor): input value.
             para (Tensor): parameter(s) of the bijector.
+
+        Returns:
+            Tensor, the value of parameters after casting.
         """
         local = self.cast_base(para, self.dtype_base(value))
         return local
@@ -244,7 +248,7 @@ class Bijector(Cell):
             **kwargs (dict): the dictionary of keyword arguments forwarded to subclasses.
 
         Returns:
-            Tensor, the value of the  transformed random variable.
+            Tensor, the value of the transformed random variable.
         """
         return self._forward(value, *args, **kwargs)
 
@@ -318,6 +322,9 @@ class Bijector(Cell):
             name (str): The name of the function.
             *args (list): the list of positional arguments forwarded to subclasses.
             **kwargs (dict): the dictionary of keyword arguments forwarded to subclasses.
+
+        Returns:
+            Tensor, the result of the function corresponding to name.
         """
         if name == 'forward':
             return self.forward(*args, **kwargs)

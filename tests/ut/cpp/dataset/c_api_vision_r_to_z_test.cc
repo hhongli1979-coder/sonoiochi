@@ -13,6 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+#include <opencv2/opencv.hpp>
+
 #include "common/common.h"
 #include "minddata/dataset/include/dataset/datasets.h"
 #include "minddata/dataset/include/dataset/transforms.h"
@@ -252,7 +254,7 @@ TEST_F(MindDataTestPipeline, TestResizeWithBBoxSuccess) {
   // Note: No need to check for output after calling API class constructor
 
   // Create a Map operation on ds
-  ds = ds->Map({resize_with_bbox_op, resize_with_bbox_op1}, {"image", "bbox"}, {"image", "bbox"}, {"image", "bbox"});
+  ds = ds->Map({resize_with_bbox_op, resize_with_bbox_op1}, {"image", "bbox"}, {"image", "bbox"});
   EXPECT_NE(ds, nullptr);
 
   // Create an iterator over the result of the above dataset
@@ -404,6 +406,58 @@ TEST_F(MindDataTestPipeline, TestRotatePass) {
   iter->Stop();
 }
 
+/// Feature: Rotate op
+/// Description: Test Rotate op by processing tensor with dim more than 3
+/// Expectation: Output is equal to the expected output
+TEST_F(MindDataTestPipeline, TestRotateBatch) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestRotateBatch.";
+
+  // Create an ImageFolder Dataset
+  std::string folder_path = datasets_root_path_ + "/testPK/data/";
+  std::shared_ptr<Dataset> ds = ImageFolder(folder_path, true, std::make_shared<RandomSampler>(false, 10));
+  EXPECT_NE(ds, nullptr);
+
+  // Create a Repeat operation on ds
+  int32_t repeat_num = 3;
+  ds = ds->Repeat(repeat_num);
+  EXPECT_NE(ds, nullptr);
+
+  // Create a Batch operation on ds, choose batch size 3 to test high dimension input
+  int32_t batch_size = 3;
+  ds = ds->Batch(batch_size);
+  EXPECT_NE(ds, nullptr);
+
+  // Create objects for the tensor ops
+  auto rotate = std::make_shared<vision::Rotate>(90, InterpolationMode::kLinear, false, std::vector<float>{-1, -1},
+                                                 std::vector<uint8_t>{255, 255, 255});
+
+  // Rotate the image 90 degrees
+  ds = ds->Map({rotate});
+  EXPECT_NE(ds, nullptr);
+
+  // Create an iterator over the result of the above dataset
+  // This will trigger the creation of the Execution Tree and launch it.
+  std::shared_ptr<Iterator> iter = ds->CreateIterator();
+  EXPECT_NE(iter, nullptr);
+
+  // Iterate the dataset and get each row
+  std::unordered_map<std::string, mindspore::MSTensor> row;
+  ASSERT_OK(iter->GetNextRow(&row));
+
+  uint64_t i = 0;
+  while (row.size() != 0) {
+    i++;
+    auto image = row["image"];
+    MS_LOG(INFO) << "Tensor image shape: " << image.Shape();
+    ASSERT_OK(iter->GetNextRow(&row));
+  }
+
+  EXPECT_EQ(i, 10);
+
+  // Manually terminate the pipeline
+  iter->Stop();
+}
+
 /// Feature: RGB2BGR op
 /// Description: Test RGB2BGR op basic usage
 /// Expectation: Output is equal to the expected output
@@ -443,6 +497,57 @@ TEST_F(MindDataTestPipeline, TestRGB2BGR) {
 
   iter1->Stop();
   iter2->Stop();
+}
+
+/// Feature: RandomCrop
+/// Description: Use batched dataset as video inputs
+/// Expectation: The log will print correct shape
+TEST_F(MindDataTestPipeline, TestRandomCropHighDimensions) {
+  // Create an ImageFolder Dataset
+  std::string folder_path = datasets_root_path_ + "/testPK/data/";
+  std::shared_ptr<Dataset> ds = ImageFolder(folder_path, true, std::make_shared<RandomSampler>(false, 5));
+  EXPECT_NE(ds, nullptr);
+
+  // Create a Repeat operation on ds
+  int32_t repeat_num = 3;
+  ds = ds->Repeat(repeat_num);
+  EXPECT_NE(ds, nullptr);
+
+  // Create a Batch operation on ds, choose batch size 5 to test high dimension input
+  int32_t batch_size = 5;
+  ds = ds->Batch(batch_size);
+  EXPECT_NE(ds, nullptr);
+
+  // Create random crop object with square crop
+  const std::vector<int32_t> crop_size{30};
+  std::shared_ptr<TensorTransform> centre_out1 = std::make_shared<vision::RandomCrop>(crop_size);
+  // Note: No need to check for output after calling API class constructor
+
+  // Create a Map operation on ds
+  ds = ds->Map({centre_out1});
+  EXPECT_NE(ds, nullptr);
+
+  // Create an iterator over the result of the above dataset
+  // This will trigger the creation of the Execution Tree and launch it.
+  std::shared_ptr<Iterator> iter = ds->CreateIterator();
+  EXPECT_NE(iter, nullptr);
+
+  // Iterate the dataset and get each row
+  std::unordered_map<std::string, mindspore::MSTensor> row;
+  ASSERT_OK(iter->GetNextRow(&row));
+
+  uint64_t i = 0;
+  while (row.size() != 0) {
+    i++;
+    auto image = row["image"];
+    MS_LOG(INFO) << "Tensor image shape: " << image.Shape();
+    ASSERT_OK(iter->GetNextRow(&row));
+  }
+
+  EXPECT_EQ(i, 3);
+
+  // Manually terminate the pipeline
+  iter->Stop();
 }
 
 /// Feature: RandomEqualize op
@@ -821,6 +926,7 @@ TEST_F(MindDataTestPipeline, TestToTensorOpInvalidInput) {
   std::unordered_map<std::string, mindspore::MSTensor> row;
   ASSERT_ERROR(iter->GetNextRow(&row));
 }
+
 /// Feature: ResizedCrop op
 /// Description: Test ResizedCrop pipeline
 /// Expectation: Input is processed as expected and all rows iterated correctly
@@ -898,4 +1004,572 @@ TEST_F(MindDataTestPipeline, TestResizedCropParamCheck) {
   std::shared_ptr<Iterator> iter3 = ds3->CreateIterator();
   // Expect failure: invalid size for Crop
   EXPECT_EQ(iter3, nullptr);
+}
+
+/// Feature: RandAugment
+/// Description: test RandAugment pipeline
+/// Expectation: create an ImageFolder dataset then do rand augmentation on it
+TEST_F(MindDataTestPipeline, TestRandAugment) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestRandAugment.";
+
+  std::string MindDataPath = "data/dataset";
+  std::string folder_path = MindDataPath + "/testImageNetData2/train/";
+  std::shared_ptr<Dataset> ds = ImageFolder(folder_path, true, std::make_shared<RandomSampler>(false, 5));
+
+  EXPECT_NE(ds, nullptr);
+
+  auto rand_augment_op = vision::RandAugment(3, 4, 5, InterpolationMode::kLinear, {0, 0, 0});
+
+  ds = ds->Map({rand_augment_op});
+  EXPECT_NE(ds, nullptr);
+
+  std::shared_ptr<Iterator> iter = ds->CreateIterator();
+  EXPECT_NE(iter, nullptr);
+  std::unordered_map<std::string, mindspore::MSTensor> row;
+  ASSERT_OK(iter->GetNextRow(&row));
+
+  uint64_t i = 0;
+  while (row.size() != 0) {
+    i++;
+    auto image = row["image"];
+    iter->GetNextRow(&row);
+  }
+  EXPECT_EQ(i, 5);
+
+  iter->Stop();
+}
+
+/// Feature: RandAugment
+/// Description: test RandAugment with invalid fill_value
+/// Expectation: pipeline iteration failed with wrong argument fill_value
+TEST_F(MindDataTestPipeline, TestRandAugmentInvalidFillValue) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestRandAugmentInvalidFillValue.";
+
+  std::string MindDataPath = "data/dataset";
+  std::string folder_path = MindDataPath + "/testImageNetData/train/";
+  std::shared_ptr<Dataset> ds = ImageFolder(folder_path, true, std::make_shared<RandomSampler>(false, 2));
+  EXPECT_NE(ds, nullptr);
+
+  auto rand_augment_op = vision::RandAugment(3, 4, 5, InterpolationMode::kNearestNeighbour, {20, 20});
+
+  ds = ds->Map({rand_augment_op});
+  EXPECT_NE(ds, nullptr);
+
+  std::shared_ptr<Iterator> iter = ds->CreateIterator();
+  EXPECT_EQ(iter, nullptr);
+}
+
+/// Feature: RandAugment
+/// Description: test RandAugment with invalid num_ops
+/// Expectation: pipeline iteration failed with wrong argument num_ops
+TEST_F(MindDataTestPipeline, TestRandAugmentInvalidNumOps) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestRandAugmentInvalidNumOps.";
+
+  std::string MindDataPath = "data/dataset";
+  std::string folder_path = MindDataPath + "/testImageNetData/train/";
+  std::shared_ptr<Dataset> ds = ImageFolder(folder_path, true, std::make_shared<RandomSampler>(false, 2));
+  EXPECT_NE(ds, nullptr);
+
+  auto rand_augment_op = vision::RandAugment(-1, 4, 5);
+
+  ds = ds->Map({rand_augment_op});
+  EXPECT_NE(ds, nullptr);
+
+  std::shared_ptr<Iterator> iter = ds->CreateIterator();
+  EXPECT_EQ(iter, nullptr);
+}
+
+/// Feature: RandAugment
+/// Description: test RandAugment with num_ops equal to 0
+/// Expectation: pipeline iteration success with num_ops equal to 0
+TEST_F(MindDataTestPipeline, TestRandAugmentNumOpsZero) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestRandAugmentNumOpsZero.";
+
+  std::string MindDataPath = "data/dataset";
+  std::string folder_path = MindDataPath + "/testImageNetData2/train/";
+  std::shared_ptr<Dataset> ds = ImageFolder(folder_path, true, std::make_shared<RandomSampler>(false, 2));
+
+  EXPECT_NE(ds, nullptr);
+
+  auto rand_augment_op = vision::RandAugment(0, 4, 5, InterpolationMode::kLinear, {0, 0, 0});
+
+  ds = ds->Map({rand_augment_op});
+  EXPECT_NE(ds, nullptr);
+
+  std::shared_ptr<Iterator> iter = ds->CreateIterator();
+  EXPECT_NE(iter, nullptr);
+  std::unordered_map<std::string, mindspore::MSTensor> row;
+  ASSERT_OK(iter->GetNextRow(&row));
+
+  uint64_t i = 0;
+  while (row.size() != 0) {
+    i++;
+    auto image = row["image"];
+    iter->GetNextRow(&row);
+  }
+  EXPECT_EQ(i, 2);
+
+  iter->Stop();
+}
+
+/// Feature: RandAugment
+/// Description: test RandAugment with invalid magnitude
+/// Expectation: pipeline iteration failed with wrong argument magnitude
+TEST_F(MindDataTestPipeline, TestRandAugmentInvalidMagnitude) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestRandAugmentInvalidMagnitude.";
+
+  std::string MindDataPath = "data/dataset";
+  std::string folder_path = MindDataPath + "/testImageNetData/train/";
+  std::shared_ptr<Dataset> ds = ImageFolder(folder_path, true, std::make_shared<RandomSampler>(false, 2));
+  EXPECT_NE(ds, nullptr);
+
+  auto rand_augment_op = vision::RandAugment(2, -1, 2, InterpolationMode::kLinear, {0, 0, 0});
+
+  ds = ds->Map({rand_augment_op});
+  EXPECT_NE(ds, nullptr);
+
+  std::shared_ptr<Iterator> iter = ds->CreateIterator();
+  EXPECT_EQ(iter, nullptr);
+}
+
+/// Feature: RandAugment
+/// Description: test RandAugment with magnitude equal to 0
+/// Expectation: pipeline iteration success with magnitude equal to 0
+TEST_F(MindDataTestPipeline, TestRandAugmentMagnitudeZero) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestRandAugmentMagnitudeZero.";
+
+  std::string MindDataPath = "data/dataset";
+  std::string folder_path = MindDataPath + "/testImageNetData2/train/";
+  std::shared_ptr<Dataset> ds = ImageFolder(folder_path, true, std::make_shared<RandomSampler>(false, 5));
+
+  EXPECT_NE(ds, nullptr);
+
+  auto rand_augment_op = vision::RandAugment(3, 0, 2, InterpolationMode::kLinear, {0, 0, 0});
+
+  ds = ds->Map({rand_augment_op});
+  EXPECT_NE(ds, nullptr);
+
+  std::shared_ptr<Iterator> iter = ds->CreateIterator();
+  EXPECT_NE(iter, nullptr);
+  std::unordered_map<std::string, mindspore::MSTensor> row;
+  ASSERT_OK(iter->GetNextRow(&row));
+
+  uint64_t i = 0;
+  while (row.size() != 0) {
+    i++;
+    auto image = row["image"];
+    iter->GetNextRow(&row);
+  }
+  EXPECT_EQ(i, 5);
+
+  iter->Stop();
+}
+
+/// Feature: RandAugment
+/// Description: test RandAugment with invalid num_magnitude_bins
+/// Expectation: pipeline iteration failed with wrong argument num_magnitude_bins
+TEST_F(MindDataTestPipeline, TestRandAugmentInvalidNumMagBins) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestRandAugmentInvalidNumMagBins.";
+
+  std::string MindDataPath = "data/dataset";
+  std::string folder_path = MindDataPath + "/testImageNetData2/train/";
+  std::shared_ptr<Dataset> ds = ImageFolder(folder_path, true, std::make_shared<RandomSampler>(false, 5));
+
+  EXPECT_NE(ds, nullptr);
+
+  auto rand_augment_op = vision::RandAugment(3, 2, 1, InterpolationMode::kLinear, {0, 0, 0});
+
+  ds = ds->Map({rand_augment_op});
+  EXPECT_NE(ds, nullptr);
+
+  std::shared_ptr<Iterator> iter = ds->CreateIterator();
+  EXPECT_EQ(iter, nullptr);
+}
+
+/// Feature: RandAugment
+/// Description: test RandAugment with num_magnitude_bins equal to 2
+/// Expectation: pipeline iteration success with num_magnitude_bins equal to 2
+TEST_F(MindDataTestPipeline, TestRandAugmentNumMagBins) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestRandAugmentNumMagBins.";
+  std::string MindDataPath = "data/dataset";
+  std::string folder_path = MindDataPath + "/testImageNetData2/train/";
+  std::shared_ptr<Dataset> ds = ImageFolder(folder_path, true, std::make_shared<RandomSampler>(false, 5));
+
+  EXPECT_NE(ds, nullptr);
+
+  auto rand_augment_op = vision::RandAugment(3, 0, 2, InterpolationMode::kLinear, {0, 0, 0});
+
+  ds = ds->Map({rand_augment_op});
+  EXPECT_NE(ds, nullptr);
+
+  std::shared_ptr<Iterator> iter = ds->CreateIterator();
+
+  EXPECT_NE(iter, nullptr);
+  std::unordered_map<std::string, mindspore::MSTensor> row;
+  ASSERT_OK(iter->GetNextRow(&row));
+
+  uint64_t i = 0;
+  while (row.size() != 0) {
+    i++;
+    auto image = row["image"];
+    iter->GetNextRow(&row);
+  }
+  EXPECT_EQ(i, 5);
+
+  iter->Stop();
+}
+
+/// Feature: RandAugment
+/// Description: test RandAugment with magnitude greater than num_magnitude_bins
+/// Expectation: pipeline iteration failed with invalid magnitude value
+TEST_F(MindDataTestPipeline, TestRandAugmentMagGreNMBError) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestRandAugmentMagGreNMBError.";
+  std::string MindDataPath = "data/dataset";
+  std::string folder_path = MindDataPath + "/testImageNetData2/train/";
+  std::shared_ptr<Dataset> ds = ImageFolder(folder_path, true, std::make_shared<RandomSampler>(false, 5));
+  EXPECT_NE(ds, nullptr);
+
+  auto rand_augment_op = vision::RandAugment(3, 5, 4);
+  ds = ds->Map({rand_augment_op});
+  EXPECT_NE(ds, nullptr);
+
+  std::shared_ptr<Iterator> iter = ds->CreateIterator();
+  EXPECT_EQ(iter, nullptr);
+}
+    
+/// Feature: ReadFile
+/// Description: Test ReadFile with the an example file
+/// Expectation: Output is equal to the expected data
+TEST_F(MindDataTestPipeline, TestReadFileNormal) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestReadFileNormal.";
+  mindspore::MSTensor output;
+  const UINT8 *data;
+  ASSERT_OK(mindspore::dataset::vision::ReadFile("./data/dataset/apple.jpg", &output));
+  EXPECT_EQ(output.Shape()[0], 159109);
+  EXPECT_EQ(output.DataType(), mindspore::DataType::kNumberTypeUInt8);
+  data = (const UINT8 *) (output.Data().get());
+  EXPECT_EQ(data[0], 255);
+  EXPECT_EQ(data[1], 216);
+  EXPECT_EQ(data[2], 255);
+  EXPECT_EQ(data[50000], 0);
+  EXPECT_EQ(data[100000], 132);
+  EXPECT_EQ(data[150000], 64);
+  EXPECT_EQ(data[159106], 63);
+  EXPECT_EQ(data[159107], 255);
+  EXPECT_EQ(data[159108], 217);
+}
+
+/// Feature: ReadFile
+/// Description: Test ReadFile with invalid filename
+/// Expectation: Error is caught when the filename is invalid
+TEST_F(MindDataTestPipeline, TestReadFileException) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestReadFileException.";
+  mindspore::MSTensor output;
+
+  // Test with a not exist filename
+  ASSERT_ERROR(mindspore::dataset::vision::ReadFile("this_file_is_not_exist", &output));
+
+  // Test with a directory name
+  ASSERT_ERROR(mindspore::dataset::vision::ReadFile("./data/dataset/", &output));
+}
+
+/// Feature: ReadImage
+/// Description: Test ReadImage with JPEG, PNG, BMP, TIFF file
+/// Expectation: The Output is equal to the expected output
+TEST_F(MindDataTestPipeline, TestReadImageNormal) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestReadImage.";
+  mindspore::MSTensor output;
+  std::string folder_path = "./data/dataset/testFormats/";
+  std::string filename;
+  const UINT8 *data;
+
+  filename = folder_path + "apple.jpg";
+  ASSERT_OK(mindspore::dataset::vision::ReadImage(filename, &output));
+  EXPECT_EQ(output.Shape()[0], 226);
+  EXPECT_EQ(output.Shape()[1], 403);
+  EXPECT_EQ(output.Shape()[2], 3);
+  data = (const UINT8 *) (output.Data().get());
+  EXPECT_EQ(data[0], 221);
+  EXPECT_EQ(data[1], 221);
+  EXPECT_EQ(data[2], 221);
+  EXPECT_EQ(data[100 * 403 * 3 + 200 * 3 + 0], 195);
+  EXPECT_EQ(data[100 * 403 * 3 + 200 * 3 + 1], 60);
+  EXPECT_EQ(data[100 * 403 * 3 + 200 * 3 + 2], 31);
+  EXPECT_EQ(data[225 * 403 * 3 + 402 * 3 + 0], 181);
+  EXPECT_EQ(data[225 * 403 * 3 + 402 * 3 + 1], 181);
+  EXPECT_EQ(data[225 * 403 * 3 + 402 * 3 + 2], 173);
+  ASSERT_OK(mindspore::dataset::vision::ReadImage(filename, &output, ImageReadMode::kUNCHANGED));
+  EXPECT_EQ(output.Shape()[0], 226);
+  EXPECT_EQ(output.Shape()[1], 403);
+  EXPECT_EQ(output.Shape()[2], 3);
+  ASSERT_OK(mindspore::dataset::vision::ReadImage(filename, &output, ImageReadMode::kGRAYSCALE));
+  EXPECT_EQ(output.Shape()[0], 226);
+  EXPECT_EQ(output.Shape()[1], 403);
+  EXPECT_EQ(output.Shape()[2], 1);
+  ASSERT_OK(mindspore::dataset::vision::ReadImage(filename, &output, ImageReadMode::kCOLOR));
+  EXPECT_EQ(output.Shape()[0], 226);
+  EXPECT_EQ(output.Shape()[1], 403);
+  EXPECT_EQ(output.Shape()[2], 3);
+
+  filename = folder_path + "apple.png";
+  ASSERT_OK(mindspore::dataset::vision::ReadImage(filename, &output));
+  EXPECT_EQ(output.Shape()[0], 226);
+  EXPECT_EQ(output.Shape()[1], 403);
+  EXPECT_EQ(output.Shape()[2], 3);
+
+  filename = folder_path + "apple_4_channels.png";
+  ASSERT_OK(mindspore::dataset::vision::ReadImage(filename, &output));
+  EXPECT_EQ(output.Shape()[0], 226);
+  EXPECT_EQ(output.Shape()[1], 403);
+  EXPECT_EQ(output.Shape()[2], 3);
+
+  filename = folder_path + "apple.bmp";
+  ASSERT_OK(mindspore::dataset::vision::ReadImage(filename, &output));
+  EXPECT_EQ(output.Shape()[0], 226);
+  EXPECT_EQ(output.Shape()[1], 403);
+  EXPECT_EQ(output.Shape()[2], 3);
+
+  filename = folder_path + "apple.tiff";
+  ASSERT_OK(mindspore::dataset::vision::ReadImage(filename, &output));
+  EXPECT_EQ(output.Shape()[0], 226);
+  EXPECT_EQ(output.Shape()[1], 403);
+  EXPECT_EQ(output.Shape()[2], 3);
+}
+
+/// Feature: ReadImage
+/// Description: Test ReadImage with invalid filename or not supported image file
+/// Expectation: Error is caught when the filename is invalid or it is a not supported image file
+TEST_F(MindDataTestPipeline, TestReadImageException) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestReadImageException.";
+  std::string folder_path = "./data/dataset/testFormats/";
+  mindspore::MSTensor output;
+
+  // Test with a not exist filename
+  ASSERT_ERROR(mindspore::dataset::vision::ReadImage("this_file_is_not_exist", &output));
+
+  // Test with a directory name
+  ASSERT_ERROR(mindspore::dataset::vision::ReadImage("./data/dataset/", &output));
+
+  // Test with a not supported gif file
+  ASSERT_ERROR(mindspore::dataset::vision::ReadImage(folder_path + "apple.gif", &output));
+}
+
+/// Feature: WriteFile
+/// Description: Test WriteFile by writing the data into a file using binary mode
+/// Expectation: The file should be writeen and removed successfully
+TEST_F(MindDataTestPipeline, TestWriteFileNormal) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TesWriteFileNormal.";
+  std::string folder_path = "./data/dataset/";
+  std::string filename_1, filename_2;
+  filename_1 = folder_path + "apple.jpg";
+  filename_2 = filename_1 + ".test_write_file";
+
+  std::shared_ptr<Tensor> de_tensor_1, de_tensor_2;
+  Tensor::CreateFromFile(filename_1, &de_tensor_1);
+  auto data_tensor = mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(de_tensor_1));
+
+  ASSERT_OK(mindspore::dataset::vision::WriteFile(filename_2, data_tensor));
+  Tensor::CreateFromFile(filename_2, &de_tensor_2);
+  EXPECT_EQ(de_tensor_1->shape(), de_tensor_2->shape());
+  remove(filename_2.c_str());
+}
+
+/// Feature: WriteFile
+/// Description: Test WriFile with invalid parameter
+/// Expectation: Error is caught when the parameter is invalid
+TEST_F(MindDataTestPipeline, TestWriteFileException) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TesWriteFileException.";
+  std::string folder_path = "./data/dataset/";
+  std::string filename_1, filename_2;
+  filename_1 = folder_path + "apple.jpg";
+  filename_2 = filename_1 + ".test_write_file";
+
+  std::shared_ptr<Tensor> de_tensor_1;
+  Tensor::CreateFromFile(filename_1, &de_tensor_1);
+  auto data_tensor = mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(de_tensor_1));
+
+  // Test with a directory name
+  ASSERT_ERROR(mindspore::dataset::vision::WriteFile(folder_path, data_tensor));
+
+  // Test with an invalid filename
+  ASSERT_ERROR(mindspore::dataset::vision::WriteFile("/dev/cdrom/0", data_tensor));
+
+  // Test with invalid float elements
+  std::shared_ptr<Tensor> input;
+  std::vector<float> float_vector = {1.1, 2.2, 3.3, 4.4, 5.5, 6.6, 7.7, 8.8, 9.9, 10.10, 11.11, 12.12};
+  Tensor::CreateFromVector(float_vector, TensorShape({12}), &input);
+  data_tensor = mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(input));
+  ASSERT_ERROR(mindspore::dataset::vision::WriteFile(filename_2, data_tensor));
+}
+
+/// Feature: WriteJpeg
+/// Description: Test WriteJpeg by writing the image into a JPEG file
+/// Expectation: The file should be written and removed
+TEST_F(MindDataTestPipeline, TestWriteJpegNormal) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TesWriteJpegNormal.";
+  std::string folder_path = "./data/dataset/testFormats/";
+  std::string filename_1;
+  std::string filename_2;
+  cv::Mat image_1;
+  cv::Mat image_2;
+
+  filename_1 = folder_path + "apple.jpg";
+  filename_2 = filename_1 + ".test_write_jpeg.jpg";
+
+  cv::Mat image_bgr = cv::imread(filename_1, cv::ImreadModes::IMREAD_UNCHANGED);
+  cv::cvtColor(image_bgr, image_1, cv::COLOR_BGRA2RGB);
+
+  TensorShape img_tensor_shape = TensorShape({image_1.size[0], image_1.size[1], image_1.channels()});
+  DataType pixel_type = DataType(DataType::DE_UINT8);
+
+  std::shared_ptr<Tensor> image_de_tensor;
+  Tensor::CreateFromMemory(img_tensor_shape, pixel_type, image_1.data, &image_de_tensor);
+  auto image_ms_tensor = mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(image_de_tensor));
+
+  int quality;
+  for (quality = 20; quality <= 100 ; quality += 40) {
+    ASSERT_OK(mindspore::dataset::vision::WriteJpeg(filename_2, image_ms_tensor, quality));
+    image_2 = cv::imread(filename_1, cv::ImreadModes::IMREAD_UNCHANGED);
+    remove(filename_2.c_str());
+    EXPECT_EQ(image_1.total(), image_2.total());
+  }
+}
+
+/// Feature: WriteJpeg
+/// Description: Test WriteJpeg with invalid parameter
+/// Expectation: Error is caught when the parameter is invalid
+TEST_F(MindDataTestPipeline, TestWriteJpegException) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TesWriteJpegException.";
+  std::string folder_path = "./data/dataset/testFormats/";
+  std::string filename_1;
+  std::string filename_2;
+  cv::Mat image_1;
+
+  filename_1 = folder_path + "apple.jpg";
+  filename_2 = filename_1 + ".test_write_jpeg.jpg";
+  image_1 = cv::imread(filename_1, cv::ImreadModes::IMREAD_UNCHANGED);
+
+  TensorShape img_tensor_shape = TensorShape({image_1.size[0], image_1.size[1], image_1.channels()});
+  DataType pixel_type = DataType(DataType::DE_UINT8);
+
+  std::shared_ptr<Tensor> image_de_tensor;
+  Tensor::CreateFromMemory(img_tensor_shape, pixel_type, image_1.data, &image_de_tensor);
+  auto image_ms_tensor = mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(image_de_tensor));
+
+  // Test with invalid quality 0, 101
+  ASSERT_ERROR(mindspore::dataset::vision::WriteJpeg(filename_2, image_ms_tensor, 0));
+  ASSERT_ERROR(mindspore::dataset::vision::WriteJpeg(filename_2, image_ms_tensor, 101));
+
+  // Test with an invalid filename
+  ASSERT_ERROR(mindspore::dataset::vision::WriteJpeg("/dev/cdrom/0", image_ms_tensor));
+
+  // Test with a directory name
+  ASSERT_ERROR(mindspore::dataset::vision::WriteJpeg("./data/dataset/", image_ms_tensor));
+
+  // Test with an invalid image containing float elements
+  std::shared_ptr<Tensor> float32_cde_tensor;
+  Tensor::CreateEmpty(TensorShape({5, 4, 3 }), DataType(DataType::DE_FLOAT32), &float32_cde_tensor);
+  image_ms_tensor = mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(float32_cde_tensor));
+  ASSERT_ERROR(mindspore::dataset::vision::WriteJpeg(filename_2, image_ms_tensor));
+
+  // Test with an invalid image with only one dimension
+  image_de_tensor->Reshape(TensorShape({image_1.size[0] * image_1.size[1] * image_1.channels()}));
+  image_ms_tensor = mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(image_de_tensor));
+  ASSERT_ERROR(mindspore::dataset::vision::WriteJpeg(filename_2, image_ms_tensor));
+
+  // Test with an invalid image with four dimensions
+  image_de_tensor->Reshape(TensorShape({image_1.size[0] / 2, image_1.size[1], image_1.channels(), 2}));
+  image_ms_tensor = mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(image_de_tensor));
+  ASSERT_ERROR(mindspore::dataset::vision::WriteJpeg(filename_2, image_ms_tensor));
+
+  // Test with an invalid image with two channels
+  image_de_tensor->Reshape(TensorShape({image_1.size[0] * image_1.channels() / 2, image_1.size[1], 2}));
+  image_ms_tensor = mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(image_de_tensor));
+  ASSERT_ERROR(mindspore::dataset::vision::WriteJpeg(filename_2, image_ms_tensor));
+}
+
+/// Feature: WritePng
+/// Description: Test WritePng by writing the image into a PNG file
+/// Expectation: The file should be written and removed
+TEST_F(MindDataTestPipeline, TestWritePngNormal) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TesWritePngNormal.";
+  std::string folder_path = "./data/dataset/testFormats/";
+  std::string filename_1;
+  std::string filename_2;
+  cv::Mat image_1;
+  cv::Mat image_2;
+
+  filename_1 = folder_path + "apple.png";
+  filename_2 = filename_1 + ".test_write_png.png";
+
+  cv::Mat image_bgr = cv::imread(filename_1, cv::ImreadModes::IMREAD_UNCHANGED);
+  cv::cvtColor(image_bgr, image_1, cv::COLOR_BGRA2RGB);
+
+  TensorShape img_tensor_shape = TensorShape({image_1.size[0], image_1.size[1], image_1.channels()});
+  DataType pixel_type = DataType(DataType::DE_UINT8);
+
+  std::shared_ptr<Tensor> image_de_tensor;
+  Tensor::CreateFromMemory(img_tensor_shape, pixel_type, image_1.data, &image_de_tensor);
+  auto image_ms_tensor = mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(image_de_tensor));
+
+  int compression_level;
+  for (compression_level = 0; compression_level <= 9 ; compression_level += 9) {
+    ASSERT_OK(mindspore::dataset::vision::WritePng(filename_2, image_ms_tensor, compression_level));
+    image_2 = cv::imread(filename_1, cv::ImreadModes::IMREAD_UNCHANGED);
+    remove(filename_2.c_str());
+    EXPECT_EQ(image_1.total(), image_2.total());
+  }
+}
+
+/// Feature: WritePng
+/// Description: Test WritePng with invalid parameter
+/// Expectation: Error is caught when the parameter is invalid
+TEST_F(MindDataTestPipeline, TestWritePngException) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TesWritePngException.";
+  std::string folder_path = "./data/dataset/testFormats/";
+  std::string filename_1;
+  std::string filename_2;
+  cv::Mat image_1;
+
+  filename_1 = folder_path + "apple.png";
+  filename_2 = filename_1 + ".test_write_png.png";
+  image_1 = cv::imread(filename_1, cv::ImreadModes::IMREAD_UNCHANGED);
+
+  TensorShape img_tensor_shape = TensorShape({image_1.size[0], image_1.size[1], image_1.channels()});
+  DataType pixel_type = DataType(DataType::DE_UINT8);
+
+  std::shared_ptr<Tensor> image_de_tensor;
+  Tensor::CreateFromMemory(img_tensor_shape, pixel_type, image_1.data, &image_de_tensor);
+  auto image_ms_tensor = mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(image_de_tensor));
+
+  // Test with invalid compression_level -1, 10
+  ASSERT_ERROR(mindspore::dataset::vision::WritePng(filename_2, image_ms_tensor, -1));
+  ASSERT_ERROR(mindspore::dataset::vision::WritePng(filename_2, image_ms_tensor, 10));
+
+  // Test with an invalid filename
+  ASSERT_ERROR(mindspore::dataset::vision::WritePng("/dev/cdrom/0", image_ms_tensor));
+
+  // Test with a directory name
+  ASSERT_ERROR(mindspore::dataset::vision::WritePng("./data/dataset/", image_ms_tensor));
+
+  // Test with an invalid image containing floating-point elements
+  std::shared_ptr<Tensor> float32_de_tensor;
+  Tensor::CreateEmpty(TensorShape({5, 4, 3 }), DataType(DataType::DE_FLOAT32), &float32_de_tensor);
+  image_ms_tensor = mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(float32_de_tensor));
+  ASSERT_ERROR(mindspore::dataset::vision::WritePng(filename_2, image_ms_tensor));
+
+  // Test with an invalid image in only one dimension
+  image_de_tensor->Reshape(TensorShape({image_1.size[0] * image_1.size[1] * image_1.channels()}));
+  image_ms_tensor = mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(image_de_tensor));
+  ASSERT_ERROR(mindspore::dataset::vision::WritePng(filename_2, image_ms_tensor));
+
+  // Test with an invalid image in four dimensions
+  image_de_tensor->Reshape(TensorShape({image_1.size[0] / 2, image_1.size[1], image_1.channels(), 2}));
+  image_ms_tensor = mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(image_de_tensor));
+  ASSERT_ERROR(mindspore::dataset::vision::WritePng(filename_2, image_ms_tensor));
+
+  // Test with an invalid image including two channels
+  image_de_tensor->Reshape(TensorShape({image_1.size[0] * image_1.channels() / 2, image_1.size[1], 2}));
+  image_ms_tensor = mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(image_de_tensor));
+  ASSERT_ERROR(mindspore::dataset::vision::WritePng(filename_2, image_ms_tensor));
 }

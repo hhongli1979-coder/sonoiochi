@@ -53,7 +53,8 @@ session::KernelWithIndex DealRefOutput::FindRefOriginNode(const AnfNodePtr &node
 
     // deal special (trans,cast,reshape) op and nop-node
     if (op_name == prim::kPrimCast->name() || op_name == prim::kPrimTranspose->name() ||
-        op_name == prim::kPrimReshape->name() || op_name == kTransDataOpName || common::AnfAlgo::IsNopNode(cnode)) {
+        op_name == prim::kPrimTransposeD->name() || op_name == prim::kPrimReshape->name() ||
+        op_name == kTransDataOpName || common::AnfAlgo::IsNopNode(cnode)) {
       AnfNodePtr next_node = cnode->input(1);
       return FindRefOriginNode(next_node);
     }
@@ -105,9 +106,6 @@ AnfNodePtr DealRefOutput::AddAdditionalToRefOutput(const FuncGraphPtr &func_grap
   AnfNodePtr input_node = common::AnfAlgo::GetInputNode(cnode, input_index);
   session::KernelWithIndex origin_pair = FindRefOriginNode(input_node);
   MS_EXCEPTION_IF_NULL(origin_pair.first);
-  if (!origin_pair.first->isa<Parameter>()) {
-    MS_LOG(WARNING) << "ref op origin node is not parameter";
-  }
   MS_LOG(DEBUG) << "DealRefTransAndCast the node input index " << input_index << ", find origin op is "
                 << origin_pair.first->DebugString() << ", index is " << origin_pair.second;
   auto origin_format = AnfAlgo::GetOutputFormat(origin_pair.first, origin_pair.second);

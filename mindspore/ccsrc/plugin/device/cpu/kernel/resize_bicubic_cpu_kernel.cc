@@ -20,6 +20,8 @@
 #include <utility>
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
 #include "kernel/common_utils.h"
+#include "mindspore/core/ops/resize_bicubic.h"
+
 namespace mindspore {
 namespace kernel {
 namespace {
@@ -30,9 +32,6 @@ constexpr size_t kResizeBicubicInputs1ShapeSize = 1;
 constexpr size_t kResizeBicubicInputs1Dim = 2;
 constexpr size_t kResizeBicubicAttrSize = 2;
 constexpr int64_t cached_values_hand_max = 4;
-constexpr size_t indexid4 = 4;
-constexpr size_t indexid3 = 3;
-constexpr size_t indexid2 = 2;
 constexpr size_t caseid2 = 2;
 constexpr size_t caseid3 = 3;
 constexpr int64_t calnum8 = 8;
@@ -40,25 +39,23 @@ constexpr int64_t calnum5 = 5;
 constexpr int64_t calnum4 = 4;
 constexpr int64_t calnum3 = 3;
 constexpr int64_t calnum2 = 2;
-const int64_t kTableSize = (1 << 10);
+constexpr int64_t kTableSize = (1 << 10);
 std::vector<int64_t> shape0;
 std::vector<int64_t> shape1;
-AnfNodePtr kernel_node_ptr;
 bool align_corners = false;
 bool half_pixel_centers = false;
 struct ResizerState {
-  void CalculateSize_kernel_node(const CNodePtr &kernel_node) {
-    MS_EXCEPTION_IF_NULL(kernel_node);
-    shape0 = AnfAlgo::GetInputDeviceShape(kernel_node, 0);
+  void CalculateSize_kernel_node(const std::vector<KernelTensorPtr> &inputs) {
+    shape0 = inputs[kIndex0]->GetDeviceShapeAdaptively();
     batch_size = shape0[0];
     in_height = shape0[1];
-    in_width = shape0[indexid2];
-    channels = shape0[indexid3];
+    in_width = shape0[kIndex2];
+    channels = shape0[kIndex3];
   }
   void CalculateSize_inputs(const std::vector<kernel::AddressPtr> &inputs) {
-    auto *input_addr = reinterpret_cast<int32_t *>(inputs[1]->addr);
-    out_height = static_cast<size_t>(input_addr[0]);
-    out_width = static_cast<size_t>(input_addr[1]);
+    auto *input_addr = static_cast<int32_t *>(inputs[1]->addr);
+    out_height = static_cast<int64_t>(input_addr[0]);
+    out_width = static_cast<int64_t>(input_addr[1]);
 
     out_hw_size = out_height * out_width;
     in_hw_size = in_height * in_width;
@@ -90,7 +87,7 @@ struct WeightsAndIndices {
   int64_t index_1;
   int64_t index_2;
   int64_t index_3;
-  int advance;  // advance value.
+  size_t advance;  // advance value.
 };
 
 struct HalfPixelScaler {
@@ -107,10 +104,10 @@ struct LegacyScaler {
 class CachedInterpolationCalculator {
  public:
   CachedInterpolationCalculator() : indexes_{-1, -1, -1, -1} {}
-  inline int Advance(const int64_t x_0, const int64_t x_1, const int64_t x_2, const int64_t x_3) {
+  inline size_t Advance(const int64_t x_0, const int64_t x_1, const int64_t x_2, const int64_t x_3) {
     const std::array<int64_t, 4> new_x_indices{{x_0, x_1, x_2, x_3}};
-    int cached_values_hand = 0;
-    int new_indices_hand = 0;
+    size_t cached_values_hand = 0;
+    size_t new_indices_hand = 0;
     while (cached_values_hand < cached_values_hand_max) {
       if (indexes_[cached_values_hand] == new_x_indices[new_indices_hand]) {
         if (new_indices_hand < cached_values_hand) {
@@ -122,22 +119,16 @@ class CachedInterpolationCalculator {
         cached_values_hand++;
       }
     }
-    switch (new_indices_hand) {
-      case 0:
-        indexes_[0] = x_0;
-      case 1:
-        indexes_[1] = x_1;
-      case caseid2:
-        indexes_[indexid2] = x_2;
-      case caseid3:
-        indexes_[indexid3] = x_3;
-        break;
+    std::vector<int64_t> x_values = {x_0, x_1, x_2, x_3};
+    for (size_t i = new_indices_hand; i < x_values.size(); ++i) {
+      indexes_[i] = x_values[i];
     }
+
     return new_indices_hand;
   }
 
  private:
-  int64_t indexes_[4];
+  int64_t indexes_[kIndex4];
 };
 
 inline int64_t Bound(int64_t val, int64_t limit) { return std::min(limit - 1, std::max(int64_t{0}, val)); }
@@ -201,28 +192,30 @@ inline void GetWeightsAndIndices(const float scale, const int64_t out_loc, const
   }
 }
 
-static void ComputeXWeightsAndIndices(const ResizerState &resizer_state, const bool half_pixel_centers,
+static void ComputeXWeightsAndIndices(const ResizerState &resizer_state, const bool half_pixel_centers_,
                                       std::vector<WeightsAndIndices> *x_wais) {
   CachedInterpolationCalculator calc;
-  if (half_pixel_centers) {
+  if (half_pixel_centers_) {
     for (int64_t x = 0; x < resizer_state.out_width; ++x) {
-      GetWeightsAndIndices<HalfPixelScaler, true>(resizer_state.width_scale, x, resizer_state.in_width, &(*x_wais)[x]);
-      auto &x_wai = (*x_wais)[x];
+      GetWeightsAndIndices<HalfPixelScaler, true>(resizer_state.width_scale, x, resizer_state.in_width,
+                                                  &(*x_wais)[static_cast<size_t>(x)]);
+      auto &x_wai = (*x_wais)[static_cast<size_t>(x)];
       x_wai.advance = calc.Advance(x_wai.index_0, x_wai.index_1, x_wai.index_2, x_wai.index_3);
     }
   } else {
     for (int64_t x = 0; x < resizer_state.out_width; ++x) {
-      GetWeightsAndIndices<LegacyScaler, false>(resizer_state.width_scale, x, resizer_state.in_width, &(*x_wais)[x]);
-      auto &x_wai = (*x_wais)[x];
+      GetWeightsAndIndices<LegacyScaler, false>(resizer_state.width_scale, x, resizer_state.in_width,
+                                                &(*x_wais)[static_cast<size_t>(x)]);
+      auto &x_wai = (*x_wais)[static_cast<size_t>(x)];
       x_wai.advance = calc.Advance(x_wai.index_0, x_wai.index_1, x_wai.index_2, x_wai.index_3);
     }
   }
 
   for (int64_t x = 0; x < resizer_state.out_width; ++x) {
-    (*x_wais)[x].index_0 *= resizer_state.channels;
-    (*x_wais)[x].index_1 *= resizer_state.channels;
-    (*x_wais)[x].index_2 *= resizer_state.channels;
-    (*x_wais)[x].index_3 *= resizer_state.channels;
+    (*x_wais)[static_cast<size_t>(x)].index_0 *= resizer_state.channels;
+    (*x_wais)[static_cast<size_t>(x)].index_1 *= resizer_state.channels;
+    (*x_wais)[static_cast<size_t>(x)].index_2 *= resizer_state.channels;
+    (*x_wais)[static_cast<size_t>(x)].index_3 *= resizer_state.channels;
   }
 }
 
@@ -257,7 +250,8 @@ static float ComputeYInterpolation(int which, int channel_num, const WeightsAndI
                           y_ptr_1[pt_index], y_ptr_2[pt_index], y_ptr_3[pt_index]);
 }
 
-static float Compute_1D(float values_[4], const float xw_0, const float xw_1, const float xw_2, const float xw_3) {
+static float Compute_1D(const float values_[4], const float xw_0, const float xw_1, const float xw_2,
+                        const float xw_3) {
   return Interpolate1D<float>(xw_0, xw_1, xw_2, xw_3, values_[0], values_[1], values_[2], values_[3]);
 }
 template <typename T1>
@@ -267,20 +261,21 @@ std::vector<float> CalSwitch(const WeightsAndIndices &x_wai, std::vector<float> 
   switch (x_wai.advance) {
     case caseid3:
       for (int64_t c = 0; c < RS.channels; ++c) {
-        cached_value[calnum4 * c + 0] = cached_value[calnum4 * c + 1];
-        cached_value[calnum4 * c + 1] = cached_value[calnum4 * c + calnum2];
-        cached_value[calnum4 * c + calnum2] = cached_value[calnum4 * c + calnum3];
+        cached_value[static_cast<size_t>(calnum4 * c + 0)] = cached_value[static_cast<size_t>(calnum4 * c + 1)];
+        cached_value[static_cast<size_t>(calnum4 * c + 1)] = cached_value[static_cast<size_t>(calnum4 * c + calnum2)];
+        cached_value[static_cast<size_t>(calnum4 * c + calnum2)] =
+          cached_value[static_cast<size_t>(calnum4 * c + calnum3)];
       }
       break;
     case caseid2:
       for (int64_t c = 0; c < RS.channels; ++c) {
-        cached_value[calnum4 * c + 0] = cached_value[calnum4 * c + calnum2];
-        cached_value[calnum4 * c + 1] = cached_value[calnum4 * c + calnum3];
+        cached_value[static_cast<size_t>(calnum4 * c + 0)] = cached_value[static_cast<size_t>(calnum4 * c + calnum2)];
+        cached_value[static_cast<size_t>(calnum4 * c + 1)] = cached_value[static_cast<size_t>(calnum4 * c + calnum3)];
       }
       break;
     case 1: {
       for (int64_t c = 0; c < RS.channels; ++c) {
-        cached_value[calnum4 * c + 0] = cached_value[calnum4 * c + calnum3];
+        cached_value[static_cast<size_t>(calnum4 * c + 0)] = cached_value[static_cast<size_t>(calnum4 * c + calnum3)];
       }
       break;
     }
@@ -289,20 +284,22 @@ std::vector<float> CalSwitch(const WeightsAndIndices &x_wai, std::vector<float> 
   switch (x_wai.advance) {
     case 0:
       for (int64_t c = 0; c < RS.channels; ++c) {
-        cached_value[calnum4 * c + 0] = ComputeYInterpolation(0, c, y_wai, y_ptr_0, y_ptr_1, y_ptr_2, y_ptr_3, x_wai);
+        cached_value[static_cast<size_t>(calnum4 * c + 0)] =
+          ComputeYInterpolation(0, c, y_wai, y_ptr_0, y_ptr_1, y_ptr_2, y_ptr_3, x_wai);
       }
     case 1:
       for (int64_t c = 0; c < RS.channels; ++c) {
-        cached_value[calnum4 * c + 1] = ComputeYInterpolation(1, c, y_wai, y_ptr_0, y_ptr_1, y_ptr_2, y_ptr_3, x_wai);
+        cached_value[static_cast<size_t>(calnum4 * c + 1)] =
+          ComputeYInterpolation(1, c, y_wai, y_ptr_0, y_ptr_1, y_ptr_2, y_ptr_3, x_wai);
       }
     case caseid2:
       for (int64_t c = 0; c < RS.channels; ++c) {
-        cached_value[calnum4 * c + calnum2] =
+        cached_value[static_cast<size_t>(calnum4 * c + calnum2)] =
           ComputeYInterpolation(calnum2, c, y_wai, y_ptr_0, y_ptr_1, y_ptr_2, y_ptr_3, x_wai);
       }
     case caseid3:
       for (int64_t c = 0; c < RS.channels; ++c) {
-        cached_value[calnum4 * c + calnum3] =
+        cached_value[static_cast<size_t>(calnum4 * c + calnum3)] =
           ComputeYInterpolation(calnum3, c, y_wai, y_ptr_0, y_ptr_1, y_ptr_2, y_ptr_3, x_wai);
       }
       break;
@@ -311,10 +308,10 @@ std::vector<float> CalSwitch(const WeightsAndIndices &x_wai, std::vector<float> 
 }
 
 template <typename T1, typename T2>
-inline void interpolate_with_caching(const T1 *input_data, const ResizerState &RS, const bool half_pixel_centers,
+inline void interpolate_with_caching(const T1 *input_data, const ResizerState &RS, const bool half_pixel_centers_,
                                      T2 output_data) {
   std::vector<WeightsAndIndices> x_wais(RS.out_width);
-  ComputeXWeightsAndIndices(RS, half_pixel_centers, &x_wais);
+  ComputeXWeightsAndIndices(RS, half_pixel_centers_, &x_wais);
   const int64_t in_row_width = RS.in_width * RS.channels;
   const int64_t in_batch_width = RS.in_height * in_row_width;
   const T1 *input_b_ptr = input_data;
@@ -324,7 +321,7 @@ inline void interpolate_with_caching(const T1 *input_data, const ResizerState &R
   for (int64_t b = 0; b < RS.batch_size; ++b, input_b_ptr += in_batch_width) {
     for (int64_t y = 0; y < RS.out_height; ++y, output_y_ptr += RS.out_width * RS.channels) {
       WeightsAndIndices y_wai;
-      if (half_pixel_centers) {
+      if (half_pixel_centers_) {
         GetWeightsAndIndices<HalfPixelScaler, true>(RS.height_scale, y, RS.in_height, &y_wai);
       } else {
         GetWeightsAndIndices<LegacyScaler, false>(RS.height_scale, y, RS.in_height, &y_wai);
@@ -335,87 +332,62 @@ inline void interpolate_with_caching(const T1 *input_data, const ResizerState &R
       const T1 *y_ptr_2 = input_b_ptr + y_wai.index_2 * in_row_width;
       const T1 *y_ptr_3 = input_b_ptr + y_wai.index_3 * in_row_width;
       for (int64_t x = 0; x < RS.out_width; ++x) {
-        const WeightsAndIndices &x_wai = x_wais[x];
+        const WeightsAndIndices &x_wai = x_wais[static_cast<size_t>(x)];
         cached_value = CalSwitch(x_wai, cached_value, RS, y_wai, y_ptr_0, y_ptr_1, y_ptr_2, y_ptr_3);
         for (int64_t c = 0; c < RS.channels; ++c) {
           output_y_ptr[x * RS.channels + c] =
-            Compute_1D(&cached_value[calnum4 * c], x_wai.weight_0, x_wai.weight_1, x_wai.weight_2, x_wai.weight_3);
+            Compute_1D(&cached_value[static_cast<size_t>(calnum4 * c)], x_wai.weight_0, x_wai.weight_1, x_wai.weight_2,
+                       x_wai.weight_3);
         }
       }
     }
   }
 }
 
-void ResizeBicubicCPUKernelMod::InitKernel(const CNodePtr &kernel_node) {
-  kernel_node_ptr = kernel_node;
-  MS_EXCEPTION_IF_NULL(kernel_node);
-  kernel_name_ = common::AnfAlgo::GetCNodeName(kernel_node);
-  shape0 = AnfAlgo::GetInputDeviceShape(kernel_node, 0);
-  shape1 = AnfAlgo::GetInputDeviceShape(kernel_node, 1);
-  align_corners = common::AnfAlgo::GetNodeAttr<bool>(kernel_node, "align_corners");
-  half_pixel_centers = common::AnfAlgo::GetNodeAttr<bool>(kernel_node, "half_pixel_centers");
-  dtype_ = AnfAlgo::GetInputDeviceDataType(kernel_node, 0);
-  if (shape0.size() != kResizeBicubicInputs0ShapeSize) {
-    MS_EXCEPTION(ValueError) << "For '" << kernel_name_ << "', images shape size should be "
-                             << kResizeBicubicInputs0ShapeSize << ", but got " << shape0.size();
-  }
-  if (shape1.size() != kResizeBicubicInputs1ShapeSize) {
-    MS_EXCEPTION(ValueError) << "For '" << kernel_name_ << "', size shape size should be "
-                             << kResizeBicubicInputs1ShapeSize << ", but got " << shape1.size();
-  }
-  sta.CalculateSize_kernel_node(kernel_node);
-
-  auto kernel_attr = GetKernelAttrFromNode(kernel_node);
+bool ResizeBicubicCPUKernelMod::Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+                                     const std::vector<KernelTensorPtr> &outputs) {
+  MS_EXCEPTION_IF_NULL(base_operator);
+  kernel_name_ = base_operator->name();
+  CHECK_KERNEL_INPUTS_NUM(inputs.size(), kResizeBicubicInputsNum, kernel_name_);
+  CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kResizeBicubicOutputsNum, kernel_name_);
+  auto kernel_attr = GetKernelAttrFromTensors(inputs, outputs);
   auto [is_match, index] = MatchKernelAttr(kernel_attr, GetOpSupport());
   if (!is_match) {
-    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "' does not support this kernel data type: " << kernel_attr;
+    MS_LOG(ERROR) << "For '" << kernel_name_ << "', it does not support this kernel data type: " << kernel_attr;
+    return false;
   }
-
   kernel_func_ = func_list_[index].second;
+
+  auto kernel_ptr = std::dynamic_pointer_cast<ops::ResizeBicubic>(base_operator);
+  MS_EXCEPTION_IF_NULL(kernel_ptr);
+  align_corners = kernel_ptr->get_align_corners();
+  half_pixel_centers = kernel_ptr->get_half_pixel_centers();
+  return true;
 }
 
-bool ResizeBicubicCPUKernelMod::Launch(const std::vector<kernel::AddressPtr> &inputs,
-                                       const std::vector<kernel::AddressPtr> &,
-                                       const std::vector<kernel::AddressPtr> &outputs) {
-  auto output_addr = outputs[0]->addr;
+int ResizeBicubicCPUKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+                                      const std::vector<KernelTensorPtr> &outputs,
+                                      const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost) {
+  if (auto ret = KernelMod::Resize(base_operator, inputs, outputs, inputsOnHost); ret != KRET_OK) {
+    return ret;
+  }
+
+  shape0 = inputs[kIndex0]->GetDeviceShapeAdaptively();
+  shape1 = inputs[kIndex1]->GetDeviceShapeAdaptively();
+
+  sta.CalculateSize_kernel_node(inputs);
+  return KRET_OK;
+}
+
+template <typename T1, typename T2>
+bool ResizeBicubicCPUKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs,
+                                             const std::vector<AddressPtr> &outputs) {
+  auto output_addr = static_cast<T2 *>(outputs[0]->addr);
   size_t output_size = outputs[0]->size;
   if (memset_s(output_addr, output_size, 0, output_size) != EOK) {
     MS_EXCEPTION(ValueError) << "Memset Failed!";
   }
-  if ((inputs[1]->size) / sizeof(int32_t) != calnum2) {
-    MS_EXCEPTION(ValueError) << "For '" << kernel_name_ << "', size's size should be " << kResizeBicubicInputs1Dim
-                             << ", but got " << (inputs[1]->size) / sizeof(int32_t);
-  }
-  CHECK_KERNEL_INPUTS_NUM(inputs.size(), kResizeBicubicInputsNum, kernel_name_);
-  CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kResizeBicubicOutputsNum, kernel_name_);
-  if (dtype_ == kNumberTypeFloat16) {
-    return LaunchKernel<float16, float>(inputs, outputs);
-  } else if (dtype_ == kNumberTypeInt8) {
-    return LaunchKernel<int8_t, float>(inputs, outputs);
-  } else if (dtype_ == kNumberTypeUInt8) {
-    return LaunchKernel<uint8_t, float>(inputs, outputs);
-  } else if (dtype_ == kNumberTypeInt16) {
-    return LaunchKernel<int16_t, float>(inputs, outputs);
-  } else if (dtype_ == kNumberTypeUInt16) {
-    return LaunchKernel<uint16_t, float>(inputs, outputs);
-  } else if (dtype_ == kNumberTypeInt32) {
-    return LaunchKernel<int32_t, float>(inputs, outputs);
-  } else if (dtype_ == kNumberTypeInt64) {
-    return LaunchKernel<int64_t, float>(inputs, outputs);
-  } else if (dtype_ == kNumberTypeFloat64) {
-    return LaunchKernel<double, float>(inputs, outputs);
-  } else if (dtype_ == kNumberTypeFloat32) {
-    return LaunchKernel<float, float>(inputs, outputs);
-  } else {
-    MS_EXCEPTION(TypeError) << "For '" << kernel_name_ << "', unsupported input data type: " << dtype_;
-    return false;
-  }
-}
-template <typename T1, typename T2>
-bool ResizeBicubicCPUKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs,
-                                             const std::vector<AddressPtr> &outputs) const {
-  auto input0_addr = reinterpret_cast<T1 *>(inputs[0]->addr);
-  auto output_addr = reinterpret_cast<T2 *>(outputs[0]->addr);
+  auto input0_addr = static_cast<T1 *>(inputs[0]->addr);
   sta.CalculateSize_inputs(inputs);
   if (sta.out_height == sta.in_height && sta.out_width == sta.in_width) {
     for (int64_t i = 0; i < sta.bhwc_size; ++i) {
@@ -423,10 +395,6 @@ bool ResizeBicubicCPUKernelMod::LaunchKernel(const std::vector<AddressPtr> &inpu
     }
   }
   interpolate_with_caching(input0_addr, sta, half_pixel_centers, output_addr);
-  std::vector<int64_t> out_shape = {sta.batch_size, sta.out_height, sta.out_width, sta.channels};
-  std::vector<TypeId> out_dtypes(1);
-  out_dtypes[0] = kNumberTypeFloat32;
-  common::AnfAlgo::SetOutputInferTypeAndShape(out_dtypes, {out_shape}, kernel_node_ptr.get());
   return true;
 }
 
@@ -452,8 +420,8 @@ std::vector<std::pair<KernelAttr, ResizeBicubicCPUKernelMod::ResizeBicubicFunc>>
 
 std::vector<KernelAttr> ResizeBicubicCPUKernelMod::GetOpSupport() {
   std::vector<KernelAttr> support_list;
-  std::transform(func_list_.begin(), func_list_.end(), std::back_inserter(support_list),
-                 [](const std::pair<KernelAttr, ResizeBicubicFunc> &pair) { return pair.first; });
+  (void)std::transform(func_list_.begin(), func_list_.end(), std::back_inserter(support_list),
+                       [](const std::pair<KernelAttr, ResizeBicubicFunc> &pair) { return pair.first; });
 
   return support_list;
 }

@@ -14,7 +14,9 @@
 # ============================================================================
 
 """Vmap operations."""
-from ..._c_expression import VmapGeneralPreprocess_, VmapGeneralRulePyAdapter_
+from __future__ import absolute_import
+
+from mindspore._c_expression import VmapGeneralPreprocess_, VmapGeneralRulePyAdapter_
 
 
 class _VmapGeneralPreprocess(VmapGeneralPreprocess_):

@@ -29,11 +29,8 @@ class MIND_API IsInf : public BaseOperator {
  public:
   MIND_API_BASE_MEMBER(IsInf);
   IsInf() : BaseOperator(kNameIsInf) { InitIOName({"x"}, {"y"}); }
+  void Init() const {}
 };
-
-abstract::AbstractBasePtr IsInfInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                                     const std::vector<abstract::AbstractBasePtr> &input_args);
-using PrimIsInfPtr = std::shared_ptr<IsInf>;
 }  // namespace ops
 }  // namespace mindspore
 #endif  // MINDSPORE_CORE_OPS_IS_INF_H_

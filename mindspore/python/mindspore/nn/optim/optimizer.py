@@ -26,12 +26,13 @@ from mindspore.nn.cell import Cell
 from mindspore.nn.layer.container import CellList
 from mindspore.common.parameter import Parameter, ParameterTuple
 from mindspore.common.initializer import initializer
-from mindspore.common.tensor import Tensor, RowTensor
+from mindspore.common import Tensor
+from mindspore.common.sparse_tensor import RowTensorInner
 import mindspore.common.dtype as mstype
 from mindspore._checkparam import Validator as validator
 from mindspore import log as logger
 from mindspore.parallel._utils import _get_global_rank, _get_device_num, _get_parallel_mode
-from mindspore.parallel._ps_context import _is_ps_mode, _enable_distributed_mindrt
+from mindspore.parallel._ps_context import _is_ps_mode
 from mindspore.context import ParallelMode
 from mindspore import context
 from mindspore.nn.learning_rate_schedule import LearningRateSchedule
@@ -125,7 +126,7 @@ class Optimizer(Cell):
             type of `loss_scale` input is int, it will be converted to float. In general, use the default value. Only
             when `FixedLossScaleManager` is used for training and the `drop_overflow_update` in
             `FixedLossScaleManager` is set to False, this value needs to be the same as the `loss_scale` in
-            `FixedLossScaleManager`. Refer to class :class:`mindspore.FixedLossScaleManager` for more details.
+            `FixedLossScaleManager`. Refer to class :class:`mindspore.amp.FixedLossScaleManager` for more details.
             Default: 1.0.
 
     Raises:
@@ -252,7 +253,7 @@ class Optimizer(Cell):
         chunk_tensors = Tensor._get_flattened_tensors(parameters)  # pylint: disable=W0212
         if not chunk_tensors:
             # Failed to get chunk tensors.
-            logger.warning("Parameters are not properly falttened, fallback to not flattened parameters.")
+            logger.warning("Parameters are not properly flattened, fallback to not flattened parameters.")
             return parameters
         # Convert chunk tensors to parameters.
         self._use_flattened_params = True
@@ -294,7 +295,7 @@ class Optimizer(Cell):
     def unique(self):
         """
         Whether to make the gradients unique in optimizer. Generally, it is used in sparse networks. Set to True if the
-        gradients of the optimizer are sparse. Set to False if the forward network has made the parameters unique,
+        gradients of the optimizer are sparse, while set to False if the forward network has made the parameters unique,
         that is, the gradients of the optimizer is no longer sparse.
         The default value is True when it is not set.
         """
@@ -350,7 +351,7 @@ class Optimizer(Cell):
         """
         Whether use distributed optimizers.
         """
-        return _is_ps_mode() and _enable_distributed_mindrt()
+        return _is_ps_mode()
 
     def flatten_gradients(self, gradients):
         """
@@ -545,7 +546,7 @@ class Optimizer(Cell):
             parameters = self._parameters_base_check(group_param['params'], "group `params`")
             for index, param in enumerate(parameters):
                 if not isinstance(param, Parameter):
-                    raise TypeError(f"For 'Optimizer', the elemeter in group parameters must be Parameter type, "
+                    raise TypeError(f"For 'Optimizer', the element in group parameters must be Parameter type, "
                                     f"but got {type(param)} at index {index}.")
 
     def _parse_group_params(self, parameters, learning_rate):
@@ -704,7 +705,7 @@ class Optimizer(Cell):
 
     def get_lr_parameter(self, param):
         """
-        When parameters is grouped and learning rate is different for each group. Get the learning rate of the specified
+        When parameters is grouped and learning rate is different for each group, get the learning rate of the specified
         `param`.
 
         Args:
@@ -837,7 +838,7 @@ def _tensor_apply_decay_with_sparse(weight_decay, if_apply, weight, gradient):
         indices = gradient.indices
         values = op_add((op_gather(weight, indices, 0) * F.cast(weight_decay, F.dtype(weight)), gradient.values))
         shape = gradient.dense_shape
-        return RowTensor(indices, values, shape)
+        return RowTensorInner(indices, values, shape)
     return gradient
 
 
@@ -863,7 +864,7 @@ def _tensor_apply_grad_centralization_with_sparse(if_apply, gradient):
             if grad_shape[1] % 16 != 0:
                 return gradient
             values = op_gc(gradient.values, axis)
-            return RowTensor(indices, values, shape)
+            return RowTensorInner(indices, values, shape)
     return gradient
 
 
@@ -903,7 +904,13 @@ def tensor_grad_scale_with_tensor(scale, grad):
 @_grad_scale.register("Tensor", "RowTensor")
 def tensor_grad_scale_with_sparse(scale, grad):
     """Get grad with scale."""
-    return RowTensor(grad.indices, grad.values * F.cast(scale, F.dtype(grad.values)), grad.dense_shape)
+    return RowTensorInner(grad.indices, grad.values * F.cast(scale, F.dtype(grad.values)), grad.dense_shape)
+
+
+@_grad_scale.register("Tensor", "MapTensor")
+def tensor_grad_scale_with_map_tensor(scale, grad):
+    """Get grad with scale."""
+    return grad
 
 
 @_indices_deduplicate.register("RowTensor")
@@ -915,7 +922,7 @@ def rowtensor_deduplicate_indices_slices(grad):
     unique_indices, index_position = P.Unique()(indices)
     summed_values = P.UnsortedSegmentSum()(values, index_position, P.TensorShape()(unique_indices)[0])
 
-    return RowTensor(unique_indices, summed_values, grad.dense_shape)
+    return RowTensorInner(unique_indices, summed_values, grad.dense_shape)
 
 
 @_indices_deduplicate.register("Tensor")

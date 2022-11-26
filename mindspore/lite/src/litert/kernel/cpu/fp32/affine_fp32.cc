@@ -61,7 +61,14 @@ bool AffineFp32CPUKernel::CheckAffineValid() {
   if (in_tensors_.size() < kAffineMinInputNum) {
     return false;
   }
+  if (std::any_of(in_tensors_.begin(), in_tensors_.end(), [](const auto &in_tensor) { return in_tensor == nullptr; })) {
+    return false;
+  }
   if (out_tensors_.size() != kAffineMaxOutputNum) {
+    return false;
+  }
+  if (std::any_of(out_tensors_.begin(), out_tensors_.end(),
+                  [](const auto &out_tensor) { return out_tensor == nullptr; })) {
     return false;
   }
   return true;
@@ -129,6 +136,7 @@ int AffineFp32CPUKernel::FullRunInit() {
   splice_src_col_ = src_shape.at(kInputCol);
   splice_dst_row_ = dst_shape.at(kInputRow);
   splice_dst_col_ = dst_shape.at(kInputCol);
+  MS_CHECK_INT_MUL_NOT_OVERFLOW(splice_src_col_, affine_parameter_->context_size_, RET_ERROR);
   if (splice_src_col_ * affine_parameter_->context_size_ != splice_dst_col_) {
     MS_LOG(ERROR) << "splice kernel src_col not match dst_col";
     return RET_ERROR;
@@ -152,8 +160,10 @@ int AffineFp32CPUKernel::FullRunInit() {
 int AffineFp32CPUKernel::IncrementInit() {
   auto out_tensor = out_tensors_.at(kOutputIndex);
   auto out_shape = out_tensor->shape();
+  MS_CHECK_TRUE_MSG(out_shape.size() >= C3NUM, RET_ERROR, "Out-shape is invalid, which must be 3D or bigger.");
   matmul_col_ = out_shape.at(kInputCol);
   matmul_row_ = out_shape.at(kInputRow);
+  MS_CHECK_INT_MUL_NOT_OVERFLOW(matmul_row_, matmul_col_, RET_ERROR);
   if (out_tensor->Size() != matmul_row_ * matmul_col_ * sizeof(float)) {
     MS_LOG(ERROR) << "size mismatch!";
     MS_LOG(ERROR) << "out_tensor->Size() = " << out_tensor->Size();
@@ -237,7 +247,8 @@ kernel::LiteKernel *AffineFp32CPUKernel::FullMatmulKernelCreate() {
   int context_max = affine_parameter_->context_[affine_parameter_->context_size_ - 1];
   std::vector<int> splice_output_shape = {1, input_shape.at(1) - (context_max - context_min), out_dim};
 
-  full_input_ = new lite::Tensor(kNumberTypeFloat32, splice_output_shape);
+  full_input_ = new (std::nothrow) lite::Tensor(kNumberTypeFloat32, splice_output_shape);
+  MS_CHECK_TRUE_MSG(full_input_ != nullptr, nullptr, "Create a new-tensor failed.");
 
   if (in_tensors_.size() < kAffineMinInputNum) {
     MS_LOG(ERROR) << "wrong affine input size";
@@ -276,21 +287,27 @@ kernel::LiteKernel *AffineFp32CPUKernel::FullMatmulKernelCreate() {
 
 kernel::LiteKernel *AffineFp32CPUKernel::IncrementMatmulKernelCreate() {
   auto input_shape = in_tensors_.front()->shape();
+  MS_CHECK_TRUE_MSG(!input_shape.empty(), nullptr, "First input-shape is empty.");
   int src_col = input_shape.at(input_shape.size() - 1);
   int context_dims = affine_parameter_->context_size_;
   int affine_splice_output_col = affine_parameter_->output_dim_;
 
+  MS_CHECK_INT_MUL_NOT_OVERFLOW(context_dims, src_col, nullptr);
   if (context_dims * src_col != affine_splice_output_col) {
     MS_LOG(ERROR) << "context_dims * src_col_ != affine_splice_output_col: " << context_dims << " * " << src_col
                   << " != " << affine_splice_output_col;
     return nullptr;
   }
 
-  increment_input_ = new lite::Tensor(kNumberTypeFloat32, {1, 1, affine_splice_output_col});
+  increment_input_ = new (std::nothrow) lite::Tensor(kNumberTypeFloat32, {1, 1, affine_splice_output_col});
+  MS_CHECK_TRUE_MSG(increment_input_ != nullptr, nullptr, "Create a new-tensor failed.");
 
   // matmul_output == 1 * matmul_col
-  int matmul_col = out_tensors_.front()->shape().back();
-  increment_output_ = new lite::Tensor(kNumberTypeFloat32, {1, 1, matmul_col});
+  auto out_shape = out_tensors_.front()->shape();
+  MS_CHECK_TRUE_MSG(!out_shape.empty(), nullptr, "Out-shape is empty.");
+  int matmul_col = out_shape.back();
+  increment_output_ = new (std::nothrow) lite::Tensor(kNumberTypeFloat32, {1, 1, matmul_col});
+  MS_CHECK_TRUE_MSG(increment_output_ != nullptr, nullptr, "Create a new-tensor failed.");
   increment_output_->MallocData();
 
   if (in_tensors_.size() < kAffineMinInputNum) {
@@ -342,7 +359,7 @@ OpParameter *AffineFp32CPUKernel::MatmulParameterCreate() {
   matmul_param->a_transpose_ = origin_matmul->a_transpose_;
   matmul_param->has_bias_ = origin_matmul->has_bias_;
   matmul_param->act_type_ = origin_matmul->act_type_;
-  matmul_param->op_parameter_.thread_num_ = this->context()->thread_num_;
+  matmul_param->op_parameter_.thread_num_ = op_parameter_->thread_num_;
   return reinterpret_cast<OpParameter *>(matmul_param);
 }
 

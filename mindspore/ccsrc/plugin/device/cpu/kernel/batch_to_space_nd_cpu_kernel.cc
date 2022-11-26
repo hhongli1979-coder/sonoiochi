@@ -81,7 +81,7 @@ bool BatchToSpaceNDCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressP
   const auto *input = reinterpret_cast<T *>(inputs[0]->addr);
   auto *output = reinterpret_cast<T *>(outputs[0]->addr);
   int ret = memset_s(output, outputs[0]->size, 0, sizeof(T) * LongToSize(output_size_));
-  if (ret != 0) {
+  if (ret != EOK) {
     MS_LOG(ERROR) << "For '" << kernel_name_ << "', memset_s error. Error no: " << ret;
   }
 
@@ -144,9 +144,9 @@ bool BatchToSpaceNDCpuKernelMod::Init(const BaseOperatorPtr &base_operator, cons
 int BatchToSpaceNDCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
                                        const std::vector<KernelTensorPtr> &outputs,
                                        const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost) {
-  if (KernelMod::Resize(base_operator, inputs, outputs, inputsOnHost) == KRET_RESIZE_FAILED) {
+  if (auto res = KernelMod::Resize(base_operator, inputs, outputs, inputsOnHost); res != KRET_OK) {
     MS_LOG(WARNING) << kernel_name_ << " reinit failed.";
-    return KRET_RESIZE_FAILED;
+    return res;
   }
   // get input_shape
   input_shape_ = inputs.at(kIndex0)->GetShapeVector();

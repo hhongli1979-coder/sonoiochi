@@ -15,6 +15,7 @@
 """Geometric Distribution"""
 import numpy as np
 from mindspore.ops import operations as P
+from mindspore.ops.operations import _inner_ops as inner
 from mindspore.ops import composite as C
 from mindspore._checkparam import Validator
 from mindspore.common import dtype as mstype
@@ -157,11 +158,11 @@ class Geometric(Distribution):
         self.log = log_generic
         self.squeeze = P.Squeeze(0)
         self.cast = P.Cast()
-        self.const = P.ScalarToArray()
+        self.const = P.ScalarToTensor()
         self.dtypeop = P.DType()
         self.fill = P.Fill()
         self.floor = P.Floor()
-        self.issubclass = P.IsSubClass()
+        self.issubclass = inner.IsSubClass()
         self.less = P.Less()
         self.pow = P.Pow()
         self.select = P.Select()
@@ -324,8 +325,8 @@ class Geometric(Distribution):
             sample_shape = (1,)
         else:
             sample_shape = origin_shape
-        minval = self.const(self.minval)
-        maxval = self.const(1.0)
+        minval = self.const(self.minval, mstype.float32)
+        maxval = self.const(1.0, mstype.float32)
         sample_uniform = self.uniform(sample_shape, minval, maxval, self.seed)
         sample = self.floor(self.log(sample_uniform) / self.log(1.0 - probs1))
         value = self.cast(sample, self.dtype)

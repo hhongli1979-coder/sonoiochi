@@ -15,45 +15,71 @@
 
 """Operators for linalg."""
 
-from ..._checkparam import Validator
-from ..primitive import Primitive, prim_attr_register
+from __future__ import absolute_import
+from mindspore._checkparam import Validator
+from mindspore.ops.primitive import Primitive
+from mindspore.ops.primitive import prim_attr_register
+
+
+class Geqrf(Primitive):
+    r"""
+    Geqrf is a low-level function for computing QR decompositions. This function returns two tensors
+    (y, tau).
+
+
+    Computes a QR decomposition of `x`. Both `Q` and `R` matrices are stored in the same output tensor `y`.
+    The elements of `R` are stored on and above the diagonal.
+    Elementary reflectors (or Householder vectors) implicitly defining matrix `Q` are stored below the diagonal.
+
+
+    Inputs:
+        - **x** (Tensor) - Tensor of shape :math:`(*, m, n)`, input must be a matrix greater than or equal to 2D,
+          with dtype of float32, float64, complex64, complex128.
+
+    Outputs:
+        - **y** (Tensor) - Tensor of shape :math:`(*, m, n)`, has the same dtype as the `x`.
+        - **tau** (Tensor) - Tensor of shape :math:`(*, p)` and :math:`p = min(m, n)`, has the same dtype as the `x`.
+
+    Raises:
+        TypeError: If `x` is not a Tensor.
+        TypeError: If the dtype of `x` is neither float32, float64, complex64, complex128.
+        ValueError: If `x` dimension is less than 2
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> input_x = Tensor(np.array([[-2.0, -1.0], [1.0, 2.0]]).astype(np.float32))
+        >>> geqrf = ops.Geqrf()
+        >>> y, tau = geqrf(input_x)
+        >>> print(y)
+        [[ 2.236068   1.7888544]
+         [-0.236068   1.3416407]]
+        >>> print(tau)
+        [1.8944271 0.       ]
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        """Initialize Geqrf"""
+        self.init_prim_io_names(inputs=['x'], outputs=['y', 'tau'])
 
 
 class Svd(Primitive):
     """
-    Refer to :func:`mindspore.ops.svd` for more detail.
+    Computes the singular value decompositions of one or more matrices.
 
-    Args:
-        full_matrices (bool, optional): If true, compute full-sized :math:`U` and :math:`V`. If false, compute
-                                        only the leading P singular vectors. P is the minimum of M and N.
-                                        M, N is the row, col of the input matrix. Default: False.
-        compute_uv (bool, optional): If true, compute the left and right singular vectors.
-                                     If false, compute only the singular values. Default: True.
-
-    Inputs:
-        - **a**  (Tensor): Tensor of the matrices to be decomposed. The shape should be :math:`(*, M, N)`.
-
-    Outputs:
-        - **s**  (Tensor) - Singular values. The shape is :math:`(*, P)`.
-        - **u**  (Tensor) - Left singular vectors. If compute_uv is False, u will be an empty tensor.
-          The shape is :math:`(*, M, P)`. If full_matrices is True, the shape will be :math:`(*, M, M)`.
-        - **v**  (Tensor) - Right singular vectors. If compute_uv is False, v will be an empty tensor.
-          The shape is :math:`(*, P, N)`. If full_matrices is True, the shape will be :math:`(*, N, N)`.
-
-    Raises:
-        TypeError: If full_matrices or compute_uv is not the type of bool.
-        TypeError: If the rank of input less than 2.
-        TypeError: If the type of input is not one of the following dtype: mstype.float32, mstype.float64.
+    Refer to :func:`mindspore.ops.svd` for more details.
 
     Supported Platforms:
         ``GPU``
 
     Examples:
         >>> import numpy as np
-        >>> from mindspore import Tensor, context
-        >>> from mindspore.ops.operations import linalg_ops as linalg
-        >>> context.set_context(device_target="CPU")
-        >>> svd = linalg.Svd(full_matrices=True, compute_uv=True)
+        >>> from mindspore import Tensor, set_context
+        >>> from mindspore import ops
+        >>> set_context(device_target="CPU")
+        >>> svd = ops.Svd(full_matrices=True, compute_uv=True)
         >>> a = Tensor(np.array([[1, 2], [-4, -5], [2, 1]]).astype(np.float32))
         >>> s, u, v = svd(a)
         >>> print(s)

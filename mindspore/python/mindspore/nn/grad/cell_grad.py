@@ -18,9 +18,10 @@ from __future__ import absolute_import
 from mindspore.nn.cell import Cell
 from mindspore.ops import composite as C
 from mindspore.ops import operations as P
+from mindspore.ops.operations import _inner_ops as inner
 from mindspore.ops.primitive import Primitive
 from mindspore.common import dtype as mstype
-from mindspore.common.api import ms_function
+from mindspore.common.api import jit
 from mindspore.common._decorator import deprecated
 
 
@@ -80,12 +81,11 @@ class Jvp(Cell):
         self.first_grad_single_value = _FirstGradSingleValue(fn)
         self.first_grad_single_value.add_flags(enable_tuple_grad_first=True)
         self.second_grad_op = C.GradOperation(sens_param=True)
-        self.issubclass_ = P.IsSubClass()
+        self.issubclass_ = inner.IsSubClass()
         self.typeof = Primitive('typeof')
         self.make_tuple = Primitive('MakeTuple')
-        self.tuple_len = Primitive("tuple_len")
 
-    @ms_function
+    @jit
     def construct(self, *args):
         """construct for jvp."""
         jvp_input = args[0:-1]
@@ -94,12 +94,12 @@ class Jvp(Cell):
 
         if self.issubclass_(self.typeof(output), mstype.tuple_):
             u = self.make_tuple()
-            for i in range(self.tuple_len(output)):
+            for i in range(len(output)):
                 u = u + self.make_tuple(self.oneslike(output[i]))
         else:
             u = self.oneslike(output)
 
-        if self.tuple_len(jvp_input) == 1:
+        if len(jvp_input) == 1:
             second_gradient_net = self.second_grad_op(self.first_grad_single_value)
             gradient_output = second_gradient_net(u, jvp_input, v)
         else:
@@ -122,21 +122,20 @@ class _JvpInner(Cell):
         self.first_grad_single_value = _JvpFirstGradSingleValue()
         self.first_grad_single_value.add_flags(enable_tuple_grad_first=True)
         self.second_grad_op = C.GradOperation(sens_param=True)
-        self.issubclass_ = P.IsSubClass()
+        self.issubclass_ = inner.IsSubClass()
         self.typeof = Primitive('typeof')
         self.make_tuple = Primitive('MakeTuple')
-        self.tuple_len = Primitive("tuple_len")
 
     def compute_jvp(self, fn, v, jvp_input, output):
         """Compute the jacobian-vector-product of the given fn, vector, inputs and outputs."""
         if self.issubclass_(self.typeof(output), mstype.tuple_):
             u = self.make_tuple()
-            for i in range(self.tuple_len(output)):
+            for i in range(len(output)):
                 u = u + self.make_tuple(self.oneslike(output[i]))
         else:
             u = self.oneslike(output)
 
-        if self.tuple_len(jvp_input) == 1:
+        if len(jvp_input) == 1:
             second_gradient_net = self.second_grad_op(self.first_grad_single_value)
             gradient_output = second_gradient_net(u, fn, jvp_input, v)
         else:
@@ -182,40 +181,15 @@ class Vjp(Cell):
         self.fn = fn
         self.grad = C.GradOperation(get_all=True, sens_param=True)
         self.grad_single_value = C.GradOperation(sens_param=True)
-        self.issubclass_ = P.IsSubClass()
+        self.issubclass_ = inner.IsSubClass()
         self.typeof = Primitive('typeof')
-        self.tuple_len = Primitive("tuple_len")
 
-    @ms_function
+    @jit
     def construct(self, *args):
         front_input = args[0:-1]
         output = self.fn(*front_input)
-        if self.tuple_len(front_input) == 1:
+        if len(front_input) == 1:
             gradient_output = self.grad_single_value(self.fn)(*args)
         else:
             gradient_output = self.grad(self.fn)(*args)
-        return output, gradient_output
-
-
-class _VjpInner(Cell):
-    """
-    Computes the dot product between a vector `v` and the Jacobian of the given network at the point
-    given by the inputs. This class implements the inner process of function vjp.
-    """
-
-    def __init__(self):
-        super(_VjpInner, self).__init__()
-        self.grad = C.GradOperation(get_all=True, sens_param=True)
-        self.grad_single_value = C.GradOperation(sens_param=True)
-        self.tuple_len = Primitive("tuple_len")
-
-    def construct(self, *args):
-        fn = args[0]
-        front_input = args[1:-1]
-        input_with_v = args[1:]
-        output = fn(*front_input)
-        if self.tuple_len(front_input) == 1:
-            gradient_output = self.grad_single_value(fn)(*input_with_v)
-        else:
-            gradient_output = self.grad(fn)(*input_with_v)
         return output, gradient_output

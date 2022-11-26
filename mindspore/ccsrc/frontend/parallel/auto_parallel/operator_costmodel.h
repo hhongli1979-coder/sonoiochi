@@ -232,6 +232,7 @@ class SqrtCost : public CastCost {
 using TanhCost = SqrtCost;
 using EluCost = SqrtCost;
 using ReLUCost = SqrtCost;
+using identityCost = SqrtCost;
 using SigmoidCost = SqrtCost;
 using ReciprocalCost =
   SqrtCost;  // The derivative of 'Reciprocal' is different on 'Ascend' and 'GPU'. Here, 'Ascend' is chosen
@@ -666,6 +667,8 @@ using BitwiseOrCost = SubCost;
 using BitwiseXorCost = SubCost;
 using AddNCost = SubCost;
 using InplaceAddCost = SubCost;
+using InplaceSubCost = InplaceAddCost;
+using InplaceUpdateCost = InplaceAddCost;
 using MaskedFillCost = SubCost;
 
 class MulCost : public SubCost {
@@ -1188,6 +1191,70 @@ class MatmulDDSCost : public OperatorCost {
   void CalculateInputsInMemory(const std::map<size_t, bool> &prev_output_in_mem) override;
 };
 using MatmulDDSCostPtr = std::shared_ptr<MatmulDDSCost>;
+
+class ScatterMathOpsCost : public OperatorCost {
+ public:
+  ScatterMathOpsCost() : OperatorCost() {}
+  ~ScatterMathOpsCost() override = default;
+
+  double GetCommCost(const std::vector<TensorInfo> &inputs, const std::vector<TensorInfo> &outputs,
+                     int64_t stage_id) const override {
+    return GetForwardCommCost(inputs, outputs, stage_id) + GetBackwardCommCost(inputs, outputs, stage_id);
+  }
+  double GetForwardCommCost(const std::vector<TensorInfo> &inputs, const std::vector<TensorInfo> &outputs,
+                            int64_t stage_id) const override {
+    return 0.0;
+  }
+  double GetBackwardCommCost(const std::vector<TensorInfo> &inputs, const std::vector<TensorInfo> &outputs,
+                             int64_t stage_id) const override {
+    return 0.0;
+  }
+  double GetComputationCost(const std::vector<TensorInfo> &inputs, const std::vector<TensorInfo> &outputs,
+                            int64_t stage_id) const override {
+    return GetForwardComputationCost(inputs, outputs, stage_id) + GetBackwardComputationCost(inputs, outputs, stage_id);
+  }
+  double GetForwardComputationCost(const std::vector<TensorInfo> &inputs, const std::vector<TensorInfo> &outputs,
+                                   int64_t stage_id) const override;
+  double GetBackwardComputationCost(const std::vector<TensorInfo> &inputs, const std::vector<TensorInfo> &outputs,
+                                    int64_t stage_id) const override {
+    return 0.0;
+  }
+  // Not taking account of output
+  void CalculateOutputInMemory() override { is_output_should_in_memory_ = false; }
+  // Not Taking account of input
+  void CalculateInputsInMemory(const std::map<size_t, bool> &prev_output_in_mem) override {
+    is_inputs_should_in_memory_[0] = true;
+  }
+
+  void set_is_split_axis(bool is_split_axis) { is_split_axis_ = is_split_axis; }
+  void set_coefficient(int32_t input_coefficient, int32_t indices_coefficient, int32_t updates_coefficient) {
+    input_coefficient_ = input_coefficient;
+    indices_coefficient_ = indices_coefficient;
+    updates_coefficient_ = updates_coefficient;
+  }
+
+ protected:
+  bool is_split_axis_ = false;
+  int32_t input_coefficient_ = 1;
+  int32_t indices_coefficient_ = 3;
+  int32_t updates_coefficient_ = 2;
+};
+
+class ScatterNdOpsCost : public ScatterMathOpsCost {
+ public:
+  ScatterNdOpsCost() : ScatterMathOpsCost() {}
+  ~ScatterNdOpsCost() override = default;
+};
+
+class TensorScatterOpsCost : public ScatterMathOpsCost {
+ public:
+  TensorScatterOpsCost() : ScatterMathOpsCost() {}
+  ~TensorScatterOpsCost() override = default;
+  double GetBackwardComputationCost(const std::vector<TensorInfo> &inputs, const std::vector<TensorInfo> &outputs,
+                                    int64_t stage_id) const override;
+  double GetBackwardCommCost(const std::vector<TensorInfo> &inputs, const std::vector<TensorInfo> &outputs,
+                             int64_t stage_id) const override;
+};
 
 class CropAndResizeCost : public OperatorCost {
  public:

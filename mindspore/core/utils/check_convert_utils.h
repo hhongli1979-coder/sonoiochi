@@ -285,6 +285,8 @@ class MS_CORE_API CheckAndConvertUtils {
     return arg;
   }
 
+  static ShapeVector CheckTensorShapeSame(const std::map<std::string, BaseShapePtr> &shapes,
+                                          const std::vector<int64_t> &check_shape, const std::string &prim_name);
   static TypePtr CheckTensorTypeSame(const std::map<std::string, TypePtr> &types, const std::set<TypePtr> &check_list,
                                      const std::string &prim_name);
   static ShapeVector CheckTensorIntValue(const std::string &type_name, const ValuePtr &value,
@@ -325,6 +327,10 @@ class MS_CORE_API CheckAndConvertUtils {
                              const int64_t match_value, const std::string &prim_name);
   static bool HasDynamicShapeInput(const AbstractBasePtrList &abs_list);
   static void GetFormatStringVal(const PrimitivePtr &prim, std::string *format);
+  static void CheckAbstractShapeSame(const AbstractBasePtr &abs1, const AbstractBasePtr &abs2,
+                                     const std::string &prim_name, const std::string &name1, const std::string &name2);
+  static void CheckAbstractTypeIdSame(const AbstractBasePtr &abs1, const AbstractBasePtr &abs2,
+                                      const std::string &prim_name, const std::string &name1, const std::string &name2);
 
  private:
   static TypePtr _CheckTypeSame(const std::map<std::string, TypePtr> &args, const std::string &prim_name,

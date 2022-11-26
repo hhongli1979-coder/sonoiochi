@@ -47,8 +47,16 @@ void SetPadList(const PrimitivePtr &primitive, const std::vector<int64_t> &dout_
   MS_EXCEPTION_IF_NULL(attr_pad_list_prt);
   int64_t pad_mode;
   CheckAndConvertUtils::GetPadModEnumValue(primitive->GetAttr(kPadMode), &pad_mode, true);
+
   ShapeVector pad_list = {0, 0, 0, 0};
-  if (!attr_pad_list_prt->isa<None>()) {
+  auto is_valid_pad_attr = [&attr_pad_list_prt]() -> bool {
+    if (attr_pad_list_prt->isa<None>()) {
+      return false;
+    }
+    auto attr_pad_list = GetValue<ShapeVector>(attr_pad_list_prt);
+    return std::all_of(attr_pad_list.begin(), attr_pad_list.end(), [](int64_t val) { return val >= 0; });
+  };
+  if (is_valid_pad_attr()) {
     pad_list = GetValue<ShapeVector>(attr_pad_list_prt);
   } else if (pad_mode == SAME) {
     auto stride_h = stride[2];
@@ -57,20 +65,20 @@ void SetPadList(const PrimitivePtr &primitive, const std::vector<int64_t> &dout_
     auto kernel_w = kernel_size[1];
     auto dilation_h = dilation[2];
     auto dilation_w = dilation[3];
-    int64_t pad_top = abstract::Shape::SHP_ANY;
-    int64_t pad_bottom = abstract::Shape::SHP_ANY;
-    int64_t pad_left = abstract::Shape::SHP_ANY;
-    int64_t pad_right = abstract::Shape::SHP_ANY;
-    if (dout_shape_norm[kInputIndex2] != abstract::Shape::SHP_ANY &&
-        x_size_v[kInputIndex2] != abstract::Shape::SHP_ANY) {
+    int64_t pad_top = abstract::Shape::kShapeDimAny;
+    int64_t pad_bottom = abstract::Shape::kShapeDimAny;
+    int64_t pad_left = abstract::Shape::kShapeDimAny;
+    int64_t pad_right = abstract::Shape::kShapeDimAny;
+    if (dout_shape_norm[kInputIndex2] != abstract::Shape::kShapeDimAny &&
+        x_size_v[kInputIndex2] != abstract::Shape::kShapeDimAny) {
       auto pad_needed_h =
         (dout_shape_norm[kInputIndex2] - 1) * stride_h + dilation_h * (kernel_h - 1) + 1 - x_size_v[kInputIndex2];
       pad_needed_h = 0 > pad_needed_h ? 0 : pad_needed_h;
       pad_top = pad_needed_h / 2;
       pad_bottom = pad_needed_h - pad_top;
     }
-    if (dout_shape_norm[kInputIndex3] != abstract::Shape::SHP_ANY &&
-        x_size_v[kInputIndex3] != abstract::Shape::SHP_ANY) {
+    if (dout_shape_norm[kInputIndex3] != abstract::Shape::kShapeDimAny &&
+        x_size_v[kInputIndex3] != abstract::Shape::kShapeDimAny) {
       auto pad_needed_w =
         (dout_shape_norm[kInputIndex3] - 1) * stride_w + dilation_w * (kernel_w - 1) + 1 - x_size_v[kInputIndex3];
       pad_needed_w = pad_needed_w > 0L ? pad_needed_w : 0L;

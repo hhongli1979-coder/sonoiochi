@@ -53,7 +53,7 @@ std::vector<KernelAttr> NativeCpuKernelMod::GetSupportFromOpLib(const std::strin
   static std::set<std::string> same_op_name = {"Concat", "Pack", "Stack",        "Split",        "Transpose",
                                                "Unpack", "AddN", "ConcatOffset", "DynamicStitch"};
   std::vector<KernelAttr> support_kernel_attrs;
-  auto op_info = mindspore::kernel::OpLib::FindOp(kernel_name, kernel::OpImplyType::kCPU);
+  auto op_info = mindspore::kernel::OpLib::FindOp(kernel_name, kernel::OpImplyType::kImplyCPU);
   if (op_info == nullptr) {
     MS_LOG(WARNING) << "Not find op[" << kernel_name << "] in cpu. For more details, "
                     << "please refer to the list of supported cpu operations at https://www.mindspore.cn.";
@@ -89,10 +89,9 @@ std::vector<KernelAttr> NativeCpuKernelMod::GetSupportFromOpLib(const std::strin
   return support_kernel_attrs;
 }
 
-int DeprecatedNativeCpuKernelMod::Resize(const BaseOperatorPtr &base_operator,
-                                         const std::vector<KernelTensorPtr> &inputs,
-                                         const std::vector<KernelTensorPtr> &outputs,
-                                         const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost) {
+int DeprecatedNativeCpuKernelMod::Resize(const BaseOperatorPtr &, const std::vector<KernelTensorPtr> &,
+                                         const std::vector<KernelTensorPtr> &,
+                                         const std::map<uint32_t, tensor::TensorPtr> &) {
   auto cnode = cnode_ptr_.lock();
   MS_EXCEPTION_IF_NULL(cnode);
   MS_LOG(DEBUG) << "Update Args: " << cnode->fullname_with_scope();
@@ -169,7 +168,8 @@ void CPUKernelUtils::ExpandDimsTo4(ShapeVector *shape) {
 }
 
 size_t CPUKernelUtils::CalcOffset(const ShapeVector &shape, size_t dim0, size_t dim1, size_t dim2, size_t dim3) {
-  size_t offset = dim0 * shape[1] * shape[2] * shape[3] + dim1 * shape[2] * shape[3] + dim2 * shape[3] + dim3;
+  size_t offset = dim0 * LongToSize(shape[1]) * LongToSize(shape[2]) * LongToSize(shape[3]) +
+                  dim1 * LongToSize(shape[2]) * LongToSize(shape[3]) + dim2 * LongToSize(shape[3]) + dim3;
   return offset;
 }
 
@@ -564,7 +564,7 @@ ShapeVector CPUKernelUtils::GetBroadcastShape(const ShapeVector &x, const ShapeV
   size_t length = x_len < y_len ? x_len : y_len;
   ShapeVector broadcast_shape;
   ShapeVector broadcast_shape_back;
-  for (int i = -length; i < 0; ++i) {
+  for (int i = -SizeToInt(length); i < 0; ++i) {
     if (x[x_len + i] == 1) {
       broadcast_shape_back.push_back(y[y_len + i]);
     } else if (y[y_len + i] == 1) {
@@ -610,6 +610,67 @@ int Sign(float x) {
     return -1;
   }
   return 0;
+}
+void GetBroadCastIndex(const std::vector<size_t> &unaligned_input_shape, const std::vector<size_t> &output_shape,
+                       std::vector<size_t> *index_list) {
+  // Given unaligned input shape and output shape, this function returns the mapping
+  // from indices of output (logical) to corespondingly real input indices (physical).
+  // The return will write to index_list, whose size is equal to total elements of output.
+  constexpr size_t kIsCloseMaxDim = 10;
+  size_t logical_shape[kIsCloseMaxDim];
+  size_t physical_shape[kIsCloseMaxDim];
+  size_t size = 0, output_size = 1;
+  // Align input shape to output shape by filling one into the outermost dimension.
+  std::vector<size_t> input_shape(output_shape.size());
+  for (size_t i = 0, j = output_shape.size() - unaligned_input_shape.size(); i < output_shape.size(); i++) {
+    input_shape[i] = i < j ? 1 : unaligned_input_shape[i - j];
+  }
+  // Get logical shape and physical shape of input. Moreover, we will merge the dimensions with same
+  // (logical or physical) property.
+  for (size_t i = output_shape.size(); i > 0;) {
+    size_t stride = 1;
+    bool change = false, is_valid = false;
+    while (i > 0 && input_shape[i - 1] == output_shape[i - 1]) {
+      stride *= output_shape[i - 1];
+      change = is_valid = true;
+      --i;
+    }
+    if (change) {
+      output_size *= stride;
+      logical_shape[size] = physical_shape[size] = stride;
+      size++;
+    }
+    change = false;
+    stride = 1;
+    while (i > 0 && input_shape[i - 1] == 1) {
+      stride *= output_shape[i - 1];
+      change = is_valid = true;
+      --i;
+    }
+    if (change) {
+      output_size *= stride;
+      logical_shape[size] = 1;
+      physical_shape[size] = stride;
+      size++;
+    }
+    if (!is_valid) {
+      MS_LOG(EXCEPTION) << "Both shape are not able to broadcast, input shape is " << unaligned_input_shape
+                        << " and output shape is " << output_shape;
+    }
+  }
+  // Get the flatten input indices according to "logical_shape" and "physical_shape".
+  size_t offset = 1;
+  size_t stride = 1;
+  index_list->resize(output_size);
+  (*index_list)[0] = 0;  // First element is set to 0.
+  for (size_t i = 0; i < size; ++i) {
+    size_t increment = (logical_shape[i] == physical_shape[i] ? stride : 0);
+    for (size_t j = 0; j < (physical_shape[i] - 1) * offset; ++j) {
+      (*index_list)[offset + j] = (*index_list)[j] + increment;
+    }
+    offset *= physical_shape[i];
+    stride *= logical_shape[i];
+  }
 }
 }  // namespace kernel
 }  // namespace mindspore

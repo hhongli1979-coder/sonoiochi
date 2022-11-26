@@ -27,14 +27,14 @@ constexpr int64_t kOne = 1;
 constexpr int64_t kTwo = 2;
 constexpr int64_t kSparseTensorToCSRSparseMatrixInputsNum = 3;
 constexpr int64_t kSparseTensorToCSRSparseMatrixOutputsNum = 5;
-constexpr int64_t kInputIndex0 = 0;
-constexpr int64_t kInputIndex1 = 1;
-constexpr int64_t kInputIndex2 = 2;
-constexpr int64_t kOutputIndex0 = 0;
-constexpr int64_t kOutputIndex1 = 1;
-constexpr int64_t kOutputIndex2 = 2;
-constexpr int64_t kOutputIndex3 = 3;
-constexpr int64_t kOutputIndex4 = 4;
+constexpr size_t kInputIndex0 = 0;
+constexpr size_t kInputIndex1 = 1;
+constexpr size_t kInputIndex2 = 2;
+constexpr size_t kOutputIndex0 = 0;
+constexpr size_t kOutputIndex1 = 1;
+constexpr size_t kOutputIndex2 = 2;
+constexpr size_t kOutputIndex3 = 3;
+constexpr size_t kOutputIndex4 = 4;
 constexpr int64_t kInitPrevBatch = -1;
 constexpr char kKernelName[] = "SparseTensorToCSRSparseMatrix";
 
@@ -50,24 +50,30 @@ constexpr char kKernelName[] = "SparseTensorToCSRSparseMatrix";
     .AddOutputAttr(kNumberType##t8)
 }  // namespace
 
-void SparseTensorToCSRSparseMatrixCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
-  indice_type_ = AnfAlgo::GetInputDeviceDataType(kernel_node, kInputIndex0);
-  value_type_ = AnfAlgo::GetInputDeviceDataType(kernel_node, kInputIndex1);
-  MS_EXCEPTION_IF_NULL(kernel_node);
-  kernel_name_ = common::AnfAlgo::GetCNodeName(kernel_node);
-  node_wpt_ = kernel_node;
-  auto x_indices_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, kZero);
-  total_nnz_ = x_indices_shape[0];
-  auto input_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, kInputIndex2);
-  rank_ = input_shape[0];
-  int64_t input_num = common::AnfAlgo::GetInputTensorNum(kernel_node);
-  CHECK_KERNEL_INPUTS_NUM(input_num, kSparseTensorToCSRSparseMatrixInputsNum, kKernelName);
-  int64_t output_num = common::AnfAlgo::GetOutputTensorNum(kernel_node);
-  CHECK_KERNEL_OUTPUTS_NUM(output_num, kSparseTensorToCSRSparseMatrixOutputsNum, kKernelName);
-  if (rank_ != kRankWithoutBatch && rank_ != kRankWithBatch) {
-    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the input x_dense_shape should "
-                      << "have rank 2 or 3, but got " << rank_ << ".";
+bool SparseTensorToCSRSparseMatrixCpuKernelMod::Init(const BaseOperatorPtr &base_operator,
+                                                     const std::vector<KernelTensorPtr> &inputs,
+                                                     const std::vector<KernelTensorPtr> &outputs) {
+  MS_EXCEPTION_IF_NULL(base_operator);
+  kernel_name_ = base_operator->name();
+  indice_type_ = inputs.at(kIndex0)->GetDtype();
+  value_type_ = inputs.at(kIndex1)->GetDtype();
+  CHECK_KERNEL_INPUTS_NUM(inputs.size(), kSparseTensorToCSRSparseMatrixInputsNum, kernel_name_);
+  CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kSparseTensorToCSRSparseMatrixOutputsNum, kernel_name_);
+  return true;
+}
+
+int SparseTensorToCSRSparseMatrixCpuKernelMod::Resize(const BaseOperatorPtr &base_operator,
+                                                      const std::vector<KernelTensorPtr> &inputs,
+                                                      const std::vector<KernelTensorPtr> &outputs,
+                                                      const std::map<uint32_t, tensor::TensorPtr> &) {
+  if (auto ret = KernelMod::Resize(base_operator, inputs, outputs); ret != KRET_OK) {
+    return ret;
   }
+  auto x_indices_shape = inputs.at(kIndex0)->GetShapeVector();
+  total_nnz_ = x_indices_shape[0];
+  auto input_shape = inputs.at(kIndex2)->GetShapeVector();
+  rank_ = input_shape[0];
+  return KRET_OK;
 }
 
 bool SparseTensorToCSRSparseMatrixCpuKernelMod::Launch(const std::vector<kernel::AddressPtr> &inputs,
@@ -118,23 +124,6 @@ bool SparseTensorToCSRSparseMatrixCpuKernelMod::Launch(const std::vector<kernel:
       MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', dtype of indices should be int32 or int64, "
                         << "but got " << TypeIdToType(indice_type_)->ToString() << ".";
   }
-  auto node_ = node_wpt_.lock();
-  if (!node_) {
-    MS_LOG(EXCEPTION) << "node_wpt_ is expired.";
-  }
-  int64_t output_nm = common::AnfAlgo::GetOutputTensorNum(node_);
-  std::vector<TypeId> dtypes(output_nm);
-  for (int64_t i = 0; i < output_nm; i++) {
-    dtypes[i] = AnfAlgo::GetOutputDeviceDataType(node_, i);
-  }
-  std::vector<int64_t> dense_shape_dims{rank_};
-  std::vector<int64_t> batch_pointers_dims{batch_size_ + kOne};
-  std::vector<int64_t> row_pointers_dims{batch_size_ * (num_rows_ + kOne)};
-  std::vector<int64_t> col_indices_dims{total_nnz_};
-  std::vector<int64_t> values_dims{total_nnz_};
-  std::vector<std::vector<int64_t>> shapes{dense_shape_dims, batch_pointers_dims, row_pointers_dims, col_indices_dims,
-                                           values_dims};
-  common::AnfAlgo::SetOutputInferTypeAndShape(dtypes, shapes, node_.get());
   return true;
 }
 
@@ -175,22 +164,22 @@ void SparseTensorToCSRSparseMatrixCpuKernelMod::LaunchKernel(const std::vector<k
     }
   } else {
     for (int64_t i = kZero; i < total_nnz_; ++i) {
-      int64_t cur_batch = x_indices[i * rank_];
+      int64_t cur_batch = static_cast<int64_t>(x_indices[i * rank_]);
       y_row_pointers_addr[cur_batch * (num_rows_ + kOne) + x_indices[i * rank_ + kOne] + kOne] += kOne;
       y_col_indices_addr[i] = x_indices[i * rank_ + kTwo];
-      while (prev_batch < SizeToLong(cur_batch)) {
+      while (prev_batch < cur_batch) {
         y_batch_pointers_addr[prev_batch + kOne] = indiceT(i);
         ++prev_batch;
       }
     }
   }
-  while (prev_batch < SizeToLong(batch_size_)) {
+  while (prev_batch < batch_size_) {
     y_batch_pointers_addr[prev_batch + kOne] = total_nnz_;
     ++prev_batch;
   }
   for (int64_t batch_idx = 0; batch_idx < batch_size_; ++batch_idx) {
     auto *row_ptr_batch = y_row_pointers_addr + batch_idx * (num_rows_ + kOne);
-    std::partial_sum(row_ptr_batch, row_ptr_batch + num_rows_ + kOne, row_ptr_batch);
+    (void)std::partial_sum(row_ptr_batch, row_ptr_batch + num_rows_ + kOne, row_ptr_batch);
   }
 }
 std::vector<KernelAttr> SparseTensorToCSRSparseMatrixCpuKernelMod::GetOpSupport() {

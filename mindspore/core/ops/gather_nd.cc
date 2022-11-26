@@ -32,6 +32,9 @@ abstract::ShapePtr GatherNdInferShape(const PrimitivePtr &primitive, const std::
   auto prim_name = primitive->name();
   auto input_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape())[kShape];
   auto indices_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[1]->BuildShape())[kShape];
+  if (IsDynamicRank(input_shape) || IsDynamic(indices_shape)) {
+    return std::make_shared<abstract::Shape>(ShapeVector{abstract::Shape::kShapeRankAny});
+  }
   auto input_rank = input_shape.size();
   auto indices_rank = indices_shape.size();
   (void)CheckAndConvertUtils::CheckInteger("Input of indices data", SizeToLong(input_rank), kGreaterEqual,
@@ -40,9 +43,14 @@ abstract::ShapePtr GatherNdInferShape(const PrimitivePtr &primitive, const std::
   for (size_t i = 0; i < indices_rank - 1; i++) {
     output_shape.push_back(indices_shape[i]);
   }
+
+  if (indices_rank >= 1 && indices_shape[indices_rank - 1] < 0) {
+    return std::make_shared<abstract::Shape>(std::vector<int64_t>{abstract::Shape::kShapeRankAny});
+  }
   for (size_t i = LongToSize(indices_shape[indices_rank - 1]); i < input_rank; ++i) {
     output_shape.push_back(input_shape[i]);
   }
+
   return std::make_shared<abstract::Shape>(output_shape);
 }
 
@@ -51,7 +59,7 @@ TypePtr GatherNdInferType(const PrimitivePtr &primitive, const std::vector<Abstr
   auto x_type = input_args[kInputIndex0]->BuildType();
   auto indices_type = input_args[kInputIndex1]->BuildType();
   std::set<TypePtr> check_list(common_valid_types_with_complex);
-  check_list.insert(kBool);
+  (void)check_list.insert(kBool);
   (void)CheckAndConvertUtils::CheckTensorTypeValid("indices", indices_type, int_types, "GatherNd");
   (void)CheckAndConvertUtils::CheckTensorTypeValid("x", x_type, check_list, "GatherNd");
   return x_type;

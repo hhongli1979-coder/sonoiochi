@@ -14,12 +14,12 @@
 # ============================================================================
 """Operations for random number generators."""
 from mindspore.ops.primitive import constexpr
-from .. import operations as P
-from .. import functional as F
-from .multitype_ops import _constexpr_utils as const_utils
-from ...common import dtype as mstype
-from ...common.seed import _get_graph_seed
-from ...common.api import _function_forbid_reuse
+from mindspore.ops import operations as P
+from mindspore.ops import functional as F
+from mindspore.ops.composite.multitype_ops import _constexpr_utils as const_utils
+from mindspore.common import dtype as mstype
+from mindspore.common.seed import _get_graph_seed
+from mindspore.common.api import _function_forbid_reuse
 
 
 @constexpr(reuse_result=False)
@@ -52,8 +52,9 @@ def normal(shape, mean, stddev, seed=None):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
-        >>> from mindspore import Tensor, ops
         >>> import mindspore
+        >>> import numpy as np
+        >>> from mindspore import Tensor, ops
         >>> shape = (3, 1, 2)
         >>> mean = Tensor(np.array([[3, 4], [5, 6]]), mindspore.float32)
         >>> stddev = Tensor(1.0, mindspore.float32)
@@ -104,7 +105,7 @@ def laplace(shape, mean, lambda_param, seed=None):
           With float32 data type.
         lambda_param (Tensor): The parameter used for controlling the variance of this random distribution. The
           variance of Laplace distribution is equal to twice the square of lambda_param. With float32 data type.
-        seed (int): Seed is used as entropy source for Random number engines generating pseudo-random numbers.
+        seed (int, optional): Seed is used as entropy source for Random number engines generating pseudo-random numbers.
           Default: None, which will be treated as 0.
 
     Returns:
@@ -227,8 +228,9 @@ def gamma(shape, alpha, beta, seed=None):
         ``Ascend``
 
     Examples:
-        >>> from mindspore import Tensor, ops
         >>> import mindspore
+        >>> import numpy as np
+        >>> from mindspore import Tensor, ops
         >>> # case 1: alpha_shape is (2, 2)
         >>> shape = (3, 1, 2)
         >>> alpha = Tensor(np.array([[3, 4], [5, 6]]), mindspore.float32)
@@ -345,11 +347,11 @@ def multinomial(inputs, num_sample, replacement=True, seed=None):
         inputs (Tensor): The input tensor containing probabilities, must be 1 or 2 dimensions, with
           float32 data type.
         num_sample (int): Number of samples to draw.
-        replacement (bool, optional): Whether to draw with replacement or not, default True.
+        replacement (bool, optional): Whether to draw with replacement or not, default: True.
         seed (int, optional): Seed is used as entropy source for the random number engines to generate
           pseudo-random numbers, must be non-negative. Default: None.
 
-    Outputs:
+    Returns:
         Tensor, has the same rows with input. The number of sampled indices of each row is `num_samples`.
         The dtype is float32.
 
@@ -362,8 +364,9 @@ def multinomial(inputs, num_sample, replacement=True, seed=None):
         ``GPU``
 
     Examples:
-        >>> from mindspore import Tensor, ops
         >>> import mindspore
+        >>> from mindspore import Tensor, ops
+        >>> from mindspore import dtype as mstype
         >>> # case 1: The output is random, and the length of the output is the same as num_sample.
         >>> x = Tensor([0, 9, 4, 0], mindspore.float32)
         >>> output = ops.multinomial(x, 2)

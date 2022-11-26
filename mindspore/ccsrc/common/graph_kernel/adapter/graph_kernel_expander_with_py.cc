@@ -33,6 +33,7 @@ std::vector<PrimitivePtr> GraphKernelExpanderWithPy::GetExpanderOps() {
     {kAllTarget, OpLevel_0, prim::kPrimErfc},
     {kAllTarget, OpLevel_1, prim::kPrimExpandDims},
     {kAllTarget, OpLevel_0, prim::kPrimGeLU},
+    {kAllTarget, OpLevel_0, prim::kPrimGelu},
     {kAllTarget, OpLevel_0, prim::kPrimGeLUGrad},
     {kAllTarget, OpLevel_0, prim::kPrimSqrtGrad},
     {kAllTarget, OpLevel_0, prim::kPrimSquare},
@@ -58,7 +59,7 @@ std::vector<PrimitivePtr> GraphKernelExpanderWithPy::GetExpanderOps() {
     {kGPUDevice, OpLevel_1, prim::kPrimReduceMean},
     {kGPUDevice, OpLevel_1, prim::kPrimArgMaxWithValue},
     {kGPUDevice, OpLevel_1, prim::kPrimArgMinWithValue},
-    {kGPUDevice, OpLevel_0, prim::kPrimRelu},
+    {kGPUDevice, OpLevel_0, prim::kPrimReLU},
     {kGPUDevice, OpLevel_0, prim::kPrimReluGrad},
     {kGPUDevice, OpLevel_0, prim::kPrimSigmoid},
     {kGPUDevice, OpLevel_0, prim::kPrimSigmoidGrad},
@@ -77,7 +78,7 @@ std::vector<PrimitivePtr> GraphKernelExpanderWithPy::GetExpanderOps() {
     {kCPUDevice, OpLevel_0, prim::kPrimOnesLike},
     {kCPUDevice, OpLevel_0, prim::kPrimBiasAdd},
     {kCPUDevice, OpLevel_1, prim::kPrimBiasAddGrad},
-    {kCPUDevice, OpLevel_0, prim::kPrimRelu},
+    {kCPUDevice, OpLevel_0, prim::kPrimReLU},
     {kCPUDevice, OpLevel_1, prim::kPrimMaximumGrad},
     {kCPUDevice, OpLevel_1, prim::kPrimMinimumGrad},
     {kCPUDevice, OpLevel_1, prim::kPrimAdam},
@@ -95,5 +96,8 @@ std::vector<PrimitivePtr> GraphKernelExpanderWithPy::InitOpList() {
   return GraphKernelExpanderWithPy::GetExpanderOps();
 }
 
-ExpanderPtr GraphKernelExpanderWithPy::InitExpander(const AnfNodePtr &node) { return GetExpander(node, false); }
+ExpanderPtr GraphKernelExpanderWithPy::InitExpander(const AnfNodePtr &node) {
+  auto e = GetExpander(node, false);
+  return InputToAttrDeco::Creator(e);
+}
 }  // namespace mindspore::graphkernel

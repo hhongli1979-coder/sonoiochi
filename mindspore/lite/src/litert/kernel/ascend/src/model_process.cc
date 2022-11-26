@@ -22,6 +22,7 @@
 #include "common/log_adapter.h"
 #include "src/common/utils.h"
 #include "src/common/log_util.h"
+#include "src/litert/kernel/ascend/src/acl_mem_manager.h"
 
 namespace mindspore::kernel {
 namespace acl {
@@ -356,9 +357,6 @@ STATUS ModelProcess::UnLoad() {
 }
 
 STATUS ModelProcess::SetBatchSize(const std::vector<mindspore::MSTensor> &inputs) {
-  for (size_t i = 0; i < inputs.size(); i++) {
-    input_infos_[i].buffer_size = inputs[i].DataSize();
-  }
   auto batch_size_tensor = inputs[inputs.size() - 1];
   size_t data_type_size = lite::DataTypeSize(static_cast<enum TypeId>(batch_size_tensor.DataType()));
   size_t num = 0;
@@ -389,9 +387,6 @@ STATUS ModelProcess::SetBatchSize(const std::vector<mindspore::MSTensor> &inputs
 }
 
 STATUS ModelProcess::SetImageSize(const std::vector<mindspore::MSTensor> &inputs) {
-  for (size_t i = 0; i < inputs.size(); i++) {
-    input_infos_[i].buffer_size = inputs[i].DataSize();
-  }
   auto image_size_tensor = inputs[inputs.size() - 1];
   size_t data_type_size = lite::DataTypeSize(static_cast<enum TypeId>(image_size_tensor.DataType()));
   size_t num = 0;
@@ -477,6 +472,14 @@ bool ModelProcess::IsDynamicBatchSize() { return !GetDynamicBatch().empty(); }
 
 bool ModelProcess::IsDynamicImageSize() { return !GetDynamicImage().empty(); }
 
+void ModelProcess::UpdateBufferSize(const std::vector<mindspore::MSTensor> &inputs) {
+  if (IsDynamicShape()) {
+    for (size_t i = 0; i < inputs.size(); i++) {
+      input_infos_[i].buffer_size = inputs[i].DataSize();
+    }
+  }
+}
+
 STATUS ModelProcess::CheckAndInitInput(const std::vector<mindspore::MSTensor> &inputs) {
   aclError ret;
   inputs_ = aclmdlCreateDataset();
@@ -485,6 +488,7 @@ STATUS ModelProcess::CheckAndInitInput(const std::vector<mindspore::MSTensor> &i
     MS_LOG(ERROR) << "Check input tensor failed.";
     return lite::RET_ERROR;
   }
+  UpdateBufferSize(inputs);
   // copy inputs
   for (size_t i = 0; i < input_infos_.size(); ++i) {
     auto &info = input_infos_[i];
@@ -564,7 +568,8 @@ STATUS ModelProcess::SortTensorInfoByName(const std::vector<mindspore::MSTensor>
       if (name.find((*tensor_info)[j].name) != std::string::npos ||
           (*tensor_info)[j].name.find(name) != std::string::npos) {
         if (i != j) {
-          std::swap((*tensor_info)[i], (*tensor_info)[j]);
+          MS_LOG(WARNING) << "As a reminder, The position of tensor: " << name << " is " << i << ", while "
+                          << (*tensor_info)[j].name << " is " << j;
         }
         break;
       }
@@ -596,7 +601,15 @@ STATUS ModelProcess::PredictFromHost(const std::vector<mindspore::MSTensor> &inp
     struct timeval start_time;
     struct timeval end_time;
     (void)gettimeofday(&start_time, nullptr);
+    if (is_sharing_workspace_) {
+      MS_LOG(DEBUG) << "Need to lock before aclmdlExecute.";
+      AclMemManager::GetInstance().Lock();
+    }
     acl_ret = aclmdlExecute(model_id_, inputs_, outputs_);
+    if (is_sharing_workspace_) {
+      MS_LOG(DEBUG) << "Need to unlock after aclmdlExecute.";
+      AclMemManager::GetInstance().Unlock();
+    }
     (void)gettimeofday(&end_time, nullptr);
     constexpr uint64_t kUSecondInSecond = 1000000;
     uint64_t cost =
@@ -604,7 +617,15 @@ STATUS ModelProcess::PredictFromHost(const std::vector<mindspore::MSTensor> &inp
       (kUSecondInSecond * static_cast<uint64_t>(start_time.tv_sec) + static_cast<uint64_t>(start_time.tv_usec));
     MS_LOG(INFO) << "Model execute in " << cost << " us";
   } else {
+    if (is_sharing_workspace_) {
+      MS_LOG(DEBUG) << "Need to lock before aclmdlExecute.";
+      AclMemManager::GetInstance().Lock();
+    }
     acl_ret = aclmdlExecute(model_id_, inputs_, outputs_);
+    if (is_sharing_workspace_) {
+      MS_LOG(DEBUG) << "Need to unlock after aclmdlExecute.";
+      AclMemManager::GetInstance().Unlock();
+    }
   }
 
   DestroyInputsDataset();

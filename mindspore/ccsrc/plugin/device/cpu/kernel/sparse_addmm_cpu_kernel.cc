@@ -38,26 +38,42 @@ constexpr size_t kIndex5 = 5;
 constexpr size_t kIndex6 = 6;
 }  // namespace
 
-void SparseAddmmCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
-  MS_EXCEPTION_IF_NULL(kernel_node);
-  kernel_name_ = common::AnfAlgo::GetCNodeName(kernel_node);
-  auto indices_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, INDICES);
-  if (indices_shape.size() != kIndicesSizeNum && indices_shape[1] != kIndices2rdDimNum) {
+bool SparseAddmmCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+                                   const std::vector<KernelTensorPtr> &outputs) {
+  MS_EXCEPTION_IF_NULL(base_operator);
+  kernel_name_ = base_operator->name();
+  auto kernel_attr = GetKernelAttrFromTensors(inputs, outputs);
+  auto [is_match, index] = MatchKernelAttr(kernel_attr, GetOpSupport());
+  if (!is_match) {
+    MS_LOG(EXCEPTION) << "SparseAddmm does not support this kernel data type: " << kernel_attr;
+  }
+  kernel_func_ = func_list_[index].second;
+  return true;
+}
+
+int SparseAddmmCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+                                    const std::vector<KernelTensorPtr> &outputs,
+                                    const std::map<uint32_t, tensor::TensorPtr> &) {
+  if (auto ret = KernelMod::Resize(base_operator, inputs, outputs); ret != KRET_OK) {
+    return ret;
+  }
+  auto indices_shape = inputs.at(kIndex0)->GetShapeVector();
+  if (indices_shape.size() != kIndicesSizeNum && LongToSize(indices_shape[1]) != kIndices2rdDimNum) {
     MS_LOG(EXCEPTION) << "For '" << kernel_name_
                       << "', it requires 'indices' should be a 2-D Tensor and the second dimension length "
                          "should be 2, but got 'indices' shape: "
                       << Vector2Str(indices_shape);
   }
-  auto values_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, VALUES);
+  auto values_shape = inputs.at(kIndex1)->GetShapeVector();
   if (values_shape.size() != 1 || values_shape[0] != indices_shape[0]) {
     MS_LOG(EXCEPTION) << "For '" << kernel_name_
                       << "', it requires 'values' should be a 1-D Tensor and the first dimension length "
                          " should be equal to the first dimension length of 'indices', but got 'values' shape: "
                       << Vector2Str(values_shape) << " and 'indices' shape: " << Vector2Str(indices_shape);
   }
-  output_shape_ = Convert2SizeT(common::AnfAlgo::GetOutputInferShape(kernel_node, 0));
+  output_shape_ = Convert2SizeT(outputs[0]->GetShapeVector());
   values_size_ = LongToSize(values_shape[0]);
-  b_shape_ = Convert2SizeT(common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, DENSE));
+  b_shape_ = Convert2SizeT(inputs.at(kIndex3)->GetShapeVector());
   if (b_shape_.size() != kSparseAddmmDenseShapeSize) {
     MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the dimension of 'dense' should be "
                       << kSparseAddmmDenseShapeSize << "-D, but got " << b_shape_.size() << "-D";
@@ -66,13 +82,7 @@ void SparseAddmmCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
     MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the dimension of output should be "
                       << kSparseAddmmOutputShapeSize << "-D, but got " << output_shape_.size() << "-D";
   }
-
-  auto kernel_attr = GetKernelAttrFromNode(kernel_node);
-  auto [is_match, index] = MatchKernelAttr(kernel_attr, GetOpSupport());
-  if (!is_match) {
-    MS_LOG(EXCEPTION) << "SparseAddmm does not support this kernel data type: " << kernel_attr;
-  }
-  kernel_func_ = func_list_[index].second;
+  return KRET_OK;
 }
 
 template <typename I, typename T>
@@ -85,14 +95,14 @@ bool SparseAddmmCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr>
     MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', memset output failed. Error no: " << ret;
   }
 
-  auto *a_indices = reinterpret_cast<I *>(inputs[kIndex0]->addr);
-  auto *a_values = reinterpret_cast<T *>(inputs[kIndex1]->addr);
-  auto *x1_shape = reinterpret_cast<I *>(inputs[kIndex2]->addr);
-  auto *b = reinterpret_cast<T *>(inputs[kIndex3]->addr);
-  auto *c = reinterpret_cast<T *>(inputs[kIndex4]->addr);
-  auto *alpha = reinterpret_cast<T *>(inputs[kIndex5]->addr);
-  auto *beta = reinterpret_cast<T *>(inputs[kIndex6]->addr);
-  auto *out = reinterpret_cast<T *>(outputs[kIndex0]->addr);
+  auto *a_indices = static_cast<I *>(inputs[kIndex0]->addr);
+  auto *a_values = static_cast<T *>(inputs[kIndex1]->addr);
+  auto *x1_shape = static_cast<I *>(inputs[kIndex2]->addr);
+  auto *b = static_cast<T *>(inputs[kIndex3]->addr);
+  auto *c = static_cast<T *>(inputs[kIndex4]->addr);
+  auto *alpha = static_cast<T *>(inputs[kIndex5]->addr);
+  auto *beta = static_cast<T *>(inputs[kIndex6]->addr);
+  auto *out = static_cast<T *>(outputs[kIndex0]->addr);
 
   const size_t indices_length = inputs[kIndex0]->size / sizeof(I);
   const size_t values_length = inputs[kIndex1]->size / sizeof(T);
@@ -137,19 +147,21 @@ bool SparseAddmmCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr>
 
     const size_t row_s = IntToSize(row);
     const size_t col_s = IntToSize(col);
+    const T alpha_value = *(alpha);
     for (size_t n = 0; n < out_dim_1; ++n) {
       if (col_s * b_dim_1 + n >= b_length) {
         MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the index of 'b' out of bounds.";
       }
       const T b_value = b[col_s * b_dim_1 + n];
-      out[row_s * out_dim_1 + n] += *(alpha)*a_values[i] * b_value;
+      out[row_s * out_dim_1 + n] += alpha_value * a_values[i] * b_value;
     }
   }
 
+  const T beta_value = *(beta);
   for (size_t i = 0; i < out_dim_0; ++i) {
     for (size_t j = 0; j < out_dim_1; ++j) {
       const T c_value = c[i * out_dim_1 + j];
-      out[i * out_dim_1 + j] += *(beta)*c_value;
+      out[i * out_dim_1 + j] += beta_value * c_value;
     }
   }
 

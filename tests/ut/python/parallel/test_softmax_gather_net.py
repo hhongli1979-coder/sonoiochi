@@ -57,7 +57,7 @@ class Net(nn.Cell):
         if shape is None:
             shape = [64, 64]
         self.gatherv2 = P.Gather().shard(
-            strategy1, gather_out_strategy).add_prim_attr("primitive_target", target)
+            strategy1, gather_out_strategy).set_device(target)
         self.mul = P.Mul().shard(strategy2)
         self.softmax = P.Softmax().shard(strategy3)
         self.index = Tensor(np.ones(shape), dtype=ms.int32)
@@ -73,7 +73,6 @@ class Net(nn.Cell):
 def compile_graph(net, device_num, parallel_mode, x, y):
     context.set_auto_parallel_context(
         device_num=device_num, global_rank=0, parallel_mode=parallel_mode)
-    net.set_auto_parallel()
     net.set_train()
     _cell_graph_executor.compile(net, x, y)
 

@@ -25,7 +25,7 @@
 #include "minddata/dataset/engine/tree_adapter.h"
 #include "minddata/dataset/include/dataset/datasets.h"
 #include "minddata/dataset/include/dataset/transforms.h"
-#include "minddata/dataset/kernels/data/no_op.h"
+#include "minddata/dataset/kernels/ir/data/transforms_ir.h"
 #include "utils/log_adapter.h"
 
 using namespace mindspore::dataset;
@@ -187,9 +187,10 @@ class MindDataTestCallback : public UT::DatasetOpTesting {
     // config mapOp
     std::vector<std::string> input_columns = {"label"};
     std::vector<std::string> output_columns = {};
-    std::vector<std::shared_ptr<TensorOp>> op_list;
-    std::shared_ptr<TensorOp> my_no_op = std::make_shared<NoOp>();
-    op_list.push_back(my_no_op);
+    std::vector<std::shared_ptr<TensorOperation>> op_list;
+    std::shared_ptr<TensorOperation> my_op =
+      std::make_shared<transforms::TypeCastOperation>(DataType(DataType::DE_FLOAT64));
+    op_list.push_back(my_op);
     std::shared_ptr<MapOp> map_op =
       std::make_shared<MapOp>(input_columns, output_columns, std::move(op_list), num_workers, op_connector_size);
 
@@ -252,9 +253,10 @@ TEST_F(MindDataTestCallback, TestMultiEpochCallback) {
   // config mapOp
   std::vector<std::string> input_columns = {"label"};
   std::vector<std::string> output_columns = {};
-  std::vector<std::shared_ptr<TensorOp>> op_list;
-  std::shared_ptr<TensorOp> my_no_op = std::make_shared<NoOp>();
-  op_list.push_back(my_no_op);
+  std::vector<std::shared_ptr<TensorOperation>> op_list;
+  std::shared_ptr<TensorOperation> my_op =
+    std::make_shared<transforms::TypeCastOperation>(DataType(DataType::DE_FLOAT64));
+  op_list.push_back(my_op);
   std::shared_ptr<MapOp> map_op =
     std::make_shared<MapOp>(input_columns, output_columns, std::move(op_list), num_workers, op_connector_size);
   std::vector<std::shared_ptr<DSCallback>> cbs = {};
@@ -321,14 +323,14 @@ TEST_F(MindDataTestCallback, TestSelectedCallback) {
   ASSERT_NE(ds, nullptr);
   ds->SetNumWorkers(1);
   // config mapOp
-  ds = ds->Map({std::make_shared<transforms::TypeCast>(mindspore::DataType::kNumberTypeUInt64)}, {"label"}, {}, {},
+  ds = ds->Map({std::make_shared<transforms::TypeCast>(mindspore::DataType::kNumberTypeUInt64)}, {"label"}, {},
                nullptr, {tst_cb});
   ds->SetNumWorkers(1);
   ASSERT_NE(ds, nullptr);
   ds = ds->Repeat(2);
   ASSERT_NE(ds, nullptr);
   int32_t num_epochs = 2;
-  auto itr = ds->CreateIterator({}, num_epochs);
+  auto itr = ds->CreateIterator(num_epochs);
   for (int ep_num = 0; ep_num < num_epochs; ++ep_num) {
     std::unordered_map<std::string, mindspore::MSTensor> row;
     ASSERT_OK(itr->GetNextRow(&row));
@@ -363,7 +365,7 @@ TEST_F(MindDataTestCallback, TestCAPICallback) {
   ASSERT_OK(schema->add_column("label", mindspore::DataType::kNumberTypeUInt32, {}));
   std::shared_ptr<Dataset> ds = RandomData(44, schema);
   ASSERT_NE(ds, nullptr);
-  ds = ds->Map({std::make_shared<transforms::TypeCast>(mindspore::DataType::kNumberTypeUInt64)}, {"label"}, {}, {},
+  ds = ds->Map({std::make_shared<transforms::TypeCast>(mindspore::DataType::kNumberTypeUInt64)}, {"label"}, {},
                nullptr, {cb1});
   ASSERT_NE(ds, nullptr);
   ds = ds->Repeat(2);

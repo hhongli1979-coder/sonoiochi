@@ -14,13 +14,15 @@
  * limitations under the License.
  */
 
-#define USE_DEPRECATED_API
 #include "tools/converter/quantizer/data_distribution.h"
 #include <algorithm>
 #include <vector>
 #include <utility>
 #include <set>
+#include <cfloat>
+#include <cmath>
 #include "tools/common/statistic_utils.h"
+#include "src/common/utils.h"
 
 namespace mindspore::lite::quant {
 int DataDistribution::RecordMaxMinValueArray(const std::vector<float> &data) {
@@ -52,16 +54,16 @@ int DataDistribution::RecordMaxMinValueArray(const std::vector<float> &data) {
 
 void DataDistribution::UpdateInterval() {
   auto max_value = std::max(fabs(this->real_max_), fabs(this->real_min_));
-  MS_ASSERT(bin_num_ != 0);
+  MS_CHECK_TRUE_RET_VOID(bin_num_ != 0);
   this->interval_ = max_value / static_cast<float>(bin_num_);
 }
 
 int DataDistribution::UpdateHistogram(const std::vector<float> &data) {
   for (auto value : data) {
-    if (IsEqual(value, 0)) {
+    if (fabs(value) <= DBL_EPSILON) {
       continue;
     }
-    if (IsEqual(this->interval_, 0)) {
+    if (fabs(this->interval_) <= DBL_EPSILON) {
       MS_LOG(ERROR) << "divisor 'interval' cannot be 0.";
       return RET_ERROR;
     }
@@ -81,10 +83,11 @@ void DataDistribution::DumpHistogram() {
 
 void DataDistribution::HandleBinForKL(int quant_bint_nums, int bin_index, std::vector<float> *quantized_histogram,
                                       std::vector<float> *expanded_histogram) {
-  MS_ASSERT(quantized_histogram != nullptr && expanded_histogram != nullptr);
-  MS_ASSERT(quant_bint_nums != 0);
+  CHECK_NULL_RETURN_VOID(quantized_histogram);
+  CHECK_NULL_RETURN_VOID(expanded_histogram);
+  MS_CHECK_TRUE_RET_VOID(quant_bint_nums != 0);
   const float bin_interval = static_cast<float>(bin_index) / static_cast<float>(quant_bint_nums);
-  MS_ASSERT(quant_bint_nums <= quantized_histogram->size());
+  MS_CHECK_TRUE_RET_VOID(quant_bint_nums <= static_cast<int>(quantized_histogram->size()));
   // merge i bins to target bins
   for (int i = 0; i < quant_bint_nums; ++i) {
     const float start = i * bin_interval;
@@ -112,7 +115,7 @@ void DataDistribution::HandleBinForKL(int quant_bint_nums, int bin_index, std::v
     float left_scale = 0.0f;
     if (left_upper > start) {
       left_scale = left_upper - start;
-      if (!IsEqual(this->histogram_[left_upper - 1], 0)) {
+      if (fabs(this->histogram_[left_upper - 1]) > DBL_EPSILON) {
         count += left_scale;
       }
     }
@@ -120,7 +123,7 @@ void DataDistribution::HandleBinForKL(int quant_bint_nums, int bin_index, std::v
     double right_scale = 0.0f;
     if (right_lower < end) {
       right_scale = end - right_lower;
-      if (!IsEqual(this->histogram_[right_lower], 0)) {
+      if (fabs(this->histogram_[right_lower]) > DBL_EPSILON) {
         count += right_scale;
       }
     }
@@ -130,18 +133,18 @@ void DataDistribution::HandleBinForKL(int quant_bint_nums, int bin_index, std::v
         count += 1;
       }
     });
-    if (IsEqual(count, 0)) {
+    if (fabs(count) <= DBL_EPSILON) {
       continue;
     }
     const float average_num = quantized_histogram->at(i) / count;
-    if (left_upper > start && !IsEqual(this->histogram_[left_upper - 1], 0)) {
+    if (left_upper > start && fabs(this->histogram_[left_upper - 1]) > DBL_EPSILON) {
       expanded_histogram->at(left_upper - 1) += average_num * left_scale;
     }
-    if (right_lower < end && !IsEqual(this->histogram_[right_lower], 0)) {
+    if (right_lower < end && fabs(this->histogram_[right_lower]) > DBL_EPSILON) {
       expanded_histogram->at(right_lower) += average_num * right_scale;
     }
     for (int k = left_upper; k < right_lower; ++k) {
-      if (!IsEqual(this->histogram_[k], 0)) {
+      if (fabs(this->histogram_[k]) > DBL_EPSILON) {
         expanded_histogram->at(k) += average_num;
       }
     }

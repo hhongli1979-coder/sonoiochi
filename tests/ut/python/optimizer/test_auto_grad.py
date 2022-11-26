@@ -22,6 +22,7 @@ from mindspore import Tensor
 from mindspore.ops import operations as P
 from mindspore.ops import composite as C
 from mindspore.common.parameter import Parameter, ParameterTuple
+from mindspore.common.api import jit, jit_class
 
 grad_all = C.GradOperation(get_all=True)
 grad_by_list = C.GradOperation(get_by_list=True)
@@ -106,6 +107,7 @@ class BPropOperatatorNet(nn.Cell):
 
 
 def test_user_defined_bprop_with_u():
+    context.set_context(mode=context.GRAPH_MODE)
     net = BPropOperatatorNet(mul_size=(128, 96))
     grad_net = TestUserDefinedBpropGradNet(net)
     x = Tensor(np.random.randn(128, 96).astype(np.float32))
@@ -259,6 +261,8 @@ def test_limit_lift_fv_scope():
 
 
 def test_same_primal_used_by_multi_j():
+    context.set_context(mode=context.GRAPH_MODE)
+
     class Net(nn.Cell):
         def construct(self, x):
             return x
@@ -369,6 +373,8 @@ def test_same_primal_used_by_multi_j_with_monad2():
 
 
 def test_grad_args_type_error1():
+    context.set_context(mode=context.GRAPH_MODE)
+
     class Net(nn.Cell):
         def __init__(self):
             super(Net, self).__init__()
@@ -397,6 +403,8 @@ def test_grad_args_type_error1():
 
 
 def test_grad_args_type_error2():
+    context.set_context(mode=context.GRAPH_MODE)
+
     class Net(nn.Cell):
         def __init__(self):
             super(Net, self).__init__()
@@ -425,6 +433,8 @@ def test_grad_args_type_error2():
 
 
 def test_grad_args_type_error3():
+    context.set_context(mode=context.GRAPH_MODE)
+
     class Net(nn.Cell):
         def __init__(self):
             super(Net, self).__init__()
@@ -453,6 +463,8 @@ def test_grad_args_type_error3():
 
 
 def test_grad_net_is_none():
+    context.set_context(mode=context.GRAPH_MODE)
+
     class Net(nn.Cell):
         def __init__(self):
             super(Net, self).__init__()
@@ -480,7 +492,50 @@ def test_grad_net_is_none():
         assert "For 'GradOperation', the first argument must be a 'Function' or 'Cell', but got" in str(e)
 
 
+def test_grad_call_self_net():
+    """
+    Feature: Custom cell use GradOperation.
+    Description: GradOperation does not support __call__ magic methods as object.
+    Expectation: Raise an error.
+    """
+    context.set_context(mode=context.GRAPH_MODE)
+    @jit_class
+    class Net:
+        def __init__(self):
+            self.weight = Parameter([10, 10], name='v')
+
+        @jit
+        def __call__(self, x):
+            a = self.func(x)
+            out = self.func(a)
+            return out
+
+        def func(self, x):
+            self.weight = 2 * self.weight
+            return self.weight * x
+
+    class GradNetWrtX(nn.Cell):
+        def __init__(self, net):
+            super().__init__()
+            self.grad_op = ops.GradOperation()
+            self.net = net
+
+        def construct(self, x):
+            grad_net = self.grad_op(self.net)
+            grad = grad_net(x)
+            return grad
+
+    x = Tensor(np.array([1.0, 1.0], dtype=np.float32))
+    try:
+        GradNetWrtX(Net())(x)
+    except Exception as e:
+        assert "For 'GradOperation', the first argument must be a 'Function' or 'Cell' type object, "\
+               "but got object with jit_class type 'Net'." in str(e)
+
+
 def test_grad_missing_net():
+    context.set_context(mode=context.GRAPH_MODE)
+
     class Net(nn.Cell):
         def __init__(self):
             super(Net, self).__init__()
@@ -509,6 +564,8 @@ def test_grad_missing_net():
 
 
 def test_user_defined_bprop_inputs_size_error():
+    context.set_context(mode=context.GRAPH_MODE)
+
     class BpropUserDefinedNet(nn.Cell):
         def __init__(self):
             super(BpropUserDefinedNet, self).__init__()
@@ -540,6 +597,8 @@ def test_user_defined_bprop_inputs_size_error():
 
 
 def test_user_defined_bprop_net_has_parameter():
+    context.set_context(mode=context.GRAPH_MODE)
+
     class BpropUserDefinedNet(nn.Cell):
         def __init__(self):
             super(BpropUserDefinedNet, self).__init__()
@@ -571,6 +630,8 @@ def test_user_defined_bprop_net_has_parameter():
 
 
 def test_user_defined_bprop_inputs_size_error1():
+    context.set_context(mode=context.GRAPH_MODE)
+
     class BpropUserDefinedNet(nn.Cell):
         def __init__(self):
             super(BpropUserDefinedNet, self).__init__()
@@ -602,6 +663,8 @@ def test_user_defined_bprop_inputs_size_error1():
 
 
 def test_grad_hook():
+    context.set_context(mode=context.GRAPH_MODE)
+
     def var_hook_function(grad_out):
         assert grad_out[0].asnumpy().shape == (32, 120)
 
@@ -641,6 +704,8 @@ def test_custom_cell_bprop_with_parameter():
     Description: Get the gradients of inputs when the custom cell bprop use Parameter.
     Expectation: Raise an error
     """
+
+    context.set_context(mode=context.GRAPH_MODE)
 
     class Net(nn.Cell):
         def __init__(self):
@@ -683,6 +748,7 @@ def test_custom_cell_bprop_with_parameter_in_sub_cell():
     Expectation: Raise an error
     """
 
+    context.set_context(mode=context.GRAPH_MODE)
     class Net(nn.Cell):
         def __init__(self):
             super(Net, self).__init__()

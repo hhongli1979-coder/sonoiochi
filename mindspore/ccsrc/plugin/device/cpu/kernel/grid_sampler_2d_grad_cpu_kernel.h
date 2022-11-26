@@ -13,8 +13,9 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_GRID_SAMPLER_2D_GRAD_CPU_KERNEL_H_
-#define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_GRID_SAMPLER_2D_GRAD_CPU_KERNEL_H_
+#ifndef MINDSPORE_CCSRC_PLUGIN_DEVICE_CPU_GRID_SAMPLER_2D_GRAD_CPU_KERNEL_H_
+#define MINDSPORE_CCSRC_PLUGIN_DEVICE_CPU_GRID_SAMPLER_2D_GRAD_CPU_KERNEL_H_
+#include <map>
 #include <vector>
 #include <memory>
 #include <string>
@@ -30,6 +31,7 @@
 #include <tuple>
 #include "plugin/device/cpu/kernel/cpu_kernel.h"
 #include "plugin/factory/ms_factory.h"
+#include "mindspore/core/ops/grad/grid_sampler_2d_grad.h"
 
 namespace mindspore {
 const int64_t hZero = 0;
@@ -45,15 +47,17 @@ namespace kernel {
 enum class GridSamplerInterpolation { Bilinear, Nearest };
 enum class GridSamplerPadding { Zeros, Border, Reflection };
 
-class GridSampler2DGradCpuKernelMod : public DeprecatedNativeCpuKernelMod {
+class GridSampler2DGradCpuKernelMod : public NativeCpuKernelMod {
  public:
   GridSampler2DGradCpuKernelMod() = default;
   ~GridSampler2DGradCpuKernelMod() override = default;
 
-  void InitKernel(const CNodePtr &kernel_node) override;
-
+  bool Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+            const std::vector<KernelTensorPtr> &outputs) override;
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs) override;
+  int Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+             const std::vector<KernelTensorPtr> &outputs, const std::map<uint32_t, tensor::TensorPtr> &) override;
 
   template <typename T>
   void LaunchKernel(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &outputs);
@@ -168,7 +172,7 @@ struct Vec256 {
   }
   Vec256<T> map(T (*f)(T)) const {
     Vec256<T> ret;
-    for (int64_t i = 0; i != size(); i++) {
+    for (size_t i = 0; i != IntToSize(size()); i++) {
       ret[i] = f(values[i]);
     }
     return ret;
@@ -189,7 +193,7 @@ struct Vec256 {
     Vec256 vec;
     int_same_size_t<T> buffer[size()];
     mask.store(buffer);
-    for (int64_t i = 0; i < size(); i++) {
+    for (size_t i = 0; i < IntToSize(size()); i++) {
       if (buffer[i] & 0x01) {
         vec[i] = b[i];
       } else {
@@ -200,15 +204,15 @@ struct Vec256 {
   }
   static Vec256<T> arange(T base = static_cast<T>(0), T step = static_cast<T>(1)) {
     Vec256 vec;
-    for (int64_t i = 0; i < size(); i++) {
+    for (size_t i = 0; i < IntToSize(size()); i++) {
       vec.values[i] = base + i * step;
     }
     return vec;
   }
   static Vec256<T> set(const Vec256<T> &a, const Vec256<T> &b, int64_t count = size()) {
     Vec256 vec;
-    for (int64_t i = 0; i < size(); i++) {
-      if (i < count) {
+    for (size_t i = 0; i < IntToSize(size()); i++) {
+      if (i < LongToSize(count)) {
         vec[i] = b[i];
       } else {
         vec[i] = a[i];
@@ -218,16 +222,16 @@ struct Vec256 {
   }
   Vec256<T> floor() const {
     Vec256<T> ret;
-    for (int64_t i = 0; i != size(); i++) {
+    for (size_t i = 0; i != IntToSize(size()); i++) {
       ret[i] = std::floor(values[i]);
     }
     return ret;
   }
 
-  inline T round_impl(T z) { return std::nearbyint(z); }
+  inline T round_impl(const T z) { return std::nearbyint(z); }
   Vec256<T> round() const {
     Vec256<T> ret;
-    for (int64_t i = 0; i != size(); i++) {
+    for (size_t i = 0; i != IntToSize(size()); i++) {
       ret[i] = std::nearbyint(values[i]);
     }
     return ret;
@@ -325,7 +329,7 @@ typename RETURN_TYPE inline MaskGather(const Vec256<T> &src, T const *base_addr,
   T buffer[kSize];
   for (int64_t i = 0; i < kSize; i++) {
     if (mask_arr[i] & 0x01) {
-      buffer[i] = base_addr[index_arr[i] * scale / sizeof(T)];
+      buffer[i] = base_addr[static_cast<size_t>(index_arr[i] * static_cast<size_t>(scale) / sizeof(T))];
     } else {
       buffer[i] = src_arr[i];
     }
@@ -450,7 +454,7 @@ class TensorAcc {
   int64_t size(int64_t i) const { return sizes[i]; }
   T *data() { return dataptr; }
   const T *data() const { return dataptr; }
-  TensorAcc<T, N - 1> operator[](int64_t i) {
+  TensorAcc<T, N - 1> operator[](const int64_t i) {
     return TensorAcc<T, N - 1>(this->dataptr + this->strides[0] * i, this->sizes + 1, this->strides + 1);
   }
 
@@ -485,11 +489,11 @@ bool GeometryIsContiguous(std::array<int64_t, hFour> sizes, std::array<int64_t, 
   int64_t expected_stride = 1;
   bool contig_if_nonempty = true;
   for (int64_t i = dim - 1; i >= 0; i--) {
-    if (sizes[i] == 0) {
+    if (sizes[LongToSize(i)] == 0) {
       return true;
     }
     if (contig_if_nonempty) {
-      if (sizes[i] != 1 && strides[i] != expected_stride) {
+      if (sizes[LongToSize(i)] != 1 && strides[LongToSize(i)] != expected_stride) {
         contig_if_nonempty = false;
       }
       expected_stride *= sizes[i];
@@ -853,7 +857,7 @@ struct ApplyGridSample2D<T, hTwo, GridSamplerInterpolation::Nearest, padding, al
         ComputeW(input.size(3)) {}
 
   inline void Backward(TensorAcc<T, 3> *GInpSlice, TensorAcc<T, 3> *GGridSlice, const TensorAcc<T, 3> &GOutSlice,
-                       const TensorAcc<T, 3> &InpSlice, int64_t offset, const Vec &grid_x, const Vec &grid_y,
+                       const TensorAcc<T, 3> &, int64_t offset, const Vec &grid_x, const Vec &grid_y,
                        int64_t len) const {
     auto X = ComputeW.apply(grid_x);
     auto XNearest = X.round();
@@ -956,7 +960,7 @@ static inline void GridSampler2DGridSliceIterator(const TensorAcc<T, 3> &GridSli
     while (h < OutH) {
       auto grid_ptr_x = h * GridSH + GridPtr;
       auto grid_ptr_y = GridSCoor + grid_ptr_x;
-      auto i_offsets = iVec::arange(0, GridSW);
+      auto i_offsets = iVec::arange(0, LongToInt(GridSW));
       int64_t w = 0;
       while (w < OutW) {
         auto len = std::min(step, OutW - w);
@@ -977,4 +981,4 @@ static inline void GridSampler2DGridSliceIterator(const TensorAcc<T, 3> &GridSli
 }  // namespace kernel
 }  // namespace mindspore
 
-#endif  // MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_GRID_SAMPLER_2D_GRAD_CPU_KERNEL_H_
+#endif  // MINDSPORE_CCSRC_PLUGIN_DEVICE_CPU_GRID_SAMPLER_2D_GRAD_CPU_KERNEL_H_

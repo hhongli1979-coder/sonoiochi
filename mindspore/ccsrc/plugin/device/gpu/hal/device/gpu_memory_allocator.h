@@ -29,12 +29,12 @@ class GPUMemoryAllocator : public DynamicMemPoolBestFit {
   ~GPUMemoryAllocator() override = default;
   bool Init();
   void CheckMaxDeviceMemory() const;
-  bool Finalize();
   bool AllocBufferQueueMem(size_t size, DeviceMemPtr *addr);
 
   size_t AllocDeviceMem(size_t size, DeviceMemPtr *addr) override;
   bool FreeDeviceMem(const DeviceMemPtr &addr) override;
   size_t free_mem_size() override;
+  size_t AlignMemorySize(size_t size) const override;
 
   static GPUMemoryAllocator &GetInstance() {
     static GPUMemoryAllocator instance;

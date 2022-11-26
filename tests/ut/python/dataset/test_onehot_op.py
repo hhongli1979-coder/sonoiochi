@@ -22,7 +22,7 @@ import mindspore.dataset as ds
 import mindspore.dataset.transforms as data_trans
 import mindspore.dataset.vision as vision
 from mindspore import log as logger
-from util import dataset_equal_with_function
+from util import dataset_equal_with_function, config_get_set_seed
 
 DATA_DIR = ["../data/dataset/test_tf_file_3_images/train-0000-of-0001.data"]
 SCHEMA_DIR = "../data/dataset/test_tf_file_3_images/datasetSchema.json"
@@ -51,7 +51,8 @@ def test_one_hot():
     # First dataset
     data1 = ds.TFRecordDataset(DATA_DIR, SCHEMA_DIR, shuffle=False)
     one_hot_op = data_trans.OneHot(num_classes=depth)
-    data1 = data1.map(operations=one_hot_op, input_columns=["label"], column_order=["label"])
+    data1 = data1.map(operations=one_hot_op, input_columns=["label"])
+    data1 = data1.project(["label"])
 
     # Second dataset
     data2 = ds.TFRecordDataset(DATA_DIR, SCHEMA_DIR, columns_list=["label"], shuffle=False)
@@ -62,7 +63,7 @@ def test_one_hot():
 def test_one_hot_post_aug():
     """
     Feature: OneHot Op
-    Description: Test C++ op with One Hot Encoding after Multiple Data Augmentation Operators
+    Description: Test C++ op with One Hot Encoding after Multiple Data Augmentation Operations
     Expectation: Dataset pipeline runs successfully and results are verified
     """
     logger.info("test_one_hot_post_aug")
@@ -92,7 +93,7 @@ def test_one_hot_post_aug():
     buffer_size = 100
     seed = 10
     batch_size = 2
-    ds.config.set_seed(seed)
+    original_seed = config_get_set_seed(seed)
     data1 = data1.shuffle(buffer_size=buffer_size)
     data1 = data1.batch(batch_size, drop_remainder=True)
 
@@ -103,6 +104,7 @@ def test_one_hot_post_aug():
         num_iter += 1
 
     assert num_iter == 1
+    ds.config.set_seed(original_seed)
 
 
 def test_one_hot_success():

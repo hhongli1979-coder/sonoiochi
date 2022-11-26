@@ -17,9 +17,9 @@
 #ifndef MINDSPORE_CORE_OPS_ADAM_H_
 #define MINDSPORE_CORE_OPS_ADAM_H_
 #include <map>
-#include <vector>
 #include <string>
 #include <memory>
+#include <vector>
 #include "ops/base_operator.h"
 #include "mindapi/base/types.h"
 
@@ -48,9 +48,9 @@ class MIND_API Adam : public BaseOperator {
   /// \return use_nesterov.
   bool get_use_nesterov() const;
 };
-abstract::AbstractBasePtr AdamInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                                    const std::vector<abstract::AbstractBasePtr> &input_args);
 using kPrimAdamPtr = std::shared_ptr<Adam>;
+abstract::AbstractBasePtr ApplyAdamDInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                          const std::vector<abstract::AbstractBasePtr> &input_args);
 }  // namespace ops
 }  // namespace mindspore
 

@@ -109,7 +109,7 @@ def check_wordpiece_tokenizer_default(first, last, expect_str, expected_offsets_
     dataset = dataset.map(operations=tokenizer_op)
     count = 0
     for i in dataset.create_dict_iterator(num_epochs=1, output_numpy=True):
-        token = text.to_str(i['text'])
+        token = i['text']
         logger.info("Out:", token)
         logger.info("Exp:", expect_str[count])
         np.testing.assert_array_equal(token, expect_str[count])
@@ -127,11 +127,10 @@ def check_wordpiece_tokenizer_with_offsets(first, last, expect_str, expected_off
     tokenizer_op = text.WordpieceTokenizer(vocab=vocab, with_offsets=True, unknown_token=unknown_token,
                                            max_bytes_per_token=max_bytes_per_token)
     dataset = dataset.map(operations=tokenizer_op, input_columns=['text'],
-                          output_columns=['token', 'offsets_start', 'offsets_limit'],
-                          column_order=['token', 'offsets_start', 'offsets_limit'])
+                          output_columns=['token', 'offsets_start', 'offsets_limit'])
     count = 0
     for i in dataset.create_dict_iterator(num_epochs=1, output_numpy=True):
-        token = text.to_str(i['token'])
+        token = i['token']
         logger.info("Out:", token)
         logger.info("Exp:", expect_str[count])
         np.testing.assert_array_equal(token, expect_str[count])

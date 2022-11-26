@@ -41,21 +41,24 @@ abstract::ShapePtr MaskedSelectInferShape(const PrimitivePtr &primitive,
 
   auto x_shape_map = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex0]->BuildShape());
   auto y_shape_map = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex1]->BuildShape());
-  auto x_shape = x_shape_map[kMaxShape].empty() ? x_shape_map[kShape] : x_shape_map[kMaxShape];
-  auto y_shape = y_shape_map[kMaxShape].empty() ? y_shape_map[kShape] : y_shape_map[kMaxShape];
+  auto x_shape = x_shape_map[kShape];
+  auto y_shape = y_shape_map[kShape];
 
-  auto broadcast_shape = CalBroadCastShape(x_shape, y_shape, op_name, "input", "mask");
+  int64_t num = -1;
+  if (!IsDynamic(x_shape) && !IsDynamic(y_shape)) {
+    auto broadcast_shape = CalBroadCastShape(x_shape, y_shape, op_name, "input", "mask");
+    num = std::accumulate(broadcast_shape.begin(), broadcast_shape.end(), 1, std::multiplies<int64_t>());
+  }
 
-  auto num = std::accumulate(broadcast_shape.begin(), broadcast_shape.end(), 1, std::multiplies<int64_t>());
-  ShapeVector output_shape = {abstract::Shape::SHP_ANY};
+  ShapeVector output_shape = {abstract::Shape::kShapeDimAny};
   ShapeVector min_shape = {0};
   ShapeVector max_shape = {num};
   return std::make_shared<abstract::Shape>(output_shape, min_shape, max_shape);
 }
 
 TypePtr MaskedSelectInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
-  const std::set valid_types = {kInt8,   kInt16,  kInt32,   kInt64, kUInt8,   kUInt16,
-                                kUInt32, kUInt64, kFloat16, kFloat, kFloat64, kBool};
+  const std::set valid_types = {kInt8,   kInt16,   kInt32, kInt64,   kUInt8, kUInt16,    kUInt32,
+                                kUInt64, kFloat16, kFloat, kFloat64, kBool,  kComplex64, kComplex128};
   auto op_name = prim->name();
   (void)CheckAndConvertUtils::CheckTensorTypeValid("mask", input_args[1]->BuildType(), {kBool}, op_name);
   std::map<std::string, TypePtr> types;

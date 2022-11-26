@@ -43,10 +43,13 @@ constexpr size_t kType64Len = 8;
 constexpr auto kNopNodeRealInputIndex = 1;
 
 void UpdateDumpFlagAndDebugInfo(const CNodePtr &node, const std::vector<AnfNodePtr> &orig_nodes) {
+  MS_EXCEPTION_IF_NULL(node);
   std::vector<AnfNodePtr> orig_real_cnodes;
   for (auto &orig_node : orig_nodes) {
+    MS_EXCEPTION_IF_NULL(orig_node);
     if (AnfUtils::IsRealCNodeKernel(orig_node)) {
       auto orig_cnode = orig_node->cast<CNodePtr>();
+      MS_EXCEPTION_IF_NULL(orig_cnode);
       if (common::AnfAlgo::HasNodeAttr(kAttrDump, orig_cnode)) {
         common::AnfAlgo::CopyNodeAttr(kAttrDump, orig_cnode, node);
       }
@@ -160,6 +163,7 @@ bool HasSymmetricalKernelInfo(const AnfNodePtr &node_x, const AnfNodePtr &node_y
 
 const AnfNodePtr EliminateDependTransop(const FuncGraphPtr &func_graph, const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(func_graph);
+  MS_EXCEPTION_IF_NULL(node);
 
   auto transop_cnode = CheckAnfNodeIfCNodeAndInputSize(node, kTransOpInputTensorNum);
   MS_EXCEPTION_IF_NULL(transop_cnode);
@@ -247,9 +251,19 @@ tensor::TensorPtr CreateTensorWithValueTuple(const ValueTuplePtr &value_tuple_pt
   MS_EXCEPTION_IF_NULL(data_ptr);
   auto elem_num = values.size() * data_length;
   auto ret_code = memcpy_s(data_ptr, static_cast<size_t>(tensor->data().nbytes()), values.data(), elem_num);
-  if (ret_code != 0) {
+  if (ret_code != EOK) {
     MS_LOG(EXCEPTION) << "Failed to copy data into tensor, memcpy_s errorno: " << ret_code;
   }
+  return tensor;
+}
+
+tensor::TensorPtr CreateEmptyTupleTensor(const ValueTuplePtr &value_tuple) {
+  std::vector<int64_t> tensor_shape = {0};
+  tensor::TensorPtr tensor = std::make_shared<tensor::Tensor>(kInt64->type_id(), tensor_shape);
+  MS_EXCEPTION_IF_NULL(tensor);
+  tensor::DeviceInfo device_info{kOpFormat_DEFAULT, kInt64};
+  tensor->set_device_info(device_info);
+  tensor->set_user_data(kTensorValueIsEmpty, value_tuple);
   return tensor;
 }
 
@@ -257,8 +271,8 @@ tensor::TensorPtr CreateTupleTensor(const ValueTuplePtr &value_tuple) {
   MS_EXCEPTION_IF_NULL(value_tuple);
   tensor::TensorPtr tensor = nullptr;
   if (value_tuple->value().empty()) {
-    MS_LOG(WARNING) << "The value tuple is empty.";
-    return nullptr;
+    tensor = CreateEmptyTupleTensor(value_tuple);
+    return tensor;
   }
   ValuePtr v = *(value_tuple->value().begin());
   MS_EXCEPTION_IF_NULL(v);
@@ -364,14 +378,14 @@ bool IsAllNopNode(const session::KernelGraph *const graph) {
   return true;
 }
 
-bool NeedHideNode(const std::vector<AnfNodePtr> &outputs, const AnfNodePtr &node, bool is_dynamic_graph) {
+bool NeedHideNode(const std::vector<AnfNodePtr> &outputs, const AnfNodePtr &node, bool need_keep_output_nop_node) {
   MS_EXCEPTION_IF_NULL(node);
   // if node is not a nop node, keep it in execution order
   if (!common::AnfAlgo::IsNopNode(node)) {
     return false;
   }
   // if node is nop node and the graph is dynamic graph, check if the nop node is graph's output.
-  if (is_dynamic_graph) {
+  if (need_keep_output_nop_node) {
     auto iter = find(outputs.begin(), outputs.end(), node);
     if (iter != outputs.end()) {
       return false;
@@ -386,13 +400,15 @@ void HideNopNode(session::KernelGraph *const graph) {
     return;
   }
   auto execution_order = graph->execution_order();
-  auto outputs = graph->outputs();
-  bool is_dynamic_graph = graph->is_dynamic_shape();
+  auto outputs = common::AnfAlgo::GetAllOutput(graph->output());
+  // If the graph has flag kFlagEnableZeroCopyInGraph, it means in subgraph sink mode, the inputs and outputs memory of
+  // graph should not be allocated, and the node should not be skipped.
+  bool need_keep_output_nop_node = (graph->is_dynamic_shape() || graph->has_flag(kFlagEnableZeroCopyInGraph));
   MS_LOG(INFO) << "nop node info (Before Remove) size: " << execution_order.size();
   std::vector<CNodePtr> new_nodes;
   for (auto &cnode : execution_order) {
     MS_EXCEPTION_IF_NULL(cnode);
-    if (NeedHideNode(outputs, cnode, is_dynamic_graph)) {
+    if (NeedHideNode(outputs, cnode, need_keep_output_nop_node)) {
       common::AnfAlgo::SetNodeAttr(kAttrSkipNopOpAddr, MakeValue(true), cnode);
       common::AnfAlgo::SetNodeAttr(kAttrSkipNopOpExecution, MakeValue(true), cnode);
     } else {
@@ -584,7 +600,7 @@ ValueNodePtr CreateShapeValueNode(const FuncGraphPtr &func_graph, const std::vec
     MS_EXCEPTION_IF_NULL(data_ptr);
     auto elem_num = shape.size() * kType64Len;
     auto ret_code = memcpy_s(data_ptr, static_cast<size_t>(shape_tensor->data().nbytes()), &shape[0], elem_num);
-    if (ret_code != 0) {
+    if (ret_code != EOK) {
       MS_LOG(EXCEPTION) << "Failed to copy data into tensor, memcpy_s errorno: " << ret_code;
     }
     shape_value = shape_tensor;
@@ -609,6 +625,8 @@ ValueNodePtr CreateShapeValueNode(const FuncGraphPtr &func_graph, const std::vec
 }
 
 CNodePtr AddCastNode(const FuncGraphPtr &func_graph, const TypeId dst_type, const CNodePtr &node, const bool is_input) {
+  MS_EXCEPTION_IF_NULL(func_graph);
+  MS_EXCEPTION_IF_NULL(node);
   std::vector<AnfNodePtr> new_cast_inputs = {NewValueNode(std::make_shared<Primitive>(prim::kPrimCast->name()))};
   BaseShapePtr shape;
   if (is_input) {
@@ -629,6 +647,8 @@ CNodePtr AddCastNode(const FuncGraphPtr &func_graph, const TypeId dst_type, cons
 
 AnfNodePtr CreateNodeBase(const FuncGraphPtr &graph, const std::vector<AnfNodePtr> &new_node_inputs,
                           const AnfNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(graph);
+  MS_EXCEPTION_IF_NULL(node);
   auto new_node = graph->NewCNode(new_node_inputs);
   MS_EXCEPTION_IF_NULL(new_node);
 
@@ -793,8 +813,6 @@ AbstractBasePtrList RectifyAbstractFromRegAttr(const PrimitivePtr &primitive,
     if (IsOneOfDynamicShapeConstInputToAttrGPU(primitive->name())) {
       return input_abstract;
     }
-  } else if (IsOneOfDynamicShapeConstInputToAttr(primitive->name())) {
-    return input_abstract;
   }
   auto convert_input_list = reg.GetConstInputAttrInfo();
   auto input_names = primitive->GetAttr(kAttrInputNames);
@@ -831,6 +849,7 @@ AbstractBasePtrList RectifyAbstractFromRegAttr(const PrimitivePtr &primitive,
 
 AbstractBasePtrList RectifyAbstractFromDynamicInput(const PrimitivePtr &primitive,
                                                     const AbstractBasePtrList &input_abstract) {
+  MS_EXCEPTION_IF_NULL(primitive);
   auto dynamic_inputs_list = primitive->GetAttr(kAttrDynInputSizes);
   if (dynamic_inputs_list == nullptr) {
     return input_abstract;

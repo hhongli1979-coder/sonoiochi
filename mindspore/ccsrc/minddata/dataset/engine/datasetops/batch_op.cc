@@ -83,8 +83,8 @@ Status BatchOp::operator()() {
   RETURN_IF_NOT_OK(callback_manager_.Init(this));
   // Synchronize with TaskManager
   TaskManager::FindMe()->Post();
-  int64_t epoch_num = 0, batch_num = 0, cnt = 0;
-  int64_t ep_step = 0, total_step = 0;
+  int64_t epoch_num = op_current_epochs_;  // in failover reset this can be greater than zero
+  int64_t ep_step = 0, total_step = 0, batch_num = 0, cnt = 0;
   RETURN_IF_NOT_OK(callback_manager_.Begin(CallbackParam(0, ep_step, total_step)));
 
   TensorRow new_row;
@@ -210,19 +210,28 @@ Status BatchOp::ConvertRowsToTensor(const std::unique_ptr<TensorQTable> *src, st
     dsize_t j = 0;
     for (auto row : **src) {
       std::shared_ptr<Tensor> old_tensor = row.at(col);  // row j, column i
-      if (old_tensor->shape() == first_shape) {          // check the newly popped rows have the same dim as the first
+      // check the newly popped rows have the same dim and type as the first
+      if (old_tensor->shape() == first_shape && old_tensor->type() == first_type) {
         if (new_shape.NumOfElements() != 0) {
           RETURN_IF_NOT_OK(new_tensor->InsertTensor({j++}, old_tensor));
         }
         // Don't do anything if the tensor has no data
-      } else {
+      } else if (old_tensor->shape() != first_shape) {  // newly popped rows have different dim
         std::stringstream shape1, shape2;
         first_shape.Print(shape1);
         old_tensor->shape().Print(shape2);
         RETURN_STATUS_UNEXPECTED(
-          "Inconsistent batch shapes, batch operation expect same shape for each data row, "
+          "Inconsistent batch shapes, batch operation expects same shape for each data row, "
           "but got inconsistent shape in column " +
           std::to_string(col) + ", expected shape for this column is:" + shape1.str() + ", got shape:" + shape2.str());
+      } else {  // newly popped rows have different type
+        std::string type1, type2;
+        type1 = first_type.ToString();
+        type2 = old_tensor->type().ToString();
+        RETURN_STATUS_UNEXPECTED(
+          "Inconsistent batch type, batch operation expects same type for each data row, "
+          "but got inconsistent type in column " +
+          std::to_string(col) + ", expected type for this column is:" + type1 + ", got type:" + type2);
       }
     }
   } else {  // handle string column differently
@@ -233,7 +242,7 @@ Status BatchOp::ConvertRowsToTensor(const std::unique_ptr<TensorQTable> *src, st
         strings.emplace_back(*itr);
       }
     }
-    RETURN_IF_NOT_OK(Tensor::CreateFromVector(strings, new_shape, &new_tensor));
+    RETURN_IF_NOT_OK(Tensor::CreateFromVector(strings, new_shape, first_type, &new_tensor));
   }
   *dst = std::move(new_tensor);
   return Status::OK();
@@ -241,6 +250,10 @@ Status BatchOp::ConvertRowsToTensor(const std::unique_ptr<TensorQTable> *src, st
 
 Status BatchOp::WorkerEntry(int32_t workerId) {
   TaskManager::FindMe()->Post();
+  // let Python layer know the worker id of this thread
+  if (python_mp_ != nullptr) {
+    python_mp_->set_thread_to_worker(workerId);
+  }
   std::pair<std::unique_ptr<TensorQTable>, CBatchInfo> table_pair;
   RETURN_IF_NOT_OK(worker_in_queues_[workerId]->PopFront(&table_pair));
   while (table_pair.second.ctrl_ != batchCtrl::kQuit) {
@@ -291,7 +304,9 @@ Status BatchOp::MapColumns(std::pair<std::unique_ptr<TensorQTable>, CBatchInfo> 
   TensorTable in_cols(in_col_names_.size(), TensorRow(num_rows, nullptr)), out_cols;
 
   std::unordered_map<std::string, size_t> in_col_name_id;  // name of columns that need to be fed to per-batch_map
-  for (size_t i = 0; i < in_col_names_.size(); i++) in_col_name_id.insert({in_col_names_[i], i});
+  for (size_t i = 0; i < in_col_names_.size(); i++) {
+    in_col_name_id.insert({in_col_names_[i], i});
+  }
 
   for (const auto &itr : child_map_) {
     auto col_itr = in_col_name_id.find(itr.first);
@@ -682,10 +697,10 @@ Status BatchOp::GetNextRowPullMode(TensorRow *const row) {
     }
   }
   RETURN_UNEXPECTED_IF_NULL(table);
-  if (pad_) {
-    RETURN_IF_NOT_OK(PadColumns(&table, pad_info_, column_name_id_map_));
-  }  // do padding if needed
   if (!table->empty()) {
+    if (pad_) {
+      RETURN_IF_NOT_OK(PadColumns(&table, pad_info_, column_name_id_map_));
+    }  // do padding if needed
     RETURN_IF_NOT_OK(BatchRows(&table, row, table->size()));
     batch_cnt_++;
     batch_num_++;

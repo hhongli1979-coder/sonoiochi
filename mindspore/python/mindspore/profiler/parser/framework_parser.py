@@ -22,8 +22,9 @@ from pathlib import Path
 from typing import List
 from collections import defaultdict
 from collections import namedtuple
-
+import glob
 import numpy as np
+
 from mindspore import log as logger
 from mindspore.profiler.parser.framework_struct import TASK_DESC_STRUCT, TENSOR_DATA_STRUCT, STEP_INFO_STRUCT
 from mindspore.profiler.parser.framework_enum import VmDataType, VmFormat, FileDataType, MSPROF_DIFFERENCE
@@ -34,6 +35,7 @@ from mindspore.profiler.common.exceptions.exceptions import ProfilerDirNotFoundE
 from mindspore.profiler.common.exceptions.exceptions import ProfilerFileNotFoundException
 from mindspore.profiler.common.exceptions.exceptions import ProfilerParamValueErrorException
 from mindspore.profiler.common.validator.validate_path import validate_and_normalize_path
+from mindspore.profiler.parser.profiler_info import ProfilerInfo
 
 FILE_DATA_STRUCT_DICT = {
     FileDataType.STEP_INFO.value: STEP_INFO_STRUCT,
@@ -41,7 +43,8 @@ FILE_DATA_STRUCT_DICT = {
     FileDataType.TASK_DESC_INFO.value: TASK_DESC_STRUCT
 }
 
-COL_NAMES = ['task_id', 'stream_id', 'block_dim', 'full_op_name', 'op_name', 'op_type', 'subgraph', 'op_info']
+COL_NAMES = ['task_id', 'stream_id', 'block_dim', 'full_op_name', 'op_name', 'op_type', 'subgraph', 'op_info',
+             'graph_id']
 OpData = namedtuple('OpData', field_names=COL_NAMES)
 
 
@@ -388,6 +391,7 @@ class FrameworkParser:
     def _construct_op_data_to_file(self, task_desc_info, task_id_op_attr_dict):
         """Build data written to a file."""
         all_op_data = []
+        graph_ids = set()
         for task_desc in task_desc_info:
             task_id = task_desc['taskId']
             full_op_name = task_desc['opName']
@@ -400,8 +404,11 @@ class FrameworkParser:
                              op_name=full_op_name.split('/')[-1],
                              op_type=task_desc['opType'],
                              subgraph=subgraph,
-                             op_info=json.dumps(task_id_op_attr_dict.get(combined_task_id, {})))
+                             op_info=json.dumps(task_id_op_attr_dict.get(combined_task_id, {})),
+                             graph_id=task_desc['modelId'])
+            graph_ids.add(task_desc['modelId'])
             all_op_data.append(op_data)
+        ProfilerInfo.set_graph_ids(list(graph_ids))
         return all_op_data
 
 
@@ -414,7 +421,10 @@ class GpuFrameWorkParser:
         dev_id (str): The device ID.
     """
 
-    def __init__(self, output_path, dev_id, op_names):
+    _STEPS_TID = 100000
+    _GPU_OP_TID = 100002
+
+    def __init__(self, output_path, dev_id, op_names=None):
         """The parser for parsing framework files."""
         self._dev_id = dev_id
         self._output_path = output_path
@@ -426,8 +436,11 @@ class GpuFrameWorkParser:
         self.activity_info_dir = []
         self.framework_info_dir = []
         self.cpu_detail_info_dir = []
-        self.gpu_detail_info_dir = []
+        self.gpu_op_type_info_dir = []
         self.op_execute_times = {}
+        self.op_step_shape_info = defaultdict(list)
+        self.one_step_op_time = dict()
+        self.one_step_kernel_time = dict()
 
     def parse(self):
         """Parse op performance data."""
@@ -453,9 +466,12 @@ class GpuFrameWorkParser:
                 framework_info = f_obj.readlines()
             for line_info in framework_info:
                 line_info = line_info.strip(' ').strip('\n').split(';')
-                input_shape = ':'.join(line_info[2:]).split(':')[1::2]
-                # line_info[0]: op_type, line_info[1]: op_name, line_info[2]: input_shape;
+                # line_info[0]: op_type, line_info[1]: op_name, line_info[2]: graph_id, line_info[3]: input_shape;
+                input_shape = line_info[3:]
                 item = [line_info[0], line_info[1], input_shape, op_side]
+                if not self.op_step_shape_info.get(line_info[1]):
+                    self.op_step_shape_info[line_info[1]].append(op_side)
+                self.op_step_shape_info[line_info[1]].append(input_shape)
                 if item not in self.framework_list:
                     self.framework_list.append(item)
 
@@ -475,23 +491,23 @@ class GpuFrameWorkParser:
 
     def get_execute_times(self):
         """Get gpu operators execute times."""
-        if self.gpu_detail_info_dir:
-            gpu_op_detail_file_path = os.path.join(self._output_path, self.gpu_detail_info_dir[0])
-            gpu_op_detail_file_path = validate_and_normalize_path(gpu_op_detail_file_path)
-            with open(gpu_op_detail_file_path, 'r') as fp:
-                op_detail_info = fp.readlines()
-                for line_info in op_detail_info[1:]:
+        if self.gpu_op_type_info_dir:
+            gpu_op_type_file_path = os.path.join(self._output_path, self.gpu_op_type_info_dir[0])
+            gpu_op_type_file_path = validate_and_normalize_path(gpu_op_type_file_path)
+            with open(gpu_op_type_file_path, 'r') as fp:
+                op_type_info = fp.readlines()
+                for line_info in op_type_info[1:]:
                     line_info = line_info.strip(' ').strip('\n').split(',')
-                    self.op_execute_times[line_info[2]] = line_info[4]
+                    self.op_execute_times[line_info[0]] = line_info[1]
 
     def get_activity_op_info(self):
         """Get op detail data."""
         all_file = os.listdir(self._output_path)
         for file_name in all_file:
-            if file_name.startswith('gpu_op_detail') and file_name.endswith(f'{self._dev_id}.csv'):
-                self.gpu_detail_info_dir.append(file_name)
-        if not self.gpu_detail_info_dir and self.activity_info_dir:
-            raise RuntimeError(f'The output file <%s> is not found.' % self.gpu_detail_info_dir)
+            if file_name.startswith('gpu_op_type') and file_name.endswith(f'{self._dev_id}.csv'):
+                self.gpu_op_type_info_dir.append(file_name)
+        if not self.gpu_op_type_info_dir and self.activity_info_dir:
+            raise RuntimeError(f'The output file <%s> is not found.' % self.gpu_op_type_info_dir)
         self.get_execute_times()
         for filename in self.activity_info_dir:
             op_side = filename.split('_')[0]
@@ -502,7 +518,9 @@ class GpuFrameWorkParser:
             for line_info in activity_info[1:]:
                 line_info = line_info.strip(' ').strip('\n').replace(', ', ';').split(',')
                 op_name = line_info[2].split('/')[-1]
-                op_occurrences = int(self.op_execute_times.get(op_name))
+                # op_name: xxx-opx
+                op_type = op_name.split('-')[0]
+                op_occurrences = int(self.op_execute_times.get(op_type))
                 op_total_time = float(line_info[-4])
                 if not self.op_detail.get(op_name):
                     # line_info[4]: op_occurrences, line_info[5]: op_detail_time(us), line_info[6]: op_avg_time(us);
@@ -527,7 +545,7 @@ class GpuFrameWorkParser:
                 continue
             if op_name in line_info and line_info[3] == op_detail[3]:
                 op_side = line_info[3]
-                op_shape = '{}:{}'.format(op_side, ','.join(line_info[2]))
+                op_shape = '[{}]{}'.format(op_side, ','.join(line_info[2]))
                 op_occurrences = int(op_detail[0])
                 op_total_time = float(op_detail[1])
                 op_avg_time = float(op_detail[2])
@@ -544,7 +562,7 @@ class GpuFrameWorkParser:
         for input_shape in op_shape_dict:
             # 0: op_occurrences, 1: op_total_time, 2: op_avg_time, 3: op_side
             operation_info['op_side'] = op_shape_dict.get(input_shape)[3]
-            operation_info['input_shape'] = input_shape.split(':')[-1]
+            operation_info['input_shape'] = input_shape.strip('[').split(']')[-1]
             operation_info['op_occurrences'] = op_shape_dict.get(input_shape)[0]
             if operation_info.get('op_side') == 'cpu':
                 operation_info['op_total_time(us)'] = round(op_shape_dict.get(input_shape)[1] * factor, 4)
@@ -590,6 +608,119 @@ class GpuFrameWorkParser:
             if file_name.startswith('cpu_op_detail') and file_name.endswith(f'{self._dev_id}.csv'):
                 self.cpu_detail_info_dir.append(file_name)
 
+    def analyse_dynamic_shape_data(self, timeline_meta):
+        """Analyse gpu operators's information and cudakernel's information."""
+        kernel_info = defaultdict(list)
+        operator_info = defaultdict(list)
+        kernel_type_step_time = dict()
+        op_type_step_time = dict()
+        step, first_update = 1, 0
+        self.get_device_target_filename()
+        self.get_framework_summary()
+        for op_info in timeline_meta:
+            args = op_info.get("args", {})
+            if op_info.get("tid") == self._STEPS_TID and op_info.get('dur'):
+                step = int(op_info.get("name"))
+                if first_update:
+                    self.one_step_op_time = dict()
+                    self.one_step_kernel_time = dict()
+                first_update = 1
+            elif args and args.get("type") == "cuLaunchKernel":
+                item = self._organize_result(step, op_info, args)
+                kernel_info[step].append(item)
+                self._get_one_step_info(item, "kernel")
+            elif (op_info.get("tid") == self._GPU_OP_TID and not op_info.get("cat")) or \
+                    str(op_info.get("tid")).startswith('HostCpu'):
+                item = self._organize_result(step, op_info, args)
+                operator_info[step].append(item)
+                self._get_one_step_info(item, "operator")
+            op_type_step_time[step] = self.one_step_op_time
+            kernel_type_step_time[step] = self.one_step_kernel_time
+        self.write_dynamic_shape_data(operator_info, kernel_info, op_type_step_time, kernel_type_step_time)
+
+    def write_dynamic_shape_data(self, operator_info, kernel_info, op_type_step_time, kernel_type_step_time):
+        """Organize the result."""
+        output_dynamic_shape_file_name = f"dynamic_shape_info_{self._dev_id}.json"
+        result = {
+            "operator": operator_info,
+            "kernel": kernel_info,
+            "operator_type": op_type_step_time,
+            "kernel_type": kernel_type_step_time,
+        }
+        dynamic_shape_file_path = os.path.join(self._output_path, output_dynamic_shape_file_name)
+        with os.fdopen(os.open(dynamic_shape_file_path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o660), 'w') as fp:
+            json.dump(result, fp)
+
+    def get_graph_ids(self):
+        """Get gpu graph ids."""
+        gpu_framework_file = list(glob.glob(os.path.join(self._output_path,
+                                                         'gpu_framework_{}.txt'.format(self._dev_id))))
+        if not gpu_framework_file:
+            return []
+        graph_ids = set()
+        with open(gpu_framework_file[0], 'r') as f_obj:
+            framework_info = f_obj.readlines()
+        for line_info in framework_info:
+            if line_info.startswith("InitDataSetQueue"):
+                continue
+            line_info = line_info.strip(' ').strip('\n').split(';')
+            if len(line_info) > 2 and line_info[2].isdigit():
+                graph_ids.add(int(line_info[2]))
+        return list(graph_ids)
+
+    def _organize_result(self, step, op_info, args):
+        """Organize the results."""
+        if args.get("type", "") == "cuLaunchKernel":
+            item = {
+                "step": step,
+                "op_type": args.get("type"),
+                "op_name": op_info.get('name'),
+                "op_full_name": args.get('op_full_name'),
+                "dur": op_info.get('dur'),
+                "block_dim": args.get('block_dim'),
+                "grid_dim": args.get('grid_dim')
+            }
+        else:
+            item = {
+                "step": step,
+                "op_side": self.op_step_shape_info.get(op_info.get('name'))[0],
+                "op_type": op_info.get('name').split('-')[0],
+                "op_name": op_info.get('name'),
+                "dur": op_info.get('dur'),
+                "shape_info": self.op_step_shape_info.get(op_info.get('name'))[step],
+            }
+        return item
+
+    def _get_one_step_info(self, item, op_type):
+        """Get operator type information in step."""
+        duration = item.get("dur")
+        if op_type == "operator":
+            sort_type = item.get("op_type")
+            if not self.one_step_op_time.get(sort_type):
+                # duration, times, avg_time
+                self.one_step_op_time[sort_type] = [duration, 1, duration]
+            else:
+                self.one_step_op_time[sort_type][0] += duration
+                self.one_step_op_time[sort_type][1] += 1
+                self.one_step_op_time[sort_type] = [self.one_step_op_time[sort_type][0],
+                                                    self.one_step_op_time[sort_type][1],
+                                                    round(self.one_step_op_time[sort_type][0] /
+                                                          self.one_step_op_time[sort_type][1], 4)]
+        else:
+            sort_type = item.get("op_name")
+            op_full_name = item.get("op_full_name")
+            if not self.one_step_kernel_time.get(sort_type):
+                # duration, times, avg_time
+                self.one_step_kernel_time[sort_type] = [duration, 1, duration, op_full_name]
+            else:
+                self.one_step_kernel_time[sort_type][0] += duration
+                self.one_step_kernel_time[sort_type][1] += 1
+                self.one_step_kernel_time[sort_type] = [self.one_step_kernel_time[sort_type][0],
+                                                        self.one_step_kernel_time[sort_type][1],
+                                                        round(self.one_step_kernel_time[sort_type][0] /
+                                                              self.one_step_kernel_time[sort_type][1], 4),
+                                                        op_full_name]
+
 
 class DynamicFrameWorkParser:
     """
@@ -634,8 +765,8 @@ class DynamicFrameWorkParser:
                     np.around(np.sum(self._op_type_exe_time[op_type], axis=0, dtype='float') /
                               len(self._op_type_exe_time[op_type]), 4)).tolist()
         self._dynamic_shape_info['op_type'] = self._op_info.get("op_type")
-        output_dynamic_shape_file_path = os.path.join(self._output_path, output_dynamic_shape_file_name)
-        with os.fdopen(os.open(output_dynamic_shape_file_path, os.O_WRONLY | os.O_CREAT, 0o660), 'w') as fp:
+        dynamic_shape_file_path = os.path.join(self._output_path, output_dynamic_shape_file_name)
+        with os.fdopen(os.open(dynamic_shape_file_path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o660), 'w') as fp:
             json.dump(self._dynamic_shape_info, fp)
 
     def _analyse_op_execute_time(self):

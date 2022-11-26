@@ -35,16 +35,43 @@ abstract::ShapePtr PadV3GradInferShape(const PrimitivePtr &primitive, const std:
   constexpr size_t paddings_pos_3 = 3;
   constexpr size_t paddings_pos_4 = 4;
   constexpr size_t paddings_pos_5 = 5;
+  auto x_shape_ptr = input_args[kInputIndex0]->BuildShape();
+  MS_EXCEPTION_IF_NULL(x_shape_ptr);
+  // support dynamic rank
+  if (x_shape_ptr->IsDimUnknown()) {
+    return std::make_shared<abstract::Shape>(ShapeVector({abstract::Shape::kShapeRankAny}));
+  }
+  auto x_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(x_shape_ptr)[kShape];
+  if (x_shape_ptr->IsDynamic()) {
+    return std::make_shared<abstract::Shape>(std::vector<int64_t>(x_shape.size(), abstract::Shape::kShapeDimAny));
+  }
+
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
-  auto paddings = input_args[1]->BuildValue();
-  MS_EXCEPTION_IF_NULL(paddings);
+
   std::vector<int64_t> paddings_arg;
-  if (paddings->isa<tensor::Tensor>()) {
-    paddings_arg = CheckAndConvertUtils::CheckTensorIntValue("paddings value", paddings, prim_name);
+  auto padding_type = input_args[kInputIndex1]->BuildType();
+  if (padding_type->isa<TensorType>()) {
+    auto paddings_shape_ptr = input_args[kInputIndex1]->BuildShape();
+    MS_EXCEPTION_IF_NULL(paddings_shape_ptr);
+    if (paddings_shape_ptr->IsDynamic()) {
+      return std::make_shared<abstract::Shape>(std::vector<int64_t>(x_shape.size(), abstract::Shape::kShapeDimAny));
+    }
+    auto paddings = input_args[kInputIndex1]->cast<abstract::AbstractTensorPtr>();
+    MS_EXCEPTION_IF_NULL(paddings);
+    auto paddings_value = paddings->BuildValue();
+    MS_EXCEPTION_IF_NULL(paddings_value);
+    if (!paddings_value->isa<tensor::Tensor>()) {
+      return std::make_shared<abstract::Shape>(std::vector<int64_t>(x_shape.size(), abstract::Shape::kShapeDimAny));
+    }
+    paddings_arg = CheckAndConvertUtils::CheckTensorIntValue("paddings value", paddings_value, prim_name);
+  } else if (padding_type->isa<Tuple>() || padding_type->isa<List>()) {
+    auto value = input_args[1]->BuildValue();
+    paddings_arg = CheckAndConvertUtils::CheckIntOrTupleInt("paddings value", value, prim_name);
   } else {
-    paddings_arg = CheckAndConvertUtils::CheckTupleInt("paddings tuple value", paddings, prim_name);
+    return std::make_shared<abstract::Shape>(std::vector<int64_t>(x_shape.size(), abstract::Shape::kShapeDimAny));
   }
+
   int64_t paddings_size = SizeToLong(paddings_arg.size());
   std::vector<int64_t> paddings_val;
   for (int64_t i = 0; i < paddings_size; ++i) {
@@ -54,31 +81,32 @@ abstract::ShapePtr PadV3GradInferShape(const PrimitivePtr &primitive, const std:
   if (paddings_contiguous == false) {
     std::vector<int64_t> tmp = paddings_val;
     for (int64_t i = 0; i < paddings_size; ++i) {
-      if (i % kTwo == 0) {
-        paddings_val[i] = tmp[i / kTwo];
+      if (i % SizeToLong(kTwo) == 0) {
+        paddings_val[LongToSize(i)] = tmp[LongToSize(i) / kTwo];
       } else {
-        paddings_val[i] = tmp[(i + paddings_size) / kTwo];
+        paddings_val[LongToSize(i)] = tmp[LongToSize(i + paddings_size) / kTwo];
       }
     }
   }
-  auto x_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape())[kShape];
+  primitive->set_attr("padding_switched", MakeValue(paddings_val));
+
   std::vector<int64_t> out_shape;
-  if (paddings_size == kPaddingsSizeTwo) {
-    (void)CheckAndConvertUtils::CheckInteger("input dims when padding's size equal 2", kThree, kEqual,
-                                             int64_t(x_shape.size()), prim_name);
+  if (paddings_size == SizeToLong(kPaddingsSizeTwo)) {
+    (void)CheckAndConvertUtils::CheckInteger("input dims when padding's size equal 2", SizeToLong(kThree), kEqual,
+                                             SizeToLong(x_shape.size()), prim_name);
     (void)out_shape.emplace_back(x_shape[0]);
     (void)out_shape.emplace_back(x_shape[1]);
     (void)out_shape.emplace_back(x_shape[kInputIndex2] - paddings_val[0] - paddings_val[1]);
-  } else if (paddings_size == kPaddingsSizeFour) {
-    (void)CheckAndConvertUtils::CheckInteger("input dims when padding's size equal 4", kFour, kEqual,
-                                             int64_t(x_shape.size()), prim_name);
+  } else if (paddings_size == SizeToLong(kPaddingsSizeFour)) {
+    (void)CheckAndConvertUtils::CheckInteger("input dims when padding's size equal 4", SizeToLong(kFour), kEqual,
+                                             SizeToLong(x_shape.size()), prim_name);
     (void)out_shape.emplace_back(x_shape[0]);
     (void)out_shape.emplace_back(x_shape[1]);
     (void)out_shape.emplace_back(x_shape[kInputIndex2] - paddings_val[paddings_pos_2] - paddings_val[paddings_pos_3]);
     (void)out_shape.emplace_back(x_shape[kInputIndex3] - paddings_val[0] - paddings_val[1]);
-  } else if (paddings_size == kPaddingsSizeSix) {
-    (void)CheckAndConvertUtils::CheckInteger("input dims when padding's size equal 6", kFive, kEqual,
-                                             int64_t(x_shape.size()), prim_name);
+  } else if (paddings_size == SizeToLong(kPaddingsSizeSix)) {
+    (void)CheckAndConvertUtils::CheckInteger("input dims when padding's size equal 6", SizeToLong(kFive), kEqual,
+                                             SizeToLong(x_shape.size()), prim_name);
     (void)out_shape.emplace_back(x_shape[0]);
     (void)out_shape.emplace_back(x_shape[1]);
     (void)out_shape.emplace_back(x_shape[kInputIndex2] - paddings_val[paddings_pos_4] - paddings_val[paddings_pos_5]);
@@ -89,12 +117,6 @@ abstract::ShapePtr PadV3GradInferShape(const PrimitivePtr &primitive, const std:
                              << paddings_size;
   }
   (void)CheckAndConvertUtils::CheckPositiveVector("out_shape", out_shape, prim_name);
-  auto x_shape_ptr = input_args[0]->isa<abstract::AbstractTensor>()
-                       ? input_args[0]->cast<abstract::AbstractTensorPtr>()->BuildShape()
-                       : input_args[0]->cast<abstract::AbstractTuplePtr>()->BuildShape();
-  if (!x_shape_ptr->IsDynamic()) {
-    return std::make_shared<abstract::Shape>(out_shape);
-  }
   return std::make_shared<abstract::Shape>(out_shape);
 }
 
@@ -110,7 +132,6 @@ TypePtr PadV3GradInferType(const PrimitivePtr &prim, const std::vector<AbstractB
 }
 }  // namespace
 
-MIND_API_BASE_IMPL(PadV3Grad, PrimitiveC, BaseOperator);
 AbstractBasePtr PadV3GradInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                const std::vector<AbstractBasePtr> &input_args) {
   const int64_t kInputNum = 2;
@@ -119,6 +140,15 @@ AbstractBasePtr PadV3GradInfer(const abstract::AnalysisEnginePtr &, const Primit
   auto infer_shape = PadV3GradInferShape(primitive, input_args);
   return abstract::MakeAbstract(infer_shape, infer_type);
 }
+
+bool PadV3Grad::get_paddings_contiguous() const { return GetValue<bool>(GetAttr("paddings_contiguous")); }
+std::string PadV3Grad::get_mode() const { return GetValue<string>(GetAttr("mode")); }
+std::vector<int64_t> PadV3Grad::get_paddings() const {
+  return GetValue<std::vector<int64_t>>(GetAttr("padding_switched"));
+}
+
+REGISTER_HOST_DEPENDS(kNamePadV3Grad, {kInputIndex1});
+MIND_API_OPERATOR_NAME_IMPL(PadV3Grad, kNamePadV3Grad, BaseOperator);
 REGISTER_PRIMITIVE_EVAL_IMPL(PadV3Grad, prim::kPrimPadV3Grad, PadV3GradInfer, nullptr, true);
 }  // namespace ops
 }  // namespace mindspore

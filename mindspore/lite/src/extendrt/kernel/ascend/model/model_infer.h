@@ -46,6 +46,9 @@ class ModelInfer {
   // need to be called after model load
   std::set<std::pair<uint64_t, uint64_t>> GetDynamicImage();
   std::vector<Format> GetInputFormat();
+  const std::vector<ShapeVector> GetOutputShape();
+  const std::vector<ShapeVector> GetInputShape();
+  const std::vector<TypeId> GetInputDataType();
 
  private:
   STATUS LoadAclModel(const Buffer &om_data);

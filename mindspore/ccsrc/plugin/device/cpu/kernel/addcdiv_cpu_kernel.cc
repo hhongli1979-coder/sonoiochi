@@ -48,27 +48,37 @@ const int64_t kInputValue = 3;
 const int64_t kOutputData = 0;
 }  // namespace
 
-void AddcdivCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
-  MS_EXCEPTION_IF_NULL(kernel_node);
-  kernel_name_ = common::AnfAlgo::GetCNodeName(kernel_node);
-  dtype_ = AnfAlgo::GetInputDeviceDataType(kernel_node, kInputData);
-  dtype_value = AnfAlgo::GetInputDeviceDataType(kernel_node, kInputValue);
-  input_shape0_ = AnfAlgo::GetInputDeviceShape(kernel_node, kInputData);
-  input_shape1_ = AnfAlgo::GetInputDeviceShape(kernel_node, kInputX1);
-  input_shape2_ = AnfAlgo::GetInputDeviceShape(kernel_node, kInputX2);
-  input_shape3_ = AnfAlgo::GetInputDeviceShape(kernel_node, kInputValue);
-  output_shape_ = common::AnfAlgo::GetOutputInferShape(kernel_node, kOutputData);
+bool AddcdivCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+                               const std::vector<KernelTensorPtr> &outputs) {
+  CHECK_KERNEL_INPUTS_NUM(inputs.size(), kInputNum, kernel_name_);
+  CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kOutputNum, kernel_name_);
+  kernel_name_ = base_operator->GetPrim()->name();
+  return true;
+}
+
+int AddcdivCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+                                const std::vector<KernelTensorPtr> &outputs,
+                                const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost) {
+  if (auto ret = KernelMod::Resize(base_operator, inputs, outputs, inputsOnHost); ret != KRET_OK) {
+    return ret;
+  }
+  dtype_ = inputs[kInputData]->GetDtype();
+  dtype_value = inputs[kInputValue]->GetDtype();
+  input_shape0_ = inputs[kInputData]->GetDeviceShapeAdaptively();
+  input_shape1_ = inputs[kInputX1]->GetDeviceShapeAdaptively();
+  input_shape2_ = inputs[kInputX2]->GetDeviceShapeAdaptively();
+  input_shape3_ = inputs[kInputValue]->GetDeviceShapeAdaptively();
+  output_shape_ = outputs[kOutputData]->GetShapeVector();
   data_shape_size_ = SizeToLong(input_shape0_.size());
   inputx_shape_size_ = SizeToLong(input_shape1_.size());
   inputy_shape_size_ = SizeToLong(input_shape2_.size());
   value_shape_size_ = SizeToLong(input_shape3_.size());
+  return KRET_OK;
 }
 
 bool AddcdivCpuKernelMod::Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> & /* workspace */,
                                  const std::vector<AddressPtr> &outputs) {
   // check params
-  CHECK_KERNEL_INPUTS_NUM(inputs.size(), kInputNum, kernel_name_);
-  CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kOutputNum, kernel_name_);
   if (dtype_ == kNumberTypeFloat32) {
     return AddcdivCheck<float>(inputs, outputs);
   } else if (dtype_ == kNumberTypeFloat64) {
@@ -82,7 +92,6 @@ bool AddcdivCpuKernelMod::Launch(const std::vector<AddressPtr> &inputs, const st
                       << "', the type of 'x' should be float16, float32, float64, int64, but got "
                       << TypeIdLabel(dtype_);
   }
-  return true;
 }
 
 template <typename T>
@@ -104,11 +113,11 @@ bool AddcdivCpuKernelMod::AddcdivCheck(const std::vector<AddressPtr> &inputs, co
 template <typename T1, typename T2>
 bool AddcdivCpuKernelMod::AddcdivCompute(const std::vector<AddressPtr> &inputs,
                                          const std::vector<AddressPtr> &outputs) {
-  auto *input0 = reinterpret_cast<T1 *>(inputs[kInputData]->addr);
-  const auto *input1 = reinterpret_cast<T1 *>(inputs[kInputX1]->addr);
-  const auto *input2 = reinterpret_cast<T1 *>(inputs[kInputX2]->addr);
-  const auto *input3 = reinterpret_cast<T2 *>(inputs[kInputValue]->addr);
-  auto *output = reinterpret_cast<T1 *>(outputs[kOutputData]->addr);
+  auto *input0 = static_cast<T1 *>(inputs[kInputData]->addr);
+  const auto *input1 = static_cast<T1 *>(inputs[kInputX1]->addr);
+  const auto *input2 = static_cast<T1 *>(inputs[kInputX2]->addr);
+  const auto *input3 = static_cast<T2 *>(inputs[kInputValue]->addr);
+  auto *output = static_cast<T1 *>(outputs[kOutputData]->addr);
   AddcdivMul(input1, input3, output);
   AddcdivDiv(output, input2, output);
   AddcdivAdd(input0, output, output);
@@ -133,9 +142,9 @@ void AddcdivCpuKernelMod::AddcdivMul(const T1 *input1, const T2 *input2, T1 *out
     };
     output_size_ = 1;
     for (size_t i = 0; i < output_shape_.size(); ++i) {
-      output_size_ *= output_shape_[i];
+      output_size_ *= static_cast<int64_t>(output_shape_[i]);
     }
-    ParallelLaunchAutoSearch(mul_task, output_size_, this, &parallel_search_info_);
+    ParallelLaunchAutoSearch(mul_task, LongToSize(output_size_), this, &parallel_search_info_);
   }
 }
 
@@ -155,9 +164,9 @@ void AddcdivCpuKernelMod::AddcdivAdd(const T *input1, const T *input2, T *output
     };
     output_size_ = 1;
     for (size_t i = 0; i < output_shape_.size(); ++i) {
-      output_size_ *= output_shape_[i];
+      output_size_ *= static_cast<int64_t>(output_shape_[i]);
     }
-    ParallelLaunchAutoSearch(add_task, output_size_, this, &parallel_search_info_);
+    ParallelLaunchAutoSearch(add_task, LongToSize(output_size_), this, &parallel_search_info_);
   }
 }
 
@@ -215,9 +224,9 @@ void AddcdivCpuKernelMod::AddcdivDiv(const T *input1, const T *input2, T *output
     };
     output_size_ = 1;
     for (size_t i = 0; i < output_shape_.size(); ++i) {
-      output_size_ *= output_shape_[i];
+      output_size_ *= static_cast<int64_t>(output_shape_[i]);
     }
-    ParallelLaunchAutoSearch(div_task, output_size_, this, &parallel_search_info_);
+    ParallelLaunchAutoSearch(div_task, LongToSize(output_size_), this, &parallel_search_info_);
   }
 }
 

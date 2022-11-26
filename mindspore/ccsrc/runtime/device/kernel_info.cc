@@ -54,6 +54,7 @@ bool KernelInfo::SetOutputAddr(const DeviceAddressPtr &output_address, size_t in
     }
   } else if (kernel_mod_ != nullptr && output_address_list_.empty()) {
     // set cnode
+    MS_EXCEPTION_IF_NULL(select_kernel_build_info_);
     for (size_t i = 0; i < select_kernel_build_info_->GetOutputNum(); i++) {
       output_address_list_.emplace_back(nullptr);
     }
@@ -116,6 +117,39 @@ bool KernelInfo::SetSomasResult(std::vector<std::pair<size_t, size_t>> &&output_
   return true;
 }
 
+size_t KernelInfo::GetTensorSomasOffset(const std::vector<std::pair<size_t, size_t>> &somas_result,
+                                        size_t tensor_index) const {
+  if (somas_result.empty()) {
+    return 0;
+  }
+  if (tensor_index >= somas_result.size()) {
+    MS_LOG(EXCEPTION) << "The tensor index:" << tensor_index << " is out of range:" << somas_result.size();
+  }
+  return somas_result[tensor_index].first;
+}
+
+size_t KernelInfo::GetTensorSomasAlignedSize(const std::vector<std::pair<size_t, size_t>> &somas_result,
+                                             size_t tensor_index) const {
+  if (somas_result.empty()) {
+    return 0;
+  }
+  if (tensor_index >= somas_result.size()) {
+    MS_LOG(EXCEPTION) << "The tensor index:" << tensor_index << " is out of range:" << somas_result.size();
+  }
+  return somas_result[tensor_index].second;
+}
+
+bool KernelInfo::IsTensorEnableSomas(const std::vector<std::pair<size_t, size_t>> &somas_result,
+                                     size_t tensor_index) const {
+  if (somas_result.empty()) {
+    return false;
+  }
+  if (tensor_index >= somas_result.size()) {
+    MS_LOG(EXCEPTION) << "The tensor index:" << tensor_index << " is out of range:" << somas_result.size();
+  }
+  return (somas_result[tensor_index].second != 0);
+}
+
 void KernelInfo::set_kernel_mod(const kernel::KernelModPtr &kernel_mod) { kernel_mod_ = kernel_mod; }
 
 kernel::KernelMod *KernelInfo::MutableKernelMod() const { return kernel_mod_.get(); }
@@ -152,6 +186,7 @@ bool KernelInfo::operator==(const KernelInfo &other) const {
 
 void KernelInfo::set_ref_map(const bool &all_ref, const OutputInputRefMap &ref_map) {
   if (all_ref) {
+    MS_EXCEPTION_IF_NULL(select_kernel_build_info_);
     for (size_t i = 0; i < select_kernel_build_info_->GetInputNum(); i++) {
       out_in_ref_map_[i] = i;
     }

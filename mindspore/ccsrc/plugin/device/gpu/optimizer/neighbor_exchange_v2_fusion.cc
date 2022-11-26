@@ -22,11 +22,14 @@
 
 #include "backend/common/session/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
+#include "include/common/utils/convert_utils.h"
 #include "ir/primitive.h"
 #include "include/common/utils/utils.h"
 #include "plugin/device/gpu/hal/device/kernel_info_setter.h"
 #include "backend/common/optimizer/helper.h"
+#ifndef _WIN32
 #include "plugin/device/gpu/kernel/nccl/nccl_gpu_kernel.h"
+#endif
 
 namespace mindspore {
 namespace opt {
@@ -122,6 +125,23 @@ void CalSplitAttrs(SplitvNodeInfo *splitv_node_info) {
   splitv_node_info->num_split = num_split;
 }
 
+AnfNodePtr ConvertValueToTensor(const KernelGraphPtr &kernel_graph, const ValueNodePtr &input_node) {
+  MS_EXCEPTION_IF_NULL(input_node);
+  auto value_node = input_node->cast<ValueNodePtr>();
+  MS_EXCEPTION_IF_NULL(value_node);
+  auto value = value_node->value();
+  MS_EXCEPTION_IF_NULL(value);
+  tensor::TensorPtr tensor_ptr = CreateTupleTensor(value->cast<ValueTuplePtr>());
+  MS_EXCEPTION_IF_NULL(tensor_ptr);
+  auto tensor_input = std::make_shared<ValueNode>(tensor_ptr);
+  MS_EXCEPTION_IF_NULL(tensor_input);
+  tensor_input->set_abstract(tensor_ptr->ToAbstract());
+  tensor_input = kernel_graph->NewValueNode(tensor_input);
+  kernel_graph->AddValueNodeToGraph(tensor_input);
+  tensor_input->set_scope(input_node->scope());
+  return tensor_input;
+}
+
 CNodePtr CreateSliceNode(const FuncGraphPtr &graph, const std::vector<AnfNodePtr> &slice_input,
                          const SliceNodeInfo slice_node_info, const PatternProcessPass &pass) {
   MS_EXCEPTION_IF_NULL(graph);
@@ -129,20 +149,13 @@ CNodePtr CreateSliceNode(const FuncGraphPtr &graph, const std::vector<AnfNodePtr
     MS_LOG(EXCEPTION) << "The input is empty, can not create slice node.";
     return nullptr;
   }
-
   auto slice = pass.NewCNode(slice_input, graph);
   MS_EXCEPTION_IF_NULL(slice);
   ShapeVector slice_shape(slice_node_info.base_shape);
-  std::vector<int64_t> begins(slice_shape.size(), 0);
-
   slice_shape[slice_node_info.slice_dim] = slice_node_info.slice_size;
-  begins[slice_node_info.slice_dim] = slice_node_info.slice_begin;
-
   std::vector<ShapeVector> shapes = {slice_shape};
   std::vector<TypeId> dtypes(1, slice_node_info.input_dtype);
   common::AnfAlgo::SetOutputInferTypeAndShape(dtypes, shapes, slice.get());
-  common::AnfAlgo::SetNodeAttr(kAttrBegin, MakeValue(begins), slice);
-  common::AnfAlgo::SetNodeAttr(kAttrSize, MakeValue(slice_shape), slice);
   return slice;
 }
 
@@ -150,6 +163,8 @@ CNodePtr CreateSplitNode(const FuncGraphPtr &graph, const AnfNodePtr &split_inpu
                          const PatternProcessPass &pass) {
   MS_EXCEPTION_IF_NULL(graph);
   MS_EXCEPTION_IF_NULL(splitv_node_info);
+  auto kernel_graph = graph->cast<std::shared_ptr<session::KernelGraph>>();
+  MS_EXCEPTION_IF_NULL(kernel_graph);
 
   CalSplitAttrs(splitv_node_info);
 
@@ -166,8 +181,20 @@ CNodePtr CreateSplitNode(const FuncGraphPtr &graph, const AnfNodePtr &split_inpu
 
   for (int64_t idx = 0; idx < splitv_node_info->num_split; ++idx) {
     slice_node_info.slice_size = splitv_node_info->size_splits[idx];
-    std::vector<AnfNodePtr> slice_inputs = {NewValueNode(std::make_shared<Primitive>(kSliceOpName)), split_input};
+    ShapeVector slice_shape(slice_node_info.base_shape);
+    slice_shape[slice_node_info.slice_dim] = slice_node_info.slice_size;
+    // begins
+    std::vector<int64_t> begins(slice_shape.size(), 0);
+    begins[slice_node_info.slice_dim] = slice_node_info.slice_begin;
+    auto beigns_node = NewValueNode(MakeValue<std::vector<int64_t>>(begins));
+    auto beigns_tensor = ConvertValueToTensor(kernel_graph, beigns_node);
+    // slice_shape
+    auto slice_shape_node = NewValueNode(MakeValue<std::vector<int64_t>>(slice_shape));
+    auto slice_shape_tensor = ConvertValueToTensor(kernel_graph, slice_shape_node);
+    std::vector<AnfNodePtr> slice_inputs = {NewValueNode(std::make_shared<Primitive>(kSliceOpName)), split_input,
+                                            beigns_tensor, slice_shape_tensor};
     slice = CreateSliceNode(graph, slice_inputs, slice_node_info, pass);
+    MS_EXCEPTION_IF_NULL(slice);
     AddNewOutputs(graph, slice, 1, &make_tuple_inputs);
     abstract_list.emplace_back(slice->abstract());
     slice_node_info.slice_begin += splitv_node_info->size_splits[idx];
@@ -210,7 +237,7 @@ std::vector<ShapeVector> CalAllToAllvOutputShape(const ShapeVector &base_shape, 
 
 std::vector<AnfNodePtr> CreateAllToAllvInput(const std::vector<std::vector<AnfNodePtr>> &split_outputs,
                                              const std::vector<int64_t> &send_rank_ids) {
-  std::vector<AnfNodePtr> all_to_all_v_input = {NewValueNode(std::make_shared<Primitive>(kAllToAllVOpName))};
+  std::vector<AnfNodePtr> all_to_all_v_input = {NewValueNode(std::make_shared<Primitive>(kAllToAllvOpName))};
   const std::vector<size_t> split_idx = {0, 2, 1, 3, 0, 3, 1, 2};
   const std::vector<bool> is_begin = {true, false, false, false, false, true, true, true};
   for (size_t idx = 0; idx < send_rank_ids.size(); ++idx) {
@@ -272,7 +299,7 @@ std::vector<AnfNodePtr> CreateAllToAllvInputForGrad(const std::vector<int64_t> &
   if (split_nodes.size() != kSizeFour) {
     MS_LOG(EXCEPTION) << "Wrong split_nodes size: " << split_nodes.size() << ", expect size: 4.";
   }
-  std::vector<AnfNodePtr> all_to_all_v_input = {NewValueNode(std::make_shared<Primitive>(kAllToAllVOpName))};
+  std::vector<AnfNodePtr> all_to_all_v_input = {NewValueNode(std::make_shared<Primitive>(kAllToAllvOpName))};
   // only have top-bottom split
   std::vector<size_t> side_idx = {1, 2, 3, 5, 6, 7};
   bool no_send_side = std::all_of(side_idx.begin(), side_idx.end(),
@@ -582,6 +609,7 @@ CNodePtr NeighborExchangeV2Fusion::CreateMiddleConcat(const FuncGraphPtr &graph,
                                                       const std::vector<AnfNodePtr> &all_to_all_v_outputs,
                                                       const std::vector<int64_t> &recv_rank_ids,
                                                       const std::vector<int64_t> &recv_lens, int64_t concat_dim) const {
+  MS_EXCEPTION_IF_NULL(neighbor_exchange_v2);
   std::vector<AnfNodePtr> concat_input_all = {NewValueNode(std::make_shared<Primitive>(kConcatOpName))};
   int64_t input_num_all = 0;
   auto neighbor_exchange_v2_input = neighbor_exchange_v2->input(kNeighborExchangeV2InputIdx);
@@ -632,6 +660,7 @@ CNodePtr NeighborExchangeV2Fusion::AllToAllvRecvEmpty(const FuncGraphPtr &graph,
   MS_EXCEPTION_IF_NULL(all_to_all_v);
   // add depend for input & alltoallv
   auto neighbor_exchange_v2_input = neighbor_exchange_v2->input(kNeighborExchangeV2InputIdx);
+  MS_EXCEPTION_IF_NULL(neighbor_exchange_v2_input);
   std::vector<AnfNodePtr> depend_input = {NewValueNode(std::make_shared<Primitive>(prim::kPrimDepend->name())),
                                           neighbor_exchange_v2_input, all_to_all_v};
   auto depend = graph->NewCNode(depend_input);

@@ -16,6 +16,7 @@
 import numpy as np
 import pytest
 import mindspore.nn as nn
+import mindspore.ops as ops
 from mindspore import Tensor, context
 from mindspore import dtype as mstype
 from mindspore.ops.operations.array_ops import MatrixDiagV3
@@ -39,7 +40,8 @@ class VmapNet(nn.Cell):
         self.vmap_op = vmap(self.op, in_axes=(0, None, None, None, None), out_axes=0)
 
     def construct(self, x, k, num_rows, num_cols, padding_value):
-        output = self.vmap_op(x, k, num_rows, num_cols, padding_value)
+        out = self.vmap_op(x, k, num_rows, num_cols, padding_value)
+        output = ops.expand_dims(out, 0)
         return output
 
 
@@ -67,7 +69,7 @@ def benchmark(diagonal, expect, align="RIGHT_LEFT", k=None, num_rows=None, num_c
     np.testing.assert_allclose(output.asnumpy(), expect, rtol=error, atol=error)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.parametrize("data_shape", [(8,)])
@@ -84,7 +86,7 @@ def test_matrix_diag_v1(data_shape, data_type):
     benchmark(diagonal, expect)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.parametrize("data_type", [np.uint32, np.uint64, np.int8, np.int16])
@@ -137,7 +139,7 @@ def test_matrix_diag_v3_1(data_type):
     benchmark(diagonal, expect, k=k)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.parametrize("data_type", [np.uint8, np.uint16])
@@ -176,7 +178,7 @@ def test_matrix_diag_v3_2(data_type):
     benchmark(diagonal, expect, k=-1, num_rows=3, padding_value=9)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.parametrize("data_type", [np.float16])
@@ -208,10 +210,10 @@ def test_matrix_diag_v3_vmap(data_type):
                           [6, 7, 9],
                           [0, 9, 1]]]).astype(data_type)
     k = (-1, 1)
-    expect = np.array([[[1, 8, 0],
-                        [4, 2, 9],
-                        [0, 5, 3]],
-                       [[6, 2, 0],
-                        [9, 7, 3],
-                        [0, 1, 9]]]).astype(data_type)
+    expect = np.array([[[[1, 8, 0],
+                         [4, 2, 9],
+                         [0, 5, 3]],
+                        [[6, 2, 0],
+                         [9, 7, 3],
+                         [0, 1, 9]]]]).astype(data_type)
     benchmark(diagonal, expect, k=k, align="LEFT_RIGHT", is_vmap=True)

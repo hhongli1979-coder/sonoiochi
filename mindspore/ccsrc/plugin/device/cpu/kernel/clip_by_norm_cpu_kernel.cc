@@ -46,32 +46,34 @@ size_t GetDeviceSize(const std::vector<AddressPtr> &addr_list, size_t index) {
 
 bool ClipByNormCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
                                   const std::vector<KernelTensorPtr> &outputs) {
-  ResetResource();
   // Get C++ primitive and kernel_name
   MS_EXCEPTION_IF_NULL(base_operator);
-  auto prim = std::dynamic_pointer_cast<ops::ClipByNorm>(base_operator);
-  MS_EXCEPTION_IF_NULL(prim);
-  kernel_name_ = prim->name();
+  kernel_name_ = base_operator->name();
   // Check whether current input and output data types are valid.
   auto kernel_attr = GetKernelAttrFromTensors(inputs, outputs);
   if (!MatchKernelAttr(kernel_attr, GetOpSupport()).first) {
     MS_LOG(ERROR) << "For `" << kernel_name_ << "`, its input or output data types are not supported.";
     return false;
   }
-  data_type_ = std::make_pair(kernel_attr.GetInputAttr(0).first, kernel_attr.GetInputAttr(1).first);
-  // Init basic variables
-  InitIOShape(inputs, outputs);
-  InitAxisAndEpsilon(prim);
-  // Init the `l2_norm` reduce shape according to `axis`
-  l2_norm_output_shape_ = x_shape_;
-  (void)std::for_each(axis_.begin(), axis_.end(), [this](const size_t &idx) { l2_norm_output_shape_[idx] = 1; });
+  data_type_ = std::make_pair(kernel_attr.GetInputAttr(0).dtype, kernel_attr.GetInputAttr(1).dtype);
   return true;
 }
 
-int ClipByNormCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &,
-                                   const std::vector<KernelTensorPtr> &,
-                                   const std::map<uint32_t, tensor::TensorPtr> &) {
-  MS_EXCEPTION_IF_NULL(base_operator);
+int ClipByNormCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+                                   const std::vector<KernelTensorPtr> &outputs,
+                                   const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost) {
+  if (auto ret = KernelMod::Resize(base_operator, inputs, outputs, inputsOnHost); ret != KRET_OK) {
+    return ret;
+  }
+  ResetResource();
+  // Init basic variables
+  InitIOShape(inputs, outputs);
+  // Init the `l2_norm` reduce shape according to `axis`
+  l2_norm_output_shape_ = x_shape_;
+  auto prim = std::dynamic_pointer_cast<ops::ClipByNorm>(base_operator);
+  MS_EXCEPTION_IF_NULL(prim);
+  InitAxisAndEpsilon(prim);
+  (void)std::for_each(axis_.begin(), axis_.end(), [this](const size_t &idx) { l2_norm_output_shape_[idx] = 1; });
   InitSizeLists();
   return KRET_OK;
 }
@@ -105,12 +107,13 @@ std::vector<KernelAttr> ClipByNormCpuKernelMod::GetOpSupport() { return clip_by_
 void ClipByNormCpuKernelMod::ResetResource() {
   epsilon_ = 0.000001f;
   x_dim_ = 0;
-  data_type_ = std::make_pair(kNumberTypeFloat32, kNumberTypeFloat32);
-  axis_.clear();
   x_shape_.clear();
   clip_norm_shape_.clear();
   l2_norm_output_shape_.clear();
   output_shape_.clear();
+  input_size_list_.clear();
+  output_size_list_.clear();
+  workspace_size_list_.clear();
 }
 
 void ClipByNormCpuKernelMod::InitIOShape(const std::vector<KernelTensorPtr> &inputs,
@@ -155,6 +158,7 @@ void ClipByNormCpuKernelMod::InitAxisAndEpsilon(const ops::ClipByNormPtr &prim) 
     MS_EXCEPTION(TypeError) << "For `" << kernel_name_ << "`, the type of attribute `axis` is invalid.";
   }
   // Init `axis_`
+  axis_.clear();
   if (temp_axis.empty()) {
     for (size_t i = 0; i < x_dim_; ++i) {
       (void)axis_.emplace_back(i);  // Reduce for all dimensions.
@@ -191,6 +195,73 @@ void ClipByNormCpuKernelMod::InitSizeLists() {
   auto output_size = float_type_size * SizeOf(output_shape_);
   output_size = std::max(output_size, float_type_size);
   (void)output_size_list_.emplace_back(output_size);
+
+  // Calculate l2norm iter
+  // Calculate transpose axes and stride
+  size_t j = 0;
+  size_t k = 0;
+  stride_ = 1;
+  size_t axis_size = axis_.size();
+  std::vector<size_t> axes(x_shape_.size());
+  for (size_t i = 0; i < x_dim_; ++i) {
+    if (j == axis_size || i != axis_[j]) {
+      axes[k] = i;
+      ++k;
+    } else {
+      stride_ *= LongToSize(x_shape_[i]);
+      ++j;
+    }
+  }
+  for (const auto &v : axis_) {
+    axes[k] = v;
+    ++k;
+  }
+  // Calculate transpose shape
+  ShapeVector transpose_shape(x_shape_.size());
+  for (size_t i = 0; i < x_dim_; ++i) {
+    transpose_shape[i] = x_shape_[axes[i]];
+  }
+  auto l2_norm_out_ele = l2_norm_out_size / sizeof(float);
+  l2_norm_index_.clear();
+  l2_norm_index_.resize(l2_norm_out_ele * stride_);
+  TransposeIterator l2n_base_iter(std::move(transpose_shape), std::move(axes), x_shape_);
+  l2n_base_iter.SetPos(0);
+  for (size_t i = 0; i < l2_norm_index_.size(); ++i) {
+    l2_norm_index_[i] = l2n_base_iter.GetPos();
+    l2n_base_iter.GenNextPos();
+  }
+
+  // Cal Div iter
+  if (!x_shape_.empty()) {
+    BroadcastIterator div_base_iter(x_shape_, l2_norm_output_shape_, x_shape_);
+    div_base_iter.SetPos(0);
+    div_index1_.clear();
+    div_index2_.clear();
+    auto div_ele = x_size / x_type_size;
+    div_index1_.resize(div_ele);
+    div_index2_.resize(div_ele);
+    for (size_t i = 0; i < div_ele; ++i) {
+      div_index1_[i] = div_base_iter.GetInputPosA();
+      div_index2_[i] = div_base_iter.GetInputPosB();
+      div_base_iter.GenNextPos();
+    }
+  }
+
+  // Cal Mul iter
+  if (!x_shape_.empty()) {
+    BroadcastIterator mul_base_iter(x_shape_, clip_norm_shape_, output_shape_);
+    mul_base_iter.SetPos(0);
+    mul_index1_.clear();
+    mul_index2_.clear();
+    auto output_ele = output_size / sizeof(float);
+    mul_index1_.resize(output_ele);
+    mul_index2_.resize(output_ele);
+    for (size_t i = 0; i < output_ele; ++i) {
+      mul_index1_[i] = mul_base_iter.GetInputPosA();
+      mul_index2_[i] = mul_base_iter.GetInputPosB();
+      mul_base_iter.GenNextPos();
+    }
+  }
 }
 
 template <typename T, typename S>
@@ -214,46 +285,17 @@ void ClipByNormCpuKernelMod::LaunchFunc(const std::vector<AddressPtr> &inputs, c
 
 template <typename T>
 void ClipByNormCpuKernelMod::L2NormLaunch(const T *x_addr, float *l2_norm_output_addr, size_t l2_norm_output_size) {
-  // Calculate transpose axes and stride
-  size_t j = 0;
-  size_t k = 0;
-  size_t stride = 1;
-  size_t axis_size = axis_.size();
-  std::vector<size_t> axes(x_shape_.size());
-  for (size_t i = 0; i < x_dim_; ++i) {
-    if (j == axis_size || i != axis_[j]) {
-      axes[k] = i;
-      ++k;
-    } else {
-      stride *= LongToSize(x_shape_[i]);
-      ++j;
-    }
-  }
-  for (const auto &v : axis_) {
-    axes[k] = v;
-    ++k;
-  }
-  // Calculate transpose shape
-  ShapeVector transpose_shape(x_shape_.size());
-  for (size_t i = 0; i < x_dim_; ++i) {
-    transpose_shape[i] = x_shape_[axes[i]];
-  }
   // Run `l2_norm(x)` calculation
-  TransposeIterator base_iter(std::move(transpose_shape), std::move(axes), x_shape_);
-  auto task = [this, &base_iter, &x_addr, &l2_norm_output_addr, &stride](size_t start, size_t end) {
-    auto iter = base_iter;
+  auto task = [&](size_t start, size_t end) {
     float zero = static_cast<float>(0);
     float temp = zero;
     float denominator = zero;
-    iter.SetPos(start * stride);
     for (size_t i = start; i < end; ++i) {
-      denominator = static_cast<float>(x_addr[iter.GetPos()]);
+      denominator = static_cast<float>(x_addr[l2_norm_index_[i]]);
       denominator = denominator * denominator;
-      iter.GenNextPos();
-      for (size_t j = 1; j < stride; ++j) {
-        temp = static_cast<float>(x_addr[iter.GetPos()]);
+      for (size_t j = 1; j < stride_; ++j) {
+        temp = static_cast<float>(x_addr[l2_norm_index_[i + j]]);
         denominator += (temp * temp);
-        iter.GenNextPos();
       }
       denominator = (denominator > epsilon_) ? denominator : epsilon_;
       l2_norm_output_addr[i] = sqrt(denominator);
@@ -270,15 +312,11 @@ void ClipByNormCpuKernelMod::DivLaunch(const T *x_addr, const float *l2_norm_out
     div_output_addr[0] = static_cast<float>(x_addr[0]) / l2_norm_output_addr[0];
     return;
   }
-  BroadcastIterator broadcast_base_iter(x_shape_, l2_norm_output_shape_, x_shape_);
-  auto task = [this, &broadcast_base_iter, &x_addr, &l2_norm_output_addr, &div_output_addr](size_t start, size_t end) {
-    auto iter = broadcast_base_iter;
-    iter.SetPos(start);
+  auto task = [&](size_t start, size_t end) {
     for (size_t i = start; i < end; ++i) {
       float zero = static_cast<float>(0);
-      float dividend = static_cast<float>(x_addr[iter.GetInputPosA()]);
-      float divisor = l2_norm_output_addr[iter.GetInputPosB()];
-      iter.GenNextPos();
+      float dividend = static_cast<float>(x_addr[div_index1_[i]]);
+      float divisor = l2_norm_output_addr[div_index2_[i]];
       if (divisor == zero) {
         if (dividend == zero) {
           div_output_addr[i] = std::numeric_limits<float>::quiet_NaN();
@@ -295,7 +333,7 @@ void ClipByNormCpuKernelMod::DivLaunch(const T *x_addr, const float *l2_norm_out
       div_output_addr[i] = dividend / divisor;
     }
   };
-  ParallelLaunchAutoSearch(task, div_output_size / sizeof(float), this, &parallel_search_info_);
+  ParallelLaunchAutoSearch(task, div_output_size / sizeof(float), this, &parallel_search_info_div_);
 }
 
 template <typename T, typename S>
@@ -311,25 +349,20 @@ void ClipByNormCpuKernelMod::ClipNormMulAndCmpLaunch(const T *x_addr, const floa
     }
     return;
   }
-  BroadcastIterator broadcast_base_iter(x_shape_, clip_norm_shape_, output_shape_);
-  auto task = [this, &broadcast_base_iter, &x_addr, &clip_norm_addr, &div_output_addr, &output_addr](size_t start,
-                                                                                                     size_t end) {
-    auto iter = broadcast_base_iter;
-    iter.SetPos(start);
+  auto task = [&](size_t start, size_t end) {
     for (size_t i = start; i < end; ++i) {
-      float div_out = div_output_addr[iter.GetInputPosA()];
-      float clip_norm = static_cast<float>(clip_norm_addr[iter.GetInputPosB()]);
+      float div_out = div_output_addr[mul_index1_[i]];
+      float clip_norm = static_cast<float>(clip_norm_addr[mul_index2_[i]]);
       float mul_output = clip_norm * div_out;
-      float x = static_cast<float>(x_addr[iter.GetInputPosA()]);
+      float x = static_cast<float>(x_addr[mul_index1_[i]]);
       if (x * mul_output >= 0) {
         output_addr[i] = (mul_output * mul_output) > (x * x) ? x : mul_output;
       } else {
         output_addr[i] = mul_output;
       }
-      iter.GenNextPos();
     }
   };
-  ParallelLaunchAutoSearch(task, output_size / sizeof(float), this, &parallel_search_info_);
+  ParallelLaunchAutoSearch(task, output_size / sizeof(float), this, &parallel_search_info_mul_);
 }
 
 MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, ClipByNorm, ClipByNormCpuKernelMod);

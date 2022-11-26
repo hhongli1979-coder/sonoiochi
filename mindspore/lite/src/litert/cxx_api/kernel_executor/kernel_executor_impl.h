@@ -26,32 +26,38 @@
 namespace mindspore {
 class KernelExecutorImpl {
  public:
-  KernelExecutorImpl() = default;
+  KernelExecutorImpl();
   ~KernelExecutorImpl();
   Status Build(const std::shared_ptr<ops::BaseOperator> &op, const std::vector<MSTensor> &inputs,
-               const std::vector<MSTensor> &outputs, const std::shared_ptr<Context> &ms_context);
-  Status ReSize(const std::vector<MSTensor> &inputs, const std::vector<MSTensor> &outputs);
-  Status Infer(std::vector<MSTensor> *outputs);
-  Status Execute(const std::vector<MSTensor> &inputs, const std::vector<MSTensor> &outputs);
+               const std::shared_ptr<Context> &ms_context);
+  Status Build(const std::shared_ptr<ops::Custom> &op, const std::vector<MSTensor> &inputs,
+               const std::shared_ptr<Context> &ms_context, const int output_num);
+  Status ReSize(const std::vector<MSTensor> &inputs);
+  Status Execute(const std::vector<MSTensor> &inputs, std::vector<MSTensor> *outputs);
 
  protected:
+  Status BuildInit(const std::shared_ptr<ops::BaseOperator> &op, const std::vector<MSTensor> &inputs,
+                   const std::shared_ptr<Context> &ms_context);
   Status GetCustomKernel(const std::shared_ptr<Context> &ms_context);
   Status GetCpuKernel(const std::shared_ptr<Context> &ms_context);
   Status GetOpParameter();
-  Status InitInOutTensor(const std::vector<MSTensor> &inputs, const std::vector<MSTensor> &outputs);
-  void FreeInOutTensor();
+  Status InitTensors(const std::vector<MSTensor> &inputs, const int output_num);
+  void FreeAllResource();
+  std::vector<MSTensor> GetOutputs();
   bool TensorIsValid(const MSTensor &ms_tensor, const lite::Tensor *lite_tensor);
 
  private:
   const schema::Primitive *primitive_ = nullptr;
   int prim_type_;
   OpParameter *parameter_ = nullptr;
-  lite::InnerContext *context_ = nullptr;
+  std::shared_ptr<lite::InnerContext> context_ = nullptr;
   TypeId data_type_;
   kernel::KernelExec *kernel_ = nullptr;
   std::vector<lite::Tensor *> inputs_;
   std::vector<lite::Tensor *> outputs_;
   int schema_version_ = lite::SCHEMA_VERSION::SCHEMA_CUR;
+  std::shared_ptr<flatbuffers::FlatBufferBuilder> fbb_;
+  bool support_fp16_ = false;
 };
 }  // namespace mindspore
 #endif  // MINDSPORE_LITE_SRC_RUNTIME_CXX_API_KERNEL_EXECUTOR_KERNEL_EXECUTOR_IMPL_H_

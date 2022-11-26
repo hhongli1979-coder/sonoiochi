@@ -61,7 +61,7 @@ bool MSCollectiveOpsImpl::RingAllGather(const void *sendbuff, void *recvbuff, si
   size_t src_size = send_count * sizeof(T);
   size_t dst_size = send_count * sizeof(T);
   int ret = memcpy_s(output_buff + chunk_offset[rank_id_], dst_size, sendbuff, src_size);
-  if (ret != 0) {
+  if (ret != EOK) {
     MS_LOG(ERROR) << "memcpy_s error, errorno(" << ret << ")"
                   << ", dest size is " << dst_size << ", src size is " << src_size;
     return false;
@@ -79,6 +79,7 @@ bool MSCollectiveOpsImpl::RingAllGatherImpl(uint32_t send_to_rank, uint32_t recv
   uint32_t timeout =
     context_ptr->get_param<bool>(MS_CTX_ENABLE_RECOVERY) ? kCollectiveCommMaxTimeout : kCollectiveCommTimeout;
 
+  MS_EXCEPTION_IF_NULL(topo_node_);
   for (size_t i = 0; i < rank_size_ - 1; i++) {
     size_t send_chunk_index = (rank_id_ - i + rank_size_) % rank_size_;
     T *send_chunk = output_buff + chunk_offset[send_chunk_index];
@@ -103,7 +104,7 @@ bool MSCollectiveOpsImpl::RingAllGatherImpl(uint32_t send_to_rank, uint32_t recv
     MS_EXCEPTION_IF_NULL(message);
     auto ret =
       memcpy_s(recv_chunk, chunk_sizes[recv_chunk_index] * sizeof(T), message->body.data(), message->body.length());
-    if (ret != 0) {
+    if (ret != EOK) {
       MS_LOG(ERROR) << "memcpy_s error, errorno(" << ret << ")"
                     << ", dest size is " << (chunk_sizes[recv_chunk_index] * sizeof(T)) << ", src size is "
                     << message->body.length();
@@ -128,6 +129,7 @@ bool MSCollectiveOpsImpl::Broadcast(const void *sendbuff, void *recvbuff, size_t
   MS_ERROR_IF_NULL_W_RET_VAL(sendbuff, false);
 
   // Initialize collective communication parameters.
+  MS_EXCEPTION_IF_NULL(topo_node_);
   rank_id_ = SizeToUint(topo_node_->rank_id());
   rank_size_ = group_info.size;
   if (rank_size_ == 0) {
@@ -171,7 +173,7 @@ bool MSCollectiveOpsImpl::Broadcast(const void *sendbuff, void *recvbuff, size_t
 
     MS_EXCEPTION_IF_NULL(message);
     int ret = memcpy_s(recvbuff, count * sizeof(T), message->body.data(), message->body.length());
-    if (ret != 0) {
+    if (ret != EOK) {
       MS_LOG(ERROR) << "memcpy_s error, errorno(" << ret << ")"
                     << ", dest size is " << (count * sizeof(T)) << ", src size is " << message->body.length();
       return false;
@@ -188,6 +190,7 @@ bool MSCollectiveOpsImpl::AllGather(const void *sendbuff, void *recvbuff, size_t
   MS_ERROR_IF_NULL_W_RET_VAL(sendbuff, false);
 
   // Initialize collective communication parameters.
+  MS_EXCEPTION_IF_NULL(topo_node_);
   rank_id_ = SizeToUint(topo_node_->rank_id());
   rank_size_ = SizeToUint(topo_node_->rank_size());
   if (rank_size_ == 0) {

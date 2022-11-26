@@ -25,22 +25,32 @@ namespace runtime {
 using distributed::collective::CollectiveManager;
 using distributed::recovery::RecoveryContext;
 
-bool IsOutputAddressPersisted(const DeviceTensor *output_device_tensor, const AnfNodePtr &output_node) {
-  MS_EXCEPTION_IF_NULL(output_node);
+bool IsOutputAddressPersisted(const DeviceTensor *output_device_tensor, const KernelWithIndex &output_node) {
+  MS_EXCEPTION_IF_NULL(output_node.first);
   MS_EXCEPTION_IF_NULL(output_device_tensor);
   // The persisted address can't be replaced.
   if (output_device_tensor->is_ptr_persisted()) {
     return true;
   }
 
-  if (output_node->isa<ValueNode>()) {
+  if (output_node.first->isa<ValueNode>()) {
     return true;
   }
 
   // The device address of parameter may come from the device address of input tensor.
   // In order to avoid mistakenly cleaning up the device data of input tensor, return it as persisted address.
-  if (output_node->isa<Parameter>()) {
+  if (output_node.first->isa<Parameter>()) {
     return true;
+  }
+
+  // Ref node need check the origin node.
+  const auto &graph = AnfAlgo::FetchKernelGraph(output_node.first.get());
+  if ((graph != nullptr) && graph->IsInRefOutputMap(output_node)) {
+    const auto &origin_node = graph->GetRefCorrespondOutput(output_node).first;
+    MS_EXCEPTION_IF_NULL(origin_node);
+    if (origin_node->isa<ValueNode>() || origin_node->isa<Parameter>()) {
+      return true;
+    }
   }
 
   return false;
@@ -50,6 +60,9 @@ void UpdateOutputTensorShape(const std::vector<TensorPtr> &output_tensors,
                              const std::vector<KernelWithIndex> &output_nodes) {
   for (size_t i = 0; i < output_tensors.size(); ++i) {
     MS_EXCEPTION_IF_NULL(output_tensors[i]);
+    if (output_tensors[i]->isa<tensor::MapTensor>()) {
+      continue;
+    }
     auto shape = common::AnfAlgo::GetOutputInferShape(output_nodes[i].first, output_nodes[i].second);
     (void)output_tensors[i]->set_shape(shape);
   }
@@ -81,7 +94,7 @@ void OutputActor::FreeOutputNodeMem() {
     if ((output_node == nullptr) || (output_device_tensor == nullptr) || (output_device_tensor->GetPtr() == nullptr)) {
       return;
     }
-    if (!IsOutputAddressPersisted(output_device_tensor, output_node)) {
+    if (!IsOutputAddressPersisted(output_device_tensor, output_nodes_[i])) {
       FreeMemoryByDeviceContext(output_device_tensor, device_contexts_[i]);
     }
   }
@@ -186,17 +199,46 @@ void OutputActor::RunOpData(OpData<DeviceTensor> *const input_data, OpContext<De
   outputs_[output_position] = tensor;
   current_outputs_num_++;
 }
+namespace {
+TensorPtr CreateOutputMapTensor(const AnfNodePtr &output_node, size_t output_index) {
+  const auto &device_tensor = AnfAlgo::GetMutableOutputAddr(output_node, output_index, false);
+  MS_EXCEPTION_IF_NULL(device_tensor);
+  const auto &user_data = device_tensor->user_data();
+  MS_EXCEPTION_IF_NULL(user_data);
+  const auto &user_data_type = user_data->get<UserDataType>(kUserDataType);
+  MS_EXCEPTION_IF_NULL(user_data_type);
+  if (*user_data_type == UserDataType::kUserTypeHashTable) {
+    auto shape_vector = user_data->get<ShapeVector>(kHashTableShapeVector);
+    auto key_type = user_data->get<TypeId>(kHashTableKeyType);
+    auto value_type = user_data->get<TypeId>(kHashTableValueType);
+    auto default_value = user_data->get<Value>(kHashTableDefaultValue);
+    MS_EXCEPTION_IF_NULL(shape_vector);
+    MS_EXCEPTION_IF_NULL(key_type);
+    MS_EXCEPTION_IF_NULL(value_type);
+    MS_EXCEPTION_IF_NULL(default_value);
+    auto map_tensor = std::make_shared<tensor::MapTensor>(*key_type, *value_type, *shape_vector, default_value);
+    map_tensor->set_device_address(device_tensor);
+    return map_tensor;
+  }
+  MS_LOG(WARNING) << "Invalid user data type:" << *user_data_type;
+  return nullptr;
+}
+}  // namespace
 
 TensorPtr OutputActor::CreateOutputTensor(const AnfNodePtr &output_node, size_t output_index, size_t output_position) {
   MS_EXCEPTION_IF_NULL(output_node);
   MS_LOG(INFO) << "Create output tensor, output node: " << output_node->fullname_with_scope()
                << ", output index: " << output_index << ", output position: " << output_position;
-
+  const auto &abstract = common::AnfAlgo::GetNodeAbstractByIndex(output_node, output_index);
+  if (abstract != nullptr && abstract->isa<abstract::AbstractMapTensor>()) {
+    return CreateOutputMapTensor(output_node, output_index);
+  }
   // Create host tensor, the output tensor should use the infer type, it will be handed correctly by tensor data sync
   // when infer type is not equal to device type.
   auto type_id = common::AnfAlgo::GetOutputInferDataType(output_node, output_index);
   auto shape = common::AnfAlgo::GetOutputInferShape(output_node, output_index);
   auto tensor = std::make_shared<tensor::Tensor>(type_id, shape);
+  MS_EXCEPTION_IF_NULL(tensor);
   tensor->set_padding_type(AnfAlgo::GetOutputReshapeType(output_node, output_index));
 
   if (output_position >= device_contexts_.size()) {
@@ -256,14 +298,14 @@ void OutputActor::UpdateOutputDeviceAddress() {
     auto node_with_index = device_tensor->GetNodeIndex();
     tensor_device_address->SetNodeIndex(node_with_index.first, node_with_index.second);
     tensor_device_address->set_from_persistent_mem(device_tensor->from_persistent_mem());
-    tensor_device_address->set_host_shape(device_tensor->host_shape());
+    tensor_device_address->set_host_shape(tensor->shape());
     // The outputs may have the same output node, so need skip when the node has been done.
     if (tensor_device_address->GetPtr() != nullptr) {
       continue;
     }
 
     // If the output node whose output address ptr can't be changed, then alloc the new device memory and copy the data:
-    if (IsOutputAddressPersisted(device_tensor, output_node)) {
+    if (IsOutputAddressPersisted(device_tensor, output_nodes_[i])) {
       auto device_context = device_contexts_[i];
       MS_EXCEPTION_IF_NULL(device_context);
       device::DynamicMemAllocatorDebugInfo::SetDebugInfo(GetAID().Name(), device::AllocatorType::kOther);
@@ -281,8 +323,10 @@ void OutputActor::UpdateOutputDeviceAddress() {
       // Move the device ptr from device_tensor to tensor_device_address.
       tensor_device_address->set_ptr(device_tensor->GetMutablePtr());
       tensor_device_address->set_from_mem_pool(device_tensor->from_mem_pool());
+      tensor_device_address->SetOffloadPtr(device_tensor->GetOffloadPtr());
       device_tensor->set_ptr(nullptr);
       device_tensor->set_from_mem_pool(false);
+      device_tensor->SetOffloadPtr(nullptr);
     }
   }
 

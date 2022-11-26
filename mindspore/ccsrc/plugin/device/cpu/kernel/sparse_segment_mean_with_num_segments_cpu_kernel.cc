@@ -32,15 +32,29 @@ constexpr size_t kSparseSegmentMeanWithNumSegmentsOutputsNum = 1;
     .AddOutputAttr(kNumberType##t5)
 }  // namespace
 
-void SparseSegmentMeanWithNumSegmentsCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
-  CheckParam(kernel_node);
-  MS_EXCEPTION_IF_NULL(kernel_node);
-  kernel_name_ = common::AnfAlgo::GetCNodeName(kernel_node);
-  x_dtype_ = AnfAlgo::GetInputDeviceDataType(kernel_node, kIndex0);
-  indices_dtype_ = AnfAlgo::GetInputDeviceDataType(kernel_node, kIndex1);
-  x_shape_ = AnfAlgo::GetInputDeviceShape(kernel_node, kIndex0);
-  segment_ids_shape_ = AnfAlgo::GetInputDeviceShape(kernel_node, kIndex2);
-  y_shape_ = AnfAlgo::GetOutputDeviceShape(kernel_node, kIndex0);
+bool SparseSegmentMeanWithNumSegmentsCpuKernelMod::Init(const BaseOperatorPtr &base_operator,
+                                                        const std::vector<KernelTensorPtr> &inputs,
+                                                        const std::vector<KernelTensorPtr> &outputs) {
+  MS_EXCEPTION_IF_NULL(base_operator);
+  kernel_name_ = base_operator->name();
+  x_dtype_ = inputs.at(kIndex0)->GetDtype();
+  indices_dtype_ = inputs.at(kIndex1)->GetDtype();
+  CHECK_KERNEL_INPUTS_NUM(inputs.size(), kSparseSegmentMeanWithNumSegmentsInputsNum, kernel_name_);
+  CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kSparseSegmentMeanWithNumSegmentsOutputsNum, kernel_name_);
+  return true;
+}
+
+int SparseSegmentMeanWithNumSegmentsCpuKernelMod::Resize(const BaseOperatorPtr &base_operator,
+                                                         const std::vector<KernelTensorPtr> &inputs,
+                                                         const std::vector<KernelTensorPtr> &outputs,
+                                                         const std::map<uint32_t, tensor::TensorPtr> &) {
+  if (auto ret = KernelMod::Resize(base_operator, inputs, outputs); ret != KRET_OK) {
+    return ret;
+  }
+  x_shape_ = inputs.at(kIndex0)->GetDeviceShapeAdaptively();
+  segment_ids_shape_ = inputs.at(kIndex2)->GetDeviceShapeAdaptively();
+  y_shape_ = outputs.at(kIndex0)->GetDeviceShapeAdaptively();
+  return KRET_OK;
 }
 
 bool SparseSegmentMeanWithNumSegmentsCpuKernelMod::Launch(const std::vector<kernel::AddressPtr> &inputs,
@@ -86,11 +100,11 @@ void SparseSegmentMeanWithNumSegmentsCpuKernelMod::LaunchKernel(const std::vecto
   size_t m = std::accumulate(segment_ids_shape_.begin(), segment_ids_shape_.end(), kMultiply, std::multiplies<int>());
   size_t num_elements = std::accumulate(y_shape_.begin(), y_shape_.end(), kMultiply, std::multiplies<int>());
   auto x_shape_0 = static_cast<T2>(x_shape_[kIndex0]);
-  auto x_addr = reinterpret_cast<T1 *>(inputs[kIndex0]->addr);
-  auto indices_addr = reinterpret_cast<T2 *>(inputs[kIndex1]->addr);
-  auto segment_ids_addr = reinterpret_cast<T2 *>(inputs[kIndex2]->addr);
-  auto num_segments_addr = reinterpret_cast<T2 *>(inputs[kIndex3]->addr);
-  auto y_addr = reinterpret_cast<T1 *>(outputs[kIndex0]->addr);
+  auto x_addr = static_cast<T1 *>(inputs[kIndex0]->addr);
+  auto indices_addr = static_cast<T2 *>(inputs[kIndex1]->addr);
+  auto segment_ids_addr = static_cast<T2 *>(inputs[kIndex2]->addr);
+  auto num_segments_addr = static_cast<T2 *>(inputs[kIndex3]->addr);
+  auto y_addr = static_cast<T1 *>(outputs[kIndex0]->addr);
   for (size_t i = 1; i < m; i++) {
     if (segment_ids_addr[i] < segment_ids_addr[i - 1]) {
       MS_EXCEPTION(ValueError) << "For '" << kernel_name_ << "', input segment_ids should be sorted.";
@@ -106,7 +120,7 @@ void SparseSegmentMeanWithNumSegmentsCpuKernelMod::LaunchKernel(const std::vecto
     }
   }
   for (size_t i = 0; i < num_elements; i++) {
-    y_addr[i] = (T1)0;
+    y_addr[i] = static_cast<T1>(0);
   }
   int oldindex = -1;
   int countnum = 0;
@@ -116,28 +130,21 @@ void SparseSegmentMeanWithNumSegmentsCpuKernelMod::LaunchKernel(const std::vecto
     } else {
       if (countnum != 0) {
         for (size_t j = 0; j < n; j++) {
-          y_addr[j + oldindex * n] /= (T1)countnum;
+          y_addr[j + static_cast<size_t>(oldindex) * n] /= static_cast<T1>(countnum);
         }
       }
       countnum = 1;
       oldindex = segment_ids_addr[i];
     }
     for (size_t j = 0; j < n; j++) {
-      y_addr[j + oldindex * n] += x_addr[j + indices_addr[i] * n];
+      y_addr[j + static_cast<size_t>(oldindex) * n] += x_addr[j + static_cast<size_t>(indices_addr[i]) * n];
     }
   }
   if (countnum != 0) {
     for (size_t j = 0; j < n; j++) {
-      y_addr[j + oldindex * n] /= (T1)countnum;
+      y_addr[j + static_cast<size_t>(oldindex) * n] /= static_cast<T1>(countnum);
     }
   }
-}
-
-void SparseSegmentMeanWithNumSegmentsCpuKernelMod::CheckParam(const CNodePtr &kernel_node) {
-  size_t input_num = common::AnfAlgo::GetInputTensorNum(kernel_node);
-  CHECK_KERNEL_INPUTS_NUM(input_num, kSparseSegmentMeanWithNumSegmentsInputsNum, kernel_name_);
-  size_t output_num = common::AnfAlgo::GetOutputTensorNum(kernel_node);
-  CHECK_KERNEL_OUTPUTS_NUM(output_num, kSparseSegmentMeanWithNumSegmentsOutputsNum, kernel_name_);
 }
 
 std::vector<KernelAttr> SparseSegmentMeanWithNumSegmentsCpuKernelMod::GetOpSupport() {

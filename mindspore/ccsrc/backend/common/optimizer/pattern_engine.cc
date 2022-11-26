@@ -1,7 +1,5 @@
 /**
- * This is the C++ adaptation and derivative work of Myia (https://github.com/mila-iqia/myia/).
- *
- * Copyright 2019-2020 Huawei Technologies Co., Ltd
+ * Copyright 2019-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -133,9 +131,10 @@ EquivPtr MatchOnVar(const BaseRef &pattern, const BaseRef &expr, EquivPtr equiv)
       (*equiv)[var] = expr;
       MS_LOG(DEBUG) << "pattern is var match: " + pattern.ToString() + ", " + expr.ToString();
       return equiv;
+    } else {
+      MS_LOG(DEBUG) << "pattern not match: " + pattern.ToString() + ", " + expr.ToString();
     }
   }
-
   return nullptr;
 }
 
@@ -222,6 +221,7 @@ EquivPtr PatternEngine::AlignSVar(const VectorRef &values_pattern, const VectorR
       return nullptr;
     }
   }
+  if ((values_expr_len == 0) && (values_pattern_len == 0)) return equiv;
   if (values_expr_len < values_pattern_len - 1) {
     MS_LOG(DEBUG) << "invalid size: pattern len " << values_pattern_len << ", expr len " << values_expr_len;
     return nullptr;

@@ -61,7 +61,7 @@ if(LOCAL_LIBS_SERVER)
     endif()
 endif()
 
-function(__download_pkg pkg_name pkg_url pkg_md5)
+function(__download_pkg pkg_name pkg_url pkg_sha256)
 
     if(LOCAL_LIBS_SERVER)
         get_filename_component(_URL_FILE_NAME ${pkg_url} NAME)
@@ -71,7 +71,7 @@ function(__download_pkg pkg_name pkg_url pkg_md5)
     FetchContent_Declare(
             ${pkg_name}
             URL      ${pkg_url}
-            URL_HASH MD5=${pkg_md5}
+            URL_HASH SHA256=${pkg_sha256}
     )
     FetchContent_GetProperties(${pkg_name})
     message("download: ${${pkg_name}_SOURCE_DIR} , ${pkg_name} , ${pkg_url}")
@@ -82,14 +82,14 @@ function(__download_pkg pkg_name pkg_url pkg_md5)
 
 endfunction()
 
-function(__download_pkg_with_git pkg_name pkg_url pkg_git_commit pkg_md5)
+function(__download_pkg_with_git pkg_name pkg_url pkg_git_commit pkg_sha256)
 
     if(LOCAL_LIBS_SERVER)
         set(pkg_url "http://${LOCAL_LIBS_SERVER}:8081/libs/${pkg_name}/${pkg_git_commit}")
         FetchContent_Declare(
                 ${pkg_name}
                 URL      ${pkg_url}
-                URL_HASH MD5=${pkg_md5}
+                URL_HASH SHA256=${pkg_sha256}
     )
     else()
     FetchContent_Declare(
@@ -128,9 +128,12 @@ function(__find_pkg_then_add_target pkg_name pkg_exe lib_path)
 
     foreach(_LIB_NAME ${ARGN})
         set(_LIB_SEARCH_NAME ${_LIB_NAME})
+        if(MSVC AND ${pkg_name}_Debug)
+            set(_LIB_SEARCH_NAME ${_LIB_SEARCH_NAME}d)
+        endif()
         set(_LIB_TYPE SHARED)
         if(${pkg_name}_USE_STATIC_LIBS)
-            set(_LIB_SEARCH_NAME "${CMAKE_STATIC_LIBRARY_PREFIX}${_LIB_NAME}${CMAKE_STATIC_LIBRARY_SUFFIX}")
+            set(_LIB_SEARCH_NAME "${CMAKE_STATIC_LIBRARY_PREFIX}${_LIB_SEARCH_NAME}${CMAKE_STATIC_LIBRARY_SUFFIX}")
             set(_LIB_TYPE STATIC)
         endif()
         set(${_LIB_NAME}_LIB ${_LIB_NAME}_LIB-NOTFOUND)
@@ -142,12 +145,17 @@ function(__find_pkg_then_add_target pkg_name pkg_exe lib_path)
                     NO_DEFAULT_PATH)
         endif()
         if(NOT ${_LIB_NAME}_LIB)
+            message("not find ${_LIB_SEARCH_NAME} in path: ${${pkg_name}_BASE_DIR}/${lib_path}")
             return()
         endif()
 
         add_library(${pkg_name}::${_LIB_NAME} ${_LIB_TYPE} IMPORTED GLOBAL)
         if(WIN32 AND ${_LIB_TYPE} STREQUAL "SHARED")
-            set_target_properties(${pkg_name}::${_LIB_NAME} PROPERTIES IMPORTED_IMPLIB_RELEASE ${${_LIB_NAME}_LIB})
+            if(DEBUG_MODE)
+                set_target_properties(${pkg_name}::${_LIB_NAME} PROPERTIES IMPORTED_IMPLIB_DEBUG ${${_LIB_NAME}_LIB})
+            else()
+                set_target_properties(${pkg_name}::${_LIB_NAME} PROPERTIES IMPORTED_IMPLIB_RELEASE ${${_LIB_NAME}_LIB})
+            endif()
         else()
             set_target_properties(${pkg_name}::${_LIB_NAME} PROPERTIES IMPORTED_LOCATION ${${_LIB_NAME}_LIB})
         endif()
@@ -184,22 +192,22 @@ endfunction()
 function(__check_patches pkg_patches)
     # check patches
     if(PKG_PATCHES)
-        file(TOUCH ${_MS_LIB_CACHE}/${pkg_name}_patch.md5)
-        file(READ ${_MS_LIB_CACHE}/${pkg_name}_patch.md5 ${pkg_name}_PATCHES_MD5)
+        file(TOUCH ${_MS_LIB_CACHE}/${pkg_name}_patch.sha256)
+        file(READ ${_MS_LIB_CACHE}/${pkg_name}_patch.sha256 ${pkg_name}_PATCHES_SHA256)
 
-        message("patches md5:${${pkg_name}_PATCHES_MD5}")
+        message("patches sha256:${${pkg_name}_PATCHES_SHA256}")
 
-        set(${pkg_name}_PATCHES_NEW_MD5)
+        set(${pkg_name}_PATCHES_NEW_SHA256)
         foreach(_PATCH ${PKG_PATCHES})
-            file(MD5 ${_PATCH} _PF_MD5)
-            set(${pkg_name}_PATCHES_NEW_MD5 "${${pkg_name}_PATCHES_NEW_MD5},${_PF_MD5}")
+            file(SHA256 ${_PATCH} _PF_SHA256)
+            set(${pkg_name}_PATCHES_NEW_SHA256 "${${pkg_name}_PATCHES_NEW_SHA256},${_PF_SHA256}")
         endforeach()
 
-        if(NOT ${pkg_name}_PATCHES_MD5 STREQUAL ${pkg_name}_PATCHES_NEW_MD5)
+        if(NOT ${pkg_name}_PATCHES_SHA256 STREQUAL ${pkg_name}_PATCHES_NEW_SHA256)
             set(${pkg_name}_PATCHES ${PKG_PATCHES})
             file(REMOVE_RECURSE "${_MS_LIB_CACHE}/${pkg_name}-subbuild")
-            file(WRITE ${_MS_LIB_CACHE}/${pkg_name}_patch.md5 ${${pkg_name}_PATCHES_NEW_MD5})
-            message("patches changed : ${${pkg_name}_PATCHES_NEW_MD5}")
+            file(WRITE ${_MS_LIB_CACHE}/${pkg_name}_patch.sha256 ${${pkg_name}_PATCHES_NEW_SHA256})
+            message("patches changed : ${${pkg_name}_PATCHES_NEW_SHA256}")
         endif()
     endif()
 endfunction()
@@ -210,7 +218,7 @@ set(MS_FIND_NO_DEFAULT_PATH NO_CMAKE_PATH NO_CMAKE_ENVIRONMENT_PATH NO_SYSTEM_EN
 function(mindspore_add_pkg pkg_name)
 
     set(options)
-    set(oneValueArgs URL MD5 GIT_REPOSITORY GIT_TAG VER EXE DIR HEAD_ONLY CMAKE_PATH RELEASE LIB_PATH CUSTOM_CMAKE)
+    set(oneValueArgs URL SHA256 GIT_REPOSITORY GIT_TAG VER EXE DIR HEAD_ONLY CMAKE_PATH RELEASE LIB_PATH CUSTOM_CMAKE)
     set(multiValueArgs
             CMAKE_OPTION LIBS PRE_CONFIGURE_COMMAND CONFIGURE_COMMAND BUILD_OPTION INSTALL_INCS
             INSTALL_LIBS PATCHES SUBMODULES SOURCEMODULES ONLY_MAKE ONLY_MAKE_INCS ONLY_MAKE_LIBS)
@@ -230,20 +238,23 @@ function(mindspore_add_pkg pkg_name)
 
     set(${pkg_name}_PATCHES_HASH)
     foreach(_PATCH ${PKG_PATCHES})
-        file(MD5 ${_PATCH} _PF_MD5)
-        set(${pkg_name}_PATCHES_HASH "${${pkg_name}_PATCHES_HASH},${_PF_MD5}")
+        file(SHA256 ${_PATCH} _PF_SHA256)
+        set(${pkg_name}_PATCHES_HASH "${${pkg_name}_PATCHES_HASH},${_PF_SHA256}")
     endforeach()
 
+    # strip directory variables to ensure third party packages are installed in consistent locations
+    string(REPLACE ${TOP_DIR} "" ARGN_STRIPPED ${ARGN})
+    string(REPLACE ${_MS_LIB_CACHE} "" ARGN_STRIPPED ${ARGN_STRIPPED})
     # check options
     set(${pkg_name}_CONFIG_TXT
             "${CMAKE_CXX_COMPILER_VERSION}-${CMAKE_C_COMPILER_VERSION}
-            ${ARGN} - ${${pkg_name}_USE_STATIC_LIBS}- ${${pkg_name}_PATCHES_HASH}
-            ${${pkg_name}_CXXFLAGS}--${${pkg_name}_CFLAGS}--${${pkg_name}_LDFLAGS}")
+            ${ARGN_STRIPPED}-${${pkg_name}_USE_STATIC_LIBS}-${${pkg_name}_PATCHES_HASH}
+            ${${pkg_name}_CXXFLAGS}-${${pkg_name}_CFLAGS}-${${pkg_name}_LDFLAGS}")
     if(${CMAKE_SYSTEM_NAME} MATCHES "Darwin")
         set(${pkg_name}_CONFIG_TXT "${${pkg_name}_CONFIG_TXT}--${CMAKE_OSX_DEPLOYMENT_TARGET}")
     endif()
     string(REPLACE ";" "-" ${pkg_name}_CONFIG_TXT ${${pkg_name}_CONFIG_TXT})
-    string(MD5 ${pkg_name}_CONFIG_HASH ${${pkg_name}_CONFIG_TXT})
+    string(SHA256 ${pkg_name}_CONFIG_HASH ${${pkg_name}_CONFIG_TXT})
 
     message("${pkg_name} config hash: ${${pkg_name}_CONFIG_HASH}")
 
@@ -281,9 +292,9 @@ function(mindspore_add_pkg pkg_name)
 
     if(NOT PKG_DIR)
         if(PKG_GIT_REPOSITORY)
-            __download_pkg_with_git(${pkg_name} ${PKG_GIT_REPOSITORY} ${PKG_GIT_TAG} ${PKG_MD5})
+            __download_pkg_with_git(${pkg_name} ${PKG_GIT_REPOSITORY} ${PKG_GIT_TAG} ${PKG_SHA256})
         else()
-            __download_pkg(${pkg_name} ${PKG_URL} ${PKG_MD5})
+            __download_pkg(${pkg_name} ${PKG_URL} ${PKG_SHA256})
         endif()
         foreach(_SUBMODULE_FILE ${PKG_SUBMODULES})
             STRING(REGEX REPLACE "(.+)_(.+)" "\\1" _SUBMODEPATH ${_SUBMODULE_FILE})
@@ -375,8 +386,17 @@ function(mindspore_add_pkg pkg_name)
                     ${${pkg_name}_CMAKE_CFLAGS} ${${pkg_name}_CMAKE_CXXFLAGS} ${${pkg_name}_CMAKE_LDFLAGS}
                     -DCMAKE_INSTALL_PREFIX=${${pkg_name}_BASE_DIR} ${${pkg_name}_SOURCE_DIR}/${PKG_CMAKE_PATH}
                     WORKING_DIRECTORY ${${pkg_name}_SOURCE_DIR}/_build)
-                __exec_cmd(COMMAND ${CMAKE_COMMAND} --build . --target install -- -j${THNUM}
+                if(MSVC)
+                    set(CONFIG_TYPE Release)
+                    if(DEBUG_MODE)
+                        set(CONFIG_TYPE Debug)
+                    endif()
+                    __exec_cmd(COMMAND ${CMAKE_COMMAND} --build . --config ${CONFIG_TYPE} --target install --
                         WORKING_DIRECTORY ${${pkg_name}_SOURCE_DIR}/_build)
+                else()
+                    __exec_cmd(COMMAND ${CMAKE_COMMAND} --build . --target install -- -j${THNUM}
+                        WORKING_DIRECTORY ${${pkg_name}_SOURCE_DIR}/_build)
+                endif()
             endif()
         else()
             if(${pkg_name}_CFLAGS)
@@ -439,4 +459,29 @@ function(mindspore_add_pkg pkg_name)
             return()
         endif()
     endif()
+endfunction()
+
+function(src_separate_compile)
+    set(options)
+    set(oneValueArgs OBJECT_NAME OBJECT_SIZE)
+    set(multiValueArgs SRC_LIST)
+    cmake_parse_arguments(STUDENT "${options}" "${oneValueArgs}" "${multiValueArgs}" ${ARGN})
+    list(LENGTH STUDENT_SRC_LIST SRC_LIST_SIZE)
+
+    set(SEPARATE_SIZE 100)
+    set(SEPARATE_INDEX 0)
+    set(OBJECT_COUNT 0)
+    math(EXPR SRC_LIST_MAX_INDEX "${SRC_LIST_SIZE} - 1")
+    while(${SRC_LIST_SIZE} GREATER ${SEPARATE_INDEX})
+        math(EXPR SEPARATE_END "${SEPARATE_INDEX} + ${SEPARATE_SIZE} - 1")
+        if(${SEPARATE_END} GREATER ${SRC_LIST_MAX_INDEX})
+            math(EXPR SEPARATE_SIZE "${SRC_LIST_SIZE} - ${SEPARATE_INDEX}")
+        endif()
+        list(SUBLIST STUDENT_SRC_LIST ${SEPARATE_INDEX} ${SEPARATE_SIZE} new_sub_list)
+        math(EXPR OBJECT_COUNT "${OBJECT_COUNT} + 1")
+        math(EXPR SEPARATE_INDEX "${SEPARATE_INDEX} + ${SEPARATE_SIZE}")
+        add_library(${STUDENT_OBJECT_NAME}_${OBJECT_COUNT} OBJECT ${new_sub_list})
+    endwhile()
+    set(${STUDENT_OBJECT_SIZE} "${OBJECT_COUNT}" PARENT_SCOPE)
+    message("${STUDENT_OBJECT_SIZE} object count is ${OBJECT_COUNT}")
 endfunction()

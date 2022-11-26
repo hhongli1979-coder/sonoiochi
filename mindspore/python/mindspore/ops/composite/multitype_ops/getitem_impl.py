@@ -1,4 +1,4 @@
-# Copyright 2020 Huawei Technologies Co., Ltd
+# Copyright 2020-2022 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -14,11 +14,12 @@
 # ============================================================================
 
 """Implementation for internal polymorphism `getitem` operations."""
+from __future__ import absolute_import
 from mindspore.ops.operations import _inner_ops as inner
-from . import _compile_utils as compile_utils
-from .. import base
-from ... import functional as F
-
+from mindspore.ops.operations import _map_tensor_ops
+from mindspore.ops.composite.multitype_ops import _compile_utils as compile_utils
+from mindspore.ops.composite import base
+from mindspore.ops import functional as F
 
 getitem = base.MultitypeFuncGraph('getitem', True)
 """
@@ -174,14 +175,17 @@ def _list_getitem_by_slice(data, slice_index):
     return _list_slice(data, slice_index)
 
 
+@getitem.register("Dictionary", "Tensor")
+@getitem.register("Dictionary", "Tuple")
+@getitem.register("Dictionary", "Number")
 @getitem.register("Dictionary", "String")
 def _dict_getitem_by_key(data, key):
     """
-    Getting item of dictionary by key which is a string.
+    Getting item of dictionary by key.
 
     Inputs:
         data (Dictionary): data
-        key (str): Key of the data.
+        key (Tensor, Tuple, Number, String): Key of the data.
 
     Outputs:
         Type, is as same as the element type of data.
@@ -307,3 +311,18 @@ def _tensor_getitem_by_tuple(data, tuple_index):
         Tensor, element type is the same as the element type of data.
     """
     return compile_utils.tensor_index_by_tuple(data, tuple_index)
+
+
+@getitem.register("MapTensor", "Tensor")
+def _map_tensor_getitem(map_tensor, key_tensor):
+    """
+    Getting value tensor from map tensor by key tensor.
+
+    Inputs:
+        map_tensor (MapTensor): A map tensor.
+        key_tensor (Tensor): The key tensor.
+
+    Outputs:
+        Tensor, value tensor according the key tensor.
+    """
+    return _map_tensor_ops.MapTensorGet(True)(map_tensor, key_tensor)

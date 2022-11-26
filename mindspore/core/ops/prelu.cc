@@ -36,7 +36,7 @@ abstract::ShapePtr PReLUInferShape(const PrimitivePtr &primitive, const std::vec
   auto x_shape_ptr = input_args[kInputIndex0]->BuildShape();
   auto weight_shape_ptr = input_args[kInputIndex1]->BuildShape();
   // Dynamic rank.
-  if (x_shape_ptr->IsDimUnknown() || weight_shape_ptr->IsDimUnknown()) {
+  if (x_shape_ptr->IsDynamic() || weight_shape_ptr->IsDynamic()) {
     return x_shape_ptr->cast<abstract::ShapePtr>();
   }
 
@@ -83,12 +83,12 @@ MIND_API_OPERATOR_IMPL(PReLU, BaseOperator);
 AbstractBasePtr PReLUInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                            const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
-  constexpr size_t input_num = 2;
+  constexpr int64_t input_num = 2;
   CheckAndConvertUtils::CheckInputArgs(input_args, kEqual, input_num, primitive->name());
   auto type = PReLUInferType(primitive, input_args);
   auto shape = PReLUInferShape(primitive, input_args);
   return abstract::MakeAbstract(shape, type);
 }
-REGISTER_PRIMITIVE_EVAL_IMPL(PReLU, prim::kPrimPRelu, PReLUInfer, nullptr, true);
+REGISTER_PRIMITIVE_EVAL_IMPL(PReLU, prim::kPrimPReLU, PReLUInfer, nullptr, true);
 }  // namespace ops
 }  // namespace mindspore

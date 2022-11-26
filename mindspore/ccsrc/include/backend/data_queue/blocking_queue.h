@@ -17,7 +17,6 @@
 #ifndef MINDSPORE_CCSRC_INCLUDE_BACKEND_DATA_QUEUE_BLOCKING_QUEUE_H
 #define MINDSPORE_CCSRC_INCLUDE_BACKEND_DATA_QUEUE_BLOCKING_QUEUE_H
 
-#include <unistd.h>
 #include <iostream>
 #include <memory>
 #include <mutex>
@@ -28,18 +27,20 @@
 #include "include/backend/data_queue/data_queue.h"
 namespace mindspore {
 namespace device {
-class BlockingQueue {
+class BACKEND_EXPORT BlockingQueue {
  public:
   BlockingQueue() : queue_(nullptr) {}
   ~BlockingQueue() = default;
 
   DataQueueStatus Create(const std::shared_ptr<DataQueue> &data_queue);
   void RegisterRelease(const std::function<void(void *, int32_t)> &func);
-  DataQueueStatus Push(const std::vector<DataQueueItem> &data, unsigned int timeout_in_sec);
+  DataQueueStatus Push(const std::vector<DataQueueItem> &data, unsigned int timeout = 0);
   DataQueueStatus Front(std::vector<DataQueueItem> *data);
+  DataQueueStatus FrontAsync(std::vector<DataQueueItem> *data);
   DataQueueStatus Pop();
   DataQueueStatus Clear();
-  bool Destroy();
+  void Close();
+  bool IsOpen();
   size_t Size() { return queue_->Size(); }
   size_t Capacity() { return queue_->Capacity(); }
   const std::shared_ptr<DataQueue> &Queue() const { return queue_; }
@@ -49,6 +50,8 @@ class BlockingQueue {
   std::condition_variable not_full_cond_;
   std::condition_variable not_empty_cond_;
   std::shared_ptr<DataQueue> queue_;
+  const size_t kPushTimeoutMicroseconds = 100;
+  const size_t kPopTimeoutSeconds = 30;
 };
 }  // namespace device
 }  // namespace mindspore

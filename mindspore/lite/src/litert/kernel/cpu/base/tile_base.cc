@@ -42,6 +42,10 @@ int TileCPUKernel::ReSize() {
   CHECK_NULL_RETURN(tile_parameter_);
   if (in_tensors_.size() == kDoubleInputsSize) {
     CHECK_NULL_RETURN(in_tensors_.at(1));
+    if (in_tensors_[1]->data() == nullptr) {
+      resize_done_ = false;
+      return RET_OK;
+    }
     if (in_tensors_[1]->ElementsNum() > static_cast<int>(in_tensors_[0]->shape().size())) {
       MS_LOG(ERROR) << "tile's input1 data_num cannot be larger than input0's shape_size.";
       return RET_ERROR;
@@ -75,6 +79,13 @@ int TileCPUKernel::ReSize() {
   ComputeStrides(tile_parameter_->in_shape_, tile_parameter_->in_strides_, tile_parameter_->in_dim_);
   ComputeStrides(tile_parameter_->out_shape_, tile_parameter_->out_strides_, tile_parameter_->in_dim_);
 
+  for (size_t i = 0; i < tile_parameter_->dims_size_; i++) {
+    MS_CHECK_FALSE(INT_MUL_OVERFLOW(tile_parameter_->multiples_[i], tile_parameter_->in_shape_[i]),
+                   NNACL_ERRCODE_MUL_OVERFLOW);
+    auto ele_num = tile_parameter_->multiples_[i] * tile_parameter_->in_shape_[i] - 1;
+    MS_CHECK_FALSE(INT_MUL_OVERFLOW(tile_parameter_->out_strides_[i], ele_num), NNACL_ERRCODE_MUL_OVERFLOW);
+  }
+
   auto data_type = in_tensors_.at(0)->data_type();
   if (data_type == kNumberTypeFloat32 || data_type == kNumberTypeInt32) {
     tile_parameter_->data_size_ = sizeof(float);
@@ -90,8 +101,8 @@ int TileCPUKernel::ReSize() {
 }
 
 int SimpleTile(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
-  CHECK_NULL_RETURN(cdata);
   auto kernel = reinterpret_cast<TileCPUKernel *>(cdata);
+  CHECK_NULL_RETURN(kernel);
   auto ret = kernel->SimpleTileImpl(task_id);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "SimpleTile error task_id[" << task_id << "] error_code[" << ret << "]";
@@ -124,6 +135,7 @@ int TileCPUKernel::FillOneDimTileParam() {
     tile_parameter_->fast_outer_size_ =
       static_cast<size_t>(in_tensors_.at(0)->ElementsNum()) / tile_parameter_->fast_stride_;
   }
+  resize_done_ = true;
   return RET_OK;
 }
 
@@ -156,6 +168,13 @@ int TileCPUKernel::Run() {
   output_addr_ = reinterpret_cast<uint8_t *>(out_tensors_.at(0)->data());
   CHECK_NULL_RETURN(input_addr_);
   CHECK_NULL_RETURN(output_addr_);
+  if (!resize_done_) {
+    int ret = ReSize();
+    if (ret != RET_OK || !resize_done_) {
+      MS_LOG(ERROR) << "Tile Resize error.";
+      return ret;
+    }
+  }
   if (one_dim_tile_) {
     return RunSimpleTile();
   }

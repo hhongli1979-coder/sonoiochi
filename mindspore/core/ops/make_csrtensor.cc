@@ -55,12 +55,13 @@ AbstractBasePtr MakeCSRTensorInfer(const abstract::AnalysisEnginePtr &, const Pr
   auto indices_shp = indices->shape()->shape();
   CheckSparseShape(indices_shp.size(), kSizeOne, "Indices");
 
-  auto values_shp = values->shape()->shape();
-  if (indices_shp[kIndexZero] != values_shp[kIndexZero]) {
-    MS_EXCEPTION(ValueError) << "Indices and values must have same size, but got: values length: "
-                             << values_shp[kIndexZero] << ", indices length " << indices_shp[kIndexZero];
+  for (const auto &elem_type : shape->ElementsType()) {
+    if (!elem_type->isa<Int>()) {
+      MS_EXCEPTION(TypeError) << "The element type of shape must be Int, but got " << elem_type->ToString();
+    }
   }
 
+  // convert shape from tuple to shapevector(shape_vec)
   auto shape_value = shape->BuildValue()->cast<ValueTuplePtr>();
   MS_EXCEPTION_IF_NULL(shape_value);
   auto shp = shape_value->value();
@@ -69,25 +70,45 @@ AbstractBasePtr MakeCSRTensorInfer(const abstract::AnalysisEnginePtr &, const Pr
     auto elem = GetValue<int64_t>(e);
     return elem;
   });
+
+  auto values_shp = values->shape()->shape();
   if (values_shp.size() + 1 != shape_vec.size()) {
-    MS_EXCEPTION(ValueError) << "Values' dimension should equal to csr_tensor's dimension - 1, but got"
+    MS_EXCEPTION(ValueError) << "Values' dimension should equal to CSRTensor's dimension - 1, but got"
                              << "Values' dimension: " << values_shp.size()
-                             << ", csr_tensor's dimension: " << shape_vec.size() << ".";
+                             << ", CSRTensor's dimension: " << shape_vec.size() << ".";
   }
+
+  if (IsDynamic(indptr_shp) || IsDynamic(indices_shp) || IsDynamic(values_shp)) {
+    MS_LOG(DEBUG) << "Dynamic shape in MakeCSRTensor's inputs! Ignore shape check.";
+    std::vector<abstract::AbstractBasePtr> element_list{indptr, indices, values, shape};
+    return std::make_shared<abstract::AbstractCSRTensor>(element_list);
+  }
+
+  if (values_shp.size() + 1 != shape_vec.size()) {
+    MS_EXCEPTION(ValueError) << "Values' dimension should equal to CSRTensor's dimension - 1, but got"
+                             << "Values' dimension: " << values_shp.size()
+                             << ", CSRTensor's dimension: " << shape_vec.size() << ".";
+  }
+
+  if (indices_shp[kIndexZero] != values_shp[kIndexZero]) {
+    MS_EXCEPTION(ValueError) << "Indices and values must have same size, but got: values length: "
+                             << values_shp[kIndexZero] << ", indices length " << indices_shp[kIndexZero];
+  }
+
   if (shape_vec[kIndexZero] + 1 != indptr_shp[kIndexZero]) {
     MS_EXCEPTION(ValueError) << "Indptr must have length (1 + shape[0]), but got: " << indptr_shp[kIndexZero];
   }
+
   size_t shape_size = 1;
-  auto shape_types = shape->ElementsType();
   for (size_t i = 0; i < shape_vec.size(); ++i) {
     if (shape_vec[i] <= 0) {
       MS_EXCEPTION(ValueError) << "The element of shape must be positive, but got " << shape_value->ToString();
     }
     if ((i > 1) && (shape_vec[i] != values_shp[i - 1])) {
-      MS_EXCEPTION(ValueError) << "csr_tensor's shape should match with values' shape.";
-    }
-    if (!shape_types[i]->isa<Int>()) {
-      MS_EXCEPTION(TypeError) << "The element type of shape must be Int, but got " << shape_types[i]->ToString();
+      MS_EXCEPTION(ValueError)
+        << "CSRTensor's shape[2: ] must be equal to value's shape[1: ], but CSRTensor's shape got: "
+        << shape_value->ToString() << ", "
+        << "values's shape got: " << values->shape()->ToString() << ".";
     }
     shape_size *= LongToSize(shape_vec[i]);
   }

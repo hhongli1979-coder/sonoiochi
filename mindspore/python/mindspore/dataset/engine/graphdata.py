@@ -38,7 +38,7 @@ from .datasets_user_defined import GeneratorDataset
 
 class SamplingStrategy(IntEnum):
     """
-    Specifies the sampling strategy when execute `get_sampled_neighbors`.
+    Specifies the sampling strategy when execute `get_sampled_neighbors` .
 
     - RANDOM: Random sampling with replacement.
     - EDGE_WEIGHT: Sampling with edge weight as probability.
@@ -55,7 +55,7 @@ DE_C_INTER_SAMPLING_STRATEGY = {
 
 class OutputFormat(IntEnum):
     """
-    Specifies the output storage format when execute `get_all_neighbors`.
+    Specifies the output storage format when execute `get_all_neighbors` .
 
     - NORMAL: Normal format.
     - COO: COO format.
@@ -78,15 +78,11 @@ class GraphData:
     Reads the graph dataset used for GNN training from the shared file and database.
     Support reading graph datasets like Cora, Citeseer and PubMed.
 
-    About how to load raw graph dataset into MindSpore please
-    refer to `Loading Graph Dataset <https://www.mindspore.cn/tutorials/zh-CN/
-    master/advanced/dataset/augment_graph_data.html>`_.
-
     Args:
         dataset_file (str): One of file names in the dataset.
-        num_parallel_workers (int, optional): Number of workers to process the dataset in parallel
-            (default=None).
-        working_mode (str, optional): Set working mode, now supports 'local'/'client'/'server' (default='local').
+        num_parallel_workers (int, optional): Number of workers to process the dataset in parallel.
+            Default: None.
+        working_mode (str, optional): Set working mode, now supports 'local'/'client'/'server'. Default: 'local'.
 
             - 'local', used in non-distributed training scenarios.
 
@@ -97,15 +93,15 @@ class GraphData:
               and is available to the client.
 
         hostname (str, optional): Hostname of the graph data server. This parameter is only valid when
-            working_mode is set to 'client' or 'server' (default='127.0.0.1').
+            `working_mode` is set to 'client' or 'server'. Default: '127.0.0.1'.
         port (int, optional): Port of the graph data server. The range is 1024-65535. This parameter is
-            only valid when working_mode is set to 'client' or 'server' (default=50051).
+            only valid when `working_mode` is set to 'client' or 'server'. Default: 50051.
         num_client (int, optional): Maximum number of clients expected to connect to the server. The server will
-            allocate resources according to this parameter. This parameter is only valid when working_mode
-            is set to 'server' (default=1).
-        auto_shutdown (bool, optional): Valid when working_mode is set to 'server',
-            when the number of connected clients reaches num_client and no client is being connected,
-            the server automatically exits (default=True).
+            allocate resources according to this parameter. This parameter is only valid when `working_mode`
+            is set to 'server'. Default: 1.
+        auto_shutdown (bool, optional): Valid when `working_mode` is set to 'server',
+            when the number of connected clients reaches `num_client` and no client is being connected,
+            the server automatically exits. Default: True.
 
     Raises:
         ValueError: If `dataset_file` does not exist or permission denied.
@@ -233,7 +229,7 @@ class GraphData:
     @check_gnn_get_all_neighbors
     def get_all_neighbors(self, node_list, neighbor_type, output_format=OutputFormat.NORMAL):
         """
-        Get `neighbor_type` neighbors of the nodes in `node_list`.
+        Get `neighbor_type` neighbors of the nodes in `node_list` .
         We try to use the following example to illustrate the definition of these formats. 1 represents connected
         between two nodes, and 0 represents not connected.
 
@@ -324,7 +320,7 @@ class GraphData:
         Args:
             node_list (Union[list, numpy.ndarray]): The given list of nodes.
             neighbor_type (int): Specify the type of neighbor node.
-            output_format (OutputFormat, optional): Output storage format (default=OutputFormat.NORMAL)
+            output_format (OutputFormat, optional): Output storage format. Default: OutputFormat.NORMAL.
                 It can be any of [OutputFormat.NORMAL, OutputFormat.COO, OutputFormat.CSR].
 
         Returns:
@@ -365,14 +361,14 @@ class GraphData:
         next-hop sampling. A maximum of 6-hop are allowed.
 
         The sampling result is tiled into a list in the format of [input node, 1-hop sampling result,
-        2-hop sampling result ...]
+        2-hop sampling result ...].
 
         Args:
             node_list (Union[list, numpy.ndarray]): The given list of nodes.
             neighbor_nums (Union[list, numpy.ndarray]): Number of neighbors sampled per hop.
             neighbor_types (Union[list, numpy.ndarray]): Neighbor type sampled per hop, type of each element in
                 neighbor_types should be int.
-            strategy (SamplingStrategy, optional): Sampling strategy (default=SamplingStrategy.RANDOM).
+            strategy (SamplingStrategy, optional): Sampling strategy. Default: SamplingStrategy.RANDOM.
                 It can be any of [SamplingStrategy.RANDOM, SamplingStrategy.EDGE_WEIGHT].
 
                 - SamplingStrategy.RANDOM, random sampling with replacement.
@@ -401,7 +397,7 @@ class GraphData:
     @check_gnn_get_neg_sampled_neighbors
     def get_neg_sampled_neighbors(self, node_list, neg_neighbor_num, neg_neighbor_type):
         """
-        Get `neg_neighbor_type` negative sampled neighbors of the nodes in `node_list`.
+        Get `neg_neighbor_type` negative sampled neighbors of the nodes in `node_list` .
 
         Args:
             node_list (Union[list, numpy.ndarray]): The given list of nodes.
@@ -429,7 +425,7 @@ class GraphData:
     @check_gnn_get_node_feature
     def get_node_feature(self, node_list, feature_types):
         """
-        Get `feature_types` feature of the nodes in `node_list`.
+        Get `feature_types` feature of the nodes in `node_list` .
 
         Args:
             node_list (Union[list, numpy.ndarray]): The given list of nodes.
@@ -458,7 +454,7 @@ class GraphData:
     @check_gnn_get_edge_feature
     def get_edge_feature(self, edge_list, feature_types):
         """
-        Get `feature_types` feature of the edges in `edge_list`.
+        Get `feature_types` feature of the edges in `edge_list` .
 
         Args:
             edge_list (Union[list, numpy.ndarray]): The given list of edges.
@@ -505,9 +501,9 @@ class GraphData:
         Args:
             target_nodes (list[int]): Start node list in random walk
             meta_path (list[int]): node type for each walk step
-            step_home_param (float, optional): return hyper parameter in node2vec algorithm (Default = 1.0).
-            step_away_param (float, optional): in out hyper parameter in node2vec algorithm (Default = 1.0).
-            default_node (int, optional): default node if no more neighbors found (Default = -1).
+            step_home_param (float, optional): return hyper parameter in node2vec algorithm. Default: 1.0.
+            step_away_param (float, optional): in out hyper parameter in node2vec algorithm. Default: 1.0.
+            default_node (int, optional): default node if no more neighbors found. Default: -1.
                 A default value of -1 indicates that no node is given.
 
         Returns:
@@ -536,8 +532,8 @@ class Graph(GraphData):
     A graph object for storing Graph structure and feature data, and provide capabilities such as graph sampling.
 
     This class supports init graph With input numpy array data, which represent node, edge and its features.
-    If working mode is `local`, there is no need to specify input arguments like `working_mode`, `hostname`, `port`,
-    `num_client`, `auto_shutdown`.
+    If working mode is `local` , there is no need to specify input arguments like `working_mode` , `hostname` , `port` ,
+    `num_client` , `auto_shutdown` .
 
     Args:
         edges(Union[list, numpy.ndarray]): edges of graph in COO format with shape [2, num_edges].
@@ -554,8 +550,8 @@ class Graph(GraphData):
             type of corresponding node. If not provided, default type for each node is "0".
         edge_type(Union[list, numpy.ndarray], optional): type of edges, each element should be string which represent
             type of corresponding edge. If not provided, default type for each edge is "0".
-        num_parallel_workers (int, optional): Number of workers to process the dataset in parallel (default=None).
-        working_mode (str, optional): Set working mode, now supports 'local'/'client'/'server' (default='local').
+        num_parallel_workers (int, optional): Number of workers to process the dataset in parallel. Default: None.
+        working_mode (str, optional): Set working mode, now supports 'local'/'client'/'server'. Default: 'local'.
 
             - 'local', used in non-distributed training scenarios.
 
@@ -566,15 +562,15 @@ class Graph(GraphData):
               and is available to the client.
 
         hostname (str, optional): Hostname of the graph data server. This parameter is only valid when
-            working_mode is set to 'client' or 'server' (default='127.0.0.1').
+            `working_mode` is set to 'client' or 'server'. Default: '127.0.0.1'.
         port (int, optional): Port of the graph data server. The range is 1024-65535. This parameter is
-            only valid when working_mode is set to 'client' or 'server' (default=50051).
+            only valid when `working_mode` is set to 'client' or 'server'. Default: 50051.
         num_client (int, optional): Maximum number of clients expected to connect to the server. The server will
-            allocate resources according to this parameter. This parameter is only valid when working_mode
-            is set to 'server' (default=1).
-        auto_shutdown (bool, optional): Valid when working_mode is set to 'server',
-            when the number of connected clients reaches num_client and no client is being connected,
-            the server automatically exits (default=True).
+            allocate resources according to this parameter. This parameter is only valid when `working_mode`
+            is set to 'server'. Default: 1.
+        auto_shutdown (bool, optional): Valid when `working_mode` is set to 'server',
+            when the number of connected clients reaches `num_client` and no client is being connected,
+            the server automatically exits. Default: True.
 
     Raises:
         TypeError: If `edges` not list or NumPy array.
@@ -726,7 +722,7 @@ class Graph(GraphData):
     @check_gnn_get_all_neighbors
     def get_all_neighbors(self, node_list, neighbor_type, output_format=OutputFormat.NORMAL):
         """
-        Get `neighbor_type` neighbors of the nodes in `node_list`.
+        Get `neighbor_type` neighbors of the nodes in `node_list` .
         We try to use the following example to illustrate the definition of these formats. 1 represents connected
         between two nodes, and 0 represents not connected.
 
@@ -817,7 +813,7 @@ class Graph(GraphData):
         Args:
             node_list (Union[list, numpy.ndarray]): The given list of nodes.
             neighbor_type (str): Specify the type of neighbor node.
-            output_format (OutputFormat, optional): Output storage format (default=OutputFormat.NORMAL)
+            output_format (OutputFormat, optional): Output storage format. Default: OutputFormat.NORMAL.
                 It can be any of [OutputFormat.NORMAL, OutputFormat.COO, OutputFormat.CSR].
 
         Returns:
@@ -862,14 +858,14 @@ class Graph(GraphData):
         next-hop sampling. A maximum of 6-hop are allowed.
 
         The sampling result is tiled into a list in the format of [input node, 1-hop sampling result,
-        2-hop sampling result ...]
+        2-hop sampling result ...].
 
         Args:
             node_list (Union[list, numpy.ndarray]): The given list of nodes.
             neighbor_nums (Union[list, numpy.ndarray]): Number of neighbors sampled per hop.
             neighbor_types (Union[list, numpy.ndarray]): Neighbor type sampled per hop, type of each element in
                 neighbor_types should be str.
-            strategy (SamplingStrategy, optional): Sampling strategy (default=SamplingStrategy.RANDOM).
+            strategy (SamplingStrategy, optional): Sampling strategy. Default: SamplingStrategy.RANDOM.
                 It can be any of [SamplingStrategy.RANDOM, SamplingStrategy.EDGE_WEIGHT].
 
                 - SamplingStrategy.RANDOM, random sampling with replacement.
@@ -905,7 +901,7 @@ class Graph(GraphData):
     @check_gnn_get_neg_sampled_neighbors
     def get_neg_sampled_neighbors(self, node_list, neg_neighbor_num, neg_neighbor_type):
         """
-        Get `neg_neighbor_type` negative sampled neighbors of the nodes in `node_list`.
+        Get `neg_neighbor_type` negative sampled neighbors of the nodes in `node_list` .
 
         Args:
             node_list (Union[list, numpy.ndarray]): The given list of nodes.
@@ -937,7 +933,7 @@ class Graph(GraphData):
     @check_gnn_get_node_feature
     def get_node_feature(self, node_list, feature_types):
         """
-        Get `feature_types` feature of the nodes in `node_list`.
+        Get `feature_types` feature of the nodes in `node_list` .
 
         Args:
             node_list (Union[list, numpy.ndarray]): The given list of nodes.
@@ -973,7 +969,7 @@ class Graph(GraphData):
     @check_gnn_get_edge_feature
     def get_edge_feature(self, edge_list, feature_types):
         """
-        Get `feature_types` feature of the edges in `edge_list`.
+        Get `feature_types` feature of the edges in `edge_list` .
 
         Args:
             edge_list (Union[list, numpy.ndarray]): The given list of edges.
@@ -1265,11 +1261,11 @@ class InMemoryGraphDataset(GeneratorDataset):
     """
     Basic Dataset for loading graph into memory.
 
-    Recommended to Implement your own dataset with inheriting this class, and implement your own method like `process`,
-    `save` and `load`, refer source code of `ArgoverseDataset` for how to implement your own dataset. When init your own
-    dataset like ArgoverseDataset, The executed process like follows. Check if there are already processed data under
-    given `data_dir`, if so will call `load` method to load it directly, otherwise it will call `process` method to
-    create graphs and call `save` method to save the graphs into `save_dir`.
+    Recommended to Implement your own dataset with inheriting this class, and implement your own method like `process` ,
+    `save` and `load` , refer source code of `ArgoverseDataset` for how to implement your own dataset. When init your
+    own dataset like ArgoverseDataset, The executed process like follows. Check if there are already processed data
+    under given `data_dir` , if so will call `load` method to load it directly, otherwise it will call `process` method
+    to create graphs and call `save` method to save the graphs into `save_dir` .
 
     You can access graph in created dataset using `graphs = my_dataset.graphs` and also you can iterate dataset
     and get data using `my_dataset.create_tuple_iterator()` (in this way you need to implement methods like
@@ -1279,24 +1275,24 @@ class InMemoryGraphDataset(GeneratorDataset):
     Args:
         data_dir (str): directory for loading dataset, here contains origin format data and will be loaded in
             `process` method.
-        save_dir (str): relative directory for saving processed dataset, this directory is under `data_dir`
-            (default="./processed").
+        save_dir (str): relative directory for saving processed dataset, this directory is under `data_dir` .
+            Default: './processed'.
         column_names (Union[str, list[str]], optional): single column name or list of column names of the dataset,
-            num of column name should be equal to num of item in return data when implement method like `__getitem__`,
-            (default="graph").
-        num_samples (int, optional): The number of samples to be included in the dataset (default=None, all samples).
-        num_parallel_workers (int, optional): Number of subprocesses used to fetch the dataset in parallel (default=1).
-        shuffle (bool, optional): Whether or not to perform shuffle on the dataset. Random accessible input is required.
-            (default=None, expected order behavior shown in the table).
-        num_shards (int, optional): Number of shards that the dataset will be divided into (default=None).
-            Random accessible input is required. When this argument is specified, `num_samples` reflects the max
+            num of column name should be equal to num of item in return data when implement method like `__getitem__` .
+            Default: 'graph'.
+        num_samples (int, optional): The number of samples to be included in the dataset. Default: None, all samples.
+        num_parallel_workers (int, optional): Number of subprocesses used to fetch the dataset in parallel. Default: 1.
+        shuffle (bool, optional): Whether or not to perform shuffle on the dataset.
+            Default: None, expected order behavior shown in the table below.
+        num_shards (int, optional): Number of shards that the dataset will be divided into. Default: None.
+            When this argument is specified, `num_samples` reflects the max
             sample number of per shard.
-        shard_id (int, optional): The shard ID within `num_shards` (default=None). This argument must be specified only
-            when num_shards is also specified. Random accessible input is required.
+        shard_id (int, optional): The shard ID within `num_shards` . Default: None. This argument must be specified only
+            when num_shards is also specified.
         python_multiprocessing (bool, optional): Parallelize Python operations with multiple worker process. This
-            option could be beneficial if the Python operation is computational heavy (default=True).
+            option could be beneficial if the Python operation is computational heavy. Default: True.
         max_rowsize(int, optional): Maximum size of row in MB that is used for shared memory allocation to copy
-            data between processes.  This is only used if python_multiprocessing is set to True (default 6 MB).
+            data between processes.  This is only used if python_multiprocessing is set to True. Default: 6 MB.
 
     Examples:
         >>> from mindspore.dataset import InMemoryGraphDataset, Graph
@@ -1315,7 +1311,7 @@ class InMemoryGraphDataset(GeneratorDataset):
         ...     def __getitem__(self, index):
         ...         # this method and '__len__' method are required when iterating created dataset
         ...         graph = self.graphs[index]
-        ...         return graph.get_all_edges("0")
+        ...         return graph.get_all_edges('0')
         ...
         ...     def __len__(self):
         ...         return len(self.graphs)
@@ -1386,14 +1382,14 @@ class ArgoverseDataset(InMemoryGraphDataset):
         data_dir (str): directory for loading dataset, here contains origin format data and will be loaded in
             `process` method.
         column_names (Union[str, list[str]], optional): single column name or list of column names of the dataset,
-            num of column name should be equal to num of item in return data when implement method like `__getitem__`,
+            num of column name should be equal to num of item in return data when implement method like `__getitem__` ,
             recommend to specify it with
             `column_names=["edge_index", "x", "y", "cluster", "valid_len", "time_step_len"]` like the following example.
-        num_parallel_workers (int, optional): Number of subprocesses used to fetch the dataset in parallel (default=1).
-        shuffle (bool, optional): Whether or not to perform shuffle on the dataset. Random accessible input is required.
-            (default=None, expected order behavior shown in the table).
+        num_parallel_workers (int, optional): Number of subprocesses used to fetch the dataset in parallel. Default: 1.
+        shuffle (bool, optional): Whether or not to perform shuffle on the dataset.
+            Default: None, expected order behavior shown in the table below.
         python_multiprocessing (bool, optional): Parallelize Python operations with multiple worker process. This
-            option could be beneficial if the Python operation is computational heavy (default=True).
+            option could be beneficial if the Python operation is computational heavy. Default: True.
         perf_mode(bool, optional): mode for obtaining higher performance when iterate created dataset(will call
             `__getitem__` method in this process). Default True, will save all the data in graph
             (like edge index, node feature and graph feature) into graph feature.

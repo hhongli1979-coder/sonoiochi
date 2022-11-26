@@ -33,6 +33,9 @@ from mindspore.numpy.utils_const import _check_axes_range, _check_start_normaliz
     _list_comprehensions, _check_element_int, _is_shape_empty, _type_convert, \
     _tuple_slice, _expanded_shape, _seq_prod, _tuple_setitem, _iota, \
     _raise_unimplemented_error, _cumprod, _get_device, _check_is_int
+from mindspore.ops._utils.utils import is_shape_unknown
+from ..ops.operations._inner_ops import DynamicBroadcastTo
+
 
 # According to official numpy reference, the dimension of a numpy array must be less
 # than 32
@@ -715,15 +718,25 @@ def where(condition, x=None, y=None):
         x = F.cast(x, mstype.float32)
         y = F.cast(y, mstype.float32)
 
-    # broadcasts input tensors
-    shape_out = _infer_out_shape(F.shape(condition),
-                                 F.shape(x), F.shape(y))
     if not _check_same_type(F.dtype(condition), mstype.float32):
         # tiling with bool is not supported on GPU
         condition = F.cast(condition, mstype.float32)
-    condition = _broadcast_to_shape(condition, shape_out)
-    x = _broadcast_to_shape(x, shape_out)
-    y = _broadcast_to_shape(y, shape_out)
+    dynamic = is_shape_unknown(F.shape(condition)) or is_shape_unknown(F.shape(x)) or is_shape_unknown(F.shape(y))
+    # As select op currently does not support broadcast, broadcasts input tensors
+    if not dynamic:
+        shape_out = _infer_out_shape(F.shape(condition),
+                                     F.shape(x), F.shape(y))
+        condition = _broadcast_to_shape(condition, shape_out)
+        x = _broadcast_to_shape(x, shape_out)
+        y = _broadcast_to_shape(y, shape_out)
+    else:
+        # Get the broadcast shape through broadcast calculation
+        add_x_y = x + y
+        add_out = condition + F.cast(add_x_y, condition.dtype)
+        shape_out = P.TensorShape()(add_out)
+        condition = DynamicBroadcastTo()(condition, shape_out)
+        x = DynamicBroadcastTo()(x, shape_out)
+        y = DynamicBroadcastTo()(y, shape_out)
 
     if not _check_same_type(F.dtype(condition), mstype.bool_):
         condition = F.cast(condition, mstype.bool_)
@@ -1078,7 +1091,8 @@ def roll(a, shift, axis=None):
     # F.strided_slice only supports float on cpu, this will change once more supports
     # are added.
     if not _check_is_float(original_dtype):
-        a = a.astype(mstype.float32)
+        if not original_dtype in (mstype.complex64, mstype.complex128):
+            a = a.astype(mstype.float32)
     if axis is None:
         restore_shape = True
         axis = 0
@@ -1090,7 +1104,8 @@ def roll(a, shift, axis=None):
     if restore_shape:
         a = a.reshape(original_shape)
     if not _check_is_float(original_dtype):
-        a = a.astype(original_dtype)
+        if not original_dtype in (mstype.complex64, mstype.complex128):
+            a = a.astype(original_dtype)
     return a
 
 
@@ -1100,8 +1115,7 @@ def _get_moved_perm(ndim, source, destination):
     Helper function for moveaxis, returns permutation after moving axes
     from source to destination.
     """
-    dest_sorted_idx = [i for i, _ in sorted(enumerate(destination),
-                                            key=operator.itemgetter(1))]
+    dest_sorted_idx = [i for i, _ in sorted(enumerate(destination), key=operator.itemgetter(1))]
     axes_orig = [i for i in range(ndim) if i not in source]
 
     k = 0
@@ -1986,9 +2000,9 @@ def rot90(a, k=1, axes=(0, 1)):
         _raise_type_error("tuple(ints) or list(ints) expected, but got ", axes)
     if len(axes) != 2:
         _raise_value_error("len(axes) must be 2.")
-    axis1, axis2 = axes[0], axes[1]
-    axis1 = _canonicalize_axis(axis1, a.ndim)
-    axis2 = _canonicalize_axis(axis2, a.ndim)
+    axis1_tmp, axis2_tmp = axes[0], axes[1]
+    axis1 = _canonicalize_axis(axis1_tmp, a.ndim)
+    axis2 = _canonicalize_axis(axis2_tmp, a.ndim)
     if axis1 == axis2:
         _raise_value_error('Axes must be different.')
 

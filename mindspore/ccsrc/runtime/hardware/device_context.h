@@ -23,7 +23,6 @@
 #include <map>
 #include "runtime/hardware/device_type.h"
 #include "runtime/device/device_address.h"
-#include "runtime/device/bucket.h"
 #include "runtime/collective/collective_communication_lib.h"
 #include "runtime/collective/collective_comm_lib_loader.h"
 #include "backend/common/session/kernel_graph.h"
@@ -31,6 +30,7 @@
 #include "include/common/utils/anfalgo.h"
 #include "backend/common/optimizer/common_backend_optimization.h"
 #include "runtime/hardware/deprecated_interface.h"
+#include "runtime/device/auto_mem_offload.h"
 
 namespace mindspore {
 namespace device {
@@ -89,9 +89,11 @@ class DeviceContext {
 };
 using DeviceContextPtr = std::shared_ptr<DeviceContext>;
 
-class DeviceResManager {
+class BACKEND_EXPORT DeviceResManager {
  public:
-  DeviceResManager() : collective_comm_lib_(nullptr), device_context_(nullptr) {}
+  DeviceResManager() : collective_comm_lib_(nullptr), device_context_(nullptr) {
+    offloaded_mem_pool_ = std::make_shared<device::OffloadedMemPool>();
+  }
   virtual ~DeviceResManager() = default;
 
   // Initialize the device resource manager.
@@ -111,6 +113,18 @@ class DeviceResManager {
   virtual bool AllocateMemory(DeviceAddress *const &address) const;
   virtual void FreeMemory(DeviceAddress *const &address) const;
 
+  // Allocate host memory with raii and ref count
+  virtual std::shared_ptr<void> AllocateHostMemory(size_t size) const {
+    return std::shared_ptr<void>(::malloc(size), ::free);
+  }
+  // Allocate host memory for offload device memory.
+  virtual void *AllocateOffloadMemory(size_t size) const;
+  // Release host memory which was allocated by AllocateOffloadMemory to pool.
+  // It will not be free to os.
+  virtual void FreeOffloadMemory(void *ptr) const;
+
+  virtual size_t GetAvailableMemSize() const { return 0; }
+
   // Allocate continuous device memory according to size list.
   // Communication operators may need continuous memory for input and output
   // to optimize the communication performance.
@@ -120,23 +134,22 @@ class DeviceResManager {
 
   // Create concrete device address according different device type.
   virtual DeviceAddressPtr CreateDeviceAddress(void *const device_ptr, size_t device_size, const string &format,
-                                               TypeId type_id, const ShapeVector &shape) const = 0;
+                                               TypeId type_id, const ShapeVector &shape,
+                                               const UserDataPtr &user_data = nullptr) const = 0;
 
-  // Create a stream with assigning a stream id, the assigned stream id will be written to the variable '*stream_id';
-  bool CreateStream(size_t *stream_id);
+  // Create a stream with assigning a stream id, the assigned stream id will be written to the parameter '*stream_id'.
+  virtual bool CreateStream(size_t *stream_id) const { return true; }
+  // Destroy a stream bound to the input parameter "stream_id".
+  virtual bool DestroyStream(size_t stream_id) const { return true; }
 
   // Synchronize stream, device such as GPU and Ascend need stream to launch kernel asynchronously,
-  // using 'SyncStream' to block thread and wait for completing all tasks in stream.
-  // Devices that do not need stream could ignore the implementation of this function.
-  // Since the current entry for creating streams is not unified, the implementation of the 'SyncStream'
-  // interface is implemented by subclasses.
-  virtual bool SyncStream(size_t stream_id = 0) const { return true; }
-
-  // Destroy all streams created by 'CreateStream'.
-  bool DestroyAllStreams();
-
-  // Get physical stream based on logical stream id.
-  void *GetStream(size_t stream_id) const;
+  // Using 'SyncStream' to block thread and wait for completing all tasks on specific stream.
+  // Using 'SyncAllStream' to block thread and wait for completing all tasks on all streams.
+  // Devices without stream could ignore the implementation of these function.
+  // Since the current entry for creating streams is not unified, the implementation of the 'SyncStream' and
+  // "SyncAllStreams" interfaces are implemented by subclasses.
+  virtual bool SyncStream(size_t stream_id) const { return true; }
+  virtual bool SyncAllStreams() const { return true; }
 
   // Dynamically load collective communication library.
   // Currently, four types are supported: OpenMPI and self developed framework for CPU. NCCL for GPU. HCCL for Ascend.
@@ -146,17 +159,6 @@ class DeviceResManager {
   CollectiveCommunicationLib *collective_comm_lib() const { return collective_comm_lib_; }
 
  protected:
-  // Create a stream on the device of this device context.
-  virtual bool CreateStream(void **stream) const { return true; }
-  // Destroy a stream on the device of this device context.
-  virtual bool DestroyStream(void *stream) const { return true; }
-
-  // Record stream ids to stream address, key: stream id, value: address of stream.
-  std::map<size_t, void *> stream_ids_;
-
-  // Ensure the thread safety for creating stream.
-  std::mutex stream_mutex_;
-
   // Ensure the thread safety for allocating device memory.
   mutable std::mutex alloc_mem_mutex_;
 
@@ -168,8 +170,8 @@ class DeviceResManager {
  private:
   template <class... Args>
   friend class DeviceInterface;
-
   void SetDeviceContext(DeviceContext *device_context) { device_context_ = device_context; }
+  std::shared_ptr<device::OffloadedMemPool> offloaded_mem_pool_;
 };
 
 class GraphExecutor {
@@ -207,7 +209,8 @@ class KernelExecutor {
 
   // Launch a kernel via 'KernelMod' of the kernel.
   virtual bool LaunchKernel(const CNodePtr &kernel, const std::vector<AddressPtr> &inputs,
-                            const std::vector<AddressPtr> &workspace, const std::vector<AddressPtr> &outputs) const {
+                            const std::vector<AddressPtr> &workspace, const std::vector<AddressPtr> &outputs,
+                            size_t stream_id) const {
     MS_LOG(EXCEPTION) << "Unimplemented interface.";
   }
 
@@ -230,11 +233,6 @@ class DeprecatedKernelExecutor : public KernelExecutor {
   // Get rank id for distributed training.
   // It is deprecated and will be removed in a future version
   virtual uint32_t GetRankID() const { return 0; }
-
-  // Create and initialize bucket for every allreduce operator. Bucket is used in PyNative distributed training mode,
-  // one bucket handles all resource to launch and sync allreduce operator.
-  // It is deprecated and will be removed in a future version
-  virtual std::shared_ptr<Bucket> CreateBucket(uint32_t bucket_id, uint32_t bucket_size) const { return nullptr; }
 };
 
 template <class... Args>

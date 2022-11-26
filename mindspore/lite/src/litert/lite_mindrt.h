@@ -50,7 +50,7 @@ class LiteOpActor : public OpActor<lite::Tensor> {
   }
   void RunOpData(OpData<lite::Tensor> *input_data, OpContext<lite::Tensor> *context = nullptr) override;
   virtual int CompileArrow(const std::unordered_map<void *, std::set<std::pair<AID, size_t>>> &receivers_map);
-  int RunKernel(KernelCallBack before, KernelCallBack after) {
+  int RunKernel(const KernelCallBack &before, const KernelCallBack &after) {
     auto ret = kernel_->Execute(before, after);
     if (RET_OK != ret) {
       MS_LOG(ERROR) << "run kernel failed, name: " << kernel_->name();
@@ -65,7 +65,7 @@ class LiteOpActor : public OpActor<lite::Tensor> {
 
  public:
   void AddResultIndex(size_t index);
-  const kernel::KernelExec *GetKernel() { return kernel_; }
+  const kernel::KernelExec *GetKernel() const { return kernel_; }
   // call this function after CompileArrow
   virtual std::set<kernel::KernelExec *> GetPartialKernels() const {
     if (partial_node_ == nullptr) {
@@ -80,7 +80,7 @@ class LiteOpActor : public OpActor<lite::Tensor> {
   virtual int SetInputShape();
   virtual int InitInputData();
   virtual int AssignInputData();
-  void SetOutputData(OpContext<Tensor> *context);
+  void SetOutputData(const OpContext<Tensor> *context);
   virtual void AsyncOutput(OpContext<Tensor> *context);
 
   int CompileArrowThroughOutputTensors(
@@ -97,6 +97,10 @@ class LiteOpActor : public OpActor<lite::Tensor> {
   std::unordered_map<Tensor *, Tensor *> *isolate_input_map_ = nullptr; /* real obj in session */
   lite::InnerContext *ctx_ = nullptr;
 
+  kernel::KernelExec *partial_node_ = nullptr;
+  kernel::KernelExec *call_node_ = nullptr;
+  bool support_fp16_ = false;
+
  private:
   int CreateCommonArrow(const std::unordered_map<void *, std::set<std::pair<AID, size_t>>> &receivers_map,
                         const std::set<void *> &receiver_tensors, const size_t &output_index,
@@ -106,11 +110,6 @@ class LiteOpActor : public OpActor<lite::Tensor> {
                         const std::unordered_map<AID, std::set<size_t>> &receiver_index_set);
   void MarkArrowAsCompiled(const AID *actor_name, size_t to_index,
                            std::unordered_map<AID, std::set<size_t>> *receiver_index_set);
-
- private:
-  kernel::KernelExec *partial_node_ = nullptr;
-  kernel::KernelExec *call_node_ = nullptr;
-  bool support_fp16_ = false;
 };
 
 int MindrtInit();

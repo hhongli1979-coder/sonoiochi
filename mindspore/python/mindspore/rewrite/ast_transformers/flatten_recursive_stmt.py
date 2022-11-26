@@ -13,10 +13,13 @@
 # limitations under the License.
 # ============================================================================
 """Ast optimizer for flatten recursive call."""
+
 from typing import Any, Tuple
 import ast
 from ast import FunctionDef
+
 from mindspore import log as logger
+from ..common import error_str
 
 
 class FlattenRecursiveStmt(ast.NodeTransformer):
@@ -78,6 +81,20 @@ class FlattenRecursiveStmt(ast.NodeTransformer):
         new_target_name = FlattenRecursiveStmt._generate_target_name(node, target_names)
         return new_target_name, ast.Assign(targets=[ast.Name(id=new_target_name, ctx=ast.Store())], value=node)
 
+    @staticmethod
+    def _flatten_list(node_list, target_names):
+        """Flatten a list of node."""
+        results = list()
+        new_list = list()
+        for node in node_list:
+            if isinstance(node, ast.Call):
+                new_target, new_node = FlattenRecursiveStmt._create_new_assign_node(node, target_names)
+                results.append(new_node)
+                new_list.append(ast.Name(id=new_target, ctx=ast.Load()))
+            else:
+                new_list.append(node)
+        return results, new_list
+
     def _flatten_statement(self, node: ast.AST, target_names) -> [ast.AST]:
         """Flatten recursive statement according to different node type."""
         flatten_config = self._flatten_table.get(type(node))
@@ -95,6 +112,10 @@ class FlattenRecursiveStmt(ast.NodeTransformer):
                     else:
                         new_list.append(ast.Name(id=new_target_name, ctx=ast.Load()))
                         results.append(new_node)
+                    if isinstance(todo, (ast.Tuple, tuple)):
+                        _res, _new_list = FlattenRecursiveStmt._flatten_list(new_node.value.elts, [new_target_name])
+                        new_node.value.elts = _new_list
+                        results.extend(_res)
                 setattr(node, todo_name, new_list)
             elif isinstance(todos, dict):
                 new_dict = []
@@ -129,7 +150,9 @@ class FlattenRecursiveStmt(ast.NodeTransformer):
             targets = child.targets
             for target in targets:
                 if not isinstance(target, (ast.Name, ast.Tuple)):
-                    raise RuntimeError("currently only support ast.Name targets")
+                    raise RuntimeError(
+                        error_str(f"currently only support ast.Name targets, but got ast type "
+                                  f"'{type(target).__name__}'", child_node=target, father_node=child))
                 if isinstance(target, ast.Name):
                     target_name = target.id
                     if target_name not in target_names:
@@ -137,7 +160,10 @@ class FlattenRecursiveStmt(ast.NodeTransformer):
                 elif isinstance(target, ast.Tuple):
                     for elt in target.elts:
                         if not isinstance(elt, ast.Name):
-                            raise RuntimeError("currently only support ast.Name in ast.Tuple.")
+                            raise RuntimeError(
+                                error_str(f"currently only support ast.Name in ast.Tuple, "
+                                          f"but got ast type '{type(elt).__name__}'", child_node=elt,
+                                          father_node=child))
                         target_name = elt.id
                         if target_name not in target_names:
                             target_names.append(target_name)

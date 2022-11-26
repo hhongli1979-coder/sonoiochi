@@ -17,134 +17,71 @@
 #include "plugin/device/cpu/kernel/cumprod_cpu_kernel.h"
 
 #include <thread>
-
+#include "mindspore/core/ops/cumprod.h"
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
 
 namespace mindspore {
 namespace kernel {
 namespace {
-constexpr size_t kCumProdInputsNum = 1;
+constexpr size_t kCumProdInputsNum = 2;
 constexpr size_t kCumProdOutputsNum = 1;
+constexpr size_t kDimSize0 = 0;
+constexpr size_t kDimSize1 = 1;
 constexpr size_t kDimSize2 = 2;
 using complex64 = std::complex<float>;
 using complex128 = std::complex<double>;
 }  // namespace
 
-void CumProdCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
-  MS_EXCEPTION_IF_NULL(kernel_node);
-  kernel_name_ = common::AnfAlgo::GetCNodeName(kernel_node);
-  shape_ = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
-  dtype_ = AnfAlgo::GetInputDeviceDataType(kernel_node, 0);
-  axis_ = LongToInt(common::AnfAlgo::GetNodeAttr<int64_t>(kernel_node, AXIS));
-  dst_shape = common::AnfAlgo::GetOutputInferShape(kernel_node, 0);
-  exclusive_ = common::AnfAlgo::GetNodeAttr<bool>(kernel_node, EXCLUSIVE);
-  reverse_ = common::AnfAlgo::GetNodeAttr<bool>(kernel_node, REVERSE);
-  int input_dim_length = SizeToInt(shape_.size());
-  if (axis_ >= input_dim_length) {
-    MS_LOG(EXCEPTION) << "For '" << kernel_name_
-                      << ", 'axis' should be less than the length of 'input' dimension, but got 'axis': " << axis_
-                      << " and the length of 'input' dimension: " << input_dim_length;
-  }
-  while (axis_ < 0) {
-    axis_ += input_dim_length;
-  }
-}
+bool CumProdCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+                               const std::vector<KernelTensorPtr> &outputs) {
+  auto kernel_ptr = std::dynamic_pointer_cast<ops::CumProd>(base_operator);
+  MS_ERROR_IF_NULL_W_RET_VAL(kernel_ptr, false);
+  kernel_name_ = kernel_ptr->name();
+  dtype_ = inputs[kIndex0]->GetDtype();
+  exclusive_ = kernel_ptr->GetExclusive();
+  reverse_ = kernel_ptr->GetReverse();
+  is_dynamic_shape_ = inputs[kIndex0]->IsDynamicShape();
 
-template <typename T>
-void CumProdCpuKernelMod::InitWorkspaceSize() {
-  input_size_0_ = sizeof(T);
-  for (size_t i = 0; i < shape_.size(); i++) {
-    input_size_0_ *= shape_[i];
+  auto input_num = inputs.size();
+  if (input_num != kCumProdInputsNum) {
+    MS_LOG(ERROR) << "For '" << kernel_name_ << "', the number of inputs must be 2 or 3, but got " << input_num;
+    return false;
   }
-  (void)workspace_size_list_.emplace_back(input_size_0_);
-}
 
-void CumProdCpuKernelMod::InitInputOutputSize(const CNodePtr &kernel_node) {
-  DeprecatedNativeCpuKernelMod::InitInputOutputSize(kernel_node);
-  if (dtype_ == kNumberTypeFloat32) {
-    InitWorkspaceSize<float_t>();
-  } else if (dtype_ == kNumberTypeFloat16) {
-    InitWorkspaceSize<float16>();
-  } else if (dtype_ == kNumberTypeFloat64) {
-    InitWorkspaceSize<double>();
-  } else if (dtype_ == kNumberTypeInt32) {
-    InitWorkspaceSize<int32_t>();
-  } else if (dtype_ == kNumberTypeInt8) {
-    InitWorkspaceSize<int8_t>();
-  } else if (dtype_ == kNumberTypeUInt8) {
-    InitWorkspaceSize<uint8_t>();
-  } else if (dtype_ == kNumberTypeUInt16) {
-    InitWorkspaceSize<uint16_t>();
-  } else if (dtype_ == kNumberTypeUInt32) {
-    InitWorkspaceSize<uint32_t>();
-  } else if (dtype_ == kNumberTypeUInt64) {
-    InitWorkspaceSize<uint64_t>();
-  } else if (dtype_ == kNumberTypeInt16) {
-    InitWorkspaceSize<int16_t>();
-  } else if (dtype_ == kNumberTypeInt64) {
-    InitWorkspaceSize<int64_t>();
-  } else if (dtype_ == kNumberTypeComplex64) {
-    InitWorkspaceSize<std::complex<float>>();
-  } else if (dtype_ == kNumberTypeComplex128) {
-    InitWorkspaceSize<std::complex<double>>();
-  } else {
-    MS_LOG(EXCEPTION) << "For '" << kernel_name_
-                      << ", the dtype of input should be in (int, uint, float, double, complex) on CPU, but got "
-                      << TypeIdToType(dtype_)->ToString();
-  }
-}
-
-bool CumProdCpuKernelMod::Launch(const std::vector<kernel::AddressPtr> &inputs,
-                                 const std::vector<kernel::AddressPtr> &workspace,
-                                 const std::vector<kernel::AddressPtr> &outputs) {
-  CHECK_KERNEL_INPUTS_NUM(inputs.size(), kCumProdInputsNum, kernel_name_);
-  CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kCumProdOutputsNum, kernel_name_);
-  Reshape();
-  if (dtype_ == kNumberTypeFloat32) {
-    LaunchKernel<float_t>(inputs, workspace, outputs);
-  } else if (dtype_ == kNumberTypeFloat16) {
-    LaunchKernel<float16>(inputs, workspace, outputs);
-  } else if (dtype_ == kNumberTypeFloat64) {
-    LaunchKernel<double>(inputs, workspace, outputs);
-  } else if (dtype_ == kNumberTypeInt32) {
-    LaunchKernel<int32_t>(inputs, workspace, outputs);
-  } else if (dtype_ == kNumberTypeInt8) {
-    LaunchKernel<int8_t>(inputs, workspace, outputs);
-  } else if (dtype_ == kNumberTypeUInt8) {
-    LaunchKernel<uint8_t>(inputs, workspace, outputs);
-  } else if (dtype_ == kNumberTypeUInt16) {
-    LaunchKernel<uint16_t>(inputs, workspace, outputs);
-  } else if (dtype_ == kNumberTypeUInt32) {
-    LaunchKernel<uint32_t>(inputs, workspace, outputs);
-  } else if (dtype_ == kNumberTypeUInt64) {
-    LaunchKernel<uint64_t>(inputs, workspace, outputs);
-  } else if (dtype_ == kNumberTypeInt16) {
-    LaunchKernel<int16_t>(inputs, workspace, outputs);
-  } else if (dtype_ == kNumberTypeInt64) {
-    LaunchKernel<int64_t>(inputs, workspace, outputs);
-  } else if (dtype_ == kNumberTypeComplex64) {
-    LaunchKernel<std::complex<float>>(inputs, workspace, outputs);
-  } else if (dtype_ == kNumberTypeComplex128) {
-    LaunchKernel<std::complex<double>>(inputs, workspace, outputs);
-  } else {
-    MS_LOG(EXCEPTION) << "For '" << kernel_name_
-                      << ", the dtype of input should be in (int, uint, float, double, complex) on CPU, but got "
-                      << TypeIdToType(dtype_)->ToString();
+  if (!MatchKernelFunc(base_operator, inputs, outputs)) {
+    return false;
   }
   return true;
 }
 
+int CumProdCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+                                const std::vector<KernelTensorPtr> &outputs,
+                                const std::map<uint32_t, tensor::TensorPtr> &) {
+  int ret = KRET_OK;
+  if ((ret = KernelMod::Resize(base_operator, inputs, outputs)) != 0) {
+    return ret;
+  }
+  shape_ = inputs[kIndex0]->GetShapeVector();
+  dst_shape_ = outputs[kIndex0]->GetShapeVector();
+  input_dim_length_ = SizeToInt(shape_.size());
+  workspace_size_list_.push_back(input_size_list_.at(kIndex0));
+  return KRET_OK;
+}
+
 void CumProdCpuKernelMod::Reshape() {
-  dims_[0] = 1;
-  dims_[1] = shape_[IntToSize(axis_)];
+  while (axis_ < 0) {
+    axis_ += SizeToInt(shape_.size());
+  }
+  dims_[kDimSize0] = 1;
+  dims_[kDimSize1] = static_cast<size_t>(shape_[IntToSize(axis_)]);
   dims_[kDimSize2] = 1;
   for (size_t i = 0; i < IntToSize(axis_); i++) {
-    dims_[0] *= shape_[i];
+    dims_[kDimSize0] *= static_cast<size_t>(shape_[i]);
   }
   for (size_t i = IntToSize(axis_) + 1; i < shape_.size(); i++) {
-    dims_[kDimSize2] *= shape_[i];
+    dims_[kDimSize2] *= static_cast<size_t>(shape_[i]);
   }
-  stride_ = dims_[1] * dims_[kDimSize2];
+  stride_ = dims_[kDimSize1] * dims_[kDimSize2];
   stride2_ = dims_[kDimSize2];
 }
 
@@ -160,7 +97,7 @@ void CumProdCpuKernelMod::LeftMove(const T *input, T *output, size_t dim0, size_
     }
     size_t offset = k1 * stride + k2;
     for (size_t j = 0; j < dim1; ++j) {
-      size_t read_index = j * stride2 + offset;
+      size_t read_index = static_cast<size_t>(j * stride2 + offset);
       if (j == 0) {
         output[read_index] = (T)1;
       } else {
@@ -183,11 +120,11 @@ void CumProdCpuKernelMod::RightMove(const T *input, T *output, size_t dim0, size
     }
     size_t offset = k1 * stride + k2;
     for (int j = SizeToInt(dim1 - 1); j >= 0; --j) {
-      size_t read_index = j * stride2 + offset;
+      size_t read_index = static_cast<size_t>(j * stride2 + offset);
       if (j == SizeToInt(dim1 - 1)) {
         output[read_index] = (T)1;
       } else {
-        size_t read_index2 = (j + 1) * stride2 + offset;
+        size_t read_index2 = static_cast<size_t>((j + 1) * stride2 + offset);
         output[read_index] = input[read_index2];
       }
     }
@@ -206,7 +143,7 @@ void CumProdCpuKernelMod::Copy(T *input, T *output, size_t dim0, size_t dim1, si
     }
     size_t offset = k1 * stride + k2;
     for (size_t j = 0; j < dim1; ++j) {
-      size_t read_index = j * stride2 + offset;
+      size_t read_index = static_cast<size_t>(j * stride2 + offset);
       input[read_index] = output[read_index];
     }
   }
@@ -224,12 +161,12 @@ void CumProdCpuKernelMod::CumProdKernelReverse(const T *input, T *output, size_t
     }
     size_t offset = k1 * stride + k2;
     for (int j = SizeToInt(dim1 - 1); j >= 0; --j) {
-      size_t read_index = j * stride2 + offset;
+      size_t read_index = static_cast<size_t>(j * stride2 + offset);
       if (j == SizeToInt(dim1 - 1)) {
         output[read_index] = input[read_index];
       } else {
-        size_t read_index2 = (j + 1) * stride2 + offset;
-        output[read_index] = output[read_index2] * input[read_index];
+        size_t read_index2 = static_cast<size_t>((j + 1) * stride2 + offset);
+        output[read_index] = output[read_index2] * static_cast<T>(input[read_index]);
       }
     }
   }
@@ -247,12 +184,12 @@ void CumProdCpuKernelMod::CumProdKernel(const T *input, T *output, size_t dim0, 
     }
     size_t offset = k1 * stride + k2;
     for (size_t j = 0; j < dim1; ++j) {
-      size_t read_index = j * stride2 + offset;
+      size_t read_index = static_cast<size_t>(j * stride2 + offset);
       if (j == 0) {
         output[read_index] = input[read_index];
       } else {
         size_t read_index2 = (j - 1) * stride2 + offset;
-        output[read_index] = output[read_index2] * input[read_index];
+        output[read_index] = output[read_index2] * static_cast<T>(input[read_index]);
       }
     }
   }
@@ -282,36 +219,72 @@ void CumProdCpuKernelMod::LaunchCumProd(const T *input, T *output, T *workspace,
 }
 
 template <typename T>
-void CumProdCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr> &inputs,
+bool CumProdCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr> &inputs,
                                        const std::vector<kernel::AddressPtr> &workspace,
                                        const std::vector<kernel::AddressPtr> &outputs) {
-  const auto *input = reinterpret_cast<T *>(inputs[0]->addr);
-  auto *ws = reinterpret_cast<T *>(workspace[0]->addr);
-  auto output = reinterpret_cast<T *>(outputs[0]->addr);
+  CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kCumProdOutputsNum, kernel_name_);
+  const auto *input = static_cast<T *>(inputs[kIndex0]->addr);
+  auto *ws = static_cast<T *>(workspace[kIndex0]->addr);
+  auto output = static_cast<T *>(outputs[kIndex0]->addr);
+  auto any = [](auto... args) -> bool { return ((args == nullptr) || ...); };
+  if (any(input, ws, output)) {
+    return false;
+  }
+  auto axis_addr = reinterpret_cast<int64_t *>(inputs[kIndex1]->addr);
+  if (axis_addr == nullptr) {
+    return false;
+  }
+  axis_ = static_cast<int>(*axis_addr);
+  if (axis_ >= input_dim_length_) {
+    MS_LOG(ERROR) << "For '" << kernel_name_
+                  << ", 'axis' should be less than the length of 'input' dimension, but got 'axis': " << axis_
+                  << " and the length of 'input' dimension: " << input_dim_length_;
+    return false;
+  }
+  Reshape();
   // multithreading
   size_t lens = inputs[0]->size > 0 ? static_cast<size_t>(inputs[0]->size / sizeof(T)) : 1;
   auto task = [this, &input, &output, &ws](size_t start, size_t end) {
     LaunchCumProd<T>(input, output, ws, start, end);
   };
   ParallelLaunchAutoSearch(task, lens, this, &parallel_search_info_);
+  return true;
 }
 
-std::vector<KernelAttr> CumProdCpuKernelMod::GetOpSupport() {
-  static std::vector<KernelAttr> support_list = {
-    {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32)},
-    {KernelAttr().AddInputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeFloat16)},
-    {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64)},
-    {KernelAttr().AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeInt64)},
-    {KernelAttr().AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt32)},
-    {KernelAttr().AddInputAttr(kNumberTypeInt16).AddOutputAttr(kNumberTypeInt16)},
-    {KernelAttr().AddInputAttr(kNumberTypeInt8).AddOutputAttr(kNumberTypeInt8)},
-    {KernelAttr().AddInputAttr(kNumberTypeUInt16).AddOutputAttr(kNumberTypeUInt16)},
-    {KernelAttr().AddInputAttr(kNumberTypeUInt32).AddOutputAttr(kNumberTypeUInt32)},
-    {KernelAttr().AddInputAttr(kNumberTypeUInt64).AddOutputAttr(kNumberTypeUInt64)},
-    {KernelAttr().AddInputAttr(kNumberTypeComplex64).AddOutputAttr(kNumberTypeComplex64)},
-    {KernelAttr().AddInputAttr(kNumberTypeComplex128).AddOutputAttr(kNumberTypeComplex128)},
-    {KernelAttr().AddInputAttr(kNumberTypeUInt8).AddOutputAttr(kNumberTypeUInt8)}};
-  return support_list;
+using cumProdPair = std::pair<KernelAttr, CumProdCpuKernelMod::KernelRunFunc>;
+const std::vector<cumProdPair> &CumProdCpuKernelMod::GetFuncList() const {
+  static const std::vector<std::pair<KernelAttr, CumProdCpuKernelMod::KernelRunFunc>> func_list = {
+    {KernelAttr().AddInputAttr(kNumberTypeInt8).AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeInt8),
+     &CumProdCpuKernelMod::LaunchKernel<int8_t>},
+    {KernelAttr().AddInputAttr(kNumberTypeInt16).AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeInt16),
+     &CumProdCpuKernelMod::LaunchKernel<int16_t>},
+    {KernelAttr().AddInputAttr(kNumberTypeInt32).AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeInt32),
+     &CumProdCpuKernelMod::LaunchKernel<int32_t>},
+    {KernelAttr().AddInputAttr(kNumberTypeInt64).AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeInt64),
+     &CumProdCpuKernelMod::LaunchKernel<int64_t>},
+    {KernelAttr().AddInputAttr(kNumberTypeUInt8).AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeUInt8),
+     &CumProdCpuKernelMod::LaunchKernel<uint8_t>},
+    {KernelAttr().AddInputAttr(kNumberTypeUInt16).AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeUInt16),
+     &CumProdCpuKernelMod::LaunchKernel<uint16_t>},
+    {KernelAttr().AddInputAttr(kNumberTypeUInt32).AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeUInt32),
+     &CumProdCpuKernelMod::LaunchKernel<uint32_t>},
+    {KernelAttr().AddInputAttr(kNumberTypeUInt64).AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeUInt64),
+     &CumProdCpuKernelMod::LaunchKernel<uint64_t>},
+    {KernelAttr().AddInputAttr(kNumberTypeFloat16).AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeFloat16),
+     &CumProdCpuKernelMod::LaunchKernel<float16>},
+    {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeFloat32),
+     &CumProdCpuKernelMod::LaunchKernel<float>},
+    {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeFloat64),
+     &CumProdCpuKernelMod::LaunchKernel<double>},
+    {KernelAttr().AddInputAttr(kNumberTypeComplex64).AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeComplex64),
+     &CumProdCpuKernelMod::LaunchKernel<complex64>},
+    {KernelAttr()
+       .AddInputAttr(kNumberTypeComplex128)
+       .AddInputAttr(kNumberTypeInt64)
+       .AddOutputAttr(kNumberTypeComplex128),
+     &CumProdCpuKernelMod::LaunchKernel<complex128>},
+  };
+  return func_list;
 }
 
 MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, CumProd, CumProdCpuKernelMod);

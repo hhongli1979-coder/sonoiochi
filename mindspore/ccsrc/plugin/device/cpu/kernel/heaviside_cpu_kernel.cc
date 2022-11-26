@@ -36,10 +36,10 @@ const size_t kHeavisideOutputsNum = 1;
 
 bool HeavisideCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
                                  const std::vector<KernelTensorPtr> &outputs) {
+  MS_EXCEPTION_IF_NULL(base_operator);
   kernel_name_ = base_operator->name();
-  input0_shape = inputs[0]->GetShapeVector();
-  input1_shape = inputs[1]->GetShapeVector();
-  output_shape = outputs[0]->GetShapeVector();
+  CHECK_KERNEL_INPUTS_NUM(inputs.size(), kHeavisideInputsNum, kernel_name_);
+  CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kHeavisideOutputsNum, kernel_name_);
   input0_dtype_ = inputs[0]->GetDtype();
   input1_dtype_ = inputs[1]->GetDtype();
   if (input0_dtype_ != input1_dtype_) {
@@ -47,7 +47,6 @@ bool HeavisideCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std
                       << "', 'x' and 'values' should have the same data "
                          "type, but got the dtype of 'x': "
                       << input0_dtype_ << " and the dtype of 'values': " << input1_dtype_ << ".";
-    return false;
   }
 
   auto kernel_attr = GetKernelAttrFromTensors(inputs, outputs);
@@ -60,21 +59,30 @@ bool HeavisideCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std
   return true;
 }
 
+int HeavisideCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+                                  const std::vector<KernelTensorPtr> &outputs,
+                                  const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost) {
+  if (auto ret = KernelMod::Resize(base_operator, inputs, outputs, inputsOnHost); ret != KRET_OK) {
+    return ret;
+  }
+  input0_shape = inputs[0]->GetShapeVector();
+  input1_shape = inputs[1]->GetShapeVector();
+  output_shape = outputs[0]->GetShapeVector();
+  return KRET_OK;
+}
+
 template <typename T>
 bool HeavisideCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs,
                                          const std::vector<AddressPtr> &outputs) {
-  CHECK_KERNEL_INPUTS_NUM(inputs.size(), kHeavisideInputsNum, kernel_name_);
-  CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kHeavisideOutputsNum, kernel_name_);
-
   BroadcastIterator base_iter(input0_shape, input1_shape, output_shape);
-  const T *input0 = reinterpret_cast<const T *>(inputs[0]->addr);
-  const T *input1 = reinterpret_cast<const T *>(inputs[1]->addr);
-  auto *output = reinterpret_cast<T *>(outputs[0]->addr);
+  const T *input0 = static_cast<const T *>(inputs[0]->addr);
+  const T *input1 = static_cast<const T *>(inputs[1]->addr);
+  auto *output = static_cast<T *>(outputs[0]->addr);
   auto task = [this, &input0, &input1, &output, &base_iter](size_t start, size_t end) {
     auto iter = base_iter;
     iter.SetPos(start);
     for (size_t i = start; i < end; i++) {
-      output[i] = static_cast<T>(0) == input0[iter.GetInputPosA()]
+      output[i] = common::IsDoubleEqual(0.0, static_cast<double>(input0[iter.GetInputPosA()]))
                     ? input1[iter.GetInputPosB()]
                     : static_cast<T>(input0[iter.GetInputPosA()] > static_cast<T>(0));
       iter.GenNextPos();
@@ -82,7 +90,7 @@ bool HeavisideCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs,
   };
   size_t output_size_ = 1;
   for (size_t i = 0; i < output_shape.size(); ++i) {
-    output_size_ *= output_shape[i];
+    output_size_ *= static_cast<size_t>(output_shape[i]);
   }
   ParallelLaunchAutoSearch(task, output_size_, this, &parallel_search_info_);
   return true;

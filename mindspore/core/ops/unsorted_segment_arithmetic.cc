@@ -17,6 +17,7 @@
 #include "ops/unsorted_segment_arithmetic.h"
 #include <memory>
 #include <set>
+#include <string>
 #include "utils/check_convert_utils.h"
 #include "abstract/ops/primitive_infer_map.h"
 #include "ops/op_utils.h"
@@ -27,47 +28,50 @@
 
 namespace mindspore {
 namespace ops {
-namespace {
-abstract::ShapePtr UnsortedSegmentArithmeticInferShape(const PrimitivePtr &primitive,
-                                                       const std::vector<AbstractBasePtr> &input_args) {
+int64_t GetNumSegmentsValue(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
+  const std::string &op_name = primitive->name();
+  int64_t num_segments_v = 0;
+  if (input_args[kInputIndex2]->isa<abstract::AbstractTensor>()) {
+    if (input_args[kInputIndex2]->BuildValue()->isa<tensor::Tensor>()) {
+      auto n_value = input_args[kInputIndex2]->cast<abstract::AbstractTensorPtr>();
+      MS_EXCEPTION_IF_NULL(n_value);
+      auto n_value_ptr = n_value->BuildValue();
+      MS_EXCEPTION_IF_NULL(n_value_ptr);
+      auto n_value_ptr_tensor = CheckAndConvertUtils::CheckTensorIntValue("num_segments", n_value_ptr, op_name);
+      num_segments_v = n_value_ptr_tensor.back();
+    } else {
+      num_segments_v = abstract::Shape::kShapeDimAny;
+    }
+    return num_segments_v;
+  } else if (input_args[kInputIndex2]->isa<abstract::AbstractScalar>()) {
+    auto num_segments_input_type = input_args[kInputIndex2]->BuildType();
+    auto num_sample_ptr = input_args[kInputIndex2]->cast<abstract::AbstractScalarPtr>();
+    MS_EXCEPTION_IF_NULL(num_sample_ptr);
+    if (num_segments_input_type->type_id() == kNumberTypeInt64) {
+      num_segments_v = GetValue<int64_t>(input_args[kInputIndex2]->BuildValue());
+    } else if (num_segments_input_type->type_id() == kNumberTypeInt32) {
+      num_segments_v = GetValue<int32_t>(input_args[kInputIndex2]->BuildValue());
+    } else {
+      MS_EXCEPTION(TypeError) << "For '" << op_name << "' the third input build type is invalid:"
+                              << TypeIdToString(num_segments_input_type->type_id()) << ".";
+    }
+    (void)CheckAndConvertUtils::CheckInteger("num_segments's value", num_segments_v, kGreaterThan, 0, op_name);
+    return num_segments_v;
+  } else {
+    MS_LOG(EXCEPTION) << "For '" << op_name
+                      << "', the third input type should be tensor or scalar, but got invalid abstract type:"
+                      << input_args[kInputIndex2]->type_name() << ".";
+  }
+}
+namespace {
+abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args,
+                              const int64_t &num_segments_value) {
   auto prim_name = primitive->name();
-  auto x_shape_ptr = input_args[kInputIndex0]->BuildShape();
-  MS_EXCEPTION_IF_NULL(x_shape_ptr);
-  auto segment_ids_shape_ptr = input_args[kInputIndex1]->BuildShape();
-  MS_EXCEPTION_IF_NULL(segment_ids_shape_ptr);
-  auto num_segments_shape_ptr = input_args[kInputIndex2]->BuildShape();
-  MS_EXCEPTION_IF_NULL(num_segments_shape_ptr);
   auto x_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex0]->BuildShape())[kShape];
-  auto ids_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex1]->BuildShape())[kShape];
   (void)CheckAndConvertUtils::CheckInteger("input_x shape size", SizeToLong(x_shape.size()), kGreaterThan, 0,
                                            prim_name);
-
-  auto num_segments = input_args[kInputIndex2]->cast<abstract::AbstractScalarPtr>();
-  int64_t num_segments_value = 0;
-
-  if (num_segments != nullptr && num_segments->BuildValue() != kAnyValue) {
-    num_segments_value = GetValue<int64_t>(num_segments->BuildValue());
-    (void)primitive->AddAttr(kNumSegments, MakeValue(num_segments_value));
-  }
-
-  if (x_shape_ptr->IsDynamic() || segment_ids_shape_ptr->IsDynamic() || num_segments_shape_ptr->IsDynamic()) {
-    return x_shape_ptr->cast<abstract::ShapePtr>();
-  }
-
-  if (num_segments == nullptr || num_segments->BuildValue() == kAnyValue) {
-    auto value_ptr = primitive->GetAttr(kNumSegments);
-    if (value_ptr != nullptr) {
-      num_segments_value = GetValue<int64_t>(value_ptr);
-    } else {
-      return x_shape_ptr->cast<abstract::ShapePtr>();
-    }
-  }
-  if (num_segments_value <= 0) {
-    MS_EXCEPTION(ValueError) << "For '" << prim_name
-                             << "', num_segments value must be greater than 0, but got: " << num_segments_value << ".";
-  }
-
+  auto ids_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex1]->BuildShape())[kShape];
   for (auto ids_shape_value : ids_shape) {
     if (ids_shape_value < 0) {
       MS_EXCEPTION(ValueError) << "For '" << prim_name
@@ -106,6 +110,39 @@ abstract::ShapePtr UnsortedSegmentArithmeticInferShape(const PrimitivePtr &primi
     out_shape.push_back(x_shape.at(i));
   }
   return std::make_shared<abstract::Shape>(out_shape);
+}
+
+abstract::ShapePtr UnsortedSegmentArithmeticInferShape(const PrimitivePtr &primitive,
+                                                       const std::vector<AbstractBasePtr> &input_args) {
+  MS_EXCEPTION_IF_NULL(primitive);
+  auto prim_name = primitive->name();
+
+  auto x_shape_ptr = input_args[kInputIndex0]->BuildShape();
+  MS_EXCEPTION_IF_NULL(x_shape_ptr);
+  if (IsDynamicRank(CheckAndConvertUtils::ConvertShapePtrToShapeMap(x_shape_ptr)[kShape])) {
+    return std::make_shared<abstract::Shape>(std::vector<int64_t>{-2});
+  }
+
+  auto segment_ids_shape_ptr = input_args[kInputIndex1]->BuildShape();
+  MS_EXCEPTION_IF_NULL(segment_ids_shape_ptr);
+  if (IsDynamicRank(CheckAndConvertUtils::ConvertShapePtrToShapeMap(segment_ids_shape_ptr)[kShape])) {
+    return std::make_shared<abstract::Shape>(std::vector<int64_t>{-2});
+  }
+
+  auto num_segments_shape_ptr = input_args[kInputIndex2]->BuildShape();
+  MS_EXCEPTION_IF_NULL(num_segments_shape_ptr);
+
+  if (x_shape_ptr->IsDynamic() || segment_ids_shape_ptr->IsDynamic() || num_segments_shape_ptr->IsDynamic()) {
+    return x_shape_ptr->cast<abstract::ShapePtr>();
+  }
+
+  int64_t num_segments_value = GetNumSegmentsValue(primitive, input_args);
+  if (num_segments_value <= 0) {
+    MS_EXCEPTION(ValueError) << "For '" << prim_name
+                             << "', num_segments value must be greater than 0, but got: " << num_segments_value << ".";
+  }
+
+  return InferShape(primitive, input_args, num_segments_value);
 }
 
 TypePtr UnsortedSegmentArithmeticInferType(const PrimitivePtr &primitive,
@@ -154,7 +191,8 @@ AbstractBasePtr UnsortedSegmentArithmeticInfer(const abstract::AnalysisEnginePtr
   for (const auto &item : input_args) {
     MS_EXCEPTION_IF_NULL(item);
   }
-  (void)CheckAndConvertUtils::CheckInputArgs(input_args, kGreaterEqual, kInputIndex3, primitive->name());
+  const int64_t input_num = 3;
+  CheckAndConvertUtils::CheckInputArgs(input_args, kGreaterEqual, input_num, primitive->name());
   auto infer_type = UnsortedSegmentArithmeticInferType(primitive, input_args);
   auto infer_shape = UnsortedSegmentArithmeticInferShape(primitive, input_args);
   return abstract::MakeAbstract(infer_shape, infer_type);

@@ -126,7 +126,7 @@ bool LaunchAdjustSaturationKernel(const std::vector<AddressPtr> &inputs, const s
   auto scale{static_cast<std::float_t *>(inputs[1]->addr)};
   auto output{static_cast<T *>(outputs[0]->addr)};
   constexpr int64_t kChannelSize = 3;
-  std::int64_t num_elements = inputs[0]->size / sizeof(T);
+  std::int64_t num_elements = static_cast<int64_t>(inputs[0]->size / sizeof(T));
   auto sharder_adjustsaturation = [input, scale, output, kChannelSize](int64_t start, int64_t end) {
     for (int64_t i = start * kChannelSize; i < end * kChannelSize; i = i + kChannelSize) {
       float h, s, v;
@@ -151,14 +151,21 @@ bool LaunchAdjustSaturationKernel(const std::vector<AddressPtr> &inputs, const s
 }
 }  // namespace detail
 
-void AdjustSaturationCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
-  MS_EXCEPTION_IF_NULL(kernel_node);
-  kernel_name_ = common::AnfAlgo::GetCNodeName(kernel_node);
-  size_t input_num = common::AnfAlgo::GetInputTensorNum(kernel_node);
-  CHECK_KERNEL_INPUTS_NUM(input_num, kAdjustSaturationTwo, kernel_name_);
-  size_t output_num = common::AnfAlgo::GetOutputTensorNum(kernel_node);
-  CHECK_KERNEL_OUTPUTS_NUM(output_num, kAdjustSaturationOne, kernel_name_);
-  input_type_ = AnfAlgo::GetInputDeviceDataType(kernel_node, 0);
+bool AdjustSaturationCpuKernelMod::Init(const BaseOperatorPtr &base_operator,
+                                        const std::vector<KernelTensorPtr> &inputs,
+                                        const std::vector<KernelTensorPtr> &outputs) {
+  MS_EXCEPTION_IF_NULL(base_operator);
+  kernel_name_ = base_operator->GetPrim()->name();
+  CHECK_KERNEL_INPUTS_NUM(inputs.size(), kAdjustSaturationTwo, kernel_name_);
+  CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kAdjustSaturationOne, kernel_name_);
+  auto kernel_attr = GetKernelAttrFromTensors(inputs, outputs);
+  auto is_match = MatchKernelAttr(kernel_attr, GetOpSupport());
+  if (!is_match.first) {
+    MS_LOG(ERROR) << "For '" << kernel_name_ << "', it does not support this kernel data type: " << kernel_attr;
+    return false;
+  }
+  input_type_ = inputs[kIndex0]->GetDtype();
+  return true;
 }
 
 bool AdjustSaturationCpuKernelMod::Launch(const std::vector<kernel::AddressPtr> &inputs,
@@ -170,9 +177,7 @@ bool AdjustSaturationCpuKernelMod::Launch(const std::vector<kernel::AddressPtr> 
     return detail::LaunchAdjustSaturationKernel<Eigen::half>(inputs, outputs);
   } else {
     MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', unsupported input data type " << TypeIdLabel(input_type_);
-    return false;
   }
-  return true;
 }
 std::vector<KernelAttr> AdjustSaturationCpuKernelMod::GetOpSupport() {
   static const std::vector<KernelAttr> support_list = {

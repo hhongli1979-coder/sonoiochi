@@ -41,9 +41,9 @@ def test_dbpedia_dataset_quoted():
     data = ds.DBpediaDataset(DATA_DIR, usage="test", shuffle=False)
     buffer = []
     for d in data.create_dict_iterator(num_epochs=1, output_numpy=True):
-        buffer.extend([d['class'].item().decode("utf8"),
-                       d['title'].item().decode("utf8"),
-                       d['content'].item().decode("utf8")])
+        buffer.extend([d['class'],
+                       d['title'],
+                       d['content']])
     assert buffer == ["5", "My Bedroom", "Look at this room. It's my bedroom.",
                       "8", "My English teacher", "She has two big eyes and a small mouth.",
                       "6", "My Holiday", "I have a lot of fun every day."]
@@ -114,7 +114,7 @@ def test_dbpedia_dataset_exception():
             pass
         assert False
     except RuntimeError as e:
-        assert "map operation: [PyFunc] failed. The corresponding data files" in str(e)
+        assert "map operation: [PyFunc] failed. The corresponding data file is" in str(e)
     try:
         data = ds.DBpediaDataset(DATA_DIR, usage="test", shuffle=False)
         data = data.map(operations=exception_func, input_columns=["content"], num_parallel_workers=1)
@@ -122,7 +122,7 @@ def test_dbpedia_dataset_exception():
             pass
         assert False
     except RuntimeError as e:
-        assert "map operation: [PyFunc] failed. The corresponding data files" in str(e)
+        assert "map operation: [PyFunc] failed. The corresponding data file is" in str(e)
 
 
 if __name__ == "__main__":

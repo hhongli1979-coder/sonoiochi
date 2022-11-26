@@ -43,6 +43,11 @@ int ReshapeBaseCPUKernel::Run() {
   CHECK_NULL_RETURN(in_tensor);
   auto out_tensor = out_tensors().front();
   CHECK_NULL_RETURN(out_tensor);
+  auto in_shape = in_tensor->shape();
+  // element number is 0, no need to copy data
+  if (std::any_of(in_shape.begin(), in_shape.end(), [](auto dim) { return dim == 0; })) {
+    return RET_OK;
+  }
 
   if (in_tensor->data_type() != out_tensor->data_type() || in_tensor->data() == nullptr ||
       in_tensor->Size() != out_tensor->Size()) {
@@ -72,12 +77,12 @@ int ReshapeBaseCPUKernel::Run() {
       if (task_id == (thread_num_ - 1)) {
         copy_size = size - task_id * block_size;
       }
-      memcpy(out_start, in_start, copy_size);
+      (void)memcpy(out_start, in_start, copy_size);
       return RET_OK;
     };
     if (in_data != out_data) {
       if (thread_num_ == 1) {
-        memcpy(out_data, in_data, size);
+        (void)memcpy(out_data, in_data, size);
         return RET_OK;
       }
       return lite::ParallelLaunch(this->ms_context_, Copy, nullptr, thread_num_);

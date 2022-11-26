@@ -22,7 +22,7 @@ from mindspore import context
 
 class ConvertNetUtils:
     """
-    Convert net to thor layer net
+    Convert net to thor layer net, used to compute and store second-order information matrix.
     """
     def __init__(self):
         self._convert_method_map = {nn.Dense: ConvertNetUtils._convert_dense,
@@ -134,7 +134,7 @@ class ConvertNetUtils:
             elif isinstance(subcell, (nn.DenseThor, nn.Conv2dThor, nn.EmbeddingThor, nn.EmbeddingLookupThor)):
                 continue
             elif isinstance(subcell, (nn.Conv2dTranspose, nn.Conv1d, nn.Conv1dTranspose, nn.BatchNorm1d, nn.GroupNorm,
-                                      nn.GlobalBatchNorm, nn.LayerNorm, nn.BatchNorm2d, nn.MaxPool2d)):
+                                      nn.LayerNorm, nn.BatchNorm2d, nn.MaxPool2d)):
                 continue
             elif isinstance(subcell, (nn.Embedding, nn.Dense, nn.Conv2d, nn.EmbeddingLookup)):
                 prefix = subcell.param_prefix
@@ -213,6 +213,12 @@ class ConvertModelUtils:
             ``Ascend`` ``GPU``
 
         Examples:
+            .. note::
+                Before running the following example, you need to customize the network Net and
+                dataset preparation function create_dataset. Refer to
+                `Building a Network <https://www.mindspore.cn/tutorials/en/master/beginner/model.html>`_
+                and `Dataset <https://www.mindspore.cn/tutorials/en/master/beginner/dataset.html>`_ .
+
             >>> import mindspore as ms
             >>> from mindspore import nn
             >>> from mindspore import Tensor
@@ -235,7 +241,7 @@ class ConvertModelUtils:
 
         optim_name = type(optimizer).__name__
         if optim_name in ("ThorAscend", "ThorGpu"):
-            from .model_thor import ModelThor
+            from mindspore.train.train_thor.model_thor import ModelThor
             if isinstance(network, nn.TrainOneStepCell):
                 model = ModelThor(network=network)
             else:

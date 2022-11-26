@@ -27,39 +27,76 @@
 namespace mindspore {
 namespace ops {
 namespace {
+// Special handle for empty shape and shape{1}.
+inline bool ShapeHasSingleElement(const ShapeVector &shape) {
+  return shape.empty() || (shape.size() == 1 && shape[0] == 1);
+}
+
+// shape1 is dst_shape, shape2 is source_shape.
+bool AddNDynShapeJoin(ShapeVector *shape1, const ShapeVector *shape2) {
+  MS_EXCEPTION_IF_NULL(shape1);
+  MS_EXCEPTION_IF_NULL(shape2);
+  if (ShapeHasSingleElement(*shape1) && ShapeHasSingleElement(*shape2)) {
+    return true;
+  }
+  // shape size not compatible.
+  if (shape1->size() != shape2->size()) {
+    MS_LOG(ERROR) << "Shape1 size:" << shape1->size() << ", Shape2 size:" << shape2->size();
+    return false;
+  }
+  for (size_t i = 0; i < shape1->size(); ++i) {
+    if ((*shape1)[i] == (*shape2)[i]) {
+      continue;
+    }
+    // If shape1 is dynamic, use shape of shape2. If shape2 is dynamic, keep shape1.
+    if ((*shape1)[i] == abstract::Shape::kShapeDimAny) {
+      (*shape1)[i] = (*shape2)[i];
+      continue;
+    }
+    if ((*shape2)[i] == abstract::Shape::kShapeDimAny) {
+      continue;
+    }
+    // If shape1 != shape2
+    MS_LOG(ERROR) << "Shape1[" << i << "]:" << (*shape1)[i] << ", Shape2[" << i << "]:" << (*shape2)[i] << ".";
+    return false;
+  }
+  return true;
+}
+
 abstract::ShapePtr AddNInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   auto elements = input_args[0]->isa<abstract::AbstractTuple>()
                     ? input_args[0]->cast<abstract::AbstractTuplePtr>()->elements()
                     : input_args[0]->cast<abstract::AbstractListPtr>()->elements();
-  (void)CheckAndConvertUtils::CheckInteger("concat element num", SizeToLong(elements.size()), kGreaterEqual, 1,
+  (void)CheckAndConvertUtils::CheckInteger("input num", SizeToLong(elements.size()), kGreaterEqual, 1,
                                            primitive->name());
   (void)primitive->AddAttr("N", MakeValue(SizeToLong(elements.size())));
   (void)primitive->AddAttr("n", MakeValue(SizeToLong(elements.size())));
   auto shape_0 = elements[0]->BuildShape();
-  auto element0_shape_map = CheckAndConvertUtils::ConvertShapePtrToShapeMap(shape_0);
+  ShapeVector output_shape;
   for (size_t i = 0; i < elements.size(); ++i) {
     auto shape = elements[i]->BuildShape();
-    if (shape->isa<abstract::Shape>() && shape_0->isa<abstract::Shape>()) {
-      const auto &shape_vec = shape->cast<abstract::ShapePtr>()->shape();
-      const auto &shape_0_vec = shape_0->cast<abstract::ShapePtr>()->shape();
-      if ((shape_vec == ShapeVector({1}) && shape_0_vec == ShapeVector()) ||
-          (shape_vec == ShapeVector() && shape_0_vec == ShapeVector({1}))) {
-        MS_LOG(DEBUG) << "For '" << primitive->name() << "', shape of input[" << i
-                      << "] and that of input[0] must be the same. But got shape of input[" << i
-                      << "]: " << shape->ToString() << ", shape of input[0]: " << shape_0->ToString() << ".";
-        continue;
-      }
+    ShapeVector shape_vec;
+    // If shape is no shape, it is a scalar, use empty shape vector as scalar shape.
+    if (shape->isa<abstract::Shape>()) {
+      shape_vec = shape->cast<abstract::ShapePtr>()->shape();
     }
-    if (!shape->IsDynamic() && !shape_0->IsDynamic()) {
-      if (*shape != *shape_0) {
-        MS_EXCEPTION(ValueError) << "For '" << primitive->name()
-                                 << "', input shape must be same, but got shape of input[" << i
-                                 << "]: " << shape->ToString() << ", shape of input[0]: " << shape_0->ToString() << ".";
-      }
+    // If any shape is dynamic rank, return a dynamic rank.
+    if (IsDynamicRank(shape_vec)) {
+      return std::make_shared<abstract::Shape>(ShapeVector({abstract::Shape::kShapeRankAny}));
+    }
+    // Record input0's shape.
+    if (i == 0) {
+      output_shape = shape_vec;
+      continue;
+    }
+    // Join input[i] with input[0]
+    if (!AddNDynShapeJoin(&output_shape, &shape_vec)) {
+      MS_EXCEPTION(ValueError) << "For '" << primitive->name() << "', input shape must be same, but got shape of input["
+                               << i << "]: " << shape->ToString() << ", shape of input[0]: " << shape_0->ToString()
+                               << ".";
     }
   }
-  auto in_shape = element0_shape_map[kShape];
-  return std::make_shared<abstract::Shape>(in_shape);
+  return std::make_shared<abstract::Shape>(output_shape);
 }
 
 TypePtr AddNInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
@@ -78,8 +115,7 @@ TypePtr AddNInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePt
     std::string element_i = "element_" + std::to_string(i);
     (void)types.emplace(element_i, elements[i]->BuildType());
   }
-  std::set<TypePtr> valid_types = common_valid_types;
-  valid_types.insert(kBool);
+  std::set<TypePtr> valid_types = common_valid_types_with_complex_and_bool;
   (void)CheckAndConvertUtils::CheckTensorTypeSame(types, valid_types, prim_name);
   return elements[0]->BuildType();
 }
@@ -90,11 +126,13 @@ AbstractBasePtr AddNInfer(const abstract::AnalysisEnginePtr &, const PrimitivePt
                           const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
-  if (!input_args[0]->isa<abstract::AbstractTuple>() && !input_args[0]->isa<abstract::AbstractList>()) {
-    MS_EXCEPTION(TypeError) << "For '" << prim_name << "', the input data type must be list or tuple of tensors.";
-  }
   const int64_t kInputNum = 1;
   CheckAndConvertUtils::CheckInputArgs(input_args, kGreaterEqual, kInputNum, prim_name);
+  if (!input_args[0]->isa<abstract::AbstractTuple>() && !input_args[0]->isa<abstract::AbstractList>()) {
+    MS_EXCEPTION(TypeError) << "For '" << prim_name
+                            << "', the input data type must be list or tuple of tensors.But got:"
+                            << input_args[0]->ToString();
+  }
   auto infer_type = AddNInferType(primitive, input_args);
   auto infer_shape = AddNInferShape(primitive, input_args);
   return abstract::MakeAbstract(infer_shape, infer_type);

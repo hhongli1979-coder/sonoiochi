@@ -25,7 +25,7 @@
 #include <limits>
 #include <cmath>
 #include <chrono>
-#include "utils/macros.h"
+#include "mindapi/base/macros.h"
 namespace mindspore {
 class MSLogTime {
  public:
@@ -120,6 +120,14 @@ static inline bool UseMPI() {
   }
   return false;
 }
+
+static inline bool UseDynamicCluster() {
+  // If environment variable 'MS_ROLE' is set, we consider this process is participating in cluster building.
+  return !common::GetEnv("MS_ROLE").empty();
+}
+
+// UseDynamicCluster or UseMPI. If false, means use rank table file.
+static inline bool UseHostCollective() { return common::UseDynamicCluster() || common::UseMPI(); }
 
 template <typename T>
 bool IsEqual(const T *a, const T *b) {

@@ -33,14 +33,6 @@ bool IsOneOfCacheBlackList(const std::string &name) {
   return iter != kOpCacheBlackList.end();
 }
 
-bool IsOneOfNotSupportMultiThreadExec(const std::string &name) {
-  const std::set<std::string> kOpNotSupportMultiThreadExecList = {kAvgPoolOpName, kAvgPoolGradOpName, kMaxPoolOpName,
-                                                                  kBatchNorm, kBatchNormGradOpName};
-
-  auto iter = kOpNotSupportMultiThreadExecList.find(name);
-  return iter != kOpNotSupportMultiThreadExecList.end();
-}
-
 bool IsOneOf3DFormat(const std::string &format) {
   const std::set<std::string> k3DFormatSet = {kOpFormat_NCDHW, kOpFormat_NDC1HWC0, kOpFormat_FRACTAL_Z_3D,
                                               kOpFormat_NDHWC, kOpFormat_DHWCN,    kOpFormat_DHWNC};
@@ -57,29 +49,11 @@ bool IsOneOfNoPaddingFormat(const std::string &format) {
   return iter != kNoPaddingFormatSet.end();
 }
 
-bool IsOneOfDynamicShapeConstInputToAttr(const std::string &name) {
-  const std::set<std::string> DynamicShapeConstInputToAttr = {
-    kCastOpName,      kExpandDimsOpName, kEmbeddingLookupOpName, kReduceMinOpName, kReduceMeanOpName,
-    kReduceMaxOpName, kReduceAllOpName,  kReduceAnyOpName,       kConcatOpName,    kTransposeOpName};
-
-  auto iter = DynamicShapeConstInputToAttr.find(name);
-  return iter != DynamicShapeConstInputToAttr.end();
-}
-
-bool IsOneOfDynamicShapeConstInputToAttrCPU(const std::string &name) {
-  const std::set<std::string> DynamicShapeConstInputToAttrCPU = {
-    kCastOpName,      kExpandDimsOpName, kEmbeddingLookupOpName, kReduceMinOpName, kReduceMeanOpName, kReduceMaxOpName,
-    kReduceAllOpName, kReduceAnyOpName,  kConcatOpName,          kReduceSumOpName, kTransposeOpName};
-
-  auto iter = DynamicShapeConstInputToAttrCPU.find(name);
-  return iter != DynamicShapeConstInputToAttrCPU.end();
-}
-
 bool IsOneOfDynamicShapeConstInputToAttrGPU(const std::string &name) {
   const std::set<std::string> DynamicShapeConstInputToAttrGPU = {
     kCastOpName,      kExpandDimsOpName, kReshapeOpName,    kEmbeddingLookupOpName, kTransposeOpName,
     kReduceSumOpName, kReduceMinOpName,  kReduceMeanOpName, kReduceMaxOpName,       kReduceAllOpName,
-    kReduceAnyOpName, kConcatOpName,     kScatterNdOpName,  kGatherV2OpName,        kAvgPool3DGradOpName};
+    kReduceAnyOpName, kConcatOpName,     kScatterNdOpName,  kGatherOpName,          kAvgPool3DGradOpName};
 
   auto iter = DynamicShapeConstInputToAttrGPU.find(name);
   return iter != DynamicShapeConstInputToAttrGPU.end();
@@ -95,20 +69,33 @@ bool IsOneOfCustomAkgType(const std::string &name) {
 bool IsOneOfOperator(const std::string &name) {
   const std::set<std::string> kOptOperatorSet = {kMomentumOpName,
                                                  kApplyMomentumOpName,
+                                                 kApplyMomentumDOpName,
                                                  kApplyAdadeltaOpName,
+                                                 kApplyAdadeltaDOpName,
                                                  kApplyAdagradOpName,
-                                                 kApplyAdagradDAName,
+                                                 kApplyAdagradDOpName,
+                                                 kApplyAdagradDAOpName,
+                                                 kApplyAdagradDADOpName,
+                                                 kAdamOpName,
+                                                 kApplyAdamDOpName,
                                                  kApplyAdamOpName,
                                                  kApplyAdaMaxOpName,
+                                                 kApplyAdaMaxDOpName,
                                                  kApplyAddSignOpName,
+                                                 kApplyAddSignDOpName,
                                                  kApplyCenteredRMSPOpName,
                                                  kApplyFtrlOpName,
+                                                 kApplyFtrlDOpName,
                                                  kApplyFtrlV2OpName,
+                                                 kApplyFtrlV2DOpName,
                                                  kApplyGradientDescentOpName,
                                                  kApplyPowerSignOpName,
+                                                 kApplyPowerSignDOpName,
                                                  kApplyProximalAdagradOpName,
+                                                 kApplyProximalAdagradDOpName,
                                                  kApplyProximalGradientDescentOpName,
                                                  kApplyRMSPropOpName,
+                                                 kApplyRMSPropDOpname,
                                                  kAdamApplyOneWithDecayOpName,
                                                  kAdamApplyOneWithDecayAssignOpName,
                                                  kFusedAdamWeightDecayName,
@@ -122,21 +109,33 @@ bool IsOneOfOperator(const std::string &name) {
                                                  kFusedWeightScaleApplyMomentum,
                                                  kFusedScaleApplyMomentum,
                                                  kApplyCenteredRMSPropOpName,
+                                                 kApplyCenteredRMSPropDOpName,
                                                  kFusedSparseFtrlName,
                                                  kFusedSparseProximalAdagradName,
                                                  kFusedSparseLazyAdamName,
-                                                 kSparseApplyFtrlName,
-                                                 kSparseApplyFtrlV2Name,
+                                                 kSparseApplyFtrlOpName,
+                                                 kSparseApplyFtrlDOpName,
+                                                 kSparseApplyFtrlV2OpName,
+                                                 kSparseApplyFtrlV2DOpName,
                                                  kSGDName,
-                                                 kLARSUpdateName,
+                                                 kLARSUpdateOpName,
+                                                 kLarsV2UpdateOpName,
                                                  kCombineMomentumWeightOpName,
                                                  kCombineMomentumOpName,
                                                  kScatterAddOpName,
                                                  kScatterUpdateOpName,
-                                                 kSparseApplyProximalAdagradOpName};
+                                                 kSparseApplyProximalAdagradOpName,
+                                                 kSparseApplyProximalAdagradDOpName,
+                                                 kAdaptiveMaxPool2dOpName,
+                                                 kApplyKerasMomentumDOpName};
 
   auto iter = kOptOperatorSet.find(name);
   return iter != kOptOperatorSet.end();
+}
+
+bool IsOneOfNotSupportedTransFormat(const std::string &format) {
+  const std::set<std::string> kNotSupportedFormat = {kOpFormat_DHWCN, kOpFormat_NDHWC, kOpFormat_CHWN};
+  return (kNotSupportedFormat.find(format) != kNotSupportedFormat.end());
 }
 
 bool IsOneOfComputeDepend(const std::string &name) {
@@ -157,6 +156,7 @@ bool IsOneOfComputeDepend(const std::string &name) {
                                                 kNonDeterministicInts,
                                                 kFractionalAvgPoolGradOpName,
                                                 kDenseToDenseSetOperation,
+                                                kDenseToSparseSetOperation,
                                                 kSegmentMaxOpName,
                                                 kCSRSparseMatrixToSparseTensorOpName,
                                                 kSegmentMinOpName,
@@ -166,9 +166,13 @@ bool IsOneOfComputeDepend(const std::string &name) {
                                                 kResizeAreaOpName,
                                                 kSegmentMeanOpName,
                                                 kSegmentProdOpName,
+                                                kSparseSliceOpName,
                                                 kNonZeroOpName,
                                                 kSparseSparseMinimumOpName,
+                                                kSparseSparseMaximumOpName,
                                                 kRpcRecvOpName,
+                                                kSparseFillEmptyRows,
+                                                kSparseCrossOpName,
                                                 kAdaptiveMaxPool3DGradOpName};
 
   auto iter = kComputeDepend.find(name);
@@ -186,29 +190,22 @@ bool IsOneOfHWSpecialFormat(const std::string &format) {
 }
 
 bool IsOneOfFormat(const std::string &format) {
-  const std::set<std::string> kOpFormatList = {kOpFormat_DEFAULT,
-                                               kOpFormat_NC1KHKWHWC0,
-                                               kOpFormat_ND,
-                                               kOpFormat_NCHW,
-                                               kOpFormat_NHWC,
-                                               kOpFormat_HWCN,
-                                               kOpFormat_NC1HWC0,
-                                               kOpFormat_FRAC_Z,
-                                               kOpFormat_C1HWNCoC0,
-                                               kOpFormat_FRAC_NZ,
-                                               kOpFormat_NC1HWC0_C04,
-                                               kOpFormat_FRACTAL_Z_C04,
-                                               kOpFormat_NDHWC,
-                                               kOpFormat_FRACTAL_ZN_LSTM,
-                                               kOpFormat_FRACTAL_ZN_RNN,
-                                               kOpFormat_ND_RNN_BIAS,
-                                               kOpFormat_NDC1HWC0,
-                                               kOpFormat_NCDHW,
-                                               kOpFormat_FRACTAL_Z_3D,
-                                               kOpFormat_DHWNC,
-                                               kOpFormat_DHWCN};
+  const std::set<std::string> kOpFormatList = {
+    kOpFormat_DEFAULT,        kOpFormat_NC1KHKWHWC0,  kOpFormat_ND,
+    kOpFormat_NCHW,           kOpFormat_NHWC,         kOpFormat_HWCN,
+    kOpFormat_CHWN,           kOpFormat_NC1HWC0,      kOpFormat_FRAC_Z,
+    kOpFormat_C1HWNCoC0,      kOpFormat_FRAC_NZ,      kOpFormat_NC1HWC0_C04,
+    kOpFormat_FRACTAL_Z_C04,  kOpFormat_NDHWC,        kOpFormat_FRACTAL_ZN_LSTM,
+    kOpFormat_FRACTAL_ZN_RNN, kOpFormat_ND_RNN_BIAS,  kOpFormat_NDC1HWC0,
+    kOpFormat_NCDHW,          kOpFormat_FRACTAL_Z_3D, kOpFormat_DHWNC,
+    kOpFormat_DHWCN};
 
   auto iter = kOpFormatList.find(format);
   return iter != kOpFormatList.end();
+}
+
+bool IsOneOfServerFormatC04(const std::string &format) {
+  const std::set<std::string> kServerFormatC04List = {kOpFormat_NC1HWC0_C04, kOpFormat_FRACTAL_Z_C04};
+  return kServerFormatC04List.find(format) != kServerFormatC04List.end();
 }
 }  // namespace mindspore

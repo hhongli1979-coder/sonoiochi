@@ -19,6 +19,7 @@
 #include "abstract/ops/infer_functions.h"
 #include "abstract/utils.h"
 #include "abstract/param_validator.h"
+#include "utils/check_convert_utils.h"
 
 namespace mindspore {
 namespace abstract {
@@ -31,6 +32,22 @@ AbstractBasePtr InferImplMakeList(const AnalysisEnginePtr &, const PrimitivePtr 
                                   const AbstractBasePtrList &args_spec_list) {
   return std::make_shared<AbstractList>(args_spec_list);
 }
+
+namespace {
+void CheckDictKey(const AbstractBasePtr &key, const std::string &op_name) {
+  auto key_value = key->BuildValue();
+  MS_EXCEPTION_IF_NULL(key_value);
+  if (!(key_value->isa<StringImm>() || key_value->isa<Scalar>() ||
+        (key->isa<abstract::AbstractTensor>() && key_value != kAnyValue) || key->isa<abstract::AbstractTuple>())) {
+    MS_LOG(EXCEPTION) << op_name << " evaluator key only supports string, number, constant tensor and tuple, but got "
+                      << key->BuildValue()->ToString();
+  }
+  if (key->isa<abstract::AbstractTuple>() && !key->cast_ptr<abstract::AbstractTuple>()->ContainsAllConstants()) {
+    MS_LOG(EXCEPTION) << op_name << " evaluator key should not be tuple that contains variables, but got "
+                      << key->BuildValue()->ToString();
+  }
+}
+}  // namespace
 
 AbstractBasePtr InferImplMakeDict(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                   const AbstractBasePtrList &args_spec_list) {
@@ -46,19 +63,15 @@ AbstractBasePtr InferImplMakeDict(const AnalysisEnginePtr &, const PrimitivePtr 
     MS_LOG(EXCEPTION) << op_name << " evaluator keys' size is not equal with values' size";
   }
 
-  std::vector<AbstractAttribute> key_value;
-  AbstractScalarPtr key;
   AbstractBasePtrList key_list = keys->elements();
+  for (size_t index = 0; index < keys_size; index++) {
+    const auto &key = key_list[index];
+    CheckDictKey(key, op_name);
+  }
+  std::vector<AbstractAttribute> key_value;
   AbstractBasePtrList value_list = values->elements();
   for (size_t index = 0; index < keys_size; index++) {
-    key = CheckArg<AbstractScalar>(op_name + "key", key_list, index);
-    ValuePtr keyPtr = key->BuildValue();
-    MS_EXCEPTION_IF_NULL(keyPtr);
-    if (!keyPtr->isa<StringImm>()) {
-      MS_LOG(EXCEPTION) << op_name << " evaluator keys should be string, but got " << keyPtr->ToString();
-    }
-    auto key_string = GetValue<std::string>(keyPtr);
-    (void)key_value.emplace_back(key_string, value_list[index]);
+    (void)key_value.emplace_back(key_list[index], value_list[index]);
   }
   return std::make_shared<AbstractDictionary>(key_value);
 }
@@ -122,7 +135,19 @@ AbstractBasePtr InferTupleOrListGetItem(const std::string &op_name, const Abstra
     MS_EXCEPTION(IndexError) << op_name << " evaluator index should be an int64 number, but got " << index->ToString();
   }
   auto index_int64_value = GetValue<int64_t>(index_value);
+  if (queue->dynamic_len()) {
+    // For list/tuple, with dynamic len, getitem can not be folded.
+    // The value of dynamic_len_element_abs is kAnyValue, do not need to Broaden.
+    auto element_abs = queue->dynamic_len_element_abs();
+    if (element_abs == nullptr) {
+      MS_LOG(EXCEPTION) << "Getitem can not get element from an empty dynamic length sequence.";
+    }
+    return element_abs->Clone();
+  }
   std::size_t nelems = queue->elements().size();
+  if (nelems == 0) {
+    MS_EXCEPTION(IndexError) << "Can not getitem for an empty sequence.";
+  }
   if (index_int64_value >= SizeToLong(nelems) || index_int64_value < -SizeToLong(nelems)) {
     MS_EXCEPTION(IndexError) << op_name << " evaluator index should be in range[-" << SizeToLong(nelems) << ", "
                              << SizeToLong(nelems) << "), but got " << index_int64_value << ".";
@@ -153,16 +178,46 @@ AbstractBasePtr InferTupleOrListSetItem(const std::string &op_name, const Abstra
     MS_EXCEPTION(IndexError) << op_name << " evaluator index should be an int64 number, but got "
                              << index_value->ToString();
   }
+  constexpr int target_value_index = 2;
+  if (queue->dynamic_len()) {
+    auto element_abs = queue->dynamic_len_element_abs();
+    if (element_abs == nullptr) {
+      MS_LOG(EXCEPTION) << "Empty variable len sequence can not setitem.";
+    } else {
+      auto target = args_spec_list[target_value_index];
+      auto element_abs_shape = element_abs->BuildShape();
+      auto target_shape = target->BuildShape();
+      if (*target_shape != *element_abs_shape) {
+        MS_EXCEPTION(ValueError) << "In graph mode, when setitem for a dynamic length sequence, the new value should"
+                                 << " have the same type and shape as the element within the dynamic length sequence."
+                                 << "Now, the shape is not match, the element within the dynamic length sequence has"
+                                 << " shape: " << element_abs_shape->ToString()
+                                 << " and the new value has shape: " << target_shape->ToString();
+      }
+      auto element_abs_type = element_abs->BuildType();
+      auto target_type = target->BuildType();
+      if (*target_type != *element_abs_type) {
+        MS_EXCEPTION(ValueError) << "In graph mode, when setitem for a dynamic length sequence, the new value should"
+                                 << " have the same type and shape as the element within the dynamic length sequence."
+                                 << "Now, the type is not match, the element within the dynamic length sequence has"
+                                 << " type: " << element_abs_type->ToString()
+                                 << " and the new value has type: " << target_type->ToString();
+      }
+    }
+    return queue;
+  }
   auto index_int64_value = GetValue<int64_t>(index_value);
   AbstractBasePtrList elements = queue->elements();
   std::size_t nelems = elements.size();
+  if (nelems == 0) {
+    MS_EXCEPTION(IndexError) << "Can not setitem for an empty sequence.";
+  }
   int64_t index_positive_value = index_int64_value >= 0 ? index_int64_value : index_int64_value + SizeToLong(nelems);
   if (index_positive_value < 0 || index_positive_value >= SizeToLong(nelems)) {
     MS_EXCEPTION(IndexError) << op_name << " evaluator the index: " << index_int64_value << " to set out of range: [-"
                              << nelems << "," << (nelems - 1) << "].";
   }
   size_t index_unsigned_value = LongToSize(index_positive_value);
-  constexpr int target_value_index = 2;
   elements[index_unsigned_value] = args_spec_list[target_value_index];
   MS_LOG(DEBUG) << "SetItem use flags, index: " << index_unsigned_value << ", for " << queue->ToString();
   return std::make_shared<T>(elements, queue->sequence_nodes());
@@ -190,37 +245,29 @@ AbstractBasePtr InferImplListSetItem(const AnalysisEnginePtr &, const PrimitiveP
 
 AbstractBasePtr InferImplDictGetItem(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                      const AbstractBasePtrList &args_spec_list) {
-  // Inputs: a dict and a scalar whose value is a string.
   const std::string op_name = primitive->name();
   // dict[key] mean the size of args_spec_list is 2.
-  // dict.get('key', default=None) mean the size of args_spec_list is 3.
+  // dict.get('key', default_value=None) mean the size of args_spec_list is 2 too, the key will check in dict_get.
   constexpr int subscript_args_size = 2;
-  constexpr int dict_get_arg_size = 3;
-  if (args_spec_list.size() != subscript_args_size && args_spec_list.size() != dict_get_arg_size) {
-    MS_LOG(EXCEPTION) << "For '" << op_name << "', the number of input should be " << subscript_args_size << " or "
-                      << dict_get_arg_size << ", but got " << args_spec_list.size();
+  if (args_spec_list.size() != subscript_args_size) {
+    MS_LOG(EXCEPTION) << "For '" << op_name << "', the number of input should be " << subscript_args_size
+                      << ", but got " << args_spec_list.size();
   }
   AbstractDictionaryPtr dict = CheckArg<AbstractDictionary>(op_name, args_spec_list, 0);
-  AbstractScalarPtr key = CheckArg<AbstractScalar>(op_name, args_spec_list, 1);
+  const auto &key = args_spec_list[1];
+  CheckDictKey(key, op_name);
 
   ValuePtr key_value = key->BuildValue();
   MS_EXCEPTION_IF_NULL(key_value);
-  if (!key_value->isa<StringImm>()) {
-    MS_LOG(EXCEPTION) << op_name << " evaluator key should be string, but got " << key_value->ToString();
-  }
-  auto key_str = GetValue<std::string>(key_value);
   std::vector<AbstractAttribute> dict_elems = dict->elements();
-  auto it = std::find_if(dict_elems.begin(), dict_elems.end(),
-                         [key_str](const AbstractAttribute &item) { return item.first == key_str; });
+  auto it = std::find_if(dict_elems.cbegin(), dict_elems.cend(), [&key_value](const AbstractAttribute &item) {
+    return *key_value == *item.first->BuildValue();
+  });
   if (it == dict_elems.end()) {
     // For dict[key], if key is not exist, will raise a KeyError exception.
-    if (args_spec_list.size() == subscript_args_size) {
-      MS_EXCEPTION(KeyError) << "The key " << key_str
-                             << " does not exist in the dict:" << args_spec_list[0]->ToString();
-    }
-    // For dict.get('key', default=None), if key is not exist, will return the default value.
-    constexpr int default_value_index = 2;
-    return args_spec_list[default_value_index];
+    // For dict.get('key', default=None), if key is not exist, will return the default value during dict_get.
+    MS_EXCEPTION(KeyError) << "The key " << key_value->ToString()
+                           << " does not exist in the dict:" << args_spec_list[0]->BuildValue()->ToString();
   }
   return it->second;
 }
@@ -232,20 +279,18 @@ AbstractBasePtr InferImplDictSetItem(const AnalysisEnginePtr &, const PrimitiveP
   constexpr int args_spec_size = 3;
   CheckArgsSize(op_name, args_spec_list, args_spec_size);
   AbstractDictionaryPtr dict = CheckArg<AbstractDictionary>(op_name, args_spec_list, 0);
-  AbstractScalarPtr key = CheckArg<AbstractScalar>(op_name, args_spec_list, 1);
+  const auto &key = args_spec_list[1];
+  CheckDictKey(key, op_name);
 
   ValuePtr key_value = key->BuildValue();
   MS_EXCEPTION_IF_NULL(key_value);
-  if (!key_value->isa<StringImm>()) {
-    MS_LOG(EXCEPTION) << op_name << " evaluator key should be string, but got " << key_value->ToString();
-  }
-  auto key_str = GetValue<std::string>(key_value);
   std::vector<AbstractAttribute> dict_elems = dict->elements();
-  auto it = std::find_if(dict_elems.begin(), dict_elems.end(),
-                         [key_str](const AbstractAttribute &item) { return item.first == key_str; });
+  auto it = std::find_if(dict_elems.cbegin(), dict_elems.cend(), [&key_value](const AbstractAttribute &item) {
+    return *key_value == *item.first->BuildValue();
+  });
 
   MS_EXCEPTION_IF_NULL(args_spec_list[2]);
-  auto new_ele = std::make_pair(key_str, args_spec_list[2]);
+  auto new_ele = std::make_pair(args_spec_list[1], args_spec_list[2]);
   if (it != dict_elems.end()) {
     int64_t index = it - dict_elems.begin();
     dict_elems[LongToSize(index)] = new_ele;
@@ -264,8 +309,8 @@ AbstractBasePtr InferImplDictGetKeys(const AnalysisEnginePtr &, const PrimitiveP
   AbstractDictionaryPtr dict = CheckArg<AbstractDictionary>(op_name, args_spec_list, 0);
   std::vector<AbstractAttribute> dict_elems = dict->elements();
   AbstractBasePtrList keys;
-  std::transform(dict_elems.begin(), dict_elems.end(), std::back_inserter(keys),
-                 [](const AbstractAttribute &item) { return std::make_shared<AbstractScalar>(item.first); });
+  std::transform(dict_elems.cbegin(), dict_elems.cend(), std::back_inserter(keys),
+                 [](const AbstractAttribute &item) { return item.first; });
   return std::make_shared<AbstractTuple>(keys);
 }
 
@@ -278,7 +323,7 @@ AbstractBasePtr InferImplDictGetValues(const AnalysisEnginePtr &, const Primitiv
   AbstractDictionaryPtr dict = CheckArg<AbstractDictionary>(op_name, args_spec_list, 0);
   std::vector<AbstractAttribute> dict_elems = dict->elements();
   AbstractBasePtrList values;
-  std::transform(dict_elems.begin(), dict_elems.end(), std::back_inserter(values),
+  std::transform(dict_elems.cbegin(), dict_elems.cend(), std::back_inserter(values),
                  [](const AbstractAttribute &item) { return item.second; });
   return std::make_shared<AbstractTuple>(values);
 }
@@ -292,22 +337,16 @@ AbstractBasePtr InferImplDictItems(const AnalysisEnginePtr &, const PrimitivePtr
   AbstractDictionaryPtr dict = CheckArg<AbstractDictionary>(op_name, args_spec_list, 0);
   std::vector<AbstractAttribute> dict_elems = dict->elements();
   AbstractBasePtrList items;
-  (void)std::transform(dict_elems.begin(), dict_elems.end(), std::back_inserter(items),
+  (void)std::transform(dict_elems.cbegin(), dict_elems.cend(), std::back_inserter(items),
                        [](const AbstractAttribute &item) {
-                         return std::make_shared<AbstractTuple>(
-                           AbstractBasePtrList{std::make_shared<AbstractScalar>(item.first), item.second});
+                         return std::make_shared<AbstractTuple>(AbstractBasePtrList{item.first, item.second});
                        });
   return std::make_shared<AbstractList>(items);
 }
 
-AbstractBasePtr InferImplTupleLen(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                                  const AbstractBasePtrList &args_spec_list) {
-  return InferTupleOrListOrDictLen<AbstractTuple>(primitive->name(), args_spec_list);
-}
-
-AbstractBasePtr InferImplListLen(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                                 const AbstractBasePtrList &args_spec_list) {
-  return InferTupleOrListOrDictLen<AbstractList>(primitive->name(), args_spec_list);
+AbstractBasePtr InferImplSequenceLen(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                     const AbstractBasePtrList &args_spec_list) {
+  return InferTupleOrListOrDictLen<AbstractSequence>(primitive->name(), args_spec_list);
 }
 
 AbstractBasePtr InferImplArrayLen(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
@@ -322,6 +361,56 @@ AbstractBasePtr InferImplArrayLen(const AnalysisEnginePtr &, const PrimitivePtr 
     MS_EXCEPTION(TypeError) << "Not support len of a 0-D tensor.";
   }
   return std::make_shared<AbstractScalar>(shape->shape()[0]);
+}
+
+namespace {
+void CheckMutableArgAbstract(const AbstractBasePtr &abs) {
+  if (abs->isa<AbstractSequence>()) {
+    auto abs_seq = abs->cast_ptr<AbstractSequence>();
+    for (const auto &ele : abs_seq->elements()) {
+      CheckMutableArgAbstract(ele);
+    }
+  } else if (abs->isa<AbstractDictionary>()) {
+    auto abs_dic = abs->cast_ptr<AbstractDictionary>();
+    for (const auto &ele : abs_dic->elements()) {
+      CheckMutableArgAbstract(ele.second);
+    }
+  } else if (!abs->isa<AbstractTensor>()) {
+    MS_EXCEPTION(TypeError)
+      << "For mutable api in graph, the input arg should be one of (Tensor, tuple[Tensor], list[Tensor], "
+         "dict[Tensor]) or their nested structures, but got "
+      << abs->ToString();
+  }
+}
+}  // namespace
+
+AbstractBasePtr InferImplMutable(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                 const AbstractBasePtrList &args_spec_list) {
+  const std::string op_name = primitive->name();
+  constexpr int max_args_spec_size = 2;
+  auto arg_size = args_spec_list.size();
+  (void)CheckAndConvertUtils::CheckValue<size_t>("input size", arg_size, kLessEqual, max_args_spec_size, op_name);
+  bool variable_len = false;
+  if (arg_size == max_args_spec_size) {
+    auto arg_value = args_spec_list[1]->BuildValue();
+    MS_EXCEPTION_IF_NULL(arg_value);
+    if (!arg_value->isa<BoolImm>()) {
+      MS_EXCEPTION(TypeError) << "The second argument to mutable should be boolean value.";
+    }
+    variable_len = arg_value->cast<BoolImmPtr>()->value();
+  }
+  if (!variable_len) {
+    CheckMutableArgAbstract(args_spec_list[0]);
+    return args_spec_list[0]->Broaden();
+  }
+  auto ret = args_spec_list[0]->Clone();
+  if (!ret->isa<abstract::AbstractSequence>()) {
+    MS_EXCEPTION(TypeError) << "For mutable, when the variable_len is True, the first input should be"
+                            << " list or tuple, but got: " << ret->ToString();
+  }
+  auto ret_seq = ret->cast<AbstractSequencePtr>();
+  ret_seq->CheckAndConvertToDynamicLenSequence();
+  return ret;
 }
 }  // namespace abstract
 }  // namespace mindspore

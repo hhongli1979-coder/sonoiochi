@@ -29,20 +29,30 @@ constexpr size_t kTrilOutputsNum = 1;
 constexpr size_t kDim = 2;
 }  // namespace
 
-void TrilCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
-  MS_EXCEPTION_IF_NULL(kernel_node);
-  kernel_name_ = common::AnfAlgo::GetCNodeName(kernel_node);
-  input_shape_ = Convert2SizeTClipNeg(common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0));
-  dtype_ = AnfAlgo::GetInputDeviceDataType(kernel_node, 0);
+bool TrilCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+                            const std::vector<KernelTensorPtr> &outputs) {
+  MS_EXCEPTION_IF_NULL(base_operator);
+  kernel_name_ = base_operator->name();
+  dtype_ = inputs.at(kIndex0)->GetDtype();
+  auto kernel_ptr = std::dynamic_pointer_cast<ops::Tril>(base_operator);
+  MS_ERROR_IF_NULL_W_RET_VAL(kernel_ptr, false);
+  diagonal_ = kernel_ptr->get_diagonal();
+  return true;
+}
 
+int TrilCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+                             const std::vector<KernelTensorPtr> &outputs,
+                             const std::map<uint32_t, tensor::TensorPtr> &) {
+  if (auto ret = KernelMod::Resize(base_operator, inputs, outputs); ret != KRET_OK) {
+    return ret;
+  }
+  input_shape_ = inputs.at(kIndex0)->GetDeviceShapeAdaptively();
   input_dims_ = input_shape_.size();
   if (input_dims_ < kDim) {
     MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the dimension of 'x' must be at least 1-D, but got "
                       << input_dims_ << "-D.";
   }
-  if (common::AnfAlgo::HasNodeAttr("diagonal", kernel_node)) {
-    diagonal_ = common::AnfAlgo::GetNodeAttr<int64_t>(kernel_node, "diagonal");
-  }
+  return KRET_OK;
 }
 
 bool TrilCpuKernelMod::Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &,
@@ -112,19 +122,19 @@ void TrilCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, const
   auto matrix_size = matrix_width * matrix_height;
   auto matrixs_num = input_size / matrix_size;
 
-  for (size_t k = 0; k < matrixs_num; ++k) {
-    MatrixMap input(input_addr + k * matrix_size, matrix_width, matrix_height);
-    MatrixMap output(output_addr + k * matrix_size, matrix_width, matrix_height);
+  for (int64_t k = 0; k < SizeToLong(matrixs_num); ++k) {
+    MatrixMap input(input_addr + k * SizeToLong(matrix_size), matrix_width, matrix_height);
+    MatrixMap output(output_addr + k * SizeToLong(matrix_size), matrix_width, matrix_height);
     output = input.template triangularView<Eigen::Lower>();
     if (diagonal_ > 0) {
-      for (size_t i = 0; i < matrix_width; i++) {
-        for (size_t j = i + 1; j <= i + diagonal_ && j < matrix_height; j++) {
+      for (int64_t i = 0; i < SizeToLong(matrix_width); i++) {
+        for (int64_t j = i + 1; j <= i + diagonal_ && j < SizeToLong(matrix_height); j++) {
           output(i, j) = input(i, j);
         }
       }
     } else {
-      for (size_t j = 0; j < matrix_height; j++) {
-        for (size_t i = j; i < j - diagonal_ && i < matrix_width; i++) {
+      for (int64_t j = 0; j < SizeToLong(matrix_height); j++) {
+        for (int64_t i = j; i < j - diagonal_ && i < SizeToLong(matrix_width); i++) {
           output(i, j) = static_cast<T>(0.0);
         }
       }

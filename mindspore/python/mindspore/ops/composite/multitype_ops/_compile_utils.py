@@ -1,4 +1,4 @@
-# Copyright 2020-2021 Huawei Technologies Co., Ltd
+# Copyright 2020-2022 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -14,17 +14,19 @@
 # ============================================================================
 
 """constexpr util"""
-import numpy as np
-from . import _constexpr_utils as const_utils
-from ... import functional as F
-from ... import operations as P
-from ...composite import base
-from ..._primitive_cache import _get_cache_prim
-from ...operations._inner_ops import TensorCopySlices, SliceGetItem, DynamicBroadcastTo, TopTypeof
-from ....common import dtype as mstype
-from ....common._register_for_tensor import tensor_operator_registry
-from ....common.tensor import Tensor, CSRTensor, COOTensor
-from ....common._utils import is_shape_unknown
+from __future__ import absolute_import
+
+from mindspore.ops.composite.multitype_ops import _constexpr_utils as const_utils
+from mindspore.ops import functional as F
+from mindspore.ops import operations as P
+from mindspore.ops.composite import base
+from mindspore.ops._primitive_cache import _get_cache_prim
+from mindspore.ops.operations._inner_ops import TensorCopySlices, SliceGetItem, DynamicBroadcastTo, \
+    TopTypeof, issubclass_
+from mindspore.common import dtype as mstype
+from mindspore.common._register_for_tensor import tensor_operator_registry
+from mindspore.common import Tensor, CSRTensor, COOTensor
+from mindspore.common._utils import is_shape_unknown
 
 slice_get_item = SliceGetItem()
 hyper_map = base.HyperMap()
@@ -36,6 +38,7 @@ toptypeof = TopTypeof()
 
 def strided_slice(data, begin_strides, end_strides, step_strides, begin_mask=0, end_mask=0, ellipsis_mask=0,
                   new_axis_mask=0, shrink_axis_mask=0):
+    """strided_slice primitive cache"""
     strided_slice_ = _get_cache_prim(P.StridedSlice)(begin_mask, end_mask, ellipsis_mask, new_axis_mask,
                                                      shrink_axis_mask)
     return strided_slice_(data, begin_strides, end_strides, step_strides)
@@ -117,6 +120,10 @@ def _tensor_mul(self, other):
     return F.mul(self, other)
 
 
+def _tensor_matmul(self, other):
+    return F.matmul(self, other)
+
+
 def _tensor_div(self, other):
     if isinstance(self, (tuple, list)):
         self = sequence_to_tensor(self, F.dtype(other))
@@ -156,6 +163,7 @@ def _tensor_floordiv(self, other):
 tensor_operator_registry.register('__add__', _tensor_add)
 tensor_operator_registry.register('__sub__', _tensor_sub)
 tensor_operator_registry.register('__mul__', _tensor_mul)
+tensor_operator_registry.register('__matmul__', _tensor_matmul)
 tensor_operator_registry.register('__truediv__', _tensor_div)
 tensor_operator_registry.register('__mod__', _tensor_mod)
 tensor_operator_registry.register('__pow__', _tensor_pow)
@@ -384,10 +392,12 @@ def get_stride_info_from_integer(tensor_int):
 
 def _tensor_index_by_integer(data, int_index):
     """Tensor getitem by a single integer number"""
+    data_shape = F.shape(data)
+    if not data_shape:
+        const_utils.raise_type_error("Cannot iterate over a scalar tensor.")
     if data.ndim < 1 or data.ndim > 8:
         const_utils.raise_value_error("Expect Tensor to have dimension between 1 and 8.")
 
-    data_shape = F.shape(data)
     if is_shape_unknown(data_shape):
         data_shape = F.dyn_shape(data)
         transformed_tensor = check_range(int_index, data_shape[0])
@@ -399,7 +409,7 @@ def _tensor_index_by_integer(data, int_index):
     shrink_axis_mask = 1
     begin_mask = 0
     end_mask = 0
-    for i in range(1, len(data_shape)):
+    for i in range(2, 8):
         begin_mask += 2 ** i
         end_mask += 2 ** i
     return strided_slice(data, begin_strides, end_strides, step_strides, begin_mask, end_mask, 0, 0, shrink_axis_mask)
@@ -496,13 +506,13 @@ def get_slice_stride(slice_index, dim_size):
     if step is None:
         step = const_utils.make_tensor(1)
 
-    if F.issubclass_(F.typeof(start), mstype.number):
+    if issubclass_(F.typeof(start), mstype.number):
         start = const_utils.make_tensor(start)
 
-    if F.issubclass_(F.typeof(stop), mstype.number):
+    if issubclass_(F.typeof(stop), mstype.number):
         stop = const_utils.make_tensor(stop)
 
-    if F.issubclass_(F.typeof(step), mstype.number):
+    if issubclass_(F.typeof(step), mstype.number):
         step = const_utils.make_tensor(step)
 
     return start, stop, step
@@ -839,6 +849,8 @@ def tensor_setitem_by_ellipsis(self, index, value):
 
 def _tensor_setitem_by_int_tensor_with_tensor(data, index, value):
     """Set a tensor item by an int tensor with a tensor."""
+    if F.rank(index) == 0:
+        index = F.expand_dims(index, -1)
     updates = _generate_updates_from_tensor(data, index, value, const_utils.SET_ITEM_BY_ONE_TENSOR)
     index = F.select(index < 0, index + F.shape(data)[0], index)
     index = F.expand_dims(index, -1)
@@ -1047,7 +1059,8 @@ def tensor_setitem_by_number_with_tensor(data, index, value):
     """Assigns the tensor by number with tensor value."""
     data_shape = F.shape(data)
     if is_shape_unknown(data_shape):
-        index = Tensor(np.array([index]), mstype.int32)
+        index = check_range(index, F.dyn_shape(data)[0])
+        index = F.expand_dims(index, -1)
         return _tensor_setitem_by_int_tensor_with_tensor(data, index, value)
 
     index = const_utils.int_to_index(index, data_shape)
@@ -1151,7 +1164,6 @@ def format_tuple_indices(tuple_indices):
 
 def remove_expanded_dims(tuple_index, data_shape, value):
     """Removes expanded dimensions in tuple_index and value."""
-    op_name = const_utils.TENSOR_SETITEM
     not_expanded_dim = ()
     shapes = ()
     has_true = False
@@ -1190,7 +1202,7 @@ def remove_expanded_dims(tuple_index, data_shape, value):
         else:
             const_utils.raise_index_error('invalid index type')
 
-    broadcast_shape = const_utils.generate_broadcast_shape(shapes, op_name)
+    broadcast_shape = const_utils.generate_broadcast_shape(shapes, const_utils.TENSOR_SETITEM)
     if has_false:
         if F.shape_mul(broadcast_shape) != 1:
             const_utils.raise_index_error('unable to broadcast indices')

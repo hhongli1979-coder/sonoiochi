@@ -39,7 +39,7 @@ void MemoryManagerActor::AllocateMemory(const std::vector<DeviceTensor *> *alloc
 
   for (auto &device_tensor : *alloc_list) {
     MS_EXCEPTION_IF_NULL(device_tensor);
-    if (device_tensor->GetPtr() != nullptr) {
+    if (device_tensor->IsPtrValid()) {
       continue;
     }
     try {
@@ -81,8 +81,10 @@ void MemoryManagerActor::AllocateContinuousMemory(const std::vector<std::vector<
     auto &size_list = (*size_list_list)[i];
     auto &device_context = (*device_contexts)[i];
     MS_EXCEPTION_IF_NULL(device_context);
-    // if the address of continuous tensor has already been allocated, skip the tensor
+    // If the address of continuous tensor has already been allocated, skip the tensor.
     if (alloc_list[0]->GetPtr() != nullptr) {
+      MS_LOG(WARNING) << "The continuous memory has already been allocated of actor: " << from_aid.Name()
+                      << " with index: " << i;
       continue;
     }
     // Allocate memory through the device context.
@@ -97,8 +99,10 @@ void MemoryManagerActor::AllocateContinuousMemory(const std::vector<std::vector<
     }
 
     for (size_t index = 0; index < alloc_list.size(); index++) {
+      MS_EXCEPTION_IF_NULL(alloc_list[index]);
       if (alloc_list[index]->GetPtr() != nullptr) {
         auto old_dev_addr = alloc_list[index];
+        MS_EXCEPTION_IF_NULL(old_dev_addr);
         auto old_size = old_dev_addr->GetSize();
         if (old_size > size_list[index]) {
           MS_LOG(EXCEPTION) << "Device size of old device address is larger than new device address, " << old_size
@@ -106,7 +110,7 @@ void MemoryManagerActor::AllocateContinuousMemory(const std::vector<std::vector<
         }
         auto new_dev_addr = device_context->device_res_manager_->CreateDeviceAddress(
           dev_ptr_list[index], old_size, old_dev_addr->format(), old_dev_addr->type_id(), old_dev_addr->host_shape());
-        new_dev_addr->SyncDeviceToDevice(old_dev_addr.get());
+        (void)new_dev_addr->SyncDeviceToDevice(old_dev_addr.get());
         device_context->device_res_manager_->FreeMemory(old_dev_addr.get());
       }
       alloc_list[index]->set_ptr(dev_ptr_list[index]);
@@ -156,6 +160,62 @@ void MemoryManagerActor::AllocateBatchMemory(const std::vector<DeviceTensor *> *
   OnMemoryAllocFinish(from_aid, op_context);
 }
 
+void MemoryManagerActor::AllocateSomasMemory(SomasInfo *const somas_info, const DeviceContext *device_context,
+                                             OpContext<DeviceTensor> *const op_context, const AID &from_aid) {
+  MS_EXCEPTION_IF_NULL(somas_info);
+  MS_EXCEPTION_IF_NULL(device_context);
+  MS_EXCEPTION_IF_NULL(device_context->device_res_manager_);
+  MS_EXCEPTION_IF_NULL(op_context);
+
+  // Allocate the whole block memory.
+  if (somas_info->base_address_ != nullptr) {
+    std::string error_info = from_aid.Name() + " already has the base somas address.";
+    SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*op_context), error_info);
+  }
+  try {
+    device::DynamicMemAllocatorDebugInfo::SetDebugInfo(from_aid.Name(), device::AllocatorType::kKernelOutput);
+    auto device_ptr = device_context->device_res_manager_->AllocateMemory(somas_info->whole_block_size_);
+    if (device_ptr == nullptr) {
+      MS_LOG(WARNING) << from_aid.Name()
+                      << " allocate somas whole block memory failed, alloc size: " << somas_info->whole_block_size_
+                      << ". Try to allocate the merged blocks memory.";
+    } else {
+      somas_info->base_address_ = device_ptr;
+      return;
+    }
+  } catch (const std::exception &e) {
+    SetOpContextMemoryAllocFail(from_aid.Name(), device_context, somas_info->whole_block_size_, op_context);
+    return;
+  }
+
+  // Allocate the merged blocks memory.
+  try {
+    auto &merged_base_addresses = somas_info->merged_base_addresses_;
+    for (auto &megred_block : somas_info->merged_blocks_map_) {
+      size_t block_offset = megred_block.first;
+      size_t block_size = megred_block.second;
+      if ((merged_base_addresses.count(block_offset) > 0) && (merged_base_addresses[block_offset] != nullptr)) {
+        std::string error_info = from_aid.Name() + " already has the base somas address.";
+        SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*op_context), error_info);
+      }
+      device::DynamicMemAllocatorDebugInfo::SetDebugInfo(from_aid.Name(), device::AllocatorType::kKernelOutput);
+      auto device_ptr = device_context->device_res_manager_->AllocateMemory(block_size);
+      if (device_ptr == nullptr) {
+        SetOpContextMemoryAllocFail(from_aid.Name(), device_context, block_size, op_context);
+        return;
+      }
+      merged_base_addresses[block_offset] = device_ptr;
+    }
+  } catch (const std::exception &e) {
+    SetOpContextMemoryAllocFail(from_aid.Name(), device_context, somas_info->whole_block_size_, op_context);
+    return;
+  }
+  MS_LOG(WARNING) << from_aid.Name() << " allocate somas merged blocks memory succeeded and continue running.";
+
+  // Call back to the from actor to process after memory allocation finished.
+  OnMemoryAllocFinish(from_aid, op_context);
+}
+
 void MemoryManagerActor::FreeMemory(const std::vector<DeviceTensor *> *free_list, const DeviceContext *device_context,
                                     OpContext<DeviceTensor> *, const AID &from_aid) {
   MS_EXCEPTION_IF_NULL(free_list);
@@ -182,12 +242,36 @@ void MemoryManagerActor::FreeBatchMemory(const std::vector<DeviceTensor *> *free
   }
 }
 
-void MemoryManagerActor::FreeMemorydirectly(void **free_ptr, const DeviceContext *device_context) {
-  MS_EXCEPTION_IF_NULL(free_ptr);
-  MS_EXCEPTION_IF_NULL(*free_ptr);
+void MemoryManagerActor::FreeSomasMemory(SomasInfo *const somas_info, const DeviceContext *device_context,
+                                         OpContext<DeviceTensor> *const op_context, const AID &from_aid) {
+  MS_EXCEPTION_IF_NULL(somas_info);
   MS_EXCEPTION_IF_NULL(device_context);
-  device_context->device_res_manager_->FreeMemory(*free_ptr);
-  *free_ptr = nullptr;
+  MS_EXCEPTION_IF_NULL(device_context->device_res_manager_);
+  MS_EXCEPTION_IF_NULL(op_context);
+
+  // Free the whole block memory.
+  if (somas_info->base_address_ != nullptr) {
+    device_context->device_res_manager_->FreeMemory(somas_info->base_address_);
+    somas_info->base_address_ = nullptr;
+
+    for (auto &merged_base_address : somas_info->merged_base_addresses_) {
+      if (merged_base_address.second != nullptr) {
+        std::string error_info = " There should have no megred block base address for " + from_aid.Name();
+        SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*op_context), error_info);
+      }
+    }
+    return;
+  }
+
+  // Free the merged blocks memory.
+  for (auto &merged_base_address : somas_info->merged_base_addresses_) {
+    if (merged_base_address.second == nullptr) {
+      std::string error_info = " There should have megred block base address for " + from_aid.Name();
+      SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*op_context), error_info);
+    }
+    device_context->device_res_manager_->FreeMemory(merged_base_address.second);
+    merged_base_address.second = nullptr;
+  }
 }
 
 void MemoryManagerActor::Wait(OpContext<DeviceTensor> *const op_context, const AID &from_aid) {
@@ -206,6 +290,7 @@ void MemoryManagerActor::FreeMemoryByRefCount(DeviceTensor *const device_tensor,
     device_tensor->DecreaseRefCount();
     if (device_tensor->ref_count() == 0) {
       device_tensor->ResetRefCount();
+      device_tensor->ClearUserData();
       if (device_tensor->GetPtr() != nullptr) {
         auto held_by_nodes = device_tensor->held_by_nodes();
         if (held_by_nodes.empty()) {
@@ -219,6 +304,7 @@ void MemoryManagerActor::FreeMemoryByRefCount(DeviceTensor *const device_tensor,
     // The dynamic reference count is decremented to zero to free memory.
     device_tensor->DecreaseDynamicRefCount(op_name);
     if ((device_tensor->dynamic_ref_count() == 0) && (device_tensor->GetPtr() != nullptr)) {
+      device_tensor->ClearUserData();
       MS_LOG(DEBUG) << "Free memory by the dynamic reference count, device address" << device_tensor->GetPtr();
       FreeMemoryByDeviceContext(device_tensor, device_context);
     }

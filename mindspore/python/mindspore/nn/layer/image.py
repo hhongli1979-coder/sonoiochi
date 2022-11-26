@@ -14,13 +14,16 @@
 # ============================================================================
 """image"""
 from __future__ import absolute_import
+from __future__ import division
 
 import numbers
 import numpy as np
 
 import mindspore.common.dtype as mstype
+import mindspore.ops as ops
 from mindspore.common.tensor import Tensor
 from mindspore.ops import operations as P
+from mindspore.ops.operations import _inner_ops as inner
 from mindspore.ops import functional as F
 from mindspore.ops.primitive import constexpr
 from mindspore._checkparam import Rel, Validator as validator
@@ -30,14 +33,14 @@ from mindspore.nn.layer.pooling import AvgPool2d
 from mindspore.nn.layer.activation import ReLU
 from mindspore.nn.cell import Cell
 
-__all__ = ['ImageGradients', 'SSIM', 'MSSSIM', 'PSNR', 'CentralCrop']
+__all__ = ['ImageGradients', 'SSIM', 'MSSSIM', 'PSNR', 'CentralCrop', 'PixelShuffle', 'PixelUnshuffle']
 
 
 class ImageGradients(Cell):
     r"""
     Returns two tensors, the first is along the height dimension and the second is along the width dimension.
 
-    Assume an image shape is :math:`h*w`. The gradients along the height and the width are :math:`dy` and :math:`dx`,
+    Assume an image shape is :math:`h*w`, the gradients along the height and the width are :math:`dy` and :math:`dx`,
     respectively.
 
     .. math::
@@ -206,12 +209,13 @@ class SSIM(Cell):
     r"""
     Returns SSIM index between two images.
 
-    Its implementation is based on Wang, Z., Bovik, A. C., Sheikh, H. R., & Simoncelli, E. P. (2004). `Image quality
-    assessment: from error visibility to structural similarity <https://ieeexplore.ieee.org/document/1284395>`_.
-    IEEE transactions on image processing.
+    Its implementation is based on Wang, Z., Bovik, A. C., Sheikh, H. R., & Simoncelli, E. P. (2004) `Image quality
+    assessment: from error visibility to structural similarity <https://ieeexplore.ieee.org/document/1284395>`_ .
 
     SSIM is a measure of the similarity of two pictures.
-    Like PSNR, SSIM is often used as an evaluation of image quality. SSIM is a number between 0 and 1.The larger it is,
+    Like PSNR,
+    SSIM is often used as an evaluation of image quality.
+    SSIM is a number between 0 and 1, and the larger it is,
     the smaller the gap between the output image and the undistorted image, that is, the better the image quality.
     When the two images are exactly the same, SSIM=1.
 
@@ -220,7 +224,8 @@ class SSIM(Cell):
         l(x,y)&=\frac{2\mu_x\mu_y+C_1}{\mu_x^2+\mu_y^2+C_1}, C_1=(K_1L)^2.\\
         c(x,y)&=\frac{2\sigma_x\sigma_y+C_2}{\sigma_x^2+\sigma_y^2+C_2}, C_2=(K_2L)^2.\\
         s(x,y)&=\frac{\sigma_{xy}+C_3}{\sigma_x\sigma_y+C_3}, C_3=C_2/2.\\
-        SSIM(x,y)&=l*c*s\\&=\frac{(2\mu_x\mu_y+C_1)(2\sigma_{xy}+C_2}{(\mu_x^2+\mu_y^2+C_1)(\sigma_x^2+\sigma_y^2+C_2)}.
+        SSIM(x,y)&=l*c*s\\&=\frac{(2\mu_x\mu_y+C_1)(2\sigma_{xy}+C_2)}
+        {(\mu_x^2+\mu_y^2+C_1)(\sigma_x^2+\sigma_y^2+C_2)}.
 
     Args:
         max_val (Union[int, float]): The dynamic range of the pixel values (255 for 8-bit grayscale images).
@@ -277,7 +282,7 @@ class SSIM(Cell):
     def construct(self, img1, img2):
         _check_input_dtype(F.dtype(img1), "img1", [mstype.float32, mstype.float16], self.cls_name)
         _check_input_filter_size(F.shape(img1), "img1", self.filter_size, self.cls_name)
-        P.SameTypeShape()(img1, img2)
+        inner.SameTypeShape()(img1, img2)
         dtype_max_val = _get_dtype_max(F.dtype(img1))
         max_val = F.scalar_cast(self.max_val, F.dtype(img1))
         max_val = _convert_img_dtype_to_float32(max_val, dtype_max_val)
@@ -303,9 +308,9 @@ class MSSSIM(Cell):
     r"""
     Returns MS-SSIM index between two images.
 
-    Its implementation is based on Wang, Zhou, Eero P. Simoncelli, and Alan C. Bovik. `Multiscale structural similarity
-    for image quality assessment <https://ieeexplore.ieee.org/document/1292216>`_.
-    Signals, Systems and Computers, 2004.
+    Its implementation is based on `Multiscale structural similarity
+    for image quality assessment <https://ieeexplore.ieee.org/document/1292216>`_
+    by Zhou Wang, Eero P. Simoncelli, and Alan C. Bovik, published on Signals, Systems and Computers in 2004.
 
     .. math::
 
@@ -386,7 +391,7 @@ class MSSSIM(Cell):
         _check_input_4d(F.shape(img2), "img2", self.cls_name)
         valid_type = [mstype.float64, mstype.float32, mstype.float16, mstype.uint8]
         _check_input_dtype(F.dtype(img1), 'img1', valid_type, self.cls_name)
-        P.SameTypeShape()(img1, img2)
+        inner.SameTypeShape()(img1, img2)
         dtype_max_val = _get_dtype_max(F.dtype(img1))
         max_val = F.scalar_cast(self.max_val, F.dtype(img1))
         max_val = _convert_img_dtype_to_float32(max_val, dtype_max_val)
@@ -463,7 +468,7 @@ class PSNR(Cell):
     def construct(self, img1, img2):
         _check_input_4d(F.shape(img1), "img1", self.cls_name)
         _check_input_4d(F.shape(img2), "img2", self.cls_name)
-        P.SameTypeShape()(img1, img2)
+        inner.SameTypeShape()(img1, img2)
         dtype_max_val = _get_dtype_max(F.dtype(img1))
         max_val = F.scalar_cast(self.max_val, F.dtype(img1))
         max_val = _convert_img_dtype_to_float32(max_val, dtype_max_val)
@@ -543,7 +548,7 @@ class CentralCrop(Cell):
     def construct(self, image):
         image_shape = F.shape(image)
         rank = len(image_shape)
-        if not rank in (3, 4):
+        if rank not in (3, 4):
             return _raise_dims_rank_error(image_shape, "image", self.cls_name)
         if self.central_fraction == 1.0:
             return image
@@ -552,3 +557,94 @@ class CentralCrop(Cell):
         image = self.slice(image, bbox_begin, bbox_size)
 
         return image
+
+
+class PixelShuffle(Cell):
+    r"""
+    PixelShuffle operatrion.
+
+    Applies a pixelshuffle operation over an input signal composed of several input planes. This is useful for
+    implementiong efficient sub-pixel convolution with a stride of :math:`1/r`. For more details, refer to
+    `Real-Time Single Image and Video Super-Resolution Using an Efficient Sub-Pixel Convolutional Neural Network
+    <https://arxiv.org/abs/1609.05158>`_ .
+
+    Typically, the input is of shape :math:`(*, C \times r^2, H, W)` , and the output is of shape
+    :math:`(*, C, H \times r, W \times r)`, where r is an upscale factor and * is zero or more batch dimensions.
+
+    Args:
+        upscale_factor (int):  factor to increase spatial resolution by, and is a positive integer.
+
+    Inputs:
+        - **x** (Tensor) - Tensor of shape :math:`(*, C \times r^2, H, W)` . The dimension of `x` is larger than 2, and
+          the length of third to last dimension can be divisible by `upscale_factor` squared.
+
+    Outputs:
+        - **output** (Tensor) - Tensor of shape :math:`(*, C, H \times r, W \times r)` .
+
+    Raises:
+        ValueError: If `upscale_factor` is not a positive integer.
+        ValueError: If the length of third to last dimension of `x` is not divisible by `upscale_factor` squared.
+        TypeError: If the dimension of `x` is less than 3.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> input_x = np.arange(3 * 2 * 9 * 4 * 4).reshape((3, 2, 9, 4, 4))
+        >>> input_x = mindspore.Tensor(input_x, mindspore.dtype.int32)
+        >>> pixel_shuffle = nn.PixelShuffle(3)
+        >>> output = pixel_shuffle(input_x)
+        >>> print(output.shape)
+        (3, 2, 1, 12, 12)
+    """
+    def __init__(self, upscale_factor):
+        super(PixelShuffle, self).__init__()
+        self.upscale_factor = upscale_factor
+
+    def construct(self, x):
+        return ops.pixel_shuffle(x, self.upscale_factor)
+
+
+class PixelUnshuffle(Cell):
+    r"""
+    PixelUnshuffle operatrion.
+
+    Applies a pixelunshuffle operation over an input signal composed of several input planes. For more details, refer to
+    `Real-Time Single Image and Video Super-Resolution Using an Efficient Sub-Pixel Convolutional Neural Network
+    <https://arxiv.org/abs/1609.05158>`_ .
+
+    Typically, the input is of shape :math:`(*, C, H \times r, W \times r)` , and the output is of shape
+    :math:`(*, C \times r^2, H, W)` , where r is a downscale factor and * is zero or more batch dimensions.
+
+    Args:
+        downscale_factor (int): factor to decrease spatial resolution by, and is a positive integer.
+
+    Inputs:
+        - **x** (Tensor) - Tensor of shape :math:`(*, C, H \times r, W \times r)` . The dimension of `x` is larger than
+          2, and the length of second to last dimension or last dimension can be divisible by `downscale_factor` .
+
+    Outputs:
+        - **output** (Tensor) - Tensor of shape :math:`(*, C \times r^2, H, W)` .
+
+    Raises:
+        ValueError: If `downscale_factor` is not a positive integer.
+        ValueError: If the length of second to last dimension or last dimension is not divisible by `downscale_factor` .
+        TypeError: If the dimension of `x` is less than 3.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> pixel_unshuffle = nn.PixelUnshuffle(3)
+        >>> input_x = np.arange(12 * 12).reshape((1, 1, 12, 12))
+        >>> input_x = mindspore.Tensor(input_x, mindspore.dtype.int32)
+        >>> output = pixel_unshuffle(input_x)
+        >>> print(output.shape)
+        (1, 9, 4, 4)
+    """
+    def __init__(self, downscale_factor):
+        super(PixelUnshuffle, self).__init__()
+        self.downscale_factor = downscale_factor
+
+    def construct(self, x):
+        return ops.pixel_unshuffle(x, self.downscale_factor)

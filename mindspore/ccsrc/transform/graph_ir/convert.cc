@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2021 Huawei Technologies Co., Ltd
+ * Copyright 2019-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -20,16 +20,14 @@
 #include <algorithm>
 #include <queue>
 #include <stack>
+#include <unordered_set>
 #include "include/common/utils/utils.h"
-
 #include "mindspore/core/ops/core_ops.h"
-#include "frontend/operator/ops.h"
 #include "utils/anf_utils.h"
 #include "utils/log_adapter.h"
 #include "ir/graph_utils.h"
 #include "utils/symbolic.h"
 #include "include/common/utils/config_manager.h"
-#include "include/common/utils/convert_utils.h"
 #include "include/transform/graph_ir/utils.h"
 #include "utils/ms_context.h"
 #include "utils/check_convert_utils.h"
@@ -56,17 +54,26 @@ using Constant = ::ge::op::Constant;
 using Assign = ::ge::op::Assign;
 using Data = ::ge::op::Data;
 using std::endl;
+using std::static_pointer_cast;
 
 constexpr size_t kInputOffset = 2;
 constexpr size_t kSwitchInputSize = 4;
 constexpr size_t kSwitchBodyIndex = 2;
 constexpr size_t kSwitchAfterIndex = 3;
 constexpr size_t kAfterIndexInCache = 2;
+constexpr size_t kDataInputIndex = 1;
+constexpr size_t kReturnInputSize = 2;
+constexpr size_t kMergeInputSize = 2;
+constexpr size_t kNoOpOptThreshold = 3;
+constexpr auto kTypeNoOp = "NoOp";
+constexpr auto kTypeIdentity = "Identity";
+constexpr auto kTypeIdentityN = "IdentityN";
+constexpr auto kTypeMerge = "Merge";
+constexpr auto kTypeIf = "If";
 
 namespace {
 std::vector<AnfNodePtr> GetOrderedCNodes(const FuncGraphPtr fg, const AnfNodePtr node = nullptr) {
   MS_EXCEPTION_IF_NULL(fg);
-  auto BelongSameGraph = std::bind(IncludeBelongGraph, fg, std::placeholders::_1);
   auto succ_include_fv = [&fg](const AnfNodePtr &node) -> std::vector<AnfNodePtr> {
     std::vector<AnfNodePtr> vecs;
     if (node == nullptr) {
@@ -91,8 +98,23 @@ std::vector<AnfNodePtr> GetOrderedCNodes(const FuncGraphPtr fg, const AnfNodePtr
     return vecs;
   };
 
-  return (node == nullptr) ? TopoSort(fg->get_return(), succ_include_fv, BelongSameGraph)
-                           : TopoSort(node, succ_include_fv, BelongSameGraph);
+  return (node == nullptr) ? TopoSort(fg->get_return(), succ_include_fv) : TopoSort(node, succ_include_fv);
+}
+
+bool IsBranchNode(const AnfNodePtr &node) { return IsIfNode(node) || IsCaseNode(node); }
+
+std::vector<AnfNodePtr> GetAnfCallInputs(bool is_kernel_graph, const CNodePtr &c_node) {
+  std::vector<AnfNodePtr> inputs;
+  if (is_kernel_graph) {
+    (void)std::copy(c_node->inputs().begin() + kInputOffset, c_node->inputs().end(), std::back_inserter(inputs));
+  } else {
+    if (c_node->input(0)->isa<CNode>()) {
+      auto in0 = c_node->input(0)->cast<CNodePtr>();
+      (void)std::copy(in0->inputs().begin() + kInputOffset, in0->inputs().end(), std::back_inserter(inputs));
+    }
+    (void)std::copy(c_node->inputs().begin() + 1, c_node->inputs().end(), std::back_inserter(inputs));
+  }
+  return inputs;
 }
 }  // namespace
 
@@ -112,7 +134,7 @@ bool IsDynamicShapeNode(const AnfNodePtr node) {
   return false;
 }
 
-void DfGraphConvertor::InitLoopVar(std::vector<ge::Operator> *init_input) {
+void DfGraphConvertor::InitLoopVar(std::vector<::ge::Operator> *init_input) {
   MS_EXCEPTION_IF_NULL(init_input);
   if (this->training_) {
     GeTensorDesc desc(GeShape(), ::ge::FORMAT_NCHW, ::ge::DT_INT64);
@@ -293,8 +315,7 @@ void DfGraphConvertor::SetupBroadcast(const std::shared_ptr<HcomBroadcast> &broa
   this->broadcast_graph_ = broadcast_graph;
 }
 
-void DfGraphConvertor::InitParamWithData(const TensorOrderMap &tensors) {
-  int index = 0;
+void DfGraphConvertor::InitParamWithConst(const TensorOrderMap &tensors) {
   std::vector<Operator> init_input;
   for (auto it : tensors) {
     std::string name = it.first;
@@ -313,50 +334,36 @@ void DfGraphConvertor::InitParamWithData(const TensorOrderMap &tensors) {
     if (op_itor == op_cache_.end()) {
       MS_LOG(EXCEPTION) << "Can not find op for node " << node->ToString() << ".";
     }
-    auto adpt = FindAdapter(kNameParam, training_);
-    if (adpt == nullptr) {
+
+    auto adpt_const = FindAdapter(kNameConst, training_);
+    if (adpt_const == nullptr) {
       continue;
     }
-    auto param_op = adpt->generate(name + "_data");
-    MS_LOG(INFO) << "Add parameter " << name << " as input, index " << index << ".";
+    auto const_op = adpt_const->generate(name + "_const");
+    (void)adpt_const->setAttr(const_op, "value", it.second);
 
+    auto desc = TransformUtil::GetGeTensorDesc(it.second->shape_c(), it.second->data_type(), kOpFormat_NCHW);
+    if (desc == nullptr) {
+      MS_LOG(WARNING) << "Create const " << name << " output descriptor failed!";
+      continue;
+    }
+    (void)std::static_pointer_cast<Constant>(const_op)->update_output_desc_y(*desc);
     if (!training_) {
-      auto adpt_const = FindAdapter(kNameConst, training_);
-      if (adpt_const == nullptr) {
-        continue;
-      }
-      auto const_op = adpt_const->generate(name + "_const");
-      (void)adpt_const->setAttr(const_op, "value", it.second);
-
-      auto const_op_desc = TransformUtil::GetGeTensorDesc(it.second->shape_c(), it.second->data_type(), kOpFormat_NCHW);
-      if (const_op_desc == nullptr) {
-        MS_LOG(WARNING) << "Create variable " << name << " output descriptor failed!";
-        continue;
-      }
-      (void)std::static_pointer_cast<Constant>(const_op)->update_output_desc_y(*const_op_desc);
       const_op_to_value_[const_op] = it.second;
       vars_[name] = const_op;
       op_itor->second = const_op;
       continue;
     }
 
-    // create tensor descriptor for output descriptor
-    auto desc = TransformUtil::GetGeTensorDesc(it.second->shape_c(), it.second->data_type(), kOpFormat_NCHW);
-    if (desc == nullptr) {
-      MS_LOG(ERROR) << "Create variable " << name << " output descriptor failed!";
-      continue;
-    }
-
     // we need three variable ops for each graph with same name
     // build init subgraph
     if (it.second->is_init() == 0) {
-      (void)std::static_pointer_cast<Data>(param_op)->set_attr_index(index++);
       auto init_var = std::make_shared<Variable>(name);
       auto assign_op = std::make_shared<Assign>("assign_" + name);
       (void)init_var->update_output_desc_y(*desc);
-      (void)assign_op->set_input_ref(*init_var).set_input_value(*param_op);
+      (void)assign_op->set_input_ref(*init_var).set_input_value(*const_op);
       init_input.push_back(*init_var);
-      init_ops_.push_back(param_op);
+      init_ops_.push_back(const_op);
       init_ops_.push_back(assign_op);
       init_ops_.push_back(init_var);
     }
@@ -385,19 +392,21 @@ DfGraphConvertor &DfGraphConvertor::InitParam(const TensorOrderMap &tensors) {
     return *this;
   }
 
-  // Processing input with MakeDatasetHandler
+  // Processing input with MakeDatasetHandler and check whether input is dynamic
   for (auto &it : anf_graph_->parameters()) {
     auto op_itor = op_cache_.find(it.get());  // converted node
     if (it->isa<Parameter>() && op_itor != op_cache_.end()) {
-      string name = std::static_pointer_cast<Parameter>(it)->name();
+      const auto &param = std::static_pointer_cast<Parameter>(it);
+      string name = param->name();
       auto tensor_itor = tensors.find(name);  // in init value map
       if (tensor_itor == tensors.end()) {
-        DfGraphConvertor::MakeDatasetHandler(name, input_idx, it);
+        MakeDatasetHandler(name, input_idx, it);
+        AddGraphDynamicInput(param);
         input_idx++;
       }
     }
   }
-  InitParamWithData(tensors);
+  InitParamWithConst(tensors);
   init_sout_ << "}" << endl;
   return *this;
 }
@@ -569,8 +578,9 @@ DfGraphConvertor &DfGraphConvertor::ConvertAllNode() {
   // Convert Tile input1 to int32
   ConvertTile(anf_graph_);
   // Convert all anf node to Operator
-  MS_LOG(DEBUG) << "convert all node";
+  MS_LOG(INFO) << "Convert all node, graph: " << anf_graph_->ToString();
   std::vector<AnfNodePtr> nodes = GetOrderedCNodes(anf_graph_, while_cond_node_);
+
   for (auto &it : nodes) {
     if (IsSubGraph() && it->isa<Parameter>()) {
       continue;
@@ -580,7 +590,7 @@ DfGraphConvertor &DfGraphConvertor::ConvertAllNode() {
     }
     (void)Convert(it);
     if (this->error_ != SUCCESS) {
-      MS_LOG(ERROR) << "failed to convert node: " << it->DebugString() << ".";
+      MS_LOG(ERROR) << "Failed to convert node: " << it->DebugString() << ".";
     }
   }
 
@@ -625,131 +635,6 @@ DfGraphConvertor &DfGraphConvertor::ConvertAllNode() {
   return *this;
 }
 
-void DfGraphConvertor::TraceOutputFromTupleGetItem(const AnfNodePtr &anf_out) {
-  auto it = out_handle_cache_.find(anf_out.get());
-  if (it != out_handle_cache_.end()) {
-    OutHandler handle = it->second;
-    auto op = handle.op;
-    if (op != nullptr) {
-      MS_LOG(INFO) << "op name: " << op->GetName() << ", op type: " << op->GetOpType() << ", out_name: " << handle.out;
-      (void)graph_outputs_.emplace_back(*op, handle.out);
-    } else {
-      MS_LOG(EXCEPTION) << "tuple_getitem: " << anf_out->fullname_with_scope() << " is not converted";
-    }
-  } else {
-    // invalid tuple_getitem e.g. tuple_getitem(tuple_getitem())/tuple_getitem(depend())/tuple_getitem(make_tuple())
-    MS_LOG(WARNING) << "Invalid tuple_getitem: " << anf_out->fullname_with_scope();
-  }
-}
-
-void DfGraphConvertor::TraceOutput(const AnfNodePtr node) {
-  MS_EXCEPTION_IF_NULL(node);
-  AnfNodePtr anf_out = node;
-  AnfNodePtr pre_node = nullptr;
-
-  // Trace value node
-  if (node->isa<ValueNode>()) {
-    auto op = Convert(anf_out);
-    if (op != nullptr) {
-      (void)graph_outputs_.emplace_back(*op, "");
-      AddGraphConstInput(op);
-    }
-    return;
-  }
-
-  // Trace Parameter node
-  TraceOutputFromParameter(anf_out);
-  // Then trace cnode
-  if (!node->isa<CNode>()) {
-    return;
-  }
-
-  // trace tuple_getitem
-  while (anf_out->isa<CNode>() && IsPrimitiveCNode(anf_out, prim::kPrimTupleGetItem)) {
-    pre_node = anf_out;
-    anf_out = anf_out->cast<CNodePtr>()->input(1);
-  }
-  // trace every element of make_tuple
-  auto c = anf_out->cast<CNodePtr>();
-  std::string name = "";
-  if (anf_out->isa<CNode>()) {
-    name = GetCNodeTargetFuncName(c);
-  }
-
-  if (name == "MakeTuple") {
-    for (unsigned int i = 1; i < c->inputs().size(); i++) {
-      TraceOutput(c->input(i));
-    }
-  } else if (name == prim::kPrimDepend->name() || name == prim::kPrimLoad->name()) {
-    if (c->inputs().size() < 3) {  // "Depend" primitive have 3 inputs
-      MS_LOG(EXCEPTION) << "length of inputs is " << c->inputs().size() << ", which is less than 3";
-    }
-    TraceOutput(c->input(1));
-  } else if (name == prim::kTupleGetItem) {
-    TraceOutputFromTupleGetItem(anf_out);
-  } else {
-    // add outputs
-    auto op = Convert(anf_out);
-    std::string index;
-    if (op != nullptr) {
-      if ((pre_node != nullptr) && IsPrimitiveCNode(pre_node, prim::kPrimTupleGetItem)) {
-        auto item = out_handle_cache_.find(pre_node.get());
-        if (item != out_handle_cache_.end()) {
-          index = item->second.out;
-        } else {
-          MS_LOG(WARNING) << "Can't get operator: " << anf_out->fullname_with_scope() << " 's output item";
-        }
-      }
-      MS_LOG(INFO) << "Add graph output: " << anf_out->fullname_with_scope() << ":" << index;
-      (void)graph_outputs_.emplace_back(*op, index);
-    }
-  }
-}
-
-void DfGraphConvertor::TraceOutputFromParameter(const AnfNodePtr &anf_out) {
-  MS_EXCEPTION_IF_NULL(anf_out);
-  if (!anf_out->isa<Parameter>()) {
-    return;
-  }
-  MS_LOG(INFO) << "Add graph output: " << anf_out->fullname_with_scope();
-  auto params = anf_graph_->parameters();
-
-  if (IsAfterGraph()) {
-    auto idx = std::find(params.begin(), params.end(), anf_out) - params.begin();
-    auto idx_cond = prev_after_cond_map_[idx];
-    OutHandler handle;
-    if (bypass_node_prev_handle_cache_.find(idx_cond) != bypass_node_prev_handle_cache_.end()) {
-      handle = bypass_node_prev_handle_cache_[idx_cond];
-      if (handle.node == nullptr) {
-        MS_LOG(INFO) << "there is  a nullptr in TraceOutputFromParameter ";
-      }
-    } else {
-      auto idx_out = prev_cond_to_while_out_index_[idx_cond];
-      handle = while_output_handle_cache_[prev_while_node_]->at(idx_out);
-    }
-    MS_LOG(INFO) << "op name: " << handle.op->GetName() << ", op type: " << handle.op->GetOpType()
-                 << ", out_name: " << handle.out;
-    (void)graph_outputs_.emplace_back(*(handle.op), handle.out);
-    return;
-  }
-  auto it = out_handle_cache_.find(anf_out.get());
-  if (it != out_handle_cache_.end()) {
-    // For dataset graph mode, input parameter is converted to a "iterator_get_next:yn" OutHandler.
-    OutHandler handle = it->second;
-    auto op = handle.op;
-    MS_LOG(INFO) << "op name: " << op->GetName() << ", op type: " << op->GetOpType() << ", out_name: " << handle.out;
-    (void)graph_outputs_.emplace_back(make_pair(*op, handle.out));
-  } else {
-    // common parameter case
-    auto op = Convert(anf_out);
-    if (op != nullptr) {
-      MS_LOG(INFO) << "op name: " << op->GetName() << ", op type: " << op->GetOpType();
-      (void)graph_outputs_.emplace_back(std::make_pair(*op, ""));
-    }
-  }
-  return;
-}
-
 void DfGraphConvertor::SetupDatasetIterGetNextNode() {
   if (ConfigManager::GetInstance().dataset_mode() == DS_SINK_MODE) {
     DatasetGraphParam param = ConfigManager::GetInstance().dataset_param();
@@ -791,12 +676,17 @@ void DfGraphConvertor::CacheWhileGraph(const CNodePtr &cnode) {
     return;
   }
   ValueNodePtr graph_node = nullptr;
-  if (cnode->input(0)->isa<ValueNode>()) {
-    graph_node = cnode->input(0)->cast<ValueNodePtr>();
+  if (is_kernel_graph_) {
+    graph_node = cnode->input(1)->cast<ValueNodePtr>();
   } else {
-    auto partial_node = cnode->input(0);
-    graph_node = partial_node->cast<CNodePtr>()->input(1)->cast<ValueNodePtr>();
+    if (cnode->input(0)->isa<ValueNode>()) {
+      graph_node = cnode->input(0)->cast<ValueNodePtr>();
+    } else {
+      auto partial_node = cnode->input(0);
+      graph_node = partial_node->cast<CNodePtr>()->input(1)->cast<ValueNodePtr>();
+    }
   }
+
   MS_EXCEPTION_IF_NULL(graph_node);
   FuncGraphPtr cond_graph = graph_node->value()->cast<FuncGraphPtr>();
   MS_EXCEPTION_IF_NULL(cond_graph);
@@ -806,9 +696,7 @@ void DfGraphConvertor::CacheWhileGraph(const CNodePtr &cnode) {
       continue;
     }
     auto c_beg = (*beg)->cast<CNodePtr>();
-    if (IsPartialSuccNode(c_beg) && c_beg->inputs().size() == kSwitchInputSize &&
-        IsPartialCNode(c_beg->input(kSwitchBodyIndex)) && IsPartialCNode(c_beg->input(kSwitchAfterIndex)) &&
-        GetCNodeFuncName(c_beg) == prim::kPrimSwitch->name()) {
+    if (GetCNodeFuncName(c_beg) == prim::kPrimSwitch->name()) {
       while_graph_cache_[cnode] = {c_beg->input(1), c_beg->input(kSwitchBodyIndex), c_beg->input(kSwitchAfterIndex)};
     }
   }
@@ -842,28 +730,12 @@ std::vector<Operator> DfGraphConvertor::GetWhileBodyOutputs() {
   }
 
   auto c_node = real_ret->cast<CNodePtr>();
-  std::vector<AnfNodePtr> inputs;
-  if (c_node->input(0)->isa<CNode>()) {
-    auto in0 = c_node->input(0)->cast<CNodePtr>();
-    (void)std::copy(in0->inputs().begin() + kInputOffset, in0->inputs().end(), std::back_inserter(inputs));
-  }
-  size_t partial_input_size = inputs.size();
-
-  (void)std::copy(c_node->inputs().begin() + 1, c_node->inputs().end(), std::back_inserter(inputs));
-
+  std::vector<AnfNodePtr> inputs = GetAnfCallInputs(is_kernel_graph_, c_node);
   for (size_t i = 0; i < inputs.size(); i++) {
     auto j = inputs[i];
-    CNodePtr cur = nullptr;
-    if (i < partial_input_size) {
-      cur = c_node->input(0)->cast<CNodePtr>();
-    } else {
-      cur = c_node;
-    }
-    j = GetRealInputNode(cur, j);
-    if (j == nullptr) {
+    if (!IsDataInput(c_node, j, 0)) {
       continue;
     }
-
     if (j->isa<Parameter>()) {
       int64_t idx = find(inputs_.begin(), inputs_.end(), j) - inputs_.begin();
       auto idx_cond = body_cond_map_[idx];
@@ -932,48 +804,29 @@ std::shared_ptr<std::vector<Operator>> DfGraphConvertor::GetWhileSubGraphInput()
 
 void DfGraphConvertor::BuildWhileSubGraph() {
   // set up dependencies
-  MS_LOG(DEBUG) << "begin to build graph: " << anf_graph_->ToString();
-  MS_LOG(DEBUG) << "set up dependencies";
 
   std::vector<Operator> graph_in = *GetWhileSubGraphInput();
   auto nodes = GetOrderedCNodes(anf_graph_, while_cond_node_);
 
-  auto iter = std::find_if(nodes.begin(), nodes.end(), [](const AnfNodePtr &it) {
-    if (IsPartialSuccNode(it) && IsWhileNode(it)) {
-      return true;
-    }
-    return false;
-  });
-  if (iter != nodes.end()) {
-    call_node_in_while_body_ = *iter;
-  }
   AnfNodePtr real_ret = anf_graph_->get_return()->input(1);
   while (real_ret->isa<CNode>() && GetCNodeTargetFuncName(real_ret->cast<CNodePtr>()) == prim::kPrimDepend->name()) {
     real_ret = real_ret->cast<CNodePtr>()->input(1);
   }
   for (auto &it : nodes) {
-    if (it->isa<CNode>() && IsCaseNode(it->cast<CNodePtr>())) {
+    if (IsBranchNode(it)) {
       auto node = it->cast<CNodePtr>();
-      MS_EXCEPTION_IF_NULL(node);
-      auto input = node->input(0);
-      MS_EXCEPTION_IF_NULL(input);
-      auto cinput = input->cast<CNodePtr>();
-      GetCaseNodeInput(node, cinput);
+      GetBranchNodeInput(node);
     }
   }
-  // update tuple_out_handle_cache_
-  UpdateTupleOutCache();
 
   for (auto &it : nodes) {
     if (it == real_ret || HasAbstractMonad(it)) {
       continue;
     }
     SetNodeInput(it);
-    SetOpControlInput(it);
     SetSubgraph(it);
     UpdateOpDesc(it);
   }
-  MS_LOG(DEBUG) << "trace output";
   std::vector<Operator> graph_out;
   auto graph_name = TransformUtil::NormOpName(cur_while_node_->fullname_with_scope());
   if (graph_type_ == GraphType::kCond) {
@@ -994,17 +847,15 @@ void DfGraphConvertor::BuildWhileSubGraph() {
   } else {
     return;
   }
-  MS_LOG(DEBUG) << "set while sub graph input num: " << graph_in.size();
-  MS_LOG(DEBUG) << "set while sub graph output num: " << graph_out.size();
+  MS_LOG(DEBUG) << "Set while sub graph input num: " << graph_in.size();
+  MS_LOG(DEBUG) << "Set while sub graph output num: " << graph_out.size();
 
   compute_sout_ << "}" << endl;
   (void)df_graph_->SetInputs(graph_in).SetOutputs(graph_out);
-  MS_LOG(DEBUG) << "build graph: " << anf_graph_->ToString() << " end";
+  IdentityOptimization();
 }
 
 void DfGraphConvertor::BuildWhileAfterSubGraph() {
-  // update tuple_out_handle_cache_
-  UpdateTupleOutCache();
   size_t i = 0;
   prev_cond_to_while_out_index_.clear();
   for (auto n : prev_while_used_input_index_) {
@@ -1014,18 +865,14 @@ void DfGraphConvertor::BuildWhileAfterSubGraph() {
     }
   }
   GetCallNodeInputs(cur_while_node_);
-  // set up dependencies
-  MS_LOG(INFO) << "set up dependencies";
   auto nodes = GetOrderedCNodes(anf_graph_);
   for (auto &it : nodes) {
     SetNodeInput(it);
-    SetOpControlInput(it);
     SetSubgraph(it);
     UpdateOpDesc(it);
   }
-  MS_LOG(INFO) << "trace output";
   if (graph_outputs_.empty()) {
-    TraceOutput(anf_graph_->get_return()->input(1));
+    SetGraphOutputs();
   }
   compute_sout_ << "}" << endl;
   return;
@@ -1035,10 +882,10 @@ void DfGraphConvertor::ConvertWhileBody(const AnfNodePtr &node) {
   if (!node->isa<CNode>() || GetCNodeFuncName(node->cast<CNodePtr>()) != prim::kPrimPartial->name()) {
     return;
   }
-  MS_LOG(DEBUG) << "begin to convert while node body graph";
   auto graph_node = node->cast<CNodePtr>()->input(1)->cast<ValueNodePtr>();
   MS_EXCEPTION_IF_NULL(graph_node);
   FuncGraphPtr anf_graph = graph_node->value()->cast<FuncGraphPtr>();
+  MS_EXCEPTION_IF_NULL(anf_graph);
   DfGraphConvertor converter(anf_graph);
   converter.use_inputs_ = true;
 
@@ -1057,7 +904,6 @@ void DfGraphConvertor::ConvertWhileBody(const AnfNodePtr &node) {
   if (MsContext::GetInstance()->get_param<bool>(MS_CTX_SAVE_GRAPHS_FLAG)) {
     converter.DrawComputeGraph(name);
   }
-  MS_LOG(DEBUG) << "convert while node body graph end";
   return;
 }
 
@@ -1068,6 +914,7 @@ void DfGraphConvertor::GetWhileUsedInputIndex(const std::vector<AnfNodePtr> &gra
 
   auto cond_graph_node = graphs.at(0);
   auto graph = cond_graph_node->func_graph();
+  MS_EXCEPTION_IF_NULL(graph);
   const auto &cond_params = graph->parameters();
   auto nodes = GetOrderedCNodes(graph, cond_graph_node);
 
@@ -1126,6 +973,7 @@ void DfGraphConvertor::GetWhileUsedInputIndex(const std::vector<AnfNodePtr> &gra
 void DfGraphConvertor::SetParamIndexMap(const std::vector<AnfNodePtr> &graphs) {
   auto cond_graph_node = graphs.at(0);
   auto cond_graph = cond_graph_node->func_graph();
+  MS_EXCEPTION_IF_NULL(cond_graph);
   const auto &cond_params = cond_graph->parameters();
 
   auto body_graph_node = graphs.at(1);
@@ -1167,6 +1015,7 @@ void DfGraphConvertor::SetParamIndexMap(const std::vector<AnfNodePtr> &graphs) {
 void DfGraphConvertor::ConvertWhileCond(const AnfNodePtr &node) {
   MS_LOG(DEBUG) << "begin to convert while node cond graph";
   auto func_graph = node->func_graph();
+  MS_EXCEPTION_IF_NULL(func_graph);
 
   DfGraphConvertor converter(func_graph);
   converter.use_inputs_ = true;
@@ -1210,6 +1059,7 @@ void DfGraphConvertor::ConvertWhileAfter(const AnfNodePtr &node) {
   auto graph_node = node->cast<CNodePtr>()->input(1)->cast<ValueNodePtr>();
   MS_EXCEPTION_IF_NULL(graph_node);
   FuncGraphPtr anf_graph = graph_node->value()->cast<FuncGraphPtr>();
+  MS_EXCEPTION_IF_NULL(anf_graph);
   DfGraphConvertor converter(anf_graph);
   converter.use_inputs_ = true;
 
@@ -1254,16 +1104,12 @@ void DfGraphConvertor::ConvertWhileNode(const CNodePtr &node) {
   cur_while_node_out_size_ = while_inputs.size();
   while_dfgraph_cache_[node] = std::make_shared<std::vector<DfGraph>>();
   // convert cond graph
-  MS_LOG(DEBUG) << "convert while cond begin...";
   auto cond_graph_node = while_graph[0];
   ConvertWhileCond(cond_graph_node);
-  MS_LOG(DEBUG) << "convert while cond end...";
 
   // convert body graph
-  MS_LOG(DEBUG) << "convert while body begin...";
   auto body_graph_node = while_graph[1];
   ConvertWhileBody(body_graph_node);
-  MS_LOG(DEBUG) << "convert while body end...";
 
   OpAdapterPtr adpt = FindAdapter(node, training_);
   if (adpt == nullptr) {
@@ -1276,87 +1122,79 @@ void DfGraphConvertor::ConvertWhileNode(const CNodePtr &node) {
   adpt->setSubgraph(op, graphs);
 
   // convert after graph
-  MS_LOG(DEBUG) << "convert while after begin...";
   auto after_graph_node = while_graph[kAfterIndexInCache];
   ConvertWhileAfter(after_graph_node);
-  MS_LOG(DEBUG) << "convert while after end...";
   return;
+}
+
+std::shared_ptr<std::vector<DfGraph>> DfGraphConvertor::BuildBranchGraphs(const CNodePtr &cnode) {
+  bool is_case = IsCaseNode(cnode);
+  std::shared_ptr<std::vector<DfGraph>> df_branches = std::make_shared<std::vector<DfGraph>>();
+  if (IsNormalGraph() || IsBodyGraph() || IsBranchGraph()) {
+    size_t branch_call_input_size = 0;
+    size_t node_input_index = 0;
+    if (!is_kernel_graph_) {
+      for (size_t i = 1; i < cnode->inputs().size(); i++) {
+        auto pred = cnode->input(i);
+        if (!IsDataInput(cnode, pred, 0)) {
+          continue;
+        }
+        node_input_index++;
+        branch_call_input_size++;
+      }
+    }
+    CNodePtr input_node = is_kernel_graph_ ? cnode : cnode->input(0)->cast<CNodePtr>();
+    auto bnode = is_case ? input_node->input(kInputOffset)->cast<CNodePtr>() : input_node->cast<CNodePtr>();
+    MS_EXCEPTION_IF_NULL(bnode);
+    const size_t init_i = is_case ? 1 : 2;
+
+    for (size_t i = init_i; i < bnode->inputs().size(); i++) {
+      ParamIndexMap branch_to_parent_node_map;
+      size_t branch_index = 0;  //  branch graph input's index
+      if (bnode->input(i)->isa<CNode>()) {
+        auto branch_node = bnode->input(i)->cast<CNodePtr>();
+        MS_EXCEPTION_IF_NULL(branch_node);
+        for (size_t j = kInputOffset; j < branch_node->inputs().size(); j++) {
+          auto pred = branch_node->input(j);
+          if (!IsDataInput(cnode, pred, 0)) {
+            continue;
+          }
+          branch_to_parent_node_map[branch_index] = node_input_index;
+          node_input_index++;
+          branch_index++;
+        }
+      }
+      if (!is_kernel_graph_) {
+        for (size_t k = 0; k < branch_call_input_size; k++) {
+          branch_to_parent_node_map[branch_index] = k;
+          branch_index++;
+        }
+      }
+      ProcessSubgraph(cnode, bnode->input(i), branch_to_parent_node_map);
+      df_branches->emplace_back(branches_map_[bnode->input(i).get()]);
+    }
+  }
+  return df_branches;
 }
 
 void DfGraphConvertor::SetSubgraph(const AnfNodePtr &node) {
   if (!node->isa<CNode>()) {
     return;
   }
-  MS_LOG(DEBUG) << "set sub graph begin";
   auto cnode = node->cast<CNodePtr>();
   if (IsWhileNode(cnode)) {
+    MS_LOG(DEBUG) << "Start to set while's sub graph.";
     CacheWhileGraph(cnode);
     ConvertWhileNode(cnode);
-    MS_LOG(DEBUG) << "set sub graph end....";
+    MS_LOG(DEBUG) << "Set while's sub graph end.";
     return;
   }
 
-  if (!IsCaseNode(cnode)) {
-    MS_LOG(DEBUG) << "set sub graph end....";
+  if (!IsBranchNode(cnode)) {
     return;
   }
-  std::vector<AnfNodePtr> case_inputs;
-  std::shared_ptr<std::vector<DfGraph>> df_branches = std::make_shared<std::vector<DfGraph>>();
-  case_call_input_size_ = 0;
-  if (IsNormalGraph()) {
-    for (size_t i = 1; i < cnode->inputs().size(); i++) {
-      (void)case_inputs.emplace_back(cnode->input(i));
-      case_call_input_size_++;
-    }
-    auto bnode = cnode->input(0)->cast<CNodePtr>()->input(2)->cast<CNodePtr>();
-
-    for (size_t i = 1; i < bnode->inputs().size(); i++) {
-      if (!bnode->input(i)->isa<CNode>()) {
-        continue;
-      }
-      auto branch_node = bnode->input(i)->cast<CNodePtr>();
-      for (size_t j = kInputOffset; j < branch_node->inputs().size(); j++) {
-        if (std::find(case_inputs.begin(), case_inputs.end(), branch_node->input(j)) == case_inputs.end()) {
-          (void)case_inputs.emplace_back(branch_node->input(j));
-        }
-      }
-    }
-    for (size_t i = 1; i < bnode->inputs().size(); i++) {
-      ProcessSubgraph(bnode->input(i), case_inputs);
-    }
-    for (size_t i = 1; i < bnode->inputs().size(); i++) {
-      (void)df_branches->emplace_back(branches_map_[bnode->input(i).get()]);
-    }
-  } else {
-    std::vector<AnfNodePtr> inputs;
-    for (size_t i = 1; i < cnode->inputs().size(); i++) {
-      auto ele_node = cnode->input(i);
-      if (HasAbstractMonad(ele_node)) {
-        continue;
-      }
-      inputs.push_back(ele_node);
-      case_call_input_size_++;
-    }
-    auto bnode = cnode->input(0)->cast<CNodePtr>()->input(kInputOffset);
-    auto cbnode = bnode->cast<CNodePtr>();
-
-    for (size_t i = 1; i < cbnode->inputs().size(); i++) {
-      auto br = cbnode->input(i);
-      if (!cbnode->input(i)->isa<CNode>()) {
-        ProcessSubgraph(br, inputs);
-        (void)df_branches->emplace_back(branches_map_[br.get()]);
-        continue;
-      }
-
-      auto branch_node = cbnode->input(i)->cast<CNodePtr>();
-      auto branch_input = inputs;
-      for (size_t j = kInputOffset; j < branch_node->inputs().size(); j++) {
-        branch_input.push_back(branch_node->input(j));
-      }
-      ProcessSubgraph(cbnode->input(i), branch_input);
-      (void)df_branches->emplace_back(branches_map_[br.get()]);
-    }
-  }
+  MS_LOG(DEBUG) << "Start to set if/case's sub graph.";
+  std::shared_ptr<std::vector<DfGraph>> df_branches = BuildBranchGraphs(cnode);
   if (op_cache_.find(node.get()) == op_cache_.end()) {
     return;
   }
@@ -1368,76 +1206,79 @@ void DfGraphConvertor::SetSubgraph(const AnfNodePtr &node) {
   }
 
   OperatorPtr op = Convert(node);
-
-  adpt->setSubgraph(op, 0, df_branches);
-  MS_LOG(DEBUG) << "set sub graph end....";
+  bool is_case = IsCaseNode(node);
+  if (is_case) {
+    adpt->setSubgraph(op, 0, df_branches);
+  } else {
+    adpt->setSubgraph(op, df_branches);
+  }
+  MS_LOG(DEBUG) << "Set if/case's sub graph end.";
   return;
 }
 
-void DfGraphConvertor::GetCaseNodeInput(const CNodePtr node, const CNodePtr input_node) {
-  if (case_input_handle_cache_.find(node.get()) != case_input_handle_cache_.end()) {
+void DfGraphConvertor::GetBranchNodeInput(const CNodePtr node) {
+  if (branch_input_handle_cache_.find(node.get()) != branch_input_handle_cache_.end()) {
     return;
   }
+  bool is_case = IsCaseNode(node);
+  std::vector<AnfNodePtr> branch_inputs;
+  const size_t branch_index = 1;
 
-  std::vector<AnfNodePtr> case_inputs;
-  const size_t case_index = 1;
+  CNodePtr sw_node = is_kernel_graph_ ? node : node->input(0)->cast<CNodePtr>();
+  AnfNodePtr branch_index_iter = sw_node->input(branch_index);
+  AnfNodePtr branch_dyn_input_node = nullptr;
   const size_t make_tuple_index = 2;
-
-  AnfNodePtr case_index_iter = input_node->input(case_index);
-  AnfNodePtr make_tuple_iter = input_node->input(make_tuple_index);
-  AnfNodePtr make_tuple_node = make_tuple_iter;
+  AnfNodePtr make_tuple_iter = sw_node->input(make_tuple_index);
+  branch_dyn_input_node = make_tuple_iter;  // switch node's 2nd input as dyn input
 
   std::shared_ptr<std::vector<OutHandler>> tuple_items = std::make_shared<std::vector<OutHandler>>();
 
-  if (IsNormalGraph()) {
-    make_tuple_node = make_tuple_iter->cast<CNodePtr>();
+  CNodePtr input_node = node;
+  if (!is_kernel_graph_) {
     for (size_t i = 1; i < node->inputs().size(); i++) {
-      (void)case_inputs.emplace_back(node->input(i));
+      auto pred = node->input(i);
+      branch_inputs.emplace_back(pred);
     }
-
-    auto bnode = input_node->input(2)->cast<CNodePtr>();
-    MS_EXCEPTION_IF_NULL(bnode);
-    for (size_t i = 1; i < bnode->inputs().size(); i++) {
-      if (!bnode->input(i)->isa<CNode>()) {
-        continue;
-      }
-      auto branch_node = bnode->input(i)->cast<CNodePtr>();
-      for (size_t j = 2; j < branch_node->inputs().size(); j++) {
-        if (std::find(case_inputs.begin(), case_inputs.end(), branch_node->input(j)) == case_inputs.end()) {
-          (void)case_inputs.emplace_back(branch_node->input(j));
-        }
-      }
-    }
-    for (size_t i = 0; i < case_inputs.size(); i++) {
-      auto item = case_inputs[i];
-      tuple_items->push_back(GetHandler(item));
-    }
-  } else if (IsSubGraph()) {
-    auto &inputs = node->inputs();
-    for (size_t i = 1; i < inputs.size(); i++) {
-      auto input = inputs[i];
-      if (HasAbstractUMonad(input) || HasAbstractIOMonad(input)) {
-        continue;
-      }
-      if (input->isa<Parameter>()) {
-        auto idx = std::find(inputs_.begin(), inputs_.end(), input) - inputs_.begin();
-        tuple_items->push_back(OutHandler(subgraph_input_cache_[idx], "", input));
-      } else {
-        tuple_items->push_back(GetHandler(input));
-      }
-    }
-    MS_LOG(DEBUG) << "tuple input size of case in sub graph is " << tuple_items->size();
-  } else {
-    MS_LOG(ERROR) << "case in after graph is not supported.";
-    return;
+    input_node = node->input(0)->cast<CNodePtr>();
   }
+  MS_EXCEPTION_IF_NULL(input_node);
+  auto bnode = is_case ? input_node->input(make_tuple_index)->cast<CNodePtr>() : input_node;
+  MS_EXCEPTION_IF_NULL(bnode);
+  const size_t init_i = is_case ? 1 : 2;
+  for (size_t i = init_i; i < bnode->inputs().size(); i++) {
+    if (!bnode->input(i)->isa<CNode>()) {
+      continue;
+    }
+    auto branch_node = bnode->input(i)->cast<CNodePtr>();
+    for (size_t j = 2; j < branch_node->inputs().size(); j++) {
+      auto pred = branch_node->input(j);
+      branch_inputs.emplace_back(pred);
+    }
+  }
+  std::vector<AnfNodePtr> branch_control_input;
+  for (size_t i = 0; i < branch_inputs.size(); i++) {
+    auto item = branch_inputs[i];
+    if (!IsDataInput(node, item, 0)) {
+      branch_control_input.push_back(item);
+      continue;
+    }
+    if (IsBodyGraph() && item->isa<Parameter>()) {
+      auto idx = std::find(inputs_.begin(), inputs_.end(), item) - inputs_.begin();
+      tuple_items->push_back(OutHandler(subgraph_input_cache_[idx], "", item));
+    } else {
+      auto hd = GetHandler(item);
+      tuple_items->push_back(hd);
+    }
+  }
+  tuple_out_handle_cache_[branch_dyn_input_node.get()] = tuple_items;
 
-  tuple_out_handle_cache_[make_tuple_node.get()] = tuple_items;
+  std::shared_ptr<std::vector<AnfNodePtr>> branch_input_items = std::make_shared<std::vector<AnfNodePtr>>();
+  (void)branch_input_items->emplace_back(branch_index_iter);
+  (void)branch_input_items->emplace_back(branch_dyn_input_node);
 
-  std::shared_ptr<std::vector<AnfNodePtr>> case_input_items = std::make_shared<std::vector<AnfNodePtr>>();
-  (void)case_input_items->emplace_back(case_index_iter);
-  (void)case_input_items->emplace_back(make_tuple_iter);
-  case_input_handle_cache_[node.get()] = case_input_items;
+  (void)std::copy(branch_control_input.begin(), branch_control_input.end(), std::back_inserter(*branch_input_items));
+  branch_input_handle_cache_[node.get()] = branch_input_items;
+  return;
 }
 
 void DfGraphConvertor::GetCallNodeInputs(const CNodePtr &node) {
@@ -1447,15 +1288,9 @@ void DfGraphConvertor::GetCallNodeInputs(const CNodePtr &node) {
   if (call_input_handle_cache_.find(node) != call_input_handle_cache_.end()) {
     return;
   }
-  MS_LOG(DEBUG) << "begin to get call node inputs.";
 
   auto call_input_items = std::make_shared<std::vector<OutHandler>>();
-  std::vector<AnfNodePtr> inputs;
-  if (node->input(0)->isa<CNode>()) {
-    auto in0 = node->input(0)->cast<CNodePtr>();
-    (void)std::copy(in0->inputs().begin() + kInputOffset, in0->inputs().end(), std::back_inserter(inputs));
-  }
-  (void)std::copy(node->inputs().begin() + 1, node->inputs().end(), std::back_inserter(inputs));
+  std::vector<AnfNodePtr> inputs = GetAnfCallInputs(is_kernel_graph_, node);
 
   auto &params = anf_graph_->parameters();
   auto while_op = Convert(node);
@@ -1509,37 +1344,15 @@ void DfGraphConvertor::GetCallNodeInputs(const CNodePtr &node) {
     }
   }
 
-  MS_LOG(DEBUG) << "while node out size: " << cur_while_node_out_size_
-                << ", while const input size: " << while_const_input_index_.size()
-                << ", bypass node size: " << bypass_node_handle_cache_.size();
   auto op = Convert(node);
   auto adpt = FindAdapter(node, training_);
   adpt->setDynamicOutputNum(op, cur_while_node_out_size_);
-
   call_input_handle_cache_[node] = call_input_items;
-  MS_LOG(DEBUG) << "get call node inputs end.";
   return;
 }
 
-void DfGraphConvertor::UpdateTupleOutCache() {
-  for (auto &it : tuple_out_handle_cache_) {
-    std::size_t len = it.second->size();
-    for (std::size_t i = 0; i < len; i++) {
-      OutHandler handle = (*it.second)[i];
-      if (handle.op == nullptr) {
-        continue;
-      }
-      string name = handle.op->GetName();
-      if ((vars_.count(name) != 0) && (vars_[name] != nullptr)) {
-        (*it.second)[i] = OutHandler(vars_[name], handle.out, handle.node);
-        MS_LOG(INFO) << "update tuple_out_handle_cache_ " << name;
-      }
-    }
-  }
-}
-
 void DfGraphConvertor::SetGraphInputs(std::vector<Operator> *inputs) {
-  if (ConfigManager::GetInstance().dataset_mode() == DS_SINK_MODE) {
+  if (IsNormalGraph() && ConfigManager::GetInstance().dataset_mode() == DS_SINK_MODE) {
     auto ms_context = MsContext::GetInstance();
     MS_EXCEPTION_IF_NULL(ms_context);
     if (ms_context->get_param<bool>(MS_CTX_ENABLE_GE_HETEROGENOUS)) {
@@ -1549,19 +1362,6 @@ void DfGraphConvertor::SetGraphInputs(std::vector<Operator> *inputs) {
     }
   } else {
     auto params = anf_graph_->parameters();
-    if (use_inputs_) {
-      params = inputs_;
-      auto anf_params = anf_graph_->parameters();
-      for (size_t i = 0; i < params.size(); i++) {
-        for (size_t j = 0; j < anf_params.size(); j++) {
-          if (TransformUtil::NormOpName(params[i]->ToString()) ==
-              TransformUtil::NormOpName(anf_params[j]->ToString())) {
-            params[i] = anf_params[j];
-          }
-        }
-      }
-    }
-
     int index = 0;
     for (auto &it : params) {
       auto name = std::static_pointer_cast<Parameter>(it)->name();
@@ -1580,8 +1380,10 @@ void DfGraphConvertor::SetGraphInputs(std::vector<Operator> *inputs) {
         }
         UpdateDataOpDesc(it, op);
 
-        MS_LOG(INFO) << "add input " << it->ToString() << ", index " << index;
-        (void)std::static_pointer_cast<Data>(op)->set_attr_index(index++);
+        if (IsNormalGraph()) {
+          MS_LOG(INFO) << "add input " << it->ToString() << ", index " << index;
+          (void)std::static_pointer_cast<Data>(op)->set_attr_index(index++);
+        }
         inputs->push_back(*op);
       } else if (vars_[name] != nullptr) {
         MS_LOG(INFO) << "add var input " << it->ToString();
@@ -1595,6 +1397,7 @@ void DfGraphConvertor::SetGraphInputs(std::vector<Operator> *inputs) {
 }
 
 DfGraphConvertor &DfGraphConvertor::BuildGraph() {
+  MS_LOG(INFO) << "Start BuildGraph, graph: " << anf_graph_->ToString();
   SetupDatasetIterGetNextNode();
 
   if (error_ != SUCCESS) {
@@ -1602,24 +1405,18 @@ DfGraphConvertor &DfGraphConvertor::BuildGraph() {
   }
 
   GetCallNodeInputs(cur_while_node_);
-  // Case node set input.
+  // branch node set input.
   std::vector<AnfNodePtr> nodes = GetOrderedCNodes(anf_graph_);
   for (auto &it : nodes) {
-    if (it != nullptr && it->isa<CNode>() && IsCaseNode(it->cast<CNodePtr>())) {
+    if (IsBranchNode(it)) {
       auto node = it->cast<CNodePtr>();
-      auto input_node = node->input(0)->cast<CNodePtr>();
-      GetCaseNodeInput(node, input_node);
+      GetBranchNodeInput(node);
     }
   }
 
-  // update tuple_out_handle_cache_
-  UpdateTupleOutCache();
-  // set up dependencies
-  MS_LOG(DEBUG) << "set up dependencies";
   nodes = GetOrderedCNodes(anf_graph_);
   for (auto &it : nodes) {
     SetNodeInput(it);
-    SetOpControlInput(it);
     SetSubgraph(it);
     UpdateOpDesc(it);
   }
@@ -1634,32 +1431,46 @@ DfGraphConvertor &DfGraphConvertor::BuildGraph() {
   std::vector<Operator> inputs;
   SetGraphInputs(&inputs);
 
-  MS_LOG(DEBUG) << "trace output";
-  if (cur_while_node_ == nullptr) {
-    graph_outputs_.clear();
-    TraceOutput(anf_graph_->get_return()->input(1));
-  }
-
   // Add const nodes as graph input for some operator work with constant
-  MS_LOG(INFO) << "graph const input size: " << graph_const_inputs_.size();
+  MS_LOG(INFO) << "Graph const input size: " << graph_const_inputs_.size();
   (void)std::transform(graph_const_inputs_.begin(), graph_const_inputs_.end(), std::back_inserter(inputs),
                        [](const OperatorPtr &x) { return *x; });
 
-  MS_LOG(INFO) << "set graph input num: " << inputs.size();
+  MS_LOG(INFO) << "Set graph input num: " << inputs.size();
   (void)df_graph_->SetInputs(inputs);
 
-  // set graph output
-  // set the value of finale return apply node as the output of dataflow graph
-  MS_LOG(DEBUG) << "set output";
-  MS_LOG(INFO) << "set graph output num: " << graph_outputs_.size();
+  SetGraphOutputs();
   (void)df_graph_->SetOutputs(graph_outputs_);
+
+  IdentityOptimization();
+  NoOpOptimization();
 
   compute_sout_ << "}" << endl;
   // For the graph(e.g. eval_subgraph) whose IterNum is 1, donot set NeedIteration flag.
   if (ConfigManager::GetInstance().iter_num() > 1) {
     df_graph_->SetNeedIteration(true);
   }
+  MS_LOG(INFO) << "End BuildGraph, graph: " << anf_graph_->ToString();
   return *this;
+}
+
+void DfGraphConvertor::SetGraphOutputs() {
+  if (cur_while_node_ == nullptr) {
+    graph_outputs_.clear();
+    auto ret_node = anf_graph_->get_return();
+    auto adpt = FindAdapter(ret_node, training_);
+    MS_EXCEPTION_IF_NULL(adpt);
+    auto handles = adpt->getOutputs(Convert(ret_node));
+    for (const auto &handle : handles) {
+      (void)graph_outputs_.emplace_back(std::make_pair(*handle.op, handle.out));
+    }
+  }
+
+  MS_LOG(INFO) << "Set graph " << anf_graph_->ToString() << " output, num: " << graph_outputs_.size();
+  for (size_t i = 0; i < graph_outputs_.size(); i++) {
+    MS_LOG(INFO) << "Graph output " << i << ": node: " << graph_outputs_[i].first.GetName()
+                 << ", out: " << graph_outputs_[i].second;
+  }
 }
 
 void DfGraphConvertor::UpdateConstOpDesc(const AnfNodePtr &it, const OperatorPtr &op) const {
@@ -1749,236 +1560,6 @@ DfGraphPtr DfGraphConvertor::GetSaveCheckpointGraph() { return save_ckp_graph_; 
 
 DfGraphPtr DfGraphConvertor::GetBroadcastGraph() { return broadcast_graph_; }
 
-bool DfGraphConvertor::IsSourceEdgeNode(const AnfNodePtr &node) const {
-  if (!node->isa<CNode>()) {
-    return false;
-  }
-  auto cnode = node->cast<CNodePtr>();
-  if (!IsCustomCNode(cnode)) {
-    std::string name = GetCNodeTargetFuncName(cnode);
-    if (name.empty()) {
-      return false;
-    }
-
-    // Ignore apply node Depend, UpdateState, make_tuple. make_tuple in ge pipeline.
-    if ((name == prim::kPrimDepend->name()) || (name == prim::kPrimUpdateState->name()) ||
-        (name == prim::kPrimReturn->name()) || (name == prim::kPrimMakeTuple->name())) {
-      return false;
-    }
-  }
-  // Load and other normal primitives which contain monad node.
-  auto has_monad = std::any_of(cnode->inputs().begin(), cnode->inputs().end(),
-                               [](const AnfNodePtr &node) -> bool { return HasAbstractMonad(node); });
-  if (has_monad) {
-    return true;
-  }
-
-  // primitive with make_tuple as input
-  for (auto &input : cnode->inputs()) {
-    if (IsPrimitiveCNode(input, prim::kPrimMakeTuple)) {
-      auto tuple = input->cast<CNodePtr>();
-      auto ret = std::any_of(tuple->inputs().begin(), tuple->inputs().end(),
-                             [](const AnfNodePtr &node) -> bool { return HasAbstractMonad(node); });
-      if (ret) {
-        return true;
-      }
-    }
-  }
-
-  return false;
-}
-
-bool DfGraphConvertor::IsControlEdgeNode(const AnfNodePtr &node) const {
-  if (!node->isa<CNode>()) {
-    return false;
-  }
-  auto cnode = node->cast<CNodePtr>();
-  if (!IsCustomCNode(cnode)) {
-    std::string name = GetCNodeTargetFuncName(cnode);
-    if (name.empty()) {
-      return false;
-    }
-
-    // Ignore apply node of Load, Depend, UpdateState, make_tuple, return
-    if ((name == prim::kPrimLoad->name()) || (name == prim::kPrimDepend->name()) ||
-        (name == prim::kPrimUpdateState->name()) || (name == prim::kPrimMakeTuple->name()) ||
-        (name == prim::kPrimReturn->name())) {
-      return false;
-    }
-  }
-  return true;
-}
-
-OperatorPtr DfGraphConvertor::ToOperatorPtr(const AnfNodePtr &node) {
-  auto real_node = GetRealOpNode(node);
-  if (IsValueNode<Primitive>(real_node) || IsPrimitiveCNode(real_node, prim::kPrimLoad) ||
-      IsPrimitiveCNode(real_node, prim::kPrimUpdateState)) {
-    return nullptr;
-  }
-  auto op = Convert(GetRealOpNode(node));
-  if (op == nullptr) {
-    MS_LOG(ERROR) << "Convert real op node to operator failed, " << node->ToString();
-    error_ = FAILED;
-    return nullptr;
-  }
-  return op;
-}
-
-void DfGraphConvertor::AddEdgeToCache(const AnfNodePtr &src, const AnfNodePtr &dest) {
-  auto item = monad_control_edge_cache_.find(src);
-  if (item == monad_control_edge_cache_.end()) {
-    monad_control_edge_cache_[src] = std::vector<AnfNodePtr>{dest};
-  } else {
-    (void)item->second.emplace_back(dest);
-  }
-}
-
-void DfGraphConvertor::AddEdgeForLoad(const AnfNodePtr &node) {
-  auto func_graph = node->func_graph();
-  MS_EXCEPTION_IF_NULL(func_graph);
-  auto mng = func_graph->manager();
-  if (mng == nullptr) {
-    mng = Manage(func_graph, true);
-    func_graph->set_manager(mng);
-  }
-  auto manager = func_graph->manager();
-  MS_EXCEPTION_IF_NULL(manager);
-  if (manager->node_users().find(node) == manager->node_users().end()) {
-    MS_LOG(EXCEPTION) << "Can't find node in nodes_users.";
-  }
-  auto &users = manager->node_users()[node];
-  std::shared_ptr<std::vector<AnfNodePtr>> src_node_list = std::make_shared<std::vector<AnfNodePtr>>();
-  std::shared_ptr<std::vector<AnfNodePtr>> dst_node_list = std::make_shared<std::vector<AnfNodePtr>>();
-  for (const auto &iter : users) {
-    auto user_node = iter.first;
-    auto name = GetCNodeTargetFuncName(user_node->cast<CNodePtr>());
-    if (name == prim::kPrimUpdateState->name()) {
-      mindspore::HashMap<AnfNodePtr, DfsVisitFlag> flag_map;
-      FindDestOps(user_node, dst_node_list, false, &flag_map);
-      continue;
-    }
-    if (IsControlEdgeNode(user_node)) {
-      src_node_list->push_back(user_node);
-      continue;
-    }
-    mindspore::HashMap<AnfNodePtr, DfsVisitFlag> flag_map;
-    FindDestOps(user_node, src_node_list, false, &flag_map);
-  }
-
-  // add to cache
-  for (auto &dest : *dst_node_list) {
-    for (auto &src : *src_node_list) {
-      AddEdgeToCache(src, dest);
-    }
-  }
-}
-
-void DfGraphConvertor::FindDestOps(const AnfNodePtr &node, const std::shared_ptr<std::vector<AnfNodePtr>> &node_list,
-                                   bool top, mindspore::HashMap<AnfNodePtr, DfsVisitFlag> *flag_map) {
-  MS_EXCEPTION_IF_NULL(node);
-  MS_EXCEPTION_IF_NULL(flag_map);
-  auto func_graph = node->func_graph();
-  MS_EXCEPTION_IF_NULL(func_graph);
-  auto mng = func_graph->manager();
-  if (mng == nullptr) {
-    mng = Manage(func_graph, true);
-    func_graph->set_manager(mng);
-  }
-  auto manager = func_graph->manager();
-  MS_EXCEPTION_IF_NULL(manager);
-
-  (*flag_map)[node] = DfsVisitFlag::kVisiting;
-  auto users = manager->node_users()[node];
-  for (const auto &iter : users) {
-    auto user_node = iter.first;
-    if (IsSubGraph() && user_node == call_node_in_while_body_) {
-      continue;
-    }
-    if ((*flag_map)[user_node] == DfsVisitFlag::kVisiting) {
-      MS_LOG(INFO) << "there exists a loop in graph.";
-      break;
-    } else if ((*flag_map)[user_node] == DfsVisitFlag::kVisited) {
-      continue;
-    } else {
-      if (IsControlEdgeNode(user_node)) {
-        if (!top) {
-          node_list->push_back(user_node);
-        }
-      } else {
-        FindDestOps(user_node, node_list, false, flag_map);
-      }
-    }
-  }
-  (*flag_map)[node] = DfsVisitFlag::kVisited;
-}
-
-void DfGraphConvertor::AutoMonadCollectInput(const AnfNodePtr &node) {
-  if (!IsSourceEdgeNode(node)) {
-    return;
-  }
-
-  // Add control edge if contain monad input.
-  std::string name = GetCNodeTargetFuncName(node->cast<CNodePtr>());
-  if (name == prim::kPrimLoad->name()) {
-    AddEdgeForLoad(node);
-  } else {
-    auto src_ops = ToOperatorPtr(node);
-    if (src_ops != nullptr) {
-      // Find dest ops list
-      std::shared_ptr<std::vector<AnfNodePtr>> dst_node_list = std::make_shared<std::vector<AnfNodePtr>>();
-      mindspore::HashMap<AnfNodePtr, DfsVisitFlag> flag_map;
-      FindDestOps(node, dst_node_list, true, &flag_map);
-      for (auto &dest : *dst_node_list) {
-        AddEdgeToCache(node, dest);
-      }
-    }
-  }
-}
-
-void DfGraphConvertor::AutoMonadSetInput(const AnfNodePtr &node) {
-  if (monad_control_edge_cache_.find(node) == monad_control_edge_cache_.end()) {
-    return;
-  }
-
-  auto src_ops = ToOperatorPtr(node);
-  if (src_ops != nullptr) {
-    for (auto &dest : monad_control_edge_cache_[node]) {
-      auto dest_ops = ToOperatorPtr(dest);
-      if (dest_ops == nullptr) {
-        continue;
-      }
-      (void)dest_ops->AddControlInput(*src_ops);
-#ifdef DRAW_GE_GRAPH
-      compute_sout_ << op_draw_name_[node.get()] << " -> " << op_draw_name_[dest.get()] << "[style=\"dotted\"]" << endl;
-#endif
-    }
-  }
-}
-
-void DfGraphConvertor::AutoMonadSetControlInput(const AnfNodePtr &node) {
-  AutoMonadCollectInput(node);
-  AutoMonadSetInput(node);
-}
-
-void DfGraphConvertor::SetOpControlInput(const AnfNodePtr &node) {
-  MS_EXCEPTION_IF_NULL(node);
-  AutoMonadSetControlInput(node);
-  if (control_edge_cache_.find(node.get()) == control_edge_cache_.end()) {
-    return;
-  }
-
-  std::vector<ControlEdge> control_edges = control_edge_cache_[node.get()];
-  if ((control_edges.empty())) {
-    MS_LOG(ERROR) << "Get control edge node's src or dest operator failed";
-    return;
-  }
-
-  for (auto &item : control_edges) {
-    (void)item.dest_op->AddControlInput(*item.src_op);
-  }
-  control_edge_cache_.clear();
-}
-
 const std::vector<std::string> trans_var_list = {string(kNameAssign), string(kNameAssignAdd), string(kNameAssignSub)};
 
 AnfNodePtr DfGraphConvertor::ParseLoadInput(const CNodePtr &cnode) const {
@@ -1989,38 +1570,7 @@ AnfNodePtr DfGraphConvertor::ParseLoadInput(const CNodePtr &cnode) const {
   return cnode->input(para_index);
 }
 
-void DfGraphConvertor::SetTupleOpInput(const OpAdapterPtr &adpt, const CNodePtr &node, const AnfNodePtr &pred,
-                                       const OperatorPtr &src, int index) {
-  std::shared_ptr<std::vector<OutHandler>> handler_vec = tuple_out_handle_cache_[pred.get()];
-  std::shared_ptr<std::vector<OutHandler>> handler_vec_without_monad = std::make_shared<std::vector<OutHandler>>();
-  bool with_monad = false;
-  for (auto &handler : *handler_vec) {
-    // when tuple with monad type element, the handler operator is nullptr, should be ignored.
-    if (handler.op == nullptr) {
-      if ((handler.node != nullptr) && !HasAbstractMonad(handler.node)) {
-        MS_LOG(WARNING) << "Unsupported node in tuple : " << node->ToString();
-      }
-      continue;
-    }
-    with_monad = true;
-    handler_vec_without_monad->push_back(handler);
-  }
-  int ret = adpt->setInput(src, index, handler_vec_without_monad);
-  if ((ret == 0) && pred->isa<CNode>() && (pred->cast<CNodePtr>()->inputs().size() == handler_vec->size() + 1)) {
-    for (unsigned int j = 0; j < handler_vec_without_monad->size(); j++) {
-      AnfNodePtr input_node = pred->cast<CNodePtr>()->input(j + 1);
-      if (with_monad) {
-        input_node = handler_vec_without_monad->at(j).node;
-      }
-      compute_sout_ << op_draw_name_[input_node.get()] << " -> " << op_draw_name_[node.get()] << ":" << index << endl;
-      AddGraphConstInput(handler_vec_without_monad->at(j).op);
-    }
-    return;
-  }
-  MS_LOG(WARNING) << "This anf node is not supported as a tuple item : " << node->ToString();
-}
-
-AnfNodePtr DfGraphConvertor::TransformConstOp(const CNodePtr &node, AnfNodePtr pred) {
+void DfGraphConvertor::TransformConstOp(const CNodePtr &node, const AnfNodePtr &pred) {
   // transform "Const" op to "Variable" op when the next node is "Assign" op.
   std::string c_name = GetCNodeTargetFuncName(node);
   auto pos = std::find(trans_var_list.begin(), trans_var_list.end(), c_name);
@@ -2041,7 +1591,6 @@ AnfNodePtr DfGraphConvertor::TransformConstOp(const CNodePtr &node, AnfNodePtr p
       vars_[name] = variable;
     }
   }
-  return pred;
 }
 
 AnfNodePtr DfGraphConvertor::GetRealInputNode(const CNodePtr &node, const AnfNodePtr &input) {
@@ -2073,17 +1622,56 @@ AnfNodePtr DfGraphConvertor::GetRealInputNode(const CNodePtr &node, const AnfNod
       return GetRealInputNode(node, pred);
     }
   }
-
-  return TransformConstOp(node, pred);
+  TransformConstOp(node, pred);
+  return pred;
 }
 
-OutHandler DfGraphConvertor::GetNormalOpInput(const AnfNodePtr &pred) {
+bool DfGraphConvertor::IsDataInput(const AnfNodePtr &node, const AnfNodePtr &input, size_t input_index) const {
+  if (node == nullptr || input == nullptr) {
+    MS_LOG(ERROR) << "Node or input is null.";
+    return false;
+  }
+  // UpdateState has no data input
+  if (IsPrimitiveCNode(node, prim::kPrimUpdateState)) {
+    return false;
+  }
+
+  // skip input of UMonad, IOMonad
+  if (IsValueNode<UMonad>(input) || IsValueNode<IOMonad>(input)) {
+    return false;
+  }
+  if (HasAbstractMonad(input)) {
+    return false;
+  }
+
+  // skip input of the None, UpdateState
+  if (IsValueNode<None>(input) || IsPrimitiveCNode(input, prim::kPrimUpdateState)) {
+    return false;
+  }
+
+  const PrimitiveSet has_control_node = {prim::kPrimLoad, prim::kPrimDepend, prim::kPrimTupleGetItem};
+  if (input_index != kDataInputIndex && IsOneOfPrimitiveCNode(node, has_control_node)) {
+    return false;
+  }
+
+  // Ge Operator of HcomReceive has no input.
+  if (IsPrimitiveCNode(node, prim::kPrimReceive)) {
+    return false;
+  }
+
+  return true;
+}
+
+OutHandler DfGraphConvertor::GetNormalOpInput(const AnfNodePtr &node, const AnfNodePtr &pred) {
   OutHandler out_handler;
   if (IsSubGraph() && pred->isa<Parameter>()) {
     auto idx = std::find(inputs_.begin(), inputs_.end(), pred) - inputs_.begin();
     OperatorPtr op = subgraph_input_cache_[idx];
     out_handler.op = op;
-  } else if (IsAfterGraph() && pred->isa<Parameter>()) {
+    return out_handler;
+  }
+
+  if (IsAfterGraph() && pred->isa<Parameter>()) {
     auto idx = std::find(inputs_.begin(), inputs_.end(), pred) - inputs_.begin();
     auto idx_cond = prev_after_cond_map_[idx];
     if (bypass_node_prev_handle_cache_.find(idx_cond) != bypass_node_prev_handle_cache_.end()) {
@@ -2092,10 +1680,28 @@ OutHandler DfGraphConvertor::GetNormalOpInput(const AnfNodePtr &pred) {
       auto idx_out = prev_cond_to_while_out_index_[idx_cond];
       out_handler = while_output_handle_cache_[prev_while_node_]->at(idx_out);
     }
-  } else {
-    OperatorPtr op = Convert(pred);
-    out_handler.op = op;
+    return out_handler;
   }
+
+  if (IsPrimitiveCNode(node, prim::kPrimTupleGetItem)) {
+    uint64_t output_index = 0;
+    TraceTupleGetItem(node->cast<CNodePtr>(), &output_index);
+    auto adpt = FindAdapter(pred, training_);
+    MS_EXCEPTION_IF_NULL(adpt);
+    out_handler = adpt->getOutput(Convert(pred), static_cast<int32_t>(output_index));
+    return out_handler;
+  }
+
+  if (out_handle_cache_.find(pred.get()) != out_handle_cache_.end()) {
+    return out_handle_cache_[pred.get()];
+  }
+  auto op = Convert(pred);
+  if (op == nullptr) {
+    MS_LOG(WARNING) << "Convert input node failed, input node: " << pred->fullname_with_scope()
+                    << ", node: " << node->fullname_with_scope() << ", graph: " << anf_graph_->ToString()
+                    << ". Please check whether the node is Partial node or successor node of Partial in sub-graph.";
+  }
+  out_handler.op = op;
   return out_handler;
 }
 
@@ -2112,58 +1718,204 @@ void DfGraphConvertor::DrawOpInput(const AnfNodePtr &node, const AnfNodePtr &pre
   return;
 }
 
+std::vector<OutHandler> DfGraphConvertor::GetInputHandles(const AnfNodePtr &node, const AnfNodePtr &input) {
+  MS_EXCEPTION_IF_NULL(node);
+  MS_EXCEPTION_IF_NULL(input);
+  std::vector<OutHandler> handles;
+  auto cache_ret = tuple_out_handle_cache_.find(input.get());
+  if (cache_ret != tuple_out_handle_cache_.end()) {
+    handles = *(cache_ret->second);
+  } else if (IsWhileNode(input)) {
+    // While node in subgraph does not convert.
+    // Output handle of While node is inconsistent with MS.
+    MS_LOG(WARNING) << "Input node is while node, input node: " << input->fullname_with_scope()
+                    << ", node: " << node->fullname_with_scope() << ", graph: " << anf_graph_->ToString();
+    std::transform(graph_outputs_.begin(), graph_outputs_.end(), std::back_inserter(handles), [](const auto output) {
+      return OutHandler(std::make_shared<::ge::Operator>(output.first), output.second);
+    });
+  } else {
+    auto pred_adpt = FindAdapter(input, training_);
+    MS_EXCEPTION_IF_NULL(pred_adpt);
+    // When node's output is dynamic or node has multiple output, it need to get all handles.
+    // TupleGetItem's input is dynamic output(eg:MakeTuple), but it only need to get one handle.
+    if ((pred_adpt->IsDyOutputOp(0) || pred_adpt->IsMultipleOutputOp()) &&
+        !IsPrimitiveCNode(node, prim::kPrimTupleGetItem)) {
+      MS_EXCEPTION_IF_NULL(Convert(input));
+      handles = pred_adpt->getOutputs(Convert(input));
+    } else {
+      auto handle = GetNormalOpInput(node, input);
+      if (handle.op != nullptr) {
+        handles.emplace_back(handle);
+      }
+    }
+  }
+  return handles;
+}
+
+void DfGraphConvertor::SetDynamicInputHandleByMultiInput(const OpAdapterPtr &adpt, const CNodePtr &node,
+                                                         const CNodePtr &from_node_input) {
+  MS_EXCEPTION_IF_NULL(adpt);
+  MS_EXCEPTION_IF_NULL(node);
+  MS_EXCEPTION_IF_NULL(from_node_input);
+  auto inputs = from_node_input->inputs();
+  std::vector<OutHandler> handles;
+  for (size_t i = 1; i < inputs.size(); i++) {
+    auto input = inputs[i];
+    if (!IsDataInput(from_node_input, input, i)) {
+      SetNodeControlInput(node, input);
+      continue;
+    }
+    TransformConstOp(from_node_input, input);
+    auto input_handles = GetInputHandles(from_node_input, input);
+    handles.insert(handles.end(), input_handles.begin(), input_handles.end());
+    if (input_handles.empty()) {
+      MS_LOG(INFO) << "input handles is empty, node: " << from_node_input->fullname_with_scope()
+                   << ", input node: " << input->fullname_with_scope();
+      continue;
+    }
+    AddGraphConstInput(input_handles[0].op);
+    DrawOpInput(node, input, i);
+  }
+
+  auto ret = adpt->setInput(Convert(node), 1, std::make_shared<std::vector<OutHandler>>(handles));
+  if (ret != SUCCESS) {
+    MS_LOG(EXCEPTION) << "Set node input handle failed, node:" << node->fullname_with_scope();
+  }
+}
+
+bool DfGraphConvertor::IsMergeOrSwitchLayerInput(const CNodePtr &node) const {
+  auto manager = anf_graph_->manager();
+  if (manager == nullptr) {
+    auto new_manager = MakeManager({anf_graph_});
+    MS_EXCEPTION_IF_NULL(new_manager);
+    new_manager->AddFuncGraph(anf_graph_);
+    anf_graph_->set_manager(new_manager);
+    manager = new_manager;
+  }
+  auto node_users = manager->node_users()[node];
+
+  return (node_users.size() == 1 && std::find_if(node_users.begin(), node_users.end(), [](const auto &node_user) {
+                                      return IsPrimitiveCNode(node_user.first, prim::kPrimMerge) ||
+                                             IsPrimitiveCNode(node_user.first, prim::kPrimSwitchLayer);
+                                    }) != node_users.end());
+}
+
+void DfGraphConvertor::SetMakeTupleInput(const OpAdapterPtr &adpt, const CNodePtr &make_tuple_node) {
+  MS_EXCEPTION_IF_NULL(adpt);
+  MS_EXCEPTION_IF_NULL(make_tuple_node);
+  MS_LOG(DEBUG) << "Set MakeTuple input handle: " << make_tuple_node->fullname_with_scope();
+  // Skip MakeTuple make_tuple_node before Merge. Two branches(true/false) should not be merged before Merge, which will
+  // lead to assign stream error in GE.
+  // Skip MakeTuple node before switch_layer, switch_layer's inputs will be set in control flow process
+  if (IsMergeOrSwitchLayerInput(make_tuple_node)) {
+    MS_LOG(INFO) << "Skip make_tuple_node " << make_tuple_node->fullname_with_scope() << ", not set input handle.";
+    return;
+  }
+  SetDynamicInputHandleByMultiInput(adpt, make_tuple_node, make_tuple_node);
+}
+
+void DfGraphConvertor::SetMergeInput(const OpAdapterPtr &adpt, const CNodePtr &merge_node) {
+  MS_EXCEPTION_IF_NULL(adpt);
+  MS_EXCEPTION_IF_NULL(merge_node);
+  auto inputs = merge_node->inputs();
+  if (inputs.size() != kMergeInputSize) {
+    MS_LOG(EXCEPTION) << "Merge input size should be " << kMergeInputSize << ", but is " << inputs.size()
+                      << ", node: " << merge_node->fullname_with_scope();
+  }
+  auto make_tuple = inputs[1];
+  MS_EXCEPTION_IF_NULL(make_tuple);
+  if (!IsPrimitiveCNode(make_tuple, prim::kPrimMakeTuple)) {
+    MS_LOG(EXCEPTION) << "Merge input is not MakeTuple, but is " << make_tuple->fullname_with_scope()
+                      << ", node: " << merge_node->fullname_with_scope();
+  }
+  SetDynamicInputHandleByMultiInput(adpt, merge_node, make_tuple->cast<CNodePtr>());
+}
+
+void DfGraphConvertor::SetNodeControlInput(const AnfNodePtr &node, const AnfNodePtr &input) {
+  MS_EXCEPTION_IF_NULL(node);
+  MS_EXCEPTION_IF_NULL(input);
+  if (IsPrimitiveCNode(node, prim::kPrimTupleGetItem) && input->isa<ValueNode>()) {
+    return;
+  }
+  if (input->isa<Parameter>() && HasAbstractMonad(input)) {
+    MS_LOG(DEBUG) << "Node input is monad node, do not add control edge. node:" << node->fullname_with_scope()
+                  << ", input: " << input->ToString();
+    return;
+  }
+  auto dst = Convert(node);
+  MS_EXCEPTION_IF_NULL(dst);
+  auto src = Convert(input);
+  if (src != nullptr) {
+    dst->AddControlInput(*src);
+  }
+}
+
 void DfGraphConvertor::SetOpInput(const OpAdapterPtr &adpt, const CNodePtr &node) {
   OperatorPtr src = Convert(node);
-  int case_flag = 0;
+  bool branch_flag = false;
   auto &inputs = node->inputs();
   size_t input_size = inputs.size();
-  if (case_input_handle_cache_.find(node.get()) != case_input_handle_cache_.end()) {
-    case_flag = 1;
-    input_size = case_input_handle_cache_[node.get()]->size() + 1;
+  if (branch_input_handle_cache_.find(node.get()) != branch_input_handle_cache_.end()) {
+    branch_flag = true;
+    input_size = branch_input_handle_cache_[node.get()]->size() + 1;
   } else if (!IsSubGraph() && call_input_handle_cache_.find(node) != call_input_handle_cache_.end()) {
     auto &handles = call_input_handle_cache_[node];
     MS_LOG(DEBUG) << "call node input size: " << handles->size();
     adpt->setInput(src, 1, handles);
     return;
   }
-  MS_LOG(DEBUG) << "op:  " << src->GetName() << "'s input size is " << input_size - 1;
+
+  MS_LOG(INFO) << "Set op input for node: " << node->ToString();
+  if (IsPrimitiveCNode(node, prim::kPrimMakeTuple)) {
+    SetMakeTupleInput(adpt, node);
+    return;
+  }
+
+  if (IsPrimitiveCNode(node, prim::kPrimMerge)) {
+    SetMergeInput(adpt, node);
+    return;
+  }
 
   for (size_t i = 1; i < input_size; i++) {
-    AnfNodePtr pred = (case_flag != 0) ? case_input_handle_cache_[node.get()]->at(i - 1) : inputs[i];
-    pred = GetRealInputNode(node, pred);
-    if (pred == nullptr || HasAbstractMonad(pred)) {
+    AnfNodePtr pred = branch_flag ? branch_input_handle_cache_[node.get()]->at(i - 1) : inputs[i];
+    MS_EXCEPTION_IF_NULL(pred);
+    if (!IsDataInput(node, pred, i)) {
+      SetNodeControlInput(node, pred);
+      continue;
+    }
+    TransformConstOp(node, pred);
+    auto handles = GetInputHandles(node, pred);
+    if (handles.empty()) {
+      MS_LOG(INFO) << "Input handles is empty, input node: " << pred->fullname_with_scope()
+                   << ", node: " << node->fullname_with_scope() << ", index: " << i;
       continue;
     }
 
-    int index = SizeToInt(i);
-    // find in out_handle_cache_ first
-    auto it = out_handle_cache_.find(pred.get());
-    if (it != out_handle_cache_.end()) {
-      int ret = adpt->setInput(src, index, it->second);
-      if (ret == 0) {
-        DrawOpInput(node, pred, i);
-        AddGraphConstInput(it->second.op);
-      }
-    } else if (tuple_out_handle_cache_.find(pred.get()) != tuple_out_handle_cache_.end()) {
-      SetTupleOpInput(adpt, node, pred, src, index);
+    int ret;
+    if (adpt->IsDynInputOp(i)) {
+      ret = adpt->setInput(Convert(node), i, std::make_shared<std::vector<OutHandler>>(handles));
     } else {
-      OutHandler handler = GetNormalOpInput(pred);
-      if (handler.op != nullptr) {
-        bool is_pred_handler = IsAfterGraph() && pred->isa<Parameter>();
-        int ret = is_pred_handler ? adpt->setInput(src, index, handler) : adpt->setInput(src, index, handler.op);
-        if (ret == 0 && !is_pred_handler) {
-          compute_sout_ << op_draw_name_[pred.get()] << " -> " << op_draw_name_[node.get()] << ":" << index << endl;
-          AddGraphConstInput(handler.op);
-        }
-      } else if (tuple_out_handle_cache_.find(pred.get()) != tuple_out_handle_cache_.end()) {
-        SetTupleOpInput(adpt, node, pred, src, index);
+      if (handles.size() != 1) {
+        MS_LOG(EXCEPTION) << "Input handles size " << handles.size() << " is not equal to 1, "
+                          << node->fullname_with_scope() << ", input node: " << pred->fullname_with_scope()
+                          << ", index: " << i;
       }
+      ret = adpt->setInput(src, SizeToInt(i), handles[0]);
+    }
+    if (ret != SUCCESS) {
+      MS_LOG(DEBUG) << "Set node input handle failed, node:" << node->fullname_with_scope()
+                    << ", input node: " << pred->fullname_with_scope() << ", index: " << i;
+    } else {
+      DrawOpInput(node, pred, i);
+      AddGraphConstInput(handles[0].op);
     }
   }
-  return;
 }
 
 void DfGraphConvertor::AddGraphConstInput(const OperatorPtr &op) {
+  if (op == nullptr) {
+    return;
+  }
   if (IsSubGraph()) {
     return;
   }
@@ -2181,6 +1933,7 @@ void DfGraphConvertor::SetNodeInput(const AnfNodePtr node) {
     return;
   }
   auto cnode = node->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(cnode);
   OpAdapterPtr adpt = FindAdapter(cnode, training_);
   if (adpt == nullptr) {
     error_ = NOT_FOUND;
@@ -2191,56 +1944,238 @@ void DfGraphConvertor::SetNodeInput(const AnfNodePtr node) {
   DfGraphConvertor::SetOpInput(adpt, cnode);
 }
 
-void DfGraphConvertor::ProcessSubgraph(const AnfNodePtr &node, const std::vector<AnfNodePtr> &inputs) {
+void DfGraphConvertor::AddGraphDynamicInput(const ParameterPtr &param) {
+  MS_EXCEPTION_IF_NULL(param);
+  const auto &base_shape = param->Shape();
+  MS_EXCEPTION_IF_NULL(base_shape);
+  const auto &shape = base_shape->cast<abstract::ShapePtr>();
+  MS_EXCEPTION_IF_NULL(shape);
+  const auto &sv = shape->shape();
+  if (std::any_of(sv.cbegin(), sv.cend(), [](const auto e) { return e == -1; })) {
+    dynamic_shape_inputs_ = true;
+  }
+  (void)input_shapes_.emplace_back(sv);
+}
+
+std::string DfGraphConvertor::GetGNodeName(const ::ge::GNode &node) const {
+  ::ge::AscendString name;
+  auto ret = node.GetName(name);
+  if (ret == ::ge::GRAPH_SUCCESS) {
+    return std::string(name.GetString());
+  } else {
+    MS_LOG(WARNING) << "Get GNode name failed, ret: " << ret;
+    return std::string();
+  }
+}
+
+std::string DfGraphConvertor::GetGNodeType(const ::ge::GNode &node) const {
+  ::ge::AscendString node_type;
+  auto ret = node.GetType(node_type);
+  if (ret == ::ge::GRAPH_SUCCESS) {
+    return std::string(node_type.GetString());
+  } else {
+    MS_LOG(WARNING) << "Get GNode type failed, ret: " << ret;
+    return std::string();
+  }
+}
+
+// 1) Identity or IdentityN is the input of Merge, not delete
+// 2) Identity or IdentityN is the subgraph(If) input, not delete
+// 3) Identity or IdentityN it the output, not delete
+// 4) Identity or IdentityN has multiple users, not delete
+bool DfGraphConvertor::IsIdentityRedundant(const ::ge::GNode &node) const {
+  auto node_type = GetGNodeType(node);
+  if (node_type != kTypeIdentityN && node_type != kTypeIdentity) {
+    MS_LOG(DEBUG) << "Node is not Identity or IdentityN, but is " << node_type << ", node name: " << GetGNodeName(node);
+    return false;
+  }
+
+  auto node_name = GetGNodeName(node);
+  auto ret = std::find_if(graph_outputs_.begin(), graph_outputs_.end(),
+                          [&node_name](const auto &output) { return output.first.GetName() == node_name; });
+  if (ret != graph_outputs_.end()) {
+    return false;
+  }
+
+  for (size_t output_index = 0; output_index < node.GetOutputsSize(); output_index++) {
+    auto output_nodes = node.GetOutDataNodesAndPortIndexs(output_index);
+    if (output_nodes.size() != 1) {
+      return false;
+    }
+
+    auto output_node_type = GetGNodeType(*(output_nodes.begin()->first));
+    if (output_node_type == kTypeMerge || output_node_type == kTypeIf) {
+      return false;
+    }
+  }
+  return true;
+}
+
+void DfGraphConvertor::RemoveIdentity(::ge::GNode identity_node) {
+  MS_LOG(INFO) << "Start Remove Identity or IdentityN, identity_node: " << GetGNodeName(identity_node);
+  auto node_type = GetGNodeType(identity_node);
+  if (node_type != kTypeIdentity && node_type != kTypeIdentityN) {
+    MS_LOG(EXCEPTION) << "Node is not Identity or IdentityN, but is " << node_type
+                      << ", identity_node name: " << GetGNodeName(identity_node);
+    return;
+  }
+  if (identity_node.GetInputsSize() != identity_node.GetOutputsSize()) {
+    MS_LOG(EXCEPTION) << "Node output size " << identity_node.GetOutputsSize() << " is not equal to input size "
+                      << identity_node.GetInputsSize() << ", identity_node: " << GetGNodeName(identity_node);
+    return;
+  }
+
+  ::ge::graphStatus ret;
+  for (size_t output_index = 0; output_index < identity_node.GetOutputsSize(); output_index++) {
+    auto output_nodes = identity_node.GetOutDataNodesAndPortIndexs(output_index);
+    if (output_nodes.size() != 1) {
+      return;
+    }
+
+    // 1. Set identity_node data edge
+    auto node_output = *(output_nodes.begin());
+    auto input_index = output_index;
+    auto node_input = identity_node.GetInDataNodesAndPortIndexs(input_index);
+    ret = df_graph_->RemoveEdge(identity_node, output_index, *node_output.first, node_output.second);
+    if (ret != ::ge::GRAPH_SUCCESS) {
+      MS_LOG(EXCEPTION) << "Remove edge failed, src identity_node: " << GetGNodeName(identity_node)
+                        << ", index: " << output_index << ", dst identity_node: " << GetGNodeName(*node_output.first)
+                        << ", index: " << node_output.second << ", ret: " << ret;
+      return;
+    }
+    ret = df_graph_->AddDataEdge(*node_input.first, node_input.second, *node_output.first, node_output.second);
+    if (ret != ::ge::GRAPH_SUCCESS) {
+      MS_LOG(EXCEPTION) << "Add data edge failed, src identity_node: " << GetGNodeName(*node_input.first) << ", index: "
+                        << ", dst identity_node: " << GetGNodeName(*node_output.first)
+                        << ", index: " << node_output.second << ", ret: " << ret;
+      return;
+    }
+
+    // 2. Set identity_node control edge
+    auto node_control = identity_node.GetInControlNodes();
+    for (const auto &item : node_control) {
+      ret = df_graph_->AddControlEdge(*item, *node_output.first);
+      if (ret != ::ge::GRAPH_SUCCESS) {
+        MS_LOG(EXCEPTION) << "Add control edge failed, src identity_node: " << GetGNodeName(*item)
+                          << ", dst identity_node: " << GetGNodeName(*node_output.first) << ", ret: " << ret;
+        return;
+      }
+    }
+  }
+
+  // 3. Remove identity
+  ret = df_graph_->RemoveNode(identity_node);
+  if (ret != ::ge::GRAPH_SUCCESS) {
+    MS_LOG(EXCEPTION) << "Remove identity_node failed, identity_node: " << GetGNodeName(identity_node)
+                      << ", ret: " << ret;
+    return;
+  }
+}
+
+void DfGraphConvertor::IdentityOptimization() {
+  MS_LOG(INFO) << "Start IdentityOptimization, graph: " << anf_graph_->ToString();
+  MS_EXCEPTION_IF_NULL(df_graph_);
+  auto all_nodes = df_graph_->GetAllNodes();
+  for (const auto &node : all_nodes) {
+    if (IsIdentityRedundant(node)) {
+      RemoveIdentity(node);
+    }
+  }
+  MS_LOG(INFO) << "End IdentityOptimization, graph: " << anf_graph_->ToString();
+}
+
+void DfGraphConvertor::NoOpOptimization() {
+  MS_LOG(INFO) << "Start NoOpOptimization, graph:" << anf_graph_->ToString();
+  MS_EXCEPTION_IF_NULL(df_graph_);
+  auto all_nodes = df_graph_->GetAllNodes();
+  for (const auto &node : all_nodes) {
+    if (IsNoOpRedundant(node)) {
+      RemoveNoOp(node);
+    }
+  }
+  MS_LOG(INFO) << "End NoopOptimization, graph:" << anf_graph_->ToString();
+}
+
+bool DfGraphConvertor::IsNoOpRedundant(const ::ge::GNode &node) const {
+  auto node_type = GetGNodeType(node);
+  if (node_type != kTypeNoOp) {
+    return false;
+  }
+  auto out_control_node = node.GetOutControlNodes();
+  auto in_control_node = node.GetInControlNodes();
+  if (out_control_node.size() == 1 || in_control_node.size() == 1) {
+    return true;
+  }
+  if (out_control_node.size() > kNoOpOptThreshold || in_control_node.size() > kNoOpOptThreshold) {
+    return false;
+  }
+  return true;
+}
+void DfGraphConvertor::RemoveNoOp(::ge::GNode noop) {
+  MS_LOG(INFO) << "Start Remove NoOp, node:" << GetGNodeName(noop);
+  auto node_type = GetGNodeType(noop);
+  if (node_type != kTypeNoOp) {
+    MS_LOG(EXCEPTION) << "Node is not NoOp, but is: " << GetGNodeName(noop);
+  }
+
+  auto in_control_nodes = noop.GetInControlNodes();
+  auto out_control_nodes = noop.GetOutControlNodes();
+  auto ret = df_graph_->RemoveNode(noop);
+  if (ret != ::ge::GRAPH_SUCCESS) {
+    MS_LOG(EXCEPTION) << "Remove node failed, node: " << GetGNodeName(noop);
+  }
+  for (auto src_node : in_control_nodes) {
+    for (auto dst_node : out_control_nodes) {
+      ret = df_graph_->AddControlEdge(*src_node, *dst_node);
+      if (ret != ::ge::GRAPH_SUCCESS) {
+        MS_LOG(EXCEPTION) << "Add control edge failed, src node: " << GetGNodeName(*src_node)
+                          << ", dst node:" << GetGNodeName(*dst_node);
+      }
+    }
+  }
+  MS_LOG(INFO) << "End Remove Noop, node: " << GetGNodeName(noop);
+}
+
+void DfGraphConvertor::ProcessSubgraph(const AnfNodePtr &node, const AnfNodePtr &branch_node,
+                                       ParamIndexMap &branch_to_parent_node_map) {
+  MS_LOG(INFO) << "ProcessSubgraph begin.";
   ValueNodePtr graph_node = nullptr;
-  if (node->isa<CNode>()) {
-    graph_node = node->cast<CNodePtr>()->input(1)->cast<ValueNodePtr>();
-  } else if (node->isa<ValueNode>()) {
-    graph_node = node->cast<ValueNodePtr>();
+  if (branch_node->isa<CNode>()) {
+    graph_node = branch_node->cast<CNodePtr>()->input(1)->cast<ValueNodePtr>();
+  } else if (branch_node->isa<ValueNode>()) {
+    graph_node = branch_node->cast<ValueNodePtr>();
   } else {
     return;
   }
 
   MS_EXCEPTION_IF_NULL(graph_node);
-  FuncGraphPtr anf_graph = graph_node->value()->cast<FuncGraphPtr>();
+  auto anf_graph = graph_node->value()->cast<AnfGraphPtr>();
+  MS_EXCEPTION_IF_NULL(anf_graph);
   DfGraphConvertor converter(anf_graph);
-  converter.use_inputs_ = true;
-  converter.inputs_ = inputs;
-  if (IsSubGraph()) {
-    converter.case_call_input_size_ = case_call_input_size_;
-    auto &params = anf_graph->parameters();
-    for (size_t i = case_call_input_size_; i < inputs.size(); i++) {
-      auto p = inputs[i];
-      if (HasAbstractMonad(p)) {
-        continue;
+  converter.graph_type_ = GraphType::kBranch;
+
+  auto &params = anf_graph->parameters();
+  auto &dyn_input = branch_input_handle_cache_[node.get()];
+  auto &inputs = tuple_out_handle_cache_[dyn_input->at(1).get()];
+  for (size_t i = 0; i < params.size(); i++) {
+    auto &param = params[i];
+    if (branch_to_parent_node_map.find(i) != branch_to_parent_node_map.end()) {
+      size_t parent_index = branch_to_parent_node_map[i];
+      auto &parent_handle = inputs->at(parent_index);
+      OperatorPtr op = nullptr;
+      if (parent_handle.node != nullptr && (parent_handle.node->abstract()->isa<abstract::AbstractRefTensor>())) {
+        auto name = parent_handle.op->GetName();
+        op = std::make_shared<Variable>(name);
+        (void)((static_pointer_cast<Variable>(op))->set_attr_index(parent_index));
+      } else {
+        op = std::make_shared<Data>();
+        (void)((static_pointer_cast<Data>(op))->set_attr_index(parent_index));
       }
-      if (p->isa<Parameter>()) {
-        auto idx = std::find(inputs_.begin(), inputs_.end(), p) - inputs_.begin();
-        auto idx_cond = body_cond_map_[idx];
-        if (while_const_input_index_.find(idx_cond) != while_const_input_index_.end()) {
-          auto temp = while_const_input_index_[idx_cond].op;
-          auto name = temp->GetName();
-          auto value = const_op_to_value_[temp];
-          MS_EXCEPTION_IF_NULL(value);
-          auto adpt_const = FindAdapter(kNameConst, training_);
-          if (adpt_const == nullptr) {
-            continue;
-          }
-          name += "_case";
-          auto const_op = adpt_const->generate(name);
-          (void)adpt_const->setAttr(const_op, "value", value);
-          auto const_op_desc = TransformUtil::GetGeTensorDesc(value->shape_c(), value->data_type(), kOpFormat_NCHW);
-          if (const_op_desc == nullptr) {
-            MS_LOG(WARNING) << "Create variable " << name << " output descriptor failed!";
-            continue;
-          }
-          (void)std::static_pointer_cast<Constant>(const_op)->update_output_desc_y(*const_op_desc);
-          auto n = params.at(i - case_call_input_size_);
-          converter.op_cache_[n.get()] = const_op;
-          MS_LOG(DEBUG) << "node :" << n->ToString() << " and op: " << const_op->GetName()
-                        << " has cached in graph: " << anf_graph->ToString();
-        }
-      }
+      converter.op_cache_[param.get()] = op;
+    } else if (!HasAbstractMonad(param)) {
+      MS_LOG(EXCEPTION) << "Branch graph input index to parent node dyn input index error, "
+                        << "branch graph: " << anf_graph->ToString() << "'s " << i << "(st/nd/rd/st)"
+                        << " input can not find the corresponding parent node input index.";
     }
   }
 
@@ -2251,7 +2186,8 @@ void DfGraphConvertor::ProcessSubgraph(const AnfNodePtr &node, const std::vector
     converter.DrawComputeGraph(name);
   }
 #endif
-  branches_map_[node.get()] = *(converter.df_graph_);
+  branches_map_[branch_node.get()] = *(converter.df_graph_);
+  MS_LOG(INFO) << "ProcessSubgraph end.";
   return;
 }
 
@@ -2273,22 +2209,34 @@ void DfGraphConvertor::UpdateOpDesc(const AnfNodePtr node) {
 
   // get Operator from op_cache_
   OperatorPtr op = Convert(node);
+  std::string name = op->GetOpType();
+  // When IdentityN's input is Function or IdentityN, it can not find GEType mapping to MSType. There are ERROR logs
+  // that do not affect the result. So it no need to set OutputDesc of IdentityN, It can be inferred by GE. eg:
+  // MakeTuple-->MakeTuple
+  if (name == kTypeIdentityN) {
+    MS_LOG(DEBUG) << "No need set IdentityN and NoOp OpDesc, node: " << node->fullname_with_scope();
+    return;
+  }
+  // NoOp has not output, so it no need to set OutputDesc.
+  if (name == kTypeNoOp) {
+    return;
+  }
+
   adpt->updateOutputDesc(op, node->Shape(), node->Type(), node);
 
-  std::string name = op->GetOpType();
   if (name == prim::kPrimNonZeroWithValueShape->name()) {
     MS_EXCEPTION_IF_NULL(op);
-    auto op_desc = ge::OpDescUtils::GetOpDescFromOperator(*op);
+    auto op_desc = ::ge::OpDescUtils::GetOpDescFromOperator(*op);
     if (op_desc == nullptr) {
       return;
     }
     const auto output_desc0 = op_desc->MutableOutputDesc("out_value");
-    ge::TensorUtils::SetReuseInput(*output_desc0, true);
-    ge::TensorUtils::SetReuseInputIndex(*output_desc0, 0);
+    ::ge::TensorUtils::SetReuseInput(*output_desc0, true);
+    ::ge::TensorUtils::SetReuseInputIndex(*output_desc0, 0);
 
     const auto output_desc1 = op_desc->MutableOutputDesc("out_index");
-    ge::TensorUtils::SetReuseInput(*output_desc1, true);
-    ge::TensorUtils::SetReuseInputIndex(*output_desc1, 1);
+    ::ge::TensorUtils::SetReuseInput(*output_desc1, true);
+    ::ge::TensorUtils::SetReuseInputIndex(*output_desc1, 1);
   }
 }
 
@@ -2299,16 +2247,14 @@ OperatorPtr DfGraphConvertor::Convert(const AnfNodePtr node) {
     return nullptr;
   }
   // find in cache
+
   if (op_cache_.count(node.get()) != 0) {
+    MS_LOG(INFO) << "Get op from cache: " << op_cache_[node.get()]->GetName();
     return op_cache_[node.get()];
   }
-  if (IsSubGraph()) {
-    node->set_user_data<bool>("subgraph_node", make_shared<bool>(true));
-  }
 
-  // do not convert primitive node, Load, UpdateState
-  if (IsValueNode<Primitive>(node) || IsPrimitiveCNode(node, prim::kPrimLoad) ||
-      IsPrimitiveCNode(node, prim::kPrimUpdateState)) {
+  // do not convert primitive node
+  if (IsValueNode<Primitive>(node)) {
     return nullptr;
   }
   // convert a new one
@@ -2346,30 +2292,7 @@ OperatorPtr DfGraphConvertor::Convert(const AnfNodePtr node) {
   return nullptr;
 }
 
-void DfGraphConvertor::ConvertMakeTuple(const CNodePtr node) {
-  std::shared_ptr<std::vector<OutHandler>> tuple_items = std::make_shared<std::vector<OutHandler>>();
-  // convert each tuple item to a OutHandler
-  for (size_t i = 1; i < node->inputs().size(); i++) {
-    AnfNodePtr item = node->input(i);
-    if (IsPrimitiveCNode(item, prim::kPrimLoad)) {
-      item = ParseLoadInput(item->cast<CNodePtr>());
-    }
-    OperatorPtr op = Convert(item);
-    if (op != nullptr) {
-      (void)tuple_items->emplace_back(OutHandler(op, "", item));
-    } else if (out_handle_cache_.find(item.get()) != out_handle_cache_.end()) {
-      tuple_items->push_back(out_handle_cache_[item.get()]);
-    } else {
-      (void)tuple_items->emplace_back(OutHandler(nullptr, "", item));
-    }
-  }
-
-  MS_LOG(DEBUG) << "ConvertMakeTuple: " << node.get() << " " << tuple_items->size();
-  tuple_out_handle_cache_[node.get()] = tuple_items;
-  return;
-}
-
-void DfGraphConvertor::ConvertTopK(const CNodePtr node) {
+void DfGraphConvertor::ConvertTopK(const CNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
   MS_LOG(INFO) << "Convert TopK second input's type from int64 to int32.";
   auto value_ptr = node->input(2)->cast<ValueNodePtr>();
@@ -2517,7 +2440,7 @@ std::vector<int64_t> DfGraphConvertor::CastToInt(const ValuePtr &value) const {
   return cur_value;
 }
 
-void DfGraphConvertor::ConvertReshape(const CNodePtr node) {
+void DfGraphConvertor::ConvertReshape(const CNodePtr &node) {
   MS_LOG(INFO) << "Convert the second input of reshape to op attr.";
   const auto kInputNum = 3;
   if (node->size() < kInputNum) {
@@ -2531,10 +2454,7 @@ void DfGraphConvertor::ConvertReshape(const CNodePtr node) {
   auto op = adpt->generate(node);
   MS_EXCEPTION_IF_NULL(op);
   // get shape form attr
-  auto value_node = node->input(0)->cast<ValueNodePtr>();
-  MS_EXCEPTION_IF_NULL(value_node);
-  MS_EXCEPTION_IF_NULL(value_node->value());
-  auto primitive = value_node->value()->cast<PrimitivePtr>();
+  auto primitive = GetCNodePrimitive(node);
   MS_EXCEPTION_IF_NULL(primitive);
   auto value = primitive->GetAttr("shape");
   std::vector<int64_t> list;
@@ -2544,7 +2464,34 @@ void DfGraphConvertor::ConvertReshape(const CNodePtr node) {
   op_cache_[node.get()] = op;
 }
 
-void DfGraphConvertor::ConvertAllReduce(const CNodePtr node) {
+void DfGraphConvertor::ConvertDynamicStitch(const CNodePtr &node) {
+  MS_LOG(INFO) << "Convert and set 'N' attr of DynamicStitch.";
+  OpAdapterPtr adpt = FindAdapter(node, training_);
+  if (adpt == nullptr) {
+    return;
+  }
+  auto op = adpt->generate(node);
+  MS_EXCEPTION_IF_NULL(op);
+  int64_t input_length = 0;
+  auto indices = node->input(1);
+  MS_EXCEPTION_IF_NULL(indices);
+  if (indices->isa<CNode>()) {
+    input_length = SizeToLong(indices->cast<CNodePtr>()->size()) - 1;
+  } else if (IsValueNode<ValueSequence>(indices)) {
+    const auto tuple = GetValueNode<ValueSequencePtr>(indices);
+    MS_EXCEPTION_IF_NULL(tuple);
+    input_length = SizeToLong(tuple->size());
+  } else {
+    MS_LOG(EXCEPTION) << "Input 1 of DynamicStitch is neither CNode nor ValueNode contains ValueSequence, but "
+                      << indices->ToString() << ", can not set 'N' attr.";
+  }
+
+  (void)op->SetAttr("N", input_length);
+  MS_LOG(INFO) << "Set 'N' attr of DynamicStitch to " << input_length;
+  op_cache_[node.get()] = op;
+}
+
+void DfGraphConvertor::ConvertAllReduce(const CNodePtr &node) {
   MS_LOG(INFO) << "Add AllReduce fusion_id";
   OpAdapterPtr adpt = FindAdapter(node, training_);
   if (adpt == nullptr) {
@@ -2553,10 +2500,7 @@ void DfGraphConvertor::ConvertAllReduce(const CNodePtr node) {
   auto op = adpt->generate(node);
   MS_EXCEPTION_IF_NULL(op);
   // get shape form attr
-  auto value_node = node->input(0)->cast<ValueNodePtr>();
-  MS_EXCEPTION_IF_NULL(value_node);
-  MS_EXCEPTION_IF_NULL(value_node->value());
-  auto primitive = value_node->value()->cast<PrimitivePtr>();
+  auto primitive = GetCNodePrimitive(node);
   MS_EXCEPTION_IF_NULL(primitive);
   auto fusion_value = primitive->GetAttr("fusion");
   auto fusion = GetValue<int64_t>(fusion_value);
@@ -2570,7 +2514,8 @@ void DfGraphConvertor::ConvertAllReduce(const CNodePtr node) {
   op_cache_[node.get()] = op;
 }
 
-void DfGraphConvertor::ConvertConv2D(const CNodePtr node) {
+void DfGraphConvertor::ConvertConv2D(const CNodePtr &node) {
+  MS_LOG(INFO) << "Convert and set 'padding' attr for Conv2D-like op.";
   MS_EXCEPTION_IF_NULL(node);
   OpAdapterPtr adpt = FindAdapter(node, training_);
   if (adpt == nullptr) {
@@ -2578,20 +2523,33 @@ void DfGraphConvertor::ConvertConv2D(const CNodePtr node) {
   }
   auto op = adpt->generate(node);
   MS_EXCEPTION_IF_NULL(op);
-  auto value_node = node->input(0)->cast<ValueNodePtr>();
-  MS_EXCEPTION_IF_NULL(value_node);
-  MS_EXCEPTION_IF_NULL(value_node->value());
-  auto primitive = value_node->value()->cast<PrimitivePtr>();
-  MS_EXCEPTION_IF_NULL(primitive);
-  auto value = primitive->GetAttr("padding");
-  if (value != nullptr) {
-    std::string pad_mode = GetValue<std::string>(value);
-    (void)op->SetAttr("padding", pad_mode);
-  }
   op_cache_[node.get()] = op;
+  auto primitive = GetCNodePrimitive(node);
+  MS_EXCEPTION_IF_NULL(primitive);
+  std::string pad_mode;
+  if (auto value = primitive->GetAttr("padding"); value != nullptr) {
+    pad_mode = GetValue<std::string>(value);
+  } else if (auto value = primitive->GetAttr("pad_mode"); value != nullptr) {
+    // Get 'pad_mode' attr and set it to 'padding' attr for ge
+    const mindspore::HashMap<int64_t, std::string> pad_mode_map{{1, "SAME"}, {2, "VALID"}};
+    if (value->isa<StringImm>()) {
+      pad_mode = GetValue<std::string>(value);
+      (void)std::transform(pad_mode.cbegin(), pad_mode.cend(), pad_mode.begin(), toupper);
+    } else if (auto it = pad_mode_map.find(GetValue<int64_t>(value)); it != pad_mode_map.cend()) {
+      // 'pad_mode' attr could be an enumeration
+      pad_mode = it->second;
+    } else {
+      return;
+    }
+  } else {
+    MS_LOG(INFO) << "Node: " << node->fullname_with_scope() << " has no 'padding' or 'pad_mode' attr";
+    return;
+  }
+  MS_LOG(INFO) << "Set 'padding' attr of node: " << node->fullname_with_scope() << " to " << pad_mode;
+  (void)op->SetAttr("padding", pad_mode);
 }
 
-void DfGraphConvertor::ConvertOCRRecPreHandle(const CNodePtr node) {
+void DfGraphConvertor::ConvertOCRRecPreHandle(const CNodePtr &node) {
   MS_LOG(INFO) << "Add OCRRecognitionPreHandle _op_max_shape attr";
   OpAdapterPtr adpt = FindAdapter(node, training_);
   if (adpt == nullptr) {
@@ -2600,10 +2558,7 @@ void DfGraphConvertor::ConvertOCRRecPreHandle(const CNodePtr node) {
   auto op = adpt->generate(node);
   MS_EXCEPTION_IF_NULL(op);
   // get shape form attr
-  auto value_node = node->input(0)->cast<ValueNodePtr>();
-  MS_EXCEPTION_IF_NULL(value_node);
-  MS_EXCEPTION_IF_NULL(value_node->value());
-  auto primitive = value_node->value()->cast<PrimitivePtr>();
+  auto primitive = GetCNodePrimitive(node);
   MS_EXCEPTION_IF_NULL(primitive);
   auto value = primitive->GetAttr("_op_max_shape");
   if (value == nullptr) {
@@ -2615,6 +2570,7 @@ void DfGraphConvertor::ConvertOCRRecPreHandle(const CNodePtr node) {
 }
 
 AnfNodePtr DfGraphConvertor::TraceTupleGetItem(const CNodePtr &node, uint64_t *index) {
+  MS_EXCEPTION_IF_NULL(node);
   const int TUPLE_GET_ITEM_INDEX = 2;
   if (node->inputs().size() < 3) {  // "tuple_getitem" primitive must have 3 inputs
     MS_LOG(EXCEPTION) << "length of inputs of TupleGetItem is less than 3";
@@ -2632,33 +2588,13 @@ AnfNodePtr DfGraphConvertor::TraceTupleGetItem(const CNodePtr &node, uint64_t *i
   return node->inputs()[1];
 }
 
-AnfNodePtr DfGraphConvertor::TraceDepend(const CNodePtr &node) const {
-  auto cnode = node->cast<CNodePtr>();
-  if (cnode->inputs().size() != 3) {  // "Depend" primitive have 3 inputs
-    MS_LOG(EXCEPTION) << "length of inputs of depend is not equal to 3";
-  }
-  return cnode->inputs()[1];
-}
-
-AnfNodePtr DfGraphConvertor::TraceLoad(const CNodePtr &node) const {
-  auto cnode = node->cast<CNodePtr>();
-  if (cnode->inputs().size() < 3) {  // "Load" primitive have 3 inputs
-    MS_LOG(EXCEPTION) << "length of inputs of depend is less than 3";
-  }
-  return cnode->inputs()[1];
-}
-
-AnfNodePtr DfGraphConvertor::TraceMakeTuple(const CNodePtr &node, uint64_t index) const {
-  if (index + 1 >= node->inputs().size()) {
-    MS_LOG(EXCEPTION) << "length of make_tuple is less than index: " << index;
-  }
-  return node->inputs()[index + 1];
-}
-
 OutHandler DfGraphConvertor::GetHandler(const AnfNodePtr &node) {
   if (node == nullptr) {
     MS_LOG(ERROR) << "Get nullptr while getting handler from node";
     return OutHandler(nullptr, "");
+  }
+  if (out_handle_cache_.find(node.get()) != out_handle_cache_.end()) {
+    return out_handle_cache_[node.get()];
   }
   auto op = Convert(node);
   if (op != nullptr) {
@@ -2668,229 +2604,39 @@ OutHandler DfGraphConvertor::GetHandler(const AnfNodePtr &node) {
       MS_LOG(DEBUG) << "update tuple_out_handle_cache_ " << name;
     }
     return OutHandler(op, "", node);
-  } else if (out_handle_cache_.find(node.get()) != out_handle_cache_.end()) {
-    return out_handle_cache_[node.get()];
   } else {
     MS_LOG(DEBUG) << "Add an empty out handler: " << node->ToString();
     return OutHandler();
   }
 }
 
-OutHandler DfGraphConvertor::GetHandler(const AnfNodePtr &node, const std::stack<uint64_t> &index_stack,
-                                        AnfNode *const draw_index) {
-  if (node == nullptr) {
-    MS_LOG(ERROR) << "Get nullptr while trace real op";
-    return OutHandler(nullptr, "");
-  }
-  std::ostringstream ss;
-  ss << "op" << node.get();
-  if (index_stack.empty()) {
-    op_draw_name_[draw_index] = ss.str();
-    return OutHandler(Convert(node), "");
-  } else {
-    OpAdapterPtr adpt = FindAdapter(node, training_);
-    if (adpt == nullptr) {
-      MS_LOG(ERROR) << "Can not get node output as adpt is nullptr!";
-      error_ = NOT_FOUND;
-      return OutHandler(nullptr, "");
-    }
-    OperatorPtr op = Convert(node);
-    if (op == nullptr) {
-      error_ = NOT_FOUND;
-      MS_LOG(ERROR) << "Can not convert node for trace real op";
-      return OutHandler(nullptr, "");
-    }
-    op_draw_name_[draw_index] = ss.str();
-    return adpt->getOutput(Convert(node), static_cast<int32_t>(index_stack.top()));
-  }
-}
-
-// get the real operator through maketuple tuple_getitem depend
-OutHandler DfGraphConvertor::TraceRealOp(AnfNodePtr node) {
-  bool flag = IsPrimitiveCNode(node, prim::kPrimTupleGetItem) || IsPrimitiveCNode(node, prim::kPrimMakeTuple) ||
-              IsPrimitiveCNode(node, prim::kPrimDepend) || IsPrimitiveCNode(node, prim::kPrimLoad);
-  std::stack<uint64_t> index_stack;
-  auto draw_index = node.get();
-  while (flag) {
-    flag = false;
-    if (IsPrimitiveCNode(node, prim::kPrimTupleGetItem)) {
-      uint64_t index;
-      node = TraceTupleGetItem(node->cast<CNodePtr>(), &index);
-      index_stack.push(index);
-      flag = true;
-    } else if (IsPrimitiveCNode(node, prim::kPrimMakeTuple)) {
-      if (index_stack.empty()) {
-        MS_LOG(ERROR) << "TraceRealOp find a make_tuple node";
-        return OutHandler(nullptr, "");
-      } else {
-        node = TraceMakeTuple(node->cast<CNodePtr>(), index_stack.top());
-        index_stack.pop();
-        flag = true;
-      }
-    } else if (IsPrimitiveCNode(node, prim::kPrimDepend)) {
-      node = TraceDepend(node->cast<CNodePtr>());
-      flag = true;
-    } else if (IsPrimitiveCNode(node, prim::kPrimLoad)) {
-      node = TraceLoad(node->cast<CNodePtr>());
-      flag = true;
-    }
-  }
-  return GetHandler(node, index_stack, draw_index);
-}
-
-void DfGraphConvertor::ConvertTupleGetItem(const CNodePtr node) {
-  auto handle = TraceRealOp(node);
-  if (handle.op == nullptr) {
-    MS_LOG(ERROR) << "Failed to trace tuple get item";
-    return;
-  }
-  out_handle_cache_[node.get()] = handle;
-}
-
-AnfNodePtr DfGraphConvertor::GetRealOpForMakeTuple(const AnfNodePtr &node, const AnfNodePtr &make_tuple,
-                                                   int64_t index) {
-  MS_EXCEPTION_IF_NULL(make_tuple);
-  auto make_tuple_cnode = make_tuple->cast<CNodePtr>();
-  MS_EXCEPTION_IF_NULL(make_tuple_cnode);
-  auto tuple_inputs = make_tuple_cnode->inputs();
-  if (tuple_inputs.size() < LongToSize(index + 1L)) {
-    MS_LOG(ERROR) << "Make tuple input items node not correct! size:" << tuple_inputs.size()
-                  << ", item index:" << index;
-    error_ = FAILED;
-    return node;
-  }
-  return GetRealOpNode(tuple_inputs[LongToSize(index + 1L)]);
-}
-
-// Get the real op for tuple_getitem through make tuple, or depend
-AnfNodePtr DfGraphConvertor::GetRealOpNode(AnfNodePtr node) {
-  const int TUPLE_GET_ITEM_INDEX = 2;
-  if (IsPrimitiveCNode(node, prim::kPrimTupleGetItem)) {
-    auto node_inputs = node->cast<CNodePtr>()->inputs();
-    if (node_inputs.size() != 3) {  // "tuple_getitem" primitive must have 3 inputs
-      MS_LOG(ERROR) << "Tuple get item node not correct!";
-      error_ = FAILED;
-      return node;
-    }
-    MS_EXCEPTION_IF_NULL(node_inputs[TUPLE_GET_ITEM_INDEX]);
-    if (!node_inputs[TUPLE_GET_ITEM_INDEX]->isa<ValueNode>()) {
-      error_ = INVALID_ARGUMENT;
-      MS_LOG(EXCEPTION) << "Can't convert get item with non-constant index";
-    }
-    auto value_ptr = GetValueNode(node_inputs[TUPLE_GET_ITEM_INDEX])->cast<Int64ImmPtr>();
-    if (value_ptr == nullptr) {
-      MS_LOG(ERROR) << "Can not convert get item as value is nullptr!";
-      error_ = FAILED;
-      return node;
-    }
-    int64_t index = value_ptr->value();
-    // Handle scenario like: MakeTuple->Depend->TupleGetItem
-    if (IsPrimitiveCNode(node_inputs[1], prim::kPrimDepend)) {
-      auto depend_node = node_inputs[1]->cast<CNodePtr>();
-      MS_EXCEPTION_IF_NULL(depend_node);
-      auto depend_inputs = depend_node->inputs();
-      if (depend_inputs.size() != 3) {  // "Depend" primitive have 3 inputs
-        MS_LOG(ERROR) << "Depend input items not correct";
-        error_ = FAILED;
-        return node;
-      }
-      if (IsPrimitiveCNode(depend_inputs[1], prim::kPrimMakeTuple)) {
-        return GetRealOpForMakeTuple(depend_node, depend_inputs[1], index);
-      }
-    }
-    // Make_tuple apply inputs:make_tuple, [tuple_items,]
-    if (IsPrimitiveCNode(node_inputs[1], prim::kPrimMakeTuple)) {
-      return GetRealOpForMakeTuple(node, node_inputs[1], index);
-    }
-    return GetRealOpNode(node_inputs[1]);
-  }
-
-  // Depend apply inputs: depend,output,depended_node
-  if (IsPrimitiveCNode(node, prim::kPrimDepend)) {
-    auto depend_inputs = node->cast<CNodePtr>()->inputs();
-    if (depend_inputs.size() != 3) {  // "Depend" primitive have 3 inputs
-      MS_LOG(ERROR) << "Depend input items not correct";
-      error_ = FAILED;
-      return node;
-    }
-    return GetRealOpNode(depend_inputs[1]);
-  }
-  return node;
-}
-
-// convert the anf node to corresponding operator list
-std::vector<OperatorPtr> DfGraphConvertor::ConvertDependNode(const AnfNodePtr node) {
-  if (IsPrimitiveCNode(node, prim::kPrimMakeTuple)) {
-    std::vector<OperatorPtr> op_lists;
-    auto node_inputs = node->cast<CNodePtr>()->inputs();
-    for (size_t index = 1; index < node_inputs.size(); index++) {
-      auto op = Convert(GetRealOpNode(node_inputs[index]));
-      if (op == nullptr) {
-        MS_LOG(ERROR) << "Convert real op node to operator failed";
-        error_ = FAILED;
-        return std::vector<OperatorPtr>({});
-      }
-      op_lists.push_back(op);
-    }
-    return op_lists;
-  }
-
-  auto op = Convert(GetRealOpNode(node));
-  if (op == nullptr) {
-    MS_LOG(ERROR) << "Convert real op node to operator failed";
-    error_ = FAILED;
-    return std::vector<OperatorPtr>({});
-  }
-  return std::vector<OperatorPtr>({op});
-}
-
 bool DfGraphConvertor::CheckCNode(const std::string &name, const CNodePtr node) {
   // ignore apply node of return
-  if (name == "" || name == prim::kPrimReturn->name() || name == prim::kPrimDepend->name() ||
-      name == prim::kPrimSwitchLayer->name() || name == prim::kPrimPartial->name() ||
-      name == prim::kPrimSwitch->name()) {
+  if (name == "" || name == prim::kPrimSwitch->name() || name == prim::kPrimSwitchLayer->name() ||
+      name == prim::kPrimPartial->name()) {
     return false;
   }
 
-  // Convert TopK second input from int64 to int32.
-  if (name == prim::kPrimTopK->name()) {
-    ConvertTopK(node);
-    return true;
-  }
+  const mindspore::HashMap<std::string, std::function<void(decltype(this), const CNodePtr &)>>
+    auxiliary_node_converters{
+      // Convert TopK second input from int64 to int32.
+      {prim::kPrimTopK->name(), &DfGraphConvertor::ConvertTopK},
+      // Convert Reshape add const input to attr(shape)
+      {prim::kPrimReshape->name(), &DfGraphConvertor::ConvertReshape},
+      {prim::kPrimOCRRecognitionPreHandle->name(), &DfGraphConvertor::ConvertOCRRecPreHandle},
+      // Add attr 'pad_mode' to Conv2D-like op
+      {prim::kPrimConv2D->name(), &DfGraphConvertor::ConvertConv2D},
+      {prim::kPrimDepthwiseConv2dNative->name(), &DfGraphConvertor::ConvertConv2D},
+      {kNameConv2DBackpropInputV2, &DfGraphConvertor::ConvertConv2D},
+      {prim::kPrimConv2DBackpropInput->name(), &DfGraphConvertor::ConvertConv2D},
+      {prim::kPrimConv2DBackpropFilter->name(), &DfGraphConvertor::ConvertConv2D},
+      // Add attr 'N' to DynamicStitch
+      {prim::kPrimDynamicStitch->name(), &DfGraphConvertor::ConvertDynamicStitch},
+      {prim::kPrimAllReduce->name(), &DfGraphConvertor::ConvertAllReduce},
+    };
 
-  // Convert Reshape add const input to attr(shape)
-  if (name == prim::kPrimReshape->name()) {
-    ConvertReshape(node);
-    return true;
-  }
-
-  if (name == prim::kPrimOCRRecognitionPreHandle->name()) {
-    ConvertOCRRecPreHandle(node);
-    return true;
-  }
-
-  // Add attr pad mode to Conv2D
-  if (name == prim::kPrimConv2D->name() || name == prim::kPrimDepthwiseConv2dNative->name() ||
-      name == kNameConv2DBackpropInputV2) {
-    ConvertConv2D(node);
-    return true;
-  }
-
-  if (name == prim::kPrimAllReduce->name()) {
-    ConvertAllReduce(node);
-    return true;
-  }
-
-  // make_tuple is used for a dynamic_input, convert it to a vector of OutHandlers
-  if (name == prim::kPrimMakeTuple->name()) {
-    ConvertMakeTuple(node);
-    return false;
-  }
-
-  // As for nodes with multi outputs, convert tuple_getitem to OutHandle
-  if (name == prim::kPrimTupleGetItem->name()) {
-    ConvertTupleGetItem(node);
-    return false;
+  if (const auto it = auxiliary_node_converters.find(name); it != auxiliary_node_converters.cend()) {
+    it->second(this, node);
   }
 
   return true;
@@ -2912,6 +2658,34 @@ void CheckAndAddScopeAttrString(const OperatorPtr op, const PrimitivePtr primiti
   }
 }
 
+// If node does not have abstract, it will fail when the node is generated to operator.
+void DfGraphConvertor::SetNodeAbstract(const CNodePtr &node) const {
+  MS_EXCEPTION_IF_NULL(node);
+  if (node->abstract() != nullptr) {
+    return;
+  }
+  if (IsPrimitiveCNode(node, prim::kPrimMakeTuple)) {
+    auto inputs = node->inputs();
+    AbstractBasePtrList elem;
+    std::transform(inputs.begin() + 1, inputs.end(), std::back_inserter(elem),
+                   [](const AnfNodePtr &node) { return node->abstract(); });
+    node->set_abstract(std::make_shared<abstract::AbstractTuple>(elem));
+    return;
+  }
+  if (IsPrimitiveCNode(node, prim::kPrimReturn)) {
+    auto inputs = node->inputs();
+    if (inputs.size() < kReturnInputSize) {
+      MS_LOG(EXCEPTION) << "Return node input size " << inputs.size()
+                        << " less than 2, node: " << node->fullname_with_scope();
+    }
+    auto input = inputs[1];
+    MS_EXCEPTION_IF_NULL(input);
+    node->set_abstract(input->abstract());
+    return;
+  }
+  MS_LOG(WARNING) << "Node has not abstract:" << node->fullname_with_scope() << ", DebugString: " << node->ToString();
+}
+
 OperatorPtr DfGraphConvertor::ConvertCNode(const CNodePtr node) {
   SaveParamFormat(node);
   std::string name = GetCNodeTargetFuncName(node);
@@ -2925,7 +2699,7 @@ OperatorPtr DfGraphConvertor::ConvertCNode(const CNodePtr node) {
     error_ = NOT_FOUND;
     return nullptr;
   }
-
+  SetNodeAbstract(node);
   // get operator
   OperatorPtr op = nullptr;
   auto it_op = op_cache_.find(node.get());
@@ -2941,15 +2715,14 @@ OperatorPtr DfGraphConvertor::ConvertCNode(const CNodePtr node) {
 
   // set attribute for primitive
   (void)adpt->setAttr(op, node);
-  MS_LOG(INFO) << "begin to set attr for subgraph multi dims";
   auto value_node = node->input(0)->cast<ValueNodePtr>();
   if (value_node != nullptr && value_node->value()->cast<PrimitivePtr>() != nullptr) {
+    MS_LOG(DEBUG) << "Set attr for subgraph multi dims";
     auto primitive = value_node->value()->cast<PrimitivePtr>();
     CheckAndAddScopeAttrInt(op, primitive, "_subgraph_multi_dims_index");
     CheckAndAddScopeAttrString(op, primitive, "_subgraph_multi_dims_input_dims");
     CheckAndAddScopeAttrString(op, primitive, "_subgraph_multi_dims_input_shape");
   }
-  MS_LOG(INFO) << "set attr for subgraph multi dims end";
 
   // add into cache
   (void)op_cache_.emplace(node.get(), op);
@@ -3126,6 +2899,94 @@ void DfGraphConvertor::RegisterAdapter(const std::string &name, OpAdapterPtr adp
 }
 void DfGraphConvertor::RegisterAdapter(const std::string &name, OpAdapterPtr train_adpt, OpAdapterPtr infer_adpt) {
   OpAdapterMap::get()[name] = std::make_shared<OpAdapterDesc>(train_adpt, infer_adpt);
+}
+
+std::map<std::string, ValuePtr> GeOpConvertor::GetAttrAndValue(const AnfNodePtr &node, const bool training = true) {
+  MS_EXCEPTION_IF_NULL(node);
+  std::map<std::string, ValuePtr> attr_list;
+  if (!node->isa<CNode>()) {
+    MS_LOG(INFO) << "Current node isn't a cnode! node info:" << node->DebugString();
+    return attr_list;
+  }
+
+  OpAdapterPtr adpt = FindAdapter(node, training);
+  if (adpt == nullptr) {
+    MS_LOG(INFO) << "Current node can't find adpt! node info:" << node->DebugString();
+    return attr_list;
+  }
+
+  attr_list = adpt->GetNormalOpAttrList(node);
+  return attr_list;
+}
+
+std::string GeOpConvertor::GetOpType(const AnfNodePtr &node, const bool training = true) {
+  MS_EXCEPTION_IF_NULL(node);
+  OpAdapterPtr adpt = FindAdapter(node, training);
+  if (adpt == nullptr) {
+    MS_LOG(INFO) << "Current node can't find adpt! node info:" << node->DebugString();
+    return "";
+  }
+  return adpt->getOpType();
+}
+
+std::shared_ptr<GeTensorDesc> GeOpConvertor::GetTensorDesc(const ShapeVector &dev_shape, const TypeId &dev_type,
+                                                           const std::string &dev_format, const ShapeVector &ori_shape,
+                                                           const std::string &ori_format) {
+  auto tensor_desc = transform::TransformUtil::GetGeTensorDesc(dev_shape, dev_type, dev_format, ori_shape, ori_format);
+  MS_EXCEPTION_IF_NULL(tensor_desc);
+  return tensor_desc;
+}
+
+mindspore::HashSet<size_t> GeOpConvertor::GetNeedRemoveInput(const AnfNodePtr &node, const bool training) {
+  MS_EXCEPTION_IF_NULL(node);
+  OpAdapterPtr adpt = FindAdapter(node, training);
+  if (adpt == nullptr) {
+    MS_LOG(INFO) << "Current node can't find adpt! node info:" << node->DebugString();
+    return {};
+  }
+
+  mindspore::HashSet<size_t> remove_input_index;
+  for (auto info : adpt->getInputAttrMap()) {
+    remove_input_index.insert(info.first);
+  }
+
+  static const std::unordered_set<std::string> kSpecialInputOps = {kDeformableOffsetsOpName};
+  auto op_type = GeOpConvertor::GetOpType(node, training);
+  if (kSpecialInputOps.count(op_type) == 0) {
+    return remove_input_index;
+  }
+
+  auto cnode = node->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(cnode);
+  auto input_size = cnode->inputs().size();
+  for (size_t i = 1; i < input_size; ++i) {
+    if (adpt->getInputMap().count(i) == 0) {
+      MS_LOG(INFO) << "Different input numbers between ge and vm for index " << i;
+      remove_input_index.insert(i);
+    }
+  }
+  return remove_input_index;
+}
+
+std::map<std::string, unsigned int> GeOpConvertor::GetNeedAddInput(const AnfNodePtr &node, const bool training) {
+  MS_EXCEPTION_IF_NULL(node);
+  OpAdapterPtr adpt = FindAdapter(node, training);
+  if (adpt == nullptr) {
+    MS_LOG(INFO) << "Current node can't find adpt! node info:" << node->DebugString();
+    return {};
+  }
+
+  return adpt->getAttrInputMap();
+}
+
+bool GeOpConvertor::IsDynamicInput(const AnfNodePtr &node, const size_t idx) {
+  MS_EXCEPTION_IF_NULL(node);
+  OpAdapterPtr adapterPtr = FindAdapter(node, true);
+  if (adapterPtr == nullptr) {
+    MS_LOG(INFO) << "Can't find a adapter for op:" << node->DebugString();
+    return false;
+  }
+  return adapterPtr->IsDynInputOp(idx);
 }
 }  // namespace transform
 }  // namespace mindspore

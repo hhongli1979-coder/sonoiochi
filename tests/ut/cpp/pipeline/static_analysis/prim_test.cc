@@ -145,7 +145,6 @@ TEST_F(TestPrim, test_typeof) {
   ASSERT_TRUE(*res_value == Int(64));
 }
 
-
 TEST_F(TestPrim, test_list_reduce) {
   AbstractBasePtrList args_spec_list;
   int64_t v1 = 1;
@@ -167,23 +166,6 @@ TEST_F(TestPrim, test_list_reduce) {
   TypePtr res_type = res->GetTypeTrack();
   res_type->dump();
   ASSERT_TRUE(*res_type == Int(64));
-}
-
-TEST_F(TestPrim, test_scalar_to_array) {
-  AbstractBasePtrList args_spec_list;
-  int64_t v1 = 1;
-
-  AbstractBasePtr abstract_v1 = FromValue(v1, false);
-
-  args_spec_list.push_back(abstract_v1);
-
-  auto prim_scalar_to_array = std::make_shared<Primitive>("scalar_to_array");
-  FuncGraphPtr func_graph = MakeFuncGraph(prim_scalar_to_array, 1);
-  AbstractBasePtr res = engine_->Run(func_graph, args_spec_list).eval_result->abstract();
-  res->dump();
-  TypePtr res_type = res->BuildType();
-  res_type->dump();
-  ASSERT_TRUE(*res_type == TensorType(std::make_shared<Int>(64)));
 }
 
 TEST_F(TestPrim, test_array_to_scalar) {
@@ -308,16 +290,16 @@ TEST_F(TestPrim, test_broadcast_shape) {
   PrimitivePtr broadcast_shape = std::make_shared<Primitive>("broadcast_shape");
   FuncGraphPtr func_graph = MakeFuncGraph(broadcast_shape, 2);
 
-  auto a = UTPrimUtils::ShapeOf({Shape::SHP_ANY, Shape::SHP_ANY});
-  auto b = UTPrimUtils::ShapeOf({Shape::SHP_ANY});
-  std::vector<Any> expected{Shape::SHP_ANY, Shape::SHP_ANY};
+  auto a = UTPrimUtils::ShapeOf({Shape::kShapeDimAny, Shape::kShapeDimAny});
+  auto b = UTPrimUtils::ShapeOf({Shape::kShapeDimAny});
+  std::vector<Any> expected{Shape::kShapeDimAny, Shape::kShapeDimAny};
 
   AbstractBasePtrList args_spec_list = {a, b};
 
   AbstractTuplePtr res = dyn_cast<AbstractTuple>(engine_->Run(func_graph, args_spec_list).eval_result->abstract());
 
   auto ret = res->BuildValue()->cast<ValueTuplePtr>()->value();
-  std::vector<ValuePtr> element_list = {MakeValue(Shape::SHP_ANY), MakeValue(Shape::SHP_ANY)};
+  std::vector<ValuePtr> element_list = {MakeValue(Shape::kShapeDimAny), MakeValue(Shape::kShapeDimAny)};
   ASSERT_TRUE(ret.size() == element_list.size());
   for (int64_t i = 0; i < element_list.size(); i++) {
     ASSERT_TRUE(*ret[i] == *element_list[i]);
@@ -425,7 +407,7 @@ TEST_F(TestPrim, test_environ_add) {
 }
 
 TEST_F(TestPrim, test_relu) {
-  PrimitivePtr relu = prim::kPrimRelu;
+  PrimitivePtr relu = prim::kPrimReLU;
   relu->AddAttr("T", MakeValue(static_cast<int64_t>(kNumberTypeFloat64)));
   FuncGraphPtr func_graph = MakeFuncGraph(relu, 1);
 

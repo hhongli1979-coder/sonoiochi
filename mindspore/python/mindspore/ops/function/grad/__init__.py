@@ -15,14 +15,19 @@
 
 """Defines gradient related operators with functional form."""
 
+from __future__ import absolute_import
 from .grad_func import (
     grad,
     value_and_grad,
+    jacfwd,
+    jacrev,
     jet,
     derivative,
     jvp,
     vjp,
-    linearize
+    custom_vjp,
+    linearize,
+    stop_gradient
 )
 
 __all__ = []

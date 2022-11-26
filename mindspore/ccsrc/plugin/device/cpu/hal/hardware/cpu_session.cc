@@ -27,6 +27,7 @@
 #include "plugin/factory/ms_factory.h"
 #include "runtime/device/kernel_runtime.h"
 #include "plugin/device/cpu/kernel/cpu_kernel.h"
+#include "plugin/device/cpu/optimizer/print_value_type.h"
 #ifdef ENABLE_AKG
 #include "plugin/device/cpu/kernel/akg/akg_cpu_kernel_build.h"
 #endif
@@ -45,7 +46,7 @@
 #ifndef ENABLE_SECURITY
 #include "debug/data_dump/dump_json_parser.h"
 #endif
-#ifdef WITH_BACKEND
+#if defined(__linux__) && defined(WITH_BACKEND)
 #include "ps/util.h"
 #include "ps/ps_context.h"
 #endif
@@ -73,6 +74,7 @@ ParameterPtr CPUSession::CreateNewParameterFromParameter(const AnfNodePtr &anf, 
   }
   auto valid_inputs = graph->MutableValidInputs();
   auto graph_inputs = graph->MutableInputs();
+  MS_EXCEPTION_IF_NULL(valid_inputs);
   MS_EXCEPTION_IF_NULL(graph_inputs);
   TraceManager::DebugTrace(std::make_shared<TraceCopy>(anf->debug_info()));
   ParameterPtr new_parameter = graph->NewParameter(anf->cast<ParameterPtr>());
@@ -90,11 +92,10 @@ void CPUSession::Reorder(std::vector<CNodePtr> *node_list) const {
 void CPUSession::Optimize(const std::shared_ptr<KernelGraph> &kernel_graph) {
   auto optimizer = std::make_shared<opt::GraphOptimizer>();
   auto pm = std::make_shared<opt::PassManager>();
-#ifdef WITH_BACKEND
+#if defined(__linux__) && defined(WITH_BACKEND)
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   if (ms_context->get_param<int>(MS_CTX_EXECUTION_MODE) != kPynativeMode && ps::PSContext::instance()->is_ps_mode()) {
-    AssignParamKey(kernel_graph);
     if (ps::PSContext::instance()->is_worker()) {
       std::string pass_name = "replace_node_by_proxy";
       pass_name.append(std::to_string(graph_sum_));
@@ -105,6 +106,7 @@ void CPUSession::Optimize(const std::shared_ptr<KernelGraph> &kernel_graph) {
   pm->AddPass(std::make_shared<opt::InsertFormatTransformOpCPU>("insert_format_transform_op_cpu"));
   pm->AddPass(std::make_shared<opt::InsertCastCPU>("insert_cast"));
   pm->AddPass(std::make_shared<opt::EraseVisitAttr>());
+  pm->AddPass(std::make_shared<opt::PrintValueType>("print_value_type"));
   optimizer->AddPassManager(pm);
   (void)optimizer->Optimize(kernel_graph);
   kernel_graph->SetExecOrderByDefault();
@@ -115,6 +117,7 @@ void CPUSession::GraphKernelOptimize(const std::shared_ptr<KernelGraph> &kernel_
   if (!graphkernel::GraphKernelFlags::GetInstance().IsEnableGraphKernel()) {
     return;
   }
+  MS_EXCEPTION_IF_NULL(kernel_graph);
   graphkernel::GraphKernelOptimize(kernel_graph);
   kernel_graph->SetExecOrderByDefault();
 #endif
@@ -177,9 +180,9 @@ void CPUSession::LoadInputData(const std::shared_ptr<KernelGraph> &kernel_graph,
     }
     auto address = AnfAlgo::GetMutableOutputAddr(input_node, 0);
     auto tensor = inputs_const[input_idx];
-    auto tensor_address = tensor->device_address();
     MS_EXCEPTION_IF_NULL(address);
     MS_EXCEPTION_IF_NULL(tensor);
+    auto tensor_address = tensor->device_address();
     if (tensor_address == nullptr || tensor_address == address) {
       continue;
     }
@@ -197,10 +200,6 @@ void CPUSession::PreExecuteGraph(const std::shared_ptr<KernelGraph> &kernel_grap
                                  const std::vector<tensor::TensorPtr> &inputs, VectorRef *const outputs) {
   MS_LOG(INFO) << "Bind input output address";
   runtime_.BindInputOutput(kernel_graph.get(), inputs, outputs);
-
-#ifdef WITH_BACKEND
-  InitPSParamAndOptim(kernel_graph, inputs);
-#endif
 }
 
 void CPUSession::PostExecuteGraph(const std::shared_ptr<KernelGraph> &kernel_graph,
@@ -246,6 +245,7 @@ void CPUSession::SetOutputFlags(const VectorRef &base_ref) {
       SetOutputFlags(ref_iter);
     } else if (utils::isa<tensor::TensorPtr>(base_ref[i])) {
       auto tensor_ptr = utils::cast<std::shared_ptr<tensor::Tensor>>(base_ref[i]);
+      MS_EXCEPTION_IF_NULL(tensor_ptr);
       tensor_ptr->SetNeedWait(false);
       tensor_ptr->data_sync(false);
     }
@@ -277,6 +277,7 @@ void CPUSession::RunOpImpl(const GraphInfo &graph_info, const BackendOpRunInfoPt
   MS_EXCEPTION_IF_NULL(op_run_info);
   ProcessInputTensorsForHeterogeneous("CPU", *input_tensors);
   const auto &kernel_graph = BuildOpImpl(op_run_info, graph_info, *input_tensors, tensors_mask);
+  MS_EXCEPTION_IF_NULL(kernel_graph);
   EraseValueNodeTensor(tensors_mask, input_tensors);
 
   // Remove reorder after PS feature finish adapting push/pull in auto_monad.
@@ -298,10 +299,6 @@ void CPUSession::RunOpImpl(const GraphInfo &graph_info, const BackendOpRunInfoPt
     MS_LOG(EXCEPTION) << "Run Op failed";
   }
   UpdateDynamicOutputShape(tensor_to_node);
-  // update output abstract of dynamic op to op_run_info
-  if (op_run_info->base_op_run_info.has_dynamic_output) {
-    UpdateOutputAbstract(kernel_graph, op_run_info);
-  }
   SetOutputFlags(*outputs);
   runtime_.RunOpClearMemory(*kernel_graph);
 }
@@ -310,6 +307,7 @@ void CPUSession::SetKernelInfo(const KernelGraph *kernel_graph) const {
   MS_EXCEPTION_IF_NULL(kernel_graph);
   auto &kernel_nodes = kernel_graph->execution_order();
   auto kernel_info_setter = GraphKernelInfoManager::Instance().GetGraphKernelInfo(kCPUDevice);
+  MS_EXCEPTION_IF_NULL(kernel_info_setter);
   for (const auto &kernel_node : kernel_nodes) {
     MS_EXCEPTION_IF_NULL(kernel_node);
     kernel_info_setter->SetKernelInfo(kernel_node, KernelType::UNKNOWN_KERNEL_TYPE);
@@ -318,6 +316,7 @@ void CPUSession::SetKernelInfo(const KernelGraph *kernel_graph) const {
 
 namespace {
 void KernelNotSupportException(const AnfNodePtr &kernel_node) {
+  MS_EXCEPTION_IF_NULL(kernel_node);
   std::string kernel_name = common::AnfAlgo::GetCNodeName(kernel_node);
   std::stringstream operator_info;
   operator_info << "Operator[" << kernel_name << "] ";
@@ -380,10 +379,18 @@ void CPUSession::BuildKernel(const KernelGraph *kernel_graph) const {
     if (cpu_kernel_mod == nullptr) {
       KernelNotSupportException(kernel_node);
     }
+
     // This branch would be removed When KernelMode rectification is complete
     auto discard_cpu_kernel_mod = std::dynamic_pointer_cast<kernel::DeprecatedNativeCpuKernelMod>(cpu_kernel_mod);
-    if (discard_cpu_kernel_mod) {
+    auto args = kernel::AbstractArgsFromCNode(kernel_node, discard_cpu_kernel_mod != nullptr);
+    // inputs_tensor_map is ops's valueDepend input. if this input is const_value tensor,
+    // we will put this tensor in args.inputs.data_.
+    auto inputs_tensor_map = std::map<uint32_t, tensor::TensorPtr>();
+    kernel::SetInputsByConstInputs(kernel_node, &inputs_tensor_map);
+    kernel::SetInputsByDependMap(inputs_tensor_map, &args.inputs, true);
+    if (discard_cpu_kernel_mod != nullptr) {
       try {
+        kernel::SetArgsToCNode(kernel_node, args);
         discard_cpu_kernel_mod->SetCpuRefMapToKernelInfo(kernel_node);
         discard_cpu_kernel_mod->Init(kernel_node);
       } catch (std::exception &e) {
@@ -394,12 +401,11 @@ void CPUSession::BuildKernel(const KernelGraph *kernel_graph) const {
     } else {
       auto kernel_attrs = cpu_kernel_mod->GetOpSupport();
       SetCpuRefMapToKernelInfo(kernel_node, kernel_attrs);
-      auto args = kernel::AbstractArgsFromCNode(kernel_node);
       auto ret = cpu_kernel_mod->Init(args.op, args.inputs, args.outputs);
       if (!ret) {
         MS_LOG(EXCEPTION) << trace::DumpSourceLines(kernel_node);
       }
-      if (cpu_kernel_mod->Resize(args.op, args.inputs, args.outputs, kernel::GetKernelDepends(kernel_node)) ==
+      if (cpu_kernel_mod->Resize(args.op, args.inputs, args.outputs, inputs_tensor_map) ==
           static_cast<int>(kernel::KRET_RESIZE_FAILED)) {
         MS_LOG(EXCEPTION) << "CPU kernel op [" << kernel_node->fullname_with_scope() << "] Resize failed.";
       }

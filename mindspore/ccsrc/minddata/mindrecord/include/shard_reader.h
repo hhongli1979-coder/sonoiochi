@@ -17,14 +17,12 @@
 #ifndef MINDSPORE_CCSRC_MINDDATA_MINDRECORD_INCLUDE_SHARD_READER_H_
 #define MINDSPORE_CCSRC_MINDDATA_MINDRECORD_INCLUDE_SHARD_READER_H_
 
-#include <dirent.h>
 #include <signal.h>
 #if !defined(_WIN32) && !defined(_WIN64) && !defined(__APPLE__)
 #include <sys/prctl.h>
 #endif
 #include <sys/stat.h>
 #include <sys/types.h>
-#include <unistd.h>
 #include <algorithm>
 #include <chrono>
 #include <cstdint>
@@ -55,8 +53,6 @@
 #include "minddata/mindrecord/include/shard_sample.h"
 #include "minddata/mindrecord/include/shard_shuffle.h"
 
-#define API_PUBLIC __attribute__((visibility("default")))
-
 namespace mindspore {
 namespace mindrecord {
 using ROW_GROUPS = std::pair<std::vector<std::vector<std::vector<uint64_t>>>, std::vector<std::vector<json>>>;
@@ -64,7 +60,7 @@ using ROW_GROUP_BRIEF = std::tuple<std::string, int, uint64_t, std::vector<std::
 using TASK_CONTENT = std::pair<TaskType, std::vector<std::tuple<std::vector<uint8_t>, json>>>;
 const int kNumBatchInMap = 1000;  // iterator buffer size in row-reader mode
 
-class API_PUBLIC ShardReader {
+class MINDRECORD_API ShardReader {
  public:
   ShardReader();
 

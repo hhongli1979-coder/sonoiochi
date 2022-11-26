@@ -13,26 +13,27 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_RANDOM_CHOICE_WITH_MASK_CPU_KERNEL_H_
-#define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_RANDOM_CHOICE_WITH_MASK_CPU_KERNEL_H_
+#ifndef MINDSPORE_CCSRC_PLUGIN_DEVICE_CPU_KERNEL_RANDOM_CHOICE_WITH_MASK_CPU_KERNEL_H_
+#define MINDSPORE_CCSRC_PLUGIN_DEVICE_CPU_KERNEL_RANDOM_CHOICE_WITH_MASK_CPU_KERNEL_H_
 #include <vector>
 #include <random>
 #include <algorithm>
+#include <map>
 #include "plugin/device/cpu/kernel/cpu_kernel.h"
 #include "plugin/factory/ms_factory.h"
 
 namespace mindspore {
 namespace kernel {
-constexpr int MAX_INPUT_DIMS = 5;
-constexpr size_t INPUT_NUM = 1;
-constexpr size_t OUTPUT_NUM = 2;
-
-class RandomChoiceWithMaskCpuKernelMod : public DeprecatedNativeCpuKernelMod {
+class RandomChoiceWithMaskCpuKernelMod : public NativeCpuKernelMod {
  public:
   RandomChoiceWithMaskCpuKernelMod() = default;
   ~RandomChoiceWithMaskCpuKernelMod() override = default;
 
-  void InitKernel(const CNodePtr &kernel_node) override;
+  bool Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+            const std::vector<KernelTensorPtr> &outputs) override;
+
+  int Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+             const std::vector<KernelTensorPtr> &outputs, const std::map<uint32_t, tensor::TensorPtr> &) override;
 
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs) override;
@@ -43,20 +44,20 @@ class RandomChoiceWithMaskCpuKernelMod : public DeprecatedNativeCpuKernelMod {
     return support_list;
   }
 
- protected:
-  void InitInputOutputSize(const CNodePtr &kernel_node) override;
-
  private:
-  int32_t input_dim_size = 0;
-  int32_t input_total_count = 1;
-  int32_t count{0};
-  std::vector<int32_t> dims;
-  size_t input_shape_size{0};
-  size_t seed{0};
-  size_t seed2{0};
+  int32_t input_dim_size_ = 0;
+  int32_t input_total_count_ = 1;
+  int32_t count_{0};
+  std::vector<int32_t> dims_;
+  size_t input_shape_size_{0};
+  size_t seed_{0};
+  size_t seed2_{0};
   std::mt19937 generator_;
+
+  size_t batch_rank_{0};
+  size_t batch_size_{1};
 };
 }  // namespace kernel
 }  // namespace mindspore
 
-#endif  // MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_RANDOM_CHOICE_WITH_MASK_CPU_KERNEL_H_
+#endif  // MINDSPORE_CCSRC_PLUGIN_DEVICE_CPU_KERNEL_RANDOM_CHOICE_WITH_MASK_CPU_KERNEL_H_

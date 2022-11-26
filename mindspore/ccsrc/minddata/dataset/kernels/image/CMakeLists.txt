@@ -1,9 +1,7 @@
 file(GLOB_RECURSE _CURRENT_SRC_FILES RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} "*.cc")
 set_property(SOURCE ${_CURRENT_SRC_FILES} PROPERTY COMPILE_DEFINITIONS SUBMODULE_ID=mindspore::SubModuleId::SM_MD)
 add_subdirectory(lite_cv)
-if(ENABLE_ACL)
-    add_subdirectory(dvpp)
-endif()
+add_subdirectory(dvpp)
 add_library(kernels-image OBJECT
     adjust_brightness_op.cc
     adjust_contrast_op.cc
@@ -33,7 +31,9 @@ add_library(kernels-image OBJECT
     normalize_pad_op.cc
     pad_op.cc
     pad_to_size_op.cc
+    perspective_op.cc
     posterize_op.cc
+    rand_augment_op.cc
     random_adjust_sharpness_op.cc
     random_affine_op.cc
     random_auto_contrast_op.cc
@@ -79,6 +79,5 @@ add_library(kernels-image OBJECT
     vertical_flip_op.cc
     to_tensor_op.cc
     )
-if(ENABLE_ACL)
-    add_dependencies(kernels-image kernels-dvpp-image)
-endif()
+
+add_dependencies(kernels-image kernels-dvpp-image)

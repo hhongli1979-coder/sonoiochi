@@ -662,10 +662,10 @@ void FuncGraphManager::AddEdge(const AnfNodePtr &node, const AnfNodePtr &value) 
 void FuncGraphManager::MoveAllCNodeDropGraph(const FuncGraphPtr &source, const FuncGraphPtr &target,
                                              const ScopePtr &scope) {
   MS_EXCEPTION_IF_NULL(source);
-  AnfNodePtr source_return = source->get_return();
+  CNodePtr source_return = source->get_return();
   MS_EXCEPTION_IF_NULL(source_return);
   AnfNodePtr source_output = source->output();
-  AnfNodePtr source_prim = source_return->cast_ptr<CNode>()->input(0);
+  const auto &source_prim = source_return->input(0);
 
   int index = 0;
   (void)node_users_[source_prim].erase(make_pair(source_return, index));
@@ -704,8 +704,16 @@ void FuncGraphManager::OnEdgeAdded(const AnfNodePtr &node, int index, const AnfN
       }
     }
     if (IsPrimitiveCNode(node, prim::kPrimJ) || IsPrimitiveCNode(node, prim::kPrimVmap) ||
-        IsPrimitiveCNode(node, prim::kPrimTaylor)) {
+        IsPrimitiveCNode(node, prim::kPrimTaylor) || IsPrimitiveCNode(node, prim::kPrimShard)) {
       fg->AddMetaFgPrimValueNode(input);
+    }
+  } else if (IsPrimitiveCNode(node, prim::kPrimVmap) && IsPrimitiveCNode(input, prim::kPrimMakeTuple)) {
+    // To handle the model ensembling scenario in vmap, whose input is a celllist, taking an arbitrary function graph
+    // is sufficient.
+    constexpr int64_t kIndex1 = 1;
+    auto func_union = dyn_cast<CNode>(input);
+    if (IsValueNode<FuncGraph>(func_union->input(kIndex1))) {
+      fg->AddMetaFgPrimValueNode(func_union->input(kIndex1));
     }
   } else if (fg != nullptr && fg != input->func_graph()) {
     if (fg->AddFreeVariable(input)) {

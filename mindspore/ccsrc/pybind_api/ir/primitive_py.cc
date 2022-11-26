@@ -373,8 +373,7 @@ BaseRef PrimitivePy::RunCellHookFunction(const py::tuple &py_args) const {
       py::object co_name = py::getattr(code_obj, "co_name");
       if (std::string(py::str(co_name)) == "staging_specialize") {
         py::object name_obj = py::getattr(elem.second, "__name__");
-        MS_LOG(EXCEPTION) << "Decorating hook function " << py::str(name_obj)
-                          << " with '@ms_function' is not supported.";
+        MS_LOG(EXCEPTION) << "Decorating hook function " << py::str(name_obj) << " with '@jit' is not supported.";
       }
       SyncData(grad_output);
       py::tuple hook_fn_args = ConstructCellHookFnArgs(cell_id, iter->second, grad_output);
@@ -404,7 +403,7 @@ BaseRef PrimitivePy::RunVariableHookFunction(const py::tuple &py_args) const {
     py::object co_name = py::getattr(code_obj, "co_name");
     if (std::string(py::str(co_name)) == "staging_specialize") {
       py::object name_obj = py::getattr(elem.second, "__name__");
-      MS_LOG(EXCEPTION) << "Decorating hook function " << py::str(name_obj) << " with '@ms_function' is not supported.";
+      MS_LOG(EXCEPTION) << "Decorating hook function " << py::str(name_obj) << " with '@jit' is not supported.";
     }
     SyncData(grad_output);
     py::object ret = elem.second(py::make_tuple(grad_output));
@@ -673,28 +672,26 @@ void PrimitivePyAdapter::set_attached_primitive(const PrimitivePyPtr &prim) {
   attached_primitive_ = prim;
 }
 
-REGISTER_PYBIND_DEFINE(
-  Primitive_, ([](const py::module *m) {
-    (void)py::enum_<PrimType>(*m, "prim_type", py::arithmetic())
-      .value("unknown", PrimType::kPrimTypeUnknown)
-      .value("builtin", PrimType::kPrimTypeBuiltIn)
-      .value("py_infer_shape", PrimType::kPrimTypePyInfer)
-      .value("user_custom", PrimType::kPrimTypeUserCustom)
-      .value("py_infer_check", PrimType::kPrimTypePyCheck);
-    (void)py::class_<PrimitivePyAdapter, std::shared_ptr<PrimitivePyAdapter>>(*m, "Primitive_")
-      .def_readonly(PYTHON_PRIMITIVE_FLAG, &PrimitivePyAdapter::parse_info_)
-      .def(py::init<py::str &>())
-      .def("add_attr", &PrimitivePyAdapter::AddPyAttr, "add primitive attr")
-      .def("del_attr", &PrimitivePyAdapter::DelPyAttr, "del primitive attr")
-      .def("get_attr_dict", &PrimitivePyAdapter::GetAttrDict, "get primitive attr")
-      .def("set_prim_type", &PrimitivePyAdapter::set_prim_type, "Set primitive type.")
-      .def("set_const_prim", &PrimitivePyAdapter::set_const_prim, "Set primitive is const.")
-      .def("set_const_input_indexes", &PrimitivePyAdapter::set_const_input_indexes,
-           "Set primitive const input indexes.")
-      .def("set_signatures", &PrimitivePyAdapter::set_signatures, "Set primitive inputs signature.")
-      .def("add_backward_hook_fn", &PrimitivePyAdapter::AddBackwardHookFn, "Add primitive backward hook function.")
-      .def("remove_backward_hook_fn", &PrimitivePyAdapter::RemoveBackwardHookFn,
-           "Remove primitive backward hook function.")
-      .def("set_instance_name", &PrimitivePyAdapter::set_instance_name, "Set primitive instance name.");
-  }));
+void RegPrimitive(py::module *m) {
+  (void)py::enum_<PrimType>(*m, "prim_type", py::arithmetic())
+    .value("unknown", PrimType::kPrimTypeUnknown)
+    .value("builtin", PrimType::kPrimTypeBuiltIn)
+    .value("py_infer_shape", PrimType::kPrimTypePyInfer)
+    .value("user_custom", PrimType::kPrimTypeUserCustom)
+    .value("py_infer_check", PrimType::kPrimTypePyCheck);
+  (void)py::class_<PrimitivePyAdapter, std::shared_ptr<PrimitivePyAdapter>>(*m, "Primitive_")
+    .def_readonly(PYTHON_PRIMITIVE_FLAG, &PrimitivePyAdapter::parse_info_)
+    .def(py::init<py::str &>())
+    .def("add_attr", &PrimitivePyAdapter::AddPyAttr, "add primitive attr")
+    .def("del_attr", &PrimitivePyAdapter::DelPyAttr, "del primitive attr")
+    .def("get_attr_dict", &PrimitivePyAdapter::GetAttrDict, "get primitive attr")
+    .def("set_prim_type", &PrimitivePyAdapter::set_prim_type, "Set primitive type.")
+    .def("set_const_prim", &PrimitivePyAdapter::set_const_prim, "Set primitive is const.")
+    .def("set_const_input_indexes", &PrimitivePyAdapter::set_const_input_indexes, "Set primitive const input indexes.")
+    .def("set_signatures", &PrimitivePyAdapter::set_signatures, "Set primitive inputs signature.")
+    .def("add_backward_hook_fn", &PrimitivePyAdapter::AddBackwardHookFn, "Add primitive backward hook function.")
+    .def("remove_backward_hook_fn", &PrimitivePyAdapter::RemoveBackwardHookFn,
+         "Remove primitive backward hook function.")
+    .def("set_instance_name", &PrimitivePyAdapter::set_instance_name, "Set primitive instance name.");
+}
 }  // namespace mindspore

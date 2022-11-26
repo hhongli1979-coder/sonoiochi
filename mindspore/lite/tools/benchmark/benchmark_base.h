@@ -122,6 +122,7 @@ class MS_API BenchmarkFlags : public virtual FlagParser {
     AddFlag(&BenchmarkFlags::in_data_file_, "inDataFile", "Input data file, if not set, use random input", "");
     AddFlag(&BenchmarkFlags::config_file_, "configFile", "Config file", "");
     AddFlag(&BenchmarkFlags::device_, "device", "CPU | GPU | NPU | Ascend310 | Ascend310P", "CPU");
+    AddFlag(&BenchmarkFlags::provider_, "provider", "device provider litert | tensorrt", "litert");
     AddFlag(&BenchmarkFlags::cpu_bind_mode_, "cpuBindMode", "Input 0 for NO_BIND, 1 for HIGHER_CPU, 2 for MID_CPU.", 1);
     // MarkPerformance
     AddFlag(&BenchmarkFlags::loop_count_, "loopCount", "Run loop count", 10);
@@ -200,6 +201,7 @@ class MS_API BenchmarkFlags : public virtual FlagParser {
   std::vector<std::vector<int>> resize_dims_;
 
   std::string device_ = "CPU";
+  std::string provider_ = "litert";
   bool time_profiling_ = false;
   bool perf_profiling_ = false;
   std::string perf_event_ = "CYCLE";
@@ -239,7 +241,7 @@ class MS_API BenchmarkBase {
   int CompareStringData(const std::string &name, const std::vector<std::string> &calib_strings,
                         const std::vector<std::string> &output_strings);
 
-  int InitDumpConfigFromJson(char *path);
+  int InitDumpConfigFromJson(const char *path);
 
   int InitCallbackParameter();
 
@@ -272,10 +274,15 @@ class MS_API BenchmarkBase {
           return RET_ERROR;
         }
         castedMSShape.push_back(dim);
+        MS_CHECK_FALSE_MSG(SIZE_MUL_OVERFLOW(shapeSize, static_cast<size_t>(dim)), RET_ERROR, "mul overflow");
         shapeSize *= static_cast<size_t>(dim);
       }
 
       CheckTensor *calibTensor = iter->second;
+      if (calibTensor == nullptr) {
+        MS_LOG(ERROR) << "calibTensor is nullptr.";
+        return RET_ERROR;
+      }
       if (!CheckShapeValid(calibTensor->shape, castedMSShape)) {
         std::ostringstream oss;
         oss << "Shape of mslite output(";
@@ -289,6 +296,10 @@ class MS_API BenchmarkBase {
         oss << ") are different";
         std::cerr << oss.str() << std::endl;
         MS_LOG(ERROR) << oss.str().c_str();
+        return RET_ERROR;
+      }
+      if (calibTensor->data.size() != shapeSize) {
+        MS_LOG(ERROR) << "calibTensor data size " << calibTensor->data.size() << " is not equal to " << shapeSize;
         return RET_ERROR;
       }
       size_t errorCount = 0;
@@ -376,10 +387,15 @@ class MS_API BenchmarkBase {
           return RET_ERROR;
         }
         castedMSShape.push_back(size_t(dim));
+        MS_CHECK_FALSE_MSG(SIZE_MUL_OVERFLOW(shapeSize, static_cast<size_t>(dim)), RET_ERROR, "mul overflow");
         shapeSize *= static_cast<size_t>(dim);
       }
 
       CheckTensor *calibTensor = iter->second;
+      if (calibTensor == nullptr) {
+        MS_LOG(ERROR) << "calibTensor is nullptr.";
+        return RET_ERROR;
+      }
       if (!CheckShapeValid(calibTensor->shape, castedMSShape)) {
         std::ostringstream oss;
         oss << "Shape of mslite output(";
@@ -393,6 +409,10 @@ class MS_API BenchmarkBase {
         oss << ") are different";
         std::cerr << oss.str() << std::endl;
         MS_LOG(ERROR) << oss.str().c_str();
+        return RET_ERROR;
+      }
+      if (calibTensor->data.size() != shapeSize) {
+        MS_LOG(ERROR) << "calibTensor data size " << calibTensor->data.size() << " is not equal to " << shapeSize;
         return RET_ERROR;
       }
 
@@ -430,7 +450,7 @@ class MS_API BenchmarkBase {
     MS_ASSERT(data != nullptr);
     size_t elements_num = size / sizeof(T);
     (void)std::generate_n(static_cast<T *>(data), elements_num,
-                          [&]() { return static_cast<T>(distribution(random_engine_)); });
+                          [&, this]() { return static_cast<T>(distribution(random_engine_)); });
   }
 
   bool CheckShapeValid(const std::vector<size_t> &calib_output_shape, const std::vector<size_t> &real_output_shape) {

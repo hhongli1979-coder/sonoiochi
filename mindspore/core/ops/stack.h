@@ -44,6 +44,7 @@ class MIND_API Stack : public BaseOperator {
   /// \return axis.
   int64_t get_axis() const;
 };
+
 abstract::AbstractBasePtr StackInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                      const std::vector<abstract::AbstractBasePtr> &input_args);
 }  // namespace ops

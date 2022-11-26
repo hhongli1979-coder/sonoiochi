@@ -2,7 +2,7 @@
 
 # Convert models:
 function Convert() {
-  # $1:cfgFileList; $2:inModelPath; $3:outModelPath; $4:logFile; $5:resultFile; $6:failNotReturn;
+  # $1:cfgFileList; $2:inModelPath; $3:outModelPath; $4:logFile; $5:resultFile; $6:failNotReturn; $7:compileType
   fifo_file="fifo_file.txt"
   mkfifo ${fifo_file}
   exec 6<>${fifo_file}
@@ -12,7 +12,7 @@ function Convert() {
   fail=0
   local cfg_file_list model_info model_name extra_info model_type cfg_file_name model_file weight_file output_file \
         quant_type config_file train_model in_dtype out_dtype converter_result cfg_file calib_size export_mindir \
-        target_device encryption_flag
+        target_device encryption_flag input_format
   cfg_file_list=$1
   for cfg_file in ${cfg_file_list[*]}; do
     while read line; do
@@ -52,6 +52,9 @@ function Convert() {
         esac
         # set parameters
         model_file=$2"/"${model_name}
+        if [[ ${extra_info} == "parallel_predict" ]]; then
+          model_name=`echo ${model_name} | awk -F '/' '{print $1}'`
+        fi
         weight_file=""
         if [[ $model_fmk == "CAFFE" ]]; then
           model_file=${model_file}".prototxt"
@@ -68,6 +71,7 @@ function Convert() {
         export_mindir="MINDIR_LITE"
         target_device=""
         encryption_flag="false"
+        no_fusion="false"
         if [[ ${cfg_file_name} =~ "weightquant" ]]; then
           # models_weightquant_${suffix}.cfg
           suffix=${cfg_file_name: 19: -4}
@@ -79,14 +83,31 @@ function Convert() {
         elif [[ ${cfg_file_name} =~ "_ascend" ]]; then
           model_path=$2
           option_file="${model_path}/model_option/${model_name}.txt"
-          if [ -f "$option_file" ]; then
-            config_file=${option_file}
+          if [[ ${cfg_file_name} =~ "_lite" ]]; then
+            if [ -f "$option_file" ]; then
+              config_file=${option_file}
+            fi
           fi
           export_mindir="MINDIR"
           target_device="Ascend310"
           if [ ${model_fmk} != "TF" ]; then
             input_format="NHWC"
           fi
+        elif [[ ${cfg_file_name} =~ "_cloud" ]]; then
+          export_mindir="MINDIR"
+          encryption_flag="false"
+          if [[ ${input_shapes} != "" && ${input_names} != "" ]]; then
+            if [[ ${input_num} == "" ]]; then
+              input_num=1
+            fi
+            IFS="," read -r -a name_array <<< ${input_names}
+            IFS=":" read -r -a shape_array <<< ${input_shapes}
+            for i in $(seq 0 $((${input_num}-1)))
+            do
+              spec_shapes=${spec_shapes}${name_array[$i]}':'${shape_array[$i]}';'
+            done
+        fi
+
         elif [[ ${cfg_file_name} =~ "posttraining" ]]; then
           quant_type="PostTraining"
           output_file=${output_file}"_posttraining"
@@ -113,26 +134,31 @@ function Convert() {
         if [[ ${extra_info} =~ "fp16_weight" ]]; then
           fp16_weight="on"
         fi
+        if [[ ${extra_info} =~ "online_convert" ]]; then
+          no_fusion="true"
+        fi
         # start running converter
         echo "Convert ${model_name} ${quant_type} ......"
         echo ${model_name} >> "$4"
         echo './converter_lite  --fmk='${model_fmk}' --modelFile='${model_file}' --weightFile='${weight_file}' --outputFile='${output_file}\
              ' --inputDataType='${in_dtype}' --outputDataType='${out_dtype}' --inputShape="'${spec_shapes}'" --fp16='${fp16_weight}\
-             ' --configFile='${config_file}' --trainModel='${train_model} >> "$4"
-        if [[ ${cfg_file_name} =~ "_ascend" ]]; then
+             ' --configFile='${config_file}' --trainModel='${train_model}' --exportMindIR='${export_mindir} ' --device='${target_device}\
+             ' --encryption='${encryption_flag} ' --inputDataFormat='${input_format} '--NoFusion='${no_fusion}
+        if [[ ${cfg_file_name} =~ "_cloud" ]]; then
             ./converter_lite --fmk=${model_fmk} --modelFile=${model_file} --weightFile=${weight_file} --outputFile=${output_file}\
               --inputDataType=${in_dtype} --outputDataType=${out_dtype} --inputShape="${spec_shapes}" --fp16=${fp16_weight}\
-              --configFile=${config_file} --trainModel=${train_model} --exportMindIR=${export_mindir} --device=${target_device}\
-              --encryption=${encryption_flag} --inputDataFormat=${input_format} >> "$4"
+              --configFile=${config_file} --exportMindIR=${export_mindir} --NoFusion=${no_fusion} --encryption=${encryption_flag}\
+              --trainModel=${train_model} --device=${target_device} --inputDataFormat=${input_format} >> "$4" 
         else
             ./converter_lite --fmk=${model_fmk} --modelFile=${model_file} --weightFile=${weight_file} --outputFile=${output_file}\
               --inputDataType=${in_dtype} --outputDataType=${out_dtype} --inputShape="${spec_shapes}" --fp16=${fp16_weight}\
-              --configFile=${config_file} --trainModel=${train_model} >> "$4"
+              --configFile=${config_file} --trainModel=${train_model} --device=${target_device} >> "$4"
+            
         fi
         if [ $? = 0 ]; then
             converter_result='converter '${model_type}''${quant_type}' '${model_name}' pass';echo ${converter_result} >> $5
             local model_size
-            if [[ ${export_mindir} =~ "MINDIR" ]]; then
+            if [ "${export_mindir}"x == "MINDIR"x ]; then
               model_size=`ls ${output_file}.mindir  -l|awk -F ' ' '{print $5}'`
             else
               model_size=`ls ${output_file}.ms  -l|awk -F ' ' '{print $5}'`
@@ -227,6 +253,7 @@ function Run_Benchmark() {
       use_parallel_predict="false"
       if [[ ${extra_info} == "parallel_predict" ]]; then
         use_parallel_predict="true"
+        model_name=`echo ${model_name} | awk -F '/' '{print $1}'`
       fi
       if [[ ${model_name##*.} == "caffemodel" ]]; then
         model_name=${model_name%.*}
@@ -259,19 +286,41 @@ function Run_Benchmark() {
       elif [[ ${cfg_file_name} =~ "_compatibility" && ${spec_acc_limit} == "" ]]; then
         benchmark_mode="loop"
       fi
-      model_file=$2"/${model_name}${infix}.ms"
+      if [[ ${cfg_file_name} =~ "_cloud" ]]; then
+        model_file=$2"/${model_name}${infix}.mindir"
+      else
+        model_file=$2"/${model_name}${infix}.ms"
+      fi
+      if [[ ${use_parallel_predict} == "true" ]]; then
+        export BENCHMARK_WEIGHT_PATH=${model_file}
+      fi
       input_files=""
       output_file=""
       data_path=$3"/input_output/"
       if [[ ${input_num} == "" || ${input_num} == 1 ]]; then
-        input_files=${data_path}'input/'${model_name}'.ms.bin'
+        if [[ ${cfg_file_name} =~ "_cloud" ]]; then
+          input_files=${data_path}'input/'${model_name}'.bin'
+        else 
+          input_files=${data_path}'input/'${model_name}'.ms.bin'
+        fi
       else
-        for i in $(seq 1 $input_num)
-        do
-          input_files=${input_files}${data_path}'input/'${model_name}'.ms.bin_'$i','
-        done
+        if [[ ${cfg_file_name} =~ "_cloud" ]]; then
+          for i in $(seq 1 $input_num)
+          do
+            input_files=${input_files}${data_path}'input/'${model_name}'.bin_'$i','
+          done
+        else 
+          for i in $(seq 1 $input_num)
+          do
+            input_files=${input_files}${data_path}'input/'${model_name}'.ms.bin_'$i','
+          done
+        fi
       fi
-      output_file=${data_path}'output/'${model_name}'.ms.out'
+      if [[ ${cfg_file_name} =~ "_cloud" ]]; then
+        output_file=${data_path}'output/'${model_name}'.out'
+      else
+        output_file=${data_path}'output/'${model_name}'.ms.out'
+      fi
       # adjust threads
       threads="2"
       if [[ ${spec_threads} != "" ]]; then

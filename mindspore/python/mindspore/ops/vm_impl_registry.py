@@ -19,10 +19,32 @@ User debug operators registry.
 User can define a python implementation of primitive operator and
 register it with the registry, this mechanism applied for debugging currently.
 """
+from __future__ import absolute_import
+from __future__ import division
 
-from ._register_for_op import Registry
+from mindspore.ops._register_for_op import Registry
+from mindspore.ops.primitive import Primitive
 
-vm_impl_registry = Registry()
+
+class VmImplRegistry(Registry):
+    """Registry class for registry functions for vm_impl on Primitive or string."""
+
+    def register(self, prim):
+        """register the function."""
+
+        def deco(fn):
+            """Decorate the function."""
+            if isinstance(prim, str):
+                self[prim] = fn
+            elif issubclass(prim, Primitive):
+                self[id(prim)] = fn
+                self[prim.__name__] = fn
+            return fn
+
+        return deco
+
+
+vm_impl_registry = VmImplRegistry()
 """
 Register the python primitive debug implementation function of a primitive operator.
 
@@ -50,8 +72,7 @@ def get_vm_impl_fn(prim):
         function, vm function
 
     Examples:
-        >>> from mindspore.ops import vm_impl_registry
-        >>> from mindspore.ops.vm_impl_registry import get_vm_impl_fn
+        >>> from mindspore.ops import vm_impl_registry, get_vm_impl_fn
         ...
         >>> @vm_impl_registry.register("Type")
         ... def vm_impl_dtype(self):

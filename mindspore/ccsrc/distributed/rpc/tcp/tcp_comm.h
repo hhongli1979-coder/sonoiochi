@@ -19,7 +19,6 @@
 
 #include <string>
 #include <memory>
-#include <vector>
 #include <mutex>
 
 #include "actor/msg.h"
@@ -59,13 +58,13 @@ class TCPComm {
   bool StartServerSocket(const MemAllocateCallback &allocate_cb);
 
   // Connection operation for a specified destination.
-  bool Connect(const std::string &dst_url);
+  bool Connect(const std::string &dst_url, const MemFreeCallback &free_cb);
   bool IsConnected(const std::string &dst_url);
   bool Disconnect(const std::string &dst_url);
 
   // Send the message from the source to the destination.
   // The flag sync means if the message is sent directly or added to the task queue.
-  ssize_t Send(MessageBase *msg, bool sync = false);
+  bool Send(MessageBase *msg, size_t *const send_bytes, bool sync = false);
 
   // Force the data in the send buffer to be sent out.
   bool Flush(const std::string &dst_url);
@@ -75,14 +74,6 @@ class TCPComm {
 
   // Get the file descriptor of server socket.
   int GetServerFd() const;
-
-  /**
-   * @description: Set callback to free message for the connection specified by url.
-   * @param {string} &dst_url: The connection url.
-   * @param {MemFreeCallback} &free_cb: The callback which frees the real memory after message is sent to peer.
-   * @return {void}
-   */
-  void SetMessageFreeCallback(const std::string &dst_url, const MemFreeCallback &free_cb);
 
   /**
    * @description: Returns the allocating callback.

@@ -26,6 +26,7 @@
 namespace mindspore {
 constexpr auto kModelOptionCpuEnableFP16 = "mindspore.option.cpu.enable_fp16";
 constexpr auto kModelOptionGPUEnableFP16 = "mindspore.option.gpu.enable_fp16";
+constexpr auto kModelOptionNPUEnableFP16 = "mindspore.option.npu.enable_fp16";
 constexpr auto kModelOptionGPUEnableGLTexture = "mindspore.option.gpu.enable_gl_texture_";
 constexpr auto kModelOptionGPUGLContext = "mindspore.option.gpu.gl_context_";
 constexpr auto kModelOptionGPUGLDisplay = "mindspore.option.gpu.gl_display_";
@@ -48,8 +49,17 @@ constexpr auto KModelOptionAscendFusionSwitchCfgPath = "mindspore.option.ascend.
 constexpr auto kModelOptionAscendDynamicBatchSize = "mindspore.option.ascend.dynamic_batch_size";
 constexpr auto kModelOptionAscendDynamicImageSize = "mindspore.option.ascend.dynamic_image_size";
 constexpr auto kModelOptionAscendBufferOptimize = "mindspore.option.ascend.buffer_optimize";
+#ifdef USE_GLOG
+extern "C" {
+extern void mindspore_log_init();
+}
+#endif
 
-Context::Context() : data_(std::make_shared<Data>()) {}
+Context::Context() : data_(std::make_shared<Data>()) {
+#ifdef USE_GLOG
+  mindspore::mindspore_log_init();
+#endif
+}
 
 template <class T, typename U = std::remove_cv_t<std::remove_reference_t<T>>>
 static const U &GetValue(const std::shared_ptr<DeviceInfoContext::Data> &data, const std::string &key) {
@@ -157,7 +167,37 @@ std::vector<int32_t> Context::GetThreadAffinityCoreList() const {
   }
   return data_->affinity_core_list_;
 }
+void Context::SetBuiltInDelegate(DelegateMode mode) {
+  if (data_ == nullptr) {
+    MS_LOG(ERROR) << "Invalid context.";
+    return;
+  }
+  if (mode < kCoreML || mode > kNNAPI) {
+    MS_LOG(WARNING) << "Invalid built-in delegate mode: " << mode << ", do not enable any delegate.";
+    data_->delegate_mode_ = kNoDelegate;
+    return;
+  }
+  data_->delegate_mode_ = mode;
+  return;
+}
 
+DelegateMode Context::GetBuiltInDelegate() const {
+  if (data_ == nullptr) {
+    MS_LOG(ERROR) << "Invalid context.";
+    return kNoDelegate;
+  }
+  return data_->delegate_mode_;
+}
+
+std::shared_ptr<AbstractDelegate> Context::get_delegate() const {
+  if (data_ == nullptr) {
+    MS_LOG(ERROR) << "Invalid context.";
+    return nullptr;
+  }
+  return data_->delegate;
+}
+
+// deprecated
 void Context::SetDelegate(const std::shared_ptr<Delegate> &delegate) {
   if (data_ == nullptr) {
     MS_LOG(ERROR) << "Invalid context.";
@@ -166,6 +206,7 @@ void Context::SetDelegate(const std::shared_ptr<Delegate> &delegate) {
   data_->delegate = delegate;
 }
 
+// deprecated
 std::shared_ptr<Delegate> Context::GetDelegate() const {
   if (data_ == nullptr) {
     MS_LOG(ERROR) << "Invalid context.";
@@ -329,6 +370,22 @@ void *GPUDeviceInfo::GetGLDisplay() const {
     return nullptr;
   }
   return GetValue<void *>(data_, kModelOptionGPUGLDisplay);
+}
+
+void KirinNPUDeviceInfo::SetEnableFP16(bool is_fp16) {
+  if (data_ == nullptr) {
+    MS_LOG(ERROR) << "Invalid context.";
+    return;
+  }
+  data_->params[kModelOptionNPUEnableFP16] = is_fp16;
+}
+
+bool KirinNPUDeviceInfo::GetEnableFP16() const {
+  if (data_ == nullptr) {
+    MS_LOG(ERROR) << "Invalid context.";
+    return false;
+  }
+  return GetValue<bool>(data_, kModelOptionNPUEnableFP16);
 }
 
 void KirinNPUDeviceInfo::SetFrequency(int frequency) {

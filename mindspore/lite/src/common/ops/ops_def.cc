@@ -229,6 +229,8 @@ OP_TYPE(NLLLossGrad)
 OP_TYPE(FormatTranspose)
 OP_TYPE(GatherD)
 OP_TYPE(GroupNormFusion)
+OP_TYPE(Log1p)
+OP_TYPE(TensorScatterAdd)
 OP_TYPE_DEF_END(PrimitiveType)
 
 OP_SCHEMA_DEF(Abs)
@@ -389,6 +391,9 @@ OP_ATTR(axis, long)
 OP_SCHEMA_DEF_END(Concat)
 
 OP_SCHEMA_DEF(Attention)
+OP_ATTR(head_num, long)
+OP_ATTR(head_size, long);
+OP_ATTR(cross, bool)
 OP_SCHEMA_DEF_END(Attention)
 
 OP_SCHEMA_DEF(Conv2DBackpropFilterFusion)
@@ -493,6 +498,7 @@ OP_SCHEMA_DEF_END(Depend)
 OP_SCHEMA_DEF(DepthToSpace)
 OP_ATTR(block_size, long)
 OP_ATTR_ENUM_WITH_VALUE(format, Format, 0)
+OP_ATTR(mode, string)
 OP_SCHEMA_DEF_END(DepthToSpace)
 
 OP_SCHEMA_DEF(DetectionPostProcess)
@@ -880,6 +886,7 @@ OP_SCHEMA_DEF_END(Rsqrt)
 OP_SCHEMA_DEF(QuantDTypeCast)
 OP_ATTR(src_t, long)
 OP_ATTR(dst_t, long)
+OP_ATTR_WITH_VALUE(axis, long, 0)
 OP_SCHEMA_DEF_END(QuantDTypeCast)
 
 OP_SCHEMA_DEF(ScaleFusion)
@@ -1025,7 +1032,11 @@ OP_SCHEMA_DEF_END(TileFusion)
 
 OP_SCHEMA_DEF(TopKFusion)
 OP_ATTR_WITH_VALUE(sorted, bool, true)
+#ifdef GEN_SCHEMA_DEF
 OP_ATTR(axis, long)
+#else
+OP_ATTR_WITH_VALUE(axis, long, -1)
+#endif
 OP_ATTR(largest, long)
 OP_SCHEMA_DEF_END(TopKFusion)
 
@@ -1284,3 +1295,9 @@ OP_ATTR(num_groups, long)
 OP_ATTR_WITH_VALUE(epsilon, float, 1e-5)
 OP_ATTR_WITH_VALUE(affine, bool, true)
 OP_SCHEMA_DEF_END(GroupNormFusion)
+
+OP_SCHEMA_DEF(Log1p)
+OP_SCHEMA_DEF_END(Log1p)
+
+OP_SCHEMA_DEF(TensorScatterAdd)
+OP_SCHEMA_DEF_END(TensorScatterAdd)

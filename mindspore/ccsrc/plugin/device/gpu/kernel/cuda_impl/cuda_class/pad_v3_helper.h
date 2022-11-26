@@ -78,6 +78,9 @@ class PadV3HelperGpuKernel : public GpuKernelHelperBase {
     input_size_ = input_size_list_[0] / sizeof(T);
     output_size_ = output_size_list_[0] / sizeof(T);
     is_null_input_ = (out_flag == 1);
+    if (input_shapes[0].size() > kMaxDim) {
+      MS_EXCEPTION(ValueError) << "For PadV3 GPU, the max dim is " << kMaxDim << ", but got " << input_shapes[0].size();
+    }
     size_t expand_dim = kMaxDim - input_shapes[0].size();
     for (size_t i = 0; i < expand_dim; ++i) {
       input_shape_5d_.emplace_back(1);

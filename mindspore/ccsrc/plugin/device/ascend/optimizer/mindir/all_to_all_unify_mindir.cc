@@ -48,7 +48,7 @@ void ChangePrimitiveToAllToAllV(const AnfNodePtr &node) {
 
   auto prim = GetValueNode<PrimitivePtr>(neighbor_exchange->input(kCNodePrimitiveIdx));
   MS_EXCEPTION_IF_NULL(prim);
-  prim->Named::operator=(Named(kAllToAllVOpName));
+  prim->Named::operator=(Named(kAllToAllvOpName));
 }
 
 uint32_t GetRankSize(const std::string &group) {
@@ -89,8 +89,8 @@ CNodePtr AllToAllUnifyMindIR::CreateSplitNode(const FuncGraphPtr &graph, const C
   shape[LongToSize(split_dim)] /= split_count;
   std::vector<TypeId> dtypes(split_count, dtype);
   if (IsDynamic(shape)) {
-    auto min_shape = common::AnfAlgo::GetOutputMinShape(all_to_all_input, 0);
-    auto max_shape = common::AnfAlgo::GetOutputMaxShape(all_to_all_input, 0);
+    auto min_shape = common::AnfAlgo::GetOutputMinShape(all_to_all_input, 0UL);
+    auto max_shape = common::AnfAlgo::GetOutputMaxShape(all_to_all_input, 0UL);
     if (!min_shape.empty() && !max_shape.empty()) {
       max_shape[LongToSize(split_dim)] /= split_count;
       min_shape[LongToSize(split_dim)] /= split_count;
@@ -128,12 +128,12 @@ CNodePtr AllToAllUnifyMindIR::CreateAllToAllvNode(const FuncGraphPtr &graph, con
     MS_LOG(EXCEPTION) << "The node " << split->DebugString() << " should have at least one output, but got 0."
                       << trace::DumpSourceLines(split);
   }
-  std::vector<AnfNodePtr> all_to_all_v_input = {NewValueNode(std::make_shared<Primitive>(kAllToAllVOpName))};
+  std::vector<AnfNodePtr> all_to_all_v_input = {NewValueNode(std::make_shared<Primitive>(kAllToAllvOpName))};
   (void)all_to_all_v_input.insert(all_to_all_v_input.end(), split_outputs.begin(), split_outputs.end());
   auto all_to_all_v = NewCNode(all_to_all_v_input, graph);
   MS_EXCEPTION_IF_NULL(all_to_all_v);
-  auto single_shape = common::AnfAlgo::GetOutputDetailShape(split_outputs[0], 0);
-  auto single_type = common::AnfAlgo::GetOutputInferDataType(split_outputs[0], 0);
+  auto single_shape = common::AnfAlgo::GetOutputDetailShape(split_outputs[0], 0UL);
+  auto single_type = common::AnfAlgo::GetOutputInferDataType(split_outputs[0], 0UL);
   std::vector<TypeId> dtypes(split_count, single_type);
   std::vector<BaseShapePtr> shapes(split_count, single_shape);
   common::AnfAlgo::SetOutputTypeAndDetailShape(dtypes, shapes, all_to_all_v.get());
@@ -172,7 +172,7 @@ CNodePtr AllToAllUnifyMindIR::CreateConcatNode(const FuncGraphPtr &graph, const 
     MS_LOG(EXCEPTION) << "The node " << all_to_all_v->DebugString() << " should have at least one output, but got 0."
                       << trace::DumpSourceLines(all_to_all_v);
   }
-  std::vector<AnfNodePtr> concat_input = {NewValueNode(std::make_shared<Primitive>(kConcatOpName))};
+  std::vector<AnfNodePtr> concat_input = {NewValueNode(std::make_shared<Primitive>(kConcatDOpName))};
   (void)concat_input.insert(concat_input.end(), all_to_all_v_outputs.begin(), all_to_all_v_outputs.end());
   auto concat = NewCNode(concat_input, graph);
   MS_EXCEPTION_IF_NULL(concat);
@@ -184,18 +184,18 @@ CNodePtr AllToAllUnifyMindIR::CreateConcatNode(const FuncGraphPtr &graph, const 
   }
   single_shape[LongToSize(concat_dim)] *= split_count;
   if (IsDynamic(single_shape)) {
-    auto min_shape = common::AnfAlgo::GetOutputMinShape(all_to_all_v_outputs[0], 0);
-    auto max_shape = common::AnfAlgo::GetOutputMaxShape(all_to_all_v_outputs[0], 0);
+    auto min_shape = common::AnfAlgo::GetOutputMinShape(all_to_all_v_outputs[0], 0UL);
+    auto max_shape = common::AnfAlgo::GetOutputMaxShape(all_to_all_v_outputs[0], 0UL);
     if (!min_shape.empty() && !max_shape.empty()) {
       max_shape[LongToSize(concat_dim)] *= split_count;
       min_shape[LongToSize(concat_dim)] *= split_count;
     }
 
     common::AnfAlgo::SetOutputTypeAndDetailShape(
-      {common::AnfAlgo::GetOutputInferDataType(all_to_all_v_outputs[0], 0)},
+      {common::AnfAlgo::GetOutputInferDataType(all_to_all_v_outputs[0], 0UL)},
       {std::make_shared<abstract::Shape>(single_shape, min_shape, max_shape)}, concat.get());
   } else {
-    common::AnfAlgo::SetOutputInferTypeAndShape({common::AnfAlgo::GetOutputInferDataType(all_to_all_v_outputs[0], 0)},
+    common::AnfAlgo::SetOutputInferTypeAndShape({common::AnfAlgo::GetOutputInferDataType(all_to_all_v_outputs[0], 0UL)},
                                                 {single_shape}, concat.get());
   }
 

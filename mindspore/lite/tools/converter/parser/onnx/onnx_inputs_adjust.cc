@@ -382,6 +382,18 @@ STATUS AdjustResize(bool *need_update_manager, const CNodePtr &cnode) {
   return lite::RET_OK;
 }
 
+STATUS AdjustUnsqueeze(bool *need_update_manager, const CNodePtr &cnode) {
+  MS_ASSERT(cnode != nullptr);
+  MS_CHECK_TRUE_RET(!cnode->inputs().empty(), lite::RET_ERROR);
+  if (cnode->inputs().size() == opt::kInputSizeThree) {
+    auto new_input = cnode->inputs();
+    new_input.erase(new_input.begin() + opt::kInputIndexTwo);
+    cnode->set_inputs(new_input);
+    *need_update_manager = true;
+  }
+  return lite::RET_OK;
+}
+
 STATUS AdjustRandomNormal(const FuncGraphPtr &func_graph, const CNodePtr &cnode) {
   MS_ASSERT(func_graph != nullptr && cnode != nullptr);
   if (cnode->size() != 1) {
@@ -444,7 +456,7 @@ STATUS AdjustGatherD(const FuncGraphPtr &func_graph, const CNodePtr &cnode) {
 }
 }  // namespace
 
-bool OnnxInputAdjust::Adjust(const FuncGraphPtr &func_graph) {
+bool OnnxInputAdjust::Adjust(const FuncGraphPtr &func_graph, const converter::ConverterParameters &flag) {
   MS_ASSERT(func_graph != nullptr);
   auto manager = Manage(func_graph, true);
   if (manager == nullptr) {
@@ -475,7 +487,7 @@ bool OnnxInputAdjust::Adjust(const FuncGraphPtr &func_graph) {
     }
     if (opt::CheckPrimitiveType(node, prim::kPrimConstant)) {
       status = ReplaceConstant(func_graph, cnode);
-    } else if (opt::CheckPrimitiveType(node, prim::kPrimTranspose)) {
+    } else if (opt::CheckPrimitiveType(node, prim::kPrimTranspose) && flag.export_mindir != kMindIR) {
       status = ReplaceTransposeWithGraphInput(func_graph, cnode);
     } else if (opt::CheckPrimitiveType(node, prim::kPrimStridedSlice)) {
       status = AdjustStridedSlice(func_graph, cnode);
@@ -485,6 +497,8 @@ bool OnnxInputAdjust::Adjust(const FuncGraphPtr &func_graph) {
       status = AdjustRandomNormal(func_graph, cnode);
     } else if (opt::CheckPrimitiveType(node, prim::kPrimGatherD)) {
       status = AdjustGatherD(func_graph, cnode);
+    } else if (opt::CheckPrimitiveType(node, prim::kPrimUnsqueeze)) {
+      status = AdjustUnsqueeze(&need_update_manager, cnode);
     } else {
       continue;
     }

@@ -31,6 +31,7 @@ from mindspore.nn.wrap.loss_scale import DynamicLossScaleUpdateCell
 from mindspore.nn.optim import AdamWeightDecay
 from mindspore.nn.wrap.cell_wrapper import PipelineCell, _VirtualDatasetCell, TrainOneStepCell
 from mindspore.nn.wrap.loss_scale import _TrainPipelineWithLossScaleCell
+from mindspore.parallel._cost_model_context import _set_multi_subgraphs
 from mindspore.train import Model
 from mindspore.parallel import set_algo_parameters
 from parallel.utils.utils import BasicValidator
@@ -545,6 +546,7 @@ def test_pipeline_transformer_gradient_shard_true_sp():
     """
     set_auto_parallel_context(search_mode="sharding_propagation",
                               parallel_mode=ParallelMode.AUTO_PARALLEL)
+    _set_multi_subgraphs()
     set_algo_parameters(elementwise_op_strategy_follow=False, fully_use_devices=False)
     pipeline_single_transformer(grad_accumulation_shard=True)
 
@@ -567,6 +569,7 @@ def test_pipeline_transformer_gradient_shard_false_sp():
     """
     set_auto_parallel_context(search_mode="sharding_propagation",
                               parallel_mode=ParallelMode.AUTO_PARALLEL)
+    _set_multi_subgraphs()
     set_algo_parameters(elementwise_op_strategy_follow=False, fully_use_devices=False)
     pipeline_single_transformer(grad_accumulation_shard=False)
 
@@ -624,17 +627,15 @@ def test_transformer_wrong_dp_no_error():
 def test_transformer_wrong_semi_auto_dp_error():
     """
     Feature: test transformer api
-    Description: Test transformer exception scene
+    Description: Test transformer parallel batch with no check
     Expectation: Raise correct error.
     """
     set_auto_parallel_context(device_num=64, full_batch=False, parallel_mode=ParallelMode.SEMI_AUTO_PARALLEL,
                               pipeline_stages=pipeline_config.pipeline_stage, global_rank=0)
     check_config = TransformerOpParallelConfig(data_parallel=16, model_parallel=1, vocab_emb_dp=False)
-    with pytest.raises(ValueError):
-        net = Transformer(batch_size=4, src_seq_length=20, tgt_seq_length=10, encoder_layers=2,
-                          decoder_layers=2, hidden_size=64, num_heads=2, ffn_hidden_size=64,
-                          parallel_config=check_config)
-        del net
+    Transformer(batch_size=4, src_seq_length=20, tgt_seq_length=10, encoder_layers=2,
+                decoder_layers=2, hidden_size=64, num_heads=2, ffn_hidden_size=64,
+                parallel_config=check_config)
 
 
 def test_encoder():

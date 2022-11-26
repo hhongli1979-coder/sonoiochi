@@ -19,6 +19,7 @@
 #include <algorithm>
 #include "plugin/device/cpu/kernel/max_unpool3d_grad_cpu_kernel.h"
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
+#include "mindspore/core/ops/grad/max_unpool3d_grad.h"
 
 namespace mindspore {
 namespace kernel {
@@ -32,29 +33,41 @@ constexpr size_t kInputIndex3 = 3;
 constexpr size_t kInputIndex4 = 4;
 }  // namespace
 
-void MaxUnpool3DGradCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
-  MS_EXCEPTION_IF_NULL(kernel_node);
-  kernel_name_ = common::AnfAlgo::GetCNodeName(kernel_node);
-  node_wpt_ = kernel_node;
-  input_shape_ = AnfAlgo::GetInputDeviceShape(kernel_node, kInputIndex0);
-  grads_shape_ = AnfAlgo::GetInputDeviceShape(kernel_node, kInputIndex1);
-  indices_shape_ = AnfAlgo::GetInputDeviceShape(kernel_node, kInputIndex2);
-  output_shape_ = AnfAlgo::GetOutputDeviceShape(kernel_node, kInputIndex0);
-  data_format_ = common::AnfAlgo::GetNodeAttr<string>(kernel_node, FORMAT);
+bool MaxUnpool3DGradCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+                                       const std::vector<KernelTensorPtr> &outputs) {
+  MS_EXCEPTION_IF_NULL(base_operator);
+  kernel_name_ = base_operator->GetPrim()->name();
 
-  if (AnfAlgo::IsShapesDynamic({input_shape_, grads_shape_, indices_shape_, output_shape_})) {
-    return;
-  }
+  auto kernel_ptr = std::dynamic_pointer_cast<ops::MaxUnpool3DGrad>(base_operator);
+  MS_EXCEPTION_IF_NULL(kernel_ptr);
+  data_format_ = kernel_ptr->get_format();
 
-  auto kernel_attr = GetKernelAttrFromNode(kernel_node);
+  auto kernel_attr = GetKernelAttrFromTensors(inputs, outputs);
   std::vector<KernelAttr> support_list;
   (void)std::transform(func_list_.begin(), func_list_.end(), std::back_inserter(support_list),
                        [](const std::pair<KernelAttr, MaxUnpool3DGradFunc> &pair) { return pair.first; });
   auto [is_match, index] = MatchKernelAttr(kernel_attr, support_list);
   if (!is_match) {
-    MS_LOG(EXCEPTION) << "MaxUnpool3DGrad does not support this kernel data type: " << kernel_attr;
+    MS_LOG(ERROR) << "MaxUnpool3DGrad does not support this kernel data type: " << kernel_attr;
+    return false;
   }
   kernel_func_ = func_list_[index].second;
+  return true;
+}
+
+int MaxUnpool3DGradCpuKernelMod::Resize(const BaseOperatorPtr &base_operator,
+                                        const std::vector<KernelTensorPtr> &inputs,
+                                        const std::vector<KernelTensorPtr> &outputs,
+                                        const std::map<uint32_t, tensor::TensorPtr> &) {
+  if (int ret = KernelMod::Resize(base_operator, inputs, outputs); ret != KRET_OK) {
+    return ret;
+  }
+
+  input_shape_ = inputs[kIndex0]->GetDeviceShapeAdaptively();
+  grads_shape_ = inputs[kIndex1]->GetDeviceShapeAdaptively();
+  indices_shape_ = inputs[kIndex2]->GetDeviceShapeAdaptively();
+  output_shape_ = outputs[kIndex0]->GetDeviceShapeAdaptively();
+  return KRET_OK;
 }
 
 template <typename DATA_T>
@@ -67,19 +80,15 @@ void MaxUnpool3DGradCpuKernelMod::OutPutInitKernel(DATA_T *raw_output, size_t le
 template <typename DATA_T, typename INDICES_T>
 bool MaxUnpool3DGradCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr> &inputs,
                                                const std::vector<kernel::AddressPtr> &outputs) {
-  auto node = node_wpt_.lock();
-  if (!node) {
-    MS_LOG(EXCEPTION) << "node_wpt_ is expired.";
-  }
   CHECK_KERNEL_INPUTS_NUM(inputs.size(), kMaxUnpool3DGradInputsNum, kernel_name_);
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kMaxUnpool3DGradOutputsNum, kernel_name_);
   if (outputs[kInputIndex0]->size == 0) {
     MS_LOG(WARNING) << "MaxUnpool3DGrad output memory size should be greater than 0, but got 0.";
     return false;
   }
-  auto *raw_grads = reinterpret_cast<DATA_T *>(inputs[kInputIndex1]->addr);
-  auto *raw_indices = reinterpret_cast<INDICES_T *>(inputs[kInputIndex2]->addr);
-  auto *raw_output = reinterpret_cast<DATA_T *>(outputs[kInputIndex0]->addr);
+  auto *raw_grads = static_cast<DATA_T *>(inputs[kInputIndex1]->addr);
+  auto *raw_indices = static_cast<INDICES_T *>(inputs[kInputIndex2]->addr);
+  auto *raw_output = static_cast<DATA_T *>(outputs[kInputIndex0]->addr);
   auto num_batch = LongToSize(grads_shape_[kInputIndex0]);
   if (data_format_ == "NDHWC") {
     size_t odepth = LongToSize(grads_shape_[kInputIndex1]);
@@ -104,13 +113,12 @@ bool MaxUnpool3DGradCpuKernelMod::LaunchKernel(const std::vector<kernel::Address
           for (size_t i = 0; i < iheight; i++) {
             for (size_t j = 0; j < iwidth; j++) {
               ind_p_k_id = t * iwidth * iheight * num_channels + i * iwidth * num_channels + j * num_channels + k;
-              maxp = ind_p_k[ind_p_k_id];
+              maxp = static_cast<size_t>(ind_p_k[ind_p_k_id]);
               if (ind_p_k[ind_p_k_id] < 0 || maxp >= owidth * oheight * odepth) {
                 MS_LOG(EXCEPTION) << "MaxUnpool3DGrad: internal error, output_size D * H * W should "
                                      "be bigger than some indicis, now D * H * W is "
                                   << odepth * owidth * oheight << " and value of argmax is " << maxp << "."
                                   << std::endl;
-                return false;
               } else {
                 output_p_k[ind_p_k_id] = grads_p_k[maxp * num_channels + k];
               }
@@ -145,13 +153,12 @@ bool MaxUnpool3DGradCpuKernelMod::LaunchKernel(const std::vector<kernel::Address
           for (size_t i = 0; i < iheight; i++) {
             for (size_t j = 0; j < iwidth; j++) {
               ind_p_k_id = t * iheight * iwidth + i * iwidth + j;
-              maxp = ind_p_k[ind_p_k_id];
+              maxp = static_cast<size_t>(ind_p_k[ind_p_k_id]);
               if (ind_p_k[ind_p_k_id] < 0 || maxp >= owidth * oheight * odepth) {
                 MS_LOG(EXCEPTION) << "MaxUnpool3DGrad: internal error, output_size D * H * W should "
                                      "be bigger than some indicis, now D * H * W is "
                                   << odepth * owidth * oheight << " and value of argmax is " << maxp << "."
                                   << std::endl;
-                return false;
               } else {
                 output_p_k[ind_p_k_id] = grads_p_k[maxp];
               }

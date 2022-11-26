@@ -17,6 +17,7 @@
 #ifndef MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_CONJUGATE_TRANSPOSE_CPU_KERNEL_H_
 #define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_CONJUGATE_TRANSPOSE_CPU_KERNEL_H_
 
+#include <map>
 #include <vector>
 #include <unordered_map>
 #include <memory>
@@ -27,14 +28,20 @@
 
 namespace mindspore {
 namespace kernel {
-class ConjugateTransposeCpuKernelMod : public DeprecatedNativeCpuKernelMod {
+class ConjugateTransposeCpuKernelMod : public NativeCpuKernelMod {
  public:
   ConjugateTransposeCpuKernelMod() = default;
   ~ConjugateTransposeCpuKernelMod() override = default;
 
-  void InitKernel(const CNodePtr &kernel_node) override;
+  bool Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+            const std::vector<KernelTensorPtr> &outputs) override;
+
+  int Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+             const std::vector<KernelTensorPtr> &outputs, const std::map<uint32_t, tensor::TensorPtr> &) override;
+
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs) override;
+
   template <typename T>
   static void ConjComplexFunc(T *input, T *output, size_t start, size_t end);
 
@@ -114,7 +121,7 @@ class ConjugateTransposeCpuKernelMod : public DeprecatedNativeCpuKernelMod {
                      const int *output_shape);
   template <typename T>
   void TransposeDims(const T *in_data, T *out_data, const int *output_shape, const TransposeParameter *transpose_param,
-                     int task_id, int thread_num);
+                     const int task_id, const int thread_num);
 
   TransposeParameter transpose_param_;
   std::vector<int64_t> input_shape_;

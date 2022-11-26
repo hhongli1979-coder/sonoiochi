@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2021 Huawei Technologies Co., Ltd
+ * Copyright 2019-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -13,9 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
-#include <algorithm>
 #include "plugin/device/ascend/hal/device/profiling/profiling_utils.h"
+#include <algorithm>
 #include "kernel/kernel.h"
 #include "plugin/device/ascend/hal/device/profiling/profiling_manager.h"
 #include "backend/common/session/anf_runtime_algorithm.h"
@@ -57,7 +56,7 @@ ProfilingTraceInfo ProfilingUtils::GenerateProfilingTrace(const session::KernelG
   auto profiling_option = GetContextProfilingOption();
 
   ProfilingTraceInfo profiling_trace;
-  if (cnode_exec_order.empty()) {
+  if (cnode_exec_order.size() <= 1) {
     return profiling_trace;
   }
   GetTraceBegin(kernel_graph, profiling_option, &profiling_trace);
@@ -428,6 +427,23 @@ void ProfilingUtils::SetReportProfilingData(const std::vector<uint32_t> &task_id
                                             uint32_t rt_model_id) {
   GraphProfilingData report_data = {task_ids, stream_ids, graph_id, rt_model_id};
   (void)report_data_.emplace_back(report_data);
+}
+
+// Report MindSpore Framework data to Ascend Profiler
+void ProfilingUtils::ReportMindSporeFrameworkData() {
+  auto context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context);
+  auto device_id = context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
+  uint32_t graph_id = 0;
+  uint32_t rt_model_id = 0;
+  std::vector<CNodePtr> cnode_list;
+  std::vector<uint32_t> stream_ids;
+  std::vector<uint32_t> task_ids;
+  ProfilingReporter repoter(device_id, graph_id, rt_model_id, cnode_list, stream_ids, task_ids);
+  MS_LOG(INFO) << "Start to report MindSpore Framework data to Ascend Profiler.";
+  repoter.ReportParallelStrategy();
+  repoter.ReportMDTraceData();
+  MS_LOG(INFO) << "Stop to report MindSpore Framework data to Ascend Profiler.";
 }
 }  // namespace ascend
 }  // namespace device

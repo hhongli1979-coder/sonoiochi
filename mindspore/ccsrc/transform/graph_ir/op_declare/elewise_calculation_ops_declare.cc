@@ -20,6 +20,12 @@
 #include <string>
 
 namespace mindspore::transform {
+INPUT_MAP(ClipByValue) = {{1, INPUT_DESC(x)}, {2, INPUT_DESC(clip_value_min)}, {3, INPUT_DESC(clip_value_max)}};
+ATTR_MAP(ClipByValue) = EMPTY_ATTR_MAP;
+OUTPUT_MAP(ClipByValue) = {{0, OUTPUT_DESC(y)}};
+REG_ADPT_DESC(Clip, "Clip", ADPT_DESC(ClipByValue))
+REG_ADPT_DESC(ClipByValue, "ClipByValue", ADPT_DESC(ClipByValue))
+
 // Assign
 INPUT_MAP(Assign) = {{1, INPUT_DESC(ref)}, {2, INPUT_DESC(value)}};
 ATTR_MAP(Assign) = EMPTY_ATTR_MAP;
@@ -476,6 +482,13 @@ ATTR_MAP(SquareSumAll) = EMPTY_ATTR_MAP;
 OUTPUT_MAP(SquareSumAll) = {{0, OUTPUT_DESC(y1)}, {1, OUTPUT_DESC(y2)}};
 REG_ADPT_DESC(SquareSumAll, kNameSquareSumAll, ADPT_DESC(SquareSumAll))
 
+// SquareSumV1
+INPUT_MAP(SquareSumV1) = {{1, INPUT_DESC(x)}};
+ATTR_MAP(SquareSumV1) = {{"axis", ATTR_DESC(axis, AnyTraits<std::vector<int64_t>>())},
+                         {"keep_dims", ATTR_DESC(keep_dims, AnyTraits<bool>())}};
+OUTPUT_MAP(SquareSumV1) = {{0, OUTPUT_DESC(y)}};
+REG_ADPT_DESC(SquareSumV1, prim::kPrimSquareSumV1->name(), ADPT_DESC(SquareSumV1))
+
 // Maximum
 INPUT_MAP(Maximum) = {{1, INPUT_DESC(x1)}, {2, INPUT_DESC(x2)}};
 ATTR_MAP(Maximum) = EMPTY_ATTR_MAP;
@@ -537,7 +550,9 @@ REG_ADPT_DESC(NotEqual, kNameNotEqual, ADPT_DESC(NotEqual))
 
 // Log
 INPUT_MAP(Log) = {{1, INPUT_DESC(x)}};
-ATTR_MAP(Log) = EMPTY_ATTR_MAP;
+ATTR_MAP(Log) = {{"base", ATTR_DESC(base, AnyTraits<float>())},
+                 {"scale", ATTR_DESC(scale, AnyTraits<float>())},
+                 {"shift", ATTR_DESC(shift, AnyTraits<float>())}};
 OUTPUT_MAP(Log) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(Log, kNameLog, ADPT_DESC(Log))
 
@@ -665,4 +680,10 @@ INPUT_MAP(KLDiv) = {{1, INPUT_DESC(x)}, {2, INPUT_DESC(target)}};
 ATTR_MAP(KLDiv) = {{"reduction", ATTR_DESC(reduction, AnyTraits<std::string>())}};
 OUTPUT_MAP(KLDiv) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(KLDiv, kNameKLDiv, ADPT_DESC(KLDiv))
+
+// Erfinv
+INPUT_MAP(Erfinv) = {{1, INPUT_DESC(input_x)}};
+ATTR_MAP(Erfinv) = EMPTY_ATTR_MAP;
+OUTPUT_MAP(Erfinv) = {{0, OUTPUT_DESC(output_y)}};
+REG_ADPT_DESC(Erfinv, prim::kPrimErfinv->name(), ADPT_DESC(Erfinv))
 }  // namespace mindspore::transform

@@ -21,7 +21,6 @@
 #ifdef ENABLE_FP16
 #include "nnacl/fp16/sparse_to_dense_fp16.h"
 #endif
-#include "schema/model_generated.h"
 #include "schema/ops_generated.h"
 #include "src/litert/kernel_registry.h"
 
@@ -34,11 +33,19 @@ using mindspore::schema::PrimitiveType_SparseToDense;
 namespace mindspore::kernel {
 int SparseToDenseCPUKernel::Prepare() {
   MS_CHECK_TRUE_RET(in_tensors_.size() == C4NUM, RET_ERROR);
-  CHECK_NULL_RETURN(in_tensors_[FIRST_INPUT]);
-  CHECK_NULL_RETURN(in_tensors_[SECOND_INPUT]);
-  CHECK_NULL_RETURN(in_tensors_[THIRD_INPUT]);
-  CHECK_NULL_RETURN(in_tensors_[FOURTH_INPUT]);
+  CHECK_NULL_RETURN(in_tensors_[FIRST_INPUT]);   // arg: sparse_indices
+  CHECK_NULL_RETURN(in_tensors_[SECOND_INPUT]);  // arg: output_shape
+  CHECK_NULL_RETURN(in_tensors_[THIRD_INPUT]);   // arg: sparse_values
+  CHECK_NULL_RETURN(in_tensors_[FOURTH_INPUT]);  // arg: default_value
   MS_CHECK_TRUE_RET(out_tensors_.size() == C1NUM, RET_ERROR);
+
+  auto indices_type = in_tensors_[FIRST_INPUT]->data_type();
+  MS_CHECK_TRUE_RET((indices_type == kNumberTypeInt32) || (indices_type == kNumberTypeInt64), RET_ERROR);
+  MS_CHECK_TRUE_RET(in_tensors_[SECOND_INPUT]->data_type() == in_tensors_[FIRST_INPUT]->data_type(), RET_ERROR);
+  MS_CHECK_TRUE_RET(in_tensors_[SECOND_INPUT]->shape().size() == C1NUM, RET_ERROR);
+  MS_CHECK_TRUE_RET(in_tensors_[THIRD_INPUT]->shape().size() == C1NUM, RET_ERROR);
+  MS_CHECK_TRUE_RET(in_tensors_[FOURTH_INPUT]->data_type() == in_tensors_[THIRD_INPUT]->data_type(), RET_ERROR);
+
   CHECK_NULL_RETURN(out_tensors_[kOutputIndex]);
   sparse_values_ = in_tensors_[THIRD_INPUT]->data();
   CHECK_NULL_RETURN(sparse_values_);
@@ -53,6 +60,12 @@ int SparseToDenseCPUKernel::Prepare() {
 }
 
 int SparseToDenseCPUKernel::ReSize() {
+  if (in_tensors_.at(THIRD_INPUT)->data_type() != kNumberTypeFloat16 &&
+      in_tensors_.at(THIRD_INPUT)->data_type() != kNumberTypeFloat32) {
+    MS_LOG(ERROR) << in_tensors_.at(THIRD_INPUT)->tensor_name() << " data type "
+                  << in_tensors_.at(THIRD_INPUT)->data_type() << " is not support.";
+    return RET_ERROR;
+  }
   auto output = out_tensors_[kOutputIndex];
   int output_dim = static_cast<int>(output->shape().size());
   MS_CHECK_TRUE_MSG(output_dim <= DIMENSION_4D, RET_ERROR, "output_dim should <= 4");
@@ -144,7 +157,8 @@ int SparseToDenseCPUKernel::GenerateIndices() {
   int *sparse_indices = static_cast<int *>(input0->data());
   CHECK_NULL_RETURN(sparse_indices);
 
-  size_t index_dim = input0->shape().size();
+  auto input0_shape = input0->shape();
+  size_t index_dim = input0_shape.size();
   switch (index_dim) {
     case 0:
     case 1: {
@@ -156,7 +170,7 @@ int SparseToDenseCPUKernel::GenerateIndices() {
       break;
     }
     case 2: {
-      int real_dims = input0->shape().at(1);
+      int real_dims = input0_shape.at(1);
       MS_CHECK_TRUE_MSG(real_dims <= DIMENSION_4D, RET_ERROR, "shape invalid.");
       for (int i = 0; i < param_->index_num; i++) {
         for (int j = 0; j < DIMENSION_4D; j++) {

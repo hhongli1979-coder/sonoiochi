@@ -37,6 +37,9 @@ abstract::ShapePtr AssignInferShape(const PrimitivePtr &prim, const std::vector<
   auto variable_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(variable_shape_ptr)[kShape];
   auto value_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(value_shape_ptr)[kShape];
   auto shape_element = variable_shape_ptr->cast<abstract::ShapePtr>();
+  if (variable_shape_ptr->IsDynamic() || value_shape_ptr->IsDynamic()) {
+    return shape_element;
+  }
   if (variable_shape.size() != value_shape.size()) {
     if (variable_shape.size() == 1 && variable_shape[0] == 1 && value_shape.empty()) {
       return shape_element;
@@ -62,7 +65,7 @@ abstract::ShapePtr AssignInferShape(const PrimitivePtr &prim, const std::vector<
 TypePtr AssignInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(prim);
   auto prim_name = prim->name();
-  auto check_types = common_valid_types;
+  auto check_types = common_valid_types_with_complex;
   (void)check_types.emplace(kBool);
   auto value_type = input_args[1]->BuildType();
   auto variable_type = input_args[0]->BuildType();

@@ -46,7 +46,7 @@ class MuxRecvActor : public RecvActor {
   // it in the ready state to continue with the next request.
   void UpdateStatus() override;
 
-  // Mux recv actor need not set 'is_context_valid_' to be false, jusg leave it blank;
+  // Mux recv actor need not set 'is_context_valid_' to be false, just leave it blank;
   void ResetOpcontext() override {}
 
   // Finalize mux recv actor gracefully.
@@ -61,6 +61,9 @@ class MuxRecvActor : public RecvActor {
 
   // Parse finalize command message from received message.
   void ParseFinalizeReqData(size_t data_len, const MessageBase *const msg, bool *need_finalize) override;
+
+  // The callback set to rpc module to allocate message(Raw pointer).
+  void *AllocateMessage(size_t size);
 
   // Record the from actor aid when receive a message;
   AID from_actor_aid_;

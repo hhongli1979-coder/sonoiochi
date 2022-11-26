@@ -27,7 +27,6 @@ if(EXISTS ${CMAKE_C_COMPILER} AND EXISTS ${CMAKE_CXX_COMPILER})
         ${CMAKE_CURRENT_SOURCE_DIR}/aicpu_sharder/aicpu_async_event.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/aicpu_sharder/aicpu_context.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/aicpu_sharder/aicpu_pulse.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/aicpu_sharder/aicpu_sharder.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/random_choice_with_mask_kernels.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/gather_grad_kernels.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/environ/aicpu_environ_manager.cc
@@ -38,7 +37,11 @@ if(EXISTS ${CMAKE_C_COMPILER} AND EXISTS ${CMAKE_CXX_COMPILER})
         ${CMAKE_CURRENT_SOURCE_DIR}/replay_buffer/fifo_replay_buffer.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/replay_buffer/priority_replay_buffer.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/replay_buffer/priority_replay_buffer_kernels.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/concat_offset_kernel.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/drop_out_gen_mask_kernels.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/slice_grad_kernel.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/random_shuffle_kernel.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/range_kernel.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/replay_buffer/reservoir_replay_buffer.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/replay_buffer/reservoir_replay_buffer_kernels.cc
     )
@@ -65,14 +68,15 @@ if(EXISTS ${CMAKE_C_COMPILER} AND EXISTS ${CMAKE_CXX_COMPILER})
         -Wl,--no-whole-archive
         -Wl,-Bsymbolic
         -rdynamic
+        -s
         mindspore::protobuf_arm
         -pthread
     )
 
-    set(INSTALL_LIBRARY_DIR lib)
+    set(INSTALL_LIBRARY_DIR lib/plugin)
     install(TARGETS mindspore_aicpu_kernels OPTIONAL
         EXPORT mindspore_aicpu_kernels-targets
-        LIBRARY DESTINATION ${INSTALL_LIBRARY_DIR}
+        LIBRARY DESTINATION ${INSTALL_LIBRARY_DIR}/ascend
     )
 
 endif()

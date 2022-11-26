@@ -17,6 +17,7 @@
 #include <string>
 
 #include "ir/dtype.h"
+#include "utils/log_adapter.h"
 #include "utils/ms_utils.h"
 #include "abstract/param_validator.h"
 #include "abstract/ops/infer_functions.h"
@@ -313,7 +314,7 @@ AbstractBasePtr InferImplAllSwap(const AnalysisEnginePtr &, const PrimitivePtr &
     infer_max_size += *(data_pos + i);
   }
 
-  ShapeVector tensor_out_shape = {Shape::SHP_ANY, tensor_in_shape[1]};
+  ShapeVector tensor_out_shape = {Shape::kShapeDimAny, tensor_in_shape[1]};
   ShapeVector min_shape = {1, tensor_in_shape[1]};
 
   ShapeVector max_shape = {infer_max_size / tensor_in_shape[1], tensor_in_shape[1]};
@@ -417,26 +418,57 @@ AbstractBasePtr InferImplCast(const AnalysisEnginePtr &, const PrimitivePtr &pri
   return ret;
 }
 
-AbstractBasePtr InferImplGpuConvertToDynamicShape(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                                                  const AbstractBasePtrList &args_spec_list) {
+AbstractBasePtr InferImplIsDimUnknown(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                      const AbstractBasePtrList &args_spec_list) {
+  constexpr size_t input_size = 1;
   const std::string &op_name = primitive->name();
-  CheckArgsSize(op_name, args_spec_list, 1);
-  AbstractTensorPtr input = CheckArg<AbstractTensor>(op_name, args_spec_list, 0);
+  CheckArgsSize(op_name, args_spec_list, input_size);
+  auto abs = args_spec_list[0];
+  if (!abs->isa<AbstractSequence>()) {
+    MS_EXCEPTION(TypeError) << "The input of " << op_name << " should be tuple but got " << abs->ToString();
+  }
+  auto abs_seq = abs->cast<AbstractSequencePtr>();
+  return std::make_shared<AbstractScalar>(std::make_shared<BoolImm>(abs_seq->dynamic_len()), kBool);
+}
 
-  ShapeVector input_shape = input->shape()->shape();
-  int32_t input_rank = SizeToInt(input_shape.size());
-  ShapeVector inferred_shape(input_rank, Shape::SHP_ANY);
-  ShapeVector min_shape(input_rank, 1);
-  ShapeVector max_shape = input_shape;
-
-  ShapePtr shape = std::make_shared<Shape>(inferred_shape, min_shape, max_shape);
-  return std::make_shared<AbstractTensor>(input->element(), shape);
+AbstractBasePtr InferImplIsShapeUnknown(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                        const AbstractBasePtrList &args_spec_list) {
+  constexpr size_t input_size = 1;
+  const std::string &op_name = primitive->name();
+  CheckArgsSize(op_name, args_spec_list, input_size);
+  auto abs = args_spec_list[0];
+  if (!abs->isa<AbstractSequence>()) {
+    MS_EXCEPTION(TypeError) << "The input of " << op_name << " should be tuple or list but got " << abs->ToString();
+  }
+  auto abs_seq = abs->cast<AbstractSequencePtr>();
+  bool is_shape_unknown = false;
+  if (abs_seq->dynamic_len()) {
+    is_shape_unknown = true;
+  } else {
+    auto &elements = abs_seq->elements();
+    for (size_t i = 0; i < elements.size(); ++i) {
+      auto cur = elements[i];
+      MS_EXCEPTION_IF_NULL(cur);
+      auto cur_val = cur->BuildValue();
+      MS_EXCEPTION_IF_NULL(cur_val);
+      if (cur_val == kAnyValue) {
+        is_shape_unknown = true;
+        break;
+      }
+    }
+  }
+  return std::make_shared<AbstractScalar>(std::make_shared<BoolImm>(is_shape_unknown), kBool);
 }
 
 AbstractBasePtr InferImplLoad(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
                               const AbstractBasePtrList &args_spec_list) {
   // Inputs: Ref/Tensor, universal
   CheckArgsSize(primitive->name(), args_spec_list, 2);
+  auto ref_abs = dyn_cast<abstract::AbstractRefTensor>(args_spec_list[0]);
+  if (ref_abs != nullptr) {
+    // Return tensor value if input is Ref.
+    return ref_abs->CloneAsTensor();
+  }
   return args_spec_list[0]->Broaden();
 }
 
@@ -519,6 +551,42 @@ AbstractBasePtr InferImplAdamApplyOneWithDecay(const AnalysisEnginePtr &, const 
   auto sub0 = ops::SubInfer(nullptr, primitive, {input3, mul5});
   AbstractBasePtrList rets = {add1, add0, sub0};
   return std::make_shared<AbstractTuple>(rets);
+}
+// Infer for MapTensor.default_value.
+AbstractBasePtr InferImplMapTensorGetDefaultValue(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                                  const AbstractBasePtrList &args_spec_list) {
+  CheckArgsSize(primitive->name(), args_spec_list, 1);
+  const auto &arg = args_spec_list[0];
+  MS_EXCEPTION_IF_NULL(arg);
+  auto abs_map_tensor = arg->cast_ptr<abstract::AbstractMapTensor>();
+  if (abs_map_tensor == nullptr) {
+    MS_EXCEPTION(TypeError) << "Expect MapTensor, but got " << arg->ToString();
+  }
+  return std::make_shared<AbstractScalar>(abs_map_tensor->default_value());
+}
+// Infer for MapTensor.permit_filter_value.
+AbstractBasePtr InferImplMapTensorGetPermitFilterValue(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                                       const AbstractBasePtrList &args_spec_list) {
+  CheckArgsSize(primitive->name(), args_spec_list, 1);
+  const auto &arg = args_spec_list[0];
+  MS_EXCEPTION_IF_NULL(arg);
+  auto abs_map_tensor = arg->cast_ptr<abstract::AbstractMapTensor>();
+  if (abs_map_tensor == nullptr) {
+    MS_EXCEPTION(TypeError) << "Expect MapTensor, but got " << arg->ToString();
+  }
+  return std::make_shared<AbstractScalar>(abs_map_tensor->permit_filter_value());
+}
+// Infer for MapTensor.evict_filter_value.
+AbstractBasePtr InferImplMapTensorGetEvictFilterValue(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                                      const AbstractBasePtrList &args_spec_list) {
+  CheckArgsSize(primitive->name(), args_spec_list, 1);
+  const auto &arg = args_spec_list[0];
+  MS_EXCEPTION_IF_NULL(arg);
+  auto abs_map_tensor = arg->cast_ptr<abstract::AbstractMapTensor>();
+  if (abs_map_tensor == nullptr) {
+    MS_EXCEPTION(TypeError) << "Expect MapTensor, but got " << arg->ToString();
+  }
+  return std::make_shared<AbstractScalar>(abs_map_tensor->evict_filter_value());
 }
 }  // namespace abstract
 }  // namespace mindspore

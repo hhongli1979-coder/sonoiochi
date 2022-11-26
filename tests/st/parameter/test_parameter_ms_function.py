@@ -14,40 +14,16 @@
 # ==============================================================================
 import pytest
 import mindspore as ms
-from mindspore import context, Tensor, ms_function
+from mindspore import context, Tensor, jit
 from mindspore.common.parameter import Parameter
-from mindspore.common import ParameterTuple
-
-context.set_context(mode=context.GRAPH_MODE)
 
 
 @pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
-def test_parameter_ms_function_1():
-    """
-    Feature: Check the names of parameters.
-    Description: Check the name of parameter in ms_function.
-    Expectation: No exception.
-    """
-    param_a = Parameter(Tensor([1], ms.float32), name="name_a")
-    param_b = Parameter(Tensor([2], ms.float32), name="name_a")
-
-    @ms_function
-    def test_parameter_ms_function():
-        return param_a + param_b
-
-    with pytest.raises(RuntimeError, match="its name 'name_a' already exists."):
-        res = test_parameter_ms_function()
-        assert res == 3
-
-
-@pytest.mark.level1
-@pytest.mark.platform_arm_ascend_training
-@pytest.mark.platform_x86_ascend_training
-@pytest.mark.env_onecard
-def test_parameter_ms_function_2():
+@pytest.mark.parametrize('mode', [context.GRAPH_MODE])
+def test_parameter_ms_function_2(mode):
     """
     Feature: Check the names of parameters.
     Description: Check the name of parameter in ms_function.
@@ -56,74 +32,10 @@ def test_parameter_ms_function_2():
     param_a = Parameter(Tensor([1], ms.float32), name="name_a")
     param_b = param_a
 
-    @ms_function
+    @jit
     def test_parameter_ms_function():
         return param_a + param_b
 
+    context.set_context(mode=mode)
     res = test_parameter_ms_function()
     assert res == 2
-
-
-@pytest.mark.level1
-@pytest.mark.platform_arm_ascend_training
-@pytest.mark.platform_x86_ascend_training
-@pytest.mark.env_onecard
-def test_parameter_ms_function_3():
-    """
-    Feature: Check the names of parameters.
-    Description: Check the name of parameter in ms_function.
-    Expectation: No exception.
-    """
-    param_a = Parameter(Tensor([1], ms.float32))
-    param_b = Parameter(Tensor([2], ms.float32))
-
-    @ms_function
-    def test_parameter_ms_function():
-        return param_a + param_b
-
-    with pytest.raises(RuntimeError, match="its name 'Parameter' already exists."):
-        res = test_parameter_ms_function()
-        assert res == 3
-
-
-@pytest.mark.level1
-@pytest.mark.platform_arm_ascend_training
-@pytest.mark.platform_x86_ascend_training
-@pytest.mark.env_onecard
-def test_parameter_ms_function_4():
-    """
-    Feature: Check the names of parameters.
-    Description: Check the name of parameter in ms_function.
-    Expectation: No exception.
-    """
-    with pytest.raises(ValueError, match="its name 'name_a' already exists."):
-        param_a = ParameterTuple((Parameter(Tensor([1], ms.float32), name="name_a"),
-                                  Parameter(Tensor([2], ms.float32), name="name_a")))
-
-        @ms_function
-        def test_parameter_ms_function():
-            return param_a[0] + param_a[1]
-
-        res = test_parameter_ms_function()
-        assert res == 3
-
-
-@pytest.mark.level1
-@pytest.mark.platform_arm_ascend_training
-@pytest.mark.platform_x86_ascend_training
-@pytest.mark.env_onecard
-def test_parameter_ms_function_5():
-    """
-    Feature: Check the names of parameters.
-    Description: Check the name of parameter in ms_function.
-    Expectation: No exception.
-    """
-    with pytest.raises(ValueError, match="its name 'Parameter' already exists."):
-        param_a = ParameterTuple((Parameter(Tensor([1], ms.float32)), Parameter(Tensor([2], ms.float32))))
-
-        @ms_function
-        def test_parameter_ms_function():
-            return param_a[0] + param_a[1]
-
-        res = test_parameter_ms_function()
-        assert res == 3

@@ -70,7 +70,7 @@ int ControlFlowScheduler::SplitNonTailCallSubGraphs(std::vector<kernel::KernelEx
       return ret;
     }
     // append dst_kernels
-    std::copy(new_subgraphs.begin(), new_subgraphs.end(), std::back_inserter(*dst_kernels));
+    (void)std::copy(new_subgraphs.begin(), new_subgraphs.end(), std::back_inserter(*dst_kernels));
     // update partial_kernel_map
     for (auto &item : *partial_kernel_subgraph_index_map_) {
       auto &partial_node = item.first;
@@ -81,9 +81,9 @@ int ControlFlowScheduler::SplitNonTailCallSubGraphs(std::vector<kernel::KernelEx
       if (iter == subgraphs.end()) {
         continue;
       }
-      subgraphs.erase(iter);
+      (void)subgraphs.erase(iter);
       for (auto &new_subgraph : new_subgraphs) {
-        subgraphs.insert(iter, new_subgraph);
+        (void)subgraphs.insert(iter, new_subgraph);
       }
       partial_kernel->set_subgraph_kernels(subgraphs);
     }
@@ -111,7 +111,7 @@ std::set<kernel::KernelExec *> ControlFlowScheduler::GetNonTailCallSubGraphs(
     if (!kernel::KernelExecUtil::IsNonTailCallSubGraph(subgraph_kernel)) {
       continue;
     }
-    non_tail_subgraph_kernels.insert(kernel);
+    (void)non_tail_subgraph_kernels.insert(kernel);
   }
   return non_tail_subgraph_kernels;
 }
@@ -120,12 +120,15 @@ int ControlFlowScheduler::AdjustNodesForTailCallSubGraph(std::vector<kernel::Ker
                                                          std::vector<kernel::KernelExec *> *second_part_nodes) {
   auto tail_call = second_part_nodes->back();
   std::vector<kernel::KernelExec *> all_need_nodes{};
-  std::copy(tail_call->in_kernels().begin(), tail_call->in_kernels().end(), std::back_inserter(all_need_nodes));
+  (void)std::copy(tail_call->in_kernels().begin(), tail_call->in_kernels().end(), std::back_inserter(all_need_nodes));
   auto partials = kernel::KernelExecUtil::GetCallInputPartials(tail_call);
-  std::copy(partials.begin(), partials.end(), std::back_inserter(all_need_nodes));
+  (void)std::copy(partials.begin(), partials.end(), std::back_inserter(all_need_nodes));
   for (auto partial : partials) {
     for (auto input : partial->in_kernels()) {
-      if (input->op_parameter()->type_ == static_cast<int>(PRIM_IDENTITY)) {
+      MS_CHECK_TRUE_MSG(input != nullptr, RET_ERROR, "input is nullptr");
+      auto parameter = input->op_parameter();
+      MS_CHECK_TRUE_MSG(parameter != nullptr, RET_ERROR, "parameter is nullptr");
+      if (parameter->type_ == static_cast<int>(PRIM_IDENTITY)) {
         all_need_nodes.push_back(input);
       }
     }
@@ -135,11 +138,11 @@ int ControlFlowScheduler::AdjustNodesForTailCallSubGraph(std::vector<kernel::Ker
     if (IsContain(*second_part_nodes, need)) {
       continue;
     }
-    auto is_need = [&need](kernel::KernelExec *node) { return node == need; };
+    auto is_need = [&need](const kernel::KernelExec *node) { return node == need; };
     auto iter = std::find_if(first_part_nodes->begin(), first_part_nodes->end(), is_need);
     MS_CHECK_TRUE_MSG(iter != first_part_nodes->end(), RET_ERROR, "graph is not right");
-    second_part_nodes->insert(second_part_nodes->begin(), *iter);
-    first_part_nodes->erase(iter);
+    (void)second_part_nodes->insert(second_part_nodes->begin(), *iter);
+    (void)first_part_nodes->erase(iter);
   }
   return RET_OK;
 }
@@ -150,7 +153,7 @@ int ControlFlowScheduler::SplitSubGraphNodesIntoTwoParts(kernel::SubGraphKernel 
   auto nodes = subgraph_kernel->nodes();
 
   // get the position of the last non-tail call op.
-  auto is_non_tail_call = [](kernel::KernelExec *node) { return kernel::KernelExecUtil::IsNonTailCall(node); };
+  auto is_non_tail_call = [](const kernel::KernelExec *node) { return kernel::KernelExecUtil::IsNonTailCall(node); };
   auto last_non_tail_call_iter = std::find_if(nodes.rbegin(), nodes.rend(), is_non_tail_call);
   auto distance = nodes.rend() - last_non_tail_call_iter;
   if (distance == 0) {
@@ -159,7 +162,13 @@ int ControlFlowScheduler::SplitSubGraphNodesIntoTwoParts(kernel::SubGraphKernel 
   }
 
   // change last non-tail call property as is tail call
-  reinterpret_cast<CallParameter *>((*last_non_tail_call_iter)->op_parameter())->is_tail_call = true;
+  MS_CHECK_TRUE_MSG(*last_non_tail_call_iter != nullptr, RET_ERROR, "last_non_tail_call_iter is nullptr");
+  auto parameter = reinterpret_cast<CallParameter *>((*last_non_tail_call_iter)->op_parameter());
+  if (parameter == nullptr) {
+    MS_LOG(ERROR) << "parameter is nullptr";
+    return RET_ERROR;
+  }
+  parameter->is_tail_call = true;
 
   for (auto iter = nodes.begin(); iter != nodes.begin() + distance; ++iter) {
     first_part_nodes->push_back(*iter);
@@ -225,7 +234,7 @@ void ControlFlowScheduler::AppendToProcessQ(std::vector<kernel::KernelExec *> *n
   for (auto &item : new_non_tail_call_subgraphs) {
     if (all_non_tail_subgraphs->find(item) == all_non_tail_subgraphs->end()) {
       to_process_q_.push(item);
-      all_non_tail_subgraphs->insert(item);
+      (void)all_non_tail_subgraphs->insert(item);
     }
   }
   return;
@@ -287,10 +296,10 @@ int ControlFlowScheduler::RecordAllNonTailCallLinkInfo(std::vector<kernel::Kerne
 void ControlFlowScheduler::RecordSubgraphCaller(const size_t &subgraph_index, kernel::KernelExec *partial_node) {
   if (more_than_once_called_partial_nodes_.find(subgraph_index) == more_than_once_called_partial_nodes_.end()) {
     std::set<kernel::KernelExec *> tmp_set{partial_node};
-    more_than_once_called_partial_nodes_.insert(
+    (void)more_than_once_called_partial_nodes_.insert(
       std::pair<size_t, std::set<kernel::KernelExec *>>{subgraph_index, tmp_set});
   } else {
-    more_than_once_called_partial_nodes_[subgraph_index].insert(partial_node);
+    (void)more_than_once_called_partial_nodes_[subgraph_index].insert(partial_node);
   }
 }
 
@@ -315,7 +324,8 @@ kernel::SubGraphKernel *ControlFlowScheduler::CreateEntranceSubGraph(kernel::Sub
     }
     src_tensors_->push_back(new_tensor);
     new_input_tensors.push_back(new_tensor);
-    kernel::KernelExecUtil::ReplaceSubGraphNodesInTensor(subgraph, old_tensor, new_tensor);
+    auto ret = kernel::KernelExecUtil::ReplaceSubGraphNodesInTensor(subgraph, old_tensor, new_tensor);
+    MS_CHECK_FALSE_MSG(ret != RET_OK, nullptr, "ReplaceSubGraphNodesInTensor failed.");
     subgraph->set_in_tensor(new_tensor, i);
   }
   auto entrance_subgraph = kernel::KernelExecUtil::CreateSubGraphKernel(
@@ -344,7 +354,7 @@ kernel::SubGraphKernel *ControlFlowScheduler::CreateExitSubGraph(kernel::SubGrap
     }
     src_tensors_->push_back(new_tensor);
     new_output_tensors.push_back(new_tensor);
-    kernel::KernelExecUtil::ReplaceSubGraphNodesOutTensor(subgraph, old_tensor, new_tensor);
+    (void)kernel::KernelExecUtil::ReplaceSubGraphNodesOutTensor(subgraph, old_tensor, new_tensor);
     subgraph->set_out_tensor(new_tensor, i);
   }
   auto exit_subgraph = kernel::KernelExecUtil::CreateSubGraphKernel({}, &new_output_tensors, &old_output_tensors,
@@ -374,11 +384,12 @@ kernel::SubGraphKernel *ControlFlowScheduler::AddOutputKernel(kernel::SubGraphKe
     }
     src_tensors_->push_back(new_tensor);
     new_output_tensors.push_back(new_tensor);
-    kernel::KernelExecUtil::ReplaceSubGraphNodesOutTensor(subgraph, old_tensor, new_tensor);
+    (void)kernel::KernelExecUtil::ReplaceSubGraphNodesOutTensor(subgraph, old_tensor, new_tensor);
     call_node->set_out_tensor(new_tensor, i);
     context_->ReplaceLinkInfoReceiverWithNewOne(new_tensor, old_tensor);
   }
   auto output_node = kernel::IdentityKernel::Create(new_output_tensors, old_output_tensors, this->context_);
+  MS_CHECK_FALSE_MSG(output_node == nullptr, nullptr, "Create Identity failed.");
   output_node->set_name(call_node->name() + "_output");
   kernel::KernelKey output_desc = call_node->desc();
   output_desc.type = PrimType_Inner_Identity;
@@ -410,6 +421,10 @@ int ControlFlowScheduler::GetSubGraphsWhichNeedBoundary() {
     std::vector<kernel::KernelExec *> all_call_nodes{};
     for (auto partial_node : item.second) {
       auto call_node = kernel::KernelExecUtil::GetPartialOutputCall(partial_node);
+      if (call_node == nullptr) {
+        MS_LOG(ERROR) << "call_node is nullptr.";
+        return RET_ERROR;
+      }
       all_call_nodes.push_back(call_node);
     }
 
@@ -425,7 +440,7 @@ int ControlFlowScheduler::GetSubGraphsWhichNeedBoundary() {
       continue;
     }
     for (auto partial_node : item.second) {
-      subgraphs_need_boundary_[subgraph].insert(partial_node);
+      (void)subgraphs_need_boundary_[subgraph].insert(partial_node);
     }
   }
   return RET_OK;
@@ -526,7 +541,7 @@ int ControlFlowScheduler::GetTailCallFinalSubgraphs(std::queue<kernel::KernelExe
     } else {
       final_graphs->push_back(subgraph);
     }
-    reviewed_graphs.insert(subgraph);
+    (void)reviewed_graphs.insert(subgraph);
   }
   return GetTailCallFinalSubgraphs(tail_call_q, final_graphs, reviewed_graphs);
 }
@@ -542,7 +557,7 @@ int ControlFlowScheduler::RecordTailCallLinkInfo(kernel::KernelExec *tail_call) 
     return ret;
   }
 
-  if (std::any_of(final_graphs.begin(), final_graphs.end(), [&tail_call](kernel::KernelExec *item) {
+  if (std::any_of(final_graphs.begin(), final_graphs.end(), [&tail_call](const kernel::KernelExec *item) {
         return item->out_tensors().size() != tail_call->out_tensors().size();
       })) {
     MS_LOG(DEBUG) << "not is mindir model, return ok.";
@@ -599,6 +614,7 @@ kernel::SubGraphKernel *ControlFlowScheduler::IsolatePartialInputs(kernel::SubGr
     new_partial_inputs.push_back(new_tensor);
   }
   auto identity_node = kernel::IdentityKernel::Create(old_partial_inputs, new_partial_inputs, this->context_);
+  MS_CHECK_TRUE_MSG(identity_node != nullptr, nullptr, "Create Identity kernel failed.");
   identity_node->set_name(partial->name() + "_input_identity");
   kernel::KernelKey identity_desc = partial->desc();
   identity_desc.type = PrimType_Inner_Identity;
@@ -613,7 +629,7 @@ kernel::SubGraphKernel *ControlFlowScheduler::IsolatePartialInputs(kernel::SubGr
   identity_node->AddOutKernel(partial);
   partial->set_in_kernels({identity_node});
   auto partial_iter = std::find(nodes.begin(), nodes.end(), partial);
-  nodes.insert(partial_iter, identity_node);
+  (void)nodes.insert(partial_iter, identity_node);
   auto subgraph_type = subgraph->subgraph_type();
   auto new_subgraph =
     kernel::KernelExecUtil::CreateSubGraphKernel(nodes, &inputs, &outputs, subgraph_type, *context_, schema_version_);
@@ -626,10 +642,10 @@ std::set<kernel::KernelExec *> ControlFlowScheduler::GetSameInputPartials() {
     for (auto input : item.first->in_tensors()) {
       if (input_partial_pairs.find(input) == input_partial_pairs.end()) {
         std::set<kernel::KernelExec *> partials{};
-        partials.insert(item.first);
+        (void)partials.insert(item.first);
         input_partial_pairs[input] = partials;
       } else {
-        input_partial_pairs[input].insert(item.first);
+        (void)input_partial_pairs[input].insert(item.first);
       }
     }
   }
@@ -638,7 +654,7 @@ std::set<kernel::KernelExec *> ControlFlowScheduler::GetSameInputPartials() {
   for (auto item : input_partial_pairs) {
     if (item.second.size() > 1) {
       for (auto partial : item.second) {
-        same_input_partials.insert(partial);
+        (void)same_input_partials.insert(partial);
       }
     }
   }
@@ -675,6 +691,7 @@ int ControlFlowScheduler::IsolateInputOfMultipleCalledGraph(std::vector<kernel::
     auto subgraph = item.first;
     std::vector<kernel::KernelExec *> input_partials{};
     for (auto input : subgraph->in_nodes()) {
+      MS_CHECK_TRUE_MSG(input->op_parameter() != nullptr, RET_ERROR, "op_parameter is nullptr.");
       if (input->op_parameter()->type_ == static_cast<int>(schema::PrimitiveType_PartialFusion)) {
         input_partials.push_back(input);
       }
@@ -704,13 +721,13 @@ int ControlFlowScheduler::IsolateInputOfMultipleCalledGraph(std::vector<kernel::
       auto partial_kernel = reinterpret_cast<kernel::PartialFusionKernel *>(partial_node->kernel());
       MS_CHECK_TRUE_MSG(partial_kernel != nullptr, RET_ERROR, "cast to partial kernel failed.");
       partial_kernel->set_subgraph_kernels({new_subgraph});
-      subgraphs_need_boundary_[new_subgraph].insert(partial_node);
+      (void)subgraphs_need_boundary_[new_subgraph].insert(partial_node);
     }
   }
 
   for (auto item : replace_pair) {
     auto old_subgrpah = item.first;
-    subgraphs_need_boundary_.erase(old_subgrpah);
+    (void)subgraphs_need_boundary_.erase(old_subgrpah);
   }
 
   // update all dst_kernels

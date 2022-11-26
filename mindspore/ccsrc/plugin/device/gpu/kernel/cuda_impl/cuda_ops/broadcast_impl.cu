@@ -126,10 +126,32 @@ struct MaximumFunc {
   __device__ __host__ __forceinline__ T operator()(const T &lhs, const T &rhs) { return lhs > rhs ? lhs : rhs; }
 };
 
+#ifndef _WIN32
 template <typename T>
 struct PowerFunc {
-  __device__ __host__ __forceinline__ T operator()(const T &lhs, const T &rhs) { return pow(lhs, rhs); }
+  __device__ __host__ __forceinline__ T operator()(const T &lhs, const T &rhs) {
+    return static_cast<T>(pow(static_cast<double>(lhs), static_cast<double>(rhs)));
+  }
 };
+
+#else
+template <typename T>
+struct PowerFunc {
+  __device__ __host__ __forceinline__ T operator()(const T &lhs, const T &rhs) {
+    return static_cast<T>(pow(static_cast<double>(lhs), static_cast<double>(rhs)));
+  }
+};
+
+template <>
+struct PowerFunc<float> {
+  __device__ __host__ __forceinline__ float operator()(const float &lhs, const float &rhs) { return pow(lhs, rhs); }
+};
+
+template <>
+struct PowerFunc<double> {
+  __device__ __host__ __forceinline__ double operator()(const double &lhs, const double &rhs) { return pow(lhs, rhs); }
+};
+#endif
 
 template <>
 struct PowerFunc<half> {
@@ -148,6 +170,29 @@ struct PowerFunc<half2> {
     return __float22half2_rn(base);
   }
 };
+
+#define POW_INTEGER_IMPL(T)                                                         \
+  template <>                                                                       \
+  struct PowerFunc<T> {                                                             \
+    __device__ __host__ __forceinline__ T operator()(const T &lhs, const T &rhs) {  \
+      T ret = 1;                                                                    \
+      T base = lhs;                                                                 \
+      T exp = rhs;                                                                  \
+      while (exp) {                                                                 \
+        if (exp & 1) {                                                              \
+          ret *= base;                                                              \
+        }                                                                           \
+        base *= base;                                                               \
+        exp /= 2;                                                                   \
+      }                                                                             \
+      return ret;                                                                   \
+    }                                                                               \
+  };
+
+POW_INTEGER_IMPL(int8_t)
+POW_INTEGER_IMPL(int16_t)
+POW_INTEGER_IMPL(int32_t)
+POW_INTEGER_IMPL(int64_t)
 
 template <typename T>
 struct RealDivFunc {
@@ -459,7 +504,7 @@ struct XDivyFunc<half2> {
 
 
 // XLogy check if lhs is less than epsilon, XLogy support half, float, double
-template <typename T>
+template <typename T, typename IsInteger = void>
 struct XLogyFunc {
   // default T is float
   __device__ __host__ __forceinline__ T operator()(const T &lhs, const T &rhs) {
@@ -474,6 +519,27 @@ struct XLogyFunc {
     return res;
   }
 };
+
+#ifdef _WIN32
+template <typename T>
+struct XLogyFunc<T, typename std::enable_if<std::is_integral<T>::value>::type> {
+  __device__ __host__ __forceinline__ T operator()(const T &lhs, const T &rhs) {
+    double tmpLhs = static_cast<double>(lhs);
+    double tmpRhs = static_cast<double>(rhs);
+    return tmpLhs < kFloatEplison && tmpLhs > -kFloatEplison ? 0.0 : (tmpLhs * log(tmpRhs));
+  }
+};
+
+template <>
+struct XLogyFunc<bool> {
+  __device__ __host__ __forceinline__ bool operator()(const bool &lhs, const bool &rhs) {
+    if (!lhs || !rhs) {
+      return false;
+    }
+    return true;
+  }
+};
+#endif
 
 template <>
 struct XLogyFunc<Complex<float>> {
@@ -901,9 +967,34 @@ struct AbsGradFunc<half2> {
 
 template <typename T>
 struct SquaredDifferenceFunc {
-  __device__ __forceinline__ T operator()(const T &lhs, const T &rhs) {
+  __device__ __host__ __forceinline__ T operator()(const T &lhs, const T &rhs) {
     T diff = lhs - rhs;
     return diff * diff;
+  }
+  __device__ __host__ __forceinline__ Complex<T> operator()(const Complex<T> &lhs, const Complex<T> &rhs) {
+    Complex<T> diff = lhs - rhs;
+    Complex<T> conj_diff(diff.real(), -diff.imag());
+    return conj_diff * diff;
+  }
+};
+
+template <>
+struct SquaredDifferenceFunc<Complex<double>> {
+  __device__ __host__ __forceinline__ Complex<double> operator()(const Complex<double> &lhs,
+                                                                 const Complex<double> &rhs) {
+    Complex<double> diff = lhs - rhs;
+    Complex<double> conj_diff(diff.real(), -diff.imag());
+    return conj_diff * diff;
+  }
+};
+
+template <>
+struct SquaredDifferenceFunc<Complex<float>> {
+  __device__ __host__ __forceinline__ Complex<float> operator()(const Complex<float> &lhs,
+                                                                 const Complex<float> &rhs) {
+    Complex<float> diff = lhs - rhs;
+    Complex<float> conj_diff(diff.real(), -diff.imag());
+    return conj_diff * diff;
   }
 };
 
@@ -1172,6 +1263,9 @@ void ElewiseArithComplexKernel(const int &nums, enum BroadcastOpType op, const T
         <<<(nums + 255) / 256, 256, 0, stream>>>(nums, x0, x1, y);
     case BROADCAST_TYPE_XLOGY:
       return ElewiseArithComplexKernel<T1, T2, T3, XLogyFunc<Complex<T3>>>
+        <<<(nums + 255) / 256, 256, 0, stream>>>(nums, x0, x1, y);
+    case BROADCAST_TYPE_SQUARED_DIFFERENCE:
+      return ElewiseArithComplexKernel<T1, T2, T3, SquaredDifferenceFunc<Complex<T3>>>
         <<<(nums + 255) / 256, 256, 0, stream>>>(nums, x0, x1, y);
     default:
       break;
@@ -1619,6 +1713,11 @@ void BroadcastComplexArith(const std::vector<size_t> &x0_dims, const std::vector
         x0_dims[0], x0_dims[1], x0_dims[2], x0_dims[3], x0_dims[4], x0_dims[5], x0_dims[6], x1_dims[0], x1_dims[1],
         x1_dims[2], x1_dims[3], x1_dims[4], x1_dims[5], x1_dims[6], y_dims[0], y_dims[1], y_dims[2], y_dims[3],
         y_dims[4], y_dims[5], y_dims[6], x0, x1, y);
+    case BROADCAST_TYPE_SQUARED_DIFFERENCE:
+      return BroadcastComplexArithKernel<T1, T2, T3, SquaredDifferenceFunc<T3>><<<(size + 255) / 256, 256, 0, stream>>>(
+        x0_dims[0], x0_dims[1], x0_dims[2], x0_dims[3], x0_dims[4], x0_dims[5], x0_dims[6], x1_dims[0], x1_dims[1],
+        x1_dims[2], x1_dims[3], x1_dims[4], x1_dims[5], x1_dims[6], y_dims[0], y_dims[1], y_dims[2], y_dims[3],
+        y_dims[4], y_dims[5], y_dims[6], x0, x1, y);
     case BROADCAST_TYPE_COMPLEX:
       return BroadcastComplexArithKernel<T1, T2, T3, ComplexFunc<T3>><<<(size + 255) / 256, 256, 0, stream>>>(
         x0_dims[0], x0_dims[1], x0_dims[2], x0_dims[3], x0_dims[4], x0_dims[5], x0_dims[6], x1_dims[0], x1_dims[1],
@@ -1762,6 +1861,12 @@ template CUDA_LIB_EXPORT void BroadcastTo(const size_t &i0, const size_t &i1, co
                                           const size_t &o0, const size_t &o1, const size_t &o2, const size_t &o3,
                                           const size_t &o4, const size_t &o5, const size_t &o6, const size_t &o7,
                                           const half *input_addr, half *output_addr, cudaStream_t stream);
+
+template CUDA_LIB_EXPORT void BroadcastTo(const size_t &i0, const size_t &i1, const size_t &i2, const size_t &i3,
+                                          const size_t &i4, const size_t &i5, const size_t &i6, const size_t &i7,
+                                          const size_t &o0, const size_t &o1, const size_t &o2, const size_t &o3,
+                                          const size_t &o4, const size_t &o5, const size_t &o6, const size_t &o7,
+                                          const int8_t *input_addr, int8_t *output_addr, cudaStream_t stream);
 template CUDA_LIB_EXPORT void BroadcastTo(const size_t &i0, const size_t &i1, const size_t &i2, const size_t &i3,
                                           const size_t &i4, const size_t &i5, const size_t &i6, const size_t &i7,
                                           const size_t &o0, const size_t &o1, const size_t &o2, const size_t &o3,
@@ -1777,8 +1882,41 @@ template CUDA_LIB_EXPORT void BroadcastTo(const size_t &i0, const size_t &i1, co
                                           const size_t &o0, const size_t &o1, const size_t &o2, const size_t &o3,
                                           const size_t &o4, const size_t &o5, const size_t &o6, const size_t &o7,
                                           const int64_t *input_addr, int64_t *output_addr, cudaStream_t stream);
+
+template CUDA_LIB_EXPORT void BroadcastTo(const size_t &i0, const size_t &i1, const size_t &i2, const size_t &i3,
+                                          const size_t &i4, const size_t &i5, const size_t &i6, const size_t &i7,
+                                          const size_t &o0, const size_t &o1, const size_t &o2, const size_t &o3,
+                                          const size_t &o4, const size_t &o5, const size_t &o6, const size_t &o7,
+                                          const uint8_t *input_addr, uint8_t *output_addr, cudaStream_t stream);
+template CUDA_LIB_EXPORT void BroadcastTo(const size_t &i0, const size_t &i1, const size_t &i2, const size_t &i3,
+                                          const size_t &i4, const size_t &i5, const size_t &i6, const size_t &i7,
+                                          const size_t &o0, const size_t &o1, const size_t &o2, const size_t &o3,
+                                          const size_t &o4, const size_t &o5, const size_t &o6, const size_t &o7,
+                                          const uint16_t *input_addr, uint16_t *output_addr, cudaStream_t stream);
+template CUDA_LIB_EXPORT void BroadcastTo(const size_t &i0, const size_t &i1, const size_t &i2, const size_t &i3,
+                                          const size_t &i4, const size_t &i5, const size_t &i6, const size_t &i7,
+                                          const size_t &o0, const size_t &o1, const size_t &o2, const size_t &o3,
+                                          const size_t &o4, const size_t &o5, const size_t &o6, const size_t &o7,
+                                          const uint32_t *input_addr, uint32_t *output_addr, cudaStream_t stream);
+template CUDA_LIB_EXPORT void BroadcastTo(const size_t &i0, const size_t &i1, const size_t &i2, const size_t &i3,
+                                          const size_t &i4, const size_t &i5, const size_t &i6, const size_t &i7,
+                                          const size_t &o0, const size_t &o1, const size_t &o2, const size_t &o3,
+                                          const size_t &o4, const size_t &o5, const size_t &o6, const size_t &o7,
+                                          const uint64_t *input_addr, uint64_t *output_addr, cudaStream_t stream);
 template CUDA_LIB_EXPORT void BroadcastTo(const size_t &i0, const size_t &i1, const size_t &i2, const size_t &i3,
                                           const size_t &i4, const size_t &i5, const size_t &i6, const size_t &i7,
                                           const size_t &o0, const size_t &o1, const size_t &o2, const size_t &o3,
                                           const size_t &o4, const size_t &o5, const size_t &o6, const size_t &o7,
                                           const bool *input_addr, bool *output_addr, cudaStream_t stream);
+template CUDA_LIB_EXPORT void BroadcastTo(const size_t &i0, const size_t &i1, const size_t &i2, const size_t &i3,
+                                          const size_t &i4, const size_t &i5, const size_t &i6, const size_t &i7,
+                                          const size_t &o0, const size_t &o1, const size_t &o2, const size_t &o3,
+                                          const size_t &o4, const size_t &o5, const size_t &o6, const size_t &o7,
+                                          const Complex<float> *input_addr, Complex<float> *output_addr,
+                                          cudaStream_t stream);
+template CUDA_LIB_EXPORT void BroadcastTo(const size_t &i0, const size_t &i1, const size_t &i2, const size_t &i3,
+                                          const size_t &i4, const size_t &i5, const size_t &i6, const size_t &i7,
+                                          const size_t &o0, const size_t &o1, const size_t &o2, const size_t &o3,
+                                          const size_t &o4, const size_t &o5, const size_t &o6, const size_t &o7,
+                                          const Complex<double> *input_addr, Complex<double> *output_addr,
+                                          cudaStream_t stream);

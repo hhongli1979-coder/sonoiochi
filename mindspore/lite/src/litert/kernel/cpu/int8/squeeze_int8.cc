@@ -38,11 +38,23 @@ SqueezeInt8CPUKernel::~SqueezeInt8CPUKernel() {
 }
 
 int SqueezeInt8CPUKernel::Prepare() {
+  CHECK_LESS_RETURN(in_tensors_.size(), C1NUM);
+  CHECK_LESS_RETURN(out_tensors_.size(), C1NUM);
+  CHECK_NULL_RETURN(in_tensors_[0]);
+  CHECK_NULL_RETURN(out_tensors_[0]);
+  if (in_tensors_[0]->data_type() != mindspore::kNumberTypeInt8 ||
+      out_tensors_[0]->data_type() != mindspore::kNumberTypeInt8) {
+    MS_LOG(ERROR) << "Datatype error, input0 data_type is " << in_tensors_[0]->data_type() << ", output data_type is "
+                  << out_tensors_[0]->data_type();
+    return RET_ERROR;
+  }
   quant_squeeze_param_ = new (std::nothrow) SqueezeQuantArg;
   if (quant_squeeze_param_ == nullptr) {
     MS_LOG(ERROR) << "new quant_squeeze_param_ failed.";
     return RET_ERROR;
   }
+  quant_squeeze_param_->in_quant_args_ = nullptr;
+  quant_squeeze_param_->out_quant_args_ = nullptr;
 
   quant_squeeze_param_->in_quant_args_ = reinterpret_cast<QuantArg *>(malloc(sizeof(QuantArg)));
   if (quant_squeeze_param_->in_quant_args_ == nullptr) {
@@ -56,7 +68,7 @@ int SqueezeInt8CPUKernel::Prepare() {
   auto in_quant_args = in_tensors_.front()->quant_params();
   MS_CHECK_TRUE_MSG(!in_quant_args.empty(), RET_ERROR, "Input quant_params cannot be empty.");
 
-  quant_squeeze_param_->in_quant_args_->scale_ = in_quant_args.front().scale;
+  quant_squeeze_param_->in_quant_args_->scale_ = static_cast<float>(in_quant_args.front().scale);
   quant_squeeze_param_->in_quant_args_->zp_ = in_quant_args.front().zeroPoint;
 
   auto out_quant_params = out_tensors_.front()->quant_params();

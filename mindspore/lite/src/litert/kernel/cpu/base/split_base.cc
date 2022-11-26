@@ -78,6 +78,15 @@ int SplitBaseCPUKernel::CheckAndInitSplitParam(const lite::Tensor &in_tensor, Sp
     for (int i = 0; i < param->num_split_; i++) {
       param->split_sizes_[i] = split_size;
     }
+  } else {
+    int64_t split_sizes_sum = 0;
+    for (int i = 0; i < param->num_split_; i++) {
+      split_sizes_sum += param->split_sizes_[i];
+    }
+    if (split_sizes_sum > input_shape[param->split_dim_]) {
+      MS_LOG(ERROR) << "Customer-based split sizes is not usable.";
+      return RET_ERROR;
+    }
   }
 
   if (param->split_sizes_[param->num_split_ - 1] == -1) {
@@ -133,8 +142,8 @@ int SplitBaseCPUKernel::Split(int task_id) {
 }
 
 static int SplitRun(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
-  CHECK_NULL_RETURN(cdata);
   auto g_kernel = reinterpret_cast<SplitBaseCPUKernel *>(cdata);
+  CHECK_NULL_RETURN(g_kernel);
   auto ret = g_kernel->Split(task_id);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "SplitRun error task_id[" << task_id << "] error_code[" << ret << "]";

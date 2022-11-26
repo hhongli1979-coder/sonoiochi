@@ -217,11 +217,12 @@ bool TensorList::IsCompatibleShape(const Tensor *src) {
   return true;
 }
 
-STATUS TensorList::Decode(const int *data) {
+STATUS TensorList::Decode(const int *data, size_t length) {
   if (data == nullptr) {
     MS_LOG(ERROR) << "data is nullptr";
     return RET_ERROR;
   }
+  MS_CHECK_LT(1, length, RET_ERROR);
   tensors_data_type_ = TypeId(data[0]);
   if (tensors_data_type_ < kTypeUnknown || tensors_data_type_ > kMonadTypeEnd) {
     MS_LOG(ERROR) << "TypeId illegal.";
@@ -231,6 +232,8 @@ STATUS TensorList::Decode(const int *data) {
     MS_LOG(ERROR) << "element shape size illegal.";
     return RET_ERROR;
   }
+  constexpr int kShapeIndexStart = 2;
+  MS_CHECK_LT(static_cast<size_t>(data[1] + kShapeIndexStart), length, RET_ERROR);
   for (int j = 0; j < data[1]; ++j) {
     element_shape_.push_back(data[2 + j]);
   }
@@ -248,9 +251,11 @@ STATUS TensorList::Decode(const int *data) {
   tensors_.reserve(tensors_num);
   int tensor_index = 2 + data[1] + 1;
   for (int i = 0; i < tensors_num; i++) {
+    MS_CHECK_LT(static_cast<size_t>(tensor_index), length, RET_ERROR);
     int tensor_dims_size = data[tensor_index++];
     std::vector<int> shape(tensor_dims_size);
     for (int j = 0; j < tensor_dims_size; j++) {
+      MS_CHECK_LT(static_cast<size_t>(tensor_index), length, RET_ERROR);
       shape[j] = data[tensor_index++];
     }
     auto tensor = new (std::nothrow) Tensor(tensors_data_type_, shape);
@@ -265,11 +270,11 @@ STATUS TensorList::Decode(const int *data) {
 
 bool TensorList::IsConst() const { return this->category_ == CONST_TENSOR || this->category_ == CONST_SCALAR; }
 
-TensorList *TensorList::CopyTensorList(const TensorList &src, bool copy_data, AllocatorPtr allocator) {
+TensorList *TensorList::CopyTensorList(const TensorList &src, bool copy_data, const AllocatorPtr &allocator) {
   auto *result = new TensorList;
   if (result == nullptr) {
     MS_LOG(ERROR) << "New tensor failed";
-    return nullptr;
+    return result;
   }
   result->data_type_ = src.data_type_;
   result->shape_ = src.shape_;
@@ -281,8 +286,8 @@ TensorList *TensorList::CopyTensorList(const TensorList &src, bool copy_data, Al
   result->set_tensor_name(src.tensor_name() + "_duplicate");
   auto src_tensor_dtype = src.tensors_data_type_;
   std::vector<std::vector<int> > tensor_shape{};
-  std::transform(src.tensors_.begin(), src.tensors_.end(), std::back_inserter(tensor_shape),
-                 [](const Tensor *tensor_item) { return tensor_item->shape(); });
+  (void)std::transform(src.tensors_.begin(), src.tensors_.end(), std::back_inserter(tensor_shape),
+                       [](const Tensor *tensor_item) { return tensor_item->shape(); });
 
   for (LiteQuantParam quant : src.quant_params()) {
     result->AddQuantParam(quant);
@@ -294,7 +299,6 @@ TensorList *TensorList::CopyTensorList(const TensorList &src, bool copy_data, Al
   result->MallocTensorListData(src_tensor_dtype, tensor_shape);
   if (copy_data) {
     for (size_t i = 1; i < src.tensors_.size(); ++i) {
-      auto src_tensor = src.tensors_;
       auto ret = Tensor::CopyTensorData(*(src.tensors_[i]), result->tensors_[i]);
       if (ret != RET_OK) {
         MS_LOG(ERROR) << "CopyTensorData error";

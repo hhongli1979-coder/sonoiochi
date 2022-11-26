@@ -23,13 +23,17 @@ namespace runtime {
 void AbstractActor::RunOpData(OpData<DeviceTensor> *const input_data, OpContext<DeviceTensor> *const context) {
   MS_EXCEPTION_IF_NULL(input_data);
   MS_EXCEPTION_IF_NULL(input_data->data_);
-  MS_EXCEPTION_IF_NULL(input_data->data_->GetPtr());
+  if (!input_data->data_->IsPtrValid()) {
+    MS_LOG(EXCEPTION) << "The input_data does not have a valid ptr of actor:" << GetAID().Name()
+                      << " with index:" << input_data->index_;
+  }
   MS_EXCEPTION_IF_NULL(context);
   auto &sequential_num = context->sequential_num_;
   (void)input_op_datas_[sequential_num].emplace_back(input_data);
 
   auto is_run = CheckRunningCondition(context);
-  MS_LOG(DEBUG) << "Actor(" << GetAID().Name() << ") receive the input op data and check running condition:" << is_run;
+  MS_LOG(DEBUG) << "Actor(" << GetAID().Name() << ") receive the input op data and check running condition:" << is_run
+                << ", sequential num:" << sequential_num;
   if (is_run) {
     Run(context);
   }
@@ -42,7 +46,8 @@ void AbstractActor::RunOpControl(AID *const input_control, OpContext<DeviceTenso
 
   auto is_run = CheckRunningCondition(context);
   MS_LOG(DEBUG) << "Actor(" << GetAID().Name()
-                << ") receive the input op control and check running condition:" << is_run;
+                << ") receive the input op control and check running condition:" << is_run
+                << ", sequential num:" << sequential_num;
   if (is_run) {
     Run(context);
   }
@@ -50,8 +55,10 @@ void AbstractActor::RunOpControl(AID *const input_control, OpContext<DeviceTenso
 
 void AbstractActor::RunBatchOpData(std::vector<OpData<DeviceTensor> *> *const batch_input_data,
                                    OpContext<DeviceTensor> *const context) {
+  MS_EXCEPTION_IF_NULL(context);
   MS_EXCEPTION_IF_NULL(batch_input_data);
-  MS_LOG(DEBUG) << "Actor(" << GetAID().Name() << ") receive the batch input op data.";
+  MS_LOG(DEBUG) << "Actor(" << GetAID().Name()
+                << ") receive the batch input op data, sequential num:" << context->sequential_num_;
   for (auto &input_data : *batch_input_data) {
     RunOpData(input_data, context);
   }
@@ -96,7 +103,7 @@ void AbstractActor::EraseInput(const OpContext<DeviceTensor> *context) {
     if (ret == 0) {
       std::string error_info = "Erase input data failed: " + GetAID().Name();
       // The sequential num may be invalid, can't set the promise value of context.
-      MS_LOG(ERROR) << error_info << ", sequential_num: " << context->sequential_num_;
+      MS_LOG(WARNING) << error_info << ", sequential_num: " << context->sequential_num_;
       return;
     }
   }
@@ -106,7 +113,7 @@ void AbstractActor::EraseInput(const OpContext<DeviceTensor> *context) {
     if (ret == 0) {
       std::string error_info = "Erase input controls failed: " + GetAID().Name();
       // The sequential num may be invalid, can't set the promise value of context.
-      MS_LOG(ERROR) << error_info << ", sequential_num: " << context->sequential_num_;
+      MS_LOG(WARNING) << error_info << ", sequential_num: " << context->sequential_num_;
       return;
     }
   }
@@ -121,7 +128,7 @@ void AbstractActor::InitOutputData() {
 
     // Identify whether the output data flag is kOutputDataFlagToStack.
     bool is_to_stack = (to_op_name.find(kStackActorNameSuffix) != std::string::npos);
-    int output_data_flag = (is_to_stack == true) ? kOutputDataFlagToStack : kOutputDataFlagInit;
+    size_t output_data_flag = is_to_stack ? kOutputDataFlagToStack : kOutputDataFlagInit;
 
     // Add the batch output data.
     if (TEST_FLAG(data_arrow->flag_, kOutputDataFlagBatch)) {
@@ -172,7 +179,7 @@ void AbstractActor::SendOutput(OpContext<DeviceTensor> *const context) {
     // The index of output data will be modified the real actor input index in the fusion actor, so need recovery the
     // fusion actor index before sending output data to the fusion actor.
     if (TEST_FLAG(output_data.second, kOutputDataFlagToFusion)) {
-      output_data.first->index_ = data_arrow_to_fusion_actor_indexs_.at(output_data_arrow.get());
+      output_data.first->index_ = SizeToInt(data_arrow_to_fusion_actor_indexs_.at(output_data_arrow.get()));
     }
 
     if (TEST_FLAG(output_data.second, kOutputDataFlagLastBatch)) {
@@ -231,7 +238,7 @@ void AbstractActor::SendOutput(OpContext<DeviceTensor> *const context) {
   }
 }
 
-AbstractActor *AbstractActor::FetchSubActorInFusionActor(const std::string &sub_actor_name) {
+AbstractActor *AbstractActor::FetchSubActorInFusionActor(const std::string &sub_actor_name) const {
   if (parent_fusion_actor_ == nullptr) {
     return nullptr;
   }

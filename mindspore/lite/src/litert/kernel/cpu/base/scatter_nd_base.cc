@@ -44,8 +44,11 @@ int ScatterNDCPUKernel::Prepare() {
 
 int ScatterNDCPUKernel::ReSize() {
   auto indices = in_tensors_[kScatterIndicesIndex];
+  CHECK_NULL_RETURN(indices);
   auto update = in_tensors_[kScatterUpdateIndex];
+  CHECK_NULL_RETURN(update);
   auto shape = in_tensors_[kScatterShapeIndex];
+  CHECK_NULL_RETURN(shape);
   auto indices_shape = indices->shape();
   auto update_shape = update->shape();
   auto shape_data = reinterpret_cast<int *>(shape->data());
@@ -53,6 +56,7 @@ int ScatterNDCPUKernel::ReSize() {
   int indices_rank = static_cast<int>(indices->shape().size());
   int update_rank = static_cast<int>(update->shape().size());
   auto shape_rank = shape->ElementsNum();
+  MS_CHECK_TRUE_MSG(!indices_shape.empty(), RET_ERROR, "indices_shape shouldn't be empty.");
   int indice_unit_rank = indices->shape().back();
 
   // check indices shape
@@ -100,10 +104,10 @@ int ScatterNDCPUKernel::ScatterND(int task_id) {
   CHECK_NULL_RETURN(update_data);
   CHECK_NULL_RETURN(output_data);
   param_->data_type_len = output_tensor->data_type() == kNumberTypeFloat16 ? FP16_DATA_TYPE_LEN : sizeof(float);
-  return DoScatterND(output_data, update_data, output_unit_offsets_.data(), param_, task_id);
+  return ScatterNDUpdate(output_data, update_data, output_unit_offsets_.data(), param_, task_id);
 }
 
-int ScatterNDRun(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
+int ScatterNDRun(void *cdata, int task_id, float, float) {
   auto kernel = static_cast<ScatterNDCPUKernel *>(cdata);
   CHECK_NULL_RETURN(kernel);
   return kernel->ScatterND(task_id);

@@ -132,7 +132,6 @@ void TaskGenerator::LaunchAddrCleanKernel(const CNodePtr &anf_node_ptr, AddressP
         MS_EXCEPTION_IF_NULL(input);
         MS_EXCEPTION_IF_NULL(device_address);
         input->addr = device_address->ptr_;
-        MS_EXCEPTION_IF_NULL(input->addr);
         input->size = device_address->size_;
         kernel_inputs->push_back(input);
       }
@@ -155,7 +154,7 @@ void TaskGenerator::LaunchAddrCleanKernel(const CNodePtr &anf_node_ptr, AddressP
       MS_LOG(DEBUG) << "AtomicAddClean clean workspace size:" << clean_workspace_indexs.size();
     }
   }
-  auto clear_mems = common::AnfAlgo::GetNodeAttr<std::vector<size_t>>(anf_node_ptr, kAttrAtomicAddMemSize);
+  auto clear_mems = common::AnfAlgo::GetNodeAttr<std::vector<int32_t>>(anf_node_ptr, kAttrAtomicAddMemSize);
   if (kernel_inputs->size() != clear_mems.size()) {
     MS_LOG(EXCEPTION) << "AtomicAddClean kernel inputs size not equal clear memory size, kernel inputs size:"
                       << kernel_inputs->size() << ",clean mem size" << clear_mems.size();
@@ -176,7 +175,7 @@ AddressPtrList TaskGenerator::GetTaskInput(const CNodePtr &node) {
     if (common::AnfAlgo::IsNoneInput(node, i)) {
       continue;
     }
-    auto input_index_in_graph = AnfAlgo::GetInputIndexInGraph(node, i);
+    auto input_index_in_graph = AnfAlgo::GetInputGraphIdxByKernelIdx(node, i);
     auto device_address = AnfAlgo::GetPrevNodeOutputAddr(node, input_index_in_graph);
     AddressPtr input = std::make_shared<Address>();
     MS_EXCEPTION_IF_NULL(input);

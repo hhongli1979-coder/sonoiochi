@@ -34,6 +34,7 @@ class AscendGraphOptimization {
   void OptimizeGraph(const KernelGraphPtr &graph);
   void OptimizeSingleOpGraph(const KernelGraphPtr &graph);
   void UnifyMindIR(const KernelGraphPtr &graph);
+  void OpAdaptation(const KernelGraphPtr &graph);
   void Reset();
 
  private:
@@ -53,7 +54,7 @@ class AscendGraphOptimization {
   void PostOptimization(const KernelGraphPtr &graph) const;
 
   // Graph Optimized level-3 interface
-  void CommOpReuse(const KernelGraphPtr &graph);
+  void CommOpReuse(const KernelGraphPtr &graph) const;
   void IRFusionOptimization(const KernelGraphPtr &graph);
   void UpdateRefOutputMap(const KernelGraphPtr &graph);
   void AddGraphToManager(const NotNull<KernelGraphPtr> graph, const NotNull<FuncGraphManagerPtr> manager,

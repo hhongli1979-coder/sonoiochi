@@ -304,7 +304,7 @@ class MS_CORE_API ValueDictionary : public Value {
   /// \brief Constructor of ValueDictionary.
   ///
   /// \param[in] key_values Define the set of keys and values of Dictionary.
-  explicit ValueDictionary(const std::vector<std::pair<std::string, ValuePtr>> &key_values) : key_values_(key_values) {}
+  explicit ValueDictionary(const std::vector<std::pair<ValuePtr, ValuePtr>> &key_values) : key_values_(key_values) {}
   /// \brief Destructor of ValueDictionary.
   ~ValueDictionary() override = default;
   MS_DECLARE_PARENT(ValueDictionary, Value)
@@ -320,11 +320,11 @@ class MS_CORE_API ValueDictionary : public Value {
   ///
   /// \param[in] key Define the keyword.
   /// \return The value associated with the keyword.
-  const ValuePtr operator[](const std::string &key) const;
+  const ValuePtr operator[](const ValuePtr &key) const;
   /// \brief The value of ValueDictionary object.
   ///
   /// \return The value of ValueDictionary object.
-  const std::vector<std::pair<std::string, ValuePtr>> &value() const { return key_values_; }
+  const std::vector<std::pair<ValuePtr, ValuePtr>> &value() const { return key_values_; }
   /// \brief Check whether the input is the current ValueDictionary object.
   ///
   /// \param[in] other Define a Value object.
@@ -344,10 +344,11 @@ class MS_CORE_API ValueDictionary : public Value {
     size_t index = 0;
     for (const auto &kv : key_values_) {
       // Only supports the key as string type currently.
-      std::string key = kv.first;
+      ValuePtr key = kv.first;
       ValuePtr value = kv.second;
+      MS_EXCEPTION_IF_NULL(key);
       MS_EXCEPTION_IF_NULL(value);
-      buffer << "'" << key << "': " << value->ToString();
+      buffer << "'" << key->ToString() << "': " << value->ToString();
       if (index != key_values_.size() - 1) {
         buffer << ", ";
       }
@@ -366,7 +367,7 @@ class MS_CORE_API ValueDictionary : public Value {
   std::string DumpText() const override { return ToString(); }
 
  private:
-  std::vector<std::pair<std::string, ValuePtr>> key_values_;
+  std::vector<std::pair<ValuePtr, ValuePtr>> key_values_;
 };
 using ValueDictionaryPtr = std::shared_ptr<ValueDictionary>;
 
@@ -378,7 +379,7 @@ class MS_CORE_API StringImm : public Value {
   /// \param[in] str Define the string.
   explicit StringImm(const std::string &str) noexcept
       : Value(kString), str_(str), hash_(std::hash<std::string>{}(str_)) {}
-  /// \brief Destructor of ValueDictionary.
+  /// \brief Destructor of StringImm.
   ~StringImm() override = default;
   MS_DECLARE_PARENT(StringImm, Value)
   /// \brief The hash value of the StringImm object.
@@ -466,6 +467,56 @@ class MS_CORE_API AnyValue final : public Value {
 };
 
 GVAR_DEF(ValuePtr, kAnyValue, std::make_shared<AnyValue>());
+
+enum ErrorValueType : int { kDead = 0, kPoly = 1 };
+
+/// \brief ErrorValue defines a class for DeadNode and PolyNode.
+class MS_CORE_API ErrorValue final : public Value {
+ public:
+  /// \brief Constructor of ErrorValue.
+  ///
+  /// \param[in] err_type Define the error value type.
+  explicit ErrorValue(ErrorValueType err_type) : err_type_(err_type) {}
+  /// \brief Destructor of RefKey.
+  ~ErrorValue() override = default;
+  MS_DECLARE_PARENT(ErrorValue, Value)
+  /// \brief The hash value of the ErrorValue object.
+  ///
+  /// \return The hash value.
+  std::size_t hash() const override { return tid(); }
+  /// \brief Check whether the input is the current ErrorValue object.
+  ///
+  /// \param[in] other Define a Value object.
+  /// \return Whether the input is the current ErrorValue object.
+  bool operator==(const Value &other) const override;
+  /// \brief Check whether the input is the current ErrorValue object.
+  ///
+  /// \param[in] other Define a ErrorValue object.
+  /// \return Whether the input is the current ErrorValue object.
+  bool operator==(const ErrorValue &other) const;
+  /// \brief Get abstract of the ErrorValue object.
+  ///
+  /// \return The abstract of the ErrorValue object.
+  abstract::AbstractBasePtr ToAbstract() override {
+    MS_LOG(EXCEPTION) << "ErrorValue(" << ToString() << ") can't be converted to abstract.";
+  }
+  /// \brief Check whether the value belongs to DeadNode.
+  ///
+  /// \return Whether the value belongs to DeadNode.
+  bool IsDead() const { return err_type_ == kDead; }
+  /// \brief Check whether the value belongs to PolyNode.
+  ///
+  /// \return Whether the value belongs to PolyNode.
+  bool IsPoly() const { return err_type_ == kPoly; }
+  /// \brief Show the ErrorValue object.
+  ///
+  /// \return The description of the ErrorValue object.
+  std::string ToString() const override { return IsDead() ? "DeadNode" : "PolyNode"; }
+
+ private:
+  ErrorValueType err_type_{kDead};
+};
+using ErrorValuePtr = std::shared_ptr<ErrorValue>;
 
 /// \brief Monad defines a Value class which is used in side effect.
 class MS_CORE_API Monad : public Value {

@@ -35,7 +35,7 @@ bool InplaceUpdateGpuKernelMod::Init(const BaseOperatorPtr &base_operator, const
     return false;
   }
   kernel_func_ = func_list_[index].second;
-  unit_size_ = abstract::TypeIdSize(kernel_attr.GetInputAttr(kIndex0).first);
+  unit_size_ = abstract::TypeIdSize(kernel_attr.GetInputAttr(kIndex0).dtype);
   indices_ = kernel_ptr_->get_indices();
   return true;
 }
@@ -78,6 +78,7 @@ void InplaceUpdateGpuKernelMod::ResetResource() noexcept {
   is_null_input_ = false;
   input_size_list_.clear();
   output_size_list_.clear();
+  workspace_size_list_.clear();
 }
 
 template <typename T>

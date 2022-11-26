@@ -16,14 +16,18 @@
 
 #include "plugin/device/cpu/kernel/tile_cpu_kernel.h"
 #include <algorithm>
+#include <map>
+#include <numeric>
+#include <functional>
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
 
 namespace mindspore {
 namespace kernel {
 namespace {
-constexpr size_t kTileInputsNum = 1;
-constexpr size_t kTileDynamicInputsNum = 2;
+constexpr size_t kTileInputsNum = 2;
 constexpr size_t kTileOutputsNum = 1;
+constexpr size_t kIndex0 = 0;
+constexpr size_t kIndex1 = 1;
 }  // namespace
 
 void TileCpuKernelMod::TileMultipleCompute() {
@@ -78,26 +82,17 @@ void TileCpuKernelMod::TileMultipleCompute() {
   }
 }
 
-void TileCpuKernelMod::TileTensorParamrInit(const CNodePtr &kernel_node) {
-  x_shape_ = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
-  y_shape_ = common::AnfAlgo::GetOutputInferShape(kernel_node, 0);
-  dtype_ = AnfAlgo::GetInputDeviceDataType(kernel_node, 0);
-  multiples_.clear();
-  size_t input_num = common::AnfAlgo::GetInputTensorNum(kernel_node);
-  if (input_num == kTileInputsNum) {
-    std::vector<int64_t> multiples_me = common::AnfAlgo::GetNodeAttr<std::vector<int64_t>>(kernel_node, "multiples");
-    (void)std::transform(multiples_me.begin(), multiples_me.end(), std::back_inserter(multiples_),
-                         [](const int64_t &value) { return static_cast<int>(value); });
-    TileMultipleCompute();
+bool TileCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+                            const std::vector<KernelTensorPtr> &outputs) {
+  MS_EXCEPTION_IF_NULL(base_operator);
+  kernel_name_ = base_operator->name();
+  input_num_ = inputs.size();
+  if (input_num_ != kTileInputsNum) {
+    MS_LOG(EXCEPTION) << "Tile's inputs number should be " << kTileInputsNum << ", but got " << input_num_;
   }
-}
 
-void TileCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
-  MS_EXCEPTION_IF_NULL(kernel_node);
-  kernel_name_ = common::AnfAlgo::GetCNodeName(kernel_node);
-  TileTensorParamrInit(kernel_node);
-  cnode_ptr_ = kernel_node;
-
+  multiples_.clear();
+  dtype_ = inputs[kIndex0]->GetDtype();
   launch_map_[kNumberTypeInt8] = &TileCpuKernelMod::LaunchKernel<int8_t>;
   launch_map_[kNumberTypeInt16] = &TileCpuKernelMod::LaunchKernel<int16_t>;
   launch_map_[kNumberTypeInt32] = &TileCpuKernelMod::LaunchKernel<int>;
@@ -107,22 +102,44 @@ void TileCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
   launch_map_[kNumberTypeUInt32] = &TileCpuKernelMod::LaunchKernel<uint32_t>;
   launch_map_[kNumberTypeUInt64] = &TileCpuKernelMod::LaunchKernel<uint64_t>;
   launch_map_[kNumberTypeFloat32] = &TileCpuKernelMod::LaunchKernel<float>;
+  launch_map_[kNumberTypeFloat16] = &TileCpuKernelMod::LaunchKernel<float16>;
+  launch_map_[kNumberTypeFloat64] = &TileCpuKernelMod::LaunchKernel<double>;
+  launch_map_[kNumberTypeComplex64] = &TileCpuKernelMod::LaunchKernel<complex64>;
+  launch_map_[kNumberTypeComplex128] = &TileCpuKernelMod::LaunchKernel<complex128>;
   launch_map_[kNumberTypeBool] = &TileCpuKernelMod::LaunchKernel<bool>;
 
   auto iter = launch_map_.find(dtype_);
   if (iter != launch_map_.end()) {
     launch_func_ = iter->second;
   } else {
-    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the dtype of input must be bool, int, float or uint, but got "
+    MS_LOG(EXCEPTION) << "For '" << kernel_name_
+                      << "', the dtype of input must be bool, int, float, uint or complex, but got "
                       << TypeIdToType(dtype_)->ToString();
+    return false;
   }
+  return true;
+}
+
+int TileCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+                             const std::vector<KernelTensorPtr> &outputs,
+                             const std::map<uint32_t, tensor::TensorPtr> &) {
+  if (int ret = KernelMod::Resize(base_operator, inputs, outputs); ret != KRET_OK) {
+    return ret;
+  }
+
+  x_shape_ = inputs[kIndex0]->GetShapeVector();
+  y_shape_ = outputs[kIndex0]->GetShapeVector();
+  multiple_shape_ = inputs[kIndex1]->GetShapeVector();
+  multiple_dtype_ = inputs[kIndex1]->GetDtype();
+
+  return KRET_OK;
 }
 
 bool TileCpuKernelMod::Launch(const std::vector<kernel::AddressPtr> &inputs, const std::vector<kernel::AddressPtr> &,
                               const std::vector<kernel::AddressPtr> &outputs) {
-  if (inputs.size() != kTileInputsNum && inputs.size() != kTileDynamicInputsNum) {
-    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the number of input must be " << kTileInputsNum << " or "
-                      << kTileDynamicInputsNum << ", but got " << inputs.size();
+  if (inputs.size() != kTileInputsNum) {
+    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the number of input must be " << kTileInputsNum << ", but got "
+                      << inputs.size();
   }
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kTileOutputsNum, kernel_name_);
   launch_func_(this, inputs, outputs);
@@ -133,21 +150,20 @@ template <typename T>
 void TileCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &outputs) {
   auto x_addr = reinterpret_cast<T *>(inputs[0]->addr);
   auto y_addr = reinterpret_cast<T *>(outputs[0]->addr);
-  auto cnode = cnode_ptr_.lock();
-  MS_EXCEPTION_IF_NULL(cnode);
-  size_t input_num = common::AnfAlgo::GetInputTensorNum(cnode);
-  if (input_num == kTileDynamicInputsNum) {
-    auto multiples_addr = reinterpret_cast<int32_t *>(inputs[1]->addr);
-    auto multiple_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(cnode, 1);
-    int64_t multiple_nums = 1;
-    for (size_t i = 0; i < multiple_shape.size(); ++i) {
-      multiple_nums *= multiple_shape[i];
-    }
+  multiples_.clear();
+  auto multiple_nums = std::accumulate(multiple_shape_.begin(), multiple_shape_.end(), 1, std::multiplies<int64_t>());
+  if (multiple_dtype_ == kNumberTypeInt32) {
+    auto multiples_addr = GetDeviceAddress<int32_t>(inputs, 1);
     for (size_t i = 0; i < LongToSize(multiple_nums); ++i) {
       (void)multiples_.emplace_back(multiples_addr[i]);
     }
-    TileMultipleCompute();
+  } else {
+    auto multiples_addr = GetDeviceAddress<int64_t>(inputs, 1);
+    for (size_t i = 0; i < LongToSize(multiple_nums); ++i) {
+      (void)multiples_.emplace_back(multiples_addr[i]);
+    }
   }
+  TileMultipleCompute();
 
   tile_parameter_.data_size_ = sizeof(T);
   if (one_dim_tile_) {

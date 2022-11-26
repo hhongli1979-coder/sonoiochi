@@ -21,6 +21,7 @@
 #include <functional>
 #include <string>
 #include <set>
+#include <fstream>
 #include "base/float16.h"
 #include "ops/fusion/conv2d_fusion.h"
 #include "ops/transpose.h"
@@ -33,8 +34,11 @@
 #include "nnacl/op_base.h"
 #include "src/common/log_util.h"
 #include "tools/converter/parser/parser_utils.h"
+#include "tools/optimizer/common/helper.h"
 #include "ops/op_utils.h"
 #include "ops/custom.h"
+#include "include/common/utils/anfalgo.h"
+#include "tools/optimizer/common/format_utils.h"
 
 namespace mindspore {
 namespace opt {
@@ -68,7 +72,7 @@ int DeduceDimConvertion(schema::Format src_format, schema::Format dst_format, st
 
 template <typename T>
 void TransposeData(const ShapeVector &origin_shape, const ShapeVector &cur_shape, const std::vector<int> &perm,
-                   T *const weight_data, std::vector<T> *buf) {
+                   const T *const weight_data, std::vector<T> *buf) {
   MS_ASSERT(weight_data != nullptr && buf != nullptr);
   MS_ASSERT(origin_shape.size() == cur_shape.size() && cur_shape.size() == perm.size());
   int count = 1;
@@ -99,9 +103,11 @@ void TransposeData(const ShapeVector &origin_shape, const ShapeVector &cur_shape
     int64_t new_pos = 0;
     for (const auto &pair_y : position_map) {
       if (INT_MUL_OVERFLOW(post_multiply[dim_map[pair_y.first]], pair_y.second)) {
+        MS_LOG(ERROR) << "int multiply overflow";
         return;
       }
       if (INT_ADD_OVERFLOW(new_pos, post_multiply[dim_map[pair_y.first]] * pair_y.second)) {
+        MS_LOG(ERROR) << "int add overflow";
         return;
       }
       new_pos += post_multiply[dim_map[pair_y.first]] * pair_y.second;
@@ -206,6 +212,7 @@ int CopyTensorDataFromTensorInfo(const tensor::TensorPtr &tensor_info,
       return RET_ERROR;
     }
     auto *origin_data = reinterpret_cast<int64_t *>(tensor_info->data_c());
+    MS_CHECK_TRUE_MSG(origin_data != nullptr, lite::RET_NULL_PTR, "origin_data is nullptr");
     for (size_t i = 0; i < data_count; ++i) {
       if (origin_data[i] > static_cast<int64_t>(INT32_MAX) || origin_data[i] < static_cast<int64_t>(INT32_MIN)) {
         MS_LOG(WARNING) << "int64 data " << origin_data[i] << " cannot fit into int32";
@@ -410,6 +417,7 @@ bool IsOpType(const BaseRef &n, const PrimitivePtr &prim) {
 bool IsRealCNodeKernel(const AnfNodePtr &node) {
   if (node == nullptr) {
     lite::ReturnCode::GetSingleReturnCode()->UpdateReturnCode(lite::RET_NULL_PTR);
+    MS_LOG(ERROR) << "node is nullptr";
     return false;
   }
   // parameter and value node is not a real cnode kernel
@@ -435,6 +443,7 @@ bool IsGraphKernel(const AnfNodePtr &node) {
   auto cnode = node->cast<CNodePtr>();
   if (cnode == nullptr) {
     lite::ReturnCode::GetSingleReturnCode()->UpdateReturnCode(lite::RET_NULL_PTR);
+    MS_LOG(ERROR) << "node is nullptr";
     return false;
   }
   auto input = cnode->input(kAnfPrimitiveIndex);
@@ -623,6 +632,7 @@ bool IsParallelSplitConvNode(const BaseRef &n) {
       prim = GetValueNode<PrimitivePtr>(anf_node);
     }
     if (prim == nullptr) {
+      MS_LOG(ERROR) << "prim is nullptr";
       return false;
     }
     int device_type =
@@ -646,6 +656,7 @@ bool IsConvNode(const BaseRef &n) {
       prim = GetValueNode<PrimitivePtr>(anf_node);
     }
     if (prim == nullptr) {
+      MS_LOG(ERROR) << "prim is nullptr";
       return false;
     }
 
@@ -665,6 +676,7 @@ bool IsConvNode(const BaseRef &n) {
 bool CheckIsAllInputsParam(const AnfNodePtr &node) {
   if (node == nullptr) {
     lite::ReturnCode::GetSingleReturnCode()->UpdateReturnCode(lite::RET_NULL_PTR);
+    MS_LOG(ERROR) << "node is nullptr";
     return false;
   }
   if (utils::isa<CNode>(node)) {
@@ -682,6 +694,7 @@ bool CheckIsAllInputsParam(const AnfNodePtr &node) {
 size_t GetOutputTensorNum(const AnfNodePtr &node) {
   if (node == nullptr) {
     lite::ReturnCode::GetSingleReturnCode()->UpdateReturnCode(lite::RET_NULL_PTR);
+    MS_LOG(ERROR) << "node is nullptr";
     return 0;
   }
   auto type = node->Type();
@@ -692,6 +705,7 @@ size_t GetOutputTensorNum(const AnfNodePtr &node) {
     auto tuple_type = type->cast<TuplePtr>();
     if (tuple_type == nullptr) {
       lite::ReturnCode::GetSingleReturnCode()->UpdateReturnCode(lite::RET_NULL_PTR);
+      MS_LOG(ERROR) << "typle_type is nullptr";
       return 0;
     }
     return tuple_type->size();
@@ -709,7 +723,7 @@ bool IsMultiOutputTensors(const FuncGraphPtr &graph, const AnfNodePtr &node) {
     lite::ReturnCode::GetSingleReturnCode()->UpdateReturnCode(lite::RET_NULL_PTR);
     return false;
   }
-  auto output_node_list = GetRealNodeUsedList(graph, node);
+  auto output_node_list = Helper::GetRealNodeUsedList(graph, node);
   if (output_node_list == nullptr) {
     MS_LOG(ERROR) << "output node list is nullptr";
     return false;
@@ -719,6 +733,14 @@ bool IsMultiOutputTensors(const FuncGraphPtr &graph, const AnfNodePtr &node) {
     return true;
   }
   return false;
+}
+
+AnfNodePtr GetTupleGetItemRealInput(const CNodePtr &tuple_get_item) {
+  if (tuple_get_item == nullptr || tuple_get_item->size() != kInputSizeThree) {
+    MS_LOG(ERROR) << "The node tuple_get_item must have 2 inputs!";
+    return nullptr;
+  }
+  return tuple_get_item->input(kRealInputNodeIndexInTupleGetItem);
 }
 
 size_t GetTupleGetItemOutIndex(const CNodePtr &tuple_get_item) {
@@ -870,9 +892,10 @@ ParameterPtr BuildIntVec2DParameterNode(const FuncGraphPtr &func_graph, const st
   MS_CHECK_TRUE_RET(param_node != nullptr, nullptr);
   param_node->set_name(node_name);
 
+  MS_CHECK_TRUE_RET(!data.empty(), nullptr);
   std::vector<int64_t> shape_vector;
   shape_vector.push_back(data.size());
-  shape_vector.push_back(2);
+  shape_vector.push_back(data.at(0).size());
 
   std::vector<int32_t> data_1d;
   for (auto pair : data) {
@@ -1079,6 +1102,62 @@ size_t GetOutputSize(const AnfNodePtr &anf_node) {
   return 1;
 }
 
+ShapeVector GetAnfNodeOutputShape(const AnfNodePtr &node, size_t output_idx) {
+  if (node == nullptr) {
+    MS_LOG(ERROR) << "anf_node is nullptr.";
+    return {};
+  }
+  auto as_value_node = node->cast<ValueNodePtr>();
+  if (as_value_node) {
+    auto value = as_value_node->value();
+    auto tensor = value->cast<tensor::TensorPtr>();
+    if (tensor) {
+      return tensor->shape_c();
+    }
+    return {};
+  }
+  auto base_shape = node->Shape();
+  if (base_shape == nullptr) {
+    MS_LOG(INFO) << "Failed to get shape from node " << node->fullname_with_scope();
+    return {};
+  }
+  if (base_shape->isa<abstract::Shape>()) {
+    if (output_idx != 0) {
+      MS_LOG(EXCEPTION) << "The node " << node->fullname_with_scope() << "is a single output node but got index ["
+                        << output_idx;
+    }
+    auto shape_ptr = base_shape->cast<abstract::ShapePtr>();
+    MS_EXCEPTION_IF_NULL(shape_ptr);
+    return shape_ptr->shape();
+  } else if (base_shape->isa<abstract::NoShape>()) {
+    return ShapeVector();
+  } else if (base_shape->isa<abstract::TupleShape>()) {
+    auto tuple_shape = base_shape->cast<abstract::TupleShapePtr>();
+    MS_EXCEPTION_IF_NULL(tuple_shape);
+    if (output_idx >= tuple_shape->size()) {
+      MS_LOG(EXCEPTION) << "Output index " << output_idx << "is larger than output number " << tuple_shape->size()
+                        << node->fullname_with_scope();
+    }
+    auto b_shp = (*tuple_shape)[output_idx];
+    if (b_shp->isa<abstract::Shape>()) {
+      auto shape_ptr = b_shp->cast<abstract::ShapePtr>();
+      MS_EXCEPTION_IF_NULL(shape_ptr);
+      return shape_ptr->shape();
+    } else if (b_shp->isa<abstract::NoShape>()) {
+      return ShapeVector();
+    } else if (b_shp->isa<abstract::TupleShape>()) {
+      MS_LOG(INFO) << "The output shape of node:" << node->fullname_with_scope() << " index:" << output_idx
+                   << " is a TupleShape:" << base_shape->ToString();
+      return ShapeVector();
+    } else {
+      MS_LOG(EXCEPTION) << "The output type of ApplyKernel index:" << output_idx
+                        << " should be a NoShape , ArrayShape or a TupleShape, but it is " << base_shape->ToString()
+                        << "node :" << node->fullname_with_scope() << ".";
+    }
+  }
+  return ShapeVector();
+}
+
 int GetDataTypeFromAnfNode(const AnfNodePtr &anf_node, TypeId *type_id) {
   if (anf_node == nullptr || type_id == nullptr) {
     MS_LOG(ERROR) << "anf_node or type_id is nullptr.";
@@ -1100,8 +1179,9 @@ int GetDataTypeFromAnfNode(const AnfNodePtr &anf_node, TypeId *type_id) {
     abstract_base = abstract_tuple->elements().front();
   }
   if (abstract_base == nullptr) {
-    MS_LOG(ERROR) << "Abstract of parameter is nullptr, " << anf_node->fullname_with_scope();
-    return RET_ERROR;
+    MS_LOG(INFO) << "Abstract of parameter is nullptr, " << anf_node->fullname_with_scope();
+    *type_id = kTypeUnknown;
+    return lite::RET_NOT_SUPPORT;
   }
   if (utils::isa<abstract::AbstractTensorPtr>(abstract_base)) {
     auto abstract_tensor = utils::cast<abstract::AbstractTensorPtr>(abstract_base);
@@ -1121,7 +1201,7 @@ int GetDataTypeFromAnfNode(const AnfNodePtr &anf_node, TypeId *type_id) {
   return RET_OK;
 }
 
-bool IsQuantParameterNode(const PrimitiveCPtr &prim) {
+bool IsQuantParameterNode(const PrimitivePtr &prim) {
   MS_CHECK_TRUE_RET(prim != nullptr, false);
   auto quant_attr = prim->GetAttr("quant_params");
   if (quant_attr != nullptr) {
@@ -1227,6 +1307,96 @@ bool CheckAndGetCnodeIndex(const CNodePtr &cnode, size_t *index, const Primitive
   }
   *index = dst_index;
   return true;
+}
+
+void PrintFuncGraph(const FuncGraphPtr &func_graph, const std::string &output_file) {
+  if (func_graph == nullptr) {
+    MS_LOG_WARNING << "input func_graph is nullptr";
+    return;
+  }
+  static int index = 0;
+  auto real_file = std::to_string(index++) + "_" + output_file + ".txt";
+  std::ofstream fp(real_file);
+  if (!fp.is_open()) {
+    MS_LOG(ERROR) << "Failed to create file " << real_file;
+    return;
+  }
+  auto nodes = func_graph->TopoSort(func_graph->get_return());
+  auto type_name = [](const AnfNodePtr &anf_node) -> std::string {
+    if (anf_node->cast<CNodePtr>()) {
+      return GetCNodeFuncName(anf_node->cast<CNodePtr>());
+    } else if (anf_node->cast<ParameterPtr>()) {
+      return "Parameter";
+    } else if (anf_node->cast<ValueNodePtr>()) {
+      return "ValueNode";
+    }
+    return anf_node->ToString();
+  };
+  for (auto &node : nodes) {
+    if (IsValueNode<Primitive>(node)) {
+      continue;
+    }
+    auto cnode = node->cast<CNodePtr>();
+    if (cnode == nullptr) {
+      fp << node->fullname_with_scope() << ", type: " << type_name(node)
+         << ", shape: " << GetAnfNodeOutputShape(node, 0) << std::endl;
+      fp << std::endl;
+      continue;
+    }
+    fp << node->fullname_with_scope() << ", type: " << type_name(node) << ", shape: " << GetAnfNodeOutputShape(node, 0)
+       << std::endl;
+    auto inputs = cnode->inputs();
+    for (auto &input : inputs) {
+      if (IsValueNode<Primitive>(input)) {
+        continue;
+      }
+      fp << "---input " << input->fullname_with_scope() << ", type: " << type_name(input)
+         << ", shape: " << GetAnfNodeOutputShape(input, 0) << std::endl;
+    }
+    auto prim = GetValueNode<PrimitivePtr>(cnode->input(0));
+    for (auto &attr : prim->attrs()) {
+      fp << "---attr " << attr.first << ": " << attr.second->ToString() << std::endl;
+    }
+    fp << std::endl;
+  }
+}
+
+#if !defined(_WIN32) && !defined(_WIN64)
+std::vector<KernelWithIndex> GetNodeInputs(const AnfNodePtr &anf_node) {
+  if (!anf_node) {
+    return {};
+  }
+  if (!anf_node->isa<CNode>()) {
+    return {{anf_node, 0}};
+  }
+  auto cnode = anf_node->cast<CNodePtr>();
+  std::vector<common::KernelWithIndex> inputs;
+  size_t input_num = common::AnfAlgo::GetInputTensorNum(cnode);
+  for (size_t input_idx = 0; input_idx < input_num; ++input_idx) {
+    const auto &pre_node_output = common::AnfAlgo::GetPrevNodeOutput(cnode, input_idx);
+    auto pre_node = pre_node_output.first;
+    if (opt::CheckPrimitiveType(pre_node, prim::kPrimMakeTuple) ||
+        opt::CheckPrimitiveType(pre_node, opt::kPrimMakeTupleV2)) {
+      auto tuple_inputs = GetNodeInputs(pre_node);
+      std::copy(tuple_inputs.begin(), tuple_inputs.end(), std::back_inserter(inputs));
+    } else {
+      inputs.push_back(pre_node_output);
+    }
+  }
+  return inputs;
+}
+#endif
+
+bool IsReduceModeMeetOutEqualIn(const PrimitivePtr &prim) {
+  if (prim == nullptr) {
+    return false;
+  }
+  if (prim->GetAttr(ops::kMode) == nullptr) {
+    return false;
+  }
+  auto mode = GetValue<int64_t>(prim->GetAttr(ops::kMode));
+  std::set<int64_t> meet_mode = {Reduce_Mean, Reduce_Max, Reduce_Min, Reduce_Prod, Reduce_Sum};
+  return meet_mode.find(mode) != meet_mode.end();
 }
 }  // namespace opt
 }  // namespace mindspore

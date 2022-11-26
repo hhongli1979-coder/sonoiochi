@@ -26,6 +26,7 @@ using mindspore::lite::RET_OK;
 namespace mindspore::kernel {
 int ArithmeticBaseRun(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
   auto kernel = reinterpret_cast<ArithmeticBaseCPUKernel *>(cdata);
+  CHECK_NULL_RETURN(kernel);
   auto ret = kernel->DoArithmetic(task_id);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "ArithmeticsRun error task_id[" << task_id << "] error_code[" << ret << "]";
@@ -39,6 +40,14 @@ int ArithmeticBaseCPUKernel::Prepare() {
   if (op_parameter_->quant_type_ != schema::QuantType_QUANT_NONE) {
     MS_LOG(ERROR) << "Quant type should be: " << schema::QuantType_QUANT_NONE
                   << " but got: " << op_parameter_->quant_type_;
+    return RET_ERROR;
+  }
+  if (in_tensors_.at(0)->data_type() < kNumberTypeBegin || in_tensors_.at(0)->data_type() > kNumberTypeEnd) {
+    MS_LOG(ERROR) << "input0 data_type should be number type but got: " << in_tensors_.at(0)->data_type();
+    return RET_ERROR;
+  }
+  if (in_tensors_.at(1)->data_type() < kNumberTypeBegin || in_tensors_.at(1)->data_type() > kNumberTypeEnd) {
+    MS_LOG(ERROR) << "input1 data_type should be number type but got: " << in_tensors_.at(1)->data_type();
     return RET_ERROR;
   }
   primitive_type_ = param_->op_parameter_.type_;
@@ -78,7 +87,11 @@ int ArithmeticBaseCPUKernel::ReSize() {
     MS_LOG(ERROR) << "broadcast const tensor failed.";
     return ret;
   }
-  ComputeOfflineInfo();
+  ret = ComputeOfflineInfo();
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "compute offline info failed.";
+    return ret;
+  }
   return ChooseThreadCuttingStrategy();
 }
 
@@ -105,11 +118,11 @@ int ArithmeticBaseCPUKernel::ResetStatus() {
   for (size_t i = 0; i < dim_num - shape0.size(); ++i) {
     a_matric_.shape.push_back(1);
   }
-  a_matric_.shape.insert(a_matric_.shape.end(), shape0.begin(), shape0.end());
+  (void)a_matric_.shape.insert(a_matric_.shape.end(), shape0.begin(), shape0.end());
   for (size_t i = 0; i < dim_num - shape1.size(); ++i) {
     b_matric_.shape.push_back(1);
   }
-  b_matric_.shape.insert(b_matric_.shape.end(), shape1.begin(), shape1.end());
+  (void)b_matric_.shape.insert(b_matric_.shape.end(), shape1.begin(), shape1.end());
   auto ret = OptimizeShape();
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Optimize shape failed.";
@@ -131,11 +144,11 @@ int ArithmeticBaseCPUKernel::OptimizeShape() {
   for (size_t i = 0; i < dim_num - shape0.size(); ++i) {
     shape_0.push_back(1);
   }
-  shape_0.insert(shape_0.end(), shape0.begin(), shape0.end());
+  (void)shape_0.insert(shape_0.end(), shape0.begin(), shape0.end());
   for (size_t i = 0; i < dim_num - shape1.size(); ++i) {
     shape_1.push_back(1);
   }
-  shape_1.insert(shape_1.end(), shape1.begin(), shape1.end());
+  (void)shape_1.insert(shape_1.end(), shape1.begin(), shape1.end());
   std::vector<int64_t> shape0_temp;
   std::vector<int64_t> shape1_temp;
   for (size_t i = 0; i < dim_num;) {  // horizontal comparison, merge the part of continuous 1.
@@ -258,7 +271,7 @@ int ArithmeticBaseCPUKernel::BroadCastConstTensor() {
   return OptimizeShape();
 }
 
-void ArithmeticBaseCPUKernel::ComputeOfflineInfo() {
+int ArithmeticBaseCPUKernel::ComputeOfflineInfo() {
   int bread_pos{-1};
   int last_dim = static_cast<int>(a_matric_.shape.size()) - 1;
   for (int i = last_dim; i >= 0; --i) {
@@ -272,8 +285,11 @@ void ArithmeticBaseCPUKernel::ComputeOfflineInfo() {
     --batch_tail_dim_;
   }
   for (int i = last_dim; i > batch_tail_dim_; --i) {
+    MS_CHECK_FALSE(INT_MUL_OVERFLOW(a_matric_.inner_size, a_matric_.shape[i]), RET_ERROR);
     a_matric_.inner_size *= a_matric_.shape[i];
+    MS_CHECK_FALSE(INT_MUL_OVERFLOW(b_matric_.inner_size, b_matric_.shape[i]), RET_ERROR);
     b_matric_.inner_size *= b_matric_.shape[i];
+    MS_CHECK_FALSE(INT_MUL_OVERFLOW(c_matric_.inner_size, c_matric_.shape[i]), RET_ERROR);
     c_matric_.inner_size *= c_matric_.shape[i];
   }
   a_matric_.batch_post_sum = std::vector<int64_t>(a_matric_.shape.size() + 1, 1);
@@ -298,6 +314,7 @@ void ArithmeticBaseCPUKernel::ComputeOfflineInfo() {
     param_->in_elements_num1_ = 1;
     scalar_opt_ = true;
   }
+  return RET_OK;
 }
 
 int ArithmeticBaseCPUKernel::ChooseThreadCuttingStrategy() {
@@ -327,6 +344,10 @@ int ArithmeticBaseCPUKernel::ChooseThreadCuttingStrategy() {
 }
 
 int ArithmeticBaseCPUKernel::DoArithmetic(int task_id) {
+  if (task_id < 0 || static_cast<size_t>(task_id) >= block_boundary_infos_.size()) {
+    MS_LOG(ERROR) << "task_id " << task_id << " is out of range, node is " << name_;
+    return RET_ERROR;
+  }
   if (block_boundary_infos_[task_id].a_offset.empty()) {
     ComputeOffset(task_id);
   }

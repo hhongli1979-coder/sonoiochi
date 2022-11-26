@@ -359,13 +359,31 @@ class ArgMaxWithValueFunc(Cell):
         return self.argmax_(x, axis=0, keep_dims=False)
 
 
+class ArgMinWithValueFunc(Cell):
+    def __init__(self):
+        super(ArgMinWithValueFunc, self).__init__()
+        self.argmin_ = ops.function.min
+
+    def construct(self, x):
+        return self.argmin_(x, axis=0, keep_dims=False)
+
+
+class AminmaxFunc(Cell):
+    def __init__(self):
+        super(AminmaxFunc, self).__init__()
+        self.aminmax_ = ops.function.array_func.aminmax
+
+    def construct(self, x):
+        return self.aminmax_(x, axis=0, keepdims=False)
+
+
 class RangeNet(Cell):
     def __init__(self):
         super(RangeNet, self).__init__()
-        self.range_ops = inner.Range(1.0, 8.0, 2.0)
+        self.range_ops = P.Range()
 
-    def construct(self, x):
-        return self.range_ops(x)
+    def construct(self, start, limit, delta):
+        return self.range_ops(start, limit, delta)
 
 
 class NetForFlattenConcat(Cell):
@@ -375,6 +393,16 @@ class NetForFlattenConcat(Cell):
 
     def construct(self, x1, x2, x3):
         return self.flatten_concat([x1, x2, x3])
+
+
+class MaskedFillFunc(Cell):
+    def __init__(self):
+        super(MaskedFillFunc, self).__init__()
+        self.maskedfill_ = ops.function.masked_fill
+
+    def construct(self, x, mask, value):
+        y = self.maskedfill_(x, mask, value)
+        return y
 
 
 test_case_array_ops = [
@@ -425,15 +453,29 @@ test_case_array_ops = [
         'desc_inputs': [Tensor(np.random.rand(4, 1, 1, 1).astype(np.float16))]}),
     ('RangeNet', {
         'block': RangeNet(),
-        'desc_inputs': [Tensor(np.array([1, 2, 3, 2]), ms.int32)]}),
+        'desc_inputs': [Tensor(np.array(1.0), ms.float32),
+                        Tensor(np.array(8.0), ms.float32),
+                        Tensor(np.array(2.0), ms.float32)]}),
     ('ArgMaxWithValue', {
         'block': ArgMaxWithValueFunc(),
+        'desc_inputs': [Tensor(np.array([1., 2., 4., 3.]), ms.float32)]}),
+    ('ArgMinWithValue', {
+        'block': ArgMinWithValueFunc(),
+        'desc_inputs': [Tensor(np.array([1., 4., 2., 3.]), ms.float32)]}),
+    ('Aminmax', {
+        'block': AminmaxFunc(),
         'desc_inputs': [Tensor(np.array([1., 2., 4., 3.]), ms.float32)]}),
     ('FlattenConcat', {
         'block': NetForFlattenConcat(),
         'desc_inputs': [Tensor(np.array([1], np.float32)),
                         Tensor(np.array([2], np.float32)),
                         Tensor(np.array([3], np.float64))]}),
+    ('MaskedFill', {
+        'block': MaskedFillFunc(),
+        'desc_inputs': [Tensor(np.array([[3.0, 2.0, 1.0]]), mstype.float32),
+                        Tensor(np.array([[True, True, False]]), mstype.bool_),
+                        Tensor(5.0, mstype.float32)],
+        'desc_bprop': [Tensor(np.array([[3.0, 2.0, 1.0]]), mstype.float32)]}),
     ('TensorShapeNet', {'block': TensorShapeNet(), 'desc_inputs': [Tensor(np.array([1, 2, 3, 2]), ms.int32)]})
 ]
 

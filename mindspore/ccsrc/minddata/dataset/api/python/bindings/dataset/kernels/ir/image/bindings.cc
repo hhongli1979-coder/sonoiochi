@@ -26,6 +26,7 @@
 #include "minddata/dataset/kernels/ir/vision/adjust_hue_ir.h"
 #include "minddata/dataset/kernels/ir/vision/adjust_saturation_ir.h"
 #include "minddata/dataset/kernels/ir/vision/adjust_sharpness_ir.h"
+#include "minddata/dataset/kernels/ir/vision/affine_ir.h"
 #include "minddata/dataset/kernels/ir/vision/auto_augment_ir.h"
 #include "minddata/dataset/kernels/ir/vision/auto_contrast_ir.h"
 #include "minddata/dataset/kernels/ir/vision/bounding_box_augment_ir.h"
@@ -46,7 +47,9 @@
 #include "minddata/dataset/kernels/ir/vision/normalize_pad_ir.h"
 #include "minddata/dataset/kernels/ir/vision/pad_ir.h"
 #include "minddata/dataset/kernels/ir/vision/pad_to_size_ir.h"
+#include "minddata/dataset/kernels/ir/vision/perspective_ir.h"
 #include "minddata/dataset/kernels/ir/vision/posterize_ir.h"
+#include "minddata/dataset/kernels/ir/vision/rand_augment_ir.h"
 #include "minddata/dataset/kernels/ir/vision/random_adjust_sharpness_ir.h"
 #include "minddata/dataset/kernels/ir/vision/random_affine_ir.h"
 #include "minddata/dataset/kernels/ir/vision/random_auto_contrast_ir.h"
@@ -145,6 +148,19 @@ PYBIND_REGISTER(AdjustSharpnessOperation, 1, ([](const py::module *m) {
                       auto adjust_sharpness = std::make_shared<vision::AdjustSharpnessOperation>(sharpness_factor);
                       THROW_IF_ERROR(adjust_sharpness->ValidateParams());
                       return adjust_sharpness;
+                    }));
+                }));
+
+PYBIND_REGISTER(AffineOperation, 1, ([](const py::module *m) {
+                  (void)py::class_<vision::AffineOperation, TensorOperation, std::shared_ptr<vision::AffineOperation>>(
+                    *m, "AffineOperation")
+                    .def(py::init([](float degrees, const std::vector<float> &translation, float scale,
+                                     const std::vector<float> &shear, InterpolationMode interpolation,
+                                     const std::vector<uint8_t> &fill_value) {
+                      auto affine = std::make_shared<vision::AffineOperation>(degrees, translation, scale, shear,
+                                                                              interpolation, fill_value);
+                      THROW_IF_ERROR(affine->ValidateParams());
+                      return affine;
                     }));
                 }));
 
@@ -253,6 +269,22 @@ PYBIND_REGISTER(DecodeOperation, 1, ([](const py::module *m) {
                       THROW_IF_ERROR(decode->ValidateParams());
                       return decode;
                     }));
+                }));
+
+PYBIND_REGISTER(EncodeJpegOperation, 1, ([](py::module *m) {
+                  (void)m->def("encode_jpeg", ([](const std::shared_ptr<Tensor> &image, int quality) {
+                                 std::shared_ptr<Tensor> output;
+                                 THROW_IF_ERROR(EncodeJpeg(image, &output, quality));
+                                 return output;
+                               }));
+                }));
+
+PYBIND_REGISTER(EncodePNGOperation, 1, ([](py::module *m) {
+                  (void)m->def("encode_png", ([](const std::shared_ptr<Tensor> &image, int compression_level) {
+                                 std::shared_ptr<Tensor> output;
+                                 THROW_IF_ERROR(EncodePng(image, &output, compression_level));
+                                 return output;
+                               }));
                 }));
 
 PYBIND_REGISTER(EqualizeOperation, 1, ([](const py::module *m) {
@@ -396,6 +428,18 @@ PYBIND_REGISTER(
   }));
 
 PYBIND_REGISTER(
+  PerspectiveOperation, 1, ([](const py::module *m) {
+    (void)py::class_<vision::PerspectiveOperation, TensorOperation, std::shared_ptr<vision::PerspectiveOperation>>(
+      *m, "PerspectiveOperation", "Tensor operation to apply perspective transformations on an image.")
+      .def(py::init([](const std::vector<std::vector<int32_t>> &start_points,
+                       const std::vector<std::vector<int32_t>> &end_points, InterpolationMode interpolation) {
+        auto perspective = std::make_shared<vision::PerspectiveOperation>(start_points, end_points, interpolation);
+        THROW_IF_ERROR(perspective->ValidateParams());
+        return perspective;
+      }));
+  }));
+
+PYBIND_REGISTER(
   PosterizeOperation, 1, ([](const py::module *m) {
     (void)py::class_<vision::PosterizeOperation, TensorOperation, std::shared_ptr<vision::PosterizeOperation>>(
       *m, "PosterizeOperation")
@@ -403,6 +447,19 @@ PYBIND_REGISTER(
         auto posterize = std::make_shared<vision::PosterizeOperation>(bits);
         THROW_IF_ERROR(posterize->ValidateParams());
         return posterize;
+      }));
+  }));
+
+PYBIND_REGISTER(
+  RandAugmentOperation, 1, ([](const py::module *m) {
+    (void)py::class_<vision::RandAugmentOperation, TensorOperation, std::shared_ptr<vision::RandAugmentOperation>>(
+      *m, "RandAugmentOperation")
+      .def(py::init([](int32_t num_ops, int32_t magnitude, int32_t num_magnitude_bins, InterpolationMode interpolation,
+                       const std::vector<uint8_t> &fill_value) {
+        auto rand_augment = std::make_shared<vision::RandAugmentOperation>(num_ops, magnitude, num_magnitude_bins,
+                                                                           interpolation, fill_value);
+        THROW_IF_ERROR(rand_augment->ValidateParams());
+        return rand_augment;
       }));
   }));
 
@@ -716,6 +773,22 @@ PYBIND_REGISTER(RandomVerticalFlipWithBBoxOperation, 1, ([](const py::module *m)
                     }));
                 }));
 
+PYBIND_REGISTER(ReadFileOperation, 1, ([](py::module *m) {
+                  (void)m->def("read_file", ([](const std::string &filename) {
+                                 std::shared_ptr<Tensor> output;
+                                 THROW_IF_ERROR(ReadFile(filename, &output));
+                                 return output;
+                               }));
+                }));
+
+PYBIND_REGISTER(ReadImageOperation, 1, ([](py::module *m) {
+                  (void)m->def("read_image", ([](const std::string &filename, ImageReadMode mode) {
+                                 std::shared_ptr<Tensor> output;
+                                 THROW_IF_ERROR(mindspore::dataset::ReadImage(filename, &output, mode));
+                                 return output;
+                               }));
+                }));
+
 PYBIND_REGISTER(RescaleOperation, 1, ([](const py::module *m) {
                   (void)
                     py::class_<vision::RescaleOperation, TensorOperation, std::shared_ptr<vision::RescaleOperation>>(
@@ -853,5 +926,25 @@ PYBIND_REGISTER(
         return vertical_flip;
       }));
   }));
+
+PYBIND_REGISTER(WriteFileOperation, 1, ([](py::module *m) {
+                  (void)m->def("write_file", ([](const std::string &filename, const std::shared_ptr<Tensor> &data) {
+                                 THROW_IF_ERROR(WriteFile(filename, data));
+                               }));
+                }));
+
+PYBIND_REGISTER(WriteJPEGOperation, 1, ([](py::module *m) {
+                  (void)m->def("write_jpeg",
+                               ([](const std::string &filename, const std::shared_ptr<Tensor> &image, int quality) {
+                                 THROW_IF_ERROR(WriteJpeg(filename, image, quality));
+                               }));
+                }));
+
+PYBIND_REGISTER(WritePNGOperation, 1, ([](py::module *m) {
+                  (void)m->def("write_png", ([](const std::string &filename, const std::shared_ptr<Tensor> &image,
+                                                int compression_level) {
+                                 THROW_IF_ERROR(WritePng(filename, image, compression_level));
+                               }));
+                }));
 }  // namespace dataset
 }  // namespace mindspore

@@ -141,21 +141,19 @@ inline std::tuple<size_t, size_t, size_t> CalPosition(const OffsetIndex &offset_
 
 inline InputXIndex CalInputXIndex(const OffsetIndex &offset_index, const DeformableOffsetGradDims &dims) {
   InputXIndex input_x_index;
-  input_x_index.i = -1.0 * SizeToFloat(dims.pad_top);
-  input_x_index.j = -1.0 * SizeToFloat(dims.pad_left);
+  input_x_index.i = -1.0f * SizeToFloat(dims.pad_top);
+  input_x_index.j = -1.0f * SizeToFloat(dims.pad_left);
   input_x_index.i += SizeToFloat(offset_index.offset_i * dims.stride_h + offset_index.kernel_i * dims.dilation_h);
   input_x_index.j += SizeToFloat(offset_index.offset_j * dims.stride_w + offset_index.kernel_j * dims.dilation_w);
   return input_x_index;
 }
 
 template <typename T>
-void DeformableOffsetGradKernel(const OffsetIndex &offset_index, const OffsetStride &offset_stride,
-                                const GradStride &grad_stride, const DeformableOffsetGradDims &dims,
-                                const InputXStride &input_x_stride, const T *input_x, const T *input_offset,
-                                const T *input_grad, T *output_grad_x, T *output_grad_offset) {
-  const auto [offset_index_base_pos, input_grad_base_pos, input_x_base_pos] =
-    CalPosition(offset_index, offset_stride, grad_stride, input_x_stride);
-  const auto input_x_index = CalInputXIndex(offset_index, dims);
+void DeformableOffsetGradKernel(const OffsetStride &offset_stride, const GradStride &grad_stride,
+                                const DeformableOffsetGradDims &dims, const InputXIndex &input_x_index,
+                                const InputXStride &input_x_stride, const size_t &offset_index_base_pos,
+                                const size_t &input_grad_base_pos, const size_t &input_x_base_pos, const T *input_x,
+                                const T *input_offset, const T *input_grad, T *output_grad_x, T *output_grad_offset) {
   const size_t offset_index_i = offset_index_base_pos + offset_stride.position_stride;
   const size_t offset_index_weight = offset_index_base_pos + 2 * offset_stride.position_stride;
   float offset_i = static_cast<float>(input_offset[offset_index_i]);
@@ -307,8 +305,12 @@ void DeformableOffsetsGradCpuKernelMod::DeformableOffsetGradNHWCKernel(size_t nu
       offset_index.offset_i = tmp % dims.offset_h;
       offset_index.n_i = tmp / dims.offset_h;
 
-      DeformableOffsetGradKernel(offset_index, offset_stride, grad_stride, dims, input_x_stride, input_x, input_offset,
-                                 input_grad, output_grad_x, output_grad_offset);
+      const auto [offset_index_base_pos, input_grad_base_pos, input_x_base_pos] =
+        CalPosition(offset_index, offset_stride, grad_stride, input_x_stride);
+      const auto input_x_index = CalInputXIndex(offset_index, dims);
+      DeformableOffsetGradKernel(offset_stride, grad_stride, dims, input_x_index, input_x_stride, offset_index_base_pos,
+                                 input_grad_base_pos, input_x_base_pos, input_x, input_offset, input_grad,
+                                 output_grad_x, output_grad_offset);
     }
   };
   ParallelLaunchAutoSearch(task, num_kernels, this, &parallel_search_info_, pool_);
@@ -362,8 +364,12 @@ void DeformableOffsetsGradCpuKernelMod::DeformableOffsetGradNCHWKernel(size_t nu
       offset_index.deformable_group_i = tmp % dims.deformable_group;
       offset_index.n_i = tmp / dims.deformable_group;
 
-      DeformableOffsetGradKernel(offset_index, offset_stride, grad_stride, dims, input_x_stride, input_x, input_offset,
-                                 input_grad, output_grad_x, output_grad_offset);
+      const auto [offset_index_base_pos, input_grad_base_pos, input_x_base_pos] =
+        CalPosition(offset_index, offset_stride, grad_stride, input_x_stride);
+      const auto input_x_index = CalInputXIndex(offset_index, dims);
+      DeformableOffsetGradKernel(offset_stride, grad_stride, dims, input_x_index, input_x_stride, offset_index_base_pos,
+                                 input_grad_base_pos, input_x_base_pos, input_x, input_offset, input_grad,
+                                 output_grad_x, output_grad_offset);
     }
   };
   ParallelLaunchAutoSearch(task, num_kernels, this, &parallel_search_info_, pool_);
@@ -406,11 +412,11 @@ bool DeformableOffsetsGradCpuKernelMod::LaunchKernel(const std::vector<kernel::A
   auto grad_offset_size = outputs[kGradOffsetIndex]->size;
   // Reset output initial value to 0.
   auto ret = memset_s(output_grad_x, grad_x_size, 0, grad_x_size);
-  if (ret != 0) {
+  if (ret != EOK) {
     MS_LOG(ERROR) << "For '" << kernel_name_ << "', output_grad_x  memset_s error. Error no: " << ret;
   }
   ret = memset_s(output_grad_offset, grad_offset_size, 0, grad_offset_size);
-  if (ret != 0) {
+  if (ret != EOK) {
     MS_LOG(ERROR) << "For '" << kernel_name_ << "', output_grad_offset memset_s error. Error no: " << ret;
   }
   if (data_format_ == kOpFormat_NCHW) {

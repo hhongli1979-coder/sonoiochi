@@ -186,7 +186,7 @@ static ValueNameToConverterVector value_name_to_converter = {
      auto value_list = value->cast<ValueDictionaryPtr>()->value();
      py::dict res_dict;
      for (const auto &v : value_list) {
-       res_dict[py::str(v.first)] = ValueToPyData(v.second);
+       res_dict[ValueToPyData(v.first)] = ValueToPyData(v.second);
      }
      return res_dict;
    }},
@@ -238,6 +238,8 @@ static ValueNameToConverterVector value_name_to_converter = {
   {None::kTypeId, [](const ValuePtr &) -> py::object { return py::none(); }},
   // AnyValue
   {AnyValue::kTypeId, [](const ValuePtr &) -> py::object { return py::none(); }},
+  // ErrorValue
+  {ErrorValue::kTypeId, [](const ValuePtr &) -> py::object { return py::none(); }},
   // FuncGraph
   {FuncGraph::kTypeId, [](const ValuePtr &) -> py::object { return py::none(); }},
   // Primitive
@@ -253,6 +255,7 @@ py::object ValueToPyData(const ValuePtr &value) {
   if (value == nullptr) {
     MS_LOG(EXCEPTION) << "The `value` should not be null";
   }
+  py::gil_scoped_acquire gil;
   for (auto &iter : value_name_to_converter) {
     if (value->IsFromTypeId(iter.first)) {
       return iter.second(value);
@@ -577,7 +580,8 @@ ShapeVector ConvertToShapeVector(const VectorRef &value_list, size_t index) {
   };
 
   if (utils::isa<tensor::Tensor>(ref)) {
-    (void)std::transform(value_list.begin() + index, value_list.end(), std::back_inserter(shape), converter);
+    (void)std::transform(value_list.begin() + SizeToLong(index), value_list.end(), std::back_inserter(shape),
+                         converter);
   } else if (utils::isa<VectorRef>(ref)) {
     VectorRef shape_ref = utils::cast<VectorRef>(ref);
     (void)std::transform(shape_ref.begin(), shape_ref.end(), std::back_inserter(shape), converter);

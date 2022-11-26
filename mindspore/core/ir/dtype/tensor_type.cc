@@ -168,32 +168,17 @@ const TypePtr SparseTensorType::operator[](std::size_t dim) const {
   return elements_[dim];
 }
 
-const bool SparseTensorType::ElementsEqual(const SparseTensorType &other) const {
-  if (size() != other.size()) {
-    return false;
-  }
-  for (size_t i = 0; i < elements_.size(); ++i) {
-    if (!common::IsEqual(elements_[i], other.elements()[i])) {
-      return false;
-    }
-  }
-  return true;
-}
-
 bool SparseTensorType::operator==(const Type &other) const {
   if (!IsSameObjectType(*this, other)) {
     return false;
   }
-  return ElementsEqual(static_cast<const SparseTensorType &>(other));
+  const auto &other_type = static_cast<const SparseTensorType &>(other);
+  return TypeListEqual()(elements_, other_type.elements_);
 }
 
 size_t SparseTensorType::hash() const {
   size_t hash_value = hash_combine(static_cast<size_t>(kMetaTypeObject), static_cast<size_t>(object_type()));
-  hash_value = hash_combine(hash_value, elements_.size());
-  for (auto &e : elements_) {
-    hash_value = hash_combine(hash_value, (e == nullptr ? 0 : e->hash()));
-  }
-  return hash_value;
+  return hash_combine(hash_value, TypeListHasher()(elements_));
 }
 
 TypePtr RowTensorType::DeepCopy() const {
@@ -253,5 +238,58 @@ TypePtr CSRTensorType::DeepCopy() const {
     return std::make_shared<CSRTensorType>();
   }
   return std::make_shared<CSRTensorType>(ElementsClone());
+}
+
+TypePtr MapTensorType::DeepCopy() const {
+  if (IsGeneric()) {
+    return std::make_shared<MapTensorType>();
+  }
+  MS_EXCEPTION_IF_NULL(key_dtype_);
+  MS_EXCEPTION_IF_NULL(value_dtype_);
+  return std::make_shared<MapTensorType>(key_dtype_->DeepCopy(), value_dtype_->DeepCopy());
+}
+
+std::string MapTensorType::ToString() const {
+  if (IsGeneric()) {
+    return "MapTensor";
+  }
+  MS_EXCEPTION_IF_NULL(key_dtype_);
+  MS_EXCEPTION_IF_NULL(value_dtype_);
+  return "MapTensor[" + key_dtype_->ToString() + ", " + value_dtype_->ToString() + "]";
+}
+
+std::string MapTensorType::ToReprString() const {
+  if (IsGeneric()) {
+    return "MapTensor";
+  }
+  MS_EXCEPTION_IF_NULL(key_dtype_);
+  MS_EXCEPTION_IF_NULL(value_dtype_);
+  return "MapTensor[" + key_dtype_->ToReprString() + ", " + value_dtype_->ToReprString() + "]";
+}
+
+std::string MapTensorType::DumpText() const {
+  if (IsGeneric()) {
+    return "MapTensor";
+  }
+  MS_EXCEPTION_IF_NULL(key_dtype_);
+  MS_EXCEPTION_IF_NULL(value_dtype_);
+  return "MapTensor[" + key_dtype_->DumpText() + ", " + value_dtype_->DumpText() + "]";
+}
+
+bool MapTensorType::operator==(const Type &other) const {
+  if (!IsSameObjectType(*this, other)) {
+    return false;
+  }
+  const auto &other_type = static_cast<const MapTensorType &>(other);
+  return common::IsEqual(key_dtype_, other_type.key_dtype_) && common::IsEqual(value_dtype_, other_type.value_dtype_);
+}
+
+size_t MapTensorType::hash() const {
+  size_t hash_value = hash_combine(static_cast<size_t>(kMetaTypeObject), static_cast<size_t>(object_type()));
+  if (!IsGeneric()) {
+    hash_value = hash_combine(hash_value, (key_dtype_ == nullptr ? 0 : key_dtype_->hash()));
+    hash_value = hash_combine(hash_value, (value_dtype_ == nullptr) ? 0 : value_dtype_->hash());
+  }
+  return hash_value;
 }
 }  // namespace mindspore

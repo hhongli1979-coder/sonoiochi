@@ -26,163 +26,150 @@ std::unique_ptr<cukernel::GpuKernelHelperBase> CreateSliceKernelPtr(const std::s
 using SlicePtrCreatorFunc =
   std::function<std::unique_ptr<cukernel::GpuKernelHelperBase>(const std::string &, const uint32_t &)>;
 
-const std::vector<std::pair<KernelAttr, SlicePtrCreatorFunc>> kernel_attr = {
-  {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64), CreateSliceKernelPtr<double>},
-  {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32), CreateSliceKernelPtr<float>},
-  {KernelAttr().AddInputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeFloat16), CreateSliceKernelPtr<half>},
-  {KernelAttr().AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeInt64), CreateSliceKernelPtr<int64_t>},
-  {KernelAttr().AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt32), CreateSliceKernelPtr<int32_t>},
-  {KernelAttr().AddInputAttr(kNumberTypeInt16).AddOutputAttr(kNumberTypeInt16), CreateSliceKernelPtr<int16_t>},
-  {KernelAttr().AddInputAttr(kNumberTypeInt8).AddOutputAttr(kNumberTypeInt8), CreateSliceKernelPtr<char>},
-  {KernelAttr().AddInputAttr(kNumberTypeUInt64).AddOutputAttr(kNumberTypeUInt64), CreateSliceKernelPtr<uint64_t>},
-  {KernelAttr().AddInputAttr(kNumberTypeUInt32).AddOutputAttr(kNumberTypeUInt32), CreateSliceKernelPtr<uint32_t>},
-  {KernelAttr().AddInputAttr(kNumberTypeUInt16).AddOutputAttr(kNumberTypeUInt16), CreateSliceKernelPtr<uint16_t>},
-  {KernelAttr().AddInputAttr(kNumberTypeUInt8).AddOutputAttr(kNumberTypeUInt8), CreateSliceKernelPtr<uchar>},
-  {KernelAttr().AddInputAttr(kNumberTypeBool).AddOutputAttr(kNumberTypeBool), CreateSliceKernelPtr<bool>},
-  {KernelAttr()
-     .AddInputAttr(kNumberTypeFloat64)
-     .AddInputAttr(kNumberTypeInt64)
-     .AddInputAttr(kNumberTypeInt64)
-     .AddOutputAttr(kNumberTypeFloat64),
-   CreateSliceKernelPtr<double, int64_t>},
-  {KernelAttr()
-     .AddInputAttr(kNumberTypeFloat32)
-     .AddInputAttr(kNumberTypeInt64)
-     .AddInputAttr(kNumberTypeInt64)
-     .AddOutputAttr(kNumberTypeFloat32),
-   CreateSliceKernelPtr<float, int64_t>},
-  {KernelAttr()
-     .AddInputAttr(kNumberTypeFloat16)
-     .AddInputAttr(kNumberTypeInt64)
-     .AddInputAttr(kNumberTypeInt64)
-     .AddOutputAttr(kNumberTypeFloat16),
-   CreateSliceKernelPtr<half, int64_t>},
-  {KernelAttr()
-     .AddInputAttr(kNumberTypeInt64)
-     .AddInputAttr(kNumberTypeInt64)
-     .AddInputAttr(kNumberTypeInt64)
-     .AddOutputAttr(kNumberTypeInt64),
-   CreateSliceKernelPtr<int64_t, int64_t>},
-  {KernelAttr()
-     .AddInputAttr(kNumberTypeInt32)
-     .AddInputAttr(kNumberTypeInt64)
-     .AddInputAttr(kNumberTypeInt64)
-     .AddOutputAttr(kNumberTypeInt32),
-   CreateSliceKernelPtr<int32_t, int64_t>},
-  {KernelAttr()
-     .AddInputAttr(kNumberTypeInt16)
-     .AddInputAttr(kNumberTypeInt64)
-     .AddInputAttr(kNumberTypeInt64)
-     .AddOutputAttr(kNumberTypeInt16),
-   CreateSliceKernelPtr<int16_t, int64_t>},
-  {KernelAttr()
-     .AddInputAttr(kNumberTypeInt8)
-     .AddInputAttr(kNumberTypeInt64)
-     .AddInputAttr(kNumberTypeInt64)
-     .AddOutputAttr(kNumberTypeInt8),
-   CreateSliceKernelPtr<char, int64_t>},
-  {KernelAttr()
-     .AddInputAttr(kNumberTypeUInt64)
-     .AddInputAttr(kNumberTypeInt64)
-     .AddInputAttr(kNumberTypeInt64)
-     .AddOutputAttr(kNumberTypeUInt64),
-   CreateSliceKernelPtr<uint64_t, int64_t>},
-  {KernelAttr()
-     .AddInputAttr(kNumberTypeUInt32)
-     .AddInputAttr(kNumberTypeInt64)
-     .AddInputAttr(kNumberTypeInt64)
-     .AddOutputAttr(kNumberTypeUInt32),
-   CreateSliceKernelPtr<uint32_t, int64_t>},
-  {KernelAttr()
-     .AddInputAttr(kNumberTypeUInt16)
-     .AddInputAttr(kNumberTypeInt64)
-     .AddInputAttr(kNumberTypeInt64)
-     .AddOutputAttr(kNumberTypeUInt16),
-   CreateSliceKernelPtr<uint16_t, int64_t>},
-  {KernelAttr()
-     .AddInputAttr(kNumberTypeUInt8)
-     .AddInputAttr(kNumberTypeInt64)
-     .AddInputAttr(kNumberTypeInt64)
-     .AddOutputAttr(kNumberTypeUInt8),
-   CreateSliceKernelPtr<uchar, int64_t>},
-  {KernelAttr()
-     .AddInputAttr(kNumberTypeBool)
-     .AddInputAttr(kNumberTypeInt64)
-     .AddInputAttr(kNumberTypeInt64)
-     .AddOutputAttr(kNumberTypeBool),
-   CreateSliceKernelPtr<bool, int64_t>},
-  {KernelAttr()
-     .AddInputAttr(kNumberTypeFloat64)
-     .AddInputAttr(kNumberTypeInt32)
-     .AddInputAttr(kNumberTypeInt32)
-     .AddOutputAttr(kNumberTypeFloat64),
-   CreateSliceKernelPtr<double, int32_t>},
-  {KernelAttr()
-     .AddInputAttr(kNumberTypeFloat32)
-     .AddInputAttr(kNumberTypeInt32)
-     .AddInputAttr(kNumberTypeInt32)
-     .AddOutputAttr(kNumberTypeFloat32),
-   CreateSliceKernelPtr<float, int32_t>},
-  {KernelAttr()
-     .AddInputAttr(kNumberTypeFloat16)
-     .AddInputAttr(kNumberTypeInt32)
-     .AddInputAttr(kNumberTypeInt32)
-     .AddOutputAttr(kNumberTypeFloat16),
-   CreateSliceKernelPtr<half, int32_t>},
-  {KernelAttr()
-     .AddInputAttr(kNumberTypeInt64)
-     .AddInputAttr(kNumberTypeInt32)
-     .AddInputAttr(kNumberTypeInt32)
-     .AddOutputAttr(kNumberTypeInt64),
-   CreateSliceKernelPtr<int64_t, int32_t>},
-  {KernelAttr()
-     .AddInputAttr(kNumberTypeInt32)
-     .AddInputAttr(kNumberTypeInt32)
-     .AddInputAttr(kNumberTypeInt32)
-     .AddOutputAttr(kNumberTypeInt32),
-   CreateSliceKernelPtr<int32_t, int32_t>},
-  {KernelAttr()
-     .AddInputAttr(kNumberTypeInt16)
-     .AddInputAttr(kNumberTypeInt32)
-     .AddInputAttr(kNumberTypeInt32)
-     .AddOutputAttr(kNumberTypeInt16),
-   CreateSliceKernelPtr<int16_t, int32_t>},
-  {KernelAttr()
-     .AddInputAttr(kNumberTypeInt8)
-     .AddInputAttr(kNumberTypeInt32)
-     .AddInputAttr(kNumberTypeInt32)
-     .AddOutputAttr(kNumberTypeInt8),
-   CreateSliceKernelPtr<char, int32_t>},
-  {KernelAttr()
-     .AddInputAttr(kNumberTypeUInt64)
-     .AddInputAttr(kNumberTypeInt32)
-     .AddInputAttr(kNumberTypeInt32)
-     .AddOutputAttr(kNumberTypeUInt64),
-   CreateSliceKernelPtr<uint64_t, int32_t>},
-  {KernelAttr()
-     .AddInputAttr(kNumberTypeUInt32)
-     .AddInputAttr(kNumberTypeInt32)
-     .AddInputAttr(kNumberTypeInt32)
-     .AddOutputAttr(kNumberTypeUInt32),
-   CreateSliceKernelPtr<uint32_t, int32_t>},
-  {KernelAttr()
-     .AddInputAttr(kNumberTypeUInt16)
-     .AddInputAttr(kNumberTypeInt32)
-     .AddInputAttr(kNumberTypeInt32)
-     .AddOutputAttr(kNumberTypeUInt16),
-   CreateSliceKernelPtr<uint16_t, int32_t>},
-  {KernelAttr()
-     .AddInputAttr(kNumberTypeUInt8)
-     .AddInputAttr(kNumberTypeInt32)
-     .AddInputAttr(kNumberTypeInt32)
-     .AddOutputAttr(kNumberTypeUInt8),
-   CreateSliceKernelPtr<uchar, int32_t>},
-  {KernelAttr()
-     .AddInputAttr(kNumberTypeBool)
-     .AddInputAttr(kNumberTypeInt32)
-     .AddInputAttr(kNumberTypeInt32)
-     .AddOutputAttr(kNumberTypeBool),
-   CreateSliceKernelPtr<bool, int32_t>}};
+const std::vector<std::pair<KernelAttr, SlicePtrCreatorFunc>> kernel_attr = {{KernelAttr()
+                                                                                .AddInputAttr(kNumberTypeFloat64)
+                                                                                .AddInputAttr(kNumberTypeInt64)
+                                                                                .AddInputAttr(kNumberTypeInt64)
+                                                                                .AddOutputAttr(kNumberTypeFloat64),
+                                                                              CreateSliceKernelPtr<double, int64_t>},
+                                                                             {KernelAttr()
+                                                                                .AddInputAttr(kNumberTypeFloat32)
+                                                                                .AddInputAttr(kNumberTypeInt64)
+                                                                                .AddInputAttr(kNumberTypeInt64)
+                                                                                .AddOutputAttr(kNumberTypeFloat32),
+                                                                              CreateSliceKernelPtr<float, int64_t>},
+                                                                             {KernelAttr()
+                                                                                .AddInputAttr(kNumberTypeFloat16)
+                                                                                .AddInputAttr(kNumberTypeInt64)
+                                                                                .AddInputAttr(kNumberTypeInt64)
+                                                                                .AddOutputAttr(kNumberTypeFloat16),
+                                                                              CreateSliceKernelPtr<half, int64_t>},
+                                                                             {KernelAttr()
+                                                                                .AddInputAttr(kNumberTypeInt64)
+                                                                                .AddInputAttr(kNumberTypeInt64)
+                                                                                .AddInputAttr(kNumberTypeInt64)
+                                                                                .AddOutputAttr(kNumberTypeInt64),
+                                                                              CreateSliceKernelPtr<int64_t, int64_t>},
+                                                                             {KernelAttr()
+                                                                                .AddInputAttr(kNumberTypeInt32)
+                                                                                .AddInputAttr(kNumberTypeInt64)
+                                                                                .AddInputAttr(kNumberTypeInt64)
+                                                                                .AddOutputAttr(kNumberTypeInt32),
+                                                                              CreateSliceKernelPtr<int32_t, int64_t>},
+                                                                             {KernelAttr()
+                                                                                .AddInputAttr(kNumberTypeInt16)
+                                                                                .AddInputAttr(kNumberTypeInt64)
+                                                                                .AddInputAttr(kNumberTypeInt64)
+                                                                                .AddOutputAttr(kNumberTypeInt16),
+                                                                              CreateSliceKernelPtr<int16_t, int64_t>},
+                                                                             {KernelAttr()
+                                                                                .AddInputAttr(kNumberTypeInt8)
+                                                                                .AddInputAttr(kNumberTypeInt64)
+                                                                                .AddInputAttr(kNumberTypeInt64)
+                                                                                .AddOutputAttr(kNumberTypeInt8),
+                                                                              CreateSliceKernelPtr<char, int64_t>},
+                                                                             {KernelAttr()
+                                                                                .AddInputAttr(kNumberTypeUInt64)
+                                                                                .AddInputAttr(kNumberTypeInt64)
+                                                                                .AddInputAttr(kNumberTypeInt64)
+                                                                                .AddOutputAttr(kNumberTypeUInt64),
+                                                                              CreateSliceKernelPtr<uint64_t, int64_t>},
+                                                                             {KernelAttr()
+                                                                                .AddInputAttr(kNumberTypeUInt32)
+                                                                                .AddInputAttr(kNumberTypeInt64)
+                                                                                .AddInputAttr(kNumberTypeInt64)
+                                                                                .AddOutputAttr(kNumberTypeUInt32),
+                                                                              CreateSliceKernelPtr<uint32_t, int64_t>},
+                                                                             {KernelAttr()
+                                                                                .AddInputAttr(kNumberTypeUInt16)
+                                                                                .AddInputAttr(kNumberTypeInt64)
+                                                                                .AddInputAttr(kNumberTypeInt64)
+                                                                                .AddOutputAttr(kNumberTypeUInt16),
+                                                                              CreateSliceKernelPtr<uint16_t, int64_t>},
+                                                                             {KernelAttr()
+                                                                                .AddInputAttr(kNumberTypeUInt8)
+                                                                                .AddInputAttr(kNumberTypeInt64)
+                                                                                .AddInputAttr(kNumberTypeInt64)
+                                                                                .AddOutputAttr(kNumberTypeUInt8),
+                                                                              CreateSliceKernelPtr<uchar, int64_t>},
+                                                                             {KernelAttr()
+                                                                                .AddInputAttr(kNumberTypeBool)
+                                                                                .AddInputAttr(kNumberTypeInt64)
+                                                                                .AddInputAttr(kNumberTypeInt64)
+                                                                                .AddOutputAttr(kNumberTypeBool),
+                                                                              CreateSliceKernelPtr<bool, int64_t>},
+                                                                             {KernelAttr()
+                                                                                .AddInputAttr(kNumberTypeFloat64)
+                                                                                .AddInputAttr(kNumberTypeInt32)
+                                                                                .AddInputAttr(kNumberTypeInt32)
+                                                                                .AddOutputAttr(kNumberTypeFloat64),
+                                                                              CreateSliceKernelPtr<double, int32_t>},
+                                                                             {KernelAttr()
+                                                                                .AddInputAttr(kNumberTypeFloat32)
+                                                                                .AddInputAttr(kNumberTypeInt32)
+                                                                                .AddInputAttr(kNumberTypeInt32)
+                                                                                .AddOutputAttr(kNumberTypeFloat32),
+                                                                              CreateSliceKernelPtr<float, int32_t>},
+                                                                             {KernelAttr()
+                                                                                .AddInputAttr(kNumberTypeFloat16)
+                                                                                .AddInputAttr(kNumberTypeInt32)
+                                                                                .AddInputAttr(kNumberTypeInt32)
+                                                                                .AddOutputAttr(kNumberTypeFloat16),
+                                                                              CreateSliceKernelPtr<half, int32_t>},
+                                                                             {KernelAttr()
+                                                                                .AddInputAttr(kNumberTypeInt64)
+                                                                                .AddInputAttr(kNumberTypeInt32)
+                                                                                .AddInputAttr(kNumberTypeInt32)
+                                                                                .AddOutputAttr(kNumberTypeInt64),
+                                                                              CreateSliceKernelPtr<int64_t, int32_t>},
+                                                                             {KernelAttr()
+                                                                                .AddInputAttr(kNumberTypeInt32)
+                                                                                .AddInputAttr(kNumberTypeInt32)
+                                                                                .AddInputAttr(kNumberTypeInt32)
+                                                                                .AddOutputAttr(kNumberTypeInt32),
+                                                                              CreateSliceKernelPtr<int32_t, int32_t>},
+                                                                             {KernelAttr()
+                                                                                .AddInputAttr(kNumberTypeInt16)
+                                                                                .AddInputAttr(kNumberTypeInt32)
+                                                                                .AddInputAttr(kNumberTypeInt32)
+                                                                                .AddOutputAttr(kNumberTypeInt16),
+                                                                              CreateSliceKernelPtr<int16_t, int32_t>},
+                                                                             {KernelAttr()
+                                                                                .AddInputAttr(kNumberTypeInt8)
+                                                                                .AddInputAttr(kNumberTypeInt32)
+                                                                                .AddInputAttr(kNumberTypeInt32)
+                                                                                .AddOutputAttr(kNumberTypeInt8),
+                                                                              CreateSliceKernelPtr<char, int32_t>},
+                                                                             {KernelAttr()
+                                                                                .AddInputAttr(kNumberTypeUInt64)
+                                                                                .AddInputAttr(kNumberTypeInt32)
+                                                                                .AddInputAttr(kNumberTypeInt32)
+                                                                                .AddOutputAttr(kNumberTypeUInt64),
+                                                                              CreateSliceKernelPtr<uint64_t, int32_t>},
+                                                                             {KernelAttr()
+                                                                                .AddInputAttr(kNumberTypeUInt32)
+                                                                                .AddInputAttr(kNumberTypeInt32)
+                                                                                .AddInputAttr(kNumberTypeInt32)
+                                                                                .AddOutputAttr(kNumberTypeUInt32),
+                                                                              CreateSliceKernelPtr<uint32_t, int32_t>},
+                                                                             {KernelAttr()
+                                                                                .AddInputAttr(kNumberTypeUInt16)
+                                                                                .AddInputAttr(kNumberTypeInt32)
+                                                                                .AddInputAttr(kNumberTypeInt32)
+                                                                                .AddOutputAttr(kNumberTypeUInt16),
+                                                                              CreateSliceKernelPtr<uint16_t, int32_t>},
+                                                                             {KernelAttr()
+                                                                                .AddInputAttr(kNumberTypeUInt8)
+                                                                                .AddInputAttr(kNumberTypeInt32)
+                                                                                .AddInputAttr(kNumberTypeInt32)
+                                                                                .AddOutputAttr(kNumberTypeUInt8),
+                                                                              CreateSliceKernelPtr<uchar, int32_t>},
+                                                                             {KernelAttr()
+                                                                                .AddInputAttr(kNumberTypeBool)
+                                                                                .AddInputAttr(kNumberTypeInt32)
+                                                                                .AddInputAttr(kNumberTypeInt32)
+                                                                                .AddOutputAttr(kNumberTypeBool),
+                                                                              CreateSliceKernelPtr<bool, int32_t>}};
 }  // namespace
 
 bool SliceGpuKernelMod::Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
@@ -202,6 +189,7 @@ bool SliceGpuKernelMod::Launch(const std::vector<AddressPtr> &inputs, const std:
 bool SliceGpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
                              const std::vector<KernelTensorPtr> &outputs) {
   auto kernel_ptr = std::dynamic_pointer_cast<ops::Slice>(base_operator);
+  MS_EXCEPTION_IF_NULL(kernel_ptr);
   kernel_name_ = kernel_ptr->name();
   auto tensor_attr = GetKernelAttrFromTensors(inputs, outputs);
   auto [is_match, index] = MatchKernelAttr(tensor_attr, GetOpSupport());
@@ -222,8 +210,8 @@ int SliceGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::v
                               const std::vector<KernelTensorPtr> &outputs,
                               const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost) {
   if (is_dynamic_attr_) {
-    if (GetDynamicAttrIntValue(inputs, kBeginIndex_, inputsOnHost, kernel_name_, &begin_) &&
-        GetDynamicAttrIntValue(inputs, kSizeIndex_, inputsOnHost, kernel_name_, &size_)) {
+    if (TryGetIntValue(inputs, kBeginIndex_, kernel_name_, &begin_) &&
+        TryGetIntValue(inputs, kSizeIndex_, kernel_name_, &size_)) {
       get_dynamic_attr_value_ = true;
       ProccessAttr(inputs);
     }
@@ -290,8 +278,9 @@ void SliceGpuKernelMod::ProccessAttr(const std::vector<KernelTensorPtr> &inputs)
     if (size_[i] == -1) {
       size_[i] = input_shape[i] - begin_[i];
     }
-    if (input_shape[i] > 0 && size_[i] <= 0) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the element of 'size' must be greater than 0, but got "
+    if (input_shape[i] > 0 && size_[i] < 0) {
+      MS_LOG(EXCEPTION) << "For '" << kernel_name_
+                        << "', the element of 'size' must be greater than or equal to 0, but got "
                         << "size[" << i << "]: " << size_[i];
     }
   }

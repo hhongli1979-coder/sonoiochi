@@ -24,12 +24,14 @@
 #include "transform/graph_ir/op_adapter_map.h"
 #include "plugin/device/ascend/hal/device/tensorprint_utils.h"
 #include "acl/acl_tdt.h"
-#include "runtime/dev.h"
-#include "runtime/config.h"
+#include "acl/acl_base.h"
 #include "toolchain/plog.h"
+#include "framework/common/helper/model_helper.h"
 #include "common/util/error_manager/error_manager.h"
-#include "plugin/device/ascend/hal/device/distribute/ascend_collective.h"
+#include "plugin/device/ascend/hal/common/ascend_utils.h"
 #include "plugin/device/ascend/hal/profiler/parallel_strategy_profiling.h"
+#include "plugin/device/ascend/optimizer/enhancer/add_placeholder_for_dynamic_rnn.h"
+#include "cxx_api/graph/acl/acl_env_guard.h"
 
 using mindspore::abstract::AbstractScalar;
 using mindspore::abstract::AbstractTensor;
@@ -45,8 +47,6 @@ namespace mindspore {
 namespace device {
 namespace ascend {
 namespace {
-constexpr auto kUnknowErrorString = "Unknown error occurred";
-
 void ConvertObjectToTensors(const py::dict &dict, transform::TensorOrderMap *const tensors) {
   for (auto item : dict) {
     if ((!py::isinstance<py::str>(item.first))) {
@@ -106,8 +106,9 @@ bool AscendDeprecatedInterface::InitExecDataset(const std::string &queue_name, i
   MS_EXCEPTION_IF_NULL(context_ptr);
   ge_device_context_->Initialize();
   std::vector<int64_t> ge_types;
-  (void)std::transform(types.begin(), types.end(), std::back_inserter(ge_types),
-                       [](const TypePtr &i) -> int64_t { return transform::ConvertDataType(i->type_id()); });
+  (void)std::transform(types.begin(), types.end(), std::back_inserter(ge_types), [](const TypePtr &i) -> int64_t {
+    return static_cast<int64_t>(transform::ConvertDataType(i->type_id()));
+  });
 
   ConfigManager::GetInstance().set_dataset_mode(DatasetMode::DS_SINK_MODE);
   ConfigManager::GetInstance().set_iter_num(queue_name, size);
@@ -165,11 +166,11 @@ void AscendDeprecatedInterface::ExportDFGraph(const std::string &file_name, cons
       return;
     }
     // get model stream
-    ge::Model model("", "");
+    ::ge::Model model("", "");
     model.SetGraph(*ge_graph);
-    ge::Buffer model_data;
+    ::ge::Buffer model_data;
     auto ge_ret = model.Save(model_data);
-    if (ge_ret != ge::SUCCESS) {
+    if (ge_ret != ::ge::SUCCESS) {
       MS_LOG(ERROR) << "ERROR: GE model save fail";
       return;
     }
@@ -217,38 +218,12 @@ void AscendDeprecatedInterface::EraseGeResource() {
   transform::DfGraphManager::GetInstance().DeleteGeSession();
 }
 
-uint32_t AscendDeprecatedInterface::InitCollective() {
-#ifdef WITH_BACKEND
-  auto ms_context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(ms_context);
-  MS_LOG(INFO) << "The process are launched with OpenMPI, the environment variable for rank table will be ignored "
-                  "even if set by users.";
-  MS_LOG(INFO) << "mpi collective init.";
-  if (!collective::HcclCollectiveGroup::instance().InitCollective()) {
-    MS_LOG(EXCEPTION) << "Mpi init failed, please check if mpirun is used correctly.";
-  }
-  auto rank_id = collective::HcclCollectiveGroup::instance().GetRankId(kHcclWorldGroup);
-  (void)common::SetEnv(kRankID, std::to_string(rank_id).c_str());
-  uint32_t device_id = IntToUint(collective::HcclCollectiveGroup::instance().GetDeviceId());
-  (void)common::SetEnv("DEVICE_ID", std::to_string(device_id).c_str());
-  ms_context->set_param<uint32_t>(MS_CTX_DEVICE_ID, device_id);
-  return device_id;
-#else
-  return 0;
-#endif
-}
-
 void AscendDeprecatedInterface::DumpProfileParallelStrategy(const FuncGraphPtr &func_graph) {
   return profiler::ascend::ParallelStrategy::GetInstance()->DumpProfileParallelStrategy(func_graph);
 }
 
 bool AscendDeprecatedInterface::OpenTsd(const std::shared_ptr<MsContext> &ms_context_ptr) {
   MS_EXCEPTION_IF_NULL(ms_context_ptr);
-  // set MS_CTX_ENABLE_GE_HETEROGENOUS true if ge heterogeneous mode
-  int32_t is_heterogeneous = 0;
-  (void)rtGetIsHeterogenous(&is_heterogeneous);
-  ms_context_ptr->set_param<bool>(MS_CTX_ENABLE_GE_HETEROGENOUS, is_heterogeneous == 1);
-
   if (ms_context_ptr->get_param<bool>(MS_CTX_IS_PYNATIVE_GE_INIT)) {
     return true;
   }
@@ -290,11 +265,8 @@ bool AscendDeprecatedInterface::OpenTsd(const std::shared_ptr<MsContext> &ms_con
   MS_LOG(INFO) << "Device id = " << device_id << ", rank size = " << rank_size << ".";
   auto ret = rtSetDevice(static_cast<int32_t>(device_id));
   if (ret != RT_ERROR_NONE) {
-    const std::string &error_message = ErrorManager::GetInstance().GetErrorMessage();
-    if (!error_message.empty() && error_message.find(kUnknowErrorString) == std::string::npos) {
-      MS_LOG(ERROR) << "Ascend error occurred, error message:\n" << error_message;
-    }
-    MS_LOG(EXCEPTION) << "Device " << device_id << " call rtSetDevice failed, ret[" << static_cast<int>(ret) << "]";
+    MS_LOG(EXCEPTION) << "Device " << device_id << " call rtSetDevice failed, ret[" << static_cast<int>(ret)
+                      << "]. The details refer to 'Ascend Error Message'." << GetErrorMessage(true);
   }
   ms_context_ptr->increase_param<uint32_t>(MS_CTX_TSD_REF);
   auto thread_crt = [](const std::string &path, const acltdtChannelHandle *acl_handle) {
@@ -321,11 +293,8 @@ bool AscendDeprecatedInterface::CloseTsd(const std::shared_ptr<MsContext> &ms_co
     uint32_t device_id = ms_context_ptr->get_param<uint32_t>(MS_CTX_DEVICE_ID);
     auto ret = rtDeviceReset(static_cast<int32_t>(device_id));
     if (ret != RT_ERROR_NONE) {
-      const std::string &error_message = ErrorManager::GetInstance().GetErrorMessage();
-      if (!error_message.empty() && error_message.find(kUnknowErrorString) == std::string::npos) {
-        MS_LOG(ERROR) << "Ascend error occurred, error message:\n" << error_message;
-      }
-      MS_LOG(EXCEPTION) << "Device " << device_id << " call rtDeviceReset failed, ret[" << static_cast<int>(ret) << "]";
+      MS_LOG(EXCEPTION) << "Device " << device_id << " call rtDeviceReset failed, ret[" << static_cast<int>(ret)
+                        << "]. The details refer to 'Ascend Error Message'." << GetErrorMessage(true);
     }
     ms_context_ptr->set_param<bool>(MS_CTX_IS_PYNATIVE_GE_INIT, false);
     MS_LOG(INFO) << "Call rtDeviceReset, destroy and close tsd successful, ret[" << static_cast<int>(ret) << "]";
@@ -342,6 +311,40 @@ bool AscendDeprecatedInterface::IsTsdOpened(const std::shared_ptr<MsContext> &ms
     MS_LOG(EXCEPTION) << "nullptr";
   }
   return ms_context_ptr->get_param<uint32_t>(MS_CTX_TSD_REF) > 0;
+}
+
+void AscendDeprecatedInterface::AclOptimizer(const FuncGraphPtr &graph) {
+  MS_EXCEPTION_IF_NULL(graph);
+  auto optimizer = std::make_shared<opt::GraphOptimizer>();
+  auto pm = std::make_shared<opt::PassManager>("310_multi_graph_pm");
+  pm->AddPass(std::make_shared<opt::InsertPlaceholderForDynamicRNN>());
+  optimizer->AddPassManager(pm);
+  (void)optimizer->Optimize(graph);
+}
+
+bool AscendDeprecatedInterface::CheckIsAscend910Soc() {
+  const char *soc_name_c = aclrtGetSocName();
+  if (soc_name_c == nullptr) {
+    return false;
+  }
+  std::string soc_name(soc_name_c);
+  if (soc_name.find("910") == std::string::npos) {
+    return false;
+  }
+  return true;
+}
+
+void AscendDeprecatedInterface::AclLoadModel(Buffer *om_data) {
+  // check om
+  MS_EXCEPTION_IF_NULL(om_data);
+  ::ge::ModelHelper helper;
+  ::ge::ModelData model_data;
+  model_data.model_data = om_data->MutableData();
+  model_data.model_len = om_data->DataSize();
+  ::ge::Status ret = helper.LoadRootModel(model_data);
+  if (ret != ::ge::SUCCESS) {
+    MS_LOG(EXCEPTION) << "Invalid input data cannot parse to om.";
+  }
 }
 }  // namespace ascend
 }  // namespace device

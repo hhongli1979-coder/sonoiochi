@@ -16,7 +16,9 @@
 import numpy as np
 import pytest
 
+import mindspore as ms
 import mindspore.context as context
+from mindspore.common import dtype as mstype
 import mindspore.nn as nn
 from mindspore import Tensor
 from mindspore.ops import operations as P
@@ -24,9 +26,9 @@ from mindspore.ops import operations as P
 context.set_context(mode=context.GRAPH_MODE, device_target='CPU')
 
 
-class Netnan(nn.Cell):
+class NetIsNan(nn.Cell):
     def __init__(self):
-        super(Netnan, self).__init__()
+        super(NetIsNan, self).__init__()
         self.isnan = P.IsNan()
 
     def construct(self, x):
@@ -42,7 +44,7 @@ x3 = np.array([[1, 2], [3, 4], [5.0, 88.0]]).astype(np.float32)
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_nan():
-    ms_isnan = Netnan()
+    ms_isnan = NetIsNan()
     output1 = ms_isnan(Tensor(x1))
     expect1 = [[False, False, True, False]]
     assert (output1.asnumpy() == expect1).all()
@@ -54,3 +56,39 @@ def test_nan():
     output3 = ms_isnan(Tensor(x3))
     expect3 = [[False, False], [False, False], [False, False]]
     assert (output3.asnumpy() == expect3).all()
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+def test_is_nan_cpu_dynamic_shape():
+    """
+    Feature: test FloatStatus op on CPU.
+    Description: test the ops in dynamic shape.
+    Expectation: expect correct shape result.
+    """
+    context.set_context(mode=context.GRAPH_MODE, device_target='CPU')
+    net = NetIsNan()
+    x_dyn = Tensor(shape=[1, 32, 9, None], dtype=ms.float32)
+    net.set_inputs(x_dyn)
+    x = np.random.randn(1, 32, 9, 9)
+    output = net(Tensor(x, ms.float32))
+    except_shape = (1, 32, 9, 9)
+    assert output.asnumpy().shape == except_shape
+
+
+@pytest.mark.level1
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+@pytest.mark.parametrize('mode', [context.GRAPH_MODE, context.PYNATIVE_MODE])
+def test_isnan_tensor_api_modes(mode):
+    """
+    Feature: Test isnan tensor api.
+    Description: Test isnan tensor api for Graph and PyNative modes.
+    Expectation: The result match to the expect value.
+    """
+    context.set_context(mode=mode, device_target="CPU")
+    x = Tensor(np.array([np.log(-1), 1, np.log(0)]), mstype.float32)
+    output = x.isnan()
+    expected = np.array([True, False, False])
+    np.testing.assert_array_equal(output.asnumpy(), expected)
