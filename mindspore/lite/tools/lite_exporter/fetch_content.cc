@@ -296,6 +296,11 @@ int FetchFromDefaultParam(const ParameterPtr &param_node, const converter::FmkTy
   }
   if (tensor_info != nullptr) {
     data_info->compress_type_ = tensor_info->compression_type();
+    for (auto quant_param : tensor_info->quant_params()) {
+      if (quant_param != nullptr) {
+        data_info->quant_params_.push_back(quant_param);
+      }
+    }
   }
 
   data_info->format_ = NHWC;

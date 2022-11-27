@@ -34,6 +34,7 @@
 #include "tools/optimizer/graph/clip_convert_activation_pass.h"
 #include "nnacl/op_base.h"
 #include "src/common/log_util.h"
+#include "tools/converter/quantizer/quant_param_util.h"
 
 namespace mindspore {
 namespace lite {
@@ -126,6 +127,7 @@ AnfNodePtr CloneParameterAndValueNode(const CNodePtr &cnode, size_t index, const
       return nullptr;
     }
   }
+  tensor_info->set_quant_param(data_info.quant_params_);
   auto mirror_parameter = mirror_graph->add_parameter();
   MS_CHECK_TRUE_RET(mirror_parameter != nullptr, nullptr);
 
@@ -223,6 +225,10 @@ FuncGraphPtr CloneFuncGraph(const FuncGraphPtr &graph, const std::shared_ptr<Con
       mirror_prim == nullptr ? mirror_graph->NewCNode(node_inputs) : mirror_graph->NewCNode(mirror_prim, node_inputs);
     MS_CHECK_TRUE_RET(mirror_cnode != nullptr, nullptr);
     mirror_cnode->set_fullname_with_scope(cnode->fullname_with_scope());
+    auto quant_type_valueptr = cnode->GetAttr(quant::kAttrQuantTypeName);
+    if (quant_type_valueptr != nullptr) {
+      mirror_cnode->AddAttr(quant::kAttrQuantTypeName, quant_type_valueptr);
+    }
     if (cnode->abstract() != nullptr) {
       mirror_cnode->set_abstract(cnode->abstract()->Clone());
     }
