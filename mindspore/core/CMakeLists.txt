@@ -38,6 +38,15 @@ file(GLOB_RECURSE CORE_SRC_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
   "utils/*.cc"
   "load_mindir/*.cc"
   "mindapi/src/*.cc"
+  "mindapi_c/src/helper.cc"
+  "mindapi_c/src/primitive.cc"
+  "mindapi_c/src/func_graph.cc"
+  "mindapi_c/src/anf.cc"
+  "mindapi_c/src/resource_manager.cc"
+  "mindapi_c/src/value.cc"
+  "mindapi_c/src/context.cc"
+  "mindapi_c/src/shape.cc"
+  "mindapi_c/src/abstract.cc"
   )
 
 set(CORE_SRC_LIST ${CORE_SRC_LIST} ${CORE_OPS_LIST})
@@ -114,3 +123,6 @@ if(${CMAKE_SYSTEM_NAME} MATCHES "Linux")
     endif()
 endif()
 
+set_property(SOURCE ${CMAKE_CURRENT_SOURCE_DIR}/mindapi_c/main.c PROPERTY LANGUAGE C)
+add_executable(c_api_test ${CMAKE_CURRENT_SOURCE_DIR}/mindapi_c/main.c)
+target_link_libraries(c_api_test mindspore_core -ldl)
