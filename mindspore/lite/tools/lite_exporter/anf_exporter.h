@@ -59,6 +59,10 @@ class AnfExporter {
   static int SetPostTrainOutputTensorType(const std::unique_ptr<schema::MetaGraphT> &meta_graph,
                                           const std::shared_ptr<mindspore::Primitive> &primitive,
                                           const std::unique_ptr<schema::CNodeT> &dst_node);
+  static int ConvertQuantParam(const std::unique_ptr<schema::MetaGraphT> &meta_graph, const CNodePtr &cnode,
+                               const std::shared_ptr<mindspore::Primitive> &primitive,
+                               const std::unique_ptr<schema::CNodeT> &dst_node);
+
   static int ConvertQuantParam(const std::unique_ptr<schema::MetaGraphT> &meta_graph,
                                const std::shared_ptr<mindspore::Primitive> &primitive,
                                const std::unique_ptr<schema::CNodeT> &dst_node);

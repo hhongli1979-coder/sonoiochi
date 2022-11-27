@@ -18,12 +18,15 @@
 #define MINDSPORE_LITE_TOOLS_CONVERTER_QUANTIZER_FIXED_BIT_WEIGHT_QUANTIZATION_H
 
 #include <vector>
+#include <functional>
+#include <map>
 #include "ir/tensor.h"
 #include "schema/inner/model_generated.h"
 #include "src/common/log_adapter.h"
 #include "src/common/quant_utils.h"
 #include "tools/converter/quantizer/quant_params.h"
 #include "tools/converter/quantizer/quantize_util.h"
+#include "tools/converter/quantizer/quant_param_util.h"
 
 namespace mindspore::lite::quant {
 class FixedBitWeightQuantization {
@@ -32,12 +35,12 @@ class FixedBitWeightQuantization {
 
   ~FixedBitWeightQuantization() = default;
 
-  int QuantFilter(const AnfNodePtr &parameter_node, const tensor::TensorPtr &weight, const PrimitivePtr &primitive,
+  int QuantFilter(const AnfNodePtr &parameter_node, tensor::TensorPtr weight, const PrimitivePtr &primitive,
                   schema::QuantType quant_type, int quant_max, int quant_min, size_t bit_num,
                   WeightQuantType weight_quant_type, TypeId quant_data_type, int index, int preferred_dim,
                   bool symmetric = false, bool narrow_range = false);
 
-  int StatisticsFilter(const AnfNodePtr &parameter_node, const tensor::TensorPtr &weight, const PrimitivePtr &primitive,
+  int StatisticsFilter(const AnfNodePtr &parameter_node, tensor::TensorPtr weight, const PrimitivePtr &primitive,
                        schema::QuantType quant_type, int quant_max, int quant_min, size_t bit_num,
                        WeightQuantType weight_quant_type, TypeId quant_data_type, int index, int preferred_dim,
                        bool symmetric = false, bool narrow_range = false);
@@ -50,10 +53,10 @@ class FixedBitWeightQuantization {
                                    std::vector<schema::QuantParamT> *quant_params, std::vector<int32_t> *quant_datas);
 
   template <typename T>
-  int FixedBitQuantFilter(const AnfNodePtr &parameter_node, const tensor::TensorPtr &weight,
-                          const PrimitivePtr &primitive, schema::QuantType quant_type, int quant_max, int quant_min,
-                          size_t bit_num, WeightQuantType weight_quant_type, TypeId quant_data_type, int index,
-                          int preferred_dim, bool symmetric = false, bool narrow_range = false) {
+  int FixedBitQuantFilter(const AnfNodePtr &parameter_node, tensor::TensorPtr weight, const PrimitivePtr &primitive,
+                          schema::QuantType quant_type, int quant_max, int quant_min, size_t bit_num,
+                          WeightQuantType weight_quant_type, TypeId quant_data_type, int index, int preferred_dim,
+                          bool symmetric = false, bool narrow_range = false) {
     size_t elem_count = weight->DataSize();
     auto *raw_data = static_cast<float *>(weight->data_c());
     if (raw_data == nullptr) {
@@ -76,14 +79,11 @@ class FixedBitWeightQuantization {
       MS_LOG(ERROR) << "UpdateTensorDataAndSize error";
       return RET_ERROR;
     }
-    auto quant_param_holder = GetCNodeQuantHolder(primitive);
-    CHECK_NULL_RETURN(quant_param_holder);
-    quant_param_holder->set_quant_type(quant_type);
     return RET_OK;
   }
 
   template <typename T>
-  int FixedBitStatisticsFilter(const AnfNodePtr &parameter_node, const tensor::TensorPtr &weight,
+  int FixedBitStatisticsFilter(const AnfNodePtr &parameter_node, tensor::TensorPtr weight,
                                const PrimitivePtr &primitive, schema::QuantType quant_type, int quant_max,
                                int quant_min, size_t bit_num, WeightQuantType weight_quant_type, int index,
                                int preferred_dim, std::vector<T> *quant_data, bool symmetric = false,
@@ -98,11 +98,11 @@ class FixedBitWeightQuantization {
       }
     }
 
-    std::vector<schema::QuantParamT> quant_params;
+    quant::LinearQuantParam quant_param;
     int ret = RET_OK;
     if (weight_quant_type == FIXED_BIT_PER_CHANNEL) {
       ret = DoPerChannelQuant<T>(static_cast<float *>(weight->data_c()), weight->DataSize(),
-                                 static_cast<mindspore::schema::QuantType>(quant_type), &quant_params, quant_max,
+                                 static_cast<mindspore::schema::QuantType>(quant_type), &quant_param, quant_max,
                                  quant_min, bit_num, quant_data, ConvertShapeVectorToInt32(dims), preferred_dim,
                                  symmetric, narrow_range);
       if (ret == RET_NO_CHANGE) {
@@ -112,7 +112,7 @@ class FixedBitWeightQuantization {
         return ret;
       }
     } else if (weight_quant_type == FIXED_BIT_PER_LAYER) {
-      ret = DoPerLayerQuant<T>(static_cast<float *>(weight->data_c()), weight->DataSize(), &quant_params, quant_max,
+      ret = DoPerLayerQuant<T>(static_cast<float *>(weight->data_c()), weight->DataSize(), &quant_param, quant_max,
                                quant_min, bit_num, quant_data, symmetric, narrow_range);
       if (ret != RET_OK) {
         MS_LOG(ERROR) << "Do per layer quant failed.";
@@ -122,14 +122,215 @@ class FixedBitWeightQuantization {
       MS_LOG(ERROR) << "Unsupported weight quant type:" << weight_quant_type;
       return RET_ERROR;
     }
-    if (quant_params.empty()) {
-      MS_LOG(ERROR) << "quant_params empty";
+    QuantParamVector quant_params{quant_param};
+    ret = quant::SetQuantParam(weight, quant_params);
+    if (ret != RET_OK) {
+      MS_LOG(ERROR) << "Set quant param failed.";
+      return ret;
+    }
+    return ret;
+  }
+
+  template <typename T>
+  int DoPerChannelQuant(const float *raw_datas, size_t elem_count, const schema::QuantType &quant_type,
+                        quant::LinearQuantParam *quant_param, const int &quant_max, const int &quant_min,
+                        const size_t &bit_num, std::vector<T> *quant_datas, const std::vector<int> &dims,
+                        int preferred_dim, bool symmetric = false, bool narrow_range = false) {
+    if (raw_datas == nullptr || quant_param == nullptr || quant_datas == nullptr) {
+      MS_LOG(ERROR) << "raw_data, quant_param or quant_data is nullptr.";
       return RET_ERROR;
     }
-    auto quant_param_holder = GetCNodeQuantHolder(primitive);
-    CHECK_NULL_RETURN(quant_param_holder);
-    quant_param_holder->set_input_quant_param(index, quant_params);
-    return ret;
+    int ret;
+    auto count = std::accumulate(std::begin(dims), std::end(dims), 1, std::multiplies<>());
+    if (static_cast<size_t>(count) != elem_count) {
+      MS_LOG(ERROR) << " element != count";
+      return RET_ERROR;
+    }
+
+    CHECK_LESS_RETURN(dims.size(), static_cast<size_t>(preferred_dim + 1));
+    if (quant_type == schema::QuantType_QUANT_WEIGHT) {
+      ret = CalPerChannelGain(bit_num, dims, preferred_dim);
+      if (ret == RET_NO_CHANGE) {
+        return RET_NO_CHANGE;
+      }
+    }
+
+    std::vector<float> dequant_datas(quant_datas->size());
+    // the key is bucket_index
+    std::map<int, MinMax> per_channel_min_max;
+    GetAllChannelMinMax(raw_datas, elem_count, dims, preferred_dim, &per_channel_min_max);
+
+    // Cal Quant param
+    for (auto min_max_map : per_channel_min_max) {
+      float min = min_max_map.second.min;
+      float max = min_max_map.second.max;
+      ret = CalQuantizationParams(quant_param, min, max, bit_num, quant_min, quant_max, symmetric, narrow_range);
+      if (ret != RET_OK) {
+        MS_LOG(ERROR) << "Cal quantization params failed.";
+        return ret;
+      }
+    }
+    // Do quant
+    for (size_t i = 0; i < elem_count; i++) {
+      float raw_data = raw_datas[i];
+      auto bucket_index = GetBucketIndex(dims, preferred_dim, i);
+      MS_CHECK_GE(static_cast<int>(quant_param->scale.size() - 1), bucket_index, RET_ERROR);
+      MS_CHECK_GE(static_cast<int>(quant_param->zeroPoint.size() - 1), bucket_index, RET_ERROR);
+      auto quant_data = QuantizeData<T>(raw_data, quant_param, bucket_index, quant_max, quant_min);
+      (*quant_datas)[i] = quant_data;
+      // cal dequant(use for cal weight bias)
+      dequant_datas.at(i) =
+        quant_param->scale.at(bucket_index) * (quant_data - quant_param->zeroPoint.at(bucket_index));
+    }
+
+    if (quant_type == schema::QuantType_QUANT_WEIGHT) {
+      ret = CalWeightQuantBias(raw_datas, elem_count, dequant_datas, quant_param, dims, preferred_dim);
+      if (ret != RET_OK) {
+        MS_LOG(ERROR) << "Cal weight quant bias failed.";
+        return ret;
+      }
+    }
+    return RET_OK;
+  }
+
+  int CalWeightQuantBias(const float *raw_datas, size_t elem_count, const std::vector<float> &dequant_datas,
+                         quant::LinearQuantParam *quant_param, const std::vector<int> &dims, int preferred_dim) {
+    CHECK_NULL_RETURN(raw_datas);
+    CHECK_NULL_RETURN(quant_param);
+    std::map<int, double> total_raws;
+    std::map<int, double> total_dequants;
+    std::map<int, double> average_raws;
+    std::map<int, double> average_dequants;
+    std::map<int, double> var_raws;
+    std::map<int, double> var_dequants;
+    size_t bucket_size = quant_param->scale.size();
+    int bucket_volume = static_cast<size_t>(elem_count / dims[preferred_dim]);
+    // Init Map
+    for (size_t i = 0; i < bucket_size; i++) {
+      total_raws[i] = 0;
+      total_dequants[i] = 0;
+      average_raws[i] = 0;
+      average_dequants[i] = 0;
+      var_raws[i] = 0;
+      var_dequants[i] = 0;
+    }
+    for (size_t data_index = 0; data_index < elem_count; data_index++) {
+      auto data = raw_datas[data_index];
+      auto dequant_data = dequant_datas[data_index];
+      auto bucket_index = GetBucketIndex(dims, preferred_dim, data_index);
+      total_raws[bucket_index] += data;
+      total_dequants[bucket_index] += dequant_data;
+    }
+    for (size_t bucket_index = 0; bucket_index < bucket_size; bucket_index++) {
+      average_raws[bucket_index] = total_raws[bucket_index] / bucket_volume;
+      average_dequants[bucket_index] = total_dequants[bucket_index] / bucket_volume;
+    }
+
+    constexpr int pow_exponent = 2;
+    for (size_t data_index = 0; data_index < elem_count; data_index++) {
+      auto bucket_index = GetBucketIndex(dims, preferred_dim, data_index);
+      var_raws[bucket_index] += std::pow(raw_datas[data_index] - average_raws[bucket_index], pow_exponent);
+      var_dequants[bucket_index] += std::pow(dequant_datas[data_index] - average_dequants[bucket_index], pow_exponent);
+    }
+    for (size_t bucket_index = 0; bucket_index < bucket_size; bucket_index++) {
+      var_raws[bucket_index] = std::sqrt(var_raws[bucket_index] / bucket_volume);
+      var_dequants[bucket_index] = std::sqrt(var_dequants[bucket_index] / bucket_volume);
+    }
+    for (size_t bucket_index = 0; bucket_index < bucket_size; bucket_index++) {
+      quant_param->varCorr.at(bucket_index) = 1;
+      if (fabs(var_raws[bucket_index]) > DBL_EPSILON && fabs(var_dequants[bucket_index]) > DBL_EPSILON) {
+        auto temp_var_corr = var_raws[bucket_index] / var_dequants[bucket_index];
+        const int min_var_corr = 0;
+        const int max_var_corr = 10;
+        if (temp_var_corr > min_var_corr && temp_var_corr < max_var_corr) {
+          quant_param->varCorr.at(bucket_index) = temp_var_corr;
+        } else {
+          MS_LOG(WARNING) << "unexpected var_corr: " << temp_var_corr;
+        }
+      }
+      quant_param->meanCorr.at(bucket_index) =
+        average_raws[bucket_index] - average_dequants[bucket_index] * quant_param->varCorr.at(bucket_index);
+      MS_LOG(INFO) << "dims:" << dims << " bucket_index:" << bucket_index
+                   << " average_raws[bucket_index]:" << average_raws[bucket_index]
+                   << " average_dequants[bucket_index]:" << average_dequants[bucket_index]
+                   << " var_raws[bucket_index]:" << var_dequants[bucket_index]
+                   << " var_dequants[bucket_index]:" << var_dequants[bucket_index]
+                   << " varCorr:" << quant_param->varCorr.at(bucket_index)
+                   << " meanCorr:" << quant_param->meanCorr.at(bucket_index);
+    }
+    return RET_OK;
+  }
+
+  template <typename T>
+  int DoPerLayerQuant(const float *raw_datas, size_t elem_count, quant::LinearQuantParam *quant_param,
+                      const int &quant_max, const int &quant_min, const size_t &bit_num, std::vector<T> *quant_datas,
+                      bool symmetric = false, bool narrow_range = false) {
+    auto min_max = GetFloatMinMaxValue(raw_datas, elem_count);
+    int status = CalQuantizationParams(quant_param, min_max.first, min_max.second, bit_num, quant_min, quant_max,
+                                       symmetric, narrow_range);
+    if (status != RET_OK) {
+      MS_LOG(ERROR) << "CalQuantizationParams failed" << status;
+      return status;
+    }
+    // update data and datatype
+    for (size_t i = 0; i < elem_count; i++) {
+      float raw_data = raw_datas[i];
+      auto quant_data = QuantizeData<T>(raw_data, quant_param, 0, quant_max, quant_min);
+      (*quant_datas)[i] = quant_data;
+    }
+    return RET_OK;
+  }
+
+  template <typename T>
+  T QuantizeData(float origin_data, const quant::LinearQuantParam *quant_param, int index, int quant_max,
+                 int quant_min) {
+    MS_ASSERT(quant_param != nullptr);
+    MS_ASSERT(quant_param->inited);
+    const auto scale = quant_param->scale.at(index);
+    const int zero_point = quant_param->zeroPoint.at(index);
+    if (scale <= SCALE_THREASHOLD) {
+      return 0;
+    }
+    return [quant_max, quant_min, zero_point, scale, origin_data] {
+      auto quant_data = std::round(origin_data / scale + zero_point);
+      if (quant_data > quant_max) {
+        quant_data = quant_max;
+      } else if (quant_data < quant_min) {
+        quant_data = quant_min;
+      }
+      return static_cast<T>(quant_data);
+    }();
+  }
+
+  int CalQuantizationParams(quant::LinearQuantParam *quant_param, double real_min, double real_max, int num_bits,
+                            int quant_min, int quant_max, bool symmetric, bool narrow_range) {
+    CHECK_NULL_RETURN(quant_param);
+    float encode_min = real_min;
+    float encode_max = real_max;
+    EncodeMinMax(real_min, real_max, quant_min, quant_max, symmetric, &encode_min, &encode_max);
+    auto q_range = quant_max - quant_min;
+    double scale = (encode_max - encode_min) / q_range;
+    if (fabs(scale) <= 0.0f) {
+      MS_LOG(ERROR) << "divisor 'scale' cannot be 0";
+      return RET_ERROR;
+    }
+    int zero_point = static_cast<int32_t>(std::round(quant_min - encode_min / scale));
+
+    // The zero point should always be in the range of quantized value,
+    // [qmin, qmax].
+    MS_ASSERT(zero_point >= quant_min);
+    MS_ASSERT(zero_point <= quant_max);
+    quant_param->inited = true;
+    quant_param->min.push_back(encode_min);
+    quant_param->max.push_back(encode_max);
+    quant_param->scale.push_back(scale);
+    quant_param->zeroPoint.push_back(zero_point);
+    quant_param->varCorr.push_back(1.0);
+    quant_param->meanCorr.push_back(0);
+    quant_param->narrowRange = narrow_range;
+    quant_param->numberBit = num_bits;
+
+    return RET_OK;
   }
 };
 }  // namespace mindspore::lite::quant

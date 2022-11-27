@@ -95,7 +95,7 @@ int FSEEncoder::FSECreateStatesForEncoding(const uint32_t *frequency, size_t fre
   return RET_OK;
 }
 
-int FSEEncoder::Compress(const ParameterPtr &weight, const std::vector<schema::QuantParamT> &q_param,
+int FSEEncoder::Compress(const ParameterPtr &weight, const std::vector<quant::LinearQuantParam> &q_param,
                          mindspore::TensorCompressionType compress_type) {
   auto tensor_info = weight->default_param()->cast<tensor::TensorPtr>();
   CHECK_NULL_RETURN(tensor_info);
