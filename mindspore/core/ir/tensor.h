@@ -24,6 +24,7 @@
 #include <mutex>
 #include <condition_variable>
 #include <utility>
+#include <map>
 
 #include "ir/device_sync.h"
 #include "ir/meta_tensor.h"
