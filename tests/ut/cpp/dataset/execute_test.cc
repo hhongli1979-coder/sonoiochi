@@ -3038,3 +3038,30 @@ TEST_F(MindDataTestExecute, TestLFCCWrongArgsDctType) {
   Status status = trans(input_ms, &input_ms);
   EXPECT_FALSE(status.IsOk());
 }
+
+/// Feature: Truncate
+/// Description: Test TruncateOp basic usage(string)
+/// Expectation: Output is equal to the expected output
+TEST_F(MindDataTestExecute, TestTruncateOpStr) {
+  MS_LOG(INFO) << "Doing MindDataTestExecute-TestTruncateOpStr.";
+  std::shared_ptr<Tensor> input;
+  Tensor::CreateFromVector(std::vector<std::string>({"hello", "hhx", "hyx", "world", "this", "is"}), &input);
+
+  std::shared_ptr<Tensor> output;
+  std::shared_ptr<TruncateOp> op = std::make_shared<TruncateOp>(3);
+  Status s = op->Compute(input, &output);
+  ASSERT_TRUE(s.IsOk());
+  std::shared_ptr<Tensor> output2;
+  std::shared_ptr<TruncateOp> op2 = std::make_shared<TruncateOp>(7);
+  Status s2 = op2->Compute(input, &output2);
+  ASSERT_TRUE(s2.IsOk());
+
+  std::shared_ptr<Tensor> out;
+  Tensor::CreateFromVector(std::vector<std::string>({"hello", "hhx", "hyx"}), &out);
+  std::shared_ptr<Tensor> out2;
+  Tensor::CreateFromVector(std::vector<std::string>({"hello", "hhx", "hyx", "world", "this", "is"}), &out2);
+
+  ASSERT_EQ(*out, *output);
+  ASSERT_EQ(*out2, *output2);
+  MS_LOG(INFO) << "TestTruncateOpStr end.";
+}
