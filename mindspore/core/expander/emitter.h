@@ -30,6 +30,12 @@
 
 namespace mindspore {
 namespace expander {
+struct NodeShape {
+  NodePtr shape_node{nullptr};
+  ShapeVector shape;
+};
+using ShapeFunc = std::function<ShapeVector(const std::vector<ShapeVector> &input_shapes)>;
+
 class MS_CORE_API Emitter {
  public:
   Emitter(const FuncGraphPtr &func_graph, const ExpanderInferPtr &infer, const ScopePtr &scope = nullptr)
@@ -121,6 +127,10 @@ class MS_CORE_API Emitter {
   NodePtr ZerosLike(const NodePtr &node) const;
   NodePtr Fill(double value, const ShapeVector &shape, TypeId data_type) const;
   NodePtr Fill(int64_t value, const ShapeVector &shape, TypeId data_type) const;
+  NodePtr Fill(const double &value, const NodeShape &shape, TypeId data_type) const;
+  NodePtr Fill(const int64_t &value, const NodeShape &shape, TypeId data_type) const;
+
+  NodeShape ShapeCalc(const NodePtrList &inputs, ShapeFunc shape_func) const;
 
   /// \brief Emit a value node
   template <typename T>

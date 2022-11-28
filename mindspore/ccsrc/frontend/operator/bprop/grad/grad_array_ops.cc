@@ -1333,8 +1333,19 @@ REG_BPROP_BUILDER("SegmentMean").SetBody([](const BpropIRBuilder *ib) -> NodePtr
     input_x = ib->Cast(input_x, kFloat32);
     dout = ib->Cast(dout, kFloat32);
   }
-  auto x_rank = ib->GetShape(input_x).size();
-  auto ones_shape = ib->GetShape(segment_ids) + ShapeVector(x_rank - 1, 1LL);
+
+  auto shape_func = [](const std::vector<ShapeVector> &input_shapes) -> ShapeVector {
+    auto x_shape = input_shapes[0];
+    auto ones_shape = input_shapes[1];
+    if (x_shape.size() > 1) {
+      for (size_t i = 1; i < x_shape.size(); ++i) {
+        ones_shape.push_back(1);
+      }
+    }
+    return ones_shape;
+  };
+
+  auto ones_shape = ib->ShapeCalc({input_x, segment_ids}, shape_func);
   auto ones = ib->Fill(1.0, ones_shape, TypeId::kNumberTypeFloat32);
   const int64_t max_len = 1000000;
   auto scaled_grad = ib->Div(dout, ib->Emit("SegmentSum", {ones, segment_ids}, {{"max_length", MakeValue(max_len)}}));

@@ -158,6 +158,43 @@ NodePtr Emitter::Fill(int64_t value, const ShapeVector &shape, TypeId data_type)
   return Tensor(data_type, shape, &data[0], TypeId::kNumberTypeInt64);
 }
 
+NodePtr Emitter::Fill(const double &value, const NodeShape &shape, TypeId data_type) const {
+  if (shape.shape_node != nullptr) {
+    auto value_tensor = Cast(Value(value), data_type);
+    return Emit("DynamicBroadcastTo", {value_tensor, shape.shape_node});
+  }
+  return Fill(value, shape.shape, data_type);
+}
+
+NodePtr Emitter::Fill(const int64_t &value, const NodeShape &shape, TypeId data_type) const {
+  if (shape.shape_node != nullptr) {
+    auto value_tensor = Cast(Value(value), data_type);
+    return Emit("DynamicBroadcastTo", {value_tensor, shape.shape_node});
+  }
+  return Fill(value, shape.shape, data_type);
+}
+
+NodeShape Emitter::ShapeCalc(const NodePtrList &inputs, ShapeFunc shape_func) const {
+  MS_EXCEPTION_IF_NULL(shape_func);
+  bool dyn_shape = false;
+  std::vector<ShapeVector> input_shapes;
+  for (size_t i = 0; i < inputs.size(); ++i) {
+    MS_EXCEPTION_IF_NULL(inputs[i]);
+    auto input_shape = inputs[i]->shape();
+    if (IsDynamicShape(input_shape)) {
+      dyn_shape = true;
+    }
+    input_shapes.push_back(input_shape);
+  }
+  NodeShape out_shape;
+  if (dyn_shape) {
+    out_shape.shape_node = Emit("ShapeCalc", inputs /*, {{"shape_func", MakeValue(shape_func)}}*/);
+  } else {
+    out_shape.shape = shape_func(input_shapes);
+  }
+  return out_shape;
+}
+
 std::pair<bool, ShapeVector> Emitter::NeedReduce(const ShapeVector &shape, const std::vector<int64_t> &axis,
                                                  bool keep_dim) const {
   if (shape.empty()) {
