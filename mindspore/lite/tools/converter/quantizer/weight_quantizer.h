@@ -90,6 +90,9 @@ class WeightQuantizer : public Quantizer {
                 std::inserter(skip_quant_node_, skip_quant_node_.begin()));
     }
     quant_type_ = param_->commonQuantParam.quant_type;
+    if (!param->weightQuantParam.per_channel) {
+      weight_quant_type_ = FIXED_BIT_PER_LAYER;
+    }
   }
 
   ~WeightQuantizer() override = default;
@@ -117,7 +120,6 @@ class WeightQuantizer : public Quantizer {
                     int preferred_dim, WeightQuantType weight_quant_type, bool symmetric = true,
                     bool update_tensor = true);
   bool CheckWeightQuantExist(const CNodePtr &cnode);
-  int InsertQuantDtypeNode(const FuncGraphPtr &func_graph);
 
  private:
   bool is_auto_tune_{false};
@@ -136,6 +138,7 @@ class WeightQuantizer : public Quantizer {
   bool enable_encode_{true};
   // Support for mark shared weight node.
   std::set<tensor::TensorPtr> weight_quantized_tensors_;
+  WeightQuantType weight_quant_type_ = WeightQuantType::FIXED_BIT_PER_CHANNEL;
 };
 }  // namespace mindspore::lite::quant
 #endif  // MINDSPORE_LITE_TOOLS_CONVERTER_QUANTIZER_WEIGHT_QUANTIZER_H_

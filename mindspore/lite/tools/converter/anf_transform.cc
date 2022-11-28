@@ -790,6 +790,11 @@ FuncGraphPtr AnfTransform::TransformFuncGraph(const FuncGraphPtr &old_graph,
       MS_LOG(ERROR) << "Proc online transform failed.";
       return nullptr;
     }
+    auto status = DoQuantize(old_graph, param);
+    if (status != RET_OK) {
+      MS_LOG(ERROR) << "Do Quantize failed.";
+      return nullptr;
+    }
     return old_graph;
   }
   auto value = old_graph->get_attr(kIsOptimized);

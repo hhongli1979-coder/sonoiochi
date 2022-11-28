@@ -33,6 +33,33 @@
 #include "src/common/quant_utils.h"
 
 namespace mindspore::lite::quant {
+namespace {
+tensor::TensorPtr ConvertParameterFp16TensorToFp32(const ParameterPtr &parameter) {
+  if (!parameter->has_default()) {
+    MS_LOG(WARNING) << parameter->fullname_with_scope() << " not has_default";
+    return nullptr;
+  }
+  auto tensor_info = parameter->default_param()->cast<tensor::TensorPtr>();
+  if (tensor_info == nullptr) {
+    MS_LOG(WARNING) << "default_param can not cast to tensor::Tensor";
+    return nullptr;
+  }
+  if (tensor_info->data_type() == kNumberTypeFloat16) {
+    MS_LOG(INFO) << "convert " << parameter->fullname_with_scope() << " from fp16 to fp32.";
+    auto data = static_cast<float16 *>(tensor_info->data_c());
+    std::vector<float> fp32_data(tensor_info->DataSize());
+    for (size_t j = 0; j < tensor_info->DataSize(); j++) {
+      fp32_data[j] = mindspore::Float16::ToFloat32(data[j]);
+    }
+    mindspore::tensor::TensorPtr tensor_ptr = std::make_shared<mindspore::tensor::Tensor>(
+      kNumberTypeFloat32, tensor_info->shape_c(), fp32_data.data(), fp32_data.size() * sizeof(float));
+    parameter->set_default_param(tensor_ptr);
+    parameter->set_abstract(tensor_ptr->ToAbstract());
+    return tensor_ptr;
+  }
+  return tensor_info;
+}
+}  // namespace
 int WeightQuantizer::WeightQuant(const FuncGraphPtr &func_graph,
                                  const std::set<PrimitivePtr> &support_weight_quant_types,
                                  const std::set<PrimitivePtr> &per_layer_types,
@@ -69,7 +96,7 @@ int WeightQuantizer::WeightQuantPerCNode(const FuncGraphPtr &func_graph, const C
                                          const std::set<PrimitivePtr> &per_layer_types,
                                          const std::set<PrimitivePtr> &symmetric_types, bool compression,
                                          bool update_tensor) {
-  auto primitive = GetValueNode<std::shared_ptr<ops::PrimitiveC>>(cnode->input(0));
+  auto primitive = GetValueNode<std::shared_ptr<Primitive>>(cnode->input(0));
   if (primitive == nullptr) {
     MS_LOG(DEBUG) << cnode->fullname_with_scope() << " : primitive is nullptr";
     return RET_OK;
@@ -121,9 +148,9 @@ int WeightQuantizer::LinearQuant(const FuncGraphPtr &func_graph, const CNodePtr 
                                  const std::set<PrimitivePtr> &symmetric_types, const std::vector<int> &weight_indices,
                                  bool compression, bool update_tensor) {
   CHECK_NULL_RETURN(cnode);
-  WeightQuantType weight_quant_type = WeightQuantType::FIXED_BIT_PER_CHANNEL;
+  WeightQuantType cnode_weight_quant_type = weight_quant_type_;
   if (CheckNodeInSet(cnode, per_layer_types)) {
-    weight_quant_type = WeightQuantType::FIXED_BIT_PER_LAYER;
+    cnode_weight_quant_type = WeightQuantType::FIXED_BIT_PER_LAYER;
   }
   bool symmetric = false;
   int q_min = quant_min_;
@@ -137,15 +164,21 @@ int WeightQuantizer::LinearQuant(const FuncGraphPtr &func_graph, const CNodePtr 
   auto primitive = GetValueNode<PrimitivePtr>(cnode->input(0));
   CHECK_NULL_RETURN(primitive);
   auto manager = mindspore::Manage(func_graph, true);
+  InsertQuantNodeManager quant_manager;
   CHECK_NULL_RETURN(manager);
   for (auto idx : weight_indices) {
     auto input = cnode->input(idx);
     ParameterPtr parameter;
     tensor::TensorPtr tensor_info;
     GetLiteParameter(input, &parameter, &tensor_info);
-    if (parameter == nullptr || tensor_info == nullptr || tensor_info->data_type() != TypeId::kNumberTypeFloat32 ||
+    if (parameter == nullptr || tensor_info == nullptr ||
         tensor_info->compression_type() != mindspore::kNoCompression) {
       MS_LOG(INFO) << "This op " << cnode->fullname_with_scope() << " dont need quant weight";
+      continue;
+    }
+    tensor_info = ConvertParameterFp16TensorToFp32(parameter);
+    if (tensor_info == nullptr || tensor_info->data_type() != TypeId::kNumberTypeFloat32) {
+      MS_LOG(INFO) << "This op " << input->fullname_with_scope() << " is not fp32.";
       continue;
     }
     int preferred_dim = GetPreferredDim(cnode, idx - 1, ConvertShapeVectorToInt32(tensor_info->shape()));
@@ -156,23 +189,22 @@ int WeightQuantizer::LinearQuant(const FuncGraphPtr &func_graph, const CNodePtr 
     // support for matmul shared weight
     auto node_map = manager->node_users();
     auto node_user = node_map[input];
-    auto tmp_weight_quant_type = weight_quant_type;
     if (node_user.size() > 1 && opt::CheckPrimitiveType(cnode, prim::kPrimMatMulFusion)) {
       MS_LOG(INFO) << input->fullname_with_scope() << " is shared weight.";
-      tmp_weight_quant_type = WeightQuantType::FIXED_BIT_PER_LAYER;
+      cnode_weight_quant_type = WeightQuantType::FIXED_BIT_PER_LAYER;
     }
     auto status = RET_ERROR;
     if (is_mixed_bit_) {
-      status = DoMixBitQuant(cnode, parameter, idx, tensor_info, preferred_dim, tmp_weight_quant_type, symmetric);
+      status = DoMixBitQuant(cnode, parameter, idx, tensor_info, preferred_dim, cnode_weight_quant_type, symmetric);
     } else {
       FixedBitWeightQuantization fixed_bit_quant;
       if (update_tensor) {
         status = fixed_bit_quant.QuantFilter(parameter, tensor_info, primitive, quant_type_, q_max, q_min, bit_num_,
-                                             tmp_weight_quant_type, type_id_, idx - 1, preferred_dim, symmetric);
+                                             cnode_weight_quant_type, type_id_, idx - 1, preferred_dim, symmetric);
       } else {
         status =
           fixed_bit_quant.StatisticsFilter(parameter, tensor_info, primitive, quant_type_, q_max, q_min, bit_num_,
-                                           tmp_weight_quant_type, type_id_, idx - 1, preferred_dim, symmetric);
+                                           cnode_weight_quant_type, type_id_, idx - 1, preferred_dim, symmetric);
       }
     }
     if (status == RET_NO_CHANGE) {
@@ -190,6 +222,23 @@ int WeightQuantizer::LinearQuant(const FuncGraphPtr &func_graph, const CNodePtr 
       }
     }
     weight_quantized_tensors_.insert(tensor_info);
+    if (param_->weightQuantParam.dequant_strategy == ON_THE_FLY) {
+      TypeId type_id;
+      if (opt::GetDataTypeFromAnfNode(cnode, &type_id) != RET_OK) {
+        MS_LOG(WARNING) << cnode->fullname_with_scope() << " Get data type failed.";
+        continue;
+      }
+      auto axis = GetPreferredDim(cnode, idx - kPrimOffset, ConvertShapeVectorToInt32(tensor_info->shape_c()));
+      if (type_id == kNumberTypeFloat32) {
+        status = quant_manager.InsertWeightQuantNode(func_graph, cnode, idx, kNumberTypeInt8, kNumberTypeFloat32, axis);
+      } else {
+        status = quant_manager.InsertWeightQuantNode(func_graph, cnode, idx, kNumberTypeInt8, kNumberTypeFloat16, axis);
+      }
+      if (status != RET_OK) {
+        MS_LOG(ERROR) << "Insert weight quant node failed.";
+        return status;
+      }
+    }
   }
   return RET_OK;
 }
@@ -267,39 +316,6 @@ int WeightQuantizer::DoMixBitQuant(const CNodePtr &cnode, const ParameterPtr &pa
     }
   }
   return status;
-}
-
-int WeightQuantizer::InsertQuantDtypeNode(const FuncGraphPtr &func_graph) {
-  CHECK_NULL_RETURN(func_graph);
-  for (auto &cnode : func_graph->GetOrderedCnodes()) {
-    auto primitive = GetValueNode<std::shared_ptr<ops::PrimitiveC>>(cnode->input(0));
-    if (primitive == nullptr) {
-      MS_LOG(DEBUG) << cnode->fullname_with_scope() << " : primitive is nullptr";
-      continue;
-    }
-    // Support Share Weight Quant.
-    for (size_t i = kPrimOffset; i < cnode->size(); i++) {
-      auto inputNode = cnode->input(i);
-      if (inputNode->isa<Parameter>()) {
-        ParameterPtr param_node;
-        tensor::TensorPtr tensor_info;
-        GetLiteParameter(inputNode, &param_node, &tensor_info);
-        auto param = weight_quantized_tensors_.find(tensor_info);
-        if (param != weight_quantized_tensors_.end()) {
-          InsertQuantNodeManager manager;
-          auto ret = manager.InsertWeightQuantNode(
-            func_graph, cnode, i, kNumberTypeInt8, kNumberTypeFloat32,
-            GetPreferredDim(cnode, i - kPrimOffset, ConvertShapeVectorToInt32(tensor_info->shape_c())));
-          if (ret != RET_OK) {
-            MS_LOG(ERROR) << "Insert weight quant node failed.";
-            return ret;
-          }
-          continue;
-        }
-      }
-    }
-  }
-  return RET_OK;
 }
 
 int WeightQuantizer::MarkCnodeWeightQuantType(const CNodePtr &cnode) {
@@ -380,16 +396,16 @@ int WeightQuantizer::DoQuantize(FuncGraphPtr func_graph) {
                                                           prim::kPrimLstm,          prim::kPrimGather,
                                                           prim::kPrimAdam,          prim::kPrimSGD,
                                                           prim::kPrimApplyMomentum, prim::kPrimConv2D,
-                                                          prim::kPrimMatMul};
+                                                          prim::kPrimMatMul,        prim::kPrimLoad};
   std::set<PrimitivePtr> per_layer_primitive_types = {prim::kPrimAdam, prim::kPrimSGD, prim::kPrimApplyMomentum};
   auto ret = WeightQuant(func_graph, support_primitive_types, per_layer_primitive_types, {});
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Weight Quant failed.";
     return ret;
   }
-  if (param_->weightQuantParam.dequant_strategy == ON_THE_FLY) {
-    return InsertQuantDtypeNode(func_graph);
+  if (param_->weightQuantParam.dequant_strategy != ON_THE_FLY) {
+    return MarkGraphWeightQuantType(func_graph);
   }
-  return MarkGraphWeightQuantType(func_graph);
+  return RET_OK;
 }
 }  // namespace mindspore::lite::quant

@@ -116,6 +116,8 @@ struct CommonQuantParam {
 
 struct WeightQuantParam {
   DequantStrategy dequant_strategy = DEFAULT;
+  bool update_mindir = true;
+  bool per_channel = true;
 };
 
 struct MixedBitWeightQuantParam {
