@@ -1,7 +1,7 @@
-mindspore.ops.Nonzero
+mindspore.ops.NonZero
 ======================
 
-.. py:class:: mindspore.ops.Nonzero
+.. py:class:: mindspore.ops.NonZero
 
     计算输入Tensor中所有非零元素的下标。
 
