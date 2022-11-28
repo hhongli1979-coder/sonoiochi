@@ -23,11 +23,12 @@ gather_v2_op_info = TBERegOp("Gather") \
     .compute_cost(10) \
     .kernel_name("gather_v2") \
     .partial_flag(True) \
+    .dynamic_compile_static(True) \
     .dynamic_shape(True) \
-    .attr("batch_dims", "required", "int", "all", "0") \
+    .attr("batch_dims", "optional", "int", "all", "0") \
     .input(0, "x", False, "required", "all") \
     .input(1, "indices", False, "required", "all") \
-    .input(2, "axis", False, "required", "all") \
+    .input(2, "axis", False, "required", "all", "optional") \
     .output(0, "y", False, "required", "all") \
     .dtype_format(DataType.I8_Default, DataType.I32_Default, DataType.I32_Default, DataType.I8_Default) \
     .dtype_format(DataType.I8_Default, DataType.I64_Default, DataType.I32_Default, DataType.I8_Default) \
@@ -41,6 +42,12 @@ gather_v2_op_info = TBERegOp("Gather") \
     .dtype_format(DataType.U8_5HD, DataType.I64_5HD, DataType.I32_5HD, DataType.U8_5HD) \
     .dtype_format(DataType.U8_FracZ, DataType.I32_FracZ, DataType.I32_FracZ, DataType.U8_FracZ) \
     .dtype_format(DataType.U8_FracZ, DataType.I64_FracZ, DataType.I32_FracZ, DataType.U8_FracZ) \
+    .dtype_format(DataType.U16_Default, DataType.I32_Default, DataType.I32_Default, DataType.U16_Default) \
+    .dtype_format(DataType.U16_Default, DataType.I64_Default, DataType.I32_Default, DataType.U16_Default) \
+    .dtype_format(DataType.U32_Default, DataType.I64_Default, DataType.I32_Default, DataType.U32_Default) \
+    .dtype_format(DataType.U32_Default, DataType.I32_Default, DataType.I32_Default, DataType.U32_Default) \
+    .dtype_format(DataType.U64_Default, DataType.I32_Default, DataType.I32_Default, DataType.U64_Default) \
+    .dtype_format(DataType.U64_Default, DataType.I64_Default, DataType.I32_Default, DataType.U64_Default) \
     .dtype_format(DataType.I32_Default, DataType.I32_Default, DataType.I32_Default, DataType.I32_Default) \
     .dtype_format(DataType.I32_Default, DataType.I64_Default, DataType.I32_Default, DataType.I32_Default) \
     .dtype_format(DataType.I32_5HD, DataType.I32_5HD, DataType.I32_5HD, DataType.I32_5HD) \
