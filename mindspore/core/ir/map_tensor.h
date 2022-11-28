@@ -206,6 +206,8 @@ class MS_CORE_API MapTensor final : public Tensor {
 
   void set_status_tensor(const TensorPtr status_tensor) { status_tensor_ = status_tensor; }
 
+  bool CheckData();
+
  private:
   // Data type of the keys.
   TypeId key_dtype_;
