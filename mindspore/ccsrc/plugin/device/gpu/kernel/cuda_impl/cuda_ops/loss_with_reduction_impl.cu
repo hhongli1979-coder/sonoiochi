@@ -461,3 +461,35 @@ template CUDA_LIB_EXPORT void NLLLossGrad<half, float>(const int n, const int c,
                                                        const half *input, const int32_t *target, const float *weight,
                                                        const float *total_weight, const half *dloss, half *dinput,
                                                        cudaStream_t stream);
+
+template CUDA_LIB_EXPORT void KLDivLoss<int8_t>(const int &input_size, const ReductionMode &reduction,
+                                                const int8_t *input_x, const int8_t *input_y, int8_t *loss,
+                                                int8_t *tmp_loss, cudaStream_t stream);
+
+template CUDA_LIB_EXPORT void KLDivLoss<int16_t>(const int &input_size, const ReductionMode &reduction,
+                                                 const int16_t *input_x, const int16_t *input_y, int16_t *loss,
+                                                 int16_t *tmp_loss, cudaStream_t stream);
+
+template CUDA_LIB_EXPORT void KLDivLoss<int32_t>(const int &input_size, const ReductionMode &reduction,
+                                                 const int32_t *input_x, const int32_t *input_y, int32_t *loss,
+                                                 int32_t *tmp_loss, cudaStream_t stream);
+
+template CUDA_LIB_EXPORT void KLDivLoss<int64_t>(const int &input_size, const ReductionMode &reduction,
+                                                 const int64_t *input_x, const int64_t *input_y, int64_t *loss,
+                                                 int64_t *tmp_loss, cudaStream_t stream);
+
+template CUDA_LIB_EXPORT void KLDivLoss<uint8_t>(const int &input_size, const ReductionMode &reduction,
+                                                 const uint8_t *input_x, const uint8_t *input_y, uint8_t *loss,
+                                                 uint8_t *tmp_loss, cudaStream_t stream);
+
+template CUDA_LIB_EXPORT void KLDivLoss<uint16_t>(const int &input_size, const ReductionMode &reduction,
+                                                  const uint16_t *input_x, const uint16_t *input_y, uint16_t *loss,
+                                                  uint16_t *tmp_loss, cudaStream_t stream);
+
+template CUDA_LIB_EXPORT void KLDivLoss<uint32_t>(const int &input_size, const ReductionMode &reduction,
+                                                  const uint32_t *input_x, const uint32_t *input_y, uint32_t *loss,
+                                                  uint32_t *tmp_loss, cudaStream_t stream);
+
+template CUDA_LIB_EXPORT void KLDivLoss<uint64_t>(const int &input_size, const ReductionMode &reduction,
+                                                  const uint64_t *input_x, const uint64_t *input_y, uint64_t *loss,
+                                                  uint64_t *tmp_loss, cudaStream_t stream);
