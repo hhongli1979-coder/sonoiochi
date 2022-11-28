@@ -326,6 +326,22 @@ API样例中常用的导入模块如下：
 
 .. include:: dataset_audio/mindspore.dataset.audio.rst
 
+此模块用于音频数据增强，包括 `transforms` 和 `utils` 两个子模块。
+`transforms` 是一个高性能音频数据增强模块，支持常见的音频数据增强操作。
+`utils` 提供了一些音频处理的工具方法。
+
+API样例中常用的导入模块如下：
+
+.. code-block::
+
+    import mindspore.dataset as ds
+    import mindspore.dataset.audio as audio
+
+常用数据处理术语说明如下：
+
+- TensorOperation，所有C++实现的数据处理操作的基类。
+- AudioTensorOperation，所有音频数据处理操作的基类，派生自TensorOperation。
+
 数据增强操作可以放入数据处理Pipeline中执行，也可以Eager模式执行：
 
 - Pipeline模式一般用于处理数据集，示例可参考 `数据处理Pipeline介绍 <https://www.mindspore.cn/docs/zh-CN/master/api_python/mindspore.dataset.html#数据处理pipeline介绍>`_ 。
