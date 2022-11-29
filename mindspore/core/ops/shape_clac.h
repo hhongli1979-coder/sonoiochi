@@ -56,7 +56,7 @@ class MS_EXPORT ShapeFunctionRegister {
   ShapeFunc GetShapeFunc(const std::string &source) {
     const auto iter = shape_func_map_.find(source);
     if (iter != shape_func_map_.end()) {
-      return iter->second();
+      return iter->second;
     }
     return nullptr;
   }
