@@ -29,19 +29,23 @@ constexpr auto kSkipNodes = "SkipNodes";
 constexpr auto kSkipDynamicCompileStatic = "SkipDynamicCompileStatic";
 bool SuperBar::LoadSBConfig(const std::string &super_bar_config) {
   auto js = nlohmann::json::parse(super_bar_config);
-  if (!LoadSBNodeAttr(js)) {
+  return LoadSBConfig(js);
+}
+
+bool SuperBar::LoadSBConfig(const nlohmann::json &super_bar_json) {
+  if (!LoadSBNodeAttr(super_bar_json)) {
     return false;
   }
-  if (!LoadSBNodeInput(js)) {
+  if (!LoadSBNodeInput(super_bar_json)) {
     return false;
   }
-  if (!LoadSBNodeAttrDefaultValue(js)) {
+  if (!LoadSBNodeAttrDefaultValue(super_bar_json)) {
     return false;
   }
-  if (!LoadSBSkipDynamicCompileStaticNode(js)) {
+  if (!LoadSBSkipDynamicCompileStaticNode(super_bar_json)) {
     return false;
   }
-  if (!LoadSBSkipNodes(js)) {
+  if (!LoadSBSkipNodes(super_bar_json)) {
     return false;
   }
   return true;
