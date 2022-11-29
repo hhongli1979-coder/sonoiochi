@@ -24,7 +24,9 @@
 #include "plugin/device/gpu/kernel/gpu_kernel.h"
 #include "plugin/device/gpu/kernel/gpu_kernel_factory.h"
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/broadcast_impl.cuh"
+#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/complex.h"
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/l2normalize_impl.cuh"
+#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/unary_op_impl.cuh"
 #include "plugin/device/gpu/kernel/kernel_constants.h"
 #include "mindspore/core/ops/l2_normalize.h"
 
@@ -32,6 +34,8 @@ namespace mindspore {
 namespace kernel {
 constexpr int MAX_DIMS = 7;
 template <typename T>
+using Complex = mindspore::utils::Complex<T>;
+
 class L2NormalizeGpuKernelMod : public NativeGpuKernelMod {
  public:
   L2NormalizeGpuKernelMod()
@@ -46,7 +50,6 @@ class L2NormalizeGpuKernelMod : public NativeGpuKernelMod {
         is_null_input_(false),
         kernel_name_("L2Normalize"),
         input_size_(0),
-        output_size_(0),
         workspace_size_(0),
         epsilon_(0.0),
         axis_(0) {}
@@ -54,38 +57,13 @@ class L2NormalizeGpuKernelMod : public NativeGpuKernelMod {
 
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs, void *stream_ptr) override {
-    if (is_null_input_) {
-      return true;
+    if (!kernel_func_) {
+      MS_LOG(ERROR) << "L2Normalize's kernel function is not initialized.";
+      return false;
     }
-    T *input_addr = GetDeviceAddress<T>(inputs, 0);
-    T *output_addr = GetDeviceAddress<T>(outputs, 0);
-    T *reduce_workspace_addr = GetDeviceAddress<T>(workspace, 0);
-    T *workspace_addr = GetPossiblyNullDeviceAddress<T>(workspace, 1);
-
-    const float alpha = 1;
-    const float beta = 0;
-
-    if (all_match_) {
-      CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(
-        cudaMemcpyAsync(reduce_workspace_addr, input_addr, input_size_list_[0], cudaMemcpyDeviceToDevice,
-                        reinterpret_cast<cudaStream_t>(stream_ptr)),
-        "cudaMemcpyAsync failed in L2Normalize::Launch.");
-    } else {
-      CHECK_CUDNN_RET_WITH_EXCEPT_NOTRACE(
-        cudnnReduceTensor(cudnn_handle_, reduce_tensor_descriptor_, nullptr, 0, workspace_addr, workspace_size_, &alpha,
-                          inputA_descriptor_, input_addr, &beta, outputC_descriptor_, reduce_workspace_addr),
-        "cudnnReduceTensor failed.");
-    }
-    GetMaxWithEpsAndValue(workspace_size_list_[0] / sizeof(T), epsilon_, reduce_workspace_addr,
-                          reinterpret_cast<cudaStream_t>(stream_ptr));
-    auto lhs_shape_size = Convert2SizeTClipNeg(lhs_shape_);
-    auto rhs_shape_size = Convert2SizeTClipNeg(rhs_shape_);
-    auto output_shape_size = Convert2SizeTClipNeg(output_shape_);
-    BroadcastArith(lhs_shape_size, rhs_shape_size, output_shape_size, BROADCAST_TYPE_REALDIV, input_addr,
-                   reduce_workspace_addr, output_addr, reinterpret_cast<cudaStream_t>(stream_ptr));
-
-    return true;
+    return kernel_func_(this, inputs, workspace, outputs, stream_ptr);
   }
+
   int Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
              const std::vector<KernelTensorPtr> &outputs,
              const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost) override {
@@ -104,7 +82,6 @@ class L2NormalizeGpuKernelMod : public NativeGpuKernelMod {
     axis_ = axis < 0 ? (axis + input_dim_length) : axis;
 
     auto output_shape = outputs[0]->GetShapeVector();
-    output_size_ = sizeof(T) * SizeOf(output_shape);
     CheckTensorSize({inputA_shape, output_shape});
     if (inputA_shape.size() > MAX_DIMS) {
       MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the dimension of input cannot be greater than " << MAX_DIMS
@@ -148,10 +125,33 @@ class L2NormalizeGpuKernelMod : public NativeGpuKernelMod {
     auto kernel_ptr = std::dynamic_pointer_cast<ops::L2Normalize>(base_operator);
     MS_EXCEPTION_IF_NULL(kernel_ptr);
     InitResource();
-    data_type_ = GetCudnnDataType(TypeIdLabel(inputs.at(kIndex0)->GetDtype()));
+    auto tensor_attr = GetKernelAttrFromTensors(inputs, outputs);
+    auto type_id = tensor_attr.GetInputAttr(kIndex0).first;
+    if (type_id == kNumberTypeComplex64) {
+      data_type_ = CUDNN_DATA_FLOAT;
+    } else if (type_id == kNumberTypeComplex128) {
+      data_type_ = CUDNN_DATA_DOUBLE;
+    } else {
+      data_type_ = GetCudnnDataType(TypeIdLabel(inputs.at(kIndex0)->GetDtype()));
+    }
     (void)CheckIONumber(inputs, outputs);
     epsilon_ = kernel_ptr->get_epsilon();
+
+    auto kernel_attr = GetKernelAttrFromTensors(inputs, outputs);
+    auto [is_match, index] = MatchKernelAttr(kernel_attr, GetOpSupport());
+    if (!is_match) {
+      MS_LOG(ERROR) << "For '" << kernel_name_ << "', it does not support this kernel type: " << kernel_attr;
+      return false;
+    }
+    kernel_func_ = func_list_[index].second;
     return true;
+  }
+
+  std::vector<KernelAttr> GetOpSupport() override {
+    std::vector<KernelAttr> support_list;
+    (void)std::transform(func_list_.begin(), func_list_.end(), std::back_inserter(support_list),
+                         [](const std::pair<KernelAttr, L2NormalizeFunc> &pair) { return pair.first; });
+    return support_list;
   }
 
  protected:
@@ -179,6 +179,142 @@ class L2NormalizeGpuKernelMod : public NativeGpuKernelMod {
   }
 
  private:
+   template <typename T, typename S>
+   bool LaunchComplexKernel(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
+                            const std::vector<AddressPtr> &outputs, void *stream_ptr) {
+     if (is_null_input_) {
+       return true;
+     }
+     T *input_addr = GetDeviceAddress<T>(inputs, 0);
+     T *output_addr = GetDeviceAddress<T>(outputs, 0);
+     T *reduce_workspace_addr = GetDeviceAddress<T>(workspace, 0);
+     T *workspace_addr = GetPossiblyNullDeviceAddress<T>(workspace, 1);
+
+     S *input_real = reinterpret_cast<S *>(device::gpu::GPUMemoryAllocator::GetInstance().AllocTensorMem(input_size_list_[0]));
+     S *input_imag = reinterpret_cast<S *>(device::gpu::GPUMemoryAllocator::GetInstance().AllocTensorMem(input_size_list_[0]));
+     S *output_real = reinterpret_cast<S *>(device::gpu::GPUMemoryAllocator::GetInstance().AllocTensorMem(output_size_list_[0]));
+     S *output_imag = reinterpret_cast<S *>(device::gpu::GPUMemoryAllocator::GetInstance().AllocTensorMem(output_size_list_[0]));
+     S *output_real_tmp = reinterpret_cast<S *>(device::gpu::GPUMemoryAllocator::GetInstance().AllocTensorMem(output_size_list_[0]));
+     S *output_imag_tmp = reinterpret_cast<S *>(device::gpu::GPUMemoryAllocator::GetInstance().AllocTensorMem(output_size_list_[0]));
+     S * complex_norm2 = reinterpret_cast<S *>(device::gpu::GPUMemoryAllocator::GetInstance().AllocTensorMem(workspace_size_list_[0] / sizeof(T) * sizeof (S)));
+     if (input_real == nullptr || input_imag == nullptr || output_real == nullptr || output_imag == nullptr) {
+       MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the memory alloc of failed";
+     }
+     int output_count = output_size_list_[0] / sizeof(S);
+     int input_count = input_size_list_[0] / sizeof(S);
+     Real(input_addr, input_real, input_count, reinterpret_cast<cudaStream_t>(stream_ptr));
+     Imag(input_addr, input_imag, input_count, reinterpret_cast<cudaStream_t>(stream_ptr));
+
+     T alpha = static_cast<T>(1.0f);
+     T beta = static_cast<T>(0.0f);
+
+     if (all_match_) {
+       CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(
+           cudaMemcpyAsync(reduce_workspace_addr, input_addr, input_size_list_[0], cudaMemcpyDeviceToDevice,
+                           reinterpret_cast<cudaStream_t>(stream_ptr)),
+           "cudaMemcpyAsync failed in L2Normalize::Launch.");
+       GetMaxWithEpsAndValue(workspace_size_list_[0] / sizeof(T), epsilon_, reduce_workspace_addr,
+                             reinterpret_cast<cudaStream_t>(stream_ptr));
+       auto lhs_shape_size = Convert2SizeTClipNeg(lhs_shape_);
+       auto rhs_shape_size = Convert2SizeTClipNeg(rhs_shape_);
+       auto output_shape_size = Convert2SizeTClipNeg(output_shape_);
+       BroadcastComplexArith(lhs_shape_size, rhs_shape_size, output_shape_size, BROADCAST_TYPE_REALDIV, input_addr,
+                             reduce_workspace_addr, output_addr, reinterpret_cast<cudaStream_t>(stream_ptr));
+       return true;
+     } else {
+       if (data_type_ == CUDNN_DATA_DOUBLE) {
+         CHECK_CUDNN_RET_WITH_EXCEPT_NOTRACE(
+             cudnnReduceTensor(cudnn_handle_, reduce_tensor_descriptor_, nullptr, 0, workspace_addr, workspace_size_,
+                               &alpha, inputA_descriptor_, input_real, &beta, outputC_descriptor_, output_real),
+             "cudnnReduceTensor failed.");
+         CHECK_CUDNN_RET_WITH_EXCEPT_NOTRACE(
+             cudnnReduceTensor(cudnn_handle_, reduce_tensor_descriptor_, nullptr, 0, workspace_addr, workspace_size_,
+                               &alpha, inputA_descriptor_, input_imag, &beta, outputC_descriptor_, output_imag),
+             "cudnnReduceTensor failed.");
+       } else {
+         const float alphaf = static_cast<float>(alpha);
+         const float betaf = static_cast<float>(beta);
+         CHECK_CUDNN_RET_WITH_EXCEPT_NOTRACE(
+             cudnnReduceTensor(cudnn_handle_, reduce_tensor_descriptor_, nullptr, 0, workspace_addr, workspace_size_,
+                               &alphaf, inputA_descriptor_, input_real, &betaf, outputC_descriptor_,
+                               output_real),
+             "cudnnReduceTensor failed.");
+         CHECK_CUDNN_RET_WITH_EXCEPT_NOTRACE(
+             cudnnReduceTensor(cudnn_handle_, reduce_tensor_descriptor_, nullptr, 0, workspace_addr, workspace_size_,
+                               &alphaf, inputA_descriptor_, input_imag, &betaf, outputC_descriptor_,
+                               output_imag),
+             "cudnnReduceTensor failed.");
+       }
+     }
+     ComplexNorm2(workspace_size_list_[0] / sizeof(T) * sizeof(S), output_real, output_imag, complex_norm2, reinterpret_cast<cudaStream_t>(stream_ptr));
+     auto lhs_shape_size = Convert2SizeTClipNeg(lhs_shape_);
+     auto rhs_shape_size = Convert2SizeTClipNeg(rhs_shape_);
+     auto output_shape_size = Convert2SizeTClipNeg(output_shape_);
+     GetMaxWithEpsAndValue(output_size_list_[0], epsilon_, output_real_tmp,
+                           reinterpret_cast<cudaStream_t>(stream_ptr));
+     GetMaxWithEpsAndValue(output_size_list_[0], epsilon_, output_imag_tmp,
+                           reinterpret_cast<cudaStream_t>(stream_ptr));
+     BroadcastArith(lhs_shape_size, rhs_shape_size, output_shape_size, BROADCAST_TYPE_REALDIV, input_real,
+                    complex_norm2, output_real_tmp, reinterpret_cast<cudaStream_t>(stream_ptr));
+     BroadcastArith(lhs_shape_size, rhs_shape_size, output_shape_size, BROADCAST_TYPE_REALDIV, input_imag,
+                    complex_norm2, output_imag_tmp, reinterpret_cast<cudaStream_t>(stream_ptr));
+     ElewiseComplexArith(output_count, BROADCAST_TYPE_COMPLEX, output_real_tmp, output_imag_tmp, output_addr,
+                         reinterpret_cast<cudaStream_t>(stream_ptr));
+     device::gpu::GPUMemoryAllocator::GetInstance().FreeTensorMem(input_real);
+     device::gpu::GPUMemoryAllocator::GetInstance().FreeTensorMem(input_imag);
+     device::gpu::GPUMemoryAllocator::GetInstance().FreeTensorMem(output_real);
+     device::gpu::GPUMemoryAllocator::GetInstance().FreeTensorMem(output_imag);
+     device::gpu::GPUMemoryAllocator::GetInstance().FreeTensorMem(output_real_tmp);
+     device::gpu::GPUMemoryAllocator::GetInstance().FreeTensorMem(output_imag_tmp);
+     device::gpu::GPUMemoryAllocator::GetInstance().FreeTensorMem(complex_norm2);
+     return true;
+   }
+
+   template <typename T>
+   bool LaunchKernel(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
+                     const std::vector<AddressPtr> &outputs, void *stream_ptr) {
+     if (is_null_input_) {
+       return true;
+     }
+     T *input_addr = GetDeviceAddress<T>(inputs, 0);
+     T *output_addr = GetDeviceAddress<T>(outputs, 0);
+     T *reduce_workspace_addr = GetDeviceAddress<T>(workspace, 0);
+     T *workspace_addr = GetPossiblyNullDeviceAddress<T>(workspace, 1);
+
+     T alpha = static_cast<T>(1.0f);
+     T beta = static_cast<T>(0.0f);
+
+     if (all_match_) {
+       CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(
+           cudaMemcpyAsync(reduce_workspace_addr, input_addr, input_size_list_[0], cudaMemcpyDeviceToDevice,
+                           reinterpret_cast<cudaStream_t>(stream_ptr)),
+           "cudaMemcpyAsync failed in L2Normalize::Launch.");
+     } else {
+       if (data_type_ == CUDNN_DATA_DOUBLE) {
+         CHECK_CUDNN_RET_WITH_EXCEPT_NOTRACE(
+             cudnnReduceTensor(cudnn_handle_, reduce_tensor_descriptor_, nullptr, 0, workspace_addr, workspace_size_,
+                               &alpha, inputA_descriptor_, input_addr, &beta, outputC_descriptor_, reduce_workspace_addr),
+             "cudnnReduceTensor failed.");
+       } else {
+         const float alphaf = static_cast<float>(alpha);
+         const float betaf = static_cast<float>(beta);
+         CHECK_CUDNN_RET_WITH_EXCEPT_NOTRACE(
+             cudnnReduceTensor(cudnn_handle_, reduce_tensor_descriptor_, nullptr, 0, workspace_addr, workspace_size_,
+                               &alphaf, inputA_descriptor_, input_addr, &betaf, outputC_descriptor_,
+                               reduce_workspace_addr),
+             "cudnnReduceTensor failed.");
+       }
+     }
+
+     GetMaxWithEpsAndValue(workspace_size_list_[0] / sizeof(T), epsilon_, reduce_workspace_addr,
+                           reinterpret_cast<cudaStream_t>(stream_ptr));
+     auto lhs_shape_size = Convert2SizeTClipNeg(lhs_shape_);
+     auto rhs_shape_size = Convert2SizeTClipNeg(rhs_shape_);
+     auto output_shape_size = Convert2SizeTClipNeg(output_shape_);
+     BroadcastArith(lhs_shape_size, rhs_shape_size, output_shape_size, BROADCAST_TYPE_REALDIV, input_addr,
+                    reduce_workspace_addr, output_addr, reinterpret_cast<cudaStream_t>(stream_ptr));
+     return true;
+   }
   void CheckIONumber(const std::vector<KernelTensorPtr> &inputs, const std::vector<KernelTensorPtr> &outputs) {
     size_t input_num = inputs.size();
     if (input_num != 1) {
@@ -198,8 +334,9 @@ class L2NormalizeGpuKernelMod : public NativeGpuKernelMod {
                                        "cudnnDestroyTensorDescriptor failed.");
   }
   void InferArrayReduceType() {
+    cudnnDataType_t comp_type = (data_type_ == CUDNN_DATA_DOUBLE) ? CUDNN_DATA_DOUBLE : CUDNN_DATA_FLOAT;
     CHECK_CUDNN_RET_WITH_EXCEPT_NOTRACE(
-      cudnnSetReduceTensorDescriptor(reduce_tensor_descriptor_, CUDNN_REDUCE_TENSOR_NORM2, CUDNN_DATA_FLOAT, nan_prop_,
+      cudnnSetReduceTensorDescriptor(reduce_tensor_descriptor_, CUDNN_REDUCE_TENSOR_NORM2, comp_type, nan_prop_,
                                      reduce_indices_, CUDNN_32BIT_INDICES),
       "cudnnSetReduceTensorDescriptor failed");
   }
@@ -235,6 +372,26 @@ class L2NormalizeGpuKernelMod : public NativeGpuKernelMod {
     }
   }
 
+  using L2NormalizeFunc =
+      std::function<bool(L2NormalizeGpuKernelMod *, const std::vector<kernel::AddressPtr> &,
+          const std::vector<kernel::AddressPtr> &, const std::vector<kernel::AddressPtr> &, void *)>;
+
+  L2NormalizeFunc kernel_func_;
+
+  std::vector<std::pair<KernelAttr, L2NormalizeFunc>> func_list_ = {
+      {KernelAttr().AddInputAttr(kNumberTypeComplex128).AddOutputAttr(kNumberTypeComplex128),
+       &L2NormalizeGpuKernelMod::LaunchComplexKernel<Complex<double>, double>},
+      {KernelAttr().AddInputAttr(kNumberTypeComplex64).AddOutputAttr(kNumberTypeComplex64),
+       &L2NormalizeGpuKernelMod::LaunchComplexKernel<Complex<float>, float>},
+      {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64),
+       &L2NormalizeGpuKernelMod::LaunchKernel<double>},
+      {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32),
+       &L2NormalizeGpuKernelMod::LaunchKernel<float>},
+      {KernelAttr().AddInputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeFloat16),
+       &L2NormalizeGpuKernelMod::LaunchKernel<half>},
+      {KernelAttr().AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt32),
+       &L2NormalizeGpuKernelMod::LaunchKernel<int>}};
+
   cudnnHandle_t cudnn_handle_;
   cudnnDataType_t data_type_;
   cudnnNanPropagation_t nan_prop_;
@@ -248,7 +405,6 @@ class L2NormalizeGpuKernelMod : public NativeGpuKernelMod {
   std::string kernel_name_;
 
   size_t input_size_;
-  size_t output_size_;
   size_t workspace_size_;
   float epsilon_;
   int axis_;

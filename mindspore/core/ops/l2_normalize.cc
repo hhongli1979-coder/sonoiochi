@@ -20,6 +20,7 @@
 #include "utils/check_convert_utils.h"
 #include "ops/op_utils.h"
 #include "mindapi/src/helper.h"
+#include "utils/ms_context.h"
 
 namespace mindspore {
 namespace ops {
@@ -80,8 +81,15 @@ class L2NormalizeInfer : public abstract::OpInferBase {
     const int64_t input_num = kL2NormalizeInputsNum;
     (void)CheckAndConvertUtils::CheckInteger("input number", SizeToLong(input_args.size()), kEqual, input_num,
                                              prim_name);
-
-    const std::set<TypePtr> valid_types = {kFloat32, kFloat16};
+    std::set<TypePtr> valid_types;
+    auto context = MsContext::GetInstance();
+    auto is_cpu = (context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kCPUDevice);
+    auto is_gpu = (context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kGPUDevice);
+    if (is_cpu || is_gpu) {
+      valid_types = {kFloat16, kFloat32, kFloat64, kComplex64, kComplex128};
+    } else {
+      valid_types = {kFloat32, kFloat16};
+    }
     MS_EXCEPTION_IF_NULL(input_args[kInputIndex0]);
     auto type = input_args[kInputIndex0]->BuildType();
     MS_EXCEPTION_IF_NULL(type);
