@@ -40,6 +40,7 @@ if(ENABLE_GPU)
         "gpu/*.cc")
 endif()
 
+
 set(MSLIB_INFER_SRC ${CMAKE_CURRENT_SOURCE_DIR}/types.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/context.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/serialization.cc
