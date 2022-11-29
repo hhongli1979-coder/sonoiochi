@@ -113,6 +113,7 @@ int MatMulDynamicSdotInt8Kernel::MatMulDynamicArm64SdotImpl(int task_id) {
     }
   }
   auto out_stride = param_->col_ * sizeof(float);
+  int64_t act_type = static_cast<int64_t>(param_->act_type_);
   for (int r = 0; r < param_->row_; r += C4NUM) {
     size_t row = MSMIN(C4NUM, param_->row_ - r);
     auto a_ptr = pack_a_ptr_ + r * param_->deep_align_;
@@ -131,11 +132,11 @@ int MatMulDynamicSdotInt8Kernel::MatMulDynamicArm64SdotImpl(int task_id) {
 #if defined(ENABLE_ARM64) && !defined(SUPPORT_NNIE) && !defined(SUPPORT_34XX) && (!defined(MACHINE_LINUX_ARM64))
       DynamicMatmulSdot4x4x16AIWI(a_ptr, b_ptr, out_ptr, param_->deep_align_, multi_scale.data() + c, bias, row, col,
                                   out_stride, input_sums_ptr, weight_sums_ptr, quant_param_->input_zp_,
-                                  quant_param_->filter_zp_[0] * param_->deep_);
+                                  quant_param_->filter_zp_[0] * param_->deep_, act_type);
 #else
       DynamicMatmul4x4x16AIWI(a_ptr, b_ptr, out_ptr, param_->deep_align_, multi_scale.data() + c, bias, row, col,
                               out_stride, input_sums_ptr, weight_sums_ptr, quant_param_->input_zp_,
-                              quant_param_->filter_zp_[0] * param_->deep_);
+                              quant_param_->filter_zp_[0] * param_->deep_, act_type);
 #endif
     }
   }
@@ -167,16 +168,16 @@ int MatMulDynamicSdotInt8Kernel::MatMulDynamicRunArm64Sdot() {
   CHECK_NULL_RETURN(c_ptr);
 
   for (int i = 0; i < param_->batch; i++) {
-    batch_input_ptr_ = a_ptr + i * param_->row_ * param_->deep_;
+    batch_input_ptr_ = a_ptr + a_offset_[i] * param_->row_ * param_->deep_;
     auto ret = ParallelLaunch(this->ms_context_, Arm64SdotPreRun, this, op_parameter_->thread_num_);
     if (ret != RET_OK) {
       MS_LOG(ERROR) << "Arm64SdotPreRun error: [" << ret << "]";
       return ret;
     }
 
-    batch_weight_ptr_ = b_ptr + i * param_->col_ * param_->deep_;
-    batch_sums_ = weight_sums_ + i * param_->col_align_;
-    batch_b_ptr_ = pack_b_ptr_ + i * param_->col_align_ * param_->deep_align_;
+    batch_weight_ptr_ = b_ptr + b_offset_[i] * param_->col_ * param_->deep_;
+    batch_sums_ = weight_sums_ + b_offset_[i] * param_->col_align_;
+    batch_b_ptr_ = pack_b_ptr_ + b_offset_[i] * param_->col_align_ * param_->deep_align_;
     batch_c_ptr_ = c_ptr + i * param_->row_ * param_->col_;
 
     ret = ParallelLaunch(this->ms_context_, Arm64SdotRun, this, thread_count_);
