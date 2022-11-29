@@ -282,10 +282,11 @@ GeTensorPtr TransformUtil::ConvertTensor(const MeTensorPtr &tensor, const std::s
     MS_LOG(ERROR) << "Failed to get Tensor Desc";
     return nullptr;
   }
-  GeTensorPtr tensor_ptr = make_shared<GeTensor>(*desc, static_cast<uint8_t *>(tensor->data_c()), data_buff_size);
+  GeTensorPtr tensor_ptr = make_shared<GeTensor>(*desc);
   if (tensor_ptr != nullptr) {
     MS_LOG(INFO) << "Convert Me Tensor to Ge Tensor success!";
   }
+  tensor_ptr->SetData(static_cast<uint8_t *>(tensor->data_c()), data_buff_size);
   return tensor_ptr;
 }
 
