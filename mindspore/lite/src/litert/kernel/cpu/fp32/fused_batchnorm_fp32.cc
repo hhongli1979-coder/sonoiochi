@@ -65,7 +65,7 @@ int FusedBatchnormCPUKernel::InitScaleParam() {
 
   scale_param_->axis_ = kNHWC_C;
   auto in_shape = in_tensors_[0]->shape();
-  CHECK_LESS_RETURN(in_shape.size(), DIMENSION_5D);
+  CHECK_LESS_RETURN(in_shape.size(), DIMENSION_4D);
   scale_param_->outer_size_ = 1;
   for (auto i = 0; i < scale_param_->axis_; i++) {
     MS_CHECK_FALSE_MSG(INT_MUL_OVERFLOW(scale_param_->outer_size_, in_shape[i]), RET_ERROR, "mul overflow.");
