@@ -130,6 +130,10 @@ function Convert() {
         if [[ ${extra_info} =~ "fp16_weight" ]]; then
           fp16_weight="on"
         fi
+        if [[ ${extra_info} =~ "online_convert" ]]; then
+          no_fusion="true"
+        fi
+
         # start running converter
         echo "Convert ${model_name} ${quant_type} ......"
         echo ${model_name} >> "$4"
@@ -279,7 +283,11 @@ function Run_Benchmark() {
       elif [[ ${cfg_file_name} =~ "_compatibility" && ${spec_acc_limit} == "" ]]; then
         benchmark_mode="loop"
       fi
-      model_file=$2"/${model_name}${infix}.ms"
+      if [[ ${cfg_file_name} =~ "_cloud" ]]; then
+        model_file=$2"/${model_name}${infix}.mindir"
+      else
+        model_file=$2"/${model_name}${infix}.ms"
+      fi
       if [[ ${use_parallel_predict} == "true" ]]; then
         export BENCHMARK_WEIGHT_PATH=${model_file}
       fi
@@ -287,14 +295,29 @@ function Run_Benchmark() {
       output_file=""
       data_path=$3"/input_output/"
       if [[ ${input_num} == "" || ${input_num} == 1 ]]; then
-        input_files=${data_path}'input/'${model_name}'.ms.bin'
+        if [[ ${cfg_file_name} =~ "_cloud" ]]; then
+          input_files=${data_path}'input/'${model_name}'.bin'
+        else 
+          input_files=${data_path}'input/'${model_name}'.ms.bin'
+        fi
       else
-        for i in $(seq 1 $input_num)
-        do
-          input_files=${input_files}${data_path}'input/'${model_name}'.ms.bin_'$i','
-        done
+        if [[ ${cfg_file_name} =~ "_cloud" ]]; then
+          for i in $(seq 1 $input_num)
+          do
+            input_files=${input_files}${data_path}'input/'${model_name}'.bin_'$i','
+          done
+        else 
+          for i in $(seq 1 $input_num)
+          do
+            input_files=${input_files}${data_path}'input/'${model_name}'.ms.bin_'$i','
+          done
+        fi
       fi
-      output_file=${data_path}'output/'${model_name}'.ms.out'
+      if [[ ${cfg_file_name} =~ "_cloud" ]]; then
+        output_file=${data_path}'output/'${model_name}'.out'
+      else
+        output_file=${data_path}'output/'${model_name}'.ms.out'
+      fi
       # adjust threads
       threads="2"
       if [[ ${spec_threads} != "" ]]; then
