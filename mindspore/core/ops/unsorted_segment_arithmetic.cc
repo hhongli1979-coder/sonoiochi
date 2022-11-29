@@ -84,7 +84,7 @@ abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<A
     MS_EXCEPTION(ValueError) << "For " << prim_name << ", invalid input_args and segment_ids shape size";
   }
 
-  for (size_t i = 0; i < ids_shape.size(); i++) {
+  for (size_t i = 0; i < ids_shape.size(); ++i) {
     if (x_shape[i] != ids_shape[i]) {
       MS_EXCEPTION(ValueError) << "For " << prim_name
                                << ", the first shape of input_x should be equal to length of segments_id";
@@ -100,13 +100,13 @@ abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<A
                                      prim_name);
 
   std::vector<int64_t> out_shape;
-  for (int64_t i = 0; i < batch_rank; i++) {
+  for (int64_t i = 0; i < batch_rank; ++i) {
     out_shape.push_back(x_shape.at(i));
   }
 
   out_shape.push_back(num_segments_value);
 
-  for (size_t i = ids_shape.size(); i < x_shape.size(); i++) {
+  for (size_t i = ids_shape.size(); i < x_shape.size(); ++i) {
     out_shape.push_back(x_shape.at(i));
   }
   return std::make_shared<abstract::Shape>(out_shape);
@@ -137,10 +137,7 @@ abstract::ShapePtr UnsortedSegmentArithmeticInferShape(const PrimitivePtr &primi
   }
 
   int64_t num_segments_value = GetNumSegmentsValue(primitive, input_args);
-  if (num_segments_value <= 0) {
-    MS_EXCEPTION(ValueError) << "For '" << prim_name
-                             << "', num_segments value must be greater than 0, but got: " << num_segments_value << ".";
-  }
+  CheckAndConvertUtils::CheckInteger("num_segments", num_segments_value, kGreaterThan, 0, prim_name);
 
   return InferShape(primitive, input_args, num_segments_value);
 }
@@ -181,7 +178,8 @@ TypePtr UnsortedSegmentArithmeticInferType(const PrimitivePtr &primitive,
     MS_EXCEPTION(TypeError) << "For '" << prim_name << "', input must be a tensor, but got: " << in_type_ptr->ToString()
                             << ".";
   }
-  return CheckAndConvertUtils::CheckSubClass("x", in_type_ptr, {kTensorType}, prim_name);
+  const std::set<TypePtr> valid_types = {kFloat16, kFloat32, kInt32};
+  return CheckAndConvertUtils::CheckTensorTypeValid("x", in_type_ptr, valid_types, prim_name);
 }
 }  // namespace
 
