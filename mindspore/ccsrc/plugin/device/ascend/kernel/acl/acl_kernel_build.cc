@@ -34,7 +34,6 @@ static const std::unordered_set<std::string> kAclStaticList = {kPackOpName,
                                                                kBiasAddOpName,
                                                                kBiasAddGradOpName,
                                                                kConv3DTransposeOpName,
-                                                               kTileOpName,
                                                                kROIAlignName,
                                                                kDynamicGRUV2OpName,
                                                                kSoftmaxCrossEntropyWithLogitsOpName};
