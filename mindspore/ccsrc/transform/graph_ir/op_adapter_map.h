@@ -201,8 +201,8 @@ constexpr const char kNameSelu[] = "SeLU";
 constexpr const char kNameSoftsign[] = "Softsign";
 constexpr const char kNameSort[] = "Sort";
 constexpr const char kNameSpaceToBatchNDD[] = "SpaceToBatchND";
-constexpr const char kNameSparseApplyFtrlV2D[] = "SparseApplyFtrlV2";
-constexpr const char kNameSparseApplyProximalAdagradD[] = "SparseApplyProximalAdagrad";
+constexpr const char kNameSparseApplyFtrlV2[] = "SparseApplyFtrlV2";
+constexpr const char kNameSparseApplyProximalAdagrad[] = "SparseApplyProximalAdagrad";
 constexpr const char kNameTruncateDiv[] = "TruncateDiv";
 constexpr const char kNameTruncateMod[] = "TruncateMod";
 constexpr const char kNameUnsortedSegmentMax[] = "UnsortedSegmentMax";
@@ -223,9 +223,9 @@ constexpr const char kNameActULQClampMinGrad[] = "ActULQClampMinGrad";
 constexpr const char kNameHistogramFixedWidthD[] = "HistogramFixedWidth";
 constexpr const char kNameIFMR[] = "IFMR";
 constexpr const char kNameCentralization[] = "Centralization";
-constexpr const char kNameApplyAdagradV2D[] = "ApplyAdagradV2";
-constexpr const char kNameApplyAddSignD[] = "ApplyAddSign";
-constexpr const char kNameSparseApplyAdagradV2D[] = "SparseApplyAdagradV2";
+constexpr const char kNameApplyAdagradV2[] = "ApplyAdagradV2";
+constexpr const char kNameApplyAddSign[] = "ApplyAddSign";
+constexpr const char kNameSparseApplyAdagradV2[] = "SparseApplyAdagradV2";
 constexpr const char kNameDataFormatDimMap[] = "DataFormatDimMap";
 constexpr const char kNameTile[] = "Tile";
 constexpr const char kNameCos[] = "Cos";
@@ -343,6 +343,7 @@ constexpr const char kNamePadV3[] = "PadV3";
 constexpr const char kNamePadV2[] = "PadV2";
 constexpr const char kNameGlobalAvgPool[] = "GlobalAveragePool";
 constexpr const char kNameAdaptiveMaxPool2d[] = "AdaptiveMaxPool2D";
+constexpr const char kNameDilation2DBackpropInput[] = "Dilation2DBackpropInput";
 constexpr const char kNameStridedSliceV2[] = "StridedSliceV2";
 constexpr const char kNameBNInference[] = "BNInference";
 constexpr const char kNameDeconvolution[] = "Deconvolution";
@@ -401,8 +402,13 @@ constexpr const char kNameIndexAdd[] = "IndexAdd";
 constexpr const char kNameUnique[] = "Unique";
 constexpr const char kNameDynamicBroadcastGradientArgs[] = "DynamicBroadcastGradientArgs";
 constexpr const char kNameDynamicStitch[] = "DynamicStitch";
+<<<<<<< HEAD
 constexpr const char kNameThreshold[] = "Threshold";
 constexpr const char kNameCosineSimilarity[] = "CosineSimilarity";
+=======
+constexpr const char kNameCelu[] = "Celu";
+constexpr const char kNameCeluV2[] = "CeluV2";
+>>>>>>> 26de6df37d (add acl ops adapter)
 
 class OpAdapterDesc;
 

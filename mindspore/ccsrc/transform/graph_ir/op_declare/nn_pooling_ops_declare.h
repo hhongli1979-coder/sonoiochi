@@ -76,5 +76,8 @@ DECLARE_OP_USE_OUTPUT(GlobalAveragePool)
 
 DECLARE_OP_ADAPTER(Upsample)
 DECLARE_OP_USE_OUTPUT(Upsample)
+
+DECLARE_OP_ADAPTER(Dilation2DBackpropInput)
+DECLARE_OP_USE_OUTPUT(Dilation2DBackpropInput)
 }  // namespace mindspore::transform
 #endif  // MINDSPORE_CCSRC_TRANSFORM_GRAPH_IR_OP_DECLARE_NN_POOLING_OPS_DECLARE_H_
