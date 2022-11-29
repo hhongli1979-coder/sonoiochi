@@ -2255,7 +2255,7 @@ class UnsortedSegmentMin(PrimitiveWithCheck):
         validator.check_positive_int(num_segments_v, "num_segments", self.name)
 
 
-class UnsortedSegmentMax(PrimitiveWithCheck):
+class UnsortedSegmentMax(Primitive):
     r"""
     Computes the maximum along segments of a tensor.
 
@@ -2339,28 +2339,6 @@ class UnsortedSegmentMax(PrimitiveWithCheck):
     def __init__(self):
         """Initialize UnsortedSegmentMax"""
         self.init_prim_io_names(inputs=['x', 'segment_ids', 'num_segments'], outputs=['y'])
-
-    def __check__(self, x, segment_ids, num_segments):
-        x_shape = x['shape']
-        segment_ids_shape = segment_ids['shape']
-        valid_type = [mstype.float16, mstype.float32, mstype.int32]
-        validator.check_tensor_dtype_valid("x", x['dtype'], valid_type, self.name)
-        validator.check_tensors_dtypes_same_and_valid({"segment_ids": segment_ids['dtype']},
-                                                      [mstype.int32, mstype.int64], self.name)
-
-        # support vmap : segment_ids_shape support batch rank
-        if not hasattr(self, 'batch_rank'):
-            validator.check_equal_int(len(segment_ids_shape), 1, "rank of segment_ids_shape", self.name)
-
-        num_segments_type = num_segments['dtype']
-        validator.check_subclass("num_segments", num_segments_type, [mstype.number], self.name)
-        if not is_shape_unknown(x_shape) and not is_shape_unknown(segment_ids_shape):
-            # only validate when both shapes fully known
-            validator.check(f'first shape of input_x', x_shape[0],
-                            'length of segments_id', segment_ids_shape[0], Rel.EQ, self.name)
-        num_segments_v = num_segments['value']
-        validator.check_value_type('num_segments', num_segments_v, [int], self.name)
-        validator.check_positive_int(num_segments_v, "num_segments", self.name)
 
 
 class UnsortedSegmentProd(Primitive):
