@@ -24,9 +24,10 @@
 
 namespace mindspore {
 namespace ops {
-using ShapeFunc = std::function<ShapeVector(const ShapeArray &input_shapes)>;
+using ShapeFunc = std::function<ShapeArray(const ShapeArray &input_shapes)>;
 constexpr auto kNameShapeCalc = "ShapeCalc";
 constexpr auto kAttrSource = "source";
+constexpr auto kAttrOutputsSize = "outputs_size";
 
 class MIND_API ShapeCalc : public BaseOperator {
  public:

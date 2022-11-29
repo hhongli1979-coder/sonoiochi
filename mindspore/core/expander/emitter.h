@@ -33,7 +33,7 @@ namespace mindspore {
 namespace expander {
 struct NodeShape {
   NodePtr shape_node{nullptr};
-  ShapeVector shape;
+  ShapeArray shape;
 };
 
 class MS_CORE_API Emitter {
@@ -133,10 +133,11 @@ class MS_CORE_API Emitter {
       auto value_tensor = Cast(Tensor(value), data_type);
       return Emit("DynamicBroadcastTo", {value_tensor, shape.shape_node});
     }
-    return Fill(value, shape.shape, data_type);
+    return Fill(value, shape.shape.at(0), data_type);
   }
 
-  NodeShape ShapeCalc(const NodePtrList &inputs, const ops::ShapeFunc &func, const string &source) const;
+  NodeShape ShapeCalc(const NodePtrList &inputs, const ops::ShapeFunc &func, const string &source,
+                      const std::vector<int64_t> &ouputs_size) const;
 
   /// \brief Emit a value node
   template <typename T>

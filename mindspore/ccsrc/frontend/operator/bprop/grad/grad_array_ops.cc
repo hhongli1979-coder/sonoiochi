@@ -1345,7 +1345,7 @@ REG_BPROP_BUILDER("SegmentMean").SetBody([](const BpropIRBuilder *ib) -> NodePtr
     return {ones_shape};
   };
 
-  auto ones_shape = ib->ShapeCalc({input_x, segment_ids}, shape_func, "SegmentMean");
+  auto ones_shape = ib->ShapeCalc({input_x, segment_ids}, shape_func, "SegmentMean", {-1});
   auto ones = ib->Fill(1.0, ones_shape, TypeId::kNumberTypeFloat32);
   const int64_t max_len = 1000000;
   auto scaled_grad = ib->Div(dout, ib->Emit("SegmentSum", {ones, segment_ids}, {{"max_length", MakeValue(max_len)}}));

@@ -158,7 +158,8 @@ NodePtr Emitter::Fill(int64_t value, const ShapeVector &shape, TypeId data_type)
   return Tensor(data_type, shape, &data[0], TypeId::kNumberTypeInt64);
 }
 
-NodeShape Emitter::ShapeCalc(const NodePtrList &inputs, const ops::ShapeFunc &func, const string &source) const {
+NodeShape Emitter::ShapeCalc(const NodePtrList &inputs, const ops::ShapeFunc &func, const string &source,
+                             const std::vector<int64_t> &ouputs_size) const {
   MS_EXCEPTION_IF_NULL(func);
   ops::ShapeFunctionRegister::Instance().Register(source, func);
   std::vector<ShapeVector> input_shapes;
@@ -168,7 +169,9 @@ NodeShape Emitter::ShapeCalc(const NodePtrList &inputs, const ops::ShapeFunc &fu
     auto input_shape = inputs[i]->shape();
     if (IsDynamicShape(input_shape)) {
       out_shape.shape_node = Emit(ops::kNameShapeCalc, inputs,
-                                  {{ops::kAttrSource, MakeValue(source)}, {kAttrPrimitiveTarget, MakeValue("CPU")}});
+                                  {{ops::kAttrSource, MakeValue(source)},
+                                   {ops::kAttrOutputsSize, MakeValue(ouputs_size)},
+                                   {kAttrPrimitiveTarget, MakeValue("CPU")}});
       return out_shape;
     }
     input_shapes.push_back(input_shape);
