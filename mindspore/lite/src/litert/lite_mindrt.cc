@@ -54,37 +54,6 @@ void LiteOpActor::RunOpData(OpData<lite::Tensor> *inputs, OpContext<lite::Tensor
   return;
 }
 
-bool OfflineIsolated(const std::vector<kernel::KernelExec *> &kernels, const kernel::KernelExec &this_kernel,
-                     const lite::Tensor &this_input_tensor) {
-  if (this_input_tensor.IsGraphInput()) {
-    return false;
-  }
-  for (auto &kernel : kernels) {
-    if (kernel == &this_kernel) {
-      continue;
-    }
-    if (std::any_of(kernel->out_tensors().begin(), kernel->out_tensors().end(),
-                    [&this_input_tensor](const lite::Tensor *tensor) { return tensor == &this_input_tensor; })) {
-      return false;
-    }
-  }
-  return true;
-}
-
-TypeId GetSubgraphInTensorDataType(const kernel::KernelExec *kernel, const lite::Tensor *tensor) {
-#ifdef ENABLE_LITE_ACL
-  if (kernel->subgraph_type() == kernel::kCustomSubGraph) {
-    return tensor->data_type();
-  }
-#endif
-  if (kernel->subgraph_type() != kernel::kGpuFp16SubGraph || tensor->IsGraphInput() || tensor->IsGraphOutput()) {
-    if (tensor->data_type() == kNumberTypeFloat16 || tensor->data_type() == kNumberTypeFloat32) {
-      return kernel->desc().data_type;
-    }
-  }
-  return tensor->data_type();
-}
-
 int LiteOpActor::PreInit(std::vector<std::shared_ptr<LiteOpActor>> *actors,
                          std::unordered_map<Tensor *, Tensor *> *input_map) {
   return IsolateInputData(actors, input_map);
@@ -97,55 +66,9 @@ int LiteOpActor::IsolateInputData(std::vector<std::shared_ptr<LiteOpActor>> *act
   std::vector<kernel::KernelExec *> kernels{};
   std::transform(actors->begin(), actors->end(), std::back_inserter(kernels),
                  [](const std::shared_ptr<LiteOpActor> &actor) { return actor->kernel_; });
-  size_t in_tensor_size = kernel_->in_tensors().size();
-  for (size_t i = 0; i < in_tensor_size; i++) {
-    Tensor *old_tensor = kernel_->in_tensors()[i];
-
-    if (OfflineIsolated(kernels, *kernel_, *old_tensor)) {
-      if (old_tensor->data_type() == kNumberTypeFloat16 || old_tensor->data_type() == kNumberTypeFloat32) {
-        old_tensor->set_data_type(kernel_->desc().data_type);
-      }
-      SetTensorListTensorDataType(kernel_->desc().data_type, old_tensor);
-      old_tensor->set_allocator(kernel_->Context()->allocator);
-      continue;
-    }
-
-    TypeId new_data_type = GetSubgraphInTensorDataType(kernel_, old_tensor);
-    Tensor *new_tensor =
-      new (std::nothrow) Tensor(new_data_type, old_tensor->shape(), old_tensor->format(), old_tensor->category());
-    if (new_tensor == nullptr) {
-      MS_LOG(ERROR) << "new Tensor failed.";
-      return RET_NULL_PTR;
-    }
-    new_tensor->set_allocator(old_tensor->allocator());
-    if (new_tensor->allocator() == nullptr && kernel_->Context() != nullptr &&
-        kernel_->desc().arch != kernel::kDelegate) {
-      new_tensor->set_allocator(kernel_->Context()->allocator);
-    }
-
-    new_tensor->set_tensor_name(kernel_->name() + "_duplicate_" + old_tensor->tensor_name());
-    for (LiteQuantParam quant : old_tensor->quant_params()) {
-      new_tensor->AddQuantParam(quant);
-    }
-    isolate_input_map_->insert(std::make_pair(new_tensor, old_tensor));
-    auto ret = kernel::KernelExecUtil::ReplaceSubGraphNodesInTensor(kernel_, old_tensor, new_tensor);
-    if (ret != RET_OK) {
-      MS_LOG(ERROR) << "ReplaceSubGraphNodesInTensor failed.";
-      return ret;
-    }
-
-    // for case that subgraph input is subgraph output, replace old_tensor with new_tensor
-    ctx_->ReplaceLinkInfoSenderWithNewOne(new_tensor, old_tensor);
-
-    // keep new link info for isolate input data case.
-    ctx_->SetLinkInfo(old_tensor, new_tensor);
-
-    /* set subgraph input for copy data */
-    kernel_->set_in_tensor(new_tensor, i);
-  }
-
-  for (auto &item : *isolate_input_map_) {
-    ctx_->ReplaceLinkInfoReceiverWithNewOne(item.first, item.second);
+  if (IsolateSubGraphInputs(kernels, kernel_, isolate_input_map_, ctx_) != RET_OK) {
+    MS_LOG(ERROR) << "Isolate input tensor failed for subgraph: " << kernel_->name();
+    return RET_OK;
   }
 
   return RET_OK;

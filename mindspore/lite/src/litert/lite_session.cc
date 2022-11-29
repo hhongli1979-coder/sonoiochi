@@ -977,12 +977,8 @@ LiteSession::~LiteSession() {
     }
     // Data of const tensor which doesn't own data will not freed.
     // Such as const data from meta_graph which will be freed when freeing meta_graph.
-    if (tensor->IsConst() && !tensor->own_data()) {
-      tensor->set_data(nullptr);
-    }
-
-    /* situation : user set graph-output-tensor data */
-    if (tensor->IsGraphOutput() && tensor->allocator() == nullptr) {
+    // situation : user set graph-output-tensor data
+    if ((tensor->IsConst() && !tensor->own_data()) || (tensor->IsGraphOutput() && tensor->allocator() == nullptr)) {
       tensor->set_data(nullptr);
     }
     delete tensor;
@@ -1305,16 +1301,16 @@ int LiteSession::PreCheck(Model *model) {
 }
 
 int LiteSession::InitExecutor() {
-  int ret;
-#ifdef ENABLE_MINDRT
-  ret = IsolateOutputTensor();
+  int ret = IsolateOutputTensor();
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Isolate output tensor failed.";
     return ret;
   }
+
+#ifdef ENABLE_MINDRT
   executor_ = new (std::nothrow) MindrtExecutor(&isolate_graph_output_map_, &isolate_input_map_);
 #else
-  executor_ = new (std::nothrow) Executor();
+  executor_ = new (std::nothrow) Executor(&isolate_graph_output_map_, &isolate_input_map_);
 #endif
   if (executor_ == nullptr) {
     MS_LOG(ERROR) << "New Executor failed";
