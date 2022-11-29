@@ -39,6 +39,8 @@ class ShapeCalcCpuKernelMod : public NativeCpuKernelMod {
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs) override;
 
+  std::vector<KernelAttr> GetOpSupport() override;
+
  private:
   ops::ShapeFunc func_{nullptr};  // apply inputs shape on ShapeFunc to get the output shape
   std::vector<ShapeVector> inputs_shape_;
