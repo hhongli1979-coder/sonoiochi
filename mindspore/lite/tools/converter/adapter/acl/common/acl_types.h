@@ -34,6 +34,7 @@ struct AclModelOptionCfg {
   std::string input_format;
   std::string input_shape;
   std::string precision_mode;
+  std::string dynamic_dims;
   std::string op_select_impl_mode;
   std::string fusion_switch_config_file_path;
   std::string buffer_optimize;

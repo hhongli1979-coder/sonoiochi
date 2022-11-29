@@ -289,6 +289,9 @@ void AclPassImpl::SetAclModelBuildOptions(const std::shared_ptr<AscendDeviceInfo
   if (!user_options_cfg_.precision_mode.empty()) {
     ascend_info->SetPrecisionMode(user_options_cfg_.precision_mode);
   }
+  if (!user_options_cfg_.dynamic_dims.empty()) {
+    ascend_info->SetDynamicDims(user_options_cfg_.dynamic_dims);
+  }
   if (!user_options_cfg_.insert_op_config_file_path.empty()) {
     ascend_info->SetInsertOpConfigPath(user_options_cfg_.insert_op_config_file_path);
   }

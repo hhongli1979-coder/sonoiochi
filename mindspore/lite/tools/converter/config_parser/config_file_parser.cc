@@ -200,6 +200,7 @@ int ConfigFileParser::ParseAclOptionCfgString(const std::map<std::string, std::m
       {"input_shape", acl_option_cfg_string_.input_shape},
       {"output_type", acl_option_cfg_string_.output_type},
       {"precision_mode", acl_option_cfg_string_.precision_mode},
+      {"dynamic_dims", acl_option_cfg_string_.dynamic_dims},
       {"op_select_impl_mode", acl_option_cfg_string_.op_select_impl_mode},
       {"fusion_switch_config_file_path", acl_option_cfg_string_.fusion_switch_config_file_path},
       {"dynamic_batch_size", acl_option_cfg_string_.dynamic_batch_size},

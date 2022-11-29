@@ -55,6 +55,7 @@ class MS_API AclModelOptions {
   std::string dynamic_batch_size_;
   std::string dynamic_image_size_;
   std::string buffer_optimize_mode_;
+  std::string dynamic_dims_;
   std::map<int, std::vector<int>> input_shape_map_;
   // other options
   uint32_t device_id_{0};

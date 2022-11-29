@@ -70,6 +70,7 @@ struct AclOptionCfgString {
   std::string input_shape;
   std::string output_type;
   std::string precision_mode;
+  std::string dynamic_dims;
   std::string op_select_impl_mode;
   std::string fusion_switch_config_file_path;
   std::string dynamic_batch_size;
