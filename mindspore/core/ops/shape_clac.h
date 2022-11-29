@@ -37,7 +37,7 @@ class MIND_API ShapeCalc : public BaseOperator {
   std::string get_source() const;
 
  private:
-  std::string source_;
+  std::string source_;  // Search shape func by key 'source_' in ShapeFunctionRegister
 };
 
 class MS_EXPORT ShapeFunctionRegister {
