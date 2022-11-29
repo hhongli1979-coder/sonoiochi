@@ -462,7 +462,7 @@ kernel::LiteKernel *OpenCLMatMulKernelCreator(const std::vector<lite::Tensor *> 
     }
     return kernel;
   }
-  if (kernel->CheckSpecs() != RET_OK || kernel->OpenCLKernel::CheckSpecs() != RET_OK) {
+  if ((kernel->OpenCLKernel::CheckSpecs() != RET_OK) || (kernel->CheckSpecs() != RET_OK)) {
     MS_LOG(WARNING) << "Check " << opParameter->name_ << " specification failed!";
     delete kernel;
     return nullptr;

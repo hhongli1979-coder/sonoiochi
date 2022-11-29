@@ -772,7 +772,7 @@ kernel::LiteKernel *OpenCLConv2DCreator(const std::vector<lite::Tensor *> &input
     }
     return kernel;
   }
-  if (kernel->CheckSpecs() != RET_OK || kernel->OpenCLKernel::CheckSpecs() != RET_OK) {
+  if ((kernel->OpenCLKernel::CheckSpecs() != RET_OK) || (kernel->CheckSpecs() != RET_OK)) {
     MS_LOG(ERROR) << "Init Convolution kernel failed.";
     delete kernel;
     return nullptr;
