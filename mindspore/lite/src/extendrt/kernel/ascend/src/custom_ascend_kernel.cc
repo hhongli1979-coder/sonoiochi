@@ -80,6 +80,7 @@ bool CustomAscendKernelMod::InitParam(const std::vector<KernelTensorPtr> &inputs
     return false;
   }
   inputs_.assign(inputs.begin(), inputs.end() - 1);
+  original_data_ = inputs_;
   outputs_.assign(outputs.begin(), outputs.end());
   acl_options_ = std::make_shared<AclModelOptions>();
   SetDeviceId();
