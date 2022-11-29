@@ -60,6 +60,8 @@ if(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE)
         ${CMAKE_CURRENT_SOURCE_DIR}/delegate/tensorrt/distribution/distribution_base.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/delegate_graph_executor.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/session/optimizer/tensorrt_optimizer.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/delegate/graph_executor/litert/func_graph_reuse_manager.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/../litert/pack_weight_manager.cc
         )
     if(MSLITE_ENABLE_BFC_MEMORY)
         set(MSLITE_EXTEND_RUNTIME_SRC ${MSLITE_EXTEND_RUNTIME_SRC}
@@ -157,9 +159,6 @@ if(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE)
         mindspore-kernel-graph _mindspore_backend_common_optimizer_obj
         _mindspore_backend_common_pass_obj)
     target_link_libraries(mindspore-extendrt mindspore_core mindspore::protobuf)
-<<<<<<< HEAD
-    add_dependencies(mindspore-extendrt msplugin-ge-litert)
-    target_link_libraries(mindspore-extendrt msplugin-ge-litert)
     target_link_libraries(mindspore-extendrt_static mindspore_infer_shared_lib_obj)
     target_link_libraries(mindspore-extendrt_static mindspore-infer-anfalgo
             mindspore-kernel-graph _mindspore_backend_common_optimizer_obj
@@ -167,10 +166,6 @@ if(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE)
     target_link_libraries(mindspore-extendrt_static mindspore_core mindspore::protobuf)
     add_dependencies(mindspore-extendrt_static msplugin-ge-litert)
     target_link_libraries(mindspore-extendrt_static msplugin-ge-litert)
-=======
-    # add_dependencies(mindspore-extendrt msplugin-ge-litert)
-    # target_link_libraries(mindspore-extendrt msplugin-ge-litert)
->>>>>>> feature_cpu_plugin_merge
 
     if(NOT WIN32)
         target_link_libraries(mindspore-extendrt dl)

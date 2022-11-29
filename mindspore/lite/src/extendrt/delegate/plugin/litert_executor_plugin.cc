@@ -47,7 +47,7 @@ bool LiteRTExecutorPlugin::Register() {
     return true;
   }
   std::string plugin_path;
-  auto ret = DLSoPath("libmindspore-lite.so", kLiteRtPluginSoName, &plugin_path);
+  auto ret = DLSoPath({"libmindspore-lite.so", "_c_lite"}, kLiteRtPluginSoName, &plugin_path);
   if (ret != kSuccess) {
     MS_LOG(ERROR) << "Get real path of " << kLiteRtPluginSoName << " failed.";
     return false;
