@@ -63,11 +63,11 @@ int PrintPlugin::RunPrint(const nvinfer1::PluginTensorDesc *inputDesc, const voi
   element_num = std::min(max_num, element_num);
   if (inputDesc->type == nvinfer1::DataType::kINT32) {
     int *ip = static_cast<int *>(p);
-    MS_LOG(WARNING) << Vector2String(ip, element_num);
+    MS_LOG(WARNING) << name_ << ":" << Vector2String(ip, element_num);
   }
   if (inputDesc->type == nvinfer1::DataType::kFLOAT) {
     float *fp = static_cast<float *>(p);
-    MS_LOG(WARNING) << Vector2String(fp, element_num);
+    MS_LOG(WARNING) << name_ << ":" << Vector2String(fp, element_num);
   }
 
   return RET_OK;

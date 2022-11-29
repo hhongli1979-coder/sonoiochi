@@ -26,7 +26,9 @@ constexpr auto *PRINT_PLUGIN_NAME{"PrintPlugin"};
 class PrintPlugin : public TensorRTPlugin {
  public:
   PrintPlugin(const std::string name, uint32_t device_id)
-      : TensorRTPlugin(name, std::string(PRINT_PLUGIN_NAME), device_id) {}
+      : TensorRTPlugin(name, std::string(PRINT_PLUGIN_NAME), device_id) {
+    name_ = name;
+  }
 
   PrintPlugin(const char *name, const nvinfer1::PluginFieldCollection *fc)
       : TensorRTPlugin(std::string(name), std::string(PRINT_PLUGIN_NAME)) {}
@@ -47,6 +49,7 @@ class PrintPlugin : public TensorRTPlugin {
   }
 
  private:
+  std::string name_;
   int RunPrint(const nvinfer1::PluginTensorDesc *inputDesc, const void *const *inputs, void *const *outputs,
                cudaStream_t stream);
 };
