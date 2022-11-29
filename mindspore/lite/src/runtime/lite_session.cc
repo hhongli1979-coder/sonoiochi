@@ -54,6 +54,7 @@
 #endif
 #include "src/runtime/runtime_convert.h"
 #include "extendrt/mindir_loader/model_loader.h"
+#include "src/runtime/parallel_thread_pool_manager.h"
 
 using AbstractBaseModel = mindspore::infer::AbstractBaseModel;
 
@@ -754,6 +755,10 @@ int LiteSession::ContextInit(InnerContext *context) {
   context_->thread_pool()->SetMaxSpinCount(kDefaulLiteIosSpinCount);
   context_->thread_pool()->SetMinSpinCount(kDefaulLiteIosSpinCount);
 #endif
+  if (context_->inter_op_parallel_num_ > 1 && ParallelThreadPoolManager::GetInstance()->GetEnableSharedThreadPool()) {
+    MS_LOG(INFO) << "Enable subgraph parallelism and enable thread pool sharing";
+    ParallelThreadPoolManager::GetInstance()->BindPoolToRunner(context_->thread_pool(), config_info_);
+  }
   return RET_OK;
 }
 
