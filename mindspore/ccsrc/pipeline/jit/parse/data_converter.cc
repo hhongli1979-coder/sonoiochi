@@ -176,7 +176,7 @@ FuncGraphPtr ConvertToBpropCut(const py::object &obj) {
 namespace {
 ValuePtr ConvertAdapterTensor(const py::object &obj) {
   // AdapterTensor needs to be converted before Tensor because it inherits from Tensor.
-  MS_LOG(DEBUG) << "Converting adapter tensor: " << py::str(obj);
+  MS_LOG(ERROR) << "Converting adapter tensor: " << py::str(obj);
   if (data_converter::IsClassType(obj)) {
     return nullptr;
   }

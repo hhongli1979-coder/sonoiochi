@@ -253,6 +253,22 @@ AbstractBasePtr InferImplHasType(const AnalysisEnginePtr &, const PrimitivePtr &
   return std::make_shared<AbstractScalar>(std::make_shared<BoolImm>(v), kBool);
 }
 
+bool IsAdapterTensor(const AbstractBasePtr &x) {
+  if (!x->isa<abstract::AbstractTensor>()) {
+    return false;
+  }
+  return x->cast<abstract::AbstractTensorPtr>()->is_adapter();
+}
+
+bool IsAdapterTensorClassType(const AbstractBasePtr &cmp) {
+  auto cmp_value = cmp->BuildValue();
+  if (!cmp_value->isa<parse::ClassType>()) {
+    return false;
+  }
+  auto class_obj = cmp_value->cast<parse::ClassTypePtr>()->obj();
+  return py::hasattr(class_obj, PYTHON_ADAPTER_TENSOR);
+}
+
 bool CheckPythonIsInstance(const py::object &x, const AbstractBasePtr &cmp, const py::module &mod, bool is_const) {
   if (cmp->isa<abstract::AbstractTuple>()) {
     const auto &cmp_tuple_elements = cmp->cast<abstract::AbstractTuplePtr>()->elements();
@@ -438,6 +454,11 @@ AbstractBasePtr InferImplIsInstance(const AnalysisEnginePtr &, const PrimitivePt
     const size_t row_index = 2;
     result = CheckIsInstanceForSparse(cmp, kSparsePrimStr[row_index]);
     return std::make_shared<AbstractScalar>(std::make_shared<BoolImm>(result), kBool);
+  }
+
+  // x is adapter tensor.
+  if (IsAdapterTensor(x) && IsAdapterTensorClassType(cmp)) {
+    return std::make_shared<AbstractScalar>(std::make_shared<BoolImm>(true), kBool);
   }
 
   auto x_value = x->BuildValue();

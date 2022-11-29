@@ -52,7 +52,7 @@ ms_compile_cache = set()
 # store cell compiled pipeline cache,
 cells_compile_cache = {}
 # used for MSAdapter.
-ms_adapter_config = {"Tensor": None, "Parameter": None}
+ms_adapter_config = {"Tensor": None, "Parameter": None, "convert_object_map": {}}
 
 BROADCAST_PHASE = "_broadcast_"
 _PYNATIVE_PARALLEL_FUNC_NAME = "after_shard"
@@ -72,7 +72,7 @@ def _convert_python_data(data):
         if data.need_adapted:
             PythonAdapterTensor = ms_adapter_config["Tensor"]
             if PythonAdapterTensor is None:
-                raise ValueError("Before using Tensor in MSAdapter, please call 'set_adapter_tensor'.")
+                raise ValueError("Before using Tensor in MSAdapter, please call 'set_adapter_config'.")
             return PythonAdapterTensor(data)
         return PythonTensor(data, internal=True)
     if isinstance(data, CSRTensor) and not isinstance(data, PythonCSRTensor):
@@ -882,26 +882,16 @@ def jit_class(cls):
     return cls
 
 
-def set_adapter_tensor(cls):
-    if not issubclass(cls, PythonTensor):
-        raise TypeError(f"The input argument of 'set_adapter_tensor' should be a class inherited from ms.Tensor, " \
-                        f"but got {cls}.")
-    setattr(cls, "__adapter_tensor__", True)
+def set_adapter_config(config):
+    if not isinstance(config, dict):
+        raise TypeError(f"The input argument of 'set_adapter_config' should be a dict, but got {config}.")
     global ms_adapter_config
-    if ms_adapter_config["Tensor"] is not None:
-        raise TypeError("'set_adapter_tensor' can only be called once.")
-    ms_adapter_config["Tensor"] = cls
-
-
-def set_adapter_parameter(cls):
-    if not issubclass(cls, PythonParameter):
-        raise TypeError(f"The input argument of 'set_adapter_parameter' should be a class inherited from ms.Parameter, " \
-                        f"but got {cls}.")
-    setattr(cls, "__adapter_tensor__", True)
-    global ms_adapter_config
-    if ms_adapter_config["Parameter"] is not None:
-        raise TypeError("'set_adapter_parameter' can only be called once.")
-    ms_adapter_config["Parameter"] = cls
+    for key, value in config.items():
+        if key not in ms_adapter_config:
+            raise ValueError(f"Wrong key in adapter config: {key}")
+        if key == "Tensor":
+            setattr(value, "__adapter_tensor__", True)
+        ms_adapter_config[key] = value
 
 
 def _function_forbid_reuse(func):
@@ -1565,4 +1555,4 @@ def _generate_pair_password(obf_password):
 _cell_graph_executor = _CellGraphExecutor()
 _pynative_executor = _PyNativeExecutor()
 
-__all__ = ['ms_function', 'ms_memory_recycle', 'ms_class', 'jit', 'jit_class', 'set_adapter_tensor']
+__all__ = ['ms_function', 'ms_memory_recycle', 'ms_class', 'jit', 'jit_class', 'set_adapter_config']

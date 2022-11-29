@@ -12,47 +12,20 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
-""" test MSAdapterTensor. """
+""" test MSAdapter. """
 
 import numpy as np
 import mindspore as ms
 from mindspore.common import dtype as mstype
-from mindspore._c_expression import Tensor as Tensor_
+from .ms_adapter_api import Tensor, Parameter
+from .adapter_convert_object import adapter_convert_map
 
 
 ms.context.set_context(mode=ms.context.GRAPH_MODE)
 
 
-class Tensor(ms.Tensor):
-  def __init__(self, input_data=None, dtype=None, shape=None, init=None):
-    super(Tensor, self).__init__(input_data=input_data, dtype=dtype, shape=shape, init=init)
-
-  @property
-  def size(self):
-    return 10
-
-  def method(self, x):
-    return self + x + self.size
-
-
-class Parameter(Tensor, ms.Parameter):
-  def __init__(self, default_input, name=None, requires_grad=True, layerwise_parallel=False, parallel_optimizer=True):
-    if isinstance(default_input, (Tensor_, Tensor)):
-          Tensor_.__init__(self, default_input.dtype, default_input.shape)
-    elif isinstance(default_input, int):
-        Tensor_.__init__(self, mstype.int64, ())
-    elif isinstance(default_input, float):
-        Tensor_.__init__(self, mstype.float32, ())
-    elif isinstance(default_input, (np.ndarray, list)):
-        Tensor_.__init__(self, default_input)
-    else:
-        raise TypeError(f"The type of the argument 'default_input' must be in ['Tensor', 'int', 'float',"
-                        f" 'numpy.ndarray', 'list']. But got type {type(default_input)}.")
-
-
-ms.set_adapter_tensor(Tensor)
-ms.set_adapter_parameter(Parameter)
-
+adapter_config = {"Tensor": Tensor, "Parameter": Parameter, "convert_object_map": adapter_convert_map}
+ms.set_adapter_config(adapter_config)
 
 def test_tensor_attr():
   @ms.jit
@@ -69,8 +42,7 @@ def test_tensor_method():
     return x.method(10)
 
   x = Tensor(1)
-  out = func(x)
-  assert out == 21
+  assert func(x) == 21
 
 
 def test_tensor_convert_api():
@@ -93,3 +65,55 @@ def test_tensor_convert_api():
   assert out[3] == 1
   assert out[4] == 1
   assert out[5] == 10
+
+
+def test_tensor_isinstance():
+  @ms.jit
+  def func(x):
+    a = isinstance(x, Tensor)
+    x.cast_to_ms_tensor()
+    b = isinstance(x, Tensor)
+    x.cast_to_adapter_tensor()
+    c = isinstance(x, Tensor)
+    return a, b, c
+  
+  x = Tensor(1)
+  out = func(x)
+  assert out[0]
+  assert not out[1]
+  assert out[2]
+
+
+def test_multitype_ops_mul():
+  @ms.jit
+  def func(x, y):
+    return x * y
+
+  out_adapter = func(Tensor(1), Tensor(2))
+  out_ms = func(ms.Tensor(1), ms.Tensor(2))
+  assert isinstance(out_adapter, Tensor)
+  assert not isinstance(out_ms, Tensor) and isinstance(out_ms, ms.Tensor)
+
+
+def test_builtin_round():
+  @ms.jit
+  def func(x):
+    return round(x)
+
+  out_adapter = func(Tensor(np.array([0.1, 4.51, 9.9]), mstype.float32))
+  out_ms = func(ms.Tensor(np.array([0.1, 4.51, 9.9]), mstype.float32))
+  assert isinstance(out_adapter, Tensor)
+  assert not isinstance(out_ms, Tensor) and isinstance(out_ms, ms.Tensor)
+
+
+def test_F_matmul():
+  @ms.jit
+  def func(x, y):
+    return x @ y
+
+  x = ms.Tensor(np.array([1, 2]), mstype.float32)
+  y = ms.Tensor(np.array([1, 2]).T, mstype.float32)
+  out_adapter = func(Tensor(x), Tensor(y))
+  out_ms = func(x, y)
+  assert isinstance(out_adapter, Tensor)
+  assert not isinstance(out_ms, Tensor) and isinstance(out_ms, ms.Tensor)

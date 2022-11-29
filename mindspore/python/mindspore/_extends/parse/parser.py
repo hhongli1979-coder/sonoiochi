@@ -92,8 +92,13 @@ SYNTAX_UNSUPPORTED_EXTERNAL_TYPE = 2   # Unsupported external type
 SYNTAX_HYBRID_TYPE = 3                 # Hybrid type
 SYNTAX_UNSUPPORTED_NAMESPACE = 4       # Unsupported namespace
 
-# Used for conversion between Tensor and MsAdapterTensor
-_convert_tensor = ConvertTensor()
+# Used for MSAdapter.
+_convert_tensor_op = ConvertTensor()
+
+def _convert_map():
+    if ms_adapter_config["convert_object_map"]:
+        return ms_adapter_config["convert_object_map"]
+    return convert_object_map
 
 # Process expr statement white list
 # Add as needed, eg: "clear", "extend", "insert", "remove", "reverse"
@@ -245,8 +250,9 @@ def resolve_symbol(namespace, symbol):
                                           "within the construct() or @jit decorated function in graph mode.")
 
         # If need trope the obj
-        if resolve_ in convert_object_map:
-            resolve_ = convert_object_map.get(resolve_)
+        convert_map = _convert_map()
+        if resolve_ in convert_map:
+            resolve_ = convert_map.get(resolve_)
             logger.debug("Convert resolve: %r", resolve_)
             if resolve_ == NO_IMPLEMENT:
                 raise NotImplementedError(f"Not support for '{symbol}'.")
@@ -545,7 +551,7 @@ def is_class_type(cls):
 def _get_attr_from(cls, name):
     """Get the method or @property modified function of the class, excluding those inherited from parent class."""
     def cast_to_ms_tensor(x):
-        return _convert_tensor(x, False)
+        return _convert_tensor_op(x, False)
 
     # The second output is used to determine whether it is an attribute or a method.
     if name == "cast_to_ms_tensor":
@@ -564,7 +570,7 @@ def get_adapter_tensor_attr(name, is_parameter):
     if is_parameter:
         adapter_parameter = ms_adapter_config["Parameter"]
         if adapter_parameter is None:
-            raise ValueError("Before using Parameter in MSAdapter, please call 'set_adapter_parameter'.")
+            raise ValueError("Before using Parameter in MSAdapter, please call 'set_adapter_config'.")
         # If attr is not found, look for it from MsAdapterTensor, because MsAdapterParameter inherits from
         # MsAdapterTensor. Otherwise, return attr.
         attr = _get_attr_from(adapter_parameter, name)
@@ -573,7 +579,7 @@ def get_adapter_tensor_attr(name, is_parameter):
 
     adapter_tensor = ms_adapter_config["Tensor"]
     if adapter_tensor is None:
-        raise ValueError("Before using Tensor in MSAdapter, please call 'set_adapter_tensor'.")
+        raise ValueError("Before using Tensor in MSAdapter, please call 'set_adapter_config'.")
     return _get_attr_from(adapter_tensor, name)
 
 
@@ -843,7 +849,7 @@ class Parser:
     @staticmethod
     def is_unsupported_namespace(value):
         """To check if not supported for namespace"""
-        unsupported = isinstance(value, _builtin_function_or_method_type) and value not in convert_object_map
+        unsupported = isinstance(value, _builtin_function_or_method_type) and value not in _convert_map()
         logger.debug(f"'{value}' unsupported: {unsupported}.")
         if unsupported and value in _fallback_unsupported_python_builtin_type:
             raise TypeError(f"'{value}' is not supported both in JIT Fallback and graph mode.")
@@ -884,7 +890,7 @@ class Parser:
         """Get the convert object for value which don't support to be converted in C++."""
         if not self.is_unsupported_convert_data_type(value):
             return value
-        return convert_object_map.get(value)
+        return _convert_map().get(value)
 
     def parse(self):
         """Parse the function or method."""
