@@ -15,6 +15,7 @@
  */
 #include "ops/shape_clac.h"
 #include <vector>
+#include <string>
 #include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
 #include "abstract/ops/primitive_infer_map.h"
@@ -22,11 +23,14 @@
 
 namespace mindspore {
 namespace ops {
+void ShapeCalc::set_source(const std::string &source) { (void)this->AddAttr(kAttrSource, api::MakeValue(source)); }
+std::string ShapeCalc::get_source() const { return GetValue<std::string>(GetAttr(kAttrSource)); }
+
 MIND_API_OPERATOR_IMPL(ShapeCalc, BaseOperator);
-abstract::AbstractBasePtr ShapeCalcInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+abstract::AbstractBasePtr ShapeCalcInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &prim,
                                          const std::vector<abstract::AbstractBasePtr> &input_args) {
-  MS_EXCEPTION_IF_NULL(primitive);
-  auto prim_name = primitive->name();
+  MS_EXCEPTION_IF_NULL(prim);
+  auto prim_name = prim->name();
   std::vector<ShapeVector> inputs_shape;
   for (size_t i = 0; i < input_args.size(); ++i) {
     MS_EXCEPTION_IF_NULL(input_args[i]);
@@ -44,17 +48,9 @@ abstract::AbstractBasePtr ShapeCalcInfer(const abstract::AnalysisEnginePtr &, co
     inputs_shape.push_back(input_shape);
   }
 
-  auto shape_func = [](const std::vector<ShapeVector> &input_shapes) -> ShapeVector {
-    auto x_shape = input_shapes[0];
-    auto ones_shape = input_shapes[1];
-    if (x_shape.size() > 1) {
-      for (size_t i = 1; i < x_shape.size(); ++i) {
-        ones_shape.push_back(1);
-      }
-    }
-    return ones_shape;
-  };
-
+  auto source = GetValue<std::string>(prim->GetAttr(kAttrSource));
+  auto shape_func = ShapeFunctionRegister::Instance().GetShapeFunc(source);
+  MS_EXCEPTION_IF_NULL(shape_func);
   auto out_shape = shape_func(inputs_shape);
   auto shp_buf_size = sizeof(int64_t) * out_shape.size();
   ShapeVector out_tensor_shape{SizeToLong(out_shape.size())};

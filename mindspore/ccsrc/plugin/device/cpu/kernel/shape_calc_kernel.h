@@ -21,6 +21,7 @@
 #include <vector>
 #include "plugin/device/cpu/kernel/cpu_kernel.h"
 #include "plugin/factory/ms_factory.h"
+#include "mindspore/core/ops/shape_clac.h"
 
 namespace mindspore {
 namespace kernel {
@@ -39,6 +40,7 @@ class ShapeCalcCpuKernelMod : public NativeCpuKernelMod {
               const std::vector<AddressPtr> &outputs) override;
 
  private:
+  ops::ShapeFunc func_{nullptr};  // apply inputs shape on ShapeFunc to get the output shape
   std::vector<ShapeVector> inputs_shape_;
 };
 }  // namespace kernel

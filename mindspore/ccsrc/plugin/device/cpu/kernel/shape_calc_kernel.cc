@@ -19,12 +19,17 @@
 
 namespace mindspore {
 namespace kernel {
-namespace {}  // namespace
-
 bool ShapeCalcCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
                                  const std::vector<KernelTensorPtr> &outputs) {
   MS_EXCEPTION_IF_NULL(base_operator);
-  kernel_name_ = base_operator->name();
+  auto kernel_ptr = std::dynamic_pointer_cast<ops::ShapeCalc>(base_operator);
+  if (!kernel_ptr) {
+    MS_LOG(ERROR) << "cast ShapeCalc ops failed!";
+    return false;
+  }
+  kernel_name_ = kernel_ptr->name();
+  auto source = kernel_ptr->get_source();
+  func_ = ops::ShapeFunctionRegister::Instance().GetShapeFunc(source);
   return true;
 }
 
@@ -45,20 +50,12 @@ int ShapeCalcCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const st
 bool ShapeCalcCpuKernelMod::Launch(const std::vector<kernel::AddressPtr> &inputs,
                                    const std::vector<kernel::AddressPtr> &,
                                    const std::vector<kernel::AddressPtr> &outputs) {
+  if (func_ == nullptr) {
+    MS_LOG(ERROR) << "For '" << kernel_name_ << "', shape func pointer is nullptr";
+    return false;
+  }
   auto output_addr = reinterpret_cast<int64_t *>(outputs[0]->addr);
-
-  auto shape_func = [](const std::vector<ShapeVector> &input_shapes) -> ShapeVector {
-    auto x_shape = input_shapes[0];
-    auto ones_shape = input_shapes[1];
-    if (x_shape.size() > 1) {
-      for (size_t i = 1; i < x_shape.size(); ++i) {
-        ones_shape.push_back(1);
-      }
-    }
-    return ones_shape;
-  };
-
-  auto out_shape = shape_func(inputs_shape_);
+  auto out_shape = func_(inputs_shape_);
   for (size_t i = 0; i < out_shape.size(); ++i) {
     output_addr[i] = out_shape[i];
   }

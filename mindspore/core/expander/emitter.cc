@@ -174,24 +174,22 @@ NodePtr Emitter::Fill(const int64_t &value, const NodeShape &shape, TypeId data_
   return Fill(value, shape.shape, data_type);
 }
 
-NodeShape Emitter::ShapeCalc(const NodePtrList &inputs, ShapeFunc shape_func) const {
-  MS_EXCEPTION_IF_NULL(shape_func);
-  bool dyn_shape = false;
+NodeShape Emitter::ShapeCalc(const NodePtrList &inputs, const ops::ShapeFunc &func, const string &source) const {
+  MS_EXCEPTION_IF_NULL(func);
+  ops::ShapeFunctionRegister::Instance().Register(source, func);
   std::vector<ShapeVector> input_shapes;
+  NodeShape out_shape;
   for (size_t i = 0; i < inputs.size(); ++i) {
     MS_EXCEPTION_IF_NULL(inputs[i]);
     auto input_shape = inputs[i]->shape();
     if (IsDynamicShape(input_shape)) {
-      dyn_shape = true;
+      out_shape.shape_node = Emit(ops::kNameShapeCalc, inputs,
+                                  {{ops::kAttrSource, MakeValue(source)}, {kAttrPrimitiveTarget, MakeValue("CPU")}});
+      return out_shape;
     }
     input_shapes.push_back(input_shape);
   }
-  NodeShape out_shape;
-  if (dyn_shape) {
-    out_shape.shape_node = Emit("ShapeCalc", inputs /*, {{"shape_func", MakeValue(shape_func)}}*/);
-  } else {
-    out_shape.shape = shape_func(input_shapes);
-  }
+  out_shape.shape = func(input_shapes);
   return out_shape;
 }
 

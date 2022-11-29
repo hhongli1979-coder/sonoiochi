@@ -24,6 +24,7 @@
 #include <tuple>
 #include "ir/func_graph.h"
 #include "ops/core_ops.h"
+#include "ops/shape_clac.h"
 #include "include/common/utils/utils.h"
 #include "expander/node.h"
 #include "expander/infer.h"
@@ -34,7 +35,6 @@ struct NodeShape {
   NodePtr shape_node{nullptr};
   ShapeVector shape;
 };
-using ShapeFunc = std::function<ShapeVector(const std::vector<ShapeVector> &input_shapes)>;
 
 class MS_CORE_API Emitter {
  public:
@@ -130,7 +130,7 @@ class MS_CORE_API Emitter {
   NodePtr Fill(const double &value, const NodeShape &shape, TypeId data_type) const;
   NodePtr Fill(const int64_t &value, const NodeShape &shape, TypeId data_type) const;
 
-  NodeShape ShapeCalc(const NodePtrList &inputs, ShapeFunc shape_func) const;
+  NodeShape ShapeCalc(const NodePtrList &inputs, const ops::ShapeFunc &func, const string &source) const;
 
   /// \brief Emit a value node
   template <typename T>
