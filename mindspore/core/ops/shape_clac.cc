@@ -31,47 +31,43 @@ abstract::AbstractBasePtr ShapeCalcInfer(const abstract::AnalysisEnginePtr &, co
                                          const std::vector<abstract::AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(prim);
   auto prim_name = prim->name();
-  bool all_input_static_shape = true;
-  std::vector<ShapeVector> inputs_shape;
+  ShapeArray inputs_shape;
   for (size_t i = 0; i < input_args.size(); ++i) {
     MS_EXCEPTION_IF_NULL(input_args[i]);
     auto input = input_args[i]->cast<abstract::AbstractTensorPtr>();
     if (input == nullptr) {
+      MS_EXCEPTION_IF_NULL(input_args[i]->BuildType());
       MS_EXCEPTION(TypeError) << "For '" << prim_name << "', input[" << i << "] must be a Tensor, but got "
                               << input_args[i]->BuildType()->ToString();
     }
     MS_EXCEPTION_IF_NULL(input->shape());
-    auto input_shape = input->shape()->shape();
-    if (IsDynamic(input_shape)) {
-      all_input_static_shape = false;
-    }
-    inputs_shape.push_back(input_shape);
+    inputs_shape.push_back(input->shape()->shape());
   }
-  std::vector<int64_t> outputs_size_list;
-  if (!all_input_static_shape) {
+  std::vector<int64_t> outputs_size;
+  if (std::any_of(inputs_shape.begin(), inputs_shape.end(), IsDynamic)) {
     // If any input tensor is dynamic shape, then we can not use the shape func, and attr 'outputs_size' is used to
     // infer the outputs shape
-    auto outputs_size = GetValue<std::vector<int64_t>>(prim->GetAttr(kAttrOutputsSize));
-    (void)std::copy(outputs_size.begin(), outputs_size.end(), std::back_inserter(outputs_size_list));
+    auto sz = GetValue<std::vector<int64_t>>(prim->GetAttr(kAttrOutputsSize));
+    (void)std::copy(sz.begin(), sz.end(), std::back_inserter(outputs_size));
   } else {
     auto source = GetValue<std::string>(prim->GetAttr(kAttrSource));
     auto shape_func = ShapeFunctionRegister::Instance().GetShapeFunc(source);
     MS_EXCEPTION_IF_NULL(shape_func);
     auto out_shape = shape_func(inputs_shape);
-    (void)std::transform(out_shape.begin(), out_shape.end(), std::back_inserter(outputs_size_list),
+    (void)std::transform(out_shape.begin(), out_shape.end(), std::back_inserter(outputs_size),
                          [](const ShapeVector &sh) { return SizeToLong(sh.size()); });
   }
 
-  if (outputs_size_list.size() == 1) {
+  if (outputs_size.size() == 1) {
     // single output does not use AbstractTuple to avoid TupleGetItem
-    return abstract::MakeAbstract(std::make_shared<abstract::Shape>({outputs_size_list[0]}), kInt64);
+    return abstract::MakeAbstract(std::make_shared<abstract::Shape>({outputs_size[0]}), kInt64);
   }
   // multiple outputs
   std::vector<abstract::BaseShapePtr> outputs_shape;
-  for (const auto &sz : outputs_size_list) {
+  for (const auto &sz : outputs_size) {
     outputs_shape.push_back(std::make_shared<abstract::Shape>({sz}));
   }
-  std::vector<TypePtr> outputs_type(outputs_size_list.size(), kInt64);
+  std::vector<TypePtr> outputs_type(outputs_size.size(), kInt64);
   return abstract::MakeAbstract(std::make_shared<abstract::TupleShape>(outputs_shape),
                                 std::make_shared<Tuple>(outputs_type));
 }
