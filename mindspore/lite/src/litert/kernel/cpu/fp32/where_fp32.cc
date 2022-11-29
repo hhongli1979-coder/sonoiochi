@@ -36,6 +36,14 @@ int WhereCPUKernel::Prepare() {
   MS_CHECK_TRUE_RET(out_tensors_.size() == 1, RET_ERROR);
   CHECK_NULL_RETURN(in_tensors_[0]);
   CHECK_NULL_RETURN(out_tensors_[0]);
+  for (uint32_t index = 0; index < in_tensors_.size(); ++index) {
+    if (in_tensors_.at(index)->data_type() != kNumberTypeFloat32 &&
+        in_tensors_.at(index)->data_type() != kNumberTypeInt32 &&
+        in_tensors_.at(index)->data_type() != kNumberTypeBool) {
+      MS_LOG(ERROR) << "invalid input data type";
+      return RET_ERROR;
+    }
+  }
   where_param_->op_parameter_.thread_num_ = ms_context_->thread_num_;
   return RET_OK;
 }

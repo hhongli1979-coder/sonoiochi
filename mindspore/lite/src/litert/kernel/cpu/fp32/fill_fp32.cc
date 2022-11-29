@@ -31,6 +31,23 @@ namespace mindspore::kernel {
 int FillCPUKernel::Prepare() {
   CHECK_LESS_RETURN(in_tensors_.size(), kInputSize1);
   CHECK_LESS_RETURN(out_tensors_.size(), 1);
+  for (uint32_t index = 0; index < in_tensors_.size(); ++index) {
+    if (in_tensors_.at(index)->data_type() != kNumberTypeFloat32 &&
+        in_tensors_.at(index)->data_type() != kNumberTypeFloat &&
+        in_tensors_.at(index)->data_type() != kNumberTypeInt32 &&
+        in_tensors_.at(index)->data_type() != kNumberTypeInt && in_tensors_.at(index)->data_type() != kNumberTypeBool) {
+      MS_LOG(ERROR) << "invalid input data type";
+      return RET_ERROR;
+    }
+  }
+  if (out_tensors_.at(kOutputIndex)->data_type() != kNumberTypeFloat32 &&
+      out_tensors_.at(kOutputIndex)->data_type() != kNumberTypeFloat &&
+      out_tensors_.at(kOutputIndex)->data_type() != kNumberTypeInt32 &&
+      out_tensors_.at(kOutputIndex)->data_type() != kNumberTypeInt &&
+      out_tensors_.at(kOutputIndex)->data_type() != kNumberTypeBool) {
+    MS_LOG(ERROR) << "invalid output data type";
+    return RET_ERROR;
+  }
   if (!InferShapeDone()) {
     return RET_OK;
   }
