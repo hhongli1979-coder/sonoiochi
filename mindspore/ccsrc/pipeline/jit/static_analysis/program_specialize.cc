@@ -29,6 +29,7 @@
 #include "ir/graph_utils.h"
 #include "utils/log_adapter.h"
 #include "pipeline/jit/debug/trace.h"
+#include "utils/check_convert_utils.h"
 
 namespace mindspore {
 namespace abstract {
@@ -1437,7 +1438,7 @@ AnfNodePtr FuncGraphSpecializer::BuildPossibleValueNode(const AnfNodePtr &origin
     return BuildValueNodeForAbstractFunction(origin_node, ival, attrs, cnode, abs);
   } else {
     ValuePtr val = ival->BuildValue();
-    if (val->isa<AnyValue>()) {
+    if (val->isa<AnyValue>() || CheckAndConvertUtils::CheckContainAnyValue(val)) {
       return nullptr;
     }
     // If node is an AutoMonad node, don't convert the node to value node `U` or `IO` to avoid side-effect op miss.
