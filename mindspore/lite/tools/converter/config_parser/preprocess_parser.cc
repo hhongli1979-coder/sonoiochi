@@ -302,6 +302,7 @@ int PreprocessParser::ReadDirectory(const std::string &path, std::vector<std::st
     MS_LOG(ERROR) << "cant open dir: " << path;
     return RET_PARAM_INVALID;
   }
+  MS_LOG(WARNING) << "calibration data dir: " << path;
   size_t file_count = 0;
   while (true) {
     if (file_count >= kFileCountLimit) {
