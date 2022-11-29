@@ -21,6 +21,7 @@
 
 using mindspore::kernel::KERNEL_ARCH;
 using mindspore::lite::KernelRegistrar;
+using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_OK;
 using mindspore::schema::PrimitiveType_RaggedRange;
 
@@ -28,6 +29,20 @@ namespace mindspore::kernel {
 int RaggedRangeCPUKernel::Prepare() {
   CHECK_LESS_RETURN(in_tensors_.size(), 3);
   CHECK_LESS_RETURN(out_tensors_.size(), 2);
+  for (uint32_t index = 0; index < in_tensors_.size(); ++index) {
+    if (in_tensors_.at(index)->data_type() != kNumberTypeFloat32 &&
+        in_tensors_.at(index)->data_type() != kNumberTypeFloat &&
+        in_tensors_.at(index)->data_type() != kNumberTypeInt32 &&
+        in_tensors_.at(index)->data_type() != kNumberTypeInt) {
+      MS_LOG(ERROR) << "invalid input data type";
+      return RET_ERROR;
+    }
+  }
+  MS_CHECK_TRUE_MSG(out_tensors_.at(FIRST_INPUT)->data_type() == kNumberTypeInt ||
+                      out_tensors_.at(FIRST_INPUT)->data_type() == kNumberTypeInt32,
+                    RET_ERROR, "output0 data type is not int32.");
+  MS_CHECK_TRUE_MSG(out_tensors_.at(SECOND_INPUT)->data_type() == in_tensors_.at(FIRST_INPUT)->data_type(), RET_ERROR,
+                    "output1 data type is invalid.");
   if (!InferShapeDone()) {
     return RET_OK;
   }
