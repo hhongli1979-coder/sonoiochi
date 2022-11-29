@@ -20,4 +20,6 @@
 template <typename T>
 CUDA_LIB_EXPORT void GetMaxWithEpsAndValue(const size_t size, const float eps, T* value, cudaStream_t cuda_stream);
 
+template <typename S>
+CUDA_LIB_EXPORT void ComplexNorm2(const size_t size, const S* real, const S* imag, S* output, cudaStream_t cuda_stream);
 #endif  // MINDSPORE_CCSRC_PLUGIN_DEVICE_GPU_KERNEL_CUDA_IMPL_CUDA_OPS_L2NORMALIZE_IMPL_CUH_

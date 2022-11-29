@@ -15,14 +15,10 @@
  */
 
 #include "plugin/device/gpu/kernel/nn/l2normalize_gpu_kernel.h"
+#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/complex.h"
 
 namespace mindspore {
 namespace kernel {
-MS_REG_GPU_KERNEL_ONE(L2Normalize, KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32),
-                      L2NormalizeGpuKernelMod, float)
-MS_REG_GPU_KERNEL_ONE(L2Normalize, KernelAttr().AddInputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeFloat16),
-                      L2NormalizeGpuKernelMod, half)
-MS_REG_GPU_KERNEL_ONE(L2Normalize, KernelAttr().AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt32),
-                      L2NormalizeGpuKernelMod, int)
+MS_KERNEL_FACTORY_REG(NativeGpuKernelMod, L2Normalize, L2NormalizeGpuKernelMod);
 }  // namespace kernel
 }  // namespace mindspore

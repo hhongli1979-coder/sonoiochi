@@ -26,14 +26,14 @@
 
 namespace mindspore {
 namespace kernel {
-class L2NormalizeCpuKernelMod : public NativeCpuKernelMod {
+class L2NormalizeCpuKernelMod : public NativeCpuKernelMod, public MatchKernelHelper<L2NormalizeCpuKernelMod>{
  public:
   L2NormalizeCpuKernelMod() = default;
   ~L2NormalizeCpuKernelMod() override = default;
 
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs) override {
-    return func_obj_->RunFunc(inputs, workspace, outputs);
+    return kernel_func_(this, inputs, workspace, outputs);
   }
 
   bool Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
@@ -42,10 +42,42 @@ class L2NormalizeCpuKernelMod : public NativeCpuKernelMod {
   int Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
              const std::vector<KernelTensorPtr> &outputs, const std::map<uint32_t, tensor::TensorPtr> &) override;
 
-  std::vector<KernelAttr> GetOpSupport() override;
+  const std::vector<std::pair<KernelAttr, KernelRunFunc>> &GetFuncList() const override;
+
+  std::vector<KernelAttr> GetOpSupport() override { return OpSupport(); }
 
  private:
-  std::shared_ptr<CpuKernelFunc> func_obj_;
+   template <typename T>
+   void CalcDenominator(const T *input_addr, const size_t reduce_size, const int dims,
+                        std::unique_ptr<T[]> *denominator_addr);
+
+   template <typename T>
+   void CalcOutput(const T *input_addr, const ShapeVector &reduce_shape, const size_t output_size, T *output_addr,
+                   std::unique_ptr<T[]> const &denominator_addr);
+
+   template <typename T, typename S>
+   void CalcComplexDenominator(const T *input_addr, const size_t reduce_size, const int dims,
+                               std::unique_ptr<S[]> *denominator_addr);
+
+   template <typename T, typename S>
+   void CalcComplexOutput(const T *input_addr, const ShapeVector &reduce_shape, const size_t output_size, T *output_addr,
+                          std::unique_ptr<S[]> const &denominator_addr);
+
+   TransposeIterator GetTranBaseIter(const int dims, int &tride);
+
+   template <typename T>
+   bool LaunchKernel(const std::vector<kernel::AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
+                     const std::vector<kernel::AddressPtr> &outputs);
+
+   template <typename T, typename S>
+   bool LaunchComplexKernel(const std::vector<kernel::AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
+                            const std::vector<kernel::AddressPtr> &outputs);
+
+   ShapeVector input_shape_;
+   ShapeVector output_shape_;
+   float epsilon_{0};
+   int axis_{0};
+   std::string kernel_name_;
 };
 }  // namespace kernel
 }  // namespace mindspore

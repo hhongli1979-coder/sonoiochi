@@ -26,7 +26,7 @@
 
 namespace mindspore {
 namespace kernel {
-class L2NormalizeGradCpuKernelMod : public NativeCpuKernelMod {
+class L2NormalizeGradCpuKernelMod : public NativeCpuKernelMod, public MatchKernelHelper<L2NormalizeGradCpuKernelMod> {
  public:
   L2NormalizeGradCpuKernelMod() = default;
   ~L2NormalizeGradCpuKernelMod() override = default;
@@ -39,13 +39,50 @@ class L2NormalizeGradCpuKernelMod : public NativeCpuKernelMod {
 
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs) override {
-    return func_obj_->RunFunc(inputs, workspace, outputs);
+    return kernel_func_(this, inputs, workspace, outputs);
   }
 
-  std::vector<KernelAttr> GetOpSupport() override;
+  const std::vector<std::pair<KernelAttr, KernelRunFunc>> &GetFuncList() const override;
+
+  std::vector<KernelAttr> GetOpSupport() override { return OpSupport(); }
 
  private:
-  std::shared_ptr<CpuKernelFunc> func_obj_;
+   int CheckInputShape(const ShapeVector &output_shape);
+
+   std::vector<size_t> OneDimIndexToHighDimIndex(size_t one_dim_index);
+
+   void HighDimIndexToOneDimIndex(size_t *one_dim_index, const std::vector<size_t> &high_dim_index);
+
+   template <typename T>
+   std::vector<T> GetVector(const std::vector<size_t> &high_dim_index, const T *x);
+
+   template <typename T>
+   void GetSumOfProduct(const std::vector<T> &x_vector, const std::vector<T> &y_vector, T *ss) const;
+
+   template <typename T, typename S>
+   void GetComplexSumOfProduct(const std::vector<T> &x_vector, const std::vector<T> &y_vector, S *ss) const;
+
+   template <typename T>
+   void GetOutput(const std::vector<T> &input_x_vector, const std::vector<T> &y_vector,
+                  const std::vector<T> &dout_vector, const std::vector<size_t> &high_dim_index, T *output) const;
+
+   template <typename T, typename S>
+   void GetComplexOutput(const std::vector<T> &input_x_vector, const std::vector<T> &y_vector,
+                         const std::vector<T> &dout_vector, const std::vector<size_t> &high_dim_index, T *output) const;
+
+   template <typename T>
+   bool LaunchKernel(const std::vector<kernel::AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
+                     const std::vector<kernel::AddressPtr> &outputs);
+
+   template <typename T, typename S>
+   bool LaunchComplexKernel(const std::vector<kernel::AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
+                            const std::vector<kernel::AddressPtr> &outputs);
+   std::vector<ShapeVector> input_shape_list_;
+   std::vector<size_t> dim_elem_num_list_;
+   int axis_origin_{0};
+   int axis_{0};
+   float epsilon_{0};
+   std::string kernel_name_;
 };
 }  // namespace kernel
 }  // namespace mindspore
