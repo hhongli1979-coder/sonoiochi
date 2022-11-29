@@ -96,12 +96,12 @@ abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<A
     auto batch_rank_ptr = primitive->GetAttr(kBatchRank);
     batch_rank = GetValue<int64_t>(batch_rank_ptr);
   }
+  CheckAndConvertUtils::CheckInteger("rank of segment_ids", SizeToLong(ids_shape.size()), kEqual, batch_rank + 1,
+                                     prim_name);
 
   std::vector<int64_t> out_shape;
-  if (batch_rank != 0) {
-    for (int64_t i = 0; i < batch_rank; i++) {
-      out_shape.push_back(x_shape.at(i));
-    }
+  for (int64_t i = 0; i < batch_rank; i++) {
+    out_shape.push_back(x_shape.at(i));
   }
 
   out_shape.push_back(num_segments_value);
