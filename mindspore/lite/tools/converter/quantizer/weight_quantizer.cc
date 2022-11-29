@@ -69,7 +69,7 @@ int WeightQuantizer::WeightQuantPerCNode(const FuncGraphPtr &func_graph, const C
                                          const std::set<PrimitivePtr> &per_layer_types,
                                          const std::set<PrimitivePtr> &symmetric_types, bool compression,
                                          bool update_tensor) {
-  auto primitive = GetValueNode<std::shared_ptr<ops::PrimitiveC>>(cnode->input(0));
+  auto primitive = GetValueNode<std::shared_ptr<Primitive>>(cnode->input(0));
   if (primitive == nullptr) {
     MS_LOG(DEBUG) << cnode->fullname_with_scope() << " : primitive is nullptr";
     return RET_OK;
@@ -380,7 +380,7 @@ int WeightQuantizer::DoQuantize(FuncGraphPtr func_graph) {
                                                           prim::kPrimLstm,          prim::kPrimGather,
                                                           prim::kPrimAdam,          prim::kPrimSGD,
                                                           prim::kPrimApplyMomentum, prim::kPrimConv2D,
-                                                          prim::kPrimMatMul};
+                                                          prim::kPrimMatMul,        prim::kPrimLoad};
   std::set<PrimitivePtr> per_layer_primitive_types = {prim::kPrimAdam, prim::kPrimSGD, prim::kPrimApplyMomentum};
   auto ret = WeightQuant(func_graph, support_primitive_types, per_layer_primitive_types, {});
   if (ret != RET_OK) {
