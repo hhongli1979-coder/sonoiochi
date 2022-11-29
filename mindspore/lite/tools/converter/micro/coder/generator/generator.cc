@@ -262,7 +262,6 @@ int Generator::CodeWeightFile() {
     SaveDataToNet(ctx_->saved_weights(), net_file);
   } else {
     if (!ctx_->weight_buffer_size_code_blocks().empty()) {
-      MS_LOG(ERROR) << "Weight init code generation error ";
       return RET_ERROR;
     }
     cofs << "int __errno; \n";
