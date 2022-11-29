@@ -45,8 +45,8 @@ def run_net_with_control_flow():
     x = Tensor([10], mstype.int32)
     net = NetWithControlFlow()
     output = net(x)
-    print("{", output, "}")
-    print("{", output.asnumpy().shape, "}")
+    print("output:$$", output, "$$")
+    print("output:$$", output.asnumpy().shape, "$$")
 
 
 if __name__ == "__main__":
