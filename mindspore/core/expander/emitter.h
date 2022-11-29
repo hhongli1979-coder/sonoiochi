@@ -127,8 +127,14 @@ class MS_CORE_API Emitter {
   NodePtr ZerosLike(const NodePtr &node) const;
   NodePtr Fill(double value, const ShapeVector &shape, TypeId data_type) const;
   NodePtr Fill(int64_t value, const ShapeVector &shape, TypeId data_type) const;
-  NodePtr Fill(const double &value, const NodeShape &shape, TypeId data_type) const;
-  NodePtr Fill(const int64_t &value, const NodeShape &shape, TypeId data_type) const;
+  template <typename T>
+  NodePtr Fill(const T &value, const NodeShape &shape, TypeId data_type) const {
+    if (shape.shape_node != nullptr) {
+      auto value_tensor = Cast(Tensor(value), data_type);
+      return Emit("DynamicBroadcastTo", {value_tensor, shape.shape_node});
+    }
+    return Fill(value, shape.shape, data_type);
+  }
 
   NodeShape ShapeCalc(const NodePtrList &inputs, const ops::ShapeFunc &func, const string &source) const;
 

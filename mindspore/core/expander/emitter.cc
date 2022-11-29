@@ -158,22 +158,6 @@ NodePtr Emitter::Fill(int64_t value, const ShapeVector &shape, TypeId data_type)
   return Tensor(data_type, shape, &data[0], TypeId::kNumberTypeInt64);
 }
 
-NodePtr Emitter::Fill(const double &value, const NodeShape &shape, TypeId data_type) const {
-  if (shape.shape_node != nullptr) {
-    auto value_tensor = Cast(Tensor(value), data_type);
-    return Emit("DynamicBroadcastTo", {value_tensor, shape.shape_node});
-  }
-  return Fill(value, shape.shape, data_type);
-}
-
-NodePtr Emitter::Fill(const int64_t &value, const NodeShape &shape, TypeId data_type) const {
-  if (shape.shape_node != nullptr) {
-    auto value_tensor = Cast(Tensor(value), data_type);
-    return Emit("DynamicBroadcastTo", {value_tensor, shape.shape_node});
-  }
-  return Fill(value, shape.shape, data_type);
-}
-
 NodeShape Emitter::ShapeCalc(const NodePtrList &inputs, const ops::ShapeFunc &func, const string &source) const {
   MS_EXCEPTION_IF_NULL(func);
   ops::ShapeFunctionRegister::Instance().Register(source, func);
