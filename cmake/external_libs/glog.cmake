@@ -45,7 +45,7 @@ set(glog_option -DBUILD_TESTING=OFF -DCMAKE_POSITION_INDEPENDENT_CODE=ON -DBUILD
 
 if(WIN32 AND NOT MSVC)
     if(CMAKE_SIZEOF_VOID_P EQUAL 4)
-        set(glog_option ${glog_option} -DHAVE_DBGHELP=ON)
+        set(glog_option ${glog_option} -DHAVE_DBGHELP=ON -DHAVE_SNPRINTF=1)
     endif()
 endif()
 
