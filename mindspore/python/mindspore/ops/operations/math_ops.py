@@ -7350,7 +7350,7 @@ class MatrixTriangularSolve(Primitive):
         ValueError: If the second-last dimensions of `matrix` and `rhs` are not equal.
 
     Supported Platforms:
-        ``Ascend`` ``CPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> matrix_triangular_solve = ops.MatrixTriangularSolve(lower=True, adjoint=False)
