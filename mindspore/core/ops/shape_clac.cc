@@ -24,7 +24,8 @@
 namespace mindspore {
 namespace ops {
 ShapeFunc ShapeCalc::get_shape_func() const {
-  auto shape_func_attr = GetAttr(kAttrShapeFunc);
+  MS_EXCEPTION_IF_NULL(impl_);
+  auto shape_func_attr = api::ToRef<mindspore::Primitive>(impl_).GetAttr(kAttrShapeFunc);
   if (shape_func_attr == nullptr) {
     return nullptr;
   }
@@ -71,12 +72,12 @@ abstract::AbstractBasePtr ShapeCalcInfer(const abstract::AnalysisEnginePtr &, co
 
   if (outputs_size.size() == 1) {
     // single output does not use AbstractTuple to avoid TupleGetItem
-    return abstract::MakeAbstract(std::make_shared<abstract::Shape>({outputs_size[0]}), kInt64);
+    return abstract::MakeAbstract(std::make_shared<abstract::Shape>(ShapeVector{outputs_size[0]}), kInt64);
   }
   // multiple outputs
   std::vector<abstract::BaseShapePtr> outputs_shape;
-  for (const auto &sz : outputs_size) {
-    outputs_shape.push_back(std::make_shared<abstract::Shape>({sz}));
+  for (const auto &s : outputs_size) {
+    outputs_shape.push_back(std::make_shared<abstract::Shape>(ShapeVector{s}));
   }
   std::vector<TypePtr> outputs_type(outputs_size.size(), kInt64);
   return abstract::MakeAbstract(std::make_shared<abstract::TupleShape>(outputs_shape),
