@@ -191,4 +191,15 @@ INPUT_MAP(AdaptiveMaxPool2d) = {{1, INPUT_DESC(x)}};
 ATTR_MAP(AdaptiveMaxPool2d) = {{"output_size", ATTR_DESC(output_size, AnyTraits<std::vector<int64_t>>())}};
 OUTPUT_MAP(AdaptiveMaxPool2d) = {{0, OUTPUT_DESC(y)}, {1, OUTPUT_DESC(argmax)}};
 REG_ADPT_DESC(AdaptiveMaxPool2d, kNameAdaptiveMaxPool2d, ADPT_DESC(AdaptiveMaxPool2d))
+
+// Dilation2DBackpropInput
+INPUT_MAP(Dilation2DBackpropInput) = {{1, INPUT_DESC(x)}, {2, INPUT_DESC(filter)}, {1, INPUT_DESC(out_backprop)}};
+ATTR_MAP(Dilation2DBackpropInput) = {{"strides", ATTR_DESC(strides, AnyTraits<int64_t>(), AnyTraits<std::vector<int64_t>>())},
+                                     {"rates", ATTR_DESC(rates, AnyTraits<int64_t>(), AnyTraits<std::vector<int64_t>>())},
+                                     {"padding_mode", ATTR_DESC(padding_mode, AnyTraits<std::string>())},
+                                     {"pads", ATTR_DESC(pads, AnyTraits<std::vector<int64_t>>())},
+                                     {"ceil_mode", ATTR_DESC(ceil_mode, AnyTraits<int64_t>())}, 
+                                     {"data_format", ATTR_DESC(data_format, AnyTraits<std::string>())}};
+OUTPUT_MAP(Dilation2DBackpropInput) = {{0, OUTPUT_DESC(y)}};
+REG_ADPT_DESC(Dilation2DBackpropInput, kNameDilation2DBackpropInput, ADPT_DESC(Dilation2DBackpropInput))
 }  // namespace mindspore::transform
