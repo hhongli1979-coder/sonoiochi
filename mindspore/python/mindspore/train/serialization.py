@@ -205,7 +205,7 @@ def _save_weight(checkpoint_dir, model_name, iteration, params):
         logger.warning(f"Checkpoint dir: '{checkpoint_dir}' is not existed.")
 
 
-def _exec_save(ckpt_file_name, data_list, enc_key=None, enc_mode="AES-GCM"):
+def _exec_save(ckpt_file_name, data_dict, enc_key=None, enc_mode="AES-GCM"):
     """Execute the process of saving checkpoint into file."""
     try:
         with _ckpt_mutex:
@@ -216,7 +216,26 @@ def _exec_save(ckpt_file_name, data_list, enc_key=None, enc_mode="AES-GCM"):
                 if enc_key is not None:
                     plain_data = BytesIO()
 
-                for name, value in data_list.items():
+                for name, value in data_dict.items():
+                    if isinstance(value[2], Tensor):
+                        # persistent data
+                        slice_num = value[2].slice_num_of_persistent_data()
+                        for param_slice in range(slice_num):
+                            checkpoint_list = Checkpoint()
+                            param_value = checkpoint_list.value.add()
+                            param_value.tag = name
+                            param_tensor = param_value.tensor
+                            param_tensor.dims.extend(value[0])
+                            param_tensor.tensor_type = value[1]
+                            param_key = value[3]
+                            numpy_data = value[2].asnumpy_of_slice_persistent_data(param_key, param_slice)
+                            param_tensor.tensor_content = numpy_data.tobytes()
+                        if enc_key is None:
+                            f.write(checkpoint_list.SerializeToString())
+                        else:
+                            plain_data.write(checkpoint_list.SerializeToString())
+                        continue
+
                     data_size = value[2].nbytes / 1024
                     if data_size > SLICE_SIZE:
                         slice_count = math.ceil(data_size / SLICE_SIZE)
@@ -322,7 +341,15 @@ def save_checkpoint(save_obj, ckpt_file_name, integrated_save=True,
         param_list = []
         for (key, value) in param_dict.items():
             each_param = {"name": key}
-            param_data = Tensor(value.data.asnumpy())
+            if value.data.is_persistent_data():
+                # list save persistent_data: [Tensor, shape, type, param.key]
+                param_data = []
+                param_data.append(value.data)
+                param_data.append(value.shape)
+                param_data.append(str(value.dtype))
+                param_data.append(value.key)
+            else:
+                param_data = Tensor(value.data.asnumpy())
 
             # in automatic model parallel scenario, some parameters were split to all the devices,
             # which should be combined before saving
@@ -341,16 +368,27 @@ def save_checkpoint(save_obj, ckpt_file_name, integrated_save=True,
             append_info_list.append({"name": k_name, "data": value})
             save_obj.extend(append_info_list)
 
-    data_list = OrderedDict()
+    # data_dict format as {"key1": [shape, type, data], "key2": [shape, type, data]}
+    data_dict = OrderedDict()
     with _ckpt_mutex:
         for param in save_obj:
             key = param["name"]
-            data_list[key] = []
+            data_dict[key] = []
             if isinstance(param["data"], str):
-                data_list[key].append([0])
-                data_list[key].append('str')
+                data_dict[key].append([0])
+                data_dict[key].append('str')
                 data = np.array(param["data"])
-                data_list[key].append(data)
+                data_dict[key].append(data)
+            # save persistent_data
+            elif isinstance(param["data"], list):
+                dims = []
+                # persistent_data shape can not be ()
+                for dim in param['data'][1]:
+                    dims.append(dim)
+                data_dict[key].append(dims)
+                data_dict[key].append(param['data'][2])
+                data_dict[key].append(param['data'][0])
+                data_dict[key].append(param['data'][3])
             else:
                 if isinstance(param["data"], Parameter):
                     param["data"].init_data()
@@ -360,18 +398,18 @@ def save_checkpoint(save_obj, ckpt_file_name, integrated_save=True,
                 else:
                     for dim in param['data'].shape:
                         dims.append(dim)
-                data_list[key].append(dims)
+                data_dict[key].append(dims)
                 tensor_type = str(param["data"].dtype)
-                data_list[key].append(tensor_type)
+                data_dict[key].append(tensor_type)
                 data = param["data"].asnumpy().reshape(-1)
-                data_list[key].append(data)
+                data_dict[key].append(data)
 
     if async_save:
-        data_copy = copy.deepcopy(data_list)
+        data_copy = copy.deepcopy(data_dict)
         thr = Thread(target=_exec_save, args=(ckpt_file_name, data_copy, enc_key, enc_mode), name="asyn_save_ckpt")
         thr.start()
     else:
-        _exec_save(ckpt_file_name, data_list, enc_key, enc_mode)
+        _exec_save(ckpt_file_name, data_dict, enc_key, enc_mode)
 
     logger.info("Saving checkpoint process is finished.")
 
