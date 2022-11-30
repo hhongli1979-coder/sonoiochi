@@ -136,7 +136,7 @@ class MS_CORE_API Emitter {
     return Fill(value, shape.shape.at(0), data_type);
   }
 
-  NodeShape ShapeCalc(const NodePtrList &inputs, const ops::ShapeFunc &func, const string &source,
+  NodeShape ShapeCalc(const NodePtrList &inputs, const ops::ShapeFunc &func,
                       const std::vector<int64_t> &ouputs_size) const;
 
   /// \brief Emit a value node

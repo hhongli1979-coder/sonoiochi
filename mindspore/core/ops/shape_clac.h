@@ -17,6 +17,7 @@
 #define MINDSPORE_CORE_OPS_SHAPE_CALC_H_
 
 #include <string>
+#include "ir/anf.h"
 #include "ops/base_operator.h"
 #include "utils/hash_map.h"
 #include "mindapi/base/macros.h"
@@ -24,44 +25,37 @@
 
 namespace mindspore {
 namespace ops {
-using ShapeFunc = std::function<ShapeArray(const ShapeArray &input_shapes)>;
 constexpr auto kNameShapeCalc = "ShapeCalc";
-constexpr auto kAttrSource = "source";
+constexpr auto kAttrShapeFunc = "shape_func";
 constexpr auto kAttrOutputsSize = "outputs_size";
+using ShapeFunc = std::function<ShapeArray(const ShapeArray &input_shapes)>;
+
+class MS_CORE_API ShapeFunction : public Value {
+ public:
+  ShapeFunction(const ShapeFunc &impl) : impl_(impl) {}
+  ~ShapeFunction() override = default;
+  MS_DECLARE_PARENT(ShapeFunction, Value)
+
+  bool operator==(const Value &other) const override {
+    if (other.isa<ShapeFunction>()) {
+      return &other == this;
+    }
+    return false;
+  }
+
+  ShapeFunc impl() const { return impl_; }
+
+ private:
+  ShapeFunc impl_{nullptr};
+};
+using ShapeFunctionPtr = std::shared_ptr<ShapeFunction>;
 
 class MIND_API ShapeCalc : public BaseOperator {
  public:
   MIND_API_BASE_MEMBER(ShapeCalc);
   ShapeCalc() : BaseOperator(kNameShapeCalc) { InitIOName({"inputs_shape"}, {"outputs_shape"}); }
 
-  // Search shape func by key 'source' in ShapeFunctionRegister
-  void set_source(const std::string &source);
-  std::string get_source() const;
-};
-
-class MS_EXPORT ShapeFunctionRegister {
- public:
-  static ShapeFunctionRegister &Instance() {
-    static ShapeFunctionRegister instance;
-    return instance;
-  }
-
-  void Register(const std::string &source, const ShapeFunc &func) {
-    if (shape_func_map_.find(source) == shape_func_map_.end()) {
-      shape_func_map_[source] = func;
-    }
-  }
-
-  ShapeFunc GetShapeFunc(const std::string &source) {
-    const auto iter = shape_func_map_.find(source);
-    if (iter != shape_func_map_.end()) {
-      return iter->second;
-    }
-    return nullptr;
-  }
-
- private:
-  HashMap<std::string, ShapeFunc> shape_func_map_;
+  ShapeFunc get_shape_func() const;
 };
 }  // namespace ops
 }  // namespace mindspore

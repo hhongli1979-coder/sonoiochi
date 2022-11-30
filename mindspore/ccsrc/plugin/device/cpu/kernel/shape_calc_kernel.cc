@@ -28,8 +28,7 @@ bool ShapeCalcCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std
     return false;
   }
   kernel_name_ = kernel_ptr->name();
-  auto source = kernel_ptr->get_source();
-  func_ = ops::ShapeFunctionRegister::Instance().GetShapeFunc(source);
+  func_ = kernel_ptr->get_shape_func();
   return true;
 }
 
@@ -47,17 +46,25 @@ int ShapeCalcCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const st
   return KRET_OK;
 }
 
-bool ShapeCalcCpuKernelMod::Launch(const std::vector<kernel::AddressPtr> &inputs,
-                                   const std::vector<kernel::AddressPtr> &,
+bool ShapeCalcCpuKernelMod::Launch(const std::vector<kernel::AddressPtr> &, const std::vector<kernel::AddressPtr> &,
                                    const std::vector<kernel::AddressPtr> &outputs) {
   if (func_ == nullptr) {
     MS_LOG(ERROR) << "For '" << kernel_name_ << "', shape func pointer is nullptr";
     return false;
   }
-  auto output_addr = reinterpret_cast<int64_t *>(outputs[0]->addr);
-  auto out_shape = func_(inputs_shape_);
-  for (size_t i = 0; i < out_shape.size(); ++i) {
-    output_addr[i] = out_shape[i];
+  auto outs_shape = func_(inputs_shape_);
+  if (outputs.size() != outs_shape.size()) {
+    MS_LOG(ERROR) << "For '" << kernel_name_
+                  << "', outputs address list size must be equal to the number of outputs of shape func, but got "
+                  << outputs.size() << " vs " << outs_shape.size();
+    return false;
+  }
+
+  for (size_t i = 0; i < outputs.size(); ++i) {
+    auto output_addr = reinterpret_cast<int64_t *>(outputs[i]->addr);
+    for (size_t j = 0; j < outs_shape[i].size(); ++j) {
+      output_addr[j] = outs_shape[i][j];
+    }
   }
   return true;
 }

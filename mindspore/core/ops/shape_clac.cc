@@ -23,8 +23,16 @@
 
 namespace mindspore {
 namespace ops {
-void ShapeCalc::set_source(const std::string &source) { (void)this->AddAttr(kAttrSource, api::MakeValue(source)); }
-std::string ShapeCalc::get_source() const { return GetValue<std::string>(GetAttr(kAttrSource)); }
+ShapeFunc ShapeCalc::get_shape_func() const {
+  auto shape_func_attr = GetAttr(kAttrShapeFunc);
+  if (shape_func_attr == nullptr) {
+    return nullptr;
+  }
+  auto shape_func = shape_func_attr->cast<ShapeFunctionPtr>();
+  MS_EXCEPTION_IF_NULL(shape_func);
+  auto func = shape_func->impl();
+  return func;
+}
 
 MIND_API_OPERATOR_IMPL(ShapeCalc, BaseOperator);
 abstract::AbstractBasePtr ShapeCalcInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &prim,
@@ -50,10 +58,13 @@ abstract::AbstractBasePtr ShapeCalcInfer(const abstract::AnalysisEnginePtr &, co
     auto sz = GetValue<std::vector<int64_t>>(prim->GetAttr(kAttrOutputsSize));
     (void)std::copy(sz.begin(), sz.end(), std::back_inserter(outputs_size));
   } else {
-    auto source = GetValue<std::string>(prim->GetAttr(kAttrSource));
-    auto shape_func = ShapeFunctionRegister::Instance().GetShapeFunc(source);
+    auto shape_func_attr = prim->GetAttr(kAttrShapeFunc);
+    MS_EXCEPTION_IF_NULL(shape_func_attr);
+    auto shape_func = shape_func_attr->cast<ShapeFunctionPtr>();
     MS_EXCEPTION_IF_NULL(shape_func);
-    auto out_shape = shape_func(inputs_shape);
+    auto func = shape_func->impl();
+    MS_EXCEPTION_IF_NULL(func);
+    auto out_shape = func(inputs_shape);
     (void)std::transform(out_shape.begin(), out_shape.end(), std::back_inserter(outputs_size),
                          [](const ShapeVector &sh) { return SizeToLong(sh.size()); });
   }
