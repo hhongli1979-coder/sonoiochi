@@ -2402,7 +2402,7 @@ void GraphScheduler::PersistDeviceTensor(const GraphCompilerInfo &graph_compiler
     for (auto &value_node : graph->graph_value_nodes()) {
       MS_EXCEPTION_IF_NULL(value_node);
       if (!AnfAlgo::OutputAddrExist(value_node, 0)) {
-        MS_LOG(INFO) << "The device address is not exist: " << value_node->ToString();
+        MS_LOG(EXCEPTION) << "The device address is not exist: " << value_node->ToString();
         continue;
       }
       auto device_tensor = AnfAlgo::GetMutableOutputAddr(value_node, 0, false);
