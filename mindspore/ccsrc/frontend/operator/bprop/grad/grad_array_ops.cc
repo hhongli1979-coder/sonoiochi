@@ -1334,7 +1334,7 @@ REG_BPROP_BUILDER("SegmentMean").SetBody([](const BpropIRBuilder *ib) -> NodePtr
     dout = ib->Cast(dout, kFloat32);
   }
 
-  auto shape_func = [](const ShapeArray &input_shapes) -> ShapeVector {
+  auto shape_func = [](const ShapeArray &input_shapes) -> ShapeArray {
     auto x_shape = input_shapes[0];
     auto ones_shape = input_shapes[1];
     if (x_shape.size() > 1) {
