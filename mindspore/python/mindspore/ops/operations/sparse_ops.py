@@ -332,7 +332,7 @@ class SetSize(Primitive):
             parameter description.
 
     Supported Platforms:
-        ``Ascend`` ``CPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> set_indices = Tensor(np.array([[0, 1], [1, 2]]).astype(np.int64))
