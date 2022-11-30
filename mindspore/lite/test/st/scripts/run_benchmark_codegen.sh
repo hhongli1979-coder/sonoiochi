@@ -228,6 +228,7 @@ function Run_cortex_m_codegen() {
       cp -r ${output_file}/mindspore-lite-${version}-none-cortex-m7 ${output_file}/build/
       cd ${stm_demo_file} || exit 1
       [ -n "${stm_demo_file}" ] && rm -rf ${stm_demo_file}/build
+      sed -i "s/codegen/micro/g" Makefile
       sed -i "s/LITE_PACK =/LITE_PACK = mindspore-lite-${version}-none-cortex-m7/g" Makefile
       make >> "$4" || return 1
 

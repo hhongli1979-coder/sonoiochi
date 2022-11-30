@@ -153,9 +153,9 @@ endif()
 
 get_filename_component(PKG_PATH ${PKG_PATH} ABSOLUTE BASE_DIR ${CMAKE_CURRENT_BINARY_DIR})
 
-set(OP_LIB ${PKG_PATH}/tools/codegen/lib/libnnacl.a)
-set(WRAPPER_LIB ${PKG_PATH}/tools/codegen/lib/libwrapper.a)
-set(OP_HEADER_PATH ${PKG_PATH}/tools/codegen/include)
+set(OP_LIB ${PKG_PATH}/tools/micro/lib/libnnacl.a)
+set(WRAPPER_LIB ${PKG_PATH}/tools/micro/lib/libwrapper.a)
+set(OP_HEADER_PATH ${PKG_PATH}/tools/micro/include)
 set(HEADER_PATH ${PKG_PATH}/runtime)
 
 message(STATUS "operator lib path: ${OP_LIB}")
@@ -168,10 +168,10 @@ include_directories(${HEADER_PATH})
 include_directories(${HEADER_PATH}/include)
 
 if(NOT PLATFORM_ARM32 AND NOT PLATFORM_ARM64)
-  include_directories(${PKG_PATH}/tools/codegen/third_party/include)
-  include_directories(${PKG_PATH}/tools/codegen/third_party/include/CMSIS/Core/Include)
-  include_directories(${PKG_PATH}/tools/codegen/third_party/include/CMSIS/DSP/Include)
-  include_directories(${PKG_PATH}/tools/codegen/third_party/include/CMSIS/NN/Include)
+  include_directories(${PKG_PATH}/tools/micro/third_party/include)
+  include_directories(${PKG_PATH}/tools/micro/third_party/include/CMSIS/Core/Include)
+  include_directories(${PKG_PATH}/tools/micro/third_party/include/CMSIS/DSP/Include)
+  include_directories(${PKG_PATH}/tools/micro/third_party/include/CMSIS/NN/Include)
 endif()
 
 include(net.cmake)
@@ -224,7 +224,7 @@ function(create_library)
             COMMENT "unzip raw static library ${library_name}"
             )
     if(NOT PLATFORM_ARM32 AND NOT PLATFORM_ARM64)
-        set(CMSIS_LIB ${PKG_PATH}/tools/codegen/third_party/lib/libcmsis_nn.a)
+        set(CMSIS_LIB ${PKG_PATH}/tools/micro/third_party/lib/libcmsis_nn.a)
         add_custom_command(TARGET net POST_BUILD COMMAND cd tmp && ar -x ${CMSIS_LIB})
     endif()
 
