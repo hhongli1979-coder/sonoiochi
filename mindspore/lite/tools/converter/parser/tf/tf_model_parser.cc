@@ -514,7 +514,6 @@ STATUS TFModelParser::ConvertParameter(const tensorflow::NodeDef &node, const Pa
     }
   }
 
-  type = (type == kNumberTypeInt64) ? kNumberTypeInt32 : type;
   auto abstract_tensor = CreateTensorAbstract(shape, type);
   if (abstract_tensor == nullptr) {
     MS_LOG(ERROR) << "Create tensor abstarct failed";
