@@ -6570,7 +6570,7 @@ class Cross(Primitive):
     Refer to :func:`mindspore.ops.cross` for more details.
 
     Supported Platforms:
-        ``CPU``
+        ``GPU`` ``CPU``
 
     Examples:
         >>> import mindspore
