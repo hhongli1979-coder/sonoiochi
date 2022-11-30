@@ -125,19 +125,24 @@ __global__ void InsertNormalDistRandomValue(size_t value_dim, size_t total_inser
                                             curandStatePhilox4_32_10_t *state, bool **idle_flags_ptr,
                                             Value *const *blocks_ptr) {
   size_t total_thread_num = blockDim.x * gridDim.x;
+  // printf("lzylog pos 0\n");
   for (size_t pos = blockIdx.x * blockDim.x + threadIdx.x; pos < total_insert_elements_num; pos += total_thread_num) {
     const size_t block_idx = indices[pos] / elements_per_block;
     const size_t offset_in_block = indices[pos] % elements_per_block;
 
     bool enable_permission = permit_threshold > kMinPermitThreshold;
     bool meet_permit_cond = lookup_cnts_ptr[block_idx][offset_in_block] == permit_threshold;
+    printf("lzylog pos 1\n");
     // Need not to initialize if the current slot is not idle and does not meet the permission condition.
     if (!idle_flags_ptr[block_idx][offset_in_block] && (!(enable_permission && meet_permit_cond))) {
       continue;
     }
+    printf("lzylog pos 2\n");
 
     const size_t current_pos_in_block = offset_in_block * value_dim;
     Value *element_ptr = &blocks_ptr[block_idx][current_pos_in_block];
+    printf("lzylog random pos : %d, element_ptr: %p, block_idx: %d, current_pos_in_block: %d\n", pos, element_ptr,
+           block_idx, current_pos_in_block);
 
     if (enable_permission && !meet_permit_cond) {
       for (size_t i = 0; i < value_dim; i++) {
@@ -146,6 +151,7 @@ __global__ void InsertNormalDistRandomValue(size_t value_dim, size_t total_inser
       }
       continue;
     }
+    printf("lzylog pos 3\n");
 
     // 1. Copy state to local memory for performance.
     curandStatePhilox4_32_10_t localState = state[pos % total_thread_num];
@@ -158,6 +164,8 @@ __global__ void InsertNormalDistRandomValue(size_t value_dim, size_t total_inser
       x = curand_normal2(&localState);
       element_ptr[i] = (Value)(x.x) * stddev + mean;
       element_ptr[i + 1] = (Value)(x.y) * stddev + mean;
+      printf("lzylog curand normal pos: %d, result[%d]: %f\n", pos, i, element_ptr[i]);
+      printf("lzylog curand normal pos: %d, result[%d]: %f\n", pos, i + 1, element_ptr[i + 1]);
     }
 
     // 3. Handle the last number.
@@ -221,9 +229,13 @@ __global__ void GetValues(size_t value_dim, size_t total_size, const int *indice
 
     const size_t block_idx = indices[index] / elements_per_block;
     const size_t offset_in_block = indices[index] % elements_per_block;
-
     const size_t current_pos_in_block = offset_in_block * value_dim + offset;
     outputs[pos] = blocks_ptr[block_idx][current_pos_in_block];
+
+    if (pos % value_dim == 0) {
+      printf("lzylog get values pos : %d, element_ptr: %p, block_idx: %d, current_pos_in_block: %d\n", pos,
+             &blocks_ptr[block_idx][current_pos_in_block], block_idx, current_pos_in_block);
+    }
   }
 }
 

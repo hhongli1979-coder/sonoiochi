@@ -32,6 +32,17 @@ namespace gpu {
 template <typename Key, typename Value, typename Allocator>
 using CucoDynamicMap = cuco::dynamic_map<Key, Value, cuda::thread_scope_device, Allocator>;
 
+template <typename T>
+void DumpDeviceInfo(const std::string &name, void *device_address, size_t len, void *stream) {
+  std::vector<T> h_vec(len / sizeof(T));
+  CHECK_CUDA_RET_WITH_EXCEPTION(
+    cudaMemcpyAsync(h_vec.data(), device_address, len, cudaMemcpyDeviceToHost, reinterpret_cast<cudaStream_t>(stream)),
+    "cudaMemcpyAsync");
+  CHECK_CUDA_RET_WITH_EXCEPTION(cudaStreamSynchronize(reinterpret_cast<cudaStream_t>(stream)),
+                                "cudaStreamSynchronize default cuda stream");
+  MS_LOG(WARNING) << "lzylog dump[" << name << "]: " << h_vec;
+}
+
 // CudaDynamicMap is a wrapper of cuco::dynamic_map, gpu_hash_table.h needs to be used by other cpp source files, in
 // order for g++ to compile properly, the declaration of the cuco::dynamic_map type cannot appear in the header file
 // gpu_hash_table.h, through the CudaDynamicMap type gpu_hash_ table.h pre-declaration to solve compilation problems.
@@ -173,6 +184,8 @@ bool GPUHashTable<Key, Value, Allocator>::Find(const Key *keys, size_t key_num, 
   auto &dynamic_map = cuda_dynamic_map_->dynamic_map_;
   Reserve(dynamic_map.get_size() + key_num, stream);
 
+  MS_LOG(WARNING) << "lzylog begin GetIndicesByKeys";
+
   // 1. Get all indices in blocks according to the keys.
   auto cuda_stream = reinterpret_cast<cudaStream_t>(stream);
   RETURN_IF_FALSE_WITH_LOG(GetIndicesByKeys(keys, key_num, insert_default_value, indices, cuda_stream),
@@ -181,6 +194,7 @@ bool GPUHashTable<Key, Value, Allocator>::Find(const Key *keys, size_t key_num, 
   RETURN_IF_FALSE_WITH_LOG(UpdateSize(key_num, indices, cuda_stream, insert_default_value),
                            "Update hash table size failed.");
 
+  DumpDeviceInfo<int>("indices 1 ", indices, key_num * sizeof(int), stream);
   // 2. Insert default value according to initializer, initializer can be 'normal', 'zeros' or 'ones'.
   RETURN_IF_FALSE_WITH_LOG(InsertDefaultValueByInitializer(key_num, initializer, indices, cuda_stream),
                            "Insert default value for miss keys failed.");
@@ -189,6 +203,13 @@ bool GPUHashTable<Key, Value, Allocator>::Find(const Key *keys, size_t key_num, 
   size_t total_size = value_dim_ * key_num;
   GetValues<<<GET_BLOCKS(total_size), GET_THREADS, 0, cuda_stream>>>(value_dim_, total_size, indices,
                                                                      elements_per_block_, blocks_ptr_, outputs);
+
+  DumpDeviceInfo<int>("indices 2 ", indices, key_num * sizeof(int), stream);
+  DumpDeviceInfo<Value>("value", outputs, key_num * value_dim_ * sizeof(Value), stream);
+  DumpDeviceInfo<Value>("total value", blocks_[0], key_num * value_dim_ * 10 * sizeof(Value), stream);
+  cudaDeviceSynchronize();
+  MS_LOG(WARNING) << "lzylog end find";
+
   FreeMemory(indices);
   return true;
 }
@@ -250,7 +271,9 @@ bool GPUHashTable<Key, Value, Allocator>::Insert(const Key *keys, size_t key_num
 
   // 2. Insert values into map by indices in blocks.
   size_t total_insert_size = value_dim_ * key_num;
-  InsertValues<<<GET_BLOCKS(total_insert_size), GET_THREADS, 0, cuda_stream>>>(
+  auto block_size = GET_THREADS_MAXSIZE(kBlockSize);
+  auto grid_size = CUDA_BLOCKS_CAL(GET_CTX_DEVICE_ID, total_insert_size, block_size);
+  InsertValues<<<grid_size, block_size, 0, cuda_stream>>>(
     value_dim_, total_insert_size, indices, value, elements_per_block_, lookup_cnts_ptr_, permit_threshold_,
     global_timestamp_, update_timestamps_ptr_, statuses_ptr_, idle_flags_ptr_, blocks_ptr_);
 
@@ -1068,6 +1091,7 @@ bool GPUHashTable<Key, Value, Allocator>::UpdateSize(size_t key_num, const int *
     if (size_ != old_size) {
       is_dirty_ = true;
     }
+    MS_LOG(WARNING) << "lzylog size_: " << size_;
     return true;
   }
 
@@ -1120,6 +1144,8 @@ bool GPUHashTable<Key, Value, Allocator>::InsertDefaultValueByInitializer(size_t
     Value mean = static_cast<Value>(0);
     Value stddev = static_cast<Value>(0.01);
 
+    MS_LOG(WARNING) << "lzylog begin InsertNormalDistRandomValue" << random_gen_block_count_
+                    << ",random_gen_threads_per_block_ :" << random_gen_threads_per_block_;
     InsertNormalDistRandomValue<<<random_gen_block_count_, random_gen_threads_per_block_, 0, stream>>>(
       value_dim_, key_num, indices, elements_per_block_, lookup_cnts_ptr_, permit_threshold_, mean, stddev,
       random_gen_state_, idle_flags_ptr_, blocks_ptr_);
@@ -1156,6 +1182,8 @@ bool GPUHashTable<Key, Value, Allocator>::InitNormalDistRandomGenerator(cudaStre
   // 2. Initialize normal distribution random generator states.
   std::random_device rd;
   uint32_t seed = rd();
+  MS_LOG(WARNING) << "lzylog random block count: " << random_gen_block_count_
+                  << ",random_gen_threads_per_block_ :" << random_gen_threads_per_block_;
   InitNormalDisRandomGen<<<random_gen_block_count_, random_gen_threads_per_block_, 0, stream>>>(seed,
                                                                                                 random_gen_state_);
 
