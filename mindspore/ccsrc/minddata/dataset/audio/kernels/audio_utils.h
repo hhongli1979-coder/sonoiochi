@@ -38,7 +38,7 @@ constexpr double PI = 3.141592653589793;
 constexpr int kMinAudioDim = 1;
 constexpr int kDefaultAudioDim = 2;
 constexpr int TWO = 2;
-
+constexpr int ZERO = 0;
 namespace mindspore {
 namespace dataset {
 /// \brief Turn a tensor from the power/amplitude scale to the decibel scale.
@@ -2112,6 +2112,10 @@ Status Filtfilt(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *o
 /// \return Status return code.
 Status Resample(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output, float orig_freq, float des_freq,
                 ResampleMethod resample_method, int32_t lowpass_filter_width, float rolloff, float beta);
+
+Status PitchShift(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output, int32_t sample_rate,
+                  int32_t n_steps, int32_t bins_per_octave, int32_t n_fft, int32_t win_length, int32_t hop_length,
+                  WindowType window);
 }  // namespace dataset
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_MINDDATA_DATASET_AUDIO_KERNELS_AUDIO_UTILS_H_
