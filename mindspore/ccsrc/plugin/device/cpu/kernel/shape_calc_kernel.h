@@ -19,6 +19,7 @@
 
 #include <map>
 #include <vector>
+#include <unordered_set>
 #include "plugin/device/cpu/kernel/cpu_kernel.h"
 #include "plugin/factory/ms_factory.h"
 #include "mindspore/core/ops/shape_clac.h"
@@ -36,14 +37,15 @@ class ShapeCalcCpuKernelMod : public NativeCpuKernelMod {
   int Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
              const std::vector<KernelTensorPtr> &outputs, const std::map<uint32_t, tensor::TensorPtr> &) override;
 
-  bool Launch(const std::vector<AddressPtr> &, const std::vector<AddressPtr> &,
+  bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &,
               const std::vector<AddressPtr> &outputs) override;
 
   std::vector<KernelAttr> GetOpSupport() override;
 
  private:
-  ops::ShapeFunc func_{nullptr};  // apply inputs shape on ShapeFunc to get the output shape
-  std::vector<ShapeVector> inputs_shape_;
+  ops::ShapeFunc func_{nullptr};
+  ShapeArray inputs_shape_;
+  std::unordered_set<size_t> value_depend_indices_;
 };
 }  // namespace kernel
 }  // namespace mindspore

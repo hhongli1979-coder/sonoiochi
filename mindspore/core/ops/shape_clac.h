@@ -16,7 +16,7 @@
 #ifndef MINDSPORE_CORE_OPS_SHAPE_CALC_H_
 #define MINDSPORE_CORE_OPS_SHAPE_CALC_H_
 
-#include <string>
+#include <vector>
 #include "ir/anf.h"
 #include "ops/base_operator.h"
 #include "utils/hash_map.h"
@@ -27,7 +27,8 @@ namespace mindspore {
 namespace ops {
 constexpr auto kNameShapeCalc = "ShapeCalc";
 constexpr auto kAttrShapeFunc = "shape_func";
-constexpr auto kAttrOutputsSize = "outputs_size";
+constexpr auto kAttrOutputsRank = "outputs_rank";
+constexpr auto kAttrValueDependIndices = "value_depend_indices";
 using ShapeFunc = std::function<ShapeArray(const ShapeArray &input_shapes)>;
 
 class MS_CORE_API ShapeFunction : public Value {
@@ -56,6 +57,7 @@ class MIND_API ShapeCalc : public BaseOperator {
   ShapeCalc() : BaseOperator(kNameShapeCalc) { InitIOName({"inputs_shape"}, {"outputs_shape"}); }
 
   ShapeFunc get_shape_func() const;
+  std::vector<int64_t> get_value_depend_indices() const;
 };
 }  // namespace ops
 }  // namespace mindspore

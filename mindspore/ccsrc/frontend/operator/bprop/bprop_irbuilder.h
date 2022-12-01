@@ -25,6 +25,7 @@
 #include "expander/node.h"
 #include "expander/emitter.h"
 #include "utils/hash_map.h"
+#include "ops/shape_clac.h"
 
 namespace mindspore {
 namespace expander {
@@ -66,6 +67,17 @@ class BpropIRBuilder : public Emitter {
   // case 2: x[2, ..., 1:3]   => StridedSlice(x, {{0,{2}}, {-1,{1,3}}})
   // case 3: x[..., 0:3:2, 0::2, :]   => StridedSlice(x, {{-3,{0,3,2}}, {-2,{0,LLONG_MAX,2}}})
   NodePtr StridedSlice(const NodePtr &x, const std::map<int64_t, std::vector<int64_t>> &slices) const;
+
+  /// \brief Shape calculation.
+  ///
+  /// \param[in] inputs The input tensors.
+  /// \param[in] func The lambda function that encapsulated the shape calculation logic. Apply 'func' on input tensor's
+  ///     shape or value to get the calculated outputs shape.
+  /// \param[in] ouputs_rank The rank of each output shape.
+  /// \param[in] value_depend_indices If index i exists in 'value_depend', then the value of i'th input tensor instead
+  ///     of its shape will be passed to 'func'.
+  NodeShape ShapeCalc(const NodePtrList &inputs, const ops::ShapeFunc &func, const std::vector<int64_t> &ouputs_rank,
+                      const std::vector<int64_t> &value_depend_indices = {}) const;
 
  protected:
   std::string name_;

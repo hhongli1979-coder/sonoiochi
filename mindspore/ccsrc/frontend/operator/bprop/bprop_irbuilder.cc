@@ -19,6 +19,7 @@
 #include <algorithm>
 #include <vector>
 #include <limits>
+#include <unordered_set>
 #include "include/common/utils/utils.h"
 #include "utils/ms_context.h"
 #include "frontend/operator/bprop/grad/common_utils.h"
@@ -143,6 +144,53 @@ NodePtr BpropIRBuilder::StridedSlice(const NodePtr &x, const std::map<int64_t, s
                {kAttrEllipsisMask, zero},
                {kAttrNewAxisMask, zero},
                {kAttrShrinkAxisMask, MakeValue(shrink_axis_mask)}});
+}
+
+NodeShape BpropIRBuilder::ShapeCalc(const NodePtrList &inputs, const ops::ShapeFunc &func,
+                                    const std::vector<int64_t> &ouputs_rank,
+                                    const std::vector<int64_t> &value_depend_indices) const {
+  MS_EXCEPTION_IF_NULL(func);
+  std::unordered_set<int64_t> indices(value_depend_indices.begin(), value_depend_indices.end());
+  ShapeArray args;
+  bool static_infer = true;
+  for (size_t i = 0; i < inputs.size(); ++i) {
+    MS_EXCEPTION_IF_NULL(inputs[i]);
+    if (indices.find(static_cast<int64_t>(i)) == indices.end()) {
+      // input[i]'s shape is used
+      auto input_shape = inputs[i]->shape();
+      if (IsDynamic(input_shape)) {
+        static_infer = false;
+        break;
+      }
+      args.push_back(input_shape);
+    } else {
+      // input[i]'s value is used
+      if (!inputs[i]->isa<ValueNode>()) {
+        MS_EXCEPTION_IF_NULL(inputs[i]->get());
+        auto abstract = inputs[i]->get()->abstract();
+        MS_EXCEPTION_IF_NULL(abstract);
+        auto value = abstract->BuildValue();
+        if (value == nullptr || !value->isa<tensor::Tensor>()) {
+          static_infer = false;
+          break;
+        }
+      }
+      auto input_data = GetIntList(inputs[i]);
+      args.push_back(input_data);
+    }
+  }
+  NodeShape out_shape;
+  if (static_infer) {
+    // Directly execute the lambda function only when all inputs are static
+    out_shape.shape = func(args);
+  } else {
+    out_shape.shape_node = Emit(ops::kNameShapeCalc, inputs,
+                                {{ops::kAttrShapeFunc, std::make_shared<ops::ShapeFunction>(func)},
+                                 {ops::kAttrOutputsRank, MakeValue(ouputs_rank)},
+                                 {ops::kAttrValueDependIndices, MakeValue(value_depend_indices)},
+                                 {kAttrPrimitiveTarget, MakeValue("CPU")}});
+  }
+  return out_shape;
 }
 }  // namespace bprop
 }  // namespace expander

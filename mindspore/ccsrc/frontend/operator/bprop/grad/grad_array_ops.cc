@@ -836,23 +836,65 @@ REG_BPROP_BUILDER("Tile").SetBody([](const BpropIRBuilder *ib) -> NodePtrList {
   auto input_multiples = ib->GetInput(kIndex1);
   auto dout = ib->GetInput(kIndex3);
   auto shapex = ib->GetShape(x);
-  auto multiples = GetIntList(input_multiples);
-  auto r_shape = TileShape(multiples, shapex);
-  auto axis = Range(0, static_cast<int64_t>(r_shape.size()), 2);
-  auto dout_reshaped = ib->Reshape(dout, r_shape);
-  auto dout_dtype = ib->GetDtype(dout_reshaped)->type_id();
-  NodePtr dx;
-  auto need_reduce = ib->NeedReduce(r_shape, axis, false);
-  if (need_reduce.first) {
-    if (dout_dtype == kNumberTypeInt16 || dout_dtype == kNumberTypeInt32 || dout_dtype == kNumberTypeInt64) {
-      dout_reshaped = ib->Cast(dout_reshaped, kFloat32);
-      dx = ib->Emit("ReduceSum", {dout_reshaped, ib->Value<ShapeVector>(axis)}, {{"keep_dims", MakeValue(false)}});
-      dx = ib->Cast(dx, dout_dtype);
+
+  auto shape_func = [](const ShapeArray &inputs) -> ShapeArray {
+    auto x_shape = inputs[0];
+    auto multiples = inputs[1];
+    if (inputs[0].size() == inputs[1].size()) {
+      x_shape = inputs[0];
+      multiples = inputs[1];
+    } else if (inputs[0].size() < inputs[1].size()) {
+      x_shape = ShapeVector(inputs[1].size() - inputs[0].size(), 1);
+      (void)std::copy(inputs[0].begin(), inputs[0].end(), std::back_inserter(x_shape));
     } else {
-      dx = ib->Emit("ReduceSum", {dout_reshaped, ib->Value<ShapeVector>(axis)}, {{"keep_dims", MakeValue(false)}});
+      multiples = ShapeVector(inputs[0].size() - inputs[1].size(), 1);
+      (void)std::copy(inputs[1].begin(), inputs[1].end(), std::back_inserter(multiples));
+    }
+    ShapeVector r_shape;
+    r_shape.reserve(x_shape.size() * 2);
+    for (size_t i = 0; i < x_shape.size(); ++i) {
+      r_shape.push_back(multiples[i]);
+      r_shape.push_back(x_shape[i]);
+    }
+    ShapeVector axis;
+    axis.reserve(x_shape.size());
+    for (int64_t i = 0; i < static_cast<int64_t>(x_shape.size()); ++i) {
+      axis.push_back(i * 2);
+    }
+    return {r_shape, axis};
+  };
+
+  NodePtr dx;
+  auto tmp = ib->ShapeCalc({x, input_multiples}, shape_func, {-1, -1}, {1});
+  if (tmp.shape_node == nullptr) {
+    auto r_shape = tmp.shape[0];
+    auto axis = tmp.shape[1];
+    auto dout_reshaped = ib->Reshape(dout, r_shape);
+    auto dout_dtype = ib->GetDtype(dout_reshaped)->type_id();
+    auto need_reduce = ib->NeedReduce(r_shape, axis, false);
+    if (need_reduce.first) {
+      if (dout_dtype == kNumberTypeInt16 || dout_dtype == kNumberTypeInt32 || dout_dtype == kNumberTypeInt64) {
+        dout_reshaped = ib->Cast(dout_reshaped, kFloat32);
+        dx = ib->Emit("ReduceSum", {dout_reshaped, ib->Value<ShapeVector>(axis)}, {{"keep_dims", MakeValue(false)}});
+        dx = ib->Cast(dx, dout_dtype);
+      } else {
+        dx = ib->Emit("ReduceSum", {dout_reshaped, ib->Value<ShapeVector>(axis)}, {{"keep_dims", MakeValue(false)}});
+      }
+    } else {
+      dx = ib->Reshape(dout_reshaped, need_reduce.second);
     }
   } else {
-    dx = ib->Reshape(dout_reshaped, need_reduce.second);
+    auto r_shape = ib->TupleGetItem(tmp.shape_node, 0);
+    auto axis = ib->TupleGetItem(tmp.shape_node, 1);
+    auto dout_reshaped = ib->Emit(prim::kReshape, {dout, r_shape});
+    auto dout_dtype = ib->GetDtype(dout_reshaped)->type_id();
+    if (dout_dtype == kNumberTypeInt16 || dout_dtype == kNumberTypeInt32 || dout_dtype == kNumberTypeInt64) {
+      dout_reshaped = ib->Cast(dout_reshaped, kFloat32);
+      dx = ib->Emit("ReduceSum", {dout_reshaped, axis}, {{"keep_dims", MakeValue(false)}});
+      dx = ib->Cast(dx, dout_dtype);
+    } else {
+      dx = ib->Emit("ReduceSum", {dout_reshaped, axis}, {{"keep_dims", MakeValue(false)}});
+    }
   }
   dx = ib->Reshape(dx, shapex);
   return {dx, ib->ZerosLike(input_multiples)};
@@ -1334,9 +1376,9 @@ REG_BPROP_BUILDER("SegmentMean").SetBody([](const BpropIRBuilder *ib) -> NodePtr
     dout = ib->Cast(dout, kFloat32);
   }
 
-  auto shape_func = [](const ShapeArray &input_shapes) -> ShapeArray {
-    auto x_shape = input_shapes[0];
-    auto ones_shape = input_shapes[1];
+  auto shape_func = [](const ShapeArray &inputs) -> ShapeArray {
+    auto x_shape = inputs[0];
+    auto ones_shape = inputs[1];
     if (x_shape.size() > 1) {
       for (size_t i = 1; i < x_shape.size(); ++i) {
         ones_shape.push_back(1);

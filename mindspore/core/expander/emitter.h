@@ -24,7 +24,6 @@
 #include <tuple>
 #include "ir/func_graph.h"
 #include "ops/core_ops.h"
-#include "ops/shape_clac.h"
 #include "include/common/utils/utils.h"
 #include "expander/node.h"
 #include "expander/infer.h"
@@ -135,9 +134,6 @@ class MS_CORE_API Emitter {
     }
     return Fill(value, shape.shape.at(0), data_type);
   }
-
-  NodeShape ShapeCalc(const NodePtrList &inputs, const ops::ShapeFunc &func,
-                      const std::vector<int64_t> &ouputs_size) const;
 
   /// \brief Emit a value node
   template <typename T>
