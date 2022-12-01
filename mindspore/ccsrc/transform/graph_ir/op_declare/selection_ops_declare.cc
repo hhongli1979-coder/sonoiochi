@@ -35,10 +35,11 @@ OUTPUT_MAP(CumprodD) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(CumprodD, kNameCumProd, ADPT_DESC(CumprodD))
 
 INPUT_MAP(Tile) = {{1, INPUT_DESC(x)}, {2, INPUT_DESC(multiples)}};
-ATTR_INPUT_MAP(Tile) = {{"multiples", 2}};
+ATTR_INPUT_MAP(Tile) = {{"multiples", "multiples"}};
 ATTR_MAP(Tile) = EMPTY_ATTR_MAP;
 OUTPUT_MAP(Tile) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(Tile, kNameTile, ADPT_DESC(Tile))
+REG_ADPT_DESC(TileD, prim::kPrimTileD->name(), ADPT_DESC(Tile))
 
 INPUT_MAP(Slice) = {{1, INPUT_DESC(x)}, {2, INPUT_DESC(offsets)}, {3, INPUT_DESC(size)}};
 ATTR_MAP(Slice) = EMPTY_ATTR_MAP;
@@ -59,20 +60,22 @@ REG_ADPT_DESC(InTopKD, kNameInTopKD, ADPT_DESC(InTopKD))
 
 // OneHot
 INPUT_MAP(OneHot) = {{1, INPUT_DESC(x)}, {2, INPUT_DESC(depth)}, {3, INPUT_DESC(on_value)}, {4, INPUT_DESC(off_value)}};
+ATTR_INPUT_MAP(OneHot) = {{"depth", 2}};
 ATTR_MAP(OneHot) = {{"axis", ATTR_DESC(axis, AnyTraits<int64_t>())}};
 OUTPUT_MAP(OneHot) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(OneHot, prim::kPrimOneHot->name(), ADPT_DESC(OneHot))
 
 // GatherV2
 INPUT_MAP(GatherV2) = {{1, INPUT_DESC(x)}, {2, INPUT_DESC(indices)}, {3, INPUT_DESC(axis)}};
-ATTR_INPUT_MAP(GatherV2) = {{"axis", 3}};
+ATTR_INPUT_MAP(GatherV2) = {{"axis", "axis"}};
 ATTR_MAP(GatherV2) = EMPTY_ATTR_MAP;
 OUTPUT_MAP(GatherV2) = {{0, OUTPUT_DESC(y)}};
-REG_ADPT_DESC(GatherV2, prim::kPrimGather->name(), ADPT_DESC(GatherV2))
+REG_ADPT_DESC(GatherV2, prim::kPrimGatherV2->name(), ADPT_DESC(GatherV2))
 REG_ADPT_DESC(Gather, prim::kPrimGather->name(), ADPT_DESC(GatherV2))
 
 // ScatterNd
 INPUT_MAP(ScatterNd) = {{1, INPUT_DESC(indices)}, {2, INPUT_DESC(x)}, {3, INPUT_DESC(shape)}};
+ATTR_INPUT_MAP(ScatterNd) = {{"shape", "shape"}};
 ATTR_MAP(ScatterNd) = EMPTY_ATTR_MAP;
 OUTPUT_MAP(ScatterNd) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(ScatterNd, kNameScatterNd, ADPT_DESC(ScatterNd))
@@ -109,24 +112,6 @@ ATTR_MAP(Range) = EMPTY_ATTR_MAP;
 OUTPUT_MAP(Range) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(RangeV2, kNameRangeV2, ADPT_DESC(Range))
 
-// InplaceAddD
-INPUT_MAP(InplaceAddD) = {{1, INPUT_DESC(x)}, {2, INPUT_DESC(v)}};
-ATTR_MAP(InplaceAddD) = {{"indices", ATTR_DESC(indices, AnyTraits<std::vector<int64_t>>())}};
-OUTPUT_MAP(InplaceAddD) = {{0, OUTPUT_DESC(y)}};
-REG_ADPT_DESC(InplaceAddD, kNameInplaceAddD, ADPT_DESC(InplaceAddD))
-
-// InplaceSubD
-INPUT_MAP(InplaceSubD) = {{1, INPUT_DESC(x)}, {2, INPUT_DESC(v)}};
-ATTR_MAP(InplaceSubD) = {{"indices", ATTR_DESC(indices, AnyTraits<std::vector<int64_t>>())}};
-OUTPUT_MAP(InplaceSubD) = {{0, OUTPUT_DESC(y)}};
-REG_ADPT_DESC(InplaceSubD, kNameInplaceSubD, ADPT_DESC(InplaceSubD))
-
-// InplaceUpdateD
-INPUT_MAP(InplaceUpdateD) = {{1, INPUT_DESC(x)}, {2, INPUT_DESC(v)}};
-ATTR_MAP(InplaceUpdateD) = {{"indices", ATTR_DESC(indices, AnyTraits<std::vector<int64_t>>())}};
-OUTPUT_MAP(InplaceUpdateD) = {{0, OUTPUT_DESC(y)}};
-REG_ADPT_DESC(InplaceUpdateD, kNameInplaceUpdateD, ADPT_DESC(InplaceUpdateD))
-
 // Select
 INPUT_MAP(Select) = {{1, INPUT_DESC(condition)}, {2, INPUT_DESC(x1)}, {3, INPUT_DESC(x2)}};
 ATTR_MAP(Select) = EMPTY_ATTR_MAP;
@@ -146,7 +131,7 @@ REG_ADPT_DESC(StridedSliceGrad, kNameStridedSliceGrad, ADPT_DESC(StridedSliceGra
 
 // StridedSlice
 INPUT_MAP(StridedSlice) = {{1, INPUT_DESC(x)}, {2, INPUT_DESC(begin)}, {3, INPUT_DESC(end)}, {4, INPUT_DESC(strides)}};
-ATTR_INPUT_MAP(StridedSlice) = {{"begin", 2}, {"end", 3}, {"strides", 4}};
+ATTR_INPUT_MAP(StridedSlice) = {{"begin", "begin"}, {"end", "end"}, {"strides", "strides"}};
 ATTR_MAP(StridedSlice) = {{"begin_mask", ATTR_DESC(begin_mask, AnyTraits<int64_t>())},
                           {"end_mask", ATTR_DESC(end_mask, AnyTraits<int64_t>())},
                           {"ellipsis_mask", ATTR_DESC(ellipsis_mask, AnyTraits<int64_t>())},
@@ -154,6 +139,7 @@ ATTR_MAP(StridedSlice) = {{"begin_mask", ATTR_DESC(begin_mask, AnyTraits<int64_t
                           {"shrink_axis_mask", ATTR_DESC(shrink_axis_mask, AnyTraits<int64_t>())}};
 OUTPUT_MAP(StridedSlice) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(StridedSlice, kNameStridedSlice, ADPT_DESC(StridedSlice))
+REG_ADPT_DESC(StridedSliceD, kStridedSliceDOpName, ADPT_DESC(StridedSlice))
 
 // StridedSliceV2
 INPUT_MAP(StridedSliceV2) = {
@@ -168,7 +154,7 @@ REG_ADPT_DESC(StridedSliceV2, kNameStridedSliceV2, ADPT_DESC(StridedSliceV2))
 
 // UnsortedSegmentSum
 INPUT_MAP(UnsortedSegmentSum) = {{1, INPUT_DESC(x)}, {2, INPUT_DESC(segment_ids)}, {3, INPUT_DESC(num_segments)}};
-ATTR_INPUT_MAP(UnsortedSegmentSum) = {{"num_segments", 3}};
+ATTR_INPUT_MAP(UnsortedSegmentSum) = {{"num_segments", "num_segments"}};
 ATTR_MAP(UnsortedSegmentSum) = EMPTY_ATTR_MAP;
 OUTPUT_MAP(UnsortedSegmentSum) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(UnsortedSegmentSumD, prim::kPrimUnsortedSegmentSumD->name(), ADPT_DESC(UnsortedSegmentSum))
@@ -176,7 +162,7 @@ REG_ADPT_DESC(UnsortedSegmentSum, prim::kPrimUnsortedSegmentSum->name(), ADPT_DE
 
 // UnsortedSegmentProd
 INPUT_MAP(UnsortedSegmentProd) = {{1, INPUT_DESC(x)}, {2, INPUT_DESC(segment_ids)}, {3, INPUT_DESC(num_segments)}};
-ATTR_INPUT_MAP(UnsortedSegmentProd) = {{"num_segments", 3}};
+ATTR_INPUT_MAP(UnsortedSegmentProd) = {{"num_segments", "num_segments"}};
 ATTR_MAP(UnsortedSegmentProd) = EMPTY_ATTR_MAP;
 OUTPUT_MAP(UnsortedSegmentProd) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(UnsortedSegmentProd, kNameUnsortedSegmentProd, ADPT_DESC(UnsortedSegmentProd))
@@ -215,21 +201,21 @@ REG_ADPT_DESC(MaskedFill, prim::kPrimMaskedFill->name(), ADPT_DESC(MaskedFill))
 // InplaceAdd
 INPUT_MAP(InplaceAdd) = {{1, INPUT_DESC(x)}, {2, INPUT_DESC(indices)}, {3, INPUT_DESC(v)}};
 ATTR_MAP(InplaceAdd) = EMPTY_ATTR_MAP;
-ATTR_INPUT_MAP(InplaceAdd) = {{"indices", 2}};
+ATTR_INPUT_MAP(InplaceAdd) = {{"indices", "indices"}};
 OUTPUT_MAP(InplaceAdd) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(InplaceAdd, kInplaceAddDOpName, ADPT_DESC(InplaceAdd))
 
 // InplaceSub
 INPUT_MAP(InplaceSub) = {{1, INPUT_DESC(x)}, {2, INPUT_DESC(indices)}, {3, INPUT_DESC(v)}};
 ATTR_MAP(InplaceSub) = EMPTY_ATTR_MAP;
-ATTR_INPUT_MAP(InplaceSub) = {{"indices", 2}};
+ATTR_INPUT_MAP(InplaceSub) = {{"indices", "indices"}};
 OUTPUT_MAP(InplaceSub) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(InplaceSub, kInplaceSubDOpName, ADPT_DESC(InplaceSub))
 
 // InplaceUpdate
 INPUT_MAP(InplaceUpdate) = {{1, INPUT_DESC(x)}, {2, INPUT_DESC(indices)}, {3, INPUT_DESC(v)}};
 ATTR_MAP(InplaceUpdate) = EMPTY_ATTR_MAP;
-ATTR_INPUT_MAP(InplaceUpdate) = {{"indices", 2}};
+ATTR_INPUT_MAP(InplaceUpdate) = {{"indices", "indices"}};
 OUTPUT_MAP(InplaceUpdate) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(InplaceUpdate, kInplaceUpdateDOpName, ADPT_DESC(InplaceUpdate))
 
@@ -261,7 +247,7 @@ REG_ADPT_DESC(InplaceIndexAdd, prim::kPrimInplaceIndexAdd->name(), ADPT_DESC(Inp
 
 // UnsortedSegmentMax
 INPUT_MAP(UnsortedSegmentMax) = {{1, INPUT_DESC(x)}, {2, INPUT_DESC(segment_ids)}, {3, INPUT_DESC(num_segments)}};
-ATTR_INPUT_MAP(UnsortedSegmentMax) = {{"num_segments", 3}};
+ATTR_INPUT_MAP(UnsortedSegmentMax) = {{"num_segments", "num_segments"}};
 ATTR_MAP(UnsortedSegmentMax) = EMPTY_ATTR_MAP;
 OUTPUT_MAP(UnsortedSegmentMax) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(UnsortedSegmentMax, kUnsortedSegmentMaxDOpName, ADPT_DESC(UnsortedSegmentMax))

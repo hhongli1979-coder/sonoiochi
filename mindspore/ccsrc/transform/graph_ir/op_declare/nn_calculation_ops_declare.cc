@@ -39,7 +39,7 @@ REG_ADPT_DESC(Conv2D, prim::kPrimConv2D->name(), ADPT_DESC(Conv2D))
 
 // Conv2DBackpropInput
 INPUT_MAP(Conv2DBackpropInput) = {{1, INPUT_DESC(out_backprop)}, {2, INPUT_DESC(filter)}, {3, INPUT_DESC(input_size)}};
-ATTR_INPUT_MAP(Conv2DBackpropInput) = {{"input_sizes", 1}};
+ATTR_INPUT_MAP(Conv2DBackpropInput) = {{"input_sizes", "input_size"}};
 ATTR_MAP(Conv2DBackpropInput) = {
   {"pad_list", ATTR_DESC(pads, AnyTraits<std::vector<int64_t>>(), AnyTraits<std::vector<int64_t>>())},
   {"stride", ATTR_DESC(strides, AnyTraits<std::vector<int64_t>>())},
@@ -48,7 +48,7 @@ ATTR_MAP(Conv2DBackpropInput) = {
   {"group", ATTR_DESC(groups, AnyTraits<int64_t>())},
 };
 OUTPUT_MAP(Conv2DBackpropInput) = {{0, OUTPUT_DESC(y)}};
-REG_ADPT_DESC(Conv2DBackpropInput, prim::kPrimConv2DBackpropInput->name(), ADPT_DESC(Conv2DBackpropInput))
+REG_ADPT_DESC(Conv2DBackpropInput, kNameConv2DBackpropInputD, ADPT_DESC(Conv2DBackpropInput))
 
 // Conv2DBackpropInputD
 INPUT_MAP(Conv2DBackpropInputD) = {{1, INPUT_DESC(out_backprop)}, {2, INPUT_DESC(filter)}};
@@ -62,7 +62,6 @@ ATTR_MAP(Conv2DBackpropInputD) = {
   {"group", ATTR_DESC(groups, AnyTraits<int64_t>())},
 };
 OUTPUT_MAP(Conv2DBackpropInputD) = {{0, OUTPUT_DESC(y)}};
-REG_ADPT_DESC(Conv2DBackpropInputD, kNameConv2DBackpropInputD, ADPT_DESC(Conv2DBackpropInputD))
 
 // Conv2DBackpropInput for tf inference
 REG_ADPT_DESC(Conv2DBackpropInputV2, kNameConv2DBackpropInputV2, ADPT_DESC(Conv2DBackpropInput))
@@ -98,7 +97,7 @@ REG_ADPT_DESC(Conv2DTransposeD, kNameConv2DTransposeD, ADPT_DESC(Conv2DTranspose
 
 // Conv2DBackpropFilter
 INPUT_MAP(Conv2DBackpropFilter) = {{1, INPUT_DESC(out_backprop)}, {2, INPUT_DESC(x)}, {3, INPUT_DESC(filter_size)}};
-ATTR_INPUT_MAP(Conv2DBackpropFilter) = {{"filter_sizes", 2}};
+ATTR_INPUT_MAP(Conv2DBackpropFilter) = {{"filter_sizes", "filter_size"}};
 ATTR_MAP(Conv2DBackpropFilter) = {
   {"pad_list", ATTR_DESC(pads, AnyTraits<std::vector<int64_t>>(), AnyTraits<std::vector<int64_t>>())},
   {"stride", ATTR_DESC(strides, AnyTraits<std::vector<int64_t>>(), AnyTraits<std::vector<int64_t>>())},
@@ -107,7 +106,7 @@ ATTR_MAP(Conv2DBackpropFilter) = {
   {"group", ATTR_DESC(groups, AnyTraits<int64_t>())},
 };
 OUTPUT_MAP(Conv2DBackpropFilter) = {{0, OUTPUT_DESC(y)}};
-REG_ADPT_DESC(Conv2DBackpropFilter, prim::kPrimConv2DBackpropFilter->name(), ADPT_DESC(Conv2DBackpropFilter))
+REG_ADPT_DESC(Conv2DBackpropFilter, kNameConv2DBackpropFilterD, ADPT_DESC(Conv2DBackpropFilter))
 
 // Conv2DBackpropFilterD
 INPUT_MAP(Conv2DBackpropFilterD) = {{1, INPUT_DESC(out_backprop)}, {2, INPUT_DESC(x)}};
@@ -121,22 +120,6 @@ ATTR_MAP(Conv2DBackpropFilterD) = {
   {"group", ATTR_DESC(groups, AnyTraits<int64_t>())},
 };
 OUTPUT_MAP(Conv2DBackpropFilterD) = {{0, OUTPUT_DESC(y)}};
-REG_ADPT_DESC(Conv2DBackpropFilterD, kNameConv2DBackpropFilterD, ADPT_DESC(Conv2DBackpropFilterD))
-
-// Conv3DTransposeD
-INPUT_MAP(Conv3DTransposeD) = {
-  {1, INPUT_DESC(x)}, {2, INPUT_DESC(filter)}, {3, INPUT_DESC(bias)}, {4, INPUT_DESC(offset_w)}};
-ATTR_MAP(Conv3DTransposeD) = {
-  {"input_size", ATTR_DESC(input_size, AnyTraits<std::vector<int64_t>>(), AnyTraits<std::vector<int64_t>>())},
-  {"strides", ATTR_DESC(strides, AnyTraits<std::vector<int64_t>>(), AnyTraits<std::vector<int64_t>>())},
-  {"pad_list", ATTR_DESC(pads, AnyTraits<std::vector<int64_t>>(), AnyTraits<std::vector<int64_t>>())},
-  {"dilations", ATTR_DESC(dilations, AnyTraits<std::vector<int64_t>>(), AnyTraits<std::vector<int64_t>>())},
-  {"groups", ATTR_DESC(groups, AnyTraits<int64_t>())},
-  {"format", ATTR_DESC(data_format, AnyTraits<std::string>())},
-  {"output_padding", ATTR_DESC(output_padding, AnyTraits<std::vector<int64_t>>(), AnyTraits<std::vector<int64_t>>())},
-};
-OUTPUT_MAP(Conv3DTransposeD) = {{0, OUTPUT_DESC(y)}};
-REG_ADPT_DESC(Conv3DTransposeD, kNameConv3DTransposeD, ADPT_DESC(Conv3DTransposeD))
 
 // Conv3D
 INPUT_MAP(Conv3D) = {{1, INPUT_DESC(x)}, {2, INPUT_DESC(filter)}, {3, INPUT_DESC(bias)}, {4, INPUT_DESC(offset_w)}};
@@ -164,20 +147,6 @@ ATTR_MAP(Conv3DBackpropInputD) = {
 };
 OUTPUT_MAP(Conv3DBackpropInputD) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(Conv3DBackpropInputD, kNameConv3DBackpropInputD, ADPT_DESC(Conv3DBackpropInputD))
-
-// Conv3DBackpropFilterD
-INPUT_MAP(Conv3DBackpropFilterD) = {{1, INPUT_DESC(out_backprop)}, {2, INPUT_DESC(x)}};
-INPUT_ATTR_MAP(Conv3DBackpropFilterD) = {
-  {3, ATTR_DESC(filter_size, AnyTraits<std::vector<int64_t>>(), AnyTraits<std::vector<int64_t>>())}};
-ATTR_MAP(Conv3DBackpropFilterD) = {
-  {"strides", ATTR_DESC(strides, AnyTraits<std::vector<int64_t>>(), AnyTraits<std::vector<int64_t>>())},
-  {"pad_list", ATTR_DESC(pads, AnyTraits<std::vector<int64_t>>(), AnyTraits<std::vector<int64_t>>())},
-  {"dilations", ATTR_DESC(dilations, AnyTraits<std::vector<int64_t>>(), AnyTraits<std::vector<int64_t>>())},
-  {"groups", ATTR_DESC(groups, AnyTraits<int64_t>())},
-  {"format", ATTR_DESC(data_format, AnyTraits<std::string>())},
-};
-OUTPUT_MAP(Conv3DBackpropFilterD) = {{0, OUTPUT_DESC(y)}};
-REG_ADPT_DESC(Conv3DBackpropFilterD, kNameConv3DBackpropFilterD, ADPT_DESC(Conv3DBackpropFilterD))
 
 // DepthwiseConv2D
 INPUT_MAP(DepthwiseConv2D) = {{1, INPUT_DESC(x)}, {2, INPUT_DESC(filter)}, {3, INPUT_DESC(bias)}};
@@ -241,4 +210,35 @@ ATTR_MAP(DeformableOffsetsGrad) = {
   {"modulated", ATTR_DESC(modulated, AnyTraits<bool>())}};
 OUTPUT_MAP(DeformableOffsetsGrad) = {{0, OUTPUT_DESC(grad_x)}, {1, OUTPUT_DESC(grad_offsets)}};
 REG_ADPT_DESC(DeformableOffsetsGrad, prim::kPrimDeformableOffsetsGrad->name(), ADPT_DESC(DeformableOffsetsGrad))
+
+// Conv3DTranspose
+INPUT_MAP(Conv3DTranspose) = {{1, INPUT_DESC(input_size)},
+                              {2, INPUT_DESC(x)},
+                              {3, INPUT_DESC(filter)},
+                              {4, INPUT_DESC(bias)},
+                              {5, INPUT_DESC(offset_w)}};
+ATTR_MAP(Conv3DTranspose) = {
+  {"strides", ATTR_DESC(strides, AnyTraits<std::vector<int64_t>>(), AnyTraits<std::vector<int64_t>>())},
+  {"pad_list", ATTR_DESC(pads, AnyTraits<std::vector<int64_t>>(), AnyTraits<std::vector<int64_t>>())},
+  {"dilations", ATTR_DESC(dilations, AnyTraits<std::vector<int64_t>>(), AnyTraits<std::vector<int64_t>>())},
+  {"groups", ATTR_DESC(groups, AnyTraits<int64_t>())},
+  {"format", ATTR_DESC(data_format, AnyTraits<std::string>())},
+  {"output_padding", ATTR_DESC(output_padding, AnyTraits<std::vector<int64_t>>(), AnyTraits<std::vector<int64_t>>())},
+  {"offset_x", ATTR_DESC(offset_x, AnyTraits<int64_t>())}};
+ATTR_INPUT_MAP(Conv3DTranspose) = {{"input_size", "input_size"}};
+OUTPUT_MAP(Conv3DTranspose) = {{0, OUTPUT_DESC(y)}};
+REG_ADPT_DESC(Conv3DTranspose, kConv3DTransposeDOpName, ADPT_DESC(Conv3DTranspose))
+
+// Conv3DBackpropFilter
+INPUT_MAP(Conv3DBackpropFilter) = {{1, INPUT_DESC(x)}, {2, INPUT_DESC(filter_size)}, {3, INPUT_DESC(out_backprop)}};
+ATTR_INPUT_MAP(Conv3DBackpropFilter) = {{"filter_size", "filter_size"}};
+ATTR_MAP(Conv3DBackpropFilter) = {
+  {"strides", ATTR_DESC(strides, AnyTraits<std::vector<int64_t>>(), AnyTraits<std::vector<int64_t>>())},
+  {"pad_list", ATTR_DESC(pads, AnyTraits<std::vector<int64_t>>(), AnyTraits<std::vector<int64_t>>())},
+  {"dilations", ATTR_DESC(dilations, AnyTraits<std::vector<int64_t>>(), AnyTraits<std::vector<int64_t>>())},
+  {"groups", ATTR_DESC(groups, AnyTraits<int64_t>())},
+  {"format", ATTR_DESC(data_format, AnyTraits<std::string>())},
+};
+OUTPUT_MAP(Conv3DBackpropFilter) = {{0, OUTPUT_DESC(y)}};
+REG_ADPT_DESC(Conv3DBackpropFilter, kConv3DBackpropFilterDOpName, ADPT_DESC(Conv3DBackpropFilter))
 }  // namespace mindspore::transform

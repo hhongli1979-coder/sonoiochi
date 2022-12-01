@@ -127,6 +127,11 @@ void UpdateRefNodeOutputDeviceAddress(const KernelGraphPtr &graph) {
     auto output_index = output_pair.second;
     auto &input_node = input_pair.first;
     auto input_node_output_index = input_pair.second;
+    if (!AnfAlgo::OutputAddrExist(input_node, input_node_output_index, false)) {
+      MS_LOG(WARNING) << "Output address not exist, node " << input_node->fullname_with_scope() << " index "
+                      << input_node_output_index;
+      continue;
+    }
     auto input_addr = AnfAlgo::GetMutableOutputAddr(input_node, input_node_output_index, false);
     AnfAlgo::SetOutputAddr(input_addr, output_index, ref_node.get());
   }
@@ -271,7 +276,9 @@ bool MallocForKernelInput(const std::shared_ptr<OpRuntimeInfo> &runtime_info,
   auto input_size = runtime_info->GetInputSize();
   for (size_t i = 0; i < input_size; ++i) {
     auto input_address = runtime_info->GetInputDeviceAddress(i);
-    MS_EXCEPTION_IF_NULL(input_address);
+    if (input_address == nullptr) {
+      continue;
+    }
     if (input_address->GetPtr() == nullptr &&
         !device_context->device_res_manager_->AllocateMemory(input_address.get())) {
       return false;
@@ -328,7 +335,10 @@ kernel::AddressPtrList CreateKernelInputAddress(const std::shared_ptr<OpRuntimeI
   kernel::AddressPtrList inputs;
   for (size_t i = 0; i < input_size; ++i) {
     auto device_address = runtime_info->GetInputDeviceAddress(i);
-    MS_EXCEPTION_IF_NULL(device_address);
+    if (device_address == nullptr) {
+      (void)inputs.emplace_back(nullptr);
+      continue;
+    }
     (void)inputs.emplace_back(
       std::make_shared<kernel::Address>(device_address->GetMutablePtr(), device_address->GetSize()));
     MS_LOG(DEBUG) << "input[" << i << "]:" << inputs.back()->addr << " size:" << inputs.back()->size;
@@ -495,7 +505,7 @@ void LaunchKernelsDynamic(const KernelGraphPtr &graph, const device::DeviceConte
     auto workspaces = CreateKernelWorkspaceAddressDynamic(runtime_info, device_context, node);
 
     if (!MallocForKernelOutput(runtime_info, node, device_context)) {
-      MS_LOG(EXCEPTION) << "Malloc for kernel output failed, Memory isn't enough, node:" << node->fullname_with_scope();
+      MS_LOG(EXCEPTION) << "Malloc for kernel output failed, node:" << node->fullname_with_scope();
     }
     auto outputs = CreateKernelOutputAddress(runtime_info);
     const size_t stream_id = AnfAlgo::GetStreamId(node);

@@ -17,6 +17,7 @@
 
 #include <vector>
 #include <map>
+#include "runtime/rt.h"
 #include "ir/tensor.h"
 #include "include/common/utils/anfalgo.h"
 #include "kernel/common_utils.h"
@@ -36,20 +37,18 @@ int AclKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vector
   auto cnode = node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(cnode);
 
-  if (!common::AnfAlgo::IsDynamicShape(cnode)) {
-    MS_LOG(EXCEPTION) << "The node is not dynamic shape: " << cnode->fullname_with_scope();
-  }
-
+  size_t input_num = common::AnfAlgo::GetInputTensorNum(cnode);
   std::vector<size_t> useless_input_lists;
   // Update input size list
-  for (size_t i = 0; i < input_size_list_.size(); ++i) {
+  for (size_t i = 0; i < input_num; ++i) {
     auto index = AnfAlgo::GetInputGraphIdxByKernelIdx(node, i);
     if (index >= input_size_list_.size()) {
       MS_LOG(EXCEPTION) << "Error real index:" << index;
     }
-    TypeId type_id = AnfAlgo::GetInputDeviceDataType(node, index);
+    auto [input, idx] = common::AnfAlgo::GetPrevNodeOutput(node, index);
+    auto type_id = AnfAlgo::GetOutputDeviceDataType(input, idx);
     auto type_size = GetTypeByte(TypeIdToType(type_id));
-    auto shape = AnfAlgo::GetInputDeviceShape(node, index);
+    auto shape = AnfAlgo::GetOutputDeviceShape(input, idx);
     if (IsDynamic(shape)) {
       MS_LOG(ERROR) << "Please check infer op shape before resize, error input index is:" << i;
       return 1;
@@ -65,10 +64,24 @@ int AclKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vector
       (void)useless_input_lists.emplace_back(i);
     }
   }
+
+  auto acl_input_size = GeOpConvertor::GetAclInputSize(cnode);
+  if (acl_input_size > input_num) {
+    for (size_t i = input_num; i < acl_input_size; i++) {
+      input_size_list_[i] = SIZE_MAX;
+    }
+  }
   common::AnfAlgo::SetNodeAttr(kAttrUselessInput, MakeValue(useless_input_lists), node);
 
   // Update output size list
+  size_t output_num = common::AnfAlgo::GetOutputTensorNum(cnode);
   AscendKernelMod::UpdateOutputSizeList();
+  auto acl_output_size = GeOpConvertor::GetAclOutputSize(cnode);
+  if (acl_output_size > output_num) {
+    for (size_t i = output_num; i < acl_output_size; i++) {
+      output_size_list_[i] = SIZE_MAX;
+    }
+  }
 
   if (!AclUtils::UpdateTensorDesc(node, &input_desc_list_, &output_desc_list_)) {
     MS_LOG(EXCEPTION) << "Fail to update op desc: " << node->fullname_with_scope();
@@ -80,7 +93,13 @@ bool AclKernelMod::SkipUnRunNode(const std::vector<AddressPtr> &inputs, const st
                                  void *stream_ptr, const size_t input_size) {
   MS_EXCEPTION_IF_NULL(stream_ptr);
   for (auto &[attr_name, value] : attr_list_) {
+    if (value == nullptr) {
+      continue;
+    }
     // Special process of dynamic input number.
+    if (value == nullptr) {
+      continue;
+    }
     if (attr_name == kNAttrName && value->isa<Int64Imm>()) {
       auto long_input_size = SizeToLong(input_size);
       if (GetValue<int64_t>(value) != long_input_size) {
@@ -112,23 +131,46 @@ bool AclKernelMod::SkipUnRunNode(const std::vector<AddressPtr> &inputs, const st
   return false;
 }
 
+void AclKernelMod::ProcessAttribute(const std::shared_ptr<AclOpDesc> &op_desc_ptr) {
+  auto node = anf_node_.lock();
+  const auto &attr_to_input_maps = GeOpConvertor::GetNeedAddInput(node, true);
+  const auto &input_names = kernel::AclUtils::GetOpInputAnchorNames(node);
+  for (auto &[attr_name, value] : attr_list_) {
+    if (value == nullptr) {
+      MS_LOG(WARNING) << "Current node's attr [" << attr_name << "] is nullptr";
+      continue;
+    }
+    MS_LOG(INFO) << attr_name << " --- " << value->ToString();
+    if (attr_to_input_maps.count(attr_name) != 0) {
+      auto to_input_name = attr_to_input_maps.at(attr_name);
+      MS_LOG(INFO) << to_input_name << " --- " << input_names;
+      auto iter = std::find(input_names.begin(), input_names.end(), to_input_name);
+      if (iter == input_names.end()) {
+        MS_LOG(EXCEPTION) << "Adaptor's attr name " << to_input_name << " isn't match any input name:" << input_names;
+      }
+      op_desc_ptr->ProcessAclAttrs(attr_name, value, SET_ACL_INPUT);
+      continue;
+    }
+    op_desc_ptr->ProcessAclAttrs(attr_name, value, SET_ACL_ATTR);
+  }
+}
+
 bool AclKernelMod::Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &,
                           const std::vector<AddressPtr> &outputs, void *stream_ptr) {
   if (stream_ptr == nullptr) {
     MS_LOG(ERROR) << "stream_ptr should not be nullptr.";
     return false;
   }
-  auto op_desc_ptr = std::make_unique<AclOpDesc>(op_type_);
+  auto node = anf_node_.lock();
+  auto op_desc_ptr = std::make_shared<AclOpDesc>(op_type_, node);
   MS_EXCEPTION_IF_NULL(op_desc_ptr);
   op_desc_ptr->AddTensorDesc(input_desc_list_, output_desc_list_);
   op_desc_ptr->AddDataBuf(inputs, input_size_list_, outputs, output_size_list_);
   if (SkipUnRunNode(inputs, outputs, stream_ptr, op_desc_ptr->input_tensor_desc().size())) {
     return true;
   }
-  for (auto &[attr_name, value] : attr_list_) {
-    op_desc_ptr->ProcessAclAttrs(attr_name, value, SET_ACL_ATTR);
-  }
-  op_desc_ptr->AddConstInputTensor(anf_node_.lock());
+  ProcessAttribute(op_desc_ptr);
+
   // cppcheck-suppress unreadVariable
   auto lock = device::KernelRuntime::LockRuntime(stream_ptr);
   // Current enable binary->fuzz->stable mode.
@@ -154,6 +196,10 @@ bool AclKernelMod::Launch(const std::vector<AddressPtr> &inputs, const std::vect
     MS_LOG(ERROR) << "Acl compile and execute failed! op_name is " << op_type_ << " and op info is "
                   << anf_node_.lock()->DebugString();
     return false;
+  }
+
+  if (rtStreamSynchronize(stream_ptr) != RT_ERROR_NONE) {
+    MS_LOG(EXCEPTION) << "aclopCompileAndExecute sync failed";
   }
 
   MS_LOG(INFO) << "Success launch of node: " << op_type_;

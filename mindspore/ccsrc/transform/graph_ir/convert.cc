@@ -2968,7 +2968,8 @@ mindspore::HashSet<size_t> GeOpConvertor::GetNeedRemoveInput(const AnfNodePtr &n
   return remove_input_index;
 }
 
-std::map<std::string, unsigned int> GeOpConvertor::GetNeedAddInput(const AnfNodePtr &node, const bool training) {
+mindspore::HashMap<std::string, std::string> GeOpConvertor::GetNeedAddInput(const AnfNodePtr &node,
+                                                                            const bool training) {
   MS_EXCEPTION_IF_NULL(node);
   OpAdapterPtr adpt = FindAdapter(node, training);
   if (adpt == nullptr) {
@@ -2987,6 +2988,24 @@ bool GeOpConvertor::IsDynamicInput(const AnfNodePtr &node, const size_t idx) {
     return false;
   }
   return adapterPtr->IsDynInputOp(idx);
+}
+
+size_t GeOpConvertor::GetAclInputSize(const AnfNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(node);
+  OpAdapterPtr adapterPtr = FindAdapter(node, true);
+  if (adapterPtr == nullptr) {
+    MS_LOG(EXCEPTION) << "Can't find a adapter for op:" << node->DebugString();
+  }
+  return adapterPtr->getInputMap().size();
+}
+
+size_t GeOpConvertor::GetAclOutputSize(const AnfNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(node);
+  OpAdapterPtr adapterPtr = FindAdapter(node, true);
+  if (adapterPtr == nullptr) {
+    MS_LOG(EXCEPTION) << "Can't find a adapter for op:" << node->DebugString();
+  }
+  return adapterPtr->getOutputMap().size();
 }
 }  // namespace transform
 }  // namespace mindspore
