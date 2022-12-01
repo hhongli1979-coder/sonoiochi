@@ -107,6 +107,7 @@ enum FusionType {
   TRANSDATA,
   NORM,
   TRANSPOSE,
+  GATHER_ASCEND,
   UNKNOWN_FUSION_TYPE = -1,
 };
 
