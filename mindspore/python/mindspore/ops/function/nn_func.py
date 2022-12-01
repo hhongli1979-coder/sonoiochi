@@ -34,6 +34,7 @@ from mindspore.ops.composite.multitype_ops._constexpr_utils import raise_value_e
 from mindspore.ops.operations.nn_ops import MaxUnpool2D, MaxUnpool3D
 from mindspore.ops.operations.nn_ops import FractionalMaxPoolWithFixedKsize, FractionalMaxPool3DWithFixedKsize
 from mindspore.ops.operations.nn_ops import PadV3
+from mindspore.ops.operations.nn_ops import ChannelShuffle
 
 slice_ = P.Slice()
 fast_gelu_ = P.FastGeLU()
@@ -1063,7 +1064,8 @@ def dropout(x, p=0.5, seed0=0, seed1=0):
     """
     During training, randomly zeroes some of the elements of the input tensor
     with probability `p` from a Bernoulli distribution. It plays the role of
-    reducing neuron correlation and avoid overfitting.
+    reducing neuron correlation and avoid overfitting. The meaning of probability
+    here is opposite to that in `ops.dropout` and `nn.dropout`.
 
     Args:
         x (Tensor): The input of Dropout, a Tensor of any shape with data type of float16 or float32.
@@ -1073,8 +1075,8 @@ def dropout(x, p=0.5, seed0=0, seed1=0):
         seed1 (int, optional): seed1 value for random generating. Default: 0.
 
     Returns:
-        - **output** (Tensor) - With the same shape and data type as `x`.
-        - **mask** (Tensor) - With the same shape as `x`.
+        - **output** (Tensor) - Zeroed tensor, with the same shape and data type as `x`.
+        - **mask** (Tensor) - Mask for zeroing, bitwise compression and alignment are performed internally.
 
     Raises:
         TypeError: If `p` is not a float.
@@ -1088,8 +1090,8 @@ def dropout(x, p=0.5, seed0=0, seed1=0):
     Examples:
         >>> x = Tensor(((20, 16), (50, 50)), mindspore.float32)
         >>> output, mask = ops.dropout(x, p=0.5)
-        >>> print(output.shape)
-        (2, 2)
+        >>> print(output.shape, mask.shape, mask.dtype)
+        (2, 2) (16,) UInt8
     """
     keep_prob = 1 - p
     dropout_ = P.Dropout(keep_prob=keep_prob, Seed0=seed0, Seed1=seed1)
@@ -1419,7 +1421,7 @@ def fractional_max_pool2d(input_x, kernel_size, output_size=None, output_ratio=N
         raise ValueError(f"For fractional_max_pool2d, 'output_size' and 'output_ratio' can not be specified or None"
                          f"at the same time, but got {output_ratio} and {output_size} .")
     if len(input_x.shape) == 3:
-        input_x.expend_dims(axis=0)
+        input_x = input_x.expand_dims(axis=0)
     if _random_samples is None:
         _random_samples = Tensor([[[0, 0]]], mstype.float32)
     if output_ratio is not None:
@@ -1517,8 +1519,6 @@ def fractional_max_pool3d(input_x, kernel_size, output_size=None, output_ratio=N
     if output_ratio is not None and output_size is not None or output_ratio is None and output_size is None:
         raise ValueError(f"For fractional_max_pool2d, 'output_size' and 'output_ratio' can not be specified or None"
                          f"at the same time, but got {output_ratio} and {output_size} .")
-    if len(input_x.shape) == 4:
-        input_x.expend_dims(axis=0)
     if _random_samples is None:
         _random_samples = Tensor([[[0, 0, 0]]], mstype.float32)
     if output_ratio is not None:
@@ -1868,14 +1868,14 @@ def hardswish(x):
     where :math:`x_i` is an element of the input Tensor.
 
     Args:
-        x (Tensor): The input to compute the Hard Swish with data type of float16 or float32.
+        x (Tensor): The input to compute the Hard Swish.
 
     Returns:
         Tensor, has the same data type and shape as the input.
 
     Raises:
         TypeError: If `x` is not a Tensor.
-        TypeError: If dtype of `x` is neither float16 nor float32.
+        TypeError: If dtype of `x` is not supported.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -1902,7 +1902,7 @@ def _check_interpolate_inputs(input_dims, roi, scales, sizes, coordinate_transfo
     validator.check_value_type("mode", mode, [str], prim_name)
     if mode == "linear":
         validator.check_int(input_dims, 3, Rel.EQ, "input dims", prim_name)
-    elif mode in ["bilinear", "bicubic"]:
+    elif mode == "bilinear":
         validator.check_int(input_dims, 4, Rel.EQ, "input dims", prim_name)
     else:
         raise ValueError(f"{msg_prefix} mode must be 'linear' or 'bilinear', but got {mode}")
@@ -1937,16 +1937,12 @@ def _interpolate_output_shape(shape, scales, sizes, mode):
     if sizes is not None:
         if mode == "bilinear":
             return sizes
-        if mode == "bicubic":
-            return Tensor(sizes, dtype=mstype.int32)
         return Tensor(sizes)
     ret = ()
     for i in range(2, len(shape)):
         ret = ret + (int(scales[i] * shape[i]),)
     if mode == "bilinear":
         return ret
-    if mode == "bicubic":
-        return Tensor(ret, dtype=mstype.int32)
     return Tensor(ret)
 
 
@@ -1987,7 +1983,7 @@ def interpolate(x, roi=None, scales=None, sizes=None, coordinate_transformation_
 
                 old_i = new_length != 0 ? new_i * old_length / new_length : 0  # if set to 'asymmetric'
 
-        mode (str): The method used to interpolate: 'linear' | 'bilinear' | 'bicubic'. Default is 'linear'.
+        mode (str): The method used to interpolate: 'linear' | 'bilinear'. Default is 'linear'.
 
     Returns:
         Resized tensor, with the same data type as input `x`.
@@ -2028,26 +2024,26 @@ def interpolate(x, roi=None, scales=None, sizes=None, coordinate_transformation_
         raise TypeError("For interpolate, the input x must be tensor")
     input_shape = x.shape
     input_dims = len(input_shape)
-    _check_interpolate_inputs(input_dims, roi, scales, sizes, coordinate_transformation_mode, mode, "interpolate")
+    _check_interpolate_inputs(input_dims, roi, scales, sizes, coordinate_transformation_mode, mode,
+                              "interpolate")
     output_size = _interpolate_output_shape(input_shape, scales, sizes, mode)
+
     if mode == "linear":
         resize_linear_inner = _get_cache_prim(IMG.ResizeLinear1D)(
             coordinate_transformation_mode=coordinate_transformation_mode)
         return resize_linear_inner(x, output_size)
-    if mode in ["bilinear", "bicubic"]:
+    if mode == "bilinear":
         align_corners = False
         half_pixel_centers = False
         if coordinate_transformation_mode == "align_corners":
             align_corners = True
         elif coordinate_transformation_mode == "half_pixel":
             half_pixel_centers = True
-        if mode == "bilinear":
-            resize_bilinear_inner = _get_cache_prim(IMG.ResizeBilinearV2)(align_corners, half_pixel_centers)
-            return resize_bilinear_inner(x, output_size)
-        if mode == "bicubic":
-            resize_bicubic_inner = _get_cache_prim(IMG.ResizeBicubic)(align_corners, half_pixel_centers)
-            return resize_bicubic_inner(x.transpose((0, 2, 3, 1)), output_size).transpose((0, 3, 1, 2))
-    raise TypeError("Input Error: For interpolate,  {} mode is not support now".format(mode))
+        resize_bilinear_inner = _get_cache_prim(IMG.ResizeBilinearV2)(align_corners, half_pixel_centers)
+        return resize_bilinear_inner(x, output_size)
+
+    raise TypeError(
+        "Input Error: For interpolate,  {} mode is not support now".format(mode))
 
 
 def softsign(x):
@@ -2401,7 +2397,7 @@ def _check_pad_inputs(padding):
 
 def pad(input_x, padding, mode='constant', value=None):
     r"""
-    Pads the input tensor according to the paddings.
+    Pads the input tensor according to the padding.
 
     Args:
         input_x (Tensor): Tensor of shape :math:`(N, *)`, where :math:`*` means, any number of additional dimensions.
@@ -2483,6 +2479,8 @@ def pad(input_x, padding, mode='constant', value=None):
     """
     if not isinstance(input_x, Tensor):
         raise TypeError(f"For 'pad', the type of 'input_x' must be Tensor, but got {type(input_x)}.")
+    if (isinstance(padding, (tuple, list)) and not padding) or (isinstance(padding, Tensor) and padding.shape == (0,)):
+        return input_x
     if not isinstance(padding, Tensor):
         _check_pad_inputs(padding)
         padding = Tensor(padding)
@@ -2945,18 +2943,18 @@ def smooth_l1_loss(logits, labels, beta=1.0, reduction='none'):
         \end{cases}
 
     Here :math:`\text{beta}` controls the point where the loss function changes from quadratic to linear.
-    Its default value is 1.0. :math:`N` is the batch size.
+    :math:`\text{beta}>0` , its default value is 1.0. :math:`N` is the batch size.
 
     Args:
         logits (Tensor): Tensor of shape :math:`(N, *)` where :math:`*` means, any number of additional dimensions.
         labels (Tensor): Ground truth data, tensor of shape :math:`(N, *)`, same shape and dtype as the `logits`.
-        beta (float): A parameter used to control the point where the function will change from
-            quadratic to linear. Default: 1.0.
+        beta (float): A parameter used to control the point where the function will change between
+            L1 to L2 loss. The value should be greater than zero. Default: 1.0.
         reduction (str): Apply specific reduction method to the output: 'none', 'mean' or 'sum'. Default: 'none'.
 
     Returns:
         Tensor, if `reduction` is 'none', then output is a tensor with the same shape as `logits`.
-        Otherwise the shape of output tensor is `(1,)`.
+        Otherwise, the shape of output tensor is `(1,)`.
 
     Raises:
         TypeError: If `beta` is not a float.
@@ -4728,6 +4726,48 @@ def gelu(input_x, approximate='none'):
         output = output * input_x * Tensor([0.5])
 
     return output
+
+
+def channel_shuffle(x, groups):
+    r"""
+    Divide the channels in a tensor of shape (*, C, H, W) into g groups and
+    rearrange them as (*, C/g, g, H*W), while keeping the original tensor shapes.
+
+    Args:
+        group (int): Number of groups to divide channels in.
+        x (Tensor): Tensor of shape :math:`(*, C, H, W)`,
+          with float16, float32, int8, int16, int32, int64, uint8, uint16, uint32, uint64 data type.
+
+    Returns:
+        A Tensor, has the same type as the `x`, and has the shape :math:`(*, C, H, W)`.
+
+    Raises:
+        TypeError: If data type of `x` is not one of the following:
+                   float16, float32, int8, int16, int32, int64, uint8, uint16, uint32, uint64.
+        TypeError: If dim of `x` is < 4.
+        ValueError: If `group` is not a positive number.
+        ValueError: If number of channels can not be divisible by `group`.
+
+    Supported Platforms:
+        ``CPU``
+
+    Examples:
+        >>> group = 2
+        >>> x = Tensor(np.arange(1* 4 * 2 * 2).reshape(1, 4, 2, 2).astype(np.int16))
+        >>> y = mindspore.ops.channel_shuffle(x, group)
+        >>> print(y)
+        [[[[ 0  1]
+           [ 2  3]]
+           [[ 8  9]
+           [10 11]]
+           [[ 4  5]
+           [ 6  7]]
+           [[12 13]
+           [14 15]]]]
+    """
+    channel_shuffle_func = ChannelShuffle(group=groups)
+    y = channel_shuffle_func(x)
+    return y
 
 
 @constexpr

@@ -146,6 +146,7 @@ constexpr auto kBNTrainingUpdateV2OpName = "BNTrainingUpdateV2";
 constexpr auto kBNTrainingUpdateV3OpName = "BNTrainingUpdateV3";
 constexpr auto kBpropCutOpName = "bprop_cut";
 constexpr auto kBroadcastToOpName = "BroadcastTo";
+constexpr auto kIFMROpName = "IFMR";
 constexpr auto kBroadcastToDOpName = "BroadcastToD";
 constexpr auto kCacheSwapTableOpName = "CacheSwapTable";
 constexpr auto kCallOpName = "call";
@@ -342,6 +343,7 @@ constexpr auto kInTopKOpName = "InTopK";
 constexpr auto kInTopKDOpName = "InTopKD";
 constexpr auto kKLDivLossOpName = "KLDivLoss";
 constexpr auto kKLDivOpName = "KLDiv";
+constexpr auto kROIAlignName = "ROIAlign";
 constexpr auto kKLDivLossGradOpName = "KLDivLossGrad";
 constexpr auto kKlDivLossGradOpName = "KlDivLossGrad";
 constexpr auto kL2NormalizeOpName = "L2Normalize";
@@ -534,11 +536,11 @@ constexpr auto kSmoothL1LossV2OpName = "SmoothL1LossV2";
 constexpr auto kSmoothL1LossGradOpName = "SmoothL1LossGrad";
 constexpr auto kSmoothL1LossGradV2OpName = "SmoothL1LossGradV2";
 constexpr auto kSoftmaxOpName = "Softmax";
-constexpr auto kSoftMaxV2OpName = "SoftmaxV2";
+constexpr auto kSoftmaxV2OpName = "SoftmaxV2";
 constexpr auto kSoftmaxCrossEntropyWithLogitsOpName = "SoftmaxCrossEntropyWithLogits";
 constexpr auto kSoftmaxGradExtOpName = "SoftmaxGradExt";
 constexpr auto kSoftmaxV2WithDropoutDoMaskV3OpName = "SoftmaxV2WithDropoutDoMaskV3";
-constexpr auto kSoftmaxV2WithDropoutDoMaskV3DOpName = "SoftmaxV2WithDropoutDoMaskV3D";
+constexpr auto kSoftmaxV2WithDropOutDoMaskV3DOpName = "SoftmaxV2WithDropOutDoMaskV3D";
 constexpr auto kSortOpName = "Sort";
 constexpr auto kSpaceToBatchOpName = "SpaceToBatch";
 constexpr auto kSpaceToBatchDOpName = "SpaceToBatchD";
@@ -805,6 +807,7 @@ constexpr auto kAttrStrides = "strides";
 constexpr auto kAttrShapex = "shapex";
 constexpr auto kAttrKernelSize = "kernel_size";
 constexpr auto kAttrDilation = "dilation";
+constexpr auto kAttrDatFormat = "data_format";
 constexpr auto kAttrPadMode = "pad_mode";
 constexpr auto kAttPaddingMode = "padding_mode";
 constexpr auto kAttrPad = "pad";
@@ -907,6 +910,7 @@ constexpr auto kFlagIsPynativeBpropGraph = "is_pynative_bprop_graph";
 constexpr auto kFlagPyNativeRunInGraph = "pynative_run_in_graph";
 constexpr auto kFlagNeedRenormalize = "need_renormalize";
 constexpr auto kFlagEnableZeroCopyInGraph = "enable_zero_copy_in_graph";
+constexpr auto kFlagUseDynamicShapeProcess = "use_dynamic_shape_process";
 // TODO(dsj): for ms_function running in graph_mode. should be delete later
 constexpr auto kAttrMSFunction = "ms_function_graph";
 
@@ -920,6 +924,8 @@ constexpr auto kCustomTypeHybrid = "hybrid";
 
 // primal attr key name
 constexpr auto kPrimalAttrForwardNodeName = "forward_node_name";
+constexpr auto kPrimalAttrUniqueId = "unique_id";
+constexpr auto kPrimalAttrForwardUniqueId = "forward_unique_id";
 
 // attr value
 constexpr auto kValueTargetSwitch = "target_switch";

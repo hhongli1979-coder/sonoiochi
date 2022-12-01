@@ -32,7 +32,7 @@ from mindspore.ops.operations.math_ops import Zeta, Igamma, Igammac, BatchMatMul
 from mindspore.ops.operations.math_ops import MatrixTriangularSolve
 from mindspore.ops.operations.sparse_ops import DenseToDenseSetOperation
 from mindspore.ops.operations.sparse_ops import DenseToSparseSetOperation
-from mindspore.ops.function.math_func import inplace_index_add
+from mindspore.ops.function.math_func import inplace_index_add, polar
 
 from mindspore.common.parameter import Parameter
 from mindspore.common.initializer import initializer
@@ -614,6 +614,15 @@ class Log10Net(nn.Cell):
         return self.log10(x)
 
 
+class FminFunc(nn.Cell):
+    def __init__(self):
+        super(FminFunc, self).__init__()
+        self.fmin_ = ops.function.math_func.fmin
+
+    def construct(self, x1, x2):
+        return self.fmin_(x1, x2)
+
+
 class FracNet(nn.Cell):
     def __init__(self):
         super(FracNet, self).__init__()
@@ -630,6 +639,15 @@ class KronFunc(nn.Cell):
 
     def construct(self, x, y):
         return self.kron(x, y)
+
+
+class PolarFunc(nn.Cell):
+    def __init__(self):
+        super(PolarFunc, self).__init__()
+        self.polar = polar
+
+    def construct(self, x, y):
+        return self.polar(x, y)
 
 
 class Rot90Func(nn.Cell):
@@ -849,6 +867,12 @@ test_case_math_ops = [
         'desc_inputs': [Tensor(np.array([[0, 1, 2], [3, 4, 5]]).astype(np.float32)),
                         Tensor(np.array([[-1, -2, -3], [-4, -6, -8]]).astype(np.float32))],
         'skip': ['backward']}),
+    ('Polar', {
+        'block': PolarFunc(),
+        'desc_inputs': [Tensor(np.array([[0, 1, 2], [3, 4, 5]]).astype(np.float32)),
+                        Tensor(np.array([[-1, -2, -3], [-4, -6, -8]]).astype(np.float32))],
+        'desc_bprop': [Tensor(np.array([1+2j, 2+3j, 3+4j], np.complex64))],
+    }),
     ('Rot90', {
         'block': Rot90Func(),
         'desc_inputs': [Tensor(np.array([[0, 1], [2, 3]]).astype(np.float32))],
@@ -921,6 +945,11 @@ raise_set = [
         'desc_inputs': [Tensor(np.array([2, 5, 8]).astype(np.int32)),
                         Tensor(np.array([4, 3, 12]).astype(np.int32))],
         'skip': ['backward']}),
+    ('Fmin', {
+        'block': FminFunc(),
+        'desc_inputs': [Tensor(np.array([1.0, 2.0, 3.0], np.float32)),
+                        Tensor(np.array([2.0, 1.0, 4.0], np.float32))],
+        'desc_bprop': [Tensor(np.array([1.0, 2.0, 3.0], np.float32))]}),
     ('Zeta', {
         'block': Zeta(),
         'desc_inputs': [Tensor(np.array([1, 1, 1, 1], np.float32)),

@@ -120,10 +120,12 @@ mindspore.dataset
     mindspore.dataset.PhotoTourDataset
     mindspore.dataset.Places365Dataset
     mindspore.dataset.QMnistDataset
+    mindspore.dataset.RenderedSST2Dataset
     mindspore.dataset.SBDataset
     mindspore.dataset.SBUDataset
     mindspore.dataset.SemeionDataset
     mindspore.dataset.STL10Dataset
+    mindspore.dataset.SUN397Dataset
     mindspore.dataset.SVHNDataset
     mindspore.dataset.USPSDataset
     mindspore.dataset.VOCDataset
@@ -148,6 +150,7 @@ mindspore.dataset
     mindspore.dataset.IWSLT2017Dataset
     mindspore.dataset.PennTreebankDataset
     mindspore.dataset.SogouNewsDataset
+    mindspore.dataset.SST2Dataset
     mindspore.dataset.TextFileDataset
     mindspore.dataset.UDPOSDataset
     mindspore.dataset.WikiTextDataset

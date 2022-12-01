@@ -92,6 +92,7 @@
     mindspore.Tensor.diagonal
     mindspore.Tensor.div
     mindspore.Tensor.divide
+    mindspore.Tensor.dsplit
     mindspore.Tensor.dtype
     mindspore.Tensor.equal
     mindspore.Tensor.erf
@@ -125,6 +126,7 @@
     mindspore.Tensor.hardshrink
     mindspore.Tensor.has_init
     mindspore.Tensor.heaviside
+    mindspore.Tensor.hsplit
     mindspore.Tensor.hypot
     mindspore.Tensor.i0
     mindspore.Tensor.igamma
@@ -135,6 +137,7 @@
     mindspore.Tensor.inplace_update
     mindspore.Tensor.int
     mindspore.Tensor.inv
+    mindspore.Tensor.inverse
     mindspore.Tensor.invert
     mindspore.Tensor.isclose
     mindspore.Tensor.isfinite
@@ -156,17 +159,18 @@
     mindspore.Tensor.less_equal
     mindspore.Tensor.log
     mindspore.Tensor.log10
+    mindspore.Tensor.log1p
     mindspore.Tensor.log2
+    mindspore.Tensor.log_matrix_determinant
     mindspore.Tensor.logaddexp
     mindspore.Tensor.logaddexp2
-    mindspore.Tensor.logsumexp
-    mindspore.Tensor.log_matrix_determinant
-    mindspore.Tensor.log1p
+    mindspore.Tensor.logdet
     mindspore.Tensor.logical_and
     mindspore.Tensor.logical_not
     mindspore.Tensor.logical_or
     mindspore.Tensor.logical_xor
     mindspore.Tensor.logit
+    mindspore.Tensor.logsumexp
     mindspore.Tensor.long
     mindspore.Tensor.masked_fill
     mindspore.Tensor.masked_select
@@ -191,6 +195,7 @@
     mindspore.Tensor.numel
     mindspore.Tensor.nonzero
     mindspore.Tensor.norm
+    mindspore.Tensor.not_equal
     mindspore.Tensor.permute
     mindspore.Tensor.positive
     mindspore.Tensor.pow
@@ -199,6 +204,8 @@
     mindspore.Tensor.rad2deg
     mindspore.Tensor.random_categorical
     mindspore.Tensor.ravel
+    mindspore.Tensor.real
+    mindspore.Tensor.reciprocal
     mindspore.Tensor.remainder
     mindspore.Tensor.renorm
     mindspore.Tensor.repeat
@@ -211,6 +218,7 @@
     mindspore.Tensor.round
     mindspore.Tensor.roll
     mindspore.Tensor.rot90
+    mindspore.Tensor.rsqrt
     mindspore.Tensor.scatter_add
     mindspore.Tensor.scatter_div
     mindspore.Tensor.scatter_max
@@ -240,6 +248,7 @@
     mindspore.Tensor.take
     mindspore.Tensor.tan
     mindspore.Tensor.tanh
+    mindspore.Tensor.tensor_split
     mindspore.Tensor.tile
     mindspore.Tensor.to
     mindspore.Tensor.to_coo
@@ -263,6 +272,7 @@
     mindspore.Tensor.where
     mindspore.Tensor.xdivy
     mindspore.Tensor.xlogy
+    mindspore.Tensor.vsplit
 
 {% elif fullname=="mindspore.nn.Cell" %}
 {{ fullname | underline }}

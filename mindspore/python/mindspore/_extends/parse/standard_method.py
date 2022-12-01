@@ -24,7 +24,7 @@ from mindspore.ops.function.sparse_func import sparse_add
 import mindspore.common._monad as monad
 from mindspore.common.sparse_tensor import RowTensorInner
 from mindspore.ops.composite.base import _append, _insert, _pop, _list_clear, _reverse, \
-    _count, _extend, _dict_clear, _haskey, _update, _fromkeys
+    _extend, _dict_clear, _haskey, _update, _fromkeys
 
 from ..._checkparam import Validator as validator
 from ..._checkparam import check_is_number
@@ -1439,6 +1439,13 @@ def inv(x):
     return F.inv(x)
 
 
+def inverse(x):
+    """
+    Computes the inverse of a square matrix.
+    """
+    return F.inverse(x)
+
+
 def invert(x):
     """
     Flips all bits of input tensor element-wise.
@@ -2696,6 +2703,27 @@ def exp(x):
     return F.exp(x)
 
 
+def real(x):
+    r"""
+    For details, please refer to :func:`mindspore.ops.real`.
+    """
+    return F.real(x)
+
+
+def rsqrt(x):
+    r"""
+    For details, please refer to :func:`mindspore.ops.rsqrt`.
+    """
+    return F.rsqrt(x)
+
+
+def reciprocal(x):
+    r"""
+    For details, please refer to :func:`mindspore.ops.reciprocal`.
+    """
+    return F.reciprocal(x)
+
+
 def sqrt(x):
     """Returns sqrt of a tensor element-wise."""
     return F.sqrt(x)
@@ -3273,11 +3301,6 @@ def list_extend(self_, obj):
     return _extend(self_, obj)
 
 
-def list_count(self_, value):
-    """Count the num of value in list"""
-    return _count(self_, value)
-
-
 def dict_get(self_, key_index, default_value=None):
     """Get value by key from dict"""
     if not _haskey(self_, key_index):
@@ -3440,6 +3463,39 @@ def split(input_x, axis=0, output_num=1):
     Refer to :func:`mindspore.ops.split` for more detail.
     """
     return F.split(input_x, axis, output_num)
+
+
+def tensor_split(x, indices_or_sections, axis=0):
+    """
+    Splits a tensor into multiple sub-tensors along the given axis.
+    Refer to :func:`mindspore.ops.tensor_split` for more detail.
+    """
+    return F.tensor_split(x, indices_or_sections, axis=axis)
+
+
+def vsplit(x, indices_or_sections):
+    """
+    Splits a tensor into multiple sub-tensors vertically. It is equivalent to `ops.tensor_split` with :math:`axis=0` .
+    Refer to :func:`mindspore.ops.vsplit` for more detail.
+    """
+    return F.vsplit(x, indices_or_sections)
+
+
+def hsplit(x, indices_or_sections):
+    """
+    Splits a tensor into multiple sub-tensors horizontally. It is equivalent to `ops.tensor_split` with :math:`axis=1` .
+    Refer to :func:`mindspore.ops.hsplit` for more detail.
+    """
+    return F.hsplit(x, indices_or_sections)
+
+
+def dsplit(x, indices_or_sections):
+    """
+    Splits a tensor into multiple sub-tensors along the 3rd axis.
+    It is equivalent to `ops.tensor_split` with :math:`axis=2` .
+    Refer to :func:`mindspore.ops.tensor_split` for more detail.
+    """
+    return F.dsplit(x, indices_or_sections)
 
 
 def xlogy(x, y):
@@ -3936,6 +3992,13 @@ def ne(input, other):
     Computes the non-equivalence of two tensors element-wise.
     """
     return F.ne(input, other)
+
+
+def not_equal(x, other):
+    r"""
+    Computes the non-equivalence of two tensors element-wise.
+    """
+    return F.not_equal(x, other)
 
 
 def sinh(input):

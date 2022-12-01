@@ -1214,6 +1214,27 @@ class Tensor(Tensor_):
         self._init_check()
         return tensor_operator_registry.get('exp')()(self)
 
+    def real(self):
+        r"""
+        For details, please refer to :func:`mindspore.ops.real`.
+        """
+        self._init_check()
+        return tensor_operator_registry.get('real')(self)
+
+    def rsqrt(self):
+        r"""
+        For details, please refer to :func:`mindspore.ops.rsqrt`.
+        """
+        self._init_check()
+        return tensor_operator_registry.get('rsqrt')(self)
+
+    def reciprocal(self):
+        r"""
+        For details, please refer to :func:`mindspore.ops.reciprocal`.
+        """
+        self._init_check()
+        return tensor_operator_registry.get('reciprocal')(self)
+
     def sqrt(self):
         """
         For details, please refer to :func:`mindspore.ops.sqrt`.
@@ -1502,6 +1523,13 @@ class Tensor(Tensor_):
         """
         self._init_check()
         return tensor_operator_registry.get('inv')(self)
+
+    def inverse(self):
+        r"""
+        For details, please refer to :func:`mindspore.ops.inverse`.
+        """
+        self._init_check()
+        return tensor_operator_registry.get('inverse')(self)
 
     def invert(self):
         r"""
@@ -3365,7 +3393,6 @@ class Tensor(Tensor_):
         self._init_check()
         return tensor_operator_registry.get('heaviside')(self, values)
 
-
     def hypot(self, other):
         r"""
         For details, please refer to :func:`mindspore.ops.hypot`.
@@ -3515,6 +3542,34 @@ class Tensor(Tensor_):
         For details, please refer to :func:`mindspore.ops.split`.
         """
         return tensor_operator_registry.get('split')(axis, output_num)(self)
+
+    def tensor_split(self, indices_or_sections, axis=0):
+        """
+        For details, please refer to :func:`mindspore.ops.tensor_split`.
+        """
+        self._init_check()
+        return tensor_operator_registry.get('tensor_split')(self, indices_or_sections, axis)
+
+    def vsplit(self, indices_or_sections):
+        """
+        For details, please refer to :func:`mindspore.ops.vsplit`.
+        """
+        self._init_check()
+        return tensor_operator_registry.get('vsplit')(self, indices_or_sections)
+
+    def hsplit(self, indices_or_sections):
+        """
+        For details, please refer to :func:`mindspore.ops.hsplit`.
+        """
+        self._init_check()
+        return tensor_operator_registry.get('hsplit')(self, indices_or_sections)
+
+    def dsplit(self, indices_or_sections):
+        """
+        For details, please refer to :func:`mindspore.ops.dsplit`.
+        """
+        self._init_check()
+        return tensor_operator_registry.get('dsplit')(self, indices_or_sections)
 
     def xlogy(self, y):
         r"""
@@ -4383,6 +4438,13 @@ class Tensor(Tensor_):
         """
         self._init_check()
         return tensor_operator_registry.get('ne')(self, other)
+
+    def not_equal(self, other):
+        r"""
+        For details, please refer to :func:`mindspore.ops.not_equal`.
+        """
+        self._init_check()
+        return tensor_operator_registry.get('not_equal')(self, other)
 
     def sinh(self):
         r"""

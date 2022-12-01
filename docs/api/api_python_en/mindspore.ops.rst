@@ -204,6 +204,7 @@ Element-by-Element Operations
     mindspore.ops.hypot
     mindspore.ops.i0
     mindspore.ops.inv
+    mindspore.ops.inverse
     mindspore.ops.invert
     mindspore.ops.lcm
     mindspore.ops.ldexp
@@ -230,9 +231,12 @@ Element-by-Element Operations
     mindspore.ops.positive
     mindspore.ops.pow
     mindspore.ops.rad2deg
+    mindspore.ops.real
+    mindspore.ops.reciprocal
     mindspore.ops.remainder
     mindspore.ops.roll
     mindspore.ops.round
+    mindspore.ops.rsqrt
     mindspore.ops.sin
     mindspore.ops.sinh
     mindspore.ops.sqrt
@@ -290,11 +294,15 @@ Comparison Functions
     mindspore.ops.isfinite
     mindspore.ops.isinf
     mindspore.ops.isnan
+    mindspore.ops.isneginf
+    mindspore.ops.isposinf
+    mindspore.ops.isreal
     mindspore.ops.le
     mindspore.ops.less
     mindspore.ops.maximum
     mindspore.ops.minimum
     mindspore.ops.ne
+    mindspore.ops.not_equal
 
 Linear Algebraic Functions
 ^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -374,6 +382,7 @@ Array Operation
     mindspore.ops.count_nonzero
     mindspore.ops.diag
     mindspore.ops.diagonal
+    mindspore.ops.dsplit
     mindspore.ops.dyn_shape
     mindspore.ops.expand
     mindspore.ops.expand_dims
@@ -385,6 +394,7 @@ Array Operation
     mindspore.ops.gather_d
     mindspore.ops.gather_elements
     mindspore.ops.gather_nd
+    mindspore.ops.hsplit
     mindspore.ops.index_add
     mindspore.ops.index_fill
     mindspore.ops.inplace_add
@@ -402,7 +412,6 @@ Array Operation
     mindspore.ops.normal
     mindspore.ops.nonzero
     mindspore.ops.numel
-    mindspore.ops.orgqr
     mindspore.ops.permute
     mindspore.ops.population_count
     mindspore.ops.range
@@ -431,6 +440,7 @@ Array Operation
     mindspore.ops.tensor_scatter_mul
     mindspore.ops.tensor_scatter_sub
     mindspore.ops.tensor_scatter_elements
+    mindspore.ops.tensor_split
     mindspore.ops.tile
     mindspore.ops.top_k
     mindspore.ops.transpose
@@ -445,6 +455,7 @@ Array Operation
     mindspore.ops.unsorted_segment_sum
     mindspore.ops.unsqueeze
     mindspore.ops.unstack
+    mindspore.ops.vsplit
     mindspore.ops.where
 
 Type Conversion

@@ -543,9 +543,9 @@ class Col2Im(Primitive):
             for height and width. If type is int, it means that height equal with width. Must be specified.
         dilation (Union[int, tuple[int], list[int]], optional): The size of the dilation, should be two positive int
             for height and width. If type is int, it means that height equal with width. Default: 1.
-        padding (Union[int, tuple[int], list[int]], optional)): The size of the padding, should be two int
+        padding (Union[int, tuple[int], list[int]], optional): The size of the padding, should be two int
             for height and width. If type is int, it means that height equal with width. Default: 0.
-        stride (Union[int, tuple[int], list[int]], optional)): The size of the stride, should be two positive int
+        stride (Union[int, tuple[int], list[int]], optional): The size of the stride, should be two positive int
             for height and width. If type is int, it means that height equal with width. Default: 1.
 
     Inputs:
@@ -556,14 +556,10 @@ class Col2Im(Primitive):
         Tensor, a 4-D Tensor with same type of input `x`.
 
     Raises:
-        TypeError: If :attr:`kernel_size` data type is not in Union[int, tuple[int], list[int]].
-        TypeError: If :attr:`dilation` data type is not in Union[int, tuple[int], list[int]].
-        TypeError: If :attr:`padding` data type is not in Union[int, tuple[int], list[int]].
-        TypeError: If :attr:`stride` data type is not in Union[int, tuple[int], list[int]].
-        ValueError: If :attr:`kernel_size` value is not greater than zero or elements number more than 2.
-        ValueError: If :attr:`dilation` value is not greater than zero or elements number more than 2.
-        ValueError: If :attr:`padding` value is not greater than zero or elements number more than 2.
-        ValueError: If :attr:`stride` value is not greater than zero or elements number more than 2.
+        TypeError: If dtype of `kernel_size` , `dilation` , `padding` or `stride` is not in
+                   Union[int, tuple[int], list[int]].
+        ValueError: If values in `kernel_size` , `dilation` , `padding` or `stride` are not greater than zero or any
+                    one of them has more than 2 elements.
         ValueError: If x.shape[2] != kernel_size[0] * kernel_size[1].
         ValueError: If x.shape[3] does not match the calculated number of sliding blocks.
 
@@ -2240,13 +2236,10 @@ class UnsortedSegmentMin(PrimitiveWithCheck):
     def __check__(self, x, segment_ids, num_segments):
         x_shape = x['shape']
         segment_ids_shape = segment_ids['shape']
-        valid_type = [mstype.float16, mstype.float32, mstype.int32]
+        valid_type = [mstype.float16, mstype.float32, mstype.int32, mstype.int8, mstype.uint8,
+                      mstype.int16, mstype.uint16, mstype.uint32, mstype.int64, mstype.uint64, mstype.float64]
         validator.check_tensor_dtype_valid("x", x['dtype'], valid_type, self.name)
-        validator.check_tensor_dtype_valid("segment_ids", segment_ids['dtype'], [mstype.int32], self.name)
-
-        # support vmap : segment_ids_shape support batch rank
-        if not hasattr(self, 'batch_rank'):
-            validator.check_equal_int(len(segment_ids_shape), 1, "rank of segment_ids_shape", self.name)
+        validator.check_tensor_dtype_valid("segment_ids", segment_ids['dtype'], [mstype.int32, mstype.int64], self.name)
 
         num_segments_type = num_segments['dtype']
         validator.check_subclass("num_segments", num_segments_type, [mstype.number], self.name)
@@ -2347,14 +2340,11 @@ class UnsortedSegmentMax(PrimitiveWithCheck):
     def __check__(self, x, segment_ids, num_segments):
         x_shape = x['shape']
         segment_ids_shape = segment_ids['shape']
-        valid_type = [mstype.float16, mstype.float32, mstype.int32]
+        valid_type = [mstype.float16, mstype.float32, mstype.int32, mstype.int8, mstype.uint8,
+                      mstype.int16, mstype.uint16, mstype.uint32, mstype.int64, mstype.uint64, mstype.float64]
         validator.check_tensor_dtype_valid("x", x['dtype'], valid_type, self.name)
         validator.check_tensors_dtypes_same_and_valid({"segment_ids": segment_ids['dtype']},
                                                       [mstype.int32, mstype.int64], self.name)
-
-        # support vmap : segment_ids_shape support batch rank
-        if not hasattr(self, 'batch_rank'):
-            validator.check_equal_int(len(segment_ids_shape), 1, "rank of segment_ids_shape", self.name)
 
         num_segments_type = num_segments['dtype']
         validator.check_subclass("num_segments", num_segments_type, [mstype.number], self.name)
@@ -5399,6 +5389,21 @@ class BroadcastTo(Primitive):
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> shape = (2, 3)
+        >>> x = Tensor(np.array([1, 2, 3]).astype(np.float32))
+        >>> output = ops.BroadcastTo(shape=shape)(x)
+        >>> print(output)
+        [[1. 2. 3.]
+         [1. 2. 3.]]
+        >>>
+        >>> shape = (-1, 2)
+        >>> x = Tensor(np.array([[1], [2]]).astype(np.float32))
+        >>> output = ops.BroadcastTo(shape=shape)(x)
+        >>> print(output)
+        [[1. 1.]
+         [2. 2.]]
     """
 
     @prim_attr_register
@@ -6091,7 +6096,7 @@ class SearchSorted(Primitive):
     Refer to :func:`mindspore.ops.search_sorted` for more details.
 
     Supported Platforms:
-        ``Ascend`` ``CPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> sorted_sequence = Tensor(np.array([[0, 1, 3, 5, 7], [2, 4, 6, 8, 10]]), mindspore.float32)
@@ -7127,7 +7132,7 @@ class NonZero(Primitive):
     Refer to :func:`mindspore.ops.nonzero` for more details.
 
     Supported Platforms:
-       ``Ascend`` ``GPU`` ``CPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> import mindspore
@@ -7736,6 +7741,12 @@ class PopulationCount(Primitive):
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> input_x = Tensor([0, 1, 3], mindspore.int16)
+        >>> output = ops.PopulationCount()(input_x)
+        >>> print(output)
+        [0 1 2]
     """
 
     @prim_attr_register
@@ -7812,3 +7823,33 @@ class Bincount(Primitive):
     def __init__(self):
         """Initialize Bincount"""
         self.init_prim_io_names(inputs=['array', 'size', 'weights'], outputs=['bins'])
+
+
+class CountNonZero(Primitive):
+    """
+    Counts the number of non-zero values in the input tensor along the given dims.
+    If no dim is specified then all non-zeros in the tensor are counted.
+
+    Refer to :func:`mindspore.ops.count_nonzero` for more detail.
+
+    Supported Platforms:
+         ``CPU``
+
+    Examples:
+        >>> x = Tensor([[0, 0, 1], [1, 1, 2], [0, 0, 1]], dtype=mindspore.int64)
+        >>> countnonzero = ops.CountNonZero(dims=[1])
+        >>> y = countnonzero(x)
+        >>> print(y)
+        [1 3 1]
+    """
+
+    @prim_attr_register
+    def __init__(self, dims=None):
+        dims = [] if dims is None else dims
+        self.init_prim_io_names(inputs=['x'], outputs=['y'])
+        validator.check_value_type('dims', dims, [int, list, tuple], "CountNonZero")
+        if isinstance(dims, (list, tuple)):
+            for i, each in enumerate(dims):
+                validator.check_value_type(f'dims[{i}]', each, [int], "CountNonZero")
+        self.dims = dims
+        self.add_prim_attr("dims", self.dims)

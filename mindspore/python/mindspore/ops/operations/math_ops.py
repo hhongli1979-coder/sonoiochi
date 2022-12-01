@@ -365,7 +365,7 @@ class AddV2(Primitive):
 
 
     Supported Platforms:
-        ``Ascend`` ``CPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> from mindspore.ops.operations.math_ops import AddV2
@@ -1152,7 +1152,7 @@ class Bucketize(Primitive):
         >>> class Bucketize(nn.Cell):
         ...     def __init__(self, boundaries):
         ...         super().__init__()
-        ...         self.bucketize = op.Bucketize(boundaries=boundaries)
+        ...         self.bucketize = ops.Bucketize(boundaries=boundaries)
         ...     def construct(self, input):
         ...         return self.bucketize(input)
         >>> input = Tensor(np.array([[3, 6, 9], [3, 6, 9]]).astype(np.int32))
@@ -1875,7 +1875,7 @@ class InplaceUpdateV2(Primitive):
         return output
 
 
-class InplaceUpdate(PrimitiveWithInfer):
+class InplaceUpdate(Primitive):
     r"""
     Updates specified rows with values in `v`.
 
@@ -1923,14 +1923,14 @@ class InplaceUpdate(PrimitiveWithInfer):
             validator.check_value_type("item of indices", item, [int], self.name)
 
 
-class InplaceAdd(PrimitiveWithInfer):
+class InplaceAdd(Primitive):
     """
     Adds `v` into specified rows of `x`. Computes `y` = `x`; y[i,] += `v`.
 
     Refer to :func:`mindspore.ops.inplace_add` for more details.
 
     Supported Platforms:
-        ``Ascend`` ``CPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> import numpy as np
@@ -1957,26 +1957,6 @@ class InplaceAdd(PrimitiveWithInfer):
             self.indices = (indices,)
         for item in self.indices:
             validator.check_value_type("item of indices", item, [int], self.name)
-
-    def infer_dtype(self, x_dtype, v_dtype):
-        args = {'x': x_dtype, 'v': v_dtype}
-        valid_type = [mstype.int32, mstype.float16, mstype.float32]
-        validator.check_tensors_dtypes_same_and_valid(args, valid_type, self.name)
-        return x_dtype
-
-    def infer_shape(self, x_shape, v_shape):
-        validator.check("x", len(x_shape), "v", len(v_shape), Rel.EQ, self.name)
-        validator.check("size of indices", len(self.indices), "v's first dimension", v_shape[0],
-                        Rel.EQ, self.name)
-        for i in self.indices:
-            if i < 0 or i >= x_shape[0]:
-                raise ValueError(f"For '{self.name}', the value of 'indices' must be "
-                                 f"in [0, {x_shape[0]}), but got {i}.")
-        x_rank = len(x_shape)
-        for idx in range(x_rank)[1:]:
-            validator.check('v dim %d' % idx, v_shape[idx], "x dim %d" % idx, x_shape[idx], Rel.EQ, self.name)
-
-        return x_shape
 
 
 class InplaceIndexAdd(Primitive):
@@ -2015,14 +1995,14 @@ class InplaceIndexAdd(Primitive):
         validator.check_value_type('axis', axis, [int], self.name)
 
 
-class InplaceSub(PrimitiveWithInfer):
+class InplaceSub(Primitive):
     """
     Subtracts `v` into specified rows of `x`. Computes `y` = `x`; y[i,] -= `v`.
 
     Refer to :func:`mindspore.ops.inplace_sub` for more details.
 
     Supported Platforms:
-        ``Ascend`` ``CPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> import numpy as np
@@ -2050,26 +2030,6 @@ class InplaceSub(PrimitiveWithInfer):
         for item in self.indices:
             validator.check_value_type("item of indices", item, [int], self.name)
         self.add_prim_attr("indices", self.indices)
-
-    def infer_dtype(self, x_dtype, v_dtype):
-        args = {'x': x_dtype, 'v': v_dtype}
-        valid_type = [mstype.int32, mstype.float16, mstype.float32]
-        validator.check_tensors_dtypes_same_and_valid(args, valid_type, self.name)
-        return x_dtype
-
-    def infer_shape(self, x_shape, v_shape):
-        validator.check("x", len(x_shape), "v", len(v_shape), Rel.EQ, self.name)
-        validator.check("size of indices", len(self.indices), "v's first dimension", v_shape[0],
-                        Rel.EQ, self.name)
-        for i in self.indices:
-            if i < 0 or i >= x_shape[0]:
-                raise ValueError(f"For '{self.name}', the value of 'indices' must be "
-                                 f"in [0, {x_shape[0]}), but got {i}.")
-        x_rank = len(x_shape)
-        for idx in range(x_rank)[1:]:
-            validator.check('v dim %d' % idx, v_shape[idx], "x dim %d" % idx, x_shape[idx], Rel.EQ, self.name)
-
-        return x_shape
 
 
 class Sub(_MathBinaryOp):
@@ -3775,6 +3735,42 @@ class _LogicBinaryOp(_BinaryOp):
         return _LogicBinaryOp.do_infer_dtype(x_dtype, y_dtype, prim_name=self.name)
 
 
+class Quantile(Primitive):
+    r"""
+    Computes the q-th quantiles of all elements in the input tensor, doing a linear interpolation when the
+    q-th quantile lies between two data points.
+
+    Refer to :func:`mindspore.ops.quantile` and :func:`mindspore.ops.nanquantile` for more detail.
+
+    Supported Platforms:
+        ``GPU``
+
+    Examples:
+        >>> quantile = ops.Quantile()
+        >>> input = Tensor(np.array([0.0700, -0.5446,  0.9214]), mindspore.float32)
+        >>> q = Tensor(np.array([0, 0.5, 1]), mindspore.float32)
+        >>> output = quantile(input, q)
+        >>> print(output)
+        [-0.5446  0.07  0.9214]
+    """
+
+    @prim_attr_register
+    def __init__(self, dim=None, keep_dims=False, ignore_nan=False):
+        """Initialize Quantile"""
+        if dim is not None:
+            validator.check_value_type("dim", dim, [int], self.name)
+        else:
+            self.add_prim_attr("dim", 10000)
+        if keep_dims is not None:
+            validator.check_value_type("keep_dims", keep_dims, [bool], self.name)
+        else:
+            self.add_prim_attr("keep_dims", False)
+        if ignore_nan is not None:
+            validator.check_value_type("ignore_nan", ignore_nan, [bool], self.name)
+        else:
+            self.add_prim_attr("ignore_nan", False)
+
+
 class Equal(Primitive):
     r"""
     Computes the equivalence between two tensors element-wise.
@@ -4835,6 +4831,7 @@ class Atan2(_MathBinaryOp):
         >>> print(output)
         [0.        0.7853982]
     """
+
     @prim_attr_register
     def __init__(self):
         """Initialize Atan2"""
@@ -5956,6 +5953,12 @@ class Trunc(Primitive):
 
     Supported Platforms:
         ``GPU`` ``CPU``
+
+    Examples:
+        >>> x = Tensor(np.array([3.4742, 0.5466, -0.8008, -3.9079]), mindspore.float32)
+        >>> output = ops.Trunc()(x)
+        >>> print(output)
+        [ 3.  0. -0. -3.]
     """
 
     @prim_attr_register
@@ -6286,6 +6289,52 @@ class MatrixSolveLs(Primitive):
         validator.check_value_type('fast', fast, [bool], self.name)
 
 
+class Lu(Primitive):
+    """
+    Computes the LU decomposition of one or more square matrices.
+
+    Args:
+        output_idx_type (:class:`mindspore.dtype`): An optional data type of `mindspore.dtype.int32`.
+            Default: `mindspore.dtype.int32`.
+
+    Inputs:
+        - **input** (Tensor) - A tensor of shape `[..., M, M]` whose inner-most 2 dimensions form
+          matrices of size `[M, M]`, with data type float32, float64, complex64, complex128.
+
+    Outputs:
+        - **lu** (Tensor) - A tensor of shape `[..., M, M]` whose strictly lower triangular part denotes the lower
+          triangular factor `L` with unit diagonal. Upper triangular part denotes the upper triangular factor `U`.
+        - **p** (Tensor) - Permutation of the rows encoded as a list of indices in `0..M-1`, shape is `[..., M]`.
+
+    Raises:
+        TypeError: If the dtype of `input` is not one of the following dtype:
+            float32, float64, complex64, complex128.
+        TypeError: If `output_idx_type` is neither int32 nor int64.
+        ValueError: If `input` rank is less than 2.
+        ValueError: If input[-1] is not equal to input[-2].
+
+    Supported Platforms:
+        ``GPU``
+
+    Examples:
+        >>> input = Tensor(np.array([[2.5,3.1,3.5], [4.7,1.9,0.2], [1.1,3.6,2.0]]), mindspore.float32)
+        >>> lu, p = ops.Lu(output_idx_type=mindspore.int32)(input)
+        >>> print(lu)
+        [[4.7        1.9        0.2       ]
+         [0.23404257 3.155319   1.9531915 ]
+         [0.5319149  0.6621713  2.1002696 ]]
+        >>> print(p)
+        [1 2 0]
+    """
+
+    @prim_attr_register
+    def __init__(self, output_idx_type):
+        super().__init__(name="Lu")
+        self.init_prim_io_names(inputs=['input'], outputs=['lu', 'p'])
+        validator.check_type_name("output_idx_type", output_idx_type, [mstype.int32, mstype.int64], self.name)
+        self.add_prim_attr('output_idx_type', output_idx_type)
+
+
 class LuSolve(Primitive):
     r"""
     Return the solution of the linear equation :math:`Ax = b` .
@@ -6528,7 +6577,7 @@ class CholeskyInverse(Primitive):
     """
     Returns the inverse of the positive definite matrix using cholesky matrix factorization.
 
-    Refer to :func::`mindspore.ops.cholesky_inverse` for more details.
+    Refer to :func:`mindspore.ops.cholesky_inverse` for more details.
 
     Supported Platforms:
         ``GPU`` ``CPU``
@@ -6928,7 +6977,7 @@ class Cholesky(Primitive):
     Computes the Cholesky decomposition of a symmetric positive-definite matrix `A`
     or for batches of symmetric positive-definite matrices.
 
-    Refer to :func::`mindspore.ops.cholesky` for more details.
+    Refer to :func:`mindspore.ops.cholesky` for more details.
 
     Supported Platforms:
         ``Ascend`` ``CPU``
@@ -7189,7 +7238,7 @@ class Polar(Primitive):
         ValueError: If `abs`'s shape is not the same as `angle`.
 
     Supported Platforms:
-        ``GPU``
+        ``GPU`` ``CPU``
 
     Examples:
         >>> polar = ops.Polar()
@@ -7273,7 +7322,7 @@ class TrilIndices(Primitive):
         col (int): number of columns in the 2-D matrix.
         offset (int, optional): diagonal offset from the main diagonal. Default: 0.
         dtype (:class:`mindspore.dtype`, optional): The specified type of output tensor.
-            An optional data type of `mindspore.int32` and `mindspore.int64`. Default: `mindspore.int32`.
+            An optional data type of `mstype.int32` and `mstype.int64`. Default: `mstype.int32`.
 
     Outputs:
         - **y** (Tensor) - indices of the elements in lower triangular part of matrix. The type specified by `dtype`.
@@ -7289,7 +7338,7 @@ class TrilIndices(Primitive):
         ``GPU`` ``CPU``
 
     Examples:
-        >>> net = ops.TrilIndices(4, 3, -1, mindspore.int64)
+        >>> net = ops.TrilIndices(4, 3, -1, mstype.int64)
         >>> output = net()
         >>> print(output)
         [[1 2 2 3 3 3]
@@ -7350,6 +7399,7 @@ class MatrixTriangularSolve(Primitive):
          [ 0.6666666   5.        ]
          [-2.3333333  -4.        ]]
     """
+
     @prim_attr_register
     def __init__(self, lower=True, adjoint=False):
         """Initialize MatrixTriangularSolve"""
@@ -7497,7 +7547,7 @@ class TriuIndices(Primitive):
         col (int): number of columns in the 2-D matrix.
         offset (int, optional): diagonal offset from the main diagonal. Default: 0.
         dtype (:class:`mindspore.dtype`, optional): The specified type of output tensor.
-            An optional data type of `mindspore.int32` and `mindspore.int64`. Default: `mindspore.int32`.
+            An optional data type of `mstype.int32` and `mstype.int64`. Default: `mstype.int32`.
 
     Outputs:
         - **y** (Tensor) - indices of the elements in lower triangular part of matrix. The type specified by `dtype`.
@@ -7513,7 +7563,7 @@ class TriuIndices(Primitive):
         ``GPU`` ``CPU``
 
     Examples:
-        >>> net = ops.TriuIndices(5, 4, 2, mindspore.int64)
+        >>> net = ops.TriuIndices(5, 4, 2, mstype.int64)
         >>> output = net()
         >>> print(output)
         [[0 0 1]
@@ -7531,6 +7581,33 @@ class TriuIndices(Primitive):
         validator.check_value_type("offset", offset, [int], self.name)
         valid_values = (mstype.int32, mstype.int64)
         validator.check_type_name("dtype", dtype, valid_values, self.name)
+
+
+class Fmin(Primitive):
+    """
+    Computes the minimum of input tensors element-wise.
+
+    Refer to :func:`mindspore.ops.fmin` for more detail.
+
+    Supported Platforms:
+        ``CPU``
+
+    Examples:
+        >>> x1 = Tensor(np.array([1.0, 5.0, 3.0]), mstype.float32)
+        >>> x2 = Tensor(np.array([4.0, 2.0, 6.0]), mstype.float32)
+        >>> fmin = ops.Fmin()
+        >>> output = fmin(x1, x2)
+        >>> print(output)
+        [1. 2. 3.]
+    """
+
+    __mindspore_signature__ = (sig.sig_dtype.T, sig.sig_dtype.T)
+
+    @prim_attr_register
+    def __init__(self):
+        """Initialize Fmin"""
+        self.add_prim_attr('ignore_nan', True)
+        self.init_prim_io_names(inputs=['x1, x2'], outputs=['y'])
 
 
 class Eig(Primitive):
@@ -7651,7 +7728,7 @@ class Qr(Primitive):
         ValueError: If the dimension of `x` is less than 2.
 
     Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
+        ``Ascend`` ``CPU``
 
     Examples:
         >>> qr_op = ops.Qr(full_matrices=False)
@@ -7779,30 +7856,7 @@ class Roll(Primitive):
     """
     Rolls the elements of a tensor along an axis.
 
-    The elements are shifted positively (towards larger indices) by the offset of `shift` along the dimension of `axis`.
-    Negative `shift` values will shift elements in the opposite direction. Elements that roll passed the last position
-    will wrap around to the first and vice versa. Multiple shifts along multiple axes may be specified.
-
-    Note:
-        This inner operation is valid only if the axis is equal to 0. If the shift and the axis are tuples or lists,
-        this inner operation is valid only for the first pair of elements.
-
-    Args:
-        shift (Union[list(int), tuple(int), int]): Specifies the number of places by which elements are shifted
-            positively (towards larger indices) along the specified dimension. Negative shifts will roll the elements
-            in the opposite direction.
-        axis (Union[list(int), tuple(int), int]): Specifies the dimension indexes of shape to be rolled. The value is
-            forced to be zero in this operation.
-
-    Inputs:
-        - **input_x** (Tensor) - Input tensor.
-
-    Outputs:
-        Tensor, has the same shape and type as `input_x`.
-
-    Raises:
-        TypeError: If `shift` is not an int, a tuple or a list.
-        TypeError: If `axis` is not an int, a tuple or a list.
+    Refer to :func:`mindspore.ops.roll` for more details.
 
     Supported Platforms:
         ``Ascend`` ``GPU``

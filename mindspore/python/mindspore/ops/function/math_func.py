@@ -49,6 +49,7 @@ from mindspore.ops.operations.math_ops import (
     MatrixSolve,
     Median,
     Orgqr,
+    Fmin,
     Renorm,
     Hypot,
     Heaviside,
@@ -63,6 +64,7 @@ from mindspore.ops.operations.math_ops import (
     InplaceUpdateV2,
     Igamma,
     Igammac,
+    Polar,
     Angle,
 )
 from mindspore.common.tensor import Tensor
@@ -108,7 +110,7 @@ tensor_lt = P.Less()
 tensor_le = P.LessEqual()
 tensor_gt = P.Greater()
 tensor_ge = P.GreaterEqual()
-not_equal = P.NotEqual()
+not_equal_ = P.NotEqual()
 size_ = P.Size()
 transpose_ = P.Transpose()
 
@@ -127,6 +129,7 @@ sinc_ = Sinc()
 cos_ = P.Cos()
 tan_ = P.Tan()
 asin_ = P.Asin()
+polar_ = Polar()
 acos_ = P.ACos()
 atan_ = P.Atan()
 sinh_ = P.Sinh()
@@ -1673,6 +1676,45 @@ def arctan2(x, other):
     return _atan2(x, other)
 
 
+def polar(abs, angle):  # pylint: disable=redefined-outer-name
+    r"""
+    Returns the complex tensor at polar coordinates.
+
+    .. math::
+
+        y_{i} =  abs_{i} * cos(angle_{i}) + abs_{i} * sin(angle_{i}) * j
+
+    Args:
+        abs (Tensor): The shape of tensor is
+            :math:`(N,*)`, where :math:`*` means additional dimensions of size less than 8.
+            Must be one of the following types: float32, float64.
+
+        angle (Tensor): The shape of tensor is
+            :math:`(N,*)`, where :math:`*` means additional dimensions of size less than 8.
+            Must be one of the following types: float32, float64.
+
+    Outputs:
+        Tensor, has the same shape and data type as `abs`.
+
+    Raises:
+        TypeError: If neither `abs` nor `angle` is a Tensor.
+        TypeError: If the dtype of input is not one of: float32, float64.
+        TypeError: If the dtypes of two args are not the same.
+        ValueError: If the shape of `abs` is not the same as that of `angle`.
+
+    Supported Platforms:
+        ``GPU`` ``CPU``
+
+    Examples:
+        >>> abs = Tensor(np.array([1, 2]), mindspore.float64)
+        >>> angle = Tensor(np.array([np.pi / 2, 5 * np.pi / 4]), mindspore.float64)
+        >>> output = ops.polar(abs, angle)
+        >>> print(output)
+        [ 6.12323400e-17+1.j         -1.41421356e+00-1.41421356j]
+    """
+    return polar_(abs, angle)
+
+
 def asin(x):
     r"""
     Computes arcsine of input tensors element-wise.
@@ -2148,6 +2190,36 @@ def inv(x):
         [4.        2.5       3.2258065 1.923077 ]
     """
     return inv_(x)
+
+
+def inverse(x):
+    """
+    Compute the inverse of the input matrix.
+
+    Args:
+        x (Tensor): A matrix to be calculated. Input `x` must be at least two dimensions, and the size of
+            the last two dimensions must be the same size.
+
+    Returns:
+        Tensor, has the same type and shape as input `x`.
+
+    Raises:
+        TypeError: If `x` is not a Tensor.
+        ValueError: If the size of the last two dimensions of `x` is not the same.
+        ValueError: If the dimension of `x` is less than 2.
+
+    Supported Platforms:
+        ``GPU`` ``CPU``
+
+    Examples:
+        >>> x = Tensor([[1., 2.], [3., 4.]], ms.float32)
+        >>> print(ops.inverse(x))
+        [[-2.   1. ]
+         [ 1.5 -0.5]]
+    """
+    if x.dtype in mstype.int_type:
+        _get_cache_prim(P.Cast)()(x, mstype.float64)
+    return _get_cache_prim(P.MatrixInverse)()(x)
 
 
 def invert(x):
@@ -3133,7 +3205,18 @@ def ne(x, y):
         >>> print(output)
         [False False  True]
     """
-    return not_equal(x, y)
+    return not_equal_(x, y)
+
+
+def not_equal(x, other):
+    r"""
+    Alias for ops.ne.
+    For details, please refer to :func:`mindspore.ops.ne`.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+    """
+    return ne(x, other)
 
 
 def approximate_equal(x, y, tolerance=1e-5):
@@ -3296,8 +3379,8 @@ def isreal(x):
     Tests element-wise for real number.
     A complex value is considered real when its imaginary part is 0.
 
-    Inputs:
-        - **x** (Tensor) - The input tensor.
+    Args:
+        x (Tensor): The input tensor.
 
     Returns:
        Tensor, true where `x` is real number, false otherwise.
@@ -3313,7 +3396,7 @@ def isreal(x):
         >>> x = Tensor([1, 1+1j, 2+0j], mstype.complex64)
         >>> output = ops.isreal(x)
         >>> print(output)
-        [ True False  True]
+        [ True False True]
     """
 
     if not isinstance(x, (Tensor, Tensor_)):
@@ -3438,6 +3521,47 @@ def maximum(x, y):
         Float32
     """
     return maximum_(x, y)
+
+
+def fmin(x1, x2):
+    r"""
+    Computes the minimum of input tensors element-wise.
+
+    Note:
+        - Inputs of `x1` and `x2` comply with the implicit type conversion rules to make the data types consistent.
+        - The inputs must be two tensors.
+        - Types of them are one of the following: float16, float32, float64, int32, int64.
+        - Shapes of them are supposed to be broadcast.
+        - If one of the elements to be compared is NaN, another element is returned.
+
+    .. math::
+        output_i = min(x1_i, x2_i)
+
+    Args:
+        x1 (Tensor): The first input is a tensor whose data type is number.
+        x2 (Tensor): The second input is is a tensor whose data type is number.
+
+    Returns:
+        A Tensor, the shape is the same as the one after broadcasting,
+        and the data type is the one with higher precision or higher digits among the two inputs.
+
+    Raises:
+        TypeError: If `x1` and `x2` is not Tensor.
+        TypeError: If dtype of `x1` and 'x2' is not one of: float16, float32, float64, int32, int64.
+        ValueError: If `x1` and `x2` are not the same shape after broadcast.
+
+    Supported Platforms:
+        ``CPU``
+
+    Examples:
+        >>> x1 = Tensor(np.array([1.0, 5.0, 3.0]), mstype.float32)
+        >>> x2 = Tensor(np.array([4.0, 2.0, 6.0]), mstype.float32)
+        >>> output = ops.fmin(x1, x2)
+        >>> print(output)
+        [1. 2. 3.]
+    """
+    fmin_ = Fmin()
+    return fmin_(x1, x2)
 
 
 def minimum(x, y):
@@ -3783,6 +3907,100 @@ def std(input_x, axis=(), unbiased=True, keep_dims=False):
     return output
 
 
+def real(x):
+    r"""
+    Returns a Tensor that is the real part of the input.
+    If input is real, it is returned unchanged.
+
+    Args:
+        x (Tensor): The input tensor to compute to.
+
+    Returns:
+        Tensor, the shape is the same as the `x`.
+
+    Raises:
+       TypeError: If `x` is not a Tensor.
+
+    Supported Platforms:
+        ``GPU`` ``CPU``
+
+    Examples:
+        >>> import mindspore as ms
+        >>> import mindspore.ops as ops
+        >>> import numpy as np
+        >>> x = ms.Tensor(np.asarray(np.complex(1.3+0.4j)), ms.complex64)
+        >>> output = ops.real(x)
+        >>> print(output)
+        1.3
+    """
+    return _get_cache_prim(ops.Real)()(x)
+
+
+def reciprocal(x):
+    r"""
+    Returns reciprocal of a tensor element-wise.
+
+    .. math::
+
+        out_{i} =  \frac{1}{x_{i}}
+
+    Args:
+        x (Tensor): The input tensor.
+            :math:`(N,*)` where :math:`*` means, any number of additional dimensions.
+
+    Returns:
+        Tensor, has the same shape as the `x`.
+
+    Raises:
+        TypeError: If `x` is not a Tensor.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> import mindspore as ms
+        >>> import mindspore.ops as ops
+        >>> import numpy as np
+        >>> x = ms.Tensor(np.array([1.0, 2.0, 4.0]), ms.float32)
+        >>> output = ops.reciprocal(x)
+        >>> print(output)
+        [1.   0.5  0.25]
+    """
+    return _get_cache_prim(ops.Reciprocal)()(x)
+
+
+def rsqrt(x):
+    r"""
+    Computes reciprocal of square root of input tensor element-wise.
+
+    .. math::
+
+        out_{i} =  \frac{1}{\sqrt{x_{i}}}
+
+    Args:
+        x (Tensor): The input of rsqrt. Its rank must be in [0, 7] inclusive and
+            each element must be a non-negative number, if an element is negative, the calculation result is nan.
+
+    Returns:
+        Tensor, has the same shape and dtype as the `x`.
+
+    Raises:
+        TypeError: If `x` is not a Tensor.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> import mindspore as ms
+        >>> import mindspore.ops as ops
+        >>> x = ms.Tensor([-0.0370,  0.2970,  1.5420, -0.9105])
+        >>> output = ops.rsqrt(x)
+        >>> print(output)
+        [       nan 1.8349396  0.80530024        nan]
+    """
+    return _get_cache_prim(ops.Rsqrt)()(x)
+
+
 def sqrt(x):
     """
     Returns sqrt of a tensor element-wise.
@@ -4106,7 +4324,7 @@ def addr(x, vec1, vec2, beta=1, alpha=1):
     The optional values `beta` and `alpha` are the scale factors on the outer product between `vec1` and `vec2`
     and the added matrix `x` respectively. If `beta` is 0, then `x` will be ignored.
 
-    .. vec1::
+    .. math::
         output = β x + α (vec1 ⊗ vec2)
 
     Args:
@@ -7131,10 +7349,11 @@ def cumprod(input, dim, dtype=None):
     Supported Platforms:
         ``Ascend`` ``CPU`` ``GPU``
 
-    >>> x = Tensor(np.array([1, 2, 3], np.float32))
-    >>> output = ops.cumprod(x, 0)
-    >>> print(output)
-    [1. 2. 6.]
+    Examples:
+        >>> x = Tensor(np.array([1, 2, 3], np.float32))
+        >>> output = ops.cumprod(x, 0)
+        >>> print(output)
+        [1. 2. 6.]
     """
     cumprod_op = _get_cache_prim(P.CumProd)()
     output = cumprod_op(input, dim)
@@ -7552,6 +7771,9 @@ __all__ = [
     'logit',
     'logsumexp',
     'ldexp',
+    'rsqrt',
+    'reciprocal',
+    'real',
     'sqrt',
     'square',
     'sin',
@@ -7573,6 +7795,7 @@ __all__ = [
     'bitwise_or',
     'bitwise_xor',
     'inv',
+    'inverse',
     'invert',
     'erf',
     'erfc',

@@ -50,13 +50,13 @@ CNodePtr CreateNodeHelper::ConvertToTargetOp(const CNodePtr &origin_op, OpAdapta
   MS_EXCEPTION_IF_NULL(origin_op);
   MS_EXCEPTION_IF_NULL(op_adaptation_info);
   auto me_op_name = op_adaptation_info->me_op_name();
-  auto default_op_name = op_adaptation_info->backend_op_name();
+  auto backend_op_name = op_adaptation_info->backend_op_name();
   auto pre_check_func = op_adaptation_info->pre_check_func();
   auto need_tbe_check = op_adaptation_info->need_tbe_check_supported();
   auto input_to_attr_map = op_adaptation_info->input_attr_map();
   // Step1: rename to default op name
   common::AnfAlgo::SetNodeAttr(kAttrMeOpName, MakeValue(me_op_name), origin_op);
-  RenamePrimitiveName(origin_op, me_op_name, default_op_name);
+  RenamePrimitiveName(origin_op, me_op_name, backend_op_name);
   // Step2: pre_check
   if (pre_check_func) {
     if (!pre_check_func(origin_op)) {
@@ -87,6 +87,7 @@ CNodePtr CreateNodeHelper::ConvertToTargetOp(const CNodePtr &origin_op, OpAdapta
 
     auto ret = CheckAICoreSupported(target_op);
     if (!ret) {
+      MS_LOG(DEBUG) << "Target op " << target_op->fullname_with_scope() << " is supported in this configuration";
       return origin_op;
     }
 
@@ -112,19 +113,19 @@ CNodePtr CreateNodeHelper::ConvertToTargetOp(const CNodePtr &origin_op, OpAdapta
 }
 
 void CreateNodeHelper::RenamePrimitiveName(const CNodePtr &origin_op, const string &me_op_name,
-                                           const string &default_op_name) {
+                                           const string &backend_op_name) {
   MS_EXCEPTION_IF_NULL(origin_op);
-  if (default_op_name == me_op_name) {
+  if (backend_op_name == me_op_name) {
     return;
   }
   auto primitive = GetCNodePrimitive(origin_op);
   MS_EXCEPTION_IF_NULL(primitive);
-  primitive->set_name(default_op_name);
+  primitive->set_name(backend_op_name);
   // reset full scope name
   origin_op->set_fullname_with_scope("");
-  MS_LOG(INFO) << "Rename op type from " << me_op_name << " to " << default_op_name << " for op "
+  MS_LOG(INFO) << "Rename op type from " << me_op_name << " to " << backend_op_name << " for op "
                << origin_op->fullname_with_scope();
-  if (default_op_name == kSparseGatherV2OpName) {
+  if (me_op_name == kSparseGatherV2OpName) {
     common::AnfAlgo::SetNodeAttr(kAttrIsSparse, MakeValue(true), origin_op);
   }
   common::AnfAlgo::SetNodeAttr(kAttrOpAdaptationProcessed, MakeValue(true), origin_op);
@@ -152,9 +153,18 @@ CNodePtr CreateNodeHelper::CreateTargetOp(const CNodePtr &origin_op, const OpAda
     }
 
     auto iter = input_attr_info_map.find(i);
-    if (iter != input_attr_info_map.end() && input_node->isa<ValueNode>() && !HasAbstractMonad(input_node)) {
+    if (iter != input_attr_info_map.end()) {
+      auto is_value_node = input_node->isa<ValueNode>();
+      auto is_monad = HasAbstractMonad(input_node);
+      if (!is_value_node || is_monad) {
+        MS_LOG(INFO) << "Convert " << origin_op->fullname_with_scope() << "'s input " << i
+                     << " to attr failed. input is value node: " << is_value_node << ", is monad: " << is_monad;
+        return nullptr;
+      }
+
       auto ret = ConvertInputToAttr(origin_op, i, input_node, iter->second, target_primitive);
       if (!ret) {
+        MS_LOG(INFO) << "Convert " << origin_op->fullname_with_scope() << "'s input " << i << " to attr failed.";
         return nullptr;
       }
     } else {
@@ -172,6 +182,7 @@ CNodePtr CreateNodeHelper::CreateTargetOp(const CNodePtr &origin_op, const OpAda
   target_op->set_scope(origin_op->scope());
   target_op->set_primal_attrs(origin_op->primal_attrs());
   target_op->set_attrs(origin_op->attrs());
+  target_op->set_primal_debug_infos(origin_op->primal_debug_infos());
   common::AnfAlgo::EraseNodeAttr(kAttrIsKernelDynamicImpl, target_op);
   if (common::AnfAlgo::HasNodeAttr(kAttrCustAicpu, origin_op)) {
     common::AnfAlgo::CopyNodeAttr(kAttrCustAicpu, origin_op, target_op);
@@ -211,6 +222,7 @@ bool CreateNodeHelper::ConvertInputToAttr(const CNodePtr &origin_op, size_t i,
 
   std::string attr_name = GetInputName(origin_op, i);
   if (attr_name.empty()) {
+    MS_LOG(DEBUG) << "Attr name is empty.";
     return false;
   }
 

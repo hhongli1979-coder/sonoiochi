@@ -35,7 +35,8 @@ BuiltInTypeMap &GetMethodMap() {
     {kObjectTypeString,
      {{"__bool__", std::string("str_bool")},  // C.str_bool
       {"format", std::string("_format")},
-      {"__ms_iter__", prim::kPrimIdentity}}},
+      {"__ms_iter__", prim::kPrimIdentity},
+      {"lower", prim::kPrimLower}}},
     {kMetaTypeNone,
      {
        {"__bool__", std::string("none_bool")}  // C.none_bool
@@ -123,7 +124,8 @@ BuiltInTypeMap &GetMethodMap() {
        {"__ms_iter__", prim::kPrimIdentity},              // P.identity,
        {"__ms_next__", std::string("tuple_next")},        // C.tuple_next,
        {"__ms_hasnext__", std::string("tuple_hasnext")},  // C.tuple_hasnext
-       {"__bool__", std::string("tuple_bool")}            // C.tuple_bool
+       {"__bool__", std::string("tuple_bool")},           // C.tuple_bool
+       {"count", prim::kPrimSequenceCount},               // P.sequence_count
      }},
     {kObjectTypeList,
      {
@@ -140,7 +142,7 @@ BuiltInTypeMap &GetMethodMap() {
        {"clear", std::string("list_clear")},             // C.list_clear
        {"reverse", std::string("list_reverse")},         // C.list_reverse
        {"extend", std::string("list_extend")},           // C.list_extend
-       {"count", std::string("list_count")}              // C.list_count
+       {"count", prim::kPrimSequenceCount},              // P.sequence_count
      }},
     {kObjectTypeDictionary,
      {
@@ -291,6 +293,7 @@ BuiltInTypeMap &GetMethodMap() {
        {"is_floating_point", std::string("is_floating_point")},            // is_floating_point()
        {"is_signed", std::string("is_signed")},                            // is_signed()
        {"inv", std::string("inv")},                                        // inv()
+       {"inverse", std::string("inverse")},                                // inverse()
        {"invert", std::string("invert")},                                  // invert()
        {"searchsorted", std::string("searchsorted")},                      // P.Select()
        {"take", std::string("take")},                                      // P.GatherNd()
@@ -306,6 +309,9 @@ BuiltInTypeMap &GetMethodMap() {
        {"unsorted_segment_max", std::string("unsorted_segment_max")},      // P.UnsortedSegmentMax()
        {"unsorted_segment_prod", std::string("unsorted_segment_prod")},    // P.UnsortedSegmentProd()
        {"renorm", std::string("renorm")},                                  // renorm()
+       {"real", std::string("real")},                                      // real()
+       {"reciprocal", std::string("reciprocal")},                          // reciprocal()
+       {"rsqrt", std::string("rsqrt")},                                    // rsqrt()
        {"trace", std::string("trace")},                                    // P.Eye()
        {"var", std::string("var")},                                        // P.ReduceSum
        {"std", std::string("std")},                                        // P.ReduceSum
@@ -337,6 +343,10 @@ BuiltInTypeMap &GetMethodMap() {
        {"to_csr", std::string("to_csr")},                                  // dense_to_sparse_csr()
        {"col2im", std::string("col2im")},                                  // P.Col2Im
        {"split", std::string("split")},                                    // P.Split()
+       {"tensor_split", std::string("tensor_split")},                      // tensor_split
+       {"vsplit", std::string("vsplit")},                                  // vsplit
+       {"hsplit", std::string("hsplit")},                                  // hsplit
+       {"dsplit", std::string("dsplit")},                                  // dplit
        {"random_categorical", std::string("random_categorical")},          // P.RandomCategorical
        {"xlogy", std::string("xlogy")},                                    // P.Xlogy()
        {"erf", std::string("erf")},                                        // P.Erf()
@@ -415,6 +425,7 @@ BuiltInTypeMap &GetMethodMap() {
        {"nan_to_num", std::string("nan_to_num")},                          // nan_to_num()
        {"neg", std::string("neg")},                                        // neg()
        {"ne", std::string("ne")},                                          // ne()
+       {"not_equal", std::string("not_equal")},                            // not_equal()
        {"sinh", std::string("sinh")},                                      // sinh()
        {"sort", std::string("sort")},                                      // sort()
        {"trunc", std::string("trunc")},                                    // trunc()

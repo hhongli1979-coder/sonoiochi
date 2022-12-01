@@ -203,6 +203,7 @@ mindspore.ops
     mindspore.ops.hypot
     mindspore.ops.i0
     mindspore.ops.inv
+    mindspore.ops.inverse
     mindspore.ops.invert
     mindspore.ops.lcm
     mindspore.ops.ldexp
@@ -229,9 +230,12 @@ mindspore.ops
     mindspore.ops.positive
     mindspore.ops.pow
     mindspore.ops.rad2deg
+    mindspore.ops.real
+    mindspore.ops.reciprocal
     mindspore.ops.remainder
     mindspore.ops.roll
     mindspore.ops.round
+    mindspore.ops.rsqrt
     mindspore.ops.sin
     mindspore.ops.sinh
     mindspore.ops.sqrt
@@ -290,11 +294,15 @@ Reduction函数
     mindspore.ops.isfinite
     mindspore.ops.isinf
     mindspore.ops.isnan
+    mindspore.ops.isneginf
+    mindspore.ops.isposinf
+    mindspore.ops.isreal
     mindspore.ops.le
     mindspore.ops.less
     mindspore.ops.maximum
     mindspore.ops.minimum
     mindspore.ops.ne
+    mindspore.ops.not_equal
 
 线性代数函数
 ^^^^^^^^^^^^^
@@ -375,6 +383,7 @@ Array操作
     mindspore.ops.diag
     mindspore.ops.diagonal
     mindspore.ops.dyn_shape
+    mindspore.ops.dsplit
     mindspore.ops.expand
     mindspore.ops.expand_dims
     mindspore.ops.flip
@@ -385,6 +394,7 @@ Array操作
     mindspore.ops.gather_d
     mindspore.ops.gather_elements
     mindspore.ops.gather_nd
+    mindspore.ops.hsplit
     mindspore.ops.index_add
     mindspore.ops.index_fill
     mindspore.ops.inplace_add
@@ -402,7 +412,6 @@ Array操作
     mindspore.ops.normal
     mindspore.ops.nonzero
     mindspore.ops.numel
-    mindspore.ops.orgqr
     mindspore.ops.permute
     mindspore.ops.population_count
     mindspore.ops.range
@@ -431,6 +440,7 @@ Array操作
     mindspore.ops.tensor_scatter_mul
     mindspore.ops.tensor_scatter_sub
     mindspore.ops.tensor_scatter_elements
+    mindspore.ops.tensor_split
     mindspore.ops.tile
     mindspore.ops.top_k
     mindspore.ops.transpose
@@ -445,6 +455,7 @@ Array操作
     mindspore.ops.unsorted_segment_sum
     mindspore.ops.unsqueeze
     mindspore.ops.unstack
+    mindspore.ops.vsplit
     mindspore.ops.where
 
 类型转换

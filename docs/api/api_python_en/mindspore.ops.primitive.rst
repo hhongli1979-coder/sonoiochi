@@ -226,7 +226,6 @@ Image Processing
     mindspore.ops.PSROIPooling
     mindspore.ops.RGBToHSV
     mindspore.ops.ResizeArea
-    mindspore.ops.ResizeBicubic
     mindspore.ops.ResizeBilinearV2
     mindspore.ops.ROIAlign
     mindspore.ops.SampleDistortedBoundingBoxV2
@@ -481,10 +480,12 @@ Array Operation
     mindspore.ops.Concat
     mindspore.ops.ConjugateTranspose
     mindspore.ops.Cummax
+    mindspore.ops.Cummin
     mindspore.ops.CumProd
     mindspore.ops.CumSum
     mindspore.ops.DataFormatDimMap
     mindspore.ops.DepthToSpace
+    mindspore.ops.Diag
     mindspore.ops.DiagPart
     mindspore.ops.DType
     mindspore.ops.Eig
@@ -535,7 +536,7 @@ Array Operation
     mindspore.ops.MatrixTriangularSolve
     mindspore.ops.Meshgrid
     mindspore.ops.Mvlgamma
-    mindspore.ops.Nonzero
+    mindspore.ops.NonZero
     mindspore.ops.ParallelConcat
     mindspore.ops.PopulationCount
     mindspore.ops.RaggedRange

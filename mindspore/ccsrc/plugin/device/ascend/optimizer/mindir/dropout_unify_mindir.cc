@@ -231,15 +231,19 @@ CNodePtr CreateDropoutDoMaskCNode(const FuncGraphPtr &func_graph, const CNodePtr
   std::vector<AnfNodePtr> dropout_do_mask_inputs =
     use_v3 ? std::vector<AnfNodePtr>{NewValueNode(std::make_shared<Primitive>(kDropoutDoMaskV3OpName)), inputs[kIndex0],
                                      inputs[kIndex1]}
-           : std::vector<AnfNodePtr>{NewValueNode(std::make_shared<Primitive>(kDropOutDoMaskOpName)), inputs[kIndex0],
+           : std::vector<AnfNodePtr>{NewValueNode(std::make_shared<Primitive>(kDropoutDoMaskOpName)), inputs[kIndex0],
                                      inputs[kIndex1], inputs[kIndex2]};
   auto dropout_do_mask = opt::NewCNode(dropout_do_mask_inputs, func_graph, {dropout});
   MS_EXCEPTION_IF_NULL(dropout_do_mask);
   dropout_do_mask->set_abstract(abstract);
   dropout_do_mask->set_scope(dropout->scope());
   common::AnfAlgo::CopyNodeAttr(kAttrKeepProb, dropout, dropout_do_mask);
-  if (dropout->HasPrimalAttr(kAttrMicro)) {
-    dropout_do_mask->AddPrimalAttr(kAttrMicro, dropout->GetPrimalAttr(kAttrMicro));
+
+  std::vector<std::string> need_primal_attr = {kAttrMicro, kPrimalAttrUniqueId, kPrimalAttrForwardUniqueId};
+  for (auto &primal_attr : need_primal_attr) {
+    if (dropout->HasPrimalAttr(primal_attr)) {
+      dropout_do_mask->AddPrimalAttr(primal_attr, dropout->GetPrimalAttr(primal_attr));
+    }
   }
   return dropout_do_mask;
 }

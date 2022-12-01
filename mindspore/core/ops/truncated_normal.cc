@@ -39,13 +39,6 @@ abstract::ShapePtr TruncatedNormalInferShape(const PrimitivePtr &primitive,
   if (IsDynamicRank(shape_input)) {
     return std::make_shared<abstract::Shape>(std::vector<int64_t>{abstract::Shape::kShapeRankAny});
   }
-  if (shape_input.size() != kInputDims) {
-    MS_EXCEPTION(ValueError) << "For '" << primitive->name() << "', The input tensor must be a 1-D tensor.";
-  }
-  if (shape_input[kInputIndex0] < kInputSizes) {
-    MS_EXCEPTION(ValueError) << "For '" << primitive->name() << "', the input tensor shape must >= 2, but got "
-                             << shape_input[kInputIndex0];
-  }
   MS_EXCEPTION_IF_NULL(primitive);
   const uint32_t kInpuDims = 1;
   auto max_length_ptr = primitive->GetAttr("max_length");
@@ -119,6 +112,7 @@ TypePtr TruncatedNormalInferType(const PrimitivePtr &prim, const std::vector<Abs
   const std::set<TypePtr> valid_input_types = {kInt32, kInt64};
   (void)CheckAndConvertUtils::CheckTensorTypeValid("shape", input_args[0]->BuildType(), valid_input_types, prim_name);
   auto dtype_value = prim->GetAttr("dtype");
+  MS_EXCEPTION_IF_NULL(dtype_value);
   if (!dtype_value->isa<Type>()) {
     MS_EXCEPTION(TypeError) << "The dtype of " + prim_name + " is invalid!";
   }

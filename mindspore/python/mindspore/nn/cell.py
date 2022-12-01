@@ -891,6 +891,8 @@ class Cell(Cell_):
         self._check_construct_args(*inputs)
         if self._dynamic_shape_inputs:
             ds.config.set_dynamic_shape(True)
+        if context._get_mode() == context.PYNATIVE_MODE:
+            _pynative_executor.set_dynamic_input(self, *self._dynamic_shape_inputs)
 
     def get_inputs(self):
         """
@@ -2161,8 +2163,8 @@ class Cell(Cell_):
         set_inputs_len = len(self._dynamic_shape_inputs)
         inputs_len = len(inputs)
         if set_inputs_len != inputs_len:
-            raise ValueError("The number of 'set_input' Tensor must be equal to network's inputs."
-                             f"but got 'set_inputs': {set_inputs_len} and network's input: {inputs_len}.")
+            raise ValueError("The number of 'set_inputs' Tensor must be equal to network's inputs,"
+                             f" but got 'set_inputs': {set_inputs_len} and network's input: {inputs_len}.")
         for index, (net_input, set_input) in enumerate(zip(inputs, self._dynamic_shape_inputs)):
             if isinstance(set_input, Tensor):
                 if not isinstance(net_input, Tensor):
@@ -2242,6 +2244,7 @@ class GraphCell(Cell):
                 raise ValueError(
                     "'obf_password' must be larger than 0, and less or equal than int64 ({}),"
                     "but got {}.".format(int_64_max, obf_password))
+            self._obf_password, self._append_password = _generate_pair_password(self.obf_password)
         params_init = {} if params_init is None else params_init
         if not isinstance(params_init, dict):
             raise TypeError(f"For 'GraphCell', the argument 'params_init' must be a dict, but got {type(params_init)}.")
@@ -2263,9 +2266,8 @@ class GraphCell(Cell):
         self._add_attr("graph_load_from_mindir", self.graph)
         if not self.obf_password:
             return self.compile_and_run(*inputs)
-        obf_password, append_password = _generate_pair_password(self.obf_password)
-        append_input_1 = Tensor((numpy.ones((1, 1)) * obf_password).astype(numpy.int32))
-        append_input_2 = Tensor((numpy.ones((1, 1)) * append_password).astype(numpy.int32))
+        append_input_1 = Tensor((numpy.ones((1, 1)) * self._obf_password).astype(numpy.int32))
+        append_input_2 = Tensor((numpy.ones((1, 1)) * self._append_password).astype(numpy.int32))
         return self.compile_and_run(*inputs, append_input_1, append_input_2)
 
 
