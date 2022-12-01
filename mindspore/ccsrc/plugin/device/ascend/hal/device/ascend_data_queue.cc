@@ -188,10 +188,12 @@ AscendTdtQueue::AscendTdtQueue(const std::string &channel_name) : DataQueue(chan
   // get device id
   MS_EXCEPTION_IF_NULL(MsContext::GetInstance());
   device_id_ = MsContext::GetInstance()->get_param<uint32_t>(MS_CTX_DEVICE_ID);
+  int32_t capacity = MsContext::GetInstance()->get_param<int32_t>(MS_CTX_DATA_QUEUE_CAPACITY);
 
   // create acl tdt handle
   if (!channel_name_.empty()) {
-    const size_t capacity = 128;
+    // If set "capacity"  to 128, memory will explode
+    MS_LOG(INFO) << "The value of data queue capacity is: " << capacity;
     acl_handle_ = acltdtCreateChannelWithCapacity(device_id_, channel_name_.c_str(), capacity);
     if (acl_handle_ == nullptr) {
       MS_LOG(INFO) << "Select the TDT process.";

@@ -77,6 +77,8 @@ DataQueueOp::DataQueueOp(const std::string channel_name, DeviceType device_type,
 #ifdef WITH_BACKEND
   MS_EXCEPTION_IF_NULL(MsContext::GetInstance());
   if (MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kAscendDevice) {
+    int32_t size = GlobalContext::config_manager()->data_queue_capacity();
+    MsContext::GetInstance()->set_param<int32_t>(MS_CTX_DATA_QUEUE_CAPACITY, size);
     ascend_data_queue_ =
       device::DataQueueMgr::GetInstance().CreateDataQueue(kAscendDevice, channel_name, dynamic_shape_, 0, {});
   }

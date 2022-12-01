@@ -69,6 +69,26 @@ bool DATASET_API set_prefetch_size(int32_t prefetch_size);
 /// \endcode
 int32_t DATASET_API get_prefetch_size();
 
+/// \brief A function to set the size of data queue capacity.
+/// \param[in] data_queue_capacity The size of the data queue capacity.
+/// \return The size of data queue capacity is set successfully or not.
+/// \par Example
+/// \code
+///     // Set a new global configuration value for the data queue capacity.
+///     bool rc = config::set_data_queue_capacity(32);
+/// \endcode
+bool DATASET_API set_data_queue_capacity(int32_t data_queue_capacity);
+
+/// \brief A function to get the size of data queue capacity.
+/// \return Total size of the data queue capacity.
+/// \par Example
+/// \code
+///     // Get the global configuration of data queue capacity.
+///     // If set_data_queue_capacity() is never called before, the default value(16) will be returned.
+///     int32_t capacity_size = config::get_data_queue_capacity();
+/// \endcode
+int32_t DATASET_API get_data_queue_capacity();
+
 /// \brief A function to set the default number of parallel workers.
 /// \param[in] num_parallel_workers Number of parallel workers to be used as the default for each operation.
 /// \return The workers is set successfully or not.
