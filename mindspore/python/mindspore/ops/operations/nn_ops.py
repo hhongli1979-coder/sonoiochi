@@ -121,7 +121,22 @@ class CeLU(Primitive):
         self.alpha = alpha
         self.add_prim_attr('alpha', self.alpha)
 
+class Embedding(Primitive):
 
+    @prim_attr_register
+    def __init__(self, vocab_size,embedding_size, use_one_hot=False):
+        self.use_one_hot = use_one_hot
+        self.add_prim_attr('use_one_hot', self.use_one_hot)
+        self.add_prim_attr('vocab_size', vocab_size)
+        self.add_prim_attr('embedding_size', embedding_size)
+        
+        
+class ReduceLogSumExp(Primitive):
+    @prim_attr_register
+    def __init__(self, axis, keep_dims=False):
+        self.axis = axis
+        self.add_prim_attr('keep_dims', keep_dims)
+    
 class Flatten(Primitive):
     r"""
     Flattens a tensor without changing its batch size on the 0-th axis.

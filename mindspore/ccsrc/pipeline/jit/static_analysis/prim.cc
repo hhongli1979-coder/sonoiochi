@@ -50,6 +50,8 @@
 #include "utils/parallel_node_check.h"
 #include "utils/check_convert_utils.h"
 #include "frontend/operator/ops_front_infer_function.h"
+#include "frontend/optimizer/expander.h"
+#include "common/graph_kernel/adapter/expander.h"
 
 namespace mindspore {
 namespace abstract {
@@ -1249,7 +1251,34 @@ EvalResultPtr StandardPrimEvaluator::EvalPrim(const AnalysisEnginePtr &engine, c
       return std::make_shared<EvalResult>(abs_base, std::make_shared<AttrValueMap>(added_attrs));
     }
   }
+  
+  MS_LOG(ERROR)<<prim_->name();
+
   abs_base = eval_impl_.InferShapeAndType(engine, prim_, args);
+  if (abs_base==nullptr){
+    auto fg = std::make_shared<FuncGraph>();
+    AnfNodePtrList inputs;
+    inputs.emplace_back(NewValueNode(prim_));
+    for(auto abs:args){
+      auto tmp=NewValueNode(MakeValue(0));
+      tmp->set_abstract(abs);
+      inputs.emplace_back(std::move(tmp));
+    }
+    auto node=fg->NewCNode(inputs);
+    auto f = [](const CNodePtr &n) {
+        return true;
+    };
+    auto expand_n=graphkernel::TryExpandCNode(node, f);
+    if(expand_n!=nullptr){
+      auto expand_fg = GetCNodeFuncGraph(expand_n);
+      if (expand_fg != nullptr) {
+        abs_base=expand_fg->output()->abstract();
+        auto todos = TopoSort(expand_fg->get_return());
+        abs_base->todos = todos;
+      }
+    }
+  }
+
   MS_EXCEPTION_IF_NULL(abs_base);
   prim_->EndRecordAddAttr();
   const auto &added_attrs = prim_->evaluate_added_attrs();

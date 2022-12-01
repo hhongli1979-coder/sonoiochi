@@ -25,7 +25,7 @@ from mindspore.nn import TrainOneStepCell, WithLossCell
 from mindspore.nn.optim import Momentum
 from mindspore.ops import operations as P
 
-context.set_context(mode=context.GRAPH_MODE, device_target="GPU")
+context.set_context(mode=context.PYNATIVE_MODE, device_target="GPU",save_graphs=True,save_graphs_path="./graphs")
 
 
 def InitialLstmWeight(input_size, hidden_size, num_layers, bidirectional, has_bias=False):
@@ -67,7 +67,8 @@ class SentimentNet(nn.Cell):
         self.bidirectional = bidirectional
         self.batch_size = batch_size
 
-        self.embedding = nn.Embedding(vocab_size, embed_size, use_one_hot=False, embedding_table=Tensor(weight))
+        # self.embedding = nn.Embedding(vocab_size, embed_size, use_one_hot=False, embedding_table=Tensor(weight))
+        self.embedding = nn.Embedding(vocab_size, embed_size, use_one_hot=True, embedding_table=Tensor(weight))
         self.embedding.embedding_table.requires_grad = False
         self.trans = P.Transpose()
         self.perm = (1, 0, 2)
@@ -91,8 +92,9 @@ class SentimentNet(nn.Cell):
 
     def construct(self, inputs):
         embeddings = self.embedding(inputs)
+        # return embeddings
         embeddings = self.trans(embeddings, self.perm)
-        output, hidden = self.encoder(embeddings, self.h, self.c, self.w)
+        output, _,_,_,_= self.encoder(embeddings, self.h, self.c, self.w)
 
         output0 = self.slice1(output, (0, 0, 0), (1, 64, 200))
         output1 = self.slice2(output, (499, 0, 0), (1, 64, 200))
@@ -105,17 +107,14 @@ class SentimentNet(nn.Cell):
 batch_size = 64
 
 
-@pytest.mark.level1
-@pytest.mark.platform_x86_gpu_training
-@pytest.mark.env_onecard
 def test_LSTM():
-    num_epochs = 5
+    num_epochs = 1
     embed_size = 100
     num_hiddens = 100
     num_layers = 2
     bidirectional = True
     labels = 2
-    vocab_size = 252193
+    vocab_size = 1024
     max_len = 500
 
     weight = np.ones((vocab_size + 1, embed_size)).astype(np.float32)
@@ -137,53 +136,15 @@ def test_LSTM():
     train_features = Tensor(np.ones([64, max_len]).astype(np.int32))
     train_labels = Tensor(np.ones([64,]).astype(np.int32)[0:64])
     losses = []
+    import time
     for epoch in range(num_epochs):
+        start=time.time()
         loss = train_network(train_features, train_labels)
+        end=time.time()
+        print("epoch %s, total time : %s"%(epoch, end-start))
         losses.append(loss)
         print("loss:", loss.asnumpy())
     assert (losses[-1].asnumpy() < 0.01)
 
 
-@pytest.mark.level1
-@pytest.mark.platform_x86_gpu_training
-@pytest.mark.env_onecard
-def test_lstm_memory_opt():
-    """
-    Feature: Somas GPU kernel by kernel.
-    Description: LSTM with Somas GPU kernel by kernel.
-    Expectation: No exception.
-    """
-    context.set_context(mode=context.GRAPH_MODE, device_target="GPU", memory_optimize_level='O1')
-    num_epochs = 5
-    embed_size = 100
-    num_hiddens = 100
-    num_layers = 2
-    bidirectional = True
-    labels = 2
-    vocab_size = 252193
-    max_len = 500
-
-    weight = np.ones((vocab_size + 1, embed_size)).astype(np.float32)
-
-    net = SentimentNet(vocab_size=(vocab_size + 1), embed_size=embed_size,
-                       num_hiddens=num_hiddens, num_layers=num_layers,
-                       bidirectional=bidirectional, weight=weight,
-                       labels=labels, batch_size=batch_size)
-
-    learning_rate = 0.1
-    momentum = 0.9
-
-    optimizer = Momentum(filter(lambda x: x.requires_grad, net.get_parameters()), learning_rate, momentum)
-    criterion = nn.SoftmaxCrossEntropyWithLogits(sparse=True, reduction='mean')
-    net_with_criterion = WithLossCell(net, criterion)
-    train_network = TrainOneStepCell(net_with_criterion, optimizer)  # optimizer
-    train_network.set_train()
-
-    train_features = Tensor(np.ones([64, max_len]).astype(np.int32))
-    train_labels = Tensor(np.ones([64,]).astype(np.int32)[0:64])
-    losses = []
-    for epoch in range(num_epochs):
-        loss = train_network(train_features, train_labels)
-        losses.append(loss)
-        print("loss:", loss.asnumpy())
-    assert (losses[-1].asnumpy() < 0.01)
+test_LSTM()

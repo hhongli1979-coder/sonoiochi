@@ -119,29 +119,33 @@ class Embedding(Cell):
             self.init_tensor[self.padding_idx] = 0
             self.init_tensor = Tensor(self.init_tensor)
         self.embedding_table = Parameter(self.init_tensor, name='embedding_table')
-        self.expand = P.ExpandDims()
-        self.reshape_flat = P.Reshape()
-        self.shp_flat = (-1,)
-        self.gather = P.Gather()
-        self.one_hot = P.OneHot()
-        self.on_value = Tensor(1.0, self.dtype)
-        self.off_value = Tensor(0.0, self.dtype)
-        self.array_mul = P.MatMul()
-        self.reshape = P.Reshape()
+        # self.expand = P.ExpandDims()
+        # self.reshape_flat = P.Reshape()
+        # self.shp_flat = (-1,)
+        # self.gather = P.Gather()
+        # self.one_hot = P.OneHot()
+        # self.on_value = Tensor(1.0, self.dtype)
+        # self.off_value = Tensor(0.0, self.dtype)
+        # self.array_mul = P.MatMul()
+        # self.reshape = P.Reshape()
         self.get_shp = P.Shape()
+        
+        self.embedding=P.Embedding(vocab_size, embedding_size, use_one_hot)
 
     def construct(self, ids):
         out_shape = self.get_shp(ids) + (self.embedding_size,)
-        flat_ids = self.reshape_flat(ids, self.shp_flat)
+        # flat_ids = self.reshape_flat(ids, self.shp_flat)
 
-        if self.use_one_hot:
-            one_hot_ids = self.one_hot(flat_ids, self.vocab_size, self.on_value, self.off_value)
-            output_for_reshape = self.array_mul(one_hot_ids, self.embedding_table)
-        else:
-            output_for_reshape = self.gather(self.embedding_table, flat_ids, 0)
+        # if self.use_one_hot:
+        #     one_hot_ids = self.one_hot(flat_ids, self.vocab_size, self.on_value, self.off_value)
+        #     output_for_reshape = self.array_mul(one_hot_ids, self.embedding_table)
+        # else:
+        #     output_for_reshape = self.gather(self.embedding_table, flat_ids, 0)
 
-        output = self.reshape(output_for_reshape, out_shape)
-        return output
+        # output = self.reshape(output_for_reshape, out_shape)
+        # return output
+        
+        return self.embedding(ids, self.embedding_table, (-1,), out_shape, mstype.float16)
 
     def extend_repr(self):
         s = 'vocab_size={}, embedding_size={}, use_one_hot={}, embedding_table={}, dtype={}, padding_idx={}'.format(

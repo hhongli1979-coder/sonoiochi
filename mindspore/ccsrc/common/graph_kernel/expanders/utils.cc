@@ -55,38 +55,38 @@ inner::LiteGraphPtr OpDesc::Run(const BaseInfoList &inputs, const BaseInfoList &
 
 bool OpDesc::CheckOutputs() {
   // check the output shape/type/format are same as the original basic node's output.
-  const NodePtrList &outputs = gb.Get()->GetOutputs();
-  if (outputs.size() != this->outputs_info_.size()) {
-    MS_LOG(INFO) << "the output num was not equal to the original output num : " << outputs.size() << " vs "
-                 << outputs_info_.size();
-    return false;
-  }
-  for (size_t i = 0; i < outputs.size(); i++) {
-    if (outputs[i]->shape != outputs_info_[i].shape) {
-      std::ostringstream oss;
-      oss << "Op " << this->name_ << "'s output shape [";
-      for (auto s : outputs[i]->shape) {
-        oss << s << ",";
-      }
-      oss << "] is wrong. expect: [";
-      for (auto s : outputs_info_[i].shape) {
-        oss << s << ",";
-      }
-      oss << "]";
-      MS_LOG(INFO) << oss.str();
-      return false;
-    }
-    if (outputs[i]->type != outputs_info_[i].type) {
-      MS_LOG(INFO) << "Op " << this->name_ << "'s output type [" << outputs[i]->type << "] is wrong, expect: ["
-                   << outputs_info_[i].type << "]";
-      return false;
-    }
-    if (outputs[i]->format != outputs_info_[i].format) {
-      MS_LOG(INFO) << "Op " << this->name_ << "'s output format [" << outputs[i]->format << "] is wrong, expect: ["
-                   << outputs_info_[i].format << "]";
-      return false;
-    }
-  }
+  // const NodePtrList &outputs = gb.Get()->GetOutputs();
+  // if (outputs.size() != this->outputs_info_.size()) {
+  //   MS_LOG(INFO) << "the output num was not equal to the original output num : " << outputs.size() << " vs "
+  //                << outputs_info_.size();
+  //   return false;
+  // }
+  // for (size_t i = 0; i < outputs.size(); i++) {
+  //   if (outputs[i]->shape != outputs_info_[i].shape) {
+  //     std::ostringstream oss;
+  //     oss << "Op " << this->name_ << "'s output shape [";
+  //     for (auto s : outputs[i]->shape) {
+  //       oss << s << ",";
+  //     }
+  //     oss << "] is wrong. expect: [";
+  //     for (auto s : outputs_info_[i].shape) {
+  //       oss << s << ",";
+  //     }
+  //     oss << "]";
+  //     MS_LOG(INFO) << oss.str();
+  //     return false;
+  //   }
+  //   if (outputs[i]->type != outputs_info_[i].type) {
+  //     MS_LOG(INFO) << "Op " << this->name_ << "'s output type [" << outputs[i]->type << "] is wrong, expect: ["
+  //                  << outputs_info_[i].type << "]";
+  //     return false;
+  //   }
+  //   if (outputs[i]->format != outputs_info_[i].format) {
+  //     MS_LOG(INFO) << "Op " << this->name_ << "'s output format [" << outputs[i]->format << "] is wrong, expect: ["
+  //                  << outputs_info_[i].format << "]";
+  //     return false;
+  //   }
+  // }
   return true;
 }
 
