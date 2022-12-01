@@ -146,6 +146,9 @@ __global__ void InsertNormalDistRandomValue(size_t value_dim, size_t total_inser
       }
       continue;
     }
+    if (pos == 0) {
+      printf("lzylog run into insert normal dist random value\n");
+    }
 
     // 1. Copy state to local memory for performance.
     curandStatePhilox4_32_10_t localState = state[pos % total_thread_num];
@@ -158,6 +161,16 @@ __global__ void InsertNormalDistRandomValue(size_t value_dim, size_t total_inser
       x = curand_normal2(&localState);
       element_ptr[i] = (Value)(x.x) * stddev + mean;
       element_ptr[i + 1] = (Value)(x.y) * stddev + mean;
+      if (isnan(element_ptr[i]) || isnan(element_ptr[i + 1]) || isinf(element_ptr[i]) || isinf(element_ptr[i + 1])) {
+        printf("lzylog insert normal dist random find nan\n");
+        break;
+      }
+      if (element_ptr[i] > 1000000.0 || element_ptr[i] < -1000000.0) {
+        printf("lzylog insert normal dist random find big value\n");
+      }
+      if (element_ptr[i + 1] > 1000000.0 || element_ptr[i + 1] < -1000000.0) {
+        printf("lzylog insert normal dist random find big value\n");
+      }
     }
 
     // 3. Handle the last number.
@@ -218,12 +231,24 @@ __global__ void GetValues(size_t value_dim, size_t total_size, const int *indice
     if (indices[index] < 0) {
       continue;
     }
+    if (pos == 0) {
+      printf("lzylog run into get values\n");
+    }
 
     const size_t block_idx = indices[index] / elements_per_block;
     const size_t offset_in_block = indices[index] % elements_per_block;
 
     const size_t current_pos_in_block = offset_in_block * value_dim + offset;
     outputs[pos] = blocks_ptr[block_idx][current_pos_in_block];
+
+    if (isnan(outputs[pos]) || isinf(outputs[pos])) {
+      printf("lzylog get value find nan\n");
+      break;
+    }
+
+    if (outputs[pos] > 1000000.0 || outputs[pos] < -1000000.0) {
+      printf("lzylog get value find big value\n");
+    }
   }
 }
 
@@ -247,8 +272,19 @@ __global__ void InsertValues(size_t value_dim, size_t total_insert_size, const i
       continue;
     }
 
+    if (pos == 0) {
+      printf("lzylog run into insert values\n");
+    }
     const size_t current_pos_in_block = offset_in_block * value_dim + offset;
     blocks_ptr[block_idx][current_pos_in_block] = insert_values[pos];
+
+    if (isnan(insert_values[pos]) || isinf(insert_values[pos])) {
+      printf("lzylog insert value find nan\n");
+      break;
+    }
+    if (insert_values[pos] > 1000000.0 || insert_values[pos] < -1000000.0) {
+      printf("lzylog insert value find big value\n");
+    }
 
     // Update idle status.
     if (pos % value_dim == 0 && idle_flags_ptr[block_idx][offset_in_block]) {

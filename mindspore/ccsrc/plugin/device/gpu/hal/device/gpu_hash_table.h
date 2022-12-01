@@ -260,7 +260,8 @@ class GPUHashTable : public HashTable<Key, Value> {
   // The block size used to launch cuda kernel for inserting normal distribution random values.
   int random_gen_threads_per_block_{kBlockSize};
   // The grid size used to launch cuda kernel for inserting normal distribution random values.
-  int random_gen_block_count_{(kMaxThreadsPerBlockRandomGen - 1) / random_gen_threads_per_block_ + 1};
+  int random_gen_block_count_{
+    CUDA_BLOCKS_CAL(GET_CTX_DEVICE_ID, kMaxThreadsPerBlockRandomGen, random_gen_threads_per_block_)};
 
   // Permission threshold: When an element is accessed more than this threshold, it will be actually inserted into
   // the hash table.

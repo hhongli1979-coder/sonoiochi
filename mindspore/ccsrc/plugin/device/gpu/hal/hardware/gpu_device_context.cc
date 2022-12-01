@@ -665,6 +665,16 @@ bool GPUKernelExecutor::LaunchKernel(const CNodePtr &kernel, const std::vector<A
   if (stream == nullptr) {
     stream = GPUDeviceManager::GetInstance().default_stream();
   }
+  for (size_t i = 0; i < inputs.size(); i++) {
+    const auto &input = inputs[i];
+    size_t input_size = input->size / 4;
+    std::vector<float> h_vec(input_size);
+    cudaMemcpyAsync(h_vec.data(), input->addr, input->size, cudaMemcpyDeviceToHost,
+                    reinterpret_cast<cudaStream_t>(stream));
+    cudaStreamSynchronize(reinterpret_cast<cudaStream_t>(stream));
+    MS_LOG(WARNING) << "lzylog dump input for kernel[" << kernel->fullname_with_scope() << "] , input[" << i
+                    << "] : " << h_vec;
+  }
 
 #ifndef ENABLE_SECURITY
   const auto &profiler_inst = profiler::gpu::GPUProfiler::GetInstance();
@@ -697,6 +707,16 @@ bool GPUKernelExecutor::LaunchKernel(const CNodePtr &kernel, const std::vector<A
     return false;
   }
 
+  for (size_t i = 0; i < outputs.size(); i++) {
+    const auto &output = outputs[i];
+    size_t output_size = output->size / 4;
+    std::vector<float> h_vec(output_size);
+    cudaMemcpyAsync(h_vec.data(), output->addr, output->size, cudaMemcpyDeviceToHost,
+                    reinterpret_cast<cudaStream_t>(stream));
+    cudaStreamSynchronize(reinterpret_cast<cudaStream_t>(stream));
+    MS_LOG(WARNING) << "lzylog dump output for kernel[" << kernel->fullname_with_scope() << "] , output[" << i
+                    << "] : " << h_vec;
+  }
   return ret;
 }
 #ifndef ENABLE_SECURITY
