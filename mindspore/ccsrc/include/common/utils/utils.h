@@ -502,7 +502,6 @@ constexpr auto kResizeNearestNeighborV2DOpName = "ResizeNearestNeighborV2D";
 constexpr auto kReverseV2OpName = "ReverseV2";
 constexpr auto kReverseV2DOpName = "ReverseV2D";
 constexpr auto kReturnOpName = "Return";
-constexpr auto kROIAlignName = "ROIAlign";
 constexpr auto kROIAlignGradName = "ROIAlignGrad";
 constexpr auto kRpcRecvOpName = "RpcRecv";
 constexpr auto kRpcSendOpName = "RpcSend";
