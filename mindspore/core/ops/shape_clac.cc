@@ -53,7 +53,7 @@ abstract::AbstractBasePtr ShapeCalcInfer(const abstract::AnalysisEnginePtr &, co
     MS_EXCEPTION_IF_NULL(input_args[i]);
     auto value_ptr = input_args[i]->BuildValue();
     bool use_value = (indices.find(static_cast<int64_t>(i)) != indices.end());
-    if (input_args[i]->isa<abstract::AbstractTensorPtr>()) {
+    if (input_args[i]->isa<abstract::AbstractTensor>()) {
       if (use_value) {
         if (value_ptr == nullptr || !value_ptr->isa<tensor::Tensor>()) {
           static_infer = false;
