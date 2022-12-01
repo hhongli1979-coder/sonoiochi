@@ -33,6 +33,7 @@ from mindspore import context
 from mindspore import log as logger
 from mindspore._extends.remote import kernel_build_server
 from mindspore.common.tensor import Tensor as PythonTensor
+from mindspore.common.parameter import Parameter as PythonParameter
 from mindspore.common.sparse_tensor import CSRTensor as PythonCSRTensor
 from mindspore.common.sparse_tensor import COOTensor as PythonCOOTensor
 from mindspore.common.sparse_tensor import RowTensor as PythonRowTensor
@@ -50,6 +51,8 @@ from mindspore.common.mutable import mutable
 ms_compile_cache = set()
 # store cell compiled pipeline cache,
 cells_compile_cache = {}
+# used for MSAdapter.
+ms_adapter_config = {"Tensor": None, "Parameter": None, "convert_object_map": {}}
 
 BROADCAST_PHASE = "_broadcast_"
 _PYNATIVE_PARALLEL_FUNC_NAME = "after_shard"
@@ -66,6 +69,11 @@ def _convert_python_data(data):
         data, a data convert C++ to python
     """
     if isinstance(data, Tensor) and not isinstance(data, PythonTensor):
+        if data.need_adapted:
+            PythonAdapterTensor = ms_adapter_config["Tensor"]
+            if PythonAdapterTensor is None:
+                raise ValueError("Before using Tensor in MSAdapter, please call 'set_adapter_config'.")
+            return PythonAdapterTensor(data)
         return PythonTensor(data, internal=True)
     if isinstance(data, CSRTensor) and not isinstance(data, PythonCSRTensor):
         return PythonCSRTensor(csr_tensor=data)
@@ -874,6 +882,18 @@ def jit_class(cls):
     return cls
 
 
+def set_adapter_config(config):
+    if not isinstance(config, dict):
+        raise TypeError(f"The input argument of 'set_adapter_config' should be a dict, but got {config}.")
+    global ms_adapter_config
+    for key, value in config.items():
+        if key not in ms_adapter_config:
+            raise ValueError(f"Wrong key in adapter config: {key}")
+        if key == "Tensor":
+            setattr(value, "__adapter_tensor__", True)
+        ms_adapter_config[key] = value
+
+
 def _function_forbid_reuse(func):
     if not inspect.isfunction(func):
         raise TypeError(f'Decorator _function_forbid_reuse can only be used for function type, but got {func}.')
@@ -1535,4 +1555,4 @@ def _generate_pair_password(obf_password):
 _cell_graph_executor = _CellGraphExecutor()
 _pynative_executor = _PyNativeExecutor()
 
-__all__ = ['ms_function', 'ms_memory_recycle', 'ms_class', 'jit', 'jit_class']
+__all__ = ['ms_function', 'ms_memory_recycle', 'ms_class', 'jit', 'jit_class', 'set_adapter_config']

@@ -427,6 +427,7 @@ BuiltInTypeMap &GetMethodMap() {
        {"trunc", std::string("trunc")},                                    // trunc()
        {"where", std::string("where")},                                    // where()
        {"imag", std::string("imag")},                                      // imag()
+       {"cast_to_adapter_tensor", std::string("cast_to_adapter_tensor")},  // cast_to_adapter_tensor()
      }},
     {kObjectTypeRowTensorType,
      {

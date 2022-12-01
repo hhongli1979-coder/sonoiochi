@@ -35,7 +35,7 @@ from ...ops.composite import tail, MultitypeFuncGraph, env_get, hyper_add, \
 from ...ops.composite.multitype_ops import _constexpr_utils as const_utils
 from ...ops.composite.multitype_ops import _compile_utils as compile_utils
 from ...ops.operations.math_ops import Median
-from ...ops.operations._inner_ops import Format, issubclass_
+from ...ops.operations._inner_ops import Format, issubclass_, ConvertTensor
 from ...ops.operations import _csr_ops
 from ...ops.operations import _map_tensor_ops
 from ...ops.primitive import constexpr
@@ -57,6 +57,7 @@ _mean_keepdims = P.ReduceMean(True)
 _csr_mm = _csr_ops.CSRMM()
 _addcdiv = P.Addcdiv()
 _addcmul = P.Addcmul()
+_convert_tensor = ConvertTensor()
 
 itemsize_map = {mstype.bool_: 1, mstype.int8: 1, mstype.uint8: 1,
                 mstype.float16: 2, mstype.int16: 2, mstype.uint16: 2,
@@ -4002,3 +4003,10 @@ def imag(input):
     Returns a new tensor containing imaginary value of the input.
     """
     return F.imag(input)
+
+
+def cast_to_adapter_tensor(input):
+    r"""
+    Convert a tensor to adapter tensor.
+    """
+    return _convert_tensor(input, True)

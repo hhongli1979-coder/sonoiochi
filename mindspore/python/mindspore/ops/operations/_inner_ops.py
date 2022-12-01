@@ -2355,3 +2355,15 @@ class IsInstance(PrimitiveWithInfer):
                'dtype': mstype.type_type,
                'value': value}
         return out
+
+class ConvertTensor(Primitive):
+    """
+    Convert a tensor to adapter tensor.
+
+    Inputs:
+        x (Tensor)
+        need_adpated (bool) Default: False.
+    """
+    @prim_attr_register
+    def __init__(self):
+        pass
