@@ -233,6 +233,9 @@ class BatchNorm1d(_BatchNorm):
     @constexpr
     def _check_input_dim(shape, cls_name):
         dim = len(shape)
+        if dim == 1 and shape[0] == -2:
+            """ dynamic rank """
+            return
         if dim != 2:
             raise ValueError(f"For '{cls_name}', the in_shape must have 2 dims, but got {dim}.")
 
@@ -327,6 +330,9 @@ class BatchNorm2d(_BatchNorm):
     @constexpr
     def _check_input_dim(shape, cls_name):
         dim = len(shape)
+        if dim == 1 and shape[0] == -2:
+            """ dynamic rank """
+            return
         if dim != 4:
             raise ValueError(f"For '{cls_name}', the in_shape must have 4 dims, but got {dim}.")
 
@@ -423,6 +429,9 @@ class BatchNorm3d(Cell):
     @constexpr
     def _check_input_dim(shape, cls_name):
         dim = len(shape)
+        if dim == 1 and shape[0] == -2:
+            """ dynamic rank """
+            return
         if dim != 5:
             raise ValueError(f"For '{cls_name}', the in_shape must have 5 dims, but got {dim}.")
 
