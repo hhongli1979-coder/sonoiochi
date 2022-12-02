@@ -67,7 +67,6 @@ class DataDumper {
  private:
   void ReleaseDevMem(void **ptr) const noexcept;
 #ifndef ENABLE_SECURITY
-  bool KernelNeedDump(const CNodePtr &kernel) const;
   void SetOpMappingInfo(NotNull<aicpu::dump::OpMappingInfo *> dump_info) const;
 #endif
   void SetOpDebugMappingInfo(const NotNull<aicpu::dump::OpMappingInfo *> dump_info) const;

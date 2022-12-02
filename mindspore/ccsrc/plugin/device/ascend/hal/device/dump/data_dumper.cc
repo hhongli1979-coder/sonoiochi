@@ -35,6 +35,7 @@
 #include "utils/ms_context.h"
 #ifndef ENABLE_SECURITY
 #include "debug/data_dump/dump_json_parser.h"
+#include "plugin/device/ascend/hal/device/dump/utils.h"
 #endif
 #ifdef ENABLE_DEBUGGER
 #include "debug/debugger/debugger.h"
@@ -212,16 +213,6 @@ void DataDumper::SetOpMappingInfo(NotNull<aicpu::dump::OpMappingInfo *> dump_inf
     MS_LOG(INFO) << "Invalid ctrl tensor device address";
   }
   MS_LOG(INFO) << "SetOpMappinglnfo End.";
-}
-
-bool DataDumper::KernelNeedDump(const CNodePtr &kernel) const {
-  if (AnfAlgo::GetKernelType(kernel) != TBE_KERNEL && AnfAlgo::GetKernelType(kernel) != AICPU_KERNEL &&
-      AnfAlgo::GetKernelType(kernel) != AKG_KERNEL) {
-    return false;
-  }
-  MS_EXCEPTION_IF_NULL(kernel);
-  // dump all kernel if mode is set 0 in data_dump.json
-  return DumpJsonParser::GetInstance().NeedDump(kernel->fullname_with_scope());
 }
 #endif
 
