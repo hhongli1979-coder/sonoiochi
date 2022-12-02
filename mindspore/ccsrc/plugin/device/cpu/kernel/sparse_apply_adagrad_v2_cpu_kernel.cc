@@ -218,7 +218,8 @@ bool SparseApplyAdagradV2CpuKernelMod::LaunchKernel(const std::vector<kernel::Ad
         }
       }
     };
-    ParallelLaunch(task, indices_size_, 0);
+    CPUKernelUtils::ParallelFor(task, batch_size_);
+
     // apply offset to all address pointers.
     var += var_inner_size_;
     accum += var_inner_size_;
