@@ -75,6 +75,12 @@ bool AicpuExtInfoHandler::Parse(const std::string &ext_info) {
           return false;
         }
         break;
+      case kernel::FWK_ADPT_EXT_ASYNCWAIT:
+        if (!ParseExtAsyncWait(aicpu_ext_info)) {
+          MS_LOG(ERROR) << "Parse aicpu_ext_info async wait failed, node: " << node_name_;
+          return false;
+        }
+        break;
       default:
         MS_LOG(INFO) << "Ignore Node:" << node_name_ << " infoType:" << aicpu_ext_info->infoType
                      << " infoLen:" << aicpu_ext_info->infoLen;
@@ -141,6 +147,20 @@ bool AicpuExtInfoHandler::ParseExtOutputShape(AicpuExtInfo *aicpu_ext_info) {
   for (uint32_t index = 0; index < output_num_; ++index) {
     (void)output_shape_and_type_.emplace_back(&output[index]);
   }
+  return true;
+}
+
+bool AicpuExtInfoHandler::ParseExtAsyncWait(AicpuExtInfo *aicpu_ext_info) {
+  auto need_len = sizeof(AsyncWaitInfo);
+  MS_EXCEPTION_IF_NULL(aicpu_ext_info);
+  if (aicpu_ext_info->infoLen != need_len) {
+    MS_LOG(ERROR) << "Node:" << node_name_
+                  << " parse aicpu_ext_info async wait failed, aicpu_ext_info->infoLen:" << aicpu_ext_info->infoLen
+                  << " need_len:" << need_len;
+    return false;
+  }
+
+  async_wait_ = reinterpret_cast<AsyncWaitInfo *>(aicpu_ext_info->infoMsg);
   return true;
 }
 
@@ -237,6 +257,16 @@ void AicpuExtInfoHandler::GetShapeAndType(const NotNull<const AicpuShapeAndType 
   }
   MS_LOG(DEBUG) << "Debug ms_type:" << ms_type;
   *data_type = static_cast<TypeId>(ms_type);
+}
+
+bool AicpuExtInfoHandler::UpdateEventId(const uint32_t event_id) {
+  if (async_wait_ == nullptr) {
+    MS_LOG(ERROR) << "async_wait_ is nullptr";
+    return false;
+  }
+  async_wait_->waitType = 1U;
+  async_wait_->waitId = event_id;
+  return true;
 }
 }  // namespace ascend
 }  // namespace device

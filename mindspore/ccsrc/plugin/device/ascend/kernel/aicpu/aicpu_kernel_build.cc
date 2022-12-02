@@ -25,7 +25,6 @@
 #include "include/common/utils/utils.h"
 #include "runtime/device/kernel_runtime.h"
 #include "plugin/device/ascend/kernel/aicpu/aicpu_kernel_mod.h"
-#include "plugin/device/ascend/kernel/aicpu/dynamic_aicpu_kernel_mod.h"
 #include "proto/tensor.pb.h"
 #include "proto/tensor_shape.pb.h"
 #include "proto/attr.pb.h"
@@ -425,6 +424,21 @@ uint64_t SetExtInfoOutputShapeType(char *ext_info_buf, uint64_t ext_info_offset,
   return ext_info_offset;
 }
 
+uint64_t SetExtInfoAsyncWait(char *ext_info_buf, uint64_t ext_info_offset) {
+  // deal1: unknown shape type
+  auto *info = reinterpret_cast<ExtInfo *>(ext_info_buf + ext_info_offset);
+  info->infoType = static_cast<int32_t>(FWK_ADPT_EXT_ASYNCWAIT);
+  info->infoLen = sizeof(AsyncWait);
+  ext_info_offset += kExtInfoHeadSize;
+  AsyncWait *wait_info = reinterpret_cast<AsyncWait *>(ext_info_buf + ext_info_offset);
+  wait_info->waitType = FWK_ADPT_WAIT_TYPE_NULL;
+  wait_info->waitId = 0;
+  wait_info->timeOut = 0;
+  wait_info->reserved = 0;
+  ext_info_offset += info->infoLen;
+  return ext_info_offset;
+}
+
 void CreateExtInfo(const std::shared_ptr<AnfNode> &anf_node, const std::shared_ptr<AicpuOpKernelMod> &kernel_mod_ptr) {
   MS_EXCEPTION_IF_NULL(anf_node);
   MS_EXCEPTION_IF_NULL(kernel_mod_ptr);
@@ -432,7 +446,8 @@ void CreateExtInfo(const std::shared_ptr<AnfNode> &anf_node, const std::shared_p
     return;
   }
 
-  if (!common::AnfAlgo::IsDynamicShape(anf_node)) {
+  auto op_name = common::AnfAlgo::GetCNodeName(anf_node);
+  if (!common::AnfAlgo::IsDynamicShape(anf_node) && op_name != kGetNextOpName) {
     return;
   }
 
@@ -451,18 +466,25 @@ void CreateExtInfo(const std::shared_ptr<AnfNode> &anf_node, const std::shared_p
   // 3.addr:output ShapeAndType
   ext_info_len += ext_info_head_len + output_num * sizeof(ShapeAndType);
 
+  // 4.addr:getnext async wait
+  if (op_name == kGetNextOpName) {
+    ext_info_len += (ext_info_head_len + sizeof(AsyncWait));
+  }
+
   uint64_t ext_info_offset = ext_info.size();
   ext_info.resize(ext_info_len, 0);
   char *ext_info_buf = ext_info.data();
 
   UnknowShapeOpType shape_type = UnknowShapeOpType::DEPEND_IN_SHAPE;
-  auto op_name = common::AnfAlgo::GetCNodeName(anf_node);
   if (IsOneOfComputeDepend(op_name)) {
     shape_type = UnknowShapeOpType::DEPEND_COMPUTE;
   }
   ext_info_offset = SetExtInfoShapeType(ext_info_buf, ext_info_offset, shape_type);
   ext_info_offset = SetExtInfoInputShapeType(ext_info_buf, ext_info_offset, anf_node, input_num);
   ext_info_offset = SetExtInfoOutputShapeType(ext_info_buf, ext_info_offset, anf_node, output_num);
+  if (op_name == kGetNextOpName) {
+    ext_info_offset = SetExtInfoAsyncWait(ext_info_buf, ext_info_offset);
+  }
 
   MS_LOG(INFO) << "Check ext_info_len:" << ext_info_len << " ext_info_offset:" << ext_info_offset;
   // set ext info
@@ -476,11 +498,9 @@ KernelModPtr AicpuOpBuild(const std::shared_ptr<AnfNode> &anf_node) {
     op_name = kInitData;
   }
   std::shared_ptr<AicpuOpKernelMod> kernel_mod_ptr;
-  if (common::AnfAlgo::IsDynamicShape(anf_node)) {
-    kernel_mod_ptr = std::make_shared<DynamicAicpuOpKernelMod>(anf_node);
-  } else {
-    kernel_mod_ptr = std::make_shared<AicpuOpKernelMod>(anf_node);
-  }
+
+  kernel_mod_ptr = std::make_shared<AicpuOpKernelMod>(anf_node);
+
   MS_EXCEPTION_IF_NULL(kernel_mod_ptr);
   kernel_mod_ptr->SetNodeName(op_name);
   if (!CreateNodeDefBytes(anf_node, kernel_mod_ptr)) {

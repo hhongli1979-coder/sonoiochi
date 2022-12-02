@@ -29,7 +29,7 @@ AicpuTask::AicpuTask(const ModelContext &model_context, const std::shared_ptr<Ai
       task_info_(task_info),
       stream_(nullptr),
       args_(nullptr),
-      ext_info_(nullptr),
+      ext_info_addr_(nullptr),
       input_output_addr_(nullptr),
       io_addrs_size_(0),
       args_size_(0) {
@@ -47,10 +47,10 @@ AicpuTask::AicpuTask(const ModelContext &model_context, const std::shared_ptr<Ai
 
 AicpuTask::~AicpuTask() {
   ReleaseRtMem(&args_);
-  ReleaseRtMem(&ext_info_);
+  ReleaseRtMem(&ext_info_addr_);
   stream_ = nullptr;
   args_ = nullptr;
-  ext_info_ = nullptr;
+  ext_info_addr_ = nullptr;
   input_output_addr_ = nullptr;
 }
 
@@ -118,27 +118,23 @@ void AicpuTask::SetAicpuParamHead(uint32_t args_size, uint32_t io_addrs_num) {
   aicpu_param_head.length = args_size;
   aicpu_param_head.ioAddrNum = io_addrs_num;
 
-  MS_EXCEPTION_IF_NULL(task_info_);
-  const auto &ext_info = task_info_->ext_info();
-  uint32_t ext_size = SizeToUint(ext_info.size());
-  if (ext_info.empty()) {
+  const auto &ext_info_handler = task_info_->ext_info_handler();
+  if (ext_info_handler == nullptr || ext_info_handler->GetExtInfoLen() == 0) {
     aicpu_param_head.extInfoLength = 0;
     aicpu_param_head.extInfoAddr = 0;
   } else {
-    rtError_t flag = rtMalloc(&ext_info_, ext_size, RT_MEMORY_HBM);
+    uint32_t ext_size = ext_info_handler->GetExtInfoLen();
+    rtError_t flag = rtMalloc(&ext_info_addr_, ext_size, RT_MEMORY_HBM);
     if (flag != RT_ERROR_NONE) {
       MS_LOG(EXCEPTION) << "Call rt api rtMalloc failed, ret: " << flag;
     }
-
-    flag = aclrtMemcpy(ext_info_, ext_size, const_cast<void *>(static_cast<const void *>(ext_info.data())), ext_size,
-                       ACL_MEMCPY_HOST_TO_DEVICE);
+    flag = aclrtMemcpy(ext_info_addr_, ext_size, ext_info_handler->GetExtInfo(), ext_size, ACL_MEMCPY_HOST_TO_DEVICE);
     if (flag != RT_ERROR_NONE) {
       MS_LOG(EXCEPTION) << "Call rt api rtMemcpy failed, ret: " << flag;
     }
-
     MS_LOG(INFO) << "ext info size: " << ext_size;
     aicpu_param_head.extInfoLength = ext_size;
-    aicpu_param_head.extInfoAddr = reinterpret_cast<uintptr_t>(ext_info_);
+    aicpu_param_head.extInfoAddr = reinterpret_cast<uintptr_t>(ext_info_addr_);
   }
 
   // Memcpy AicpuParamHead

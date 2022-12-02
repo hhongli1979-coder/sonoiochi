@@ -368,11 +368,25 @@ struct ExtInfo {
   char infoMsg[0];   // extend value
 } __attribute__((packed));
 
+struct AsyncWait {
+  uint8_t waitType;  // wait type, FWK_ADPT_WAIT_TYPE_EVENT: event wait
+  uint32_t waitId;   // wait id
+  uint32_t timeOut;
+  uint64_t reserved;
+} __attribute__((packed));
+
+enum FWKExtWaitType {
+  FWK_ADPT_WAIT_TYPE_NULL = 0,
+  FWK_ADPT_WAIT_TYPE_EVENT,
+  FWK_ADPT_WAIT_TYPE_INVALID
+};
+
 // Extend Info type for task
 enum FWKTaskExtInfoType {
   FWK_ADPT_EXT_SHAPE_TYPE = 0,
   FWK_ADPT_EXT_INPUT_SHAPE,
   FWK_ADPT_EXT_OUTPUT_SHAPE,
+  FWK_ADPT_EXT_ASYNCWAIT,
   FWK_ADPT_EXT_INVALID
 };
 
