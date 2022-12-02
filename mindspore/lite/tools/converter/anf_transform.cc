@@ -77,6 +77,7 @@
 #include "tools/optimizer/graph/clip_convert_activation_pass.h"
 #include "tools/optimizer/graph/mul_constant_pass.h"
 #include "tools/optimizer/graph/update_conv2d_param_pass.h"
+#include "tools/optimizer/graph/convert_custom_ops_pass.h"
 #include "tools/optimizer/graph/infershape_pass.h"
 #include "tools/optimizer/graph/slice_prepose_pass.h"
 #include "tools/optimizer/graph/control_flow_pass.h"
@@ -477,6 +478,7 @@ int AnfTransform::RunConvertPass(const FuncGraphPtr &old_graph, const std::share
   convert_pm->AddPass(std::make_shared<opt::InferShapePass>(param->fmk_type, param->train_model));
   convert_pm->AddPass(std::make_shared<opt::CastOpAdjust>());
   convert_pm->AddPass(std::make_shared<opt::UpdateConv2DParamPass>());
+  convert_pm->AddPass(std::make_shared<opt::ConvertCustomOpsPass>());
   optimizer->AddPassManager(convert_pm);
   if (optimizer->Optimize(old_graph) == nullptr) {
     MS_LOG(ERROR) << "run graph convert pass failed.";

@@ -194,6 +194,10 @@ int MindirAdjust::AdjustInputDataType(AnfNodePtr anf_node) {
   MS_CHECK_TRUE_MSG(anf_node != nullptr, RET_ERROR, "anf_node is nullptr");
   auto param_node = anf_node->cast<ParameterPtr>();
   MS_CHECK_TRUE_MSG(param_node != nullptr, RET_ERROR, "param_node is nullptr");
+  if (param_node->has_default() && param_node->default_param()->isa<tensor::MapTensor>()) {
+    MS_LOG(INFO) << anf_node->fullname_with_scope() << " is a MapTensor, no need to AdjustInputDataType";
+    return RET_OK;
+  }
   auto abstract = param_node->abstract();
   MS_CHECK_TRUE_MSG(abstract != nullptr, RET_ERROR, "abstract is nullptr");
   auto abstract_tensor = abstract->cast<abstract::AbstractTensorPtr>();
