@@ -150,7 +150,7 @@ def get_cdist_vmap_rule(prim, axis_size):
     return vmap_rule
 
 
-@vmap_rules_getters.register(math_ops.STFT)
+@vmap_rules_getters.register(P.STFT)
 def get_stft_vmap_rule(prim, axis_size):
     """VmapRule for `stft` operation."""
     if hasattr(prim, 'batch_rank'):

@@ -65,15 +65,13 @@ class STFTCpuKernelMod : public NativeCpuKernelMod, public MatchKernelHelper<STF
                     const std::vector<kernel::AddressPtr> &outputs);
 
   std::string kernel_type_{"Unknown"};
-  TypeId input_type_1_{kTypeUnknown};
-  TypeId input_type_2_{kTypeUnknown};
-  TypeId output_type_{kTypeUnknown};
-  std::vector<int64_t> input_shape_1_;
-  std::vector<int64_t> input_shape_2_;
-  std::vector<int64_t> output_shape_;
+
+  TypeId window_type_{kTypeUnknown};
+
+  std::vector<int64_t> signal_shape_;
+
   bool normalized_;
   bool onesided_;
-  bool return_complex_;
   bool has_batches_{false};
 
   int64_t n_fft_;
@@ -81,7 +79,7 @@ class STFTCpuKernelMod : public NativeCpuKernelMod, public MatchKernelHelper<STF
   int64_t hop_length_;
   int64_t win_length_;
   int64_t batches_{1};  // batch size when input is 2D (without vmap)
-  int64_t input_len_;   // last dimension of input
+  int64_t signal_len_;   // last dimension of input
   int64_t n_frames_;    // num of windows
   int64_t window_left_;
   bool pad_window_{false};

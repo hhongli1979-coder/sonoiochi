@@ -24,7 +24,6 @@ from mindspore.ops.primitive import constexpr
 from mindspore.ops import operations as P
 from mindspore.ops import composite as C
 from mindspore.ops.operations._inner_ops import Cummin
-from mindspore.ops.operations.math_ops import STFT
 from mindspore.ops.operations.math_ops import ReduceStd
 from mindspore.ops.operations.math_ops import Logit
 from mindspore.ops.operations.math_ops import LuUnpack
@@ -7279,7 +7278,7 @@ def stft(x, n_fft, hop_length=None, win_length=None, window=None, center=True,
         else:
             raise ValueError(
                 f"Expected a 1-D tensor or a 2-D tensor, but got {signal_dim}")
-    stft_ = STFT(n_fft, hop_length, win_length,
+    stft_ = P.STFT(n_fft, hop_length, win_length,
                  normalized, onesided, return_complex)
     return stft_(x, window)
 

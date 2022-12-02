@@ -83,26 +83,15 @@ struct Trans2R {
 
 bool STFTCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
                             const std::vector<KernelTensorPtr> &outputs) {
-  if (!base_operator) {
-    MS_LOG(ERROR) << "For " << kernel_type_ << ", cast " << kernel_type_ << " ops failed!";
-    return false;
-  }
+  MS_EXCEPTION_IF_NULL(base_operator);
   kernel_name_ = base_operator->name();
+
   batch_rank_ = base_operator->get_batch_rank();
 
   auto kernel_ptr = std::dynamic_pointer_cast<ops::STFT>(base_operator);
   n_fft_ = kernel_ptr->get_n_fft();
   hop_length_ = kernel_ptr->get_hop_length();
-  if (hop_length_ <= 0) {
-    MS_LOG(ERROR) << "For" << kernel_name_ << ", expected hop_length > 0, but got hop_length=" << hop_length_ << ".";
-    return false;
-  }
   win_length_ = kernel_ptr->get_win_length();
-  if (win_length_ <= 0 || win_length_ > n_fft_) {
-    MS_LOG(ERROR) << "For" << kernel_name_ << ", expected 0 < win_length <= n_fft_, but got win_length=" << win_length_
-                  << ".";
-    return false;
-  }
   if (win_length_ < n_fft_) {
     pad_window_ = true;
   }
@@ -118,16 +107,8 @@ bool STFTCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::vec
   } else {
     fft_length_ = n_fft_;
   }
-  return_complex_ = kernel_ptr->get_return_complex();
 
-  if (inputs.size() != kSTFTInputsNum || outputs.size() != kSTFTOutputsNum) {
-    MS_LOG(ERROR) << "For" << kernel_name_ << ": input and output size should be " << kSTFTInputsNum << " and "
-                  << kSTFTOutputsNum << ", but get " << inputs.size() << " and " << outputs.size();
-    return false;
-  }
-  input_type_1_ = inputs[kIndex0]->GetDtype();
-  input_type_2_ = inputs[kIndex1]->GetDtype();
-  output_type_ = outputs[kIndex0]->GetDtype();
+  window_type_ = inputs[kIndex1]->GetDtype();\
 
   if (!MatchKernelFunc(base_operator, inputs, outputs)) {
     return false;
@@ -143,58 +124,32 @@ int STFTCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::ve
     return ret;
   }
 
-  input_shape_1_ = inputs[kIndex0]->GetShapeVector();
-  input_shape_2_ = inputs[kIndex1]->GetShapeVector();
-  output_shape_ = outputs[kIndex0]->GetShapeVector();
+  signal_shape_ = inputs[kIndex0]->GetShapeVector();
   // input shape (vmap_B, [batches], input_len)
   // window shape (vmap_B, win_length)
   // output shape (vmap_B, [batches], fft_length_, n_frames, [2])
   // get vmap batch size
   for (int64_t index = 0; index < batch_rank_; index++) {
-    if (input_shape_1_[index] != input_shape_2_[index]) {
-      MS_LOG(ERROR) << "For '" << kernel_name_ << "', the batch dimensions of two input should be the same but got "
-                    << "one batch dimension shape input=" << input_shape_1_[index]
-                    << " window=" << input_shape_2_[index];
-      return KRET_RESIZE_FAILED;
-    }
-    vmap_batches_ *= input_shape_1_[index];
+    vmap_batches_ *= signal_shape_[index];
   }
-  int64_t in_shape_size_1 = static_cast<int64_t>(input_shape_1_.size());
-  int64_t in_shape_size_2 = static_cast<int64_t>(input_shape_2_.size());
+  int64_t in_shape_size_1 = static_cast<int64_t>(signal_shape_.size());
   // check input is 1D or 2D
   if (in_shape_size_1 - batch_rank_ == kSTFTInputMinDim) {
     has_batches_ = false;
     batches_ = kSTFTNum1;
-    input_len_ = input_shape_1_[batch_rank_];
+    signal_len_ = signal_shape_[batch_rank_];
   } else if (in_shape_size_1 - batch_rank_ == kSTFTInputMaxDim) {
     has_batches_ = true;
-    batches_ = input_shape_1_[batch_rank_];
-    input_len_ = input_shape_1_[batch_rank_ + kIndex1];
+    batches_ = signal_shape_[batch_rank_];
+    signal_len_ = signal_shape_[batch_rank_ + kIndex1];
   } else {
     MS_LOG(ERROR) << "For '" << kernel_name_ << "', the dimension of input should be in ["
                   << kSTFTInputMinDim + batch_rank_ << ", " << kSTFTInputMaxDim + batch_rank_ << "], but got "
                   << in_shape_size_1 << ".";
     return KRET_RESIZE_FAILED;
   }
-  // check window is 1D
-  if (in_shape_size_2 != kSTFTInputMinDim + batch_rank_) {
-    MS_LOG(ERROR) << "For '" << kernel_name_ << "', the dimension of window should be "
-                  << kSTFTInputMinDim + batch_rank_ << ", but got a" << in_shape_size_2 << "D Tensor.";
-    return KRET_RESIZE_FAILED;
-  }
-  if (input_shape_2_[batch_rank_] != win_length_) {
-    MS_LOG(ERROR) << "For '" << kernel_name_ << "', expected the size of window equal to win_length=" << win_length_
-                  << ", but got window with size " << input_shape_2_[batch_rank_] << ".";
-    return KRET_RESIZE_FAILED;
-  }
-
-  if (n_fft_ <= kSTFTNum0 || n_fft_ >= input_len_) {
-    MS_LOG(ERROR) << "For '" << kernel_name_ << "', expected 0 < n_fft < " << input_len_ << ", but got n_fft=" << n_fft_
-                  << ".";
-    return KRET_RESIZE_FAILED;
-  }
   // for window padding
-  switch (input_type_2_) {
+  switch (window_type_) {
     case kNumberTypeFloat32:
       (void)workspace_size_list_.emplace_back((sizeof(float) * n_fft_));
       break;
@@ -208,18 +163,15 @@ int STFTCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::ve
       (void)workspace_size_list_.emplace_back((sizeof(complex128) * n_fft_));
       break;
     default:
-      MS_LOG(ERROR) << "STFT kernel does not support " << TypeIdToString(input_type_2_);
+      MS_LOG(ERROR) << "STFT kernel does not support " << TypeIdToString(window_type_);
       return KRET_RESIZE_FAILED;
   }
 
-  n_frames_ = 1 + (input_len_ - n_fft_) / hop_length_;
+  n_frames_ = 1 + (signal_len_ - n_fft_) / hop_length_;
   window_left_ = (n_fft_ - win_length_) / kSTFTNum2;
 
   // for calculate index
   w_skip_ = n_frames_;
-  if (!return_complex_) {
-    w_skip_ *= kSTFTNum2;
-  }
   parallel_num_ = static_cast<size_t>(batches_ * fft_length_);
   return KRET_OK;
 }
@@ -239,18 +191,12 @@ bool STFTCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr> &input
     // padding
     int64_t index = 0;
     if (pad_window_) {
-      S window_zero = static_cast<S>(0);
-      for (; index < window_left_; index++) {
-        window_paded[index] = window_zero;
-      }
-      for (; index < window_left_ + win_length_; index++) {
-        window_paded[index] = window[index - window_left_];
-      }
-      for (; index < n_fft_; index++) {
-        window_paded[index] = window_zero;
+      memset(static_cast<void *>(window_paded), 0, workspace[kIndex0]->size);
+      for (; index < win_length_; ++index) {
+        window_paded[window_left_ + index] = window[index];
       }
     } else {
-      for (; index < n_fft_; index++) {
+      for (; index < n_fft_; ++index) {
         window_paded[index] = window[index];
       }
     }
@@ -263,7 +209,7 @@ bool STFTCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr> &input
       for (size_t i = start; i < end; i++) {
         int64_t batch_index = i / this->fft_length_;
         int64_t w = i % this->fft_length_;
-        int64_t input_index_start = batch_index * this->input_len_;
+        int64_t input_index_start = batch_index * this->signal_len_;
         int64_t output_index = i * this->w_skip_;
         for (int64_t m = 0; m < this->n_frames_; m++) {
           this->temp_ = kSTFTComplexZero;
@@ -282,7 +228,7 @@ bool STFTCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr> &input
     };
     ParallelLaunchAutoSearch(task, parallel_num_, this, &parallel_search_info_, pool_);
 
-    input1 += batches_ * input_len_;
+    input1 += batches_ * signal_len_;
     window += win_length_;
     output += batches_ * fft_length_ * w_skip_;
   }
@@ -295,68 +241,36 @@ bool STFTCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr> &input
 
 const std::vector<std::pair<KernelAttr, STFTCpuKernelMod::KernelRunFunc>> &STFTCpuKernelMod::GetFuncList() const {
   static const std::vector<std::pair<KernelAttr, STFTCpuKernelMod::KernelRunFunc>> func_list = {
-    {STFT_CPU_MATCH(kNumberTypeFloat32, kNumberTypeFloat32, kNumberTypeFloat32, float, float, float, GetCFromR,
-                    GetCFromR, Trans2R)},
     {STFT_CPU_MATCH(kNumberTypeFloat32, kNumberTypeFloat32, kNumberTypeComplex64, float, float, complex64, GetCFromR,
                     GetCFromR, Trans2C64)},
-    {STFT_CPU_MATCH(kNumberTypeFloat32, kNumberTypeFloat64, kNumberTypeFloat64, float, double, double, GetCFromR,
-                    GetCFromR, Trans2R)},
     {STFT_CPU_MATCH(kNumberTypeFloat32, kNumberTypeFloat64, kNumberTypeComplex128, float, double, complex128, GetCFromR,
                     GetCFromR, Trans2C128)},
-    {STFT_CPU_MATCH(kNumberTypeFloat32, kNumberTypeComplex64, kNumberTypeFloat32, float, complex64, float, GetCFromR,
-                    GetCFromC64, Trans2R)},
     {STFT_CPU_MATCH(kNumberTypeFloat32, kNumberTypeComplex64, kNumberTypeComplex64, float, complex64, complex64,
                     GetCFromR, GetCFromC64, Trans2C64)},
-    {STFT_CPU_MATCH(kNumberTypeFloat32, kNumberTypeComplex128, kNumberTypeFloat64, float, complex128, double, GetCFromR,
-                    GetCFromC128, Trans2R)},
     {STFT_CPU_MATCH(kNumberTypeFloat32, kNumberTypeComplex128, kNumberTypeComplex128, float, complex128, complex128,
                     GetCFromR, GetCFromC128, Trans2C128)},
-    {STFT_CPU_MATCH(kNumberTypeFloat64, kNumberTypeFloat32, kNumberTypeFloat64, double, float, double, GetCFromR,
-                    GetCFromR, Trans2R)},
     {STFT_CPU_MATCH(kNumberTypeFloat64, kNumberTypeFloat32, kNumberTypeComplex128, double, float, complex128, GetCFromR,
                     GetCFromR, Trans2C128)},
-    {STFT_CPU_MATCH(kNumberTypeFloat64, kNumberTypeFloat64, kNumberTypeFloat64, double, double, double, GetCFromR,
-                    GetCFromR, Trans2R)},
     {STFT_CPU_MATCH(kNumberTypeFloat64, kNumberTypeFloat64, kNumberTypeComplex128, double, double, complex128,
                     GetCFromR, GetCFromR, Trans2C128)},
-    {STFT_CPU_MATCH(kNumberTypeFloat64, kNumberTypeComplex64, kNumberTypeFloat64, double, complex64, double, GetCFromR,
-                    GetCFromC64, Trans2R)},
     {STFT_CPU_MATCH(kNumberTypeFloat64, kNumberTypeComplex64, kNumberTypeComplex128, double, complex64, complex128,
                     GetCFromR, GetCFromC64, Trans2C128)},
-    {STFT_CPU_MATCH(kNumberTypeFloat64, kNumberTypeComplex128, kNumberTypeFloat64, double, complex128, double,
-                    GetCFromR, GetCFromC128, Trans2R)},
     {STFT_CPU_MATCH(kNumberTypeFloat64, kNumberTypeComplex128, kNumberTypeComplex128, double, complex128, complex128,
                     GetCFromR, GetCFromC128, Trans2C128)},
-    {STFT_CPU_MATCH(kNumberTypeComplex64, kNumberTypeFloat32, kNumberTypeFloat32, complex64, float, float, GetCFromC64,
-                    GetCFromR, Trans2R)},
     {STFT_CPU_MATCH(kNumberTypeComplex64, kNumberTypeFloat32, kNumberTypeComplex64, complex64, float, complex64,
                     GetCFromC64, GetCFromR, Trans2C64)},
-    {STFT_CPU_MATCH(kNumberTypeComplex64, kNumberTypeFloat64, kNumberTypeFloat64, complex64, double, double,
-                    GetCFromC64, GetCFromR, Trans2R)},
     {STFT_CPU_MATCH(kNumberTypeComplex64, kNumberTypeFloat64, kNumberTypeComplex128, complex64, double, complex128,
                     GetCFromC64, GetCFromR, Trans2C128)},
-    {STFT_CPU_MATCH(kNumberTypeComplex64, kNumberTypeComplex64, kNumberTypeFloat32, complex64, complex64, float,
-                    GetCFromC64, GetCFromC64, Trans2R)},
     {STFT_CPU_MATCH(kNumberTypeComplex64, kNumberTypeComplex64, kNumberTypeComplex64, complex64, complex64, complex64,
                     GetCFromC64, GetCFromC64, Trans2C64)},
-    {STFT_CPU_MATCH(kNumberTypeComplex64, kNumberTypeComplex128, kNumberTypeFloat64, complex64, complex128, double,
-                    GetCFromC64, GetCFromC128, Trans2R)},
     {STFT_CPU_MATCH(kNumberTypeComplex64, kNumberTypeComplex128, kNumberTypeComplex128, complex64, complex128,
                     complex128, GetCFromC64, GetCFromC128, Trans2C128)},
-    {STFT_CPU_MATCH(kNumberTypeComplex128, kNumberTypeFloat32, kNumberTypeFloat64, complex128, float, double,
-                    GetCFromC128, GetCFromR, Trans2R)},
     {STFT_CPU_MATCH(kNumberTypeComplex128, kNumberTypeFloat32, kNumberTypeComplex128, complex128, float, complex128,
                     GetCFromC128, GetCFromR, Trans2C128)},
-    {STFT_CPU_MATCH(kNumberTypeComplex128, kNumberTypeFloat64, kNumberTypeFloat64, complex128, double, double,
-                    GetCFromC128, GetCFromR, Trans2R)},
     {STFT_CPU_MATCH(kNumberTypeComplex128, kNumberTypeFloat64, kNumberTypeComplex128, complex128, double, complex128,
                     GetCFromC128, GetCFromR, Trans2C128)},
-    {STFT_CPU_MATCH(kNumberTypeComplex128, kNumberTypeComplex64, kNumberTypeFloat64, complex128, complex64, double,
-                    GetCFromC128, GetCFromC64, Trans2R)},
     {STFT_CPU_MATCH(kNumberTypeComplex128, kNumberTypeComplex64, kNumberTypeComplex128, complex128, complex64,
                     complex128, GetCFromC128, GetCFromC64, Trans2C128)},
-    {STFT_CPU_MATCH(kNumberTypeComplex128, kNumberTypeComplex128, kNumberTypeFloat64, complex128, complex128, double,
-                    GetCFromC128, GetCFromC128, Trans2R)},
     {STFT_CPU_MATCH(kNumberTypeComplex128, kNumberTypeComplex128, kNumberTypeComplex128, complex128, complex128,
                     complex128, GetCFromC128, GetCFromC128, Trans2C128)}};
   return func_list;
