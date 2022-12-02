@@ -17,7 +17,6 @@ from __future__ import absolute_import
 import os
 import platform
 import sys
-import time
 import subprocess
 import glob
 from copy import deepcopy
@@ -344,10 +343,6 @@ class AscendEnvChecker(EnvChecker):
             process = subprocess.run(call_cmd, timeout=30, text=True, capture_output=True, check=False)
             if process.stdout.strip() != "":
                 logger.warning(process.stdout.strip())
-                warning_countdown = 3
-                for i in range(warning_countdown, 0, -1):
-                    logger.warning(f"Please pay attention to the above warning, countdown: {i}")
-                    time.sleep(1)
         except subprocess.TimeoutExpired:
             logger.info("Package te, topi, hccl version check timed out, skip.")
 
