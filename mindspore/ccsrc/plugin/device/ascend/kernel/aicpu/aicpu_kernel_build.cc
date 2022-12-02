@@ -25,7 +25,6 @@
 #include "include/common/utils/utils.h"
 #include "runtime/device/kernel_runtime.h"
 #include "plugin/device/ascend/kernel/aicpu/aicpu_kernel_mod.h"
-#include "plugin/device/ascend/kernel/aicpu/dynamic_aicpu_kernel_mod.h"
 #include "proto/tensor.pb.h"
 #include "proto/tensor_shape.pb.h"
 #include "proto/attr.pb.h"
@@ -37,6 +36,8 @@
 #include "backend/common/session/kernel_graph.h"
 #include "kernel/common_utils.h"
 #include "kernel/oplib/oplib.h"
+#include "cce/fwk_adpt_struct.h"
+#include "external/graph/types.h"
 
 namespace mindspore {
 namespace kernel {
@@ -327,12 +328,12 @@ bool CreateNodeDefBytes(const std::shared_ptr<AnfNode> &anf_node,
   return true;
 }
 
-uint64_t SetExtInfoShapeType(char *ext_info_buf, uint64_t ext_info_offset, UnknowShapeOpType type) {
+uint64_t SetExtInfoShapeType(char *ext_info_buf, uint64_t ext_info_offset, ::ge::UnknowShapeOpType type) {
   // deal1: unknown shape type
-  auto *info = reinterpret_cast<ExtInfo *>(ext_info_buf + ext_info_offset);
-  info->infoType = static_cast<int32_t>(FWK_ADPT_EXT_SHAPE_TYPE);
+  auto *info = reinterpret_cast<aicpu::FWKAdapter::ExtInfo *>(ext_info_buf + ext_info_offset);
+  info->infoType = static_cast<int32_t>(aicpu::FWKAdapter::FWK_ADPT_EXT_SHAPE_TYPE);
   info->infoLen = sizeof(int32_t);
-  ext_info_offset += kExtInfoHeadSize;
+  ext_info_offset += aicpu::FWKAdapter::kExtInfoHeadSize;
   auto *shape_type = reinterpret_cast<int32_t *>(ext_info_buf + ext_info_offset);
   *shape_type = static_cast<int32_t>(type);
   ext_info_offset += info->infoLen;
@@ -342,12 +343,12 @@ uint64_t SetExtInfoShapeType(char *ext_info_buf, uint64_t ext_info_offset, Unkno
 uint64_t SetExtInfoInputShapeType(char *ext_info_buf, uint64_t ext_info_offset,
                                   const std::shared_ptr<AnfNode> &anf_node, size_t input_num) {
   // deal2:input ShapeAndType
-  auto *info = reinterpret_cast<ExtInfo *>(ext_info_buf + ext_info_offset);
-  info->infoType = static_cast<int32_t>(FWK_ADPT_EXT_INPUT_SHAPE);
-  info->infoLen = SizeToUint(input_num * sizeof(ShapeAndType));
-  ext_info_offset += kExtInfoHeadSize;
+  auto *info = reinterpret_cast<aicpu::FWKAdapter::ExtInfo *>(ext_info_buf + ext_info_offset);
+  info->infoType = static_cast<int32_t>(aicpu::FWKAdapter::FWK_ADPT_EXT_INPUT_SHAPE);
+  info->infoLen = SizeToUint(input_num * sizeof(aicpu::FWKAdapter::ShapeAndType));
+  ext_info_offset += aicpu::FWKAdapter::kExtInfoHeadSize;
 
-  auto *inputs = reinterpret_cast<ShapeAndType *>(ext_info_buf + ext_info_offset);
+  auto *inputs = reinterpret_cast<aicpu::FWKAdapter::ShapeAndType *>(ext_info_buf + ext_info_offset);
   for (size_t input_index = 0; input_index < input_num; input_index++) {
     TypeId input_type = AnfAlgo::GetInputDeviceDataType(anf_node, input_index);
     std::vector<int64_t> input_shape;
@@ -371,7 +372,7 @@ uint64_t SetExtInfoInputShapeType(char *ext_info_buf, uint64_t ext_info_offset,
     for (; input_shape_index < input_shape.size(); input_shape_index++) {
       inputs[input_index].dims[input_shape_index] = input_shape[input_shape_index];
     }
-    if (input_shape.size() < kMaxShapeDims) {
+    if (input_shape.size() < aicpu::FWKAdapter::kMaxShapeDims) {
       inputs[input_index].dims[input_shape_index] = LLONG_MIN;
     }
   }
@@ -382,12 +383,12 @@ uint64_t SetExtInfoInputShapeType(char *ext_info_buf, uint64_t ext_info_offset,
 uint64_t SetExtInfoOutputShapeType(char *ext_info_buf, uint64_t ext_info_offset,
                                    const std::shared_ptr<AnfNode> &anf_node, size_t output_num) {
   // deal3:output ShapeAndType
-  auto *info = reinterpret_cast<ExtInfo *>(ext_info_buf + ext_info_offset);
-  info->infoType = static_cast<int32_t>(FWK_ADPT_EXT_OUTPUT_SHAPE);
-  info->infoLen = SizeToUint(output_num * sizeof(ShapeAndType));
-  ext_info_offset += kExtInfoHeadSize;
+  auto *info = reinterpret_cast<aicpu::FWKAdapter::ExtInfo *>(ext_info_buf + ext_info_offset);
+  info->infoType = static_cast<int32_t>(aicpu::FWKAdapter::FWK_ADPT_EXT_OUTPUT_SHAPE);
+  info->infoLen = SizeToUint(output_num * sizeof(aicpu::FWKAdapter::ShapeAndType));
+  ext_info_offset += aicpu::FWKAdapter::kExtInfoHeadSize;
 
-  auto *outputs = reinterpret_cast<ShapeAndType *>(ext_info_buf + ext_info_offset);
+  auto *outputs = reinterpret_cast<aicpu::FWKAdapter::ShapeAndType *>(ext_info_buf + ext_info_offset);
   for (size_t output_index = 0; output_index < output_num; output_index++) {
     auto output_shape = AnfAlgo::GetOutputDeviceShape(anf_node, output_index);
     TypeId output_type = AnfAlgo::GetOutputDeviceDataType(anf_node, output_index);
@@ -398,11 +399,27 @@ uint64_t SetExtInfoOutputShapeType(char *ext_info_buf, uint64_t ext_info_offset,
     for (; output_shape_index < output_shape.size(); output_shape_index++) {
       outputs[output_index].dims[output_shape_index] = output_shape[output_shape_index];
     }
-    if (output_shape_index < kMaxShapeDims) {
+    if (output_shape_index < aicpu::FWKAdapter::kMaxShapeDims) {
       outputs[output_index].dims[output_shape_index] = LLONG_MIN;
     }
   }
 
+  ext_info_offset += info->infoLen;
+  return ext_info_offset;
+}
+
+uint64_t SetExtInfoAsyncWait(char *ext_info_buf, uint64_t ext_info_offset) {
+  // deal1: unknown shape type
+  auto *info = reinterpret_cast<aicpu::FWKAdapter::ExtInfo *>(ext_info_buf + ext_info_offset);
+  info->infoType = static_cast<int32_t>(aicpu::FWKAdapter::FWK_ADPT_EXT_ASYNCWAIT);
+  info->infoLen = sizeof(aicpu::FWKAdapter::AsyncWait);
+  ext_info_offset += aicpu::FWKAdapter::kExtInfoHeadSize;
+  aicpu::FWKAdapter::AsyncWait *wait_info =
+    reinterpret_cast<aicpu::FWKAdapter::AsyncWait *>(ext_info_buf + ext_info_offset);
+  wait_info->waitType = aicpu::FWKAdapter::FWK_ADPT_WAIT_TYPE_NULL;
+  wait_info->waitId = 0;
+  wait_info->timeOut = 0;
+  wait_info->reserved = 0;
   ext_info_offset += info->infoLen;
   return ext_info_offset;
 }
@@ -414,11 +431,12 @@ void CreateExtInfo(const std::shared_ptr<AnfNode> &anf_node, const std::shared_p
     return;
   }
 
-  if (!common::AnfAlgo::IsDynamicShape(anf_node)) {
+  auto op_name = common::AnfAlgo::GetCNodeName(anf_node);
+  if (!common::AnfAlgo::IsDynamicShape(anf_node) && op_name != kGetNextOpName) {
     return;
   }
 
-  uint64_t ext_info_head_len = kExtInfoHeadSize;
+  uint64_t ext_info_head_len = aicpu::FWKAdapter::kExtInfoHeadSize;
   std::string ext_info;
   size_t input_num = common::AnfAlgo::GetInputTensorNum(anf_node);
   size_t output_num = common::AnfAlgo::GetOutputTensorNum(anf_node);
@@ -428,23 +446,30 @@ void CreateExtInfo(const std::shared_ptr<AnfNode> &anf_node, const std::shared_p
   ext_info_len += ext_info_head_len + sizeof(int32_t);
 
   // 2.addr:input ShapeAndType
-  ext_info_len += ext_info_head_len + input_num * sizeof(ShapeAndType);
+  ext_info_len += ext_info_head_len + input_num * sizeof(aicpu::FWKAdapter::ShapeAndType);
 
   // 3.addr:output ShapeAndType
-  ext_info_len += ext_info_head_len + output_num * sizeof(ShapeAndType);
+  ext_info_len += ext_info_head_len + output_num * sizeof(aicpu::FWKAdapter::ShapeAndType);
+
+  // 4.addr:getnext async wait
+  if (op_name == kGetNextOpName) {
+    ext_info_len += (ext_info_head_len + sizeof(aicpu::FWKAdapter::AsyncWait));
+  }
 
   uint64_t ext_info_offset = ext_info.size();
   ext_info.resize(ext_info_len, 0);
   char *ext_info_buf = ext_info.data();
 
-  UnknowShapeOpType shape_type = UnknowShapeOpType::DEPEND_IN_SHAPE;
-  auto op_name = common::AnfAlgo::GetCNodeName(anf_node);
+  ::ge::UnknowShapeOpType shape_type = ::ge::UnknowShapeOpType::DEPEND_IN_SHAPE;
   if (IsOneOfComputeDepend(op_name)) {
-    shape_type = UnknowShapeOpType::DEPEND_COMPUTE;
+    shape_type = ::ge::UnknowShapeOpType::DEPEND_COMPUTE;
   }
   ext_info_offset = SetExtInfoShapeType(ext_info_buf, ext_info_offset, shape_type);
   ext_info_offset = SetExtInfoInputShapeType(ext_info_buf, ext_info_offset, anf_node, input_num);
   ext_info_offset = SetExtInfoOutputShapeType(ext_info_buf, ext_info_offset, anf_node, output_num);
+  if (op_name == kGetNextOpName) {
+    ext_info_offset = SetExtInfoAsyncWait(ext_info_buf, ext_info_offset);
+  }
 
   MS_LOG(INFO) << "Check ext_info_len:" << ext_info_len << " ext_info_offset:" << ext_info_offset;
   // set ext info
@@ -458,11 +483,9 @@ KernelModPtr AicpuOpBuild(const std::shared_ptr<AnfNode> &anf_node) {
     op_name = kInitData;
   }
   std::shared_ptr<AicpuOpKernelMod> kernel_mod_ptr;
-  if (common::AnfAlgo::IsDynamicShape(anf_node)) {
-    kernel_mod_ptr = std::make_shared<DynamicAicpuOpKernelMod>(anf_node);
-  } else {
-    kernel_mod_ptr = std::make_shared<AicpuOpKernelMod>(anf_node);
-  }
+
+  kernel_mod_ptr = std::make_shared<AicpuOpKernelMod>(anf_node);
+
   MS_EXCEPTION_IF_NULL(kernel_mod_ptr);
   kernel_mod_ptr->SetNodeName(op_name);
   if (!CreateNodeDefBytes(anf_node, kernel_mod_ptr)) {
