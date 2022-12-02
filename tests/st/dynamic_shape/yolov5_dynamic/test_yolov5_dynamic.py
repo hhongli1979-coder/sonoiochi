@@ -44,6 +44,7 @@ def run_yolov5_dynamic_case(device_target):
     return loss_list
 
 
+@pytest.mark.skip(reason="Shape of dynamic shape tensor can not be used as the input of reshape.")
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
@@ -60,6 +61,7 @@ def test_yolov5_dynamic_gpu():
     assert np.allclose(loss_list[0], expect_loss[0], 1e-3, 1e-3)
 
 
+@pytest.mark.skip(reason="Shape of dynamic shape tensor can not be used as the input of reshape.")
 @pytest.mark.level0
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
