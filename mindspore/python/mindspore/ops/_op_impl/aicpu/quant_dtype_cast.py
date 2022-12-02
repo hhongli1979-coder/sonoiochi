@@ -30,7 +30,7 @@ quant_dtype_cast_op_info = AiCPURegOp("QuantDTypeCast") \
     .dtype_format(DataType.I8_Default, DataType.F32_Default, DataType.I32_Default, DataType.F32_Default,
                   DataType.F32_Default, DataType.F32_Default) \
     .dtype_format(DataType.I8_Default, DataType.F32_Default, DataType.I32_Default, DataType.F32_Default,
-                  DataType.F32_Default, DataType.F16_Default) \
+                  DataType.F32_Default, DataType.F16_FracNZ) \
     .get_op_info()
 
 
