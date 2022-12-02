@@ -115,7 +115,13 @@ class FillInfer : public abstract::OpInferBase {
     if (input_args[inputsIndex[kIndex1]]->isa<abstract::AbstractTuple>()) {
       auto shape_value = input_args[inputsIndex[kIndex1]]->BuildValue();
       MS_EXCEPTION_IF_NULL(shape_value);
-      std::vector<int64_t> out_shape = CheckAndConvertUtils::CheckIntOrTupleInt("input[shape]", shape_value, prim_name);
+      std::vector<int64_t> out_shape;
+      if (shape_value == kAnyValue) {
+        out_shape = CheckAndConvertUtils::SequenceAbstractToShapeVector("input[shape]",
+                                                                        input_args[inputsIndex[kIndex1]], prim_name);
+      } else {
+        out_shape = CheckAndConvertUtils::CheckIntOrTupleInt("input[shape]", shape_value, prim_name);
+      }
       return std::make_shared<abstract::Shape>(out_shape);
     }
 

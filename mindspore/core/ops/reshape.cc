@@ -84,7 +84,6 @@ class ReshapeInfer : public abstract::OpInferBase {
     auto x_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape())[kShape];
 
     std::vector<int64_t> output_shape;
-
     if (input_args.size() == max_size) {
       auto input_y = input_args[1];
       MS_EXCEPTION_IF_NULL(input_y);
@@ -110,7 +109,15 @@ class ReshapeInfer : public abstract::OpInferBase {
       } else if (input_y->isa<abstract::AbstractTuple>()) {
         auto y_value = input_y->BuildValue();
         MS_EXCEPTION_IF_NULL(y_value);
-        output_shape = CheckAndConvertUtils::CheckTupleInt("input[shape]", y_value, primitive->name());
+        // When the value of abstract tuple is kAnyValue, it means the tuple is dynamic length or the tuple contains
+        // element with kAnyValue.
+        if (y_value == kAnyValue) {
+          output_shape =
+            CheckAndConvertUtils::SequenceAbstractToShapeVector("input[shape]", input_y, primitive->name());
+          return std::make_shared<abstract::Shape>(output_shape);
+        } else {
+          output_shape = CheckAndConvertUtils::CheckTupleInt("input[shape]", y_value, primitive->name());
+        }
       } else {
         MS_EXCEPTION(TypeError) << "input_y must be AbstractTensor or AbstractTuple, but got: " << input_y;
       }
