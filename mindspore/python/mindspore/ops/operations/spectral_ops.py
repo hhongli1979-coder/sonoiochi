@@ -12,7 +12,6 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
-
 """Spectral operators."""
 from mindspore._checkparam import Validator as validator
 from mindspore.common import dtype as mstype
@@ -73,3 +72,97 @@ class BlackmanWindow(Primitive):
         validator.check_value_type("dtype", dtype, [mstype.Type], self.name)
         valid_values = (mstype.float16, mstype.float32, mstype.float64)
         validator.check_type_name("dtype", dtype, valid_values, self.name)
+
+
+class STFT(Primitive):
+    """
+    STFTs can be used as a way of quantifying the change of a nonstationary signal’s
+    frequency and phase content over time.
+
+    Args:
+        n_fft (int): The size of Fourier transform.
+        hop_length (int): The distance between neighboring sliding window frames.
+        win_length (int): the size of window frame and STFT filter.
+        normalized (bool): controls whether to return the normalized STFT results.
+        onesided (bool): controls whether to return half of results to
+            avoid redundancy for real inputs.
+        return_complex (bool): If True, return a complex tensor. If False, return
+            a real tensor with an extra last dimension for the real and imaginary components.
+
+    Inputs:
+        - **x** (Tensor) - Time sequence of stft, must be either a 1-D time tensor or a 2-D tensor.
+        - **window** (Tensor) - the optional window function.
+
+    Outputs:
+        - **y** (Tensor) - A tensor containing the STFT result with shape described above.
+
+    Examples:
+        >>> import mindspore as ms
+        >>> from mindspore.ops import STFT
+        >>> import numpy as np
+        >>> x = ms.Tensor(np.random.rand(2,7192), ms.float32)
+        >>> window = ms.Tensor(np.random.rand(64), ms.float32)
+        >>> stft = STFT(64, 16, 64, False, True, True)
+        >>> output = stft(x, window)
+        >>> print(output.shape)
+        (2, 33, 446)
+    """
+
+    @prim_attr_register
+    def __init__(self,
+                 n_fft,
+                 hop_length=0,
+                 win_length=0,
+                 normalized=False,
+                 onesided=True,
+                 return_complex=True):
+        """Initialize STFT."""
+        if hop_length == 0:
+            hop_length = n_fft >> 2
+            self.add_prim_attr("hop_length", hop_length)
+        if win_length == 0:
+            win_length = n_fft
+            self.add_prim_attr("win_length", win_length)
+        self.init_prim_io_names(inputs=['x', 'window'], outputs=['y'])
+        validator.check_value_type('n_fft', n_fft, [int], self.name)
+        validator.check_value_type('hop_length', hop_length, [int], self.name)
+        validator.check_value_type('win_length', win_length, [int], self.name)
+        validator.check_value_type('normalized', normalized, [bool], self.name)
+        validator.check_value_type('onesided', onesided, [bool], self.name)
+        validator.check_value_type('return_complex', return_complex, [bool],
+                                   self.name)
+
+
+class ISTFT(Primitive):
+    r"""
+    inverse short time Fourier Transform.
+
+    Refer to :func:`mindspore.ops.istft` for more details.
+    """
+    @prim_attr_register
+    def __init__(self,
+                 n_fft,
+                 hop_length=0,
+                 win_length=0,
+                 center=True,
+                 normalized=False,
+                 onesided=True,
+                 length=-1000,
+                 return_complex=False):
+        """Initialize ISTFT."""
+        self.init_prim_io_names(inputs=['x', 'window'], outputs=['y'])
+        validator.check_value_type('n_fft', n_fft, [int], self.name)
+        validator.check_value_type('hop_length', hop_length, [int], self.name)
+        validator.check_value_type('win_length', win_length, [int], self.name)
+        validator.check_value_type('center', center, [bool], self.name)
+        validator.check_value_type('normalized', normalized, [bool], self.name)
+        validator.check_value_type('onesided', onesided, [bool], self.name)
+        validator.check_value_type('length', length, [int], self.name)
+        validator.check_value_type('return_complex', return_complex, [bool],
+                                   self.name)
+        if hop_length == 0:
+            hop_length = n_fft >> 2
+            self.add_prim_attr("hop_length", hop_length)
+        if win_length == 0:
+            win_length = n_fft
+            self.add_prim_attr("win_length", win_length)

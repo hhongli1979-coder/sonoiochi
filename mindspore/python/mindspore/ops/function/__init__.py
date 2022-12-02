@@ -300,6 +300,7 @@ from .math_func import (
     deg2rad,
     isreal,
     is_complex,
+    istft,
     rad2deg,
     truncate_div,
     truncate_mod,
