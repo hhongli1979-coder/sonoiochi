@@ -67,6 +67,10 @@ class RaggedRangeHelperGpuKernel : public GpuKernelHelperBase {
       return dense_values_out_flag;
     }
 
+    MS_LOG(INFO) << "input_size_list_ = " << input_size_list_;
+    MS_LOG(INFO) << "work_size_list_ = " << work_size_list_;
+    MS_LOG(INFO) << "output_size_list_ = " << output_size_list_;
+
     size_t starts_dim = input_shapes[0].size();
     size_t limits_dim = input_shapes[1].size();
     size_t deltas_dim = input_shapes[2].size();
@@ -110,6 +114,13 @@ class RaggedRangeHelperGpuKernel : public GpuKernelHelperBase {
     (void)GetDeviceAddress<TSPLITS>(output_ptrs, nestedSplitsAddrIdx, kernel_name_, &rt_nested_splits_addr);
     (void)GetDeviceAddress<T>(output_ptrs, denseValuesAddrIdx, kernel_name_, &rt_dense_values_addr);
     (void)GetDeviceAddress<TSPLITS>(work_ptrs, rangeSizesAddrIdx, kernel_name_, &range_sizes_addr);
+
+    MS_LOG(INFO) << "starts_addr = " << starts_addr;
+    MS_LOG(INFO) << "limits_addr = " << limits_addr;
+    MS_LOG(INFO) << "deltas_addr = " << deltas_addr;
+    MS_LOG(INFO) << "rt_nested_splits_addr = " << rt_nested_splits_addr;
+    MS_LOG(INFO) << "rt_dense_values_addr = " << rt_dense_values_addr;
+    MS_LOG(INFO) << "range_sizes_addr = " << range_sizes_addr;
 
     CalRaggedRange(starts_addr, limits_addr, deltas_addr, rt_nested_splits_addr, rt_dense_values_addr, range_sizes_addr,
                    nrows, broadcast_starts_, broadcast_limits_, broadcast_deltas_, device_id_,

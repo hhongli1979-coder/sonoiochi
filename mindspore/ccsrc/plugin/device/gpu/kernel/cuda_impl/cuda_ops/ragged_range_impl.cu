@@ -66,6 +66,13 @@ __global__ void RaggedRange(T *starts_addr, T *deltas_addr, T *output, TSPLITS *
   }
 }
 
+template <typename TSPLITS>
+__global__ void PrintNestedSplits(TSPLITS *rt_nested_splits_addr, const size_t nrows) {
+  for (int i = 0; i < nrows; i++) {
+    printf("rt_nested_splits_addr[%d] = %ld\n", i, static_cast<int64_t>(rt_nested_splits_addr[i]));
+  }
+}
+
 template <typename T, typename TSPLITS>
 void CalRaggedRange(T *starts_addr, T *limits_addr, T *deltas_addr, TSPLITS *rt_nested_splits_addr,
                     T *rt_dense_values_addr, TSPLITS *range_sizes_addr, const size_t nrows, bool broadcast_starts,
@@ -85,10 +92,10 @@ void CalRaggedRange(T *starts_addr, T *limits_addr, T *deltas_addr, TSPLITS *rt_
   (void)cub::DeviceScan::InclusiveSum(d_temp_storage, temp_storage_bytes, range_sizes_addr, rt_nested_splits_addr + 1,
                                       nrows, cuda_stream);
   (void)cudaFree(d_temp_storage);
-
+  PrintNestedSplits<<<1, 1, 0, cuda_stream>>>(rt_nested_splits_addr, nrows);
   SetNestedSplitsStartingZero<<<1, 1, 0, cuda_stream>>>(rt_nested_splits_addr);
   (void)cudaStreamSynchronize(cuda_stream);
-
+  PrintNestedSplits<<<1, 1, 0, cuda_stream>>>(rt_nested_splits_addr, nrows);
   TSPLITS avg_rt_nested_splits = 0;
   (void)cudaMemcpy(&avg_rt_nested_splits, rt_nested_splits_addr + nrows, sizeof(TSPLITS), cudaMemcpyDeviceToHost);
   avg_rt_nested_splits /= nrows;
