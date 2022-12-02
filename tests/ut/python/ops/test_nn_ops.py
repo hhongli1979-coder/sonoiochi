@@ -216,6 +216,15 @@ class L2NormalizeNet(nn.Cell):
         return out
 
 
+class CTCLossNet(nn.Cell):
+    def __init__(self):
+        super(CTCLossNet, self).__init__()
+        self.ctcloss = nn.CTCLoss(blank=0, reduction='none', zero_infinity=False)
+
+    def construct(self, log_probs, targets, input_lengths, target_lengths):
+        return self.ctcloss(log_probs, targets, input_lengths, target_lengths)
+
+
 class HistogramSummaryNet(nn.Cell):
     """HistogramSummaryNet definition"""
 
@@ -541,6 +550,13 @@ test_cases = [
     ('L2Normalize', {
         'block': L2NormalizeNet(),
         'desc_inputs': [Tensor(np.array([[1.0, 2, 3], [4.0, 5, 6], [7.0, 8, 9]]), mindspore.float32)],
+    }),
+    ('CTCLoss', {
+        'block': CTCLossNet(),
+        'desc_inputs': [Tensor(np.array([[[0.3, 0.6, 0.6]], [[0.9, 0.4, 0.2]]]), mindspore.float32),
+                        Tensor(np.array([[0, 1]]), mindspore.int32),
+                        Tensor(np.array([2]), mindspore.int32),
+                        Tensor(np.array([1]), mindspore.int32)]
     }),
     ('FusedBatchNormGrad', {
         'block': FusedBatchNormGrad(nn.BatchNorm2d(num_features=512, eps=1e-5, momentum=0.1)),
