@@ -1208,3 +1208,23 @@ class QuantDTypeCast(Primitive):
         self.add_prim_attr("src_t", src_t)
         self.add_prim_attr("dst_t", dst_t)
         self.add_prim_attr("axis", axis)
+
+
+class FSEDecode(Primitive):
+    @prim_attr_register
+    def __init__(self, src_t=mstype.float32, dst_t=mstype.float32, curr_chunk=mstype.int32, curr_chunk_index=mstype.int32,
+                 curr_bit_count=mstype.int32, table_log=mstype.int32):
+        """Initialize FSEDecode"""
+        self.src_t = src_t
+        self.dst_t = dst_t
+        self.curr_chunk = curr_chunk
+        self.curr_chunk_index = curr_chunk_index
+        self.curr_bit_count = curr_bit_count
+        self.table_log = table_log
+        self.init_prim_io_names(inputs=['x', 'states_table', 'bit_count_table', 'symbol_table', 'centroids'],
+                                outputs=['y'])
+        self.add_prim_attr("dst_t", dst_t)
+        self.add_prim_attr("curr_chunk", curr_chunk)
+        self.add_prim_attr("curr_chunk_index", curr_chunk_index)
+        self.add_prim_attr("curr_bit_count", curr_bit_count)
+        self.add_prim_attr("table_log", table_log)
