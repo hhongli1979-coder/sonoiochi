@@ -67,21 +67,16 @@ class KernelDumper {
   inline static std::shared_ptr<KernelDumper> instance_ = nullptr;
   inline static std::once_flag instance_mutex_;
 
-  void ReleaseDevMem(void **ptr) const noexcept;
 #ifndef ENABLE_SECURITY
   bool KernelNeedDump(const CNodePtr &kernel) const;
   void SetOpMappingInfo(NotNull<aicpu::dump::OpMappingInfo *> dump_info) const;
 #endif
-  void SetOpDebugMappingInfo(const NotNull<aicpu::dump::OpMappingInfo *> dump_info) const;
-  void SetOpEndgraphMappingInfo(const NotNull<aicpu::dump::OpMappingInfo *> dump_info) const;
   void ConstructDumpTask(NotNull<const CNodePtr &> kernel, NotNull<aicpu::dump::Task *> dump_task) const;
 #ifndef ENABLE_SECURITY
-  void GetNeedDumpKernelList(NotNull<std::map<std::string, CNodePtr> *> kernel_map) const;
   static void DumpKernelOutput(const CNodePtr &kernel, void *args, NotNull<aicpu::dump::Task *> task);
   static void DumpKernelInput(const CNodePtr &kernel, void *args, NotNull<aicpu::dump::Task *> task);
 #endif
   static std::string StripUniqueId(const std::string node_name);
-  static void RtLoadDumpData(const aicpu::dump::OpMappingInfo &dump_info, void **ptr);
 
   bool initialed_{false};
   const CNodePtr kernel_;
@@ -101,6 +96,11 @@ class KernelDumper {
   string net_name_;
   string iteration_;
   string dump_path_;
+  uint64_t global_step_;
+  uint64_t steps_per_epoch_;
+  uint64_t loop_cond_;
+  uint64_t task_id_{0};
+  uint64_t stream_id_{0};
 };
 }  // namespace ascend
 }  // namespace device

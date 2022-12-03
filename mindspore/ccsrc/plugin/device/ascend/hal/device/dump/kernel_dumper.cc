@@ -44,32 +44,6 @@
 namespace mindspore {
 namespace device {
 namespace ascend {
-namespace {
-static constexpr uint32_t kAicpuLoadFlag = 1;
-static constexpr uint32_t kAicpuUnloadFlag = 0;
-static constexpr uint32_t kTupleTaskId = 0;
-static constexpr uint32_t kTupleStreamId = 1;
-static constexpr uint32_t kTupleArgs = 2;
-static constexpr uint64_t kOpDebugShape = 2048;
-static constexpr uint64_t kOpDebugHostMemSize = 2048;
-static constexpr uint64_t kOpDebugDevMemSize = sizeof(void *);
-static constexpr uint8_t kNoOverflow = 0;
-static constexpr uint8_t kAiCoreOverflow = 0x1;
-static constexpr uint8_t kAtomicOverflow = (0x1 << 1);
-static constexpr uint8_t kAllOverflow = (kAiCoreOverflow | kAtomicOverflow);
-static const std::map<uint32_t, std::string> kOverflowModeStr = {{kNoOverflow, "NoOverflow"},
-                                                                 {kAiCoreOverflow, "AiCoreOverflow"},
-                                                                 {kAtomicOverflow, "AtomicOverflow"},
-                                                                 {kAllOverflow, "AllOverflow"}};
-constexpr const char *kNodeNameOpDebug = "Node_OpDebug";
-constexpr const char *kOpTypeOpDebug = "Opdebug";
-constexpr const char *kNodeNameEndGraph = "Node_EndGraph";
-constexpr const char *kOpTypeOpEndGraph = "EndGraph";
-static constexpr auto kCurLoopCountName = "current_loop_count";
-static constexpr auto kCurEpochCountName = "current_epoch_count";
-static constexpr auto kConstLoopNumInEpochName = "const_loop_num_in_epoch";
-}  // namespace
-
 KernelDumper::~KernelDumper() {
   ReleaseDevMem(&dev_load_mem_);
   ReleaseDevMem(&dev_unload_mem_);
@@ -79,8 +53,10 @@ KernelDumper::~KernelDumper() {
 
 void KernelDumper::initialize() {
   if (intialed_) {
+    MS_LOG(INFO) << "[DataDump] already initialized, no need to do it again.";
     return;
   }
+  MS_LOG(INFO) << "[DataDump] initialize start.";
   initialed_ = true;
   op_debug_mode_ = DumpJsonParser::GetInstance().op_debug_mode();
   net_name_ = DumpJsonParser::GetInstance().net_name();
@@ -100,116 +76,88 @@ void KernelDumper::initialize() {
   }
   dump_path_ = "/" + dump_path_ + "/rank_" + std::to_string(rank_id) + "/";
   MS_LOG(INFO) << "[DataDump] dump_path: " << dump_path_;  
+  uint32_t op_debug_mode = DumpJsonParser::GetInstance().op_debug_mode();
+  auto iter = kOverflowModeStr.find(op_debug_mode);
+  if (iter == kOverflowModeStr.end()) {
+    MS_LOG(EXCEPTION) << "Invalid op debug mode " << op_debug_mode;
+  }
+  MS_LOG(INFO) << "[DataDump] Op debug mode is " << iter->second;
+  if (op_debug_mode != kNoOverflow) {
+    is_op_debug_ = true;;
+  }
+  MS_LOG(INFO) << "[DataDump] initialize end.";
 }
 
 #ifndef ENABLE_SECURITY
 void KernelDumper::LoadDumpInfo(const rtStream_t stream, const CNodePtr &kernel, const vector<AddressPtr> &inputs,
            const vector<AddressPtr> &workspace, const vector<AddressPtr> &outputs) {
   MS_LOG(INFO) << "[DataDump] LoadDumpInfo start";
-  MS_EXCEPTION_IF_NULL(kernel_);
+  MS_EXCEPTION_IF_NULL(kernel);
   aicpu::dump::OpMappingInfo dump_info;
-  SetOpEndgraphMappingInfo(NOT_NULL(&dump_info));
-  SetOpDebugMappingInfo(NOT_NULL(&dump_info));
-  SetOpMappingInfo(NOT_NULL(&dump_info));
+  if (is_op_debug_) {
+    SetOpDebugMappingInfo(NOT_NULL(&dump_info), debug_task_id_, debug_stream_id_, op_debug_dump_args_);
+  }
+  SetOpMappingInfo(NOT_NULL(&dump_info), kernel);
 
-    MS_EXCEPTION_IF_NULL(kernel_);
-    if (!KernelNeedDump(kernel_)) {
+    MS_EXCEPTION_IF_NULL(kernel);
+    if (!KernelNeedDump(kernel)) {
       continue;
     }
-    if (common::AnfAlgo::IsNonTaskOp(kernel_)) {
-      MS_LOG(INFO) << "[DataDump] kernel [" << kernel_->UniqueName() << "] is a non-task node, skip dump.";
+    if (common::AnfAlgo::IsNonTaskOp(kernel)) {
+      MS_LOG(INFO) << "[DataDump] kernel [" << kernel->UniqueName() << "] is a non-task node, skip dump.";
       continue;
     }
-    MS_LOG(INFO) << "[DataDump] LoadDumpInfo kernel:" << kernel_->UniqueName();
+    MS_LOG(INFO) << "[DataDump] LoadDumpInfo kernel:" << kernel->UniqueName();
     // (void)dump_kernel_names_.emplace_back(kernel_->UniqueName());
-    DumpJsonParser::GetInstance().MatchKernel(kernel_->fullname_with_scope());
+    DumpJsonParser::GetInstance().MatchKernel(kernel->fullname_with_scope());
 
     aicpu::dump::Task task;
-    ConstructDumpTask(NOT_NULL(kernel_), NOT_NULL(&task));
+    // 可能需要根据ConstructDumpTask接口修改
+    ConstructDumpTask(NOT_NULL(kernel), NOT_NULL(&task));
     MS_EXCEPTION_IF_NULL(dump_info.mutable_task());
     dump_info.mutable_task()->Add(std::move(task));
 
   RtLoadDumpData(dump_info, &dev_load_mem_);
   load_flag_ = true;
   // graph id may changed in Unload
-  graph_id_ = AnfAlgo::GetGraphId(kernel_.get());
+  graph_id_ = AnfAlgo::GetGraphId(kernel.get());
   MS_LOG(INFO) << "[DataDump] LoadDumpInfo end";
 }
 
-void KernelDumper::SetOpMappingInfo(NotNull<aicpu::dump::OpMappingInfo *> dump_info) const {
+// Done.
+void KernelDumper::SetOpMappingInfo(NotNull<aicpu::dump::OpMappingInfo *> dump_info, const CNodePtr &kernel) const {
   MS_LOG(INFO) << "SetOpMappinglnfo Start.";
-  auto context_ptr = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(context_ptr);
-  MS_EXCEPTION_IF_NULL(kernel_);
-  auto dump_path = DumpJsonParser::GetInstance().path();
-  auto input_ctrl_tensors = kernel_graph_->device_loop_control_tensors();
-  constexpr size_t kLoopSinkCtrlTensorNum = 5;  // cur step, next step, cur epoch, one, steps per epoch
-  bool valid_ctrl_tensors = input_ctrl_tensors.size() >= kLoopSinkCtrlTensorNum;
-  std::string net_name = DumpJsonParser::GetInstance().net_name();
-  std::string iteration = DumpJsonParser::GetInstance().iteration_string();
+  MS_EXCEPTION_IF_NULL(kernel);
+  dump_info->set_dump_path(dump_path_);
+  MS_LOG(INFO) << "[DataDump] dump_path: " << dump_path_;
 
-  if (dump_path.empty()) {
-    MS_LOG(EXCEPTION) << "Dump path invalid";
-  }
-  uint32_t graph_id = kernel_graph_->graph_id();
-  uint32_t rank_id = 0;
+  dump_info->set_model_name(net_name_);
+  MS_LOG(INFO) << "[DataDump] model_name: " << net_name_;
+  dump_info->set_dump_step(iteration_);
+  MS_LOG(INFO) << "[DataDump] dump_step: " << iteration_;
 
-  auto ms_context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(ms_context);
-  auto env_rank_id = common::GetEnv("RANK_ID");
-  if (ms_context->get_param<bool>(MS_CTX_ENABLE_HCCL) && !env_rank_id.empty()) {
-    // get actual rank id if it's distribution training case.
-    if (!CommManager::GetInstance().GetRankID(kHcclWorldGroup, &rank_id)) {
-      MS_LOG(INFO) << "Failed to get rank id.";
-    }
-  }
-  dump_info->set_dump_path("/" + dump_path + "/rank_" + std::to_string(rank_id) + "/");
-  MS_LOG(INFO) << "[DataDump] dump_path: " << dump_path;
-
-  dump_info->set_model_name(net_name);
-  MS_LOG(INFO) << "[DataDump] model_name: " << net_name;
-
-  MS_LOG(INFO) << "[DataDump] iteration_pre: " << iteration;
-  if (iteration == "all") {
-    iteration = "0-" + std::to_string(ULONG_MAX);
-  }
-  MS_LOG(INFO) << "[DataDump] iteration_post: " << iteration;
-  dump_info->set_dump_step(iteration);
-
+  auto graph_id = AnfAlgo::GetGraphId(kernel.get());
   dump_info->set_model_id(graph_id);
   dump_info->set_flag(kAicpuLoadFlag);
-
-  if (!valid_ctrl_tensors) {
-    MS_LOG(INFO) << "[DataDump] input_ctrl_tensors not valid.";
-    return;
-  }
-  const auto &current_step_tensor = input_ctrl_tensors[kCurLoopCountName];
-  const auto &current_epoch_tensor = input_ctrl_tensors[kCurEpochCountName];
-  const auto &steps_per_epoch_tensor = input_ctrl_tensors[kConstLoopNumInEpochName];
-
-  MS_EXCEPTION_IF_NULL(current_step_tensor);
-  MS_EXCEPTION_IF_NULL(current_epoch_tensor);
-  MS_EXCEPTION_IF_NULL(steps_per_epoch_tensor);
-  MS_EXCEPTION_IF_NULL(current_step_tensor->device_address());
-  MS_EXCEPTION_IF_NULL(current_epoch_tensor->device_address());
-  MS_EXCEPTION_IF_NULL(steps_per_epoch_tensor->device_address());
-
-  void *current_step = current_step_tensor->device_address()->GetMutablePtr();
-  void *current_epoch = current_epoch_tensor->device_address()->GetMutablePtr();
-  void *steps_per_epoch = steps_per_epoch_tensor->device_address()->GetMutablePtr();
-
-  if (current_epoch != nullptr && current_step != nullptr && steps_per_epoch != nullptr) {
-    dump_info->set_step_id_addr(reinterpret_cast<uint64_t>(current_epoch));
-    dump_info->set_loop_cond_addr(reinterpret_cast<uint64_t>(current_step));
-    dump_info->set_iterations_per_loop_addr(reinterpret_cast<uint64_t>(steps_per_epoch));
-  } else {
-    MS_LOG(INFO) << "Invalid ctrl tensor device address";
-  }
+  dump_info->set_step_id_addr(reinterpret_cast<uint64_t>(global_step_));
+  dump_info->set_loop_cond_addr(reinterpret_cast<uint64_t>(loop_cond_));
+  dump_info->set_iterations_per_loop_addr(reinterpret_cast<uint64_t>(steps_per_epoch_));
+  rtGetTaskIdAndStreamID(&task_id_, &stream_id_)
+  dump_info.set_task_id(task_id_);
+  dump_info.set_stream_id(stream_id_);
   MS_LOG(INFO) << "SetOpMappinglnfo End.";
+}
+
+// 对外接口，设置global_step等。
+void KernelDumper::SetLoopCond(const uint64_t global_step, const uint64_t steps_per_epoch, const uint64_t loop_cond) {
+  global_step_ = global_step;
+  steps_per_epoch_ = steps_per_epoch;
+  loop_cond_ = loop_cond;
 }
 #endif
 
-void KernelDumper::UnloadDumpInfo() {
+//Done
+void KernelDumper::UnloadDumpInfo(const CNodePtr &kernel) {
   if (!load_flag_) {
     MS_LOG(WARNING) << "[DataDump] Load not success, no need to unload";
     return;
@@ -220,42 +168,17 @@ void KernelDumper::UnloadDumpInfo() {
   op_mapping_info.set_model_id(graph_id_);
   op_mapping_info.set_flag(kAicpuUnloadFlag);
 
-  for (const auto &kernel_name : dump_kernel_names_) {
-    aicpu::dump::Task task;
-    std::map<std::string, std::shared_ptr<RuntimeInfo>>::const_iterator iter = runtime_info_map_.find(kernel_name);
-    if (iter == runtime_info_map_.end()) {
-      MS_LOG(EXCEPTION) << "[DataDump] kernel name not found in runtime_info_map";
-    }
-    MS_EXCEPTION_IF_NULL(iter->second);
-    auto task_id = std::get<kTupleTaskId>(*iter->second);
-    task.set_task_id(task_id);
-    MS_EXCEPTION_IF_NULL(op_mapping_info.mutable_task());
-    op_mapping_info.mutable_task()->Add(std::move(task));
-  }
+  aicpu::dump::Task task;
+  task.set_task_id(task_id_);
+  MS_EXCEPTION_IF_NULL(op_mapping_info.mutable_task());
+  op_mapping_info.mutable_task()->Add(std::move(task));
 
   RtLoadDumpData(op_mapping_info, &dev_unload_mem_);
 }
 
-void KernelDumper::ReleaseDevMem(void **ptr) const noexcept {
-  if (ptr == nullptr) {
-    return;
-  }
-  if (*ptr != nullptr) {
-    rtError_t rt_error = rtFree(*ptr);
-    if (rt_error != RT_ERROR_NONE) {
-      MS_LOG(ERROR) << "[DataDump] Call rtFree failed, ret:" << rt_error;
-    }
-    *ptr = nullptr;
-  }
-}
-
+// TO DO
 void KernelDumper::ConstructDumpTask(NotNull<const CNodePtr &> kernel, NotNull<aicpu::dump::Task *> dump_task) const {
   dump_task->set_end_graph(false);
-  auto iter = runtime_info_map_.find(kernel->UniqueName());
-  if (iter == runtime_info_map_.end()) {
-    MS_LOG(EXCEPTION) << "[DataDump] kernel name not found in runtime_info_map, kernel name: " << kernel->UniqueName();
-  }
-  MS_EXCEPTION_IF_NULL(iter->second);
   auto task_id = std::get<kTupleTaskId>(*iter->second);
   auto stream_id = std::get<kTupleStreamId>(*iter->second);
 #ifndef ENABLE_SECURITY
@@ -270,149 +193,10 @@ void KernelDumper::ConstructDumpTask(NotNull<const CNodePtr &> kernel, NotNull<a
   dump_task->mutable_op()->set_op_type(common::AnfAlgo::GetCNodeName(kernel.get()));
 
 #ifndef ENABLE_SECURITY
+// 需要重写，args 需要理清楚。
   DumpKernelOutput(kernel, args, dump_task);
   DumpKernelInput(kernel, args, dump_task);
 #endif
-}
-
-void KernelDumper::SetOpEndgraphMappingInfo(const NotNull<aicpu::dump::OpMappingInfo *> dump_info) const {
-  for (auto &[task_id, stream_id] : end_graph_info_map_) {
-    MS_LOG(INFO) << "[DataDump] Add op end graph info to OpMappingInfo, task id = " << task_id
-                 << ", stream id = " << stream_id;
-    aicpu::dump::Task task;
-    task.set_end_graph(true);
-    task.set_task_id(task_id);
-    task.set_stream_id(stream_id);
-    MS_EXCEPTION_IF_NULL(task.mutable_op());
-    task.mutable_op()->set_op_name(kNodeNameEndGraph);
-    task.mutable_op()->set_op_type(kOpTypeOpEndGraph);
-    dump_info->mutable_task()->Add(std::move(task));
-  }
-}
-
-void KernelDumper::SetOpDebugMappingInfo(const NotNull<aicpu::dump::OpMappingInfo *> dump_info) const {
-  if (!is_op_debug_) {
-    MS_LOG(INFO) << "[DataDump] Not op debug mode, no need to set OpDebugMappingInfo.";
-    return;
-  }
-  MS_LOG(INFO) << "[DataDump] Add op debug info to OpMappingInfo, task id = " << debug_task_id_
-               << ", stream id = " << debug_stream_id_;
-  aicpu::dump::Task task;
-  task.set_end_graph(false);
-  task.set_task_id(debug_task_id_);
-  task.set_stream_id(debug_stream_id_);
-  MS_EXCEPTION_IF_NULL(task.mutable_op());
-  task.mutable_op()->set_op_name(kNodeNameOpDebug);
-  task.mutable_op()->set_op_type(kOpTypeOpDebug);
-
-  aicpu::dump::Output output;
-  output.set_data_type(static_cast<int>(ge::proto::DataType::DT_UINT8));
-  output.set_format(static_cast<int>(ge::Format::FORMAT_ND));
-
-  MS_EXCEPTION_IF_NULL(output.mutable_shape());
-  output.mutable_shape()->add_dim(kOpDebugShape);
-
-  output.set_original_name(kNodeNameOpDebug);
-  output.set_original_output_index(0);
-  output.set_original_output_format(static_cast<int>(ge::Format::FORMAT_ND));
-  output.set_original_output_data_type(static_cast<int>(ge::proto::DataType::DT_UINT8));
-  // due to lhisi virtual addr bug, cannot use args now
-  output.set_address(static_cast<uint64_t>(reinterpret_cast<uintptr_t>(op_debug_dump_args_)));
-  output.set_size(kOpDebugHostMemSize);
-
-  MS_EXCEPTION_IF_NULL(task.mutable_output());
-  task.mutable_output()->Add(std::move(output));
-  MS_EXCEPTION_IF_NULL(dump_info->mutable_task());
-  dump_info->mutable_task()->Add(std::move(task));
-}
-
-#ifndef ENABLE_SECURITY
-void KernelDumper::OpDebugRegister() {
-  uint32_t op_debug_mode = DumpJsonParser::GetInstance().op_debug_mode();
-  auto iter = kOverflowModeStr.find(op_debug_mode);
-  if (iter == kOverflowModeStr.end()) {
-    MS_LOG(EXCEPTION) << "Invalid op debug mode " << op_debug_mode;
-  }
-  MS_LOG(INFO) << "[DataDump] Op debug mode is " << iter->second;
-  if (op_debug_mode == kNoOverflow) {
-    return;
-  }
-
-  is_op_debug_ = true;
-  int64_t value = 0;
-  rtError_t rt_ret = rtGetRtCapability(FEATURE_TYPE_MEMORY, static_cast<int32_t>(MEMORY_INFO_TS_LIMITED), &value);
-  if (rt_ret != RT_ERROR_NONE) {
-    MS_LOG(EXCEPTION) << "[DataDump] Call rt api rtGetRtCapability failed, ret = " << rt_ret;
-  }
-  auto memory_type = (value == static_cast<int64_t>(RT_CAPABILITY_SUPPORT)) ? RT_MEMORY_TS : RT_MEMORY_HBM;
-  rt_ret = rtMalloc(&op_debug_buffer_addr_, kOpDebugHostMemSize, memory_type);
-  if (rt_ret != RT_ERROR_NONE) {
-    MS_LOG(EXCEPTION) << "[DataDump] Call rt api rtMalloc failed, ret = " << rt_ret;
-  }
-
-  rt_ret = rtMalloc(&op_debug_dump_args_, kOpDebugDevMemSize, RT_MEMORY_HBM);
-  if (rt_ret != RT_ERROR_NONE) {
-    MS_LOG(EXCEPTION) << "[DataDump] Call rtMalloc failed, ret = " << rt_ret;
-  }
-
-  rt_ret =
-    aclrtMemcpy(op_debug_dump_args_, sizeof(void *), &op_debug_buffer_addr_, sizeof(void *), ACL_MEMCPY_HOST_TO_DEVICE);
-  if (rt_ret != RT_ERROR_NONE) {
-    MS_LOG(EXCEPTION) << "[DataDump] Call aclrtMemcpy failed, ret = " << rt_ret;
-  }
-
-  rt_ret = rtDebugRegister(model_handle_(), op_debug_mode, op_debug_buffer_addr_, &debug_stream_id_, &debug_task_id_);
-  if (rt_ret != RT_ERROR_NONE) {
-    MS_LOG(EXCEPTION) << "[DataDump] Call rtDebugRegister failed, ret = " << rt_ret;
-  }
-
-  MS_LOG(INFO) << "[DataDump] Distribute op debug task, task id = " << debug_task_id_
-               << ", stream id = " << debug_stream_id_;
-}
-
-void KernelDumper::OpDebugUnregister() {
-  uint32_t op_debug_mode = DumpJsonParser::GetInstance().op_debug_mode();
-  if (op_debug_mode == kNoOverflow) {
-    MS_LOG(INFO) << "[DataDump] Op debug mode is no overflow, no need to unregister.";
-    return;
-  }
-
-  MS_LOG(INFO) << "[DataDump] Start.";
-  rtError_t rt_ret = rtDebugUnRegister(model_handle_());
-  if (rt_ret != RT_ERROR_NONE) {
-    MS_LOG(ERROR) << "[DataDump] Call rtDebugUnRegister failed, ret = " << rt_ret;
-    return;
-  }
-}
-#endif
-
-void KernelDumper::RtLoadDumpData(const aicpu::dump::OpMappingInfo &dump_info, void **ptr) {
-  std::string proto_str;
-  size_t proto_size = dump_info.ByteSizeLong();
-  bool ret = dump_info.SerializeToString(&proto_str);
-  if (!ret || proto_size == 0) {
-    MS_LOG(EXCEPTION) << "[DataDump] Protobuf SerializeToString failed, proto size %zu.";
-  }
-
-  if (ptr == nullptr) {
-    MS_LOG(ERROR) << "[DataDump] rtMalloc failed, ptr is nullptr";
-    return;
-  }
-
-  rtError_t rt_ret = rtMalloc(ptr, proto_size, RT_MEMORY_HBM);
-  if (rt_ret != RT_ERROR_NONE) {
-    MS_LOG(EXCEPTION) << "[DataDump] Call rtMalloc failed";
-  }
-  rt_ret = aclrtMemcpy(*ptr, proto_size, proto_str.c_str(), proto_size, ACL_MEMCPY_HOST_TO_DEVICE);
-  if (rt_ret != RT_ERROR_NONE) {
-    MS_LOG(EXCEPTION) << "[DataDump] Call aclrtMemcpy failed";
-  }
-
-  MS_LOG(INFO) << "[DataDump] rtDatadumpInfoLoad start";
-  rt_ret = rtDatadumpInfoLoad(*ptr, SizeToUint(proto_size));
-  if (rt_ret != RT_ERROR_NONE) {
-    MS_LOG(EXCEPTION) << "[DataDump] Call rtDatadumpInfoLoad failed";
-  }
 }
 
 void SetDumpShape(const ShapeVector &ms_shape, NotNull<aicpu::dump::Shape *> dump_shape) {
@@ -422,6 +206,7 @@ void SetDumpShape(const ShapeVector &ms_shape, NotNull<aicpu::dump::Shape *> dum
 }
 
 #ifndef ENABLE_SECURITY
+// TO DO
 void KernelDumper::DumpKernelOutput(const CNodePtr &kernel, void *args, NotNull<aicpu::dump::Task *> task) {
   if (!DumpJsonParser::GetInstance().OutputNeedDump()) {
     MS_LOG(INFO) << "Skip dump output";
@@ -462,6 +247,7 @@ void KernelDumper::DumpKernelOutput(const CNodePtr &kernel, void *args, NotNull<
   }
 }
 
+//TO DO
 void KernelDumper::DumpKernelInput(const CNodePtr &kernel, void *args, NotNull<aicpu::dump::Task *> task) {
   if (!DumpJsonParser::GetInstance().InputNeedDump()) {
     MS_LOG(INFO) << "Skip dump input";
