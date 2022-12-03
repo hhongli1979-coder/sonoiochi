@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "plugin/device/ascend/hal/device/dump/op_dumper.h"
+#include "plugin/device/ascend/hal/device/dump/kernel_dumper.h"
 
 #include <map>
 #include <memory>
@@ -70,15 +70,41 @@ static constexpr auto kCurEpochCountName = "current_epoch_count";
 static constexpr auto kConstLoopNumInEpochName = "const_loop_num_in_epoch";
 }  // namespace
 
-DataDumper::~OpDumper() {
+KernelDumper::~KernelDumper() {
   ReleaseDevMem(&dev_load_mem_);
   ReleaseDevMem(&dev_unload_mem_);
   ReleaseDevMem(&op_debug_buffer_addr_);
   ReleaseDevMem(&op_debug_dump_args_);
 }
 
+void KernelDumper::initialize() {
+  if (intialed_) {
+    return;
+  }
+  initialed_ = true;
+  op_debug_mode_ = DumpJsonParser::GetInstance().op_debug_mode();
+  net_name_ = DumpJsonParser::GetInstance().net_name();
+  iteration_ = DumpJsonParser::GetInstance().iteration_string();
+  if (iteration_ == "all") {
+  iteration_ = "0-" + std::to_string(ULONG_MAX);
+  }
+  uint32_t rank_id = 0;
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  auto env_rank_id = common::GetEnv("RANK_ID");
+  if (ms_context->get_param<bool>(MS_CTX_ENABLE_HCCL) && !env_rank_id.empty()) {
+    // get actual rank id if it's distribution training case.
+    if (!CommManager::GetInstance().GetRankID(kHcclWorldGroup, &rank_id)) {
+      MS_LOG(INFO) << "Failed to get rank id.";
+    }
+  }
+  dump_path_ = "/" + dump_path_ + "/rank_" + std::to_string(rank_id) + "/";
+  MS_LOG(INFO) << "[DataDump] dump_path: " << dump_path_;  
+}
+
 #ifndef ENABLE_SECURITY
-void OpDumper::LoadDumpInfo() {
+void KernelDumper::LoadDumpInfo(const rtStream_t stream, const CNodePtr &kernel, const vector<AddressPtr> &inputs,
+           const vector<AddressPtr> &workspace, const vector<AddressPtr> &outputs) {
   MS_LOG(INFO) << "[DataDump] LoadDumpInfo start";
   MS_EXCEPTION_IF_NULL(kernel_);
   aicpu::dump::OpMappingInfo dump_info;
@@ -110,7 +136,7 @@ void OpDumper::LoadDumpInfo() {
   MS_LOG(INFO) << "[DataDump] LoadDumpInfo end";
 }
 
-void OpDumper::SetOpMappingInfo(NotNull<aicpu::dump::OpMappingInfo *> dump_info) const {
+void KernelDumper::SetOpMappingInfo(NotNull<aicpu::dump::OpMappingInfo *> dump_info) const {
   MS_LOG(INFO) << "SetOpMappinglnfo Start.";
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
@@ -183,7 +209,7 @@ void OpDumper::SetOpMappingInfo(NotNull<aicpu::dump::OpMappingInfo *> dump_info)
 }
 #endif
 
-void DataDumper::UnloadDumpInfo() {
+void KernelDumper::UnloadDumpInfo() {
   if (!load_flag_) {
     MS_LOG(WARNING) << "[DataDump] Load not success, no need to unload";
     return;
@@ -210,7 +236,7 @@ void DataDumper::UnloadDumpInfo() {
   RtLoadDumpData(op_mapping_info, &dev_unload_mem_);
 }
 
-void DataDumper::ReleaseDevMem(void **ptr) const noexcept {
+void KernelDumper::ReleaseDevMem(void **ptr) const noexcept {
   if (ptr == nullptr) {
     return;
   }
@@ -223,7 +249,7 @@ void DataDumper::ReleaseDevMem(void **ptr) const noexcept {
   }
 }
 
-void DataDumper::ConstructDumpTask(NotNull<const CNodePtr &> kernel, NotNull<aicpu::dump::Task *> dump_task) const {
+void KernelDumper::ConstructDumpTask(NotNull<const CNodePtr &> kernel, NotNull<aicpu::dump::Task *> dump_task) const {
   dump_task->set_end_graph(false);
   auto iter = runtime_info_map_.find(kernel->UniqueName());
   if (iter == runtime_info_map_.end()) {
@@ -249,7 +275,7 @@ void DataDumper::ConstructDumpTask(NotNull<const CNodePtr &> kernel, NotNull<aic
 #endif
 }
 
-void DataDumper::SetOpEndgraphMappingInfo(const NotNull<aicpu::dump::OpMappingInfo *> dump_info) const {
+void KernelDumper::SetOpEndgraphMappingInfo(const NotNull<aicpu::dump::OpMappingInfo *> dump_info) const {
   for (auto &[task_id, stream_id] : end_graph_info_map_) {
     MS_LOG(INFO) << "[DataDump] Add op end graph info to OpMappingInfo, task id = " << task_id
                  << ", stream id = " << stream_id;
@@ -264,7 +290,7 @@ void DataDumper::SetOpEndgraphMappingInfo(const NotNull<aicpu::dump::OpMappingIn
   }
 }
 
-void DataDumper::SetOpDebugMappingInfo(const NotNull<aicpu::dump::OpMappingInfo *> dump_info) const {
+void KernelDumper::SetOpDebugMappingInfo(const NotNull<aicpu::dump::OpMappingInfo *> dump_info) const {
   if (!is_op_debug_) {
     MS_LOG(INFO) << "[DataDump] Not op debug mode, no need to set OpDebugMappingInfo.";
     return;
@@ -301,7 +327,7 @@ void DataDumper::SetOpDebugMappingInfo(const NotNull<aicpu::dump::OpMappingInfo 
 }
 
 #ifndef ENABLE_SECURITY
-void DataDumper::OpDebugRegister() {
+void KernelDumper::OpDebugRegister() {
   uint32_t op_debug_mode = DumpJsonParser::GetInstance().op_debug_mode();
   auto iter = kOverflowModeStr.find(op_debug_mode);
   if (iter == kOverflowModeStr.end()) {
@@ -344,7 +370,7 @@ void DataDumper::OpDebugRegister() {
                << ", stream id = " << debug_stream_id_;
 }
 
-void DataDumper::OpDebugUnregister() {
+void KernelDumper::OpDebugUnregister() {
   uint32_t op_debug_mode = DumpJsonParser::GetInstance().op_debug_mode();
   if (op_debug_mode == kNoOverflow) {
     MS_LOG(INFO) << "[DataDump] Op debug mode is no overflow, no need to unregister.";
@@ -360,7 +386,7 @@ void DataDumper::OpDebugUnregister() {
 }
 #endif
 
-void DataDumper::RtLoadDumpData(const aicpu::dump::OpMappingInfo &dump_info, void **ptr) {
+void KernelDumper::RtLoadDumpData(const aicpu::dump::OpMappingInfo &dump_info, void **ptr) {
   std::string proto_str;
   size_t proto_size = dump_info.ByteSizeLong();
   bool ret = dump_info.SerializeToString(&proto_str);
@@ -396,7 +422,7 @@ void SetDumpShape(const ShapeVector &ms_shape, NotNull<aicpu::dump::Shape *> dum
 }
 
 #ifndef ENABLE_SECURITY
-void DataDumper::DumpKernelOutput(const CNodePtr &kernel, void *args, NotNull<aicpu::dump::Task *> task) {
+void KernelDumper::DumpKernelOutput(const CNodePtr &kernel, void *args, NotNull<aicpu::dump::Task *> task) {
   if (!DumpJsonParser::GetInstance().OutputNeedDump()) {
     MS_LOG(INFO) << "Skip dump output";
     return;
@@ -436,7 +462,7 @@ void DataDumper::DumpKernelOutput(const CNodePtr &kernel, void *args, NotNull<ai
   }
 }
 
-void DataDumper::DumpKernelInput(const CNodePtr &kernel, void *args, NotNull<aicpu::dump::Task *> task) {
+void KernelDumper::DumpKernelInput(const CNodePtr &kernel, void *args, NotNull<aicpu::dump::Task *> task) {
   if (!DumpJsonParser::GetInstance().InputNeedDump()) {
     MS_LOG(INFO) << "Skip dump input";
     return;
@@ -485,7 +511,7 @@ void DataDumper::DumpKernelInput(const CNodePtr &kernel, void *args, NotNull<aic
 }
 #endif
 
-std::string DataDumper::StripUniqueId(const std::string node_name) {
+std::string KernelDumper::StripUniqueId(const std::string node_name) {
   size_t last_underscore = node_name.find_last_of('_');
   std::string stripped_node_name;
   if (last_underscore == string::npos) {

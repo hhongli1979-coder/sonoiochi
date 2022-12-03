@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CCSRC_RUNTIME_DEVICE_ASCEND_DUMP_OPDUMP_H_
-#define MINDSPORE_CCSRC_RUNTIME_DEVICE_ASCEND_DUMP_OPDUMP_H_
+#ifndef MINDSPORE_CCSRC_RUNTIME_DEVICE_ASCEND_DUMP_KERNELDUMPER_H_
+#define MINDSPORE_CCSRC_RUNTIME_DEVICE_ASCEND_DUMP_KERNELDUMPER_H_
 #include <tuple>
 #include <map>
 #include <set>
@@ -35,22 +35,19 @@ namespace device {
 namespace ascend {
 // tuple(op_name, task_id, stream_id, args)
 using RuntimeInfo = std::tuple<uint32_t, uint32_t, void *>;
-class OpDumper {
+class KernelDumper {
  public:
-  OpDumper(const rtStream_t stream, const CNodePtr &kernel, const vector<AddressPtr> &inputs,
-           const vector<AddressPtr> &workspace, const vector<AddressPtr> &outputs)
-      : stream_(stream),
-        kernel_(kernel),
-        debug_task_id_(0U),
-        debug_stream_id_(0U),
-        op_debug_buffer_addr_(nullptr),
-        op_debug_dump_args_(nullptr),      // TO DO
-        load_flag_(false),                // TO DO
-        dev_load_mem_(nullptr),           // TO DO
-        dev_unload_mem_(nullptr),         // TO DO
-        graph_id_(UINT32_MAX),
-        is_op_debug_(false) {}
-  ~OpDumper();
+  ~KernelDumper();
+  static KernelDumper &GetInstance() {
+    std::call_once(instance_mutex_, []() {
+      if (instance_ == nullptr) {
+        instance_ = std::shared_ptr<KernelDumper>(new KernelDumper);
+      }
+    });
+    return *instance_;
+  }
+  void initialize();
+
   void set_runtime_info(const std::map<std::string, std::shared_ptr<RuntimeInfo>> &runtime_info) {
     runtime_info_map_ = runtime_info;
   }
@@ -65,6 +62,11 @@ class OpDumper {
   void UnloadDumpInfo();
 
  private:
+  KernelDumper() = default;
+  DISABLE_COPY_AND_ASSIGN(KernelDumper)
+  inline static std::shared_ptr<KernelDumper> instance_ = nullptr;
+  inline static std::once_flag instance_mutex_;
+
   void ReleaseDevMem(void **ptr) const noexcept;
 #ifndef ENABLE_SECURITY
   bool KernelNeedDump(const CNodePtr &kernel) const;
@@ -81,6 +83,7 @@ class OpDumper {
   static std::string StripUniqueId(const std::string node_name);
   static void RtLoadDumpData(const aicpu::dump::OpMappingInfo &dump_info, void **ptr);
 
+  bool initialed_{false};
   const CNodePtr kernel_;
   uint32_t graph_id_;
   uint32_t debug_task_id_;
@@ -94,8 +97,12 @@ class OpDumper {
   std::map<std::string, std::shared_ptr<RuntimeInfo>> runtime_info_map_;    // TO DO
   std::map<uint32_t, uint32_t> end_graph_info_map_;                           // TO DO
   bool is_op_debug_;
+  uint32_t op_debug_mode_;
+  string net_name_;
+  string iteration_;
+  string dump_path_;
 };
 }  // namespace ascend
 }  // namespace device
 }  // namespace mindspore
-#endif  // MINDSPORE_CCSRC_RUNTIME_DEVICE_ASCEND_DUMP_OPDUMP_H_
+#endif  // MINDSPORE_CCSRC_RUNTIME_DEVICE_ASCEND_DUMP_KERNELDUMPER_H_
