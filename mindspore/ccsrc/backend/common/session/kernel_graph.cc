@@ -406,7 +406,7 @@ CNodePtr KernelGraph::NewCNode(const CNodePtr &cnode) {
 ParameterPtr KernelGraph::NewParameter(const ParameterPtr &parameter) {
   auto abstract = parameter == nullptr ? std::make_shared<abstract::AbstractNone>() : parameter->abstract();
   auto new_parameter = NewParameter(abstract);
-  // if don't use default parameter = nullptr,it remarks create a new parameter from a old parameter
+  // if don't use default parameter = nullptr,it remarks create a new parameter from an old parameter
   if (parameter != nullptr) {
     new_parameter->set_name(parameter->name());
     if (common::AnfAlgo::IsParameterWeight(parameter)) {

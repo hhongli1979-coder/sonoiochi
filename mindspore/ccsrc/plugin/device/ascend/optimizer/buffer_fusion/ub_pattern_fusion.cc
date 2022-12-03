@@ -260,7 +260,7 @@ void GetFusionScopeInputNodeList(const session::KernelGraph &kernel_graph,
         auto real_input = common::AnfAlgo::VisitKernel(cnode->input(idx), 0);
         if (std::find(fusion_info.anf_nodes.begin(), fusion_info.anf_nodes.end(), real_input.first) ==
             fusion_info.anf_nodes.end()) {
-          if (!HasAbstractMonad(cnode->input(idx))) {
+          if (!HasAbstractMonad(cnode->input(idx)) || HasAbstractNone(cnode->input(idx))) {
             fusion_info.inputs_list.push_back(cnode->input(idx));
             fusion_info.nodes_id.push_back(node_idx);
           }

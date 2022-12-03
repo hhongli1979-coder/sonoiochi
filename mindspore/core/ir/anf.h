@@ -1126,6 +1126,9 @@ MS_CORE_API bool HasAbstractUMonad(const AnfNodePtr &node);
 // Check whether the given node has IO monad abstract.
 MS_CORE_API bool HasAbstractIOMonad(const AnfNodePtr &node);
 
+// Check whether the given node has None abstract.
+MS_CORE_API bool HasAbstractNone(const AnfNodePtr &node);
+
 // Gets primitive attribute value as a bool flag.
 MS_CORE_API bool GetPrimitiveFlag(const PrimitivePtr &prim, const std::string &attr);
 

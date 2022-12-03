@@ -27,9 +27,10 @@ from mindspore.common import dtype as mstype
 from mindspore.train import Model
 from mindspore.nn.optim import Lamb
 from mindspore.train.loss_scale_manager import DynamicLossScaleManager
+context.set_context(save_graphs=True, save_graphs_path='./dump_ir/')
 
 def setup_module():
-    context.set_context(mode=context.PYNATIVE_MODE, device_target="Ascend")
+    context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
 
 class MindData:
     """ Stub for MindData """

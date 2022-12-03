@@ -156,7 +156,8 @@ CNodePtr CreateNodeHelper::CreateTargetOp(const CNodePtr &origin_op, const OpAda
     if (iter != input_attr_info_map.end()) {
       auto is_value_node = input_node->isa<ValueNode>();
       auto is_monad = HasAbstractMonad(input_node);
-      if (!is_value_node || is_monad) {
+      auto is_none = HasAbstractNone(input_node);
+      if (!is_value_node || is_monad || is_none) {
         MS_LOG(INFO) << "Convert " << origin_op->fullname_with_scope() << "'s input " << i
                      << " to attr failed. input is value node: " << is_value_node << ", is monad: " << is_monad;
         return nullptr;

@@ -172,6 +172,7 @@
 #include "plugin/device/ascend/optimizer/mindir/ascend_vm_op_adapter.h"
 #include "plugin/device/ascend/optimizer/mindir/quant_dtype_cast_adjust.h"
 #include "plugin/device/ascend/optimizer/mindir/fse_decode_adjust.h"
+#include "plugin/device/ascend/optimizer/mindir/overflow_check_adaptation.h"
 #include "backend/common/pass/adjust_depend_for_parallel_optimizer_recompute_all_gather.h"
 #include "backend/common/pass/gradients_allreduce_depend_last_send.h"
 #include "backend/common/pass/optimize_gradients_allreduce_overlap.h"
@@ -732,6 +733,9 @@ void AscendOpAdaptation(const std::shared_ptr<session::KernelGraph> &kernel_grap
   auto optimizer = std::make_shared<opt::GraphOptimizer>();
   auto op_adaptation_pm = std::make_shared<opt::PassManager>("op_adaptation_pm");
   op_adaptation_pm->AddPass(std::make_shared<opt::AscendVmOpAdapter>());
+  op_adaptation_pm->AddPass(std::make_shared<opt::NPUAllocFloatStatusAdaptation>());
+  op_adaptation_pm->AddPass(std::make_shared<opt::NPUClearFloatStatusAdaptation>());
+  op_adaptation_pm->AddPass(std::make_shared<opt::NPUGetFloatStatusAdaptation>());
 
   optimizer->AddPassManager(op_adaptation_pm);
   (void)optimizer->Optimize(kernel_graph);

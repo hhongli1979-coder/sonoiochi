@@ -362,6 +362,8 @@ bool HasAbstractUMonad(const AnfNodePtr &node) { return HasAbstract<abstract::Ab
 
 bool HasAbstractIOMonad(const AnfNodePtr &node) { return HasAbstract<abstract::AbstractIOMonad>(node); }
 
+bool HasAbstractNone(const AnfNodePtr &node) { return HasAbstract<abstract::AbstractNone>(node); }
+
 bool GetPrimitiveFlag(const PrimitivePtr &prim, const std::string &attr) {
   if (prim != nullptr) {
     auto flag = prim->GetAttr(attr);

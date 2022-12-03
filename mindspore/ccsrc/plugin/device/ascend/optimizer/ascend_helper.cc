@@ -134,7 +134,7 @@ AnfNodePtr GetTransInputNodePtr(const FuncGraphPtr &func_graph, const CNodePtr &
   MS_EXCEPTION_IF_NULL(node);
   MS_EXCEPTION_IF_NULL(func_graph);
   auto input_node = common::AnfAlgo::GetInputNode(node, index);
-  if (HasAbstractMonad(input_node)) {
+  if (HasAbstractMonad(input_node) || HasAbstractNone(input_node)) {
     // No transfer for monad inputs.
     return input_node;
   }
@@ -523,7 +523,7 @@ CNodePtr InsertCastForInput(const FuncGraphPtr &func_graph, const CNodePtr &cnod
   for (size_t input_index = 0; input_index < in_num; ++input_index) {
     auto cur_input = common::AnfAlgo::GetInputNode(cnode, input_index);
     MS_EXCEPTION_IF_NULL(cur_input);
-    if (HasAbstractMonad(cur_input)) {
+    if (HasAbstractMonad(cur_input) || HasAbstractNone(cur_input)) {
       // No cast for monad inputs.
       new_inputs.push_back(cur_input);
       continue;

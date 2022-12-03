@@ -244,6 +244,7 @@ size_t AnfUtils::GetInputTensorNum(const AnfNodePtr &node) {
   }
 
   size_t input_num = cnode->inputs().size();
+  MS_LOG(WARNING) << "input_num0: " << input_num;  // 3
   if (input_num == 0) {
     MS_LOG(EXCEPTION) << "Cnode inputs size can't be zero" << trace::DumpSourceLines(node);
   }
@@ -257,7 +258,9 @@ size_t AnfUtils::GetInputTensorNum(const AnfNodePtr &node) {
     for (auto iter = inputs.rbegin(); iter != inputs.rend(); ++iter) {
       // cppcheck-suppress unreadVariable
       auto lock = AnfUtils::GetAbstractLock((*iter).get());
-      if (!HasAbstractMonad(*iter)) {
+      MS_LOG(WARNING) << "HasAbstractMonad: " << HasAbstractMonad(*iter)
+                      << ", HasAbstractNone: " << HasAbstractNone(*iter);
+      if (!HasAbstractMonad(*iter) && !HasAbstractNone(*iter)) {
         // Stop count if we encounter a non-monad input.
         break;
       }
@@ -267,6 +270,7 @@ size_t AnfUtils::GetInputTensorNum(const AnfNodePtr &node) {
   // cppcheck-suppress unreadVariable
   auto lock = AnfUtils::GetAbstractLock(cnode.get());
   cnode->set_input_tensor_num(static_cast<ssize_t>(input_num));
+  MS_LOG(WARNING) << "input_num before return: " << input_num;  // 0
   return input_num;
 }
 
