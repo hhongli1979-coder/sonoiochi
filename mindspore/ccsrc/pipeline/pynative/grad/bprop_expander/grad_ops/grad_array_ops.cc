@@ -799,9 +799,15 @@ REG_BPROP_BUILDER("Padding").SetBody([](const BpropIRBuilder *ib) -> NodePtrList
   auto x = ib->GetInput(kIndex0);
   auto dout = ib->GetInput(kIndex2);
   auto shp = ib->GetShape(x);
-  std::vector<int64_t> begin;
-  (void)begin.insert(begin.end(), shp.size(), 0);
-  auto dx = ib->Emit("Slice", {dout, ib->Value<ShapeVector>(begin), ib->Value<ShapeVector>(shp)});
+  NodePtr begin;
+  if (IsDynamicRank(shp)) {
+    begin = ib->ZerosLike(ib->Emit("TensorShape", {dout}));
+  } else {
+    ShapeVector tmp(shp.size(), 0);
+    begin = ib->Value<ShapeVector>(tmp);
+  }
+  NodePtr size = IsDynamic(shp) ? ib->Emit("TensorShape", {x}) : ib->Value<ShapeVector>(shp);
+  auto dx = ib->Emit("Slice", {dout, begin, size});
   return {dx};
 });
 
