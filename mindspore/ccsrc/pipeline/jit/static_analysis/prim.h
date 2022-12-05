@@ -43,8 +43,10 @@ class StandardPrimEvaluator final : public TrivialPrimEvaluator {
 
  private:
   EvalResultPtr EvalPyCheckPrim(const AnalysisEnginePtr &engine, const AbstractBasePtrList &args);
-  EvalResultPtr RunPyInferValue(const AnalysisEnginePtr &engine, const AbstractBasePtr &abs_base,
-                                const AbstractBasePtrList &args);
+  ValuePtr RunInferValue(const AbstractBasePtr &abs, const AbstractBasePtrList &args);
+  void SetEvalResultToCache(const AnalysisEnginePtr &engine, const AbstractBasePtr &abs,
+                            mindspore::HashMap<std::string, ValuePtr> ori_attr, const AbstractBasePtrList &args);
+  ValuePtr RunPyInferValue(const AbstractBasePtr &abs_base, const AbstractBasePtrList &args);
   PrimitivePtr prim_;
   const StandardPrimitiveImplReg eval_impl_;
 };
@@ -210,6 +212,8 @@ bool IsSubtype(const AbstractBasePtr x, const TypePtr model);
 void ClearPrimEvaluatorMap();
 
 py::dict ConvertAbstractToPython(const AbstractBasePtr &abs_base, bool only_convert_value = false);
+py::tuple PreparePyInputs(const AbstractBasePtrList &args);
+AbstractBasePtr PyInferRes2Abstract(const PrimitivePyPtr &prim_py, const py::dict &output);
 }  // namespace abstract
 }  // namespace mindspore
 
