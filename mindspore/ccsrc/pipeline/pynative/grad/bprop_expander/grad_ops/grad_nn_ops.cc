@@ -1009,8 +1009,14 @@ REG_BPROP_BUILDER("Softmax").SetBody([](const BpropIRBuilder *ib) -> NodePtrList
   auto x = ib->GetInput(kIndex0);
   auto out = ib->GetInput(kIndex1);
   auto dout = ib->GetInput(kIndex2);
-  auto shp = ib->GetShape(x);
-  auto reverse_axis = GetTransposeAxis(shp, one_axis);
+
+  auto shape_func = [one_axis](const ShapeArray &inputs) -> ShapeArray {
+    auto x_shp = inputs[0];
+    auto res = GetTransposeAxis(x_shp, one_axis);
+    return {res};
+  };
+
+  auto reverse_axis = ib->ShapeCalc({x}, shape_func, {-1});
   out = ib->Transpose(out, reverse_axis);
   dout = ib->Transpose(dout, reverse_axis);
   ShapeVector reduce_axis = {-1};
