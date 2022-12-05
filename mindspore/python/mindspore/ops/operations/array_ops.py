@@ -124,12 +124,13 @@ class _ScatterOpDynamic(PrimitiveWithCheck):
     )
 
     def _check_scatter_shape(self, x_shape, indices_shape, updates_shape, prim_name):
+        """check scatter shape in _ScatterOpDynamic"""
         # x_shape cannot be dynamic
         if np.any(np.array(x_shape) == -1):
             raise ValueError(f"For '{prim_name}', the 'input_x' does not support dynamic shape, "
                              f"but got the shape of 'input_x' is {x_shape}.")
         # support indices and updates dynamic
-        if is_shape_unknown(indices_shape) or is_shape_unknown(updates_shape):
+        if np.any(np.array(indices_shape) < 0) or np.any(np.array(updates_shape) < 0):
             pass
         elif indices_shape != [-1] and updates_shape and updates_shape != indices_shape + x_shape[1:]:
             raise ValueError(f"For '{prim_name}', "

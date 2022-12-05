@@ -44,10 +44,8 @@ abstract::TupleShapePtr ApplyPowerSignDInferShape(const PrimitivePtr &primitive,
   auto lr_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex2]->GetShapeTrack())[kShape];
   auto logbase_shape =
     CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex3]->GetShapeTrack())[kShape];
-  auto logbase_shape_rank = SizeToLong(logbase_shape.size());
   auto sign_decay_shape =
     CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex4]->GetShapeTrack())[kShape];
-  auto sign_decay_shape_rank = SizeToLong(sign_decay_shape.size());
   auto beta_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex5]->GetShapeTrack())[kShape];
   auto grad_shape = input_args[kInputIndex6]->BuildShape();
   int64_t batch_rank = 0;
@@ -56,31 +54,23 @@ abstract::TupleShapePtr ApplyPowerSignDInferShape(const PrimitivePtr &primitive,
     batch_rank = GetValue<int64_t>(value_ptr);
   }
 
-  if (batch_rank != 0) {
-    (void)CheckAndConvertUtils::CheckInteger("lr_shape size", SizeToLong(lr_shape.size()), kEqual, batch_rank,
-                                             prim_name);
-    (void)CheckAndConvertUtils::CheckInteger("logbase_shape size", logbase_shape_rank, kEqual, batch_rank, prim_name);
-    (void)CheckAndConvertUtils::CheckInteger("sign_decay_shape size", sign_decay_shape_rank, kEqual, batch_rank,
-                                             prim_name);
-    (void)CheckAndConvertUtils::CheckInteger("beta_shape size", SizeToLong(beta_shape.size()), kEqual, batch_rank,
-                                             prim_name);
-  } else {
-    (void)CheckAndConvertUtils::CheckInteger("lr_shape size", SizeToLong(lr_shape.size()), kLessEqual, 1, prim_name);
-    if (lr_shape.size() == 1) {
-      (void)CheckAndConvertUtils::CheckInteger("lr_shape[0] size", lr_shape[0], kEqual, 1, prim_name);
-    }
-    (void)CheckAndConvertUtils::CheckInteger("logbase_shape rank", logbase_shape_rank, kLessEqual, 1, prim_name);
-    if (logbase_shape_rank == 1) {
-      (void)CheckAndConvertUtils::CheckInteger("logbase_shape[0] size", logbase_shape[0], kEqual, 1, prim_name);
-    }
-    (void)CheckAndConvertUtils::CheckInteger("sign_decay_shape rank", sign_decay_shape_rank, kLessEqual, 1, prim_name);
-    if (sign_decay_shape_rank == 1) {
-      (void)CheckAndConvertUtils::CheckInteger("sign_decay_shape[0] size", sign_decay_shape[0], kEqual, 1, prim_name);
-    }
-    (void)CheckAndConvertUtils::CheckInteger("beta_shape size", SizeToLong(beta_shape.size()), kLessEqual, 1,
-                                             prim_name);
-    if (beta_shape.size() == 1) {
-      (void)CheckAndConvertUtils::CheckInteger("beta_shape[0] size", beta_shape[0], kEqual, 1, prim_name);
+  int64_t limit_rank = batch_rank != 0 ? batch_rank : 1;
+  auto comparator = batch_rank != 0 ? kEqual : kLessEqual;
+  std::map<ShapeVector, std::pair<std::string, int>> field_with_rank_map;
+  (void)field_with_rank_map.insert(std::make_pair(lr_shape, std::make_pair(std::string{"lr_shape"}, limit_rank)));
+  (void)field_with_rank_map.insert(
+    std::make_pair(logbase_shape, std::make_pair(std::string{"logbase_shape"}, limit_rank)));
+  (void)field_with_rank_map.insert(
+    std::make_pair(sign_decay_shape, std::make_pair(std::string{"sign_decay_shape"}, limit_rank)));
+  (void)field_with_rank_map.insert(std::make_pair(beta_shape, std::make_pair(std::string{"beta_shape"}, limit_rank)));
+  for (std::map<ShapeVector, std::pair<std::string, int>>::iterator iter = field_with_rank_map.begin();
+       iter != field_with_rank_map.end(); ++iter) {
+    if (!IsDynamic(iter->first)) {
+      (void)CheckAndConvertUtils::CheckInteger(iter->second.first + " size", SizeToLong(iter->first.size()), comparator,
+                                               iter->second.second, prim_name);
+      if (iter->first.size() == 1 && iter->first[0] > 0) {
+        (void)CheckAndConvertUtils::CheckInteger(iter->second.first + "[0] size", iter->first[0], kEqual, 1, prim_name);
+      }
     }
   }
 
