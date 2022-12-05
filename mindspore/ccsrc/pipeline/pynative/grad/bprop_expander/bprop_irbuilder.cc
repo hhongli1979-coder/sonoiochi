@@ -146,9 +146,9 @@ NodePtr BpropIRBuilder::StridedSlice(const NodePtr &x, const std::map<int64_t, s
                {kAttrShrinkAxisMask, MakeValue(shrink_axis_mask)}});
 }
 
-NodeShape BpropIRBuilder::ShapeCalc(const NodePtrList &inputs, const ops::ShapeFunc &func,
-                                    const std::vector<int64_t> &ouputs_rank,
-                                    const std::vector<int64_t> &value_depend_indices) const {
+NodePtr BpropIRBuilder::ShapeCalc(const NodePtrList &inputs, const ops::ShapeFunc &func,
+                                  const std::vector<int64_t> &ouputs_rank,
+                                  const std::vector<int64_t> &value_depend_indices) const {
   MS_EXCEPTION_IF_NULL(func);
   std::unordered_set<int64_t> indices(value_depend_indices.begin(), value_depend_indices.end());
   ShapeArray args;
@@ -179,18 +179,21 @@ NodeShape BpropIRBuilder::ShapeCalc(const NodePtrList &inputs, const ops::ShapeF
       args.push_back(input_data);
     }
   }
-  NodeShape out_shape;
   if (static_infer) {
     // Directly execute the lambda function only when all inputs are static
-    out_shape.shape = func(args);
-  } else {
-    out_shape.shape_node = Emit(ops::kNameShapeCalc, inputs,
-                                {{ops::kAttrShapeFunc, std::make_shared<ops::ShapeFunction>(func)},
-                                 {ops::kAttrOutputsRank, MakeValue(ouputs_rank)},
-                                 {ops::kAttrValueDependIndices, MakeValue(value_depend_indices)},
-                                 {kAttrPrimitiveTarget, MakeValue("CPU")}});
+    auto outs_shape = func(args);
+    if (outs_shape.size() == 1) {
+      // single output
+      return Value(outs_shape[0]);
+    }
+    // multiple outputs
+    return Value(outs_shape);
   }
-  return out_shape;
+  return Emit(ops::kNameShapeCalc, inputs,
+              {{ops::kAttrShapeFunc, std::make_shared<ops::ShapeFunction>(func)},
+               {ops::kAttrOutputsRank, MakeValue(ouputs_rank)},
+               {ops::kAttrValueDependIndices, MakeValue(value_depend_indices)},
+               {kAttrPrimitiveTarget, MakeValue("CPU")}});
 }
 }  // namespace bprop
 }  // namespace expander

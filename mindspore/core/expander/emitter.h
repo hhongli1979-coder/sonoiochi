@@ -30,11 +30,6 @@
 
 namespace mindspore {
 namespace expander {
-struct NodeShape {
-  NodePtr shape_node{nullptr};
-  ShapeArray shape;
-};
-
 class MS_CORE_API Emitter {
  public:
   Emitter(const FuncGraphPtr &func_graph, const ExpanderInferPtr &infer, const ScopePtr &scope = nullptr)
@@ -52,11 +47,13 @@ class MS_CORE_API Emitter {
   NodePtr TupleGetItem(const NodePtr &input, size_t i) const {
     return Emit(prim::kTupleGetItem, {input, Value(static_cast<int64_t>(i))});
   }
+  NodePtr TupleShapeGetItem(const NodePtr &shapes, size_t i) const;
 
   NodePtr Cast(const NodePtr &node, const TypePtr &type) const;
   NodePtr Cast(const NodePtr &node, TypeId type_id) const { return Cast(node, TypeIdToType(type_id)); }
 
   NodePtr Reshape(const NodePtr &node, const ShapeVector &shape) const;
+  NodePtr Reshape(const NodePtr &node, const NodePtr &shape) const;
   NodePtr ExpandDims(const NodePtr &node, int64_t axis) const { return Emit(kExpandDimsOpName, {node, Value(axis)}); }
   NodePtr Abs(const NodePtr &node) const { return Emit(prim::kAbs, {node}); }
   NodePtr Neg(const NodePtr &node) const { return Emit(prim::kNeg, {node}); }
@@ -121,18 +118,24 @@ class MS_CORE_API Emitter {
   NodePtr LogicalOr(const NodePtr &lhs, const NodePtr &rhs) const { return Emit("LogicalOr", {lhs, rhs}); }
   std::pair<bool, ShapeVector> NeedReduce(const ShapeVector &shape, const std::vector<int64_t> &axis,
                                           bool keep_dim) const;
+  std::pair<bool, ShapeVector> NeedReduce(const NodePtr &shape, const NodePtr &axis, bool keep_dim) const;
   NodePtr ReduceSum(const NodePtr &x, const ShapeVector &axis = {}, bool keep_dims = false) const;
 
   NodePtr ZerosLike(const NodePtr &node) const;
   NodePtr Fill(double value, const ShapeVector &shape, TypeId data_type) const;
   NodePtr Fill(int64_t value, const ShapeVector &shape, TypeId data_type) const;
   template <typename T>
-  NodePtr Fill(const T &value, const NodeShape &shape, TypeId data_type) const {
-    if (shape.shape_node != nullptr) {
-      auto value_tensor = Cast(Tensor(value), data_type);
-      return Emit("DynamicBroadcastTo", {value_tensor, shape.shape_node});
+  NodePtr Fill(const T &value, const NodePtr &shape, TypeId data_type) const {
+    MS_EXCEPTION_IF_NULL(shape);
+    if (shape->isa<ValueNode>()) {
+      auto value_node = shape->get<ValueNodePtr>();
+      MS_EXCEPTION_IF_NULL(value_node);
+      auto v = value_node->value();
+      MS_EXCEPTION_IF_NULL(v);
+      return Fill(value, GetValue<ShapeVector>(v), data_type);
     }
-    return Fill(value, shape.shape.at(0), data_type);
+    auto value_tensor = Cast(Tensor(value), data_type);
+    return Emit("DynamicBroadcastTo", {value_tensor, shape});
   }
 
   /// \brief Emit a value node

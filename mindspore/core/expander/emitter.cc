@@ -61,6 +61,21 @@ NodePtr Emitter::EmitValue(const ValuePtr &value) const {
   return node;
 }
 
+NodePtr Emitter::TupleShapeGetItem(const NodePtr &shapes, size_t i) const {
+  if (shapes->isa<ValueNode>()) {
+    auto value_node = shapes->get<ValueNodePtr>();
+    MS_EXCEPTION_IF_NULL(value_node);
+    auto v = value_node->value();
+    MS_EXCEPTION_IF_NULL(v);
+    auto shapes_value = GetValue<ShapeArray>(v);
+    if (i >= shapes_value.size()) {
+      MS_LOG(EXCEPTION) << "index: " << i << " is out of range [0, " << shapes_value.size() << ")";
+    }
+    return Value(shapes_value[i]);
+  }
+  return TupleGetItem(shapes, i);
+}
+
 NodePtr Emitter::Exp(const NodePtr &x) const {
   return Emit(kExpOpName, {x},
               {{"base", MakeValue<float>(-1.0)}, {"scale", MakeValue<float>(1.0)}, {"shift", MakeValue<float>(0.0)}});
@@ -94,6 +109,18 @@ NodePtr Emitter::Reshape(const NodePtr &node, const ShapeVector &shape) const {
     }
   }
   return node;
+}
+
+NodePtr Emitter::Reshape(const NodePtr &node, const NodePtr &shape) const {
+  if (shape->isa<ValueNode>()) {
+    auto value_node = shape->get<ValueNodePtr>();
+    MS_EXCEPTION_IF_NULL(value_node);
+    auto v = value_node->value();
+    MS_EXCEPTION_IF_NULL(v);
+    auto shape_value = GetValue<ShapeVector>(v);
+    return Reshape(node, shape_value);
+  }
+  return Emit(prim::kReshape, {node, shape});
 }
 
 NodePtr Emitter::MatMul(const NodePtr &a, const NodePtr &b, bool transpose_a, bool transpose_b) const {
@@ -198,6 +225,24 @@ std::pair<bool, ShapeVector> Emitter::NeedReduce(const ShapeVector &shape, const
     }
   }
   return std::make_pair(need_reduce, out_shape);
+}
+
+std::pair<bool, ShapeVector> Emitter::NeedReduce(const NodePtr &shape, const NodePtr &axis, bool keep_dim) const {
+  if (shape->isa<ValueNode>() && axis->isa<ValueNode>()) {
+    auto shape_node = shape->get<ValueNodePtr>();
+    MS_EXCEPTION_IF_NULL(shape_node);
+    auto shape_v = shape_node->value();
+    MS_EXCEPTION_IF_NULL(shape_v);
+    auto shape_value = GetValue<ShapeVector>(shape_v);
+    auto axis_node = shape->get<ValueNodePtr>();
+    MS_EXCEPTION_IF_NULL(axis_node);
+    auto axis_v = axis_node->value();
+    MS_EXCEPTION_IF_NULL(axis_v);
+    auto axis_value = GetValue<ShapeVector>(axis_v);
+    return NeedReduce(shape_value, axis_value, keep_dim);
+  }
+  ShapeVector v;
+  return std::make_pair(true, v);
 }
 
 NodePtr Emitter::ReduceSum(const NodePtr &x, const ShapeVector &axis, bool keep_dims) const {

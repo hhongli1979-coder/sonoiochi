@@ -864,30 +864,14 @@ REG_BPROP_BUILDER("Tile").SetBody([](const BpropIRBuilder *ib) -> NodePtrList {
     return {r_shape, axis};
   };
 
-  NodePtr dx;
   auto tmp = ib->ShapeCalc({x, input_multiples}, shape_func, {-1, -1}, {1});
-  if (tmp.shape_node == nullptr) {
-    auto r_shape = tmp.shape[0];
-    auto axis = tmp.shape[1];
-    auto dout_reshaped = ib->Reshape(dout, r_shape);
-    auto dout_dtype = ib->GetDtype(dout_reshaped)->type_id();
-    auto need_reduce = ib->NeedReduce(r_shape, axis, false);
-    if (need_reduce.first) {
-      if (dout_dtype == kNumberTypeInt16 || dout_dtype == kNumberTypeInt32 || dout_dtype == kNumberTypeInt64) {
-        dout_reshaped = ib->Cast(dout_reshaped, kFloat32);
-        dx = ib->Emit("ReduceSum", {dout_reshaped, ib->Value<ShapeVector>(axis)}, {{"keep_dims", MakeValue(false)}});
-        dx = ib->Cast(dx, dout_dtype);
-      } else {
-        dx = ib->Emit("ReduceSum", {dout_reshaped, ib->Value<ShapeVector>(axis)}, {{"keep_dims", MakeValue(false)}});
-      }
-    } else {
-      dx = ib->Reshape(dout_reshaped, need_reduce.second);
-    }
-  } else {
-    auto r_shape = ib->TupleGetItem(tmp.shape_node, 0);
-    auto axis = ib->TupleGetItem(tmp.shape_node, 1);
-    auto dout_reshaped = ib->Emit(prim::kReshape, {dout, r_shape});
-    auto dout_dtype = ib->GetDtype(dout_reshaped)->type_id();
+  auto r_shape = ib->TupleShapeGetItem(tmp, 0);
+  auto axis = ib->TupleShapeGetItem(tmp, 1);
+  auto dout_reshaped = ib->Reshape(dout, r_shape);
+  auto dout_dtype = ib->GetDtype(dout_reshaped)->type_id();
+  NodePtr dx;
+  auto need_reduce = ib->NeedReduce(r_shape, axis, false);
+  if (need_reduce.first) {
     if (dout_dtype == kNumberTypeInt16 || dout_dtype == kNumberTypeInt32 || dout_dtype == kNumberTypeInt64) {
       dout_reshaped = ib->Cast(dout_reshaped, kFloat32);
       dx = ib->Emit("ReduceSum", {dout_reshaped, axis}, {{"keep_dims", MakeValue(false)}});
@@ -895,6 +879,8 @@ REG_BPROP_BUILDER("Tile").SetBody([](const BpropIRBuilder *ib) -> NodePtrList {
     } else {
       dx = ib->Emit("ReduceSum", {dout_reshaped, axis}, {{"keep_dims", MakeValue(false)}});
     }
+  } else {
+    dx = ib->Reshape(dout_reshaped, need_reduce.second);
   }
   dx = ib->Reshape(dx, shapex);
   return {dx, ib->ZerosLike(input_multiples)};
