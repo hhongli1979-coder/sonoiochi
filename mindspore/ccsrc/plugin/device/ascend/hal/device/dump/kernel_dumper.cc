@@ -89,8 +89,7 @@ void KernelDumper::initialize() {
 }
 
 #ifndef ENABLE_SECURITY
-void KernelDumper::LoadDumpInfo(const rtStream_t stream, const CNodePtr &kernel, const vector<AddressPtr> &inputs,
-           const vector<AddressPtr> &workspace, const vector<AddressPtr> &outputs) {
+void KernelDumper::LoadDumpInfo(const rtStream_t stream, const CNodePtr &kernel) {
   MS_LOG(INFO) << "[DataDump] LoadDumpInfo start";
   MS_EXCEPTION_IF_NULL(kernel);
   aicpu::dump::OpMappingInfo dump_info;
@@ -112,7 +111,6 @@ void KernelDumper::LoadDumpInfo(const rtStream_t stream, const CNodePtr &kernel,
     DumpJsonParser::GetInstance().MatchKernel(kernel->fullname_with_scope());
 
     aicpu::dump::Task task;
-    // 可能需要根据ConstructDumpTask接口修改
     ConstructDumpTask(NOT_NULL(kernel), NOT_NULL(&task));
     MS_EXCEPTION_IF_NULL(dump_info.mutable_task());
     dump_info.mutable_task()->Add(std::move(task));
@@ -176,26 +174,21 @@ void KernelDumper::UnloadDumpInfo(const CNodePtr &kernel) {
   RtLoadDumpData(op_mapping_info, &dev_unload_mem_);
 }
 
-// TO DO
+// Done
 void KernelDumper::ConstructDumpTask(NotNull<const CNodePtr &> kernel, NotNull<aicpu::dump::Task *> dump_task) const {
   dump_task->set_end_graph(false);
-  auto task_id = std::get<kTupleTaskId>(*iter->second);
-  auto stream_id = std::get<kTupleStreamId>(*iter->second);
-#ifndef ENABLE_SECURITY
-  auto args = std::get<kTupleArgs>(*iter->second);
-#endif
   MS_LOG(INFO) << "[DataDump] Get runtime info task_id:" << task_id << " stream_id:" << stream_id;
 
-  dump_task->set_task_id(task_id);
-  dump_task->set_stream_id(stream_id);
+  dump_task->set_task_id(task_id_);
+  dump_task->set_stream_id(stream_id_);
   MS_EXCEPTION_IF_NULL(dump_task->mutable_op());
   dump_task->mutable_op()->set_op_name(kernel->fullname_with_scope());
   dump_task->mutable_op()->set_op_type(common::AnfAlgo::GetCNodeName(kernel.get()));
 
 #ifndef ENABLE_SECURITY
-// 需要重写，args 需要理清楚。
-  DumpKernelOutput(kernel, args, dump_task);
-  DumpKernelInput(kernel, args, dump_task);
+// Done.
+  DumpKernelOutput(kernel, dump_task);
+  DumpKernelInput(kernel, dump_task);
 #endif
 }
 
@@ -206,8 +199,8 @@ void SetDumpShape(const ShapeVector &ms_shape, NotNull<aicpu::dump::Shape *> dum
 }
 
 #ifndef ENABLE_SECURITY
-// TO DO
-void KernelDumper::DumpKernelOutput(const CNodePtr &kernel, void *args, NotNull<aicpu::dump::Task *> task) {
+// Done
+void KernelDumper::DumpKernelOutput(const CNodePtr &kernel, NotNull<aicpu::dump::Task *> task) {
   if (!DumpJsonParser::GetInstance().OutputNeedDump()) {
     MS_LOG(INFO) << "Skip dump output";
     return;
@@ -218,9 +211,7 @@ void KernelDumper::DumpKernelOutput(const CNodePtr &kernel, void *args, NotNull<
     return;
   }
   MS_LOG(INFO) << "[DataDump] DumpKernelOutput start. Kernel:" << kernel->fullname_with_scope();
-  auto input_size = common::AnfAlgo::GetInputTensorNum(kernel);
   auto output_size = common::AnfAlgo::GetOutputTensorNum(kernel);
-  uint64_t offset = sizeof(void *) * input_size;
   for (size_t i = 0; i < output_size; ++i) {
     auto data_type = AnfAlgo::GetOutputDeviceDataType(kernel, i);
     auto output_format = AnfAlgo::GetOutputFormat(kernel, i);
@@ -235,20 +226,19 @@ void KernelDumper::DumpKernelOutput(const CNodePtr &kernel, void *args, NotNull<
 
     output.set_original_output_format(
       static_cast<int>(GeTypesConvert::GetGeFormat(output_format, output_shape.size())));
-    output.set_address(static_cast<uint64_t>(reinterpret_cast<uintptr_t>(args)) + offset);
     // device address data size
     auto address = AnfAlgo::GetOutputAddr(kernel, i);
     MS_EXCEPTION_IF_NULL(address);
+    output.set_address(static_cast<uint64_t>(address));
     output.set_size(address->GetSize());
     MS_LOG(INFO) << "[DataDump] output " << i << " address size:" << output.size();
     MS_EXCEPTION_IF_NULL(task->mutable_output());
     task->mutable_output()->Add(std::move(output));
-    offset = SizetAddWithOverflowCheck(offset, sizeof(void *));
   }
 }
 
-//TO DO
-void KernelDumper::DumpKernelInput(const CNodePtr &kernel, void *args, NotNull<aicpu::dump::Task *> task) {
+// Done.
+void KernelDumper::DumpKernelInput(const CNodePtr &kernel, NotNull<aicpu::dump::Task *> task) {
   if (!DumpJsonParser::GetInstance().InputNeedDump()) {
     MS_LOG(INFO) << "Skip dump input";
     return;
@@ -284,15 +274,14 @@ void KernelDumper::DumpKernelInput(const CNodePtr &kernel, void *args, NotNull<a
     SetDumpShape(output_shape, NOT_NULL(input.mutable_shape()));
     SetDumpShape(output_origin_shape, NOT_NULL(input.mutable_origin_shape()));
 
-    input.set_address(static_cast<uint64_t>(reinterpret_cast<uintptr_t>(args)) + offset);
     // device  address data size
     auto address = AnfAlgo::GetPrevNodeOutputAddr(kernel, real_index);
     MS_EXCEPTION_IF_NULL(address);
+    input.set_address(static_cast<uint64_t>(address));
     input.set_size(address->GetSize());
     MS_LOG(INFO) << "[DataDump] input " << i << " address size:" << input.size();
     MS_EXCEPTION_IF_NULL(task->mutable_input());
     task->mutable_input()->Add(std::move(input));
-    offset = SizetAddWithOverflowCheck(offset, sizeof(void *));
   }
 }
 #endif
