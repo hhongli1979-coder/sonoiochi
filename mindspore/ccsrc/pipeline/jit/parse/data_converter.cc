@@ -367,6 +367,10 @@ ValuePtr ConvertCellObjToFuncGraph(const py::object &obj) {
     auto stage = py::cast<int>(py::getattr(obj, STAGE_NAME));
     func_graph->set_stage(stage);
   }
+  if (py::hasattr(obj, SEGMENT_NAME)) {
+    auto segment = py::cast<int>(py::getattr(obj, SEGMENT_NAME));
+    func_graph->set_segment(segment);
+  }
   return func_graph;
 }
 

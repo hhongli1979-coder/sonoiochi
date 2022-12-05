@@ -143,6 +143,7 @@ constexpr auto kRsqrtGradOpName = "RsqrtGrad";
 constexpr auto kErfOpName = "Erf";
 constexpr auto kRealDivOpName = "RealDiv";
 constexpr auto kLambUpdateWithLROpName = "LambUpdateWithLR";
+constexpr auto kSwapMarkerOpName = "SwapMarker";
 constexpr auto kLambNextMVWithDecayOpName = "LambNextMVWithDecay";
 constexpr auto kLambNextMVWithDecayV1OpName = "LambNextMVWithDecayV1";
 constexpr auto kClipByValueOpName = "ClipByValue";
@@ -370,6 +371,7 @@ constexpr auto kHcomOpTypeReceive = "HcomReceive";
 constexpr auto kHcomOpTypeReduceScatter = "HcomReduceScatter";
 
 // attr key name
+constexpr auto kAttrSegment = "segment";
 constexpr auto kAttrInputNames = "input_names";
 constexpr auto kAttrAttrNames = "attr_names";
 constexpr auto kAttrIsAiCpuKernel = "is_AICPU_kernel";
@@ -571,6 +573,10 @@ const std::set<std::string> kCustomTypeAkg = {"ir_builder", "tvm_compute", "hybr
 
 // primal attr key name
 constexpr auto kPrimalAttrForwardNodeName = "forward_node_name";
+constexpr auto kPrimalAttrBackwardMicroEnd = "backward_micro_end";
+constexpr auto kPrimalAttrForwardEnd = "forward_end";
+constexpr auto kPrimalAttrSegmentMax = "segment_max";
+
 
 // attr value
 constexpr auto kValueTargetSwitch = "target_switch";

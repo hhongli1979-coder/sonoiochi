@@ -25,6 +25,9 @@
 #include "utils/convert_utils_base.h"
 #include "abstract/abstract_function.h"
 
+#include  "include/common/utils/utils.h"
+#include "base/core_ops.h"
+
 namespace mindspore {
 /*
  * Methods of Graph
@@ -50,7 +53,8 @@ FuncGraph::FuncGraph(GraphDebugInfoPtr &&debug_info)
       stub_(false),
       switch_input_(std::make_shared<bool>(false)),
       switch_layer_input_(std::make_shared<bool>(false)),
-      stage_(-1) {}
+      stage_(-1),
+      segment_(2012){}
 
 void FuncGraph::DoBreakLoop() {
   if (attached_mng_cnt() > 0) {
@@ -675,7 +679,242 @@ std::list<CNodePtr> FuncGraph::GetOrderedCnodes() {
   }
   return cnodes;
 }
+////////////////////////////////////////////////////////////////////////////////////////////////
+void FuncGraph::InsertDepend(const AnfNodePtr &prior_node, const AnfNodePtr &post_node) {
+  MS_EXCEPTION_IF_NULL(prior_node);
+  MS_EXCEPTION_IF_NULL(post_node);
+  auto post_cnode = post_node->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(post_cnode);
+  std::vector<AnfNodePtr> depend_input = {NewValueNode(prim::kPrimDepend), post_cnode->input(1), prior_node};
+  auto depend_node = this->NewCNode(depend_input);
+  this->manager()->SetEdge(post_node, 1, depend_node);
+}
+bool CompFunc(const AnfNodePtr &node1, const AnfNodePtr &node2) { // order operand for forward
+  MS_EXCEPTION_IF_NULL(node1);
+  MS_EXCEPTION_IF_NULL(node2);
+  auto cnode1 = node1->cast<CNodePtr>();
+  auto cnode2 = node2->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(cnode1);
+  MS_EXCEPTION_IF_NULL(cnode2);
+  constexpr char MICRO[] = "micro";
+  auto micro1 = cnode1->GetPrimalAttr(MICRO);
+  auto micro2 = cnode2->GetPrimalAttr(MICRO);
+  MS_EXCEPTION_IF_NULL(micro1);
+  MS_EXCEPTION_IF_NULL(micro2);
+  auto micro1_value = GetValue<int64_t>(micro1);
+  auto micro2_value = GetValue<int64_t>(micro2);
+  return micro1_value < micro2_value;
+}
+void PrintNodeVector(std::vector<AnfNodePtr> &v){
+  for(uint i = 0; i < v.size(); i++){
+    auto cnode = v[i]->cast<CNodePtr>();
+    auto micro = cnode->GetPrimalAttr(kAttrMicro);
+    MS_EXCEPTION_IF_NULL(micro);
 
+    auto micro_value = GetValue<int64_t>(micro);
+    MS_LOG(INFO) << "Micro =" << micro_value;
+    v[i]->dump();
+
+  }
+
+}
+void FuncGraph::AdjustOneHotDepend() {
+    //MS_LOG(INFO) << "AdjustOneHotDepend";
+    std::string onehot("OneHot");
+    std::vector<AnfNodePtr> forward_ondhot;
+    std::vector<AnfNodePtr> recompute_onehot;
+    std::vector<AnfNodePtr> grad_ondhot;
+    std::vector<AnfNodePtr> backward_micro_end;
+    AnfNodePtr forward_end;
+    for(auto &node : nodes()){
+      if (!node->isa<CNode>()) {
+      continue;
+      }
+      if (IsPrimitiveCNode(node, prim::kPrimDepend) || IsPrimitiveCNode(node, prim::kPrimZerosLike)) {
+        continue;
+      }
+      auto cnode = node->cast<CNodePtr>();
+      if(GetCNodeFuncName(cnode).compare(onehot) == 0){
+        if(cnode->HasAttr(kAttrRecompute)){
+          MS_LOG(INFO) << "Recompute:" << GetCNodeFuncName(cnode);
+          recompute_onehot.push_back(node);
+          //InsertDepend(end_of_forward_, node); 
+            
+        }else if(cnode->HasPrimalAttr(kPrimalAttrForwardNodeName)){
+          MS_LOG(INFO) <<  "Backward:" <<GetCNodeFuncName(cnode);
+          grad_ondhot.push_back(node);
+          //InsertDepend(end_of_forward_, node);
+        }else{
+          MS_LOG(INFO) <<  "forward:" <<GetCNodeFuncName(cnode);
+          forward_ondhot.push_back(node);
+          MS_LOG(INFO) << node->scope()->name();
+        }
+      }
+      //find bacward_micro_end
+      
+
+      if(cnode->HasPrimalAttr(kPrimalAttrBackwardMicroEnd)){
+        auto seg = cnode->GetPrimalAttr(kAttrSegment);
+        auto seg_max = cnode->GetPrimalAttr(kPrimalAttrSegmentMax);
+        MS_EXCEPTION_IF_NULL(seg);
+        MS_EXCEPTION_IF_NULL(seg_max);
+ 
+        auto seg_value = GetValue<int64_t>(seg);
+        auto seg_max_value = GetValue<int64_t>(seg_max);
+        if(seg_value == seg_max_value){
+          MS_LOG(INFO) <<  "BackwardMicroEnd：" << seg_value << "," <<GetCNodeFuncName(cnode);
+          backward_micro_end.push_back(node);
+        }
+
+      }
+      if(cnode->HasPrimalAttr(kPrimalAttrForwardEnd)){
+          MS_LOG(INFO) <<  "ForwardEnd：" <<GetCNodeFuncName(cnode);
+          forward_end = node;
+      }
+
+      
+      
+    }
+    //sort 
+    std::sort(forward_ondhot.begin(), forward_ondhot.end(), CompFunc);
+    std::sort(recompute_onehot.begin(), recompute_onehot.end(), CompFunc);
+    std::sort(grad_ondhot.begin(), grad_ondhot.end(), CompFunc);
+    std::sort(backward_micro_end.begin(), backward_micro_end.end(), CompFunc);
+
+    //insert depend
+    for (size_t i = 1; i < forward_ondhot.size(); ++i) {
+      //InsertDepend(backward_micro_end[i-1],forward_ondhot[i]);
+      // if(i == 1){
+      //   InsertDepend(forward_end,grad_ondhot[i-1]);
+      // }
+      //InsertDepend(grad_ondhot[i-1],recompute_onehot[i]);
+      //InsertDepend(backward_micro_end[i-1],grad_ondhot[i]);
+      
+      // InsertDepend(backward_micro_end[i],recompute_onehot[i]);
+      // InsertDepend(forward_ondhot[i],recompute_onehot[i]);
+      // InsertDepend(recompute_onehot[i],grad_ondhot[i]);
+      // if(i+1 < forward_ondhot.size()){
+      //     InsertDepend(backward_micro_end[i],forward_ondhot[i+1]);
+
+      // }
+      // if(i > 0){
+      //     InsertDepend(backward_micro_end[i-1],grad_ondhot[i]);
+      // }
+    }
+}
+
+void Stringsplit(const string& str, const char split, std::vector<std::string>& res)
+{
+	if (str == "")		return;
+	std::string strs = str + split;
+	size_t pos = strs.find(split);
+	while (pos != strs.npos)
+	{
+		string temp = strs.substr(0, pos);
+		res.push_back(temp);
+		strs = strs.substr(pos + 1, strs.size());
+		pos = strs.find(split);
+	}
+}
+
+void FuncGraph::AdjustRecomputeDepend() {
+    std::vector<AnfNodePtr> backward_micro_end;
+    for(auto &node : nodes()){
+      if (!node->isa<CNode>()) {
+      continue;
+      }
+      if (IsPrimitiveCNode(node, prim::kPrimDepend) || IsPrimitiveCNode(node, prim::kPrimZerosLike)) {
+        continue;
+      }
+      auto cnode = node->cast<CNodePtr>();
+    
+      //find bacward_micro_end
+      if(cnode->HasPrimalAttr(kPrimalAttrBackwardMicroEnd)){
+        auto seg = cnode->GetPrimalAttr(kAttrSegment);
+        auto seg_max = cnode->GetPrimalAttr(kPrimalAttrSegmentMax);
+        MS_EXCEPTION_IF_NULL(seg);
+        MS_EXCEPTION_IF_NULL(seg_max);
+ 
+        auto seg_value = GetValue<int64_t>(seg);
+        auto seg_max_value = GetValue<int64_t>(seg_max);
+        if(seg_value == seg_max_value){
+          MS_LOG(INFO) <<  "BackwardMicroEnd：" << seg_value << "," <<GetCNodeFuncName(cnode);
+          backward_micro_end.push_back(node);
+          
+        }        
+
+      }
+    }
+    //sort 
+    std::sort(backward_micro_end.begin(), backward_micro_end.end(), CompFunc);
+   
+    PrintNodeVector(backward_micro_end);
+    
+    MS_LOG(INFO) << "Insert Recompute Depend Start ";
+    uint count = 0;
+    std::string loss_crossentropyloss("loss-CrossEntropyLoss");
+    std::string head_panguhead("head-PanGuHead");
+    int64_t cast_flag = 0;
+    for(auto &node : nodes()){
+      if (!node->isa<CNode>()) {
+      continue;
+      }
+      if (IsPrimitiveCNode(node, prim::kPrimDepend) || IsPrimitiveCNode(node, prim::kPrimZerosLike)) {
+        continue;
+      }
+      auto cnode = node->cast<CNodePtr>();
+      
+      
+      if(cnode->HasAttr(kAttrDuplicated)){        
+        std::vector<std::string> scope;
+        std::string log("Log");
+        Stringsplit(node->scope()->name(), '/', scope);
+        if(scope.back().compare(loss_crossentropyloss) == 0){
+          count++;
+          if(cnode->HasPrimalAttr(kAttrMicro)){
+            auto micro = cnode->GetPrimalAttr(kAttrMicro);
+            MS_EXCEPTION_IF_NULL(micro);
+            auto micro_value = GetValue<int64_t>(micro);
+
+            if(micro_value >= 0){
+              if(GetCNodeFuncName(cnode).compare(log) == 0){
+                MS_LOG(INFO) << "micro = " << micro_value;
+                MS_LOG(INFO) << node->UniqueName();
+                InsertDepend(backward_micro_end[micro_value],node);
+              }
+
+            }
+          }
+        }
+        std::string cast("Cast");
+        
+        if(scope.back().compare(head_panguhead) == 0){
+            if(GetCNodeFuncName(cnode).compare(cast) == 0){
+              if(cnode->HasPrimalAttr(kAttrMicro)){
+                auto micro = cnode->GetPrimalAttr(kAttrMicro);
+                MS_EXCEPTION_IF_NULL(micro);
+                auto micro_value = GetValue<int64_t>(micro);
+                
+                if(micro_value == cast_flag){
+                  InsertDepend(backward_micro_end[micro_value],node);
+                  MS_LOG(INFO) << "micro = " << micro_value;
+                  MS_LOG(INFO) << node->UniqueName();
+                  cast_flag++;
+                }
+                
+              }
+              
+            }
+        }
+       
+        
+      }
+      
+    }
+    MS_LOG(INFO) << "Count = " << count;
+    MS_LOG(INFO) << "Insert Recompute Depend End ";
+}
+////////////////////////////////////////////////////////////////////////////////////
 void FuncGraph::EraseUnusedNodeInOrder() {
   auto mng = manager_.lock();
   if (mng) {

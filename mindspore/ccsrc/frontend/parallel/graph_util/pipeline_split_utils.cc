@@ -82,6 +82,13 @@ bool IsLastStage() {
   return ((stage_num - 1) == stage_id);
 }
 
+bool IsFisrtStage() {
+  MS_EXCEPTION_IF_NULL(g_device_manager);
+  auto stage_id = g_device_manager->stage_id();
+  return (0 == stage_id);
+}
+
+
 void SetStridedSliceStrategy(const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
   if (!IsPrimitiveCNode(node, prim::kPrimStridedSlice)) {
@@ -376,6 +383,119 @@ bool CompFunc(const AnfNodePtr &node1, const AnfNodePtr &node2) {
   return micro1_value < micro2_value;
 }
 
+bool CompFunc2(const AnfNodePtr &node1, const AnfNodePtr &node2) { // order operand for forward
+  MS_EXCEPTION_IF_NULL(node1);
+  MS_EXCEPTION_IF_NULL(node2);
+  auto cnode1 = node1->cast<CNodePtr>();
+  auto cnode2 = node2->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(cnode1);
+  MS_EXCEPTION_IF_NULL(cnode2);
+
+  auto seg1 = cnode1->GetPrimalAttr(SEGMENT);
+  auto seg2 = cnode2->GetPrimalAttr(SEGMENT);
+  MS_EXCEPTION_IF_NULL(seg1);
+  MS_EXCEPTION_IF_NULL(seg2);
+  auto seg1_value = GetValue<int64_t>(seg1);
+  auto seg2_value = GetValue<int64_t>(seg2);
+
+  if (seg1_value == seg2_value) {
+    auto micro1 = cnode1->GetPrimalAttr(MICRO);
+    auto micro2 = cnode2->GetPrimalAttr(MICRO);
+    MS_EXCEPTION_IF_NULL(micro1);
+    MS_EXCEPTION_IF_NULL(micro2);
+    auto micro1_value = GetValue<int64_t>(micro1);
+    auto micro2_value = GetValue<int64_t>(micro2);
+    if (micro1_value == micro2_value) {
+      auto prim1 = GetCNodePrimitive(cnode1);
+      auto prim2 = GetCNodePrimitive(cnode2);
+      MS_EXCEPTION_IF_NULL(prim1);
+      MS_EXCEPTION_IF_NULL(prim2);
+      auto rank_tag1 = prim1->GetAttr(SRC_RANK);
+      auto rank_tag2 = prim2->GetAttr(SRC_RANK);
+      if (rank_tag1 == nullptr) {
+        rank_tag1 = prim1->GetAttr(DEST_RANK);
+      }
+      if (rank_tag2 == nullptr) {
+        rank_tag2 = prim2->GetAttr(DEST_RANK);
+      }
+      if (!rank_tag1 || !rank_tag2) {
+        return false;
+      }
+      auto rank1_value = GetValue<int64_t>(rank_tag1);
+      auto rank2_value = GetValue<int64_t>(rank_tag2);
+      if (rank1_value == rank2_value) {
+        auto sr_tag1 = prim1->GetAttr(SR_TAG);
+        auto sr_tag2 = prim2->GetAttr(SR_TAG);
+        MS_EXCEPTION_IF_NULL(sr_tag1);
+        MS_EXCEPTION_IF_NULL(sr_tag2);
+        auto sr1_value = GetValue<int64_t>(sr_tag1);
+        auto sr2_value = GetValue<int64_t>(sr_tag2);
+        return sr1_value < sr2_value;
+      }
+      return rank1_value < rank2_value;
+    }
+    return micro1_value < micro2_value;
+  }
+  return seg1_value < seg2_value;
+}
+
+bool CompFunc3(const AnfNodePtr &node1, const AnfNodePtr &node2) { // order operand for backward
+  MS_EXCEPTION_IF_NULL(node1);
+  MS_EXCEPTION_IF_NULL(node2);
+  auto cnode1 = node1->cast<CNodePtr>();
+  auto cnode2 = node2->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(cnode1);
+  MS_EXCEPTION_IF_NULL(cnode2);
+
+  auto seg1 = cnode1->GetPrimalAttr(SEGMENT);
+  auto seg2 = cnode2->GetPrimalAttr(SEGMENT);
+  MS_EXCEPTION_IF_NULL(seg1);
+  MS_EXCEPTION_IF_NULL(seg2);
+  auto seg1_value = GetValue<int64_t>(seg1);
+  auto seg2_value = GetValue<int64_t>(seg2);
+
+  if (seg1_value == seg2_value) {
+    auto micro1 = cnode1->GetPrimalAttr(MICRO);
+    auto micro2 = cnode2->GetPrimalAttr(MICRO);
+    MS_EXCEPTION_IF_NULL(micro1);
+    MS_EXCEPTION_IF_NULL(micro2);
+    auto micro1_value = GetValue<int64_t>(micro1);
+    auto micro2_value = GetValue<int64_t>(micro2);
+    if (micro1_value == micro2_value) {
+      auto prim1 = GetCNodePrimitive(cnode1);
+      auto prim2 = GetCNodePrimitive(cnode2);
+      MS_EXCEPTION_IF_NULL(prim1);
+      MS_EXCEPTION_IF_NULL(prim2);
+      auto rank_tag1 = prim1->GetAttr(SRC_RANK);
+      auto rank_tag2 = prim2->GetAttr(SRC_RANK);
+      if (rank_tag1 == nullptr) {
+        rank_tag1 = prim1->GetAttr(DEST_RANK);
+      }
+      if (rank_tag2 == nullptr) {
+        rank_tag2 = prim2->GetAttr(DEST_RANK);
+      }
+      if (!rank_tag1 || !rank_tag2) {
+        return false;
+      }
+      auto rank1_value = GetValue<int64_t>(rank_tag1);
+      auto rank2_value = GetValue<int64_t>(rank_tag2);
+      if (rank1_value == rank2_value) {
+        auto sr_tag1 = prim1->GetAttr(SR_TAG);
+        auto sr_tag2 = prim2->GetAttr(SR_TAG);
+        MS_EXCEPTION_IF_NULL(sr_tag1);
+        MS_EXCEPTION_IF_NULL(sr_tag2);
+        auto sr1_value = GetValue<int64_t>(sr_tag1);
+        auto sr2_value = GetValue<int64_t>(sr_tag2);
+        return sr1_value < sr2_value;
+      }
+      return rank1_value < rank2_value;
+    }
+    return micro1_value < micro2_value;
+  }
+  return seg1_value > seg2_value;
+}
+
+
 void InsertDepend(const AnfNodePtr &prior_node, const AnfNodePtr &post_node, const FuncGraphManagerPtr &manager,
                   const FuncGraphPtr &root) {
   MS_EXCEPTION_IF_NULL(prior_node);
@@ -387,20 +507,159 @@ void InsertDepend(const AnfNodePtr &prior_node, const AnfNodePtr &post_node, con
   manager->SetEdge(post_node, 1, depend_node);
 }
 
-void ReorderForForward(const std::vector<AnfNodePtr> &forward_start, const std::vector<AnfNodePtr> &forward_end,
-                       const FuncGraphPtr &root) {
+void InsertDepend2(const AnfNodePtr &prior_node, const AnfNodePtr &post_node, const FuncGraphManagerPtr &manager,
+                  const FuncGraphPtr &root) {
+  MS_EXCEPTION_IF_NULL(prior_node);
+  MS_EXCEPTION_IF_NULL(post_node);
+  auto post_cnode = post_node->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(post_cnode);
+  std::vector<AnfNodePtr> depend_input = {NewValueNode(prim::kPrimDepend), post_cnode->input(1), prior_node};
+  auto depend_node = root->NewCNode(depend_input);
+  depend_node->set_abstract(post_cnode->input(1)->abstract());
+  manager->SetEdge(post_node, 1, depend_node);
+}
+
+AnfNodePtr FindReceiveUser(const FuncGraphPtr &root, const AnfNodePtr &node) {
+  auto node_users_map = root->manager()->node_users();
+  auto users = node_users_map[node];
+  for (auto &temp_user : users) {
+    auto temp_user_cnode = temp_user.first->cast<CNodePtr>();
+    //auto recv_ptr = temp_user_cnode->input(1); //
+    MS_LOG(WARNING)<<"Receive user: "<<(temp_user.first)->ToString();
+    return temp_user.first;
+  }
+  return nullptr;
+}
+
+void ReorderForForward(const PipelinePair &forward_start, const PipelinePair &forward_end, int64_t seg_max, int64_t micro_max,
+                       const FuncGraphPtr &root, AnfNodePtr *end_of_forward ) {
+  MS_EXCEPTION_IF_NULL(g_device_manager);
+  MS_EXCEPTION_IF_NULL(root);
+  auto manager = root->manager();
+  MS_EXCEPTION_IF_NULL(manager);
+
+  auto stage_num = g_device_manager->stage_num();
+
+  for (size_t i = 1; i < forward_start.first.size(); ++i) {
+    auto prior_node_begin = forward_end.first[i - 1];
+    auto prior_node_end = forward_end.second[i - 1];
+    auto post_node_begin = forward_start.first[i];
+    auto post_node_end = forward_start.second[i];
+    // MS_LOG(WARNING)<<"Reorder for Forward Insert Depend between "<< prior_node_first->ToString() << " and " << post_node->ToString();
+    if(IsFisrtStage() && (i > (size_t) micro_max)){
+      auto receive_node = post_node_begin;
+      post_node_begin = FindReceiveUser(root, post_node_begin); // For the first stage, reorder the receive
+      MS_LOG(WARNING)<<"post_node_begin: "<<(post_node_begin)->ToString();
+
+      MS_EXCEPTION_IF_NULL(post_node_begin);
+      auto insert_idx = i - (micro_max + 1) + (stage_num-1);
+      auto send_node_begin = forward_end.first[insert_idx];      
+      auto send_node_end = forward_end.second[insert_idx];
+      InsertDepend(post_node_end, send_node_begin, manager, root); // post node last receive -> insert node send 
+
+      auto send_cnode = send_node_begin->cast<CNodePtr>();
+      auto before_send_node = GetActualOp(send_cnode->input(1));
+
+      // MS_LOG(WARNING)<<"Before send node"<<before_send_node->ToString();
+
+      InsertDepend(before_send_node, receive_node, manager, root); // inserted node last receive -> post node first send 
+    }
+
+    // if(IsLastStage() && i >= (size_t) (forward_start.first.size()-micro_max)){ // handle loss order, to reduce memory
+    //   auto post_node_begin_ = FindReceiveUser(root, post_node_begin);
+    //   InsertDepend(prior_node_end, post_node_begin_, manager, root);
+    // }
+
+    InsertDepend(prior_node_end, post_node_begin, manager, root); // pior node last send -> post node first receive 
+    *end_of_forward = forward_end.second[i]; //the post node's end
+  }
+  (*end_of_forward)->cast<CNodePtr>()->AddPrimalAttr(FORWARD_END, MakeValue(true));
+  (*end_of_forward)->cast<CNodePtr>()->AddPrimalAttr(SEGMENT_MAX, MakeValue(seg_max));
+}
+
+void ReorderForBackward(const PipelinePair &backward_start, const PipelinePair &backward_end, int64_t seg_max, int64_t micro_max,
+                       const FuncGraphPtr &root, AnfNodePtr *start_of_backward) {
   MS_EXCEPTION_IF_NULL(g_device_manager);
   MS_EXCEPTION_IF_NULL(root);
   auto manager = root->manager();
   MS_EXCEPTION_IF_NULL(manager);
   auto stage_num = g_device_manager->stage_num();
-  auto stage_id = g_device_manager->stage_id();
-  for (size_t i = 1; i < LongToSize(stage_num - stage_id); ++i) {
-    auto prior_node = forward_end[i - 1];
-    auto post_node = forward_start[i];
-    InsertDepend(prior_node, post_node, manager, root);
+
+  for (auto st : backward_start.first){
+    MS_LOG(WARNING)<<"Backward start node: " << st->ToString() << "micro :"<< GetMicroBatch(st);
+
   }
+
+  bool first_ = true;
+  ///////////////////////////////////////////////////////////////
+  // for(size_t i = 0; i < backward_start.first.size(); ++i) {
+  //     backward_end.second[i]->cast<CNodePtr>()->AddPrimalAttr(BACKWARD_MICRO_END, MakeValue(true));
+  //     backward_end.second[i]->cast<CNodePtr>()->AddPrimalAttr(SEGMENT_MAX, MakeValue(seg_max));
+  // }
+  for(size_t i = 0; i < backward_start.first.size(); ++i) {
+      backward_start.first[i]->cast<CNodePtr>()->AddPrimalAttr(BACKWARD_MICRO_END, MakeValue(true));
+      backward_start.first[i]->cast<CNodePtr>()->AddPrimalAttr(SEGMENT_MAX, MakeValue(seg_max));
+  }
+  /////////////////////////////////////////////////////////////////////
+  for (size_t i = 1; i < backward_start.first.size(); ++i) {
+    auto prior_node_begin = backward_end.first[i - 1];
+    auto prior_node_end = backward_end.second[i - 1];
+    auto post_node_begin = backward_start.first[i];
+    auto post_node_end = backward_start.second[i];
+
+    //MS_LOG(WARNING)<<"Reorder for Forward Insert Depend between "<< prior_node->ToString() << " and " << post_node->ToString();
+    if(IsLastStage() && (i > (size_t) micro_max)){
+      auto receive_node = post_node_begin;
+      post_node_begin = FindReceiveUser(root, post_node_begin); // For the first stage, reorder the receive
+      auto insert_idx = i - (micro_max + 1) + (stage_num-1);
+      auto send_node_begin = backward_end.first[insert_idx];
+      auto send_node_end = backward_end.second[insert_idx];
+      MS_LOG(WARNING)<<"reorder i:"<<i << " receive node: "<<receive_node->ToString();
+      MS_LOG(WARNING)<<"reorder insert idx:"<<insert_idx;
+
+      // auto send_node_start_end = backward_start.second[insert_idx];
+      InsertDepend(post_node_end, send_node_begin, manager, root);
+
+      auto send_cnode = send_node_begin->cast<CNodePtr>();
+      auto before_send_node = GetActualOp(send_cnode->input(1));
+      before_send_node = GetActualOp((before_send_node->cast<CNodePtr>())->input(1));
+      MS_LOG(WARNING)<<"Before send node"<<before_send_node->ToString();
+
+      InsertDepend(before_send_node, receive_node, manager, root);
+
+      // auto pre_send_node_end = backward_end.second[insert_idx-1];
+      // InsertDepend(pre_send_node_end, receive_node, manager, root);
+    }
+
+    // if(IsLastStage() && (i <= (size_t) micro_max)){ // handle loss order, to reduce memory
+    //   auto send_cnode_ = prior_node_end->cast<CNodePtr>();
+    //   auto before_send_node_ = GetActualOp(send_cnode_->input(1));
+    //   InsertDepend(before_send_node_, post_node_begin, manager, root);
+    // }
+
+    InsertDepend(prior_node_end, post_node_begin, manager, root);
+    if(first_){
+      *start_of_backward = backward_start.first[i - 1]; // the first node's start
+      first_ = false;
+    }
+  }
+
 }
+
+// void ReorderForForward(const std::vector<AnfNodePtr> &forward_start, const std::vector<AnfNodePtr> &forward_end,
+//                        const FuncGraphPtr &root) {
+//   MS_EXCEPTION_IF_NULL(g_device_manager);
+//   MS_EXCEPTION_IF_NULL(root);
+//   auto manager = root->manager();
+//   MS_EXCEPTION_IF_NULL(manager);
+//   auto stage_num = g_device_manager->stage_num();
+//   auto stage_id = g_device_manager->stage_id();
+//   for (size_t i = 1; i < LongToSize(stage_num - stage_id); ++i) {
+//     auto prior_node = forward_end[i - 1];
+//     auto post_node = forward_start[i];
+//     InsertDepend(prior_node, post_node, manager, root);
+//   }
+// }
 
 void ReorderForBackward(const PipelinePair &forward_start_pair, const PipelinePair &forward_end_pair,
                         const PipelinePair &backward_start_pair, const PipelinePair &backward_end_pair,
@@ -469,36 +728,148 @@ int64_t GetMicroBatch(const AnfNodePtr &node) {
   return GetValue<int64_t>(micro_value);
 }
 
-PipelinePair Deduplicate(const std::vector<AnfNodePtr> &node_vector, const FuncGraphPtr &root, int64_t micro_max) {
+int64_t GetSegment(const AnfNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(node);
+  auto cnode = node->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(cnode);
+  auto seg_value = cnode->GetPrimalAttr(SEGMENT);
+  MS_EXCEPTION_IF_NULL(seg_value);
+  return GetValue<int64_t>(seg_value);
+}
+
+PipelinePair Deduplicate(const std::vector<AnfNodePtr> &node_vector, const FuncGraphPtr &root, int64_t micro_max, int64_t seg_max) {
   std::vector<AnfNodePtr> temp_vec;
   std::vector<AnfNodePtr> out_vec_begin;
   std::vector<AnfNodePtr> out_vec_end;
   auto manager = root->manager();
-  for (int64_t i = 0; i <= micro_max; ++i) {
-    temp_vec.clear();
-    if (!root->has_flag(kTraining)) {
-      temp_vec = node_vector;
-    } else {
-      for (auto &node : node_vector) {
-        auto node_micro = GetMicroBatch(node);
-        if (node_micro == i) {
-          temp_vec.push_back(node);
+  
+  for (int64_t h = 0; h <= seg_max; ++h){
+    for (int64_t i = 0; i <= micro_max; ++i) {
+      temp_vec.clear();
+      if (!root->has_flag(kTraining)) {
+        temp_vec = node_vector;
+      } else {
+        for (auto &node : node_vector) {
+          auto node_micro = GetMicroBatch(node);
+          auto node_seg = GetSegment(node);
+          if (node_micro == i && node_seg == h) {
+            temp_vec.push_back(node);
+          }
         }
       }
+      if (temp_vec.size() <= 1) {
+        MS_LOG(WARNING) << "No Duplicate MicroBatch.";
+        continue;
+      }
+      std::sort(temp_vec.begin(), temp_vec.end(), CompFunc);
+      for (size_t j = 0; j < temp_vec.size() - 1; ++j) {
+        auto prior_node = temp_vec[j];
+        auto post_node = temp_vec[j + 1];
+        InsertDepend(prior_node, post_node, manager, root);
+      }
+      if (!temp_vec.empty()) {
+        out_vec_begin.push_back(temp_vec.front());
+        out_vec_end.push_back(temp_vec.back());
+      }
     }
-    if (temp_vec.size() <= 1) {
-      MS_LOG(INFO) << "No Duplicate MicroBatch.";
-      continue;
+  }
+  if (out_vec_begin.empty()) {
+    return std::make_pair(node_vector, node_vector);
+  }
+  return std::make_pair(out_vec_begin, out_vec_end);
+}
+
+PipelinePair Deduplicate2(const std::vector<AnfNodePtr> &node_vector, const FuncGraphPtr &root, int64_t micro_max, int64_t seg_max) {
+  std::vector<AnfNodePtr> temp_vec;
+  std::vector<AnfNodePtr> out_vec_begin;
+  std::vector<AnfNodePtr> out_vec_end;
+  auto manager = root->manager();
+  
+  for (int64_t h = 0; h <= seg_max; ++h){
+    for (int64_t i = 0; i <= micro_max; ++i) {
+      temp_vec.clear();
+      if (!root->has_flag(kTraining)) {
+        temp_vec = node_vector;
+      } else {
+        for (auto &node : node_vector) {
+          auto node_micro = GetMicroBatch(node);
+          auto node_seg = GetSegment(node);
+          if (node_micro == i && node_seg == h) {
+            temp_vec.push_back(node);
+          }
+        }
+      }
+      if (temp_vec.size() == 0) {
+        MS_LOG(WARNING) << "Empty.";
+        continue;
+      }
+      if (temp_vec.size() == 1) {
+        MS_LOG(WARNING) << "Single element, no need to deduplicate.";
+        out_vec_begin.push_back(temp_vec.front());
+        out_vec_end.push_back(temp_vec.back());
+        continue;
+      }
+      MS_LOG(WARNING)<< "Duplicate microbatch, temp vec size: "<<temp_vec.size();
+      std::sort(temp_vec.begin(), temp_vec.end(), CompFunc2);
+      for (size_t j = 0; j < temp_vec.size() - 1; ++j) {
+        auto prior_node = temp_vec[j];
+        auto post_node = temp_vec[j + 1];
+        InsertDepend(prior_node, post_node, manager, root);
+      }
+      if (!temp_vec.empty()) {
+        out_vec_begin.push_back(temp_vec.front());
+        out_vec_end.push_back(temp_vec.back());
+      }
     }
-    std::sort(temp_vec.begin(), temp_vec.end(), CompFunc);
-    for (size_t j = 0; j < temp_vec.size() - 1; ++j) {
-      auto prior_node = temp_vec[j];
-      auto post_node = temp_vec[j + 1];
-      InsertDepend(prior_node, post_node, manager, root);
-    }
-    if (!temp_vec.empty()) {
-      out_vec_begin.push_back(temp_vec.front());
-      out_vec_end.push_back(temp_vec.back());
+  }
+  if (out_vec_begin.empty()) {
+    return std::make_pair(node_vector, node_vector);
+  }
+  return std::make_pair(out_vec_begin, out_vec_end);
+}
+
+PipelinePair Deduplicate3(const std::vector<AnfNodePtr> &node_vector, const FuncGraphPtr &root, int64_t micro_max, int64_t seg_max) {
+  std::vector<AnfNodePtr> temp_vec;
+  std::vector<AnfNodePtr> out_vec_begin;
+  std::vector<AnfNodePtr> out_vec_end;
+  auto manager = root->manager();
+  //for (int64_t i = micro_max; i >= 0; --i) {
+
+  for (int64_t h = seg_max; h >= 0; --h){
+    for (int64_t i = 0; i <= micro_max; ++i) {
+      temp_vec.clear();
+      if (!root->has_flag(kTraining)) {
+        temp_vec = node_vector;
+      } else {
+        for (auto &node : node_vector) {
+          auto node_micro = GetMicroBatch(node);
+          auto node_seg = GetSegment(node);
+          if (node_micro == i && node_seg == h) {
+            temp_vec.push_back(node);
+          }
+        }
+      }
+      if (temp_vec.size() == 0) {
+        MS_LOG(WARNING) << "Empty.";
+        continue;
+      }
+      if (temp_vec.size() == 1) {
+        MS_LOG(WARNING) << "Single element, no need to deduplicate.";
+        out_vec_begin.push_back(temp_vec.front());
+        out_vec_end.push_back(temp_vec.back());
+        continue;
+      }
+      MS_LOG(WARNING)<< "Duplicate microbatch, temp vec size: "<<temp_vec.size();
+      std::sort(temp_vec.begin(), temp_vec.end(), CompFunc3);
+      for (size_t j = 0; j < temp_vec.size() - 1; ++j) {
+        auto prior_node = temp_vec[j];
+        auto post_node = temp_vec[j + 1];
+        InsertDepend(prior_node, post_node, manager, root);
+      }
+      if (!temp_vec.empty()) {
+        out_vec_begin.push_back(temp_vec.front());
+        out_vec_end.push_back(temp_vec.back());
+      }
     }
   }
   if (out_vec_begin.empty()) {
@@ -611,6 +982,8 @@ void LastStageEndNode(const std::vector<AnfNodePtr> &all_nodes, const FuncGraphM
         (void)new_prim->SetAttrs(end_prim->attrs());
         manager->SetEdge(end_node, 0, value_node);
         end_cnode->AddPrimalAttr(PIPELINE_END, end_cnode->GetPrimalAttr(MICRO));
+        auto seg =  ParallelContext::GetInstance()->pipeline_segment_split_num();
+        end_cnode->AddPrimalAttr(SEGMENT, MakeValue(seg-1));
       }
     }
   }
@@ -646,6 +1019,8 @@ void ParameterStartNode(const std::vector<AnfNodePtr> &all_nodes, const FuncGrap
       auto micro = Micro(cnode, &node_users_map, 0);
       cnode->AddPrimalAttr(MICRO, micro);
       cnode->AddPrimalAttr(PARAMETER_START, micro);
+      int64_t seg = 0;
+      cnode->AddPrimalAttr(SEGMENT, MakeValue(seg));
     }
   }
 }
@@ -727,10 +1102,10 @@ void GetBorderNode(std::vector<AnfNodePtr> *forward_start, std::vector<AnfNodePt
       }
     }
   }
-  std::sort((*backward_start).begin(), (*backward_start).end(), CompFunc);
-  std::sort((*backward_end).begin(), (*backward_end).end(), CompFunc);
-  std::sort((*forward_start).begin(), (*forward_start).end(), CompFunc);
-  std::sort((*forward_end).begin(), (*forward_end).end(), CompFunc);
+  std::sort((*backward_start).begin(), (*backward_start).end(), CompFunc3);
+  std::sort((*backward_end).begin(), (*backward_end).end(), CompFunc3);
+  std::sort((*forward_start).begin(), (*forward_start).end(), CompFunc2);
+  std::sort((*forward_end).begin(), (*forward_end).end(), CompFunc2);
   std::sort((*backward_params).begin(), (*backward_params).end(), CompFunc);
   std::sort((*forward_params).begin(), (*forward_params).end(), CompFunc);
 }
@@ -765,22 +1140,45 @@ void Reorder(const FuncGraphPtr &root) {
   std::vector<AnfNodePtr> backward_end;
   std::vector<AnfNodePtr> backward_params;
   std::vector<AnfNodePtr> allreduce_params;
+  MS_LOG(WARNING)<< "Before GetBorderNode()";
   GetBorderNode(&forward_start, &forward_end, &backward_start, &backward_end, &forward_params, &backward_params,
                 &allreduce_params, root);
+  for (auto node:backward_start){
+    auto cnode = node->cast<CNodePtr>();
+    auto micro = cnode->GetPrimalAttr(MICRO);
+    auto seg = cnode->GetPrimalAttr(SEGMENT);
+    MS_LOG(WARNING)<< "Backward Orders: " << cnode->ToString() << " micro: " << micro << " seg: "<<seg;
+
+  }
   int64_t micro_max = 0;
+  int64_t seg_max = 0;
   if (root->has_flag(kTraining)) {
     auto forward_end_cnode = forward_end.back()->cast<CNodePtr>();
     auto micro_size = forward_end_cnode->GetPrimalAttr(MICRO);
+    auto seg_size = forward_end_cnode->GetPrimalAttr(SEGMENT);
     MS_EXCEPTION_IF_NULL(micro_size);
     micro_max = GetValue<int64_t>(micro_size);
+    seg_max = GetValue<int64_t>(seg_size);
   }
-  auto backward_start_pair = Deduplicate(backward_start, root, micro_max);
-  auto backward_end_pair = Deduplicate(backward_end, root, micro_max);
-  auto forward_start_pair = Deduplicate(forward_start, root, micro_max);
-  auto forward_end_pair = Deduplicate(forward_end, root, micro_max);
-  auto forward_params_pair = Deduplicate(forward_params, root, micro_max);
-  auto backward_params_pair = Deduplicate(backward_params, root, micro_max);
-  CheckBorderNode(forward_start_pair, forward_end_pair, backward_start_pair, backward_end_pair, LongToSize(micro_max));
+  MS_LOG(WARNING)<< "Before Deduplicate() seg max: " << seg_max << " micro max: " << micro_max;
+  MS_LOG(WARNING)<< "forward_start size"<< forward_start.size();
+  MS_LOG(WARNING)<< "forward_end size"<< forward_end.size();
+ 
+ 
+  MS_LOG(WARNING)<< "dedup backward start";
+  auto backward_start_pair = Deduplicate3(backward_start, root, micro_max, seg_max);
+    MS_LOG(WARNING)<< "dedup backward end";
+
+  auto backward_end_pair = Deduplicate3(backward_end, root, micro_max, seg_max);
+    MS_LOG(WARNING)<< "dedup forward start";
+
+  auto forward_start_pair = Deduplicate2(forward_start, root, micro_max, seg_max);
+
+    MS_LOG(WARNING)<< "dedup forward end";
+
+  auto forward_end_pair = Deduplicate2(forward_end, root, micro_max, seg_max);
+  auto forward_params_pair = Deduplicate(forward_params, root, micro_max, seg_max);
+  auto backward_params_pair = Deduplicate(backward_params, root, micro_max, seg_max);
   PipelinePair forward_end_before_pair;
   if (!IsLastStage()) {
     for (auto &node : forward_end_pair.first) {
@@ -798,11 +1196,26 @@ void Reorder(const FuncGraphPtr &root) {
   } else {
     forward_end_before_pair = forward_end_pair;
   }
-  ReorderForForward(forward_start_pair.first, forward_end_pair.second, root);
-  ReorderForBackward(forward_start_pair, forward_end_pair, backward_start_pair, backward_end_pair,
-                     forward_end_before_pair, root);
+  AnfNodePtr end_of_forward;
+  AnfNodePtr start_of_backward;
+  MS_LOG(WARNING)<< "Before ReorderForForward()";
+  MS_LOG(WARNING)<< "forward_start_pair.first size"<< forward_start_pair.first.size();
+  MS_LOG(WARNING)<< "forward_end_pair.second size"<< forward_end_pair.second.size();
+  ReorderForForward(forward_start_pair, forward_end_pair, seg_max, micro_max, root, &end_of_forward);
+  MS_LOG(WARNING)<< "Before ReorderForBackward()";
+  MS_LOG(WARNING)<< "backward_start_pair.first size"<< backward_start_pair.first.size();
+  MS_LOG(WARNING)<< "backward_end_pair.second size"<< backward_end_pair.second.size();
+  MS_LOG(WARNING)<< "seg.max"<< seg_max;
+  MS_LOG(WARNING)<< "micro.max"<< micro_max;
+
+  ReorderForBackward(backward_start_pair, backward_end_pair, seg_max, micro_max, root, &start_of_backward);
+  // ReorderForBackward(forward_start_pair, forward_end_pair, backward_start_pair, backward_end_pair,
+  //                    forward_end_before_pair, root);
+  MS_LOG(WARNING)<< "Before ReorderForParams(), insert end_of_forward "<< end_of_forward->ToString() << " start of backward " << start_of_backward->ToString();
+  InsertDepend(end_of_forward, start_of_backward, root->manager(), root);
   ReorderForParams(backward_params, forward_params, allreduce_params, forward_params_pair, backward_params_pair,
                    backward_end, forward_start_pair, root);
+  
 }
 
 void ReorderForPredict(const FuncGraphPtr &root, const FuncGraphManagerPtr &manager) {
@@ -827,9 +1240,9 @@ void ReorderForPredict(const FuncGraphPtr &root, const FuncGraphManagerPtr &mana
   std::sort(forward_start.begin(), forward_start.end(), CompFunc);
   std::sort(forward_end.begin(), forward_end.end(), CompFunc);
   std::sort(forward_params.begin(), forward_params.end(), CompFunc);
-  auto forward_start_pair = Deduplicate(forward_start, root, 0);
-  auto forward_end_pair = Deduplicate(forward_end, root, 0);
-  auto forward_params_pair = Deduplicate(forward_params, root, 0);
+  auto forward_start_pair = Deduplicate(forward_start, root, 0, 0);
+  auto forward_end_pair = Deduplicate(forward_end, root, 0, 0);
+  auto forward_params_pair = Deduplicate(forward_params, root, 0, 0);
   if (!forward_end.empty() && !forward_params.empty()) {
     InsertDepend(forward_params_pair.second[0], forward_end_pair.first[0], manager, root);
   }

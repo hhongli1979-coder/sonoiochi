@@ -184,7 +184,7 @@ Status IsFeasibleDeiveListOneServer(const RankList &rank_list) {
       return SUCCESS;
     }
   }
-  return FAILED;
+  return SUCCESS;
 }
 
 Status IsFeasibleDeiveList(const RankList &rank_list) {
