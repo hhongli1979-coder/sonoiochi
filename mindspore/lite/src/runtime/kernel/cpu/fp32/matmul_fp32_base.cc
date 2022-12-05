@@ -183,6 +183,29 @@ int MatmulFp32BaseCPUKernel::PackMatrixA() {
   return PackMatrixAImpl();
 }
 
+int PackMatrixARun(void *cdata, int task_id, float, float) {
+  CHECK_NULL_RETURN(cdata);
+  auto op = reinterpret_cast<const MatmulFp32BaseCPUKernel *>(cdata);
+  auto error_code = op->PackMatrixAParallelRunByBatch(task_id);
+  if (error_code != RET_OK) {
+    MS_LOG(ERROR) << "PackMatrixARun error task_id[" << task_id << "] error_code[" << error_code << "]";
+    return RET_ERROR;
+  }
+  return RET_OK;
+}
+
+int MatmulFp32BaseCPUKernel::PackMatrixAParallelRunByBatch(int task_id) const {
+  int start = task_id * pack_a_stride_;
+  if (params_->a_transpose_) {
+    int end = MSMIN(params_->deep_, start + pack_a_stride_);
+    matrix_a_pack_fun_(pack_a_src_, pack_a_dst_, params_->deep_, params_->row_, start, end);
+  } else {
+    int end = MSMIN(params_->row_, start + pack_a_stride_);
+    matrix_a_pack_fun_(pack_a_src_, pack_a_dst_, params_->row_, params_->deep_, start, end);
+  }
+  return RET_OK;
+}
+
 int MatmulFp32BaseCPUKernel::PackMatrixAImpl() {
   auto src_ptr =
     matrix_a_.has_origin ? matrix_a_.origin_ptr : reinterpret_cast<float *>(in_tensors_[FIRST_INPUT]->data());
@@ -190,12 +213,17 @@ int MatmulFp32BaseCPUKernel::PackMatrixAImpl() {
   MS_CHECK_TRUE_MSG(matrix_a_.pack_ptr != nullptr, RET_ERROR, "matrix-a pack ptr is a nullptr.");
   MS_CHECK_TRUE_MSG(matrix_a_pack_fun_ != nullptr, RET_ERROR, "matrix-a func is a nullptr.");
   for (int i = 0; i < a_batch_; i++) {
-    const float *src = src_ptr + i * params_->deep_ * params_->row_;
-    float *dst = matrix_a_.pack_ptr + i * params_->deep_ * params_->row_align_;
+    pack_a_src_ = src_ptr + i * params_->deep_ * params_->row_;
+    pack_a_dst_ = matrix_a_.pack_ptr + i * params_->deep_ * params_->row_align_;
     if (params_->a_transpose_) {
-      matrix_a_pack_fun_(src, dst, params_->deep_, params_->row_, 0, params_->deep_);
+      pack_a_stride_ = UP_DIV(params_->deep_, op_parameter_->thread_num_);
     } else {
-      matrix_a_pack_fun_(src, dst, params_->row_, params_->deep_, 0, params_->row_);
+      pack_a_stride_ = UP_DIV(params_->row_, op_parameter_->thread_num_);
+    }
+    auto ret = ParallelLaunch(this->ms_context_, PackMatrixARun, this, op_parameter_->thread_num_);
+    if (ret != RET_OK) {
+      MS_LOG(ERROR) << "MatmulRun failed in split by batch";
+      return ret;
     }
   }
   return RET_OK;

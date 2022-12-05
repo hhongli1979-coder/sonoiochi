@@ -53,6 +53,7 @@ class MatmulFp32BaseCPUKernel : public LiteKernel {
   int Conv1x1ReSize();
   int Run() override;
   int PackMatrixBParallelRunByBatch(int task_id) const;
+  int PackMatrixAParallelRunByBatch(int task_id) const;
 
   using ParallelRun = int (MatmulFp32BaseCPUKernel::*)(int task_id) const;
   ParallelRun parallel_fun_ = nullptr;
@@ -103,6 +104,9 @@ class MatmulFp32BaseCPUKernel : public LiteKernel {
   int pack_b_stride_ = 0;
   const float *pack_b_src_;
   float *pack_b_dst_;
+  int pack_a_stride_ = 0;
+  const float *pack_a_src_;
+  float *pack_a_dst_;
   int col_tile_ = 0;
   int row_tile_ = 0;
   int batch_stride_ = 0;
