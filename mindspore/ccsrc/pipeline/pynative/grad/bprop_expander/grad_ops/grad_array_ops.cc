@@ -808,11 +808,18 @@ REG_BPROP_BUILDER("Padding").SetBody([](const BpropIRBuilder *ib) -> NodePtrList
 REG_BPROP_BUILDER("Transpose").SetBody([](const BpropIRBuilder *ib) -> NodePtrList {
   auto perm = ib->GetInput(kIndex1);
   auto dout = ib->GetInput(kIndex3);
-  auto tmp_perm = GetIntList(perm);
-  std::vector<int64_t> new_perm;
-  (void)std::transform(tmp_perm.begin(), tmp_perm.end(), std::back_inserter(new_perm),
-                       [&tmp_perm](const int64_t v) { return v >= 0 ? v : v + tmp_perm.size(); });
-  auto res_perm = InvertPermutation(new_perm);
+
+  auto shape_func = [](const ShapeArray &inputs) -> ShapeArray {
+    auto perms = inputs[0];
+    auto n = perms.size();
+    std::vector<int64_t> new_perm;
+    (void)std::transform(perms.begin(), perms.end(), std::back_inserter(new_perm),
+                         [n](const int64_t v) { return v >= 0 ? v : v + n; });
+    auto invert_perm = InvertPermutation(new_perm);
+    return {invert_perm};
+  };
+
+  auto res_perm = ib->ShapeCalc({perm}, shape_func, {-1}, {0});
   return {ib->Transpose(dout, res_perm), ib->ZerosLike(perm)};
 });
 

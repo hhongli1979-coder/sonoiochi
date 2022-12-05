@@ -63,6 +63,7 @@ class MS_CORE_API Emitter {
   NodePtr Exp(const NodePtr &x) const;
   NodePtr Log(const NodePtr &x) const;
   NodePtr Transpose(const NodePtr &node, const ShapeVector &perm) const;
+  NodePtr Transpose(const NodePtr &node, const NodePtr &perm) const;
   NodePtr Tile(const NodePtr &node, const ShapeVector &multiples) const {
     bool is_all_one = std::all_of(multiples.begin(), multiples.end(), [](int64_t shp) { return shp == 1; });
     if (is_all_one && node->shape().size() >= multiples.size()) {

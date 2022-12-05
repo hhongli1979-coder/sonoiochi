@@ -152,6 +152,18 @@ NodePtr Emitter::Transpose(const NodePtr &node, const ShapeVector &perm) const {
   return node;
 }
 
+NodePtr Emitter::Transpose(const NodePtr &node, const NodePtr &perm) const {
+  if (perm->isa<ValueNode>()) {
+    auto value_node = perm->get<ValueNodePtr>();
+    MS_EXCEPTION_IF_NULL(value_node);
+    auto v = value_node->value();
+    MS_EXCEPTION_IF_NULL(v);
+    auto perm_value = GetValue<ShapeVector>(v);
+    return Transpose(node, perm_value);
+  }
+  return Emit(kTransposeOpName, {node, perm});
+}
+
 NodePtr Emitter::ZerosLike(const NodePtr &node) const {
   if (node->isa<ValueNode>()) {
     if (node->dtype()->type_id() == kMetaTypeNone) {
