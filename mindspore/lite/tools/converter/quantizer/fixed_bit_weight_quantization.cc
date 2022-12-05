@@ -20,7 +20,7 @@
 #include "abstract/abstract_value.h"
 
 namespace mindspore::lite::quant {
-int FixedBitWeightQuantization::QuantFilter(const AnfNodePtr &parameter_node, const tensor::TensorPtr &weight,
+int FixedBitWeightQuantization::QuantFilter(const AnfNodePtr &parameter_node, tensor::TensorPtr weight,
                                             const PrimitivePtr &primitive, schema::QuantType quant_type, int quant_max,
                                             int quant_min, size_t bit_num, WeightQuantType weight_quant_type,
                                             TypeId quant_data_type, int index, int preferred_dim, bool symmetric,
@@ -39,7 +39,7 @@ int FixedBitWeightQuantization::QuantFilter(const AnfNodePtr &parameter_node, co
   }
 }
 
-int FixedBitWeightQuantization::StatisticsFilter(const AnfNodePtr &parameter_node, const tensor::TensorPtr &weight,
+int FixedBitWeightQuantization::StatisticsFilter(const AnfNodePtr &parameter_node, tensor::TensorPtr weight,
                                                  const PrimitivePtr &primitive, schema::QuantType quant_type,
                                                  int quant_max, int quant_min, size_t bit_num,
                                                  WeightQuantType weight_quant_type, TypeId quant_data_type, int index,

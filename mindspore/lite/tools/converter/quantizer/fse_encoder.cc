@@ -95,8 +95,61 @@ int FSEEncoder::FSECreateStatesForEncoding(const uint32_t *frequency, size_t fre
   return RET_OK;
 }
 
-int FSEEncoder::Compress(const ParameterPtr &weight, const std::vector<schema::QuantParamT> &q_param,
+int FSEEncoder::Compress(const ParameterPtr &weight, const std::vector<quant::LinearQuantParam> &q_param,
                          mindspore::TensorCompressionType compress_type) {
+  auto tensor_info = weight->default_param()->cast<tensor::TensorPtr>();
+  CHECK_NULL_RETURN(tensor_info);
+  FSEQuant fse_quant;
+  int ret = RET_ERROR;
+  if (tensor_info->data_type() == kNumberTypeInt16) {
+    ret = SqueezeQuant<int16_t>(weight, q_param, &fse_quant, compress_type);
+  } else if (tensor_info->data_type() == kNumberTypeInt8) {
+    ret = SqueezeQuant<int8_t>(weight, q_param, &fse_quant, compress_type);
+  } else {
+    MS_LOG(ERROR) << " type_id:" << tensor_info->data_type() << " don't support.";
+    return ret;
+  }
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Squeeze quant data failed.";
+    return ret;
+  }
+  size_t table_log = 0;
+  ret = NormalizeFrequency(&fse_quant, &table_log);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Normalize frequency failed.";
+    free(fse_quant.symbol_table);
+    return ret;
+  }
+  FSEBitStream bs;
+  uint64_t bit_capacity = k16Bit * fse_quant.symbol_table_count;
+  ret = bs.Create(bit_capacity);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "FSEBitStream Create failed.";
+    free(fse_quant.symbol_table);
+    return ret;
+  }
+  ret = FSEEncode(&bs, fse_quant.symbol_table, fse_quant.symbol_table_count, fse_quant.frequency, fse_quant.size,
+                  table_log);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "FSE Encode failed.";
+    free(fse_quant.symbol_table);
+    return ret;
+  }
+  bs.Flush();
+  // Serializing to out:
+  ret = SerializingToTensor(weight, &bs, fse_quant, table_log, compress_type);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Serializing To Tensor failed.";
+    free(fse_quant.symbol_table);
+    return ret;
+  }
+  bs.Free();
+  free(fse_quant.symbol_table);
+  return RET_OK;
+}
+
+int FSEEncoder::CompressV1(const ParameterPtr &weight, const std::vector<schema::QuantParamT> &q_param,
+                           mindspore::TensorCompressionType compress_type) {
   auto tensor_info = weight->default_param()->cast<tensor::TensorPtr>();
   CHECK_NULL_RETURN(tensor_info);
   FSEQuant fse_quant;
