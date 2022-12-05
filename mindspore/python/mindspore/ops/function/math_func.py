@@ -6504,11 +6504,18 @@ def nanquantile(x, q, axis=None, keepdims=False):
 
 def baddbmm(x, batch1, batch2, beta=1, alpha=1):
     r"""
-    Performs a batch matrix-matrix product of matrices in batch1 and batch2. input is added to the final result.
+    The result is the sum of  the input and a batch matrix-matrix product of matrices in batch1 and batch2.
     The formula is defined as follows:
 
     .. math::
         \text{out}_{i} = \beta \text{input}_{i} + \alpha (\text{batch1}_{i} \mathbin{@} \text{batch2}_{i})
+
+    The input batch1 and batch2 which has an equal number of matrices, must be a 3-D tensor.Furthermore, the
+    shape of input batch must follow the rule of matrix multiplication, then the input x must be broadcasted.
+    For example, when batch1 is a (bxnxm) tensor and batch2 is a (bxmxp) tensor, input must be broadcastable
+    with a (bxnxp) tensor and out will be a (bxnxp) tensor.
+    Arguments beta and alpha must be integers when inputs of type not FloatTensor, otherwise they should
+    be a real number.
 
     Args:
         x (Tensor): The tensor to be added.
