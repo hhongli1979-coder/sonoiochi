@@ -33,7 +33,7 @@ fse_decode_op_info = AiCPURegOp("FSEDecode") \
     .dtype_format(DataType.I8_Default, DataType.U16_Default, DataType.U8_Default, DataType.U16_Default,
                   DataType.F32_Default, DataType.I32_Default, DataType.F32_Default) \
     .dtype_format(DataType.I8_Default, DataType.U16_Default, DataType.U8_Default, DataType.U16_Default,
-                  DataType.F32_Default, DataType.I32_Default, DataType.F16_Default) \
+                  DataType.F32_Default, DataType.I32_Default, DataType.F16_FracNZ) \
     .get_op_info()
 
 
