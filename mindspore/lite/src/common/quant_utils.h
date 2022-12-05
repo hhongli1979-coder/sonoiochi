@@ -137,7 +137,6 @@ void GetAllChannelMinMax(const float *raw_datas, size_t elem_count, const std::v
 // Calculate the distribution difference between quant and origin
 int CalWeightQuantBias(const float *raw_datas, size_t elem_count, const std::vector<float> &dequant_datas,
                        std::vector<schema::QuantParamT> *quant_params, const std::vector<int> &dims, int preferred_dim);
-
 template <typename T>
 int DoPerChannelQuant(const float *raw_datas, size_t elem_count, const schema::QuantType &quant_type,
                       std::vector<schema::QuantParamT> *quant_params, const int &quant_max, const int &quant_min,

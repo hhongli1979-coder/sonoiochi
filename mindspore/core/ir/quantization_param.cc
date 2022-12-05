@@ -32,4 +32,6 @@ bool QuantizationParam::operator==(const mindspore::Value &other) const {
     return false;
   }
 }
+
+QuantizationParam::QuantizationParam() {}
 }  // namespace mindspore

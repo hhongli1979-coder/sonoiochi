@@ -216,11 +216,10 @@ float MixedBitWeightQuantization::GetDx(float *weights, const int *shape, int di
 }
 
 int MixedBitWeightQuantization::DoQuantization(float *weights, std::vector<int64_t> shape, int preferred_dim,
-                                               std::vector<schema::QuantParamT> *quant_params,
-                                               std::vector<int16_t> *quant_datas, const std::string &node_name,
-                                               bool use_auto_tune_alg) {
+                                               quant::LinearQuantParam *quant_param, std::vector<int16_t> *quant_datas,
+                                               const std::string &node_name, bool use_auto_tune_alg) {
   CHECK_NULL_RETURN(weights);
-  CHECK_NULL_RETURN(quant_params);
+  CHECK_NULL_RETURN(quant_param);
   CHECK_NULL_RETURN(quant_datas);
   int weight_count = 1;
   int dims = shape.size();
@@ -244,20 +243,19 @@ int MixedBitWeightQuantization::DoQuantization(float *weights, std::vector<int64
     scale = br.scale;
   }
 
-  schema::QuantParamT quant_param;
-  int qr = QuantizeByScale(weights, weight_count, scale, &quant_param, quant_datas);
+  int qr = QuantizeByScale(weights, weight_count, scale, quant_param, quant_datas);
   if (qr != RET_OK) {
     MS_LOG(ERROR) << "quant failed.";
     return RET_ERROR;
   }
-  quant_params->push_back(quant_param);
   return RET_OK;
 }
 
 int MixedBitWeightQuantization::QuantizeByScale(const float *weights, int weightsc, float scale,
-                                                schema::QuantParamT *quant_params, std::vector<int16_t> *quant_datas) {
+                                                quant::LinearQuantParam *quant_param,
+                                                std::vector<int16_t> *quant_datas) {
   CHECK_NULL_RETURN(weights);
-  CHECK_NULL_RETURN(quant_params);
+  CHECK_NULL_RETURN(quant_param);
   CHECK_NULL_RETURN(quant_datas);
   MS_CHECK_GE(static_cast<int>(quant_datas->size()), weightsc, RET_ERROR);
   const float upround_offset = 0.5;
@@ -265,21 +263,19 @@ int MixedBitWeightQuantization::QuantizeByScale(const float *weights, int weight
     auto q = static_cast<int>(floorf(weights[i] / scale + upround_offset));
     quant_datas->at(i) = q;
   }
-  quant_params->meanCorr = mean_corr_;
-  quant_params->varCorr = var_corr_;
-  quant_params->scale = scale;
-  quant_params->zeroPoint = 0;
-  quant_params->numBits = 0;
-  quant_params->inited = true;
+  quant_param->meanCorr.push_back(mean_corr_);
+  quant_param->varCorr.push_back(var_corr_);
+  quant_param->scale.push_back(scale);
+  quant_param->zeroPoint.push_back(0);
+  quant_param->numberBit = 0;
+  quant_param->inited = true;
   return RET_OK;
 }
 
-int MixedBitWeightQuantization::QuantFilter(const PrimitivePtr &primitive, const AnfNodePtr &parameter_node,
-                                            const tensor::TensorPtr &weight, int index, schema::QuantType quant_type,
+int MixedBitWeightQuantization::QuantFilter(const AnfNodePtr &parameter_node, tensor::TensorPtr weight,
                                             bool use_auto_tune_alg) {
-  CHECK_NULL_RETURN(primitive);
   CHECK_NULL_RETURN(weight);
-  std::vector<schema::QuantParamT> quant_params;
+  quant::LinearQuantParam quant_param;
   int elem_count = weight->DataSize();
   auto *raw_data = static_cast<float *>(weight->data_c());
   if (raw_data == nullptr) {
@@ -288,7 +284,7 @@ int MixedBitWeightQuantization::QuantFilter(const PrimitivePtr &primitive, const
   }
 
   std::vector<int16_t> quant_data(elem_count);
-  auto ret = DoQuantization(static_cast<float *>(weight->data_c()), weight->shape_c(), 0, &quant_params, &quant_data,
+  auto ret = DoQuantization(static_cast<float *>(weight->data_c()), weight->shape_c(), 0, &quant_param, &quant_data,
                             parameter_node->fullname_with_scope(), use_auto_tune_alg);
   if (ret != RET_OK) {
     return ret;
@@ -300,13 +296,16 @@ int MixedBitWeightQuantization::QuantFilter(const PrimitivePtr &primitive, const
     return RET_ERROR;
   }
 
-  if (quant_params.empty()) {
+  if (quant_param.scale.empty()) {
     MS_LOG(ERROR) << "quant_params empty";
     return RET_ERROR;
   }
-  auto quant_param_holder = GetCNodeQuantHolder(primitive);
-  quant_param_holder->set_input_quant_param(index, quant_params);
-  quant_param_holder->set_quant_type(quant_type);
+  QuantParamVector quant_params{quant_param};
+  ret = quant::SetQuantParam(weight, quant_params);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Tensor SetQuantParam failed.";
+    return ret;
+  }
   return ret;
 }
 }  // namespace mindspore::lite::quant

@@ -120,7 +120,7 @@
 #include "tools/converter/quantizer/quant_helper/transform_uint8_pass.h"
 #include "tools/converter/quantizer/quant_helper/quant_node_pass.h"
 #include "tools/converter/quantizer/insert_quant_node_manager.h"
-#include "tools/converter/quantizer/weight_quantizer.h"
+#include "tools/converter/quantizer/weight_quantizer_v1.h"
 #include "tools/converter/parser/conv2d_transpose_input_adjust.h"
 #include "tools/converter/parser/parser_utils.h"
 #include "tools/converter/parser/unify_format.h"
@@ -563,7 +563,7 @@ STATUS AnfTransform::DoSingleGraphQATTransform(const FuncGraphPtr &func_graph,
   std::set<PrimitivePtr> per_layer_primitive_types = {
     prim::kPrimMatMulFusion, prim::kPrimFullConnection, prim::kPrimLstm, prim::kPrimGather, prim::kPrimAdam,
     prim::kPrimSGD,          prim::kPrimApplyMomentum};
-  auto weight_quantizer = quant::WeightQuantizer();
+  auto weight_quantizer = quant::WeightQuantizerV1();
   ret = weight_quantizer.WeightQuant(func_graph, support_primitive_types, per_layer_primitive_types,
                                      support_primitive_types, true, true, false);
   if (ret != RET_OK) {
