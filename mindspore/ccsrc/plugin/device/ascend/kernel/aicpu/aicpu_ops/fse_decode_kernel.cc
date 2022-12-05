@@ -63,7 +63,7 @@ void FSEDecodeKernel::FixedBitFloatDequantTask() {
   uint8_t *bit_count_table = reinterpret_cast<uint8_t *>(io_addrs_[2]);
   uint16_t *symbol_table = reinterpret_cast<uint16_t *>(io_addrs_[3]);
   float *centroids = reinterpret_cast<float *>(io_addrs_[4]);
-  float *output = reinterpret_cast<float *>(io_addrs_[5]);
+  float *output = reinterpret_cast<float *>(io_addrs_[6]);
 
   int out_count = std::accumulate(output_shape_.begin(), output_shape_.end(), 1, std::multiplies<int64_t>());
   uint64_t state = Pop(chunks, table_log_);
@@ -83,7 +83,7 @@ void FSEDecodeKernel::FixedBitHalfDequantTask() {
   uint8_t *bit_count_table = reinterpret_cast<uint8_t *>(io_addrs_[2]);
   uint16_t *symbol_table = reinterpret_cast<uint16_t *>(io_addrs_[3]);
   float *centroids = reinterpret_cast<float *>(io_addrs_[4]);
-  Eigen::half *output = reinterpret_cast<Eigen::half *>(io_addrs_[5]);
+  Eigen::half *output = reinterpret_cast<Eigen::half *>(io_addrs_[6]);
 
   int out_count = std::accumulate(output_shape_.begin(), output_shape_.end(), 1, std::multiplies<int64_t>());
   uint64_t state = Pop(chunks, table_log_);
@@ -98,7 +98,7 @@ void FSEDecodeKernel::FixedBitHalfDequantTask() {
 }
 
 uint32_t FSEDecodeKernel::FSEDecodeTask() {
-  if (io_addrs_.empty() || io_addrs_.size() != 6) {
+  if (io_addrs_.empty() || io_addrs_.size() != 7) {
     return kAicpuKernelStateFailed;
   }
   if (dst_type_ == 43) {
@@ -121,7 +121,7 @@ uint32_t FSEDecodeKernel::ParseKernelParam() {
   table_log_ = attrs["table_log"].i();
 
   // get input tensors shape
-  if (node_def_.inputs_size() != 5) {
+  if (node_def_.inputs_size() != 6) {
     AICPU_LOGE("For 'FSEDecode', input tensor number must be 1, but got %d", node_def_.inputs_size());
     return kAicpuKernelStateInvalid;
   }

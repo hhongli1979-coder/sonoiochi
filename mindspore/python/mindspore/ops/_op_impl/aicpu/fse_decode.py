@@ -23,16 +23,17 @@ fse_decode_op_info = AiCPURegOp("FSEDecode") \
     .input(2, "bit_count_table", "required") \
     .input(3, "symbol_table", "required") \
     .input(4, "centroids", "required") \
+    .input(5, "input_shape", "required") \
     .output(0, "y", "required") \
     .attr("dst_t", "int") \
-    .attr("curr_chunk","int") \
-    .attr("curr_chunk_index","int") \
-    .attr("curr_bit_count","int") \
-    .attr("table_log","int") \
-    .dtype_format(DataType.F32_Default, DataType.U16_Default, DataType.U8_Default, DataType.U16_Default,
-                  DataType.F32_Default, DataType.F32_Default) \
-    .dtype_format(DataType.F32_Default, DataType.U16_Default, DataType.U8_Default, DataType.U16_Default,
-                  DataType.F32_Default, DataType.F16_Default) \
+    .attr("curr_chunk", "int") \
+    .attr("curr_chunk_index", "int") \
+    .attr("curr_bit_count", "int") \
+    .attr("table_log", "int") \
+    .dtype_format(DataType.I8_Default, DataType.U16_Default, DataType.U8_Default, DataType.U16_Default,
+                  DataType.F32_Default, DataType.I32_Default, DataType.F32_Default) \
+    .dtype_format(DataType.I8_Default, DataType.U16_Default, DataType.U8_Default, DataType.U16_Default,
+                  DataType.F32_Default, DataType.I32_Default, DataType.F16_Default) \
     .get_op_info()
 
 

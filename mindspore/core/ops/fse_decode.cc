@@ -27,11 +27,28 @@ abstract::ShapePtr FSEDecodeInferShape(const PrimitivePtr &primitive, const std:
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
   (void)CheckAndConvertUtils::CheckArgs<abstract::AbstractTensor>(prim_name, input_args, 0);
-  auto x = input_args[0]->BuildShape();
-  MS_EXCEPTION_IF_NULL(x);
-  auto shape_element = x->cast<abstract::ShapePtr>();
-  MS_EXCEPTION_IF_NULL(shape_element);
-  return shape_element;
+  std::vector<int64_t> output_shape;
+  auto input_y = input_args[6];
+  MS_EXCEPTION_IF_NULL(input_y);
+  if (input_y->isa<abstract::AbstractTensor>()) {
+    auto y_value = input_y->BuildValue();
+    MS_EXCEPTION_IF_NULL(y_value);
+    abstract::ShapePtr y_shape = CheckAndConvertUtils::GetTensorInputShape(prim_name, input_args, 1);
+    auto shape_value = y_shape->shape();
+    if (shape_value.size() != 1) {
+      MS_EXCEPTION(TypeError) << "For '" << prim_name << "', the shape size must be 1, but got: " << shape_value.size()
+                              << ".";
+    }
+    if (y_shape->IsDynamic()) {
+      output_shape.push_back(-1);
+    } else {
+      output_shape = GetShapeValue(primitive, input_y);
+    }
+    return std::make_shared<abstract::Shape>(output_shape);
+  } else {
+    MS_EXCEPTION(TypeError) << "input_y must be AbstractTensor" << input_y;
+  }
+  return std::make_shared<abstract::Shape>(output_shape);
 }
 
 TypePtr FSEDecodeInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
