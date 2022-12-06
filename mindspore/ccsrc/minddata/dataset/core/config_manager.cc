@@ -43,6 +43,7 @@ ConfigManager::ConfigManager()
       num_connections_(kDftNumConnections),
       numa_enable_(false),
       cache_prefetch_size_(kDftCachePrefetchSize),
+      data_queue_capacity_(kDftDataQueueCapacity),
       auto_num_workers_(kDftAutoNumWorkers),
       num_cpu_threads_(std::thread::hardware_concurrency()),
       auto_num_workers_num_shards_(1),
@@ -164,6 +165,8 @@ void ConfigManager::set_cache_port(int32_t cache_port) { cache_port_ = cache_por
 void ConfigManager::set_num_connections(int32_t num_connections) { num_connections_ = num_connections; }
 
 void ConfigManager::set_cache_prefetch_size(int32_t cache_prefetch_size) { cache_prefetch_size_ = cache_prefetch_size; }
+
+void ConfigManager::set_data_queue_capacity(int32_t data_queue_capacity) { data_queue_capacity_ = data_queue_capacity; }
 
 Status ConfigManager::set_enable_autotune(bool enable, bool save_autoconfig, const std::string &json_filepath) {
   enable_autotune_ = enable;

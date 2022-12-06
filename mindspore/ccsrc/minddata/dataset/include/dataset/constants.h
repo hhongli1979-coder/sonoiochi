@@ -334,6 +334,7 @@ constexpr uint32_t kCfgMultiprocessingTimeoutInterval = 300;  // timeout value f
 constexpr int32_t kCfgDefaultCachePort = 50052;
 constexpr char kCfgDefaultCacheHost[] = "127.0.0.1";
 constexpr int32_t kDftCachePrefetchSize = 20;
+constexpr int32_t kDftDataQueueCapacity = 16;
 constexpr int32_t kDftNumConnections = 12;
 constexpr bool kDftAutoNumWorkers = false;
 constexpr char kDftMetaColumnPrefix[] = "_meta-";

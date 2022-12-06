@@ -190,6 +190,48 @@ def get_prefetch_size():
     return _config.get_op_connector_size()
 
 
+def set_data_queue_capacity(capacity_size):
+    """
+    Set the size of data queue capacity.
+
+    Args:
+        capacity_size (int): The size of data queue capacity.
+
+    Raises:
+        TypeError: If `capacity_size` is not of type int.
+        ValueError: If `capacity_size` <= 0 or `size` > INT32_MAX(2147483647).
+
+    Note:
+        Since total memory used for prefetch can grow very large with high number of workers,
+        when the number of workers is greater than 4, the per worker prefetch size will be reduced.
+        The actual prefetch size at runtime per-worker will be prefetchsize * (4 / num_parallel_workers).
+
+    Examples:
+        >>> # Set a new global configuration value for the size of data queue capacity.
+        >>> ds.config.set_data_queue_capacity(16)
+    """
+    if not isinstance(capacity_size, int) or isinstance(capacity_size, bool):
+        raise TypeError("size isn't of type int.")
+    if capacity_size <= 0 or capacity_size > INT32_MAX:
+        raise ValueError(
+            "size is not within the required range (0, INT32_MAX(2147483647)].")
+    _config.set_data_queue_capacity(capacity_size)
+
+
+def get_data_queue_capacity():
+    """
+    Get the size of data queue capacity.
+
+    Returns:
+        int, The size of data queue capacity.
+
+    Examples:
+        >>> # Get the size of data queue capacity.
+        >>> capacity_size = ds.config.get_data_queue_capacity()
+    """
+    return _config.get_data_queue_capacity()
+
+
 def set_num_parallel_workers(num):
     """
     Set a new global configuration default value for the number of parallel workers.

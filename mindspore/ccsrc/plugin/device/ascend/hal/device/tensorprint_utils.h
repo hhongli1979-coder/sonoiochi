@@ -49,7 +49,8 @@ class AclHandle {
   }
   ChannelType GetChannelType() { return channel_type_; }
   acltdtChannelHandle *Get() { return acl_handle_; }
-  bool CreateChannel(uint32_t deviceId, std::string name, size_t capacity = 128);
+  // If set "capacity"  to 128, memory will explode
+  bool CreateChannel(uint32_t deviceId, std::string name, size_t capacity = 16);
 
   ~AclHandle() = default;
   AclHandle(const AclHandle &) = delete;

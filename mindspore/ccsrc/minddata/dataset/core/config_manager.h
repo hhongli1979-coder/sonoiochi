@@ -148,6 +148,14 @@ class ConfigManager {
   void set_cache_prefetch_size(int32_t cache_prefetch_size);
 
   /// setter function
+  /// \param data_queue_capacity
+  void set_data_queue_capacity(int32_t data_queue_capacity);
+
+  /// getter function
+  /// \return The size of data queue capacity
+  int32_t data_queue_capacity() const { return data_queue_capacity_; }
+
+  /// setter function
   /// \param numa_switch
   void set_numa_enable(bool numa_enable);
 
@@ -304,6 +312,7 @@ class ConfigManager {
   int32_t num_connections_;
   bool numa_enable_;
   int32_t cache_prefetch_size_;
+  int32_t data_queue_capacity_;
   bool auto_num_workers_;
   int32_t num_cpu_threads_;
   int32_t auto_num_workers_num_shards_;

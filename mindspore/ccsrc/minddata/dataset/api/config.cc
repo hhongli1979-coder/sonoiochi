@@ -52,6 +52,19 @@ bool set_prefetch_size(int32_t prefetch_size) {
 // Function to get prefetch size in number of rows
 int32_t get_prefetch_size() { return _config->op_connector_size(); }
 
+// Function to set the capacity of channel.
+bool DATASET_API set_data_queue_capacity(int32_t data_queue_capacity) {
+  if (data_queue_capacity <= 0) {
+    MS_LOG(ERROR) << "The capacity of channels given is not within the required range: " << data_queue_capacity;
+    return false;
+  }
+  _config->set_data_queue_capacity(data_queue_capacity);
+  return true;
+}
+
+// Function to get the capacity of channel.
+int32_t get_data_queue_capacity() { return _config->data_queue_capacity(); }
+
 // Function to set the default number of parallel workers
 bool set_num_parallel_workers(int32_t num_parallel_workers) {
   if (num_parallel_workers <= 0) {
