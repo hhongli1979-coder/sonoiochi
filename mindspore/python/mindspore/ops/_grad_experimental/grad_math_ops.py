@@ -1581,10 +1581,10 @@ def get_bprop_digamma(self):
     def bprop(x, out, dout):
         if x.dtype in (mstype.float16,):
             x = F.cast(x, mstype.float32)
-            dx = dout * polygamma(1, x)
+            dx = dout * polygamma(Tensor(1), x)
             dx = F.cast(dx, mstype.float16)
         else:
-            dx = dout * polygamma(1, x)
+            dx = dout * polygamma(Tensor(1), x)
         return (dx,)
 
     return bprop
@@ -1603,7 +1603,7 @@ def get_bprop_polygamma(self):
             dx = F.cast(dx, mstype.float16)
         else:
             dx = dout * polygamma(a, x)
-        return None, dx
+        return zeros_like(a), dx
 
     return bprop
 
