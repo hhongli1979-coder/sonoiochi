@@ -51,7 +51,9 @@ NodePtr Emitter::Emit(const std::string &op_name, const NodePtrList &inputs, con
     cnode->set_scope(scope_);
   }
   auto node = NewNode(cnode->cast<AnfNodePtr>());
+  // MS_LOG(ERROR) << "7777";
   infer_->Infer(node);
+  // MS_LOG(ERROR) << "8888";
   return node;
 }
 
@@ -140,6 +142,41 @@ NodePtr Emitter::ZerosLike(const NodePtr &node) const {
     } else if (v->isa<Scalar>() || v->isa<Type>()) {
       return Emit(prim::kZerosLike, {Tensor(0, v->type())});
     } else if (v->isa<Monad>()) {
+      return Emit(prim::kZerosLike, {Tensor(0)});
+    }
+  }
+  if (node->isa<Parameter>()) {
+    if (node->get()->abstract()->isa<abstract::AbstractTensor>()) {
+      return Emit(prim::kZerosLike, {node});
+    }
+    if (node->get()->abstract()->isa<abstract::AbstractTuple>()) {
+      NodePtrList list;
+      auto abstract_tuple = node->get()->abstract()->cast<abstract::AbstractTuplePtr>();
+      for (auto &e : abstract_tuple->elements()) {
+        if (e->isa<abstract::AbstractTensor>()) {
+          auto shape = e->BuildShape();
+          auto type = e->BuildType()->type_id();
+          auto shape_element = shape->cast<abstract::ShapePtr>();
+          // TODO: the type of 0
+          list.emplace_back(Fill(static_cast<int64_t>(0), shape_element->shape(), type));
+        } else if (e->isa<abstract::AbstractScalar>()) {
+          list.emplace_back(Emit(prim::kZerosLike, {Tensor(0, e->BuildType())}));
+        } else {
+          MS_LOG(ERROR) << "zeroslike got UNKNOWN TYPE: " << e->ToString();
+          list.emplace_back(Emit(prim::kZerosLike, {Tensor(0, e->BuildType())}));
+        }
+      }
+      return MakeTuple(list);
+    }
+    auto v = node->get()->abstract()->BuildValue();
+    if (v->isa<Scalar>() || v->isa<Type>()) {
+      return Emit(prim::kZerosLike, {Tensor(0, v->type())});
+    }
+    if (v->isa<ValueSequence>()) {
+      auto sh = GetValue<std::vector<int64_t>>(v);
+      return Emit(prim::kZerosLike, {Tensor(sh)});
+    }
+    if (v->isa<Monad>()) {
       return Emit(prim::kZerosLike, {Tensor(0)});
     }
   }

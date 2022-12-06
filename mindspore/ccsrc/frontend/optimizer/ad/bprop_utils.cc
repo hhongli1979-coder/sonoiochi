@@ -333,6 +333,7 @@ FuncGraphPtr GetBprop(const PrimitivePtr &prim, const pipeline::ResourceBasePtr 
   if (IsSerializableBprop(prim->name())) {
     func_graph = ImportBpropFromMindIR(prim);
     if (func_graph != nullptr) {
+        MS_LOG(ERROR) << "USE MINDIR CACHE!!!";
       OptimizeBpropFromMindIR(func_graph, resources, prim);
       if (GetPrimitiveFlag(prim, GRAPH_FLAG_SIDE_EFFECT_BACKPROP)) {
         func_graph->set_flag(mindspore::kFuncGraphFlagReAutoMonad, true);

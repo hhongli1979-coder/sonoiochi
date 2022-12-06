@@ -18,6 +18,7 @@
 
 #include "frontend/optimizer/irpass/gradient_eliminate.h"
 #include "pipeline/pynative/pynative_execute.h"
+#include "include/common/debug/anf_ir_dump.h"
 
 namespace mindspore {
 namespace opt {
@@ -93,6 +94,7 @@ bool ExpandJPrim::operator()(const FuncGraphPtr &func_graph, const OptimizerPtr 
     change = true;
   }
   optimizer->set_is_first_order_j(false);
+  DumpIR("expandj.ir", func_graph, true);
   return change;
 }
 }  // namespace irpass

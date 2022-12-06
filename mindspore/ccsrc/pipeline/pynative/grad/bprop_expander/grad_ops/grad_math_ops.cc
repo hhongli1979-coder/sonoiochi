@@ -58,14 +58,12 @@ REG_BPROP_BUILDER("MatMul").SetBody([](const BpropIRBuilder *builder) -> NodePtr
   }
   return {dx, dw};
 });
-
 REG_BPROP_BUILDER("Add").SetBody([](const BpropIRBuilder *ib) -> NodePtrList {
   auto x = ib->GetInput(kIndex0);
   auto y = ib->GetInput(kIndex1);
   auto dout = ib->GetInput(kIndex3);
   return BinopGradCommon(ib, x, y, dout, dout);
 });
-
 REG_BPROP_BUILDER("Mul").SetBody([](const BpropIRBuilder *ib) -> NodePtrList {
   auto x = ib->GetInput(kIndex0);
   auto y = ib->GetInput(kIndex1);

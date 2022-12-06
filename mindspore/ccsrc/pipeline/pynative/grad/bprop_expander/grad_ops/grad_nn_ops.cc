@@ -29,7 +29,8 @@ REG_BPROP_BUILDER("Conv2D").SetBody([](const BpropIRBuilder *ib) -> NodePtrList 
   auto format = GetValue<std::string>(ib->GetAttr("format"));
   auto dilation = GetValue<ShapeVector>(ib->GetAttr("dilation"));
   auto stride = GetValue<ShapeVector>(ib->GetAttr("stride"));
-  auto dx = ib->Emit(kConv2DBackpropInputOpName, {dout, w, ib->Value<ShapeVector>(x_shape)},
+  // auto dx = ib->Emit(kConv2DBackpropInputOpName, {dout, w, ib->Value<ShapeVector>(x_shape)},
+  auto dx = ib->Emit(kConv2DBackpropInputOpName, {dout, w, ib->Emit("Shape", {x})},
                      {{"mode", ib->GetAttr("mode")},
                       {"dilation", MakeValue(format == "NHWC" ? ConvToNHWC(dilation) : dilation)},
                       {"stride", MakeValue(format == "NHWC" ? ConvToNHWC(stride) : stride)},
@@ -42,7 +43,8 @@ REG_BPROP_BUILDER("Conv2D").SetBody([](const BpropIRBuilder *ib) -> NodePtrList 
                       {"pad_mode", ib->GetAttr("pad_mode")},
                       {"pad", ib->GetAttr("pad")},
                       {"pad_list", ib->GetAttr("pad_list")}});
-  auto dw = ib->Emit("Conv2DBackpropFilter", {dout, x, ib->Value<ShapeVector>(w_shape)},
+  // auto dw = ib->Emit("Conv2DBackpropFilter", {dout, x, ib->Value<ShapeVector>(w_shape)},
+  auto dw = ib->Emit("Conv2DBackpropFilter", {dout, x, ib->Emit("Shape", {w})},
                      {{"mode", ib->GetAttr("mode")},
                       {"dilation", MakeValue(dilation)},
                       {"stride", MakeValue(stride)},
@@ -86,6 +88,7 @@ REG_BPROP_BUILDER("BiasAdd").SetBody([](const BpropIRBuilder *ib) -> NodePtrList
   if (format == "NCDHW") {
     format = "NCHW";
   }
+  MS_LOG(ERROR) << "10101010";
   return {dout,
           ib->Emit(kBiasAddGradOpName, {dout}, {{"format", MakeValue(format)}, {"data_format", MakeValue(format)}})};
 });
@@ -1030,6 +1033,7 @@ REG_BPROP_BUILDER("SparseSoftmaxCrossEntropyWithLogits").SetBody([](const BpropI
   auto logits = ib->GetInput(kIndex0);
   auto dout = ib->GetInput(kIndex3);
   auto grad = ib->Emit(kSparseSoftmaxCrossEntropyWithLogitsOpName, {logits, labels}, {{kAttrIsGrad, MakeValue(true)}});
+  grad = ib->Emit("Depend", {grad, out});
   grad = ib->Mul(grad, dout);
   return {grad, ib->ZerosLike(labels)};
 });

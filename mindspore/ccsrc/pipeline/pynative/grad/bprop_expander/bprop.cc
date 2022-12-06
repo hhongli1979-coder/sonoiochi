@@ -41,6 +41,24 @@ class BpropExpander {
     return nodes;
   }
 
+  FuncGraphPtr Run2(const CNodePtr &cnode) {
+    auto infer = std::make_shared<CppInfer>();
+    auto name = AnfUtils::GetCNodeName(cnode);
+    auto ir_builder = std::make_unique<BpropIRBuilder>(name, cnode->func_graph(), infer);
+    auto inputs = ExtractInputs(cnode, ir_builder.get());
+    auto &attrs = GetCNodePrimitive(cnode)->attrs();
+    auto ret = ir_builder->Run(inputs, attrs, outputs_);
+    if (!ret) {
+      return nullptr;
+    }
+    auto fg = CreateGraph(inputs);
+    static bool dump_result = (common::GetEnv("MS_DEV_DUMP_BPROP") == "on");
+    if (dump_result) {
+      DumpIR("bprop/bprop_expander_" + name + ".ir", fg, true);
+    }
+    return fg;
+  }
+
   bool Run(const CNodePtr &cnode) {
     auto infer = std::make_shared<CppInfer>();
     auto name = AnfUtils::GetCNodeName(cnode);
@@ -109,15 +127,21 @@ class BpropExpander {
     }
   }
 
-  void DumpResult(const std::string &name, const NodePtrList &inputs) const {
-    auto fg = std::make_shared<FuncGraph>();
+  FuncGraphPtr CreateGraph(const NodePtrList &inputs) const {
+    if (inputs.empty()) {
+      MS_LOG(EXCEPTION) << "input size should not be empty!";
+    }
+    auto fg = inputs[0]->get()->func_graph();
     std::map<AnfNodePtr, AnfNodePtr> node_map;
     CNodePtrList newcnodes;
+    AnfNodePtrList new_parameters;
     for (auto &inp : inputs) {
       auto p = fg->add_parameter();
       p->set_abstract(inp->get()->abstract());
       node_map[inp->get()] = p;
+      new_parameters.emplace_back(p);
     }
+    fg->set_parameters(new_parameters);
     std::queue<CNodePtr> que;
     std::for_each(outputs_->cbegin(), outputs_->cend(), [&que](const CNodePtr &cnode) { que.push(cnode); });
 
@@ -148,20 +172,21 @@ class BpropExpander {
       }
     }
 
-    if (outputs_->size() == 1) {
-      fg->set_output(node_map[(*outputs_)[0]]);
-    } else {
-      AnfNodePtrList new_outputs{NewValueNode(prim::kPrimMakeTuple)};
-      AbstractBasePtrList abs;
-      (void)std::transform(outputs_->cbegin(), outputs_->cend(), std::back_inserter(new_outputs),
-                           [&node_map, &abs](const CNodePtr &node) {
-                             abs.push_back(node->abstract());
-                             return node_map[node];
-                           });
-      auto mt = fg->NewCNode(new_outputs);
-      mt->set_abstract(std::make_shared<abstract::AbstractTuple>(abs));
-      fg->set_output(mt);
-    }
+    AnfNodePtrList new_outputs{
+      NewValueNode(std::make_shared<prim::DoSignaturePrimitive>("MakeTuple", prim::kPrimMakeTuple))};
+    AbstractBasePtrList abs;
+    (void)std::transform(outputs_->cbegin(), outputs_->cend(), std::back_inserter(new_outputs),
+                         [&node_map, &abs](const CNodePtr &node) {
+                           abs.push_back(node->abstract());
+                           return node_map[node];
+                         });
+    auto mt = fg->NewCNode(new_outputs);
+    fg->set_output(mt);
+    return fg;
+  }
+
+  void DumpResult(const std::string &name, const NodePtrList &inputs) const {
+    auto fg = CreateGraph(inputs);
     DumpIR("bprop/bprop_expander_" + name + ".ir", fg, true);
 
     if (dout_user_ != nullptr) {
@@ -213,5 +238,20 @@ bool BuildBprop(const CNodePtr &cnode, CNodePtrList *outputs, UserType *users) {
   }
   MS_LOG(DEBUG) << "Finish building bprop for " << cnode->fullname_with_scope();
   return ret;
+}
+
+FuncGraphPtr BuildBprop(const CNodePtr &cnode) {
+  MS_LOG(DEBUG) << "Begin building bprop for " << cnode->fullname_with_scope();
+  MS_EXCEPTION_IF_NULL(cnode);
+ FuncGraphPtr res = nullptr;
+  try {
+  std::vector<CNodePtr> outputs;
+    expander::bprop::BpropExpander e(&outputs, nullptr, nullptr);
+    res = e.Run2(cnode);
+  } catch (const std::exception &e) {
+    MS_LOG(WARNING) << "Bprop \"" << AnfUtils::GetCNodeName(cnode) << "\" encounter a problem: [" << e.what() << "]";
+    res = nullptr;
+  }
+  return res;
 }
 }  // namespace mindspore

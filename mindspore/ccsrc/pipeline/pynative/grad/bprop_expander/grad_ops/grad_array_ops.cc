@@ -69,6 +69,31 @@ NodePtrList UnsortedSegmentMinOrMaxGrad(const BpropIRBuilder *ib, const NodePtr 
 }
 }  // namespace
 
+REG_BPROP_BUILDER("Depend").SetBody([](const BpropIRBuilder *ib) -> NodePtrList {
+  auto y = ib->GetInput(kIndex1);
+  auto dout = ib->GetInput(kIndex3);
+  return {dout, ib->ZerosLike(y)};
+});
+REG_BPROP_BUILDER("UpdateState").SetBody([](const BpropIRBuilder *ib) -> NodePtrList {
+  auto u_monad = ib->GetInput(kIndex0);
+  auto x = ib->GetInput(kIndex1);
+  return {ib->ZerosLike(u_monad), ib->ZerosLike(x)};
+});
+REG_BPROP_BUILDER("TupleGetItem").SetBody([](const BpropIRBuilder *ib) -> NodePtrList {
+  auto data = ib->GetInput(kIndex0);
+  auto idx = ib->GetInput(kIndex1);
+  auto dout = ib->GetInput(kIndex3);
+  auto res = ib->Emit("tuple_setitem", {ib->ZerosLike(data), idx, dout});
+  return {res, ib->ZerosLike(idx)};
+});
+REG_BPROP_BUILDER("list_getitem").SetBody([](const BpropIRBuilder *ib) -> NodePtrList {
+  auto data = ib->GetInput(kIndex0);
+  auto idx = ib->GetInput(kIndex1);
+  auto dout = ib->GetInput(kIndex3);
+  auto res = ib->Emit("list_setitem", {ib->ZerosLike(data), idx, dout});
+  return {res, ib->ZerosLike(idx)};
+});
+
 REG_BPROP_BUILDER("GatherD").SetBody([](const BpropIRBuilder *ib) -> NodePtrList {
   auto x = ib->GetInput(kIndex0);
   auto dim = ib->GetInput(kIndex1);
@@ -260,6 +285,13 @@ REG_BPROP_BUILDER("Pack").SetBody([](const BpropIRBuilder *ib) -> NodePtrList {
   auto out = ib->GetInput(kIndex1);
   auto dout = ib->GetInput(kIndex2);
   auto ret = ib->Emit("Unstack", {dout}, {{"num", ib->GetAttr("num")}, {"axis", ib->GetAttr("axis")}});
+  MS_LOG(ERROR) << x->get()->abstract()->ToString();
+  MS_LOG(ERROR) << ret->get()->abstract()->ToString();
+  if (x->get()->abstract()->isa<abstract::AbstractList>()) {
+  MS_LOG(ERROR) << x->get()->abstract()->ToString();
+      auto new_abs = std::make_shared<abstract::AbstractList>(ret->get()->abstract()->cast<abstract::AbstractSequencePtr>()->elements());
+      ret->get()->set_abstract(new_abs);
+  }
   return {ret};
 });
 
@@ -268,6 +300,14 @@ REG_BPROP_BUILDER("Stack").SetBody([](const BpropIRBuilder *ib) -> NodePtrList {
   auto out = ib->GetInput(kIndex1);
   auto dout = ib->GetInput(kIndex2);
   auto ret = ib->Emit("Unstack", {dout}, {{"num", ib->GetAttr("num")}, {"axis", ib->GetAttr("axis")}});
+  MS_LOG(ERROR) << x->get()->abstract()->ToString();
+  MS_LOG(ERROR) << ret->get()->abstract()->ToString();
+  if (x->get()->abstract()->isa<abstract::AbstractList>()) {
+  MS_LOG(ERROR) << x->get()->abstract()->ToString();
+      auto new_abs = std::make_shared<abstract::AbstractList>(ret->get()->abstract()->cast<abstract::AbstractSequencePtr>()->elements());
+      ret->get()->set_abstract(new_abs);
+  MS_LOG(ERROR) << ret->get()->abstract()->ToString();
+  }
   return {ret};
 });
 

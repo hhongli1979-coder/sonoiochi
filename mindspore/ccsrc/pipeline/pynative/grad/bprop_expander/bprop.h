@@ -30,5 +30,6 @@ void BuildBprop(const CNodePtr &cnode, CNodePtrList *outputs, DoutUserType *dout
 
 using UserType = std::map<AnfNodePtr, std::vector<std::pair<CNodePtr, int>>>;
 bool BuildBprop(const CNodePtr &cnode, CNodePtrList *outputs, UserType *users);
+FuncGraphPtr BuildBprop(const CNodePtr &cnode);
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_PIPELINE_PYNATIVE_GRAD_BPROP_EXPANDER_BPROP_H_
