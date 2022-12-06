@@ -184,6 +184,8 @@ Element-by-Element Operations
     mindspore.ops.bitwise_and
     mindspore.ops.bitwise_or
     mindspore.ops.bitwise_xor
+    mindspore.ops.bitwise_left_shift
+    mindspore.ops.bitwise_right_shift
     mindspore.ops.ceil
     mindspore.ops.clip
     mindspore.ops.clamp
@@ -200,6 +202,8 @@ Element-by-Element Operations
     mindspore.ops.floor
     mindspore.ops.floor_div
     mindspore.ops.floor_mod
+    mindspore.ops.float_power
+    mindspore.ops.fmod
     mindspore.ops.heaviside
     mindspore.ops.hypot
     mindspore.ops.i0
@@ -297,6 +301,7 @@ Comparison Functions
     mindspore.ops.isneginf
     mindspore.ops.isposinf
     mindspore.ops.isreal
+    mindspore.ops.is_complex
     mindspore.ops.le
     mindspore.ops.less
     mindspore.ops.maximum
@@ -343,6 +348,8 @@ Tensor Building
     mindspore.ops.one_hot
     mindspore.ops.ones
     mindspore.ops.ones_like
+    mindspore.ops.zeros
+    mindspore.ops.zeros_like
 
 Randomly Generating Functions
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^

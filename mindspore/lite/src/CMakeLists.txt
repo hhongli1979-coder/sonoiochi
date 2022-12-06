@@ -271,11 +271,20 @@ if(MSLITE_ENABLE_WEIGHT_DECODE)
     endif()
 endif()
 
+if(MSLITE_ENABLE_RUNTIME_PASS)
+    file(GLOB KERNEL_ONLINE_FUSION_SRC ${CMAKE_CURRENT_SOURCE_DIR}/litert/pass/online_fusion/*.cc)
+    set(LITE_SRC
+        ${LITE_SRC}
+        ${KERNEL_ONLINE_FUSION_SRC}
+        ${CMAKE_CURRENT_SOURCE_DIR}/litert/sub_graph_split.cc
+    )
+endif()
+
 if(MSLITE_ENABLE_AUTO_PARALLEL)
     set(LITE_SRC
-            ${LITE_SRC}
-            ${CMAKE_CURRENT_SOURCE_DIR}/litert/sub_graph_split.cc
-            )
+        ${LITE_SRC}
+        ${CMAKE_CURRENT_SOURCE_DIR}/litert/sub_graph_split.cc
+    )
 endif()
 
 if(MSLITE_ENABLE_CUSTOM_KERNEL)
@@ -360,7 +369,9 @@ set(TRAIN_SRC
         ${CMAKE_CURRENT_SOURCE_DIR}/train/classification_train_accuracy_monitor.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/train/train_export.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/train/opt_allocator.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/train/optimizer/common/fusion_utils.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/train/optimizer/fusion/matmul_activation_fusion_pass.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/train/optimizer/fusion/reshape_gather_reshape_fusion_pass.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/common/storage.cc
         ${TOOLS_DIR}/converter/optimizer.cc
         ${TOOLS_DIR}/converter/legacy_optimizer/fusion/fusion_pass.cc

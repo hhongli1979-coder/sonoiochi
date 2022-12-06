@@ -394,7 +394,7 @@ class NonMaxSuppressionV3(Primitive):
             `iou_threshold`, `score_threshold` is not 0.
 
     Supported Platforms:
-        ``Ascend``
+        ``Ascend`` ``GPU``
 
     Examples:
         >>> boxes = Tensor(np.array([[1, 2, 3, 4], [1, 3, 3, 4], [1, 3, 4, 4],
@@ -412,6 +412,8 @@ class NonMaxSuppressionV3(Primitive):
     @prim_attr_register
     def __init__(self):
         """Initialize NonMaxSuppressionV3"""
+        self.init_prim_io_names(inputs=['boxes', 'scores', 'max_output_size', 'iou_threshold', 'score_threshold'],
+                                outputs=['selected indices'])
 
 
 class NonMaxSuppressionWithOverlaps(Primitive):
@@ -1112,16 +1114,15 @@ class CombinedNonMaxSuppression(Primitive):
         TypeError: If the dtype of `max_output_size_per_class` and `max_total_size` are not int32.
         ValueError: If `boxes` is not 4D.
         ValueError: If `max_output_size_per_class`, `max_total_size`, `iou_threshold` and `score threshold` are not 0D.
-        ValueError: If shape[0] of `boxes` is not same with shape[0] of `scores`.
         ValueError: If `scores` is not 3D.
-        ValueError: If shape[1] of `boxes` is not same with shape[1] of the `scores`.
+        ValueError: If shape[0] or shape[1] of `boxes` is not same with that of the `scores`.
         ValueError: If shape[2] of `boxes` is not same with shape[2] of `scores` or 1
         ValueError: If `max_total_size` < 0.
         ValueError: If `max_output_size_per_class` < 0.
         ValueError: If `iou_threshold` not in [0,1].
 
     Supported Platforms:
-        ``Ascend`` ``CPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> boxes = Tensor(np.array([[[[200, 100, 150, 100]],

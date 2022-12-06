@@ -28,6 +28,8 @@ from mindspore.ops import functional as F
 from mindspore.ops import operations as P
 from mindspore.ops.function.math_func import matrix_exp
 from mindspore.ops.function.math_func import sinc
+from mindspore.ops.function.math_func import quantile
+from mindspore.ops.function.math_func import nanquantile
 from mindspore.ops.function.math_func import nan_to_num
 from mindspore.ops.operations.image_ops import CropAndResizeGradBoxes, AdjustHue, AdjustContrastv2, \
                                                AdjustSaturation, CombinedNonMaxSuppression, CropAndResizeGradImage
@@ -56,6 +58,7 @@ from mindspore.ops.operations.math_ops import MatrixLogarithm
 from mindspore.ops.operations.math_ops import CholeskySolve
 from mindspore.ops.operations.math_ops import InplaceIndexAdd
 from mindspore.ops.operations.math_ops import NextAfter
+from mindspore.ops.operations.math_ops import Fmax
 from mindspore.ops.operations.math_ops import ComplexAbs
 from mindspore.ops.operations.math_ops import Orgqr
 from mindspore.ops.operations.math_ops import CompareAndBitpack
@@ -100,6 +103,7 @@ from mindspore.ops.operations.math_ops import Betainc
 from mindspore.ops.operations.math_ops import Diagonal
 from mindspore.ops.operations.math_ops import Hypot
 from mindspore.ops.operations.math_ops import Heaviside
+from mindspore.ops.operations.math_ops import Quantile
 from mindspore.ops.operations.math_ops import Lcm
 from mindspore.ops.operations.math_ops import DivNoNan
 from mindspore.ops.operations.math_ops import Fmin
@@ -201,6 +205,7 @@ from mindspore.ops.operations.array_ops import RightShift
 from mindspore.ops.operations.array_ops import LeftShift
 from mindspore.ops.operations.array_ops import Expand
 from mindspore.ops.operations.array_ops import HammingWindow
+from mindspore.ops.operations.array_ops import AffineGrid
 from mindspore.ops.operations.nn_ops import SparseApplyMomentum
 from mindspore.ops.operations.nn_ops import AdaptiveAvgPool3D
 from mindspore.ops.operations.nn_ops import AdaptiveMaxPool3D
@@ -1368,6 +1373,26 @@ class MatrixSetDiagV3Net(nn.Cell):
         return self.matrix_set_diag_v3(x, diagonal, self.k)
 
 
+class QuantileFunc(nn.Cell):
+    def __init__(self):
+        super(QuantileFunc, self).__init__()
+        self.quantile = quantile
+
+    def construct(self, x, q):
+        y = self.quantile(x, q)
+        return y
+
+
+class NanQuantileFunc(nn.Cell):
+    def __init__(self):
+        super(NanQuantileFunc, self).__init__()
+        self.nanquantile = nanquantile
+
+    def construct(self, x, q):
+        y = self.nanquantile(x, q)
+        return y
+
+
 class SparseApplyCenteredRMSPropNet(nn.Cell):
     def __init__(self, use_locking=False):
         super(SparseApplyCenteredRMSPropNet, self).__init__()
@@ -1736,6 +1761,18 @@ test_case_math_ops = [
         'block': SincFunc(),
         'desc_inputs': [[2, 3]],
         'desc_bprop': [[2, 3]]}),
+    ('Quantile_1', {
+        'block': Quantile(),
+        'desc_inputs': [[2, 3], [3]],
+        'skip': ['backward']}),
+    ('Quantile_2', {
+        'block': QuantileFunc(),
+        'desc_inputs': [[2, 3], [3]],
+        'skip': ['backward']}),
+    ('NanQuantile', {
+        'block': NanQuantileFunc(),
+        'desc_inputs': [[2, 3], [3]],
+        'skip': ['backward']}),
     ('Asin', {
         'block': P.Asin(),
         'desc_inputs': [[2, 3]],
@@ -2601,6 +2638,11 @@ test_case_math_ops = [
         'desc_inputs': [Tensor(np.array([[2, 2, 3]]).astype(np.float32)),
                         Tensor(np.array([[2, 2, 3]]).astype(np.float32))],
         'desc_bprop': [Tensor(np.array([[2, 2, 3]]).astype(np.float32))]}),
+    ('Fmax', {
+        'block': Fmax(),
+        'desc_inputs': [Tensor(np.array([2, 2, 3]).astype(np.float32)),
+                        Tensor(np.array([2, 2, 3]).astype(np.float32))],
+        'desc_bprop': [Tensor(np.array([2, 2, 3]).astype(np.float32))]}),
     ('Trace', {
         'block': Trace(),
         'desc_inputs': [Tensor(np.array([[1.0, 2.0, 3.0], [4.0, 5.0, 6.0], [7.0, 8.0, 9.0]]).astype(np.float32))],
@@ -3635,6 +3677,10 @@ test_case_array_ops = [
         'block': P.DepthToSpace(2),
         'desc_inputs': [[1, 12, 1, 1]],
         'desc_bprop': [[1, 3, 2, 2]]}),
+    ('AffineGrid', {
+        'block': AffineGrid(align_corners=False),
+        'desc_inputs': [Tensor(np.random.rand(1, 2, 3), mstype.float32), (1, 1, 1, 2)],
+        'desc_bprop': [Tensor(np.random.rand(1, 1, 2, 2), mstype.float32)]}),
     ('Split', {
         'block': P.Split(1, 2),
         'desc_inputs': [Tensor(np.array([[1, 1, 1, 1], [2, 2, 2, 2]]))],

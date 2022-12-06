@@ -111,6 +111,7 @@
 #include "tools/optimizer/fusion/concat_concat_fusion.h"
 #include "tools/optimizer/fusion/strided_slice_fusion.h"
 #include "tools/optimizer/fusion/reduce_stack_fusion.h"
+#include "tools/optimizer/fusion/remove_transitivity_op.h"
 #include "tools/converter/import/cast_op_adjust.h"
 #include "tools/converter/quantizer/quant_helper/remove_unused_quant_param.h"
 #include "tools/converter/adapter/acl/plugin/acl_pass_plugin.h"
@@ -125,6 +126,7 @@
 #include "tools/converter/parser/unify_format.h"
 #include "tools/optimizer/fusion/quant_dtype_cast_fusion.h"
 #include "backend/common/optimizer/graph_optimizer.h"
+#include "tools/optimizer/fusion/squeeze_expanddims_fusion.h"
 
 using std::string;
 namespace mindspore::lite {
@@ -297,7 +299,8 @@ int AnfTransform::RunFusionPass(const FuncGraphPtr &old_graph, const std::shared
                                     std::make_shared<opt::OnnxGeLUFusion>(),
                                     std::make_shared<opt::TfliteRelPosMultiHeadAttentionFusion>(),
                                     std::make_shared<opt::GLUFusion>(),
-                                    std::make_shared<opt::ResizeFusion>(),
+                                    std::make_shared<opt::ResizeFusion1>(),
+                                    std::make_shared<opt::ResizeFusion2>(),
                                     std::make_shared<opt::ConstFoldPass>(param->fmk_type, param->train_model),
                                     std::make_shared<opt::AffineFusion>(),
                                     std::make_shared<opt::AffineActivationFusion>(),
@@ -315,7 +318,8 @@ int AnfTransform::RunFusionPass(const FuncGraphPtr &old_graph, const std::shared
                                     std::make_shared<opt::MatMulActivationFusion>(param),
                                     std::make_shared<opt::MulActivationFusion>(),
                                     std::make_shared<opt::AddActivationFusion>(),
-                                    std::make_shared<opt::ExpandDimsReshapeFusion>()};
+                                    std::make_shared<opt::ExpandDimsReshapeFusion>(),
+                                    std::make_shared<opt::SqueezeExpandDimsFusion>()};
 #ifdef ENABLE_CLOUD_FUSION_INFERENCE
   fusions.push_back(std::make_shared<opt::MultiHeadAttentionFusion>());
 #endif
@@ -338,7 +342,8 @@ int AnfTransform::RunFusionPass(const FuncGraphPtr &old_graph, const std::shared
   // the following pass needs to check the return value.
   fusions = {std::make_shared<opt::MulReduceFusion>(),     std::make_shared<opt::ReshapeReduceFusion>(),
              std::make_shared<opt::AblateReshapeLikeOp>(), std::make_shared<opt::ConcatConcatFusion>(),
-             std::make_shared<opt::ReduceStackFusion>(),   std::make_shared<opt::StridedSliceFusion>()};
+             std::make_shared<opt::ReduceStackFusion>(),   std::make_shared<opt::RemoveTransitivityOp>(),
+             std::make_shared<opt::StridedSliceFusion>(),  std::make_shared<opt::RemoveTransitivityOp>()};
   for (auto &pass : fusions) {
     MS_CHECK_TRUE_MSG(pass != nullptr, RET_ERROR, "pass is a nullptr.");
     if (param->fusion_blacklists.find(pass->name()) != param->fusion_blacklists.end()) {

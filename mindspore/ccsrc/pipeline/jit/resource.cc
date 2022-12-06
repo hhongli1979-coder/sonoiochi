@@ -216,6 +216,8 @@ BuiltInTypeMap &GetMethodMap() {
        {"bitwise_and", std::string("bitwise_and")},                        // P.BitwiseAnd()
        {"bitwise_or", std::string("bitwise_or")},                          // P.BitwiseOr()
        {"bitwise_xor", std::string("bitwise_xor")},                        // P.BitwiseXor()
+       {"bitwise_left_shift", std::string("bitwise_left_shift")},          // bitwise_left_shift
+       {"bitwise_right_shift", std::string("bitwise_right_shift")},        // bitwise_right_shift
        {"tan", std::string("tan")},                                        // P.Tan()
        {"ger", std::string("ger")},                                        // P.Ger()
        {"ravel", std::string("ravel")},                                    // P.reshape(,(-1,))
@@ -292,6 +294,7 @@ BuiltInTypeMap &GetMethodMap() {
        {"isclose", std::string("isclose")},                                // P.IsClose()
        {"is_floating_point", std::string("is_floating_point")},            // is_floating_point()
        {"is_signed", std::string("is_signed")},                            // is_signed()
+       {"is_complex", std::string("is_complex")},                          // F.is_complex()
        {"inv", std::string("inv")},                                        // inv()
        {"inverse", std::string("inverse")},                                // inverse()
        {"invert", std::string("invert")},                                  // invert()
@@ -330,6 +333,8 @@ BuiltInTypeMap &GetMethodMap() {
        {"flip", std::string("flip")},                                      // flip
        {"fliplr", std::string("fliplr")},                                  // fliplr
        {"flipud", std::string("flipud")},                                  // flipud
+       {"float_power", std::string("float_power")},                        // F.float_power
+       {"fmod", std::string("fmod")},                                      // F.fmod
        {"hardshrink", std::string("hardshrink")},                          // P.hshrink
        {"heaviside", std::string("heaviside")},                            // F.heaviside
        {"hypot", std::string("hypot")},                                    // F.hypot
@@ -426,6 +431,8 @@ BuiltInTypeMap &GetMethodMap() {
        {"neg", std::string("neg")},                                        // neg()
        {"ne", std::string("ne")},                                          // ne()
        {"not_equal", std::string("not_equal")},                            // not_equal()
+       {"new_zeros", std::string("new_zeros")},                            // new_zeros()
+       {"new_ones", std::string("new_ones")},                              // new_ones()
        {"sinh", std::string("sinh")},                                      // sinh()
        {"sort", std::string("sort")},                                      // sort()
        {"trunc", std::string("trunc")},                                    // trunc()

@@ -199,8 +199,7 @@ void SchedulerHelper::AddResultArrow(AbstractActor *const from_actor, OutputActo
   }
 
   if (!AnfAlgo::OutputAddrExist(from_kernel, from_output_index, false)) {
-    MS_LOG(WARNING) << from_kernel->DebugString() << " device address not exit";
-    return;
+    MS_LOG(EXCEPTION) << from_kernel->DebugString() << " device address not exit";
   }
   auto device_tensor = AnfAlgo::GetMutableOutputAddr(from_kernel, from_output_index, false);
   MS_EXCEPTION_IF_NULL(device_tensor);
@@ -664,7 +663,7 @@ void CheckKernelActorValid(const std::vector<KernelActorPtr> &kernel_actors) {
     MS_EXCEPTION_IF_NULL(kernel_actor);
     std::string exit_actor_name = "";
 
-    for (const auto arrow : kernel_actor->output_data_arrows()) {
+    for (const auto &arrow : kernel_actor->output_data_arrows()) {
       MS_EXCEPTION_IF_NULL(arrow);
       if (arrow->to_op_id_.Name().find(kExitActorNameSuffix) == std::string::npos) {
         continue;

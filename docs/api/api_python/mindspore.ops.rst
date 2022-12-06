@@ -135,6 +135,7 @@ mindspore.ops
     mindspore.ops.igamma
     mindspore.ops.igammac
     mindspore.ops.is_floating_point
+    mindspore.ops.is_complex
     mindspore.ops.pinv
 
 逐元素运算
@@ -181,7 +182,9 @@ mindspore.ops
     mindspore.ops.bessel_y0
     mindspore.ops.bessel_y1
     mindspore.ops.bitwise_and
+    mindspore.ops.bitwise_left_shift
     mindspore.ops.bitwise_or
+    mindspore.ops.bitwise_right_shift
     mindspore.ops.bitwise_xor
     mindspore.ops.ceil
     mindspore.ops.clamp
@@ -199,6 +202,8 @@ mindspore.ops
     mindspore.ops.floor
     mindspore.ops.floor_div
     mindspore.ops.floor_mod
+    mindspore.ops.float_power
+    mindspore.ops.fmod
     mindspore.ops.heaviside
     mindspore.ops.hypot
     mindspore.ops.i0
@@ -343,6 +348,8 @@ Tensor创建
     mindspore.ops.one_hot
     mindspore.ops.ones
     mindspore.ops.ones_like
+    mindspore.ops.zeros
+    mindspore.ops.zeros_like
 
 随机生成函数
 ^^^^^^^^^^^^^^^^

@@ -16,6 +16,7 @@
 """Defines math operators with functional form."""
 
 import math
+import numbers
 from itertools import zip_longest
 from collections import deque
 import numpy as np
@@ -48,6 +49,7 @@ from mindspore.ops.operations.math_ops import (
     MatrixExp,
     MatrixSolve,
     Median,
+    Fmax,
     Orgqr,
     Fmin,
     Renorm,
@@ -56,6 +58,7 @@ from mindspore.ops.operations.math_ops import (
     Lcm,
     Gcd,
     Sinc,
+    Quantile,
     NanToNum,
     SparseSegmentMean,
     TrilIndices,
@@ -113,6 +116,7 @@ tensor_ge = P.GreaterEqual()
 not_equal_ = P.NotEqual()
 size_ = P.Size()
 transpose_ = P.Transpose()
+cast_ = P.Cast()
 
 #####################################
 # Private Operation Functions.
@@ -868,6 +872,59 @@ def divide(x, other, *, rounding_mode=None):
     return div(x, other, rounding_mode)
 
 
+def float_power(x, exponent):
+    """
+    Computes `x` to the power of the exponent.
+    For the real number type, use mindspore.float64 to calculate.
+    For the complex type, use the same type of calculation as the input data.
+
+    .. Note::
+        On GPU, complex dtypes are not supported.
+
+    Args:
+        x (Union[Tensor, Number]): The first input is a tensor or a number.
+        exponent (Union[Tensor, Number]): The second input, if the first input is Tensor,
+            the second input can be Number or Tensor. Otherwise, it must be a Tensor.
+
+    Returns:
+        Tensor, the shape is the same as the one after broadcasting. For the complex type,
+        the return value type is the same as the input type. For the real number type,
+        the return value type is mindspore.float64.
+
+    Raises:
+        TypeError: If neither `x` nor `exponent` is a Tensor.
+        TypeError: If the data type of `x` or `exponent` is not in Tensor and Number.
+
+    Supported Platforms:
+        ``GPU`` ``CPU``
+
+    Examples:
+        >>> x = Tensor(np.array([-1.5, 0., 2.]))
+        >>> output = ops.float_power(x, 2)
+        >>> print(output)
+        [2.25 0.   4.  ]
+    """
+    if not (isinstance(x, (Tensor, Tensor_)) or isinstance(exponent, (Tensor, Tensor_))):
+        raise TypeError("At least one of the types of inputs must be tensor, " + \
+                        f"but the type of 'x' got is {type(x)}, " + \
+                        f"and the type of 'exponent' is {type(exponent)}.")
+    if not isinstance(x, (Tensor, Tensor_, numbers.Number)):
+        raise TypeError(f"The type of 'x' must be Tensor or Number, but got {type(x)}.")
+    if not isinstance(exponent, (Tensor, Tensor_, numbers.Number)):
+        raise TypeError(f"The type of 'exponent' must be Tensor or Number, but got {type(exponent)}.")
+
+    if isinstance(x, (Tensor, Tensor_)) and is_complex(x) and isinstance(exponent, numbers.Number):
+        exponent = cast_(exponent, x.dtype)
+    elif isinstance(exponent, (Tensor, Tensor_)) and is_complex(exponent) and isinstance(x, numbers.Number):
+        x = cast_(x, exponent.dtype)
+    # If both x and exponent are complex Tensor, no processing is required.
+    elif not (isinstance(x, (Tensor, Tensor_)) and is_complex(x) and \
+            isinstance(exponent, (Tensor, Tensor_)) and is_complex(exponent)):
+        x = cast_(x, mstype.float64)
+        exponent = cast_(exponent, mstype.float64)
+    return pow(x, exponent)
+
+
 def floor_div(x, y):
     """
     Divides the first input tensor by the second input tensor element-wise and round down to the closest integer.
@@ -909,6 +966,44 @@ def floor_div(x, y):
         [ 0  1 -1]
     """
     return tensor_floordiv(x, y)
+
+
+def fmod(x, other):
+    """
+    Computes the floating-point remainder of the division operation x/other.
+
+    .. math::
+
+        out = x - n * other
+
+    Where :math:`n` is :math:`x/other` with its fractional part truncated.
+    The returned value has the same sign as `x` and is less than `other` in magnitude.
+
+    Args:
+        x (Union[Tensor, Number]): the dividend.
+        other (Union[Tensor, Number]): the divisor.
+
+    Returns:
+        Tensor, the shape is the same as the one after broadcasting,
+        and the data type is the one with higher precision or higher digits among the two inputs.
+
+    Raises:
+        TypeError: If neither `x` nor `other` is a Tensor.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> x = Tensor(np.array([-3., -2, -1, 1, 2, 3]), mindspore.float32)
+        >>> output = ops.fmod(x, 1.5)
+        >>> print(output)
+        [ 0.  -0.5 -1.   1.   0.5  0. ]
+    """
+    if not (isinstance(x, (Tensor, Tensor_)) or isinstance(other, (Tensor, Tensor_))):
+        raise TypeError("At least one of the types of inputs must be tensor, " + \
+                        f"but the type of 'x' got is {type(x)}, " + \
+                        f"and the type of 'other' is {type(other)}.")
+    return x - div(x, other, rounding_mode="trunc") * other
 
 
 def pow(x, y):
@@ -2163,6 +2258,115 @@ def bitwise_xor(x, y):
     return bitwise_xor_(x, y)
 
 
+def bitwise_left_shift(x, other):
+    r"""
+    Calculates the left arithmetic shift of `x` by `other` bits.
+
+    .. math::
+
+        \begin{aligned}
+        &out_{i} =x_{i} << other_{i}
+        \end{aligned}
+
+    Args:
+        x (Tensor or Scalar): The input to be left shifted.
+        other(Tensor or Scalar): The number of bit to be applied on left arithmetic shift.
+
+    Returns:
+        Tensor, the result after bitwise left shift.
+
+    Raises:
+        TypeError: If neither `x` nor `other` is a tensor.
+        TypeError: If either `x` or `other` is not an int or a tensor of dtype: int or uint.
+
+    Supported Platforms:
+        ``GPU`` ``CPU``
+
+    Examples:
+        >>> x = Tensor(np.array([1024, 2]), mindspore.int16)
+        >>> y = Tensor(np.array([2]), mindspore.int16)
+        >>> output = ops.bitwise_left_shift(x, y)
+        >>> print(output)
+        [4096    8]
+    """
+    if isinstance(x, numbers.Number) and isinstance(other, numbers.Number):
+        raise TypeError(f"For 'bitwise_left_shift', at least one of the inputs should be a Tensor.")
+
+    cast = ops.Cast()
+    white_list = [mstype.int8, mstype.int16, mstype.int32, mstype.int64,
+                  mstype.uint8, mstype.uint16, mstype.uint32, mstype.uint64]
+    if isinstance(x, numbers.Number):
+        _dtype = other.dtype
+        if not isinstance(x, int):
+            raise TypeError(f"For 'bitwise_left_shift', 'x' must be an integer, but got x:{type(x)}.")
+        if _dtype not in white_list:
+            raise TypeError(f"For 'bitwise_left_shift', 'other' must be a Tensor of int or uint, but got {_dtype}.")
+        x = cast(x, other.dtype)
+    elif isinstance(other, numbers.Number):
+        _dtype = x.dtype
+        if not isinstance(other, int):
+            raise TypeError(f"For 'bitwise_left_shift', 'other' must be an integer, but got other:{type(other)}.")
+        if _dtype not in white_list:
+            raise TypeError(f"For 'bitwise_left_shift', 'x' must be a Tensor of int or uint, but got {_dtype}.")
+    other = cast(other, x.dtype)
+    ls = ops.LeftShift()
+    return ls(x, other)
+
+
+def bitwise_right_shift(x, other):
+    r"""
+    Calculates the right arithmetic shift of `x` by `other` bits.
+
+    .. math::
+
+        \begin{aligned}
+        &out_{i} =x_{i} >> y_{i}
+        \end{aligned}
+
+    Args:
+        x (Tensor or Scalar): The input to be right shifted.
+        other(Tensor or Scalar): The number of bit to be applied on right arithmetic shift.
+
+    Returns:
+        Tensor, the result after bitwise right shift.
+
+    Raises:
+        TypeError: If neither `x` nor `other` is a tensor.
+        TypeError: If either `x` or `other` is not an int or a tensor of dtype: int or uint.
+
+    Supported Platforms:
+        ``GPU`` ``CPU``
+
+    Examples:
+        >>> x = Tensor(np.array([1024, 2]), mindspore.int16)
+        >>> y = Tensor(np.array([2]), mindspore.int16)
+        >>> output = ops.bitwise_right_shift(x, y)
+        >>> print(output)
+        [256   0]
+    """
+    if isinstance(x, numbers.Number) and isinstance(other, numbers.Number):
+        raise TypeError(f"For 'bitwise_left_shift', at least one of the inputs should be a Tensor.")
+    cast = ops.Cast()
+    white_list = [mstype.int8, mstype.int16, mstype.int32, mstype.int64,
+                  mstype.uint8, mstype.uint16, mstype.uint32, mstype.uint64]
+    if isinstance(x, numbers.Number):
+        _dtype = other.dtype
+        if not isinstance(x, int):
+            raise TypeError(f"For 'bitwise_left_shift', 'x' must be an integer, but got x:{type(x)}.")
+        if _dtype not in white_list:
+            raise TypeError(f"For 'bitwise_left_shift', 'other' must be a Tensor of int or uint, but got {_dtype}.")
+        x = cast(x, other.dtype)
+    elif isinstance(other, numbers.Number):
+        _dtype = x.dtype
+        if not isinstance(other, int):
+            raise TypeError(f"For 'bitwise_left_shift', 'other' must be an integer, but got other:{type(other)}.")
+        if _dtype not in white_list:
+            raise TypeError(f"For 'bitwise_left_shift', 'x' must be a Tensor of int or uint, but got {_dtype}.")
+    other = cast(other, x.dtype)
+    rs = ops.RightShift()
+    return rs(x, other)
+
+
 def inv(x):
     r"""
     Computes Reciprocal of input tensor element-wise.
@@ -2839,7 +3043,7 @@ def ldexp(x, other):
 
     Note:
         Typically this function can create floating point numbers
-        by multiplying mantissas in input with powers of intger 2
+        by multiplying mantissas in input with powers of integer 2
         from the exponents in `other`.
 
     Args:
@@ -3412,6 +3616,34 @@ def isreal(x):
     return imag_op(x) == 0
 
 
+def is_complex(x):
+    '''
+    Return True if the data type of the tensor is complex, otherwise return False.
+
+    Args:
+        x (Tensor) - The input tensor.
+
+    Returns:
+        Bool, return whether the data type of the tensor is complex.
+
+    Raises:
+        TypeError: If `x` is not a Tensor.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> from mindspore import ops
+        >>> x = Tensor([1, 1+1j, 2+2j], mstype.complex64)
+        >>> output = ops.is_complex(x)
+        >>> print(output)
+        True
+    '''
+    if not isinstance(x, (Tensor, Tensor_)):
+        raise TypeError("The input x must be Tensor!")
+    return x.dtype in mstype.complex_type
+
+
 def nan_to_num(x, nan=0.0, posinf=None, neginf=None):
     """
     Replaces `NaN`, positive infinity, and negative infinity values in the `x` with the values
@@ -3470,6 +3702,47 @@ def nan_to_num(x, nan=0.0, posinf=None, neginf=None):
             neginf = (float)(np.finfo(np.float32).min)
     _nan_to_num = _get_cache_prim(NanToNum)(nan=nan, posinf=posinf, neginf=neginf)
     return _nan_to_num(x)
+
+
+def fmax(x1, x2):
+    r"""
+    Computes the maximum of input tensors element-wise.
+
+    Note:
+        - Inputs of `x1` and `x2` comply with the implicit type conversion rules to make the data types consistent.
+        - The inputs must be two tensors.
+        - Types of them are one of the following: float16, float32, float64, int32, int64.
+        - Shapes of them are supposed to be broadcast.
+        - If one of the elements to be compared is NaN, another element is returned.
+
+    .. math::
+        output_i = max(x1_i, x2_i)
+
+    Args:
+        x1 (Tensor): The first input is a tensor whose data type is number.
+        x2 (Tensor): The second input is is a tensor whose data type is number.
+
+    Returns:
+        A Tensor, the shape is the same as the one after broadcasting,
+        and the data type is the one with higher precision or higher digits among the two inputs.
+
+    Raises:
+        TypeError: If `x1` and `x2` is not Tensor.
+        TypeError: If dtype of `x1` and 'x2' is not one of: float16, float32, float64, int32, int64.
+        ValueError: If `x1` and `x2` are not the same shape after broadcast.
+
+    Supported Platforms:
+        ``CPU``
+
+    Examples:
+        >>> x1 = Tensor(np.array([1.0, 5.0, 3.0]), mindspore.float32)
+        >>> x2 = Tensor(np.array([4.0, 2.0, 6.0]), mindspore.float32)
+        >>> output = ops.fmax(x1, x2)
+        >>> print(output)
+        [4. 5. 6.]
+    """
+    fmax_ = Fmax()
+    return fmax_(x1, x2)
 
 
 def maximum(x, y):
@@ -4188,6 +4461,19 @@ def addbmm(x, batch1, batch2, *, beta=1, alpha=1):
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> m = np.ones((3, 3)).astype(np.float32)
+        >>> arr1 = np.arange(24).astype(np.float32).reshape((2, 3, 4))
+        >>> arr2 = np.arange(24).astype(np.float32).reshape((2, 4, 3))
+        >>> a = Tensor(arr1)
+        >>> b = Tensor(arr2)
+        >>> c = Tensor(m)
+        >>> output = ops.addbmm(c, a, b)
+        >>> print(output)
+        [[ 949. 1009. 1069.]
+         [1285. 1377. 1469.]
+         [1621. 1745. 1869.]]
     """
     bmm_op = _get_cache_prim(P.BatchMatMul)()
     bmm_res = bmm_op(batch1, batch2)
@@ -4218,6 +4504,19 @@ def addmm(x, mat1, mat2, *, beta=1, alpha=1):
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> m = np.ones((3, 3)).astype(np.float32)
+        >>> arr1 = np.arange(12).astype(np.float32).reshape((3, 4))
+        >>> arr2 = np.arange(12).astype(np.float32).reshape((4, 3))
+        >>> a = Tensor(arr1)
+        >>> b = Tensor(arr2)
+        >>> c = Tensor(m)
+        >>> output = ops.addmm(c, a, b)
+        >>> print(output)
+        [[ 43.  49.  55.]
+         [115. 137. 159.]
+         [187. 225. 263.]]
     """
     matmul_op = _get_cache_prim(P.MatMul)()
     return beta * x + alpha * (matmul_op(mat1, mat2))
@@ -4303,13 +4602,17 @@ def adjoint(x):
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> a = Tensor(np.array([[0. + 0.j, 1. + 1.j], [2. + 2.j, 3. + 3.j]]), mindspore.complex128)
+        >>> output = ops.adjoint(a)
+        >>> print(output)
+        [[0.-0.j 2.-2.j]
+         [1.-1.j 3.-3.j]]
     """
     _dtype = x.dtype
-    _dim = x.ndim
-    perm = [i for i in range(_dim)]
-    perm[-2], perm[-1] = perm[-1], perm[-2]
-    t = ops.transpose(x, tuple(perm))
-    if _dtype in (mstype.complex64, mstype.complex128):
+    t = x.swapaxes(-1, -2)
+    if _dtype in (mstype.complex128, mstype.complex64):
         return t.conj()
     return t
 
@@ -5033,6 +5336,57 @@ def sparse_segment_mean(x, indices, segment_ids):
          [2. 4. 5.]]
     """
     return sparse_segment_mean_(x, indices, segment_ids)
+
+
+def dstack(inputs):
+    r"""
+    Stacks tensors in sequence depth wise (along the third axis).
+
+    This is equivalent to concatenation along the third axis.
+    1-D tensors :math:`(N,)` should be reshaped to :math:`(1,N,1)`.
+    2-D tensors :math:`(M,N)` should be reshaped to :math:`(M,N,1)` before concatenation.
+
+    Args:
+        inputs (Union(List[tensor], Tuple[tensor])): A sequence of tensors.
+            The tensors must have the same shape along all but the third axis.
+            1-D or 2-D tensors must have the same shape.
+
+    Returns:
+        Tensor, formed by stacking the given tensors, will be at least 3-D.
+        The output shape is similar to the output of `numpy.dstack()` function.
+
+    Raises:
+        TypeError: If `inputs` is not tuple or list.
+        ValueError: If `inputs` is empty.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> x1 = Tensor([1., 2., 3.])
+        >>> x2 = Tensor([4., 5., 6.])
+        >>> out = ops.dstack([x1, x2])
+        >>> print(out.asnumpy())
+        [[[1. 4.]
+          [2. 5.]
+          [3. 6.]]]
+    """
+    if not isinstance(inputs, (tuple, list)):
+        raise TypeError(f"For 'dstack', 'inputs' must be list or tuple of tensors, but got {type(inputs)}")
+    if not inputs:
+        raise TypeError(f"For 'dstack', 'inputs' can not be empty.")
+    trans_inputs = ()
+    for tensor in inputs:
+        if not isinstance(tensor, Tensor):
+            raise TypeError(f"For 'dstack', each elements of 'inputs' must be Tensor, but got {type(tensor)}")
+        if tensor.ndim <= 1:
+            tensor = _expand(tensor, 2)
+        if tensor.ndim == 2:
+            tensor = P.ExpandDims()(tensor, 2)
+        trans_inputs += (tensor,)
+    if not trans_inputs:
+        raise ValueError("For 'dstack', at least one tensor is needed to concatenate.")
+    return P.Concat(2)(trans_inputs)
 
 
 def tril_indices(row, col, offset=0, dtype=mstype.int64):
@@ -6225,6 +6579,117 @@ def bmm(input_x, mat2):
 
     bmm_op = _get_cache_prim(P.BatchMatMul)()
     return bmm_op(input_x, mat2)
+
+
+def quantile(x, q, axis=None, keepdims=False):
+    r"""
+    Computes the q-th quantiles of all elements in the input tensor, doing a linear interpolation when the
+    q-th quantile lies between two data points.
+
+    Args:
+        x (Tensor): The shape of tensor is :math:`(x_1, x_2, ..., x_R)`.
+                    Supported dtypes: float32, float64.
+        q (float or Tensor): A scalar or 1D tensor of quantile values in the range [0, 1].
+                            Supported dtypes: float32, float64.
+        axis (int): The dimension to reduce. Default: None. By default,
+                    axis is None resulting in the input tensor being flattened before computation.
+        keepdims (bool): Whether the output tensor has dim retained or not. Default: False.
+
+    Returns:
+        Tensor, has the same dtype as the `input`.
+
+        Assume the input shape is :math:`(m, x_0, x_1, ..., x_i, ..., X_R)`, axis = :math:`i` and m is
+        the element count of input `q`.
+
+        - If `q` is scalar and `keepdims` is True, the shape of output is :math:`(x_0, x_1, ..., 1, ..., X_R)`.
+        - If `q` is scalar and `keepdims` is False, the shape of output is :math:`(x_0, x_1, ..., X_R)`.
+        - If `q` is 1D Tensor and `keepdims` is True, the shape of output is :math:`(m, x_0, x_1, ..., 1, ..., X_R)`.
+        - If `q` is 1D Tensor and `keepdims` is False, the shape of output is :math:`(m, x_0, x_1, ..., X_R)`.
+
+    Raises:
+        TypeError: If `x` is not a Tensor.
+        TypeError: If `q` is not a Tensor or float.
+        TypeError: If dtype of `input` is not float32 or float64.
+        TypeError: If dtype of `q` is not float32 or float64.
+        TypeError: If dtype of `input` and the dtype of `q` is different.
+        ValueError: If the `q` values not in the range [0, 1].
+        ValueError: If the `axis` values out of range.
+
+    Supported Platforms:
+        ``GPU`` ``CPU``
+
+    Examples:
+        >>> x = Tensor(np.array([0.0700, -0.5446,  0.9214]), mindspore.float32)
+        >>> q = Tensor(np.array([0, 0.5, 1]), mindspore.float32)
+        >>> output = ops.quantile(x, q)
+        >>> print(output.asnumpy())
+        [-0.5446  0.07  0.9214]
+    """
+
+    if axis is not None:
+        _check_attr_dtype("axis", axis, [int], "quantile")
+    if keepdims is not None:
+        _check_attr_dtype("keepdims", keepdims, [bool], "quantile")
+
+    quantile_ = _get_cache_prim(Quantile)(dim=axis, keep_dims=keepdims)
+    return quantile_(x, q)
+
+
+def nanquantile(x, q, axis=None, keepdims=False):
+    r"""
+    This is a variant of mindspore.ops.quantile() that 'ignores' NaN values,
+    computing the quantiles q as if NaN values in input did not exist.
+    If all values in a reduced row are NaN then the quantiles for that reduction will be NaN.
+
+    Refer to :func:`mindspore.ops.quantile` for more detail.
+
+    Args:
+        x (Tensor): The shape of tensor is :math:`(x_1, x_2, ..., x_R)`.
+                    Supported dtypes: float32, float64.
+        q (float or Tensor): A scalar or 1D tensor of quantile values in the range [0, 1].
+                            Supported dtypes: float32, float64.
+        axis (int): The dimension to reduce. Default: None. By default,
+                    axis is None resulting in the input tensor being flattened before computation.
+        keepdims (bool): Whether the output tensor has dim retained or not. Default: False.
+
+    Returns:
+        Tensor, has the same dtype as the `input`.
+
+        Assume the input shape is :math:`(m, x_0, x_1, ..., x_i, ..., X_R)`, axis = :math:`i` and m is
+        the element count of input `q`.
+
+        - If `q` is scalar and `keepdims` is True, the shape of output is :math:`(x_0, x_1, ..., 1, ..., X_R)`.
+        - If `q` is scalar and `keepdims` is False, the shape of output is :math:`(x_0, x_1, ..., X_R)`.
+        - If `q` is 1D Tensor and `keepdims` is True, the shape of output is :math:`(m, x_0, x_1, ..., 1, ..., X_R)`.
+        - If `q` is 1D Tensor and `keepdims` is False, the shape of output is :math:`(m, x_0, x_1, ..., X_R)`.
+
+    Raises:
+        TypeError: If `x` is not a Tensor.
+        TypeError: If `q` is not a Tensor or float.
+        TypeError: If dtype of `input` is not float32 or float64.
+        TypeError: If dtype of `q` is not float32 or float64.
+        TypeError: If dtype of `input` and the dtype of `q` is different.
+        ValueError: If the `q` values not in the range [0, 1]
+        ValueError: If the `axis` values out of range.
+
+    Supported Platforms:
+        ``GPU`` ``CPU``
+
+    Examples:
+        >>> x = Tensor(np.array([0.0700, -0.5446,  0.9214]), mindspore.float32)
+        >>> q = Tensor(np.array([0, 0.5, 1]), mindspore.float32)
+        >>> output = ops.nanquantile(x, q)
+        >>> print(output.asnumpy())
+        [-0.5446  0.07  0.9214]
+    """
+
+    if axis is not None:
+        _check_attr_dtype("axis", axis, [int], "nanquantile")
+    if keepdims is not None:
+        _check_attr_dtype("keepdims", keepdims, [bool], "nanquantile")
+
+    quantile_ = _get_cache_prim(Quantile)(dim=axis, keep_dims=keepdims, ignore_nan=True)
+    return quantile_(x, q)
 
 
 def baddbmm(x, batch1, batch2, beta=1, alpha=1):
@@ -7557,7 +8022,7 @@ def isinf(input):
 
 
 def _is_sign_inf(x, fn):
-    """Tests element-wise for inifinity with sign."""
+    """Tests element-wise for infinity with sign."""
     shape = x.shape
     zeros_tensor = _get_cache_prim(P.Zeros)()(shape, mstype.float32)
     ones_tensor = _get_cache_prim(P.Ones)()(shape, mstype.float32)
@@ -7676,6 +8141,78 @@ def imag(input):
     return _get_cache_prim(P.Imag)()(input)
 
 
+def nansum(x, axis, keepdims=False, *, dtype=None):
+    """
+    Computes sum of all elements, treating Not a Numbers (NaNs) as zero.
+
+    Args:
+        x (Tensor) - The input tensor.
+        axis (Union[int, tuple(int)]) - The dimensions to reduce. Must be in the range [-rank(`x`), rank(`x`)).
+        keepdims (bool, optional) - Whether the output tensor has dim retained or not. Default: False.
+        dtype (mindspore type, optional) - The desired data type of returned tensor. Default: None.
+
+    Returns:
+        Tensor, the sum of each row of the input tensor in the given dimension dim,
+        treating Not a Numbers (NaNs) as zero.
+
+        - If axis is (), keepdims is False,
+          the output is a 0-D tensor representing the sum of all elements in the input tensor.
+        - If axis is int, set as 2, and keepdims is False,
+          the shape of output is :math:`(x_1, x_3, ..., x_R)`.
+        - If axis is tuple(int) or list(int), set as (2, 3), and keepdims is False,
+          the shape of output is :math:`(x_1, x_4, ..., x_R)`.
+        - If x_dtype or dtype is complex type, nansum does not supported.
+        - If x_dtype is floating-point type, and dtype is integer type, nansum does not supported.
+
+    Raises:
+        TypeError: If `x` is not tensor.
+        TypeError: If `keepdims` is not a bool.
+        TypeError: If x_dtype or dtype is complex type.
+        TypeError: If x_dtype is floating-point type, and dtype is integer type.
+        valueError: If 'axis' not in [-rank(`x`), rank(`x`)).
+
+    Supported Platforms:
+        ``CPU``
+
+    Examples:
+        >>> x = Tensor(np.array([[1, 2, 3], [1, 2, 3]]), mindspore.float32)
+        >>> axis = [0]
+        >>> output = ops.nansum(x, axis, dtype=mindspore.float32)
+        >>> print(output)
+        [2. 4. 6.]
+    """
+
+    if not isinstance(x, (Tensor, Tensor_)):
+        raise TypeError("For nansum, input must be Tensor.")
+    res_dtype = dtype
+    dtype_op = P.DType()
+    x_dtype = dtype_op(x)
+
+    if (x_dtype is not None and x_dtype in (mstype.complex64, mstype.complex128)) or \
+       (dtype is not None and dtype in (mstype.complex64, mstype.complex128)):
+        raise TypeError('nansum not supported complex type.')
+    if x_dtype == mstype.bool_:
+        x = x.astype(mstype.int64)
+
+    if dtype is None:
+        if x_dtype not in (mstype.float32, mstype.float16, mstype.float64):
+            dtype = mstype.int64
+        else:
+            dtype = x_dtype
+    if x_dtype in (mstype.float32, mstype.float16, mstype.float64):
+        if dtype not in (mstype.float32, mstype.float16, mstype.float64):
+            raise TypeError(f'nansum not supported for this dtype {dtype} when x_dtype is floa16, float32 or float64')
+        get_nan = P.IsNan()(x)
+        x = P.MaskedFill()(x, get_nan, Tensor(0.0, dtype=x_dtype))
+
+    if x_dtype != dtype:
+        x = x.astype(dtype)
+    res = P.ReduceSum(keepdims)(x, axis)
+    if (res_dtype is not None) and (res_dtype == mstype.bool_):
+        res = res.astype(res_dtype)
+    return res
+
+
 __all__ = [
     'addn',
     'absolute',
@@ -7727,6 +8264,8 @@ __all__ = [
     'tensor_floordiv',
     'floor_div',
     'floordiv',
+    'float_power',
+    'fmod',
     'xdivy',
     'tensor_pow',
     'pow',
@@ -7753,6 +8292,7 @@ __all__ = [
     'isreal',
     'isneginf',
     'isposinf',
+    'is_complex',
     'log',
     'logdet',
     'log_matrix_determinant',
@@ -7794,6 +8334,8 @@ __all__ = [
     'bitwise_and',
     'bitwise_or',
     'bitwise_xor',
+    'bitwise_left_shift',
+    'bitwise_right_shift',
     'inv',
     'inverse',
     'invert',
@@ -7836,6 +8378,7 @@ __all__ = [
     'all',
     'any',
     'sparse_segment_mean',
+    'dstack',
     'atleast_2d',
     'vstack',
     'copysign',

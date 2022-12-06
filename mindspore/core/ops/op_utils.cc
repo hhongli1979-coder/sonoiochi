@@ -170,8 +170,7 @@ bool CheckAndGetAxisValue(const std::vector<abstract::AbstractBasePtr> &input_ar
   MS_EXCEPTION_IF_NULL(input_args[kInputIndex1]);
   auto input_value = input_args[kInputIndex1]->BuildValue();
   if (input_args[kInputIndex1]->isa<abstract::AbstractScalar>() ||
-      input_args[kInputIndex1]->isa<abstract::AbstractTuple>() ||
-      input_args[kInputIndex1]->isa<abstract::AbstractList>()) {
+      input_args[kInputIndex1]->isa<abstract::AbstractSequence>()) {
     *axis_value = CheckAndConvertUtils::CheckIntOrTupleInt("axis", input_value, op_name);
     if (axis_value->empty()) {
       *axis_shape_v = 0;
@@ -423,16 +422,45 @@ ValuePtr EvalShapeTensorValue(const PrimitivePtr &prim, const AbstractBasePtrLis
 }
 }  // namespace
 
+std::vector<int64_t> GetSequenceValue(const std::string &arg_name, const AbstractBasePtr &abs,
+                                      const std::string &prim_name) {
+  MS_EXCEPTION_IF_NULL(abs);
+  auto abs_seq = dyn_cast<abstract::AbstractSequence>(abs);
+  MS_EXCEPTION_IF_NULL(abs_seq);
+  if (abs_seq->dynamic_len()) {
+    return std::vector<int64_t>{abstract::Shape::kShapeRankAny};
+  }
+  std::vector<int64_t> out_shape;
+  for (auto element : abs_seq->elements()) {
+    auto element_val = element->BuildValue();
+    if (element_val == kAnyValue) {
+      out_shape.push_back(abstract::Shape::kShapeDimAny);
+    } else if (element_val->isa<Int64Imm>()) {
+      (void)out_shape.emplace_back(GetValue<ShapeValueDType>(element_val));
+    } else if (element_val->isa<Int32Imm>()) {
+      (void)out_shape.emplace_back(GetValue<int32_t>(element_val));
+    } else {
+      MS_EXCEPTION(TypeError) << "For primitive[" << prim_name << "], the " << arg_name
+                              << " must be one of ['tuple', 'list'] with all Int elements, but got " << abs->ToString();
+    }
+  }
+  return out_shape;
+}
+
 ShapeVector GetShapeValue(const PrimitivePtr &primitive, const AbstractBasePtr &arg) {
   auto abs_value = arg->BuildValue();
   MS_EXCEPTION_IF_NULL(abs_value);
-  if (arg->isa<abstract::AbstractTensor>()) {
-    auto abs_tensor = arg->cast<abstract::AbstractTensorPtr>();
+
+  if (IsValueKnown(abs_value)) {
     if (abs_value->isa<tensor::Tensor>()) {
       auto shape_value = CheckAndConvertUtils::CheckTensorIntValue("shape", abs_value, "");
-      MS_EXCEPTION_IF_CHECK_FAIL(!shape_value.empty(), "Data type of shape value must be int64_t or int32_t");
       return shape_value;
+    } else if (abs_value->isa<ValueSequence>()) {
+      auto out_shape = CheckAndConvertUtils::CheckIntOrTupleInt("input[shape]", abs_value, primitive->name());
+      return out_shape;
     }
+  } else if (arg->isa<abstract::AbstractTensor>()) {
+    auto abs_tensor = arg->cast<abstract::AbstractTensorPtr>();
     auto abs_tensor_shape = abs_tensor->shape()->shape();
     MS_EXCEPTION_IF_CHECK_FAIL(abs_tensor_shape.size() == 1, "Shape of shape value only could be one-dimensional");
     if (IsDynamic(abs_tensor_shape)) {
@@ -447,17 +475,14 @@ ShapeVector GetShapeValue(const PrimitivePtr &primitive, const AbstractBasePtr &
       MS_EXCEPTION_IF_CHECK_FAIL(LongToSize(shape_size) == shape_vector.size(), "Illegal shape of shape value");
       return shape_vector;
     }
-  } else if (arg->isa<abstract::AbstractTuple>()) {
-    auto elements = arg->cast<abstract::AbstractTuplePtr>()->elements();
-    MS_EXCEPTION_IF_CHECK_FAIL(!elements.empty() && !elements[0]->isa<abstract::AbstractTensor>(),
-                               "Input cannot be a tuple of tensor");
-    auto out_shape = CheckAndConvertUtils::CheckTupleInt("input[shape]", abs_value, primitive->name());
-    return out_shape;
+  } else if (arg->isa<abstract::AbstractSequence>()) {
+    auto shape = GetSequenceValue("input[shape]", arg, primitive->name());
+    return shape;
   }
 
   auto size_type = arg->BuildType();
   MS_EXCEPTION_IF_NULL(size_type);
-  MS_EXCEPTION(TypeError) << "For " << primitive->name() << "Input arg must be abstract tensor or tuple, but got"
+  MS_EXCEPTION(TypeError) << "For " << primitive->name() << ", the input type must be Tensor/Tuple/List , but got"
                           << size_type->ToString() << ".";
 }
 
@@ -562,5 +587,15 @@ template std::shared_ptr<abstract::AbstractCSRTensor> InferSparseAttr(const Prim
                                                                       const AbstractBasePtrList &args_spec_list);
 template std::shared_ptr<abstract::AbstractCOOTensor> InferSparseAttr(const PrimitivePtr &primitive,
                                                                       const AbstractBasePtrList &args_spec_list);
+
+bool IsValueKnown(const ValuePtr &value) {
+  // For now if the Abstract is a container of elements such as AbstractSequence and AbstractDictionary,
+  // the BuildValue returns AnyValue if any one of the elements' value is AnyValue
+  if (value->isa<AnyValue>() || value->isa<None>()) {
+    return false;
+  }
+
+  return true;
+}
 }  // namespace ops
 }  // namespace mindspore

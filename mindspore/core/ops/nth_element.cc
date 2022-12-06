@@ -59,18 +59,22 @@ abstract::ShapePtr NthElementInferShape(const PrimitivePtr &primitive,
   } else if (input_args[1]->isa<abstract::AbstractScalar>()) {
     auto n = input_args[1]->cast<abstract::AbstractScalarPtr>();
     auto n_value_ptr = n->BuildValue();
-    if (!n_value_ptr->isa<Int64Imm>()) {
-      MS_EXCEPTION(TypeError) << "For primitive[" << prim_name << "], the n"
-                              << " must be a int, but got " << n_value_ptr->ToString() << ".";
+    if (!n_value_ptr->isa<AnyValue>()) {
+      if (!n_value_ptr->isa<Int64Imm>()) {
+        MS_EXCEPTION(TypeError) << "For primitive[" << prim_name << "], the n"
+                                << " must be a int, but got " << n_value_ptr->ToString() << ".";
+      }
+      n_val = GetValue<int64_t>(n_value_ptr);
     }
-    n_val = GetValue<int64_t>(n->BuildValue());
   } else {
     MS_EXCEPTION(TypeError) << "For primitive[" << prim_name << "], the n must be "
                             << "int or a scalar Tensor, but got " << input_args[1]->type_name() << ".";
   }
 
   (void)CheckAndConvertUtils::CheckInteger("n_value", n_val, kGreaterEqual, 0, primitive->name());
-  (void)CheckAndConvertUtils::CheckInteger("n_value", n_val, kLessThan, input_shape.back(), primitive->name());
+  if (input_shape.back() > 0) {
+    (void)CheckAndConvertUtils::CheckInteger("n_value", n_val, kLessThan, input_shape.back(), primitive->name());
+  }
   ShapeVector out_shape;
   int64_t len = SizeToLong(input_shape.size());
   for (int64_t i = 0; i < len - 1; i++) {

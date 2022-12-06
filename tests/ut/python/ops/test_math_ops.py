@@ -321,6 +321,15 @@ class DiagNet(nn.Cell):
         return x - self.diag(self.fill(mstype.float32, (3,), 1.0))
 
 
+class FmaxFunc(nn.Cell):
+    def __init__(self):
+        super(FmaxFunc, self).__init__()
+        self.fmax_ = ops.function.math_func.fmax
+
+    def construct(self, x1, x2):
+        return self.fmax_(x1, x2)
+
+
 class NetWithLossCumSum(nn.Cell):
     """ NetWithLossCumSum definition """
 
@@ -414,6 +423,15 @@ class LdexpFunc(nn.Cell):
         return self.ldexp(x, other)
 
 
+class DstackFunc(nn.Cell):
+    def __init__(self):
+        super(DstackFunc, self).__init__()
+        self.dstack = ops.dstack
+
+    def construct(self, x1, x2):
+        return self.dstack([x1, x2])
+
+
 class AtLeast2DFunc(nn.Cell):
     def __init__(self):
         super(AtLeast2DFunc, self).__init__()
@@ -448,6 +466,16 @@ class HypotFunc(nn.Cell):
 
     def construct(self, x1, x2):
         y = self.hypot_(x1, x2)
+        return y
+
+
+class NanSumFunc(nn.Cell):
+    def __init__(self):
+        super(NanSumFunc, self).__init__()
+        self.nansum = ops.function.math_func.nansum
+
+    def construct(self, x, axes):
+        y = self.nansum(x, axes)
         return y
 
 
@@ -746,6 +774,11 @@ test_case_math_ops = [
                         Tensor(np.array([1, 2, 3, 4]), dtype=ms.int32)],
         'skip': ['backward']
     }),
+    ('Dstack', {
+        'block': DstackFunc(),
+        'desc_inputs': [Tensor(np.array([1, 2, 3]), ms.float32),
+                        Tensor(np.array([4, 5, 6]), ms.float32)]
+    }),
     ('AtLeast2D', {
         'block': AtLeast2DFunc(),
         'desc_inputs': [Tensor(np.array([[1, 1, 1], [1, 1, 1]]), ms.float64),
@@ -881,6 +914,10 @@ test_case_math_ops = [
         'block': RemainderNet(),
         'desc_inputs': [Tensor(np.array([-1.0, 5.0, 6.0]), ms.float32), Tensor(np.array([3.0, 2.0, 3.0]), ms.float32)],
         'skip': ['backward']}),
+    ('NanSum', {
+        'block': NanSumFunc(),
+        'desc_inputs': [Tensor(np.array([1.0, 2.0, 3.0], np.float32)), int(0)],
+        'desc_bprop': [Tensor(np.array([1.0, 2.0, 3.0], np.float32))]}),
 ]
 
 test_case_lists = [test_case_math_ops]
@@ -954,6 +991,11 @@ raise_set = [
         'block': Zeta(),
         'desc_inputs': [Tensor(np.array([1, 1, 1, 1], np.float32)),
                         Tensor([0.5, 0.5, 0.5, 0.5], mstype.float32)]}),
+    ('Fmax', {
+        'block': FmaxFunc(),
+        'desc_inputs': [Tensor(np.array([1.0, 2.0, 3.0], np.float32)),
+                        Tensor(np.array([2.0, 1.0, 4.0], np.float32))],
+        'desc_bprop': [Tensor(np.array([1.0, 2.0, 3.0], np.float32))]}),
     ('Lcm', {
         'block': LcmFunc(),
         'desc_inputs': [Tensor(np.array([2, 5, 8]).astype(np.int32)),
