@@ -1855,26 +1855,36 @@ class TripletMarginLoss(LossBase):
     .. math::
         d(x_i, y_i) = \left\lVert {\bf x}_i - {\bf y}_i \right\rVert_p
 
+    Note:
+        On Ascend, since the kernel of TripletMarginLoss is not supported in MindSpore,
+        RuntimeError will be raised.
+
     Args:
         p (int): The norm degree for pairwise distance. Default: 2.
         eps (float): Default: 1e-06.
         swap (bool): The distance swap is described in detail in the paper
             `Learning shallow convolutional feature descriptors with triplet losses` by
-            V. Balntas, E. Riba et al. Default: "False".
-        reduction (str): Apply specific reduction method to the output: 'none', 'mean', 'sum'. Default: "mean".
+            V. Balntas, E. Riba et al. Default: False.
+        reduction (str): Apply specific reduction method to the output:
+            'none', 'mean', 'sum'. Default: 'mean'.
+        margin (float): Make a margin between the positive pair and the negative pair. Default: 1.0.
 
     Inputs:
         - **x** (Tensor) - A sample randomly selected from the training set. Data type must be BasicType.
+          The shape should be :math:`(N, D)`.
         - **positive** (Tensor) - A sample belonging to the same category as x, with the same type and shape as `x`.
         - **negative** (Tensor) - A sample belonging to the different class from x, with the same type and shape as `x`.
-        - **margin** (Tensor) - Make a margin between the positive pair and the negative pair.
+        - margin (float): Do not use this parameter,
+          it is there for compatibility and may be removed in later versions.
+          Make a margin between the positive pair and the negative pair.
+
 
     Outputs:
-        Union[Tensor, Scalar], if `reduction` is "none", its shape is :math:`(N)`.
+        Union[Tensor, Scalar], if `reduction` is 'none', its shape is :math:`(N)`.
         Otherwise, a scalar value will be returned.
 
     Raises:
-        TypeError: If `x` or `positive` or 'negative' or 'margin' is not a Tensor.
+        TypeError: If `x` or `positive` or `negative` is not a Tensor.
         TypeError: If dtype of `x` or `positive` or `negative` is not BasicType.
         TypeError: If dtype of `x`, `positive` and `negative` is not the same.
         TypeError: If `margin` is not float32.
@@ -1886,26 +1896,32 @@ class TripletMarginLoss(LossBase):
         ValueError: If length of shape of `margin` is not 0.
         ValueError: If shape of `x`, `positive` and `negative` cannot broadcast.
         ValueError: If `reduction` is not one of 'none', 'mean', 'sum'.
+        RuntimeError: If on Ascend.
 
     Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU`
+        ``GPU`` ``CPU``
 
     Examples:
+        >>> x = Tensor([[0.3, 0.7], [0.5, 0.5]])
+        >>> positive = Tensor([[0.4, 0.6], [0.4, 0.6]])
+        >>> negative = Tensor([[0.2, 0.9], [0.3, 0.7]])
         >>> loss = nn.TripletMarginLoss()
-        >>> x = Tensor(np.array([[0.3, 0.7], [0.5, 0.5]]), mindspore.float32)
-        >>> positive = Tensor(np.array([[0.4, 0.6], [0.4, 0.6]]), mindspore.float32)
-        >>> negative = Tensor(np.array([[0.2, 0.9], [0.3, 0.7]]), mindspore.float32)
-        >>> margin = Tensor(1.0, mindspore.float32)
-        >>> output = loss(x, positive, negative, margin)
-        >>> print(output)
+        >>> out = loss(x, positive, negative)
+        >>> print(out.asnumpy())
         0.8881968
     """
 
-    def __init__(self, p=2, swap=False, eps=1e-6, reduction='mean'):
+    def __init__(self, p=2, swap=False, eps=1e-6, reduction="mean", margin=1.0):
+        """Initialize TripletMarginLoss."""
         super(TripletMarginLoss, self).__init__()
-        self.triplet_margin_loss = TripletMarginLossOp(p=p, swap=swap, eps=eps, reduction=reduction)
+        self.margin = Tensor(margin)
+        self.triplet_margin_loss = TripletMarginLossOp(
+            p=p, swap=swap, eps=eps, reduction=reduction
+        )
 
-    def construct(self, x, positive, negative, margin):
+    def construct(self, x, positive, negative, margin=None):
+        if margin is None:
+            margin = self.margin
         return self.triplet_margin_loss(x, positive, negative, margin)
 
 

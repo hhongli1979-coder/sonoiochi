@@ -216,6 +216,15 @@ class L2NormalizeNet(nn.Cell):
         return out
 
 
+class TripletMarginLossNet(nn.Cell):
+    def __init__(self):
+        super(TripletMarginLossNet, self).__init__()
+        self.triplet_margin_loss = nn.loss.TripletMarginLoss()
+
+    def construct(self, x, positive, negative):
+        return self.triplet_margin_loss(x, positive, negative)
+
+
 class HistogramSummaryNet(nn.Cell):
     """HistogramSummaryNet definition"""
 
@@ -541,6 +550,12 @@ test_cases = [
     ('L2Normalize', {
         'block': L2NormalizeNet(),
         'desc_inputs': [Tensor(np.array([[1.0, 2, 3], [4.0, 5, 6], [7.0, 8, 9]]), mindspore.float32)],
+    }),
+    ('TripletMarginLoss', {
+        'block': TripletMarginLossNet(),
+        'desc_inputs': [Tensor(np.array([[0.3, 0.7], [0.5, 0.5]]), mindspore.float32),
+                        Tensor(np.array([[0.4, 0.6], [0.4, 0.6]]), mindspore.float32),
+                        Tensor(np.array([[0.2, 0.9], [0.3, 0.7]]), mindspore.float32)]
     }),
     ('FusedBatchNormGrad', {
         'block': FusedBatchNormGrad(nn.BatchNorm2d(num_features=512, eps=1e-5, momentum=0.1)),
