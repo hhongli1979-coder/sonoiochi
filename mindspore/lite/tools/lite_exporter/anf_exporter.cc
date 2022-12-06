@@ -436,6 +436,7 @@ int AnfExporter::Anf2Fb(const FuncGraphPtr &func_graph, const std::unique_ptr<sc
   MS_CHECK_TRUE_MSG(meta_graphT != nullptr, RET_NULL_PTR, "meta_graphT is nullptr");
   int ret = RET_OK;
   auto cnodes = InsertCallNode(func_graph);
+  std::list<CNodePtr> convert_nodes;
 
   for (const auto &cnode : cnodes) {
     auto prim = GetValueNode<std::shared_ptr<mindspore::Primitive>>(cnode->input(kPrimIndex));
@@ -456,9 +457,10 @@ int AnfExporter::Anf2Fb(const FuncGraphPtr &func_graph, const std::unique_ptr<sc
       MS_LOG(ERROR) << "RemoveIfMakeTuple failed";
       break;
     }
+    convert_nodes.push_back(cnode);
   }
 
-  for (const auto &cnode : cnodes) {
+  for (const auto &cnode : convert_nodes) {
     auto prim = GetValueNode<std::shared_ptr<mindspore::Primitive>>(cnode->input(kPrimIndex));
     if (prim == nullptr) {
       MS_LOG(ERROR) << "get prim from value node failed.";
@@ -471,9 +473,9 @@ int AnfExporter::Anf2Fb(const FuncGraphPtr &func_graph, const std::unique_ptr<sc
     //   MS_LOG(ERROR) << "RemoveIfDepend failed";
     //   break;
     // }
-    if (CaseToContinue(prim->name())) {
-      continue;
-    }
+    // if (CaseToContinue(prim->name())) {
+    //   continue;
+    // }
     // ret = RemoveIfMakeTuple(cnode);
     // if (ret != RET_OK) {
     //   MS_LOG(ERROR) << "RemoveIfMakeTuple failed";
