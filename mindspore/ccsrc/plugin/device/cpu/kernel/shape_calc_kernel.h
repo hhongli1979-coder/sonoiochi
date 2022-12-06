@@ -44,8 +44,7 @@ class ShapeCalcCpuKernelMod : public NativeCpuKernelMod {
 
  private:
   ops::ShapeFunc func_{nullptr};
-  ShapeArray inputs_shape_;
-  std::unordered_set<size_t> value_depend_indices_;
+  std::vector<int64_t> inputs_size_;
 };
 }  // namespace kernel
 }  // namespace mindspore

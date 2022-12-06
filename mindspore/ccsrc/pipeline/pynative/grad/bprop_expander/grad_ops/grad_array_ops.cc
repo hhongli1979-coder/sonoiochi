@@ -15,6 +15,7 @@
  */
 
 #include "pipeline/pynative/grad/bprop_expander/bprop_irbuilder.h"
+#include <unordered_set>
 #include "pipeline/pynative/grad/bprop_expander/grad_ops/common_utils.h"
 #include "include/common/utils/utils.h"
 
@@ -825,7 +826,9 @@ REG_BPROP_BUILDER("Transpose").SetBody([](const BpropIRBuilder *ib) -> NodePtrLi
     return {invert_perm};
   };
 
-  auto res_perm = ib->ShapeCalc({perm}, shape_func, {-1}, {0});
+  auto infer_func = [](const ShapeArray &, const std::unordered_set<size_t> &) -> ShapeVector { return {-1}; };
+
+  auto res_perm = ib->ShapeCalc({perm}, shape_func, infer_func, {0});
   return {ib->Transpose(dout, res_perm), ib->ZerosLike(perm)};
 });
 
@@ -877,7 +880,9 @@ REG_BPROP_BUILDER("Tile").SetBody([](const BpropIRBuilder *ib) -> NodePtrList {
     return {r_shape, axis};
   };
 
-  auto tmp = ib->ShapeCalc({x, input_multiples}, shape_func, {-1, -1}, {1});
+  auto infer_func = [](const ShapeArray &, const std::unordered_set<size_t> &) -> ShapeVector { return {-1, -1}; };
+
+  auto tmp = ib->ShapeCalc({x, input_multiples}, shape_func, infer_func, {1});
   auto r_shape = ib->TupleShapeGetItem(tmp, 0);
   auto axis = ib->TupleShapeGetItem(tmp, 1);
   auto dout_reshaped = ib->Reshape(dout, r_shape);
@@ -1386,7 +1391,22 @@ REG_BPROP_BUILDER("SegmentMean").SetBody([](const BpropIRBuilder *ib) -> NodePtr
     return {ones_shape};
   };
 
-  auto ones_shape = ib->ShapeCalc({input_x, segment_ids}, shape_func, {-1});
+  auto infer_func = [](const ShapeArray &inputs, const std::unordered_set<size_t> &invalid) -> ShapeVector {
+    // inputs: {x_shape, segment_ids_shape}
+    ShapeVector res;
+    if (!invalid.empty() || IsDynamicRank(inputs[0]) || IsDynamicRank(inputs[1])) {
+      res.push_back(-1);
+    } else {
+      auto rank = static_cast<int64_t>(inputs[1].size());
+      if (inputs[0].size() > 1) {
+        rank += static_cast<int64_t>(inputs[0].size() - 1);
+      }
+      res.push_back(rank);
+    }
+    return res;
+  };
+
+  auto ones_shape = ib->ShapeCalc({input_x, segment_ids}, shape_func, infer_func);
   auto ones = ib->Fill(1.0, ones_shape, TypeId::kNumberTypeFloat32);
   const int64_t max_len = 1000000;
   auto scaled_grad = ib->Div(dout, ib->Emit("SegmentSum", {ones, segment_ids}, {{"max_length", MakeValue(max_len)}}));

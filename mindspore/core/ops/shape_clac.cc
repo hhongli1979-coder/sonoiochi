@@ -47,44 +47,50 @@ abstract::AbstractBasePtr ShapeCalcInfer(const abstract::AnalysisEnginePtr &, co
   auto prim_name = prim->name();
   auto value_depend_indices = GetValue<std::vector<int64_t>>(prim->GetAttr(kAttrValueDependIndices));
   std::unordered_set<int64_t> indices(value_depend_indices.begin(), value_depend_indices.end());
-  ShapeArray args;
+  ShapeArray args(input_args.size());
+  std::unordered_set<size_t> invalid_indices;
   bool static_infer = true;
   for (size_t i = 0; i < input_args.size(); ++i) {
     MS_EXCEPTION_IF_NULL(input_args[i]);
     auto value_ptr = input_args[i]->BuildValue();
-    bool use_value = (indices.find(static_cast<int64_t>(i)) != indices.end());
-    if (input_args[i]->isa<abstract::AbstractTensor>()) {
-      if (use_value) {
-        if (value_ptr == nullptr || !value_ptr->isa<tensor::Tensor>()) {
-          static_infer = false;
-          break;
-        }
-        auto value = CheckAndConvertUtils::CheckTensorIntValue(std::to_string(i), value_ptr, prim_name);
-        args.push_back(value);
-      } else {
-        auto input = input_args[i]->cast<abstract::AbstractTensorPtr>();
-        MS_EXCEPTION_IF_NULL(input);
-        auto shape_ptr = input->shape();
-        MS_EXCEPTION_IF_NULL(shape_ptr);
-        auto shape = shape_ptr->shape();
-        if (IsDynamic(shape)) {
-          static_infer = false;
-          break;
-        }
-        args.push_back(shape);
+    MS_EXCEPTION_IF_NULL(value_ptr);
+    if (value_ptr->isa<ValueSequence>()) {
+      args[i] = CheckAndConvertUtils::CheckIntOrTupleInt(std::to_string(i), value_ptr, prim_name);
+    } else if (input_args[i]->isa<abstract::AbstractTensor>()) {
+      if (value_ptr->isa<tensor::Tensor>()) {
+        args[i] = CheckAndConvertUtils::CheckTensorIntValue(std::to_string(i), value_ptr, prim_name);
+        continue;
       }
-    } else if (value_ptr != nullptr && value_ptr->isa<ValueSequence>()) {
-      auto value = CheckAndConvertUtils::CheckIntOrTupleInt(std::to_string(i), value_ptr, prim_name);
-      args.push_back(value);
+      static_infer = false;
+      if (indices.find(static_cast<int64_t>(i)) != indices.end()) {
+        invalid_indices.insert(i);
+        continue;
+      }
+      auto input = input_args[i]->cast<abstract::AbstractTensorPtr>();
+      MS_EXCEPTION_IF_NULL(input);
+      auto shape_ptr = input->shape();
+      MS_EXCEPTION_IF_NULL(shape_ptr);
+      auto shape = shape_ptr->shape();
+      MS_EXCEPTION_IF_CHECK_FAIL(shape.size() == 1, "Input must be 1D Tensor");
+      if (shape[0] >= 0) {
+        args[i] = ShapeVector(shape[0], -1);
+      } else {
+        invalid_indices.insert(i);
+      }
     } else {
       MS_EXCEPTION(TypeError) << "For '" << prim_name << "', input[" << i
                               << "] must be a Tensor, list or tuple, but got " << input_args[i]->ToString();
     }
   }
   if (!static_infer) {
-    // case1: If any input tensor is dynamic, then we can not use the shape func, and kAttrOutputsRank is used
-    // to infer the outputs shape
-    auto outputs_size = GetValue<std::vector<int64_t>>(prim->GetAttr(kAttrOutputsRank));
+    // case1: If any input tensor is dynamic, then infer_func will be invoked
+    auto infer_func_attr = prim->GetAttr(kAttrInferFunc);
+    MS_EXCEPTION_IF_NULL(infer_func_attr);
+    auto infer_func = infer_func_attr->cast<InferFunctionPtr>();
+    MS_EXCEPTION_IF_NULL(infer_func);
+    auto func = infer_func->impl();
+    MS_EXCEPTION_IF_NULL(func);
+    auto outputs_size = func(args, invalid_indices);
     if (outputs_size.size() == 1) {
       // single output does not use AbstractTuple to avoid TupleGetItem
       return abstract::MakeAbstract(std::make_shared<abstract::Shape>(ShapeVector{outputs_size[0]}), kInt64);

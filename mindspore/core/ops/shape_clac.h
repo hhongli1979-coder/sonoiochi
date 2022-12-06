@@ -17,6 +17,7 @@
 #define MINDSPORE_CORE_OPS_SHAPE_CALC_H_
 
 #include <vector>
+#include <unordered_set>
 #include "ir/anf.h"
 #include "ops/base_operator.h"
 #include "utils/hash_map.h"
@@ -27,9 +28,11 @@ namespace mindspore {
 namespace ops {
 constexpr auto kNameShapeCalc = "ShapeCalc";
 constexpr auto kAttrShapeFunc = "shape_func";
+constexpr auto kAttrInferFunc = "infer_func";
 constexpr auto kAttrOutputsRank = "outputs_rank";
 constexpr auto kAttrValueDependIndices = "value_depend_indices";
-using ShapeFunc = std::function<ShapeArray(const ShapeArray &input_shapes)>;
+using ShapeFunc = std::function<ShapeArray(const ShapeArray &)>;
+using InferFunc = std::function<ShapeVector(const ShapeArray &, const std::unordered_set<size_t> &)>;
 
 class MS_CORE_API ShapeFunction : public Value {
  public:
@@ -50,6 +53,26 @@ class MS_CORE_API ShapeFunction : public Value {
   ShapeFunc impl_{nullptr};
 };
 using ShapeFunctionPtr = std::shared_ptr<ShapeFunction>;
+
+class MS_CORE_API InferFunction : public Value {
+ public:
+  InferFunction(const InferFunc &impl) : impl_(impl) {}
+  ~InferFunction() override = default;
+  MS_DECLARE_PARENT(InferFunction, Value)
+
+  bool operator==(const Value &other) const override {
+    if (other.isa<InferFunction>()) {
+      return &other == this;
+    }
+    return false;
+  }
+
+  InferFunc impl() const { return impl_; }
+
+ private:
+  InferFunc impl_{nullptr};
+};
+using InferFunctionPtr = std::shared_ptr<InferFunction>;
 
 class MIND_API ShapeCalc : public BaseOperator {
  public:

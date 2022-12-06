@@ -146,12 +146,17 @@ NodePtr BpropIRBuilder::StridedSlice(const NodePtr &x, const std::map<int64_t, s
                {kAttrShrinkAxisMask, MakeValue(shrink_axis_mask)}});
 }
 
-NodePtr BpropIRBuilder::ShapeCalc(const NodePtrList &inputs, const ops::ShapeFunc &func,
-                                  const std::vector<int64_t> &ouputs_rank,
+NodePtr BpropIRBuilder::ShapeCalc(const NodePtrList &inputs, const ops::ShapeFunc &shape_func,
+                                  const ops::InferFunc &infer_func,
                                   const std::vector<int64_t> &value_depend_indices) const {
-  MS_EXCEPTION_IF_NULL(func);
+  MS_EXCEPTION_IF_NULL(shape_func);
+  MS_EXCEPTION_IF_NULL(infer_func);
+  if (inputs.empty()) {
+    MS_LOG(WARNING) << "ShapeCalc got empty inputs";
+    return nullptr;
+  }
   std::unordered_set<int64_t> indices(value_depend_indices.begin(), value_depend_indices.end());
-  ShapeArray args;
+  // Check if all inputs are static
   bool static_infer = true;
   for (size_t i = 0; i < inputs.size(); ++i) {
     MS_EXCEPTION_IF_NULL(inputs[i]);
@@ -162,7 +167,6 @@ NodePtr BpropIRBuilder::ShapeCalc(const NodePtrList &inputs, const ops::ShapeFun
         static_infer = false;
         break;
       }
-      args.push_back(input_shape);
     } else {
       // input[i]'s value is used
       if (!inputs[i]->isa<ValueNode>()) {
@@ -175,13 +179,16 @@ NodePtr BpropIRBuilder::ShapeCalc(const NodePtrList &inputs, const ops::ShapeFun
           break;
         }
       }
-      auto input_data = GetIntList(inputs[i]);
-      args.push_back(input_data);
     }
   }
+
   if (static_infer) {
     // Directly execute the lambda function only when all inputs are static
-    auto outs_shape = func(args);
+    ShapeArray args(inputs.size());
+    for (size_t i = 0; i < inputs.size(); ++i) {
+      args[i] = indices.find(static_cast<int64_t>(i)) == indices.end() ? inputs[i]->shape() : GetIntList(inputs[i]);
+    }
+    auto outs_shape = shape_func(args);
     if (outs_shape.size() == 1) {
       // single output
       return Value(outs_shape[0]);
@@ -189,9 +196,14 @@ NodePtr BpropIRBuilder::ShapeCalc(const NodePtrList &inputs, const ops::ShapeFun
     // multiple outputs
     return Value(outs_shape);
   }
+
+  NodePtrList args(inputs.size());
+  for (size_t i = 0; i < inputs.size(); ++i) {
+    args[i] = indices.find(static_cast<int64_t>(i)) == indices.end() ? Emit("TensorShape", {inputs[i]}) : inputs[i];
+  }
   return Emit(ops::kNameShapeCalc, inputs,
-              {{ops::kAttrShapeFunc, std::make_shared<ops::ShapeFunction>(func)},
-               {ops::kAttrOutputsRank, MakeValue(ouputs_rank)},
+              {{ops::kAttrShapeFunc, std::make_shared<ops::ShapeFunction>(shape_func)},
+               {ops::kAttrInferFunc, std::make_shared<ops::InferFunction>(infer_func)},
                {ops::kAttrValueDependIndices, MakeValue(value_depend_indices)},
                {kAttrPrimitiveTarget, MakeValue("CPU")}});
 }

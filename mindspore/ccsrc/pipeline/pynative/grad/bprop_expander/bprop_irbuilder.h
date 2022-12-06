@@ -71,12 +71,12 @@ class BpropIRBuilder : public Emitter {
   /// \brief Shape calculation.
   ///
   /// \param[in] inputs The input tensors.
-  /// \param[in] func The lambda function that encapsulated the shape calculation logic. Apply 'func' on input tensor's
-  ///     shape or value to get the calculated outputs shape.
-  /// \param[in] ouputs_rank The rank of each output shape.
+  /// \param[in] shape_func The lambda function that encapsulated the shape calculation logic. Apply 'func' on input
+  ///     tensor's shape or value to get the calculated outputs shape.
+  /// \param[in] infer_func The rank of each output shape.
   /// \param[in] value_depend_indices If index i exists in 'value_depend', then the value of i'th input tensor instead
   ///     of its shape will be passed to 'func'.
-  NodePtr ShapeCalc(const NodePtrList &inputs, const ops::ShapeFunc &func, const std::vector<int64_t> &ouputs_rank,
+  NodePtr ShapeCalc(const NodePtrList &inputs, const ops::ShapeFunc &shape_func, const ops::InferFunc &infer_func,
                     const std::vector<int64_t> &value_depend_indices = {}) const;
 
  protected:

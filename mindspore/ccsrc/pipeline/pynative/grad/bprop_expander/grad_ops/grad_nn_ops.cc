@@ -1016,7 +1016,9 @@ REG_BPROP_BUILDER("Softmax").SetBody([](const BpropIRBuilder *ib) -> NodePtrList
     return {res};
   };
 
-  auto reverse_axis = ib->ShapeCalc({x}, shape_func, {-1});
+  auto infer_func = [](const ShapeArray &, const std::unordered_set<size_t> &) -> ShapeVector { return {-1}; };
+
+  auto reverse_axis = ib->ShapeCalc({x}, shape_func, infer_func);
   out = ib->Transpose(out, reverse_axis);
   dout = ib->Transpose(dout, reverse_axis);
   ShapeVector reduce_axis = {-1};
