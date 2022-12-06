@@ -4411,6 +4411,37 @@ class NPUGetFloatStatus(Primitive):
         """Initialize NPUGetFloatStatus"""
 
 
+class NPUGetFloatStatusV2(Primitive):
+    """
+    :class:`mindspore.ops.NPUGetFloatStatusV2` gets the flag which is the latest overflow status.
+
+
+    Note:
+        The flag is a tensor whose shape is `(8,)` and data type is `mindspore.dtype.int32`.
+        If the flag equals to 0, there is no overflow happened, otherwise there is overflow happened.
+        In addition, there are strict sequencing requirements for use, i.e., before
+        using the NPUGetFloatStatus operator, need to ensure that the NPUClearFlotStatus
+        and your compute has been executed. We use :class:`mindspore.ops.Depend` to ensure the execution order.
+
+    Outputs:
+        Tensor, which shape is `(8,)` and data type is `mindspore.dtype.int32`.
+
+    Supported Platforms:
+        ``Ascend``
+
+    Examples:
+        >>> import numpy as np
+        >>> import mindspore.nn as nn
+        >>> from mindspore import ops
+        >>> from mindspore.common import dtype as mstype
+        >>> from mindspore.common.tensor import Tensor
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        """Initialize NPUGetFloatStatusV2"""
+
+
 class NPUClearFloatStatus(Primitive):
     """
     Clears the flag which stores the overflow status.
@@ -4472,6 +4503,36 @@ class NPUClearFloatStatus(Primitive):
     @prim_attr_register
     def __init__(self):
         """Initialize NPUClearFloatStatus"""
+
+
+class NPUClearFloatStatusV2(Primitive):
+    """
+    Clears the flag which stores the overflow status.
+
+    Note:
+        The flag is in the register on the `Ascend` device. It will be reset and can not be reused again after the
+        `NPUClearFloatStatusV2` is called.
+        In addition, there are strict sequencing requirements for use, i.e., before using the NPUGetFloatStatusV2
+        operator, need to ensure that the NPUClearFlotStatus and your compute has been executed.
+        We use :class:`mindspore.ops.Depend` on ensure the execution order.
+
+        Please refer to the Examples of :class:`mindspore.ops.NPUGetFloatStatus`.
+
+    Supported Platforms:
+        ``Ascend``
+
+    Examples:
+        >>> import numpy as np
+        >>> import mindspore.nn as nn
+        >>> from mindspore import ops
+        >>> from mindspore.common import dtype as mstype
+        >>> from mindspore.common.tensor import Tensor
+        >>> class Net(nn.Cell):
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        """Initialize NPUClearFloatStatusV2"""
 
 
 class Cos(Primitive):
