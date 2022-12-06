@@ -86,6 +86,6 @@ def test_lenet():
     """
     net = LeNet5(10)
     stree = SymbolTree.create(net)
-    original_nodes_size = len(stree.get_handler()._nodes)
+    original_nodes_size = len(stree.get_handler().nodes())
     ConvReLUPattern().apply(stree)
-    assert len(stree.get_handler()._nodes) == original_nodes_size - 2
+    assert len(stree.get_handler().nodes()) == original_nodes_size - 2
