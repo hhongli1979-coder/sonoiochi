@@ -207,7 +207,6 @@ void DeviceContextManager::UnloadPlugin() {
   if (plugin_maps_.empty()) {
     return;
   }
-  device_context_creators_.clear();
   auto iter = plugin_maps_.begin();
   while (iter != plugin_maps_.end()) {
     plugin_loader::PluginLoader::CloseDynamicLib(iter->first, iter->second);
