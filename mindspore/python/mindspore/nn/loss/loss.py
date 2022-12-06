@@ -464,73 +464,76 @@ class MarginRankingLoss(LossBase):
     r"""
     MarginRankingLoss creates a criterion that measures the loss.
 
+    Create a criterion that measures the loss of two 1D minibatches, and a labeled 1D minibatch.
+    If label is 1, then it assumes that the first input should be ranked higher than the second input.
+
+    The loss function for each pair of samples in the small batch is.
+
     Given two tensors :math:`x1`, :math:`x2` and a Tensor label :math:`y` with values 1 or -1,
-    the operation is as follows:
+    a float margin :math:`m`, the operation is as follows:
 
     .. math::
-        \text{loss}(x1, x2, y) = \max(0, -y * (x1 - x2) + \text{margin})
+        \mathcal{L} = \max(0, - (x1 - x2) y + m)
+
+    Note:
+        On Ascend, the gradient results from `ops.margin_ranking_loss` are unreliable,
+        and this code relies on `ops.margin_ranking_loss`,
+        so the gradient results of this code are also unreliable.
 
     Args:
-        margin (float): Specify the adjustment factor of the operation. Default 0.0.
+        margin (float): Specify the adjustment factor of the operation.
+            Make a margin between the positive pair and the negative pair. Default: 0.0.
         reduction (str): Specifies which reduction to be applied to the output. It must be one of
-          "none", "mean", and "sum", meaning no reduction, reduce mean and sum on output, respectively. Default "mean".
+            'none', 'mean', and 'sum', meaning no reduction, reduce mean and sum on output, respectively.
+            Default 'mean'.
 
     Inputs:
-        - **input1** (Tensor) - Tensor of shape :math:`(N, *)` where :math:`*` means, any number
-          of additional dimensions.
-        - **input2** (Tensor) - Tensor of shape :math:`(N, *)`, same shape and dtype as `input1`.
-        - **target** (Tensor) - Contains value 1 or -1. Suppose the shape of `input1` is
+        - **logits1** (Tensor) - The input Tensor. The data type must be `float16`, `float32` or `float64`.
+          The shape should be :math:`(N, *)` where :math:`*` means, any number of additional dimensions.
+        - **logits2** (Tensor) - The input Tensor which has the same shape and data type as `logits1`.
+        - **labels** (Tensor) - Contains value 1 or -1. Suppose the shape of `logits1` is
           :math:`(x_1, x_2, x_3, ..., x_R)`, then the shape of `labels` must be :math:`(x_1, x_3, x_4, ..., x_R)`.
 
     Outputs:
-        Tensor or Scalar. if `reduction` is "none", its shape is the same as `labels`.
+        Tensor or Scalar, if `reduction` is 'none', then output is a tensor and has the same shape as `logits1`.
         Otherwise, a scalar value will be returned.
 
     Raises:
-        TypeError: If `margin` is not a float.
-        TypeError: If `input1`, `input2` or `target` is not a Tensor.
-        TypeError: If the types of `input1` and `input2` are inconsistent.
-        TypeError: If the types of `input1` and `target` are inconsistent.
-        ValueError: If the shape of `input1` and `input2` are inconsistent.
-        ValueError: If the shape of `input1` and `target` are inconsistent.
-        ValueError: If `reduction` is not one of 'none', 'mean', 'sum'.
+        TypeError: If `reduction` is not a str.
+        TypeError: If neither `logits1`, `logits2` nor `labels` is a Tensor.
+        TypeError: If dtype of `logits1`, `logits2` or `labels` is not currently supported.
+        RuntimeError: If `logits1`, `logits2` or `labels` is a scalar when `reduction` is 'batchmean'.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
-        >>> import mindspore as ms
-        >>> import mindspore.nn as nn
-        >>> import mindspore.ops as ops
-        >>> from mindspore.ops import Tensor
-        >>> import numpy as np
-        >>> loss1 = nn.MarginRankingLoss(reduction='none')
-        >>> loss2 = nn.MarginRankingLoss(reduction='mean')
-        >>> loss3 = nn.MarginRankingLoss(reduction='sum')
-        >>> sign = ops.Sign()
-        >>> input1 = Tensor(np.array([0.3864, -2.4093, -1.4076]), ms.float32)
-        >>> input2 = Tensor(np.array([-0.6012, -1.6681, 1.2928]), ms.float32)
-        >>> target = sign(Tensor(np.array([-2, -2, 3]), ms.float32))
-        >>> output1 = loss1(input1, input2, target)
-        >>> print(output1)
-        [0.98759997 0.         2.7003999 ]
-        >>> output2 = loss2(input1, input2, target)
-        >>> print(output2)
-        1.2293333
-        >>> output3 = loss3(input1, input2, target)
-        >>> print(output3)
-        3.6879997
+        >>> logits1 = Tensor([[0.4, 0.6], [0.4, 0.6]])
+        >>> logits2 = Tensor([[0.3, 0.7], [0.5, 0.5]])
+        >>> labels = Tensor([[-1.0, 1.0], [1.0, -1.0]])
+        >>> loss = nn.MarginRankingLoss()
+        >>> out = loss(logits1, logits2, labels)
+        >>> print(out.asnumpy())
+        0.099999994
+        >>> loss = nn.MarginRankingLoss(reduction="none")
+        >>> out = loss(logits1, logits2, labels)
+        >>> print(out.asnumpy())
+        [[0.09999999 0.09999996]
+         [0.09999999 0.10000002]]
     """
 
-    def __init__(self, margin=0.0, reduction='mean'):
+    def __init__(self, margin=0.0, reduction="mean"):
         """Initialize MarginRankingLoss."""
-        super(MarginRankingLoss, self).__init__(reduction)
-        self.reduction = reduction
+        super(MarginRankingLoss, self).__init__(reduction=reduction)
+        self.loss = ops.margin_ranking_loss
         self.margin = margin
+        self.reduction = reduction
 
-    def construct(self, input1, input2, target):
-        x = ops.margin_ranking_loss(input1, input2, target, self.margin, self.reduction)
-        return x
+    def construct(self, logits1, logits2, labels):
+        _check_is_tensor('logits1', logits1, self.cls_name)
+        _check_is_tensor('logits2', logits2, self.cls_name)
+        _check_is_tensor('labels', labels, self.cls_name)
+        return self.loss(logits1, logits2, labels, self.margin, self.reduction)
 
 
 class SmoothL1Loss(LossBase):
