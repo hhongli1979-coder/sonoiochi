@@ -2332,65 +2332,61 @@ class CTCLoss(LossBase):
 
 
 class GaussianNLLLoss(LossBase):
-    r"""Gaussian negative log likelihood loss.
+    r"""
+    Gaussian negative log likelihood loss.
 
-    The targets are treated as samples from Gaussian distributions with expectations and variances predicted by the
-    neural network. For a `labels` tensor modelled as having Gaussian distribution with a tensor of expectations
-    `logits` and a tensor of positive variances `var` the loss is:
+    The `labels` are considered as Gaussian distributed samples
+    whose expected values and variances are predicted by the neural network.
+    For a `labels` tensor modeled as an expectation tensor `logits`
+    with a Gaussian distribution and a positive variance tensor `var`, the loss is:
 
     .. math::
-        \text{loss} = \frac{1}{2}\left(\log\left(\text{max}\left(\text{var},
-        \ \text{eps}\right)\right) + \frac{\left(\text{logits} - \text{labels}\right)^2}
-        {\text{max}\left(\text{var}, \ \text{eps}\right)}\right) + \text{const.}
+        \mathcal{L}_{D} = \frac{1}{2}\sum_{i = 0}^{|D|}\left( \ln
+        \sigma\left( x_{i} \right)^{2} + \frac{\left( y_{i} - \mu\left( x_{i}
+        \right) \right)^{2}}{\sigma\left( x_{i} \right)^{2}} \right)
 
-    where `eps` is used for stability of :math:`log`. By default, the constant term of the loss function is omitted
-    unless :math:`full=True`. If the shape of :math:`var` is not the same as `logits` (due to a
-    homoscedastic assumption), it must either have a final dimension of 1 or have one fewer dimension
-    (with all other sizes being the same) for correct broadcasting.
+    where :math:`\mathcal{L}_{D}` is the loss, :math:`y_{i}` is the `labels`,
+    :math:`\mu\left( x_{i} \right)` is the `logits`,
+    :math:`\sigma\left( x_{i} \right)^{2}` is the `var`.
+
+    To avoid numerical errors when calculating logarithms or dividing by small numbers,
+    the lower bound of `var` is set to `eps`.
+
+    When `full` setting is True, a constant is added to the result.
 
     Args:
-        full (bool): Include the constant term in the loss calculation. When :math:`full=True`, the constant term
-            `const.` will be :math:`0.5 * log(2\pi)`. Default: False.
-        eps (float): Used to improve the stability of log function. Default: 1e-6.
-        reduction (str): Apply specific reduction method to the output: 'none', 'mean', or 'sum'. Default: 'mean'.
+        full (bool): Whether include the constant term in the loss calculation. Default: False.
+        eps (float): Lower bound of `var`. Default: 1e-6.
+        reduction (str): Apply specific reduction method to the output: 'none', 'mean', 'sum'. Default: 'mean'.
 
     Inputs:
-        - **logits** (Tensor) - Tensor of shape :math:`(N, *)` or :math:`(*)` where :math:`*` means any number of
+        - **logits** (Tensor) - The input Tensor. The data type must be float.
+          The shape should be :math:`(N, *)` or :math:`(*)` where :math:`*` means any number of
           additional dimensions.
-        - **labels** (Tensor) - Tensor of shape :math:`(N, *)` or :math:`(*)`, same shape as the logits, or same shape
-          as the logits but with one dimension equal to 1 (to allow for broadcasting).
-        - **var** - Tensor of shape :math:`(N, *)` or :math:`(*)`, same shape as logits, or same shape as the logits
-          but with one dimension equal to 1, or same shape as the logits but with one fewer dimension
-          (to allow for broadcasting).
+        - **labels** (Tensor) - The label Tensor which has the same shape and data type as `logits`.
+        - **var** (Tensor) - The input Tensor which has the same shape and data type as `logits`.
+          Must not have negative entry/entries.
 
-    Returns:
-        Tensor or Tensor scalar, the computed loss depending on `reduction`.
+    Outputs:
+        Tensor or Scalar, if `reduction` is 'none', then output is a tensor and has the same shape as `logits`.
+        Otherwise it is a scalar.
 
     Raises:
-        TypeError: If `logits` is not a Tensor.
-        TypeError: If `labels` is not a Tensor.
-        TypeError: If `full` is not a bool.
-        TypeError: If `eps` is not a float.
-        ValueError: If `eps` is not a float within [0, inf).
-        ValueError: If `reduction` is not one of 'none', 'mean', 'sum'.
+        TypeError: If `reduction` is not a str.
+        TypeError: If neither `logits` nor `labels` is a Tensor.
+        TypeError: If dtype of `logits` or `labels` is not currently supported.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
-        >>> import numpy as np
-        >>> from mindspore import Tensor
-        >>> import mindspore.nn as nn
-        >>> import mindspore.common.dtype as mstype
-        >>> arr1 = np.arange(8).reshape((4, 2))
-        >>> arr2 = np.array([2, 3, 1, 4, 6, 4, 4, 9]).reshape((4, 2))
-        >>> logits = Tensor(arr1, mstype.float32)
-        >>> labels = Tensor(arr2, mstype.float32)
-        >>> loss = nn.GaussianNLLLoss(reduction='mean')
-        >>> var = Tensor(np.ones((4, 1)), mstype.float32)
+        >>> logits = Tensor([[0.3, 0.7], [0.5, 0.5]])
+        >>> labels = Tensor([[-1.0, 1.0], [1.0, -1.0]])
+        >>> var = Tensor([[0.4, 0.0], [0.4, 0.0]])
+        >>> loss = nn.GaussianNLLLoss()
         >>> output = loss(logits, labels, var)
-        >>> print(output)
-        1.4374993
+        >>> print(output.asnumpy())
+        292496.94
 
     Reference:
         Nix, D. A. and Weigend, A. S., "Estimating the mean and variance of the
@@ -2399,20 +2395,20 @@ class GaussianNLLLoss(LossBase):
         vol.1, doi: 10.1109/ICNN.1994.374138.
     """
 
-    def __init__(self, *, full=False, eps=1e-6, reduction='mean'):
-        super(GaussianNLLLoss, self).__init__()
-        validator.check_float_range(eps, 0, float('inf'), Rel.INC_NEITHER, "eps", self.cls_name)
-        validator.check_value_type('full', full, [bool], self.cls_name)
-        validator.check_string(reduction, ['none', 'mean', 'sum'], 'reduction', 'gaussian_nll_loss')
+    def __init__(self, *, full=False, eps=1e-06, reduction="mean"):
+        """Initialize GaussianNLLLoss."""
+        super(GaussianNLLLoss, self).__init__(reduction=reduction)
         self.full = full
         self.eps = eps
         self.reduction = reduction
+        self.reduce_sum = P.ReduceSum()
 
     def construct(self, logits, labels, var):
         _check_is_tensor('logits', logits, self.cls_name)
         _check_is_tensor('labels', labels, self.cls_name)
         _check_is_tensor('var', var, self.cls_name)
-        return ops.gaussian_nll_loss(logits, labels, var, self.full, self.eps, self.reduction)
+        loss = ops.gaussian_nll_loss(logits, labels, var, self.full, self.eps, self.reduction)
+        return loss
 
 
 class HingeEmbeddingLoss(LossBase):
