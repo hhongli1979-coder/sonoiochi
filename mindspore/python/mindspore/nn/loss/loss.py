@@ -2168,38 +2168,45 @@ class KLDivLoss(LossBase):
     r"""
     Computes the Kullback-Leibler divergence between the logits and the labels.
 
-    For tensors of the same shape :math:`x` and :math:`target`,
-    the updating formulas of KLDivLoss algorithm are as follows,
+    For tensors of the same shape :math:`x` and :math:`l`,
+    the updating formulas of Kullback-Leibler divergence algorithm are as follows,
 
     .. math::
-        L(x, target) = target \cdot (\log target - x)
+        L(x, l) = l \cdot (\log l - x).
 
-    Then,
+    If reduction is 'none', the `output` is
 
     .. math::
-        \ell(x, target) = \begin{cases}
-        L(x, target), & \text{if reduction} = \text{'none';}\\
-        \operatorname{mean}(L(x, target)), & \text{if reduction} = \text{'mean';}\\
-        \operatorname{sum}(L(x, target)) / x.\operatorname{shape}[0], & \text{if reduction} = \text{'batchmean';}\\
-        \operatorname{sum}(L(x, target)),  & \text{if reduction} = \text{'sum'.}
-        \end{cases}
+        L(x, l),
 
-    where :math:`x` represents `logits`,
-    :math:`target` represents `labels`, and
-    :math:`\ell(x, target)` represents `output`.
+    if reduction is 'mean', the `output` is
+
+    .. math::
+        \operatorname{mean}(L(x, l)),
+
+    if reduction is 'batchmean', the `output` is
+
+    .. math::
+        \operatorname{sum}(L(x, l)) / x.\operatorname{shape}[0],
+
+    if reduction is 'sum', the `output` is
+
+    .. math::
+        \operatorname{sum}(L(x, l)),
+
+    where :math:`x` represents `logits`, :math:`l` represents `labels`.
 
     Note:
-        - Currently it does not support float64 input on `Ascend`.
-        - The output aligns with the mathematical definition of Kullback-Leibler divergence
-          only when `reduction` is set to 'batchmean'.
+        On Ascend, the data type of float64 is not currently supported.
+        The output aligns with the mathematical definition of Kullback-Leibler divergence
+        only when `reduction` is set to 'batchmean'.
 
     Args:
         reduction (str): Specifies the reduction to be applied to the output.
             Default: 'mean'.
 
-            - On Ascend, the value of `reduction` must be one of 'batchmean', 'none' or 'sum'.
             - On GPU, the value of `reduction` must be one of 'mean', 'none' or 'sum'.
-            - On CPU, the value of `reduction` must be one of 'mean', 'batchmean', 'none' or 'sum'.
+            - On Ascend or CPU, the value of `reduction` must be one of 'mean', 'batchmean', 'none' or 'sum'.
 
     Inputs:
         - **logits** (Tensor) - The input Tensor. The data type must be float16, float32 or float64.
@@ -2207,35 +2214,46 @@ class KLDivLoss(LossBase):
 
     Outputs:
         Tensor or Scalar, if `reduction` is 'none', then output is a tensor and has the same shape as `logits`.
-        Otherwise, it is a scalar.
+        Otherwise it is a scalar.
 
     Raises:
         TypeError: If `reduction` is not a str.
-        TypeError: If neither `logits` nor `labels` is a Tensor.
+        TypeError: If neither `logits` nor `labels` is a tensor.
         TypeError: If dtype of `logits` or `labels` is not currently supported.
-        ValueError: If shape of `logits` is not the same as `labels`.
         RuntimeError: If `logits` or `labels` is a scalar when `reduction` is 'batchmean'.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
-        >>> logits = Tensor(np.array([0.2, 0.7, 0.1]), mindspore.float32)
-        >>> labels = Tensor(np.array([0., 1., 0.]), mindspore.float32)
-        >>> loss = nn.KLDivLoss(reduction='mean')
-        >>> output = loss(logits, labels)
-        >>> print(output)
+        >>> logits = Tensor([0.2, 0.7, 0.1])
+        >>> labels = Tensor([0., 1., 0.])
+        >>> loss = nn.KLDivLoss()
+        >>> out = loss(logits, labels)
+        >>> print(out.asnumpy())
         -0.23333333
     """
 
-    def __init__(self, reduction='mean'):
-        super().__init__()
+    def __init__(self, reduction="mean"):
+        """Initialize KLDivLoss."""
+        if reduction not in ("mean", "batchmean", "none", "sum"):
+            raise TypeError(
+                "For 'KLDivLoss', 'reduction' must in ('mean', 'batchmean', 'none', 'sum'), but got "
+                f"{reduction}"
+            )
         self.reduction = reduction
+        if reduction == "batchmean":
+            super(KLDivLoss, self).__init__()
+            self.loss = P.KLDivLoss(reduction=reduction)
+        else:
+            super(KLDivLoss, self).__init__(reduction=reduction)
+            self.loss = P.KLDivLoss(reduction="none")
 
     def construct(self, logits, labels):
-        _check_is_tensor('logits', logits, self.cls_name)
-        _check_is_tensor('labels', labels, self.cls_name)
-        return F.kl_div(logits, labels, self.reduction)
+        loss = self.loss(logits, labels)
+        if self.reduction == "batchmean":
+            return loss
+        return self.get_loss(loss)
 
 
 class CTCLoss(LossBase):
