@@ -45,6 +45,11 @@ const AnfNodePtr ConvertConstInputToAttr::Process(const FuncGraphPtr &, const An
                     << ", primitive_target: " << primitive_target;
     backend = primitive_target;
   }
+
+  if (backend == kAscendDevice && name == kGatherOpName) {
+    return nullptr;
+  }
+
   auto is_dynamic_shape = common::AnfAlgo::IsDynamicShape(node);
   auto attr_index = ConstInputToAttrRegister::GetInstance().GetConstToAttr(name, backend, is_dynamic_shape);
   if (attr_index.empty()) {
