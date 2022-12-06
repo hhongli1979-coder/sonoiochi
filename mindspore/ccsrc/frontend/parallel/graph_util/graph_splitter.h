@@ -346,6 +346,20 @@ class ParameterServerMode : public DistributedExecutionMode {
   void PostBuildDistributedGraph(const FusedInterProcessOpPairMap &fused_inter_process_op_pairs) override;
 
  private:
+  // To pipeline Send and Recv and overlap communication and computation, the monad input for optimizers is mostly
+  // unnecessary.
+  void EliminateExtraMonadForOptimizer();
+
+  // Fix correction issue due to EliminateExtraMonadForOptimizer by keeping execution order as before.
+  void KeepExecutionOrder();
+
+  // We need to break dependency chain of optimizers to improve performance. This is an inherent problem in graph.
+  void BreakOptimizerChain();
+
+  // Break the dependency chain by eliminate optimizer input of UpdateState nodes.
+  void EliminateOptimizerInput(const CNodePtr &update_state, std::map<AnfNodePtr, bool> *visited_update_state,
+                               const CNodePtrList &ps_optimizer_node_list);
+
   // Process optimizers split to the parameter server.
   void ProcessForSplitOptimizer();
 
@@ -491,6 +505,7 @@ class GraphSplitter {
 
   // Eliminate nodes which are on other machine's graphs and add control edges for nodes of this process's graph.
   void SplitGraph(const std::vector<SplitGraphSegment> &segments, const InterProcessOpEdgesInfo &comm_edges);
+  void SplitGraph(const InterProcessOpEdgesInfo &comm_edges);
   void SplitGraph(const FusedInterProcessOpPairMap &fused_inter_process_op_pairs);
 
   /**
@@ -590,9 +605,11 @@ class GraphSplitter {
 
   // Replace nodes inputs with Recv nodes.
   void ReplaceOriginNodesWithRecv(const FusedInterProcessOpPairMap &fused_inter_process_op_pairs);
+  void ReplaceOriginNodesWithRecv(const InterProcessOpEdgesInfo &comm_edges);
 
   // Add outputs edges for send nodes so that they won't be optimized out.
   void AddDependencyForSend(const FusedInterProcessOpPairMap &fused_inter_process_op_pairs);
+  void AddDependencyForSend(const InterProcessOpEdgesInfo &comm_edges);
 
   // Judge whether two nodes have the same distributed label.
   bool IsNodesWithSameLabel(const AnfNodePtr &node1, const AnfNodePtr &node2);

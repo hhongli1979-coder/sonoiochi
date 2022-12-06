@@ -498,6 +498,7 @@ CNodePtr CreateUpdateStateNode(const FuncGraphPtr &func_graph, const AnfNodePtrL
 void ParameterServerMode::PreBuildDistributedGraph() {
   MS_LOG(INFO) << "Start pre-building distribtued graph in Parameter Server mode.";
   MS_EXCEPTION_IF_NULL(node_labels_);
+  BreakOptimizerChain();
   ProcessForSplitOptimizer();
   MS_LOG(INFO) << "End pre-building distribtued graph in Parameter Server mode.";
 }
@@ -623,6 +624,109 @@ void ParameterServerMode::PostBuildDistributedGraph(const FusedInterProcessOpPai
     (void)func_graph_->manager()->Replace(fused_send_node, new_make_tuple_node);
   }
   MS_LOG(INFO) << "End post-building distribtued graph in Parameter Server mode.";
+}
+
+void ParameterServerMode::EliminateExtraMonadForOptimizer() {
+  std::vector<CNodePtr> ps_optimizer_node_list = FilterServerAwareOptimizerList();
+  for (const CNodePtr &ps_optimizer : ps_optimizer_node_list) {
+    auto inputs = ps_optimizer->inputs();
+    // The last input of optimizer is UpdateState. We need to delete it so the communication and computation can be
+    // overlapped.
+    // But the correction of backward ops and optimizers should be considered below.
+    inputs.erase(inputs.begin() + inputs.size() - kSizeOne);
+    ps_optimizer->set_inputs(inputs);
+  }
+
+  // Handle the correction issue due to eliminating monad inputs.
+  // For example, The backward ops Conv2DBackpropInput, Conv2DBackpropFilter and the optimizer of the same Conv2D ops
+  // must execute in order to avoid error. If Conv2DBackpropInput is launched after Conv2DBackpropFilter and the
+  // optimizer, it will use updated parameter which causes correction issue.
+  KeepExecutionOrder();
+}
+
+void ParameterServerMode::KeepExecutionOrder() {
+  MS_EXCEPTION_IF_NULL(node_labels_);
+  MS_EXCEPTION_IF_NULL(func_graph_);
+
+  std::vector<CNodePtr> ps_optimizer_node_list = FilterServerAwareOptimizerList();
+  for (const CNodePtr &ps_optimizer : ps_optimizer_node_list) {
+    int64_t parameter_index = common::AnfAlgo::GetNodeAttr<int64_t>(ps_optimizer, kAttrParameterInputIndex);
+    AnfNodePtr weight_node = common::AnfAlgo::GetInputNode(ps_optimizer, parameter_index);
+    MS_EXCEPTION_IF_NULL(weight_node);
+    AnfNodePtr backprop_input = nullptr;
+    // Find this weight's user node Load.
+    auto user_list = func_graph_->manager()->node_users()[weight_node];
+    for (const auto &u : user_list) {
+      auto user = u.first;
+      MS_EXCEPTION_IF_NULL(user);
+      if (IsPrimitiveCNode(user, prim::kPrimLoad)) {
+        auto load_user_list = func_graph_->manager()->node_users()[user];
+        for (const auto &load_user : load_user_list) {
+          auto load_user_node = load_user.first;
+          MS_EXCEPTION_IF_NULL(load_user_node);
+          if (IsPrimitiveCNode(load_user_node, prim::kPrimConv2DBackpropInput)) {
+            backprop_input = load_user_node;
+          }
+        }
+      }
+    }
+    if (backprop_input != nullptr) {
+      auto update_state_node = CreateUpdateStateNode(func_graph_, {backprop_input});
+      MS_EXCEPTION_IF_NULL(update_state_node);
+      auto inputs = ps_optimizer->inputs();
+      inputs.push_back(update_state_node);
+      (void)node_labels_->insert(std::make_pair(update_state_node, node_labels_->at(backprop_input)));
+      ps_optimizer->set_inputs(inputs);
+    }
+  }
+}
+
+void ParameterServerMode::BreakOptimizerChain() {
+  std::vector<CNodePtr> ps_optimizer_node_list = FilterServerAwareOptimizerList();
+  std::map<AnfNodePtr, bool> visited_update_state;
+  for (const CNodePtr &ps_optimizer : ps_optimizer_node_list) {
+    MS_EXCEPTION_IF_NULL(ps_optimizer);
+    AnfNodePtr update_state = *(ps_optimizer->inputs().rbegin());
+    MS_EXCEPTION_IF_NULL(update_state);
+    // If this input is already visited, that is to say, no other optimizers are requred as dependency, continue.
+    if (visited_update_state.count(update_state) != 0) {
+      continue;
+    }
+    if (!IsPrimitiveCNode(update_state, prim::kPrimUpdateState)) {
+      MS_LOG(EXCEPTION) << "Last input of optimizer should be UpdateState but got " << update_state->DebugString();
+    }
+
+    EliminateOptimizerInput(update_state->cast<CNodePtr>(), &visited_update_state, ps_optimizer_node_list);
+  }
+}
+
+void ParameterServerMode::EliminateOptimizerInput(const CNodePtr &update_state,
+                                                  std::map<AnfNodePtr, bool> *visited_update_state,
+                                                  const CNodePtrList &ps_optimizer_node_list) {
+  MS_EXCEPTION_IF_NULL(update_state);
+  MS_EXCEPTION_IF_NULL(visited_update_state);
+
+  if (visited_update_state->count(update_state) != 0) {
+    return;
+  }
+  (*visited_update_state)[update_state] = true;
+
+  AnfNodePtrList new_inputs = {};
+  for (const AnfNodePtr &input : update_state->inputs()) {
+    MS_EXCEPTION_IF_NULL(input);
+    // If UpdateState node's input is a optimizer, eliminate this input.
+    if (std::find(ps_optimizer_node_list.begin(), ps_optimizer_node_list.end(), input) ==
+        ps_optimizer_node_list.end()) {
+      new_inputs.push_back(input);
+    }
+  }
+  update_state->set_inputs(new_inputs);
+
+  // Recursively search up to eliminate optimizer chain while keep necessary dependency.
+  if (IsPrimitiveCNode(update_state->input(kIndex1), prim::kPrimUpdateState)) {
+    EliminateOptimizerInput(update_state->input(kIndex1)->cast<CNodePtr>(), visited_update_state,
+                            ps_optimizer_node_list);
+  }
 }
 
 void ParameterServerMode::ProcessForSplitOptimizer() {
@@ -1210,7 +1314,7 @@ void GraphSplitter::Run() {
     }
 
     // Step 6: Split the graph and eliminate extra nodes.
-    SplitGraph(segments, comm_edges);
+    SplitGraph(comm_edges);
 
     // Step 7: Postbuild the graph after splitting.
     exec_mode_->PostBuildDistributedGraph(comm_edges);
@@ -1384,6 +1488,21 @@ void GraphSplitter::SplitGraph(const std::vector<SplitGraphSegment> &segments,
 
   // Step 3: Eliminate nodes not on this process.
   EliminateExtraNodes(comm_edges);
+}
+
+void GraphSplitter::SplitGraph(const InterProcessOpEdgesInfo &comm_edges) {
+  if (comm_edges.empty()) {
+    MS_LOG(WARNING) << "After splitting, this process has no graph on it. So optimize out the whole graph.";
+    auto return_value_node = CreateReplacedOutputNode(func_graph_, func_graph_->output());
+    (void)func_graph_->manager()->Replace(func_graph_->output(), return_value_node);
+    return;
+  }
+
+  // Step 1: Replace origin nodes with recv nodes.
+  ReplaceOriginNodesWithRecv(comm_edges);
+
+  // Step 2: Connect output for send nodes.
+  AddDependencyForSend(comm_edges);
 }
 
 void GraphSplitter::SplitGraph(const FusedInterProcessOpPairMap &fused_inter_process_op_pairs) {
@@ -1968,6 +2087,27 @@ void GraphSplitter::ReplaceOriginNodesWithRecv(const FusedInterProcessOpPairMap 
   }
 }
 
+void GraphSplitter::ReplaceOriginNodesWithRecv(const InterProcessOpEdgesInfo &comm_edges) {
+  MS_EXCEPTION_IF_NULL(func_graph_);
+  for (const auto &op_pair_info : comm_edges) {
+    const OperatorLabel &recv_label = op_pair_info.first.dst_label;
+    const InterProcessOpPair &op_pair = op_pair_info.second;
+
+    const auto &recv_node = std::get<1>(op_pair);
+    MS_EXCEPTION_IF_NULL(recv_node);
+
+    // Replace origin input with recv node.
+    if (recv_label == this_process_label_) {
+      const auto &user_node = std::get<2>(op_pair);
+      int user_node_index = std::get<3>(op_pair);
+
+      const auto &recv_abs = recv_node->abstract();
+      MS_EXCEPTION_IF_NULL(recv_abs);
+      func_graph_->manager()->SetEdge(user_node, user_node_index, recv_node);
+    }
+  }
+}
+
 void GraphSplitter::AddDependencyForSend(const FusedInterProcessOpPairMap &fused_inter_process_op_pairs) {
   // Connect all Send nodes to MakeTuple.
   std::vector<AnfNodePtr> fused_send_node_tuple_inputs;
@@ -2012,6 +2152,47 @@ void GraphSplitter::AddDependencyForSend(const FusedInterProcessOpPairMap &fused
   MS_EXCEPTION_IF_NULL(final_output_node);
   final_output_node->set_abstract(replaced_output->abstract());
   (void)func_graph_->manager()->SetEdge(func_graph_->get_return(), 1, final_output_node);
+}
+
+void GraphSplitter::AddDependencyForSend(const InterProcessOpEdgesInfo &comm_edges) {
+  // Connect all send nodes to MakeTuple.
+  std::vector<AnfNodePtr> send_node_tuple_inputs;
+  MS_EXCEPTION_IF_NULL(func_graph_);
+  for (const auto &op_pair_info : comm_edges) {
+    const OperatorLabel &send_label = op_pair_info.first.src_label;
+    const InterProcessOpPair &op_pair = op_pair_info.second;
+
+    const auto &send_node = std::get<0>(op_pair);
+    MS_EXCEPTION_IF_NULL(send_node);
+    // Make tuple all send nodes.
+    if (send_label == this_process_label_) {
+      (void)send_node_tuple_inputs.emplace_back(send_node);
+    }
+  }
+  CNodePtr send_make_tuple_node = CreateMakeTupleNode(func_graph_, send_node_tuple_inputs);
+  MS_EXCEPTION_IF_NULL(send_make_tuple_node);
+
+  // Connect all send nodes tuple to the output so they will not be optimized out.
+  AnfNodePtr origin_output = func_graph_->output();
+  if (node_labels_.count(origin_output) == 0) {
+    MS_LOG(EXCEPTION) << "The origin output node " << origin_output->fullname_with_scope()
+                      << " should have corresponding operator label.";
+  }
+
+  // If the output is not on this process, replace it with a fake output node.
+  AnfNodePtr replaced_output = nullptr;
+  if (node_labels_[origin_output] != this_process_label_) {
+    replaced_output = CreateReplacedOutputNode(func_graph_, origin_output);
+  } else {
+    replaced_output = origin_output;
+  }
+
+  // Add dependency and replace.
+  std::vector<AnfNodePtr> depend_inputs = {NewValueNode(prim::kPrimDepend), replaced_output, send_make_tuple_node};
+  auto final_output_node = func_graph_->NewCNode(depend_inputs);
+  MS_EXCEPTION_IF_NULL(final_output_node);
+  final_output_node->set_abstract(replaced_output->abstract());
+  (void)func_graph_->manager()->SetEdge(func_graph_->get_return(), kIndex1, final_output_node);
 }
 
 bool GraphSplitter::IsNodesWithSameLabel(const AnfNodePtr &node1, const AnfNodePtr &node2) {
