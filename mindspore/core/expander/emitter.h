@@ -47,7 +47,6 @@ class MS_CORE_API Emitter {
   NodePtr TupleGetItem(const NodePtr &input, size_t i) const {
     return Emit(prim::kTupleGetItem, {input, Value(static_cast<int64_t>(i))});
   }
-  NodePtr TupleShapeGetItem(const NodePtr &shapes, size_t i) const;
 
   NodePtr Cast(const NodePtr &node, const TypePtr &type) const;
   NodePtr Cast(const NodePtr &node, TypeId type_id) const { return Cast(node, TypeIdToType(type_id)); }

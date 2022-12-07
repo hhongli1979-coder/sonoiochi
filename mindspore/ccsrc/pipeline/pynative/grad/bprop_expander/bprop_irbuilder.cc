@@ -146,9 +146,9 @@ NodePtr BpropIRBuilder::StridedSlice(const NodePtr &x, const std::map<int64_t, s
                {kAttrShrinkAxisMask, MakeValue(shrink_axis_mask)}});
 }
 
-NodePtr BpropIRBuilder::ShapeCalc(const NodePtrList &inputs, const ops::ShapeFunc &shape_func,
-                                  const ops::InferFunc &infer_func,
-                                  const std::vector<int64_t> &value_depend_indices) const {
+NodePtrList BpropIRBuilder::ShapeCalc(const NodePtrList &inputs, const ops::ShapeFunc &shape_func,
+                                      const ops::InferFunc &infer_func,
+                                      const std::vector<int64_t> &value_depend_indices) const {
   MS_EXCEPTION_IF_NULL(shape_func);
   MS_EXCEPTION_IF_NULL(infer_func);
   if (inputs.empty()) {
@@ -189,23 +189,38 @@ NodePtr BpropIRBuilder::ShapeCalc(const NodePtrList &inputs, const ops::ShapeFun
       args[i] = indices.find(static_cast<int64_t>(i)) == indices.end() ? inputs[i]->shape() : GetIntList(inputs[i]);
     }
     auto outs_shape = shape_func(args);
-    if (outs_shape.size() == 1) {
-      // single output
-      return Value(outs_shape[0]);
+    NodePtrList res;
+    for (const auto &sh : outs_shape) {
+      res.push_back(Value(sh));
     }
-    // multiple outputs
-    return Value(outs_shape);
+    return res;
   }
 
   NodePtrList args(inputs.size());
   for (size_t i = 0; i < inputs.size(); ++i) {
     args[i] = indices.find(static_cast<int64_t>(i)) == indices.end() ? Emit("TensorShape", {inputs[i]}) : inputs[i];
   }
-  return Emit(ops::kNameShapeCalc, args,
-              {{ops::kAttrShapeFunc, std::make_shared<ops::ShapeFunction>(shape_func)},
-               {ops::kAttrInferFunc, std::make_shared<ops::InferFunction>(infer_func)},
-               {ops::kAttrValueDependIndices, MakeValue(value_depend_indices)},
-               {kAttrPrimitiveTarget, MakeValue("CPU")}});
+  auto out = Emit(ops::kNameShapeCalc, args,
+                  {{ops::kAttrShapeFunc, std::make_shared<ops::ShapeFunction>(shape_func)},
+                   {ops::kAttrInferFunc, std::make_shared<ops::InferFunction>(infer_func)},
+                   {ops::kAttrValueDependIndices, MakeValue(value_depend_indices)},
+                   {kAttrPrimitiveTarget, MakeValue("CPU")}});
+  NodePtrList res;
+  MS_EXCEPTION_IF_NULL(out);
+  MS_EXCEPTION_IF_NULL(out->get());
+  auto abstract = out->get()->abstract();
+  MS_EXCEPTION_IF_NULL(abstract);
+  if (abstract->isa<abstract::AbstractTuple>()) {
+    auto abstract_tuple = abstract->cast<abstract::AbstractTuplePtr>();
+    MS_EXCEPTION_IF_NULL(abstract_tuple);
+    auto n = abstract_tuple->size();
+    for (size_t i = 0; i < n; ++i) {
+      res.push_back(TupleGetItem(out, i));
+    }
+  } else {
+    res.push_back(out);
+  }
+  return res;
 }
 }  // namespace bprop
 }  // namespace expander

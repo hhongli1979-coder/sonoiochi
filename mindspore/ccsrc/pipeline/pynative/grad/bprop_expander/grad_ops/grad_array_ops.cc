@@ -828,7 +828,7 @@ REG_BPROP_BUILDER("Transpose").SetBody([](const BpropIRBuilder *ib) -> NodePtrLi
 
   auto infer_func = [](const ShapeArray &, const std::unordered_set<size_t> &) -> ShapeVector { return {-1}; };
 
-  auto res_perm = ib->ShapeCalc({perm}, shape_func, infer_func, {0});
+  auto res_perm = ib->ShapeCalc({perm}, shape_func, infer_func, {0})[0];
   return {ib->Transpose(dout, res_perm), ib->ZerosLike(perm)};
 });
 
@@ -882,9 +882,9 @@ REG_BPROP_BUILDER("Tile").SetBody([](const BpropIRBuilder *ib) -> NodePtrList {
 
   auto infer_func = [](const ShapeArray &, const std::unordered_set<size_t> &) -> ShapeVector { return {-1, -1}; };
 
-  auto tmp = ib->ShapeCalc({x, input_multiples}, shape_func, infer_func, {1});
-  auto r_shape = ib->TupleShapeGetItem(tmp, 0);
-  auto axis = ib->TupleShapeGetItem(tmp, 1);
+  auto calc_res = ib->ShapeCalc({x, input_multiples}, shape_func, infer_func, {1});
+  auto r_shape = calc_res[0];
+  auto axis = calc_res[1];
   auto dout_reshaped = ib->Reshape(dout, r_shape);
   auto dout_dtype = ib->GetDtype(dout_reshaped)->type_id();
   NodePtr dx;
@@ -1406,7 +1406,7 @@ REG_BPROP_BUILDER("SegmentMean").SetBody([](const BpropIRBuilder *ib) -> NodePtr
     return res;
   };
 
-  auto ones_shape = ib->ShapeCalc({input_x, segment_ids}, shape_func, infer_func);
+  auto ones_shape = ib->ShapeCalc({input_x, segment_ids}, shape_func, infer_func)[0];
   auto ones = ib->Fill(1.0, ones_shape, TypeId::kNumberTypeFloat32);
   const int64_t max_len = 1000000;
   auto scaled_grad = ib->Div(dout, ib->Emit("SegmentSum", {ones, segment_ids}, {{"max_length", MakeValue(max_len)}}));

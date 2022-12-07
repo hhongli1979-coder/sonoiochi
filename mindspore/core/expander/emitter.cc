@@ -61,21 +61,6 @@ NodePtr Emitter::EmitValue(const ValuePtr &value) const {
   return node;
 }
 
-NodePtr Emitter::TupleShapeGetItem(const NodePtr &shapes, size_t i) const {
-  if (shapes->isa<ValueNode>()) {
-    auto value_node = shapes->get<ValueNodePtr>();
-    MS_EXCEPTION_IF_NULL(value_node);
-    auto v = value_node->value();
-    MS_EXCEPTION_IF_NULL(v);
-    auto shapes_value = GetValue<ShapeArray>(v);
-    if (i >= shapes_value.size()) {
-      MS_LOG(EXCEPTION) << "index: " << i << " is out of range [0, " << shapes_value.size() << ")";
-    }
-    return Value(shapes_value[i]);
-  }
-  return TupleGetItem(shapes, i);
-}
-
 NodePtr Emitter::Exp(const NodePtr &x) const {
   return Emit(kExpOpName, {x},
               {{"base", MakeValue<float>(-1.0)}, {"scale", MakeValue<float>(1.0)}, {"shift", MakeValue<float>(0.0)}});

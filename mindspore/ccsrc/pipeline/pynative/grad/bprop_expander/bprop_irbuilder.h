@@ -76,8 +76,8 @@ class BpropIRBuilder : public Emitter {
   /// \param[in] infer_func The rank of each output shape.
   /// \param[in] value_depend_indices If index i exists in 'value_depend', then the value of i'th input tensor instead
   ///     of its shape will be passed to 'func'.
-  NodePtr ShapeCalc(const NodePtrList &inputs, const ops::ShapeFunc &shape_func, const ops::InferFunc &infer_func,
-                    const std::vector<int64_t> &value_depend_indices = {}) const;
+  NodePtrList ShapeCalc(const NodePtrList &inputs, const ops::ShapeFunc &shape_func, const ops::InferFunc &infer_func,
+                        const std::vector<int64_t> &value_depend_indices = {}) const;
 
  protected:
   std::string name_;
