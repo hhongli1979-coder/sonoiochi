@@ -66,7 +66,7 @@ abstract::AbstractBasePtr ShapeCalcInfer(const abstract::AnalysisEnginePtr &, co
         invalid_indices.insert(i);
         continue;
       }
-      // input is a tensor that saves the shape
+      // input is a tensor that saves the shape, and tensor itself should be 0D or 1D
       auto input = input_args[i]->cast<abstract::AbstractTensorPtr>();
       MS_EXCEPTION_IF_NULL(input);
       auto shape_ptr = input->shape();
