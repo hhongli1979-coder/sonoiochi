@@ -33,6 +33,7 @@ class MIND_API CumulativeLogsumexp : public BaseOperator {
   void Init() const {}
   bool get_exclusive() const;
   bool get_reverse() const;
+  int64_t get_axis() const;
 };
 
 abstract::AbstractBasePtr CumulativeLogsumexpInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
