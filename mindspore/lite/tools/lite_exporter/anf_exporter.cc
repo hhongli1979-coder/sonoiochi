@@ -296,8 +296,7 @@ int AnfExporter::SetSubGraphOutputIndex(const CNodePtr &cnode, const size_t subg
         return_node->inputIndex.emplace_back(meta_graphT->allTensors.size() - 1);
       }
       if (IsContain(graph_inputs_, input_node->cast<AnfNodePtr>()) &&
-          graph_inputs_has_exported_.find(input_node) == graph_inputs_has_exported_.end()) {
-        graph_inputs_has_exported_.insert(input_node);
+          graph_inputs_map_.find(input_node) == graph_inputs_map_.end()) {
         graph_inputs_map_[input_node] = meta_graphT->allTensors.size() - 1;
       }
     } else {
@@ -881,8 +880,7 @@ int AnfExporter::SetOpInputNode(const CNodePtr &cnode, const std::unique_ptr<sch
         return ret;
       }
       if (IsContain(graph_inputs_, input_node->cast<AnfNodePtr>()) &&
-          graph_inputs_has_exported_.find(input_node) == graph_inputs_has_exported_.end()) {
-        graph_inputs_has_exported_.insert(input_node);
+          graph_inputs_map_.find(input_node) == graph_inputs_map_.end()) {
         graph_inputs_map_[input_node] = meta_graphT->allTensors.size() - 1;
       }
     } else if (input_node->isa<ValueNode>()) {

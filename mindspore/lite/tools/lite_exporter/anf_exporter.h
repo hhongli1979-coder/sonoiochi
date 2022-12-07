@@ -89,7 +89,6 @@ class AnfExporter {
   // The first item is FuncGraph which has been exported, the second item is the subgraph index in meta_graph
   std::map<FuncGraphPtr, size_t> fg_subgraph_map_;
   std::vector<AnfNodePtr> graph_inputs_;
-  std::set<AnfNodePtr> graph_inputs_has_exported_;
   std::map<AnfNodePtr, size_t> graph_inputs_map_;
   std::map<AnfNodePtr, schema::CNodeT *> call_node_map_;
   uint32_t node_idx_ = 0;
