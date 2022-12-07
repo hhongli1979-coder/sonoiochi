@@ -201,7 +201,7 @@ NodePtr BpropIRBuilder::ShapeCalc(const NodePtrList &inputs, const ops::ShapeFun
   for (size_t i = 0; i < inputs.size(); ++i) {
     args[i] = indices.find(static_cast<int64_t>(i)) == indices.end() ? Emit("TensorShape", {inputs[i]}) : inputs[i];
   }
-  return Emit(ops::kNameShapeCalc, inputs,
+  return Emit(ops::kNameShapeCalc, args,
               {{ops::kAttrShapeFunc, std::make_shared<ops::ShapeFunction>(shape_func)},
                {ops::kAttrInferFunc, std::make_shared<ops::InferFunction>(infer_func)},
                {ops::kAttrValueDependIndices, MakeValue(value_depend_indices)},
