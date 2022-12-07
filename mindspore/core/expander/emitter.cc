@@ -82,31 +82,29 @@ NodePtr Emitter::Cast(const NodePtr &node, const TypePtr &type) const {
   return Emit("Cast", {node, EmitValue(type)});
 }
 
-NodePtr Emitter::Reshape(const NodePtr &node, const ShapeVector &shape) const {
-  MS_EXCEPTION_IF_NULL(node);
-  auto node_shape = node->shape();
-  if (shape.size() != node_shape.size()) {
-    return Emit(prim::kReshape, {node, Value(shape)});
-  }
-  for (size_t i = 0; i < shape.size(); ++i) {
-    if (shape[i] != node_shape[i] && shape[i] != -1) {
-      return Emit(prim::kReshape, {node, Value(shape)});
-    }
-  }
-  return node;
-}
-
 NodePtr Emitter::Reshape(const NodePtr &node, const NodePtr &shape) const {
+  MS_EXCEPTION_IF_NULL(node);
   if (shape->isa<ValueNode>()) {
     auto value_node = shape->get<ValueNodePtr>();
     MS_EXCEPTION_IF_NULL(value_node);
     auto v = value_node->value();
     MS_EXCEPTION_IF_NULL(v);
-    auto shape_value = GetValue<ShapeVector>(v);
-    return Reshape(node, shape_value);
+    auto dst_shape = GetValue<ShapeVector>(v);
+    auto node_shape = node->shape();
+    if (dst_shape.size() != node_shape.size()) {
+      return Emit(prim::kReshape, {node, shape});
+    }
+    for (size_t i = 0; i < dst_shape.size(); ++i) {
+      if (dst_shape[i] != node_shape[i] && dst_shape[i] != -1) {
+        return Emit(prim::kReshape, {node, shape});
+      }
+    }
+    return node;
   }
   return Emit(prim::kReshape, {node, shape});
 }
+
+NodePtr Emitter::Reshape(const NodePtr &node, const ShapeVector &shape) const { return Reshape(node, Value(shape)); }
 
 NodePtr Emitter::MatMul(const NodePtr &a, const NodePtr &b, bool transpose_a, bool transpose_b) const {
   return UnifyDtypeAndEmit(prim::kPrimMatMul->name(), a, b,
@@ -124,30 +122,28 @@ NodePtr Emitter::BatchMatMul(const NodePtr &a, const NodePtr &b, bool transpose_
                             {"transpose_b", MakeValue(transpose_b)}});
 }
 
-NodePtr Emitter::Transpose(const NodePtr &node, const ShapeVector &perm) const {
-  // perm like [0, 1, 2, 3] does not need transpose.
-  auto n = SizeToLong(perm.size());
-  for (size_t i = 0; i < perm.size(); ++i) {
-    // perm value may be negative, e.g. [0, -3, 2, 3] is equal to [0, 1, 2, 3]
-    auto perm_i = perm[i] < 0 ? (perm[i] + n) : perm[i];
-    if (perm_i != static_cast<int64_t>(i)) {
-      return Emit(kTransposeOpName, {node, Value(perm)});
-    }
-  }
-  return node;
-}
-
 NodePtr Emitter::Transpose(const NodePtr &node, const NodePtr &perm) const {
   if (perm->isa<ValueNode>()) {
     auto value_node = perm->get<ValueNodePtr>();
     MS_EXCEPTION_IF_NULL(value_node);
     auto v = value_node->value();
     MS_EXCEPTION_IF_NULL(v);
-    auto perm_value = GetValue<ShapeVector>(v);
-    return Transpose(node, perm_value);
+    auto perm_list = GetValue<ShapeVector>(v);
+    // perm like [0, 1, 2, 3] does not need transpose.
+    auto n = SizeToLong(perm_list.size());
+    for (size_t i = 0; i < perm_list.size(); ++i) {
+      // perm value may be negative, e.g. [0, -3, 2, 3] is equal to [0, 1, 2, 3]
+      auto perm_i = perm_list[i] < 0 ? (perm_list[i] + n) : perm_list[i];
+      if (perm_i != static_cast<int64_t>(i)) {
+        return Emit(kTransposeOpName, {node, perm});
+      }
+    }
+    return node;
   }
   return Emit(kTransposeOpName, {node, perm});
 }
+
+NodePtr Emitter::Transpose(const NodePtr &node, const ShapeVector &perm) const { return Transpose(node, Value(perm)); }
 
 NodePtr Emitter::ZerosLike(const NodePtr &node) const {
   if (node->isa<ValueNode>()) {

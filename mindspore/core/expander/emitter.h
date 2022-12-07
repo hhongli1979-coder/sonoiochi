@@ -51,8 +51,8 @@ class MS_CORE_API Emitter {
   NodePtr Cast(const NodePtr &node, const TypePtr &type) const;
   NodePtr Cast(const NodePtr &node, TypeId type_id) const { return Cast(node, TypeIdToType(type_id)); }
 
-  NodePtr Reshape(const NodePtr &node, const ShapeVector &shape) const;
   NodePtr Reshape(const NodePtr &node, const NodePtr &shape) const;
+  NodePtr Reshape(const NodePtr &node, const ShapeVector &shape) const;
   NodePtr ExpandDims(const NodePtr &node, int64_t axis) const { return Emit(kExpandDimsOpName, {node, Value(axis)}); }
   NodePtr Abs(const NodePtr &node) const { return Emit(prim::kAbs, {node}); }
   NodePtr Neg(const NodePtr &node) const { return Emit(prim::kNeg, {node}); }
@@ -61,8 +61,8 @@ class MS_CORE_API Emitter {
   NodePtr Sign(const NodePtr &node) const { return Emit(prim::kPrimSign->name(), {node}); }
   NodePtr Exp(const NodePtr &x) const;
   NodePtr Log(const NodePtr &x) const;
-  NodePtr Transpose(const NodePtr &node, const ShapeVector &perm) const;
   NodePtr Transpose(const NodePtr &node, const NodePtr &perm) const;
+  NodePtr Transpose(const NodePtr &node, const ShapeVector &perm) const;
   NodePtr Tile(const NodePtr &node, const ShapeVector &multiples) const {
     bool is_all_one = std::all_of(multiples.begin(), multiples.end(), [](int64_t shp) { return shp == 1; });
     if (is_all_one && node->shape().size() >= multiples.size()) {
