@@ -28,16 +28,6 @@
 namespace mindspore {
 namespace ops {
 MIND_API_OPERATOR_IMPL(NPUClearFloatStatusV2, BaseOperator);
-AbstractBasePtr NPUClearFloatStatusV2Infer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                                           const std::vector<AbstractBasePtr> &input_args) {
-  MS_EXCEPTION_IF_NULL(primitive);
-  if (input_args.size() != 0) {
-    MS_EXCEPTION(TypeError) << "For '" << primitive->name() << "' op, input num should be 0, bug gets "
-                            << input_args.size();
-  }
-  return nullptr;
-}
-REGISTER_PRIMITIVE_EVAL_IMPL(NPUClearFloatStatusV2, prim::kPrimNPUClearFloatStatusV2, NPUClearFloatStatusV2Infer, nullptr,
-                             true);
+REGISTER_PRIMITIVE_C(kNameNPUClearFloatStatusV2, NPUClearFloatStatusV2);
 }  // namespace ops
 }  // namespace mindspore
