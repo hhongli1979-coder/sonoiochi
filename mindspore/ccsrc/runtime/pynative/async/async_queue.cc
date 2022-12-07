@@ -40,13 +40,20 @@ void AsyncQueue::WorkerLoop() {
 
   while (true) {
     std::shared_ptr<AsyncTask> task;
+    bool is_empty = false;
     {
       MS_LOG(DEBUG) << "Wait task in queue";
-      std::unique_lock<std::mutex> lock(task_mutex_);
-      task_cond_var_.wait(lock, [this]() { return !tasks_.empty(); });
-      task = tasks_.front();
+      std::lock_guard<std::mutex> lock(task_mutex_);
+      is_empty = tasks_.empty();
+      if (!is_empty) {
+        task = tasks_.front();
+      }
     }
-
+    if (is_empty) {
+      task_cond_var_.notify_all();
+      std::this_thread::yield();
+      continue;
+    }
     MS_LOG(DEBUG) << "Get task";
     MS_EXCEPTION_IF_NULL(task);
     if (task->task_type() == kExitTask) {
