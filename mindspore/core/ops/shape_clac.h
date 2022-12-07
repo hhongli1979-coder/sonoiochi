@@ -29,7 +29,6 @@ namespace ops {
 constexpr auto kNameShapeCalc = "ShapeCalc";
 constexpr auto kAttrShapeFunc = "shape_func";
 constexpr auto kAttrInferFunc = "infer_func";
-constexpr auto kAttrOutputsRank = "outputs_rank";
 constexpr auto kAttrValueDependIndices = "value_depend_indices";
 using ShapeFunc = std::function<ShapeArray(const ShapeArray &)>;
 using InferFunc = std::function<ShapeVector(const ShapeArray &, const std::unordered_set<size_t> &)>;

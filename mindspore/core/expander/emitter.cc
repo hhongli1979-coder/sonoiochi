@@ -22,6 +22,7 @@
 #include <utility>
 #include "ops/primitive_c.h"
 #include "utils/anf_utils.h"
+#include "utils/check_convert_utils.h"
 
 namespace mindspore {
 namespace expander {
@@ -246,6 +247,87 @@ NodePtr Emitter::ReduceSum(const NodePtr &x, const ShapeVector &axis, bool keep_
   }
   return Emit(prim::kPrimReduceSum->name(), {x, Value<ShapeVector>(axis)}, {{"keep_dims", MakeValue(keep_dims)}});
 }
+
+NodePtrList Emitter::ShapeCalc(const NodePtrList &inputs, const ops::ShapeFunc &shape_func,
+                               const ops::InferFunc &infer_func,
+                               const std::vector<int64_t> &value_depend_indices) const {
+  MS_EXCEPTION_IF_NULL(shape_func);
+  MS_EXCEPTION_IF_NULL(infer_func);
+  if (inputs.empty()) {
+    MS_LOG(WARNING) << "ShapeCalc got empty inputs";
+    return {};
+  }
+  std::unordered_set<int64_t> indices(value_depend_indices.begin(), value_depend_indices.end());
+  // Check if all inputs are static
+  bool static_infer = true;
+  for (size_t i = 0; i < inputs.size(); ++i) {
+    MS_EXCEPTION_IF_NULL(inputs[i]);
+    if (indices.find(static_cast<int64_t>(i)) == indices.end()) {
+      // input[i]'s shape is used
+      if (IsDynamic(inputs[i]->shape())) {
+        static_infer = false;
+        break;
+      }
+    } else if (!inputs[i]->isa<ValueNode>()) {
+      // input[i]'s value is used
+      MS_EXCEPTION_IF_NULL(inputs[i]->get());
+      auto abstract = inputs[i]->get()->abstract();
+      MS_EXCEPTION_IF_NULL(abstract);
+      auto value = abstract->BuildValue();
+      if (value == nullptr || !value->isa<tensor::Tensor>()) {
+        static_infer = false;
+        break;
+      }
+    }
+  }
+
+  NodePtrList res;
+  if (static_infer) {
+    // Directly execute the lambda function only when all inputs are static
+    ShapeArray args(inputs.size());
+    for (size_t i = 0; i < inputs.size(); ++i) {
+      if (indices.find(static_cast<int64_t>(i)) == indices.end()) {
+        args[i] = inputs[i]->shape();
+      } else if (inputs[i]->isa<ValueNode>()) {
+        args[i] = CheckAndConvertUtils::CheckIntOrTupleInt(std::to_string(i), inputs[i]->get<ValueNodePtr>()->value(),
+                                                           "ShapeCalc");
+      } else {
+        args[i] = CheckAndConvertUtils::CheckTensorIntValue(std::to_string(i),
+                                                            inputs[i]->get()->abstract()->BuildValue(), "ShapeCalc");
+      }
+    }
+    auto outs_shape = shape_func(args);
+    for (const auto &sh : outs_shape) {
+      res.push_back(Value(sh));
+    }
+    return res;
+  }
+
+  NodePtrList args(inputs.size());
+  for (size_t i = 0; i < inputs.size(); ++i) {
+    args[i] = indices.find(static_cast<int64_t>(i)) == indices.end() ? Emit("TensorShape", {inputs[i]}) : inputs[i];
+  }
+  auto out = Emit(ops::kNameShapeCalc, args,
+                  {{ops::kAttrShapeFunc, std::make_shared<ops::ShapeFunction>(shape_func)},
+                   {ops::kAttrInferFunc, std::make_shared<ops::InferFunction>(infer_func)},
+                   {ops::kAttrValueDependIndices, MakeValue(value_depend_indices)},
+                   {kAttrPrimitiveTarget, MakeValue("CPU")}});
+  MS_EXCEPTION_IF_NULL(out);
+  MS_EXCEPTION_IF_NULL(out->get());
+  auto abstract = out->get()->abstract();
+  MS_EXCEPTION_IF_NULL(abstract);
+  if (abstract->isa<abstract::AbstractTuple>()) {
+    auto abstract_tuple = abstract->cast<abstract::AbstractTuplePtr>();
+    MS_EXCEPTION_IF_NULL(abstract_tuple);
+    auto n = abstract_tuple->size();
+    for (size_t i = 0; i < n; ++i) {
+      res.push_back(TupleGetItem(out, i));
+    }
+  } else {
+    res.push_back(out);
+  }
+  return res;
+}  // namespace expander
 
 std::tuple<NodePtr, NodePtr> Emitter::UnifyDtype2(const NodePtr &lhs, const NodePtr &rhs) const {
   auto it1 = type_map_.find(lhs->dtype()->type_id());

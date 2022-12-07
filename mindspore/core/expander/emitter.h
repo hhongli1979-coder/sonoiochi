@@ -24,6 +24,7 @@
 #include <tuple>
 #include "ir/func_graph.h"
 #include "ops/core_ops.h"
+#include "ops/shape_clac.h"
 #include "include/common/utils/utils.h"
 #include "expander/node.h"
 #include "expander/infer.h"
@@ -158,6 +159,18 @@ class MS_CORE_API Emitter {
   }
 
   ExpanderInferPtr infer() const { return infer_; }
+
+  /// \brief Shape calculation.
+  ///
+  /// \param[in] inputs The input tensors.
+  /// \param[in] shape_func The lambda function that encapsulated the shape calculation logic. Apply 'func' on input
+  ///     tensor's shape or value to get the calculated outputs shape.
+  /// \param[in] infer_func The lambda function that is used in infer_shape of 'ShapeCalc' op.
+  /// \param[in] value_depend_indices If index i exists in 'value_depend', then the value of i'th input tensor instead
+  ///     of its shape will be passed to 'func'.
+  /// \return NodePtrList, the outputs shape list.
+  NodePtrList ShapeCalc(const NodePtrList &inputs, const ops::ShapeFunc &shape_func, const ops::InferFunc &infer_func,
+                        const std::vector<int64_t> &value_depend_indices = {}) const;
 
  protected:
   NodePtr NewNode(const AnfNodePtr &anfnode) const { return std::make_shared<Node>(anfnode, this); }

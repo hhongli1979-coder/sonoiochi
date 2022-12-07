@@ -19,7 +19,6 @@
 #include <algorithm>
 #include <vector>
 #include <limits>
-#include <unordered_set>
 #include "include/common/utils/utils.h"
 #include "utils/ms_context.h"
 #include "pipeline/pynative/grad/bprop_expander/grad_ops/common_utils.h"
@@ -144,83 +143,6 @@ NodePtr BpropIRBuilder::StridedSlice(const NodePtr &x, const std::map<int64_t, s
                {kAttrEllipsisMask, zero},
                {kAttrNewAxisMask, zero},
                {kAttrShrinkAxisMask, MakeValue(shrink_axis_mask)}});
-}
-
-NodePtrList BpropIRBuilder::ShapeCalc(const NodePtrList &inputs, const ops::ShapeFunc &shape_func,
-                                      const ops::InferFunc &infer_func,
-                                      const std::vector<int64_t> &value_depend_indices) const {
-  MS_EXCEPTION_IF_NULL(shape_func);
-  MS_EXCEPTION_IF_NULL(infer_func);
-  if (inputs.empty()) {
-    MS_LOG(WARNING) << "ShapeCalc got empty inputs";
-    return nullptr;
-  }
-  std::unordered_set<int64_t> indices(value_depend_indices.begin(), value_depend_indices.end());
-  // Check if all inputs are static
-  bool static_infer = true;
-  for (size_t i = 0; i < inputs.size(); ++i) {
-    MS_EXCEPTION_IF_NULL(inputs[i]);
-    if (indices.find(static_cast<int64_t>(i)) == indices.end()) {
-      // input[i]'s shape is used
-      auto input_shape = inputs[i]->shape();
-      if (IsDynamic(input_shape)) {
-        static_infer = false;
-        break;
-      }
-    } else {
-      // input[i]'s value is used
-      if (!inputs[i]->isa<ValueNode>()) {
-        MS_EXCEPTION_IF_NULL(inputs[i]->get());
-        auto abstract = inputs[i]->get()->abstract();
-        MS_EXCEPTION_IF_NULL(abstract);
-        auto value = abstract->BuildValue();
-        if (value == nullptr || !value->isa<tensor::Tensor>()) {
-          static_infer = false;
-          break;
-        }
-      }
-    }
-  }
-
-  if (static_infer) {
-    // Directly execute the lambda function only when all inputs are static
-    ShapeArray args(inputs.size());
-    for (size_t i = 0; i < inputs.size(); ++i) {
-      args[i] = indices.find(static_cast<int64_t>(i)) == indices.end() ? inputs[i]->shape() : GetIntList(inputs[i]);
-    }
-    auto outs_shape = shape_func(args);
-    NodePtrList res;
-    for (const auto &sh : outs_shape) {
-      res.push_back(Value(sh));
-    }
-    return res;
-  }
-
-  NodePtrList args(inputs.size());
-  for (size_t i = 0; i < inputs.size(); ++i) {
-    args[i] = indices.find(static_cast<int64_t>(i)) == indices.end() ? Emit("TensorShape", {inputs[i]}) : inputs[i];
-  }
-  auto out = Emit(ops::kNameShapeCalc, args,
-                  {{ops::kAttrShapeFunc, std::make_shared<ops::ShapeFunction>(shape_func)},
-                   {ops::kAttrInferFunc, std::make_shared<ops::InferFunction>(infer_func)},
-                   {ops::kAttrValueDependIndices, MakeValue(value_depend_indices)},
-                   {kAttrPrimitiveTarget, MakeValue("CPU")}});
-  NodePtrList res;
-  MS_EXCEPTION_IF_NULL(out);
-  MS_EXCEPTION_IF_NULL(out->get());
-  auto abstract = out->get()->abstract();
-  MS_EXCEPTION_IF_NULL(abstract);
-  if (abstract->isa<abstract::AbstractTuple>()) {
-    auto abstract_tuple = abstract->cast<abstract::AbstractTuplePtr>();
-    MS_EXCEPTION_IF_NULL(abstract_tuple);
-    auto n = abstract_tuple->size();
-    for (size_t i = 0; i < n; ++i) {
-      res.push_back(TupleGetItem(out, i));
-    }
-  } else {
-    res.push_back(out);
-  }
-  return res;
 }
 }  // namespace bprop
 }  // namespace expander
