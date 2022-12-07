@@ -1391,10 +1391,10 @@ REG_BPROP_BUILDER("SegmentMean").SetBody([](const BpropIRBuilder *ib) -> NodePtr
     return {ones_shape};
   };
 
-  auto infer_func = [](const ShapeArray &inputs, const std::unordered_set<size_t> &invalid) -> ShapeVector {
+  auto infer_func = [](const ShapeArray &inputs, const std::unordered_set<size_t> &) -> ShapeVector {
     // inputs: {x_shape, segment_ids_shape}
     ShapeVector res;
-    if (!invalid.empty() || IsDynamicRank(inputs[0]) || IsDynamicRank(inputs[1])) {
+    if (IsDynamicRank(inputs[0]) || IsDynamicRank(inputs[1])) {
       res.push_back(-1);
     } else {
       auto rank = static_cast<int64_t>(inputs[1].size());
