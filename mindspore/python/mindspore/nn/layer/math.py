@@ -395,8 +395,17 @@ class DiGamma(Cell):
 eps_fp32 = Tensor(np.finfo(np.float32).eps, mstype.float32)
 
 
+class IterA:
+    def __iter__(self):
+        return self
+
+    def __next__(self):
+        return None
+
+
 def _for_helper_func(cond, body, vals):
-    for _ in range(0, 0, 1):
+    iter_a = IterA()
+    for _ in iter_a:
         if not cond(vals).any():
             break
         vals = body(vals)
