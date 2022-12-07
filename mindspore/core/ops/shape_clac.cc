@@ -66,16 +66,16 @@ abstract::AbstractBasePtr ShapeCalcInfer(const abstract::AnalysisEnginePtr &, co
         invalid_indices.insert(i);
         continue;
       }
+      // input is a tensor that saves the shape
       auto input = input_args[i]->cast<abstract::AbstractTensorPtr>();
       MS_EXCEPTION_IF_NULL(input);
       auto shape_ptr = input->shape();
       MS_EXCEPTION_IF_NULL(shape_ptr);
       auto shape = shape_ptr->shape();
-      MS_EXCEPTION_IF_CHECK_FAIL(shape.size() == 1, "Input must be 1D Tensor");
-      if (shape[0] >= 0) {
-        args[i] = ShapeVector(shape[0], -1);
-      } else {
-        invalid_indices.insert(i);
+      MS_EXCEPTION_IF_CHECK_FAIL(shape.size() <= 1, "Input tensor's rank must be <= 1");
+      if (!shape.empty()) {
+        args[i] = shape[0] < 0 ? ShapeVector{abstract::Shape::kShapeRankAny}
+                               : ShapeVector(shape[0], abstract::Shape::kShapeDimAny);
       }
     } else {
       MS_EXCEPTION(TypeError) << "For '" << prim_name << "', input[" << i
