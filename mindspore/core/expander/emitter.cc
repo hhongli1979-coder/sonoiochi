@@ -305,7 +305,11 @@ NodePtrList Emitter::ShapeCalc(const NodePtrList &inputs, const ops::ShapeFunc &
 
   NodePtrList args(inputs.size());
   for (size_t i = 0; i < inputs.size(); ++i) {
-    args[i] = indices.find(static_cast<int64_t>(i)) == indices.end() ? Emit("TensorShape", {inputs[i]}) : inputs[i];
+    if (indices.find(static_cast<int64_t>(i)) == indices.end()) {
+      args[i] = IsDynamic(inputs[i]->shape()) ? Emit("TensorShape", {inputs[i]}) : Value(inputs[i]->shape());
+    } else {
+      args[i] = inputs[i];
+    }
   }
   auto out = Emit(ops::kNameShapeCalc, args,
                   {{ops::kAttrShapeFunc, std::make_shared<ops::ShapeFunction>(shape_func)},
@@ -319,8 +323,7 @@ NodePtrList Emitter::ShapeCalc(const NodePtrList &inputs, const ops::ShapeFunc &
   if (abstract->isa<abstract::AbstractTuple>()) {
     auto abstract_tuple = abstract->cast<abstract::AbstractTuplePtr>();
     MS_EXCEPTION_IF_NULL(abstract_tuple);
-    auto n = abstract_tuple->size();
-    for (size_t i = 0; i < n; ++i) {
+    for (size_t i = 0; i < abstract_tuple->size(); ++i) {
       res.push_back(TupleGetItem(out, i));
     }
   } else {
