@@ -297,7 +297,7 @@ NodePtrList Emitter::ShapeCalc(const NodePtrList &inputs, const ops::ShapeFunc &
     }
     auto out = shape_func(args);
     (void)std::transform(out.begin(), out.end(), std::back_inserter(res),
-                         [](const ShapeVector &sh) { return Value(sh); });
+                         [this](const ShapeVector &sh) { return Value(sh); });
     return res;
   }
 

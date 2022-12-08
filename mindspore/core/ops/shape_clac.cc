@@ -111,7 +111,7 @@ abstract::AbstractBasePtr ShapeCalcInfer(const abstract::AnalysisEnginePtr &, co
   MS_EXCEPTION_IF_NULL(func);
   auto out = func(args);
   std::vector<ValuePtr> tensors;
-  (void)std::transform(out.begin(), out.end(), std::back_inserter(shapes), [](ShapeVector &shape) {
+  (void)std::transform(out.begin(), out.end(), std::back_inserter(tensors), [](ShapeVector &shape) {
     return std::make_shared<tensor::Tensor>(kNumberTypeInt64, ShapeVector{SizeToLong(shape.size())}, shape.data(),
                                             sizeof(int64_t) * shape.size());  // 1D
   });
