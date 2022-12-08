@@ -21,7 +21,6 @@
 #include <vector>
 #include <set>
 #include <string>
-#include <algorithm>
 #include <functional>
 
 #include "ir/anf.h"
@@ -56,6 +55,10 @@
 #if defined(__linux__) && defined(WITH_BACKEND)
 #include "ps/scheduler.h"
 #include "distributed/cluster/cluster_context.h"
+#endif
+
+#if defined(_WIN32) || defined(_WIN64)
+#include <windows.h>
 #endif
 
 namespace mindspore {
@@ -315,6 +318,37 @@ FuncGraphPtr ProgramSpecialize(const ResourcePtr &resource, const FuncGraphPtr &
   return result;
 }
 
+// If it is windows OS, create a child thread with 8M stack space to execute program specialize.
+#if defined(_WIN32) || defined(_WIN64)
+typedef struct {
+  ResourcePtr *resource_;
+  AnalysisResult *result_;
+} WinThreadParam;
+
+DWORD WINAPI WinThreadFunction(PVOID para) {
+  auto p = static_cast<WinThreadParam *>(para);
+  MS_EXCEPTION_IF_NULL(p->resource_);
+  MS_EXCEPTION_IF_NULL(p->result_);
+  ResourcePtr resource = *(p->resource_);
+  AnalysisResult result = *(p->result_);
+  auto specialized_fg = ProgramSpecialize(resource, result.context->func_graph(), result.context);
+  resource->set_func_graph(specialized_fg);
+  return 0;
+}
+
+inline void SpecializeInWindowsOrLinux(const ResourcePtr &resource, const AnalysisResult &result) {
+  constexpr size_t stack_size = 1024 * 1024 * 8;
+  auto handle = CreateThread(NULL, stack_size, WinThreadFunction, NULL, 0, NULL);
+  WaitForSingleObject(handle, INFINITE);
+}
+
+#else
+inline void SpecializeInWindowsOrLinux(const ResourcePtr &resource, const AnalysisResult &result) {
+  auto specialized_fg = ProgramSpecialize(resource, result.context->func_graph(), result.context);
+  resource->set_func_graph(specialized_fg);
+}
+#endif
+
 FuncGraphPtr Renormalize(const ResourcePtr &resource, const FuncGraphPtr &func_graph,
                          const abstract::AbstractBasePtrList &args_abs) {
   MS_EXCEPTION_IF_NULL(resource);
@@ -326,8 +360,7 @@ FuncGraphPtr Renormalize(const ResourcePtr &resource, const FuncGraphPtr &func_g
 #ifdef ENABLE_PROFILE
   double t2 = GetTime();
 #endif
-  auto res = ProgramSpecialize(resource, func_graph, result.context);
-  resource->set_func_graph(res);
+  SpecializeInWindowsOrLinux(resource, result);
 #ifdef ENABLE_PROFILE
   double t3 = GetTime();
   MsProfile::StatTime("renormalize.infer", t2 - t1);
@@ -336,7 +369,7 @@ FuncGraphPtr Renormalize(const ResourcePtr &resource, const FuncGraphPtr &func_g
 
   MS_LOG(DEBUG) << "Renormalize end";
 
-  return res;
+  return resource->func_graph();
 }
 
 void SetLoadFlag(const ResourcePtr &resource) {
@@ -763,10 +796,8 @@ bool AbstractSpecializeAction(const ResourcePtr &resource) {
 
   // The top graph may be replaced by infer, update the top graph when the infer is done
   parse::Parser::UpdateTopFuncGraph(result.context->func_graph());
-
-  // Specialize
-  FuncGraphPtr new_fg = ProgramSpecialize(resource, result.context->func_graph(), result.context);
-  resource->set_func_graph(new_fg);
+  SpecializeInWindowsOrLinux(resource, result);
+  auto new_fg = resource->func_graph();
   engine->set_check_isolated_side_effect(false);
 
   // Remove unused nodes in cnode order list, this is prepared for auto-monad.
