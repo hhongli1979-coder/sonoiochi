@@ -8793,7 +8793,6 @@ def nansum(x, axis, keepdims=False, *, dtype=None):
             raise TypeError(f'nansum not supported for this dtype {dtype} when x_dtype is floa16, float32 or float64')
         get_nan = P.IsNan()(x)
         x = P.MaskedFill()(x, get_nan, Tensor(0.0, dtype=x_dtype))
-
     if x_dtype != dtype:
         x = x.astype(dtype)
     
