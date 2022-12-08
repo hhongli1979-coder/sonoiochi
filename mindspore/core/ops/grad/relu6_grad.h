@@ -32,9 +32,6 @@ class MIND_API ReLU6Grad : public BaseOperator {
   ReLU6Grad() : BaseOperator(kNameReLU6Grad) {}
   void Init() const {}
 };
-MIND_API abstract::AbstractBasePtr ReLU6GradInferFunc(const abstract::AnalysisEnginePtr &,
-                                                      const PrimitivePtr &primitive,
-                                                      const std::vector<abstract::AbstractBasePtr> &input_args);
 }  // namespace ops
 }  // namespace mindspore
 
