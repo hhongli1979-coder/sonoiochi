@@ -30,15 +30,11 @@ from mindspore._checkparam import Validator as validator
 
 from mindspore.numpy.dtypes import promotion_rule, dtype_tuple, all_types, dtype_map, rule_for_trigonometric
 
-
 _check_axis_type = constexpr(validator.check_axis_type)
 
 
-@constexpr
 def _check_shape(shape):
     """check the shape param to match the numpy style"""
-    if not isinstance(shape, (int, tuple, list, Tensor, typing.Tuple, typing.List)):
-        raise TypeError(f"only int, tuple, list and tensor are allowed for shape, but got {type(shape)}")
     # convert tensor to int/list, use followed if statements to do further conversions
     if isinstance(shape, Tensor):
         shape = shape.asnumpy().tolist()
@@ -47,14 +43,10 @@ def _check_shape(shape):
         shape = (shape,)
     elif isinstance(shape, (list, typing.List)):
         shape = tuple(shape)
-    for s in shape:
-        if not isinstance(s, int):
-            raise TypeError("each entry in shape should be int.")
-        if s < 0:
-            raise ValueError("each entry in shape should no less than 0.")
     return shape
 
 
+#TODO: remove comment
 @constexpr
 def _check_dtype(dtype):
     """check the input dtype and make conversions"""
@@ -74,10 +66,9 @@ def _check_dtype(dtype):
     return dtype
 
 
-@constexpr
 def _is_shape_empty(shp):
     """Check whether shape contains zero"""
-    if shp is None:
+    if F.is_sequence_shape_unknown(shp):
         return False
     if isinstance(shp, int):
         return shp == 0
@@ -86,17 +77,13 @@ def _is_shape_empty(shp):
     return F.shape_mul(shp) == 0
 
 
-@constexpr
 def _check_start_normalize(start, ndim):
     """check and normalize start argument for rollaxis."""
-    if start < -ndim or start > ndim:
-        raise ValueError(f"For rollaxis, start {start} is out of bounds. Ranging from {-ndim} to {ndim} is allowed.")
     if start < 0:
         start = start + ndim
     return start
 
 
-@constexpr
 def _check_axes_range(axes, ndim):
     """
     Check axes type and normalize the negative axes.
@@ -112,27 +99,23 @@ def _check_axes_range(axes, ndim):
         TypeError: If the axes are not integer, tuple(int) or list(int).
         ValueError: If duplicate axes exists or some axis is out of bounds.
     """
-    _check_axis_type(axes, True, True, True)
-    if isinstance(axes, (list, tuple)):
-        _check_element_int(axes)
     axes = _canonicalize_axis(axes, ndim)
     return axes
 
 
+#TODO: remove comment
 @constexpr
 def _get_device():
     """Get the current device (`GPU`, `CPU`, `Ascend`)"""
     return context.get_context('device_target')
 
 
-#remove constexpr
 def _infer_out_shape(*shapes):
     """
     Returns shape of output after broadcasting. Raises ValueError if shapes cannot be broadcast.
     """
     shape_out = list()
     max_len = max([len(it) for it in shapes])
-
     for i in range(max_len):
         items = [it[i-max_len+len(it)] if i-max_len +
                  len(it) >= 0 else 1 for it in shapes]
@@ -141,31 +124,19 @@ def _infer_out_shape(*shapes):
     return tuple(shape_out)
 
 
-@constexpr
 def _can_broadcast(*shapes):
     """
     Returns Ture if shapes can broadcast, False if they cannot.
     """
-    try:
-        _infer_out_shape(*shapes)
-    except ValueError:
-        return False
-    finally:
-        pass
+    _infer_out_shape(*shapes)
     return True
 
 
-@constexpr
 def _check_axis_in_range(axis, ndim):
     """Checks axes are with the bounds of ndim"""
-    if not isinstance(axis, int):
-        raise TypeError(f'axes should be integers, not {type(axis)}')
-    if not -ndim <= axis < ndim:
-        raise ValueError(f'axis {axis} is out of bounds for array of dimension {ndim}')
-    return axis % ndim
+    return axis - axis // ndim * ndim
 
 
-@constexpr
 def _check_axis_valid(axes, ndim):
     """
     Checks axes are valid given ndim, and returns axes that can be passed
@@ -176,20 +147,10 @@ def _check_axis_valid(axes, ndim):
         return axes
     if isinstance(axes, (tuple, list)):
         axes = tuple(map(lambda x: _check_axis_in_range(x, ndim), axes))
-        if any(axes.count(el) > 1 for el in axes):
-            raise ValueError('duplicate value in "axis"')
         return axes
     return (_check_axis_in_range(axes, ndim),)
 
 
-@constexpr
-def _check_shape_aligned(shape1, shape2):
-    """Checks shape1 and shape2 are valid shapes to perform inner product"""
-    if shape1[-1] != shape2[-1]:
-        raise ValueError(f'shapes {shape1} {shape2} not aligned: {shape1[-1]} (dim 0) != {shape2[-1]} (dim 0)')
-
-
-@constexpr
 def _tile_size(shape, out_shape, ndim):
     """Returns tile_size such that shape*tile_size = out_shape"""
     size = [1]*ndim
@@ -199,6 +160,7 @@ def _tile_size(shape, out_shape, ndim):
     return tuple(size)
 
 
+#TODO: remove comment
 @constexpr
 def _raise_type_error(info, param=None):
     """
@@ -215,6 +177,7 @@ def _raise_type_error(info, param=None):
     raise TypeError(info + f"{type(param)}")
 
 
+#TODO: remove comment
 @constexpr
 def _raise_value_error(info, param=None):
     """
@@ -231,6 +194,7 @@ def _raise_value_error(info, param=None):
     raise ValueError(info + f"{param}")
 
 
+#TODO: remove comment
 @constexpr
 def _raise_runtime_error(info, param=None):
     """
@@ -247,6 +211,7 @@ def _raise_runtime_error(info, param=None):
     raise RuntimeError(info + f"{param}")
 
 
+#TODO: remove comment
 @constexpr
 def _raise_unimplemented_error(info, param=None):
     """
@@ -263,12 +228,12 @@ def _raise_unimplemented_error(info, param=None):
     raise NotImplementedError(info + f"{param}")
 
 
-@constexpr
 def _empty(dtype, shape):
     """Returns an uninitialized array with dtype and shape."""
     return Tensor_(dtype, shape)
 
 
+#TODO: remove comment
 @constexpr
 def _promote(dtype1, dtype2):
     if dtype1 == dtype2:
@@ -281,6 +246,7 @@ def _promote(dtype1, dtype2):
     return res
 
 
+#TODO: remove comment
 @constexpr
 def _promote_for_trigonometric(dtype):
     res_dtype = rule_for_trigonometric.get(dtype)
@@ -289,41 +255,42 @@ def _promote_for_trigonometric(dtype):
     return res_dtype
 
 
-@constexpr
 def _max(*args):
     """Returns the maximum value."""
     return max(*args)
 
 
-@constexpr
 def _min(*args):
     """"Returns the minimum value."""
     return min(*args)
 
 
+#TODO: remove comment
 @constexpr
 def _abs(arg):
     """Returns the absolute value."""
     return abs(arg)
 
 
+#TODO: remove comment
 @constexpr
 def _check_same_type(dtype1, dtype2):
     return dtype1 == dtype2
 
 
+#TODO: remove comment
 @constexpr
 def _check_is_float(dtype):
     """Returns whether dtype is float16 or float32."""
     return dtype in (mstype.float16, mstype.float32)
 
 
+#TODO: remove comment
 @constexpr
 def _check_is_int(dtype):
     return isinstance(dtype, typing.Int)
 
 
-@constexpr
 def _canonicalize_axis(axis, ndim):
     """
     Check axes are within the number of dimensions of tensor x and normalize the negative axes.
@@ -341,12 +308,34 @@ def _canonicalize_axis(axis, ndim):
     def canonicalizer(ax):
         return ax + ndim if ax < 0 else ax
 
+    def _sort_axis(ax):
+        def merge(left, right):
+            result = []
+            i = j = 0
+            while i < len(left) and j < len(right):
+                if left[i] <= right[j]:
+                    result.append(left[i])
+                    i += 1
+                else:
+                    result.append(right[j])
+                    j += 1
+
+            return result + left[i:] + right[j:]
+
+        if len(ax) <= 1:
+            return ax
+
+        middle = len(ax) // 2
+        left = _sort_axis(ax[:middle])
+        right = _sort_axis(ax[middle:])
+
+        return merge(left, right)
+
     axis = tuple([canonicalizer(axis) for axis in axis])
-    if all(axis.count(el) <= 1 for el in axis):
-        return tuple(sorted(axis)) if len(axis) > 1 else axis[0]
-    raise ValueError(f"duplicate axes in {axis}.")
+    return tuple(_sort_axis(axis)) if len(axis) > 1 else axis[0]
 
 
+#TODO: remove comment
 @constexpr
 def _broadcast_tuples(tup1, tup2):
     """
@@ -368,7 +357,6 @@ def _broadcast_tuples(tup1, tup2):
     return tup1, tup2
 
 
-@constexpr
 def _expanded_shape(ndim, axis_size, axis):
     """
     Returns a shape with size = 1 for all dimensions
@@ -377,7 +365,6 @@ def _expanded_shape(ndim, axis_size, axis):
     return tuple([axis_size if i == axis else 1 for i in range(ndim)])
 
 
-@constexpr
 def _add_unit_axes(shape, ndim, append=False):
     """
     Prepends shape with 1s so that it has the number of dimensions ndim.
@@ -394,6 +381,7 @@ def _add_unit_axes(shape, ndim, append=False):
     return tuple(shape)
 
 
+#TODO: remove comment
 @constexpr
 def  _check_element_int(lst):
     """
@@ -405,6 +393,7 @@ def  _check_element_int(lst):
     return True
 
 
+#TODO: remove comment
 @constexpr
 def _type_convert(force, obj):
     """
@@ -413,7 +402,6 @@ def _type_convert(force, obj):
     return force(obj)
 
 
-@constexpr
 def _list_comprehensions(obj, item=None, return_tuple=False, make_none=False):
     """
     Generates a new list/tuple by list comprehension.
@@ -444,7 +432,6 @@ def _list_comprehensions(obj, item=None, return_tuple=False, make_none=False):
     return res
 
 
-@constexpr
 def _tuple_setitem(tup, idx, value):
     """
     Returns a tuple with specified `idx` set to `value`.
@@ -454,6 +441,7 @@ def _tuple_setitem(tup, idx, value):
     return tuple(tup)
 
 
+#TODO: remove comment
 @constexpr
 def _iota(dtype, num, increasing=True):
     """Creates a 1-D tensor with value: [0,1,...num-1] and dtype."""
@@ -465,30 +453,31 @@ def _iota(dtype, num, increasing=True):
     return Tensor(list(range(int(num)-1, -1, -1)), dtype)
 
 
+#TODO: remove comment
 @constexpr
 def _ceil(number):
     """Ceils the number in graph mode."""
     return math.ceil(number)
 
 
-@constexpr
 def _seq_prod(seq1, seq2):
     """Returns the element-wise product of seq1 and seq2."""
     return tuple(map(lambda x, y: x*y, seq1, seq2))
 
 
+#TODO: remove comment
 @constexpr
 def _make_tensor(val, dtype):
     """Returns the tensor with value `val` and dtype `dtype`."""
     return Tensor(val, dtype)
 
 
-@constexpr
 def _tuple_slice(tup, start, end):
     """get sliced tuple from start and end."""
     return tup[start:end]
 
 
+#TODO: remove comment
 @constexpr
 def _isscalar(x):
     """Returns True if x is a scalar type"""
@@ -496,22 +485,26 @@ def _isscalar(x):
                           typing.Bool, typing.String))
 
 
+#TODO: remove comment
 @constexpr
 def _cumprod(x):
     return tuple(accumulate(x, operator.mul))
 
 
+#TODO: remove comment
 @constexpr
 def _in(x, y):
     return x in y
 
 
+#TODO: remove comment
 @constexpr
 def _callable_const(x):
     """Returns true if x is a function in graph mode."""
     return isinstance(x, typing.Function)
 
 
+#TODO: remove comment
 @constexpr
 def _check_is_inf(x, negative=False):
     if not negative:
