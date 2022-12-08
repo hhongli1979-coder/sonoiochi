@@ -55,6 +55,8 @@ struct MixedBitWeightQuantString {
 
 struct WeightQuantString {
   std::string dequant_strategy;
+  std::string update_mindir;
+  std::string per_channel;
 };
 
 struct FullQuantString {
