@@ -6766,6 +6766,11 @@ def _check_attr_dtype(param_name, input_dtype, allow_dtypes, cls_name):
 
 
 @constexpr
+def _check_axis_valid(axis, rank):
+    validator.check_axis_valid(axis, rank)
+
+
+@constexpr
 def _check_positive_float(arg_value, arg_name, cls_name):
     validator.check_positive_float(arg_value, arg_name, cls_name)
 
@@ -8773,6 +8778,10 @@ def nansum(x, axis, keepdims=False, *, dtype=None):
 
     if not isinstance(x, (Tensor, Tensor_)):
         raise TypeError("For nansum, input must be Tensor.")
+    rank = len(x.shape)
+    _check_attr_dtype("axis", axis, [int, tuple, list], 'nansum')
+    _check_axis_valid(axis, rank)
+
     res_dtype = dtype
     dtype_op = P.DType()
     x_dtype = dtype_op(x)
@@ -8796,6 +8805,7 @@ def nansum(x, axis, keepdims=False, *, dtype=None):
 
     if x_dtype != dtype:
         x = x.astype(dtype)
+
     res = P.ReduceSum(keepdims)(x, axis)
     if (res_dtype is not None) and (res_dtype == mstype.bool_):
         res = res.astype(res_dtype)
