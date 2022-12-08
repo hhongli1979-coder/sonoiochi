@@ -12,6 +12,7 @@ set(CCSRC_SRC
         ${CCSRC_DIR}/backend/common/optimizer/pattern_engine.cc
         ${CCSRC_DIR}/backend/common/optimizer/visit.cc
         ${CCSRC_DIR}/backend/common/optimizer/graph_optimizer.cc
+        ${CCSRC_DIR}/backend/operator/ops_backend_infer_function.cc
         )
 
 if(NOT WIN32)
@@ -277,6 +278,7 @@ if(MSLITE_ENABLE_MINDRT)
             ${LITE_SRC}
             ${MINDRT_SRC}
             ${SRC_DIR}/litert/lite_mindrt.cc
+            ${SRC_DIR}/litert/parallel_lite_actor.cc
             ${SRC_DIR}/litert/mindrt_executor.cc
             ${SRC_DIR}/control_flow/control_actor_creator.cc
             )

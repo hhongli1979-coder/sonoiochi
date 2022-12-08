@@ -31,6 +31,7 @@ from mindspore.ops.operations.math_ops import ReduceStd
 from mindspore.ops.operations.math_ops import Logit
 from mindspore.ops.operations.math_ops import LuUnpack
 from mindspore.ops.operations.math_ops import Roll
+from mindspore.ops.operations.array_ops import MatrixSetDiagV3, Transpose
 from mindspore.nn import layer
 from mindspore._checkparam import check_is_number
 from mindspore._checkparam import Rel
@@ -74,6 +75,7 @@ from mindspore.common.tensor import Tensor
 from mindspore._checkparam import Validator as validator
 from mindspore.ops._primitive_cache import _get_cache_prim
 from mindspore._c_expression import Tensor as Tensor_
+import mindspore.ops.function as F
 
 
 @constexpr
@@ -416,6 +418,69 @@ def angle(x):
         [1.7607845 1.0899091]
     """
     return angle_(x)
+
+
+def bincount(x, weights=None, minlength=0):
+    """
+    Count number of occurrences of each value in array of non-negative ints.
+    The number of bins (of size 1) is one larger than the largest value in `x`.
+    If `minlength` is specified, there will be at least this number of bins in the
+    output array (though it will be longer if necessary, depending on the contents
+    of `x`). Each bin gives the number of occurrences of its index value in `x`. If
+    `weights` is specified the input array is weighted by it, i.e. if a value `n`
+    is found at position `i`, ``out[n] += weight[i]`` instead of ``out[n] += 1``.
+
+    Args:
+        x (Tensor): 1-d input tensor.
+        weights (Tensor, optional): Weights, a tensor of the same shape as `x`. Defaults to None.
+        minlength (int, optional): A minimum number of bins for the output tensor. Defaults to 0.
+
+    Returns:
+        Tensor, a tensor of shape Size([max(input) + 1]) if input is non-empty, else Size(0).
+
+    Raises:
+        TypeError: if `x` or `weights` is not a tensor.
+        ValueError: If `x` is not one-dimensional, or if `x` and `weights` do not have the same shape.
+        ValueError: If `minlength` is a negative integer.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> x = Tensor([2, 4, 1, 0, 0], dtype=mstype.int64)
+        >>> print(ops.bincount(x, minlength=7))
+        [2. 1. 1. 0. 1. 0. 0.]
+        >>> weights = Tensor([0, 0.25, 0.5, 0.75, 1], dtype=mstype.float32)
+        >>> print(ops.bincount(x, weights=weights))
+        [1.75 0.5  0.   0.   0.25]
+    """
+    if not isinstance(x, Tensor):
+        raise TypeError("For math function 'bincount', 'x' must be Tensor.")
+    if x.dtype not in (mstype.Int, mstype.int16, mstype.int32, mstype.int64):
+        raise TypeError(f"For math function 'bincount', the type of 'x' must be in [Int, int16, int32, int64], but \
+                        got {x.dtype}.")
+    if not isinstance(weights, Tensor):
+        raise TypeError("For math function 'bincount', 'weights' must be Tensor, but got {type(weights)}.")
+    if not isinstance(minlength, int):
+        raise TypeError("For math function 'bincount', 'minlength' must be int but got {type(minlength)}.")
+    rank_op = _get_cache_prim(P.Rank)()
+    if rank_op(x) != 1:
+        raise ValueError("For math function 'bincount', `x` should be one-dimensional tensor.")
+    if x.shape[0] == 0:
+        return Tensor([])
+    if minlength < 0:
+        raise ValueError("For bincount minlength should be >= 0.")
+    if max(x.astype(mstype.float32)) > minlength - 1:
+        length = (max(x.astype(mstype.float32)) + 1).astype(mstype.int32)
+    else:
+        length = P.Cast()(minlength, mstype.int32)
+    idx = F.arange(length).expand_dims(-1)
+    idx_mapping = equal(x, idx)
+    if weights is not None:
+        if x.shape != weights.shape:
+            raise ValueError('for bincount `x` and `weights` must have the same length')
+        idx_mapping *= weights
+    return P.ReduceSum()(idx_mapping.astype(mstype.float32), 1).ravel()
 
 
 def exp2(x):
@@ -1604,7 +1669,8 @@ def sinc(x):
 
     .. math::
 
-        out_i = sinc(x_i)
+        out_i = \begin{cases} \frac{sin(\pi x_i)}{x_i} & x_i\neq 0\\
+        1 & x_i=0 \end{cases}
 
     Args:
         x (Tensor): The shape of tensor is :math:`(x_1, x_2, ..., x_R)`.
@@ -1618,7 +1684,7 @@ def sinc(x):
         TypeError: If `x` is not a Tensor.
 
     Supported Platforms:
-        ``Ascend`` ``CPU``
+        ``CPU``
 
     Examples:
         >>> x = Tensor(np.array([0.62, 0.28, 0.43, 0.62]), mindspore.float32)
@@ -2269,8 +2335,8 @@ def bitwise_left_shift(x, other):
         \end{aligned}
 
     Args:
-        x (Tensor or Scalar): The input to be left shifted.
-        other(Tensor or Scalar): The number of bit to be applied on left arithmetic shift.
+        x (Union[Tensor, Scalar]): The input to be left shifted.
+        other (Union[Tensor, Scalar]): The number of bit to be applied on left arithmetic shift.
 
     Returns:
         Tensor, the result after bitwise left shift.
@@ -2324,8 +2390,8 @@ def bitwise_right_shift(x, other):
         \end{aligned}
 
     Args:
-        x (Tensor or Scalar): The input to be right shifted.
-        other(Tensor or Scalar): The number of bit to be applied on right arithmetic shift.
+        x (Union[Tensor, Scalar]): The input to be right shifted.
+        other (Union[Tensor, Scalar]): The number of bit to be applied on right arithmetic shift.
 
     Returns:
         Tensor, the result after bitwise right shift.
@@ -5338,6 +5404,110 @@ def sparse_segment_mean(x, indices, segment_ids):
     return sparse_segment_mean_(x, indices, segment_ids)
 
 
+def block_diag(*inputs):
+    r"""
+    Creates a block diagonal matrix from the provided tensor.
+
+    Args:
+        inputs (List[Tensor]): The dimension of Tensor should be 0, 1 or 2.
+
+    Returns:
+        Tensor, two-dimensional with all input tensors arranged in
+        order so that their top left and bottom right corners are
+        diagonally adjacent. All other elements are set to 0.
+
+    Raises:
+        TypeError: If the input is not a list of tensors.
+        ValueError: If the dimension of Tensor is not 0, 1 or 2.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> x1 = Tensor([[4], [3], [2]], mstype.int32)
+        >>> x2 = Tensor([7, 6, 5], mstype.int32)
+        >>> x3 = Tensor(1, mstype.int32)
+        >>> x4 = Tensor([[5, 4, 3], [2, 1, 0]], mstype.int32)
+        >>> x5 = Tensor([[8, 7], [7, 8]], mstype.int32)
+        >>> out = ops.block_diag(x1, x2, x3, x4, x5)
+        >>> print(out.asnumpy())
+        [[4 0 0 0 0 0 0 0 0 0]
+         [3 0 0 0 0 0 0 0 0 0]
+         [2 0 0 0 0 0 0 0 0 0]
+         [0 7 6 5 0 0 0 0 0 0]
+         [0 0 0 0 1 0 0 0 0 0]
+         [0 0 0 0 0 5 4 3 0 0]
+         [0 0 0 0 0 2 1 0 0 0]
+         [0 0 0 0 0 0 0 0 8 7]
+         [0 0 0 0 0 0 0 0 7 8]]
+    """
+
+    def to_col_block(arys, i, a):
+        return [
+            a if idx == i else ops.zeros((ary.shape[0], a.shape[1]), ary.dtype)
+            for idx, ary in enumerate(arys)
+        ]
+
+    def to_2d(ary):
+        if not isinstance(ary, Tensor):
+            raise TypeError(
+                f"For 'block_diag', each element of 'inputs' must be a tensor, but got {type(ary)}"
+            )
+        if ary.ndim == 0:
+            return ops.expand_dims(ops.expand_dims(ary, 0), 0)
+        if ary.ndim == 1:
+            return ops.expand_dims(ary, 0)
+        if ary.ndim == 2:
+            return ary
+        raise ValueError(
+            "For 'block_diag', the dimension of each elements in 'inputs' must be 0, 1, or 2, but got "
+            f"{ary.ndim}"
+        )
+
+    arys = [to_2d(ary) for ary in inputs]
+    matrix = [ops.concat(to_col_block(arys, idx, ary)) for idx, ary in enumerate(arys)]
+    return ops.concat(matrix, 1)
+
+
+def atleast_1d(inputs):
+    r"""
+    Converts `inputs` to arrays with at least one dimension.
+
+    Scalar `inputs` are converted to 1-dimensional arrays, whilst higher-dimensional `inputs` are preserved.
+
+    Args:
+        inputs (Union[Tensor, List[Tensor]]): One or more input tensors.
+
+    Returns:
+        Tensor or list of tensors, each with ``a.ndim >= 1``.
+
+    Raises:
+        TypeError: If the input is not a tensor or a list of tensors.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> x1 = Tensor(np.ones((2, 3)))
+        >>> x2 = Tensor(np.ones(()))
+        >>> x3 = Tensor(np.ones(5))
+        >>> out = ops.atleast_1d([x1, x2, x3])
+        >>> print(out[0].asnumpy())
+        [[1. 1. 1.]
+         [1. 1. 1.]]
+        >>> print(out[1].asnumpy())
+        [1.]
+        >>> print(out[2].asnumpy())
+        [1. 1. 1. 1. 1.]
+    """
+    if isinstance(inputs, Tensor):
+        return _expand(inputs, 1)
+    for tensor in inputs:
+        if not isinstance(tensor, Tensor):
+            raise TypeError(f"For 'atleast_1d', each element of 'inputs' must be a tensor, but got {type(tensor)}")
+    return [_expand(arr, 1) for arr in inputs]
+
+
 def dstack(inputs):
     r"""
     Stacks tensors in sequence depth wise (along the third axis).
@@ -5372,21 +5542,92 @@ def dstack(inputs):
           [3. 6.]]]
     """
     if not isinstance(inputs, (tuple, list)):
-        raise TypeError(f"For 'dstack', 'inputs' must be list or tuple of tensors, but got {type(inputs)}")
+        raise TypeError(f"For 'dstack', 'diff', 'inputs' must be list or tuple of tensors, but got {type(inputs)}")
     if not inputs:
-        raise TypeError(f"For 'dstack', 'inputs' can not be empty.")
+        raise TypeError(f"For 'dstack', 'diff', 'inputs' can not be empty.")
     trans_inputs = ()
     for tensor in inputs:
         if not isinstance(tensor, Tensor):
-            raise TypeError(f"For 'dstack', each elements of 'inputs' must be Tensor, but got {type(tensor)}")
+            raise TypeError(f"For 'dstack', 'diff', each elements of 'inputs' must be Tensor, but got {type(tensor)}")
         if tensor.ndim <= 1:
             tensor = _expand(tensor, 2)
         if tensor.ndim == 2:
             tensor = P.ExpandDims()(tensor, 2)
         trans_inputs += (tensor,)
     if not trans_inputs:
-        raise ValueError("For 'dstack', at least one tensor is needed to concatenate.")
+        raise ValueError("For 'dstack', 'diff', at least one tensor is needed to concatenate.")
     return P.Concat(2)(trans_inputs)
+
+
+def diff(x, n=1, axis=-1, prepend=None, append=None):
+    r"""
+    Calculates the n-th discrete difference along the given axis.
+
+    The first difference is given by :math:`out[i] = a[i+1] - a[i]` along the given axis,
+    higher differences are calculated by using `diff` iteratively.
+
+    Note:
+        Zero-shaped Tensor is not supported, a value error is raised if
+        an empty Tensor is encountered.
+
+    Args:
+        x (Tensor): Input tensor.
+            Full support for signed integers, partial support for floats and complex numbers
+        n (int, optional): The number of times values are differenced. If zero,
+            the input is returned as-is. Default: 1. Currently only 1 is supported.
+        axis (int, optional): The axis along which the difference is taken, default
+            is the last axis. Default: -1.
+        prepend (Tensor, optional): Values to prepend or append to a along
+            `axis` prior to performing the difference. Scalar values are expanded to
+            arrays with length 1 in the direction of `axis` and the shape of the input
+            array in along all other axes. Otherwise the dimension and shape must
+            match `x` except along `axis`. Default: None.
+        append (Tensor, optional): Values to prepend or append to a along
+            `axis` prior to performing the difference. Scalar values are expanded to
+            arrays with length 1 in the direction of `axis` and the shape of the input
+            array in along all other axes. Otherwise the dimension and shape must
+            match `x` except along `axis`. Default: None.
+
+    Returns:
+        Tensor, the n-th differences. The shape of the output is the same as a except along
+        `axis` where the dimension is smaller by `n`. The type of the output is the same
+        as the type of the difference between any two elements of `x`. This is the same
+        as the type of `x` in most cases.
+
+    Raises:
+        TypeError: If the data type of the elementes in 'x' is uint16, uint32 or uint64.
+        TypeError: If `x` is not a tensor.
+        TypeError: If the dimension 'x' is less than 1.
+        RuntimeError: If `n` is not 1.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> x = Tensor([1, 3, -1, 0, 4])
+        >>> out = ops.diff(x)
+        >>> print(out.asnumpy())
+        [ 2 -4  1  4]
+    """
+    if not isinstance(x, Tensor):
+        raise TypeError(f"For 'diff', 'x' must be a tensor, but got {type(x)}")
+    if x.ndim < 1:
+        raise TypeError(f"For 'diff', the dimension 'x' must be at least 1, but got {x.ndim}")
+    if n != 1:
+        raise RuntimeError(f"For 'diff', 'n' must be 1, but got {n}")
+    if x.dtype in (mstype.uint16, mstype.uint32, mstype.uint64):
+        msg = f"For 'diff', the data type of the elements in 'x' cannot be uint16, uint32, uint64, but got {x.dtype}"
+        raise TypeError(msg)
+    if prepend is not None and append is not None:
+        x = ops.Concat(axis)((prepend, x, append))
+    elif append is not None:
+        x = ops.Concat(axis)((x, append))
+    elif prepend is not None:
+        x = ops.Concat(axis)((prepend, x))
+    a = [i for i in range(x.shape[axis])]
+    a1 = x.gather(Tensor(a[:-1]), axis)
+    a2 = x.gather(Tensor(a[1:]), axis)
+    return a2 - a1
 
 
 def tril_indices(row, col, offset=0, dtype=mstype.int64):
@@ -5421,7 +5662,7 @@ def tril_indices(row, col, offset=0, dtype=mstype.int64):
         ``GPU`` ``CPU``
 
     Examples:
-        >>> net = ops.TrilIndices(4, 3, -1, mindspore.int64)
+        >>> net = ops.tril_indices(4, 3, -1, mindspore.int64)
         >>> output = net()
         >>> print(output)
         [[1 2 2 3 3 3]
@@ -5466,7 +5707,7 @@ def triu_indices(row, col, offset=0, dtype=mstype.int64):
         ``GPU`` ``CPU``
 
     Examples:
-        >>> net = ops.TriuIndices(5, 4, 2, mindspore.int64)
+        >>> net = ops.triu_indices(5, 4, 2, mindspore.int64)
         >>> output = net()
         >>> print(output)
         [[0 0 1]
@@ -5516,6 +5757,105 @@ def atleast_2d(inputs):
             msg = "expect Tensor or list of tensors, but got " + f"{type(tensor)}"
             raise TypeError(msg)
     return [_expand(arr, 2) for arr in inputs]
+
+
+def cartesian_prod(*inputs):
+    r"""
+    Performs a Cartesian product for a given tensor sequence.
+    The behavior is similar to Python's `itertools.product`.
+
+    Args:
+        inputs (List[Tensor]): Tensor sequence.
+
+    Returns:
+        Tensor, a Cartesian product for a given tensor sequence.
+
+    Raises:
+        TypeError: If the input is not a tensor.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> x1 = Tensor([1, 2])
+        >>> x2 = Tensor([5])
+        >>> out = ops.cartesian_prod(x1, x2)
+        >>> print(out.asnumpy())
+        [[1 5]
+         [2 5]]
+        >>> x1 = Tensor([1, 2, 3, 4])
+        >>> x2 = Tensor([5, 6, 7])
+        >>> x3 = Tensor([8, 9, 0, 1, 2])
+        >>> out = ops.cartesian_prod(x1, x2, x3)
+        >>> print(len(out))
+        60
+    """
+    meshgrid = P.Meshgrid(indexing="ij")
+    meshgrid_output = meshgrid(inputs)
+    stack = P.Stack(axis=-1)
+    stack_output = stack(meshgrid_output)
+    reshape = P.Reshape()
+    return reshape(stack_output, (-1, len(inputs)))
+
+
+def atleast_3d(inputs):
+    r"""
+    Reshapes `inputs` as arrays with at least three dimensions.
+    Input tensor with three or more dimensions will be returned as is.
+
+    Args:
+        inputs (Union[Tensor, List[Tensor]]): One or more input tensors.
+
+    Returns:
+        Tensor or list of tensors, each with ``a.ndim >= 3``. For example,
+        a 1-D array of shape `(N,)` becomes a tensor of shape `(1, N, 1)`, and
+        a 2-D array of shape `(M, N)` becomes a tensor of shape `(M, N, 1)`.
+
+    Raises:
+        TypeError: If the input is not a tensor or a list of tensors.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> x1 = Tensor(np.ones((2, 3)))
+        >>> x2 = Tensor(np.ones(()))
+        >>> x3 = Tensor(np.ones(5))
+        >>> out = ops.atleast_3d([x1, x2, x3])
+        >>> print(out[0].asnumpy())
+        [[[1.]
+          [1.]
+          [1.]]
+        <BLANKLINE>
+         [[1.]
+          [1.]
+          [1.]]]
+        >>> print(out[1].asnumpy())
+        [[[1.]]]
+        >>> print(out[2].asnumpy())
+        [[[1.]
+          [1.]
+          [1.]
+          [1.]
+          [1.]]]
+    """
+
+    def _expand3(arr):
+        ndim = P.Rank()(arr)
+        if ndim == 0:
+            return P.Reshape()(arr, (1, 1, 1))
+        if ndim == 1:
+            return P.Reshape()(arr, (1, P.Size()(arr), 1))
+        if ndim == 2:
+            return P.Reshape()(arr, P.Shape()(arr) + (1,))
+        return arr
+
+    if isinstance(inputs, Tensor):
+        return _expand3(inputs)
+    for tensor in inputs:
+        if not isinstance(tensor, Tensor):
+            raise TypeError(f"For 'atleast_3d', each element of 'inputs' must be a tensor, but got {type(tensor)}")
+    return [_expand3(arr) for arr in inputs]
 
 
 def vstack(inputs):
@@ -5575,6 +5915,146 @@ def vstack(inputs):
         raise ValueError("Need at least one tensor to concatenate.")
     out = P.Concat(0)(trans_tup)
     return out
+
+
+def combinations(x, r=2, with_replacement=False):
+    r"""
+    When `with_replacement` is set to `False`, the behavior is similar to python's
+    `itertools.combinations`, and when `with_replacement` is set to `True`,
+    it behaves like `itertools.combinations_with_replacement`.
+
+    Args:
+        x (Tensor): One-dimensional tensors.
+        r (int, optional): Number of elements. Default: 2.
+        with_replacement (bool, optional): Allow duplication or not. Default: False.
+
+    Returns:
+        Tensor, equivalent to resulting list.
+
+    Raises:
+        TypeError: If `x` is not a tensor.
+        ValueError: If `x` is not one-dimensional.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> x = Tensor([1, 3, -1, 0, 4])
+        >>> output = ops.combinations(x)
+        >>> print(output.asnumpy())
+        [[ 1  3]
+         [ 1 -1]
+         [ 1  0]
+         [ 1  4]
+         [ 3 -1]
+         [ 3  0]
+         [ 3  4]
+         [-1  0]
+         [-1  4]
+         [ 0  4]]
+    """
+
+    def _combinations(iterable, r):
+        lst = ops.StridedSlice()(Tensor([np.zeros(r)]), (0,), (0,), (1,))
+        pool = tuple(iterable)
+        n = len(pool)
+        if r > n:
+            return lst
+        indices = list(range(r))
+        lst = ops.concat([ops.reshape(pool[i], (1,)) for i in indices])
+        while True:
+            stop = True
+            i = 0
+            for index in range(r)[::-1]:
+                if indices[index] != index + n - r:
+                    stop = False
+                    i = index
+                    break
+            if stop:
+                return lst
+            indices[i] += 1
+            for j in range(i + 1, r):
+                indices[j] = indices[j - 1] + 1
+            item = ops.concat([ops.reshape(pool[i], (1,)) for i in indices])
+            lst = ops.concat((lst, item), -1)
+        return None
+
+    def _combinations_with_replacement(iterable, r):
+        lst = Tensor([])
+        pool = tuple(iterable)
+        n = len(pool)
+        if not n and r:
+            return lst
+        indices = [0] * r
+        lst = ops.concat([ops.reshape(pool[i], (1,)) for i in indices])
+        while True:
+            stop = True
+            i = 0
+            for index in range(r)[::-1]:
+                if indices[index] != n - 1:
+                    stop = False
+                    i = index
+                    break
+            if stop:
+                return lst
+            indices[i:] = [indices[i] + 1] * (r - i)
+            item = ops.concat([ops.reshape(pool[i], (1,)) for i in indices])
+            lst = ops.concat((lst, item), -1)
+        return None
+
+    if not isinstance(x, Tensor):
+        raise TypeError(f"For 'combinations', 'x' must be a tensor, but got {type(x)}")
+    if x.ndim != 1:
+        raise ValueError(f"For 'combinations', the dimension 'x' must be 1, but got {x.ndim}")
+    comb_func = _combinations_with_replacement if with_replacement else _combinations
+    ret = comb_func(x, r)
+    if ret.size == 0:
+        return ret
+    return ops.reshape(ret, (-1, r))
+
+
+def dist(input_x, input_y, p=2):
+    r"""
+    Computes batched the :math:`p`-norm distance between each pair of the two collections of row vectors.
+
+    Note:
+        Since only normalization for integer :math:`p`-normal form is supported in MindSpore,
+        a type error will be raised if :math:`p` is not an integer.
+
+    Args:
+        input_x (Tensor): The first input tensor. The dtype must be float32 or float16.
+        input_y (Tensor): The second input tensor. The dtype must be float32 or float16.
+        p (int, optional): The order of norm. `p` is greater than or equal to 0.
+            Default: 2. Currently only normalization for integer p-normal form is supported.
+
+    Returns:
+        Tensor, has the same dtype as `input_x`, which shape is :math:`(1)`.
+
+    Raises:
+        TypeError: If `input_x` or `input_y` is not a Tensor.
+        TypeError: If dtype of `input_x` or `input_y` is neither float16 nor float32.
+        TypeError: If `p` is not a non-negative integer.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> input_x = Tensor([[[1.0, 1.0], [2.0, 2.0]]])
+        >>> input_y = Tensor([[[3.0, 3.0], [3.0, 3.0]]])
+        >>> out = ops.dist(input_x, input_y)
+        >>> print(out.asnumpy())
+        3.1622777
+    """
+    if not isinstance(input_x, Tensor):
+        raise TypeError(f"For 'dist', 'input_x' must be a tensor, but got {type(input_x)}")
+    if not isinstance(input_y, Tensor):
+        raise TypeError(f"For 'dist', 'input_y' must be a tensor, but got {type(input_y)}")
+    z = input_x - input_y
+    if z.ndim == 0:
+        return ops.abs(z)
+
+    # the types of p will expend once ops.LpNorm supports float
+    return ops.LpNorm(axis=0, p=p)(ops.reshape(z, (-1,)))
 
 
 def copysign(x, other):
@@ -5648,6 +6128,183 @@ def copysign(x, other):
     pos_tensor = P.Abs()(x_float)
     less_zero = P.Less()(other, 0)
     return P.Select()(less_zero, P.Neg()(pos_tensor), pos_tensor)
+
+
+def chain_matmul(*inputs):
+    r"""
+    Computes the dot product of two or more 2-D arrays in a single function call, while automatically
+    selecting the fastest evaluation order.
+    multi_dot chains numpy.dot and uses optimal parenthesization of the matrices. For more
+    information, refer to the `wiki page <https://en.wikipedia.org/wiki/Matrix_chain_multiplication>`_.
+    Depending on the shapes of the matrices, this can speed up the multiplication a lot.
+    All the arguments must be 2-D.
+
+    Note:
+        Numpy argument `out` is not supported.
+
+    Args:
+        inputs (List[Tensor]): All the arguments must be 2-D.
+
+    Returns:
+        Tensor, the dot product of the supplied arrays.
+
+    Raises:
+        TypeError: inputs are empty or not tensors.
+        ValueError: inputs are not 2-D.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> x1 = Tensor(np.ones((2, 2)))
+        >>> x2 = Tensor(np.ones((2, 1)))
+        >>> x3 = Tensor(np.ones((1, 1)))
+        >>> out = ops.chain_matmul(x1, x2, x3)
+        >>> print(out.asnumpy())
+        [[2.]
+         [2.]]
+        >>> x1 = Tensor(np.ones((10000, 100)))
+        >>> x2 = Tensor(np.ones((100, 1000)))
+        >>> x3 = Tensor(np.ones((1000, 5)))
+        >>> x4 = Tensor(np.ones((5, 333)))
+        >>> out = ops.chain_matmul(x1, x2, x3, x4)
+        >>> print(out.asnumpy())
+        [[500000. 500000. 500000. ... 500000. 500000. 500000.]
+         [500000. 500000. 500000. ... 500000. 500000. 500000.]
+         [500000. 500000. 500000. ... 500000. 500000. 500000.]
+         ...
+         [500000. 500000. 500000. ... 500000. 500000. 500000.]
+         [500000. 500000. 500000. ... 500000. 500000. 500000.]
+         [500000. 500000. 500000. ... 500000. 500000. 500000.]]
+    """
+
+    def _min_cost_chain_matmul(dims):
+        """
+        Returns indices of splits that has the minimal cost for matmul.
+        s[i, j] holds the index of the split with minimal cost for
+        arrays[i, i + 1, ... j]
+        """
+        dims = tuple(dims)
+        n = len(dims) - 1
+        m = [[0] * n for _ in range(n)]
+        s = [[0] * n for _ in range(n)]
+        for pos in range(1, n):
+            for i in range(n - pos):
+                j = i + pos
+                m[i][j] = float("inf")
+                for k in range(i, j):
+                    cost = m[i][k] + m[k + 1][j]
+                    cost = cost + dims[i] * dims[k + 1] * dims[j + 1]
+                    if cost < m[i][j]:
+                        m[i][j] = cost
+                        s[i][j] = k
+        return s
+
+    def _get_dims(shapes):
+        """
+        Returns the chain of the dimensions in arrays.
+        dims[i] == arrays[i - 1].shape[1] == arrays[i].shape[0]
+        """
+        shapes = tuple(shapes)
+        dims = tuple(map(lambda a: a[0], shapes))
+        return dims + (shapes[-1][1],)
+
+    def _multi_dot(arrays, i, j, order):
+        """Computes multi dot recursively using minimal cost."""
+        if i == j:
+            return arrays[i]
+        return matmul(
+            _multi_dot(arrays, i, order[i][j], order),
+            _multi_dot(arrays, order[i][j] + 1, j, order),
+        )
+
+    if not inputs:
+        raise TypeError(f"For 'chain_matmul', 'inputs' can not be empty, but got {inputs}")
+    for tensor in inputs:
+        if not isinstance(tensor, Tensor):
+            msg = "For 'chain_matmul', each element of 'inputs' must be a tensor, but got " + f"{type(tensor)}"
+            raise TypeError(msg)
+        if P.Rank()(tensor) != 2:
+            raise ValueError(
+                "For 'chain_matmul', the dimension of each elements in 'inputs' must be 2, but got "
+                f"{P.Rank()(tensor)}"
+            )
+    if len(inputs) == 2:
+        return matmul(inputs[0], inputs[1])
+
+    shape_out = ()
+    arrs = []
+    for arr in inputs:
+        arrs.append(arr)
+
+    shape_out += (P.Shape()(arrs[0])[0],)
+    shape_out += (P.Shape()(arrs[-1])[1],)
+
+    shapes = []
+    for arr in arrs:
+        shapes.append(P.Shape()(arr))
+    last_shape = shapes[0][0]
+    for shape in shapes:
+        if last_shape != shape[0]:
+            raise ValueError(f"For 'chain_matmul', shapes of each element of 'inputs' must be aligned")
+        last_shape = shape[1]
+    dims = _get_dims(shapes)
+    order = _min_cost_chain_matmul(dims)
+    res = _multi_dot(arrs, 0, len(arrs) - 1, order)
+    return P.Reshape()(res, shape_out)
+
+
+def hann_window(window_length, periodic=True):
+    r"""
+    Generates Hann Window. It is a window that approximates the prolate sphere,
+    for which the ratio of the main sphere energy to the sidelobe energy is maximum.
+
+    The Hann window is defined as
+
+    .. math::
+        w(n) = \frac{1}{2} - \frac{1}{2} \cos\left(\frac{2\pi{n}}{M-1}\right) \qquad 0 \leq n \leq M-1.
+
+    Args:
+        window_length (int): Length of window.
+        periodic (bool, optional): When set to True, generates a periodic window for spectral analysis.
+            When set to False, generates a symmetric window for filter design.Default: True.
+
+    Returns:
+        Tensor, a Hann window.
+
+    Raises:
+        TypeError: If `window_length` is not a integer.
+        ValueError: If `window_length` is negative.
+        TypeError: If `periodic` is not a variable of Boolean type.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> window_length = 5
+        >>> out = ops.hann_window(window_length)
+        >>> print(out.asnumpy())
+        [0.        0.3454915 0.9045085 0.9045085 0.3454915]
+    """
+    if not isinstance(window_length, int):
+        raise TypeError(
+            f"For 'hann_window', 'window_length' must be a non-negative integer, but got {type(window_length)}"
+        )
+    if window_length < 0:
+        raise ValueError(
+            f"For 'hann_window', 'window_length' must be a non-negative integer, but got {window_length}"
+        )
+    if window_length <= 1:
+        return Tensor(np.ones(window_length))
+    if not isinstance(periodic, (bool, np.bool_)):
+        raise TypeError(
+            f"For 'kaiser_window', 'periodic' must be a variable of Boolean type, but got {type(periodic)}"
+        )
+    if periodic:
+        window_length = window_length + 1
+    n = np.arange(0, window_length)
+    w = 0.5 - 0.5 * np.cos(2 * math.pi / (window_length - 1) * n)
+    return Tensor(w[:-1]) if periodic else Tensor(w)
 
 
 @constexpr
@@ -6254,6 +6911,74 @@ def gumbel_softmax(logits, tau=1, hard=False, dim=-1):
     else:
         ret = y_soft
     return ret
+
+
+def kaiser_window(window_length, periodic=True, beta=12.0):
+    r"""
+    Generates a Kaiser window.
+    It is also known as the Kaiser-Bessel window, which is an approximate window of the prolate sphere.
+    The ratio of the main sphere energy to the side wave energy is maximum for it.
+
+    The Kaiser window is defined as
+
+    .. math::
+        w(n) = \frac{I_{0}\left( \beta\sqrt{1 - \frac{4n^{2}}{(M - 1)^{2}}} \right)}{I_{0}(\beta)}
+
+    with
+
+    .. math::
+        - \frac{M - 1}{2} \leq n \leq \frac{M - 1}{2},
+
+    where :math:`I_0` is the modified zeroth-order Bessel function.
+
+    Args:
+        window_length (int): Length of window.
+        periodic (bool, optional): When set to True, generates a periodic window for spectral analysis.
+            When set to False, generates a symmetric window for filter design. Default: True.
+        beta (float, optional): Shape parameter, determines trade-off between main-lobe width and side lobe level.
+            When `beta` gets large, the window narrows. Default: 12.0.
+
+    Returns:
+        Tensor, a Kaiser window.
+
+    Raises:
+        TypeError: If `window_length` is not a integer.
+        ValueError: If `window_length` is negative.
+        TypeError: If `periodic` is not a variable of Boolean type.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> window_length = 5
+        >>> out = ops.kaiser_window(window_length)
+        >>> print(out.asnumpy())
+        [5.27734413e-05 1.01719688e-01 7.92939834e-01 7.92939834e-01
+         1.01719688e-01]
+    """
+    if not isinstance(window_length, int):
+        raise TypeError(
+            f"For 'kaiser_window', 'window_length' must be a non-negative integer, but got {type(window_length)}"
+        )
+    if window_length < 0:
+        raise ValueError(
+            f"For 'kaiser_window', 'window_length' must be a non-negative integer, but got {window_length}"
+        )
+    if window_length <= 1:
+        return Tensor(np.ones(window_length))
+    if not isinstance(periodic, bool):
+        raise TypeError(
+            f"For 'kaiser_window', 'periodic' must be a variable of Boolean type, but got {type(periodic)}"
+        )
+    if periodic:
+        window_length = window_length + 1
+    n = np.arange(0, window_length)
+    alpha = (window_length - 1) / 2.0
+    w = np.i0(
+        beta * np.sqrt(1 - ((n - alpha) / alpha) ** 2.0)
+    ) / np.i0(beta)
+    out = Tensor(w[:-1]) if periodic else Tensor(w)
+    return out
 
 
 def stft(x, n_fft, hop_length=None, win_length=None, window=None, center=True,
@@ -7063,13 +7788,17 @@ def kron(x, y):
 
     Note:
         Supports real-valued and complex-valued inputs.
+        This function generalizes the typical definition of the Kronecker product
+        for two matrices to two tensors, as described above.
+        When x is a (m x n) matrix and y is a (p x q) matrix, the result
+        be a (p * m x q * n) block matrix.
 
     Args:
-        x (Tensor): Input tensor.
-        y (Tensor): Input tensor.
+        x (Tensor): Input tensor, has the shape (r0, r1, ... , rN).
+        y (Tensor): Input tensor, has the shape (s0, s1, ... , sN).
 
     Returns:
-        Tensor.
+        Tensor, has the shape (r0 * s0, r1 * s1, ... , rN * sN).
 
     Raises:
         TypeError: If `x` is not a Tensor.
@@ -8213,6 +8942,104 @@ def nansum(x, axis, keepdims=False, *, dtype=None):
     return res
 
 
+def diag_embed(x, offset=0, dim1=-2, dim2=-1):
+    r"""
+    Creates a tensor with diagonals filled by `x`. The remaining elements are filled by 0.
+    If the shape of `x` is :math:`[x_{0}, x_{1}, ..., x_{n-1}, x_{n}]`, the output shape is: the vector obtained
+    by inserting :math:`x_{n}+|offset|` into the vector :math:`[x_{0}, x_{1}, ..., x_{n-1}]`
+    at position `dim1` and `dim2`.
+
+    Args:
+        x (Tensor): Values to fill diagonal.
+        offset (int): Offset of the diagonal. :math:`offset=0` refers to the main diagonal. If :math:`offset>0`,
+            fill the diagonals that are `offset` units upward from the main diagonal. If :math:`offset<0`, fill the
+            diagonals that are `offset` units downward from the main diagonal. Default: 0.
+        dim1 (int): The first dimension in `x` with respect to which to fill diagonal. Default: -2.
+        dim2 (int): The second dimension in `x` with respect to which to fill diagonal. Default: -1.
+
+    Returns:
+        Tensor, has the same dtype as `x`, but the shape of output is one dimension higher than the `x`.
+
+    Raises:
+        TypeError: If `x` is not a Tensor.
+        TypeError: If dtype of `x` is not supported.
+        TypeError: If `offset` is not an int.
+        TypeError: If `dim1` is not an int.
+        TypeError: If `dim2` is not an int.
+        ValueError: If the dimension of input is not 1-6D.
+        ValueError: If `dim1` is not in range of [-len(x.shape), len(x.shape)).
+        ValueError: If `dim2` is not in range of [-len(x.shape), len(x.shape)).
+        ValueError: If `dim1` and `dim2` are identical.
+
+    Supported Platforms:
+        ``CPU``
+
+    Examples:
+        >>> x = Tensor(np.array([2,3,4]), mindspore.float32)
+        >>> output = ops.diag_embed(x)
+        >>> print(output)
+        [[2. 0. 0.]
+         [0. 3. 0.]
+         [0. 0. 4.]]
+    """
+
+    transpose_op = Transpose()
+    matrix_set_diag_op = MatrixSetDiagV3(align="LEFT_RIGHT")
+    zeros = ops.Zeros()
+    if not isinstance(x, (Tensor, Tensor_)):
+        raise TypeError("For 'diag_embed', 'x' must be Tensor.")
+    dtypeop = P.DType()
+    input_dtype = dtypeop(x)
+    if not (input_dtype in (mstype.int8, mstype.int16, mstype.int32, mstype.int64, mstype.uint8, mstype.uint16,
+                            mstype.uint32, mstype.uint64, mstype.float16, mstype.float32, mstype.float64)):
+        raise TypeError("For 'diag_embed', the dtype of 'x' must be int8, int16, int32, int64, "
+                        f"uint8, uint16, uint32, uint64, float16, float32 or float64, but got '{input_dtype}'.")
+    _check_attr_dtype("offset", offset, [int], "diag_embed")
+    _check_attr_dtype("dim1", dim1, [int], "diag_embed")
+    _check_attr_dtype("dim2", dim2, [int], "diag_embed")
+    if len(x.shape) > 6:
+        raise ValueError("For 'diag_embed', the dimension of 'x' must be 1-6D.")
+    x_shape = x.shape
+    output_dim = len(x_shape) + 1
+    if dim1 < -output_dim or dim1 > (output_dim - 1):
+        raise ValueError(f"For 'diag_embed', 'dim1' must be in range of [{-output_dim}, {output_dim - 1}), "
+                         f"but got {dim1}.")
+    if dim2 < -output_dim or dim2 > (output_dim - 1):
+        raise ValueError(f"For 'diag_embed', 'dim2' must be in range of [{-output_dim}, {output_dim - 1}), "
+                         f"but got {dim2}.")
+    if dim1 < 0:
+        dim1_ = dim1 + output_dim
+    else:
+        dim1_ = dim1
+    if dim2 < 0:
+        dim2_ = dim2 + output_dim
+    else:
+        dim2_ = dim2
+    if dim1_ == dim2_:
+        raise ValueError("For 'diag_embed', 'dim1' must not be identical to 'dim2'.")
+    batch_shape = x_shape[:-1]
+    if offset > 0:
+        dsize = x_shape[-1] + offset
+    else:
+        dsize = x_shape[-1] - offset
+    diag_plane = (dsize, dsize)
+    output_shape_trans = batch_shape + diag_plane
+    output = zeros(output_shape_trans, x.dtype)
+    k = P.Cast()(offset, mstype.int32)
+    output = matrix_set_diag_op(output, x, k)
+    dim = 0
+    perm = ()
+    for i in range(output_dim):
+        if i == dim1_:
+            perm = perm + (output_dim - 2,)
+        elif i == dim2_:
+            perm = perm + (output_dim - 1,)
+        else:
+            perm = perm + (dim,)
+            dim = dim + 1
+    return transpose_op(output, perm)
+
+
 __all__ = [
     'addn',
     'absolute',
@@ -8228,6 +9055,7 @@ __all__ = [
     'arcsin',
     'arctan',
     'arctan2',
+    'bincount',
     'neg_tensor',
     'neg',
     'negative',
@@ -8323,6 +9151,7 @@ __all__ = [
     'acos',
     'arccos',
     'atan',
+    'sinc',
     'sinh',
     'cosh',
     'tanh',
@@ -8367,6 +9196,7 @@ __all__ = [
     'truncate_mod',
     'trunc',
     'gumbel_softmax',
+    'kaiser_window',
     'matmul',
     'cummin',
     'cummax',
@@ -8378,10 +9208,19 @@ __all__ = [
     'all',
     'any',
     'sparse_segment_mean',
+    'block_diag',
+    'atleast_1d',
     'dstack',
+    'diff',
     'atleast_2d',
+    'cartesian_prod',
+    'atleast_3d',
     'vstack',
+    'combinations',
+    'dist',
     'copysign',
+    'chain_matmul',
+    'hann_window',
     'log2',
     'xlogy',
     'log10',

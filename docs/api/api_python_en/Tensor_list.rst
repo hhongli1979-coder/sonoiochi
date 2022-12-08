@@ -64,6 +64,7 @@
     mindspore.Tensor.atanh
     mindspore.Tensor.baddbmm
     mindspore.Tensor.bernoulli
+    mindspore.Tensor.bincount
     mindspore.Tensor.bitwise_and
     mindspore.Tensor.bitwise_left_shift
     mindspore.Tensor.bitwise_or
@@ -82,6 +83,7 @@
     mindspore.Tensor.conj
     mindspore.Tensor.copy
     mindspore.Tensor.copysign
+    mindspore.Tensor.cos
     mindspore.Tensor.cosh
     mindspore.Tensor.cross
     mindspore.Tensor.cummax
@@ -238,6 +240,8 @@
     mindspore.Tensor.shape
     mindspore.Tensor.short
     mindspore.Tensor.sigmoid
+    mindspore.Tensor.sin
+    mindspore.Tensor.sinc
     mindspore.Tensor.size
     mindspore.Tensor.soft_shrink
     mindspore.Tensor.split

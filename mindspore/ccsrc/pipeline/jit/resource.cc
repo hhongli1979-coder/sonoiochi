@@ -126,6 +126,7 @@ BuiltInTypeMap &GetMethodMap() {
        {"__ms_hasnext__", std::string("tuple_hasnext")},  // C.tuple_hasnext
        {"__bool__", std::string("tuple_bool")},           // C.tuple_bool
        {"count", prim::kPrimSequenceCount},               // P.sequence_count
+       {"index", prim::kPrimSequenceIndex},               // P.sequenc_index
      }},
     {kObjectTypeList,
      {
@@ -143,6 +144,7 @@ BuiltInTypeMap &GetMethodMap() {
        {"reverse", std::string("list_reverse")},         // C.list_reverse
        {"extend", std::string("list_extend")},           // C.list_extend
        {"count", prim::kPrimSequenceCount},              // P.sequence_count
+       {"index", prim::kPrimSequenceIndex},              // P.sequence_index
      }},
     {kObjectTypeDictionary,
      {
@@ -170,6 +172,7 @@ BuiltInTypeMap &GetMethodMap() {
        {"atan2", std::string("atan2")},                                    // P.Atan2
        {"angle", std::string("angle")},                                    // C.reduce_any
        {"any", std::string("any_")},                                       // C.reduce_any
+       {"bincount", std::string("bincount")},                              // C.reduce_any
        {"__add__", std::string("add")},                                    // C.add
        {"__sub__", std::string("sub")},                                    // C.sub
        {"__mul__", std::string("mul")},                                    // C.mul
@@ -347,7 +350,7 @@ BuiltInTypeMap &GetMethodMap() {
        {"to_coo", std::string("to_coo")},                                  // dense_to_sparse_coo()
        {"to_csr", std::string("to_csr")},                                  // dense_to_sparse_csr()
        {"col2im", std::string("col2im")},                                  // P.Col2Im
-       {"split", std::string("split")},                                    // P.Split()
+       {"split", std::string("split")},                                    // split
        {"tensor_split", std::string("tensor_split")},                      // tensor_split
        {"vsplit", std::string("vsplit")},                                  // vsplit
        {"hsplit", std::string("hsplit")},                                  // hsplit
@@ -373,6 +376,8 @@ BuiltInTypeMap &GetMethodMap() {
        {"addmv", std::string("addmv")},                                    // addmv()
        {"adjoint", std::string("adjoint")},                                // adjoint()
        {"arccosh", std::string("acosh")},                                  // arccosh()
+       {"sin", std::string("sin")},                                        // sin()
+       {"sinc", std::string("sinc")},                                      // sinc()
        {"arcsin", std::string("asin")},                                    // arcsin()
        {"arctan", std::string("atan")},                                    // arctan()
        {"arctan2", std::string("atan2")},                                  // arctan2()

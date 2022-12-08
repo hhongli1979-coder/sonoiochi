@@ -19,8 +19,6 @@
 from mindspore.common._register_for_tensor import tensor_operator_registry
 from mindspore.ops import _constants
 from mindspore.ops.function import *
-from mindspore.ops.function.sparse_func import sparse_add
-from mindspore.ops.function.sparse_func import csr_mm
 from mindspore.ops.function.array_func import narrow
 from mindspore.ops import operations as P
 from mindspore.ops.primitive import Primitive
@@ -138,6 +136,7 @@ tensor_operator_registry.register('baddbmm', baddbmm)
 tensor_operator_registry.register('real', real)
 tensor_operator_registry.register('reciprocal', reciprocal)
 tensor_operator_registry.register('rsqrt', rsqrt)
+tensor_operator_registry.register('bincount', bincount)
 tensor_operator_registry.register('sqrt', sqrt)
 tensor_operator_registry.register('square', square)
 tensor_operator_registry.register('sub', sub)
@@ -148,6 +147,8 @@ tensor_operator_registry.register('cos', cos)
 tensor_operator_registry.register('acosh', acosh)
 tensor_operator_registry.register('cosh', P.Cosh)
 tensor_operator_registry.register('asin', asin)
+tensor_operator_registry.register('sin', sin)
+tensor_operator_registry.register('sinc', sinc)
 tensor_operator_registry.register('pow', P.Pow)
 tensor_operator_registry.register('negative', neg)
 tensor_operator_registry.register('amin', amin)
@@ -201,7 +202,7 @@ tensor_operator_registry.register('fill', P.Fill)
 tensor_operator_registry.register('tile', P.Tile)
 tensor_operator_registry.register('logit', logit)
 tensor_operator_registry.register('sum', P.ReduceSum)
-tensor_operator_registry.register('split', P.Split)
+tensor_operator_registry.register('split', split)
 tensor_operator_registry.register('tensor_split', tensor_split)
 tensor_operator_registry.register('vsplit', vsplit)
 tensor_operator_registry.register('hsplit', hsplit)
@@ -342,7 +343,7 @@ tensor_operator_registry.register('adaptive_max_pool2d', AdaptiveMaxPool2D)
 tensor_operator_registry.register('coalesce', coalesce)
 tensor_operator_registry.register('argmax_with_value', max)
 tensor_operator_registry.register('argmin_with_value', min)
-tensor_operator_registry.register('coo_add', sparse_add)
+tensor_operator_registry.register('coo_add', coo_add)
 tensor_operator_registry.register('top_k', P.TopK)
 tensor_operator_registry.register('isfinite', P.IsFinite)
 tensor_operator_registry.register('to', P.Cast)

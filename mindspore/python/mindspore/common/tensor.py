@@ -711,6 +711,13 @@ class Tensor(Tensor_):
         self.assign_value_cpp(value)
         return self
 
+    def bincount(self, weights=None, minlength=0):
+        r"""
+        For details, please refer to :func:`mindspore.ops.bincount`.
+        """
+        self._init_check()
+        return tensor_operator_registry.get('bincount')(self, weights, minlength)
+
     def item(self, index=None):
         """
         Get the item at the specified index of the tensor.
@@ -1149,7 +1156,7 @@ class Tensor(Tensor_):
 
     def bitwise_right_shift(self, other):
         """
-        For details, please refer to :func:`mindspore.ops.bitwise_left_shift`.
+        For details, please refer to :func:`mindspore.ops.bitwise_right_shift`.
         """
         self._init_check()
         _cast = tensor_operator_registry.get('cast')
@@ -1308,27 +1315,7 @@ class Tensor(Tensor_):
 
     def cos(self):
         r"""
-        Computes cosine of input element-wise.
-
-        .. math::
-            out_i = cos(x_i)
-
-        .. warning::
-            Currently support Float16, Float32 data type. If use Float64, there may
-            be a problem of missing precision.
-
-        Returns:
-            Tensor, has the same shape as `x`.
-
-        Supported Platforms:
-            ``Ascend`` ``GPU`` ``CPU``
-
-        Examples:
-            >>> from mindspore import Tensor
-            >>> a = Tensor(np.array([0.24, 0.83, 0.31, 0.09]), mindspore.float32)
-            >>> output = a.cos()
-            >>> print(output)
-            [0.971338 0.6748758 0.95233357 0.9959527]
+        For details, please refer to :func:`mindspore.ops.cos`.
         """
         self._init_check()
         return tensor_operator_registry.get('cos')(self)
@@ -3574,11 +3561,11 @@ class Tensor(Tensor_):
         self._init_check()
         return tensor_operator_registry.get("xdivy")()(self, y)
 
-    def split(self, axis=0, output_num=1):
+    def split(self, split_size_or_sections, axis=0):
         """
         For details, please refer to :func:`mindspore.ops.split`.
         """
-        return tensor_operator_registry.get('split')(axis, output_num)(self)
+        return tensor_operator_registry.get('split')(self, split_size_or_sections, axis)
 
     def tensor_split(self, indices_or_sections, axis=0):
         """
@@ -3591,6 +3578,7 @@ class Tensor(Tensor_):
         """
         For details, please refer to :func:`mindspore.ops.vsplit`.
         """
+
         self._init_check()
         return tensor_operator_registry.get('vsplit')(self, indices_or_sections)
 
@@ -3994,7 +3982,7 @@ class Tensor(Tensor_):
 
     def multiply(self, value):
         r"""
-        Refer to :func:`mindspore.ops.multiply` for more details.
+        For details, please refer to :func:`mindspore.ops.multiply`.
         """
         self._init_check()
         return tensor_operator_registry.get('multiply')(self, value)
@@ -4008,7 +3996,7 @@ class Tensor(Tensor_):
 
     def divide(self, other, *, rounding_mode=None):
         r"""
-        For details, please refer to :func:`mindspore.ops.div`.
+        Alias for :func:`mindspore.Tensor.div`.
         """
         self._init_check()
         return tensor_operator_registry.get('div')(self, other, rounding_mode)
@@ -4551,6 +4539,20 @@ class Tensor(Tensor_):
         _dtype = self.dtype if dtype is None else dtype
         return tensor_operator_registry.get('ones')(size, _dtype)
 
+    def sin(self):
+        r"""
+        For details, please refer to :func:`mindspore.ops.sin`.
+        """
+        self._init_check()
+        return tensor_operator_registry.get('sin')(self)
+
+    def sinc(self):
+        r"""
+        For details, please refer to :func:`mindspore.ops.sinc`.
+        """
+        self._init_check()
+        return tensor_operator_registry.get('sinc')(self)
+
     def sinh(self):
         r"""
         Computes hyperbolic sine of the input element-wise.
@@ -4632,7 +4634,7 @@ class Tensor(Tensor_):
 
     def where(self, condition, y):
         r"""
-        For details, please refer to :func:`mindspore.ops.where`
+        For details, please refer to :func:`mindspore.ops.where`.
         """
         self._init_check()
         return tensor_operator_registry.get('where')(condition, self, y)

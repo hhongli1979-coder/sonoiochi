@@ -128,7 +128,7 @@ bool IsDynamicShapeNode(const AnfNodePtr node) {
   if (!shape->isa<abstract::Shape>()) {  // do not accept tuple shape as call node input
     return false;
   }
-  if (AnfUtils::IsShapeDynamic(shape->cast<abstract::ShapePtr>())) {
+  if (shape->IsDynamic()) {
     return true;
   }
   return false;
@@ -2968,7 +2968,8 @@ mindspore::HashSet<size_t> GeOpConvertor::GetNeedRemoveInput(const AnfNodePtr &n
   return remove_input_index;
 }
 
-std::map<std::string, unsigned int> GeOpConvertor::GetNeedAddInput(const AnfNodePtr &node, const bool training) {
+mindspore::HashMap<std::string, std::string> GeOpConvertor::GetNeedAddInput(const AnfNodePtr &node,
+                                                                            const bool training) {
   MS_EXCEPTION_IF_NULL(node);
   OpAdapterPtr adpt = FindAdapter(node, training);
   if (adpt == nullptr) {
