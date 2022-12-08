@@ -254,8 +254,7 @@ NodePtrList Emitter::ShapeCalc(const NodePtrList &inputs, const ops::ShapeFunc &
   MS_EXCEPTION_IF_NULL(shape_func);
   MS_EXCEPTION_IF_NULL(infer_func);
   if (inputs.empty()) {
-    MS_LOG(WARNING) << "ShapeCalc got empty inputs";
-    return {};
+    MS_LOG(EXCEPTION) << "ShapeCalc got empty inputs";
   }
   std::unordered_set<int64_t> indices(value_depend_indices.begin(), value_depend_indices.end());
   // Check if all inputs are static
@@ -296,10 +295,9 @@ NodePtrList Emitter::ShapeCalc(const NodePtrList &inputs, const ops::ShapeFunc &
                                                             inputs[i]->get()->abstract()->BuildValue(), "ShapeCalc");
       }
     }
-    auto outs_shape = shape_func(args);
-    for (const auto &sh : outs_shape) {
-      res.push_back(Value(sh));
-    }
+    auto out = shape_func(args);
+    (void)std::transform(out.begin(), out.end(), std::back_inserter(res),
+                         [](const ShapeVector &sh) { return Value(sh); });
     return res;
   }
 
