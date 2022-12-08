@@ -8793,9 +8793,25 @@ def nansum(x, axis, keepdims=False, *, dtype=None):
             raise TypeError(f'nansum not supported for this dtype {dtype} when x_dtype is floa16, float32 or float64')
         get_nan = P.IsNan()(x)
         x = P.MaskedFill()(x, get_nan, Tensor(0.0, dtype=x_dtype))
-
     if x_dtype != dtype:
         x = x.astype(dtype)
+    
+    x_len = len(x.shape)
+    res_axis = []
+    flag = list(range(x_len))
+    if axis is not None:
+        for i in axis:
+            if i >=0 and flag[i] == -1:
+                raise TypeError(f'dim {i} appears multiple times in the list of dims')
+            elif i < 0 and flag[i + x_len] == -1:
+                raise TypeError(f'dim {i + x_len} appears multiple times in the list of dims')
+            elif i < 0:
+                res_axis.append(i + x_len)
+                flag[i + x_len] == -1
+            else:
+                res_axis.append(i)
+                flag[i] == -1
+    
     res = P.ReduceSum(keepdims)(x, axis)
     if (res_dtype is not None) and (res_dtype == mstype.bool_):
         res = res.astype(res_dtype)
