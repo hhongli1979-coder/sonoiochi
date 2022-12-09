@@ -433,7 +433,7 @@ struct Anf2FbItem {
   std::shared_ptr<mindspore::Primitive> prim_;
   CNodePtr cnode_;
   std::unique_ptr<schema::CNodeT> dst_node_;
-}
+};
 
 int AnfExporter::Anf2Fb(const FuncGraphPtr &func_graph, const std::unique_ptr<schema::MetaGraphT> &meta_graphT,
                         const size_t &subgraph_index, const bool &keep_graph, const bool &copy_primitive) {
