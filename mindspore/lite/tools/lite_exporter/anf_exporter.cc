@@ -431,12 +431,13 @@ bool AnfExporter::CaseToContinue(const string &prim_name) {
 
 struct Anf2FbItem {
  public:
-  Anf2FbItem(std::shared_ptr<mindspore::Primitive> &prim, CNodePtr cnode, std::unique_ptr<schema::CNodeT> &dst_node)
+  Anf2FbItem(const std::shared_ptr<mindspore::Primitive> &prim, CNodePtr cnode,
+             const std::unique_ptr<schema::CNodeT> &dst_node)
       : prim_(prim), cnode_(cnode), dst_node_(dst_node) {}
 
   std::shared_ptr<mindspore::Primitive> prim_;
   CNodePtr cnode_;
-  std::unique_ptr<schema::CNodeT> &dst_node_;
+  const std::unique_ptr<schema::CNodeT> &dst_node_;
 };
 
 int AnfExporter::Anf2Fb(const FuncGraphPtr &func_graph, const std::unique_ptr<schema::MetaGraphT> &meta_graphT,
@@ -481,7 +482,7 @@ int AnfExporter::Anf2Fb(const FuncGraphPtr &func_graph, const std::unique_ptr<sc
   for (const auto &item : convert_items) {
     auto prim = item.prim_;
     auto cnode = item.cnode_;
-    auto node = std::move(item.dst_node_);
+    auto node = std::move(const_cast<std::unique_ptr<schema::CNodeT>&>(item.dst_node_));
     std::unique_ptr<schema::PrimitiveT> primT;
 
     if (opt::CheckPrimitiveType(cnode, prim::kPrimReturn)) {
