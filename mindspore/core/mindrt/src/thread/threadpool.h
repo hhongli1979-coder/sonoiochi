@@ -119,7 +119,7 @@ class Worker {
 
  protected:
   void SetAffinity();
-  virtual void Run();
+  void Run();
   void YieldAndDeactive();
   virtual void WaitUntilActive();
 
@@ -148,7 +148,11 @@ class Worker {
   size_t worker_id_{0};
   std::vector<int> core_list_;
 };
-
+class ParallelBase {
+ public:
+  virtual void Run(std::vector<ParallelBase *> *next_tasks) = 0;
+  virtual ~ParallelBase() = default;
+};
 class MS_CORE_API ThreadPool {
  public:
   static ThreadPool *CreateThreadPool(size_t thread_num, const std::vector<int> &core_list = {});
@@ -164,6 +168,7 @@ class MS_CORE_API ThreadPool {
   int SyncRunFunc(const Func &func, Content content, int start, int end) const;
 
   virtual int ParallelLaunch(const Func &func, Content content, int task_num);
+  virtual int AsyncParallelLaunch(std::vector<ParallelBase *> *kernels, bool swap) { return THREAD_ERROR; }
 
   void DisableOccupiedActorThread() { occupied_actor_thread_ = false; }
   void SetActorThreadNum(size_t actor_thread_num) { actor_thread_num_ = actor_thread_num; }

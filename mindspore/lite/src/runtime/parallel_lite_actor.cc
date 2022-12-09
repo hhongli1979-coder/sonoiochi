@@ -53,9 +53,12 @@ void ParallelLiteActor::RunOpData(OpData<lite::Tensor> *inputs, mindspore::OpCon
   finish_ = false;
   output_data_count_ = 0;
 
-  for (size_t i = 0; i < begin_readly_indexs_.size(); i++) {
-    Async(kernels_actors_[begin_readly_indexs_[i]]->GetAID(), get_actor_mgr(), &mindspore::lite::KernelsActor::Run);
-  }
+  if (AsyncParallelLaunch(&begin_readly_tasks_, ctx_) != RET_OK) {
+    MS_LOG(ERROR) << "AsyncParallelLaunch failed, name: " << kernel_->name();
+    context->SetFailed(RET_ERROR);
+    return;
+  };
+
   return;
 }
 
@@ -70,8 +73,9 @@ void ParallelLiteActor::AddOutputDataCount() {
 
 void ParallelLiteActor::DelKernelsActors() {
   MS_LOG(INFO) << "start del KernelsActors.";
-  for (const auto &actor : kernels_actors_) {
-    mindspore::Terminate(actor->GetAID(), get_actor_mgr());
+  for (auto &actor : kernels_actors_) {
+    delete actor;
+    actor = nullptr;
   }
   kernels_actors_.clear();
   MS_LOG(INFO) << "end del KernelsActors.";
@@ -118,20 +122,16 @@ int ParallelLiteActor::KernelActorInit() {
     }
     graph_output_tensor.push_back(kernel_->out_tensors().at(arrow->from_output_index_));
   }
-  auto thread_pool = reinterpret_cast<ActorThreadPool *>(ctx_->thread_pool());
   size_t graph_output_size = graph_output_tensor.size();
 
-  int kernels_actor_num = 0;
   DelKernelsActors();
-  std::string kernels_actor_name = "_" + std::to_string(split_kernels.units.size()) + "_" + GetAID().Name();
   for (auto &unit : split_kernels.units) {
     if (unit.kernels.size() == 0) {
       MS_LOG(ERROR) << "kernels size is 0.";
       ret = RET_ERROR;
       break;
     }
-    auto kernels_actor = std::make_shared<KernelsActor>(
-      this, std::to_string(kernels_actor_num++) + kernels_actor_name + unit.kernels.front()->name(), unit.kernels);
+    auto kernels_actor = new (std::nothrow) KernelsActor(this, unit.kernels);
     if (kernels_actor == nullptr) {
       MS_LOG(ERROR) << "new kernels_actor failed.";
       ret = RET_ERROR;
@@ -156,10 +156,9 @@ int ParallelLiteActor::KernelActorInit() {
     kernels_actor->SetInActorIndexs(unit.input_indexs);
     kernels_actor->SetOutActorIndexs(unit.output_indexs);
     kernels_actor->SetIsSignleIn(unit.input_indexs.size() <= 1);
-    kernels_actor->set_thread_pool(thread_pool);
-    kernels_actor->set_actor_mgr(get_actor_mgr());
+    kernels_actor->SetActorMgr(get_actor_mgr());
     this->AddKernelsActor(kernels_actor);
-    (void)mindspore::Spawn(kernels_actor);
+    // (void)mindspore::Spawn(kernels_actor);
   }
   if (ret != RET_OK) {
     kernels_actors_.clear();
@@ -168,6 +167,25 @@ int ParallelLiteActor::KernelActorInit() {
     this->SetBeginReadlyIndexs(split_kernels.graph_input);
   }
 
+  for (auto &kernel_actor : kernels_actors_) {
+    kernel_actor->readly_tasks_.clear();
+    kernel_actor->readly_kernel_acotrs_.clear();
+    kernel_actor->no_readly_tasks_.clear();
+    kernel_actor->no_readly_kernel_acotrs_.clear();
+    for (size_t i = 0; i < kernel_actor->out_actors_indexs_.size(); i++) {
+      if (kernels_actors_[kernel_actor->out_actors_indexs_[i]]->is_single_in_) {
+        kernel_actor->readly_tasks_.push_back(kernels_actors_[kernel_actor->out_actors_indexs_[i]]);
+        kernel_actor->readly_kernel_acotrs_.push_back(kernel_actor->out_actors_indexs_[i]);
+      } else {
+        kernel_actor->no_readly_tasks_.push_back(kernels_actors_[kernel_actor->out_actors_indexs_[i]]);
+        kernel_actor->no_readly_kernel_acotrs_.push_back(kernel_actor->out_actors_indexs_[i]);
+      }
+    }
+  }
+  begin_readly_tasks_.clear();
+  for (size_t i = 0; i < begin_readly_indexs_.size(); i++) {
+    begin_readly_tasks_.push_back(kernels_actors_[begin_readly_indexs_[i]]);
+  }
   return ret;
 }
 
@@ -185,15 +203,7 @@ int ParallelLiteActor::PostInit() {
   return RET_OK;
 }
 
-void ParallelLiteActor::CheckReadyActors(const std::vector<size_t> &indices) {
-  for (size_t i = 0; i < indices.size(); i++) {
-    if (kernels_actors_[indices[i]]->GetReady()) {
-      Async(kernels_actors_[indices[i]]->GetAID(), get_actor_mgr(), &mindspore::lite::KernelsActor::Run);
-    }
-  }
-}
-
-void KernelsActor::Run() {
+void KernelsActor::Run(std::vector<ParallelBase *> *next_kernels) {
   mindspore::OpContext<lite::Tensor> *context = parallel_lite_actor_->OpContext();
   const KernelCallBack &before = *reinterpret_cast<const KernelCallBack *>(context->kernel_call_back_before_);
   const KernelCallBack &after = *reinterpret_cast<const KernelCallBack *>(context->kernel_call_back_after_);
@@ -207,13 +217,19 @@ void KernelsActor::Run() {
       return;
     }
   }
-  parallel_lite_actor_->CheckReadyActors(out_actors_indexs_);
+  std::for_each(no_readly_tasks_.begin(), no_readly_tasks_.end(), [&next_kernels](auto kernel_actor) {
+    if (kernel_actor->GetReady()) {
+      next_kernels->emplace_back(kernel_actor);
+    }
+  });
+  next_kernels->reserve(next_kernels->size() + readly_tasks_.size());
+  std::copy(readly_tasks_.begin(), readly_tasks_.end(), std::back_inserter(*next_kernels));
 
   if (have_output_) {
     auto output_size = output_data_arrows_.size();
     for (size_t i = 0; i < output_size; ++i) {
       auto data = outputs_data_[i];
-      Async(output_data_arrows_[i]->to_op_id_, get_actor_mgr(), &mindspore::OpActor<Tensor>::RunOpData, data.get(),
+      Async(output_data_arrows_[i]->to_op_id_, GetActorMgr(), &mindspore::OpActor<Tensor>::RunOpData, data.get(),
             context);
       parallel_lite_actor_->AddOutputDataCount();
     }
