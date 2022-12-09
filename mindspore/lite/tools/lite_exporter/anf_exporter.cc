@@ -429,13 +429,19 @@ bool AnfExporter::CaseToContinue(const string &prim_name) {
          prim_name == mindspore::ops::kNameMakeTuple || prim_name == "make_tuple";
 }
 
+struct Anf2FbItem {
+  std::shared_ptr<mindspore::Primitive> prim_;
+  CNodePtr cnode_;
+  std::unique_ptr<schema::CNodeT> dst_node_;
+}
+
 int AnfExporter::Anf2Fb(const FuncGraphPtr &func_graph, const std::unique_ptr<schema::MetaGraphT> &meta_graphT,
                         const size_t &subgraph_index, const bool &keep_graph, const bool &copy_primitive) {
   MS_CHECK_TRUE_MSG(func_graph != nullptr, RET_NULL_PTR, "func_graph is nullptr");
   MS_CHECK_TRUE_MSG(meta_graphT != nullptr, RET_NULL_PTR, "meta_graphT is nullptr");
   int ret = RET_OK;
   auto cnodes = InsertCallNode(func_graph);
-  std::list<CNodePtr> convert_nodes;
+  std::list<Anf2FbItem> convert_items;
 
   for (const auto &cnode : cnodes) {
     auto prim = GetValueNode<std::shared_ptr<mindspore::Primitive>>(cnode->input(kPrimIndex));
@@ -446,7 +452,7 @@ int AnfExporter::Anf2Fb(const FuncGraphPtr &func_graph, const std::unique_ptr<sc
     ret = RemoveIfDepend(cnode);
     if (ret != RET_OK) {
       MS_LOG(ERROR) << "RemoveIfDepend failed";
-      break;
+      return ret;
     }
     if (CaseToContinue(prim->name())) {
       continue;
@@ -454,25 +460,24 @@ int AnfExporter::Anf2Fb(const FuncGraphPtr &func_graph, const std::unique_ptr<sc
     ret = RemoveIfMakeTuple(cnode);
     if (ret != RET_OK) {
       MS_LOG(ERROR) << "RemoveIfMakeTuple failed";
-      break;
+      return ret;
     }
-    convert_nodes.push_back(cnode);
-  }
-
-  for (const auto &cnode : convert_nodes) {
-    auto prim = GetValueNode<std::shared_ptr<mindspore::Primitive>>(cnode->input(kPrimIndex));
-    if (prim == nullptr) {
-      MS_LOG(ERROR) << "get prim from value node failed.";
-      return RET_ERROR;
-    }
-    std::unique_ptr<schema::PrimitiveT> primT;
-
     auto node = std::make_unique<schema::CNodeT>();
     if (node == nullptr) {
       MS_LOG(ERROR) << "object failed to be constructed";
-      ret = RET_MEMORY_FAILED;
-      break;
+      return RET_MEMORY_FAILED;
     }
+
+    Anf2FbItem convert_item(prim, cnode, node);
+    convert_items.push_back(convert_item);
+  }
+
+  for (const auto &item : convert_items) {
+    auto prim = item.prim_;
+    auto cnode = item.cnode_;
+    auto node = item.dst_node_;
+    std::unique_ptr<schema::PrimitiveT> primT;
+
     if (opt::CheckPrimitiveType(cnode, prim::kPrimReturn)) {
       node->name = mindspore::ops::kNameReturn;
       ret = SetSubGraphOutputIndex(cnode, subgraph_index, meta_graphT, node.get());
@@ -483,9 +488,8 @@ int AnfExporter::Anf2Fb(const FuncGraphPtr &func_graph, const std::unique_ptr<sc
       ret = SetTailCallForReturn(cnode);
       if (ret != RET_OK) {
         MS_LOG(ERROR) << "SetTailCallForReturn failed";
-        return ret;
+        break;
       }
-
       continue;
     }
     primT = GetPrimitiveT(cnode->input(kPrimIndex));
@@ -504,7 +508,7 @@ int AnfExporter::Anf2Fb(const FuncGraphPtr &func_graph, const std::unique_ptr<sc
     ret = ExportPartialNode(meta_graphT, keep_graph, copy_primitive, cnode, node);
     if (ret != RET_OK) {
       MS_LOG(ERROR) << "ExportPartialNode failed.";
-      return ret;
+      break;
     }
 
     ret = SetOpOutputNode(cnode, meta_graphT, node.get());
