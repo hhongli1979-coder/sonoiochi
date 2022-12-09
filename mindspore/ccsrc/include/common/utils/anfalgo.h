@@ -281,7 +281,10 @@ class COMMON_EXPORT AnfAlgo {
 
   // Get jit level from func_graph
   static std::string GetJitLevel(const FuncGraphPtr &func_graph);
+
   static bool IsDynamicSequence(const abstract::AbstractBasePtr &abstract);
+  static bool HasTupleInput(const CNodePtr &node);
+  static bool HasDynamicTupleInput(const CNodePtr &node);
 };
 }  // namespace common
 }  // namespace mindspore

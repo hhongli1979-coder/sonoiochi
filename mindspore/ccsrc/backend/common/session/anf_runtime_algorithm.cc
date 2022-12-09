@@ -125,6 +125,18 @@ tensor::TensorPtr GetForwardOutputTensor(const AnfNodePtr &node) {
 }
 }  // namespace
 
+namespace {
+size_t GetOutputTensorNumByKernelInfo(const AnfNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(node);
+  MS_EXCEPTION_IF_NULL(node->kernel_info());
+  auto kernel_info = dynamic_cast<device::KernelInfo *>(node->kernel_info());
+  MS_EXCEPTION_IF_NULL(kernel_info);
+  const auto &build_info = kernel_info->GetMutableSelectKernelBuildInfo();
+  MS_EXCEPTION_IF_NULL(build_info);
+  return build_info->GetAllOutputDeviceTypes().size();
+}
+}  // namespace
+
 AnfNodePtr AnfRuntimeAlgorithm::MakeMonadValueNode(const KernelGraphPtr &kg) {
   MS_EXCEPTION_IF_NULL(kg);
   return kg->NewValueNode(kUMonad->ToAbstract(), kUMonad);
@@ -168,7 +180,38 @@ void AnfRuntimeAlgorithm::KeepOrder(const KernelGraphPtr &kg, const AnfNodePtr &
   }
 }
 
-size_t AnfRuntimeAlgorithm::GetOutputTensorNum(const AnfNodePtr &node) { return AnfUtils::GetOutputTensorNum(node); }
+size_t AnfRuntimeAlgorithm::GetOutputTensorNum(const AnfNodePtr &node) {
+  // this function was moved to AnfUtils.
+  MS_EXCEPTION_IF_NULL(node);
+  const auto &kernel_info = node->kernel_info();
+  if (kernel_info == nullptr || (!kernel_info->has_build_info())) {
+    return 1;
+  }
+
+  size_t res;
+  TypePtr type = node->Type();
+  if (type == nullptr) {
+    res = 0;
+  } else if (type->isa<Tuple>()) {
+    res = GetOutputTensorNumByKernelInfo(node);
+  } else if (type->isa<TypeNone>()) {
+    res = 0;
+  } else if (type->isa<CSRTensorType>()) {
+    // Currently, CSRTensor only supports 2-D matrix (shape has 2 values). 5 outputs = 3 Tensors + 2 shape values.
+    constexpr size_t kCSRTensorOutputNum = 5;
+    res = kCSRTensorOutputNum;
+  } else if (type->isa<COOTensorType>()) {
+    // Currently, COOTensor only supports 2-D matrix (shape has 2 values). 4 outputs = 2 Tensors + 2 shape values.
+    constexpr size_t kCOOTensorOutputNum = 4;
+    res = kCOOTensorOutputNum;
+  } else if (AnfUtils::NeedJumpMonadOutput(node) && type->isa<MonadType>()) {
+    // Some nodes could have monad outputs like RpcRecv. We need to jump these outputs.
+    res = 0;
+  } else {
+    res = 1;
+  }
+  return res;
+}
 
 size_t AnfRuntimeAlgorithm::GetOutputTensorMemSize(const AnfNodePtr &node, size_t output_index) {
   MS_EXCEPTION_IF_NULL(node);
@@ -1546,10 +1589,10 @@ TypeId AnfRuntimeAlgorithm::GetOutputObjectType(const AnfNodePtr &node, size_t o
   return AnfAlgo::GetAbstractObjectType(abstract);
 }
 
-TypeId AnfRuntimeAlgorithm::GetInputObjectType(const AnfNodePtr &node, size_t input_idx) {
+TypeId AnfRuntimeAlgorithm::GetInputObjectType(const CNodePtr &node, size_t input_idx) {
   MS_EXCEPTION_IF_NULL(node);
-  auto input_node_with_index = common::AnfAlgo::GetPrevNodeOutput(node, input_idx);
-  return AnfAlgo::GetOutputObjectType(input_node_with_index.first, input_node_with_index.second);
+  auto input_node = common::AnfAlgo::GetInputNode(node, input_idx);
+  return AnfAlgo::GetAbstractObjectType(input_node->abstract());
 }
 
 std::vector<TypeId> AnfRuntimeAlgorithm::GetAllInputObjectType(const AnfNodePtr &node) {
@@ -1557,17 +1600,18 @@ std::vector<TypeId> AnfRuntimeAlgorithm::GetAllInputObjectType(const AnfNodePtr 
   if (!node->isa<CNode>()) {
     MS_LOG(EXCEPTION) << node->DebugString() << "anf_node is not CNode." << trace::DumpSourceLines(node);
   }
+  auto cnode = node->cast<CNodePtr>();
   std::vector<TypeId> obj_types;
-  auto input_num = common::AnfAlgo::GetInputTensorNum(node->cast<CNodePtr>());
+  auto input_num = common::AnfAlgo::GetInputTensorNum(cnode);
   for (size_t index = 0; index < input_num; ++index) {
-    obj_types.push_back(AnfAlgo::GetInputObjectType(node, index));
+    obj_types.push_back(AnfAlgo::GetInputObjectType(cnode, index));
   }
   return obj_types;
 }
 
 std::vector<TypeId> AnfRuntimeAlgorithm::GetAllOutputObjectType(const AnfNodePtr &node) {
   std::vector<TypeId> obj_types;
-  auto output_num = AnfAlgo::GetOutputTensorNum(node);
+  auto output_num = common::AnfAlgo::GetOutputElementNum(node);
   for (size_t index = 0; index < output_num; ++index) {
     obj_types.push_back(AnfAlgo::GetOutputObjectType(node, index));
   }

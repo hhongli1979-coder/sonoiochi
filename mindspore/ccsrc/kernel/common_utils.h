@@ -445,8 +445,12 @@ std::vector<kernel::KernelAttr> SelectKernelObjectType(
   const CNodePtr &kernel_node, const std::vector<kernel::KernelAttr> &selected_kernel_attr_list);
 BACKEND_EXPORT KernelObjectType TypeIdToKernelObjectType(const TypeId &type_id);
 BACKEND_EXPORT std::vector<KernelObjectType> TypeIdToKernelObjectType(const std::vector<TypeId> &type_ids);
+KernelObjectType TypeIdToKernelObjectTypeForTupleUnfold(const TypeId &type_id);
+std::vector<KernelObjectType> TypeIdToKernelObjectTypeForTupleUnfold(const std::vector<TypeId> &type_ids);
 TypeId KernelObjectTypeToTypeId(const KernelObjectType &object_type);
 KernelObjectType StringToKernelObjectType(const std::string &object_type);
+
+void UnfoldKernelBuildInfo(const CNodePtr &kernel_node);
 
 template <typename Derived>
 class MatchKernelHelper {

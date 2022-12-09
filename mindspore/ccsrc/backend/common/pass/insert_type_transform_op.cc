@@ -294,7 +294,8 @@ const AnfNodePtr InsertTypeTransformOp::Process(const FuncGraphPtr &func_graph, 
   for (size_t i = 0; i < common::AnfAlgo::GetInputNum(cnode); ++i) {
     const auto &input_node = common::AnfAlgo::GetInputNode(cnode, i);
     // Skip for monad input.
-    if (HasAbstractMonad(input_node)) {
+    if (HasAbstractMonad(input_node) || (node->kernel_info() == nullptr) ||
+        !dynamic_cast<device::KernelInfo *>(node->kernel_info())) {
       new_input_list.push_back(input_node);
       continue;
     }
@@ -373,7 +374,6 @@ AnfNodePtrList InsertTypeTransformOp::ProcessTupleUnfoldToTupleUnfold(const Func
   int64_t unfold_num = SplitTupleInputs(func_graph, input, &plant_inputs);
   MS_LOG(DEBUG) << "Transform tuple unfold input: " << input->fullname_with_scope() << " to " << unfold_num
                 << " inputs.";
-
   return plant_inputs;
 }
 
