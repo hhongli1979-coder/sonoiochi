@@ -482,7 +482,7 @@ int AnfExporter::Anf2Fb(const FuncGraphPtr &func_graph, const std::unique_ptr<sc
   for (const auto &item : convert_items) {
     auto prim = item.prim_;
     auto cnode = item.cnode_;
-    auto node = std::move(const_cast<std::unique_ptr<schema::CNodeT>&>(item.dst_node_));
+    auto node = std::move(const_cast<std::unique_ptr<schema::CNodeT> &>(item.dst_node_));
     std::unique_ptr<schema::PrimitiveT> primT;
 
     if (opt::CheckPrimitiveType(cnode, prim::kPrimReturn)) {
