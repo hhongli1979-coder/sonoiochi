@@ -1,5 +1,6 @@
 #!/bin/bash
 source ./scripts/base_functions.sh
+source ./scripts/run_benchmark_python.sh
 
 # Run converter on x86 platform:
 function Run_Converter() {
@@ -154,4 +155,15 @@ fi
 
 echo "Run_x86_cloud is ended"
 Print_Benchmark_Result $run_benchmark_result_file
+
+# run python ST
+if [[ $backend == "all" || $backend == "x86_cloud_onnx" ]]; then
+  Run_python_ST ${basepath} ${x86_path} ${ms_models_path} "${x86_cfg_file_list[*]}" "CPU"
+  Run_python_status=$?
+  if [[ ${Run_python_status} != 0 ]];then
+      echo "Run_python_status failed"
+      isFailed=1
+  fi
+fi
+
 exit ${isFailed}
