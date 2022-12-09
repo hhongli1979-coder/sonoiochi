@@ -118,6 +118,12 @@ const BaseRef ConvertTupleInputToDynamicInput::DefinePattern() const {
 
 const AnfNodePtr ConvertTupleInputToDynamicInput::Process(const FuncGraphPtr &func_graph, const AnfNodePtr &node,
                                                           const EquivPtr &) const {
+  auto kernel_graph = func_graph->cast<KernelGraphPtr>();
+  // skip the pass only on CPU platform for now
+  if (kernel_graph == nullptr || kernel_graph->device_target() == device::DeviceType::kCPU) {
+    MS_LOG_WARNING << "skip pass ConvertTupleInputToDynamicInput on CPU platform";
+    return nullptr;
+  }
   if (node == nullptr || !node->isa<CNode>() || !AnfUtils::IsRealKernel(node)) {
     return nullptr;
   }

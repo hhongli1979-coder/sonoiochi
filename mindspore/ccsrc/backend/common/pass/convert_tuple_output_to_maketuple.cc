@@ -58,6 +58,12 @@ const BaseRef ConvertTupleOutputToMaketuple::DefinePattern() const {
 
 const AnfNodePtr ConvertTupleOutputToMaketuple::Process(const FuncGraphPtr &func_graph, const AnfNodePtr &node,
                                                         const EquivPtr &) const {
+  auto kgraph = func_graph->cast<KernelGraphPtr>();
+  // skip the pass only on CPU platform for now
+  if (kgraph == nullptr || kgraph->device_target() == device::DeviceType::kCPU){
+    MS_LOG_WARNING << "skip pass ConvertTupleOutputToMaketuple on CPU platform";
+    return nullptr;
+  }
   if (node == nullptr || !node->isa<CNode>()) {
     return nullptr;
   }
