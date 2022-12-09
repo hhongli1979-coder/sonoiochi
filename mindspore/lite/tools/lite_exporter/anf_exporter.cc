@@ -431,12 +431,12 @@ bool AnfExporter::CaseToContinue(const string &prim_name) {
 
 struct Anf2FbItem {
  public:
-  Anf2FbItem(std::shared_ptr<mindspore::Primitive> prim, CNodePtr cnode, std::unique_ptr<schema::CNodeT> dst_node)
+  Anf2FbItem(std::shared_ptr<mindspore::Primitive> &prim, CNodePtr cnode, std::unique_ptr<schema::CNodeT> &dst_node)
       : prim_(prim), cnode_(cnode), dst_node_(dst_node) {}
-      
+
   std::shared_ptr<mindspore::Primitive> prim_;
   CNodePtr cnode_;
-  std::unique_ptr<schema::CNodeT> dst_node_;
+  std::unique_ptr<schema::CNodeT> &dst_node_;
 };
 
 int AnfExporter::Anf2Fb(const FuncGraphPtr &func_graph, const std::unique_ptr<schema::MetaGraphT> &meta_graphT,
