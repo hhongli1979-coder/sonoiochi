@@ -359,6 +359,7 @@ void SetStridedSliceSplitStrategy(const std::vector<AnfNodePtr> &all_nodes) {
     auto slice_prim = GetCNodePrimitive(cnode);
     MS_EXCEPTION_IF_NULL(slice_prim);
     if (slice_prim->HasAttr(FUNC_GRAPH_FLAG_STRIDED_SLICE)) {
+      ParallelContext::GetInstance()->set_enable_micro_interleaved(true);
       SetStridedSliceStrategy(cnode);
     }
   }
@@ -511,6 +512,36 @@ void SetCastForParamNotRecompute(const std::vector<AnfNodePtr> &all_nodes) {
     }
   }
 }
+
+void AddNodeFusionInfo(const CNodePtr &node, const CNodePtr &comm_node, const std::string &backward_comm_name,
+                       int32_t fusion_id) {
+  if (fusion_id <= 0) {
+    return;
+  }
+  if (GetValueNode<PrimitivePtr>(comm_node->input(0))->HasAttr(GROUP)) {
+    auto comm_group = GetValue<std::string>(GetValueNode<PrimitivePtr>(comm_node->input(0))->GetAttr(GROUP));
+    std::string fusion_key = backward_comm_name + "_" + comm_group + "_" + std::to_string(fusion_id);
+    if (!IsPrimitiveCNode(node, prim::kPrimLoad)) {
+      node->AddPrimalAttr(kRelatedFusionKey, MakeValue<std::string>(fusion_key));
+      node->AddPrimalAttr(kRelatedNodeId, MakeValue<std::string>(node->UniqueId()));
+      return;
+    }
+    auto func_graph = node->func_graph();
+    MS_EXCEPTION_IF_NULL(func_graph);
+    auto manager = func_graph->manager();
+    MS_EXCEPTION_IF_NULL(manager);
+    auto user_set = manager->node_users()[node];
+    for (auto &pair : user_set) {
+      if (!IsPrimitiveCNode(pair.first)) {
+        continue;
+      }
+      auto next_cnode = pair.first->cast<CNodePtr>();
+      next_cnode->AddPrimalAttr(kRelatedFusionKey, MakeValue<std::string>(fusion_key));
+      next_cnode->AddPrimalAttr(kRelatedNodeId, MakeValue<std::string>(node->UniqueId()));
+    }
+  }
+}
+
 
 std::shared_ptr<Value> GetAttrsFromAnfNode(const std::shared_ptr<AnfNode> &node, const string &key) {
   if (!node) return nullptr;

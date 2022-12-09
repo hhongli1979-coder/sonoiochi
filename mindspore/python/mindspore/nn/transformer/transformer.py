@@ -843,6 +843,7 @@ class MultiHeadAttention(Cell):
                  use_past=False,
                  parallel_config=default_dpmp_config):
         super(MultiHeadAttention, self).__init__()
+        self._using_softmax_3d = hidden_size > 1024
         if _get_parallel_mode() in (ParallelMode.AUTO_PARALLEL,) and _is_sharding_propagation():
             _check_config(parallel_config)
             self.is_parallel_mode = _get_parallel_mode() in (
@@ -1009,7 +1010,10 @@ class MultiHeadAttention(Cell):
             self.prob_dropout.shard(
                 ((parallel_config.data_parallel, parallel_config.model_parallel, 1, 1),))
             self.softmax = nn.Softmax().to_float(softmax_compute_type)
-            self.softmax.softmax.shard(((parallel_config.data_parallel, parallel_config.model_parallel, 1),))
+            if self._using_softmax_3d:
+                self.softmax.softmax.shard(((parallel_config.data_parallel, parallel_config.model_parallel, 1),))
+            else:
+                self.softmax.softmax.shard(((parallel_config.data_parallel, parallel_config.model_parallel, 1, 1),))
             self.expand_dims = P.ExpandDims().shard(((parallel_config.data_parallel, 1, 1),))
 
             # Query
@@ -1260,14 +1264,17 @@ class MultiHeadAttention(Cell):
 
         adder = self.mul(multiplu_out, self.multiply_data)
         attention_scores = self.add(adder, score)
-
-        shape = F.shape(attention_scores)
-        # attention probs
-        attention_probs = self.softmax(
-            F.reshape(attention_scores,
-                      (shape[0], -1, shape[-1])))
-        attention_probs = P.Cast()(attention_probs, ori_dtype)
-        attention_probs = F.reshape(attention_probs, shape)
+        if self._using_softmax_3d:
+            shape = F.shape(attention_scores)
+            # attention probs
+            attention_probs = self.softmax(
+                F.reshape(attention_scores,
+                        (shape[0], -1, shape[-1])))
+            attention_probs = P.Cast()(attention_probs, ori_dtype)
+            attention_probs = F.reshape(attention_probs, shape)
+        else:
+            attention_probs = self.softmax(attention_scores)
+            attention_probs = P.Cast()(attention_probs, ori_dtype)
 
         attention_probs = self.prob_dropout(attention_probs)
         # Weighted sum output [bs, num_heads, seq_length, size_per_head]
