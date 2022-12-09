@@ -467,19 +467,6 @@ int AnfExporter::Anf2Fb(const FuncGraphPtr &func_graph, const std::unique_ptr<sc
     }
     std::unique_ptr<schema::PrimitiveT> primT;
 
-    // ret = RemoveIfDepend(cnode);
-    // if (ret != RET_OK) {
-    //   MS_LOG(ERROR) << "RemoveIfDepend failed";
-    //   break;
-    // }
-    // if (CaseToContinue(prim->name())) {
-    //   continue;
-    // }
-    // ret = RemoveIfMakeTuple(cnode);
-    // if (ret != RET_OK) {
-    //   MS_LOG(ERROR) << "RemoveIfMakeTuple failed";
-    //   break;
-    // }
     auto node = std::make_unique<schema::CNodeT>();
     if (node == nullptr) {
       MS_LOG(ERROR) << "object failed to be constructed";
