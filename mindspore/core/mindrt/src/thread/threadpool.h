@@ -148,7 +148,11 @@ class Worker {
   size_t worker_id_{0};
   std::vector<int> core_list_;
 };
-
+class ParallelBase {
+ public:
+  virtual void Run(std::vector<ParallelBase *> *next_tasks) = 0;
+  virtual ~ParallelBase() = default;
+};
 class MS_CORE_API ThreadPool {
  public:
   static ThreadPool *CreateThreadPool(size_t thread_num, const std::vector<int> &core_list = {});
@@ -164,6 +168,7 @@ class MS_CORE_API ThreadPool {
   int SyncRunFunc(const Func &func, Content content, int start, int end) const;
 
   virtual int ParallelLaunch(const Func &func, Content content, int task_num);
+  virtual int AsyncParallelLaunch(std::vector<ParallelBase *> *kernels, bool swap) { return 0; }
 
   void DisableOccupiedActorThread() { occupied_actor_thread_ = false; }
   void SetActorThreadNum(size_t actor_thread_num) { actor_thread_num_ = actor_thread_num; }
@@ -207,6 +212,8 @@ class MS_CORE_API ThreadPool {
     for (size_t i = 0; i < thread_num; ++i) {
       workers_[start + i]->CreateThread();
       THREAD_INFO("create kernel thread[%zu]", i);
+
+      thread_ids_.emplace_back(workers_[start + i]->thread_id());
     }
     return THREAD_OK;
   }
@@ -224,6 +231,7 @@ class MS_CORE_API ThreadPool {
   Worker *CurrentWorker(size_t *index) const;
   Worker *CurrentWorker() const;
 
+  std::vector<std::thread::id> thread_ids_;
   std::mutex pool_mutex_;
   std::vector<Worker *> workers_;
   std::vector<std::unique_ptr<HQueue<TaskSplit>>> task_queues_;

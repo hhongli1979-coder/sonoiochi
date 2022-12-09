@@ -105,6 +105,8 @@ struct InnerContext : public Context {
 };
 
 int ParallelLaunch(const Context *context, const Func &func, Content content, int task_num);
+
+int AsyncParallelLaunch(std::vector<ParallelBase *> *kernels, const Context *context);
 }  // namespace mindspore::lite
 
 #endif  // MINDSPORE_LITE_SRC_RUNTIME_INNER_CONTEXT_H_

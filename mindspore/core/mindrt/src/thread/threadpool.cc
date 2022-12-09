@@ -287,7 +287,27 @@ int ThreadPool::ParallelLaunch(const Func &func, Content content, int task_num) 
   }
   return THREAD_OK;
 }
+/*
+int ThreadPool::AsyncParallelLaunch(const Func &func, int task_num) {
+  // if single thread, run master thread
+  if (task_num <= 0) {
+    return THREAD_OK;
+  }
 
+  // distribute task to the KernelThread and the idle ActorThread,
+  // if the task num is greater than the KernelThread num
+  THREAD_DEBUG("launch: %d", task_num);
+  Task task = {func, nullptr};
+  std::vector<TaskSplit> task_list;
+  for (int i = 0; i < task_num; ++i) {
+    (void)task_list.emplace_back(TaskSplit{&task, i});
+  }
+  Worker *curr = CurrentWorker();
+  DistributeTask(&task_list, &task, task_num, curr);
+
+  return THREAD_OK;
+}
+*/
 void ThreadPool::SyncRunTask(Task *task, int start_num, int task_num) const {
   // run task sequentially
   // if the current thread is not the actor thread
