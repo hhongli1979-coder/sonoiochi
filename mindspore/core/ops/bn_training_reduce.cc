@@ -45,6 +45,12 @@ abstract::TupleShapePtr BNTrainingReduceInferShape(const PrimitivePtr &primitive
   auto input_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape());
   auto shape = input_shape[kShape];
 
+  if (IsDynamicRank(x_shape)) {
+    auto dyn_rank_shape_ptr = std::make_shared<abstract::Shape>(ShapeVector{abstract::Shape::kShapeDimAny});
+    return std::make_shared<abstract::TupleShape>(
+      std::vector<abstract::BaseShapePtr>{dyn_rank_shape_ptr, dyn_rank_shape_ptr});
+  }
+
   constexpr auto kInputDim = 4;
   (void)CheckAndConvertUtils::CheckInteger("x_dim", SizeToLong(shape.size()), kEqual, kInputDim, primitive->name());
   auto data_format_ptr = primitive->GetAttr("format");
@@ -55,9 +61,9 @@ abstract::TupleShapePtr BNTrainingReduceInferShape(const PrimitivePtr &primitive
     c_axis = kInputIndex3;
   }
   ShapeVector batch = {shape[c_axis]};
+
   abstract::ShapePtr sum_shape;
   abstract::ShapePtr square_sum_shape;
-
   sum_shape = std::make_shared<abstract::Shape>(batch);
   square_sum_shape = std::make_shared<abstract::Shape>(batch);
   return std::make_shared<abstract::TupleShape>(std::vector<abstract::BaseShapePtr>{sum_shape, square_sum_shape});

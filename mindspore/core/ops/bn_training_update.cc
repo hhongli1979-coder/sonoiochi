@@ -63,6 +63,12 @@ abstract::TupleShapePtr BNTrainingUpdateInferShape(const PrimitivePtr &primitive
   if (data_format == static_cast<int64_t>(Format::NHWC)) {
     c_axis = kInputIndex3;
   }
+  if (IsDynamicRank(x_shape)) {
+    auto x_shape_ptr = std::make_shared<abstract::Shape>(ShapeVector{abstract::Shape::kShapeDimAny});
+    auto var_shape_ptr = std::make_shared<abstract::Shape>(ShapeVector{abstract::Shape::kShapeDimAny});
+    std::make_shared<abstract::TupleShape>(
+      std::vector<abstract::BaseShapePtr>{x_shape_ptr, var_shape_ptr, var_shape_ptr, var_shape_ptr, var_shape_ptr});
+  }
   // input_x rank must be equal to 4
   (void)CheckAndConvertUtils::CheckInteger("input_x rank", SizeToLong(input_x_shape.size()), kEqual, 4, prim_name);
   // sum rank must be equal to 1
