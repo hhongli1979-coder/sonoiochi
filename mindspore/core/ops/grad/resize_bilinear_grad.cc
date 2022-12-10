@@ -116,5 +116,7 @@ AbstractBasePtr ResizeBilinearGradInfer(const abstract::AnalysisEnginePtr &, con
 }
 
 REGISTER_PRIMITIVE_EVAL_IMPL(ResizeBilinearGrad, prim::kPrimResizeBilinearGrad, ResizeBilinearGradInfer, nullptr, true);
+REGISTER_PRIMITIVE_EVAL_IMPL(ResizeBilinearGrad, prim::kPrimResizeBilinearV2Grad, ResizeBilinearGradInfer, nullptr,
+                             true);
 }  // namespace ops
 }  // namespace mindspore

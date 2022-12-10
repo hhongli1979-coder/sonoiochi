@@ -113,5 +113,7 @@ AbstractBasePtr BCEWithLogitsLossInfer(const abstract::AnalysisEnginePtr &, cons
   return std::make_shared<abstract::AbstractTensor>(output_type, output_shape->shape());
 }
 REGISTER_PRIMITIVE_EVAL_IMPL(BCEWithLogitsLoss, prim::kPrimBCEWithLogitsLoss, BCEWithLogitsLossInfer, nullptr, true);
+REGISTER_PRIMITIVE_EVAL_IMPL(BCEWithLogitsLoss, prim::kPrimSigmoidCrossEntropyWithLogitsV2, BCEWithLogitsLossInfer,
+                             nullptr, true);
 }  // namespace ops
 }  // namespace mindspore
