@@ -26,6 +26,8 @@ namespace mindspore {
 /// \brief QuantizationParam defines tensor quantization param of MindSpore.
 class MS_CORE_API QuantizationParam : public Value {
  public:
+  QuantizationParam();
+
   explicit QuantizationParam(const std::string &quant_algo_name) : quant_algo_name_(quant_algo_name) {}
   ~QuantizationParam() = default;
 
