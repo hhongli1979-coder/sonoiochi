@@ -450,7 +450,7 @@ void GradExecutor::HandleInputArgsForTopCell(const InputArgsInfoPtr &input_args_
       continue;
     }
     auto new_param = curr_g()->add_parameter();
-    (void)input_param_values.emplace_back(v);
+    (void)input_param_values.emplace_back(ShallowCopyTensorValue(v));
     auto param_i_abs = v->ToAbstract();
     MS_EXCEPTION_IF_NULL(param_i_abs);
     param_i_abs = param_i_abs->Broaden();
