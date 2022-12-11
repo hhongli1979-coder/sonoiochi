@@ -36,6 +36,7 @@
 #include "base/base_ref_utils.h"
 #include "include/common/debug/dump_proto.h"
 #include "include/common/utils/parallel_context.h"
+#include "backend/common/recompute/recompute.h"
 #ifdef ENABLE_DEBUGGER
 #include "debug/debugger/debugger.h"
 #endif
@@ -515,6 +516,11 @@ GraphId GraphCompiler::CompileGraphImpl(const KernelGraphPtr &graph, const Devic
   EmbeddingCacheScheduler::GetInstance().SetEmbedCachedParamAddress(device_context, graph);
 #endif
 
+  if (ms_context->get_param<bool>(MS_CTX_ENABLE_AUTO_RECOMPUTE)) {
+    auto_recompute::RecomputeV2 recompute;
+    recompute.Run(graph);
+    device_context->kernel_executor_->OptimizeExecutionOrder(graph);
+  }
   // dynamic shape pass of graphmode
   auto kernel_graph = graph->cast<KernelGraphPtr>();
   MS_EXCEPTION_IF_NULL(kernel_graph);
