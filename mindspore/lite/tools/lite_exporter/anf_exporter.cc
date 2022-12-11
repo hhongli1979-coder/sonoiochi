@@ -541,11 +541,11 @@ int AnfExporter::Anf2Fb(const FuncGraphPtr &func_graph, const std::unique_ptr<sc
       break;
     }
 
-    auto status = SetPostTrainOutputTensorType(meta_graphT, prim, node);
-    if (status != RET_OK) {
-      MS_LOG(ERROR) << "Set quant output tensor data type failed";
-      break;
-    }
+    // auto status = SetPostTrainOutputTensorType(meta_graphT, prim, node);
+    // if (status != RET_OK) {
+    //   MS_LOG(ERROR) << "Set quant output tensor data type failed";
+    //   break;
+    // }
 
     meta_graphT->nodes.push_back(std::move(node));
     meta_graphT->subGraph.at(subgraph_index)->nodeIndices.push_back(node_idx_++);
