@@ -137,6 +137,7 @@ from .array_func import (
     lstsq,
     mvlgamma,
     argsort,
+    sort,
 )
 from .parameter_func import (
     assign,
