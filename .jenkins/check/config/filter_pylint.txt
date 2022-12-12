@@ -71,6 +71,8 @@
 "mindspore/mindspore/python/mindspore/common/tensor.py"                                                                  "redefined-builtin"
 "mindspore/mindspore/python/mindspore/ops/function/array_func.py"                                                        "redefined-builtin"
 "mindspore/mindspore/python/mindspore/ops/operations/array_ops.py"                                                       "redefined-builtin"
+"mindspore/mindspore/python/mindspore/ops/_op_impl/aicpu/cast.py"                                                        "astroid-error"
+"mindspore/mindspore/python/mindspore/ops/_op_impl/cpu/cast.py"                                                          "astroid-error"
 
 # MindData
 "mindspore/mindspore/python/mindspore/dataset/__init__.py"                                                               "redefined-builtin"

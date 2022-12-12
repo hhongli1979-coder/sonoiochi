@@ -332,6 +332,7 @@ class Cast(PrimitiveWithInfer):
     def __init__(self):
         # if primitive need setattr in __infer__ need add this flag
         """Initialize Cast"""
+        self.add_prim_attr("cust_aicpu", self.name)
         self.init_prim_io_names(inputs=['x', 'dst_type'], outputs=['output'])
 
     def check_elim(self, x, dtype):
