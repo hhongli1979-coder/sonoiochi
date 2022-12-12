@@ -1910,6 +1910,8 @@ void DfGraphConvertor::SetOpInput(const OpAdapterPtr &adpt, const CNodePtr &node
       AddGraphConstInput(handles[0].op);
     }
   }
+  // Convert attr to input.
+  adpt->setInput(src, node);
 }
 
 void DfGraphConvertor::AddGraphConstInput(const OperatorPtr &op) {
