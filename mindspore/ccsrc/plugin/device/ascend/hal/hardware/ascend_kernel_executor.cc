@@ -102,6 +102,14 @@ void AscendKernelExecutor::UnifyMindIR(const KernelGraphPtr &graph) const {
   AscendGraphOptimization::GetInstance().UnifyMindIR(graph);
 }
 
+void AscendKernelExecutor::OptimizeExecutionOrder(const FuncGraphPtr &graph) const {
+  MS_EXCEPTION_IF_NULL(graph);
+  auto kernel_graph = graph->cast<KernelGraphPtr>();
+  MS_EXCEPTION_IF_NULL(kernel_graph);
+  AscendGraphOptimization::GetInstance().OpAdaptation(kernel_graph);
+  AscendGraphOptimization::GetInstance().OptimizeExecutionOrder(kernel_graph);
+}
+
 void AscendKernelExecutor::OptimizeGraph(const FuncGraphPtr &graph) const {
   MS_EXCEPTION_IF_NULL(graph);
   auto kernel_graph = graph->cast<KernelGraphPtr>();

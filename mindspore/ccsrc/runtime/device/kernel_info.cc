@@ -156,6 +156,8 @@ kernel::KernelMod *KernelInfo::MutableKernelMod() const { return kernel_mod_.get
 
 const kernel::KernelMod *KernelInfo::kernel_mod() const { return kernel_mod_.get(); }
 
+const kernel::KernelModPtr KernelInfo::kernel_mod_ptr() const { return kernel_mod_; }
+
 bool KernelInfo::operator==(const KernelInfo &other) const {
   if (stream_id_ != other.stream_id_ || stream_distinction_label_ != other.stream_distinction_label_ ||
       graph_id_ != other.graph_id_) {
