@@ -1,5 +1,5 @@
 /**
- * Copyright (c) Huawei Technologies Co., Ltd. 2020-2021. All rights reserved.
+ * Copyright (c) Huawei Technologies Co., Ltd. 2021. All rights reserved.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -13,16 +13,25 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
-#ifndef AICPU_KERNELS_NORMALIZED_ACOS_H
-#define AICPU_KERNELS_NORMALIZED_ACOS_H
+#ifndef AICPU_KERNELS_NORMALIZED_MASKED_SELECT_GRAD_H_
+#define AICPU_KERNELS_NORMALIZED_MASKED_SELECT_GRAD_H_
 
 #include "cpu_kernel/inc/cpu_ops_kernel.h"
 
 namespace aicpu {
-class AcosCpuKernel final : public CpuKernel {
+class MaskedSelectGradCpuKernel : public CpuKernel {
  public:
-  std::uint32_t Compute(const CpuKernelContext &ctx) override;
+  ~MaskedSelectGradCpuKernel() = default;
+  uint32_t Compute(CpuKernelContext &ctx) override;
+
+ private:
+  /**
+   * @brief compute for all types
+   * @param ctx cpu kernel context
+   * @return status if success
+   */
+  template <typename T>
+  uint32_t MaskedSelectGradCompute(const CpuKernelContext &ctx);
 };
 }  // namespace aicpu
 #endif
