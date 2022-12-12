@@ -475,7 +475,7 @@ int AnfExporter::Anf2Fb(const FuncGraphPtr &func_graph, const std::unique_ptr<sc
     //   return RET_MEMORY_FAILED;
     // }
 
-    Anf2FbItem convert_item(prim, cnode, node);
+    Anf2FbItem convert_item(prim, cnode);
     convert_items.push_back(cnode);
   }
 
