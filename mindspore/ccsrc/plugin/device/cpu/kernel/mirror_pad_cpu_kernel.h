@@ -56,8 +56,8 @@ class MirrorPadCpuKernelMod : public NativeCpuKernelMod, public MatchKernelHelpe
  private:
   int64_t mode_{0};
   int64_t num_paddings_{0};
-  int64_t input_elements_{1};
   int64_t output_elements_{1};
+  int64_t input_elements_{1};
   int64_t dims_{0};
   std::vector<int64_t> input_shape_;
   std::vector<int64_t> output_shape_;
