@@ -7143,9 +7143,9 @@ class FFTWithSize(Primitive):
             Default value: "backward".
 
             - "backward" has the direct (forward) transforms unscaled and the inverse (backward) transforms
-              scaled by 1/n, where n is the input x's element numbers.
+              scaled by 1/n, grad situation is opposite, where n is the input x's element numbers.
             - "ortho" has both direct and inverse transforms are scaled by 1/sqrt(n).
-            - "forward" has the direct transforms scaled by 1/n and the inverse transforms unscaled.
+            - "forward" has the direct transforms scaled by 1/n and the inverse transforms unscaled, grad situation is opposite.
 
         onesided (bool, optional): Controls whether the input is halved to avoid redundancy. Default: True.
         signal_sizes (list, optional): Size of the original signal (the signal before rfft, no batch dimension),
