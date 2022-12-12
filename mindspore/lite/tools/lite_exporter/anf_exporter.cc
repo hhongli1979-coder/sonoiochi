@@ -429,16 +429,17 @@ bool AnfExporter::CaseToContinue(const string &prim_name) {
          prim_name == mindspore::ops::kNameMakeTuple || prim_name == "make_tuple";
 }
 
-// struct Anf2FbItem {
-//  public:
-//   Anf2FbItem(const std::shared_ptr<mindspore::Primitive> &prim, CNodePtr cnode,
-//              const std::unique_ptr<schema::CNodeT> &dst_node)
-//       : prim_(prim), cnode_(cnode), dst_node_(dst_node) {}
+struct Anf2FbItem {
+ public:
+  // Anf2FbItem(const std::shared_ptr<mindspore::Primitive> &prim, CNodePtr cnode,
+  //            const std::unique_ptr<schema::CNodeT> &dst_node)
+  //     : prim_(prim), cnode_(cnode), dst_node_(dst_node) {}
+  Anf2FbItem(const std::shared_ptr<mindspore::Primitive> &prim, CNodePtr cnode) : prim_(prim), cnode_(cnode) {}
 
-//   std::shared_ptr<mindspore::Primitive> prim_;
-//   CNodePtr cnode_;
-//   const std::unique_ptr<schema::CNodeT> &dst_node_;
-// };
+  std::shared_ptr<mindspore::Primitive> prim_;
+  CNodePtr cnode_;
+  // const std::unique_ptr<schema::CNodeT> &dst_node_;
+};
 
 int AnfExporter::Anf2Fb(const FuncGraphPtr &func_graph, const std::unique_ptr<schema::MetaGraphT> &meta_graphT,
                         const size_t &subgraph_index, const bool &keep_graph, const bool &copy_primitive) {
@@ -446,7 +447,7 @@ int AnfExporter::Anf2Fb(const FuncGraphPtr &func_graph, const std::unique_ptr<sc
   MS_CHECK_TRUE_MSG(meta_graphT != nullptr, RET_NULL_PTR, "meta_graphT is nullptr");
   int ret = RET_OK;
   auto cnodes = InsertCallNode(func_graph);
-  std::list<CNodePtr> convert_items;
+  std::list<Anf2FbItem> convert_items;
 
   // Do Modify FuncGraph in here and save convert item for next step
   for (const auto &cnode : cnodes) {
@@ -474,20 +475,20 @@ int AnfExporter::Anf2Fb(const FuncGraphPtr &func_graph, const std::unique_ptr<sc
     //   return RET_MEMORY_FAILED;
     // }
 
-    // Anf2FbItem convert_item(prim, cnode, node);
+    Anf2FbItem convert_item(prim, cnode, node);
     convert_items.push_back(cnode);
   }
 
   // convert CNode into NodeT
-  for (const auto &cnode : convert_items) {
-    // auto prim = item.prim_;
-    // auto cnode = item.cnode_;
+  for (const auto &item : convert_items) {
+    auto prim = item.prim_;
+    auto cnode = item.cnode_;
     // auto node = std::move(const_cast<std::unique_ptr<schema::CNodeT> &>(item.dst_node_));
-    auto prim = GetValueNode<std::shared_ptr<mindspore::Primitive>>(cnode->input(kPrimIndex));
-    if (prim == nullptr) {
-      MS_LOG(ERROR) << "get prim from value node failed.";
-      return RET_ERROR;
-    }
+    // auto prim = GetValueNode<std::shared_ptr<mindspore::Primitive>>(cnode->input(kPrimIndex));
+    // if (prim == nullptr) {
+    //   MS_LOG(ERROR) << "get prim from value node failed.";
+    //   return RET_ERROR;
+    // }
 
     auto node = std::make_unique<schema::CNodeT>();
     if (node == nullptr) {
