@@ -56,7 +56,7 @@ class CandidateSamplerMsCpuKernel : public CpuKernel {
 
 class LogUniformCandidateSamplerMsCpuKernel : public CandidateSamplerMsCpuKernel {
  public:
-  LogUniformCandidateSamplerMsCpuKernel() : CandidateSamplerMsCpuKernel(){}
+  LogUniformCandidateSamplerMsCpuKernel() : CandidateSamplerMsCpuKernel() {}
   ~LogUniformCandidateSamplerMsCpuKernel() = default;
 
   uint32_t Compute(CpuKernelContext &ctx) override;
@@ -64,7 +64,7 @@ class LogUniformCandidateSamplerMsCpuKernel : public CandidateSamplerMsCpuKernel
 
 class UniformCandidateSamplerMsCpuKernel : public CandidateSamplerMsCpuKernel {
  public:
-  UniformCandidateSamplerMsCpuKernel() : CandidateSamplerMsCpuKernel(){}
+  UniformCandidateSamplerMsCpuKernel() : CandidateSamplerMsCpuKernel() {}
   ~UniformCandidateSamplerMsCpuKernel() = default;
 
   uint32_t Compute(CpuKernelContext &ctx) override;

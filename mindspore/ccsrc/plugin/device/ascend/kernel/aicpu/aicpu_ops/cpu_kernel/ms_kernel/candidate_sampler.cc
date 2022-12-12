@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 #include "cpu_kernel/ms_kernel/candidate_sampler.h"
-#include <memory>
 #include <securec.h>
+#include <memory>
 
 #include "utils/range_sampler.h"
 #include "utils/kernel_util.h"
@@ -113,8 +113,9 @@ uint32_t CandidateSamplerMsCpuKernel::DoComputeForEachType() {
 
   size_t true_count_size = static_cast<size_t>(kBatchSize * num_true_) * sizeof(float);
   size_t addr_second_index = 1, addr_third_index = 2, addr_forth_index = 3;
-  int ret = memcpy_s(reinterpret_cast<void *>(ioAddrs_[addr_second_index]), static_cast<size_t>(num_sampled_) * sizeof(int64_t),
-                     reinterpret_cast<void *>(&sampled_candidate.front()), sampled_candidate.size() * sizeof(int64_t));
+  int ret =
+    memcpy_s(reinterpret_cast<void *>(ioAddrs_[addr_second_index]), static_cast<size_t>(num_sampled_) * sizeof(int64_t),
+             reinterpret_cast<void *>(&sampled_candidate.front()), sampled_candidate.size() * sizeof(int64_t));
   KERNEL_CHECK_FALSE((ret == EOK), KERNEL_STATUS_PARAM_INVALID, "Memcpy failed, result = [%d].", ret);
   ret = memcpy_s(reinterpret_cast<void *>(ioAddrs_[addr_third_index]), true_expected_count_size_,
                  reinterpret_cast<void *>(&true_expected_count.front()), true_count_size);

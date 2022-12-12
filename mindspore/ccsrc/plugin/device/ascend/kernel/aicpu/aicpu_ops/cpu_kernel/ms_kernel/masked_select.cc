@@ -17,6 +17,7 @@
 #include <atomic>
 #include <algorithm>
 #include <vector>
+#include <functional>
 
 #include "cpu_kernel/ms_kernel/masked_select.h"
 #include "Eigen/Core"
@@ -98,7 +99,7 @@ inline int64_t CalFlattenIndex(const std::vector<int64_t> &indexStride, const st
   return flattenIndex;
 }
 
-void UpdateIndexByCarry(std::vector<int64_t> &preIndex, const std::vector<int64_t> &shape, int dimNum) {
+void UpdateIndexByCarry(std::vector<int64_t> *preIndex, const std::vector<int64_t> &shape, int dimNum) {
   // shape:[7,3,10,17] and last index:[0,0,9,16] -> next index:[0,1,0,0]
   constexpr int64_t carryBit = 1;
   for (int i = dimNum - 1; i >= 0; i--) {
@@ -201,7 +202,7 @@ uint32_t MaskedSelectCpuKernel::ParallelCompute(const CpuKernelContext &ctx, con
         y[start + cnt] = x[xFlatIndex];
         cnt++;
       }
-      UpdateIndexByCarry(indexValue, outputShape, dimNum);
+      UpdateIndexByCarry(&indexValue, outputShape, dimNum);
     }
     int idx = threadNum.fetch_add(1, std::memory_order_relaxed);
     if (idx >= queueLen) {
