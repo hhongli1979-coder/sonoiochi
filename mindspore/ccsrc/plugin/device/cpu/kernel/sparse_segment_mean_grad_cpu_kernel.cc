@@ -69,11 +69,11 @@ void SparseSegmentMeanGradCpuKernelMod::LaunchKernel(const std::vector<kernel::A
   size_t n = std::accumulate(x_shape_.begin(), x_shape_.end(), kMultiply, std::multiplies<int>()) / x_shape_[kIndex0];
   size_t m = std::accumulate(segment_ids_shape_.begin(), segment_ids_shape_.end(), kMultiply, std::multiplies<int>());
   size_t num_elements = std::accumulate(y_shape_.begin(), y_shape_.end(), kMultiply, std::multiplies<int>());
-  int32_t k = *reinterpret_cast<int32_t *>(inputs[kIndex3]->addr);
-  auto x_addr = reinterpret_cast<T *>(inputs[kIndex0]->addr);
-  auto indices_addr = reinterpret_cast<int32_t *>(inputs[kIndex1]->addr);
-  auto segment_ids_addr = reinterpret_cast<int32_t *>(inputs[kIndex2]->addr);
-  auto y_addr = reinterpret_cast<T *>(outputs[kIndex0]->addr);
+  int32_t k = *static_cast<int32_t *>(inputs[kIndex3]->addr);
+  auto x_addr = static_cast<T *>(inputs[kIndex0]->addr);
+  auto indices_addr = static_cast<int32_t *>(inputs[kIndex1]->addr);
+  auto segment_ids_addr = static_cast<int32_t *>(inputs[kIndex2]->addr);
+  auto y_addr = static_cast<T *>(outputs[kIndex0]->addr);
 
   for (size_t i = 0; i < num_elements; i++) {
     y_addr[i] = static_cast<T>(0);
@@ -101,7 +101,7 @@ void SparseSegmentMeanGradCpuKernelMod::LaunchKernel(const std::vector<kernel::A
             x_addr[beginindex * SizeToInt(n) + SizeToInt(l)] / static_cast<T>(countnum);
         }
       }
-      beginindex = segment_ids_addr[i];
+      beginindex = static_cast<int>(segment_ids_addr[i]);
       countnum = 1;
     } else {
       countnum++;
