@@ -256,6 +256,7 @@ Element-by-Element Operations
     mindspore.ops.roll
     mindspore.ops.round
     mindspore.ops.rsqrt
+    mindspore.ops.sign
     mindspore.ops.sin
     mindspore.ops.sinc
     mindspore.ops.sinh
@@ -443,6 +444,7 @@ Array Operation
     mindspore.ops.population_count
     mindspore.ops.range
     mindspore.ops.rank
+    mindspore.ops.ravel
     mindspore.ops.repeat_elements
     mindspore.ops.repeat_interleave
     mindspore.ops.reshape

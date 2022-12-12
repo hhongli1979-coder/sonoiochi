@@ -1,4 +1,4 @@
-# Copyright 2021 Huawei Technologies Co., Ltd
+# Copyright 2021-2022 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -19,6 +19,8 @@ import pytest
 import mindspore.context as context
 import mindspore.nn as nn
 from mindspore import Tensor, ops
+from mindspore.ops import functional as F
+from mindspore.common import dtype as mstype
 
 
 class Net(nn.Cell):
@@ -65,3 +67,26 @@ def test_sign_float32():
 @pytest.mark.env_onecard
 def test_sign_float16():
     generate_testcases(np.float16)
+
+
+class SignFuncNet(nn.Cell):
+    def construct(self, x):
+        return F.sign(x)
+
+
+@pytest.mark.level1
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.env_onecard
+@pytest.mark.parametrize('mode', [context.GRAPH_MODE, context.PYNATIVE_MODE])
+def test_sign_functional_api_modes(mode):
+    """
+    Feature: Test sign functional api.
+    Description: Test sign functional api for Graph and PyNative modes.
+    Expectation: The result match to the expect value.
+    """
+    context.set_context(mode=mode, device_target="GPU")
+    x = Tensor([2.0, 0.0, -1.0], mstype.float32)
+    net = SignFuncNet()
+    output = net(x)
+    expected = np.array([1., 0., -1.], np.float32)
+    np.testing.assert_array_equal(output.asnumpy(), expected)

@@ -235,6 +235,7 @@ mindspore.Tensor
     mindspore.Tensor.shape
     mindspore.Tensor.short
     mindspore.Tensor.sigmoid
+    mindspore.Tensor.sign
     mindspore.Tensor.sin
     mindspore.Tensor.sinc
     mindspore.Tensor.size

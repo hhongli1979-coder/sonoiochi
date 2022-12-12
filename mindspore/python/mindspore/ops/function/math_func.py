@@ -8919,7 +8919,7 @@ def imag(input):
         input (Tensor): The input tensor to compute to.
 
     Returns:
-        Tensor, the shape is the same as the `input`.
+        Tensor, with the same shape as the `input`.
 
     Raises:
        TypeError: If `input` is not a Tensor.
@@ -9176,6 +9176,37 @@ def sum(x, dim=None, keepdim=False, *, dtype=None):
     return out
 
 
+def sign(input):
+    r"""
+    Performs sign of the tensor element-wise.
+
+    .. math::
+        sign(x) = \begin{cases} -1, &if\ x < 0 \cr
+        0, &if\ x = 0 \cr
+        1, &if\ x > 0\end{cases}
+
+    Args:
+        input (Tensor): The input tensor.
+          :math:`(N,*)` where :math:`*` means, any number of additional dimensions.
+
+    Returns:
+        Tensor, with the same dtype and shape as the `input`.
+
+    Raises:
+        TypeError: If `input` is not a Tensor.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU`` ``GPU``
+
+    Examples:
+        >>> x = Tensor(np.array([[2.0, 0.0, -1.0]]), mindspore.float32)
+        >>> output = ops.sign(x)
+        >>> print(output)
+        [[ 1.  0. -1.]]
+    """
+    return _get_cache_prim(P.Sign)()(input)
+
+
 __all__ = [
     'addn',
     'absolute',
@@ -9387,6 +9418,7 @@ __all__ = [
     'logical_xor',
     'imag',
     'roll',
-    'sum'
+    'sum',
+    'sign',
 ]
 __all__.sort()
