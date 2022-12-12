@@ -414,10 +414,15 @@ bool AscendKernelRuntime::Init() {
     }
 
     uint32_t op_timeout = ms_context->get_param<uint32_t>(MS_CTX_OP_TIMEOUT);
-    auto acl_ret = aclrtSetOpWaitTimeout(op_timeout);
-    if (acl_ret != ACL_SUCCESS) {
-      MS_LOG(EXCEPTION) << "Set op wait timeout failed, error: " << acl_ret;
+    if (op_timeout > 0) {
+      auto acl_ret = aclrtSetOpWaitTimeout(op_timeout);
+      if (acl_ret != ACL_SUCCESS) {
+        MS_LOG(EXCEPTION) << "Set op wait timeout failed, error: " << acl_ret;
+      }
+    } else {
+      MS_LOG(ERROR) << "========dont aclrtSetOpWaitTimeout";
     }
+
   } catch (const std::exception &e) {
     if (init_device) {
       (void)ResetDevice(device_id_);

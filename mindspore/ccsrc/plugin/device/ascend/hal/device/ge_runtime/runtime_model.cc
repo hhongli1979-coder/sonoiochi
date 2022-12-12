@@ -94,15 +94,39 @@ void RuntimeModel::InitStream(const std::shared_ptr<DavinciModel> &davinci_model
   }
 }
 
-void RuntimeModel::InitEvent(uint32_t event_num) {
+void RuntimeModel::InitEvent(uint32_t event_num, rtStream_t model_stream) {
   MS_LOG(INFO) << "Event number: " << event_num;
+  auto event_flag = common::GetEnv("EVENT_FLAG");
   for (uint32_t i = 0; i < event_num; ++i) {
     rtEvent_t rt_event;
-    rtError_t rt_ret = rtEventCreateWithFlag(&rt_event, RT_EVENT_WITH_FLAG);
-    if (rt_ret != RT_ERROR_NONE) {
-      MS_LOG(EXCEPTION) << "Call rt api rtEventCreate failed, ret: " << rt_ret;
+    if (event_flag == "1") {
+      MS_LOG(ERROR) << "=======rtEventCreate=======";
+      rtError_t rt_ret = rtEventCreate(&rt_event);
+      if (rt_ret != RT_ERROR_NONE) {
+        MS_LOG(EXCEPTION) << "Call rt api rtEventCreate failed, ret: " << rt_ret;
+      }
+    } else if (event_flag == "2") {
+      MS_LOG(ERROR) << "=======rtEventCreateWithFlag(&rt_event, RT_EVENT_DDSYNC_NS)=======";
+      rtError_t rt_ret = rtEventCreateWithFlag(&rt_event, RT_EVENT_DDSYNC_NS);
+      if (rt_ret != RT_ERROR_NONE) {
+        MS_LOG(EXCEPTION) << "Call rt api rtEventCreate failed, ret: " << rt_ret;
+      }
+    } else {
+      MS_LOG(ERROR) << "=======rtEventCreateWithFlag(&rt_event, RT_EVENT_WITH_FLAG)=======";
+      rtError_t rt_ret = rtEventCreateWithFlag(&rt_event, RT_EVENT_WITH_FLAG);
+      if (rt_ret != RT_ERROR_NONE) {
+        MS_LOG(EXCEPTION) << "Call rt api rtEventCreate failed, ret: " << rt_ret;
+      }
     }
+
     event_list_.push_back(rt_event);
+    if (event_flag != "1") {
+      MS_LOG(ERROR) << "=======rtEventReset(rt_event, model_stream);=======";
+      rtError_t ret_ret = rtEventReset(rt_event, model_stream);
+      if (ret_ret != RT_ERROR_NONE) {
+        MS_LOG(EXCEPTION) << "Call rt api rtEventReset failed, ret: " << ret_ret;
+      }
+    }
   }
 }
 
@@ -143,7 +167,7 @@ void RuntimeModel::InitResource(const std::shared_ptr<DavinciModel> &davinci_mod
   rt_model_stream_ = davinci_model->model_stream();
 
   InitStream(davinci_model);
-  InitEvent(davinci_model->GetEventNum());
+  InitEvent(davinci_model->GetEventNum(), rt_model_stream_);
   InitLabel(davinci_model);
 
   MS_LOG(INFO) << "InitResource success";
