@@ -338,9 +338,9 @@ class AddV2(Primitive):
 
     Inputs of `x` and `y` comply with the implicit type conversion rules to make the data types consistent.
     The inputs must be two tensors or one tensor and one scalar.
-    When the inputs are two tensors, the shapes of them should be the same.
+    When the inputs are two tensors, and the shapes of them can be broadcast.
     When the inputs are one tensor and one scalar, the scalar could only be a constant.
-
+    CPU/Ascend does not support broadcast for now.
     .. math::
 
         out_{i} = x_{i} + y_{i}
@@ -358,10 +358,10 @@ class AddV2(Primitive):
         and the data type is the one with higher precision or higher digits among the two inputs.
 
     Raises:
-        TypeError: If neither `x` nor `y` is a Tensor .
+        TypeError: If neither `x` nor `y` is a Tensor.
         TypeError: If dtype of `x` or `y` is not in [float16, float32, float64,
         uint8, int8, int16, int32, int64, complex64, complex128].
-        ValueError: If the shape of 'x' and 'y' is not the same.
+        ValueError: If the shape of 'x' and 'y' is not the same for CPU and Ascend.
 
 
     Supported Platforms:
