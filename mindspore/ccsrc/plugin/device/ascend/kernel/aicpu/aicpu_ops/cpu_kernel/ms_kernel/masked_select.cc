@@ -76,16 +76,16 @@ std::vector<int64_t> CalIndexStride(const std::vector<int64_t> &shape) {
 
 // calculate the original index of data.
 // shape:[7,8,9] indexStride:[72,9,1] and flatten_index:11--> ori_index:[0,1,2]
-bool CalIndexInfo(const std::vector<int64_t> &indexStride, int64_t flattenIndex, std::vector<int64_t> &oriIndex,
+bool CalIndexInfo(const std::vector<int64_t> &indexStride, int64_t flattenIndex, std::vector<int64_t> *oriIndex,
                   int dimNum) {
   for (int i = 0; i < dimNum - 1; i++) {
     if (indexStride[i] == 0) {
       return false;
     }
-    oriIndex[i] = flattenIndex / indexStride[i];
+    (*oriIndex)[i] = flattenIndex / indexStride[i];
     flattenIndex = flattenIndex % indexStride[i];
   }
-  oriIndex[dimNum - 1] = flattenIndex;
+  (*oriIndex)[dimNum - 1] = flattenIndex;
   return true;
 }
 
@@ -188,7 +188,7 @@ uint32_t MaskedSelectCpuKernel::ParallelCompute(const CpuKernelContext &ctx, con
     int64_t cnt = 0;
     int dimNum = outputShape.size();
     std::vector<int64_t> indexValue(dimNum, 0);
-    if (!CalIndexInfo(indexStrideOutput, start, indexValue, dimNum)) {
+    if (!CalIndexInfo(indexStrideOutput, start, &indexValue, dimNum)) {
       taskFlag.store(false);
       KERNEL_LOG_ERROR("Invalid index stride, please check.");
       return;
@@ -225,10 +225,9 @@ uint32_t MaskedSelectCpuKernel::ParallelCompute(const CpuKernelContext &ctx, con
   std::sort(outputIndexList.begin(), outputIndexList.begin() + validNum, CompareFunc);
 
   int validOffset = outputIndexList[0].len;
-  int64_t copyLen = 0;
   int ret = 0;
   for (int i = 1; i < validNum; i++) {
-    copyLen = outputIndexList[i].len;
+    int64_t copyLen = outputIndexList[i].len;
     if (copyLen <= 0) {
       continue;
     }
@@ -268,11 +267,7 @@ uint32_t MaskedSelectCpuKernel::MaskedSelectCompute(const CpuKernelContext &ctx)
   auto ret = GetBroadcastShape(input_shape_a, input_shape_b, output_shape);
   KERNEL_CHECK_FALSE(ret == KERNEL_STATUS_OK, static_cast<uint32_t>(KERNEL_STATUS_PARAM_INVALID),
                      "Shape of x and mask can't be broadcast.");
-  int64_t tensor_size = 1;
-  for (const int64_t &d : output_shape) {
-    tensor_size *= d;
-  }
-
+  int64_t tensor_size = std::accumulate(output_shape.begin(), output_shape.end(), 1, std::multiplies<int64_t>());
   if (tensor_size >= kParallelDataNums) {
     ret = ParallelCompute<T>(ctx, input_shape_a, input_shape_b, output_shape, tensor_size);
     return ret;

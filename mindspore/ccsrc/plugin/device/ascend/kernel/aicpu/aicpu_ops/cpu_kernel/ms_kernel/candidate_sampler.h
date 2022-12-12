@@ -56,7 +56,7 @@ class CandidateSamplerMsCpuKernel : public CpuKernel {
 
 class LogUniformCandidateSamplerMsCpuKernel : public CandidateSamplerMsCpuKernel {
  public:
-  explicit LogUniformCandidateSamplerMsCpuKernel() : CandidateSamplerMsCpuKernel(){}
+  LogUniformCandidateSamplerMsCpuKernel() : CandidateSamplerMsCpuKernel(){}
   ~LogUniformCandidateSamplerMsCpuKernel() = default;
 
   uint32_t Compute(CpuKernelContext &ctx) override;
@@ -64,11 +64,10 @@ class LogUniformCandidateSamplerMsCpuKernel : public CandidateSamplerMsCpuKernel
 
 class UniformCandidateSamplerMsCpuKernel : public CandidateSamplerMsCpuKernel {
  public:
-  explicit UniformCandidateSamplerMsCpuKernel() : CandidateSamplerMsCpuKernel(){}
+  UniformCandidateSamplerMsCpuKernel() : CandidateSamplerMsCpuKernel(){}
   ~UniformCandidateSamplerMsCpuKernel() = default;
 
   uint32_t Compute(CpuKernelContext &ctx) override;
 };
-
 }  // namespace aicpu
 #endif  // AICPU_KERNELS_NORMALIZED_CANDIDATE_SAMPLER_H_

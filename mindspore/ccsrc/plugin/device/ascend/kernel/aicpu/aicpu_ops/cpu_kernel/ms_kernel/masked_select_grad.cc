@@ -100,10 +100,7 @@ uint32_t MaskedSelectGradCpuKernel::MaskedSelectGradCompute(const CpuKernelConte
   std::vector<int64_t> output_shape;
   auto ret = GetBroadcastShape(input_shape_a, input_shape_b, output_shape);
   KERNEL_CHECK_FALSE(ret == KERNEL_STATUS_OK, KERNEL_STATUS_PARAM_INVALID, "Shape of x and mask can't be broadcast.");
-  int64_t tensor_size = 1;
-  for (const int64_t &d : output_shape) {
-    tensor_size *= d;
-  }
+  int64_t tensor_size = std::accumulate(output_shape.begin(), output_shape.end(), 1, std::multiplies<int64_t>());
   const T NUM_ZERO = static_cast<T>(0);
   for (int k = 0; k < tensor_size; ++k) {
     dx[k] = NUM_ZERO;

@@ -26,7 +26,7 @@ const char *const kFill = "Fill";
 
 namespace aicpu {
 template <typename T>
-void FillGenerateCase(Tensor *&value_tensor, Tensor *&output) {
+void FillGenerateCase(const Tensor *&value_tensor, const Tensor *&output) {
   auto value = *(reinterpret_cast<T *>(value_tensor->GetData()));
   if (AddrAlignedCheck(output->GetData())) {
     Eigen::TensorMap<Eigen::Tensor<T, 1>, Eigen::Aligned> eigen_output(static_cast<T *>(output->GetData()),
@@ -47,10 +47,10 @@ uint32_t FillCpuKernel::GetDimsByType(const CpuKernelContext &ctx) {
   auto dims_dtype = dims_tensor->GetDataType();
   switch (dims_dtype) {
     case (DT_INT32):
-      ret = CalcDims<int32_t>(dims_tensor, dims);
+      ret = CalcDims<int32_t>(dims_tensor, &dims);
       break;
     case (DT_INT64):
-      ret = CalcDims<int64_t>(dims_tensor, dims);
+      ret = CalcDims<int64_t>(dims_tensor, &dims);
       break;
     default:
       KERNEL_LOG_ERROR(
@@ -117,7 +117,7 @@ uint32_t FillCpuKernel::Compute(CpuKernelContext &ctx) {
 }
 
 template <typename T>
-uint32_t FillCpuKernel::CalcDims(const Tensor *dims_tensor, std::vector<int64_t> &dim_vec) {
+uint32_t FillCpuKernel::CalcDims(const Tensor *dims_tensor, std::vector<int64_t> *dim_vec) {
   uint64_t data_num = dims_tensor->GetDataSize() / sizeof(T);
   if (data_num == 0) {
     KERNEL_LOG_INFO("Fill kernel: dims is empty, fill scalar output.");

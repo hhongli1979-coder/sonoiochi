@@ -36,7 +36,7 @@ class NMSWithMaskCpuKernel : public CpuKernel {
 
  private:
   template <typename T>
-  uint32_t DoCompute(CpuKernelContext &ctx);
+  uint32_t DoCompute(const CpuKernelContext &ctx);
 
   int num_input_{0};
   float iou_value_{0.0};

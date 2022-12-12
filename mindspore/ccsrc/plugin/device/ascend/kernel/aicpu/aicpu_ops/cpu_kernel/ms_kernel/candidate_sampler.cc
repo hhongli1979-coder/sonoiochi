@@ -13,10 +13,10 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+#include "cpu_kernel/ms_kernel/candidate_sampler.h"
 #include <memory>
 #include <securec.h>
 
-#include "cpu_kernel/ms_kernel/candidate_sampler.h"
 #include "utils/range_sampler.h"
 #include "utils/kernel_util.h"
 
@@ -49,7 +49,7 @@ uint32_t CandidateSamplerMsCpuKernel::GetInputAndCheck(const CpuKernelContext &c
   std::shared_ptr<TensorShape> x_shape = x_tensor->GetTensorShape();
   KERNEL_CHECK_NULLPTR(x_shape, KERNEL_STATUS_PARAM_INVALID, "The value of x_shape is null.")
   x_shape_ = x_shape->GetDimSizes();
-  if (x_shape_.size() != 2) {
+  if (x_shape_.size() != kDim2) {
     KERNEL_LOG_ERROR("The input:[0] must be a 2-D, but got [%zu]-D", x_shape_.size());
     return KERNEL_STATUS_PARAM_INVALID;
   }
@@ -79,10 +79,10 @@ uint32_t CandidateSamplerMsCpuKernel::GetInputAndCheck(const CpuKernelContext &c
   }
 
   ioAddrs_.push_back(reinterpret_cast<void *>(x_tensor->GetData()));
-  ioAddrs_.push_back(reinterpret_cast<void *>(ctx.Output(0)->GetData()));
+  ioAddrs_.push_back(reinterpret_cast<void *>(ctx.Output(kFirstOutputIndex)->GetData()));
   ioAddrs_.push_back(reinterpret_cast<void *>(true_expected_count_tensor->GetData()));
-  ioAddrs_.push_back(reinterpret_cast<void *>(ctx.Output(2)->GetData()));
-  KERNEL_CHECK_FALSE((ioAddrs_.size() == 4), KERNEL_STATUS_PARAM_INVALID,
+  ioAddrs_.push_back(reinterpret_cast<void *>(ctx.Output(kThirdOutputIndex)->GetData()));
+  KERNEL_CHECK_FALSE((ioAddrs_.size() == kAddressSize), KERNEL_STATUS_PARAM_INVALID,
                      "The size of input and output must be [4], but got: [%zu].", ioAddrs_.size());
   return KERNEL_STATUS_OK;
 }
@@ -112,14 +112,15 @@ uint32_t CandidateSamplerMsCpuKernel::DoComputeForEachType() {
   KERNEL_CHECK_FALSE((sample_ret == KERNEL_STATUS_OK), sample_ret, "Sampler failed!");
 
   size_t true_count_size = static_cast<size_t>(kBatchSize * num_true_) * sizeof(float);
-  int ret = memcpy_s(reinterpret_cast<void *>(ioAddrs_[1]), static_cast<size_t>(num_sampled_) * sizeof(int64_t),
+  size_t addr_second_index = 1, addr_third_index = 2, addr_forth_index = 3;
+  int ret = memcpy_s(reinterpret_cast<void *>(ioAddrs_[addr_second_index]), static_cast<size_t>(num_sampled_) * sizeof(int64_t),
                      reinterpret_cast<void *>(&sampled_candidate.front()), sampled_candidate.size() * sizeof(int64_t));
   KERNEL_CHECK_FALSE((ret == EOK), KERNEL_STATUS_PARAM_INVALID, "Memcpy failed, result = [%d].", ret);
-  ret = memcpy_s(reinterpret_cast<void *>(ioAddrs_[2]), true_expected_count_size_,
+  ret = memcpy_s(reinterpret_cast<void *>(ioAddrs_[addr_third_index]), true_expected_count_size_,
                  reinterpret_cast<void *>(&true_expected_count.front()), true_count_size);
   KERNEL_CHECK_FALSE((ret == EOK), KERNEL_STATUS_PARAM_INVALID, "Memcpy failed, result = [%d].", ret);
   ret =
-    memcpy_s(reinterpret_cast<void *>(ioAddrs_[3]), static_cast<size_t>(num_sampled_) * sizeof(float),
+    memcpy_s(reinterpret_cast<void *>(ioAddrs_[addr_forth_index]), static_cast<size_t>(num_sampled_) * sizeof(float),
              reinterpret_cast<void *>(&sampled_expected_count.front()), sampled_expected_count.size() * sizeof(float));
   KERNEL_CHECK_FALSE((ret == EOK), KERNEL_STATUS_PARAM_INVALID, "Memcpy failed, result = [%d].", ret);
   return KERNEL_STATUS_OK;
