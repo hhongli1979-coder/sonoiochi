@@ -22,6 +22,8 @@
 #include <stack>
 #include <unordered_set>
 #include "include/common/utils/utils.h"
+#include "include/common/utils/anfalgo.h"
+#include "include/common/debug/anf_ir_dump.h"
 #include "mindspore/core/ops/core_ops.h"
 #include "utils/anf_utils.h"
 #include "utils/log_adapter.h"
@@ -72,6 +74,52 @@ constexpr auto kTypeMerge = "Merge";
 constexpr auto kTypeIf = "If";
 
 namespace {
+// {node name | {{input_index, dst_type}...}}
+std::map<std::string, std::vector<std::pair<size_t, TypeId>>> kTransInputDTypeMap = {
+  {kResizeNearestNeighborGradOpName, {{2, kNumberTypeInt32}}}, {kTileOpName, {{1, kNumberTypeInt32}}}};
+
+// {node name | {{attr_name, dst_type}...}}
+std::map<std::string, std::vector<std::pair<std::string, TypeId>>> kTransAttrDTypeMap = {
+  {kResizeNearestNeighborOpName, {{"size", kNumberTypeInt32}}},
+  {kResizeBilinearOpName, {{"size", kNumberTypeInt32}}},
+  {kSpaceToBatchNDOpName, {{"block_shape", kNumberTypeInt32}}},
+  {kBatchToSpaceNDOpName, {{"block_shape", kNumberTypeInt32}}}};
+
+void ConvertDataTypeForCNodeInput(const AnfNodePtr &node, size_t input_idx, TypeId dest_type) {
+  MS_EXCEPTION_IF_NULL(node);
+  auto cnode = node->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(cnode);
+  auto prev_node = common::AnfAlgo::GetPrevNodeOutput(cnode, input_idx - kIndex1);
+  auto infer_type = common::AnfAlgo::GetOutputInferDataType(prev_node.first, prev_node.second);
+  if (dest_type == infer_type) {
+    return;
+  } else {
+    // Create cast primitive.
+    PrimitivePtr cast_prim = std::make_shared<Primitive>(prim::kPrimCast->name());
+    (void)cast_prim->AddAttr("dst_type", MakeValue(static_cast<size_t>(dest_type)));
+    (void)cast_prim->AddAttr("DstT", MakeValue(static_cast<size_t>(dest_type)));
+    (void)cast_prim->AddAttr("SrcT", MakeValue(static_cast<size_t>(infer_type)));
+    // Create dest type node.
+    auto dest_type_ptr = TypeIdToType(dest_type);
+    auto dest_type_node = NewValueNode(dest_type_ptr);
+    dest_type_node->set_abstract(dest_type_ptr->ToAbstract());
+    // Insert Cast node.
+    auto func_graph = node->func_graph();
+    MS_EXCEPTION_IF_NULL(func_graph);
+    auto input_node = cnode->input(input_idx);
+    MS_EXCEPTION_IF_NULL(input_node);
+    auto cast = func_graph->NewCNode({NewValueNode(cast_prim), input_node, dest_type_node});
+    auto cast_abstract = input_node->abstract();
+    MS_EXCEPTION_IF_NULL(cast);
+    MS_EXCEPTION_IF_NULL(cast_abstract);
+    cast_abstract->set_type(dest_type_ptr);
+    cast->set_abstract(cast_abstract);
+    auto manager = func_graph->manager();
+    MS_EXCEPTION_IF_NULL(manager);
+    manager->SetEdge(node, input_idx, cast);
+  }
+}
+
 std::vector<AnfNodePtr> GetOrderedCNodes(const FuncGraphPtr fg, const AnfNodePtr node = nullptr) {
   MS_EXCEPTION_IF_NULL(fg);
   auto succ_include_fv = [&fg](const AnfNodePtr &node) -> std::vector<AnfNodePtr> {
@@ -571,12 +619,16 @@ DfGraphConvertor &DfGraphConvertor::ConvertAllNode() {
 #endif
   restore_checkpoint_sout_.clear();
   restore_checkpoint_sout_ << "digraph {" << endl;
+  // Trans data_type for some specific nodes' inputs and attr.
+  DumpIR("test_before_graph_" + anf_graph_->ToString(), anf_graph_);
+  TransDataType(anf_graph_);
+  DumpIR("test_after_graph_" + anf_graph_->ToString(), anf_graph_);
   // Convert ResizeBilinear attr size to input
-  ConvertResizeBilinear(anf_graph_);
+  // ConvertResizeBilinear(anf_graph_);
   // Convert SpaceBatch attr to input
-  ConvertSpaceBatchNd(anf_graph_);
+  // ConvertSpaceBatchNd(anf_graph_);
   // Convert Tile input1 to int32
-  ConvertTile(anf_graph_);
+  // ConvertTile(anf_graph_);
   // Convert all anf node to Operator
   MS_LOG(INFO) << "Convert all node, graph: " << anf_graph_->ToString();
   std::vector<AnfNodePtr> nodes = GetOrderedCNodes(anf_graph_, while_cond_node_);
@@ -1910,6 +1962,33 @@ void DfGraphConvertor::SetOpInput(const OpAdapterPtr &adpt, const CNodePtr &node
       AddGraphConstInput(handles[0].op);
     }
   }
+  // Set input from attr.
+  MS_LOG(INFO) << "[TEST] Set input begin, for node:" << node->DebugString();
+  const auto &primitive = GetCNodePrimitive(node);
+  MS_EXCEPTION_IF_NULL(primitive);
+  const auto &attr_input_map = adpt->getAttrInputMap();
+  const auto &input_map = adpt->getInputMap();
+  for (auto &it : attr_input_map) {
+    // Get attr from node.
+    auto value = primitive->GetAttr(it.first);
+    if (value == nullptr) {
+      MS_LOG(INFO) << "[TEST] Node: " << node->DebugString() << " has no attr: " << it.first;
+      continue;
+    }
+    // Create input node for attr value.
+    auto input_node = NewValueNode(value);
+    auto new_input_op = Convert(input_node);
+    // Get input desc.
+    auto input_name = it.second;
+    auto input_desc = std::find_if(input_map.begin(), input_map.end(),
+                                   [input_name](const auto &item) { return item.second.name == input_name; });
+    if (input_desc == input_map.end()) {
+      MS_LOG(EXCEPTION) << "Node: " << node->DebugString() << " has no input :" << input_name;
+    }
+    MS_LOG(INFO) << "Set input from attr:" << it.first << " for node: " << node->DebugString()
+                 << ", new value node:" << input_node->DebugString();
+    input_desc->second.set_op(src, new_input_op);
+  }
 }
 
 void DfGraphConvertor::AddGraphConstInput(const OperatorPtr &op) {
@@ -2438,6 +2517,160 @@ std::vector<int64_t> DfGraphConvertor::CastToInt(const ValuePtr &value) const {
     }
   }
   return cur_value;
+}
+
+void DfGraphConvertor::TransInputDataType(const CNodePtr &node, std::string node_name) const {
+  if (kTransInputDTypeMap.count(node_name) == 0) {
+    return;
+  }
+  MS_LOG(INFO) << "[TEST] Trans input data type of node:" << node->DebugString();
+  auto &inputs = kTransInputDTypeMap[node_name];
+  for (auto &item : inputs) {
+    auto input_node = node->input(item.first);
+    TypeId dst_type = item.second;
+    MS_EXCEPTION_IF_NULL(input_node);
+    if (input_node->isa<CNode>()) {
+      MS_LOG(INFO) << "[TEST] node inputs[" << item.first << "] is cnode. input_node:" << input_node->DebugString();
+      ConvertDataTypeForCNodeInput(node, item.first, dst_type);
+      continue;
+    } else if (input_node->isa<Parameter>()) {
+      MS_LOG(INFO) << "[TEST] node inputs[" << item.first << "] is param. input_node:" << input_node->DebugString();
+      auto new_cast = CreateCast(input_node, TypeIdToType(dst_type));
+      node->set_input(item.first, new_cast);
+      MS_LOG(INFO) << "[TEST] after add cast, node:" << node->DebugString() << ", cast:" << new_cast->DebugString();
+    } else if (input_node->isa<ValueNode>()) {
+      MS_LOG(INFO) << "[TEST] node inputs[" << item.first << "] is valuenode. input_node:" << input_node->DebugString();
+      auto value_ptr = input_node->cast<ValueNodePtr>();
+      MS_EXCEPTION_IF_NULL(value_ptr);
+      auto input_value = value_ptr->value();
+      MS_EXCEPTION_IF_NULL(input_value);
+      if (input_value->isa<ValueTuple>()) {
+        MS_LOG(INFO) << "[TEST] value node is value tuple.";
+        auto value_tuple = input_value->cast<ValueTuplePtr>();
+        MS_EXCEPTION_IF_NULL(value_tuple);
+        std::vector<ValuePtr> values{};
+        for (const auto &elem : value_tuple->value()) {
+          if (elem->isa<Int64Imm>()) {
+            MS_LOG(INFO) << "[TEST] value node is value tuple. and value tuple element is Int64Imm.";
+            (void)values.emplace_back(MakeValue(static_cast<int32_t>(GetValue<int64_t>(elem))));
+          } else if (elem->isa<Int32Imm>()) {
+            MS_LOG(INFO) << "[TEST] value node is value tuple. and value tuple element is Int32Imm.";
+            (void)values.emplace_back(MakeValue(GetValue<int32_t>(elem)));
+          } else {
+            MS_LOG(EXCEPTION) << "Convert int64 to int32 failed for wrong value type. node: " << node->DebugString()
+                              << ", value type: " << elem->type_name();
+          }
+        }
+        auto new_tuple = std::make_shared<ValueTuple>(values);
+        auto new_value_node = std::make_shared<ValueNode>(new_tuple);
+        new_value_node->set_abstract(new_tuple->ToAbstract());
+        node->set_input(item.first, new_value_node);
+        MS_LOG(INFO) << "[TEST] Trans old ValueNode:" << input_node->DebugString()
+                     << " to new ValueNode: " << new_value_node->DebugString() << ", node:" << node->DebugString();
+      } else if (input_value->isa<Int64Imm>()) {
+        MS_LOG(INFO) << "[TEST] value node is Int64Imm.";
+        switch (dst_type) {
+          case kNumberTypeInt32: {
+            auto new_value = MakeValue(static_cast<int32_t>(GetValue<int64_t>(input_value)));
+            auto new_node = std::make_shared<ValueNode>(new_value);
+            node->set_input(item.first, new_node);
+            break;
+          }
+          default: {
+            MS_LOG(EXCEPTION) << "Not support trans to type:" << TypeIdLabel(dst_type);
+            break;
+          }
+        }
+      } else {
+        MS_LOG(EXCEPTION) << "Node: " << node->DebugString() << " input[" << item.first
+                          << "] is not tuple or Int64Imm type. dst type: " << TypeIdLabel(dst_type);
+      }
+    }
+  }
+  MS_LOG(INFO) << "[TEST] Finish to trans input data type of node:" << node->DebugString();
+}
+
+void DfGraphConvertor::TransAttrDataType(const CNodePtr &node, std::string node_name) const {
+  MS_EXCEPTION_IF_NULL(node);
+  if (kTransAttrDTypeMap.count(node_name) == 0) {
+    return;
+  }
+  MS_LOG(INFO) << "[TEST] Trans attr data type of node:" << node->DebugString();
+  auto attrs = kTransAttrDTypeMap[node_name];
+  auto prim = common::AnfAlgo::GetCNodePrimitive(node);
+  MS_EXCEPTION_IF_NULL(prim);
+  for (auto &item : attrs) {
+    std::string attr_name = item.first;
+    TypeId dst_type = item.second;
+    if (!prim->HasAttr(attr_name)) {
+      MS_LOG(EXCEPTION) << "Plase check kTransAttrDTypeMap, node:" << node->DebugString()
+                        << " has no attr:" << attr_name;
+    }
+    MS_LOG(INFO) << "[TEST] attr_name: " << attr_name;
+    // TODO(lzlang): 泛化，这个attr_value, 有可能是tuple list?
+    auto attr_value = prim->GetAttr(attr_name);
+    MS_LOG(INFO) << "[TEST] attr_value:" << attr_value->ToString()
+                 << " abstract: " << attr_value->ToAbstract()->ToString()
+                 << ", type:" << attr_value->type()->ToString();
+    if (attr_value->type()->type_id() == dst_type) {
+      MS_LOG(INFO) << "No need to convert.";
+      continue;
+    }
+    if (attr_value->isa<ValueTuple>()) {
+      MS_LOG(INFO) << "[TEST] attr value is value tuple.";
+      auto value_tuple = attr_value->cast<ValueTuplePtr>();
+      MS_EXCEPTION_IF_NULL(value_tuple);
+      std::vector<ValuePtr> values{};
+      for (const auto &elem : value_tuple->value()) {
+        if (elem->isa<Int64Imm>()) {
+          MS_LOG(INFO) << "[TEST] attr value is value tuple. and value tuple element is Int64Imm.";
+          (void)values.emplace_back(MakeValue(static_cast<int32_t>(GetValue<int64_t>(elem))));
+        } else if (elem->isa<Int32Imm>()) {
+          MS_LOG(INFO) << "[TEST] attr value is value tuple. and value tuple element is Int32Imm.";
+          (void)values.emplace_back(MakeValue(GetValue<int32_t>(elem)));
+        } else {
+          MS_LOG(EXCEPTION) << "Convert int64 to int32 failed for wrong value type. node: " << node->DebugString()
+                            << ", value type: " << elem->type_name();
+        }
+      }
+      auto new_tuple = std::make_shared<ValueTuple>(values);
+      prim->set_attr(attr_name, MakeValue(new_tuple));
+      MS_LOG(INFO) << "[TEST] new primitive:" << prim->ToString() << ", node:" << node->DebugString()
+                   << ", new tuple:" << new_tuple->ToAbstract()->ToString();
+    } else if (attr_value->isa<Int64Imm>()) {
+      MS_LOG(INFO) << "[TEST] attr value is Int64Imm.";
+      switch (dst_type) {
+        case kNumberTypeInt32: {
+          prim->set_attr(attr_name, MakeValue(static_cast<int32_t>(GetValue<int64_t>(attr_value))));
+          break;
+        }
+        default: {
+          MS_LOG(EXCEPTION) << "Not support trans to type:" << TypeIdLabel(dst_type);
+          break;
+        }
+      }
+    } else {
+      MS_LOG(EXCEPTION) << "Node: " << node->DebugString() << " input[" << item.first
+                        << "] is not tuple or Int64Imm type. dst type: " << TypeIdLabel(dst_type);
+    }
+    MS_LOG(INFO) << "[TEST] node:" << node->DebugString() << ", attr: " << attr_name
+                 << ", src_type: " << attr_value->type()->ToString() << ", dst_type:" << TypeIdLabel(dst_type);
+  }
+}
+
+void DfGraphConvertor::TransDataType(const FuncGraphPtr &anf_graph) const {
+  MS_LOG(INFO) << "[TEST] TransDataType begin. graph:" << anf_graph->ToString();
+  std::vector<AnfNodePtr> nodes = GetOrderedCNodes(anf_graph);
+  for (auto &it : nodes) {
+    if (it->isa<CNode>()) {
+      auto node = it->cast<CNodePtr>();
+      MS_EXCEPTION_IF_NULL(node);
+      std::string name = GetCNodeTargetFuncName(node);
+      TransInputDataType(node, name);
+      TransAttrDataType(node, name);
+    }
+  }
+  MS_LOG(INFO) << "[TEST] TransDataType end. graph:" << anf_graph->ToString();
 }
 
 void DfGraphConvertor::ConvertReshape(const CNodePtr &node) {
