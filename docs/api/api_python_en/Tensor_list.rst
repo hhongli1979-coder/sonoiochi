@@ -140,6 +140,7 @@
     mindspore.Tensor.index_add
     mindspore.Tensor.index_fill
     mindspore.Tensor.init_data
+    mindspore.Tensor.inner
     mindspore.Tensor.inplace_update
     mindspore.Tensor.int
     mindspore.Tensor.inv
@@ -237,9 +238,12 @@
     mindspore.Tensor.searchsorted
     mindspore.Tensor.select
     mindspore.Tensor.set_const_arg
+    mindspore.Tensor.sgn
     mindspore.Tensor.shape
     mindspore.Tensor.short
     mindspore.Tensor.sigmoid
+    mindspore.Tensor.sign
+    mindspore.Tensor.signbit
     mindspore.Tensor.sin
     mindspore.Tensor.sinc
     mindspore.Tensor.size

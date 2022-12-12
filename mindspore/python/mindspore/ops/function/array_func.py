@@ -392,6 +392,9 @@ def where(condition, x, y):
     Raises:
         ValueError: If `condition` can not be broadcast to the shape of `x`.
 
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
     Examples:
         >>> a = Tensor(np.arange(4).reshape((2, 2)), mstype.float32)
         >>> b = Tensor(np.ones((2, 2)), mstype.float16)
@@ -404,7 +407,12 @@ def where(condition, x, y):
     not_op = P.LogicalNot()
     x_mask = cast_(condition, mstype.bool_)
     y_mask = not_op(x_mask)
-    output = x * x_mask + y * y_mask
+    if x_mask.all():
+        output = x
+    elif not x_mask.any():
+        output = y
+    else:
+        output = x * x_mask + y * y_mask
     return output
 
 
@@ -718,8 +726,6 @@ def zeros(shape, dtype=None):  # pylint: disable=redefined-outer-name
 
     Args:
         shape (Union[tuple[int], int]): The specified shape of output tensor. Only constant positive int is allowed.
-
-    Keyword Args:
         dtype (:class:`mindspore.dtype`, optional): The specified type of output tensor. If `dtype` is None,
             mindspore.float32 will be used. Default: None.
 
@@ -1002,7 +1008,7 @@ def unique_consecutive(x, return_idx=False, return_counts=False, axis=None):
     Args:
         x (Tensor): The input tensor.
         return_idx (bool, optional): Whether to return the index of where the element in the original input
-        maps to the position in the output. Default: False.
+            maps to the position in the output. Default: False.
         return_counts (bool, optional): Whether to return the counts of each unique element. Default: False.
         axis (int, optional): The dimension to apply unique. If None, the unique of the flattened input is
             returned. If specified, it must be int32 or int64. Default: None.
@@ -5028,7 +5034,8 @@ def min(x, axis=0, keep_dims=False):
         - **index** (Tensor) - The index for the minimum value of the input tensor, with dtype int32. If `keep_dims`
           is true, the shape of output tensors is :math:`(x_1, x_2, ..., x_{axis-1}, 1, x_{axis+1}, ..., x_N)`.
           Otherwise, the shape is :math:`(x_1, x_2, ..., x_{axis-1}, x_{axis+1}, ..., x_N)` .
-        - **values** (Tensor) - The minimum value of input tensor, with the same shape as index, and same dtype as x.
+        - **values** (Tensor) - The minimum value of input tensor, with the same
+          shape as `index`, and same dtype as `x`.
 
     Raises:
         TypeError: If `x` is not Tensor.

@@ -243,6 +243,9 @@ from .math_func import (
     logical_and,
     logsumexp,
     outer,
+    sign,
+    signbit,
+    sgn,
     sin,
     sinc,
     cos,
@@ -300,6 +303,7 @@ from .math_func import (
     gumbel_softmax,
     kaiser_window,
     matmul,
+    inner,
     baddbmm,
     cummin,
     cummax,
@@ -352,6 +356,7 @@ from .math_func import (
     imag,
     roll,
     orgqr,
+    sum,
 )
 from .nn_func import (
     adaptive_avg_pool1d,

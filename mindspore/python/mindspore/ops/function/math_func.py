@@ -984,7 +984,7 @@ def float_power(x, exponent):
         x = cast_(x, exponent.dtype)
     # If both x and exponent are complex Tensor, no processing is required.
     elif not (isinstance(x, (Tensor, Tensor_)) and is_complex(x) and \
-            isinstance(exponent, (Tensor, Tensor_)) and is_complex(exponent)):
+              isinstance(exponent, (Tensor, Tensor_)) and is_complex(exponent)):
         x = cast_(x, mstype.float64)
         exponent = cast_(exponent, mstype.float64)
     return pow(x, exponent)
@@ -1630,6 +1630,123 @@ def logical_and(x, y):
         [ True False False]
     """
     return logical_and_(x, y)
+
+
+def sign(x):
+    r"""
+    Returns an element-wise indication of the sign of a number.
+
+    .. math::
+        \text{out}_{i} = \begin{cases}
+                        0 & |\text{x}_i| == 0 \\
+                        \frac{{\text{x}_i}}{|{\text{x}_i}|} & \text{otherwise}
+                        \end{cases}
+
+    0 is returned for nan inputs.
+
+    Args:
+        x (Tensor): Input Tensor.
+
+    Returns:
+        Tensor, the sign of x.
+
+    Raises:
+        TypeError: If `x` is not a Tensor.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> import mindspore as ms
+        >>> import mindspore.ops as ops
+        >>> x = ms.Tensor([[-1, 0, 2, 4, 6], [2, 3, 5, -6, 0]])
+        >>> output = ops.sign(x)
+        >>> print(output)
+        [[-1  0  1  1  1]
+         [ 1  1  1 -1  0]]
+        >>> x = ms.Tensor([[-1, 0, float('inf'), 4, float('nan')], [2, 3, float('-inf'), -6, 0]])
+        >>> output = ops.sign(x)
+        >>> print(output)
+        [[-1.  0.  1.  1.  0.]
+         [ 1.  1. -1. -1.  0.]]
+    """
+    if not isinstance(x, Tensor):
+        raise TypeError(f"For sign, the input must be a Tensor, but got {type(x)}")
+    return _get_cache_prim(ops.Sign)()(x)
+
+
+def signbit(x):
+    r"""
+    Returns element-wise True where signbit is set (less than zero).
+
+    Args:
+        x (Tensor): The input value.
+
+    Returns:
+        Tensor, the signbit of x.
+
+    Raises:
+        TypeError: If input is not a Tensor.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> import mindspore as ms
+        >>> import mindspore.ops as ops
+        >>> x = ms.Tensor([0.7, -1.2, 0., 2.3])
+        >>> output = ops.signbit(x)
+        >>> print(output)
+        [False  True False False]
+    """
+    if not isinstance(x, Tensor):
+        raise TypeError(f"For signbit, the input must be a Tensor, but got {type(x)}")
+    res = ops.less(x, 0)
+    return res
+
+
+def sgn(x):
+    r"""
+    This function is an extension of :func:`mindspore.ops.sign` to complex tensors.
+
+    .. math::
+        \text{out}_{i} = \begin{cases}
+                        0 & |\text{x}_i| == 0 \\
+                        \frac{{\text{x}_i}}{|{\text{x}_i}|} & \text{otherwise}
+                        \end{cases}
+
+    Args:
+        x (Tensor): The input value.
+
+    Returns:
+        Tensor, the sgn of x.
+
+    Raises:
+        TypeError: If input is not a Tensor.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> import mindspore as ms
+        >>> import mindspore.ops as ops
+        >>> x = ms.Tensor([[3 + 4j, 7 - 24j, 0, 6 + 8j, 8], [15 + 20j, 7 - 24j, 0, 3 + 4j, 20]], dtype=ms.complex64)
+        >>> output = ops.sgn(x)
+        >>> print(output)
+        [[0.6 +0.8j  0.28-0.96j 0.  +0.j   0.6 +0.8j  1.  +0.j  ]
+         [0.6 +0.8j  0.28-0.96j 0.  +0.j   0.6 +0.8j  1.  +0.j  ]]
+    """
+    if not isinstance(x, Tensor):
+        raise TypeError(f"For sgn, the input must be a Tensor, but got {type(x)}")
+    if not ops.is_complex(x):
+        return ops.sign(x)
+    modulus = ops.ComplexAbs()(x)
+    zeros_mask = modulus.equal(0)
+    non_zero_modulus = ops.masked_fill(modulus, zeros_mask, 1)
+    zeros_modulus = ops.zeros_like(non_zero_modulus)
+    complex_modulus = ops.Complex()(non_zero_modulus, zeros_modulus)
+    res = x / complex_modulus
+    return res
 
 
 def sin(x):
@@ -3687,7 +3804,7 @@ def is_complex(x):
     Return True if the data type of the tensor is complex, otherwise return False.
 
     Args:
-        x (Tensor) - The input tensor.
+        x (Tensor): The input tensor.
 
     Returns:
         Bool, return whether the data type of the tensor is complex.
@@ -7258,6 +7375,67 @@ def matmul(x1, x2):
     return reshape_op(res, shape_out)
 
 
+def inner(x, other):
+    r"""
+    Computes the dot product of 1D tensors. For higher dimensions, the result will be the summation of the element-wise
+    production along their last dimension.
+
+    Note:
+        If either `x` or `other` is a Tensor scalar, the result is equivalent to mindspore.mul(x, other).
+
+    Args:
+        x (Tensor): First input.
+        other (Tensor): Second input.
+
+    Returns:
+        Tensor, the result of the inner product.
+
+    Raises:
+        ValueError: If neither `x` nor `other` is scalar, and the last dimension of the two input tensors do not match.
+
+    Examples:
+        >>> # case1: 2 1D tensors
+        >>> x = ms.Tensor([1, 2, 3], ms.float32)
+        >>> y = ms.Tensor([4, 5, 6], ms.float32)
+        >>> output = ops.inner(x, y)
+        >>> print(output)
+        32
+        >>> # case2: Tensor scalar and tensor
+        >>> x = ms.Tensor([[[1, 2, 3], [3, 2, 1]], [[4, 5, 6], [4, 5, 6]]], ms.float32)
+        >>> y = ms.Tensor(2, ms.float32)
+        >>> output = ops.inner(x, y)
+        >>> print(output)
+        [[[ 2.  4.  6.]
+          [ 6.  4.  2.]]
+         [[ 8. 10. 12.]
+          [ 8. 10. 12.]]]
+        >>> # case3: Two tensors
+        >>> x = ms.Tensor([[[1, 2, 3], [3, 2, 1]], [[4, 5, 6], [4, 5, 6]]], ms.float32)
+        >>> y = ms.Tensor([[2, 3, 4], [4, 3, 2]], ms.float32)
+        >>> output = ops.inner(x, y)
+        >>> print(output)
+        [[[20. 16.]
+          [16. 20.]]
+         [[47. 43.]
+          [47. 43.]]]
+    """
+    x_dim = x.ndim
+    other_dim = other.ndim
+
+    if x_dim == 0 or other_dim == 0:
+        return x * other
+
+    if x_dim == 1 or other_dim == 1:
+        return matmul(x, other)
+
+    x_shape = x.shape
+    other_shape = other.shape
+    if x_shape[-1] != other_shape[-1]:
+        raise ValueError(f"For 'inner', the last dimension of 'x' and 'other' must be the same, \
+                         but got x.shape: {x_shape} and other.shape: {other_shape}.")
+    return matmul(x, other.swapaxes(-2, -1))
+
+
 def bmm(input_x, mat2):
     """
     Computes matrix multiplication between two tensors by batch.
@@ -7419,21 +7597,24 @@ def nanquantile(x, q, axis=None, keepdims=False):
 
 def baddbmm(x, batch1, batch2, beta=1, alpha=1):
     r"""
-    Performs a batch matrix-matrix product of matrices in batch1 and batch2. input is added to the final result.
+    The result is the sum of the input and a batch matrix-matrix product of matrices in batch1 and batch2.
     The formula is defined as follows:
 
     .. math::
         \text{out}_{i} = \beta \text{input}_{i} + \alpha (\text{batch1}_{i} \mathbin{@} \text{batch2}_{i})
 
     Args:
-        x (Tensor): The tensor to be added.
-        batch1 (Tensor): The first batch of matrices to be multiplied.
-        batch2 (Tensor): The second batch of matrices to be multiplied.
+        x (Tensor): The tensor to be added. When batch1 is a (CxWxT) tensor and batch2 is a (CxTxH) tensor,
+            x must be broadcastable with (CxWxH) tensor.
+        batch1 (Tensor): The first batch of matrices to be multiplied. Must be 3-D tensors, dtype is same as x.
+        batch2 (Tensor): The second batch of matrices to be multiplied. Must be 3-D tensors, dtype is same as x.
         beta (Union[float, int], optional): multiplier for input. The default is 1.
         alpha (Union[float, int], optional): multiplier for `batch1 @ batch2`. The default is 1.
+            Arguments beta and alpha must be integers when inputs of type not FloatTensor, otherwise they should
+            be a real number.
 
     Returns:
-        Tensor, the output tensor.
+        Tensor, has the same dtype as x, shape will be (CxWxH).
 
     Raises:
         TypeError: The type of `x`, `batch1`, `batch2` is not Tensor.
@@ -8918,7 +9099,7 @@ def nansum(x, axis, keepdims=False, *, dtype=None):
     x_dtype = dtype_op(x)
 
     if (x_dtype is not None and x_dtype in (mstype.complex64, mstype.complex128)) or \
-       (dtype is not None and dtype in (mstype.complex64, mstype.complex128)):
+            (dtype is not None and dtype in (mstype.complex64, mstype.complex128)):
         raise TypeError('nansum not supported complex type.')
     if x_dtype == mstype.bool_:
         x = x.astype(mstype.int64)
@@ -9038,6 +9219,76 @@ def diag_embed(x, offset=0, dim1=-2, dim2=-1):
             perm = perm + (dim,)
             dim = dim + 1
     return transpose_op(output, perm)
+
+
+def sum(x, dim=None, keepdim=False, *, dtype=None):
+    """
+    Calculate sum of Tensor elements over a given dim.
+
+    Args:
+        x (Tensor): The input tensor.
+        dim (Union[None, int, tuple(int)]): Dimensions along which a sum is performed.
+            If None, sum all the elements of the input tensor.
+            If the `dim` is a tuple of ints, a sum is performed on all the dimensions specified in the tuple.
+            Must be in the range :math:`[-x.ndim, x.ndim)` . Default: None.
+        keepdim (bool): Whether the output tensor has dim retained or not.
+            If True, keep these reduced dimensions and the length is 1.
+            If False, don't keep these dimensions. Default: False.
+
+    Keyword Args:
+        dtype (:class:`mindspore.dtype`, optional): The desired data type of returned Tensor. Default: None.
+
+    Returns:
+       A Tensor, sum of elements over a given dim in `x`.
+
+    Raise:
+        TypeError: If `x` is not a Tensor.
+        TypeError: If `dim` is not an int.
+        ValueError: If `dim` is not in the range :math:`[-x.ndim, x.ndim)` .
+        TypeError: If `keepdim` is not a bool.
+
+    Examples:
+        >>> x = Tensor(np.array([[[1, 1, 1, 1, 1, 1], [2, 2, 2, 2, 2, 2], [3, 3, 3, 3, 3, 3]],
+        ...                      [[4, 4, 4, 4, 4, 4], [5, 5, 5, 5, 5, 5], [6, 6, 6, 6, 6, 6]],
+        ...                      [[7, 7, 7, 7, 7, 7], [8, 8, 8, 8, 8, 8], [9, 9, 9, 9, 9, 9]]]), ms.float32)
+        >>> out = ops.sum(x)
+        >>> print(out)
+        270.0
+        >>> out = ops.sum(x, dim=2)
+        >>> print(out)
+        [[ 6. 12. 18.]
+         [24. 30. 36.]
+         [42. 48. 54.]]
+        >>> out = ops.sum(x, dim=2, keepdim=True)
+        >>> print(out)
+        [[[ 6.]
+         [12.]
+         [18.]]
+        [[24.]
+         [30.]
+         [36.]]
+        [[42.]
+         [48.]
+         [54.]]]
+    """
+    if not isinstance(x, Tensor):
+        raise TypeError("For 'sum', 'x' must be Tensor.")
+    if dim is not None:
+        if not isinstance(dim, int):
+            raise TypeError("For 'sum', 'dim' must be int or None.")
+        if dim < -x.ndim or dim >= x.ndim:
+            raise ValueError("For sum, 'dim' must be in :math:`[-x.ndim, x.ndim)` .")
+    if not isinstance(keepdim, bool):
+        raise TypeError("For 'sum', 'keepdim' must be bool.")
+
+    reduce_sum = P.ReduceSum(keep_dims=keepdim)
+    if dim:
+        out = reduce_sum(x, dim)
+    else:
+        out = reduce_sum(x)
+    if dtype:
+        out = out.astype(dtype)
+    return out
 
 
 __all__ = [
@@ -9198,6 +9449,7 @@ __all__ = [
     'gumbel_softmax',
     'kaiser_window',
     'matmul',
+    'inner',
     'cummin',
     'cummax',
     'cumsum',
@@ -9230,6 +9482,9 @@ __all__ = [
     'kron',
     'rot90',
     'remainder',
+    'sgn',
+    'sign',
+    'signbit',
     'accumulate_n',
     'iou',
     'baddbmm',
@@ -9250,5 +9505,6 @@ __all__ = [
     'logical_xor',
     'imag',
     'roll',
+    'sum'
 ]
 __all__.sort()

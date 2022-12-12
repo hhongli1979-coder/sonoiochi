@@ -256,6 +256,9 @@ mindspore.ops
     mindspore.ops.roll
     mindspore.ops.round
     mindspore.ops.rsqrt
+    mindspore.ops.sgn
+    mindspore.ops.sign
+    mindspore.ops.signbit
     mindspore.ops.sin
     mindspore.ops.sinc
     mindspore.ops.sinh
@@ -338,6 +341,7 @@ Reduction函数
     mindspore.ops.adjoint
     mindspore.ops.batch_dot
     mindspore.ops.dot
+    mindspore.ops.inner
     mindspore.ops.matmul
     mindspore.ops.matrix_solve
     mindspore.ops.mm
@@ -459,6 +463,7 @@ Array操作
     mindspore.ops.squeeze
     mindspore.ops.stack
     mindspore.ops.strided_slice
+    mindspore.ops.sum
     mindspore.ops.tensor_scatter_add
     mindspore.ops.tensor_scatter_div
     mindspore.ops.tensor_scatter_max

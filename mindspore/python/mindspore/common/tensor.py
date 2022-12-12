@@ -3104,7 +3104,7 @@ class Tensor(Tensor_):
             raise ValueError(f"For 'Tensor.repeat', the length of 'repeats' must be the same as the shape of the "
                              f"original tensor in the 'axis' dimension, but got the length of 'repeats' "
                              f"{len(repeats)}, the shape of the original tensor in the 'axis' dimension {size}.")
-        subs = tensor_operator_registry.get('split')(axis, size)(input_x)
+        subs = tensor_operator_registry.get('tensor_split')(input_x, size, axis)
         repeated_subs = []
         for sub, rep in zip(subs, repeats):
             if rep != 0:
@@ -4304,6 +4304,13 @@ class Tensor(Tensor_):
         self._init_check()
         return tensor_operator_registry.get('matmul')(self, tensor2)
 
+    def inner(self, other):
+        r"""
+        For details, please refer to :func:`mindspore.ops.inner`.
+        """
+        self._init_check()
+        return tensor_operator_registry.get('inner')(self, other)
+
     def maximum(self, other):
         r"""
         Computes the maximum of input tensors element-wise.
@@ -4538,6 +4545,27 @@ class Tensor(Tensor_):
         self._init_check()
         _dtype = self.dtype if dtype is None else dtype
         return tensor_operator_registry.get('ones')(size, _dtype)
+
+    def sign(self):
+        r"""
+        For details, please refer to :func:`mindspore.ops.sign`.
+        """
+        self._init_check()
+        return tensor_operator_registry.get('sign')(self)
+
+    def signbit(self):
+        """
+        For details, please refer to :func:`mindspore.ops.signbit`.
+        """
+        self._init_check()
+        return tensor_operator_registry.get('signbit')(self)
+
+    def sgn(self):
+        """
+        For details, please refer to :func:`mindspore.ops.sgn`.
+        """
+        self._init_check()
+        return tensor_operator_registry.get('sgn')(self)
 
     def sin(self):
         r"""

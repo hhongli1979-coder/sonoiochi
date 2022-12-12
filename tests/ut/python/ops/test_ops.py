@@ -2089,6 +2089,14 @@ test_case_math_ops = [
                         Tensor(np.random.rand(3), mstype.int32),
                         Tensor(np.random.rand(16), mstype.float32)],
         'desc_bprop': [(Tensor(np.random.rand(1), mstype.float32), Tensor(np.random.rand(1), mstype.float32))]}),
+    ('NLLLossGrad', {
+        'block': G.NLLLossGrad(reduction="mean"),
+        'desc_inputs': [Tensor(np.random.rand(3, 16), mstype.float32),
+                        Tensor(np.random.rand(1), mstype.float32),
+                        Tensor(np.random.rand(3), mstype.int32),
+                        Tensor(np.random.rand(16), mstype.float32),
+                        Tensor(np.random.rand(1), mstype.float32)],
+        'skip': ['backward']}),
     ('BatchNorm3d', {
         'block': BatchNorm3d(num_features=3),
         'desc_inputs': [Tensor(np.random.rand(3, 3, 3, 5, 4).astype(np.float32))],
@@ -4686,7 +4694,7 @@ test_case_other_ops = [
         'desc_inputs': [Tensor(np.array([[[[0.5, 0.5, 0.5]]]], np.float32))],
         'desc_bprop': [Tensor(np.array([[[[0., 0., 0.5]]]], np.float32))]}),
     ('FillV2', {
-        'block': inner.FillV2(),
+        'block': P.FillV2(),
         'desc_inputs': [Tensor([2, 3], mstype.int32),
                         Tensor(1, mstype.float32)],
         'desc_bprop': [Tensor([[1, 1, 1], [1, 1, 1]], mstype.float32)]}),

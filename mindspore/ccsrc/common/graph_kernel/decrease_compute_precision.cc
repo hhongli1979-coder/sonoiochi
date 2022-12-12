@@ -41,7 +41,7 @@ CNodePtr AddCastCNode(const FuncGraphPtr &func_graph, const AnfNodePtr &input, c
   builder.SetOutputsFormat({format});
   builder.SetInputsDeviceType({input_type});
   builder.SetOutputsDeviceType({output_type});
-  builder.SetFusionType(kernel::FusionType::OPAQUE);
+  builder.SetFusionType(kernel::kPatternOpaque);
   builder.SetProcessor(kernel::Processor::AICORE);
   builder.SetKernelType(KernelType::AKG_KERNEL);
   if (cast->kernel_info() == nullptr) {
@@ -109,15 +109,7 @@ CNodePtr InsertCastForGraphKernel(const FuncGraphPtr &func_graph, const CNodePtr
       MS_EXCEPTION_IF_NULL(cast);
       cast->set_scope(cnode->scope());
       ShapeVector out_shape = GetShape(cur_input);
-      BaseShapePtr abs_shape_ptr = nullptr;
-      auto is_dynamic = std::any_of(out_shape.begin(), out_shape.end(), [](int64_t s) { return s < 0; });
-      if (is_dynamic) {
-        auto max_shape = common::AnfAlgo::GetOutputMaxShape(in_node, in_index);
-        auto min_shape = common::AnfAlgo::GetOutputMinShape(in_node, in_index);
-        abs_shape_ptr = std::make_shared<abstract::Shape>(out_shape, min_shape, max_shape);
-      } else {
-        abs_shape_ptr = std::make_shared<abstract::Shape>(out_shape);
-      }
+      auto abs_shape_ptr = std::make_shared<abstract::Shape>(out_shape);
 
       auto abstract =
         std::make_shared<abstract::AbstractTensor>(TypeIdToType(TypeId::kNumberTypeFloat16), abs_shape_ptr);
@@ -193,7 +185,7 @@ bool DecreaseComputePrecision::Process(const FuncGraphPtr &func_graph) const {
     graph_info_builder.SetOutputsDeviceType(cnode_output_type);
     graph_info_builder.SetProcessor(kernel::GetProcessorFromContext());
     graph_info_builder.SetKernelType(KernelType::AKG_KERNEL);
-    graph_info_builder.SetFusionType(kernel::FusionType::OPAQUE);
+    graph_info_builder.SetFusionType(kernel::kPatternOpaque);
     auto info_1 = graph_info_builder.Build();
     AnfAlgo::SetSelectKernelBuildInfo(info_1, cnode1.get());
     if (is_output) {
