@@ -448,10 +448,9 @@ int AnfExporter::Anf2Fb(const FuncGraphPtr &func_graph, const std::unique_ptr<sc
   int ret = RET_OK;
   auto cnodes = InsertCallNode(func_graph);
   std::list<Anf2FbItem> convert_items;
-  convert_items.e
-
-    // Do Modify FuncGraph in here and save convert item for next step
-    for (const auto &cnode : cnodes) {
+  
+  // Do Modify FuncGraph in here and save convert item for next step
+  for (const auto &cnode : cnodes) {
     auto prim = GetValueNode<std::shared_ptr<mindspore::Primitive>>(cnode->input(kPrimIndex));
     if (prim == nullptr) {
       MS_LOG(ERROR) << "get prim from value node failed.";
