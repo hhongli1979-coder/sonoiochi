@@ -35,7 +35,7 @@ class FillCpuKernel : public CpuKernel {
    * @return status if success
    */
   template <typename T>
-  uint32_t CalcDims(const Tensor *dims_tensor, std::vector<int64_t> &dims);
+  uint32_t CalcDims(const Tensor *dims_tensor, std::vector<int64_t> *dims);
 
   std::vector<int64_t> dims;
 };

@@ -35,8 +35,8 @@ class ReduceSumCpuKernel : public CpuKernel {
   uint32_t ReduceSumCompute(const CpuKernelContext &ctx);
 
   template <typename T>
-  uint32_t ReduceSumOneAxes(const T *input_data, const std::vector<int64_t> &input_shape, T *output_data, int64_t output_num,
-                            const std::vector<int64_t> &axes, const uint32_t &axes_idx);
+  uint32_t ReduceSumOneAxes(const T *input_data, const std::vector<int64_t> &input_shape, T *output_data,
+                            int64_t output_num, const std::vector<int64_t> &axes, const uint32_t &axes_idx);
 
   template <typename T, typename T2>
   uint32_t ReduceSumCompute2(const CpuKernelContext &ctx);
@@ -47,8 +47,9 @@ class ReduceSumCpuKernel : public CpuKernel {
 
   uint32_t ReduceSumDedupAxes(const CpuKernelContext &ctx, const std::vector<int64_t> &axes);
 
-  uint32_t ReduceSumParseAxes(const std::vector<int64_t> &input_shape, const std::vector<int64_t> &axes, const uint32_t &axes_idx,
-                              const int64_t &inner, const int64_t &outer, const int64_t &depth) const;
+  uint32_t ReduceSumParseAxes(const std::vector<int64_t> &input_shape, const std::vector<int64_t> &axes,
+                              const uint32_t &axes_idx, const int64_t &inner, const int64_t &outer,
+                              const int64_t &depth) const;
 };
 }  // namespace aicpu
 #endif

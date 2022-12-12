@@ -19,7 +19,7 @@
 
 #include "cpu_kernel/ms_kernel/cache_swap_table.h"
 #include "cpu_kernel/inc/cpu_types.h"
-#include "aicpu_ops/common/kernel_log.h"
+#include "mindspore/ccsrc/plugin/device/ascend/kernel/aicpu/aicpu_ops/common/kernel_log.h"
 #include "cpu_kernel/common/status.h"
 #include "utils/sparse_tensor.h"
 #include "utils/kernel_util.h"

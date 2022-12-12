@@ -24,7 +24,7 @@
 #include "securec/include/securec.h"
 #include "cpu_kernel/common/cpu_kernel_utils.h"
 #include "cpu_kernel/inc/cpu_types.h"
-#include "aicpu_ops/common/kernel_log.h"
+#include "mindspore/ccsrc/plugin/device/ascend/kernel/aicpu/aicpu_ops/common/kernel_log.h"
 #include "cpu_kernel/common/status.h"
 #include "utils/broadcast_iterator.h"
 #include "utils/kernel_util.h"

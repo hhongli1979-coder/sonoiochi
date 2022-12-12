@@ -24,7 +24,7 @@
 
 #include "cpu_kernel/inc/cpu_ops_kernel.h"
 #include "cpu_kernel/common/cpu_kernel_utils.h"
-#include "aicpu_ops/common/kernel_log.h"
+#include "mindspore/ccsrc/plugin/device/ascend/kernel/aicpu/aicpu_ops/common/kernel_log.h"
 #include "securec/include/securec.h"
 
 namespace aicpu {

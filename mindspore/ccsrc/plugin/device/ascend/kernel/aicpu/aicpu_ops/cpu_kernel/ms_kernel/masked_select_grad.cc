@@ -14,16 +14,16 @@
  * limitations under the License.
  */
 #include <vector>
+#include <functional>
 
 #include "cpu_kernel/ms_kernel/masked_select_grad.h"
 #include "Eigen/Core"
 #include "securec/include/securec.h"
 #include "cpu_kernel/inc/cpu_types.h"
-#include "aicpu_ops/common/kernel_log.h"
+#include "mindspore/ccsrc/plugin/device/ascend/kernel/aicpu/aicpu_ops/common/kernel_log.h"
 #include "cpu_kernel/common/status.h"
 #include "utils/broadcast_iterator.h"
 #include "utils/kernel_util.h"
-
 
 namespace {
 constexpr uint32_t kMaskedSelectGradInputNum = 3;

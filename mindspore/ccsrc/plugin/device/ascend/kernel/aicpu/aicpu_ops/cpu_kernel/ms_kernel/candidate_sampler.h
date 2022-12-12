@@ -22,7 +22,7 @@
 
 #include "cpu_kernel/inc/cpu_ops_kernel.h"
 #include "cpu_kernel/inc/cpu_types.h"
-#include "aicpu_ops/common/kernel_log.h"
+#include "mindspore/ccsrc/plugin/device/ascend/kernel/aicpu/aicpu_ops/common/kernel_log.h"
 #include "cpu_kernel/common/status.h"
 #include "utils/range_sampler.h"
 

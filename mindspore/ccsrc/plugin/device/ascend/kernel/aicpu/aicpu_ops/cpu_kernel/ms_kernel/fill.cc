@@ -26,15 +26,15 @@ const char *const kFill = "Fill";
 
 namespace aicpu {
 template <typename T>
-void FillGenerateCase(const Tensor *&value_tensor, const Tensor *&output) {
+void FillGenerateCase(*const Tensor &value_tensor, Tensor **output) {
   auto value = *(reinterpret_cast<T *>(value_tensor->GetData()));
   if (AddrAlignedCheck(output->GetData())) {
-    Eigen::TensorMap<Eigen::Tensor<T, 1>, Eigen::Aligned> eigen_output(static_cast<T *>(output->GetData()),
-                                                                       output->GetTensorShape()->NumElements());
+    Eigen::TensorMap<Eigen::Tensor<T, 1>, Eigen::Aligned> eigen_output(static_cast<T *>((*output)->GetData()),
+                                                                       (*output)->GetTensorShape()->NumElements());
     eigen_output.setConstant(value);
   } else {
-    Eigen::TensorMap<Eigen::Tensor<T, 1>, Eigen::Unaligned> eigen_output(static_cast<T *>(output->GetData()),
-                                                                         output->GetTensorShape()->NumElements());
+    Eigen::TensorMap<Eigen::Tensor<T, 1>, Eigen::Unaligned> eigen_output(static_cast<T *>((*output)->GetData()),
+                                                                         (*output)->GetTensorShape()->NumElements());
     eigen_output.setConstant(value);
   }
 }
@@ -94,7 +94,7 @@ uint32_t FillCpuKernel::Compute(CpuKernelContext &ctx) {
     return KERNEL_STATUS_PARAM_INVALID;
   }
 
-  std::map<int, std::function<void(Tensor *&, Tensor *&)>> calls;
+  std::map<int, std::function<void(const Tensor *&, Tensor **)>> calls;
   calls[DT_INT8] = FillGenerateCase<int8_t>;
   calls[DT_UINT8] = FillGenerateCase<uint8_t>;
   calls[DT_INT16] = FillGenerateCase<int16_t>;
@@ -112,7 +112,7 @@ uint32_t FillCpuKernel::Compute(CpuKernelContext &ctx) {
     KERNEL_LOG_ERROR("Fill kernel data type [%u] not support", output_dtype);
     return KERNEL_STATUS_PARAM_INVALID;
   }
-  calls[output_dtype](value_tensor, output);
+  calls[output_dtype](value_tensor, &output);
   return KERNEL_STATUS_OK;
 }
 
@@ -135,7 +135,7 @@ uint32_t FillCpuKernel::CalcDims(const Tensor *dims_tensor, std::vector<int64_t>
     if (dim == 0) {
       KERNEL_LOG_INFO("Fill kernel: input dim [%llu] is zero", i);
     }
-    dim_vec.emplace_back(dim);
+    dim_vec->emplace_back(dim);
   }
 
   return KERNEL_STATUS_OK;
