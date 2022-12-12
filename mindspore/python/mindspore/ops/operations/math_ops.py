@@ -340,7 +340,7 @@ class AddV2(Primitive):
     The inputs must be two tensors or one tensor and one scalar.
     When the inputs are two tensors, the shapes of them should be the same.
     When the inputs are one tensor and one scalar, the scalar could only be a constant.
-
+    Broadcase is not supported on the CPU and Ascend, and is currently supported on the GPU.
     .. math::
 
         out_{i} = x_{i} + y_{i}
