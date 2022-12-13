@@ -104,6 +104,10 @@ class ApplyFtrlInfer : public abstract::OpInferBase {
     auto accum_type = input_args[kInputIndex1]->BuildType();
     auto linear_type = input_args[kInputIndex2]->BuildType();
     auto grad_type = input_args[kInputIndex3]->BuildType();
+    auto lr_type = input_args[kInputIndex4]->BuildType();
+    auto l1_type = input_args[kInputIndex5]->BuildType();
+    auto l2_type = input_args[kInputIndex6]->BuildType();
+    auto lr_power_type = input_args[kInputIndex7]->BuildType();
     const std::set<TypePtr> valid_types = {kInt8,   kInt16,   kInt32,   kInt64,   kUInt8,     kUInt16,    kUInt32,
                                            kUInt64, kFloat16, kFloat32, kFloat64, kComplex64, kComplex128};
     std::map<std::string, TypePtr> args;
@@ -111,13 +115,13 @@ class ApplyFtrlInfer : public abstract::OpInferBase {
     (void)args.insert(std::make_pair("accum_type", accum_type));
     (void)args.insert(std::make_pair("linear_type", linear_type));
     (void)args.insert(std::make_pair("grad_type", grad_type));
+    (void)args.insert(std::make_pair("lr_type", lr_type));
+    (void)args.insert(std::make_pair("l1_type", l1_type));
+    (void)args.insert(std::make_pair("l2_type", l2_type));
+    (void)args.insert(std::make_pair("lr_power_type", lr_power_type));
     // var accum linear grad must have same dtypes
     (void)CheckAndConvertUtils::CheckTensorTypeSame(args, valid_types, prim_name);
 
-    auto lr_type = input_args[kInputIndex4]->BuildType();
-    auto l1_type = input_args[kInputIndex5]->BuildType();
-    auto l2_type = input_args[kInputIndex6]->BuildType();
-    auto lr_power_type = input_args[kInputIndex7]->BuildType();
     std::map<std::string, TypePtr> args_lr;
     std::map<std::string, TypePtr> args_l1;
     std::map<std::string, TypePtr> args_l2;
