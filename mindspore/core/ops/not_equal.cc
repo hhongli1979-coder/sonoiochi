@@ -91,6 +91,7 @@ ValuePtr NotEqualInferValue(const PrimitivePtr &prim, const std::vector<Abstract
   auto type_id = x1_tensor->data_type();
   auto data_size = x1_tensor->DataSize();
   auto result_tensor = std::make_shared<tensor::Tensor>(kNumberTypeBool, result_shape->shape());
+  // Classification by data type
   switch (type_id) {
     case kNumberTypeBool: {
       NotEqualImpl<bool>(x1_tensor->data_c(), x2_tensor->data_c(), result_tensor->data_c(), data_size);
