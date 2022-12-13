@@ -16,8 +16,6 @@ import pytest
 from tests.st.control.cases_register import case_register
 from mindspore import context
 
-context.set_context(mode=context.GRAPH_MODE)
-
 
 @pytest.mark.level0
 @pytest.mark.platform_arm_ascend_training
