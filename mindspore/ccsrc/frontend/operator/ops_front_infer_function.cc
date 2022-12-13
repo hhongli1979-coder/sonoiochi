@@ -1107,9 +1107,9 @@ std::optional<StandardPrimitiveImplReg> GetFrontendPrimitiveInferImpl(const Prim
   // that the optimization of the frontend like constant folding, can be carried out smoothly. We need to delete this
   // list when the infer value can be mapped to the CPU backend operator.
   std::vector<PrimitivePtr> skip_frontend_registration_list{
-    prim::kPrimAdd, prim::kPrimMod,          prim::kPrimMul,   prim::kPrimRealDiv,
-    prim::kPrimSub, prim::kPrimStridedSlice, prim::kPrimStack, prim::kPrimTensorScatterUpdate,
-    prim::kPrimTile};
+    prim::kPrimAdd,  prim::kPrimMod,          prim::kPrimMul,         prim::kPrimRealDiv,
+    prim::kPrimSub,  prim::kPrimStridedSlice, prim::kPrimStack,       prim::kPrimTensorScatterUpdate,
+    prim::kPrimTile, prim::kPrimCast,         prim::kPrimConcatOffset};
   if (std::any_of(skip_frontend_registration_list.begin(), skip_frontend_registration_list.end(),
                   [&primitive](const PrimitivePtr &item) { return IsPrimitiveEquals(primitive, item); })) {
     return std::optional<StandardPrimitiveImplReg>();
