@@ -428,7 +428,7 @@ int AnfExporter::SetTailCallForNonOutput() {
     return node_id_map_[key];
   }
 
-  void AnfExporter::SetNodeId(const std::pair<ANfNodePtr, size_t> &key, size_t value) {
+  void AnfExporter::SetNodeId(const std::pair<AnfNodePtr, size_t> &key, size_t value) {
     node_id_map_[key] = value;
   }
 
