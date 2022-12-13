@@ -396,6 +396,8 @@ BuiltInTypeMap &GetMethodMap() {
        {"to", std::string("to")},                                          // to()
        {"bool", std::string("to_bool")},                                   // bool()
        {"float", std::string("to_float")},                                 // float()
+       {"cfloat", std::string("to_cfloat")},                               // cfloat()
+       {"cdouble", std::string("to_cdouble")},                             // cdouble()
        {"half", std::string("to_half")},                                   // half()
        {"int", std::string("to_int")},                                     // int()
        {"long", std::string("to_long")},                                   // long()
