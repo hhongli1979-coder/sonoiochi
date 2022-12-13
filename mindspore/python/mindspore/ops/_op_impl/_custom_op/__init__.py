@@ -37,3 +37,5 @@ from .minmax_update_perchannel import _minmax_update_perchannel_tbe
 from .minmax_update_perlayer import _minmax_update_perlayer_tbe
 from .matmul_dds_impl import matmul_dds
 from .matmul_dds_grad_impl import matmul_dds_grad
+from .scatter_nd_max import _scatter_nd_max_tbe
+from .scatter_nd_min import _scatter_nd_min_tbe
