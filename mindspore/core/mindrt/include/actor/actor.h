@@ -151,6 +151,7 @@ class MS_CORE_API ActorBase {
 
   void Terminate();
   void Await();
+  virtual void Run();
 
  private:
   friend class ActorMgr;
@@ -198,7 +199,6 @@ class MS_CORE_API ActorBase {
     (t->*method)(msg->from, std::move(msg->name), std::move(msg->body));
   }
 
-  void Run();
   void Quit();
   int EnqueMessage(std::unique_ptr<MessageBase> msg) const;
 
@@ -213,8 +213,10 @@ class MS_CORE_API ActorBase {
   std::string msgRecords[MAX_ACTOR_RECORD_SIZE];
   uint32_t recordNextPoint = 0;
 
-  ActorThreadPool *pool_{nullptr};
   std::shared_ptr<ActorMgr> actor_mgr_;
+
+ public:
+  ActorThreadPool *pool_{nullptr};
 };
 using ActorReference = std::shared_ptr<ActorBase>;
 };  // namespace mindspore

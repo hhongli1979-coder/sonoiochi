@@ -53,9 +53,11 @@ void ParallelLiteActor::RunOpData(OpData<lite::Tensor> *inputs, mindspore::OpCon
   finish_ = false;
   output_data_count_ = 0;
 
-  for (size_t i = 0; i < begin_readly_indexs_.size(); i++) {
-    Async(kernels_actors_[begin_readly_indexs_[i]]->GetAID(), get_actor_mgr(), &mindspore::lite::KernelsActor::Run);
+  for (size_t i = 1; i < begin_readly_indexs_.size(); i++) {
+    pool_->PushActorToQueue(kernels_actors_[begin_readly_indexs_[i]].get());
   }
+  kernels_actors_[begin_readly_indexs_[0]]->Run();
+
   return;
 }
 
@@ -70,9 +72,9 @@ void ParallelLiteActor::AddOutputDataCount() {
 
 void ParallelLiteActor::DelKernelsActors() {
   MS_LOG(INFO) << "start del KernelsActors.";
-  for (const auto &actor : kernels_actors_) {
-    mindspore::Terminate(actor->GetAID(), get_actor_mgr());
-  }
+  // for (const auto &actor : kernels_actors_) {
+  // mindspore::Terminate(actor->GetAID(), get_actor_mgr());
+  // }
   kernels_actors_.clear();
   MS_LOG(INFO) << "end del KernelsActors.";
 }
@@ -159,7 +161,7 @@ int ParallelLiteActor::KernelActorInit() {
     kernels_actor->set_thread_pool(thread_pool);
     kernels_actor->set_actor_mgr(get_actor_mgr());
     this->AddKernelsActor(kernels_actor);
-    (void)mindspore::Spawn(kernels_actor);
+    // (void)mindspore::Spawn(kernels_actor);
   }
   if (ret != RET_OK) {
     kernels_actors_.clear();
@@ -188,7 +190,8 @@ int ParallelLiteActor::PostInit() {
 void ParallelLiteActor::CheckReadyActors(const std::vector<size_t> &indices) {
   for (size_t i = 0; i < indices.size(); i++) {
     if (kernels_actors_[indices[i]]->GetReady()) {
-      Async(kernels_actors_[indices[i]]->GetAID(), get_actor_mgr(), &mindspore::lite::KernelsActor::Run);
+      pool_->PushActorToQueue(kernels_actors_[indices[i]].get());
+      // Async(kernels_actors_[indices[i]]->GetAID(), get_actor_mgr(), &mindspore::lite::KernelsActor::Run);
     }
   }
 }
