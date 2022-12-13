@@ -83,7 +83,7 @@ class AnfExporter {
   int SetTailCallForReturn(const CNodePtr &return_cnode);
   // To deal witch case which call node has not output.
   int SetTailCallForNonOutput();
-  int GetNodeId(const std::pair<AnfNodePtr, size_t> &key);
+  size_t GetNodeId(const std::pair<AnfNodePtr, size_t> &key);
   void SetNodeId(const std::pair<AnfNodePtr, size_t> &key, size_t value);
   bool HasNodeIdKey(const std::pair<AnfNodePtr, size_t> &key);
 
