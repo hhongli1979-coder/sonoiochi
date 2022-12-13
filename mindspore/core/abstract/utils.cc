@@ -207,13 +207,34 @@ AbstractBasePtrList AbstractJoin(const AbstractBasePtrList &spec1, const Abstrac
   return joined_list;
 }
 
-AbstractBasePtr SensitivityTransform(const AbstractBasePtr &spec) {
-  auto f_spec = dyn_cast_ptr<AbstractFunction>(spec);
+namespace {
+AbstractBasePtr SensitivityTransformInner(const AbstractBasePtr &spec) {
+  const auto &f_spec = dyn_cast_ptr<AbstractFunction>(spec);
   if (f_spec != nullptr) {
     return std::make_shared<AbstractScalar>(kAnyValue, std::make_shared<EnvType>());
   }
+  const auto &sequence_abs = dyn_cast_ptr<AbstractSequence>(spec);
+  if (sequence_abs != nullptr) {
+    const auto orig_elements = sequence_abs->elements();
+    AbstractBasePtrList new_elements;
+    for (size_t i = 0; i < orig_elements.size(); ++i) {
+      new_elements.push_back(SensitivityTransformInner(orig_elements[i]));
+    }
+    AbstractBasePtr new_abs;
+    if (spec->isa<AbstractTuple>()) {
+      new_abs = std::make_shared<AbstractTuple>(new_elements);
+    } else if (spec->isa<AbstractList>()) {
+      new_abs = std::make_shared<AbstractList>(new_elements);
+    } else {
+      MS_LOG(EXCEPTION) << "Spec is not AbstractTuple or AbstractList, but: " << spec->ToString();
+    }
+    return new_abs;
+  }
   return spec->Clone();
 }
+}  // namespace
+
+AbstractBasePtr SensitivityTransform(const AbstractBasePtr &spec) { return SensitivityTransformInner(spec); }
 
 ShapeVector BroadcastShape(ShapeVector shpx, ShapeVector shpy) {
   int dlen = SizeToInt(shpx.size()) - SizeToInt(shpy.size());

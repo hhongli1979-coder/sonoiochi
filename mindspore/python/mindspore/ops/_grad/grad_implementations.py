@@ -193,6 +193,24 @@ def bprop_mutable(x, out, dout):
     return (dout,)
 
 
+@bprops.register("EnvironGet")
+def bprop_environ_get(env, symbol, dflt, out, dout):
+    """Backpropagator for primitive `EnvironGet`."""
+    return F.environ_set(C.zeros_like(env), symbol, dout), symbol, C.zeros_like(dflt)
+
+
+@bprops.register("EnvironSet")
+def bprop_environ_set(env, symbol, value, out, dout):
+    """Backpropagator for primitive `EnvironSet`."""
+    return dout, symbol, F.environ_get(dout, symbol, C.zeros_like(value))
+
+
+@bprops.register("EnvironCreate")
+def bprop_environ_create(out, dout):
+    """Backpropagator for primitive `EnvironCreate`."""
+    return dout
+
+
 @bprops.register("scalar_gt")
 @bprops.register("scalar_lt")
 @bprops.register("scalar_ge")
