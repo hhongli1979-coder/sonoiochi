@@ -35,16 +35,18 @@ bool ShapeCalcCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std
 int ShapeCalcCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
                                   const std::vector<KernelTensorPtr> &outputs,
                                   const std::map<uint32_t, tensor::TensorPtr> &) {
-  if (auto ret = KernelMod::Resize(base_operator, inputs, outputs); ret != KRET_OK) {
+  auto ret = KernelMod::Resize(base_operator, inputs, outputs);
+  if (ret != KRET_UNKNOWN_OUT_SHAPE && ret != KRET_OK) {
     return ret;
   }
+  is_need_retrieve_output_shape_ = (ret == KRET_UNKNOWN_OUT_SHAPE);
   inputs_size_.clear();
   for (size_t i = 0; i < inputs.size(); ++i) {
     auto input_shape = inputs[i]->GetShapeVector();
     auto sz = std::accumulate(input_shape.begin(), input_shape.end(), 1, std::multiplies<int64_t>());
     inputs_size_.push_back(sz);
   }
-  return KRET_OK;
+  return ret;
 }
 
 bool ShapeCalcCpuKernelMod::Launch(const std::vector<kernel::AddressPtr> &inputs,
