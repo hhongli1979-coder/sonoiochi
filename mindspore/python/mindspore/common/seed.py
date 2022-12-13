@@ -18,22 +18,16 @@ from __future__ import absolute_import
 import numpy as np
 from mindspore._checkparam import Validator
 
+
 # constants
 DEFAULT_GRAPH_SEED = 87654321
 _MAXINT32 = 2**31 - 1
 keyConstant = [3528531795, 2654435769, 3449720151, 3144134277]
+KEY_CONSTANT = 533697028
 
 # set global RNG seed
-_GLOBAL_SEED = None
-_KERNEL_SEED = {}
-
-
-def _reset_op_seed():
-    """
-    Reset op seeds in the kernel's dictionary.
-    """
-    for (kernel_name, op_seed) in _KERNEL_SEED:
-        _KERNEL_SEED[(kernel_name, op_seed)] = op_seed
+GLOBAL_SEED = None
+GLOBAL_KERNEL_SEED = {}
 
 
 def set_seed(seed):
@@ -154,9 +148,10 @@ def set_seed(seed):
     import mindspore.dataset as de
     np.random.seed(seed)
     de.config.set_seed(seed)
-    _reset_op_seed()
-    global _GLOBAL_SEED
-    _GLOBAL_SEED = seed
+    for (kernel_name, op_seed) in GLOBAL_KERNEL_SEED:
+        GLOBAL_KERNEL_SEED[(kernel_name, op_seed)] = op_seed
+    global GLOBAL_SEED
+    GLOBAL_SEED = seed
 
 
 def get_seed():
@@ -166,33 +161,7 @@ def get_seed():
     Returns:
         Integer. The global seed.
     """
-    return _GLOBAL_SEED
-
-
-def _truncate_seed(seed):
-    """
-    Truncate the seed with MAXINT32.
-
-    Args:
-        seed (int): The seed to be truncated.
-
-    Returns:
-        Integer. The seed with MAXINT32.
-    """
-    return seed % _MAXINT32
-
-
-def _update_seeds(op_seed, kernel_name):
-    """
-    Update the seed every time when the op seed is called.
-
-    Args:
-        op_seed (int): The op seed to be updated.
-        kernel_name (string): The random op kernel.
-    """
-    global _KERNEL_SEED
-    if op_seed is not None:
-        _KERNEL_SEED[(kernel_name, op_seed)] = _KERNEL_SEED[(kernel_name, op_seed)] + (keyConstant[0] ^ keyConstant[2])
+    return GLOBAL_SEED
 
 
 def _get_op_seed(op_seed, kernel_name):
@@ -204,25 +173,9 @@ def _get_op_seed(op_seed, kernel_name):
         op_seed (int): The op seed to be updated.
         kernel_name (string): The random op kernel.
     """
-    if (kernel_name, op_seed) not in _KERNEL_SEED:
-        _KERNEL_SEED[(kernel_name, op_seed)] = op_seed
-    return _KERNEL_SEED[(kernel_name, op_seed)]
-
-
-def _get_global_and_op_seed():
-    """Get global_seed and op_seed."""
-    global_seed = get_seed()
-    op_seed = get_seed()
-    if global_seed == 0:
-        global_seed = DEFAULT_GRAPH_SEED
-    elif global_seed is None:
-        global_seed = 0
-    if op_seed is None:
-        op_seed = 0
-    Validator.check_non_negative_int(op_seed, "seed", "init")
-    temp_seed = _get_op_seed(op_seed, "init")
-    seeds = _truncate_seed(global_seed), _truncate_seed(temp_seed)
-    return seeds
+    if (kernel_name, op_seed) not in GLOBAL_KERNEL_SEED:
+        GLOBAL_KERNEL_SEED[(kernel_name, op_seed)] = op_seed
+    return GLOBAL_KERNEL_SEED.get((kernel_name, op_seed))
 
 
 def _get_graph_seed(op_seed, kernel_name):
@@ -261,10 +214,8 @@ def _get_graph_seed(op_seed, kernel_name):
         op_seed = 0
     # neither global seed or op seed is set, return (0, 0) to let kernel choose random seed.
     if global_seed == 0 and op_seed == 0:
-        seeds = 0, 0
-    else:
-        Validator.check_non_negative_int(op_seed, "seed", kernel_name)
-        temp_seed = _get_op_seed(op_seed, kernel_name)
-        seeds = _truncate_seed(global_seed), _truncate_seed(temp_seed)
-        _update_seeds(op_seed, kernel_name)
-    return seeds
+        return 0, 0
+    Validator.check_non_negative_int(op_seed, "seed", kernel_name)
+    temp_seed = _get_op_seed(op_seed, kernel_name)
+    GLOBAL_KERNEL_SEED[(kernel_name, op_seed)] += KEY_CONSTANT
+    return global_seed % _MAXINT32, temp_seed % _MAXINT32
