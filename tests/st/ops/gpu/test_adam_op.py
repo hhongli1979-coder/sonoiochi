@@ -178,7 +178,7 @@ class AdamNetVmap(nn.Cell):
 @pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
-def test_apply_adam_witm_adam_op_vmap():
+def test_apply_adam_with_adam_op_vmap():
     """
     Feature: Adam gpu kernel
     Description: test the Adam vmap.
