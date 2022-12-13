@@ -523,7 +523,7 @@ int AnfExporter::Anf2Fb(const FuncGraphPtr &func_graph, const std::unique_ptr<sc
     }
     // set all call op to non tail call
     // SetNonTailCall(cnode, node.get());
-    if (!opt::CheckPrimitiveType(cnode, prim::kPrimCall)) {
+    if (opt::CheckPrimitiveType(cnode, prim::kPrimCall)) {
       node->primitive->value.AsCall()->is_tail_call = false;
       call_node_map_[cnode] = node.get();
     }
