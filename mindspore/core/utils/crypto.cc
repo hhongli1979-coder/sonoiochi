@@ -291,7 +291,12 @@ bool BlockEncrypt(Byte *encrypt_data, size_t *encrypt_data_len, const std::vecto
   int32_t cipher_len = 0;
   int32_t iv_len = AES_BLOCK_SIZE;
   std::vector<Byte> iv(iv_len);
-  auto ret = RAND_bytes(iv.data(), iv_len);
+  std::ifstream random_device("/dev/random", std::ios::in, std::ios::binary);
+  if (random_device.is_open()) {
+    unsigned char seed[RAND_SEED_LENGTH];
+    RAND_seed(buffer, RAND_SEED_LENGTH);
+  }
+  auto ret = RAND_priv_bytes(iv.data(), iv_len);
   if (ret != 1) {
     MS_LOG(ERROR) << "RAND_bytes error, failed to init iv.";
     return false;
