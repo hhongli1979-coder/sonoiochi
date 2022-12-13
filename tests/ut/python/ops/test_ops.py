@@ -110,6 +110,7 @@ from mindspore.ops.operations.math_ops import Fmin
 from mindspore.ops.operations.math_ops import Gcd
 from mindspore.ops.operations.math_ops import Histogram
 from mindspore.ops.operations.math_ops import Median
+from mindspore.ops.operations.math_ops import NanMedian
 from mindspore.ops.operations.math_ops import SelfAdjointEig
 from mindspore.ops.operations.math_ops import Logit
 from mindspore.ops.operations._grad_ops import MedianGrad
@@ -2547,6 +2548,10 @@ test_case_math_ops = [
         'desc_bprop': [Tensor(np.array([1.0, 2.0]).astype(np.float32))]}),
     ('Median', {
         'block': Median(global_median=False, axis=0, keep_dims=False),
+        'desc_inputs': [Tensor(np.array([[1.0, 7.0, 6.0], [5.0, 1.0, 3.0], [9.0, 17.0, 1.0]]).astype(np.float32))],
+        'desc_bprop': []}),
+    ('NanMedian', {
+        'block': NanMedian(global_nanmedian=False, axis=0, keep_dims=False),
         'desc_inputs': [Tensor(np.array([[1.0, 7.0, 6.0], [5.0, 1.0, 3.0], [9.0, 17.0, 1.0]]).astype(np.float32))],
         'desc_bprop': []}),
     ('MedianGrad', {

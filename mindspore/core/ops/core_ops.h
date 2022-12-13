@@ -83,6 +83,7 @@ constexpr auto kNeg = "Neg";
 constexpr auto kCumulativeLogsumexp = "CumulativeLogsumexp";
 constexpr auto kSub = "Sub";
 constexpr auto kMedian = "Median";
+constexpr auto kNanMedian = "NanMedian";
 constexpr auto kMedianGrad = "MedianGrad";
 constexpr auto kMul = "Mul";
 constexpr auto kMulNoNan = "MulNoNan";
@@ -1285,6 +1286,7 @@ GVAR_DEF(PrimitivePtr, kPrimMinimumGrad, std::make_shared<Primitive>("MinimumGra
 GVAR_DEF(PrimitivePtr, kPrimMinimumGradGrad, std::make_shared<Primitive>("MinimumGradGrad"));
 GVAR_DEF(PrimitivePtr, kPrimMaximumGradGrad, std::make_shared<Primitive>("MaximumGradGrad"));
 GVAR_DEF(PrimitivePtr, kPrimMedian, std::make_shared<Primitive>(kMedian));
+GVAR_DEF(PrimitivePtr, kPrimNanMedian, std::make_shared<Primitive>(kNanMedian));
 GVAR_DEF(PrimitivePtr, kPrimMedianGrad, std::make_shared<Primitive>(kMedianGrad));
 GVAR_DEF(PrimitivePtr, kPrimReduce, std::make_shared<Primitive>("Reduce"));
 GVAR_DEF(PrimitivePtr, kPrimReduceMean, std::make_shared<Primitive>("ReduceMean"));
