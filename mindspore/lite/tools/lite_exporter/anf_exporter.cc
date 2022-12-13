@@ -930,7 +930,6 @@ int AnfExporter::SetOpOutputNode(const CNodePtr &cnode, const std::unique_ptr<sc
         return RET_ERROR;
       }
       ms_tensor->nodeType = NodeType_CNode;
-      fb_node->outputIndex.emplace_back(meta_graphT->allTensors.size());
       auto key = std::make_pair(cnode, i);
       if (train_flag_) {
         node_id_map_[key] = meta_graphT->allTensors.size();
@@ -968,6 +967,7 @@ int AnfExporter::SetOpOutputNode(const CNodePtr &cnode, const std::unique_ptr<sc
         auto type_ptr = abstract_tensor->element()->GetTypeTrack();
         MS_CHECK_TRUE_MSG(type_ptr != nullptr, RET_ERROR, "type_ptr is nullptr");
         ms_tensor->dataType = type_ptr->type_id();
+        fb_node->outputIndex.emplace_back(meta_graphT->allTensors.size());
         meta_graphT->allTensors.emplace_back(ms_tensor);
         if (opt::CheckPrimitiveType(cnode, prim::kPrimConv2DFusion) ||
             opt::CheckPrimitiveType(cnode, prim::kPrimFusedBatchNorm) ||
