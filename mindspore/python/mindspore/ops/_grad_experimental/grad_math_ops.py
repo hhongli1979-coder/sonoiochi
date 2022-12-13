@@ -245,6 +245,7 @@ def get_bprop_sinc(self):
 def get_bprop_reduce_std(self):
     """Grad definition for `ReduceStd` operation."""
     axis = list(self.axis)
+    axes = axis
     keep_dims = self.keep_dims
     unbiased = self.unbiased
     expand_dims_op = P.ExpandDims()
@@ -282,6 +283,8 @@ def get_bprop_reduce_std(self):
         for i, _ in enumerate(x.shape):
             if i not in axis:
                 num = num / x.shape[i]
+        if axes == []:
+            num = 1
         if unbiased:
             dx = div_op(dx, num - 1)
         else:

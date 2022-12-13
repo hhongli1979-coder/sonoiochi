@@ -2428,7 +2428,7 @@ class ReduceStd(Primitive):
     Refer to :func:`mindspore.ops.std` for more details.
 
     Supported Platforms:
-        ``Ascend`` ``CPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> input_x = Tensor(np.array([[1, 2, 3], [-1, 1, 4]]).astype(np.float32))

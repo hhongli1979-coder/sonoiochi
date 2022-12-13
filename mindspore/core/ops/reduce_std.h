@@ -35,12 +35,14 @@ class MIND_API ReduceStd : public BaseOperator {
   /// \brief Constructor.
   ReduceStd() : BaseOperator(kNameReduceStd) { InitIOName({"input_x"}, {"output_std", "output_mean"}); }
 
-  void Init(bool unbiased);
+  void Init(bool unbiased, bool keep_dims);
   void Init(const int64_t axis);
   void Init(const std::vector<int64_t> &axis);
 
   bool get_unbiased() const;
   void set_unbiased(bool unbiased);
+  bool get_keep_dims() const;
+  void set_keep_dims(bool keep_dims);
   std::vector<int64_t> get_axis() const;
   void set_axis(const std::vector<int64_t> &axis);
 };

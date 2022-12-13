@@ -224,12 +224,6 @@ class ExpandDims(PrimitiveWithCheck):
         """Initialize ExpandDims"""
         self.init_prim_io_names(inputs=['x', 'axis'], outputs=['output'])
 
-    def infer_value(self, input_x, axis):
-        value = None
-        if input_x is not None and axis is not None:
-            value = Tensor(np.expand_dims(input_x.asnumpy(), axis))
-        return value
-
 
 class DType(Primitive):
     """
