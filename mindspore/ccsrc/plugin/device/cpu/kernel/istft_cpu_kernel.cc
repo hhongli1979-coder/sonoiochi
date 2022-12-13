@@ -15,6 +15,7 @@
  */
 
 #include "plugin/device/cpu/kernel/istft_cpu_kernel.h"
+#include <mutex>
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
 #include "mindspore/core/ops/istft.h"
 #include "plugin/device/cpu/kernel/cpu_kernel.h"
@@ -135,22 +136,12 @@ bool ISTFTCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, cons
   memset(static_cast<void *>(window_envelop), 0, workspace[kIndex3]->size);
   // padding window in both sides
   const size_t left = win_length != n_fft ? (n_fft - win_length) / 2 : 0;
-  // for (int64_t i = 0; i < win_length_; ++i) {
-  //   window_temp[i + left] = window[i];
-  // }
   auto task_0 = [window_temp, window, left](const size_t start, const size_t end) {
     for (size_t i = start; i < end; ++i) {
       window_temp[i + left] = window[i];
     }
   };
   ParallelLaunchAutoSearch(task_0, win_length, this, &parallel_search_info_);
-  // compute window_envelop
-  // for (int64_t i = 0; i < n_frames_; ++i) {
-  //   int64_t offset = i * hop_length_;
-  //   for (int64_t j = 0; j < n_fft_; ++j) {
-  //     window_envelop[offset + j] += std::pow(window_temp[j], 2);
-  //   }
-  // }
   for (size_t j = 0; j < n_fft; ++j) {
     const complex128 cur_val = std::pow(window_temp[j], 2);
     auto task_1 = [window_envelop, hop_length, j, &cur_val](size_t start, size_t end) {
@@ -160,10 +151,6 @@ bool ISTFTCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, cons
     };
     ParallelLaunchAutoSearch(task_1, n_frames, this, &parallel_search_info_);
   }
-  // add eps if window_envelop is zero
-  // for (int64_t i = 0; i < expected_out_signal_length_; ++i) {
-  //   window_envelop[i] = abs(window_envelop[i]) < abs(kISTFTLowestValue) ? kISTFTLowestValue : window_envelop[i];
-  // }
   auto task_2 = [window_envelop](size_t start, size_t end) {
     for (size_t i = start; i < end; ++i) {
       window_envelop[i] = abs(window_envelop[i]) < abs(kISTFTLowestValue) ? kISTFTLowestValue : window_envelop[i];
@@ -173,20 +160,10 @@ bool ISTFTCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, cons
   // compute DFT(-1)*STFT_MATRIX along batch dim
   for (size_t batch = 0; batch < batches; ++batch) {
     size_t cur_batch_start_index = batch * fft_size * n_frames;
-    // reconstruct full stft matrix whose space will be reused in each batch
-    // for (int64_t idx = 0; idx < n_fft_ * n_frames_; ++idx) {
-    //   int64_t row = idx / n_frames_, col = idx % n_frames_;
-    //   if (onesided_ && row > fft_size_) {
-    //     int64_t real_row = n_fft_ - row;
-    //     full_x[row * n_frames_ + col] = std::conj(x[cur_batch_start_index + real_row * n_frames_ + col]);
-    //   } else {
-    //     full_x[row * n_frames_ + col] = x[cur_batch_start_index + row * n_frames_ + col];
-    //   }
-    // }
     auto task_3 = [this, full_x, x, &n_fft, &n_frames, &fft_size, &cur_batch_start_index](size_t start, size_t end) {
       for (size_t idx = start; idx < end; ++idx) {
         size_t row = idx / n_frames, col = idx % n_frames;
-        if (this->onesided_ && row > fft_size) {
+        if (this->onesided_ && row >= fft_size) {
           size_t real_row = n_fft - row;
           full_x[row * n_frames + col] = std::conj(x[cur_batch_start_index + real_row * n_frames + col]);
         } else {
@@ -198,17 +175,21 @@ bool ISTFTCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, cons
     // set y_envelop to zero
     memset(static_cast<void *>(y_envelop), 0, workspace[kIndex1]->size);
     // reverse stft
+    std::mutex istft_mtx;
     const complex128 complex_n_fft{static_cast<double>(n_fft_)};
-    for (int64_t idx = 0; idx < n_fft_ * n_frames_; ++idx) {
-      int64_t i = idx / n_frames_, j = idx % n_frames_;
-      complex128 tmp = kISTFTComplexZero;
-      for (int64_t k = 0; k < n_fft_; ++k) {
-        tmp += full_x[k * n_frames_ + j] * (exp(kISTFTI * (2 * KISTFTPI * i * k / n_fft_)) / complex_n_fft);
+    auto task_reverse = [&](size_t start, size_t end) {
+      for (size_t idx = start; idx < end; ++idx) {
+        size_t i = idx / n_frames, j = idx % n_frames;
+        complex128 tmp = kISTFTComplexZero;
+        for (size_t k = 0; k < n_fft; ++k) {
+          tmp += full_x[k * n_frames + j] * (exp(kISTFTI * (2 * KISTFTPI * i * k / n_fft)) / complex_n_fft);
+        }
+        tmp *= norm_coe_;
+        std::lock_guard<std::mutex> lock(istft_mtx);
+        y_envelop[j * hop_length + i] += tmp;
       }
-      tmp *= norm_coe_;
-      y_envelop[j * hop_length_ + i] += tmp;
-    }
-    // compute y_envelop's slice index
+    };
+    ParallelLaunchAutoSearch(task_reverse, n_fft * n_frames, this, &parallel_search_info_);
     const size_t start = center_ ? n_fft / 2 : 0;
     // write res to output
     size_t out_start_index = batch * out_signal_len;
@@ -220,10 +201,6 @@ bool ISTFTCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, cons
       }
     };
     ParallelLaunchAutoSearch(task_out, _len, this, &parallel_search_info_);
-    // for (int64_t i = 0; i < _len; ++i) {
-    //   complex128 res = y_envelop[start + i] / window_envelop[start + i];
-    //   out_df(y, out_start_index + i, res);
-    // }
   }
   return true;
 }

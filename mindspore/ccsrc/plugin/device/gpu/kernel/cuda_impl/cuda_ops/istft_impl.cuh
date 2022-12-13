@@ -25,12 +25,12 @@ using Complex64 = Complex<float>;
 using Complex128 = Complex<double>;
 
 template <typename X_T, typename W_T, typename Y_T>
-CUDA_LIB_EXPORT void ISTFT_(const int64_t output_size, X_T *x, W_T *window, Y_T *y, Complex128 *full_x,
-                            Complex128 *y_envelop, Complex128 *window_temp, Complex128 *window_envelop,
-                            const Complex128 norm_coe, const bool onesided, const bool center, const int64_t n_fft,
-                            const int64_t hop_length, const int64_t win_length, const int64_t fft_size,
-                            const int64_t n_frames, const int64_t expected_out_signal_len,
-                            const int64_t out_signal_len, const int64_t batches, const uint32_t device_id,
-                            cudaStream_t stream);
+CUDA_LIB_EXPORT void CudaISTFT(const int64_t output_size, X_T *x, W_T *window, Y_T *y, Complex128 *full_x,
+                               Complex128 *y_envelop, Complex128 *window_temp, Complex128 *window_envelop,
+                               const Complex128 norm_coe, const bool onesided, const bool center, const int64_t n_fft,
+                               const int64_t hop_length, const int64_t win_length, const int64_t fft_size,
+                               const int64_t n_frames, const int64_t expected_out_signal_len,
+                               const int64_t out_signal_len, const int64_t batches, const uint32_t device_id,
+                               cudaStream_t stream);
 
 #endif  // MINDSPORE_CCSRC_PLUGIN_DEVICE_GPU_KERNEL_CUDA_IMPL_CUDA_OPS_ISTFT_IMPL_CUH_

@@ -135,25 +135,20 @@ bool STFTGpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr> &input
                                     const std::vector<kernel::AddressPtr> &outputs, void *stream_ptr) {
   CHECK_KERNEL_INPUTS_NUM(inputs.size(), kSTFTInputsNum, kernel_name_);
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kSTFTOutputsNum, kernel_name_);
-  const auto *signal = reinterpret_cast<T *>(inputs[kIndex0]->addr);
-  const auto *window = reinterpret_cast<S *>(inputs[kIndex1]->addr);
-  auto *window_paded = reinterpret_cast<S *>(workspace[kIndex0]->addr);
-  auto *output = reinterpret_cast<R *>(outputs[kIndex0]->addr);
+  auto x_signal = GetDeviceAddress<T>(inputs, kIndex0);
+  auto window = GetDeviceAddress<S>(inputs, kIndex1);
+  auto window_paded = GetDeviceAddress<S>(workspace, kIndex0);
+  auto output = GetDeviceAddress<R>(outputs, kIndex0);
 
   cuda_stream_ = reinterpret_cast<cudaStream_t>(stream_ptr);
 
   for (int64_t vmap_b = 0; vmap_b < vmap_batches_; vmap_b++) {
-    // padding
-    memset(static_cast<void *>(window_paded), 0, workspace[kIndex0]->size);
-    for (int64_t index = 0; index < win_length_; ++index) {
-      window_paded[window_left_ + index] = window[index];
-    }
-    // FFT
-    STFT_(signal, window_paded, output, signal_len_, n_fft_, fft_length_, n_frames_, hop_length_, norm_coe_,
-          parallel_num_, device_id_, cuda_stream_);
+    // STFT
+    CudaSTFT(x_signal, window, window_paded, output, window_left_, win_length_, signal_len_, n_fft_, fft_length_,
+             n_frames_, hop_length_, norm_coe_, parallel_num_, device_id_, cuda_stream_);
     CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(cudaGetLastError(), "STFT kernel failed.");
 
-    signal += batches_ * signal_len_;
+    x_signal += batches_ * signal_len_;
     window += win_length_;
     output += batches_ * fft_length_ * n_frames_;
   }

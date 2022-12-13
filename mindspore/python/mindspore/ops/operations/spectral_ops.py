@@ -109,9 +109,20 @@ class STFT(Primitive):
     """
 
     @prim_attr_register
-    def __init__(self, n_fft, hop_length, win_length, normalized, onesided,
-                 return_complex):
+    def __init__(self,
+                 n_fft,
+                 hop_length=0,
+                 win_length=0,
+                 normalized=False,
+                 onesided=True,
+                 return_complex=True):
         """Initialize STFT."""
+        if hop_length == 0:
+            hop_length = n_fft >> 2
+            self.add_prim_attr("hop_length", hop_length)
+        if win_length == 0:
+            win_length = n_fft
+            self.add_prim_attr("win_length", win_length)
         self.init_prim_io_names(inputs=['x', 'window'], outputs=['y'])
         validator.check_value_type('n_fft', n_fft, [int], self.name)
         validator.check_value_type('hop_length', hop_length, [int], self.name)
@@ -146,7 +157,7 @@ class ISTFT(Primitive):
         validator.check_value_type('return_complex', return_complex, [bool],
                                    self.name)
         if hop_length == 0:
-            hop_length = n_fft // 4
+            hop_length = n_fft >> 2
             self.add_prim_attr("hop_length", hop_length)
         if win_length == 0:
             win_length = n_fft

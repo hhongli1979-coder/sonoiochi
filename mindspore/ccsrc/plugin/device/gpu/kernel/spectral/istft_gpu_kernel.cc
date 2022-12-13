@@ -103,9 +103,9 @@ bool ISTFTGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, cons
 
   const int64_t output_size = SizeToLong(SizeOf(y_shape_));
 
-  ISTFT_(output_size, x, window, y, full_x, y_envelop, window_temp, window_envelop, norm_coe_, onesided_, center_,
-        n_fft_, hop_length_, win_length_, fft_size_, n_frames_, expected_out_signal_length_, out_signal_len_, batches_,
-        device_id_, cuda_stream_);
+  CudaISTFT(output_size, x, window, y, full_x, y_envelop, window_temp, window_envelop, norm_coe_, onesided_, center_,
+            n_fft_, hop_length_, win_length_, fft_size_, n_frames_, expected_out_signal_length_, out_signal_len_,
+            batches_, device_id_, cuda_stream_);
   CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(cudaGetLastError(), "ISTFT kernel failed.");
 
   return true;
