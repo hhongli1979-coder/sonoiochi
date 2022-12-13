@@ -17,6 +17,7 @@
 #ifndef MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_GPU_MUX_RECV_GPU_KERNEL_H_
 #define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_GPU_MUX_RECV_GPU_KERNEL_H_
 
+#include <map>
 #include <vector>
 #include <string>
 #include <functional>
@@ -70,35 +71,42 @@ class MuxRecvGpuKernel : public MuxBaseGpuKernel {
     return true;
   }
 
-  bool Init(const CNodePtr &kernel_node) override {
+  bool Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+            const std::vector<KernelTensorPtr> &outputs) override {
+    MS_ERROR_IF_NULL(base_operator);
+    kernel_name_ = base_operator->name();
+
     // Init the cluster component used for the address synchronization.
     cgn_ = std::dynamic_pointer_cast<distributed::cluster::topology::ComputeGraphNode>(
       distributed::cluster::ClusterContext::instance()->node_base());
     MS_EXCEPTION_IF_NULL(cgn_);
 
     InitServer();
+    auto prim = base_operator->GetPrim();
+    MS_ERROR_IF_NULL(prim);
+    group_name_ = GetValue<std::string>(prim->GetAttr(kAttrGroup));
+    SelectCollectiveHandle();
+    return true;
+  }
 
-    auto prim = common::AnfAlgo::GetCNodePrimitive(kernel_node);
-    MS_EXCEPTION_IF_NULL(prim);
-
-    auto kernel_name = common::AnfAlgo::GetCNodeName(kernel_node);
-    MS_EXCEPTION_IF_NULL(kernel_node);
-
-    group_name_ = GetAttr<std::string>(kernel_node, kAttrGroup);
-    nccl_data_type_ = nccl_dtype(AnfAlgo::GetOutputDeviceDataType(kernel_node, 0));
-
+  int Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+             const std::vector<KernelTensorPtr> &outputs, const std::map<uint32_t, tensor::TensorPtr> &) override {
+    auto ret = KernelMod::Resize(base_operator, inputs, outputs);
+    if (ret != KRET_OK) {
+      return ret;
+    }
+    nccl_data_type_ = nccl_dtype(outputs[kIndex0]->GetDtype());
     total_size_ = 0;
-    size_t output_num = common::AnfAlgo::GetOutputTensorNum(kernel_node);
-    for (size_t i = 0; i < output_num; ++i) {
-      auto shape_signed = common::AnfAlgo::GetOutputInferShape(kernel_node, i);
+    output_size_list_.clear();
+    for (size_t i = 0; i < outputs.size(); ++i) {
+      auto shape_signed = outputs[i]->GetShapeVector();
       if (IsDynamic(shape_signed)) {
-        return true;
+        return KRET_OK;
       }
       auto output_shape = Convert2SizeTClipNeg(shape_signed);
-      is_null_input_ = CHECK_SHAPE_NULL(output_shape, kernel_name, "output");
+      is_null_input_ = CHECK_SHAPE_NULL(output_shape, kernel_name_, "output");
       if (is_null_input_) {
-        InitSizeLists();
-        return true;
+        return KRET_OK;
       }
 
       size_t data_size = sizeof(T);
@@ -108,14 +116,8 @@ class MuxRecvGpuKernel : public MuxBaseGpuKernel {
       // Framework memory allocation ensures memory alignment.
       total_size_ += device::gpu::GPUMemoryAllocator::GetInstance().AlignMemorySize(output_size);
     }
-
-    SelectCollectiveHandle();
-
-    return true;
+    return KRET_OK;
   }
-
- protected:
-  void InitSizeLists() override {}
 
  private:
   void InitServer() {

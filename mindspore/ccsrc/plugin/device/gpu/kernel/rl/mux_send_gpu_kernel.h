@@ -78,42 +78,49 @@ class MuxSendGpuKernel : public MuxBaseGpuKernel {
     return true;
   }
 
-  bool Init(const CNodePtr &kernel_node) override {
+  bool Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+            const std::vector<KernelTensorPtr> &outputs) override {
+    MS_ERROR_IF_NULL(base_operator);
+    kernel_name_ = base_operator->name();
     // Init the cluster component used for the address synchronization.
     cgn_ = std::dynamic_pointer_cast<distributed::cluster::topology::ComputeGraphNode>(
       distributed::cluster::ClusterContext::instance()->node_base());
     MS_EXCEPTION_IF_NULL(cgn_);
-
-    auto kernel_name = common::AnfAlgo::GetCNodeName(kernel_node);
-    MS_EXCEPTION_IF_NULL(kernel_node);
-
-    auto prim = common::AnfAlgo::GetCNodePrimitive(kernel_node);
-    MS_EXCEPTION_IF_NULL(prim);
-
     src_rank_ = cgn_->rank_id();
-    dest_rank_ = GetValue<int64_t>(prim->GetAttr("dest_rank"));
 
-    nccl_data_type_ = nccl_dtype(AnfAlgo::GetInputDeviceDataType(kernel_node, 0));
-    group_name_ = GetAttr<std::string>(kernel_node, kAttrGroup);
+    auto prim = base_operator->GetPrim();
+    MS_ERROR_IF_NULL(prim);
+    dest_rank_ = GetValue<int64_t>(prim->GetAttr(kAttrDestRank));
+    group_name_ = GetValue<std::string>(prim->GetAttr(kAttrGroup));
+
+    SelectCollectiveHandle();
+    return true;
+  }
+
+  int Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+             const std::vector<KernelTensorPtr> &outputs, const std::map<uint32_t, tensor::TensorPtr> &) override {
+    auto ret = KernelMod::Resize(base_operator, inputs, outputs);
+    if (ret != KRET_OK) {
+      return ret;
+    }
+    nccl_data_type_ = nccl_dtype(inputs[kIndex0]->GetDtype());
 
     total_size_ = 0;
-    size_t input_num = common::AnfAlgo::GetInputTensorNum(kernel_node);
-    for (size_t i = 0; i < input_num; ++i) {
-      auto shape_signed = AnfAlgo::GetInputDeviceShape(kernel_node, i);
+    input_size_list_.clear();
+    output_size_list_.clear();
+    for (size_t i = 0; i < inputs.size(); ++i) {
+      auto shape_signed = inputs[i]->GetDeviceShapeAdaptively();
       if (IsDynamic(shape_signed)) {
         return true;
       }
       auto input_shape = Convert2SizeTClipNeg(shape_signed);
-
-      is_null_input_ = CHECK_SHAPE_NULL(input_shape, kernel_name, "input");
+      is_null_input_ = CHECK_SHAPE_NULL(input_shape, kernel_name_, "input");
       if (is_null_input_) {
-        InitSizeLists();
-        return true;
+        return KRET_OK;
       }
 
       size_t data_size = 0;
-      auto type = AnfAlgo::GetInputDeviceDataType(kernel_node, i);
-      if (type == kNumberTypeFloat32) {
+      if (inputs[i]->GetDtype() == kNumberTypeFloat32) {
         data_size = sizeof(T);
       }
       size_t input_size = std::accumulate(input_shape.begin(), input_shape.end(), data_size, std::multiplies<size_t>());
@@ -122,13 +129,8 @@ class MuxSendGpuKernel : public MuxBaseGpuKernel {
       total_size_ += device::gpu::GPUMemoryAllocator::GetInstance().AlignMemorySize(input_size);
     }
     output_size_list_.push_back(0);
-
-    SelectCollectiveHandle();
-    return true;
+    return KRET_OK;
   }
-
- protected:
-  void InitSizeLists() override {}
 
  private:
   // Handshake with the mux recv kernel.

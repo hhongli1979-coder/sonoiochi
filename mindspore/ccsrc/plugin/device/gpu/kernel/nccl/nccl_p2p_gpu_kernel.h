@@ -33,7 +33,7 @@ const std::map<std::string, NcclKernelType> kNcclTypeMap = {{"AllToAllv", NCCL_A
 template <typename T, typename I>
 class NcclP2PGpuKernel : public NcclGpuKernelMod {
  public:
-  NcclP2PGpuKernel() { ResetResource(); }
+  NcclP2PGpuKernel() {}
   ~NcclP2PGpuKernel() override = default;
 
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &,
@@ -55,57 +55,18 @@ class NcclP2PGpuKernel : public NcclGpuKernelMod {
     return true;
   }
 
-  bool Init(const CNodePtr &kernel_node) override {
-    kernel_name_ = common::AnfAlgo::GetCNodeName(kernel_node);
-    MS_EXCEPTION_IF_NULL(kernel_node);
-    kernel_node_ = kernel_node;
-    InferCommType(kernel_node);
-
-    size_t input_num = common::AnfAlgo::GetInputTensorNum(kernel_node);
-    size_t output_num = common::AnfAlgo::GetOutputTensorNum(kernel_node);
-    if (input_num > 0) {
-      input_nccl_data_type_ = nccl_dtype(AnfAlgo::GetInputDeviceDataType(kernel_node, 0));
-    }
-    if (output_num > 0) {
-      output_nccl_data_type_ = nccl_dtype(AnfAlgo::GetOutputDeviceDataType(kernel_node, 0));
-    }
-    for (size_t i = 0; i < input_num; ++i) {
-      auto shape = AnfAlgo::GetInputDeviceShapeAdaptively(kernel_node, i);
-      is_null_input_ = CHECK_SHAPE_NULL(shape, kernel_name_, "input");
-      if (is_null_input_) {
-        InitSizeLists();
-        return true;
-      }
-      size_t size = sizeof(T);
-      for (size_t j = 0; j < shape.size(); j++) {
-        size *= LongToSizeClipNeg(shape[j]);
-      }
-      input_size_list_.push_back(size);
-      // Framework memory allocation ensures memory alignment.
-      input_size_ += device::gpu::GPUMemoryAllocator::GetInstance().AlignMemorySize(size);
-    }
-    for (size_t i = 0; i < output_num; ++i) {
-      auto shape = AnfAlgo::GetOutputDeviceShapeAdaptively(kernel_node, i);
-      is_null_input_ = CHECK_SHAPE_NULL(shape, kernel_name_, "output");
-      if (is_null_input_) {
-        InitSizeLists();
-        return true;
-      }
-      size_t size = sizeof(I);
-      for (size_t j = 0; j < shape.size(); j++) {
-        size *= LongToSizeClipNeg(shape[j]);
-      }
-      output_size_list_.push_back(size);
-      // Framework memory allocation ensures memory alignment.
-      output_size_ += device::gpu::GPUMemoryAllocator::GetInstance().AlignMemorySize(size);
-    }
-
-    group_name_ = GetAttr<std::string>(kernel_node, kAttrGroup);
-    MS_LOG(INFO) << common::AnfAlgo::GetCNodeName(kernel_node) << " for group " << group_name_;
+  bool Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+            const std::vector<KernelTensorPtr> &outputs) override {
+    MS_ERROR_IF_NULL(base_operator);
+    kernel_name_ = base_operator->name();
+    InferCommType(base_operator);
+    SelectCollectiveHandle();
+    auto prim = base_operator->GetPrim();
+    MS_EXCEPTION_IF_NULL(prim);
+    group_name_ = GetValue<std::string>(prim->GetAttr(kAttrGroup));
+    MS_LOG(INFO) << kernel_name_ << " for group " << group_name_;
 
     // Used by AlltoAllv
-    auto prim = common::AnfAlgo::GetCNodePrimitive(kernel_node);
-    MS_EXCEPTION_IF_NULL(prim);
     auto send_rank_ids_attr = prim->GetAttr(kAttrSendRankIds);
     auto recv_rank_ids_attr = prim->GetAttr(kAttrRecvRankIds);
     if (send_rank_ids_attr && recv_rank_ids_attr) {
@@ -117,26 +78,53 @@ class NcclP2PGpuKernel : public NcclGpuKernelMod {
     if (need_drop_input_attr) {
       need_drop_input_ = GetValue<bool>(need_drop_input_attr);
     }
-
-    SelectCollectiveHandle();
     return true;
   }
 
-  void ResetResource() noexcept override {
-    nccl_kernel_type_ = NCCL_INVALID_TYPE;
-    input_size_ = 0;
-    output_size_ = 0;
-    root_ = 0;
-    is_null_input_ = false;
-    collective_handle_ = nullptr;
+  int Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+             const std::vector<KernelTensorPtr> &outputs, const std::map<uint32_t, tensor::TensorPtr> &) override {
+    auto ret = KernelMod::Resize(base_operator, inputs, outputs);
+    if (ret != KRET_OK) {
+      return ret;
+    }
+    if (!inputs.empty()) {
+      input_nccl_data_type_ = nccl_dtype(inputs[kIndex0]->GetDtype());
+    }
+    if (!outputs.empty()) {
+      output_nccl_data_type_ = nccl_dtype(outputs[kIndex0]->GetDtype());
+    }
     input_size_list_.clear();
     output_size_list_.clear();
-    workspace_size_list_.clear();
-    need_drop_input_ = false;
+    for (size_t i = 0; i < inputs.size(); ++i) {
+      auto shape = inputs[kIndex0]->GetDeviceShapeAdaptively();
+      is_null_input_ = CHECK_SHAPE_NULL(shape, kernel_name_, "input");
+      if (is_null_input_) {
+        return KRET_OK;
+      }
+      size_t size = sizeof(T);
+      for (size_t j = 0; j < shape.size(); j++) {
+        size *= LongToSizeClipNeg(shape[j]);
+      }
+      input_size_list_.push_back(size);
+      // Framework memory allocation ensures memory alignment.
+      input_size_ += device::gpu::GPUMemoryAllocator::GetInstance().AlignMemorySize(size);
+    }
+    for (size_t i = 0; i < outputs.size(); ++i) {
+      auto shape = outputs[i]->GetDeviceShapeAdaptively();
+      is_null_input_ = CHECK_SHAPE_NULL(shape, kernel_name_, "output");
+      if (is_null_input_) {
+        return KRET_OK;
+      }
+      size_t size = sizeof(I);
+      for (size_t j = 0; j < shape.size(); j++) {
+        size *= LongToSizeClipNeg(shape[j]);
+      }
+      output_size_list_.push_back(size);
+      // Framework memory allocation ensures memory alignment.
+      output_size_ += device::gpu::GPUMemoryAllocator::GetInstance().AlignMemorySize(size);
+    }
+    return KRET_OK;
   }
-
- protected:
-  void InitSizeLists() override { return; }
 
  private:
   void LaunchAllToAllv(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &outputs,
@@ -172,17 +160,16 @@ class NcclP2PGpuKernel : public NcclGpuKernelMod {
     (void)GroupEnd();
   }
 
-  void InferCommType(const CNodePtr &kernel_node) {
-    std::string kernel_name = common::AnfAlgo::GetCNodeName(kernel_node);
-    auto iter = kNcclTypeMap.find(kernel_name);
+  void InferCommType(const BaseOperatorPtr &base_operator) {
+    auto iter = kNcclTypeMap.find(kernel_name_);
     if (iter == kNcclTypeMap.end()) {
       MS_LOG(EXCEPTION) << "For '" << kernel_name_ << ", only support these types: AllToAllv, NeighborExchange "
-                        << "currently, but got " << kernel_name;
+                        << "currently, but got " << kernel_name_;
     } else {
       nccl_kernel_type_ = iter->second;
     }
 
-    auto prim = common::AnfAlgo::GetCNodePrimitive(kernel_node);
+    auto prim = base_operator->GetPrim();
     MS_EXCEPTION_IF_NULL(prim);
 
     auto root_rank = prim->GetAttr(kAttrRootRank);
@@ -192,11 +179,11 @@ class NcclP2PGpuKernel : public NcclGpuKernelMod {
     return;
   }
 
-  NcclKernelType nccl_kernel_type_;
-  size_t input_size_;
-  size_t output_size_;
-  int root_;
-  bool is_null_input_;
+  NcclKernelType nccl_kernel_type_{NCCL_INVALID_TYPE};
+  size_t input_size_{0};
+  size_t output_size_{0};
+  int root_{0};
+  bool is_null_input_{false};
   ncclDataType_t output_nccl_data_type_;
   ncclDataType_t input_nccl_data_type_;
   std::vector<int64_t> send_rank_ids_;
