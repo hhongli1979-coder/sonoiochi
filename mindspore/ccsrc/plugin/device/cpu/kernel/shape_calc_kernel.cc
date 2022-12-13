@@ -29,6 +29,7 @@ bool ShapeCalcCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std
   }
   kernel_name_ = kernel_ptr->name();
   func_ = kernel_ptr->get_shape_func();
+  outputs_ = outputs;
   return true;
 }
 
@@ -39,6 +40,7 @@ int ShapeCalcCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const st
   if (ret != KRET_UNKNOWN_OUT_SHAPE && ret != KRET_OK) {
     return ret;
   }
+  outputs_ = outputs;
   is_need_retrieve_output_shape_ = (ret == KRET_UNKNOWN_OUT_SHAPE);
   inputs_size_.clear();
   for (size_t i = 0; i < inputs.size(); ++i) {
@@ -70,19 +72,19 @@ bool ShapeCalcCpuKernelMod::Launch(const std::vector<kernel::AddressPtr> &inputs
     arg.assign(input_addr, input_addr + inputs_size_[i]);
     args.push_back(arg);
   }
-  auto outs_shape = func_(args);
+  outs_shape_ = func_(args);
 
-  if (outputs.size() != outs_shape.size()) {
+  if (outputs.size() != outs_shape_.size()) {
     MS_LOG(ERROR) << "For '" << kernel_name_
                   << "', outputs address list size must be equal to the number of outputs of shape func, but got "
-                  << outputs.size() << " vs " << outs_shape.size();
+                  << outputs.size() << " vs " << outs_shape_.size();
     return false;
   }
 
   for (size_t i = 0; i < outputs.size(); ++i) {
     auto output_addr = reinterpret_cast<int64_t *>(outputs[i]->addr);
-    for (size_t j = 0; j < outs_shape[i].size(); ++j) {
-      output_addr[j] = outs_shape[i][j];
+    for (size_t j = 0; j < outs_shape_[i].size(); ++j) {
+      output_addr[j] = outs_shape_[i][j];
     }
   }
   return true;
@@ -92,6 +94,13 @@ std::vector<KernelAttr> ShapeCalcCpuKernelMod::GetOpSupport() {
   static std::vector<KernelAttr> support_list = {
     {KernelAttr().AddAllSameAttr(true).AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeInt64)}};
   return support_list;
+}
+
+void ShapeCalcCpuKernelMod::SyncData() {
+  for (size_t i = 0; i < outs_shape_.size(); ++i) {
+    ShapeVector shape{static_cast<int64_t>(outs_shape_[i].size())};
+    outputs_[i]->SetShapeVector(shape);
+  }
 }
 
 MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, ShapeCalc, ShapeCalcCpuKernelMod);

@@ -42,9 +42,14 @@ class ShapeCalcCpuKernelMod : public NativeCpuKernelMod {
 
   std::vector<KernelAttr> GetOpSupport() override;
 
+  void SyncData() override;
+  std::vector<KernelTensorPtr> GetOutputs() override { return outputs_; }
+
  private:
   ops::ShapeFunc func_{nullptr};
   std::vector<int64_t> inputs_size_;
+  ShapeArray outs_shape_;
+  std::vector<KernelTensorPtr> outputs_{};
 };
 }  // namespace kernel
 }  // namespace mindspore
