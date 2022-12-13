@@ -770,6 +770,9 @@ void MindRTBackend::RunGraphBySingleOp(const GraphCompilerInfo &graph_compiler_i
     }
     WaitTaskFinish();
   }
+  if (is_dynamic_) {
+    ClearResource();
+  }
 }
 
 void MindRTBackend::RunGraphByCondition(const ActorInfo &actor_info, const GraphCompilerInfo &graph_compiler_info,
@@ -1443,6 +1446,16 @@ void MindRTBackend::UpdateOutput(const std::vector<session::KernelWithIndex> &ou
     output_tensor->set_lazy_callback([]() { runtime::OpExecutor::GetInstance().Wait(); });
     outputs->emplace_back(output_tensor);
   }
+}
+
+void MindRTBackend::ClearResource() {
+  graph_compiler_ = std::make_shared<GraphCompiler>();
+  graph_id_to_device_context_.clear();
+  func_graph_to_kernel_graph_ids_.clear();
+  graph_info_to_device_context_.clear();
+  control_nodes_.clear();
+  actor_to_graph_compiler_info_.clear();
+  cnode_ref_counts_.clear();
 }
 }  // namespace compile
 }  // namespace mindspore

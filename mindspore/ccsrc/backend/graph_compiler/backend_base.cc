@@ -310,9 +310,9 @@ const ActorInfo &MindRTBackendBase::CompileGraphs(const FuncGraphPtr &func_graph
     }
 
     AnfUtils::CloseAbstractLock();
-    bool is_dynamic = IsFuncGraphDynamicShapeOrStruct(func_graph, func_graph_cell_id);
+    is_dynamic_ = IsFuncGraphDynamicShapeOrStruct(func_graph, func_graph_cell_id);
     AnfUtils::OpenAbstractLock();
-    if (!is_dynamic) {
+    if (!is_dynamic_) {
       auto iter = graph_actor_infos_.find(func_graph_cell_id);
       if (iter != graph_actor_infos_.end()) {
         return iter->second;
