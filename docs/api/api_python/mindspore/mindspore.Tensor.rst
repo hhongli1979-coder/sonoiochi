@@ -67,7 +67,9 @@ mindspore.Tensor
     mindspore.Tensor.bmm
     mindspore.Tensor.bool
     mindspore.Tensor.broadcast_to
+    mindspore.Tensor.cdouble
     mindspore.Tensor.ceil
+    mindspore.Tensor.cfloat
     mindspore.Tensor.cholesky
     mindspore.Tensor.cholesky_inverse
     mindspore.Tensor.choose

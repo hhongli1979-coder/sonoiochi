@@ -3851,6 +3851,44 @@ class Tensor(Tensor_):
         self._init_check()
         return tensor_operator_registry.get('float')()(self, mstype.float32)
 
+    def cfloat(self):
+        r"""
+        Converts input tensor dtype to `complex64`.
+
+        Returns:
+            Tensor, converted to the `complex64` dtype.
+
+        Supported Platforms:
+            ``Ascend`` ``GPU`` ``CPU``
+
+        Examples:
+            >>> input_x = Tensor(np.ones([2,2]), mindspore.int32)
+            >>> output = input_x.cfloat()
+            >>> print(output.dtype)
+            Complex64
+        """
+        self._init_check()
+        return tensor_operator_registry.get('cast')(self, mstype.complex64)
+
+    def cdouble(self):
+        r"""
+        Converts input tensor dtype to `complex128`.
+
+        Returns:
+            Tensor, converted to the `complex128` dtype.
+
+        Supported Platforms:
+            ``Ascend`` ``GPU`` ``CPU``
+
+        Examples:
+            >>> input_x = Tensor(np.ones([2,2]), mindspore.int32)
+            >>> output = input_x.float()
+            >>> print(output.dtype)
+            Complex128
+        """
+        self._init_check()
+        return tensor_operator_registry.get('cast')(self, mstype.complex128)
+
     def half(self):
         r"""
         Converts input tensor dtype to `float16`.

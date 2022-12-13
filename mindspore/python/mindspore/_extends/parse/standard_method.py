@@ -3754,6 +3754,20 @@ def to_float(input_x):
     return P.Cast()(input_x, mstype.float32)
 
 
+def to_cfloat(input_x):
+    r"""
+    Converts input tensor dtype to complex64.
+    """
+    return P.Cast()(input_x, mstype.complex64)
+
+
+def to_cdouble(input_x):
+    r"""
+    Converts input tensor dtype to complex128.
+    """
+    return P.Cast()(input_x, mstype.complex128)
+
+
 def to_half(input_x):
     r"""
     Converts input tensor dtype to float16.
