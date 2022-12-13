@@ -933,6 +933,7 @@ int AnfExporter::SetOpOutputNode(const CNodePtr &cnode, const std::unique_ptr<sc
       auto key = std::make_pair(cnode, i);
       if (train_flag_) {
         node_id_map_[key] = meta_graphT->allTensors.size();
+        fb_node->outputIndex.emplace_back(meta_graphT->allTensors.size());
         meta_graphT->allTensors.emplace_back(ms_tensor);
       } else {
         auto val_ptr = cnode->GetAttr("outputs_names");
