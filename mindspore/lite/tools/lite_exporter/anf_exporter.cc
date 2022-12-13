@@ -434,7 +434,7 @@ struct Anf2FbItem {
   Anf2FbItem(const std::shared_ptr<mindspore::Primitive> &prim, CNodePtr cnode,
              const std::unique_ptr<schema::CNodeT> &dst_node)
       : prim_(prim), cnode_(cnode), dst_node_(dst_node) {}
-  // Anf2FbItem(const std::shared_ptr<mindspore::Primitive> &prim, CNodePtr cnode) : prim_(prim), cnode_(cnode) {}
+  Anf2FbItem(const std::shared_ptr<mindspore::Primitive> &prim, CNodePtr cnode) : prim_(prim), cnode_(cnode) {}
 
   std::shared_ptr<mindspore::Primitive> prim_;
   CNodePtr cnode_;
@@ -469,13 +469,13 @@ int AnfExporter::Anf2Fb(const FuncGraphPtr &func_graph, const std::unique_ptr<sc
       MS_LOG(ERROR) << "RemoveIfMakeTuple failed";
       return ret;
     }
-    auto node = std::make_unique<schema::CNodeT>();
-    if (node == nullptr) {
-      MS_LOG(ERROR) << "object failed to be constructed";
-      return RET_MEMORY_FAILED;
-    }
+    // auto node = std::make_unique<schema::CNodeT>();
+    // if (node == nullptr) {
+    //   MS_LOG(ERROR) << "object failed to be constructed";
+    //   return RET_MEMORY_FAILED;
+    // }
 
-    Anf2FbItem convert_item(prim, cnode, std::move(node));
+    Anf2FbItem convert_item(prim, cnode);
     convert_items.push_back(convert_item);
   }
 
@@ -483,18 +483,18 @@ int AnfExporter::Anf2Fb(const FuncGraphPtr &func_graph, const std::unique_ptr<sc
   for (const auto &item : convert_items) {
     auto prim = item.prim_;
     auto cnode = item.cnode_;
-    auto &node = const_cast<std::unique_ptr<schema::CNodeT> &>(item.dst_node_);
+    // auto &node = const_cast<std::unique_ptr<schema::CNodeT> &>(item.dst_node_);
     // auto prim = GetValueNode<std::shared_ptr<mindspore::Primitive>>(cnode->input(kPrimIndex));
     // if (prim == nullptr) {
     //   MS_LOG(ERROR) << "get prim from value node failed.";
     //   return RET_ERROR;
     // }
 
-    // auto node = std::make_unique<schema::CNodeT>();
-    // if (node == nullptr) {
-    //   MS_LOG(ERROR) << "object failed to be constructed";
-    //   return RET_MEMORY_FAILED;
-    // }
+    auto node = std::make_unique<schema::CNodeT>();
+    if (node == nullptr) {
+      MS_LOG(ERROR) << "object failed to be constructed";
+      return RET_MEMORY_FAILED;
+    }
     std::unique_ptr<schema::PrimitiveT> primT;
 
     if (opt::CheckPrimitiveType(cnode, prim::kPrimReturn)) {
