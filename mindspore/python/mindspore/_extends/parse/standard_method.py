@@ -1205,8 +1205,8 @@ def permute(x, *dims):
     """
     if dims is None:
         raise ValueError(f"For Tensor.permute, the dims must not be none.")
-    if len(dims) == 1:
-        return F.permute(x, *dims)
+    if len(dims) == 1 and isinstance(dims[0], tuple):
+        return F.permute(x, dims[0])
     return F.permute(x, dims)
 
 
@@ -1989,6 +1989,11 @@ def sum(x, axis=None, dtype=None, keepdims=False, initial=None):  # pylint: disa
     return res.astype(dtype)
 
 
+def sum_to_size(x, *size):
+    """For details, please refer to :func:`mindspore.ops.sum_to_size`."""
+    return F.sum_to_size(x, *size)
+
+
 def repeat(x, repeats, axis=None):
     """
     Repeat elements of an array.
@@ -2710,6 +2715,11 @@ def view(x, *shape):
     return F.reshape(x, shape)
 
 
+def view_as(x, other):
+    """View self Tensor as the same shape as `other` ."""
+    return F.reshape(x, other.shape)
+
+
 def bitwise_and(x, y):
     """Returns bitwise `and` of two tensors element-wise."""
     return F.bitwise_and(x, y)
@@ -2774,6 +2784,11 @@ def square(x):
 def sub(x, y):
     """Returns sub of a tensor element-wise."""
     return F.sub(x, y)
+
+
+def t(x):
+    """Transposes a 2-D tensor."""
+    return F.t(x)
 
 
 def tan(x):

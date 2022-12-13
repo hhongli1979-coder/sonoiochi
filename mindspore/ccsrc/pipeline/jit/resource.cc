@@ -201,6 +201,7 @@ BuiltInTypeMap &GetMethodMap() {
        {"expand_as", std::string("expand_tensor_as")},                     // C.expand_as
        {"broadcast_to", std::string("broadcast_to")},                      // P.BroadcastTo
        {"view", std::string("view")},                                      // C.view
+       {"view_as", std::string("view_as")},                                // view_as()
        {"__len__", prim::kPrimArrayLen},                                   // P.array_len,
        {"__getitem__", prim::kPrimArrayGetItem},                           // P.array_getitem,
        {"__setitem__", prim::kPrimArraySetItem},                           // P.array_setitem,
@@ -328,6 +329,7 @@ BuiltInTypeMap &GetMethodMap() {
        {"true_divide", std::string("true_divide")},                        // true_divide()
        {"triu", std::string("triu")},                                      // triu()
        {"subtract", std::string("subtract")},                              // true_divide()
+       {"sum_to_size", std::string("sum_to_size")},                        // sum_to_size()
        {"exp", std::string("exp")},                                        // P.Exp()
        {"repeat", std::string("repeat")},                                  // C.repeat_elements
        {"bernoulli", prim::kPrimBernoulli},                                // P.Bernoulli()
@@ -375,6 +377,7 @@ BuiltInTypeMap &GetMethodMap() {
        {"addmm", std::string("addmm")},                                    // addmm()
        {"addmv", std::string("addmv")},                                    // addmv()
        {"adjoint", std::string("adjoint")},                                // adjoint()
+       {"t", std::string("t")},                                            // t()
        {"arccosh", std::string("acosh")},                                  // arccosh()
        {"sin", std::string("sin")},                                        // sin()
        {"sinc", std::string("sinc")},                                      // sinc()

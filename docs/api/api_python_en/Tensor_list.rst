@@ -257,9 +257,11 @@
     mindspore.Tensor.sub
     mindspore.Tensor.subtract
     mindspore.Tensor.sum
+    mindspore.Tensor.sum_to_size
     mindspore.Tensor.svd
     mindspore.Tensor.swapaxes
     mindspore.Tensor.T
+    mindspore.Tensor.t
     mindspore.Tensor.take
     mindspore.Tensor.tan
     mindspore.Tensor.tanh
@@ -284,6 +286,7 @@
     mindspore.Tensor.unsqueeze
     mindspore.Tensor.var
     mindspore.Tensor.view
+    mindspore.Tensor.view_as
     mindspore.Tensor.where
     mindspore.Tensor.xdivy
     mindspore.Tensor.xlogy

@@ -809,6 +809,48 @@ def subtract(x, other, *, alpha=1):
     return tensor_sub(x, alpha * other)
 
 
+def sum_to_size(x, *size):
+    """
+    Sum `x` Tensor to the `size`. `size` must be expandable to the Tensor size.
+
+    Args:
+        x (Tensor): The Tensor to be summed.
+        size (Union[tuple(int), int]): The expected shape of output Tensor.
+
+    Returns:
+        Tensor, the sum result of `x` according to the `size`.
+
+    Raises:
+        ValueError: If `size` is not expandable to the size of `x`.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> x = Tensor(np.random.randn(3, 3, 3, 3, 3, 3), mindspore.float32)
+        >>> output = ops.sum_to_size(x, (1, 3, 1, 3))
+        >>> print(output.shape)
+        (1, 3, 1, 3)
+    """
+    if len(size) == 1 and isinstance(size[0], tuple):
+        size = size[0]
+    shape_x = x.shape
+    if len(size) > x.ndim:
+        raise ValueError(f"For sum_to_size, size {size} is not expandable to the tensor size {shape_x}.")
+    if len(size) < x.ndim:
+        pre_axis = tuple([axis for axis in range(x.ndim - len(size))])
+        x = x.sum(pre_axis)
+    axes = []
+    for i, element in enumerate(size):
+        if element != x.shape[i] and element == 1:
+            axes.append(i)
+        elif element != x.shape[i]:
+            raise ValueError(f"For sum_to_size, size {size} is not expandable to the tensor size {shape_x}.")
+    if axes:
+        return x.sum(tuple(axes), keepdims=True)
+    return x
+
+
 def true_divide(dividend, divisor):
     r"""
     Alias for Tensor.div() with :math:`rounding\_mode=None`.
@@ -1844,6 +1886,37 @@ def cos(x):
         [0.971338 0.6748758 0.95233357 0.9959527]
     """
     return cos_(x)
+
+
+def t(x):
+    r"""
+    Transposes a 2-D Tensor. 1-D Tensor are returned as it is.
+
+    Args:
+        x (Tensor): The input Tensor.
+
+    Returns:
+        Tensor, the transpose of `x` .
+
+    Raises:
+        ValueError: If the dimension of `x` is larger than 2.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> x = Tensor([[1, 2, 3], [2, 3, 4]], ms.float32)
+        >>> output = ops.t(x)
+        >>> print(output)
+        [[1. 2.]
+         [2. 3.]
+         [3. 4.]]
+    """
+    if x.ndim > 2:
+        raise ValueError(f"For t(), the dimension of tensor should be less than 3, but got {x.ndim}.")
+    if x.ndim == 2:
+        return _get_cache_prim(P.Transpose)()(x, (1, 0))
+    return x
 
 
 def tan(x):
@@ -4794,10 +4867,10 @@ def adjoint(x):
          [1.-1.j 3.-3.j]]
     """
     _dtype = x.dtype
-    t = x.swapaxes(-1, -2)
+    _t = x.swapaxes(-1, -2)
     if _dtype in (mstype.complex128, mstype.complex64):
-        return t.conj()
-    return t
+        return _t.conj()
+    return _t
 
 
 def addr(x, vec1, vec2, beta=1, alpha=1):
@@ -9332,6 +9405,7 @@ __all__ = [
     'tensor_sub',
     'sub',
     'subtract',
+    'sum_to_size',
     'tensor_mul',
     'mul',
     'multiply',
@@ -9395,6 +9469,7 @@ __all__ = [
     'real',
     'sqrt',
     'square',
+    't',
     'sin',
     'cos',
     'tan',

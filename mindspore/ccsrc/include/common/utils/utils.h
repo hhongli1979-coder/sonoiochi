@@ -241,6 +241,8 @@ constexpr auto kDynamicStitchOpName = "DynamicStitch";
 constexpr auto kEmbeddingLookupCommGradOpName = "EmbeddingLookupCommGrad";
 constexpr auto kEmbeddingLookupOpName = "EmbeddingLookup";
 constexpr auto kEmbeddingLookupProxyOpName = "EmbeddingLookupProxy";
+constexpr auto kMapTensorPutOpName = "MapTensorPut";
+constexpr auto kMapTensorGetOpName = "MapTensorGet";
 constexpr auto kEndGraph = "EndGraph";
 constexpr auto kEndOfSequence = "EndOfSequence";
 constexpr auto kEnvironCreateOpName = "EnvironCreate";
@@ -905,6 +907,8 @@ constexpr auto kAttrMsFunctionControl = "ms_function_control";
 constexpr auto kAttrFuncGraphCellId = "func_graph_cell_id";
 constexpr auto kAttrInsertDefaultValue = "insert_default_value";
 constexpr auto kAttrIsSparse = "IsSparse";
+constexpr auto kAttrKernelBackoffWithFailureInfo = "kernel_backoff_with_failure_info";
+constexpr auto kAttrKernelBackoffWithFailureType = "kernel_backoff_with_failure_type";
 
 // FuncGraph Flags
 constexpr auto kFlagIsDynamicStructure = "is_dynamic_structure";
