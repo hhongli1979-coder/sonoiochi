@@ -83,6 +83,9 @@ class AnfExporter {
   int SetTailCallForReturn(const CNodePtr &return_cnode);
   // To deal witch case which call node has not output.
   int SetTailCallForNonOutput();
+  int GetNodeId(const std::pair<AnfNodePtr, size_t> &key);
+  void SetNodeId(const std::pair<ANfNodePtr, size_t> &key, size_t value);
+  bool HasNodeIdKey(const std::pair<AnfNodePtr, size_t> &key);
 
   // Key is a pair of node and its output id. Value is the mapped tensor id of meta_graph.
   std::map<std::pair<AnfNodePtr, size_t>, size_t> node_id_map_;

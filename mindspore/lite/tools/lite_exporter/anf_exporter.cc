@@ -424,6 +424,18 @@ int AnfExporter::SetTailCallForNonOutput() {
   return RET_OK;
 }
 
+  size_t AnfExporter::GetNodeId(const std::pair<AnfNodePtr, size_t> &key) {
+    return node_id_map_[key];
+  }
+
+  void AnfExporter::SetNodeId(const std::pair<ANfNodePtr, size_t> &key, size_t value) {
+    node_id_map_[key] = value;
+  }
+
+  bool AnfExporter::HasNodeIdKey(const std::pair<AnfNodePtr, size_t> &key) {
+    return node_id_map_.find(key) != node_id_map_.end();
+  }
+
 bool AnfExporter::CaseToContinue(const string &prim_name) {
   return prim_name == mindspore::ops::kNameDepend || prim_name == mindspore::ops::kNameTupleGetItem ||
          prim_name == mindspore::ops::kNameMakeTuple || prim_name == "make_tuple";
@@ -931,6 +943,50 @@ int AnfExporter::SetOpOutputNode(const CNodePtr &cnode, const std::unique_ptr<sc
       }
       ms_tensor->nodeType = NodeType_CNode;
       auto key = std::make_pair(cnode, i);
+      // if (!train_flag_) {
+      //   auto val_ptr = cnode->GetAttr("outputs_names");
+      //   auto tensor_name = "";
+      //   auto name_surfix = "";
+      //   auto val_index = i;
+      //   if (elements.size() == 1) {
+      //     key = std::make_pair(cnode, 0);
+      //     val_index = 0;
+      //   } else {
+      //     name_surfix = "_o:" + std::to_string(i);
+      //   }
+      //   if (val_ptr != nullptr) {
+      //     auto outputs_names = GetValue<std::vector<std::string>>(val_ptr);
+      //     tensor_name = outputs_names[val_index];
+      //   } else {
+      //     tensor_name = cnode_name + name_surfix;
+      //   }
+
+      //   if (!utils::isa<abstract::AbstractTensorPtr>(elements[i])) {
+      //     MS_LOG(ERROR) << "abstract is not AbstractTensor";
+      //     delete (ms_tensor);
+      //     return RET_ERROR;
+      //   }
+      //   auto abstract_tensor = utils::cast<abstract::AbstractTensorPtr>(elements[i]);
+      //   MS_CHECK_TRUE_MSG(abstract_tensor != nullptr, RET_ERROR, "Cast to abstract tensor failed!");
+      //   auto type_ptr = abstract_tensor->element()->GetTypeTrack();
+      //   MS_CHECK_TRUE_MSG(type_ptr != nullptr, RET_ERROR, "type_ptr is nullptr");
+      //   ms_tensor->dataType = type_ptr->type_id();
+      //   me_tensor->name = tensor_name;
+
+      //   node_id_map_[key] = meta_graphT->allTensors.size();
+      //   fb_node->outputIndex.emplace_back(meta_graphT->allTensors.size());
+      //   meta_graphT->allTensors.emplace_back(ms_tensor);
+      //   if (opt::CheckPrimitiveType(cnode, prim::kPrimConv2DFusion) ||
+      //       opt::CheckPrimitiveType(cnode, prim::kPrimFusedBatchNorm) ||
+      //       opt::CheckPrimitiveType(cnode, prim::kPrimLayerNormFusion)) {
+      //     break;
+      //   }
+      // } else {
+      //   node_id_map_[key] = meta_graphT->allTensors.size();
+      //   fb_node->outputIndex.emplace_back(meta_graphT->allTensors.size());
+      //   meta_graphT->allTensors.emplace_back(ms_tensor);
+      // }
+
       if (train_flag_) {
         node_id_map_[key] = meta_graphT->allTensors.size();
         fb_node->outputIndex.emplace_back(meta_graphT->allTensors.size());
