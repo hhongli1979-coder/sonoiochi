@@ -34,12 +34,14 @@ constexpr size_t kInputNum = 2;
 static std::vector<int64_t> GetInputValue(const CNodePtr &cnode, size_t index) {
   auto address_x = AnfAlgo::GetPrevNodeMutableOutputAddr(cnode, index);
   MS_EXCEPTION_IF_NULL(address_x);
+  // OutputInferShape
   auto shape_x = common::AnfAlgo::GetPrevNodeOutputInferShape(cnode, index);
   if (shape_x.size() != 1) {
     MS_LOG(EXCEPTION) << "Input" << index << " must be [1-D], but got " << shape_x.size() << "-D."
                       << trace::DumpSourceLines(cnode);
   }
   session::KernelWithIndex kernel_with_index = common::AnfAlgo::GetPrevNodeOutput(cnode, index);
+  // OutputInferDataType
   auto type_x = common::AnfAlgo::GetOutputInferDataType(kernel_with_index.first, kernel_with_index.second);
   if (type_x != TypeId::kNumberTypeInt64 && type_x != TypeId::kNumberTypeInt32) {
     MS_LOG(EXCEPTION) << "Input x type must be int64 or int32, but got " << TypeIdToType(type_x)
