@@ -33,6 +33,7 @@ namespace {
 abstract::ShapePtr GeLUGradInferShape(const PrimitivePtr &, const std::vector<AbstractBasePtr> &input_args) {
   auto x = input_args[1]->BuildShape();
   MS_EXCEPTION_IF_NULL(x);
+  // shape cast
   auto shape_element = x->cast<abstract::ShapePtr>();
   return shape_element;
 }
@@ -45,6 +46,7 @@ TypePtr GeLUGradInferType(const PrimitivePtr &primitive, const std::vector<Abstr
   MS_EXCEPTION_IF_NULL(dy_type);
   MS_EXCEPTION_IF_NULL(x_type);
   MS_EXCEPTION_IF_NULL(y_type);
+  // the data type supports lists
   std::set<TypePtr> check_list = {kFloat16, kFloat32};
   (void)CheckAndConvertUtils::CheckTensorTypeValid("dy", dy_type, check_list, primitive->name());
   (void)CheckAndConvertUtils::CheckTensorTypeValid("x", x_type, check_list, primitive->name());
