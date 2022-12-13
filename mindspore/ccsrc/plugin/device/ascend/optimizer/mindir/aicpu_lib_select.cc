@@ -49,7 +49,12 @@ const AnfNodePtr AICpuLibSelectPass::Process(const FuncGraphPtr &graph, const An
                                                       kSliceGradOpName,
                                                       kRandomShuffleOpName,
                                                       kRangeOpName};
-  static const std::set<std::string> kMigrateAicpuKernelOps = {mindspore::kernel::kACos};
+  static const std::set<std::string> kMigrateAicpuKernelOps = {mindspore::kernel::kACos,
+                                                               mindspore::kernel::kLogMatrixDeterminant,
+                                                               kAdaptiveAvgPool2dOpName,
+                                                               kAdaptiveAvgPool2dGradOpName,
+                                                               kMedianOpName,
+                                                               kMedianGradOpName};
   static const std::string kEnvOpSoNames = "mindspore_aicpu_kernels";
   static const std::string kCpuKernelSoName = "mindspore_cpu_kernels";
 
