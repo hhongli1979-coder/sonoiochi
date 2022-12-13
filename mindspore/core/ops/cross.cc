@@ -64,6 +64,9 @@ abstract::ShapePtr CrossInferShape(const PrimitivePtr &primitive, const std::vec
   }
 
   auto dim = GetValue<int64_t>(primitive->GetAttr("dim"));
+  if (IsDynamicRank(x1_shape)) {
+    return std::make_shared<abstract::Shape>(std::vector<int64_t>{-2});
+  }
   if (x1_shape.size() != x2_shape.size()) {
     MS_EXCEPTION(ValueError) << "For '" << primitive->name()
                              << "', the shape of two inputs must have the same size, but got 'x1' shape size: "
