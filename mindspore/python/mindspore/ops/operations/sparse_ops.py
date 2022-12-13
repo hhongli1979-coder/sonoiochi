@@ -839,7 +839,7 @@ class DenseToDenseSetOperation(Primitive):
         ValueError: If the value of attr set_operation is not a valid value.
 
     Supported Platforms:
-        ``Ascend`` ``CPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> x1 = Tensor([[2, 2, 0], [2, 2, 1], [0, 2, 2]], dtype=mstype.int32)
