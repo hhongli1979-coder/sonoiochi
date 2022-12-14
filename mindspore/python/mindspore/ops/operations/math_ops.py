@@ -2101,7 +2101,7 @@ class Sub(_MathBinaryOp):
         return None
 
 
-class Mul(_MathBinaryOp):
+class Mul(Primitive):
     r"""
     Multiplies two tensors element-wise.
 
@@ -2119,28 +2119,16 @@ class Mul(_MathBinaryOp):
         [ 4. 10. 18.]
     """
 
-    @staticmethod
-    def _infer_specified_mul_value(x, y):
-        """Calculate min/max value for output of Mul op"""
-        if x is not None and y is not None:
-            if isinstance(x, (Tensor, Tensor_)):
-                x = x.asnumpy()
-            if isinstance(y, (Tensor, Tensor_)):
-                y = y.asnumpy()
-            x = np.array(x)
-            y = np.array(y)
-            out = x * y
-            out = tuple(out.tolist())
-            return out
-        return None
+    # Let x/y using same sig_dtype to enable implicit conversion for compatibility
+    __mindspore_signature__ = (
+        sig.make_sig('x', rw=sig.sig_rw.RW_READ, dtype=sig.sig_dtype.T),
+        sig.make_sig('y', rw=sig.sig_rw.RW_READ, dtype=sig.sig_dtype.T)
+    )
 
-    def _infer_min_value(self, x, y):
-        """Calculate min value for output for Mul op"""
-        return self._infer_specified_mul_value(x, y)
-
-    def _infer_max_value(self, x, y):
-        """Calculate max value for output for Mul op"""
-        return self._infer_specified_mul_value(x, y)
+    @prim_attr_register
+    def __init__(self):
+        """Initialize Xdivy."""
+        self.init_prim_io_names(inputs=['x', 'y'], outputs=['output'])
 
     def infer_value(self, x, y):
         if x is not None and y is not None:
@@ -2150,11 +2138,6 @@ class Mul(_MathBinaryOp):
             out = np.array(out, x.dtype)
             return Tensor(out)
         return None
-
-    def _infer_shape_value(self, x, y):
-        shape_value = self._infer_specified_mul_value(x, y)
-        shape_value = self._convert_back_shape(shape_value, x)
-        return self._convert_back_shape(shape_value, y)
 
 
 class SquaredDifference(Primitive):
