@@ -424,17 +424,13 @@ int AnfExporter::SetTailCallForNonOutput() {
   return RET_OK;
 }
 
-  size_t AnfExporter::GetNodeId(const std::pair<AnfNodePtr, size_t> &key) {
-    return node_id_map_[key];
-  }
+size_t AnfExporter::GetNodeId(const std::pair<AnfNodePtr, size_t> &key) { return node_id_map_[key]; }
 
-  void AnfExporter::SetNodeId(const std::pair<AnfNodePtr, size_t> &key, size_t value) {
-    node_id_map_[key] = value;
-  }
+void AnfExporter::SetNodeId(const std::pair<AnfNodePtr, size_t> &key, size_t value) { node_id_map_[key] = value; }
 
-  bool AnfExporter::HasNodeIdKey(const std::pair<AnfNodePtr, size_t> &key) {
-    return node_id_map_.find(key) != node_id_map_.end();
-  }
+bool AnfExporter::HasNodeIdKey(const std::pair<AnfNodePtr, size_t> &key) {
+  return node_id_map_.find(key) != node_id_map_.end();
+}
 
 bool AnfExporter::CaseToContinue(const string &prim_name) {
   return prim_name == mindspore::ops::kNameDepend || prim_name == mindspore::ops::kNameTupleGetItem ||
