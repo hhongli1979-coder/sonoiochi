@@ -137,7 +137,7 @@ size_t GetOutputTensorNumByKernelInfo(const AnfNodePtr &node) {
   TypePtr type = node->Type();
   MS_EXCEPTION_IF_NULL(type);
 
-  const std::vector<kernel::KernelObjectType> &object_types = build_info->GetAllInputKernelObjectTypes();
+  const std::vector<kernel::KernelObjectType> &object_types = build_info->GetAllOutputKernelObjectTypes();
   if (object_types.empty()) {
     if (node->isa<ValueNode>()) {
       return 1;
@@ -1600,7 +1600,7 @@ std::vector<TypeId> AnfRuntimeAlgorithm::GetAllInputObjectType(const AnfNodePtr 
 
 std::vector<TypeId> AnfRuntimeAlgorithm::GetAllOutputObjectType(const AnfNodePtr &node) {
   std::vector<TypeId> obj_types;
-  auto output_num = AnfAlgo::GetOutputTensorNum(node);
+  auto output_num = common::AnfAlgo::GetOutputElementNum(node);
   for (size_t index = 0; index < output_num; ++index) {
     obj_types.push_back(AnfAlgo::GetOutputObjectType(node, index));
   }
