@@ -57,9 +57,26 @@ constexpr uint32_t kTaskNumPerCommonNode = 3;
 constexpr size_t kHcomNum = 2;
 constexpr size_t kLastGradHcomOffset = 2;
 constexpr size_t kLastGradAndStatusNum = 2;
+constexpr auto kGradientsFlag = "Gradients";
 
 const std::unordered_set<std::string> kDropoutGenMaskOps = {kDropoutGenMaskOpName, kDropoutGenMaskV3OpName,
                                                             kStatelessDropOutGenMaskOpName};
+
+
+inline bool IsFirstReceive(const AnfNodePtr &node) {
+  if (IsPrimitiveCNode(node, prim::kPrimReceive)) {
+    auto recv_node = node->cast<CNodePtr>();
+    if (recv_node->fullname_with_scope().find(kGradientsFlag) != std::string::npos) {
+      return false;
+    }
+    auto micro = GetValue<int64_t>(recv_node->GetPrimalAttr("micro"));
+    if (micro != 0) {
+      return false;
+    }
+    return true;
+  }
+  return false;
+}
 
 bool IsSameServer(const std::vector<uint32_t> &rank_ids) {
   auto min_iter = min_element(rank_ids.begin(), rank_ids.end());
@@ -2530,6 +2547,11 @@ bool AscendStreamAssign::IsHcom(const CNodePtr &cur_cnode_ptr) const {
   MS_EXCEPTION_IF_NULL(cur_cnode_ptr);
   auto node_name = common::AnfAlgo::GetCNodeName(cur_cnode_ptr);
   static const auto send_recv_parallel = (common::GetEnv("SEND_RECV_PARALLEL") == "1");
+  static const auto first_recv_not_parallel = (common::GetEnv("FIRST_RECV_NOT_PARALLEL") == "1");
+  if (!first_recv_not_parallel && IsFirstReceive(cur_cnode_ptr)) {
+    MS_LOG(ERROR) << "=====node:" << cur_cnode_ptr->fullname_with_scope() << "in hcom stream";
+    return true;
+  }
   if ((node_name == kHcomSendOpName || node_name == kReceiveOpName) && !send_recv_parallel) {
     return false;
   }
