@@ -13,9 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+#include "mindspore/ccsrc/plugin/device/ascend/kernel/aicpu/aicpu_ops/cpu_kernel/ms_kernel/nms_with_mask.h"
 #include <numeric>
-
-#include "cpu_kernel/ms_kernel/nms_with_mask.h"
 #include "Eigen/Core"
 #include "utils/kernel_util.h"
 
@@ -65,7 +64,7 @@ uint32_t NMSWithMaskCpuKernel::Compute(CpuKernelContext &ctx) {
 }
 
 template <typename T>
-uint32_t NMSWithMaskCpuKernel::DoCompute(CpuKernelContext &ctx) {
+uint32_t NMSWithMaskCpuKernel::DoCompute(const CpuKernelContext &ctx) {
   auto input = reinterpret_cast<T *>(ctx.Input(0)->GetData());
   auto output = reinterpret_cast<T *>(ctx.Output(OUTPUT)->GetData());
   auto sel_idx = reinterpret_cast<int *>(ctx.Output(SEL_IDX)->GetData());

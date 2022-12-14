@@ -13,9 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include <vector>
-
 #include "cpu_kernel/ms_kernel/reduce_sum.h"
+
 #include "cpu_kernel/common/cpu_kernel_utils.h"
 #include "utils/eigen_tensor.h"
 #include "utils/kernel_util.h"
@@ -101,24 +100,25 @@ uint32_t ReduceSumCpuKernel::ReduceSumCompute(const CpuKernelContext &ctx) {
     return KERNEL_STATUS_OK;
   }
   std::vector<int64_t> axes;
-  KERNEL_HANDLE_ERROR(ReduceSumDedupAxes(ctx, axes), "ReduceSum deduplicate failed.");
+  KERNEL_HANDLE_ERROR(ReduceSumDedupAxes(ctx, &axes), "ReduceSum deduplicate failed.");
   int64_t output_num = ctx.Output(0)->NumElements();
   uint32_t axes_idx = 0;
-  KERNEL_HANDLE_ERROR(ReduceSumOneAxes<T>(input_data, input_shape, output_data, output_num, axes, axes_idx),
+  KERNEL_HANDLE_ERROR(ReduceSumOneAxes<T>(&input_data, input_shape, &output_data, output_num, axes, &axes_idx),
                       "Reduce sum compute failed.");
   return KERNEL_STATUS_OK;
 }
 template <typename T>
-uint32_t ReduceSumCpuKernel::ReduceSumOneAxes(const T *input_data, std::vector<int64_t> &input_shape, T *output_data,
-                                              int64_t output_num, std::vector<int64_t> &axes, uint32_t &axes_idx) {
-  if (axes_idx >= axes.size()) {
+uint32_t ReduceSumCpuKernel::ReduceSumOneAxes(const T *input_data, const std::vector<int64_t> &input_shape,
+                                              T *output_data, int64_t output_num, const std::vector<int64_t> &axes,
+                                              uint32_t *axes_idx) {
+  if ((*axes_idx) >= axes.size()) {
     for (int64_t i = 0; i < output_num; i++) {
       output_data[i] = input_data[i];
     }
     return KERNEL_STATUS_OK;
   }
   int64_t inner = 1, outer = 1, depth = 1;
-  KERNEL_HANDLE_ERROR(ReduceSumParseAxes(input_shape, axes, axes_idx, inner, outer, depth), "parse axes failed.");
+  KERNEL_HANDLE_ERROR(ReduceSumParseAxes(&input_shape, axes, &axes_idx, &inner, &outer, &depth), "parse axes failed.");
   auto output_data_temp = new (std::nothrow) T[inner * outer];
   KERNEL_CHECK_NULLPTR(output_data_temp, KERNEL_STATUS_INNER_ERROR, "apply memory failed.");
   for (int64_t outer_index = 0; outer_index < outer; ++outer_index) {
@@ -135,7 +135,7 @@ uint32_t ReduceSumCpuKernel::ReduceSumOneAxes(const T *input_data, std::vector<i
       output_data_temp[output_index] = accumulator;
     }
   }
-  uint32_t result = ReduceSumOneAxes<T>(output_data_temp, input_shape, output_data, output_num, axes, axes_idx);
+  uint32_t result = ReduceSumOneAxes<T>(&output_data_temp, input_shape, &output_data, output_num, axes, &axes_idx);
   if (output_data_temp != nullptr) {
     delete[] output_data_temp;
   }
@@ -163,7 +163,7 @@ uint32_t ReduceSumCpuKernel::ReduceSumCompute2(const CpuKernelContext &ctx) {
     return KERNEL_STATUS_OK;
   }
   std::vector<int64_t> axes;
-  KERNEL_HANDLE_ERROR(ReduceSumDedupAxes(ctx, axes), "ReduceSum deduplicate failed.");
+  KERNEL_HANDLE_ERROR(ReduceSumDedupAxes(ctx, &axes), "ReduceSum deduplicate failed.");
   int64_t output_num = ctx.Output(0)->NumElements();
   uint32_t axes_idx = 0;
   KERNEL_HANDLE_ERROR(
@@ -186,7 +186,7 @@ uint32_t ReduceSumCpuKernel::ReduceSumOneAxes2(const T *input_data, int64_t inpu
     return KERNEL_STATUS_OK;
   }
   int64_t inner = 1, outer = 1, depth = 1;
-  KERNEL_HANDLE_ERROR(ReduceSumParseAxes(input_shape, axes, axes_idx, inner, outer, depth), "parse axes failed.");
+  KERNEL_HANDLE_ERROR(ReduceSumParseAxes(&input_shape, axes, &axes_idx, &inner, &outer, &depth), "parse axes failed.");
   std::vector<T2> input_data_real(input_num);
   std::vector<T2> input_data_imag(input_num);
   for (int64_t i = 0; i < input_num; i++) {
@@ -219,7 +219,7 @@ uint32_t ReduceSumCpuKernel::ReduceSumOneAxes2(const T *input_data, int64_t inpu
   }
   return result;
 }
-uint32_t ReduceSumCpuKernel::ReduceSumDedupAxes(const CpuKernelContext &ctx, std::vector<int64_t> &axes) {
+uint32_t ReduceSumCpuKernel::ReduceSumDedupAxes(const CpuKernelContext &ctx, std::vector<int64_t> *axes) {
   int32_t rank = ctx.Input(0)->GetTensorShape()->GetDims();
   auto axes_data = reinterpret_cast<int32_t *>(ctx.Input(1)->GetData());
   int64_t axes_num = ctx.Input(1)->NumElements();
@@ -230,13 +230,13 @@ uint32_t ReduceSumCpuKernel::ReduceSumDedupAxes(const CpuKernelContext &ctx, std
     if (axis < 0) {
       axis += rank;
     }
-    axes.push_back(axis);
+    axes->push_back(axis);
   }
   int64_t j = 1;
   while (j < axes_num) {
-    std::vector<int64_t>::iterator iter = find(axes.begin(), axes.begin() + j, axes[j]);
-    if (iter != axes.begin() + j) {
-      axes.erase(iter);
+    std::vector<int64_t>::iterator iter = find(axes->begin(), axes->begin() + j, (*axes)[j]);
+    if (iter != axes->begin() + j) {
+      axes->erase(iter);
       axes_num--;
     } else {
       j++;
@@ -244,20 +244,20 @@ uint32_t ReduceSumCpuKernel::ReduceSumDedupAxes(const CpuKernelContext &ctx, std
   }
   return KERNEL_STATUS_OK;
 }
-uint32_t ReduceSumCpuKernel::ReduceSumParseAxes(std::vector<int64_t> &input_shape, std::vector<int64_t> &axes,
-                                                uint32_t &axes_idx, int64_t &inner, int64_t &outer,
-                                                int64_t &depth) const {
-  int64_t axis = axes[axes_idx];
-  axes_idx++;
-  int64_t rank = input_shape.size();
+uint32_t ReduceSumCpuKernel::ReduceSumParseAxes(std::vector<int64_t> *input_shape, const std::vector<int64_t> &axes,
+                                                uint32_t *axes_idx, int64_t *inner, int64_t *outer,
+                                                int64_t *depth) const {
+  int64_t axis = axes[(*axes_idx)];
+  (*axes_idx)++;
+  int64_t rank = input_shape->size();
   for (int64_t i = 0; i < rank; i++) {
     if (i < axis) {
-      inner *= input_shape[i];
+      (*inner) *= (*input_shape)[i];
     } else if (i > axis) {
-      outer *= input_shape[i];
+      (*outer) *= (*input_shape)[i];
     } else {
-      depth = input_shape[i];
-      input_shape[i] = 1;
+      (*depth) = (*input_shape)[i];
+      (*input_shape)[i] = 1;
     }
   }
   return KERNEL_STATUS_OK;

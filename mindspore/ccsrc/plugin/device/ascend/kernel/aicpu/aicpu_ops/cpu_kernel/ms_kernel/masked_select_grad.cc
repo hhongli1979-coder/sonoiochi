@@ -15,6 +15,7 @@
  */
 #include <vector>
 #include <functional>
+#include <numeric>
 
 #include "cpu_kernel/ms_kernel/masked_select_grad.h"
 #include "Eigen/Core"

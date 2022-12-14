@@ -18,6 +18,7 @@
 #include <algorithm>
 #include <vector>
 #include <functional>
+#include <numeric>
 
 #include "cpu_kernel/ms_kernel/masked_select.h"
 #include "Eigen/Core"
@@ -103,11 +104,11 @@ void UpdateIndexByCarry(std::vector<int64_t> *preIndex, const std::vector<int64_
   // shape:[7,3,10,17] and last index:[0,0,9,16] -> next index:[0,1,0,0]
   constexpr int64_t carryBit = 1;
   for (int i = dimNum - 1; i >= 0; i--) {
-    preIndex[i] = preIndex[i] + carryBit;
-    if (preIndex[i] < shape[i]) {
+    (*preIndex)[i] = (*preIndex)[i] + carryBit;
+    if ((*preIndex)[i] < shape[i]) {
       break;
     } else {
-      preIndex[i] = preIndex[i] - shape[i];
+      (*preIndex)[i] = (*preIndex)[i] - shape[i];
     }
   }
   return;
