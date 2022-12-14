@@ -1,7 +1,7 @@
 /**
  * This is the C++ adaptation and derivative work of Myia (https://github.com/mila-iqia/myia/).
  *
- * Copyright 2021-2022 Huawei Technologies Co., Ltd
+ * Copyright 2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -338,6 +338,7 @@ AutoGradCellImpl::AutoGradCellImpl(const AnfNodePtrList &cell_inputs, const std:
 bool AutoGradCellImpl::KPynativeOp(const GradParamPtr &grad_param) {
   MS_EXCEPTION_IF_NULL(grad_param);
 
+  MS_LOG(DEBUG) << "Forward cnode: " << grad_param->cnode->DebugString();
   auto prim = GetCNodePrimitive(grad_param->cnode);
   if (prim == nullptr) {
     MS_LOG(EXCEPTION) << "Should be primitive, but: " << grad_param->cnode->DebugString();
@@ -377,13 +378,13 @@ bool AutoGradCellImpl::KPynativeOp(const GradParamPtr &grad_param) {
     BuildCustomBpropCNode(input_node, &outputs);
   }
 #endif
-  if (!outputs.empty()) {
-    UpdateNextEdges(fn, grad_param->cnode, outputs, grad_param->op_args);
-  } else {
+  if (outputs.empty()) {
     MS_LOG(DEBUG) << "This op has not custom bprop: " << grad_param->cnode->DebugString();
+    BuildFakeBpropCNode(input_node, &outputs);
     variable_adjoint->set_is_fake_bprop(true);
     variable_adjoint->set_fake_prim_name(prim->name());
   }
+  UpdateNextEdges(variable_adjoint, grad_param->cnode, outputs, grad_param->op_args);
   (void)anfnode_to_variable_adjoint_.insert(std::make_pair(grad_param->cnode, variable_adjoint));
   // record last_node for brackpropagate
   last_node_ = grad_param->cnode;
@@ -427,7 +428,7 @@ bool AutoGradCellImpl::KPynativeWithFProp(const GradParamPtr &grad_param) {
     din->set_abstract(grad_param->op_args[i - 1]->ToAbstract()->Broaden());
     (void)outputs.emplace_back(din);
   }
-  UpdateNextEdges(fn, grad_param->cnode, outputs, grad_param->op_args);
+  UpdateNextEdges(variable_adjoint, grad_param->cnode, outputs, grad_param->op_args);
   (void)anfnode_to_variable_adjoint_.insert(std::make_pair(grad_param->cnode, variable_adjoint));
   need_do_manager_replace_ = true;
   return true;
@@ -492,7 +493,6 @@ FuncGraphPtr AutoGradCellImpl::Finish(const AnfNodePtrList &weights, const std::
   if (!last_node_->isa<ValueNode>() && !last_node_->isa<Parameter>()) {
     (void)BackPropagate();
   }
-
   SetOutput(weights, grad_position, grad_attr);
   // Replace Parameter of primal funcgraph with parameter of tape_;
   ReplacePrimalParameter(weights, grad_attr.has_sens);
@@ -585,17 +585,21 @@ bool GradPynativeOp(const AutoGradCellImplPtr &k_cell, const GradParamPtr &grad_
   return k_cell->KPynativeOp(grad_param);
 }
 
-void AutoGradCellImpl::UpdateNextEdges(const FunctionNodePtr &fn, const CNodePtr &cnode,
+void AutoGradCellImpl::UpdateNextEdges(const VariableAdjointPtr &variable, const CNodePtr &cnode,
                                        const std::vector<CNodePtr> &dins, const ValuePtrList &op_args) {
   MS_EXCEPTION_IF_NULL(cnode);
   if (dins.size() != op_args.size()) {
-    MS_LOG(EXCEPTION) << "The size of dins is not same as op_args";
+    MS_LOG(EXCEPTION) << "The size of dins is not same as op_args, cnode: " << cnode->DebugString();
   }
+  const auto &fn = variable->fn();
   for (size_t i = 0; i < op_args.size(); ++i) {
     const auto &node = cnode->input(i + 1);
     const auto &din = dins[i];
     MS_LOG(DEBUG) << "Node " << node->DebugString() << ", din " << din->DebugString();
     UpdateNextEdge(fn, node, din, op_args[i]);
+  }
+  if (fn->next_edges().empty()) {
+    variable->set_is_need_grad(false);
   }
 }
 
@@ -606,6 +610,9 @@ void AutoGradCellImpl::UpdateNextEdge(const FunctionNodePtr &fn, const AnfNodePt
   MS_EXCEPTION_IF_NULL(op_arg);
   if (anfnode_to_variable_adjoint_.find(node) != anfnode_to_variable_adjoint_.end()) {
     auto variable = anfnode_to_variable_adjoint_.at(node);
+    if (!variable->is_need_grad()) {
+      return;
+    }
     auto real_din = GetRealDin(fn, variable->out_value(), op_arg, din);
     fn->AddEdge(node, real_din);
   } else if (node->isa<CNode>()) {
@@ -636,7 +643,7 @@ void AutoGradCellImpl::UpdateNextEdge(const FunctionNodePtr &fn, const AnfNodePt
       }
       UpdateNextEdge(fn, src_node, din, op_arg);
     } else {
-      MS_LOG(EXCEPTION) << "cnode should be tuplegetitem or maketuple " << cnode->DebugString();
+      MS_LOG(EXCEPTION) << "Cnode should be tuplegetitem or maketuple " << cnode->DebugString();
     }
   } else if (node->isa<Parameter>()) {
     auto param = node->cast<ParameterPtr>();
@@ -761,6 +768,7 @@ void AutoGradCellImpl::BuildCustomBpropCNode(const CNodePtr &cnode, std::vector<
   if (prim == nullptr) {
     MS_LOG(EXCEPTION) << "Should be primitive, but: " << cnode->DebugString();
   }
+  MS_LOG(DEBUG) << "Build custom bprop: " << prim->name();
   auto prim_py = prim->cast<PrimitivePyPtr>();
   {
     py::gil_scoped_acquire gil;
@@ -781,6 +789,23 @@ void AutoGradCellImpl::BuildCustomBpropCNode(const CNodePtr &cnode, std::vector<
     prim_py->AddAttr("custom_op_bprop", MakeValue(True));
   }
   BuildBPropCutCNode(cnode, outputs);
+}
+
+void AutoGradCellImpl::BuildFakeBpropCNode(const CNodePtr &cnode, std::vector<CNodePtr> *outputs) {
+  auto prim = GetCNodePrimitive(cnode);
+  if (prim == nullptr) {
+    MS_LOG(EXCEPTION) << "Should be primitive, but: " << cnode->DebugString();
+  }
+  size_t dout_index = cnode->size() - 1;
+  const auto &dout = cnode->input(dout_index);
+  const auto &dout_cnode = dout->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(dout_cnode);
+  // Size is same as op_arg size
+  size_t input_size = cnode->size() - 2;
+  for (size_t i = 1; i < input_size; ++i) {
+    (void)outputs->emplace_back(dout_cnode);
+  }
+  return;
 }
 
 void AutoGradCellImpl::SetSensAndWeights(const AnfNodePtrList &weights, bool has_sens_arg) {
@@ -840,13 +865,12 @@ void AutoGradCellImpl::BackPropagate() {
   for (auto iter = last_node_reverse_iter; iter != anfnode_to_variable_adjoint_.rend(); ++iter) {
     MS_LOG(DEBUG) << "BackPropagate cnode: " << iter->first->DebugString();
     const auto &variable = iter->second;
-    if (!variable->is_need_propagate()) {
+    if (!variable->is_need_propagate() || !variable->is_need_grad()) {
       MS_LOG(DEBUG) << "No need grad";
       continue;
     }
     if (variable->is_fake_bprop()) {
-      MS_LOG(WARNING) << variable->fake_prim_name() << " op has not corresponding bprop!";
-      continue;
+      MS_LOG(EXCEPTION) << variable->fake_prim_name() << " op has not corresponding bprop!";
     }
     if (!has_primc && iter->first->isa<CNode>() && GetCNodePrimitive(iter->first) != nullptr) {
       has_primc = true;
