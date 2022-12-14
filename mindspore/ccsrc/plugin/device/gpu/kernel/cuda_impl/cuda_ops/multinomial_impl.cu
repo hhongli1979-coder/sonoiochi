@@ -103,7 +103,7 @@ __global__ void MultinomialKernel(int row, int col, T *probs, curandState *state
   accum_probs[shm_base_index] = probs[probs_base_index];
   for (int i = 1; i < col; i++) {
     probs_base_index++;
-    accum_probs[shm_base_index + i] = accum_probs[shm_base_index + i - 1] + probs[probs_base_index];
+    accum_probs[shm_base_index + i] = accum_probs[shm_base_index + i - 1] + static_cast<float>(probs[probs_base_index]);
   }
   __syncthreads();
 
@@ -137,6 +137,26 @@ void Multinomial(int row, int col, T *probs, curandState *state, int64_t *num_sa
 }
 
 template CUDA_LIB_EXPORT void Multinomial<float>(int row, int col, float *probs, curandState *state,
+                                                 int64_t *num_sample, int *output, cudaStream_t stream);
+template CUDA_LIB_EXPORT void Multinomial<double>(int row, int col, double *probs, curandState *state,
+                                                 int64_t *num_sample, int *output, cudaStream_t stream);
+template CUDA_LIB_EXPORT void Multinomial<half>(int row, int col, half *probs, curandState *state,
+                                                 int64_t *num_sample, int *output, cudaStream_t stream);
+template CUDA_LIB_EXPORT void Multinomial<int8_t>(int row, int col, int8_t *probs, curandState *state,
+                                                 int64_t *num_sample, int *output, cudaStream_t stream);
+template CUDA_LIB_EXPORT void Multinomial<int16_t>(int row, int col, int16_t *probs, curandState *state,
+                                                 int64_t *num_sample, int *output, cudaStream_t stream);
+template CUDA_LIB_EXPORT void Multinomial<int32_t>(int row, int col, int32_t *probs, curandState *state,
+                                                 int64_t *num_sample, int *output, cudaStream_t stream);
+template CUDA_LIB_EXPORT void Multinomial<int64_t>(int row, int col, int64_t *probs, curandState *state,
+                                                 int64_t *num_sample, int *output, cudaStream_t stream);
+template CUDA_LIB_EXPORT void Multinomial<uint8_t>(int row, int col, uint8_t *probs, curandState *state,
+                                                 int64_t *num_sample, int *output, cudaStream_t stream);
+template CUDA_LIB_EXPORT void Multinomial<uint16_t>(int row, int col, uint16_t *probs, curandState *state,
+                                                 int64_t *num_sample, int *output, cudaStream_t stream);
+template CUDA_LIB_EXPORT void Multinomial<uint32_t>(int row, int col, uint32_t *probs, curandState *state,
+                                                 int64_t *num_sample, int *output, cudaStream_t stream);
+template CUDA_LIB_EXPORT void Multinomial<uint64_t>(int row, int col, uint64_t *probs, curandState *state,
                                                  int64_t *num_sample, int *output, cudaStream_t stream);
 template CUDA_LIB_EXPORT void CheckNonNeg<float>(const size_t size, const float *input, float *output,
                                                  cudaStream_t cuda_stream);
