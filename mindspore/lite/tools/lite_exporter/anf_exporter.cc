@@ -941,8 +941,8 @@ int AnfExporter::SetOpOutputNode(const CNodePtr &cnode, const std::unique_ptr<sc
       auto key = std::make_pair(cnode, i);
       if (!train_flag_) {
         auto val_ptr = cnode->GetAttr("outputs_names");
-        auto tensor_name = "";
-        auto name_surfix = "";
+        std::string tensor_name = "";
+        std::string name_surfix = "";
         auto val_index = i;
         if (elements.size() == 1) {
           key = std::make_pair(cnode, 0);
@@ -967,7 +967,7 @@ int AnfExporter::SetOpOutputNode(const CNodePtr &cnode, const std::unique_ptr<sc
         auto type_ptr = abstract_tensor->element()->GetTypeTrack();
         MS_CHECK_TRUE_MSG(type_ptr != nullptr, RET_ERROR, "type_ptr is nullptr");
         ms_tensor->dataType = type_ptr->type_id();
-        me_tensor->name = tensor_name;
+        ms_tensor->name = tensor_name;
 
         node_id_map_[key] = meta_graphT->allTensors.size();
         fb_node->outputIndex.emplace_back(meta_graphT->allTensors.size());
