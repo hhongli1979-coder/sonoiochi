@@ -233,8 +233,7 @@ int AnfExporter::CreateNewTensorForParameter(const std::unique_ptr<schema::MetaG
   }
   auto schema_tensor = CreateTensorFromDataInfo(data_info, param_node->name(), param_node->has_default());
   auto key = std::make_pair(input, 0);
-  SetNodeId(key, meta_graphT->allTensors.size())
-  meta_graphT->allTensors.emplace_back(std::move(schema_tensor));
+  SetNodeId(key, meta_graphT->allTensors.size()) meta_graphT->allTensors.emplace_back(std::move(schema_tensor));
   return RET_OK;
 }
 
