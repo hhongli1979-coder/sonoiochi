@@ -233,7 +233,7 @@ int AnfExporter::CreateNewTensorForParameter(const std::unique_ptr<schema::MetaG
   }
   auto schema_tensor = CreateTensorFromDataInfo(data_info, param_node->name(), param_node->has_default());
   auto key = std::make_pair(input, 0);
-  node_id_map_[key] = static_cast<int>(meta_graphT->allTensors.size());
+  SetNodeId(key, meta_graphT->allTensors.size())
   meta_graphT->allTensors.emplace_back(std::move(schema_tensor));
   return RET_OK;
 }
@@ -253,9 +253,8 @@ int AnfExporter::SetSubGraphInputIndex(const std::unique_ptr<schema::MetaGraphT>
   auto inputs = fg->get_inputs();
   for (auto &input : inputs) {
     auto key = std::make_pair(input, 0);
-    auto iter = node_id_map_.find(key);
-    if (iter != node_id_map_.end()) {
-      subgraph->inputIndices.emplace_back(iter->second);
+    if (HasNodeIdKey(key)) {
+      subgraph->inputIndices.emplace_back(GetNodeId(key));
     } else {
       if (CreateNewTensorForParameter(meta_graphT, input) != RET_OK) {
         MS_LOG(ERROR) << "CreateNewTensorForParameter failed.";
@@ -285,9 +284,8 @@ int AnfExporter::SetSubGraphOutputIndex(const CNodePtr &cnode, const size_t subg
       }
     } else if (input_node->isa<Parameter>()) {
       auto key = std::make_pair(input_node, 0);
-      auto iter = node_id_map_.find(key);
-      if (iter != node_id_map_.end()) {
-        return_node->inputIndex.emplace_back(iter->second);
+      if (HasNodeIdKey(key)) {
+        return_node->inputIndex.emplace_back(GetNodeId(key));
       } else {
         if (CreateNewTensorForParameter(meta_graphT, input_node) != RET_OK) {
           MS_LOG(ERROR) << "CreateNewTensorForParameter failed.";
@@ -734,8 +732,8 @@ int AnfExporter::ConvertInputCNodeCommonOp(const AnfNodePtr &input_anode, schema
   MS_ASSERT(input_anode != nullptr && output_cnode != nullptr);
   if (this->train_flag_) {
     auto key = std::make_pair(input_anode, 0);
-    if (node_id_map_.find(key) != node_id_map_.end()) {
-      output_cnode->inputIndex.emplace_back(node_id_map_[key]);
+    if (HasNodeIdKey(key)) {
+      output_cnode->inputIndex.emplace_back(GetNodeId(key));
     }
     return RET_OK;
   }
@@ -745,14 +743,14 @@ int AnfExporter::ConvertInputCNodeCommonOp(const AnfNodePtr &input_anode, schema
     auto elements = tuple->elements();
     for (size_t i = 0; i < elements.size(); i++) {
       auto key = std::make_pair(input_anode, i);
-      if (node_id_map_.find(key) != node_id_map_.end()) {
-        output_cnode->inputIndex.emplace_back(node_id_map_[key]);
+      if (HasNodeIdKey(key)) {
+        output_cnode->inputIndex.emplace_back(GetNodeId(key));
       }
     }
   } else {
     auto key = std::make_pair(input_anode, 0);
-    if (node_id_map_.find(key) != node_id_map_.end()) {
-      output_cnode->inputIndex.emplace_back(node_id_map_[key]);
+    if (HasNodeIdKey(key)) {
+      output_cnode->inputIndex.emplace_back(GetNodeId(key));
     }
   }
   return RET_OK;
@@ -797,17 +795,15 @@ int AnfExporter::ConvertInputCNode(const std::shared_ptr<AnfNode> &input_anode, 
     auto idx = value_node->value()->type()->number_type() == kNumberTypeInt64 ? GetValue<int64_t>(value_node->value())
                                                                               : GetValue<int>(value_node->value());
     auto key = std::make_pair(get_item_input_cnode, idx);
-    auto iter = node_id_map_.find(key);
-    if (iter == node_id_map_.end()) {
+    if (!HasNodeIdKey(key)) {
       key = std::make_pair(get_item_input_cnode, 0);  // try name with 0
-      iter = node_id_map_.find(key);
-      if (iter == node_id_map_.end()) {
+      if (!HasNodeIdKey(key)) {
         MS_LOG(ERROR) << "Can not find get_item output tensor "
                       << get_item_input_cnode->fullname_with_scope() + "_o:" + std::to_string(idx);
         return RET_ERROR;
       }
     }
-    output_cnode->inputIndex.emplace_back(iter->second);
+    output_cnode->inputIndex.emplace_back(GetNodeId(key));
   }
   return RET_OK;
 }
@@ -822,8 +818,8 @@ int AnfExporter::ConvertInputParameter(const CNodePtr &cnode, size_t index, cons
   auto param_node = cnode->input(index)->cast<ParameterPtr>();
   MS_ASSERT(param_node != nullptr);
   auto key = std::make_pair(param_node, 0);
-  if (node_id_map_.find(key) != node_id_map_.end()) {
-    op_node->inputIndex.emplace_back(node_id_map_[key]);
+  if (HasNodeIdKey(key)) {
+    op_node->inputIndex.emplace_back(GetNodeId(key));
     return RET_OK;
   }
   DataInfo data_info;
@@ -832,7 +828,7 @@ int AnfExporter::ConvertInputParameter(const CNodePtr &cnode, size_t index, cons
     return RET_ERROR;
   }
   auto schema_tensor = CreateTensorFromDataInfo(data_info, param_node->name(), param_node->has_default());
-  node_id_map_[key] = meta_graphT->allTensors.size();
+  SetNodeId(key, meta_graphT->allTensors.size());
   op_node->inputIndex.emplace_back(meta_graphT->allTensors.size());
   meta_graphT->allTensors.emplace_back(std::move(schema_tensor));
   return RET_OK;
@@ -848,8 +844,8 @@ int AnfExporter::ConvertInputValueNode(const CNodePtr &cnode, size_t index, cons
   auto value_node = cnode->input(index)->cast<ValueNodePtr>();
   MS_ASSERT(value_node != nullptr);
   auto key = std::make_pair(value_node, 0);
-  if (node_id_map_.find(key) != node_id_map_.end()) {
-    op_node->inputIndex.emplace_back(node_id_map_[key]);
+  if (HasNodeIdKey(key)) {
+    op_node->inputIndex.emplace_back(GetNodeId(key));
     return RET_OK;
   }
   DataInfo data_info;
@@ -870,7 +866,7 @@ int AnfExporter::ConvertInputValueNode(const CNodePtr &cnode, size_t index, cons
   schema_tensor->dims = data_info.shape_;
   schema_tensor->data = data_info.data_;
 
-  node_id_map_[key] = meta_graphT->allTensors.size();
+  SetNodeId(key, meta_graphT->allTensors.size());
   op_node->inputIndex.emplace_back(meta_graphT->allTensors.size());
   meta_graphT->allTensors.emplace_back(std::move(schema_tensor));
   return RET_OK;
@@ -969,7 +965,7 @@ int AnfExporter::SetOpOutputNode(const CNodePtr &cnode, const std::unique_ptr<sc
         ms_tensor->dataType = type_ptr->type_id();
         ms_tensor->name = tensor_name;
 
-        node_id_map_[key] = meta_graphT->allTensors.size();
+        SetNodeId(key, meta_graphT->allTensors.size());
         fb_node->outputIndex.emplace_back(meta_graphT->allTensors.size());
         meta_graphT->allTensors.emplace_back(ms_tensor);
         if (opt::CheckPrimitiveType(cnode, prim::kPrimConv2DFusion) ||
@@ -978,7 +974,7 @@ int AnfExporter::SetOpOutputNode(const CNodePtr &cnode, const std::unique_ptr<sc
           break;
         }
       } else {
-        node_id_map_[key] = meta_graphT->allTensors.size();
+        SetNodeId(key, meta_graphT->allTensors.size());
         fb_node->outputIndex.emplace_back(meta_graphT->allTensors.size());
         meta_graphT->allTensors.emplace_back(ms_tensor);
       }
@@ -1054,7 +1050,7 @@ int AnfExporter::SetOpOutputNode(const CNodePtr &cnode, const std::unique_ptr<sc
     fb_node->outputIndex.emplace_back(meta_graphT->allTensors.size());
 
     auto key = std::make_pair(cnode, 0);
-    node_id_map_[key] = meta_graphT->allTensors.size();
+    SetNodeId(key, meta_graphT->allTensors.size());
     meta_graphT->allTensors.emplace_back(ms_tensor);
   }
   return RET_OK;
