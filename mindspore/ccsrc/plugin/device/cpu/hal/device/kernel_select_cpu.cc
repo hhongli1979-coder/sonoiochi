@@ -258,7 +258,7 @@ int64_t CalOutputTupleSize(const AnfNodePtr &node) {
   if (skip || !common::AnfAlgo::IsTupleOutput(node)) {
     return -1;
   }
-  auto output_size = common::AnfAlgo::GetOutputTensorNum(node);
+  auto output_size = AnfAlgo::GetOutputTensorNum(node);
   if (node->isa<CNode>() && common::AnfAlgo::CheckPrimitiveType(node, prim::kPrimMakeTuple)) {
     auto make_tuple = node->cast<CNodePtr>();
     size_t tuple_input_num = common::AnfAlgo::GetInputTensorNum(make_tuple);
