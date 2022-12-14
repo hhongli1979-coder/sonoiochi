@@ -77,6 +77,7 @@ if(MSLITE_ENABLE_PARALLEL_INFERENCE)
             ${CMAKE_CURRENT_SOURCE_DIR}/extendrt/cxx_api/model_pool/model_pool.cc
             ${CMAKE_CURRENT_SOURCE_DIR}/extendrt/cxx_api/model_pool/model_parallel_runner.cc
             ${CMAKE_CURRENT_SOURCE_DIR}/extendrt/cxx_api/model_pool/model_parallel_runner_impl.cc
+            ${CMAKE_CURRENT_SOURCE_DIR}/extendrt/cxx_api/model_pool/resource_manager.cc
             )
 endif()
 
@@ -271,11 +272,20 @@ if(MSLITE_ENABLE_WEIGHT_DECODE)
     endif()
 endif()
 
+if(MSLITE_ENABLE_RUNTIME_PASS)
+    file(GLOB KERNEL_ONLINE_FUSION_SRC ${CMAKE_CURRENT_SOURCE_DIR}/litert/pass/online_fusion/*.cc)
+    set(LITE_SRC
+        ${LITE_SRC}
+        ${KERNEL_ONLINE_FUSION_SRC}
+        ${CMAKE_CURRENT_SOURCE_DIR}/litert/sub_graph_split.cc
+    )
+endif()
+
 if(MSLITE_ENABLE_AUTO_PARALLEL)
     set(LITE_SRC
-            ${LITE_SRC}
-            ${CMAKE_CURRENT_SOURCE_DIR}/litert/sub_graph_split.cc
-            )
+        ${LITE_SRC}
+        ${CMAKE_CURRENT_SOURCE_DIR}/litert/sub_graph_split.cc
+    )
 endif()
 
 if(MSLITE_ENABLE_CUSTOM_KERNEL)
@@ -360,7 +370,9 @@ set(TRAIN_SRC
         ${CMAKE_CURRENT_SOURCE_DIR}/train/classification_train_accuracy_monitor.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/train/train_export.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/train/opt_allocator.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/train/optimizer/common/fusion_utils.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/train/optimizer/fusion/matmul_activation_fusion_pass.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/train/optimizer/fusion/reshape_gather_reshape_fusion_pass.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/common/storage.cc
         ${TOOLS_DIR}/converter/optimizer.cc
         ${TOOLS_DIR}/converter/legacy_optimizer/fusion/fusion_pass.cc
@@ -377,6 +389,7 @@ if(MSLITE_ENABLE_MINDRT)
     add_subdirectory(${CORE_DIR}/mindrt mindspore_mindrt)
     set(LITE_SRC ${LITE_SRC}
         ${CMAKE_CURRENT_SOURCE_DIR}/litert/lite_mindrt.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/litert/parallel_lite_actor.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/litert/mindrt_executor.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/control_flow/control_actor_creator.cc
         )

@@ -711,6 +711,13 @@ class Tensor(Tensor_):
         self.assign_value_cpp(value)
         return self
 
+    def bincount(self, weights=None, minlength=0):
+        r"""
+        For details, please refer to :func:`mindspore.ops.bincount`.
+        """
+        self._init_check()
+        return tensor_operator_registry.get('bincount')(self, weights, minlength)
+
     def item(self, index=None):
         """
         Get the item at the specified index of the tensor.
@@ -1119,6 +1126,36 @@ class Tensor(Tensor_):
             shape = shape[0]
         return tensor_operator_registry.get('reshape')()(self, shape)
 
+    def view_as(self, other):
+        r"""
+        View self Tensor as the same shape as `other` .
+
+        Args:
+            other(Tensor): The returned Tensor has the same shape as `other`.
+
+        Returns:
+            Tensor, has the same shape as `other`.
+
+        Supported Platforms:
+            ``Ascend`` ``GPU`` ``CPU``
+
+        Examples:
+            >>> a = Tensor([[1, 2, 3], [2, 3, 4]], ms.float32)
+            >>> b = Tensor([1, 1, 1, 1, 1, 1], ms.float32)
+            >>> output = a.view_as(b)
+            >>> print(output)
+            [1. 2. 3. 2. 3. 4.]
+        """
+        self._init_check()
+        return self.view(other.shape)
+
+    def t(self):
+        r"""
+        For details, please refer to :func:`mindspore.ops.t`.
+        """
+        self._init_check()
+        return tensor_operator_registry.get("t")(self)
+
     def bitwise_and(self, x):
         """
         For details, please refer to :func:`mindspore.ops.bitwise_and`.
@@ -1139,6 +1176,22 @@ class Tensor(Tensor_):
         """
         self._init_check()
         return tensor_operator_registry.get('bitwise_xor')(self, x)
+
+    def bitwise_left_shift(self, other):
+        """
+        For details, please refer to :func:`mindspore.ops.bitwise_left_shift`.
+        """
+        self._init_check()
+        return tensor_operator_registry.get('bitwise_left_shift')(self, other)
+
+    def bitwise_right_shift(self, other):
+        """
+        For details, please refer to :func:`mindspore.ops.bitwise_right_shift`.
+        """
+        self._init_check()
+        _cast = tensor_operator_registry.get('cast')
+        other = _cast(other, self.dtype)
+        return tensor_operator_registry.get('bitwise_right_shift')(self, other)
 
     def scatter_mul(self, indices, updates):
         """
@@ -1292,27 +1345,7 @@ class Tensor(Tensor_):
 
     def cos(self):
         r"""
-        Computes cosine of input element-wise.
-
-        .. math::
-            out_i = cos(x_i)
-
-        .. warning::
-            Currently support Float16, Float32 data type. If use Float64, there may
-            be a problem of missing precision.
-
-        Returns:
-            Tensor, has the same shape as `x`.
-
-        Supported Platforms:
-            ``Ascend`` ``GPU`` ``CPU``
-
-        Examples:
-            >>> from mindspore import Tensor
-            >>> a = Tensor(np.array([0.24, 0.83, 0.31, 0.09]), mindspore.float32)
-            >>> output = a.cos()
-            >>> print(output)
-            [0.971338 0.6748758 0.95233357 0.9959527]
+        For details, please refer to :func:`mindspore.ops.cos`.
         """
         self._init_check()
         return tensor_operator_registry.get('cos')(self)
@@ -1816,8 +1849,8 @@ class Tensor(Tensor_):
         self._init_check()
         if not dims:
             raise ValueError(f"For Tensor.permute, the dims must not be none.")
-        if len(dims) == 1:
-            return tensor_operator_registry.get("permute")(self, *dims)
+        if len(dims) == 1 and isinstance(dims[0], tuple):
+            return tensor_operator_registry.get("permute")(self, dims[0])
         return tensor_operator_registry.get("permute")(self, dims)
 
     def positive(self):
@@ -3034,6 +3067,11 @@ class Tensor(Tensor_):
             res += initial
         return res.astype(dtype)
 
+    def sum_to_size(self, *size):
+        """For details, please refer to :func:`mindspore.ops.sum_to_size`."""
+        self._init_check()
+        return tensor_operator_registry.get("sum_to_size")(self, *size)
+
     def repeat(self, repeats, axis=None):
         """
         Repeat elements of a tensor.
@@ -3101,7 +3139,7 @@ class Tensor(Tensor_):
             raise ValueError(f"For 'Tensor.repeat', the length of 'repeats' must be the same as the shape of the "
                              f"original tensor in the 'axis' dimension, but got the length of 'repeats' "
                              f"{len(repeats)}, the shape of the original tensor in the 'axis' dimension {size}.")
-        subs = tensor_operator_registry.get('split')(axis, size)(input_x)
+        subs = tensor_operator_registry.get('tensor_split')(input_x, size, axis)
         repeated_subs = []
         for sub, rep in zip(subs, repeats):
             if rep != 0:
@@ -3558,11 +3596,11 @@ class Tensor(Tensor_):
         self._init_check()
         return tensor_operator_registry.get("xdivy")()(self, y)
 
-    def split(self, axis=0, output_num=1):
+    def split(self, split_size_or_sections, axis=0):
         """
         For details, please refer to :func:`mindspore.ops.split`.
         """
-        return tensor_operator_registry.get('split')(axis, output_num)(self)
+        return tensor_operator_registry.get('split')(self, split_size_or_sections, axis)
 
     def tensor_split(self, indices_or_sections, axis=0):
         """
@@ -3575,6 +3613,7 @@ class Tensor(Tensor_):
         """
         For details, please refer to :func:`mindspore.ops.vsplit`.
         """
+
         self._init_check()
         return tensor_operator_registry.get('vsplit')(self, indices_or_sections)
 
@@ -3978,7 +4017,7 @@ class Tensor(Tensor_):
 
     def multiply(self, value):
         r"""
-        Refer to :func:`mindspore.ops.multiply` for more details.
+        For details, please refer to :func:`mindspore.ops.multiply`.
         """
         self._init_check()
         return tensor_operator_registry.get('multiply')(self, value)
@@ -3992,7 +4031,7 @@ class Tensor(Tensor_):
 
     def divide(self, other, *, rounding_mode=None):
         r"""
-        For details, please refer to :func:`mindspore.ops.div`.
+        Alias for :func:`mindspore.Tensor.div`.
         """
         self._init_check()
         return tensor_operator_registry.get('div')(self, other, rounding_mode)
@@ -4300,6 +4339,13 @@ class Tensor(Tensor_):
         self._init_check()
         return tensor_operator_registry.get('matmul')(self, tensor2)
 
+    def inner(self, other):
+        r"""
+        For details, please refer to :func:`mindspore.ops.inner`.
+        """
+        self._init_check()
+        return tensor_operator_registry.get('inner')(self, other)
+
     def maximum(self, other):
         r"""
         Computes the maximum of input tensors element-wise.
@@ -4467,6 +4513,109 @@ class Tensor(Tensor_):
         self._init_check()
         return tensor_operator_registry.get('not_equal')(self, other)
 
+    def new_zeros(self, size, *, dtype=None):
+        r"""
+        Return a tensor of `size` filled with zeros. By default, the returned tensor has the same dtype as `self`.
+
+        Args:
+            size (Union[int, tuple, list]): An int, list or tuple of integers defining the output shape.
+
+        Keyword Args:
+            dtype (mindspore.dtype, optional): The desired dtype of the output tensor. If None, same dtype as `self`.
+                Default: None.
+
+        Returns:
+            Tensor, the shape and dtype is defined above and filled with zeros.
+
+        Raises:
+            TypeError: If `size` is not an int, list or tuple of integers.
+
+        Supported Platforms:
+            ``Ascend`` ``CPU`` ``GPU``
+
+        Examples:
+            >>> x = Tensor(np.array([1, 2, 3]), mindspore.float32)
+            >>> output = x.new_zeros((2, 2))
+            >>> print(output)
+            [[0. 0.]
+             [0. 0.]]
+        """
+        validator.check_value_type('size', size, [list, int, tuple], 'Tensor.new_zeros')
+        if isinstance(size, list):
+            size = tuple(size)
+        self._init_check()
+        _dtype = self.dtype if dtype is None else dtype
+        return tensor_operator_registry.get('zeros')(size, _dtype)
+
+    def new_ones(self, size, *, dtype=None):
+        r"""
+        Return a tensor of `size` filled with ones. By default, the returned tensor has the same dtype as `self`.
+
+        Args:
+            size (Union[int, tuple, list]): An int, list or tuple of integers defining the output shape.
+
+        Keyword Args:
+            dtype (mindspore.dtype, optional): The desired dtype of the output tensor. Default: if None, same dtype as
+                `self`.
+
+        Returns:
+            Tensor, the shape and dtype is defined above and filled with ones.
+
+        Raises:
+            TypeError: If `size` is not an int, list or tuple of integers.
+
+        Supported Platforms:
+            ``Ascend`` ``CPU`` ``GPU``
+
+        Examples:
+            >>> x = Tensor(np.array([1, 2, 3]), mindspore.float32)
+            >>> output = x.new_ones((2, 2))
+            >>> print(output)
+            [[1. 1.]
+             [1. 1.]]
+        """
+        validator.check_value_type('size', size, [list, int, tuple], 'Tensor.new_zeros')
+        if isinstance(size, list):
+            size = tuple(size)
+        self._init_check()
+        _dtype = self.dtype if dtype is None else dtype
+        return tensor_operator_registry.get('ones')(size, _dtype)
+
+    def sign(self):
+        r"""
+        For details, please refer to :func:`mindspore.ops.sign`.
+        """
+        self._init_check()
+        return tensor_operator_registry.get('sign')(self)
+
+    def signbit(self):
+        """
+        For details, please refer to :func:`mindspore.ops.signbit`.
+        """
+        self._init_check()
+        return tensor_operator_registry.get('signbit')(self)
+
+    def sgn(self):
+        """
+        For details, please refer to :func:`mindspore.ops.sgn`.
+        """
+        self._init_check()
+        return tensor_operator_registry.get('sgn')(self)
+
+    def sin(self):
+        r"""
+        For details, please refer to :func:`mindspore.ops.sin`.
+        """
+        self._init_check()
+        return tensor_operator_registry.get('sin')(self)
+
+    def sinc(self):
+        r"""
+        For details, please refer to :func:`mindspore.ops.sinc`.
+        """
+        self._init_check()
+        return tensor_operator_registry.get('sinc')(self)
+
     def sinh(self):
         r"""
         Computes hyperbolic sine of the input element-wise.
@@ -4548,7 +4697,7 @@ class Tensor(Tensor_):
 
     def where(self, condition, y):
         r"""
-        For details, please refer to :func:`mindspore.ops.where`
+        For details, please refer to :func:`mindspore.ops.where`.
         """
         self._init_check()
         return tensor_operator_registry.get('where')(condition, self, y)

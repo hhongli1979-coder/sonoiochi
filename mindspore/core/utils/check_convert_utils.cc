@@ -21,6 +21,8 @@
 #include <algorithm>
 #include <typeinfo>
 #include <functional>
+#include <set>
+#include <map>
 
 #include "abstract/abstract_value.h"
 #include "ops/op_utils.h"
@@ -301,34 +303,62 @@ void CheckAndConvertUtils::GetFormatStringVal(const PrimitivePtr &prim, std::str
   }
 }
 
-void CheckAndConvertUtils::CheckAbstractShapeSame(const AbstractBasePtr &abs1, const AbstractBasePtr &abs2,
-                                                  const std::string &prim_name, const std::string &name1,
-                                                  const std::string &name2) {
-  MS_EXCEPTION_IF_NULL(abs1);
-  MS_EXCEPTION_IF_NULL(abs2);
-  auto abs1_shape = abs1->BuildShape();
-  auto abs2_shape = abs2->BuildShape();
-  if (*abs1_shape != *abs2_shape) {
-    MS_EXCEPTION(ValueError) << "For primitive " << prim_name << " the abstrcat of " << name1 << " and the abstract of "
-                             << name2 << " should have the same shape but got the shape of " << name1 << ": "
-                             << abs1_shape->ToString() << " and the shape of " << name2 << ": "
-                             << abs2_shape->ToString();
+size_t CheckAndConvertUtils::CheckAbstractShapeSame(const std::vector<AbstractBasePtr> &abs_list) {
+  if (abs_list.size() <= 1) {
+    return 0;
   }
+  const auto &first_elem_abs = abs_list[0];
+  MS_EXCEPTION_IF_NULL(first_elem_abs);
+  auto abs1_shape = first_elem_abs->BuildShape();
+  MS_EXCEPTION_IF_NULL(abs1_shape);
+  for (size_t i = 0; i < abs_list.size(); ++i) {
+    MS_EXCEPTION_IF_NULL(abs_list[i]);
+    auto abs2_shape = abs_list[i]->BuildShape();
+    MS_EXCEPTION_IF_NULL(abs2_shape);
+    if (*abs1_shape != *abs2_shape) {
+      MS_LOG(ERROR) << "Abstract shapes are not same, shape1:" << abs1_shape->ToString()
+                    << ", shape2:" << abs2_shape->ToString();
+      return i;
+    }
+  }
+  return 0;
 }
 
-void CheckAndConvertUtils::CheckAbstractTypeIdSame(const AbstractBasePtr &abs1, const AbstractBasePtr &abs2,
-                                                   const std::string &prim_name, const std::string &name1,
-                                                   const std::string &name2) {
-  MS_EXCEPTION_IF_NULL(abs1);
-  MS_EXCEPTION_IF_NULL(abs2);
-  auto abs1_type_id = abs1->BuildType()->generic_type_id();
-  auto abs2_type_id = abs2->BuildType()->generic_type_id();
-  if (abs1_type_id != abs2_type_id) {
-    MS_EXCEPTION(ValueError) << "For primitive " << prim_name << " the abstrcat of " << name1 << " and the abstract of "
-                             << name2 << " should have the same type but got the type of " << name1 << ": "
-                             << TypeIdToString(abs1_type_id) << " and the type of " << name2 << ": "
-                             << TypeIdToString(abs2_type_id);
+// For example,
+// TensorType(element type is float16) and TensorType(element type is int32) are not same,
+// TupleType(elements num is 3) and TupleType(elements num is 4) are same.
+size_t CheckAndConvertUtils::CheckAbstractTypeSame(const std::vector<AbstractBasePtr> &abs_list) {
+  if (abs_list.size() <= 1) {
+    return 0;
   }
+  const auto &first_elem_abs = abs_list[0];
+  MS_EXCEPTION_IF_NULL(first_elem_abs);
+  auto abs1_type = first_elem_abs->BuildType();
+  MS_EXCEPTION_IF_NULL(abs1_type);
+  for (size_t i = 1; i < abs_list.size(); ++i) {
+    MS_EXCEPTION_IF_NULL(abs_list[i]);
+    auto abs2_type = abs_list[i]->BuildType();
+    MS_EXCEPTION_IF_NULL(abs2_type);
+    if (!(*abs1_type == *abs2_type)) {
+      MS_LOG(ERROR) << "Abstract types are not same, type1:" << abs1_type->ToString()
+                    << ", type2:" << abs2_type->ToString();
+      return i;
+    }
+  }
+  return 0;
+}
+
+bool CheckAndConvertUtils::CheckValueSame(const ValuePtr &value_1, const ValuePtr &value_2) {
+  MS_EXCEPTION_IF_NULL(value_1);
+  MS_EXCEPTION_IF_NULL(value_2);
+  if (!value_1->IsSameTypeId(value_2->tid())) {
+    return false;
+  }
+  if (value_1->isa<tensor::Tensor>()) {
+    auto list_tensor_value = value_2->cast_ptr<tensor::Tensor>();
+    return value_1->cast_ptr<tensor::Tensor>()->ValueEqual(*list_tensor_value);
+  }
+  return *value_1 == *value_2;
 }
 
 void CheckAndConvertUtils::ConvertAttrValueInExport(const std::string &op_type, const std::string &attr_name,
@@ -435,7 +465,6 @@ ShapeMap CheckAndConvertUtils::ConvertShapePtrToShapeMap(const BaseShapePtr &sha
   MS_EXCEPTION_IF_NULL(shape_element);
   ShapeMap shape_map;
   shape_map[kShape] = shape_element->shape();
-  shape_map[kMinShape] = shape_element->min_shape();
   shape_map[kMaxShape] = shape_element->max_shape();
   return shape_map;
 }
@@ -552,6 +581,67 @@ TypePtr CheckAndConvertUtils::CheckTensorTypeSame(const std::map<std::string, Ty
   }
   (void)_CheckTypeSame(types, prim_name, false);
   return CheckTensorSubClass(types.begin()->first, types.begin()->second, check_list, prim_name);
+}
+
+TypePtr CheckAndConvertUtils::CheckMathBinaryOpTensorType(const std::map<std::string, TypePtr> &types,
+                                                          const std::set<TypePtr> &check_list,
+                                                          const std::string &prim_name) {
+  constexpr size_t n = 2;
+  if (types.size() != n) {
+    MS_EXCEPTION(ArgumentError) << "For primitive[" << prim_name << "], the size of types to check must be " << n
+                                << ", but got " << types.size();
+  }
+  // Check Input type is tensor type
+  std::vector<TypeId> type_ids;
+  std::vector<TypePtr> type_ptr;
+  bool has_complex = false;
+  for (const auto &item : types) {
+    MS_EXCEPTION_IF_NULL(item.second);
+    if (!item.second->isa<TensorType>()) {
+      MS_EXCEPTION(TypeError) << "The primitive[" << prim_name << "]'s input arguments[" << item.first
+                              << "] must be Tensor, but got " << item.second->ToString();
+    }
+    auto tensor_type = item.second->cast<TensorTypePtr>();
+    MS_EXCEPTION_IF_NULL(tensor_type);
+    auto element = tensor_type->element();
+    MS_EXCEPTION_IF_NULL(element);
+    auto type_id = element->type_id();
+    if (!has_complex && (type_id == kNumberTypeComplex64 || type_id == kNumberTypeComplex128)) {
+      has_complex = true;
+    }
+    type_ids.push_back(type_id);
+    type_ptr.push_back(item.second);
+  }
+  // Deal with complex data type
+  if (has_complex) {
+    static std::map<std::pair<TypeId, TypeId>, TypeId> type_infer_dict = {
+      {{kNumberTypeComplex64, kNumberTypeComplex64}, kNumberTypeComplex64},
+      {{kNumberTypeComplex64, kNumberTypeFloat32}, kNumberTypeComplex64},
+      {{kNumberTypeFloat32, kNumberTypeComplex64}, kNumberTypeComplex64},
+      {{kNumberTypeComplex128, kNumberTypeComplex128}, kNumberTypeComplex128},
+      {{kNumberTypeComplex128, kNumberTypeFloat64}, kNumberTypeComplex128},
+      {{kNumberTypeFloat64, kNumberTypeComplex128}, kNumberTypeComplex128}};
+    std::pair<TypeId, TypeId> type_info(type_ids[0], type_ids[1]);
+    auto iter = type_infer_dict.find(type_info);
+    if (iter != type_infer_dict.end()) {
+      return type_ids[0] == iter->second ? type_ptr[0] : type_ptr[1];
+    }
+    std::ostringstream buffer;
+    buffer << "For primitive[" << prim_name << "], complex math binary op expecting Tensor";
+    for (const auto &items : type_infer_dict) {
+      buffer << "[" << TypeIdToString(items.first.first) << ", " << TypeIdToString(items.first.second) << "], ";
+    }
+    buffer << "but got Tensor[" << TypeIdToString(type_ids[0]) << ", " << TypeIdToString(type_ids[1]) << "]";
+    MS_EXCEPTION(TypeError) << buffer.str();
+  }
+  // Deal with non-complex data type
+  if (type_ids[0] != type_ids[1]) {
+    MS_EXCEPTION(TypeError) << "For primitive[" << prim_name
+                            << "], the input arguments must have same data type, but got Tensor["
+                            << TypeIdToString(type_ids[0]) << "] and Tensor[" << TypeIdToString(type_ids[1]) << "]";
+  }
+  (void)CheckTensorSubClass(types.begin()->first, types.begin()->second, check_list, prim_name);
+  return types.begin()->second;
 }
 
 ShapeVector CheckAndConvertUtils::CheckTensorShapeSame(const std::map<std::string, BaseShapePtr> &shapes,
@@ -870,13 +960,13 @@ std::vector<int64_t> CheckAndConvertUtils::CheckTupleInt(const std::string &arg_
       attr_vec.begin(), attr_vec.end(), std::back_inserter(result), [=](const ValuePtr &e) -> int64_t {
         if (!e->isa<Int64Imm>()) {
           MS_EXCEPTION(TypeError) << "For primitive[" << prim_name << "], the " << arg_name
-                                  << " must be a tuple with all Int elements, but got " << attr->ToString();
+                                  << " must be a tuple with all Int elements, but got " << attr->type_name();
         }
         return GetValue<int64_t>(e);
       });
   } else {
     MS_EXCEPTION(TypeError) << "For primitive[" << prim_name << "], the " << arg_name
-                            << " must be a tuple with all Int elements, but got " << attr->ToString() << ".";
+                            << " must be a tuple with all Int elements, but got " << attr->type_name() << ".";
   }
   return result;
 }
@@ -900,11 +990,6 @@ std::vector<int64_t> CheckAndConvertUtils::CheckListInt(const std::string &arg_n
                             << " must be a list with all Int elements, but got " << attr->ToString() << ".";
   }
   return result;
-}
-
-void CheckAndConvertUtils::CheckMinMaxShape(const ShapeVector &shape, ShapeVector *min_shape, ShapeVector *max_shape) {
-  *min_shape = (*min_shape).empty() ? shape : *min_shape;
-  *max_shape = (*max_shape).empty() ? shape : *max_shape;
 }
 
 int64_t CheckAndConvertUtils::GetAndCheckFormat(const ValuePtr &value) {

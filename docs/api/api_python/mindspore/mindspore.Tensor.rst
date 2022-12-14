@@ -58,8 +58,11 @@ mindspore.Tensor
     mindspore.Tensor.atanh
     mindspore.Tensor.baddbmm
     mindspore.Tensor.bernoulli
+    mindspore.Tensor.bincount
     mindspore.Tensor.bitwise_and
+    mindspore.Tensor.bitwise_left_shift
     mindspore.Tensor.bitwise_or
+    mindspore.Tensor.bitwise_right_shift
     mindspore.Tensor.bitwise_xor
     mindspore.Tensor.bmm
     mindspore.Tensor.bool
@@ -74,6 +77,7 @@ mindspore.Tensor
     mindspore.Tensor.conj
     mindspore.Tensor.copy
     mindspore.Tensor.copysign
+    mindspore.Tensor.cos
     mindspore.Tensor.cosh
     mindspore.Tensor.cross
     mindspore.Tensor.cummax
@@ -130,6 +134,7 @@ mindspore.Tensor
     mindspore.Tensor.index_add
     mindspore.Tensor.index_fill
     mindspore.Tensor.init_data
+    mindspore.Tensor.inner
     mindspore.Tensor.inplace_update
     mindspore.Tensor.int
     mindspore.Tensor.inv
@@ -189,6 +194,8 @@ mindspore.Tensor
     mindspore.Tensor.ndimension
     mindspore.Tensor.negative
     mindspore.Tensor.nelement
+    mindspore.Tensor.new_ones
+    mindspore.Tensor.new_zeros
     mindspore.Tensor.numel
     mindspore.Tensor.nonzero
     mindspore.Tensor.norm
@@ -225,9 +232,14 @@ mindspore.Tensor
     mindspore.Tensor.searchsorted
     mindspore.Tensor.select
     mindspore.Tensor.set_const_arg
+    mindspore.Tensor.sgn
     mindspore.Tensor.shape
     mindspore.Tensor.short
     mindspore.Tensor.sigmoid
+    mindspore.Tensor.sign
+    mindspore.Tensor.signbit
+    mindspore.Tensor.sin
+    mindspore.Tensor.sinc
     mindspore.Tensor.size
     mindspore.Tensor.soft_shrink
     mindspore.Tensor.split
@@ -239,9 +251,11 @@ mindspore.Tensor
     mindspore.Tensor.sub
     mindspore.Tensor.subtract
     mindspore.Tensor.sum
+    mindspore.Tensor.sum_to_size
     mindspore.Tensor.svd
     mindspore.Tensor.swapaxes
     mindspore.Tensor.T
+    mindspore.Tensor.t
     mindspore.Tensor.take
     mindspore.Tensor.tan
     mindspore.Tensor.tanh
@@ -266,6 +280,7 @@ mindspore.Tensor
     mindspore.Tensor.unsqueeze
     mindspore.Tensor.var
     mindspore.Tensor.view
+    mindspore.Tensor.view_as
     mindspore.Tensor.vsplit
     mindspore.Tensor.where
     mindspore.Tensor.xdivy

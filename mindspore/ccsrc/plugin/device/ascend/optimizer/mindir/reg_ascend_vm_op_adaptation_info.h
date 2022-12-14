@@ -268,7 +268,13 @@ REG_ASCEND_VM_OP_ADAPTATION_INFO(kEuclideanNormOpName)
 
 REG_ASCEND_VM_OP_ADAPTATION_INFO(kExpandDimsOpName).set_target_op_name(kExpandDimsOpName).set_input_attr_info(1, "int");
 
-REG_ASCEND_VM_OP_ADAPTATION_INFO(kFillOpName).set_backend_op_name(kFillDOpName);
+REG_ASCEND_VM_OP_ADAPTATION_INFO(kFillOpName).set_target_op_name(kFillDOpName);
+
+REG_ASCEND_VM_OP_ADAPTATION_INFO(kFillV2OpName)
+  .set_backend_op_name(kFillOpName)
+  .set_target_op_name(kFillDOpName)
+  .set_need_tbe_check_supported(true)
+  .set_input_attr_info(0, "listInt");
 
 // In hisi code, first check dynamic impl in GatherV2
 REG_ASCEND_VM_OP_ADAPTATION_INFO(kGatherOpName)
@@ -364,11 +370,7 @@ REG_ASCEND_VM_OP_ADAPTATION_INFO(kResizeNearestNeighborGradOpName)
   .set_need_tbe_check_supported(true)
   .set_input_attr_info(1, "listInt");
 
-REG_ASCEND_VM_OP_ADAPTATION_INFO(kResizeNearestNeighborOpName)
-  .set_backend_op_name(kResizeNearestNeighborV2OpName)
-  .set_target_op_name(kResizeNearestNeighborV2DOpName)
-  .set_need_tbe_check_supported(true)
-  .set_input_attr_info(1, "listInt");
+REG_ASCEND_VM_OP_ADAPTATION_INFO(kResizeNearestNeighborOpName).set_backend_op_name(kResizeNearestNeighborV2DOpName);
 
 REG_ASCEND_VM_OP_ADAPTATION_INFO(kReverseV2OpName)
   .set_target_op_name(kReverseV2DOpName)

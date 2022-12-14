@@ -69,6 +69,7 @@
 #include "distributed/collective/collective_manager.h"
 #include "mindspore/ccsrc/utils/dynamic_obfuscation/dynamic_obfuscation.h"
 #include "mindspore/ccsrc/utils/dynamic_obfuscation/registry_opaque_predicate.h"
+#include "mindspore/ccsrc/plugin/device/cpu/kernel/pyexecute/py_execute_cpu_kernel.h"
 #include "distributed/init.h"
 #include "profiler/device/profiling.h"
 #include "kernel/akg/akg_kernel_build_manager.h"
@@ -115,8 +116,6 @@ std::unordered_map<abstract::AbstractBasePtrList, uint64_t, abstract::AbstractBa
                    abstract::AbstractBasePtrListEqual>
   kArgsCache;
 std::unordered_map<PyObject *, abstract::AbstractBasePtrList> kCellArgsMap;
-
-static bool kDidAtexitFlag = False;
 
 namespace {
 #ifdef ENABLE_DUMP_IR
@@ -615,7 +614,7 @@ void GraphExecutorPy::DelOneNetRes(const py::handle &py_phase) {
     (void)info_.erase(phase);
     MS_LOG(DEBUG) << "Delete phase: " << phase << ", info size: " << info_.size();
   }
-  if (clear && !kDidAtexitFlag) {
+  if (clear) {
     // Do clear here to avoid any pointer for resource.
     FuncGraphLoopBreaker::Inst().ClearCellGraphs(phase);
   }
@@ -870,6 +869,7 @@ void GraphExecutorPy::ParallelPostProcess(const std::string &phase) {
 // Clean all resource not used in the future and cache generated during compiling.
 void GraphExecutorPy::CleanCompileRes(const ResourcePtr &resource) {
   MS_LOG(INFO) << "Clean compile resource start";
+  ProcessStatus::GetInstance().RecordStart("pipeline clean");
   abstract::AnalysisContext::ClearContext();
   ClearCurConvertInput();
   ad::PrimBpropOptimizer::GetPrimBpropOptimizerInst().Clear();
@@ -878,6 +878,7 @@ void GraphExecutorPy::CleanCompileRes(const ResourcePtr &resource) {
   ReclaimOptimizer();
   resource->Clean();
   FuncGraphLoopBreaker::Inst().CleanMetaFuncGraphCache();
+  ProcessStatus::GetInstance().RecordEnd();
   MS_LOG(INFO) << "Clean compile resource end";
 }
 
@@ -893,7 +894,6 @@ bool GraphExecutorPy::CompileInner(const py::object &source_obj, const py::tuple
     MS_LOG(ERROR) << "The source object to compile should not be None.";
     return false;
   }
-
   // Check if the args of function or net is valid.
   CheckArgsValid(source_obj, args);
 
@@ -1010,6 +1010,7 @@ void GraphExecutorPy::ReleaseResource(const py::object &phase) {
       CleanCompileRes(res);
     }
   }
+  ProcessStatus::GetInstance().Clear();
   if (clear) {
     DelOneNetRes(phase);
   }
@@ -1019,7 +1020,10 @@ bool GraphExecutorPy::Compile(const py::object &source_obj, const py::tuple &arg
                               bool use_vm) {
   bool ret_value = false;
   try {
+    ProcessStatus::GetInstance().RecordStart("CompileInner");
     ret_value = CompileInner(source_obj, args, phase, use_vm);
+    ProcessStatus::GetInstance().RecordEnd();
+    ProcessStatus::GetInstance().Print();
   } catch (const py::error_already_set &ex) {
     if (!StaticAnalysisException::Instance().HasException()) {
       // print function call stack info before release
@@ -1214,12 +1218,14 @@ void Pipeline::Run() {
       DumpTime &dump_time = DumpTime::GetInstance();
       dump_time.Record(action.first, GetTime(), true);
 #endif
+      ProcessStatus::GetInstance().RecordStart(action.first);
       bool result = true;
       WITH(MsProfile::GetProfile()->Step(action.first))[&result, &action, this]() {
         MS_LOG(INFO) << "Status record: start " << action.first << " action.";
         result = action.second(resource_);
         MS_LOG(INFO) << "Status record: end " << action.first << " action.";
       };
+      ProcessStatus::GetInstance().RecordEnd();
       if (action.first == "task_emit") {
         SetLoopCount(resource_);
       } else if (action.first == "validate") {
@@ -1410,16 +1416,30 @@ py::object GraphExecutorPy::Run(const py::tuple &args, const py::object &phase_o
     ConfigManager::GetInstance().set_gpu_loopsink_size(loop_size);
   }
   MS_LOG(INFO) << "VM loop size " << vm_loop << ", loopsink size " << vm_loop;
-  py::object ret;
+  py::object res;
   MS_LOG(DEBUG) << "Eval run" << ms_context->backend_policy();
-  auto output = execute_info->func_graph->output()->abstract();
+  const auto &output = execute_info->func_graph->output();
   MS_EXCEPTION_IF_NULL(output);
+  const auto &output_abs = output->abstract();
+  MS_EXCEPTION_IF_NULL(output_abs);
   for (int64_t i = 0; i < vm_loop; i++) {
     BaseRef value = (*run)(execute_info->arg_list);
-    ret = BaseRefToPyData(value, output);
+    res = BaseRefToPyData(value, output_abs);
   }
+
+  // Replace the output if it's not Tensor, but Python data.
+  if (output->has_user_data<kernel::PyExecuteOutputData>()) {
+    py::gil_scoped_acquire gil_acquire;
+    const auto &output_data = output->user_data<kernel::PyExecuteOutputData>();
+    py::object res_obj = output_data->obj;
+    MS_LOG(INFO) << "Has \'PyExecuteOutputData\', just return it. res_obj: " << res_obj;
+    if (!py::isinstance<py::none>(res_obj)) {
+      return res_obj;
+    }
+  }
+
   MS_LOG(DEBUG) << "Run end";
-  return ret;
+  return res;
 }  // namespace pipeline
 
 FuncGraphPtr GraphExecutorPy::BuildGraph(const py::dict &init_params, const std::string &phase) const {
@@ -1975,7 +1995,6 @@ void ClearSingleton() {
 
 void ClearResAtexit() {
   MS_LOG(INFO) << "Pipeline clear all resource";
-  kDidAtexitFlag = True;
   ClearResPart1();
   ClearResPart2();
   ClearResPart3();

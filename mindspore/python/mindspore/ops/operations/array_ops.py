@@ -834,7 +834,7 @@ class ConjugateTranspose(Primitive):
         ValueError: If the same element exists in `perm`.
 
     Supported Platforms:
-        ``Ascend`` ``CPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> x = Tensor(np.array([[1 + 1j,2 + 2j], [3 + 3j, 4 + 4j]]), mindspore.complex64)
@@ -920,13 +920,9 @@ class UniqueConsecutive(Primitive):
     Refer to :func:`mindspore.ops.unique_consecutive` for more details.
 
     Supported Platforms:
-        ``Ascend`` ``GPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
-        >>> import numpy as np
-        >>> from mindspore import Tensor
-        >>> from mindspore import dtype as mstype
-        >>> from mindspore.ops import UniqueConsecutive
         >>> x = Tensor(np.array([1, 1, 2, 2, 3, 1, 1, 2]), mstype.int32)
         >>> unique_consecutive = UniqueConsecutive(True, True, None)
         >>> output, idx, counts = unique_consecutive(x)
@@ -940,6 +936,7 @@ class UniqueConsecutive(Primitive):
 
     @prim_attr_register
     def __init__(self, return_idx=False, return_counts=False, axis=None):
+        """Initialize UniqueConsecutive"""
         self.init_prim_io_names(inputs=['x'], outputs=['output'])
         validator.check_value_type("return_idx", return_idx, [bool], self.name)
         validator.check_value_type("return_counts", return_counts, [bool], self.name)
@@ -1504,6 +1501,49 @@ class Fills(Primitive):
         self.init_prim_io_names(inputs=['x', 'value'], outputs=['y'])
 
 
+class FillV2(Primitive):
+    """
+    Creates a tensor with shape described by `shape` and fills it with values in `value` .
+
+    Inputs:
+        - **shape** (tensor) - 1-D Tensor, the specified shape of output tensor.
+          It's dtype must be int32 or int64.
+        - **value** (tensor) - A scalar tensor, the value to fill the output tensor.
+          The shape of `value` must be 0D and it's dtype must be one of the following types:
+          bool, int8, int16, int32, int64, uint8, uint16, uint32, uint64, float16, float32, float64.
+
+    Outputs:
+        - **y** (Tensor) - A tensor, it's shape and value are described above.
+
+    Raises:
+        ValueError: If `shape` is not a 1-D tensor.
+        TypeError: If the data type of `shape` is not int32 or int64.
+        ValueError: If `value` is not a 0-D tensor.
+        ValueError: If the number of output elements is greater than 1000000.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> fillV2 = ops.FillV2()
+        >>> output = fillV2(Tensor([2, 3], mindspore.int32), Tensor(1, mindspore.float32))
+        >>> print(output)
+        [[1. 1. 1.]
+         [1. 1. 1.]]
+        >>> output = fillV2(Tensor([3, 3], mindspore.int64), Tensor(0, mindspore.int32))
+        >>> print(output)
+        [[0 0 0]
+         [0 0 0]
+         [0 0 0]]
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        """Initialize FillV2"""
+        self.add_prim_attr("max_length", 1000000)
+        self.init_prim_io_names(inputs=['shape', 'value'], outputs=['y'])
+
+
 class Ones(Primitive):
     r"""
     Creates a tensor filled with value ones.
@@ -1785,24 +1825,6 @@ class Argmax(Primitive):
 
     Refer to :func:`mindspore.ops.argmax` for more details.
 
-    If the shape of input tensor is :math:`(x_1, ..., x_N)`, the shape of the output tensor will be
-    :math:`(x_1, ..., x_{axis-1}, x_{axis+1}, ..., x_N)`.
-
-    Args:
-        axis (int): Axis where the Argmax operation applies to. Default: -1.
-        output_type (:class:`mindspore.dtype`): An optional data type of `mindspore.dtype.int32` and
-            `mindspore.dtype.int64`. Default: `mindspore.dtype.int32`.
-
-    Inputs:
-        - **input_x** (Tensor) - Input tensor. :math:`(N,*)` where :math:`*` means, any number of additional dimensions.
-
-    Outputs:
-        Tensor, whose dtype is determined by `output_type`.
-
-    Raises:
-        TypeError: If `axis` is not an int.
-        TypeError: If `output_type` is neither int32 nor int64.
-
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
 
@@ -2022,7 +2044,8 @@ class ArgMinWithValue(Primitive):
         - **index** (Tensor) - The index for the minimum value of the input tensor, with dtype int32. If `keep_dims`
           is true, the shape of output tensors is :math:`(x_1, x_2, ..., x_{axis-1}, 1, x_{axis+1}, ..., x_N)`.
           Otherwise, the shape is :math:`(x_1, x_2, ..., x_{axis-1}, x_{axis+1}, ..., x_N)` .
-        - **values** (Tensor) - The minimum value of input tensor, with the same shape as index, and same dtype as x.
+        - **values** (Tensor) - The minimum value of input tensor, with the same
+          shape as `index`, and same dtype as `x`.
 
     Raises:
         TypeError: If `x` is not Tensor.
@@ -5697,7 +5720,27 @@ class Sort(Primitive):
     """
     Sorts the elements of the input tensor along the given dimension in the specified order.
 
-    Refer to :func:`mindspore.ops.sort` for more details.
+    .. warning::
+        Currently, the data types of Float16 is well supported.
+        Using Float32 might cause loss of accuracy.
+
+    Args:
+        axis (int): The dimension to sort along. Default: -1.
+        descending (bool): Controls the sort order. If descending is True then the elements
+            are sorted in descending order by value. Default: False.
+
+    Inputs:
+        - **x** (Tensor) - The input tensor of any dimension, with a type of float16 or float32.
+
+    Outputs:
+        - **y1** (Tensor) - A tensor whose values are the sorted values, with the same shape and data type as input.
+        - **y2** (Tensor) - the indices of the elements in the original input tensor. Data type is int32.
+
+    Raises:
+        TypeError: If `axis` is not an int.
+        TypeError: If `descending` is not a bool.
+        TypeError: If dtype of `x` is neither float16 nor float32.
+        ValueError: If `axis` is not in range of [-len(x.shape), len(x.shape)).
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -7790,7 +7833,7 @@ class Bincount(Primitive):
     Counts the number of occurrences of each value in an integer array.
 
     Inputs:
-        - **array** (Tensor) - A Tensor of type int32.
+        - **array** (Tensor) - A Tensor of type int32, whose value can not be less than zero.
         - **size** (Tensor) - A non-negative Tensor of type int32.
         - **weights** (Tensor) - A Tensor with the same shape as array, or a length-0 Tensor, in which case it acts as
           all weights equal to 1. Must be one of the following types: int32, int64, float32, float64.

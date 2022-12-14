@@ -126,6 +126,7 @@ BuiltInTypeMap &GetMethodMap() {
        {"__ms_hasnext__", std::string("tuple_hasnext")},  // C.tuple_hasnext
        {"__bool__", std::string("tuple_bool")},           // C.tuple_bool
        {"count", prim::kPrimSequenceCount},               // P.sequence_count
+       {"index", prim::kPrimSequenceIndex},               // P.sequenc_index
      }},
     {kObjectTypeList,
      {
@@ -143,6 +144,7 @@ BuiltInTypeMap &GetMethodMap() {
        {"reverse", std::string("list_reverse")},         // C.list_reverse
        {"extend", std::string("list_extend")},           // C.list_extend
        {"count", prim::kPrimSequenceCount},              // P.sequence_count
+       {"index", prim::kPrimSequenceIndex},              // P.sequence_index
      }},
     {kObjectTypeDictionary,
      {
@@ -170,6 +172,7 @@ BuiltInTypeMap &GetMethodMap() {
        {"atan2", std::string("atan2")},                                    // P.Atan2
        {"angle", std::string("angle")},                                    // C.reduce_any
        {"any", std::string("any_")},                                       // C.reduce_any
+       {"bincount", std::string("bincount")},                              // C.reduce_any
        {"__add__", std::string("add")},                                    // C.add
        {"__sub__", std::string("sub")},                                    // C.sub
        {"__mul__", std::string("mul")},                                    // C.mul
@@ -198,6 +201,7 @@ BuiltInTypeMap &GetMethodMap() {
        {"expand_as", std::string("expand_tensor_as")},                     // C.expand_as
        {"broadcast_to", std::string("broadcast_to")},                      // P.BroadcastTo
        {"view", std::string("view")},                                      // C.view
+       {"view_as", std::string("view_as")},                                // view_as()
        {"__len__", prim::kPrimArrayLen},                                   // P.array_len,
        {"__getitem__", prim::kPrimArrayGetItem},                           // P.array_getitem,
        {"__setitem__", prim::kPrimArraySetItem},                           // P.array_setitem,
@@ -216,6 +220,8 @@ BuiltInTypeMap &GetMethodMap() {
        {"bitwise_and", std::string("bitwise_and")},                        // P.BitwiseAnd()
        {"bitwise_or", std::string("bitwise_or")},                          // P.BitwiseOr()
        {"bitwise_xor", std::string("bitwise_xor")},                        // P.BitwiseXor()
+       {"bitwise_left_shift", std::string("bitwise_left_shift")},          // bitwise_left_shift
+       {"bitwise_right_shift", std::string("bitwise_right_shift")},        // bitwise_right_shift
        {"tan", std::string("tan")},                                        // P.Tan()
        {"ger", std::string("ger")},                                        // P.Ger()
        {"ravel", std::string("ravel")},                                    // P.reshape(,(-1,))
@@ -323,6 +329,7 @@ BuiltInTypeMap &GetMethodMap() {
        {"true_divide", std::string("true_divide")},                        // true_divide()
        {"triu", std::string("triu")},                                      // triu()
        {"subtract", std::string("subtract")},                              // true_divide()
+       {"sum_to_size", std::string("sum_to_size")},                        // sum_to_size()
        {"exp", std::string("exp")},                                        // P.Exp()
        {"repeat", std::string("repeat")},                                  // C.repeat_elements
        {"bernoulli", prim::kPrimBernoulli},                                // P.Bernoulli()
@@ -345,7 +352,7 @@ BuiltInTypeMap &GetMethodMap() {
        {"to_coo", std::string("to_coo")},                                  // dense_to_sparse_coo()
        {"to_csr", std::string("to_csr")},                                  // dense_to_sparse_csr()
        {"col2im", std::string("col2im")},                                  // P.Col2Im
-       {"split", std::string("split")},                                    // P.Split()
+       {"split", std::string("split")},                                    // split
        {"tensor_split", std::string("tensor_split")},                      // tensor_split
        {"vsplit", std::string("vsplit")},                                  // vsplit
        {"hsplit", std::string("hsplit")},                                  // hsplit
@@ -370,7 +377,10 @@ BuiltInTypeMap &GetMethodMap() {
        {"addmm", std::string("addmm")},                                    // addmm()
        {"addmv", std::string("addmv")},                                    // addmv()
        {"adjoint", std::string("adjoint")},                                // adjoint()
+       {"t", std::string("t")},                                            // t()
        {"arccosh", std::string("acosh")},                                  // arccosh()
+       {"sin", std::string("sin")},                                        // sin()
+       {"sinc", std::string("sinc")},                                      // sinc()
        {"arcsin", std::string("asin")},                                    // arcsin()
        {"arctan", std::string("atan")},                                    // arctan()
        {"arctan2", std::string("atan2")},                                  // arctan2()
@@ -420,6 +430,7 @@ BuiltInTypeMap &GetMethodMap() {
        {"lstsq", std::string("lstsq")},                                    // lstsq()
        {"mvlgamma", std::string("mvlgamma")},                              // mvlgamma()
        {"matmul", std::string("matmul")},                                  // matmul()
+       {"inner", std::string("inner")},                                    // inner()
        {"maximum", std::string("maximum")},                                // maximum()
        {"msort", std::string("msort")},                                    // msort()
        {"mm", std::string("mm")},                                          // mm()
@@ -429,6 +440,11 @@ BuiltInTypeMap &GetMethodMap() {
        {"neg", std::string("neg")},                                        // neg()
        {"ne", std::string("ne")},                                          // ne()
        {"not_equal", std::string("not_equal")},                            // not_equal()
+       {"new_zeros", std::string("new_zeros")},                            // new_zeros()
+       {"new_ones", std::string("new_ones")},                              // new_ones()
+       {"sgn", std::string("sgn")},                                        // sgn()
+       {"sign", std::string("sign")},                                      // sign()
+       {"signbit", std::string("signbit")},                                // signbit()
        {"sinh", std::string("sinh")},                                      // sinh()
        {"sort", std::string("sort")},                                      // sort()
        {"trunc", std::string("trunc")},                                    // trunc()

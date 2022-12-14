@@ -53,7 +53,7 @@ abstract::ShapePtr ResizeBilinearV2InferShape(const PrimitivePtr &primitive,
   constexpr auto kInputNum = 2;
   if (input_num != kInputNum) {
     MS_EXCEPTION(ValueError) << "For primitive[" << prim_name << "], the number of inputs must be "
-                             << " 1 or 2, but got " << input_num;
+                             << "2, but got " << input_num;
   }
 
   auto x_shape_ptr = CheckAndConvertUtils::GetTensorInputShape(prim_name, input_args, 0);
@@ -110,6 +110,6 @@ AbstractBasePtr ResizeBilinearV2Infer(const abstract::AnalysisEnginePtr &, const
 
 REGISTER_PRIMITIVE_EVAL_IMPL(ResizeBilinearV2, prim::kPrimResizeBilinearV2, ResizeBilinearV2Infer, nullptr, true);
 
-REGISTER_HOST_DEPENDS(kNameResizeBilinearV2, {1});
+REGISTER_INFER_DEPENDS(kNameResizeBilinearV2, {1});
 }  // namespace ops
 }  // namespace mindspore

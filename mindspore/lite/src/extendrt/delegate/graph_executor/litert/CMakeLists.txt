@@ -136,7 +136,8 @@ if(MSLITE_ENABLE_EXPERIMENTAL_KERNEL)
 endif()
 
 if(MSLITE_ENABLE_RUNTIME_GLOG)
-    if(NOT MSLITE_ENABLE_RUNTIME_CONVERT AND NOT MSLITE_ENABLE_KERNEL_EXECUTOR)
+    if(NOT MSLITE_ENABLE_RUNTIME_CONVERT AND NOT MSLITE_ENABLE_KERNEL_EXECUTOR
+            AND NOT MSLITE_ENABLE_CLOUD_FUSION_INFERENCE)
         set(LITE_SRC ${LITE_SRC}
             ${CORE_DIR}/utils/log_adapter.cc)
     endif()
@@ -179,6 +180,15 @@ if(MSLITE_ENABLE_WEIGHT_DECODE)
             ${TOOLS_DIR}/converter/quantizer/fse_decoder.cc
             ${TOOLS_DIR}/converter/quantizer/fse_bit_stream.cc)
     endif()
+endif()
+
+if(MSLITE_ENABLE_RUNTIME_PASS)
+    file(GLOB KERNEL_ONLINE_FUSION_SRC ${LITE_DIR}/src/litert/pass/online_fusion/*.cc)
+    set(LITE_SRC
+        ${LITE_SRC}
+        ${KERNEL_ONLINE_FUSION_SRC}
+        ${LITE_DIR}/src/litert/sub_graph_split.cc
+    )
 endif()
 
 if(MSLITE_ENABLE_AUTO_PARALLEL)
@@ -328,6 +338,7 @@ add_library(msplugin-ge-litert SHARED $<TARGET_OBJECTS:msplugin_infer_lite_src_m
 
 add_dependencies(msplugin-ge-litert mindspore_converter)
 target_link_libraries(msplugin-ge-litert mindspore_converter)
+target_link_libraries(msplugin-ge-litert mindspore-extendrt)
 
 if(MSVC)
     set_target_properties(msplugin-ge-litert PROPERTIES PREFIX lib)

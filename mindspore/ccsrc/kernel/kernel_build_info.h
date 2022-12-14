@@ -33,7 +33,8 @@
 namespace mindspore {
 namespace kernel {
 enum KernelObjectType : int {
-  TENSOR = 0,
+  UNKNOWN_TYPE = 0,
+  TENSOR,
   SCALAR,
   TUPLE,
   TUPLE_UNFOLD,
@@ -48,6 +49,7 @@ class BACKEND_EXPORT KernelBuildInfo {
   ~KernelBuildInfo() = default;
 
   KernelType kernel_type() const { return kernel_type_; }
+  void set_kernel_type(KernelType kernel_type) { kernel_type_ = kernel_type; }
 
   std::string GetInputFormat(size_t input_index) const;
 
@@ -56,6 +58,10 @@ class BACKEND_EXPORT KernelBuildInfo {
   TypeId GetInputDeviceType(size_t input_index) const;
 
   TypeId GetOutputDeviceType(size_t output_index) const;
+
+  KernelObjectType GetInputKernelObjectType(size_t input_index) const;
+
+  KernelObjectType GetOutputKernelObjectType(size_t output_index) const;
 
   std::string GetInputReshapeType(size_t input_index) const;
 
@@ -79,6 +85,10 @@ class BACKEND_EXPORT KernelBuildInfo {
 
   const std::vector<KernelObjectType> &GetAllOutputKernelObjectTypes() const;
 
+  void SetOutputsKernelObjectType(const std::vector<KernelObjectType> &outputs_kernel_object_type);
+
+  void SetInputsKernelObjectType(const std::vector<KernelObjectType> &inputs_kernel_object_type);
+
   std::vector<std::string> GetAllOutputReshapeType() const;
 
   std::vector<std::string> GetAllInputReshapeType() const;
@@ -97,9 +107,10 @@ class BACKEND_EXPORT KernelBuildInfo {
 
   std::vector<nlohmann::json> output_data_desc() const { return output_data_desc_; }
 
-  FusionType fusion_type() const { return fusion_type_; }
+  std::string fusion_type() const { return fusion_type_; }
 
   Processor processor() const { return processor_; }
+  void set_processor(Processor processor) { processor_ = processor; }
 
   size_t GetInputNum() const;
 
@@ -131,7 +142,7 @@ class BACKEND_EXPORT KernelBuildInfo {
   std::vector<KernelObjectType> inputs_kernel_object_type_;
   std::vector<KernelObjectType> outputs_kernel_object_type_;
   std::vector<nlohmann::json> output_data_desc_;
-  FusionType fusion_type_{kernel::FusionType::OPAQUE};
+  std::string fusion_type_{kernel::kPatternOpaque};
   Processor processor_{AICORE};
 };
 using KernelBuildInfoPtr = std::shared_ptr<KernelBuildInfo>;
@@ -178,9 +189,13 @@ class BACKEND_EXPORT KernelBuildInfo::KernelBuildInfoBuilder {
 
   void SetOutputsReshapeType(const std::vector<std::string> &output_reshape_type);
 
+  void SetInputsKernelObjectType(const std::vector<KernelObjectType> &input_kernel_object_type);
+
+  void SetOutputsKernelObjectType(const std::vector<KernelObjectType> &output_kernel_object_type);
+
   void SetCoreType(const std::string &core_type);
 
-  void SetFusionType(FusionType fusion_type);
+  void SetFusionType(const std::string &fusion_type);
   // save prebuild result
   void SetOutputDataDesc(const std::vector<nlohmann::json> &data_desc);
 

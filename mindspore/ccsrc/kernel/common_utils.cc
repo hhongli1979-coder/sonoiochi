@@ -48,60 +48,6 @@ constexpr auto kStridedSliceMaxDims = 8;
 constexpr auto kQuad = 4;
 constexpr size_t kInputFirstIndex = 0;
 constexpr char kOperatorOriginFormat[] = "operator_origin_format";
-
-// Define all patterns here for different schedule
-const std::unordered_map<FusionType, std::string> fusion_type_name_maps = {
-  {FusionType::BN_UPDATE_GRAD, "bn_update_grad"},
-  {FusionType::BN_GRAD_REDUCE, "bn_grad_reduce"},
-  {FusionType::LAYER_NORM_GRAD, "layer_norm_grad"},
-  {FusionType::L2LOSS_MUL_ADDN, "l2loss_mul_addn"},
-  {FusionType::ELEMWISE, "ElemWise"},
-  {FusionType::PURE_BROADCAST, "PureBroadcast"},
-  {FusionType::COMMREDUCE, "CommReduce"},
-  {FusionType::SEGMENT, "Segment"},
-  {FusionType::INPLACE, "Inplace"},
-  {FusionType::MATMUL, "Matmul"},
-  {FusionType::MATMUL_V2, "Matmul_v2"},
-  {FusionType::GEMM, "GEMM"},
-  {FusionType::CONV, "Convolution"},
-  {FusionType::CONV2D_BACKPROP_INPUT, "Conv2d_backprop_input"},
-  {FusionType::CONV2D_BACKPROP_FILTER, "Conv2d_backprop_filter"},
-  {FusionType::CONV3D_BACKPROP_INPUT, "Conv3d_backprop_input"},
-  {FusionType::CONV3D_BACKPROP_FILTER, "Conv3d_backprop_filter"},
-  {FusionType::CUBE_LAYER_NORM, "cube_layer_norm"},
-  {FusionType::OPAQUE, "Opaque"},
-  {FusionType::BN_REDUCE, "bn_reduce"},
-  {FusionType::BN_UPDATE, "bn_update"},
-  {FusionType::SOFTMAX_CROSS_ENTROPY_WITH_LOGITS, "softmax_cross_entropy_with_logits"},
-  {FusionType::L2_NORMALIZE, "l2_normalize"},
-  {FusionType::SOFTMAX, "softmax_pattern"},
-  {FusionType::L2_LOSS, "l2_loss"},
-  {FusionType::ASCEND_QUANT, "quant"},
-  {FusionType::ASCEND_DEQUANT, "dequant"},
-  {FusionType::ASCEND_ANTI_QUANT, "anti_quant"},
-  {FusionType::STRIDED_READ, "strided_read"},
-  {FusionType::STRIDED_WRITE, "strided_write"},
-  {FusionType::ASCEND_DEQUANT_S16, "dequant_s16"},
-  {FusionType::ASCEND_REQUANT, "requant"},
-  {FusionType::ASCEND_REQUANT_S16, "requant_s16"},
-  {FusionType::MAX_POOL, "MaxPool"},
-  {FusionType::DEPTHWISECONV, "DepthwiseConvolution"},
-  {FusionType::CONV3D, "Conv3d"},
-  {FusionType::POOL2D, "Pool2d"},
-  {FusionType::POOL3D, "Pool3d"},
-  {FusionType::READ_SELECT, "read_select"},
-  {FusionType::WRITE_SELECT, "write_select"},
-  {FusionType::COSINE_EMBEDDING_LOSS, "cosine_embedding_loss"},
-  {FusionType::DILATION_PATTERN, "dilation"},
-  {FusionType::BROAD_CAST, "Broadcast"},
-  {FusionType::BATCH_MATMUL, "BatchMatmul"},
-  {FusionType::CONFUSION_TRANSPOSE, "confusiontranspose"},
-  {FusionType::DROPOUT_DOMASKV3D, "DropOutDoMaskV3D"},
-  {FusionType::TRANSDATA, "Transdata"},
-  {FusionType::NORM, "Norm"},
-  {FusionType::TRANSPOSE, "Transpose"},
-  {FusionType::UNKNOWN_FUSION_TYPE, ""}};
-
 abstract::BaseShapePtr GetValidShapeFromAbstract(const abstract::AbstractBasePtr &abs) {
   // Other abstract class, such as AbstractCSRTensor and AbstractCOOTensor, is converted to AbstractTensor early time.
   abstract::BaseShapePtr res_shape;
@@ -237,29 +183,6 @@ int CalDiagOffset(int diag_index, int max_diag_len, int inner_rows, int inner_co
   const int diag_len = std::min(inner_rows + std::min(0, diag_index), inner_cols - std::max(0, diag_index));
   const int offset = (right_align) ? (max_diag_len - diag_len) : 0;
   return offset;
-}
-
-std::string GetFusionNameByType(const kernel::FusionType &type) {
-  auto iter = fusion_type_name_maps.find(type);
-  if (iter == fusion_type_name_maps.end()) {
-    MS_LOG(EXCEPTION) << "Illegal fusion type: " << type;
-  }
-  return iter->second;
-}
-
-FusionType GetFusionTypeByName(const std::string &name) {
-  std::string fusion_name_upper = name;
-  transform(fusion_name_upper.begin(), fusion_name_upper.end(), fusion_name_upper.begin(), ::toupper);
-  auto iter =
-    std::find_if(fusion_type_name_maps.begin(), fusion_type_name_maps.end(), [&fusion_name_upper](const auto &it) {
-      std::string name_upper = it.second;
-      transform(name_upper.begin(), name_upper.end(), name_upper.begin(), ::toupper);
-      return fusion_name_upper == name_upper;
-    });
-  if (iter == fusion_type_name_maps.end()) {
-    MS_LOG(EXCEPTION) << "Illegal fusion name: " << name;
-  }
-  return iter->first;
 }
 
 std::string GetCompilerCachePath() { return Common::GetUserDefineCachePath(); }
@@ -1127,6 +1050,167 @@ size_t UnitSizeInBytes(const mindspore::TypeId &t) {
   return bytes;
 }
 
+bool IsObjectTypeMatched(const std::vector<TypeId> &object_types, const std::vector<TypeId> &kernel_object_types,
+                         bool strict) {
+  if (object_types.size() != kernel_object_types.size()) {
+    return false;
+  }
+  for (size_t i = 0; i < object_types.size(); i++) {
+    bool strict_cond = (object_types[i] == kernel_object_types[i]);
+    bool not_strict_cond = (strict_cond || object_types[i] == kObjectTypeTuple ||
+                            (kernel_object_types[i] == kObjectTypeTensorType && object_types[i] == kObjectTypeNumber));
+    if ((strict && !strict_cond) || (!strict && !not_strict_cond)) {
+      return false;
+    }
+  }
+  return true;
+}
+
+std::vector<TypeId> GetOutputObjectTypeListFromKernelAttr(const kernel::KernelAttr &kernel_attr) {
+  size_t output_attr_size = kernel_attr.GetOutputSize();
+  std::vector<TypeId> res;
+  for (size_t i = 0; i < output_attr_size; ++i) {
+    res.push_back(kernel_attr.GetOutputAttr(i).object_type);
+  }
+  return res;
+}
+
+std::vector<TypeId> GetInputObjectTypeListFromKernelAttr(const kernel::KernelAttr &kernel_attr) {
+  size_t input_attr_size = kernel_attr.GetInputSize();
+  std::vector<TypeId> res;
+  for (size_t i = 0; i < input_attr_size; ++i) {
+    res.push_back(kernel_attr.GetInputAttr(i).object_type);
+  }
+  return res;
+}
+
+bool MatchObjectType(const CNodePtr &kernel_node, const kernel::KernelAttr &kernel_attr, bool strict) {
+  auto inputs_object_types = common::AnfAlgo::GetAllInputObjectType(kernel_node);
+  auto output_object_types = common::AnfAlgo::GetAllOutputObjectType(kernel_node);
+  auto abstract_type = common::AnfAlgo::GetAbstractObjectType(kernel_node->abstract());
+  auto kernel_inputs_object_types = GetInputObjectTypeListFromKernelAttr(kernel_attr);
+  auto kernel_outputs_object_types = GetOutputObjectTypeListFromKernelAttr(kernel_attr);
+  size_t output_attr_size = kernel_attr.GetOutputSize();
+  return IsObjectTypeMatched(inputs_object_types, kernel_inputs_object_types, strict) &&
+         ((output_attr_size == 1 && IsObjectTypeMatched({abstract_type}, {kernel_outputs_object_types[0]}, strict)) ||
+          IsObjectTypeMatched(output_object_types, kernel_outputs_object_types, strict));
+}
+
+std::vector<kernel::KernelAttr> SelectKernelObjectType(
+  const CNodePtr &kernel_node, const std::vector<kernel::KernelAttr> &selected_kernel_attr_list) {
+  auto SelectKernelObjectTypeImpl = [&](bool strict) {
+    std::vector<kernel::KernelAttr> selected;
+    std::copy_if(
+      selected_kernel_attr_list.begin(), selected_kernel_attr_list.end(), std::back_inserter(selected),
+      [&](const kernel::KernelAttr &kernel_attr) { return MatchObjectType(kernel_node, kernel_attr, strict); });
+    return selected;
+  };
+  auto selected_result = SelectKernelObjectTypeImpl(true);
+  if (selected_result.empty()) {
+    return SelectKernelObjectTypeImpl(false);
+  }
+  return selected_result;
+}
+
+KernelObjectType TypeIdToKernelObjectType(const TypeId &type_id) {
+  std::unordered_map<TypeId, KernelObjectType> trans_map{{kObjectTypeTuple, KernelObjectType::TUPLE},
+                                                         {kObjectTypeNumber, KernelObjectType::SCALAR},
+                                                         {kObjectTypeTensorType, KernelObjectType::TENSOR}};
+  if (trans_map.find(type_id) == trans_map.end()) {
+    MS_LOG(DEBUG) << "Unsupported type id " << TypeIdToString(type_id)
+                  << ", that cannot converted to corresponding kernel object type.";
+    return KernelObjectType::UNKNOWN_TYPE;
+  }
+  return trans_map[type_id];
+}
+
+std::vector<KernelObjectType> TypeIdToKernelObjectType(const std::vector<TypeId> &type_ids) {
+  std::vector<KernelObjectType> ret;
+  std::transform(type_ids.begin(), type_ids.end(), std::back_inserter(ret),
+                 [](const TypeId &type_id) { return kernel::TypeIdToKernelObjectType(type_id); });
+  return ret;
+}
+
+TypeId KernelObjectTypeToTypeId(const KernelObjectType &object_type) {
+  std::unordered_map<KernelObjectType, TypeId> trans_map{{KernelObjectType::TUPLE, kObjectTypeTuple},
+                                                         {KernelObjectType::TUPLE_UNFOLD, kObjectTypeTuple},
+                                                         {KernelObjectType::SCALAR, kObjectTypeNumber},
+                                                         {KernelObjectType::TENSOR, kObjectTypeTensorType}};
+  if (trans_map.find(object_type) == trans_map.end()) {
+    MS_LOG(DEBUG) << "Unsupported kernel object type " << object_type
+                  << ", that cannot converted to corresponding type id.";
+    return kTypeUnknown;
+  }
+  return trans_map[object_type];
+}
+
+KernelObjectType CalKernelObjectType(const TypeId &object_type, const TypeId &selected_object_type) {
+  if (object_type == selected_object_type) {
+    return TypeIdToKernelObjectType(object_type);
+  }
+  if (object_type == kObjectTypeTuple && selected_object_type != kObjectTypeTuple) {
+    return KernelObjectType::TUPLE_UNFOLD;
+  }
+  if (object_type == kObjectTypeNumber) {
+    return TypeIdToKernelObjectType(selected_object_type);
+  }
+  return KernelObjectType::UNKNOWN_TYPE;
+}
+
+std::vector<KernelObjectType> CalKernelObjectTypes(const std::vector<TypeId> &object_types,
+                                                   const std::vector<TypeId> &selected_object_types) {
+  std::vector<KernelObjectType> ret;
+  if (object_types.size() != selected_object_types.size()) {
+    MS_LOG(EXCEPTION) << "The size of object_types and selected_object_types must be same, but got "
+                      << object_types.size() << "vs " << selected_object_types.size();
+  }
+  for (size_t i = 0; i < object_types.size(); ++i) {
+    ret.push_back(CalKernelObjectType(object_types[i], selected_object_types[i]));
+  }
+  return ret;
+}
+
+std::vector<KernelObjectType> CalInputKernelObjectTypes(const AnfNodePtr &kernel_node,
+                                                        const kernel::KernelAttr &selected_kernel_attr) {
+  auto selected_input_object_types = GetInputObjectTypeListFromKernelAttr(selected_kernel_attr);
+  auto input_object_types = common::AnfAlgo::GetAllInputObjectType(kernel_node);
+  return CalKernelObjectTypes(input_object_types, selected_input_object_types);
+}
+
+std::vector<KernelObjectType> CalOutputKernelObjectTypes(const AnfNodePtr &kernel_node,
+                                                         const kernel::KernelAttr &selected_kernel_attr) {
+  auto selected_output_object_types = GetOutputObjectTypeListFromKernelAttr(selected_kernel_attr);
+  auto output_object_types = common::AnfAlgo::GetAllOutputObjectType(kernel_node);
+  auto abstract_type = common::AnfAlgo::GetAbstractObjectType(kernel_node->abstract());
+  if (selected_output_object_types.size() == 1) {
+    auto ret_type = CalKernelObjectType(abstract_type, selected_output_object_types[0]);
+    if (ret_type != KernelObjectType::UNKNOWN_TYPE) {
+      return {ret_type};
+    }
+  }
+  return CalKernelObjectTypes(output_object_types, selected_output_object_types);
+}
+
+void SetKernelObjectTypeBuildInfo(const AnfNodePtr &kernel_node,
+                                  const std::vector<KernelObjectType> &input_kernel_object_types,
+                                  const std::vector<KernelObjectType> &output_kernel_object_types) {
+  if (kernel_node->kernel_info() == nullptr) {
+    kernel_node->set_kernel_info(std::make_shared<device::KernelInfo>());
+  }
+  if (!kernel_node->kernel_info()->has_build_info()) {
+    AnfAlgo::SetSelectKernelBuildInfo(std::make_shared<kernel::KernelBuildInfo>(), kernel_node.get());
+  }
+  auto kernel_build_info = AnfAlgo::GetSelectKernelBuildInfo(kernel_node);
+  kernel_build_info->SetOutputsKernelObjectType(output_kernel_object_types);
+  kernel_build_info->SetInputsKernelObjectType(input_kernel_object_types);
+}
+
+void SetKernelObjectTypeWithSelectedAttr(const CNodePtr &kernel_node, const kernel::KernelAttr &selected_kernel_attr) {
+  auto input_kernel_object_types = CalInputKernelObjectTypes(kernel_node, selected_kernel_attr);
+  auto output_kernel_object_types = CalOutputKernelObjectTypes(kernel_node, selected_kernel_attr);
+  SetKernelObjectTypeBuildInfo(kernel_node, input_kernel_object_types, output_kernel_object_types);
+}
+
 KernelAttr &KernelAttr::AddInputAttr(const TypeId &object_type, const TypeId &ms_type, const std::string &format) {
   (void)input_type_.emplace_back(DataType(ms_type, format, object_type));
   return *this;
@@ -1312,14 +1396,63 @@ std::pair<bool, size_t> MatchKernelAttr(const KernelAttr &kernel_attr,
   return std::make_pair(false, 0);
 }
 
+std::pair<bool, size_t> MatchKernelAttrStrict(const KernelAttr &kernel_attr,
+                                              const std::vector<KernelAttr> &kernel_attr_list) {
+  auto input_num = kernel_attr.GetInputSize();
+  auto output_num = kernel_attr.GetOutputSize();
+  for (size_t index = 0; index < kernel_attr_list.size(); ++index) {
+    const auto &cur_kernel_attr = kernel_attr_list[index];
+    auto cur_input_num = cur_kernel_attr.GetInputSize();
+    auto cur_output_num = cur_kernel_attr.GetOutputSize();
+    if ((input_num != cur_input_num) || (output_num != cur_output_num)) {
+      continue;
+    }
+
+    bool mis_match = false;
+    // Check the input attrs.
+    for (size_t i = 0; i < input_num; ++i) {
+      auto &input_attr = kernel_attr.GetInputAttr(i);
+      auto &cur_input_attr = cur_kernel_attr.GetInputAttr(i);
+      if ((input_attr.dtype != cur_input_attr.dtype) || (input_attr.format != cur_input_attr.format) ||
+          (input_attr.object_type != cur_input_attr.object_type)) {
+        mis_match = true;
+        break;
+      }
+    }
+
+    if (mis_match) {
+      continue;
+    }
+
+    // Check the output attrs.
+    for (size_t i = 0; i < output_num; ++i) {
+      auto &output_attr = kernel_attr.GetOutputAttr(i);
+      auto &cur_output_attr = cur_kernel_attr.GetOutputAttr(i);
+      if ((output_attr.dtype != cur_output_attr.dtype) || (output_attr.format != cur_output_attr.format) ||
+          (output_attr.object_type != cur_output_attr.object_type)) {
+        mis_match = true;
+        break;
+      }
+    }
+
+    if (!mis_match) {
+      return std::make_pair(true, index);
+    }
+  }
+
+  return std::make_pair(false, 0);
+}
+
 KernelAttr GetKernelAttrFromBuildInfo(const KernelBuildInfoPtr &build_info) {
   MS_EXCEPTION_IF_NULL(build_info);
   KernelAttr kernel_attr;
   for (size_t i = 0; i < build_info->GetInputNum(); ++i) {
-    (void)kernel_attr.AddInputAttr(build_info->GetInputDeviceType(i), build_info->GetInputFormat(i));
+    (void)kernel_attr.AddInputAttr(KernelObjectTypeToTypeId(build_info->GetInputKernelObjectType(i)),
+                                   build_info->GetInputDeviceType(i), build_info->GetInputFormat(i));
   }
   for (size_t j = 0; j < build_info->GetOutputNum(); ++j) {
-    (void)kernel_attr.AddOutputAttr(build_info->GetOutputDeviceType(j), build_info->GetOutputFormat(j));
+    (void)kernel_attr.AddOutputAttr(KernelObjectTypeToTypeId(build_info->GetOutputKernelObjectType(j)),
+                                    build_info->GetOutputDeviceType(j), build_info->GetOutputFormat(j));
   }
   return kernel_attr;
 }
@@ -1441,7 +1574,7 @@ tensor::TensorPtr GetDependValueByConstTensor(const AnfNodePtr &input_node, cons
   auto value = value_node->value();
   MS_EXCEPTION_IF_NULL(value);
   if (!value->isa<tensor::Tensor>()) {
-    MS_EXCEPTION(ValueError) << "the cnode " << cnode_name << "'s input[" << i << "], must be tensor, but got "
+    MS_EXCEPTION(ValueError) << "The CNode " << cnode_name << "'s input[" << i << "], must be tensor, but got "
                              << value->ToString();
   }
   auto tensor = value->cast<tensor::TensorPtr>();
@@ -1533,6 +1666,67 @@ void SyncOutInRef(const KernelAttr &from_kernel_attr, KernelAttr *to_kernel_attr
     (void)to_kernel_attr->AddOutInRef(ref.first, ref.second);
   }
   (void)to_kernel_attr->AddAllOutInRef(all_out_in_ref);
+}
+
+using ShapeSet = std::set<int64_t>;
+static const mindspore::HashMap<std::string, std::set<int64_t>> try_get_value_in_resize_map = {
+  {prim::kPrimReduceMean->name(), ShapeSet{1}},
+  {prim::kPrimReduceMax->name(), ShapeSet{1}},
+  {prim::kPrimReduceSum->name(), ShapeSet{1}},
+  {prim::kPrimReduceMin->name(), ShapeSet{1}},
+  {prim::kPrimReduceProd->name(), ShapeSet{1}},
+  {prim::kPrimReduceAll->name(), ShapeSet{1}},
+  {prim::kPrimReduceAny->name(), ShapeSet{1}},
+  {prim::kPrimROIAlignGrad->name(), ShapeSet{2}},
+  {prim::kSlice, ShapeSet{1, 2}},
+  {prim::kPrimSliceGrad->name(), ShapeSet{2, 3, 4}},
+  {prim::kStridedSliceGrad, ShapeSet{2, 3, 4}},
+  {prim::kPrimTensorCopySlices->name(), ShapeSet{2, 3, 4}},
+  {prim::kTranspose, ShapeSet{1}},
+  {prim::kPrimGatherD->name(), ShapeSet{1}},
+  {prim::kPrimGather->name(), ShapeSet{2}},
+  {prim::kPrimSparseGatherV2->name(), ShapeSet{2}},
+  {prim::kPrimScatterNd->name(), ShapeSet{2}},
+  {prim::kStridedSlice, ShapeSet{1, 2, 3}},
+  {prim::kStridedSliceGrad, ShapeSet{1, 2, 3, 4}},
+  {prim::kPrimTensorCopySlices->name(), ShapeSet{2, 3, 4}},
+  {prim::kTile, ShapeSet{1}},
+  {prim::kTranspose, ShapeSet{1}},
+  {prim::kPrimConv2DBackpropFilter->name(), ShapeSet{2}},
+  {prim::kPrimConv2DBackpropInput->name(), ShapeSet{2}},
+  {prim::kMatrixDiagPartV3, ShapeSet{1, 2}},
+};
+
+std::set<int64_t> GetShapeSetFromResizeMap(const CNodePtr &node) {
+  auto primitive = GetValueNode<PrimitivePtr>(node->input(0));
+  auto prim_name = primitive->ToString();
+  auto iter = try_get_value_in_resize_map.find(prim_name);
+  std::set<int64_t> res = {};
+  if (iter != try_get_value_in_resize_map.end()) {
+    res = iter->second;
+  }
+  return res;
+}
+
+bool IfNeedSkipResize(const CNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(node);
+  MS_EXCEPTION_IF_NULL(node->input(0));
+  if (!AnfAlgo::NodeValueIsFuncGraph(node->input(0))) {
+    auto input_size = common::AnfAlgo::GetInputTensorNum(node);
+    for (size_t i = 0; i < input_size; ++i) {
+      auto input_node_with_index = common::AnfAlgo::GetPrevNodeOutput(node, i, false);
+      auto real_input = input_node_with_index.first;
+      // Inverse op have constant input need infer ,then resize
+      auto shape_set = GetShapeSetFromResizeMap(node);
+      if (shape_set.find(i) != shape_set.end() && real_input->isa<Parameter>()) {
+        MS_LOG(DEBUG) << "Set Node Attr is Dynamic Shape";
+        common::AnfAlgo::SetNodeAttr(mindspore::kAttrOutputIsDynamicShape, MakeValue(true), node);
+        node->func_graph()->cast<KernelGraphPtr>()->SetGraphDynamicAttr(true);
+        return true;
+      }
+    }
+  }
+  return false;
 }
 
 namespace broadcast_utils {

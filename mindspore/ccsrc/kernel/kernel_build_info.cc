@@ -54,6 +54,24 @@ TypeId KernelBuildInfo::GetOutputDeviceType(size_t output_index) const {
   return outputs_device_type_[output_index];
 }
 
+KernelObjectType KernelBuildInfo::GetInputKernelObjectType(size_t input_index) const {
+  if (input_index >= inputs_kernel_object_type_.size()) {
+    // The log will be modified to ERROR after the function is finished.
+    MS_LOG(DEBUG) << "The index [" << input_index << "] is exceed the number of input";
+    return KernelObjectType::UNKNOWN_TYPE;
+  }
+  return inputs_kernel_object_type_[input_index];
+}
+
+KernelObjectType KernelBuildInfo::GetOutputKernelObjectType(size_t output_index) const {
+  if (output_index >= outputs_kernel_object_type_.size()) {
+    // The log will be modified to ERROR after the function is finished.
+    MS_LOG(DEBUG) << "The index [" << output_index << "] is exceed the number of input";
+    return KernelObjectType::UNKNOWN_TYPE;
+  }
+  return outputs_kernel_object_type_[output_index];
+}
+
 const std::string &KernelBuildInfo::GetOriginDataFormat() const { return origin_data_format_; }
 
 const std::vector<std::string> &KernelBuildInfo::GetAllInputFormats() const { return inputs_format_; }
@@ -70,6 +88,14 @@ const std::vector<KernelObjectType> &KernelBuildInfo::GetAllOutputKernelObjectTy
 
 const std::vector<KernelObjectType> &KernelBuildInfo::GetAllInputKernelObjectTypes() const {
   return inputs_kernel_object_type_;
+}
+
+void KernelBuildInfo::SetOutputsKernelObjectType(const std::vector<KernelObjectType> &outputs_kernel_object_type) {
+  outputs_kernel_object_type_ = outputs_kernel_object_type;
+}
+
+void KernelBuildInfo::SetInputsKernelObjectType(const std::vector<KernelObjectType> &inputs_kernel_object_type) {
+  inputs_kernel_object_type_ = inputs_kernel_object_type;
 }
 
 void KernelBuildInfo::SetOutputFormat(const std::string &format, size_t index) {
@@ -114,6 +140,7 @@ std::string KernelBuildInfo::GetInputReshapeType(size_t input_index) const {
   }
   return input_reshape_type_[input_index];
 }
+
 std::string KernelBuildInfo::GetOutputReshapeType(size_t output_index) const {
   if (output_reshape_type_.empty()) {
     return "";
@@ -200,7 +227,7 @@ void KernelBuildInfo::KernelBuildInfoBuilder::SetOutputsDeviceType(const std::ve
   kernel_build_info_->outputs_device_type_ = outputs_device_type;
 }
 
-void KernelBuildInfo::KernelBuildInfoBuilder::SetFusionType(FusionType fusion_type) {
+void KernelBuildInfo::KernelBuildInfoBuilder::SetFusionType(const std::string &fusion_type) {
   MS_EXCEPTION_IF_NULL(kernel_build_info_);
   kernel_build_info_->fusion_type_ = fusion_type;
 }
@@ -218,6 +245,18 @@ void KernelBuildInfo::KernelBuildInfoBuilder::SetOutputDataDesc(const std::vecto
 void KernelBuildInfo::KernelBuildInfoBuilder::SetProcessor(Processor processor) {
   MS_EXCEPTION_IF_NULL(kernel_build_info_);
   kernel_build_info_->processor_ = processor;
+}
+
+void KernelBuildInfo::KernelBuildInfoBuilder::SetInputsKernelObjectType(
+  const std::vector<KernelObjectType> &inputs_kernel_object_type) {
+  MS_EXCEPTION_IF_NULL(kernel_build_info_);
+  kernel_build_info_->inputs_kernel_object_type_ = inputs_kernel_object_type;
+}
+
+void KernelBuildInfo::KernelBuildInfoBuilder::SetOutputsKernelObjectType(
+  const std::vector<KernelObjectType> &outputs_kernel_object_type) {
+  MS_EXCEPTION_IF_NULL(kernel_build_info_);
+  kernel_build_info_->outputs_kernel_object_type_ = outputs_kernel_object_type;
 }
 
 std::shared_ptr<KernelBuildInfo> KernelBuildInfo::KernelBuildInfoBuilder::Build() { return kernel_build_info_; }

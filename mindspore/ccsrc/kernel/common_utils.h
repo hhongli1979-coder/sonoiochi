@@ -23,6 +23,7 @@
 #include <unordered_map>
 #include <unordered_set>
 #include <map>
+#include <set>
 #include <string>
 #include <sstream>
 #include <algorithm>
@@ -128,7 +129,7 @@ class MatrixInfo {
   std::vector<size_t> current_indexes_;
 };
 using MatrixInfoPtr = std::shared_ptr<MatrixInfo>;
-
+std::set<int64_t> GetShapeSetFromResizeMap(const CNodePtr &node);
 BACKEND_EXPORT std::pair<MatrixDiag::Alignment, MatrixDiag::Alignment> GetAlignments(const std::string &alignment);
 int CalDiagOffset(int diag_index, int max_diag_len, int inner_rows, int inner_cols,
                   const std::pair<MatrixDiag::Alignment, MatrixDiag::Alignment> &alignment);
@@ -180,8 +181,6 @@ inline float Scaler(const size_t x, const float scale, bool half_pixel_centers) 
   }
 }
 float ScaleGrid(const int x, const float scale);
-BACKEND_EXPORT FusionType GetFusionTypeByName(const std::string &name);
-BACKEND_EXPORT std::string GetFusionNameByType(const kernel::FusionType &type);
 BACKEND_EXPORT std::vector<bool> Dec2Bin(const int64_t &mask);
 BACKEND_EXPORT void FillEmptyDims(const BaseOperatorPtr &base_operator, std::vector<int64_t> *begin,
                                   std::vector<int64_t> *end, std::vector<int64_t> *stride, ShapeVector *input_shape);
@@ -377,6 +376,9 @@ class BACKEND_EXPORT KernelAttr {
   void SetInputAttrList(const std::vector<DataType> &addr_list);
   void SetOutputAttrList(const std::vector<DataType> &addr_list);
 
+  const std::vector<DataType> &input_type() const { return input_type_; }
+  const std::vector<DataType> &output_type() const { return output_type_; }
+
  private:
   std::vector<DataType> input_type_;
   std::vector<DataType> output_type_;
@@ -393,6 +395,8 @@ BACKEND_EXPORT std::ostream &operator<<(std::ostream &os, KernelAttr kernel_attr
 
 BACKEND_EXPORT std::pair<bool, size_t> MatchKernelAttr(const KernelAttr &kernel_attr,
                                                        const std::vector<KernelAttr> &kernel_attr_list);
+BACKEND_EXPORT std::pair<bool, size_t> MatchKernelAttrStrict(const KernelAttr &kernel_attr,
+                                                             const std::vector<KernelAttr> &kernel_attr_list);
 BACKEND_EXPORT KernelAttr GetKernelAttrFromBuildInfo(const KernelBuildInfoPtr &build_info);
 BACKEND_EXPORT KernelAttr GetKernelAttrFromNode(const AnfNodePtr &kernel_node);
 
@@ -421,6 +425,8 @@ BACKEND_EXPORT void SetInputsByDependMap(const std::map<uint32_t, tensor::Tensor
                                          std::vector<KernelTensorPtr> *inputs, bool is_stored_in_device = false);
 BACKEND_EXPORT void SetInputsByConstInputs(const CNodePtr &node,
                                            std::map<uint32_t, tensor::TensorPtr> *inputs_tensor_map);
+BACKEND_EXPORT bool IfNeedSkipResize(const CNodePtr &node);
+
 inline std::map<uint32_t, tensor::TensorPtr> GetKernelDepends(const CNodePtr &cnode) {
   auto args = GetArgsFromCNode(cnode);
   if (args) {
@@ -428,6 +434,18 @@ inline std::map<uint32_t, tensor::TensorPtr> GetKernelDepends(const CNodePtr &cn
   }
   return std::map<uint32_t, tensor::TensorPtr>();
 }
+
+// The related interfaces of kernel object type.
+void SetKernelObjectTypeBuildInfo(const AnfNodePtr &kernel_node,
+                                  const std::vector<KernelObjectType> &input_kernel_object_types,
+                                  const std::vector<KernelObjectType> &output_kernel_object_types);
+void SetKernelObjectTypeWithSelectedAttr(const CNodePtr &kernel_node, const kernel::KernelAttr &selected_kernel_attr);
+bool MatchObjectType(const CNodePtr &kernel_node, const kernel::KernelAttr &kernel_attr, bool strict);
+std::vector<kernel::KernelAttr> SelectKernelObjectType(
+  const CNodePtr &kernel_node, const std::vector<kernel::KernelAttr> &selected_kernel_attr_list);
+KernelObjectType TypeIdToKernelObjectType(const TypeId &type_id);
+std::vector<KernelObjectType> TypeIdToKernelObjectType(const std::vector<TypeId> &type_ids);
+TypeId KernelObjectTypeToTypeId(const KernelObjectType &object_type);
 
 template <typename Derived>
 class MatchKernelHelper {

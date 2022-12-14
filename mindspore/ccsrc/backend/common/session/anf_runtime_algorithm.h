@@ -129,8 +129,8 @@ class BACKEND_EXPORT AnfRuntimeAlgorithm {
   // get processor type:AICORE,AICPU...
   static kernel::Processor GetProcessor(const AnfNodePtr &node);
   // get fusion type:AICORE,AICPU...
-  static kernel::FusionType GetFusionType(const AnfNodePtr &node);
-  static void SetFusionType(const AnfNodePtr &node, const kernel::FusionType &type);
+  static std::string GetFusionType(const AnfNodePtr &node);
+  static void SetFusionType(const AnfNodePtr &node, const std::string &type);
   static void SetOutputDataDesc(const AnfNodePtr &node, const std::vector<nlohmann::json> &desc);
   static std::vector<nlohmann::json> GetOutputDataDesc(const AnfNodePtr &node);
   // core type
@@ -192,6 +192,13 @@ class BACKEND_EXPORT AnfRuntimeAlgorithm {
   static void AddOutInRefToGraph(const KernelGraphPtr &graph);
   static bool HasOriginFormat(const AnfNodePtr &anf_node);
   static std::string GetOriginFormat(const AnfNodePtr &anf_node);
+
+  static bool NodeValueIsFuncGraph(const AnfNodePtr &node);
+
+  // Whether the kernel is not supported by other device and need be backed off on the CPU device.
+  static void SetKernelSelectBackoffInfo(const CNodePtr &node,
+                                         const std::pair<std::string, ExceptionType> &failure_info);
+  static bool IsKernelSelectBackoffOp(const CNodePtr &node);
 };
 }  // namespace session
 using AnfAlgo = session::AnfRuntimeAlgorithm;

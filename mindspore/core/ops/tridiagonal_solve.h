@@ -31,10 +31,13 @@ class MIND_API TridiagonalSolve : public BaseOperator {
  public:
   MIND_API_BASE_MEMBER(TridiagonalSolve);
   TridiagonalSolve() : BaseOperator(kNameTridiagonalSolve) { InitIOName({"diagonals", "rhs"}, {"y"}); }
+
+  bool get_partial_pivoting() const;
 };
 
-abstract::AbstractBasePtr TridiagonalSolveInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                                                const std::vector<AbstractBasePtr> &input_args);
+MIND_API abstract::AbstractBasePtr TridiagonalSolveInfer(const abstract::AnalysisEnginePtr &,
+                                                         const PrimitivePtr &primitive,
+                                                         const std::vector<AbstractBasePtr> &input_args);
 }  // namespace ops
 }  // namespace mindspore
 #endif  // MINDSPORE_CORE_OPS_TRIDIAGONAL_SOLVE_H_

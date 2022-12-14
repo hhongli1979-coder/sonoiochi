@@ -22,7 +22,7 @@
 
 namespace mindspore {
 namespace ops {
-/// \brief Sequence addition operation
+/// \brief Sequence count operation.
 class MIND_API SequenceCount : public BaseOperator {
  public:
   MIND_API_BASE_MEMBER(SequenceCount);

@@ -123,7 +123,7 @@ int MindrtExecutor::PrepareGraphOutput(const std::vector<kernel::KernelExec *> &
           MS_LOG(ERROR) << "new opdata failed.";
           return RET_NULL_PTR;
         }
-        op_actors_[j]->AddResultIndex(output_data_.size());
+        op_actors_[j]->AddResultIndex(output_data_.size(), k);
         (void)output_data_.emplace_back(data);
       }
     }
@@ -284,7 +284,7 @@ int MindrtExecutor::TransferGraphOutput() {
 }
 
 void MindrtExecutor::FreeOutputTensor() {
-  for (auto tensor_map : *isolate_output_map_) {
+  for (auto &&tensor_map : *isolate_output_map_) {
     auto src_tensor = tensor_map.first;
     auto dst_tensor = tensor_map.second;
     if (dst_tensor->data_type() == kNumberTypeGLUInt && src_tensor->data_type() == kNumberTypeGLUInt) {

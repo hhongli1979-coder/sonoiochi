@@ -134,10 +134,8 @@ class MS_CORE_API Shape final : public BaseShape {
   /// \brief Constructor of Shape.
   ///
   /// \param[in] list Initial shape dimensions.
-  /// \param[in] min_shape Minimum shape dimensions of dynamic shape.
   /// \param[in] max_shape Maximum shape dimensions of dynamic shape.
-  Shape(const ShapeVector &list, const ShapeVector &min_shape, const ShapeVector &max_shape)
-      : shape_(list), min_shape_(min_shape), max_shape_(max_shape) {}
+  Shape(const ShapeVector &list, const ShapeVector &max_shape) : shape_(list), max_shape_(max_shape) {}
 
   /// \brief Destructor of Shape.
   ~Shape() override = default;
@@ -166,7 +164,7 @@ class MS_CORE_API Shape final : public BaseShape {
 
   bool operator==(const BaseShape &other) const override;
 
-  BaseShapePtr Clone() const override { return std::make_shared<Shape>(shape_, min_shape_, max_shape_); }
+  BaseShapePtr Clone() const override { return std::make_shared<Shape>(shape_, max_shape_); }
 
   void Broaden() override;
 
@@ -179,11 +177,6 @@ class MS_CORE_API Shape final : public BaseShape {
   ///
   /// \return Shape dimensions.
   const ShapeVector &shape() const { return shape_; }
-
-  /// \brief Get minimum shape dimensions.
-  ///
-  /// \return Minimum shape dimensions.
-  const ShapeVector &min_shape() const { return min_shape_; }
 
   /// \brief Get maximum shape dimensions.
   ///
@@ -200,7 +193,6 @@ class MS_CORE_API Shape final : public BaseShape {
 
  private:
   ShapeVector shape_;      // use kShapeDimAny to implement the any shape in python
-  ShapeVector min_shape_;  // record minimum length for each dynamic dimension
   ShapeVector max_shape_;  // record maximum length for each dynamic dimension
 };
 using ShapePtr = std::shared_ptr<Shape>;
@@ -210,7 +202,10 @@ using ShapePtrList = std::vector<ShapePtr>;
 class MS_CORE_API DynamicSequenceShape : public BaseShape {
  public:
   /// \brief Constructor of DynamicSequenceShape.
-  DynamicSequenceShape() {}
+  DynamicSequenceShape() = default;
+
+  /// \brief Constructor of DynamicSequenceShape.
+  explicit DynamicSequenceShape(const BaseShapePtr &element_shape) : element_shape_(element_shape) {}
 
   /// \brief Destructor of DynamicSequenceShape.
   ~DynamicSequenceShape() override = default;
@@ -221,13 +216,33 @@ class MS_CORE_API DynamicSequenceShape : public BaseShape {
   /// \return The description string about the DynamicSequenceShape object.
   std::string ToString() const override { return type_name(); }
 
-  bool IsDynamic() const override { return true; }
+  /// \brief Check whether any element shape of DynamicSequenceShape is dynamic shape or dynamic rank.
+  ///
+  /// \return True if any element shape of DynamicSequenceShape is dynamic shape or dynamic rank, otherwise false.
+  bool IsDynamic() const override;
 
-  bool IsDimZero() const override { return false; };
+  /// \brief Check whether all elements shape of DynamicSequenceShape are empty shape.
+  ///
+  /// \return True if all elements shape of DynamicSequenceShape are empty shape.
+  bool IsDimZero() const override;
 
-  bool IsDimUnknown() const override { return true; }
+  /// \brief Check whether any element shape of DynamicSequenceShape is dynamic shape.
+  ///
+  /// \return True if any element shape of DynamicSequenceShape is dynamic shape.
+  bool IsDimUnknown() const override;
 
-  BaseShapePtr Clone() const override { return std::make_shared<DynamicSequenceShape>(); }
+  BaseShapePtr Clone() const override { return std::make_shared<DynamicSequenceShape>(element_shape_->Clone()); }
+
+  bool operator==(const BaseShape &other) const override;
+
+  /// \brief Calculate the hash value for DynamicSequenceShape.
+  ///
+  /// \return The hash value of Shape.
+  std::size_t hash() const override;
+
+ private:
+  // element's shape
+  BaseShapePtr element_shape_{nullptr};
 };
 GVAR_DEF(std::shared_ptr<DynamicSequenceShape>, kDynamicSequenceShape, std::make_shared<DynamicSequenceShape>());
 
@@ -293,16 +308,25 @@ class MS_CORE_API SequenceShape : public BaseShape {
   ///
   /// \param[in] dim The index of element shape.
   /// \return The element shape got by index.
-  const BaseShapePtr operator[](std::size_t dim) const { return p_shapes_[dim]; }
+  const BaseShapePtr &operator[](std::size_t dim) const { return p_shapes_[dim]; }
 
+  /// \brief Check whether any element shape of DynamicSequenceShape is dynamic shape or dynamic rank.
+  ///
+  /// \return True if any element shape of DynamicSequenceShape is dynamic shape or dynamic rank, otherwise false.
   bool IsDynamic() const override {
     return std::any_of(p_shapes_.begin(), p_shapes_.end(), [](const BaseShapePtr &bs) { return bs->IsDynamic(); });
   }
 
+  /// \brief Check whether all elements shape of DynamicSequenceShape are empty shape.
+  ///
+  /// \return True if all elements shape of DynamicSequenceShape are empty shape.
   bool IsDimZero() const override {
     return std::all_of(p_shapes_.begin(), p_shapes_.end(), [](const BaseShapePtr &bs) { return bs->IsDimZero(); });
   };
 
+  /// \brief Check whether any element shape of DynamicSequenceShape is dynamic shape.
+  ///
+  /// \return True if any element shape of DynamicSequenceShape is dynamic shape.
   bool IsDimUnknown() const override {
     return std::any_of(p_shapes_.begin(), p_shapes_.end(), [](const BaseShapePtr &bs) { return bs->IsDimUnknown(); });
   }

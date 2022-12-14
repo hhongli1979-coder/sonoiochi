@@ -41,6 +41,7 @@ if(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE)
         ${CMAKE_CURRENT_SOURCE_DIR}/../common/utils.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/../common/graph_util.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/../common/config_infos.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/../common/config_file.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/subgraph_kernel.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/numa_adapter.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/kernel/cpu/less_test_kernel_mod.cc
@@ -59,6 +60,7 @@ if(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE)
         ${CMAKE_CURRENT_SOURCE_DIR}/delegate/factory.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/delegate/plugin/tensorrt_executor_plugin.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/delegate/plugin/litert_executor_plugin.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/delegate/plugin/ascend_ge_executor_plugin.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/delegate/tensorrt/distribution/distribution_base.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/delegate_graph_executor.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/session/optimizer/tensorrt_optimizer.cc
@@ -100,12 +102,14 @@ if(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE)
 
     set(KERNEL_GRAPH_SRC ${KERNEL_GRAPH_SRC}
         ${CCSRC_DIR}/backend/common/session/kernel_graph.cc
+        ${CCSRC_DIR}/backend/common/session/exec_order_builder.cc
         ${CCSRC_DIR}/backend/common/session/anf_runtime_algorithm.cc
         ${CCSRC_DIR}/backend/common/somas/somas.cc
         ${CCSRC_DIR}/backend/common/somas/somas_tensor.cc
         ${CCSRC_DIR}/backend/common/somas/somas_solver_pre.cc
         ${CCSRC_DIR}/backend/common/somas/somas_solver_core.cc
         ${CCSRC_DIR}/backend/common/somas/somas_solver_alg.cc
+        ${CCSRC_DIR}/backend/operator/ops_backend_infer_function.cc
         ${CCSRC_DIR}/backend/graph_compiler/graph_partition.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/mock/segment_runner.cc
         ${CCSRC_DIR}/runtime/device/ms_device_shape_transfer.cc
@@ -155,6 +159,7 @@ if(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE)
     add_dependencies(mindspore-extendrt_static mindspore-kernel-graph)
 
     add_subdirectory(${CCSRC_DIR}/backend/common/pass common_pass)
+    add_subdirectory(${CCSRC_DIR}/backend/operator backend_operator)
     add_subdirectory(${CCSRC_DIR}/backend/common/optimizer mindspore_ccsrc_backend_cmmon_optimizer)
     target_link_libraries(mindspore-extendrt mindspore_infer_shared_lib_obj)
     target_link_libraries(mindspore-extendrt mindspore-infer-anfalgo
@@ -164,7 +169,7 @@ if(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE)
     target_link_libraries(mindspore-extendrt_static mindspore_infer_shared_lib_obj)
     target_link_libraries(mindspore-extendrt_static mindspore-infer-anfalgo
             mindspore-kernel-graph _mindspore_backend_common_optimizer_obj
-            _mindspore_backend_common_pass_obj)
+            _mindspore_backend_common_pass_obj _mindspore_backend_operator_obj)
     target_link_libraries(mindspore-extendrt_static mindspore_core mindspore::protobuf)
     add_dependencies(mindspore-extendrt_static msplugin-ge-litert)
     target_link_libraries(mindspore-extendrt_static msplugin-ge-litert)
@@ -177,9 +182,7 @@ if(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE)
     if(MSLITE_ENABLE_ACL)
         include_directories(${TOP_DIR}/graphengine/inc/external)
         add_subdirectory(kernel/ascend)
-        if(MSLITE_ENABLE_HELPER)
-            add_subdirectory(delegate/ascend_ge)
-        endif()
+        add_subdirectory(delegate/ascend_ge)
     endif()
 
     if(SUPPORT_CUDA)
@@ -226,8 +229,5 @@ else()
     add_dependencies(mindspore-extendrt_static fbs_inner_src)
 endif()
 
-if(MSLITE_ENABLE_HELPER)
-    target_link_libraries(mindspore-extendrt ascend_ge_plugin)
-endif()
 set_target_properties(mindspore-extendrt PROPERTIES OUTPUT_NAME "mindspore-lite")
 

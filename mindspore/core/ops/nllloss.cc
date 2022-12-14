@@ -40,10 +40,11 @@ class NLLLossInfer : public abstract::OpInferBase {
     auto weight_shape_ptr = input_args[kInputIndex2]->BuildShape();
     auto weight_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(weight_shape_ptr)[kShape];
 
+    const int64_t dims_2D = 2;
+    (void)CheckAndConvertUtils::CheckInteger("rank of logits", SizeToLong(logits_shape.size()), kEqual, dims_2D,
+                                             prim_name);
     (void)CheckAndConvertUtils::CheckInteger("rank of target", SizeToLong(target_shape.size()), kEqual, 1, prim_name);
     (void)CheckAndConvertUtils::CheckInteger("rank of weight", SizeToLong(weight_shape.size()), kEqual, 1, prim_name);
-    CheckAndConvertUtils::CheckInRange("rank of logits", SizeToLong(logits_shape.size()), kIncludeBoth, {1, 2},
-                                       prim_name);
 
     if (!logits_shape_ptr->IsDynamic()) {
       if (!target_shape_ptr->IsDynamic() && logits_shape[kInputIndex0] != target_shape[kInputIndex0]) {
@@ -85,7 +86,7 @@ class NLLLossInfer : public abstract::OpInferBase {
     auto logits_data_type = input_args[kIndex0]->BuildType();
     auto target_type = input_args[kIndex1]->BuildType();
     auto weight_data_type = input_args[kIndex2]->BuildType();
-    (void)CheckAndConvertUtils::CheckTensorTypeValid("target", target_type, {kInt32}, prim->name());
+    (void)CheckAndConvertUtils::CheckTensorTypeValid("target", target_type, {kInt32, kInt64}, prim->name());
     (void)CheckAndConvertUtils::CheckTensorTypeValid("logits", logits_data_type, valid_types, prim->name());
     (void)CheckAndConvertUtils::CheckTensorTypeValid("weight", weight_data_type, valid_types, prim->name());
     return std::make_shared<Tuple>(std::vector<TypePtr>{logits_data_type, weight_data_type});

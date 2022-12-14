@@ -241,6 +241,8 @@ constexpr auto kDynamicStitchOpName = "DynamicStitch";
 constexpr auto kEmbeddingLookupCommGradOpName = "EmbeddingLookupCommGrad";
 constexpr auto kEmbeddingLookupOpName = "EmbeddingLookup";
 constexpr auto kEmbeddingLookupProxyOpName = "EmbeddingLookupProxy";
+constexpr auto kMapTensorPutOpName = "MapTensorPut";
+constexpr auto kMapTensorGetOpName = "MapTensorGet";
 constexpr auto kEndGraph = "EndGraph";
 constexpr auto kEndOfSequence = "EndOfSequence";
 constexpr auto kEnvironCreateOpName = "EnvironCreate";
@@ -441,6 +443,7 @@ constexpr auto kPReLUOpName = "PReLU";
 constexpr auto kPReluOpName = "PRelu";
 constexpr auto kPReLUGradOpName = "PReLUGrad";
 constexpr auto kPReluGradOpName = "PReluGrad";
+constexpr auto kLeakyReluOpName = "LeakyRelu";
 constexpr auto kPriorityReplayBufferCreate = "PriorityReplayBufferCreate";
 constexpr auto kPriorityReplayBufferDestroy = "PriorityReplayBufferDestroy";
 constexpr auto kPriorityReplayBufferPush = "PriorityReplayBufferPush";
@@ -687,6 +690,8 @@ constexpr auto kAttrReshapeType = "reshape_type";
 constexpr auto kAttrAxis = "axis";
 constexpr auto kAttrAxes = "axes";
 constexpr auto kAttrKeepDims = "keep_dims";
+constexpr auto kTransposeA = "transpose_a";
+constexpr auto kTransposeB = "transpose_b";
 constexpr auto kAttrSkipMode = "skip_mode";
 constexpr auto kAttrShapeGamma = "shape_gamma";
 constexpr auto kAttrPerm = "perm";
@@ -902,9 +907,10 @@ constexpr auto kAttrMsFunctionControl = "ms_function_control";
 constexpr auto kAttrFuncGraphCellId = "func_graph_cell_id";
 constexpr auto kAttrInsertDefaultValue = "insert_default_value";
 constexpr auto kAttrIsSparse = "IsSparse";
+constexpr auto kAttrKernelBackoffWithFailureInfo = "kernel_backoff_with_failure_info";
+constexpr auto kAttrKernelBackoffWithFailureType = "kernel_backoff_with_failure_type";
 
 // FuncGraph Flags
-constexpr auto kFlagsIsCutGraph = "is_cut_graph";
 constexpr auto kFlagIsDynamicStructure = "is_dynamic_structure";
 constexpr auto kFlagIsPynativeBpropGraph = "is_pynative_bprop_graph";
 constexpr auto kFlagPyNativeRunInGraph = "pynative_run_in_graph";
@@ -912,6 +918,7 @@ constexpr auto kFlagNeedRenormalize = "need_renormalize";
 constexpr auto kFlagEnableZeroCopyInGraph = "enable_zero_copy_in_graph";
 constexpr auto kFlagUseDynamicShapeProcess = "use_dynamic_shape_process";
 constexpr auto kPrimCPrimPyMixed = "primc_primpy_mixed";
+constexpr auto kFlagEnableRunGraphBySingleOp = "enable_run_graph_by_single_op";
 // TODO(dsj): for ms_function running in graph_mode. should be delete later
 constexpr auto kAttrMSFunction = "ms_function_graph";
 
@@ -976,6 +983,7 @@ constexpr auto kPartialGraphIndex = 1;
 
 // index define of switch
 constexpr auto kSwitchInputSize = 4;
+constexpr auto kSwitchCondIndex = 1;
 constexpr auto kSwitchTrueBranchIndex = 2;
 constexpr auto kSwitchFalseBranchIndex = 3;
 constexpr auto kSwitchBranchesNum = 2;

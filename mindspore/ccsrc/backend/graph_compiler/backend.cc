@@ -375,6 +375,17 @@ void GetControlOpInput(const std::shared_ptr<GraphCompiler> &graph_compiler, con
         MS_EXCEPTION_IF_NULL(make_tuple);
         args_tuple_num = make_tuple->inputs().size() - 1;
         continue;
+      } else if (input_node->isa<Parameter>()) {
+        auto param = input_node->cast<ParameterPtr>();
+        MS_EXCEPTION_IF_NULL(param);
+        auto abs = param->abstract();
+        MS_EXCEPTION_IF_NULL(abs);
+        if (abs->isa<abstract::AbstractTuple>() && !abs->isa<abstract::AbstractSparseTensor>()) {
+          auto abs_tuple = abs->cast<abstract::AbstractTuplePtr>();
+          MS_EXCEPTION_IF_NULL(abs_tuple);
+          args_tuple_num = abs_tuple->elements().size();
+          continue;
+        }
       }
     }
     // Hook single-input or single-output.
@@ -514,8 +525,36 @@ void UpdateOutputAbstract(const VectorRef &outputs, const session::BackendOpRunI
   op_run_info->base_op_run_info.abstract = std::make_shared<abstract::AbstractTuple>(elements);
 }
 
+TensorPtr CreateOutputMapTensor(const AnfNodePtr &output_node, size_t output_index) {
+  const auto &device_tensor = AnfAlgo::GetMutableOutputAddr(output_node, output_index, false);
+  MS_EXCEPTION_IF_NULL(device_tensor);
+  const auto &user_data = device_tensor->user_data();
+  MS_EXCEPTION_IF_NULL(user_data);
+  const auto &user_data_type = user_data->get<UserDataType>(kUserDataType);
+  MS_EXCEPTION_IF_NULL(user_data_type);
+  if (*user_data_type == UserDataType::kUserTypeHashTable) {
+    auto shape_vector = user_data->get<ShapeVector>(kHashTableShapeVector);
+    auto key_type = user_data->get<TypeId>(kHashTableKeyType);
+    auto value_type = user_data->get<TypeId>(kHashTableValueType);
+    auto default_value = user_data->get<Value>(kHashTableDefaultValue);
+    MS_EXCEPTION_IF_NULL(shape_vector);
+    MS_EXCEPTION_IF_NULL(key_type);
+    MS_EXCEPTION_IF_NULL(value_type);
+    MS_EXCEPTION_IF_NULL(default_value);
+    auto map_tensor = std::make_shared<tensor::MapTensor>(*key_type, *value_type, *shape_vector, default_value);
+    map_tensor->set_device_address(device_tensor);
+    return map_tensor;
+  }
+  MS_LOG(WARNING) << "Invalid user data type:" << *user_data_type;
+  return nullptr;
+}
+
 TensorPtr CreateOutputTensor(const AnfNodePtr &output_node, size_t output_index) {
   MS_EXCEPTION_IF_NULL(output_node);
+  const auto &abstract = common::AnfAlgo::GetNodeAbstractByIndex(output_node, output_index);
+  if (abstract != nullptr && abstract->isa<abstract::AbstractMapTensor>()) {
+    return CreateOutputMapTensor(output_node, output_index);
+  }
   // Create host tensor, the output tensor should use the infer type, it will be handed correctly by tensor data sync
   // when infer type is not equal to device type.
   auto type_id = common::AnfAlgo::GetOutputInferDataType(output_node, output_index);
@@ -735,8 +774,9 @@ void MindRTBackend::RunGraphBySingleOp(const GraphCompilerInfo &graph_compiler_i
 
 void MindRTBackend::RunGraphByCondition(const ActorInfo &actor_info, const GraphCompilerInfo &graph_compiler_info,
                                         const VectorRef &args, VectorRef *outputs) {
-  bool contain_cut_graph = std::any_of(graph_compiler_info.graphs_.begin(), graph_compiler_info.graphs_.end(),
-                                       [](const KernelGraphPtr &graph) { return graph->has_flag(kFlagsIsCutGraph); });
+  bool enable_run_graph_by_single_op =
+    std::any_of(graph_compiler_info.graphs_.begin(), graph_compiler_info.graphs_.end(),
+                [](const KernelGraphPtr &graph) { return graph->has_flag(kFlagEnableRunGraphBySingleOp); });
   MS_EXCEPTION_IF_NULL(root_graph_);
   bool is_dynamic = true;
 
@@ -750,7 +790,7 @@ void MindRTBackend::RunGraphByCondition(const ActorInfo &actor_info, const Graph
     is_dynamic = graph_iter->second.is_dynamic;
   }
 
-  if (contain_cut_graph || root_graph_->has_flag(kFlagIsDynamicStructure) ||
+  if (enable_run_graph_by_single_op || root_graph_->has_flag(kFlagIsDynamicStructure) ||
       (enable_backend_dynamic_detect_ && root_graph_->has_flag(kFlagIsPynativeBpropGraph) && is_dynamic) ||
       root_graph_->has_flag(kFlagUseDynamicShapeProcess)) {
     RunGraphBySingleOp(graph_compiler_info, args, outputs);

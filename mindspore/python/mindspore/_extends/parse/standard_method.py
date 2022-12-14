@@ -20,7 +20,6 @@ from __future__ import absolute_import
 from mindspore import Tensor, CSRTensor, COOTensor
 from mindspore import dtype as mstype
 from mindspore._c_expression import Tensor as Tensor_
-from mindspore.ops.function.sparse_func import sparse_add
 import mindspore.common._monad as monad
 from mindspore.common.sparse_tensor import RowTensorInner
 from mindspore.ops.composite.base import _append, _insert, _pop, _list_clear, _reverse, \
@@ -211,6 +210,13 @@ def atan2(x, y):
     Refer to :func:`mindspore.ops.atan2` for more details.
     """
     return F.atan2(x, y)
+
+
+def bincount(x, weights=None, minlength=0):
+    r"""
+    For details, please refer to :func:`mindspore.ops.bincount`.
+    """
+    return F.bincount(x, weights, minlength)
 
 
 def size_(x):
@@ -1199,8 +1205,8 @@ def permute(x, *dims):
     """
     if dims is None:
         raise ValueError(f"For Tensor.permute, the dims must not be none.")
-    if len(dims) == 1:
-        return F.permute(x, *dims)
+    if len(dims) == 1 and isinstance(dims[0], tuple):
+        return F.permute(x, dims[0])
     return F.permute(x, dims)
 
 
@@ -1983,6 +1989,11 @@ def sum(x, axis=None, dtype=None, keepdims=False, initial=None):  # pylint: disa
     return res.astype(dtype)
 
 
+def sum_to_size(x, *size):
+    """For details, please refer to :func:`mindspore.ops.sum_to_size`."""
+    return F.sum_to_size(x, *size)
+
+
 def repeat(x, repeats, axis=None):
     """
     Repeat elements of an array.
@@ -2704,6 +2715,11 @@ def view(x, *shape):
     return F.reshape(x, shape)
 
 
+def view_as(x, other):
+    """View self Tensor as the same shape as `other` ."""
+    return F.reshape(x, other.shape)
+
+
 def bitwise_and(x, y):
     """Returns bitwise `and` of two tensors element-wise."""
     return F.bitwise_and(x, y)
@@ -2717,6 +2733,16 @@ def bitwise_or(x, y):
 def bitwise_xor(x, y):
     """Returns bitwise `xor` of two tensors element-wise."""
     return F.bitwise_xor(x, y)
+
+
+def bitwise_left_shift(x, y):
+    """Returns bitwise left shift of `x` by `other` bits."""
+    return F.bitwise_left_shift(x, y)
+
+
+def bitwise_right_shift(x, y):
+    """Returns bitwise right shift of `x` by `other` bits."""
+    return F.bitwise_right_shift(x, y)
 
 
 def exp(x):
@@ -2758,6 +2784,11 @@ def square(x):
 def sub(x, y):
     """Returns sub of a tensor element-wise."""
     return F.sub(x, y)
+
+
+def t(x):
+    """Transposes a 2-D tensor."""
+    return F.t(x)
 
 
 def tan(x):
@@ -2882,6 +2913,22 @@ def nonzero(x):
     return F.nonzero(x)
 
 
+def new_zeros(x, size, *, dtype=None):
+    r"""
+    Return a tensor of `size` filled with zeros. By default, the returned tensor has the same dtype as `x`.
+    """
+    _dtype = x.dtype if dtype is None else dtype
+    return F.zeros(size, dtype=_dtype)
+
+
+def new_ones(x, size, *, dtype=None):
+    r"""
+    Return a tensor of `size` filled with ones. By default, the returned tensor has the same dtype as `x`.
+    """
+    _dtype = x.dtype if dtype is None else dtype
+    return F.ones(size, dtype=_dtype)
+
+
 def diag(x):
     """
     Constructs a diagonal tensor with a given diagonal values.
@@ -2918,7 +2965,7 @@ def coo_to_csr(x):
 
 def coo_to_dense(x):
     """convert coo to dense."""
-    zeros_tensor = F.zeros(x.shape, x.values.dtype)
+    zeros_tensor = F.zeros(x.shape, dtype=x.values.dtype)
     return F.tensor_scatter_update(zeros_tensor, x.indices, x.values)
 
 
@@ -3079,6 +3126,11 @@ def or_(x, y):
 def matmul(x, y):
     """Implementation of `matmul` (`@`)."""
     return F.matmul(x, y)
+
+
+def inner(x, other):
+    """Computes the inner product of 2 tensors."""
+    return F.inner(x, other)
 
 
 def float_bool(x):
@@ -3436,7 +3488,7 @@ def coo_abs(x):
 
 def coo_add(x, y, thresh):
     """Implementation of `add` for COOTensor."""
-    return sparse_add(x, y, thresh)
+    return F.coo_add(x, y, thresh)
 
 
 ################
@@ -3482,12 +3534,12 @@ def gather(input_x, input_indices, axis):
     return F.gather(input_x, input_indices, axis)
 
 
-def split(input_x, axis=0, output_num=1):
+def split(x, split_size_or_sections, axis=0):
     """
-    Splits the input tensor into output_num of tensors along the given axis and output numbers.
+    Splits the Tensor into chunks along the given axis.
     Refer to :func:`mindspore.ops.split` for more detail.
     """
-    return F.split(input_x, axis, output_num)
+    return F.split(x, split_size_or_sections, axis)
 
 
 def tensor_split(x, indices_or_sections, axis=0):
@@ -3553,6 +3605,20 @@ def isfinite(x):
     Refer to :func:`mindspore.ops.isfinite` for more details.
     """
     return F.isfinite(x)
+
+
+def sin(x):
+    r"""
+    For details, please refer to :func:`mindspore.ops.sin`.
+    """
+    return F.sin(x)
+
+
+def sinc(x):
+    r"""
+    For details, please refer to :func:`mindspore.ops.sinc`.
+    """
+    return F.sinc(x)
 
 
 def cos(x):
@@ -4024,6 +4090,27 @@ def not_equal(x, other):
     Computes the non-equivalence of two tensors element-wise.
     """
     return F.not_equal(x, other)
+
+
+def sign(x):
+    r"""
+    For details, please refer to :func:`mindspore.ops.sign`.
+    """
+    return F.sign(x)
+
+
+def signbit(x):
+    """
+    For details, please refer to :func:`mindspore.ops.signbit`.
+    """
+    return F.signbit(x)
+
+
+def sgn(x):
+    """
+    For details, please refer to :func:`mindspore.ops.sgn`.
+    """
+    return F.sgn(x)
 
 
 def sinh(input):

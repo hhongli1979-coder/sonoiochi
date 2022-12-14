@@ -113,6 +113,26 @@ bool Common::IsTensor(const ValuePtr &v, bool include_sequence) {
   return v->isa<tensor::Tensor>() || v->isa<tensor::MetaSparseTensor>();
 }
 
+ValuePtr Common::FilterSensValues(const ValuePtr &value) {
+  MS_EXCEPTION_IF_NULL(value);
+  if (value->isa<tensor::Tensor>() || value->isa<tensor::COOTensor>() || value->isa<tensor::CSRTensor>()) {
+    return value;
+  } else if (value->isa<ValueSequence>()) {
+    std::vector<ValuePtr> value_list;
+    auto value_seq = value->cast<ValueSequencePtr>();
+    MS_EXCEPTION_IF_NULL(value_seq);
+    for (auto &filter_value : value_seq->value()) {
+      if (FilterSensValues(filter_value) != nullptr) {
+        (void)value_list.emplace_back(filter_value);
+      }
+    }
+    return std::make_shared<ValueTuple>(value_list);
+  } else {
+    MS_LOG(DEBUG) << "Value type: " << value->ToString();
+    return nullptr;
+  }
+}
+
 tensor::TensorPtr Common::GetTensorFromParam(const AnfNodePtr &param_node) {
   MS_EXCEPTION_IF_NULL(param_node);
   auto param = param_node->cast<ParameterPtr>();
@@ -398,6 +418,22 @@ void DataConvert::ConvertValueTupleToTensor(const FrontendOpRunInfoPtr &op_run_i
   (void)op_run_info->base_op_run_info.input_tensor.emplace_back(tensor_ptr);
 }
 
+void DataConvert::ConvertMapTensor(const FrontendOpRunInfoPtr &op_run_info, const tensor::MapTensorPtr &map_tensor,
+                                   const PrimitivePtr &op_prim) {
+  MS_EXCEPTION_IF_NULL(op_run_info);
+  MS_EXCEPTION_IF_NULL(op_prim);
+  MS_EXCEPTION_IF_NULL(map_tensor);
+  constexpr int input_num = 1;
+  const auto input_names = op_prim->GetAttr(kAttrInputNames);
+  if (input_names == nullptr) {
+    MS_LOG(DEBUG) << "input_names are nullptr";
+    return;
+  }
+  (void)op_run_info->base_op_run_info.input_tensor.emplace_back(map_tensor);
+  const auto it = op_run_info->base_op_run_info.input_mask.end();
+  (void)op_run_info->base_op_run_info.input_mask.insert(it, input_num, kParameterWeightTensorMask);
+}
+
 void DataConvert::ConvertCSRTensorToTensorList(const FrontendOpRunInfoPtr &op_run_info,
                                                const tensor::CSRTensorPtr &csr_tensor, const PrimitivePtr &op_prim) {
   MS_EXCEPTION_IF_NULL(op_run_info);
@@ -446,7 +482,10 @@ void DataConvert::ConvertValueToTensor(const FrontendOpRunInfoPtr &op_run_info, 
   MS_EXCEPTION_IF_NULL(op_prim);
   tensor::TensorPtr tensor_ptr = nullptr;
   int64_t tensor_mask = kParameterDataTensorMask;
-  if (v->isa<tensor::Tensor>()) {
+  if (v->isa<tensor::MapTensor>()) {
+    ConvertMapTensor(op_run_info, v->cast<tensor::MapTensorPtr>(), op_prim);
+    return;
+  } else if (v->isa<tensor::Tensor>()) {
     tensor_ptr = v->cast<tensor::TensorPtr>();
     if (tensor_ptr->is_parameter()) {
       tensor_mask = kParameterWeightTensorMask;

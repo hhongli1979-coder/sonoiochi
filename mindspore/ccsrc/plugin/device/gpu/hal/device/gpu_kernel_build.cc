@@ -64,9 +64,13 @@ void CreateGPUKernel(const std::vector<CNodePtr> &kernels) {
   std::vector<AnfNodePtr> akg_nodes;
   for (const auto &kernel : kernels) {
     MS_EXCEPTION_IF_NULL(kernel);
-    std::string kernel_name = common::AnfAlgo::GetCNodeName(kernel);
-    if (kernel_name == prim::kPrimTupleGetItem->name() || kernel_name == prim::kPrimMakeTuple->name() ||
-        kernel_name == prim::kPrimDepend->name() || kernel_name == prim::kPrimStateSetItem->name()) {
+    // Need backoff to create CPU kernel.
+    if (AnfAlgo::IsKernelSelectBackoffOp(kernel)) {
+      continue;
+    }
+    const mindspore::HashSet<PrimitivePtr, PrimitiveHasher, PrimitiveEqual> virtual_prims = {
+      prim::kPrimTupleGetItem, prim::kPrimMakeTuple, prim::kPrimDepend, prim::kPrimStateSetItem};
+    if (IsOneOfPrimitiveCNode(kernel, virtual_prims)) {
       continue;
     }
 
@@ -87,6 +91,7 @@ void CreateGPUKernel(const std::vector<CNodePtr> &kernels) {
     } else if (!common::AnfAlgo::IsControlOpExecInBackend(kernel)) {
       std::shared_ptr<kernel::NativeGpuKernelMod> gpu_kernel_mod = nullptr;
       bool new_factory = true;
+      const auto &kernel_name = common::AnfAlgo::GetCNodeName(kernel);
       if (kernel::Factory<kernel::NativeGpuKernelMod>::Instance().IsRegistered(kernel_name)) {
         gpu_kernel_mod = kernel::Factory<kernel::NativeGpuKernelMod>::Instance().Create(kernel_name);
       } else {
@@ -128,9 +133,11 @@ void CreateGPUKernel(const std::vector<CNodePtr> &kernels) {
         if (!gpu_kernel_mod->Init(args.op, args.inputs, args.outputs)) {
           MS_LOG(EXCEPTION) << "Initialize gpu kernel op[" << kernel->fullname_with_scope() << "] failed.";
         }
-        if (gpu_kernel_mod->Resize(args.op, args.inputs, args.outputs, inputs_tensor_map) ==
-            kernel::KRET_RESIZE_FAILED) {
-          MS_LOG(EXCEPTION) << "gpu kernel op[" << kernel->fullname_with_scope() << "] Resize failed.";
+        if (!kernel::IfNeedSkipResize(kernel)) {
+          if (gpu_kernel_mod->Resize(args.op, args.inputs, args.outputs, inputs_tensor_map) ==
+              kernel::KRET_RESIZE_FAILED) {
+            MS_LOG(EXCEPTION) << "gpu kernel op[" << kernel->fullname_with_scope() << "] Resize failed.";
+          }
         }
         session::AnfRuntimeAlgorithm::SetKernelMod(gpu_kernel_mod, kernel.get());
       }

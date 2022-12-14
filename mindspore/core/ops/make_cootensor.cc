@@ -47,10 +47,12 @@ AbstractBasePtr MakeCOOTensorInfer(const abstract::AnalysisEnginePtr &, const Pr
   CheckSparseIndicesDtype(indices_dtype, "Indices");
 
   auto indices_shp = indices->shape()->shape();
-  CheckSparseShape(indices_shp.size(), kSizeTwo, "Indices");
-
   auto values_shp = values->shape()->shape();
-  CheckSparseShape(values_shp.size(), kSizeOne, "Values");
+  if (IsShapeEmpty(indices_shp) && IsShapeEmpty(values_shp)) {
+    MS_LOG(DEBUG) << "Constructing empty COOTensor! Ignore further shape check.";
+    std::vector<abstract::AbstractBasePtr> element_list{indices, values, dense_shape};
+    return std::make_shared<abstract::AbstractCOOTensor>(element_list);
+  }
 
   for (const auto &elem_type : dense_shape->ElementsType()) {
     if (!elem_type->isa<Int>()) {

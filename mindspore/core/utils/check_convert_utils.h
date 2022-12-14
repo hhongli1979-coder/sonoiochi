@@ -38,7 +38,6 @@ namespace mindspore {
 typedef std::pair<std::map<std::string, int64_t>, std::map<int64_t, std::string>> AttrConverterPair;
 typedef std::map<std::string, std::vector<int64_t>> ShapeMap;
 constexpr auto kShape = "shape";
-constexpr auto kMinShape = "min_shape";
 constexpr auto kMaxShape = "max_shape";
 
 enum CompareEnum : int64_t {
@@ -289,6 +288,9 @@ class MS_CORE_API CheckAndConvertUtils {
                                           const std::vector<int64_t> &check_shape, const std::string &prim_name);
   static TypePtr CheckTensorTypeSame(const std::map<std::string, TypePtr> &types, const std::set<TypePtr> &check_list,
                                      const std::string &prim_name);
+  // Return Tensor type
+  static TypePtr CheckMathBinaryOpTensorType(const std::map<std::string, TypePtr> &types,
+                                             const std::set<TypePtr> &check_list, const std::string &prim_name);
   static ShapeVector CheckTensorIntValue(const std::string &type_name, const ValuePtr &value,
                                          const std::string &prim_name);
   static TypePtr CheckTensorTypeValid(const std::string &type_name, const TypePtr &type,
@@ -320,17 +322,15 @@ class MS_CORE_API CheckAndConvertUtils {
                                             const std::string &prim_name);
   static std::vector<int64_t> CheckListInt(const std::string &arg_name, const ValuePtr &attr,
                                            const std::string &prim_name);
-  static void CheckMinMaxShape(const ShapeVector &shape, ShapeVector *min_shape, ShapeVector *max_shape);
   static int64_t GetAndCheckFormat(const ValuePtr &value);
   static size_t GetRemoveMonadAbsNum(const AbstractBasePtrList &abs_list);
   static void CheckInputArgs(const std::vector<AbstractBasePtr> &input_args, const CompareEnum compare_operator,
                              const int64_t match_value, const std::string &prim_name);
   static bool HasDynamicShapeInput(const AbstractBasePtrList &abs_list);
   static void GetFormatStringVal(const PrimitivePtr &prim, std::string *format);
-  static void CheckAbstractShapeSame(const AbstractBasePtr &abs1, const AbstractBasePtr &abs2,
-                                     const std::string &prim_name, const std::string &name1, const std::string &name2);
-  static void CheckAbstractTypeIdSame(const AbstractBasePtr &abs1, const AbstractBasePtr &abs2,
-                                      const std::string &prim_name, const std::string &name1, const std::string &name2);
+  static size_t CheckAbstractShapeSame(const std::vector<AbstractBasePtr> &abs_list);
+  static size_t CheckAbstractTypeSame(const std::vector<AbstractBasePtr> &abs_list);
+  static bool CheckValueSame(const ValuePtr &value_1, const ValuePtr &value_2);
 
  private:
   static TypePtr _CheckTypeSame(const std::map<std::string, TypePtr> &args, const std::string &prim_name,

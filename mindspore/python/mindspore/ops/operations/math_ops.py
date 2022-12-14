@@ -6471,7 +6471,7 @@ class Lgamma(Primitive):
         TypeError: If dtype of input x is not one of: float16, float32, float64.
 
     Supported Platforms:
-        ``GPU``
+        ``GPU`` ``CPU``
 
     Examples:
         >>> x = Tensor(np.array([0.5, 3.2, 8.5]), mindspore.float32)
@@ -6508,7 +6508,7 @@ class Digamma(Primitive):
         TypeError: If dtype of input x is not float16 or float32 or float64.
 
     Supported Platforms:
-        ``GPU``
+        ``GPU`` ``CPU``
 
     Examples:
         >>> x = Tensor(np.array([1.5, 0.5, 9]).astype(np.float16))
@@ -6529,7 +6529,7 @@ class Polygamma(Primitive):
     Computes the :math:`a^{th}` derivative of the polygamma function on `x`.
 
     .. math::
-    \psi^{(a)}(x) = \frac{d^{(a)}}{dx^{(a)}} \psi(x)
+        \psi^{(a)}(x) = \frac{d^{(a)}}{dx^{(a)}} \psi(x)
 
     Inputs:
         - **a** (Tensor) - The order of the polygamma function, types: int32, int64.
@@ -6544,7 +6544,7 @@ class Polygamma(Primitive):
         TypeError: If dtype of input a is not one of: int32, int64.
 
     Supported Platforms:
-        ``GPU``
+        ``GPU`` ``CPU``
 
     Examples:
         >>> x = Tensor(np.array([1.0, -0.5]), mindspore.float32)
@@ -7360,8 +7360,11 @@ class TrilIndices(Primitive):
 
 class MatrixTriangularSolve(Primitive):
     r"""
-    Returns a new tensor with the solotion of a linear equation system with an
+    Returns a new tensor with the solution of a linear equation system with an
     upper or lower triangular matrix.
+
+    Note:
+        Only GPU platforms now support the broadcast mechanism.
 
     Args:
         lower (bool, optional): If True, the innermost matrices in `matrix` is
@@ -7381,12 +7384,13 @@ class MatrixTriangularSolve(Primitive):
     Raises:
         TypeError: If `matrix` or `rhs` is not a Tensor.
         TypeError: If `lower` or `adjoint` is not bool.
-        ValueError: If the batch sizes of `matrix` and `rhs` are not equal.
+        ValueError: For GPU platform, if the batch sizes of `matrix` and `rhs` do not satisfy broadcasting rules.
+            For other platforms, if the batch sizes of `matrix` and `rhs` are not equal.
         ValueError: If the inner-most 2 dimensions of `matrix` are not equal.
         ValueError: If the second-last dimensions of `matrix` and `rhs` are not equal.
 
     Supported Platforms:
-        ``Ascend`` ``CPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> matrix_triangular_solve = ops.MatrixTriangularSolve(lower=True, adjoint=False)
@@ -7825,21 +7829,23 @@ class Ormqr(Primitive):
     r"""
     Computes the matrix-matrix multiplication of a product of Householder matrices with a general matrix.
     Multiplies a(m, n) matrix C (given by other) with a matrix Q, where Q is represented using Householder
-    reflectors (x, tau), which is the output of torch.geqrf().
+    reflectors (x, tau), which is the output of geqrf().
 
     Args:
         left (bool, optional): controls the order of multiplication. If true, compute op(Q)*C.
-                               If false, compute C*op(Q). Default: True.
+            If false, compute C*op(Q). Default: True.
         transpose(bool, optional): controls whether the matrix Q is conjugate transposed or not.Default: False.
 
     Inputs:
-        - **x** (Tensor) - Tensor of shape: (*, mn, k) where mn equals to m or n depending on the left.
-          with float32, float64, complex64 and complex128 data type.
-        - **tau** (Tensor) - Tensor of shape (*, min(mn, k)) which have the same type as x.
-        - **other** (Tensor) - tensor of shape (*, m, n) where * is zero or more batch dimensions.
+        - **x** (Tensor) - Tensor of shape: (*, mn, k) where mn equals to m or n depending on the the args of `left`,
+          and `*` is zero or more batch dimensions.
+        - **tau** (Tensor) - Tensor of shape (*, min(mn, k)) where `*` is zero or more batch dimensions,
+          and its type is the same as `x`.
+        - **other** (Tensor) - Tensor of shape (*, m, n) where `*` is zero or more batch dimensions,
+          and its type is the same as `x`.
 
     Outputs:
-        - **y** (Tensor) - the output Tensor.
+        - **y** (Tensor) - the output Tensor, has the same shape and data type as `other`.
 
     Raises:
         TypeError: If `x` or `tau` or `other` is not Tensor.
@@ -7898,6 +7904,8 @@ class Roll(Primitive):
         >>> op = ops.Roll(shift=-1, axis=0)
         >>> output = op(input_x)
         >>> print(output)
+        [[5. 6. 7. 8. 9.]
+         [0. 1. 2. 3. 4.]]
     """
 
     @prim_attr_register

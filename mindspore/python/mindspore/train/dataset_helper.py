@@ -95,6 +95,8 @@ class _DataWrapper(nn.Cell):
         self.get_next = P.GetNext(
             dataset_types, dataset_shapes, len(dataset_types), queue_name)
         self.network = network
+        if isinstance(network, nn.Cell) and network.jit_config_dict:
+            self._jit_config_dict = network.jit_config_dict
 
     def construct(self):
         outputs = self.get_next()
@@ -394,9 +396,9 @@ class DatasetHelper:
         """Continue to send data to device at the beginning of epoch."""
         self.iter.continue_send()
 
-    def _reset(self, step):
-        """Reset the dataset to the provided step."""
-        self.iter._reset(step)  # pylint: disable=W0212
+    def _reset(self, step, epoch):
+        """Reset the dataset to the provided step and epoch."""
+        self.iter._reset(step, epoch)  # pylint: disable=W0212
 
     def get_data_info(self):
         """

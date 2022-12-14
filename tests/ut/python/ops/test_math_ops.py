@@ -423,6 +423,42 @@ class LdexpFunc(nn.Cell):
         return self.ldexp(x, other)
 
 
+class BlockDiagFunc(nn.Cell):
+    def __init__(self):
+        super(BlockDiagFunc, self).__init__()
+        self.block_diag = ops.block_diag
+
+    def construct(self, x1, x2, x3, x4, x5):
+        return self.block_diag(x1, x2, x3, x4, x5)
+
+
+class AtLeast1DFunc(nn.Cell):
+    def __init__(self):
+        super(AtLeast1DFunc, self).__init__()
+        self.atleast_1d = ops.atleast_1d
+
+    def construct(self, x1, x2, x3):
+        return self.atleast_1d([x1, x2, x3])
+
+
+class DstackFunc(nn.Cell):
+    def __init__(self):
+        super(DstackFunc, self).__init__()
+        self.dstack = ops.dstack
+
+    def construct(self, x1, x2):
+        return self.dstack([x1, x2])
+
+
+class DiffFunc(nn.Cell):
+    def __init__(self):
+        super(DiffFunc, self).__init__()
+        self.diff = ops.diff
+
+    def construct(self, x):
+        return self.diff(x)
+
+
 class AtLeast2DFunc(nn.Cell):
     def __init__(self):
         super(AtLeast2DFunc, self).__init__()
@@ -430,6 +466,24 @@ class AtLeast2DFunc(nn.Cell):
 
     def construct(self, x1, x2, x3):
         return self.atleast_2d([x1, x2, x3])
+
+
+class CartesianProdFunc(nn.Cell):
+    def __init__(self):
+        super(CartesianProdFunc, self).__init__()
+        self.cartesian_prod = ops.cartesian_prod
+
+    def construct(self, x1, x2):
+        return self.cartesian_prod(x1, x2)
+
+
+class AtLeast3DFunc(nn.Cell):
+    def __init__(self):
+        super(AtLeast3DFunc, self).__init__()
+        self.atleast_3d = ops.atleast_3d
+
+    def construct(self, x1, x2, x3):
+        return self.atleast_3d([x1, x2, x3])
 
 
 class VstackFunc(nn.Cell):
@@ -441,6 +495,24 @@ class VstackFunc(nn.Cell):
         return self.vstack([x1, x2])
 
 
+class CombinationsFunc(nn.Cell):
+    def __init__(self):
+        super(CombinationsFunc, self).__init__()
+        self.combinations = ops.combinations
+
+    def construct(self, x):
+        return self.combinations(x)
+
+
+class DistFunc(nn.Cell):
+    def __init__(self):
+        super(DistFunc, self).__init__()
+        self.dist = ops.dist
+
+    def construct(self, input_x, input_y):
+        return self.dist(input_x, input_y)
+
+
 class CopysignFunc(nn.Cell):
     def __init__(self):
         super(CopysignFunc, self).__init__()
@@ -450,6 +522,24 @@ class CopysignFunc(nn.Cell):
         return self.copysign(x, other)
 
 
+class ChainMatmulFunc(nn.Cell):
+    def __init__(self):
+        super(ChainMatmulFunc, self).__init__()
+        self.chain_matmul = ops.chain_matmul
+
+    def construct(self, x1, x2, x3):
+        return self.chain_matmul(x1, x2, x3)
+
+
+class HannWindowFunc(nn.Cell):
+    def __init__(self):
+        super(HannWindowFunc, self).__init__()
+        self.hann_window = ops.hann_window
+
+    def construct(self, window_length):
+        return self.hann_window(window_length)
+
+
 class HypotFunc(nn.Cell):
     def __init__(self):
         super(HypotFunc, self).__init__()
@@ -457,6 +547,16 @@ class HypotFunc(nn.Cell):
 
     def construct(self, x1, x2):
         y = self.hypot_(x1, x2)
+        return y
+
+
+class NanSumFunc(nn.Cell):
+    def __init__(self):
+        super(NanSumFunc, self).__init__()
+        self.nansum = ops.function.math_func.nansum
+
+    def construct(self, x, axes):
+        y = self.nansum(x, axes)
         return y
 
 
@@ -488,6 +588,15 @@ class LogAddExp2Func(nn.Cell):
     def construct(self, x1, x2):
         y = self.logaddexp2(x1, x2)
         return y
+
+
+class KaiserWindowFunc(nn.Cell):
+    def __init__(self):
+        super(KaiserWindowFunc, self).__init__()
+        self.kaiser_window = ops.kaiser_window
+
+    def construct(self, window_length):
+        return self.kaiser_window(window_length)
 
 
 class AddmvFunc(nn.Cell):
@@ -755,8 +864,42 @@ test_case_math_ops = [
                         Tensor(np.array([1, 2, 3, 4]), dtype=ms.int32)],
         'skip': ['backward']
     }),
+    ('BlockDiag', {
+        'block': BlockDiagFunc(),
+        'desc_inputs': [Tensor(np.array([[4], [3], [2]]), ms.int32),
+                        Tensor(np.array([7, 6, 5]), ms.int32),
+                        Tensor(np.array(1), ms.int32),
+                        Tensor(np.array([[5, 4, 3], [2, 1, 0]]), ms.int32),
+                        Tensor(np.array([[8, 7], [7, 8]]), ms.int32)]
+    }),
+    ('AtLeast1D', {
+        'block': AtLeast1DFunc(),
+        'desc_inputs': [Tensor(np.array([[1, 1, 1], [1, 1, 1]]), ms.float64),
+                        Tensor(np.array(1), ms.float64),
+                        Tensor(np.array([1, 1, 1, 1, 1]), ms.float64)]
+    }),
+    ('Dstack', {
+        'block': DstackFunc(),
+        'desc_inputs': [Tensor(np.array([1, 2, 3]), ms.float32),
+                        Tensor(np.array([4, 5, 6]), ms.float32)]
+    }),
+    ('Diff', {
+        'block': DiffFunc(),
+        'desc_inputs': [Tensor(np.array([1, 3, -1, 0, 4]), ms.int32)]
+    }),
     ('AtLeast2D', {
         'block': AtLeast2DFunc(),
+        'desc_inputs': [Tensor(np.array([[1, 1, 1], [1, 1, 1]]), ms.float64),
+                        Tensor(np.array(1), ms.float64),
+                        Tensor(np.array([1, 1, 1, 1, 1]), ms.float64)]
+    }),
+    ('CartesianProd', {
+        'block': CartesianProdFunc(),
+        'desc_inputs': [Tensor(np.array([1, 2]), ms.int32),
+                        Tensor(np.array([5]), ms.int32)]
+    }),
+    ('AtLeast3D', {
+        'block': AtLeast3DFunc(),
         'desc_inputs': [Tensor(np.array([[1, 1, 1], [1, 1, 1]]), ms.float64),
                         Tensor(np.array(1), ms.float64),
                         Tensor(np.array([1, 1, 1, 1, 1]), ms.float64)]
@@ -766,15 +909,38 @@ test_case_math_ops = [
         'desc_inputs': [Tensor(np.array([1, 2, 3]), ms.int32),
                         Tensor(np.array([4, 5, 6]), ms.int32)]
     }),
+    ('Combinations', {
+        'block': CombinationsFunc(),
+        'desc_inputs': [Tensor(np.array([1, 3, -1, 0, 4]), ms.int32)]
+    }),
+    ('Dist', {
+        'block': DistFunc(),
+        'desc_inputs': [Tensor(np.array([[[1, 1], [2, 2]]]), ms.float32),
+                        Tensor(np.array([[[3, 3], [3, 3]]]), ms.float32)]
+    }),
     ('Copysign', {
         'block': CopysignFunc(),
         'desc_inputs': [Tensor(np.array([[0.3, -0.7], [0.5, 0.5]])),
                         Tensor(np.array([[-0.4, 0.6], [0.4, -0.6]]))]
     }),
+    ('ChainMatmul', {
+        'block': ChainMatmulFunc(),
+        'desc_inputs': [Tensor(np.array([[1, 1], [1, 1]]), ms.float64),
+                        Tensor(np.array([[1], [1]]), ms.float64),
+                        Tensor(np.array([[1]]), ms.float64)]
+    }),
+    ('HannWindow', {
+        'block': HannWindowFunc(),
+        'desc_inputs': [5]
+    }),
     ('LogAddExp2', {
         'block': LogAddExp2Func(),
         'desc_inputs': [Tensor(np.array([1.0, 2.0, 3.0], np.float16)), Tensor(np.array([2.0], np.float16))],
         'desc_bprop': [Tensor(np.array([1.0, 2.0, 3.0], np.float16)), Tensor(np.array([2.0], np.float16))],
+    }),
+    ('KaiserWindow', {
+        'block': KaiserWindowFunc(),
+        'desc_inputs': [5]
     }),
     ('LogAddExp', {
         'block': LogAddExpFunc(),
@@ -890,6 +1056,10 @@ test_case_math_ops = [
         'block': RemainderNet(),
         'desc_inputs': [Tensor(np.array([-1.0, 5.0, 6.0]), ms.float32), Tensor(np.array([3.0, 2.0, 3.0]), ms.float32)],
         'skip': ['backward']}),
+    ('NanSum', {
+        'block': NanSumFunc(),
+        'desc_inputs': [Tensor(np.array([1.0, 2.0, 3.0], np.float32)), int(0)],
+        'desc_bprop': [Tensor(np.array([1.0, 2.0, 3.0], np.float32))]}),
 ]
 
 test_case_lists = [test_case_math_ops]

@@ -35,8 +35,9 @@
 #include "utils/ordered_map.h"
 #include "utils/ordered_set.h"
 #include "base/effect_info.h"
-#include "mindspore/core/ops/core_ops.h"
+#include "ops/core_ops.h"
 #include "abstract/abstract_value.h"
+#include "pipeline/jit/debug/trace.h"
 
 namespace mindspore {
 namespace pipeline {
@@ -524,6 +525,27 @@ class SideEffectFinder {
     return GetGraphsFromTuple(func_tuple);
   }
 
+  FuncGraphPtr GetGraphFromSwitchWithDeadNode(const CNodePtr &cnode) {
+    auto node = cnode->inputs()[0];
+    MS_EXCEPTION_IF_NULL(node);
+    if (!IsPrimitiveCNode(node, prim::kPrimSwitch)) {
+      return nullptr;
+    }
+    const auto &inputs = node->cast<CNodePtr>()->inputs();
+    auto cond_node = inputs[kSwitchCondIndex];
+    auto cond_abs = cond_node->abstract();
+    MS_EXCEPTION_IF_NULL(cond_abs);
+    auto cond_abs_val = cond_abs->BuildValue();
+    MS_EXCEPTION_IF_NULL(cond_abs_val);
+    if (cond_abs_val == kAnyValue) {
+      return nullptr;
+    }
+    auto cond_abs_bool_val = dyn_cast<BoolImm>(cond_abs_val);
+    MS_EXCEPTION_IF_NULL(cond_abs_bool_val);
+    auto branch = cond_abs_bool_val->value() ? inputs[kSwitchTrueBranchIndex] : inputs[kSwitchFalseBranchIndex];
+    return GetValueNode<FuncGraphPtr>(branch);
+  }
+
   // Get and trace graphs from a tuple of func node for switch_layer.
   std::vector<FuncGraphPtr> GetGraphsFromTuple(const AnfNodePtr &func_tuple) {
     // The func tuple maker.
@@ -541,6 +563,11 @@ class SideEffectFinder {
     // Trace tuple returned from func graph call.
     auto cnode = dyn_cast<CNode>(func_tuple);
     auto func_graph = GetFuncGraph(cnode);
+    if (func_graph != nullptr) {
+      return GetGraphsFromTuple(func_graph->output());
+    }
+    // Trace tuple returned from func graph call including switch with dead node.
+    func_graph = GetGraphFromSwitchWithDeadNode(cnode);
     if (func_graph != nullptr) {
       return GetGraphsFromTuple(func_graph->output());
     }
@@ -897,33 +924,41 @@ class SideEffectFinder {
 
   // Trace an AnfNode for effect info.
   EffectInfo TraceEffectInfo(const AnfNodePtr &node) {
-    if (node != nullptr) {
-      // Trace cnode.
-      auto cnode = node->cast<CNodePtr>();
-      if (cnode != nullptr) {
-        return TraceEffectInfo(cnode);
-      }
+    MS_EXCEPTION_IF_NULL(node);
+    // Trace cnode.
+    auto cnode = node->cast<CNodePtr>();
+    if (cnode != nullptr) {
+      return TraceEffectInfo(cnode);
+    }
 
-      // Trace parameter.
-      auto para = node->cast<ParameterPtr>();
-      if (para != nullptr) {
-        return TraceEffectInfo(para);
-      }
+    // Trace parameter.
+    auto para = node->cast<ParameterPtr>();
+    if (para != nullptr) {
+      return TraceEffectInfo(para);
+    }
 
-      // Trace primitive.
-      auto prim = GetPrimitiveWithoutDoSignature(node);
-      if (prim != nullptr) {
-        return GetPrimEffectInfo(prim);
-      }
+    // Trace primitive.
+    auto prim = GetPrimitiveWithoutDoSignature(node);
+    if (prim != nullptr) {
+      return GetPrimEffectInfo(prim);
+    }
 
-      // Trace func graph.
-      auto graph = GetValueNode<FuncGraphPtr>(node);
-      if (graph != nullptr) {
-        return GetEffectInfo(graph);
-      }
+    // Trace func graph.
+    auto graph = GetValueNode<FuncGraphPtr>(node);
+    if (graph != nullptr) {
+      return GetEffectInfo(graph);
+    }
+
+    // Other ValueNode has no side effects. For example: ValueNode<ClassType> node.
+    //  node1 = ValueNode<ClassType> class 'mindspore.ops.operations.debug_ops.Print'
+    //  node2 = _get_cache_prim(node1) // the node has side effects.
+    if (node->isa<ValueNode>()) {
+      MS_LOG(DEBUG) << "The ValueNode has no side effect: " << node->DebugString();
+      return {EffectInfo::kDetected, false, false, false};
     }
     // Something is wrong if we reached here.
-    MS_LOG(WARNING) << "EffectInfo untraceable: node is a nullptr.";
+    MS_LOG(WARNING) << "The effect info of the node is untraceable: " << node->DebugString()
+                    << ".\nLine:" << trace::GetDebugInfo(node->debug_info());
     return {EffectInfo::kDetected, false, false, false};
   }
 
