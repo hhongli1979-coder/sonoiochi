@@ -42,30 +42,29 @@ class ParallelLiteActor : public LiteOpActor {
   int PostInit() override;
   mindspore::OpContext<lite::Tensor> *OpContext() const { return op_context_; }
   inline void SetOpContext(mindspore::OpContext<lite::Tensor> *op_context) { op_context_ = op_context; }
-  void AddKernelsActor(const std::shared_ptr<KernelsActor> &kernels_actor) { kernels_actors_.push_back(kernels_actor); }
+  void AddKernelsActor(KernelsActor *kernels_actor) { kernels_actors_.emplace_back(kernels_actor); }
   void SetBeginReadlyIndexs(const std::vector<size_t> &readly_indexs) { begin_readly_indexs_ = readly_indexs; }
-  void CheckReadyActors(const std::vector<size_t> &indices);
   void AddOutputDataCount();
   int KernelActorInit();
+  std::vector<ParallelBase *> begin_readly_tasks_;
+  std::vector<KernelsActor *> kernels_actors_;
 
  private:
   void DelKernelsActors();
 
  private:
-  std::vector<std::shared_ptr<KernelsActor>> kernels_actors_;
   mindspore::OpContext<lite::Tensor> *op_context_ = nullptr;
   std::vector<size_t> begin_readly_indexs_{};
   std::atomic<int> output_data_count_ = 0;
   bool finish_ = true;
 };
 
-class KernelsActor : public ActorBase {
+class KernelsActor : public ParallelBase {
  public:
-  explicit KernelsActor(ParallelLiteActor *parallel_lite_actor, const std::string &op_name,
-                        const std::vector<kernel::KernelExec *> &nodes)
-      : ActorBase(op_name), parallel_lite_actor_(parallel_lite_actor), nodes_(nodes) {}
-  ~KernelsActor() override = default;
-  void Run();
+  explicit KernelsActor(ParallelLiteActor *parallel_lite_actor, const std::vector<kernel::KernelExec *> &nodes)
+      : parallel_lite_actor_(parallel_lite_actor), nodes_(nodes) {}
+  ~KernelsActor() = default;
+  void Run(std::vector<ParallelBase *> *next_kernels) override;
   void AddOutputDataArrows(DataArrowPtr data_arrow) { output_data_arrows_.push_back(data_arrow); }
   void AddOutputData(OpDataPtr<Tensor> data) { outputs_data_.push_back(data); }
   void AddResultsIndex(size_t result) { results_index_.push_back(result); }
@@ -79,6 +78,8 @@ class KernelsActor : public ActorBase {
       is_single_in_ = false;
     }
   }
+  void SetActorMgr(std::shared_ptr<ActorMgr> actor_mgr) { actor_mgr_ = actor_mgr; }
+  std::shared_ptr<ActorMgr> GetActorMgr() { return actor_mgr_; }
   void SetOutActorIndexs(const std::vector<size_t> &out_indexs) { out_actors_indexs_ = out_indexs; }
   bool GetReady() {
     if (is_single_in_) {
@@ -92,12 +93,19 @@ class KernelsActor : public ActorBase {
   inline void ClearReady() { ready_ = 0; }
   void SetIsSignleIn(bool flag) { is_single_in_ = flag; }
   void SetHaveOutput(bool flag) { have_output_ = true; }
+  std::vector<size_t> out_actors_indexs_{};
+  bool is_single_in_ = false;
+  std::vector<KernelsActor *> readly_tasks_;
+  std::vector<size_t> readly_kernel_acotrs_;
+  std::vector<KernelsActor *> no_readly_tasks_;
+  std::vector<size_t> no_readly_kernel_acotrs_;
+  std::shared_ptr<ActorMgr> actor_mgr_;
 
  private:
   // The op data.
   ParallelLiteActor *parallel_lite_actor_ = nullptr;
   std::vector<kernel::KernelExec *> nodes_{};
-  std::vector<size_t> out_actors_indexs_{};
+
   std::vector<size_t> in_actors_indexs_{};
 
   std::vector<size_t> results_index_{};
@@ -105,7 +113,7 @@ class KernelsActor : public ActorBase {
   std::vector<OpDataPtr<Tensor>> outputs_data_{};
 
   std::atomic<int> ready_ = 0;  // This flag is used to reduce message communication
-  bool is_single_in_ = false;
+
   int in_actors_num_ = 0;
 
   bool have_output_ = false;

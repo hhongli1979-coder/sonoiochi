@@ -64,6 +64,11 @@ class ParallelWorker : public Worker {
   bool RunQueueActorTask();
   ParallelThreadPool *parallel_pool_{nullptr};
 };
+typedef struct {
+  std::vector<ParallelBase *> *async_queue_;
+  std::mutex *mutex_;
+  std::vector<ParallelBase *> *tasks_content_;
+} AsyncTaskContent;
 
 class ParallelThreadPool : public ActorThreadPool {
  public:
@@ -95,14 +100,28 @@ class ParallelThreadPool : public ActorThreadPool {
     }
     MS_LOG(INFO) << "delete workers.";
     workers_.clear();
-    tasks_size_ = 0;
+
     if (tasks_) {
       delete[] tasks_;
+      tasks_ = nullptr;
     }
+    if (async_tasks_) {
+      delete[] async_tasks_;
+      async_tasks_ = nullptr;
+    }
+    if (async_tasks_content_) {
+      for (int i = 0; i < async_tasks_size_; i++) {
+        delete[] async_tasks_content_[i].tasks_content_;
+      }
+      delete[] async_tasks_content_;
+      async_tasks_content_ = nullptr;
+    }
+    tasks_size_ = 0;
   }
-
+  int thread_id_task_index();
   int ParallelLaunch(const Func &func, Content content, int task_num) override;
-
+  // int AsyncParallelLaunch(const Func &func, int task_num) override ;
+  int AsyncParallelLaunch(std::vector<ParallelBase *> *kernels, bool swap) override;
   void PushActorToQueue(ActorBase *actor) override {
     if (!actor) {
       return;
@@ -117,8 +136,8 @@ class ParallelThreadPool : public ActorThreadPool {
 #endif
     }
     THREAD_DEBUG("actor[%s] enqueue success", actor->GetAID().Name().c_str());
-    size_t size = workers_.size() > tasks_size_ ? tasks_size_ : workers_.size();
-    for (size_t i = 0; i < size; i++) {
+    int size = static_cast<int>(workers_.size()) > tasks_size_ ? tasks_size_ : workers_.size();
+    for (int i = 0; i < size; i++) {
       workers_[i]->Active();
     }
   }
@@ -126,7 +145,7 @@ class ParallelThreadPool : public ActorThreadPool {
   inline bool RunTaskOnce(int start, int end);
 
   bool RunParallel();
-
+  bool RunAsyncTask();
   size_t tasks_size() const { return tasks_size_; }
 
  private:
@@ -135,8 +154,17 @@ class ParallelThreadPool : public ActorThreadPool {
 
   std::atomic_int tasks_start_ = 0;
   std::atomic_int tasks_end_ = 0;
+
+  ParallelTask *async_tasks_;
+  AsyncTaskContent *async_tasks_content_;
+  std::vector<ParallelBase *> async_queue_;
+  std::vector<ParallelBase *> *async_queue_tmps_;
+  std::mutex async_queue_mutex_;
+  std::atomic_int async_tasks_end_ = 0;
+  int async_tasks_size_ = 0;
+
   ParallelTask *tasks_;
-  size_t tasks_size_ = 0;
+  int tasks_size_ = 0;
 };
 }  // namespace mindspore
 #endif  // MINDSPORE_CORE_MINDRT_RUNTIME_PARALLEL_THREADPOOL_H_
