@@ -44,6 +44,7 @@ struct KernelBuildInfoItem {
   std::vector<std::string> formats;
   std::vector<TypeId> device_types;
   std::vector<std::string> reshape_types;
+  std::vector<KernelObjectType> object_types;
 };
 class HostCheck {
  public:

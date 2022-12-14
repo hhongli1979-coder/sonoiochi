@@ -386,6 +386,12 @@ void TbeKernelSelect::PrintSupportedFormatDtype(const SupportFormatDType &suppor
     (void)copy(input.begin(), input.end(), std::ostream_iterator<std::string>(ss, ","));
     MS_LOG(INFO) << "[ " << ss.str() << " ]";
   }
+  MS_LOG(INFO) << "==============input object type=============";
+  for (auto input : support_format_dtype.input_object_types) {
+    std::stringstream ss;
+    (void)copy(input.begin(), input.end(), std::ostream_iterator<std::string>(ss, ","));
+    MS_LOG(INFO) << "[ " << ss.str() << " ]";
+  }
   MS_LOG(INFO) << "==============output dtype=============";
   for (auto input : support_format_dtype.output_dtypes) {
     std::stringstream ss;
@@ -394,6 +400,12 @@ void TbeKernelSelect::PrintSupportedFormatDtype(const SupportFormatDType &suppor
   }
   MS_LOG(INFO) << "==============output format=============";
   for (auto input : support_format_dtype.output_formats) {
+    std::stringstream ss;
+    (void)copy(input.begin(), input.end(), std::ostream_iterator<std::string>(ss, ","));
+    MS_LOG(INFO) << "[ " << ss.str() << " ]";
+  }
+  MS_LOG(INFO) << "==============output object type=============";
+  for (auto input : support_format_dtype.output_object_types) {
     std::stringstream ss;
     (void)copy(input.begin(), input.end(), std::ostream_iterator<std::string>(ss, ","));
     MS_LOG(INFO) << "[ " << ss.str() << " ]";
@@ -459,6 +471,7 @@ void TbeKernelSelect::GenerateKernelBuildInfo(const SupportFormatDType &support_
       auto op_io_info = op_info_->inputs_ptr().at(io_index);
       auto support_dtype = support_format_dtype.input_dtypes.at(io_index).at(support_index);
       auto support_format = support_format_dtype.input_formats.at(io_index).at(support_index);
+      auto support_object_type = support_format_dtype.input_object_types.at(io_index).at(support_index);
       if (!dyn_input_sizes.empty()) {
         if (io_index >= dyn_input_sizes.size()) {
           MS_LOG(EXCEPTION) << "Io index should be less than the dynamic input's size, node name: " << full_name_;
@@ -466,13 +479,14 @@ void TbeKernelSelect::GenerateKernelBuildInfo(const SupportFormatDType &support_
           dynamic_input_num = dyn_input_sizes[io_index] > 0 ? dyn_input_sizes[io_index] : 1;
         }
       }
-      ConstructIOKernelBuildInfo(op_io_info, support_dtype, support_format, dynamic_input_num, &input_kernel_build_info,
-                                 &io_index, &real_put_index);
+      ConstructIOKernelBuildInfo(op_io_info, support_dtype, support_format, support_object_type, dynamic_input_num,
+                                 &input_kernel_build_info, &io_index, &real_put_index);
     }
     for (size_t io_index = 0, real_put_index = 0; real_put_index < real_output_num && io_index < op_info_output_num;) {
       auto op_io_info = op_info_->outputs_ptr().at(io_index);
       auto support_dtype = support_format_dtype.output_dtypes.at(io_index).at(support_index);
       auto support_format = support_format_dtype.output_formats.at(io_index).at(support_index);
+      auto support_object_type = support_format_dtype.output_object_types.at(io_index).at(support_index);
       int64_t dynamic_output_num = dynamic_input_num;
       if (op_io_info->param_type() == kDynamic) {
         if (op_info_->outputs_ptr().size() != 1) {
@@ -481,7 +495,7 @@ void TbeKernelSelect::GenerateKernelBuildInfo(const SupportFormatDType &support_
         }
         dynamic_output_num = SizeToLong(real_output_num);
       }
-      ConstructIOKernelBuildInfo(op_io_info, support_dtype, support_format, dynamic_output_num,
+      ConstructIOKernelBuildInfo(op_io_info, support_dtype, support_format, support_object_type, dynamic_output_num,
                                  &output_kernel_build_info, &io_index, &real_put_index);
     }
     ConstructKernelBuildInfo(input_kernel_build_info, output_kernel_build_info);
@@ -490,6 +504,7 @@ void TbeKernelSelect::GenerateKernelBuildInfo(const SupportFormatDType &support_
 
 void TbeKernelSelect::ConstructKernelBuildInfo(const KernelBuildInfoItem &input_kernel_build_info,
                                                const KernelBuildInfoItem &output_kernel_build_info) {
+  // here for tbe object type
   auto builder = KernelBuildInfo::KernelBuildInfoBuilder();
   builder.SetProcessor(AICORE);
   builder.SetOpPattern(op_info_->op_pattern());
@@ -497,19 +512,23 @@ void TbeKernelSelect::ConstructKernelBuildInfo(const KernelBuildInfoItem &input_
   builder.SetInputsDeviceType(input_kernel_build_info.device_types);
   builder.SetInputsFormat(input_kernel_build_info.formats);
   builder.SetInputsReshapeType(input_kernel_build_info.reshape_types);
+  builder.SetInputsKernelObjectType(input_kernel_build_info.object_types);
   builder.SetOutputsDeviceType(output_kernel_build_info.device_types);
   builder.SetOutputsFormat(output_kernel_build_info.formats);
   builder.SetOutputsReshapeType(output_kernel_build_info.reshape_types);
+  builder.SetOutputsKernelObjectType(output_kernel_build_info.object_types);
   (void)kernel_info_list_->emplace_back(builder.Build());
 }
 
 void TbeKernelSelect::ConstructIOKernelBuildInfo(const OpIOInfoPtr &op_io_info, const std::string &support_dtype,
-                                                 const std::string &support_format, int64_t dynamic_num,
+                                                 const std::string &support_format,
+                                                 const std::string &support_object_type, int64_t dynamic_num,
                                                  KernelBuildInfoItem *kernel_build_info_item, size_t *io_index,
                                                  size_t *real_put_index) const {
   MS_EXCEPTION_IF_NULL(kernel_build_info_item);
   MS_EXCEPTION_IF_NULL(io_index);
   MS_EXCEPTION_IF_NULL(real_put_index);
+  // here for tbe object type
   if (op_io_info->param_type() == kDynamic) {
     if (dynamic_num == kDynamicInvalidNum) {
       MS_LOG(EXCEPTION) << "Get node dynamic inputs num failed, node name: " << full_name_;
@@ -518,12 +537,14 @@ void TbeKernelSelect::ConstructIOKernelBuildInfo(const OpIOInfoPtr &op_io_info, 
       (void)kernel_build_info_item->formats.emplace_back(support_format);
       (void)kernel_build_info_item->device_types.emplace_back(tbe::DtypeToTypeId(support_dtype));
       (void)kernel_build_info_item->reshape_types.emplace_back(op_io_info->reshape_type());
+      (void)kernel_build_info_item->object_types.emplace_back(AnfAlgo::StringToObjectType(support_object_type));
     }
     (*real_put_index) += LongToSize(dynamic_num);
   } else {
     (void)kernel_build_info_item->formats.emplace_back(support_format);
     (void)kernel_build_info_item->device_types.emplace_back(tbe::DtypeToTypeId(support_dtype));
     (void)kernel_build_info_item->reshape_types.emplace_back(op_io_info->reshape_type());
+    (void)kernel_build_info_item->object_types.emplace_back(AnfAlgo::StringToObjectType(support_object_type));
     (*real_put_index) += 1;
   }
   (*io_index) += 1;

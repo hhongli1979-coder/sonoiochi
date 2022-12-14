@@ -51,8 +51,8 @@ class TbeKernelSelect {
   bool GetKernelBuildInfoFromCache();
   void GenerateKernelBuildInfo(const SupportFormatDType &support_format_dtype);
   void ConstructIOKernelBuildInfo(const OpIOInfoPtr &op_io_info, const std::string &support_dtype,
-                                  const std::string &support_format, int64_t dynamic_num,
-                                  KernelBuildInfoItem *kernel_build_info_item, size_t *io_index,
+                                  const std::string &support_format, const std::string &support_object_type,
+                                  int64_t dynamic_num, KernelBuildInfoItem *kernel_build_info_item, size_t *io_index,
                                   size_t *real_put_index) const;
   void ConstructKernelBuildInfo(const KernelBuildInfoItem &input_kernel_build_info,
                                 const KernelBuildInfoItem &output_kernel_build_info);

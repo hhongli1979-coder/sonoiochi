@@ -36,6 +36,8 @@
 #include "frontend/operator/ops.h"
 #include "utils/trace_base.h"
 #include "mindspore/core/ops/op_name.h"
+#include "kernel/common_utils.h"
+#include "kernel/kernel_build_info.h"
 
 namespace mindspore {
 namespace device {
@@ -243,6 +245,52 @@ std::vector<std::shared_ptr<kernel::KernelBuildInfo>> FilteredKernelInfoByDtype(
   for (const auto &kernel_build_info : kernel_info_list) {
     MS_EXCEPTION_IF_NULL(kernel_build_info);
     if (!MatchInferOutputDataType(cnode, *kernel_build_info)) {
+      continue;
+    }
+    result.push_back(kernel_build_info);
+  }
+  return result;
+}
+
+bool MatchObjectType(const CNodePtr &cnode, const kernel::KernelBuildInfo &kernel_build_info, bool strict) {
+  MS_EXCEPTION_IF_NULL(cnode);
+  // Check input object type
+  auto kernel_inputs_object_type = kernel_build_info.GetAllInputKernelObjectTypes();
+  auto node_inputs_object_type = AnfAlgo::TypeIdToKernelObjectType(AnfAlgo::GetAllInputObjectType(cnode));
+  if (kernel_inputs_object_type.size() != node_inputs_object_type.size()) {
+    return false;
+  }
+  for (size_t input_index = 0; input_index < kernel_inputs_object_type.size(); ++input_index) {
+    bool strict_cond = (kernel_inputs_object_type[input_index] == node_inputs_object_type[input_index]);
+    // 这个判断标准需要再看看
+    bool not_strict_cond = (strict_cond || node_inputs_object_type[input_index] == kernel::KernelObjectType::TUPLE);
+    if ((strict && !strict_cond) || (!strict && !not_strict_cond)) {
+      return false;
+    }
+  }
+  // Check output object type
+  auto kernel_outputs_object_type = kernel_build_info.GetAllOutputKernelObjectTypes();
+  auto node_outputs_object_type = AnfAlgo::TypeIdToKernelObjectType(AnfAlgo::GetAllOutputObjectType(cnode));
+  if (kernel_outputs_object_type.size() != node_outputs_object_type.size()) {
+    return false;
+  }
+  for (size_t output_index = 0; output_index < kernel_outputs_object_type.size(); ++output_index) {
+    bool strict_cond = (kernel_outputs_object_type[output_index] == node_outputs_object_type[output_index]);
+    // 这个判断标准需要再看看
+    bool not_strict_cond = (strict_cond || kernel_outputs_object_type[output_index] == kernel::KernelObjectType::TUPLE);
+    if ((strict && !strict_cond) || (!strict && !not_strict_cond)) {
+      return false;
+    }
+  }
+  return true;
+}
+
+std::vector<std::shared_ptr<kernel::KernelBuildInfo>> FilteredKernelInfoByObjectType(
+  const CNodePtr &cnode, const std::vector<std::shared_ptr<kernel::KernelBuildInfo>> &kernel_info_list) {
+  std::vector<std::shared_ptr<kernel::KernelBuildInfo>> result;
+  for (const auto &kernel_build_info : kernel_info_list) {
+    MS_EXCEPTION_IF_NULL(kernel_build_info);
+    if (!MatchObjectType(cnode, *kernel_build_info, false)) {
       continue;
     }
     result.push_back(kernel_build_info);
@@ -594,6 +642,7 @@ KernelSelectStatus SetMatchedKernelInfo(const CNodePtr &kernel_node,
   // Matched kernel info
   // Filter kernel info matched with me inferred type
   auto filtered_kernel_info_list = FilteredKernelInfoByDtype(kernel_node, kernel_info_list);
+  filtered_kernel_info_list = FilteredKernelInfoByObjectType(kernel_node, filtered_kernel_info_list);
   if (!filtered_kernel_info_list.empty()) {
     selected_kernel_info = ChooseMatchedKernelInfo(kernel_node, filtered_kernel_info_list);
     select_status = kStatusAllMatched;
