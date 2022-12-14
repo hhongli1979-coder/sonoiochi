@@ -2949,6 +2949,16 @@ mindspore::HashMap<std::string, std::string> GeOpConvertor::GetNeedAddInput(cons
   return adpt->getAttrInputMap();
 }
 
+bool GeOpConvertor::IsDynamicOutput(const AnfNodePtr &node, const size_t idx) {
+  MS_EXCEPTION_IF_NULL(node);
+  OpAdapterPtr adapterPtr = FindAdapter(node, true);
+  if (adapterPtr == nullptr) {
+    MS_LOG(INFO) << "Can't find a adapter for op:" << node->DebugString();
+    return false;
+  }
+  return adapterPtr->IsDyOutputOp(idx);
+}
+
 bool GeOpConvertor::IsDynamicInput(const AnfNodePtr &node, const size_t idx) {
   MS_EXCEPTION_IF_NULL(node);
   OpAdapterPtr adapterPtr = FindAdapter(node, true);
@@ -2965,12 +2975,15 @@ std::map<int, std::string> GeOpConvertor::GetAclInputNames(const AnfNodePtr &nod
   if (adapterPtr == nullptr) {
     MS_LOG(EXCEPTION) << "Can't find a adapter for op:" << node->DebugString();
   }
-
-  std::map<int, std::string> input_names;
+  std::map<int, std::string> names;
   for (const auto &[k, v] : adapterPtr->getInputMap()) {
-    input_names.emplace(k, v.name);
+    names.emplace(k, v.name);
   }
-  return input_names;
+  // dynamic input
+  for (const auto &[k, v] : adapterPtr->getDynInputMap()) {
+    names.emplace(k, v.name);
+  }
+  return names;
 }
 
 std::map<int, std::string> GeOpConvertor::GetAclOutputNames(const AnfNodePtr &node) {
@@ -2979,12 +2992,42 @@ std::map<int, std::string> GeOpConvertor::GetAclOutputNames(const AnfNodePtr &no
   if (adapterPtr == nullptr) {
     MS_LOG(EXCEPTION) << "Can't find a adapter for op:" << node->DebugString();
   }
-
-  std::map<int, std::string> output_names;
+  std::map<int, std::string> names;
   for (const auto &[k, v] : adapterPtr->getOutputMap()) {
-    output_names.emplace(k, v.name);
+    names.emplace(k, v.name);
   }
-  return output_names;
+
+  // dynamic output
+  for (const auto &[k, v] : adapterPtr->getDynOutputMap()) {
+    names.emplace(k, v.name);
+  }
+  return names;
+}
+
+std::map<int, std::string> GeOpConvertor::GetAclDynamicInputNames(const AnfNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(node);
+  OpAdapterPtr adapterPtr = FindAdapter(node, true);
+  if (adapterPtr == nullptr) {
+    MS_LOG(EXCEPTION) << "Can't find a adapter for op:" << node->DebugString();
+  }
+  std::map<int, std::string> names;
+  for (const auto &[k, v] : adapterPtr->getDynInputMap()) {
+    names.emplace(k, v.name);
+  }
+  return names;
+}
+
+std::map<int, std::string> GeOpConvertor::GetAclDynamicOutputNames(const AnfNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(node);
+  OpAdapterPtr adapterPtr = FindAdapter(node, true);
+  if (adapterPtr == nullptr) {
+    MS_LOG(EXCEPTION) << "Can't find a adapter for op:" << node->DebugString();
+  }
+  std::map<int, std::string> names;
+  for (const auto &[k, v] : adapterPtr->getDynOutputMap()) {
+    names.emplace(k, v.name);
+  }
+  return names;
 }
 }  // namespace transform
 }  // namespace mindspore

@@ -237,6 +237,7 @@ class OpAdapter : public BaseOpAdapter {
   const mindspore::HashMap<int, DynInputDesc> &getDynInputMap() override { return dyn_input_map_; }
   const mindspore::HashMap<int, SubGraphDesc> &getSubgraphMap() override { return subgraph_map_; }
   const mindspore::HashMap<int, OutputDesc> &getOutputMap() override { return output_map_; }
+  const mindspore::HashMap<int, DynOutputDesc> &getDynOutputMap() override { return dyn_output_map_; }
   const mindspore::HashMap<int, DynSubGraphDesc> &getDynSubgraphMap() override { return dyn_subgraph_map_; }
   std::map<std::string, ValuePtr> GetNormalOpAttrList(const AnfNodePtr &node) override {
     return impl_->GetNormalOpAttrList(node);
@@ -410,6 +411,28 @@ class OpAdapter : public BaseOpAdapter {
       list.push_back(sublist);
     }
     return list;
+  }
+
+  static int64_t ConvertAny(const ValuePtr &value, const AnyTraits<std::vector<int64_t>>, const AnyTraits<int64_t>) {
+    MS_EXCEPTION_IF_NULL(value);
+    MS_LOG(INFO) << "Value: " << value->type_name();
+    std::vector<int64_t> list;
+    if (value->isa<ValueSequence>()) {
+      auto vec = value->cast<ValueSequencePtr>();
+      MS_EXCEPTION_IF_NULL(vec);
+      for (auto &it : vec->value()) {
+        list.push_back(static_cast<int64_t>(GetValue<int64_t>(it)));
+      }
+      if (list.size() > 1) {
+        MS_LOG(EXCEPTION) << "ERROR SIZE";
+      }
+      return list[0];
+    }
+    if (value->isa<Scalar>()) {
+      list.push_back(static_cast<int64_t>(GetValue<int64_t>(value)));
+      return list[0];
+    }
+    MS_LOG(EXCEPTION) << "Value should be ValueTuple or Scalar, but got " << value->type_name();
   }
 
   static std::vector<int64_t> ConvertAny(const ValuePtr &value, const AnyTraits<std::vector<std::vector<int64_t>>>,
