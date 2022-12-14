@@ -125,6 +125,82 @@ tensor::TensorPtr GetForwardOutputTensor(const AnfNodePtr &node) {
 }
 }  // namespace
 
+
+namespace {
+size_t GetOutputTensorNumByKernelInfo(const AnfNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(node);
+  MS_EXCEPTION_IF_NULL(node->kernel_info());
+  auto kernel_info = dynamic_cast<device::KernelInfo *>(node->kernel_info());
+  MS_EXCEPTION_IF_NULL(kernel_info);
+  const auto &build_info = kernel_info->GetMutableSelectKernelBuildInfo();
+  MS_EXCEPTION_IF_NULL(build_info);
+  TypePtr type = node->Type();
+  MS_EXCEPTION_IF_NULL(type);
+
+  const std::vector<kernel::KernelObjectType> &object_types = build_info->GetAllInputKernelObjectTypes();
+  if (object_types.empty()) {
+    if (node->isa<ValueNode>()) {
+      return 1;
+    }
+    MS_LOG(EXCEPTION) << "Object types in node:" << node->DebugString() << " is empty.";
+  }
+  if (object_types.size() == 1) {
+    if (object_types[0] != kernel::KernelObjectType::TUPLE_UNFOLD) {
+      return 1;
+    }
+    if (node->abstract() == nullptr) {
+      MS_LOG(WARNING) << "Abstract of tuple unfold output node:" << node->DebugString() << " is empty";
+      return 1;
+    }
+    return (node->abstract()->isa<abstract::AbstractSequence>()
+              ? node->abstract()->cast<abstract::AbstractSequencePtr>()->elements().size()
+              : 1);
+  }
+
+  if (node->abstract() == nullptr) {
+    MS_LOG(WARNING) << "Abstract of multi-output node:" << node->DebugString()
+                    << " is empty, output size:" << object_types.size();
+    return object_types.size();
+  } else if (!node->abstract()->isa<abstract::AbstractSequence>()) {
+    MS_LOG(WARNING) << "Abstract of multi-output node:" << node->DebugString()
+                    << " is node a tuple, output size:" << object_types.size();
+    return object_types.size();
+  }
+
+  auto tuple_abstract = node->abstract()->cast<abstract::AbstractSequencePtr>();
+  MS_EXCEPTION_IF_NULL(tuple_abstract);
+  const auto &sub_abstracts = tuple_abstract->elements();
+  size_t abstract_size = 0;
+  size_t monad_size = 0;
+  for (const auto &abstract : sub_abstracts) {
+    MS_EXCEPTION_IF_NULL(abstract);
+    if (!abstract->isa<abstract::AbstractMonad>()) {
+      ++abstract_size;
+    } else {
+      ++monad_size;
+      MS_LOG(DEBUG) << "Skip monad output abstract for node:" << node->DebugString();
+    }
+  }
+  if (abstract_size != object_types.size()) {
+    MS_LOG(WARNING) << "Output object size:" << object_types.size() << " is not equal abstract size:" << abstract_size
+                    << " for node:" << node->DebugString();
+  }
+
+  size_t output_size = 0;
+  for (size_t i = 0; i < object_types.size(); ++i) {
+    if (object_types[i] != kernel::KernelObjectType::TUPLE_UNFOLD) {
+      ++output_size;
+      continue;
+    }
+    output_size += common::AnfAlgo::GetOutputNumByAbstract(sub_abstracts[i]);
+  }
+  if (!AnfUtils::NeedJumpMonadOutput(node)) {
+    output_size += monad_size;
+  }
+  return output_size;
+}
+}  // namespace
+
 AnfNodePtr AnfRuntimeAlgorithm::MakeMonadValueNode(const KernelGraphPtr &kg) {
   MS_EXCEPTION_IF_NULL(kg);
   return kg->NewValueNode(kUMonad->ToAbstract(), kUMonad);
@@ -168,7 +244,38 @@ void AnfRuntimeAlgorithm::KeepOrder(const KernelGraphPtr &kg, const AnfNodePtr &
   }
 }
 
-size_t AnfRuntimeAlgorithm::GetOutputTensorNum(const AnfNodePtr &node) { return AnfUtils::GetOutputTensorNum(node); }
+size_t AnfRuntimeAlgorithm::GetOutputTensorNum(const AnfNodePtr &node) {
+  // this function was moved to AnfUtils.
+  MS_EXCEPTION_IF_NULL(node);
+  const auto &kernel_info = node->kernel_info();
+  if (kernel_info == nullptr || (!kernel_info->has_build_info())) {
+    return 1;
+  }
+
+  size_t res;
+  TypePtr type = node->Type();
+  if (type == nullptr) {
+    res = 0;
+  } else if (type->isa<Tuple>()) {
+    res = GetOutputTensorNumByKernelInfo(node);
+  } else if (type->isa<TypeNone>()) {
+    res = 0;
+  } else if (type->isa<CSRTensorType>()) {
+    // Currently, CSRTensor only supports 2-D matrix (shape has 2 values). 5 outputs = 3 Tensors + 2 shape values.
+    constexpr size_t kCSRTensorOutputNum = 5;
+    res = kCSRTensorOutputNum;
+  } else if (type->isa<COOTensorType>()) {
+    // Currently, COOTensor only supports 2-D matrix (shape has 2 values). 4 outputs = 2 Tensors + 2 shape values.
+    constexpr size_t kCOOTensorOutputNum = 4;
+    res = kCOOTensorOutputNum;
+  } else if (AnfUtils::NeedJumpMonadOutput(node) && type->isa<MonadType>()) {
+    // Some nodes could have monad outputs like RpcRecv. We need to jump these outputs.
+    res = 0;
+  } else {
+    res = 1;
+  }
+  return res;
+}
 
 size_t AnfRuntimeAlgorithm::GetOutputTensorMemSize(const AnfNodePtr &node, size_t output_index) {
   MS_EXCEPTION_IF_NULL(node);

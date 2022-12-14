@@ -253,6 +253,7 @@ const AnfNodePtr InsertTypeTransformOp::Process(const FuncGraphPtr &func_graph, 
     // Get current input's kernel object type.
     auto current_input_type_list = AnfAlgo::GetOutputKernelObjectTypes(cnode->inputs()[i]);
     KernelObjectType current_input_type = current_input_type_list[kIndex0];
+
     ObjectTypePair type_pair = {current_input_type, needed_input_type};
     if (kTypePairToProcessFunc.count(type_pair) != 0) {
       matched = true;
