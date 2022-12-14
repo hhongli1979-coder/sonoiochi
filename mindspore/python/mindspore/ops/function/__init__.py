@@ -471,6 +471,7 @@ from .sparse_func import (
     csr_add,
     csr_softmax,
     csr_to_dense,
+    csr_zeros,
 )
 from .random_func import (
     standard_laplace,

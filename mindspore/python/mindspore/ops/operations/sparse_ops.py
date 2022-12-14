@@ -1422,6 +1422,7 @@ class SparseFillEmptyRows(Primitive):
         >>> print(out[3])
         Tensor(shape=[1], dtype=Int64, value= [1])
     """
+
     @prim_attr_register
     def __init__(self):
         """Initialize SparseFillEmptyRows."""
@@ -2736,6 +2737,7 @@ class RaggedTensorToSparse(Primitive):
          Tensor(shape=[6], dtype=Int32, value= [1, 2, 3, 4, 5, 6]),
          Tensor(shape=[2], dtype=Int64, value= [4, 3]))
     """
+
     @prim_attr_register
     def __init__(self, Tsplits):
         """Initialize RaggedTensorToSparse."""
@@ -2744,3 +2746,42 @@ class RaggedTensorToSparse(Primitive):
         validator.check_value_type("Tsplits", Tsplits, [mstype.Type], self.name)
         valid_values = {mstype.int64, mstype.int32}
         validator.check_type_name("Tsplits", Tsplits, valid_values, self.name)
+
+
+class SparseMatrixZeros(Primitive):
+    """
+    Create a null, all zeros sparse matrix
+
+        .. warning::
+            This is an experimental prototype that is subject to change and/or deletion.
+
+        Args:
+            dtype (dtype.Number) - The valid data type. Only constant value is allowed.
+
+        Inputs:
+            - **x_dense_shape** (Tensor) - Input shape of the original Dense matrix.
+
+        Outputs:
+            - **y_dense_shape** (Tensor) - Output shape of the original Dense matrix.
+
+        Supported Platforms:
+            ``GPU`` ``CPU``
+
+        Examples:
+            >>> import mindspore as ms
+            >>> import mindspore.common.dtype as mstype
+            >>> from mindspore import Tensor
+            >>> from mindspore.ops.operations.sparse_ops import SparseMatrixZeros
+            >>> shape = (2, 6)
+            >>> net = SparseMatrixSoftmax(mstype.int32)
+            >>> out = net(Tensor(shape, dtype=mstype.int32))
+            >>> print(out)
+            (Tensor(shape=[2], dtype=Int32, value= [2, 6]))
+    """
+
+    @prim_attr_register
+    def __init__(self, dtype):
+        '''Initialize for SparseMatrixZeros'''
+        self.add_prim_attr("dtype", dtype)
+        self.init_prim_io_names(inputs=['x_dense_shape'],
+                                outputs=['y_dense_shape'])

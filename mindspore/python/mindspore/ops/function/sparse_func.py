@@ -25,6 +25,7 @@ from mindspore.ops.operations.sparse_ops import (
     SparseMatrixAdd,
     SparseMatrixSoftmax,
     SparseMatrixSparseMatMul,
+    SparseMatrixZeros,
     CSRSparseMatrixToDense
 )
 from mindspore import ops
@@ -33,7 +34,7 @@ from mindspore.ops.primitive import constexpr, Primitive
 from mindspore.ops.operations.array_ops import GatherNd, Coalesce
 from mindspore.ops.operations import _csr_ops
 from mindspore.common import CSRTensor, COOTensor, Tensor
-from mindspore.ops.composite.multitype_ops._constexpr_utils import raise_value_error, raise_type_error, make_tensor,\
+from mindspore.ops.composite.multitype_ops._constexpr_utils import raise_value_error, raise_type_error, make_tensor, \
     promote_binary_dtype
 
 # utility functions and values
@@ -367,6 +368,39 @@ def csr_to_coo(tensor: CSRTensor) -> COOTensor:
     indices, values, _ = csr_sparse_matrix_to_sparse_tensor(Tensor(shape, mstype.int32), batch_csr_pointers_empty,
                                                             tensor.indptr, tensor.indices, tensor.values)
     return COOTensor(indices, values, shape)
+
+
+def csr_zeros(dense_shape, dtype):
+    """
+    Create a null, all zeros sparse matrix
+
+    Args:
+        shape (Tensor): Sparse CSR Tensor.
+        dtype (dtype): Data type.
+
+    Returns:
+        CSRTensor, represent all_zeros The shape of CSR Tensor
+
+    Supported Platforms:
+        ``GPU`` ``CPU``
+
+    Examples:
+        >>> import mindspore as ms
+        >>> import mindspore.common.dtype as mstype
+        >>> from mindspore import Tensor
+        >>> from mindspore.ops.function import csr_zeros
+        >>> shape = (2, 6)
+        >>> out = csr_zeros(Tensor(shape = (2, 6),dtype=mstype.int32), dtype=mstype.float32)
+        >>> print(out)
+        CSRTensor(shape=(2), dtype=Int32, indptr = Tensor(shape = [0], dtype=Int32, value =),
+        indices = Tensor(shape = [0], dtype=Int32, value =),
+        values = Tensor(shape = [0], dtype=Int32, value =))
+    """
+    sparse_matrix_zeros_op = SparseMatrixZeros(dtype)
+    shape = sparse_matrix_zeros_op(dense_shape)
+    output_shape = tuple(shape[0].asnumpy().tolist())
+    return CSRTensor(indptr=Tensor([], dtype=dtype), indices=Tensor([], dtype=dtype),
+                     values=Tensor([], dtype=dtype), shape=output_shape)
 
 
 def csr_to_dense(csr_tensor: CSRTensor) -> Tensor:
@@ -858,6 +892,7 @@ __all__ = [
     'coo_concat',
     'csr_add',
     'csr_softmax',
+    'csr_zeros',
     'csr_to_dense'
 ]
 
