@@ -396,4 +396,10 @@ int ParallelLaunch(const Context *context, const Func &func, Content content, in
   }
   return pool->ParallelLaunch(func, content, task_num);
 }
+int AsyncParallelLaunch(std::vector<ParallelBase *> *kernels, const Context *context) {
+  ThreadPool *pool = static_cast<const lite::InnerContext *>(context)->thread_pool();
+  MS_ASSERT(pool != nullptr);
+
+  return pool->AsyncParallelLaunch(kernels, false);
+}
 }  // namespace mindspore::lite
