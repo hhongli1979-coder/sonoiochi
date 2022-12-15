@@ -170,33 +170,47 @@ void AclOpDesc::AddDataBuf(const std::vector<AddressPtr> &inputs, const std::vec
                            const std::vector<AddressPtr> &outputs, const std::vector<size_t> &output_size_list) {
   auto node = anf_node_.lock();
   MS_EXCEPTION_IF_NULL(node);
-  for (size_t i = 0; i < input_size_list.size(); ++i) {
-    if (input_size_list[i] == SIZE_MAX) {
-      CreateNullAclTensor(i, true);
+  const auto &input_names = AclUtils::GetOpInputAnchorNames(node);
+  input_tensor_data_.clear();
+  input_tensor_data_.resize(input_names.size(), aclCreateDataBuffer(nullptr, 0));
+  for (size_t i = 0; i < inputs.size(); i++) {
+    auto idx = AclUtils::GetInputKernelIdxByGraphIdx(node, i);
+    if (idx < 0) {
       continue;
     }
-    auto idx = AclUtils::GetInputGraphIdxByKernelIdx(node, i);
-    auto data_buf = CreateDataBuf(inputs[idx], input_size_list[i]);
-    (void)input_tensor_data_.emplace_back(data_buf);
+    if (input_size_list[idx] == SIZE_MAX) {
+      CreateNullAclTensor(idx, true);
+      continue;
+    }
+    auto data_buf = CreateDataBuf(inputs[i], input_size_list[idx]);
+    input_tensor_data_[idx] = data_buf;
   }
-  for (size_t i = 0; i < output_size_list.size(); ++i) {
+  const auto &output_names = AclUtils::GetOpOutputAnchorNames(node);
+  output_tensor_data_.clear();
+  output_tensor_data_.resize(output_names.size(), aclCreateDataBuffer(nullptr, 0));
+  for (size_t i = 0; i < outputs.size(); ++i) {
+    if (AclUtils::GetOutputKernelIdxByGraphIdx(node) < 0) {
+      continue;
+    }
     if (output_size_list[i] == SIZE_MAX) {
       CreateNullAclTensor(i, false);
       continue;
     }
     auto data_buf = CreateDataBuf(outputs[i], output_size_list[i]);
-    (void)output_tensor_data_.emplace_back(data_buf);
+    output_tensor_data_[i] = data_buf;
   }
 }
 
 void AclOpDesc::CreateNullAclTensor(const size_t idx, const bool is_input) {
+  auto null_desc = aclCreateTensorDesc(ACL_DT_UNDEFINED, 0, nullptr, ACL_FORMAT_UNDEFINED);
+  auto null_buf = aclCreateDataBuffer(nullptr, 0);
   if (is_input) {
-    input_tensor_desc_[idx] = nullptr;
-    (void)input_tensor_data_.emplace_back(nullptr);
+    input_tensor_desc_[idx] = null_desc;
+    input_tensor_data_[idx] = null_buf;
     return;
   }
-  output_tensor_desc_[idx] = nullptr;
-  (void)output_tensor_data_.emplace_back(nullptr);
+  output_tensor_desc_[idx] = null_desc;
+  output_tensor_data_[idx] = null_buf;
 }
 
 void AclOpDesc::ClearNullTensor() {
@@ -660,7 +674,7 @@ std::vector<GeTensorDescPtr> AclUtils::GetInputTensorDesc(const AnfNodePtr &anf_
     ori_shape = UpdateShape(ori_shape, input_format, anf_node);
     auto input_desc = GeOpConvertor::GetTensorDesc(input_shape, input_type, input_format, ori_shape, ori_format);
     MS_EXCEPTION_IF_NULL(input_desc);
-    input_desc->SetName(input_names[i]);
+    input_desc->SetName(input_names[index]);
     res[index] = input_desc;
   }
   return res;

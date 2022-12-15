@@ -73,7 +73,8 @@ bool AclKernelMod::SkipUnRunNode(const std::vector<AddressPtr> &inputs, const st
   MS_EXCEPTION_IF_NULL(stream_ptr);
   auto node = anf_node_.lock();
   MS_EXCEPTION_IF_NULL(node);
-  for (auto &[attr_name, value] : attr_list_) {
+  auto attr_list = GeOpConvertor::GetAttrAndValue(node, true);
+  for (auto &[attr_name, value] : attr_list) {
     // Special process of dynamic input number.
     if (value == nullptr) {
       continue;
@@ -114,7 +115,8 @@ void AclKernelMod::ProcessAttribute(const std::shared_ptr<AclOpDesc> &op_desc_pt
   MS_EXCEPTION_IF_NULL(node);
   const auto &attr_to_input_maps = GeOpConvertor::GetNeedAddInput(node, true);
   const auto &input_names = kernel::AclUtils::GetOpInputAnchorNames(node);
-  for (auto &[attr_name, value] : attr_list_) {
+  auto attr_list = GeOpConvertor::GetAttrAndValue(node, true);
+  for (auto &[attr_name, value] : attr_list) {
     if (value == nullptr) {
       MS_LOG(INFO) << "Current node's attr [" << attr_name << "] is nullptr";
       continue;
@@ -148,7 +150,6 @@ bool AclKernelMod::Launch(const std::vector<AddressPtr> &inputs, const std::vect
     return true;
   }
   ProcessAttribute(op_desc_ptr);
-  op_desc_ptr->ClearNullTensor();
 
   // cppcheck-suppress unreadVariable
   auto lock = device::KernelRuntime::LockRuntime(stream_ptr);

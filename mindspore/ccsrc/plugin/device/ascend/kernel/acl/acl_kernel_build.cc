@@ -121,8 +121,6 @@ void SetGeInfo(const AnfNodePtr &node, const AclKernelModPtr &kernel_mod_ptr) {
   const auto &output_desc_list = AclUtils::GetOutputTensorDesc(node);
   kernel_mod_ptr->SetInputDescList(input_desc_list);
   kernel_mod_ptr->SetOutputDescList(output_desc_list);
-  auto attr_list = GeOpConvertor::GetAttrAndValue(node, true);
-  kernel_mod_ptr->SetAttrList(attr_list);
   if (kAclStaticList.count(op_type) == 0) {
     kernel_mod_ptr->SetDynamic(true);
   }
