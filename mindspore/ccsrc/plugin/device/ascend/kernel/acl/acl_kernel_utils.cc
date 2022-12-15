@@ -189,7 +189,7 @@ void AclOpDesc::AddDataBuf(const std::vector<AddressPtr> &inputs, const std::vec
   output_tensor_data_.clear();
   output_tensor_data_.resize(output_names.size(), aclCreateDataBuffer(nullptr, 0));
   for (size_t i = 0; i < outputs.size(); ++i) {
-    if (AclUtils::GetOutputKernelIdxByGraphIdx(node) < 0) {
+    if (AclUtils::GetOutputKernelIdxByGraphIdx(node, i) < 0) {
       continue;
     }
     if (output_size_list[i] == SIZE_MAX) {
