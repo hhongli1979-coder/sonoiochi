@@ -266,7 +266,7 @@ uint32_t MaskedSelectCpuKernel::MaskedSelectCompute(const CpuKernelContext &ctx)
     return static_cast<uint32_t>(KERNEL_STATUS_OK);
   }
   std::vector<int64_t> output_shape;
-  auto ret = GetBroadcastShape(input_shape_a, input_shape_b, output_shape);
+  auto ret = GetBroadcastShape(input_shape_a, input_shape_b, &output_shape);
   KERNEL_CHECK_FALSE(ret == KERNEL_STATUS_OK, static_cast<uint32_t>(KERNEL_STATUS_PARAM_INVALID),
                      "Shape of x and mask can't be broadcast.");
   int64_t tensor_size = std::accumulate(output_shape.begin(), output_shape.end(), 1, std::multiplies<int64_t>());

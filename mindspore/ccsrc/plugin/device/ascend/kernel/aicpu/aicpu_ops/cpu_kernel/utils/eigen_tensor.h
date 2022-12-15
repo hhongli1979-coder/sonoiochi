@@ -106,7 +106,6 @@ struct TTypes {
 }  // namespace aicpu
 
 namespace aicpu {
-
 class EigenTensor {
  public:
   EigenTensor() = delete;
