@@ -84,6 +84,10 @@ void GetOutputDtypes(const CNodePtr &kernel_node, std::vector<TypeId> *output_ty
   }
 }
 
+TypeId GetOutputAbstractDtype(const CNodePtr &kernel_node) {
+  return common::AnfAlgo::GetOutputInferDataType(kernel_node, 0);
+}
+
 void GetOutputFormat(const CNodePtr &kernel_node, std::vector<std::string> *output_formats) {
   size_t output_num = AnfAlgo::GetOutputTensorNum(kernel_node);
   for (size_t output_index = 0; output_index < output_num; ++output_index) {
@@ -154,7 +158,7 @@ bool InputDtypeFormatMatched(const kernel::KernelAttr &kernel_attr, const std::v
   }
   return true;
 }
-
+/*
 void ExpandKernelAttr(const CNodePtr &kernel_node, kernel::KernelAttr *kernel_attr) {
   MS_EXCEPTION_IF_NULL(kernel_attr);
   size_t attr_num = kernel_attr->GetInputSize();
@@ -235,7 +239,7 @@ void ExpandMultiDynamicAttr(const CNodePtr &kernel_node, const std::vector<int64
   }
   kernel_attr->SetOutputAttrList(output_attr_list);
 }
-
+*/
 void SetKernelBuildInfo(const std::vector<std::string> &input_formats, const std::vector<TypeId> &input_types,
                         const std::vector<std::string> &output_formats, const std::vector<TypeId> &output_types,
                         AnfNode *kernel_node) {
@@ -248,11 +252,49 @@ void SetKernelBuildInfo(const std::vector<std::string> &input_formats, const std
   AnfAlgo::SetSelectKernelBuildInfo(builder->Build(), kernel_node);
 }
 
+int64_t CalOutputTupleSize(const AnfNodePtr &node) {
+  bool is_bprop_cut = common::AnfAlgo::CheckPrimitiveType(node, prim::kPrimBpropCut);
+  bool skip = (is_bprop_cut && node->abstract()->isa<abstract::AbstractSparseTensor>());
+  if (skip || !common::AnfAlgo::IsTupleOutput(node)) {
+    return -1;
+  }
+  auto output_size = AnfAlgo::GetOutputTensorNum(node);
+  if (node->isa<CNode>() && common::AnfAlgo::CheckPrimitiveType(node, prim::kPrimMakeTuple)) {
+    auto make_tuple = node->cast<CNodePtr>();
+    size_t tuple_input_num = common::AnfAlgo::GetInputTensorNum(make_tuple);
+    for (size_t j = 0; j < tuple_input_num; ++j) {
+      // using for graph kernel
+      auto dyn_input_node = common::AnfAlgo::GetInputNode(make_tuple, j);
+      // Handle tuple nested scenes.
+      if (dyn_input_node->isa<CNode>() && common::AnfAlgo::CheckPrimitiveType(dyn_input_node, prim::kPrimMakeTuple)) {
+        output_size += CalOutputTupleSize(dyn_input_node);
+      }
+    }
+  }
+  return output_size == 0 ? -1 : output_size;
+}
+
+void SetDynamicInputSizeAttr(const CNodePtr &cnode) {
+  MS_EXCEPTION_IF_NULL(cnode);
+  if (common::AnfAlgo::CheckPrimitiveType(cnode, prim::kPrimCall) ||
+      common::AnfAlgo::CheckPrimitiveType(cnode, prim::kPrimPartial)) {
+    return;
+  }
+  std::vector<int64_t> dyn_input_sizes;
+  size_t input_num = cnode->inputs().size() - 1;
+  for (size_t i = 0; i < input_num; ++i) {
+    auto input_node = common::AnfAlgo::GetInputNode(cnode, i);
+    dyn_input_sizes.push_back(CalOutputTupleSize(input_node));
+  }
+  if (std::any_of(dyn_input_sizes.begin(), dyn_input_sizes.end(), [](int64_t s) { return s >= 0; })) {
+    common::AnfAlgo::SetNodeAttr(kAttrDynInputSizes, MakeValue(dyn_input_sizes), cnode);
+  }
+}
+
 void SetKernelBuildInfoWithSelectedAttr(const CNodePtr &kernel_node, const kernel::KernelAttr &selected_kernel_attr) {
   std::vector<std::string> output_formats;
   std::vector<TypeId> output_types;
-  size_t output_num = AnfAlgo::GetOutputTensorNum(kernel_node);
-  for (size_t index = 0; index < output_num; ++index) {
+  for (size_t index = 0; index < selected_kernel_attr.GetOutputSize(); ++index) {
     output_formats.emplace_back(selected_kernel_attr.GetOutputAttr(index).format);
     output_types.emplace_back(selected_kernel_attr.GetOutputAttr(index).dtype);
   }
@@ -264,6 +306,7 @@ void SetKernelBuildInfoWithSelectedAttr(const CNodePtr &kernel_node, const kerne
   }
   SetKernelBuildInfo(input_formats, input_types, output_formats, output_types, kernel_node.get());
   kernel::SetKernelObjectTypeWithSelectedAttr(kernel_node, selected_kernel_attr);
+  SetDynamicInputSizeAttr(kernel_node);
 }
 
 std::pair<std::string, ExceptionType> KernelNotSupportWarning(const CNodePtr &kernel_node, bool is_kernel_exist) {
@@ -492,28 +535,15 @@ bool SelectKernel(const CNodePtr &kernel_node, kernel::KernelAttr *selected_kern
                   const std::vector<TypeId> &output_types, bool strict) {
   MS_EXCEPTION_IF_NULL(kernel_node);
   MS_EXCEPTION_IF_NULL(selected_kernel_attr);
-  MS_LOG(DEBUG) << "Select kernel for op: " << common::AnfAlgo::GetCNodeName(kernel_node);
-  std::vector<int64_t> dyn_input_sizes = {};
-  if (common::AnfAlgo::HasNodeAttr(kAttrDynInputSizes, kernel_node)) {
-    dyn_input_sizes = common::AnfAlgo::GetNodeAttr<std::vector<int64_t>>(kernel_node, kAttrDynInputSizes);
-  }
+  MS_LOG(WARNING) << "Select kernel for op: " << common::AnfAlgo::GetCNodeName(kernel_node);
   std::vector<kernel::KernelAttr> selected_kernel_attr_list;
   std::vector<kernel::KernelAttr> input_dtype_matched_attr_list;
+  MS_LOG_WARNING << kernel_node->fullname_with_scope() << input_types << output_types;
   for (auto kernel_attr : kernel_attrs) {
-    if (kernel_attr.GetAllSame()) {
-      ExpandKernelAttr(kernel_node, &kernel_attr);
-    } else if (!kernel_attrs[0].GetSkipCheck() && !dyn_input_sizes.empty()) {
-      // if there are multi dynamic inputs, expand the kernel attr.
-      ExpandMultiDynamicAttr(kernel_node, dyn_input_sizes, &kernel_attr);
-    }
-    size_t output_num = AnfAlgo::GetOutputTensorNum(kernel_node);
-    if (kernel_attr.GetOutputSize() != output_num) {
-      MS_LOG(DEBUG) << "Output num is not equal!";
-      continue;
-    }
     auto new_kernel_attr = FillNoneInKernelAttr(kernel_node, input_types, output_types, kernel_attr);
     bool input_dtype_matched = InputDtypeFormatMatched(new_kernel_attr, input_types, strict);
-    bool output_dtype_matched = OutputDtypeMatched(new_kernel_attr, output_types);
+    bool output_dtype_matched = OutputDtypeMatched(new_kernel_attr, output_types) ||
+                                OutputDtypeMatched(new_kernel_attr, {GetOutputAbstractDtype(kernel_node)});
     // All formats and data types matched
     if (input_dtype_matched && output_dtype_matched) {
       selected_kernel_attr_list.push_back(new_kernel_attr);
@@ -524,6 +554,7 @@ bool SelectKernel(const CNodePtr &kernel_node, kernel::KernelAttr *selected_kern
   selected_kernel_attr_list.insert(selected_kernel_attr_list.end(), input_dtype_matched_attr_list.rbegin(),
                                    input_dtype_matched_attr_list.rend());
   if (selected_kernel_attr_list.empty()) {
+    MS_LOG_WARNING << "selected dtype failed first ";
     return false;
   }
   auto selected_result = kernel::SelectKernelObjectType(kernel_node, selected_kernel_attr_list);
@@ -627,8 +658,9 @@ std::pair<std::string, ExceptionType> SetKernelInfoWithMsg(const CNodePtr &kerne
       return KernelNotSupportWarning(kernel_node, !kernel_attrs.empty());
     }
   }
-  MS_LOG(INFO) << "Input format and dtype is matched for node:" << kernel_node->DebugString()
-               << " attr:" << selected_kernel_attr;
+
+  MS_LOG(INFO) << "Input format and dtype is matched";
+  MS_LOG_WARNING << kernel_node->fullname_with_scope() << " kernel attr: " << selected_kernel_attr;
   SetKernelBuildInfoWithSelectedAttr(kernel_node, selected_kernel_attr);
   return {};
 }

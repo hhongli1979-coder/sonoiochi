@@ -1204,6 +1204,7 @@ void SetKernelObjectTypeBuildInfo(const AnfNodePtr &kernel_node,
 void SetKernelObjectTypeWithSelectedAttr(const CNodePtr &kernel_node, const kernel::KernelAttr &selected_kernel_attr) {
   auto input_kernel_object_types = CalInputKernelObjectTypes(kernel_node, selected_kernel_attr);
   auto output_kernel_object_types = CalOutputKernelObjectTypes(kernel_node, selected_kernel_attr);
+  MS_LOG_WARNING << "input_kotype: " << input_kernel_object_types << ", output_kotype: " << output_kernel_object_types;
   SetKernelObjectTypeBuildInfo(kernel_node, input_kernel_object_types, output_kernel_object_types);
 }
 
@@ -1530,17 +1531,14 @@ void SetCpuRefMapToKernelInfo(const CNodePtr &apply_kernel, const std::vector<Ke
     dyn_input_sizes = common::AnfAlgo::GetNodeAttr<std::vector<int64_t>>(apply_kernel, kAttrDynInputSizes);
   }
   std::pair<bool, int64_t> match_result;
+
   if (kernel_attrs[0].GetSkipCheck()) {
     // If kernel skips attr check, we need to synchronize the ref map in case it's discarded.
     SyncOutInRef(kernel_attrs[0], &kernel_attr);
     kernel_attrs[0] = kernel_attr;
     match_result = {true, 0};
-  } else if (kernel_attrs[0].GetAllSame()) {
-    match_result = MatchKernelAttr(kernel_attr, kernel_attrs);
-  } else if (dyn_input_sizes.empty()) {
-    match_result = MatchKernelAttr(kernel_attr, kernel_attrs);
   } else {
-    match_result = MatchMultiDynamicKernelAttr(kernel_attr, dyn_input_sizes, kernel_attrs);
+    match_result = MatchKernelAttr(kernel_attr, kernel_attrs);
   }
   auto [is_match, index] = match_result;
   if (!is_match) {
