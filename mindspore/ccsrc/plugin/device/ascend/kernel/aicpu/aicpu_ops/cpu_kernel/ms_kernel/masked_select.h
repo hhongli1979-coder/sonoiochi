@@ -23,7 +23,7 @@ namespace aicpu {
 class MaskedSelectCpuKernel : public CpuKernel {
  public:
   ~MaskedSelectCpuKernel() = default;
-  uint32_t Compute(CpuKernelContext &ctx) override;
+  uint32_t Compute(const CpuKernelContext &ctx) override;
 
  private:
   /**

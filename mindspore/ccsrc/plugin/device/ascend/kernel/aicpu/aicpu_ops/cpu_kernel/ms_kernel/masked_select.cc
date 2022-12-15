@@ -116,7 +116,7 @@ void UpdateIndexByCarry(std::vector<int64_t> *preIndex, const std::vector<int64_
 }  // namespace
 
 namespace aicpu {
-uint32_t MaskedSelectCpuKernel::Compute(CpuKernelContext &ctx) {
+uint32_t MaskedSelectCpuKernel::Compute(const CpuKernelContext &ctx) {
   // check params
   KERNEL_HANDLE_ERROR(NormalCheck(ctx, kMaskedSelectInputNum, kMaskedSelectOutputNum), "[%s] check params failed.",
                       kMaskedSelect);
@@ -276,7 +276,7 @@ uint32_t MaskedSelectCpuKernel::MaskedSelectCompute(const CpuKernelContext &ctx)
   }
 
   int64_t j = 0;
-  BroadcastIterator iter(input_shape_a, input_shape_b, output_shape);
+  BroadcastIterator iter(input_shape_a, input_shape_b, &output_shape);
   iter.SetPos(0);
   for (int64_t i = 0; i < tensor_size; ++i) {
     if (mask[iter.GetInputPosB()]) {

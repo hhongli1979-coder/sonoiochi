@@ -32,7 +32,7 @@ class NMSWithMaskCpuKernel : public CpuKernel {
  public:
   NMSWithMaskCpuKernel() = default;
   ~NMSWithMaskCpuKernel() override = default;
-  uint32_t Compute(CpuKernelContext &ctx) override;
+  uint32_t Compute(const CpuKernelContext &ctx) override;
 
  private:
   template <typename T>

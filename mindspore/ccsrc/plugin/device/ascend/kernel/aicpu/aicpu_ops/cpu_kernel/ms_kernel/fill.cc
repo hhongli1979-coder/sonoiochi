@@ -26,9 +26,9 @@ const char *const kFill = "Fill";
 
 namespace aicpu {
 template <typename T>
-void FillGenerateCase(*const Tensor &value_tensor, Tensor **output) {
+void FillGenerateCase(const Tensor *&value_tensor, Tensor **output) {
   auto value = *(reinterpret_cast<T *>(value_tensor->GetData()));
-  if (AddrAlignedCheck(output->GetData())) {
+  if (AddrAlignedCheck((*output)->GetData())) {
     Eigen::TensorMap<Eigen::Tensor<T, 1>, Eigen::Aligned> eigen_output(static_cast<T *>((*output)->GetData()),
                                                                        (*output)->GetTensorShape()->NumElements());
     eigen_output.setConstant(value);
@@ -65,7 +65,7 @@ uint32_t FillCpuKernel::GetDimsByType(const CpuKernelContext &ctx) {
   return ret;
 }
 
-uint32_t FillCpuKernel::Compute(CpuKernelContext &ctx) {
+uint32_t FillCpuKernel::Compute(const CpuKernelContext &ctx) {
   uint32_t check = GetDimsByType(ctx);
   if (check != KERNEL_STATUS_OK) {
     return check;

@@ -33,7 +33,7 @@ const char *const kMaskedSelectGrad = "MaskedSelectGrad";
 }  // namespace
 
 namespace aicpu {
-uint32_t MaskedSelectGradCpuKernel::Compute(CpuKernelContext &ctx) {
+uint32_t MaskedSelectGradCpuKernel::Compute(const CpuKernelContext &ctx) {
   // check params
   KERNEL_HANDLE_ERROR(NormalCheck(ctx, kMaskedSelectGradInputNum, kMaskedSelectGradOutputNum),
                       "[%s] check params failed.", kMaskedSelectGrad);
@@ -107,7 +107,7 @@ uint32_t MaskedSelectGradCpuKernel::MaskedSelectGradCompute(const CpuKernelConte
     dx[k] = NUM_ZERO;
   }
   int64_t j = 0;
-  BroadcastIterator iter(input_shape_a, input_shape_b, output_shape);
+  BroadcastIterator iter(input_shape_a, input_shape_b, &output_shape);
   iter.SetPos(0);
   for (int64_t i = 0; i < tensor_size; ++i) {
     if (mask[iter.GetInputPosB()]) {

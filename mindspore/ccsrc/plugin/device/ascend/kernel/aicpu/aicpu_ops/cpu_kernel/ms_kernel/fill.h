@@ -24,7 +24,7 @@ class FillCpuKernel : public CpuKernel {
  public:
   FillCpuKernel() = default;
   ~FillCpuKernel() override = default;
-  uint32_t Compute(CpuKernelContext &ctx) override;
+  uint32_t Compute(const CpuKernelContext &ctx) override;
 
  private:
   uint32_t GetDimsByType(const CpuKernelContext &ctx);
