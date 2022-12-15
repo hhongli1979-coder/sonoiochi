@@ -329,8 +329,8 @@ class RegOp:
             raise ValueError("input size add output size must be equal to dtype format size")
         dtype_format = []
         for arg in args:
-            if not isinstance(arg, tuple) or len(arg) != 2:
-                raise ValueError("dtype and format value must be tuple of two elements")
+            if not isinstance(arg, tuple) or len(arg) != 3:
+                raise ValueError("dtype and format value must be tuple of three elements")
             self._is_string(arg[0])
             self._is_string(arg[1])
             dtype_format.append(arg)
