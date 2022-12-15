@@ -466,10 +466,17 @@ std::pair<std::string, ExceptionType> PrintUnsupportedTypeWarning(const CNodePtr
                                                                   const std::vector<TypeId> &outputs_type,
                                                                   KernelType kernel_type) {
   auto kernel_name = common::AnfAlgo::GetCNodeName(kernel_node);
+  auto inputs_object_types = AnfAlgo::GetAllInputObjectType(kernel_node);
+  // TODO(wyann): use non-split interface here
+  auto outputs_obejct_types = AnfAlgo::GetAllOutputObjectType(kernel_node);
   std::string build_type = "input[";
-  std::for_each(std::begin(inputs_type), std::end(inputs_type),
-                [&build_type](auto i) { build_type += TypeIdToString(i) + " "; });
+  for (size_t i = 0; i < inputs_type.size(); i++) {
+    build_type += TypeIdToString(inputs_type[i]) + "(" + TypeIdLabel(inputs_object_types[i]) + ") ";
+  }
   build_type += "] output[";
+  for (size_t i = 0; i < outputs_type.size(); i++) {
+    build_type += TypeIdToString(outputs_type[i]) + "(" + TypeIdLabel(outputs_obejct_types[i]) + ") ";
+  }
   std::for_each(std::begin(outputs_type), std::end(outputs_type),
                 [&build_type](auto i) { build_type += TypeIdToString(i) + " "; });
   build_type += "]";
@@ -538,6 +545,27 @@ void FormatTransformChecker::CheckSupportFormatTransform(const std::shared_ptr<s
   format_transform_ = false;
 }
 
+bool GetKernelObjectTypeSelectedResult(const CNodePtr &kernel_node,
+                                       const std::shared_ptr<KernelBuildInfo::KernelBuildInfoBuilder> &builder) {
+  auto kernel_attr = GetKernelAttrFromBuildInfo(builder->Build());
+  auto kernel_name = common::AnfAlgo::GetCNodeName(kernel_node);
+  auto kernel_attrs = kernel::NativeGpuKernelModFactory::GetInstance().GetGpuSupportedList(kernel_name);
+  if (kernel_attrs.empty() || kernel_attrs[0].GetSkipCheck()) {
+    return true;
+  }
+  std::vector<kernel::KernelAttr> supported_kernel_attr_list;
+  std::copy_if(kernel_attrs.begin(), kernel_attrs.end(), std::back_inserter(supported_kernel_attr_list),
+               [&kernel_attr](const kernel::KernelAttr &attr) { return MatchKernelAttr(kernel_attr, {attr}).first; });
+
+  supported_kernel_attr_list = kernel::SelectKernelObjectType(kernel_node, supported_kernel_attr_list);
+  if (supported_kernel_attr_list.empty()) {
+    // TODO(wyann): return false when TUPLE_UNFOLD op is not split here
+    return true;
+  }
+  kernel::SetKernelObjectTypeWithSelectedAttr(kernel_node, supported_kernel_attr_list[0]);
+  return true;
+}
+
 bool GetSelectKernelResult(const CNodePtr &kernel_node,
                            const std::shared_ptr<KernelBuildInfo::KernelBuildInfoBuilder> &builder,
                            KernelType *kernel_type,
@@ -578,6 +606,8 @@ bool GetSelectKernelResult(const CNodePtr &kernel_node,
       }
     }
 
+    // select kernel object type at last
+    result = result && GetKernelObjectTypeSelectedResult(kernel_node, builder);
     if (!result && (!common::AnfAlgo::IsControlOpExecInBackend(kernel_node))) {
       result = SelectAkgKernel(kernel_node, builder->Build());
       *kernel_type = AKG_KERNEL;
