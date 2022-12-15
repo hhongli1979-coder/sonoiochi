@@ -18,6 +18,7 @@
 """
 
 import pytest
+import mindspore.dataset as ds
 from mindspore.dataset.engine.iterators import _cleanup, _unset_iterator_cleanup
 
 
@@ -27,3 +28,13 @@ def close_iterators():
     # Note: code after `yield` is teardown code
     _cleanup()
     _unset_iterator_cleanup()
+
+
+@pytest.fixture(scope="function", autouse=True)
+def disable_shared_memory():
+    # Reduce memory required (for CI execution) by disabling the shared memory optimization
+    # Notes: This is done for all dataset tests to avoid the maintenance for each test that sets
+    # python_multiprocessing=True should disable shared memory, plus save and restore the setting in each test.
+    ds.config.set_enable_shared_mem(False)
+    # Note: code before `yield` is setup code (i.e. executed before each test runs)
+    yield
