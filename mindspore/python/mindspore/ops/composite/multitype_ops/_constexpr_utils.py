@@ -122,6 +122,7 @@ def make_empty_slice():
 
 
 #TODO: remove comment
+#@constexpr(run_graph=False)
 @constexpr
 def _deep_list(array_like, dim_size=None):
     """convert nested tuple/list mixtures to pure nested list"""
@@ -166,6 +167,7 @@ def _deep_tensor_to_nparray(array_like):
 
 
 #TODO: remove comment
+#@constexpr(run_graph=False)
 @constexpr
 def check_range(x, dim_size):
     if dim_size is None:
