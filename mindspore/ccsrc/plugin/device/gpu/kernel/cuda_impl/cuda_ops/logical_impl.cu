@@ -17,20 +17,6 @@
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/logical_impl.cuh"
 
 template <typename T>
-__global__ void LogicalNotKernel(const T *input1, T *output, const int element_cnt) {
-  for (int pos = blockIdx.x * blockDim.x + threadIdx.x; pos < element_cnt; pos += blockDim.x * gridDim.x) {
-    output[pos] = static_cast<T>(input1[pos] == 0);
-  }
-}
-
-template <>
-__global__ void LogicalNotKernel(const bool *input1, bool *output, const int element_cnt) {
-  for (int pos = blockIdx.x * blockDim.x + threadIdx.x; pos < element_cnt; pos += blockDim.x * gridDim.x) {
-    output[pos] = !input1[pos];
-  }
-}
-
-template <typename T>
 __global__ void LogicalAndKernel(const T *input_addr1, const T *input_addr2, T *output, const int size) {
   for (int pos = blockIdx.x * blockDim.x + threadIdx.x; pos < size; pos += blockDim.x * gridDim.x) {
     output[pos] = input_addr1[pos] * input_addr2[pos];
@@ -46,17 +32,6 @@ __global__ void LogicalOrKernel(const T *input_addr1, const T *input_addr2, T *o
 }
 
 template <typename T>
-void LogicalNot(const int element_cnt, const T *input1, T *output, cudaStream_t stream, const uint32_t device_id) {
-  LogicalNotKernel<<<CUDA_BLOCKS(device_id, element_cnt), CUDA_THREADS(device_id), 0, stream>>>(input1, output,
-                                                                                                element_cnt);
-}
-
-template <typename T>
-void LogicalNot(const int element_cnt, const T *input1, T *output, cudaStream_t stream) {
-  LogicalNotKernel<<<(element_cnt + 255) / 256, 256, 0, stream>>>(input1, output, element_cnt);
-}
-
-template <typename T>
 void LogicalAnd(const int element_cnt, const T *input1, const T *input2, T *output, cudaStream_t stream,
                 const uint32_t device_id) {
   LogicalAndKernel<<<CUDA_BLOCKS(device_id, element_cnt), CUDA_THREADS(device_id), 0, stream>>>(input1, input2, output,
@@ -69,14 +44,6 @@ void LogicalOr(const int element_cnt, const T *input1, const T *input2, T *outpu
   LogicalOrKernel<<<CUDA_BLOCKS(device_id, element_cnt), CUDA_THREADS(device_id), 0, stream>>>(input1, input2, output,
                                                                                                element_cnt);
 }
-
-template CUDA_LIB_EXPORT void LogicalNot(const int element_cnt, const int32_t *input1, int32_t *output,
-                                         cudaStream_t stream, const uint32_t device_id);
-
-template CUDA_LIB_EXPORT void LogicalNot(const int element_cnt, const bool *input1, bool *output, cudaStream_t stream,
-                                         const uint32_t device_id);
-
-template CUDA_LIB_EXPORT void LogicalNot(const int element_cnt, const bool *input1, bool *output, cudaStream_t stream);
 
 template CUDA_LIB_EXPORT void LogicalAnd(const int element_cnt, const int32_t *input1, const int32_t *input2,
                                          int32_t *output, cudaStream_t stream, const uint32_t device_id);
