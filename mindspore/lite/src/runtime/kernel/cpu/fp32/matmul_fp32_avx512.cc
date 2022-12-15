@@ -41,6 +41,9 @@ void MatmulFp32AVX512CPUKernel::InitGlobalVariable() {
 }
 
 int MatmulFp32AVX512CPUKernel::InitParameter() {
+  if (params_->deep_ < C128NUM) {
+    return MatmulFp32BaseCPUKernel::InitParameter();
+  }
   InitGlobalVariable();
   if (params_->col_ == 1 && !params_->a_const_) {
     out_need_aligned_ = false;
@@ -244,6 +247,54 @@ int MatmulFp32AVX512CPUKernel::ParallelRunByGEPDOT(int task_id) const {
     gemmIsNotPackFun(a, b, c, &bias, row_num, params_->deep_, params_->act_type_);
   }
 
+  return RET_OK;
+}
+
+// vec * vec
+int MatmulFp32AVX512CPUKernel::ParallelRunByRow1Deep1GEPDOT(int task_id) const {
+  auto a_plane_size = params_->row_align_ * params_->deep_;
+  auto b_plane_size = params_->deep_ * params_->col_align_;
+  auto c_plane_size = params_->row_ * col_step_;
+  // int matrix_row = params_->row_;
+  int matrix_col = col_step_;
+  int matrix_deep = params_->deep_;
+
+  // by BatchCut
+  int start_batch = task_id * batch_stride_;
+  int end_batch = MSMIN(params_->batch, start_batch + batch_stride_);
+
+  for (int index = start_batch; index < end_batch; ++index) {
+    const float *a = matrix_a_.pack_ptr + a_offset_[index] * a_plane_size;
+    const float *b = matrix_b_.pack_ptr + b_offset_[index] * b_plane_size;
+    float *c = output_data_ + index * c_plane_size;
+
+    auto bias = (matrix_c_.pack_ptr == nullptr) ? nullptr : matrix_c_.pack_ptr;
+    gemmIsNotPackFun(a, b, c, bias, matrix_col, matrix_deep, params_->act_type_);
+  }
+
+  // by ColCut
+  int col_split_points_size = static_cast<int>(col_split_points_.size());
+  if (task_id < col_split_points_size) {
+    int start_oc = col_split_points_[task_id];
+    int end_oc = matrix_col;
+    if (task_id < (col_split_points_size - 1)) {
+      end_oc = col_split_points_[task_id + 1];
+    }
+    int compute_oc = end_oc - start_oc;
+    if (compute_oc <= 0) {
+      return RET_OK;
+    }
+
+    auto bias = (matrix_c_.pack_ptr == nullptr) ? nullptr : matrix_c_.pack_ptr + start_oc;
+    for (int i = thread_count_ * batch_stride_; i < params_->batch; ++i) {
+      auto a = matrix_a_.pack_ptr + a_offset_[i] * a_plane_size;
+      auto b = matrix_b_.pack_ptr + b_offset_[i] * b_plane_size + start_oc;
+      auto c = output_data_ + i * c_plane_size + start_oc;
+
+      // gemmIsNotPackFun(a, b, c, bias, params_->act_type_, matrix_deep, compute_oc, matrix_col);
+      gemmIsNotPackFun(a, b, c, bias, compute_oc, matrix_deep, params_->act_type_);
+    }
+  }
   return RET_OK;
 }
 
@@ -540,7 +591,7 @@ void MatmulFp32AVX512CPUKernel::BatchColRowSliceThreadCut() {
       matmul_slice_set_[i].push_back(matmul_slice);
     }
   }
-  if (row_e - row_s <= 0 || col_e - col_s <= 0) {
+  if (col_e - col_s <= 0) {
     return;
   }
 
@@ -548,51 +599,9 @@ void MatmulFp32AVX512CPUKernel::BatchColRowSliceThreadCut() {
   int row_thread = 0;
 
   auto less_col_align = UP_ROUND(col_e - col_s, C16NUM);
-  auto less_col_c64_less = less_col_align % C64NUM;
-  auto less_col_c64_num = less_col_align / C64NUM;
-  if (less_col_c64_less == 0 && thread_count_ % less_col_c64_num == 0) {
-    auto col_num = UP_DIV(col_e - col_s, C64NUM);
-    auto row_num = MSMIN(UP_DIV(thread_count_, col_num), (row_e - row_s));
-    auto tile_remaining = MSMAX(col_num * row_num - thread_count_, 0);
-
-    int row_step = (row_e - row_s) / row_num;
-    int row_remaining_tmp = (row_e - row_s) - row_step * row_num;
-
-    int row_step_cut2 = (row_num == 1) ? row_step : (row_e - row_s) / (row_num - 1);
-    int row_remaining_cut2_tmp = (row_e - row_s) - row_step_cut2 * (row_num - 1);
-
-    MatmulSlice matmul_slice;
-    for (int c = 0; c < col_num; c++) {
-      matmul_slice.col_s_ = col_s + c * C64NUM;
-      matmul_slice.col_e_ = MSMIN(col_s + (c + 1) * C64NUM, params_->col_);
-      int row_split_point = 0;
-      int row_remaining = row_remaining_tmp;
-      int row_remaining_cut2 = row_remaining_cut2_tmp;
-      if (c < col_num - tile_remaining) {
-        for (int r = 0; r < row_num; r++) {
-          matmul_slice.row_s_ = row_split_point;
-          row_split_point += row_step;
-          if (row_remaining > 0) {
-            ++row_split_point;
-            --row_remaining;
-          }
-          matmul_slice.row_e_ = MSMIN(row_split_point, params_->row_);
-          matmul_slice_set_[row_thread++].push_back(matmul_slice);
-        }
-      } else {
-        for (int r = 0; r < row_num - 1; r++) {
-          matmul_slice.row_s_ = row_split_point;
-          row_split_point += row_step_cut2;
-          if (row_remaining_cut2 > 0) {
-            ++row_split_point;
-            --row_remaining_cut2;
-          }
-          matmul_slice.row_e_ = MSMIN(row_split_point, params_->row_);
-          matmul_slice_set_[row_thread++].push_back(matmul_slice);
-        }
-      }
-    }
-  } else if (params_->row_ >= C6NUM * thread_count_ || col_e - col_s <= C64NUM) {
+  bool use_colrowcut_flag = ((less_col_align / C64NUM) * C64NUM) == less_col_align;
+  bool use_rowcut_flag = params_->row_ >= C6NUM * thread_count_ || col_e - col_s <= C64NUM;
+  if (use_rowcut_flag && !use_colrowcut_flag) {
     int row_step = MSMAX(params_->row_ / thread_count_, row_min_unit_);
     int row_remaining = params_->row_ - row_step * thread_count_;
     int row_split_point = 0;
@@ -655,12 +664,15 @@ void MatmulFp32AVX512CPUKernel::BatchColRowSliceThreadCut() {
       }
     }
   }
-  if (batch_stride_ == 0 && block_col_unit_ == 0) {
+  if ((batch_stride_ == 0) && (block_col_unit_ == 0)) {
     thread_count_ = row_thread;
   }
 }  // namespace mindspore::kernel
 
 int MatmulFp32AVX512CPUKernel::GetThreadCuttingPolicy() {
+  if (params_->deep_ < C128NUM) {
+    return MatmulFp32BaseCPUKernel::GetThreadCuttingPolicy();
+  }
   matmul_slice_set_.clear();
   matmul_slice_set_.resize(op_parameter_->thread_num_);
 
@@ -673,6 +685,17 @@ int MatmulFp32AVX512CPUKernel::GetThreadCuttingPolicy() {
     }
     MatmulFp32BaseCPUKernel::SetRunByGEPDOT();
   } else if (params_->row_ == 1 && !params_->b_const_) {
+    if (params_->deep_ == 1) {
+      BatchColThreadCut();
+      MatmulFp32BaseCPUKernel::SetRunByRow1Deep1GEPDOT();
+      if (matrix_c_.pack_ptr != nullptr) {
+        gemmIsNotPackFun = Row1Deep1GemmIsNotPack;
+      } else {
+        gemmIsNotPackFun = Row1Deep1NoBiasGemmIsNotPack;
+      }
+
+      return RET_OK;
+    }
     // BatchColThreadCut();
     // MatmulFp32BaseCPUKernel::SetRunByGEPM();
     return MatmulFp32BaseCPUKernel::GetThreadCuttingPolicy();

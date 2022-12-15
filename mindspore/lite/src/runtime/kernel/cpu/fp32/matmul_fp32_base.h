@@ -59,11 +59,13 @@ class MatmulFp32BaseCPUKernel : public LiteKernel {
   void SetRunByGEPDOT() { parallel_fun_ = &MatmulFp32BaseCPUKernel::ParallelRunByGEPDOT; }
   void SetRunByGEPM() { parallel_fun_ = &MatmulFp32BaseCPUKernel::ParallelRunByGEPM; }
   void SetRunByBatchColRowGEMM() { parallel_fun_ = &MatmulFp32BaseCPUKernel::ParallelRunByBatchColRowGEMM; }
+  void SetRunByRow1Deep1GEPDOT() { parallel_fun_ = &MatmulFp32BaseCPUKernel::ParallelRunByRow1Deep1GEPDOT; }
 
   virtual int ParallelRunByGEMM(int task_id) const { return RET_ERROR; }
   virtual int ParallelRunByGEPDOT(int task_id) const { return RET_ERROR; }
   virtual int ParallelRunByGEPM(int task_id) const { return RET_ERROR; }
   virtual int ParallelRunByBatchColRowGEMM(int task_id) const { return RET_ERROR; }
+  virtual int ParallelRunByRow1Deep1GEPDOT(int task_id) const { return RET_ERROR; }
   virtual int GetThreadCuttingPolicy();
 
  public:

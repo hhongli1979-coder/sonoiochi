@@ -44,6 +44,7 @@ class MatmulFp32AVX512CPUKernel : public MatmulFp32BaseCPUKernel {
   int ParallelRunByOC(int task_id) const override;
   int ParallelRunByGEMM(int task_id) const override;
   int ParallelRunByBatchColRowGEMM(int task_id) const override;
+  int ParallelRunByRow1Deep1GEPDOT(int task_id) const override;
   int ParallelRunByGEPDOT(int task_id) const override;
   int ParallelRunByGEPM(int task_id) const override;
   void BatchRowThreadCut();
