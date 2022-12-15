@@ -150,6 +150,7 @@ bool AclKernelMod::Launch(const std::vector<AddressPtr> &inputs, const std::vect
     return true;
   }
   ProcessAttribute(op_desc_ptr);
+  op_desc_ptr->ClearNullTensor();
 
   // cppcheck-suppress unreadVariable
   auto lock = device::KernelRuntime::LockRuntime(stream_ptr);
