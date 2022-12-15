@@ -26,6 +26,27 @@
 
 namespace mindspore {
 namespace expander {
+namespace {
+std::pair<bool, std::vector<int64_t>> GetIntList(const NodePtr &node) {
+  MS_EXCEPTION_IF_NULL(node);
+  if (node->isa<ValueNode>()) {
+    // int list or int tuple
+    return std::make_pair(
+      true, CheckAndConvertUtils::CheckIntOrTupleInt("value", node->get<ValueNodePtr>()->value(), "GetIntList"));
+  }
+  MS_EXCEPTION_IF_NULL(node->get());
+  auto abstract = node->get()->abstract();
+  MS_EXCEPTION_IF_NULL(abstract);
+  auto value = abstract->BuildValue();
+  if (value != nullptr && value->isa<tensor::Tensor>()) {
+    // const tensor
+    return std::make_pair(true, CheckAndConvertUtils::CheckTensorIntValue("tensor", value, "GetIntList"));
+  }
+
+  return std::make_pair(false, {});
+}
+}  // namespace
+
 NodePtr Emitter::Emit(const std::string &op_name, const NodePtrList &inputs, const DAttr &attrs) const {
   const auto &op_primc_fns = ops::OpPrimCRegister::GetInstance().GetPrimCMap();
   const auto iter = op_primc_fns.find(op_name);
@@ -85,27 +106,21 @@ NodePtr Emitter::Cast(const NodePtr &node, const TypePtr &type) const {
 
 NodePtr Emitter::Reshape(const NodePtr &node, const NodePtr &shape) const {
   MS_EXCEPTION_IF_NULL(node);
-  if (shape->isa<ValueNode>()) {
-    auto value_node = shape->get<ValueNodePtr>();
-    MS_EXCEPTION_IF_NULL(value_node);
-    auto v = value_node->value();
-    MS_EXCEPTION_IF_NULL(v);
-    auto dst_shape = GetValue<ShapeVector>(v);
-    auto node_shape = node->shape();
-    if (dst_shape.size() != node_shape.size()) {
+  auto [success, dst_shape] = GetIntList(shape);
+  if (!success) {
+    return Emit(prim::kReshape, {node, shape});
+  }
+  auto node_shape = node->shape();
+  if (dst_shape.size() != node_shape.size()) {
+    return Emit(prim::kReshape, {node, shape});
+  }
+  for (size_t i = 0; i < dst_shape.size(); ++i) {
+    if (dst_shape[i] != node_shape[i] && dst_shape[i] != -1) {
       return Emit(prim::kReshape, {node, shape});
     }
-    for (size_t i = 0; i < dst_shape.size(); ++i) {
-      if (dst_shape[i] != node_shape[i] && dst_shape[i] != -1) {
-        return Emit(prim::kReshape, {node, shape});
-      }
-    }
-    return node;
   }
-  return Emit(prim::kReshape, {node, shape});
+  return node;
 }
-
-NodePtr Emitter::Reshape(const NodePtr &node, const ShapeVector &shape) const { return Reshape(node, Value(shape)); }
 
 NodePtr Emitter::MatMul(const NodePtr &a, const NodePtr &b, bool transpose_a, bool transpose_b) const {
   return UnifyDtypeAndEmit(prim::kPrimMatMul->name(), a, b,
@@ -124,27 +139,33 @@ NodePtr Emitter::BatchMatMul(const NodePtr &a, const NodePtr &b, bool transpose_
 }
 
 NodePtr Emitter::Transpose(const NodePtr &node, const NodePtr &perm) const {
-  if (perm->isa<ValueNode>()) {
-    auto value_node = perm->get<ValueNodePtr>();
-    MS_EXCEPTION_IF_NULL(value_node);
-    auto v = value_node->value();
-    MS_EXCEPTION_IF_NULL(v);
-    auto perm_list = GetValue<ShapeVector>(v);
-    // perm like [0, 1, 2, 3] does not need transpose.
-    auto n = SizeToLong(perm_list.size());
-    for (size_t i = 0; i < perm_list.size(); ++i) {
-      // perm value may be negative, e.g. [0, -3, 2, 3] is equal to [0, 1, 2, 3]
-      auto perm_i = perm_list[i] < 0 ? (perm_list[i] + n) : perm_list[i];
-      if (perm_i != static_cast<int64_t>(i)) {
-        return Emit(kTransposeOpName, {node, perm});
-      }
-    }
-    return node;
+  auto [success, perm_list] = GetIntList(perm);
+  if (!success) {
+    return Emit(kTransposeOpName, {node, perm});
   }
-  return Emit(kTransposeOpName, {node, perm});
+  // perm like [0, 1, 2, 3] does not need transpose.
+  auto n = SizeToLong(perm_list.size());
+  for (size_t i = 0; i < perm_list.size(); ++i) {
+    // perm value may be negative, e.g. [0, -3, 2, 3] is equal to [0, 1, 2, 3]
+    auto perm_i = perm_list[i] < 0 ? (perm_list[i] + n) : perm_list[i];
+    if (perm_i != static_cast<int64_t>(i)) {
+      return Emit(kTransposeOpName, {node, perm});
+    }
+  }
+  return node;
 }
 
-NodePtr Emitter::Transpose(const NodePtr &node, const ShapeVector &perm) const { return Transpose(node, Value(perm)); }
+NodePtr Emitter::Tile(const NodePtr &node, const NodePtr &multiples) const {
+  auto [success, multiples_list] = GetIntList(multiples);
+  if (!success) {
+    return Emit(kTileOpName, {node, multiples});
+  }
+  bool is_all_one = std::all_of(multiples_list.begin(), multiples_list.end(), [](int64_t shp) { return shp == 1; });
+  if (is_all_one && node->shape().size() >= multiples_list.size()) {
+    return node;
+  }
+  return Emit(kTileOpName, {node, multiples});
+}
 
 NodePtr Emitter::ZerosLike(const NodePtr &node) const {
   if (node->isa<ValueNode>()) {
@@ -257,45 +278,31 @@ NodePtrList Emitter::ShapeCalc(const NodePtrList &inputs, const ops::ShapeFunc &
     MS_LOG(EXCEPTION) << "ShapeCalc got empty inputs";
   }
   std::unordered_set<int64_t> indices(value_depend_indices.begin(), value_depend_indices.end());
-  // Check if all inputs are static
-  bool static_infer = true;
+  ShapeArray const_args;
+  const_args.reserve(inputs.size());
   for (size_t i = 0; i < inputs.size(); ++i) {
     MS_EXCEPTION_IF_NULL(inputs[i]);
     if (indices.find(static_cast<int64_t>(i)) == indices.end()) {
       // input[i]'s shape is used
-      if (IsDynamic(inputs[i]->shape())) {
-        static_infer = false;
+      auto input_shape = inputs[i]->shape();
+      if (IsDynamic(input_shape)) {
         break;
       }
-    } else if (!inputs[i]->isa<ValueNode>()) {
+      const_args.push_back(input_shape);
+    } else {
       // input[i]'s value is used
-      MS_EXCEPTION_IF_NULL(inputs[i]->get());
-      auto abstract = inputs[i]->get()->abstract();
-      MS_EXCEPTION_IF_NULL(abstract);
-      auto value = abstract->BuildValue();
-      if (value == nullptr || !value->isa<tensor::Tensor>()) {
-        static_infer = false;
+      auto [success, vec] = GetIntList(inputs[i]);
+      if (!success) {
         break;
       }
+      const_args.push_back(vec);
     }
   }
 
   NodePtrList res;
-  if (static_infer) {
+  if (const_args.size() == inputs.size()) {
     // Directly execute the lambda function only when all inputs are static
-    ShapeArray args(inputs.size());
-    for (size_t i = 0; i < inputs.size(); ++i) {
-      if (indices.find(static_cast<int64_t>(i)) == indices.end()) {
-        args[i] = inputs[i]->shape();
-      } else if (inputs[i]->isa<ValueNode>()) {
-        args[i] = CheckAndConvertUtils::CheckIntOrTupleInt(std::to_string(i), inputs[i]->get<ValueNodePtr>()->value(),
-                                                           "ShapeCalc");
-      } else {
-        args[i] = CheckAndConvertUtils::CheckTensorIntValue(std::to_string(i),
-                                                            inputs[i]->get()->abstract()->BuildValue(), "ShapeCalc");
-      }
-    }
-    auto out = shape_func(args);
+    auto out = shape_func(const_args);
     (void)std::transform(out.begin(), out.end(), std::back_inserter(res),
                          [this](const ShapeVector &sh) { return Value(sh); });
     return res;
@@ -304,7 +311,8 @@ NodePtrList Emitter::ShapeCalc(const NodePtrList &inputs, const ops::ShapeFunc &
   NodePtrList args(inputs.size());
   for (size_t i = 0; i < inputs.size(); ++i) {
     if (indices.find(static_cast<int64_t>(i)) == indices.end()) {
-      args[i] = IsDynamic(inputs[i]->shape()) ? Emit("TensorShape", {inputs[i]}) : Value(inputs[i]->shape());
+      auto input_shape = inputs[i]->shape();
+      args[i] = IsDynamic(input_shape) ? Emit("TensorShape", {inputs[i]}) : Value(input_shape);
     } else {
       args[i] = inputs[i];
     }

@@ -465,11 +465,23 @@ std::vector<int64_t> GetTransposition(int64_t axis, int64_t rank) {
   return trans;
 }
 
-NodePtr SumGrad(const BpropIRBuilder *ib, const NodePtr &x, const std::vector<int64_t> &axis, const NodePtr &dout) {
+NodePtr SumGrad(const BpropIRBuilder *ib, const NodePtr &x, const NodePtr &axis, const NodePtr &dout) {
   // Grad definition for `Sum` operation.
   auto input_shape = ib->GetShape(x);
-  auto output_shape_kept_dims = ReduceShape(input_shape, axis);
-  auto tile_scaling = TupleDiv(input_shape, output_shape_kept_dims);
+
+  auto shape_func = [](const ShapeArray &inputs) -> ShapeArray {
+    auto x_shape = inputs[0];
+    auto axis_value = inputs[1];
+    auto r_shape = ReduceShape(x_shape, axis_value);
+    auto scaling = TupleDiv(x_shape, r_shape);
+    return {r_shape, scaling};
+  };
+
+  auto infer_func = [](const ShapeArray &, const std::unordered_set<size_t> &) -> ShapeVector { return {-1, -1}; };
+
+  auto calc_res = ib->ShapeCalc({x, axis}, shape_func, infer_func, {1});
+  auto output_shape_kept_dims = calc_res[0];
+  auto tile_scaling = calc_res[1];
   auto grad = ib->Reshape(dout, output_shape_kept_dims);
   return ib->Tile(grad, tile_scaling);
 }
