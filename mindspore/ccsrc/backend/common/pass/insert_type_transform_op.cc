@@ -36,7 +36,7 @@ void SetObjTypeForTupleGetItemNode(const AnfNodePtr &node) {
 
   // Get actual output type of TupleGetItem node.
   auto abs_type = AnfAlgo::GetAbstractObjectType(node->abstract());
-  std::vector<KernelObjectType> output_obj_types = {kernel::TypeIdToKernelObjectType(abs_type)};
+  std::vector<KernelObjectType> output_obj_types = {AnfAlgo::TypeIdToKernelObjectType(abs_type)};
 
   kernel_builder->SetInputsKernelObjectType(input_obj_types);
   kernel_builder->SetOutputsKernelObjectType(output_obj_types);
@@ -226,7 +226,8 @@ const AnfNodePtr InsertTypeTransformOp::Process(const FuncGraphPtr &func_graph, 
   }
 
   if (common::AnfAlgo::CheckPrimitiveType(node, prim::kPrimCall) ||
-      common::AnfAlgo::CheckPrimitiveType(node, prim::kPrimPartial) || node->kernel_info() == nullptr || dynamic_cast<device::KernelInfo *>(node->kernel_info())->select_kernel_build_info() == nullptr) {
+      common::AnfAlgo::CheckPrimitiveType(node, prim::kPrimPartial) || node->kernel_info() == nullptr ||
+      dynamic_cast<device::KernelInfo *>(node->kernel_info())->select_kernel_build_info() == nullptr) {
     return nullptr;
   }
 
@@ -245,7 +246,8 @@ const AnfNodePtr InsertTypeTransformOp::Process(const FuncGraphPtr &func_graph, 
     KernelObjectType needed_input_type = needed_input_type_list[i - 1];
 
     // Some nodes may not have kernel info.
-    if (cnode->inputs()[i]->kernel_info() == nullptr || dynamic_cast<device::KernelInfo *>(cnode->inputs()[i]->kernel_info())->select_kernel_build_info() == nullptr) {
+    if (cnode->inputs()[i]->kernel_info() == nullptr ||
+        dynamic_cast<device::KernelInfo *>(cnode->inputs()[i]->kernel_info())->select_kernel_build_info() == nullptr) {
       new_input_list.push_back(cnode->inputs()[i]);
       continue;
     }

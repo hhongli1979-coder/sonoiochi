@@ -1075,8 +1075,8 @@ void KernelGraph::SetKernelObjectTypesForUnrealNodes() {
       if (IsPrimitiveCNode(node, prim::kPrimTupleGetItem)) {
         auto output_object_types = AnfAlgo::GetAllOutputObjectType(node);
         output_kernel_object_types = AnfAlgo::TypeIdToKernelObjectType(output_object_types);
-	auto input_object_types = AnfAlgo::GetAllInputObjectType(node);
-        input_kernel_object_types = kernel::TypeIdToKernelObjectType(input_object_types);
+        auto input_object_types = AnfAlgo::GetAllInputObjectType(node);
+        input_kernel_object_types = AnfAlgo::TypeIdToKernelObjectType(input_object_types);
         input_kernel_object_types[0] = kernel::KernelObjectType::TUPLE_UNFOLD;
       }
     }
