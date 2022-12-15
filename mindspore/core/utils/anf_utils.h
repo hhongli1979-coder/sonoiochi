@@ -76,7 +76,6 @@ class MS_CORE_API AnfUtils {
   static size_t GetInputTensorNum(const AnfNodePtr &node);
   // get the num of output real_kernel(which can be build and run in device)
   static size_t GetOutputTensorNum(const AnfNodePtr &node);
-  static size_t GetOutputElementNum(const AnfNodePtr &node);
   // set attr of anf node
   static void SetNodeAttr(const std::string &key, const ValuePtr &value, const AnfNodePtr &node);
   // get int value of value node

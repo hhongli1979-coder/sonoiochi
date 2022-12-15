@@ -326,32 +326,6 @@ size_t AnfUtils::GetOutputTensorNum(const AnfNodePtr &node) {
   return res;
 }
 
-size_t AnfUtils::GetOutputElementNum(const AnfNodePtr &node) {
-  MS_EXCEPTION_IF_NULL(node);
-  size_t res;
-  TypePtr type = node->Type();
-  if (type == nullptr) {
-    res = 0;
-  } else if (type->isa<Tuple>()) {
-    auto tuple_type = type->cast<TuplePtr>();
-    MS_EXCEPTION_IF_NULL(tuple_type);
-    res = tuple_type->size();
-  } else if (type->isa<TypeNone>()) {
-    res = 0;
-  } else if (type->isa<CSRTensorType>()) {
-    // Currently, CSRTensor only supports 2-D matrix (shape has 2 values). 5 outputs = 3 Tensors + 2 shape values.
-    constexpr size_t kCSRTensorOutputNum = 5;
-    res = kCSRTensorOutputNum;
-  } else if (type->isa<COOTensorType>()) {
-    // Currently, COOTensor only supports 2-D matrix (shape has 2 values). 4 outputs = 2 Tensors + 2 shape values.
-    constexpr size_t kCOOTensorOutputNum = 4;
-    res = kCOOTensorOutputNum;
-  } else {
-    res = 1;
-  }
-  return res;
-}
-
 void AnfUtils::SetNodeAttr(const std::string &key, const ValuePtr &value, const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
   if (!node->isa<CNode>()) {
