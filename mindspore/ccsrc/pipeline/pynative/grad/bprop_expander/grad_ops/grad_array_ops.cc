@@ -826,7 +826,12 @@ REG_BPROP_BUILDER("Transpose").SetBody([](const BpropIRBuilder *ib) -> NodePtrLi
     return {invert_perm};
   };
 
-  auto infer_func = [](const ShapeArray &, const std::unordered_set<size_t> &) -> ShapeVector { return {-1}; };
+  auto infer_func = [](const ShapeArray &inputs, const std::unordered_set<size_t> &invalid_indices) -> ShapeVector {
+    if (!invalid_indices.empty()) {
+      return {-1};
+    }
+    return {static_cast<int64_t>(inputs[0].size())};
+  };
 
   auto res_perm = ib->ShapeCalc({perm}, shape_func, infer_func, {0})[0];
   return {ib->Transpose(dout, res_perm), ib->ZerosLike(perm)};

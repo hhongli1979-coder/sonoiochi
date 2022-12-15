@@ -477,7 +477,10 @@ NodePtr SumGrad(const BpropIRBuilder *ib, const NodePtr &x, const NodePtr &axis,
     return {r_shape, scaling};
   };
 
-  auto infer_func = [](const ShapeArray &, const std::unordered_set<size_t> &) -> ShapeVector { return {-1, -1}; };
+  auto infer_func = [](const ShapeArray &inputs, const std::unordered_set<size_t> &) -> ShapeVector {
+    int64_t x_rank = IsDynamicRank(inputs[0]) ? -1 : static_cast<int64_t>(inputs[0].size());
+    return {x_rank, x_rank};
+  };
 
   auto calc_res = ib->ShapeCalc({x, axis}, shape_func, infer_func, {1});
   auto output_shape_kept_dims = calc_res[0];
