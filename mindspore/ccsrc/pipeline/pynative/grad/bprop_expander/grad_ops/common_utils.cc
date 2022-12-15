@@ -467,8 +467,6 @@ std::vector<int64_t> GetTransposition(int64_t axis, int64_t rank) {
 
 NodePtr SumGrad(const BpropIRBuilder *ib, const NodePtr &x, const NodePtr &axis, const NodePtr &dout) {
   // Grad definition for `Sum` operation.
-  auto input_shape = ib->GetShape(x);
-
   auto shape_func = [](const ShapeArray &inputs) -> ShapeArray {
     auto x_shape = inputs[0];
     auto axis_value = inputs[1];
