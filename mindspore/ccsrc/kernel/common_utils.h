@@ -446,6 +446,7 @@ std::vector<kernel::KernelAttr> SelectKernelObjectType(
 KernelObjectType TypeIdToKernelObjectType(const TypeId &type_id);
 std::vector<KernelObjectType> TypeIdToKernelObjectType(const std::vector<TypeId> &type_ids);
 TypeId KernelObjectTypeToTypeId(const KernelObjectType &object_type);
+void UnfoldKernelBuildInfo(const CNodePtr &kernel_node);
 
 template <typename Derived>
 class MatchKernelHelper {

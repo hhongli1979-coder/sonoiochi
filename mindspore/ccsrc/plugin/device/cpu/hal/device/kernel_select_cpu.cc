@@ -306,6 +306,7 @@ void SetKernelBuildInfoWithSelectedAttr(const CNodePtr &kernel_node, const kerne
   }
   SetKernelBuildInfo(input_formats, input_types, output_formats, output_types, kernel_node.get());
   kernel::SetKernelObjectTypeWithSelectedAttr(kernel_node, selected_kernel_attr);
+  kernel::UnfoldKernelBuildInfo(kernel_node);
   SetDynamicInputSizeAttr(kernel_node);
 }
 

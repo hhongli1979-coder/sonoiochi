@@ -1544,10 +1544,10 @@ TypeId AnfRuntimeAlgorithm::GetOutputObjectType(const AnfNodePtr &node, size_t o
   return AnfAlgo::GetAbstractObjectType(abstract);
 }
 
-TypeId AnfRuntimeAlgorithm::GetInputObjectType(const AnfNodePtr &node, size_t input_idx) {
+TypeId AnfRuntimeAlgorithm::GetInputObjectType(const CNodePtr &node, size_t input_idx) {
   MS_EXCEPTION_IF_NULL(node);
-  auto input_node_with_index = common::AnfAlgo::GetPrevNodeOutput(node, input_idx);
-  return AnfAlgo::GetOutputObjectType(input_node_with_index.first, input_node_with_index.second);
+  auto input_node = common::AnfAlgo::GetInputNode(node, input_idx);
+  return AnfAlgo::GetAbstractObjectType(input_node->abstract());
 }
 
 std::vector<TypeId> AnfRuntimeAlgorithm::GetAllInputObjectType(const AnfNodePtr &node) {
@@ -1555,10 +1555,11 @@ std::vector<TypeId> AnfRuntimeAlgorithm::GetAllInputObjectType(const AnfNodePtr 
   if (!node->isa<CNode>()) {
     MS_LOG(EXCEPTION) << node->DebugString() << "anf_node is not CNode." << trace::DumpSourceLines(node);
   }
+  auto cnode = node->cast<CNodePtr>();
   std::vector<TypeId> obj_types;
-  auto input_num = common::AnfAlgo::GetInputTensorNum(node->cast<CNodePtr>());
+  auto input_num = common::AnfAlgo::GetInputTensorNum(cnode);
   for (size_t index = 0; index < input_num; ++index) {
-    obj_types.push_back(AnfAlgo::GetInputObjectType(node, index));
+    obj_types.push_back(AnfAlgo::GetInputObjectType(cnode, index));
   }
   return obj_types;
 }
