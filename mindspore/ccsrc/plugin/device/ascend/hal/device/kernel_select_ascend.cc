@@ -256,7 +256,7 @@ bool MatchObjectType(const CNodePtr &cnode, const kernel::KernelBuildInfo &kerne
   MS_EXCEPTION_IF_NULL(cnode);
   // Check input object type
   auto kernel_inputs_object_type = kernel_build_info.GetAllInputKernelObjectTypes();
-  auto node_inputs_object_type = AnfAlgo::TypeIdToKernelObjectType(AnfAlgo::GetAllInputObjectType(cnode));
+  auto node_inputs_object_type = kernel::TypeIdToKernelObjectType(AnfAlgo::GetAllInputObjectType(cnode));
   if (kernel_inputs_object_type.size() != node_inputs_object_type.size()) {
     return false;
   }
@@ -270,7 +270,7 @@ bool MatchObjectType(const CNodePtr &cnode, const kernel::KernelBuildInfo &kerne
   }
   // Check output object type
   auto kernel_outputs_object_type = kernel_build_info.GetAllOutputKernelObjectTypes();
-  auto node_outputs_object_type = AnfAlgo::TypeIdToKernelObjectType(AnfAlgo::GetAllOutputObjectType(cnode));
+  auto node_outputs_object_type = kernel::TypeIdToKernelObjectType(AnfAlgo::GetAllOutputObjectType(cnode));
   if (kernel_outputs_object_type.size() != node_outputs_object_type.size()) {
     return false;
   }
@@ -949,6 +949,7 @@ std::tuple<KernelSelectStatus, std::string, ExceptionType> SelectKernelInfoWithM
     select_status = SetMatchedKernelInfo(kernel_node, aicpu_kernel_info_list);
     common::AnfAlgo::SetNodeAttr(kAttrIsAiCpuKernel, MakeValue(true), kernel_node);
   }
+
   // The kernel info can not find in ai_cpu kernel lists and ai_core kernel lists
   if (select_status == kNoMatched) {
     GatherInputAndOutputInferType(aicpu_in_out_info, kernel_node);

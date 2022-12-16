@@ -36,7 +36,7 @@ void SetObjTypeForTupleGetItemNode(const AnfNodePtr &node) {
 
   // Get actual output type of TupleGetItem node.
   auto abs_type = AnfAlgo::GetAbstractObjectType(node->abstract());
-  std::vector<KernelObjectType> output_obj_types = {AnfAlgo::TypeIdToKernelObjectType(abs_type)};
+  std::vector<KernelObjectType> output_obj_types = {kernel::TypeIdToKernelObjectType(abs_type)};
 
   kernel_builder->SetInputsKernelObjectType(input_obj_types);
   kernel_builder->SetOutputsKernelObjectType(output_obj_types);

@@ -1601,7 +1601,7 @@ std::vector<TypeId> AnfRuntimeAlgorithm::GetAllInputObjectType(const AnfNodePtr 
 
 std::vector<TypeId> AnfRuntimeAlgorithm::GetAllOutputObjectType(const AnfNodePtr &node) {
   std::vector<TypeId> obj_types;
-  auto output_num = AnfAlgo::GetOutputTensorNum(node);
+  auto output_num = common::AnfAlgo::GetOutputElementNum(node);
   for (size_t index = 0; index < output_num; ++index) {
     obj_types.push_back(AnfAlgo::GetOutputObjectType(node, index));
   }
@@ -1631,23 +1631,6 @@ KernelObjectType AnfAlgo::StringToObjectType(const std::string &object_type) {
   return iter->second;
 }
 
-KernelObjectType AnfAlgo::TypeIdToKernelObjectType(const TypeId &type_id) {
-  std::unordered_map<TypeId, KernelObjectType> trans_map{{kObjectTypeTuple, KernelObjectType::TUPLE},
-                                                         {kObjectTypeNumber, KernelObjectType::SCALAR},
-                                                         {kObjectTypeTensorType, KernelObjectType::TENSOR}};
-  if (trans_map.find(type_id) == trans_map.end()) {
-    MS_LOG(DEBUG) << "Unsupported type id " << TypeIdToString(type_id)
-                  << ", that cannot converted to corresponding kernel object type.";
-    return KernelObjectType::UNKNOWN_TYPE;
-  }
-  return trans_map[type_id];
-}
 
-std::vector<KernelObjectType> AnfAlgo::TypeIdToKernelObjectType(const std::vector<TypeId> &type_ids) {
-  std::vector<KernelObjectType> ret;
-  std::transform(type_ids.begin(), type_ids.end(), std::back_inserter(ret),
-                 [](const TypeId &type_id) { return AnfAlgo::TypeIdToKernelObjectType(type_id); });
-  return ret;
-}
 
 }  // namespace mindspore::session

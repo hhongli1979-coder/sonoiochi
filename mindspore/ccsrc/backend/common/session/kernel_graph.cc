@@ -383,7 +383,7 @@ void KernelGraph::SetKernelInfoForNode(const AnfNodePtr &node) const {
   }
   // set parameter initaial device data type
   auto abs_type = AnfAlgo::GetAbstractObjectType(node->abstract());
-  kernel_build_info_builder->SetOutputsKernelObjectType({AnfAlgo::TypeIdToKernelObjectType(abs_type)});
+  kernel_build_info_builder->SetOutputsKernelObjectType({kernel::TypeIdToKernelObjectType(abs_type)});
   kernel_build_info_builder->SetOutputsFormat(formats);
   kernel_build_info_builder->SetOutputsDeviceType(types);
   AnfAlgo::SetSelectKernelBuildInfo(kernel_build_info_builder->Build(), node.get());
@@ -1069,14 +1069,14 @@ void KernelGraph::SetKernelObjectTypesForUnrealNodes() {
     if (node->isa<CNode>()) {
       if (IsPrimitiveCNode(node, prim::kPrimMakeTuple)) {
         auto input_object_types = AnfAlgo::GetAllInputObjectType(node);
-        input_kernel_object_types = AnfAlgo::TypeIdToKernelObjectType(input_object_types);
+        input_kernel_object_types = kernel::TypeIdToKernelObjectType(input_object_types);
         output_kernel_object_types = {kernel::KernelObjectType::TUPLE_UNFOLD};
       }
       if (IsPrimitiveCNode(node, prim::kPrimTupleGetItem)) {
         auto output_object_types = AnfAlgo::GetAllOutputObjectType(node);
-        output_kernel_object_types = AnfAlgo::TypeIdToKernelObjectType(output_object_types);
+        output_kernel_object_types = kernel::TypeIdToKernelObjectType(output_object_types);
         auto input_object_types = AnfAlgo::GetAllInputObjectType(node);
-        input_kernel_object_types = AnfAlgo::TypeIdToKernelObjectType(input_object_types);
+        input_kernel_object_types = kernel::TypeIdToKernelObjectType(input_object_types);
         input_kernel_object_types[0] = kernel::KernelObjectType::TUPLE_UNFOLD;
       }
     }

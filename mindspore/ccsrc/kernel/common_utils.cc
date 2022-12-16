@@ -1127,6 +1127,25 @@ std::vector<kernel::KernelAttr> SelectKernelObjectType(
   return selected_result;
 }
 
+KernelObjectType TypeIdToKernelObjectType(const TypeId &type_id) {
+  std::unordered_map<TypeId, KernelObjectType> trans_map{{kObjectTypeTuple, KernelObjectType::TUPLE},
+                                                         {kObjectTypeNumber, KernelObjectType::SCALAR},
+                                                         {kObjectTypeTensorType, KernelObjectType::TENSOR}};
+  if (trans_map.find(type_id) == trans_map.end()) {
+    MS_LOG(DEBUG) << "Unsupported type id " << TypeIdToString(type_id)
+                  << ", that cannot converted to corresponding kernel object type.";
+    return KernelObjectType::UNKNOWN_TYPE;
+  }
+  return trans_map[type_id];
+}
+
+std::vector<KernelObjectType> TypeIdToKernelObjectType(const std::vector<TypeId> &type_ids) {
+  std::vector<KernelObjectType> ret;
+  std::transform(type_ids.begin(), type_ids.end(), std::back_inserter(ret),
+                 [](const TypeId &type_id) { return kernel::TypeIdToKernelObjectType(type_id); });
+  return ret;
+}
+
 TypeId KernelObjectTypeToTypeId(const KernelObjectType &object_type) {
   std::unordered_map<KernelObjectType, TypeId> trans_map{{KernelObjectType::TUPLE, kObjectTypeTuple},
                                                          {KernelObjectType::TUPLE_UNFOLD, kObjectTypeTuple},
@@ -1142,13 +1161,13 @@ TypeId KernelObjectTypeToTypeId(const KernelObjectType &object_type) {
 
 KernelObjectType CalKernelObjectType(const TypeId &object_type, const TypeId &selected_object_type) {
   if (object_type == selected_object_type) {
-    return AnfAlgo::TypeIdToKernelObjectType(object_type);
+    return kernel::TypeIdToKernelObjectType(object_type);
   }
   if (object_type == kObjectTypeTuple && selected_object_type != kObjectTypeTuple) {
     return KernelObjectType::TUPLE_UNFOLD;
   }
   if (object_type == kObjectTypeNumber) {
-    return AnfAlgo::TypeIdToKernelObjectType(selected_object_type);
+    return kernel::TypeIdToKernelObjectType(selected_object_type);
   }
   return KernelObjectType::UNKNOWN_TYPE;
 }
