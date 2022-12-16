@@ -39,9 +39,9 @@ def test_pyfunc_multiproc_shrmem():
     def pyfunc(x):
         return x
 
-    # Confirm shared memory optimization is enabled by default
+    # Enable shared memory optimization
     mem_original = ds.config.get_enable_shared_mem()
-    assert mem_original
+    ds.config.set_enable_shared_mem(True)
 
     # Reduce memory needed by reducing queue size
     prefetch_original = ds.config.get_prefetch_size()
@@ -60,6 +60,7 @@ def test_pyfunc_multiproc_shrmem():
     assert data1.get_dataset_size() == max_elements
 
     ds.config.set_prefetch_size(prefetch_original)
+    ds.config.set_enable_shared_mem(mem_original)
 
 
 def create_dataset_pyop_multiproc(num_parallel_workers=None, max_rowsize=16, batch_size=32, repeat_size=1,
