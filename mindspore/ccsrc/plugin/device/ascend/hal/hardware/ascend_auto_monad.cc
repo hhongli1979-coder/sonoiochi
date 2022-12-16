@@ -1630,11 +1630,13 @@ class ExecuteOrderGenerator {
   ExecuteOrderGenerator(Context &context, KernelGraphPtr graph) : context_(context), graph_(std::move(graph)) {}
   ~ExecuteOrderGenerator() = default;
 
-  void Run() {
+  void Run(bool only_gen_order) {
     GenerateExecuteOrder();
-    EraseParameter();
-    EraseLabel();
-    UnfoldRepeatedLabels();
+    if (!only_gen_order) {
+      EraseParameter();
+      EraseLabel();
+      UnfoldRepeatedLabels();
+    }
   }
 
  private:
@@ -1792,7 +1794,7 @@ class ExecuteOrderGenerator {
           AppendGraphOrder(&execution_order, sub_graph);
         }
         // Clear ChildGraph attribute after execute order generated.
-        common::AnfAlgo::EraseNodeAttr(kAttrChildGraph, cnode);
+        // common::AnfAlgo::EraseNodeAttr(kAttrChildGraph, cnode);
       }
     }
     // Save generated execution order into the graph.
@@ -2067,11 +2069,11 @@ void AscendAutoMonad::Run() {
 #endif
 }
 
-void AscendAutoMonad::GenerateExecuteOrder() {
+void AscendAutoMonad::GenerateExecuteOrder(bool only_gen_order) {
   MS_LOG(DEBUG) << "Ascend generate execute order start.";
   ExecuteOrderGenerator::Context context;
   ExecuteOrderGenerator generator(context, kernel_graph_.get());
-  generator.Run();
+  generator.Run(only_gen_order);
   MS_LOG(DEBUG) << "Ascend generate execute order finish.";
 #ifndef ENABLE_SECURITY
   DumpExecuteOrder(kernel_graph_);

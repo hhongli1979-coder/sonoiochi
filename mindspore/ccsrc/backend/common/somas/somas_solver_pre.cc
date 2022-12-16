@@ -172,7 +172,7 @@ Status SomasSolverPre::Solving(const session::KernelGraph &graph, TensorsDescMap
     constexpr float kFloatPresent = 100.0;
     MS_LOG(INFO) << "SOMAS SOLVER RESUME:";
     MS_LOG(INFO) << "Best Solution:[" << 1 + best_info.best_sol << "/" << total_sol << "] ";
-    MS_LOG(INFO) << "Best result:" << best_info.best << " Bytes " << (best_info.best) / (giga) << " GB ("
+    MS_LOG(ERROR) << "Best result:" << best_info.best << " Bytes " << (best_info.best) / (giga) << " GB ("
                  << (best_info.best - best_solver->Getlifelongmemory()) / (giga) << " GB + "
                  << best_solver->Getlifelongmemory() / (giga) << " GB from lifelong tensors)";
     MS_LOG(INFO) << "Best timing:" << best_info.best_timing << " ms";

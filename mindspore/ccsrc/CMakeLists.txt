@@ -387,6 +387,7 @@ set(BACKEND_SUB_COMP
         backend/common/pass
         backend/common/session
         backend/common/somas
+        backend/common/recompute
         common/graph_kernel
         backend/graph_compiler
         backend/operator
