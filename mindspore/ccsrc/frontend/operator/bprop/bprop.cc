@@ -196,14 +196,16 @@ void BuildBprop(const CNodePtr &cnode, CNodePtrList *outputs, DoutUserType *dout
 }
 
 bool BuildBprop(const CNodePtr &cnode, CNodePtrList *outputs, UserType *users) {
-  MS_LOG(DEBUG) << "Begin building bprop for " << cnode->fullname_with_scope();
+  MS_LOG(WARNING) << "Begin building bprop for " << cnode->fullname_with_scope();
   MS_EXCEPTION_IF_NULL(cnode);
   MS_EXCEPTION_IF_NULL(outputs);
   MS_EXCEPTION_IF_NULL(users);
   bool ret = true;
   try {
+    MS_LOG(WARNING) << "Run start";
     expander::bprop::BpropExpander e(outputs, nullptr, users);
     ret = e.Run(cnode);
+    MS_LOG(WARNING) << "Run end, ret: " << ret;
   } catch (const std::exception &e) {
     auto node_name = AnfUtils::GetCNodeName(cnode);
     MS_LOG(DEBUG) << "Bprop \"" << node_name << "\" encounter a problem: [" << e.what() << "]";
@@ -211,7 +213,7 @@ bool BuildBprop(const CNodePtr &cnode, CNodePtrList *outputs, UserType *users) {
     outputs->clear();
     ret = false;
   }
-  MS_LOG(DEBUG) << "Finish building bprop for " << cnode->fullname_with_scope();
+  MS_LOG(WARNING) << "Finish building bprop for " << cnode->fullname_with_scope();
   return ret;
 }
 }  // namespace mindspore
