@@ -538,7 +538,8 @@ bool SelectKernel(const CNodePtr &kernel_node, kernel::KernelAttr *selected_kern
   MS_LOG(WARNING) << "Select kernel for op: " << common::AnfAlgo::GetCNodeName(kernel_node);
   std::vector<kernel::KernelAttr> selected_kernel_attr_list;
   std::vector<kernel::KernelAttr> input_dtype_matched_attr_list;
-  MS_LOG_WARNING << kernel_node->fullname_with_scope() << input_types << output_types;
+  MS_LOG_WARNING << kernel_node->fullname_with_scope() << ", input types:" << input_types
+                 << ", output types:" << output_types;
   for (auto kernel_attr : kernel_attrs) {
     auto new_kernel_attr = FillNoneInKernelAttr(kernel_node, input_types, output_types, kernel_attr);
     bool input_dtype_matched = InputDtypeFormatMatched(new_kernel_attr, input_types, strict);
@@ -659,8 +660,22 @@ std::pair<std::string, ExceptionType> SetKernelInfoWithMsg(const CNodePtr &kerne
     }
   }
 
-  MS_LOG(INFO) << "Input format and dtype is matched";
-  MS_LOG_WARNING << kernel_node->fullname_with_scope() << " kernel attr: " << selected_kernel_attr;
+  // Print the attr info.
+  std::string attr_info = "input[";
+  std::for_each(std::begin(selected_kernel_attr.input_type()), std::end(selected_kernel_attr.input_type()),
+                [&attr_info](auto &input_type) {
+                  attr_info += TypeIdToString(input_type.object_type) + " " + TypeIdToString(input_type.dtype) + " " +
+                               input_type.format + ",";
+                });
+  attr_info += "] output[";
+  std::for_each(std::begin(selected_kernel_attr.output_type()), std::end(selected_kernel_attr.output_type()),
+                [&attr_info](auto &output_type) {
+                  attr_info += TypeIdToString(output_type.object_type) + " " + TypeIdToString(output_type.dtype) + " " +
+                               output_type.format + ",";
+                });
+  attr_info += "]";
+  MS_LOG_WARNING << kernel_node->fullname_with_scope() << " kernel attr info: " << attr_info;
+
   SetKernelBuildInfoWithSelectedAttr(kernel_node, selected_kernel_attr);
   return {};
 }

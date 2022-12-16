@@ -1193,6 +1193,8 @@ std::vector<KernelObjectType> CalOutputKernelObjectTypes(const AnfNodePtr &kerne
 void SetKernelObjectTypeBuildInfo(const AnfNodePtr &kernel_node,
                                   const std::vector<KernelObjectType> &input_kernel_object_types,
                                   const std::vector<KernelObjectType> &output_kernel_object_types) {
+  MS_LOG_WARNING << kernel_node->fullname_with_scope() << " input_kernel_object_types: " << input_kernel_object_types
+                 << ", output_kernel_object_types: " << output_kernel_object_types;
   if (kernel_node->kernel_info() == nullptr) {
     kernel_node->set_kernel_info(std::make_shared<device::KernelInfo>());
   }
@@ -1207,7 +1209,6 @@ void SetKernelObjectTypeBuildInfo(const AnfNodePtr &kernel_node,
 void SetKernelObjectTypeWithSelectedAttr(const CNodePtr &kernel_node, const kernel::KernelAttr &selected_kernel_attr) {
   auto input_kernel_object_types = CalInputKernelObjectTypes(kernel_node, selected_kernel_attr);
   auto output_kernel_object_types = CalOutputKernelObjectTypes(kernel_node, selected_kernel_attr);
-  MS_LOG_WARNING << "input_kotype: " << input_kernel_object_types << ", output_kotype: " << output_kernel_object_types;
   SetKernelObjectTypeBuildInfo(kernel_node, input_kernel_object_types, output_kernel_object_types);
 }
 
