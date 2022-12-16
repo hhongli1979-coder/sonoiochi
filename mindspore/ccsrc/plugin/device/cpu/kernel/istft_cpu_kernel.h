@@ -70,17 +70,17 @@ class ISTFTCpuKernelMod : public NativeCpuKernelMod {
   bool normalized_;
   bool onesided_;
   bool center_;
-  bool return_complex_;
 
-  int64_t n_fft_;
-  int64_t hop_length_;
-  int64_t win_length_;
-  int64_t fft_size_;  // frequency dim for output of stft
-  int64_t n_frames_;  // frams used in origin signal
-  int64_t expected_out_signal_length_;
-  int64_t out_signal_len_;
-  int64_t batches_;
+  size_t n_fft_;
+  size_t hop_length_;
+  size_t win_length_;
+  size_t fft_size_;  // frequency dim for output of stft
+  size_t n_frames_;  // frams used in origin signal
+  size_t expected_out_signal_len_;
+  size_t out_signal_len_;
+  size_t batches_;
 
+  size_t envelop_dim_;
   size_t unit_size_;
 
   ShapeVector x_shape_{};

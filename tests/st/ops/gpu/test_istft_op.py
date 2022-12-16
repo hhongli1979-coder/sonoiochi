@@ -9,7 +9,7 @@ context.set_context(device_target="GPU")
 
 class ISTFTNet(nn.Cell):
 
-    def __init__(self, n_fft, center=False, onesided=False):
+    def __init__(self, n_fft, center=True, onesided=False):
         super(ISTFTNet, self).__init__()
         self.istft = P.ISTFT(n_fft, center=center, onesided=onesided)
         self.window = Tensor(np.ones(n_fft).astype(np.float32))
@@ -18,22 +18,22 @@ class ISTFTNet(nn.Cell):
         return self.istft(x, self.window)
 
 
-x_np = np.random.rand(10).astype(np.float32)
+x_np = np.random.rand(2, 10).astype(np.float32)
 print("origin x : \n", x_np)
 
 stft_x_torch = torch.stft(torch.Tensor(x_np),
                           4,
-                          center=False,
+                          center=True,
                           onesided=False,
                           return_complex=True)
-x_rec_torch = torch.istft(stft_x_torch, 4, center=False, onesided=False)
+x_rec_torch = torch.istft(stft_x_torch, 4, center=True, onesided=False)
 
 istft_net = ISTFTNet(4)
-stft_x_ms = ops.stft(Tensor(x_np),
-                     4,
-                     center=False,
-                     onesided=False,
-                     return_complex=True)
+# stft_x_ms = ops.stft(Tensor(x_np),
+#                      4,
+#                      center=False,
+#                      onesided=False,
+#                      return_complex=True)
 
 stft_x_ms = Tensor(stft_x_torch.numpy())
 x_rec_ms = istft_net(stft_x_ms)

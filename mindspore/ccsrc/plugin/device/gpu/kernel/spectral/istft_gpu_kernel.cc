@@ -42,6 +42,8 @@ bool ISTFTGpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::ve
     norm_coe_.real(1.0);
   }
   unit_size_ = sizeof(Complex128);
+  // external dim for envelop computation
+  envelop_dim_ = (n_fft_ + hop_length_ - 1) / hop_length_;
 
   auto kernel_attr = GetKernelAttrFromTensors(inputs, outputs);
   auto [is_match, index] = MatchKernelAttr(kernel_attr, GetOpSupport());
@@ -71,16 +73,16 @@ int ISTFTGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::v
   n_frames_ = x_shape_[x_rank - 1];
 
   out_signal_len_ = y_shape_[y_shape_.size() - 1];
-  expected_out_signal_length_ = (n_frames_ - 1) * hop_length_ + n_fft_;
+  expected_out_signal_len_ = (n_frames_ - 1) * hop_length_ + n_fft_;
 
   // apply space for full stft matrix which is recontructed from input matrix
-  workspace_size_list_.emplace_back(n_fft_ * n_frames_ * unit_size_);
+  workspace_size_list_.emplace_back(batches_ * n_fft_ * n_frames_ * unit_size_);
   // apply space for y_envelop
-  workspace_size_list_.emplace_back(expected_out_signal_length_ * unit_size_);
+  workspace_size_list_.emplace_back(batches_ * expected_out_signal_len_ * envelop_dim_ * unit_size_);
   // apply space for window_temp which should be padded if win_length < n_fft
   workspace_size_list_.emplace_back(n_fft_ * unit_size_);
   // apply space for window_envelop
-  workspace_size_list_.emplace_back(expected_out_signal_length_ * unit_size_);
+  workspace_size_list_.emplace_back(expected_out_signal_len_ * envelop_dim_ * unit_size_);
   return KRET_OK;
 }
 
@@ -104,8 +106,8 @@ bool ISTFTGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, cons
   const int64_t output_size = SizeToLong(SizeOf(y_shape_));
 
   CudaISTFT(output_size, x, window, y, full_x, y_envelop, window_temp, window_envelop, norm_coe_, onesided_, center_,
-            n_fft_, hop_length_, win_length_, fft_size_, n_frames_, expected_out_signal_length_, out_signal_len_,
-            batches_, device_id_, cuda_stream_);
+            n_fft_, hop_length_, win_length_, fft_size_, n_frames_, expected_out_signal_len_, out_signal_len_,
+            batches_, envelop_dim_, device_id_, cuda_stream_);
   CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(cudaGetLastError(), "ISTFT kernel failed.");
 
   return true;

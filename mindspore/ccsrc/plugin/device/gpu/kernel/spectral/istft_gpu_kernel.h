@@ -73,9 +73,10 @@ class ISTFTGpuKernelMod : public NativeGpuKernelMod {
   int64_t win_length_;
   int64_t fft_size_;  // frequency dim for output of stft
   int64_t n_frames_;  // frams used in origin signal
-  int64_t expected_out_signal_length_;
+  int64_t expected_out_signal_len_;
   int64_t out_signal_len_;
   int64_t batches_;
+  int64_t envelop_dim_;
 
   size_t unit_size_;
 

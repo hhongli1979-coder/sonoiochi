@@ -66,73 +66,88 @@ __global__ void PadingWindow(Complex128 *window_temp, T *window, const int64_t l
   printf("left = %lld\n", left);
   for (int i = blockIdx.x * blockDim.x + threadIdx.x; i < win_length; i += blockDim.x * gridDim.x) {
     ISTFTAssign<T>(window + i, window_temp + i + left);
+    ISTFTSquare(window_temp + i + left, window_temp + i + left);
     printf("window_temp[%lld] : %lf + %lfi\t", i + left, window_temp[i + left].real(), window_temp[i + left].imag());
   }
 }
 
-__global__ void WindowEnvelop(Complex128 *window_envelop, Complex128 *window_temp, const int64_t n_fft,
-                              const int64_t n_frames, const int64_t hop_length) {
-  for (int j = blockIdx.x * blockDim.x + threadIdx.x; j < n_fft; j += blockDim.x * gridDim.x) {
-    Complex128 res;
-    ISTFTSquare(window_temp + j, &res);
-    printf("\nwindow_temp[%d]'s square : %lf + %lf\n", j, res.real(), res.imag());
-    for (int i = 0; i < n_frames; ++i) {
-      window_envelop[i * hop_length + j] += res;
-    }
+__global__ void WindowEnvelop1(Complex128 *window_envelop, Complex128 *window_temp, const int64_t n_frames,
+                               const int64_t n_fft, const int64_t hop_length, const int64_t envelop_dim,
+                               const int64_t num) {
+  for (int i = blockIdx.x * blockDim.x + threadIdx.x; i < num; i += blockDim.x * gridDim.x) {
+    const int64_t row = i / n_frames, col = i % n_frames;
+    const int64_t target_row = col * hop_length + row;
+    const int64_t target_col = col - (target_row - n_fft + hop_length) / hop_length;
+    window_envelop[target_row * envelop_dim + target_col] = window_temp[row];
   }
 }
 
-__global__ void AddEps(Complex128 *window_envelop, const int64_t len) {
+__global__ void WindowEnvelop2(Complex128 *window_envelop, const int64_t expected_out_signal_len,
+                               const int64_t envelop_dim) {
   Complex128 LowestValue{1e-11, 0};
-  Complex128 Zero{0, 0};
-  printf("If LowestValue is greaterthan zero : %d",
-         static_cast<int>(mindspore::utils::abs(LowestValue) > mindspore::utils::abs(Zero)));
-  printf("\nkISTFTLowestValue : %lf + %lfi\n", LowestValue.real(), LowestValue.imag());
-  for (int i = blockIdx.x * blockDim.x + threadIdx.x; i < len; i += blockDim.x * gridDim.x) {
-    window_envelop[i] =
-      mindspore::utils::abs(window_envelop[i]) < mindspore::utils::abs(LowestValue) ? LowestValue : window_envelop[i];
-    printf("window_envelop[%d] : %lf + %lfi\t", i, window_envelop[i].real(), window_envelop[i].imag());
+  for (int i = blockIdx.x * blockDim.x + threadIdx.x; i < expected_out_signal_len; i += gridDim.x * blockDim.x) {
+    const int64_t pos0 = i * envelop_dim;
+    Complex128 res{0.0, 0.0};
+    for (int j = 0; j < envelop_dim; ++j) {
+      res += window_envelop[pos0 + j];
+    }
+    res += LowestValue;
+    window_envelop[pos0] = res;
   }
 }
 
 template <typename T>
 __global__ void ReconstructFullMatrix(const int64_t n_fft, const int64_t n_frames, const int64_t fft_size,
-                                      const bool onesided, const int64_t cur_batch_start_index, T *origin_x,
-                                      Complex128 *full_x) {
-  for (int idx = blockIdx.x * blockDim.x + threadIdx.x; idx < n_fft * n_frames; idx += blockDim.x * gridDim.x) {
-    int64_t row = idx / n_frames, col = idx % n_frames;
+                                      const bool onesided, const int64_t full_x_inner_size, const int64_t num,
+                                      const int64_t origin_x_inner_size, T *origin_x, Complex128 *full_x) {
+  for (int idx = blockIdx.x * blockDim.x + threadIdx.x; idx < num; idx += blockDim.x * gridDim.x) {
+    const int64_t batch = idx / full_x_inner_size, id = idx % full_x_inner_size;
+    const int64_t row = id / n_frames, col = id % n_frames;
     if (onesided && row >= fft_size) {
       int64_t real_row = n_fft - row;
-      full_x[row * n_frames + col] =
-        mindspore::utils::conj(origin_x[cur_batch_start_index + real_row * n_frames + col]);
+      full_x[idx] = mindspore::utils::conj(origin_x[batch * origin_x_inner_size + real_row * n_frames + col]);
     } else {
-      ISTFTAssign<T>(origin_x + cur_batch_start_index + row * n_frames + col, full_x + row * n_frames + col);
+      full_x[idx] = origin_x[batch * origin_x_inner_size + row * n_frames + col];
     }
   }
 }
 
-__global__ void ReverseSTFT(Complex128 *y_envelop, Complex128 *full_x, const int64_t n_fft, const int64_t n_frames,
-                            const int64_t hop_length, const Complex128 norm_coe) {
+__global__ void ReverseSTFT(Complex128 *y_envelop, const int64_t y_envelop_inner_size, const int64_t envelop_dim,
+                            Complex128 *full_x, const int64_t full_x_inner_size, const int64_t n_fft,
+                            const int64_t n_frames, const int64_t hop_length, const int64_t num,
+                            const Complex128 norm_coe) {
   const Complex128 complex_n_fft{static_cast<double>(n_fft)};
   double KISTFTPI{3.14159265358979323846};
   Complex128 kISTFTI{0, 1};
-  for (int idx = blockIdx.x * blockDim.x + threadIdx.x; idx < n_fft * n_frames; idx += blockDim.x * gridDim.x) {
-    int64_t i = idx / n_frames, j = idx % n_frames;
-    Complex128 tmp{0, 0};
-    for (int64_t k = 0; k < n_fft; ++k) {
-      tmp += full_x[k * n_frames + j] * (exp(kISTFTI * (2 * KISTFTPI * i * k / n_fft)) / complex_n_fft);
+  for (int idx = blockIdx.x * blockDim.x + threadIdx.x; idx < num; idx += blockDim.x * gridDim.x) {
+    const int64_t batch = idx / full_x_inner_size, id = idx % full_x_inner_size;
+    const int64_t i = id / n_frames, j = id % n_frames;
+    const int64_t pos0 = batch * full_x_inner_size;
+    Complex128 tmp{0.0, 0.0};
+    for (int k = 0; k < n_fft; ++k) {
+      tmp += full_x[pos0 + k * n_frames + j] * (exp(kISTFTI * (2 * KISTFTPI * i * k / n_fft)) / complex_n_fft);
     }
     tmp *= norm_coe;
-    y_envelop[j * hop_length + i] += tmp;
+    int64_t row = j * hop_length + i;
+    int64_t col = j - (row - n_fft + hop_length) / hop_length;
+    y_envelop[batch * y_envelop_inner_size + row * envelop_dim + col] = tmp;
   }
 }
 
 template <typename T>
-__global__ void ISTFTOut(T *y, Complex128 *y_envelop, Complex128 *window_envelop, const int64_t out_start_index,
-                         const int64_t start, const int64_t _len, cudaStream_t stream) {
-  for (int i = blockIdx.x * blockDim.x + threadIdx.x; i < _len; i += blockDim.x * gridDim.x) {
-    Complex128 res = y_envelop[start + i] / window_envelop[start + i];
-    ISTFTCToY<T>(y, out_start_index + i, &res);
+__global__ void ISTFTOut(T *y, const int64_t _len, const int64_t out_signal_len, Complex128 *y_envelop,
+                         const int64_t y_envelop_inner_size, Complex128 *window_envelop, const int64_t envelop_dim,
+                         const int64_t start, const int64_t num) {
+  for (int i = blockIdx.x * blockDim.x + threadIdx.x; i < num; i += blockDim.x * gridDim.x) {
+    const int64_t batch = i / _len, id = i % _len;
+    const int64_t pos0 = batch * y_envelop_inner_size + (start + id) * envelop_dim;
+    Complex128 val_y{0, 0};
+    for (int j = 0; j < envelop_dim; ++j) {
+      val_y += y_envelop[pos0 + j];
+    }
+    Complex128 val_w = window_envelop[(start + id) * envelop_dim];
+    Complex128 res = val_y / val_w;
+    ISTFTCToY<T>(y, batch * out_signal_len + id, &res);
   }
 }
 
@@ -141,61 +156,72 @@ void CudaISTFT(const int64_t output_size, X_T *x, W_T *window, Y_T *y, Complex12
                Complex128 *window_temp, Complex128 *window_envelop, const Complex128 norm_coe, const bool onesided,
                const bool center, const int64_t n_fft, const int64_t hop_length, const int64_t win_length,
                const int64_t fft_size, const int64_t n_frames, const int64_t expected_out_signal_len,
-               const int64_t out_signal_len, const int64_t batches, const uint32_t device_id, cudaStream_t stream) {
+               const int64_t out_signal_len, const int64_t batches, const int64_t envelop_dim, const uint32_t device_id,
+               cudaStream_t stream) {
   const size_t y_type_size = sizeof(Y_T);
   const size_t unit_size = sizeof(Complex128);
+  const int64_t full_x_inner_size = n_fft * n_frames;
+  const int64_t x_inner_size = fft_size * n_frames;
+  const int64_t y_envelop_inner_size = expected_out_signal_len * envelop_dim;
   // Set y to zero
   cudaMemset(static_cast<void *>(y), 0, static_cast<size_t>(output_size) * y_type_size);
+  //  set y_envelop to zero
+  cudaMemset(static_cast<void *>(y_envelop), 0,
+             static_cast<size_t>(batches * expected_out_signal_len * envelop_dim) * unit_size);
   // set window_temp and window_envelop to all zero
   cudaMemset(static_cast<void *>(window_temp), 0, static_cast<size_t>(n_fft) * unit_size);
-  cudaMemset(static_cast<void *>(window_envelop), 0, static_cast<size_t>(expected_out_signal_len) * unit_size);
+  cudaMemset(static_cast<void *>(window_envelop), 0,
+             static_cast<size_t>(expected_out_signal_len * envelop_dim) * unit_size);
+
   // padding window in both sides
   const int64_t left = win_length != n_fft ? (n_fft - win_length) / 2 : 0;
   std::cout << "\nWindow_temp :\n";
   PadingWindow<W_T><<<1, 1, 0, stream>>>(window_temp, window, left, win_length);
   CatchCudaError("PadingWindow failed.");
   cudaDeviceSynchronize();
+
   // compute window_envelop
-  WindowEnvelop<<<1, 1, 0, stream>>>(window_envelop, window_temp, n_fft, n_frames, hop_length);
+  WindowEnvelop1<<<1, 1, 0, stream>>>(window_envelop, window_temp, n_frames, n_fft, hop_length, envelop_dim,
+                                      full_x_inner_size);
   cudaDeviceSynchronize();
-  CatchCudaError("WindowEnvelop failed.");
-  // add eps if window_envelop is zero
-  std::cout << "\nwindow_envelop :\n";
-  AddEps<<<1, 1, 0, stream>>>(window_envelop, expected_out_signal_len);
-  CatchCudaError("AddEps failed.");
+  CatchCudaError("WindowEnvelop1 failed.");
+
+  WindowEnvelop2<<<1, 1, 0, stream>>>(window_envelop, expected_out_signal_len, envelop_dim);
+  CatchCudaError("WindowEnvelop2 failed.");
+
+  // reconstruct full stft matrix whose space will be reused in each batch
+  ReconstructFullMatrix<X_T><<<1, 1, 0, stream>>>(n_fft, n_frames, fft_size, onesided, full_x_inner_size,
+                                                  full_x_inner_size * batches, x_inner_size, x, full_x);
+  CatchCudaError("ReconstructFullMatrix failed.");
   cudaDeviceSynchronize();
+
+  // reverse stft
+  ReverseSTFT<<<1, 1, 0, stream>>>(y_envelop, y_envelop_inner_size, envelop_dim, full_x, full_x_inner_size, n_fft,
+                                   n_frames, hop_length, full_x_inner_size * batches, norm_coe);
+  CatchCudaError("ReverseSTFT failed.");
+  cudaDeviceSynchronize();
+
   // compute y_envelop's slice index
   const int64_t start = center ? n_fft / 2 : 0;
-  int64_t _len = expected_out_signal_len - start < out_signal_len ? expected_out_signal_len - start : out_signal_len;
-  for (int64_t batch = 0; batch < batches; ++batch) {
-    int64_t cur_batch_start_index = batch * fft_size * n_frames;
-    // reconstruct full stft matrix whose space will be reused in each batch
-    ReconstructFullMatrix<X_T>
-      <<<1, 1, 0, stream>>>(n_fft, n_frames, fft_size, onesided, cur_batch_start_index, x, full_x);
-    CatchCudaError("ReconstructFullMatrix failed.");
-    cudaDeviceSynchronize();
-    //  set y_envelop to zero
-    cudaMemset(static_cast<void *>(y_envelop), 0, static_cast<size_t>(expected_out_signal_len) * unit_size);
-    // reverse stft
-    ReverseSTFT<<<1, 1, 0, stream>>>(y_envelop, full_x, n_fft, n_frames, hop_length, norm_coe);
-    CatchCudaError("ReverseSTFT failed.");
-    cudaDeviceSynchronize();
-    // write res to output
-    int64_t out_start_index = batch * out_signal_len;
-    ISTFTOut<Y_T><<<1, 1, 0, stream>>>(y, y_envelop, window_envelop, out_start_index, start, _len, stream);
-    CatchCudaError("ISTFTOut failed.");
-    cudaDeviceSynchronize();
-  }
+  const int64_t _len =
+    expected_out_signal_len - start < out_signal_len ? expected_out_signal_len - start : out_signal_len;
+  // write res to output
+  ISTFTOut<Y_T><<<1, 1, 0, stream>>>(y, _len, out_signal_len, y_envelop, y_envelop_inner_size, window_envelop,
+                                     envelop_dim, start, batches * _len);
+  CatchCudaError("ISTFTOut failed.");
+  cudaDeviceSynchronize();
+
   return;
 }
 
-#define ISTFT_GPU_IMPL_REG(X_T, W_T, Y_T)                                                                \
-  template CUDA_LIB_EXPORT void CudaISTFT(                                                               \
-    const int64_t output_size, X_T *x, W_T *window, Y_T *y, Complex128 *full_x, Complex128 *y_envelop,   \
-    Complex128 *window_temp, Complex128 *window_envelop, const Complex128 norm_coe, const bool onesided, \
-    const bool center, const int64_t n_fft, const int64_t hop_length, const int64_t win_length,          \
-    const int64_t fft_size, const int64_t n_frames, const int64_t expected_out_signal_len,               \
-    const int64_t out_signal_len, const int64_t batches, const uint32_t device_id, cudaStream_t stream);
+#define ISTFT_GPU_IMPL_REG(X_T, W_T, Y_T)                                                                     \
+  template CUDA_LIB_EXPORT void CudaISTFT(                                                                    \
+    const int64_t output_size, X_T *x, W_T *window, Y_T *y, Complex128 *full_x, Complex128 *y_envelop,        \
+    Complex128 *window_temp, Complex128 *window_envelop, const Complex128 norm_coe, const bool onesided,      \
+    const bool center, const int64_t n_fft, const int64_t hop_length, const int64_t win_length,               \
+    const int64_t fft_size, const int64_t n_frames, const int64_t expected_out_signal_len,                    \
+    const int64_t out_signal_len, const int64_t batches, const int64_t envelop_dim, const uint32_t device_id, \
+    cudaStream_t stream);
 
 ISTFT_GPU_IMPL_REG(Complex64, float, Complex64)
 
