@@ -92,8 +92,8 @@ int LogicalNotPlugin::RunCudaLogical(const nvinfer1::PluginTensorDesc *inputDesc
                                      void *const *outputs, cudaStream_t stream) {
   switch (primitive_type_) {
     case (schema::PrimitiveType_LogicalNot): {
-      LogicalNot(GetDimsVolume(inputDesc[0].dims), static_cast<const int *>(inputs[0]), static_cast<int *>(outputs[0]),
-                 stream, device_id_);
+      LogicalNot(static_cast<const int *>(inputs[0]), static_cast<int *>(outputs[0]), GetDimsVolume(inputDesc[0].dims),
+                 stream);
       break;
     }
     default: {

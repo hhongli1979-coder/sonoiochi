@@ -430,58 +430,6 @@ template CUDA_LIB_EXPORT void CalOnesLike<Complex<float>>(const Complex<float> *
 template CUDA_LIB_EXPORT void CalOnesLike<Complex<double>>(const Complex<double> *input, Complex<double> *output,
                                                            const size_t count, cudaStream_t cuda_stream);
 
-// LogicalNot
-template <typename T>
-struct LogicalNotFunctor {
-  T zero_ = static_cast<T>(0);
-  LogicalNotFunctor() {}
-  __device__ __forceinline__ T operator()(T x) const { return static_cast<T>(x == zero_); }
-};
-
-template <>
-struct LogicalNotFunctor<bool> {
-  LogicalNotFunctor() {}
-  __device__ __forceinline__ bool operator()(bool x) const { return !x; }
-};
-
-template <typename T>
-void LogicalNot(const T *input, T *output, const size_t count, cudaStream_t cuda_stream) {
-  LogicalNotFunctor<T> functor;
-  cuda::elementwise::Unary(functor, (uint)(count), output, input, cuda_stream);
-}
-
-template CUDA_LIB_EXPORT void LogicalNot<bool>(const bool *input, bool *output, const size_t count,
-                                               cudaStream_t cuda_stream);
-template CUDA_LIB_EXPORT void LogicalNot<int>(const int *input, int *output, const size_t count,
-                                              cudaStream_t cuda_stream);
-
-// Select
-template <typename T>
-struct SelectFunctor {
-  SelectFunctor() {}
-  __device__ __forceinline__ T operator()(bool cond, T x, T y) const { return cond ? x : y; }
-};
-
-template <typename T>
-void CalSelect(const bool *cond, const T *input_x, const T *input_y, T *output, const size_t count,
-               cudaStream_t cuda_stream) {
-  SelectFunctor<T> functor;
-  cuda::elementwise::Ternary(functor, (uint)(count), output, cond, input_x, input_y, cuda_stream);
-}
-
-template CUDA_LIB_EXPORT void CalSelect<double>(const bool *cond, const double *input_x, const double *input_y,
-                                                double *output, const size_t count, cudaStream_t cuda_stream);
-template CUDA_LIB_EXPORT void CalSelect<float>(const bool *cond, const float *input_x, const float *input_y,
-                                               float *output, const size_t count, cudaStream_t cuda_stream);
-template CUDA_LIB_EXPORT void CalSelect<int>(const bool *cond, const int *input_x, const int *input_y, int *output,
-                                             const size_t count, cudaStream_t cuda_stream);
-template CUDA_LIB_EXPORT void CalSelect<half>(const bool *cond, const half *input_x, const half *input_y, half *output,
-                                              const size_t count, cudaStream_t cuda_stream);
-template CUDA_LIB_EXPORT void CalSelect<int64_t>(const bool *cond, const int64_t *input_x, const int64_t *input_y,
-                                                 int64_t *output, const size_t count, cudaStream_t cuda_stream);
-template CUDA_LIB_EXPORT void CalSelect<bool>(const bool *cond, const bool *input_x, const bool *input_y, bool *output,
-                                              const size_t count, cudaStream_t cuda_stream);
-
 // ReLU
 template <typename T>
 struct ReLUFunctor {
@@ -602,53 +550,6 @@ template CUDA_LIB_EXPORT void TanhOpt<Complex<float>>(const Complex<float> *inpu
                                                       const size_t count, cudaStream_t cuda_stream);
 template CUDA_LIB_EXPORT void TanhOpt<Complex<double>>(const Complex<double> *input, Complex<double> *output,
                                                        const size_t count, cudaStream_t cuda_stream);
-
-// sigmoid
-template <typename T>
-struct SigmoidFunctor {
-  T one_ = static_cast<T>(1.0);
-  SigmoidFunctor() {}
-  __device__ __forceinline__ T operator()(T x) const { return one_ / (one_ + exp(-x)); }
-};
-
-template <>
-struct SigmoidFunctor<half> {
-  half one_ = half(1.0);
-  SigmoidFunctor() {}
-  __device__ __forceinline__ half operator()(half x) const { return one_ / (one_ + hexp(-x)); }
-};
-
-template <>
-struct SigmoidFunctor<Complex<float>> {
-  Complex<float> one_{1.0, 0};
-  SigmoidFunctor() {}
-  __device__ __forceinline__ Complex<float> operator()(Complex<float> x) const { return one_ / (one_ + exp(-x)); }
-};
-
-template <>
-struct SigmoidFunctor<Complex<double>> {
-  Complex<double> one_{1.0, 0};
-  SigmoidFunctor() {}
-  __device__ __forceinline__ Complex<double> operator()(Complex<double> x) const { return one_ / (one_ + exp(-x)); }
-};
-
-template <typename T>
-void SigmoidOpt(const T *input, T *output, const size_t count, cudaStream_t cuda_stream) {
-  SigmoidFunctor<T> functor;
-  cuda::elementwise::Unary(functor, (uint)(count), output, input, cuda_stream);
-  return;
-}
-
-template CUDA_LIB_EXPORT void SigmoidOpt<double>(const double *input, double *output, const size_t count,
-                                                 cudaStream_t cuda_stream);
-template CUDA_LIB_EXPORT void SigmoidOpt<float>(const float *input, float *output, const size_t count,
-                                                cudaStream_t cuda_stream);
-template CUDA_LIB_EXPORT void SigmoidOpt<half>(const half *input, half *output, const size_t count,
-                                               cudaStream_t cuda_stream);
-template CUDA_LIB_EXPORT void SigmoidOpt<Complex<float>>(const Complex<float> *input, Complex<float> *output,
-                                                         const size_t count, cudaStream_t cuda_stream);
-template CUDA_LIB_EXPORT void SigmoidOpt<Complex<double>>(const Complex<double> *input, Complex<double> *output,
-                                                          const size_t count, cudaStream_t cuda_stream);
 
 // TanhGrad
 template <typename T>

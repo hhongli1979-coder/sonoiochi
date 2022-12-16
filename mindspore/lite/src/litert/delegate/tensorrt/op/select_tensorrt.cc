@@ -98,13 +98,13 @@ int SelectPlugin::enqueue(const nvinfer1::PluginTensorDesc *inputDesc, const nvi
 int SelectPlugin::RunCudaSelect(const nvinfer1::PluginTensorDesc *inputDesc, const void *const *inputs,
                                 void *const *outputs, cudaStream_t stream) {
   if (inputDesc[1].type == nvinfer1::DataType::kINT32) {
-    CalSelect(GetDimsVolume(inputDesc[1].dims), static_cast<const int *>(inputs[0]),
-              static_cast<const int *>(inputs[1]), static_cast<const int *>(inputs[2]), static_cast<int *>(outputs[0]),
-              device_id_, stream);
+    CalSelect(static_cast<const int *>(inputs[0]), static_cast<const int *>(inputs[1]),
+              static_cast<const int *>(inputs[2]), static_cast<int *>(outputs[0]), GetDimsVolume(inputDesc[1].dims),
+              stream);
   } else if (inputDesc[1].type == nvinfer1::DataType::kFLOAT) {
-    CalSelect(GetDimsVolume(inputDesc[1].dims), static_cast<const int *>(inputs[0]),
-              static_cast<const float *>(inputs[1]), static_cast<const float *>(inputs[2]),
-              static_cast<float *>(outputs[0]), device_id_, stream);
+    CalSelect(static_cast<const int *>(inputs[0]), static_cast<const float *>(inputs[1]),
+              static_cast<const float *>(inputs[2]), static_cast<float *>(outputs[0]), GetDimsVolume(inputDesc[1].dims),
+              stream);
   } else {
     MS_LOG(ERROR) << "unsupported Select data type";
     return RET_ERROR;

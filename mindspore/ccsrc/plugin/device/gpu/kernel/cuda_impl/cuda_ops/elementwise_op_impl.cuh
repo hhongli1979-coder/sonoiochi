@@ -37,16 +37,9 @@ CUDA_LIB_EXPORT void SqrtOpt(const T *input, T *output, const size_t count, cuda
 template <typename T>
 CUDA_LIB_EXPORT void CalOnesLike(const T *input, T *output, const size_t count, cudaStream_t cuda_stream);
 template <typename T>
-CUDA_LIB_EXPORT void LogicalNot(const T *input, T *output, const size_t count, cudaStream_t stream);
-template <typename T>
-CUDA_LIB_EXPORT void CalSelect(const bool *cond, const T *input_x, const T *input_y, T *output, const size_t count,
-                               cudaStream_t cuda_stream);
-template <typename T>
 CUDA_LIB_EXPORT void CalReLU(const T *input, T *output, const size_t count, cudaStream_t cuda_stream);
 template <typename T>
 CUDA_LIB_EXPORT void TanhOpt(const T *input, T *output, const size_t count, cudaStream_t cuda_stream);
-template <typename T>
-CUDA_LIB_EXPORT void SigmoidOpt(const T *input, T *output, const size_t count, cudaStream_t cuda_stream);
 template <typename T>
 CUDA_LIB_EXPORT void TanhGradOpt(const T *input, const T *dout, T *output, const size_t count,
                                  cudaStream_t cuda_stream);
