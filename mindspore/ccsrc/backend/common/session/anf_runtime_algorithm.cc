@@ -334,11 +334,6 @@ std::string AnfRuntimeAlgorithm::GetOutputFormat(const AnfNodePtr &node, size_t 
   MS_EXCEPTION_IF_NULL(kernel_info);
   auto build_info = kernel_info->select_kernel_build_info();
   MS_EXCEPTION_IF_NULL(build_info);
-  // get first output format if object type is tuple_unfold in case of illegal memory access
-  auto kernel_object_types = build_info->GetAllOutputKernelObjectTypes();
-  if (kernel_object_types.size() > 0 && kernel_object_types[0] == kernel::KernelObjectType::TUPLE_UNFOLD) {
-    output_idx = 0;
-  }
   auto format = build_info->GetOutputFormat(output_idx);
   if (format == kernel::KernelBuildInfo::kInvalidFormat) {
     MS_LOG(EXCEPTION) << "Node [" << node->DebugString() << "]"
@@ -542,10 +537,6 @@ TypeId AnfRuntimeAlgorithm::GetOutputDeviceDataType(const AnfNodePtr &node, size
   MS_EXCEPTION_IF_NULL(kernel_info);
   auto build_info = kernel_info->select_kernel_build_info();
   MS_EXCEPTION_IF_NULL(build_info);
-  auto kernel_object_types = build_info->GetAllOutputKernelObjectTypes();
-  if (kernel_object_types.size() > 0 && kernel_object_types[0] == kernel::KernelObjectType::TUPLE_UNFOLD) {
-    output_idx = 0;
-  }
   auto dtype = build_info->GetOutputDeviceType(output_idx);
   if (dtype == TypeId::kNumberTypeEnd) {
     MS_LOG(EXCEPTION) << "Node [" << node->DebugString() << "] has a invalid dtype" << trace::DumpSourceLines(node);
