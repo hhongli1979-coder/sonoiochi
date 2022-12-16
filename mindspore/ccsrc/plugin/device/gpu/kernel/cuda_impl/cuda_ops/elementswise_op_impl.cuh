@@ -219,12 +219,14 @@ struct TransitFactory {
   FunctorT transit_impl_;
 };
 
-// API elementwise for input: a, output: out.
 template <typename Factory, typename OUT, typename IN>
 inline cudaError_t UnaryTransit(Factory factory, uint n, OUT *out, const IN *in, cudaStream_t stream) {
   return DoLaunch<Factory, OUT, IN>::Launch(factory, n, out, in, stream);
 }
 
+// API elementwise for input: a, output: out.
+// operations that use this API:
+// Exp, Log, Neg, Reciprocal, Inv, Square, Sqrt, OnesLike, LogicalNot, ReLU, Tanh, Sigmoid
 template <typename FunctorT, typename OUT, typename IN>
 inline cudaError_t Unary(FunctorT functor, uint n, OUT *out, const IN *in, cudaStream_t stream) {
   return UnaryTransit(TransitFactory<FunctorT>(functor), n, out, in, stream);
@@ -236,6 +238,8 @@ inline cudaError_t BinaryTransit(Factory factory, uint n, OUT *out, const IN *in
 }
 
 // API elementwise for input: [a, b], output: out.
+// operations that use this API:
+// TanhGrad, SigmoidGrad
 template <typename FunctorT, typename OUT, typename IN, typename IN2>
 inline cudaError_t Binary(FunctorT functor, uint n, OUT *out, const IN *in, const IN2 *in2, cudaStream_t stream) {
   return BinaryTransit(TransitFactory<FunctorT>(functor), n, out, in, in2, stream);
@@ -248,6 +252,8 @@ inline cudaError_t TernaryTransit(Factory factory, uint n, OUT *out, const IN *i
 }
 
 // API elementwise for input: [a, b, c], output: out.
+// operations that use this API:
+// Select
 template <typename FunctorT, typename OUT, typename IN, typename IN2, typename IN3>
 inline cudaError_t Ternary(FunctorT functor, uint n, OUT *out, const IN *in, const IN2 *in2, const IN3 *in3,
                            cudaStream_t stream) {

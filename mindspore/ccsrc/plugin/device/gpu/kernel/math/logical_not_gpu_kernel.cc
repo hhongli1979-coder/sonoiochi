@@ -15,7 +15,7 @@
  */
 
 #include "plugin/device/gpu/kernel/math/logical_not_gpu_kernel.h"
-#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/elementwise_op_impl.cuh"
+#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/logical_impl.cuh"
 
 namespace mindspore {
 namespace kernel {

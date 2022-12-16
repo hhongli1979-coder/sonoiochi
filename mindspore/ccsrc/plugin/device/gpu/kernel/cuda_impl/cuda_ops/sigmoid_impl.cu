@@ -17,18 +17,50 @@
 #include <stdio.h>
 #include <math.h>
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/sigmoid_impl.cuh"
+#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/elementswise_op_impl.cuh"
 
 template <typename T>
-__global__ void SigmoidKernel(size_t size, const T *input, T *output) {
-  for (int pos = blockIdx.x * blockDim.x + threadIdx.x; pos < size; pos += blockDim.x * gridDim.x) {
-    output[pos] = static_cast<T>(1) / (static_cast<T>(1) + exp(-input[pos]));
-  }
-}
+struct SigmoidFunctor {
+  T one_ = static_cast<T>(1.0);
+  SigmoidFunctor() {}
+  __device__ __forceinline__ T operator()(T x) const { return one_ / (one_ + exp(-x)); }
+};
+
+template <>
+struct SigmoidFunctor<half> {
+  half one_ = half(1.0);
+  SigmoidFunctor() {}
+  __device__ __forceinline__ half operator()(half x) const { return one_ / (one_ + hexp(-x)); }
+};
+
+template <>
+struct SigmoidFunctor<Complex<float>> {
+  Complex<float> one_{1.0, 0};
+  SigmoidFunctor() {}
+  __device__ __forceinline__ Complex<float> operator()(Complex<float> x) const { return one_ / (one_ + exp(-x)); }
+};
+
+template <>
+struct SigmoidFunctor<Complex<double>> {
+  Complex<double> one_{1.0, 0};
+  SigmoidFunctor() {}
+  __device__ __forceinline__ Complex<double> operator()(Complex<double> x) const { return one_ / (one_ + exp(-x)); }
+};
 
 template <typename T>
-void Sigmoid(size_t size, const T *input, T *output, cudaStream_t cuda_stream, const uint32_t device_id) {
-  SigmoidKernel<<<CUDA_BLOCKS(device_id, size), CUDA_THREADS(device_id), 0, cuda_stream>>>(size, input, output);
+void Sigmoid(const T *input, T *output, const size_t count, cudaStream_t cuda_stream) {
+  SigmoidFunctor<T> functor;
+  cuda::elementwise::Unary(functor, (uint)(count), output, input, cuda_stream);
+  return;
 }
 
-template CUDA_LIB_EXPORT void Sigmoid<float>(size_t size, const float *input, float *output, cudaStream_t cuda_stream,
-                                             const uint32_t device_id);
+template CUDA_LIB_EXPORT void Sigmoid<double>(const double *input, double *output, const size_t count,
+                                              cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT void Sigmoid<float>(const float *input, float *output, const size_t count,
+                                             cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT void Sigmoid<half>(const half *input, half *output, const size_t count,
+                                            cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT void Sigmoid<Complex<float>>(const Complex<float> *input, Complex<float> *output,
+                                                      const size_t count, cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT void Sigmoid<Complex<double>>(const Complex<double> *input, Complex<double> *output,
+                                                       const size_t count, cudaStream_t cuda_stream);

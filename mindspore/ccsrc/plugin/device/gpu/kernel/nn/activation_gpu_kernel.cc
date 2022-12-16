@@ -18,6 +18,7 @@
 #include <memory>
 #include "ops/elu.h"
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/elementwise_op_impl.cuh"
+#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/sigmoid_impl.cuh"
 namespace mindspore {
 namespace kernel {
 namespace {
@@ -205,7 +206,7 @@ bool ActivationFwdGpuKernelMod::LaunchSigmoid(const std::vector<kernel::AddressP
                                               const std::vector<kernel::AddressPtr> &outputs) {
   T *input = GetDeviceAddress<T>(inputs, kIndex0);
   T *output = GetDeviceAddress<T>(outputs, kIndex0);
-  SigmoidOpt(input, output, elements_, reinterpret_cast<cudaStream_t>(cuda_stream_));
+  Sigmoid(input, output, elements_, reinterpret_cast<cudaStream_t>(cuda_stream_));
   return true;
 }
 
