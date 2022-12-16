@@ -573,7 +573,7 @@ AnfNodePtr AutoGradCellImpl::BuildKNodeForMakeTuple(const AnfNodePtr &input_node
   MS_EXCEPTION_IF_NULL(cnode);
   std::vector<AnfNodePtr> inputs{NewValueNode(prim::kPrimMakeTuple)};
   ValuePtrList op_args;
-  for (size_t i = 1; i < cnode->inputs().size(); ++i) {
+  for (size_t i = 1; i < cnode->size(); ++i) {
     (void)inputs.emplace_back(BuildKNodeForCNodeInput(cnode->input(i)));
     if (cnode->input(i)->isa<CNode>() || cnode->input(i)->isa<Parameter>()) {
       const auto input_adjoint_iter = anfnode_to_variable_adjoint_.find(cnode->input(i));
@@ -595,6 +595,17 @@ AnfNodePtr AutoGradCellImpl::BuildKNodeForMakeTuple(const AnfNodePtr &input_node
   k_node->set_abstract(input_node->abstract());
   variable_adjoint->set_k_node(k_node);
   (void)anfnode_to_variable_adjoint_.insert(std::make_pair(input_node, variable_adjoint));
+
+  // Create dout for maketuple
+  std::vector<CNodePtr> make_tuple_dout;
+  size_t input_num = cnode->size() - 1;
+  for (size_t i = 0; i < input_num; ++i) {
+    auto d = tape_->NewCNode({NewValueNode(prim::kPrimTupleGetItem), dout, NewValueNode(SizeToLong(i))});
+    d->set_abstract(op_args[i]->ToAbstract()->Broaden());
+    (void)make_tuple_dout.emplace_back(d);
+    AddUser(dout, d, 1);
+  }
+  UpdateNextEdges(variable_adjoint, cnode, make_tuple_dout, op_args);
   return k_node;
 }
 
@@ -610,8 +621,9 @@ AnfNodePtr AutoGradCellImpl::BuildKNodeForTupleGetItem(const AnfNodePtr &input_n
   }
   const auto &v_tuple = input_adjoint_iter->second->out_value()->cast<ValueSequencePtr>();
   MS_EXCEPTION_IF_NULL(v_tuple);
-  auto index_value = LongToSize(GetValueNode<Int64ImmPtr>(tuple_item_cnode->input(2))->value());
-  auto out_value = (*v_tuple)[index_value];
+  auto index_value = GetValueNode<Int64ImmPtr>(tuple_item_cnode->input(2));
+  auto index_value_int = LongToSize(index_value->value());
+  auto out_value = (*v_tuple)[index_value_int];
   MS_EXCEPTION_IF_NULL(out_value);
   AnfNodePtr dout = BuildSpecialLikeValue(tape_, out_value, SpecialType::kZerosLikeType);
   auto fn = std::make_shared<FunctionNode>(tape_, dout);
@@ -623,9 +635,26 @@ AnfNodePtr AutoGradCellImpl::BuildKNodeForTupleGetItem(const AnfNodePtr &input_n
   // Get index knode
   (void)inputs.emplace_back(BuildKNodeForCNodeInput(tuple_item_cnode->input(2)));
   auto k_node = tape_->NewCNode(inputs);
-  k_node->set_abstract(input_node->abstract());
+  k_node->set_abstract(out_value->ToAbstract()->Broaden());
   variable_adjoint->set_k_node(k_node);
   (void)anfnode_to_variable_adjoint_.insert(std::make_pair(input_node, variable_adjoint));
+
+  // Create dout for tuplegetitem
+  std::vector<AnfNodePtr> tuple_getitem_dout{NewValueNode(prim::kPrimMakeTuple)};
+  for (size_t i = 0; i < v_tuple->size(); ++i) {
+    const auto &v = v_tuple->value()[i];
+    if (i == index_value_int) {
+      (void)tuple_getitem_dout.emplace_back(dout);
+    } else {
+      (void)tuple_getitem_dout.emplace_back(BuildSpecialLikeValue(tape_, v, SpecialType::kZerosLikeType));
+    }
+  }
+  CNodePtr tuple_getitem_dout_value = tape_->NewCNode(tuple_getitem_dout);
+  tuple_getitem_dout_value->set_abstract(v_tuple->ToAbstract()->Broaden());
+  CNodePtr index_dout_value = BuildSpecialLikeValue(tape_, index_value, SpecialType::kZerosLikeType)->cast<CNodePtr>();
+  UpdateNextEdges(variable_adjoint, tuple_item_cnode, {tuple_getitem_dout_value, index_dout_value},
+                  {v_tuple, index_value});
+  AddUser(dout, tuple_getitem_dout_value, index_value_int + 1);
   return k_node;
 }
 
@@ -651,31 +680,31 @@ void AutoGradCellImpl::UpdateNextEdges(const VariableAdjointPtr &variable, const
   }
 }
 
-void AutoGradCellImpl::UpdateNextEdge(const FunctionNodePtr &fn, const AnfNodePtr &node, const AnfNodePtr &din,
-                                      const ValuePtr &op_arg) {
-  MS_EXCEPTION_IF_NULL(node);
+void AutoGradCellImpl::UpdateNextEdge(const FunctionNodePtr &fn, const AnfNodePtr &input_node, const AnfNodePtr &din,
+                                      const ValuePtr &input_arg) {
+  MS_EXCEPTION_IF_NULL(input_node);
   MS_EXCEPTION_IF_NULL(din);
-  MS_EXCEPTION_IF_NULL(op_arg);
-  const auto it = anfnode_to_variable_adjoint_.find(node);
+  MS_EXCEPTION_IF_NULL(input_arg);
+  const auto it = anfnode_to_variable_adjoint_.find(input_node);
   if (it != anfnode_to_variable_adjoint_.end()) {
     if (!it->second->is_need_grad()) {
       return;
     }
-    auto real_din = GetRealDin(fn, it->second->out_value(), op_arg, din);
-    fn->AddNextEdge(node, real_din);
-  } else if (node->isa<CNode>()) {
-    const auto &cnode = node->cast<CNodePtr>();
+    auto real_din = GetRealDin(fn, it->second->out_value(), input_arg, din);
+    fn->AddNextEdge(input_node, real_din);
+  } else if (input_node->isa<CNode>()) {
+    const auto &cnode = input_node->cast<CNodePtr>();
     MS_EXCEPTION_IF_NULL(cnode);
     if (IsPrimitiveCNode(cnode, prim::kPrimStopGradient) || IsPrimitiveCNode(cnode, prim::kPrimUpdateState)) {
       return;
     }
     if (IsPrimitiveCNode(cnode, prim::kPrimMakeTuple)) {
-      if (!op_arg->isa<ValueSequence>()) {
+      if (!input_arg->isa<ValueSequence>()) {
         MS_LOG(EXCEPTION) << "op_arg type is not valuesequence";
       }
-      auto value_seq = op_arg->cast<ValueSequencePtr>();
+      auto value_seq = input_arg->cast<ValueSequencePtr>();
       for (size_t i = 0; i < value_seq->value().size(); ++i) {
-        auto input_node = cnode->input(i + 1);
+        auto input = cnode->input(i + 1);
         auto sub_value = value_seq->value()[i];
         CNodePtr new_din = tape_->NewCNode({NewValueNode(prim::kPrimTupleGetItem), din, NewValueNode(SizeToLong(i))});
         new_din->set_abstract(sub_value->ToAbstract()->Broaden());
@@ -684,7 +713,7 @@ void AutoGradCellImpl::UpdateNextEdge(const FunctionNodePtr &fn, const AnfNodePt
           AddUser(fn->fake_dout(), new_din, 1);
         }
         // Add next edge to fn
-        UpdateNextEdge(fn, input_node, new_din, sub_value);
+        UpdateNextEdge(fn, input, new_din, sub_value);
       }
     } else if (IsPrimitiveCNode(cnode, prim::kPrimTupleGetItem)) {
       auto src_node = cnode->input(1);
@@ -692,18 +721,18 @@ void AutoGradCellImpl::UpdateNextEdge(const FunctionNodePtr &fn, const AnfNodePt
       if (index_value == nullptr) {
         MS_LOG(EXCEPTION) << "CNode input 2 should be a Int64Imm, CNode: " << cnode->DebugString();
       }
-      UpdateNextEdge(fn, src_node, din, op_arg);
+      UpdateNextEdge(fn, src_node, din, input_arg);
     } else {
       MS_LOG(EXCEPTION) << "Cnode should be tuplegetitem or maketuple " << cnode->DebugString();
     }
-  } else if (node->isa<Parameter>()) {
-    auto param = node->cast<ParameterPtr>();
+  } else if (input_node->isa<Parameter>()) {
+    auto param = input_node->cast<ParameterPtr>();
     auto tensor = param->default_param();
     MS_EXCEPTION_IF_NULL(tensor);
     AddParameterNode(param, tensor);
-    UpdateNextEdge(fn, node, din, op_arg);
+    UpdateNextEdge(fn, input_node, din, input_arg);
   } else {
-    MS_LOG(DEBUG) << "It is not a cnode or parameter: " << node->DebugString();
+    MS_LOG(DEBUG) << "It is not a cnode or parameter: " << input_node->DebugString();
     return;
   }
 }
@@ -736,15 +765,15 @@ void AutoGradCellImpl::AddParameterNode(const AnfNodePtr &parameter, const Value
   (void)weights_used_in_graph_.emplace_back(parameter);
 }
 
-AnfNodePtr AutoGradCellImpl::GetRealDin(const FunctionNodePtr &fn, const ValuePtr &out_value, const ValuePtr &sub_value,
+AnfNodePtr AutoGradCellImpl::GetRealDin(const FunctionNodePtr &fn, const ValuePtr &out_value, const ValuePtr &input_arg,
                                         const AnfNodePtr &din) {
   MS_EXCEPTION_IF_NULL(out_value);
-  MS_EXCEPTION_IF_NULL(sub_value);
+  MS_EXCEPTION_IF_NULL(input_arg);
   MS_EXCEPTION_IF_NULL(din);
   const auto &out_value_id = pynative::PyNativeAlgo::Common::GetIdByValue(out_value);
-  const auto &sub_value_id = pynative::PyNativeAlgo::Common::GetIdByValue(sub_value);
+  const auto &input_arg_id = pynative::PyNativeAlgo::Common::GetIdByValue(input_arg);
   // The node corresponding output tensor is the same as the currently used tensor
-  if (out_value_id == sub_value_id) {
+  if (out_value_id == input_arg_id) {
     return din;
   } else if (out_value->isa<tensor::Tensor>()) {
     // out_value is be used, may be it is one of multiple output
@@ -762,7 +791,7 @@ AnfNodePtr AutoGradCellImpl::GetRealDin(const FunctionNodePtr &fn, const ValuePt
     for (const auto &value : value_seq->value()) {
       // Find the value's din, if value equal to sub_value, means value be used, is it will get din; Otherwise value's
       // din is zero , which set by second branch condition above
-      auto real_din = GetRealDin(fn, value, sub_value, din);
+      auto real_din = GetRealDin(fn, value, input_arg, din);
       (void)inputs.emplace_back(real_din);
 
       // if exist din == fake_dout, we record it in user vector
