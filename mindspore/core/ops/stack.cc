@@ -56,11 +56,17 @@ abstract::ShapePtr StackInferShape(const PrimitivePtr &primitive, const std::vec
   bool has_rank_valid_shape = false;
   ShapeVector input_shape;
   size_t element_rank = 0;
+      MS_LOG(INFO) << "000000000000000";
   for (size_t i = 0; i < elements.size(); ++i) {
     MS_EXCEPTION_IF_NULL(elements[i]);
+    MS_LOG(INFO) << "11111111111111111";
     auto input_shape_tmp = CheckAndConvertUtils::ConvertShapePtrToShapeMap(elements[i]->BuildShape())[kShape];
     if (IsDynamicRank(input_shape_tmp)) {
-      continue;
+        MS_LOG(INFO) << "22222222222222222222";
+      return std::make_shared<abstract::Shape>(std::vector<int64_t>{kUnknownRank});
+    } else if (IsDynamic(input_shape_tmp)) {
+            MS_LOG(INFO) << "333333333333333333";
+      return std::make_shared<abstract::Shape>(input_shape_tmp);
     }
 
     if (!has_rank_valid_shape) {
