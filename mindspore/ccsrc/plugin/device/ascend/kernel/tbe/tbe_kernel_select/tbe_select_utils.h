@@ -34,14 +34,17 @@ using SupportDTypeItem = std::vector<std::string>;
 struct SupportFormatDType {
   std::vector<SupportDTypeItem> input_dtypes;
   std::vector<SupportFormatItem> input_formats;
+  std::vector<SupportFormatItem> input_object_types;
   std::vector<SupportDTypeItem> output_dtypes;
   std::vector<SupportFormatItem> output_formats;
+  std::vector<SupportFormatItem> output_object_types;
 };
 
 struct KernelBuildInfoItem {
   std::vector<std::string> formats;
   std::vector<TypeId> device_types;
   std::vector<std::string> reshape_types;
+  std::vector<KernelObjectType> object_types;
 };
 class HostCheck {
  public:

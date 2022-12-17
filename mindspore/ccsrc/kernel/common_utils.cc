@@ -323,6 +323,7 @@ bool SetInputKernelBuilderInfo(const std::vector<std::shared_ptr<OpIOInfo>> &inp
 
   std::vector<TypeId> inputs_device_type;
   std::vector<std::string> inputs_format;
+  std::vector<KernelObjectType> inputs_object_type;
   size_t dyn_input_idx = 0;
   size_t kernel_info_index = 0;
   MS_EXCEPTION_IF_NULL(inputs[0]);
@@ -333,9 +334,13 @@ bool SetInputKernelBuilderInfo(const std::vector<std::shared_ptr<OpIOInfo>> &inp
     std::string param_type = input->param_type();
     std::vector<std::string> dtypes = input->dtypes();
     std::vector<std::string> formats = input->formats();
-    if (dtypes.size() != kernel_info_cnt || formats.size() != kernel_info_cnt) {
-      MS_LOG(DEBUG) << "Set input kernel builder info failed, dtyps size != formats size. dtypes size: "
-                    << dtypes.size() << ", formats size : " << formats.size();
+    std::vector<std::string> object_types = input->object_types();
+    if (dtypes.size() != kernel_info_cnt || formats.size() != kernel_info_cnt ||
+        object_types.size() != kernel_info_cnt) {
+      MS_LOG(DEBUG) << "Set input kernel builder info failed, dtyps size, formats size and object_types size are not "
+                       "same. dtypes size: "
+                    << dtypes.size() << ", formats size : " << formats.size()
+                    << ", object_types size: " << object_types.size();
       return false;
     }
 
@@ -350,12 +355,14 @@ bool SetInputKernelBuilderInfo(const std::vector<std::shared_ptr<OpIOInfo>> &inp
         auto type_id = DtypeToTypeId(dtypes[builder_idex]);
         inputs_device_type.push_back(type_id);
         inputs_format.push_back(formats[builder_idex]);
+        inputs_object_type.push_back(AnfAlgo::StringToObjectType(object_types[builder_idex]));
       }
     } else if (param_type == "required") {
       kernel_info_index++;
       auto type_id = DtypeToTypeId(dtypes[builder_idex]);
       inputs_device_type.push_back(type_id);
       inputs_format.push_back(formats[builder_idex]);
+      inputs_object_type.push_back(AnfAlgo::StringToObjectType(object_types[builder_idex]));
     } else {
       if (kernel_info_index < real_input_num) {
         MS_LOG(INFO) << "Set input kernel builder info, input type is optional, input index is :" << kernel_info_index;
@@ -363,6 +370,7 @@ bool SetInputKernelBuilderInfo(const std::vector<std::shared_ptr<OpIOInfo>> &inp
         auto type_id = DtypeToTypeId(dtypes[builder_idex]);
         inputs_device_type.push_back(type_id);
         inputs_format.push_back(formats[builder_idex]);
+        inputs_object_type.push_back(AnfAlgo::StringToObjectType(object_types[builder_idex]));
       }
     }
     dyn_input_idx++;
@@ -370,6 +378,8 @@ bool SetInputKernelBuilderInfo(const std::vector<std::shared_ptr<OpIOInfo>> &inp
 
   builder->SetInputsDeviceType(inputs_device_type);
   builder->SetInputsFormat(inputs_format);
+  builder->SetInputsKernelObjectType(inputs_object_type);
+
   return true;
 }
 
@@ -382,6 +392,8 @@ bool SetOutputKernelBuilderInfo(const std::vector<std::shared_ptr<OpIOInfo>> &ou
   size_t output_idx = 0;
   std::vector<TypeId> outputs_device_type;
   std::vector<std::string> outputs_format;
+  std::vector<KernelObjectType> outputs_object_type;
+  // object type from outputs
   MS_EXCEPTION_IF_NULL(outputs[0]);
   size_t kernel_info_cnt = outputs[0]->dtypes().size();
 
@@ -409,19 +421,23 @@ bool SetOutputKernelBuilderInfo(const std::vector<std::shared_ptr<OpIOInfo>> &ou
     for (size_t i = 0; i < output_num; i++) {
       std::vector<std::string> dtypes = output->dtypes();
       std::vector<std::string> formats = output->formats();
-      if (dtypes.size() != kernel_info_cnt || formats.size() != kernel_info_cnt) {
-        MS_LOG(DEBUG) << "Set output kernel builder info, dtyps size != formats size.";
+      std::vector<std::string> object_types = output->object_types();
+      if (dtypes.size() != kernel_info_cnt || formats.size() != kernel_info_cnt ||
+          object_types.size() != kernel_info_cnt) {
+        MS_LOG(DEBUG) << "Set output kernel builder info, dtyps size, formats size and object_types size are not same.";
         return false;
       }
       auto type_id = DtypeToTypeId(dtypes[builder_idex]);
       outputs_device_type.push_back(type_id);
       outputs_format.push_back(formats[builder_idex]);
+      outputs_object_type.push_back(AnfAlgo::StringToObjectType(object_types[builder_idex]));
       output_idx++;
     }
   }
 
   builder->SetOutputsFormat(outputs_format);
   builder->SetOutputsDeviceType(outputs_device_type);
+  builder->SetOutputsKernelObjectType(outputs_object_type);
   return true;
 }
 
@@ -1111,25 +1127,6 @@ std::vector<kernel::KernelAttr> SelectKernelObjectType(
   return selected_result;
 }
 
-KernelObjectType TypeIdToKernelObjectType(const TypeId &type_id) {
-  std::unordered_map<TypeId, KernelObjectType> trans_map{{kObjectTypeTuple, KernelObjectType::TUPLE},
-                                                         {kObjectTypeNumber, KernelObjectType::SCALAR},
-                                                         {kObjectTypeTensorType, KernelObjectType::TENSOR}};
-  if (trans_map.find(type_id) == trans_map.end()) {
-    MS_LOG(DEBUG) << "Unsupported type id " << TypeIdToString(type_id)
-                  << ", that cannot converted to corresponding kernel object type.";
-    return KernelObjectType::UNKNOWN_TYPE;
-  }
-  return trans_map[type_id];
-}
-
-std::vector<KernelObjectType> TypeIdToKernelObjectType(const std::vector<TypeId> &type_ids) {
-  std::vector<KernelObjectType> ret;
-  std::transform(type_ids.begin(), type_ids.end(), std::back_inserter(ret),
-                 [](const TypeId &type_id) { return kernel::TypeIdToKernelObjectType(type_id); });
-  return ret;
-}
-
 TypeId KernelObjectTypeToTypeId(const KernelObjectType &object_type) {
   std::unordered_map<KernelObjectType, TypeId> trans_map{{KernelObjectType::TUPLE, kObjectTypeTuple},
                                                          {KernelObjectType::TUPLE_UNFOLD, kObjectTypeTuple},
@@ -1145,13 +1142,13 @@ TypeId KernelObjectTypeToTypeId(const KernelObjectType &object_type) {
 
 KernelObjectType CalKernelObjectType(const TypeId &object_type, const TypeId &selected_object_type) {
   if (object_type == selected_object_type) {
-    return TypeIdToKernelObjectType(object_type);
+    return AnfAlgo::TypeIdToKernelObjectType(object_type);
   }
   if (object_type == kObjectTypeTuple && selected_object_type != kObjectTypeTuple) {
     return KernelObjectType::TUPLE_UNFOLD;
   }
   if (object_type == kObjectTypeNumber) {
-    return TypeIdToKernelObjectType(selected_object_type);
+    return AnfAlgo::TypeIdToKernelObjectType(selected_object_type);
   }
   return KernelObjectType::UNKNOWN_TYPE;
 }

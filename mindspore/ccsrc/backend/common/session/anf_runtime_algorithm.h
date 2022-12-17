@@ -213,6 +213,9 @@ class BACKEND_EXPORT AnfRuntimeAlgorithm {
   static std::vector<TypeId> GetAllOutputObjectType(const AnfNodePtr &node);
   // get all output infer data type
   static std::vector<TypeId> GetAllOutputInferDataTypes(const AnfNodePtr &node);
+  static KernelObjectType StringToObjectType(const std::string &object_type);
+  static KernelObjectType TypeIdToKernelObjectType(const TypeId &type_id);
+  static std::vector<KernelObjectType> TypeIdToKernelObjectType(const std::vector<TypeId> &type_ids);
 };
 }  // namespace session
 using AnfAlgo = session::AnfRuntimeAlgorithm;

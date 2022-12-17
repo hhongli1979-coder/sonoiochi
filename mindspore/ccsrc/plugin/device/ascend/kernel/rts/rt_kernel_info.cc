@@ -73,8 +73,10 @@ void GetRtKelInfo(const CNodePtr &kernel_node,
     MS_EXCEPTION_IF_NULL(kernel_build_info_builder);
     kernel_build_info_builder->SetInputsFormat(std::vector<std::string>(input_num, kOpFormat_DEFAULT));
     std::vector<TypeId> input_types = {};
+    std::vector<KernelObjectType> input_object_types = {};
     for (size_t i = 0; i < input_num; i++) {
       input_types.push_back(common::AnfAlgo::GetPrevNodeOutputInferDataType(kernel_node, i));
+      input_object_types.push_back(KernelObjectType::TENSOR);
     }
     kernel_build_info_builder->SetInputsDeviceType(input_types);
     // Kernel ops in while-list such as 'LabelSet' always return UMonad.
@@ -84,6 +86,8 @@ void GetRtKelInfo(const CNodePtr &kernel_node,
     kernel_build_info_builder->SetFusionType(kernel::kPatternOpaque);
     kernel_build_info_builder->SetProcessor(kernel::Processor::AICORE);
     kernel_build_info_builder->SetKernelType(KernelType::RT_KERNEL);
+    kernel_build_info_builder->SetInputsKernelObjectType(input_object_types);
+    kernel_build_info_builder->SetOutputsKernelObjectType({KernelObjectType::TENSOR});
     kernel_info_list->push_back(kernel_build_info_builder->Build());
     return;
   }

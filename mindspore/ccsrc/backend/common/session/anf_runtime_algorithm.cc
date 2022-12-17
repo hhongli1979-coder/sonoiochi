@@ -20,6 +20,7 @@
 #include <map>
 #include <set>
 #include <functional>
+#include <unordered_map>
 #include "ir/anf.h"
 #include "mindspore/core/ops/core_ops.h"
 #include "utils/shape_utils.h"
@@ -1546,4 +1547,36 @@ std::vector<TypeId> AnfAlgo::GetAllOutputInferDataTypes(const AnfNodePtr &node) 
   }
   return outputs;
 }
+
+KernelObjectType AnfAlgo::StringToObjectType(const std::string &object_type) {
+  std::unordered_map<std::string, KernelObjectType> object_type_maps = {
+    {"Tensor", KernelObjectType::TENSOR},
+    {"Tuple", KernelObjectType::TUPLE},
+  };
+  auto iter = object_type_maps.find(object_type);
+  if (iter == object_type_maps.end()) {
+    MS_LOG(EXCEPTION) << "Illegal input object type: " << object_type;
+  }
+  return iter->second;
+}
+
+KernelObjectType AnfAlgo::TypeIdToKernelObjectType(const TypeId &type_id) {
+  std::unordered_map<TypeId, KernelObjectType> trans_map{{kObjectTypeTuple, KernelObjectType::TUPLE},
+                                                         {kObjectTypeNumber, KernelObjectType::SCALAR},
+                                                         {kObjectTypeTensorType, KernelObjectType::TENSOR}};
+  if (trans_map.find(type_id) == trans_map.end()) {
+    MS_LOG(DEBUG) << "Unsupported type id " << TypeIdToString(type_id)
+                  << ", that cannot converted to corresponding kernel object type.";
+    return KernelObjectType::UNKNOWN_TYPE;
+  }
+  return trans_map[type_id];
+}
+
+std::vector<KernelObjectType> AnfAlgo::TypeIdToKernelObjectType(const std::vector<TypeId> &type_ids) {
+  std::vector<KernelObjectType> ret;
+  std::transform(type_ids.begin(), type_ids.end(), std::back_inserter(ret),
+                 [](const TypeId &type_id) { return AnfAlgo::TypeIdToKernelObjectType(type_id); });
+  return ret;
+}
+
 }  // namespace mindspore::session
