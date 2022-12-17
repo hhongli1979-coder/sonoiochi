@@ -344,6 +344,13 @@ bool AicpuOpKernelMod::Launch(const std::vector<AddressPtr> &inputs, const std::
     }
   }
 
+  if (unknow_type_ != ::ge::UnknowShapeOpType::DEPEND_COMPUTE && ext_info_addr_dev_ != nullptr) {
+    // Reduce memory fragmentation in dynamic shape mode.
+    auto mem_manager = std::make_shared<device::ascend::AscendMemoryManager>();
+    mem_manager->FreeMemFromMemPool(ext_info_addr_dev_);
+    ext_info_addr_dev_ = nullptr;
+  }
+
   return true;
 }
 
