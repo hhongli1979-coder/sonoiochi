@@ -123,6 +123,7 @@ mindspore.Tensor
     mindspore.Tensor.greater
     mindspore.Tensor.greater_equal
     mindspore.Tensor.gt
+    mindspore.Tensor.H
     mindspore.Tensor.half
     mindspore.Tensor.hardshrink
     mindspore.Tensor.has_init
@@ -264,6 +265,7 @@ mindspore.Tensor
     mindspore.Tensor.tensor_split
     mindspore.Tensor.tile
     mindspore.Tensor.to
+    mindspore.Tensor.tolist
     mindspore.Tensor.to_coo
     mindspore.Tensor.to_csr
     mindspore.Tensor.to_tensor
