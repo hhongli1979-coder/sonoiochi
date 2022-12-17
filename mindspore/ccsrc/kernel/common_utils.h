@@ -446,6 +446,8 @@ std::vector<kernel::KernelAttr> SelectKernelObjectType(
 BACKEND_EXPORT KernelObjectType TypeIdToKernelObjectType(const TypeId &type_id);
 BACKEND_EXPORT std::vector<KernelObjectType> TypeIdToKernelObjectType(const std::vector<TypeId> &type_ids);
 TypeId KernelObjectTypeToTypeId(const KernelObjectType &object_type);
+BACKEND_EXPORT int64_t CalOutputTupleSize(const AnfNodePtr &node);
+BACKEND_EXPORT void SetDynamicInputSizeAttr(const CNodePtr &cnode);
 
 template <typename Derived>
 class MatchKernelHelper {

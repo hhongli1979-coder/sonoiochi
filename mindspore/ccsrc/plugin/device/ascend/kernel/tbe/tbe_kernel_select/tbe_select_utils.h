@@ -78,6 +78,9 @@ void ConstructSupportFormats(size_t put_size, const std::vector<SupportFormatIte
 void GenerateSupportFormatDType(const CNodePtr &cnode, const SupportFormat &support_format,
                                 SupportFormatDType *support_format_dtype);
 
+void ConstructSupportObjectType(const std::vector<OpIOInfoPtr> &puts, size_t format_size,
+                                std::vector<SupportFormatItem> *support_object_types);
+
 std::vector<std::shared_ptr<kernel::KernelBuildInfo>> FilterRaisedOrReducePrecisionMatchedKernelInfo(
   const CNodePtr &cnode, const std::vector<std::shared_ptr<kernel::KernelBuildInfo>> &kernel_info_list,
   bool *precision_reduce);
