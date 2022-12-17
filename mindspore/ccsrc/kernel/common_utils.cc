@@ -323,6 +323,7 @@ bool SetInputKernelBuilderInfo(const std::vector<std::shared_ptr<OpIOInfo>> &inp
 
   std::vector<TypeId> inputs_device_type;
   std::vector<std::string> inputs_format;
+  std::vector<KernelObjectType> inputs_object_type;
   size_t dyn_input_idx = 0;
   size_t kernel_info_index = 0;
   MS_EXCEPTION_IF_NULL(inputs[0]);
@@ -333,9 +334,13 @@ bool SetInputKernelBuilderInfo(const std::vector<std::shared_ptr<OpIOInfo>> &inp
     std::string param_type = input->param_type();
     std::vector<std::string> dtypes = input->dtypes();
     std::vector<std::string> formats = input->formats();
-    if (dtypes.size() != kernel_info_cnt || formats.size() != kernel_info_cnt) {
-      MS_LOG(DEBUG) << "Set input kernel builder info failed, dtyps size != formats size. dtypes size: "
-                    << dtypes.size() << ", formats size : " << formats.size();
+    std::vector<std::string> object_types = input->object_types();
+    if (dtypes.size() != kernel_info_cnt || formats.size() != kernel_info_cnt ||
+        object_types.size() != kernel_info_cnt) {
+      MS_LOG(DEBUG) << "Set input kernel builder info failed, dtyps size, formats size and object_types size are not "
+                       "same. dtypes size: "
+                    << dtypes.size() << ", formats size : " << formats.size()
+                    << ", object_types size: " << object_types.size();
       return false;
     }
 
@@ -350,12 +355,14 @@ bool SetInputKernelBuilderInfo(const std::vector<std::shared_ptr<OpIOInfo>> &inp
         auto type_id = DtypeToTypeId(dtypes[builder_idex]);
         inputs_device_type.push_back(type_id);
         inputs_format.push_back(formats[builder_idex]);
+        inputs_object_type.push_back(AnfAlgo::StringToObjectType(object_types[builder_idex]));
       }
     } else if (param_type == "required") {
       kernel_info_index++;
       auto type_id = DtypeToTypeId(dtypes[builder_idex]);
       inputs_device_type.push_back(type_id);
       inputs_format.push_back(formats[builder_idex]);
+      inputs_object_type.push_back(AnfAlgo::StringToObjectType(object_types[builder_idex]));
     } else {
       if (kernel_info_index < real_input_num) {
         MS_LOG(INFO) << "Set input kernel builder info, input type is optional, input index is :" << kernel_info_index;
@@ -363,6 +370,7 @@ bool SetInputKernelBuilderInfo(const std::vector<std::shared_ptr<OpIOInfo>> &inp
         auto type_id = DtypeToTypeId(dtypes[builder_idex]);
         inputs_device_type.push_back(type_id);
         inputs_format.push_back(formats[builder_idex]);
+        inputs_object_type.push_back(AnfAlgo::StringToObjectType(object_types[builder_idex]));
       }
     }
     dyn_input_idx++;
@@ -370,6 +378,8 @@ bool SetInputKernelBuilderInfo(const std::vector<std::shared_ptr<OpIOInfo>> &inp
 
   builder->SetInputsDeviceType(inputs_device_type);
   builder->SetInputsFormat(inputs_format);
+  builder->SetInputsKernelObjectType(inputs_object_type);
+
   return true;
 }
 
@@ -382,6 +392,8 @@ bool SetOutputKernelBuilderInfo(const std::vector<std::shared_ptr<OpIOInfo>> &ou
   size_t output_idx = 0;
   std::vector<TypeId> outputs_device_type;
   std::vector<std::string> outputs_format;
+  std::vector<KernelObjectType> outputs_object_type;
+  // object type from outputs
   MS_EXCEPTION_IF_NULL(outputs[0]);
   size_t kernel_info_cnt = outputs[0]->dtypes().size();
 
@@ -409,19 +421,23 @@ bool SetOutputKernelBuilderInfo(const std::vector<std::shared_ptr<OpIOInfo>> &ou
     for (size_t i = 0; i < output_num; i++) {
       std::vector<std::string> dtypes = output->dtypes();
       std::vector<std::string> formats = output->formats();
-      if (dtypes.size() != kernel_info_cnt || formats.size() != kernel_info_cnt) {
-        MS_LOG(DEBUG) << "Set output kernel builder info, dtyps size != formats size.";
+      std::vector<std::string> object_types = output->object_types();
+      if (dtypes.size() != kernel_info_cnt || formats.size() != kernel_info_cnt ||
+          object_types.size() != kernel_info_cnt) {
+        MS_LOG(DEBUG) << "Set output kernel builder info, dtyps size, formats size and object_types size are not same.";
         return false;
       }
       auto type_id = DtypeToTypeId(dtypes[builder_idex]);
       outputs_device_type.push_back(type_id);
       outputs_format.push_back(formats[builder_idex]);
+      outputs_object_type.push_back(AnfAlgo::StringToObjectType(object_types[builder_idex]));
       output_idx++;
     }
   }
 
   builder->SetOutputsFormat(outputs_format);
   builder->SetOutputsDeviceType(outputs_device_type);
+  builder->SetOutputsKernelObjectType(outputs_object_type);
   return true;
 }
 
@@ -1145,13 +1161,13 @@ TypeId KernelObjectTypeToTypeId(const KernelObjectType &object_type) {
 
 KernelObjectType CalKernelObjectType(const TypeId &object_type, const TypeId &selected_object_type) {
   if (object_type == selected_object_type) {
-    return TypeIdToKernelObjectType(object_type);
+    return kernel::TypeIdToKernelObjectType(object_type);
   }
   if (object_type == kObjectTypeTuple && selected_object_type != kObjectTypeTuple) {
     return KernelObjectType::TUPLE_UNFOLD;
   }
   if (object_type == kObjectTypeNumber) {
-    return TypeIdToKernelObjectType(selected_object_type);
+    return kernel::TypeIdToKernelObjectType(selected_object_type);
   }
   return KernelObjectType::UNKNOWN_TYPE;
 }
@@ -1292,6 +1308,48 @@ void UnfoldKernelBuildInfo(const CNodePtr &kernel_node) {
   }
   SetKernelBuildInfo(unfold_input_formats, unfold_input_dtypes, unfold_output_formats, unfold_output_dtypes,
                      kernel_node.get());
+}
+
+int64_t CalOutputTupleSize(const AnfNodePtr &node) {
+  bool is_bprop_cut = common::AnfAlgo::CheckPrimitiveType(node, prim::kPrimBpropCut);
+  bool skip = (is_bprop_cut && node->abstract()->isa<abstract::AbstractSparseTensor>());
+  if (skip || !common::AnfAlgo::IsTupleOutput(node)) {
+    return -1;
+  }
+  auto output_size = common::AnfAlgo::GetOutputElementNum(node);
+  if (node->isa<CNode>() && common::AnfAlgo::CheckPrimitiveType(node, prim::kPrimMakeTuple)) {
+    auto make_tuple = node->cast<CNodePtr>();
+    size_t tuple_input_num = common::AnfAlgo::GetInputTensorNum(make_tuple);
+    for (size_t j = 0; j < tuple_input_num; ++j) {
+      // using for graph kernel
+      auto dyn_input_node = common::AnfAlgo::GetInputNode(make_tuple, j);
+      // Handle tuple nested scenes.
+      if (dyn_input_node->isa<CNode>() && common::AnfAlgo::CheckPrimitiveType(dyn_input_node, prim::kPrimMakeTuple)) {
+        output_size += CalOutputTupleSize(dyn_input_node);
+      }
+    }
+  }
+  return output_size == 0 ? -1 : output_size;
+}
+
+void SetDynamicInputSizeAttr(const CNodePtr &cnode) {
+  MS_EXCEPTION_IF_NULL(cnode);
+  if (common::AnfAlgo::CheckPrimitiveType(cnode, prim::kPrimCall) ||
+      common::AnfAlgo::CheckPrimitiveType(cnode, prim::kPrimPartial)) {
+    return;
+  }
+  if (common::AnfAlgo::HasNodeAttr(kAttrDynInputSizes, cnode)) {
+    return;
+  }
+  std::vector<int64_t> dyn_input_sizes;
+  size_t input_num = cnode->inputs().size() - 1;
+  for (size_t i = 0; i < input_num; ++i) {
+    auto input_node = common::AnfAlgo::GetInputNode(cnode, i);
+    dyn_input_sizes.push_back(CalOutputTupleSize(input_node));
+  }
+  if (std::any_of(dyn_input_sizes.begin(), dyn_input_sizes.end(), [](int64_t s) { return s >= 0; })) {
+    common::AnfAlgo::SetNodeAttr(kAttrDynInputSizes, MakeValue(dyn_input_sizes), cnode);
+  }
 }
 
 KernelAttr &KernelAttr::AddInputAttr(const TypeId &object_type, const TypeId &ms_type, const std::string &format) {

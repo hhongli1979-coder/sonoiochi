@@ -387,6 +387,9 @@ std::map<std::string, std::function<bool(const std::string &value, const OpAttrP
 bool ParseIODtype(const std::string &value, const OpIOInfoPtr &op_io_info_ptr) {
   std::vector<std::string> dtypes = SplitStrToVec(value);
   op_io_info_ptr->set_dtypes(dtypes);
+  std::vector<std::string> object_type(dtypes.size());
+  std::fill(object_type.begin(), object_type.end(), "Tensor");
+  op_io_info_ptr->set_object_types(object_type);
   return true;
 }
 

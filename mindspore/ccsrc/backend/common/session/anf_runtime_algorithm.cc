@@ -20,6 +20,7 @@
 #include <map>
 #include <set>
 #include <functional>
+#include <unordered_map>
 #include "ir/anf.h"
 #include "mindspore/core/ops/core_ops.h"
 #include "utils/shape_utils.h"
@@ -1583,4 +1584,42 @@ std::vector<TypeId> AnfAlgo::GetAllOutputInferDataTypes(const AnfNodePtr &node) 
   }
   return outputs;
 }
+
+KernelObjectType AnfAlgo::StringToObjectType(const std::string &object_type) {
+  std::unordered_map<std::string, KernelObjectType> object_type_maps = {
+    {"Tensor", KernelObjectType::TENSOR},
+    {"Tuple", KernelObjectType::TUPLE},
+  };
+  auto iter = object_type_maps.find(object_type);
+  if (iter == object_type_maps.end()) {
+    MS_LOG(EXCEPTION) << "Illegal input object type: " << object_type;
+  }
+  return iter->second;
+}
+
+size_t AnfAlgo::GetInputElementNumWithIndex(const AnfNodePtr &node, size_t index) {
+  MS_EXCEPTION_IF_NULL(node);
+  auto cnode = node->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(cnode);
+  auto input_node = common::AnfAlgo::GetInputNode(cnode, index);
+  return AnfUtils::GetOutputTensorNum(cnode);
+}
+
+size_t AnfAlgo::GetInputElementNum(const AnfNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(node);
+  auto cnode = node->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(cnode);
+  size_t element_num = 0;
+  size_t input_num = common::AnfAlgo::GetInputTensorNum(cnode);
+  for (size_t i = 0; i < input_num; ++i) {
+    if (common::AnfAlgo::IsTupleOutput(node)) {
+      auto input_node = common::AnfAlgo::GetInputNode(cnode, i);
+      element_num += AnfUtils::GetOutputTensorNum(cnode);
+    } else {
+      ++element_num;
+    }
+  }
+  return element_num;
+}
+
 }  // namespace mindspore::session

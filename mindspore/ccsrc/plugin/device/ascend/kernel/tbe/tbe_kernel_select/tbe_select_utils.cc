@@ -225,6 +225,20 @@ void ConstructSupportFormats(size_t put_size, const std::vector<SupportFormatIte
   }
 }
 
+void ConstructSupportObjectType(const std::vector<OpIOInfoPtr> &puts, size_t format_size,
+                                std::vector<SupportFormatItem> *support_object_types) {
+  MS_EXCEPTION_IF_NULL(support_object_types);
+  for (const auto &put : puts) {
+    MS_EXCEPTION_IF_NULL(put);
+    auto object_types = put->object_types();
+    SupportFormatItem support_dtype_item = {};
+    for (size_t i = 0; i < format_size; ++i) {
+      (void)support_dtype_item.insert(support_dtype_item.cbegin(), object_types.cbegin(), object_types.cend());
+    }
+    (void)support_object_types->emplace_back(support_dtype_item);
+  }
+}
+
 void GenerateSupportFormatDType(const CNodePtr &cnode, const SupportFormat &support_format,
                                 SupportFormatDType *support_format_dtype) {
   MS_EXCEPTION_IF_NULL(cnode);
@@ -244,6 +258,9 @@ void GenerateSupportFormatDType(const CNodePtr &cnode, const SupportFormat &supp
   ConstructSupportDTypes(op_info->outputs_ptr(), format_size, &support_format_dtype->output_dtypes);
   ConstructSupportFormats(input_size, support_format.input_format, type_size, &support_format_dtype->input_formats);
   ConstructSupportFormats(output_size, support_format.output_format, type_size, &support_format_dtype->output_formats);
+  ConstructSupportObjectType(op_info->inputs_ptr(), format_size, &support_format_dtype->input_object_types);
+  ConstructSupportObjectType(op_info->outputs_ptr(), format_size, &support_format_dtype->output_object_types);
+
   if (support_format_dtype->input_dtypes.size() != op_info->inputs_ptr().size() ||
       support_format_dtype->output_dtypes.size() != op_info->outputs_ptr().size() ||
       support_format_dtype->output_dtypes.at(0).size() != support_format_dtype->output_formats.at(0).size()) {

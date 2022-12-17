@@ -240,6 +240,9 @@ void AscendStreamAssign::AssignStreamForNonTaskSink(const std::vector<CNodePtr> 
     return;
   }
   for (const auto &node : kernels) {
+    if (AnfAlgo::IsKernelSelectBackoffOp(node)) {
+      continue;
+    }
     if (common::AnfAlgo::IsCommunicationOp(node)) {
       AnfAlgo::SetStreamId(kWorldGroupStreamIndex, node.get());
     } else {
@@ -426,6 +429,9 @@ void AscendStreamAssign::GenEventsForParallelOp(
   mindspore::HashMap<CNodePtr, NodeIoExecInfoPtr> kernel_io_exec_info_map;
   GenKernelIoExecInfoMap(kernel_graph, &kernel_io_exec_info_map);
   for (auto &process_kernel : exec_kernels) {
+    if (AnfAlgo::IsKernelSelectBackoffOp(process_kernel)) {
+      continue;
+    }
     MS_EXCEPTION_IF_NULL(process_kernel);
     auto process_stream_id = AnfAlgo::GetStreamId(process_kernel);
     if (process_stream_id == kDefaultStreamIndex) {

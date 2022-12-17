@@ -443,10 +443,12 @@ void SetKernelObjectTypeWithSelectedAttr(const CNodePtr &kernel_node, const kern
 bool MatchObjectType(const CNodePtr &kernel_node, const kernel::KernelAttr &kernel_attr, bool strict);
 std::vector<kernel::KernelAttr> SelectKernelObjectType(
   const CNodePtr &kernel_node, const std::vector<kernel::KernelAttr> &selected_kernel_attr_list);
-KernelObjectType TypeIdToKernelObjectType(const TypeId &type_id);
-std::vector<KernelObjectType> TypeIdToKernelObjectType(const std::vector<TypeId> &type_ids);
+BACKEND_EXPORT KernelObjectType TypeIdToKernelObjectType(const TypeId &type_id);
+BACKEND_EXPORT std::vector<KernelObjectType> TypeIdToKernelObjectType(const std::vector<TypeId> &type_ids);
 TypeId KernelObjectTypeToTypeId(const KernelObjectType &object_type);
 void UnfoldKernelBuildInfo(const CNodePtr &kernel_node);
+BACKEND_EXPORT int64_t CalOutputTupleSize(const AnfNodePtr &node);
+BACKEND_EXPORT void SetDynamicInputSizeAttr(const CNodePtr &cnode);
 
 template <typename Derived>
 class MatchKernelHelper {
