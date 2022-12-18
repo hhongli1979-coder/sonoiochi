@@ -343,9 +343,9 @@ class SimplifyDataStructuresRewriter : public BaseRewriter {
   }
 
   // From:
-  //   ExtractKeywordArg(arg, key)
+  //   ExtractKeywordArg(key, arg)
   // To:
-  //   key
+  //   arg
   AnfNodePtr EraseExtractKeywordArg(const CNodePtr &node) {
     MS_EXCEPTION_IF_NULL(node);
     // Inputs should be [extract_keyword_arg, arg, key]
@@ -391,6 +391,12 @@ class SimplifyDataStructuresRewriter : public BaseRewriter {
     // Convert Dictionary value node.
     if (value->isa<ValueDictionary>()) {
       return NewValueNode(DictToTuple(value->cast<ValueDictionaryPtr>()));
+    }
+
+    // Clean KWArgs
+    if (value->isa<KeywordArg>()) {
+      auto key_arg = value->cast<KeywordArgPtr>();
+      return NewValueNode(key_arg->get_value());
     }
     return nullptr;
   }
@@ -462,6 +468,11 @@ class SimplifyDataStructuresRewriter : public BaseRewriter {
   }
 
   AbstractBasePtr ConvertAbstract(const AbstractBasePtr &abs) override {
+    // AbstractKeywordArg[args_name, arg] --> arg
+    auto abs_kwargs = abs->cast<abstract::AbstractKeywordArgPtr>();
+    if (abs_kwargs != nullptr) {
+      return abs_kwargs->get_arg();
+    }
     // AbstractDictionary --> AbstractSequence.
     return ConvertToAbstractSequence(abs, 0);
   }

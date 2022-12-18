@@ -365,7 +365,7 @@ def _promote_type_for_concatenate(tuple_of_tensors):
         return tuple_of_tensors
     tuple_of_casted_tensors = ()
     for tensor in tuple_of_tensors:
-        tuple_of_casted_tensors += (tensor.astype(final_type, False),)
+        tuple_of_casted_tensors += (tensor.astype(final_type, copy=False),)
     return tuple_of_casted_tensors
 
 
@@ -1894,7 +1894,7 @@ def take(a, indices, axis=None, mode='clip'):
         [5 7]]
     """
     _check_input_tensor(a, indices)
-    return a.take(indices, axis, mode)
+    return a.take(indices, axis=axis, mode=mode)
 
 
 def repeat(a, repeats, axis=None):
