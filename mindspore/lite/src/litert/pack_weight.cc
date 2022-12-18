@@ -17,6 +17,8 @@
 #include "src/litert/pack_weight.h"
 #include "src/extendrt/dynamic_mem_allocator.h"
 namespace mindspore::lite {
+std::mutex mtx_weight_;
+
 STATUS PackWeight::InitPackWeight(const void *model_buf, size_t model_size, std::string id, int numa_id) {
   std::lock_guard<std::mutex> lock(mtx_weight_);
   if (model_buf == nullptr || model_weights_.size() != shared_bufs_.size()) {
