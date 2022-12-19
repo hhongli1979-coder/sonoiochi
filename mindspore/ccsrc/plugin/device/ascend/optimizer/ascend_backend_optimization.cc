@@ -287,6 +287,7 @@ void AscendDataLayout(const std::shared_ptr<session::KernelGraph> &kernel_graph)
   MS_EXCEPTION_IF_NULL(kernel_graph);
   auto optimizer = std::make_shared<GraphOptimizer>();
   auto data_layout_pm = std::make_shared<PassManager>("transop_pm");
+  data_layout_pm->AddPass(std::make_shared<opt::InsertTypeTransformOp>("insert_type_transform_op"));
   data_layout_pm->AddPass(std::make_shared<RectifyDoMaskKernelInfo>());
   data_layout_pm->AddPass(std::make_shared<DynamicRNNGradReformat>());
   data_layout_pm->AddPass(std::make_shared<ChangeAxisOfReduceKernel>());
@@ -532,7 +533,6 @@ void AscendBackendOptimization(const std::shared_ptr<session::KernelGraph> &kern
   // other optimization
   auto optimizer = std::make_shared<GraphOptimizer>();
   auto other_pm = std::make_shared<PassManager>("other_pm");
-  other_pm->AddPass(std::make_shared<opt::InsertTypeTransformOp>("insert_type_transform_op"));
   other_pm->AddPass(std::make_shared<SendFusion>());
   other_pm->AddPass(std::make_shared<RecvFusion>());
   other_pm->AddPass(std::make_shared<OptimizeGradientsAllReduceOverlap>());
