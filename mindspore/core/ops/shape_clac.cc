@@ -53,7 +53,7 @@ abstract::AbstractBasePtr ShapeCalcInfer(const abstract::AnalysisEnginePtr &, co
     MS_EXCEPTION_IF_NULL(input_args[i]);
     auto value_ptr = input_args[i]->BuildValue();
     MS_EXCEPTION_IF_NULL(value_ptr);
-    if (value_ptr->isa<ValueSequence>()) {
+    if (value_ptr->isa<ValueSequence>() || value_ptr->isa<Scalar>()) {
       args[i] = CheckAndConvertUtils::CheckIntOrTupleInt(std::to_string(i), value_ptr, prim_name);
     } else if (input_args[i]->isa<abstract::AbstractTensor>()) {
       if (indices.find(static_cast<int64_t>(i)) != indices.end()) {
@@ -80,7 +80,8 @@ abstract::AbstractBasePtr ShapeCalcInfer(const abstract::AnalysisEnginePtr &, co
       }
     } else {
       MS_EXCEPTION(TypeError) << "For '" << prim_name << "', input[" << i
-                              << "] must be a Tensor, list or tuple, but got " << input_args[i]->ToString();
+                              << "] must be a Tensor, scalar integer, list integer or tuple integer, but got "
+                              << input_args[i]->ToString();
     }
   }
   auto infer_func_attr = prim->GetAttr(kAttrInferFunc);
