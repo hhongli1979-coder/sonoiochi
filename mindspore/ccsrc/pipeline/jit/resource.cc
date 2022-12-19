@@ -296,6 +296,7 @@ BuiltInTypeMap &GetMethodMap() {
        {"diagonal", std::string("diagonal")},                              // P.Eye()
        {"i0", std::string("i0")},                                          // F.i0()
        {"isclose", std::string("isclose")},                                // P.IsClose()
+       {"istft", std::string("istft")},                                     // P.ISTFT()
        {"is_floating_point", std::string("is_floating_point")},            // is_floating_point()
        {"is_signed", std::string("is_signed")},                            // is_signed()
        {"is_complex", std::string("is_complex")},                          // F.is_complex()
@@ -325,6 +326,7 @@ BuiltInTypeMap &GetMethodMap() {
        {"sum", std::string("sum")},                                        // P.ReduceSum
        {"sqrt", std::string("sqrt")},                                      // P.Sqrt()
        {"square", std::string("square")},                                  // P.Square()
+       {"stft", std::string("stft")},                                      // P.STFT()
        {"sub", std::string("sub")},                                        // P.Sub()
        {"true_divide", std::string("true_divide")},                        // true_divide()
        {"triu", std::string("triu")},                                      // triu()

@@ -62,12 +62,9 @@ __forceinline__ __device__ void ISTFTCToY(Complex128 *y, const int64_t idx, Comp
 
 template <typename T>
 __global__ void PadingWindow(Complex128 *window_temp, T *window, const int64_t left, const int64_t win_length) {
-  printf("\nwin_length = %lld\n", win_length);
-  printf("left = %lld\n", left);
   for (int i = blockIdx.x * blockDim.x + threadIdx.x; i < win_length; i += blockDim.x * gridDim.x) {
     ISTFTAssign<T>(window + i, window_temp + i + left);
     ISTFTSquare(window_temp + i + left, window_temp + i + left);
-    printf("window_temp[%lld] : %lf + %lfi\t", i + left, window_temp[i + left].real(), window_temp[i + left].imag());
   }
 }
 
@@ -175,10 +172,9 @@ void CudaISTFT(const int64_t output_size, X_T *x, W_T *window, Y_T *y, Complex12
 
   // padding window in both sides
   const int64_t left = win_length != n_fft ? (n_fft - win_length) / 2 : 0;
-  std::cout << "\nWindow_temp :\n";
   PadingWindow<W_T><<<1, 1, 0, stream>>>(window_temp, window, left, win_length);
-  CatchCudaError("PadingWindow failed.");
   cudaDeviceSynchronize();
+  CatchCudaError("Window Padding failed.");
 
   // compute window_envelop
   WindowEnvelop1<<<1, 1, 0, stream>>>(window_envelop, window_temp, n_frames, n_fft, hop_length, envelop_dim,

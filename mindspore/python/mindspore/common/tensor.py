@@ -4741,6 +4741,28 @@ class Tensor(Tensor_):
         self._init_check()
         return tensor_operator_registry.get('imag')(self)
 
+    def stft(self, n_fft, hop_length=None, win_length=None, window=None, center=True,
+             pad_mode='REFLECT', normalized=False, onesided=None, return_complex=None):
+        r"""
+        For more details, please refer to :func:`mindspore.ops.stft`.
+        """
+        return tensor_operator_registry.get('stft')(self, n_fft, hop_length,
+                                                    win_length, window, center,
+                                                    pad_mode, normalized,
+                                                    onesided, return_complex)
+
+
+    def istft(self, n_fft, hop_length=None, win_length=None, window=None, center=True,
+              normalized=False, onesided=None, length=None, return_complex=False):
+        r"""
+        For more details, please refer to :func:`mindspore.ops.istft`.
+        """
+        return tensor_operator_registry.get('istft')(self, n_fft, hop_length,
+                                                     win_length, window,
+                                                     center, normalized,
+                                                     onesided, length,
+                                                     return_complex)
+
 
 def _vm_compare(*args):
     """Implement `vm_compare` for tensor."""

@@ -34,7 +34,7 @@ class ISTFTInfer : public abstract::OpInferBase {
 
  public:
   BaseShapePtr InferShape(const PrimitivePtr &primitive,
-                               const std::vector<AbstractBasePtr> &input_args) const override {
+                          const std::vector<AbstractBasePtr> &input_args) const override {
     MS_EXCEPTION_IF_NULL(primitive);
     auto prim_name = primitive->name();
 
@@ -67,7 +67,6 @@ class ISTFTInfer : public abstract::OpInferBase {
     const int64_t fft_size = x_shape[x_rank - 2];
     const int64_t expected_signal_length = n_fft + hop_length * (n_frames - 1);
     const int64_t expected_frequency_dimension = onesided ? n_fft / 2 + 1 : n_fft;
-    MS_LOG(ERROR) << "expected_signal_length " << expected_signal_length;
 
     (void)CheckAndConvertUtils::CheckInRange<int64_t>("x_rank", x_rank, kIncludeBoth,
                                                       {kISTFT1DSignalIntput, kISTFT2DSignalIntput}, prim_name);
@@ -86,8 +85,7 @@ class ISTFTInfer : public abstract::OpInferBase {
     } else {
       out_signal_length = center ? expected_signal_length - 2 * (n_fft / 2) : expected_signal_length;
     }
-    MS_LOG(ERROR) << "hop_length : " << hop_length << "\t n_frames : " << n_frames
-                  << "\t out_signal_length :" << out_signal_length;
+
     ShapeVector out_shape{};
     if (x_rank == kISTFT2DSignalIntput) {
       out_shape.emplace_back(x_shape[kInputIndex0]);

@@ -29,7 +29,6 @@ from mindspore.ops.operations.math_ops import Logit
 from mindspore.ops.operations.math_ops import LuUnpack
 from mindspore.ops.operations.math_ops import Roll
 from mindspore.ops.operations.array_ops import MatrixSetDiagV3, Transpose
-from mindspore.nn import layer
 from mindspore._checkparam import check_is_number
 from mindspore._checkparam import Rel
 from mindspore.ops.operations.math_ops import (
@@ -455,7 +454,7 @@ def bincount(x, weights=None, minlength=0):
         raise TypeError("For math function 'bincount', 'x' must be Tensor.")
     if x.dtype not in (mstype.Int, mstype.int16, mstype.int32, mstype.int64):
         raise TypeError(f"For math function 'bincount', the type of 'x' must be in [Int, int16, int32, int64], but \
-                        got {x.dtype}."                                                                                                                                                                                                                                                                                 )
+                        got {x.dtype}."                                                                                                                                                                                                                                                                                                                        )
     if not isinstance(weights, Tensor):
         raise TypeError("For math function 'bincount', 'weights' must be Tensor, but got {type(weights)}.")
     if not isinstance(minlength, int):
@@ -7200,154 +7199,6 @@ def kaiser_window(window_length, periodic=True, beta=12.0):
     return out
 
 
-def stft(x, n_fft, hop_length=None, win_length=None, window=None, center=True,
-         pad_mode="REFLECT", normalized=False, onesided=None, return_complex=None):
-    r"""
-    STFTs can be used as a way of quantifying the change
-    of a nonstationary signal’s frequency and phase content over time.
-    Ignoring the optional batch dimension, this method computes the following expression:
-    math:`X[\omega, m]=\sum_{k=0}^{\text {win_length-1 }}
-    \text { window }[k] \text { input }[m \times \text { hop_length }+
-    k] \exp \left(-j \frac{2 \pi \cdot \omega k}{\text { win_length }}\right)`
-    where m is the index of the sliding window, and
-    math:`\omegaω` is the frequency math:`0 \leq \omega < \text{n\_fft}0≤ω<n_fft`
-    Args:
-        x (Tensor): Time sequence of stft, must be either a 1-D time tensor or a 2-D tensor.
-        n_fft (int): The size of Fourier transform.
-        hop_length (int, optional): The distance between neighboring sliding window
-            frames. Default: ``None`` (treated as equal to ``floor(n_fft / 4)``).
-        win_length (int, optional): the size of window frame and STFT filter.
-            Default: ``None``  (treated as equal to :attr:`n_fft`).
-        window (Tensor, optional): the optional window function.
-            Default: ``None`` (treated as window of all :math:`1` s).
-        center (bool, optional): whether to pad :attr:`input` on both sides.
-            Default: ``True``.
-        pad_mode (string, optional): controls the padding method used when
-            :attr:`center` is ``True``. Default: ``"REFLECT"``.
-        normalized (bool, optional): controls whether to return the normalized STFT results
-             Default: ``False``.
-        onesided (bool, optional): controls whether to return half of results to
-            avoid redundancy for real inputs.
-            Default: ``True`` for real :attr:`input` and :attr:`window`, ``False`` otherwise.
-        return_complex (bool, optional): whether to return a complex tensor, or
-            a real tensor with an extra last dimension for the real and
-            imaginary components.
-            Default: ``True`` for complex :attr:`input` or :attr:`window`, ``False`` otherwise.
-
-    Returns:
-        - **output** (Tensor) - A tensor containing the STFT result with shape described above.
-
-    Raises:
-        TypeError: If the x is not a tensor.
-        ValueError: If x arguments have values not specified above.
-
-    Examples:
-        >>> import mindspore as ms
-        >>> from mindspore import ops
-        >>> import numpy as np
-        >>> x = ms.Tensor(np.random.rand(2,7192), ms.float32)
-        >>> output = ops.stft(n_fft=64, x=x)
-        >>> print(output.shape)
-        (2, 33, 450, 2)
-    """
-    dtype = _get_cache_prim(P.Dtype)()
-
-    if hop_length is None:
-        hop_length = int(np.floor(n_fft / 4))
-    if win_length is None:
-        win_length = int(np.floor(n_fft))
-    if window is None:
-        window = P.Ones()((win_length,), mstype.float32)
-
-    def _is_complex(x):
-        return dtype(x) in [mstype.complex64, mstype.complex128]
-
-    if onesided is None:
-        onesided = (not _is_complex(x)) and (not _is_complex(window))
-    if return_complex is None:
-        return_complex = _is_complex(x) or _is_complex(window)
-    if center:
-        _check_attr_dtype("center", center, [bool], "stft")
-        signal_dim = len(x.shape)
-        pad = n_fft // 2
-        if signal_dim == 1:
-            x = layer.Pad(((pad, pad),), pad_mode)(x)
-        elif signal_dim == 2:
-            x = layer.Pad(((0, 0), (pad, pad)), pad_mode)(x)
-        else:
-            raise ValueError(
-                f"Expected a 1-D tensor or a 2-D tensor, but got {signal_dim}")
-    stft_ = _get_cache_prim(P.STFT)(n_fft, hop_length, win_length, normalized,
-                                    onesided, return_complex)
-    return stft_(x, window)
-
-
-def istft(x, n_fft, hop_length=None, win_length=None, window=None, center=True,
-          normalized=False, onesided=None, length=None, return_complex=False):
-    r"""
-    Inverse short time Fourier Transform, which is the inverse of stft.
-
-    It should return the least squares estimation of the original signal.
-    The algotithm will check using the NOLA condion (nonzero overlap):
-
-    
-    Args:
-        x (Tensor): Time sequence of stft, must be either a 1-D time tensor or a 2-D tensor.
-        n_fft (int): The size of Fourier transform.
-        hop_length (int, optional): The distance between neighboring sliding window
-            frames. Default: ``None`` (treated as equal to ``floor(n_fft / 4)``).
-        win_length (int, optional): the size of window frame and STFT filter.
-            Default: ``None``  (treated as equal to :attr:`n_fft`).
-        window (Tensor, optional): the optional window function.
-            Default: ``None`` (treated as window of all :math:`1` s).
-        center (bool, optional): whether to pad :attr:`input` on both sides.
-            Default: ``True``.
-        normalized (bool, optional): controls whether to return the normalized STFT results
-             Default: ``False``.
-        onesided (bool, optional): controls whether to return half of results to
-            avoid redundancy for real inputs.
-            Default: ``True`` for real :attr:`input` and :attr:`window`, ``False`` otherwise.
-        return_complex (bool, optional): whether to return a complex tensor, or
-            a real tensor with an extra last dimension for the real and
-            imaginary components.
-            Default: ``True`` for complex :attr:`input` or :attr:`window`, ``False`` otherwise.
-
-    Returns:
-        - **output** (Tensor) - A tensor containing the STFT result with shape described above.
-
-    Raises:
-        TypeError: If the x is not a tensor.
-        ValueError: If x arguments have values not specified above.
-
-    Examples:
-        >>> import mindspore as ms
-        >>> from mindspore import ops
-        >>> import numpy as np
-        >>> x = ms.Tensor(np.random.rand(2,7192), ms.float32)
-        >>> output = ops.stft(n_fft=64, x=x)
-        >>> print(output.shape)
-        (2, 33, 450, 2)
-    """
-    _ones = _get_cache_prim(P.Ones)()
-
-    if hop_length is None:
-        hop_length = n_fft >> 2
-    if win_length is None:
-        win_length = n_fft
-    if window is None:
-        window = _ones((win_length, ), mstype.float32)
-    fft_size = x.shape[-2]
-    if onesided is None:
-        onesided = bool(n_fft != fft_size)
-    if length is None:
-        length = -1000
-
-    istft_ = _get_cache_prim(P.ISTFT)(n_fft, hop_length, win_length, center,
-                                      normalized, onesided, length,
-                                      return_complex)
-    return istft_(x, window)
-
-
 def _check_same_type(dtype1, dtype2):
     return dtype1 == dtype2
 
@@ -7574,7 +7425,7 @@ def inner(x, other):
     other_shape = other.shape
     if x_shape[-1] != other_shape[-1]:
         raise ValueError(f"For 'inner', the last dimension of 'x' and 'other' must be the same, \
-                         but got x.shape: {x_shape} and other.shape: {other_shape}."                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            )
+                         but got x.shape: {x_shape} and other.shape: {other_shape}."                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                )
     return matmul(x, other.swapaxes(-2, -1))
 
 
@@ -9774,7 +9625,6 @@ __all__ = [
     'bessel_k1e',
     'exp2',
     'deg2rad',
-    'stft',
     'rad2deg',
     'truncate_div',
     'truncate_mod',
