@@ -31,6 +31,49 @@ class MIND_API SequenceSlice : public BaseOperator {
   /// \brief Init function.
   void Init() const {}
 };
+
+inline static int SequenceSliceGetOutputSize(int start, int stop, int step, int len) {
+  int idx = 0;
+  if (step > 0) {
+    if (start <= -len) {
+      start = 0;
+    } else if (start < 0) {
+      start += len;
+    }
+    if (stop > len) {
+      stop = len;
+    } else if (-len < stop && stop < 0) {
+      stop += len;
+    }
+    if (start >= stop) {
+      return 0;
+    }
+    for (int i = start; i < stop; i += step) {
+      idx++;
+    }
+  }
+
+  if (step < 0) {
+    if (start >= len) {
+      start = -1;
+    } else if (0 <= start && start < len) {
+      start -= len;
+    }
+    if (stop < -len) {
+      stop = -1 - len;
+    } else if (0 <= stop && stop < len) {
+      stop -= len;
+    }
+    if (start <= stop) {
+      return 0;
+    }
+    for (int i = start; i > stop; i += step) {
+      idx++;
+    }
+  }
+  return idx;
+}
+
 }  // namespace ops
 }  // namespace mindspore
 
