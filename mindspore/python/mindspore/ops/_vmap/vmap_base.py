@@ -499,7 +499,7 @@ _ops_vmap_clone_prim_dict = {
     "UniqueWithPad": P.UniqueWithPad,
     "CdistGrad": G.CdistGrad,
     "Cdist": P.Cdist,
-    "STFT": math_ops.STFT,
+    "STFT": P.STFT,
     "Conv2D": P.Conv2D,
     "Conv3D": P.Conv3D,
     "Conv2DTranspose": P.Conv2DTranspose,

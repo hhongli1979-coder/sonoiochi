@@ -31,26 +31,26 @@ namespace {
 abstract::ShapePtr STFTInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto op_name = primitive->name();
+
+  auto x_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kSTFTIndex0]->GetShapeTrack())[kShape];
+  auto window_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kSTFTIndex1]->GetShapeTrack())[kShape];
+
+  auto is_dynamic = IsDynamic(x_shape) || IsDynamic(window_shape);
+  if (is_dynamic) {
+    return std::make_shared<abstract::Shape>(ShapeVector{abstract::Shape::kShapeRankAny});
+  }
+
   int64_t batch_rank = 0;
   if (primitive->HasAttr(kBatchRank)) {
     auto value_ptr = primitive->GetAttr(kBatchRank);
     batch_rank = GetValue<int64_t>(value_ptr);
   }
 
-  auto x_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kSTFTIndex0]->GetShapeTrack())[kShape];
-  auto window_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kSTFTIndex1]->GetShapeTrack())[kShape];
-  if (batch_rank == 0) {
-    CheckAndConvertUtils::CheckInRange<int64_t>("x_rank", SizeToLong(x_shape.size()), kIncludeBoth,
-                                                {kSTFT1DSignalInput, kSTFT2DSignalInput}, op_name);
-    (void)CheckAndConvertUtils::CheckInteger("window_rank", SizeToLong(window_shape.size()), kEqual, kSTFT1DWindowDims,
-                                             op_name);
-  } else {
-    CheckAndConvertUtils::CheckInRange<int64_t>("x_rank", SizeToLong(x_shape.size()), kIncludeBoth,
-                                                {kSTFT1DSignalInput + batch_rank, kSTFT2DSignalInput + batch_rank},
-                                                op_name);
-    (void)CheckAndConvertUtils::CheckInteger("window_rank", SizeToLong(window_shape.size()), kEqual,
-                                             kSTFT1DWindowDims + batch_rank, op_name);
-  }
+  CheckAndConvertUtils::CheckInRange<int64_t>("x_rank", SizeToLong(x_shape.size()), kIncludeBoth,
+                                              {kSTFT1DSignalInput + batch_rank, kSTFT2DSignalInput + batch_rank},
+                                              op_name);
+  (void)CheckAndConvertUtils::CheckInteger("window_rank", SizeToLong(window_shape.size()), kEqual,
+                                           kSTFT1DWindowDims + batch_rank, op_name);
 
   int64_t len = x_shape.back();
 
@@ -83,12 +83,14 @@ abstract::ShapePtr STFTInferShape(const PrimitivePtr &primitive, const std::vect
   }
   (void)out_shape.emplace_back(fft_length);
   (void)out_shape.emplace_back(n_frames);
+
   bool ret_complex = GetValue<bool>(primitive->GetAttr(kReturnComplex));
   if (!ret_complex) {
-    // Split complex into real and image.
-    constexpr int64_t k2DRealOutput = 2;
-    (void)out_shape.emplace_back(k2DRealOutput);
+    MS_EXCEPTION(ValueError) << "STFT with return_complex=False has been"
+                             << "deprecated, which means that stft will return complex tensors for all"
+                             << "inputs, and return_complex=False will raise an error.";
   }
+
   return std::make_shared<abstract::Shape>(out_shape);
 }
 
@@ -102,39 +104,43 @@ TypePtr STFTInferType(const PrimitivePtr &primitive, const std::vector<AbstractB
 
   auto window_dtype = input_args[1]->BuildType();
   (void)CheckAndConvertUtils::CheckTensorTypeValid("window", window_dtype, valid_types, op_name);
-  auto window_tensor = window_dtype->cast<TensorTypePtr>();
-  MS_EXCEPTION_IF_NULL(window_tensor);
-  MS_EXCEPTION_IF_NULL(window_tensor->element());
-  TypeId window_tensor_id = window_tensor->element()->type_id();
-  bool onesided = GetValue<bool>(primitive->GetAttr(kOnesided));
-  if (window_tensor_id == kNumberTypeComplex64 || window_tensor_id == kNumberTypeComplex128) {
-    if (onesided) {
-      MS_EXCEPTION(ValueError) << "For onesided should be false if window is complex,"
-                               << "but got " << onesided;
-    }
-  }
 
   auto x_tensor = x_dtype->cast<TensorTypePtr>();
   MS_EXCEPTION_IF_NULL(x_tensor);
   MS_EXCEPTION_IF_NULL(x_tensor->element());
   TypeId x_tensor_id = x_tensor->element()->type_id();
-  if (x_tensor_id == kNumberTypeComplex64 || x_tensor_id == kNumberTypeComplex128) {
-    if (onesided) {
-      MS_EXCEPTION(ValueError) << "For onesided should be false if input is complex,"
-                               << "but got " << onesided;
-    }
+
+  auto window_tensor = window_dtype->cast<TensorTypePtr>();
+  MS_EXCEPTION_IF_NULL(window_tensor);
+  MS_EXCEPTION_IF_NULL(window_tensor->element());
+  TypeId window_tensor_id = window_tensor->element()->type_id();
+
+  bool onesided = GetValue<bool>(primitive->GetAttr(kOnesided));
+
+  std::vector<TypeId> tensor_ids = {x_tensor_id, window_tensor_id};
+  auto is_complex = std::any_of(tensor_ids.begin(), tensor_ids.end(), [](const TypeId &type) {
+    return type == kNumberTypeComplex64 || type == kNumberTypeComplex128;
+  });
+  if (is_complex && onesided) {
+    MS_EXCEPTION(ValueError) << "For [" << op_name << "], onesided should be false if window or input is complex,"
+                             << "but got " << onesided;
   }
 
   bool ret_complex = GetValue<bool>(primitive->GetAttr(kReturnComplex));
+  if (!ret_complex) {
+    MS_EXCEPTION(ValueError) << "STFT with return_complex=False has been"
+                             << "deprecated, which means that stft will return complex tensors for all"
+                             << "inputs, and return_complex=False will raise an error.";
+  }
+
   if (x_tensor_id == kNumberTypeFloat64 || x_tensor_id == kNumberTypeComplex128 ||
       window_tensor_id == kNumberTypeFloat64 || window_tensor_id == kNumberTypeComplex128) {
     TensorTypePtr complex128_tensor_type = std::make_shared<TensorType>(kComplex128);
-    TensorTypePtr float64_tensor_type = std::make_shared<TensorType>(kFloat64);
-    return ret_complex ? complex128_tensor_type : float64_tensor_type;
+    return complex128_tensor_type;
+  } else {
+    TensorTypePtr complex64_tensor_type = std::make_shared<TensorType>(kComplex64);
+    return complex64_tensor_type;
   }
-  TensorTypePtr complex64_tensor_type = std::make_shared<TensorType>(kComplex64);
-  TensorTypePtr float32_tensor_type = std::make_shared<TensorType>(kFloat32);
-  return ret_complex ? complex64_tensor_type : float32_tensor_type;
 }
 }  // namespace
 
