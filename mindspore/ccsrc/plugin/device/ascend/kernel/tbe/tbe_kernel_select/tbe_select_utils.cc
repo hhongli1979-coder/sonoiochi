@@ -301,7 +301,7 @@ bool TagRaiseReduce(const std::shared_ptr<kernel::KernelBuildInfo> &kernel_build
     kernel::KernelObjectType kernel_object_type = kernel_build_info->GetInputKernelObjectType(kernel_index);
     auto input_kernel_with_index = common::AnfAlgo::GetPrevNodeOutput(cnode, node_index);
     kernel::KernelObjectType node_object_type_ori =
-      kernel::TypeIdToKernelObjectType(AnfAlgo::GetAbstractObjectType(input_kernel_with_index.first->abstract()));
+      kernel::TypeIdToKernelObjectType(AnfAlgo::GetInputObjectType(cnode, node_index));
     if (kernel_object_type == kernel::KernelObjectType::TUPLE) {
       // kernel=tupe, node!=tuple -> F
       if (node_object_type_ori != kernel::KernelObjectType::TUPLE) {
@@ -342,7 +342,8 @@ bool TagRaiseReduce(const std::shared_ptr<kernel::KernelBuildInfo> &kernel_build
       continue;
     }
     // kernel!=tuple, node=tuple, unfold and check, if True, set buildInfo's objectType as TUPLE_UNFOLD
-    auto tuple_abs = input_kernel_with_index.first->abstract()->cast<abstract::AbstractTuplePtr>();
+    auto input_node = common::AnfAlgo::GetInputNode(cnode, node_index);
+    auto tuple_abs = input_node->abstract()->cast<abstract::AbstractTuplePtr>();
     auto items = tuple_abs->elements();
     for (auto item : items) {
       // input num in kernel_build_info not match, too less
