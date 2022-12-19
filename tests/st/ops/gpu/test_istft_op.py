@@ -6,7 +6,6 @@ from mindspore import ops as ops
 
 context.set_context(device_target="GPU")
 
-
 class ISTFTNet(nn.Cell):
 
     def __init__(self, n_fft, center=True, onesided=False):

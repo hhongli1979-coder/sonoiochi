@@ -55,28 +55,14 @@ struct GetCFromC128 {
 
 template <class R>
 struct Trans2C128 {
-  void operator()(R *output, int64_t *index, const complex128 temp) const {
-    output[*index] = temp;
-    *index += 1;
-  }
+  void operator()(R *output, const int64_t &index, const complex128 temp) const { output[index] = temp; }
 };
 
 template <class R>
 struct Trans2C64 {
-  void operator()(R *output, int64_t *index, const complex128 temp) const {
-    output[*index].real(static_cast<float>(temp.real()));
-    output[*index].imag(static_cast<float>(temp.imag()));
-    *index += 1;
-  }
-};
-
-template <class R>
-struct Trans2R {
-  void operator()(R *output, int64_t *index, const complex128 temp) const {
-    output[*index] = static_cast<R>(temp.real());
-    *index += 1;
-    output[*index] = static_cast<R>(temp.imag());
-    *index += 1;
+  void operator()(R *output, const int64_t &index, const complex128 temp) const {
+    output[index].real(static_cast<float>(temp.real()));
+    output[index].imag(static_cast<float>(temp.imag()));
   }
 };
 }  // namespace
@@ -103,12 +89,12 @@ bool STFTCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::vec
   }
   onesided_ = kernel_ptr->get_onesided();
   if (onesided_) {
-    fft_length_ = n_fft_ / kSTFTNum2 + kSTFTNum1;
+    fft_size_ = n_fft_ / kSTFTNum2 + kSTFTNum1;
   } else {
-    fft_length_ = n_fft_;
+    fft_size_ = n_fft_;
   }
 
-  window_type_ = inputs[kIndex1]->GetDtype();\
+  window_type_ = inputs[kIndex1]->GetDtype();
 
   if (!MatchKernelFunc(base_operator, inputs, outputs)) {
     return false;
@@ -127,7 +113,7 @@ int STFTCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::ve
   signal_shape_ = inputs[kIndex0]->GetShapeVector();
   // input shape (vmap_B, [batches], input_len)
   // window shape (vmap_B, win_length)
-  // output shape (vmap_B, [batches], fft_length_, n_frames, [2])
+  // output shape (vmap_B, [batches], fft_size_, n_frames)
   // get vmap batch size
   for (int64_t index = 0; index < batch_rank_; index++) {
     vmap_batches_ *= signal_shape_[index];
@@ -171,8 +157,7 @@ int STFTCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::ve
   window_left_ = (n_fft_ - win_length_) / kSTFTNum2;
 
   // for calculate index
-  w_skip_ = n_frames_;
-  parallel_num_ = static_cast<size_t>(batches_ * fft_length_);
+  parallel_num_ = static_cast<size_t>(batches_ * fft_size_ * n_frames_);
   return KRET_OK;
 }
 
@@ -182,10 +167,12 @@ bool STFTCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr> &input
                                     const std::vector<kernel::AddressPtr> &outputs) {
   CHECK_KERNEL_INPUTS_NUM(inputs.size(), kSTFTInputsNum, kernel_name_);
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kSTFTOutputsNum, kernel_name_);
-  const auto *input1 = reinterpret_cast<T *>(inputs[kIndex0]->addr);
-  const auto *window = reinterpret_cast<S *>(inputs[kIndex1]->addr);
-  auto *window_paded = reinterpret_cast<S *>(workspace[kIndex0]->addr);
-  auto *output = reinterpret_cast<R *>(outputs[kIndex0]->addr);
+  auto input1 = reinterpret_cast<T *>(inputs[kIndex0]->addr);
+  auto window = reinterpret_cast<S *>(inputs[kIndex1]->addr);
+  auto window_paded = reinterpret_cast<S *>(workspace[kIndex0]->addr);
+  auto output = reinterpret_cast<R *>(outputs[kIndex0]->addr);
+
+  const int64_t inner_size = fft_size_ * n_frames_;
 
   for (int64_t vmap_b = 0; vmap_b < vmap_batches_; vmap_b++) {
     // padding
@@ -205,32 +192,28 @@ bool STFTCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr> &input
     DataFT input_d_f;
     DataFS win_d_f;
     DataFR output_d_f;
-    auto task = [this, &input1, &window_paded, &output, input_d_f, win_d_f, output_d_f](size_t start, size_t end) {
-      for (size_t i = start; i < end; i++) {
-        int64_t batch_index = i / this->fft_length_;
-        int64_t w = i % this->fft_length_;
-        int64_t input_index_start = batch_index * this->signal_len_;
-        int64_t output_index = i * this->w_skip_;
-        for (int64_t m = 0; m < this->n_frames_; m++) {
-          this->temp_ = kSTFTComplexZero;
-          for (int64_t k = 0; k < this->n_fft_; k++) {
-            this->complex_w_ = kSTFTComplexZero;
-            this->complex_input_ = kSTFTComplexZero;
-            input_d_f(input1[input_index_start + m * this->hop_length_ + k], &this->complex_input_);
-            win_d_f(window_paded[k], &this->complex_w_);
-            this->temp_ +=
-              this->complex_w_ * this->complex_input_ * exp(kSTFTNegI * (2.0 * KSTFTPI * w * k / this->n_fft_));
-          }
-          this->temp_ *= this->norm_coe_;
-          output_d_f(output, &output_index, this->temp_);
+    auto task = [&](size_t start, size_t end) {
+      for (size_t i = start; i < end; ++i) {
+        const int64_t batch = i / inner_size, id = i % inner_size;
+        const int64_t w = id / n_frames_, m = id % n_frames_;
+        const int64_t input_pos0 = batch * signal_len_, output_pos0 = batch * inner_size;
+        temp_ = kSTFTComplexZero;
+        for (int64_t k = 0; k < n_fft_; ++k) {
+          complex_w_ = kSTFTComplexZero;
+          complex_input_ = kSTFTComplexZero;
+          input_d_f(input1[input_pos0 + m * hop_length_ + k], &complex_input_);
+          win_d_f(window_paded[k], &complex_w_);
+          temp_ += complex_w_ * complex_input_ * exp(kSTFTNegI * (2.0 * KSTFTPI * w * k / n_fft_));
         }
+        temp_ *= norm_coe_;
+        output_d_f(output, output_pos0 + w * n_frames_ + m, temp_);
       }
     };
     ParallelLaunchAutoSearch(task, parallel_num_, this, &parallel_search_info_, pool_);
 
     input1 += batches_ * signal_len_;
     window += win_length_;
-    output += batches_ * fft_length_ * w_skip_;
+    output += parallel_num_;
   }
   return true;
 }

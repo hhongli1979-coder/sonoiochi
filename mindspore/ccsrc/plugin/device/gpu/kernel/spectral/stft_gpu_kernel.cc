@@ -53,9 +53,9 @@ bool STFTGpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::vec
   }
   onesided_ = kernel_ptr->get_onesided();
   if (onesided_) {
-    fft_length_ = n_fft_ / kSTFTNum2 + kSTFTNum1;
+    fft_size_ = n_fft_ / kSTFTNum2 + kSTFTNum1;
   } else {
-    fft_length_ = n_fft_;
+    fft_size_ = n_fft_;
   }
 
   window_type_ = inputs[kIndex1]->GetDtype();
@@ -81,7 +81,7 @@ int STFTGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::ve
   signal_shape_ = inputs[kIndex0]->GetShapeVector();
   // input shape (vmap_B, [batches], input_len)
   // window shape (vmap_B, win_length)
-  // output shape (vmap_B, [batches], fft_length_, n_frames, [2])
+  // output shape (vmap_B, [batches], fft_size_, n_frames)
   // get vmap batch size
   for (int64_t index = 0; index < batch_rank_; index++) {
     vmap_batches_ *= signal_shape_[index];
@@ -125,7 +125,7 @@ int STFTGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::ve
   window_left_ = pad_window_ ? (n_fft_ - win_length_) / kSTFTNum2 : 0;
 
   // for calculate index
-  parallel_num_ = static_cast<size_t>(batches_ * fft_length_);
+  parallel_num_ = static_cast<size_t>(batches_ * fft_size_ * n_frames_);
   return KRET_OK;
 }
 
@@ -144,13 +144,13 @@ bool STFTGpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr> &input
 
   for (int64_t vmap_b = 0; vmap_b < vmap_batches_; vmap_b++) {
     // STFT
-    CudaSTFT(x_signal, window, window_paded, output, window_left_, win_length_, signal_len_, n_fft_, fft_length_,
+    CudaSTFT(x_signal, window, window_paded, output, window_left_, win_length_, signal_len_, n_fft_, fft_size_,
              n_frames_, hop_length_, norm_coe_, parallel_num_, device_id_, cuda_stream_);
     CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(cudaGetLastError(), "STFT kernel failed.");
 
     x_signal += batches_ * signal_len_;
     window += win_length_;
-    output += batches_ * fft_length_ * n_frames_;
+    output += parallel_num_;
   }
 
   return true;

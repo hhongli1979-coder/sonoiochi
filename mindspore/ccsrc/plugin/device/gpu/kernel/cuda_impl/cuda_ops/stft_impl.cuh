@@ -27,7 +27,7 @@ using Complex128 = Complex<double>;
 template <typename X_T, typename W_T, typename Y_T>
 CUDA_LIB_EXPORT void CudaSTFT(X_T *x_signal, W_T *window, W_T *window_paded, Y_T *output, const int64_t window_left,
                               const int64_t win_length, const int64_t signal_len, const int64_t n_fft,
-                              const int64_t fft_length, const int64_t n_frames, const int64_t hop_length,
+                              const int64_t fft_size, const int64_t n_frames, const int64_t hop_length,
                               const Complex128 norm_coe, const size_t parallel_num, const uint32_t device_id,
                               cudaStream_t stream);
 

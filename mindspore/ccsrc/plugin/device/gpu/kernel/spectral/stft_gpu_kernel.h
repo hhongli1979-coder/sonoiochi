@@ -72,7 +72,7 @@ class STFTGpuKernelMod : public NativeGpuKernelMod {
   bool has_batches_{false};
 
   int64_t n_fft_;
-  int64_t fft_length_;  // relative to n_fft_ and onesided_, refer to w in formular
+  int64_t fft_size_;  // relative to n_fft_ and onesided_, refer to w in formular
   int64_t hop_length_;
   int64_t win_length_;
   int64_t batches_{1};  // batch size when input is 2D (without vmap)

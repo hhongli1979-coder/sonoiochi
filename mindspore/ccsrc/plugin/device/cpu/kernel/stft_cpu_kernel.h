@@ -75,17 +75,16 @@ class STFTCpuKernelMod : public NativeCpuKernelMod, public MatchKernelHelper<STF
   bool has_batches_{false};
 
   int64_t n_fft_;
-  int64_t fft_length_;  // relative to n_fft_ and onesided_, refer to w in formular
+  int64_t fft_size_;  // relative to n_fft_ and onesided_, refer to w in formular
   int64_t hop_length_;
   int64_t win_length_;
   int64_t batches_{1};  // batch size when input is 2D (without vmap)
-  int64_t signal_len_;   // last dimension of input
+  int64_t signal_len_;  // last dimension of input
   int64_t n_frames_;    // num of windows
   int64_t window_left_;
   bool pad_window_{false};
-  int64_t w_skip_;
   complex128 norm_coe_{1.0, 0};
-  size_t parallel_num_;  // batches_ * w
+  size_t parallel_num_;  // batches_ * fft_size_ * n_frames_
 
   complex128 temp_ = kSTFTComplexZero;
   complex128 complex_w_ = kSTFTComplexZero;
