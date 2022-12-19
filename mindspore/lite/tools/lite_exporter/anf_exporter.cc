@@ -132,8 +132,8 @@ int AnfExporter::SetPostTrainOutputTensorType(const std::unique_ptr<schema::Meta
   MS_CHECK_TRUE_MSG(dst_node != nullptr, RET_NULL_PTR, "dst_node is nullptr");
   MS_CHECK_TRUE_MSG(dst_node->outputIndex.size() > 0, RET_ERROR, "dst_node->outputIndex is empty.");
   auto first_output_index = dst_node->outputIndex[0];
-  MS_CHECK_TRUE_MSG(meta_graph->allTensors.size() > first_output_index, RET_ERROR, "allTensors size is wrong.");
-  auto first_tensor_output = meta_graph->allTensors[first_output_index].get();
+  MS_CHECK_TRUE_MSG(GetAllTensorSize(meta_graph) > first_output_index, RET_ERROR, "allTensors size is wrong.");
+  auto first_tensor_output = GetTensorFromAllTensor(meta_graph, first_output_index);
   if (dst_node->quantType == schema::QuantType_QUANT_ALL) {
     if (primitive->name() != mindspore::ops::kNameQuantDTypeCast) {
       first_tensor_output->dataType = kNumberTypeInt8;
