@@ -298,7 +298,7 @@ bool TagRaiseReduce(const std::shared_ptr<kernel::KernelBuildInfo> &kernel_build
       return false;
     }
     kernel::KernelObjectType kernel_object_type = kernel_build_info->GetInputKernelObjectType(kernel_index);
-    KernelWithIndex input_kernel_with_index = common::AnfAlgo::GetPrevNodeOutput(cnode, node_index);
+    auto input_kernel_with_index = common::AnfAlgo::GetPrevNodeOutput(cnode, node_index);
     kernel::KernelObjectType node_object_type_ori =
       kernel::TypeIdToKernelObjectType(AnfAlgo::GetAbstractObjectType(input_kernel_with_index.first->abstract()));
     if (kernel_object_type == kernel::KernelObjectType::TUPLE) {
