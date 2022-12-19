@@ -88,6 +88,16 @@ class AnfExporter {
   void SetNodeId(const std::pair<AnfNodePtr, size_t> &key, size_t value);
   bool HasNodeIdKey(const std::pair<AnfNodePtr, size_t> &key);
 
+  // meta graph all tensor op functions
+  // insert tensor to allTensor and return the index of the tensor
+  size_t NewFbTensor(const std::unique_ptr<schema::MetaGraphT> &meta_graphT, mindspore::schema::TensorT *tensor);
+  // insert tensor to allTensor
+  void InsertFbTensor(const std::unique_ptr<schema::MetaGraphT> &meta_graphT, mindspore::schema::TensorT *tensor);
+  // get the allTensor size
+  size_t GetAllTensorSize(const std::unique_ptr<schema::MetaGraphT> &meta_graphT);
+  // get the tensor in allTensor
+  mindspore::schema::TensorT *GetTensorFromAllTensor(const std::unique_ptr<schema::MetaGraphT> &meta_graphT, size_t index);
+
   // Key is a pair of node and its output id. Value is the mapped tensor id of meta_graph.
   std::map<std::pair<AnfNodePtr, size_t>, size_t> node_id_map_;
   // The first item is FuncGraph which has been exported, the second item is the subgraph index in meta_graph
@@ -96,6 +106,7 @@ class AnfExporter {
   std::map<AnfNodePtr, size_t> graph_inputs_map_;
   std::map<AnfNodePtr, schema::CNodeT *> call_node_map_;
   std::mutex fb_graph_node_mutex_;
+  std::mutex fb_graph_all_tensors_mutex_;
   uint32_t node_idx_ = 0;
   bool train_flag_ = false;
 };
