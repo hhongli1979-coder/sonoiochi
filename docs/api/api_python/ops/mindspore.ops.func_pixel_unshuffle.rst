@@ -17,6 +17,7 @@ mindspore.ops.pixel_unshuffle
         - **output** (Tensor) - Tensor，shape为 :math:`(*, C \times r^2, H, W)` 。
 
     异常：
+        - **TypeError** - `x` 不是Tensor.
         - **ValueError** - `downscale_factor` 不是正整数。
         - **ValueError** - `x` 倒数第一和倒数第二维度的length不能被 `downscale_factor` 整除。
         - **TypeError** - `x` 维度小于3。

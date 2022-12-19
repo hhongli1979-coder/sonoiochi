@@ -4437,6 +4437,7 @@ def pixel_shuffle(x, upscale_factor):
         - **output** (Tensor) - Tensor of shape :math:`(*, C, H \times r, W \times r)` .
 
     Raises:
+        TypeError: If `x` is not a Tensor.
         ValueError: If `upscale_factor` is not a positive integer.
         ValueError: If the length of third to last dimension is not divisible by `upscale_factor` squared.
         TypeError: If the dimension of `x` is less than 3.
@@ -4452,6 +4453,8 @@ def pixel_shuffle(x, upscale_factor):
         (3, 2, 1, 12, 12)
     """
     _check_positive_int(upscale_factor, "upscale_factor")
+    if not isinstance(x, (Tensor, Tensor_)):
+        raise TypeError(f"For pixel_shuffle, the input must be a Tensor, but got {type(x)}")
     idx = x.shape
     length = len(idx)
     if length < 3:
@@ -4494,6 +4497,7 @@ def pixel_unshuffle(x, downscale_factor):
         - **output** (Tensor) - Tensor of shape :math:`(*, C \times r^2, H, W)` .
 
     Raises:
+        TypeError: If `x` is not a Tensor.
         ValueError: If `downscale_factor` is not a positive integer.
         ValueError: If the length of second to last dimension or last dimension is not divisible by `downscale_factor` .
         TypeError: If the dimension of `x` is less than 3.
@@ -4509,6 +4513,8 @@ def pixel_unshuffle(x, downscale_factor):
         >>> (1, 9, 4, 4)
     """
     _check_positive_int(downscale_factor, "downscale_factor")
+    if not isinstance(x, (Tensor, Tensor_)):
+        raise TypeError(f"For pixel_unshuffle, the input must be a Tensor, but got {type(x)}")
     idx = x.shape
     length = len(idx)
     if length < 3:

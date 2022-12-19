@@ -2399,6 +2399,14 @@ class KLDivLoss(LossBase):
         return F.kl_div(logits, labels, self.reduction)
 
 
+@constexpr
+def _check_ctcloss_input_lengths(x, t):
+    """Internal function, used to check whether the input data is true Tensor."""
+    if not x:
+        raise ValueError(f"For CTCLoss, input length must be less than or"
+                         f"equal to log_probs.shape[0] {t}.")
+
+
 class CTCLoss(LossBase):
     """
     Calculates the CTC (Connectionist Temporal Classification) loss.
@@ -2479,6 +2487,14 @@ class CTCLoss(LossBase):
     def construct(self, log_probs, targets, input_lengths, target_lengths):
         _check_is_tensor('log_probs', log_probs, self.cls_name)
         _check_is_tensor('targets', targets, self.cls_name)
+        t = log_probs.shape[0]
+        if isinstance(input_lengths, tuple):
+            if not all(map(lambda x: x <= t, tuple)):
+                raise ValueError(f"For CTCLoss, input length must be less than or"
+                                 f"equal to log_probs.shape[0] {t}.")
+        if isinstance(input_lengths, Tensor):
+            is_le = input_lengths <= t
+            _check_ctcloss_input_lengths(is_le.all(), t)
         if log_probs.ndim == 2:
             log_probs = log_probs.expand_dims(-2)
             targets = targets.expand_dims(0)

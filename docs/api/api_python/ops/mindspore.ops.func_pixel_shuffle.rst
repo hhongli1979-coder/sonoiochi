@@ -17,6 +17,7 @@ mindspore.ops.pixel_shuffle
         - **output** (Tensor) - Tensor，shape为 :math:`(*, C, H \times r, W \times r)` 。
 
     异常：
+        - **TypeError** - `x` 不是Tensor.
         - **ValueError** - `upscale_factor` 不是正整数。
         - **ValueError** - `x` 倒数第三维度的length不能被 `upscale_factor` 的平方整除。
         - **TypeError** - `x` 维度小于3。
