@@ -19,6 +19,7 @@
 #include <memory>
 #include <vector>
 #include <set>
+#include <map>
 #include <tuple>
 #include <algorithm>
 #include <utility>
@@ -46,6 +47,8 @@
 #include "tools/converter/config_parser/micro_param_parser.h"
 #include "tools/converter/config_parser/preprocess_parser.h"
 #include "tools/converter/config_parser/quant_param_parser.h"
+#include "tools/converter/converter_funcgraph.h"
+#include "tools/converter/converter_metagraph.h"
 #include "tools/common/string_util.h"
 #include "src/common/file_utils.h"
 #include "ops/dynamic_shape.h"
@@ -66,7 +69,6 @@ constexpr size_t kMaxNum1024 = 1024;
 constexpr size_t kPluginPathMaxNum = 10;
 constexpr int kPathLengthUpperLimit = 1024;
 constexpr size_t kEncMaxLen = 16;
-constexpr size_t kFlatbuffersBuilderInitSize = 1024;
 constexpr auto kFmk = "fmk";
 constexpr auto kModelFile = "modelFile";
 constexpr auto kOutputFile = "outputFile";
@@ -79,11 +81,6 @@ constexpr auto kEncryption = "encryption";
 constexpr auto kInputDataType = "inputDataType";
 constexpr auto kOutputDataType = "outputDataType";
 constexpr auto kInfer = "infer";
-
-FuncGraphPtr ConvertGraph(const api::FuncGraphPtr &func_graph) {
-  auto impl = func_graph->impl();
-  return std::dynamic_pointer_cast<FuncGraph>(impl);
-}
 
 // Deal with early release of 3rd-party plugin library.
 static std::vector<std::shared_ptr<DynamicLibraryLoader>> dl_loaders;
@@ -130,86 +127,7 @@ STATUS StoreConverterParameters(const std::shared_ptr<ConverterPara> &param) {
   return RET_OK;
 }
 
-FuncGraphPtr ConverterImpl::BuildFuncGraph(const std::shared_ptr<ConverterPara> &param) {
-  api::FuncGraphPtr func_graph_base = nullptr;
-  ConverterInnerContext::GetInstance()->SetTargetDevice(param->device);
-  if (param->fmk_type == converter::FmkType::kFmkTypeMs) {
-#ifdef SUPPORT_TRAIN
-    kernel::PopulateTrainParameters();
-#endif
-    MindsporeImporter ms_import;
-    auto func_graph_ptr = ms_import.ImportMindIR(param);
-    if (func_graph_ptr == nullptr) {
-      MS_LOG(ERROR) << "Import MindIR failed";
-      return nullptr;
-    }
-    func_graph_base = api::MakeShared<api::FuncGraph>(func_graph_ptr);
-  } else {
-    model_parser_ = registry::ModelParserRegistry::GetModelParser(param->fmk_type);
-    if (model_parser_ == nullptr) {
-      MS_LOG(ERROR) << "Unsupported to converter models with fmk: " << param->fmk_type;
-      return nullptr;
-    }
-    converter::ConverterParameters converter_parameters;
-    converter_parameters.fmk = param->fmk_type;
-    converter_parameters.export_mindir = param->export_mindir;
-    converter_parameters.model_file = param->model_file;
-    converter_parameters.weight_file = param->weight_file;
-    func_graph_base = model_parser_->Parse(converter_parameters);
-  }
-  if (func_graph_base == nullptr) {
-    MS_LOG(ERROR) << "Get funcGraph failed for fmk: " << param->fmk_type;
-    ReturnCode::GetSingleReturnCode()->UpdateReturnCode(RET_NOT_SUPPORT);
-    return nullptr;
-  }
-  auto func_graph = ConvertGraph(func_graph_base);
-  if (func_graph == nullptr) {
-    MS_LOG(ERROR) << "func graph is invalid.";
-    return nullptr;
-  }
-  if (UpdateFuncGraphInputsAndOutputsDtype(func_graph) != RET_OK) {
-    MS_LOG(ERROR) << "Update graph inputs and outputs dtype failed.";
-    return nullptr;
-  }
-  return func_graph;
-}
-
-FuncGraphPtr ConverterImpl::BuildFuncGraph(const std::shared_ptr<ConverterPara> &param, const void *buf,
-                                           const size_t &size) {
-  MindsporeImporter ms_import;
-  FuncGraphPtr func_graph = ms_import.ImportMindIR(param, buf, size);
-  if (func_graph == nullptr) {
-    MS_LOG(ERROR) << "Get funcGraph failed.";
-    return nullptr;
-  }
-
-  if (UpdateFuncGraphInputsAndOutputsDtype(func_graph) != RET_OK) {
-    MS_LOG(ERROR) << "Update graph inputs and outputs dtype failed.";
-    return nullptr;
-  }
-
-  return func_graph;
-}
-
-int ConverterImpl::Convert(const std::shared_ptr<ConverterPara> &param, schema::MetaGraphT **meta_graph) {
-  if (param == nullptr) {
-    MS_LOG(ERROR) << "Input param is nullptr";
-    return RET_ERROR;
-  }
-  param->aclModelOptionCfgParam.om_file_path = param->output_file;
-  if (!param->config_file.empty() || !param->config_param.empty()) {
-    auto ret = InitConfigParam(param);
-    if (ret != RET_OK) {
-      std::cerr << "Init config file failed." << std::endl;
-      return RET_ERROR;
-    }
-  }
-  auto ret = StoreConverterParameters(param);
-  if (ret != RET_OK) {
-    MS_LOG(ERROR) << "Get converter parameter failed.";
-    return RET_ERROR;
-  }
-  // load plugin
+int ConverterImpl::LoadPluginLib(const std::shared_ptr<ConverterPara> &param) {
   if (!param->plugins_path.empty()) {
     for (auto &path : param->plugins_path) {
       auto dl_loader = std::make_shared<DynamicLibraryLoader>();
@@ -222,120 +140,50 @@ int ConverterImpl::Convert(const std::shared_ptr<ConverterPara> &param, schema::
       dl_loaders.emplace_back(dl_loader);
     }
   }
-  auto graph = BuildFuncGraph(param);
-  return FuncGraphConvert(param, graph, meta_graph, false, nullptr, nullptr);
-}
-
-int ConverterImpl::FuncGraphConvert(const std::shared_ptr<ConverterPara> &param, FuncGraphPtr graph,
-                                    schema::MetaGraphT **meta_graph, bool isRuntimeConvert, void **buff, size_t *size) {
-  if (param == nullptr || graph == nullptr) {
-    MS_LOG(ERROR) << "Input param or graph is nullptr";
-    return RET_ERROR;
-  }
-  MS_CHECK_TRUE_MSG(funcgraph_transform_ != nullptr, RET_ERROR, "funcgraph_transform init failed");
-  graph = funcgraph_transform_->Transform(graph, param);
-  MS_CHECK_TRUE_MSG(graph != nullptr, RET_ERROR, "Transform anf graph return nullptr.");
-
-  // export protobuf
-  if (param->export_mindir == kMindIR) {
-    auto status = UpdateFuncGraphInputAndOutputNames(graph);
-    if (status != RET_OK) {
-      MS_LOG(ERROR) << "Update input and output names of funcgraph failed.";
-      return RET_ERROR;
-    }
-    status = MindIRSerialize(param, graph, isRuntimeConvert, buff, size);
-    if (status != RET_OK) {
-      MS_LOG(ERROR) << "Export to mindir failed";
-      return RET_ERROR;
-    }
-  } else {  // fb
-    *meta_graph = TransferFuncGraph(param, graph);
-  }
-  MS_LOG(DEBUG) << "FuncGraph convert success";
   return RET_OK;
 }
 
-int ConverterImpl::Convert(const std::shared_ptr<ConverterPara> &param, schema::MetaGraphT **meta_graph,
-                           FuncGraphPtr func_graph) {
-  MindsporeImporter ms_importer;
-  auto func_graph_ptr = ms_importer.CheckAndUpdateFuncGraph(param, func_graph);
-  if (func_graph_ptr == nullptr) {
-    MS_LOG(ERROR) << "Check and update funcgraph failed";
+int ConverterImpl::Convert(const std::shared_ptr<ConverterPara> &param, void **model_data, size_t *data_size,
+                           bool not_save) {
+  if (param == nullptr) {
+    MS_LOG(ERROR) << "Input param is nullptr";
+    return RET_ERROR;
+  }
+  auto ret = InitConfigParam(param);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Init config file failed: " << ret << " " << GetErrorInfo(ret);
+    return ret;
+  }
+  ret = StoreConverterParameters(param);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Get converter parameter failed: " << ret << " " << GetErrorInfo(ret);
+    return ret;
+  }
+
+  ret = LoadPluginLib(param);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Load plugin lib failed: " << ret << " " << GetErrorInfo(ret);
+    return ret;
+  }
+
+  auto graph = ConverterFuncgraphImpl::BuildFuncGraph(param);
+  if (graph == nullptr) {
+    MS_LOG(ERROR) << "Build func graph failed";
     return RET_ERROR;
   }
 
-  if (UpdateFuncGraphInputsAndOutputsDtype(func_graph_ptr) != RET_OK) {
-    MS_LOG(ERROR) << "Update graph inputs and outputs dtype failed";
-    return RET_ERROR;
+  ret = ConverterFuncgraphImpl::OptimizeFuncGraph(param, graph);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Optimize func graph failed: " << ret << " " << GetErrorInfo(ret);
+    return ret;
   }
-  MS_CHECK_TRUE_MSG(funcgraph_transform_ != nullptr, RET_ERROR, "funcgraph_transform init failed");
-  // funcgraph transform
-  func_graph_ptr = funcgraph_transform_->Transform(func_graph_ptr, param);
-  if (func_graph_ptr == nullptr) {
-    MS_LOG(ERROR) << "Transform anf graph return nullptr";
-    return RET_ERROR;
+
+  ret = SaveGraph(graph, param, model_data, data_size, not_save);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Save graph failed: " << ret << " " << GetErrorInfo(ret);
+    return ret;
   }
-  *meta_graph = TransferFuncGraph(param, func_graph_ptr);
   return RET_OK;
-}
-
-FuncGraphPtr ConverterImpl::Convert(const std::shared_ptr<ConverterPara> &param, const void *buff, const size_t &size) {
-  auto graph = BuildFuncGraph(param, buff, size);
-  MS_CHECK_TRUE_MSG(graph != nullptr, nullptr, "Build func graph return nullptr.");
-  auto value = graph->get_attr(kIsOptimized);
-  if (value != nullptr) {
-    auto ret = SaveOutputNames(graph);
-    if (ret != RET_OK) {
-      MS_LOG(ERROR) << "save output name failed.";
-      return nullptr;
-    }
-  }
-
-  MS_CHECK_TRUE_MSG(funcgraph_transform_ != nullptr, nullptr, "funcgraph_transform init failed");
-  graph = funcgraph_transform_->Transform(graph, param);
-  MS_CHECK_TRUE_MSG(graph != nullptr, nullptr, "Transform anf graph return nullptr.");
-  graph->set_attr(kIsOptimized, MakeValue(true));
-  auto status = UpdateFuncGraphInputAndOutputNames(graph);
-  if (status != RET_OK) {
-    MS_LOG(ERROR) << "Update input and output names of funcgraph failed.";
-    return nullptr;
-  }
-  return graph;
-}
-
-schema::MetaGraphT *ConverterImpl::TransferFuncGraph(const std::shared_ptr<ConverterPara> &param,
-                                                     FuncGraphPtr func_graph) {
-  MS_CHECK_TRUE_MSG(metagraph_transform_ != nullptr, nullptr, "metagraph_transform_ init failed");
-#ifdef MSLITE_ENABLE_GRAPH_KERNEL
-  graphkernel::GraphKernelOptimize(func_graph, param);
-#endif
-
-  // protobuf -> flatbuffer
-  auto meta_graph = Export(func_graph, false, false, param->train_model);
-  if (meta_graph == nullptr) {
-    MS_LOG(ERROR) << "Export to meta graph return nullptr";
-    return nullptr;
-  }
-
-  // metagraph compile
-  metagraph_transform_->SetGraphDef(meta_graph);
-  auto status = metagraph_transform_->Transform(param);
-  if (status != RET_OK) {
-    MS_LOG(ERROR) << "Transform meta graph failed " << status;
-    ReturnCode::GetSingleReturnCode()->UpdateReturnCode(status);
-    delete meta_graph;
-    return nullptr;
-  }
-
-  status = UpdateGraphOutputName(meta_graph);
-  if (status != RET_OK) {
-    MS_LOG(ERROR) << "UpdateGraphOutputName failed.";
-    ReturnCode::GetSingleReturnCode()->UpdateReturnCode(RET_ERROR);
-    delete meta_graph;
-    return nullptr;
-  }
-
-  return meta_graph;
 }
 
 int CheckExistCustomOps(const schema::MetaGraphT *meta_graph, bool *exist_custom_nodes) {
@@ -428,8 +276,10 @@ int ConverterImpl::InitConfigParam(const std::shared_ptr<ConverterPara> &param) 
   auto ret = RET_OK;
   if (!param->config_file.empty()) {
     ret = config_parser.ParseConfigFile(param->config_file);
-  } else {
+  } else if (!param->config_param.empty()) {
     ret = config_parser.ParseConfigParam(&param->config_param);
+  } else {
+    return RET_OK;
   }
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Parse config param failed.";
@@ -644,109 +494,46 @@ std::string ConverterImpl::GetStrFromConfigFile(const std::string &file, const s
   return res;
 }
 
-int ConverterImpl::ReplaceShapeWithDynamicShape(const FuncGraphPtr &graph) {
-  auto node_list = graph->TopoSort(graph->return_node());
-  for (auto &node : node_list) {
-    if (opt::CheckPrimitiveType(node, prim::kPrimShape)) {
-      if (!utils::isa<CNodePtr>(node)) {
-        continue;
-      }
-      CNodePtr cnode = node->cast<CNodePtr>();
-      auto ori_abstract = cnode->abstract();
-      if (ori_abstract == nullptr) {
-        MS_LOG(ERROR) << cnode->fullname_with_scope() << " get abstract failed";
-        return RET_ERROR;
-      }
-      auto prim = GetValueNode<PrimitivePtr>(cnode->input(0));
-      if (prim == nullptr) {
-        MS_LOG(ERROR) << cnode->fullname_with_scope() << "get value node failed";
-        return RET_ERROR;
-      }
-      auto dynamic_shape_prim = std::make_shared<ops::DynamicShape>();
-      if (dynamic_shape_prim == nullptr) {
-        MS_LOG(ERROR) << "Make DynamicShape op failed";
-        return RET_ERROR;
-      }
-      auto dynamic_shape_prim_c = dynamic_shape_prim->GetPrim();
-      if (dynamic_shape_prim_c == nullptr) {
-        MS_LOG(ERROR) << "Get the primitive of dynamic shape op failed";
-        return RET_ERROR;
-      }
-      auto inputs = cnode->inputs();
-      inputs.erase(inputs.begin());
-      auto dynamic_shape_node = graph->NewCNode(dynamic_shape_prim_c, inputs);
-      dynamic_shape_node->set_abstract(ori_abstract);
-      auto manager = Manage(graph, true);
-      if (manager == nullptr) {
-        MS_LOG(ERROR) << "Replace shape node " << cnode->fullname_with_scope() << " failed";
-        return RET_ERROR;
-      }
-      if (!manager->Replace(cnode, dynamic_shape_node)) {
-        MS_LOG(ERROR) << "Replace shape node " << cnode->fullname_with_scope() << " failed";
-        return RET_ERROR;
-      }
+int ConverterImpl::SaveGraph(FuncGraphPtr graph, const std::shared_ptr<ConverterPara> &param, void **model_data,
+                             size_t *data_size, bool not_save) {
+  int status = RET_ERROR;
+  if (param->export_mindir == kMindIR) {
+    status = ConverterFuncgraphImpl::SaveFuncGraph(param, graph, model_data, data_size);
+    if (status != RET_OK) {
+      MS_LOG(ERROR) << "Export to mindir failed: " << status << " " << GetErrorInfo(status);
+      return RET_ERROR;
     }
+    return RET_OK;
   }
-  return RET_OK;
-}
 
-int ConverterImpl::SaveOutputNames(const FuncGraphPtr &graph) {
-  std::vector<std::pair<AnfNodePtr, int64_t>> outputs;
-  std::vector<std::string> output_names;
-  std::vector<std::vector<int64_t>> output_dims;
-  auto ret = GetFuncGraphOutputsInfo(graph, &outputs, &output_names, &output_dims);
-  if (ret != lite::RET_OK) {
-    MS_LOG(ERROR) << "Get outputs info of funcgraph failed.";
+  auto meta_graph = ConverterToMetaGraphImpl::ConvertToMetaGraph(param, graph);
+  if (meta_graph == nullptr) {
+    MS_LOG(ERROR) << "Convert to meta graph failed";
     return RET_ERROR;
   }
-  std::vector<std::string> update_output_names;
-  for (auto &it : outputs) {
-    std::string output_idx;
-    if (utils::isa<mindspore::CNodePtr>(it.first)) {
-      auto cnode = it.first->cast<CNodePtr>();
-      MS_CHECK_TRUE_MSG(cnode != nullptr, RET_ERROR, "cnode is nullptr");
-      auto idx = it.second;
-      AbstractBasePtr abstract = cnode->abstract();
-      if (utils::isa<abstract::AbstractTuplePtr>(abstract)) {
-        auto abstract_tuple = utils::cast<abstract::AbstractTuplePtr>(abstract);
-        MS_CHECK_TRUE_MSG(abstract_tuple != nullptr, RET_ERROR, "abstract_tuple is nullptr");
-        auto abstract_list = abstract_tuple->elements();
-        if (abstract_list.size() <= static_cast<size_t>(idx)) {
-          MS_LOG(ERROR) << "AbstractTuple's size[" << abstract_list.size() << "] is smaller than expect size[" << idx
-                        << "]";
-          return RET_ERROR;
-        }
-        abstract = abstract_list[idx];
-        output_idx = std::to_string(idx);
-      }
-      std::string output_name;
-      if (abstract->name().empty()) {
-        output_name = cnode->fullname_with_scope() + output_idx;
-      } else {
-        output_name = abstract->name();
-      }
-      update_output_names.emplace_back(output_name);
-    } else {
-      auto abstract = it.first->abstract();
-      if (abstract == nullptr) {
-        MS_LOG(ERROR) << "SaveOutputNames node abstract is nullptr";
-        return RET_NULL_PTR;
-      }
-      update_output_names.emplace_back(abstract->name());
+  meta_graph->version = Version();
+
+  if (param->pre_infer) {
+    status = PreInference(*meta_graph, param->train_model);
+    if (status != RET_OK) {
+      MS_LOG(ERROR) << "Preinference failed: " << status << " " << GetErrorInfo(status);
+      delete meta_graph;
+      return status;
     }
   }
 
-  for (auto &input : graph->get_inputs()) {
-    auto parameter = input->cast<ParameterPtr>();
-    if (!parameter->has_default()) {
-      auto abstract = parameter->abstract();
-      MS_CHECK_TRUE_MSG(abstract != nullptr, RET_ERROR, "Abstract is nullptr.");
-      if (!abstract->name().empty()) {
-        parameter->set_name(abstract->name());
-      }
-    }
+  if (param->microParam.enable_micro) {
+    status = micro::Coder::MicroSourceCodeGeneration(*meta_graph, param->output_file, param->microParam.codegen_mode,
+                                                     param->microParam.target, param->microParam.support_parallel,
+                                                     param->microParam.debug_mode);
+  } else {
+    status = ConverterToMetaGraphImpl::SaveMetaGraph(meta_graph, param, model_data, data_size, not_save);
   }
-  ConverterInnerContext::GetInstance()->SetGraphOutputTensorNames(update_output_names);
+  delete meta_graph;
+  if (status != RET_OK) {
+    MS_LOG(ERROR) << "Save  failed:" << status << " " << GetErrorInfo(status);
+    return status;
+  }
   return RET_OK;
 }
 
@@ -793,6 +580,7 @@ int CheckOutputFile(const std::shared_ptr<ConverterPara> &param) {
       MS_LOG(ERROR) << "INPUT ILLEGAL: output file must be a valid file path";
       return RET_INPUT_PARAM_INVALID;
     }
+    param->aclModelOptionCfgParam.om_file_path = param->output_file;
   }
   return RET_OK;
 }
@@ -979,23 +767,6 @@ int CheckValueParam(const std::shared_ptr<ConverterPara> &param) {
   return RET_OK;
 }
 
-int InitEncryption(const std::shared_ptr<ConverterPara> &param, unsigned char *encKey, size_t *keyLen) {
-  if (param->enable_encryption) {
-    if (!param->encrypt_key.empty()) {
-      *keyLen = lite::Hex2ByteArray(param->encrypt_key, encKey, kEncMaxLen);
-      if (*keyLen != kEncMaxLen) {
-        MS_LOG(ERROR) << "enc_key must expressed in hexadecimal characters "
-                      << " and only support AES-GCM method and the key length is 16.";
-        return RET_INPUT_PARAM_INVALID;
-      }
-    } else {
-      MS_LOG(ERROR) << "If you don't need to use model encryption, please set --encryption=false.";
-      return RET_INPUT_PARAM_INVALID;
-    }
-  }
-  return RET_OK;
-}
-
 int RunConverter(const std::shared_ptr<ConverterPara> &param, void **model_data, size_t *data_size, bool not_save) {
   mindspore::mindspore_log_init();
 
@@ -1006,85 +777,13 @@ int RunConverter(const std::shared_ptr<ConverterPara> &param, void **model_data,
     return status;
   }
   ConverterImpl converter_impl;
-  schema::MetaGraphT *meta_graph = nullptr;
-  status = converter_impl.Convert(param, &meta_graph);
+  status = converter_impl.Convert(param, model_data, data_size, not_save);
   if (status != RET_OK) {
     MS_LOG(ERROR) << "Convert model failed";
-    return RET_ERROR;
-  }
-  if (param->export_mindir == kMindIR) {
-    MS_LOG(INFO) << "CONVERT RESULT SUCCESS:" << status;
-    std::cout << "CONVERT RESULT SUCCESS:" << status << std::endl;
-    return RET_OK;
-  }
-  NotSupportOp::GetInstance()->PrintOps();
-  status = ReturnCode::GetSingleReturnCode()->status_code();
-  if (meta_graph == nullptr) {
-    CONVERTER_LOG_ERROR("CONVERT RESULT FAILED:" << status << " " << GetErrorInfo(status));
-    status = RET_ERROR;
+    NotSupportOp::GetInstance()->PrintOps();
     return status;
   }
-  //   save graph to file
-  meta_graph->version = Version();
 
-  if (param->pre_infer) {
-    status = PreInference(*meta_graph, param->train_model);
-    if (status != RET_OK) {
-      CONVERTER_LOG_ERROR("PRE INFERENCE FAILED:" << status << " " << GetErrorInfo(status));
-      delete meta_graph;
-      return status;
-    }
-  }
-
-  if (param->microParam.enable_micro) {
-    status = micro::Coder::MicroSourceCodeGeneration(*meta_graph, param->output_file, param->microParam.codegen_mode,
-                                                     param->microParam.target, param->microParam.support_parallel,
-                                                     param->microParam.debug_mode);
-    if (status != RET_OK) {
-      delete meta_graph;
-      CONVERTER_LOG_ERROR("MICRO CODEGEN FAILED:" << status << " " << GetErrorInfo(status));
-      return status;
-    }
-  } else {
-    unsigned char encKey[kEncMaxLen] = {0};
-    size_t keyLen = 0;
-    status = InitEncryption(param, encKey, &keyLen);
-    if (status != RET_OK) {
-      MS_LOG(ERROR) << "check encryption failed.";
-      delete meta_graph;
-      return status;
-    }
-    if (not_save) {
-      flatbuffers::FlatBufferBuilder builder(kFlatbuffersBuilderInitSize);
-      auto packed_buffer = MetaGraphSerializer::GetMetaGraphPackedBuff(&builder, *meta_graph, data_size);
-      auto buffer = malloc(*data_size);
-      if (buffer == nullptr) {
-        MS_LOG(ERROR) << "malloc failed.";
-        delete meta_graph;
-        return RET_ERROR;
-      }
-      if (memcpy_s(buffer, *data_size, packed_buffer, *data_size) != EOK) {
-        free(buffer);
-        delete meta_graph;
-        MS_LOG(ERROR) << "memory copy failed.";
-        return RET_ERROR;
-      }
-      *model_data = buffer;
-    } else {
-      status = MetaGraphSerializer::Save(*meta_graph, param->output_file, encKey, keyLen, param->encrypt_mode);
-    }
-    if (memset_s(encKey, kEncMaxLen, 0, kEncMaxLen) != EOK) {
-      MS_LOG(ERROR) << "memset failed.";
-      delete meta_graph;
-      return RET_ERROR;
-    }
-    if (status != RET_OK) {
-      delete meta_graph;
-      CONVERTER_LOG_ERROR("SAVE GRAPH FAILED:" << status << " " << GetErrorInfo(status));
-      return status;
-    }
-  }
-  delete meta_graph;
   MS_LOG(INFO) << "CONVERT RESULT SUCCESS:" << status;
   std::cout << "CONVERT RESULT SUCCESS:" << status << std::endl;
   return status;

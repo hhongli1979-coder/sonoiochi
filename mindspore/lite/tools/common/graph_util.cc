@@ -169,7 +169,7 @@ static STATUS TraceOutput(const AnfNodePtr &node, std::vector<std::pair<AnfNodeP
     MS_LOG(INFO) << "Name of graph output node is " << cnode->fullname_with_scope();
     std::string node_name = cnode->fullname_with_scope();
     std::vector<int64_t> dims;
-    size_t idx = 0;
+    size_t idx = -1;
     STATUS ret;
     if (pre_node != nullptr && IsPrimitiveCNode(pre_node, prim::kPrimTupleGetItem)) {
       ret = GetShapeVectorAndIdxFromCNode(pre_node, &dims, &idx);
@@ -691,6 +691,21 @@ int TransferMetaGraph(const schema::MetaGraphT &graph, void **model_buf, size_t 
     return RET_ERROR;
   }
   (void)memcpy(*model_buf, content, *size);
+  return RET_OK;
+}
+
+STATUS UpdateMetaGraphOutputName(schema::MetaGraphT *meta_graph, const std::vector<std::string> &output_names) {
+  MS_CHECK_TRUE_MSG(meta_graph != nullptr, RET_NULL_PTR, "meta_graph is nullptr");
+  if (output_names.size() != meta_graph->outputIndex.size()) {
+    MS_LOG(ERROR) << "the num of setting output_names is greater than actual, " << output_names.size() << " > "
+                  << meta_graph->outputIndex.size() << ".";
+    ReturnCode::GetSingleReturnCode()->UpdateReturnCode(RET_ERROR);
+    return RET_ERROR;
+  }
+  for (size_t idx = 0; idx < output_names.size(); idx++) {
+    auto &tensor = meta_graph->allTensors.at(meta_graph->outputIndex.at(idx));
+    tensor->name = output_names.at(idx);
+  }
   return RET_OK;
 }
 }  // namespace lite

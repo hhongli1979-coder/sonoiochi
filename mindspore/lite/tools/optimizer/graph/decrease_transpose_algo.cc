@@ -846,6 +846,7 @@ bool DecreaseTransposeAlgo::IsNeedGenNewInput(const FuncGraphPtr &func_graph, co
   if (utils::isa<ParameterPtr>(cnode->input(index))) {
     auto input_node = cnode->input(index)->cast<ParameterPtr>();
     if (!input_node->has_default()) {
+      // todo get format from graph attr
       Format cur_input_format = DEFAULT_FORMAT;
       if (!opt::SpecifyGraphInputFormat::GetCurGraphInputFormat(func_graph, fmk_type_, &cur_input_format)) {
         MS_LOG(WARNING) << "Failed to get current format of graph input";
