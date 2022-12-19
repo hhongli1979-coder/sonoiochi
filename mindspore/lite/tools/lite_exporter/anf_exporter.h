@@ -24,6 +24,7 @@
 #include <utility>
 #include <set>
 #include <list>
+#include <mutex>
 #include "schema/inner/model_generated.h"
 #include "ops/primitive_c.h"
 #include "ir/func_graph.h"
@@ -87,9 +88,6 @@ class AnfExporter {
   void SetNodeId(const std::pair<AnfNodePtr, size_t> &key, size_t value);
   bool HasNodeIdKey(const std::pair<AnfNodePtr, size_t> &key);
 
-  void InsertNodeToFbGraph(const std::unique_ptr<schema::MetaGraphT> &meta_graphT,
-                           const std::unique_ptr<schema::CNodeT> &node, const size_t &subgraph_index);
-
   // Key is a pair of node and its output id. Value is the mapped tensor id of meta_graph.
   std::map<std::pair<AnfNodePtr, size_t>, size_t> node_id_map_;
   // The first item is FuncGraph which has been exported, the second item is the subgraph index in meta_graph
@@ -97,6 +95,7 @@ class AnfExporter {
   std::vector<AnfNodePtr> graph_inputs_;
   std::map<AnfNodePtr, size_t> graph_inputs_map_;
   std::map<AnfNodePtr, schema::CNodeT *> call_node_map_;
+  std::mutex fb_graph_node_mutex_;
   uint32_t node_idx_ = 0;
   bool train_flag_ = false;
 };

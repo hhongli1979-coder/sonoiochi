@@ -430,12 +430,6 @@ bool AnfExporter::HasNodeIdKey(const std::pair<AnfNodePtr, size_t> &key) {
   return node_id_map_.find(key) != node_id_map_.end();
 }
 
-void AnfExporter::InsertNodeToFbGraph(const std::unique_ptr<schema::MetaGraphT> &meta_graphT,
-                                      const std::unique_ptr<schema::CNodeT> &node, const size_t &subgraph_index) {
-  meta_graphT->nodes.push_back(std::move(node));
-  meta_graphT->subGraph.at(subgraph_index)->nodeIndices.push_back(node_idx_++);
-}
-
 bool AnfExporter::CaseToContinue(const string &prim_name) {
   return prim_name == mindspore::ops::kNameDepend || prim_name == mindspore::ops::kNameTupleGetItem ||
          prim_name == mindspore::ops::kNameMakeTuple || prim_name == "make_tuple";
@@ -564,7 +558,10 @@ int AnfExporter::Anf2Fb(const FuncGraphPtr &func_graph, const std::unique_ptr<sc
     //   break;
     // }
 
-    InsertNodeToFbGraph(meta_graphT, node, subgraph_index);
+    fb_graph_node_mutex_.lock();
+    meta_graphT->nodes.push_back(std::move(node));
+    meta_graphT->subGraph.at(subgraph_index)->nodeIndices.push_back(node_idx_++);
+    fb_graph_node_mutex_.unlock();
   }
   return ret;
 }
