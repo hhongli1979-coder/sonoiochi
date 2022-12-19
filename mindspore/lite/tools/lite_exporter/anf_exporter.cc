@@ -430,7 +430,7 @@ bool AnfExporter::HasNodeIdKey(const std::pair<AnfNodePtr, size_t> &key) {
   return node_id_map_.find(key) != node_id_map_.end();
 }
 
-size_t AnfExporter::NewFbTensor(const std::unique_ptr<schema::MetaGraphT> &meta_graphT, mindspore::schema::TensorT *tensor) {
+size_t AnfExporter::NewFbTensor(const std::unique_ptr<schema::MetaGraphT> &meta_graphT, const std::unique_ptr<mindspore::schema::TensorT> &tensor) {
   fb_graph_all_tensors_mutex_.lock();
   auto insert_index = meta_graphT->allTensors.size();
   meta_graphT->allTensors.emplace_back(std::move(tensor));
@@ -438,7 +438,7 @@ size_t AnfExporter::NewFbTensor(const std::unique_ptr<schema::MetaGraphT> &meta_
   return insert_index;
 }
 
-void AnfExporter::InsertFbTensor(const std::unique_ptr<schema::MetaGraphT> &meta_graphT, mindspore::schema::TensorT *tensor) {
+void AnfExporter::InsertFbTensor(const std::unique_ptr<schema::MetaGraphT> &meta_graphT, const std::unique_ptr<mindspore::schema::TensorT> &tensor) {
   fb_graph_all_tensors_mutex_.lock();
   meta_graphT->allTensors.emplace_back(std::move(tensor));
   fb_graph_all_tensors_mutex_.unlock();
