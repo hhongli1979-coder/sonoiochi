@@ -43,7 +43,6 @@ class AclKernelMod : public AscendKernelMod {
   void SetOpType(const std::string &op_type) { op_type_ = op_type; }
   void SetInputDescList(const std::vector<GeTensorDescPtr> &input_desc_list) { input_desc_list_ = input_desc_list; }
   void SetOutputDescList(const std::vector<GeTensorDescPtr> &output_desc_list) { output_desc_list_ = output_desc_list; }
-  void SetAttrList(const std::map<std::string, ValuePtr> &attr_list) { attr_list_ = attr_list; }
   void SetDynamic(const bool is_dynamic) { is_dynamic_ = is_dynamic; }
 
  protected:
@@ -55,7 +54,6 @@ class AclKernelMod : public AscendKernelMod {
  private:
   std::vector<GeTensorDescPtr> input_desc_list_{};
   std::vector<GeTensorDescPtr> output_desc_list_{};
-  std::map<std::string, ValuePtr> attr_list_{};
   std::string op_type_{};
   bool is_dynamic_{false};
 };
