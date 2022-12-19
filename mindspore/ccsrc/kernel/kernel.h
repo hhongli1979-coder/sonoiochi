@@ -401,6 +401,17 @@ inline bool GetDynamicAttrIntValue(const std::vector<KernelTensorPtr> &inputs, c
   *attr_value = res.value();
   return true;
 }
+
+inline bool GetDynamicAttrIntValue_just(const std::vector<KernelTensorPtr> &inputs, const size_t input_index,
+                                        const std::map<uint32_t, tensor::TensorPtr> &depends,
+                                        const std::string &kernel_name, std::vector<int64_t> *attr_value) {
+  auto res = GetDynamicAttrIntValue(inputs, input_index, depends, kernel_name);
+  if (!res.has_value()) {
+    return false;
+  }
+  *attr_value = res.value();
+  return true;
+}
 }  // namespace kernel
 }  // namespace mindspore
 
