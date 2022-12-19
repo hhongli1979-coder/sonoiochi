@@ -54,9 +54,11 @@ abstract::AbstractBasePtr ShapeCalcInfer(const abstract::AnalysisEnginePtr &, co
     auto value_ptr = input_args[i]->BuildValue();
     MS_EXCEPTION_IF_NULL(value_ptr);
     if (value_ptr->isa<ValueSequence>()) {
+      // value tensor
       args[i] = CheckAndConvertUtils::CheckIntOrTupleInt(std::to_string(i), value_ptr, prim_name);
     } else if (input_args[i]->isa<abstract::AbstractTensor>()) {
       if (indices.find(static_cast<int64_t>(i)) != indices.end()) {
+        // value tensor
         if (value_ptr->isa<tensor::Tensor>()) {
           // TODO: tensor value may be wrong
           args[i] = CheckAndConvertUtils::CheckTensorIntValue(std::to_string(i), value_ptr, prim_name);
@@ -65,12 +67,17 @@ abstract::AbstractBasePtr ShapeCalcInfer(const abstract::AnalysisEnginePtr &, co
         }
         continue;
       }
-      // input is a tensor that saves the shape, and tensor itself should be 0D or 1D
+      // shape tensor
+      if (value_ptr->isa<tensor::Tensor>()) {
+        args[i] = CheckAndConvertUtils::CheckTensorIntValue(std::to_string(i), value_ptr, prim_name);
+        continue;
+      }
       auto input = input_args[i]->cast<abstract::AbstractTensorPtr>();
       MS_EXCEPTION_IF_NULL(input);
       auto shape_ptr = input->shape();
       MS_EXCEPTION_IF_NULL(shape_ptr);
       auto shape = shape_ptr->shape();
+      // input is a tensor that saves the shape, and tensor itself should be 0D or 1D
       MS_EXCEPTION_IF_CHECK_FAIL(shape.size() <= 1, "Input tensor's rank must be <= 1");
       if (!shape.empty()) {
         args[i] = shape[0] < 0 ? ShapeVector{abstract::Shape::kShapeRankAny}
