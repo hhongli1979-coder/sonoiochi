@@ -57,10 +57,6 @@ partial = P.Partial()
 depend = P.Depend()
 identity = P.identity()
 
-# Dynamic shape
-is_sequence_value_unknown = Primitive("IsShapeUnKnown")
-is_sequence_shape_unknown = Primitive("IsDimUnKnown")
-
 tuple_setitem = Primitive('tuple_setitem')
 tuple_getitem = Primitive(_constants.kTupleGetItem)
 list_getitem = Primitive('list_getitem')
@@ -322,6 +318,7 @@ tensor_operator_registry.register('dense_to_sparse_coo', dense_to_sparse_coo)
 tensor_operator_registry.register('csr_to_dense', csr_to_dense)
 tensor_operator_registry.register('narrow', narrow)
 tensor_operator_registry.register('sort', sort)
+tensor_operator_registry.register('argsort', argsort)
 tensor_operator_registry.register('msort', msort)
 tensor_operator_registry.register('mm', mm)
 tensor_operator_registry.register('nan_to_num', nan_to_num)
