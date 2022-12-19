@@ -301,16 +301,22 @@ class Tensor(Tensor_):
         return tensor_operator_registry.get('__add__')(self, other)
 
     def __and__(self, other):
+        if Tensor._use_logical_kernel(self, other):
+            return tensor_operator_registry.get('logical_and')(self, other)
         if isinstance(other, (int, bool, float, Tensor)):
             return tensor_operator_registry.get('bitwise_and')(self, other)
         raise TypeError("Unsupported operand type(s) for &: 'Tensor' and '{}'".format(type(other)))
 
     def __xor__(self, other):
+        if Tensor._use_logical_kernel(self, other):
+            return tensor_operator_registry.get('logical_xor')(self, other)
         if isinstance(other, (int, bool, float, Tensor)):
             return tensor_operator_registry.get('bitwise_xor')(self, other)
         raise TypeError("Unsupported operand type(s) for ^: 'Tensor' and '{}'".format(type(other)))
 
     def __or__(self, other):
+        if Tensor._use_logical_kernel(self, other):
+            return tensor_operator_registry.get('logical_or')(self, other)
         if isinstance(other, (int, bool, float, Tensor)):
             return tensor_operator_registry.get('bitwise_or')(self, other)
         raise TypeError("Unsupported operand type(s) for |: 'Tensor' and '{}'".format(type(other)))
@@ -442,6 +448,17 @@ class Tensor(Tensor_):
     def ndim(self):
         """Return the number of tensor dimensions."""
         return len(self._shape)
+
+    @property
+    def H(self):
+        """
+        Returns a view of a matrix (2-D tensor) conjugated and transposed.
+        x.H is equivalent to x.swapaxes(0, 1).conj() for complex matrices and x.swapaxes(0, 1) for real matrices.
+        """
+        output = self.swapaxes(0, 1)
+        if self.dtype in (mstype.complex64, mstype.complex128):
+            return output.conj()
+        return output
 
     @property
     def has_init(self):
@@ -636,6 +653,19 @@ class Tensor(Tensor_):
             Tensor(shape=[3], dtype=Int64, value= [1, 2, 3])
         """
         return Tensor(data, dtype=dtype)
+
+    @staticmethod
+    def _use_logical_kernel(me, other) -> bool:
+        """
+        Decide to use logical kernel or bitwise kernel for &|^ operations.
+        If self or other is bool or bool tensor, then return true, use logical kernel,
+        else false to use bitwise kernel.
+        """
+        def _is_bool_or_bool_tensor(data):
+            return isinstance(data, bool) or (isinstance(data, Tensor) and data.dtype == mstype.bool_)
+        if _is_bool_or_bool_tensor(me) and _is_bool_or_bool_tensor(other):
+            return True
+        return False
 
     def ndimension(self):
         r"""
@@ -2609,6 +2639,20 @@ class Tensor(Tensor_):
         self._init_check()
         return tensor_operator_registry.get('matrix_determinant')(self)
 
+    def digamma(self):
+        r"""
+        Refer to :func:`mindspore.ops.digamma`.
+        """
+        self._init_check()
+        return tensor_operator_registry.get('digamma')(self)
+
+    def lgamma(self):
+        r"""
+        Refer to :func:`mindspore.ops.lgamma`.
+        """
+        self._init_check()
+        return tensor_operator_registry.get('lgamma')(self)
+
     def diagonal(self, offset=0, axis1=0, axis2=1):
         """
         For details, please refer to :func:`mindspore.ops.diagonal`.
@@ -4029,12 +4073,12 @@ class Tensor(Tensor_):
         self._init_check()
         return tensor_operator_registry.get('div')(self, other, rounding_mode)
 
-    def divide(self, other, *, rounding_mode=None):
+    def divide(self, value, *, rounding_mode=None):
         r"""
         Alias for :func:`mindspore.Tensor.div`.
         """
         self._init_check()
-        return tensor_operator_registry.get('div')(self, other, rounding_mode)
+        return tensor_operator_registry.get('div')(self, value, rounding_mode)
 
     def equal(self, other):
         r"""

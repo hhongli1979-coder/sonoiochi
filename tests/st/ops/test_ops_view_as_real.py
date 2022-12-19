@@ -16,29 +16,32 @@ import numpy as np
 import pytest
 import mindspore as ms
 import mindspore.nn as nn
-from mindspore import Tensor
-from mindspore import ops
+from mindspore import Tensor, ops
 
 
 class Net(nn.Cell):
     def construct(self, x):
-        return ops.angle(x)
+        return ops.view_as_real(x)
 
 
 @pytest.mark.level0
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_arm_cpu
+@pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
-def test_tensor_arcsin(mode):
+def test_ops_view_as_real(mode):
     """
-    Feature: tensor.arcsin
-    Description: Verify the result of arcsin
+    Feature: ops.view_as_real
+    Description: Verify the result of view_as_real
     Expectation: success
     """
     ms.set_context(mode=mode)
-    x = Tensor([-1.5 + 7.8j, 3 + 5.75j], ms.complex64)
+    x = Tensor([2 + 1j, 2 + 3j, 2 - 1j, 2], ms.complex64)
     net = Net()
     output = net(x)
-    expect_output = [1.7608, 1.0899]
+    expect_output = [[2., 1.],
+                     [2., 3.],
+                     [2., -1.],
+                     [2., 0.]]
     assert np.allclose(output.asnumpy(), expect_output)

@@ -25,8 +25,12 @@
 namespace mindspore {
 namespace ops {
 namespace {
-abstract::ShapePtr HSVToRGBInferShape(const PrimitivePtr &, const std::vector<AbstractBasePtr> &input_args) {
-  auto input_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape())[kShape];
+abstract::ShapePtr HSVToRGBInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+  const auto &build_shape = input_args[0]->BuildShape();
+  if (build_shape->IsDimZero()) {
+    MS_LOG(EXCEPTION) << "For '" << primitive->name() << "', the shape of input can not be empty.";
+  }
+  auto input_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(build_shape)[kShape];
   // dynamic rank
   if (IsDynamicRank(input_shape)) {
     return std::make_shared<abstract::Shape>(ShapeVector{abstract::Shape::kShapeRankAny});
@@ -69,6 +73,23 @@ AbstractBasePtr HSVToRGBInfer(const abstract::AnalysisEnginePtr &, const Primiti
   return abstract::MakeAbstract(shapes, types);
 }
 
-REGISTER_PRIMITIVE_EVAL_IMPL(HSVToRGB, prim::kPrimHSVToRGB, HSVToRGBInfer, nullptr, true);
+// AG means auto generated
+class MIND_API AGHSVToRGBInfer : public abstract::OpInferBase {
+ public:
+  BaseShapePtr InferShape(const PrimitivePtr &primitive,
+                          const std::vector<AbstractBasePtr> &input_args) const override {
+    return HSVToRGBInferShape(primitive, input_args);
+  }
+
+  TypePtr InferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override {
+    return HSVToRGBInferType(primitive, input_args);
+  }
+  AbstractBasePtr InferShapeAndType(const abstract::AnalysisEnginePtr &engine, const PrimitivePtr &primitive,
+                                    const std::vector<AbstractBasePtr> &input_args) const override {
+    return HSVToRGBInfer(engine, primitive, input_args);
+  }
+};
+
+REGISTER_PRIMITIVE_OP_INFER_IMPL(HSVToRGB, prim::kPrimHSVToRGB, AGHSVToRGBInfer, false);
 }  // namespace ops
 }  // namespace mindspore

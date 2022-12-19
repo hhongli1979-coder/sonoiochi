@@ -91,9 +91,10 @@ void SetPadList(const PrimitivePtr &primitive, const std::vector<int64_t> &dout_
   }
   (void)primitive->AddAttr(kPadList, MakeValue(pad_list));
 }
+}  // namespace
 
-abstract::ShapePtr Conv2DBackpropInputInferShape(const PrimitivePtr &primitive,
-                                                 const std::vector<AbstractBasePtr> &input_args) {
+BaseShapePtr Conv2DBackpropInputInferShape(const PrimitivePtr &primitive,
+                                           const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto input_size = input_args[kConv2DBackpropInputSizeIndex];
   auto out_shape = GetShapeValue(primitive, input_size);
@@ -119,7 +120,6 @@ TypePtr Conv2DBackpropInputInferType(const PrimitivePtr &prim, const std::vector
   std::set<TypePtr> valid_x_type = {kInt8, kInt32, kFloat16, kFloat32};
   return CheckAndConvertUtils::CheckTensorTypeSame(types, valid_x_type, prim_name);
 }
-}  // namespace
 
 MIND_API_OPERATOR_IMPL(Conv2DBackpropInput, BaseOperator);
 AbstractBasePtr Conv2DBackpropInputInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
@@ -267,7 +267,25 @@ std::vector<int64_t> Conv2DBackpropInput::get_pad_list() const {
   MS_EXCEPTION_IF_NULL(value_ptr);
   return GetValue<std::vector<int64_t>>(value_ptr);
 }
-REGISTER_PRIMITIVE_EVAL_IMPL(Conv2DBackpropInput, prim::kPrimConv2DBackpropInput, Conv2DBackpropInputInfer, nullptr,
-                             true);
+
+// AG means auto generated
+class MIND_API AGConv2DBackpropInputInfer : public abstract::OpInferBase {
+ public:
+  BaseShapePtr InferShape(const PrimitivePtr &primitive,
+                          const std::vector<AbstractBasePtr> &input_args) const override {
+    return Conv2DBackpropInputInferShape(primitive, input_args);
+  }
+
+  TypePtr InferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override {
+    return Conv2DBackpropInputInferType(primitive, input_args);
+  }
+  AbstractBasePtr InferShapeAndType(const abstract::AnalysisEnginePtr &engine, const PrimitivePtr &primitive,
+                                    const std::vector<AbstractBasePtr> &input_args) const override {
+    return Conv2DBackpropInputInfer(engine, primitive, input_args);
+  }
+};
+
+REGISTER_PRIMITIVE_OP_INFER_IMPL(Conv2DBackpropInput, prim::kPrimConv2DBackpropInput, AGConv2DBackpropInputInfer,
+                                 false);
 }  // namespace ops
 }  // namespace mindspore

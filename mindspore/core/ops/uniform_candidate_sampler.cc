@@ -41,6 +41,11 @@ abstract::TupleShapePtr UCSInferShape(const PrimitivePtr &primitive, const std::
     return std::make_shared<abstract::TupleShape>(
       std::vector<abstract::BaseShapePtr>{unknow_shape_ptr, unknow_shape_ptr, unknow_shape_ptr});
   }
+  if (input_shape_ptr->IsDynamic()) {
+    auto unknow_shape_ptr = std::make_shared<abstract::Shape>(std::vector<int64_t>{-1});
+    return std::make_shared<abstract::TupleShape>(
+      std::vector<abstract::BaseShapePtr>{unknow_shape_ptr, unknow_shape_ptr, unknow_shape_ptr});
+  }
 
   // Check UniformCandidateSampler input shape's dimension whether equal or greater than 2.
   int64_t batch_rank = 0;
@@ -167,7 +172,25 @@ abstract::AbstractBasePtr UniformCandidateSamplerInfer(const abstract::AnalysisE
 }
 
 // register primivtive
-REGISTER_PRIMITIVE_EVAL_IMPL(UniformCandidateSampler, prim::kPrimUniformCandidateSampler, UniformCandidateSamplerInfer,
-                             nullptr, true);
+
+// AG means auto generated
+class MIND_API AGUniformCandidateSamplerInfer : public abstract::OpInferBase {
+ public:
+  BaseShapePtr InferShape(const PrimitivePtr &primitive,
+                          const std::vector<AbstractBasePtr> &input_args) const override {
+    return UCSInferShape(primitive, input_args);
+  }
+
+  TypePtr InferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override {
+    return UCSInferType(primitive, input_args);
+  }
+  AbstractBasePtr InferShapeAndType(const abstract::AnalysisEnginePtr &engine, const PrimitivePtr &primitive,
+                                    const std::vector<AbstractBasePtr> &input_args) const override {
+    return UniformCandidateSamplerInfer(engine, primitive, input_args);
+  }
+};
+
+REGISTER_PRIMITIVE_OP_INFER_IMPL(UniformCandidateSampler, prim::kPrimUniformCandidateSampler,
+                                 AGUniformCandidateSamplerInfer, false);
 }  // namespace ops
 }  // namespace mindspore

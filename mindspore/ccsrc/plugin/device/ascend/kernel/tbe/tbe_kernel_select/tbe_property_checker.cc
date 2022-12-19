@@ -71,7 +71,8 @@ static bool CheckStridedSlice(const CNodePtr &cnode) {
   // check stride[-1] != 1
   if (common::AnfAlgo::HasNodeAttr(kAttrStrides, cnode)) {
     auto strides = common::AnfAlgo::GetNodeAttr<std::vector<int64_t>>(cnode, kAttrStrides);
-    if (!strides.empty() && strides[strides.size() - 1] <= 0) {
+    bool has_negative = std::any_of(strides.begin(), strides.end(), [](int elem) -> bool { return elem <= 0; });
+    if (!strides.empty() && has_negative) {
       return false;
     }
   } else {
@@ -108,6 +109,10 @@ static bool CheckKLDivLoss(const CNodePtr &cnode) {
 
 bool TbePropertyChecker::CheckTbeProperties(const mindspore::CNodePtr &cnode) {
   MS_EXCEPTION_IF_NULL(cnode);
+  // Skip check for ACL op.
+  if (common::AnfAlgo::HasNodeAttr(kAttrMutableKernel, cnode)) {
+    return true;
+  }
   static std::map<std::string, CheckSupportFun> tbe_property_checker = {{kStridedSliceOpName, CheckStridedSlice},
                                                                         {kStridedSliceDOpName, CheckStridedSlice},
                                                                         {kStridedSliceGradOpName, CheckStridedSlice},

@@ -225,7 +225,7 @@ void SetControlOpInfo(const CNodePtr &kernel_node) {
   }
   std::vector<std::string> outputs_format;
   std::vector<TypeId> outputs_type;
-  size_t output_num = common::AnfAlgo::GetOutputTensorNum(kernel_node);
+  size_t output_num = AnfAlgo::GetOutputTensorNum(kernel_node);
   for (size_t output_index = 0; output_index < output_num; ++output_index) {
     (void)outputs_format.emplace_back(kOpFormat_DEFAULT);
     outputs_type.push_back(common::AnfAlgo::GetOutputInferDataType(kernel_node, output_index));
@@ -480,10 +480,7 @@ void CPUKernelExecutor::RebuildKernelSelectBackoffOp(const std::vector<CNodePtr>
     if (!AnfAlgo::IsKernelSelectBackoffOp(node)) {
       continue;
     }
-
-    auto failure_info = common::AnfAlgo::GetNodeAttr<std::string>(node, kAttrKernelBackoffWithFailureInfo);
-    auto failure_type =
-      static_cast<ExceptionType>(common::AnfAlgo::GetNodeAttr<int32_t>(node, kAttrKernelBackoffWithFailureType));
+    auto [failure_info, failure_type] = AnfAlgo::GetKernelSelectBackoffInfo(node);
     if (IsVmapNotSupported(node)) {
       MS_EXCEPTION(failure_type) << failure_info;
     }

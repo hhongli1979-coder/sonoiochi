@@ -3050,7 +3050,7 @@ TEST_F(MindDataTestExecute, TestTruncateOpStr) {
   std::shared_ptr<TensorTransform> truncate_op = std::make_shared<text::Truncate>(3);
   // apply Truncate
   mindspore::dataset::Execute trans({truncate_op});
-  Status status = trans(input_ms, &input_ms);
+   Status status = trans(input_ms, &input_ms);
   EXPECT_TRUE(status.IsOk());
 }
 
@@ -3071,4 +3071,223 @@ TEST_F(MindDataTestExecute, TestMFCCEager) {
   mindspore::dataset::Execute trans({mfcc_op});
   Status status = trans(input_ms, &input_ms);
   EXPECT_TRUE(status.IsOk());
+}
+
+/// Feature: MelSpectrogram op
+/// Description: Test basic usage of MelSpectrogram op
+/// Expectation: The data is processed successfully
+TEST_F(MindDataTestExecute, TestMelSpectrogram) {
+  MS_LOG(INFO) << "Doing MindDataTestExecute-TestMelSpectrogram.";
+  // Original waveform
+  std::vector<float> labels = {1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 4, 4, 3, 3, 2,
+                               2, 1, 1, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5};
+  std::shared_ptr<Tensor> input;
+  ASSERT_OK(Tensor::CreateFromVector(labels, TensorShape({1, 1, 30}), &input));
+  auto input_ms = mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(input));
+  std::shared_ptr<TensorTransform> mel_spectrogram_op =
+    std::make_shared<audio::MelSpectrogram>(16000, 16, 16, 8, 0.0, 10000.0, 0, 8, WindowType::kHann, 2.0, false, true,
+                                            BorderType::kReflect, true, NormType::kNone, MelType::kHtk);
+  // apply MelSpectrogram
+  mindspore::dataset::Execute trans({mel_spectrogram_op});
+  Status status = trans(input_ms, &input_ms);
+  EXPECT_TRUE(status.IsOk());
+}
+
+/// Feature: MelSpectrogram op
+/// Description: First test wrong args for MelSpectrogram
+/// Expectation: The data is processed successfully
+TEST_F(MindDataTestExecute, TestMelSpectrogramWrongArgs1) {
+  MS_LOG(INFO) << "Doing MindDataTestExecute-TestMelSpectrogramWrongArgs1.";
+  std::vector<float> labels = {1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 4, 4, 3, 3, 2,
+                               2, 1, 1, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5};
+  std::shared_ptr<Tensor> input;
+  ASSERT_OK(Tensor::CreateFromVector(labels, TensorShape({1, 1, 30}), &input));
+  auto input_ms = mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(input));
+  std::shared_ptr<TensorTransform> mel_spectrogram_op =
+    std::make_shared<audio::MelSpectrogram>(16000, -16, 16, 8, 0.0, 10000.0, 0, 8, WindowType::kHann, 2.0, false, true,
+                                            BorderType::kReflect, true, NormType::kNone, MelType::kHtk);
+  mindspore::dataset::Execute trans({mel_spectrogram_op});
+  Status status = trans(input_ms, &input_ms);
+  EXPECT_TRUE(status.IsError());
+
+  mel_spectrogram_op =
+    std::make_shared<audio::MelSpectrogram>(16000, 16, -16, 8, 0.0, 10000.0, 0, 8, WindowType::kHann, 2.0, false, true,
+                                            BorderType::kReflect, true, NormType::kNone, MelType::kHtk);
+  mindspore::dataset::Execute trans1({mel_spectrogram_op});
+  status = trans1(input_ms, &input_ms);
+  EXPECT_TRUE(status.IsError());
+  mel_spectrogram_op =
+    std::make_shared<audio::MelSpectrogram>(16000, 16, 16, -8, 0.0, 10000.0, 0, 8, WindowType::kHann, 2.0, false, true,
+                                            BorderType::kReflect, true, NormType::kNone, MelType::kHtk);
+  mindspore::dataset::Execute trans2({mel_spectrogram_op});
+  status = trans2(input_ms, &input_ms);
+  EXPECT_TRUE(status.IsError());
+  mel_spectrogram_op =
+    std::make_shared<audio::MelSpectrogram>(16000, 16, 16, -8, 0.0, 10000.0, 0, 8, WindowType::kHann, 2.0, false, true,
+                                            BorderType::kReflect, true, NormType::kNone, MelType::kHtk);
+  mindspore::dataset::Execute trans3({mel_spectrogram_op});
+  status = trans3(input_ms, &input_ms);
+  EXPECT_TRUE(status.IsError());
+  mel_spectrogram_op =
+    std::make_shared<audio::MelSpectrogram>(16000, 16, 16, 8, 10000.0, 1.0, 0, 8, WindowType::kHann, 2.0, false, true,
+                                            BorderType::kReflect, true, NormType::kNone, MelType::kHtk);
+  mindspore::dataset::Execute trans4({mel_spectrogram_op});
+  status = trans4(input_ms, &input_ms);
+  EXPECT_TRUE(status.IsError());
+  mel_spectrogram_op =
+    std::make_shared<audio::MelSpectrogram>(16000, 16, 16, 8, 0.0, -10000.0, 0, 8, WindowType::kHann, 2.0, false, true,
+                                            BorderType::kReflect, true, NormType::kNone, MelType::kHtk);
+  mindspore::dataset::Execute trans5({mel_spectrogram_op});
+  status = trans5(input_ms, &input_ms);
+  EXPECT_TRUE(status.IsError());
+  mel_spectrogram_op =
+    std::make_shared<audio::MelSpectrogram>(16000, 16, 16, 8, 0.0, 10000.0, -1, 8, WindowType::kHann, 2.0, false, true,
+                                            BorderType::kReflect, true, NormType::kNone, MelType::kHtk);
+  mindspore::dataset::Execute trans6({mel_spectrogram_op});
+  status = trans6(input_ms, &input_ms);
+  EXPECT_TRUE(status.IsError());
+}
+
+/// Feature: MelSpectrogram op
+/// Description: Second test wrong args for MelSpectrogram
+/// Expectation: The data is processed successfully
+TEST_F(MindDataTestExecute, TestMelSpectrogramWrongArgs2) {
+  MS_LOG(INFO) << "Doing MindDataTestExecute-TestMelSpectrogramWrongArgs2.";
+  std::vector<float> labels = {1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 4, 4, 3, 3, 2,
+                               2, 1, 1, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5};
+  std::shared_ptr<Tensor> input;
+  ASSERT_OK(Tensor::CreateFromVector(labels, TensorShape({1, 1, 30}), &input));
+  auto input_ms = mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(input));
+  std::shared_ptr<TensorTransform> mel_spectrogram_op =
+    std::make_shared<audio::MelSpectrogram>(16000, 16, 16, 8, 0.0, 10000.0, 0, -8, WindowType::kHann, 2.0, false, true,
+                                            BorderType::kReflect, true, NormType::kNone, MelType::kHtk);
+  mindspore::dataset::Execute trans({mel_spectrogram_op});
+  Status status = trans(input_ms, &input_ms);
+  EXPECT_TRUE(status.IsError());
+  mel_spectrogram_op =
+    std::make_shared<audio::MelSpectrogram>(16000, 16, 16, 8, 0.0, 10000.0, 0, 8, WindowType::kHann, -2.0, false, true,
+                                            BorderType::kReflect, true, NormType::kNone, MelType::kHtk);
+  mindspore::dataset::Execute trans2({mel_spectrogram_op});
+  status = trans2(input_ms, &input_ms);
+  EXPECT_TRUE(status.IsError());
+}
+
+/// Feature: InverseSpectrogram op
+/// Description: Test basic usage of InverseSpectrogram op
+/// Expectation: The data is processed successfully
+TEST_F(MindDataTestExecute, TestInverseSpectrogram) {
+  MS_LOG(INFO) << "Doing MindDataTestExecute-TestInverseSpectrogram.";
+  // Original spectrogram
+  std::vector<float> labels = {1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 5, 5, 4, 4, 3, 3, 
+                               2, 2, 1, 1, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6};
+  std::shared_ptr<Tensor> input;
+  ASSERT_OK(Tensor::CreateFromVector(labels, TensorShape({2, 9, 1, 2}), &input));
+  auto input_ms = mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(input));
+  std::shared_ptr<TensorTransform> inverse_spectrogram_op =
+    std::make_shared<audio::InverseSpectrogram>(1, 16, 16, 8, 0, WindowType::kHann, false, true,
+                                                BorderType::kReflect, true);
+  // apply InverseSpectrogram
+  mindspore::dataset::Execute trans({inverse_spectrogram_op});
+  Status status = trans(input_ms, &input_ms);
+  EXPECT_TRUE(status.IsOk());
+}
+
+/// Feature: InverseSpectrogram op
+/// Description: Test wrong args for InverseSpectrogram
+/// Expectation: Throw correct error and message
+TEST_F(MindDataTestExecute, TestInverseSpectrogramWrongArgs) {
+  MS_LOG(INFO) << "Doing MindDataTestExecute-TestInverseSpectrogramWrongArgs.";
+  std::vector<float> labels = {1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 5, 5, 4, 4, 3, 3, 
+                               2, 2, 1, 1, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6};
+  std::shared_ptr<Tensor> input;
+  ASSERT_OK(Tensor::CreateFromVector(labels, TensorShape({2, 9, 1, 2}), &input));
+  auto input_ms = mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(input));
+  std::shared_ptr<TensorTransform> inverse_spectrogram_op =
+    std::make_shared<audio::InverseSpectrogram>(1, -16, 16, 8, 0, WindowType::kHann, false, true,
+                                                BorderType::kReflect, true);
+  mindspore::dataset::Execute trans({inverse_spectrogram_op});
+  Status status = trans(input_ms, &input_ms);
+  EXPECT_TRUE(status.IsError());
+
+  inverse_spectrogram_op =
+    std::make_shared<audio::InverseSpectrogram>(1, 16, -16, 8, 0, WindowType::kHann, false, true,
+                                                BorderType::kReflect, true);
+  mindspore::dataset::Execute trans1({inverse_spectrogram_op});
+  status = trans1(input_ms, &input_ms);
+  EXPECT_TRUE(status.IsError());
+
+  inverse_spectrogram_op =
+    std::make_shared<audio::InverseSpectrogram>(1, 16, 16, -8, 0, WindowType::kHann, false, true,
+                                                BorderType::kReflect, true);
+  mindspore::dataset::Execute trans2({inverse_spectrogram_op});
+  status = trans2(input_ms, &input_ms);
+  EXPECT_TRUE(status.IsError());
+
+  inverse_spectrogram_op =
+    std::make_shared<audio::InverseSpectrogram>(1, 16, 16, 8, -1, WindowType::kHann, false, true,
+                                                BorderType::kReflect, true);
+  mindspore::dataset::Execute trans3({inverse_spectrogram_op});
+  status = trans3(input_ms, &input_ms);
+  EXPECT_TRUE(status.IsError());
+}
+
+// Feature: PitchShift op
+// Description: Test basic usage of PitchShift op
+// Expectation: The data is processed successfully
+TEST_F(MindDataTestExecute, TestAdjustPitchShift) {
+  MS_LOG(INFO) << "Doing MindDataExecute-TestAdjustPitchShift.";
+  // Original waveform
+  std::vector<float> labels = {1, 1, 2, 3, 2, 3, 4, 5, 1, 2, 3, 4, 5, 2, 3,
+                               2, 1, 2, 3, 0, 1, 0, 2, 4, 5, 3, 1, 2, 3, 4};
+  std::shared_ptr<Tensor> input;
+  ASSERT_OK(Tensor::CreateFromVector(labels, TensorShape({1, 1, 30}), &input));
+  auto input_ms = mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(input));
+  std::shared_ptr<TensorTransform> PitchShift_op =
+    std::make_shared<audio::PitchShift>(16000, 4, 12, 16, 16, 4, WindowType::kHann);
+  // apply PitchShift
+  mindspore::dataset::Execute trans({PitchShift_op});
+  Status status = trans(input_ms, &input_ms);
+  EXPECT_TRUE(status.IsOk());
+}
+
+// Feature: PitchShift op
+// Description: First test wrong args of PitchShift
+// Expectation: The data is processed successfully
+TEST_F(MindDataTestExecute, TestPitchShiftWrongArgs1) {
+  MS_LOG(INFO) << "Doing MindDataTestExecute-TestPitchShiftWrongArgs1.";
+  std::vector<float> labels = {1, 1, 2, 3, 2, 3, 4, 5, 1, 2, 3, 4, 5, 2, 3,
+                               2, 1, 2, 3, 0, 1, 0, 2, 4, 5, 3, 1, 2, 3, 4};
+  std::shared_ptr<Tensor> input;
+  ASSERT_OK(Tensor::CreateFromVector(labels, TensorShape({1, 1, 30}), &input));
+  auto input_ms = mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(input));
+  std::shared_ptr<TensorTransform> PitchShift_op =
+    std::make_shared<audio::PitchShift>(16000, 4, 12, -16, 16, 4, WindowType::kHann);
+  mindspore::dataset::Execute trans({PitchShift_op});
+  Status status = trans(input_ms, &input_ms);
+  EXPECT_TRUE(status.IsError());
+
+  PitchShift_op = std::make_shared<audio::PitchShift>(16000, 4, 0, 16, 16, 4, WindowType::kHann);
+  mindspore::dataset::Execute trans1({PitchShift_op});
+  status = trans1(input_ms, &input_ms);
+  EXPECT_TRUE(status.IsError());
+
+  PitchShift_op = std::make_shared<audio::PitchShift>();
+  mindspore::dataset::Execute trans2({PitchShift_op});
+  status = trans2(input_ms, &input_ms);
+  EXPECT_TRUE(status.IsError());
+
+  PitchShift_op = std::make_shared<audio::PitchShift>();
+  mindspore::dataset::Execute trans4({PitchShift_op});
+  status = trans4(input_ms, &input_ms);
+  EXPECT_TRUE(status.IsError());
+
+  PitchShift_op = std::make_shared<audio::PitchShift>(16000, 4, 12, 16, -16, 4, WindowType::kHann);
+  mindspore::dataset::Execute trans5({PitchShift_op});
+  status = trans5(input_ms, &input_ms);
+  EXPECT_TRUE(status.IsError());
+  
+  PitchShift_op = std::make_shared<audio::PitchShift>(16000, 4, 12, 16, 16, -4, WindowType::kHann);
+  mindspore::dataset::Execute trans6({PitchShift_op});
+  status = trans6(input_ms, &input_ms);
+  EXPECT_TRUE(status.IsError());
 }

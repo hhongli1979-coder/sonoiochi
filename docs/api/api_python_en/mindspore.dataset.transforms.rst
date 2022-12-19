@@ -238,6 +238,7 @@ Transforms
     mindspore.dataset.audio.GriffinLim
     mindspore.dataset.audio.HighpassBiquad
     mindspore.dataset.audio.InverseMelScale
+    mindspore.dataset.audio.InverseSpectrogram
     mindspore.dataset.audio.LFCC
     mindspore.dataset.audio.LFilter
     mindspore.dataset.audio.LowpassBiquad
@@ -245,12 +246,14 @@ Transforms
     mindspore.dataset.audio.MaskAlongAxis
     mindspore.dataset.audio.MaskAlongAxisIID
     mindspore.dataset.audio.MelScale
+    mindspore.dataset.audio.MelSpectrogram
     mindspore.dataset.audio.MFCC
     mindspore.dataset.audio.MuLawDecoding
     mindspore.dataset.audio.MuLawEncoding
     mindspore.dataset.audio.Overdrive
     mindspore.dataset.audio.Phaser
     mindspore.dataset.audio.PhaseVocoder
+    mindspore.dataset.audio.PitchShift
     mindspore.dataset.audio.Resample
     mindspore.dataset.audio.RiaaBiquad
     mindspore.dataset.audio.SlidingWindowCmn

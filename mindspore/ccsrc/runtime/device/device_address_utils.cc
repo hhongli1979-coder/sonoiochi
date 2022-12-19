@@ -24,6 +24,7 @@
 #include "runtime/device/device_address.h"
 #include "runtime/device/hash_table.h"
 #include "runtime/device/ms_device_shape_transfer.h"
+#include "runtime/hardware/device_context_manager.h"
 
 namespace mindspore {
 using device::UserDataPtr;
@@ -113,7 +114,7 @@ void DeviceAddressUtils::CreateParameterDeviceAddress(const DeviceContext *devic
   // Create device address for anf node in nodes_list
   for (const auto &item : nodes_list) {
     MS_EXCEPTION_IF_NULL(item);
-    auto output_size = common::AnfAlgo::GetOutputTensorNum(item);
+    auto output_size = AnfAlgo::GetOutputTensorNum(item);
     for (size_t index = 0; index < output_size; index++) {
       const auto &abstract = common::AnfAlgo::GetNodeAbstractByIndex(item, index);
       if (abstract != nullptr && abstract->isa<abstract::AbstractMapTensor>()) {
@@ -238,16 +239,18 @@ void DeviceAddressUtils::CreateKernelOutputDeviceAddress(const DeviceContext *de
         continue;
       }
 
+      const auto &real_device_context = device::FetchRealDeviceContext(kernel, device_context);
+      MS_EXCEPTION_IF_NULL(real_device_context);
       const auto &abstract = common::AnfAlgo::GetNodeAbstractByIndex(kernel, i);
       if (abstract != nullptr && abstract->isa<abstract::AbstractMapTensor>()) {
-        CreateDeviceAddressByMapTensorNode(device_context, kernel, i);
+        CreateDeviceAddressByMapTensorNode(real_device_context, kernel, i);
         continue;
       }
 
       auto output_format = AnfAlgo::GetOutputFormat(kernel, i);
       auto output_type = AnfAlgo::GetOutputDeviceDataType(kernel, i);
       auto address_size = AnfAlgo::GetOutputTensorMemSize(kernel, i);
-      auto device_address = device_context->device_res_manager_->CreateDeviceAddress(
+      auto device_address = real_device_context->device_res_manager_->CreateDeviceAddress(
         nullptr, address_size, output_format, output_type, trans::GetRuntimePaddingShape(kernel, i));
       if (is_from_persistent_mem) {
         device_address->set_from_persistent_mem(true);
@@ -269,6 +272,8 @@ void DeviceAddressUtils::CreateKernelWorkspaceDeviceAddress(const DeviceContext 
     if (common::AnfAlgo::IsControlOpExecInBackend(kernel)) {
       continue;
     }
+    const auto &real_device_context = device::FetchRealDeviceContext(kernel, device_context);
+    MS_EXCEPTION_IF_NULL(real_device_context);
     auto kernel_mod = AnfAlgo::GetKernelMod(kernel);
     MS_EXCEPTION_IF_NULL(kernel_mod);
     auto workspace_sizes = kernel_mod->GetWorkspaceSizeList();
@@ -276,8 +281,8 @@ void DeviceAddressUtils::CreateKernelWorkspaceDeviceAddress(const DeviceContext 
       if (AnfAlgo::WorkspaceAddrExist(kernel, i)) {
         break;
       }
-      auto device_address = device_context->device_res_manager_->CreateDeviceAddress(nullptr, workspace_sizes[i], "",
-                                                                                     kTypeUnknown, ShapeVector());
+      auto device_address = real_device_context->device_res_manager_->CreateDeviceAddress(
+        nullptr, workspace_sizes[i], "", kTypeUnknown, ShapeVector());
       MS_LOG(DEBUG) << "Create addr for node:" << common::AnfAlgo::GetNodeDebugString(kernel)
                     << " addr:" << device_address;
       AnfAlgo::SetWorkspaceAddr(device_address, i, kernel.get());
@@ -340,12 +345,25 @@ void DeviceAddressUtils::UpdateDeviceAddress(const session::AnfWithOutIndex &cur
   MS_EXCEPTION_IF_NULL(cur_node_output_addr);
 
   if (origin_node_output_addr.get() != cur_node_output_addr.get()) {
+    // Check the device target whether consistent.
     if (origin_node_output_addr->GetDeviceType() != cur_node_output_addr->GetDeviceType()) {
-      MS_LOG(EXCEPTION) << "Device type is not equal: ref origin kernel is " << origin_pair.first->fullname_with_scope()
-                        << ", index is " << origin_pair.second << ", device type is "
-                        << origin_node_output_addr->GetDeviceType() << "; cur kernel is "
-                        << cur_pair.first->fullname_with_scope() << ", index is " << cur_pair.second
-                        << ", device type is " << cur_node_output_addr->GetDeviceType();
+      std::string error_info =
+        "Device target is not consistent: ref origin kernel is " + origin_pair.first->fullname_with_scope() +
+        ", index is " + std::to_string(origin_pair.second) + ", device target is " +
+        device::GetDeviceNameByType(origin_node_output_addr->GetDeviceType()) + "; cur kernel is " +
+        cur_pair.first->fullname_with_scope() + ", index is " + std::to_string(cur_pair.second) +
+        ", device target is " + device::GetDeviceNameByType(cur_node_output_addr->GetDeviceType());
+
+      MS_LOG(ERROR) << error_info;
+      if (AnfAlgo::IsKernelSelectBackoffOp(origin_pair.first)) {
+        const auto &backoff_info = AnfAlgo::GetKernelSelectBackoffInfo(origin_pair.first);
+        MS_EXCEPTION(backoff_info.second) << backoff_info.second;
+      } else if (AnfAlgo::IsKernelSelectBackoffOp(cur_pair.first)) {
+        const auto &backoff_info = AnfAlgo::GetKernelSelectBackoffInfo(cur_pair.first);
+        MS_EXCEPTION(backoff_info.second) << backoff_info.second;
+      } else {
+        MS_LOG(EXCEPTION) << error_info;
+      }
     }
     MS_LOG(INFO) << "Update device address: ref origin kernel is " << origin_pair.first->fullname_with_scope()
                  << ", index is " << origin_pair.second << "; cur kernel is " << cur_pair.first->fullname_with_scope()
@@ -368,7 +386,7 @@ void DeviceAddressUtils::UpdateDeviceAddressForRefNode(const KernelGraphPtr &gra
   auto &kernels = graph->execution_order();
   for (auto &kernel : kernels) {
     MS_EXCEPTION_IF_NULL(kernel);
-    auto output_num = common::AnfAlgo::GetOutputTensorNum(kernel);
+    auto output_num = AnfAlgo::GetOutputTensorNum(kernel);
     if (output_num == 0) {
       MS_LOG(DEBUG) << "This kernel has no output size.";
       continue;

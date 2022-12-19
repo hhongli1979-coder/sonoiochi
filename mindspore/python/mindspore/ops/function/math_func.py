@@ -17,8 +17,6 @@
 
 import math
 import numbers
-from itertools import zip_longest
-from collections import deque
 import numpy as np
 import mindspore.ops as ops
 from mindspore.common import dtype as mstype
@@ -78,13 +76,13 @@ from mindspore._c_expression import Tensor as Tensor_
 import mindspore.ops.function as F
 
 
+#TODO: remove comment
 @constexpr
 def _make_tensor(val, dtype):
     """Returns the tensor with value `val` and dtype `dtype`."""
     return Tensor(val, dtype)
 
 
-@constexpr
 def get_x_shape(x_shape):
     s = 1
     for i in x_shape:
@@ -457,12 +455,12 @@ def bincount(x, weights=None, minlength=0):
     if not isinstance(x, Tensor):
         raise TypeError("For math function 'bincount', 'x' must be Tensor.")
     if x.dtype not in (mstype.Int, mstype.int16, mstype.int32, mstype.int64):
-        raise TypeError(f"For math function 'bincount', the type of 'x' must be in [Int, int16, int32, int64], but \
-                        got {x.dtype}.")
-    if not isinstance(weights, Tensor):
-        raise TypeError("For math function 'bincount', 'weights' must be Tensor, but got {type(weights)}.")
+        raise TypeError(f"For math function 'bincount', the type of 'x' must be in [Int, int16, int32, int64], but" \
+                        f" got {x.dtype}.")
+    if weights is not None and not isinstance(weights, Tensor):
+        raise TypeError(f"For math function 'bincount', 'weights' must be Tensor, but got {type(weights)}.")
     if not isinstance(minlength, int):
-        raise TypeError("For math function 'bincount', 'minlength' must be int but got {type(minlength)}.")
+        raise TypeError(f"For math function 'bincount', 'minlength' must be int but got {type(minlength)}.")
     rank_op = _get_cache_prim(P.Rank)()
     if rank_op(x) != 1:
         raise ValueError("For math function 'bincount', `x` should be one-dimensional tensor.")
@@ -724,10 +722,10 @@ def round(x):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
-         >>> x = Tensor(np.array([0.8, 1.5, 2.3, 2.5, -4.5]), mindspore.float32)
-         >>> output = ops.round(x)
-         >>> print(output)
-         [ 1.  2.  2.  2. -4.]
+        >>> x = Tensor(np.array([0.8, 1.5, 2.3, 2.5, -4.5]), mindspore.float32)
+        >>> output = ops.round(x)
+        >>> print(output)
+        [ 1.  2.  2.  2. -4.]
     """
     return tensor_round_(x)
 
@@ -4827,9 +4825,6 @@ def addmv(x, mat, vec, beta=1, alpha=1):
         raise TypeError("For Addmv, inputs must be all tensors.")
     if not (input_dtype == dtypeop(mat) and input_dtype == dtypeop(vec)):
         raise TypeError("For Addmv, the inputs should be the same dtype.")
-    _check_input_1d(x.shape, "x", "Addmv")
-    _check_input_1d(vec.shape, "vec", "Addmv")
-    _check_input_2d(mat.shape, "mat", "Addmv")
     _check_input_dtype("x", input_dtype,
                        [mstype.float16, mstype.float32, mstype.float64,
                         mstype.int16, mstype.int32, mstype.int64], "Addmv")
@@ -4846,6 +4841,9 @@ def addmv(x, mat, vec, beta=1, alpha=1):
 def adjoint(x):
     r"""
     Returns a view of the tensor conjugated and with the last two dimensions transposed.
+
+    Note:
+        Ascend has not supported Complex Tensors yet.
 
     Args:
         x (Tensor): Input tensor.
@@ -4924,9 +4922,6 @@ def addr(x, vec1, vec2, beta=1, alpha=1):
         raise TypeError("For Addr, inputs must be all tensors.")
     if not (input_dtype == dtypeop(vec1) and input_dtype == dtypeop(vec2)):
         raise TypeError("For Addr, the inputs should be the same dtype.")
-    _check_input_1d(vec1.shape, "vec1", "Addr")
-    _check_input_1d(vec2.shape, "vec2", "Addr")
-    _check_input_2d(x.shape, "x", "Addr")
     _check_input_dtype("x", input_dtype,
                        [mstype.float16, mstype.float32, mstype.float64,
                         mstype.int16, mstype.int32, mstype.int64], "Addmv")
@@ -5255,6 +5250,7 @@ def bessel_k1e(x):
     return bessel_k1e_(x)
 
 
+# TODO: remove comment
 @constexpr
 def _check_input_dtype(param_name, input_dtype, allow_dtypes, cls_name):
     validator.check_type_name(param_name, input_dtype, allow_dtypes, cls_name)
@@ -5375,14 +5371,10 @@ def frac(x):
 #####################################
 
 
-@constexpr
+#remove constexpr
 def _create_cummin_perm(axis, x_shape):
     """Insure axis is in [-len(x_shape),len(s_shape)-1]"""
     len_axis = len(x_shape)
-    if not isinstance(axis, int):
-        raise TypeError(f"The date type of 'axis' must be Int, but got {axis}.")
-    if axis < -len_axis or axis > len_axis:
-        raise ValueError(f"The value of axis must be in [{-len_axis}, {len_axis}], but got {axis}.")
     prem = [i for i in range(len_axis)]
     if axis < 0:
         axis = axis + len_axis
@@ -6048,6 +6040,40 @@ def atleast_3d(inputs):
     return [_expand3(arr) for arr in inputs]
 
 
+def view_as_real(x):
+    r"""
+    View a complex Tensor as a real Tensor.
+    The size of last dimension of the returned real Tensor is 2, and the last dimension is composed of
+    the real and imaginary components of complex numbers.
+
+    Args:
+        x (Tensor): the input must be a complex Tensor.
+
+    Returns:
+        A real Tensor.
+
+    Raises:
+        TypeError: If the input Tensor is not a complex Tensor.
+
+    Supported Platforms:
+        ``GPU`` ``CPU``
+
+    Examples:
+        >>> x = Tensor([2+1j,2+3j,2-1j,2], ms.complex64),
+        >>> print(ops.view_as_real(x))
+        [[ 2.  1.]
+         [ 2.  3.]
+         [ 2. -1.]
+         [ 2.  0.]]
+    """
+    if not is_complex(x):
+        raise TypeError("For view_as_real, the dtype of input Tensor must be complex.")
+    real_part = x.real().expand_dims(-1)
+    imag_part = x.imag().expand_dims(-1)
+    con = _get_cache_prim(ops.Concat)(-1)
+    return con((real_part, imag_part))
+
+
 def vstack(inputs):
     r"""
     Stacks tensors in sequence vertically.
@@ -6497,6 +6523,7 @@ def hann_window(window_length, periodic=True):
     return Tensor(w[:-1]) if periodic else Tensor(w)
 
 
+#TODO: remove comment
 @constexpr
 def _type_convert(force, obj):
     """
@@ -7022,19 +7049,23 @@ def renorm(input_x, p, dim, maxnorm):
     return renorm_(input_x)
 
 
+# TODO: remove comment
 @constexpr
 def _check_attr_dtype(param_name, input_dtype, allow_dtypes, cls_name):
     validator.check_value_type(param_name, input_dtype, allow_dtypes, cls_name)
 
 
+# TODO: remove comment
 @constexpr
 def _check_positive_float(arg_value, arg_name, cls_name):
     validator.check_positive_float(arg_value, arg_name, cls_name)
 
 
+# TODO: remove comment
 @constexpr
 def _check_int_range(arg_value, lower_limit, upper_limit, arg_name=None, prim_name=None):
-    validator.check_int_range(arg_value, lower_limit, upper_limit, Rel.INC_LEFT, arg_name, prim_name)
+    validator.check_int_range(arg_value, lower_limit,
+                              upper_limit, Rel.INC_LEFT, arg_name, prim_name)
 
 
 def gumbel_softmax(logits, tau=1, hard=False, dim=-1):
@@ -7082,13 +7113,15 @@ def gumbel_softmax(logits, tau=1, hard=False, dim=-1):
     if hard:
         _check_int_range(dim, -1, len(logits.shape), 'dim', "gumbel_softmax")
     else:
-        _check_int_range(dim, -len(logits.shape), len(logits.shape), 'dim', "gumbel_softmax")
+        _check_int_range(dim, -len(logits.shape),
+                         len(logits.shape), 'dim', "gumbel_softmax")
 
     log_op = _get_cache_prim(P.Log)()
     const_op = _get_cache_prim(P.ScalarToTensor)()
 
     sample_shape = _get_cache_prim(P.Shape)()(logits)
-    uniform = C.uniform(sample_shape, const_op(0.0, mstype.float32), const_op(1.0, mstype.float32))
+    uniform = C.uniform(sample_shape, const_op(
+        0.0, mstype.float32), const_op(1.0, mstype.float32))
     uniform = _get_cache_prim(P.Cast)()(uniform, logits_dtype)
     gumbel = neg_tensor(log_op(neg_tensor(log_op(uniform))))
     gumbel = (logits + gumbel) / tau
@@ -7258,19 +7291,21 @@ def _check_same_type(dtype1, dtype2):
     return dtype1 == dtype2
 
 
+# TODO: remove comment
 @constexpr
 def _max(*args):
     """Returns the maximum value."""
     return max(*args)
 
 
+# TODO: remove comment
 @constexpr
 def _min(*args):
     """Returns the minimum value."""
     return min(*args)
 
 
-@constexpr
+#remove constexpr
 def _infer_shape_rem(shape1, shape2, ndim1, ndim2, transpose_b):
     """Infers the shape of the last two dimensions after performing matmul."""
     shape_rem = []
@@ -7285,30 +7320,22 @@ def _infer_shape_rem(shape1, shape2, ndim1, ndim2, transpose_b):
     return tuple(shape_rem)
 
 
-@constexpr
+#remove constexpr
 def _check_matmul_shapes(shape1, shape2, prim_name=None):
     """Checks shape1 and shape2 are valid to perform matmul, and returns output shape after broadcasting."""
-    msg_prefix = f"For '{prim_name}', the" if prim_name else "The"
-    ndim1, ndim2 = len(shape1), len(shape2)
-    if ndim1 < 1 or ndim2 < 1:
-        raise ValueError(f"{msg_prefix} dimension of input operands must be at least 1, but got "
-                         f"the length of shape1: {ndim1}, the length of shape2: {ndim2}.")
-    if ndim2 >= 2 and shape1[-1] != shape2[-2]:
-        raise ValueError(f"{msg_prefix} shape1[-1] must be equal to shape2[-2] when the length of shape2 "
-                         f"is greater than or equal to 2, but got shape1[-1]: {shape1[-1]}, "
-                         f"shape2[-2]: {shape2[-2]}.")
-    shape_out = deque()
-    for items in zip_longest(reversed(shape1[:-2]), reversed(shape2[:-2]), fillvalue=1):
+    shape_out = list()
+    r_shape1 = shape1[:-2]
+    r_shape2 = shape2[:-2]
+    max_len = max(len(r_shape1), len(r_shape2))
+    for i in range(max_len):
+        items = [it[i - max_len + len(it)] if i - max_len +
+                 len(it) >= 0 else 1 for it in (r_shape1, r_shape2)]
         max_size = max(items)
-        for item in items:
-            if item not in (1, max_size):
-                raise ValueError(f"{msg_prefix} operands could not be broadcast together with shape1 {shape1} and "
-                                 f"shape2 {shape2}.")
-        shape_out.appendleft(max_size)
+        shape_out.append(max_size)
     return tuple(shape_out)
 
 
-@constexpr
+#remove constexpr
 def _tile_size(shape, out_shape, ndim):
     """Returns tile_size such that shape*tile_size = out_shape"""
     size = [1] * ndim
@@ -7318,26 +7345,7 @@ def _tile_size(shape, out_shape, ndim):
     return tuple(size)
 
 
-@constexpr
-def _check_need_broadcast(shape1, shape2):
-    """Returns True if broadcast is necessary for batchmatmul."""
-    return shape1[:-2] != shape2[:-2]
-
-
-@constexpr
-def _check_input_1d(input_shape, param_name, func_name):
-    if len(input_shape) != 1:
-        raise ValueError(f"{func_name} {param_name} should be 1d, but got shape {input_shape}")
-    return True
-
-
-@constexpr
-def _check_input_2d(input_shape, param_name, func_name):
-    if len(input_shape) != 2:
-        raise ValueError(f"{func_name} {param_name} should be 2d, but got shape {input_shape}")
-    return True
-
-
+#remove constexpr
 def _expand(x, ndim):
     """Expand x to ndim from axis, which can be 0 or -1."""
     rank_op = _get_cache_prim(P.Rank)()
@@ -8695,6 +8703,83 @@ def cross(input, other, dim=None):
     return cross_op(input, other)
 
 
+def einsum(equation, *operands):
+    r"""
+    Sums the product of the elements of the input Tensor along
+    dimensions specified notation based on the Einstein summation convention(Einsum).
+    You can use this operator to perform diagonal, reducesum, transpose, matmul, mul, inner product operations, etc.
+
+    Args:
+        equation (str): Notation based on the Einstein summation convention, represent the operation you want to do.
+            the value can contain only letters, commas, ellipsis and arrow.
+            The letters represent input tensor dimension, commas represent separate tensors, ellipsis indicates
+            the tensor dimension that you do not care about, the left of the arrow indicates the input tensors,
+            and the right of it indicates the desired output dimension.
+        operands (Tensor): Input tensor used for calculation. The dtype of the tensor must be the same.
+
+    Returns:
+        Tensor, the shape of it can be obtained from the `equation` , and the dtype is the same as input tensors.
+
+    Raises:
+        TypeError: If `equation` is invalid, or the `equation` does not match the input tensor.
+
+    Supported Platforms:
+        ``GPU``
+
+    Examples:
+        >>> x = Tensor(np.array([1.0, 2.0, 4.0]), mindspore.float32)
+        >>> equation = "i->"
+        >>> output = ops.einsum(equation, x)
+        >>> print(output)
+        [7.]
+        >>>
+        >>> x = Tensor(np.array([1.0, 2.0, 4.0]), mindspore.float32)
+        >>> y = Tensor(np.array([2.0, 4.0, 3.0]), mindspore.float32)
+        >>> equation = "i,i->i"
+        >>> output = ops.einsum(equation, x, y)
+        >>> print(output)
+        [ 2. 8. 12.]
+        >>>
+        >>> x = Tensor(np.array([[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]]), mindspore.float32)
+        >>> y = Tensor(np.array([[2.0, 3.0], [1.0, 2.0], [4.0, 5.0]]), mindspore.float32)
+        >>> equation = "ij,jk->ik"
+        >>> output = ops.einsum(equation, x, y)
+        >>> print(output)
+        [[16. 22.]
+        [37. 52.]]
+        >>>
+        >>> x = Tensor(np.array([[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]]), mindspore.float32)
+        >>> equation = "ij->ji"
+        >>> output = ops.einsum(equation, x)
+        >>> print(output)
+        [[1. 4.]
+        [2. 5.]
+        [3. 6.]]
+        >>>
+        >>> x = Tensor(np.array([[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]]), mindspore.float32)
+        >>> equation = "ij->j"
+        >>> output = ops.einsum(equation, x)
+        >>> print(output)
+        [5. 7. 9.]
+        >>>
+        >>> x = Tensor(np.array([[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]]), mindspore.float32)
+        >>> equation = "...->"
+        >>> output = einsum(equation, x)
+        >>> print(output)
+        [21.]
+        >>>
+        >>> x = Tensor(np.array([1.0, 2.0, 3.0]), mindspore.float32)
+        >>> y = Tensor(np.array([2.0, 4.0, 1.0]), mindspore.float32)
+        >>> equation = "j,i->ji"
+        >>> output = ops.einsum(equation, x, y)
+        >>> print(output)
+        [[ 2. 4. 1.]
+        [ 4. 8. 2.]
+        [ 6. 12. 3.]]
+    """
+    return _get_cache_prim(P.Einsum)(equation)(operands)
+
+
 def erfinv(input):
     r"""
     Computes the inverse error function of input. The inverse error function is defined in the range `(-1, 1)` as:
@@ -8966,6 +9051,118 @@ def igammac(input, other):
     """
     igammac_op = _get_cache_prim(Igammac)()
     return igammac_op(input, other)
+
+
+def lgamma(x):
+    r"""
+    Computes the natural logarithm of the absolute value of the gamma function on input.
+
+    .. math::
+        \text{out}_{i} = \ln \Gamma(|\text{input}_{i}|)
+
+    Args:
+        x (Tensor): The input tensor. With type of float16 or float32 or float64.
+
+    Returns:
+        Tensor, has the same dtype as `x`.
+
+    Raises:
+        TypeError: If x is not a Tensor.
+        TypeError: If dtype of `x` is not float16 or float32 or float64.
+
+    Supported Platforms:
+        ``GPU`` ``CPU``
+
+    Examples:
+        >>> x = Tensor(np.array([0.5, 3.2, 8.5]), mindspore.float32)
+        >>> lgamma = ops.Lgamma()
+        >>> output = lgamma(x)
+        >>> print(output)
+        [0.5723649 0.8854049 9.549267 ]
+    """
+    lgamma_op = _get_cache_prim(P.Lgamma)()
+    return lgamma_op(x)
+
+
+def digamma(x):
+    r"""
+    Computes the grad of the lgamma function on input.
+
+    .. math::
+        P(x) = grad(ln(gamma(x)))
+
+    .. warning::
+        This is an experimental prototype that is subject to change and/or deletion.
+
+    Args:
+        x (Tensor): The input tensor. With type of float16 or float32 or float64.
+
+    Returns:
+        Tensor, has the same dtype as `x`.
+
+    Raises:
+        TypeError: If `x` is not a Tensor.
+        TypeError: If dtype of `x` is not float16 or float32 or float64.
+
+    Supported Platforms:
+        ``GPU`` ``CPU``
+
+    Examples:
+        >>> x = Tensor(np.array([1.5, 0.5, 9]).astype(np.float16))
+        >>> digamma = P.Digamma()
+        >>> output = digamma(x)
+        >>> print(output)
+        [ 0.0365 -1.964   2.14  ]
+    """
+    digamma_op = _get_cache_prim(P.Digamma)()
+    return digamma_op(x)
+
+
+def polygamma(a, x):
+    r"""
+    Computes the :math:`a^{th}` derivative of the polygamma function on `x`.
+
+    .. math::
+        \psi^{(a)}(x) = \frac{d^{(a)}}{dx^{(a)}} \psi(x)
+
+    Args:
+        a (Tensor): the order of the polygamma function, types: int32, int64, the shape of a is 0.
+        x (Tensor): the tensor to compute the polygamma function.
+
+    Returns:
+        Tensor, has the same dtype as `x`.
+
+    Raises:
+        TypeError: If x is not a Tensor.
+        TypeError: If dtype of input x is not one of: float16, float32, float64.
+        TypeError: If dtype of input a is not one of: int32, int64.
+        TypeError: If shape of input a is not 0.
+
+    Supported Platforms:
+        ``GPU`` ``CPU``
+
+    Examples:
+        >>> x = Tensor(np.array([1.0, -0.5]), mindspore.float32)
+        >>> a = Tensor(np.array(1), mindspore.int64)
+        >>> polygamma = ops.Polygamma()
+        >>> output = polygamma(a, x)
+        >>> print(output)
+        [1.644934 8.934802]
+        >>> a = Tensor(np.array(2), mindspore.int64)
+        >>> output = polygamma(a, x)
+        >>> print(output)
+        [-2.404114  -0.8287967]
+        >>> a = Tensor(np.array(3), mindspore.int64)
+        >>> output = polygamma(a, x)
+        >>> print(output)
+        [  6.4939404 193.40909  ]
+        >>> a = Tensor(np.array(4), mindspore.int64)
+        >>> output = polygamma(a, x)
+        >>> print(output)
+        [-24.886265   -3.4742498]
+    """
+    polygamma_op = _get_cache_prim(P.Polygamma)()
+    return polygamma_op(a, x)
 
 
 def isinf(input):
@@ -9314,7 +9511,7 @@ def sum(x, dim=None, keepdim=False, *, dtype=None):
     Returns:
        A Tensor, sum of elements over a given dim in `x`.
 
-    Raise:
+    Raises:
         TypeError: If `x` is not a Tensor.
         TypeError: If `dim` is not an int.
         ValueError: If `dim` is not in the range :math:`[-x.ndim, x.ndim)` .
@@ -9410,6 +9607,8 @@ __all__ = [
     'mul',
     'multiply',
     'nan_to_num',
+    'digamma',
+    'lgamma',
     'tensor_div',
     'div',
     'divide',
@@ -9542,6 +9741,7 @@ __all__ = [
     'atleast_2d',
     'cartesian_prod',
     'atleast_3d',
+    'view_as_real',
     'vstack',
     'combinations',
     'dist',
@@ -9569,6 +9769,7 @@ __all__ = [
     'cholesky_inverse',
     'conj',
     'cross',
+    'einsum',
     'erfinv',
     'less_equal',
     'cumprod',

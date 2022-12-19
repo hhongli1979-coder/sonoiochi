@@ -28,7 +28,11 @@ namespace opt {
 using kernel::KernelBuildInfoPtr;
 using kernel::KernelObjectType;
 
-static std::map<KernelObjectType, std::string> kObjectTypeToString = {{KernelObjectType::TENSOR, "tensor"},
+// This attribute represents this node's output is already expanded.
+constexpr char kTupleUnfoldExpanded[] = "tuple_unfold_expanded";
+
+static std::map<KernelObjectType, std::string> kObjectTypeToString = {{KernelObjectType::UNKNOWN_TYPE, "unknown"},
+                                                                      {KernelObjectType::TENSOR, "tensor"},
                                                                       {KernelObjectType::SCALAR, "scalar"},
                                                                       {KernelObjectType::TUPLE, "tuple"},
                                                                       {KernelObjectType::TUPLE_UNFOLD, "tuple_unfold"}};
@@ -41,8 +45,7 @@ struct ObjectTypePair {
   KernelObjectType needed_input_type;
 
   std::string to_string() const {
-    if (kObjectTypeToString.find(current_input_type) == kObjectTypeToString.end() ||
-        kObjectTypeToString.find(needed_input_type) == kObjectTypeToString.end()) {
+    if (kObjectTypeToString.count(current_input_type) == 0 || kObjectTypeToString.count(needed_input_type) == 0) {
       MS_LOG(EXCEPTION) << "The current input object type " << current_input_type << " or needed input object type "
                         << needed_input_type << " is not valid.";
     }
@@ -70,6 +73,9 @@ struct ObjectTypePair {
 using ProcessTypeTransformFunc = std::function<AnfNodePtrList(const FuncGraphPtr &func_graph, const AnfNodePtr &input,
                                                               const CNodePtr &node, bool *new_prim)>;
 
+// Kernel object type for newly created virtual node should be set.
+void SetObjTypeForTupleGetItemNode(const AnfNodePtr &node);
+
 // SplitTupleInputs methods refer to the pass ConvertTupleInputToDynamicInput. It unfolds tuple inputs and returns the
 // unfolded inputs nodes.
 int64_t SplitTupleInputs(const FuncGraphPtr &graph, const AnfNodePtr &tuple_input,
@@ -77,6 +83,10 @@ int64_t SplitTupleInputs(const FuncGraphPtr &graph, const AnfNodePtr &tuple_inpu
 
 // Create the new cnode which will replace the original cnode.
 AnfNodePtr CreateNewNode(const FuncGraphPtr &func_graph, const AnfNodePtrList &input_list, const CNodePtr &origin_node);
+
+// The dynamic input size and real input size should match.
+// This method checks input size of new_cnode and origin_node.
+void CheckDynamicInputSize(const CNodePtr &new_cnode, const CNodePtr &origin_node);
 
 // Update new cnode's kernel build info according to the original cnode.
 // Mainly update the inputs/outputs device types and kernel object types.

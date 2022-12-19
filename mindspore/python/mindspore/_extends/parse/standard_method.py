@@ -219,6 +219,14 @@ def bincount(x, weights=None, minlength=0):
     return F.bincount(x, weights, minlength)
 
 
+def H(x):
+    """Returns a view of a matrix (2-D tensor) conjugated and transposed."""
+    output = x.swapaxes(0, 1)
+    if x.dtype in (mstype.complex64, mstype.complex128):
+        return output.conj()
+    return output
+
+
 def size_(x):
     """
     Return the number of elements in tensor `x`.
@@ -1366,6 +1374,20 @@ def diagonal(x, offset=0, axis1=0, axis2=1):
     size += (last_dim_end,)
     res = F.tensor_slice(res, begin, size)
     return res.astype(dtype)
+
+
+def digamma(x):
+    """
+    Computes the logarithmic derivative of the gamma function on input.
+    """
+    return F.digamma(x)
+
+
+def lgamma(x):
+    """
+    Computes the natural logarithm of the absolute value of the gamma function on input.
+    """
+    return F.lgamma(x)
 
 
 def i0(x):

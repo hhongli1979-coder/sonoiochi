@@ -199,7 +199,7 @@ void OptimizeNopNode(KernelGraph *graph) {
   std::vector<CNodePtr> nop_nodes_need_set_ref;
   std::set<AnfNodePtr> nop_nodes_need_eliminated;
 
-  // Skip the graph mode or dynamic shape.
+  // Skip the graph mode.
   if (graph->is_graph_run_mode()) {
     return;
   }
@@ -242,6 +242,10 @@ void OptimizeNopNode(KernelGraph *graph) {
     // The device address of parameter as input may be not the running used in the heterogeneous or control flow
     // scenarios, and not set the ref node.
     if (origin_pair.first->isa<Parameter>() || origin_pair.first->isa<ValueNode>()) {
+      continue;
+    }
+    // The ref node cannot be set for node pairs from different device target(appears in the kernel backoff scene).
+    if (AnfAlgo::FetchDeviceTarget(origin_pair.first, graph) != AnfAlgo::FetchDeviceTarget(ref_node, graph)) {
       continue;
     }
     MS_LOG(INFO) << "The reference relation of nopnode " << ref_node->fullname_with_scope() << ", index: " << 0
@@ -378,6 +382,58 @@ GraphId GraphCompiler::CompileGraph(const GraphSegmentPtr &segment, const AnfNod
   AnfAlgo::UpdateGraphValidRefPair(graph);
 
   SetRunGraphBySingleOpFlag(graph);
+
+  MS_LOG(INFO) << "Status record: end compile graph. graph id: " << graph_id;
+  return graph_id;
+}
+
+GraphId GraphCompiler::CompileDynamicGraph(const GraphSegmentPtr &segment, const AnfNodePtrList &outputs,
+                                           const DeviceContext *device_context) {
+  MS_EXCEPTION_IF_NULL(session_);
+  MS_EXCEPTION_IF_NULL(segment);
+  MS_EXCEPTION_IF_NULL(device_context);
+  MS_LOG(INFO) << "Status record: start compile graph.";
+  auto nodes = segment->nodes_;
+  auto device_terget = device_context->GetDeviceType();
+  // Generate kernel graph.
+  KernelGraphPtr graph = session_->ConstructKernelGraph(nodes, outputs, device_terget, true, false);
+  MS_EXCEPTION_IF_NULL(graph);
+
+  graph->set_flag(kAttrMutableKernel, true);
+
+  opt::EliminateIllegalDataTypePass(graph);
+  // Unify the MindIR, must be before of the graph optimization.
+  auto deprecated_kernel_executor =
+    dynamic_cast<device::DeprecatedKernelExecutor *>(device_context->kernel_executor_.get());
+  if (deprecated_kernel_executor != nullptr) {
+    deprecated_kernel_executor->UnifyMindIR(graph);
+  } else {
+    opt::CommonUnifyMindIR(graph);
+  }
+
+  // The graph common optimization.
+  graph->UpdateGraphAquireGilAttr();
+  opt::BackendCommonOptimization(graph);
+  graph->SetInputNodes();
+  auto manager = MakeManager({graph});
+  if (manager) {
+    manager->AddFuncGraph(graph);
+    graph->set_manager(manager);
+  }
+  session_->SetInputNodeUsage(graph, manager);
+  graph->SetOptimizerFlag();
+  graph->set_run_mode(device::RunMode::kKernelMode);
+
+  // Graph kernel does not support pynative mode now, print a warning here.
+  graphkernel::GraphKernelFlags::GetInstance().CheckSupport();
+
+  GraphId graph_id = graph->graph_id();
+  graph->set_root_graph_id(graph_id);
+  session_->DumpGraphs({graph});
+
+  auto exec_nodes = graph->execution_order();
+  std::for_each(exec_nodes.begin(), exec_nodes.end(),
+                [](const CNodePtr &node) { common::AnfAlgo::SetNodeAttr(kAttrMutableKernel, MakeValue(true), node); });
 
   MS_LOG(INFO) << "Status record: end compile graph. graph id: " << graph_id;
   return graph_id;
@@ -533,11 +589,6 @@ GraphId GraphCompiler::CompileGraphImpl(const KernelGraphPtr &graph, const Devic
   DumpJsonParser::GetInstance().UpdateNeedDumpKernels(*graph.get());
 #endif
 
-#if defined(__linux__) && defined(WITH_BACKEND)
-  // Set device address for embedding cache parameter, only enable when enable embedding cache mode.
-  EmbeddingCacheScheduler::GetInstance().SetEmbedCachedParamAddress(device_context, graph);
-#endif
-
   // dynamic shape pass of graphmode
   auto kernel_graph = graph->cast<KernelGraphPtr>();
   MS_EXCEPTION_IF_NULL(kernel_graph);
@@ -555,6 +606,12 @@ GraphId GraphCompiler::CompileGraphImpl(const KernelGraphPtr &graph, const Devic
 
   // Create device address for all anf nodes of graph.
   CreateDeviceAddress(graph, device_context);
+
+#if defined(__linux__) && defined(WITH_BACKEND)
+  // Set device address for embedding cache parameter, only enable when enable embedding cache mode.
+  // `CreateDeviceAddress` should execute before this step.
+  EmbeddingCacheScheduler::GetInstance().SetEmbedCachedParamAddress(device_context, graph);
+#endif
 
   SetSummaryNodesRefCount(graph.get());
 #ifdef ENABLE_DUMP_IR
@@ -631,10 +688,10 @@ void GraphCompiler::GetSingleOpRunInfoAndGraphInfo(const CNodePtr &kernel, const
   MS_EXCEPTION_IF_NULL(session_);
   MS_EXCEPTION_IF_NULL(graph_info);
   *op_run_info = session_->GetSingleOpRunInfo(kernel, *graph_info, tensor_info, graph_output_info);
+  (*op_run_info)->base_op_run_info.use_dynamic_shape_process = use_dynamic_shape_process;
   session_->GetSingleOpGraphInfo(kernel, tensor_info, graph_info, *op_run_info);
   MS_EXCEPTION_IF_NULL(*op_run_info);
   (*op_run_info)->base_op_run_info.graph_info = *graph_info;
-  (*op_run_info)->base_op_run_info.use_dynamic_shape_process = use_dynamic_shape_process;
 }
 
 void GraphCompiler::CalculateRefCount(const KernelGraphPtr &graph, std::map<KernelWithIndex, size_t> *ref_count) const {

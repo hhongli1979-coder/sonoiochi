@@ -24,6 +24,8 @@ import mindspore.common.dtype as mstype
 from mindspore.ops import operations as P
 from mindspore.ops.primitive import constexpr
 import mindspore.ops.function as ops
+from mindspore.ops import functional as F
+from mindspore.ops.operations._inner_ops import DynamicBroadcastTo
 
 from mindspore.ops.operations.array_ops import (
     UniqueConsecutive,
@@ -112,6 +114,7 @@ def get_x_shape(x_shape):
     return (s,)
 
 
+#TODO: remove comment
 @constexpr
 def _check_attr_dtype(param_name, input_dtype, allow_dtypes, cls_name):
     validator.check_value_type(param_name, input_dtype, allow_dtypes, cls_name)
@@ -351,18 +354,20 @@ def hamming_window(window_length, periodic=True, alpha=0.54, beta=0.46, *, dtype
         [[0.08 0.39785218 0.91214782  0.91214782  0.39785218 0.08]]
     """
     if not isinstance(window_length, int):
-        raise TypeError(f"For array function 'hamming_window', 'window_length' must be int, but got \
-            {type(window_length)}.")
+        raise TypeError(f"For array function 'hamming_window', 'window_length' must be int, but got" \
+            f" {type(window_length)}.")
     if window_length < 0:
-        raise ValueError("For array function 'hamming_window', 'window_length' must be non negative number.")
+        raise ValueError(f"For array function 'hamming_window', 'window_length' must be non negative number.")
     if not isinstance(periodic, bool):
-        raise TypeError("For array function 'hamming_window', 'periodic' must be bool, but got {type(periodic)}.")
+        raise TypeError(f"For array function 'hamming_window', 'periodic' must be bool, but got {type(periodic)}.")
     if not isinstance(alpha, float):
-        raise TypeError("For array function 'hamming_window', 'alpha' must be float, but got {type(alpha)}.")
+        raise TypeError(f"For array function 'hamming_window', 'alpha' must be float, but got {type(alpha)}.")
     if not isinstance(beta, float):
-        raise TypeError("For array function 'hamming_window', 'beta' must be float, but got {type(beta)}.")
+        raise TypeError(f"For array function 'hamming_window', 'beta' must be float, but got {type(beta)}.")
     if window_length <= 1:
         return Tensor(np.ones(window_length))
+    if dtype is not None and dtype not in mstype.all_types:
+        raise TypeError(f"For array function 'hamming_window', 'dtype' must be a MindSpore data type.")
 
     if periodic:
         window_length += 1
@@ -1370,6 +1375,7 @@ def flatten(input_x):
     return _flatten(input_x)
 
 
+#TODO: remove comment
 @constexpr
 def _check_select_type_match(scalar, tensor_type, scalar_name, tensor_name):
     if isinstance(scalar, int) and tensor_type != mstype.int32:
@@ -1380,12 +1386,7 @@ def _check_select_type_match(scalar, tensor_type, scalar_name, tensor_name):
                         f"then the input[{tensor_name}] must be a Tensor of float32.")
 
 
-@constexpr
-def _check_select_shape_match(input_shape, cond_shape, tensor_name):
-    if input_shape != cond_shape:
-        raise ValueError(f"For functional operator[select], the cond shape must be same as {tensor_name} shape.")
-
-
+#TODO: remove comment
 @constexpr
 def _check_select_type(is_cond_tensor, is_x_scalar, is_y_scalar, is_x_tensor, is_y_tensor):
     if not is_cond_tensor:
@@ -1459,7 +1460,6 @@ def select(cond, x, y):
     input_x = x
     input_y = y
     if is_x_scalar:
-        _check_select_shape_match(y.shape, cond.shape, "y")
         _check_select_type_match(x, y.dtype, "x", "y")
         input_x = zeros_like_(y) + x
         if isinstance(x, int):
@@ -1468,7 +1468,6 @@ def select(cond, x, y):
             input_x = cast_(input_x, mstype.float32)
 
     if is_y_scalar:
-        _check_select_shape_match(x.shape, cond.shape, "x")
         _check_select_type_match(y, x.dtype, "y", "x")
         input_y = zeros_like_(x) + y
         if isinstance(y, int):
@@ -3981,6 +3980,9 @@ def broadcast_to(x, shape):
         [[1. 1.]
          [2. 2.]]
     """
+    if  isinstance(shape, Tensor) or F.is_sequence_value_unknown(shape):
+        _dyn_broadcast_to = _get_cache_prim(DynamicBroadcastTo)()
+        return _dyn_broadcast_to(x, shape)
     _broadcast_to = _get_cache_prim(P.BroadcastTo)(shape)
     return _broadcast_to(x)
 
@@ -4856,6 +4858,10 @@ def vsplit(x, indices_or_sections):
          Tensor(shape=[1, 3], dtype=Float32, value=[[ 3.00000000e+00,  4.00000000e+00,  5.00000000e+00]]),
          Tensor(shape=[1, 3], dtype=Float32, value=[[ 6.00000000e+00,  7.00000000e+00,  8.00000000e+00]]))
     """
+    if not isinstance(x, Tensor):
+        raise TypeError(f'expect `x` is a Tensor, but got {type(x)}')
+    if x.ndim < 1:
+        raise ValueError(f'vsplit expect `x` is a Tensor with at least 1 dimension, but got {x.ndim}')
     return tensor_split(x, indices_or_sections, 0)
 
 
@@ -4882,6 +4888,11 @@ def hsplit(x, indices_or_sections):
          Tensor(shape=[2, 1], dtype=Float32, value=[[ 1.00000000e+00], [ 4.00000000e+00]]),
          Tensor(shape=[2, 1], dtype=Float32, value=[[ 2.00000000e+00], [ 5.00000000e+00]]))
     """
+    if not isinstance(x, Tensor):
+        raise TypeError(f'expect `x` is a Tensor, but got {type(x)}')
+    if x.ndim < 2:
+        raise ValueError(f'hsplit expect `x` is a Tensor with at least 2 dimension, but got {x.ndim}')
+
     return tensor_split(x, indices_or_sections, 1)
 
 
@@ -4908,6 +4919,11 @@ def dsplit(x, indices_or_sections):
          Tensor(shape=[1, 2, 1], dtype=Float32, value=[[[ 1.00000000e+00], [ 4.00000000e+00]]]),
          Tensor(shape=[1, 2, 1], dtype=Float32, value=[[[ 2.00000000e+00], [ 5.00000000e+00]]]))
     """
+    if not isinstance(x, Tensor):
+        raise TypeError(f'expect `x` is a Tensor, but got {type(x)}')
+    if x.ndim < 3:
+        raise ValueError(f'dsplit expect `x` is a Tensor with at least 3 dimension, but got {x.ndim}')
+
     return tensor_split(x, indices_or_sections, 2)
 
 
@@ -5309,6 +5325,7 @@ def expand(input_x, size):
     return expand_op(input_x, size)
 
 
+#TODO: remove comment
 @constexpr
 def _check_fold_param(param, param_name):
     """Check the parameters of fold op."""
@@ -5370,6 +5387,7 @@ def fold(input, output_size, kernel_size, dilation=1, padding=0, stride=1):
     return fold_op(input, output_size)
 
 
+#TODO: remove comment
 @constexpr
 def _check_unfold_params(param, param_name, param_size):
     """Check the parameters of unfold op."""
@@ -5436,6 +5454,7 @@ def unfold(input, kernel_size, dilation=1, padding=0, stride=1):
     return unfold_op(input)
 
 
+#TODO: remove comment
 @constexpr
 def _check_diagonal_axes(dim1, dim2, x_ndim):
     """Check the parameters of unfold op."""

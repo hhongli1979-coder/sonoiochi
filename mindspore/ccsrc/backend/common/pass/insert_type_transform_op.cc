@@ -21,9 +21,34 @@
 #include "backend/common/session/anf_runtime_algorithm.h"
 #include "include/common/utils/utils.h"
 #include "include/common/utils/anfalgo.h"
+#include "kernel/common_utils.h"
 
 namespace mindspore {
 namespace opt {
+const std::vector<PrimitivePtr> need_handled_types = {prim::kPrimMakeTuple, prim::kPrimTupleGetItem};
+
+void SetObjTypeForTupleGetItemNode(const AnfNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(node);
+  auto kernel_builder = std::make_shared<kernel::KernelBuildInfo::KernelBuildInfoBuilder>();
+  MS_EXCEPTION_IF_NULL(kernel_builder);
+
+  // First input of TupleGetItem must be TUPLE_UNFOLD.
+  // Second is the index.
+  std::vector<KernelObjectType> input_obj_types = {KernelObjectType::TUPLE_UNFOLD, KernelObjectType::TENSOR};
+
+  // Get actual output type of TupleGetItem node.
+  auto abs_type = AnfAlgo::GetAbstractObjectType(node->abstract());
+  std::vector<KernelObjectType> output_obj_types = {kernel::TypeIdToKernelObjectType(abs_type)};
+
+  kernel_builder->SetInputsKernelObjectType(input_obj_types);
+  kernel_builder->SetOutputsKernelObjectType(output_obj_types);
+
+  auto kernel_info = std::make_shared<device::KernelInfo>();
+  MS_EXCEPTION_IF_NULL(kernel_info);
+  node->set_kernel_info(kernel_info);
+  AnfAlgo::SetSelectKernelBuildInfo(kernel_builder->Build(), node.get());
+}
+
 int64_t SplitTupleInputs(const FuncGraphPtr &graph, const AnfNodePtr &tuple_input,
                          std::vector<AnfNodePtr> *plant_inputs) {
   MS_EXCEPTION_IF_NULL(graph);
@@ -37,7 +62,7 @@ int64_t SplitTupleInputs(const FuncGraphPtr &graph, const AnfNodePtr &tuple_inpu
     return -1;
   }
   MS_EXCEPTION_IF_NULL(plant_inputs);
-  auto input_size = common::AnfAlgo::GetOutputTensorNum(tuple_input);
+  auto input_size = AnfAlgo::GetOutputTensorNum(tuple_input);
   if (tuple_input->isa<CNode>() && common::AnfAlgo::CheckPrimitiveType(tuple_input, prim::kPrimMakeTuple)) {
     auto make_tuple = tuple_input->cast<CNodePtr>();
     MS_EXCEPTION_IF_NULL(make_tuple);
@@ -57,6 +82,10 @@ int64_t SplitTupleInputs(const FuncGraphPtr &graph, const AnfNodePtr &tuple_inpu
   }
   for (size_t index = 0; index < input_size; ++index) {
     auto dynamic_input_node = CreatTupleGetItemNode(graph, tuple_input, index);
+    MS_LOG(DEBUG) << "Create TupleGetItem node " << dynamic_input_node->fullname_with_scope() << " for tuple node "
+                  << tuple_input->fullname_with_scope();
+    // The virtual node's object types should be set.
+    SetObjTypeForTupleGetItemNode(dynamic_input_node);
     (void)plant_inputs->emplace_back(dynamic_input_node);
   }
   return input_size;
@@ -86,24 +115,41 @@ AnfNodePtr CreateNewNode(const FuncGraphPtr &func_graph, const AnfNodePtrList &i
   return new_cnode;
 }
 
+void CheckDynamicInputSize(const CNodePtr &new_cnode, const CNodePtr &origin_node) {
+  MS_EXCEPTION_IF_NULL(new_cnode);
+  MS_EXCEPTION_IF_NULL(origin_node);
+
+  // Original node should have same dyn_input_sizes and kernel object type size.
+  KernelBuildInfoPtr origin_kernel_build_info = AnfAlgo::GetSelectKernelBuildInfo(origin_node);
+  MS_EXCEPTION_IF_NULL(origin_kernel_build_info);
+
+  auto dyn_input_sizes = common::AnfAlgo::GetNodeAttr<std::vector<int64_t>>(origin_node, kAttrDynInputSizes);
+  size_t origin_inputs_kernel_obj_type_size = origin_kernel_build_info->GetAllOutputKernelObjectTypes().size();
+  if (dyn_input_sizes.size() != origin_inputs_kernel_obj_type_size) {
+    MS_LOG(EXCEPTION) << "Dynamic input size array is " << dyn_input_sizes << " with length " << dyn_input_sizes.size()
+                      << ". But input kernel object type size is " << origin_inputs_kernel_obj_type_size;
+  }
+
+  size_t total_input_size =
+    std::accumulate(dyn_input_sizes.begin(), dyn_input_sizes.end(), 0,
+                    [](size_t total, const auto &s) { return total + LongToSize((s < 0) ? 1 : s); });
+  size_t expanded_input_size = common::AnfAlgo::GetInputTensorNum(new_cnode);
+  if (total_input_size != expanded_input_size) {
+    MS_LOG(EXCEPTION) << "Total input size calculated by attr kAttrDynInputSizes is " << total_input_size
+                      << ". But new node's expanded input size is " << expanded_input_size;
+  }
+  MS_LOG(DEBUG) << "Dynamic input size is " << total_input_size << " for node " << new_cnode->fullname_with_scope();
+}
+
 void UpdateKernelBuildInfo(const CNodePtr &new_cnode, const CNodePtr &origin_node) {
   MS_EXCEPTION_IF_NULL(new_cnode);
   MS_EXCEPTION_IF_NULL(origin_node);
 
   // Inherit from origin kernel build info.
   KernelBuildInfoPtr origin_kernel_build_info = AnfAlgo::GetSelectKernelBuildInfo(origin_node);
+  MS_EXCEPTION_IF_NULL(origin_kernel_build_info);
   auto new_kernel_builder = std::make_shared<kernel::KernelBuildInfo::KernelBuildInfoBuilder>(origin_kernel_build_info);
-
-  // Construct new inputs info and set to the new kernel build info.
-  std::vector<std::string> inputs_device_format;
-  std::vector<TypeId> inputs_device_type;
-  size_t input_num = common::AnfAlgo::GetInputTensorNum(new_cnode);
-  for (size_t input_index = 0; input_index < input_num; ++input_index) {
-    inputs_device_format.push_back(AnfAlgo::GetOutputFormat(new_cnode->input(input_index + kSizeOne), kIndex0));
-    inputs_device_type.push_back(AnfAlgo::GetOutputDeviceDataType(new_cnode->input(input_index + kSizeOne), kIndex0));
-  }
-  new_kernel_builder->SetInputsFormat(inputs_device_format);
-  new_kernel_builder->SetInputsDeviceType(inputs_device_type);
+  MS_EXCEPTION_IF_NULL(new_kernel_builder);
 
   auto kernel_info = std::make_shared<device::KernelInfo>();
   MS_EXCEPTION_IF_NULL(kernel_info);
@@ -125,36 +171,57 @@ const AnfNodePtr InsertTypeTransformOp::Process(const FuncGraphPtr &func_graph, 
                                                 const EquivPtr &) const {
   MS_EXCEPTION_IF_NULL(func_graph);
   MS_EXCEPTION_IF_NULL(node);
-  if (!node->isa<CNode>() || !AnfUtils::IsRealKernel(node)) {
+  if (!node->isa<CNode>()) {
+    return nullptr;
+  }
+  if ((node->kernel_info() == nullptr) ||
+      (!dynamic_cast<device::KernelInfo *>(node->kernel_info())->has_build_info())) {
     return nullptr;
   }
 
-  if (common::AnfAlgo::CheckPrimitiveType(node, prim::kPrimCall) ||
-      common::AnfAlgo::CheckPrimitiveType(node, prim::kPrimPartial)) {
-    return nullptr;
-  }
-
-  auto needed_input_type_list = AnfAlgo::GetInputKernelObjectTypes(node);
   auto cnode = node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(cnode);
   AnfNodePtrList new_input_list = {common::AnfAlgo::GetCNodePrimitiveNode(cnode)};
-  for (size_t i = kIndex1; i < cnode->inputs().size(); i++) {
-    MS_LOG(DEBUG) << "Kernel object type of index " << i << " is "
-                  << kObjectTypeToString[needed_input_type_list[i - 1]];
-    // Get actually needed input kernel object type.
-    KernelObjectType needed_input_type = needed_input_type_list[i - 1];
+  // If kernel object types are matched, set this flag to true and new node will be created to replace original node.
+  bool matched = false;
+  for (size_t i = 0; i < common::AnfAlgo::GetInputNum(cnode); ++i) {
+    const auto &input_node = common::AnfAlgo::GetInputNode(cnode, i);
+    // Skip for monad input.
+    if (HasAbstractMonad(input_node)) {
+      new_input_list.push_back(input_node);
+      continue;
+    }
 
-    // Get current input's kernel object type.
-    auto current_input_type_list = AnfAlgo::GetOutputKernelObjectTypes(cnode->inputs()[i]);
-    KernelObjectType current_input_type = current_input_type_list[kIndex0];
+    const auto &real_input_node =
+      common::AnfAlgo::VisitKernelWithReturnType(input_node, 0, false, need_handled_types).first;
+    MS_EXCEPTION_IF_NULL(real_input_node);
+    if ((real_input_node->kernel_info() == nullptr) ||
+        (!dynamic_cast<device::KernelInfo *>(real_input_node->kernel_info())->has_build_info())) {
+      MS_LOG(ERROR) << node->fullname_with_scope() << " input index:" << i
+                    << ", input node:" << real_input_node->fullname_with_scope() << " doesn't have build info.";
+      new_input_list.push_back(input_node);
+      continue;
+    }
+
+    auto needed_input_type = AnfAlgo::GetInputKernelObjectType(node, i);
+    auto current_input_type = AnfAlgo::GetOutputKernelObjectType(real_input_node, 0);
+    if ((kObjectTypeToString.count(needed_input_type) == 0) || (kObjectTypeToString.count(current_input_type) == 0)) {
+      MS_LOG(EXCEPTION) << "The current input object type " << current_input_type << " or needed input object type "
+                        << needed_input_type << " is not valid for node " << node->fullname_with_scope()
+                        << " input index:" << i << ", input node:" << real_input_node->fullname_with_scope();
+    }
+    MS_LOG(DEBUG) << "The current input object type " << kObjectTypeToString[current_input_type]
+                  << " or needed input object type " << kObjectTypeToString[needed_input_type]
+                  << " is not valid for node " << node->fullname_with_scope() << " input index:" << i
+                  << ", input node:" << real_input_node->fullname_with_scope();
 
     ObjectTypePair type_pair = {current_input_type, needed_input_type};
     if (kTypePairToProcessFunc.count(type_pair) != 0) {
+      matched = true;
       MS_LOG(INFO) << "Kernel object type pair of input index " << (i - 1) << " for node "
                    << cnode->fullname_with_scope() << " is " << type_pair.to_string();
       bool new_prim = false;
-      AnfNodePtrList processed_input_list =
-        kTypePairToProcessFunc[type_pair](func_graph, cnode->inputs()[i], cnode, &new_prim);
+      AnfNodePtrList processed_input_list = kTypePairToProcessFunc[type_pair](func_graph, input_node, cnode, &new_prim);
       if (new_prim) {
         // If new primitive is created, replace the old one, which is the first element of the input list.
         new_input_list[kIndex0] = processed_input_list[kIndex0];
@@ -166,14 +233,17 @@ const AnfNodePtr InsertTypeTransformOp::Process(const FuncGraphPtr &func_graph, 
       }
     } else {
       // If this input type is valid, just push back the origin input.
-      new_input_list.push_back(cnode->inputs()[i]);
+      new_input_list.push_back(input_node);
     }
   }
 
-  // Create replacing node, update front-end node map, set kernel build info, inherit attributes, etc. These operations
-  // could rely on the origin CNode.
-  auto new_node = CreateNewNode(func_graph, new_input_list, cnode);
-  return new_node;
+  if (matched) {
+    // Create replacing node, update front-end node map, set kernel build info, inherit attributes, etc. These
+    // operations could rely on the origin CNode.
+    auto new_node = CreateNewNode(func_graph, new_input_list, cnode);
+    return new_node;
+  }
+  return nullptr;
 }
 
 AnfNodePtrList InsertTypeTransformOp::ProcessTupleUnfoldToTupleUnfold(const FuncGraphPtr &func_graph,
@@ -185,14 +255,17 @@ AnfNodePtrList InsertTypeTransformOp::ProcessTupleUnfoldToTupleUnfold(const Func
   // If the input needs to be skipped as ConvertTupleInputToDynamicInput does, return the input node itself for caller
   // to construct input list.
   bool is_bprop_cut = common::AnfAlgo::CheckPrimitiveType(node, prim::kPrimBpropCut);
-  bool skip = is_bprop_cut && input->abstract()->isa<abstract::AbstractSparseTensor>();
+  bool skip = (is_bprop_cut && input->abstract()->isa<abstract::AbstractSparseTensor>()) ||
+              IsPrimitiveCNode(node, prim::kPrimTupleGetItem);
   if (skip) {
     return {input};
   }
 
   AnfNodePtrList plant_inputs;
   int64_t unfold_num = SplitTupleInputs(func_graph, input, &plant_inputs);
-  MS_LOG(DEBUG) << "Tuple unfold input: " << input->fullname_with_scope() << " has " << unfold_num << " outputs.";
+  MS_LOG(DEBUG) << "Transform tuple unfold input: " << input->fullname_with_scope() << " to " << unfold_num
+                << " inputs.";
+
   return plant_inputs;
 }
 }  // namespace opt

@@ -1785,6 +1785,163 @@ Status ISTFT(const Eigen::MatrixXcd &stft_matrix, std::shared_ptr<Tensor> *outpu
 }
 
 template <typename T>
+Status Normalized(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output, int32_t n_fft,
+                  int32_t win_length, WindowType window) {
+  RETURN_UNEXPECTED_IF_NULL(input);
+  RETURN_UNEXPECTED_IF_NULL(output);
+  // window
+  std::shared_ptr<Tensor> ifft_win_tensor;
+  RETURN_IF_NOT_OK(Window(&ifft_win_tensor, window, win_length));
+  if (win_length == 1) {
+    RETURN_IF_NOT_OK(Tensor::CreateEmpty(TensorShape({1}), DataType(DataType::DE_FLOAT32), &ifft_win_tensor));
+    auto win = ifft_win_tensor->begin<float>();
+    *(win) = 1;
+  }
+  // pad window to match n_fft, and add a broadcasting axis
+  std::shared_ptr<Tensor> ifft_win_pad;
+  ifft_win_pad = ifft_win_tensor;
+  if (win_length < n_fft) {
+    RETURN_IF_NOT_OK(Tensor::CreateEmpty(TensorShape({n_fft}), DataType(DataType::DE_FLOAT32), &ifft_win_pad));
+    int pad_left = (n_fft - win_length) / TWO;
+    int pad_right = n_fft - win_length - pad_left;
+    RETURN_IF_NOT_OK(Pad<float>(ifft_win_tensor, &ifft_win_pad, pad_left, pad_right, BorderType::kConstant));
+  }
+  float win_sum = 0.;
+  for (auto iter_win = ifft_win_pad->begin<float>(); iter_win != ifft_win_pad->end<float>(); ++iter_win) {
+    win_sum += (*iter_win) * (*iter_win);
+  }
+  win_sum = std::sqrt(win_sum);
+  for (auto iter_input = input->begin<T>(); iter_input != input->end<T>(); ++iter_input) {
+    *iter_input = (*iter_input) * win_sum;
+  }
+  *output = input;
+  return Status::OK();
+}
+
+template <typename T>
+Status Transistft(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output, int32_t length, int32_t n_fft,
+                  int32_t win_length, int32_t hop_length, WindowType window, bool center, bool onesided) {
+  RETURN_UNEXPECTED_IF_NULL(output);
+  TensorShape input_shape = input->shape();
+  const int32_t kThreeAudioDim = 3;
+  auto m = n_fft / TWO + 1;
+  auto n = input_shape[-kDefaultAudioDim];
+  auto r = input_shape[-kThreeAudioDim];
+  auto size = r * n * input_shape[kThreeAudioDim];
+  // construct new tensor by input
+  std::shared_ptr<Tensor> istft_results;
+  for (int dim = 0; dim < input_shape[0]; dim++) {
+    // slice and squeeze the first dim
+    Tensor::TensorIterator<T> itr = input->begin<T>();
+    itr += dim * size;
+    // onesided
+    int a = onesided ? r : m;
+    // turn tensor to eigen matrixXcd
+    std::shared_ptr<Tensor> waveform;
+    Eigen::MatrixXcd stft_matrix(a, n);
+    for (int32_t index = 0; index < a; index++) {
+      for (int32_t cnt = 0; cnt < n; cnt++) {
+        if (itr < (dim + 1) * size + itr) {
+          T real = *(itr++);
+          T img = *(itr++);
+          stft_matrix(index, cnt) = std::complex<double>(real, img);
+        }
+      }
+    }
+    RETURN_IF_NOT_OK(ISTFT<T>(stft_matrix, &waveform, n_fft, hop_length, win_length, window, center, length));
+    if (input->shape().Rank() == TWO) {
+      // do not expand dim
+      istft_results = waveform;
+      continue;
+    }
+
+    if (istft_results != nullptr) {
+      RETURN_IF_NOT_OK(istft_results->InsertTensor({dim}, waveform));
+    } else {
+      RETURN_IF_NOT_OK(
+        Tensor::CreateEmpty(TensorShape({input_shape[0], waveform->shape()[0]}), waveform->type(), &istft_results));
+      RETURN_IF_NOT_OK(istft_results->InsertTensor({dim}, waveform));
+    }
+  }
+  *output = istft_results;
+  return Status::OK();
+}
+
+template <typename T>
+Status InverseSpectrogramImpl(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output, int32_t length,
+                              int32_t n_fft, int32_t win_length, int32_t hop_length, int32_t pad, WindowType window,
+                              bool normalized, bool center, BorderType pad_mode, bool onesided) {
+  RETURN_UNEXPECTED_IF_NULL(output);
+  // pack
+  TensorShape input_shape = input->shape();
+  std::vector output_shape = input_shape.AsVector();
+  TensorShape input_reshape({input->Size() / input_shape[-1] / input_shape[-2] / input_shape[-3], input_shape[-3],
+                             input_shape[-2], input_shape[-1]});
+  RETURN_IF_NOT_OK(input->Reshape(input_reshape));
+  // normalized
+  std::shared_ptr<Tensor> normal_out;
+  normal_out = input;
+  if (normalized) {
+    RETURN_IF_NOT_OK(Normalized<T>(input, &normal_out, n_fft, win_length, window));
+  }
+  // construct new tensor by input
+  std::shared_ptr<Tensor> final_results;
+  int32_t output_length = length == 0 ? (input_shape[-kDefaultAudioDim] - 1) * hop_length : length + TWO * pad;
+  RETURN_IF_NOT_OK(
+    Transistft<T>(normal_out, &final_results, output_length, n_fft, win_length, hop_length, window, center, onesided));
+  // remove padding from front and backs
+  TensorShape waveform_shape = final_results->shape();
+  auto dim1_size = waveform_shape[-1];
+  auto dim2_size = waveform_shape[-kDefaultAudioDim];
+  auto cols = waveform_shape[-1] - TWO * pad;
+  auto start = &*final_results->begin<T>();
+  auto dim = dim1_size * dim2_size;
+  std::shared_ptr<Tensor> waveform;
+  if (length != 0 && (pad > 0)) {
+    std::vector<float> result(dim2_size * cols);
+    int32_t index = 0;
+    for (auto i = 0; i < dim; i += dim1_size) {
+      int32_t cnt = 0;
+      for (auto itr = start + i + pad; cnt < cols; ++itr) {
+        result[index] = *itr;
+        ++index;
+        ++cnt;
+      }
+    }
+    TensorShape change_shape({dim2_size, cols});
+    RETURN_IF_NOT_OK(Tensor::CreateFromVector(result, change_shape, &waveform));
+  } else {
+    waveform = final_results;
+  }
+  // unpack
+  output_shape.pop_back();
+  output_shape.pop_back();
+  output_shape.pop_back();
+  output_shape.push_back(cols);
+  RETURN_IF_NOT_OK(waveform->Reshape(TensorShape(output_shape)));
+  *output = waveform;
+  return Status::OK();
+}
+
+Status InverseSpectrogram(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output, int32_t length,
+                          int32_t n_fft, int32_t win_length, int32_t hop_length, int32_t pad, WindowType window,
+                          bool normalized, bool center, BorderType pad_mode, bool onesided) {
+  RETURN_UNEXPECTED_IF_NULL(output);
+  RETURN_IF_NOT_OK(ValidateTensorShape("InverseSpectrogram",
+                                       input->shape().Size() > kDefaultAudioDim && input->IsComplex(),
+                                       "<..., freq, time, complex=2>"));
+  RETURN_IF_NOT_OK(ValidateTensorNumeric("InverseSpectrogram", input));
+  if (input->type().value() != DataType::DE_FLOAT64) {
+    RETURN_IF_NOT_OK(InverseSpectrogramImpl<float>(input, output, length, n_fft, win_length, hop_length, pad, window,
+                                                   normalized, center, pad_mode, onesided));
+  } else {
+    RETURN_IF_NOT_OK(InverseSpectrogramImpl<double>(input, output, length, n_fft, win_length, hop_length, pad, window,
+                                                    normalized, center, pad_mode, onesided));
+  }
+  return Status::OK();
+}
+
+template <typename T>
 Status GriffinLimImpl(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output, int32_t n_fft,
                       int32_t n_iter, int32_t win_length, int32_t hop_length, WindowType window_type, float power,
                       float momentum, int32_t length, bool rand_init, std::mt19937 rnd) {
@@ -2301,6 +2458,135 @@ Status MFCC(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *outpu
   RETURN_IF_NOT_OK(Tensor::CreateFromVector(out_temp, output_shape, output));
 
   return Status::OK();
+}
+
+template <typename T>
+Status PitchShiftImpl(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output, int32_t sample_rate,
+                      int32_t n_steps, int32_t bins_per_octave, int32_t n_fft, int32_t win_length, int32_t hop_length,
+                      WindowType window) {
+  DataType data_type = input->type();
+  // pack batch
+  TensorShape shape = input->shape();
+  int input_len = shape[-1];
+
+  RETURN_IF_NOT_OK(input->Reshape(TensorShape({input->Size() / input_len, input_len})));
+  std::shared_ptr<Tensor> spec_f;
+
+  RETURN_IF_NOT_OK(SpectrogramImpl<T>(input, &spec_f, 0, window, n_fft, hop_length, win_length, 0, false, true,
+                                      BorderType::kReflect, true));
+
+  std::shared_ptr<Tensor> phase_advance;
+  int spec_f_length = spec_f->shape()[-3];
+  RETURN_IF_NOT_OK(Linspace<T>(&phase_advance, 0, PI * hop_length, spec_f_length));
+  TensorShape pshape = phase_advance->shape();
+  RETURN_IF_NOT_OK(phase_advance->Reshape(TensorShape(phase_advance->shape().AppendDim(1))));
+  std::shared_ptr<Tensor> spec_stretch;
+  float a = static_cast<float>(-n_steps) / bins_per_octave;
+  float rate = pow(2, a);
+
+  RETURN_IF_NOT_OK(TimeStretch<T>(spec_f, &spec_stretch, rate, phase_advance));
+
+  int ori_len = shape[-1];
+  int len_stretch = round(ori_len / rate);
+  std::shared_ptr<Tensor> final_results;
+  TensorShape tshape = spec_stretch->shape();
+  TensorShape new_shape({tshape[0], tshape[-3], spec_stretch->Size() / tshape[-3] / tshape[0]});
+  RETURN_IF_NOT_OK(spec_stretch->Reshape(new_shape));
+  auto size = tshape[0] * tshape[-3] * spec_stretch->Size() / tshape[-3] / tshape[0];
+  Tensor::TensorIterator<T> itr = spec_stretch->begin<T>();
+
+  for (int dim = 0; dim < new_shape[0]; dim++) {
+    // slice and squeeze the first dim
+    const int row = -3;
+    const int col = -2;
+    Eigen::MatrixXcd rebuilt(tshape[row], tshape[col]);
+
+    for (int j = 0; j < tshape[row]; j++) {
+      for (int i = 0; i < tshape[col]; i++) {
+        if (itr < (dim + 1) * size + itr) {
+          T real = *(itr++);
+          T img = *(itr++);
+          rebuilt(j, i) = std::complex<double>(real, img);
+        }
+      }
+    }
+
+    std::shared_ptr<Tensor> waveform;
+
+    RETURN_IF_NOT_OK(ISTFT<T>(rebuilt, &waveform, n_fft, hop_length, win_length, window, true, len_stretch));
+
+    if (spec_stretch->shape().Rank() == TWO) {
+      // do not expand dim
+      final_results = waveform;
+      continue;
+    }
+
+    if (final_results != nullptr) {
+      RETURN_IF_NOT_OK(final_results->InsertTensor({dim}, waveform));
+    } else {
+      RETURN_IF_NOT_OK(
+        Tensor::CreateEmpty(TensorShape({new_shape[0], waveform->shape()[0]}), waveform->type(), &final_results));
+      RETURN_IF_NOT_OK(final_results->InsertTensor({dim}, waveform));
+    }
+  }
+
+  std::shared_ptr<Tensor> waveform_shift;
+  const int32_t lowpass_filter_width = 6;
+  const float rolloff = 0.99;
+  const int new_rate = static_cast<int>(sample_rate / rate);
+  const float beta = 14.769656459379492;
+
+  RETURN_IF_NOT_OK(Resample<T>(final_results, &waveform_shift, new_rate, sample_rate,
+                               ResampleMethod::kSincInterpolation, lowpass_filter_width, rolloff, beta));
+
+  int shift_len = waveform_shift->shape()[-1];
+  std::shared_ptr<Tensor> waveform_end;
+  if (shift_len > ori_len) {
+    int32_t waveform_length = waveform_shift->shape()[-1];
+    int32_t num_waveform = waveform_shift->Size() / waveform_length;
+    auto ind = waveform_shift->begin<T>();
+    for (int i = 0; i < num_waveform; i++) {
+      std::shared_ptr<Tensor> wave_final;
+      RETURN_IF_NOT_OK(Tensor::CreateEmpty(TensorShape({ori_len}), input->type(), &wave_final));
+      if (i != 0) ind += shift_len - ori_len;
+      for (auto atr = wave_final->begin<T>(); atr != wave_final->end<T>(); atr++) {
+        *atr = *(ind++);
+      }
+      if (waveform_end != nullptr) {
+        RETURN_IF_NOT_OK(waveform_end->InsertTensor({i}, wave_final));
+      } else {
+        RETURN_IF_NOT_OK(Tensor::CreateEmpty(TensorShape({num_waveform, ori_len}), wave_final->type(), &waveform_end));
+        RETURN_IF_NOT_OK(waveform_end->InsertTensor({i}, wave_final));
+      }
+    }
+  } else {
+    RETURN_IF_NOT_OK(Pad<T>(waveform_shift, &waveform_end, 0, ori_len - shift_len, BorderType::kConstant));
+  }
+
+  auto output_shape = shape.AsVector();
+  output_shape.pop_back();
+  output_shape.push_back(waveform_end->shape()[-1]);
+  RETURN_IF_NOT_OK(waveform_end->Reshape(TensorShape(output_shape)));
+  *output = waveform_end;
+  return Status::OK();
+}
+
+Status PitchShift(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output, int32_t sample_rate,
+                  int32_t n_steps, int32_t bins_per_octave, int32_t n_fft, int32_t win_length, int32_t hop_length,
+                  WindowType window) {
+  RETURN_UNEXPECTED_IF_NULL(input);
+  RETURN_UNEXPECTED_IF_NULL(output);
+  RETURN_IF_NOT_OK(ValidateLowRank("PitchShift", input, kMinAudioDim, "<..., time>"));
+  RETURN_IF_NOT_OK(ValidateTensorNumeric("PitchShift", input));
+  if (input->type().value() == DataType::DE_FLOAT64) {
+    return PitchShiftImpl<double>(input, output, sample_rate, n_steps, bins_per_octave, n_fft, win_length, hop_length,
+                                  window);
+  } else {
+    std::shared_ptr<Tensor> waveform;
+    RETURN_IF_NOT_OK(TypeCast(input, &waveform, DataType(DataType::DE_FLOAT32)));
+    return PitchShiftImpl<float>(waveform, output, sample_rate, n_steps, bins_per_octave, n_fft, win_length, hop_length,
+                                 window);
+  }
 }
 }  // namespace dataset
 }  // namespace mindspore

@@ -55,6 +55,7 @@ struct MixedBitWeightQuantString {
 
 struct WeightQuantString {
   std::string dequant_strategy;
+  std::string update_mindir;
 };
 
 struct FullQuantString {
@@ -83,6 +84,7 @@ struct AclOptionCfgString {
   std::string buffer_optimize;
   std::string insert_op_config_file_path;
   std::string dynamic_image_size;
+  std::string aoe_mode;
 };
 
 struct MicroParamString {

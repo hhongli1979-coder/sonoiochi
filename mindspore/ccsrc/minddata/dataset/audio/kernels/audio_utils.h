@@ -425,7 +425,7 @@ Status CreateFbanks(std::shared_ptr<Tensor> *output, int32_t n_freqs, float f_mi
   // min_log_hz, min_log_mel, logstep and f_sp are the const of the mel value equation.
   const double min_log_hz = 1000.0;
   const double min_log_mel = 1000 / (200.0 / 3);
-  const double logstep = log2(6.4) / 27.0;
+  const double logstep = log(6.4) / 27.0;
   const double f_sp = 200.0 / 3;
 
   // hez_to_mel_c and mel_to_hz_c are the const coefficient of mel frequency cepstrum.
@@ -447,11 +447,11 @@ Status CreateFbanks(std::shared_ptr<Tensor> *output, int32_t n_freqs, float f_mi
   } else {
     m_min = (f_min - 0.0) / f_sp;
     m_max = (f_max - 0.0) / f_sp;
-    if (m_min >= min_log_hz) {
-      m_min = min_log_mel + log2(f_min / min_log_hz) / logstep;
+    if (f_min >= min_log_hz) {
+      m_min = min_log_mel + log(f_min / min_log_hz) / logstep;
     }
-    if (m_max >= min_log_hz) {
-      m_max = min_log_mel + log2(f_max / min_log_hz) / logstep;
+    if (f_max >= min_log_hz) {
+      m_max = min_log_mel + log(f_max / min_log_hz) / logstep;
     }
   }
 
@@ -757,6 +757,24 @@ Status InverseMelScale(const std::shared_ptr<Tensor> &input, std::shared_ptr<Ten
                        int32_t n_mels, int32_t sample_rate, float f_min, float f_max, int32_t max_iter,
                        float tolerance_loss, float tolerance_change, float sgd_lr, float sgd_momentum, NormType norm,
                        MelType mel_type, std::mt19937 rnd);
+
+/// \brief Create InverseSpectrogram for a raw audio signal.
+/// \param[in] input Input tensor.
+/// \param[out] output Output tensor.
+/// \param[in] length The output length of the waveform.
+/// \param[in] n_fft Size of FFT, creates n_fft // 2 + 1 bins.
+/// \param[in] win_length Window size.
+/// \param[in] hop_length Length of hop between STFT windows.
+/// \param[in] pad Two sided padding of signal.
+/// \param[in] window A function to create a window tensor that is applied/multiplied to each frame/window.
+/// \param[in] normalized Whether to normalize by magnitude after stft.
+/// \param[in] center Whether the signal in spectrogram was padded on both sides.
+/// \param[in] pad_mode Controls the padding method used when center is True.
+/// \param[in] onesided Controls whether spectrogram was used to return half of results to avoid redundancy.
+/// \return Status return code.
+Status InverseSpectrogram(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output, int32_t length,
+                          int32_t n_fft, int32_t win_length, int32_t hop_length, int32_t pad, WindowType window,
+                          bool normalized, bool center, BorderType pad_mode, bool onesided);
 
 /// \brief Decode mu-law encoded signal.
 /// \param input Tensor of shape <..., time>.
@@ -2195,6 +2213,21 @@ Status MFCC(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *outpu
             int32_t dct_type, bool log_mels, int32_t n_fft, int32_t win_length, int32_t hop_length, float f_min,
             float f_max, int32_t pad, int32_t n_mels, WindowType window, float power, bool normalized, bool center,
             BorderType pad_mode, bool onesided, NormType norm, NormMode norm_M, MelType mel_scale);
+
+/// \brief Shift the pitch of a waveform by steps.
+/// \param[in] input Input tensor.
+/// \param[out] output Output tensor.
+/// \param[in] sample_rate Sample rate of audio signal.
+/// \param[in] n_steps The steps to shift audio signal.
+/// \param[in] bins_per_octave The number of steps per octave
+/// \param[in] n_fft Size of FFT, creates n_fft // 2 + 1 bins.
+/// \param[in] win_length Window size.
+/// \param[in] hop_length Length of hop between STFT windows.
+/// \param[in] window A function to create a window tensor that is applied/multiplied to each frame/window.
+/// \return Status return code.
+Status PitchShift(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output, int32_t sample_rate,
+                  int32_t n_steps, int32_t bins_per_octave, int32_t n_fft, int32_t win_length, int32_t hop_length,
+                  WindowType window);
 }  // namespace dataset
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_MINDDATA_DATASET_AUDIO_KERNELS_AUDIO_UTILS_H_

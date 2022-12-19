@@ -135,6 +135,8 @@ void Quantile::set_dim(int64_t dim) { (void)AddAttr(kDim, api::MakeValue(dim)); 
 
 void Quantile::set_keepdim(bool keepdim) { (void)AddAttr(kKeepdim, api::MakeValue(keepdim)); }
 
+void Quantile::set_ignorenan(bool ignorenan) { (void)AddAttr(kIgnoreNan, api::MakeValue(ignorenan)); }
+
 int64_t Quantile::get_dim() const {
   auto value_ptr = GetAttr(kDim);
   return GetValue<int64_t>(value_ptr);
@@ -142,6 +144,11 @@ int64_t Quantile::get_dim() const {
 
 bool Quantile::get_keepdim() const {
   auto value_ptr = GetAttr(kKeepdim);
+  return GetValue<bool>(value_ptr);
+}
+
+bool Quantile::get_ignorenan() const {
+  auto value_ptr = GetAttr(kIgnoreNan);
   return GetValue<bool>(value_ptr);
 }
 
@@ -155,6 +162,24 @@ AbstractBasePtr QuantileInfer(const abstract::AnalysisEnginePtr &, const Primiti
   auto infer_shape = QuantileInferShape(primitive, input_args);
   return abstract::MakeAbstract(infer_shape, infer_type);
 }
-REGISTER_PRIMITIVE_EVAL_IMPL(Quantile, prim::kPrimQuantile, QuantileInfer, nullptr, true);
+
+// AG means auto generated
+class MIND_API AGQuantileInfer : public abstract::OpInferBase {
+ public:
+  BaseShapePtr InferShape(const PrimitivePtr &primitive,
+                          const std::vector<AbstractBasePtr> &input_args) const override {
+    return QuantileInferShape(primitive, input_args);
+  }
+
+  TypePtr InferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override {
+    return QuantileInferType(primitive, input_args);
+  }
+  AbstractBasePtr InferShapeAndType(const abstract::AnalysisEnginePtr &engine, const PrimitivePtr &primitive,
+                                    const std::vector<AbstractBasePtr> &input_args) const override {
+    return QuantileInfer(engine, primitive, input_args);
+  }
+};
+
+REGISTER_PRIMITIVE_OP_INFER_IMPL(Quantile, prim::kPrimQuantile, AGQuantileInfer, false);
 }  // namespace ops
 }  // namespace mindspore

@@ -75,10 +75,10 @@ abstract::TupleShapePtr GRUV2InferShape(const PrimitivePtr &primitive, const std
   auto x_shape = x_shape_map[kShape];
   auto h_shape = h_shape_map[kShape];
   auto seq_lengths_shape = seq_lengths_shape_map[kShape];
-  (void)CheckAndConvertUtils::CheckInteger("input dims", SizeToLong(x_shape.size()), kEqual, kGRUV2InputSize, op_name);
-  (void)CheckAndConvertUtils::CheckInteger("h dims", SizeToLong(h_shape.size()), kEqual, kGRUV2HSize, op_name);
-  (void)CheckAndConvertUtils::CheckInteger("seq_lengths dims", SizeToLong(seq_lengths_shape.size()), kEqual,
-                                           kGRUV2SeqLenSize, op_name);
+  (void)CheckAndConvertUtils::CheckInteger("input dims", x_shape.size(), kEqual, kGRUV2InputSize, op_name);
+  (void)CheckAndConvertUtils::CheckInteger("h dims", h_shape.size(), kEqual, kGRUV2HSize, op_name);
+  (void)CheckAndConvertUtils::CheckInteger("seq_lengths dims", seq_lengths_shape.size(), kEqual, kGRUV2SeqLenSize,
+                                           op_name);
   auto max_seq_lengths = x_shape[0];
   auto batch_size = x_shape[1];
   auto input_size = attr_map[kInputSize];
@@ -148,6 +148,24 @@ AbstractBasePtr GRUV2Infer(const abstract::AnalysisEnginePtr &, const PrimitiveP
 }
 
 MIND_API_OPERATOR_IMPL(GRUV2, BaseOperator);
-REGISTER_PRIMITIVE_EVAL_IMPL(GRUV2, prim::kPrimGRUV2, GRUV2Infer, nullptr, true);
+
+// AG means auto generated
+class MIND_API AGGRUV2Infer : public abstract::OpInferBase {
+ public:
+  BaseShapePtr InferShape(const PrimitivePtr &primitive,
+                          const std::vector<AbstractBasePtr> &input_args) const override {
+    return GRUV2InferShape(primitive, input_args);
+  }
+
+  TypePtr InferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override {
+    return GRUV2InferType(primitive, input_args);
+  }
+  AbstractBasePtr InferShapeAndType(const abstract::AnalysisEnginePtr &engine, const PrimitivePtr &primitive,
+                                    const std::vector<AbstractBasePtr> &input_args) const override {
+    return GRUV2Infer(engine, primitive, input_args);
+  }
+};
+
+REGISTER_PRIMITIVE_OP_INFER_IMPL(GRUV2, prim::kPrimGRUV2, AGGRUV2Infer, false);
 }  // namespace ops
 }  // namespace mindspore

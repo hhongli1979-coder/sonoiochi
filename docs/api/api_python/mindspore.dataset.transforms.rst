@@ -381,6 +381,7 @@ API样例中常用的导入模块如下：
     mindspore.dataset.audio.GriffinLim
     mindspore.dataset.audio.HighpassBiquad
     mindspore.dataset.audio.InverseMelScale
+    mindspore.dataset.audio.InverseSpectrogram
     mindspore.dataset.audio.LFCC
     mindspore.dataset.audio.LFilter
     mindspore.dataset.audio.LowpassBiquad
@@ -388,6 +389,7 @@ API样例中常用的导入模块如下：
     mindspore.dataset.audio.MaskAlongAxis
     mindspore.dataset.audio.MaskAlongAxisIID
     mindspore.dataset.audio.MelScale
+    mindspore.dataset.audio.MelSpectrogram
     mindspore.dataset.audio.MFCC
     mindspore.dataset.audio.MuLawDecoding
     mindspore.dataset.audio.MuLawEncoding
@@ -395,6 +397,7 @@ API样例中常用的导入模块如下：
     mindspore.dataset.audio.Phaser
     mindspore.dataset.audio.PhaseVocoder
     mindspore.dataset.audio.Resample
+    mindspore.dataset.audio.PitchShift
     mindspore.dataset.audio.RiaaBiquad
     mindspore.dataset.audio.SlidingWindowCmn
     mindspore.dataset.audio.SpectralCentroid

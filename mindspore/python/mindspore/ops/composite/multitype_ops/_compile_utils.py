@@ -21,7 +21,7 @@ from mindspore.ops import functional as F
 from mindspore.ops import operations as P
 from mindspore.ops.composite import base
 from mindspore.ops._primitive_cache import _get_cache_prim
-from mindspore.ops.operations._inner_ops import TensorCopySlices, SliceGetItem, DynamicBroadcastTo, \
+from mindspore.ops.operations._inner_ops import TensorCopySlices, SliceGetItem, \
     TopTypeof, issubclass_
 from mindspore.common import dtype as mstype
 from mindspore.common._register_for_tensor import tensor_operator_registry
@@ -33,7 +33,6 @@ slice_get_item = SliceGetItem()
 hyper_map = base.HyperMap()
 stack = P.Stack(axis=-1)
 copy_slice = TensorCopySlices()
-dynamic_broadcast_to = DynamicBroadcastTo()
 toptypeof = TopTypeof()
 
 
@@ -253,13 +252,9 @@ def tensor_itemset_by_tuple_with_number(data, tuple_index, nubmer_value):
 
 def _broadcast(broadcast_shape, x):
     """Broadcast tensor to the required shape."""
-    if not const_utils.check_two_shapes_need_broadcast(broadcast_shape, F.shape(x)):
+    if F.shape(x) == broadcast_shape:
         return x
-    multiples = const_utils.compute_multiples(F.shape(x), broadcast_shape)
-    if multiples:
-        x = F.reshape(x, const_utils.expanded_shape(F.shape(x), len(multiples) - F.rank(x)))
-        return F.tile(x, multiples)
-    return x
+    return F.broadcast_to(x, broadcast_shape)
 
 
 def _transform_indexing_tensor(broadcast_shape, final_shape, new_shape, item):
@@ -768,7 +763,7 @@ def _generate_updates_from_tensor(data, index, value, op_type):
         data_shape = F.dyn_shape(data)
         index_shape = F.dyn_shape(index)
         updates_shape = const_utils.generate_updates_shape(data_shape, index_shape, op_type, True)
-        updates = dynamic_broadcast_to(value, updates_shape)
+        updates = ops.broadcast_to(value, updates_shape)
         return updates
     updates_shape = const_utils.generate_updates_shape(data.shape, index.shape, op_type, False)
     need_broadcast = const_utils.check_two_shapes_need_broadcast(updates_shape, value.shape)
@@ -914,7 +909,7 @@ def tensor_copy_slice_from_slice(data, input_slice, value):
     if dim0_size >= data_shape[0]:
         dim0_size = data_shape[0:1]
     value_shape = P.Concat(-1)((dim0_size, data_shape[1:]))
-    value = dynamic_broadcast_to(value, value_shape)
+    value = ops.broadcast_to(value, value_shape)
     return copy_slice(data, value.astype(data.dtype), start_tensor, stop_tensor, step_tensor)
 
 
@@ -971,7 +966,7 @@ def tensor_copy_slice_from_tuple(data, tuple_index, value):
     if dim1_size > data_shape[1]:
         dim1_size = data_shape[1:2]
     value_shape = P.Concat(-1)((dim1_size, data_shape[2:]))
-    value = dynamic_broadcast_to(value, value_shape)
+    value = ops.broadcast_to(value, value_shape)
     return copy_slice(data, value.astype(data.dtype), start_tensor, stop_tensor, step_tensor)
 
 
@@ -1040,6 +1035,9 @@ def tensor_setitem_by_number_with_tensor(data, index, value):
         index = F.expand_dims(index, -1)
         return _tensor_setitem_by_int_tensor_with_tensor(data, index, value)
 
+    dim_size = data_shape[0]
+    if index < -dim_size or index >= dim_size:
+        raise IndexError(f'index {index} is out of bounds for axis 0 with size {dim_size}')
     index = const_utils.int_to_index(index, data_shape)
     value_shape = const_utils.tuple_slice(F.shape(index), None, -1)
     value = _broadcast(value_shape, value.astype(F.dtype(data)))
@@ -1064,7 +1062,7 @@ def tensor_setitem_by_ellipsis_with_tensor(data, value):
 
     if F.is_sequence_value_unknown(data_shape):
         data_shape = F.dyn_shape(data)
-        data = dynamic_broadcast_to(value, data_shape)
+        data = ops.broadcast_to(value, data_shape)
         return data
     value_shape = F.shape(value)
     source_shape = const_utils.get_source_shape(data_shape, value_shape)
@@ -1094,7 +1092,7 @@ def tensor_setitem_by_bool(data, index, value):
 
     if F.is_sequence_value_unknown(data_shape) and index:
         data_shape = F.dyn_shape(data)
-        data = dynamic_broadcast_to(value, data_shape)
+        data = ops.broadcast_to(value, data_shape)
         return data
     value_shape = F.shape(value)
     source_shape = const_utils.get_source_shape(data_shape, value_shape)

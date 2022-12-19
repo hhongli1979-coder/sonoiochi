@@ -183,13 +183,6 @@ class EmbeddingCachePrefetchActor : public ActorBase {
   // Link rpc operators and build network connection.
   void LinkRpcOperators();
 
-  // Build a CNode of embedding cache look up kernel(operator name: 'Gather'), which is used to look up local device
-  // embedding cache.
-  void BuildEmbeddingCacheLookupKernel();
-  // Build a CNode of embedding cache update kernel(operator name: 'ScatterUpdate'), which is used to update local
-  // device embedding cache.
-  void BuildEmbeddingCacheUpdateKernel();
-
   // Get dataset channel name.
   std::string channel_name();
   // Set dataset channel name.
@@ -199,6 +192,10 @@ class EmbeddingCachePrefetchActor : public ActorBase {
   // deletion. That is, push the non-hotspot embeddings on the local side to the remote, and pull the missing embeddings
   // on the local side from the remote.
   bool UpdateCache();
+
+  // Do lookup embedding table operation.
+  void LookupEmbeddingTable(size_t indices_num, size_t outer_dim_size, size_t first_dim_size, const float *input_addr,
+                            const int *indices_addr, float *output_addr);
 
   // Wait data channel ready.
   void WaitDataChannelInit();
@@ -227,29 +224,11 @@ class EmbeddingCachePrefetchActor : public ActorBase {
   // update kernel.
   size_t stream_id_{0};
 
-  // The embedding cache look up kernel node(operator name: 'Gather').
-  CNodePtr embedding_cache_lookup_node_{nullptr};
-  // The embedding cache update kernel node(operator name: 'ScatterUpdate').
-  CNodePtr embedding_cache_update_node_{nullptr};
-
-  // Cache embeding cache ops kernel graphs.
-  std::vector<KernelGraphPtr> embedding_cache_graphs_;
-
   // Full Embedding table row num, not less than the total number of feature ids.
   size_t vocab_size_{0};
 
   // Embedding cache size(row number of embedding cache) of local host cache.
   size_t local_host_cache_size_{0};
-
-  // Record the hash table meta info for all embedding tables.
-  std::map<std::string, HashTableInfo> hash_tables_;
-
-  // Record the public information of all device embedding cache tables, such as the mapping relationship of id to
-  // index, the information that needs to be updated (swap in and swap out), etc.
-  std::shared_ptr<EmbeddingDeviceCache> embedding_device_cache_{nullptr};
-  // Record the public information of all local host embedding cache tables, such as the mapping relationship of id to
-  // index, the information that needs to be updated (swap in and swap out), etc.
-  std::shared_ptr<EmbeddingHostCache> embedding_host_cache_{nullptr};
 
   // Statistics on the cache hit rate of the host and device and the information used to update cache.
   EmbeddingCacheStatisticsInfo statistics_info_;

@@ -585,6 +585,7 @@ TensorPtr CreateOutputTensor(const AnfNodePtr &output_node, size_t output_index)
 
 void MindRTBackend::RunGraphByActors(const ActorInfo &actor_info, const GraphCompilerInfo &graph_compiler_info,
                                      const VectorRef &args, VectorRef *outputs) {
+  MS_LOG(INFO) << "Start";
   WaitTaskFinish();
   auto inputs = GetRunGraphInputs(graph_compiler_info, args);
   MS_EXCEPTION_IF_NULL(graph_compiler_);
@@ -700,6 +701,7 @@ void MindRTBackend::RunGraphBySingleOp(const GraphCompilerInfo &graph_compiler_i
   auto &op_executor = runtime::OpExecutor::GetInstance();
   op_executor.Register([this]() { BatchBuildCallback(); });
 
+  MS_LOG(INFO) << "Start";
   MS_EXCEPTION_IF_NULL(graph_compiler_);
   const auto &graphs = graph_compiler_info.graphs_;
   auto inputs = GetRunGraphInputs(graph_compiler_info, args);
@@ -757,6 +759,9 @@ void MindRTBackend::RunGraphBySingleOp(const GraphCompilerInfo &graph_compiler_i
         graph_compiler_->GetSingleOpRunInfoAndGraphInfo(kernel, input_tensor_info, use_dynamic_shape_process,
                                                         &op_run_info, &graph_info, &graph_output_info);
         if (use_dynamic_shape_process) {
+          op_run_info->op_prim->AddAttr(kAttrMutableKernel, MakeValue(true));
+          op_run_info->op_prim->AddAttr(kAttrInputIsDynamicShape, MakeValue(true));
+          op_run_info->op_prim->AddAttr(kAttrOutputIsDynamicShape, MakeValue(true));
           RunOpDynamic(op_run_info, &op_outputs);
         } else {
           RunOp(op_run_info, &op_outputs);
@@ -770,6 +775,10 @@ void MindRTBackend::RunGraphBySingleOp(const GraphCompilerInfo &graph_compiler_i
     }
     WaitTaskFinish();
   }
+  if (is_dynamic_ || root_graph_->has_flag(kFlagUseDynamicShapeProcess)) {
+    ClearResource();
+  }
+  MS_LOG(INFO) << "End";
 }
 
 void MindRTBackend::RunGraphByCondition(const ActorInfo &actor_info, const GraphCompilerInfo &graph_compiler_info,
@@ -1349,6 +1358,7 @@ void MindRTBackend::RunOpImplDynamic(bool single_op_cache_hit, const OpCompilerI
 void MindRTBackend::RunOp(const session::BackendOpRunInfoPtr &op_run_info, VectorRef *outputs) {
   MS_EXCEPTION_IF_NULL(op_run_info);
   MS_EXCEPTION_IF_NULL(graph_compiler_);
+  MS_LOG(INFO) << "Run Op " << op_run_info->base_op_run_info.op_name;
   // Get the device context.
   const auto &device_context =
     device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({device_name_, device_id_});
@@ -1377,6 +1387,7 @@ void MindRTBackend::RunOp(const session::BackendOpRunInfoPtr &op_run_info, Vecto
 void MindRTBackend::RunOpDynamic(const session::BackendOpRunInfoPtr &op_run_info, VectorRef *outputs) {
   MS_EXCEPTION_IF_NULL(op_run_info);
   MS_EXCEPTION_IF_NULL(graph_compiler_);
+  MS_LOG(INFO) << "Run Op " << op_run_info->base_op_run_info.op_name;
   // Get the device context.
   const auto &device_context =
     device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({device_name_, device_id_});
@@ -1435,7 +1446,7 @@ void MindRTBackend::UpdateOutput(const std::vector<session::KernelWithIndex> &ou
   MS_EXCEPTION_IF_NULL(outputs);
   for (auto &item_with_index : output_nodes) {
     MS_EXCEPTION_IF_NULL(item_with_index.first);
-    if (common::AnfAlgo::GetOutputTensorNum(item_with_index.first) == 0) {
+    if (AnfAlgo::GetOutputTensorNum(item_with_index.first) == 0) {
       continue;
     }
     auto output_tensor = CreateOutputTensor(item_with_index.first, item_with_index.second);
@@ -1443,6 +1454,16 @@ void MindRTBackend::UpdateOutput(const std::vector<session::KernelWithIndex> &ou
     output_tensor->set_lazy_callback([]() { runtime::OpExecutor::GetInstance().Wait(); });
     outputs->emplace_back(output_tensor);
   }
+}
+
+void MindRTBackend::ClearResource() {
+  graph_compiler_ = std::make_shared<GraphCompiler>();
+  graph_id_to_device_context_.clear();
+  func_graph_to_kernel_graph_ids_.clear();
+  graph_info_to_device_context_.clear();
+  control_nodes_.clear();
+  actor_to_graph_compiler_info_.clear();
+  cnode_ref_counts_.clear();
 }
 }  // namespace compile
 }  // namespace mindspore

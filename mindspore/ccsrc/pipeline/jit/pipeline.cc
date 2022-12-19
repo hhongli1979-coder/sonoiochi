@@ -19,7 +19,6 @@
 #include "pipeline/jit/pipeline.h"
 
 #include <memory>
-#include <sstream>
 #include <map>
 #include <cstdlib>
 #include <algorithm>
@@ -75,6 +74,7 @@
 #include "kernel/akg/akg_kernel_build_manager.h"
 #include "kernel/graph_kernel_info.h"
 #include "include/backend/data_queue/data_queue_mgr.h"
+#include "pybind_api/ir/log_adapter_py.h"
 #ifndef ENABLE_SECURITY
 #include "debug/data_dump/dump_json_parser.h"
 #endif
@@ -1554,7 +1554,8 @@ bool InitExecDatasetVm(const std::string &queue_name, int64_t size, int64_t batc
                        const std::vector<TypePtr> &types, const std::vector<std::vector<int64_t>> &shapes,
                        const std::vector<int64_t> &input_indexes, bool need_run) {
 #if defined(__linux__) && defined(WITH_BACKEND)
-  if ((ps::PSContext::instance()->is_ps_mode()) && (!ps::PSContext::instance()->is_worker())) {
+  if (ps::PSContext::instance()->is_ps_mode() && ps::PSContext::instance()->cache_enable() &&
+      !ps::PSContext::instance()->is_worker()) {
     return true;
   }
   const auto &cluster_ctx = distributed::cluster::ClusterContext::instance();

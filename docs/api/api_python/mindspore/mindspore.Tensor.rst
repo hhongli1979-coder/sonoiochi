@@ -88,6 +88,7 @@ mindspore.Tensor
     mindspore.Tensor.det
     mindspore.Tensor.diag
     mindspore.Tensor.diagonal
+    mindspore.Tensor.digamma
     mindspore.Tensor.div
     mindspore.Tensor.divide
     mindspore.Tensor.dsplit
@@ -122,6 +123,7 @@ mindspore.Tensor
     mindspore.Tensor.greater
     mindspore.Tensor.greater_equal
     mindspore.Tensor.gt
+    mindspore.Tensor.H
     mindspore.Tensor.half
     mindspore.Tensor.hardshrink
     mindspore.Tensor.has_init
@@ -159,6 +161,7 @@ mindspore.Tensor
     mindspore.Tensor.lerp
     mindspore.Tensor.less
     mindspore.Tensor.less_equal
+    mindspore.Tensor.lgamma
     mindspore.Tensor.log
     mindspore.Tensor.log10
     mindspore.Tensor.log1p
