@@ -1614,7 +1614,7 @@ size_t AnfAlgo::GetInputElementNum(const AnfNodePtr &node) {
   for (size_t i = 0; i < input_num; ++i) {
     auto input_node = common::AnfAlgo::GetInputNode(cnode, i);
     if (common::AnfAlgo::IsTupleOutput(input_node)) {
-      element_num += AnfUtils::GetOutputTensorNum(cnode);
+      element_num += AnfUtils::GetOutputTensorNum(input_node);
     } else {
       ++element_num;
     }
