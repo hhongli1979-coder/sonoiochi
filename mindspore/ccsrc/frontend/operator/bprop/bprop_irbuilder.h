@@ -82,7 +82,10 @@ class BpropIRBuilderFactory {
     return instance;
   }
   const BpropIRBuilderFunc &GetBuilder(const std::string &name) { return builders()[name]; }
-  void RegBuilder(const std::string &name, const BpropIRBuilderFunc &func) { builders()[name] = func; }
+  void RegBuilder(const std::string &name, const BpropIRBuilderFunc &func) {
+    MS_LOG(WARNING) << "RegBuilder for: " << name;
+    builders()[name] = func;
+  }
   bool HasOp(const std::string &name) const { return builders().count(name) != 0; }
 
  private:

@@ -32,9 +32,12 @@ constexpr size_t kMaxDims = 8;
 
 bool BpropIRBuilder::Run(const NodePtrList &inputs, const DAttr &attrs, CNodePtrList *outputs) {
   MS_EXCEPTION_IF_NULL(outputs);
+  MS_LOG(WARNING) << "Check HasOp";
   if (!BpropIRBuilderFactory::Instance().HasOp(name())) {
+    MS_LOG(WARNING) << "not HasOp: " << name();
     return false;
   }
+  MS_LOG(WARNING) << "HasOp: " << name();
   inputs_ptr_ = &inputs;
   attrs_ptr_ = &attrs;
   auto func = BpropIRBuilderFactory::Instance().GetBuilder(name());
