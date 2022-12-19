@@ -46,6 +46,7 @@ class SparseSegmentMeanWithNumSegmentsGpuKernelMod : public NativeGpuKernelMod {
 
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs, void *stream_ptr) override {
+    CHECK_ZERO_SIZE_ADDRESS_IN_VECTOR(inputs, kernel_name_);
     return kernel_func_(this, inputs, workspace, outputs, stream_ptr);
   }
 

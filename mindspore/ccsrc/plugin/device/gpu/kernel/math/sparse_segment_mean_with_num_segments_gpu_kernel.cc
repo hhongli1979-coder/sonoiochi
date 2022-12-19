@@ -72,10 +72,6 @@ bool SparseSegmentMeanWithNumSegmentsGpuKernelMod::LaunchKernel(const std::vecto
   auto num_segments_ptr = GetDeviceAddress<IndexType>(inputs, kIndex3);
   auto segment_pos_ptr = GetDeviceAddress<size_t>(workspace, kIndex0);
   auto y_ptr = GetDeviceAddress<DataType>(outputs, kIndex0);
-  auto any = [](auto... args) -> bool { return ((args == nullptr) || ...); };
-  if (any(x_ptr, indices_ptr, segment_ids_ptr, num_segments_ptr, segment_pos_ptr, y_ptr)) {
-    return false;
-  }
   int ret_flag_host = 0;
   CalSparseSegmentMeanWithNumSegments(x_ptr, indices_ptr, segment_ids_ptr, num_segments_ptr, segment_pos_ptr, y_ptr,
                                       outer_size_, inner_size_, indices_size_, segment_size_, x_size_, y_size_,

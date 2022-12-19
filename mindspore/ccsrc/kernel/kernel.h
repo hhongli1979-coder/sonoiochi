@@ -483,9 +483,18 @@ inline bool CheckShapeNull(const std::vector<T> &shape, std::string kernel_name,
   }
   return false;
 }
-
 #define CHECK_SHAPE_NULL(shape, kernel_name, param_name) \
   mindspore::kernel::CheckShapeNull(shape, kernel_name, param_name)
+
+#define CHECK_ZERO_SIZE_ADDRESS_IN_VECTOR(inputs, kernel_name)                                                 \
+  do {                                                                                                         \
+    for (size_t idx = 0; idx < inputs.size(); ++idx) {                                                         \
+      if (inputs[idx]->size == 0) {                                                                            \
+        MS_LOG(WARNING) << "For '" << kernel_name << "', the " << #inputs << "[" << idx << "]->addr is null."; \
+        return true;                                                                                           \
+      }                                                                                                        \
+    }                                                                                                          \
+  } while (0)
 }  // namespace kernel
 }  // namespace mindspore
 
