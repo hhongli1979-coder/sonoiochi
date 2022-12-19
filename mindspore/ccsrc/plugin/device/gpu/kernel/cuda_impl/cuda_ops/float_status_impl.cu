@@ -21,7 +21,7 @@
 template <typename T>
 __global__ void IsNan(const size_t size, const T *input, bool *out) {
   for (size_t pos = blockIdx.x * blockDim.x + threadIdx.x; pos < (size); pos += blockDim.x * gridDim.x) {
-    if (isnan(input[pos])) {
+    if (isnan(static_cast<double>(input[pos]))) {
       out[pos] = true;
     } else {
       out[pos] = false;
@@ -44,7 +44,7 @@ __global__ void IsNan(const size_t size, const half *input, bool *out) {
 template <typename T>
 __global__ void IsInf(const size_t size, const T *input, bool *out) {
   for (size_t pos = blockIdx.x * blockDim.x + threadIdx.x; pos < (size); pos += blockDim.x * gridDim.x) {
-    if (isinf(input[pos]) != 0) {
+    if (isinf(static_cast<double>(input[pos])) != 0) {
       out[pos] = true;
     } else {
       out[pos] = false;
@@ -67,7 +67,7 @@ __global__ void IsInf(const size_t size, const half *input, bool *out) {
 template <typename T>
 __global__ void IsFinite(const size_t size, const T *input, bool *out) {
   for (size_t pos = blockIdx.x * blockDim.x + threadIdx.x; pos < (size); pos += blockDim.x * gridDim.x) {
-    if (isinf(input[pos]) == 0 && !isnan(input[pos])) {
+    if (isinf(static_cast<double>(input[pos])) == 0 && !isnan(static_cast<double>(input[pos]))) {
       out[pos] = true;
     } else {
       out[pos] = false;
@@ -90,7 +90,7 @@ __global__ void IsFinite(const size_t size, const half *input, bool *out) {
 template <typename T>
 __global__ void FloatStatus(const size_t size, const T *input, float *out) {
   for (size_t pos = blockIdx.x * blockDim.x + threadIdx.x; pos < (size); pos += blockDim.x * gridDim.x) {
-    if (isinf(input[pos]) != 0 || isnan(input[pos])) {
+    if (isinf(static_cast<double>(input[pos])) != 0 || isnan(static_cast<double>(input[pos]))) {
       out[0] = 1;
     }
   }
