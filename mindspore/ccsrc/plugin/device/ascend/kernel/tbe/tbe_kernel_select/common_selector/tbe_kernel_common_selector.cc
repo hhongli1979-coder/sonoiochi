@@ -29,6 +29,7 @@ void TbeKernelCommonSelector::GetSupportedFormatDType(SupportFormatDType *suppor
   auto is_dynamic_impl = IsKernelDynamicImpl(cnode_ptr_);
   for (const auto &input : op_info->inputs_ptr()) {
     (void)support_format_dtype->input_dtypes.emplace_back(input->dtypes());
+    support_format_dtype->input_object_types.emplace_back(input->object_types());
     if (is_dynamic_impl) {
       (void)support_format_dtype->input_formats.emplace_back(input->unknown_shape_formats());
     } else {
@@ -37,6 +38,7 @@ void TbeKernelCommonSelector::GetSupportedFormatDType(SupportFormatDType *suppor
   }
   for (const auto &output : op_info->outputs_ptr()) {
     (void)support_format_dtype->output_dtypes.emplace_back(output->dtypes());
+    support_format_dtype->output_object_types.emplace_back(output->object_types());
     if (is_dynamic_impl) {
       (void)support_format_dtype->output_formats.emplace_back(output->unknown_shape_formats());
     } else {
