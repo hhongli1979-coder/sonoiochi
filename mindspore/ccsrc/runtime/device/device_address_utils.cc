@@ -73,6 +73,7 @@ void DeviceAddressUtils::CreateDeviceAddressByMapTensorNode(const DeviceContext 
   user_data->set(kHashTablePermitFilter, abstract->permit_filter_value());
   user_data->set(kHashTableEvictFilter, abstract->evict_filter_value());
   // Create device for map tensor node and the ptr size is 1 byte.
+  MS_LOG(WARNING) << "lzylog begin create GPU hash table for node: " << node->DebugString();
   auto device_address = device_context->device_res_manager_->CreateDeviceAddress(
     nullptr, 1, kOpFormat_DEFAULT, TypeId::kNumberTypeInt8, ShapeVector(), user_data);
   AnfAlgo::SetOutputAddr(device_address, index, node.get());

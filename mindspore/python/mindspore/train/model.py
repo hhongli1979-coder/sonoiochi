@@ -887,6 +887,7 @@ class Model:
             self._current_step_num = 0
 
             list_callback.on_train_epoch_begin(run_context)
+            total_step = 0
 
             for next_element in dataset_helper:
                 len_element = len(next_element)
@@ -916,6 +917,10 @@ class Model:
                     break
                 should_stop = run_context.get_stop_requested()
                 if should_stop:
+                    break
+
+                total_step += 1
+                if total_step > 200:
                     break
 
             # When it's distributed training and using MindRT,

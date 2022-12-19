@@ -32,6 +32,159 @@ namespace gpu {
 template <typename Key, typename Value, typename Allocator>
 using CucoDynamicMap = cuco::dynamic_map<Key, Value, cuda::thread_scope_device, Allocator>;
 
+int FixSeed() {
+  auto env = std::getenv("LzySeed");
+  if (env == nullptr) {
+    MS_LOG(ERROR) << "lzy_log not export LzySeed";
+    return 0;
+  }
+  auto mindrt_num = std::stoi(env);
+  return mindrt_num;
+}
+
+bool UseFixSeed() {
+  auto env = std::getenv("LzyUseFixSeed");
+  if (env == nullptr) {
+    MS_LOG(ERROR) << "lzy_log not export LzySyncGet";
+    return false;
+  }
+  auto mindrt_num = std::stoi(env);
+  if (mindrt_num > 0) {
+    MS_LOG(INFO) << "lzy_log enable use fix seed";
+    return true;
+  }
+  return false;
+}
+bool SyncGet() {
+  auto env = std::getenv("LzySyncGet");
+  if (env == nullptr) {
+    MS_LOG(INFO) << "lzy_log not export LzySyncGet";
+    return false;
+  }
+  auto mindrt_num = std::stoi(env);
+  if (mindrt_num > 0) {
+    MS_LOG(INFO) << "lzy_log enable SyncGet";
+    return true;
+  }
+  return false;
+}
+
+bool SyncInsert() {
+  auto env = std::getenv("LzySyncInsert");
+  if (env == nullptr) {
+    MS_LOG(INFO) << "lzy_log not export LzySyncInsert";
+    return false;
+  }
+  auto mindrt_num = std::stoi(env);
+  if (mindrt_num > 0) {
+    MS_LOG(INFO) << "lzy_log enable SyncInsert";
+    return true;
+  }
+  return false;
+}
+
+bool SyncGetData() {
+  auto env = std::getenv("LzySyncGetData");
+  if (env == nullptr) {
+    MS_LOG(ERROR) << "lzy_log not export LzySyncGetData";
+    return false;
+  }
+  auto mindrt_num = std::stoi(env);
+  if (mindrt_num > 0) {
+    MS_LOG(ERROR) << "lzy_log enable SyncGetData";
+    return true;
+  }
+  return false;
+}
+
+template <typename T>
+void DumpDeviceInfo(const std::string &name, void *device_address, size_t len, void *stream) {
+  CHECK_CUDA_RET_WITH_EXCEPTION(cudaStreamSynchronize(reinterpret_cast<cudaStream_t>(stream)),
+                                "cudaStreamSynchronize default cuda stream");
+  std::vector<T> h_vec(len / sizeof(T));
+  CHECK_CUDA_RET_WITH_EXCEPTION(
+    cudaMemcpyAsync(h_vec.data(), device_address, len, cudaMemcpyDeviceToHost, reinterpret_cast<cudaStream_t>(stream)),
+    "cudaMemcpyAsync");
+  CHECK_CUDA_RET_WITH_EXCEPTION(cudaStreamSynchronize(reinterpret_cast<cudaStream_t>(stream)),
+                                "cudaStreamSynchronize default cuda stream");
+  MS_LOG(WARNING) << "lzylog dump[" << name << "]: " << h_vec;
+}
+
+template <typename T>
+void DumpDeviceInfoWithCheckNan(const std::string &name, void *device_address, size_t len, void *stream) {
+  std::vector<T> h_vec(len / sizeof(T));
+  CHECK_CUDA_RET_WITH_EXCEPTION(
+    cudaMemcpyAsync(h_vec.data(), device_address, len, cudaMemcpyDeviceToHost, reinterpret_cast<cudaStream_t>(stream)),
+    "cudaMemcpyAsync");
+  CHECK_CUDA_RET_WITH_EXCEPTION(cudaStreamSynchronize(reinterpret_cast<cudaStream_t>(stream)),
+                                "cudaStreamSynchronize default cuda stream");
+  // MS_LOG(WARNING) << "lzylog dump[" << name << "]: " << h_vec;
+  for (size_t i = 0; i < len / sizeof(T); i++) {
+    if (std::to_string(h_vec[i]) == "nan" || std::to_string(h_vec[i]) == "inf") {
+      MS_LOG(EXCEPTION) << "lzylog find invalid value for : " << name << " , value: " << std::to_string(h_vec[i])
+                        << " in index:" << i;
+    }
+    if (h_vec[i] < -1000000.0 || h_vec[i] > 1000000.0) {
+      MS_LOG(EXCEPTION) << "lzylog find big value for : " << name << " , value: " << h_vec[i] << " in index:" << i;
+    }
+  }
+}
+
+template <typename T>
+void DumpDeviceInfoWithCheckNanPrintIndex(const std::string &name, void *device_address, size_t len, void *stream,
+                                          size_t value_dim, int *indices, const std::vector<float *> &blocks,
+                                          size_t elements_per_block) {
+  CHECK_CUDA_RET_WITH_EXCEPTION(cudaStreamSynchronize(reinterpret_cast<cudaStream_t>(stream)),
+                                "cudaStreamSynchronize default cuda stream");
+  size_t key_num = len / sizeof(T) / value_dim;
+  std::vector<T> h_vec(len / sizeof(T));
+  CHECK_CUDA_RET_WITH_EXCEPTION(
+    cudaMemcpyAsync(h_vec.data(), device_address, len, cudaMemcpyDeviceToHost, reinterpret_cast<cudaStream_t>(stream)),
+    "cudaMemcpyAsync");
+  CHECK_CUDA_RET_WITH_EXCEPTION(cudaStreamSynchronize(reinterpret_cast<cudaStream_t>(stream)),
+                                "cudaStreamSynchronize default cuda stream");
+  // MS_LOG(WARNING) << "lzylog dump[" << name << "]: " << h_vec;
+  int64_t excep_index = -3;
+  for (size_t i = 0; i < len / sizeof(T); i++) {
+    if (std::to_string(h_vec[i]) == "nan" || std::to_string(h_vec[i]) == "inf") {
+      MS_LOG(ERROR) << "lzylog find invalid value for : " << name << " , value: " << std::to_string(h_vec[i])
+                    << " in index:" << i;
+      excep_index = i;
+      break;
+    }
+    if (h_vec[i] < -1000000.0 || h_vec[i] > 1000000.0) {
+      MS_LOG(ERROR) << "lzylog find big value for : " << name << " , value: " << h_vec[i] << " in index:" << i;
+      excep_index = i;
+      break;
+    }
+  }
+  if (excep_index >= 0) {
+    const size_t index = excep_index / value_dim;
+    const size_t offset = excep_index % value_dim;
+
+    int h_index = -1;
+    CHECK_CUDA_RET_WITH_EXCEPTION(cudaMemcpyAsync(&h_index, indices + index, sizeof(int), cudaMemcpyDeviceToHost,
+                                                  reinterpret_cast<cudaStream_t>(stream)),
+                                  "cudaMemcpyAsync");
+    CHECK_CUDA_RET_WITH_EXCEPTION(cudaStreamSynchronize(reinterpret_cast<cudaStream_t>(stream)),
+                                  "cudaStreamSynchronize default cuda stream");
+    if (h_index < 0) {
+      MS_LOG(EXCEPTION) << "The index is 0";
+    }
+    size_t block_idx = h_index / elements_per_block;
+    size_t offset_in_block = h_index % elements_per_block;
+
+    float h_value = 0.0;
+    CHECK_CUDA_RET_WITH_EXCEPTION(
+      cudaMemcpyAsync(&h_value, blocks[block_idx] + (value_dim * offset_in_block) + offset, sizeof(float),
+                      cudaMemcpyDeviceToHost, reinterpret_cast<cudaStream_t>(stream)),
+      "cudaMemcpyAsync");
+    CHECK_CUDA_RET_WITH_EXCEPTION(cudaStreamSynchronize(reinterpret_cast<cudaStream_t>(stream)),
+                                  "cudaStreamSynchronize default cuda stream");
+
+    MS_LOG(EXCEPTION) << "lzylog the exception in blocks is : " << h_value;
+  }
+}
 // CudaDynamicMap is a wrapper of cuco::dynamic_map, gpu_hash_table.h needs to be used by other cpp source files, in
 // order for g++ to compile properly, the declaration of the cuco::dynamic_map type cannot appear in the header file
 // gpu_hash_table.h, through the CudaDynamicMap type gpu_hash_ table.h pre-declaration to solve compilation problems.
@@ -67,6 +220,7 @@ GPUHashTable<Key, Value, Allocator>::GPUHashTable(int32_t value_dim, const std::
       permit_threshold_(permit_threshold),
       evict_threshold_(evict_threshold) {
   Initialize(alloc);
+  MS_LOG(WARNING) << "lzylog init gpu hash table with[" << initializer_ << "] initializer , value_dim_: " << value_dim_;
 }
 
 template <typename Key, typename Value, typename Allocator>
@@ -80,6 +234,8 @@ GPUHashTable<Key, Value, Allocator>::GPUHashTable(int32_t value_dim, const Value
       permit_threshold_(permit_threshold),
       evict_threshold_(evict_threshold) {
   Initialize(alloc);
+  MS_LOG(WARNING) << "lzylog init gpu hash table with default value [" << default_value_
+                  << "] initializer, value_dim_: " << value_dim_;
 }
 
 template <typename Key, typename Value, typename Allocator>
@@ -163,6 +319,10 @@ bool GPUHashTable<Key, Value, Allocator>::Find(const Key *keys, size_t key_num, 
 template <typename Key, typename Value, typename Allocator>
 bool GPUHashTable<Key, Value, Allocator>::Find(const Key *keys, size_t key_num, bool insert_default_value,
                                                const std::string &initializer, Value *outputs, void *stream) {
+  if (SyncGet()) {
+    CHECK_CUDA_RET_WITH_RETURN_FALSE(cudaStreamSynchronize((cudaStream_t)stream), "lzylog cudaStreamSynchronize");
+  }
+  MS_LOG(WARNING) << "lzylog begin map tensor find initializer";
   MS_ERROR_IF_NULL(keys);
   MS_ERROR_IF_NULL(outputs);
   MS_ERROR_IF_NULL(stream);
@@ -171,7 +331,9 @@ bool GPUHashTable<Key, Value, Allocator>::Find(const Key *keys, size_t key_num, 
   MS_ERROR_IF_NULL(indices);
   MS_ERROR_IF_NULL(cuda_dynamic_map_);
   auto &dynamic_map = cuda_dynamic_map_->dynamic_map_;
+  // CHECK_CUDA_RET_WITH_RETURN_FALSE(cudaStreamSynchronize((cudaStream_t)stream), "lzylog cudaStreamSynchronize");
   Reserve(dynamic_map.get_size() + key_num, stream);
+  // CHECK_CUDA_RET_WITH_RETURN_FALSE(cudaStreamSynchronize((cudaStream_t)stream), "lzylog cudaStreamSynchronize");
 
   // 1. Get all indices in blocks according to the keys.
   auto cuda_stream = reinterpret_cast<cudaStream_t>(stream);
@@ -181,21 +343,43 @@ bool GPUHashTable<Key, Value, Allocator>::Find(const Key *keys, size_t key_num, 
   RETURN_IF_FALSE_WITH_LOG(UpdateSize(key_num, indices, cuda_stream, insert_default_value),
                            "Update hash table size failed.");
 
+  // CHECK_CUDA_RET_WITH_RETURN_FALSE(cudaStreamSynchronize((cudaStream_t)stream), "lzylog cudaStreamSynchronize");
   // 2. Insert default value according to initializer, initializer can be 'normal', 'zeros' or 'ones'.
   RETURN_IF_FALSE_WITH_LOG(InsertDefaultValueByInitializer(key_num, initializer, indices, cuda_stream),
                            "Insert default value for miss keys failed.");
+  // CHECK_CUDA_RET_WITH_RETURN_FALSE(cudaStreamSynchronize((cudaStream_t)stream), "lzylog cudaStreamSynchronize");
 
   // 3. Get all values by indices in blocks.
   size_t total_size = value_dim_ * key_num;
-  GetValues<<<GET_BLOCKS(total_size), GET_THREADS, 0, cuda_stream>>>(value_dim_, total_size, indices,
-                                                                     elements_per_block_, blocks_ptr_, outputs);
+  auto block_size = GET_THREADS_MAXSIZE(kBlockSize);
+  auto grid_size = CUDA_BLOCKS_CAL(GET_CTX_DEVICE_ID, total_size, block_size);
+  GetValues<<<grid_size, block_size, 0, cuda_stream>>>(value_dim_, total_size, indices, elements_per_block_,
+                                                       blocks_ptr_, outputs);
+  // CHECK_CUDA_RET_WITH_RETURN_FALSE(cudaStreamSynchronize((cudaStream_t)stream), "lzylog cudaStreamSynchronize");
+
+  // DumpDeviceInfo<Value>(std::string("Output") + "_Find_" + initializer, blocks_[0], 1 * value_dim_ * sizeof(Value),
+  //                       stream);
+  // DumpDeviceInfoWithCheckNan<Value>(std::string("Output") + "_Find_" + initializer, outputs,
+  //                                   key_num * value_dim_ * sizeof(Value), stream);
+  // DumpDeviceInfoWithCheckNanPrintIndex<Value>(std::string("Output") + "_Find_" + initializer, outputs,
+  //                                             key_num * value_dim_ * sizeof(Value), stream, value_dim_, indices,
+  //                                             blocks_, elements_per_block_);
+
+  if (SyncGet()) {
+    CHECK_CUDA_RET_WITH_RETURN_FALSE(cudaStreamSynchronize((cudaStream_t)stream), "lzylog cudaStreamSynchronize");
+  }
   FreeMemory(indices);
+  MS_LOG(WARNING) << "lzylog end map tensor find initializer";
   return true;
 }
 
 template <typename Key, typename Value, typename Allocator>
 bool GPUHashTable<Key, Value, Allocator>::Find(const Key *keys, size_t key_num, bool insert_default_value,
                                                const Value &default_value, Value *outputs, void *stream) {
+  if (SyncGet()) {
+    CHECK_CUDA_RET_WITH_RETURN_FALSE(cudaStreamSynchronize((cudaStream_t)stream), "lzylog cudaStreamSynchronize");
+  }
+  MS_LOG(WARNING) << "lzylog begin map tensor find default value";
   MS_ERROR_IF_NULL(keys);
   MS_ERROR_IF_NULL(outputs);
   MS_ERROR_IF_NULL(stream);
@@ -208,27 +392,55 @@ bool GPUHashTable<Key, Value, Allocator>::Find(const Key *keys, size_t key_num, 
 
   // 1. Get all indices in blocks according to the keys.
   auto cuda_stream = reinterpret_cast<cudaStream_t>(stream);
+  // CHECK_CUDA_RET_WITH_RETURN_FALSE(cudaStreamSynchronize((cudaStream_t)stream), "lzylog cudaStreamSynchronize");
   RETURN_IF_FALSE_WITH_LOG(GetIndicesByKeys(keys, key_num, insert_default_value, indices, cuda_stream),
                            "Get indices by keys failed.");
+  // CHECK_CUDA_RET_WITH_RETURN_FALSE(cudaStreamSynchronize((cudaStream_t)stream), "lzylog cudaStreamSynchronize");
 
   RETURN_IF_FALSE_WITH_LOG(UpdateSize(key_num, indices, cuda_stream, insert_default_value),
                            "Update hash table size failed.");
+  // CHECK_CUDA_RET_WITH_RETURN_FALSE(cudaStreamSynchronize((cudaStream_t)stream), "lzylog cudaStreamSynchronize");
 
   // 2. Insert default value into map by specific value.
-  InsertDefaultValue<<<GET_BLOCKS(key_num), GET_THREADS, 0, cuda_stream>>>(
+  auto insert_block_size = GET_THREADS_MAXSIZE(kBlockSize);
+  auto insert_grid_size = CUDA_BLOCKS_CAL(GET_CTX_DEVICE_ID, key_num, insert_block_size);
+  InsertDefaultValue<<<insert_grid_size, insert_block_size, 0, cuda_stream>>>(
     value_dim_, key_num, indices, elements_per_block_, lookup_cnts_ptr_, permit_threshold_, default_value,
     idle_flags_ptr_, blocks_ptr_);
 
+  // CHECK_CUDA_RET_WITH_RETURN_FALSE(cudaStreamSynchronize((cudaStream_t)stream), "lzylog cudaStreamSynchronize");
+  // MS_LOG(WARNING) << "lzylog run into default value init: " << default_value;
+
   // 3. Get all values by indices in blocks.
   size_t total_size = value_dim_ * key_num;
-  GetValues<<<GET_BLOCKS(total_size), GET_THREADS, 0, cuda_stream>>>(value_dim_, total_size, indices,
-                                                                     elements_per_block_, blocks_ptr_, outputs);
+  auto block_size = GET_THREADS_MAXSIZE(kBlockSize);
+  auto grid_size = CUDA_BLOCKS_CAL(GET_CTX_DEVICE_ID, total_size, block_size);
+  GetValues<<<grid_size, block_size, 0, cuda_stream>>>(value_dim_, total_size, indices, elements_per_block_,
+                                                       blocks_ptr_, outputs);
+  // CHECK_CUDA_RET_WITH_RETURN_FALSE(cudaStreamSynchronize((cudaStream_t)stream), "lzylog cudaStreamSynchronize");
+
+  // DumpDeviceInfo<Value>(std::string("Output") + "_Find_" + std::to_string(default_value), blocks_[0],
+  //                       1 * value_dim_ * sizeof(Value), stream);
+  // DumpDeviceInfoWithCheckNan<Value>(std::string("Output") + "_Find_" + std::to_string(default_value), outputs,
+  //                                   key_num * value_dim_ * sizeof(Value), stream);
+  // DumpDeviceInfoWithCheckNanPrintIndex<Value>(std::string("Output") + "_Find_" + std::to_string(default_value),
+  // outputs,
+  //                                             key_num * value_dim_ * sizeof(Value), stream, value_dim_, indices,
+  //                                             blocks_, elements_per_block_);
+  if (SyncGet()) {
+    CHECK_CUDA_RET_WITH_RETURN_FALSE(cudaStreamSynchronize((cudaStream_t)stream), "lzylog cudaStreamSynchronize");
+  }
   FreeMemory(indices);
+  MS_LOG(WARNING) << "lzylog end map tensor find default value";
   return true;
 }
 
 template <typename Key, typename Value, typename Allocator>
 bool GPUHashTable<Key, Value, Allocator>::Insert(const Key *keys, size_t key_num, const Value *value, void *stream) {
+  if (SyncInsert()) {
+    CHECK_CUDA_RET_WITH_RETURN_FALSE(cudaStreamSynchronize((cudaStream_t)stream), "lzylog cudaStreamSynchronize");
+  }
+  MS_LOG(WARNING) << "lzylog begin map tensor insert";
   MS_ERROR_IF_NULL(keys);
   MS_ERROR_IF_NULL(value);
   MS_ERROR_IF_NULL(stream);
@@ -239,13 +451,16 @@ bool GPUHashTable<Key, Value, Allocator>::Insert(const Key *keys, size_t key_num
   auto &dynamic_map = cuda_dynamic_map_->dynamic_map_;
   Reserve(dynamic_map.get_size() + key_num, stream);
 
+  // CHECK_CUDA_RET_WITH_RETURN_FALSE(cudaStreamSynchronize((cudaStream_t)stream), "lzylog cudaStreamSynchronize");
   // 1. Get all indices in blocks according to the keys.
   auto cuda_stream = reinterpret_cast<cudaStream_t>(stream);
   RETURN_IF_FALSE_WITH_LOG(GetIndicesByKeys(keys, key_num, true, indices, cuda_stream), "Get indices by keys failed.");
 
+  // CHECK_CUDA_RET_WITH_RETURN_FALSE(cudaStreamSynchronize((cudaStream_t)stream), "lzylog cudaStreamSynchronize");
   // Update size but do not update lookup count, the method `Find` should update lookup count.
   RETURN_IF_FALSE_WITH_LOG(UpdateSize(key_num, indices, cuda_stream, false), "Update hash table size failed.");
 
+  // CHECK_CUDA_RET_WITH_RETURN_FALSE(cudaStreamSynchronize((cudaStream_t)stream), "lzylog cudaStreamSynchronize");
   global_timestamp_++;
 
   // 2. Insert values into map by indices in blocks.
@@ -255,10 +470,15 @@ bool GPUHashTable<Key, Value, Allocator>::Insert(const Key *keys, size_t key_num
   InsertValues<<<grid_size, block_size, 0, cuda_stream>>>(
     value_dim_, total_insert_size, indices, value, elements_per_block_, lookup_cnts_ptr_, permit_threshold_,
     global_timestamp_, update_timestamps_ptr_, statuses_ptr_, idle_flags_ptr_, blocks_ptr_);
+  // CHECK_CUDA_RET_WITH_RETURN_FALSE(cudaStreamSynchronize((cudaStream_t)stream), "lzylog cudaStreamSynchronize");
 
   is_dirty_ = true;
+  if (SyncInsert()) {
+    CHECK_CUDA_RET_WITH_RETURN_FALSE(cudaStreamSynchronize((cudaStream_t)stream), "lzylog cudaStreamSynchronize");
+  }
   FreeMemory(indices);
 
+  MS_LOG(WARNING) << "lzylog end map tensor insert";
   return true;
 }
 
@@ -494,6 +714,10 @@ void GPUHashTable<Key, Value, Allocator>::FreeAllBlockRecorders() {
 
 template <typename Key, typename Value, typename Allocator>
 bool GPUHashTable<Key, Value, Allocator>::GetKeysAndValues(Key *keys, Value *values, void *stream) {
+  if (SyncGetData()) {
+    CHECK_CUDA_RET_WITH_RETURN_FALSE(cudaStreamSynchronize((cudaStream_t)stream), "lzylog cudaStreamSynchronize");
+  }
+  MS_LOG(WARNING) << "lzylog begin map tensor get data";
   MS_ERROR_IF_NULL(keys);
   MS_ERROR_IF_NULL(values);
   MS_ERROR_IF_NULL(cuda_dynamic_map_);
@@ -509,9 +733,15 @@ bool GPUHashTable<Key, Value, Allocator>::GetKeysAndValues(Key *keys, Value *val
 
   // 2. Get all values by indices in blocks.
   size_t total_size = value_dim_ * size_;
-  GetValues<<<GET_BLOCKS(total_size), GET_THREADS, 0, cuda_stream>>>(value_dim_, total_size, indices,
-                                                                     elements_per_block_, blocks_ptr_, values);
+  auto block_size = GET_THREADS_MAXSIZE(kBlockSize);
+  auto grid_size = CUDA_BLOCKS_CAL(GET_CTX_DEVICE_ID, total_size, block_size);
+  GetValues<<<grid_size, block_size, 0, cuda_stream>>>(value_dim_, total_size, indices, elements_per_block_,
+                                                       blocks_ptr_, values);
+  if (SyncGetData()) {
+    CHECK_CUDA_RET_WITH_RETURN_FALSE(cudaStreamSynchronize((cudaStream_t)stream), "lzylog cudaStreamSynchronize");
+  }
   FreeMemory(indices);
+  MS_LOG(WARNING) << "lzylog end map tensor get data";
   return true;
 }
 
@@ -620,7 +850,9 @@ bool GPUHashTable<Key, Value, Allocator>::FindExpiredElements(Key *expired_keys,
                            "Get keys and values from cuda dynamic map failed.");
 
   // 3. Find all keys and indices for expired elememts in hash table.
-  FindExpiredKeysAndIndices<<<GET_BLOCKS(size), GET_THREADS, 0, stream>>>(
+  auto block_size = GET_THREADS_MAXSIZE(kBlockSize);
+  auto grid_size = CUDA_BLOCKS_CAL(GET_CTX_DEVICE_ID, size, block_size);
+  FindExpiredKeysAndIndices<<<grid_size, block_size, 0, stream>>>(
     size, elements_per_block_, permit_threshold_, global_timestamp_, evict_threshold_, idle_flags_ptr_,
     lookup_cnts_ptr_, update_timestamps_ptr_, all_keys, all_indices, device_expired_counter, expired_keys,
     expired_indices);
@@ -657,12 +889,13 @@ bool GPUHashTable<Key, Value, Allocator>::EraseElements(const Key *keys, size_t 
   }
   erased_slot_ = new_erased_slot;
 
-  AddErasedSlots<<<GET_BLOCKS(key_num), GET_THREADS, 0, stream>>>(key_num, kEmptyValue, indices, erased_counter_,
-                                                                  erased_slot_);
+  auto block_size = GET_THREADS_MAXSIZE(kBlockSize);
+  auto grid_size = CUDA_BLOCKS_CAL(GET_CTX_DEVICE_ID, key_num, block_size);
+  AddErasedSlots<<<grid_size, block_size, 0, stream>>>(key_num, kEmptyValue, indices, erased_counter_, erased_slot_);
 
   // 2. Update idle status for erased slot.
-  EraseElementsByIndices<<<GET_BLOCKS(key_num), GET_THREADS, 0, stream>>>(key_num, elements_per_block_, kEmptyValue,
-                                                                          indices, idle_flags_ptr_, statuses_ptr_);
+  EraseElementsByIndices<<<grid_size, block_size, 0, stream>>>(key_num, elements_per_block_, kEmptyValue, indices,
+                                                               idle_flags_ptr_, statuses_ptr_);
 
   // 3. Erase all keys in dynamic map.
   MS_ERROR_IF_NULL(cuda_dynamic_map_);
@@ -780,8 +1013,10 @@ HashTableExportData GPUHashTable<Key, Value, Allocator>::ExportFully(cudaStream_
   MS_EXCEPTION_IF_CHECK_FAIL(dynamic_map.get_keys_values(device_keys, indices, stream),
                              "Get keys and values from cuda dynamic map failed.");
   size_t total_size = value_dim_ * size_;
-  GetValues<<<GET_BLOCKS(total_size), GET_THREADS, 0, stream>>>(value_dim_, total_size, indices, elements_per_block_,
-                                                                blocks_ptr_, device_values);
+  auto block_size = GET_THREADS_MAXSIZE(kBlockSize);
+  auto grid_size = CUDA_BLOCKS_CAL(GET_CTX_DEVICE_ID, total_size, block_size);
+  GetValues<<<grid_size, block_size, 0, stream>>>(value_dim_, total_size, indices, elements_per_block_, blocks_ptr_,
+                                                  device_values);
 
   // 3. Export keys, values and statuses.
   auto host_keys = std::make_shared<std::vector<char>>(size_ * sizeof(Key));
@@ -803,8 +1038,9 @@ HashTableExportData GPUHashTable<Key, Value, Allocator>::ExportFully(cudaStream_
   }
 
   // 4. Update status to unchanged after export.
-  UpdateStatus<<<GET_BLOCKS(size_), GET_THREADS, 0, stream>>>(size_, elements_per_block_, kEmptyValue, indices,
-                                                              Status::kUnchanged, statuses_ptr_);
+  auto update_grid_size = CUDA_BLOCKS_CAL(GET_CTX_DEVICE_ID, size_, block_size);
+  UpdateStatus<<<update_grid_size, block_size, 0, stream>>>(size_, elements_per_block_, kEmptyValue, indices,
+                                                            Status::kUnchanged, statuses_ptr_);
 
   CHECK_CUDA_RET_WITH_EXCEPTION(cudaStreamSynchronize(stream), "cudaStreamSynchronize default cuda stream");
   FreeMemory(indices);
@@ -841,16 +1077,19 @@ HashTableExportData GPUHashTable<Key, Value, Allocator>::ExportIncrementally(cud
   MS_EXCEPTION_IF_CHECK_FAIL(FindModifiedElements(device_modified_keys, device_modified_indices, stream),
                              "Find modified elements failed");
   size_t total_size = value_dim_ * modified_num;
-  GetValues<<<GET_BLOCKS(total_size), GET_THREADS, 0, stream>>>(
-    value_dim_, total_size, device_modified_indices, elements_per_block_, blocks_ptr_, device_modified_values);
+  auto block_size = GET_THREADS_MAXSIZE(kBlockSize);
+  auto grid_size = CUDA_BLOCKS_CAL(GET_CTX_DEVICE_ID, total_size, block_size);
+  GetValues<<<grid_size, block_size, 0, stream>>>(value_dim_, total_size, device_modified_indices, elements_per_block_,
+                                                  blocks_ptr_, device_modified_values);
 
   // 4. Export the keys, values and statuses for elements which are modified or erased.
   HashTableExportData export_data =
     ExportModifiedAndErasedElements(modified_num, device_modified_keys, device_modified_values, stream);
 
   // 5. Update status to unchanged after export.
-  UpdateStatus<<<GET_BLOCKS(modified_num), GET_THREADS, 0, stream>>>(
-    modified_num, elements_per_block_, kEmptyValue, device_modified_indices, Status::kUnchanged, statuses_ptr_);
+  auto update_grid_size = CUDA_BLOCKS_CAL(GET_CTX_DEVICE_ID, modified_num, block_size);
+  UpdateStatus<<<update_grid_size, block_size, 0, stream>>>(modified_num, elements_per_block_, kEmptyValue,
+                                                            device_modified_indices, Status::kUnchanged, statuses_ptr_);
 
   CHECK_CUDA_RET_WITH_EXCEPTION(cudaStreamSynchronize(stream), "cudaStreamSynchronize default cuda stream");
 
@@ -930,9 +1169,11 @@ bool GPUHashTable<Key, Value, Allocator>::FindModifiedElements(Key *modified_key
                            "Get keys and values from cuda dynamic map failed.");
 
   // 3. Find all keys and indices for modified elememts in hash table.
-  FindModifiedKeysAndIndices<<<GET_BLOCKS(size), GET_THREADS, 0, stream>>>(
-    size, elements_per_block_, all_keys, all_indices, statuses_ptr_, device_modified_counter, modified_keys,
-    modified_indices);
+  auto block_size = GET_THREADS_MAXSIZE(kBlockSize);
+  auto grid_size = CUDA_BLOCKS_CAL(GET_CTX_DEVICE_ID, size, block_size);
+  FindModifiedKeysAndIndices<<<grid_size, block_size, 0, stream>>>(size, elements_per_block_, all_keys, all_indices,
+                                                                   statuses_ptr_, device_modified_counter,
+                                                                   modified_keys, modified_indices);
 
   CHECK_CUDA_RET_WITH_RETURN_FALSE(cudaStreamSynchronize(stream), "cudaStreamSynchronize default cuda stream");
   FreeMemory(all_keys);
@@ -1023,8 +1264,8 @@ bool GPUHashTable<Key, Value, Allocator>::GetIndicesByKeys(const Key *key, size_
     }
 
     *(insert_success_number_) = 0;
-    CHECK_CUDA_RET_WITH_RETURN_FALSE(cudaMemPrefetchAsync(insert_success_number_, sizeof(CudaAtomicSize), device_id),
-                                     "cudaMemPrefetchAsync");
+    CHECK_CUDA_RET_WITH_RETURN_FALSE(
+      cudaMemPrefetchAsync(insert_success_number_, sizeof(CudaAtomicSize), device_id, stream), "cudaMemPrefetchAsync");
 
     // 2. Get the key number could be handled by current submap.
     size_t item_num = std::min(submap_remaining_capacity, remaining_key_num);
@@ -1084,8 +1325,8 @@ bool GPUHashTable<Key, Value, Allocator>::UpdateSize(size_t key_num, const int *
   MS_EXCEPTION_IF_NULL(insert_success_number_);
   *(insert_success_number_) = 0;
   uint32_t device_id = GET_CTX_DEVICE_ID;
-  CHECK_CUDA_RET_WITH_RETURN_FALSE(cudaMemPrefetchAsync(insert_success_number_, sizeof(CudaAtomicSize), device_id),
-                                   "cudaMemPrefetchAsync");
+  CHECK_CUDA_RET_WITH_RETURN_FALSE(
+    cudaMemPrefetchAsync(insert_success_number_, sizeof(CudaAtomicSize), device_id, stream), "cudaMemPrefetchAsync");
 
   const uint32_t block_size = kBlockSize;
   if (IntToUint(GET_THREADS) < block_size) {
@@ -1125,16 +1366,23 @@ bool GPUHashTable<Key, Value, Allocator>::InsertDefaultValueByInitializer(size_t
     InsertNormalDistRandomValue<<<random_gen_block_count_, random_gen_threads_per_block_, 0, stream>>>(
       value_dim_, key_num, indices, elements_per_block_, lookup_cnts_ptr_, permit_threshold_, mean, stddev,
       random_gen_state_, idle_flags_ptr_, blocks_ptr_);
+    // MS_LOG(WARNING) << "lzylog run into normal initializer";
   } else if (initializer == kOnesDistribution) {
     // One distribution.
-    InsertDefaultValue<<<GET_BLOCKS(key_num), GET_THREADS, 0, stream>>>(
-      value_dim_, key_num, indices, elements_per_block_, lookup_cnts_ptr_, permit_threshold_, static_cast<Value>(1.0),
-      idle_flags_ptr_, blocks_ptr_);
+    auto block_size = GET_THREADS_MAXSIZE(kBlockSize);
+    auto grid_size = CUDA_BLOCKS_CAL(GET_CTX_DEVICE_ID, key_num, block_size);
+    InsertDefaultValue<<<grid_size, block_size, 0, stream>>>(value_dim_, key_num, indices, elements_per_block_,
+                                                             lookup_cnts_ptr_, permit_threshold_,
+                                                             static_cast<Value>(1.0), idle_flags_ptr_, blocks_ptr_);
+    // MS_LOG(WARNING) << "lzylog run into ones initializer";
   } else if (initializer == kZerosDistribution) {
     // Zero distribution.
-    InsertDefaultValue<<<GET_BLOCKS(key_num), GET_THREADS, 0, stream>>>(
-      value_dim_, key_num, indices, elements_per_block_, lookup_cnts_ptr_, permit_threshold_, static_cast<Value>(0),
-      idle_flags_ptr_, blocks_ptr_);
+    auto block_size = GET_THREADS_MAXSIZE(kBlockSize);
+    auto grid_size = CUDA_BLOCKS_CAL(GET_CTX_DEVICE_ID, key_num, block_size);
+    InsertDefaultValue<<<grid_size, block_size, 0, stream>>>(value_dim_, key_num, indices, elements_per_block_,
+                                                             lookup_cnts_ptr_, permit_threshold_, static_cast<Value>(0),
+                                                             idle_flags_ptr_, blocks_ptr_);
+    // MS_LOG(WARNING) << "lzylog run into zeros initializer";
   } else {
     MS_LOG(ERROR) << "Unsupported initializer: " << initializer;
     return false;
@@ -1157,7 +1405,13 @@ bool GPUHashTable<Key, Value, Allocator>::InitNormalDistRandomGenerator(cudaStre
 
   // 2. Initialize normal distribution random generator states.
   std::random_device rd;
-  uint32_t seed = rd();
+  uint32_t seed = 0;
+  if (UseFixSeed()) {
+    seed = FixSeed();
+  } else {
+    seed = rd();
+  }
+  MS_LOG(WARNING) << "lzylog normal random seed: " << seed;
   InitNormalDisRandomGen<<<random_gen_block_count_, random_gen_threads_per_block_, 0, stream>>>(seed,
                                                                                                 random_gen_state_);
 
