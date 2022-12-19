@@ -124,30 +124,6 @@ std::unique_ptr<schema::TensorT> CreateTensorFromDataInfo(const lite::DataInfo &
 }
 }  // namespace
 
-int AnfExporter::SetPostTrainOutputTensorType(const std::unique_ptr<schema::MetaGraphT> &meta_graph,
-                                              const std::shared_ptr<mindspore::Primitive> &primitive,
-                                              const std::unique_ptr<schema::CNodeT> &dst_node) {
-  MS_CHECK_TRUE_MSG(meta_graph != nullptr, RET_NULL_PTR, "meta_graph is nullptr");
-  MS_CHECK_TRUE_MSG(primitive != nullptr, RET_NULL_PTR, "primitive is nullptr");
-  MS_CHECK_TRUE_MSG(dst_node != nullptr, RET_NULL_PTR, "dst_node is nullptr");
-  MS_CHECK_TRUE_MSG(dst_node->outputIndex.size() > 0, RET_ERROR, "dst_node->outputIndex is empty.");
-  auto first_output_index = dst_node->outputIndex[0];
-  MS_CHECK_TRUE_MSG(GetAllTensorSize(meta_graph) > first_output_index, RET_ERROR, "allTensors size is wrong.");
-  auto first_tensor_output = GetTensorFromAllTensor(meta_graph, first_output_index);
-  if (dst_node->quantType == schema::QuantType_QUANT_ALL) {
-    if (primitive->name() != mindspore::ops::kNameQuantDTypeCast) {
-      first_tensor_output->dataType = kNumberTypeInt8;
-    } else {
-      auto primc = api::MakeShared<mindspore::ops::QuantDTypeCast>(primitive);
-      MS_CHECK_TRUE_MSG(primc != nullptr, RET_ERROR, "cast ptr failed");
-      if (primc->get_dst_t() != kNumberTypeFloat32) {
-        first_tensor_output->dataType = kNumberTypeInt8;
-      }
-    }
-  }
-  return RET_OK;
-}
-
 int AnfExporter::ConvertQuantParam(const std::unique_ptr<schema::MetaGraphT> &meta_graph,
                                    const std::shared_ptr<mindspore::Primitive> &primitive,
                                    const std::unique_ptr<schema::CNodeT> &dst_node) {
