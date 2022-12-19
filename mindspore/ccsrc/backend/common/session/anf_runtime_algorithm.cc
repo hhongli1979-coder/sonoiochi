@@ -1643,10 +1643,10 @@ size_t AnfAlgo::GetInputElementNum(const AnfNodePtr &node) {
   auto cnode = node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(cnode);
   size_t element_num = 0;
-  size_t input_num = common::AnfAlgo::GetInputTensorNum(cnode);
+  size_t input_num = cnode->inputs().size() - 1;
   for (size_t i = 0; i < input_num; ++i) {
-    if (common::AnfAlgo::IsTupleOutput(node)) {
-      auto input_node = common::AnfAlgo::GetInputNode(cnode, i);
+    auto input_node = common::AnfAlgo::GetInputNode(cnode, i);
+    if (common::AnfAlgo::IsTupleOutput(input_node)) {
       element_num += AnfUtils::GetOutputTensorNum(cnode);
     } else {
       ++element_num;
