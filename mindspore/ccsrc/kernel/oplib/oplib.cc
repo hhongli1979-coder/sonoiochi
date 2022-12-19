@@ -26,6 +26,7 @@
 #include "utils/ms_context.h"
 #include "kernel/oplib/super_bar.h"
 #include "utils/file_utils.h"
+#include "include/common/utils/utils.h"
 
 namespace mindspore::kernel {
 std::vector<std::string> SplitStrToVec(const std::string &input) {
@@ -252,12 +253,15 @@ bool OpLib::DecodeDtypeFormat(const nlohmann::json &dtype_format, const std::sha
   try {
     std::vector<std::string> dtype;
     std::vector<std::string> format;
+    std::vector<std::string> object_type;
     for (const auto &it : dtype_format) {
-      dtype.emplace_back(it[index][0]);
-      format.emplace_back(it[index][1]);
+      dtype.emplace_back(it[index][kIndex0]);
+      format.emplace_back(it[index][kIndex1]);
+      object_type.emplace_back(it[index][kIndex2]);
     }
     op_io->set_dtypes(dtype);
     op_io->set_formats(format);
+    op_io->set_object_types(object_type);
   } catch (const std::exception &e) {
     MS_LOG(ERROR) << "DecodeDtypeFormat failed" << e.what();
     ret = false;
@@ -288,6 +292,10 @@ bool OpLib::DecodeInputOutput(const nlohmann::json &obj, OpImplyType imply_type,
       if (op_info->dynamic_shape_support()) {
         op_io->set_unknown_shape_formats(obj.at(kFormat));
       }
+
+      std::vector<std::string> object_type(op_io->dtypes().size());
+      std::fill(object_type.begin(), object_type.end(), "Tensor");
+      op_io->set_object_types(object_type);
     }
     if (op_io->dtypes().size() != op_io->formats().size()) {
       MS_LOG(ERROR) << "op " << op_io->name() << " dtype size: " << op_io->dtypes()

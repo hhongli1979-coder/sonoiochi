@@ -57,9 +57,15 @@ void ParseOpSelectJson(bool is_dynamic_impl, const std::string &op_select_json,
     if (is_input) {
       (void)support_format_dtype->input_dtypes.emplace_back(dtypes);
       (void)support_format_dtype->input_formats.emplace_back(formats);
+      std::vector<std::string> object_type(dtypes.size());
+      std::fill(object_type.begin(), object_type.end(), "Tensor");
+      (void)support_format_dtype->input_object_types.emplace_back(object_type);
     } else {
       (void)support_format_dtype->output_dtypes.emplace_back(dtypes);
       (void)support_format_dtype->output_formats.emplace_back(formats);
+      std::vector<std::string> object_type(dtypes.size());
+      std::fill(object_type.begin(), object_type.end(), "Tensor");
+      (void)support_format_dtype->output_object_types.emplace_back(object_type);
     }
   }
 }
