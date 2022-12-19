@@ -30,20 +30,14 @@ namespace {
 std::pair<bool, std::vector<int64_t>> GetIntList(const NodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
   if (node->isa<ValueNode>()) {
-    // int list or int tuple
-    return std::make_pair(
-      true, CheckAndConvertUtils::CheckIntOrTupleInt("value", node->get<ValueNodePtr>()->value(), "GetIntList"));
+    MS_EXCEPTION_IF_NULL(node->get());
+    auto value_ptr = node->get<ValueNodePtr>()->value();
+    MS_EXCEPTION_IF_NULL(value_ptr);
+    if (value_ptr->isa<ValueSequence>() || value_ptr->isa<Scalar>()) {
+      return std::make_pair(true, CheckAndConvertUtils::CheckIntOrTupleInt("value", value_ptr, "GetIntList"));
+    }
   }
-  MS_EXCEPTION_IF_NULL(node->get());
-  auto abstract = node->get()->abstract();
-  MS_EXCEPTION_IF_NULL(abstract);
-  auto value = abstract->BuildValue();
-  if (value != nullptr && value->isa<tensor::Tensor>()) {
-    // const tensor
-    return std::make_pair(true, CheckAndConvertUtils::CheckTensorIntValue("tensor", value, "GetIntList"));
-  }
-
-  return std::make_pair(false, {});
+  return std::make_pair(false, std::vector<int64_t>{});
 }
 }  // namespace
 

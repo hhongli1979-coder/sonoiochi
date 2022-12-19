@@ -49,7 +49,6 @@ abstract::AbstractBasePtr ShapeCalcInfer(const abstract::AnalysisEnginePtr &, co
   std::unordered_set<int64_t> indices(value_depend_indices.begin(), value_depend_indices.end());
   ShapeArray args(input_args.size());
   std::unordered_set<size_t> invalid_indices;
-  bool static_infer = true;
   for (size_t i = 0; i < input_args.size(); ++i) {
     MS_EXCEPTION_IF_NULL(input_args[i]);
     auto value_ptr = input_args[i]->BuildValue();
@@ -57,13 +56,13 @@ abstract::AbstractBasePtr ShapeCalcInfer(const abstract::AnalysisEnginePtr &, co
     if (value_ptr->isa<ValueSequence>()) {
       args[i] = CheckAndConvertUtils::CheckIntOrTupleInt(std::to_string(i), value_ptr, prim_name);
     } else if (input_args[i]->isa<abstract::AbstractTensor>()) {
-      if (value_ptr->isa<tensor::Tensor>()) {
-        args[i] = CheckAndConvertUtils::CheckTensorIntValue(std::to_string(i), value_ptr, prim_name);
-        continue;
-      }
-      static_infer = false;
       if (indices.find(static_cast<int64_t>(i)) != indices.end()) {
-        invalid_indices.insert(i);
+        if (value_ptr->isa<tensor::Tensor>()) {
+          // TODO: tensor value may be wrong
+          args[i] = CheckAndConvertUtils::CheckTensorIntValue(std::to_string(i), value_ptr, prim_name);
+        } else {
+          invalid_indices.insert(i);
+        }
         continue;
       }
       // input is a tensor that saves the shape, and tensor itself should be 0D or 1D
@@ -82,40 +81,23 @@ abstract::AbstractBasePtr ShapeCalcInfer(const abstract::AnalysisEnginePtr &, co
                               << "] must be a Tensor, list or tuple, but got " << input_args[i]->ToString();
     }
   }
-  if (!static_infer) {
-    // case1: If any input tensor is dynamic, then infer_func will be invoked
-    auto infer_func_attr = prim->GetAttr(kAttrInferFunc);
-    MS_EXCEPTION_IF_NULL(infer_func_attr);
-    auto infer_func = infer_func_attr->cast<InferFunctionPtr>();
-    MS_EXCEPTION_IF_NULL(infer_func);
-    auto func = infer_func->impl();
-    MS_EXCEPTION_IF_NULL(func);
-    auto out = func(args, invalid_indices);
-    if (out.size() == 1) {
-      // single output does not use AbstractTuple to avoid TupleGetItem
-      return abstract::MakeAbstract(std::make_shared<abstract::Shape>(ShapeVector{out[0]}), kInt64);
-    }
-    // multiple outputs
-    std::vector<TypePtr> types(out.size(), kInt64);
-    std::vector<abstract::BaseShapePtr> shapes;
-    (void)std::transform(out.begin(), out.end(), std::back_inserter(shapes),
-                         [](int64_t s) { return std::make_shared<abstract::Shape>(ShapeVector{s}); });
-    return abstract::MakeAbstract(std::make_shared<abstract::TupleShape>(shapes), std::make_shared<Tuple>(types));
-  }
-  // case2: All input tensors are static shape
-  auto shape_func_attr = prim->GetAttr(kAttrShapeFunc);
-  MS_EXCEPTION_IF_NULL(shape_func_attr);
-  auto shape_func = shape_func_attr->cast<ShapeFunctionPtr>();
-  MS_EXCEPTION_IF_NULL(shape_func);
-  auto func = shape_func->impl();
+  auto infer_func_attr = prim->GetAttr(kAttrInferFunc);
+  MS_EXCEPTION_IF_NULL(infer_func_attr);
+  auto infer_func = infer_func_attr->cast<InferFunctionPtr>();
+  MS_EXCEPTION_IF_NULL(infer_func);
+  auto func = infer_func->impl();
   MS_EXCEPTION_IF_NULL(func);
-  auto out = func(args);
-  std::vector<ValuePtr> tensors;
-  (void)std::transform(out.begin(), out.end(), std::back_inserter(tensors), [](ShapeVector &shape) {
-    return std::make_shared<tensor::Tensor>(kNumberTypeInt64, ShapeVector{SizeToLong(shape.size())}, shape.data(),
-                                            sizeof(int64_t) * shape.size());  // 1D
-  });
-  return (tensors.size() == 1) ? tensors[0]->ToAbstract() : std::make_shared<ValueTuple>(tensors)->ToAbstract();
+  auto out = func(args, invalid_indices);
+  if (out.size() == 1) {
+    // single output does not use AbstractTuple to avoid TupleGetItem
+    return abstract::MakeAbstract(std::make_shared<abstract::Shape>(ShapeVector{out[0]}), kInt64);
+  }
+  // multiple outputs
+  std::vector<TypePtr> types(out.size(), kInt64);
+  std::vector<abstract::BaseShapePtr> shapes;
+  (void)std::transform(out.begin(), out.end(), std::back_inserter(shapes),
+                       [](int64_t s) { return std::make_shared<abstract::Shape>(ShapeVector{s}); });
+  return abstract::MakeAbstract(std::make_shared<abstract::TupleShape>(shapes), std::make_shared<Tuple>(types));
 }
 REGISTER_PRIMITIVE_EVAL_IMPL(ShapeCalc, prim::kPrimShapeCalc, ShapeCalcInfer, nullptr, true);
 }  // namespace ops
