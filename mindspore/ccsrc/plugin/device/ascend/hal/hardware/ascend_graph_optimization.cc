@@ -346,7 +346,7 @@ void AscendGraphOptimization::RecurseSelectKernelInfo(const KernelGraphPtr &grap
   }
 #endif
   MS_LOG(INFO) << "Status record: start select kernel info. graph id: " << graph->graph_id();
-  kernel_graph->SetKernelObjectTypesForUnrealNodes();
+  graph->SetKernelObjectTypesForUnrealNodes();
   SetOperatorInfo(graph);
   MS_LOG(INFO) << "Status record: end select kernel info. graph id: " << graph->graph_id();
 
