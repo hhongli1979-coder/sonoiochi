@@ -445,7 +445,7 @@ void AnfExporter::InsertFbTensor(const std::unique_ptr<schema::MetaGraphT> &meta
 }
 
 size_t AnfExporter::GetAllTensorSize(const std::unique_ptr<schema::MetaGraphT> &meta_graphT)  {
-  fb_graph_all_tensors_mutex_.lock()
+  fb_graph_all_tensors_mutex_.lock();
   auto size = meta_graphT->allTensors.size();
   fb_graph_all_tensors_mutex_.unlock();
   return size;
