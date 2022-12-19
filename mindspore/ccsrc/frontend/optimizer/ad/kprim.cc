@@ -114,12 +114,6 @@ MetaFuncGraphPtr KPrim::KMetaFuncGraph(const PrimitivePtr &prim) {
     return meta;
   }
 
-  if (IsPrimitiveEquals(prim, prim::kPrimUpdateState)) {
-    MetaFuncGraphPtr meta = std::make_shared<prim::UpdateStateGradient>("update_state_gradient");
-    bprop_registry_meta_[prim::kPrimUpdateState] = meta;
-    return meta;
-  }
-
   MS_LOG(EXCEPTION) << "Fail to find bprop function for " << prim->name() << ".";
 }
 
@@ -222,8 +216,7 @@ FuncGraphPtr KPrim::KPrimitive(const CNodePtr &cnode, const ValueNodePtr &value_
     auto fprop = GetFprop(prim);
     fprop->transforms().emplace("primal", FuncGraphTransform(prim::kPrimSwitchLayer));
     return fprop;
-  } else if (IsPrimitiveEquals(prim, prim::kPrimMakeTuple) || IsPrimitiveEquals(prim, prim::kPrimMakeList) ||
-             IsPrimitiveEquals(prim, prim::kPrimUpdateState)) {
+  } else if (IsPrimitiveEquals(prim, prim::kPrimMakeTuple) || IsPrimitiveEquals(prim, prim::kPrimMakeList)) {
     return nullptr;
   }
 

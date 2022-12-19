@@ -273,6 +273,17 @@ class OrderEnforcer {
   // Add load users as input edges of the update_state node.
   void AddInputEdges(const CNodePtr &update_state, const mindspore::CompactSet<AnfNodePtr> &load_users) {
     auto sorted_load_users = SortLoadUsers(load_users);
+    auto &update_state_inputs = update_state->inputs();
+    std::vector<AnfNodePtr> new_update_state_inputs{NewValueNode(prim::kPrimUpdateState)};
+    std::vector<AnfNodePtr> make_tuple_inputs{NewValueNode(prim::kPrimMakeTuple)};
+    AbstractBasePtrList element_abstracts;
+    constexpr size_t real_input_index = 2;
+    // UpdateState(monad, input1, load_user) ---> UpdateState(monad, MakeTuple(input1, load_user))
+    (void)make_tuple_inputs.insert(make_tuple_inputs.end(), update_state_inputs.begin() + real_input_index,
+                                   update_state_inputs.end());
+    for (size_t i = real_input_index; i < update_state_inputs.size(); ++i) {
+      element_abstracts.push_back(update_state_inputs[i]->abstract());
+    }
     for (auto &load_user : sorted_load_users) {
       if (IsPrimitiveCNode(load_user, prim::kPrimMakeTuple) || IsPrimitiveCNode(load_user, prim::kPrimUpdateState)) {
         continue;
@@ -280,9 +291,16 @@ class OrderEnforcer {
       if (!IsDependOn(load_user, update_state)) {
         (void)processed_nodes_.insert(load_user);
         if (!IsInUpdateState(load_user, update_state)) {
-          manager_->AddEdge(update_state, load_user);
+          make_tuple_inputs.emplace_back(load_user);
+          element_abstracts.push_back(load_user->abstract());
         }
       }
+    }
+    constexpr size_t input_size = 2;
+    if (make_tuple_inputs.size() > input_size) {
+      auto new_make_tuple = func_graph_->NewCNode(make_tuple_inputs);
+      new_make_tuple->set_abstract(std::make_shared<abstract::AbstractTuple>(element_abstracts));
+      manager_->SetEdge(update_state, real_input_index, new_make_tuple);
     }
   }
 
