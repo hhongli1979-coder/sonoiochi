@@ -453,7 +453,7 @@ size_t AnfExporter::GetAllTensorSize(const std::unique_ptr<schema::MetaGraphT> &
 
 mindspore::schema::TensorT *AnfExporter::GetTensorFromAllTensor(const std::unique_ptr<schema::MetaGraphT> &meta_graphT, size_t index) {
   fb_graph_all_tensors_mutex_.lock();
-  auto *tensor = meta_graphT->allTensors[index];
+  auto *tensor = meta_graphT->allTensors[index].get();
   fb_graph_all_tensors_mutex_.unlock();
   return tensor;
 }
