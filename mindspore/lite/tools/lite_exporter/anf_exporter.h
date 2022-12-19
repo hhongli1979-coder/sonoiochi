@@ -90,9 +90,9 @@ class AnfExporter {
 
   // meta graph all tensor op functions
   // insert tensor to allTensor and return the index of the tensor
-  size_t NewFbTensor(const std::unique_ptr<schema::MetaGraphT> &meta_graphT, const std::unique_ptr<mindspore::schema::TensorT> &tensor);
+  size_t NewFbTensor(const std::unique_ptr<schema::MetaGraphT> &meta_graphT, mindspore::schema::TensorT *tensor);
   // insert tensor to allTensor
-  void InsertFbTensor(const std::unique_ptr<schema::MetaGraphT> &meta_graphT, const std::unique_ptr<mindspore::schema::TensorT> &tensor);
+  void InsertFbTensor(const std::unique_ptr<schema::MetaGraphT> &meta_graphT, mindspore::schema::TensorT *tensor);
   // get the allTensor size
   size_t GetAllTensorSize(const std::unique_ptr<schema::MetaGraphT> &meta_graphT);
   // get the tensor in allTensor
