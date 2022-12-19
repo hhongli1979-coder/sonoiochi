@@ -96,7 +96,8 @@ class AnfExporter {
   // get the allTensor size
   size_t GetAllTensorSize(const std::unique_ptr<schema::MetaGraphT> &meta_graphT);
   // get the tensor in allTensor
-  mindspore::schema::TensorT *GetTensorFromAllTensor(const std::unique_ptr<schema::MetaGraphT> &meta_graphT, size_t index);
+  mindspore::schema::TensorT *GetTensorFromAllTensor(const std::unique_ptr<schema::MetaGraphT> &meta_graphT,
+                                                     size_t index);
 
   // Key is a pair of node and its output id. Value is the mapped tensor id of meta_graph.
   std::map<std::pair<AnfNodePtr, size_t>, size_t> node_id_map_;
