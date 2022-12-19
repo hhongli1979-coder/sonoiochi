@@ -861,7 +861,7 @@ int AnfExporter::ConvertInputParameter(const CNodePtr &cnode, size_t index, cons
     return RET_ERROR;
   }
   auto schema_tensor = CreateTensorFromDataInfo(data_info, param_node->name(), param_node->has_default());
-  auto tensor_index = NewFbTensor(meta_graphT, std::move(schema_tensor).get());
+  auto tensor_index = NewFbTensor(meta_graphT, schema_tensor.release());
   SetNodeId(key, tensor_index);
   op_node->inputIndex.emplace_back(tensor_index);
   // SetNodeId(key, meta_graphT->allTensors.size());
