@@ -67,31 +67,66 @@ size_t KernelTensor::GetSizeInBytes() const {
 }
 
 TypeId KernelTensor::GetDtype() const {
-  const TensorInfo &info = std::get<TensorInfo>(meta_);
-  if (info.base_ == nullptr) {
-    return TypeId::kTypeUnknown;
+  if (meta_type_ == kObjectTypeTensorType) {
+    // Tensor
+    const TensorInfo &info = std::get<TensorInfo>(meta_);
+    if (info.base_ == nullptr) {
+      return TypeId::kTypeUnknown;
+    }
+    auto type_ptr = info.base_->BuildType();
+    if (type_ptr == nullptr || !type_ptr->isa<TensorType>()) {
+      return TypeId::kTypeUnknown;
+    }
+    auto tensor_ptr = type_ptr->cast<TensorTypePtr>();
+    auto elem = tensor_ptr->element();
+    if (elem == nullptr) {
+      return TypeId::kTypeUnknown;
+    }
+    return elem->type_id();
+  } else if (meta_type_ == kObjectTypeTensorType) {
+    // MapTensor
+    const MapTensorInfo &info = std::get<MapTensorInfo>(meta_);
+    if (info.base_ == nullptr) {
+      return TypeId::kTypeUnknown;
+    }
+    auto type_ptr = info.base_->BuildType();
+    if (type_ptr == nullptr || !type_ptr->isa<MapTensorType>()) {
+      return TypeId::kTypeUnknown;
+    }
+    return type_ptr->type_id();
+  } else if (meta_type_ == kObjectTypeNumber) {
+    // Scalar
+    const ScalarInfo &info = std::get<ScalarInfo>(meta_);
+    return info.base_->BuildType()->type_id();
+  } else if (meta_type_ == kObjectTypeTuple) {
+    // Tuple: can only get the first element's dtype,
+    // which may cause error when the tuple has elements with many dtypes.
+    const TupleInfo &info = std::get<TupleInfo>(meta_);
+    return info.base_->elements()[0]->BuildType()->type_id();
+  } else if (meta_type_ == kObjectTypeList) {
+    // List: can only get the first element's dtype,
+    // which may cause error when the list has elements with many dtypes.
+    const ListInfo &info = std::get<ListInfo>(meta_);
+    return info.base_->elements()[0]->BuildType()->type_id();
   }
-
-  auto type_ptr = info.base_->BuildType();
-  if (type_ptr == nullptr || !type_ptr->isa<TensorType>()) {
-    return TypeId::kTypeUnknown;
-  }
-
-  auto tensor_ptr = type_ptr->cast<TensorTypePtr>();
-  auto elem = tensor_ptr->element();
-  if (elem == nullptr) {
-    return TypeId::kTypeUnknown;
-  }
-  return elem->type_id();
+  MS_EXCEPTION(TypeError) << "Expected meta_type is tensor, scalar, tuple or list, but got "
+                          << TypeIdToString(meta_type_) << ".";
+  return kTypeUnknown;
 }
 
 ShapeVector KernelTensor::GetShapeVector() const {
-  auto base_shape_ptr = GetBaseShape();
-  if (base_shape_ptr == nullptr || !base_shape_ptr->isa<abstract::Shape>()) {
+  if (meta_type_ == kObjectTypeTensorType) {
+    // Tensor
+    auto base_shape_ptr = GetBaseShape();
+    if (base_shape_ptr == nullptr || !base_shape_ptr->isa<abstract::Shape>()) {
+      return {};
+    }
+    auto shape = base_shape_ptr->cast<abstract::ShapePtr>()->shape();
+    return shape;
+  } else {
+    // Scalar, Tuple, List
     return {};
   }
-  auto shape = base_shape_ptr->cast<abstract::ShapePtr>()->shape();
-  return shape;
 }
 
 ShapeVector KernelTensor::GetMaxShape() const {
