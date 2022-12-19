@@ -487,7 +487,11 @@ NodePtr SumGrad(const BpropIRBuilder *ib, const NodePtr &x, const NodePtr &axis,
   auto output_shape_kept_dims = calc_res[0];
   auto tile_scaling = calc_res[1];
   auto grad = ib->Reshape(dout, output_shape_kept_dims);
-  return ib->Tile(grad, tile_scaling);
+  if (tile_scaling->isa<ValueNode>()) {
+    return ib->Tile(grad, tile_scaling);
+  }
+  auto input_x_shape = IsDynamic(x->shape()) ? ib->Emit("TensorShape", {x}) : ib->Value(x->shape());
+  return ib->Emit("DynamicBroadcastTo", {grad, input_x_shape});
 }
 
 NodePtr MinOrMaxGrad(const BpropIRBuilder *ib, const NodePtr &x, const std::vector<int64_t> &axis, const NodePtr &out,
