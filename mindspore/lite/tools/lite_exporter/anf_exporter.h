@@ -58,8 +58,8 @@ class AnfExporter {
   int SetSubGraphOutputIndex(const CNodePtr &cnode, size_t subgraph_index,
                              const std::unique_ptr<schema::MetaGraphT> &meta_graphT, schema::CNodeT *return_node);
   int ConvertQuantParam(const std::unique_ptr<schema::MetaGraphT> &meta_graph,
-                               const std::shared_ptr<mindspore::Primitive> &primitive,
-                               const std::unique_ptr<schema::CNodeT> &dst_node);
+                        const std::shared_ptr<mindspore::Primitive> &primitive,
+                        const std::unique_ptr<schema::CNodeT> &dst_node);
   int Anf2Fb(const FuncGraphPtr &func_graph, const std::unique_ptr<schema::MetaGraphT> &meta_graphT,
              const size_t &subgraph_index, const bool &keep_graph, const bool &copy_primitive);
   int ExportSubgraph(const FuncGraphPtr &func_graph, const std::unique_ptr<schema::MetaGraphT> &meta_graphT,
