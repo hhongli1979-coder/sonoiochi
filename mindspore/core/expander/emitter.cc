@@ -154,11 +154,9 @@ NodePtr Emitter::ZerosLike(const NodePtr &node) const {
       auto abstract_tuple = node->get()->abstract()->cast<abstract::AbstractTuplePtr>();
       for (auto &e : abstract_tuple->elements()) {
         if (e->isa<abstract::AbstractTensor>()) {
-          auto shape = e->BuildShape();
-          auto type = e->BuildType()->type_id();
-          auto shape_element = shape->cast<abstract::ShapePtr>();
-          // TODO: the type of 0
-          list.emplace_back(Fill(static_cast<int64_t>(0), shape_element->shape(), type));
+          auto shape = e->BuildShape()->cast<abstract::ShapePtr>()->shape();
+          auto type = e->BuildType()->cast<TensorTypePtr>()->element();
+          list.emplace_back(Emit("Zeros", {EmitValue(MakeValue(shape)), EmitValue(type)}));
         } else if (e->isa<abstract::AbstractScalar>()) {
           list.emplace_back(Emit(prim::kZerosLike, {Tensor(0, e->BuildType())}));
         } else {
@@ -168,6 +166,9 @@ NodePtr Emitter::ZerosLike(const NodePtr &node) const {
       }
       return MakeTuple(list);
     }
+    if (node->get()->abstract()->isa<abstract::AbstractMonad>()) {
+      return Emit(prim::kZerosLike, {Tensor(0)});
+    }
     auto v = node->get()->abstract()->BuildValue();
     if (v->isa<Scalar>() || v->isa<Type>()) {
       return Emit(prim::kZerosLike, {Tensor(0, v->type())});
@@ -175,9 +176,6 @@ NodePtr Emitter::ZerosLike(const NodePtr &node) const {
     if (v->isa<ValueSequence>()) {
       auto sh = GetValue<std::vector<int64_t>>(v);
       return Emit(prim::kZerosLike, {Tensor(sh)});
-    }
-    if (v->isa<Monad>()) {
-      return Emit(prim::kZerosLike, {Tensor(0)});
     }
   }
   return Emit(prim::kZerosLike, {node});

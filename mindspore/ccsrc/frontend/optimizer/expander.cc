@@ -55,7 +55,7 @@ bool ConvertPrimToPrimPy(const FuncGraphPtr &graph) {
     if (primitive == nullptr || primitive->isa<PrimitivePy>()) {
       continue;
     }
-    auto &frontend_infer_func = abstract::GetPrimitiveToEvalImplMap();
+    auto &frontend_infer_func = abstract::GetPrimitiveInferMap();
     if (frontend_infer_func.find(primitive) != frontend_infer_func.end()) {
       continue;
     }

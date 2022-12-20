@@ -181,6 +181,7 @@ class BpropExpander {
                            return node_map[node];
                          });
     auto mt = fg->NewCNode(new_outputs);
+    mt->set_abstract(std::make_shared<abstract::AbstractTuple>(abs));
     fg->set_output(mt);
     return fg;
   }

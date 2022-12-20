@@ -60,6 +60,10 @@ class UnstackInfer : public abstract::OpInferBase {
       abstract::ShapePtr out_shape = std::make_shared<abstract::Shape>(temp_shape);
       shape_tuple.push_back(out_shape);
     }
+    auto check = !primitive->HasAttr("tolist") ? false : GetValue<bool>(primitive->GetAttr("tolist"));
+    if (check) {
+      return std::make_shared<abstract::ListShape>(shape_tuple);
+    }
     return std::make_shared<abstract::TupleShape>(shape_tuple);
   }
 
@@ -96,6 +100,10 @@ class UnstackInfer : public abstract::OpInferBase {
     std::vector<TypePtr> type_tuple;
     for (int64_t i = 0; i < output_num; ++i) {
       type_tuple.push_back(type);
+    }
+    auto check = !primitive->HasAttr("tolist") ? false : GetValue<bool>(primitive->GetAttr("tolist"));
+    if (check) {
+      return std::make_shared<List>(type_tuple);
     }
     return std::make_shared<Tuple>(type_tuple);
   }

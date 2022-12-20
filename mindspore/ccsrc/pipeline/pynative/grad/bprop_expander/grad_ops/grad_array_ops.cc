@@ -284,14 +284,10 @@ REG_BPROP_BUILDER("Pack").SetBody([](const BpropIRBuilder *ib) -> NodePtrList {
   auto x = ib->GetInput(kIndex0);
   auto out = ib->GetInput(kIndex1);
   auto dout = ib->GetInput(kIndex2);
-  auto ret = ib->Emit("Unstack", {dout}, {{"num", ib->GetAttr("num")}, {"axis", ib->GetAttr("axis")}});
-  MS_LOG(ERROR) << x->get()->abstract()->ToString();
-  MS_LOG(ERROR) << ret->get()->abstract()->ToString();
-  if (x->get()->abstract()->isa<abstract::AbstractList>()) {
-  MS_LOG(ERROR) << x->get()->abstract()->ToString();
-      auto new_abs = std::make_shared<abstract::AbstractList>(ret->get()->abstract()->cast<abstract::AbstractSequencePtr>()->elements());
-      ret->get()->set_abstract(new_abs);
-  }
+  auto ret = ib->Emit("Unstack", {dout},
+                      {{"num", ib->GetAttr("num")},
+                       {"axis", ib->GetAttr("axis")},
+                       {"tolist", MakeValue(x->get()->abstract()->isa<abstract::AbstractList>())}});
   return {ret};
 });
 
@@ -299,15 +295,10 @@ REG_BPROP_BUILDER("Stack").SetBody([](const BpropIRBuilder *ib) -> NodePtrList {
   auto x = ib->GetInput(kIndex0);
   auto out = ib->GetInput(kIndex1);
   auto dout = ib->GetInput(kIndex2);
-  auto ret = ib->Emit("Unstack", {dout}, {{"num", ib->GetAttr("num")}, {"axis", ib->GetAttr("axis")}});
-  MS_LOG(ERROR) << x->get()->abstract()->ToString();
-  MS_LOG(ERROR) << ret->get()->abstract()->ToString();
-  if (x->get()->abstract()->isa<abstract::AbstractList>()) {
-  MS_LOG(ERROR) << x->get()->abstract()->ToString();
-      auto new_abs = std::make_shared<abstract::AbstractList>(ret->get()->abstract()->cast<abstract::AbstractSequencePtr>()->elements());
-      ret->get()->set_abstract(new_abs);
-  MS_LOG(ERROR) << ret->get()->abstract()->ToString();
-  }
+  auto ret = ib->Emit("Unstack", {dout},
+                      {{"num", ib->GetAttr("num")},
+                       {"axis", ib->GetAttr("axis")},
+                       {"tolist", MakeValue(x->get()->abstract()->isa<abstract::AbstractList>())}});
   return {ret};
 });
 
@@ -559,9 +550,11 @@ REG_BPROP_BUILDER("Concat").SetBody([](const BpropIRBuilder *ib) -> NodePtrList 
   // use Split if is_uniform is true
   if (is_uniform) {
     auto input_nums = SizeToLong(input_shapes.size());
-    auto dx = ib->Emit(
-      kSplitOpName, {dout},
-      {{kAttrAxis, MakeValue(axis)}, {kAttrOutputNum, MakeValue(input_nums)}, {"num_split", MakeValue(input_nums)}});
+    auto dx = ib->Emit(kSplitOpName, {dout},
+                       {{kAttrAxis, MakeValue(axis)},
+                        {kAttrOutputNum, MakeValue(input_nums)},
+                        {"num_split", MakeValue(input_nums)},
+                        {"tolist", MakeValue(x->get()->abstract()->isa<abstract::AbstractList>())}});
     return {dx};
   }
   // else use Slice
@@ -573,6 +566,9 @@ REG_BPROP_BUILDER("Concat").SetBody([](const BpropIRBuilder *ib) -> NodePtrList 
     sum_axis += input_shapes[i][axis_s];
     auto slice_out = ib->Emit(kSliceOpName, {dout, ib->Value(offset), ib->Value(input_shapes[i])});
     res.push_back(slice_out);
+  }
+  if (x->get()->abstract()->isa<abstract::AbstractList>()) {
+    return {ib->MakeList(res)};
   }
   return {ib->MakeTuple(res)};
 });
