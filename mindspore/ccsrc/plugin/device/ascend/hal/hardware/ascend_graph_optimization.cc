@@ -468,6 +468,7 @@ void AscendGraphOptimization::SetOperatorInfo(const KernelGraphPtr &graph) {
         if (graph == nullptr || graph->is_from_single_op() || graph->is_graph_run_mode()) {
           MS_EXCEPTION(etype) << msg;
         }
+        MS_LOG(INFO) << "Try to use backoff CPU kernel, node:" << node->fullname_with_scope();
         std::pair<std::string, ExceptionType> failure_info = std::make_pair(msg, etype);
         AnfAlgo::SetKernelSelectBackoffInfo(node, failure_info);
         continue;

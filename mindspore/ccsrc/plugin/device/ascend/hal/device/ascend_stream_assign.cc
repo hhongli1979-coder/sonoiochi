@@ -980,6 +980,10 @@ void AscendStreamAssign::ClassifyNodeByKernel(const NotNull<KernelGraphPtr> &gra
   MS_EXCEPTION_IF_NULL(comm_sub_graph_list);
   for (auto cur_cnode : graph_ptr->execution_order()) {
     MS_EXCEPTION_IF_NULL(cur_cnode);
+    if (AnfAlgo::IsKernelSelectBackoffOp(cur_cnode)) {
+      MS_LOG(EXCEPTION) << "Not support kernel select backoff node in task sink mode, node:"
+                        << cur_cnode->fullname_with_scope();
+    }
     if (IsHcom(cur_cnode)) {
       if (IsCommSubGraph(graph_ptr, cur_cnode)) {
         comm_sub_graph_list->push_back(cur_cnode);

@@ -209,7 +209,7 @@ class BACKEND_EXPORT AnfRuntimeAlgorithm {
   static std::vector<TypeId> GetAllOutputObjectType(const AnfNodePtr &node);
   // get all output infer data type
   static std::vector<TypeId> GetAllOutputInferDataTypes(const AnfNodePtr &node);
-  static KernelObjectType StringToObjectType(const std::string &object_type);
+  static KernelObjectType StringToKernelObjectType(const std::string &object_type);
   static size_t GetInputElementNumWithIndex(const AnfNodePtr &node, size_t index);
   static size_t GetInputElementNum(const AnfNodePtr &node);
 };

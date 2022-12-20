@@ -355,14 +355,14 @@ bool SetInputKernelBuilderInfo(const std::vector<std::shared_ptr<OpIOInfo>> &inp
         auto type_id = DtypeToTypeId(dtypes[builder_idex]);
         inputs_device_type.push_back(type_id);
         inputs_format.push_back(formats[builder_idex]);
-        inputs_object_type.push_back(AnfAlgo::StringToObjectType(object_types[builder_idex]));
+        inputs_object_type.push_back(AnfAlgo::StringToKernelObjectType(object_types[builder_idex]));
       }
     } else if (param_type == "required") {
       kernel_info_index++;
       auto type_id = DtypeToTypeId(dtypes[builder_idex]);
       inputs_device_type.push_back(type_id);
       inputs_format.push_back(formats[builder_idex]);
-      inputs_object_type.push_back(AnfAlgo::StringToObjectType(object_types[builder_idex]));
+      inputs_object_type.push_back(AnfAlgo::StringToKernelObjectType(object_types[builder_idex]));
     } else {
       if (kernel_info_index < real_input_num) {
         MS_LOG(INFO) << "Set input kernel builder info, input type is optional, input index is :" << kernel_info_index;
@@ -370,7 +370,7 @@ bool SetInputKernelBuilderInfo(const std::vector<std::shared_ptr<OpIOInfo>> &inp
         auto type_id = DtypeToTypeId(dtypes[builder_idex]);
         inputs_device_type.push_back(type_id);
         inputs_format.push_back(formats[builder_idex]);
-        inputs_object_type.push_back(AnfAlgo::StringToObjectType(object_types[builder_idex]));
+        inputs_object_type.push_back(AnfAlgo::StringToKernelObjectType(object_types[builder_idex]));
       }
     }
     dyn_input_idx++;
@@ -424,13 +424,16 @@ bool SetOutputKernelBuilderInfo(const std::vector<std::shared_ptr<OpIOInfo>> &ou
       std::vector<std::string> object_types = output->object_types();
       if (dtypes.size() != kernel_info_cnt || formats.size() != kernel_info_cnt ||
           object_types.size() != kernel_info_cnt) {
-        MS_LOG(DEBUG) << "Set output kernel builder info, dtyps size, formats size and object_types size are not same.";
+        MS_LOG(DEBUG)
+          << "Set output kernel builder info failed, dtyps size, formats size and object_types size are not "
+             "same. dtypes size: "
+          << dtypes.size() << ", formats size : " << formats.size() << ", object_types size: " << object_types.size();
         return false;
       }
       auto type_id = DtypeToTypeId(dtypes[builder_idex]);
       outputs_device_type.push_back(type_id);
       outputs_format.push_back(formats[builder_idex]);
-      outputs_object_type.push_back(AnfAlgo::StringToObjectType(object_types[builder_idex]));
+      outputs_object_type.push_back(AnfAlgo::StringToKernelObjectType(object_types[builder_idex]));
       output_idx++;
     }
   }

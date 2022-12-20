@@ -540,14 +540,14 @@ void TbeKernelSelect::ConstructIOKernelBuildInfo(const OpIOInfoPtr &op_io_info, 
       (void)kernel_build_info_item->formats.emplace_back(support_format);
       (void)kernel_build_info_item->device_types.emplace_back(tbe::DtypeToTypeId(support_dtype));
       (void)kernel_build_info_item->reshape_types.emplace_back(op_io_info->reshape_type());
-      (void)kernel_build_info_item->object_types.emplace_back(AnfAlgo::StringToObjectType(support_object_type));
+      (void)kernel_build_info_item->object_types.emplace_back(AnfAlgo::StringToKernelObjectType(support_object_type));
     }
     (*real_put_index) += LongToSize(dynamic_num);
   } else {
     (void)kernel_build_info_item->formats.emplace_back(support_format);
     (void)kernel_build_info_item->device_types.emplace_back(tbe::DtypeToTypeId(support_dtype));
     (void)kernel_build_info_item->reshape_types.emplace_back(op_io_info->reshape_type());
-    (void)kernel_build_info_item->object_types.emplace_back(AnfAlgo::StringToObjectType(support_object_type));
+    (void)kernel_build_info_item->object_types.emplace_back(AnfAlgo::StringToKernelObjectType(support_object_type));
     (*real_put_index) += 1;
   }
   (*io_index) += 1;

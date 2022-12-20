@@ -1618,7 +1618,7 @@ std::vector<TypeId> AnfAlgo::GetAllOutputInferDataTypes(const AnfNodePtr &node) 
   return outputs;
 }
 
-KernelObjectType AnfAlgo::StringToObjectType(const std::string &object_type) {
+KernelObjectType AnfAlgo::StringToKernelObjectType(const std::string &object_type) {
   std::unordered_map<std::string, KernelObjectType> object_type_maps = {
     {"Tensor", KernelObjectType::TENSOR},
     {"Tuple", KernelObjectType::TUPLE},
