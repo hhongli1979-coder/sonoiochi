@@ -49,7 +49,8 @@ class SvdCpuKernelMod : public NativeCpuKernelMod {
   template <typename T>
   bool LaunchKernel(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
                     const std::vector<AddressPtr> &outputs);
-
+  bool LaunchKernelcd(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
+                    const std::vector<AddressPtr> &outputs);
   using SvdFunc = std::function<bool(SvdCpuKernelMod *, const std::vector<AddressPtr> &,
                                      const std::vector<AddressPtr> &, const std::vector<AddressPtr> &)>;
 
