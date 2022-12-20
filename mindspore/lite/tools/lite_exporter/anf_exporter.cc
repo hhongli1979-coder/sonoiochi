@@ -980,7 +980,7 @@ int AnfExporter::SetOpOutputNode(const CNodePtr &cnode, const std::unique_ptr<sc
 
         auto tensor_index = NewFbTensor(meta_graphT, ms_tensor);
         SetNodeId(key, tensor_index);
-        fb_node->outputIndex.emplace_back(tensor_index));
+        fb_node->outputIndex.emplace_back(tensor_index);
         if (opt::CheckPrimitiveType(cnode, prim::kPrimConv2DFusion) ||
             opt::CheckPrimitiveType(cnode, prim::kPrimFusedBatchNorm) ||
             opt::CheckPrimitiveType(cnode, prim::kPrimLayerNormFusion)) {
