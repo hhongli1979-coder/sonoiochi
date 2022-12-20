@@ -668,7 +668,7 @@ Status ModelPool::CreateWorkers(const char *graph_buf, size_t size, const ModelP
     return kLiteError;
   }
   bool create_worker_success = true;
-  runner_id_ = lite::PackWeightManager::GetInstance()->GenRunnerID();
+  runner_id_ = ResourceManager::GetInstance()->GenRunnerID();
   for (size_t i = 0; i < workers_num_; i++) {
     int numa_node_id = model_pool_config[i]->numa_id;
     std::map<std::string, std::string> ids;
@@ -983,7 +983,7 @@ Status ModelPool::Predict(const std::vector<MSTensor> &inputs, std::vector<MSTen
 }
 
 ModelPool::~ModelPool() {
-  MS_LOG(INFO) << "free model pool.";
+  MS_LOG(ERROR) << "free model pool.";
   if (predict_task_queue_ != nullptr) {
     predict_task_queue_->SetPredictTaskDone();
   }
@@ -991,19 +991,19 @@ ModelPool::~ModelPool() {
     auto model_workers = item.second;
     for (auto &model_worker : model_workers) {
       while (!model_worker->ModelIsNull()) {
-        MS_LOG(INFO) << "wait model of model worker destroy";
+        if (predict_task_queue_ != nullptr) {
+          predict_task_queue_->SetPredictTaskDone();
+        }
+        MS_LOG(ERROR) << "wait model of model worker destroy";
         std::this_thread::yield();
       }
     }
   }
-  MS_LOG(INFO) << "delete model pool task.";
+  MS_LOG(ERROR) << "delete model pool task.";
   if (tasks_ != nullptr) {
     delete[] tasks_;
     tasks_ = nullptr;
   }
-  // free weight sharing related memory
-  MS_LOG(INFO) << "free pack weight model buf.";
-  lite::PackWeightManager::GetInstance()->FreePackWeight(runner_id_);
-  MS_LOG(INFO) << "free model pool done.";
+  MS_LOG(ERROR) << "free model pool done.";
 }
 }  // namespace mindspore
