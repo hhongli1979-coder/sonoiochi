@@ -238,9 +238,9 @@ void PackWeight::FreeFp16ToFp32Data(ModelConstWeight *weight) {
 
 void PackWeight::FreePackWeight(std::string id) {
   std::lock_guard<std::mutex> lock(mtx_weight_);
-  MS_LOG(INFO) << "model weight size: " << model_weights_.size() << " | shared buf size: " << shared_bufs_.size();
+  MS_LOG(ERROR) << "model weight size: " << model_weights_.size() << " | shared buf size: " << shared_bufs_.size();
   if (model_weights_.find(id) == model_weights_.end() || shared_bufs_.find(id) == shared_bufs_.end()) {
-    MS_LOG(INFO) << "can not find id in shared bufs or model weights.";
+    MS_LOG(ERROR) << "can not find id in shared bufs or model weights.";
     return;
   }
   for (auto &item : model_weights_[id]) {
@@ -262,9 +262,11 @@ void PackWeight::FreePackWeight(std::string id) {
   }
   model_weights_.erase(id);
   shared_bufs_.erase(id);
+  MS_LOG(ERROR) << "FreePackWeight done.";
 }
 
 PackWeight::~PackWeight() {
+  MS_LOG(ERROR) << "~PackWeight() begin";
   if (model_weights_.empty()) {
     return;
   }
@@ -272,5 +274,6 @@ PackWeight::~PackWeight() {
     std::string id = numa_item.first;
     FreePackWeight(id);
   }
+  MS_LOG(ERROR) << "~PackWeight() end";
 }
 }  // namespace mindspore::lite
