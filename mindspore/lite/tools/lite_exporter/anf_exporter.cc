@@ -179,7 +179,7 @@ int AnfExporter::ConvertQuantParam(const std::unique_ptr<schema::MetaGraphT> &me
                    << output_quant_params.size() << " quant params";
       break;
     }
-    auto output_tensor = meta_graph->allTensors[dst_node->outputIndex[index]].get();
+    auto output_tensor = GetTensorFromAllTensor(meta_graph, dst_node->outputIndex[index]);
     auto &output_quant_param = output_quant_params[index];
     for (const auto &channel_quant_param : output_quant_param) {
       if (output_tensor->quantParams.empty() && dst_node->quantType != schema::QuantType_QUANT_WEIGHT) {
@@ -209,8 +209,8 @@ int AnfExporter::CreateNewTensorForParameter(const std::unique_ptr<schema::MetaG
   }
   auto schema_tensor = CreateTensorFromDataInfo(data_info, param_node->name(), param_node->has_default());
   auto key = std::make_pair(input, 0);
-  SetNodeId(key, meta_graphT->allTensors.size());
-  meta_graphT->allTensors.emplace_back(std::move(schema_tensor));
+  auto tensor_index = NewFbTensor(meta_graphT, schema_tensor.release());
+  SetNodeId(key, tensor_index);
   return RET_OK;
 }
 
