@@ -256,7 +256,7 @@ bool OpLib::DecodeDtypeFormat(const nlohmann::json &dtype_format, const std::sha
     for (const auto &it : dtype_format) {
       dtype.emplace_back(it[index][kIndex0]);
       format.emplace_back(it[index][kIndex1]);
-      if (it.size() == kIndex3) {
+      if (it[index].size() == kIndex3) {
         object_type.emplace_back(it[index][kIndex2]);
       } else {
         object_type.emplace_back("tensor");
