@@ -320,7 +320,9 @@ NodePtrList Emitter::ShapeCalc(const NodePtrList &inputs, const ops::ShapeFunc &
       auto input_shape = inputs[i]->shape();
       args[i] = IsDynamic(input_shape) ? Emit("TensorShape", {inputs[i]}) : Value(input_shape);
     } else {
-      args[i] = inputs[i];
+      auto input_type = inputs[i]->dtype();
+      MS_EXCEPTION_IF_NULL(input_type);
+      args[i] = input_type->type_id() == kNumberTypeInt32 ? Cast(inputs[i], kInt64) : inputs[i];
     }
   }
   auto out = Emit(ops::kNameShapeCalc, args,
