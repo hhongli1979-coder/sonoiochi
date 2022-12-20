@@ -33,11 +33,19 @@ function Run_python_ST() {
       input_files=""
       data_path=${in_data_path}"/input_output/"
       if [[ ${input_num} == "" || ${input_num} == 1 ]]; then
-        input_files=${data_path}'input/'${model_name}'.bin'
+        if [[ ${backend} == "Ascend" ]]; then
+          input_files=${data_path}'input/'${model_name}'.ms.bin'
+        else
+          input_files=${data_path}'input/'${model_name}'.bin'
+        fi
       else
         for i in $(seq 1 $input_num)
         do
-          input_files=${input_files}${data_path}'input/'${model_name}'.bin_'$i','
+          if [[ ${backend} == "Ascend" ]]; then
+            input_files=${input_files}${data_path}'input/'${model_name}'.ms.bin_'$i','
+          else
+            input_files=${input_files}${data_path}'input/'${model_name}'.bin_'$i','
+          fi
         done
       fi
       model_file=${model_path}'/'${model_name}'.mindir'
