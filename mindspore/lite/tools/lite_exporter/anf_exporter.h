@@ -107,6 +107,7 @@ class AnfExporter {
   std::map<AnfNodePtr, schema::CNodeT *> call_node_map_;
   std::mutex fb_graph_node_mutex_;
   std::mutex fb_graph_all_tensors_mutex_;
+  std::mutex node_id_map_mutex_;
   uint32_t node_idx_ = 0;
   bool train_flag_ = false;
 };

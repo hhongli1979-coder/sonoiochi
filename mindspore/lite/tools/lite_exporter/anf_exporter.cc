@@ -401,12 +401,24 @@ int AnfExporter::SetTailCallForNonOutput() {
   return RET_OK;
 }
 
-size_t AnfExporter::GetNodeId(const std::pair<AnfNodePtr, size_t> &key) { return node_id_map_[key]; }
+size_t AnfExporter::GetNodeId(const std::pair<AnfNodePtr, size_t> &key) {
+  node_id_map_mutex_.lock();
+  auto node_tensor_index = node_id_map_[key];
+  node_id_map_mutex_.unlock();
+  return node_tensor_index;
+}
 
-void AnfExporter::SetNodeId(const std::pair<AnfNodePtr, size_t> &key, size_t value) { node_id_map_[key] = value; }
+void AnfExporter::SetNodeId(const std::pair<AnfNodePtr, size_t> &key, size_t value) {
+  node_id_map_mutex_.lock();
+  node_id_map_[key] = value; 
+  node_id_map_mutex_.unlock();
+  }
 
 bool AnfExporter::HasNodeIdKey(const std::pair<AnfNodePtr, size_t> &key) {
-  return node_id_map_.find(key) != node_id_map_.end();
+  node_id_map_mutex_.lock();
+  auto has_key = node_id_map_.find(key) != node_id_map_.end();
+  node_id_map_mutex_.unlock();
+  return has_key;
 }
 
 size_t AnfExporter::NewFbTensor(const std::unique_ptr<schema::MetaGraphT> &meta_graphT,
