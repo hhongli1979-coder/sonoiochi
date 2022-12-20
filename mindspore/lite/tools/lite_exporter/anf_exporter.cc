@@ -682,7 +682,11 @@ int AnfExporter::SetMetaGraphOutput(const FuncGraphPtr &func_graph,
   meta_graphT->outputIndex.assign(final_meta_graph->outputIndices.begin(), final_meta_graph->outputIndices.end());
 
   for (auto &output_index : meta_graphT->outputIndex) {
-    auto &tensor = meta_graphT->allTensors.at(output_index);
+    auto tensor = GetTensorFromAllTensor(meta_graphT, output_index);
+    if (tensor == nullptr) {
+      MS_LOG(ERROR) << "Set meta graph output failed: output tensor is null.";
+      return RET_ERROR;
+    }
     ConverterInnerContext::GetInstance()->UpdateGraphOutputDType(meta_graphT->outputIndex.size(), tensor->dataType);
   }
 
@@ -840,9 +844,6 @@ int AnfExporter::ConvertInputParameter(const CNodePtr &cnode, size_t index, cons
   auto tensor_index = NewFbTensor(meta_graphT, schema_tensor.release());
   SetNodeId(key, tensor_index);
   op_node->inputIndex.emplace_back(tensor_index);
-  // SetNodeId(key, meta_graphT->allTensors.size());
-  // op_node->inputIndex.emplace_back(meta_graphT->allTensors.size());
-  // meta_graphT->allTensors.emplace_back(std::move(schema_tensor));
   return RET_OK;
 }
 
@@ -878,9 +879,9 @@ int AnfExporter::ConvertInputValueNode(const CNodePtr &cnode, size_t index, cons
   schema_tensor->dims = data_info.shape_;
   schema_tensor->data = data_info.data_;
 
-  SetNodeId(key, meta_graphT->allTensors.size());
-  op_node->inputIndex.emplace_back(meta_graphT->allTensors.size());
-  meta_graphT->allTensors.emplace_back(std::move(schema_tensor));
+  auto tensor_index = NewFbTensor(meta_graphT, schema_tensor.release());
+  SetNodeId(key, tensor_index);
+  op_node->inputIndex.emplace_back(tensor_index);
   return RET_OK;
 }
 
