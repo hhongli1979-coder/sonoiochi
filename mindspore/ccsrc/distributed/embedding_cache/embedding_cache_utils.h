@@ -23,7 +23,7 @@
 #include <utility>
 #include "kernel/kernel.h"
 #include "distributed/embedding_cache/embedding_hash_map.h"
-#include "distributed/embedding_cache/embedding_store.h"
+#include "distributed/embedding_cache/embedding_storage/embedding_storage.h"
 #include "runtime/hardware/device_context.h"
 #include "include/backend/visible.h"
 
@@ -42,6 +42,16 @@ static constexpr size_t kHostCacheScaleFactor = 10;
 static constexpr size_t kMaxThreadNum = 16;
 // Maximum number of feature ids processed per thread.
 static constexpr size_t kMaxIdsPerThread = 10000;
+
+// The default cache size of one embedding parameter on role of server: 1TB.
+static constexpr size_t kDefaultEmbeddingRemoteCacheMemorySize = size_t(1) << 40;
+
+// The default cache size of one embedding parameter on role of worker: 10GB.
+static constexpr size_t kDefaultEmbeddingLocalCacheMemorySize = size_t(10) << 30;
+
+static constexpr auto kEnvEmbeddingRemoteCacheMemorySize = "MS_EMBEDDING_REMOTE_CACHE_MEMORY_SIZE";
+
+static constexpr auto kEnvEmbeddingLocalCacheMemorySize = "MS_EMBEDDING_LOCAL_CACHE_MEMORY_SIZE";
 
 using mindspore::device::DeviceAddress;
 using mindspore::kernel::Address;
@@ -284,8 +294,8 @@ class BACKEND_EXPORT EmbeddingStoreManager {
     static EmbeddingStoreManager instance{};
     return instance;
   }
-  void Add(const std::string &name, std::shared_ptr<EmbeddingStore<int32_t, float>> emb_store) {}
-  std::shared_ptr<EmbeddingStore<int32_t, float>> Get(const std::string &name) { return nullptr; }
+  void Add(const std::string &name, std::shared_ptr<storage::EmbeddingStorage<int32_t, float>> emb_store) {}
+  std::shared_ptr<storage::EmbeddingStorage<int32_t, float>> Get(const std::string &name) { return nullptr; }
 
   bool IsExists(const std::string &name) const { return false; }
 
