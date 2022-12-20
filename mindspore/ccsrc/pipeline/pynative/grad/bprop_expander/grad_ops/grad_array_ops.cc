@@ -817,7 +817,7 @@ REG_BPROP_BUILDER("Transpose").SetBody([](const BpropIRBuilder *ib) -> NodePtrLi
   auto dout = ib->GetInput(kIndex3);
 
   auto shape_func = [](const ShapeArray &inputs) -> ShapeArray {
-    auto perms = inputs[0];
+    auto perms = inputs.at(0);
     auto n = perms.size();
     std::vector<int64_t> new_perm;
     (void)std::transform(perms.begin(), perms.end(), std::back_inserter(new_perm),
@@ -830,7 +830,7 @@ REG_BPROP_BUILDER("Transpose").SetBody([](const BpropIRBuilder *ib) -> NodePtrLi
     if (!invalid_indices.empty()) {
       return {-1};
     }
-    return {static_cast<int64_t>(inputs[0].size())};
+    return {static_cast<int64_t>(inputs.at(0).size())};
   };
 
   auto res_perm = ib->ShapeCalc({perm}, shape_func, infer_func, {0})[0];
@@ -859,33 +859,27 @@ REG_BPROP_BUILDER("Tile").SetBody([](const BpropIRBuilder *ib) -> NodePtrList {
   auto shapex = ib->GetShape(x);
 
   auto shape_func = [](const ShapeArray &inputs) -> ShapeArray {
-    auto x_shape = inputs[0];
-    auto multiples = inputs[1];
-    if (inputs[0].size() == inputs[1].size()) {
-      x_shape = inputs[0];
-      multiples = inputs[1];
-    } else if (inputs[0].size() < inputs[1].size()) {
-      x_shape = ShapeVector(inputs[1].size() - inputs[0].size(), 1);
-      (void)std::copy(inputs[0].begin(), inputs[0].end(), std::back_inserter(x_shape));
-    } else {
-      multiples = ShapeVector(inputs[0].size() - inputs[1].size(), 1);
-      (void)std::copy(inputs[1].begin(), inputs[1].end(), std::back_inserter(multiples));
-    }
-    ShapeVector r_shape;
-    r_shape.reserve(x_shape.size() * 2);
-    for (size_t i = 0; i < x_shape.size(); ++i) {
-      r_shape.push_back(multiples[i]);
-      r_shape.push_back(x_shape[i]);
-    }
+    // {x_shape, multiples}
+    auto r_shape = TileShape(inputs.at(1), inputs.at(0));
     ShapeVector axis;
-    axis.reserve(x_shape.size());
-    for (int64_t i = 0; i < static_cast<int64_t>(x_shape.size()); ++i) {
+    size_t axis_sz = r_shape.size() / 2;
+    axis.reserve(axis_sz);
+    for (int64_t i = 0; i < static_cast<int64_t>(axis_sz); ++i) {
       axis.push_back(i * 2);
     }
+
     return {r_shape, axis};
   };
 
-  auto infer_func = [](const ShapeArray &, const std::unordered_set<size_t> &) -> ShapeVector { return {-1, -1}; };
+  auto infer_func = [](const ShapeArray &inputs, const std::unordered_set<size_t> &invalid_indices) -> ShapeVector {
+    if (!invalid_indices.empty()) {
+      return {-1, -1};
+    }
+    auto x_sz = static_cast<int64_t>(inputs.at(0).size());
+    auto multiples_sz = static_cast<int64_t>(inputs.at(1).size());
+    auto max_sz = x_sz > multiples_sz ? x_sz : multiples_sz;
+    return {2 * max_sz, max_sz};
+  };
 
   auto calc_res = ib->ShapeCalc({x, input_multiples}, shape_func, infer_func, {1});
   auto r_shape = calc_res[0];
@@ -1386,8 +1380,8 @@ REG_BPROP_BUILDER("SegmentMean").SetBody([](const BpropIRBuilder *ib) -> NodePtr
   }
 
   auto shape_func = [](const ShapeArray &inputs) -> ShapeArray {
-    auto x_shape = inputs[0];
-    auto ones_shape = inputs[1];
+    auto x_shape = inputs.at(0);
+    auto ones_shape = inputs.at(1);
     if (x_shape.size() > 1) {
       for (size_t i = 1; i < x_shape.size(); ++i) {
         ones_shape.push_back(1);
@@ -1399,11 +1393,11 @@ REG_BPROP_BUILDER("SegmentMean").SetBody([](const BpropIRBuilder *ib) -> NodePtr
   auto infer_func = [](const ShapeArray &inputs, const std::unordered_set<size_t> &) -> ShapeVector {
     // inputs: {x_shape, segment_ids_shape}
     ShapeVector res;
-    if (IsDynamicRank(inputs[0]) || IsDynamicRank(inputs[1])) {
+    if (IsDynamicRank(inputs.at(0)) || IsDynamicRank(inputs.at(1))) {
       res.push_back(-1);
     } else {
-      auto rank = static_cast<int64_t>(inputs[1].size());
-      if (inputs[0].size() > 1) {
+      auto rank = static_cast<int64_t>(inputs.at(1).size());
+      if (inputs.at(0).size() > 1) {
         rank += static_cast<int64_t>(inputs[0].size() - 1);
       }
       res.push_back(rank);

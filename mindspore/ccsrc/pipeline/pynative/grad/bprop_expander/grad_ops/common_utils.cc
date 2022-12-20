@@ -417,6 +417,8 @@ std::vector<int64_t> TileShape(const std::vector<int64_t> &multiples, const std:
   int64_t i = 0;
   int64_t j = 0;
   std::vector<int64_t> res;
+  auto res_sz = static_cast<size_t>(2 * max_len);
+  res.reserve(res_sz);
   while (i < max_len && j < max_len) {
     if (len_cmp == 0) {
       res.push_back(multiples[i]);
