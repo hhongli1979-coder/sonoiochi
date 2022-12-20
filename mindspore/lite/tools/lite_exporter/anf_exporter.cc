@@ -197,9 +197,10 @@ int AnfExporter::ConvertQuantParam(const std::unique_ptr<schema::MetaGraphT> &me
 }
 
 int AnfExporter::CreateNewTensorForParameter(const std::unique_ptr<schema::MetaGraphT> &meta_graphT,
-                                             const AnfNodePtr &input) {
+                                             const AnfNodePtr &input, size_t *tensor_index_ptr) {
   MS_CHECK_TRUE_MSG(meta_graphT != nullptr, RET_NULL_PTR, "meta_graphT is nullptr");
   MS_CHECK_TRUE_MSG(input != nullptr, RET_NULL_PTR, "input is nullptr");
+  MS_CHECK_TRUE_MSG(tensor_index_ptr != nullptr, RET_NULL_PTR, "tensor_index_ptr is nullptr");
   lite::DataInfo data_info;
   auto param_node = input->cast<ParameterPtr>();
   MS_CHECK_TRUE_MSG(param_node != nullptr, RET_NULL_PTR, "cast ptr failed");
@@ -209,8 +210,8 @@ int AnfExporter::CreateNewTensorForParameter(const std::unique_ptr<schema::MetaG
   }
   auto schema_tensor = CreateTensorFromDataInfo(data_info, param_node->name(), param_node->has_default());
   auto key = std::make_pair(input, 0);
-  auto tensor_index = NewFbTensor(meta_graphT, schema_tensor.release());
-  SetNodeId(key, tensor_index);
+  *tensor_index_ptr = NewFbTensor(meta_graphT, schema_tensor.release());
+  SetNodeId(key, *tensor_index_ptr);
   return RET_OK;
 }
 
@@ -229,14 +230,15 @@ int AnfExporter::SetSubGraphInputIndex(const std::unique_ptr<schema::MetaGraphT>
   auto inputs = fg->get_inputs();
   for (auto &input : inputs) {
     auto key = std::make_pair(input, 0);
+    size_t tensor_index;
     if (HasNodeIdKey(key)) {
       subgraph->inputIndices.emplace_back(GetNodeId(key));
     } else {
-      if (CreateNewTensorForParameter(meta_graphT, input) != RET_OK) {
+      if (CreateNewTensorForParameter(meta_graphT, input, &tensor_index) != RET_OK) {
         MS_LOG(ERROR) << "CreateNewTensorForParameter failed.";
         return RET_ERROR;
       }
-      subgraph->inputIndices.emplace_back(meta_graphT->allTensors.size() - 1);
+      subgraph->inputIndices.emplace_back(tensor_index);
     }
   }
   return RET_OK;
@@ -260,18 +262,19 @@ int AnfExporter::SetSubGraphOutputIndex(const CNodePtr &cnode, const size_t subg
       }
     } else if (input_node->isa<Parameter>()) {
       auto key = std::make_pair(input_node, 0);
+      size_t tensor_index;
       if (HasNodeIdKey(key)) {
         return_node->inputIndex.emplace_back(GetNodeId(key));
       } else {
-        if (CreateNewTensorForParameter(meta_graphT, input_node) != RET_OK) {
+        if (CreateNewTensorForParameter(meta_graphT, input_node, &tensor_index) != RET_OK) {
           MS_LOG(ERROR) << "CreateNewTensorForParameter failed.";
           return RET_ERROR;
         }
-        return_node->inputIndex.emplace_back(meta_graphT->allTensors.size() - 1);
+        return_node->inputIndex.emplace_back(tensor_index);
       }
       if (IsContain(graph_inputs_, input_node->cast<AnfNodePtr>()) &&
           graph_inputs_map_.find(input_node) == graph_inputs_map_.end()) {
-        graph_inputs_map_[input_node] = meta_graphT->allTensors.size() - 1;
+        graph_inputs_map_[input_node] = tensor_index;
       }
     } else {
       MS_LOG(ERROR) << "the node " << input_node->fullname_with_scope().c_str() << "is not output node";
@@ -822,12 +825,13 @@ int AnfExporter::ConvertInputCNode(const std::shared_ptr<AnfNode> &input_anode, 
 }
 
 int AnfExporter::ConvertInputParameter(const CNodePtr &cnode, size_t index, const PrimitivePtr &primitive,
-                                       const std::unique_ptr<schema::MetaGraphT> &meta_graphT,
-                                       schema::CNodeT *op_node) {
+                                       const std::unique_ptr<schema::MetaGraphT> &meta_graphT, schema::CNodeT *op_node,
+                                       size_t *tensor_index_ptr) {
   MS_CHECK_TRUE_MSG(cnode != nullptr, RET_NULL_PTR, "cnode is nullptr");
   MS_CHECK_TRUE_MSG(primitive != nullptr, RET_NULL_PTR, "primitive is nullptr");
   MS_CHECK_TRUE_MSG(meta_graphT != nullptr, RET_NULL_PTR, "meta_graphT is nullptr");
   MS_CHECK_TRUE_MSG(op_node != nullptr, RET_NULL_PTR, "op_node is nullptr");
+  MS_CHECK_TRUE_MSG(tensor_index_ptr != nullptr, RET_NULL_PTR, "tensor_index_ptr is nullptr");
   auto param_node = cnode->input(index)->cast<ParameterPtr>();
   MS_ASSERT(param_node != nullptr);
   auto key = std::make_pair(param_node, 0);
@@ -841,9 +845,9 @@ int AnfExporter::ConvertInputParameter(const CNodePtr &cnode, size_t index, cons
     return RET_ERROR;
   }
   auto schema_tensor = CreateTensorFromDataInfo(data_info, param_node->name(), param_node->has_default());
-  auto tensor_index = NewFbTensor(meta_graphT, schema_tensor.release());
-  SetNodeId(key, tensor_index);
-  op_node->inputIndex.emplace_back(tensor_index);
+  *tensor_index_ptr = NewFbTensor(meta_graphT, schema_tensor.release());
+  SetNodeId(key, *tensor_index_ptr);
+  op_node->inputIndex.emplace_back(*tensor_index_ptr);
   return RET_OK;
 }
 
@@ -906,14 +910,15 @@ int AnfExporter::SetOpInputNode(const CNodePtr &cnode, const std::unique_ptr<sch
         return ret;
       }
     } else if (input_node->isa<Parameter>()) {
-      auto ret = ConvertInputParameter(cnode, i, primitive_c, meta_graphT, fb_node);
+      size_t tensor_index;
+      auto ret = ConvertInputParameter(cnode, i, primitive_c, meta_graphT, fb_node, &tensor_index);
       if (ret != RET_OK) {
         MS_LOG(ERROR) << "ConvertInputParameter failed";
         return ret;
       }
       if (IsContain(graph_inputs_, input_node->cast<AnfNodePtr>()) &&
           graph_inputs_map_.find(input_node) == graph_inputs_map_.end()) {
-        graph_inputs_map_[input_node] = meta_graphT->allTensors.size() - 1;
+        graph_inputs_map_[input_node] = tensor_index;
       }
     } else if (input_node->isa<ValueNode>()) {
       auto ret = ConvertInputValueNode(cnode, i, primitive_c, meta_graphT, fb_node);

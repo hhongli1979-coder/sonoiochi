@@ -51,7 +51,8 @@ class AnfExporter {
   int ConvertInputCNode(const std::shared_ptr<AnfNode> &input_anode, schema::CNodeT *output_cnode);
   int ConvertInputCNodeCommonOp(const AnfNodePtr &input_anode, schema::CNodeT *output_cnode);
   int ConvertInputParameter(const CNodePtr &cnode, size_t index, const PrimitivePtr &primitive,
-                            const std::unique_ptr<schema::MetaGraphT> &meta_graphT, schema::CNodeT *op_node);
+                            const std::unique_ptr<schema::MetaGraphT> &meta_graphT, schema::CNodeT *op_node,
+                            size_t *tensor_index_ptr);
   int ConvertInputValueNode(const CNodePtr &cnode, size_t index, const PrimitivePtr &primitive,
                             const std::unique_ptr<schema::MetaGraphT> &meta_graphT, schema::CNodeT *op_node);
   int SetSubGraphInputIndex(const std::unique_ptr<schema::MetaGraphT> &meta_graphT, const size_t &subgraph_index);
@@ -73,7 +74,8 @@ class AnfExporter {
   std::list<CNodePtr> InsertCallNode(const FuncGraphPtr &func_graph);
   int SetMetaGraphInput(const FuncGraphPtr &func_graph, const std::unique_ptr<schema::MetaGraphT> &meta_graphT);
   int SetMetaGraphOutput(const FuncGraphPtr &func_graph, const std::unique_ptr<schema::MetaGraphT> &meta_graphT);
-  int CreateNewTensorForParameter(const std::unique_ptr<schema::MetaGraphT> &meta_graphT, const AnfNodePtr &input);
+  int CreateNewTensorForParameter(const std::unique_ptr<schema::MetaGraphT> &meta_graphT, const AnfNodePtr &input,
+                                  size_t *tensor_index_ptr);
   bool CaseToContinue(const string &prim_name);
 
  private:
