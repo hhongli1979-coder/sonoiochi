@@ -1,4 +1,4 @@
-# Copyright 2022 Huawei Technologies Co., Ltd
+# Copyright 2023 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -44,3 +44,41 @@ def get_sequence_get_item(self):
         return (P.SequenceGetItem(zeros_like(x), index, out), zeros_like(index))
 
     return bprop
+
+
+@bprop_getters.register(P.SequenceCount)
+def get_bprop_count(self):
+    """Generate bprop for SequenceCount"""
+
+    def bprop(x, y, out, dout):
+        return (zeros_like(x), zeros_like(y))
+
+    return bprop
+
+
+@bprop_getters.register(P.SequenceIndex)
+def get_bprop_count(self):
+    """Generate bprop for SequenceIndex"""
+
+    def bprop(x, y, out, dout):
+        return (zeros_like(x), zeros_like(y))
+
+    return bprop
+
+
+@bprop_getters.register(P.SequenceMul)
+def get_bprop_count(self):
+    """Generate bprop for SequenceMul"""
+
+    def bprop(x, y, out, dout):
+        return (zeros_like(x), zeros_like(y))
+
+    return bprop
+
+
+@bprop_getters.register(P.RealMakeTuple)
+def get_bprop_count(self):
+    """Generate bprop for RealMakeTuple"""
+
+    def bprop(x, out, dout):
+        return (dout[0],)
