@@ -284,29 +284,29 @@ NodePtrList Emitter::ShapeCalc(const NodePtrList &inputs, const ops::ShapeFunc &
     MS_LOG(EXCEPTION) << "ShapeCalc got empty inputs";
   }
   std::unordered_set<int64_t> indices(value_depend_indices.begin(), value_depend_indices.end());
-  ShapeArray const_args;
-  const_args.reserve(inputs.size());
+  std::unordered_set<int64_t> const_args_indices;
+  ShapeArray const_args(inputs.size());
   for (size_t i = 0; i < inputs.size(); ++i) {
     MS_EXCEPTION_IF_NULL(inputs[i]);
     if (indices.find(static_cast<int64_t>(i)) == indices.end()) {
       // input[i]'s shape is used
       auto input_shape = inputs[i]->shape();
-      if (IsDynamic(input_shape)) {
-        break;
+      if (!IsDynamic(input_shape)) {
+        const_args_indices.insert(i);
+        const_args[i] = input_shape;
       }
-      const_args.push_back(input_shape);
     } else {
       // input[i]'s value is used
       auto [success, vec] = GetIntList(inputs[i]);
-      if (!success) {
-        break;
+      if (success) {
+        const_args_indices.insert(i);
+        const_args[i] = vec;
       }
-      const_args.push_back(vec);
     }
   }
 
   NodePtrList res;
-  if (const_args.size() == inputs.size()) {
+  if (const_args_indices.size() == inputs.size()) {
     // Directly execute the lambda function only when all inputs are static
     auto out = shape_func(const_args);
     (void)std::transform(out.begin(), out.end(), std::back_inserter(res),
@@ -316,9 +316,10 @@ NodePtrList Emitter::ShapeCalc(const NodePtrList &inputs, const ops::ShapeFunc &
 
   NodePtrList args(inputs.size());
   for (size_t i = 0; i < inputs.size(); ++i) {
-    if (indices.find(static_cast<int64_t>(i)) == indices.end()) {
-      auto input_shape = inputs[i]->shape();
-      args[i] = IsDynamic(input_shape) ? Emit("TensorShape", {inputs[i]}) : Value(input_shape);
+    if (const_args_indices.find(i) != indices.end()) {
+      args[i] = Value(const_args[i]);
+    } else if (indices.find(static_cast<int64_t>(i)) == indices.end()) {
+      args[i] = Emit("TensorShape", {inputs[i]});
     } else {
       auto input_type = inputs[i]->dtype();
       MS_EXCEPTION_IF_NULL(input_type);
