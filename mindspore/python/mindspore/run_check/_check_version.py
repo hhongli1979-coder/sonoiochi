@@ -259,10 +259,14 @@ class AscendEnvChecker(EnvChecker):
         atlas_nnae_version = "/usr/local/Ascend/nnae/latest/compiler/version.info"
         atlas_toolkit_version = "/usr/local/Ascend/ascend-toolkit/latest/compiler/version.info"
         hisi_fwk_version = "/usr/local/Ascend/latest/compiler/version.info"
+        self.op_impl_path = os.environ.get("TBE_IMPL_PATH")
+        self.using_default = False
+        self._check_tbe_impl_path()
         if os.path.exists(atlas_nnae_version):
             # atlas default path
             self.fwk_path = "/usr/local/Ascend/nnae/latest"
-            self.op_impl_path = "/usr/local/Ascend/nnae/latest/opp/op_impl/built-in/ai_core/tbe"
+            self.op_impl_path = "/usr/local/Ascend/nnae/latest/opp/op_impl/built-in/ai_core/tbe" if self.using_default \
+                else self.op_impl_path
             self.tbe_path = self.fwk_path + "/lib64"
             self.cce_path = self.fwk_path + "/compiler/ccec_compiler/bin"
             self.fwk_version = atlas_nnae_version
@@ -271,7 +275,8 @@ class AscendEnvChecker(EnvChecker):
         elif os.path.exists(atlas_toolkit_version):
             # atlas default path
             self.fwk_path = "/usr/local/Ascend/ascend-toolkit/latest"
-            self.op_impl_path = "/usr/local/Ascend/ascend-toolkit/latest/opp/op_impl/built-in/ai_core/tbe"
+            self.op_impl_path = "/usr/local/Ascend/ascend-toolkit/latest/opp/op_impl/built-in/ai_core/tbe" if \
+                self.using_default else self.op_impl_path
             self.tbe_path = self.fwk_path + "/lib64"
             self.cce_path = self.fwk_path + "/compiler/ccec_compiler/bin"
             self.fwk_version = atlas_toolkit_version
@@ -280,7 +285,8 @@ class AscendEnvChecker(EnvChecker):
         elif os.path.exists(hisi_fwk_version):
             # hisi default path
             self.fwk_path = "/usr/local/Ascend/latest"
-            self.op_impl_path = "/usr/local/Ascend/latest/opp/op_impl/built-in/ai_core/tbe"
+            self.op_impl_path = "/usr/local/Ascend/latest/opp/op_impl/built-in/ai_core/tbe" if self.using_default else \
+                self.op_impl_path
             self.tbe_path = self.fwk_path + "/lib64"
             self.cce_path = self.fwk_path + "/compiler/ccec_compiler/bin"
             self.fwk_version = hisi_fwk_version
@@ -470,6 +476,14 @@ class AscendEnvChecker(EnvChecker):
                     self.v = '.'.join(full_version.split('.')[0:2])
                     return self.v
         return self.v
+
+    def _check_tbe_impl_path(self):
+        if self.op_impl_path is None or self.op_impl_path.strip() == '':
+            logger.info("No environ 'TBE_IMPL_PATH' or 'TBE_IMPL_PATH' was set an empty str, using default path!")
+            self.using_default = True
+        elif not os.path.exists(self.op_impl_path):
+            logger.warning(f"Invalid environ 'TBE_IMPL_PATH': {self.op_impl_path}, using default path!")
+            self.using_default = True
 
 
 def check_env(device, _):
