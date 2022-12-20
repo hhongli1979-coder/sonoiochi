@@ -59,7 +59,6 @@ abstract::AbstractBasePtr ShapeCalcInfer(const abstract::AnalysisEnginePtr &, co
       if (indices.find(static_cast<int64_t>(i)) != indices.end()) {
         // value tensor
         if (value_ptr->isa<tensor::Tensor>()) {
-          // TODO: tensor value may be wrong
           args[i] = CheckAndConvertUtils::CheckTensorIntValue(std::to_string(i), value_ptr, prim_name);
         } else {
           invalid_indices.insert(i);
