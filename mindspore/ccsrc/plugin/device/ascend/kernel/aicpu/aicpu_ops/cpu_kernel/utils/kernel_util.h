@@ -35,6 +35,7 @@ constexpr uint32_t kSecondInputIndex = 1;
 constexpr uint32_t kThirdInputIndex = 2;
 constexpr uint32_t kFirstOutputIndex = 0;
 constexpr uint32_t kSecondOutputIndex = 1;
+constexpr uint32_t kThirdOutputIndex = 2;
 constexpr uint32_t kDynamicInput = -1;
 constexpr uint32_t kDynamicOutput = -2;
 constexpr uint64_t kEigenAlignmentBytes = 16;
