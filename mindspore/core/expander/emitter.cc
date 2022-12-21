@@ -23,6 +23,7 @@
 #include "ops/primitive_c.h"
 #include "utils/anf_utils.h"
 #include "utils/check_convert_utils.h"
+#include "utils/ms_context.h"
 
 namespace mindspore {
 namespace expander {
@@ -50,6 +51,12 @@ std::pair<bool, std::vector<int64_t>> GetIntList(const NodePtr &node) {
     return std::make_pair(true, CheckAndConvertUtils::CheckTensorIntValue("value", value_ptr, "GetIntList"));
   }
   return std::make_pair(false, std::vector<int64_t>{});
+}
+
+std::string GetTargetFromContext() {
+  auto context_ptr = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context_ptr);
+  return context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET);
 }
 }  // namespace
 
@@ -321,9 +328,8 @@ NodePtrList Emitter::ShapeCalc(const NodePtrList &inputs, const ops::ShapeFunc &
     } else if (indices.find(static_cast<int64_t>(i)) == indices.end()) {
       args[i] = Emit("TensorShape", {inputs[i]});
     } else {
-      auto input_type = inputs[i]->dtype();
-      MS_EXCEPTION_IF_NULL(input_type);
-      args[i] = input_type->type_id() == kNumberTypeInt32 ? Cast(inputs[i], kInt64) : inputs[i];
+      // TODO: int32 input
+      args[i] = inputs[i];
     }
   }
   auto out = Emit(ops::kNameShapeCalc, args,
@@ -331,6 +337,7 @@ NodePtrList Emitter::ShapeCalc(const NodePtrList &inputs, const ops::ShapeFunc &
                    {ops::kAttrInferFunc, std::make_shared<ops::InferFunction>(infer_func)},
                    {ops::kAttrValueDependIndices, MakeValue(value_depend_indices)},
                    {kAttrPrimitiveTarget, MakeValue("CPU")}});
+  static auto target = GetTargetFromContext();
   MS_EXCEPTION_IF_NULL(out);
   MS_EXCEPTION_IF_NULL(out->get());
   auto abstract = out->get()->abstract();
@@ -339,9 +346,13 @@ NodePtrList Emitter::ShapeCalc(const NodePtrList &inputs, const ops::ShapeFunc &
     auto abstract_tuple = abstract->cast<abstract::AbstractTuplePtr>();
     MS_EXCEPTION_IF_NULL(abstract_tuple);
     for (size_t i = 0; i < abstract_tuple->size(); ++i) {
+      auto out_i = target == "CPU" ? TupleGetItem(out, i) : Add(TupleGetItem(out, i), Tensor(0, kInt64));
       res.push_back(TupleGetItem(out, i));
     }
   } else {
+    if (target != "CPU") {
+      out = Add(out, Tensor(0, kInt64));
+    }
     res.push_back(out);
   }
   return res;

@@ -76,7 +76,7 @@ using InferFunctionPtr = std::shared_ptr<InferFunction>;
 class MIND_API ShapeCalc : public BaseOperator {
  public:
   MIND_API_BASE_MEMBER(ShapeCalc);
-  ShapeCalc() : BaseOperator(kNameShapeCalc) { InitIOName({"inputs_shape"}, {"outputs_shape"}); }
+  ShapeCalc() : BaseOperator(kNameShapeCalc) { InitIOName({"inputs"}, {"outputs"}); }
 
   ShapeFunc get_shape_func() const;
   std::vector<int64_t> get_value_depend_indices() const;
