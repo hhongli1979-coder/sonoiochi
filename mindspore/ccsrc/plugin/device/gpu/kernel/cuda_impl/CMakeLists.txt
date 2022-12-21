@@ -43,7 +43,8 @@ if(ENABLE_GPU)
             ${CUDA_PATH}/lib/x64/cudart.lib
             ${CUDA_PATH}/lib/x64/cuda.lib
             ${CUDA_PATH}/lib/x64/cusolver.lib
-            ${CUDA_PATH}/lib/x64/cufft.lib)
+            ${CUDA_PATH}/lib/x64/cufft.lib
+            ${CUDA_PATH}/lib/x64/cusparse.lib)
     else()
     target_link_libraries(cuda_ops mindspore_core
             ${CUBLAS_LIBRARY_PATH}
@@ -52,6 +53,7 @@ if(ENABLE_GPU)
             ${CUDA_PATH}/lib64/libcudart.so
             ${CUDA_PATH}/lib64/stubs/libcuda.so
             ${CUDA_PATH}/lib64/libcusolver.so
-            ${CUDA_PATH}/lib64/libcufft.so)
+            ${CUDA_PATH}/lib64/libcufft.so
+            ${CUDA_PATH}/lib64/libcusparse.so)
     endif()
 endif()
