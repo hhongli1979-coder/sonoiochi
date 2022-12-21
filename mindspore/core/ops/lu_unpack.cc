@@ -33,8 +33,8 @@ abstract::TupleShapePtr LuUnpackInferShape(const PrimitivePtr &primitive,
                                            const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
-  int64_t input_size = static_cast<int64_t>(input_args.size());
-  (void)CheckAndConvertUtils::CheckInteger("input number", input_size, kEqual, kLuUnpackInputsNum, prim_name);
+  (void)CheckAndConvertUtils::CheckInteger("input number", SizeToLong(input_args.size()), kEqual, kLuUnpackInputsNum,
+                                           prim_name);
   for (const auto &i : input_args) {
     MS_EXCEPTION_IF_NULL(i);
   }
@@ -104,8 +104,8 @@ abstract::TupleShapePtr LuUnpackInferShape(const PrimitivePtr &primitive,
 TuplePtr LuUnpackInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
   auto prim_name = prim->name();
   MS_EXCEPTION_IF_NULL(prim);
-  int64_t input_size = static_cast<int64_t>(input_args.size());
-  (void)CheckAndConvertUtils::CheckInteger("input number", input_size, kEqual, kLuUnpackInputsNum, prim_name);
+  (void)CheckAndConvertUtils::CheckInteger("input number", SizeToLong(input_args.size()), kEqual, kLuUnpackInputsNum,
+                                           prim_name);
   for (const auto &i : input_args) {
     MS_EXCEPTION_IF_NULL(i);
   }

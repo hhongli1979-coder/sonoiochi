@@ -107,10 +107,10 @@ bool RandpermV2CPUKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs,
   n_data_ = reinterpret_cast<int64_t *>(inputs[0]->addr)[0];
   int64_t *seed_tensor = reinterpret_cast<int64_t *>(inputs[1]->addr);
   MS_EXCEPTION_IF_NULL(seed_tensor);
-  seed_ = reinterpret_cast<int64_t *>(seed_tensor)[0];
+  seed_ = static_cast<int64_t *>(seed_tensor)[0];
   int64_t *offset_tensor = reinterpret_cast<int64_t *>(inputs[2]->addr);
   MS_EXCEPTION_IF_NULL(offset_tensor);
-  offset_ = reinterpret_cast<int64_t *>(offset_tensor)[0];
+  offset_ = static_cast<int64_t *>(offset_tensor)[0];
   std::random_device rd;
   int64_t final_seed = (offset_ != 0) ? offset_ : (seed_ != -1) ? seed_ : rd();
   auto output = reinterpret_cast<T1 *>(outputs[0]->addr);
@@ -138,10 +138,10 @@ bool RandpermV2CPUKernelMod::LaunchKernelFp16(const std::vector<AddressPtr> &inp
   n_data_ = reinterpret_cast<int64_t *>(inputs[0]->addr)[0];
   int64_t *seed_tensor = reinterpret_cast<int64_t *>(inputs[1]->addr);
   MS_EXCEPTION_IF_NULL(seed_tensor);
-  seed_ = reinterpret_cast<int64_t *>(seed_tensor)[0];
+  seed_ = static_cast<int64_t *>(seed_tensor)[0];
   int64_t *offset_tensor = reinterpret_cast<int64_t *>(inputs[2]->addr);
   MS_EXCEPTION_IF_NULL(offset_tensor);
-  offset_ = reinterpret_cast<int64_t *>(offset_tensor)[0];
+  offset_ = static_cast<int64_t *>(offset_tensor)[0];
   std::random_device rd;
   int64_t final_seed = (offset_ != 0) ? offset_ : (seed_ != -1) ? seed_ : rd();
   ShapeVector out_shape;
