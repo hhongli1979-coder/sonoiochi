@@ -544,6 +544,13 @@ int AnfExporter::Anf2Fb(const FuncGraphPtr &func_graph, const std::unique_ptr<sc
     node->primitive = std::move(primT);
     auto device_type_attr = cnode->GetAttr(mindspore::ops::kDeviceType);
     node->deviceType = (device_type_attr != nullptr) ? GetValue<int32_t>(device_type_attr) : -1;
+
+    ret = SetOpOutputNode(cnode, meta_graphT, node.get());
+    if (ret != RET_OK) {
+      MS_LOG(ERROR) << "SetOpOutputNode failed";
+      break;
+    }
+
     ret = SetOpInputNode(cnode, meta_graphT, node.get());
     if (ret != RET_OK) {
       MS_LOG(ERROR) << "SetOpInputNode failed";
@@ -559,12 +566,6 @@ int AnfExporter::Anf2Fb(const FuncGraphPtr &func_graph, const std::unique_ptr<sc
     ret = ExportPartialNode(meta_graphT, keep_graph, copy_primitive, cnode, node);
     if (ret != RET_OK) {
       MS_LOG(ERROR) << "ExportPartialNode failed.";
-      break;
-    }
-
-    ret = SetOpOutputNode(cnode, meta_graphT, node.get());
-    if (ret != RET_OK) {
-      MS_LOG(ERROR) << "SetOpOutputNode failed";
       break;
     }
 
