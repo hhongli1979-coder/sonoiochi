@@ -781,6 +781,7 @@ void FuncGraphSpecializer::ProcessNode(const AnfNodePtr &node) {
                       << ", specialized_func_graph_: " << specialized_func_graph_->ToString();
   }
   EvalResultPtr conf_eval_result = nullptr;
+  MS_LOG(DEBUG) << "Try to get abstract value with " << conf->ToString() << ", for " << new_node->DebugString();
   try {
     conf_eval_result = conf->ObtainEvalResult();
     MS_EXCEPTION_IF_NULL(conf_eval_result);
@@ -812,12 +813,16 @@ void FuncGraphSpecializer::ProcessNode(const AnfNodePtr &node) {
     auto node_input = old_inputs[i];
     AnfNodeConfigPtr input_conf = MakeConfig(node_input);
     AbstractBasePtr abs;
+    MS_LOG(DEBUG) << "i:" << i << ",size:" << old_inputs.size();
+    MS_LOG(DEBUG) << "Try to get input's abstract value, with input config: " << input_conf->ToString()
+                  << ", in old node: " << c_old->DebugString();
     try {
       abs = GetEvaluatedValue(input_conf);
     } catch (const std::exception &) {
       MS_LOG(EXCEPTION) << "Fail to get input's abstract value, with input config: " << input_conf->ToString()
                         << ", in old node: " << c_old->DebugString();
     }
+    MS_LOG(DEBUG) << "Get abs:" << abs->ToString();
     bool ignore_build_value = false;
     AnfNodePtr replace_node = nullptr;
     if (specializer_->engine()->check_isolated_side_effect()) {
@@ -851,6 +856,7 @@ void FuncGraphSpecializer::ProcessNode(const AnfNodePtr &node) {
       MS_LOG(DEBUG) << "Set new_input[" << i << "] = " << replace_node->DebugString();
     }
   }
+  MS_LOG(DEBUG) << "Finish";
   c_new->set_inputs(new_inputs);
 }
 
