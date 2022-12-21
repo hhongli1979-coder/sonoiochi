@@ -44,6 +44,8 @@ if(EXISTS ${CMAKE_C_COMPILER} AND EXISTS ${CMAKE_CXX_COMPILER})
         ${CMAKE_CURRENT_SOURCE_DIR}/range_kernel.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/replay_buffer/reservoir_replay_buffer.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/replay_buffer/reservoir_replay_buffer_kernels.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/replay_buffer/uniform_replay_buffer.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/replay_buffer/uniform_replay_buffer_kernels.cc
     )
 
     add_library(mindspore_aicpu_kernels SHARED

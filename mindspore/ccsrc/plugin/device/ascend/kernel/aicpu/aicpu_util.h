@@ -113,6 +113,10 @@ constexpr auto kReservoirReplayBufferCreate = "ReservoirReplayBufferCreate";
 constexpr auto kReservoirReplayBufferPush = "ReservoirReplayBufferPush";
 constexpr auto kReservoirReplayBufferSample = "ReservoirReplayBufferSample";
 constexpr auto kReservoirReplayBufferDestroy = "ReservoirReplayBufferDestroy";
+constexpr auto kUniformReplayBufferCreate = "UniformReplayBufferCreate";
+constexpr auto kUniformReplayBufferPush = "UniformReplayBufferPush";
+constexpr auto kUniformReplayBufferSample = "UniformReplayBufferSample";
+constexpr auto kUniformReplayBufferDestroy = "UniformReplayBufferDestroy";
 constexpr auto kSparseConcat = "SparseConcat";
 constexpr auto kReLUV3 = "ReLUV3";
 constexpr auto kNonZero = "NonZero";
@@ -275,6 +279,10 @@ const std::set<std::string> kCpuKernelBaseOps{kDropoutGenMaskOpName,
                                               kReservoirReplayBufferPush,
                                               kReservoirReplayBufferSample,
                                               kReservoirReplayBufferDestroy,
+                                              kUniformReplayBufferCreate,
+                                              kUniformReplayBufferPush,
+                                              kUniformReplayBufferSample,
+                                              kUniformReplayBufferDestroy,
                                               kGatherDGradV2,
                                               kConcatOffset,
                                               kSliceGrad,
@@ -295,6 +303,8 @@ const std::set<std::string> kDynamicInputOps{kRaggedTensorToTensor,
                                              kPriorityReplayBufferSample,
                                              kReservoirReplayBufferPush,
                                              kReservoirReplayBufferSample,
+                                             kUniformReplayBufferPush,
+                                             kUniformReplayBufferSample,
                                              kIdentityN,
                                              kSparseConcat,
                                              kConcatOffsetV1};

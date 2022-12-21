@@ -162,6 +162,10 @@ from .reservoir_replay_buffer import _rrb_create_op_cpu
 from .reservoir_replay_buffer import _rrb_push_op_cpu
 from .reservoir_replay_buffer import _rrb_sample_op_cpu
 from .reservoir_replay_buffer import _rrb_destroy_op_cpu
+from .uniform_replay_buffer import _urb_create_op_cpu
+from .uniform_replay_buffer import _urb_push_op_cpu
+from .uniform_replay_buffer import _urb_sample_op_cpu
+from .uniform_replay_buffer import _urb_destroy_op_cpu
 from .parallel_concat import _parallel_concat_aicpu
 from .concat_offset import _concat_offset_aicpu
 from .range import _range_aicpu
