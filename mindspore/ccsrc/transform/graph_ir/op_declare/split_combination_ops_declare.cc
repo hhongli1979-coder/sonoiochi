@@ -58,7 +58,7 @@ ATTR_MAP(ConcatD) = {
   {"inputNums", ATTR_DESC(N, AnyTraits<int64_t>())},
 };
 OUTPUT_MAP(ConcatD) = {{0, OUTPUT_DESC(y)}};
-REG_ADPT_DESC(ConcatD, prim::kPrimConcat->name(), ADPT_DESC(ConcatD))
+REG_ADPT_DESC(ConcatD, prim::kPrimConcatD->name(), ADPT_DESC(ConcatD))
 
 // Concat
 INPUT_MAP(Concat) = {{2, INPUT_DESC(concat_dim)}};
@@ -66,7 +66,7 @@ DYN_INPUT_MAP(Concat) = {{1, DYN_INPUT_DESC(x)}};
 ATTR_INPUT_MAP(Concat) = {{"axis", "concat_dim"}};
 ATTR_MAP(Concat) = {{"inputNums", ATTR_DESC(N, AnyTraits<int64_t>())}};
 OUTPUT_MAP(Concat) = {{0, OUTPUT_DESC(y)}};
-REG_ADPT_DESC(Concat, prim::kPrimConcatD->name(), ADPT_DESC(Concat))
+REG_ADPT_DESC(Concat, prim::kPrimConcat->name(), ADPT_DESC(Concat))
 
 // ConcatV2 Inference for tf
 DYN_INPUT_MAP(ConcatV2) = {{1, DYN_INPUT_DESC(x)}};
