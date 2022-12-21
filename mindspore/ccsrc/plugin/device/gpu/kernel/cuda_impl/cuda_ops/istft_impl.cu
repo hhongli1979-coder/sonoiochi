@@ -109,7 +109,7 @@ __global__ void ReconstructFullMatrix(const int64_t n_fft, const int64_t n_frame
   }
 }
 
-__global__ void ReverseSTFT(Complex128 *y_envelop, const int64_t y_envelop_inner_size, const int64_t envelop_dim,
+__global__ void ReverseSTFT(Complex128 *y_envelop, Complex128* window_temp, const int64_t y_envelop_inner_size, const int64_t envelop_dim,
                             Complex128 *full_x, const int64_t full_x_inner_size, const int64_t n_fft,
                             const int64_t n_frames, const int64_t hop_length, const int64_t num,
                             const Complex128 norm_coe) {
@@ -124,7 +124,7 @@ __global__ void ReverseSTFT(Complex128 *y_envelop, const int64_t y_envelop_inner
     for (int k = 0; k < n_fft; ++k) {
       tmp += full_x[pos0 + k * n_frames + j] * (exp(kISTFTI * (2 * KISTFTPI * i * k / n_fft)) / complex_n_fft);
     }
-    tmp *= norm_coe;
+    tmp *= norm_coe * window_temp[i];
     int64_t row = j * hop_length + i;
     int64_t col = j - (row - n_fft + hop_length) / hop_length;
     y_envelop[batch * y_envelop_inner_size + row * envelop_dim + col] = tmp;
@@ -192,7 +192,7 @@ void CudaISTFT(const int64_t output_size, X_T *x, W_T *window, Y_T *y, Complex12
   cudaDeviceSynchronize();
 
   // reverse stft
-  ReverseSTFT<<<1, 1, 0, stream>>>(y_envelop, y_envelop_inner_size, envelop_dim, full_x, full_x_inner_size, n_fft,
+  ReverseSTFT<<<1, 1, 0, stream>>>(y_envelop, window_temp,  y_envelop_inner_size, envelop_dim, full_x, full_x_inner_size, n_fft,
                                    n_frames, hop_length, full_x_inner_size * batches, norm_coe);
   CatchCudaError("ReverseSTFT failed.");
   cudaDeviceSynchronize();

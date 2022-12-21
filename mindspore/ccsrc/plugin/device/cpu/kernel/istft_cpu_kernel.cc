@@ -194,7 +194,7 @@ bool ISTFTCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, cons
       for (size_t k = 0; k < n_fft_; ++k) {
         tmp += full_x[pos0 + k * n_frames_ + j] * (exp(kISTFTI * (2 * KISTFTPI * i * k / n_fft_)) / complex_n_fft);
       }
-      tmp *= norm_coe_;
+      tmp *= norm_coe_ * window_temp[i];
       size_t row = j * hop_length_ + i;
       size_t col = j - (row - n_fft_ + hop_length_) / hop_length_;
       y_envelop[batch * y_envelop_inner_size + row * envelop_dim_ + col] = tmp;
