@@ -410,9 +410,9 @@ size_t AnfExporter::GetNodeId(const std::pair<AnfNodePtr, size_t> &key) {
 
 void AnfExporter::SetNodeId(const std::pair<AnfNodePtr, size_t> &key, size_t value) {
   node_id_map_mutex_.lock();
-  node_id_map_[key] = value; 
+  node_id_map_[key] = value;
   node_id_map_mutex_.unlock();
-  }
+}
 
 bool AnfExporter::HasNodeIdKey(const std::pair<AnfNodePtr, size_t> &key) {
   node_id_map_mutex_.lock();
