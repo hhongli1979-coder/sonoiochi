@@ -8,7 +8,11 @@
 #include <vector>
 #include <memory>
 
+<<<<<<< HEAD
 #include "cpu_kernel/inc/cpu_types.h"
+=======
+#include "cpu_types.h"
+>>>>>>> ebb03971ed (add cpu_kernel base.)
 
 namespace aicpu {
 #ifdef VISIBILITY

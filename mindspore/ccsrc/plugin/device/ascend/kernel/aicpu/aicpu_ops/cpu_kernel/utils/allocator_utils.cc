@@ -13,6 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+<<<<<<< HEAD
 #include "cpu_kernel/utils/allocator_utils.h"
 #include <unordered_set>
 #include <vector>
@@ -29,10 +30,29 @@ std::unordered_set<uint64_t> g_allocated_ptr;
 namespace aicpu {
 uint32_t CpuKernelAllocatorUtils::ParamCheck(const std::vector<int64_t> &dims, const void *data_ptr,
                                              Tensor **outputResultTensor) {
+=======
+#include "allocator_utils.h"
+#include <unordered_set>
+#include "securec.h"
+
+#include "cce/fwk_adpt_struct.h"
+#include "kernel_log.h"
+#include "status.h"
+
+namespace {
+  std::unordered_set<uint64_t> g_allocated_ptr;
+}
+
+namespace aicpu {
+uint32_t CpuKernelAllocatorUtils::ParamCheck(
+    const std::vector<int64_t> &dims, const void *data_ptr,
+    Tensor *&outputResultTensor) {
+>>>>>>> ebb03971ed (add cpu_kernel base.)
   if (dims.empty()) {
     KERNEL_LOG_ERROR("UpdateOutputDataTensor dims size == 0.");
     return KERNEL_STATUS_PARAM_INVALID;
   }
+<<<<<<< HEAD
   KERNEL_CHECK_NULLPTR(*outputResultTensor, KERNEL_STATUS_PARAM_INVALID, "outputResultTensor nullptr");
   KERNEL_CHECK_NULLPTR(data_ptr, KERNEL_STATUS_PARAM_INVALID, "data_ptr nullptr");
   return KERNEL_STATUS_OK;
@@ -41,6 +61,18 @@ uint32_t CpuKernelAllocatorUtils::ParamCheck(const std::vector<int64_t> &dims, c
 uint32_t CpuKernelAllocatorUtils::UpdateOutputDataTensor(const std::vector<int64_t> &dims, DataType type,
                                                          const void *data_ptr, int64_t input_data_size,
                                                          Tensor **outputResultTensor) {
+=======
+  KERNEL_CHECK_NULLPTR(outputResultTensor, KERNEL_STATUS_PARAM_INVALID,
+                       "outputResultTensor nullptr");
+  KERNEL_CHECK_NULLPTR(data_ptr, KERNEL_STATUS_PARAM_INVALID,
+                       "data_ptr nullptr");
+  return KERNEL_STATUS_OK;
+}
+
+uint32_t CpuKernelAllocatorUtils::UpdateOutputDataTensor(
+    const std::vector<int64_t> &dims, DataType type, const void *data_ptr,
+    int64_t input_data_size, Tensor *&outputResultTensor) {
+>>>>>>> ebb03971ed (add cpu_kernel base.)
   uint32_t check_ret = ParamCheck(dims, &data_ptr, outputResultTensor);
   if (check_ret != KERNEL_STATUS_OK) {
     return check_ret;
@@ -53,11 +85,17 @@ uint32_t CpuKernelAllocatorUtils::UpdateOutputDataTensor(const std::vector<int64
   }
 
   if (data_size > input_data_size) {
+<<<<<<< HEAD
     KERNEL_LOG_ERROR("data_size[%ld] mast less than input_data_size[%ld]!", data_size, input_data_size);
+=======
+    KERNEL_LOG_ERROR("data_size[%ld] mast less than input_data_size[%ld]!",
+                     data_size, input_data_size);
+>>>>>>> ebb03971ed (add cpu_kernel base.)
     return KERNEL_STATUS_INNER_ERROR;
   }
 
   int64_t shape_buff_size = 0;
+<<<<<<< HEAD
   KERNEL_CHECK_ASSIGN_64S_MULTI(int64_t(dims.size()), int64_t(sizeof(int64_t)), shape_buff_size,
                                 KERNEL_STATUS_PARAM_INVALID);
 
@@ -65,6 +103,17 @@ uint32_t CpuKernelAllocatorUtils::UpdateOutputDataTensor(const std::vector<int64
   KERNEL_CHECK_NULLPTR(output_shape_ptr, KERNEL_STATUS_PARAM_INVALID, "malloc error, size[%ld]!", shape_buff_size);
 
   int32_t ret = memcpy_s(output_shape_ptr, shape_buff_size, dims.data(), shape_buff_size);
+=======
+  KERNEL_CHECK_ASSIGN_64S_MULTI(int64_t(dims.size()), int64_t(sizeof(int64_t)),
+                                shape_buff_size, KERNEL_STATUS_PARAM_INVALID);
+
+  void *output_shape_ptr = malloc(shape_buff_size);
+  KERNEL_CHECK_NULLPTR(output_shape_ptr, KERNEL_STATUS_PARAM_INVALID,
+                       "malloc error, size[%ld]!", shape_buff_size);
+
+  int32_t ret = memcpy_s(output_shape_ptr, shape_buff_size, dims.data(),
+                         shape_buff_size);
+>>>>>>> ebb03971ed (add cpu_kernel base.)
   if (ret != EOK) {
     free(output_shape_ptr);
     KERNEL_LOG_ERROR("memcpy error, size[%ld], ret[%d]!", shape_buff_size, ret);
@@ -72,13 +121,23 @@ uint32_t CpuKernelAllocatorUtils::UpdateOutputDataTensor(const std::vector<int64
   }
 
   aicpu::FWKAdapter::ResultSummary *result_summary =
+<<<<<<< HEAD
     reinterpret_cast<aicpu::FWKAdapter::ResultSummary *>((*outputResultTensor)->GetData());
+=======
+      reinterpret_cast<aicpu::FWKAdapter::ResultSummary *>(
+          outputResultTensor->GetData());
+>>>>>>> ebb03971ed (add cpu_kernel base.)
   result_summary->raw_data_size = data_size;
   result_summary->shape_data_size = shape_buff_size;
 
   if (data_size == 0) {
     result_summary->raw_data_ptr = reinterpret_cast<uint64_t>(nullptr);
+<<<<<<< HEAD
     result_summary->shape_data_ptr = reinterpret_cast<uint64_t>(output_shape_ptr);
+=======
+    result_summary->shape_data_ptr =
+        reinterpret_cast<uint64_t>(output_shape_ptr);
+>>>>>>> ebb03971ed (add cpu_kernel base.)
     (void)g_allocated_ptr.insert(result_summary->shape_data_ptr);
     KERNEL_LOG_INFO("UpdateOutputDataTensor:: empty tensor END!!");
     return KERNEL_STATUS_OK;
@@ -111,16 +170,32 @@ uint32_t CpuKernelAllocatorUtils::UpdateOutputDataTensor(const std::vector<int64
   return KERNEL_STATUS_OK;
 }
 
+<<<<<<< HEAD
 int64_t CpuKernelAllocatorUtils::GetInputDataSize(const std::vector<int64_t> &dims, DataType type) {
   int64_t num_elements = 1;
   for (size_t i = 0; i < dims.size(); i++) {
     int64_t dim_size = dims[i];
     KERNEL_CHECK_ASSIGN_64S_MULTI(num_elements, dim_size, num_elements, KERNEL_STATUS_PARAM_INVALID);
+=======
+int64_t CpuKernelAllocatorUtils::GetInputDataSize(
+    const std::vector<int64_t> &dims, DataType type) {
+  int64_t num_elements = 1;
+  int64_t dim_size = 0;
+  for (size_t i = 0; i < dims.size(); i++) {
+    dim_size = dims[i];
+    KERNEL_CHECK_ASSIGN_64S_MULTI(num_elements, dim_size, num_elements,
+                                  KERNEL_STATUS_PARAM_INVALID);
+>>>>>>> ebb03971ed (add cpu_kernel base.)
   }
 
   int64_t data_size = 0;
   int element_size = GetSizeByDataType(type);
+<<<<<<< HEAD
   KERNEL_CHECK_ASSIGN_64S_MULTI(num_elements, int64_t(element_size), data_size, KERNEL_STATUS_PARAM_INVALID);
+=======
+  KERNEL_CHECK_ASSIGN_64S_MULTI(num_elements, int64_t(element_size), data_size,
+                                KERNEL_STATUS_PARAM_INVALID);
+>>>>>>> ebb03971ed (add cpu_kernel base.)
 
   if (data_size < 0) {
     KERNEL_LOG_ERROR("UpdateOutputDataTensor data_size[%ld].", data_size);
@@ -143,7 +218,11 @@ uint32_t CpuKernelAllocatorUtils::DeleteOutputDataPtr(const uint64_t data_ptr) {
   KERNEL_LOG_INFO("DeleteOutputDataPtr [%lu]", data_ptr);
   auto find_data_ptr = g_allocated_ptr.find(data_ptr);
   if (find_data_ptr != g_allocated_ptr.end()) {
+<<<<<<< HEAD
     free(reinterpret_cast<void *>(data_ptr));
+=======
+    free(reinterpret_cast<void*>(data_ptr));
+>>>>>>> ebb03971ed (add cpu_kernel base.)
     g_allocated_ptr.erase(find_data_ptr);
   } else {
     KERNEL_LOG_EVENT("DeleteOutputDataPtr invalid [%lu].", data_ptr);

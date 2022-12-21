@@ -13,10 +13,17 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+<<<<<<< HEAD
 #include "cpu_kernel/common/device_sharder.h"
 
 #include <dlfcn.h>
 #include "mindspore/ccsrc/plugin/device/ascend/kernel/aicpu/aicpu_ops/common/kernel_log.h"
+=======
+#include "device_sharder.h"
+
+#include <dlfcn.h>
+#include "kernel_log.h"
+>>>>>>> ebb03971ed (add cpu_kernel base.)
 
 namespace {
 const char *kSharderPath = "/usr/lib64/libaicpu_sharder.so";

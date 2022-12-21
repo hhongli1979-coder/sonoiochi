@@ -18,6 +18,7 @@
 
 #include <map>
 #include <memory>
+<<<<<<< HEAD
 #include <vector>
 
 #include "aicpu/common/aicpu_task_struct.h"
@@ -26,6 +27,15 @@
 #include "cpu_kernel/common/cpu_node_def.h"
 #include "cpu_kernel/common/kernel_cache.h"
 #include "cpu_kernel/common/device_cpu_kernel.h"
+=======
+
+#include "aicpu/common/aicpu_task_struct.h"
+#include "cce/fwk_adpt_struct.h"
+#include "cpu_context.h"
+#include "cpu_node_def.h"
+#include "kernel_cache.h"
+#include "device_cpu_kernel.h"
+>>>>>>> ebb03971ed (add cpu_kernel base.)
 
 namespace aicpu {
 struct ExtInfoMsg {
@@ -83,41 +93,65 @@ class CpuKernelCache : public KernelCache<CpuCacheData> {
    * update framework output tensor shape.
    * @return uint32_t: 0 indicates success, while the others fail
    */
+<<<<<<< HEAD
   uint32_t UpdateFWKOutputShape(ExtInfoMsg *ext_info_msg, const CpuKernelContext &ctx) const;
+=======
+  uint32_t UpdateFWKOutputShape(ExtInfoMsg &ext_info_msg, const CpuKernelContext &ctx) const;
+>>>>>>> ebb03971ed (add cpu_kernel base.)
 
   /*
    * get shape information from framework.
    * @param dims: shape information
    */
+<<<<<<< HEAD
   void GetDimsFromShapeAndType(const FWKAdapter::ShapeAndType *shape_and_type, std::vector<int64_t> *dims) const;
+=======
+  void GetDimsFromShapeAndType(const FWKAdapter::ShapeAndType *shape_and_type, std::vector<int64_t> &dims) const;
+>>>>>>> ebb03971ed (add cpu_kernel base.)
 
   /*
    * get shape information from arrays.
    * @param dims: shape information
    */
+<<<<<<< HEAD
   void GetDimsFromArrays(const int64_t *shape, size_t len, std::vector<int64_t> *dims) const;
+=======
+  void GetDimsFromArrays(const int64_t *shape, size_t len, std::vector<int64_t> &dims) const;
+>>>>>>> ebb03971ed (add cpu_kernel base.)
 
   /*
    * update tensor information.
    * @param ctx: kernel context
    * @return uint32_t: 0 indicates success, while the others fail
    */
+<<<<<<< HEAD
   uint32_t UpdateTensor(const std::vector<uint64_t> &io_addrs, ExtInfoMsg *ext_info_msg,
                         const CpuKernelContext &ctx) const;
+=======
+  uint32_t UpdateTensor(const std::vector<uint64_t> &io_addrs, ExtInfoMsg &ext_info_msg, CpuKernelContext &ctx) const;
+>>>>>>> ebb03971ed (add cpu_kernel base.)
 
   /*
    * parse extend tensor shape types information.
    * @param ext_info: extend information
    * @return uint32_t: 0 indicates success, while the others fail
    */
+<<<<<<< HEAD
   uint32_t ParseExtShapeType(const FWKAdapter::ExtInfo *ext_info, bool *unknown_shape) const;
+=======
+  uint32_t ParseExtShapeType(const FWKAdapter::ExtInfo *ext_info, bool &unknown_shape) const;
+>>>>>>> ebb03971ed (add cpu_kernel base.)
 
   /*
    * parse extend tensor bitmap information.
    * @param ext_info: extend information
    * @return uint32_t: 0 indicates success, while the others fail
    */
+<<<<<<< HEAD
   uint32_t ParseExtBitMap(const FWKAdapter::ExtInfo *ext_info, bool *unknown_shape);
+=======
+  uint32_t ParseExtBitMap(const FWKAdapter::ExtInfo *ext_info, bool &unknown_shape);
+>>>>>>> ebb03971ed (add cpu_kernel base.)
 
   /*
    * parse extend tensor shape and types information.
@@ -126,7 +160,11 @@ class CpuKernelCache : public KernelCache<CpuCacheData> {
    * @return uint32_t: 0 indicates success, while the others fail
    */
   uint32_t ParseExtShapeAndType(bool unknown_shape, FWKAdapter::ExtInfo *ext_info,
+<<<<<<< HEAD
                                 std::vector<FWKAdapter::ShapeAndType *> *shape_and_type) const;
+=======
+                                std::vector<FWKAdapter::ShapeAndType *> &shape_and_type) const;
+>>>>>>> ebb03971ed (add cpu_kernel base.)
 
   /*
    * parse extend unknown shape index information.
@@ -135,7 +173,11 @@ class CpuKernelCache : public KernelCache<CpuCacheData> {
    * @return uint32_t: 0 indicates success, while the others fail
    */
   uint32_t ParseExtUnknownShapeIndex(FWKAdapter::ExtInfo *ext_info,
+<<<<<<< HEAD
                                      std::map<uint32_t, uint64_t> *unknown_shape_index_addr) const;
+=======
+                                     std::map<uint32_t, uint64_t> &unknown_shape_index_addr) const;
+>>>>>>> ebb03971ed (add cpu_kernel base.)
 
   /*
    * parse extend session information.
@@ -143,16 +185,28 @@ class CpuKernelCache : public KernelCache<CpuCacheData> {
    * @param kernel_id: kernel id from extend information
    * @return uint32_t: 0 indicates success, while the others fail
    */
+<<<<<<< HEAD
   uint32_t ParseExtSessionInfo(FWKAdapter::ExtInfo *ext_info, uint64_t *kernel_id) const;
 
   /*
    * parse extend async wait info
    * @param ext_info : extend information
+=======
+  uint32_t ParseExtSessionInfo(FWKAdapter::ExtInfo *ext_info, uint64_t &kernel_id) const;
+
+  /*
+   * parse extend async wait info
+   * @param ext_info : extend infomation
+>>>>>>> ebb03971ed (add cpu_kernel base.)
    * @param wait_type: event wait type
    * @param wait_id : event wait id
    * @return uint32_t: 0 indicates success, while the others fail
    */
+<<<<<<< HEAD
   uint32_t ParseAsyncWait(FWKAdapter::ExtInfo *ext_info, uint8_t *wait_type, uint32_t *wait_id) const;
+=======
+  uint32_t ParseAsyncWait(FWKAdapter::ExtInfo *ext_info, uint8_t &wait_type, uint32_t &wait_id) const;
+>>>>>>> ebb03971ed (add cpu_kernel base.)
 
   /*
    * parse extend information.
@@ -160,18 +214,31 @@ class CpuKernelCache : public KernelCache<CpuCacheData> {
    * @param ext_info_msg: extend info msg
    * @return uint32_t: 0 indicates success, while the others fail
    */
+<<<<<<< HEAD
   uint32_t ParseExtMsg(AicpuParamHead *param_head, ExtInfoMsg *ext_info_msg);
+=======
+  uint32_t ParseExtMsg(AicpuParamHead *param_head, ExtInfoMsg &ext_info_msg);
+>>>>>>> ebb03971ed (add cpu_kernel base.)
 
   /*
    * parse io address.
    * @param param_head: kernel context
+<<<<<<< HEAD
    * @param io_addrs: kernel inputs and outputs address
+=======
+   * @param io_addrs: kernel inputs and outputs adress
+>>>>>>> ebb03971ed (add cpu_kernel base.)
    * @param nodedef: kernel node def
    * @param nodedef_len: kernel node def length
    * @return uint32_t: 0 indicates success, while the others fail
    */
+<<<<<<< HEAD
   uint32_t ParseIoAddr(AicpuParamHead *param_head, std::vector<uint64_t> *io_addrs, char **nodedef,
                        uint32_t *nodedef_len) const;
+=======
+  uint32_t ParseIoAddr(AicpuParamHead *param_head, std::vector<uint64_t> &io_addrs, char *&nodedef,
+                       uint32_t &nodedef_len) const;
+>>>>>>> ebb03971ed (add cpu_kernel base.)
 
   /*
    * get cpu kernel context from cache
@@ -180,7 +247,11 @@ class CpuKernelCache : public KernelCache<CpuCacheData> {
    * @return uint32_t: 0 indicates success, while the others fail
    */
   std::shared_ptr<CpuKernelContext> GetCpuKernelContext(bool has_sess_info, uint64_t kernel_id, const char *nodedef,
+<<<<<<< HEAD
                                                         uint32_t nodedef_len, std::shared_ptr<NodeDef> *nodedef_proto);
+=======
+                                                        uint32_t nodedef_len, std::shared_ptr<NodeDef> &nodedef_proto);
+>>>>>>> ebb03971ed (add cpu_kernel base.)
 
   /*
    * get cpu kernel context from cache
@@ -191,7 +262,11 @@ class CpuKernelCache : public KernelCache<CpuCacheData> {
    */
   std::shared_ptr<CpuKernelContext> GetCpuKernelContextWithBlock(std::shared_ptr<ExtInfoMsg> extInfoMsg,
                                                                  const char *nodedef, uint32_t nodedef_len,
+<<<<<<< HEAD
                                                                  std::shared_ptr<NodeDef> *nodedef_proto,
+=======
+                                                                 std::shared_ptr<NodeDef> &nodedef_proto,
+>>>>>>> ebb03971ed (add cpu_kernel base.)
                                                                  struct BlkDimInfo *blkdim_info);
 
   /*

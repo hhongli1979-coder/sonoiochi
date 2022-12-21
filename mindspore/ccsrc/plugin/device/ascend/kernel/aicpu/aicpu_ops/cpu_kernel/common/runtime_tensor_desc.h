@@ -34,4 +34,8 @@ struct RuntimeTensorDesc {
 #pragma pack(pop)
 }  // namespace ge
 
+<<<<<<< HEAD
 #endif  // INC_GE_RUNTIME_TENSOR_DESC_H_
+=======
+#endif  // INC_GE_RUNTIME_TENSOR_DESC_H_
+>>>>>>> ebb03971ed (add cpu_kernel base.)

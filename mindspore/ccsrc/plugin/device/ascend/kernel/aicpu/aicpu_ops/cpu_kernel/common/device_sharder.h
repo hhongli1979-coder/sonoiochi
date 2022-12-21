@@ -15,7 +15,11 @@
  */
 #ifndef AICPU_CONTEXT_COMMON_DEVICE_SHARDER_H
 #define AICPU_CONTEXT_COMMON_DEVICE_SHARDER_H
+<<<<<<< HEAD
 #include "cpu_kernel/common/sharder.h"
+=======
+#include "sharder.h"
+>>>>>>> ebb03971ed (add cpu_kernel base.)
 
 namespace aicpu {
 using ParallelForFunc = void (*)(int64_t total, int64_t perUnitSize, const std::function<void(int64_t, int64_t)> &work);

@@ -13,9 +13,15 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+<<<<<<< HEAD
 #include "cpu_kernel/cpu_proto/tensor_shape_impl.h"
 
 #include "mindspore/ccsrc/plugin/device/ascend/kernel/aicpu/aicpu_ops/common/kernel_log.h"
+=======
+#include "tensor_shape_impl.h"
+
+#include "kernel_log.h"
+>>>>>>> ebb03971ed (add cpu_kernel base.)
 
 namespace aicpu {
 /*
@@ -103,4 +109,8 @@ int64_t TensorShapeImpl::NumElements() const {
  */
 
 aicpuops::TensorShape *TensorShapeImpl::GetProto() const { return tensor_shape_.get(); }
+<<<<<<< HEAD
 }  // namespace aicpu
+=======
+}  // namespace aicpu
+>>>>>>> ebb03971ed (add cpu_kernel base.)

@@ -7,15 +7,23 @@
 #define CPU_KERNEL_H
 
 #include <functional>
+<<<<<<< HEAD
 #include <memory>
 #include <string>
 #include <utility>
 #include "cpu_kernel/inc/cpu_context.h"
+=======
+#include "cpu_context.h"
+>>>>>>> ebb03971ed (add cpu_kernel base.)
 
 namespace aicpu {
 class AICPU_VISIBILITY CpuKernel {
  public:
+<<<<<<< HEAD
   virtual uint32_t Compute(const CpuKernelContext &ctx) = 0;
+=======
+  virtual uint32_t Compute(CpuKernelContext &ctx) = 0;
+>>>>>>> ebb03971ed (add cpu_kernel base.)
 
   virtual ~CpuKernel() {}
 };

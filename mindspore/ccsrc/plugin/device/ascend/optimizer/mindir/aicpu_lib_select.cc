@@ -60,7 +60,11 @@ const AnfNodePtr AICpuLibSelectPass::Process(const FuncGraphPtr &graph, const An
   if (kAICpuOpNames.find(kernel_name) != kAICpuOpNames.end()) {
     common::AnfAlgo::SetNodeAttr(kAttrCustAicpu, MakeValue(kEnvOpSoNames), node);
   }
+<<<<<<< HEAD
   if (kMigrateAicpuKernelOps.find(kernel_name) != kMigrateAicpuKernelOps.end()) {
+=======
+  if (kernel::kCpuKernelOps.find(kernel_name) != kernel::kCpuKernelOps.end()) {
+>>>>>>> ebb03971ed (add cpu_kernel base.)
     common::AnfAlgo::SetNodeAttr(kAttrCustAicpu, MakeValue(kCpuKernelSoName), node);
   }
 

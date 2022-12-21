@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+<<<<<<< HEAD
 #include "cpu_kernel/ms_kernel/acos.h"
 
 #include <unsupported/Eigen/CXX11/Tensor>
@@ -23,6 +24,16 @@
 #include "cpu_kernel/inc/cpu_types.h"
 #include "mindspore/ccsrc/plugin/device/ascend/kernel/aicpu/aicpu_ops/common/kernel_log.h"
 #include "cpu_kernel/common/status.h"
+=======
+#include "acos.h"
+
+#include <unsupported/Eigen/CXX11/Tensor>
+
+#include "cpu_kernel_utils.h"
+#include "cpu_types.h"
+#include "kernel_log.h"
+#include "status.h"
+>>>>>>> ebb03971ed (add cpu_kernel base.)
 #include "utils/kernel_util.h"
 
 namespace {
@@ -41,12 +52,23 @@ inline T ScalarAcos(const T x) {
 
 template <>
 inline Eigen::half ScalarAcos(const Eigen::half x) {
+<<<<<<< HEAD
   const Eigen::half val{static_cast<Eigen::half>(std::acos(static_cast<std::float_t>(x)))};
   return val;
 }
 
 inline std::uint32_t ParallelForAcos(const CpuKernelContext &ctx, std::int64_t total, std::int64_t per_unit_size,
                                      const std::function<void(std::int64_t, std::int64_t)> &work) {
+=======
+  const Eigen::half val{
+      static_cast<Eigen::half>(std::acos(static_cast<std::float_t>(x)))};
+  return val;
+}
+
+inline std::uint32_t ParallelForAcos(
+    const CpuKernelContext &ctx, std::int64_t total, std::int64_t per_unit_size,
+    const std::function<void(std::int64_t, std::int64_t)> &work) {
+>>>>>>> ebb03971ed (add cpu_kernel base.)
   if (total > kAcosParallelNum)
     return aicpu::CpuKernelUtils::ParallelFor(ctx, total, per_unit_size, work);
   else
@@ -61,9 +83,17 @@ inline std::uint32_t ComputeAcosKernel(const CpuKernelContext &ctx) {
   std::int64_t total{ctx.Input(0)->NumElements()};
   std::uint32_t cores{aicpu::CpuKernelUtils::GetCPUNum(ctx)};
   std::int64_t per_unit_size{total / std::min(std::max(1L, cores - 2L), total)};
+<<<<<<< HEAD
   return ParallelForAcos(ctx, total, per_unit_size, [&](std::int64_t begin, std::int64_t end) {
     std::transform(input0 + begin, input0 + end, output + begin, ScalarAcos<T>);
   });
+=======
+  return ParallelForAcos(ctx, total, per_unit_size,
+                         [&](std::int64_t begin, std::int64_t end) {
+                           std::transform(input0 + begin, input0 + end,
+                                          output + begin, ScalarAcos<T>);
+                         });
+>>>>>>> ebb03971ed (add cpu_kernel base.)
 }
 
 template <typename T>
@@ -85,22 +115,43 @@ inline std::uint32_t ExtraCheckAcos(const CpuKernelContext &ctx) {
     return KERNEL_STATUS_PARAM_INVALID;
   }
   if (ctx.Input(0)->GetDataType() != ctx.Output(0)->GetDataType()) {
+<<<<<<< HEAD
     KERNEL_LOG_ERROR("The data type of the input [%s] need be the same as the output [%s].",
                      DTypeStr(ctx.Input(0)->GetDataType()).c_str(), DTypeStr(ctx.Output(0)->GetDataType()).c_str());
+=======
+    KERNEL_LOG_ERROR(
+        "The data type of the input [%s] need be the same as the ouput [%s].",
+        DTypeStr(ctx.Input(0)->GetDataType()).c_str(),
+        DTypeStr(ctx.Output(0)->GetDataType()).c_str());
+>>>>>>> ebb03971ed (add cpu_kernel base.)
     return KERNEL_STATUS_PARAM_INVALID;
   }
   if (ctx.Input(0)->GetDataSize() != ctx.Output(0)->GetDataSize()) {
     KERNEL_LOG_ERROR(
+<<<<<<< HEAD
       "The data size of the input [%llu] need be the same as the output "
       "[%llu].",
       ctx.Input(0)->GetDataSize(), ctx.Output(0)->GetDataSize());
+=======
+        "The data size of the input [%llu] need be the same as the ouput "
+        "[%llu].",
+        ctx.Input(0)->GetDataSize(), ctx.Output(0)->GetDataSize());
+>>>>>>> ebb03971ed (add cpu_kernel base.)
     return KERNEL_STATUS_PARAM_INVALID;
   }
   return KERNEL_STATUS_OK;
 }
 
+<<<<<<< HEAD
 inline std::uint32_t CheckAcos(const CpuKernelContext &ctx, std::uint32_t inputs_num, std::uint32_t outputs_num) {
   return NormalCheck(ctx, inputs_num, outputs_num) ? KERNEL_STATUS_PARAM_INVALID : ExtraCheckAcos(ctx);
+=======
+inline std::uint32_t CheckAcos(CpuKernelContext &ctx, std::uint32_t inputs_num,
+                               std::uint32_t outputs_num) {
+  return NormalCheck(ctx, inputs_num, outputs_num)
+             ? KERNEL_STATUS_PARAM_INVALID
+             : ExtraCheckAcos(ctx);
+>>>>>>> ebb03971ed (add cpu_kernel base.)
 }
 
 inline std::uint32_t ComputeAcos(const CpuKernelContext &ctx) {
@@ -113,15 +164,31 @@ inline std::uint32_t ComputeAcos(const CpuKernelContext &ctx) {
     case DT_DOUBLE:
       return ComputeAcos<std::double_t>(ctx);
     default:
+<<<<<<< HEAD
       KERNEL_LOG_ERROR("Unsupported input data type [%s].", DTypeStr(input_type).c_str());
+=======
+      KERNEL_LOG_ERROR("Unsupported input data type [%s].",
+                       DTypeStr(input_type).c_str());
+>>>>>>> ebb03971ed (add cpu_kernel base.)
       return KERNEL_STATUS_PARAM_INVALID;
   }
 }
 }  // namespace detail
 
+<<<<<<< HEAD
 std::uint32_t AcosCpuKernel::Compute(const CpuKernelContext &ctx) {
   return detail::CheckAcos(ctx, kAcosInputNum, kAcosOutputNum) ? KERNEL_STATUS_PARAM_INVALID : detail::ComputeAcos(ctx);
 }
 
 REGISTER_CPU_KERNEL(kAcos, AcosCpuKernel);
 }  // namespace aicpu
+=======
+std::uint32_t AcosCpuKernel::Compute(CpuKernelContext &ctx) {
+  return detail::CheckAcos(ctx, kAcosInputNum, kAcosOutputNum)
+             ? KERNEL_STATUS_PARAM_INVALID
+             : detail::ComputeAcos(ctx);
+}
+
+REGISTER_CPU_KERNEL(kAcos, AcosCpuKernel);
+}  // namespace aicpu
+>>>>>>> ebb03971ed (add cpu_kernel base.)

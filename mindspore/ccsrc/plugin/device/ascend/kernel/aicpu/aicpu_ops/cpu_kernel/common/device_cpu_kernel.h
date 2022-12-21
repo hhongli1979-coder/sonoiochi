@@ -26,4 +26,8 @@ extern "C" {
 uint32_t RunCpuKernel(void *param);
 uint32_t RunCpuKernelWithBlock(void *param, struct BlkDimInfo *blkdim_info);
 }
+<<<<<<< HEAD
 #endif  // AICPU_CONTEXT_COMMON_DEVICE_CPU_KERNEL_H
+=======
+#endif  // AICPU_CONTEXT_COMMON_DEVICE_CPU_KERNEL_H
+>>>>>>> ebb03971ed (add cpu_kernel base.)

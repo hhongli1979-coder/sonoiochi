@@ -20,8 +20,13 @@
 #include <string>
 #include <unordered_map>
 
+<<<<<<< HEAD
 #include "cpu_kernel/inc/cpu_attr_value.h"
 #include "cpu_kernel/inc/cpu_tensor.h"
+=======
+#include "cpu_attr_value.h"
+#include "cpu_tensor.h"
+>>>>>>> ebb03971ed (add cpu_kernel base.)
 #include "proto/cpu_node_def.pb.h"
 
 namespace aicpu {
@@ -29,7 +34,11 @@ class NodeDefImpl {
   friend class CpuKernelUtils;
 
  public:
+<<<<<<< HEAD
   explicit NodeDefImpl(
+=======
+  NodeDefImpl(
+>>>>>>> ebb03971ed (add cpu_kernel base.)
     aicpuops::NodeDef *nodedef, std::function<void(aicpuops::NodeDef *)> del_func = [](aicpuops::NodeDef *p) {})
       : nodedef_(nodedef, del_func) {}
 
@@ -49,7 +58,11 @@ class NodeDefImpl {
    * serialize string to node def.
    * @return bool: true->success, false->failed
    */
+<<<<<<< HEAD
   bool SerializeToString(std::string *str) const;
+=======
+  bool SerializeToString(std::string &str) const;
+>>>>>>> ebb03971ed (add cpu_kernel base.)
 
   /*
    * set op type to node def.

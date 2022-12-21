@@ -13,8 +13,13 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+<<<<<<< HEAD
 #include "cpu_kernel/inc/cpu_tensor.h"
 #include "cpu_kernel/cpu_proto/tensor_impl.h"
+=======
+#include "cpu_tensor.h"
+#include "tensor_impl.h"
+>>>>>>> ebb03971ed (add cpu_kernel base.)
 
 namespace aicpu {
 Tensor::Tensor(TensorImpl *impl) : impl_(impl) {}
@@ -68,4 +73,8 @@ int64_t Tensor::CalcDataSizeByShape() const { return impl_->CalcDataSizeByShape(
  * get data elements number.
  */
 int64_t Tensor::NumElements() const { return impl_->NumElements(); }
+<<<<<<< HEAD
 }  // namespace aicpu
+=======
+}  // namespace aicpu
+>>>>>>> ebb03971ed (add cpu_kernel base.)

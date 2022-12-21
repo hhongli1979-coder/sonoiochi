@@ -19,7 +19,11 @@
 
 #include <random>
 #include <unordered_set>
+<<<<<<< HEAD
 #include "mindspore/ccsrc/plugin/device/ascend/kernel/aicpu/aicpu_ops/common/kernel_log.h"
+=======
+#include "kernel_log.h"
+>>>>>>> ebb03971ed (add cpu_kernel base.)
 
 namespace aicpu {
 template <typename IntType = int>
@@ -33,7 +37,12 @@ class DistinctUniformIntDistribution {
 
  public:
   DistinctUniformIntDistribution(ResultType inf, ResultType sup)
+<<<<<<< HEAD
       : inf_(inf), sup_(sup), range_(sup_ - inf_ + 1), distr_(inf_, sup_) {}
+=======
+      : inf_(inf), sup_(sup), range_(sup_ - inf_ + 1), distr_(inf_, sup_) {
+  }
+>>>>>>> ebb03971ed (add cpu_kernel base.)
   ~DistinctUniformIntDistribution() = default;
   void Reset() {
     uset_.clear();
@@ -41,8 +50,13 @@ class DistinctUniformIntDistribution {
   }
 
   template <typename Generator>
+<<<<<<< HEAD
   ResultType exec(const Generator &engine) {
     if (!(uset_.size() < range_)) {
+=======
+  ResultType exec(Generator &engine) {
+    if (not(uset_.size() < range_)) {
+>>>>>>> ebb03971ed (add cpu_kernel base.)
       std::terminate();
     }
     ResultType res;

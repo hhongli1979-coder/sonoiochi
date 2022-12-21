@@ -14,11 +14,19 @@
  * limitations under the License.
  */
 
+<<<<<<< HEAD
 #include "common/async_cpu_kernel.h"
 #include "cpu_kernel/common/notification.h"
 
 namespace aicpu {
 uint32_t AsyncCpuKernel::Compute(const CpuKernelContext &ctx) {
+=======
+#include "async_cpu_kernel.h"
+#include "notification.h"
+
+namespace aicpu {
+uint32_t AsyncCpuKernel::Compute(CpuKernelContext &ctx) {
+>>>>>>> ebb03971ed (add cpu_kernel base.)
   Notification n;
   uint32_t ret = ComputeAsync(ctx, [&n](uint32_t status) { n.Notify(); });
   n.WaitForNotification();

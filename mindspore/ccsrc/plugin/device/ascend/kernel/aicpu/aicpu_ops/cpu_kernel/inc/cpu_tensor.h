@@ -7,7 +7,11 @@
 #define CPU_KERNEL_TENSOR_H
 #include <memory>
 
+<<<<<<< HEAD
 #include "cpu_kernel/inc/cpu_tensor_shape.h"
+=======
+#include "cpu_tensor_shape.h"
+>>>>>>> ebb03971ed (add cpu_kernel base.)
 
 namespace aicpu {
 class TensorImpl;

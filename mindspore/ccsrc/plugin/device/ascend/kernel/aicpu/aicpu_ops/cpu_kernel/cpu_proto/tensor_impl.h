@@ -17,9 +17,14 @@
 #define AICPU_CONTEXT_CPU_PROTO_TENSOR_IMPL_H
 #include <functional>
 #include <memory>
+<<<<<<< HEAD
 #include <string>
 
 #include "cpu_kernel/inc/cpu_tensor_shape.h"
+=======
+
+#include "cpu_tensor_shape.h"
+>>>>>>> ebb03971ed (add cpu_kernel base.)
 #include "proto/cpu_tensor.pb.h"
 
 namespace aicpu {
@@ -27,7 +32,11 @@ class TensorImpl {
   friend class CpuKernelUtils;
 
  public:
+<<<<<<< HEAD
   explicit TensorImpl(
+=======
+  TensorImpl(
+>>>>>>> ebb03971ed (add cpu_kernel base.)
     aicpuops::Tensor *tensor, std::function<void(aicpuops::Tensor *)> delFunc = [](aicpuops::Tensor *p) {})
       : tensor_(tensor, delFunc) {}
 

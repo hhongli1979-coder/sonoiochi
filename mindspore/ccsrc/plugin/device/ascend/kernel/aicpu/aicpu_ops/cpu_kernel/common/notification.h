@@ -22,6 +22,10 @@
 #include <mutex>
 
 namespace aicpu {
+<<<<<<< HEAD
+=======
+
+>>>>>>> ebb03971ed (add cpu_kernel base.)
 class Notification {
  public:
   Notification() : notified_(0) {}
@@ -47,9 +51,17 @@ class Notification {
   }
 
  private:
+<<<<<<< HEAD
   std::mutex mu_;
   std::condition_variable cv_;
   std::atomic<bool> notified_;
 };
+=======
+  std::mutex mu_;               // protects mutations of notified_
+  std::condition_variable cv_;  // signaled when notified_ becomes non-zero
+  std::atomic<bool> notified_;  // mutations under mu_
+};
+
+>>>>>>> ebb03971ed (add cpu_kernel base.)
 }  // namespace aicpu
 #endif  // AICPU_CONTEXT_COMMON_NOTIFICATION_H
