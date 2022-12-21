@@ -73,6 +73,44 @@ static const std::unordered_set<std::string> kAclKernelSet = {kConv2DOpName,
 const std::map<std::string, std::vector<std::string>> kNextOpFormatList = {
   {prim::kPrimConv2D->name(), {kOpFormat_NC1HWC0, kOpFormat_FRAC_Z}}};
 
+bool MatchInferOutputDataType(const CNodePtr &cnode, const kernel::KernelBuildInfo &kernel_build_info) {
+  MS_EXCEPTION_IF_NULL(cnode);
+  // Check input data type
+  auto primitive = common::AnfAlgo::GetCNodePrimitive(cnode);
+  MS_EXCEPTION_IF_NULL(primitive);
+  std::vector<int64_t> dyn_input_sizes = {};
+  if (primitive->HasAttr(kAttrDynInputSizes)) {
+    dyn_input_sizes = GetValue<std::vector<int64_t>>(primitive->GetAttr(kAttrDynInputSizes));
+  }
+  size_t kernel_input_index = 0;
+  for (size_t input_index = 0; input_index < common::AnfAlgo::GetInputTensorNum(cnode); ++input_index) {
+    auto input_node = cnode->inputs()[input_index + 1];
+    size_t input_tuple_num = 1;
+    if (!dyn_input_sizes.empty() && dyn_input_sizes[input_index] > 0) {
+      input_tuple_num = static_cast<size_t>(dyn_input_sizes[input_index]);
+    }
+
+    for (size_t i = 0; i < input_tuple_num; ++i) {
+      if (kernel_input_index >= kernel_build_info.GetInputNum()) {
+        return false;
+      }
+      TypeId input_origin_type = common::AnfAlgo::GetOutputInferDataType(input_node, i);
+      if (kernel_build_info.GetInputDeviceType(kernel_input_index) != input_origin_type) {
+        return false;
+      }
+      ++kernel_input_index;
+    }
+  }
+
+  for (size_t output_index = 0; output_index < kernel_build_info.GetOutputNum(); ++output_index) {
+    if (kernel_build_info.GetOutputDeviceType(output_index) !=
+        common::AnfAlgo::GetOutputInferDataType(cnode, output_index)) {
+      return false;
+    }
+  }
+  return true;
+}
+/**
 bool MatchInferOutputDataType(const CNodePtr &cnode, kernel::KernelBuildInfo &kernel_build_info) {
   MS_EXCEPTION_IF_NULL(cnode);
 
@@ -212,7 +250,7 @@ bool MatchInferOutputDataType(const CNodePtr &cnode, kernel::KernelBuildInfo &ke
   kernel_build_info.SetOutputsKernelObjectType(new_outputs_kernel_object_type);
 
   return true;
-}
+}*/
 
 string GetPriorityMatchFormat(const CNodePtr &cnode) {
   constexpr size_t k5dSize = 5;
@@ -373,37 +411,70 @@ std::vector<std::shared_ptr<kernel::KernelBuildInfo>> FilteredKernelInfoByDtype(
   }
   return result;
 }
-/**
-bool MatchObjectType(const CNodePtr &cnode, const kernel::KernelBuildInfo &kernel_build_info, bool strict) {
+
+// kernel:tuple, node:tuple  -> compare objecttype
+// kernel:tuple, node:tensor -> compare objecttype
+// kernel:tensor, node:tensor -> compare objecttype
+// kernrl:tensor, node:tuple -> unfold node，then compare objecttype
+bool MatchObjectType(const CNodePtr &cnode, kernel::KernelBuildInfo &kernel_build_info) {
   MS_EXCEPTION_IF_NULL(cnode);
   // Check input object type
   auto kernel_inputs_object_type = kernel_build_info.GetAllInputKernelObjectTypes();
   auto node_inputs_object_type = kernel::TypeIdToKernelObjectType(AnfAlgo::GetAllInputObjectType(cnode));
-  if (kernel_inputs_object_type.size() != node_inputs_object_type.size()) {
-    return false;
-  }
-  for (size_t input_index = 0; input_index < kernel_inputs_object_type.size(); ++input_index) {
-    bool strict_cond = (kernel_inputs_object_type[input_index] == node_inputs_object_type[input_index]);
-    // 这个判断标准需要再看看
-    bool not_strict_cond = (strict_cond || node_inputs_object_type[input_index] == kernel::KernelObjectType::TUPLE);
-    if ((strict && !strict_cond) || (!strict && !not_strict_cond)) {
-      return false;
+
+  size_t kernel_input_index = 0;
+  std::vector<kernel::KernelObjectType> new_input_object_types = {};
+  for (size_t input_index = 0; input_index < node_inputs_object_type.size(); ++input_index) {
+    if (kernel_inputs_object_type[kernel_input_index] != kernel::KernelObjectType::TUPLE &&
+        node_inputs_object_type[input_index] == kernel::KernelObjectType::TUPLE) {
+      auto input_node = common::AnfAlgo::GetInputNode(cnode, input_index);
+      auto tuple_abs = input_node->abstract()->cast<abstract::AbstractTuplePtr>();
+      MS_EXCEPTION_IF_NULL(tuple_abs);
+      auto items = tuple_abs->elements();
+      for (auto item : items) {
+        if (kernel_input_index >= kernel_inputs_object_type.size()) {
+          return false;
+        }
+
+        if (kernel::TypeIdToKernelObjectType(AnfAlgo::GetAbstractObjectType(item)) !=
+            kernel_inputs_object_type[kernel_input_index]) {
+          return false;
+        }
+
+        ++kernel_input_index;
+      }
+      new_input_object_types.push_back(kernel::KernelObjectType::TUPLE_UNFOLD);
+
+    } else {
+      if (kernel_inputs_object_type[kernel_input_index] != node_inputs_object_type[input_index]) {
+        return false;
+      }
+      new_input_object_types.push_back(kernel_inputs_object_type[kernel_input_index]);
+      ++kernel_input_index;
     }
   }
+  if (kernel_input_index != kernel_inputs_object_type.size()) {
+    return false;
+  }
+
+  std::vector<kernel::KernelObjectType> new_output_object_types = {};
   // Check output object type
   auto kernel_outputs_object_type = kernel_build_info.GetAllOutputKernelObjectTypes();
   auto node_outputs_object_type = kernel::TypeIdToKernelObjectType(AnfAlgo::GetAllOutputObjectType(cnode));
-  if (kernel_outputs_object_type.size() != node_outputs_object_type.size()) {
-    return false;
-  }
-  for (size_t output_index = 0; output_index < kernel_outputs_object_type.size(); ++output_index) {
-    bool strict_cond = (kernel_outputs_object_type[output_index] == node_outputs_object_type[output_index]);
-    // 这个判断标准需要再看看
-    bool not_strict_cond = (strict_cond || kernel_outputs_object_type[output_index] == kernel::KernelObjectType::TUPLE);
-    if ((strict && !strict_cond) || (!strict && !not_strict_cond)) {
+
+  for (size_t output_index = 0; output_index < node_outputs_object_type.size(); ++output_index) {
+    if (kernel_outputs_object_type[output_index] != node_outputs_object_type[output_index]) {
       return false;
     }
+    new_output_object_types.push_back(kernel_outputs_object_type[output_index]);
   }
+  if (AnfAlgo::GetAbstractObjectType(cnode->abstract()) == kObjectTypeTuple) {
+    new_output_object_types = {kernel::KernelObjectType::TUPLE_UNFOLD};
+  }
+
+  kernel_build_info.SetInputsKernelObjectType(new_input_object_types);
+  kernel_build_info.SetOutputsKernelObjectType(new_output_object_types);
+
   return true;
 }
 
@@ -412,14 +483,14 @@ std::vector<std::shared_ptr<kernel::KernelBuildInfo>> FilteredKernelInfoByObject
   std::vector<std::shared_ptr<kernel::KernelBuildInfo>> result;
   for (const auto &kernel_build_info : kernel_info_list) {
     MS_EXCEPTION_IF_NULL(kernel_build_info);
-    if (!MatchObjectType(cnode, *kernel_build_info, false)) {
+    if (!MatchObjectType(cnode, *kernel_build_info)) {
       continue;
     }
     result.push_back(kernel_build_info);
   }
   return result;
 }
-*/
+
 void SetCastAndWeightFormat(const CNodePtr &kernel_node) {
   MS_EXCEPTION_IF_NULL(kernel_node);
   if (!common::AnfAlgo::HasNodeAttr(kAttrPynativeNextIndex, kernel_node) ||
@@ -764,22 +835,26 @@ KernelSelectStatus SetMatchedKernelInfo(const CNodePtr &kernel_node,
   // Matched kernel info
   // Filter kernel info matched with me inferred type
   auto filtered_kernel_info_list = FilteredKernelInfoByDtype(kernel_node, kernel_info_list);
-  // filtered_kernel_info_list = FilteredKernelInfoByObjectType(kernel_node, filtered_kernel_info_list);
-  if (!filtered_kernel_info_list.empty()) {
-    selected_kernel_info = ChooseMatchedKernelInfo(kernel_node, filtered_kernel_info_list);
-    select_status = kStatusAllMatched;
-  } else {
+  if (filtered_kernel_info_list.empty()) {
     // selected kernel info using raised precision or reduce precision
     filtered_kernel_info_list =
       FilterRaisedOrReducePrecisionMatchedKernelInfo(kernel_node, kernel_info_list, &precision_reduce);
-    selected_kernel_info = ChooseMatchedKernelInfo(kernel_node, filtered_kernel_info_list);
-    if (selected_kernel_info == nullptr) {
+    if (filtered_kernel_info_list.empty()) {
       return select_status;
-    } else {
-      MS_LOG(INFO) << PrintRaiseOrReducePrecisionSelectedInfo(kernel_node, selected_kernel_info, precision_reduce);
-      select_status = precision_reduce ? kStatusReducePrecision : kStatusRaisePrecision;
     }
+    MS_LOG(INFO) << PrintRaiseOrReducePrecisionSelectedInfo(kernel_node, selected_kernel_info, precision_reduce);
+    select_status = precision_reduce ? kStatusReducePrecision : kStatusRaisePrecision;
+  } else {
+    select_status = kStatusAllMatched;
   }
+
+  // filter object_type and adjust tuple_unfold condition
+  filtered_kernel_info_list = FilteredKernelInfoByObjectType(kernel_node, filtered_kernel_info_list);
+  if (filtered_kernel_info_list.empty()) {
+    return kNoMatched;
+  }
+  selected_kernel_info = ChooseMatchedKernelInfo(kernel_node, filtered_kernel_info_list);
+
   // Set kernel build info to node
   MS_LOG(DEBUG) << "Current node: " << kernel_node->fullname_with_scope()
                 << " selected: " << selected_kernel_info->ToString();
