@@ -88,7 +88,6 @@ KernelBase *CreateExp(OpParameter *param, TensorC *in, size_t insize, TensorC *o
   exp->base.insize = insize;
   exp->base.out = out;
   exp->base.outsize = outsize;
-  exp->base.env = GetExecEnv();
   exp->base.prepare = exp_prepare;
   exp->base.resize = exp_resize;
   exp->base.release = exp_release;

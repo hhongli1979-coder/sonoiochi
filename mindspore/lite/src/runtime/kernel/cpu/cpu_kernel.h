@@ -34,7 +34,7 @@ class CPUKernel : public LiteKernel {
   int Run() override;
 
  public:
-  int InitKernel(const KernelKey &key);
+  int InitKernel(const KernelKey &key, const lite::InnerContext *ctx);
 
  private:
   void UpdateTensorC();

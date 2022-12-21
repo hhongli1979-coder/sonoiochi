@@ -30,7 +30,6 @@
 #include "src/runtime/kernel/gpu/opencl/opencl_runtime.h"
 #endif
 #include "src/runtime/thread_pool_manager.h"
-#include "nnacl/kernel.h"
 #include "src/runtime/inner_allocator.h"
 #include "experimental/src/exec_env_utils.h"
 
@@ -116,11 +115,11 @@ void InnerContext::SetContextDevice(const Context *context) {
 
 void InnerContext::InitExperimentalExecEnv() {
 #ifdef MSLITE_ENABLE_EXPERIMENTAL_KERNEL
-  GetExecEnv()->allocator = this->allocator.get();
-  GetExecEnv()->threadPool = this->thread_pool_;
-  GetExecEnv()->alloc = experimental::DefaultAllocatorMalloc;
-  GetExecEnv()->free = experimental::DefaultAllocatorFree;
-  GetExecEnv()->parallelLaunch = experimental::DefaultThreadPoolParallelLunch;
+  exec_env_.allocator = this->allocator.get();
+  exec_env_.threadPool = this->thread_pool_;
+  exec_env_.alloc = experimental::DefaultAllocatorMalloc;
+  exec_env_.free = experimental::DefaultAllocatorFree;
+  exec_env_.parallelLaunch = experimental::DefaultThreadPoolParallelLunch;
 #endif
 }
 
