@@ -346,12 +346,12 @@ NodePtrList Emitter::ShapeCalc(const NodePtrList &inputs, const ops::ShapeFunc &
     auto abstract_tuple = abstract->cast<abstract::AbstractTuplePtr>();
     MS_EXCEPTION_IF_NULL(abstract_tuple);
     for (size_t i = 0; i < abstract_tuple->size(); ++i) {
-      auto out_i = target == "CPU" ? TupleGetItem(out, i) : Add(TupleGetItem(out, i), Tensor(0, kInt64));
+      auto out_i = target == "CPU" ? TupleGetItem(out, i) : Emit("Identity", {TupleGetItem(out, i)});
       res.push_back(out_i);
     }
   } else {
     if (target != "CPU") {
-      out = Add(out, Tensor(0, kInt64));
+      out = Emit("Identity", {out});
     }
     res.push_back(out);
   }
