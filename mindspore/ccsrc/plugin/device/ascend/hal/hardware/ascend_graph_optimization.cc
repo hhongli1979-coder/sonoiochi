@@ -448,7 +448,9 @@ void AscendGraphOptimization::RecurseSelectKernelInfo(const KernelGraphPtr &grap
   }
 #endif
   MS_LOG(INFO) << "Status record: start select kernel info. graph id: " << graph->graph_id();
+  graph->SetKernelObjectTypesForUnrealNodes();
   SetOperatorInfo(graph);
+  graph->SetKernelObjectTypesForUnrealNodes();
   MS_LOG(INFO) << "Status record: end select kernel info. graph id: " << graph->graph_id();
 #ifdef ENABLE_DUMP_IR
   if (context->CanDump(kIntroductory)) {
@@ -571,6 +573,9 @@ void AscendGraphOptimization::SetOperatorInfo(const KernelGraphPtr &graph) {
         }
         MS_LOG(INFO) << "Try to use backoff CPU kernel, node:" << node->fullname_with_scope();
         std::pair<std::string, ExceptionType> failure_info = std::make_pair(msg, etype);
+        if (common::AnfAlgo::HasNodeAttr(kAttrDynInputSizes, node)) {
+          common::AnfAlgo::EraseNodeAttr(kAttrDynInputSizes, node);
+        }
         AnfAlgo::SetKernelSelectBackoffInfo(node, failure_info);
         continue;
       }

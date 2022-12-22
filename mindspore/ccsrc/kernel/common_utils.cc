@@ -505,8 +505,8 @@ bool ParseMetadata(const CNodePtr &kernel_node, const std::shared_ptr<const OpIn
                    std::vector<std::shared_ptr<KernelBuildInfo>> *const kernel_info_list) {
   MS_EXCEPTION_IF_NULL(kernel_node);
   MS_EXCEPTION_IF_NULL(kernel_info_list);
-  size_t real_input_num = common::AnfAlgo::GetInputTensorNum(kernel_node);
-  size_t real_output_num = AnfAlgo::GetOutputTensorNum(kernel_node);
+  size_t real_input_num = AnfAlgo::GetInputElementNum(kernel_node);
+  size_t real_output_num = AnfAlgo::GetOutputElementNum(kernel_node);
   std::vector<std::shared_ptr<OpIOInfo>> inputs = op_info_ptr->inputs_ptr();
   std::vector<std::shared_ptr<OpIOInfo>> outputs = op_info_ptr->outputs_ptr();
   std::vector<int64_t> dyn_input_sizes;
@@ -1474,6 +1474,9 @@ void SetDynamicInputSizeAttr(const CNodePtr &cnode) {
       common::AnfAlgo::CheckPrimitiveType(cnode, prim::kPrimPartial)) {
     return;
   }
+  if (common::AnfAlgo::HasNodeAttr(kAttrDynInputSizes, cnode)) {
+    return;
+  }
   std::vector<int64_t> dyn_input_sizes;
   auto input_obj_types = AnfAlgo::GetInputKernelObjectTypes(cnode);
   size_t input_num = cnode->inputs().size() - 1;
@@ -1722,6 +1725,18 @@ std::pair<bool, size_t> MatchKernelAttrStrict(const KernelAttr &kernel_attr,
   }
 
   return std::make_pair(false, 0);
+}
+
+bool IsFoldKernelBuildInfo(const KernelBuildInfoPtr &kernel_build_info) {
+  auto inputs_object_type = kernel_build_info->GetAllInputKernelObjectTypes();
+  bool ret = std::count(inputs_object_type.begin(), inputs_object_type.end(), KernelObjectType::TUPLE);
+  if (ret) {
+    return true;
+  }
+
+  auto outputs_object_type = kernel_build_info->GetAllOutputDeviceTypes();
+  ret = std::count(outputs_object_type.begin(), outputs_object_type.end(), KernelObjectType::TUPLE);
+  return ret;
 }
 
 KernelAttr GetKernelAttrFromBuildInfo(const KernelBuildInfoPtr &build_info) {
