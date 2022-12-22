@@ -54,7 +54,6 @@ class PackWeight {
   void FreeTensorData(ModelConstWeight *weight);
   void FreeFp16ToFp32Data(ModelConstWeight *weight);
 
-  std::mutex mtx_weight_;
   std::unordered_map<void *, void *> fp16_fp32_data_pair_;
   // runner_id/model_id : { numa_id : ModelConstWeight }
   std::unordered_map<std::string, std::unordered_map<int, ModelConstWeight *>> model_weights_;
