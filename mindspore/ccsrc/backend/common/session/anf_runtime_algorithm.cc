@@ -123,6 +123,18 @@ tensor::TensorPtr GetForwardOutputTensor(const AnfNodePtr &node) {
   }
   return nullptr;
 }
+
+#ifdef ENABLE_TUPLE_UNFOLD
+size_t GetOutputTensorNumByKernelInfo(const AnfNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(node);
+  MS_EXCEPTION_IF_NULL(node->kernel_info());
+  auto kernel_info = dynamic_cast<device::KernelInfo *>(node->kernel_info());
+  MS_EXCEPTION_IF_NULL(kernel_info);
+  const auto &build_info = kernel_info->GetMutableSelectKernelBuildInfo();
+  MS_EXCEPTION_IF_NULL(build_info);
+  return build_info->GetAllOutputDeviceTypes().size();
+}
+#endif
 }  // namespace
 
 namespace {

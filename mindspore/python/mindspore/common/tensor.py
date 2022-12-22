@@ -1987,6 +1987,20 @@ class Tensor(Tensor_):
         new_shape = validator.prepare_shape_for_squeeze(self.shape, axis)
         return tensor_operator_registry.get('reshape')()(self, new_shape)
 
+    def slogdet(self):
+        """
+        For details, please refer to :func:`mindspore.ops.slogdet`.
+        """
+        self._init_check()
+        return tensor_operator_registry.get('slogdet')(self)
+
+    def tril(self, diagonal=0):
+        """
+        For details, please refer to :func:`mindspore.ops.tril`.
+        """
+        self._init_check()
+        return tensor_operator_registry.get('tril')(self, diagonal)
+
     def unsqueeze(self, dim):
         """
         For details, please refer to :func:`mindspore.ops.unsqueeze`.
@@ -2011,7 +2025,7 @@ class Tensor(Tensor_):
 
         Args:
             dtype (Union[:class:`mindspore.dtype`, numpy.dtype, str]): Designated tensor dtype, can be in
-                format of :class:`mindspore.dtype.float32` or :class:`numpy.float32` or `float32`.
+                format of `mindspore.dtype.float32` or `numpy.float32` or `float32`.
             copy (bool, optional): By default, astype always returns a newly allocated
                 tensor. If this is set to false, the input tensor is returned instead
                 of a copy. Default: True.

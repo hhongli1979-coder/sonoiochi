@@ -114,7 +114,6 @@ tensor_le = P.LessEqual()
 tensor_gt = P.Greater()
 tensor_ge = P.GreaterEqual()
 not_equal_ = P.NotEqual()
-size_ = P.Size()
 transpose_ = P.Transpose()
 cast_ = P.Cast()
 
@@ -601,6 +600,7 @@ def positive(x):
         Tensor, self input.
 
     Raises:
+        TypeError: If `x` is not a Tensor.
         TypeError: If the dtype of self Tensor is bool type.
 
     Supported Platforms:
@@ -613,6 +613,8 @@ def positive(x):
         >>> print(ops.positive(x))
         [-5.0, 1.5, 3.0, 100.0]
     """
+    if not isinstance(x, (Tensor, Tensor_)):
+        raise TypeError(f"For positive, the input must be a Tensor, but got {type(x)}")
     if x.dtype == mstype.bool_:
         raise TypeError("For positive, the type of tensor can not be bool.")
     return x
@@ -628,6 +630,9 @@ def numel(x):
     Returns:
         int. A scalar representing the total of elements in the Tensor.
 
+    Raises:
+        TypeError: If `x` is not a Tensor.
+
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
 
@@ -636,7 +641,9 @@ def numel(x):
         >>> print(ops.numel(input_x))
         4
     """
-    return size_(x)
+    if not isinstance(x, (Tensor, Tensor_)):
+        raise TypeError(f"For numel, the input must be a Tensor, but got {type(x)}")
+    return x.size
 
 
 def permute(x, dims):
@@ -3173,6 +3180,42 @@ def matrix_solve(matrix, rhs, adjoint=False):  # pylint: disable=redefined-outer
     """
     matrix_solve_ = _get_cache_prim(MatrixSolve)(adjoint=adjoint)
     return matrix_solve_(matrix, rhs)
+
+
+def slogdet(x):
+    r"""
+    Computes the sign and the log of the absolute value of the determinant of one or more square matrices.
+
+    Args:
+        x (Tensor): A matrix to be calculated, its shape is :math:`[..., M, M]`.
+          The matrix must be at least two dimensions, and the last two
+          dimensions must be the same size. Data type must be float32, float64, complex64 or complex128.
+
+    Returns:
+        Tensor. The signs of the log determinants. The shape is :math:`x.shape[:-2]`,
+        and the dtype is same as `x`.
+
+        Tensor. The absolute values of the log determinants. The shape is :math:`x.shape[:-2]`, and
+        the dtype is same as `x`.
+
+    Raises:
+        TypeError: If `x` is not a Tensor.
+        TypeError: If dtype of `x` not float32, float64, complex64 or complex128.
+        ValueError: If the last two dimensions of `x` is not same size.
+        ValueError: If the dimension of `x` is less than 2.
+
+    Supported Platforms:
+        ``GPU`` ``CPU``
+
+    Examples:
+        >>> input_x = Tensor(np.array([[[-4.5, -1.5], [7.0, 6.0]], [[2.5, 0.5], [3.0, 9.0]]]), mindspore.float32)
+        >>> sign, output = ops.slogdet(input_x)
+        >>> print(sign)
+        [-1.   1.]
+        >>> print(output)
+        [2.80336046e+00    3.04452229e+00]
+    """
+    return log_matrix_determinant_(x)
 
 
 def truncate_div(x, y):
@@ -5846,8 +5889,7 @@ def tril_indices(row, col, offset=0, dtype=mstype.int64):
         ``GPU`` ``CPU``
 
     Examples:
-        >>> net = ops.tril_indices(4, 3, -1, mindspore.int64)
-        >>> output = net()
+        >>> output = ops.tril_indices(4, 3, -1, mindspore.int64)
         >>> print(output)
         [[1 2 2 3 3 3]
          [0 0 1 0 1 2]]
@@ -5891,8 +5933,7 @@ def triu_indices(row, col, offset=0, dtype=mstype.int64):
         ``GPU`` ``CPU``
 
     Examples:
-        >>> net = ops.triu_indices(5, 4, 2, mindspore.int64)
-        >>> output = net()
+        >>> output = ops.triu_indices(5, 4, 2, mindspore.int64)
         >>> print(output)
         [[0 0 1]
          [2 3 3]]
@@ -9751,6 +9792,7 @@ __all__ = [
     'chain_matmul',
     'hann_window',
     'log2',
+    'slogdet',
     'xlogy',
     'log10',
     'log1p',
