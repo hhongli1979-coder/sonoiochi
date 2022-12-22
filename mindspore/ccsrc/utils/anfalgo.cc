@@ -1731,5 +1731,31 @@ bool AnfAlgo::IsDynamicSequence(const abstract::AbstractBasePtr &abstract) {
   MS_EXCEPTION_IF_NULL(sequence_abstract);
   return sequence_abstract->dynamic_len();
 }
+
+bool AnfAlgo::HasTupleInput(const CNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(node);
+  size_t input_num = node->inputs().size() - 1;
+  for (size_t i = 0; i < input_num; ++i) {
+    auto input_node = common::AnfAlgo::GetInputNode(node, i);
+    MS_EXCEPTION_IF_NULL(input_node);
+    if (common::AnfAlgo::IsTupleOutput(input_node)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+bool AnfAlgo::HasDynamicTupleInput(const CNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(node);
+  size_t input_num = node->inputs().size() - 1;
+  for (size_t i = 0; i < input_num; ++i) {
+    auto input_node = common::AnfAlgo::GetInputNode(node, i);
+    MS_EXCEPTION_IF_NULL(input_node);
+    if (common::AnfAlgo::IsDynamicSequence(input_node->abstract())) {
+      return true;
+    }
+  }
+  return false;
+}
 }  // namespace common
 }  // namespace mindspore
