@@ -25,6 +25,7 @@ STATUS TensorNamePass::Run(schema::MetaGraphT *graph) {
     return RET_NULL_PTR;
   }
 
+  string delimiter = "/";
   for (auto &node : graph->nodes) {
     if (node == nullptr || node->primitive == nullptr) {
       MS_LOG(ERROR) << "node or node->primitive is nullptr";
@@ -37,6 +38,25 @@ STATUS TensorNamePass::Run(schema::MetaGraphT *graph) {
       if (tensor->name.empty()) {
         MS_LOG(DEBUG) << "input tensor (id = " << tensor_id << ") name is null";
         tensor->name = node->name + "/input-" + std::to_string(i);
+      } else {
+        size_t end_pos = tensor->name.find_last_of(delimiter);
+        string name = "";
+        if (end_pos != string::npos) {
+          name = tensor->name.substr(end_pos + 1);
+        }
+
+        if (tensor->name.find("Gradients") != std::string::npos) {
+          size_t pos = tensor->name.find(delimiter);
+          if (pos != string::npos && pos != end_pos) {
+            name.insert(0, tensor->name.substr(0, pos + 1));
+          }
+        }
+
+        if (tensor->name.find("Adam") != std::string::npos || tensor->name.find("SGD") != std::string::npos
+            || tensor->name.find("ApplyMomentum") != std::string::npos) {
+          name.insert(0, "optimizer/");
+        }
+        tensor->name = name != "" ? name : tensor->name;
       }
     }
 
@@ -45,6 +65,25 @@ STATUS TensorNamePass::Run(schema::MetaGraphT *graph) {
       auto &tensor = graph->allTensors.at(tensor_id);
       if (tensor->name.empty()) {
         tensor->name = node->name + "/output-" + std::to_string(i);
+      } else {
+        size_t end_pos = tensor->name.find_last_of(delimiter);
+        string name = "";
+        if (end_pos != string::npos) {
+          name = tensor->name.substr(end_pos + 1);
+        }
+
+        if (tensor->name.find("Gradients") != std::string::npos) {
+          size_t pos = tensor->name.find(delimiter);
+          if (pos != string::npos && pos != end_pos) {
+            name.insert(0, tensor->name.substr(0, pos + 1));
+          }
+        }
+
+        if (tensor->name.find("Adam") != std::string::npos || tensor->name.find("SGD") != std::string::npos
+            || tensor->name.find("ApplyMomentum") != std::string::npos) {
+          name.insert(0, "optimizer/");
+        }
+        tensor->name = name != "" ? name : tensor->name;
       }
     }
   }
