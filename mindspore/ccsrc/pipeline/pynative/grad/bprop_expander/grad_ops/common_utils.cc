@@ -492,7 +492,7 @@ NodePtr SumGrad(const BpropIRBuilder *ib, const NodePtr &x, const NodePtr &axis,
   if (tile_scaling->isa<ValueNode>() || IsDynamic(x->shape())) {
     return ib->Tile(grad, tile_scaling);
   }
-  return ib->Emit("DynamicBroadcastTo", {grad, ib->Value(x->shape()});
+  return ib->Emit("DynamicBroadcastTo", {grad, ib->Value(x->shape())});
 }
 
 NodePtr MinOrMaxGrad(const BpropIRBuilder *ib, const NodePtr &x, const std::vector<int64_t> &axis, const NodePtr &out,
