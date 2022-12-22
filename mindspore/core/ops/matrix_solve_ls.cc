@@ -42,9 +42,9 @@ abstract::ShapePtr MatrixSolveLsInferShape(const PrimitivePtr &primitive,
   (void)CheckAndConvertUtils::CheckInteger("input l2 rank", SizeToLong(l2_shape.size()), kEqual, 0L, prim_name);
 
   constexpr size_t offset = 2;
-  std::vector<int64_t> matrix_last(matrix_shape.end() - offset, matrix_shape.end());
-  std::vector<int64_t> rhs_last(rhs_shape.end() - offset, rhs_shape.end());
-  std::vector<int64_t> y_shape(rhs_shape.begin(), rhs_shape.end() - offset);
+  std::vector<int64_t> matrix_last(matrix_shape.end() - static_cast<int64_t>(offset), matrix_shape.end());
+  std::vector<int64_t> rhs_last(rhs_shape.end() - static_cast<int64_t>(offset), rhs_shape.end());
+  std::vector<int64_t> y_shape(rhs_shape.begin(), rhs_shape.end() - static_cast<int64_t>(offset));
   int64_t matrix_row = matrix_last[0];
   int64_t matrix_col = matrix_last[1];
   int64_t rhs_row = rhs_last[0];
