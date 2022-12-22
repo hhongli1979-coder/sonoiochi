@@ -170,20 +170,19 @@ void EmbeddingCachePrefetchActor::Initialize() {
 }
 
 void EmbeddingCachePrefetchActor::Finalize() {
-  MS_LOG(WARNING) << "lzylog finalize 1";
+  std::lock_guard<std::mutex> lock(finalize_mutex_);
   if (!initialized_ || finalized_) {
     return;
   }
-  MS_LOG(WARNING) << "lzylog finalize 2";
+
+  PsDataPrefetch::GetInstance().NotifyFinalize();
+
   SyncEmbeddingTable();
   MS_LOG(WARNING) << "lzylog finalize 3";
 
   running_ = false;
   (void)FinalizeRemote();
 
-  MS_LOG(WARNING) << "lzylog finalize 4";
-  PsDataPrefetch::GetInstance().NotifyFinalize();
-  MS_LOG(WARNING) << "lzylog finalize 5";
   data_parser_.notify_all();
 
   if (emb_ops_ != nullptr) {

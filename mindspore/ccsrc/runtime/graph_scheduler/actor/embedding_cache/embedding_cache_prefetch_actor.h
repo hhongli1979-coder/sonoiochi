@@ -294,6 +294,9 @@ class EmbeddingCachePrefetchActor : public ActorBase {
 
   // The random number generator is used to initialize the embedding values when needed.
   std::unique_ptr<distributed::RandomGenerator<DataType, Generator, Distribution>> rnd_gen_;
+
+  // Ensure that the Finalize function is multithreaded safe.
+  std::mutex finalize_mutex_;
 };
 
 // RpcOperator is used to do rpc with other processes in distributed execution.
