@@ -443,11 +443,12 @@ void SetKernelObjectTypeWithSelectedAttr(const CNodePtr &kernel_node, const kern
 bool MatchObjectType(const CNodePtr &kernel_node, const kernel::KernelAttr &kernel_attr, bool strict);
 bool SelectKernelByObjectType(const CNodePtr &kernel_node, const std::vector<KernelAttr> &ori_kernel_attrs,
                               std::vector<KernelAttr> *selected_kernel_attrs, bool strict);
-KernelObjectType TypeIdToKernelObjectType(const TypeId &type_id);
-std::vector<KernelObjectType> TypeIdToKernelObjectType(const std::vector<TypeId> &type_ids);
+BACKEND_EXPORT KernelObjectType TypeIdToKernelObjectType(const TypeId &type_id);
+BACKEND_EXPORT std::vector<KernelObjectType> TypeIdToKernelObjectType(const std::vector<TypeId> &type_ids);
 KernelObjectType TypeIdToKernelObjectTypeForTupleUnfold(const TypeId &type_id);
 std::vector<KernelObjectType> TypeIdToKernelObjectTypeForTupleUnfold(const std::vector<TypeId> &type_ids);
 TypeId KernelObjectTypeToTypeId(const KernelObjectType &object_type);
+KernelObjectType StringToKernelObjectType(const std::string &object_type);
 
 void UnfoldKernelBuildInfo(const CNodePtr &kernel_node);
 

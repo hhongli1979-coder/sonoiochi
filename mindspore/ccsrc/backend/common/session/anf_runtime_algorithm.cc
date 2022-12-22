@@ -1636,4 +1636,21 @@ std::vector<TypeId> AnfAlgo::GetAllOutputInferDataTypes(const AnfNodePtr &node) 
   }
   return outputs;
 }
+
+size_t AnfAlgo::GetInputElementNum(const AnfNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(node);
+  auto cnode = node->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(cnode);
+  size_t element_num = 0;
+  size_t input_num = cnode->inputs().size() - 1;
+  for (size_t i = 0; i < input_num; ++i) {
+    auto input_node = common::AnfAlgo::GetInputNode(cnode, i);
+    if (common::AnfAlgo::IsTupleOutput(input_node)) {
+      element_num += AnfUtils::GetOutputTensorNum(input_node);
+    } else {
+      ++element_num;
+    }
+  }
+  return element_num;
+}
 }  // namespace mindspore::session
