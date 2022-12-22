@@ -103,7 +103,7 @@ bool OpInfoUtils::GenerateOpInfos(const std::string &version) {
       // Step5: Set kernel name
       SetKernelName(op_info_ptr);
     } catch (std::exception &e) {
-      MS_LOG(ERROR) << "Parse op info failed. node: " << op_name << " , json info: " << item->dump() << ", because of "
+      MS_LOG(INFO) << "Parse op info failed. node: " << op_name << " , json info: " << item->dump() << ", because of "
                     << e.what();
       return false;
     }
