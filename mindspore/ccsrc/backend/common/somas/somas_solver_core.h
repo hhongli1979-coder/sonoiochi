@@ -74,6 +74,7 @@ class SomasSolverCore {
  private:
   const TensorsDescMap &tensors_;
   vector<BlockTensor> block_tensors_;
+  // constraints_ ʵ�ʾ��� Tensor ֮��ĸ��þ���
   const std::vector<DynamicBitSet> &constraints_;
   size_t upperbound_{0};
   size_t lifelong_memory_{0};

@@ -76,6 +76,7 @@ class RegisterAction {
 };
 
 // operator register
+REGISTER(SwapMarkerInfo);
 REGISTER(MatMulInfo);
 REGISTER(GeLUInfo);
 REGISTER(FastGeLUInfo);

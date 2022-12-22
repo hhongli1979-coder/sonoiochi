@@ -64,6 +64,7 @@ class KernelRuntime {
   void AssignCommunicationInputFromMemoryPool(const AnfNodePtr &node) const;
   void RunOpClearMemory(const session::KernelGraph &graph) const;
   void RunOpMallocPre(const session::KernelGraph &graph, const std::vector<tensor::TensorPtr> &input_tensors);
+  bool PTOffloadEnabled() const { return nullptr != std::getenv("pt_offload"); }
 #ifdef ENABLE_DEBUGGER
   BACKEND_EXPORT static bool DumpDataEnabled();
   BACKEND_EXPORT static bool DumpDataEnabledIteration();

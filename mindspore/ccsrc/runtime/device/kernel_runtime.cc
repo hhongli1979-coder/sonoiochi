@@ -657,10 +657,22 @@ void KernelRuntime::GetDeviceAddress(const AnfNodePtr &item,
   if (*device_address != nullptr && (*device_address)->GetPtr() == nullptr) {
     auto tensor_size = AnfAlgo::GetOutputTensorMemSize(item, index);
     (*device_address)->set_host_shape(trans::GetRuntimePaddingShape(item, index));
+    string item_scope_name = item->fullname_with_scope();
     MS_LOG(INFO) << "Assign Static Memory for Input node, size:" << tensor_size
-                 << " node:" << item->fullname_with_scope() << " index: " << index;
-    if (mem_manager_->MallocMem(kStaticMem, tensor_size, *device_address, graph_id) == nullptr) {
-      MS_LOG(EXCEPTION) << "Cannot alloc address when flag is: " << kStaticMem << ", tensor size is: " << tensor_size;
+                 << " node:" << item_scope_name << " index: " << index;
+
+    //��ʵ�ڴ��Сͨ����MemoryManager::GetCommonAlignSize(size_t input_size)����õ�
+    if (!PTOffloadEnabled() || item_scope_name.find("adam_") == item_scope_name.npos){
+      MS_LOG(DEBUG) << "Non-adam para tensor size: " << tensor_size
+                   << " bytes, allocate static memory, graph id:" << graph_id;
+      // allocate static memory, comment reason: use dynamic memory for Parameter.
+      if (mem_manager_->MallocMem(kStaticMem, tensor_size, *device_address, graph_id) == nullptr) {
+        MS_LOG(EXCEPTION) << "Cannot alloc address when flag is: " << kStaticMem << ", tensor size is: " << tensor_size;
+      }
+    }else {
+      MS_LOG(DEBUG) << "Found adam para, allocate dynamic memory, graph id:" << graph_id // 1,2,3
+                   << ", for item scope name: " << item_scope_name;
+      (*device_address)->SetSize(tensor_size);
     }
   }
 }

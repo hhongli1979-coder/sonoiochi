@@ -45,6 +45,18 @@ void MemoryManager::MallocSomasDynamicMem(const session::KernelGraph &graph) {
     MS_LOG(EXCEPTION) << "Somas Allocate Failed.";
   }
 
+  auto context_ptr = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context_ptr);
+  bool save_graphs = context_ptr->get_param<bool>(MS_CTX_SAVE_GRAPHS_FLAG);
+  save_graphs = true;
+  if (save_graphs) {
+    std::string file_path = GetSaveGraphsPathName("somas_allocate_info_" + std::to_string(graph.graph_id()) + ".ir");
+    somas_reuse_util_ptr_->DumpSomasInfoIR(file_path);
+
+    std::string mem_file_path = GetSaveGraphsPathName("somas_mem_info_" + std::to_string(graph.graph_id()) + ".ir");
+    somas_reuse_util_ptr_->DumpSomasMemoryIR(mem_file_path);
+  }
+
   size_t total_allocated_size = somas_reuse_util_ptr->GetTotalMemSize();
   MS_LOG(INFO) << "Graph " << graph.graph_id() << ": TotalSomasReuseDynamicSize [" << total_allocated_size << "]";
   if (total_allocated_size > 0) {
@@ -54,8 +66,10 @@ void MemoryManager::MallocSomasDynamicMem(const session::KernelGraph &graph) {
     somas_reuse_util_ptr->set_mem_base_addr(base_ptr);
   }
 
-  auto context_ptr = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(context_ptr);
+  if (!(somas_reuse_util_ptr->PostAllocate(&graph))) {
+    MS_LOG(EXCEPTION) << "Somas PostAllocate Failed.";
+  }
+
 #ifdef ENABLE_DUMP_IR
   SubModuleId module = SubModuleId::SM_OPTIMIZER;
 
@@ -65,14 +79,6 @@ void MemoryManager::MallocSomasDynamicMem(const session::KernelGraph &graph) {
   name = "somas_mem_info." + std::to_string(graph.graph_id());
   (void)mindspore::RDR::RecordString(module, name, somas_reuse_util_ptr_->SomasMemory());
 #endif
-  bool save_graphs = context_ptr->get_param<bool>(MS_CTX_SAVE_GRAPHS_FLAG);
-  if (save_graphs) {
-    std::string file_path = GetSaveGraphsPathName("somas_allocate_info_" + std::to_string(graph.graph_id()) + ".ir");
-    somas_reuse_util_ptr_->DumpSomasInfoIR(file_path);
-
-    std::string mem_file_path = GetSaveGraphsPathName("somas_mem_info_" + std::to_string(graph.graph_id()) + ".ir");
-    somas_reuse_util_ptr_->DumpSomasMemoryIR(mem_file_path);
-  }
 }
 
 uint8_t *MemoryManager::MallocOutputMem(const AnfNodePtr &node, size_t index, MemType type, size_t size,

@@ -271,6 +271,7 @@ void AscendStreamAssign::AssignStream(const NotNull<KernelGraphPtr> &graph_ptr) 
   SetLoopSink();
   GetMaxStreamTaskNum();
   ReorderIndependentOrders(graph_ptr);
+  ReorderTransDataOrders(graph_ptr);
   auto parallel_mode = parallel::ParallelContext::GetInstance()->parallel_mode();
   static const auto gen_mask_not_fusion = (common::GetEnv("GENMASK_NOT_FUSION") == "1");
   if (parallel_mode != parallel::kSemiAutoParallel && parallel_mode != parallel::kAutoParallel) {
@@ -369,6 +370,83 @@ void AscendStreamAssign::ReorderIndependentOrders(const NotNull<KernelGraphPtr> 
   }
 
   graph_ptr->set_execution_order(exe_orders);
+}
+
+void AscendStreamAssign::ReorderTransDataOrders(const NotNull<KernelGraphPtr> &graph_ptr) {
+    std::vector<CNodePtr> exe_orders;
+    std::vector<CNodePtr> independents;
+    std::vector<CNodePtr> others;
+
+    int counter = 0;
+    auto cnode_ptr_list = graph_ptr->execution_order();
+    MS_LOG(INFO) << "Before reorder trans data order, graph orders size:" << cnode_ptr_list.size();
+    for (size_t i = 0; i < cnode_ptr_list.size(); ++i) {
+        auto cur_cnode_ptr = cnode_ptr_list[i];
+        auto prev_cnode_ptr = i > 0 ? cnode_ptr_list[i - 1] : nullptr;
+        MS_EXCEPTION_IF_NULL(cur_cnode_ptr);
+        if (prev_cnode_ptr != nullptr
+            && common::AnfAlgo::GetCNodeName(prev_cnode_ptr) != kAtomicAddrCleanOpName
+            && common::AnfAlgo::GetCNodeName(cur_cnode_ptr) == kTransDataOpName) {
+            //    && counter < 100) {
+            //MS_LOG(INFO) << "trans node is " << AnfAlgo::GetCNodeName(cur_cnode_ptr);
+            independents.emplace_back(cur_cnode_ptr);
+            counter++;
+        } else {
+            others.emplace_back(cur_cnode_ptr);
+        }
+    }
+
+    if (others.empty() || independents.empty()) {
+        MS_LOG(INFO) << "Independent or others is empty, no need reorder";
+        return;
+    }
+
+    std::set<CNode *> processed;
+    for (size_t i = 0; i < others.size(); i++) {
+        auto begin = others.begin() + i;
+        auto end = begin + 1;
+        bool flag = false;
+        for (size_t j = 0; j < independents.size(); j++) {
+            auto cur_independent = independents[j];
+            auto it = std::find(processed.begin(), processed.end(), cur_independent.get());
+            if (it != processed.end()) {
+                continue;
+            }
+
+            auto res = FindTargetOp(begin, end, cur_independent, false);
+            if (res != end && common::AnfAlgo::GetCNodeName(*res) != kAtomicAddrCleanOpName) {
+                // if (res != end) {
+                flag = true;
+                auto last = exe_orders[exe_orders.size() - 1];
+                if (common::AnfAlgo::GetCNodeName(last) == kAtomicAddrCleanOpName) {
+                    exe_orders.pop_back();
+                }
+                exe_orders.emplace_back(cur_independent);
+                if (common::AnfAlgo::GetCNodeName(last) == kAtomicAddrCleanOpName) {
+                    exe_orders.emplace_back(last);
+                }
+                // exe_orders.emplace_back(*begin);
+                processed.emplace(cur_independent.get());
+                //MS_LOG(INFO) << "transdata reorder node 1 is " << AnfAlgo::GetCNodeName(cur_independent);
+            }
+        }
+
+        if (!flag) {
+            exe_orders.emplace_back(*begin);
+            //MS_LOG(INFO) << "transdata reorder node 3 is " << AnfAlgo::GetCNodeName(*begin);
+        } else {
+            exe_orders.emplace_back(*begin);
+            //MS_LOG(INFO) << "transdata reorder node 2 is " << AnfAlgo::GetCNodeName(*begin);
+        }
+    }
+
+    MS_LOG(INFO) << "After reorder, graph orders size:" << exe_orders.size();
+    if (processed.size() != independents.size()) {
+        MS_LOG(WARNING) << "Processed independent nodes size is not equal to exiting independent nodes size";
+        return;
+    }
+
+    graph_ptr->set_execution_order(exe_orders);
 }
 
 void AscendStreamAssign::CheckScenario(const NotNull<KernelGraphPtr> &graph_ptr,
