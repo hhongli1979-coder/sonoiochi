@@ -98,30 +98,30 @@ class ConjugateTransposeCpuKernelMod : public NativeCpuKernelMod {
   void LaunchComplexKernel(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &outputs);
   template <typename T>
   void ParallelRun(const T *input_addr, T *output_addr, const int *output_shape, size_t count,
-                   const TransposeParameter *transpose_param);
+                   const TransposeParameter *transpose_param) const;
   template <typename T>
   int DoTranspose(const T *in_data, T *out_data, const int *output_shape, const TransposeParameter *transpose_param);
   template <typename T>
   void TransposeDim2(const T *in_data, T *out_data, const int *strides, const int *out_strides, const int *perm,
-                     const int *output_shape);
+                     const int *output_shape) const;
   template <typename T>
   void TransposeDim3(const T *in_data, T *out_data, const int *strides, const int *out_strides, const int *perm,
-                     const int *output_shape);
+                     const int *output_shape) const;
   template <typename T>
   void TransposeDim4(const T *in_data, T *out_data, const int *strides, const int *out_strides, const int *perm,
-                     const int *output_shape);
+                     const int *output_shape) const;
   template <typename T>
   void TransposeDim5(const T *in_data, T *out_data, const int *strides, const int *out_strides, const int *perm,
-                     const int *output_shape);
+                     const int *output_shape) const;
   template <typename T>
   void TransposeDim6(const T *in_data, T *out_data, const int *strides, const int *out_strides, const int *perm,
-                     const int *output_shape);
+                     const int *output_shape) const;
   template <typename T>
   void TransposeDim7(const T *in_data, T *out_data, const int *strides, const int *out_strides, const int *perm,
-                     const int *output_shape);
+                     const int *output_shape) const;
   template <typename T>
   void TransposeDims(const T *in_data, T *out_data, const int *output_shape, const TransposeParameter *transpose_param,
-                     const int task_id, const int thread_num);
+                     const int task_id, const int thread_num) const;
 
   int data_size = 0;
   TransposeParameter transpose_param_;

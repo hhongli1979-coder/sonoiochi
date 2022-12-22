@@ -25,10 +25,6 @@
 
 namespace mindspore {
 namespace kernel {
-#define ADJUST_CONTRAST_V2_GPU_REGISTER(T_DT, T)                                        \
-  KernelAttr().AddInputAttr(T_DT).AddInputAttr(kNumberTypeFloat32).AddOutputAttr(T_DT), \
-    &AdjustContrastV2GpuKernelMod::LaunchKernel<T>
-
 constexpr int64_t INPUT_DIMS_3 = 3;
 constexpr int64_t INPUT_DIMS_0 = 0;
 constexpr int last_dim = 1, second_dim = 2, third_dim = 3;
@@ -130,8 +126,11 @@ bool AdjustContrastV2GpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &i
 }
 
 std::vector<std::pair<KernelAttr, AdjustContrastV2GpuKernelMod::AdjustContrastv2Func>>
-  AdjustContrastV2GpuKernelMod::func_list_ = {{ADJUST_CONTRAST_V2_GPU_REGISTER(kNumberTypeFloat16, half)},
-                                              {ADJUST_CONTRAST_V2_GPU_REGISTER(kNumberTypeFloat32, float)}};
+  AdjustContrastV2GpuKernelMod::func_list_ = {
+    {KernelAttr().AddInputAttr(kNumberTypeFloat16).AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat16),
+     &AdjustContrastV2GpuKernelMod::LaunchKernel<half>},
+    {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32),
+     &AdjustContrastV2GpuKernelMod::LaunchKernel<float>}};
 
 std::vector<KernelAttr> AdjustContrastV2GpuKernelMod::GetOpSupport() {
   std::vector<KernelAttr> support_list;

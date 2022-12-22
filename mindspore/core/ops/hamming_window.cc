@@ -39,7 +39,7 @@ abstract::ShapePtr HammingWindowInferShape(const PrimitivePtr &primitive,
   auto length_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape())[kShape];
   auto length_size = length_shape.size();
   const int64_t length_dim = 1;
-  CheckAndConvertUtils::CheckInteger("length dim", length_size, kEqual, length_dim, primitive->name());
+  (void)CheckAndConvertUtils::CheckInteger("length dim", length_size, kEqual, length_dim, primitive->name());
   if (input_args[0]->isa<abstract::AbstractTensor>() && !input_args[0]->BuildValue()->isa<AnyValue>() &&
       !input_args[0]->BuildValue()->isa<None>()) {
     auto length = input_args[0]->cast<abstract::AbstractTensorPtr>();
@@ -72,7 +72,7 @@ abstract::ShapePtr HammingWindowInferShape(const PrimitivePtr &primitive,
                                 << TypeIdLabel(input_type_value);
       }
     }
-    CheckAndConvertUtils::CheckInteger("length value", length_value, kGreaterEqual, 0, primitive->name());
+    (void)CheckAndConvertUtils::CheckInteger("length value", length_value, kGreaterEqual, 0, primitive->name());
     out_shape.push_back(length_value);
     return std::make_shared<abstract::Shape>(out_shape);
   } else {
@@ -88,7 +88,7 @@ TypePtr HammingWindowInferType(const PrimitivePtr &primitive, const std::vector<
   auto input_type = input_args[0]->BuildType();
   MS_EXCEPTION_IF_NULL(input_type);
   const std::set<TypePtr> valid_input_types = {kInt8, kInt16, kInt32, kInt64, kUInt8, kUInt16, kUInt32, kUInt64};
-  CheckAndConvertUtils::CheckTensorTypeValid("length", input_type, valid_input_types, primitive->name());
+  (void)CheckAndConvertUtils::CheckTensorTypeValid("length", input_type, valid_input_types, primitive->name());
   auto dtype_attr = primitive->GetAttr("dtype");
   MS_EXCEPTION_IF_NULL(dtype_attr);
   int64_t dtype_value = GetValue<int64_t>(dtype_attr);
