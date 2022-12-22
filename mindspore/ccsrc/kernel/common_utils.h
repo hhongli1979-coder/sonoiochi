@@ -449,6 +449,8 @@ KernelObjectType TypeIdToKernelObjectTypeForTupleUnfold(const TypeId &type_id);
 std::vector<KernelObjectType> TypeIdToKernelObjectTypeForTupleUnfold(const std::vector<TypeId> &type_ids);
 TypeId KernelObjectTypeToTypeId(const KernelObjectType &object_type);
 KernelObjectType StringToKernelObjectType(const std::string &object_type);
+BACKEND_EXPORT int64_t CalOutputTupleSize(const AnfNodePtr &node);
+BACKEND_EXPORT void SetDynamicInputSizeAttr(const CNodePtr &cnode);
 
 void UnfoldKernelBuildInfo(const CNodePtr &kernel_node);
 
