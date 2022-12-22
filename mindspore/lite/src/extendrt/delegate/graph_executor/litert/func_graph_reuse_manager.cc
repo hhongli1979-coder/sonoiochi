@@ -182,24 +182,24 @@ Status FuncGraphReuseManager::StoreInOut(std::map<std::string, std::map<std::str
 void FuncGraphReuseManager::ReleaseSharedFuncGraph(
   std::map<std::string, std::map<std::string, std::string>> config_info) {
   std::unique_lock<std::mutex> l(mtx_manager_);
-  MS_LOG(INFO) << "ReleaseSharedFuncGraph begin.";
+  MS_LOG(ERROR) << "ReleaseSharedFuncGraph begin.";
   std::string runner_id = "";
   auto id = config_info.find(lite::kInnerIDs);
   if (id != config_info.end()) {
     runner_id = id->second[lite::kInnerRunnerID];
   }
   if (all_func_graphs_.find(runner_id) != all_func_graphs_.end()) {
-    MS_LOG(INFO) << "release shared function graph of runner id: " << runner_id;
+    MS_LOG(ERROR) << "release shared function graph of runner id: " << runner_id;
     all_func_graphs_.erase(runner_id);
   }
   if (all_kernel_graph_.find(runner_id) != all_kernel_graph_.end()) {
-    MS_LOG(INFO) << "release shared kernel graph of runner id: " << runner_id;
+    MS_LOG(ERROR) << "release shared kernel graph of runner id: " << runner_id;
     all_kernel_graph_.erase(runner_id);
   }
   if (all_in_names_.find(runner_id) != all_in_names_.end() && all_out_names_.find(runner_id) != all_out_names_.end() &&
       all_in_tensors_.find(runner_id) != all_in_tensors_.end() &&
       all_out_tensors_.find(runner_id) != all_out_tensors_.end()) {
-    MS_LOG(INFO) << "release shared input/output of runner id: " << runner_id;
+    MS_LOG(ERROR) << "release shared input/output of runner id: " << runner_id;
     all_in_names_.erase(runner_id);
     all_out_names_.erase(runner_id);
     all_in_tensors_.erase(runner_id);
@@ -213,12 +213,12 @@ void FuncGraphReuseManager::ReleaseSharedFuncGraph(
     }
     all_fb_model_buf_.erase(runner_id);
   }
-  MS_LOG(INFO) << "ReleaseSharedFuncGraph end.";
+  MS_LOG(ERROR) << "ReleaseSharedFuncGraph end.";
 }
 
 FuncGraphReuseManager::~FuncGraphReuseManager() {
   std::unique_lock<std::mutex> l(mtx_manager_);
-  MS_LOG(INFO) << "~FuncGraphReuseManager() begin.";
+  MS_LOG(ERROR) << "~FuncGraphReuseManager() begin.";
   all_func_graphs_.clear();
   all_kernel_graph_.clear();
   all_in_tensors_.clear();
@@ -231,6 +231,6 @@ FuncGraphReuseManager::~FuncGraphReuseManager() {
     buf = nullptr;
   }
   all_fb_model_buf_.clear();
-  MS_LOG(INFO) << "~FuncGraphReuseManager() end.";
+  MS_LOG(ERROR) << "~FuncGraphReuseManager() end.";
 }
 }  // namespace mindspore

@@ -100,7 +100,7 @@ void ModelWorker::Run() {
   delete model_;
   model_ = nullptr;
   model_is_nullptr_ = true;
-  MS_LOG(INFO) << "task queue all tasks completed.";
+  MS_LOG(ERROR) << "task queue all tasks completed.";
 }
 
 Status ModelWorker::Init(const char *model_buf, size_t size) {
