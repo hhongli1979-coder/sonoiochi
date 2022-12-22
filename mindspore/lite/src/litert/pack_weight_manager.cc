@@ -41,7 +41,7 @@ std::string ParseNumaId(const std::map<std::string, std::map<std::string, std::s
 }
 
 std::string ParseRunnerId(const std::map<std::string, std::map<std::string, std::string>> *config_info) {
-  std::string runner_id;
+  std::string runner_id = "";
   if (config_info == nullptr) {
     return runner_id;
   }
@@ -59,15 +59,6 @@ std::string ParseRunnerId(const std::map<std::string, std::map<std::string, std:
 PackWeightManager *PackWeightManager::GetInstance() {
   static PackWeightManager instance;
   return &instance;
-}
-
-std::string PackWeightManager::GenRunnerID() {
-  std::unique_lock<std::mutex> l(manager_mutex_);
-  std::string runner_id = "runner_" + std::to_string(runner_id_);
-  runner_ids_.push_back(runner_id);
-  runner_id_++;
-  MS_LOG(INFO) << "generate runner id: " << runner_id;
-  return runner_id;
 }
 
 std::string PackWeightManager::GenModelID() {
@@ -242,19 +233,25 @@ void PackWeightManager::Free(void *tensor_data) {
   FreeData(tensor_data);
 }
 
-void PackWeightManager::FreePackWeight(std::string id) {
+void PackWeightManager::FreePackWeight(const std::map<std::string, std::map<std::string, std::string>> *config_info,
+                                       std::string model_id) {
 #ifdef SHARING_MODEL_WEIGHT
   std::unique_lock<std::mutex> l(manager_mutex_);
   if (pack_weight_ != nullptr) {
-    MS_LOG(INFO) << "free pack weight of " << id;
+    std::string id;
+    if (config_info != nullptr) {
+      id = ParseRunnerId(config_info);
+      if (!id.empty()) {
+        MS_LOG(ERROR) << "free pack weight of runner id: " << id;
+        pack_weight_->FreePackWeight(id);
+      }
+    }
+    id = model_id;
+    MS_LOG(ERROR) << "free pack weight of model id: " << id;
     pack_weight_->FreePackWeight(id);
     auto it = find(model_ids_.begin(), model_ids_.end(), id);
     if (it != model_ids_.end()) {
       model_ids_.erase(it);
-    }
-    it = find(runner_ids_.begin(), runner_ids_.end(), id);
-    if (it != runner_ids_.end()) {
-      runner_ids_.erase(it);
     }
   }
 #endif

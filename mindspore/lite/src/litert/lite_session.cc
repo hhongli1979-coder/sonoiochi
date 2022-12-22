@@ -1024,7 +1024,7 @@ LiteSession::~LiteSession() {
 #endif
   delete ms_context_;
   ms_context_ = nullptr;
-  lite::PackWeightManager::GetInstance()->FreePackWeight(id_);
+  lite::PackWeightManager::GetInstance()->FreePackWeight(config_info_, id_);
   if (model_ != nullptr && is_shared_weight_) {
     model_->buf = nullptr;
   }
