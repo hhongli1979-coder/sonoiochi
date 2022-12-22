@@ -172,6 +172,13 @@ if [[ ${backend} =~ "cloud" ]]; then
       echo "Run_python_status failed"
       exit 1
   fi
+  Run_python_ST ${benchmark_test} ${benchmark_test} ${ms_models_path} ${model_data_path}'/models/hiai' "${models_python_cfg_file_list[*]}" "CPU"
+  Run_python_status=$?
+  if [[ ${Run_python_status} != 0 ]];then
+      cat ${run_ascend_log_file}
+      echo "Run_python_status failed"
+      exit 1
+  fi
 fi
 
 exit ${Run_benchmark_status}

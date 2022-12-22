@@ -44,11 +44,11 @@ function Run_python_ST() {
       python test_inference_cloud.py ${model_file} ${input_files} ${input_shapes} ${backend}
       Run_python_st_status=$?
       if [[ ${Run_python_st_status} != 0 ]];then
-        echo "run python model name:     ${model_name}     failed.";
+        echo "run python model name:     ${model_name}     ${backend}     failed.";
         echo "Run_python_st_status failed"
         exit 1
       fi
-      echo "run python model name:     ${model_name}     pass.";
+      echo "run python model name:     ${model_name}     ${backend}     pass.";
     done < ${cfg_file}
   done
   echo "-----------------------------------------------------------------------------------------"
