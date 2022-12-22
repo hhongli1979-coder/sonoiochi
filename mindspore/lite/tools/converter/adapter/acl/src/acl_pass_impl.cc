@@ -115,6 +115,8 @@ STATUS PreProcForOnnx(const FuncGraphPtr &func_graph, bool offline) {
     MS_LOG(ERROR) << "To nchw format failed.";
     return lite::RET_ERROR;
   }
+  MS_LOG(ERROR) << "To nchw format SUCC------------------.";
+
   return lite::RET_OK;
 }
 }  // namespace
