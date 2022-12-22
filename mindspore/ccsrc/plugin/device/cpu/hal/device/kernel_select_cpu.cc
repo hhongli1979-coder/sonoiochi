@@ -89,10 +89,6 @@ void GetOutputDtypesForRealTuple(const CNodePtr &kernel_node, std::vector<TypeId
   output_types->emplace_back(dtype);
 }
 
-TypeId GetOutputAbstractDtype(const CNodePtr &kernel_node) {
-  return common::AnfAlgo::GetOutputInferDataType(kernel_node, 0);
-}
-
 void GetOutputFormat(const CNodePtr &kernel_node, std::vector<std::string> *output_formats) {
   size_t output_num = common::AnfAlgo::GetOutputElementNum(kernel_node);
   for (size_t output_index = 0; output_index < output_num; ++output_index) {
@@ -280,7 +276,7 @@ void SetKernelBuildInfo(const std::vector<std::string> &input_formats, const std
 int64_t CalOutputTupleSize(const AnfNodePtr &node) {
   bool is_bprop_cut = common::AnfAlgo::CheckPrimitiveType(node, prim::kPrimBpropCut);
   bool skip = (is_bprop_cut && node->abstract()->isa<abstract::AbstractSparseTensor>());
-  auto output_object = GetOutputKernelObjectType(node, 0);
+  auto output_object = AnfAlgo::GetOutputKernelObjectType(node, 0);
   if (skip || (output_object != kernel::KernelObjectType::TUPLE_UNFOLD)) {
     return -1;
   }
@@ -577,6 +573,19 @@ bool IsDynamicParamKernel(const std::string &op_name) {
   return true;
 }
 
+kernel::KernelAttr BuildKernelFromInput(const std::vector<TypeId> &inputs, const std::vector<TypeId> &outputs,
+                                        const kernel::KernelAttr &origin_attr) {
+  kernel::KernelAttr attr = origin_attr;
+  for (auto in_dtype : inputs) {
+    (void)attr.AddInputAttr(in_dtype);
+  }
+  for (auto out_dtype : outputs) {
+    (void)attr.AddOutputAttr(out_dtype);
+  }
+  (void)attr.AddSkipCheckAttr(true);
+  return attr;
+}
+
 bool SelectKernel(const CNodePtr &kernel_node, kernel::KernelAttr *selected_kernel_attr,
                   const std::vector<kernel::KernelAttr> &kernel_attrs, bool strict) {
   MS_EXCEPTION_IF_NULL(kernel_node);
@@ -601,7 +610,7 @@ bool SelectKernel(const CNodePtr &kernel_node, kernel::KernelAttr *selected_kern
     // Take the input attrs to build the kernel.
     if (kernel_attr.GetSkipCheck()) {
       kernel_attr = BuildKernelFromInput(input_types, output_types, kernel_attr);
-      MS_LOG(DEBUG) << "Build kernel form input for " << op_name;
+      MS_LOG(DEBUG) << "Build kernel form input for " << kernel_node->fullname_with_scope();
     }
 
     ExpandKernelAttrByDynamicSize(kernel_node, &kernel_attr, kernel_attrs[0].GetSkipCheck(), has_tuple_input);
@@ -620,19 +629,6 @@ bool SelectKernel(const CNodePtr &kernel_node, kernel::KernelAttr *selected_kern
   }
 
   return input_matched;
-}
-
-kernel::KernelAttr BuildKernelFromInput(const std::vector<TypeId> &inputs, const std::vector<TypeId> &outputs,
-                                        const kernel::KernelAttr &origin_attr) {
-  kernel::KernelAttr attr = origin_attr;
-  for (auto in_dtype : inputs) {
-    (void)attr.AddInputAttr(in_dtype);
-  }
-  for (auto out_dtype : outputs) {
-    (void)attr.AddOutputAttr(out_dtype);
-  }
-  (void)attr.AddSkipCheckAttr(true);
-  return attr;
 }
 
 void SetCustomOpKernelInfo(const std::string &custom_op_type, const std::string &op_name) {

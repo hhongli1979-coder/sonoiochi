@@ -273,7 +273,8 @@ const AnfNodePtr InsertTypeTransformOp::Process(const FuncGraphPtr &func_graph, 
     return nullptr;
   }
   if ((node->kernel_info() == nullptr) ||
-      (!dynamic_cast<device::KernelInfo *>(node->kernel_info())->has_build_info())) {
+      (!dynamic_cast<device::KernelInfo *>(node->kernel_info())->has_build_info()) ||
+      (common::AnfAlgo::GetCNodeName(node) == "MakeTuple")) {
     return nullptr;
   }
 
