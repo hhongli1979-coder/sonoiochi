@@ -837,7 +837,7 @@ void AnfRuntimeAlgorithm::SetSelectKernelBuildInfo(const KernelBuildInfoPtr &sel
   MS_EXCEPTION_IF_NULL(node);
   auto kernel_info = dynamic_cast<device::KernelInfo *>(node->kernel_info());
   MS_EXCEPTION_IF_NULL(kernel_info);
-  if (kernel_info->has_build_info()) {
+  if (kernel_info->has_build_info() && (select_kernel_build_info != nullptr)) {
     auto ori_kernel_build_info = kernel_info->GetMutableSelectKernelBuildInfo();
     auto input_object_types = ori_kernel_build_info->GetAllInputKernelObjectTypes();
     auto output_object_types = ori_kernel_build_info->GetAllOutputKernelObjectTypes();
