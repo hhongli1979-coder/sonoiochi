@@ -23,7 +23,7 @@ class MatrixLogarithmCpuKernel : public CpuKernel {
  public:
   MatrixLogarithmCpuKernel() = default;
   ~MatrixLogarithmCpuKernel() override = default;
-  uint32_t Compute(CpuKernelContext &ctx) override;
+  uint32_t Compute(const CpuKernelContext &ctx) override;
 
  private:
   uint32_t MatrixLogarithmCheck(CpuKernelContext &ctx);

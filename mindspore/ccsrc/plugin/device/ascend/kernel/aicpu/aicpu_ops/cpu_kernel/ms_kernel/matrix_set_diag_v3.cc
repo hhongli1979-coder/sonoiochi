@@ -208,7 +208,7 @@ uint32_t MatrixSetDiagV3CpuKernel::DoCompute(CpuKernelContext &ctx) {
   return KERNEL_STATUS_OK;
 }
 
-uint32_t MatrixSetDiagV3CpuKernel::Compute(CpuKernelContext &ctx) {
+uint32_t MatrixSetDiagV3CpuKernel::Compute(const CpuKernelContext &ctx) {
   Tensor *input_tensor = ctx.Input(0);
   KERNEL_CHECK_FALSE((CheckParam(ctx) == KERNEL_STATUS_OK), KERNEL_STATUS_PARAM_INVALID,
                      "The params in MatrixSetDiagV3 is error, CheckParam failed.");

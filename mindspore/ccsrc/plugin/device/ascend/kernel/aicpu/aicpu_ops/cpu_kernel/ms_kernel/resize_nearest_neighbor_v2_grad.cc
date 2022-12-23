@@ -98,7 +98,7 @@ void ResizeNearestNeighborV2GradCpuKernel::InnerCompute(
   }
 }
 
-uint32_t ResizeNearestNeighborV2GradCpuKernel::Compute(CpuKernelContext &ctx) {
+uint32_t ResizeNearestNeighborV2GradCpuKernel::Compute(const CpuKernelContext &ctx) {
   if (ResizeNearestNeighborV2GradParamCheck(ctx) != KERNEL_STATUS_OK) {
     return KERNEL_STATUS_PARAM_INVALID;
   }

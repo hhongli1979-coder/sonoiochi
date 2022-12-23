@@ -54,7 +54,7 @@ uint32_t MaxUnpool2DGradCpuKernel::MaxUnpool2DGrad_COMPUTE_CASE(CpuKernelContext
   }
 }
 
-uint32_t MaxUnpool2DGradCpuKernel::Compute(CpuKernelContext &ctx) {
+uint32_t MaxUnpool2DGradCpuKernel::Compute(const CpuKernelContext &ctx) {
   // check params
   KERNEL_HANDLE_ERROR(NormalCheck(ctx, kInputNum, kOutputNum), "MaxUnpool2DGrad check input and output number failed.");
   KERNEL_HANDLE_ERROR(MaxUnpool2DGradCheck(ctx), "MaxUnpool2DGrad check params failed.");

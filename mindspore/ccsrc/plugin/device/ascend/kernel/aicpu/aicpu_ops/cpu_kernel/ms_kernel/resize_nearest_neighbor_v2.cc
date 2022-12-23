@@ -118,7 +118,7 @@ uint32_t ResizeNearestNeighborV2CpuKernel::ResizeNearestNeighborV2ParamCheck(Cpu
   return KERNEL_STATUS_OK;
 }
 
-uint32_t ResizeNearestNeighborV2CpuKernel::Compute(CpuKernelContext &ctx) {
+uint32_t ResizeNearestNeighborV2CpuKernel::Compute(const CpuKernelContext &ctx) {
   if (ResizeNearestNeighborV2ParamCheck(ctx) != KERNEL_STATUS_OK) {
     return KERNEL_STATUS_PARAM_INVALID;
   }

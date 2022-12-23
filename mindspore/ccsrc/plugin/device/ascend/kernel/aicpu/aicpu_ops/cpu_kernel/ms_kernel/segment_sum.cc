@@ -52,7 +52,7 @@ const int64_t kDataSize = 2 * 1024;
 }  // namespace
 
 namespace aicpu {
-uint32_t SegmentSumCpuKernel::Compute(CpuKernelContext &ctx) {
+uint32_t SegmentSumCpuKernel::Compute(const CpuKernelContext &ctx) {
   KERNEL_HANDLE_ERROR(NormalCheck(ctx, kInputNum, kOutputNum), "SegmentSum check input and output number failed.");
   auto data_type = ctx.Input(0)->GetDataType();
   auto segment_ids_type = ctx.Input(1)->GetDataType();

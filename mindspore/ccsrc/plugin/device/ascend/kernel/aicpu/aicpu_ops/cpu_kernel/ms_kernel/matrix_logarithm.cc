@@ -44,7 +44,7 @@ const int64_t kParallelDataNumMid = 16 * 1024;
 }  // namespace
 
 namespace aicpu {
-uint32_t MatrixLogarithmCpuKernel::Compute(CpuKernelContext &ctx) {
+uint32_t MatrixLogarithmCpuKernel::Compute(const CpuKernelContext &ctx) {
   KERNEL_HANDLE_ERROR(NormalCheck(ctx, kMatrixLogarithmInputNum, kMatrixLogarithmOutputNum),
                       "[%s] check input and output failed.", KMatrixLogarithm);
   KERNEL_HANDLE_ERROR(MatrixLogarithmCheck(ctx), "[%s] check params failed.", KMatrixLogarithm);

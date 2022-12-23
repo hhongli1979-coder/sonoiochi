@@ -187,7 +187,7 @@ void MultinomialCpuKernel::SetMap() {
   calls_[DT_DOUBLE][DT_INT64] = Generate<double, int64_t>;
 }
 
-uint32_t MultinomialCpuKernel::Compute(CpuKernelContext &ctx) {
+uint32_t MultinomialCpuKernel::Compute(const CpuKernelContext &ctx) {
   // check input output size
   KERNEL_HANDLE_ERROR(NormalCheck(ctx, kInputNum, kOutputNum), "Multinomial check input and output number failed.");
   Tensor *input_0 = ctx.Input(kFirstInputIndex);
