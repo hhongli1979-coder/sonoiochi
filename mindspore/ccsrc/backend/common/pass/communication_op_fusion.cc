@@ -650,7 +650,7 @@ bool CommunicationOpFusion::Run(const FuncGraphPtr &func_graph) {
         continue;
       }
       if(common::AnfAlgo::GetCNodeName(node) == kHcomSendOpName){
-        MS_LOG(INFO) << node->UniqueName();
+        MS_LOG(WARNING) << node->UniqueName();
         auto cnode = node->cast<CNodePtr>();
         MS_EXCEPTION_IF_NULL(cnode);
         auto segment_ptr = cnode->GetPrimalAttr(kAttrSegment);
@@ -659,29 +659,29 @@ bool CommunicationOpFusion::Run(const FuncGraphPtr &func_graph) {
         auto micro_ptr = cnode->GetPrimalAttr(kAttrMicro);
         MS_EXCEPTION_IF_NULL(micro_ptr);
         auto micro_value = GetValue<int64_t>(micro_ptr);
-        MS_LOG(INFO) << "segment_value = " << segment_value << ",micro_value " << micro_value;
+        MS_LOG(WARNING) << "segment_value = " << segment_value << ",micro_value " << micro_value;
         if(cnode -> HasPrimalAttr(kPrimalAttrForwardNodeName) && segment_value == 0){
-          MS_LOG(INFO) << node->UniqueName();
-          MS_LOG(INFO) << "*segment_value = " << segment_value << ",*micro_value = " << micro_value;
+          MS_LOG(WARNING) << node->UniqueName();
+          MS_LOG(WARNING) << "*segment_value = " << segment_value << ",*micro_value = " << micro_value;
           backward_send.push_back(node);
           micro_max = std::max(micro_max, micro_value);
         }
       }
     }
-    MS_LOG(INFO) << "micro_max: " << micro_max ;
+    MS_LOG(WARNING) << "micro_max: " << micro_max ;
     for(auto &node: backward_send){
       auto cnode = node->cast<CNodePtr>();
       auto micro_ptr = cnode ->GetPrimalAttr(kAttrMicro);
       MS_EXCEPTION_IF_NULL(micro_ptr);
       auto micro_value = GetValue<int64_t>(micro_ptr);
       if(micro_value == micro_max){
-        MS_LOG(INFO) << node->UniqueName();
-        MS_LOG(INFO) << "*micro_value = " << micro_value;
+        MS_LOG(WARNING) << node->UniqueName();
+        MS_LOG(WARNING) << "*micro_value = " << micro_value;
         InsertDepend(node, last_allreduce, func_graph->manager(), func_graph);
       }
     }
 
-    MS_LOG(INFO)<<"Last fused allreduce: "<<last_allreduce->ToString() << " with min fusion value: "<<min_fusion_value;
+    MS_LOG(WARNING)<<"Last fused allreduce: "<<last_allreduce->ToString() << " with min fusion value: "<<min_fusion_value;
     last_allreduce->UniqueName();
     ///////////////////////////////////////////////////////////////////////////////////////////////
 
