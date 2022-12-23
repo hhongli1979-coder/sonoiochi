@@ -50,6 +50,7 @@ RandomCropAndResizeOp::RandomCropAndResizeOp(int32_t target_height, int32_t targ
 
 Status RandomCropAndResizeOp::Compute(const TensorRow &input, TensorRow *output) {
   IO_CHECK_VECTOR(input, output);
+  RETURN_IF_NOT_OK(ValidateImageRank("RandomCropAndResize", static_cast<int32_t>(input[0]->Rank())));
 
   for (size_t i = 0; i < input.size(); i++) {
     if (input[i]->Rank() < kMinImageRank) {
