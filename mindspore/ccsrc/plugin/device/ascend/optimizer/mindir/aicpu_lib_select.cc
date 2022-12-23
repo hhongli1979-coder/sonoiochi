@@ -49,7 +49,28 @@ const AnfNodePtr AICpuLibSelectPass::Process(const FuncGraphPtr &graph, const An
                                                       kSliceGradOpName,
                                                       kRandomShuffleOpName,
                                                       kRangeOpName};
-  static const std::set<std::string> kMigrateAicpuKernelOps = {mindspore::kernel::kACos};
+  static const std::set<std::string> kMigrateAicpuKernelOps = {mindspore::kernel::kACos,
+                                                               mindspore::kCol2imOpName,
+                                                               mindspore::kFFTWithSizeOpName,
+                                                               mindspore::kHistogramDOpName,
+                                                               mindspore::kIm2colOpName,
+                                                               mindspore::kIsInfOpName,
+                                                               mindspore::kIsNanOpName,
+                                                               mindspore::kMatrixBandPartOpName,
+                                                               mindspore::kMatrixDeterminantOpName,
+                                                               mindspore::kMatrixInverseOpName,
+                                                               mindspore::kMatrixLogarithmOpName,
+                                                               mindspore::kMatrixSetDiagV3OpName,
+                                                               mindspore::kMaxUnpool2DOpName,
+                                                               mindspore::kMaxUnpool2DGradOpName,
+                                                               mindspore::kMirrorPadOpName,
+                                                               mindspore::kMultinomialOpName,
+                                                               mindspore::kNanToNumOpName,
+                                                               mindspore::kQrOpName,
+                                                               mindspore::kResizeBicubicOpName,
+                                                               mindspore::kResizeNearestNeighborV2GradOpName,
+                                                               mindspore::kResizeNearestNeighborV2OpName,
+                                                               mindspore::kSegmentSumOpName};
   static const std::string kEnvOpSoNames = "mindspore_aicpu_kernels";
   static const std::string kCpuKernelSoName = "mindspore_cpu_kernels";
 
