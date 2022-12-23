@@ -98,7 +98,7 @@ uint32_t HistogramDCpuKernel::DoCompute(CpuKernelContext &ctx) {
 
   // initial y as all zero
   std::fill(y_data, y_data + y_num, 0);
-  // calucate left and right of input
+  // calculate left and right of input
   double leftmost_edge = static_cast<double>(min_attr);
   double rightmost_edge = static_cast<double>(max_attr);
   // min and max attr check

@@ -170,7 +170,7 @@ uint32_t Im2colCpuKernel::Im2colCompute(CpuKernelContext &ctx) {
   } else if (padding_mode == "SAME") {
     pad_height_top = (kernel_height - kValue1) / kValue2;
     pad_width_left = (kernel_width - kValue1) / kValue2;
-  }  // else VAILD no padding
+  }  // else VALID no padding
 
   EigenTensor y_et(y, y->GetData());
   EigenTensor x_et(x, x->GetData());

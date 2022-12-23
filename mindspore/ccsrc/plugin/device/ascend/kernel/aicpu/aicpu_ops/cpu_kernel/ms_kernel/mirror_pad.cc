@@ -244,7 +244,7 @@ uint32_t MirrorPadCpuKernel::Compute(CpuKernelContext &ctx) {
     case DT_COMPLEX128:
       return DoCompute<std::complex<double>>(ctx);
     default:
-      KERNEL_LOG_ERROR("Unsupport datatype[%s]", DTypeStr(data_type_).c_str());
+      KERNEL_LOG_ERROR("Unsupported datatype[%s]", DTypeStr(data_type_).c_str());
       return KERNEL_STATUS_PARAM_INVALID;
   }
 }
