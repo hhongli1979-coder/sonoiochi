@@ -639,8 +639,52 @@ bool CommunicationOpFusion::Run(const FuncGraphPtr &func_graph) {
     if (last_allreduce == nullptr){
       return changed;
     }
+    ///////////////////////////////////////////////////////////////////////////////////////////////
+    std::vector<AnfNodePtr> backward_send;
+    int64_t micro_max = 0;
+    for (auto &node: node_list) {
+      if (!node->isa<CNode>()) {
+        continue;
+      }
+      if (IsPrimitiveCNode(node, prim::kPrimDepend) || IsPrimitiveCNode(node, prim::kPrimZerosLike)){
+        continue;
+      }
+      if(common::AnfAlgo::GetCNodeName(node) == kHcomSendOpName){
+        MS_LOG(INFO) << node->UniqueName();
+        auto cnode = node->cast<CNodePtr>();
+        MS_EXCEPTION_IF_NULL(cnode);
+        auto segment_ptr = cnode->GetPrimalAttr(kAttrSegment);
+        MS_EXCEPTION_IF_NULL(segment_ptr);
+        auto segment_value = GetValue<int64_t>(segment_ptr);
+        auto micro_ptr = cnode->GetPrimalAttr(kAttrMicro);
+        MS_EXCEPTION_IF_NULL(micro_ptr);
+        auto micro_value = GetValue<int64_t>(micro_ptr);
+        MS_LOG(INFO) << "segment_value = " << segment_value << ",micro_value " << micro_value;
+        if(cnode -> HasPrimalAttr(kPrimalAttrForwardNodeName) && segment_value == 0){
+          MS_LOG(INFO) << node->UniqueName();
+          MS_LOG(INFO) << "*segment_value = " << segment_value << ",*micro_value = " << micro_value;
+          backward_send.push_back(node);
+          micro_max = std::max(micro_max, micro_value);
+        }
+      }
+    }
+    MS_LOG(INFO) << "micro_max: " << micro_max ;
+    for(auto &node: backward_send){
+      auto cnode = node->cast<CNodePtr>();
+      auto micro_ptr = cnode ->GetPrimalAttr(kAttrMicro);
+      MS_EXCEPTION_IF_NULL(micro_ptr);
+      auto micro_value = GetValue<int64_t>(micro_ptr);
+      if(micro_value == micro_max){
+        MS_LOG(INFO) << node->UniqueName();
+        MS_LOG(INFO) << "*micro_value = " << micro_value;
+        InsertDepend(node, last_allreduce, func_graph->manager(), func_graph);
+      }
+    }
 
     MS_LOG(INFO)<<"Last fused allreduce: "<<last_allreduce->ToString() << " with min fusion value: "<<min_fusion_value;
+    last_allreduce->UniqueName();
+    ///////////////////////////////////////////////////////////////////////////////////////////////
+
     AnfNodeVectorDump(backward_start);
     AnfNodeVectorDump(backward_start_next);
     AnfNodeVectorDump(fused_allreduce_list);
