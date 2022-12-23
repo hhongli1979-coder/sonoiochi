@@ -1019,13 +1019,6 @@ GVAR_DEF(PrimitivePtr, kPrimZerosLike, std::make_shared<Primitive>(kZerosLike));
 GVAR_DEF(PrimitivePtr, kPrimOnes, std::make_shared<Primitive>(kOnes));
 GVAR_DEF(PrimitivePtr, kPrimOnesLike, std::make_shared<Primitive>(kOnesLike));
 GVAR_DEF(PrimitivePtr, kPrimBpropCut, std::make_shared<Primitive>("bprop_cut"));
-GVAR_DEF(PrimitivePtr, kPrimFakeQuantPerLayer, std::make_shared<Primitive>("FakeQuantPerLayer"));
-GVAR_DEF(PrimitivePtr, kPrimFakeQuantPerChannel, std::make_shared<Primitive>("FakeQuantPerChannel"));
-GVAR_DEF(PrimitivePtr, kPrimFakeLearnedScaleQuantPerLayer,
-         std::make_shared<Primitive>("FakeLearnedScaleQuantPerLayer"));
-GVAR_DEF(PrimitivePtr, kPrimFakeLearnedScaleQuantPerChannel,
-         std::make_shared<Primitive>("FakeLearnedScaleQuantPerChannel"));
-GVAR_DEF(PrimitivePtr, kPrimFakeQuantWithMinMaxVars, std::make_shared<Primitive>("FakeQuantWithMinMaxVars"));
 GVAR_DEF(PrimitivePtr, kPrimApplyRMSProp, std::make_shared<Primitive>(kApplyRMSProp));
 GVAR_DEF(PrimitivePtr, kPrimSparseApplyFtrl, std::make_shared<Primitive>("SparseApplyFtrl"));
 GVAR_DEF(PrimitivePtr, kPrimSparseApplyFtrlD, std::make_shared<Primitive>("SparseApplyFtrlD"));
@@ -1157,7 +1150,13 @@ GVAR_DEF(PrimitivePtr, kPrimStreamRecv, std::make_shared<Primitive>("StreamRecv"
 GVAR_DEF(PrimitivePtr, kPrimDenseToSparseSetOperation, std::make_shared<Primitive>(kDenseToSparseSetOperation));
 
 // Quant ops
-GVAR_DEF(PrimitivePtr, kPrimBatchNormFold, std::make_shared<Primitive>("BatchNormFold"));
+GVAR_DEF(PrimitivePtr, kPrimFakeQuantPerLayer, std::make_shared<Primitive>("FakeQuantPerLayer"));
+GVAR_DEF(PrimitivePtr, kPrimFakeQuantPerChannel, std::make_shared<Primitive>("FakeQuantPerChannel"));
+GVAR_DEF(PrimitivePtr, kPrimFakeLearnedScaleQuantPerLayer,
+         std::make_shared<Primitive>("FakeLearnedScaleQuantPerLayer"));
+GVAR_DEF(PrimitivePtr, kPrimFakeLearnedScaleQuantPerChannel,
+         std::make_shared<Primitive>("FakeLearnedScaleQuantPerChannel"));
+GVAR_DEF(PrimitivePtr, kPrimFakeQuantWithMinMaxVars, std::make_shared<Primitive>("FakeQuantWithMinMaxVars"));
 GVAR_DEF(PrimitivePtr, kPrimFakeQuantWithMinMaxVarsPerChannel,
          std::make_shared<Primitive>("FakeQuantWithMinMaxVarsPerChannel"));
 // Control ops

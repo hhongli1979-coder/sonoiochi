@@ -36,7 +36,6 @@ from mindspore.ops.operations.image_ops import CropAndResizeGradBoxes, AdjustHue
 from mindspore.ops.operations.image_ops import ExtractGlimpse
 from mindspore.ops.operations import _grad_ops as G
 from mindspore.ops.operations import _inner_ops as inner
-from mindspore.ops.operations import _quant_ops as Q
 from mindspore.ops.operations.math_ops import BesselJ0, BesselJ1, BesselK0, BesselK1, BesselK0e, \
                                               BesselI0, BesselI1, BesselK1e, BesselY0, BesselY1, Bucketize
 from mindspore.ops.operations.math_ops import ReduceStd
@@ -180,7 +179,6 @@ from mindspore.ops.operations.sparse_ops import SparseTensorDenseAdd
 from mindspore.ops.operations.sparse_ops import SparseDenseCwiseAdd
 from mindspore.ops.operations.sparse_ops import SparseDenseCwiseMul
 from mindspore.ops.operations.sparse_ops import SparseDenseCwiseDiv
-from mindspore.ops.operations.sparse_ops import SparseMatrixTranspose
 from mindspore.ops.operations.sparse_ops import CSRSparseMatrixToSparseTensor
 from mindspore.ops.operations.sparse_ops import SparseAddmm
 from mindspore.ops.operations.sparse_ops import SparseConcat
@@ -2129,18 +2127,6 @@ test_case_math_ops = [
         'block': CountNonZero(axis=(), keep_dims=False, dtype=mstype.int32),
         'desc_inputs': [Tensor(np.random.rand(3, 16, 5, 4).astype(np.float32))],
         'skip': ['backward']}),
-    ('FakeQuantWithMinMaxVars', {
-        'block': Q.FakeQuantWithMinMaxVars(num_bits=8, narrow_range=False),
-        'desc_inputs': [Tensor(np.random.rand(3, 16, 5, 5), mstype.float32),
-                        Tensor(np.array([-6]), mstype.float32),
-                        Tensor(np.array([6]), mstype.float32)],
-        'desc_bprop': [Tensor(np.random.rand(3, 16, 5, 5), mstype.float32)]}),
-    ('FakeQuantWithMinMaxVarsPerChannel', {
-        'block': Q.FakeQuantWithMinMaxVarsPerChannel(num_bits=8, narrow_range=False),
-        'desc_inputs': [Tensor(np.random.rand(3, 16, 5, 4), mstype.float32),
-                        Tensor(np.array([-6, -1, -2, -3]), mstype.float32),
-                        Tensor(np.array([6, 1, 2, 3]), mstype.float32)],
-        'desc_bprop': [Tensor(np.random.rand(3, 16, 5, 4), mstype.float32)]}),
     ('Mish', {
         'block': Mish(),
         'desc_inputs': [Tensor(np.random.rand(3, 6, 16, 16), mstype.float32)],
@@ -4813,57 +4799,6 @@ test_case_other_ops = [
         'skip': ['backward']}),
 ]
 
-test_case_quant_ops = [
-    ('Quant_1', {
-        'block': inner.Quant(0.5, 0.0, False, "Round"),
-        'desc_inputs': [Tensor(np.random.rand(1, 2, 4, 4), mstype.float32)],
-        'skip': ['backward']}),
-    ('Quant_2', {
-        'block': inner.Quant(80.0, 10.0, True, "Round"),
-        'desc_inputs': [Tensor([100.0, 200.0], mstype.float32)],
-        'skip': ['backward']}),
-    ('Quant_3', {
-        'block': inner.Quant(80.0, 0.0, False, "Floor"),
-        'desc_inputs': [Tensor([100.0, 200.0], mstype.float32)],
-        'skip': ['backward']}),
-    ('Quant_4', {
-        'block': inner.Quant(80.0, 0.0, False, "Ceil"),
-        'desc_inputs': [Tensor([100.0, 200.0], mstype.float32)],
-        'skip': ['backward']}),
-    ('Quant_5', {
-        'block': inner.Quant(80.0, 0.0, False, "Trunc"),
-        'desc_inputs': [Tensor([100.0, 200.0], mstype.float32)],
-        'skip': ['backward']}),
-    ('Quant_6', {
-        'block': inner.Quant(-80.0, 10.0, False, "Round"),
-        'desc_inputs': [Tensor([100.0, 200.0], mstype.float32)],
-        'skip': ['backward']}),
-    ('Quant_7', {
-        'block': inner.Quant(80.0, -10.0, False, "Round"),
-        'desc_inputs': [Tensor([100.0, 200.0], mstype.float32)],
-        'skip': ['backward']}),
-    ('Quant_8', {
-        'block': inner.Quant(80.0, 10.0, False, "Round"),
-        'desc_inputs': [Tensor([100.0, 200.0], mstype.float16)],
-        'skip': ['backward']}),
-    ('SparseMatrixTranspose1', {
-        'block': SparseMatrixTranspose(conjugate=False),
-        'desc_inputs': [Tensor(np.array([2, 4]).astype(np.int32)),
-                        Tensor(np.array([0, 2]).astype(np.int32)),
-                        Tensor(np.array([0, 2, 2]).astype(np.int32)),
-                        Tensor(np.array([0, 2]).astype(np.int32)),
-                        Tensor(np.array([5.3, 2.4]).astype(np.float32))],
-        'skip': ['backward']}),
-    ('SparseMatrixTranspose2', {
-        'block': SparseMatrixTranspose(conjugate=True),
-        'desc_inputs': [Tensor(np.array([2, 4]).astype(np.int32)),
-                        Tensor(np.array([0, 2]).astype(np.int32)),
-                        Tensor(np.array([0, 2, 2]).astype(np.int32)),
-                        Tensor(np.array([0, 2]).astype(np.int32)),
-                        Tensor(np.array([5.3, 2.4]).astype(np.float32))],
-        'skip': ['backward']}),
-]
-
 test_case_sparse_ops = [
     ('SparseTensorDenseMatmul', {
         'block': SparseTensorDenseMatMul(Tensor(np.array([2, 2]), mstype.int64), False, False),
@@ -4947,8 +4882,7 @@ test_case_sparse_ops = [
 ]
 
 test_case_lists = [test_case_nn_ops, test_case_math_ops, test_case_array_ops,
-                   test_case_other_ops, test_case_quant_ops, test_case_image_ops,
-                   test_case_sparse_ops]
+                   test_case_other_ops, test_case_image_ops, test_case_sparse_ops]
 test_case = functools.reduce(lambda x, y: x + y, test_case_lists)
 # use -k to select certain testcast
 # pytest tests/python/ops/test_ops.py::test_backward -k LayerNorm
