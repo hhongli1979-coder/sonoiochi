@@ -32,6 +32,7 @@
 #include "tools/converter/converter_context.h"
 #include "tools/optimizer/common/gllo_utils.h"
 #include "tools/common/node_util.h"
+#include "tools/common/persist_future.h"
 
 using mindspore::ops::PrimitiveC;
 
@@ -108,6 +109,7 @@ class AnfExporter {
   std::mutex fb_graph_node_mutex_;
   std::mutex fb_graph_all_tensors_mutex_;
   std::mutex node_id_map_mutex_;
+  std::map<AnfNodePtr, PersistFuture<bool>> batch_cnode_map_;
   uint32_t node_idx_ = 0;
   bool train_flag_ = false;
 };
