@@ -24,7 +24,7 @@
 #include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
 #include "mindapi/src/helper.h"
-
+// 1125
 namespace mindspore {
 namespace ops {
 MIND_API_OPERATOR_IMPL(Meshgrid, BaseOperator);
@@ -45,12 +45,18 @@ abstract::TupleShapePtr MeshgridInferShape(const PrimitivePtr &primitive,
   (void)CheckAndConvertUtils::CheckInteger("Meshgrid input num", SizeToLong(elements.size()), kGreaterThan, 1,
                                            primitive->name());
   ShapeVector output_shape;
+  auto input_shape_ptr = input_args[kInputIndex0]->BuildShape();
   for (size_t i = 0; i < elements.size(); ++i) {
     auto shape_map = CheckAndConvertUtils::ConvertShapePtrToShapeMap(elements[i]->BuildShape());
 
     auto input_shape = shape_map[kShape];
     if (IsDynamicRank(input_shape)) {
       auto shape_ptr = std::make_shared<abstract::Shape>(std::vector<int64_t>{abstract::Shape::kShapeRankAny});
+      return std::make_shared<abstract::TupleShape>(
+        std::vector<abstract::BaseShapePtr>(SizeToLong(elements.size()), shape_ptr));
+    }
+    if (input_shape_ptr->IsDynamic()) {
+      auto shape_ptr = std::make_shared<abstract::Shape>(std::vector<int64_t>{-1});
       return std::make_shared<abstract::TupleShape>(
         std::vector<abstract::BaseShapePtr>(SizeToLong(elements.size()), shape_ptr));
     }
