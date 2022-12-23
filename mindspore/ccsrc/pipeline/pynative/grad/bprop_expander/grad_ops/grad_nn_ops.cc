@@ -1011,9 +1011,8 @@ REG_BPROP_BUILDER("Softmax").SetBody([](const BpropIRBuilder *ib) -> NodePtrList
   auto dout = ib->GetInput(kIndex2);
 
   auto shape_func = [one_axis](const ShapeArray &inputs) -> ShapeArray {
-    auto x_shp = inputs.at(0);
-    auto res = GetTransposeAxis(x_shp, one_axis);
-    return {res};
+    // inputs: {x_shape}
+    return {GetTransposeAxis(inputs.at(0), one_axis)};
   };
 
   auto infer_func = [](const ShapeArray &inputs, const std::unordered_set<size_t> &) -> ShapeVector {
