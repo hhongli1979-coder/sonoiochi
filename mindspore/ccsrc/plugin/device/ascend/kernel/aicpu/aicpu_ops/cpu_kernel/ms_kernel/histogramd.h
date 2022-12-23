@@ -17,7 +17,7 @@
 #ifndef AICPU_KERNELS_HISTOGRAMD_H_
 #define AICPU_KERNELS_HISTOGRAMD_H_
 
-#include "cpu_kernel.h"
+#include "cpu_ops_kernel.h"
 
 namespace aicpu {
 class HistogramDCpuKernel : public CpuKernel {

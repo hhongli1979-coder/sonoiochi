@@ -18,7 +18,7 @@
 #define AICPU_KERNELS_MULTINOMIAL_H_
 
 #include <map>
-#include "cpu_kernel.h"
+#include "cpu_ops_kernel.h"
 
 namespace aicpu {
 class MultinomialCpuKernel : public CpuKernel {

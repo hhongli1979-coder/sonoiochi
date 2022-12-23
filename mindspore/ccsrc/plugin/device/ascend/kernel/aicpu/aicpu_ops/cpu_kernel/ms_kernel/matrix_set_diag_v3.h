@@ -18,7 +18,7 @@
 #define _MATRIX_SET_DIAG_V3_KERNELS_H_
 
 #include "cpu_attr_value.h"
-#include "cpu_kernel.h"
+#include "cpu_ops_kernel.h"
 #include "cpu_tensor.h"
 #include "cpu_tensor_shape.h"
 #include "cpu_types.h"

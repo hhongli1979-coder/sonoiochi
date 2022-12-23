@@ -19,7 +19,7 @@
 
 #include <unordered_map>
 
-#include "cpu_kernel.h"
+#include "cpu_ops_kernel.h"
 #include "utils/eigen_tensor.h"
 
 namespace aicpu {

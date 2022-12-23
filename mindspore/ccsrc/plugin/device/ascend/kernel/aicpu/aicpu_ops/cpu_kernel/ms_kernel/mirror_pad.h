@@ -20,7 +20,7 @@
 #include <utility>
 #include <vector>
 
-#include "cpu_kernel.h"
+#include "cpu_ops_kernel.h"
 #include "cpu_kernel_utils.h"
 #include "log.h"
 #include "securec.h"

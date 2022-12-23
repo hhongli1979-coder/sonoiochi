@@ -19,7 +19,7 @@
 #include <string>
 
 #include "Eigen/Core"
-#include "cpu_kernel.h"
+#include "cpu_ops_kernel.h"
 
 namespace aicpu {
 

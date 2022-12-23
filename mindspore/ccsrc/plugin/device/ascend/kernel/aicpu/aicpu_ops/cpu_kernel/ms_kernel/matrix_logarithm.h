@@ -16,7 +16,7 @@
 #ifndef AICPU_KERNELS_NORMALIZED_MATRIX_LOGARITHM_H_
 #define AICPU_KERNELS_NORMALIZED_MATRIX_LOGARITHM_H_
 
-#include "cpu_kernel.h"
+#include "cpu_ops_kernel.h"
 
 namespace aicpu {
 class MatrixLogarithmCpuKernel : public CpuKernel {

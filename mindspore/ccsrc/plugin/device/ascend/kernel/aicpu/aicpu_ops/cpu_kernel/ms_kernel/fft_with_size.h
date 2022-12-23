@@ -17,7 +17,7 @@
 #define AICPU_KERNELS_NORMALIZED_FFTWITHSIZE_H_
 
 #include "Eigen/Dense"
-#include "cpu_kernel.h"
+#include "cpu_ops_kernel.h"
 #include "unsupported/Eigen/CXX11/Tensor"
 #include "unsupported/Eigen/FFT"
 #include "utils/bcast.h"
