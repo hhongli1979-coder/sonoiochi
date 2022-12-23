@@ -34,7 +34,7 @@ const char *kMaxUnpool2D = "MaxUnpool2D";
       SHARD(i, i + 1);                                                                                             \
     }                                                                                                              \
   } else {                                                                                                         \
-    KERNEL_HANDLE_ERROR(CpuKernelUtils::ParallelFor(ctx, end_num, 1, SHARD), "MaxUnpool2D #SHARD Compute failed.") \
+    KERNEL_HANDLE_ERROR(CpuKernelUtils::ParallelFor(ctx, end_num, 1, SHARD), "MaxUnpool2D #SHARD Compute failed."); \
   }
 
 }  // namespace

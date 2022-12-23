@@ -85,7 +85,7 @@ uint32_t NanToNumCpuKernel::NanToNumCompute(CpuKernelContext &ctx) {
       max_core_num = date_size;
     }
     KERNEL_HANDLE_ERROR(CpuKernelUtils::ParallelFor(ctx, date_size, date_size / max_core_num, shard_nan_to_num),
-                        "NanoNum Compute failed.")
+                        "NanoNum Compute failed.");
   }
   return KERNEL_STATUS_OK;
 }

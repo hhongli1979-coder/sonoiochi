@@ -117,7 +117,7 @@ uint32_t MatrixInverseCpuKernel::MatrixInverseCompute(CpuKernelContext &ctx) {
       }
     };
     KERNEL_HANDLE_ERROR(CpuKernelUtils::ParallelFor(ctx, matrix_num, matrix_num / max_core_num, sharedcompute),
-                        "Compute failed.")
+                        "Compute failed.");
   }
   return KERNEL_STATUS_OK;
 }
