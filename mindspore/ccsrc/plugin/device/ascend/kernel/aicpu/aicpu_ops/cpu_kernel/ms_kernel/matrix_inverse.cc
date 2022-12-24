@@ -58,7 +58,7 @@ uint32_t MatrixInverseCpuKernel::Compute(const CpuKernelContext &ctx) {
 }
 
 template <typename T>
-uint32_t MatrixInverseCpuKernel::MatrixInverseCompute(CpuKernelContext &ctx) {
+uint32_t MatrixInverseCpuKernel::MatrixInverseCompute(const CpuKernelContext &ctx) {
   Tensor *input = ctx.Input(0);
   T *input_ptr = reinterpret_cast<T *>(input->GetData());
   Tensor *output = ctx.Output(0);
