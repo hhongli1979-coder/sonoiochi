@@ -27,7 +27,7 @@ class Col2imCpuKernel : public CpuKernel {
   ~Col2imCpuKernel() override = default;
 
  protected:
-  uint32_t Compute(CpuKernelContext &ctx) override;
+  uint32_t Compute(const CpuKernelContext &ctx) override;
 
  private:
   uint32_t Col2imParamCheck(CpuKernelContext &ctx);

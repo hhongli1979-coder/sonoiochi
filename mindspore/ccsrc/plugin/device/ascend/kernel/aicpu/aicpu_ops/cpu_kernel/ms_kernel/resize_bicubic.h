@@ -28,7 +28,7 @@ uint32_t DoCompute(CpuKernelContext &ctx);
 class ResizeBicubicCpuKernel : public CpuKernel {
  public:
   ~ResizeBicubicCpuKernel() = default;
-  uint32_t Compute(CpuKernelContext &ctx) override;
+  uint32_t Compute(const CpuKernelContext &ctx) override;
 
  private:
   uint32_t GetInputAndCheck(CpuKernelContext &ctx);

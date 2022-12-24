@@ -27,7 +27,7 @@ class FFTWithSizeCpuKernel : public CpuKernel {
  public:
   FFTWithSizeCpuKernel() = default;
   ~FFTWithSizeCpuKernel() = default;
-  uint32_t Compute(CpuKernelContext &ctx) override;
+  uint32_t Compute(const CpuKernelContext &ctx) override;
 
  private:
   template <typename T1, typename T2, int signal_ndim, bool is_real, bool real_inverse>

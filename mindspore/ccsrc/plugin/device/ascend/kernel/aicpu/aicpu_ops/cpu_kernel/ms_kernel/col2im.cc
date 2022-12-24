@@ -39,7 +39,7 @@ const char *kCol2im = "Col2im";
 }  // namespace
 
 namespace aicpu {
-uint32_t Col2imCpuKernel::Compute(CpuKernelContext &ctx) {
+uint32_t Col2imCpuKernel::Compute(const CpuKernelContext &ctx) {
   KERNEL_HANDLE_ERROR(Col2imParamCheck(ctx), "[%s] check params failed.", kCol2im);
   auto data_type = ctx.Input(0)->GetDataType();
   uint32_t ret = KERNEL_STATUS_OK;

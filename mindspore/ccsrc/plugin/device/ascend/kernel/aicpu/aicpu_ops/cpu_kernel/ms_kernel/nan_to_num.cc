@@ -90,7 +90,7 @@ uint32_t NanToNumCpuKernel::NanToNumCompute(CpuKernelContext &ctx) {
   return KERNEL_STATUS_OK;
 }
 
-uint32_t NanToNumCpuKernel::Compute(CpuKernelContext &ctx) {
+uint32_t NanToNumCpuKernel::Compute(const CpuKernelContext &ctx) {
   KERNEL_HANDLE_ERROR(NormalCheck(ctx, kNanToNumInputNum, kNanToNumOutputNum), "[%s] check params failed.", kNanToNum);
   auto data_type = ctx.Input(0)->GetDataType();
   uint32_t res = KERNEL_STATUS_OK;

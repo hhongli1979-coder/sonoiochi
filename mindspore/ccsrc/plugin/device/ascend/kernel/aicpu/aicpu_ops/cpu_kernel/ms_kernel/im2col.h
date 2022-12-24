@@ -29,7 +29,7 @@ class Im2colCpuKernel : public CpuKernel {
   Im2colCpuKernel() = default;
   ~Im2colCpuKernel() = default;
 
-  uint32_t Compute(CpuKernelContext &ctx) override;
+  uint32_t Compute(const CpuKernelContext &ctx) override;
 
  private:
   template <typename T>

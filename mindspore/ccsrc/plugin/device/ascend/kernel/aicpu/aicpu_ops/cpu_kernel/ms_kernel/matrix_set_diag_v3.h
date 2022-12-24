@@ -29,7 +29,7 @@ class MatrixSetDiagV3CpuKernel : public CpuKernel {
  public:
   MatrixSetDiagV3CpuKernel() = default;
   ~MatrixSetDiagV3CpuKernel() = default;
-  virtual uint32_t Compute(CpuKernelContext &ctx) override;
+  virtual uint32_t Compute(const CpuKernelContext &ctx) override;
 
  private:
   uint32_t CheckParam(CpuKernelContext &ctx);

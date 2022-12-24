@@ -28,7 +28,7 @@ class MatrixInverseCpuKernel : public CpuKernel {
   ~MatrixInverseCpuKernel() override = default;
 
  protected:
-  uint32_t Compute(CpuKernelContext &ctx) override;
+  uint32_t Compute(const CpuKernelContext &ctx) override;
 
  private:
   template <typename T>

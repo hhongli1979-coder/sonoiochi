@@ -25,7 +25,7 @@ class SegmentSumCpuKernel : public CpuKernel {
   ~SegmentSumCpuKernel() override = default;
 
  protected:
-  uint32_t Compute(CpuKernelContext &ctx) override;
+  uint32_t Compute(const CpuKernelContext &ctx) override;
 
  private:
   template <typename T1, typename T2>

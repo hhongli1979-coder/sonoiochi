@@ -25,7 +25,7 @@ class MaxUnpool2DGradCpuKernel : public CpuKernel {
   ~MaxUnpool2DGradCpuKernel() = default;
 
  protected:
-  uint32_t Compute(CpuKernelContext &ctx) override;
+  uint32_t Compute(const CpuKernelContext &ctx) override;
 
  private:
   static uint32_t MaxUnpool2DGradCheck(CpuKernelContext &ctx);

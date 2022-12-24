@@ -26,7 +26,7 @@ class HistogramDCpuKernel : public CpuKernel {
   ~HistogramDCpuKernel() override = default;
 
  protected:
-  uint32_t Compute(CpuKernelContext &ctx) override;
+  uint32_t Compute(const CpuKernelContext &ctx) override;
 
  private:
   uint32_t ParamCheck(CpuKernelContext &ctx);

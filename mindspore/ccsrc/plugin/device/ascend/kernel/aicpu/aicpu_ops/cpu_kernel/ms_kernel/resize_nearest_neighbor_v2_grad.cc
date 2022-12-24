@@ -21,7 +21,7 @@
 #include "cpu_kernel_utils.h"
 #include "cpu_types.h"
 #include "kernel_util.h"
-#include "log.h"
+#include "mindspore/ccsrc/plugin/device/ascend/kernel/aicpu/aicpu_ops/common/kernel_log.h"
 #include "securec.h"
 #include "status.h"
 #include "utils/eigen_tensor.h"

@@ -22,7 +22,7 @@
 
 #include "cpu_ops_kernel.h"
 #include "cpu_kernel_utils.h"
-#include "log.h"
+#include "mindspore/ccsrc/plugin/device/ascend/kernel/aicpu/aicpu_ops/common/kernel_log.h"
 #include "securec.h"
 #include "status.h"
 #include "unsupported/Eigen/CXX11/Tensor"
@@ -34,7 +34,7 @@ class MirrorPadCpuKernel : public CpuKernel {
   ~MirrorPadCpuKernel() override = default;
 
  protected:
-  uint32_t Compute(CpuKernelContext &ctx) override;
+  uint32_t Compute(const CpuKernelContext &ctx) override;
 
  private:
   /**

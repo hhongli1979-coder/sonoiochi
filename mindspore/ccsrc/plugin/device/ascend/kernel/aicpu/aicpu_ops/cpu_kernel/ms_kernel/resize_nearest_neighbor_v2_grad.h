@@ -28,7 +28,7 @@ class ResizeNearestNeighborV2GradCpuKernel : public CpuKernel {
  public:
   ~ResizeNearestNeighborV2GradCpuKernel() = default;
 
-  uint32_t Compute(CpuKernelContext &ctx) override;
+  uint32_t Compute(const CpuKernelContext &ctx) override;
 
  private:
   uint32_t ResizeNearestNeighborV2GradParamCheck(CpuKernelContext &ctx);

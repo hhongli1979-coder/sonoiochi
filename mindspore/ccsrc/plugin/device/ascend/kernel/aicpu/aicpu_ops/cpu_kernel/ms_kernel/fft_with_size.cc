@@ -41,7 +41,7 @@ const char *kFFTWithSize = "FFTWithSize";
 }  // namespace
 
 namespace aicpu {
-uint32_t FFTWithSizeCpuKernel::Compute(CpuKernelContext &ctx) {
+uint32_t FFTWithSizeCpuKernel::Compute(const CpuKernelContext &ctx) {
   KERNEL_HANDLE_ERROR(NormalCheck(ctx, kInputNum, kOutputNum), "Check FFTWithSize params failed.");
   Tensor *input = ctx.Input(0);
   KERNEL_CHECK_NULLPTR(input->GetData(), KERNEL_STATUS_PARAM_INVALID, "Get input0 data failed.");

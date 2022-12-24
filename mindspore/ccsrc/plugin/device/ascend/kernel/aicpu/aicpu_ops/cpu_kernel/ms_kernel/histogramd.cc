@@ -22,7 +22,7 @@
 
 #include "cpu_kernel_utils.h"
 #include "cpu_types.h"
-#include "log.h"
+#include "mindspore/ccsrc/plugin/device/ascend/kernel/aicpu/aicpu_ops/common/kernel_log.h"
 #include "securec.h"
 #include "status.h"
 #include "unsupported/Eigen/CXX11/Tensor"
@@ -151,7 +151,7 @@ uint32_t HistogramDCpuKernel::DoCompute(CpuKernelContext &ctx) {
   return KERNEL_STATUS_OK;
 }
 
-uint32_t HistogramDCpuKernel::Compute(CpuKernelContext &ctx) {
+uint32_t HistogramDCpuKernel::Compute(const CpuKernelContext &ctx) {
   KERNEL_HANDLE_ERROR(ParamCheck(ctx), "HistogramDCpuKernel check params failed.");
   auto data_type = ctx.Input(0)->GetDataType();
   switch (data_type) {

@@ -209,7 +209,7 @@ uint32_t MirrorPadCpuKernel::MirrorPadCompute(T *input_data_ptr, T *output_data_
   return KERNEL_STATUS_OK;
 }
 
-uint32_t MirrorPadCpuKernel::Compute(CpuKernelContext &ctx) {
+uint32_t MirrorPadCpuKernel::Compute(const CpuKernelContext &ctx) {
   auto padding_type_ = ctx.Input(1)->GetDataType();
   if (padding_type_ == DT_INT32) {
     KERNEL_CHECK_FALSE((CheckAndInitParams<int32_t>(ctx) == KERNEL_STATUS_OK), KERNEL_STATUS_PARAM_INVALID,

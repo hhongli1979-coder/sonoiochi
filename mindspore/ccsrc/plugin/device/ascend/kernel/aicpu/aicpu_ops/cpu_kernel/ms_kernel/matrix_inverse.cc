@@ -41,7 +41,7 @@ constexpr int64_t kParallelDataNums = 1 * 1024;
 }  // namespace
 
 namespace aicpu {
-uint32_t MatrixInverseCpuKernel::Compute(CpuKernelContext &ctx) {
+uint32_t MatrixInverseCpuKernel::Compute(const CpuKernelContext &ctx) {
   // check params
   KERNEL_HANDLE_ERROR(NormalCheck(ctx, kInputNum, kOutputNum), "MatrixInverse check input and output number failed.");
   auto data_type = ctx.Input(0)->GetDataType();

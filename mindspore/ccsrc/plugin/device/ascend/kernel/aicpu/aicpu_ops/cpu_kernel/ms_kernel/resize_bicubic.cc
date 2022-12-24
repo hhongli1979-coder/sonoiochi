@@ -22,7 +22,7 @@
 
 #include "cpu_kernel_utils.h"
 #include "cpu_types.h"
-#include "log.h"
+#include "mindspore/ccsrc/plugin/device/ascend/kernel/aicpu/aicpu_ops/common/kernel_log.h"
 #include "status.h"
 #include "utils/kernel_util.h"
 #include "utils/sparse_tensor.h"
@@ -427,7 +427,7 @@ uint32_t DoCompute(CpuKernelContext &ctx) {
   return KERNEL_STATUS_OK;
 }
 
-uint32_t ResizeBicubicCpuKernel::Compute(CpuKernelContext &ctx) {
+uint32_t ResizeBicubicCpuKernel::Compute(const CpuKernelContext &ctx) {
   uint32_t res = GetInputAndCheck(ctx);
   KERNEL_CHECK_FALSE((res == KERNEL_STATUS_OK), res, "GetInputAndCheck failed.");
 

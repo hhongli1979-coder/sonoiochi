@@ -23,8 +23,8 @@
 #include "cpu_types.h"
 #include "utils/eigen_tensor.h"
 #include "utils/kernel_util.h"
-#include "utils/log.h"
-#include "utils/status.h"
+#include "kernel_log.h"
+#include "status.h"
 
 namespace {
 const char *kMatrixBandPart = "MatrixBandPart";

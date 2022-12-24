@@ -18,7 +18,7 @@
 #include <algorithm>
 
 #include "cpu_types.h"
-#include "log.h"
+#include "mindspore/ccsrc/plugin/device/ascend/kernel/aicpu/aicpu_ops/common/kernel_log.h"
 #include "securec.h"
 #include "status.h"
 #include "utils/kernel_util.h"
@@ -185,7 +185,7 @@ uint32_t Im2colCpuKernel::Im2colCompute(CpuKernelContext &ctx) {
   return KERNEL_STATUS_OK;
 }
 
-uint32_t Im2colCpuKernel::Compute(CpuKernelContext &ctx) {
+uint32_t Im2colCpuKernel::Compute(const CpuKernelContext &ctx) {
   KERNEL_HANDLE_ERROR(Im2colParamCheck(ctx), "[%s] check params failed.", kIm2col);
   auto data_type = ctx.Input(0)->GetDataType();
   uint32_t ret = KERNEL_STATUS_OK;

@@ -22,7 +22,7 @@
 #include "unsupported/Eigen/CXX11/Tensor"
 #include "utils/eigen_tensor.h"
 #include "utils/kernel_util.h"
-#include "utils/log.h"
+#include "kernel_log.h"
 
 namespace {
 const uint32_t kInputNum = 3;

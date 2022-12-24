@@ -25,7 +25,7 @@ class MultinomialCpuKernel : public CpuKernel {
  public:
   MultinomialCpuKernel() = default;
   ~MultinomialCpuKernel() = default;
-  uint32_t Compute(CpuKernelContext &ctx) override;
+  uint32_t Compute(const CpuKernelContext &ctx) override;
 
  private:
   // use map for 2 template parameter functions

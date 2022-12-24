@@ -25,7 +25,7 @@ class QrCpuKernel : public CpuKernel {
   ~QrCpuKernel() override = default;
 
  protected:
-  uint32_t Compute(CpuKernelContext &ctx) override;
+  uint32_t Compute(const CpuKernelContext &ctx) override;
 
  private:
   uint32_t QrCheck(CpuKernelContext &ctx);

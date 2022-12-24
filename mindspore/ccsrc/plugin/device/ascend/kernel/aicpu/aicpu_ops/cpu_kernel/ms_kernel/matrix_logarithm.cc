@@ -21,7 +21,7 @@
 #include "Eigen/Core"
 #include "cpu_kernel_utils.h"
 #include "iostream"
-#include "log.h"
+#include "mindspore/ccsrc/plugin/device/ascend/kernel/aicpu/aicpu_ops/common/kernel_log.h"
 #include "math.h"
 #include "status.h"
 #include "unsupported/Eigen/CXX11/Tensor"

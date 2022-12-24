@@ -78,7 +78,7 @@ uint32_t MatrixDeterminantCpuKernel::Compute(const CpuKernelContext &ctx) {
   return KERNEL_STATUS_OK;
 }
 
-uint32_t MatrixDeterminantCpuKernel::MatrixDeterminantCheck(CpuKernelContext &ctx) {
+uint32_t MatrixDeterminantCpuKernel::MatrixDeterminantCheck(const CpuKernelContext &ctx) {
   KERNEL_CHECK_NULLPTR(ctx.Input(0)->GetData(), KERNEL_STATUS_PARAM_INVALID, "Get input data failed.")
   KERNEL_CHECK_NULLPTR(ctx.Output(0)->GetData(), KERNEL_STATUS_PARAM_INVALID, "Get output data failed")
   KERNEL_LOG_INFO(
@@ -89,7 +89,7 @@ uint32_t MatrixDeterminantCpuKernel::MatrixDeterminantCheck(CpuKernelContext &ct
 }
 
 template <typename T>
-uint32_t MatrixDeterminantCpuKernel::MatrixDeterminantCompute(CpuKernelContext &ctx) {
+uint32_t MatrixDeterminantCpuKernel::MatrixDeterminantCompute(const CpuKernelContext &ctx) {
   Tensor *input_tensor = ctx.Input(0);
   Tensor *output_tensor = ctx.Output(0);
   std::vector<int64_t> dims = input_tensor->GetTensorShape()->GetDimSizes();
