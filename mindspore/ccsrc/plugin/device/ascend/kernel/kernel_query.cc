@@ -38,15 +38,18 @@ void FilterInvalidKernelInfo(const CNodePtr &kernel_node,
     return;
   }
   MS_EXCEPTION_IF_NULL(kernel_node);
-  size_t output_tensor_num = AnfAlgo::GetOutputTensorNum(kernel_node);
-  size_t input_tensor_num = common::AnfAlgo::GetInputTensorNum(kernel_node);
+  // unfold tuple output num
+  size_t output_tensor_num = common::AnfAlgo::GetOutputElementNum(kernel_node);
+  // unfold tuple input num
+  size_t input_tensor_num = AnfAlgo::GetInputElementNum(kernel_node);
   std::vector<std::shared_ptr<kernel::KernelBuildInfo>> filtered_list;
+  // 1. matched real in/output num; or 2. matched unfold tuple in/output num
   (void)std::copy_if(
     kernel_info_list->begin(), kernel_info_list->end(), std::back_inserter(filtered_list),
     [output_tensor_num, input_tensor_num](const std::shared_ptr<kernel::KernelBuildInfo> &kernel_build_info) {
       MS_EXCEPTION_IF_NULL(kernel_build_info);
-      return kernel_build_info->GetOutputNum() == output_tensor_num &&
-             kernel_build_info->GetInputNum() == input_tensor_num;
+      return (kernel_build_info->GetOutputNum() == output_tensor_num &&
+              kernel_build_info->GetInputNum() == input_tensor_num);
     });
   if (!filtered_list.empty()) {
     kernel_info_list->clear();
