@@ -89,20 +89,7 @@ KernelTensorPtr CreateKernelTensor(const abstract::AbstractBasePtr &cur_abstract
   }
   TypePtr tag_type_ptr = TypeIdToType(real_type);
   KernelTensorPtr res_tensor = std::make_shared<KernelTensor>();
-  // Tensor
-  if (tag_abstract->isa<abstract::AbstractTensor>()) {
-    auto abstract_shape_ptr = GetValidShapeFromAbstract(tag_abstract);
-    auto new_abstract = std::make_shared<abstract::AbstractTensor>(tag_type_ptr, abstract_shape_ptr);
-    TensorInfo tensor_info{GetFormatFromStrToEnum(format_str), new_abstract, device_shape_adaptively};
-    res_tensor->SetTensorInfo(tensor_info);
-    res_tensor->SetMetaType(kObjectTypeTensorType);
-  } else if (tag_abstract->isa<abstract::AbstractMapTensor>()) {
-    // MapTensor
-    auto new_abstract = tag_abstract->Clone()->cast<abstract::AbstractMapTensorPtr>();
-    MapTensorInfo map_tensor_info{GetFormatFromStrToEnum(format_str), new_abstract, device_shape_adaptively};
-    res_tensor->SetMapTensorInfo(map_tensor_info);
-    res_tensor->SetMetaType(kObjectTypeMapTensorType);
-  } else if (tag_abstract->isa<abstract::AbstractScalar>()) {
+  if (tag_abstract->isa<abstract::AbstractScalar>()) {
     // Scalar
     auto new_abstract = tag_abstract->Clone()->cast<abstract::AbstractScalarPtr>();
     ScalarInfo scalar_info{new_abstract};
@@ -121,7 +108,12 @@ KernelTensorPtr CreateKernelTensor(const abstract::AbstractBasePtr &cur_abstract
     res_tensor->SetListInfo(list_info);
     res_tensor->SetMetaType(kObjectTypeList);
   } else {
-    MS_EXCEPTION(TypeError) << "unsupported abstract type in CreateKernelTensor.";
+    // Tensor
+    auto abstract_shape_ptr = GetValidShapeFromAbstract(tag_abstract);
+    auto new_abstract = std::make_shared<abstract::AbstractTensor>(tag_type_ptr, abstract_shape_ptr);
+    TensorInfo tensor_info{GetFormatFromStrToEnum(format_str), new_abstract, device_shape_adaptively};
+    res_tensor->SetTensorInfo(tensor_info);
+    res_tensor->SetMetaType(kObjectTypeTensorType);
   }
   return res_tensor;
 }
@@ -166,7 +158,7 @@ bool CheckInputIsRealTupleFromCNode(const std::vector<mindspore::kernel::KernelO
 
 using InOutKernelTensors = std::pair<std::vector<KernelTensorPtr>, std::vector<KernelTensorPtr>>;
 inline InOutKernelTensors AbstractInOutFromCNode(const CNodePtr &cnode) {
-  // Makeup input KernelTensors, meta_types can be tensor, map_tensor, scalar, tuple, list.
+  // Makeup input KernelTensors, meta_types can be tensor, scalar, tuple, list.
   std::vector<KernelTensorPtr> input_tensors;
   auto real_input_types = AnfAlgo::GetAllInputDeviceTypes(cnode);
   size_t input_num = common::AnfAlgo::GetInputTensorNum(cnode);

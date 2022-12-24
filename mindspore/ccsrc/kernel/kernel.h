@@ -294,32 +294,6 @@ class BACKEND_EXPORT KernelTensor {
     meta_type_ = kObjectTypeList;
     meta_ = info;
   }
-  // get the number of elements in tuple, return -1 if it is dynamic.
-  int GetTupleElementNum() const {
-    if (meta_type_ == kObjectTypeTuple) {
-      TupleInfo info = std::get<TupleInfo>(meta_);
-      if (info.base_->dynamic_len()) {
-        return -1;
-      } else {
-        return info.base_->elements().size();
-      }
-    } else {
-      MS_EXCEPTION(TypeError) << "Expected meta_type is tuple, but got " << TypeIdToString(meta_type_) << ".";
-    }
-  }
-  // get the number of elements in list, return -1 if it is dynamic.
-  int GetListElementNum() const {
-    if (meta_type_ == kObjectTypeList) {
-      ListInfo info = std::get<ListInfo>(meta_);
-      if (info.base_->dynamic_len()) {
-        return -1;
-      } else {
-        return info.base_->elements().size();
-      }
-    } else {
-      MS_EXCEPTION(TypeError) << "Expected meta_type is list, but got " << TypeIdToString(meta_type_) << ".";
-    }
-  }
   // deprecated field for dynamic shape
   const ShapeVector &GetDeviceShapeAdaptively() const;
   void SetDeviceShapeAdaptively(const ShapeVector &device_shape_adaptively);
