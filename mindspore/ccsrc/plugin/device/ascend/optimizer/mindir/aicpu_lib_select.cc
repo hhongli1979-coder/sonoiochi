@@ -61,7 +61,6 @@ const AnfNodePtr AICpuLibSelectPass::Process(const FuncGraphPtr &graph, const An
                                                                mindspore::kMatrixInverseOpName,
                                                                mindspore::kMatrixLogarithmOpName,
                                                                mindspore::kMatrixSetDiagV3OpName,
-                                                               mindspore::kMaxUnpool2DOpName,
                                                                mindspore::kMaxUnpool2DGradOpName,
                                                                mindspore::kMirrorPadOpName,
                                                                mindspore::kMultinomialOpName,
