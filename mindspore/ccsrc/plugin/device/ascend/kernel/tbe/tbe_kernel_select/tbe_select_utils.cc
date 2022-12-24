@@ -27,6 +27,7 @@
 #include "include/common/utils/utils.h"
 #include "plugin/device/ascend/kernel/tbe/tbe_dynamic_shape_util.h"
 #include "utils/ms_context.h"
+#include "kernel/common_utils.h"
 
 namespace mindspore::kernel {
 namespace {
@@ -266,20 +267,40 @@ bool CheckHitTargetDtype(const std::map<TypeId, TypeId> &type_map, const TypeId 
 
   return true;
 }
-
 bool TagRaiseReduce(const std::shared_ptr<kernel::KernelBuildInfo> &kernel_build_info, const CNodePtr &cnode,
                     const std::map<TypeId, TypeId> &type_map) {
   // filte kernel info that unsupported raise or reduce datatype
   MS_EXCEPTION_IF_NULL(cnode);
   MS_EXCEPTION_IF_NULL(kernel_build_info);
-  for (size_t input_index = 0; input_index < kernel_build_info->GetInputNum(); ++input_index) {
-    auto in_dtype = common::AnfAlgo::GetPrevNodeOutputInferDataType(cnode, input_index);
-    auto device_dtype = kernel_build_info->GetInputDeviceType(input_index);
-    if (device_dtype == kNumberTypeFloat) {
-      device_dtype = kNumberTypeFloat32;
+
+  // Check input data type
+  auto primitive = common::AnfAlgo::GetCNodePrimitive(cnode);
+  MS_EXCEPTION_IF_NULL(primitive);
+  std::vector<int64_t> dyn_input_sizes = {};
+  if (primitive->HasAttr(kAttrDynInputSizes)) {
+    dyn_input_sizes = GetValue<std::vector<int64_t>>(primitive->GetAttr(kAttrDynInputSizes));
+  }
+  size_t kernel_input_index = 0;
+  for (size_t input_index = 0; input_index < common::AnfAlgo::GetInputTensorNum(cnode); ++input_index) {
+    auto input_node = cnode->inputs()[input_index + 1];
+    size_t input_tuple_num = 1;
+    if (!dyn_input_sizes.empty() && dyn_input_sizes[input_index] > 0) {
+      input_tuple_num = static_cast<size_t>(dyn_input_sizes[input_index]);
     }
-    if (!CheckHitTargetDtype(type_map, in_dtype, device_dtype)) {
-      return false;
+
+    for (size_t i = 0; i < input_tuple_num; ++i) {
+      if (kernel_input_index >= kernel_build_info->GetInputNum()) {
+        return false;
+      }
+      TypeId in_dtype = common::AnfAlgo::GetOutputInferDataType(input_node, i);
+      auto device_dtype = kernel_build_info->GetInputDeviceType(kernel_input_index);
+      if (device_dtype == kNumberTypeFloat) {
+        device_dtype = kNumberTypeFloat32;
+      }
+      if (!CheckHitTargetDtype(type_map, in_dtype, device_dtype)) {
+        return false;
+      }
+      ++kernel_input_index;
     }
   }
 
@@ -289,13 +310,185 @@ bool TagRaiseReduce(const std::shared_ptr<kernel::KernelBuildInfo> &kernel_build
     if (device_dtype == kNumberTypeFloat) {
       device_dtype = kNumberTypeFloat32;
     }
-
     if (!CheckHitTargetDtype(type_map, in_dtype, device_dtype)) {
       return false;
     }
   }
   return true;
 }
+/**
+bool TagRaiseReduce(const std::shared_ptr<kernel::KernelBuildInfo> &kernel_build_info, const CNodePtr &cnode,
+                    const std::map<TypeId, TypeId> &type_map) {
+  // filte kernel info that unsupported raise or reduce datatype
+  MS_EXCEPTION_IF_NULL(cnode);
+  MS_EXCEPTION_IF_NULL(kernel_build_info);
+
+  // Check input data type and object type
+  std::vector<kernel::KernelObjectType> new_inputs_kernel_object_type;
+  size_t kernel_index = 0;
+  for (size_t node_index = 0; node_index < common::AnfAlgo::GetInputTensorNum(cnode); ++node_index) {
+    // input num in kernel_build_info not match, too less
+    if (kernel_index >= kernel_build_info->GetInputNum()) {
+      return false;
+    }
+    kernel::KernelObjectType kernel_object_type = kernel_build_info->GetInputKernelObjectType(kernel_index);
+    auto input_kernel_with_index = common::AnfAlgo::GetPrevNodeOutput(cnode, node_index);
+    kernel::KernelObjectType node_object_type_ori =
+      kernel::TypeIdToKernelObjectType(AnfAlgo::GetInputObjectType(cnode, node_index));
+    if (kernel_object_type == kernel::KernelObjectType::TUPLE) {
+      // kernel=tupe, node!=tuple -> F
+      if (node_object_type_ori != kernel::KernelObjectType::TUPLE) {
+        return false;
+      }
+      // kernel=node=tuple -> T
+      // check dtype
+      auto in_dtype =
+        common::AnfAlgo::GetOutputInferDataType(input_kernel_with_index.first, input_kernel_with_index.second);
+      auto device_dtype = kernel_build_info->GetInputDeviceType(kernel_index);
+      if (device_dtype == kNumberTypeFloat) {
+        device_dtype = kNumberTypeFloat32;
+      }
+      if (!CheckHitTargetDtype(type_map, in_dtype, device_dtype)) {
+        return false;
+      }
+
+      kernel_index++;
+      new_inputs_kernel_object_type.push_back(kernel_object_type);
+      continue;
+    }
+    // kernel!=tuple, node!=tuple, checkout object type and dtype
+    if (node_object_type_ori != kernel::KernelObjectType::TUPLE) {
+      if (node_object_type_ori != kernel_object_type) {
+        return false;
+      }
+      auto in_dtype =
+        common::AnfAlgo::GetOutputInferDataType(input_kernel_with_index.first, input_kernel_with_index.second);
+      auto device_dtype = kernel_build_info->GetInputDeviceType(kernel_index);
+      if (device_dtype == kNumberTypeFloat) {
+        device_dtype = kNumberTypeFloat32;
+      }
+      if (!CheckHitTargetDtype(type_map, in_dtype, device_dtype)) {
+        return false;
+      }
+      kernel_index++;
+      new_inputs_kernel_object_type.push_back(kernel_object_type);
+      continue;
+    }
+    // kernel!=tuple, node=tuple, unfold and check, if True, set buildInfo's objectType as TUPLE_UNFOLD
+    auto input_node = common::AnfAlgo::GetInputNode(cnode, node_index);
+    auto tuple_abs = input_node->abstract()->cast<abstract::AbstractTuplePtr>();
+    auto items = tuple_abs->elements();
+    for (auto item : items) {
+      // input num in kernel_build_info not match, too less
+      if (kernel_index >= kernel_build_info->GetInputNum()) {
+        return false;
+      }
+
+      if (kernel::TypeIdToKernelObjectType(AnfAlgo::GetAbstractObjectType(item)) !=
+          kernel_build_info->GetInputKernelObjectType(kernel_index)) {
+        return false;
+      }
+      auto in_dtype = common::AnfAlgo::GetOutputInferDataType(input_kernel_with_index.first, kernel_index - node_index);
+      auto device_dtype = kernel_build_info->GetInputDeviceType(kernel_index);
+      if (device_dtype == kNumberTypeFloat) {
+        device_dtype = kNumberTypeFloat32;
+      }
+      if (!CheckHitTargetDtype(type_map, in_dtype, device_dtype)) {
+        return false;
+      }
+
+      ++kernel_index;
+    }
+    new_inputs_kernel_object_type.push_back(kernel::KernelObjectType::TUPLE_UNFOLD);
+  }
+  // input num in kernel_build_info not match, too much
+  if (kernel_index != kernel_build_info->GetInputNum()) {
+    return false;
+  }
+  kernel_build_info->SetInputsKernelObjectType(new_inputs_kernel_object_type);
+
+  // Check output data type
+
+  std::vector<kernel::KernelObjectType> new_outputs_kernel_object_type;
+  kernel_index = 0;
+  for (size_t node_index = 0; node_index < AnfAlgo::GetOutputTensorNum(cnode); ++node_index) {
+    if (kernel_index >= kernel_build_info->GetOutputNum()) {
+      return false;
+    }
+    kernel::KernelObjectType kernel_object_type = kernel_build_info->GetOutputKernelObjectType(kernel_index);
+    kernel::KernelObjectType node_object_type_ori =
+      kernel::TypeIdToKernelObjectType(AnfAlgo::GetAbstractObjectType(cnode->abstract()));
+    if (kernel_object_type == kernel::KernelObjectType::TUPLE) {
+      // kernel=tupe, node!=tuple -> F
+      if (node_object_type_ori != kernel::KernelObjectType::TUPLE) {
+        return false;
+      }
+      // kernel=node=tuple -> T
+      // check dtype
+      auto in_dtype = common::AnfAlgo::GetOutputInferDataType(cnode, node_index);
+      auto device_dtype = kernel_build_info->GetOutputDeviceType(kernel_index);
+      if (device_dtype == kNumberTypeFloat) {
+        device_dtype = kNumberTypeFloat32;
+      }
+      if (!CheckHitTargetDtype(type_map, in_dtype, device_dtype)) {
+        return false;
+      }
+
+      kernel_index++;
+      new_outputs_kernel_object_type.push_back(kernel_object_type);
+      continue;
+    }
+
+    // kernel!=tuple, node!=tuple, checkout object type and dtype
+    if (node_object_type_ori != kernel::KernelObjectType::TUPLE) {
+      if (node_object_type_ori != kernel_object_type) {
+        return false;
+      }
+      auto in_dtype = common::AnfAlgo::GetOutputInferDataType(cnode, node_index);
+      auto device_dtype = kernel_build_info->GetOutputDeviceType(kernel_index);
+      if (device_dtype == kNumberTypeFloat) {
+        device_dtype = kNumberTypeFloat32;
+      }
+      if (!CheckHitTargetDtype(type_map, in_dtype, device_dtype)) {
+        return false;
+      }
+      kernel_index++;
+      new_outputs_kernel_object_type.push_back(kernel_object_type);
+      continue;
+    }
+    // kernel!=tuple, node=tuple, unfold and check, if True, set buildInfo's objectType as TUPLE_UNFOLD
+    auto tuple_abs = cnode->abstract()->cast<abstract::AbstractTuplePtr>();
+    auto items = tuple_abs->elements();
+    for (auto item : items) {
+      // output num in kernel_build_info not match, too less
+      if (kernel_index >= kernel_build_info->GetOutputNum()) {
+        return false;
+      }
+
+      if (kernel::TypeIdToKernelObjectType(AnfAlgo::GetAbstractObjectType(item)) !=
+          kernel_build_info->GetOutputKernelObjectType(kernel_index)) {
+        return false;
+      }
+      auto in_dtype = common::AnfAlgo::GetOutputInferDataType(cnode, kernel_index - node_index);
+      auto device_dtype = kernel_build_info->GetOutputDeviceType(kernel_index);
+      if (device_dtype == kNumberTypeFloat) {
+        device_dtype = kNumberTypeFloat32;
+      }
+      if (!CheckHitTargetDtype(type_map, in_dtype, device_dtype)) {
+        return false;
+      }
+      ++kernel_index;
+    }
+    new_outputs_kernel_object_type.push_back(kernel::KernelObjectType::TUPLE_UNFOLD);
+  }
+  // output num in kernel_build_info not match, too much
+  if (kernel_index != kernel_build_info->GetOutputNum()) {
+    return false;
+  }
+  kernel_build_info->SetOutputsKernelObjectType(new_outputs_kernel_object_type);
+
+  return true;
+}*/
 
 std::vector<std::shared_ptr<kernel::KernelBuildInfo>> FilterRaisedOrReducePrecisionMatchedKernelInfo(
   const CNodePtr &cnode, const std::vector<std::shared_ptr<kernel::KernelBuildInfo>> &kernel_info_list,
