@@ -19,6 +19,22 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore::expander::bprop {
+namespace {
+bool IsLastAxis(const ShapeVector &shape, int64_t axis) {
+  if (axis == -1) {
+    return true;
+  }
+  if (IsDynamicRank(shape)) {
+    return false;
+  }
+  auto rank = SizeToLong(shape.size());
+  if (axis < 0) {
+    axis += rank;
+  }
+  return (axis == (rank - 1));
+}
+}  // namespace
+
 REG_BPROP_BUILDER("Conv2D").SetBody([](const BpropIRBuilder *ib) -> NodePtrList {
   auto x = ib->GetInput(kIndex0);
   auto w = ib->GetInput(kIndex1);
@@ -1009,6 +1025,11 @@ REG_BPROP_BUILDER("Softmax").SetBody([](const BpropIRBuilder *ib) -> NodePtrList
   auto x = ib->GetInput(kIndex0);
   auto out = ib->GetInput(kIndex1);
   auto dout = ib->GetInput(kIndex2);
+  auto shp = ib->GetShape(x);
+
+  if (IsLastAxis(shp, one_axis)) {
+    return {ib->Mul(out, ib->Sub(dout, ib->ReduceSum(ib->Mul(out, dout), ShapeVector{-1}, true)))};
+  }
 
   auto shape_func = [one_axis](const ShapeArray &inputs) -> ShapeArray {
     // inputs: {x_shape}
@@ -1021,11 +1042,11 @@ REG_BPROP_BUILDER("Softmax").SetBody([](const BpropIRBuilder *ib) -> NodePtrList
   };
 
   NodePtr reverse_axis;
-  MS_EXCEPTION_IF_NULL(x);
-  if (IsDynamicRank(x->shape())) {
+
+  if (IsDynamicRank(shp)) {
     reverse_axis = ib->ShapeCalc({x}, shape_func, infer_func)[0];
   } else {
-    reverse_axis = ib->Value(GetTransposeAxis(x->shape(), one_axis));
+    reverse_axis = ib->Value(GetTransposeAxis(shp, one_axis));
   }
   out = ib->Transpose(out, reverse_axis);
   dout = ib->Transpose(dout, reverse_axis);
