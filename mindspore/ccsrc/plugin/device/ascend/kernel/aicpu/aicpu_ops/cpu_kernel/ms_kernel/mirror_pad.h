@@ -43,7 +43,7 @@ class MirrorPadCpuKernel : public CpuKernel {
    * @return status if success
    */
   template <typename T>
-  uint32_t CheckAndInitParams(CpuKernelContext &ctx);
+  uint32_t CheckAndInitParams(const CpuKernelContext &ctx);
 
   /**
    * @brief padding
@@ -55,7 +55,7 @@ class MirrorPadCpuKernel : public CpuKernel {
   uint32_t MirrorPadCompute(T *input_data_ptr, T *output_data_ptr);
 
   template <typename T>
-  uint32_t DoCompute(CpuKernelContext &ctx);
+  uint32_t DoCompute(const CpuKernelContext &ctx);
 
  private:
   DataType data_type_;

@@ -58,7 +58,7 @@ uint32_t MatrixLogarithmCpuKernel::Compute(const CpuKernelContext &ctx) {
   }
   return KERNEL_STATUS_OK;
 }
-uint32_t MatrixLogarithmCpuKernel::MatrixLogarithmCheck(CpuKernelContext &ctx) {
+uint32_t MatrixLogarithmCpuKernel::MatrixLogarithmCheck(const CpuKernelContext &ctx) {
   auto input_0 = ctx.Input(0);
   auto output_0 = ctx.Output(0);
   KERNEL_CHECK_NULLPTR(input_0->GetTensorShape(), KERNEL_STATUS_PARAM_INVALID, "Get input x tensor shape failed.")
@@ -81,7 +81,7 @@ uint32_t MatrixLogarithmCpuKernel::MatrixLogarithmCheck(CpuKernelContext &ctx) {
   return KERNEL_STATUS_OK;
 }
 template <typename T>
-uint32_t MatrixLogarithmCpuKernel::MatrixLogarithmCompute(CpuKernelContext &ctx) {
+uint32_t MatrixLogarithmCpuKernel::MatrixLogarithmCompute(const CpuKernelContext &ctx) {
   auto input_x = reinterpret_cast<T *>(ctx.Input(0)->GetData());
   auto output_y = reinterpret_cast<T *>(ctx.Output(0)->GetData());
   std::vector<int64_t> shape_x = ctx.Input(0)->GetTensorShape()->GetDimSizes();

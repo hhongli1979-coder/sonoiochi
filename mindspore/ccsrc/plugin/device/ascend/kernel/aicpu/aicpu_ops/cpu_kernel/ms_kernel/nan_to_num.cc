@@ -30,7 +30,7 @@ const char *kNanToNum = "NanToNum";
 
 namespace aicpu {
 template <typename T>
-uint32_t NanToNumCpuKernel::NanToNumCompute(CpuKernelContext &ctx) {
+uint32_t NanToNumCpuKernel::NanToNumCompute(const CpuKernelContext &ctx) {
   T *x_addr = static_cast<T *>(ctx.Input(0)->GetData());
   auto y_addr = static_cast<T *>(ctx.Output(0)->GetData());
   auto attr_value_nan = ctx.GetAttr("nan");

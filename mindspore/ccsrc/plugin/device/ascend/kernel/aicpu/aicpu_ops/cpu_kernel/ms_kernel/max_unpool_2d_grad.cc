@@ -90,7 +90,7 @@ uint32_t MaxUnpool2DGradCpuKernel::Compute(const CpuKernelContext &ctx) {
   return KERNEL_STATUS_OK;
 }
 
-uint32_t MaxUnpool2DGradCpuKernel::MaxUnpool2DGradCheck(CpuKernelContext &ctx) {
+uint32_t MaxUnpool2DGradCpuKernel::MaxUnpool2DGradCheck(const CpuKernelContext &ctx) {
   DataType input0Type = ctx.Input(0)->GetDataType();
   DataType input1Type = ctx.Input(1)->GetDataType();
   DataType outputType = ctx.Output(0)->GetDataType();
@@ -122,7 +122,7 @@ uint32_t MaxUnpool2DGradCpuKernel::MaxUnpool2DGradCheck(CpuKernelContext &ctx) {
 }
 
 template <typename DATA_T, typename INDICES_T>
-uint32_t MaxUnpool2DGradCpuKernel::MaxUnpool2DGradCompute(CpuKernelContext &ctx) {
+uint32_t MaxUnpool2DGradCpuKernel::MaxUnpool2DGradCompute(const CpuKernelContext &ctx) {
   Tensor *grads = ctx.Input(1);
   Tensor *indices = ctx.Input(2);
   Tensor *output = ctx.Output(0);

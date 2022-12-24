@@ -53,7 +53,7 @@ inline float CalculateResizeScale(int64_t in_size, int64_t out_size, bool align_
                                          : in_size / static_cast<float>(out_size);
 }
 
-uint32_t ResizeNearestNeighborV2CpuKernel::ResizeNearestNeighborV2ParamCheck(CpuKernelContext &ctx) {
+uint32_t ResizeNearestNeighborV2CpuKernel::ResizeNearestNeighborV2ParamCheck(const CpuKernelContext &ctx) {
   KERNEL_HANDLE_ERROR(NormalCheck(ctx, kInputNum, kOutputNum), "[%s] check params failed.", kResizeNearestNeighborV2);
   Tensor *x_ptr = ctx.Input(0);
 
@@ -191,7 +191,7 @@ void ResizeNearestNeighborV2CpuKernel::InnerCompute(
 }
 
 template <typename T>
-uint32_t ResizeNearestNeighborV2CpuKernel::ResizeNearestNeighborV2Compute(CpuKernelContext &ctx) {
+uint32_t ResizeNearestNeighborV2CpuKernel::ResizeNearestNeighborV2Compute(const CpuKernelContext &ctx) {
   Tensor *input_x = ctx.Input(0);
   Tensor *output_y = ctx.Output(0);
   std::vector<int64_t> x_shape = input_x->GetTensorShape()->GetDimSizes();

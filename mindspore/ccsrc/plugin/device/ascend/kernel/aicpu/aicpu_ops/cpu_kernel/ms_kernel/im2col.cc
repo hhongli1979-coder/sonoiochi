@@ -46,7 +46,7 @@ bool VectorShapeAndValueCheck(std::vector<int64_t> &values) {
   return values.size() <= kValue2 && iter == values.end();
 }
 
-uint32_t Im2colCpuKernel::Im2colParamCheck(CpuKernelContext &ctx) {
+uint32_t Im2colCpuKernel::Im2colParamCheck(const CpuKernelContext &ctx) {
   KERNEL_HANDLE_ERROR(NormalCheck(ctx, kIm2colInputNum, kIm2colOutputNum), "[%s] check params failed.", kIm2col);
   // check the shape、format of input tensor x
   const Tensor *x = ctx.Input(0);
@@ -117,7 +117,7 @@ void Im2colCpuKernel::InnerCompute(
 }
 
 template <typename T>
-uint32_t Im2colCpuKernel::Im2colCompute(CpuKernelContext &ctx) {
+uint32_t Im2colCpuKernel::Im2colCompute(const CpuKernelContext &ctx) {
   Tensor *x = ctx.Input(0);
   Tensor *y = ctx.Output(0);
   auto y_col = reinterpret_cast<T *>(y->GetData());

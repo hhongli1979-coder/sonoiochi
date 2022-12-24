@@ -32,10 +32,10 @@ class MatrixSetDiagV3CpuKernel : public CpuKernel {
   virtual uint32_t Compute(const CpuKernelContext &ctx) override;
 
  private:
-  uint32_t CheckParam(CpuKernelContext &ctx);
+  uint32_t CheckParam(const CpuKernelContext &ctx);
 
   template <typename T>
-  uint32_t DoCompute(CpuKernelContext &ctx);
+  uint32_t DoCompute(const CpuKernelContext &ctx);
 };
 }  // namespace aicpu
 #endif

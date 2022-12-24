@@ -29,10 +29,10 @@ class HistogramDCpuKernel : public CpuKernel {
   uint32_t Compute(const CpuKernelContext &ctx) override;
 
  private:
-  uint32_t ParamCheck(CpuKernelContext &ctx);
+  uint32_t ParamCheck(const CpuKernelContext &ctx);
 
   template <typename T, typename InterType>
-  uint32_t DoCompute(CpuKernelContext &ctx);
+  uint32_t DoCompute(const CpuKernelContext &ctx);
 
   double min_attr = 0.0;
   double max_attr = 0.0;

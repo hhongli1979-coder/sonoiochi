@@ -33,13 +33,13 @@ class Im2colCpuKernel : public CpuKernel {
 
  private:
   template <typename T>
-  uint32_t Im2colCompute(CpuKernelContext &ctx);
+  uint32_t Im2colCompute(const CpuKernelContext &ctx);
   template <typename T>
   void InnerCompute(
     int64_t batch_idx, int64_t c_col,
     Eigen::TensorMap<Eigen::Tensor<T, kValue4, Eigen::RowMajor, Eigen::DenseIndex>, Eigen::Aligned> x_4d,
     Eigen::TensorMap<Eigen::Tensor<T, kValue4, Eigen::RowMajor, Eigen::DenseIndex>, Eigen::Aligned> y_4d);
-  uint32_t Im2colParamCheck(CpuKernelContext &ctx);
+  uint32_t Im2colParamCheck(const CpuKernelContext &ctx);
 
   std::vector<int64_t> ksizes;
   // default value for input attr

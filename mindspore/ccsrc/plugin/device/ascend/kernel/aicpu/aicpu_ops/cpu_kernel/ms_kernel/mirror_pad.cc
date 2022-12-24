@@ -43,7 +43,7 @@ int64_t offset_;
 
 namespace aicpu {
 template <typename T>
-uint32_t MirrorPadCpuKernel::CheckAndInitParams(CpuKernelContext &ctx) {
+uint32_t MirrorPadCpuKernel::CheckAndInitParams(const CpuKernelContext &ctx) {
   // check params
   attr_names.emplace_back("mode");
   KERNEL_HANDLE_ERROR(NormalCheck(ctx, kMirrotPadInputNum, kMirrotPadOutputNum, attr_names),
@@ -114,7 +114,7 @@ uint32_t MirrorPadCpuKernel::CheckAndInitParams(CpuKernelContext &ctx) {
 }
 
 template <typename T>
-uint32_t MirrorPadCpuKernel::DoCompute(CpuKernelContext &ctx) {
+uint32_t MirrorPadCpuKernel::DoCompute(const CpuKernelContext &ctx) {
   auto input_data_ptr = reinterpret_cast<T *>(ctx.Input(0)->GetData());
   auto output_data = reinterpret_cast<T *>(ctx.Output(0)->GetData());
   if (output_num_elements == ctx.Input(0)->NumElements() || dims_ == 0) {

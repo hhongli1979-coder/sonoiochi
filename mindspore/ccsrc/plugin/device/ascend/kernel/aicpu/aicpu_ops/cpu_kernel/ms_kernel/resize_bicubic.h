@@ -24,14 +24,14 @@
 namespace aicpu {
 
 template <typename T1, typename T2>
-uint32_t DoCompute(CpuKernelContext &ctx);
+uint32_t DoCompute(const CpuKernelContext &ctx);
 class ResizeBicubicCpuKernel : public CpuKernel {
  public:
   ~ResizeBicubicCpuKernel() = default;
   uint32_t Compute(const CpuKernelContext &ctx) override;
 
  private:
-  uint32_t GetInputAndCheck(CpuKernelContext &ctx);
+  uint32_t GetInputAndCheck(const CpuKernelContext &ctx);
 
   DataType dtype_ = DT_INT32;
 };

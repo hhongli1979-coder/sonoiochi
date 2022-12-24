@@ -31,10 +31,10 @@ class ResizeNearestNeighborV2GradCpuKernel : public CpuKernel {
   uint32_t Compute(const CpuKernelContext &ctx) override;
 
  private:
-  uint32_t ResizeNearestNeighborV2GradParamCheck(CpuKernelContext &ctx);
+  uint32_t ResizeNearestNeighborV2GradParamCheck(const CpuKernelContext &ctx);
 
   template <typename T>
-  uint32_t ResizeNearestNeighborV2GradCompute(CpuKernelContext &ctx);
+  uint32_t ResizeNearestNeighborV2GradCompute(const CpuKernelContext &ctx);
 
   template <typename T>
   void InnerCompute(

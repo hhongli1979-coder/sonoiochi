@@ -32,7 +32,7 @@ const int64_t kParallelDataNum = 64 * 1024;
 }  // namespace
 
 namespace aicpu {
-uint32_t MatrixSetDiagV3CpuKernel::CheckParam(CpuKernelContext &ctx) {
+uint32_t MatrixSetDiagV3CpuKernel::CheckParam(const CpuKernelContext &ctx) {
   // check params
   KERNEL_HANDLE_ERROR(NormalCheck(ctx, kInputNum, kOutputNum), "check input and output number failed.");
   Tensor *input_tensor = ctx.Input(0);
@@ -65,7 +65,7 @@ uint32_t MatrixSetDiagV3CpuKernel::CheckParam(CpuKernelContext &ctx) {
 }
 
 template <typename T>
-uint32_t MatrixSetDiagV3CpuKernel::DoCompute(CpuKernelContext &ctx) {
+uint32_t MatrixSetDiagV3CpuKernel::DoCompute(const CpuKernelContext &ctx) {
   Tensor *input_tensor = ctx.Input(0);
   auto input_shape = input_tensor->GetTensorShape();
   int64_t input_dims = input_shape->GetDims();

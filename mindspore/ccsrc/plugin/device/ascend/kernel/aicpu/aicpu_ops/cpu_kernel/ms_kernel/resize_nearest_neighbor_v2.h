@@ -31,9 +31,9 @@ class ResizeNearestNeighborV2CpuKernel : public CpuKernel {
   uint32_t Compute(const CpuKernelContext &ctx) override;
 
  private:
-  uint32_t ResizeNearestNeighborV2ParamCheck(CpuKernelContext &ctx);
+  uint32_t ResizeNearestNeighborV2ParamCheck(const CpuKernelContext &ctx);
   template <typename T>
-  uint32_t ResizeNearestNeighborV2Compute(CpuKernelContext &ctx);
+  uint32_t ResizeNearestNeighborV2Compute(const CpuKernelContext &ctx);
   template <typename T>
   void InnerCompute(
     Eigen::Index b, Eigen::Index y,

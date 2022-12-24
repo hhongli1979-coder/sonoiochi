@@ -62,7 +62,7 @@ const int64_t kParallelDataNumMid = 35 * 1024;
 }  // namespace
 
 namespace aicpu {
-uint32_t HistogramDCpuKernel::ParamCheck(CpuKernelContext &ctx) {
+uint32_t HistogramDCpuKernel::ParamCheck(const CpuKernelContext &ctx) {
   // check input number and output number
   KERNEL_HANDLE_ERROR(NormalCheck(ctx, kHistogramDInputNum, kHistogramDOutputNum), "[%s] check params failed.",
                       kHistogramD);
@@ -74,7 +74,7 @@ uint32_t HistogramDCpuKernel::ParamCheck(CpuKernelContext &ctx) {
 }
 
 template <typename T, typename InterType>
-uint32_t HistogramDCpuKernel::DoCompute(CpuKernelContext &ctx) {
+uint32_t HistogramDCpuKernel::DoCompute(const CpuKernelContext &ctx) {
   Tensor *x = ctx.Input(0);
   Tensor *y = ctx.Output(0);
   auto x_data = reinterpret_cast<T *>(x->GetData());

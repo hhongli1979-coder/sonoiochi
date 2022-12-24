@@ -51,7 +51,7 @@ inline float CalculateResizeScale(int64_t in_size, int64_t out_size, bool align_
                                          : in_size / static_cast<float>(out_size);
 }
 
-uint32_t ResizeNearestNeighborV2GradCpuKernel::ResizeNearestNeighborV2GradParamCheck(CpuKernelContext &ctx) {
+uint32_t ResizeNearestNeighborV2GradCpuKernel::ResizeNearestNeighborV2GradParamCheck(const CpuKernelContext &ctx) {
   KERNEL_HANDLE_ERROR(NormalCheck(ctx, kInputNum, kOutputNum), "[%s] check params failed.",
                       kResizeNearestNeighborV2Grad);
   Tensor *grads_ptr = ctx.Input(0);
@@ -141,7 +141,7 @@ uint32_t ResizeNearestNeighborV2GradCpuKernel::Compute(const CpuKernelContext &c
 }
 
 template <typename T>
-uint32_t ResizeNearestNeighborV2GradCpuKernel::ResizeNearestNeighborV2GradCompute(CpuKernelContext &ctx) {
+uint32_t ResizeNearestNeighborV2GradCpuKernel::ResizeNearestNeighborV2GradCompute(const CpuKernelContext &ctx) {
   Tensor *input_grads = ctx.Input(0);
   Tensor *output_y = ctx.Output(0);
   std::vector<int64_t> grads_shape = input_grads->GetTensorShape()->GetDimSizes();

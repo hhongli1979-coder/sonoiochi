@@ -29,7 +29,7 @@ class NanToNumCpuKernel : public CpuKernel {
 
  private:
   template <typename T>
-  uint32_t NanToNumCompute(CpuKernelContext &ctx);
+  uint32_t NanToNumCompute(const CpuKernelContext &ctx);
 };
 }  // namespace aicpu
 #endif

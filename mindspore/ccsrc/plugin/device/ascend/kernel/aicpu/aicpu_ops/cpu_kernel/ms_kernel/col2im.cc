@@ -69,7 +69,7 @@ static inline T div_rtn(T x, T y) {
   return q;
 }
 
-uint32_t Col2imCpuKernel::Col2imParamCheck(CpuKernelContext &ctx) {
+uint32_t Col2imCpuKernel::Col2imParamCheck(const CpuKernelContext &ctx) {
   KERNEL_HANDLE_ERROR(NormalCheck(ctx, kCol2imInputNum, kCol2imOutputNum), "[%s] check params failed.", kCol2im);
   Tensor *input_ = ctx.Input(0);
   Tensor *output_size_ = ctx.Input(1);
@@ -180,7 +180,7 @@ void Col2imCpuKernel::InnerCompute(int64_t c_col, int64_t input_offset, int64_t 
 }
 
 template <typename T>
-uint32_t Col2imCpuKernel::Col2imCompute(CpuKernelContext &ctx) {
+uint32_t Col2imCpuKernel::Col2imCompute(const CpuKernelContext &ctx) {
   Tensor *input_ = ctx.Input(0);
   Tensor *output_size_ = ctx.Input(1);
   Tensor *output_ = ctx.Output(0);
