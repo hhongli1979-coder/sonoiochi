@@ -20,7 +20,6 @@
 #include <future>
 
 namespace mindspore::lite {
-
 template <typename T>
 class PersistFuture {
  public:
