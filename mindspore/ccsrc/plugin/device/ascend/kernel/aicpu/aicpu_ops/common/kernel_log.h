@@ -127,6 +127,7 @@ bool CheckLogLevel(int log_level_check);
     return errorCode;                                      \
   }
 
+<<<<<<< HEAD
 #define KERNEL_CHECK_ASSIGN_64S_MULTI(A, B, result, errorCode)              \
   do {                                                                      \
     if ((A) != 0 && (B) != 0 && ((INT64_MAX) / (A)) <= (B)) {               \
@@ -155,5 +156,31 @@ bool CheckLogLevel(int log_level_check);
   if (!(condition)) {                                   \
     execExpr;                                           \
   }
+=======
+#define KERNEL_CHECK_ASSIGN_64S_MULTI(A, B, result, errorCode)            \
+  if ((A) != 0 && (B) != 0 && ((INT64_MAX) / (A)) <= (B)) {               \
+    AICPU_LOGE("Integer reversed multiA: %llu * multiB: %llu", (A), (B)); \
+    return errorCode;                                                     \
+  }                                                                       \
+  (result) = ((A) * (B));
+
+#define KERNEL_CHECK_FALSE_VOID(condition, logText...)        \
+  if (!(condition)) {                                         \
+    AICPU_LOGE(logText);                                \
+    return;                                                   \
+  }
+
+#define KERNEL_HANDLE_ERROR(expression, logText...) {         \
+    uint32_t ret = expression;                                \
+    if (ret != static_cast<uint32_t>(KERNEL_STATUS_OK)) {     \
+      AICPU_LOGE(logText);                              \
+      return ret;                                             \
+    }                                                         \
+  }
+
+#define KERNEL_CHECK_FALSE_EXEC(condition, execExpr...) if (!(condition)) {                                \
+        execExpr;                                 \
+    }
+>>>>>>> ebb03971ed (add cpu_kernel base.)
 }  // namespace aicpu
 #endif  // AICPU_OPS_AICPU_COMMON_KERNEL_LOG_H_

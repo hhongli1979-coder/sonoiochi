@@ -16,7 +16,11 @@
 #ifndef AICPU_CONTEXT_COMMON_DEVICE_H
 #define AICPU_CONTEXT_COMMON_DEVICE_H
 
+<<<<<<< HEAD
 #include "cpu_kernel/common/sharder.h"
+=======
+#include "sharder.h"
+>>>>>>> ebb03971ed (add cpu_kernel base.)
 
 namespace aicpu {
 class Device {

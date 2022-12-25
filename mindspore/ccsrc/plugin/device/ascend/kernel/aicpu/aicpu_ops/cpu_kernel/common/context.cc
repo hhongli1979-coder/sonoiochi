@@ -13,6 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+<<<<<<< HEAD
 #include "cpu_kernel/inc/cpu_context.h"
 #include "aicpu_sharder/aicpu_context.h"
 #include "cpu_kernel/common/cpu_node_def.h"
@@ -22,6 +23,17 @@
 #include "proto/cpu_node_def.pb.h"
 #include "cpu_kernel/common/sharder.h"
 #include "cpu_kernel/common/status.h"
+=======
+#include "cpu_context.h"
+#include "aicpu_context.h"
+#include "cpu_node_def.h"
+#include "device.h"
+#include "kernel_log.h"
+#include "proto/cpu_attr.pb.h"
+#include "proto/cpu_node_def.pb.h"
+#include "sharder.h"
+#include "status.h"
+>>>>>>> ebb03971ed (add cpu_kernel base.)
 
 namespace aicpu {
 CpuKernelContext::CpuKernelContext(DeviceType type) {

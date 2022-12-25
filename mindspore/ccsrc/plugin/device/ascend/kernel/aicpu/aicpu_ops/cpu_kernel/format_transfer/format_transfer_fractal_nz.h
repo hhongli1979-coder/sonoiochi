@@ -16,26 +16,46 @@
 #ifndef AICPU_KERNELS_HOST_FORMAT_TRANSFER_FORMAT_TRANSFERS_FORMAT_TRANSFER_FRACTAL_NZ_H_
 #define AICPU_KERNELS_HOST_FORMAT_TRANSFER_FORMAT_TRANSFERS_FORMAT_TRANSFER_FRACTAL_NZ_H_
 
+<<<<<<< HEAD
 #include <vector>
 
 #include "cpu_kernel/format_transfer/register_format_transfer.h"
+=======
+#include "register_format_transfer.h"
+>>>>>>> ebb03971ed (add cpu_kernel base.)
 
 namespace aicpu {
 namespace formats {
 // transfer from nd to nz
 class FormatTransferFractalNz : public FormatTransfer {
  public:
+<<<<<<< HEAD
   uint32_t TransFormat(const TransArgs &args, TransResult *result) override;
   uint32_t TransShape(Format src_format, const std::vector<int64_t> &src_shape, DataType data_type, Format dst_format,
                       std::vector<int64_t> *dst_shape, int64_t groups) override;
+=======
+  uint32_t TransFormat(const TransArgs &args, TransResult &result) override;
+  uint32_t TransShape(Format src_format, const std::vector<int64_t> &src_shape,
+                      DataType data_type, Format dst_format,
+                      std::vector<int64_t> &dst_shape,
+                      int64_t groups) override;
+>>>>>>> ebb03971ed (add cpu_kernel base.)
 };
 
 // transfer nz to nd
 class FormatTransferFractalNzND : public FormatTransfer {
  public:
+<<<<<<< HEAD
   uint32_t TransFormat(const TransArgs &args, TransResult *result) override;
   uint32_t TransShape(Format src_format, const std::vector<int64_t> &src_shape, DataType data_type, Format dst_format,
                       std::vector<int64_t> *dst_shape, int64_t groups) override;
+=======
+  uint32_t TransFormat(const TransArgs &args, TransResult &result) override;
+  uint32_t TransShape(Format src_format, const std::vector<int64_t> &src_shape,
+                      DataType data_type, Format dst_format,
+                      std::vector<int64_t> &dst_shape,
+                      int64_t groups) override;
+>>>>>>> ebb03971ed (add cpu_kernel base.)
 };
 }  // namespace formats
 }  // namespace aicpu

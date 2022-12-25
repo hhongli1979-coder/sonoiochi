@@ -13,8 +13,13 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+<<<<<<< HEAD
 #include "cpu_kernel/inc/cpu_tensor_shape.h"
 #include "cpu_kernel/cpu_proto/tensor_shape_impl.h"
+=======
+#include "cpu_tensor_shape.h"
+#include "tensor_shape_impl.h"
+>>>>>>> ebb03971ed (add cpu_kernel base.)
 
 namespace aicpu {
 TensorShape::TensorShape(TensorShapeImpl *tensorShape) : impl_(tensorShape) {}
@@ -63,4 +68,8 @@ int64_t TensorShape::GetDimSize(int32_t index) const { return impl_->GetDimSize(
  * get data elements number.
  */
 int64_t TensorShape::NumElements() const { return impl_->NumElements(); }
+<<<<<<< HEAD
 }  // namespace aicpu
+=======
+}  // namespace aicpu
+>>>>>>> ebb03971ed (add cpu_kernel base.)

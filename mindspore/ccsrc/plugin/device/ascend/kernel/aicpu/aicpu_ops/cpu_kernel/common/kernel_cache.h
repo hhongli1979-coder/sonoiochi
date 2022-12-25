@@ -16,16 +16,27 @@
 #ifndef AICPU_CONTEXT_COMMON_KERNEL_CACHE_H
 #define AICPU_CONTEXT_COMMON_KERNEL_CACHE_H
 
+<<<<<<< HEAD
 #include <cstdint>
+=======
+#include <stdint.h>
+>>>>>>> ebb03971ed (add cpu_kernel base.)
 
 #include <list>
 #include <memory>
 #include <unordered_map>
+<<<<<<< HEAD
 #include <utility>
 #include <mutex>
 
 #include "mindspore/ccsrc/plugin/device/ascend/kernel/aicpu/aicpu_ops/common/kernel_log.h"
 #include "cpu_kernel/common/device_cpu_kernel.h"
+=======
+#include <mutex>
+
+#include "kernel_log.h"
+#include "device_cpu_kernel.h"
+>>>>>>> ebb03971ed (add cpu_kernel base.)
 
 namespace aicpu {
 template <class T>
@@ -142,7 +153,11 @@ class KernelCache {
   /*
    * get all kernel cache
    * @return std::list<std::pair<uint64_t, std::shared_ptr<T>>>: all cache,
+<<<<<<< HEAD
    * pair<kernel id, cache>
+=======
+   * pair<kernel id, cahce>
+>>>>>>> ebb03971ed (add cpu_kernel base.)
    */
   std::list<std::pair<uint64_t, std::shared_ptr<T>>> GetAllKernelCache() { return kernel_cache_; }
 
@@ -159,8 +174,13 @@ class KernelCache {
   uint32_t capacity_;  // lru capacity
   std::mutex kernel_mutex_;
   std::list<std::pair<uint64_t, std::shared_ptr<T>>> kernel_cache_;  // all kernel cache, key is kernel id
+<<<<<<< HEAD
   std::unordered_map<uint64_t, typename std::list<std::pair<uint64_t, std::shared_ptr<T>>>::iterator>
     kernel_cache_iter_;
+=======
+  std::unordered_map<uint64_t,
+                     typename std::list<std::pair<uint64_t, std::shared_ptr<T>>>::iterator> kernel_cache_iter_;
+>>>>>>> ebb03971ed (add cpu_kernel base.)
 };
 }  // namespace aicpu
 #endif  // AICPU_CONTEXT_COMMON_KERNEL_CACHE_H

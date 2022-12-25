@@ -20,7 +20,11 @@
 #include <memory>
 #include <vector>
 
+<<<<<<< HEAD
 #include "cpu_kernel/inc/cpu_types.h"
+=======
+#include "cpu_types.h"
+>>>>>>> ebb03971ed (add cpu_kernel base.)
 
 namespace aicpu {
 namespace formats {
@@ -48,9 +52,18 @@ struct TransResult {
 class FormatTransfer {
  public:
   virtual ~FormatTransfer() = default;
+<<<<<<< HEAD
   virtual uint32_t TransFormat(const TransArgs &args, TransResult *result) = 0;
   virtual uint32_t TransShape(Format src_format, const std::vector<int64_t> &src_shape, DataType data_type,
                               Format dst_format, std::vector<int64_t> *dst_shape, int64_t groups) = 0;
+=======
+  virtual uint32_t TransFormat(const TransArgs &args, TransResult &result) = 0;
+  virtual uint32_t TransShape(Format src_format,
+                              const std::vector<int64_t> &src_shape,
+                              DataType data_type, Format dst_format,
+                              std::vector<int64_t> &dst_shape,
+                              int64_t groups) = 0;
+>>>>>>> ebb03971ed (add cpu_kernel base.)
 };
 
 using FormatTransferBuilder = std::function<std::shared_ptr<FormatTransfer>()>;
@@ -61,10 +74,19 @@ class FormatTransferRegister {
   ~FormatTransferRegister() = default;
 };
 
+<<<<<<< HEAD
 #define REGISTER_FORMAT_TRANSFER(TransferClass, format1, format2)                    \
   namespace {                                                                        \
   FormatTransferRegister format_transfer_register_##TransferClass##format1##format2( \
     []() { return std::make_shared<TransferClass>(); }, format1, format2);           \
+=======
+#define REGISTER_FORMAT_TRANSFER(TransferClass, format1, format2)      \
+  namespace {                                                          \
+  FormatTransferRegister                                               \
+      format_transfer_register_##TransferClass##format1##format2(      \
+          []() { return std::make_shared<TransferClass>(); }, format1, \
+          format2);                                                    \
+>>>>>>> ebb03971ed (add cpu_kernel base.)
   }
 
 /**
@@ -78,4 +100,8 @@ std::shared_ptr<FormatTransfer> BuildFormatTransfer(const TransArgs &args);
 bool FormatTransferExists(const TransArgs &args);
 }  // namespace formats
 }  // namespace aicpu
+<<<<<<< HEAD
 #endif
+=======
+#endif
+>>>>>>> ebb03971ed (add cpu_kernel base.)

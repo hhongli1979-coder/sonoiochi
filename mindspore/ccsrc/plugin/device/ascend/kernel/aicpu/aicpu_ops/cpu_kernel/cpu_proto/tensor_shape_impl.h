@@ -19,7 +19,11 @@
 #include <memory>
 #include <vector>
 
+<<<<<<< HEAD
 #include "cpu_kernel/inc/cpu_types.h"
+=======
+#include "cpu_types.h"
+>>>>>>> ebb03971ed (add cpu_kernel base.)
 #include "proto/cpu_tensor_shape.pb.h"
 
 namespace aicpu {
@@ -27,7 +31,11 @@ class TensorShapeImpl {
   friend class CpuKernelUtils;
 
  public:
+<<<<<<< HEAD
   explicit TensorShapeImpl(
+=======
+  TensorShapeImpl(
+>>>>>>> ebb03971ed (add cpu_kernel base.)
     aicpuops::TensorShape *shape,
     std::function<void(aicpuops::TensorShape *)> del_func = [](aicpuops::TensorShape *p) {})
       : tensor_shape_(shape, del_func) {}

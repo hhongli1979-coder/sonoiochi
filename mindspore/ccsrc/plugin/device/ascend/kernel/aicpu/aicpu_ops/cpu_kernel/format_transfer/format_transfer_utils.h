@@ -17,6 +17,7 @@
 #ifndef AICPU_KERNELS_HOST_FORMAT_TRANSFER_FORMAT_TRANSFER_UTILS_H_
 #define AICPU_KERNELS_HOST_FORMAT_TRANSFER_FORMAT_TRANSFER_UTILS_H_
 
+<<<<<<< HEAD
 #include <memory>
 #include <string>
 #include <vector>
@@ -46,6 +47,41 @@ void copy_data(const uint8_t *input_data, std::shared_ptr<uint8_t> dst, int64_t 
 
 KernelStatus GetFormatDim(int64_t *d_dim, int64_t *h_dim, int64_t *w_dim, int64_t *c_dim, int64_t *n_dim,
                           const Format &input_format, const std::vector<int64_t> &dims);
+=======
+#include <string>
+#include <vector>
+#include "status.h"
+#include "register_format_transfer.h"
+
+namespace aicpu {
+namespace formats {
+static const int kCubeSize = 16;
+static const int kNiSize = 16;
+static const int64_t kShapeItemNumMAX = 1024UL * 1024UL * 1024UL * 1024UL;
+int64_t Lcm(int64_t a, int64_t b);
+bool IsShapeValid(const std::vector<int64_t> &shape);
+
+bool CheckShapeValid(const std::vector<int64_t> &shape,
+                     const int64_t expect_dims);
+
+int64_t GetCubeSizeByDataType(DataType data_type);
+
+bool IsTransShapeSrcCorrect(const TransArgs &args,
+                            std::vector<int64_t> &expect_shape);
+
+bool IsTransShapeDstCorrect(const TransArgs &args,
+                            std::vector<int64_t> &expect_shape);
+
+int64_t GetItemNumByShape(const std::vector<int64_t> &shape);
+
+void copy_data(const uint8_t *input_data, std::shared_ptr<uint8_t> dst,
+               int64_t src_index, int64_t dst_index, int64_t data_size);
+
+KernelStatus GetFormatDim(int64_t &d_dim, int64_t &h_dim, int64_t &w_dim,
+                          int64_t &c_dim, int64_t &n_dim,
+                          const Format &input_format,
+                          const std::vector<int64_t> &dims);
+>>>>>>> ebb03971ed (add cpu_kernel base.)
 KernelStatus CheckDimOri(int64_t cin_ori, int64_t cout_ori);
 
 template <typename T>
@@ -63,7 +99,11 @@ T Ceil(T n1, T n2) {
  * @param result
  * @return
  */
+<<<<<<< HEAD
 uint32_t TransFormat(const TransArgs &args, TransResult *result);
+=======
+uint32_t TransFormat(const TransArgs &args, TransResult &result);
+>>>>>>> ebb03971ed (add cpu_kernel base.)
 }  // namespace formats
 }  // namespace aicpu
 #endif  // AICPU_KERNELS_HOST_FORMAT_TRANSFER_FORMAT_TRANSFER_UTILS_H_

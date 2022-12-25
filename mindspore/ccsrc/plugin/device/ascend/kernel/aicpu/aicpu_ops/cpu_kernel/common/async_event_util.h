@@ -18,6 +18,7 @@
 #define AICPU_CONTEXT_COMMON_ASYNC_EVENT_H_
 
 #include <functional>
+<<<<<<< HEAD
 #include "aicpu_sharder/aicpu_context.h"
 
 namespace aicpu {
@@ -27,6 +28,18 @@ using RegEventCbFunc = bool (*)(const uint32_t event_id, const uint32_t sub_even
 using RegEventCbWithTimesFunc = bool (*)(const uint32_t event_id, const uint32_t sub_event_id,
                                          const std::function<void(void *)> &cb, const int32_t times);
 using UnregEventCbFunc = void (*)(const uint32_t event_id, const uint32_t sub_event_id);
+=======
+#include "aicpu_context.h"
+
+namespace aicpu {
+typedef void (*NotifyWaitFunc)(void *notify_param, const uint32_t param_len);
+typedef bool (*RegEventCbFunc)(const uint32_t event_id, const uint32_t sub_event_id,
+                               const std::function<void(void *)> &cb);
+typedef bool (*RegEventCbWithTimesFunc)(const uint32_t event_id, const uint32_t sub_event_id,
+                                        const std::function<void(void *)> &cb, const int32_t times);
+typedef void (*UnregEventCbFunc)(const uint32_t event_id, const uint32_t sub_event_id);
+
+>>>>>>> ebb03971ed (add cpu_kernel base.)
 class AsyncEventUtil {
  public:
   static AsyncEventUtil &GetInstance();
@@ -53,4 +66,8 @@ class AsyncEventUtil {
   UnregEventCbFunc unreg_event_cb_func_;
 };
 }  // namespace aicpu
+<<<<<<< HEAD
 #endif  // AICPU_CONTEXT_COMMON_ASYNC_EVENT_H_
+=======
+#endif  // AICPU_CONTEXT_COMMON_ASYNC_EVENT_H_
+>>>>>>> ebb03971ed (add cpu_kernel base.)

@@ -13,6 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+<<<<<<< HEAD
 
 #include "cpu_kernel/common/device.h"
 
@@ -23,6 +24,17 @@
 
 namespace aicpu {
 Device::Device(DeviceType device) : device_(device), sharder_(InitSharder(device)) {}
+=======
+#include "device.h"
+
+#include <new>
+
+#include "device_sharder.h"
+#include "host_sharder.h"
+
+namespace aicpu {
+Device::Device(DeviceType device) : device_(device), sharder_(InitSharder(device)){};
+>>>>>>> ebb03971ed (add cpu_kernel base.)
 
 Device::~Device() {
   if (sharder_ != nullptr) {

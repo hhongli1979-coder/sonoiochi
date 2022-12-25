@@ -5,14 +5,23 @@
 
 #ifndef CPU_KERNELS_CONTEXT_H
 #define CPU_KERNELS_CONTEXT_H
+<<<<<<< HEAD
 #include <memory>
+=======
+>>>>>>> ebb03971ed (add cpu_kernel base.)
 #include <string>
 #include <unordered_map>
 #include <vector>
 
+<<<<<<< HEAD
 #include "cpu_kernel/inc/cpu_types.h"
 #include "cpu_kernel/inc/cpu_tensor.h"
 #include "cpu_kernel/inc/cpu_attr_value.h"
+=======
+#include "cpu_types.h"
+#include "cpu_tensor.h"
+#include "cpu_attr_value.h"
+>>>>>>> ebb03971ed (add cpu_kernel base.)
 
 namespace aicpu {
 class Device;

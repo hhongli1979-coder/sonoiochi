@@ -19,8 +19,13 @@
 #include <string>
 #include <unordered_map>
 
+<<<<<<< HEAD
 #include "cpu_kernel/inc/cpu_attr_value.h"
 #include "cpu_kernel/inc/cpu_tensor.h"
+=======
+#include "cpu_attr_value.h"
+#include "cpu_tensor.h"
+>>>>>>> ebb03971ed (add cpu_kernel base.)
 
 namespace aicpu {
 class NodeDefImpl;
@@ -41,7 +46,11 @@ class AICPU_VISIBILITY NodeDef {
    * serialize string to node def.
    * @return bool: true->success, false->failed
    */
+<<<<<<< HEAD
   bool SerializeToString(std::string *str) const;
+=======
+  bool SerializeToString(std::string &str) const;
+>>>>>>> ebb03971ed (add cpu_kernel base.)
 
   /*
    * set op type to node def.

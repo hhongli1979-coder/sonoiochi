@@ -13,10 +13,18 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+<<<<<<< HEAD
 #include "cpu_kernel/format_transfer/register_format_transfer.h"
 
 #include <map>
 #include <utility>
+=======
+#include "register_format_transfer.h"
+
+#include <map>
+
+using namespace std;
+>>>>>>> ebb03971ed (add cpu_kernel base.)
 
 namespace aicpu {
 namespace formats {
@@ -25,7 +33,11 @@ struct FormatTransferRegistry {
   void RegisterBuilder(Format src, Format dst, FormatTransferBuilder builder) {
     src_dst_builder[src][dst] = move(builder);
   }
+<<<<<<< HEAD
   std::map<Format, std::map<Format, FormatTransferBuilder>> src_dst_builder;
+=======
+  map<Format, map<Format, FormatTransferBuilder>> src_dst_builder;
+>>>>>>> ebb03971ed (add cpu_kernel base.)
 };
 
 FormatTransferRegistry &GetFormatTransferRegistry() {
@@ -34,11 +46,20 @@ FormatTransferRegistry &GetFormatTransferRegistry() {
 }
 }  // namespace
 
+<<<<<<< HEAD
 FormatTransferRegister::FormatTransferRegister(FormatTransferBuilder builder, Format src, Format dst) {
   GetFormatTransferRegistry().RegisterBuilder(src, dst, move(builder));
 }
 
 std::shared_ptr<FormatTransfer> BuildFormatTransfer(const TransArgs &args) {
+=======
+FormatTransferRegister::FormatTransferRegister(FormatTransferBuilder builder,
+                                               Format src, Format dst) {
+  GetFormatTransferRegistry().RegisterBuilder(src, dst, move(builder));
+}
+
+shared_ptr<FormatTransfer> BuildFormatTransfer(const TransArgs &args) {
+>>>>>>> ebb03971ed (add cpu_kernel base.)
   auto &registry = GetFormatTransferRegistry();
   auto dst_builder = registry.src_dst_builder.find(args.src_format);
   if (dst_builder == registry.src_dst_builder.end()) {
@@ -60,4 +81,8 @@ bool FormatTransferExists(const TransArgs &args) {
   return dst_builder->second.count(args.dst_format) > 0;
 }
 }  // namespace formats
+<<<<<<< HEAD
 }  // namespace aicpu
+=======
+}  // namespace aicpu
+>>>>>>> ebb03971ed (add cpu_kernel base.)

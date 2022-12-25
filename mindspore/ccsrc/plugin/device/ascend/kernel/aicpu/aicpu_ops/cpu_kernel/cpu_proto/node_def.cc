@@ -13,8 +13,13 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+<<<<<<< HEAD
 #include "cpu_kernel/common/cpu_node_def.h"
 #include "cpu_kernel/cpu_proto/node_def_impl.h"
+=======
+#include "cpu_node_def.h"
+#include "node_def_impl.h"
+>>>>>>> ebb03971ed (add cpu_kernel base.)
 
 namespace aicpu {
 NodeDef::NodeDef(NodeDefImpl *impl) : impl_(impl) {}
@@ -27,7 +32,11 @@ bool NodeDef::ParseFromString(const std::string &str) { return impl_->ParseFromS
 /*
  * serialize string to node def.
  */
+<<<<<<< HEAD
 bool NodeDef::SerializeToString(std::string *str) const { return impl_->SerializeToString(str); }
+=======
+bool NodeDef::SerializeToString(std::string &str) const { return impl_->SerializeToString(str); }
+>>>>>>> ebb03971ed (add cpu_kernel base.)
 
 /*
  * set op type to node def.

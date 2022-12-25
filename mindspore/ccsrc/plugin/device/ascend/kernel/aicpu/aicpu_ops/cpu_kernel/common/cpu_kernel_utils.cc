@@ -13,6 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+<<<<<<< HEAD
 #include <string>
 #include "cpu_kernel/common/cpu_kernel_utils.h"
 
@@ -24,6 +25,18 @@
 #include "cpu_kernel/common/status.h"
 #include "cpu_kernel/cpu_proto/tensor_impl.h"
 #include "cpu_kernel/cpu_proto/tensor_shape_impl.h"
+=======
+#include "cpu_kernel_utils.h"
+
+#include "attr_value_impl.h"
+#include "device.h"
+#include "kernel_log.h"
+#include "node_def_impl.h"
+#include "sharder.h"
+#include "status.h"
+#include "tensor_impl.h"
+#include "tensor_shape_impl.h"
+>>>>>>> ebb03971ed (add cpu_kernel base.)
 
 namespace aicpu {
 /*
@@ -74,9 +87,15 @@ std::string CpuKernelUtils::GetTensorName(const Tensor *tensor) {
 /*
  * set tensor name.
  */
+<<<<<<< HEAD
 void CpuKernelUtils::SetTensorName(const std::string &name, std::shared_ptr<Tensor> *tensor) {
   KERNEL_LOG_INFO("Set tensor name[%s]", name.c_str());
   auto impl = GetImpl(tensor->get());
+=======
+void CpuKernelUtils::SetTensorName(const std::string &name, std::shared_ptr<Tensor> &tensor) {
+  KERNEL_LOG_INFO("Set tensor name[%s]", name.c_str());
+  auto impl = GetImpl(tensor.get());
+>>>>>>> ebb03971ed (add cpu_kernel base.)
   KERNEL_CHECK_NULLPTR_VOID(impl, "Get Tensor impl failed.")
   impl->SetName(name);
 }

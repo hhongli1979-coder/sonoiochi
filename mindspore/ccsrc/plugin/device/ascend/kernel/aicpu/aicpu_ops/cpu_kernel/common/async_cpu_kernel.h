@@ -17,7 +17,11 @@
 #ifndef ASYNC_CPU_KERNEL_H
 #define ASYNC_CPU_KERNEL_H
 
+<<<<<<< HEAD
 #include "cpu_kernel/inc/cpu_ops_kernel.h"
+=======
+#include "cpu_ops_kernel.h"
+>>>>>>> ebb03971ed (add cpu_kernel base.)
 
 namespace aicpu {
 class AICPU_VISIBILITY AsyncCpuKernel : public CpuKernel {
@@ -26,9 +30,18 @@ class AICPU_VISIBILITY AsyncCpuKernel : public CpuKernel {
 
   using DoneCallback = std::function<void(uint32_t status)>;
 
+<<<<<<< HEAD
   virtual uint32_t ComputeAsync(const CpuKernelContext &ctx, DoneCallback done) = 0;
 
   uint32_t Compute(const CpuKernelContext &ctx);
 };
 }  // namespace aicpu
 #endif  // ASYNC_CPU_KERNEL_H
+=======
+  virtual uint32_t ComputeAsync(CpuKernelContext &ctx, DoneCallback done) = 0;
+
+  uint32_t Compute(CpuKernelContext &ctx) override;
+};
+}  // namespace aicpu
+#endif  // ASYNC_CPU_KERNEL_H
+>>>>>>> ebb03971ed (add cpu_kernel base.)

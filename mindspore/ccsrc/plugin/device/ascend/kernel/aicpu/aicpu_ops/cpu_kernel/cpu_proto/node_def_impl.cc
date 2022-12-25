@@ -13,6 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+<<<<<<< HEAD
 #include <utility>
 #include "cpu_kernel/cpu_proto/node_def_impl.h"
 
@@ -21,6 +22,15 @@
 #include "mindspore/ccsrc/plugin/device/ascend/kernel/aicpu/aicpu_ops/common/kernel_log.h"
 #include "cpu_kernel/common/status.h"
 #include "cpu_kernel/cpu_proto/tensor_impl.h"
+=======
+#include "node_def_impl.h"
+
+#include "attr_value_impl.h"
+#include "cpu_kernel_utils.h"
+#include "kernel_log.h"
+#include "status.h"
+#include "tensor_impl.h"
+>>>>>>> ebb03971ed (add cpu_kernel base.)
 
 namespace aicpu {
 /*
@@ -38,8 +48,13 @@ bool NodeDefImpl::ParseFromString(const std::string &str) {
 /*
  * serialize string to node def.
  */
+<<<<<<< HEAD
 bool NodeDefImpl::SerializeToString(std::string *str) const {
   if (!nodedef_->SerializeToString(str)) {
+=======
+bool NodeDefImpl::SerializeToString(std::string &str) const {
+  if (!nodedef_->SerializeToString(&str)) {
+>>>>>>> ebb03971ed (add cpu_kernel base.)
     KERNEL_LOG_ERROR("SerializeToString failed");
     return false;
   }

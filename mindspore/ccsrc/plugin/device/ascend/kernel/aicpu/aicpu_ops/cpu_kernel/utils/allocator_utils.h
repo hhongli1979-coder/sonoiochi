@@ -17,22 +17,43 @@
 #define AICPU_UTILS_ALLOCATOR_UTILS_H_
 #include <functional>
 #include <memory>
+<<<<<<< HEAD
 #include <vector>
 
 #include "cpu_kernel/inc/cpu_attr_value.h"
 #include "cpu_kernel/inc/cpu_context.h"
 #include "cpu_kernel/common/cpu_node_def.h"
 #include "cpu_kernel/inc/cpu_tensor.h"
+=======
+
+#include "cpu_attr_value.h"
+#include "cpu_context.h"
+#include "cpu_node_def.h"
+#include "cpu_tensor.h"
+>>>>>>> ebb03971ed (add cpu_kernel base.)
 
 namespace aicpu {
 class AICPU_VISIBILITY CpuKernelAllocatorUtils {
  public:
+<<<<<<< HEAD
   static uint32_t ParamCheck(const std::vector<int64_t> &dims, const void *data_ptr, Tensor **outputResultTensor);
   static uint32_t UpdateOutputDataTensor(const std::vector<int64_t> &dims, DataType type, const void *data_ptr,
                                          int64_t input_data_size, Tensor **outputResultTensor);
   static uint32_t CheckOutputDataPtr(const uint64_t data_ptr);
   static uint32_t DeleteOutputDataPtr(const uint64_t data_ptr);
   static int64_t GetInputDataSize(const std::vector<int64_t> &dims, DataType type);
+=======
+  static uint32_t ParamCheck(const std::vector<int64_t> &dims, const void *data_ptr,
+                             Tensor *&outputResultTensor);
+  static uint32_t UpdateOutputDataTensor(const std::vector<int64_t> &dims,
+                                         DataType type, const void *data_ptr,
+                                         int64_t input_data_size,
+                                         Tensor *&outputResultTensor);
+  static uint32_t CheckOutputDataPtr(const uint64_t data_ptr);
+  static uint32_t DeleteOutputDataPtr(const uint64_t data_ptr);
+  static int64_t GetInputDataSize(const std::vector<int64_t> &dims,
+                                  DataType type);
+>>>>>>> ebb03971ed (add cpu_kernel base.)
 };
 }  // namespace aicpu
 #endif  // AICPU_UTILS_ALLOCATOR_UTILS_H_

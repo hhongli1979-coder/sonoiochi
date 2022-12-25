@@ -17,9 +17,13 @@
 #ifndef _AICPU_AICPU_DEVICE_CPU_KERNELS_UTILS_BCAST_H_
 #define _AICPU_AICPU_DEVICE_CPU_KERNELS_UTILS_BCAST_H_
 
+<<<<<<< HEAD
 #include <vector>
 
 #include "cpu_kernel/inc/cpu_context.h"
+=======
+#include "cpu_context.h"
+>>>>>>> ebb03971ed (add cpu_kernel base.)
 
 namespace aicpu {
 // broadcast shape type
@@ -49,6 +53,7 @@ struct BCalcInfo {
 
 class Bcast {
  public:
+<<<<<<< HEAD
   Bcast() : valid_(true) {}
   Bcast(const std::vector<int64_t> &x_shape, const std::vector<int64_t> &y_shape);
   ~Bcast() = default;
@@ -56,6 +61,16 @@ class Bcast {
   uint32_t GenerateBcastInfo(const BCalcInfo &calcInfo);
   void GetBcastVec(BCalcInfo *calcInfo);
   void BCastIndexes(std::vector<int64_t> *x_indexes, std::vector<int64_t> *y_indexes);
+=======
+  Bcast() : valid_(true){};
+  Bcast(std::vector<int64_t> &x_shape, std::vector<int64_t> &y_shape);
+  ~Bcast() = default;
+
+  uint32_t GenerateBcastInfo(const BCalcInfo &calcInfo);
+  void GetBcastVec(BCalcInfo &calcInfo);
+  void BCastIndexes(std::vector<int64_t> &x_indexes,
+                    std::vector<int64_t> &y_indexes);
+>>>>>>> ebb03971ed (add cpu_kernel base.)
   int64_t GetBroadcastXIndex(int64_t index) const;
   int64_t GetBroadcastYIndex(int64_t index) const;
   bool IsValid() const { return valid_; }

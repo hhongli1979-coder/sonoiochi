@@ -17,12 +17,21 @@
 #ifndef AICPU_KERNELS_NORMALIZED_ACOS_H
 #define AICPU_KERNELS_NORMALIZED_ACOS_H
 
+<<<<<<< HEAD
 #include "cpu_kernel/inc/cpu_ops_kernel.h"
 
 namespace aicpu {
 class AcosCpuKernel final : public CpuKernel {
  public:
   std::uint32_t Compute(const CpuKernelContext &ctx) override;
+=======
+#include "cpu_ops_kernel.h"
+
+namespace aicpu {
+class AcosCpuKernel final : public CpuKernel {
+public:
+  std::uint32_t Compute(CpuKernelContext &ctx) override;
+>>>>>>> ebb03971ed (add cpu_kernel base.)
 };
 }  // namespace aicpu
 #endif

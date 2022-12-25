@@ -16,17 +16,29 @@
 #ifndef AICPU_KERNELS_HOST_FORMAT_TRANSFER_FORMAT_TRANSFER_NDC1HWC0_H
 #define AICPU_KERNELS_HOST_FORMAT_TRANSFER_FORMAT_TRANSFER_NDC1HWC0_H
 
+<<<<<<< HEAD
 #include <vector>
 
 #include "cpu_kernel/format_transfer/register_format_transfer.h"
+=======
+#include "register_format_transfer.h"
+>>>>>>> ebb03971ed (add cpu_kernel base.)
 
 namespace aicpu {
 namespace formats {
 class FormatTransferNdc1hwc0 : public FormatTransfer {
+<<<<<<< HEAD
  public:
   uint32_t TransFormat(const TransArgs &args, TransResult *result) override;
   uint32_t TransShape(Format src_format, const std::vector<int64_t> &src_shape, DataType data_type, Format dst_format,
                       std::vector<int64_t> *dst_shape, int64_t groups) override;
+=======
+public:
+  uint32_t TransFormat(const TransArgs &args, TransResult &result) override;
+  uint32_t TransShape(Format src_format, const std::vector<int64_t> &src_shape,
+                      DataType data_type, Format dst_format,
+                      std::vector<int64_t> &dst_shape, int64_t groups) override;
+>>>>>>> ebb03971ed (add cpu_kernel base.)
 };
 }  // namespace formats
 }  // namespace aicpu

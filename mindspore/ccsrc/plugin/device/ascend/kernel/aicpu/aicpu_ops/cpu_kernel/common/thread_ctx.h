@@ -15,11 +15,16 @@
  */
 #ifndef AICPU_CONTEXT_COMMON_THREAD_CTX_H_
 #define AICPU_CONTEXT_COMMON_THREAD_CTX_H_
+<<<<<<< HEAD
 
 #include <string>
 
 #include "cpu_kernel/inc/cpu_types.h"
 #include "aicpu_sharder/aicpu_context.h"
+=======
+#include "cpu_types.h"
+#include "aicpu_context.h"
+>>>>>>> ebb03971ed (add cpu_kernel base.)
 
 namespace aicpu {
 class ThreadCtx {
@@ -30,7 +35,11 @@ class ThreadCtx {
 
   virtual uint32_t SetThreadCtxInfo(CtxType type, const std::string &key, const std::string &value) const = 0;
 
+<<<<<<< HEAD
   virtual uint32_t GetThreadCtxInfo(CtxType type, const std::string &key, std::string *value) const = 0;
+=======
+  virtual uint32_t GetThreadCtxInfo(CtxType type, const std::string &key, std::string &value) const = 0;
+>>>>>>> ebb03971ed (add cpu_kernel base.)
 
   virtual uint32_t RemoveThreadCtxInfo(CtxType type, const std::string &key) const = 0;
 
