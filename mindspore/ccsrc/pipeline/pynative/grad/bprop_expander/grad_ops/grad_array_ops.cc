@@ -788,7 +788,7 @@ REG_BPROP_BUILDER("ExpandDims").SetBody([](const BpropIRBuilder *ib) -> NodePtrL
   auto dout = ib->GetInput(kIndex3);
   auto shapex = ib->GetShape(x);
   auto dx = IsDynamic(shapex) ? ib->Reshape(dout, ib->Emit("TensorShape", {x})) : ib->Reshape(dout, shapex);
-  return {ib->Reshape(dout, shapex), ib->ZerosLike(axis)};
+  return {dx, ib->ZerosLike(axis)};
 });
 
 REG_BPROP_BUILDER("Squeeze").SetBody([](const BpropIRBuilder *ib) -> NodePtrList {
