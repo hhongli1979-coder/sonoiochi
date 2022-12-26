@@ -627,7 +627,7 @@ bool CommunicationOpFusion::Run(const FuncGraphPtr &func_graph) {
       }
       auto fusion = GetValue<int64_t>(attr_fusion);
 
-      MS_LOG(INFO)<<"Fused comm: "<<fused_allreduce_list[i]->ToString() << " with min fusion value: "<<fusion;
+      MS_LOG(WARNING)<<"Fused comm: "<<fused_allreduce_list[i]->ToString() << " with min fusion value: "<<fusion;
 
       if (fusion < min_fusion_value && common::AnfAlgo::GetCNodeName(fused_allreduce_list[i]) == kAllReduceOpName){
         min_fusion_value = fusion ;
@@ -668,6 +668,28 @@ bool CommunicationOpFusion::Run(const FuncGraphPtr &func_graph) {
         }
       }
     }
+
+
+    std::vector<AnfNodePtr> min_fusion_allreduce;
+    for (size_t i = 0; i < fused_allreduce_list.size(); ++i) {
+      auto primitive = common::AnfAlgo::GetCNodePrimitive(fused_allreduce_list[i]);
+      MS_EXCEPTION_IF_NULL(primitive);
+      ValuePtr attr_fusion = primitive->GetAttr(kAttrFusion);
+      if (attr_fusion == nullptr) {
+        continue;
+      }
+      auto fusion = GetValue<int64_t>(attr_fusion);
+
+      MS_LOG(WARNING) << "(Find min fusion) Fused comm: " << fused_allreduce_list[i] -> ToString() <<" with min fusion value: "<< fusion;
+
+      if (fusion == min_fusion_value && common::AnfAlgo::GetCNodeName(fused_allreduce_list[i]) == kAllReduceOpName){
+        min_fusion_allreduce.push_back(fused_allreduce_list[i]);
+      }
+    }
+
+
+
+
     MS_LOG(WARNING) << "micro_max: " << micro_max ;
     for(auto &node: backward_send){
       auto cnode = node->cast<CNodePtr>();
@@ -677,12 +699,18 @@ bool CommunicationOpFusion::Run(const FuncGraphPtr &func_graph) {
       if(micro_value == micro_max){
         MS_LOG(WARNING) << node->UniqueName();
         MS_LOG(WARNING) << "*micro_value = " << micro_value;
-        InsertDepend(node, last_allreduce, func_graph->manager(), func_graph);
+        for (auto &allreduce: min_fusion_allreduce){
+          MS_LOG(WARNING) << "Insert Allreduce depend:" << allreduce->UniqueName();
+          InsertDepend(node, allreduce, func_graph->manager(), func_graph);
+        }
+        
       }
     }
 
     MS_LOG(WARNING) << "Last fused allreduce: " << last_allreduce->ToString() << " with min fusion value: "<<min_fusion_value;
     MS_LOG(WARNING) << last_allreduce->UniqueName();
+
+    
     ///////////////////////////////////////////////////////////////////////////////////////////////
 
     AnfNodeVectorDump(backward_start);
