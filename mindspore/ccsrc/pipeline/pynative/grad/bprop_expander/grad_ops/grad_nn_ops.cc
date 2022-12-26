@@ -1041,17 +1041,11 @@ REG_BPROP_BUILDER("Softmax").SetBody([](const BpropIRBuilder *ib) -> NodePtrList
     return {x_rank};
   };
 
-  NodePtr reverse_axis;
-
-  if (IsDynamicRank(shp)) {
-    reverse_axis = ib->ShapeCalc({x}, shape_func, infer_func)[0];
-  } else {
-    reverse_axis = ib->Value(GetTransposeAxis(shp, one_axis));
-  }
+  NodePtr reverse_axis =
+    IsDynamicRank(shp) ? ib->ShapeCalc({x}, shape_func, infer_func)[0] : ib->Value(GetTransposeAxis(shp, one_axis));
   out = ib->Transpose(out, reverse_axis);
   dout = ib->Transpose(dout, reverse_axis);
-  ShapeVector reduce_axis = {-1};
-  auto dx = ib->Mul(out, ib->Sub(dout, ib->ReduceSum(ib->Mul(out, dout), reduce_axis, true)));
+  auto dx = ib->Mul(out, ib->Sub(dout, ib->ReduceSum(ib->Mul(out, dout), ShapeVector{-1}, true)));
   dx = ib->Transpose(dx, reverse_axis);
   return {dx};
 });
