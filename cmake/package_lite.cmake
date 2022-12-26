@@ -75,9 +75,6 @@ function(__install_white_list_ops)
             ${TOP_DIR}/mindspore/core/ops/eltwise.h
             ${TOP_DIR}/mindspore/core/ops/equal.h
             ${TOP_DIR}/mindspore/core/ops/expand_dims.h
-            ${TOP_DIR}/mindspore/core/ops/fake_quant_with_min_max_vars.h
-            ${TOP_DIR}/mindspore/core/ops/fake_quant_with_min_max_vars_per_channel.h
-            ${TOP_DIR}/mindspore/core/ops/fake_quant_with_min_max_vars.h
             ${TOP_DIR}/mindspore/core/ops/fft_real.h
             ${TOP_DIR}/mindspore/core/ops/fft_imag.h
             ${TOP_DIR}/mindspore/core/ops/flatten.h
