@@ -681,8 +681,8 @@ bool CommunicationOpFusion::Run(const FuncGraphPtr &func_graph) {
       }
     }
 
-    MS_LOG(WARNING)<<"Last fused allreduce: "<<last_allreduce->ToString() << " with min fusion value: "<<min_fusion_value;
-    last_allreduce->UniqueName();
+    MS_LOG(WARNING) << "Last fused allreduce: " << last_allreduce->ToString() << " with min fusion value: "<<min_fusion_value;
+    MS_LOG(WARNING) << last_allreduce->UniqueName();
     ///////////////////////////////////////////////////////////////////////////////////////////////
 
     AnfNodeVectorDump(backward_start);
