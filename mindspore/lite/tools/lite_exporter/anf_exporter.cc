@@ -467,6 +467,7 @@ struct Anf2FbItem {
   std::shared_ptr<mindspore::Primitive> prim_;
   CNodePtr cnode_;
   // const std::unique_ptr<schema::CNodeT> &dst_node_;
+  schema::CNodeT *dst_node_;
 };
 
 int AnfExporter::Anf2Fb(const FuncGraphPtr &func_graph, const std::unique_ptr<schema::MetaGraphT> &meta_graphT,
@@ -497,13 +498,14 @@ int AnfExporter::Anf2Fb(const FuncGraphPtr &func_graph, const std::unique_ptr<sc
       MS_LOG(ERROR) << "RemoveIfMakeTuple failed";
       return ret;
     }
-    // auto node = std::make_unique<schema::CNodeT>();
-    // if (node == nullptr) {
-    //   MS_LOG(ERROR) << "object failed to be constructed";
-    //   return RET_MEMORY_FAILED;
-    // }
+    auto node = std::make_unique<schema::CNodeT>();
+    if (node == nullptr) {
+      MS_LOG(ERROR) << "object failed to be constructed";
+      return RET_MEMORY_FAILED;
+    }
 
     Anf2FbItem convert_item(prim, cnode);
+    convert_item.dst_node_ = node.release();
     convert_items.push_back(convert_item);
   }
 
@@ -518,11 +520,12 @@ int AnfExporter::Anf2Fb(const FuncGraphPtr &func_graph, const std::unique_ptr<sc
     //   return RET_ERROR;
     // }
 
-    auto node = std::make_unique<schema::CNodeT>();
-    if (node == nullptr) {
-      MS_LOG(ERROR) << "object failed to be constructed";
-      return RET_MEMORY_FAILED;
-    }
+    // auto node = std::make_unique<schema::CNodeT>();
+    // if (node == nullptr) {
+    //   MS_LOG(ERROR) << "object failed to be constructed";
+    //   return RET_MEMORY_FAILED;
+    // }
+    std::unique_ptr<schema::CNodeT> node(item.dst_node_);
     std::unique_ptr<schema::PrimitiveT> primT;
 
     if (opt::CheckPrimitiveType(cnode, prim::kPrimReturn)) {
