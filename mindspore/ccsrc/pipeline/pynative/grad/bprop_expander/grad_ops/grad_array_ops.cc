@@ -15,6 +15,7 @@
  */
 
 #include "pipeline/pynative/grad/bprop_expander/bprop_irbuilder.h"
+#include <unordered_set>
 #include "pipeline/pynative/grad/bprop_expander/grad_ops/common_utils.h"
 #include "include/common/utils/utils.h"
 
@@ -404,7 +405,8 @@ REG_BPROP_BUILDER("Reshape").SetBody([](const BpropIRBuilder *ib) -> NodePtrList
   auto shp = ib->GetInput(kIndex1);
   auto dout = ib->GetInput(kIndex3);
   auto shapex = ib->GetShape(x);
-  return {ib->Reshape(dout, shapex), ib->ZerosLike(shp)};
+  auto dx = IsDynamic(shapex) ? ib->Reshape(dout, ib->Emit("TensorShape", {x})) : ib->Reshape(dout, shapex);
+  return {dx, ib->ZerosLike(shp)};
 });
 
 REG_BPROP_BUILDER("NonZero").SetBody([](const BpropIRBuilder *ib) -> NodePtrList {
@@ -785,7 +787,8 @@ REG_BPROP_BUILDER("ExpandDims").SetBody([](const BpropIRBuilder *ib) -> NodePtrL
   auto axis = ib->GetInput(kIndex1);
   auto dout = ib->GetInput(kIndex3);
   auto shapex = ib->GetShape(x);
-  return {ib->Reshape(dout, shapex), ib->ZerosLike(axis)};
+  auto dx = IsDynamic(shapex) ? ib->Reshape(dout, ib->Emit("TensorShape", {x})) : ib->Reshape(dout, shapex);
+  return {dx, ib->ZerosLike(axis)};
 });
 
 REG_BPROP_BUILDER("Squeeze").SetBody([](const BpropIRBuilder *ib) -> NodePtrList {
@@ -799,20 +802,40 @@ REG_BPROP_BUILDER("Padding").SetBody([](const BpropIRBuilder *ib) -> NodePtrList
   auto x = ib->GetInput(kIndex0);
   auto dout = ib->GetInput(kIndex2);
   auto shp = ib->GetShape(x);
-  std::vector<int64_t> begin;
-  (void)begin.insert(begin.end(), shp.size(), 0);
-  auto dx = ib->Emit("Slice", {dout, ib->Value<ShapeVector>(begin), ib->Value<ShapeVector>(shp)});
+  NodePtr begin;
+  if (IsDynamicRank(shp)) {
+    begin = ib->ZerosLike(ib->Emit("TensorShape", {dout}));
+  } else {
+    ShapeVector tmp(shp.size(), 0);
+    begin = ib->Value<ShapeVector>(tmp);
+  }
+  NodePtr size = IsDynamic(shp) ? ib->Emit("TensorShape", {x}) : ib->Value<ShapeVector>(shp);
+  auto dx = ib->Emit("Slice", {dout, begin, size});
   return {dx};
 });
 
 REG_BPROP_BUILDER("Transpose").SetBody([](const BpropIRBuilder *ib) -> NodePtrList {
   auto perm = ib->GetInput(kIndex1);
   auto dout = ib->GetInput(kIndex3);
-  auto tmp_perm = GetIntList(perm);
-  std::vector<int64_t> new_perm;
-  (void)std::transform(tmp_perm.begin(), tmp_perm.end(), std::back_inserter(new_perm),
-                       [&tmp_perm](const int64_t v) { return v >= 0 ? v : v + tmp_perm.size(); });
-  auto res_perm = InvertPermutation(new_perm);
+
+  auto shape_func = [](const ShapeArray &inputs) -> ShapeArray {
+    auto perms = inputs.at(0);
+    auto n = perms.size();
+    std::vector<int64_t> new_perm;
+    (void)std::transform(perms.begin(), perms.end(), std::back_inserter(new_perm),
+                         [n](const int64_t v) { return v >= 0 ? v : v + n; });
+    auto invert_perm = InvertPermutation(new_perm);
+    return {invert_perm};
+  };
+
+  auto infer_func = [](const ShapeArray &inputs, const std::unordered_set<size_t> &invalid_indices) -> ShapeVector {
+    if (!invalid_indices.empty()) {
+      return {-1};
+    }
+    return {static_cast<int64_t>(inputs.at(0).size())};
+  };
+
+  auto res_perm = ib->ShapeCalc({perm}, shape_func, infer_func, {0})[0];
   return {ib->Transpose(dout, res_perm), ib->ZerosLike(perm)};
 });
 
@@ -836,9 +859,33 @@ REG_BPROP_BUILDER("Tile").SetBody([](const BpropIRBuilder *ib) -> NodePtrList {
   auto input_multiples = ib->GetInput(kIndex1);
   auto dout = ib->GetInput(kIndex3);
   auto shapex = ib->GetShape(x);
-  auto multiples = GetIntList(input_multiples);
-  auto r_shape = TileShape(multiples, shapex);
-  auto axis = Range(0, static_cast<int64_t>(r_shape.size()), 2);
+
+  auto shape_func = [](const ShapeArray &inputs) -> ShapeArray {
+    // {x_shape, multiples}
+    auto r_shape = TileShape(inputs.at(1), inputs.at(0));
+    ShapeVector axis;
+    size_t axis_sz = r_shape.size() / 2;
+    axis.reserve(axis_sz);
+    for (int64_t i = 0; i < static_cast<int64_t>(axis_sz); ++i) {
+      axis.push_back(i * 2);
+    }
+
+    return {r_shape, axis};
+  };
+
+  auto infer_func = [](const ShapeArray &inputs, const std::unordered_set<size_t> &invalid_indices) -> ShapeVector {
+    if (!invalid_indices.empty()) {
+      return {-1, -1};
+    }
+    auto x_sz = static_cast<int64_t>(inputs.at(0).size());
+    auto multiples_sz = static_cast<int64_t>(inputs.at(1).size());
+    auto max_sz = x_sz > multiples_sz ? x_sz : multiples_sz;
+    return {2 * max_sz, max_sz};
+  };
+
+  auto calc_res = ib->ShapeCalc({x, input_multiples}, shape_func, infer_func, {1});
+  auto r_shape = calc_res[0];
+  auto axis = calc_res[1];
   auto dout_reshaped = ib->Reshape(dout, r_shape);
   auto dout_dtype = ib->GetDtype(dout_reshaped)->type_id();
   NodePtr dx;
@@ -846,10 +893,10 @@ REG_BPROP_BUILDER("Tile").SetBody([](const BpropIRBuilder *ib) -> NodePtrList {
   if (need_reduce.first) {
     if (dout_dtype == kNumberTypeInt16 || dout_dtype == kNumberTypeInt32 || dout_dtype == kNumberTypeInt64) {
       dout_reshaped = ib->Cast(dout_reshaped, kFloat32);
-      dx = ib->Emit("ReduceSum", {dout_reshaped, ib->Value<ShapeVector>(axis)}, {{"keep_dims", MakeValue(false)}});
+      dx = ib->Emit("ReduceSum", {dout_reshaped, axis}, {{"keep_dims", MakeValue(false)}});
       dx = ib->Cast(dx, dout_dtype);
     } else {
-      dx = ib->Emit("ReduceSum", {dout_reshaped, ib->Value<ShapeVector>(axis)}, {{"keep_dims", MakeValue(false)}});
+      dx = ib->Emit("ReduceSum", {dout_reshaped, axis}, {{"keep_dims", MakeValue(false)}});
     }
   } else {
     dx = ib->Reshape(dout_reshaped, need_reduce.second);
@@ -1333,8 +1380,34 @@ REG_BPROP_BUILDER("SegmentMean").SetBody([](const BpropIRBuilder *ib) -> NodePtr
     input_x = ib->Cast(input_x, kFloat32);
     dout = ib->Cast(dout, kFloat32);
   }
-  auto x_rank = ib->GetShape(input_x).size();
-  auto ones_shape = ib->GetShape(segment_ids) + ShapeVector(x_rank - 1, 1LL);
+
+  auto shape_func = [](const ShapeArray &inputs) -> ShapeArray {
+    auto x_shape = inputs.at(0);
+    auto ones_shape = inputs.at(1);
+    if (x_shape.size() > 1) {
+      for (size_t i = 1; i < x_shape.size(); ++i) {
+        ones_shape.push_back(1);
+      }
+    }
+    return {ones_shape};
+  };
+
+  auto infer_func = [](const ShapeArray &inputs, const std::unordered_set<size_t> &) -> ShapeVector {
+    // inputs: {x_shape, segment_ids_shape}
+    ShapeVector res;
+    if (IsDynamicRank(inputs.at(0)) || IsDynamicRank(inputs.at(1))) {
+      res.push_back(-1);
+    } else {
+      auto rank = static_cast<int64_t>(inputs.at(1).size());
+      if (inputs.at(0).size() > 1) {
+        rank += static_cast<int64_t>(inputs[0].size() - 1);
+      }
+      res.push_back(rank);
+    }
+    return res;
+  };
+
+  auto ones_shape = ib->ShapeCalc({input_x, segment_ids}, shape_func, infer_func)[0];
   auto ones = ib->Fill(1.0, ones_shape, TypeId::kNumberTypeFloat32);
   const int64_t max_len = 1000000;
   auto scaled_grad = ib->Div(dout, ib->Emit("SegmentSum", {ones, segment_ids}, {{"max_length", MakeValue(max_len)}}));

@@ -417,6 +417,8 @@ std::vector<int64_t> TileShape(const std::vector<int64_t> &multiples, const std:
   int64_t i = 0;
   int64_t j = 0;
   std::vector<int64_t> res;
+  auto res_sz = static_cast<size_t>(2 * max_len);
+  res.reserve(res_sz);
   while (i < max_len && j < max_len) {
     if (len_cmp == 0) {
       res.push_back(multiples[i]);
@@ -468,13 +470,29 @@ std::vector<int64_t> GetTransposition(int64_t axis, int64_t rank) {
   return trans;
 }
 
-NodePtr SumGrad(const BpropIRBuilder *ib, const NodePtr &x, const std::vector<int64_t> &axis, const NodePtr &dout) {
+NodePtr SumGrad(const BpropIRBuilder *ib, const NodePtr &x, const NodePtr &axis, const NodePtr &dout) {
   // Grad definition for `Sum` operation.
-  auto input_shape = ib->GetShape(x);
-  auto output_shape_kept_dims = ReduceShape(input_shape, axis);
-  auto tile_scaling = TupleDiv(input_shape, output_shape_kept_dims);
+  auto shape_func = [](const ShapeArray &inputs) -> ShapeArray {
+    auto x_shape = inputs.at(0);
+    auto axis_value = inputs.at(1);
+    auto r_shape = ReduceShape(x_shape, axis_value);
+    auto scaling = TupleDiv(x_shape, r_shape);
+    return {r_shape, scaling};
+  };
+
+  auto infer_func = [](const ShapeArray &inputs, const std::unordered_set<size_t> &) -> ShapeVector {
+    int64_t x_rank = IsDynamicRank(inputs.at(0)) ? -1 : static_cast<int64_t>(inputs.at(0).size());
+    return {x_rank, x_rank};
+  };
+
+  auto calc_res = ib->ShapeCalc({x, axis}, shape_func, infer_func, {1});
+  auto output_shape_kept_dims = calc_res[0];
+  auto tile_scaling = calc_res[1];
   auto grad = ib->Reshape(dout, output_shape_kept_dims);
-  return ib->Tile(grad, tile_scaling);
+  if (tile_scaling->isa<ValueNode>() || IsDynamic(x->shape())) {
+    return ib->Tile(grad, tile_scaling);
+  }
+  return ib->Emit("DynamicBroadcastTo", {grad, ib->Value(x->shape())});
 }
 
 NodePtr MinOrMaxGrad(const BpropIRBuilder *ib, const NodePtr &x, const std::vector<int64_t> &axis, const NodePtr &out,

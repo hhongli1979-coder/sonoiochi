@@ -882,7 +882,7 @@ REG_BPROP_BUILDER("ReduceSum").SetBody([](const BpropIRBuilder *ib) -> NodePtrLi
   auto x = ib->GetInput(kIndex0);
   auto axis = ib->GetInput(kIndex1);
   auto dout = ib->GetInput(kIndex3);
-  auto dx = SumGrad(ib, x, GetIntList(axis), dout);
+  auto dx = SumGrad(ib, x, axis, dout);
   return {dx, ib->ZerosLike(axis)};
 });
 
@@ -933,7 +933,7 @@ REG_BPROP_BUILDER("ReduceMean").SetBody([](const BpropIRBuilder *ib) -> NodePtrL
   auto axis = ib->GetInput(kIndex1);
   auto out = ib->GetInput(kIndex2);
   auto dout = ib->GetInput(kIndex3);
-  auto grad = SumGrad(ib, x, GetIntList(axis), dout);
+  auto grad = SumGrad(ib, x, axis, dout);
   auto shape_x = ib->GetShape(x);
   auto shape_out = ib->GetShape(out);
   auto getSize = [](const ShapeVector shape) {

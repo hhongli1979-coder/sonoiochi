@@ -19,6 +19,22 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore::expander::bprop {
+namespace {
+bool IsLastAxis(const ShapeVector &shape, int64_t axis) {
+  if (axis == -1) {
+    return true;
+  }
+  if (IsDynamicRank(shape)) {
+    return false;
+  }
+  auto rank = SizeToLong(shape.size());
+  if (axis < 0) {
+    axis += rank;
+  }
+  return (axis == (rank - 1));
+}
+}  // namespace
+
 REG_BPROP_BUILDER("Conv2D").SetBody([](const BpropIRBuilder *ib) -> NodePtrList {
   auto x = ib->GetInput(kIndex0);
   auto w = ib->GetInput(kIndex1);
@@ -1010,11 +1026,26 @@ REG_BPROP_BUILDER("Softmax").SetBody([](const BpropIRBuilder *ib) -> NodePtrList
   auto out = ib->GetInput(kIndex1);
   auto dout = ib->GetInput(kIndex2);
   auto shp = ib->GetShape(x);
-  auto reverse_axis = GetTransposeAxis(shp, one_axis);
+
+  if (IsLastAxis(shp, one_axis)) {
+    return {ib->Mul(out, ib->Sub(dout, ib->ReduceSum(ib->Mul(out, dout), ShapeVector{-1}, true)))};
+  }
+
+  auto shape_func = [one_axis](const ShapeArray &inputs) -> ShapeArray {
+    // inputs: {x_shape}
+    return {GetTransposeAxis(inputs.at(0), one_axis)};
+  };
+
+  auto infer_func = [](const ShapeArray &inputs, const std::unordered_set<size_t> &) -> ShapeVector {
+    int64_t x_rank = IsDynamicRank(inputs.at(0)) ? -1 : static_cast<int64_t>(inputs.at(0).size());
+    return {x_rank};
+  };
+
+  NodePtr reverse_axis =
+    IsDynamicRank(shp) ? ib->ShapeCalc({x}, shape_func, infer_func)[0] : ib->Value(GetTransposeAxis(shp, one_axis));
   out = ib->Transpose(out, reverse_axis);
   dout = ib->Transpose(dout, reverse_axis);
-  ShapeVector reduce_axis = {-1};
-  auto dx = ib->Mul(out, ib->Sub(dout, ib->ReduceSum(ib->Mul(out, dout), reduce_axis, true)));
+  auto dx = ib->Mul(out, ib->Sub(dout, ib->ReduceSum(ib->Mul(out, dout), ShapeVector{-1}, true)));
   dx = ib->Transpose(dx, reverse_axis);
   return {dx};
 });
