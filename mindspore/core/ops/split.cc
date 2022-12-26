@@ -25,7 +25,8 @@
 namespace mindspore {
 namespace ops {
 namespace {
-abstract::TupleShapePtr SplitInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+abstract::SequenceShapePtr SplitInferShape(const PrimitivePtr &primitive,
+                                           const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
   auto shape_map = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape());
@@ -72,10 +73,14 @@ abstract::TupleShapePtr SplitInferShape(const PrimitivePtr &primitive, const std
     abstract::ShapePtr output = std::make_shared<abstract::Shape>(output_shape);
     output_list.push_back(output);
   }
+  auto check = !primitive->HasAttr("tolist") ? false : GetValue<bool>(primitive->GetAttr("tolist"));
+  if (check) {
+    return std::make_shared<abstract::ListShape>(output_list);
+  }
   return std::make_shared<abstract::TupleShape>(output_list);
 }
 
-TuplePtr SplitInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
+TypePtr SplitInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
   auto output_num = GetValue<int64_t>(prim->GetAttr("output_num"));
   auto infer_type = input_args[0]->BuildType();
   MS_EXCEPTION_IF_NULL(infer_type);
@@ -85,6 +90,10 @@ TuplePtr SplitInferType(const PrimitivePtr &prim, const std::vector<AbstractBase
   std::vector<TypePtr> type_tuple;
   for (int64_t i = 0; i < output_num; i++) {
     type_tuple.push_back(type);
+  }
+  auto check = !prim->HasAttr("tolist") ? false : GetValue<bool>(prim->GetAttr("tolist"));
+  if (check) {
+    return std::make_shared<List>(type_tuple);
   }
   return std::make_shared<Tuple>(type_tuple);
 }

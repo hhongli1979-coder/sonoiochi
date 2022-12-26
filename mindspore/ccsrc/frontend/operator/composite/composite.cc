@@ -368,6 +368,7 @@ FuncGraphPtr MakeTupleGradient::GenerateFuncGraph(const AbstractBasePtrList &arg
     params.push_back(fg->add_parameter());
   }
 
+
   // make fprob first result, maketuple's forward result.
   AnfNodePtr out = fg->NewCNodeInOrder(params);
 

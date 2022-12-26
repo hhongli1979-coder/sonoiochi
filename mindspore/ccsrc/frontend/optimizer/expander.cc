@@ -29,6 +29,7 @@
 #include "include/common/utils/utils.h"
 #include "include/common/debug/anf_ir_dump.h"
 #include "ir/func_graph_cloner.h"
+#include "abstract/ops/primitive_infer_map.h"
 
 namespace mindspore {
 /* namespace to support opt */
@@ -52,6 +53,13 @@ bool ConvertPrimToPrimPy(const FuncGraphPtr &graph) {
     }
     auto primitive = GetCNodePrimitive(node);
     if (primitive == nullptr || primitive->isa<PrimitivePy>()) {
+      continue;
+    }
+    auto &frontend_infer_func = abstract::GetPrimitiveInferMap();
+    if (frontend_infer_func.find(primitive) != frontend_infer_func.end()) {
+      continue;
+    }
+    if (primitive->isa<prim::DoSignaturePrimitive>()) {
       continue;
     }
     parallel::OperatorAttrs attrs;

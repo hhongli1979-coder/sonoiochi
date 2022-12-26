@@ -32,13 +32,17 @@ constexpr size_t kMaxDims = 8;
 
 bool BpropIRBuilder::Run(const NodePtrList &inputs, const DAttr &attrs, CNodePtrList *outputs) {
   MS_EXCEPTION_IF_NULL(outputs);
+  MS_LOG(ERROR) << "BUILD OP: " << name();
   if (!BpropIRBuilderFactory::Instance().HasOp(name())) {
+  MS_LOG(ERROR) << "CANNOT FIND OP: " << name();
     return false;
   }
   inputs_ptr_ = &inputs;
   attrs_ptr_ = &attrs;
   auto func = BpropIRBuilderFactory::Instance().GetBuilder(name());
+  MS_LOG(ERROR) << "5555";
   auto output_nodes = func(this);
+  MS_LOG(ERROR) << "6666";
   outputs->reserve(output_nodes.size());
   (void)std::transform(output_nodes.cbegin(), output_nodes.cend(), std::back_inserter(*outputs),
                        [](const NodePtr &node) {

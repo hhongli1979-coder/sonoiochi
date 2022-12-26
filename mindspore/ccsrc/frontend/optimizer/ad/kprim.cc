@@ -21,10 +21,13 @@
 #endif
 #include <memory>
 #include <string>
+#include <chrono>
 #include <utility>
 #include "ir/anf.h"
+#include "include/common/debug/anf_ir_dump.h"
 #include "pybind_api/ir/primitive_py.h"
 #include "ir/meta_func_graph.h"
+#include "frontend/optimizer/expander.h"
 #include "ir/func_graph_cloner.h"
 #include "ir/manager.h"
 #include "pipeline/jit/resource.h"
@@ -37,7 +40,10 @@
 #include "pipeline/jit/debug/trace.h"
 #include "utils/anf_utils.h"
 #include "frontend/optimizer/ad/bprop_utils.h"
+#include "pipeline/pynative/grad/bprop_expander/bprop.h"
 
+using std::chrono::high_resolution_clock;
+using std::chrono::milliseconds;
 namespace mindspore {
 namespace ad {
 KPrim g_k_prims;
@@ -211,6 +217,56 @@ void SetDumpFlag(const PrimitivePtr &prim, const FuncGraphPtr &bprop_fg) {
   }
 }
 
+FuncGraphPtr KPrim::GetExpandBprop(const CNodePtr &cnode, const ValueNodePtr &value_node,
+                                   const pipeline::ResourceBasePtr &resources) {
+  auto prim = GetValueNode<PrimitivePtr>(value_node);
+  FuncGraphPtr bprop_fg = nullptr;
+  auto iter = bprop_registry_.find(prim);
+  if (iter != bprop_registry_.end()) {
+    bprop_fg = iter->second;
+  }
+
+  if (bprop_fg != nullptr) {
+    return bprop_fg;
+  }
+
+  high_resolution_clock::time_point begin = high_resolution_clock::now();
+  bprop_fg = std::make_shared<FuncGraph>();
+  std::vector<AnfNodePtr> node_lists = cnode->inputs();
+  std::vector<AnfNodePtr> new_node_lists = {node_lists[0]};
+  for (size_t i = 1; i < node_lists.size(); i++) {
+    auto inputi = node_lists[i];
+    if (!(IsPrimitive(node_lists[0], prim::kPrimLoad) || IsPrimitive(node_lists[0], prim::kPrimUpdateState) ||
+          IsPrimitive(node_lists[0], prim::kPrimDepend)) &&
+        (HasAbstractUMonad(inputi) || HasAbstractMonad(inputi) || HasAbstractIOMonad(inputi))) {
+      continue;
+    }
+    auto x = bprop_fg->add_parameter();
+    x->set_abstract(inputi->abstract());
+    x->abstract()->set_value(inputi->abstract()->BuildValue());
+    (void)new_node_lists.emplace_back(x);
+  }
+  auto out = bprop_fg->add_parameter();
+  out->set_abstract(cnode->abstract());
+  (void)new_node_lists.emplace_back(out);
+  auto dout = bprop_fg->NewCNode({NewValueNode(prim::kPrimZerosLike), out});
+  dout->set_abstract(cnode->abstract());
+  (void)new_node_lists.emplace_back(dout);
+  auto newcnode = bprop_fg->NewCNode(new_node_lists);
+  newcnode->CloneCNodeInfo(cnode);
+  bprop_fg = mindspore::BuildBprop(newcnode);
+  if (bprop_fg != nullptr) {
+    (void)mindspore::opt::ConvertPrimToPrimPy(bprop_fg);
+    high_resolution_clock::time_point end = high_resolution_clock::now();
+    milliseconds t = std::chrono::duration_cast<milliseconds>(end - begin);
+    MS_LOG(ERROR) << "time:" << t.count();
+  } else {
+    MS_LOG(ERROR) << "build bprop failed!, fallback";
+    bprop_fg = GetPrimBprop(prim, value_node, resources);
+  }
+  return bprop_fg;
+}
+
 FuncGraphPtr KPrim::KPrimitive(const CNodePtr &cnode, const ValueNodePtr &value_node,
                                const pipeline::ResourceBasePtr &resources) {
   if (!IsValueNode<Primitive>(value_node)) {
@@ -236,7 +292,16 @@ FuncGraphPtr KPrim::KPrimitive(const CNodePtr &cnode, const ValueNodePtr &value_
     }
     bprop_fg = BpropCut(value_node, resources);
   } else {
-    bprop_fg = GetPrimBprop(prim, value_node, resources);
+    if (!common::GetEnv("EEE").empty()) {
+      bprop_fg = GetExpandBprop(cnode, value_node, resources);
+    } else {
+      MS_LOG(ERROR) << "old bprop";
+      high_resolution_clock::time_point begin = high_resolution_clock::now();
+      bprop_fg = GetPrimBprop(prim, value_node, resources);
+      high_resolution_clock::time_point end = high_resolution_clock::now();
+      milliseconds t = std::chrono::duration_cast<milliseconds>(end - begin);
+      MS_LOG(ERROR) << "time:" << t.count();
+    }
   }
 
   SetDumpFlag(prim, bprop_fg);
@@ -309,6 +374,7 @@ AnfNodePtr KPrim::BuildOutput(const FuncGraphPtr &bprop_fg, const FuncGraphPtr &
     }
   }
   // bprop_fg has been checked in caller
+  // if (common::GetEnv("EEE").empty() && IsPrimitiveCNode(bprop_fg->output(), prim::kPrimMakeTuple)) {
   if (IsPrimitiveCNode(bprop_fg->output(), prim::kPrimMakeTuple)) {
     // Set bprop output as (env, dx, dy, dz, ...)
     auto cbprop = bprop_fg->output()->cast_ptr<CNode>();
