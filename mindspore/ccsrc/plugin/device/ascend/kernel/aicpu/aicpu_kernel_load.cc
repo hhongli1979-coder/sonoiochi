@@ -160,6 +160,7 @@ bool AicpuOpKernelLoad::LoadAicpuKernelSo(const AnfNodePtr &node,
     return true;
   }
 
+  //TODO(jiaorui): so name, libSvd, libcpu_kernels_Svd.so
   std::string so_name = "lib" + common::AnfAlgo::GetNodeAttr<std::string>(cnode, kAttrCustAicpu) + ".so";
   if (so_name == kLibAicpuKernelSoName || so_name == kLibCpuKernelSoName) {
     MS_LOG(INFO) << "Aicpu so:" << so_name << " is default so.";
