@@ -61,7 +61,6 @@ const AnfNodePtr AICpuLibSelectPass::Process(const FuncGraphPtr &graph, const An
                                                                mindspore::kNMSWithMaskOpName,
                                                                mindspore::kReduceSumOpName};
   static const std::string kEnvOpSoNames = "mindspore_aicpu_kernels";
-  static const std::string kCpuKernelSoName = "mindspore_cpu_kernels";
 
   if (!node->isa<CNode>()) {
     return node;
@@ -69,9 +68,6 @@ const AnfNodePtr AICpuLibSelectPass::Process(const FuncGraphPtr &graph, const An
   auto kernel_name = common::AnfAlgo::GetCNodeName(node);
   if (kAICpuOpNames.find(kernel_name) != kAICpuOpNames.end()) {
     common::AnfAlgo::SetNodeAttr(kAttrCustAicpu, MakeValue(kEnvOpSoNames), node);
-  }
-  if (kMigrateAicpuKernelOps.find(kernel_name) != kMigrateAicpuKernelOps.end()) {
-    common::AnfAlgo::SetNodeAttr(kAttrCustAicpu, MakeValue(kCpuKernelSoName), node);
   }
 
   return node;
