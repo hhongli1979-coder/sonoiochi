@@ -69,11 +69,15 @@ abstract::ShapePtr CSRSparseMatrixToDenseInferShape(const PrimitivePtr &primitiv
     dense_shape.resize(static_cast<size_t>(shape_size), kMinusOne);
     return std::make_shared<abstract::Shape>(dense_shape);
   }
+
   // Static Shape
-  if (values_shape[kZero] != c_ind_shape[kZero]) {
-    MS_EXCEPTION(ValueError) << "For '" << primitive->name() << "', 'col_indices' and 'values' "
-                             << "should have the same length.";
+  if (!IsDynamic(values_shape) && !IsDynamic(c_ind_shape)) {
+    if (values_shape[kZero] != c_ind_shape[kZero]) {
+      MS_EXCEPTION(ValueError) << "For '" << primitive->name() << "', 'col_indices' and 'values' "
+                              << "should have the same length.";
+    }
   }
+
   auto shape_abs_ptr = input_args[kInputIndex0];
   MS_EXCEPTION_IF_NULL(shape_abs_ptr);
   ShapeVector y_shape;
@@ -83,24 +87,30 @@ abstract::ShapePtr CSRSparseMatrixToDenseInferShape(const PrimitivePtr &primitiv
   MS_EXCEPTION_IF_NULL(d_shape_value_ptr);
   auto d_shape_value_ptr_tensor =
     CheckAndConvertUtils::CheckTensorIntValue("x_dense_shape", d_shape_value_ptr, primitive->name());
+  bool is_d_shape_dynamic = IsDynamic(d_shape_value_ptr_tensor);
   for (int64_t i = kZero; i < rank; i++) {
-    if (static_cast<int64_t>(d_shape_value_ptr_tensor[static_cast<size_t>(i)]) <= kZero) {
-      MS_EXCEPTION(ValueError) << "For '" << primitive->name()
-                               << "', each element of 'x_dense_shape' must be greater than 0.";
+    if (is_d_shape_dynamic) {
+      y_shape.push_back(kMinusOne);
+    } else {
+      y_shape.push_back(d_shape_value_ptr_tensor[static_cast<ShapeVector::size_type>(i)]);
     }
-    y_shape.push_back(d_shape_value_ptr_tensor[static_cast<ShapeVector::size_type>(i)]);
   }
   int64_t batch_size = kOne;
   int64_t row_num = d_shape_value_ptr_tensor[kZero];
-  if (rank == kBatchRank) {
-    batch_size = d_shape_value_ptr_tensor[kZero], row_num = d_shape_value_ptr_tensor[kOne];
+  if (!IsDynamic(d_shape_value_ptr_tensor) && rank == kBatchRank) {
+      batch_size = d_shape_value_ptr_tensor[kZero], row_num = d_shape_value_ptr_tensor[kOne];
   }
+
+  if (IsDynamic(b_ptrs_shape) || IsDynamic(r_ptrs_shape)) {
+      return std::make_shared<abstract::Shape>(y_shape);
+  }
+
   if (b_ptrs_shape[kZero] != (batch_size + kOne) || r_ptrs_shape[kZero] != batch_size * (row_num + kOne)) {
     MS_EXCEPTION(ValueError) << "For '" << primitive->name() << "', batch size of the input is " << batch_size
-                             << ", row numbers of the input is " << row_num << ", so shape of 'x_batch_pointers' "
-                             << "should be (" << batch_size + kOne << "), but got (" << b_ptrs_shape[kZero] << ")"
-                             << ", shape of 'x_row_pointers' should be (" << batch_size * (row_num + kOne) << "), "
-                             << "but got (" << r_ptrs_shape[kZero] << ").";
+                              << ", row numbers of the input is " << row_num << ", so shape of 'x_batch_pointers' "
+                              << "should be (" << batch_size + kOne << "), but got (" << b_ptrs_shape[kZero] << ")"
+                              << ", shape of 'x_row_pointers' should be (" << batch_size * (row_num + kOne) << "), "
+                              << "but got (" << r_ptrs_shape[kZero] << ").";
   }
   return std::make_shared<abstract::Shape>(y_shape);
 }
