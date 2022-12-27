@@ -1,5 +1,9 @@
 /**
+<<<<<<< HEAD
  * Copyright (c) Huawei Technologies Co., Ltd. 2021. All rights reserved.
+=======
+* Copyright (c) Huawei Technologies Co., Ltd. 2021. All rights reserved.
+>>>>>>> ebb03971ed (add cpu_kernel base.)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -32,11 +36,19 @@ class NMSWithMaskCpuKernel : public CpuKernel {
  public:
   NMSWithMaskCpuKernel() = default;
   ~NMSWithMaskCpuKernel() override = default;
+<<<<<<< HEAD
   uint32_t Compute(const CpuKernelContext &ctx) override;
 
  private:
   template <typename T>
   uint32_t DoCompute(const CpuKernelContext &ctx);
+=======
+  uint32_t Compute(CpuKernelContext &ctx) override;
+
+ private:
+  template <typename T>
+  uint32_t DoCompute(CpuKernelContext &ctx);
+>>>>>>> ebb03971ed (add cpu_kernel base.)
 
   int num_input_{0};
   float iou_value_{0.0};

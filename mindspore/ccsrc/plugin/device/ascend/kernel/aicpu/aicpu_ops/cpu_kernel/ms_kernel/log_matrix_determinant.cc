@@ -38,23 +38,42 @@ constexpr int64_t kParallelDataNums = 8 * 1024;
 }  // namespace
 
 namespace aicpu {
+<<<<<<< HEAD
 uint32_t LogMatrixDeterminantCpuKernel::Compute(const CpuKernelContext &ctx) {
   KERNEL_HANDLE_ERROR(NormalCheck(ctx, kInputNum, kOutputNum), "[%s] check input and output failed.",
                       kLogMatrixDeterminant);
   KERNEL_HANDLE_ERROR(LogMatrixDeterminantCheck(ctx), "[%s] check params failed.", kLogMatrixDeterminant);
+=======
+uint32_t LogMatrixDeterminantCpuKernel::Compute(CpuKernelContext &ctx) {
+  KERNEL_HANDLE_ERROR(NormalCheck(ctx, kInputNum, kOutputNum),
+                      "[%s] check input and output failed.",
+                      kLogMatrixDeterminant);
+  KERNEL_HANDLE_ERROR(LogMatrixDeterminantCheck(ctx),
+                      "[%s] check params failed.", kLogMatrixDeterminant);
+>>>>>>> ebb03971ed (add cpu_kernel base.)
   DataType data_type = ctx.Input(0)->GetDataType();
   switch (data_type) {
     LOG_MATRIX_DETERMINANT_COMPUTE_CASE(DT_FLOAT, float, ctx)
     LOG_MATRIX_DETERMINANT_COMPUTE_CASE(DT_DOUBLE, double, ctx)
     LOG_MATRIX_DETERMINANT_COMPUTE_CASE(DT_COMPLEX64, std::complex<float>, ctx)
+<<<<<<< HEAD
     LOG_MATRIX_DETERMINANT_COMPUTE_CASE(DT_COMPLEX128, std::complex<double>, ctx)
     default:
       KERNEL_LOG_ERROR("LogMatrixDeterminant kernel data type [%s] not support.", DTypeStr(data_type).c_str());
+=======
+    LOG_MATRIX_DETERMINANT_COMPUTE_CASE(DT_COMPLEX128, std::complex<double>,
+                                        ctx)
+    default:
+      KERNEL_LOG_ERROR(
+          "LogMatrixDeterminant kernel data type [%s] not support.",
+          DTypeStr(data_type).c_str());
+>>>>>>> ebb03971ed (add cpu_kernel base.)
       return KERNEL_STATUS_PARAM_INVALID;
   }
   return KERNEL_STATUS_OK;
 }
 
+<<<<<<< HEAD
 uint32_t LogMatrixDeterminantCpuKernel::LogMatrixDeterminantCheck(const CpuKernelContext &ctx) {
   auto input_0 = ctx.Input(0);
   auto output_0 = ctx.Output(0);
@@ -66,12 +85,30 @@ uint32_t LogMatrixDeterminantCpuKernel::LogMatrixDeterminantCheck(const CpuKerne
   KERNEL_CHECK_NULLPTR(input_0->GetTensorShape(), KERNEL_STATUS_PARAM_INVALID, "Get input x tensor shape failed.")
   KERNEL_CHECK_NULLPTR(output_0->GetTensorShape(), KERNEL_STATUS_PARAM_INVALID, "Get output sign tensor shape failed.")
   KERNEL_CHECK_NULLPTR(output_1->GetTensorShape(), KERNEL_STATUS_PARAM_INVALID, "Get output y tensor shape failed.")
+=======
+uint32_t LogMatrixDeterminantCpuKernel::LogMatrixDeterminantCheck(
+    const CpuKernelContext &ctx) {
+  auto input_0 = ctx.Input(0);
+  auto output_0 = ctx.Output(0);
+  auto output_1 = ctx.Output(1);
+  KERNEL_CHECK_NULLPTR(input_0->GetData(), KERNEL_STATUS_PARAM_INVALID,  "Get input x data failed.")
+  KERNEL_CHECK_NULLPTR(output_0->GetData(), KERNEL_STATUS_PARAM_INVALID, "Get output sign data failed.")
+  KERNEL_CHECK_NULLPTR(output_1->GetData(), KERNEL_STATUS_PARAM_INVALID, "Get output y data failed.")
+
+  KERNEL_CHECK_NULLPTR(input_0->GetTensorShape(), KERNEL_STATUS_PARAM_INVALID,
+                       "Get input x tensor shape failed.")
+  KERNEL_CHECK_NULLPTR(output_0->GetTensorShape(), KERNEL_STATUS_PARAM_INVALID,
+                       "Get output sign tensor shape failed.")
+  KERNEL_CHECK_NULLPTR(output_1->GetTensorShape(), KERNEL_STATUS_PARAM_INVALID,
+                       "Get output y tensor shape failed.")
+>>>>>>> ebb03971ed (add cpu_kernel base.)
   std::vector<int64_t> shape_x = input_0->GetTensorShape()->GetDimSizes();
   std::vector<int64_t> shape_sign = output_0->GetTensorShape()->GetDimSizes();
   std::vector<int64_t> shape_y = output_1->GetTensorShape()->GetDimSizes();
   size_t shape_size_x = shape_x.size();
   size_t shape_size_sign = shape_sign.size();
   size_t shape_size_y = shape_y.size();
+<<<<<<< HEAD
   KERNEL_CHECK_FALSE((shape_size_x > 1), KERNEL_STATUS_PARAM_INVALID, "Input x must be at least rank 2, got [%zu].",
                      shape_size_x)
   KERNEL_CHECK_FALSE((shape_x[shape_size_x - 1] > 0), KERNEL_STATUS_PARAM_INVALID,
@@ -91,12 +128,43 @@ uint32_t LogMatrixDeterminantCpuKernel::LogMatrixDeterminantCheck(const CpuKerne
     KERNEL_CHECK_FALSE((shape_y[i] == shape_x[i]), KERNEL_STATUS_PARAM_INVALID,
                        "Output y and Input x dimension [%zu] must be equal, got [%lld] and [%lld].", i, shape_y[i],
                        shape_x[i])
+=======
+  KERNEL_CHECK_FALSE((shape_size_x > 1), KERNEL_STATUS_PARAM_INVALID,
+                     "Input x must be at least rank 2, got [%zu].",
+                     shape_size_x)
+  KERNEL_CHECK_FALSE((shape_x[shape_size_x - 1] > 0), KERNEL_STATUS_PARAM_INVALID,
+                     "Input x last dimension must be at least 1.")
+  KERNEL_CHECK_FALSE(
+      (shape_x[shape_size_x - kIndexTwo] == shape_x[shape_size_x - 1]),
+      KERNEL_STATUS_PARAM_INVALID,
+      "Input x dimensions must be equal, but are [%lld] and [%lld].",
+      shape_x[shape_size_x - kIndexTwo], shape_x[shape_size_x - 1])
+
+  KERNEL_CHECK_FALSE((shape_size_sign == shape_size_x - kIndexTwo), KERNEL_STATUS_PARAM_INVALID,
+                     "Output sign must be rank [%zu], got [%zu].",
+                     shape_size_x - kIndexTwo, shape_size_sign)
+  KERNEL_CHECK_FALSE((shape_size_y == shape_size_x - kIndexTwo), KERNEL_STATUS_PARAM_INVALID,
+                     "Output y must be rank [%zu], got [%zu].",
+                     shape_size_x - kIndexTwo, shape_size_y)
+  for (size_t i = 0; i < shape_size_x - kIndexTwo; i++) {
+    KERNEL_CHECK_FALSE((shape_sign[i] == shape_x[i]), KERNEL_STATUS_PARAM_INVALID,
+                       "Output sign and Input x dimension [%zu] must be equal, got [%lld] and [%lld].",
+                       i, shape_sign[i], shape_x[i])
+    KERNEL_CHECK_FALSE((shape_y[i] == shape_x[i]), KERNEL_STATUS_PARAM_INVALID,
+                       "Output y and Input x dimension [%zu] must be equal, got [%lld] and [%lld].",
+                       i, shape_y[i], shape_x[i])
+>>>>>>> ebb03971ed (add cpu_kernel base.)
   }
   return KERNEL_STATUS_OK;
 }
 
 template <typename T>
+<<<<<<< HEAD
 uint32_t LogMatrixDeterminantCpuKernel::LogMatrixDeterminantCompute(const CpuKernelContext &ctx) {
+=======
+uint32_t LogMatrixDeterminantCpuKernel::LogMatrixDeterminantCompute(
+    const CpuKernelContext &ctx) {
+>>>>>>> ebb03971ed (add cpu_kernel base.)
   auto input_x = reinterpret_cast<T *>(ctx.Input(0)->GetData());
   auto output_sign = reinterpret_cast<T *>(ctx.Output(0)->GetData());
   auto output_y = reinterpret_cast<T *>(ctx.Output(1)->GetData());
@@ -105,7 +173,12 @@ uint32_t LogMatrixDeterminantCpuKernel::LogMatrixDeterminantCompute(const CpuKer
   size_t shape_size = shape_x.size();
   int64_t m = shape_x[shape_size - 1];
   int64_t size_mm = m * m;
+<<<<<<< HEAD
   typedef Eigen::Matrix<T, Eigen::Dynamic, Eigen::Dynamic, Eigen::RowMajor> MartixXd;
+=======
+  typedef Eigen::Matrix<T, Eigen::Dynamic, Eigen::Dynamic, Eigen::RowMajor>
+      MartixXd;
+>>>>>>> ebb03971ed (add cpu_kernel base.)
   using RealT = typename Eigen::NumTraits<T>::Real;
   if (size_mm > 0) {
     int64_t martix_num = ctx.Input(0)->NumElements() / size_mm;
@@ -126,14 +199,24 @@ uint32_t LogMatrixDeterminantCpuKernel::LogMatrixDeterminantCompute(const CpuKer
         }
         if (!Eigen::numext::isfinite(log_abs_det)) {
           sign = 0;
+<<<<<<< HEAD
           log_abs_det = log_abs_det > 0 ? -std::log(RealT(0)) : std::log(RealT(0));
+=======
+          log_abs_det =
+              log_abs_det > 0 ? -std::log(RealT(0)) : std::log(RealT(0));
+>>>>>>> ebb03971ed (add cpu_kernel base.)
         }
         *(output_sign + i) = sign;
         *(output_y + i) = log_abs_det;
       }
     } else {
       uint32_t min_core_num = 1;
+<<<<<<< HEAD
       int64_t max_core_num = std::max(min_core_num, aicpu::CpuKernelUtils::GetCPUNum(ctx) - kResvCpuNum);
+=======
+      int64_t max_core_num = std::max(
+          min_core_num, aicpu::CpuKernelUtils::GetCPUNum(ctx) - kResvCpuNum);
+>>>>>>> ebb03971ed (add cpu_kernel base.)
       if (max_core_num > martix_num) {
         max_core_num = martix_num;
       }
@@ -154,14 +237,26 @@ uint32_t LogMatrixDeterminantCpuKernel::LogMatrixDeterminantCompute(const CpuKer
           }
           if (!Eigen::numext::isfinite(log_abs_det)) {
             sign = 0;
+<<<<<<< HEAD
             log_abs_det = log_abs_det > 0 ? -std::log(RealT(0)) : std::log(RealT(0));
+=======
+            log_abs_det =
+                log_abs_det > 0 ? -std::log(RealT(0)) : std::log(RealT(0));
+>>>>>>> ebb03971ed (add cpu_kernel base.)
           }
           *(output_sign + i) = sign;
           *(output_y + i) = log_abs_det;
         }
       };
+<<<<<<< HEAD
       KERNEL_HANDLE_ERROR(CpuKernelUtils::ParallelFor(ctx, martix_num, martix_num / max_core_num, shard_work),
                           "LogMatrixDeterminant Compute failed.");
+=======
+      KERNEL_HANDLE_ERROR(
+          CpuKernelUtils::ParallelFor(ctx, martix_num,
+                                      martix_num / max_core_num, shard_work),
+          "LogMatrixDeterminant Compute failed.")
+>>>>>>> ebb03971ed (add cpu_kernel base.)
     }
   }
   return KERNEL_STATUS_OK;

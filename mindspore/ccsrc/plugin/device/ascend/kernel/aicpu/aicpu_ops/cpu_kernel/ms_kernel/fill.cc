@@ -19,7 +19,11 @@
 #include "utils/kernel_util.h"
 
 namespace {
+<<<<<<< HEAD
 const char *const kFill = "Fill";
+=======
+const char* const kFill = "Fill";
+>>>>>>> ebb03971ed (add cpu_kernel base.)
 }
 
 namespace aicpu {
@@ -27,12 +31,23 @@ template <typename T>
 void FillGenerateCase(Tensor *&value_tensor, Tensor *&output) {
   auto value = *(reinterpret_cast<T *>(value_tensor->GetData()));
   if (AddrAlignedCheck(output->GetData())) {
+<<<<<<< HEAD
     Eigen::TensorMap<Eigen::Tensor<T, 1>, Eigen::Aligned> eigen_output(static_cast<T *>(output->GetData()),
                                                                        output->GetTensorShape()->NumElements());
     eigen_output.setConstant(value);
   } else {
     Eigen::TensorMap<Eigen::Tensor<T, 1>, Eigen::Unaligned> eigen_output(static_cast<T *>(output->GetData()),
                                                                          output->GetTensorShape()->NumElements());
+=======
+    Eigen::TensorMap<Eigen::Tensor<T, 1>, Eigen::Aligned> eigen_output(
+        static_cast<T *>(output->GetData()),
+        output->GetTensorShape()->NumElements());
+    eigen_output.setConstant(value);
+  } else {
+    Eigen::TensorMap<Eigen::Tensor<T, 1>, Eigen::Unaligned> eigen_output(
+        static_cast<T *>(output->GetData()),
+        output->GetTensorShape()->NumElements());
+>>>>>>> ebb03971ed (add cpu_kernel base.)
     eigen_output.setConstant(value);
   }
 }
@@ -40,7 +55,12 @@ void FillGenerateCase(Tensor *&value_tensor, Tensor *&output) {
 uint32_t FillCpuKernel::GetDimsByType(const CpuKernelContext &ctx) {
   dims.clear();
   Tensor *dims_tensor = ctx.Input(0);
+<<<<<<< HEAD
   KERNEL_CHECK_NULLPTR(dims_tensor, KERNEL_STATUS_PARAM_INVALID, "Get dims input failed")
+=======
+  KERNEL_CHECK_NULLPTR(dims_tensor, KERNEL_STATUS_PARAM_INVALID,
+                       "Get dims input failed")
+>>>>>>> ebb03971ed (add cpu_kernel base.)
   uint32_t ret;
   auto dims_dtype = dims_tensor->GetDataType();
   switch (dims_dtype) {
@@ -52,9 +72,15 @@ uint32_t FillCpuKernel::GetDimsByType(const CpuKernelContext &ctx) {
       break;
     default:
       KERNEL_LOG_ERROR(
+<<<<<<< HEAD
         "Fill kernel dims data_type [%u] not support, support data_types: "
         "DT_INT32, DT_INT64",
         dims_dtype);
+=======
+          "Fill kernel dims data_type [%u] not support, support data_types: "
+          "DT_INT32, DT_INT64",
+          dims_dtype);
+>>>>>>> ebb03971ed (add cpu_kernel base.)
       return KERNEL_STATUS_PARAM_INVALID;
   }
   if (ret != KERNEL_STATUS_OK) {
@@ -63,7 +89,11 @@ uint32_t FillCpuKernel::GetDimsByType(const CpuKernelContext &ctx) {
   return ret;
 }
 
+<<<<<<< HEAD
 uint32_t FillCpuKernel::Compute(const CpuKernelContext &ctx) {
+=======
+uint32_t FillCpuKernel::Compute(CpuKernelContext &ctx) {
+>>>>>>> ebb03971ed (add cpu_kernel base.)
   uint32_t check = GetDimsByType(ctx);
   if (check != KERNEL_STATUS_OK) {
     return check;
@@ -71,15 +101,27 @@ uint32_t FillCpuKernel::Compute(const CpuKernelContext &ctx) {
   Tensor *value_tensor = ctx.Input(1);
   KERNEL_CHECK_NULLPTR(value_tensor, KERNEL_STATUS_PARAM_INVALID, "Get value input failed")
   KERNEL_CHECK_NULLPTR(value_tensor->GetData(), KERNEL_STATUS_PARAM_INVALID, "Get value input data failed")
+<<<<<<< HEAD
   KERNEL_CHECK_NULLPTR(value_tensor->GetTensorShape(), KERNEL_STATUS_PARAM_INVALID, "Get value input shape failed")
+=======
+  KERNEL_CHECK_NULLPTR(value_tensor->GetTensorShape(), KERNEL_STATUS_PARAM_INVALID,
+                       "Get value input shape failed")
+>>>>>>> ebb03971ed (add cpu_kernel base.)
   if (!value_tensor->GetTensorShape()->GetDimSizes().empty()) {
     KERNEL_LOG_ERROR("Fill kernel value input is not a scalar.");
     return KERNEL_STATUS_PARAM_INVALID;
   }
   Tensor *output = ctx.Output(0);
   KERNEL_CHECK_NULLPTR(output, KERNEL_STATUS_PARAM_INVALID, "Get output failed")
+<<<<<<< HEAD
   KERNEL_CHECK_NULLPTR(output->GetData(), KERNEL_STATUS_PARAM_INVALID, "Get output data failed")
   KERNEL_CHECK_NULLPTR(output->GetTensorShape(), KERNEL_STATUS_PARAM_INVALID, "Get output shape failed")
+=======
+  KERNEL_CHECK_NULLPTR(output->GetData(), KERNEL_STATUS_PARAM_INVALID,
+                       "Get output data failed")
+  KERNEL_CHECK_NULLPTR(output->GetTensorShape(), KERNEL_STATUS_PARAM_INVALID,
+                       "Get output shape failed")
+>>>>>>> ebb03971ed (add cpu_kernel base.)
   if (output->GetTensorShape()->GetDimSizes() != dims) {
     KERNEL_LOG_ERROR("Fill kernel output shape not matched.");
     return KERNEL_STATUS_PARAM_INVALID;
@@ -87,8 +129,13 @@ uint32_t FillCpuKernel::Compute(const CpuKernelContext &ctx) {
   auto input_dtype = value_tensor->GetDataType();
   auto output_dtype = output->GetDataType();
   if (input_dtype != output_dtype) {
+<<<<<<< HEAD
     KERNEL_LOG_ERROR("Fill kernel data type not matched, value input dtype [%u], output dtype [%u].", input_dtype,
                      output_dtype);
+=======
+    KERNEL_LOG_ERROR("Fill kernel data type not matched, value input dtype [%u], output dtype [%u].",
+                     input_dtype, output_dtype);
+>>>>>>> ebb03971ed (add cpu_kernel base.)
     return KERNEL_STATUS_PARAM_INVALID;
   }
 
@@ -115,14 +162,24 @@ uint32_t FillCpuKernel::Compute(const CpuKernelContext &ctx) {
 }
 
 template <typename T>
+<<<<<<< HEAD
 uint32_t FillCpuKernel::CalcDims(const Tensor *dims_tensor, std::vector<int64_t> &dim_vec) {
+=======
+uint32_t FillCpuKernel::CalcDims(const Tensor *dims_tensor,
+                                 std::vector<int64_t> &dim_vec) {
+>>>>>>> ebb03971ed (add cpu_kernel base.)
   uint64_t data_num = dims_tensor->GetDataSize() / sizeof(T);
   if (data_num == 0) {
     KERNEL_LOG_INFO("Fill kernel: dims is empty, fill scalar output.");
     return KERNEL_STATUS_OK;
   }
 
+<<<<<<< HEAD
   KERNEL_CHECK_NULLPTR(dims_tensor->GetData(), KERNEL_STATUS_PARAM_INVALID, "Get dims data failed")
+=======
+  KERNEL_CHECK_NULLPTR(dims_tensor->GetData(), KERNEL_STATUS_PARAM_INVALID,
+                       "Get dims data failed")
+>>>>>>> ebb03971ed (add cpu_kernel base.)
   for (uint64_t i = 0; i < data_num; i++) {
     auto dim = *(reinterpret_cast<const T *>(dims_tensor->GetData()) + i);
     if (dim < 0) {

@@ -27,23 +27,46 @@ const char *kNMSWithMask = "NMSWithMask";
 }  // namespace
 
 namespace aicpu {
+<<<<<<< HEAD
 uint32_t NMSWithMaskCpuKernel::Compute(const CpuKernelContext &ctx) {
   // check param
   KERNEL_HANDLE_ERROR(NormalCheck(ctx, kInputNum, kOutputNum), "NMSWithMask check input or output is failed");
   AttrValue *iou_threshold = ctx.GetAttr("iou_threshold");
   KERNEL_CHECK_FALSE((iou_threshold != nullptr), KERNEL_STATUS_PARAM_INVALID, "Get attr [iou_threshold] failed.");
+=======
+uint32_t NMSWithMaskCpuKernel::Compute(CpuKernelContext &ctx) {
+  // check param
+  KERNEL_HANDLE_ERROR(NormalCheck(ctx, kInputNum, kOutputNum),
+                      "NMSWithMask check input or output is failed");
+  AttrValue *iou_threshold = ctx.GetAttr("iou_threshold");
+  KERNEL_CHECK_FALSE((iou_threshold != nullptr), KERNEL_STATUS_PARAM_INVALID,
+                     "Get attr [iou_threshold] failed.");
+>>>>>>> ebb03971ed (add cpu_kernel base.)
   iou_value_ = iou_threshold->GetFloat();
 
   Tensor *input_data = ctx.Input(0);
   auto data_type = input_data->GetDataType();
+<<<<<<< HEAD
   KERNEL_CHECK_FALSE((data_type == DT_FLOAT || data_type == DT_FLOAT16), KERNEL_STATUS_PARAM_INVALID,
                      "Input[0] data type[%s] is unsupported", DTypeStr(data_type).c_str());
+=======
+  KERNEL_CHECK_FALSE(
+      (data_type == DT_FLOAT || data_type == DT_FLOAT16),
+      KERNEL_STATUS_PARAM_INVALID, "Input[0] data type[%s] is unsupported",
+      DTypeStr(data_type).c_str());
+>>>>>>> ebb03971ed (add cpu_kernel base.)
   auto input_shape = input_data->GetTensorShape()->GetDimSizes();
   num_input_ = input_shape[0];  //  Get N values in  [N, 5] data.
   box_size_ = input_shape[1];
   if (box_size_ != kColNum5 && box_size_ != kColNum8) {
+<<<<<<< HEAD
     KERNEL_LOG_INFO("NMSWithMask the col number of input[0] must be [%d] or [%d], but got [%d]!", kColNum5, kColNum8,
                     box_size_);
+=======
+    KERNEL_LOG_INFO(
+        "NMSWithMask the col number of input[0] must be [%d] or [%d], but got [%d]!",
+        kColNum5, kColNum8, box_size_);
+>>>>>>> ebb03971ed (add cpu_kernel base.)
     return KERNEL_STATUS_PARAM_INVALID;
   }
   uint32_t res;
@@ -55,8 +78,14 @@ uint32_t NMSWithMaskCpuKernel::Compute(const CpuKernelContext &ctx) {
       res = DoCompute<float>(ctx);
       break;
     default:
+<<<<<<< HEAD
       KERNEL_LOG_INFO("NMSWithMask input[0] only support type[DT_FLOAT16, DT_FLOAT], but got type[%s]",
                       DTypeStr(data_type).c_str());
+=======
+      KERNEL_LOG_INFO(
+          "NMSWithMask input[0] only support type[DT_FLOAT16, DT_FLOAT], but got type[%s]",
+          DTypeStr(data_type).c_str());
+>>>>>>> ebb03971ed (add cpu_kernel base.)
       return KERNEL_STATUS_PARAM_INVALID;
       break;
   }
@@ -64,7 +93,11 @@ uint32_t NMSWithMaskCpuKernel::Compute(const CpuKernelContext &ctx) {
 }
 
 template <typename T>
+<<<<<<< HEAD
 uint32_t NMSWithMaskCpuKernel::DoCompute(const CpuKernelContext &ctx) {
+=======
+uint32_t NMSWithMaskCpuKernel::DoCompute(CpuKernelContext &ctx) {
+>>>>>>> ebb03971ed (add cpu_kernel base.)
   auto input = reinterpret_cast<T *>(ctx.Input(0)->GetData());
   auto output = reinterpret_cast<T *>(ctx.Output(OUTPUT)->GetData());
   auto sel_idx = reinterpret_cast<int *>(ctx.Output(SEL_IDX)->GetData());
@@ -87,14 +120,24 @@ uint32_t NMSWithMaskCpuKernel::DoCompute(const CpuKernelContext &ctx) {
 
   std::vector<T> areas(num_input_);
   for (int64_t i = 0; i < num_input_; i++) {
+<<<<<<< HEAD
     areas[i] =
       (input[i * box_size_ + 2] - input[i * box_size_]) * (input[i * box_size_ + 3] - input[i * box_size_ + 1]);
+=======
+    areas[i] = (input[i * box_size_ + 2] - input[i * box_size_]) *
+               (input[i * box_size_ + 3] - input[i * box_size_ + 1]);
+>>>>>>> ebb03971ed (add cpu_kernel base.)
   }
 
   int64_t num_to_keep = 0;
   for (int64_t _i = 0; _i < num_input_; _i++) {
     auto i = order[_i];
+<<<<<<< HEAD
     if (sel_boxes[i] == 1) continue;
+=======
+    if (sel_boxes[i] == 1)
+      continue;
+>>>>>>> ebb03971ed (add cpu_kernel base.)
     sel_idx[num_to_keep++] = i;
     auto ix1 = input[i * box_size_];
     auto iy1 = input[i * box_size_ + 1];
@@ -103,7 +146,12 @@ uint32_t NMSWithMaskCpuKernel::DoCompute(const CpuKernelContext &ctx) {
 
     for (int64_t _j = _i + 1; _j < num_input_; _j++) {
       auto j = order[_j];
+<<<<<<< HEAD
       if (sel_boxes[j] == 1) continue;
+=======
+      if (sel_boxes[j] == 1)
+        continue;
+>>>>>>> ebb03971ed (add cpu_kernel base.)
       auto xx1 = std::max(ix1, input[j * box_size_]);
       auto yy1 = std::max(iy1, input[j * box_size_ + 1]);
       auto xx2 = std::min(ix2, input[j * box_size_ + 2]);

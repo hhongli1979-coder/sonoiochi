@@ -17,12 +17,10 @@
 #define AICPU_CONTEXT_INC_REGISTAR_H_
 
 #include <map>
-#include <memory>
 #include <string>
-#include <vector>
 
-#include "cpu_kernel/inc/cpu_context.h"
-#include "cpu_kernel/inc/cpu_ops_kernel.h"
+#include "cpu_context.h"
+#include "cpu_ops_kernel.h"
 
 namespace aicpu {
 class AICPU_VISIBILITY CpuKernelRegister {
@@ -51,7 +49,7 @@ class AICPU_VISIBILITY CpuKernelRegister {
    * param ctx: context of kernel
    * @return uint32_t: 0->success other->failed
    */
-  uint32_t RunCpuKernel(const CpuKernelContext &ctx);
+  uint32_t RunCpuKernel(CpuKernelContext &ctx);
 
   /*
    * run async cpu kernel.
@@ -61,7 +59,7 @@ class AICPU_VISIBILITY CpuKernelRegister {
    * @param cb : callback function
    * @return uint32_t: 0->success other->failed
    */
-  uint32_t RunCpuKernelAsync(const CpuKernelContext &ctx, const uint8_t wait_type, const uint32_t wait_id,
+  uint32_t RunCpuKernelAsync(CpuKernelContext &ctx, const uint8_t wait_type, const uint32_t wait_id,
                              std::function<uint32_t()> cb);
 
   // CpuKernel registration function to register different types of kernel to

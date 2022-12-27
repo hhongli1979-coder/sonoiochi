@@ -13,10 +13,10 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "cpu_kernel/common/host_sharder.h"
+#include "host_sharder.h"
 
-#include "cpu_kernel/common/eigen_threadpool.h"
-#include "mindspore/ccsrc/plugin/device/ascend/kernel/aicpu/aicpu_ops/common/kernel_log.h"
+#include "eigen_threadpool.h"
+#include "kernel_log.h"
 
 namespace aicpu {
 /*

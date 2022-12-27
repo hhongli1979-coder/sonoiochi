@@ -27,15 +27,23 @@ namespace {
 constexpr uint32_t kMaskedSelectGradInputNum = 3;
 constexpr uint32_t kMaskedSelectGradOutputNum = 1;
 const char *const kMaskedSelectGrad = "MaskedSelectGrad";
+<<<<<<< HEAD
 }  // namespace
 
 namespace aicpu {
 uint32_t MaskedSelectGradCpuKernel::Compute(const CpuKernelContext &ctx) {
+=======
+}
+
+namespace aicpu {
+uint32_t MaskedSelectGradCpuKernel::Compute(CpuKernelContext &ctx) {
+>>>>>>> ebb03971ed (add cpu_kernel base.)
   // check params
   KERNEL_HANDLE_ERROR(NormalCheck(ctx, kMaskedSelectGradInputNum, kMaskedSelectGradOutputNum),
                       "[%s] check params failed.", kMaskedSelectGrad);
 
   // choose compute function depend on dataType
+<<<<<<< HEAD
   auto data_type0 = static_cast<DataType>(ctx.Input(kFirstInputIndex)->GetDataType());
   auto data_type1 = static_cast<DataType>(ctx.Input(kSecondInputIndex)->GetDataType());
   auto data_type2 = static_cast<DataType>(ctx.Input(2)->GetDataType());
@@ -48,6 +56,23 @@ uint32_t MaskedSelectGradCpuKernel::Compute(const CpuKernelContext &ctx) {
     KERNEL_LOG_ERROR("[%s] Data type of x and y requires same, but got data type [%s] and [%s].",
                      ctx.GetOpType().c_str(), DTypeStr(data_type0).c_str(), DTypeStr(data_type2).c_str());
     return static_cast<uint32_t>(KERNEL_STATUS_PARAM_INVALID);
+=======
+  auto data_type0 =
+      static_cast<DataType>(ctx.Input(kFirstInputIndex)->GetDataType());
+  auto data_type1 =
+      static_cast<DataType>(ctx.Input(kSecondInputIndex)->GetDataType());
+  auto data_type2 =
+      static_cast<DataType>(ctx.Input(2)->GetDataType());
+  if (data_type1 != DT_BOOL) {
+      KERNEL_LOG_ERROR("[%s] Data type of mask requires bool, but got data type [%s].",
+                       ctx.GetOpType().c_str(), DTypeStr(data_type1).c_str());
+      return static_cast<uint32_t>(KERNEL_STATUS_PARAM_INVALID);
+  }
+  if (data_type0 != data_type2) {
+      KERNEL_LOG_ERROR("[%s] Data type of x and y requires same, but got data type [%s] and [%s].",
+                       ctx.GetOpType().c_str(), DTypeStr(data_type0).c_str(), DTypeStr(data_type2).c_str());
+      return static_cast<uint32_t>(KERNEL_STATUS_PARAM_INVALID);
+>>>>>>> ebb03971ed (add cpu_kernel base.)
   }
   switch (data_type0) {
     case DT_FLOAT16:
@@ -75,8 +100,13 @@ uint32_t MaskedSelectGradCpuKernel::Compute(const CpuKernelContext &ctx) {
     case DT_BOOL:
       return MaskedSelectGradCompute<bool>(ctx);
     default:
+<<<<<<< HEAD
       KERNEL_LOG_ERROR("[%s] Data type of input is not support, input data type is [%s].", ctx.GetOpType().c_str(),
                        DTypeStr(data_type0).c_str());
+=======
+      KERNEL_LOG_ERROR("[%s] Data type of input is not support, input data type is [%s].",
+                       ctx.GetOpType().c_str(), DTypeStr(data_type0).c_str());
+>>>>>>> ebb03971ed (add cpu_kernel base.)
       return static_cast<uint32_t>(KERNEL_STATUS_PARAM_INVALID);
   }
 }
@@ -84,6 +114,7 @@ uint32_t MaskedSelectGradCpuKernel::Compute(const CpuKernelContext &ctx) {
 template <typename T>
 uint32_t MaskedSelectGradCpuKernel::MaskedSelectGradCompute(const CpuKernelContext &ctx) {
   bool *mask = reinterpret_cast<bool *>(ctx.Input(1)->GetData());
+<<<<<<< HEAD
   KERNEL_CHECK_NULLPTR(mask, static_cast<uint32_t>(KERNEL_STATUS_PARAM_INVALID), "[%s] get input_data[1] failed.",
                        kMaskedSelectGrad);
   T *grad = reinterpret_cast<T *>(ctx.Input(2)->GetData());
@@ -92,12 +123,28 @@ uint32_t MaskedSelectGradCpuKernel::MaskedSelectGradCompute(const CpuKernelConte
   T *dx = reinterpret_cast<T *>(ctx.Output(0)->GetData());
   KERNEL_CHECK_NULLPTR(dx, static_cast<uint32_t>(KERNEL_STATUS_PARAM_INVALID), "[%s] get output_data[0] failed.",
                        kMaskedSelectGrad);
+=======
+  KERNEL_CHECK_NULLPTR(mask, static_cast<uint32_t>(KERNEL_STATUS_PARAM_INVALID),
+                       "[%s] get input_data[1] failed.", kMaskedSelectGrad);
+  T *grad = reinterpret_cast<T *>(ctx.Input(2)->GetData());
+  KERNEL_CHECK_NULLPTR(grad, static_cast<uint32_t>(KERNEL_STATUS_PARAM_INVALID),
+                       "[%s] get input_data[2] failed.", kMaskedSelectGrad);
+  T *dx = reinterpret_cast<T *>(ctx.Output(0)->GetData());
+  KERNEL_CHECK_NULLPTR(dx, static_cast<uint32_t>(KERNEL_STATUS_PARAM_INVALID),
+                       "[%s] get output_data[0] failed.", kMaskedSelectGrad);
+>>>>>>> ebb03971ed (add cpu_kernel base.)
 
   auto input_shape_a = ctx.Input(0)->GetTensorShape()->GetDimSizes();
   auto input_shape_b = ctx.Input(1)->GetTensorShape()->GetDimSizes();
   std::vector<int64_t> output_shape;
+<<<<<<< HEAD
   auto ret = GetBroadcastShape(input_shape_a, input_shape_b, &output_shape);
   KERNEL_CHECK_FALSE(ret == KERNEL_STATUS_OK, KERNEL_STATUS_PARAM_INVALID, "Shape of x and mask can't be broadcast.");
+=======
+  auto ret = GetBroadcastShape(input_shape_a, input_shape_b, output_shape);
+  KERNEL_CHECK_FALSE(ret == KERNEL_STATUS_OK, KERNEL_STATUS_PARAM_INVALID,
+                     "Shape of x and mask can't be broadcast.");
+>>>>>>> ebb03971ed (add cpu_kernel base.)
   int64_t tensor_size = 1;
   for (const int64_t &d : output_shape) {
     tensor_size *= d;
@@ -107,7 +154,11 @@ uint32_t MaskedSelectGradCpuKernel::MaskedSelectGradCompute(const CpuKernelConte
     dx[k] = NUM_ZERO;
   }
   int64_t j = 0;
+<<<<<<< HEAD
   BroadcastIterator iter(input_shape_a, input_shape_b, &output_shape);
+=======
+  BroadcastIterator iter(input_shape_a, input_shape_b, output_shape);
+>>>>>>> ebb03971ed (add cpu_kernel base.)
   iter.SetPos(0);
   for (int64_t i = 0; i < tensor_size; ++i) {
     if (mask[iter.GetInputPosB()]) {

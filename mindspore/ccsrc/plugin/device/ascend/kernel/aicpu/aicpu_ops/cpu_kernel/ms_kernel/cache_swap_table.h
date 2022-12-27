@@ -22,9 +22,15 @@
 
 namespace aicpu {
 class CacheSwapTableMsCpuKernel : public CpuKernel {
+<<<<<<< HEAD
  public:
   ~CacheSwapTableMsCpuKernel() = default;
   uint32_t Compute(const CpuKernelContext &ctx) override;
+=======
+public:
+  ~CacheSwapTableMsCpuKernel() = default;
+  uint32_t Compute(CpuKernelContext &ctx) override;
+>>>>>>> ebb03971ed (add cpu_kernel base.)
 
  private:
   uint32_t DoCompute();
@@ -41,4 +47,8 @@ class CacheSwapTableMsCpuKernel : public CpuKernel {
   DataType indices_type_ = DT_INT32;
 };
 }  // namespace aicpu
+<<<<<<< HEAD
 #endif
+=======
+#endif
+>>>>>>> ebb03971ed (add cpu_kernel base.)

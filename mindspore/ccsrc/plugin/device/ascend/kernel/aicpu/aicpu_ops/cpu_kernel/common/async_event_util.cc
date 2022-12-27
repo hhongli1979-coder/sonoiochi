@@ -14,9 +14,9 @@
  * limitations under the License.
  */
 
-#include "cpu_kernel/common/async_event_util.h"
+#include "async_event_util.h"
 #include <dlfcn.h>
-#include "mindspore/ccsrc/plugin/device/ascend/kernel/aicpu/aicpu_ops/common/kernel_log.h"
+#include "kernel_log.h"
 
 namespace {
 const char *kSharderPath = "/usr/lib64/libaicpu_sharder.so";

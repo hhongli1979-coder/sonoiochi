@@ -15,12 +15,12 @@
  */
 #ifndef AICPU_CONTEXT_COMMON_HOST_SHARDER_H
 #define AICPU_CONTEXT_COMMON_HOST_SHARDER_H
-#include "cpu_kernel/common/sharder.h"
+#include "sharder.h"
 
 namespace aicpu {
 class HostSharder : public Sharder {
  public:
-  explicit HostSharder(DeviceType device) : Sharder(device) {}
+  explicit HostSharder(DeviceType device) : Sharder(device){};
 
   ~HostSharder() = default;
 

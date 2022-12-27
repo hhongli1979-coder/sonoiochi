@@ -5,12 +5,11 @@
 
 #ifndef CPU_KERNEL_ATTR_VALUE_H
 #define CPU_KERNEL_ATTR_VALUE_H
-#include <memory>
 #include <string>
 #include <vector>
 
-#include "cpu_kernel/inc/cpu_tensor.h"
-#include "cpu_kernel/inc/cpu_tensor_shape.h"
+#include "cpu_tensor.h"
+#include "cpu_tensor_shape.h"
 
 namespace aicpu {
 class AttrValueImpl;

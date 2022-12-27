@@ -24,6 +24,7 @@ const uint32_t kReduceSumInputNum = 2;
 const uint32_t kReduceSumOutputNum = 1;
 const char *const kReduceSum = "ReduceSum";
 #define REDUCESUM_COMPUTE_CASE(DTYPE, TYPE, CTX)            \
+<<<<<<< HEAD
   case (DTYPE): {                                           \
     uint32_t result = ReduceSumCompute<TYPE>(CTX);          \
     if (result != KERNEL_STATUS_OK) {                       \
@@ -47,6 +48,31 @@ namespace aicpu {
 uint32_t ReduceSumCpuKernel::Compute(const CpuKernelContext &ctx) {
   KERNEL_HANDLE_ERROR(NormalCheck(ctx, kReduceSumInputNum, kReduceSumOutputNum), "[%s] check input and output failed.",
                       kReduceSum);
+=======
+  case (DTYPE): {                                        \
+    uint32_t result = ReduceSumCompute<TYPE>(CTX);          \
+    if (result != KERNEL_STATUS_OK) {                    \
+      KERNEL_LOG_ERROR("ReduceSum kernel compute failed."); \
+      return result;                                     \
+    }                                                    \
+    break;                                               \
+  }
+#define REDUCESUM_COMPUTE_CASE_COMPLEX(DTYPE, TYPE, IN_TYPE, CTX) \
+  case (DTYPE): {                                              \
+    uint32_t result = ReduceSumCompute2<TYPE, IN_TYPE>(CTX);      \
+    if (result != KERNEL_STATUS_OK) {                          \
+      KERNEL_LOG_ERROR("ReduceSum kernel compute failed.");       \
+      return result;                                           \
+    }                                                          \
+    break;                                                     \
+  }
+}
+
+namespace aicpu {
+uint32_t ReduceSumCpuKernel::Compute(CpuKernelContext &ctx) {
+  KERNEL_HANDLE_ERROR(NormalCheck(ctx, kReduceSumInputNum, kReduceSumOutputNum),
+                      "[%s] check input and output failed.", kReduceSum);
+>>>>>>> ebb03971ed (add cpu_kernel base.)
   KERNEL_HANDLE_ERROR(ReduceSumCheck(ctx), "[%s] check params failed.", kReduceSum);
   auto input_data_type = ctx.Input(0)->GetDataType();
   switch (input_data_type) {
@@ -64,11 +90,17 @@ uint32_t ReduceSumCpuKernel::Compute(const CpuKernelContext &ctx) {
     REDUCESUM_COMPUTE_CASE_COMPLEX(DT_COMPLEX64, std::complex<float>, float, ctx)
     REDUCESUM_COMPUTE_CASE_COMPLEX(DT_COMPLEX128, std::complex<double>, double, ctx)
     default:
+<<<<<<< HEAD
       KERNEL_LOG_ERROR("ReduceSum kernel data type [%s] not support.", DTypeStr(input_data_type).c_str());
+=======
+      KERNEL_LOG_ERROR("ReduceSum kernel data type [%s] not support.",
+                       DTypeStr(input_data_type).c_str());
+>>>>>>> ebb03971ed (add cpu_kernel base.)
       return KERNEL_STATUS_PARAM_INVALID;
   }
   return KERNEL_STATUS_OK;
 }
+<<<<<<< HEAD
 uint32_t ReduceSumCpuKernel::ReduceSumCheck(const CpuKernelContext &ctx) const {
   KERNEL_CHECK_NULLPTR(ctx.Input(0)->GetData(), KERNEL_STATUS_PARAM_INVALID, "get input failed.");
   KERNEL_CHECK_NULLPTR(ctx.Input(0)->GetTensorShape(), KERNEL_STATUS_PARAM_INVALID, "Get input tensor shape failed.");
@@ -77,6 +109,23 @@ uint32_t ReduceSumCpuKernel::ReduceSumCheck(const CpuKernelContext &ctx) const {
     KERNEL_CHECK_FALSE((ctx.Input(1)->GetDataType() == DT_INT32 || ctx.Input(1)->GetDataType() == DT_INT64),
                        KERNEL_STATUS_PARAM_INVALID, "Data type of axis is not support, axis data type is [%u].",
                        ctx.Input(1)->GetDataType());
+=======
+uint32_t ReduceSumCpuKernel::ReduceSumCheck(const CpuKernelContext &ctx) const{
+  KERNEL_CHECK_NULLPTR(ctx.Input(0)->GetData(),
+                       KERNEL_STATUS_PARAM_INVALID, "get input failed.");
+  KERNEL_CHECK_NULLPTR(ctx.Input(0)->GetTensorShape(),
+                       KERNEL_STATUS_PARAM_INVALID,
+                       "Get input tensor shape failed.");
+  KERNEL_CHECK_NULLPTR(ctx.Output(0)->GetData(),
+                       KERNEL_STATUS_PARAM_INVALID, "get output failed.");
+  if (ctx.Input(1)->GetData() != nullptr) {
+    KERNEL_CHECK_FALSE(
+        (ctx.Input(1)->GetDataType() == DT_INT32 ||
+         ctx.Input(1)->GetDataType() == DT_INT64),
+        KERNEL_STATUS_PARAM_INVALID,
+        "Data type of axis is not support, axis data type is [%u].",
+        ctx.Input(1)->GetDataType());
+>>>>>>> ebb03971ed (add cpu_kernel base.)
   }
   return KERNEL_STATUS_OK;
 }
@@ -108,8 +157,14 @@ uint32_t ReduceSumCpuKernel::ReduceSumCompute(const CpuKernelContext &ctx) {
   return KERNEL_STATUS_OK;
 }
 template <typename T>
+<<<<<<< HEAD
 uint32_t ReduceSumCpuKernel::ReduceSumOneAxes(const T *input_data, std::vector<int64_t> &input_shape, T *output_data,
                                               int64_t output_num, std::vector<int64_t> &axes, uint32_t &axes_idx) {
+=======
+uint32_t ReduceSumCpuKernel::ReduceSumOneAxes(const T *input_data, std::vector<int64_t> &input_shape,
+                                              T *output_data, int64_t output_num,
+                                              std::vector<int64_t> &axes, uint32_t &axes_idx) {
+>>>>>>> ebb03971ed (add cpu_kernel base.)
   if (axes_idx >= axes.size()) {
     for (int64_t i = 0; i < output_num; i++) {
       output_data[i] = input_data[i];
@@ -117,7 +172,12 @@ uint32_t ReduceSumCpuKernel::ReduceSumOneAxes(const T *input_data, std::vector<i
     return KERNEL_STATUS_OK;
   }
   int64_t inner = 1, outer = 1, depth = 1;
+<<<<<<< HEAD
   KERNEL_HANDLE_ERROR(ReduceSumParseAxes(input_shape, axes, axes_idx, inner, outer, depth), "parse axes failed.");
+=======
+  KERNEL_HANDLE_ERROR(ReduceSumParseAxes(input_shape, axes, axes_idx, inner, outer, depth),
+                      "parse axes failed.");
+>>>>>>> ebb03971ed (add cpu_kernel base.)
   auto output_data_temp = new (std::nothrow) T[inner * outer];
   KERNEL_CHECK_NULLPTR(output_data_temp, KERNEL_STATUS_INNER_ERROR, "apply memory failed.");
   for (int64_t outer_index = 0; outer_index < outer; ++outer_index) {
@@ -165,15 +225,26 @@ uint32_t ReduceSumCpuKernel::ReduceSumCompute2(const CpuKernelContext &ctx) {
   KERNEL_HANDLE_ERROR(ReduceSumDedupAxes(ctx, axes), "ReduceSum deduplicate failed.");
   int64_t output_num = ctx.Output(0)->NumElements();
   uint32_t axes_idx = 0;
+<<<<<<< HEAD
   KERNEL_HANDLE_ERROR(
     (ReduceSumOneAxes2<T, T2>(input_data, input_num, input_shape, output_data, output_num, axes, axes_idx)),
     "Reduce sum compute failed.");
+=======
+  KERNEL_HANDLE_ERROR((ReduceSumOneAxes2<T, T2>(input_data, input_num, input_shape,
+                                                output_data, output_num, axes, axes_idx)),
+                      "Reduce sum compute failed.");
+>>>>>>> ebb03971ed (add cpu_kernel base.)
   return KERNEL_STATUS_OK;
 }
 template <typename T, typename T2>
 uint32_t ReduceSumCpuKernel::ReduceSumOneAxes2(const T *input_data, int64_t input_num, std::vector<int64_t> input_shape,
+<<<<<<< HEAD
                                                T *output_data, int64_t output_num, std::vector<int64_t> &axes,
                                                uint32_t &axes_idx) {
+=======
+                                               T *output_data, int64_t output_num,
+                                               std::vector<int64_t> &axes, uint32_t &axes_idx) {
+>>>>>>> ebb03971ed (add cpu_kernel base.)
   if (axes_idx >= axes.size()) {
     auto accumulator_real = static_cast<T2>(0);
     auto accumulator_imag = static_cast<T2>(0);
@@ -185,7 +256,12 @@ uint32_t ReduceSumCpuKernel::ReduceSumOneAxes2(const T *input_data, int64_t inpu
     return KERNEL_STATUS_OK;
   }
   int64_t inner = 1, outer = 1, depth = 1;
+<<<<<<< HEAD
   KERNEL_HANDLE_ERROR(ReduceSumParseAxes(input_shape, axes, axes_idx, inner, outer, depth), "parse axes failed.");
+=======
+  KERNEL_HANDLE_ERROR(ReduceSumParseAxes(input_shape, axes, axes_idx, inner, outer, depth),
+                      "parse axes failed.");
+>>>>>>> ebb03971ed (add cpu_kernel base.)
   std::vector<T2> input_data_real(input_num);
   std::vector<T2> input_data_imag(input_num);
   for (int64_t i = 0; i < input_num; i++) {
@@ -211,8 +287,13 @@ uint32_t ReduceSumCpuKernel::ReduceSumOneAxes2(const T *input_data, int64_t inpu
       output_data_temp[output_index] = std::complex<T2>(accumulator_real, accumulator_imag);
     }
   }
+<<<<<<< HEAD
   uint32_t result =
     ReduceSumOneAxes2<T, T2>(output_data_temp, output_num_temp, input_shape, output_data, output_num, axes, axes_idx);
+=======
+  uint32_t result = ReduceSumOneAxes2<T, T2>(output_data_temp, output_num_temp, input_shape,
+                                             output_data, output_num, axes, axes_idx);
+>>>>>>> ebb03971ed (add cpu_kernel base.)
   if (output_data_temp != nullptr) {
     delete[] output_data_temp;
   }
@@ -243,9 +324,15 @@ uint32_t ReduceSumCpuKernel::ReduceSumDedupAxes(const CpuKernelContext &ctx, std
   }
   return KERNEL_STATUS_OK;
 }
+<<<<<<< HEAD
 uint32_t ReduceSumCpuKernel::ReduceSumParseAxes(std::vector<int64_t> &input_shape, std::vector<int64_t> &axes,
                                                 uint32_t &axes_idx, int64_t &inner, int64_t &outer,
                                                 int64_t &depth) const {
+=======
+uint32_t ReduceSumCpuKernel::ReduceSumParseAxes(std::vector<int64_t> &input_shape,
+                                                std::vector<int64_t> &axes, uint32_t &axes_idx,
+                                                int64_t &inner, int64_t &outer, int64_t &depth) const{
+>>>>>>> ebb03971ed (add cpu_kernel base.)
   int64_t axis = axes[axes_idx];
   axes_idx++;
   int64_t rank = input_shape.size();
@@ -262,4 +349,8 @@ uint32_t ReduceSumCpuKernel::ReduceSumParseAxes(std::vector<int64_t> &input_shap
   return KERNEL_STATUS_OK;
 }
 REGISTER_CPU_KERNEL(kReduceSum, ReduceSumCpuKernel);
+<<<<<<< HEAD
 }  // namespace aicpu
+=======
+}
+>>>>>>> ebb03971ed (add cpu_kernel base.)

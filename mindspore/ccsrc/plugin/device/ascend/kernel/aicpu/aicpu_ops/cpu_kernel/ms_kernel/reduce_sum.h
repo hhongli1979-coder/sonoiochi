@@ -21,6 +21,7 @@
 
 namespace aicpu {
 class ReduceSumCpuKernel : public CpuKernel {
+<<<<<<< HEAD
  public:
   ReduceSumCpuKernel() = default;
   ~ReduceSumCpuKernel() override = default;
@@ -28,25 +29,50 @@ class ReduceSumCpuKernel : public CpuKernel {
   uint32_t Compute(const CpuKernelContext &ctx) override;
 
  private:
+=======
+  public:
+  ReduceSumCpuKernel() = default;
+  ~ReduceSumCpuKernel() override = default;
+
+  uint32_t Compute(CpuKernelContext &ctx) override;
+
+  private:
+>>>>>>> ebb03971ed (add cpu_kernel base.)
   uint32_t ReduceSumCheck(const CpuKernelContext &ctx) const;
 
   template <typename T>
   uint32_t ReduceSumCompute(const CpuKernelContext &ctx);
 
   template <typename T>
+<<<<<<< HEAD
   uint32_t ReduceSumOneAxes(const T *input_data, std::vector<int64_t> &input_shape, T *output_data, int64_t output_num,
+=======
+  uint32_t ReduceSumOneAxes(const T *input_data, std::vector<int64_t> &input_shape,
+                            T *output_data, int64_t output_num,
+>>>>>>> ebb03971ed (add cpu_kernel base.)
                             std::vector<int64_t> &axes, uint32_t &axes_idx);
 
   template <typename T, typename T2>
   uint32_t ReduceSumCompute2(const CpuKernelContext &ctx);
 
   template <typename T, typename T2>
+<<<<<<< HEAD
   uint32_t ReduceSumOneAxes2(const T *input_data, int64_t input_num, std::vector<int64_t> input_shape, T *output_data,
                              int64_t output_num, std::vector<int64_t> &axes, uint32_t &axes_idx);
 
   uint32_t ReduceSumDedupAxes(const CpuKernelContext &ctx, std::vector<int64_t> &axes);
 
   uint32_t ReduceSumParseAxes(std::vector<int64_t> &input_shape, std::vector<int64_t> &axes, uint32_t &axes_idx,
+=======
+  uint32_t ReduceSumOneAxes2(const T *input_data, int64_t input_num, std::vector<int64_t> input_shape,
+                             T *output_data, int64_t output_num,
+                             std::vector<int64_t> &axes, uint32_t &axes_idx);
+
+  uint32_t ReduceSumDedupAxes(const CpuKernelContext &ctx, std::vector<int64_t> &axes);
+
+  uint32_t ReduceSumParseAxes(std::vector<int64_t> &input_shape,
+                              std::vector<int64_t> &axes, uint32_t &axes_idx,
+>>>>>>> ebb03971ed (add cpu_kernel base.)
                               int64_t &inner, int64_t &outer, int64_t &depth) const;
 };
 }  // namespace aicpu

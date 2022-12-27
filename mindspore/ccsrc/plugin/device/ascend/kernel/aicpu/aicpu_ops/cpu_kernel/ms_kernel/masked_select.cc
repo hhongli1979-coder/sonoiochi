@@ -41,11 +41,22 @@ struct OutputInfo {
   }
 };
 
+<<<<<<< HEAD
 bool CompareFunc(const OutputInfo &a, const OutputInfo &b) { return a.startIdx <= b.startIdx; }
 
 // calculate the index stride of dataShape.
 // dataShape:[m, 1, k] and broadcastShape:[j, m, n, k] --> index_stride:[0, k, 0, 1]
 std::vector<int64_t> CalIndexStride(const std::vector<int64_t> &dataShape, const std::vector<int64_t> &broadcastShape) {
+=======
+bool CompareFunc(const OutputInfo &a, const OutputInfo &b) {
+  return a.startIdx <= b.startIdx;
+}
+
+// calculate the index stride of dataShape.
+// dataShape:[m, 1, k] and broadcastShape:[j, m, n, k] --> index_stride:[0, k, 0, 1]
+std::vector<int64_t> CalIndexStride(const std::vector<int64_t> &dataShape,
+                                    const std::vector<int64_t> &broadcastShape) {
+>>>>>>> ebb03971ed (add cpu_kernel base.)
   int broadcastDimNum = broadcastShape.size();
   int dataDimNum = dataShape.size();
   int diffDimNum = broadcastDimNum - dataDimNum;
@@ -73,7 +84,11 @@ std::vector<int64_t> CalIndexStride(const std::vector<int64_t> &shape) {
   return indexStride;
 }
 
+<<<<<<< HEAD
 // calculate the original index of data.
+=======
+// calculate the orignal index of data.
+>>>>>>> ebb03971ed (add cpu_kernel base.)
 // shape:[7,8,9] indexStride:[72,9,1] and flatten_index:11--> ori_index:[0,1,2]
 bool CalIndexInfo(const std::vector<int64_t> &indexStride, int64_t flattenIndex, std::vector<int64_t> &oriIndex,
                   int dimNum) {
@@ -113,6 +128,7 @@ void UpdateIndexByCarry(std::vector<int64_t> &preIndex, const std::vector<int64_
 }  // namespace
 
 namespace aicpu {
+<<<<<<< HEAD
 uint32_t MaskedSelectCpuKernel::Compute(const CpuKernelContext &ctx) {
   // check params
   KERNEL_HANDLE_ERROR(NormalCheck(ctx, kMaskedSelectInputNum, kMaskedSelectOutputNum), "[%s] check params failed.",
@@ -131,6 +147,29 @@ uint32_t MaskedSelectCpuKernel::Compute(const CpuKernelContext &ctx) {
     KERNEL_LOG_ERROR("[%s] Data type of x and y requires same, but got data type [%s] and [%s].",
                      ctx.GetOpType().c_str(), DTypeStr(data_type0).c_str(), DTypeStr(data_type2).c_str());
     return static_cast<uint32_t>(KERNEL_STATUS_PARAM_INVALID);
+=======
+uint32_t MaskedSelectCpuKernel::Compute(CpuKernelContext &ctx) {
+  // check params
+  KERNEL_HANDLE_ERROR(NormalCheck(ctx, kMaskedSelectInputNum, kMaskedSelectOutputNum),
+                      "[%s] check params failed.", kMaskedSelect);
+
+  // choose compute function depend on dataType
+  auto data_type0 =
+      static_cast<DataType>(ctx.Input(kFirstInputIndex)->GetDataType());
+  auto data_type1 =
+      static_cast<DataType>(ctx.Input(kSecondInputIndex)->GetDataType());
+  auto data_type2 =
+      static_cast<DataType>(ctx.Output(kFirstOutputIndex)->GetDataType());
+  if (data_type1 != DT_BOOL) {
+      KERNEL_LOG_ERROR("[%s] Data type of mask requires bool, but got data type [%s].",
+                       ctx.GetOpType().c_str(), DTypeStr(data_type1).c_str());
+      return static_cast<uint32_t>(KERNEL_STATUS_PARAM_INVALID);
+  }
+  if (data_type0 != data_type2) {
+      KERNEL_LOG_ERROR("[%s] Data type of x and y requires same, but got data type [%s] and [%s].",
+                       ctx.GetOpType().c_str(), DTypeStr(data_type0).c_str(), DTypeStr(data_type2).c_str());
+      return static_cast<uint32_t>(KERNEL_STATUS_PARAM_INVALID);
+>>>>>>> ebb03971ed (add cpu_kernel base.)
   }
   switch (data_type0) {
     case DT_FLOAT16:
@@ -158,8 +197,13 @@ uint32_t MaskedSelectCpuKernel::Compute(const CpuKernelContext &ctx) {
     case DT_BOOL:
       return MaskedSelectCompute<bool>(ctx);
     default:
+<<<<<<< HEAD
       KERNEL_LOG_ERROR("[%s] Data type of input is not support, input data type is [%s].", ctx.GetOpType().c_str(),
                        DTypeStr(data_type0).c_str());
+=======
+      KERNEL_LOG_ERROR("[%s] Data type of input is not support, input data type is [%s].",
+                       ctx.GetOpType().c_str(), DTypeStr(data_type0).c_str());
+>>>>>>> ebb03971ed (add cpu_kernel base.)
       return static_cast<uint32_t>(KERNEL_STATUS_PARAM_INVALID);
   }
 }
@@ -243,6 +287,7 @@ uint32_t MaskedSelectCpuKernel::ParallelCompute(const CpuKernelContext &ctx, con
 template <typename T>
 uint32_t MaskedSelectCpuKernel::MaskedSelectCompute(const CpuKernelContext &ctx) {
   T *x = reinterpret_cast<T *>(ctx.Input(0)->GetData());
+<<<<<<< HEAD
   KERNEL_CHECK_NULLPTR(x, static_cast<uint32_t>(KERNEL_STATUS_PARAM_INVALID), "[%s] get input_data[0] failed.",
                        kMaskedSelect);
   bool *mask = reinterpret_cast<bool *>(ctx.Input(1)->GetData());
@@ -251,6 +296,16 @@ uint32_t MaskedSelectCpuKernel::MaskedSelectCompute(const CpuKernelContext &ctx)
   T *y = reinterpret_cast<T *>(ctx.Output(0)->GetData());
   KERNEL_CHECK_NULLPTR(y, static_cast<uint32_t>(KERNEL_STATUS_PARAM_INVALID), "[%s] get output_data[0] failed.",
                        kMaskedSelect);
+=======
+  KERNEL_CHECK_NULLPTR(x, static_cast<uint32_t>(KERNEL_STATUS_PARAM_INVALID),
+                       "[%s] get input_data[0] failed.", kMaskedSelect);
+  bool *mask = reinterpret_cast<bool *>(ctx.Input(1)->GetData());
+  KERNEL_CHECK_NULLPTR(mask, static_cast<uint32_t>(KERNEL_STATUS_PARAM_INVALID),
+                       "[%s] get input_data[1] failed.", kMaskedSelect);
+  T *y = reinterpret_cast<T *>(ctx.Output(0)->GetData());
+  KERNEL_CHECK_NULLPTR(y, static_cast<uint32_t>(KERNEL_STATUS_PARAM_INVALID),
+                       "[%s] get output_data[0] failed.", kMaskedSelect);
+>>>>>>> ebb03971ed (add cpu_kernel base.)
 
   auto input_shape_a = ctx.Input(0)->GetTensorShape()->GetDimSizes();
   auto input_shape_b = ctx.Input(1)->GetTensorShape()->GetDimSizes();
@@ -264,7 +319,11 @@ uint32_t MaskedSelectCpuKernel::MaskedSelectCompute(const CpuKernelContext &ctx)
     return static_cast<uint32_t>(KERNEL_STATUS_OK);
   }
   std::vector<int64_t> output_shape;
+<<<<<<< HEAD
   auto ret = GetBroadcastShape(input_shape_a, input_shape_b, &output_shape);
+=======
+  auto ret = GetBroadcastShape(input_shape_a, input_shape_b, output_shape);
+>>>>>>> ebb03971ed (add cpu_kernel base.)
   KERNEL_CHECK_FALSE(ret == KERNEL_STATUS_OK, static_cast<uint32_t>(KERNEL_STATUS_PARAM_INVALID),
                      "Shape of x and mask can't be broadcast.");
   int64_t tensor_size = 1;
@@ -278,7 +337,11 @@ uint32_t MaskedSelectCpuKernel::MaskedSelectCompute(const CpuKernelContext &ctx)
   }
 
   int64_t j = 0;
+<<<<<<< HEAD
   BroadcastIterator iter(input_shape_a, input_shape_b, &output_shape);
+=======
+  BroadcastIterator iter(input_shape_a, input_shape_b, output_shape);
+>>>>>>> ebb03971ed (add cpu_kernel base.)
   iter.SetPos(0);
   for (int64_t i = 0; i < tensor_size; ++i) {
     if (mask[iter.GetInputPosB()]) {
