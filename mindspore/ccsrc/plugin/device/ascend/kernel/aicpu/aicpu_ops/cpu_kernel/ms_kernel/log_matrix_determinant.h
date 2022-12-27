@@ -23,7 +23,11 @@ class LogMatrixDeterminantCpuKernel : public CpuKernel {
  public:
   LogMatrixDeterminantCpuKernel() = default;
   ~LogMatrixDeterminantCpuKernel() override = default;
+<<<<<<< HEAD
   uint32_t Compute(const CpuKernelContext &ctx) override;
+=======
+  uint32_t Compute(CpuKernelContext &ctx) override;
+>>>>>>> ebb03971ed (add cpu_kernel base.)
 
  private:
   uint32_t LogMatrixDeterminantCheck(const CpuKernelContext &ctx);

@@ -18,4 +18,8 @@
 
 namespace aicpu {
 const Tensor *EigenTensor::GetTensor() const { return tensor_; }
+<<<<<<< HEAD
 }  // namespace aicpu
+=======
+}
+>>>>>>> ebb03971ed (add cpu_kernel base.)

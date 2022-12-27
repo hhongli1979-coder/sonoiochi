@@ -53,7 +53,12 @@ class GroupIterable {
  public:
   using VarDimArray = std::vector<int64_t>;
 
+<<<<<<< HEAD
   GroupIterable(Tensor *ix, Tensor *vals, int dims, const VarDimArray &group_dims)
+=======
+  GroupIterable(Tensor *ix, Tensor *vals, int dims,
+                const VarDimArray &group_dims)
+>>>>>>> ebb03971ed (add cpu_kernel base.)
       : ix_(ix),
         ix_matrix_(EigenTensor(ix, ix->GetData()).matrix<int64_t>()),
         vals_(vals),
@@ -67,13 +72,26 @@ class GroupIterable {
   IteratorStep begin() { return IteratorStep(this, 0); }
 
   IteratorStep at(int64_t loc) {
+<<<<<<< HEAD
     if (!(loc >= 0 && loc <= static_cast<int64_t>(ix_->GetTensorShape()->GetDimSize(0)))) {
       KERNEL_LOG_WARN("loc should in [0, %d], but got: %d", ix_->GetTensorShape()->GetDimSize(0), loc);
+=======
+    if (!(loc >= 0 &&
+          loc <= static_cast<int64_t>(ix_->GetTensorShape()->GetDimSize(0)))) {
+      KERNEL_LOG_WARN("loc should in [0, %d], but got: %d",
+                      ix_->GetTensorShape()->GetDimSize(0), loc);
+>>>>>>> ebb03971ed (add cpu_kernel base.)
     }
     return IteratorStep(this, loc);
   }
 
+<<<<<<< HEAD
   IteratorStep end() { return IteratorStep(this, ix_->GetTensorShape()->GetDimSize(0)); }
+=======
+  IteratorStep end() {
+    return IteratorStep(this, ix_->GetTensorShape()->GetDimSize(0));
+  }
+>>>>>>> ebb03971ed (add cpu_kernel base.)
 
   template <typename TIX>
   inline bool GroupMatches(const TIX &ix, int64_t loc_a, int64_t loc_b) const {
@@ -87,7 +105,14 @@ class GroupIterable {
 
   class IteratorStep {
    public:
+<<<<<<< HEAD
     IteratorStep(GroupIterable *iter, int64_t loc) : iter_(iter), loc_(loc), next_loc_(loc_) { UpdateEndOfGroup(); }
+=======
+    IteratorStep(GroupIterable *iter, int64_t loc)
+        : iter_(iter), loc_(loc), next_loc_(loc_) {
+      UpdateEndOfGroup();
+    }
+>>>>>>> ebb03971ed (add cpu_kernel base.)
 
     ~IteratorStep() { iter_ = nullptr; }
 
@@ -125,7 +150,12 @@ class GroupIterable {
 // provide access into the underlying SparseTensor.
 class Group {
  public:
+<<<<<<< HEAD
   Group(GroupIterable *iter, int64_t loc, int64_t next_loc) : iter_(iter), loc_(loc), next_loc_(next_loc) {}
+=======
+  Group(GroupIterable *iter, int64_t loc, int64_t next_loc)
+      : iter_(iter), loc_(loc), next_loc_(next_loc) {}
+>>>>>>> ebb03971ed (add cpu_kernel base.)
 
   ~Group() { iter_ = NULL; }
 
@@ -140,8 +170,14 @@ class Group {
 
   template <typename T>
   typename TTypes<T>::UnalignedVec values() const {
+<<<<<<< HEAD
     return typename TTypes<T>::UnalignedVec(&(EigenTensor(iter_->vals_, iter_->vals_->GetData()).vec<T>()(loc_)),
                                             next_loc_ - loc_);
+=======
+    return typename TTypes<T>::UnalignedVec(
+        &(EigenTensor(iter_->vals_, iter_->vals_->GetData()).vec<T>()(loc_)),
+        next_loc_ - loc_);
+>>>>>>> ebb03971ed (add cpu_kernel base.)
   }
 
  private:

@@ -28,8 +28,15 @@ const char *const kCacheSwapTable = "CacheSwapTable";
 
 namespace aicpu {
 template <typename T>
+<<<<<<< HEAD
 uint32_t CacheSwapTableTask(std::vector<Tensor *> &inputs, std::vector<Tensor *> &outputs, int64_t batch_size,
                             int64_t output_size, int64_t one_line_col, int type_size) {
+=======
+uint32_t CacheSwapTableTask(std::vector<Tensor *> &inputs,
+                            std::vector<Tensor *> &outputs, int64_t batch_size,
+                            int64_t output_size, int64_t one_line_col,
+                            int type_size) {
+>>>>>>> ebb03971ed (add cpu_kernel base.)
   if (inputs.size() == 0 || outputs.size() == 0) {
     KERNEL_LOG_ERROR("CacheSwapTable input or output is empty.");
     return KERNEL_STATUS_PARAM_INVALID;
@@ -53,9 +60,15 @@ uint32_t CacheSwapTableTask(std::vector<Tensor *> &inputs, std::vector<Tensor *>
 
   if (swap_cache_idx_size < static_cast<uint64_t>(batch_size)) {
     KERNEL_LOG_ERROR(
+<<<<<<< HEAD
       "The value of swap_cache_idx_size:[%llu] must be less than "
       "batch_size:[%lld]",
       swap_cache_idx_size, batch_size);
+=======
+        "The value of swap_cache_idx_size:[%llu] must be less than "
+        "batch_size:[%lld]",
+        swap_cache_idx_size, batch_size);
+>>>>>>> ebb03971ed (add cpu_kernel base.)
     return KERNEL_STATUS_INNER_ERROR;
   }
 
@@ -65,15 +78,26 @@ uint32_t CacheSwapTableTask(std::vector<Tensor *> &inputs, std::vector<Tensor *>
     if (swap_cache_idx[i] < 0) {
       continue;
     }
+<<<<<<< HEAD
     ret = memcpy_s(old_value + i * single_copy_size, old_value_size, cache_table + swap_cache_idx[i] * single_copy_size,
+=======
+    ret = memcpy_s(old_value + i * single_copy_size, old_value_size,
+                   cache_table + swap_cache_idx[i] * single_copy_size,
+>>>>>>> ebb03971ed (add cpu_kernel base.)
                    single_copy_size);
     old_value_size -= single_copy_size;
     if (ret != EOK) {
       KERNEL_LOG_ERROR("CacheSwapTable memcpy failed, result [%d].", ret);
       return KERNEL_STATUS_INNER_ERROR;
     }
+<<<<<<< HEAD
     ret = memcpy_s(cache_table + swap_cache_idx[i] * single_copy_size, cache_table_size,
                    miss_value + i * single_copy_size, single_copy_size);
+=======
+    ret = memcpy_s(cache_table + swap_cache_idx[i] * single_copy_size,
+                   cache_table_size, miss_value + i * single_copy_size,
+                   single_copy_size);
+>>>>>>> ebb03971ed (add cpu_kernel base.)
     cache_table_size -= single_copy_size;
     if (ret != EOK) {
       KERNEL_LOG_ERROR("CacheSwapTable memcpy failed, result [%d].", ret);
@@ -84,22 +108,40 @@ uint32_t CacheSwapTableTask(std::vector<Tensor *> &inputs, std::vector<Tensor *>
 }
 
 uint32_t CacheSwapTableMsCpuKernel::DoCompute() {
+<<<<<<< HEAD
   std::map<int, std::function<uint32_t(std::vector<Tensor *> &, std::vector<Tensor *> &, int64_t &, int64_t &,
                                        int64_t &, int &)>>
     calls;
+=======
+  std::map<int, std::function<uint32_t(std::vector<Tensor *> &,
+                                       std::vector<Tensor *> &, int64_t &,
+                                       int64_t &, int64_t &, int &)>>
+      calls;
+>>>>>>> ebb03971ed (add cpu_kernel base.)
   calls[DT_INT32] = CacheSwapTableTask<int32_t>;
   calls[DT_INT64] = CacheSwapTableTask<int64_t>;
 
   if (calls.find(indices_type_) == calls.end()) {
     KERNEL_LOG_ERROR(
+<<<<<<< HEAD
       "CacheSwapTableMsCpuKernel op doesn't support indices tensor types: "
       "[%s]",
       DTypeStr(indices_type_).c_str());
+=======
+        "CacheSwapTableMsCpuKernel op doesn't support indices tensor types: "
+        "[%s]",
+        DTypeStr(indices_type_).c_str());
+>>>>>>> ebb03971ed (add cpu_kernel base.)
     return KERNEL_STATUS_PARAM_INVALID;
   }
 
   int type_size = GetSizeByDataType(param_type_);
+<<<<<<< HEAD
   return calls[indices_type_](inputs_, outputs_, batch_size_, output_size_, one_line_col_, type_size);
+=======
+  return calls[indices_type_](inputs_, outputs_, batch_size_, output_size_,
+                              one_line_col_, type_size);
+>>>>>>> ebb03971ed (add cpu_kernel base.)
 }
 
 uint32_t CacheSwapTableMsCpuKernel::GetInputAndCheck(const CpuKernelContext &ctx) {
@@ -108,14 +150,24 @@ uint32_t CacheSwapTableMsCpuKernel::GetInputAndCheck(const CpuKernelContext &ctx
   const uint32_t kNumInput = 3;
   for (uint32_t i = 0; i < kNumInput; ++i) {
     Tensor *tensor = ctx.Input(i);
+<<<<<<< HEAD
     KERNEL_CHECK_NULLPTR(tensor, KERNEL_STATUS_PARAM_INVALID, "Get input tensor[%d] failed", i)
+=======
+    KERNEL_CHECK_NULLPTR(tensor, KERNEL_STATUS_PARAM_INVALID,
+                         "Get input tensor[%d] failed", i)
+>>>>>>> ebb03971ed (add cpu_kernel base.)
     inputs_.push_back(tensor);
   }
   // get output Tensors
   const uint32_t kNumOutput = 1;
   for (uint32_t i = 0; i < kNumOutput; ++i) {
     Tensor *tensor = ctx.Output(i);
+<<<<<<< HEAD
     KERNEL_CHECK_NULLPTR(tensor, KERNEL_STATUS_PARAM_INVALID, "Get output tensor[%d] failed", i)
+=======
+    KERNEL_CHECK_NULLPTR(tensor, KERNEL_STATUS_PARAM_INVALID,
+                         "Get output tensor[%d] failed", i)
+>>>>>>> ebb03971ed (add cpu_kernel base.)
     outputs_.push_back(tensor);
   }
   // get param type
@@ -123,6 +175,7 @@ uint32_t CacheSwapTableMsCpuKernel::GetInputAndCheck(const CpuKernelContext &ctx
   indices_type_ = static_cast<DataType>(inputs_[1]->GetDataType());
   KERNEL_LOG_INFO("GetInputAndCheck success!");
 
+<<<<<<< HEAD
   std::shared_ptr<TensorShape> cache_table_shape = ctx.Input(0)->GetTensorShape();
   std::shared_ptr<TensorShape> indices_shape = ctx.Input(1)->GetTensorShape();
 
@@ -132,12 +185,30 @@ uint32_t CacheSwapTableMsCpuKernel::GetInputAndCheck(const CpuKernelContext &ctx
   }
   for (int32_t i = 0; i < indices_shape->GetDims(); ++i) {
     KERNEL_CHECK_ASSIGN_64S_MULTI(batch_size_, indices_shape->GetDimSize(i), batch_size_, KERNEL_STATUS_PARAM_INVALID);
+=======
+  std::shared_ptr<TensorShape> cache_table_shape =
+      ctx.Input(0)->GetTensorShape();
+  std::shared_ptr<TensorShape> indices_shape = ctx.Input(1)->GetTensorShape();
+
+  for (int32_t i = 1; i < cache_table_shape->GetDims(); ++i) {
+    KERNEL_CHECK_ASSIGN_64S_MULTI(one_line_col_,
+                                  cache_table_shape->GetDimSize(i),
+                                  one_line_col_, KERNEL_STATUS_PARAM_INVALID);
+  }
+  for (int32_t i = 0; i < indices_shape->GetDims(); ++i) {
+    KERNEL_CHECK_ASSIGN_64S_MULTI(batch_size_, indices_shape->GetDimSize(i),
+                                  batch_size_, KERNEL_STATUS_PARAM_INVALID);
+>>>>>>> ebb03971ed (add cpu_kernel base.)
   }
   output_size_ = batch_size_ * one_line_col_;
   return KERNEL_STATUS_OK;
 }
 
+<<<<<<< HEAD
 uint32_t CacheSwapTableMsCpuKernel::Compute(const CpuKernelContext &ctx) {
+=======
+uint32_t CacheSwapTableMsCpuKernel::Compute(CpuKernelContext &ctx) {
+>>>>>>> ebb03971ed (add cpu_kernel base.)
   uint32_t res = GetInputAndCheck(ctx);
   if (res != KERNEL_STATUS_OK) {
     return res;

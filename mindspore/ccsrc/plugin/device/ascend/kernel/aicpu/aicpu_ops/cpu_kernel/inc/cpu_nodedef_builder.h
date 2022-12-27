@@ -6,10 +6,8 @@
 #ifndef CPU_NODEDEF_BUILDER_H
 #define CPU_NODEDEF_BUILDER_H
 
-#include <memory>
 #include <string>
-#include <vector>
-#include "cpu_kernel/inc/cpu_ops_kernel.h"
+#include "cpu_ops_kernel.h"
 
 namespace aicpu {
 class AICPU_VISIBILITY NodeDefBuilder {
@@ -60,7 +58,7 @@ class AICPU_VISIBILITY NodeDefBuilder {
 
   NodeDefBuilder &Attr(std::string name, aicpu::Tensor *tensor);
 
-  NodeDefBuilder &Attr(std::string name, std::vector<aicpu::Tensor *> *tensors);
+  NodeDefBuilder &Attr(std::string name, std::vector<aicpu::Tensor *> &tensors);
 
  private:
   void BuildNodeFromInputOutputNode(const InputOutputNode &node, bool isInput);

@@ -13,19 +13,17 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "common/cpu_kernel_register.h"
+#include "cpu_kernel_register.h"
 
 #include <mutex>
-#include <vector>
-#include <memory>
 
-#include "aicpu_sharder/aicpu_context.h"
-#include "aicpu_sharder/aicpu_async_event.h"
-#include "cpu_kernel/inc/cpu_ops_kernel.h"
-#include "mindspore/ccsrc/plugin/device/ascend/kernel/aicpu/aicpu_ops/common/kernel_log.h"
-#include "cpu_kernel/common/status.h"
-#include "cpu_kernel/common/async_event_util.h"
-#include "cpu_kernel/common/async_cpu_kernel.h"
+#include "aicpu_context.h"
+#include "aicpu_async_event.h"
+#include "cpu_ops_kernel.h"
+#include "kernel_log.h"
+#include "status.h"
+#include "async_event_util.h"
+#include "async_cpu_kernel.h"
 
 namespace {
 #define TYPE_REGISTAR(type, fun) type##Registerar(type, fun)
@@ -35,7 +33,7 @@ std::mutex g_mutex;
 
 namespace aicpu {
 /*
- * register kernel.
+ * regist kernel.
  */
 bool RegistCpuKernel(const std::string &type, const KERNEL_CREATOR_FUN &fun) {
   CpuKernelRegister::Registerar TYPE_REGISTAR(type, fun);
@@ -85,7 +83,7 @@ std::vector<std::string> CpuKernelRegister::GetAllRegisteredOpTypes() const {
  * param ctx: context of kernel
  * @return uint32_t: 0->success other->failed
  */
-uint32_t CpuKernelRegister::RunCpuKernel(const CpuKernelContext &ctx) {
+uint32_t CpuKernelRegister::RunCpuKernel(CpuKernelContext &ctx) {
   std::string type = ctx.GetOpType();
   KERNEL_LOG_INFO("RunCpuKernel[%s] begin.", type.c_str());
   auto kernel = GetCpuKernel(type);
@@ -114,8 +112,8 @@ uint32_t CpuKernelRegister::RunCpuKernel(const CpuKernelContext &ctx) {
   return KERNEL_STATUS_OK;
 }
 
-uint32_t CpuKernelRegister::RunCpuKernelAsync(const CpuKernelContext &ctx, const uint8_t wait_type,
-                                              const uint32_t wait_id, std::function<uint32_t()> cb) {
+uint32_t CpuKernelRegister::RunCpuKernelAsync(CpuKernelContext &ctx, const uint8_t wait_type, const uint32_t wait_id,
+                                              std::function<uint32_t()> cb) {
   std::string type = ctx.GetOpType();
   KERNEL_LOG_INFO("RunCpuKernelAsync[%s] begin.", type.c_str());
   auto kernel = GetCpuKernel(type);

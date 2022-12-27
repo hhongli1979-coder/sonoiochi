@@ -53,9 +53,16 @@ target_link_libraries(mindspore_cpu_kernels PRIVATE
     -pthread
     )
 
+<<<<<<< HEAD
 set(INSTALL_LIBRARY_DIR lib/plugin)
 install(TARGETS mindspore_cpu_kernels OPTIONAL
     EXPORT mindspore_cpu_kernels-targets
     LIBRARY DESTINATION ${INSTALL_LIBRARY_DIR}/ascend
+=======
+set(INSTALL_LIBRARY_DIR lib)
+install(TARGETS mindspore_cpu_kernels OPTIONAL
+    EXPORT mindspore_cpu_kernels-targets
+    LIBRARY DESTINATION ${INSTALL_LIBRARY_DIR}
+>>>>>>> ebb03971ed (add cpu_kernel base.)
 )
 

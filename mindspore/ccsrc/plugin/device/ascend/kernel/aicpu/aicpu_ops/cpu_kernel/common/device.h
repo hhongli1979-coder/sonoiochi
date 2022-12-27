@@ -16,7 +16,7 @@
 #ifndef AICPU_CONTEXT_COMMON_DEVICE_H
 #define AICPU_CONTEXT_COMMON_DEVICE_H
 
-#include "cpu_kernel/common/sharder.h"
+#include "sharder.h"
 
 namespace aicpu {
 class Device {

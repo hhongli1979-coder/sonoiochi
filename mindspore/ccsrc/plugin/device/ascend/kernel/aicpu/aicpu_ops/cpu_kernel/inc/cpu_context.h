@@ -5,14 +5,13 @@
 
 #ifndef CPU_KERNELS_CONTEXT_H
 #define CPU_KERNELS_CONTEXT_H
-#include <memory>
 #include <string>
 #include <unordered_map>
 #include <vector>
 
-#include "cpu_kernel/inc/cpu_types.h"
-#include "cpu_kernel/inc/cpu_tensor.h"
-#include "cpu_kernel/inc/cpu_attr_value.h"
+#include "cpu_types.h"
+#include "cpu_tensor.h"
+#include "cpu_attr_value.h"
 
 namespace aicpu {
 class Device;

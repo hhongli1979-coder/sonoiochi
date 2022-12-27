@@ -20,7 +20,7 @@
 #include <memory>
 #include <vector>
 
-#include "cpu_kernel/inc/cpu_types.h"
+#include "cpu_types.h"
 
 namespace aicpu {
 namespace formats {
@@ -48,9 +48,12 @@ struct TransResult {
 class FormatTransfer {
  public:
   virtual ~FormatTransfer() = default;
-  virtual uint32_t TransFormat(const TransArgs &args, TransResult *result) = 0;
-  virtual uint32_t TransShape(Format src_format, const std::vector<int64_t> &src_shape, DataType data_type,
-                              Format dst_format, std::vector<int64_t> *dst_shape, int64_t groups) = 0;
+  virtual uint32_t TransFormat(const TransArgs &args, TransResult &result) = 0;
+  virtual uint32_t TransShape(Format src_format,
+                              const std::vector<int64_t> &src_shape,
+                              DataType data_type, Format dst_format,
+                              std::vector<int64_t> &dst_shape,
+                              int64_t groups) = 0;
 };
 
 using FormatTransferBuilder = std::function<std::shared_ptr<FormatTransfer>()>;
@@ -61,10 +64,12 @@ class FormatTransferRegister {
   ~FormatTransferRegister() = default;
 };
 
-#define REGISTER_FORMAT_TRANSFER(TransferClass, format1, format2)                    \
-  namespace {                                                                        \
-  FormatTransferRegister format_transfer_register_##TransferClass##format1##format2( \
-    []() { return std::make_shared<TransferClass>(); }, format1, format2);           \
+#define REGISTER_FORMAT_TRANSFER(TransferClass, format1, format2)      \
+  namespace {                                                          \
+  FormatTransferRegister                                               \
+      format_transfer_register_##TransferClass##format1##format2(      \
+          []() { return std::make_shared<TransferClass>(); }, format1, \
+          format2);                                                    \
   }
 
 /**

@@ -34,7 +34,11 @@ const T SubtleMustCopy(const T &x) {
   auto *to_x = reinterpret_cast<const volatile T *>(&x);
   return *to_x;
 }
+<<<<<<< HEAD
 }  // namespace aicpu
+=======
+}
+>>>>>>> ebb03971ed (add cpu_kernel base.)
 
 namespace aicpu {
 class SparseTensor {
@@ -43,14 +47,24 @@ class SparseTensor {
   ~SparseTensor() = default;
 
   /*
+<<<<<<< HEAD
    * create sparse tensor
+=======
+   * creat sparse tensor
+>>>>>>> ebb03971ed (add cpu_kernel base.)
    * @param ix: index tensor
    * @param tensorvals: tensorvals tensor
    * @param shape: shape vec
    * @param order: order vec
    * @return uint32_t: 0->success other->failed
    */
+<<<<<<< HEAD
   uint32_t CreateSparseTensor(Tensor *ix, Tensor *tensorvals, std::vector<int64_t> shape, std::vector<int64_t> order);
+=======
+  uint32_t CreateSparseTensor(Tensor *ix, Tensor *tensorvals,
+                              std::vector<int64_t> shape,
+                              std::vector<int64_t> order);
+>>>>>>> ebb03971ed (add cpu_kernel base.)
 
   /*
    * sparse indices valid
@@ -63,7 +77,11 @@ class SparseTensor {
    * @return GroupIterable
    */
   GroupIterable group(const std::vector<int64_t> &group_ix) const;
+<<<<<<< HEAD
   /*
+=======
+/*
+>>>>>>> ebb03971ed (add cpu_kernel base.)
    * sparse eigen tensor indices valid
    * @return uint32_t: 0->success other->failed
    */
@@ -110,6 +128,7 @@ class SparseTensor {
     uint32_t min_core_num = 1;
     int64_t max_core_num = std::max(min_core_num, aicpu::CpuKernelUtils::GetCPUNum(ctx) - kResvCpuNum);
     uint32_t result = static_cast<uint32_t>(KERNEL_STATUS_OK);
+<<<<<<< HEAD
     (void)aicpu::CpuKernelUtils::ParallelFor(ctx, dims_size, dims_size / max_core_num,
                                              [&](std::int64_t begin, std::int64_t end) {
                                                int64_t start = begin;
@@ -150,6 +169,48 @@ class SparseTensor {
                                                  }
                                                }
                                              });
+=======
+    (void)aicpu::CpuKernelUtils::ParallelFor(
+        ctx, dims_size, dims_size / max_core_num, [&](std::int64_t begin, std::int64_t end) {
+        int64_t start = begin;
+        if (begin == 0) {
+          start = begin + 1;
+        }
+        const auto ix_t = ix_->matrix<T>();
+        for (int64_t n = start; n < end; ++n) {
+          bool valid = true;
+          bool different = false;
+          bool increasing = true;
+          for (int32_t di = 0; di < dims_; ++di) {
+            if (ix_t(n, di) < 0 || ix_t(n, di) >= shape_[di]) {
+              valid = false;
+            }
+            int64_t diff = ix_t(n, order_[di]) - ix_t(n - 1, order_[di]);
+            if (diff > 0) {
+              different = true;
+            }
+            if (!different && diff < 0) {
+              increasing = false;
+            }
+          }
+          if (!valid) {
+            KERNEL_LOG_ERROR("Indices is out of bounds, index=%lld.", n);
+            result = static_cast<uint32_t>(KERNEL_STATUS_PARAM_INVALID);
+            return;
+          }
+          if (!increasing) {
+            KERNEL_LOG_ERROR("indices is out of order, index=%lld.", n);
+            result = static_cast<uint32_t>(KERNEL_STATUS_PARAM_INVALID);
+            return;
+          }
+          if (!different) {
+            KERNEL_LOG_ERROR("indices is repeated, index=%lld.", n);
+            result = static_cast<uint32_t>(KERNEL_STATUS_PARAM_INVALID);
+            return;
+          }
+        }
+      });
+>>>>>>> ebb03971ed (add cpu_kernel base.)
     return result;
   }
   /*
@@ -159,8 +220,14 @@ class SparseTensor {
   template <typename T>
   uint32_t EigenTensorIndicesValid(const CpuKernelContext &ctx) const {
     const auto ix_t = ix_->matrix<T>();
+<<<<<<< HEAD
     int64_t dims_size =
       (ix_->GetTensor()->GetTensorShape()->GetDims() == 0) ? 1 : ix_->GetTensor()->GetTensorShape()->GetDimSize(0);
+=======
+    int64_t dims_size = (ix_->GetTensor()->GetTensorShape()->GetDims() == 0)
+                    ? 1
+                    : ix_->GetTensor()->GetTensorShape()->GetDimSize(0);
+>>>>>>> ebb03971ed (add cpu_kernel base.)
     if (dims_size > 0) {
       for (int32_t di = 0; di < dims_; ++di) {
         if ((ix_t(0, di) < 0) || (ix_t(0, di) >= shape_[di])) {
@@ -169,7 +236,11 @@ class SparseTensor {
         }
       }
     }
+<<<<<<< HEAD
     const int64_t paralled_data_size = 16 * 1024;
+=======
+    const int64_t paralled_data_size = 16 *1024;
+>>>>>>> ebb03971ed (add cpu_kernel base.)
     if (dims_size < paralled_data_size) {
       return EigenTensorIndicesValidCheck<T>(dims_size);
     } else {
@@ -183,7 +254,11 @@ class SparseTensor {
    * @return bool: true->success false->failed
    */
   bool ValidateToDense(const Tensor *out) const;
+<<<<<<< HEAD
 
+=======
+  
+>>>>>>> ebb03971ed (add cpu_kernel base.)
   /*
    * sparse tensor to dense tensor
    * @param output: output tensor
@@ -228,7 +303,11 @@ class SparseTensor {
       return;
     };
     KERNEL_HANDLE_ERROR(aicpu::CpuKernelUtils::ParallelFor(ctx, vals_size, vals_size / max_core_num, parallel_proc),
+<<<<<<< HEAD
                         "SparseToDense Compute failed.");
+=======
+                        "SparseToDense Compute failed.")
+>>>>>>> ebb03971ed (add cpu_kernel base.)
     return result;
   }
 
@@ -250,7 +329,11 @@ class SparseTensor {
     }
     auto vals_t = vals_->vec<ValueT>();
     int64_t vals_size = vals_t.dimension(0);
+<<<<<<< HEAD
     const int64_t paralled_data_size = 16 * 1024;
+=======
+    const int64_t paralled_data_size = 16 *1024;
+>>>>>>> ebb03971ed (add cpu_kernel base.)
     if (vals_size >= paralled_data_size) {
       return ToDenseParallel<IndiceT, ValueT>(ctx, output);
     }

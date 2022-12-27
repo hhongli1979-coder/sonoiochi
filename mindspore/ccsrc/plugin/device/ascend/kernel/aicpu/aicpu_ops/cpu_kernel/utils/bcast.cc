@@ -14,20 +14,20 @@
  * limitations under the License.
  */
 
-#include "cpu_kernel/utils/bcast.h"
+#include "bcast.h"
 
 #include <algorithm>
-#include <utility>
-#include <vector>
 
-#include "mindspore/ccsrc/plugin/device/ascend/kernel/aicpu/aicpu_ops/common/kernel_log.h"
-#include "cpu_kernel/common/status.h"
+#include "kernel_log.h"
+#include "status.h"
 
 namespace {
 const int64_t kNoBroadcastValue = 1;
 
-enum class State { UNKNOWN, SAME, X_ONE, Y_ONE };
-}  // namespace
+enum class State {
+  UNKNOWN, SAME, X_ONE, Y_ONE
+};
+}
 
 namespace aicpu {
 uint32_t Bcast::Init(const std::vector<int64_t> &x, const std::vector<int64_t> &y) {
@@ -59,7 +59,9 @@ uint32_t Bcast::Init(const std::vector<int64_t> &x, const std::vector<int64_t> &
       curr = State::Y_ONE;
     } else {
       valid_ = false;
-      KERNEL_LOG_ERROR("Broadcast failed, x_shape[%zu]=%ld, y_shape[%zu]=%ld", i, x_i, i, y_i);
+      KERNEL_LOG_ERROR(
+          "Broadcast failed, x_shape[%zu]=%ld, y_shape[%zu]=%ld", i, x_i, i,
+          y_i);
       return KERNEL_STATUS_PARAM_INVALID;
     }
     shape_out_.emplace_back(o_i);
@@ -83,7 +85,8 @@ uint32_t Bcast::Init(const std::vector<int64_t> &x, const std::vector<int64_t> &
   return KERNEL_STATUS_OK;
 }
 
-Bcast::Bcast(const std::vector<int64_t> &x_shape, const std::vector<int64_t> &y_shape) : valid_(true) {
+Bcast::Bcast(std::vector<int64_t> &x_shape, std::vector<int64_t> &y_shape)
+    : valid_(true) {
   if (x_shape == y_shape) {
     int64_t elements_num = 1;
     for (size_t i = 0; i < x_shape.size(); ++i) {
@@ -193,9 +196,12 @@ int64_t Bcast::GetBroadcastYIndex(int64_t index) const {
 }
 
 uint32_t Bcast::GenerateBcastInfo(const BCalcInfo &calcInfo) {
-  const std::vector<int64_t> &shape_x = calcInfo.input_0->GetTensorShape()->GetDimSizes();
-  const std::vector<int64_t> &shape_y = calcInfo.input_1->GetTensorShape()->GetDimSizes();
-  const std::vector<int64_t> &shape_out = calcInfo.output->GetTensorShape()->GetDimSizes();
+  const std::vector<int64_t> &shape_x =
+      calcInfo.input_0->GetTensorShape()->GetDimSizes();
+  const std::vector<int64_t> &shape_y =
+      calcInfo.input_1->GetTensorShape()->GetDimSizes();
+  const std::vector<int64_t> &shape_out =
+      calcInfo.output->GetTensorShape()->GetDimSizes();
   x_reshape_ = shape_x;
   y_reshape_ = shape_y;
   shape_out_ = shape_out;
@@ -220,20 +226,21 @@ uint32_t Bcast::GenerateBcastInfo(const BCalcInfo &calcInfo) {
   std::reverse(y_reshape_.begin(), y_reshape_.end());
   // Check if shape match
   if (shape_out.size() != max_size) {
-    KERNEL_LOG_ERROR("shape mismatch, max_dim_in=%zu, dim_out=%zu.", max_size, shape_out.size());
+    KERNEL_LOG_ERROR("shape mismatch, max_dim_in=%zu, dim_out=%zu.", max_size,
+                     shape_out.size());
     return KERNEL_STATUS_PARAM_INVALID;
   }
   for (size_t i = 0; i < max_size; i++) {
     if (shape_out_[i] != std::max(x_reshape_[i], y_reshape_[i])) {
       KERNEL_LOG_ERROR(
-        "shape mismatch, dim_x[%zu]=%ld, dim_y[%zu]=%ld, "
-        "dim_out[%zu]=%ld.",
-        i, x_reshape_[i], i, y_reshape_[i], i, shape_out_[i]);
+          "shape mismatch, dim_x[%zu]=%ld, dim_y[%zu]=%ld, "
+          "dim_out[%zu]=%ld.",
+          i, x_reshape_[i], i, y_reshape_[i], i, shape_out_[i]);
       return KERNEL_STATUS_PARAM_INVALID;
     }
   }
 
-  // generate broadcast info
+  // genarate broarcast info
   x_bcast_.resize(max_size, kNoBroadcastValue);
   y_bcast_.resize(max_size, kNoBroadcastValue);
   for (size_t i = 0; i < max_size; i++) {
@@ -245,22 +252,25 @@ uint32_t Bcast::GenerateBcastInfo(const BCalcInfo &calcInfo) {
     } else if (y_reshape_[i] == kNoBroadcastValue) {
       y_bcast_[i] = x_reshape_[i];
     } else {
-      KERNEL_LOG_ERROR("Broadcast not support, dim_x[%zu]=%ld, dim_y[%zu]=%ld.", i, x_reshape_[i], i, y_reshape_[i]);
+      KERNEL_LOG_ERROR(
+          "Broadcast not support, dim_x[%zu]=%ld, dim_y[%zu]=%ld.", i,
+          x_reshape_[i], i, y_reshape_[i]);
       return KERNEL_STATUS_PARAM_INVALID;
     }
   }
   return KERNEL_STATUS_OK;
 }
 
-void Bcast::GetBcastVec(BCalcInfo *calcInfo) {
-  calcInfo->reshape_0 = std::move(x_reshape_);
-  calcInfo->reshape_1 = std::move(y_reshape_);
-  calcInfo->shape_out = std::move(shape_out_);
-  calcInfo->bcast_0 = std::move(x_bcast_);
-  calcInfo->bcast_1 = std::move(y_bcast_);
+void Bcast::GetBcastVec(BCalcInfo &calcInfo) {
+  calcInfo.reshape_0 = std::move(x_reshape_);
+  calcInfo.reshape_1 = std::move(y_reshape_);
+  calcInfo.shape_out = std::move(shape_out_);
+  calcInfo.bcast_0 = std::move(x_bcast_);
+  calcInfo.bcast_1 = std::move(y_bcast_);
 }
 
-void Bcast::BCastIndexes(std::vector<int64_t> *x_indexes, std::vector<int64_t> *y_indexes) {
+void Bcast::BCastIndexes(std::vector<int64_t> &x_indexes,
+                         std::vector<int64_t> &y_indexes) {
   std::reverse(x_reshape_.begin(), x_reshape_.end());
   std::reverse(y_reshape_.begin(), y_reshape_.end());
   std::reverse(shape_out_.begin(), shape_out_.end());
@@ -281,8 +291,8 @@ void Bcast::BCastIndexes(std::vector<int64_t> *x_indexes, std::vector<int64_t> *
   int64_t y_bias = y_dim;
 
   for (int64_t i = 0; i < out_dim; i++) {
-    x_indexes->push_back(x_dim == 1 ? 0 : i);
-    y_indexes->push_back(y_dim == 1 ? 0 : i);
+    x_indexes.push_back(x_dim == 1 ? 0 : i);
+    y_indexes.push_back(y_dim == 1 ? 0 : i);
   }
 
   // Process the remaining dimensions
@@ -291,11 +301,11 @@ void Bcast::BCastIndexes(std::vector<int64_t> *x_indexes, std::vector<int64_t> *
     y_dim = y_reshape_.at(i);    // i-th dimension of y.
     out_dim = shape_out_.at(i);  // i-th dimension of shape_out_.
 
-    std::vector<int64_t>::size_type stride = x_indexes->size();
+    std::vector<int64_t>::size_type stride = x_indexes.size();
     for (int64_t j = 1; j < out_dim; j++) {
       for (std::vector<int64_t>::size_type k = 0; k < stride; k++) {
-        x_indexes->push_back(x_indexes->at(k) + (x_dim == 1 ? 0 : (j * x_bias)));
-        y_indexes->push_back(y_indexes->at(k) + (y_dim == 1 ? 0 : (j * y_bias)));
+        x_indexes.push_back(x_indexes.at(k) + (x_dim == 1 ? 0 : (j * x_bias)));
+        y_indexes.push_back(y_indexes.at(k) + (y_dim == 1 ? 0 : (j * y_bias)));
       }
     }
     x_bias *= x_dim;

@@ -26,24 +26,48 @@ void GroupIterable::IteratorStep::UpdateEndOfGroup() {
   }
 }
 
+<<<<<<< HEAD
 bool GroupIterable::IteratorStep::operator!=(const IteratorStep &rhs) const { return (rhs.loc_ != loc_); }
 
 bool GroupIterable::IteratorStep::operator==(const IteratorStep &rhs) const { return (rhs.loc_ == loc_); }
 
 GroupIterable::IteratorStep &GroupIterable::IteratorStep::operator++() {  // prefix ++
+=======
+bool GroupIterable::IteratorStep::operator!=(const IteratorStep &rhs) const {
+  return (rhs.loc_ != loc_);
+}
+
+bool GroupIterable::IteratorStep::operator==(const IteratorStep &rhs) const {
+  return (rhs.loc_ == loc_);
+}
+
+GroupIterable::IteratorStep &GroupIterable::IteratorStep::operator++()
+{ // prefix ++
+>>>>>>> ebb03971ed (add cpu_kernel base.)
   loc_ = next_loc_;
   UpdateEndOfGroup();
   return *this;
 }
 
+<<<<<<< HEAD
 const GroupIterable::IteratorStep GroupIterable::IteratorStep::operator++(int)  // postfix ++
+=======
+const GroupIterable::IteratorStep GroupIterable::IteratorStep::operator++(
+    int)  // postfix ++
+>>>>>>> ebb03971ed (add cpu_kernel base.)
 {
   IteratorStep lhs(*this);
   ++(*this);
   return lhs;
 }
 
+<<<<<<< HEAD
 Group GroupIterable::IteratorStep::operator*() const { return Group(iter_, loc_, next_loc_); }
+=======
+Group GroupIterable::IteratorStep::operator*() const {
+  return Group(iter_, loc_, next_loc_);
+}
+>>>>>>> ebb03971ed (add cpu_kernel base.)
 
 std::vector<int64_t> Group::group() const {
   std::vector<int64_t> g;
@@ -55,6 +79,11 @@ std::vector<int64_t> Group::group() const {
 }
 
 TTypes<int64_t>::UnalignedConstMatrix Group::indices() const {
+<<<<<<< HEAD
   return TTypes<int64_t>::UnalignedConstMatrix(&(iter_->ix_matrix_(loc_, 0)), next_loc_ - loc_, iter_->dims_);
+=======
+  return TTypes<int64_t>::UnalignedConstMatrix(&(iter_->ix_matrix_(loc_, 0)),
+                                               next_loc_ - loc_, iter_->dims_);
+>>>>>>> ebb03971ed (add cpu_kernel base.)
 }
 }  // namespace aicpu
