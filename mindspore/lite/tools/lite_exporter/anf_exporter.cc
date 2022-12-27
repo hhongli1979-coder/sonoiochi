@@ -462,7 +462,9 @@ struct Anf2FbItem {
   // Anf2FbItem(const std::shared_ptr<mindspore::Primitive> &prim, CNodePtr cnode,
   //            const std::unique_ptr<schema::CNodeT> &dst_node)
   //     : prim_(prim), cnode_(cnode), dst_node_(dst_node) {}
-  Anf2FbItem(const std::shared_ptr<mindspore::Primitive> &prim, CNodePtr cnode) : prim_(prim), cnode_(cnode) {}
+  Anf2FbItem(const std::shared_ptr<mindspore::Primitive> &prim, CNodePtr cnode) : prim_(prim), cnode_(cnode) {
+    dst_node_ = nullptr;
+  }
 
   std::shared_ptr<mindspore::Primitive> prim_;
   CNodePtr cnode_;
