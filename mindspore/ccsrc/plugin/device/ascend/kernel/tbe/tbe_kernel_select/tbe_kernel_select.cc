@@ -34,7 +34,6 @@
 namespace mindspore::kernel {
 constexpr int64_t kDynamicInvalidNum = -1;
 constexpr size_t kDynamicFirstInputIndex = 0;
-constexpr size_t kMatMulInputSize = 3;
 
 bool IsSkipStaticImplCheck(const std::string &op_name) {
   const std::set<std::string> only_has_dynamic_impl = {kUnsortedSegmentSumOpName};
@@ -48,6 +47,11 @@ void TbeMetadataInfo(const CNodePtr &kernel_node, std::vector<std::shared_ptr<Ke
   if (op_info_ptr == nullptr) {
     return;
   }
+
+  if (common::AnfAlgo::HasDynamicTupleInput(kernel_node)) {
+    return;
+  }
+
   if (IsKernelDynamicImpl(kernel_node)) {
     common::AnfAlgo::SetNodeAttr(kAttrIsKernelDynamicImpl, MakeValue(true), kernel_node);
     if (tbe_selector.CheckOpSupported()) {
@@ -209,9 +213,6 @@ void TbeKernelSelect::FilterInvalidKernelInfo() {
     if (!FilterInvalidShape(kernel_build_info, dynamic_inputs)) {
       continue;
     }
-    if (!FilterUnspportedMatMul(kernel_build_info)) {
-      continue;
-    }
     // Skip check for ACL op.
     if (!common::AnfAlgo::HasNodeAttr(kAttrMutableKernel, cnode_ptr_)) {
       if (!TbeCheckSupported(kernel_build_info)) {
@@ -224,21 +225,6 @@ void TbeKernelSelect::FilterInvalidKernelInfo() {
     MS_LOG(DEBUG) << "After tbe check supported, all valid AI CORE kernel infos were filtered out. Node:" << full_name_;
   }
   (*kernel_info_list_).swap(kernel_info_list);
-}
-
-bool TbeKernelSelect::FilterUnspportedMatMul(const KernelBuildInfoPtr &kernel_build_info) {
-  // A MatMul op is unsupported if it has a bias and bias is fp32
-  // we need to filter it out or it will cause compile error.
-  if (common::AnfAlgo::GetCNodeName(cnode_ptr_) != prim::kPrimMatMul->name() ||
-      !common::AnfAlgo::IsDynamicShape(cnode_ptr_)) {
-    return true;
-  }
-  const auto &input_dtypes = kernel_build_info->GetAllInputDeviceTypes();
-  if (input_dtypes.size() < kMatMulInputSize) {
-    return true;
-  }
-  const auto bias_dtype = input_dtypes[kMatMulInputSize - 1];
-  return !(bias_dtype == TypeId::kNumberTypeFloat32 || bias_dtype == TypeId::kNumberTypeFloat);
 }
 
 bool TbeKernelSelect::FilterInvalidShape(const KernelBuildInfoPtr &kernel_build_info,
@@ -277,12 +263,6 @@ bool TbeKernelSelect::IsShapeMatchFormat(const ShapeVector &shape, const std::st
     return false;
   }
   // if format is default, it means support all format
-  if (common::AnfAlgo::GetCNodeName(cnode_ptr_) == prim::kPrimBNTrainingReduce->name() ||
-      common::AnfAlgo::GetCNodeName(cnode_ptr_) == prim::kPrimBNTrainingUpdate->name()) {
-    if ((format == kOpFormat_DEFAULT) && common::AnfAlgo::IsDynamicShape(cnode_ptr_)) {
-      return false;
-    }
-  }
   if (format == kOpFormat_DEFAULT) {
     return true;
   }
@@ -470,8 +450,8 @@ bool TbeKernelSelect::GetKernelBuildInfoFromCache() {
 void TbeKernelSelect::GenerateKernelBuildInfo(const SupportFormatDType &support_format_dtype) {
   auto dyn_input_sizes = GetNodeDynamicInputs();
   // get real input/output num
-  size_t real_input_num = common::AnfAlgo::GetInputTensorNum(cnode_ptr_);
-  size_t real_output_num = common::AnfAlgo::GetOutputElementNum(cnode_ptr_);
+  size_t real_input_num = AnfAlgo::GetInputElementNum(cnode_ptr_);
+  size_t real_output_num = AnfAlgo::GetOutputElementNum(cnode_ptr_);
   auto op_info_input_num = support_format_dtype.input_dtypes.size();
   auto op_info_output_num = support_format_dtype.output_dtypes.size();
   if (op_info_output_num == 0 && op_info_input_num == 0) {
