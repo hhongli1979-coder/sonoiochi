@@ -188,13 +188,13 @@ bool Somas::CalcOffloadMemoryInfo() {
   size_t max_tensor_size = res.first;
   size_t total_offload_size = res.second;
 
-  MS_LOG(INFO) << "TT reuse need total buffer size in DDR: " << total_offload_size
+  MS_LOG(WARNING) << "TT reuse need total buffer size in DDR: " << total_offload_size
                << " max offload tensor size: " << max_tensor_size;
 
   auto max_total_pair = GetPTOffloadMaxParaSizeAndTotalParaSize();
   size_t max_reuse_para_size = max_total_pair.first;
   size_t pt_reuse_offload_size = max_total_pair.second;
-  MS_LOG(INFO) << "PT reuse need total buffer size in DDR: " << pt_reuse_offload_size
+  MS_LOG(WARNING) << "PT reuse need total buffer size in DDR: " << pt_reuse_offload_size
                << " max offload tensor size: " << max_reuse_para_size;
 
   total_offload_size += pt_reuse_offload_size;
@@ -206,7 +206,7 @@ bool Somas::CalcOffloadMemoryInfo() {
                << " max offload tensor size: " << max_tensor_size;
 
   size_t ddr_size = 0;
-  const char *enVar = std::getenv("DDR_SPACE");  //ÑµÁ·½Å±¾ÖÐ×¢ÈëµÄ 10GB
+  const char *enVar = std::getenv("DDR_SPACE");  //Ñµï¿½ï¿½ï¿½Å±ï¿½ï¿½ï¿½×¢ï¿½ï¿½ï¿½ 10GB
   if (enVar) {
     std::istringstream iss(enVar);
     iss >> ddr_size;
@@ -224,7 +224,7 @@ bool Somas::CalcOffloadMemoryInfo() {
   return true;
 }
 
-/// ½« offLoad tensor ÔªÐÅÏ¢¿½±´µ½ÑµÁ·½Å±¾Í¨¹ý»·¾³±äÁ¿Ö¸¶¨µÄ HBM µØÖ·´¦¡£
+/// ï¿½ï¿½ offLoad tensor Ôªï¿½ï¿½Ï¢ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ñµï¿½ï¿½ï¿½Å±ï¿½Í¨ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ö¸ï¿½ï¿½ï¿½ï¿½ HBM ï¿½ï¿½Ö·ï¿½ï¿½ï¿½ï¿½
 /// \param graph
 /// \return
 bool Somas::PostAllocate(const session::KernelGraph *graph) {
@@ -235,7 +235,7 @@ bool Somas::PostAllocate(const session::KernelGraph *graph) {
 
   const char *enVar = std::getenv("META_SPACE");
   if (!enVar) {
-    return true; //ÈôÑµÁ·½Å±¾Î´×¢ÈëÔªÊý¾Ý»·¾³±äÁ¿£¬ÔòÈÏÎªÎÞ offload tensor¡£
+    return true; //ï¿½ï¿½Ñµï¿½ï¿½ï¿½Å±ï¿½Î´×¢ï¿½ï¿½Ôªï¿½ï¿½ï¿½Ý»ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Îªï¿½ï¿½ offload tensorï¿½ï¿½
   }
 
   if (swap_marker_can_start_swapout_tensors.size() == 0) {
@@ -261,7 +261,7 @@ bool Somas::PostAllocate(const session::KernelGraph *graph) {
   // Copy PT reuse metadata.
   pos = CopyPTReuseParaTensorMetadataToBuffer(meta_buffer, pos);
 
-  // ¶¯Ì¬ÄÚ´æ(HBM) ¿ÕÏÐµØÖ·Æ«ÒÆÁ¿+1
+  // ï¿½ï¿½Ì¬ï¿½Ú´ï¿½(HBM) ï¿½ï¿½ï¿½Ðµï¿½Ö·Æ«ï¿½ï¿½ï¿½ï¿½+1
   meta_buffer[pos++] = (size_t) mem_base_addr_ + mem_offset_ + 1;
   meta_buffer[pos++] = (size_t) mem_base_addr_ + offload_mem_offset_;
 
@@ -584,8 +584,8 @@ void Somas::UpdateControlNode() {
   return;
 }
 
-/// ¼ÆËã offload Tensor ÔÚÄÄ¸ö SwapMarkerGrad Ëã×ÓÖ´ÐÐÊ±ÒÑ¾­Ê¹ÓÃÍê±Ï¡£
-///²Î¿¼£ºSwapMarkerGradCpuKernel::Compute Ëã×ÓÊµÏÖ¡£
+/// ï¿½ï¿½ï¿½ï¿½ offload Tensor ï¿½ï¿½ï¿½Ä¸ï¿½ SwapMarkerGrad ï¿½ï¿½ï¿½ï¿½Ö´ï¿½ï¿½Ê±ï¿½Ñ¾ï¿½Ê¹ï¿½ï¿½ï¿½ï¿½Ï¡ï¿½
+///ï¿½Î¿ï¿½ï¿½ï¿½SwapMarkerGradCpuKernel::Compute ï¿½ï¿½ï¿½ï¿½Êµï¿½Ö¡ï¿½
 /// \param tensor
 void Somas::FindTensorBackwardSwapInEndIndex(const SomasTensorPtr &tensor) {
   SomasNodePtr max_bwd_dst_node = tensor->GetMaxBackwardDestNode();
@@ -605,8 +605,8 @@ void Somas::FindTensorBackwardSwapInEndIndex(const SomasTensorPtr &tensor) {
   }
 }
 
-/// ¼ÆËã offload Tensor ÔÚºóÏò´«²¥¹ý³ÌÖÐÓ¦¸Ã±»ÄÄÒ»¸ö SwapMarkerGrad Ëã×Ó»»Èë¡£¸ù¾Ý tensor ÔÚ·´Ïò´«²¥¹ý³ÌµÚÒ»¸öÒÔ¸Ã tensor ×÷ÎªÊäÈë
-/// µÄ Node ID ¼ÆËã¡£
+/// ï¿½ï¿½ï¿½ï¿½ offload Tensor ï¿½Úºï¿½ï¿½ò´«²ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ó¦ï¿½Ã±ï¿½ï¿½ï¿½Ò»ï¿½ï¿½ SwapMarkerGrad ï¿½ï¿½ï¿½Ó»ï¿½ï¿½ë¡£ï¿½ï¿½ï¿½ï¿½ tensor ï¿½Ú·ï¿½ï¿½ò´«²ï¿½ï¿½ï¿½ï¿½Ìµï¿½Ò»ï¿½ï¿½ï¿½Ô¸ï¿½ tensor ï¿½ï¿½Îªï¿½ï¿½ï¿½ï¿½
+/// ï¿½ï¿½ Node ID ï¿½ï¿½ï¿½ã¡£
 /// \param tensor offload tensor
 void Somas::FindTensorBackwardSwapInStartIndex(const SomasTensorPtr &tensor) {
   // control tensors within layer to be used
@@ -627,8 +627,8 @@ void Somas::FindTensorBackwardSwapInStartIndex(const SomasTensorPtr &tensor) {
   }
 }
 
-/// ¼ÆËã offload Tensor ÔÚÄÄ¸ö SwapMarker Ëã×ÓÖ´ÐÐÊ±£¨ºó£©£¬ÏÂÒ»¸ö SwapMarker Ëã×ÓÖ´ÐÐÇ°²úÉú£¨ÐèÒªÔÚÆä²úÉúÖ®Ç°£¬¼ì²éÓëÆä¸´ÓÃµÄ Tensor
-/// ÒÑ¾­±»»»³öÍê±Ï£¬·ñÔòµÈ´ý»»³öÍê±Ï£¬±ÜÃâ·¢ÉúÄÚ´æ¸²¸Ç¡£²Î¿¼£ºSwapMarkerCpuKernel::Compute Ëã×ÓÊµÏÖ¡£)
+/// ï¿½ï¿½ï¿½ï¿½ offload Tensor ï¿½ï¿½ï¿½Ä¸ï¿½ SwapMarker ï¿½ï¿½ï¿½ï¿½Ö´ï¿½ï¿½Ê±ï¿½ï¿½ï¿½ó£©£ï¿½ï¿½ï¿½Ò»ï¿½ï¿½ SwapMarker ï¿½ï¿½ï¿½ï¿½Ö´ï¿½ï¿½Ç°ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Òªï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ö®Ç°ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ä¸´ï¿½Ãµï¿½ Tensor
+/// ï¿½Ñ¾ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ï£ï¿½ï¿½ï¿½ï¿½ï¿½È´ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ï£ï¿½ï¿½ï¿½ï¿½â·¢ï¿½ï¿½ï¿½Ú´æ¸²ï¿½Ç¡ï¿½ï¿½Î¿ï¿½ï¿½ï¿½SwapMarkerCpuKernel::Compute ï¿½ï¿½ï¿½ï¿½Êµï¿½Ö¡ï¿½)
 /// \param tensor
 void Somas::GetIndexOfSwapMarkerAfterWhichTensorWillProduce(const SomasTensorPtr &tensor) {
   SomasNodePtr src_node = tensor->GetSourceNode();
@@ -646,8 +646,8 @@ void Somas::GetIndexOfSwapMarkerAfterWhichTensorWillProduce(const SomasTensorPtr
   }
 }
 
-/// ¼ÆËãÇ°Ïò´«²¥¹ý³ÌÖÐ tensor Ó¦¸Ã±»ÄÄ¸ö SwapMarker »»³ö£ºµ±¸Ã SwapMarker ½ÚµãÖ´ÐÐÊ±£¬Ç°Ïò¹ý³ÌÊ¹ÓÃ¸ÃTensor½ÚµãÈ«²¿Ö´ÐÐÍê±Ï£¬¿ÉÒÔ½øÐÐ»»³ö¡£
-/// \param tensor offload Tensor£¨¸Ã Tensor Ç°Ïò¹ý³ÌËùÓÐÒÔÆäÎªÊäÈëµÄ½Úµã¶¼±» SwapMarker Ëã×Ó¹Ü¿Ø£©
+/// ï¿½ï¿½ï¿½ï¿½Ç°ï¿½ò´«²ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ tensor Ó¦ï¿½Ã±ï¿½ï¿½Ä¸ï¿½ SwapMarker ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ SwapMarker ï¿½Úµï¿½Ö´ï¿½ï¿½Ê±ï¿½ï¿½Ç°ï¿½ï¿½ï¿½ï¿½ï¿½Ê¹ï¿½Ã¸ï¿½Tensorï¿½Úµï¿½È«ï¿½ï¿½Ö´ï¿½ï¿½ï¿½ï¿½Ï£ï¿½ï¿½ï¿½ï¿½Ô½ï¿½ï¿½Ð»ï¿½ï¿½ï¿½ï¿½ï¿½
+/// \param tensor offload Tensorï¿½ï¿½ï¿½ï¿½ Tensor Ç°ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Îªï¿½ï¿½ï¿½ï¿½Ä½Úµã¶¼ï¿½ï¿½ SwapMarker ï¿½ï¿½ï¿½Ó¹Ü¿Ø£ï¿½
 /// \param op_code_
 /// \param secondary_index_map
 void Somas::GetIndexOfSwapMarkerAfterWhichTensorForwardLifeOver(const SomasTensorPtr &tensor, size_t op_code_,
@@ -660,10 +660,10 @@ void Somas::GetIndexOfSwapMarkerAfterWhichTensorForwardLifeOver(const SomasTenso
   std::map<std::string, size_t>::iterator iter;
 
   for (size_t i = 0; i < forward_control_nodes_list_.size(); i++) {
-    // Ç°Ïò¹ý³Ì×îºó 1¸öÊ¹ÓÃ¸Ã Tensor µÄ node IDÂú×ã£º id of i-th SwapMarker < node id < id of (i+1)-th SwapMarker
+    // Ç°ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ 1ï¿½ï¿½Ê¹ï¿½Ã¸ï¿½ Tensor ï¿½ï¿½ node IDï¿½ï¿½ï¿½ã£º id of i-th SwapMarker < node id < id of (i+1)-th SwapMarker
     if (max_fwd_dst_node_id >= forward_control_nodes_list_[i]->GetId()
         && max_fwd_dst_node_id <= forward_control_nodes_list_[i + 1]->GetId()) {
-      // forward_control_nodes_list_[i + 1] Õâ¸ö SwapMarkerËã×Ó¸ÕºÃ±È tensor ±» SwapMaker¹Ü¿ØµÄÄ¿±ê½ÚµãÖÐµÄ×î´óµÄÄÇ¸ö ID´ó£»
+      // forward_control_nodes_list_[i + 1] ï¿½ï¿½ï¿½ SwapMarkerï¿½ï¿½ï¿½Ó¸ÕºÃ±ï¿½ tensor ï¿½ï¿½ SwapMakerï¿½Ü¿Øµï¿½Ä¿ï¿½ï¿½Úµï¿½ï¿½Ðµï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ç¸ï¿½ IDï¿½ï¿½
       swap_marker_can_start_swapout_tensors[i + 1].push_back(tensor);
       tensor->fwd_ctrl_start_swapout_index = i + 1;
 
@@ -974,7 +974,7 @@ void Somas::InitSomasStreamAndNode(const session::KernelGraph *graph) {
     if (common::AnfAlgo::IsCommunicationOp(kernel)) {
       type = kCommunicationNode;
     }
-    // Ò»¸ö CNode ´´½¨Ò»¸ö¶ÔÓ¦µÄ SomasNode
+    // Ò»ï¿½ï¿½ CNode ï¿½ï¿½ï¿½ï¿½Ò»ï¿½ï¿½ï¿½ï¿½Ó¦ï¿½ï¿½ SomasNode
     std::shared_ptr<SomasNode> node = CreateSomasNodeFromCNode(node_index, type, stream, kernel);
 
     MS_EXCEPTION_IF_NULL(node);
@@ -1020,7 +1020,7 @@ Somas::CreateSomasNodeFromCNode(size_t &node_index, const NodeType &type, SomasS
   return node;
 }
 
-/// Èç¹û1¸ö CNode ÊÇ SwapMarker(Grad)Ëã×Ó£¬ÔòÉèÖÃ¶ÔÓ¦µÄ SomasNode µÄ offload_forward_marker_±ê¼ÇÎªÕæ£¬²¢¸üÐÂÈ«¾Ö
+/// ï¿½ï¿½ï¿½1ï¿½ï¿½ CNode ï¿½ï¿½ SwapMarker(Grad)ï¿½ï¿½ï¿½Ó£ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ã¶ï¿½Ó¦ï¿½ï¿½ SomasNode ï¿½ï¿½ offload_forward_marker_ï¿½ï¿½ï¿½Îªï¿½æ£¬ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½È«ï¿½ï¿½
 /// max/min(id of SwapMarker(Grad))
 /// \param node_index
 /// \param kernel
@@ -1056,7 +1056,7 @@ SomasStreamPtr Somas::GetOrCreateCNodeStream(const std::shared_ptr<CNode> &kerne
   return stream;
 }
 
-/// ´´½¨ Graph ÖÐËùÓÐÊä³ö Tensor¼° WorkSpace Tensor¡£
+/// ï¿½ï¿½ï¿½ï¿½ Graph ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ Tensorï¿½ï¿½ WorkSpace Tensorï¿½ï¿½
 /// \param graph
 void Somas::InitSomasOutputAndWorkspaceTensors(const session::KernelGraph *graph) {
   MS_LOG(DEBUG) << "Somas InitSomasOutputAndWorkspaceTensors start...";
@@ -1115,13 +1115,13 @@ void Somas::CreateOutputTensorsOfCNode(const CNodePtr &c_node, size_t &tensor_in
   auto output_sizes = kernel_mod->GetOutputSizeList();
   auto output_index = 0;
   for (const auto &size: output_sizes) {
-    // Îª CNode µÄÃ¿¸öÊä³ö´´½¨ 1¸ö¶ÔÓ¦µÄ SomasTensor
+    // Îª CNode ï¿½ï¿½Ã¿ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ 1ï¿½ï¿½ï¿½ï¿½Ó¦ï¿½ï¿½ SomasTensor
     auto tensor = CreateOneOutputTensorOfCNode(output_index, size, c_node, tensor_index);
 
     tensors_list_.push_back(tensor);
     tensors_map_[tensor_index] = tensor;
     stream->tensors_.push_back(tensor);
-    // Ñ­»· vector ÖÐÊµ¼ÊÉÏÖ»ÓÐ 1 ¸ö SomasNode¡£
+    // Ñ­ï¿½ï¿½ vector ï¿½ï¿½Êµï¿½ï¿½ï¿½ï¿½Ö»ï¿½ï¿½ 1 ï¿½ï¿½ SomasNodeï¿½ï¿½
     std::for_each(nodes.begin(), nodes.end(), [tensor](auto &node) {
       MS_EXCEPTION_IF_NULL(node);
       node->tensors_.insert(tensor);
@@ -1147,7 +1147,7 @@ Somas::CreateOneOutputTensorOfCNode(int output_index, const size_t &tensor_size,
   size_t somas_nodes_num = somas_nodes_of_cnode.size();
   tensor->lifetime_.end_ = somas_nodes_num > 1 ? somas_nodes_of_cnode.back()->GetId() : node->GetId();
   tensor->type_ = kOutputOnly;
-  // somas_nodes_num ÔÚ pangu alpha 2.6B 8 layers È«Îª 1.
+  // somas_nodes_num ï¿½ï¿½ pangu alpha 2.6B 8 layers È«Îª 1.
   MS_LOG(INFO) << "SomasTensor index: " << tensor_index << ", nodes size: " << somas_nodes_num;
   if (AnfAlgo::OutputAddrExist(kernel, IntToSize(output_index))) {
     tensor->aligned_size_ = 0;
@@ -1158,7 +1158,7 @@ Somas::CreateOneOutputTensorOfCNode(int output_index, const size_t &tensor_size,
 void Somas::InitSomasInputTensors(const session::KernelGraph *graph) {
   MS_LOG(DEBUG) << "Somas InitSomasInputTensors start...";
   MS_EXCEPTION_IF_NULL(graph);
-  // is_all_nop_node ÎªÕæ£¬±íÊ¾GraphµÄËùÓÐ²Ù×÷¾ùÊÇ¶ÔÊý¾Ý£¨Tensor£©µÄÎ¬¶ÈµÄ±ä»»£¬Êý¾ÝÄÚÈÝ±¾ÉíÃ»ÓÐ±ä»¯£»
+  // is_all_nop_node Îªï¿½æ£¬ï¿½ï¿½Ê¾Graphï¿½ï¿½ï¿½ï¿½ï¿½Ð²ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ç¶ï¿½ï¿½ï¿½ï¿½Ý£ï¿½Tensorï¿½ï¿½ï¿½ï¿½Î¬ï¿½ÈµÄ±ä»»ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ý±ï¿½ï¿½ï¿½Ã»ï¿½Ð±ä»¯ï¿½ï¿½
   bool is_all_nop_node = opt::IsAllNopNode(graph);
   static const auto enable_fusion_clear = (common::GetEnv("ENV_FUSION_CLEAR") == "1");
   auto kernel_cnodes = graph->execution_order();
@@ -1171,9 +1171,9 @@ void Somas::InitSomasInputTensors(const session::KernelGraph *graph) {
   }
 }
 
-/// ¶Ô 1¸ö CNode µÄÊäÈë Tensor/Parameter ½øÐÐ³õÊ¼»¯¡£
-/// \param is_all_nop_node ÊÇ·ñÈ«ÎªÊý¾Ý×ª»»Ëã×Ó
-/// \param kernel CNode ½Úµã
+/// ï¿½ï¿½ 1ï¿½ï¿½ CNode ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ Tensor/Parameter ï¿½ï¿½ï¿½Ð³ï¿½Ê¼ï¿½ï¿½ï¿½ï¿½
+/// \param is_all_nop_node ï¿½Ç·ï¿½È«Îªï¿½ï¿½ï¿½ï¿½×ªï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
+/// \param kernel CNode ï¿½Úµï¿½
 void Somas::InitCommonNodeInputs(bool is_all_nop_node, const CNodePtr &kernel) {
   auto somas_nodes_of_cur_cnode = nodes_map_[kernel.get()];
   auto first_somas_node_of_cur_cnode = somas_nodes_of_cur_cnode[0];
@@ -1195,7 +1195,7 @@ void Somas::InitCommonNodeInputs(bool is_all_nop_node, const CNodePtr &kernel) {
     }
 
     if (!AnfUtils::IsRealCNodeKernel(pre_anf_node_ptr)) {
-      // Parameters or special nodes: ÎªÊäÈë²ÎÊý´´½¨ SomasParameter Êý¾Ý½á¹¹¡£
+      // Parameters or special nodes: Îªï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ SomasParameter ï¿½ï¿½ï¿½Ý½á¹¹ï¿½ï¿½
       HandleNonRealPreNode(kernel, i, real_input_index, prenode_with_index);
       continue;
     }
@@ -1251,12 +1251,12 @@ void Somas::UpdateInputSomasTensorDestinationsAndLifeTime(vector<SomasNodePtr> &
   }
 }
 
-/// Èç¹ûÒ»¸ö SomasNode ±» SwapMarker/Grad¹Ü¿Ø£¨min(id of SwapMarker/Grad) &lt node id &lt max(id of SwapMarker/Grad)),
-/// Ôò¸Ã SomasNode µÄÊäÈë Tensor ±»±ê¼ÇÎª offload tensor¡£ÓÉÓÚ¸ù¾ÝÖ´ÐÐÐò´ÓÐ¡ÖÁ´ó¼ìË÷ËùÓÐ Node ÊäÈë Tensor£¬Òò´Ë 1¸ö Tensor×îÖÕµÄ
-/// forward_marker_ ±ê¼ÇÎªÕæÐèÒªÂú×ãÇ°Ïò¹ý³Ì×îºó 1¸öÒÔ¸Ã TensorÎªÊäÈëµÄ½Úµã ID &lt max(ID of SwapMarker)£»Í¬Àí 1¸ö Tensor×îÖÕµÄ
-/// backward_marker_ ±ê¼ÇÎªÕæÐèÒªÂú×ã·´Ïò¹ý³Ì×îºó 1¸öÒÔ¸Ã TensorÎªÊäÈëµÄ½Úµã ID &lt max(ID of SwapMarkerGrad)
-/// \param somas_nodes_of_cur_cnode CNode¶ÔÓ¦µÄËùÓÐ SomasNodeµÄ vector
-/// \param input_somas_tensor CNode µÄÊäÈë Tensor
+/// ï¿½ï¿½ï¿½Ò»ï¿½ï¿½ SomasNode ï¿½ï¿½ SwapMarker/Gradï¿½Ü¿Ø£ï¿½min(id of SwapMarker/Grad) &lt node id &lt max(id of SwapMarker/Grad)),
+/// ï¿½ï¿½ï¿½ SomasNode ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ Tensor ï¿½ï¿½ï¿½ï¿½ï¿½Îª offload tensorï¿½ï¿½ï¿½ï¿½ï¿½Ú¸ï¿½ï¿½ï¿½Ö´ï¿½ï¿½ï¿½ï¿½ï¿½Ð¡ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ Node ï¿½ï¿½ï¿½ï¿½ Tensorï¿½ï¿½ï¿½ï¿½ï¿½ 1ï¿½ï¿½ Tensorï¿½ï¿½ï¿½Õµï¿½
+/// forward_marker_ ï¿½ï¿½ï¿½Îªï¿½ï¿½ï¿½ï¿½Òªï¿½ï¿½ï¿½ï¿½Ç°ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ 1ï¿½ï¿½ï¿½Ô¸ï¿½ TensorÎªï¿½ï¿½ï¿½ï¿½Ä½Úµï¿½ ID &lt max(ID of SwapMarker)ï¿½ï¿½Í¬ï¿½ï¿½ 1ï¿½ï¿½ Tensorï¿½ï¿½ï¿½Õµï¿½
+/// backward_marker_ ï¿½ï¿½ï¿½Îªï¿½ï¿½ï¿½ï¿½Òªï¿½ï¿½ï¿½ã·´ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ 1ï¿½ï¿½ï¿½Ô¸ï¿½ TensorÎªï¿½ï¿½ï¿½ï¿½Ä½Úµï¿½ ID &lt max(ID of SwapMarkerGrad)
+/// \param somas_nodes_of_cur_cnode CNodeï¿½ï¿½Ó¦ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ SomasNodeï¿½ï¿½ vector
+/// \param input_somas_tensor CNode ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ Tensor
 void Somas::SetInputSomasTensorOffloadFlags(vector<SomasNodePtr> &somas_nodes_of_cur_cnode,
                                             std::shared_ptr<SomasTensor> &input_somas_tensor) const {
   bool tt_offload = TTOffloadEnabled();
@@ -1296,7 +1296,7 @@ Somas::GetIthInputSomasNodeOfCNode(const CNodePtr &kernel, size_t i, bool is_all
   }
 
   auto pre_somas_node = iter->second.at(0);
-  // PanguAlpha 2.6B 8 layers È«ÊÇ 1¡£
+  // PanguAlpha 2.6B 8 layers È«ï¿½ï¿½ 1ï¿½ï¿½
   MS_LOG(INFO) << "Pre Somas node num of pre CNode:" << iter->second.size();
   if (prenode_with_index.second > pre_somas_node->output_tensors_.size()) {
     MS_LOG(EXCEPTION) << "Output index " << prenode_with_index.second << " exceed input node ["
@@ -1439,7 +1439,7 @@ void Somas::InitSomasEventInfos() {
 SomasParameterPtr Somas::CreateSomasParameter(const AnfNodePtr &node, size_t index) {
   MS_EXCEPTION_IF_NULL(node);
   auto id = parameters_list_.size();
-  //»ñÈ¡¾²Ì¬ÄÚ´æ·ÖÅäÊ±Îª Parameter·ÖÅäµÄÄÚ´æ
+  //ï¿½ï¿½È¡ï¿½ï¿½Ì¬ï¿½Ú´ï¿½ï¿½ï¿½ï¿½Ê±Îª Parameterï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ú´ï¿½
   auto device_addr = AnfAlgo::GetOutputAddr(node, index);
   if (device_addr == nullptr) {
     MS_LOG(EXCEPTION) << "Node " << node->fullname_with_scope() << " has no device address before Somas.";
@@ -1468,7 +1468,7 @@ SomasParameterPtr Somas::GetSomasParameter(const AnfNodePtr &node, size_t index)
       return new_param;
     }
   } else {
-    // ÄÚ´æÔÚ¾²Ì¬ÄÚ´æ·ÖÅäÊ±È·¶¨£¬´Ë´¦ÐèÒªÐÞ¸ÄÎª¶¯Ì¬ÄÚ´æ£»
+    // ï¿½Ú´ï¿½ï¿½Ú¾ï¿½Ì¬ï¿½Ú´ï¿½ï¿½ï¿½ï¿½Ê±È·ï¿½ï¿½ï¿½ï¿½ï¿½Ë´ï¿½ï¿½ï¿½Òªï¿½Þ¸ï¿½Îªï¿½ï¿½Ì¬ï¿½Ú´æ£»
     auto param = CreateSomasParameter(node, index);
     parameters_map_[key].push_back(param);
     return param;
@@ -1482,7 +1482,7 @@ void Somas::InitBasicInfo(const session::KernelGraph *graph) {
 #endif
   InitSomasStreamAndNode(graph);
   InitSomasOutputAndWorkspaceTensors(graph);
-  InitSomasInputTensors(graph);//´´½¨SomasParameterµÄµØ·½
+  InitSomasInputTensors(graph);//ï¿½ï¿½ï¿½ï¿½SomasParameterï¿½ÄµØ·ï¿½
   InitSomasEventInfos();
 
   CreateExtraTensorsFromParameters();
@@ -1508,7 +1508,7 @@ void Somas::InitBasicInfo(const session::KernelGraph *graph) {
   }
 }
 
-// ¸üÐÂËùÓÐ GetNext CNode½Úµã¶ÔÓ¦µÄ SomasNode ½ÚµãµÄËùÓÐÊä³ö SomasTensor µÄÉúÃüÖÜÆÚ & ÀàÐÍ¡£
+// ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ GetNext CNodeï¿½Úµï¿½ï¿½Ó¦ï¿½ï¿½ SomasNode ï¿½Úµï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ SomasTensor ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ & ï¿½ï¿½ï¿½Í¡ï¿½
 void Somas::GetNextOutputProcess(const session::KernelGraph *graph) {
   MS_EXCEPTION_IF_NULL(graph);
   auto kernel_cnodes = graph->execution_order();
@@ -1763,11 +1763,11 @@ void Somas::UnReuseNodeProcess(const session::KernelGraph *graph) {
   }
 }
 
-/// »ñÈ¡ Graph Í¼ÖÐµÄËùÓÐÍ¨ÐÅÀà½ÚµãµÄ I/O tensorÁÐ±í£¬¼´Ã¿¸ö node µÄÓÐÁ½¸öÁÐ±í£¬ÒÀ´Î´æÈëµ½£ºcontiguous_tensors_list_ ÖÐ£»Èç
-/// AllGather-op9560 ½ÚµãµÄÊäÈëtensor£ºinput_t_list = [25,24,23,22,21,20,26,19,18,17,15,14,13,12,11,10,16,9,8,7]£»
-/// Êä³ö Tensor£ºoutput_t_l =[27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49,50,51,52,53,
+/// ï¿½ï¿½È¡ Graph Í¼ï¿½Ðµï¿½ï¿½ï¿½ï¿½ï¿½Í¨ï¿½ï¿½ï¿½ï¿½Úµï¿½ï¿½ I/O tensorï¿½Ð±ï¿½ï¿½ï¿½ï¿½ï¿½Ã¿ï¿½ï¿½ node ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ð±ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Î´ï¿½ï¿½ëµ½ï¿½ï¿½contiguous_tensors_list_ ï¿½Ð£ï¿½ï¿½ï¿½
+/// AllGather-op9560 ï¿½Úµï¿½ï¿½ï¿½ï¿½ï¿½ï¿½tensorï¿½ï¿½input_t_list = [25,24,23,22,21,20,26,19,18,17,15,14,13,12,11,10,16,9,8,7]ï¿½ï¿½
+/// ï¿½ï¿½ï¿½ Tensorï¿½ï¿½output_t_l =[27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49,50,51,52,53,
 /// 54,55,56,57,58,59,60,61,62,63,64,65,66,67,68,69,70,71,72,73,74,75,76,77,78,79,80,81,82,83,84,85,86,87,88,
-/// 89,90,91,92,93,94,95,96,97,98,99,100,101,102,103,104,105,106],ÔòÏòcontiguous_tensors_list_ ÖÐ¼ÇÂ¼£º
+/// 89,90,91,92,93,94,95,96,97,98,99,100,101,102,103,104,105,106],ï¿½ï¿½ï¿½ï¿½contiguous_tensors_list_ ï¿½Ð¼ï¿½Â¼ï¿½ï¿½
 /// [input_t_list, output_t_l]
 /// \param graph
 void Somas::GenContiguousList(const session::KernelGraph *graph) {
@@ -1778,7 +1778,7 @@ void Somas::GenContiguousList(const session::KernelGraph *graph) {
       continue;
     }
 
-    // Contiguous input(SomaNodeµÄËùÓÐÊäÈëtensorsÖÐ£¬µÚÒ»¸öºÍ×îºó1¸öµÄ¶ÔÆësize£º +512B
+    // Contiguous input(SomaNodeï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½tensorsï¿½Ð£ï¿½ï¿½ï¿½Ò»ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½1ï¿½ï¿½ï¿½Ä¶ï¿½ï¿½ï¿½sizeï¿½ï¿½ +512B
     if ((!node->input_tensors_.empty()) && (!node->input_tensors_[0]->contiguous_)) {
       if (node->input_tensors_[0]->aligned_size_) {
         node->input_tensors_[0]->aligned_size_ += kGapSize;
@@ -1793,7 +1793,7 @@ void Somas::GenContiguousList(const session::KernelGraph *graph) {
         input_tensor->contiguous_ = true;
         inputs.push_back(input_tensor->GetId());
       }
-      // Ã¿¸öSomasNodeµÄËùÓÐÊäÈëtensor¹¹³É1×éÁ¬ÐøµÄtensor£¬½«ËûÃÇµÄËùÓÐ tensorID´æÈëµ½ contiguous_tensors_list_£»
+      // Ã¿ï¿½ï¿½SomasNodeï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½tensorï¿½ï¿½ï¿½ï¿½1ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½tensorï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Çµï¿½ï¿½ï¿½ï¿½ï¿½ tensorIDï¿½ï¿½ï¿½ëµ½ contiguous_tensors_list_ï¿½ï¿½
       contiguous_tensors_list_.push_back(inputs);
     }
 
@@ -1893,7 +1893,7 @@ vector<DynamicBitSet> Somas::CalculateSomasNodesDependency() {
   for (const auto &node: nodes_list_) {
     for (const auto &ancestor: node->ancestor_nodes_) {
       nodes_dependency[node->GetId()].SetBitTrue(ancestor->GetId());
-      //ÒÀÀµ´«µÝ£¬Èç¹û¸¸½ÚµãÒÀÀµÓÚÄ³½Úµã£¬Ôò×Ó½ÚµãÒ²ÒÀÀµÓÚ¸Ã½Úµã
+      //ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ý£ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Úµï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ä³ï¿½Úµã£¬ï¿½ï¿½ï¿½Ó½Úµï¿½Ò²ï¿½ï¿½ï¿½ï¿½ï¿½Ú¸Ã½Úµï¿½
       Union(&nodes_dependency[node->GetId()], &nodes_dependency[ancestor->GetId()]);
     }
   }
@@ -1922,7 +1922,7 @@ void Somas::UpdateTensorDestinations() {
 
 void Somas::UpdateNodeAncestors() {
   // Loop to add edges within each stream (node order within stream)
-  // ¸÷Ìõ stream ÖÐµÄ node µÄ×æÏÈ node ¸üÐÂ¡£
+  // ï¿½ï¿½ï¿½ï¿½ stream ï¿½Ðµï¿½ node ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ node ï¿½ï¿½ï¿½Â¡ï¿½
   for (const auto &stream: streams_list_) {
     MS_EXCEPTION_IF_NULL(stream);
     auto &nodes = stream->nodes_;
@@ -1936,7 +1936,7 @@ void Somas::UpdateNodeAncestors() {
   }
 
   // Loop to add edges from end to beginning of next group
-  // Ã¿¸ö stream Group ÖÐµÄÏàÁÚÁ½Ìõ stream ÖÐ½ÚµãµÄ×æÏÈ¹ØÏµ¸üÐÂ¡£
+  // Ã¿ï¿½ï¿½ stream Group ï¿½Ðµï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ stream ï¿½Ð½Úµï¿½ï¿½ï¿½ï¿½ï¿½È¹ï¿½Ïµï¿½ï¿½ï¿½Â¡ï¿½
   for (const auto &group: streams_groups_) {
     for (size_t i = 1; i < group.size(); i++) {
       size_t previous_stream = group[i - 1];
@@ -2039,16 +2039,16 @@ void Somas::ComputeOneTensorConflicts(const std::shared_ptr<SomasTensor> &calc_t
                   << ", target_src_node: " << target_tensor_src_node_id
                   << ", calc tensor is parameter: " << calc_tensor->IsParameter()
                   << ", target tensor is parameter: " << target_tensor->IsParameter();//time consuming.
-    // ²úÉú×ÔÍ¬Ò»¸ö½ÚµãµÄÁ½¸ö Tensor ÎÞ·¨¸´ÓÃ
+    // ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Í¬Ò»ï¿½ï¿½ï¿½Úµï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ Tensor ï¿½Þ·ï¿½ï¿½ï¿½ï¿½ï¿½
     if (calc_tensor_src_node_id == target_tensor_src_node_id) {
       continue;
     }
-    // offload ·Ç offload Á½¸ö tensor ²»ÄÜ¸´ÓÃ
+    // offload ï¿½ï¿½ offload ï¿½ï¿½ï¿½ï¿½ tensor ï¿½ï¿½ï¿½Ü¸ï¿½ï¿½ï¿½
     if (calc_tensor->offload_control_ != target_tensor->offload_control_) {
       continue;
     }
 
-    // Para tensor & para tensor ²»ÄÜ¸´ÓÃ, Para tensor & ·Ç MarkerControlled tensor ²»ÄÜ¸´ÓÃ
+    // Para tensor & para tensor ï¿½ï¿½ï¿½Ü¸ï¿½ï¿½ï¿½, Para tensor & ï¿½ï¿½ MarkerControlled tensor ï¿½ï¿½ï¿½Ü¸ï¿½ï¿½ï¿½
     if ((calc_tensor->IsParameter() && target_tensor->IsParameter()) ||
         (!calc_tensor->IsControlledByMarker() && target_tensor->IsParameter()) ||
         (calc_tensor->IsParameter() && !target_tensor->IsControlledByMarker())
@@ -2100,7 +2100,7 @@ void Somas::ComputeOneTensorConflicts(const std::shared_ptr<SomasTensor> &calc_t
       continue;
     }
 
-    // Á½¸ö·Ç offload Tensor Ö®¼äµÄ¸´ÓÃÅÐ¶Ï
+    // ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ offload Tensor Ö®ï¿½ï¿½Ä¸ï¿½ï¿½ï¿½ï¿½Ð¶ï¿½
     if ((!calc_tensor->offload_control_ && !target_tensor->offload_control_)) {
       if (AllCalcTensorDestNodesInDependencyOfTargetTensorSrcNode(calc_tensor, target_tensor_src_node_id,
                                                                   nodes_dependency)) {
@@ -2110,18 +2110,18 @@ void Somas::ComputeOneTensorConflicts(const std::shared_ptr<SomasTensor> &calc_t
       }
       continue;
     }
-    // Á½¸ö offload Tensor Ö®¼ä¸´ÓÃÂß¼­ÅÐ¶Ï, Á½¸ö offload tensor Èç¹ûÉúÃüÖÜÆÚÖØµþ£¬»òÕß´óÐ¡²»ÏàµÈÎÞ·¨¸´ÓÃ¡£
+    // ï¿½ï¿½ï¿½ï¿½ offload Tensor Ö®ï¿½ä¸´ï¿½ï¿½ï¿½ß¼ï¿½ï¿½Ð¶ï¿½, ï¿½ï¿½ï¿½ï¿½ offload tensor ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Øµï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ß´ï¿½Ð¡ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Þ·ï¿½ï¿½ï¿½ï¿½Ã¡ï¿½
 
 
     if (AreTwoMarkedTensorsLifeTimeOverLapped(calc_tensor, target_tensor)
         || calc_tensor->GetAlignedSize() != target_tensor->GetAlignedSize()) {
       continue;
     }
-    // Ç°Ïò´«²¥¹ý³Ì¸´ÓÃÌõ¼þÅÐ¶Ï
+    // Ç°ï¿½ò´«²ï¿½ï¿½ï¿½ï¿½Ì¸ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ð¶ï¿½
     bool fwd_all_in_dependency = AllCalcTensorMaxFwdDestNodesInDependencyOfTargetTensorSrcNode(calc_tensor,
                                                                                                target_tensor,
                                                                                                nodes_dependency);
-    // ºóÏò¹ý³Ì¸´ÓÃÌõ¼þÅÐ¶Ï
+    // ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ì¸ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ð¶ï¿½
     bool bwd_all_in_dependency = AllTargetTensorMaxBwdDestNodesInDependencyOfCalcTensorSrcNode(calc_tensor,
                                                                                                target_tensor,
                                                                                                nodes_dependency);
@@ -2282,23 +2282,23 @@ bool Somas::Assign(const session::KernelGraph *graph) {
   // Ref Node Preprocessing
   UpdateRefTensorsConflict();
   /*
-   *  º¯Êý GetContiguousListContainRefTensor
-   *  ·µ»ØÖµ map¼ÇÂ¼ÁË ComOp I/O Tensor ID Pair ÔÚ contiguous_tensors_list_ ÖÐË÷ÒýµÄÎ»ÖÃ£¬
-   *  ¼ÙÉè 1£º ComOp1 µÄ I/O tensor ID£º2¡¢4£» ComOp2µÄ I/O Tensor ID 9,15
-   *  ¼ÙÉè 2£º contiguous_tensors_list_: [[1,2],[3,5],[10,101],[4,6], [5,9],[1001,15],....]
+   *  ï¿½ï¿½ï¿½ï¿½ GetContiguousListContainRefTensor
+   *  ï¿½ï¿½ï¿½ï¿½Öµ mapï¿½ï¿½Â¼ï¿½ï¿½ ComOp I/O Tensor ID Pair ï¿½ï¿½ contiguous_tensors_list_ ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Î»ï¿½Ã£ï¿½
+   *  ï¿½ï¿½ï¿½ï¿½ 1ï¿½ï¿½ ComOp1 ï¿½ï¿½ I/O tensor IDï¿½ï¿½2ï¿½ï¿½4ï¿½ï¿½ ComOp2ï¿½ï¿½ I/O Tensor ID 9,15
+   *  ï¿½ï¿½ï¿½ï¿½ 2ï¿½ï¿½ contiguous_tensors_list_: [[1,2],[3,5],[10,101],[4,6], [5,9],[1001,15],....]
    *                             index:   0     1      2       3      4     5
-   *  Ôò·µ»ØÖµÎª£º{0:3, 4:5..}
+   *  ï¿½ò·µ»ï¿½ÖµÎªï¿½ï¿½{0:3, 4:5..}
    */
   std::map<size_t, size_t> contiguous_list_with_ref_index_map = GetContiguousListContainRefTensor();
   vector<vector<size_t>> contiguous_tensors_list_removed = contiguous_tensors_list_;
   std::set<vector<size_t>> contiguous_tensors_list_to_remove;
-  // Ñ­»·Ð§¹û£ºcontiguous_tensors_list_to_remove = {[4,6],[1001,15]...} ,Êä³ö tensor ËùÔÚ list ±»¼ÇÂ¼ÏÂÀ´¡£
+  // Ñ­ï¿½ï¿½Ð§ï¿½ï¿½ï¿½ï¿½contiguous_tensors_list_to_remove = {[4,6],[1001,15]...} ,ï¿½ï¿½ï¿½ tensor ï¿½ï¿½ï¿½ï¿½ list ï¿½ï¿½ï¿½ï¿½Â¼ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
   for (const auto &ref_list_pair : contiguous_list_with_ref_index_map) {
     contiguous_tensors_list_to_remove.insert(contiguous_tensors_list_[ref_list_pair.second]);
   }
 
   // remove the contiguous list which all tensors' align size is 0
-  // Ñ­»·½á¹û£ºcontiguous_tensors_list_ÖÐËùÓÐ tensor_id_list ÖÐÈç¹ûËùÓÐ tensor ¶ÔÆë size¶¼Îª 0£¬Ôò¸Ã Tensor ID list±»×·¼Ó¼ÇÂ¼ÏÂÀ´
+  // Ñ­ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½contiguous_tensors_list_ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ tensor_id_list ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ tensor ï¿½ï¿½ï¿½ï¿½ sizeï¿½ï¿½Îª 0ï¿½ï¿½ï¿½ï¿½ï¿½ Tensor ID listï¿½ï¿½×·ï¿½Ó¼ï¿½Â¼ï¿½ï¿½ï¿½ï¿½
   for (auto contiguous_list : contiguous_tensors_list_) {
     bool all_tensors_zero_aligned_size = true;
     for (auto tensor_id : contiguous_list) {
@@ -2316,9 +2316,9 @@ bool Somas::Assign(const session::KernelGraph *graph) {
   }
 
   /*
-   * Ñ­»·½á¹û£ºcontiguous_tensors_list_removedÖÐ¼ÇÂ¼ÁËÒÆ³ý contiguous_tensors_list_to_remove ÖÐËùÓÐ item£¨tensor_id_list)ºó
-   * µÄ½á¹û£¬Èç£º[[1,2],[3,5],[10,101],[5,9],....]£¬ÆäÖÐµÄ contiguous_tensors Êä³ö±»ÒÆ³ý£¬È«²¿ align_size Îª 0 µÄ tensor_id_list
-   * ±»ÒÆ³ý¡£
+   * Ñ­ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½contiguous_tensors_list_removedï¿½Ð¼ï¿½Â¼ï¿½ï¿½ï¿½Æ³ï¿½ contiguous_tensors_list_to_remove ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ itemï¿½ï¿½tensor_id_list)ï¿½ï¿½
+   * ï¿½Ä½ï¿½ï¿½ï¿½ï¿½ï¿½ç£º[[1,2],[3,5],[10,101],[5,9],....]ï¿½ï¿½ï¿½ï¿½ï¿½Ðµï¿½ contiguous_tensors ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Æ³ï¿½ï¿½ï¿½È«ï¿½ï¿½ align_size Îª 0 ï¿½ï¿½ tensor_id_list
+   * ï¿½ï¿½ï¿½Æ³ï¿½ï¿½ï¿½
    */
   for (const auto &contiguous_list : contiguous_tensors_list_to_remove) {
     auto iterator =
@@ -2446,7 +2446,7 @@ void Somas::GetParaReuseMappingFromTensorOffsetAfterSomasSolved() {
       size_t t_start = tgt_tensor->GetOffset();
       size_t t_aligned_size = GetTensorActualAlignedSize(tgt_tensor);
       size_t  t_end = t_start + t_aligned_size;
-      if (tgt_tensor->contiguous_) {  // Í¨ÐÅtensorÇ°ÓÐkGapSize´óÐ¡µÄÔ¤Áô
+      if (tgt_tensor->contiguous_) {  // Í¨ï¿½ï¿½tensorÇ°ï¿½ï¿½kGapSizeï¿½ï¿½Ð¡ï¿½ï¿½Ô¤ï¿½ï¿½
           t_start -= kGapSize;
       }
       if ((p_start <= t_start && t_start < p_end) || (t_start <= p_start && p_start < t_end)) {
@@ -2471,16 +2471,16 @@ void Somas::PrintPTReuseInfo(uint32_t graph_id) {
   MS_LOG(INFO) << "Graph: " << graph_id << ", " << pt_reuse_mapping_.size() <<  " PT reuse summary:\n" << ss.str();
 }
 
-/// ·µ»Ø Map¼ÇÂ¼ÁË ComOp I/O Tensor ID Pair ÔÚcontiguous_tensors_list_ ÖÐË÷ÒýµÄÎ»ÖÃ£¬Èç£º{0:3, 4:5..}
-/// ¼ÙÉè ComOp1 µÄ I/O tensor ID£º2¡¢4£» ComOp2µÄ I/O Tensor ID 9,15
+/// ï¿½ï¿½ï¿½ï¿½ Mapï¿½ï¿½Â¼ï¿½ï¿½ ComOp I/O Tensor ID Pair ï¿½ï¿½contiguous_tensors_list_ ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Î»ï¿½Ã£ï¿½ï¿½ç£º{0:3, 4:5..}
+/// ï¿½ï¿½ï¿½ï¿½ ComOp1 ï¿½ï¿½ I/O tensor IDï¿½ï¿½2ï¿½ï¿½4ï¿½ï¿½ ComOp2ï¿½ï¿½ I/O Tensor ID 9,15
 /// contiguous_tensors_list_: [[1,2],[3,5],[10,101],[4,6], [5,9],[1001,15],....]
 ///                     index:   0     1      2       3      4     5
-/// \return 1 ¸ö Map
+/// \return 1 ï¿½ï¿½ Map
 std::map<size_t, size_t> Somas::GetContiguousListContainRefTensor() {
   // key: contiguous list index with ref node input; value: contiguous list index with ref node output
   std::map<size_t, size_t> contiguous_list_with_ref_index_map;
-  // ·µ»Ø¸ñÊ½£º{2:4, 9:15...}
-  // ±íÊ¾ ComOp1 µÄI/O tensor ID ·Ö±ðÊÇ 2¡¢4£»ComOp2µÄ I/O Tensor ID ·Ö±ðÊÇ 9,15
+  // ï¿½ï¿½ï¿½Ø¸ï¿½Ê½ï¿½ï¿½{2:4, 9:15...}
+  // ï¿½ï¿½Ê¾ ComOp1 ï¿½ï¿½I/O tensor ID ï¿½Ö±ï¿½ï¿½ï¿½ 2ï¿½ï¿½4ï¿½ï¿½ComOp2ï¿½ï¿½ I/O Tensor ID ï¿½Ö±ï¿½ï¿½ï¿½ 9,15
   std::map<size_t, size_t> ref_tensors_in_contiguous_map = GetRefTensorsInContiguousList();
   std::map<size_t, std::map<size_t, std::set<size_t>>> contiguous_ref_list_error_check_map;
   for (const auto &ref_pair : ref_tensors_in_contiguous_map) {
@@ -2521,7 +2521,7 @@ std::map<size_t, size_t> Somas::GetContiguousListContainRefTensor() {
     }
     if (contiguous_list_with_ref_index_map.find(index_first) == contiguous_list_with_ref_index_map.end() ||
         contiguous_list_with_ref_index_map[index_first] == index_second) {
-      // Ó³Éä¹ØÏµ£º{ÊäÈëtensorÔÚcontiguous_tensors_list_Ë÷Òý£ºÊä³ötensor ÔÚ contiguous_tensors_list_Ë÷Òý}
+      // Ó³ï¿½ï¿½ï¿½Ïµï¿½ï¿½{ï¿½ï¿½ï¿½ï¿½tensorï¿½ï¿½contiguous_tensors_list_ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½tensor ï¿½ï¿½ contiguous_tensors_list_ï¿½ï¿½ï¿½ï¿½}
       contiguous_list_with_ref_index_map[index_first] = index_second;
       // Checking for error cases
       if (index_in_list_first != index_in_list_second) {
@@ -2556,8 +2556,8 @@ std::map<size_t, size_t> Somas::GetContiguousListContainRefTensor() {
   return contiguous_list_with_ref_index_map;
 }
 
-/// ·µ»Ø1¸ö Map£¬Ã¿¸öPair¼ÇÂ¼ÁËÍ¨ÐÅËã×ÓÀàÐÍµÄ RefNodeµÄ I/O Tensor(contiguous_ÊôÐÔÎª true) ID¡£Èç£º{2:4, 9:15...}
-/// ±íÊ¾ ComOp1 µÄI/O tensor ID ·Ö±ðÊÇ 2¡¢4£»ComOp2µÄ I/O Tensor ID ·Ö±ðÊÇ 9,15
+/// ï¿½ï¿½ï¿½ï¿½1ï¿½ï¿½ Mapï¿½ï¿½Ã¿ï¿½ï¿½Pairï¿½ï¿½Â¼ï¿½ï¿½Í¨ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Íµï¿½ RefNodeï¿½ï¿½ I/O Tensor(contiguous_ï¿½ï¿½ï¿½ï¿½Îª true) IDï¿½ï¿½ï¿½ç£º{2:4, 9:15...}
+/// ï¿½ï¿½Ê¾ ComOp1 ï¿½ï¿½I/O tensor ID ï¿½Ö±ï¿½ï¿½ï¿½ 2ï¿½ï¿½4ï¿½ï¿½ComOp2ï¿½ï¿½ I/O Tensor ID ï¿½Ö±ï¿½ï¿½ï¿½ 9,15
 /// \return
 std::map<size_t, size_t> Somas::GetRefTensorsInContiguousList() {
   // key: refnode input value: refnode output
@@ -2638,13 +2638,13 @@ void Somas::UpdateRefTensorsConflict() {
       auto iter1 = std::find(ref_node_yets_.begin(), ref_node_yets_.end(), tid_0);
       auto iter2 = std::find(ref_node_yets_.begin(), ref_node_yets_.end(), tensor->GetId());
       for (size_t tid : ref_node_list) {
-        if (iter1 == ref_node_yets_.end()){  // ·ÇmarkerËã×ÓµÄÊä³ö×ßÔ­ÓÐÂß¼­£ºµ±ref_node_listÖÐÓÐÒ»¸ö²»ÄÜºÍtensor¸´ÓÃÊ±£¬¸ÃrefnodeµÄÄÚ´æ¾Í²»ÄÜÓëtensorµÄÄÚ´æ¸´ÓÃ
+        if (iter1 == ref_node_yets_.end()){  // ï¿½ï¿½markerï¿½ï¿½ï¿½Óµï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ô­ï¿½ï¿½ï¿½ß¼ï¿½ï¿½ï¿½ï¿½ï¿½ref_node_listï¿½ï¿½ï¿½ï¿½Ò»ï¿½ï¿½ï¿½ï¿½ï¿½Üºï¿½tensorï¿½ï¿½ï¿½ï¿½Ê±ï¿½ï¿½ï¿½ï¿½refnodeï¿½ï¿½ï¿½Ú´ï¿½Í²ï¿½ï¿½ï¿½ï¿½ï¿½tensorï¿½ï¿½ï¿½Ú´æ¸´ï¿½ï¿½
           if (reuse_matrix_[tid].IsBitTrue(tensor->GetId()) == false) {
             reuse_matrix_[tid_0].SetBitFalse(tensor->GetId());
             reuse_matrix_[tensor->GetId()].SetBitFalse(tid_0);
             break;
           }
-        } else { // markerËã×ÓµÄÊä³ö£ºµ±ref_node_listÖÐÓÐÒ»¸ö²»ÄÜÓë·ÇmarkerËã×ÓµÄÊä³ötensor¸´ÓÃÊ±£¬¸ÃrefnodeµÄÄÚ´æ²Å²»ÄÜÓëtensorµÄÄÚ´æ¸´ÓÃ
+        } else { // markerï¿½ï¿½ï¿½Óµï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ref_node_listï¿½ï¿½ï¿½ï¿½Ò»ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½markerï¿½ï¿½ï¿½Óµï¿½ï¿½ï¿½ï¿½tensorï¿½ï¿½ï¿½ï¿½Ê±ï¿½ï¿½ï¿½ï¿½refnodeï¿½ï¿½ï¿½Ú´ï¿½Å²ï¿½ï¿½ï¿½ï¿½ï¿½tensorï¿½ï¿½ï¿½Ú´æ¸´ï¿½ï¿½
             if (reuse_matrix_[tid].IsBitTrue(tensor->GetId()) == false && iter2 == ref_node_yets_.end()) {
              reuse_matrix_[tid_0].SetBitFalse(tensor->GetId());
              reuse_matrix_[tensor->GetId()].SetBitFalse(tid_0);
@@ -3357,12 +3357,12 @@ void Somas::AssignPTReuseTensorToMarkerNode() {
     MS_LOG(INFO) << "Para tensor id: " << para_tensor_id
                  << " reused tensors node start: " << reuse_mem_start
                  << " node end: " << reuse_mem_end;
-    // ÕÒµ½È·ÈÏ para tensorÒÑ¾­»»³öÍê±ÏµÄ marker node
+    // ï¿½Òµï¿½È·ï¿½ï¿½ para tensorï¿½Ñ¾ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ïµï¿½ marker node
     size_t chk_para_swapped_out_marker_node_id = FindMarkerNodeCheckingParaTensorSwappedOutDone(para_tensor,
                                                                                                 reuse_mem_start);
     assert(chk_para_swapped_out_marker_node_id < SIZE_MAX);
 
-    // ÕÒµ½¿ªÊ¼»»³ö para tensorµÄ marker node
+    // ï¿½Òµï¿½ï¿½ï¿½Ê¼ï¿½ï¿½ï¿½ï¿½ para tensorï¿½ï¿½ marker node
     size_t swapout_para_marker_node_id = FindMarkerNodeStartSwappingOutParaTensor(para_tensor,
                                                                                   chk_para_swapped_out_marker_node_id,
                                                                                   1);
@@ -3380,13 +3380,13 @@ void Somas::AssignPTReuseTensorToMarkerNode() {
     MS_LOG(INFO) << "Backward control node num:" << bwd_ctrl_node_num;
 //    marker_grad_can_start_swapin_paras[bwd_ctrl_node_num - 1].push_back(para_tensor);
 //    marker_grad_should_chk_swapped_in_paras[bwd_ctrl_node_num - 1].push_back(para_tensor);
-    // ÕÒµ½¿ªÊ¼»»Èë para tensorµÄ marker grad node¡£
+    // ï¿½Òµï¿½ï¿½ï¿½Ê¼ï¿½ï¿½ï¿½ï¿½ para tensorï¿½ï¿½ marker grad nodeï¿½ï¿½
 //    para_marker_can_start_swapin_paras[0].push_back(para_tensor);
 //    param_marker_should_chk_swapped_in_paras[0].push_back(para_tensor);
     size_t id_of_bwd_node_swapping_in_para_tensor = FindMarkerNodeStartSwappingInParaTensor(para_tensor, reuse_mem_end);
     assert(id_of_bwd_node_swapping_in_para_tensor < SIZE_MAX);
 
-    // ÕÒµ½È·ÈÏ»»Èë para tensorÍê³ÉµÄ marker grad node¡£
+    // ï¿½Òµï¿½È·ï¿½Ï»ï¿½ï¿½ï¿½ para tensorï¿½ï¿½Éµï¿½ marker grad nodeï¿½ï¿½
     marker_grad_should_chk_swapped_in_paras[bwd_ctrl_node_num - 1].push_back(para_tensor);
     if (id_of_bwd_node_swapping_in_para_tensor == backward_control_nodes_list_[bwd_ctrl_node_num - 1]->GetId()) {
       MS_LOG(INFO) << "Para tensor id: " << para_tensor_id

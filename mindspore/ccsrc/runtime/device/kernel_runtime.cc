@@ -661,7 +661,7 @@ void KernelRuntime::GetDeviceAddress(const AnfNodePtr &item,
     MS_LOG(INFO) << "Assign Static Memory for Input node, size:" << tensor_size
                  << " node:" << item_scope_name << " index: " << index;
 
-    //ï¿½ï¿½Êµï¿½Ú´ï¿½ï¿½Ð¡Í¨ï¿½ï¿½ï¿½ï¿½MemoryManager::GetCommonAlignSize(size_t input_size)ï¿½ï¿½ï¿½ï¿½Ãµï¿½
+    //ÕæÊµÄÚ´æ´óÐ¡Í¨¹ý£ºMemoryManager::GetCommonAlignSize(size_t input_size)¼ÆËãµÃµ½
     if (!PTOffloadEnabled() || item_scope_name.find("adam_") == item_scope_name.npos){
       MS_LOG(DEBUG) << "Non-adam para tensor size: " << tensor_size
                    << " bytes, allocate static memory, graph id:" << graph_id;
