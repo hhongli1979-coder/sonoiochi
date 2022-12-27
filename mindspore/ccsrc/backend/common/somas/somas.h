@@ -81,7 +81,7 @@ class Somas {
   std::vector<std::vector<SomasTensorPtr>> swap_marker_can_start_swapin_paras;
   std::vector<std::vector<SomasTensorPtr>> marker_grad_can_start_swapin_paras;
   std::vector<std::vector<SomasTensorPtr>> marker_grad_should_chk_swapped_in_paras;
-//  std::vector<std::vector<SomasTensorPtr>> para_marker_can_start_swapout_paras;
+  std::vector<std::vector<SomasTensorPtr>> para_marker_can_start_swapout_paras;
 //  std::vector<std::vector<SomasTensorPtr>> param_marker_should_chk_swapped_in_paras;
 //  std::vector<std::vector<SomasTensorPtr>> para_marker_can_start_swapin_paras;
 //  std::vector<std::vector<SomasTensorPtr>> marker_grad_can_start_swapout_paras;
@@ -326,7 +326,7 @@ class Somas {
     bool FindMarkerNodeCheckingSwapInParaTensorDone(SomasTensorPtr para_tensor,
                                                     size_t id_of_bwd_ctrl_node_start_swapping_in_para);
 
-//    bool FindParaMarkerNodeStartSwappingOutParaTensor(SomasTensorPtr para_tensor);
+    size_t FindParaMarkerNodeStartSwappingOutParaTensor(SomasTensorPtr para_tensor);
 
     size_t CopyPTReuseParaTensorMetadataToBuffer(int64_t *meta_buffer, size_t &pos);
     

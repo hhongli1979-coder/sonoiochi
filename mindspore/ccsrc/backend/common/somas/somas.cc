@@ -514,22 +514,22 @@ size_t Somas::CopyPTReuseParaTensorMetadataToBuffer(int64_t *meta_buffer, size_t
 //    index++;
 //  }
 
-//  index = 0;
-//  meta_buffer[pos++] = para_marker_can_start_swapout_paras.size();
-//  for (const auto &tensors: para_marker_can_start_swapout_paras) {
-//    meta_buffer[pos++] = tensors.size();
-//    for (const auto &tensor: tensors) {
-//      meta_buffer[pos++] = tensor->GetId();
-//      meta_buffer[pos++] = mem_base_addr_tmp + tensor->GetOffset();
-//      aligned_size_ = tensor->aligned_size_;
-//      meta_buffer[pos++] = aligned_size_;
-//      MS_LOG(INFO) << "Para tensor id: " << tensor->GetId() << ", size: " << aligned_size_ << ", offset: "
-//                   << mem_base_addr_tmp + tensor->GetOffset()
-//                   << " should be swapped out by para marker index: " << index
-//                   << " marker node id: " << param_control_nodes_list_[index]->GetId();
-//    }
-//    index++;
-//  }
+  index = 0;
+  meta_buffer[pos++] = para_marker_can_start_swapout_paras.size();
+  for (const auto &tensors: para_marker_can_start_swapout_paras) {
+    meta_buffer[pos++] = tensors.size();
+    for (const auto &tensor: tensors) {
+      meta_buffer[pos++] = tensor->GetId();
+      meta_buffer[pos++] = mem_base_addr_tmp + tensor->GetOffset();
+      aligned_size_ = tensor->aligned_size_;
+      meta_buffer[pos++] = aligned_size_;
+      MS_LOG(INFO) << "Para tensor id: " << tensor->GetId() << ", size: " << aligned_size_ << ", offset: "
+                   << mem_base_addr_tmp + tensor->GetOffset()
+                   << " should be swapped out by para marker index: " << index
+                   << " marker node id: " << param_control_nodes_list_[index]->GetId();
+    }
+    index++;
+  }
   return pos;
 }
 
@@ -1036,10 +1036,10 @@ void Somas::UpdateSomasNodeOffloadInfo(size_t node_index, const std::shared_ptr<
     SomasNode::UpdateBackwardOffloadMarkerIndex(node_index);
     node->offload_backward_marker_ = true;
   }
-  //if (op_name == "SwapParamMarker"){
-  //  SomasNode::UpdateParamMarkerIndex(node_index);
-  //  node->offload_param_marker_ = true;
-  //}
+  if (op_name == "SwapParamMarker"){
+//    SomasNode::UpdateParamMarkerIndex(node_index);
+    node->offload_param_marker_ = true;
+  }
 }
 
 SomasStreamPtr Somas::GetOrCreateCNodeStream(const std::shared_ptr<CNode> &kernel) {
@@ -3335,10 +3335,10 @@ void Somas::AssignPTReuseTensorToMarkerNode() {
   marker_grad_should_chk_swapped_in_paras.resize(backward_control_nodes_list_.size());
 //  marker_grad_can_start_swapout_paras.resize(backward_control_nodes_list_.size());
 
-//  size_t para_ctrl_node_num = param_control_nodes_list_.size();
+  size_t para_ctrl_node_num = param_control_nodes_list_.size();
 //  para_marker_can_start_swapin_paras.resize(para_ctrl_node_num);
 //  param_marker_should_chk_swapped_in_paras.resize(para_ctrl_node_num);
-//  para_marker_can_start_swapout_paras.resize(para_ctrl_node_num);
+  para_marker_can_start_swapout_paras.resize(para_ctrl_node_num);
   for (const auto &para_tensors_pair: pt_reuse_mapping_) {
     size_t para_tensor_id = para_tensors_pair.first;
     auto find_para_tensor_res = std::find_if(tensors_list_.begin(), tensors_list_.end(),
@@ -3372,7 +3372,8 @@ void Somas::AssignPTReuseTensorToMarkerNode() {
                    << " will be swapped out and checked swapped out done by the same swap marker node: "
                    << swapout_para_marker_node_id;
     }
-
+    size_t para_marker_node_num = FindParaMarkerNodeStartSwappingOutParaTensor(para_tensor);
+    assert(para_marker_node_num < SIZE_MAX);
 //    swap_marker_can_start_swapout_paras[0].push_back(para_tensor);
 //    swap_marker_should_chk_swapped_out_paras[0].push_back(para_tensor);
     size_t bwd_ctrl_node_num = backward_control_nodes_list_.size();
@@ -3550,24 +3551,15 @@ bool Somas::FindMarkerNodeCheckingSwapInParaTensorDone(SomasTensorPtr para_tenso
   return false;
 }
 
-//bool Somas::FindParaMarkerNodeStartSwappingOutParaTensor(SomasTensorPtr para_tensor) {
-//  size_t para_life_end = para_tensor->lifetime_.end_;
-//  MS_LOG(INFO) << "Para tensor life end: " << para_life_end;
-//  vector<SomasNodePtr>::iterator itr;
-//  size_t i = 0;
-//  for (itr = param_control_nodes_list_.begin();
-//       itr != param_control_nodes_list_.end(); ++itr) {
-//    size_t para_ctrl_node_id = (*itr)->GetId();
-//    if (para_ctrl_node_id > para_life_end) {
-//      para_marker_can_start_swapout_paras[i].push_back(para_tensor);
-//      MS_LOG(INFO) << "Para tensor: " << para_tensor->GetId()
-//                   << " should be swapped out by para marker node:" << para_ctrl_node_id  << " after weights update.";
-//      return true;
-//    }
-//    i++;
-//  }
-//  return false;
-//}
+size_t Somas::FindParaMarkerNodeStartSwappingOutParaTensor(SomasTensorPtr para_tensor) {
+  for (size_t i = 0; i < param_control_nodes_list_.size(); i++) {
+    para_marker_can_start_swapout_paras[i].push_back(para_tensor);
+    MS_LOG(INFO) << "Para tensor: " << para_tensor->GetId()
+                 << " should be swapped out by para marker node:"
+                 << param_control_nodes_list_[i]->GetId();
+  }
+  return param_control_nodes_list_.size();
+}
 
 #endif
 }  // namespace somas
