@@ -479,6 +479,8 @@ int AnfExporter::Anf2Fb(const FuncGraphPtr &func_graph, const std::unique_ptr<sc
   int ret = RET_OK;
   auto cnodes = InsertCallNode(func_graph);
   std::list<Anf2FbItem> convert_items;
+  // std::vector<std::vector<Anf2FbItem>> convert_batches;
+  // auto batch_size = 4;
 
   // Do Modify FuncGraph in here and save convert item for next step
   for (const auto &cnode : cnodes) {
@@ -508,6 +510,17 @@ int AnfExporter::Anf2Fb(const FuncGraphPtr &func_graph, const std::unique_ptr<sc
 
     Anf2FbItem convert_item(prim, cnode);
     convert_item.dst_node_ = node.release();
+    // auto convert_batch = convert_batches.back();
+    // if (opt::CheckPrimitiveType(cnode, prim::kPrimReturn) || opt::CheckPrimitiveType(cnode, prim::kPrimCall) ||
+    //     opt::CheckPrimitiveType(cnode, prim::kNamePartialFusion) || convert_batch.size() >= batch_size) {
+    //   // return-node/call-node, new batch
+    //   std::vector<Anf2FbItem> new_convert_batch;
+    //   new_convert_batch.push_back(convert_item);
+    //   convert_batches.push_back(new_convert_batch);
+    // } else {
+      
+    // }
+
     convert_items.push_back(convert_item);
   }
 
