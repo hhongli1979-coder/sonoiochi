@@ -18,7 +18,7 @@ from typing import NamedTuple
 from ...common import Tensor
 from ._bfgs import minimize_bfgs
 from ._lbfgs import minimize_lbfgs
-
+from ._lagrange import minimize_lagrange
 
 class OptimizeResults(NamedTuple):
     """Object holding optimization results.
@@ -45,6 +45,20 @@ class OptimizeResults(NamedTuple):
     nfev: int
     njev: int
     nit: int
+
+
+def lagrange_paraCheck(func, constraints, options, tol):
+    if not callable(func):
+        raise TypeError(" 'func' must be of type function, but got {}".format(type(func)))
+    if 'coincide_func' in options:
+        if not callable(options['coincide_fun']):
+            raise TypeError(" 'coincide_fun' must be of type function, but got {}".format(type(coincide_fun)))
+    for constraint in constraints:
+        if not callable(constraint):
+            raise TypeError(" 'constraint' must be of type function, but got {}".format(type(constraint)))
+    if tol is not None:
+        if len(tol) != len(constraints):
+            raise ValueError("The len of tol must be same as the len of constraints")
 
 
 def minimize(func, x0, args=(), method=None, jac=None, hess=None, hessp=None, bounds=None, constraints=(),
@@ -154,5 +168,11 @@ def minimize(func, x0, args=(), method=None, jac=None, hess=None, hessp=None, bo
                                nfev=results.nfev,
                                njev=results.ngev,
                                nit=results.k)
+
+
+    if method.lower() == 'lagrange':
+        lagrange_paraCheck(func, constraints, options, tol)
+        results = minimize_lagrange(func, x0, constraints, tol, **options)
+        return results
 
     raise ValueError("Method {} not recognized".format(method))
