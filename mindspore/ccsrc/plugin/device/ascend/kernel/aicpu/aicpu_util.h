@@ -134,6 +134,7 @@ constexpr auto kIsNan = "IsNan";
 constexpr auto kLogMatrixDeterminant = "LogMatrixDeterminant";
 constexpr auto kSegmentMean = "SegmentMean";
 constexpr auto kSegmentSum = "SegmentSum";
+constexpr auto kSparseSegmentSum = "SparseSegmentSum";
 constexpr auto kCross = "Cross";
 constexpr auto kGridSampler2D = "GridSampler2D";
 constexpr auto kGridSampler2DGrad = "GridSampler2DGrad";
@@ -210,6 +211,7 @@ const std::set<std::string> kCpuKernelOps{kIdentity,
                                           kIsNan,
                                           kLogMatrixDeterminant,
                                           kCross,
+                                          kGather,
                                           kGridSampler2D,
                                           kGridSampler2DGrad,
                                           kGridSampler3D,
@@ -230,6 +232,7 @@ const std::set<std::string> kCpuKernelOps{kIdentity,
                                           kLog1p,
                                           kRsqrt,
                                           kSquare,
+                                          kSparseSegmentSum,
                                           kSparseSegmentMeanGrad,
                                           kACos,
                                           kAcosh,

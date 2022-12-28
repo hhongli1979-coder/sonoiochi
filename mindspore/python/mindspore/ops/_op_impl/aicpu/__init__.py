@@ -183,3 +183,4 @@ from .nan_to_num import _nan_to_num_aicpu
 from .qr import _qr_aicpu
 from .col2im import _col2im_aicpu
 from .matrix_solve_ls import _matrix_solve_ls_aicpu
+from .sparse_segment_sum import _sparse_segment_sum_aicpu
