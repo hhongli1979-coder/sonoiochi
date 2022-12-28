@@ -518,7 +518,7 @@ int AnfExporter::Anf2Fb(const FuncGraphPtr &func_graph, const std::unique_ptr<sc
     //   new_convert_batch.push_back(convert_item);
     //   convert_batches.push_back(new_convert_batch);
     // } else {
-      
+
     // }
 
     convert_items.push_back(convert_item);
