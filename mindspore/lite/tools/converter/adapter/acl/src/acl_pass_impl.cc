@@ -60,7 +60,13 @@ constexpr size_t kDependInputNum = 3;
 constexpr size_t kDependFirstInputIdx = 1;
 constexpr size_t kTupleGetItemFirstInputIdx = 1;
 
-STATUS PreProcForMindIr(const FuncGraphPtr &func_graph, bool offline) { return lite::RET_OK; }
+STATUS PreProcForMindIr(const FuncGraphPtr &func_graph, bool offline) {
+  if (!lite::RunOptimizerPass(func_graph, {kToNCHWFormatPass, "DecreaseTransposeAlgo"})) {
+    MS_LOG(ERROR) << "To nchw format failed.";
+    return lite::RET_ERROR;
+  }
+  return lite::RET_OK;
+}
 
 STATUS PreProcForTF(const FuncGraphPtr &func_graph, bool offline) {
   if (offline) {

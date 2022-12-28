@@ -23,7 +23,6 @@
 #include "extendrt/mindir_loader/mindir_model/mindir_model_util.h"
 #include "src/extendrt/convert/runtime_convert.h"
 #include "src/common/config_file.h"
-#include "src/common/common.h"
 #include "src/extendrt/utils/serialization.h"
 #include "mindapi/ir/func_graph.h"
 #include "mindapi/base/base.h"

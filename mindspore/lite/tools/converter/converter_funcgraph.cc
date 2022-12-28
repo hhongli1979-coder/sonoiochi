@@ -209,7 +209,7 @@ STATUS ConverterFuncgraphImpl::UnifyFuncGraphInputFormat(const std::shared_ptr<C
       // if it saves to mindir, the input format must be the same as the original model
       return RET_OK;
     }
-    if (param->fmk_type == converter::kFmkTypeTf || param->fmk_type == converter::kFmkTypeTflite) {
+    if (param->fmk_type != converter::kFmkTypeMs) {
       // if it saves to mindir lite, the input format must be the same as the original model for tf、tflite
       return RET_OK;
     }
