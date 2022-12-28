@@ -620,6 +620,22 @@ ShapeVector AnfAlgo::GetOutputInferShape(const AnfNodePtr &node, const abstract:
 
 ShapeVector AnfAlgo::GetOutputInferShape(const AnfNodePtr &node, size_t output_idx) {
   MS_EXCEPTION_IF_NULL(node);
+  if (node->Shape() != nullptr && node->Shape()->isa<abstract::DynamicSequenceShape>()) {
+    if (node->abstract() == nullptr) {
+      MS_LOG(EXCEPTION) << "Empty abstract in node:" << node->DebugString() << " for dynamic sequence shape.";
+    }
+    if (!node->abstract()->isa<abstract::AbstractSequence>()) {
+      MS_LOG(EXCEPTION) << "Not sequence abstract in node:" << node->DebugString() << " for dynamic sequence shape.";
+    }
+    const auto &sequence_abs = node->abstract()->cast<abstract::AbstractSequencePtr>();
+    MS_EXCEPTION_IF_NULL(sequence_abs);
+    if (!sequence_abs->dynamic_len()) {
+      MS_LOG(EXCEPTION) << "Not dynamic abstract in node:" << node->DebugString() << " for dynamic sequence shape.";
+    }
+    const auto &element_abs = sequence_abs->dynamic_len_element_abs();
+    MS_EXCEPTION_IF_NULL(element_abs);
+    return GetOutputInferShape(node, element_abs->BuildShape(), 0);
+  }
   return GetOutputInferShape(node, node->Shape(), output_idx);
 }
 
@@ -633,6 +649,11 @@ TypeId AnfAlgo::GetOutputInferDataType(const TypePtr &type, size_t output_idx) {
   MS_EXCEPTION_IF_NULL(type_ptr);
   if (type_ptr->isa<Tuple>()) {
     auto tuple_ptr = type_ptr->cast<TuplePtr>();
+    MS_EXCEPTION_IF_NULL(tuple_ptr);
+    if (tuple_ptr->dynamic_len()) {
+      MS_EXCEPTION_IF_NULL(tuple_ptr->dynamic_element_type());
+      return tuple_ptr->dynamic_element_type()->type_id();
+    }
     if (tuple_ptr->size() == 0) {
       return tuple_ptr->type_id();
     }
