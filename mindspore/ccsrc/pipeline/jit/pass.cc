@@ -765,6 +765,9 @@ bool EliminateSpecialOpOptPass(const ResourcePtr &resource) {
   });
   opt::OptPassConfig mutable_op_eliminate = opt::OptPassConfig({
     irpass.mutable_op_eliminate_,
+    irpass.tuple_list_get_item_const_eliminator_,
+    irpass.tuple_list_set_item_eliminator_,
+    irpass.tuple_list_get_set_item_eliminator_,
   });
   opt::OptPassConfig convert_tensor_op_eliminate = opt::OptPassConfig({
     irpass.convert_tensor_all_eliminate_,
