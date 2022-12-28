@@ -46,6 +46,7 @@ class MS_CORE_API MindIRLoader {
   std::vector<FuncGraphPtr> LoadMindIRs(const std::vector<std::string> &file_names);
   std::vector<std::string> LoadPreprocess(const std::string &file_name);
   void SetIsLite(bool is_lite) { is_lite_ = is_lite; }
+  void SetMindIRPath(const std::string path) { mindir_path_ = path; }
 
  private:
   bool ParseModelProto(mind_ir::ModelProto *model, const std::string &path);
@@ -58,6 +59,7 @@ class MS_CORE_API MindIRLoader {
   std::map<string, ValuePtr> weights_value_map_;
   bool has_parallel_info_ = false;
   LayoutMap layout_map_;
+  std::string mindir_path_ = "";
 };
 
 std::shared_ptr<std::vector<char>> ReadProtoFile(const std::string &file);

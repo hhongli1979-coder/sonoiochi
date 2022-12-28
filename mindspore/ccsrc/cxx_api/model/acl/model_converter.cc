@@ -22,6 +22,12 @@
 #include "acl/acl_rt.h"
 #include "cxx_api/model/aoe/auto_tune_process.h"
 #include "plugin/device/ascend/optimizer/ge_optimization.h"
+#if defined(ENABLE_CLOUD_FUSION_INFERENCE)
+#include "tools/mindir_exporter/mindir_serializer.h"
+#include "extendrt/utils/serialization.h"
+#include "extendrt/cxx_api/file_utils.h"
+#include "extendrt/cxx_api/graph/graph_data.h"
+#endif
 
 namespace mindspore {
 namespace {
@@ -182,6 +188,166 @@ Status ModelConverter::SaveModel(const ge::ModelBufferData &model) const {
   return kSuccess;
 }
 
+#if defined(ENABLE_CLOUD_FUSION_INFERENCE)
+Buffer ModelConverter::LoadMindIR(const FuncGraphPtr &func_graph) {
+  if (lite::NeedSaveTogether(func_graph)) {
+    return LoadMindIRTogether(func_graph);
+  }
+  return LoadMindIRSplit(func_graph);
+}
+
+Buffer ModelConverter::LoadMindIRSplit(const FuncGraphPtr &func_graph) {
+  MultiProcess multi_process;
+  Buffer buffer_ret;
+  const std::string out_graph_path = "/tmp/load_mindir_tmp";
+  const std::string out_weight_path = "/tmp/load_mindir_tmp_variables";
+
+  auto param = std::make_shared<ConverterPara>();
+  param->output_file = out_graph_path;
+  param->no_fusion = false;
+  int ret = lite::MindIRSerialize(param, func_graph, false, nullptr, nullptr);
+  if (ret != lite::RET_OK) {
+    MS_LOG(ERROR) << "Export to mindir failed";
+    return buffer_ret;
+  }
+
+  auto parent_process = [&buffer_ret](MultiProcess *multi_process) -> Status {
+    MS_EXCEPTION_IF_NULL(multi_process);
+
+    // receive convert model result from child
+    CreateBufferCall call = [&buffer_ret](size_t msg_len) -> uint8_t * {
+      (void)buffer_ret.ResizeData(msg_len);
+      return static_cast<uint8_t *>(buffer_ret.MutableData());
+    };
+    auto status = multi_process->ReceiveMsg(call);
+    if (status != kSuccess) {
+      MS_LOG_ERROR << "Receive result model from child process failed";
+      return status;
+    }
+    return kSuccess;
+  };
+  auto child_process = [this, &out_weight_path, &out_graph_path](MultiProcess *multi_process) -> Status {
+    MS_EXCEPTION_IF_NULL(multi_process);
+
+    // Load model by file
+    Buffer buffer = ReadFile(out_graph_path + ".mindir");
+    graph_ = std::make_shared<Graph>();
+    auto ret = infer::Serialization::Load(buffer.Data(), buffer.DataSize(), kMindIR, graph_.get(), Key{},
+                                          kDecModeAesGcm, out_weight_path);
+    if (ret != kSuccess) {
+      MS_LOG(ERROR) << "Serialization::Load model failed";
+      return kMCFailed;
+    }
+    auto df_graph = ConvertFuncGraphToAIR(graph_->graph_data_->GetFuncGraph());
+    if (df_graph == nullptr) {
+      MS_LOG(ERROR) << "Convert FuncGraph to AscendIR failed.";
+      return kMCFailed;
+    }
+
+    std::map<std::string, std::string> init_options;
+    std::map<std::string, std::string> build_options;
+    auto option = options_.lock();
+    if (option != nullptr) {
+      std::tie(init_options, build_options) = option->GenAclOptions();
+    }
+    Buffer model_result = BuildAirModel(df_graph, init_options, build_options);
+    if (model_result.DataSize() == 0) {
+      MS_LOG(ERROR) << "Convert model from MindIR to OM failed";
+      return kMCFailed;
+    }
+
+    // send result model to parent
+    auto status = multi_process->SendMsg(model_result.Data(), model_result.DataSize());
+    if (status != kSuccess) {
+      MS_LOG_ERROR << "Send result model to parent process failed";
+      return status;
+    }
+    return kSuccess;
+  };
+  ClearCurrentRtCtx();
+  auto status = multi_process.MainProcess(parent_process, child_process);
+  if (status != kSuccess) {
+    MS_LOG_ERROR << "Convert MindIR model to OM model failed";
+  } else {
+    MS_LOG_INFO << "Convert MindIR model to OM model success";
+  }
+  return buffer_ret;
+}
+
+Buffer ModelConverter::LoadMindIRTogether(const FuncGraphPtr &func_graph) {
+  MultiProcess multi_process;
+  Buffer buffer_ret;
+  auto parent_process = [&func_graph, &buffer_ret, this](MultiProcess *multi_process) -> Status {
+    MS_EXCEPTION_IF_NULL(multi_process);
+    auto df_graph = ConvertFuncGraphToAIR(func_graph);
+    if (df_graph == nullptr) {
+      MS_LOG(ERROR) << "Convert FuncGraph to AscendIR failed.";
+      return kMCFailed;
+    }
+    ge::Model model;
+    ge::Buffer model_data;
+    model.SetGraph(*df_graph);
+    auto ge_ret = model.Save(model_data);
+    if (ge_ret != ge::SUCCESS) {
+      MS_LOG(ERROR) << "Save ge model to buffer failed.";
+      return kMCFailed;
+    }
+
+    // send original model to child
+    auto status = multi_process->SendMsg(model_data.data(), model_data.size());
+    if (status != kSuccess) {
+      MS_LOG_ERROR << "Send original model to child process failed";
+      return status;
+    }
+    // receive convert model result from child
+    CreateBufferCall call = [&buffer_ret](size_t msg_len) -> uint8_t * {
+      (void)buffer_ret.ResizeData(msg_len);
+      return static_cast<uint8_t *>(buffer_ret.MutableData());
+    };
+    status = multi_process->ReceiveMsg(call);
+    if (status != kSuccess) {
+      MS_LOG_ERROR << "Receive result model from child process failed";
+      return status;
+    }
+    return kSuccess;
+  };
+  auto child_process = [this](MultiProcess *multi_process) -> Status {
+    MS_EXCEPTION_IF_NULL(multi_process);
+    // receive original model from parent
+    Buffer model;
+    CreateBufferCall call = [&model](size_t msg_len) -> uint8_t * {
+      (void)model.ResizeData(msg_len);
+      return static_cast<uint8_t *>(model.MutableData());
+    };
+    auto status = multi_process->ReceiveMsg(call);
+    if (status != kSuccess) {
+      MS_LOG_ERROR << "Receive original model from parent process failed";
+      return status;
+    }
+    Buffer model_result = LoadAscendIRInner(model);
+    if (model_result.DataSize() == 0) {
+      MS_LOG_ERROR << "Convert model from MindIR to OM failed";
+      return kMCFailed;
+    }
+    // send result model to parent
+    status = multi_process->SendMsg(model_result.Data(), model_result.DataSize());
+    if (status != kSuccess) {
+      MS_LOG_ERROR << "Send result model to parent process failed";
+      return status;
+    }
+    return kSuccess;
+  };
+  ClearCurrentRtCtx();
+  auto status = multi_process.MainProcess(parent_process, child_process);
+  if (status != kSuccess) {
+    MS_LOG_ERROR << "Convert MindIR model to OM model failed";
+  } else {
+    MS_LOG_INFO << "Convert MindIR model to OM model success";
+  }
+  return buffer_ret;
+}
+
+#else
 Buffer ModelConverter::LoadMindIR(const FuncGraphPtr &func_graph) {
   MultiProcess multi_process;
   Buffer buffer_ret;
@@ -254,6 +420,7 @@ Buffer ModelConverter::LoadMindIR(const FuncGraphPtr &func_graph) {
   }
   return buffer_ret;
 }
+#endif
 
 Buffer ModelConverter::LoadAscendIRInner(const Buffer &model_data) {
   ge::Model load_model = ge::Model("loadmodel", "version2");

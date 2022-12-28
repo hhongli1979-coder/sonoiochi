@@ -22,15 +22,17 @@
 namespace mindspore {
 namespace common {
 static inline errno_t huge_memcpy(uint8_t *destAddr, size_t destMaxLen, const uint8_t *srcAddr, size_t srcLen) {
-  while (destMaxLen > SECUREC_MEM_MAX_LEN && srcLen > SECUREC_MEM_MAX_LEN) {
-    errno_t ret = memcpy_s(destAddr, SECUREC_MEM_MAX_LEN, srcAddr, SECUREC_MEM_MAX_LEN);
+  while (destMaxLen > SECUREC_MEM_MAX_LEN) {
+    // memcpy source count is min(srcLen, SECUREC_MEM_MAX_LEN)
+    size_t count = srcLen <= SECUREC_MEM_MAX_LEN ? srcLen : SECUREC_MEM_MAX_LEN;
+    errno_t ret = memcpy_s(destAddr, SECUREC_MEM_MAX_LEN, srcAddr, count);
     if (ret != EOK) {
       return ret;
     }
     destAddr += SECUREC_MEM_MAX_LEN;
-    srcAddr += SECUREC_MEM_MAX_LEN;
+    srcAddr += count;
     destMaxLen -= SECUREC_MEM_MAX_LEN;
-    srcLen -= SECUREC_MEM_MAX_LEN;
+    srcLen -= count;
   }
   return memcpy_s(destAddr, destMaxLen, srcAddr, srcLen);
 }

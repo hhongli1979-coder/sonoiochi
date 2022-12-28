@@ -25,6 +25,7 @@
 #include "runtime/device/device_address.h"
 #include "extendrt/utils/tensor_utils.h"
 #include "extendrt/utils/tensor_default_impl.h"
+#include "utils/ms_utils_secure.h"
 
 namespace mindspore {
 class Buffer::Impl {
@@ -64,7 +65,8 @@ class Buffer::Impl {
       return false;
     }
 
-    auto ret = memcpy_s(MutableData(), DataSize(), data, data_len);
+    const uint8_t *src_data = reinterpret_cast<const uint8_t *>(data);
+    auto ret = common::huge_memcpy(reinterpret_cast<uint8_t *>(MutableData()), DataSize(), src_data, data_len);
     if (ret != 0) {
       MS_LOG(ERROR) << "Set data memcpy_s failed, ret = " << ret;
       return false;

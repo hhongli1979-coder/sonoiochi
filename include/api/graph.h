@@ -53,6 +53,7 @@ class MS_API Graph {
   friend class ModelImpl;
   friend class NetImpl;
   friend class Model;
+  friend class ModelConverter;
   std::shared_ptr<GraphData> graph_data_;
   std::shared_ptr<NetData> net_data_;
   Type graph_type_ = kExecutableGraph;

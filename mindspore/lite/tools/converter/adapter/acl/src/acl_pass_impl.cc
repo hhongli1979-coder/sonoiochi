@@ -38,6 +38,7 @@
 #include "src/common/file_utils.h"
 #include "tools/optimizer/common/gllo_utils.h"
 #include "tools/optimizer/graph/specify_graph_input_format.h"
+#include "utils/ms_utils_secure.h"
 
 namespace mindspore {
 namespace opt {
@@ -443,7 +444,9 @@ ParameterPtr AclPassImpl::CreateOmParameter(const FuncGraphPtr &func_graph, cons
                   << om_data.DataSize();
     return nullptr;
   }
-  if (memcpy_s(tensor_data, param_value->Size(), om_data.Data(), om_data.DataSize()) != EOK) {
+  const uint8_t *src_data = reinterpret_cast<const uint8_t *>(om_data.Data());
+  if (common::huge_memcpy(reinterpret_cast<uint8_t *>(tensor_data), param_value->Size(), src_data,
+                          om_data.DataSize()) != EOK) {
     MS_LOG(ERROR) << "Memcpy om data failed.";
     return nullptr;
   }

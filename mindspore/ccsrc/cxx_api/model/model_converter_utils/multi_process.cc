@@ -22,6 +22,7 @@
 #include <thread>
 #include "mindspore/core/utils/log_adapter.h"
 #include "cxx_api/model/model_converter_utils/shared_memory.h"
+#include "utils/ms_utils_secure.h"
 
 namespace mindspore {
 namespace {
@@ -202,7 +203,8 @@ Status MultiProcess::ReceiveMsg(const CreateBufferCall &create_buffer_call) cons
       msg_buffer = create_buffer_call(msg_len);
     }
     MS_EXCEPTION_IF_NULL(msg_buffer);
-    auto ret = memcpy_s(msg_buffer + cur_offset, msg_len - cur_offset, shmat_data_addr_, receive_msg_->msg_len);
+    auto ret =
+      common::huge_memcpy(msg_buffer + cur_offset, msg_len - cur_offset, shmat_data_addr_, receive_msg_->msg_len);
     if (ret != EOK) {
       MS_LOG(INFO) << "memcpy_s failed, ret = " << ret;
       return kMEFailed;

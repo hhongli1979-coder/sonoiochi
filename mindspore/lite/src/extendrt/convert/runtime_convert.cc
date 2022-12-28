@@ -38,6 +38,10 @@ int RuntimeConvert(const mindspore::api::FuncGraphPtr &graph, const std::shared_
   param->enable_encryption = false;
   param->is_runtime_converter = true;
 
+  if (config_info.find("model_file") != config_info.end()) {
+    param->model_file = config_info.at("model_file").at("mindir_path");
+  }
+
   auto device_list = context->MutableDeviceInfo();
   for (auto &device : device_list) {
     if (device->GetDeviceType() == mindspore::kAscend) {
