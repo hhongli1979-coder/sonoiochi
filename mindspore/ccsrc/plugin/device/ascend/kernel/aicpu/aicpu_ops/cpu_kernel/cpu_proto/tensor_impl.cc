@@ -13,15 +13,13 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "cpu_kernel/cpu_proto/tensor_impl.h"
+#include "tensor_impl.h"
 
-#include <string>
-
-#include "cpu_kernel/common/cpu_kernel_utils.h"
-#include "cpu_kernel/inc/cpu_types.h"
-#include "mindspore/ccsrc/plugin/device/ascend/kernel/aicpu/aicpu_ops/common/kernel_log.h"
+#include "cpu_kernel_utils.h"
+#include "cpu_types.h"
+#include "kernel_log.h"
 #include "proto/cpu_tensor_shape.pb.h"
-#include "cpu_kernel/cpu_proto/tensor_shape_impl.h"
+#include "tensor_shape_impl.h"
 
 namespace aicpu {
 /*

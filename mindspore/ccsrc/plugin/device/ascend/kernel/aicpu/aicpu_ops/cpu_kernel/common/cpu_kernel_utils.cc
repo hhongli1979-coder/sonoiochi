@@ -13,17 +13,16 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include <string>
-#include "cpu_kernel/common/cpu_kernel_utils.h"
+#include "cpu_kernel_utils.h"
 
-#include "cpu_kernel/cpu_proto/attr_value_impl.h"
-#include "cpu_kernel/common/device.h"
-#include "mindspore/ccsrc/plugin/device/ascend/kernel/aicpu/aicpu_ops/common/kernel_log.h"
-#include "cpu_kernel/cpu_proto/node_def_impl.h"
-#include "cpu_kernel/common/sharder.h"
-#include "cpu_kernel/common/status.h"
-#include "cpu_kernel/cpu_proto/tensor_impl.h"
-#include "cpu_kernel/cpu_proto/tensor_shape_impl.h"
+#include "attr_value_impl.h"
+#include "device.h"
+#include "kernel_log.h"
+#include "node_def_impl.h"
+#include "sharder.h"
+#include "status.h"
+#include "tensor_impl.h"
+#include "tensor_shape_impl.h"
 
 namespace aicpu {
 /*
@@ -74,9 +73,9 @@ std::string CpuKernelUtils::GetTensorName(const Tensor *tensor) {
 /*
  * set tensor name.
  */
-void CpuKernelUtils::SetTensorName(const std::string &name, std::shared_ptr<Tensor> *tensor) {
+void CpuKernelUtils::SetTensorName(const std::string &name, std::shared_ptr<Tensor> &tensor) {
   KERNEL_LOG_INFO("Set tensor name[%s]", name.c_str());
-  auto impl = GetImpl(tensor->get());
+  auto impl = GetImpl(tensor.get());
   KERNEL_CHECK_NULLPTR_VOID(impl, "Get Tensor impl failed.")
   impl->SetName(name);
 }

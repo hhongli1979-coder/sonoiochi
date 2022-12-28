@@ -8,7 +8,7 @@
 #include <vector>
 #include <memory>
 
-#include "cpu_kernel/inc/cpu_types.h"
+#include "cpu_types.h"
 
 namespace aicpu {
 #ifdef VISIBILITY

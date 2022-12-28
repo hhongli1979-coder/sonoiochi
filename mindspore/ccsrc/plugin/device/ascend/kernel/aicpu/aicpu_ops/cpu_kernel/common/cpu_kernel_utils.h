@@ -17,12 +17,11 @@
 #define AICPU_CONTEXT_INC_UTILS_H_
 #include <functional>
 #include <memory>
-#include <string>
 
-#include "cpu_kernel/inc/cpu_attr_value.h"
-#include "cpu_kernel/inc/cpu_context.h"
-#include "cpu_kernel/common/cpu_node_def.h"
-#include "cpu_kernel/inc/cpu_tensor.h"
+#include "cpu_attr_value.h"
+#include "cpu_context.h"
+#include "cpu_node_def.h"
+#include "cpu_tensor.h"
 
 namespace aicpu {
 class AICPU_VISIBILITY CpuKernelUtils {
@@ -53,7 +52,7 @@ class AICPU_VISIBILITY CpuKernelUtils {
   /*
    * set tensor name.
    */
-  static void SetTensorName(const std::string &name, std::shared_ptr<Tensor> *tensor);
+  static void SetTensorName(const std::string &name, std::shared_ptr<Tensor> &tensor);
 
   /*
    * create Tensor shape.

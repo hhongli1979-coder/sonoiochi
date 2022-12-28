@@ -9,14 +9,12 @@
  */
 #ifndef NODE_DEF_BUILDER_H
 #define NODE_DEF_BUILDER_H
-#include <memory>
 #include <string>
-#include <vector>
-#include "cpu_kernel/inc/cpu_ops_kernel.h"
-#include "cpu_kernel/common/status.h"
-#include "cpu_kernel/common/cpu_kernel_register.h"
+#include "cpu_ops_kernel.h"
+#include "status.h"
+#include "cpu_kernel_register.h"
 #include "aicpu/common/aicpu_task_struct.h"
-#include "cpu_kernel/common/device_cpu_kernel.h"
+#include "device_cpu_kernel.h"
 
 namespace aicpu {
 class NodeDefBuilder {
@@ -31,7 +29,7 @@ class NodeDefBuilder {
 
   static std::shared_ptr<NodeDef> CreateNodeDef();
 
-  NodeDefBuilder(NodeDef *nodeDef, const std::string &name, std::string opName);
+  NodeDefBuilder(NodeDef *nodeDef, std::string name, std::string opName);
 
   NodeDefBuilder &Input(const InputOutputNode &input);
 
@@ -63,13 +61,13 @@ class NodeDefBuilder {
 
   NodeDefBuilder &Attr(std::string name, const std::vector<aicpu::DataType> &value);
 
-  NodeDefBuilder &Attr(std::string name, const std::vector<int64_t> &dims, const std::string &type);
+  NodeDefBuilder &Attr(std::string name, const std::vector<int64_t> &dims, std::string type);
 
-  NodeDefBuilder &Attr(std::string name, const std::vector<std::vector<int64_t>> &shapeLists, const std::string &type);
+  NodeDefBuilder &Attr(std::string name, const std::vector<std::vector<int64_t>> &shapeLists, std::string type);
 
   NodeDefBuilder &Attr(std::string name, aicpu::Tensor *tensor);
 
-  NodeDefBuilder &Attr(std::string name, const std::vector<aicpu::Tensor *> &tensors);
+  NodeDefBuilder &Attr(std::string name, std::vector<aicpu::Tensor *> &tensors);
 
  private:
   void BuildNodeFromInputOutputNode(const InputOutputNode &node, bool isInput);

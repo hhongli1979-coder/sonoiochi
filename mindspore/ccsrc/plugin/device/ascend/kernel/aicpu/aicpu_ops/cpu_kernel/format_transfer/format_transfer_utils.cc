@@ -14,31 +14,31 @@
  * limitations under the License.
  */
 
-#include "cpu_kernel/format_transfer/format_transfer_utils.h"
+#include "format_transfer_utils.h"
 
-#include <functional>
-#include <memory>
-#include <numeric>
-
-#include "cpu_kernel/format_transfer/formats_definitions.h"
+#include "formats_definitions.h"
 #include "utils/kernel_util.h"
-#include "mindspore/ccsrc/plugin/device/ascend/kernel/aicpu/aicpu_ops/common/kernel_log.h"
+#include "kernel_log.h"
+
+using namespace std;
 
 namespace aicpu {
 namespace formats {
-bool IsShapeValid(const std::vector<int64_t> &shape) {
+bool IsShapeValid(const vector<int64_t> &shape) {
   if (shape.empty()) {
     return false;
   }
   int64_t num = 1;
   for (auto dim : shape) {
     if (dim < 0) {
-      std::string error = "Invalid negative dims in the shape " + FmtToStr(VectorToString(shape));
+      string error = "Invalid negative dims in the shape " +
+                     FmtToStr(VectorToString(shape));
       KERNEL_LOG_ERROR("%s", error.c_str());
       return false;
     }
     if (dim != 0 && kShapeItemNumMAX / dim < num) {
-      std::string error = "Shape overflow, the total count should be less than " + FmtToStr(kShapeItemNumMAX);
+      string error = "Shape overflow, the total count should be less than " +
+                     FmtToStr(kShapeItemNumMAX);
       KERNEL_LOG_ERROR("%s", error.c_str());
       return false;
     }
@@ -47,9 +47,10 @@ bool IsShapeValid(const std::vector<int64_t> &shape) {
   return true;
 }
 
-bool CheckShapeValid(const std::vector<int64_t> &shape, const int64_t expect_dims) {
+bool CheckShapeValid(const vector<int64_t> &shape, const int64_t expect_dims) {
   if (expect_dims <= 0 || shape.size() != static_cast<size_t>(expect_dims)) {
-    std::string error = "Invalid shape, dims num " + FmtToStr(shape.size()) + ", expect " + FmtToStr(expect_dims);
+    string error = "Invalid shape, dims num " + FmtToStr(shape.size()) +
+                   ", expect " + FmtToStr(expect_dims);
     KERNEL_LOG_ERROR("%s", error.c_str());
     return false;
   }
@@ -60,7 +61,8 @@ int64_t GetCubeSizeByDataType(DataType data_type) {
   // Current cube does not support 4 bytes and longer data
   auto size = GetSizeByDataType(data_type);
   if (size <= 0) {
-    std::string error = "Failed to get cube size, the data type " + FmtToStr(DTypeStr(data_type)) + " is invalid";
+    std::string error = "Failed to get cube size, the data type " +
+                        FmtToStr(DTypeStr(data_type)) + " is invalid";
     KERNEL_LOG_ERROR("%s", error.c_str());
     return -1;
   } else if (size == 1) {
@@ -70,42 +72,51 @@ int64_t GetCubeSizeByDataType(DataType data_type) {
   }
 }
 
-bool IsTransShapeSrcCorrect(const TransArgs &args, const std::vector<int64_t> &expect_shape) {
+bool IsTransShapeSrcCorrect(const TransArgs &args,
+                            std::vector<int64_t> &expect_shape) {
   if (args.src_shape != expect_shape) {
-    std::string error = "Failed to trans format from" + FmtToStr(FormatToSerialString(args.src_format)) + " to " +
-                        FmtToStr(FormatToSerialString(args.dst_format)) + ", invalid relationship between src shape " +
-                        FmtToStr(VectorToString(args.src_shape)) + " and dst " +
-                        FmtToStr(VectorToString(args.dst_shape));
+    string error = "Failed to trans format from" +
+                   FmtToStr(FormatToSerialString(args.src_format)) + " to " +
+                   FmtToStr(FormatToSerialString(args.dst_format)) +
+                   ", invalid relationship between src shape " +
+                   FmtToStr(VectorToString(args.src_shape)) + " and dst " +
+                   FmtToStr(VectorToString(args.dst_shape));
     KERNEL_LOG_ERROR("%s", error.c_str());
     return false;
   }
   return true;
 }
 
-bool IsTransShapeDstCorrect(const TransArgs &args, const std::vector<int64_t> &expect_shape) {
+bool IsTransShapeDstCorrect(const TransArgs &args,
+                            vector<int64_t> &expect_shape) {
   if (!args.dst_shape.empty() && args.dst_shape != expect_shape) {
-    std::string error = "Failed to trans format from " + FmtToStr(FormatToSerialString(args.src_format)) + " to " +
-                        FmtToStr(FormatToSerialString(args.dst_format)) + ", the dst shape" +
-                        FmtToStr(VectorToString(args.dst_shape)) + " is invalid, expect" +
-                        FmtToStr(VectorToString(expect_shape));
+    string error =
+        "Failed to trans format from " +
+        FmtToStr(FormatToSerialString(args.src_format)) + " to " +
+        FmtToStr(FormatToSerialString(args.dst_format)) + ", the dst shape" +
+        FmtToStr(VectorToString(args.dst_shape)) + " is invalid, expect" +
+        FmtToStr(VectorToString(expect_shape));
     KERNEL_LOG_ERROR("%s", error.c_str());
     return false;
   }
   return true;
 }
 
-int64_t GetItemNumByShape(const std::vector<int64_t> &shape) {
+int64_t GetItemNumByShape(const vector<int64_t> &shape) {
   // shape will not be greater than INT_MAX
   int64_t num = 1;
-  num = std::accumulate(shape.begin(), shape.end(), 1, std::multiplies<int64_t>());
+  for (auto dim : shape) {
+    num *= dim;
+  }
   return num;
 }
 
-uint32_t TransFormat(const TransArgs &args, TransResult *result) {
+uint32_t TransFormat(const TransArgs &args, TransResult &result) {
   auto transfer = BuildFormatTransfer(args);
   if (transfer == nullptr) {
-    std::string error = "Failed to trans data from format " + FmtToStr(FormatToSerialString(args.src_format)) + " to " +
-                        FmtToStr(FormatToSerialString(args.dst_format));
+    string error = "Failed to trans data from format " +
+                   FmtToStr(FormatToSerialString(args.src_format)) + " to " +
+                   FmtToStr(FormatToSerialString(args.dst_format));
     KERNEL_LOG_WARN("%s", error.c_str());
     return KERNEL_STATUS_PARAM_INVALID;
   }
@@ -137,10 +148,11 @@ int64_t Lcm(int64_t a, int64_t b) {
   return temp;
 }
 
-void copy_data(const uint8_t *input_data, std::shared_ptr<uint8_t> dst, int64_t src_index, int64_t dst_index,
-               int64_t data_size) {
+void copy_data(const uint8_t *input_data, std::shared_ptr<uint8_t> dst,
+               int64_t src_index, int64_t dst_index, int64_t data_size) {
   char *dst_data = reinterpret_cast<char *>(dst.get() + dst_index * data_size);
-  const char *src_data = reinterpret_cast<const char *>(input_data + src_index * data_size);
+  const char *src_data =
+      reinterpret_cast<const char *>(input_data + src_index * data_size);
   for (int64_t index = 0; index < data_size; index++) {
     *dst_data++ = *src_data++;
   }
@@ -149,58 +161,60 @@ void copy_data(const uint8_t *input_data, std::shared_ptr<uint8_t> dst, int64_t 
 KernelStatus CheckDimOri(int64_t cin_ori, int64_t cout_ori) {
   if (cin_ori == 0 || cout_ori == 0) {
     KERNEL_LOG_ERROR(
-      "Cin_ori, cout_ori must not be equal 0, and current cin_ori is [%ld], "
-      "cout_ori is [%ld]",
-      cin_ori, cout_ori);
+        "Cin_ori, cout_ori must not be equal 0, and current cin_ori is [%ld], "
+        "cout_ori is [%ld]",
+        cin_ori, cout_ori);
     return KERNEL_STATUS_PARAM_INVALID;
   }
   return KERNEL_STATUS_OK;
 }
 
-KernelStatus GetFormatDim(int64_t *d_dim, int64_t *h_dim, int64_t *w_dim, int64_t *c_dim, int64_t *n_dim,
-                          const Format &input_format, const std::vector<int64_t> &dims) {
+KernelStatus GetFormatDim(int64_t &d_dim, int64_t &h_dim, int64_t &w_dim,
+                          int64_t &c_dim, int64_t &n_dim,
+                          const Format &input_format,
+                          const std::vector<int64_t> &dims) {
   if (input_format == FORMAT_NCDHW) {
-    *n_dim = dims[kNcdhwN];
-    *c_dim = dims[kNcdhwC];
-    *d_dim = dims[kNcdhwD];
-    *h_dim = dims[kNcdhwH];
-    *w_dim = dims[kNcdhwW];
+    n_dim = dims[kNcdhwN];
+    c_dim = dims[kNcdhwC];
+    d_dim = dims[kNcdhwD];
+    h_dim = dims[kNcdhwH];
+    w_dim = dims[kNcdhwW];
   } else if (input_format == FORMAT_DHWCN) {
-    *d_dim = dims[kDhwcnD];
-    *h_dim = dims[kDhwcnH];
-    *w_dim = dims[kDhwcnW];
-    *c_dim = dims[kDhwcnC];
-    *n_dim = dims[kDhwcnN];
+    d_dim = dims[kDhwcnD];
+    h_dim = dims[kDhwcnH];
+    w_dim = dims[kDhwcnW];
+    c_dim = dims[kDhwcnC];
+    n_dim = dims[kDhwcnN];
   } else if (input_format == FORMAT_NDHWC) {
-    *n_dim = dims[kNdhwcN];
-    *d_dim = dims[kNdhwcD];
-    *h_dim = dims[kNdhwcH];
-    *w_dim = dims[kNdhwcW];
-    *c_dim = dims[kNdhwcC];
+    n_dim = dims[kNdhwcN];
+    d_dim = dims[kNdhwcD];
+    h_dim = dims[kNdhwcH];
+    w_dim = dims[kNdhwcW];
+    c_dim = dims[kNdhwcC];
   } else if (input_format == FORMAT_NHWC) {
-    *n_dim = dims[kNhwcN];
-    *h_dim = dims[kNhwcH];
-    *d_dim = 1;
-    *w_dim = dims[kNhwcW];
-    *c_dim = dims[kNhwcC];
+    n_dim = dims[kNhwcN];
+    h_dim = dims[kNhwcH];
+    d_dim = 1;
+    w_dim = dims[kNhwcW];
+    c_dim = dims[kNhwcC];
   } else if (input_format == FORMAT_NCHW) {
-    *n_dim = dims[kNchwN];
-    *c_dim = dims[kNchwC];
-    *h_dim = dims[kNchwH];
-    *w_dim = dims[kNchwW];
-    *d_dim = 1;
+    n_dim = dims[kNchwN];
+    c_dim = dims[kNchwC];
+    h_dim = dims[kNchwH];
+    w_dim = dims[kNchwW];
+    d_dim = 1;
   } else if (input_format == FORMAT_HWCN) {
-    *h_dim = dims[kHwcnH];
-    *w_dim = dims[kHwcnW];
-    *c_dim = dims[kHwcnC];
-    *n_dim = dims[kHwcnN];
-    *d_dim = 1;
+    h_dim = dims[kHwcnH];
+    w_dim = dims[kHwcnW];
+    c_dim = dims[kHwcnC];
+    n_dim = dims[kHwcnN];
+    d_dim = 1;
   } else {
     KERNEL_LOG_WARN(
-      "Format is not FORMAT_DHWCN or FORMAT_NDHWC or FORMAT_NCDHW or "
-      "FORMAT_NHWC or FORMAT_NCHW or FORMAT_HWCN, current input "
-      "format is [%d]",
-      static_cast<int32_t>(input_format));
+        "Format is not FORMAT_DHWCN or FORMAT_NDHWC or FORMAT_NCDHW or "
+        "FORMAT_NHWC or FORMAT_NCHW or FORMAT_HWCN, current input "
+        "format is [%d]",
+        static_cast<int32_t>(input_format));
     return KERNEL_STATUS_PARAM_INVALID;
   }
   return KERNEL_STATUS_OK;

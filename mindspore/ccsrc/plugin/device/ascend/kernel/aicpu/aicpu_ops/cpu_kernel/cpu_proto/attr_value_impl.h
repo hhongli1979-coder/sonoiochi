@@ -20,8 +20,8 @@
 #include <string>
 #include <vector>
 
-#include "cpu_kernel/inc/cpu_tensor.h"
-#include "cpu_kernel/inc/cpu_tensor_shape.h"
+#include "cpu_tensor.h"
+#include "cpu_tensor_shape.h"
 #include "proto/cpu_attr.pb.h"
 
 namespace aicpu {
@@ -29,7 +29,7 @@ class AttrValueImpl {
   friend class CpuKernelUtils;
 
  public:
-  explicit AttrValueImpl(
+  AttrValueImpl(
     aicpuops::AttrValue *attr, std::function<void(aicpuops::AttrValue *)> del_func = [](aicpuops::AttrValue *p) {})
       : attr_value_(attr, del_func) {}
 

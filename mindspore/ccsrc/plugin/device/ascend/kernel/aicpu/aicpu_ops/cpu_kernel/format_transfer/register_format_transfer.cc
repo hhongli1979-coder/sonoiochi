@@ -13,10 +13,11 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "cpu_kernel/format_transfer/register_format_transfer.h"
+#include "register_format_transfer.h"
 
 #include <map>
-#include <utility>
+
+using namespace std;
 
 namespace aicpu {
 namespace formats {
@@ -25,7 +26,7 @@ struct FormatTransferRegistry {
   void RegisterBuilder(Format src, Format dst, FormatTransferBuilder builder) {
     src_dst_builder[src][dst] = move(builder);
   }
-  std::map<Format, std::map<Format, FormatTransferBuilder>> src_dst_builder;
+  map<Format, map<Format, FormatTransferBuilder>> src_dst_builder;
 };
 
 FormatTransferRegistry &GetFormatTransferRegistry() {
@@ -34,11 +35,12 @@ FormatTransferRegistry &GetFormatTransferRegistry() {
 }
 }  // namespace
 
-FormatTransferRegister::FormatTransferRegister(FormatTransferBuilder builder, Format src, Format dst) {
+FormatTransferRegister::FormatTransferRegister(FormatTransferBuilder builder,
+                                               Format src, Format dst) {
   GetFormatTransferRegistry().RegisterBuilder(src, dst, move(builder));
 }
 
-std::shared_ptr<FormatTransfer> BuildFormatTransfer(const TransArgs &args) {
+shared_ptr<FormatTransfer> BuildFormatTransfer(const TransArgs &args) {
   auto &registry = GetFormatTransferRegistry();
   auto dst_builder = registry.src_dst_builder.find(args.src_format);
   if (dst_builder == registry.src_dst_builder.end()) {
