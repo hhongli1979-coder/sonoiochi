@@ -86,5 +86,6 @@ def test_dropoutgrad_reducesum(shape, dtype):
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_dropoutgrad_reducesum_gpu():
+    """t"""
     context.set_context(mode=context.GRAPH_MODE, device_target="GPU")
     test_dropoutgrad_reducesum([64, 12, 128, 128], np.float16)
