@@ -41,6 +41,23 @@ static constexpr size_t kMaxIdsPerThread = 10000;
 
 using mindspore::kernel::Address;
 
+struct DataWithLen {
+  void *data_{nullptr};
+  size_t data_len_{0};
+};
+
+struct ConstDataWithLen {
+  const void *data_{nullptr};
+  size_t data_len_{0};
+};
+
+struct RpcMessageMetaInfo {
+  const std::string &cache_operation_;
+  int32_t param_key_;
+  size_t server_rank_id_;
+  size_t embedding_dim_;
+};
+
 // The hash tables records information such as the dimension, memory address, and cache size of the embedding table
 // with the embedding cache enabled.
 struct HashTableInfo {
@@ -168,7 +185,7 @@ class BACKEND_EXPORT EmbeddingCacheTableManager {
 
   // The hash tables records information such as the dimension, memory address, and cache size of the embedding table
   // with the embedding cache enabled.
-  std::map<std::string, HashTableInfo> hash_tables_;
+  HashMap<std::string, HashTableInfo> hash_tables_;
 
   // Record the hash mapping relationship of all embedding tables with cache enabled on the device side, and the
   // ids information that needs to be exchanged with the local host cache.

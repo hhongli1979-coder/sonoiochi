@@ -24,45 +24,33 @@
 #include <utility>
 
 #include "runtime/graph_scheduler/actor/actor_common.h"
-#include "ir/anf.h"
+#include "runtime/graph_scheduler/actor/embedding_cache/util/util.h"
+#include "runtime/graph_scheduler/actor/embedding_cache/rpc_operator/sender.h"
+#include "runtime/graph_scheduler/actor/embedding_cache/rpc_operator/receiver.h"
 #include "backend/common/session/kernel_graph.h"
-#include "distributed/cluster/cluster_context.h"
-#include "distributed/rpc/tcp/tcp_client.h"
-#include "distributed/rpc/tcp/tcp_server.h"
 #include "utils/hash_map.h"
 #include "distributed/embedding_cache/embedding_cache_utils.h"
-
-// Note: After the code in ps/ps_cache are removed into runtime/addons/embedding_cache/,
-// the follow include file and using declaration of ps will be removed.
+#include "distributed/cluster/cluster_context.h"
 #include "ps/ps_cache/ps_data/ps_data_prefetch.h"
 #include "ps/ps_context.h"
-using mindspore::ps::PSContext;
-using mindspore::ps::PsDataPrefetch;
 
 namespace mindspore {
 namespace runtime {
-using kernel::Address;
-using kernel::AddressPtr;
-using kernel::AddressPtrList;
+using ps::PSContext;
+using ps::PsDataPrefetch;
 
-class Sender;
-class Receiver;
-using SenderPtr = std::shared_ptr<Sender>;
-using ReceiverPtr = std::shared_ptr<Receiver>;
-using SendRecvPair = std::pair<SenderPtr, ReceiverPtr>;
-using SendRecvPairList = std::vector<SendRecvPair>;
-
+using distributed::ConstDataWithLen;
+using distributed::DataWithLen;
 using distributed::EmbeddingCacheStatisticsInfo;
 using distributed::EmbeddingDeviceCache;
 using distributed::EmbeddingHostCache;
 using distributed::HashTableInfo;
 using distributed::INVALID_INDEX_VALUE;
 using distributed::INVALID_STEP_VALUE;
+using distributed::RpcMessageMetaInfo;
 
-using distributed::cluster::ActorRouteTableProxy;
-using distributed::cluster::ActorRouteTableProxyPtr;
-using distributed::rpc::TCPClient;
-using distributed::rpc::TCPServer;
+using kernel::Address;
+using session::KernelGraph;
 
 // The EmbeddingCachePrefetchActor is used to cache large embedding table scenarios. The cache level is: Device
 // Cache->Local Host Cache->Remote Cache. This Actor is used to perform Local and Device Cache hit analysis and cache
@@ -77,15 +65,15 @@ class EmbeddingCachePrefetchActor : public ActorBase {
   ~EmbeddingCachePrefetchActor() override = default;
 
   // Initialize embedding cache prefetch actor.
-  // 1. Build and Link rpc operators between local cache and remote cache.
-  // 2. Build network connection of rpc operators.
+  // 1. Build embedding lookup and update kernel.
+  // 2. Build and Link rpc operators between local cache and remote cache.
   void Initialize();
 
   // Perform local cache hit analysis, prefetch the feature vector corresponding to the next batch into the cache.
   void Run();
 
   // Increase the global step of compute graph.
-  void IncreaseGraphStep(const std::string &channel_name);
+  void IncreaseGraphStep(const std::string &data_channel_name);
 
   // Sync latest embedding table to remote.
   void SyncEmbeddingTable();
@@ -120,8 +108,8 @@ class EmbeddingCachePrefetchActor : public ActorBase {
   bool CheckCacheHitOrOutRange(const int *batch_ids, const size_t batch_ids_len, int *hash_index, bool *in_device,
                                bool *out_range);
   // Thread execution function of method 'CheckCacheHitOrOutRange'.
-  bool CheckCacheHitOrOutRangeFunc(const int *batch_ids, const size_t batch_ids_len, int *hash_index, bool *in_device,
-                                   bool *out_range, size_t *hash_hit_count);
+  bool CheckCacheHitOrOutRangeFunc(ConstDataWithLen batch_ids_data, int *hash_index, bool *in_device, bool *out_range,
+                                   size_t *hash_hit_count) const;
 
   // Reset EmbeddingHashMap for device and local host cache.
   bool ResetEmbeddingHashMap();
@@ -151,14 +139,14 @@ class EmbeddingCachePrefetchActor : public ActorBase {
   bool LookupLocalHostCache(size_t embedding_size, size_t indices_num, const float *hash_table_addr,
                             const int *indices_addr, float *output_addr);
   // Do lookup embedding table operation.
-  void LookupEmbeddingTable(size_t indices_num, size_t outer_dim_size, size_t first_dim_size, const float *input_addr,
-                            const int *indices_addr, float *output_addr);
+  void LookupEmbeddingTable(const ConstDataWithLen &indices_data, size_t embedding_size, size_t first_dim_size,
+                            const float *input_addr, float *output_addr);
 
   // Lookup embedding from Remote and get embeddings via RPC.
-  bool PullEembeddingsFromRemote(int32_t param_key, const int *ids, size_t ids_num, std::vector<float> *outputs);
+  bool PullEembeddingsFromRemote(int32_t param_key, const int *ids, size_t ids_num, std::vector<float> *outputs) const;
   // Push the local embedding cache that requires evict to the remote.
   bool PushEmbeddingsToRemote(int32_t param_key, const int *ids, size_t ids_num, const float *embeddings,
-                              size_t embeddings_len);
+                              size_t embeddings_len) const;
 
   // Get the id range of each server's embedding table slice.
   void GetRemoteEmbeddingSliceBound();
@@ -167,17 +155,15 @@ class EmbeddingCachePrefetchActor : public ActorBase {
   // different feature id ranges. Therefore, when the local side performs the push or pull embeddings operation, the
   // embeddings and ids need to be divided, and then communicate with the corresponding remote: Partition ids by
   // remote embedding slice bound and get unique ids.
-  bool PartitionIds(const int *ids, size_t ids_num, std::vector<std::vector<int>> *slice_ids_list);
-  // Partition ids end embeddings by remote embedding slice bound.
-  bool PartitionIdsAndEmbeddings(const int *ids, size_t ids_num, const float *embeddings, size_t embeddings_len,
+  bool PartitionIds(const int *ids, size_t ids_num, std::vector<std::vector<int>> *slice_ids_list) const;
+  // Partition ids and embeddings by remote embedding slice bound.
+  bool PartitionIdsAndEmbeddings(const ConstDataWithLen &ids_data, const float *embeddings, size_t embeddings_len,
                                  std::vector<std::vector<int>> *slice_ids_list,
-                                 std::vector<std::vector<float>> *slice_embeddings_list);
+                                 std::vector<std::vector<float>> *slice_embeddings_list) const;
 
   // Send content to remote, such as ids or embeddings.
-  // The parameter 'cache_operation' is cache operation name such as LookupEmbeddingCache and UpdateEmbeddingCache.
-  bool SendToRemote(const std::string &cache_operation, int32_t param_key, size_t server_rank_id, size_t embedding_dim,
-                    const void *keys, size_t keys_len, const void *values = nullptr, size_t values_len = 0,
-                    bool finalize_remote = false, bool sync = true);
+  bool SendToRemote(const RpcMessageMetaInfo &meta_info, const DataWithLen &keys_data, const DataWithLen &values_data,
+                    bool finalize_remote = false, bool sync = true) const;
   // Wait response of remote and get return result.
   // The parameter 'cache_operation' is cache operation name such as LookupEmbeddingCache and UpdateEmbeddingCache.
   std::unique_ptr<std::vector<char>> ReceiveFromRemote(const std::string &cache_operation, int32_t param_key,
@@ -188,19 +174,12 @@ class EmbeddingCachePrefetchActor : public ActorBase {
                           std::vector<float> *outputs) const;
 
   // Send finalize request to remote and finalize it.
-  bool FinalizeRemote();
+  bool FinalizeRemote() const;
 
   // Sync latest local host embedding cache to remote.
   bool SyncHostEmbeddingTable();
   // Sync latest device embedding cache to remote.
   bool SyncDeviceEmbeddingTable();
-
-  // The cache prefetch phase may involve RPC communication with the server, implemented through Sender and
-  // Receiver.
-  // Build rpc operators.
-  void BuildRpcOperators();
-  // Link rpc operators and build network connection.
-  void LinkRpcOperators();
 
   // Build a CNode of embedding cache look up kernel(operator name: 'Gather'), which is used to look up local device
   // embedding cache.
@@ -213,15 +192,22 @@ class EmbeddingCachePrefetchActor : public ActorBase {
   // 1. Update the shape of parameter node.
   // 2. Infer shape for embedding cache look up kernel(operator name: 'Gather').
   // 3. Launch embedding cache look up kernel.
-  bool LookupDeviceCache(void *indices, void *embedding_cache, size_t indices_num, size_t cache_size,
-                         size_t embedding_size, void *outputs);
+  bool LookupDeviceCache(const DataWithLen &indices_data, void *embedding_cache, size_t cache_size,
+                         size_t embedding_size, void *outputs) const;
 
   // Update feature weights on Device Embedding Cache:
   // 1. Update the shape of parameter node.
   // 2. Infer shape for embedding cache update kernel(operator name: 'ScatterUpdate').
   // 3. Launch embedding cache update kernel.
-  bool UpdateDeviceCache(void *indices, void *update_value, size_t indices_num, size_t cache_size,
-                         size_t embedding_size, void *embedding_cache);
+  bool UpdateDeviceCache(const DataWithLen &indices_data, void *update_value, size_t cache_size, size_t embedding_size,
+                         void *embedding_cache) const;
+
+  // The cache prefetch phase may involve RPC communication with the server, implemented through Sender and
+  // Receiver.
+  // Build rpc operators.
+  void BuildRpcOperators();
+  // Link rpc operators and build network connection.
+  void LinkRpcOperators() const;
 
   // Get dataset channel name.
   std::string channel_name();
@@ -231,18 +217,10 @@ class EmbeddingCachePrefetchActor : public ActorBase {
   // Wait data channel ready.
   void WaitDataChannelInit();
 
-  // Wait initialize parameters on remote.
-  // Prevents the subsequent prefetch cache from failing due to the long initialization time of the large parameter on
-  // the remote side.
-  void WaitInitParametersOnRemote();
-
-  // Set current error information before finalizing actor.
-  void SetErrorInfo(const std::string &error_info);
-
   // Record sender and receiver pairs for different cache operation, server and parameter key.
   // key: cache operation(such as LookupEmbeddingCache and UpdateEmbeddingCache)
   // value: sender and receiver pairs for this kind of cache operation.
-  mindspore::HashMap<std::string, std::vector<SendRecvPairList>> rpc_operators_;
+  HashMap<std::string, std::vector<SendRecvPairList>> rpc_operators_;
 
   // The device interface.
   device::DeviceContext *device_context_;
@@ -265,7 +243,7 @@ class EmbeddingCachePrefetchActor : public ActorBase {
   size_t local_host_cache_size_{0};
 
   // Record the hash table meta info for all embedding tables.
-  std::map<std::string, HashTableInfo> hash_tables_;
+  HashMap<std::string, HashTableInfo> hash_tables_;
 
   // Record the public information of all device embedding cache tables, such as the mapping relationship of id to
   // index, the information that needs to be updated (swap in and swap out), etc.
@@ -317,9 +295,6 @@ class EmbeddingCachePrefetchActor : public ActorBase {
   // The mutex to access channel_name_.
   std::mutex channel_mutex_;
 
-  // The flag indicates whether finish initializing parameters on remote..
-  std::atomic_bool finish_init_parameters_on_remote_{false};
-
   // Data parser condition variable for prefetching cache, used to start and synchronize intermediate state for cache
   // prefetching.
   std::condition_variable data_parser_;
@@ -332,113 +307,6 @@ class EmbeddingCachePrefetchActor : public ActorBase {
   // Whether local host cache prefetching process needs to wait the computed graph finish current step when there is not
   // enough free memory space in the cache.
   bool host_cache_need_wait_graph_{false};
-
-  // Record latest error information user related.
-  std::string error_info_{""};
-};
-
-// RpcOperator is used to do rpc with other processes in distributed execution.
-// RpcOperator use inter process edge to identify paired rpc operators uniquely.
-class RpcOperator {
- public:
-  RpcOperator() : inter_process_edge_(""), route_table_proxy_(nullptr) {}
-  virtual ~RpcOperator() = default;
-
-  // Set the inter-process edge name for rpc operators.
-  void set_inter_process_edge_name(const std::string &edge_name) { inter_process_edge_ = edge_name; }
-
-  // Set the route table proxy for rpc operators.
-  void set_actor_route_table_proxy(const ActorRouteTableProxyPtr &route_table_proxy) {
-    route_table_proxy_ = route_table_proxy;
-  }
-
- protected:
-  // Unique edge name between rpc operator, format:
-  // src role + src rank id -> dst role + dst rank id + embedding cache operation + parameter key.
-  std::string inter_process_edge_;
-
-  // Route table proxy for buildding network connection between nodes like workers and server.
-  ActorRouteTableProxyPtr route_table_proxy_;
-};
-
-// Sender is used to send data to other process.
-class Sender : public RpcOperator {
- public:
-  Sender() : server_url_(""), client_(nullptr) {}
-  ~Sender() override;
-
-  // Send buffer to peer.
-  bool Send(const std::vector<ShapeVector> &shapes, const std::vector<TypeId> data_types,
-            const AddressPtrList &data_list, bool finalize_remote = false, bool sync = true) const;
-
-  // Set the receiver paired with the sender to get the 'from url' from the receiver.
-  void set_receiver(const ReceiverPtr &receiver) { receiver_ = receiver; }
-
-  // Lookup peer receiver's route and build network connection.
-  bool ConnectServer();
-
- private:
-  // Build the MessageBase include dynamic shape protobuf, which will be sent to peer receiver.
-  // The message format is as below:
-  // |--------22 bytes-------|-------sizeof(size_t)-------|-dynamic shape PB data size-| real data size |
-  // |RPC_DYNAMIC_SHAPE_DATA | dynamic shape PB data size |---dynamic shape PB data----|---real data----|
-  // The message.from (from url) must be set.
-  std::unique_ptr<MessageBase> BuildRpcMessage(const std::vector<ShapeVector> &shapes,
-                                               const std::vector<TypeId> data_types, const AddressPtrList &data_list,
-                                               const std::string &from_url, const std::string &to_url,
-                                               bool finalize_remote) const;
-
-  // The url of the peer receiver's tcp server.
-  std::string server_url_;
-
-  std::unique_ptr<TCPClient> client_;
-
-  // The sender and the receiver are used in pairs. The information sent by the sender contains the url of the
-  // corresponding receiver, so a reference to the receiver is maintained in the sender.
-  ReceiverPtr receiver_;
-};
-
-// Receiver is used to receive data from other process.
-class Receiver : public RpcOperator {
- public:
-  Receiver() : ip_(""), port_(0), server_(nullptr), received_buffer_(nullptr), received_msg_(false) {}
-  ~Receiver() override;
-
-  // Receive message from the peer sender, this interface is a synchronous interface and will wait for the message
-  // until the timeout period is reached.
-  std::unique_ptr<std::vector<char>> Receive();
-
-  // Start receiver server and register this server address to route table in scheduler by proxy.
-  bool StartServer();
-
-  // Get the url of this receiver, format: ip:port.
-  std::string get_url() const { return ip_ + ":" + std::to_string(port_); }
-
- private:
-  // The message callback of the tcp server.
-  MessageBase *HandleMessage(MessageBase *const msg);
-
-  // Parse the dynamic shape protobuf message. The format is as below:
-  // |--------22 bytes-------|-------sizeof(size_t)-------|-dynamic shape PB data size-| real data size |
-  // |RPC_DYNAMIC_SHAPE_DATA | dynamic shape PB data size |---dynamic shape PB data----|---real data----|
-  // The output parameter 'data' contains real data addr and size.
-  bool ParseDynamicShapeData(const char *msg_body, size_t msg_len, std::pair<const void *, size_t> *data) const;
-
-  // The network address of this receiver. It's generated automatically by rpc module.
-  std::string ip_;
-  uint32_t port_;
-
-  std::unique_ptr<TCPServer> server_;
-
-  // The buffer used save received content of message.
-  std::unique_ptr<std::vector<char>> received_buffer_;
-
-  // The flag indicates whether receive message successfully.
-  std::atomic_bool received_msg_;
-
-  // The interface 'Receive' is a synchronous, use condition variable to block thread and wait for the message.
-  std::condition_variable received_msg_cv_;
-  std::mutex received_msg_mtx_;
 };
 
 using EmbeddingCachePrefetchActorPtr = std::shared_ptr<EmbeddingCachePrefetchActor>;
