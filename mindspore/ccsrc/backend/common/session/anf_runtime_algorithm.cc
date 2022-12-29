@@ -65,26 +65,41 @@ std::string PrintKernelFormatAndType(const std::string &fmt, const TypeId &type,
 
 struct AnfDumpHandlerRegister {
   AnfDumpHandlerRegister() {
-    AnfDumpHandler::SetPrintInputTypeShapeFormatHandler(
-      [](const std::shared_ptr<AnfNode> &node, size_t idx) -> std::string {
-        if (node == nullptr) {
-          return "";
+    AnfDumpHandler::SetPrintInputTypeShapeFormatHandler([](const std::shared_ptr<AnfNode> &node) -> std::string {
+      if (node == nullptr) {
+        return "";
+      }
+      std::ostringstream buffer;
+      size_t input_num = common::AnfAlgo::GetInputTensorNum(node);
+      for (size_t i = 0; i < input_num; ++i) {
+        if (i != 0) {
+          buffer << ", ";
         }
-        auto format = AnfAlgo::GetInputFormat(node, idx);
-        auto type = AnfAlgo::GetInputDeviceDataType(node, idx);
-        auto shape = AnfAlgo::GetInputDeviceShape(node, idx);
-        return PrintKernelFormatAndType(format, type, shape);
-      });
-    AnfDumpHandler::SetPrintOutputTypeShapeFormatHandler(
-      [](const std::shared_ptr<AnfNode> &node, size_t idx) -> std::string {
-        if (node == nullptr) {
-          return "";
+        auto format = AnfAlgo::GetInputFormat(node, i);
+        auto type = AnfAlgo::GetInputDeviceDataType(node, i);
+        auto shape = AnfAlgo::GetInputDeviceShape(node, i);
+        buffer << PrintKernelFormatAndType(format, type, shape);
+      }
+      return buffer.str();
+    });
+    AnfDumpHandler::SetPrintOutputTypeShapeFormatHandler([](const std::shared_ptr<AnfNode> &node) -> std::string {
+      if (node == nullptr) {
+        return "";
+      }
+      MS_LOG(WARNING) << "call 2AnfAlgo::GetOutputFormat";
+      std::ostringstream buffer;
+      size_t output_num = AnfAlgo::GetOutputTensorNum(node);
+      for (size_t i = 0; i < output_num; ++i) {
+        if (i != 0) {
+          buffer << ", ";
         }
-        auto format = AnfAlgo::GetOutputFormat(node, idx);
-        auto type = AnfAlgo::GetOutputDeviceDataType(node, idx);
-        auto shape = AnfAlgo::GetOutputDeviceShape(node, idx);
-        return PrintKernelFormatAndType(format, type, shape);
-      });
+        auto format = AnfAlgo::GetOutputFormat(node, i);
+        auto type = AnfAlgo::GetOutputDeviceDataType(node, i);
+        auto shape = AnfAlgo::GetOutputDeviceShape(node, i);
+        buffer << PrintKernelFormatAndType(format, type, shape);
+      }
+      return buffer.str();
+    });
     AnfDumpHandler::SetPrintInputKernelObjectTypesHandler([](const std::shared_ptr<AnfNode> &node) -> std::string {
       if (node == nullptr) {
         return "";

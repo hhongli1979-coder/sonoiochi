@@ -573,6 +573,29 @@ inline ShapeVector GetShape(const abstract::BaseShapePtr &base_shape) {
   return shape_ptr->shape();
 }
 
+namespace {
+abstract::BaseShapePtr GetDynamicSequenceShape(const AnfNodePtr &node, size_t output_idx) {
+  MS_EXCEPTION_IF_NULL(node);
+  if (node->Shape() == nullptr || (!node->Shape()->isa<abstract::DynamicSequenceShape>())) {
+    MS_LOG(EXCEPTION) << "Invalid dynamic shape in node:" << node->DebugString() << ".";
+  }
+  if (node->abstract() == nullptr) {
+    MS_LOG(EXCEPTION) << "Empty abstract in node:" << node->DebugString() << " for dynamic sequence shape.";
+  }
+  if (!node->abstract()->isa<abstract::AbstractSequence>()) {
+    MS_LOG(EXCEPTION) << "Not sequence abstract in node:" << node->DebugString() << " for dynamic sequence shape.";
+  }
+  const auto &sequence_abs = node->abstract()->cast<abstract::AbstractSequencePtr>();
+  MS_EXCEPTION_IF_NULL(sequence_abs);
+  if (!sequence_abs->dynamic_len()) {
+    MS_LOG(EXCEPTION) << "Not dynamic abstract in node:" << node->DebugString() << " for dynamic sequence shape.";
+  }
+  const auto &element_abs = sequence_abs->dynamic_len_element_abs();
+  MS_EXCEPTION_IF_NULL(element_abs);
+  return element_abs->BuildShape();
+}
+}  // namespace
+
 ShapeVector AnfAlgo::GetOutputInferShape(const AnfNodePtr &node, const abstract::BaseShapePtr &base_shape,
                                          size_t output_idx) {
   MS_EXCEPTION_IF_NULL(node);
@@ -613,6 +636,9 @@ ShapeVector AnfAlgo::GetOutputInferShape(const AnfNodePtr &node, const abstract:
     }
   } else if (base_shape->isa<abstract::NoShape>()) {
     return ShapeVector();
+  } else if (base_shape->isa<abstract::DynamicSequenceShape>()) {
+    const auto &base_shape = GetDynamicSequenceShape(node, output_idx);
+    return GetOutputInferShape(node, base_shape, 0);
   }
   MS_LOG(EXCEPTION) << "The output type of ApplyKernel should be a NoShape , ArrayShape or a TupleShape, but it is "
                     << base_shape->ToString() << " node : " << node->DebugString() << trace::DumpSourceLines(node);
@@ -620,22 +646,6 @@ ShapeVector AnfAlgo::GetOutputInferShape(const AnfNodePtr &node, const abstract:
 
 ShapeVector AnfAlgo::GetOutputInferShape(const AnfNodePtr &node, size_t output_idx) {
   MS_EXCEPTION_IF_NULL(node);
-  if (node->Shape() != nullptr && node->Shape()->isa<abstract::DynamicSequenceShape>()) {
-    if (node->abstract() == nullptr) {
-      MS_LOG(EXCEPTION) << "Empty abstract in node:" << node->DebugString() << " for dynamic sequence shape.";
-    }
-    if (!node->abstract()->isa<abstract::AbstractSequence>()) {
-      MS_LOG(EXCEPTION) << "Not sequence abstract in node:" << node->DebugString() << " for dynamic sequence shape.";
-    }
-    const auto &sequence_abs = node->abstract()->cast<abstract::AbstractSequencePtr>();
-    MS_EXCEPTION_IF_NULL(sequence_abs);
-    if (!sequence_abs->dynamic_len()) {
-      MS_LOG(EXCEPTION) << "Not dynamic abstract in node:" << node->DebugString() << " for dynamic sequence shape.";
-    }
-    const auto &element_abs = sequence_abs->dynamic_len_element_abs();
-    MS_EXCEPTION_IF_NULL(element_abs);
-    return GetOutputInferShape(node, element_abs->BuildShape(), 0);
-  }
   return GetOutputInferShape(node, node->Shape(), output_idx);
 }
 
@@ -719,6 +729,8 @@ abstract::BaseShapePtr AnfAlgo::GetOutputDetailShape(const AnfNodePtr &node, siz
     }
   } else if (base_shape->isa<abstract::NoShape>()) {
     return base_shape;
+  } else if (base_shape->isa<abstract::DynamicSequenceShape>()) {
+    return GetDynamicSequenceShape(node, output_idx);
   }
   MS_LOG(EXCEPTION) << "The output type of ApplyKernel should be a NoShape , ArrayShape or a TupleShape, but it is "
                     << base_shape->ToString() << " node : " << node->DebugString() << trace::DumpSourceLines(node);
