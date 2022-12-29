@@ -1528,10 +1528,21 @@ void DfGraphConvertor::SetGraphOutputs() {
   if (cur_while_node_ == nullptr) {
     graph_outputs_.clear();
     auto ret_node = anf_graph_->get_return();
-    auto adpt = FindAdapter(ret_node, training_);
-    MS_EXCEPTION_IF_NULL(adpt);
-    auto handles = adpt->getOutputs(Convert(ret_node));
-    for (const auto &handle : handles) {
+    MS_EXCEPTION_IF_NULL(ret_node);
+    auto outputs = common::AnfAlgo::GetAllOutputWithIndex(anf_graph_->output());
+    for (const auto &output : outputs) {
+      auto node = output.first;
+      MS_EXCEPTION_IF_NULL(node);
+      auto index = output.second;
+      MS_LOG(DEBUG) << "Graph: " << anf_graph_->ToString() << " output node: " << node->fullname_with_scope()
+                    << ", index:" << index;
+      auto handles = GetInputHandles(ret_node, node);
+      if (handles.size() <= index) {
+        MS_LOG(EXCEPTION) << "Index: [" << index << "] is out of range of size [" << handles.size()
+                          << "], return node:" << ret_node->fullname_with_scope()
+                          << ", input node: " << node->fullname_with_scope() << ", graph: " << anf_graph_->ToString();
+      }
+      auto handle = handles[index];
       (void)graph_outputs_.emplace_back(std::make_pair(*handle.op, handle.out));
     }
   }
