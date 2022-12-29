@@ -170,6 +170,8 @@ void MsFunction::ReplaceNewTensorsInGradGraph(const GradExecutor *grad_executor,
   // The forward node in ms_function graph is created during compilation and is a
   // placeholder(mindspore/ccsrc/frontend/optimizer/ad/pynative_dfunctor.cc).After running ms_function, need to update
   // to real value.
+  (void)std::for_each(total_output_tensors.begin(), total_output_tensors.end(),
+                      [](const tensor::TensorPtr &tensor) { tensor->set_is_forward_output(true); });
   RunReplace(added_make_tuple, total_output_tensors, grad_graph, is_dynamic_shape);
   grad_executor->top_cell()->set_op_info_with_ms_func_forward_tensors(op_run_info->op_info, total_output_tensors);
 }

@@ -108,9 +108,13 @@ InputArgsInfoPtr ParsePyArgsToInputArgsInfo(const py::object &obj, const py::arg
 
 AnfNodePtr GetNonTensorInput(const ValuePtr &v, const std::string &obj_id) {
   MS_EXCEPTION_IF_NULL(v);
-  if (!v->isa<ValueSequence>() && !PyNativeAlgo::Common::IsTensor(v)) {
+  bool is_value_seq = v->isa<ValueSequence>();
+  bool is_single_non_tensor = !is_value_seq && !PyNativeAlgo::Common::IsTensor(v);
+  bool is_seq_non_tensor = is_value_seq && !PyNativeAlgo::Common::IsTensor(v, true);
+  if (is_single_non_tensor || is_seq_non_tensor) {
     auto node = NewValueNode(v);
     MS_LOG(DEBUG) << "Get input value node " << node->ToString() << ", id " << obj_id;
+    node->set_abstract(v->ToAbstract()->Broaden());
     return node;
   }
   return nullptr;
@@ -312,7 +316,7 @@ bool IsDynamicDetectCnodeChange(const DynamicDetectNodeInfoPtr &old_node_info, c
 }
 
 FuncGraphPtr BpropGraphFinalOpt(const FuncGraphPtr &bprop_graph, bool need_renormalize) {
-  MS_LOG(DEBUG) << "Do bporp graph final opt";
+  MS_LOG(DEBUG) << "Do bprop graph final opt";
   MS_EXCEPTION_IF_NULL(bprop_graph);
   if (need_renormalize && bprop_graph->has_flag(kPrimCPrimPyMixed)) {
     MS_LOG(DEBUG) << "Convert PrimitiveC to PrimitivePy";
@@ -917,6 +921,12 @@ std::vector<AnfNodePtr> GradExecutor::GetWeightsArgs(const py::object &weights, 
       // Single input
       (void)w_args.emplace_back(fn(weights));
       *weight_param_is_tuple = false;
+    } else {
+      MS_LOG(DEBUG) << "No weights passed by python, add all graph_info weights parameters to bprop graph";
+      const auto &graph_info = top_cell()->graph_info_map().at(curr_g());
+      for (auto it : graph_info->weight_params) {
+        (void)w_args.emplace_back(it.second);
+      }
     }
   }
   return w_args;
@@ -1288,7 +1298,11 @@ void GradExecutor::ClearGlobalRes() {
 void GradExecutor::ClearGradRes() {
   // Custom bprop nested, top cell reset by first time, second time no need clean
   if (top_cell_ != nullptr) {
-    top_cell_->ClearDeviceMemory();
+    // High order must no clean
+    if (!std::any_of(top_cell_list_.begin(), top_cell_list_.end(),
+                     [](const TopCellInfoPtr &t) { return t->is_high_order_top_cell(); })) {
+      top_cell_->ClearDeviceMemory();
+    }
     const auto &pre_top_cell = GetAlreadyRunTopCell(top_cell()->already_run_cell_id());
     if (use_dynamic_shape_process_ || pre_top_cell != nullptr) {
       top_cell_ = nullptr;
@@ -1349,6 +1363,7 @@ AnfNodePtr GradExecutor::GetInput(const ValuePtr &v, const string &obj_id) const
     return node;
   }
   node = NewValueNode(v);
+  node->set_abstract(v->ToAbstract()->Broaden());
   MS_LOG(DEBUG) << "Get input value node " << node->ToString() << ", id " << obj_id;
   return node;
 }
@@ -1381,6 +1396,7 @@ AnfNodePtr GradExecutor::GetParamInput(const ValuePtr &v, const std::string &id)
     weight_param->set_name(param_name);
     weight_param->debug_info()->set_name(param_name);
     weight_param->set_default_param(tensor);
+    weight_param->set_abstract(v->ToAbstract()->Broaden());
     top_cell()->SetParamNodeMapInGraphInfoMap(id, weight_param, true);
     return weight_param;
   }
