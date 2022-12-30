@@ -16,6 +16,7 @@
 
 #include "pipeline/pynative/grad/bprop_expander/bprop_irbuilder.h"
 #include <unordered_set>
+#include <algorithm>
 #include "pipeline/pynative/grad/bprop_expander/grad_ops/common_utils.h"
 #include "include/common/utils/utils.h"
 
@@ -406,7 +407,17 @@ REG_BPROP_BUILDER("Reshape").SetBody([](const BpropIRBuilder *ib) -> NodePtrList
   auto shp = ib->GetInput(kIndex1);
   auto dout = ib->GetInput(kIndex3);
   auto shapex = ib->GetShape(x);
-  auto dx = IsDynamic(shapex) ? ib->Reshape(dout, ib->Emit("TensorShape", {x})) : ib->Reshape(dout, shapex);
+  NodePtr dx;
+  if (!IsDynamic(shapex)) {
+    dx = ib->Reshape(dout, shapex);
+  } else {
+    auto dout_shape = ib->GetShape(dout);
+    if (dout_shape == shapex && std::count_if(shapex.begin(), shapex.end(), [](int64_t s) { return s == -1; }) == 1) {
+      dx = dout;
+    } else {
+      dx = ib->Reshape(dout, ib->Emit("TensorShape", {x}));
+    }
+  }
   return {dx, ib->ZerosLike(shp)};
 });
 
