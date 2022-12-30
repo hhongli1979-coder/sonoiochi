@@ -458,9 +458,13 @@ class AssignParser(Parser):
                 node_ = self._convert_ast_call_to_node(value, node, stree)
                 stree.append_origin_field(node_)
             elif isinstance(value, ast.BinOp):
-                logger.info(f"ops-call({astunparse.unparse(node)}) in assign will be supported in near feature, "
-                            f"ignored as a python node now")
-                stree.try_append_python_node(node, node)
+                if isinstance(value.op, ast.Add) and not os.getenv("STREE_PYTHON_FALLBACK"):
+                    node_ = AssignParser._convert_ast_binop_to_node(value, node)
+                    stree.append_origin_field(node_)
+                else:
+                    logger.info(f"ops-call({astunparse.unparse(node)}) in assign will be supported in near feature, "
+                                f"ignored as a python node now")
+                    stree.try_append_python_node(node, node)
             elif isinstance(value, (ast.BoolOp, ast.Subscript)):
                 logger.info(f"ops-call({astunparse.unparse(node)}) in assign will be supported in near feature, "
                             f"ignored as a python node now")
