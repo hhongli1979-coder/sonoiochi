@@ -2927,8 +2927,6 @@ PrimitiveToImplMap &GetUniformPrimitiveToImplMap() {
     {prim::kPrimScalarUadd, R{prim::ScalarUAdd, true, nullptr, true}},
     {prim::kPrimScalarUsub, R{prim::ScalarUSub, true, nullptr, true}},
     {prim::kPrimScalarLog, R{prim::ScalarLog, true, nullptr, true}},
-    {prim::kPrimBitAnd, R{prim::BitAnd, true, nullptr, true}},
-    {prim::kPrimBitOr, R{prim::BitOr, true, nullptr, true}},
     {prim::kPrimBitXor, R{prim::BitXor, true, nullptr, true}},
     {prim::kPrimBitLeftShift, R{prim::BitLeftShift, true, nullptr, true}},
     {prim::kPrimBitRightShift, R{prim::BitRightShift, true, nullptr, true}},
