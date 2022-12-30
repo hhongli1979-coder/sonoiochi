@@ -1206,7 +1206,8 @@ void KernelGraph::SetInputNodes() {
     auto params = common::AnfAlgo::GetAllOutput(input_node);
     auto abs = input_node->abstract();
     MS_EXCEPTION_IF_NULL(abs);
-    if (params.size() > 1 || abs->isa<abstract::AbstractSequence>() || abs->isa<abstract::AbstractDictionary>()) {
+    if (params.size() > 1 || (abs->isa<abstract::AbstractSequence>() && (!common::AnfAlgo::IsDynamicSequence(abs))) ||
+        abs->isa<abstract::AbstractDictionary>()) {
       if (backend_front_anf_map_.find(input_node) == backend_front_anf_map_.end()) {
         MS_EXCEPTION_IF_NULL(input_node);
         MS_LOG(WARNING) << "Cannot find input_node: " << input_node->DebugString() << " in backend_front_anf_map.";

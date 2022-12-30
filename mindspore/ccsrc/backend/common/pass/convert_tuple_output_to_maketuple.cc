@@ -59,6 +59,7 @@ bool IsKerenlGraphOutput(const FuncGraphPtr &func_graph, const AnfNodePtr &node)
 
 bool IsNeedConvert(const FuncGraphPtr &func_graph, const AnfNodePtr &input) {
 #ifdef ENABLE_TUPLE_UNFOLD
+  MS_EXCEPTION_IF_NULL(input);
   return (input->Type() != nullptr && AnfUtils::IsRealKernel(input) && common::AnfAlgo::IsTupleOutput(input) &&
           !common::AnfAlgo::CheckPrimitiveType(input, prim::kPrimCall) &&
           (input->isa<Parameter>() || input->isa<ValueNode>() || IsKerenlGraphOutput(func_graph, input)));
@@ -91,6 +92,13 @@ const AnfNodePtr ConvertTupleOutputToMaketuple::Process(const FuncGraphPtr &func
   }
   if (IsPrimitiveCNode(cnode, prim::kPrimUpdateState)) {
     return nullptr;
+  }
+  if (cnode->abstract() != nullptr && cnode->abstract()->isa<abstract::AbstractSequence>()) {
+    const auto &sequence_abs = cnode->abstract()->cast<abstract::AbstractSequencePtr>();
+    MS_EXCEPTION_IF_NULL(sequence_abs);
+    if (sequence_abs->dynamic_len()) {
+      return nullptr;
+    }
   }
   bool cnode_input_changed = false;
   for (size_t i = 0; i < cnode->inputs().size(); ++i) {

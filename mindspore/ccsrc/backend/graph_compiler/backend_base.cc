@@ -146,6 +146,23 @@ void FlattenValue(const BaseRef &arg, ValuePtrList *flatted_value) {
   }
 }
 
+TensorPtr SequenceToTensor(const ValuePtr &value) {
+  MS_EXCEPTION_IF_NULL(value);
+  if (!value->isa<ValueSequence>()) {
+    MS_LOG(EXCEPTION) << "Invalid sequence value:" << value->ToString();
+  }
+  const auto &sequence_value = value->cast<ValueSequencePtr>();
+  const auto &values = sequence_value->value();
+  if (values.empty() || values[0] == nullptr) {
+    MS_LOG(WARNING) << "Empty sequence in sequence value:" << value->ToString();
+    return std::make_shared<tensor::Tensor>();
+  }
+  if (values[0]->type()->type_id() == TypeId::kNumberTypeInt64) {
+    return std::make_shared<tensor::Tensor>(GetValue<std::vector<int64_t>>(value), values[0]->type());
+  }
+  return std::make_shared<tensor::Tensor>();
+}
+
 // Insert the front_node related tensor in the input_tensor.
 void PushTensor(const VectorRef &args, const std::vector<AnfNodePtr> &parameters, const AnfNodePtr &front_node,
                 std::vector<tensor::TensorPtr> *input_tensors) {
@@ -156,6 +173,19 @@ void PushTensor(const VectorRef &args, const std::vector<AnfNodePtr> &parameters
     return;
   }
   auto position = iter - parameters.begin();
+
+  if (front_node != nullptr && front_node->abstract() != nullptr &&
+      common::AnfAlgo::IsDynamicSequence(front_node->abstract())) {
+    if (utils::isa<ValuePtr>(args[position])) {
+      auto value = utils::cast<ValuePtr>(args[position]);
+      MS_EXCEPTION_IF_NULL(value);
+      if (value->isa<ValueSequence>()) {
+        const auto &tensor = SequenceToTensor(value);
+        PushInputTensor(tensor, input_tensors);
+        return;
+      }
+    }
+  }
   PushInputTensor(args[position], input_tensors);
 }
 
@@ -214,7 +244,7 @@ std::vector<std::vector<tensor::TensorPtr>> GetRunGraphInputs(const GraphCompile
     MS_EXCEPTION_IF_NULL(parameter);
     const auto &abs = parameter->abstract();
     MS_EXCEPTION_IF_NULL(abs);
-    if (abs->isa<abstract::AbstractTuple>()) {
+    if (abs->isa<abstract::AbstractTuple>() && (!common::AnfAlgo::IsDynamicSequence(abs))) {
       MS_LOG(DEBUG) << "Fetch input tensor for tuple parameter:" << parameter->DebugString() << " in control flow.";
       PushTupleTensor(args, origin_parameters, parameter, parameter_with_index.second, &input_tensors);
     } else {

@@ -136,7 +136,11 @@ std::vector<KernelWithIndex> GetAllOutputWithIndexInner(const AnfNodePtr &node) 
   // Output num must be exactly equal to the number of outputs of the node.
   size_t outputs_num = 1;
   if (AnfUtils::IsRealCNodeKernel(node)) {
-    outputs_num = AnfUtils::GetOutputTensorNum(node);
+    if (node->abstract() != nullptr && common::AnfAlgo::IsDynamicSequence(node->abstract())) {
+      outputs_num = common::AnfAlgo::GetOutputNumByAbstract(node->abstract());
+    } else {
+      outputs_num = AnfUtils::GetOutputTensorNum(node);
+    }
   }
   // Call node maybe a real cnode and the last interface cannot get output num exactly, so we should get
   // output num from abstract again.
@@ -882,6 +886,11 @@ bool AnfAlgo::IsTupleOutput(const AnfNodePtr &anf) {
   if (type == nullptr) {
     return false;
   }
+
+  if (anf->abstract() && IsDynamicSequence(anf->abstract())) {
+    return false;
+  }
+
   MS_EXCEPTION_IF_NULL(type);
   return type->isa<Tuple>() || type->isa<SparseTensorType>();
 }

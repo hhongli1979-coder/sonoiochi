@@ -233,7 +233,32 @@ size_t AnfRuntimeAlgorithm::GetOutputTensorNum(const AnfNodePtr &node) {
 #endif
 }
 
-size_t AnfRuntimeAlgorithm::GetOutputElementNum(const AnfNodePtr &node) { return AnfUtils::GetOutputTensorNum(node); }
+namespace {
+bool IsTupleHasDynamicSequence(const abstract::AbstractBasePtr &abstract) {
+  MS_EXCEPTION_IF_NULL(abstract);
+  if (!abstract->isa<abstract::AbstractSequence>()) {
+    return false;
+  }
+  const auto &sequence_abs = abstract->cast<abstract::AbstractSequencePtr>();
+  MS_EXCEPTION_IF_NULL(sequence_abs);
+  if (sequence_abs->dynamic_len()) {
+    return true;
+  }
+  for (const auto &abs : sequence_abs->elements()) {
+    if (IsTupleHasDynamicSequence(abs)) {
+      return true;
+    }
+  }
+  return false;
+}
+}  // namespace
+
+size_t AnfRuntimeAlgorithm::GetOutputElementNum(const AnfNodePtr &node) {
+  if (node->abstract() != nullptr && IsTupleHasDynamicSequence(node->abstract())) {
+    return common::AnfAlgo::GetOutputNumByAbstract(node->abstract());
+  }
+  return AnfUtils::GetOutputTensorNum(node);
+}
 
 size_t AnfRuntimeAlgorithm::GetOutputTensorMemSize(const AnfNodePtr &node, size_t output_index) {
   MS_EXCEPTION_IF_NULL(node);

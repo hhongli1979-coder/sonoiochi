@@ -371,6 +371,11 @@ void DataPrepareActor::UpdateDeviceAddressForDataNode(const AnfNodePtr &input_no
         // Size of 5D format device_address is larger than tensor_data_size.
         UpdateDataNodeDeviceAddressSize(input_node, input_tensor, device_address);
       }
+    } else if (input_node->abstract() && common::AnfAlgo::IsDynamicSequence(input_node->abstract())) {
+      MS_LOG(INFO) << "graph:" << graph->ToString() << " input node:" << input_node->DebugString()
+      << " is dynamic sequence, update size from:" << device_address->GetSize()
+                      << " to:" << tensor_data_size;
+      device_address->SetSize(tensor_data_size);
     }
   }
 

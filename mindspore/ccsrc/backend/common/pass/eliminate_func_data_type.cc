@@ -66,6 +66,10 @@ abstract::AbstractBasePtrList EliminateFuncDataTypeForAbstractTuple(const abstra
   for (const auto &abs : elements) {
     MS_EXCEPTION_IF_NULL(abs);
     if (abs->isa<abstract::AbstractTuple>()) {
+      if (dyn_cast<abstract::AbstractTuple>(abs)->dynamic_len()) {
+        new_abs.emplace_back(abs);
+        continue;
+      }
       new_abs.emplace_back(std::make_shared<abstract::AbstractTuple>(
         EliminateFuncDataTypeForAbstractTuple(dyn_cast<abstract::AbstractTuple>(abs))));
       continue;
