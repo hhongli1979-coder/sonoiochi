@@ -291,7 +291,8 @@ REG_BPROP_BUILDER("StridedSlice").SetBody([](const BpropIRBuilder *ib) -> NodePt
   auto end = ib->GetInput(kIndex2);
   auto strides = ib->GetInput(kIndex3);
   auto dout = ib->GetInput(kIndex5);
-  auto x_shape = ib->EmitValue(MakeValue(ib->GetShape(x)));
+  auto sh = ib->GetShape(x);
+  auto x_shape = IsDynamic(sh) ? ib->Emit("TensorShape", {x}) : ib->EmitValue(MakeValue(sh));
   auto dx = ib->Emit("StridedSliceGrad", {dout, x_shape, begin, end, strides},
                      {{"begin_mask", ib->GetAttr("begin_mask")},
                       {"end_mask", ib->GetAttr("end_mask")},
