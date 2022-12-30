@@ -259,6 +259,7 @@ void AddAscendIRFusionPass(PassManager *ir_fusion_pm) {
   ir_fusion_pm->AddPass(std::make_shared<TensorScatterSubFission>());
   ir_fusion_pm->AddPass(std::make_shared<TensorScatterMaxFission>());
   ir_fusion_pm->AddPass(std::make_shared<TensorScatterMinFission>());
+  ir_fusion_pm->AddPass(std::make_shared<TensorScatterDivFission>());
   ir_fusion_pm->AddPass(std::make_shared<GetitemTuple>());
   ir_fusion_pm->AddPass(std::make_shared<PackFission>());
   ir_fusion_pm->AddPass(std::make_shared<ConcatFission>());
@@ -465,6 +466,7 @@ void RunOpAscendBackendIRFusionOptimization(const std::shared_ptr<session::Kerne
   ir_fusion_pm->AddPass(std::make_shared<TensorScatterSubFission>());
   ir_fusion_pm->AddPass(std::make_shared<TensorScatterMaxFission>());
   ir_fusion_pm->AddPass(std::make_shared<TensorScatterMinFission>());
+  ir_fusion_pm->AddPass(std::make_shared<TensorScatterDivFission>());
   ir_fusion_pm->AddPass(std::make_shared<EraseVisitAttr>());
   ir_fusion_pm->AddPass(std::make_shared<BroadcasttoFission>());
   ir_fusion_pm->AddPass(std::make_shared<ReduceSumFission>());

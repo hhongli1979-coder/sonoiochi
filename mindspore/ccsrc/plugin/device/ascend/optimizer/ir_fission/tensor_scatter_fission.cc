@@ -86,6 +86,17 @@ const BaseRef TensorScatterSubFission::DefinePattern() const {
   return VectorRef({prim::kPrimTensorScatterSub, input, indices, updates});
 }
 
+ValueNodePtr TensorScatterDivFission::GetScatterNdPrimNode() const {
+  return NewValueNode(std::make_shared<Primitive>(prim::kPrimScatterNdDiv->name()));
+}
+
+const BaseRef TensorScatterDivFission::DefinePattern() const {
+  VarPtr input = std::make_shared<Var>();
+  VarPtr indices = std::make_shared<Var>();
+  VarPtr updates = std::make_shared<Var>();
+  return VectorRef({prim::kPrimTensorScatterDiv, input, indices, updates});
+}
+
 ValueNodePtr TensorScatterMaxFission::GetScatterNdPrimNode() const {
   return NewValueNode(std::make_shared<Primitive>(prim::kPrimScatterNdMax->name()));
 }
