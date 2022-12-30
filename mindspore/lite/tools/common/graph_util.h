@@ -95,6 +95,8 @@ STATUS UpdateFuncGraphInputAndOutputNames(const FuncGraphPtr &func_graph);
 STATUS UpdateGraphOutputName(schema::MetaGraphT *meta_graph);
 
 int TransferMetaGraph(const schema::MetaGraphT &graph, void **model_buf, size_t *size);
+
+STATUS UpdateMetaGraphOutputName(schema::MetaGraphT *meta_graph, const std::vector<std::string> &output_names);
 }  // namespace lite
 }  // namespace mindspore
 
