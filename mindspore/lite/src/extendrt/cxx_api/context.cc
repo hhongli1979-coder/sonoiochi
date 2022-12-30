@@ -220,6 +220,22 @@ std::vector<std::shared_ptr<DeviceInfoContext>> &Context::MutableDeviceInfo() {
   return data_->device_info_list;
 }
 
+void Context::SetEmbeddingManager(const std::shared_ptr<EmbeddingManager> &ebd_manager) {
+  if (ebd_manager == nullptr) {
+    MS_LOG(ERROR) << "Invalid EmbeddingManager.";
+    return;
+  }
+  data_->ebd_manager = ebd_manager;
+}
+
+std::shared_ptr<EmbeddingManager> Context::GetEmbeddingManager() {
+  if (data_ == nullptr) {
+    MS_LOG(ERROR) << "Invalid context.";
+    return nullptr;
+  }
+  return data_->ebd_manager;
+}
+
 DeviceInfoContext::DeviceInfoContext() : data_(std::make_shared<Data>()) {}
 
 void DeviceInfoContext::SetProvider(const std::vector<char> &provider) {

@@ -25,6 +25,9 @@ using AllocatorPtr = std::shared_ptr<Allocator>;
 class Delegate;
 using DelegatePtr = std::shared_ptr<Delegate>;
 
+class EmbeddingManager;
+using EmbeddingManagerPtr = std::shared_ptr<EmbeddingManager>;
+
 namespace lite {
 class Tensor;
 

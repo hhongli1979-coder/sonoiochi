@@ -45,6 +45,7 @@ class Allocator;
 class AbstractDelegate;
 class Delegate;
 class DeviceInfoContext;
+class EmbeddingManager;
 
 /// \brief Context is used to store environment variables during execution.
 class MS_API Context {
@@ -147,6 +148,8 @@ class MS_API Context {
   ///
   /// \return Mutable reference of DeviceInfoContext vector in this context.
   std::vector<std::shared_ptr<DeviceInfoContext>> &MutableDeviceInfo();
+  void SetEmbeddingManager(const std::shared_ptr<EmbeddingManager> &ebd_manager);
+  std::shared_ptr<EmbeddingManager> GetEmbeddingManager();
 
  private:
   std::shared_ptr<Data> data_;
