@@ -31,6 +31,7 @@ from mindspore._checkparam import Validator as validator
 from mindspore.ops.operations._rl_inner_ops import CudnnGRU
 from mindspore.nn.layer.rnn_cells import _rnn_relu_cell, _rnn_tanh_cell, _gru_cell, _lstm_cell
 from mindspore.nn.layer.rnn_utils import _Reverse, _ReverseSequence
+from mindspore.ops.operations.nn_ops import CPUDynamicGRUV2
 
 __all__ = ['LSTM', 'GRU', 'RNN']
 
@@ -218,6 +219,10 @@ class _DynamicGRUCPUGPU(Cell):
         super().__init__()
         self.concat = P.Concat()
         self.is_gpu = context.get_context("device_target") == "GPU"
+        self.is_cpu = context.get_context("device_target") == "CPU"
+        self.transpose = P.Transpose()
+        self.dtype = mstype.float32
+        self.cast = P.Cast()
 
     def construct(self, x, h_0, seq_length, w_ih, w_hh, b_ih, b_hh):
         gate_size, input_size = w_ih.shape
@@ -238,6 +243,30 @@ class _DynamicGRUCPUGPU(Cell):
                     b_hh.view(-1, 1, 1)
                 ))
             output, h_n, _, _ = CudnnGRU(input_size, hidden_size, 1, has_bias, False, 0.0)(
+                x,
+                h_0.view(1, *h_0.shape),
+                weights.astype(x.dtype)
+            )
+            if seq_length is not None:
+                h_n = get_hidden(output, seq_length)
+                mask = sequence_mask(seq_length, x.shape[0])
+                output = select_by_mask(output, mask)
+        elif self.is_cpu:
+            if b_ih is None:
+                weights = self.concat((
+                    w_ih.view(-1, 1, 1),
+                    w_hh.view(-1, 1, 1)
+                ))
+                has_bias = False
+            else:
+                has_bias = True
+                bias = b_ih + b_hh
+                weights = self.concat((
+                    w_ih.view(-1, 1, 1),
+                    w_hh.view(-1, 1, 1),
+                    bias.view(-1, 1, 1)
+                ))
+            output, h_n, _ = CPUDynamicGRUV2(input_size, hidden_size, 1, has_bias, False, 0.0)(
                 x,
                 h_0.view(1, *h_0.shape),
                 weights.astype(x.dtype)
