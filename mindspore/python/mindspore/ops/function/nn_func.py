@@ -2096,14 +2096,14 @@ def softmax(x, axis=-1):
     Args:
         axis (Union[int, tuple[int]], optional): The axis to perform the Softmax operation. Default: -1.
         x (Tensor): Tensor of shape :math:`(N, *)`, where :math:`*` means, any number of
-          additional dimensions, with float16 or float32 data type.
+          additional dimensions.
 
     Returns:
         Tensor, with the same type and shape as the logits.
 
     Raises:
         TypeError: If `axis` is not an int or a tuple.
-        TypeError: If dtype of `x` is neither float16 nor float32.
+        TypeError: If dtype of `x` is not a number.
         ValueError: If `axis` is a tuple whose length is less than 1.
         ValueError: If `axis` is a tuple whose elements are not all in range [-len(logits.shape), len(logits.shape))
 
@@ -3325,7 +3325,7 @@ def log_softmax(logits, axis=-1):
 
     Args:
         logits (Tensor): Tensor of shape :math:`(N, *)`, where :math:`*` means, any number of
-          additional dimensions, with float16 or float32 data type.
+          additional dimensions.
         axis (int): The axis to perform the Log softmax operation. Default: -1.
 
     Returns:
@@ -3333,7 +3333,7 @@ def log_softmax(logits, axis=-1):
 
     Raises:
         TypeError: If `axis` is not an int.
-        TypeError: If dtype of `logits` is neither float16 nor float32.
+        TypeError: If dtype of `logits` is not a number.
         ValueError: If `axis` is not in range [-len(logits.shape), len(logits.shape)).
 
     Supported Platforms:

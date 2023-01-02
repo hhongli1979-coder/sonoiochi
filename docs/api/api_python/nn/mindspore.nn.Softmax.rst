@@ -18,13 +18,13 @@ mindspore.nn.Softmax
         - **axis** (Union[int, tuple[int]]) - 指定Softmax运算的轴axis，假设输入 `x` 的维度为x.ndim，则axis的范围为 `[-x.ndim, x.ndim)` ，-1表示最后一个维度。默认值：-1。CPU环境下，axis只支持int类型。
 
     输入：
-        - **x** (Tensor) - 用于计算Softmax函数的Tensor，数据类型为float16或float32。
+        - **x** (Tensor) - 用于计算Softmax函数的Tensor。
 
     输出：
         Tensor，数据类型和shape与 `x` 相同，取值范围为[0, 1]。
 
     异常：
         - **TypeError** - `axis` 既不是int也不是tuple。
-        - **TypeError** - `x` 的数据类型既不是float16也不是float32。
+        - **TypeError** - `x` 的数据类型不是数值型。
         - **ValueError** - `axis` 是长度小于1的tuple。
         - **ValueError** - `axis` 是一个tuple，其元素不都在 `[-x.ndim, x.ndim)` 范围内。

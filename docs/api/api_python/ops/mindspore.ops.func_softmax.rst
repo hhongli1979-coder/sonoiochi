@@ -11,7 +11,7 @@ mindspore.ops.softmax
     其中 :math:`N` 代表Tensor的长度。
 
     参数：
-        - **x** (Tensor) - Softmax的输入，任意维度的Tensor。其数据类型为float16或float32。
+        - **x** (Tensor) - Softmax的输入，任意维度的Tensor。
         - **axis** (Union[int, tuple[int]], 可选) - 指定Softmax操作的轴。默认值：-1。
 
     返回：
@@ -19,6 +19,6 @@ mindspore.ops.softmax
 
     异常：
         - **TypeError** - `axis` 不是int或者tuple。
-        - **TypeError** - `x` 的数据类型既不是float16也不是float32。
+        - **TypeError** - `x` 的数据类型不是数值型。
         - **ValueError** - `axis` 是长度小于1的tuple。
         - **ValueError** - `axis` 是一个tuple，其元素不全在[-len(x.shape), len(x.shape))范围中。
