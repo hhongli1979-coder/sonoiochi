@@ -94,7 +94,23 @@ int ArithmeticOpenCLKernel::CheckSpecsWithoutShape() {
   return RET_OK;
 }
 
-int ArithmeticOpenCLKernel::CheckSpecs() { return RET_OK; }
+int ArithmeticOpenCLKernel::CheckSpecs() {
+  auto in_shape_0 = in_tensors_[C0NUM]->shape();
+  auto in_shape_1 = in_tensors_[C1NUM]->shape();
+  if (in_shape_0.size() != in_shape_1.size()) {
+    MS_LOG(WARNING) << "Unsupported input size, input 0 shape size: " << in_shape_0.size()
+                    << " is not equal to input 1 shape size: " << in_shape_1.size();
+    return RET_ERROR;
+  }
+  for (size_t i = 0; i < in_shape_0.size(); i++) {
+    if (in_shape_0[i] != in_shape_1[i]) {
+      MS_LOG(WARNING) << "Unsupported input size, input 0 shape: " << in_shape_0[i]
+                      << " is not equal to input 1 shape: " << in_shape_1[i];
+      return RET_ERROR;
+    }
+  }
+  return RET_OK;
+}
 
 int ArithmeticOpenCLKernel::SetGlobalLocal() {
   if (element_flag_) {
