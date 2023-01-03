@@ -202,9 +202,8 @@ int WeightQuantizer::LinearQuant(const FuncGraphPtr &func_graph, const CNodePtr 
         status = fixed_bit_quant.QuantFilter(parameter, tensor_info, primitive, quant_type_, q_max, q_min, bit_num_,
                                              tmp_weight_quant_type, type_id_, idx - 1, preferred_dim, symmetric);
       } else {
-        status =
-          fixed_bit_quant.StatisticsFilter(parameter, tensor_info, primitive, quant_type_, q_max, q_min, bit_num_,
-                                           tmp_weight_quant_type, type_id_, idx - 1, preferred_dim, symmetric);
+        status = fixed_bit_quant.StatisticsFilter(tensor_info, primitive, quant_type_, q_max, q_min, bit_num_,
+                                                  tmp_weight_quant_type, type_id_, idx - 1, preferred_dim, symmetric);
       }
     }
     if (status == RET_NO_CHANGE) {
@@ -322,9 +321,8 @@ int WeightQuantizer::DoMixBitQuant(const CNodePtr &cnode, const ParameterPtr &pa
         fixed_bit_quant.QuantFilter(parameter, tensor_info, primitive, quant_type_, quant_max, quant_min, bit_num_,
                                     weight_quant_type, kNumberTypeInt8, idx - 1, preferred_dim, symmetric);
     } else {
-      status =
-        fixed_bit_quant.StatisticsFilter(parameter, tensor_info, primitive, quant_type_, quant_max, quant_min, bit_num_,
-                                         weight_quant_type, kNumberTypeInt8, idx - 1, preferred_dim, symmetric);
+      status = fixed_bit_quant.StatisticsFilter(tensor_info, primitive, quant_type_, quant_max, quant_min, bit_num_,
+                                                weight_quant_type, kNumberTypeInt8, idx - 1, preferred_dim, symmetric);
     }
   }
   return status;
