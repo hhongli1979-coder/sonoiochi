@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -13,14 +13,44 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 #include "ops/make_tuple.h"
-#include "ops/primitive_c.h"
+
+#include <string>
+#include <memory>
+#include <vector>
+
+#include "ops/op_utils.h"
+#include "ops/real_maketuple.h"
+#include "abstract/ops/op_infer.h"
+#include "utils/check_convert_utils.h"
+#include "include/common/utils/utils.h"
 #include "mindapi/src/helper.h"
 
 namespace mindspore {
 namespace ops {
 MIND_API_OPERATOR_IMPL(MakeTuple, BaseOperator);
-REGISTER_PRIMITIVE_C(kNameMakeTuple, MakeTuple);
+MIND_API_OPERATOR_IMPL(RealMakeTuple, BaseOperator);
+AbstractBasePtr MakeTupleInnerInfer(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+  return std::make_shared<abstract::AbstractTuple>(input_args);
+}
+
+class MakeTupleInfer : public abstract::OpInferBase {
+ public:
+  BaseShapePtr InferShape(const PrimitivePtr &primitive,
+                          const std::vector<AbstractBasePtr> &input_args) const override {
+    return MakeTupleInnerInfer(primitive, input_args)->BuildShape();
+  }
+
+  TypePtr InferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override {
+    return MakeTupleInnerInfer(primitive, input_args)->BuildType();
+  }
+
+  AbstractBasePtr InferShapeAndType(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                    const std::vector<AbstractBasePtr> &input_args) const override {
+    return MakeTupleInnerInfer(primitive, input_args);
+  }
+};
+REGISTER_PRIMITIVE_OP_INFER_IMPL(MakeTuple, prim::kPrimMakeTuple, MakeTupleInfer, false);
+REGISTER_PRIMITIVE_OP_INFER_IMPL(RealMakeTuple, prim::kPrimRealMakeTuple, MakeTupleInfer, false);
 }  // namespace ops
 }  // namespace mindspore
