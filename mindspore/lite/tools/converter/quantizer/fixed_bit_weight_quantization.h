@@ -37,10 +37,10 @@ class FixedBitWeightQuantization {
                   WeightQuantType weight_quant_type, TypeId quant_data_type, int index, int preferred_dim,
                   bool symmetric = false, bool narrow_range = false);
 
-  int StatisticsFilter(const AnfNodePtr &parameter_node, const tensor::TensorPtr &weight, const PrimitivePtr &primitive,
-                       schema::QuantType quant_type, int quant_max, int quant_min, size_t bit_num,
-                       WeightQuantType weight_quant_type, TypeId quant_data_type, int index, int preferred_dim,
-                       bool symmetric = false, bool narrow_range = false);
+  int StatisticsFilter(const tensor::TensorPtr &weight, const PrimitivePtr &primitive, schema::QuantType quant_type,
+                       int quant_max, int quant_min, size_t bit_num, WeightQuantType weight_quant_type,
+                       TypeId quant_data_type, int index, int preferred_dim, bool symmetric = false,
+                       bool narrow_range = false);
 
   int QuantBias(const ParameterPtr &bias, const PrimitivePtr &primitive);
 
@@ -62,8 +62,8 @@ class FixedBitWeightQuantization {
     }
     std::vector<T> quant_data(elem_count);
     auto status =
-      FixedBitStatisticsFilter<T>(parameter_node, weight, primitive, quant_type, quant_max, quant_min, bit_num,
-                                  weight_quant_type, index, preferred_dim, &quant_data, symmetric, narrow_range);
+      FixedBitStatisticsFilter<T>(weight, primitive, quant_type, quant_max, quant_min, bit_num, weight_quant_type,
+                                  index, preferred_dim, &quant_data, symmetric, narrow_range);
     if (status == RET_NO_CHANGE) {
       return status;
     } else if (status != RET_OK) {
@@ -83,11 +83,10 @@ class FixedBitWeightQuantization {
   }
 
   template <typename T>
-  int FixedBitStatisticsFilter(const AnfNodePtr &parameter_node, const tensor::TensorPtr &weight,
-                               const PrimitivePtr &primitive, schema::QuantType quant_type, int quant_max,
-                               int quant_min, size_t bit_num, WeightQuantType weight_quant_type, int index,
-                               int preferred_dim, std::vector<T> *quant_data, bool symmetric = false,
-                               bool narrow_range = false) {
+  int FixedBitStatisticsFilter(const tensor::TensorPtr &weight, const PrimitivePtr &primitive,
+                               schema::QuantType quant_type, int quant_max, int quant_min, size_t bit_num,
+                               WeightQuantType weight_quant_type, int index, int preferred_dim,
+                               std::vector<T> *quant_data, bool symmetric = false, bool narrow_range = false) {
     MS_ASSERT(weight != nullptr);
     MS_ASSERT(primitive != nullptr);
     auto dims = weight->shape();

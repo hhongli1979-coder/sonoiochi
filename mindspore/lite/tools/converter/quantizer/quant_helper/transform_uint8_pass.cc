@@ -192,12 +192,12 @@ int TransformUint8Pass::DoNodeDTypeTrans(const CNodePtr &cnode) {
     if (IsGraphInput(input_node) || input_node->isa<mindspore::CNode>()) {
       // updata graph input quant params
       if (curr_quant_param_holder->get_input_quant_params().size() < index) {
-        MS_LOG(WARNING) << "quant params invalid, input node name: " << input_node->fullname_with_scope();
+        MS_LOG(INFO) << "quant params invalid, input node name: " << input_node->fullname_with_scope();
         continue;
       }
       auto input_quant_params = curr_quant_param_holder->get_input_quant_params()[index - 1];
       if (input_quant_params.empty() || !input_quant_params.front().inited) {
-        MS_LOG(WARNING) << "input node not quantizied, input node name: " << input_node->fullname_with_scope();
+        MS_LOG(INFO) << "input node not quantizied, input node name: " << input_node->fullname_with_scope();
         continue;
       }
       for (auto &quant_param : input_quant_params) {

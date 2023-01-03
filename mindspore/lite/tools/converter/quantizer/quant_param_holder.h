@@ -16,7 +16,7 @@
 
 #ifndef MINDSPORE_LITE_TOOLS_CONVERTER_QUANTIZER_QUANT_PARAM_HOLDER_H_
 #define MINDSPORE_LITE_TOOLS_CONVERTER_QUANTIZER_QUANT_PARAM_HOLDER_H_
-
+#define USE_DEPRECATED_API
 #include <vector>
 #include <memory>
 #include <map>
@@ -141,6 +141,12 @@ class QuantParamHolder : public Value {
   std::map<size_t, std::vector<float>> quant_clusters;
 };
 using QuantParamHolderPtr = std::shared_ptr<QuantParamHolder>;
+
+QuantParamHolderPtr GetCNodeQuantHolder(const PrimitivePtr &primitive);
+
+QuantParamHolderPtr GetCNodeQuantHolder(const CNodePtr &cnode);
+
+bool TensorQuantParamsInited(const schema::TensorT &tensor);
 }  // namespace lite
 }  // namespace mindspore
 

@@ -72,6 +72,14 @@ class InsertQuantNodeManager {
   int CreateFSEInputs(const FuncGraphPtr &func_graph, const AnfNodePtr &input_node, std::vector<AnfNodePtr> *op_inputs,
                       TypeId dst_dtype);
 
+  ValueNodePtr NewQuantCastPrimitive(int src_type, int dst_type,
+                                     const std::vector<schema::QuantParamT> &input_quant_params,
+                                     const std::vector<schema::QuantParamT> &output_quant_params, int axis = 0,
+                                     bool set_quant_flag = true);
+
+  ValueNodePtr NewFSEDecodePrimitive(int dst_type, const uint64_t curr_chunk, const int64_t curr_chunk_index,
+                                     const int64_t curr_bit_count, const int64_t table_log);
+
  private:
   TypeId dst_type_ = kNumberTypeInt8;
   bool symmetric_ = false;

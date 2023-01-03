@@ -184,7 +184,7 @@ int AnfExporter::ConvertQuantParam(const std::unique_ptr<schema::MetaGraphT> &me
 
     tensor_input->quantClusters = quant_param_holder->GetQuantClusters(i);
 
-    if (!quant::TensorQuantParamsInited(*tensor_input)) {
+    if (!TensorQuantParamsInited(*tensor_input)) {
       tensor_input->quantParams.clear();
       for (auto input_quant_param : input_quant_params[i]) {
         auto input_quant_param_ptr = std::make_unique<schema::QuantParamT>(input_quant_param);

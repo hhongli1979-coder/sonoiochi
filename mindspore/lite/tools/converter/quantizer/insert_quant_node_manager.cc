@@ -28,6 +28,7 @@
 #include "tools/common/node_util.h"
 #include "tools/common/tensor_util.h"
 #include "tools/converter/quantizer/fse_decoder.h"
+#include "ops/fse_decode.h"
 
 namespace mindspore::lite::quant {
 namespace {
@@ -664,5 +665,38 @@ int InsertQuantNodeManager::CreateFSEInputs(const FuncGraphPtr &func_graph, cons
   free(bit_count_table);
   free(symbol_table);
   return RET_OK;
+}
+
+ValueNodePtr InsertQuantNodeManager::NewQuantCastPrimitive(int src_type, int dst_type,
+                                                           const std::vector<schema::QuantParamT> &input_quant_params,
+                                                           const std::vector<schema::QuantParamT> &output_quant_params,
+                                                           int axis, bool set_quant_flag) {
+  auto prim_c = std::make_shared<ops::QuantDTypeCast>();
+  MS_CHECK_TRUE_MSG(prim_c != nullptr, nullptr, "prim_c is nullptr.");
+  prim_c->Init(src_type, dst_type);
+  prim_c->set_axis(axis);
+  auto quant_params_holder = std::make_shared<QuantParamHolder>(input_quant_params.size(), output_quant_params.size());
+  MS_CHECK_TRUE_MSG(quant_params_holder != nullptr, nullptr, "quant_params_holder is nullptr.");
+  if (set_quant_flag) {
+    quant_params_holder->set_quant_type(schema::QuantType_QUANT_ALL);
+  }
+  quant_params_holder->set_input_quant_param(0, input_quant_params);
+  quant_params_holder->set_output_quant_param(0, output_quant_params);
+  auto prim = prim_c->GetPrim();
+  MS_CHECK_TRUE_MSG(prim != nullptr, nullptr, "prim is nullptr");
+  prim->AddAttr("quant_params", quant_params_holder);
+  return NewValueNode(prim);
+}
+
+ValueNodePtr InsertQuantNodeManager::NewFSEDecodePrimitive(int dst_type, const uint64_t curr_chunk,
+                                                           const int64_t curr_chunk_index, const int64_t curr_bit_count,
+                                                           const int64_t table_log) {
+  auto prim_c = std::make_shared<ops::FSEDecode>();
+  MS_CHECK_TRUE_MSG(prim_c != nullptr, nullptr, "prim_c is nullptr.");
+  prim_c->Init(dst_type, curr_chunk, curr_chunk_index, curr_bit_count, table_log);
+
+  auto prim = prim_c->GetPrim();
+  MS_CHECK_TRUE_MSG(prim != nullptr, nullptr, "prim is nullptr");
+  return NewValueNode(prim);
 }
 }  // namespace mindspore::lite::quant
