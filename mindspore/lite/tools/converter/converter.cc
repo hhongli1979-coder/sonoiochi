@@ -330,12 +330,14 @@ schema::MetaGraphT *ConverterImpl::TransferFuncGraph(const std::shared_ptr<Conve
     return nullptr;
   }
 
-  status = UpdateGraphOutputName(meta_graph);
-  if (status != RET_OK) {
-    MS_LOG(ERROR) << "UpdateGraphOutputName failed.";
-    ReturnCode::GetSingleReturnCode()->UpdateReturnCode(RET_ERROR);
-    delete meta_graph;
-    return nullptr;
+  if (!param->train_model) {
+    status = UpdateGraphOutputName(meta_graph);
+    if (status != RET_OK) {
+      MS_LOG(ERROR) << "UpdateGraphOutputName failed.";
+      ReturnCode::GetSingleReturnCode()->UpdateReturnCode(RET_ERROR);
+      delete meta_graph;
+      return nullptr;
+    }
   }
 
   return meta_graph;
