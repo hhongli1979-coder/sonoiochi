@@ -345,8 +345,8 @@ bool MatchObjectType(const CNodePtr &cnode, kernel::KernelBuildInfo &kernel_buil
           return false;
         }
 
-        if (MatchObjectType(kernel::TypeIdToKernelObjectType(AnfAlgo::GetAbstractObjectType(item)),
-                            kernel_inputs_object_type[kernel_input_index])) {
+        if (!MatchObjectType(kernel::TypeIdToKernelObjectType(AnfAlgo::GetAbstractObjectType(item)),
+                             kernel_inputs_object_type[kernel_input_index])) {
           return false;
         }
 
@@ -355,7 +355,7 @@ bool MatchObjectType(const CNodePtr &cnode, kernel::KernelBuildInfo &kernel_buil
       new_input_object_types.push_back(kernel::KernelObjectType::TUPLE_UNFOLD);
 
     } else {
-      if (MatchObjectType(kernel_inputs_object_type[kernel_input_index], node_inputs_object_type[input_index])) {
+      if (!MatchObjectType(kernel_inputs_object_type[kernel_input_index], node_inputs_object_type[input_index])) {
         return false;
       }
       new_input_object_types.push_back(kernel_inputs_object_type[kernel_input_index]);
@@ -377,8 +377,8 @@ bool MatchObjectType(const CNodePtr &cnode, kernel::KernelBuildInfo &kernel_buil
     auto items = tuple_abs->elements();
     size_t output_index = 0;
     for (auto item : items) {
-      if (MatchObjectType(kernel::TypeIdToKernelObjectType(AnfAlgo::GetAbstractObjectType(item)),
-                          kernel_outputs_object_type[output_index])) {
+      if (!MatchObjectType(kernel::TypeIdToKernelObjectType(AnfAlgo::GetAbstractObjectType(item)),
+                           kernel_outputs_object_type[output_index])) {
         return false;
       }
       ++output_index;
