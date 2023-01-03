@@ -184,6 +184,8 @@ bool ScalarArithmeticCpuKernelMod::Init(const BaseOperatorPtr &base_operator,
     return false;
   }
   if (is_logic_ops_) {
+    kernel_func_ = div_func_list_[index].second;
+  } else if (is_logic_ops_) {
     kernel_func_ = logic_func_list_[index].second;
   } else {
     kernel_func_ = math_func_list_[index].second;
@@ -249,6 +251,17 @@ std::vector<std::pair<KernelAttr, ScalarArithmeticCpuKernelMod::ScalarArithmetic
   ADD_KERNEL(Int64, Int64, Int64, int64_t, int64_t, int64_t), ADD_KERNEL(Int64, Int32, Int64, int64_t, int32_t, int64_t),
 };
 
+std::vector<std::pair<KernelAttr, ScalarArithmeticCpuKernelMod::ScalarArithmeticFunc>> ScalarArithmeticCpuKernelMod::div_func_list_ = {
+  ADD_KERNEL(Float32, Float32, Float32, float, float, float), ADD_KERNEL(Float32, Float64, Float32, float, double, float),
+  ADD_KERNEL(Float32, Int32, Float32, float, int32_t, float), ADD_KERNEL(Float32, Int64, Float32, float, int64_t, float),
+  ADD_KERNEL(Float64, Float64, Float32, double, double, float), ADD_KERNEL(Float64, Float32, Float32, double, float, float),
+  ADD_KERNEL(Float64, Int64, Float32, double, int64_t, float), ADD_KERNEL(Float64, Int32, Float32, double, int32_t, float),
+  ADD_KERNEL(Int32, Float32, Float32, int32_t, float, float), ADD_KERNEL(Int32, Float64, Float32, int32_t, double, float),
+  ADD_KERNEL(Int32, Int32, Float32, int32_t, int32_t, float), ADD_KERNEL(Int32, Int64, Float32, int32_t, int64_t, float),
+  ADD_KERNEL(Int64, Float64, Float32, int64_t, double, float), ADD_KERNEL(Int64, Float32, Float32, int64_t, float, float),
+  ADD_KERNEL(Int64, Int64, Float32, int64_t, int64_t, float), ADD_KERNEL(Int64, Int32, Float32, int64_t, int32_t, float),
+};
+
 std::vector<std::pair<KernelAttr, ScalarArithmeticCpuKernelMod::ScalarArithmeticFunc>> ScalarArithmeticCpuKernelMod::logic_func_list_ = {
   ADD_KERNEL(Float32, Float32, Bool, float, float, bool), ADD_KERNEL(Float32, Float64, Bool, float, double, bool),
   ADD_KERNEL(Float32, Int32, Bool, float, int32_t, bool), ADD_KERNEL(Float32, Int64, Bool, float, int64_t, bool),
@@ -265,7 +278,11 @@ std::vector<KernelAttr> ScalarArithmeticCpuKernelMod::GetOpSupport() {
   std::vector<KernelAttr> support_list;
   std::set<std::string> logic_ops = {kScalarEq, kScalarGe, kScalarGt, kScalarLt, kScalarLe};
   auto iter = logic_ops.find(kernel_type_);
-  if (iter != logic_ops.end()) {
+  if (kernel_type_ == kScalarDiv) {
+    (void)std::transform(div_func_list_.begin(), div_func_list_.end(), std::back_inserter(support_list),
+                         [](const std::pair<KernelAttr, ScalarArithmeticFunc> &item) { return item.first; });
+    is_div_ops_ = true;
+  } else if (iter != logic_ops.end()) {
     is_logic_ops_ = true;
     (void)std::transform(logic_func_list_.begin(), logic_func_list_.end(), std::back_inserter(support_list),
                          [](const std::pair<KernelAttr, ScalarArithmeticFunc> &item) { return item.first; });

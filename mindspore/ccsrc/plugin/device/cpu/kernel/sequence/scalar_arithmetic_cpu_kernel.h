@@ -56,10 +56,12 @@ class ScalarArithmeticCpuKernelMod : public NativeCpuKernelMod {
     std::function<bool(ScalarArithmeticCpuKernelMod*, const std::vector<kernel::KernelTensorPtr> &,
                        const std::vector<kernel::KernelTensorPtr> &, const std::vector<kernel::AddressPtr> &)>;
   static std::vector<std::pair<KernelAttr, ScalarArithmeticFunc>> math_func_list_;
+  static std::vector<std::pair<KernelAttr, ScalarArithmeticFunc>> div_func_list_;
   static std::vector<std::pair<KernelAttr, ScalarArithmeticFunc>> logic_func_list_;
   ScalarArithmeticFunc kernel_func_;
   std::string kernel_type_;
   bool is_logic_ops_{false};
+  bool is_div_ops_{false};
 };
 }  // namespace kernel
 }  // namespace mindspore
