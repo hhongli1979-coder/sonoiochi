@@ -16,7 +16,6 @@
 #ifndef DATASET_ENGINE_DATASETOPS_MAP_OP_CPU_MAP_JOB_H_
 #define DATASET_ENGINE_DATASETOPS_MAP_OP_CPU_MAP_JOB_H_
 
-#include <memory>
 #include <vector>
 #include "minddata/dataset/engine/datasetops/map_op/map_job.h"
 

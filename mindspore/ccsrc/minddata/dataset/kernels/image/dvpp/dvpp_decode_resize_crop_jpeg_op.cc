@@ -84,7 +84,6 @@ Status DvppDecodeResizeCropJpegOp::Compute(const std::shared_ptr<Tensor> &input,
                                                            context, true, nullptr, nullptr),
       [](void *ptr) { AclAdapter::GetInstance().DestroyAclProcess(ptr); });
     ret = AclAdapter::GetInstance().InitAclProcess(processor.get());
-
     if (ret != APP_ERR_OK) {
       AclAdapter::GetInstance().Release();
       std::string error = "Error in Init resource:" + std::to_string(ret);
