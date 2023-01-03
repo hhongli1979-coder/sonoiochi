@@ -136,7 +136,7 @@ class WeightQuantizer : public Quantizer {
   TypeId type_id_{kNumberTypeInt8};
   std::set<std::string> skip_quant_node_;
   std::unique_ptr<QuantStrategy> quant_strategy_;
-  schema::QuantType quant_type_{schema::QuantType_WeightQuant};
+  quant::QuantType quant_type_{quant::QUANT_WEIGHT};
   bool enable_encode_{true};
   WeightQuantType weight_quant_type_ = WeightQuantType::FIXED_BIT_PER_CHANNEL;
   DequantStrategy dequant_strategy_ = DEFAULT;

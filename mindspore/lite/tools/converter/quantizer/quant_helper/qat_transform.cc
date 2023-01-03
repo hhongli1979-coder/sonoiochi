@@ -35,7 +35,7 @@
 namespace mindspore::lite::quant {
 STATUS QATTransform::DoSingleGraphQATTransform(const FuncGraphPtr &func_graph) {
   if (param_->fullQuantParam.target_device == TargetDevice::DSP &&
-      param_->commonQuantParam.quant_type != schema::QuantType_QUANT_ALL) {
+      param_->commonQuantParam.quant_type != quant::QUANT_ALL) {
     auto remove_quant_param_pass = RemoveQuantParam(func_graph);
     auto ret = remove_quant_param_pass.Remove();
     if (ret != RET_OK) {
@@ -137,7 +137,7 @@ int QATTransform::QuantWeight(const FuncGraphPtr &func_graph) {
       continue;
     }
     auto quant_type = quant_param_holder->quant_type();
-    if (quant_type != schema::QuantType_QUANT_WEIGHT && quant_type != schema::QuantType_QUANT_ALL) {
+    if (quant_type != quant::QUANT_WEIGHT && quant_type != quant::QUANT_ALL) {
       MS_LOG(DEBUG) << "Invalid quant type, dont need weight quant.";
       continue;
     }
@@ -170,9 +170,8 @@ int QATTransform::QuantWeight(const FuncGraphPtr &func_graph) {
       if (CheckNodeInSet(cnode, per_layer_primitive_types)) {
         weight_quant_type = WeightQuantType::FIXED_BIT_PER_CHANNEL;
       }
-      auto ret =
-        fixed_bit_quant.StatisticsFilter(tensor_info, primitive, schema::QuantType_QUANT_ALL, INT8_MAX, -INT8_MAX,
-                                         k8Bit, weight_quant_type, kNumberTypeInt8, i - 1, preferred_dim, true);
+      auto ret = fixed_bit_quant.StatisticsFilter(tensor_info, primitive, quant::QUANT_ALL, INT8_MAX, -INT8_MAX, k8Bit,
+                                                  weight_quant_type, kNumberTypeInt8, i - 1, preferred_dim, true);
       if (ret != RET_OK) {
         MS_LOG(ERROR) << "Statistics failed.";
         return ret;

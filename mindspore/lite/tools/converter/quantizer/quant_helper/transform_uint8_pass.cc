@@ -41,12 +41,12 @@ int TransformUint8Pass::Transform() {
       MS_LOG(ERROR) << "DoNodeDTypeTrans failed, cnode name: " << cnode->fullname_with_scope();
       return status;
     }
-    schema::QuantType curr_quant_type;
+    quant::QuantType curr_quant_type;
     if (GetQuantType(cnode, &curr_quant_type) != RET_OK) {
       MS_LOG(ERROR) << "Get quant type failed, cnode name: " << cnode->fullname_with_scope();
       return RET_ERROR;
     }
-    if (curr_quant_type != schema::QuantType_QUANT_ALL) {
+    if (curr_quant_type != quant::QUANT_ALL) {
       MS_LOG(INFO) << "Invalid cnode quant type, cnode name: " << cnode->fullname_with_scope()
                    << " quant type: " << curr_quant_type;
       continue;
@@ -183,7 +183,7 @@ int TransformUint8Pass::DoNodeDTypeTrans(const CNodePtr &cnode) {
 
   // DTypeCastNode, set quant type
   if (opt::CheckPrimitiveType(cnode, prim::kPrimQuantDTypeCast)) {
-    curr_quant_param_holder->set_quant_type(schema::QuantType_QUANT_NONE);
+    curr_quant_param_holder->set_quant_type(quant::QUANT_NONE);
   }
 
   for (size_t index = 1; index < cnode->size(); index++) {

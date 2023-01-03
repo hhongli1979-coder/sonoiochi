@@ -127,7 +127,7 @@ bool QuantParamHolder::IsOutputExistInited() {
 }
 
 void QuantParamHolder::ClearQuantParams() {
-  quant_type_ = schema::QuantType_QUANT_NONE;
+  quant_type_ = quant::QUANT_NONE;
   input_quant_params_.clear();
   output_quant_params_.clear();
 }

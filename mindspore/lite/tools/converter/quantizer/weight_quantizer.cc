@@ -354,7 +354,7 @@ int WeightQuantizer::MarkCnodeWeightQuantType(const CNodePtr &cnode) {
 
   auto quant_param_holder = GetCNodeQuantHolder(primitive);
   MS_CHECK_TRUE_MSG(quant_param_holder != nullptr, RET_NULL_PTR, "quant_param_holder is nullptr.");
-  if (quant_param_holder->quant_type() == schema::QuantType_QUANT_WEIGHT) {
+  if (quant_param_holder->quant_type() == quant::QUANT_WEIGHT) {
     // already marked with QuantType_QUANT_WEIGHT
     return RET_OK;
   }
@@ -368,7 +368,7 @@ int WeightQuantizer::MarkCnodeWeightQuantType(const CNodePtr &cnode) {
       GetLiteParameter(inputNode, &param_node, &tensor_info);
       auto param = weight_quantized_tensors_.find(tensor_info);
       if (param != weight_quantized_tensors_.end()) {
-        quant_param_holder->set_quant_type(schema::QuantType_QUANT_WEIGHT);
+        quant_param_holder->set_quant_type(quant::QUANT_WEIGHT);
         continue;
       }
     }

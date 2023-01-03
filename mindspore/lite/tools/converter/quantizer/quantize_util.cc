@@ -56,11 +56,11 @@ constexpr size_t kAnfPrimitiveIndex = 0;
 constexpr int kDefaultThreadNumFour = 4;
 }  // namespace
 
-int GetQuantType(const CNodePtr &cnode, schema::QuantType *quant_type) {
+int GetQuantType(const CNodePtr &cnode, quant::QuantType *quant_type) {
   CHECK_NULL_RETURN(cnode);
   auto quant_param_holder = GetCNodeQuantHolder(cnode);
   if (quant_param_holder == nullptr) {
-    *quant_type = schema::QuantType_QUANT_NONE;
+    *quant_type = quant::QUANT_NONE;
     return RET_OK;
   }
   *quant_type = quant_param_holder->quant_type();

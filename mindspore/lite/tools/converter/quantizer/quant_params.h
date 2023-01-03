@@ -64,6 +64,13 @@ const std::set<PrimitivePtr> kHasBiasOperator = {prim::kPrimConv2DFusion, prim::
 const std::set<PrimitivePtr> kUint8toFP32Operator = {prim::kPrimDetectionPostProcess};
 const std::set<TypeId> kFullQuantDType = {kNumberTypeInt8, kNumberTypeUInt8, kNumberTypeFloat32};
 
+enum QuantType {
+  QUANT_NONE = 0,
+  QUANT_WEIGHT = 4,
+  QUANT_ALL = 5,
+  QUANT_DYNAMIC = 6,
+};
+
 enum ActivationQuantizedMethod {
   MAX_MIN = 0,
   KL = 1,
@@ -99,7 +106,7 @@ enum DequantStrategy {
 };
 
 struct CommonQuantParam {
-  schema::QuantType quant_type = schema::QuantType_QUANT_NONE;
+  QuantType quant_type = QUANT_NONE;
   int bit_num = 8;
   int min_quant_weight_size = 0;
   int min_quant_weight_channel = 16;

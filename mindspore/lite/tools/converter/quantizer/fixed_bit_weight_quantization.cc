@@ -21,7 +21,7 @@
 
 namespace mindspore::lite::quant {
 int FixedBitWeightQuantization::QuantFilter(const AnfNodePtr &parameter_node, const tensor::TensorPtr &weight,
-                                            const PrimitivePtr &primitive, schema::QuantType quant_type, int quant_max,
+                                            const PrimitivePtr &primitive, quant::QuantType quant_type, int quant_max,
                                             int quant_min, size_t bit_num, WeightQuantType weight_quant_type,
                                             TypeId quant_data_type, int index, int preferred_dim, bool symmetric,
                                             bool narrow_range) {
@@ -40,7 +40,7 @@ int FixedBitWeightQuantization::QuantFilter(const AnfNodePtr &parameter_node, co
 }
 
 int FixedBitWeightQuantization::StatisticsFilter(const tensor::TensorPtr &weight, const PrimitivePtr &primitive,
-                                                 schema::QuantType quant_type, int quant_max, int quant_min,
+                                                 quant::QuantType quant_type, int quant_max, int quant_min,
                                                  size_t bit_num, WeightQuantType weight_quant_type,
                                                  TypeId quant_data_type, int index, int preferred_dim, bool symmetric,
                                                  bool narrow_range) {

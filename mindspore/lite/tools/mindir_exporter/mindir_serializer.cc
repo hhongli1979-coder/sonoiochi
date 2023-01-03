@@ -183,8 +183,7 @@ int MindIRSerializer::ConvertQuantHolderToQuantizationParam(const FuncGraphPtr &
         return RET_OK;
       }
       auto quant_params_holder = GetCNodeQuantHolder(primitive);
-      if (quant_params_holder == nullptr ||
-          quant_params_holder->quant_type() == mindspore::schema::QuantType_QUANT_NONE) {
+      if (quant_params_holder == nullptr || quant_params_holder->quant_type() == quant::QUANT_NONE) {
         continue;
       }
 

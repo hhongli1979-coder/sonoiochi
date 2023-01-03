@@ -100,7 +100,7 @@ int PropagateQuantParamPass::ForwardTupleGetItem(const CNodePtr &cnode) {
                  << "'s output quant_params size: " << input_primitive_quant_holder->get_output_quant_params().size()
                  << ", but index: " << index;
   }
-  curr_quant_holder->set_quant_type(schema::QuantType_QUANT_ALL);
+  curr_quant_holder->set_quant_type(quant::QUANT_ALL);
   return RET_OK;
 }
 
