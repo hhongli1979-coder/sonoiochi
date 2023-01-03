@@ -15,6 +15,7 @@
  */
 
 #include <string>
+#include <map>
 #include <set>
 #include <vector>
 #include <algorithm>
@@ -595,6 +596,100 @@ template std::shared_ptr<abstract::AbstractCSRTensor> InferSparseAttr(const Prim
                                                                       const AbstractBasePtrList &args_spec_list);
 template std::shared_ptr<abstract::AbstractCOOTensor> InferSparseAttr(const PrimitivePtr &primitive,
                                                                       const AbstractBasePtrList &args_spec_list);
+
+template <typename T>
+AbstractBasePtr TensorToSequenceInfer(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+  MS_EXCEPTION_IF_NULL(primitive);
+  auto prim_name = primitive->name();
+  constexpr size_t input_len = 1;
+  constexpr size_t input_0_index = 0;
+  (void)CheckAndConvertUtils::CheckInteger("input number", SizeToLong(input_args.size()), kEqual, input_len, prim_name);
+
+  auto shape_ptr = CheckAndConvertUtils::GetTensorInputShape(prim_name, input_args, 0);
+  MS_EXCEPTION_IF_NULL(shape_ptr);
+  auto x_shape = shape_ptr->shape();
+  if (x_shape.size() != 1) {
+    MS_EXCEPTION(ValueError) << "For Primitive[" << prim_name << "], the input shape size must be 1, but got "
+                             << x_shape << ".";
+  }
+
+  auto x_type = input_args[input_0_index]->BuildType();
+  MS_EXCEPTION_IF_NULL(x_type);
+  if (!x_type->isa<TensorType>()) {
+    MS_EXCEPTION(TypeError) << "For Primitive[" << prim_name << "], the input must be a Tensor but got "
+                            << x_type->ToString() << ".";
+  }
+  auto tensor_type = x_type->cast<TensorTypePtr>();
+  const auto &element_type = tensor_type->element();
+  MS_EXCEPTION_IF_NULL(element_type);
+  AbstractBasePtrList abs_list;
+  if (IsDynamic(x_shape)) {
+    abs_list.push_back(std::make_shared<abstract::AbstractScalar>(kAnyValue, element_type));
+    auto abs = std::make_shared<T>(abs_list);
+    abs->CheckAndConvertToDynamicLenSequence();
+    return abs;
+  }
+  for (int64_t i = 0; i < x_shape[0]; i++) {
+    abs_list.push_back(std::make_shared<abstract::AbstractScalar>(kAnyValue, element_type));
+  }
+  auto abs = std::make_shared<T>(abs_list);
+  return abs;
+}
+
+template AbstractBasePtr TensorToSequenceInfer<abstract::AbstractList>(const PrimitivePtr &primitive,
+                                                                       const std::vector<AbstractBasePtr> &input_args);
+
+template AbstractBasePtr TensorToSequenceInfer<abstract::AbstractTuple>(const PrimitivePtr &primitive,
+                                                                        const std::vector<AbstractBasePtr> &input_args);
+
+template <typename T>
+T GetScalarValue(const std::string &op_name, const ValuePtr &elem) {
+  T res;
+  MS_EXCEPTION_IF_NULL(elem);
+  if (elem->isa<Int64Imm>()) {
+    auto elem_value = GetValue<int64_t>(elem);
+    res = static_cast<T>(elem_value);
+  } else if (elem->isa<Int32Imm>()) {
+    auto elem_value = GetValue<int32_t>(elem);
+    res = static_cast<T>(elem_value);
+  } else if (elem->isa<FP64Imm>()) {
+    auto elem_value = GetValue<double>(elem);
+    res = static_cast<T>(elem_value);
+  } else if (elem->isa<FP32Imm>()) {
+    auto elem_value = GetValue<float>(elem);
+    res = static_cast<T>(elem_value);
+  } else if (elem->isa<BoolImm>()) {
+    auto elem_value = GetValue<bool>(elem);
+    res = static_cast<T>(elem_value);
+  } else {
+    MS_EXCEPTION(TypeError) << "For op '" << op_name
+                            << "' the input must be [int32, int64, float32, float64, bool], but got " << elem->ToString();
+  }
+  return res;
+}
+
+template int64_t GetScalarValue(const std::string &op_name, const ValuePtr &elem);
+template int32_t GetScalarValue(const std::string &op_name, const ValuePtr &elem);
+template double GetScalarValue(const std::string &op_name, const ValuePtr &elem);
+template float GetScalarValue(const std::string &op_name, const ValuePtr &elem);
+template bool GetScalarValue(const std::string &op_name, const ValuePtr &elem);
+
+TypePtr HighPriorityType(const TypePtr &x_type, const TypePtr &y_type, const std::string &op_name) {
+  static std::map<TypeId, size_t> prio_map = {
+    {kNumberTypeFloat64, 1}, {kNumberTypeFloat32, 2}, {kNumberTypeInt64, 3}, {kNumberTypeInt32, 4},
+    {kNumberTypeBool, 5}};
+  auto x_iter = prio_map.find(x_type->type_id());
+  auto y_iter = prio_map.find(y_type->type_id());
+  if (x_iter == prio_map.end() || y_iter == prio_map.end()) {
+    MS_EXCEPTION(ValueError) << "For '" << op_name
+                             << "', the x and y type should be int or float, but got x type: " << x_type
+                             << " y type: " << y_type;
+  }
+  if (x_iter->second < y_iter->second) {
+    return x_type;
+  }
+  return y_type;
+}
 
 bool IsValueKnown(const ValuePtr &value) {
   // For now if the Abstract is a container of elements such as AbstractSequence and AbstractDictionary,
