@@ -1248,7 +1248,7 @@ void AnfRuntimeAlgorithm::InferShape(const CNodePtr &node, std::map<uint32_t, te
         auto real_abs = real_input->abstract();
         if (real_abs->isa<abstract::AbstractTensor>()) {
           real_abs->set_value(tensor_ptr);
-        } else if (real_abs->isa<abstract::AbstractTuple>()) {
+        } else if (real_abs->isa<abstract::AbstractTuple>() && (!common::AnfAlgo::IsDynamicSequence(real_input))) {
           auto tuple_get_item_index = common::AnfAlgo::GetTupleGetItemOutIndex(cnode_input->cast<CNodePtr>());
           auto abstract_tuple = real_abs->cast<abstract::AbstractTuplePtr>();
           MS_EXCEPTION_IF_NULL(abstract_tuple);
@@ -1705,5 +1705,16 @@ size_t AnfAlgo::GetInputElementNum(const AnfNodePtr &node) {
     }
   }
   return element_num;
+}
+
+void AnfAlgo::DisableDynamicLen(const AnfNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(node);
+  if (node->abstract() != nullptr && node->abstract()->isa<abstract::AbstractSequence>()) {
+    const auto &tuple_abs = node->abstract()->cast<abstract::AbstractSequencePtr>();
+    MS_EXCEPTION_IF_NULL(tuple_abs);
+    if (tuple_abs->dynamic_len()) {
+      tuple_abs->set_dynamic_len(false);
+    }
+  }
 }
 }  // namespace mindspore::session

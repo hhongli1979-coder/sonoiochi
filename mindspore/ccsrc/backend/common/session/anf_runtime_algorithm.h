@@ -220,6 +220,7 @@ class BACKEND_EXPORT AnfRuntimeAlgorithm {
   // Get all output infer data type.
   static std::vector<TypeId> GetAllOutputInferDataTypes(const AnfNodePtr &node);
   static size_t GetInputElementNum(const AnfNodePtr &node);
+  static void DisableDynamicLen(const AnfNodePtr &node);
 };
 }  // namespace session
 using AnfAlgo = session::AnfRuntimeAlgorithm;

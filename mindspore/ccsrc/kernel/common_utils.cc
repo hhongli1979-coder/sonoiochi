@@ -1907,6 +1907,8 @@ void UpdateNodeShape(const CNodePtr &cnode) {
   if (!kernel_mod->IsNeedRetrieveOutputShape()) {
     return;
   }
+
+  AnfAlgo::DisableDynamicLen(cnode);
   auto output_tensor = kernel_mod->RetrieveOutputShape();
   if (output_tensor.empty()) {
     return;

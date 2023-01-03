@@ -157,10 +157,20 @@ TensorPtr SequenceToTensor(const ValuePtr &value) {
     MS_LOG(WARNING) << "Empty sequence in sequence value:" << value->ToString();
     return std::make_shared<tensor::Tensor>();
   }
+  TensorPtr tensor;
+  MS_EXCEPTION_IF_NULL(values[0]->type());
   if (values[0]->type()->type_id() == TypeId::kNumberTypeInt64) {
-    return std::make_shared<tensor::Tensor>(GetValue<std::vector<int64_t>>(value), values[0]->type());
+    tensor = std::make_shared<tensor::Tensor>(GetValue<std::vector<int64_t>>(value), values[0]->type());
+  } else if (values[0]->type()->type_id() == TypeId::kNumberTypeInt32) {
+    tensor = std::make_shared<tensor::Tensor>(GetValue<std::vector<int32_t>>(value), values[0]->type());
+  } else {
+    tensor = std::make_shared<tensor::Tensor>();
   }
-  return std::make_shared<tensor::Tensor>();
+  MS_EXCEPTION_IF_NULL(tensor);
+  const auto &element_shape = std::make_shared<abstract::Shape>(ShapeVector({1}));
+  const auto &element_shapes = std::vector<abstract::BaseShapePtr>(values.size(), element_shape);
+  tensor->set_base_shape(std::make_shared<abstract::TupleShape>(element_shapes));
+  return tensor;
 }
 
 // Insert the front_node related tensor in the input_tensor.
@@ -175,7 +185,7 @@ void PushTensor(const VectorRef &args, const std::vector<AnfNodePtr> &parameters
   auto position = iter - parameters.begin();
 
   if (front_node != nullptr && front_node->abstract() != nullptr &&
-      common::AnfAlgo::IsDynamicSequence(front_node->abstract())) {
+      common::AnfAlgo::IsDynamicSequence(front_node)) {
     if (utils::isa<ValuePtr>(args[position])) {
       auto value = utils::cast<ValuePtr>(args[position]);
       MS_EXCEPTION_IF_NULL(value);
@@ -244,7 +254,7 @@ std::vector<std::vector<tensor::TensorPtr>> GetRunGraphInputs(const GraphCompile
     MS_EXCEPTION_IF_NULL(parameter);
     const auto &abs = parameter->abstract();
     MS_EXCEPTION_IF_NULL(abs);
-    if (abs->isa<abstract::AbstractTuple>() && (!common::AnfAlgo::IsDynamicSequence(abs))) {
+    if (abs->isa<abstract::AbstractTuple>() && (!common::AnfAlgo::IsDynamicSequence(parameter))) {
       MS_LOG(DEBUG) << "Fetch input tensor for tuple parameter:" << parameter->DebugString() << " in control flow.";
       PushTupleTensor(args, origin_parameters, parameter, parameter_with_index.second, &input_tensors);
     } else {
@@ -743,7 +753,7 @@ void MindRTBackendBase::ConstructOutputs(const AnfNodePtr &output_node,
   auto &output_abstract = output_node->abstract();
   MS_EXCEPTION_IF_NULL(output_abstract);
   // Wrap output to VectorRef if the output is tuple.
-  if (output_abstract->isa<abstract::AbstractTuple>()) {
+  if (output_abstract->isa<abstract::AbstractTuple>() && (!common::AnfAlgo::IsDynamicSequence(output_node))) {
     VectorRef output_tuple;
     for (size_t i = 0; i < outputs_num; ++i) {
       if (*output_position >= output_tensors.size()) {

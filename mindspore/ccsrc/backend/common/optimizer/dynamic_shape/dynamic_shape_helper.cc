@@ -183,7 +183,7 @@ void InferShape(const CNodePtr &cnode, std::map<uint32_t, tensor::TensorPtr> *de
       auto real_abs = real_input->abstract();
       if (real_abs->isa<abstract::AbstractTensor>()) {
         real_abs->set_value(out_tensor);
-      } else if (real_abs->isa<abstract::AbstractTuple>()) {
+      } else if (real_abs->isa<abstract::AbstractTuple>() && (!common::AnfAlgo::IsDynamicSequence(real_input))) {
         auto abstract_tuple = real_abs->cast<abstract::AbstractTuplePtr>();
         MS_EXCEPTION_IF_NULL(abstract_tuple);
         MS_EXCEPTION_IF_CHECK_FAIL((real_input_index < abstract_tuple->elements().size()), "Index is out of range.");

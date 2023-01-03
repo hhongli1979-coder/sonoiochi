@@ -136,7 +136,7 @@ std::vector<KernelWithIndex> GetAllOutputWithIndexInner(const AnfNodePtr &node) 
   // Output num must be exactly equal to the number of outputs of the node.
   size_t outputs_num = 1;
   if (AnfUtils::IsRealCNodeKernel(node)) {
-    if (node->abstract() != nullptr && common::AnfAlgo::IsDynamicSequence(node->abstract())) {
+    if (node->abstract() != nullptr && common::AnfAlgo::IsDynamicSequence(node)) {
       outputs_num = common::AnfAlgo::GetOutputNumByAbstract(node->abstract());
     } else {
       outputs_num = AnfUtils::GetOutputTensorNum(node);
@@ -189,7 +189,7 @@ bool IsNodeDynamicShape(const AnfNodePtr &node) {
   }
   auto cnode = node->cast<CNodePtr>();
   auto in_dynamic = AnfAlgo::IsNodeInputDynamicShape(cnode);
-  auto out_dynamic = AnfUtils::IsNodeOutputShapeDynamic(cnode);
+  auto out_dynamic = AnfAlgo::IsNodeOutputDynamicShape(cnode);
   if (in_dynamic && !AnfAlgo::HasNodeAttr(kAttrInputIsDynamicShape, cnode)) {
     AnfAlgo::SetNodeAttrSafely(kAttrInputIsDynamicShape, MakeValue(true), cnode);
     MS_LOG(DEBUG) << "Set Input Dynamic Shape Attr to Node:" << cnode->fullname_with_scope();
@@ -357,7 +357,8 @@ size_t AnfAlgo::GetOutputNumByAbstract(const AbstractBasePtr &node_abstract) {
   MS_EXCEPTION_IF_NULL(node_abstract);
   size_t result = 0;
 
-  if (!node_abstract->isa<abstract::AbstractSequence>() || IsDynamicSequence(node_abstract)) {
+  if (!node_abstract->isa<abstract::AbstractSequence>() ||
+      node_abstract->cast<abstract::AbstractSequencePtr>()->dynamic_len()) {
     return 1;
   }
 
@@ -887,7 +888,7 @@ bool AnfAlgo::IsTupleOutput(const AnfNodePtr &anf) {
     return false;
   }
 
-  if (anf->abstract() && IsDynamicSequence(anf->abstract())) {
+  if (anf->abstract() && IsDynamicSequence(anf)) {
     return false;
   }
 
@@ -1347,6 +1348,19 @@ ShapeVector AnfAlgo::GetOutputMaxShape(const AnfNodePtr &anf_node, size_t index)
   }
 }
 
+bool AnfAlgo::IsNodeOutputDynamicShape(const AnfNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(node);
+  auto base_shape = node->Shape();
+  if (base_shape == nullptr) {
+    MS_LOG(INFO) << "Invalid base shape, node: " << node->fullname_with_scope();
+    return false;
+  }
+  if (base_shape->isa<abstract::DynamicSequenceShape>()) {
+    return true;
+  }
+  return base_shape->IsDynamic();
+}
+
 bool AnfAlgo::IsNodeInputDynamicShape(const CNodePtr &anf_node_ptr) {
   MS_EXCEPTION_IF_NULL(anf_node_ptr);
   auto input_num = AnfAlgo::GetInputTensorNum(anf_node_ptr);
@@ -1380,6 +1394,8 @@ bool AnfAlgo::IsNodeInputDynamicShape(const CNodePtr &anf_node_ptr) {
       if (b_shp->IsDynamic()) {
         return true;
       }
+    } else if (base_shape->isa<abstract::DynamicSequenceShape>()) {
+      return true;
     }
   }
   return false;
@@ -1470,7 +1486,7 @@ void AnfAlgo::AddArgList(AbstractBasePtrList *args_spec_list, const AnfNodePtr &
   auto lock = AnfUtils::GetAbstractLock(real_input.get());
   auto real_abs = real_input->abstract();
   MS_EXCEPTION_IF_NULL(real_abs);
-  if (real_abs->isa<abstract::AbstractTuple>()) {
+  if (real_abs->isa<abstract::AbstractTuple>() && (!common::AnfAlgo::IsDynamicSequence(real_input))) {
     auto abs_tuple = real_abs->Clone()->cast<abstract::AbstractTuplePtr>();
     MS_EXCEPTION_IF_NULL(abs_tuple);
     MS_EXCEPTION_IF_CHECK_FAIL((real_input_index < abs_tuple->elements().size()), "Index is out of range.");
@@ -1667,7 +1683,7 @@ bool AnfAlgo::CheckAbsSparseTensor(const abstract::AbstractBasePtr &abs) {
   return abs->cast<abstract::AbstractSparseTensorPtr>() != nullptr;
 }
 
-TypeId AnfAlgo::GetSparseTypeIdAt(const AnfNodePtr &node, size_t idx) {
+TypeId AnfAlgo::GetSparseTypeIdAt(const AnfNodePtr& node, size_t idx) {
   if (CheckAbsType<abstract::AbstractSparseTensorPtr>(node)) {
     auto abs_sparse = node->abstract()->cast<abstract::AbstractSparseTensorPtr>();
     auto shape_idx = abs_sparse->size() - 1;
@@ -1680,7 +1696,7 @@ TypeId AnfAlgo::GetSparseTypeIdAt(const AnfNodePtr &node, size_t idx) {
   MS_LOG(EXCEPTION) << "Expect AbstractCSRTensor or AbstractCOOTensor, but got " << node->abstract()->ToString();
 }
 
-std::string AnfAlgo::GetTensorValueString(const tensor::TensorPtr &tensor) {
+std::string AnfAlgo::GetTensorValueString(const tensor::TensorPtr& tensor) {
   MS_EXCEPTION_IF_NULL(tensor);
   auto dtype = tensor->Dtype();
   MS_EXCEPTION_IF_NULL(dtype);
@@ -1699,32 +1715,45 @@ std::string AnfAlgo::GetTensorValueString(const tensor::TensorPtr &tensor) {
   };
 
   if (dtype->type_id() == kNumberTypeBool) {
-    fn(reinterpret_cast<bool *>(tensor->data_c()));
-  } else if (dtype->type_id() == kNumberTypeInt) {
-    fn(reinterpret_cast<int *>(tensor->data_c()));
-  } else if (dtype->type_id() == kNumberTypeInt8) {
-    fn(reinterpret_cast<int8_t *>(tensor->data_c()));
-  } else if (dtype->type_id() == kNumberTypeUInt8) {
-    fn(reinterpret_cast<uint8_t *>(tensor->data_c()));
-  } else if (dtype->type_id() == kNumberTypeInt16) {
-    fn(reinterpret_cast<int16_t *>(tensor->data_c()));
-  } else if (dtype->type_id() == kNumberTypeUInt16) {
-    fn(reinterpret_cast<uint16_t *>(tensor->data_c()));
-  } else if (dtype->type_id() == kNumberTypeInt32) {
-    fn(reinterpret_cast<int32_t *>(tensor->data_c()));
-  } else if (dtype->type_id() == kNumberTypeUInt32) {
-    fn(reinterpret_cast<uint32_t *>(tensor->data_c()));
-  } else if (dtype->type_id() == kNumberTypeInt64) {
-    fn(reinterpret_cast<int64_t *>(tensor->data_c()));
-  } else if (dtype->type_id() == kNumberTypeUInt64) {
-    fn(reinterpret_cast<uint64_t *>(tensor->data_c()));
-  } else if (dtype->type_id() == kNumberTypeFloat16) {
-    fn(reinterpret_cast<float16 *>(tensor->data_c()));
-  } else if (dtype->type_id() == kNumberTypeFloat64) {
-    fn(reinterpret_cast<double *>(tensor->data_c()));
-  } else if (dtype->type_id() == kNumberTypeFloat || dtype->type_id() == kNumberTypeFloat32) {
-    fn(reinterpret_cast<float *>(tensor->data_c()));
-  } else {
+    fn(reinterpret_cast<bool*>(tensor->data_c()));
+  }
+  else if (dtype->type_id() == kNumberTypeInt) {
+    fn(reinterpret_cast<int*>(tensor->data_c()));
+  }
+  else if (dtype->type_id() == kNumberTypeInt8) {
+    fn(reinterpret_cast<int8_t*>(tensor->data_c()));
+  }
+  else if (dtype->type_id() == kNumberTypeUInt8) {
+    fn(reinterpret_cast<uint8_t*>(tensor->data_c()));
+  }
+  else if (dtype->type_id() == kNumberTypeInt16) {
+    fn(reinterpret_cast<int16_t*>(tensor->data_c()));
+  }
+  else if (dtype->type_id() == kNumberTypeUInt16) {
+    fn(reinterpret_cast<uint16_t*>(tensor->data_c()));
+  }
+  else if (dtype->type_id() == kNumberTypeInt32) {
+    fn(reinterpret_cast<int32_t*>(tensor->data_c()));
+  }
+  else if (dtype->type_id() == kNumberTypeUInt32) {
+    fn(reinterpret_cast<uint32_t*>(tensor->data_c()));
+  }
+  else if (dtype->type_id() == kNumberTypeInt64) {
+    fn(reinterpret_cast<int64_t*>(tensor->data_c()));
+  }
+  else if (dtype->type_id() == kNumberTypeUInt64) {
+    fn(reinterpret_cast<uint64_t*>(tensor->data_c()));
+  }
+  else if (dtype->type_id() == kNumberTypeFloat16) {
+    fn(reinterpret_cast<float16*>(tensor->data_c()));
+  }
+  else if (dtype->type_id() == kNumberTypeFloat64) {
+    fn(reinterpret_cast<double*>(tensor->data_c()));
+  }
+  else if (dtype->type_id() == kNumberTypeFloat || dtype->type_id() == kNumberTypeFloat32) {
+    fn(reinterpret_cast<float*>(tensor->data_c()));
+  }
+  else {
     MS_LOG(EXCEPTION) << "The dtype of the constant input is " << dtype->ToString();
   }
   return buf.str();
@@ -1737,7 +1766,7 @@ abstract::AbstractBasePtr AnfAlgo::GetNodeAbstractByIndex(const AnfNodePtr &node
     return nullptr;
   }
 
-  if (index == 0 || (!abstract->isa<abstract::AbstractTuple>())) {
+  if (index == 0 || (!abstract->isa<abstract::AbstractTuple>()) || common::AnfAlgo::IsDynamicSequence(node)) {
     return abstract;
   }
 
@@ -1761,15 +1790,43 @@ std::string AnfAlgo::GetJitLevel(const FuncGraphPtr &func_graph) {
   return jit_level;
 }
 
-bool AnfAlgo::IsDynamicSequence(const abstract::AbstractBasePtr &abstract) {
-  MS_EXCEPTION_IF_NULL(abstract);
-  if (!abstract->isa<abstract::AbstractSequence>()) {
-    return false;
-  }
+bool AnfAlgo::IsDynamicSequence(const AnfNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(node);
+  const auto &is_dynamic_len_func = [&node]() {
+    const auto &abstract = node->abstract();
+    MS_EXCEPTION_IF_NULL(abstract);
+    if (!abstract->isa<abstract::AbstractSequence>()) {
+      return false;
+    }
 
-  const auto &sequence_abstract = abstract->cast<abstract::AbstractSequencePtr>();
-  MS_EXCEPTION_IF_NULL(sequence_abstract);
-  return sequence_abstract->dynamic_len();
+    const auto &sequence_abstract = abstract->cast<abstract::AbstractSequencePtr>();
+    MS_EXCEPTION_IF_NULL(sequence_abstract);
+    return sequence_abstract->dynamic_len();
+  };
+
+  if (node->isa<Parameter>()) {
+    const auto &parameter = node->cast<ParameterPtr>();
+    MS_EXCEPTION_IF_NULL(parameter);
+    if (parameter->dynamic_len()) {
+      return true;
+    }
+    bool is_dynamic = is_dynamic_len_func();
+    if (is_dynamic) {
+      parameter->set_dynamic_len(true);
+    }
+    return is_dynamic;
+  } else if (node->isa<CNode>()) {
+    const auto &cnode = node->cast<CNodePtr>();
+    MS_EXCEPTION_IF_NULL(cnode);
+    if (HasNodeAttr(kAttrDynamicLenName, cnode)) {
+      return GetBooleanAttr(node, kAttrDynamicLenName);
+    } else {
+      bool is_dynamic = is_dynamic_len_func();
+      AnfAlgo::SetNodeAttrSafely(kAttrDynamicLenName, MakeValue(is_dynamic), cnode);
+      return is_dynamic;
+    }
+  }
+  return false;
 }
 
 bool AnfAlgo::HasTupleInput(const CNodePtr &node) {
@@ -1791,7 +1848,7 @@ bool AnfAlgo::HasDynamicTupleInput(const CNodePtr &node) {
   for (size_t i = 0; i < input_num; ++i) {
     auto input_node = common::AnfAlgo::GetInputNode(node, i);
     MS_EXCEPTION_IF_NULL(input_node);
-    if (common::AnfAlgo::IsDynamicSequence(input_node->abstract())) {
+    if (common::AnfAlgo::IsDynamicSequence(input_node)) {
       return true;
     }
   }
