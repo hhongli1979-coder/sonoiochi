@@ -30,6 +30,24 @@
 
 namespace mindspore::expander::bprop {
 namespace {
+NodePtr ReduceSumWithCast(const BpropIRBuilder *ib, const NodePtr &dx, const std::vector<int64_t> &axis) {
+  NodePtr reduce_x = dx;
+  auto need_reduce = ib->NeedReduce(ib->GetShape(dx), axis, false);
+  if (need_reduce.first) {
+    auto dx_origin_dtypeptr = ib->GetDtype(dx);
+    auto dx_origin_dtype = dx_origin_dtypeptr->type_id();
+    if (dx_origin_dtype == TypeId::kNumberTypeInt16 || dx_origin_dtype == TypeId::kNumberTypeInt32 ||
+        dx_origin_dtype == TypeId::kNumberTypeInt64) {
+      auto dx_fp32 = ib->Cast(dx, kFloat32);
+      auto red = ib->Emit("ReduceSum", {dx_fp32, ib->Value(axis)}, {{"keep_dims", MakeValue(false)}});
+      reduce_x = ib->Cast(red, dx_origin_dtypeptr);
+    } else {
+      reduce_x = ib->Emit("ReduceSum", {dx, ib->Value(axis)}, {{"keep_dims", MakeValue(false)}});
+    }
+  }
+  return reduce_x;
+}
+
 static NodePtr ReduceSumWithCast(const BpropIRBuilder *ib, const NodePtr &dx, const std::vector<int64_t> &axis,
                                  const ShapeVector &shape_x) {
   auto reduce_x = dx;
@@ -47,6 +65,40 @@ static NodePtr ReduceSumWithCast(const BpropIRBuilder *ib, const NodePtr &dx, co
     }
   }
   return ib->Reshape(reduce_x, shape_x);
+}
+
+NodePtr SumGradReduceAxisWithCast(const BpropIRBuilder *ib, const NodePtr &dx, const NodePtr &axis) {
+  MS_EXCEPTION_IF_NULL(ib);
+  MS_EXCEPTION_IF_NULL(dx);
+  auto reduce_dx = dx;
+  auto dx_origin_dtype = dx->dtype();
+  MS_EXCEPTION_IF_NULL(dx_origin_dtype);
+  auto dx_origin_dtype_id = dx_origin_dtype->type_id();
+  bool need_cast = (dx_origin_dtype_id == kNumberTypeInt16 || dx_origin_dtype_id == kNumberTypeInt32 ||
+                    dx_origin_dtype_id == kNumberTypeInt64);
+  if (need_cast) {
+    reduce_dx = ib->Cast(reduce_dx, kFloat32);
+  }
+  reduce_dx =
+    ib->Emit("ReduceSum", {reduce_dx, axis}, {{"keep_dims", MakeValue(false)}, {"skip_mode", MakeValue(true)}});
+  if (need_cast) {
+    reduce_dx = ib->Cast(reduce_dx, dx_origin_dtype);
+  }
+  return reduce_dx;
+}
+
+NodePtrList DynBinopGradCommon(const BpropIRBuilder *ib, const NodePtr &x, const NodePtr &y, const NodePtr &dx,
+                               const NodePtr &dy) {
+  auto shape_of_x = ib->Emit("TensorShape", {x});
+  auto shape_of_y = ib->Emit("TensorShape", {y});
+  auto brod = ib->Emit("DynamicBroadcastGradientArgs", {shape_of_x, shape_of_y});
+  auto rx = ib->TupleGetItem(brod, 0);
+  auto ry = ib->TupleGetItem(brod, 1);
+  auto reduce_dx = SumGradReduceAxisWithCast(ib, dx, rx);
+  auto reduce_dy = SumGradReduceAxisWithCast(ib, dy, ry);
+  reduce_dx = ib->Reshape(reduce_dx, shape_of_x);
+  reduce_dy = ib->Reshape(reduce_dy, shape_of_y);
+  return {reduce_dx, reduce_dy};
 }
 
 void ComputeReduceIndex(const std::vector<int64_t> &x_rev, const std::vector<int64_t> &y_rev,
@@ -238,15 +290,29 @@ NodePtrList BinopGradCommon(const BpropIRBuilder *ib, const NodePtr &x, const No
   auto reduce_dx = dx;
   auto reduce_dy = dy;
 
-  std::vector<std::vector<int64_t>> bc_axis = BroadcastGradientArgs(shape_x, shape_y);
-  if (!bc_axis[0].empty()) {
-    reduce_dx = ReduceSumWithCast(ib, reduce_dx, bc_axis[0], shape_x);
+  if (!IsDynamic(shape_x) && !IsDynamic(shape_y)) {
+    std::vector<std::vector<int64_t>> bc_axis = BroadcastGradientArgs(shape_x, shape_y);
+    if (!bc_axis[0].empty()) {
+      reduce_dx = ReduceSumWithCast(ib, reduce_dx, bc_axis[0], shape_x);
+    }
+
+    if (!bc_axis[1].empty()) {
+      reduce_dy = ReduceSumWithCast(ib, reduce_dy, bc_axis[1], shape_y);
+    }
+    return {reduce_dx, reduce_dy};
   }
 
-  if (!bc_axis[1].empty()) {
-    reduce_dy = ReduceSumWithCast(ib, reduce_dy, bc_axis[1], shape_y);
+  if (shape_x.empty() || shape_y.empty()) {
+    // x or y is scalar
+    if (shape_x.empty()) {
+      reduce_dx = ReduceSumWithCast(ib, reduce_dx, std::vector<int64_t>{});
+    }
+    if (shape_y.empty()) {
+      reduce_dy = ReduceSumWithCast(ib, reduce_dy, std::vector<int64_t>{});
+    }
+    return {reduce_dx, reduce_dy};
   }
-  return {reduce_dx, reduce_dy};
+  return DynBinopGradCommon(ib, x, y, reduce_dx, reduce_dy);
 }
 
 NodePtrList BinopGradCommonWithShift(const BpropIRBuilder *ib, const NodePtr &x, const NodePtr &y, const NodePtr &dx,
