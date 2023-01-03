@@ -454,7 +454,7 @@ BACKEND_EXPORT KernelObjectType TypeIdToKernelObjectTypeForTupleUnfold(const Typ
 BACKEND_EXPORT std::vector<KernelObjectType> TypeIdToKernelObjectTypeForTupleUnfold(
   const std::vector<TypeId> &type_ids);
 BACKEND_EXPORT TypeId KernelObjectTypeToTypeId(const KernelObjectType &object_type);
-BACKEND_EXPORT KernelObjectType StringToKernelObjectType(const std::string &object_type);
+KernelObjectType StringToKernelObjectType(const std::string &object_type);
 BACKEND_EXPORT void UnfoldKernelBuildInfo(const CNodePtr &kernel_node);
 BACKEND_EXPORT void SetDynamicInputSizeAttr(const CNodePtr &cnode);
 BACKEND_EXPORT bool IsDynamicParamKernel(const std::string &op_name);
