@@ -283,7 +283,7 @@ bool TagUnfoldRaiseReduce(const std::shared_ptr<kernel::KernelBuildInfo> &kernel
   for (size_t input_index = 0; input_index < common::AnfAlgo::GetInputTensorNum(cnode); ++input_index) {
     auto input_node = cnode->inputs()[input_index + 1];
     size_t input_tuple_num = 1;
-    if (!dyn_input_sizes.empty() && dyn_input_sizes[input_index] > 0) {
+    if (!dyn_input_sizes.empty() && dyn_input_sizes[input_index] > 0 && common::AnfAlgo::IsTupleOutput(input_node)) {
       input_tuple_num = static_cast<size_t>(dyn_input_sizes[input_index]);
     }
 
