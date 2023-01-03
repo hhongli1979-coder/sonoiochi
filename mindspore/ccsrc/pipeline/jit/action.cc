@@ -22,6 +22,7 @@
 #include <set>
 #include <string>
 #include <functional>
+#include <exception>
 
 #include "ir/anf.h"
 #include "ir/func_graph_cloner.h"
@@ -322,6 +323,7 @@ FuncGraphPtr ProgramSpecialize(const ResourcePtr &resource, const FuncGraphPtr &
 typedef struct {
   const ResourcePtr *resource_;
   const AnalysisContextPtr *context_;
+  std::exception_ptr *exception_;
 } WinThreadParam;
 
 DWORD WINAPI WinThreadFunction(PVOID para) {
@@ -330,8 +332,13 @@ DWORD WINAPI WinThreadFunction(PVOID para) {
   MS_EXCEPTION_IF_NULL(p->context_);
   const ResourcePtr resource = *(p->resource_);
   const AnalysisContextPtr context = *(p->context_);
-  auto specialized_fg = ProgramSpecialize(resource, context->func_graph(), context);
-  resource->set_func_graph(specialized_fg);
+  auto exception_ptr = *(p->exception_);
+  try {
+    auto specialized_fg = ProgramSpecialize(resource, context->func_graph(), context);
+    resource->set_func_graph(specialized_fg);
+  } catch (...) {
+    exception_ptr = std::current_exception();
+  }
   return 0;
 }
 
@@ -341,8 +348,17 @@ inline void DoSpecialize(const ResourcePtr &resource, const abstract::AnalysisCo
   WinThreadParam param;
   param.resource_ = &resource;
   param.context_ = &context;
+  std::exception_ptr ex = nullptr;
+  param.exception_ = &ex;
   auto handle = CreateThread(NULL, stack_size, WinThreadFunction, &param, 0, NULL);
   WaitForSingleObject(handle, INFINITE);
+  if (ex != nullptr) {
+    try {
+      std::rethrow_exception(ex);
+    } catch (const std::exception &e) {
+      MS_LOG(EXCEPTION) << "Specialize failed in windows. Exception info:" << e.what();
+    }
+  }
   MS_LOG(INFO) << "Do specialize in windows os end";
 }
 
