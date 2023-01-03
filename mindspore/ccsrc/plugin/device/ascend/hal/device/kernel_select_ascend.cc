@@ -269,8 +269,6 @@ std::string PrintRaiseOrReducePrecisionSelectedInfo(
     buffer << " Reduce precision, node datatype: \n";
   } else if (KernelSelectStatus == kStatusRaisePrecision) {
     buffer << " Raise precision, node datatype: \n";
-  } else {
-    buffer << " Original precision, node datatype: \n";
   }
   GatherInputAndOutputInferType(buffer, cnode);
   buffer << ", select kernel:" << selected_kernel_build_info->ToString();
@@ -310,6 +308,19 @@ std::vector<std::shared_ptr<kernel::KernelBuildInfo>> FilteredKernelInfoByDtype(
   return result;
 }
 
+bool MatchObjectType(const kernel::KernelObjectType &node_object, const kernel::KernelObjectType &kernel_object) {
+  if (node_object == kernel_object) {
+    return true;
+  }
+
+  if ((node_object == kernel::TUPLE || node_object == kernel::TUPLE_UNFOLD) &&
+      (kernel_object == kernel::TENSOR || kernel_object == kernel::TUPLE_UNFOLD)) {
+    return true;
+  }
+
+  MS_LOG(INFO) << "Object mismatch. node object type : " << node_object << ", kernel object type: " << kernel_object;
+  return false;
+}
 // kernel:tuple, node:tuple  -> compare objecttype
 // kernel:tuple, node:tensor -> compare objecttype
 // kernel:tensor, node:tensor -> compare objecttype
@@ -334,8 +345,8 @@ bool MatchObjectType(const CNodePtr &cnode, kernel::KernelBuildInfo &kernel_buil
           return false;
         }
 
-        if (kernel::TypeIdToKernelObjectType(AnfAlgo::GetAbstractObjectType(item)) !=
-            kernel_inputs_object_type[kernel_input_index]) {
+        if (MatchObjectType(kernel::TypeIdToKernelObjectType(AnfAlgo::GetAbstractObjectType(item)),
+                            kernel_inputs_object_type[kernel_input_index])) {
           return false;
         }
 
@@ -344,7 +355,7 @@ bool MatchObjectType(const CNodePtr &cnode, kernel::KernelBuildInfo &kernel_buil
       new_input_object_types.push_back(kernel::KernelObjectType::TUPLE_UNFOLD);
 
     } else {
-      if (kernel_inputs_object_type[kernel_input_index] != node_inputs_object_type[input_index]) {
+      if (MatchObjectType(kernel_inputs_object_type[kernel_input_index], node_inputs_object_type[input_index])) {
         return false;
       }
       new_input_object_types.push_back(kernel_inputs_object_type[kernel_input_index]);
@@ -366,8 +377,8 @@ bool MatchObjectType(const CNodePtr &cnode, kernel::KernelBuildInfo &kernel_buil
     auto items = tuple_abs->elements();
     size_t output_index = 0;
     for (auto item : items) {
-      if (kernel::TypeIdToKernelObjectType(AnfAlgo::GetAbstractObjectType(item)) !=
-          kernel_outputs_object_type[output_index]) {
+      if (MatchObjectType(kernel::TypeIdToKernelObjectType(AnfAlgo::GetAbstractObjectType(item)),
+                          kernel_outputs_object_type[output_index])) {
         return false;
       }
       ++output_index;
@@ -757,13 +768,19 @@ KernelSelectStatus SetMatchedKernelInfo(const CNodePtr &kernel_node,
   }
 
   // filter object_type and adjust tuple_unfold condition
+  MS_LOG(DEBUG) << "Node " << kernel_node->fullname_with_scope() << "'s kernel info list size is "
+                << filtered_kernel_info_list.size() << " before object type matching";
   filtered_kernel_info_list = FilteredKernelInfoByObjectType(kernel_node, filtered_kernel_info_list);
+  MS_LOG(DEBUG) << "Node " << kernel_node->fullname_with_scope() << "'s kernel info list size is "
+                << filtered_kernel_info_list.size() << " after object type matching";
   if (filtered_kernel_info_list.empty()) {
     return kNoMatched;
   }
-  selected_kernel_info = ChooseMatchedKernelInfo(kernel_node, filtered_kernel_info_list);
 
-  MS_LOG(INFO) << PrintRaiseOrReducePrecisionSelectedInfo(kernel_node, selected_kernel_info, select_status);
+  selected_kernel_info = ChooseMatchedKernelInfo(kernel_node, filtered_kernel_info_list);
+  if (select_status == kStatusReducePrecision || kStatusReducePrecision == kStatusRaisePrecision) {
+    MS_LOG(INFO) << PrintRaiseOrReducePrecisionSelectedInfo(kernel_node, selected_kernel_info, select_status);
+  }
 
   // Set kernel build info to node
   MS_LOG(DEBUG) << "Current node: " << kernel_node->fullname_with_scope()
