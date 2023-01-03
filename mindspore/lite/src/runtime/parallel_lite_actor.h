@@ -47,6 +47,7 @@ class ParallelLiteActor : public LiteOpActor {
   void CheckReadyActors(const std::vector<size_t> &indices);
   void AddOutputDataCount();
   int KernelActorInit();
+  int ThreadNumOptInParallel();
 
  private:
   void DelKernelsActors();
@@ -79,7 +80,9 @@ class KernelsActor : public ActorBase {
       is_single_in_ = false;
     }
   }
+  const std::vector<size_t> &GetInActorIndexs() const { return in_actors_indexs_; }
   void SetOutActorIndexs(const std::vector<size_t> &out_indexs) { out_actors_indexs_ = out_indexs; }
+  const std::vector<size_t> &GetOutActorIndexs() const { return out_actors_indexs_; }
   bool GetReady() {
     if (is_single_in_) {
       return true;
@@ -92,6 +95,7 @@ class KernelsActor : public ActorBase {
   inline void ClearReady() { ready_ = 0; }
   void SetIsSignleIn(bool flag) { is_single_in_ = flag; }
   void SetHaveOutput(bool flag) { have_output_ = true; }
+  const std::vector<kernel::KernelExec *> &GetNodes() const { return nodes_; }
 
  private:
   // The op data.

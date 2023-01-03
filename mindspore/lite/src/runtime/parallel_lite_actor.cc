@@ -17,6 +17,7 @@
 #include "src/runtime/parallel_lite_actor.h"
 #include <utility>
 #include <algorithm>
+#include <map>
 #include "src/runtime/lite_mindrt.h"
 #include "mindrt/include/mindrt.hpp"
 #include "src/runtime/kernel_exec_util.h"
@@ -26,6 +27,144 @@
 #include "src/runtime/kernel/cpu/base/partial_fusion.h"
 
 namespace mindspore::lite {
+namespace {
+int ResetInvalidShapeTensor(std::vector<lite::Tensor *> *inputs, std::vector<lite::Tensor *> *malloc_tensors) {
+  bool invalid_inputs = false;
+  for (auto &input : *inputs) {
+    auto shape = input->shape();
+    if (shape.size() == 0) {
+      invalid_inputs = true;
+      break;
+    }
+    bool invalid_shape = false;
+    for (size_t i = 0; i < shape.size(); i++) {
+      if (shape[i] <= 0) {
+        shape[i] = 1;
+        invalid_shape = true;
+      }
+    }
+    if (invalid_shape) {
+      Tensor *tensor = new (std::nothrow) Tensor;
+      if (tensor == nullptr) {
+        MS_LOG(INFO) << "new Tensor failed.";
+        for (auto &dat : *malloc_tensors) {
+          delete dat;
+        }
+        malloc_tensors->clear();
+        return RET_MEMORY_FAILED;
+      }
+      tensor->set_shape(shape);
+      tensor->set_data_type(input->data_type());
+      malloc_tensors->push_back(tensor);
+      input = tensor;
+    }
+  }
+  if (invalid_inputs) {
+    for (auto &dat : *malloc_tensors) {
+      delete dat;
+    }
+    malloc_tensors->clear();
+    MS_LOG(INFO) << "invalid tensor inputs.";
+    return RET_NOT_SUPPORT;
+  }
+  return RET_OK;
+}
+
+int KernelExecInferShape(const kernel::KernelExec &node, std::vector<lite::Tensor *> *outputs,
+                         const std::vector<lite::Tensor *> &inputs = {}) {
+  auto parameter = node.op_parameter();
+  if (parameter == nullptr) {
+    MS_LOG(INFO) << "op parameter is nullptr.";
+    return RET_NULL_PTR;
+  }
+  std::vector<lite::Tensor *> temp_inputs(inputs.begin(), inputs.end());
+  std::vector<lite::Tensor *> malloc_inputs;
+  if (temp_inputs.size() == 0) {
+    temp_inputs = node.in_tensors();
+  }
+  int res = ResetInvalidShapeTensor(&temp_inputs, &malloc_inputs);
+  if (res != RET_OK) {
+    MS_LOG(INFO) << "ResetInvalidShapeTensor failed.";
+    return res;
+  }
+  auto origin_outputs = node.out_tensors();
+  for (size_t i = 0; i < origin_outputs.size(); i++) {
+    Tensor *tensor = new (std::nothrow) Tensor;
+    if (tensor == nullptr) {
+      MS_LOG(INFO) << "new Tensor failed.";
+      for (auto &input : malloc_inputs) {
+        delete input;
+      }
+      for (auto &output : *outputs) {
+        delete output;
+      }
+      outputs->clear();
+      return RET_MEMORY_FAILED;
+    }
+    outputs->push_back(tensor);
+  }
+  res = KernelInferShape(temp_inputs, *outputs, parameter);
+  for (auto &input : malloc_inputs) {
+    delete input;
+  }
+  if (res != RET_OK) {
+    MS_LOG(INFO) << "KernelInferShape failed.";
+    for (auto &output : *outputs) {
+      delete output;
+    }
+    outputs->clear();
+  }
+  return res;
+}
+
+int64_t CalKernelExecCost(const kernel::KernelExec &node, const std::vector<lite::Tensor *> &inputs) {
+  static const std::set<schema::PrimitiveType> cal_use_output_lists = {
+    schema::PrimitiveType_Sqrt,    schema::PrimitiveType_Stack,           schema::PrimitiveType_StridedSlice,
+    schema::PrimitiveType_BiasAdd, schema::PrimitiveType_Gather,          schema::PrimitiveType_Fill,
+    schema::PrimitiveType_Cast,    schema::PrimitiveType_LayerNormFusion, schema::PrimitiveType_OneHot};
+  static const std::set<schema::PrimitiveType> cal_use_input_lists = {schema::PrimitiveType_ReduceFusion};
+  static const std::set<schema::PrimitiveType> cal_const_lists = {
+    schema::PrimitiveType_ExpandDims, schema::PrimitiveType_Squeeze, schema::PrimitiveType_Unsqueeze,
+    schema::PrimitiveType_Flatten, schema::PrimitiveType_Reshape};
+  auto node_type = node.type();
+  if (cal_use_output_lists.find(node_type) != cal_use_output_lists.end()) {
+    std::vector<lite::Tensor *> outputs;
+    if (KernelExecInferShape(node, &outputs, inputs) != RET_OK) {
+      return -1;
+    }
+    size_t res = outputs.front()->Size();
+    for (auto &output : outputs) {
+      delete output;
+    }
+    return res;
+  } else if (cal_const_lists.find(node_type) != cal_const_lists.end()) {
+    return 1;
+  } else if (cal_use_input_lists.find(node_type) != cal_use_input_lists.end()) {
+    return inputs.front()->Size();
+  }
+  return -1;
+}
+
+void SetThreadLimitByCals(const std::map<schema::PrimitiveType, std::vector<std::pair<int, int64_t>>> &cals,
+                          const std::vector<std::shared_ptr<KernelsActor>> &kernels_actors, size_t thread_num) {
+  for (auto it : cals) {
+    if (it.second.size() > thread_num) {
+      int64_t cal_sum =
+        std::accumulate(it.second.begin(), it.second.end(), 0,
+                        [](int64_t sum, const std::pair<int, int64_t> &pair) { return sum + pair.second; });
+      MS_ASSERT(cal_sum > 0);
+      for (size_t i = 0; i < it.second.size() - thread_num; i++) {
+        MS_ASSERT(it.second[i].second > 0);
+        auto thread_limit = ceil((static_cast<float>(it.second[i].second) / cal_sum) * thread_num);
+        auto node = kernels_actors[it.second[i].first]->GetNodes().front();
+        MS_ASSERT(thread_limit > 0);
+        node->op_parameter()->thread_num_ = MSMIN(node->op_parameter()->thread_num_, thread_limit);
+      }
+    }
+  }
+}
+}  // namespace
+
 void ParallelLiteActor::RunOpData(OpData<lite::Tensor> *inputs, mindspore::OpContext<lite::Tensor> *context) {
   auto op_uuid = context->sequential_num_;
   input_op_datas_[op_uuid].push_back(inputs);
@@ -78,6 +217,77 @@ void ParallelLiteActor::DelKernelsActors() {
 }
 
 ParallelLiteActor::~ParallelLiteActor() { DelKernelsActors(); }
+
+int ParallelLiteActor::ThreadNumOptInParallel() {
+  auto thread_num = ctx_->thread_pool()->thread_num();
+  if (thread_num <= 0) {
+    MS_LOG(ERROR) << "thread_num invalid.";
+    return RET_ERROR;
+  }
+  if (begin_readly_indexs_.size() > thread_num) {
+    std::vector<size_t> cal_indexs(begin_readly_indexs_.begin(), begin_readly_indexs_.end());
+    std::map<schema::PrimitiveType, std::vector<std::pair<int, int64_t>>> cals;
+    for (auto index : cal_indexs) {
+      auto node = kernels_actors_[index]->GetNodes().front();
+      auto inputs = node->in_tensors();
+      std::vector<lite::Tensor *> malloc_tensors;
+      if (ResetInvalidShapeTensor(&inputs, &malloc_tensors) != RET_OK) {
+        continue;
+      }
+      auto cal_data = CalKernelExecCost(*node, inputs);
+      if (cal_data > 0) {
+        cals[node->type()].push_back(std::make_pair(index, cal_data));
+      }
+      for (auto &tensor : malloc_tensors) {
+        delete tensor;
+      }
+    }
+    SetThreadLimitByCals(cals, kernels_actors_, thread_num);
+  }
+  for (auto &actor : kernels_actors_) {
+    auto output_indexs = actor->GetOutActorIndexs();
+    if (output_indexs.size() <= thread_num) {
+      continue;
+    }
+    std::vector<size_t> cal_indexs;
+    for (auto index : output_indexs) {
+      if (kernels_actors_[index]->GetInActorIndexs().size() == 1) {
+        cal_indexs.push_back(index);
+      }
+    }
+    if (cal_indexs.size() <= thread_num) {
+      continue;
+    }
+    auto nodes = actor->GetNodes();
+    auto back_node = nodes[nodes.size() - 1];
+    std::vector<lite::Tensor *> outputs;
+    if (KernelExecInferShape(*back_node, &outputs) != RET_OK) {
+      continue;
+    }
+    auto origin_outputs = back_node->out_tensors();
+    std::map<schema::PrimitiveType, std::vector<std::pair<int, int64_t>>> cals;
+    for (auto index : cal_indexs) {
+      auto node = kernels_actors_[index]->GetNodes().front();
+      auto ins = node->in_tensors();
+      for (auto &in : ins) {
+        for (size_t j = 0; j < origin_outputs.size(); j++) {
+          if (origin_outputs[j] == in) {
+            in = outputs[j];
+          }
+        }
+      }
+      auto cal_data = CalKernelExecCost(*node, ins);
+      if (cal_data > 0) {
+        cals[node->type()].push_back(std::make_pair(index, cal_data));
+      }
+    }
+    for (auto &output : outputs) {
+      delete output;
+    }
+    SetThreadLimitByCals(cals, kernels_actors_, thread_num);
+  }
+  return RET_OK;
+}
 
 int ParallelLiteActor::KernelActorInit() {
   if (results_tensor_index_.size() != results_index_.size()) {
@@ -164,11 +374,11 @@ int ParallelLiteActor::KernelActorInit() {
   if (ret != RET_OK) {
     kernels_actors_.clear();
     this->SetBeginReadlyIndexs({});
-  } else {
-    this->SetBeginReadlyIndexs(split_kernels.graph_input);
+    MS_LOG(ERROR) << "KernelActorInit failed.";
+    return ret;
   }
-
-  return ret;
+  this->SetBeginReadlyIndexs(split_kernels.graph_input);
+  return ThreadNumOptInParallel();
 }
 
 int ParallelLiteActor::PostInit() {
