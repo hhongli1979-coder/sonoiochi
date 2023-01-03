@@ -39,6 +39,11 @@ class MS_CORE_API CppInfer : public ExpanderInfer {
   BaseShapePtr GetShape(const NodePtr &node) override;
   TypePtr GetDtype(const NodePtr &node) override;
 };
+
+class MS_CORE_API CppInferWithPartial : public CppInfer {
+ public:
+  void Infer(const NodePtr &node) override;
+};
 }  // namespace expander
 }  // namespace mindspore
 #endif  // MINDSPORE_CORE_EXPANDER_INFER_H_

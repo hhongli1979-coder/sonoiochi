@@ -84,10 +84,8 @@ void CppInfer::Infer(const NodePtr &node) {
                        });
   AbstractBasePtr result = nullptr;
   auto found = abstract::GetPrimitiveInferImpl(prim);
-  if (found.has_value()) {
-    auto infer = found.value();
-    MS_EXCEPTION_IF_CHECK_FAIL(infer.IsImplInferShapeAndType(), "There is no infer-abstract implement!");
-    result = infer.InferShapeAndType(nullptr, prim, abs_list);
+  if (found.has_value() && found.value().IsImplInferShapeAndType()) {
+    result = found.value().InferShapeAndType(nullptr, prim, abs_list);
   } else {
     auto iter = unreg_infer_map.find(prim);
     if (iter != unreg_infer_map.end()) {
@@ -111,6 +109,18 @@ TypePtr CppInfer::GetDtype(const NodePtr &node) {
   auto abs = node->get()->abstract();
   MS_EXCEPTION_IF_NULL(abs);
   return abs->BuildType();
+}
+
+void CppInferWithPartial::Infer(const NodePtr &node) {
+  if (!IsPrimitiveCNode(node->get(), prim::kPrimPartial)) {
+    CppInfer::Infer(node);
+    return;
+  }
+  auto cnode = node->get<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(cnode);
+  if (cnode->size() > 1) {
+    cnode->set_abstract(cnode->input(1)->abstract());
+  }
 }
 }  // namespace expander
 }  // namespace mindspore

@@ -34,6 +34,7 @@ class MS_CORE_API Emitter {
  public:
   Emitter(const FuncGraphPtr &func_graph, const ExpanderInferPtr &infer, const ScopePtr &scope = nullptr)
       : func_graph_(func_graph), infer_(infer), scope_(scope) {
+    MS_EXCEPTION_IF_NULL(func_graph);
     MS_EXCEPTION_IF_NULL(infer);
   }
 
@@ -141,7 +142,17 @@ class MS_CORE_API Emitter {
     return EmitValue(tensor_ptr);
   }
 
+  /// \brief get the ExpanderInferPtr
   ExpanderInferPtr infer() const { return infer_; }
+
+  using BlockFunc = std::function<NodePtrList(const Emitter *)>;
+  NodePtr IfThenElse(const NodePtr &cond, const BlockFunc &true_case, const BlockFunc &false_case) const {
+    return CtrlFlowBlock(this).IfThenElse(cond, true_case, false_case);
+  }
+
+  NodePtr While(const NodePtr &cond, const BlockFunc &while_body, const NodePtrList &modified_nodes) const {
+    return CtrlFlowBlock(this).While(cond, while_body, modified_nodes);
+  }
 
  protected:
   NodePtr NewNode(const AnfNodePtr &anfnode) const { return std::make_shared<Node>(anfnode, this); }
@@ -154,6 +165,21 @@ class MS_CORE_API Emitter {
     auto [lhs, rhs] = UnifyDtype2(a, b);
     return Emit(op, {lhs, rhs}, attrs);
   }
+
+  class CtrlFlowBlock {
+   public:
+    explicit CtrlFlowBlock(const Emitter *emitter) : emitter_(emitter) { MS_EXCEPTION_IF_NULL(emitter); }
+    ~CtrlFlowBlock() = default;
+    NodePtr IfThenElse(const NodePtr &cond, const BlockFunc &true_case, const BlockFunc &false_case);
+    NodePtr While(const NodePtr &cond, const BlockFunc &while_body_func, const NodePtrList &modified_nodes);
+
+   protected:
+    NodePtrList BuildSubgraph(const BlockFunc &func);
+
+    size_t output_num_{0};
+    const Emitter *emitter_;
+    abstract::AbstractBasePtr out_abstract_{nullptr};
+  };
 
   FuncGraphPtr func_graph_;
   ExpanderInferPtr infer_{nullptr};
