@@ -66,7 +66,9 @@ class TFModelParser : public converter::ModelParser {
   STATUS ConvertOps(const tensorflow::NodeDef &node_def,
                     const std::map<std::string, const tensorflow::NodeDef *> &tf_node_map,
                     const FuncGraphPtr &func_graph_ptr, std::unordered_map<std::string, AnfNodePtr> *anf_node_map);
-
+  STATUS ResetAbstractTensorToInt64(const std::vector<std::string> &input_names,
+                                    const std::map<std::string, const tensorflow::NodeDef *> &tf_node_map,
+                                    const std::unordered_map<std::string, AnfNodePtr> &anf_node_map);
   STATUS ProcessControlFlowOp(const CNodePtr &anf_node, const string &op_type, const tensorflow::NodeDef &node_def);
 
   std::set<std::string> GetAllNodeInputs();
@@ -111,6 +113,7 @@ class TFModelParser : public converter::ModelParser {
   std::vector<std::string> if_then_branch_name_;
   std::unordered_map<std::string, int> node_output_num_;
   std::map<CNodePtr, FuncGraphPtr> while_cond_map_, while_body_map_, if_then_map_, if_else_map_;
+  std::map<std::string, AbstractBasePtr> abstract_int64_vector_;
 };
 }  // namespace lite
 }  // namespace mindspore
