@@ -313,8 +313,13 @@ bool MatchObjectType(const kernel::KernelObjectType &node_object, const kernel::
     return true;
   }
 
-  if ((node_object == kernel::TUPLE || node_object == kernel::TUPLE_UNFOLD) &&
+  if ((node_object == kernel::TUPLE || node_object == kernel::TUPLE_UNFOLD || node_object == kernel::SCALAR) &&
       (kernel_object == kernel::TENSOR || kernel_object == kernel::TUPLE_UNFOLD)) {
+    return true;
+  }
+
+  // for monad output op such as labelset labelswitch labelgoto ...
+  if (node_object == kernel::UNKNOWN_TYPE && kernel_object == kernel::TENSOR) {
     return true;
   }
 
@@ -342,6 +347,8 @@ bool MatchObjectType(const CNodePtr &cnode, kernel::KernelBuildInfo &kernel_buil
       auto items = tuple_abs->elements();
       for (auto item : items) {
         if (kernel_input_index >= kernel_inputs_object_type.size()) {
+          MS_LOG(DEBUG) << "index is large equal than list size: " << kernel_input_index << " vs "
+                        << kernel_inputs_object_type.size();
           return false;
         }
 
@@ -355,7 +362,7 @@ bool MatchObjectType(const CNodePtr &cnode, kernel::KernelBuildInfo &kernel_buil
       new_input_object_types.push_back(kernel::KernelObjectType::TUPLE_UNFOLD);
 
     } else {
-      if (!MatchObjectType(kernel_inputs_object_type[kernel_input_index], node_inputs_object_type[input_index])) {
+      if (!MatchObjectType(node_inputs_object_type[input_index], kernel_inputs_object_type[kernel_input_index])) {
         return false;
       }
       new_input_object_types.push_back(kernel_inputs_object_type[kernel_input_index]);
@@ -363,6 +370,8 @@ bool MatchObjectType(const CNodePtr &cnode, kernel::KernelBuildInfo &kernel_buil
     }
   }
   if (kernel_input_index != kernel_inputs_object_type.size()) {
+    MS_LOG(DEBUG) << "index is not equal to list size: " << kernel_input_index << " vs "
+                  << kernel_inputs_object_type.size();
     return false;
   }
 
@@ -377,6 +386,11 @@ bool MatchObjectType(const CNodePtr &cnode, kernel::KernelBuildInfo &kernel_buil
     auto items = tuple_abs->elements();
     size_t output_index = 0;
     for (auto item : items) {
+      if (output_index >= kernel_outputs_object_type.size()) {
+        MS_LOG(DEBUG) << "index is large equal than list size: " << output_index << " vs "
+                      << kernel_outputs_object_type.size();
+        return false;
+      }
       if (!MatchObjectType(kernel::TypeIdToKernelObjectType(AnfAlgo::GetAbstractObjectType(item)),
                            kernel_outputs_object_type[output_index])) {
         return false;
@@ -385,7 +399,7 @@ bool MatchObjectType(const CNodePtr &cnode, kernel::KernelBuildInfo &kernel_buil
     }
     new_output_object_types = {kernel::KernelObjectType::TUPLE_UNFOLD};
   } else {
-    if (kernel::TypeIdToKernelObjectType(node_output_object_type) != kernel_outputs_object_type[0]) {
+    if (!MatchObjectType(kernel::TypeIdToKernelObjectType(node_output_object_type), kernel_outputs_object_type[0])) {
       return false;
     }
     new_output_object_types.push_back(kernel_outputs_object_type[0]);
