@@ -32,10 +32,14 @@ from mindspore.ops._primitive_cache import _get_cache_prim
 from mindspore._checkparam import Rel
 from mindspore._checkparam import Validator as validator
 from mindspore.ops.composite.multitype_ops._constexpr_utils import raise_value_error
-from mindspore.ops.operations.nn_ops import MaxUnpool2D, MaxUnpool3D
-from mindspore.ops.operations.nn_ops import FractionalMaxPoolWithFixedKsize, FractionalMaxPool3DWithFixedKsize
-from mindspore.ops.operations.nn_ops import PadV3
-from mindspore.ops.operations.nn_ops import ChannelShuffle
+from mindspore.ops.operations.nn_ops import (
+    MaxUnpool2D,
+    MaxUnpool3D,
+    FractionalMaxPoolWithFixedKsize,
+    FractionalMaxPool3DWithFixedKsize,
+    PadV3,
+    ChannelShuffle,
+)
 
 slice_ = P.Slice()
 fast_gelu_ = P.FastGeLU()
@@ -5497,6 +5501,41 @@ def msort(x):
     return ops.Sort(axis=0)(x)[0]
 
 
+def nth_element(input_x, n, reverse=False):
+    r"""
+    Finds values of the n-th order statistic for the last dimension.
+    If `input_x` is a vector (rank-1), finds the entries which is the nth-smallest value in
+    the vector and outputs their values as scalar tensor.
+    For matrices (resp. higher rank input), computes the entries which is the nth-smallest value in
+    each row (resp. vector along the last dimension). Thus, values.shape = input_x.shape[:-1].
+
+    Args:
+        input_x (Tensor): A Tensor. 1-D or higher with last dimension at least n+1.
+        n (Union[int, Tensor]):  If the n is a tensor, it should be a 0-D tensor, dtype is int32.
+          Valid range of n is [0, input_x.shape[-1]).
+        reverse (bool): An optional bool. Defaults to False. When set to True, find the nth-largest value
+          in the vector and vice versa. Default: False.
+
+    Returns:
+        Tensor, values.shape = input_x.shape[:-1]. The dtype is same to the `input_x`.
+
+    Raises:
+        TypeError: If the type of `input_x` is out of the valid list.
+        TypeError: If the n is not int32 or not a Tensor.
+        ValueError: If n is out of [0, input_x.shape[-1]).
+
+    Supported Platforms:
+         ``Ascend`` ``CPU`` ``GPU``
+
+    Examples:
+        >>> x = Tensor(np.array([[1, 2, 3], [4, 5, 6]]), mstype.int8)
+        >>> output = ops.nth_element(x, n=1)
+        >>> print(output)
+        [2 5]
+    """
+    return _get_cache_prim(P.NthElement)(reverse=reverse)(input_x, n)
+
+
 __all__ = [
     'adaptive_avg_pool1d',
     'adaptive_avg_pool2d',
@@ -5579,5 +5618,6 @@ __all__ = [
     'max_unpool3d',
     'mse_loss',
     'msort',
+    'nth_element',
 ]
 __all__.sort()

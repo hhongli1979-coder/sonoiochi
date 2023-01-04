@@ -137,6 +137,7 @@ from .array_func import (
     lstsq,
     mvlgamma,
     argsort,
+    invert_permutation,
 )
 from .parameter_func import (
     assign,
@@ -370,7 +371,11 @@ from .math_func import (
     roll,
     orgqr,
     sum,
-    matrix_exp
+    matrix_exp,
+    matrix_inverse,
+    lu_solve,
+    mod,
+    nextafter,
 )
 from .nn_func import (
     adaptive_avg_pool1d,
@@ -453,7 +458,8 @@ from .nn_func import (
     lp_pool1d,
     lp_pool2d,
     mse_loss,
-    msort
+    msort,
+    nth_element,
 )
 from .linalg_func import (
     svd,
@@ -612,6 +618,9 @@ from .clip_func import (
     clamp,
     clip,
 )
+from .data_flow_func import (
+    dynamic_stitch,
+)
 
 __all__ = []
 __all__.extend(array_func.__all__)
@@ -628,4 +637,5 @@ __all__.extend(spectral_func.__all__)
 __all__.extend(vmap_func.__all__)
 __all__.extend(sparse_unary_func.__all__)
 __all__.extend(clip_func.__all__)
+__all__.extend(data_flow_func.__all__)
 __all__.sort()

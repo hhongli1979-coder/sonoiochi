@@ -36,10 +36,12 @@ mindspore.ops
     mindspore.ops.fractional_max_pool2d
     mindspore.ops.fractional_max_pool3d
     mindspore.ops.interpolate
+    mindspore.ops.kl_div
     mindspore.ops.lp_pool1d
     mindspore.ops.lp_pool2d
     mindspore.ops.lrn
     mindspore.ops.margin_ranking_loss
+    mindspore.ops.matrix_set_diag
     mindspore.ops.max_pool3d
     mindspore.ops.max_unpool1d
     mindspore.ops.max_unpool2d
@@ -47,7 +49,7 @@ mindspore.ops
     mindspore.ops.multi_margin_loss
     mindspore.ops.multi_label_margin_loss
     mindspore.ops.multilabel_soft_margin_loss
-    mindspore.ops.kl_div
+    mindspore.ops.nth_element
     mindspore.ops.pad
     mindspore.ops.padding
     mindspore.ops.pdist
@@ -162,7 +164,11 @@ mindspore.ops
     mindspore.ops.is_complex
     mindspore.ops.is_floating_point
     mindspore.ops.less_equal
-    mindspore.ops.matrix_exp
+    mindspore.ops.lu_solve
+    mindspore.ops.matrix_exp    
+    mindspore.ops.matrix_inverse
+    mindspore.ops.mod
+    mindspore.ops.nextafter
     mindspore.ops.pinv
 
 逐元素运算
@@ -452,6 +458,7 @@ Array操作
     mindspore.ops.inplace_add
     mindspore.ops.inplace_sub
     mindspore.ops.inplace_update
+    mindspore.ops.invert_permutation
     mindspore.ops.masked_fill
     mindspore.ops.masked_select
     mindspore.ops.matrix_band_part
@@ -690,3 +697,13 @@ CSR函数
 
     mindspore.ops.bartlett_window
     mindspore.ops.blackman_window
+
+数据流函数
+----------------
+
+.. mscnplatformautosummary::
+    :toctree: ops
+    :nosignatures:
+    :template: classtemplate.rst
+
+    mindspore.ops.dynamic_stitch

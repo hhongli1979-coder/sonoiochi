@@ -185,6 +185,7 @@
     mindspore.Tensor.logit
     mindspore.Tensor.logsumexp
     mindspore.Tensor.long
+    mindspore.Tensor.lu_solve
     mindspore.Tensor.masked_fill
     mindspore.Tensor.masked_select
     mindspore.Tensor.matrix_determinant
@@ -195,6 +196,7 @@
     mindspore.Tensor.min
     mindspore.Tensor.minimum
     mindspore.Tensor.mm
+    mindspore.Tensor.mod
     mindspore.Tensor.msort
     mindspore.Tensor.mT
     mindspore.Tensor.multiply

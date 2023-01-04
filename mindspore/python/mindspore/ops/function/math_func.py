@@ -68,6 +68,10 @@ from mindspore.ops.operations.math_ops import (
     Igammac,
     Polar,
     Angle,
+    MatrixInverse,
+    LuSolve,
+    Mod,
+    NextAfter,
 )
 from mindspore.common.tensor import Tensor
 from mindspore._checkparam import Validator as validator
@@ -9607,6 +9611,186 @@ def sum(x, dim=None, keepdim=False, *, dtype=None):
     return out
 
 
+def matrix_inverse(input, adjoint=False):
+    r"""
+    Returns the inverse of the input matrix. If the matrix is irreversible, an error may be reported or an unknown
+    result may be returned.
+
+    Note:
+        The parameter 'adjoint' is only supporting False right now, because complex number is not
+        supported at present.
+
+    Args:
+        input (Tensor): A matrix to be calculated. The matrix must be at least two dimensions, and the last two
+          dimensions must be the same size.
+        adjoint (bool) : An optional bool. Default: False.
+
+    Returns:
+        Tensor, has the same type and shape as input `input`.
+
+    Raises:
+        TypeError: If `adjoint` is not a bool.
+        TypeError: If `input` is not a Tensor.
+        ValueError: If the last two dimensions of `input` is not same size.
+        ValueError: If the dimension of `input` is less than 2.
+
+    Supported Platforms:
+        ``CPU`` ``GPU``
+
+    Examples:
+        >>> x = Tensor(np.array([[[-0.710504  , -1.1207525],
+        ...                       [-1.7651395 , -1.7576632]],
+        ...                      [[ 0.52412605,  1.9070215],
+        ...                       [ 1.3384849 ,  1.4274558]]]), mindspore.float32)
+        >>> output = ops.matrix_inverse(x)
+        >>> print(output)
+        [[[ 2.4095478  -1.5364188 ]
+          [-2.419797    0.9740167 ]]
+         [[-0.79111797  1.0569006 ]
+          [ 0.74180895 -0.2904787 ]]]
+    """
+    return _get_cache_prim(MatrixInverse)(adjoint=adjoint)(input)
+
+
+def lu_solve(b, LU_data, LU_pivots):
+    r"""
+    Return the solution of the linear equation Ax = b.
+
+    Note:
+        The batch dimensions of `LU_pivots` must match the batch dimensions of `LU_data`, the size of the
+        dimension and the number of each dimension must be the same. For example, `LU_data` is (3, 3, 2, 2),
+        `LU_pivots` is (3, 3, 2), `LU_data`'s batch dimensions is (3, 3), `LU_pivots`'s batch dimensions is (3, 3).
+
+        The batch dimensions of `LU_data` must match the batch dimensions of `b`, the batch dimensions may have
+        different sizes, from right to left, the corresponding dimensions must be equal. For example, `LU_data`
+        is (3, 3, 2, 2) `b` is (2, 3, 3, 2, 1), `LU_data`'s batch dimensions is (3, 3), `b`'s batch dimensions
+        is (2, 3, 3).
+
+    Args:
+        b (Tensor): The input is a tensor of size (*, m, k), where * is batch dimensions, with data type
+          float32, float16.
+        LU_data (Tensor): The input is a tensor of size (*, m, m), where * is batch dimensions, that can
+          be decomposed into an upper
+          triangular matrix U and a lower triangular matrix L, with data type float32, float16.
+        LU_pivots (Tensor): The input is a tensor of size (*, m), where * is batch dimensions, that can
+          be converted to a permutation matrix P, with data type int32.
+
+    Returns:
+        Tensor, the same data type as the `b` and `LU_data`.
+
+    Raises:
+        TypeError: If dtype of `b` or `LU_data` is not one of: float32, float16.
+        TypeError: If dtype of `LU_pivots` is not: int32.
+        TypeError: If `b`, `LU_data` or `LU_pivots` is not Tensor.
+        TypeError: If dtype of `b` is not same as dtype of `LU_data`.
+        ValueError: If the batch dimensions of `LU_pivots` does not match the batch dimensions of `LU_data`.
+        ValueError: If `b` dimension less than 2, `LU_data` dimension less than 2 or `LU_pivots` dimension
+          less than 1.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU``
+
+    Examples:
+        >>> b = Tensor(np.array([[1], [3], [3]]), mindspore.float32)
+        >>> lu_data = Tensor(np.array([[2, 1, 1], [0.5, 1, 1.5], [0.5, 0, 2.5]]), mindspore.float32)
+        >>> lu_pivots = Tensor(np.array([2, 2, 3]), mindspore.int32)
+        >>> y = ops.lu_solve(b, lu_data, lu_pivots)
+        >>> print(y)
+        [[ 1.9000002]
+         [-1.4000001]
+         [ 0.6      ]]
+    """
+    return _get_cache_prim(LuSolve)()(b, LU_data, LU_pivots)
+
+
+def mod(x, y):
+    r"""
+    Computes the remainder of dividing the first input tensor by the second input tensor element-wise.
+
+    Inputs of `x` and `y` comply with the implicit type conversion rules to make the data types consistent.
+    The inputs must be two tensors or one tensor and one scalar. When the inputs are two tensors,
+    both dtypes cannot be bool, and the shapes of them could be broadcast. When the inputs are one tensor
+    and one scalar, the scalar could only be a constant.
+
+    .. math::
+
+        out_{i} = x_{i} \text{ % } y_{i}
+
+    .. warning::
+        - The input data does not support 0.
+        - When the elements of input exceed 2048, the accuracy of operator cannot guarantee the requirement of
+          double thousandths in the mini form.
+        - Due to different architectures, the calculation results of this operator on NPU and CPU may be inconsistent.
+        - If shape is expressed as (D1,D2... ,Dn), then D1\*D2... \*DN<=1000000,n<=8.
+
+    Args:
+        x (Union[Tensor, numbers.Number, bool]): The first input is a number, a bool
+          or a tensor whose data type is number.
+        y (Union[Tensor, numbers.Number, bool]): When the first input is a tensor, The second input
+          could be a number, a bool or a tensor whose data type is number. When the first input is a number or a bool
+          the second input must be a tensor whose data type is number.
+
+    Returns:
+        Tensor, the shape is the same as the one after broadcasting,
+        and the data type is the one with higher precision or higher digits among the two inputs.
+
+    Raises:
+        TypeError: If neither `x` nor `y` is one of the following: Tensor, number, bool.
+        TypeError: If neither `x` nor `y` is a Tensor.
+        ValueError: If the shape `x` and `y` cannot be broadcasted to each other.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU`` ``GPU``
+
+    Examples:
+        >>> x = Tensor(np.array([-4.0, 5.0, 6.0]), mindspore.float32)
+        >>> y = Tensor(np.array([3.0, 2.0, 3.0]), mindspore.float32)
+        >>> output = ops.mod(x, y)
+        >>> print(output)
+        [-1.  1.  0.]
+    """
+    return _get_cache_prim(Mod)()(x, y)
+
+
+def nextafter(x1, x2):
+    r"""
+    Returns the next representable value after the given first number in the direction of given second number.
+
+    .. math::
+
+        out_{i} =  nextafter{x1_{i}, x2_{i}}
+
+    Args:
+        x1 (Tensor): The shape of tensor is
+          :math:`(N,*)` where :math:`*` means, any number of additional dimensions.
+          Must be one of the following types: float32, float64.
+
+        x2 (Tensor): The shape of tensor is
+          :math:`(N,*)` where :math:`*` means, any number of additional dimensions.
+          Must be one of the following types: float32, float64.
+
+    Returns:
+        Tensor, has the same shape and data type as `x1`.
+
+    Raises:
+        TypeError: If neither `x1` nor `x2` is a Tensor.
+        TypeError: If the dtype of input is not one of: float32, float64.
+        TypeError: If the dtypes of two inputs are not same.
+        ValueError: If `x1`'s shape is not the same as `x2`.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU`` ``GPU``
+
+    Examples:
+        >>> x1 = Tensor(np.asarray([0.0]), mindspore.float32)
+        >>> x2 = Tensor(np.asarray([0.1]), mindspore.float32)
+        >>> output = ops.nextafter(x1, x2)
+        >>> print(output)
+        [1.e-45]
+    """
+    return _get_cache_prim(NextAfter)()(x1, x2)
+
+
 __all__ = [
     'addn',
     'absolute',
@@ -9831,6 +10015,10 @@ __all__ = [
     'imag',
     'roll',
     'sum',
-    'matrix_exp'
+    'matrix_exp',
+    'matrix_inverse',
+    'lu_solve',
+    'mod',
+    'nextafter',
 ]
 __all__.sort()

@@ -46,7 +46,8 @@ from mindspore.ops.operations.array_ops import (
     Lstsq,
     Mvlgamma,
     CountNonZero,
-    Tril
+    Tril,
+    InvertPermutation,
 )
 from mindspore.ops.operations.array_ops import TensorScatterElements
 from mindspore.common import Tensor
@@ -5879,6 +5880,46 @@ def count_nonzero(x, dims=None):
     return count_nonzero_(x)
 
 
+def invert_permutation(x):
+    r"""
+    Computes the inverse of an index permutation.
+
+    This operator is mainly used to calculate the inverse of index permutation.
+    It requires a 1-dimensional integer tensor `x`, which represents the index of a zero-based array,
+    and exchanges each value with its index position. In other words, for output tensor y and input tensor `x`,
+    this operation calculates the following values:
+
+    :math:`y[x[i]] = i, \quad i \in [0, 1, \ldots, \text{len}(x)-1]`.
+
+    Note:
+        These values must include 0. There must be no duplicate values and the
+        values can not be negative.
+
+    Args:
+        x (Union(tuple[int], list[int])): The input is constructed by multiple
+          integers, i.e., :math:`(y_1, y_2, ..., y_S)` representing the indices.
+          The values must include 0. There can be no duplicate values or negative values.
+          Only constant value is allowed. The maximum value must be equal to length of `x`.
+
+    Returns:
+        tuple[int]. It has the same length as the input.
+
+    Raises:
+        TypeError: If `x` is neither tuple nor list.
+        TypeError: If element of `x` is not an int.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU`` ``GPU``
+
+    Examples:
+        >>> x = (3, 4, 0, 2, 1)
+        >>> output = ops.invert_permutation(x)
+        >>> print(output)
+        (2, 4, 3, 0, 1)
+    """
+    return _get_cache_prim(InvertPermutation)()(x)
+
+
 __all__ = [
     'unique',
     'unique_with_pad',
@@ -5989,6 +6030,7 @@ __all__ = [
     'diagonal',
     'lstsq',
     'mvlgamma',
-    'argsort'
+    'argsort',
+    'invert_permutation',
 ]
 __all__.sort()
