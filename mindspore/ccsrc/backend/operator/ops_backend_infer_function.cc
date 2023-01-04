@@ -64,10 +64,6 @@ static PrimitiveEvalImplMap prim_backend_eval_implement_map{
   {prim::kPrimConcatD, R{InferImplConcat, nullptr, true}},
   {prim::kPrimApplyAdamD, R{ops::ApplyAdamInferFunc, nullptr, true}},
   {prim::kPrimSparseApplyProximalAdagradD, R{ops::SparseApplyProximalAdagradInfer, nullptr, true}},
-  {prim::kPrimCast, R{InferImplCast, nullptr, true}},                  // remove when Cast core/ops infer ready
-  {prim::kPrimBroadcast, R{InferImplBroadcast, nullptr, true}},        // remove when Broadcast core/ops infer ready
-  {prim::kPrimAllGather, R{InferImplAllGather, nullptr, true}},        // remove when AllGather core/ops infer ready
-  {prim::kPrimConcatOffset, R{InferImplConcatOffset, nullptr, true}},  // remove when ConcatOffset core/ops infer ready
   {prim::kPrimTransData, R{InferImplTransData, nullptr, true}},
   {prim::kPrimAdamApplyOne, R{InferImplAdamApplyOne, nullptr, true}},
   {prim::kPrimAdamApplyOneWithDecay, R{InferImplAdamApplyOneWithDecay, nullptr, true}},
