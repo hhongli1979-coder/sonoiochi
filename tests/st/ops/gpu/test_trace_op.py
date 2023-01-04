@@ -17,10 +17,11 @@ import numpy as np
 import pytest
 import mindspore.context as context
 import mindspore.nn as nn
-import mindspore as ms
 import mindspore.ops.operations.math_ops as P
 from mindspore import Tensor
 from mindspore.common.api import jit
+from mindspore.ops import functional as F
+from mindspore.common import dtype as mstype
 
 
 class TraceNet(nn.Cell):
@@ -46,10 +47,10 @@ def test_trace_dyn():
     context.set_context(mode=context.GRAPH_MODE, device_target='GPU')
     net = TraceNet()
 
-    x_dyn = Tensor(shape=[None, None], dtype=ms.float32)
+    x_dyn = Tensor(shape=[None, None], dtype=mstype.float32)
     net.set_inputs(x_dyn)
 
-    x = Tensor([[1, 2, 3], [4, 5, 6], [7, 8, 9]], dtype=ms.float32)
+    x = Tensor([[1, 2, 3], [4, 5, 6], [7, 8, 9]], dtype=mstype.float32)
     out = net(x)
 
     expect_shape = ()
@@ -93,3 +94,26 @@ def test_trace_2d_double():
         y = net(x)
         trace_expect = np.trace(input_x).astype(np.double)
         assert (y.asnumpy() == trace_expect).all()
+
+
+class TraceFuncNet(nn.Cell):
+    def construct(self, x):
+        return F.ravel(x)
+
+
+@pytest.mark.level1
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.env_onecard
+@pytest.mark.parametrize('mode', [context.GRAPH_MODE, context.PYNATIVE_MODE])
+def test_trace_margin_loss_functional_api_modes(mode):
+    """
+    Feature: Test trace functional api.
+    Description: Test trace functional api for Graph and PyNative modes.
+    Expectation: The result match the expect value.
+    """
+    context.set_context(mode=mode, device_target="GPU")
+    x = Tensor([[1, 2, 3], [4, 5, 6], [7, 8, 9]], mstype.float32)
+    net = TraceFuncNet()
+    output = net(x)
+    expected = np.array([15.], np.float32)
+    np.testing.assert_array_equal(output.asnumpy(), expected)
