@@ -37,6 +37,8 @@ struct Common {
   static tensor::TensorPtr GetTensorFromParam(const AnfNodePtr &param_node);
   static void SetForwardOutputFlag(const ValuePtr &v);
   static void DumpGraphIR(const std::string &filename, const FuncGraphPtr &graph);
+  static TypeId GetTypeFromAbstract(const abstract::AbstractBasePtr &abs);
+  static ShapeVector GetShapeFromAbstract(const abstract::AbstractBasePtr &abs);
   static std::shared_ptr<PyNativeExecutor> GetPyNativeExecutor();
 };
 

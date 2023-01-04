@@ -82,25 +82,24 @@ std::string GetFnInfoByPyObj(const py::object &obj) {
   return (module_name + "_" + fn_name + "_" + filename + "_" + code_lineno);
 }
 
-InputArgsInfoPtr ParsePyArgsToInputArgsInfo(const py::object &obj, const py::args &args, size_t obj_order,
-                                            bool is_grad_top_cell, bool is_high_order_top_cell) {
-  bool has_custom_bprop = py::hasattr(obj, parse::CUSTOM_BPROP_NAME);
+void ParsePyArgsToInputArgsInfo(const InputArgsInfoPtr &input_args_info, const py::object &obj, const py::args &args) {
+  MS_EXCEPTION_IF_NULL(input_args_info);
+  input_args_info->has_custom_bprop = py::hasattr(obj, parse::CUSTOM_BPROP_NAME);
+  bool is_top_cell = input_args_info->is_grad_topest_cell || input_args_info->is_high_order_top_cell;
   std::string obj_id;
-  if (!py::isinstance<Cell>(obj) && (is_grad_top_cell || is_high_order_top_cell)) {
+  if (!py::isinstance<Cell>(obj) && is_top_cell) {
     obj_id = GetFnInfoByPyObj(obj);
   } else {
     obj_id = PyNativeAlgo::PyParser::GetIdByPyObj(obj);
   }
-
-  const auto &input_args_info =
-    std::make_shared<InputArgsInfo>(is_grad_top_cell, is_high_order_top_cell, has_custom_bprop, args.size(), obj_id);
-  for (size_t i = 0; i < args.size(); i++) {
+  input_args_info->input_size = args.size();
+  for (size_t i = 0; i < input_args_info->input_size; i++) {
     const auto &id = PyNativeAlgo::PyParser::GetIdByPyObj(args[i]);
     (void)input_args_info->input_arg_id_vec.emplace_back(id);
   }
   // Only the top cell requires value conversion
-  if (is_grad_top_cell || is_high_order_top_cell) {
-    for (size_t i = 0; i < args.size(); ++i) {
+  if (is_top_cell || input_args_info->grad_is_running) {
+    for (size_t i = 0; i < input_args_info->input_size; ++i) {
       input_args_info->input_args_id += input_args_info->input_arg_id_vec[i] + "_";
       const auto &v = PyNativeAlgo::DataConvert::PyObjToValue(args[i]);
       (void)input_args_info->input_arg_value_vec.emplace_back(v);
@@ -108,10 +107,8 @@ InputArgsInfoPtr ParsePyArgsToInputArgsInfo(const py::object &obj, const py::arg
     pipeline::CheckArgsValid(obj, args);
   }
   input_args_info->cell_id = GetCellId(obj, args, input_args_info);
-  input_args_info->obj_order_id = input_args_info->cell_id + '_' + std::to_string(obj_order);
-  MS_LOG(DEBUG) << "Cell_id is " << input_args_info->cell_id << ", is grad top cell "
-                << (is_grad_top_cell || is_high_order_top_cell);
-  return input_args_info;
+  input_args_info->obj_order_id = input_args_info->cell_id + '_' + std::to_string(input_args_info->obj_order);
+  MS_LOG(DEBUG) << "Cell_id is " << input_args_info->cell_id << ", is grad top cell " << is_top_cell;
 }
 
 AnfNodePtr GetNonTensorInput(const ValuePtr &v, const std::string &obj_id) {
@@ -337,7 +334,7 @@ FuncGraphPtr BpropGraphFinalOpt(const FuncGraphPtr &bprop_graph, bool need_renor
   auto manager = resource->manager();
   MS_EXCEPTION_IF_NULL(manager);
   manager->AddFuncGraph(bprop_graph);
-  auto after_opt_bg = pipeline::BpropGraphFinalOptPass(resource);
+  auto after_opt_bg = pipeline::OptGradGraphPass(resource);
   PyNativeAlgo::Common::DumpGraphIR("after_final_opt.ir", after_opt_bg);
   return after_opt_bg;
 }
@@ -444,10 +441,12 @@ void GradExecutor::HandleInputArgsForTopCell(const InputArgsInfoPtr &input_args_
   MS_EXCEPTION_IF_NULL(input_args_info);
   if (is_bprop_top) {
     // Convert input args to parameters for top cell graph in bprop.
-    for (auto &id : input_args_info->input_arg_id_vec) {
+    for (size_t i = 0; i < input_args_info->input_size; ++i) {
       auto new_param = curr_g()->add_parameter();
-      MS_LOG(DEBUG) << "Top bprop graph set input parameter " << id;
-      top_cell()->SetParamNodeMapInGraphInfoMap(id, new_param);
+      MS_EXCEPTION_IF_NULL(input_args_info->input_arg_value_vec[i]);
+      new_param->set_abstract(input_args_info->input_arg_value_vec[i]->ToAbstract()->Broaden());
+      top_cell()->SetParamNodeMapInGraphInfoMap(input_args_info->input_arg_id_vec[i], new_param);
+      MS_LOG(DEBUG) << "Top bprop graph set input parameter " << input_args_info->input_arg_id_vec;
     }
     return;
   }
@@ -520,8 +519,11 @@ void GradExecutor::NewGraphInner(const py::object &obj, const py::args &args) {
 }
 
 InputArgsInfoPtr GradExecutor::GetInputArgsInfo(const py::object &obj, const py::args &args) {
-  auto input_args_info =
-    ParsePyArgsToInputArgsInfo(obj, args, obj_order_++, input_args_info_stack_.empty(), is_high_order_top_cell());
+  const auto &input_args_info =
+    std::make_shared<InputArgsInfo>(input_args_info_stack_.empty(), is_high_order_top_cell(),
+                                    use_dynamic_shape_process_, grad_is_running_, obj_order_++);
+  ParsePyArgsToInputArgsInfo(input_args_info, obj, args);
+
   if (input_args_info->has_custom_bprop) {
     custom_bprop_cell_count_ += 1;
     input_args_info->custom_bprop_cell_count = custom_bprop_cell_count_;
@@ -535,8 +537,6 @@ InputArgsInfoPtr GradExecutor::GetInputArgsInfo(const py::object &obj, const py:
     input_args_info->already_run_cell_id = GetAlreadyRunCellId(input_args_info->obj_id);
   }
   input_args_info->grad_order = grad_order_;
-  input_args_info->grad_is_running = grad_is_running_;
-  input_args_info->use_dynamic_shape_process = use_dynamic_shape_process_;
   // top_input_args_info_ indicate current running cell info
   top_input_args_info_ = input_args_info;
   return input_args_info;
@@ -1172,10 +1172,10 @@ void GradExecutor::MakeNestedCnode(bool has_custom_bprop, const std::vector<Valu
     MS_LOG(DEBUG) << "Bprop nested";
   }
   MS_EXCEPTION_IF_NULL(first_grad_fg);
-  auto graph_pair = GetNestedGradGraph(first_grad_fg);
-  std::vector<AnfNodePtr> inputs{NewValueNode(graph_pair.first)};
+  std::vector<AnfNodePtr> inputs{NewValueNode(first_grad_fg)};
   ValuePtrList weights_args;
   const std::string &cur_top_cell_id = top_cell()->obj_id_with_grad_order();
+  bool vm_compile = top_cell()->vm_compile();
   DoParameterReplace(first_grad_fg, forward_args, &inputs, &weights_args);
 
   auto cnode = curr_g()->NewCNode(inputs);
@@ -1194,45 +1194,14 @@ void GradExecutor::MakeNestedCnode(bool has_custom_bprop, const std::vector<Valu
   ValuePtrList input_args(forward_args);
   (void)input_args.insert(input_args.end(), weights_args.cbegin(), weights_args.cend());
 
-  auto grad_param = std::make_shared<ad::GradParam>(cnode, input_args, out_value, graph_pair.second,
-                                                    !top_cell()->is_high_order_top_cell());
+  auto grad_param =
+    std::make_shared<ad::GradParam>(cnode, input_args, out_value, first_grad_fg, !top_cell()->is_high_order_top_cell());
   grad_param->set_graph_cache_key(cur_top_cell_id);
-  grad_param->set_use_dynamic_shape_process(use_dynamic_shape_process_);
+  grad_param->set_use_dynamic_shape_process(use_dynamic_shape_process_ || vm_compile);
   if (!top_cell()->auto_grad_cell_ptr()->KPynativeWithFProp(grad_param)) {
     MS_LOG(EXCEPTION) << "Failed to run ad grad for second grad graph " << cnode->ToString();
   }
   top_cell()->set_need_do_final_opt(true);
-  need_renormalize_ = true;
-}
-
-std::pair<FuncGraphPtr, FuncGraphPtr> GradExecutor::GetNestedGradGraph(const FuncGraphPtr &first_grad_fg) {
-  // High grad hit cache
-  if (!use_dynamic_shape_process_ && !top_cell()->vm_compile()) {
-    const auto it = nested_grad_graph_.find(top_cell()->obj_id_with_grad_order());
-    if (it != nested_grad_graph_.end()) {
-      MS_LOG(DEBUG) << "Get nested grad graph by cache";
-      return std::make_pair(first_grad_fg, it->second);
-    }
-  }
-  MS_LOG(DEBUG) << "Create nested grad graph";
-  // Because ConvertPrimToPrimPy will change first_grad_fg, when hit bprop graph cache
-  // resource->func_graph() will be changed, abstract may be nullptr.
-  auto clone_first_grad_fg = BasicClone(first_grad_fg);
-  if (!opt::ConvertPrimToPrimPy(clone_first_grad_fg)) {
-    MS_LOG(EXCEPTION) << "Convert PrimitiveC to PrimitivePy failed";
-  }
-
-  auto r = std::make_shared<pipeline::Resource>();
-  set_eliminate_forward(false);
-  (void)clone_first_grad_fg->transforms().erase(kGrad);
-  // Do high order
-  FuncGraphPtr second_grad_fg = ad::Grad(clone_first_grad_fg, opt::Optimizer::MakeEmptyOptimizer(r));
-  set_eliminate_forward(true);
-  PyNativeAlgo::Common::DumpGraphIR("second_grad_fg.ir", second_grad_fg);
-  if (!use_dynamic_shape_process_) {
-    nested_grad_graph_[top_cell()->obj_id_with_grad_order()] = BasicClone(second_grad_fg, true);
-  }
-  return std::make_pair(clone_first_grad_fg, second_grad_fg);
 }
 
 void GradExecutor::DoParameterReplace(const FuncGraphPtr &first_grad_fg, const std::vector<ValuePtr> &forward_args,

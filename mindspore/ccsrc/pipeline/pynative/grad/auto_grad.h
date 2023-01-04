@@ -45,7 +45,7 @@ struct GradAttr {
 struct GradParam {
   GradParam(const CNodePtr &cnode, const ValuePtrList &op_args, const ValuePtr &out, FuncGraphPtr fprop_fg,
             bool grad_by_value)
-      : cnode(cnode), op_args(op_args), out(out), fprop_fg(std::move(fprop_fg)), grad_by_value(grad_by_value) {}
+      : cnode(cnode), op_args(op_args), out(out), fg(std::move(fprop_fg)), grad_by_value(grad_by_value) {}
 
   void set_graph_cache_key(const std::string &key) { graph_cache_key = key; }
   void set_use_dynamic_shape_process(bool id_dynamic) { use_dynamic_shape_process = id_dynamic; }
@@ -55,8 +55,8 @@ struct GradParam {
   const ValuePtrList op_args;
   // Output of op
   const ValuePtr out;
-  // Bprop func graph
-  const FuncGraphPtr fprop_fg;
+  // Forward func graph
+  const FuncGraphPtr fg;
   // High order used this
   bool grad_by_value = true;
   bool use_dynamic_shape_process;
@@ -130,9 +130,20 @@ class VariableAdjoint {
 };
 using VariableAdjointPtr = std::shared_ptr<VariableAdjoint>;
 
+using UserType = std::map<AnfNodePtr, std::vector<std::pair<std::weak_ptr<CNode>, int>>>;
+struct AdParam {
+  AdParam() : tape_(std::make_shared<FuncGraph>()) {}
+  // Bprop funcgraph
+  FuncGraphPtr tape_;
+  // Bprop dins of each variable or middle out
+  OrderedMap<AnfNodePtr, VariableAdjointPtr> anfnode_to_variable_adjoint_;
+  // Record cnode's input map for tape_
+  UserType users_;
+};
+using AdParamPtr = std::shared_ptr<AdParam>;
+
 class AutoGradCellImpl {
  public:
-  using UserType = std::map<AnfNodePtr, std::vector<std::pair<std::weak_ptr<CNode>, int>>>;
   AutoGradCellImpl(const AnfNodePtrList &cell_inputs, const std::vector<ValuePtr> &input_param_values,
                    const AbstractBasePtrList &abs_list);
   ~AutoGradCellImpl() = default;
@@ -152,23 +163,20 @@ class AutoGradCellImpl {
   // Last cnode of this Cell, may be a primitive op or cell with user defined bprop.
   AnfNodePtr last_node_{nullptr};
   ValuePtr sens_value_{nullptr};
-  // Bprop funcgraph
-  FuncGraphPtr tape_;
+  AdParamPtr ad_param_{nullptr};
   // Top cell inputs
   AnfNodePtrList cell_inputs_;
   // These weights need to calculate gradient.
   mindspore::HashSet<std::string> need_grad_weights_;
-  // Bprop dins of each variable or middle out
-  OrderedMap<AnfNodePtr, VariableAdjointPtr> anfnode_to_variable_adjoint_;
   AnfNodePtrList weights_used_in_graph_;
-  // Record cnode's input map for tape_
-  UserType users_;
   // Flag for ms_funtcion and high order
   bool need_do_manager_replace_{false};
 
-  bool IsCNodeNeedGrad(const AnfNodePtr &node_ptr) const;
-  std::vector<bool> GetNeedGradFlags(const CNodePtr &cnode);
-
+  FuncGraphPtr GradFuncGraph(const GradParamPtr &grad_param);
+  void GradGraphByExpander(const GradParamPtr &grad_param);
+  ValuePtrList GetInputArgs(const GradParamPtr &grad_param, const CNodePtr &cnode,
+                            std::vector<AnfNodePtr> *cnode_inputs);
+  void CreateParameterAdjoint(const GradParamPtr &grad_param);
   // construct input as cnode for expander
   CNodePtr ConstructBpropGraphInput(const GradParamPtr &grad_param, const AnfNodePtr &dout,
                                     const VariableAdjointPtr &variable_adjoint, bool is_custom_prim);
@@ -208,7 +216,7 @@ class AutoGradCellImpl {
   void ElimateTupleGetItem();
 
   // Fbprop
-  AnfNodePtr BuildKNode(const GradParamPtr &grad_param);
+  AnfNodePtr BuildKNode(const CNodePtr &cnode, const ValuePtr &out);
   void BuildKNodeListFromPrimalCNode(const CNodePtr &cnode, const ValuePtrList &op_args,
                                      std::vector<AnfNodePtr> *const node_list);
   AnfNodePtr BuildKNodeForCNodeInput(const AnfNodePtr &input_node);

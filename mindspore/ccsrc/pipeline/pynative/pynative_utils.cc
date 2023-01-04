@@ -175,9 +175,32 @@ void Common::DumpGraphIR(const std::string &filename, const FuncGraphPtr &graph)
   const auto &ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   if (ms_context->get_param<bool>(MS_CTX_SAVE_GRAPHS_FLAG)) {
-    DumpIR(filename, graph);
+    DumpIR(filename, graph, true);
   }
 #endif
+}
+
+TypeId Common::GetTypeFromAbstract(const abstract::AbstractBasePtr &abs) {
+  MS_EXCEPTION_IF_NULL(abs);
+  if (abs->isa<abstract::AbstractSequence>()) {
+    auto abs_seq = abs->cast<abstract::AbstractSequencePtr>();
+    return GetTypeFromAbstract(abs_seq->elements().front());
+  }
+  const auto &type = abs->BuildType();
+  MS_EXCEPTION_IF_NULL(type);
+  return common::AnfAlgo::GetOutputInferDataType(type, 0);
+}
+
+ShapeVector Common::GetShapeFromAbstract(const abstract::AbstractBasePtr &abs) {
+  MS_EXCEPTION_IF_NULL(abs);
+  if (abs->isa<abstract::AbstractSequence>()) {
+    MS_LOG(EXCEPTION) << "Get abstract sequence";
+  }
+  auto shape = abs->BuildShape();
+  MS_EXCEPTION_IF_NULL(shape);
+  auto shape_ptr = shape->cast<abstract::ShapePtr>();
+  MS_EXCEPTION_IF_NULL(shape_ptr);
+  return shape_ptr->shape();
 }
 
 std::string PyParser::GetPyObjId(const py::handle &obj) {

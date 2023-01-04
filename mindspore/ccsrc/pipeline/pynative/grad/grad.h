@@ -150,7 +150,6 @@ class GradExecutor {
                           std::vector<AnfNodePtr> *inputs, ValuePtrList *weights_args);
   void MakeNestedCnode(bool has_custom_bprop, const std::vector<ValuePtr> &forward_args,
                        const FuncGraphPtr &cur_run_bprop_graph, const BaseRef &out);
-  std::pair<FuncGraphPtr, FuncGraphPtr> GetNestedGradGraph(const FuncGraphPtr &first_grad_fg);
   TopCellInfoPtr PopHighOrderGraphStack();
   void PushInputArgsInfoStack(const InputArgsInfoPtr &input_args_info);
   void PopInputArgsInfoStack();
