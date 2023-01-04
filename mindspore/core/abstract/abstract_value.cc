@@ -1218,6 +1218,7 @@ AbstractBasePtr AbstractTensor::Join(const AbstractBasePtr &other) {
   MS_EXCEPTION_IF_NULL(element);
   auto ret = std::make_shared<AbstractTensor>(element, res_shape);
   ret->set_is_adapter(is_adapter_);
+  ret->set_is_none(is_none_);
   return ret;
 }
 
@@ -1278,6 +1279,7 @@ AbstractBasePtr AbstractTensor::Clone() const {
   clone->set_value_range(get_min_value(), get_max_value());
   clone->set_shape_value(get_shape_value());
   clone->set_is_adapter(is_adapter());
+  clone->set_is_none(is_none());
   return clone;
 }
 
@@ -1289,6 +1291,7 @@ AbstractBasePtr AbstractTensor::Broaden() const {
   broaden->set_shape(shp->Clone());
   broaden->set_value(kAnyValue);
   broaden->set_is_adapter(is_adapter());
+  broaden->set_is_none(is_none());
   return broaden;
 }
 
@@ -1301,6 +1304,7 @@ AbstractBasePtr AbstractTensor::BroadenWithShape() const {
   broaden->set_shape(shp);
   broaden->set_value(kAnyValue);
   broaden->set_is_adapter(is_adapter());
+  broaden->set_is_none(is_none());
   return broaden;
 }
 
@@ -1454,6 +1458,7 @@ AbstractRefTensor::AbstractRefTensor(const AbstractTensorPtr &ref_value, const V
     : AbstractTensor(*ref_value), ref_key_value_(ref_key_value) {
   set_type(std::make_shared<RefType>());
   set_is_adapter(ref_value->is_adapter());
+  set_is_none(ref_value->is_none());
   MS_EXCEPTION_IF_NULL(ref_key_value);
   if (ref_key_value != kAnyValue && !ref_key_value->isa<RefKey>()) {
     MS_LOG(EXCEPTION) << "ref_key_value must be kAnyValue or RefKey, but got:" << ref_key_value->ToString();

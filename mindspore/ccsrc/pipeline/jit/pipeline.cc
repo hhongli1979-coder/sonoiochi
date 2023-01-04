@@ -274,7 +274,7 @@ std::string ToOrdinal(const size_t &i) {
   return std::to_string(i) + suffix;
 }
 
-py::object GetPyExecuteOutput(const AnfNodePtr &output) {
+std::pair<py::object, bool> GetPyExecuteOutput(const AnfNodePtr &output) {
   static const auto support_fallback_runtime = (common::GetEnv("MS_DEV_ENABLE_FALLBACK_RUNTIME") != "0");
   if (support_fallback_runtime) {
     std::function<AnfNodePtr(const AnfNodePtr &)> get_real_output = [&get_real_output](const AnfNodePtr &node) {
@@ -293,12 +293,11 @@ py::object GetPyExecuteOutput(const AnfNodePtr &output) {
       const auto &output_data = real_output->user_data<kernel::PyExecuteOutputData>();
       py::object res_obj = output_data->obj;
       MS_LOG(INFO) << "Has \'PyExecuteOutputData\', just return it. res_obj: " << res_obj;
-      if (!py::isinstance<py::none>(res_obj)) {
-        return res_obj;
-      }
+      // Need support real none.
+      return {res_obj, true};
     }
   }
-  return py::none();
+  return {py::none(), false};
 }
 }  // namespace
 
@@ -1349,17 +1348,23 @@ py::object GraphExecutorPy::Run(const py::tuple &args, const py::object &phase_o
   MS_EXCEPTION_IF_NULL(output);
   const auto &output_abs = output->abstract();
   MS_EXCEPTION_IF_NULL(output_abs);
+  // Process None
+  if (output_abs->isa<AbstractTensor>()) {
+    auto tensor_abs = output_abs->cast<AbstractTensorPtr>();
+    if (tensor_abs->is_none()) {
+      return py::none();
+    }
+  }
   for (int64_t i = 0; i < vm_loop; i++) {
     BaseRef value = (*run)(execute_info->arg_list);
     res = BaseRefToPyData(value, output_abs);
   }
 
   // Replace the output if it's not Tensor, but Python data.
-  const auto &py_res = GetPyExecuteOutput(output);
-  if (py_res != py::none()) {
+  const auto &[py_res, has_real_output] = GetPyExecuteOutput(output);
+  if (has_real_output) {
     return py_res;
   }
-
   MS_LOG(DEBUG) << "Run end";
   return res;
 }  // namespace pipeline
