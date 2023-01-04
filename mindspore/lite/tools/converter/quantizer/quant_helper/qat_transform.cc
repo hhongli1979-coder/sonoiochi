@@ -149,7 +149,7 @@ int QATTransform::QuantWeight(const FuncGraphPtr &func_graph) {
       auto input = cnode->input(i);
       ParameterPtr parameter;
       tensor::TensorPtr tensor_info;
-      GetLiteParameter(input, &parameter, &tensor_info);
+      GetParameterAndTensor(input, &parameter, &tensor_info);
 
       if (parameter == nullptr || tensor_info == nullptr ||
           tensor_info->compression_type() != mindspore::kNoCompression ||
