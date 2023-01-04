@@ -399,10 +399,13 @@ bool MatchObjectType(const CNodePtr &cnode, kernel::KernelBuildInfo &kernel_buil
     }
     new_output_object_types = {kernel::KernelObjectType::TUPLE_UNFOLD};
   } else {
-    if (!MatchObjectType(kernel::TypeIdToKernelObjectType(node_output_object_type), kernel_outputs_object_type[0])) {
-      return false;
+    auto output_num = AnfAlgo::GetOutputElementNum(cnode);
+    if (output_num > 0) {
+      if (!MatchObjectType(kernel::TypeIdToKernelObjectType(node_output_object_type), kernel_outputs_object_type[0])) {
+        return false;
+      }
+      new_output_object_types.push_back(kernel_outputs_object_type[0]);
     }
-    new_output_object_types.push_back(kernel_outputs_object_type[0]);
   }
 
   kernel_build_info.SetInputsKernelObjectType(new_input_object_types);
