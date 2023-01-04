@@ -631,6 +631,8 @@ KernelSelectStatus SelectCustomKernelInfo(const CNodePtr &kernel_node, KernelTyp
   }
   builder->SetInputsDeviceType(inputs_device_type);
   builder->SetInputsFormat(inputs_format);
+  builder->SetInputsKernelObjectType(
+    std::vector<kernel::KernelObjectType>(inputs_format.size(), kernel::KernelObjectType::TENSOR));
   // set outputs info
   std::vector<TypeId> outputs_device_type;
   std::vector<std::string> outputs_format;
@@ -643,6 +645,8 @@ KernelSelectStatus SelectCustomKernelInfo(const CNodePtr &kernel_node, KernelTyp
   }
   builder->SetOutputsDeviceType(outputs_device_type);
   builder->SetOutputsFormat(outputs_format);
+  builder->SetOutputsKernelObjectType(
+    std::vector<kernel::KernelObjectType>(outputs_format.size(), kernel::KernelObjectType::TENSOR));
   // Set kernel build info to node
   auto build_info = builder->Build();
   MS_LOG(INFO) << "Current node: " << kernel_node->fullname_with_scope() << " selected: " << build_info;
