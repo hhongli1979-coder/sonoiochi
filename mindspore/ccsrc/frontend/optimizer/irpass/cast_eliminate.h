@@ -51,7 +51,7 @@ class TwoCastEliminater : public AnfVisitor {
   }
 
  private:
-  bool CheckTypesIsIncrementalOrDecreasing();
+  bool CheckTypesIsIncreasingOrDecreasing();
   bool CheckTwoTypes(const std::map<TypeId, int> &type_map, TypeId type1, TypeId type2);
   bool CheckThreeTypes(const std::map<TypeId, int> &type_map, TypeId type1, TypeId type2, TypeId type3);
   std::map<TypeId, int> int_map_ = {
