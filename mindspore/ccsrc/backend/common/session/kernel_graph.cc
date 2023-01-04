@@ -472,6 +472,7 @@ ValueNodePtr KernelGraph::NewValueNode(const tensor::TensorPtr &input_tensor) {
   // add value node to graph
   auto input_value_node = NewValueNode(value_node);
   AddValueNodeToGraph(input_value_node);
+  SetKernelInfoForNode(input_value_node);
   return input_value_node;
 }
 
