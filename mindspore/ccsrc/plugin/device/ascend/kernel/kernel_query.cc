@@ -62,6 +62,7 @@ void FilterInvalidKernelInfo(const CNodePtr &kernel_node,
           buffer << "Kernel build info's input size [" << kernel_info->GetInputNum() << "]"
                  << " cannot match the node's input size [" << fold_input_tensor_num << "]\n";
         }
+        buffer << "\n kernel info:" << kernel_info->ToString();
       }
     } else {
       if ((kernel_info->GetInputNum() == unfold_input_tensor_num) &&
@@ -76,6 +77,7 @@ void FilterInvalidKernelInfo(const CNodePtr &kernel_node,
           buffer << "Kernel build info's input size [" << kernel_info->GetInputNum() << "]"
                  << " cannot match the node's input size [" << unfold_input_tensor_num << "]\n";
         }
+        buffer << "\n kernel info:" << kernel_info->ToString();
       }
     }
     info_index++;
@@ -87,11 +89,10 @@ void FilterInvalidKernelInfo(const CNodePtr &kernel_node,
   } else {
     MS_LOG(INFO) << buffer.str();
     kernel_info_list->clear();
-    MS_LOG(INFO) << "Node: " << kernel_node->DebugString() << "'s output size : [" << fold_output_tensor_num << "]"
-                 << "input size : [" << fold_input_tensor_num << ", unfold output size : [" << unfold_output_tensor_num
-                 << "]"
-                 << " unfold unfold_input_tensor_num size : [" << unfold_input_tensor_num
-                 << "] can not match any kernelInfo !";
+    MS_LOG(INFO) << "Node: " << kernel_node->DebugString() << "'s fold output size : [" << fold_output_tensor_num << "]"
+                 << ", fold input size : [" << fold_input_tensor_num << "], unfold output size : ["
+                 << unfold_output_tensor_num << "]"
+                 << ", unfold input size : [" << unfold_input_tensor_num << "] can not match any kernelInfo !";
   }
 }
 
