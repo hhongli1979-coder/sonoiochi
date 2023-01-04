@@ -101,6 +101,23 @@ NodePtrList DynBinopGradCommon(const BpropIRBuilder *ib, const NodePtr &x, const
   return {reduce_dx, reduce_dy};
 }
 
+NodePtrList DynBinopGradCommonWithShift(const BpropIRBuilder *ib, const NodePtr &x, const NodePtr &y, const NodePtr &dx,
+                                        const NodePtr &dy, size_t shift) {
+  auto shape_of_x = ib->Emit("TensorShape", {x});
+  auto shape_of_y = ib->Emit("TensorShape", {y});
+  auto neg_shift = SizeToLong(shift);
+  auto broadcast_shape_of_x = ib->StridedSlice(shape_of_x, {{0, {0, -neg_shift}}});
+  auto broadcast_shape_of_y = ib->StridedSlice(shape_of_y, {{0, {0, -neg_shift}}});
+  auto brod = ib->Emit("DynamicBroadcastGradientArgs", {broadcast_shape_of_x, broadcast_shape_of_y});
+  auto rx = ib->TupleGetItem(brod, 0);
+  auto ry = ib->TupleGetItem(brod, 1);
+  auto reduce_dx = ib->Emit("ReduceSum", {dx, rx}, {{"keep_dims", MakeValue(false)}, {"skip_mode", MakeValue(true)}});
+  auto reduce_dy = ib->Emit("ReduceSum", {dy, ry}, {{"keep_dims", MakeValue(false)}, {"skip_mode", MakeValue(true)}});
+  reduce_dx = ib->Reshape(reduce_dx, shape_of_x);
+  reduce_dy = ib->Reshape(reduce_dy, shape_of_y);
+  return {reduce_dx, reduce_dy};
+}
+
 void ComputeReduceIndex(const std::vector<int64_t> &x_rev, const std::vector<int64_t> &y_rev,
                         std::vector<int64_t> *grad_x_reduce_idx, std::vector<int64_t> *grad_y_reduce_idy) {
   MS_EXCEPTION_IF_NULL(grad_x_reduce_idx);
@@ -258,7 +275,16 @@ std::vector<int64_t> ReduceShape(const std::vector<int64_t> &x, const std::vecto
   return out;
 }
 
-int64_t GetIntValue(const NodePtr &node) { return AnfUtils::GetIntValue(node->get()); }
+int64_t GetIntValue(const NodePtr &node) {
+  MS_EXCEPTION_IF_NULL(node);
+  auto real_node = node->get();
+  MS_EXCEPTION_IF_NULL(real_node);
+  if (real_node->isa<ValueNode>()) {
+    return AnfUtils::GetIntValue(real_node);
+  }
+  MS_EXCEPTION_IF_NULL(real_node->abstract());
+  return AnfUtils::GetIntValue(real_node->abstract()->BuildValue());
+}
 
 std::vector<int64_t> GetIntList(const ValuePtr &value) {
   MS_EXCEPTION_IF_NULL(value);
@@ -324,24 +350,38 @@ NodePtrList BinopGradCommonWithShift(const BpropIRBuilder *ib, const NodePtr &x,
   auto shape_y = ib->GetShape(y);
   auto reduce_dx = dx;
   auto reduce_dy = dy;
-  std::vector<int64_t> broadcast_shape_of_x;
-  std::vector<int64_t> broadcast_shape_of_y;
-  for (size_t i = 0; i < shape_x.size() - shift; i++) {
-    broadcast_shape_of_x.push_back(shape_x[i]);
-  }
-  for (size_t i = 0; i < shape_y.size() - shift; i++) {
-    broadcast_shape_of_y.push_back(shape_y[i]);
-  }
 
-  std::vector<std::vector<int64_t>> bc_axis = BroadcastGradientArgs(broadcast_shape_of_x, broadcast_shape_of_y);
-  if (!bc_axis[0].empty()) {
-    reduce_dx = ReduceSumWithCast(ib, reduce_dx, bc_axis[0], shape_x);
-  }
+  if (!IsDynamic(shape_x) && !IsDynamic(shape_y)) {
+    std::vector<int64_t> broadcast_shape_of_x;
+    std::vector<int64_t> broadcast_shape_of_y;
+    for (size_t i = 0; i < shape_x.size() - shift; i++) {
+      broadcast_shape_of_x.push_back(shape_x[i]);
+    }
+    for (size_t i = 0; i < shape_y.size() - shift; i++) {
+      broadcast_shape_of_y.push_back(shape_y[i]);
+    }
 
-  if (!bc_axis[1].empty()) {
-    reduce_dy = ReduceSumWithCast(ib, reduce_dy, bc_axis[1], shape_y);
+    std::vector<std::vector<int64_t>> bc_axis = BroadcastGradientArgs(broadcast_shape_of_x, broadcast_shape_of_y);
+    if (!bc_axis[0].empty()) {
+      reduce_dx = ReduceSumWithCast(ib, reduce_dx, bc_axis[0], shape_x);
+    }
+
+    if (!bc_axis[1].empty()) {
+      reduce_dy = ReduceSumWithCast(ib, reduce_dy, bc_axis[1], shape_y);
+    }
+    return {reduce_dx, reduce_dy};
   }
-  return {reduce_dx, reduce_dy};
+  if (shape_x.empty() || shape_y.empty()) {
+    // x or y is scalar
+    if (shape_x.empty()) {
+      reduce_dx = ReduceSumWithCast(ib, reduce_dx, std::vector<int64_t>{});
+    }
+    if (shape_y.empty()) {
+      reduce_dy = ReduceSumWithCast(ib, reduce_dy, std::vector<int64_t>{});
+    }
+    return {reduce_dx, reduce_dy};
+  }
+  return DynBinopGradCommonWithShift(ib, x, y, reduce_dx, reduce_dy, shift);
 }
 
 std::vector<int64_t> Range(int64_t start, int64_t stop, int64_t step) {
