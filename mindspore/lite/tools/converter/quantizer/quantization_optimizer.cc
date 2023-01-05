@@ -334,16 +334,18 @@ int DoSingleGraphQuantize(const FuncGraphPtr &func_graph, const std::shared_ptr<
     }
   }
 
-  auto optimizer = std::make_shared<opt::GraphOptimizer>();
-  CHECK_NULL_RETURN(optimizer);
-  auto fusion_pm = std::make_shared<opt::LitePassManager>("fusion pass manager after quant", false);
-  CHECK_NULL_RETURN(fusion_pm);
-  fusion_pm->AddPass(std::make_shared<opt::QuantDtypeCastFusion>());
-  fusion_pm->AddPass(std::make_shared<opt::InferShapePass>(param->fmk_type, param->train_model));
-  optimizer->AddPassManager(fusion_pm);
-  if (optimizer->Optimize(func_graph) == nullptr) {
-    MS_LOG(ERROR) << "run cast node fusion failed.";
-    return RET_ERROR;
+  if (param->fullQuantParam.target_device != ASCEND) {
+    auto optimizer = std::make_shared<opt::GraphOptimizer>();
+    CHECK_NULL_RETURN(optimizer);
+    auto fusion_pm = std::make_shared<opt::LitePassManager>("fusion pass manager after quant", false);
+    CHECK_NULL_RETURN(fusion_pm);
+    fusion_pm->AddPass(std::make_shared<opt::QuantDtypeCastFusion>());
+    fusion_pm->AddPass(std::make_shared<opt::InferShapePass>(param->fmk_type, param->train_model));
+    optimizer->AddPassManager(fusion_pm);
+    if (optimizer->Optimize(func_graph) == nullptr) {
+      MS_LOG(ERROR) << "run cast node fusion failed.";
+      return RET_ERROR;
+    }
   }
 
   if (param->commonQuantParam.is_debug) {

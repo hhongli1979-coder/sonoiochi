@@ -506,6 +506,19 @@ void FullQuantQuantizer::InitDSPConfig() {
   support_activation_ = {RELU, RELU6, SIGMOID, TANH};
 }
 
+void FullQuantQuantizer::InitAscendConfig() {
+  // `kTypeUnknown` represents the original data type
+  init_param_.activation_quant_data_type_ = kNumberTypeInt8;
+  init_param_.activation_target_data_type_ = kNumberTypeInt32;
+  init_param_.weight_data_type_ = kNumberTypeInt8;
+  init_param_.activation_symmetric_ = false;
+  init_param_.weight_channel_symmetric_ = true;
+  init_param_.weight_layer_symmetric_ = false;
+  support_int8_ops_ = {prim::kPrimConv2DFusion, prim::kPrimFullConnection};
+  param_->fullQuantParam.bias_correction = false;
+  per_channel_ops_ = {prim::kPrimConv2DFusion};
+}
+
 void FullQuantQuantizer::InitQMinMax() {
   MS_ASSERT(init_param_.activation_quant_data_type_ == kNumberTypeInt8 ||
             init_param_.activation_quant_data_type_ == kNumberTypeUInt8);
@@ -571,6 +584,9 @@ int FullQuantQuantizer::InitDeviceConfig(const FuncGraphPtr &func_graph) {
       break;
     case DSP:
       InitDSPConfig();
+      break;
+    case ASCEND:
+      InitAscendConfig();
       break;
     default:
       MS_LOG(ERROR) << " Unsupported device " << param_->fullQuantParam.target_device;
@@ -705,6 +721,41 @@ int FullQuantQuantizer::DoQuantize(FuncGraphPtr func_graph) {
       status = insert_node_manager.InsertCastNodeForFullQuant(func_graph, cnode, kNumberTypeFloat32, curr_quant_type);
       if (status != RET_OK) {
         MS_LOG(ERROR) << "InsertForwardCastNode failed, cnode name: " << cnode->fullname_with_scope();
+        ReturnCode::GetSingleReturnCode()->UpdateReturnCode(status);
+        return status;
+      }
+    }
+  }
+
+  if (this->param_->fullQuantParam.target_device == ASCEND) {
+    // Remove QuantDtypeCast
+    // Insert QuantDtypeCast for conv & fc
+    for (auto &cnode : func_graph->GetOrderedCnodes()) {
+      quant::QuantType curr_quant_type;
+      if (GetQuantType(cnode, &curr_quant_type) != RET_OK) {
+        MS_LOG(ERROR) << "Get quant type failed, cnode name: " << cnode->fullname_with_scope();
+        return RET_ERROR;
+      }
+      if (curr_quant_type != QUANT_ALL) {
+        continue;
+      }
+      // MS_LOG(ERROR) << cnode->fullname_with_scope();
+      quant::InsertQuantNodeManager insert_node_manager;
+      status = insert_node_manager.InsertAscendQuantNode(func_graph, cnode);
+      if (status != RET_OK) {
+        MS_LOG(ERROR) << "Insert AscendQuant node failed, cnode name: " << cnode->fullname_with_scope();
+        ReturnCode::GetSingleReturnCode()->UpdateReturnCode(status);
+        return status;
+      }
+      status = insert_node_manager.InsertAscendDeQuantNode(func_graph, cnode);
+      if (status != RET_OK) {
+        MS_LOG(ERROR) << "Insert AscendDeQuant node failed, cnode name: " << cnode->fullname_with_scope();
+        ReturnCode::GetSingleReturnCode()->UpdateReturnCode(status);
+        return status;
+      }
+      status = UpdateDataType(cnode, kNumberTypeInt32);
+      if (status != RET_OK) {
+        MS_LOG(ERROR) << "Update datatype failed, cnode name: " << cnode->fullname_with_scope();
         ReturnCode::GetSingleReturnCode()->UpdateReturnCode(status);
         return status;
       }
