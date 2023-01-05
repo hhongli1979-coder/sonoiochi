@@ -17,6 +17,7 @@ import pytest
 import numpy as np
 
 import mindspore as ms
+from mindspore import Tensor
 from mindspore.common.initializer import TruncatedNormal
 
 ms.set_context(mode=ms.GRAPH_MODE)
@@ -573,3 +574,213 @@ def test_getattr_dict_with_wrong_attr():
     with pytest.raises(AttributeError) as err:
         foo({"1": 1, "2": 2})  # Not throw error any more, should move to ST.
     assert "object has no attribute" in str(err.value)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_list_return_1():
+    """
+    Feature: Return list.
+    Description: Support list return.
+    Expectation: No exception.
+    """
+    @ms.jit
+    def foo():
+        x = ["a", "b", "c", "d"]
+        x[1] = x[0] + "b"
+        return x
+
+    out = foo()
+    assert out == ["a", "ab", "c", "d"]
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_list_return_2():
+    """
+    Feature: Return list.
+    Description: Support list return.
+    Expectation: No exception.
+    """
+    @ms.jit
+    def foo(a, b):
+        x = [a, b, Tensor([3])]
+        x[0] = x[1] + 1
+        return x
+
+    a = Tensor([0])
+    b = Tensor([1])
+    out = foo(a, b)
+    assert out == [Tensor([2]), Tensor([1]), Tensor([3])]
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_list_return_3():
+    """
+    Feature: Return list.
+    Description: Support list return.
+    Expectation: No exception.
+    """
+    @ms.jit
+    def foo():
+        x = [1, 2, 3, 4]
+        x[0] = 10
+        return x
+
+    out = foo()
+    assert out == [10, 2, 3, 4]
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_list_return_4():
+    """
+    Feature: Return list.
+    Description: Support list return.
+    Expectation: No exception.
+    """
+    @ms.jit
+    def foo():
+        x = [1, 2, None, 4]
+        x[0] = 10
+        return x
+
+    out = foo()
+    assert out == [10, 2, None, 4]
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_list_return_5():
+    """
+    Feature: Return list.
+    Description: Support list return.
+    Expectation: No exception.
+    """
+    @ms.jit
+    def foo():
+        x = ["a", (["b", "c"], "d", ("e", "f")), ["g", "h"]]
+        return x
+
+    out = foo()
+    assert out == ["a", (["b", "c"], "d", ("e", "f")), ["g", "h"]]
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_net_list_1():
+    """
+    Feature: Return list.
+    Description: Support list return.
+    Expectation: No exception.
+    """
+    class ListLeNetNet(ms.nn.Cell):
+        def __init__(self, num_class=10):
+            super(ListLeNetNet, self).__init__()
+            self.conv1 = conv(1, 6, 5)
+            self.conv2 = conv(6, 16, 5)
+            self.fc1 = fc_with_initialize(16 * 5 * 5, 120)
+            self.fc2 = fc_with_initialize(120, 84)
+            self.fc3 = fc_with_initialize(84, 10)
+            self.relu = ms.nn.ReLU()
+            self.max_pool2d = ms.nn.MaxPool2d(kernel_size=2, stride=2)
+            self.flatten = ms.nn.Flatten()
+
+        def construct(self, x):
+            x = self.conv1(x)
+            conv1_x = x
+            x = self.relu(x)
+            x = self.max_pool2d(x)
+            x = self.conv2(x)
+            conv2_x = x
+            x = self.relu(x)
+            x = self.max_pool2d(x)
+            x = self.flatten(x)
+            x = self.fc1(x)
+            x = self.relu(x)
+            x = self.fc2(x)
+            x = self.relu(x)
+            x = self.fc3(x)
+            fc_x = x
+            outputs = list((conv1_x, conv2_x, fc_x))
+            return outputs
+
+    net = ListLeNetNet()
+    x = ms.Tensor(np.random.rand(64, 1, 32, 32).astype(np.float32))
+    outputs = net(x)
+    print(f'outputs: {outputs}')
+    assert isinstance(outputs, list)
+    assert outputs[0].shape == (64, 6, 28, 28)
+    assert outputs[1].shape == (64, 16, 10, 10)
+    assert outputs[2].shape == (64, 10)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_net_list_2():
+    """
+    Feature: Return list.
+    Description: Support list return.
+    Expectation: No exception.
+    """
+    class ListLeNetNet(ms.nn.Cell):
+        def __init__(self, num_class=10):
+            super(ListLeNetNet, self).__init__()
+            self.conv1 = conv(1, 6, 5)
+            self.conv2 = conv(6, 16, 5)
+            self.fc1 = fc_with_initialize(16 * 5 * 5, 120)
+            self.fc2 = fc_with_initialize(120, 84)
+            self.fc3 = fc_with_initialize(84, 10)
+            self.relu = ms.nn.ReLU()
+            self.max_pool2d = ms.nn.MaxPool2d(kernel_size=2, stride=2)
+            self.flatten = ms.nn.Flatten()
+
+        def construct(self, x):
+            outputs = list([0, 0, 0])
+            x = self.conv1(x)
+            outputs[0] = x
+            x = self.relu(x)
+            x = self.max_pool2d(x)
+            x = self.conv2(x)
+            outputs[1] = x
+            x = self.relu(x)
+            x = self.max_pool2d(x)
+            x = self.flatten(x)
+            x = self.fc1(x)
+            x = self.relu(x)
+            x = self.fc2(x)
+            x = self.relu(x)
+            x = self.fc3(x)
+            outputs[2] = x
+            return outputs
+
+    net = ListLeNetNet()
+    x = ms.Tensor(np.random.rand(64, 1, 32, 32).astype(np.float32))
+    outputs = net(x)
+    print(f'outputs: {outputs}')
+    assert isinstance(outputs, list)
+    assert outputs[0].shape == (64, 6, 28, 28)
+    assert outputs[1].shape == (64, 16, 10, 10)
+    assert outputs[2].shape == (64, 10)

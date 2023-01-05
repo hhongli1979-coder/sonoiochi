@@ -35,10 +35,16 @@ class NetWork(Cell):
     def construct(self, list_):
         set_func = filter
         ret = set_func(self.func, list_)
-        return ret
+        return tuple(ret)
 
 
-list1 = [1, 2, 3]
-net1 = NetWork()
-result = net1(list1)
-assert result == (1, 3)
+def test_filter():
+    """
+    Feature: Test rsqrt
+    Description: Test the functionality of rsqrt
+    Expectation: Success
+    """
+    list1 = [1, 2, 3]
+    net1 = NetWork()
+    result = net1(list1)
+    assert result == (1, 3)

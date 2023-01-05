@@ -2041,6 +2041,15 @@ EvalResultPtr PyExecuteEvaluator::EvalPrim(const AnalysisEnginePtr &, const Abst
   }
   AbstractBasePtr res = std::make_shared<AbstractTensor>(type, shape);
   auto infer_result = std::make_shared<EvalResult>(res, std::make_shared<AttrValueMap>());
+
+  if (current_interpret_node->has_user_data("real_sequence_abstract")) {
+    MS_LOG(ERROR) << "Has sequence abstract.";
+    auto real_abs = current_interpret_node->user_data<AbstractBase>("real_sequence_abstract");
+    auto real_sequence_abs = real_abs->cast<AbstractSequencePtr>();
+    auto output_abs = std::make_shared<AbstractTuple>(real_sequence_abs->elements());
+    infer_result = std::make_shared<EvalResult>(output_abs, std::make_shared<AttrValueMap>());
+  }
+
   evaluator_cache_mgr_->SetValue(args_abs_list, infer_result);
   return infer_result;
 }

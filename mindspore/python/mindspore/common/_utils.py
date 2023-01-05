@@ -80,3 +80,8 @@ def get_slice_shape(dtype, shape):
 def dict_setitem(dic, key, val):
     dic.__setitem__(key, val)
     return dic
+
+
+def update_and_return_list(seq, index, val):
+    seq.__setitem__(index, val)
+    return seq

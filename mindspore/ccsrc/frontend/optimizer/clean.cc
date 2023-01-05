@@ -746,15 +746,70 @@ class CleanAfterOptARewriter : public BaseRewriter {
  public:
   using ThisClass = CleanAfterOptARewriter;
   CleanAfterOptARewriter(const FuncGraphPtr &root_graph, const FuncGraphManagerPtr &manager)
-      : BaseRewriter(root_graph, manager) {}
+      : BaseRewriter(root_graph, manager), is_list_output_{IsListOutput()} {}
   ~CleanAfterOptARewriter() override = default;
+
+  bool is_list_output() const { return is_list_output_; }
 
  protected:
   // From:
   //   MakeList(arg1, arg2, ...)
   // To:
+  //   PyExecute('[arg1, arg2, ..., ]', ...)
+  AnfNodePtr RebuildMakeListNode(const CNodePtr &node) const {
+    const std::string internal_element_prefix_str = "__internal_element_";
+    const std::string internal_element_suffix_str = "__";
+    const auto &fg = node->func_graph();
+    MS_EXCEPTION_IF_NULL(fg);
+
+    const auto &inputs = node->inputs();
+    const size_t element_size = inputs.size() - 1;
+    std::vector<std::string> element_str_list;
+    element_str_list.reserve(element_size);
+    for (size_t i = 0; i < element_size; ++i) {
+      auto cur_name = internal_element_prefix_str + std::to_string(i) + internal_element_suffix_str;
+      (void)element_str_list.emplace_back(cur_name);
+    }
+
+    // Script: '[arg1, arg2, ..., ]'
+    std::stringstream script_buffer;
+    script_buffer << "[";
+    for (size_t i = 0; i < element_size; ++i) {
+      script_buffer << element_str_list[i] << ", ";
+    }
+    script_buffer << "]";
+    const std::string &script_str = script_buffer.str();
+
+    // Pack local parameter keys.
+    std::vector<AnfNodePtr> key_value_name_list{NewValueNode(prim::kPrimMakeTuple)};
+    for (size_t i = 0; i < element_size; ++i) {
+      (void)key_value_name_list.emplace_back(NewValueNode(element_str_list[i]));
+    }
+    const auto key_value_name_node = fg->NewCNode(key_value_name_list);
+
+    // Pack local parameter values.
+    std::vector<AnfNodePtr> key_value_value_list{NewValueNode(prim::kPrimMakeTuple)};
+    for (size_t i = 0; i < element_size; ++i) {
+      (void)key_value_value_list.emplace_back(inputs[i + 1]);
+    }
+    const auto key_value_value_node = fg->NewCNode(key_value_value_list);
+
+    // Build the new list node.
+    const auto make_list_node = fg->NewCNode(
+      {NewValueNode(prim::kPrimPyExecute), NewValueNode(script_str), key_value_name_node, key_value_value_node});
+
+    // Set origin MakeList abstract information to the user_data of new node.
+    make_list_node->set_user_data<abstract::AbstractBase>("real_sequence_abstract", node->abstract());
+
+    MS_LOG(DEBUG) << "Make list node: " << make_list_node->DebugString();
+    return make_list_node;
+  }
+
+  // From:
+  //   MakeList(arg1, arg2, ...)
+  // To:
   //   MakeTuple(arg1, arg2, ...)
-  AnfNodePtr ConvertMakeListToMakeTuple(const CNodePtr &node) {
+  AnfNodePtr ConvertMakeListToMakeTuple(const CNodePtr &node) const {
     MS_EXCEPTION_IF_NULL(node);
     MS_EXCEPTION_IF_NULL(node->func_graph());
 
@@ -766,11 +821,19 @@ class CleanAfterOptARewriter : public BaseRewriter {
     return node->func_graph()->NewCNode(std::move(inputs));
   }
 
+  AnfNodePtr ConvertMakeList(const CNodePtr &node) {
+    static const auto support_fallback_runtime = (common::GetEnv("MS_DEV_ENABLE_FALLBACK_RUNTIME") != "0");
+    if (support_fallback_runtime && is_list_output_) {
+      return RebuildMakeListNode(node);
+    }
+    return ConvertMakeListToMakeTuple(node);
+  }
+
   // From:
   //   ListGetItem(list, key)
   // To:
   //   TupleGetItem(list, key)
-  AnfNodePtr ConvertListGetItemToTupleGetItem(const CNodePtr &node) {
+  AnfNodePtr ConvertListGetItemToTupleGetItem(const CNodePtr &node) const {
     MS_EXCEPTION_IF_NULL(node);
     MS_EXCEPTION_IF_NULL(node->func_graph());
 
@@ -785,11 +848,66 @@ class CleanAfterOptARewriter : public BaseRewriter {
     return node->func_graph()->NewCNode({NewValueNode(prim::kPrimTupleGetItem), data, key});
   }
 
+  AnfNodePtr RebuildListGetItemNode(const CNodePtr &node) const {
+    MS_EXCEPTION_IF_NULL(node);
+    constexpr size_t input_size = 3;
+    CheckInputsSize(node, input_size);
+
+    constexpr size_t list_index = 1;
+    constexpr size_t index_index = 2;
+    auto list_node = node->input(list_index);
+    MS_EXCEPTION_IF_NULL(list_node);
+    auto index_node = node->input(index_index);
+    MS_EXCEPTION_IF_NULL(index_node);
+
+    if (GetAbstract<AbstractList>(list_node) == nullptr) {
+      return nullptr;
+    }
+    auto func_graph = node->func_graph();
+    MS_EXCEPTION_IF_NULL(func_graph);
+
+    // Script: list[index]
+    constexpr auto internal_list_self_str = "__internal_list_self__";
+    constexpr auto internal_list_index_str = "__internal_list_index__";
+    std::stringstream script_buffer;
+    script_buffer << internal_list_self_str << "[" << internal_list_index_str << "]";
+    const std::string &script = script_buffer.str();
+    const auto script_str = std::make_shared<StringImm>(script);
+
+    // Pack local parameter keys.
+    const auto script_list_self_name = std::make_shared<StringImm>(internal_list_self_str);
+    const auto script_list_index_name = std::make_shared<StringImm>(internal_list_index_str);
+    std::vector<AnfNodePtr> key_value_names_list{NewValueNode(prim::kPrimMakeTuple)};
+    (void)key_value_names_list.emplace_back(NewValueNode(script_list_self_name));
+    (void)key_value_names_list.emplace_back(NewValueNode(script_list_index_name));
+    const auto key_value_name_tuple = func_graph->NewCNode(key_value_names_list);
+
+    // Pack the local parameters for values.
+    std::vector<AnfNodePtr> key_value_list{NewValueNode(prim::kPrimMakeTuple)};
+    (void)key_value_list.emplace_back(list_node);
+    (void)key_value_list.emplace_back(index_node);
+    const auto key_value_tuple = func_graph->NewCNode(key_value_list);
+
+    // Build the new dict node.
+    const auto list_getitem_node = func_graph->NewCNode(
+      {NewValueNode(prim::kPrimPyExecute), NewValueNode(script_str), key_value_name_tuple, key_value_tuple});
+    MS_LOG(DEBUG) << "Made list getitem node: " << list_getitem_node->DebugString();
+    return list_getitem_node;
+  }
+
+  AnfNodePtr ConvertListGetItem(const CNodePtr &node) {
+    static const auto support_fallback_runtime = (common::GetEnv("MS_DEV_ENABLE_FALLBACK_RUNTIME") != "0");
+    if (support_fallback_runtime && is_list_output_) {
+      return RebuildListGetItemNode(node);
+    }
+    return ConvertListGetItemToTupleGetItem(node);
+  }
+
   // From:
   //   ListSetItem(list, index, item)
   // To:
   //   TupleSetItem(list, index, item)
-  AnfNodePtr ConvertListSetItemToTupleSetItem(const CNodePtr &node) {
+  AnfNodePtr ConvertListSetItemToTupleSetItem(const CNodePtr &node) const {
     MS_EXCEPTION_IF_NULL(node);
     MS_EXCEPTION_IF_NULL(node->func_graph());
 
@@ -797,14 +915,81 @@ class CleanAfterOptARewriter : public BaseRewriter {
     const size_t expect_inputs_size = 4;
     CheckInputsSize(node, expect_inputs_size);
 
-    const size_t data_index = 1;
-    const size_t cons_index = 2;
-    const size_t value_index = 3;
+    constexpr size_t data_index = 1;
+    constexpr size_t cons_index = 2;
+    constexpr size_t value_index = 3;
     const auto &inputs = node->inputs();
     auto &data = inputs[data_index];
     auto &key = inputs[cons_index];
     auto &value = inputs[value_index];
     return node->func_graph()->NewCNode({NewValueNode(prim::kPrimTupleSetItem), data, key, value});
+  }
+
+  // From:
+  //   ListSetItem(list, index, item)
+  // To:
+  //   PyExecute("__import__('mindspore').common._utils.update_and_return_list(list, index, val)", ...)
+  AnfNodePtr RebuildListSetItemNode(const CNodePtr &node) const {
+    MS_EXCEPTION_IF_NULL(node);
+    constexpr size_t input_size = 4;
+    CheckInputsSize(node, input_size);
+
+    constexpr size_t list_index = 1;
+    constexpr size_t index_index = 2;
+    constexpr size_t item_index = 3;
+    auto list_node = node->input(list_index);
+    MS_EXCEPTION_IF_NULL(list_node);
+    auto index_node = node->input(index_index);
+    MS_EXCEPTION_IF_NULL(index_node);
+    auto item_node = node->input(item_index);
+    MS_EXCEPTION_IF_NULL(item_node);
+
+    if (GetAbstract<AbstractList>(list_node) == nullptr) {
+      return nullptr;
+    }
+    auto func_graph = node->func_graph();
+    MS_EXCEPTION_IF_NULL(func_graph);
+
+    // Script: __import__('mindspore').update_and_return_list(list, index, val).
+    constexpr auto internal_list_self_str = "__internal_list_self__";
+    constexpr auto internal_list_index_str = "__internal_list_index__";
+    constexpr auto internal_target_item_str = "__internal_target_item__";
+    std::stringstream script_buffer;
+    script_buffer << "__import__('mindspore').update_and_return_list(" << internal_list_self_str << ", "
+                  << internal_list_index_str << ", " << internal_target_item_str << ")";
+    const std::string &script = script_buffer.str();
+    const auto script_str = std::make_shared<StringImm>(script);
+
+    // Pack local parameter keys.
+    const auto script_list_self_name = std::make_shared<StringImm>(internal_list_self_str);
+    const auto script_list_index_name = std::make_shared<StringImm>(internal_list_index_str);
+    const auto script_target_item_name = std::make_shared<StringImm>(internal_target_item_str);
+    std::vector<AnfNodePtr> key_value_names_list{NewValueNode(prim::kPrimMakeTuple)};
+    (void)key_value_names_list.emplace_back(NewValueNode(script_list_self_name));
+    (void)key_value_names_list.emplace_back(NewValueNode(script_list_index_name));
+    (void)key_value_names_list.emplace_back(NewValueNode(script_target_item_name));
+    const auto key_value_name_tuple = func_graph->NewCNode(key_value_names_list);
+
+    // Pack the local parameters for values.
+    std::vector<AnfNodePtr> key_value_list{NewValueNode(prim::kPrimMakeTuple)};
+    (void)key_value_list.emplace_back(list_node);
+    (void)key_value_list.emplace_back(index_node);
+    (void)key_value_list.emplace_back(item_node);
+    const auto key_value_tuple = func_graph->NewCNode(key_value_list);
+
+    // Build the new dict node.
+    const auto list_setitem_node = func_graph->NewCNode(
+      {NewValueNode(prim::kPrimPyExecute), NewValueNode(script_str), key_value_name_tuple, key_value_tuple});
+    MS_LOG(DEBUG) << "Made list setitem node: " << list_setitem_node->DebugString();
+    return list_setitem_node;
+  }
+
+  AnfNodePtr ConvertListSetItem(const CNodePtr &node) {
+    static const auto support_fallback_runtime = (common::GetEnv("MS_DEV_ENABLE_FALLBACK_RUNTIME") != "0");
+    if (support_fallback_runtime && is_list_output_) {
+      return RebuildListSetItemNode(node);
+    }
+    return ConvertListSetItemToTupleSetItem(node);
   }
 
   // From:
@@ -860,9 +1045,9 @@ class CleanAfterOptARewriter : public BaseRewriter {
   using Converter = AnfNodePtr (ThisClass::*)(const CNodePtr &);
   using ConverterMap = mindspore::HashMap<PrimitivePtr, Converter, PrimitiveHasher, PrimitiveEqual>;
   static inline const ConverterMap converters_{
-    {prim::kPrimMakeList, &ThisClass::ConvertMakeListToMakeTuple},
-    {prim::kPrimListGetItem, &ThisClass::ConvertListGetItemToTupleGetItem},
-    {prim::kPrimListSetItem, &ThisClass::ConvertListSetItemToTupleSetItem},
+    {prim::kPrimMakeList, &ThisClass::ConvertMakeList},
+    {prim::kPrimListGetItem, &ThisClass::ConvertListGetItem},
+    {prim::kPrimListSetItem, &ThisClass::ConvertListSetItem},
     // SparseProcess: 1.MakeSparse->MakeTuple 2.SparseGetAttr->TupleGetItem
     {prim::kPrimMakeRowTensor, &ThisClass::ConvertMakeSparseToMakeTuple},
     {prim::kPrimRowTensorGetIndices, &ThisClass::ConvertSparseGetAttrToTupleGetItem},
@@ -915,7 +1100,79 @@ class CleanAfterOptARewriter : public BaseRewriter {
     return value;
   }
 
+  // From:
+  //   [args1, args2, ...] or (args1, args2, ...)
+  // To:
+  //   PyExecute('[args1, args2, ...]') or PyExecute('(args1, args2, ...)')
+  // Need to consider nesting scene.
+  AnfNodePtr RebuildValueList(const ValueSequencePtr &seq) const {
+    MS_EXCEPTION_IF_NULL(seq);
+    const std::string internal_element_prefix_str = "__internal_element_";
+    const std::string internal_element_suffix_str = "__";
+
+    const auto &inputs = seq->value();
+    const size_t element_size = inputs.size();
+    std::vector<std::string> element_str_list;
+    element_str_list.reserve(element_size);
+    for (size_t i = 0; i < element_size; ++i) {
+      auto cur_name = internal_element_prefix_str + std::to_string(i) + internal_element_suffix_str;
+      (void)element_str_list.emplace_back(cur_name);
+    }
+
+    bool is_list = seq->isa<ValueList>();
+
+    // Script: '[arg1, arg2, ..., ]' or '(arg1, arg2, ...)'
+    std::stringstream script_buffer;
+    if (is_list) {
+      script_buffer << "[";
+    } else {
+      script_buffer << "(";
+    }
+    for (size_t i = 0; i < element_size; ++i) {
+      script_buffer << element_str_list[i] << ", ";
+    }
+    if (is_list) {
+      script_buffer << "]";
+    } else {
+      script_buffer << ")";
+    }
+    const std::string &script_str = script_buffer.str();
+
+    // Pack local parameter keys.
+    std::vector<AnfNodePtr> key_value_name_list{NewValueNode(prim::kPrimMakeTuple)};
+    for (size_t i = 0; i < element_size; ++i) {
+      (void)key_value_name_list.emplace_back(NewValueNode(element_str_list[i]));
+    }
+    const auto key_value_name_node = root_graph_->NewCNode(key_value_name_list);
+
+    // Pack local parameter values.
+    std::vector<AnfNodePtr> key_value_value_list{NewValueNode(prim::kPrimMakeTuple)};
+    for (size_t i = 0; i < element_size; ++i) {
+      auto cur_val = inputs[i];
+      if (cur_val->isa<ValueSequence>()) {
+        (void)key_value_value_list.emplace_back(RebuildValueList(cur_val->cast<ValueSequencePtr>()));
+      } else {
+        (void)key_value_value_list.emplace_back(NewValueNode(inputs[i]));
+      }
+    }
+    const auto key_value_value_node = root_graph_->NewCNode(key_value_value_list);
+
+    // Build the new list node.
+    const auto make_sequence_node = root_graph_->NewCNode(
+      {NewValueNode(prim::kPrimPyExecute), NewValueNode(script_str), key_value_name_node, key_value_value_node});
+    MS_LOG(DEBUG) << "Make list/tuple node: " << make_sequence_node->DebugString(0);
+    return make_sequence_node;
+  }
+
   AnfNodePtr ConvertValueNode(const ValueNodePtr &, const ValuePtr &value) override {
+    if (!value->isa<ValueList>()) {
+      return nullptr;
+    }
+    static const auto support_fallback_runtime = (common::GetEnv("MS_DEV_ENABLE_FALLBACK_RUNTIME") != "0");
+    auto output = root_graph_->output();
+    if (support_fallback_runtime && is_list_output_ && value == output->abstract()->BuildValue()) {
+      return RebuildValueList(value->cast<ValueListPtr>());
+    }
     bool need_convert = false;
     auto convert_value = ConvertValueSequenceToValueTuple(value, 0, &need_convert);
     if (need_convert) {
@@ -997,6 +1254,13 @@ class CleanAfterOptARewriter : public BaseRewriter {
     // AbstractSequence, AbstractDict, AbstractRowTensor --> AbstractTuple.
     return ConvertToAbstractTuple(abs, 0);
   }
+
+ private:
+  bool IsListOutput() const {
+    const auto &output = root_graph_->output();
+    return GetAbstract<AbstractList>(output) != nullptr;
+  }
+  bool is_list_output_{false};
 };
 }  // namespace
 
@@ -1011,7 +1275,9 @@ bool CleanAfterOptA(const FuncGraphPtr &root, const FuncGraphManagerPtr &manager
   MS_EXCEPTION_IF_NULL(manager);
   manager->AddFuncGraph(root);
   CleanAfterOptARewriter rewriter(root, manager);
-  return rewriter.Execute();
+  (void)rewriter.Execute();
+  static const auto support_fallback_runtime = (common::GetEnv("MS_DEV_ENABLE_FALLBACK_RUNTIME") != "0");
+  return support_fallback_runtime && rewriter.is_list_output();
 }
 }  // namespace opt
 }  // namespace mindspore
