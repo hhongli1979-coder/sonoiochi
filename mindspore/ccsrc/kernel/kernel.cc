@@ -74,10 +74,16 @@ TypeId KernelTensor::GetDtype() const {
   } else if (meta_type_ == kObjectTypeTuple) {
     // Tuple
     const TupleInfo &info = std::get<TupleInfo>(meta_);
+    if (info.base_->dynamic_len()) {
+      return info.base_->dynamic_len_element_abs()->BuildType()->type_id();
+    }
     return info.base_->elements()[0]->BuildType()->type_id();
   } else if (meta_type_ == kObjectTypeList) {
     // List
     const ListInfo &info = std::get<ListInfo>(meta_);
+    if (info.base_->dynamic_len()) {
+      return info.base_->dynamic_len_element_abs()->BuildType()->type_id();
+    }
     return info.base_->elements()[0]->BuildType()->type_id();
   } else {
     // Tensor

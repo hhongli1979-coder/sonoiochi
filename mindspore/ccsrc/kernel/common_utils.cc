@@ -1773,8 +1773,7 @@ KernelAttr GetKernelAttrFromTensors(const std::vector<KernelTensorPtr> &inputs,
   return kernel_attr;
 }
 
-KernelAttr GetKernelAttrFromTypes(const std::vector<TypeId> &inputs,
-                                        const std::vector<TypeId> &outputs) {
+KernelAttr GetKernelAttrFromTypes(const std::vector<TypeId> &inputs, const std::vector<TypeId> &outputs) {
   KernelAttr kernel_attr;
   for (auto type_id : inputs) {
     (void)kernel_attr.AddInputAttr(type_id);
