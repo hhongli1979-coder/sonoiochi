@@ -373,8 +373,8 @@ void DataPrepareActor::UpdateDeviceAddressForDataNode(const AnfNodePtr &input_no
       }
     } else if (input_node->abstract() && common::AnfAlgo::IsDynamicSequence(input_node->abstract())) {
       MS_LOG(INFO) << "graph:" << graph->ToString() << " input node:" << input_node->DebugString()
-      << " is dynamic sequence, update size from:" << device_address->GetSize()
-                      << " to:" << tensor_data_size;
+                   << " is dynamic sequence, update size from:" << device_address->GetSize()
+                   << " to:" << tensor_data_size;
       device_address->SetSize(tensor_data_size);
     }
   }
@@ -719,7 +719,7 @@ void DataPrepareActor::PrepareDataForValueNode(const ValueNodePtr &node, const A
   auto &node_value = node->value();
   MS_EXCEPTION_IF_NULL(node_value);
 
-  if (node_value->isa<tensor::Tensor>() || node_value->isa<ValueTuple>()) {
+  if (node_value->isa<tensor::Tensor>() || node_value->isa<ValueTuple>() || node_value->isa<Scalar>()) {
     //  The branch processing that value type is tensor.
     PrepareDataForValueNodeTensor(node, node_value, front_node, device_context, context);
   } else if (node_value->isa<StringImm>()) {
