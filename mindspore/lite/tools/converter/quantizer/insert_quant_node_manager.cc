@@ -782,7 +782,8 @@ int InsertQuantNodeManager::InsertAscendDeQuantNode(const FuncGraphPtr &func_gra
   op_inputs.push_back(cnode);
   auto deq_scales_tensor_info = lite::CreateTensorInfo(deq_scales.data(), sizeof(uint64_t) * deq_scales.size(),
                                                        {static_cast<long>(deq_scales.size())}, kNumberTypeUInt64);
-  auto deq_scales_node = opt::BuildParameterNode(func_graph, deq_scales_tensor_info, "deq_scales");
+  auto deq_scales_node =
+    opt::BuildParameterNode(func_graph, deq_scales_tensor_info, cnode->fullname_with_scope() + "-deq_scales");
   op_inputs.push_back(deq_scales_node);
 
   auto quant_cast_cnode = func_graph->NewCNode(op_inputs);

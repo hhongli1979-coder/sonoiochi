@@ -279,10 +279,6 @@ int PrepareQuantize(const FuncGraphPtr &old_graph, const std::shared_ptr<Convert
 
 int DoSingleGraphQuantize(const FuncGraphPtr &func_graph, const std::shared_ptr<ConverterPara> &param) {
   CHECK_NULL_RETURN(param);
-  if (param->commonQuantParam.quant_type == quant::QUANT_NONE) {
-    return RET_OK;
-  }
-
   int status = PrepareQuantize(func_graph, param);
   if (status != RET_OK) {
     MS_LOG(ERROR) << "PrepareQuantize failed.";
@@ -359,6 +355,9 @@ int DoSingleGraphQuantize(const FuncGraphPtr &func_graph, const std::shared_ptr<
 }
 
 int QuantizationOptimizer::Run(const mindspore::FuncGraphPtr &func_graph) {
+  if (param_->commonQuantParam.quant_type == quant::QUANT_NONE || param_->fullQuantParam.target_device == ASCEND) {
+    return RET_OK;
+  }
   std::set<FuncGraphPtr> all_func_graphs{};
   quant::GetFuncGraphs(func_graph, &all_func_graphs);
   // Support for multi-subgraph models
