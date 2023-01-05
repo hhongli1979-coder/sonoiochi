@@ -109,6 +109,7 @@ def get_concat_offset(x_shp, x_type, axis, prim_name):
     return offset, all_shp, axis
 
 
+#TODO: remove comment
 @constexpr
 def range_op(start, limit, delta, dtype):
     """helper function to get tensor in specified range."""
