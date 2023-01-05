@@ -1702,6 +1702,14 @@ bool DfGraphConvertor::IsDataInput(const AnfNodePtr &node, const AnfNodePtr &inp
     MS_LOG(ERROR) << "Node or input is null.";
     return false;
   }
+
+  // Ge Operator of these nodes has no data input
+  const PrimitiveSet no_data_input_operator = {prim::kPrimUpdateState, prim::kPrimReceive,
+                                               prim::kPrimNPUClearFloatStatusV2, prim::kPrimNPUClearFloatStatusV2};
+  if (IsOneOfPrimitiveCNode(node, no_data_input_operator)) {
+    return false;
+  }
+
   // Ignore the null ValueTupe in MakeTuple
   if (IsPrimitiveCNode(node, prim::kPrimMakeTuple) && input->isa<ValueNode>()) {
     auto type = input->Type();
@@ -1713,11 +1721,6 @@ bool DfGraphConvertor::IsDataInput(const AnfNodePtr &node, const AnfNodePtr &inp
         return false;
       }
     }
-  }
-
-  // UpdateState has no data input
-  if (IsPrimitiveCNode(node, prim::kPrimUpdateState)) {
-    return false;
   }
 
   // skip input of UMonad, IOMonad
@@ -1735,11 +1738,6 @@ bool DfGraphConvertor::IsDataInput(const AnfNodePtr &node, const AnfNodePtr &inp
 
   const PrimitiveSet has_control_node = {prim::kPrimLoad, prim::kPrimDepend, prim::kPrimTupleGetItem};
   if (input_index != kDataInputIndex && IsOneOfPrimitiveCNode(node, has_control_node)) {
-    return false;
-  }
-
-  // Ge Operator of HcomReceive has no input.
-  if (IsPrimitiveCNode(node, prim::kPrimReceive)) {
     return false;
   }
 
@@ -2107,8 +2105,9 @@ std::string DfGraphConvertor::GetGNodeType(const ::ge::GNode &node) const {
 
 // 1) Identity or IdentityN is the input of Merge, not delete
 // 2) Identity or IdentityN is the subgraph(If) input, not delete
-// 3) Identity or IdentityN it the output, not delete
+// 3) Identity or IdentityN is the output, not delete
 // 4) Identity or IdentityN has multiple users, not delete
+// 5) Identity or IdentityN's output size is 0, not delete
 bool DfGraphConvertor::IsIdentityRedundant(const ::ge::GNode &node) const {
   auto node_type = GetGNodeType(node);
   if (node_type != kTypeIdentityN && node_type != kTypeIdentity) {
@@ -2123,7 +2122,12 @@ bool DfGraphConvertor::IsIdentityRedundant(const ::ge::GNode &node) const {
     return false;
   }
 
-  for (size_t output_index = 0; output_index < node.GetOutputsSize(); output_index++) {
+  auto output_size = node.GetOutputsSize();
+  if (output_size == 0) {
+    return false;
+  }
+
+  for (size_t output_index = 0; output_index < output_size; output_index++) {
     auto output_nodes = node.GetOutDataNodesAndPortIndexs(output_index);
     if (output_nodes.size() != 1) {
       return false;
