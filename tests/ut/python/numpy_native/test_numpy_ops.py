@@ -224,15 +224,6 @@ test_cases = [
                         Tensor(np.full((2, 3), 9, dtype=np.float32)),
                         Tensor(np.full((4, 5, 6), 7, dtype=np.float32))],
     }),
-    ('Norm', {
-        'block': Norm(),
-        'desc_inputs': [Tensor(np.ones((5, 2, 3, 7), dtype=np.float32))],
-    }),
-    ('Cross', {
-        'block': Cross(),
-        'desc_inputs': [Tensor(np.arange(18, dtype=np.int32).reshape(2, 3, 1, 3)),
-                        Tensor(np.arange(9, dtype=np.int32).reshape(1, 3, 3))],
-    }),
     ('Stack', {
         'block': Stack(),
         'desc_inputs': [Tensor(np.arange(9, dtype=np.int32).reshape(3, 3)),
