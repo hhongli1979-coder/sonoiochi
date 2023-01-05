@@ -236,4 +236,30 @@ REG_BPROP_BUILDER("ParallelResizeBilinear").SetBody([](const BpropIRBuilder *ib)
                       {"half_pixel_centers", MakeValue(false)}});
   return {dx, ib->ZerosLike(size)};
 });
+
+REG_BPROP_BUILDER("DynamicBroadcastTo").SetBody([](const BpropIRBuilder *ib) -> NodePtrList {
+  auto x = ib->GetInput(kIndex0);
+  auto shp = ib->GetInput(kIndex1);
+  auto out = ib->GetInput(kIndex2);
+  auto dout = ib->GetInput(kIndex3);
+  auto x_shape = ib->Emit("TensorShape", {x});
+  auto broadcast_shape = ib->Emit("TensorShape", {out});
+  auto brod = ib->Emit("DynamicBroadcastGradientArgs", {broadcast_shape, x_shape});
+  auto reduction_axes = ib->TupleGetItem(brod, 1);
+  auto dout_dtype = dout->dtype();
+  MS_EXCEPTION_IF_NULL(dout_dtype);
+  auto dout_dtype_id = dout_dtype->type_id();
+  bool need_cast =
+    (dout_dtype_id == kNumberTypeInt16 || dout_dtype_id == kNumberTypeInt32 || dout_dtype_id == kNumberTypeInt64);
+  if (need_cast) {
+    dout = ib->Cast(dout, kFloat32);
+  }
+  auto reduced_grad =
+    ib->Emit("ReduceSum", {dout, reduction_axes}, {{"keep_dims", MakeValue(true)}, {"skip_mode", MakeValue(true)}});
+  if (need_cast) {
+    reduced_grad = ib->Cast(reduced_grad, dout_dtype_id);
+  }
+  auto dx = ib->Reshape(reduced_grad, x_shape);
+  return {dx, ib->ZerosLike(shp)};
+});
 }  // namespace mindspore::expander::bprop

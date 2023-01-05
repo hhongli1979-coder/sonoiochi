@@ -82,7 +82,7 @@ NodePtr SumGradReduceAxisWithCast(const BpropIRBuilder *ib, const NodePtr &dx, c
   reduce_dx =
     ib->Emit("ReduceSum", {reduce_dx, axis}, {{"keep_dims", MakeValue(false)}, {"skip_mode", MakeValue(true)}});
   if (need_cast) {
-    reduce_dx = ib->Cast(reduce_dx, dx_origin_dtype);
+    reduce_dx = ib->Cast(reduce_dx, dx_origin_dtype_id);
   }
   return reduce_dx;
 }
