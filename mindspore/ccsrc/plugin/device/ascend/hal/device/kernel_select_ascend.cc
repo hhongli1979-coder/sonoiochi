@@ -362,10 +362,17 @@ bool MatchObjectType(const CNodePtr &cnode, kernel::KernelBuildInfo &kernel_buil
       new_input_object_types.push_back(kernel::KernelObjectType::TUPLE_UNFOLD);
 
     } else {
-      if (!MatchObjectType(node_inputs_object_type[input_index], kernel_inputs_object_type[kernel_input_index])) {
+      auto node_object = node_inputs_object_type[input_index];
+      auto kernel_object = kernel_inputs_object_type[kernel_input_index];
+      if (!MatchObjectType(node_object, kernel_object)) {
         return false;
       }
-      new_input_object_types.push_back(kernel_inputs_object_type[kernel_input_index]);
+
+      if (node_object == kernel::KernelObjectType::SCALAR && kernel_object == kernel::KernelObjectType::TENSOR) {
+        new_input_object_types.push_back(kernel::KernelObjectType::SCALAR);
+      } else {
+        new_input_object_types.push_back(kernel_inputs_object_type[kernel_input_index]);
+      }
       ++kernel_input_index;
     }
   }
