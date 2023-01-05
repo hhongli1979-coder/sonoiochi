@@ -33,6 +33,7 @@
 #include "utils/profile.h"
 #include "include/common/utils/primitive_utils.h"
 #include "pipeline/jit/pass.h"
+#include "pipeline/pynative/composite/composite_expander.h"
 
 namespace mindspore {
 namespace ad {
@@ -314,6 +315,35 @@ AutoGradCellImpl::AutoGradCellImpl(const AnfNodePtrList &cell_inputs, const std:
   }
 }
 
+ValuePtr ClearMetaOpDouts(const ValuePtr &orig_value, const FuncGraphPtr &fw_graph) {
+  if (!orig_value->isa<ValueSequence>()) {
+    return orig_value;
+  }
+  MS_LOG(DEBUG) << "Start to ClearMetaOpDouts for compsite op graph.";
+  auto tuple = orig_value->cast<ValueSequencePtr>();
+  MS_EXCEPTION_IF_NULL(tuple);
+  auto fw_out = fw_graph->output()->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(fw_out);
+  ValuePtrList new_value;
+  MS_LOG(DEBUG) << "tuple->size() = " << tuple->size() << " fw_out.size() = " << fw_out->size() << "\n";
+  MS_EXCEPTION_IF_CHECK_FAIL(tuple->size() + 1 == fw_out->size(), "Invalid composite op graph.");
+  for (size_t i = 0; i < tuple->size(); ++i) {
+    auto cnode = fw_out->input(i + 1);
+    auto cprim = GetCNodePrimitive(cnode);
+    if (!cprim->HasAttr(expander::composite::kOrigOutIdx) || !IsPrimNeedGrad(cprim)) {
+      continue;
+    }
+    new_value.push_back(tuple->value()[i]);
+  }
+  MS_LOG(DEBUG) << "new_value.size() = " << new_value.size() << "\n";
+  MS_EXCEPTION_IF_ZERO("Final output size of composite op graph", new_value.size());
+  if (new_value.size() == 1) {
+    return new_value[0];
+  } else {
+    return std::make_shared<ValueSequence>(new_value);
+  }
+}
+
 bool AutoGradCellImpl::KPynativeOp(const GradParamPtr &grad_param) {
   MS_EXCEPTION_IF_NULL(grad_param);
 
@@ -331,6 +361,11 @@ bool AutoGradCellImpl::KPynativeOp(const GradParamPtr &grad_param) {
   // anfnode_to_variable_adjoint_ hold out value, to avoid device not release, clear its device_address
   auto cloned_value = ShallowCopyTensorValue(grad_param->out);
   ClearDeviceAddress(cloned_value);
+  if (prim->HasAttr(expander::composite::kCompFuncGraph)) {
+    auto fw_graph = prim->GetAttr(expander::composite::kCompFuncGraph)->cast<FuncGraphPtr>();
+    MS_EXCEPTION_IF_NULL(fw_graph);
+    cloned_value = ClearMetaOpDouts(cloned_value, fw_graph);
+  }
   AnfNodePtr dout = BuildSpecialLikeValue(tape_, cloned_value, SpecialType::kZerosLikeType);
   auto fn = std::make_shared<FunctionNode>(tape_, dout);
   auto variable_adjoint = std::make_shared<VariableAdjoint>(fn, cloned_value);
@@ -347,8 +382,12 @@ bool AutoGradCellImpl::KPynativeOp(const GradParamPtr &grad_param) {
   if (is_custom_prim) {
     BuildBPropCutCNode(input_node, prim, &outputs);
   } else {
-    auto ret = BpropExpander(&outputs, &users_).Run(input_node);
-    if (!ret || outputs.empty()) {
+    if (prim->HasAttr(expander::composite::kCompFuncGraph)) {
+      mindspore::BuildBprop(grad_param->cnode, input_node, &outputs, &users_);
+    } else {
+      BpropExpander(&outputs, &users_).Run(input_node);
+    }
+    if (outputs.empty()) {
       MS_LOG(DEBUG) << "Expander has no bprop of this prim: " << grad_param->cnode->DebugString();
       BuildCustomBpropCNode(input_node, prim, &outputs);
     }

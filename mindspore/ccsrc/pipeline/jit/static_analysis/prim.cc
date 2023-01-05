@@ -50,6 +50,7 @@
 #include "utils/parallel_node_check.h"
 #include "utils/check_convert_utils.h"
 #include "frontend/operator/ops_front_infer_function.h"
+#include "pipeline/pynative/composite/composite_expander.h"
 
 namespace mindspore {
 namespace abstract {
@@ -1155,6 +1156,31 @@ EvalResultPtr StandardPrimEvaluator::EvalPrim(const AnalysisEnginePtr &engine, c
     }
   }
   abs_base = eval_impl_.InferShapeAndType(engine, prim_, args);
+  if (abs_base == nullptr) {
+    if (prim_->HasAttr(expander::composite::kCompFuncGraph)) {
+      auto expand_fg = prim_->GetAttr(expander::composite::kCompFuncGraph)->cast<FuncGraphPtr>();
+      if (expand_fg != nullptr) {
+        abs_base = expand_fg->output()->abstract();
+      }
+    } else {
+      auto fg = std::make_shared<FuncGraph>();
+      AnfNodePtrList fake_inputs = {NewValueNode(prim_)};
+      for (const auto &abs : args) {
+        auto fake_inp = NewValueNode(MakeValue(0));
+        fake_inp->set_abstract(abs);
+        (void)fake_inputs.emplace_back(std::move(fake_inp));
+      }
+      auto fake_node = fg->NewCNode(fake_inputs);
+      auto expand_node = TryExpandCompositeNode(fake_node);
+      if (expand_node != nullptr) {
+        auto expand_fg = GetCNodeFuncGraph(expand_node);
+        if (expand_fg != nullptr) {
+          prim_->set_attr(expander::composite::kCompFuncGraph, expand_fg);
+          abs_base = expand_fg->output()->abstract();
+        }
+      }
+    }
+  }
   MS_EXCEPTION_IF_NULL(abs_base);
   prim_->EndRecordAddAttr();
   const auto &added_attrs = prim_->evaluate_added_attrs();

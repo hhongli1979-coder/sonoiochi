@@ -72,6 +72,7 @@ bool ConvertPrimToPrimPy(const FuncGraphPtr &graph) {
     auto cnode = dyn_cast_ptr<CNode>(node);
     (void)inputs.insert(inputs.cend(), cnode->inputs().cbegin() + 1, cnode->inputs().cend());
     auto new_cnode = graph->NewCNodeInOrder(inputs);
+    new_cnode->set_abstract(cnode->abstract());
     (void)mng->Replace(node, new_cnode);
   }
   return true;

@@ -96,6 +96,20 @@ NodePtr Emitter::Reshape(const NodePtr &node, const ShapeVector &shape) const {
   return node;
 }
 
+NodePtr Emitter::BroadcastTo(const NodePtr &node, const ShapeVector &shape) const {
+  MS_EXCEPTION_IF_NULL(node);
+  auto node_shape = node->shape();
+  if (shape.size() != node_shape.size()) {
+    return Emit(prim::kBroadcastTo, {node}, {{"shape", MakeValue(shape)}});
+  }
+  for (size_t i = 0; i < shape.size(); ++i) {
+    if (shape[i] != node_shape[i] && shape[i] != -1) {
+      return Emit(prim::kBroadcastTo, {node}, {{"shape", MakeValue(shape)}});
+    }
+  }
+  return node;
+}
+
 NodePtr Emitter::MatMul(const NodePtr &a, const NodePtr &b, bool transpose_a, bool transpose_b) const {
   return UnifyDtypeAndEmit(prim::kPrimMatMul->name(), a, b,
                            {{"transpose_x1", MakeValue(transpose_a)},
