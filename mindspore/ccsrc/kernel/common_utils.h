@@ -391,6 +391,7 @@ class BACKEND_EXPORT KernelAttr {
   // The reference for all outputs and inputs of the same index.
   bool all_out_in_ref_{false};
 };
+BACKEND_EXPORT BaseOperatorPtr CreateOperatorByCNode(const CNodePtr &cnode);
 BACKEND_EXPORT std::ostream &operator<<(std::ostream &os, KernelAttr kernel_attr);
 
 BACKEND_EXPORT std::pair<bool, size_t> MatchKernelAttr(const KernelAttr &kernel_attr,

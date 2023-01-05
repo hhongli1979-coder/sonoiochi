@@ -63,6 +63,7 @@ class BpropIRBuilder : public Emitter {
   ValuePtr GetAttr(const NodePtr &node, const std::string &attr) const;
   int64_t GetSize(const NodePtr &node) const;
 
+  void SetName(std::string name) { name_ = name; }
   std::string name() const { return name_; }
   std::string GetTargetFromContext() const;
 

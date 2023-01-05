@@ -96,6 +96,13 @@ def _update_attr_by_format(arg_value, arg_format):
     return ret
 
 
+class ReduceLogSumExp(Primitive):
+    @prim_attr_register
+    def __init__(self, axis, keep_dims=False):
+        self.axis = axis
+        self.add_prim_attr('keep_dims', keep_dims)
+    
+
 class CeLU(Primitive):
     r"""
     Computes CeLU (Continuously differentiable exponential linear units) of input tensors element-wise.

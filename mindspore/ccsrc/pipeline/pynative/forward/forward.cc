@@ -22,6 +22,9 @@
 #include "include/common/utils/scoped_long_running.h"
 #include "backend/graph_compiler/transform.h"
 #include "utils/ms_context.h"
+#include "pipeline/pynative/composite/composite_expander.h"
+
+#define USE_COMP_KERNEL true
 
 namespace mindspore {
 namespace pynative {
@@ -166,7 +169,13 @@ void ForwardExecutor::RunOpForward(const FrontendOpRunInfoPtr &op_run_info) {
   SetCastForInputs(op_run_info);
   // 2.Infer output abstract
   InferOutputAbstract(op_run_info);
-  // 3.Run op with selected backend
+  // 3. Run op with selected backend
+
+  bool is_composite_op = op_run_info->op_prim->HasAttr(expander::composite::kCompFuncGraph);
+  if (is_composite_op && !op_run_info->op_prim->HasAttr("is_extent_graph")) {
+    ExtentCompOpFwGraphOutputs(op_run_info);
+  }
+
   if (!op_run_info->output_get_by_infer_value) {
     GetOutput(op_run_info);
   }
@@ -182,11 +191,145 @@ void ForwardExecutor::RunOpForward(const FrontendOpRunInfoPtr &op_run_info) {
   if (op_run_info->output_get_by_infer_value) {
     return;
   }
+
+  if (is_composite_op) {
+    const char *ret = getenv("GI");
+    auto grad_inline = ret != nullptr ? std::string(ret) : std::string();
+
+    if (grad_inline == "1") {
+      CompOpGradInline(op_run_info);
+    }
+  }  // else: Bprop Expander
+
   // 4. Do op grad and record op info
   // If ms function is compile, op info will not be find in second training step
   if (!is_ms_function_compiling_ && grad()->custom_bprop_cell_count() <= 0) {
     grad()->ProcessOpGradInfo(op_run_info);
   }
+}
+
+void ForwardExecutor::ExtentCompOpFwGraphOutputs(const FrontendOpRunInfoPtr &op_run_info) {
+  auto orig_fg = op_run_info->op_prim->GetAttr(expander::composite::kCompFuncGraph)->cast<FuncGraphPtr>();
+  MS_EXCEPTION_IF_NULL(orig_fg);
+  MS_EXCEPTION_IF_ZERO("Composite op original output size", orig_fg->get_return()->size());
+  auto orig_out_size = orig_fg->get_return()->size() - 1;
+  auto extend_fg = InnerOutputExtend(orig_fg);
+  MS_EXCEPTION_IF_NULL(orig_fg);
+  MS_EXCEPTION_IF_NULL(extend_fg->output());
+  auto extend_output_abs = extend_fg->output()->abstract();
+  MS_EXCEPTION_IF_NULL(extend_output_abs);
+  op_run_info->base_op_run_info.abstract = extend_output_abs;
+  op_run_info->op_prim->set_attr(expander::composite::kCompFuncGraph, extend_fg);
+  op_run_info->op_prim->set_attr("is_extent_graph", MakeValue(true));  // extent graph only once
+  op_run_info->op_prim->set_attr(expander::composite::kOrigOutSize, MakeValue(orig_out_size));
+}
+
+void ForwardExecutor::CompOpGradInline(const FrontendOpRunInfoPtr &op_run_info) {
+  std::unordered_map<AnfNodePtr, ValuePtr> comp_op_data;
+  auto expand_fg = op_run_info->op_prim->GetAttr(expander::composite::kCompFuncGraph)->cast<FuncGraphPtr>();
+  MS_EXCEPTION_IF_NULL(expand_fg);
+
+  // 1. Load inputs valueptr from FuncGraph's parameters
+  auto param = expand_fg->parameters();
+  for (size_t i = 0; i < param.size(); ++i) {
+    auto p = param[i];
+    if (i >= op_run_info->input_value.size()) {
+      MS_LOG(ERROR) << "Cannot find " << i << "-th parameter in input value";
+      continue;
+    }
+    comp_op_data[p] = op_run_info->input_value[i];
+  }
+
+  // 2. Prepare previsouly launched output valueptr as a list
+  ValuePtrList out_value_list;
+  if (op_run_info->out_value->isa<ValueSequence>()) {
+    auto comp_out = op_run_info->out_value->cast<ValueSequencePtr>();
+    out_value_list = comp_out->value();
+  } else {
+    out_value_list.push_back(op_run_info->out_value);
+  }
+
+  size_t op_count = 0;
+  auto fw_output = expand_fg->output()->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(fw_output);
+  auto todos = fw_output->inputs();
+  for (const auto &n : todos) {
+    if (!n->isa<CNode>()) {
+      continue;
+    }
+    auto cnode = n->cast<CNodePtr>();
+    if (!AnfUtils::IsRealKernel(cnode)) {
+      continue;
+    }
+    auto prim = GetCNodePrimitive(cnode);
+    MS_LOG(DEBUG) << "No." << op_count << " cnode " << cnode << " prim: " << GetCNodePrimitive(cnode)->name()
+                  << " abstract: " << cnode->abstract();
+
+    const auto &single_op_run_info = GenerateSingleGradRunInfo(op_run_info);
+    single_op_run_info->base_op_run_info.op_name = prim->name();
+    single_op_run_info->base_op_run_info.abstract = cnode->abstract();
+    single_op_run_info->op_prim = std::make_shared<PrimitivePy>(prim->name());
+
+    // Load input value_ptr
+    auto inputs = cnode->inputs();
+    for (size_t i = 0; i < inputs.size(); ++i) {
+      auto input = inputs[i];
+      auto in_iter = comp_op_data.find(input);
+      if (in_iter == comp_op_data.end()) {
+        MS_LOG(ERROR) << "Cannot find " << i << "-th input's value ptr!";
+        continue;
+      }
+      single_op_run_info->input_value.emplace_back(in_iter->second);
+      single_op_run_info->input_value_id.emplace_back(
+        PyNativeAlgo::Common::GetIdByValue(single_op_run_info->input_value.back()));
+    }
+    single_op_run_info->input_size = single_op_run_info->input_value.size();
+    // Load output value_ptr
+    if (op_count + 1 == out_value_list.size()) {
+      // FIXME: Last node must use all output, otherwise will get `RuntimeError: The node @kernel_graph_1:sensis a
+      // single output node but got index [5`
+      single_op_run_info->out_value = op_run_info->out_value;
+    } else {
+      single_op_run_info->out_value = out_value_list[op_count];
+    }
+    single_op_run_info->out_value_id = PyNativeAlgo::Common::GetIdByValue(single_op_run_info->out_value);
+    comp_op_data[n] = single_op_run_info->out_value;
+
+    // DumpFrontendOpRunInfo(single_op_run_info);
+
+    // 3. Do op grad and record op info
+    // FIXME: always make `enable_async_=true`, any risk?
+    if (enable_async_) {
+      grad()->AsyncProcessOpGradInfo(single_op_run_info);
+    } else {
+      grad()->ProcessOpGradInfo(single_op_run_info);
+    }
+
+    // 4. Save current op's output valueptr
+    if (op_count >= out_value_list.size()) {
+      MS_LOG(ERROR) << "Cannot find " << op_count << "-th cnode in output value";
+      continue;
+    }
+    ++op_count;
+  }
+}
+
+FrontendOpRunInfoPtr ForwardExecutor::GenerateSingleGradRunInfo(const FrontendOpRunInfoPtr &comp_op_run_info) {
+  BaseOpRunInfo base_op_run_info;
+  base_op_run_info.next_op_name = std::string();
+  base_op_run_info.graph_info = std::string();
+  base_op_run_info.device_target = comp_op_run_info->base_op_run_info.device_target;
+  base_op_run_info.lazy_build = comp_op_run_info->base_op_run_info.lazy_build;
+  base_op_run_info.use_dynamic_shape_process = comp_op_run_info->base_op_run_info.use_dynamic_shape_process;
+  base_op_run_info.is_mixed_precision_cast = comp_op_run_info->base_op_run_info.is_mixed_precision_cast;
+  const auto &single_op_run_info = std::make_shared<FrontendOpRunInfo>();
+  single_op_run_info->base_op_run_info = base_op_run_info;
+  single_op_run_info->grad_flag = comp_op_run_info->grad_flag;
+  single_op_run_info->run_in_vm = comp_op_run_info->run_in_vm;
+  single_op_run_info->output_get_by_infer_value = comp_op_run_info->output_get_by_infer_value;
+  single_op_run_info->mix_type = comp_op_run_info->mix_type;
+  single_op_run_info->op_info = std::string();
+  return single_op_run_info;
 }
 
 FrontendOpRunInfoPtr ForwardExecutor::GenerateOpRunInfo(const py::args &args) const {

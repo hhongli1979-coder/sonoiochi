@@ -210,7 +210,7 @@ int ArrayReduceGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const 
   auto inputA_shape = inputs[kIndex0]->GetDeviceShapeAdaptively();
   std::vector<int64_t> attr_axis;
   if (!TryGetIntValue(inputs, kIndex1, kernel_name_, &attr_axis)) {
-    MS_LOG(EXCEPTION) << "For " << kernel_name_ << " can't get axis input! ";
+    MS_LOG(ERROR) << "For " << kernel_name_ << " can't get axis input! ";
   }
   if (AnfAlgo::IsDynamicShapeSkipExecute(skip_mode_, inputs[kIndex1]->GetShapeVector())) {
     need_skip_execute_ = true;

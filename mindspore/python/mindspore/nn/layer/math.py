@@ -99,23 +99,44 @@ class ReduceLogSumExp(Cell):
         (3, 1, 5, 6)
     """
 
-    def __init__(self, axis, keep_dims=False):
-        """Initialize ReduceLogSumExp."""
-        super(ReduceLogSumExp, self).__init__()
-        validator.check_value_type('axis', axis, [int, list, tuple], self.cls_name)
-        validator.check_value_type('keep_dims', keep_dims, [bool], self.cls_name)
-        self.axis = axis
-        self.exp = P.Exp()
-        self.sum = P.ReduceSum(keep_dims)
-        self.log = P.Log()
-        self.max = P.ReduceMax()
+    if 1:
+        # NEW
+        def __init__(self, axis, keep_dims=False):
+            """Initialize ReduceLogSumExp."""
+            super(ReduceLogSumExp, self).__init__()
+            validator.check_value_type('axis', axis, [int, list, tuple], self.cls_name)
+            validator.check_value_type('keep_dims', keep_dims, [bool], self.cls_name)
+            self.axis = axis
+            # self.composite_op = P.ReduceLogSumExp(axis, keep_dims)  # TODO: RuntimeError: Infer shape with frontend function failed.
+            self.composite_op = P.ReduceLogSumExp(axis)
 
-    def construct(self, x):
-        x_max = self.max(x)
-        exp = self.exp(x - x_max)
-        sumexp = self.sum(exp, self.axis)
-        logsumexp = self.log(sumexp)
-        return logsumexp + x_max
+        def construct(self, x):
+            if 1:  # CompositeKernelMod, FIXME: segfault in prim::InferShapeAndType
+                return self.composite_op(x, 0)
+            else:
+                return self.composite_op(x, self.axis, 0)
+
+    else:
+        # OLD
+        def __init__(self, axis, keep_dims=False):
+            """Initialize ReduceLogSumExp."""
+            super(ReduceLogSumExp, self).__init__()
+            validator.check_value_type('axis', axis, [int, list, tuple], self.cls_name)
+            validator.check_value_type('keep_dims', keep_dims, [bool], self.cls_name)
+            self.axis = axis
+            self.exp = P.Exp()
+            self.sum = P.ReduceSum(keep_dims)
+            self.log = P.Log()
+            self.max = P.ReduceMax()
+
+        def construct(self, x):
+            x_max = self.max(x)
+            sub = x - x_max
+            exp = self.exp(sub)
+            sumexp = self.sum(exp, self.axis)
+            logsumexp = self.log(sumexp)
+            res = logsumexp + x_max
+            return res
 
 
 class Range(Cell):
@@ -742,8 +763,8 @@ class LBeta(Cell):
 
         # Two large arguments case: y >= x >= 8.
         log_beta_two_large = self.const(0.5 * self.log_2pi, x_dtype) - 0.5 * self.log(y_max) \
-                             + log_gamma_correction_x + log_gamma_correction_y - log_gamma_correction_x_y \
-                             + (x_min - 0.5) * self.log(x_min / (x_min + y_max)) - y_max * self.log1p(x_min / y_max)
+            + log_gamma_correction_x + log_gamma_correction_y - log_gamma_correction_x_y \
+            + (x_min - 0.5) * self.log(x_min / (x_min + y_max)) - y_max * self.log1p(x_min / y_max)
 
         cancelled_stirling = -1 * (x_min + y_max - 0.5) * self.log1p(x_min / y_max) - x_min * self.log(y_max) + x_min
         correction = log_gamma_correction_y - log_gamma_correction_x_y

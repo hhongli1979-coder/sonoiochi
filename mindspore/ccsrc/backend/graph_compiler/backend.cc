@@ -1442,7 +1442,24 @@ void MindRTBackend::RunOp(const session::BackendOpRunInfoPtr &op_run_info, Vecto
     auto actor_info = this->CompileGraphs(fg);
     auto graph_compiler_info = this->actor_to_graph_compiler_info_[actor_info];
     std::vector<std::vector<tensor::TensorPtr>> input_tensors;
-    input_tensors.push_back(op_run_info->base_op_run_info.input_tensor);
+    std::unordered_map<AnfNodePtr, size_t> para_index;
+    for (size_t i = 0; i < graph_compiler_info->origin_parameters_order_.size(); i++) {
+      (void)para_index.emplace(graph_compiler_info->origin_parameters_order_[i], i);
+    }
+
+    for (const auto &kernel_graph : graph_compiler_info->graphs_) {
+      std::vector<tensor::TensorPtr> input_tensor;
+      for (const auto &para : kernel_graph->input_nodes()) {
+        auto real_input = kernel_graph->GetFrontAnfByBackendAnf(para);
+        auto iter = para_index.find(real_input);
+        if (iter == para_index.end()) {
+          MS_LOG(EXCEPTION) << "cannot find graph’s parameter";
+        } else {
+          input_tensor.push_back(op_run_info->base_op_run_info.input_tensor[iter->second]);
+        }
+      }
+      input_tensors.push_back(input_tensor);
+    }
     PynativeRunGraphByActor(actor_info, *graph_compiler_info, input_tensors, outputs);
     return;
   }
