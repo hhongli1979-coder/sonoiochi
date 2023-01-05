@@ -50,7 +50,6 @@ def test_meshgrid_dshape():
     net = NetMeshgrid()
     input_x_dyn = Tensor(shape=[None], dtype=ms.float32)
     input_y_dyn = Tensor(shape=[None], dtype=ms.float32)
-    net.set_inputs(mutable((input_x_dyn, input_y_dyn)))
     input_x = Tensor(np.random.random(([3])), dtype=ms.float32)
     input_y = Tensor(np.random.random(([4])), dtype=ms.float32)
     output = net(mutable((input_x, input_y)))
