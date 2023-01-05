@@ -132,14 +132,14 @@ void SetDynParams(const std::shared_ptr<mindspore::ConverterPara> &param,
   ShapeVector input_shape_vec = tmp_profile.input_infos[0].input_shape;
   switch (DynBatchOrDynImage(input_shape_vec)) {
     case kDynImgSize:
-      param->aclModelOptionCfgParam.dynamic_image_size = CombineDynImgString(tmp_profile);
+      param->acl_model_option_cfg_param.dynamic_image_size = CombineDynImgString(tmp_profile);
       break;
     case kDynBatchSize:
       for (size_t i = 0; i < tmp_profile.profiles.size(); ++i) {  // dynamic batch size
         int64_t min_batch = tmp_profile.profiles[i].inputs[0].min_dims[kBatchDim];
         int64_t max_batch = tmp_profile.profiles[i].inputs[0].max_dims[kBatchDim];
         for (int64_t batch = min_batch; batch <= max_batch; ++batch) {
-          param->aclModelOptionCfgParam.dynamic_batch_size.push_back(batch);
+          param->acl_model_option_cfg_param.dynamic_batch_size.push_back(batch);
         }
       }
       break;
@@ -152,43 +152,43 @@ void ConfigFileParser::SetParamByConfigfile(const std::shared_ptr<mindspore::Con
                                             const std::map<std::string, std::string> &ascend_map) {
   std::string ascend_string = "";
   if (!(ascend_string = FindInAscendMap("input_format", ascend_map)).empty()) {
-    param->aclModelOptionCfgParam.input_format = ascend_string;
+    param->acl_model_option_cfg_param.input_format = ascend_string;
   }
   if (!(ascend_string = FindInAscendMap("precision_mode", ascend_map)).empty()) {
-    param->aclModelOptionCfgParam.precision_mode = ascend_string;
+    param->acl_model_option_cfg_param.precision_mode = ascend_string;
   }
   if (!(ascend_string = FindInAscendMap("op_select_impl_mode", ascend_map)).empty()) {
-    param->aclModelOptionCfgParam.op_select_impl_mode = ascend_string;
+    param->acl_model_option_cfg_param.op_select_impl_mode = ascend_string;
   }
   if (!(ascend_string = FindInAscendMap("fusion_switch_config_file_path", ascend_map)).empty()) {
-    param->aclModelOptionCfgParam.fusion_switch_config_file_path = ascend_string;
+    param->acl_model_option_cfg_param.fusion_switch_config_file_path = ascend_string;
   }
   if (!(ascend_string = FindInAscendMap("buffer_optimize", ascend_map)).empty()) {
-    param->aclModelOptionCfgParam.buffer_optimize = ascend_string;
+    param->acl_model_option_cfg_param.buffer_optimize = ascend_string;
   }
   if (!(ascend_string = FindInAscendMap("insert_op_config_file_path", ascend_map)).empty()) {
-    param->aclModelOptionCfgParam.insert_op_config_file_path = ascend_string;
+    param->acl_model_option_cfg_param.insert_op_config_file_path = ascend_string;
   }
   if (!(ascend_string = FindInAscendMap("om_file_path", ascend_map)).empty()) {
-    param->aclModelOptionCfgParam.om_file_path = ascend_string;
+    param->acl_model_option_cfg_param.om_file_path = ascend_string;
   }
   if (!(ascend_string = FindInAscendMap("aoe_mode", ascend_map)).empty()) {
-    param->aclModelOptionCfgParam.aoe_mode = ascend_string;
+    param->acl_model_option_cfg_param.aoe_mode = ascend_string;
   }
   if (!(ascend_string = FindInAscendMap(kDumpModelName, ascend_map)).empty()) {
-    param->aclModelOptionCfgParam.dump_model_name = ascend_string;
+    param->acl_model_option_cfg_param.dump_model_name = ascend_string;
   }
 
   auto it = ascend_map.find("input_shape");
   if (it != ascend_map.end()) {
-    param->aclModelOptionCfgParam.input_shape = RemoveInputShapeBrackets(it->second);
+    param->acl_model_option_cfg_param.input_shape = RemoveInputShapeBrackets(it->second);
   }
 
   it = ascend_map.find("device_id");
   if (it != ascend_map.end()) {
     int32_t val;
     if (mindspore::lite::ConvertIntNum(it->second, &val)) {
-      param->aclModelOptionCfgParam.device_id = val;
+      param->acl_model_option_cfg_param.device_id = val;
     } else {
       MS_LOG(ERROR) << "Convert device id failed";
     }
@@ -198,7 +198,7 @@ void ConfigFileParser::SetParamByConfigfile(const std::shared_ptr<mindspore::Con
   if (it != ascend_map.end()) {
     int32_t val;
     if (mindspore::lite::ConvertIntNum(it->second, &val)) {
-      param->aclModelOptionCfgParam.output_type = static_cast<mindspore::DataType>(val);
+      param->acl_model_option_cfg_param.output_type = static_cast<mindspore::DataType>(val);
     } else {
       MS_LOG(ERROR) << "Convert output_type failed";
     }

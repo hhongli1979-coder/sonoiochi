@@ -51,8 +51,8 @@ std::vector<schema::CNodeT *> GetGraphNodes(const schema::MetaGraphT &graph_defT
 int QuantTransform(const std::shared_ptr<ConverterPara> &param, schema::MetaGraphT *graph_defT) {
   MS_ASSERT(param != nullptr && graph_defT != nullptr);
   // quantization
-  if (param->commonQuantParam.quant_type == quant::QUANT_NONE ||
-      param->commonQuantParam.quant_type == quant::QUANT_WEIGHT) {
+  if (param->common_quant_param.quant_type == quant::QUANT_NONE ||
+      param->common_quant_param.quant_type == quant::QUANT_WEIGHT) {
     {
       // quantization
       // init old node indices

@@ -521,7 +521,7 @@ int RunDecreaseTransposePass(const FuncGraphPtr &old_graph, const std::shared_pt
 }
 
 bool AnfTransform::CheckExternalExtension(const std::shared_ptr<ConverterPara> &param) {
-  return (!param->plugins_path.empty() && param->commonQuantParam.quant_type != quant::QUANT_NONE);
+  return (!param->plugins_path.empty() && param->common_quant_param.quant_type != quant::QUANT_NONE);
 }
 
 int AnfTransform::DoQuantize(const FuncGraphPtr &old_graph, const std::shared_ptr<ConverterPara> &param) {

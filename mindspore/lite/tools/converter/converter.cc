@@ -228,28 +228,29 @@ int ConverterImpl::InitConfigParam(const std::shared_ptr<ConverterPara> &param) 
     MS_LOG(ERROR) << "Parse config param failed.";
     return ret;
   }
-  ret = lite::PreprocessParser::ParsePreprocess(config_parser.GetDataPreProcessString(), &param->dataPreProcessParam);
+  ret =
+    lite::PreprocessParser::ParsePreprocess(config_parser.GetDataPreProcessString(), &param->data_pre_process_param);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Parse preprocess failed.";
     return ret;
   }
-  ret = lite::QuantParamParser::ParseCommonQuant(config_parser.GetCommonQuantString(), &param->commonQuantParam);
+  ret = lite::QuantParamParser::ParseCommonQuant(config_parser.GetCommonQuantString(), &param->common_quant_param);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Parse common quant param failed.";
     return ret;
   }
-  ret = lite::QuantParamParser::ParseFullQuant(config_parser.GetFullQuantString(), &param->fullQuantParam);
+  ret = lite::QuantParamParser::ParseFullQuant(config_parser.GetFullQuantString(), &param->full_quant_param);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Parse full quant param failed.";
     return ret;
   }
-  ret = lite::QuantParamParser::ParseWeightQuant(config_parser.GetWeightQuantString(), &param->weightQuantParam);
+  ret = lite::QuantParamParser::ParseWeightQuant(config_parser.GetWeightQuantString(), &param->weight_quant_param);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Parse full quant param failed.";
     return ret;
   }
   ret = lite::QuantParamParser::ParseMixedBitWeightQuant(config_parser.GetMixedBitWeightQuantString(),
-                                                         &param->mixedBitWeightQuantParam);
+                                                         &param->mixed_bit_weight_quant_param);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Parse mixed bit weight quant param failed.";
     return ret;
@@ -260,12 +261,12 @@ int ConverterImpl::InitConfigParam(const std::shared_ptr<ConverterPara> &param) 
     return ret;
   }
   std::string output_file = param->output_file;
-  param->aclModelOptionCfgParam.om_file_path = output_file;
+  param->acl_model_option_cfg_param.om_file_path = output_file;
   auto dir_pos = output_file.find_last_of('/');
-  param->aclModelOptionCfgParam.dump_model_name =
+  param->acl_model_option_cfg_param.dump_model_name =
     dir_pos != std::string::npos ? output_file.substr(dir_pos + 1) : output_file;
   lite::AclOptionParamParser acl_param_parser;
-  ret = acl_param_parser.ParseAclOptionCfg(config_parser.GetAclOptionCfgString(), &param->aclModelOptionCfgParam);
+  ret = acl_param_parser.ParseAclOptionCfg(config_parser.GetAclOptionCfgString(), &param->acl_model_option_cfg_param);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Parse acl option param failed.";
     return ret;
@@ -279,7 +280,7 @@ int ConverterImpl::InitConfigParam(const std::shared_ptr<ConverterPara> &param) 
     (void)CheckOfflineParallelConfig(param->config_file, &param->parallel_split_config);
   }
   lite::MicroParamParser micro_param_parser;
-  ret = micro_param_parser.ParseMicroParam(config_parser.GetMicroParamString(), &param->microParam);
+  ret = micro_param_parser.ParseMicroParam(config_parser.GetMicroParamString(), &param->micro_param);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Parse micro param failed.";
     return ret;
@@ -474,7 +475,7 @@ int CheckModelFile(const std::shared_ptr<ConverterPara> &param) {
 }
 
 int CheckOutputFile(const std::shared_ptr<ConverterPara> &param) {
-  if (param != nullptr && param->aclModelOptionCfgParam.offline) {
+  if (param != nullptr && param->acl_model_option_cfg_param.offline) {
     if (param->output_file.empty()) {
       MS_LOG(ERROR) << "INPUT MISSING: output file path is necessary";
       return RET_INPUT_PARAM_INVALID;
@@ -489,7 +490,7 @@ int CheckOutputFile(const std::shared_ptr<ConverterPara> &param) {
       MS_LOG(ERROR) << "INPUT ILLEGAL: output file must be a valid file path";
       return RET_INPUT_PARAM_INVALID;
     }
-    param->aclModelOptionCfgParam.om_file_path = param->output_file;
+    param->acl_model_option_cfg_param.om_file_path = param->output_file;
   }
   return RET_OK;
 }
@@ -764,10 +765,10 @@ int ConverterImpl::SaveGraph(FuncGraphPtr graph, const std::shared_ptr<Converter
     }
   }
 
-  if (param->microParam.enable_micro) {
-    status = micro::Coder::MicroSourceCodeGeneration(*meta_graph, param->output_file, param->microParam.codegen_mode,
-                                                     param->microParam.target, param->microParam.support_parallel,
-                                                     param->microParam.debug_mode);
+  if (param->micro_param.enable_micro) {
+    status = micro::Coder::MicroSourceCodeGeneration(*meta_graph, param->output_file, param->micro_param.codegen_mode,
+                                                     param->micro_param.target, param->micro_param.support_parallel,
+                                                     param->micro_param.debug_mode);
   } else {
     status = ConverterToMetaGraph::Save(meta_graph, param, model_data, data_size, not_save);
   }
@@ -783,7 +784,7 @@ int ConverterImpl::SaveGraph(FuncGraphPtr graph, const std::shared_ptr<Converter
 int RunConverter(const std::shared_ptr<ConverterPara> &param, void **model_data, size_t *data_size, bool not_save) {
   mindspore::mindspore_log_init();
 
-  param->aclModelOptionCfgParam.offline = !not_save;
+  param->acl_model_option_cfg_param.offline = !not_save;
   int status = CheckValueParam(param);
   if (status != RET_OK) {
     MS_LOG(ERROR) << "Converter input parameters check valid failed";

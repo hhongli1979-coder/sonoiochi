@@ -745,7 +745,7 @@ int DebugInfoManager::StatisticsDataPerRound(
   const std::map<std::string, mindspore::schema::Tensor *> &origin_input_tensor_map,
   const std::map<std::string, mindspore::schema::Tensor *> &quant_input_tensor_map, const size_t &round) {
   int ret;
-  auto data_preprocess = param->dataPreProcessParam;
+  auto data_preprocess = param->data_pre_process_param;
   for (auto tensor : origin->GetInputs()) {
     if (data_preprocess.calibrate_size > 0) {
       ret = preprocess::PreProcess(data_preprocess, tensor.Name(), round, &tensor);
@@ -759,8 +759,8 @@ int DebugInfoManager::StatisticsDataPerRound(
   }
   std::cout << "Statistics the original data distribution. Round " << round << std::endl;
   auto origin_before_callBack =
-    GetBeforeCallBack(origin_input_tensor_map, op_parameters, true, param->commonQuantParam.debug_mode);
-  auto origin_after_callBack = GetAfterCallBack(op_parameters, true, param->commonQuantParam.debug_mode);
+    GetBeforeCallBack(origin_input_tensor_map, op_parameters, true, param->common_quant_param.debug_mode);
+  auto origin_after_callBack = GetAfterCallBack(op_parameters, true, param->common_quant_param.debug_mode);
   auto origin_outputs = origin->GetOutputs();
   auto status = origin->Predict(origin->GetInputs(), &origin_outputs, origin_before_callBack, origin_after_callBack);
   if (status != kSuccess) {
@@ -770,8 +770,8 @@ int DebugInfoManager::StatisticsDataPerRound(
 
   std::cout << "Statistics the quant data distribution. Round " << round << std::endl;
   auto quant_before_callBack =
-    GetBeforeCallBack(quant_input_tensor_map, op_parameters, false, param->commonQuantParam.debug_mode);
-  auto quant_after_callBack = GetAfterCallBack(op_parameters, false, param->commonQuantParam.debug_mode);
+    GetBeforeCallBack(quant_input_tensor_map, op_parameters, false, param->common_quant_param.debug_mode);
+  auto quant_after_callBack = GetAfterCallBack(op_parameters, false, param->common_quant_param.debug_mode);
   for (auto &tensor : quant->GetInputs()) {
     auto tensor_data = tensor.MutableData();
     CHECK_NULL_RETURN(tensor_data);
@@ -822,7 +822,7 @@ int DebugInfoManager::CompareOriginWithQuant(const std::shared_ptr<mindspore::Mo
   auto begin = GetTimeUs();
   CollectQuantParam(quant_lite_model);
   std::string file_name = "quant_param.csv";
-  auto quant_param_save_path = CreateFilePath(param->commonQuantParam.debug_info_save_path, file_name);
+  auto quant_param_save_path = CreateFilePath(param->common_quant_param.debug_info_save_path, file_name);
   auto ret = SaveQuantParam(quant_param_save_path);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Failed to save quant param to " + quant_param_save_path;
@@ -834,7 +834,7 @@ int DebugInfoManager::CompareOriginWithQuant(const std::shared_ptr<mindspore::Mo
   for (auto &tensor : origin->GetOutputs()) {
     origin_outputs_[tensor.Name()] = tensor;
   }
-  auto data_preprocess = param->dataPreProcessParam;
+  auto data_preprocess = param->data_pre_process_param;
   // When the calibration data set does not exist, use 1 round of random numbers for comparison
   size_t rounds = static_cast<size_t>(data_preprocess.calibrate_size > 0 ? data_preprocess.calibrate_size : 1);
   for (size_t round = 0; round < rounds; round++) {
@@ -845,16 +845,16 @@ int DebugInfoManager::CompareOriginWithQuant(const std::shared_ptr<mindspore::Mo
       FreeBuffer();
       return RET_ERROR;
     }
-    ret = GetClipAndCos(param->commonQuantParam.debug_mode);
+    ret = GetClipAndCos(param->common_quant_param.debug_mode);
     if (ret != RET_OK) {
       MS_LOG(ERROR) << "Get clip and cos failed.";
       FreeBuffer();
       return ret;
     }
     GetOutputInfo();
-    if (param->commonQuantParam.debug_mode == quant::DETAIL) {
+    if (param->common_quant_param.debug_mode == quant::DETAIL) {
       file_name = "round_" + std::to_string(round) + ".csv";
-      auto file_path = CreateFilePath(param->commonQuantParam.debug_info_save_path, file_name);
+      auto file_path = CreateFilePath(param->common_quant_param.debug_info_save_path, file_name);
       ret = SaveInfo(file_path);
       if (ret != RET_OK) {
         MS_LOG(ERROR) << "Failed to save debug info to " + file_path;
@@ -866,7 +866,7 @@ int DebugInfoManager::CompareOriginWithQuant(const std::shared_ptr<mindspore::Mo
   }
 
   file_name = "output_summary.csv";
-  auto output_param_save_path = CreateFilePath(param->commonQuantParam.debug_info_save_path, file_name);
+  auto output_param_save_path = CreateFilePath(param->common_quant_param.debug_info_save_path, file_name);
   ret = SaveOutputInfo(output_param_save_path);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Failed to save output param to " + output_param_save_path;

@@ -48,22 +48,22 @@ char *RuntimeConvert(const char *model_buf, const size_t &buf_size, size_t *size
           int32_t val;
           if (ConvertIntNum(item, &val)) {
             size_t tmp_val = static_cast<size_t>(val);
-            param->aclModelOptionCfgParam.dynamic_batch_size.push_back(tmp_val);
+            param->acl_model_option_cfg_param.dynamic_batch_size.push_back(tmp_val);
           }
         }
       }
-      param->aclModelOptionCfgParam.offline = false;
-      param->aclModelOptionCfgParam.device_id = ascend_info->GetDeviceID();
-      param->aclModelOptionCfgParam.output_type = ascend_info->GetOutputType();
-      param->aclModelOptionCfgParam.input_shape_map = ascend_info->GetInputShapeMap();
-      param->aclModelOptionCfgParam.input_format = ascend_info->GetInputFormat();
-      param->aclModelOptionCfgParam.input_shape = ascend_info->GetInputShape();
-      param->aclModelOptionCfgParam.precision_mode = ascend_info->GetPrecisionMode();
-      param->aclModelOptionCfgParam.op_select_impl_mode = ascend_info->GetOpSelectImplMode();
-      param->aclModelOptionCfgParam.fusion_switch_config_file_path = ascend_info->GetFusionSwitchConfigPath();
-      param->aclModelOptionCfgParam.buffer_optimize = ascend_info->GetBufferOptimizeMode();
-      param->aclModelOptionCfgParam.insert_op_config_file_path = ascend_info->GetInsertOpConfigPath();
-      param->aclModelOptionCfgParam.dynamic_image_size = ascend_info->GetDynamicImageSize();
+      param->acl_model_option_cfg_param.offline = false;
+      param->acl_model_option_cfg_param.device_id = ascend_info->GetDeviceID();
+      param->acl_model_option_cfg_param.output_type = ascend_info->GetOutputType();
+      param->acl_model_option_cfg_param.input_shape_map = ascend_info->GetInputShapeMap();
+      param->acl_model_option_cfg_param.input_format = ascend_info->GetInputFormat();
+      param->acl_model_option_cfg_param.input_shape = ascend_info->GetInputShape();
+      param->acl_model_option_cfg_param.precision_mode = ascend_info->GetPrecisionMode();
+      param->acl_model_option_cfg_param.op_select_impl_mode = ascend_info->GetOpSelectImplMode();
+      param->acl_model_option_cfg_param.fusion_switch_config_file_path = ascend_info->GetFusionSwitchConfigPath();
+      param->acl_model_option_cfg_param.buffer_optimize = ascend_info->GetBufferOptimizeMode();
+      param->acl_model_option_cfg_param.insert_op_config_file_path = ascend_info->GetInsertOpConfigPath();
+      param->acl_model_option_cfg_param.dynamic_image_size = ascend_info->GetDynamicImageSize();
       param->device = "Ascend310";
     } else {
       continue;
