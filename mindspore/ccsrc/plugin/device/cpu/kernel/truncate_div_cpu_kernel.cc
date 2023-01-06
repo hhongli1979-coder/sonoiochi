@@ -22,7 +22,10 @@
 #include <utility>
 #include <vector>
 #include <map>
-
+#include <complex>
+// Nov29
+using complex64 = std::complex<float>;
+using complex128 = std::complex<double>;
 namespace mindspore {
 namespace kernel {
 namespace {
@@ -36,9 +39,7 @@ bool TruncateDivCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const s
                                    const std::vector<KernelTensorPtr> &outputs) {
   MS_EXCEPTION_IF_NULL(base_operator);
   kernel_name_ = base_operator->name();
-
   auto kernel_attr = GetKernelAttrFromTensors(inputs, outputs);
-
   auto [is_match, index] = MatchKernelAttr(kernel_attr, GetOpSupport());
   if (!is_match) {
     MS_LOG(EXCEPTION) << "TruncateDiv does not support this kernel data type: " << kernel_attr;
@@ -57,7 +58,6 @@ int TruncateDivCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const 
   input_shape_1_ = inputs[0]->GetShapeVector();
   input_shape_2_ = inputs[1]->GetShapeVector();
   output_shape_ = outputs[0]->GetShapeVector();
-
   return KRET_OK;
 }
 
@@ -71,7 +71,6 @@ bool TruncateDivCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr>
   auto *input_addr_b = reinterpret_cast<T *>(inputs[kOne]->addr);
   auto *output_addr = reinterpret_cast<T *>(outputs[kZero]->addr);
   size_t output_size = outputs[0]->size / sizeof(T);
-
   if (input_shape_1_ == input_shape_2_) {
     auto task = [output_addr, input_addr_a, input_addr_b](size_t start, size_t end) {
       for (size_t i = start; i < end; ++i) {
@@ -116,6 +115,7 @@ bool TruncateDivCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr>
           continue;
         }
         output_addr[i] = static_cast<T>(dividend / divisor);
+
         iter.GenNextPos();
       }
     };
@@ -146,7 +146,8 @@ std::vector<std::pair<KernelAttr, TruncateDivCpuKernelMod::TruncateDivFunc>> Tru
   {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32),
    &TruncateDivCpuKernelMod::LaunchKernel<float>},
   {KernelAttr().AddInputAttr(kNumberTypeFloat16).AddInputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeFloat16),
-   &TruncateDivCpuKernelMod::LaunchKernel<float16>}};
+   &TruncateDivCpuKernelMod::LaunchKernel<float16>},
+};
 
 std::vector<KernelAttr> TruncateDivCpuKernelMod::GetOpSupport() {
   std::vector<KernelAttr> support_list;

@@ -23,7 +23,7 @@
 #include <map>
 #include "plugin/device/cpu/kernel/cpu_kernel.h"
 #include "plugin/factory/ms_factory.h"
-
+// Nov29
 namespace mindspore {
 namespace kernel {
 class TruncateDivCpuKernelMod : public NativeCpuKernelMod {
@@ -48,12 +48,12 @@ class TruncateDivCpuKernelMod : public NativeCpuKernelMod {
   template <typename T>
   bool LaunchKernel(const std::vector<kernel::AddressPtr> &inputs, const std::vector<kernel::AddressPtr> &workspace,
                     const std::vector<kernel::AddressPtr> &outputs);
+
   using TruncateDivFunc =
     std::function<bool(TruncateDivCpuKernelMod *, const std::vector<kernel::AddressPtr> &,
                        const std::vector<kernel::AddressPtr> &, const std::vector<kernel::AddressPtr> &)>;
   static std::vector<std::pair<KernelAttr, TruncateDivFunc>> func_list_;
   TruncateDivFunc kernel_func_;
-
   ShapeVector input_shape_1_;
   ShapeVector input_shape_2_;
   ShapeVector output_shape_;
