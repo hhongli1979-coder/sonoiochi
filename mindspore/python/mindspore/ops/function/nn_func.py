@@ -203,6 +203,7 @@ def adaptive_avg_pool3d(input_x, output_size):
     return adaptive_avg_pool3d_(input_x)
 
 
+#TODO: remove comment
 @constexpr
 def _check_avgpool_1d_type_and_int(kernel_size, stride, ceil_mode, count_include_pad):
     """Checks the type of avgpool1d input"""
@@ -214,6 +215,7 @@ def _check_avgpool_1d_type_and_int(kernel_size, stride, ceil_mode, count_include
     validator.check_int(stride, 1, Rel.GE, "stride", 'avg_pool1d')
 
 
+#TODO: remove comment
 @constexpr
 def check_non_negative_int(arg_value, arg_name=None, prim_name=None):
     """Check argument is non-negative integer, which mean arg_value >= 0."""
@@ -302,6 +304,7 @@ def avg_pool1d(input_x, kernel_size=1, stride=1, padding=0, ceil_mode=False, cou
     return input_x
 
 
+#TODO: remove comment
 @constexpr
 def _check_avgpool_2d_kernel_size(kernel_size):
     """check and calculate the avgpool2d kernel_size"""
@@ -319,6 +322,7 @@ def _check_avgpool_2d_kernel_size(kernel_size):
     return kernel_size
 
 
+#TODO: remove comment
 @constexpr
 def _check_avgpool_2d_stride(stride):
     """check and calculate the avgpool2d stride"""
@@ -336,6 +340,7 @@ def _check_avgpool_2d_stride(stride):
     return stride
 
 
+#TODO: remove comment
 @constexpr
 def _check_avgpool_2d_padding(padding):
     """check and calculate the avgpool2d padding"""
@@ -353,6 +358,7 @@ def _check_avgpool_2d_padding(padding):
     return padding
 
 
+#TODO: remove comment
 @constexpr
 def _check_avg_pool2d_type_and_value(ceil_mode, count_include_pad, divisor_override):
     """check the type of avgpool2d input"""
@@ -447,6 +453,7 @@ def avg_pool2d(input_x, kernel_size=1, stride=1, padding=0, ceil_mode=False, cou
     return input_x
 
 
+#TODO: remove comment
 @constexpr
 def _check_avg_pool3d_padding(padding):
     """Check the padding value in avg_pool3d op."""
@@ -537,12 +544,6 @@ def avg_pool3d(input_x, kernel_size=1, stride=1, padding=0, ceil_mode=False, cou
     return avg_pool_op(input_x)
 
 
-@constexpr
-def _check_adaptive_max_pool2d(return_indices):
-    """check the type of return_indices"""
-    validator.check_value_type("return_indices", return_indices, bool, "adaptive_max_pool2d")
-
-
 def adaptive_max_pool2d(input_x, output_size, return_indices=False):
     r"""
     This operator applies a 2D adaptive max pooling to an input signal composed of multiple input planes.
@@ -624,7 +625,7 @@ def adaptive_max_pool2d(input_x, output_size, return_indices=False):
           [[8. 9.]]
           [[8. 9.]]]]
     """
-    _check_adaptive_max_pool2d(return_indices)
+    validator.check_value_type("return_indices", return_indices, bool, "adaptive_max_pool2d")
     _adaptive_max_pool2d = _get_cache_prim(NN_OPS.AdaptiveMaxPool2D)(output_size)
     out = _adaptive_max_pool2d(input_x)
     output = out if return_indices else out[0]
@@ -1070,7 +1071,7 @@ def dropout(x, p=0.5, seed0=0, seed1=0):
     During training, randomly zeroes some of the elements of the input tensor
     with probability `p` from a Bernoulli distribution. It plays the role of
     reducing neuron correlation and avoid overfitting. The meaning of probability
-    here is opposite to that in `ops.Dropout` and `nn.Dropout`.
+    here is opposite to that in `ops.dropout` and `nn.dropout`.
 
     Args:
         x (Tensor): The input of Dropout, a Tensor of any shape with data type of float16 or float32.
@@ -1332,6 +1333,7 @@ def fast_gelu(x):
     return fast_gelu_(x)
 
 
+#TODO: remove comment
 @constexpr
 def _check_float_range_inc_right(arg_value, lower_limit, upper_limit, arg_name=None, prim_name=None):
     """
@@ -1654,6 +1656,7 @@ def hardshrink(x, lambd=0.5):
     return hshrink_op(x)
 
 
+#TODO: remove comment
 @constexpr
 def _check_axis_in_range(axis, ndim):
     """Checks axes are with the bounds of ndim"""
@@ -1664,6 +1667,7 @@ def _check_axis_in_range(axis, ndim):
     return axis % ndim
 
 
+#TODO: remove comment
 @constexpr
 def _check_axis_valid(axes, ndim):
     """
@@ -1690,6 +1694,7 @@ def _get_flip_end(ndim, shape, axes):
     return tuple([-shape[i] - 1 if i in axes else shape[i] + 1 for i in range(ndim)])
 
 
+#TODO: remove comment
 @constexpr
 def _get_flip_strides(ndim, axes):
     """Calculate the strides of flip"""
@@ -1887,6 +1892,7 @@ def hardswish(x):
     return hardswish_(x)
 
 
+#TODO: remove comment
 @constexpr
 def _check_interpolate_inputs(input_dims, roi, scales, sizes, coordinate_transformation_mode, mode,
                               prim_name):
@@ -1896,7 +1902,7 @@ def _check_interpolate_inputs(input_dims, roi, scales, sizes, coordinate_transfo
     support_coordinate_mode_list = ["align_corners", "half_pixel", "asymmetric"]
     if coordinate_transformation_mode not in support_coordinate_mode_list:
         raise TypeError(f"{msg_prefix} coordinate_transformation_mode must be in {support_coordinate_mode_list},"
-                        f" but got {coordinate_transformation_mode}")
+                        " but got {coordinate_transformation_mode}")
     validator.check_value_type("mode", mode, [str], prim_name)
     if mode == "linear":
         validator.check_int(input_dims, 3, Rel.EQ, "input dims", prim_name)
@@ -2453,6 +2459,7 @@ def pdist(x, p=2.0):
     return pdist_(x)
 
 
+#TODO: remove comment
 @constexpr
 def _check_pad_inputs(padding):
     """check the input of pad"""
@@ -2494,15 +2501,11 @@ def pad(input_x, padding, mode='constant', value=None):
             For "constant" mode, please refer to :class:`mindspore.nn.ConstantPad1d` as an example to understand
             this filling pattern and extend the padding pattern to n dimensions.
 
-            For "reflect" mode, please refer to :class:`mindspore.nn.ReflectionPad1d` as an example to understand
-            this filling pattern.
-            The reflect mode is used to pad the last two dimensions of 3D or 4D input, or the last dimension of 2D or
-            3D input.
+            For "reflect" mode, please refer to :class:`mindspore.nn.ReflectionPad1d` as an example
+            and extend the padding pattern to n dimensions.
 
-            For "replicate" mode, please refer to :class:`mindspore.nn.ReplicationPad1d` as an example to understand
-            this filling pattern.
-            The replicate mode is used to pad the last three dimensions of 4D or 5D input, the last two dimensions of 3D
-            or 4D input, or the last dimension of 2D or 3D input.
+            For "replicate" mode, please refer to :class:`mindspore.nn.ReplicationPad1d` as an example
+            and extend the padding pattern to n dimensions.
 
         value (Union[int, float, None], optional): Valid only in "constant" mode.
             Set the padding value in "constant" mode. If the value is None, 0 is used as the default padding value.
@@ -3119,7 +3122,11 @@ def l1_loss(x, target, reduction='mean'):
     if x.shape != target.shape:
         raise ValueError(f"For l1_loss, x and target must be the same shape, but got {x.shape} and {target.shape}")
     loss = _get_cache_prim(P.Abs)()(x - target)
-    return _get_loss(loss, reduction, "l1_loss")
+    if reduction == "mean":
+        loss = _get_cache_prim(P.ReduceMean)()(loss, _get_axis(loss))
+    if reduction == "sum":
+        loss = _get_cache_prim(P.ReduceSum)()(loss, _get_axis(loss))
+    return loss
 
 
 def smooth_l1_loss(logits, labels, beta=1.0, reduction='none'):
@@ -3425,24 +3432,20 @@ def mish(x):
     return mish_(x)
 
 
+#TODO: remove comment
 @constexpr
 def _check_value_type(arg_name, arg_value, valid_types, prim_name=None):
     """Checks whether a value is instance of some types."""
     return validator.check_value_type(arg_name, arg_value, valid_types, prim_name)
 
 
+#TODO: remove comment
 @constexpr(check=False)
 def _check_is_tensor(param_name, input_data, cls_name):
     """Internal function, used to check whether the input data is Tensor."""
     if input_data is not None and not isinstance(ops.typeof(input_data), mstype.tensor_type):
         raise TypeError(f"For '{cls_name}', the '{param_name}' must be '{mstype.tensor_type}', "
                         f"but got '{ops.typeof(input_data)}'")
-
-
-@constexpr
-def _check_number_gt_value(arg_name, arg_value, value, cls_name):
-    """Internal function, used to judge whether arg_value is greater than or equal to value."""
-    return validator.check_number(arg_name, arg_value, value, Rel.GT, cls_name)
 
 
 def _get_axis(x):
@@ -3636,6 +3639,7 @@ def grid_sample(input_x, grid, interpolation_mode='bilinear', padding_mode='zero
     return _grid_sampler_3d(input_x, grid)
 
 
+#TODO: remove comment
 @constexpr
 def _check_ctc_loss_inputs(blank, reduction, zero_infinity, prim_name):
     validator.check_value_type("blank", blank, [int], prim_name)
@@ -3712,6 +3716,7 @@ def ctc_loss(log_probs, targets, input_lengths, target_lengths, blank=0, reducti
     return (loss, log_alpha)
 
 
+#TODO: remove comment
 @constexpr
 def _check_gaussian_nll_loss(full, eps, reduction):
     validator.check_value_type('full', full, [bool], 'gaussian_nll_loss')
@@ -4161,124 +4166,6 @@ def hardsigmoid(input_x):
     return hardsigmoid_(input_x)
 
 
-def hardtanh(x, min_val=-1.0, max_val=1.0):
-    r"""
-    Applies the hardtanh activation function element-wise. The activation function is defined as:
-
-    .. math::
-        \text{hardtanh}(x) = \begin{cases}
-            1, & \text{ if } x > 1; \\
-            -1, & \text{ if } x < -1; \\
-            x, & \text{ otherwise. }
-        \end{cases}
-
-    Linear region range :math:`[-1, 1]` can be adjusted using `min_val` and `max_val`.
-
-    Args:
-        x (Tensor): Input Tensor.
-        min_val (Union[int, float]): Minimum value of the linear region range. Default: -1.0.
-        max_val (Union[int, float]): Maximum value of the linear region range. Default: 1.0.
-
-    Returns:
-        Tensor, with the same dtype and shape as `x`.
-
-    Raises:
-        TypeError: If `x` is not a Tensor.
-        TypeError: If dtype of `min_val` is neither float nor int.
-        TypeError: If dtype of `max_val` is neither float nor int.
-
-    Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
-
-    Examples:
-        >>> x = Tensor([-1, -2, 0, 2, 1], mindspore.float16)
-        >>> output = ops.hardtanh(x, min_val=-1.0, max_val=1.0)
-        >>> print(output)
-        [-1. -1.  0.  1.  1.]
-    """
-    _check_is_tensor('x', x, "hardtanh")
-    _check_value_type("min_val", min_val, [int, float], "hardtanh")
-    _check_value_type("max_val", max_val, [int, float], "hardtanh")
-    x = _get_cache_prim(P.Maximum)()(x, min_val)
-    x = _get_cache_prim(P.Minimum)()(x, max_val)
-    return x
-
-
-def huber_loss(x, target, reduction='mean', delta=1.0):
-    r"""
-    huber_loss calculate the error between the predicted value and the target value.
-    It has the advantages of both l1_loss and mse_loss.
-
-    Assuming that the :math:`x` and :math:`y` are 1-D Tensor, length :math:`N`, the reduction parameter is set to "none"
-    then calculate the loss of :math:`x` and :math:`y` without dimensionality reduction. The formula is as follows:
-
-    .. math::
-        \ell(x, y) = L = \{l_1,\dots,l_N\}^\top
-
-    with
-
-    .. math::
-        l_n = \begin{cases}
-            0.5 * (x_n - y_n)^2, & \text{if } |x_n - y_n| < delta; \\
-            delta * (|x_n - y_n| - 0.5 * delta), & \text{otherwise. }
-        \end{cases}
-
-    where :math:`N` is the batch size.
-
-    If `reduction` is "mean" or "sum", then:
-
-    .. math::
-        \ell(x, y) =
-        \begin{cases}
-            \operatorname{mean}(L), & \text{if reduction} = \text{"mean";}\\
-            \operatorname{sum}(L),  & \text{if reduction} = \text{"sum".}
-        \end{cases}
-
-    Args:
-        x (Tensor): Predicted value, Tensor of any dimension.
-        target (Tensor): Target value, same dtype and shape as the `x`.
-        reduction (str): Type of reduction to be applied to loss. The optional values are "mean", "sum", and "none".
-            Default: "mean".
-        delta (Union[int, float]): The threshold to change between two type of loss.
-            The value must be positive. Default: 1.0.
-
-    Returns:
-        Tensor, with the same dtype and shape as `x`.
-
-    Raises:
-        TypeError: If `x` or `target` is not a Tensor.
-        TypeError: If dtype of `delta` is neither float nor int.
-        ValueError: If `delta` is less than or equal to 0.
-        ValueError: If `reduction` is not one of "none", "mean", "sum".
-        ValueError: If `x` and `target` have different shapes.
-
-    Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
-
-    Examples:
-        >>> x = Tensor([1, 2, 10, 2], mindspore.float32)
-        >>> target = Tensor([1, 5, 1, 20], mindspore.float32)
-        >>> output = ops.huber_loss(x, target, reduction="mean", delta=2)
-        >>> print(output)
-        13.5
-    """
-    _check_is_tensor('x', x, "huber_loss")
-    _check_is_tensor('target', target, "huber_loss")
-    _check_value_type("delta", delta, [int, float], "huber_loss")
-    _check_number_gt_value("delta", delta, 0.0, "huber_loss")
-    if x.shape != target.shape:
-        raise ValueError(f"For huber_loss, x and target must be the same shape, but got {x.shape} and {target.shape}")
-    sub = _get_cache_prim(P.Sub)()
-    multi = _get_cache_prim(P.Mul)()
-    z = sub(x, target)
-    z = _get_cache_prim(P.Abs)()(z)
-    cond = _get_cache_prim(P.Less)()(z, delta)
-    l1 = multi(0.5, _get_cache_prim(P.Square)()(z))
-    l2 = multi(delta, sub(z, 0.5 * delta))
-    loss = _get_cache_prim(P.Select)()(cond, l1, l2)
-    return _get_loss(loss, reduction, "huber_loss")
-
-
 def adaptive_avg_pool1d(input_x, output_size):
     r"""
     Applies a 1D adaptive average pooling over an input Tensor which can be regarded as a composition of 1D input
@@ -4354,6 +4241,7 @@ def adaptive_avg_pool1d(input_x, output_size):
     return input_x
 
 
+#TODO: remove comment
 @constexpr
 def _check_adaptive_max_pool1d_output_size(output_size):
     """Check the output_size value in adaptive_max_pool1d op."""
@@ -4726,6 +4614,7 @@ def conv3d(inputs, weight, pad_mode="valid", padding=0, stride=1, dilation=1, gr
     return output
 
 
+#TODO: remove comment
 @constexpr
 def _check_positive_int(arg_value, arg_name=None, prim_name=None):
     validator.check_positive_int(arg_value, arg_name=arg_name, prim_name=prim_name)
@@ -5525,8 +5414,6 @@ __all__ = [
     'mish',
     'lrn',
     'hardswish',
-    'hardtanh',
-    'huber_loss',
     'softsign',
     'selu',
     'softmax',

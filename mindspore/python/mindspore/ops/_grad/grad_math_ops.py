@@ -309,6 +309,35 @@ def _argmin_or_argmax_grad(x, axis, keep_dims, op, out, dout):
     return dx
 
 
+@bprop_getters.register(P.MatMul)
+def bprop_matmul(self):
+    """Grad definition for `MatMul` operation."""
+    ta = self.transpose_a
+    tb = self.transpose_b
+    mul1 = P.MatMul(transpose_a=(ta and tb),
+                    transpose_b=(ta or (not tb)))
+    mul2 = P.MatMul(transpose_a=((not ta) or tb),
+                    transpose_b=(ta and tb))
+
+    def bprop(x, w, out, dout):
+        conj = P.Conj()
+        origin_dtype = x.dtype
+        if origin_dtype in (mstype.complex64, mstype.complex128):
+            x = conj(x)
+            w = conj(w)
+        if ta:
+            dx = mul1(w, dout)
+        else:
+            dx = mul1(dout, w)
+        if tb:
+            dw = mul2(dout, x)
+        else:
+            dw = mul2(x, dout)
+        return dx, dw
+
+    return bprop
+
+
 @bprop_getters.register(P.BatchMatMul)
 def bprop_batchmatmul(self):
     """Grad definition for `BatchMatMul` operation."""
@@ -329,6 +358,16 @@ def bprop_batchmatmul(self):
         else:
             dw = mul2(x, dout)
         return binop_grad_common_with_shift(x, w, dx, dw, 2)
+
+    return bprop
+
+
+@bprop_getters.register(P.Add)
+def get_bprop_add(self):
+    """Grad definition for `Add` operation."""
+
+    def bprop(x, y, out, dout):
+        return binop_grad_common(x, y, dout, dout)
 
     return bprop
 
@@ -355,6 +394,29 @@ def get_bprop_matrix_inverse(self):
         dx = matmul_x1(out, dx)
         dx = neg(dx)
         return (dx,)
+
+    return bprop
+
+
+@bprop_getters.register(P.Neg)
+def get_bprop_neg(self):
+    """Grad definition for `Neg` operation."""
+    neg_grad = P.Neg()
+
+    def bprop(x, out, dout):
+        dx = neg_grad(dout)
+        return (dx,)
+
+    return bprop
+
+
+@bprop_getters.register(P.Sub)
+def get_bprop_sub(self):
+    """Grad definition for `Sub` operation."""
+    neg_func = P.Neg()
+
+    def bprop(x, y, out, dout):
+        return binop_grad_common(x, y, dout, neg_func(dout))
 
     return bprop
 
@@ -1179,6 +1241,16 @@ def get_bprop_logical_not(self):
 @bprop_getters.register(P.LogicalAnd)
 def get_bprop_logical_and(self):
     """Grad definition for `LogicalAnd` operation."""
+
+    def bprop(x, y, out, dout):
+        return zeros_like(x), zeros_like(y)
+
+    return bprop
+
+
+@bprop_getters.register(P.LogicalOr)
+def get_bprop_logical_or(self):
+    """Grad definition for `LogicalOr` operation."""
 
     def bprop(x, y, out, dout):
         return zeros_like(x), zeros_like(y)

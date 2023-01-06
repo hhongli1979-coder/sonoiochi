@@ -21,10 +21,9 @@
 #include <string>
 #include "tools/optimizer/common/gllo_utils.h"
 #include "include/registry/converter_context.h"
-#include "tools/converter/quantizer/quant_params.h"
 
 using mindspore::converter::FmkType;
-using mindspore::lite::quant::QuantType;
+using mindspore::schema::QuantType;
 namespace mindspore::lite {
 class MindirAdjust {
  public:

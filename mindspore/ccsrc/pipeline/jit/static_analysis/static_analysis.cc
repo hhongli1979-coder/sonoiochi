@@ -469,23 +469,20 @@ void AnalysisEngine::ClearEvaluatorCache() {
   py::gil_scoped_acquire gil;
   for (auto &element : evaluators_) {
     EvaluatorPtr evaluator = element.second;
-    if (evaluator == nullptr || evaluator->evaluator_cache_mgr() == nullptr) {
-      continue;
-    }
+    MS_EXCEPTION_IF_NULL(evaluator);
+    MS_EXCEPTION_IF_NULL(evaluator->evaluator_cache_mgr());
     evaluator->evaluator_cache_mgr()->Clear();
   }
   for (auto &element : prim_constructors_) {
     EvaluatorPtr evaluator = element.second;
-    if (evaluator == nullptr || evaluator->evaluator_cache_mgr() == nullptr) {
-      continue;
-    }
+    MS_EXCEPTION_IF_NULL(evaluator);
+    MS_EXCEPTION_IF_NULL(evaluator->evaluator_cache_mgr());
     evaluator->evaluator_cache_mgr()->Clear();
   }
   for (auto &element : prim_py_evaluators_) {
     EvaluatorPtr evaluator = element.second;
-    if (evaluator == nullptr || evaluator->evaluator_cache_mgr() == nullptr) {
-      continue;
-    }
+    MS_EXCEPTION_IF_NULL(evaluator);
+    MS_EXCEPTION_IF_NULL(evaluator->evaluator_cache_mgr());
     evaluator->evaluator_cache_mgr()->Clear();
   }
   // Release exception to avoid hup at exit.
@@ -504,29 +501,6 @@ void AnalysisEngine::Clear() {
   continued_evals_.clear();
   root_func_graph_ = nullptr;
   root_context_ = nullptr;
-}
-
-EvaluatorPtr GetPyEvaluator(const PrimitivePtr &prim, const AnalysisEnginePtr &engine) {
-  auto prim_py = dyn_cast<PrimitivePy>(prim);
-  if (prim_py != nullptr) {
-    auto is_constexpr = prim_py->HasAttr(GRAPH_FLAG_CONSTEXPR_PRIM);
-    if (is_constexpr) {
-      return std::make_shared<ConstexprEvaluator>(prim_py);
-    }
-    if (engine == nullptr) {
-      return std::make_shared<PythonPrimEvaluator>(prim_py);
-    }
-
-    const auto &iter = engine->prim_py_evaluators_.find(prim_py);
-    if (iter != engine->prim_py_evaluators_.end()) {
-      return iter->second;
-    }
-    auto evaluator = std::make_shared<PythonPrimEvaluator>(prim_py);
-    engine->prim_py_evaluators_[prim_py] = evaluator;
-    return evaluator;
-  }
-  MS_LOG(ERROR) << "The primitive with python evaluator should be a python primitive.";
-  return nullptr;
 }
 
 EvaluatorPtr GetPrimEvaluator(const PrimitivePtr &prim, const AnalysisEnginePtr &engine) {
@@ -559,7 +533,22 @@ EvaluatorPtr GetPrimEvaluator(const PrimitivePtr &prim, const AnalysisEnginePtr 
   // Use python infer function if the infer function not founded in the map return a python evaluator
   EvaluatorPtr evaluator = nullptr;
   if (prim->HasPyEvaluator()) {
-    return GetPyEvaluator(prim, engine);
+    auto prim_py = dyn_cast<PrimitivePy>(prim);
+    if (prim_py != nullptr) {
+      if (engine == nullptr) {
+        return std::make_shared<PythonPrimEvaluator>(prim_py);
+      }
+
+      const auto &iter = engine->prim_py_evaluators_.find(prim_py);
+      if (iter != engine->prim_py_evaluators_.end()) {
+        return iter->second;
+      }
+      evaluator = std::make_shared<PythonPrimEvaluator>(prim_py);
+      engine->prim_py_evaluators_[prim_py] = evaluator;
+      return evaluator;
+    }
+    MS_LOG(ERROR) << "The primitive with python evaluator should be a python primitive.";
+    return nullptr;
   }
 
   // Return a default evaluator
@@ -593,7 +582,7 @@ EvaluatorPtr AnalysisEngine::_GetEvaluatorFor(const std::shared_ptr<PrimitiveAbs
     if (is_new) {
       iter->second = GetPrimEvaluator(primitive, shared_from_this());
       if (iter->second == nullptr) {
-        MS_LOG(EXCEPTION) << "Operator '" << primitive->name() << "' is invalid.";
+        MS_LOG(EXCEPTION) << "The evaluator of the primitive is not defined (" << primitive->name() << ").";
       }
     }
     return iter->second;

@@ -19,6 +19,7 @@
 #include <map>
 #include <utility>
 #include "graph/def_types.h"
+#include "common/util/error_manager/error_manager.h"
 #include "include/backend/data_queue/data_queue_mgr.h"
 #include "utils/log_adapter.h"
 #include "plugin/device/ascend/hal/common/ascend_utils.h"
@@ -180,8 +181,8 @@ DataQueueStatus AscendDataQueueDynamic::Pop() {
 }
 
 AscendTdtQueue::AscendTdtQueue(const std::string &channel_name) : DataQueue(channel_name, 0), acl_handle_(nullptr) {
-  // Init ErrorManager
-  if (!ascend::ErrorManagerAdapter::Init()) {
+  // init ErrorManager, 0 means success
+  if (ErrorManager::GetInstance().Init() != 0) {
     MS_LOG(WARNING) << "[Internal Error] Init ErrorManager failed.";
   }
   // get device id
@@ -190,27 +191,12 @@ AscendTdtQueue::AscendTdtQueue(const std::string &channel_name) : DataQueue(chan
 
   // create acl tdt handle
   if (!channel_name_.empty()) {
-    // When "capacity" is too large, device memory will be exploded
-    size_t data_queue_capacity = 16;
-    std::string env_capacity_str = common::GetEnv("MS_DATASET_SINK_QUEUE");
-    if (!env_capacity_str.empty()) {
-      int32_t env_capacity = atoi(env_capacity_str.c_str());
-      if (env_capacity <= 0) {
-        MS_LOG(EXCEPTION) << "Invalid data queue capacity.#umsg#User Help Message:#umsg#"
-                             "Expect env variable MS_DATASET_SINK_QUEUE > 0.";
-      }
-      data_queue_capacity = env_capacity;
-    }
-    MS_LOG(INFO) << "Select MBUF channel, the capacity of data queue is: " << data_queue_capacity;
-    acl_handle_ = acltdtCreateChannelWithCapacity(device_id_, channel_name_.c_str(), data_queue_capacity);
+    acl_handle_ = acltdtCreateChannel(device_id_, channel_name_.c_str());
     if (acl_handle_ == nullptr) {
-      MS_LOG(INFO) << "Select the TDT channel.";
-      acl_handle_ = acltdtCreateChannel(device_id_, channel_name_.c_str());
-      if (acl_handle_ == nullptr) {
-        MS_LOG(EXCEPTION) << "Create channel for sending data failed.#umsg#User Help Message:#umsg#"
-                             "Please check DEVICE ID setting, DEVICE ID that passed into dataset"
-                             "(from context) and training process should be the same.";
-      }
+      MS_LOG(EXCEPTION) << "Create channel for sending data failed. The details refer to 'Ascend Error Message'."
+                           "#umsg#User Help Message:#umsg#Please check DEVICE ID setting, DEVICE ID that passed"
+                           "into dataset(from context) and training process should be the same."
+                        << ascend::GetErrorMessage(true);
     }
     tdt_handle::AddHandle(&acl_handle_, nullptr);
   }
@@ -228,7 +214,8 @@ AscendTdtQueue::AscendTdtQueue(const std::string &channel_name) : DataQueue(chan
 AscendTdtQueue::~AscendTdtQueue() {
   if (acl_handle_ != nullptr) {
     if (acltdtDestroyChannel(acl_handle_) != ACL_SUCCESS) {
-      MS_LOG(EXCEPTION) << "Failed to destroy channel for tdt queue. The details refer to 'Ascend Error Message'.";
+      MS_LOG(EXCEPTION) << "Failed to destroy channel for tdt queue. The details refer to 'Ascend Error Message'."
+                        << ascend::GetErrorMessage(true);
     } else {
       tdt_handle::DelHandle(&acl_handle_);
       acl_handle_ = nullptr;
@@ -273,7 +260,8 @@ DataQueueStatus AscendTdtQueue::Push(std::vector<DataQueueItem> data) {
                       << "transmission channel on the device side. So we force the data transmission channel to stop.";
       return DataQueueStatus::SUCCESS;
     }
-    MS_LOG(EXCEPTION) << "Tdt Send data failed. The details refer to 'Ascend Error Message'.";
+    MS_LOG(EXCEPTION) << "Tdt Send data failed. The details refer to 'Ascend Error Message'."
+                      << ascend::GetErrorMessage(true);
   }
   auto wingman = DataQueueMgr::GetInstance().GetDataQueue(channel_name_);
   if (wingman != nullptr && wingman->IsOpen() && !data.empty()) {
@@ -382,8 +370,8 @@ void AscendTdtQueue::DestroyAclDataset(acltdtDataset *acl_dataset, bool include_
 
 AscendHostQueue::AscendHostQueue(const std::string &channel_name)
     : DataQueue(channel_name, 0), queue_id_to_trans_id_map_(), queue_id_(0) {
-  // Init ErrorManager
-  if (ascend::ErrorManagerAdapter::Init()) {
+  // init ErrorManager, 0 means success
+  if (ErrorManager::GetInstance().Init() != 0) {
     MS_LOG(WARNING) << "[Internal Error] Init ErrorManager failed.";
   }
   // get device id

@@ -1,6 +1,5 @@
 #!/bin/bash
 source ./scripts/base_functions.sh
-source ./scripts/run_benchmark_python.sh
 
 # Run converter on x86 platform:
 function Run_Converter() {
@@ -71,10 +70,7 @@ function Run_TensorRT() {
                 echo "Skip ${model_name} ......"
                 continue
             fi
-            use_parallel_predict="false"
-            if [[ ${mode} == "parallel_predict" ]]; then
-              use_parallel_predict="true"
-            fi
+
             echo "Benchmarking ${model_name} ......"
             model_file=${ms_models_path}'/'${model_name}'.mindir'
             input_files=""
@@ -102,21 +98,13 @@ function Run_TensorRT() {
             if [[ ${mode} == "fp16" ]]; then
                 enableFp16="true"
             fi
-            echo 'CUDA_VISIBLE_DEVICES='${cuda_device_id}' ./benchmark --enableParallelPredict='${use_parallel_predict}' --modelFile='${model_file}' --inputShapes='${input_shapes}' --inDataFile='${input_files}' --benchmarkDataFile='${output_file}' --enableFp16='${enableFp16}' --accuracyThreshold='${acc_limit}' --device=GPU'
-            CUDA_VISIBLE_DEVICES=${cuda_device_id} ./benchmark --enableParallelPredict=${use_parallel_predict} --modelFile=${model_file} --inputShapes=${input_shapes} --inDataFile=${input_files} --benchmarkDataFile=${output_file} --enableFp16=${enableFp16} --accuracyThreshold=${acc_limit} --device=GPU
+            echo 'CUDA_VISIBLE_DEVICES='${cuda_device_id}' ./benchmark --modelFile='${model_file}' --inputShapes='${input_shapes}' --inDataFile='${input_files}' --benchmarkDataFile='${output_file}' --enableFp16='${enableFp16}' --accuracyThreshold='${acc_limit}' --device=GPU'
+            CUDA_VISIBLE_DEVICES=${cuda_device_id} ./benchmark --modelFile=${model_file} --inputShapes=${input_shapes} --inDataFile=${input_files} --benchmarkDataFile=${output_file} --enableFp16=${enableFp16} --accuracyThreshold=${acc_limit} --device=GPU
 
             if [ $? = 0 ]; then
-                if [[ ${mode} == "parallel_predict" ]]; then
-                  run_result='TensorRT: '${model_name}' parallel_pass'; echo ${run_result} >> ${run_benchmark_result_file}
-                else
-                  run_result='TensorRT: '${model_name}' pass'; echo ${run_result} >> ${run_benchmark_result_file}
-                fi
+                run_result='TensorRT: '${model_name}' pass'; echo ${run_result} >> ${run_benchmark_result_file}
             else
-                if [[ ${mode} == "parallel_predict" ]]; then
-                  run_result='TensorRT: '${model_name}' parallel_failed'; echo ${run_result} >> ${run_benchmark_result_file}; return 1
-                else
-                  run_result='TensorRT: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file}; return 1
-                fi
+                run_result='TensorRT: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file}; return 1
             fi
 
         done < ${cfg_file}
@@ -262,18 +250,5 @@ if [[ $backend == "all" || $backend == "server_inference_x86_cloud_gpu" ]]; then
 fi
 
 Print_Benchmark_Result ${run_benchmark_result_file}
-
-# run python ST
-if [[ $backend == "all" || $backend == "server_inference_x86_cloud_gpu" ]]; then
-  models_python_config=${basepath}/../config_level0/models_python_gpu.cfg
-  models_python_cfg_file_list=("$models_python_config")
-  Run_python_ST ${basepath} ${x86_path} ${ms_models_path} ${models_path} "${models_python_cfg_file_list[*]}" "GPU"
-  Run_python_status=$?
-  if [[ ${Run_python_status} != 0 ]];then
-      echo "Run_python_status failed"
-      isFailed=1
-  fi
-fi
-
 echo "run x86_gpu_server_inference is ended"
 exit ${isFailed}

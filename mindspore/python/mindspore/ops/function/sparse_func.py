@@ -32,7 +32,6 @@ from mindspore.common import dtype as mstype
 from mindspore.ops.primitive import constexpr, Primitive
 from mindspore.ops.operations.array_ops import GatherNd, Coalesce
 from mindspore.ops.operations import _csr_ops
-from mindspore.ops import functional as F
 from mindspore.common import CSRTensor, COOTensor, Tensor
 from mindspore.ops.composite.multitype_ops._constexpr_utils import raise_value_error, raise_type_error, make_tensor,\
     promote_binary_dtype
@@ -64,11 +63,12 @@ def _make_tensor_with_dtype(data, dtype):
     return Tensor(data, dtype=dtype)
 
 
+@constexpr
 def _convert_shape(shape):
     """Temporary solution to get shape value, will be removed when shape op is supported."""
-    if F.is_sequence_shape_unknown(shape):
+    if shape is None:
         return (-2,)
-    shape = [-1 if not F.isconstant(i) else i for i in shape]
+    shape = [-1 if i is None else i for i in shape]
     return tuple(shape)
 
 
@@ -635,7 +635,7 @@ def coo_concat(sp_input, concat_dim=0):
         >>> shape1 = (3, 4)
         >>> input1 = COOTensor(indices1, values1, shape1)
         >>> concat_dim = 1
-        >>> out = ops.coo_concat((input0, input1), concat_dim)
+        >>> out = F.coo_concat((input0, input1), concat_dim)
         >>> print(out)
         COOTensor(shape=[3, 8], dtype=Int32, indices=Tensor(shape=[4, 2], dtype=Int32, value=
         [[0 1]

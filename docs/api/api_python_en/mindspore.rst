@@ -143,7 +143,6 @@ DataType
     mindspore.dtype_to_pytype
     mindspore.pytype_to_dtype
     mindspore.get_py_obj_dtype
-    mindspore.QuantDtype
 
 Context
 --------
@@ -213,7 +212,6 @@ Automatic Differentiation
 
     mindspore.grad
     mindspore.value_and_grad
-    mindspore.get_grad
     mindspore.jacfwd
     mindspore.jacrev
     mindspore.jvp

@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2023 Huawei Technologies Co., Ltd
+ * Copyright 2020-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -63,10 +63,26 @@ tensor::TensorPtr ConvertParameterFp16TensorToFp32(const ParameterPtr &parameter
 int WeightQuantizer::WeightQuant(const FuncGraphPtr &func_graph,
                                  const std::set<PrimitivePtr> &support_weight_quant_types,
                                  const std::set<PrimitivePtr> &per_layer_types,
-                                 const std::set<PrimitivePtr> &symmetric_types, bool compression) {
+                                 const std::set<PrimitivePtr> &symmetric_types, bool compression,
+                                 bool check_quant_conditions, bool update_tensor) {
   for (auto &cnode : func_graph->GetOrderedCnodes()) {
-    auto ret =
-      WeightQuantPerCNode(func_graph, cnode, support_weight_quant_types, per_layer_types, symmetric_types, compression);
+    if (check_quant_conditions) {
+      auto quant_param_holder = GetCNodeQuantHolder(cnode);
+      if (quant_param_holder == nullptr) {
+        continue;
+      }
+      auto quant_type = quant_param_holder->quant_type();
+      if (quant_type != schema::QuantType_QUANT_WEIGHT && quant_type != schema::QuantType_QUANT_ALL) {
+        MS_LOG(DEBUG) << "Invalid quant type, dont need weight quant.";
+        continue;
+      }
+      if (CheckWeightQuantExist(cnode)) {
+        MS_LOG(INFO) << "Weight quant param exist, cnode name: " << cnode->fullname_with_scope();
+        continue;
+      }
+    }
+    auto ret = WeightQuantPerCNode(func_graph, cnode, support_weight_quant_types, per_layer_types, symmetric_types,
+                                   compression, update_tensor);
     if (ret != RET_OK) {
       MS_LOG(ERROR) << cnode->fullname_with_scope() << " execute weight quantize error.";
       return RET_ERROR;
@@ -78,7 +94,8 @@ int WeightQuantizer::WeightQuant(const FuncGraphPtr &func_graph,
 int WeightQuantizer::WeightQuantPerCNode(const FuncGraphPtr &func_graph, const CNodePtr &cnode,
                                          const std::set<PrimitivePtr> &support_weight_quant_types,
                                          const std::set<PrimitivePtr> &per_layer_types,
-                                         const std::set<PrimitivePtr> &symmetric_types, bool compression) {
+                                         const std::set<PrimitivePtr> &symmetric_types, bool compression,
+                                         bool update_tensor) {
   auto primitive = GetValueNode<std::shared_ptr<Primitive>>(cnode->input(0));
   if (primitive == nullptr) {
     MS_LOG(DEBUG) << cnode->fullname_with_scope() << " : primitive is nullptr";
@@ -109,7 +126,8 @@ int WeightQuantizer::WeightQuantPerCNode(const FuncGraphPtr &func_graph, const C
   }
 
   if (linear_quant_) {
-    auto ret = LinearQuant(func_graph, cnode, per_layer_types, symmetric_types, weight_indices, compression);
+    auto ret =
+      LinearQuant(func_graph, cnode, per_layer_types, symmetric_types, weight_indices, compression, update_tensor);
     if (ret != RET_OK) {
       MS_LOG(ERROR) << cnode->fullname_with_scope() << " execute linear weight quantize error.";
       return RET_ERROR;
@@ -128,7 +146,7 @@ int WeightQuantizer::WeightQuantPerCNode(const FuncGraphPtr &func_graph, const C
 int WeightQuantizer::LinearQuant(const FuncGraphPtr &func_graph, const CNodePtr &cnode,
                                  const std::set<PrimitivePtr> &per_layer_types,
                                  const std::set<PrimitivePtr> &symmetric_types, const std::vector<int> &weight_indices,
-                                 bool compression) {
+                                 bool compression, bool update_tensor) {
   CHECK_NULL_RETURN(cnode);
   // Avoid affecting other operators
   auto tmp_weight_quant_type = weight_quant_type_;
@@ -152,7 +170,7 @@ int WeightQuantizer::LinearQuant(const FuncGraphPtr &func_graph, const CNodePtr 
     auto input = cnode->input(idx);
     ParameterPtr parameter;
     tensor::TensorPtr tensor_info;
-    GetParameterAndTensor(input, &parameter, &tensor_info);
+    GetLiteParameter(input, &parameter, &tensor_info);
     if (parameter == nullptr || tensor_info == nullptr ||
         tensor_info->compression_type() != mindspore::kNoCompression) {
       MS_LOG(INFO) << "This op " << cnode->fullname_with_scope() << " dont need quant weight";
@@ -165,7 +183,7 @@ int WeightQuantizer::LinearQuant(const FuncGraphPtr &func_graph, const CNodePtr 
     }
     int preferred_dim = GetPreferredDim(cnode, idx - 1, ConvertShapeVectorToInt32(tensor_info->shape()));
     if (quant_strategy_ != nullptr && !quant_strategy_->CanTensorQuantized(cnode, input, preferred_dim)) {
-      MS_LOG(INFO) << input->fullname_with_scope() << " will not quantify";
+      MS_LOG(INFO) << input->fullname_with_scope() << " is not quantizable";
       continue;
     }
     // support for matmul shared weight
@@ -180,8 +198,14 @@ int WeightQuantizer::LinearQuant(const FuncGraphPtr &func_graph, const CNodePtr 
       status = DoMixBitQuant(cnode, parameter, idx, tensor_info, preferred_dim, tmp_weight_quant_type, symmetric);
     } else {
       FixedBitWeightQuantization fixed_bit_quant;
-      status = fixed_bit_quant.QuantFilter(parameter, tensor_info, primitive, quant_type_, q_max, q_min, bit_num_,
+      if (update_tensor) {
+        status = fixed_bit_quant.QuantFilter(parameter, tensor_info, primitive, quant_type_, q_max, q_min, bit_num_,
+                                             tmp_weight_quant_type, type_id_, idx - 1, preferred_dim, symmetric);
+      } else {
+        status =
+          fixed_bit_quant.StatisticsFilter(parameter, tensor_info, primitive, quant_type_, q_max, q_min, bit_num_,
                                            tmp_weight_quant_type, type_id_, idx - 1, preferred_dim, symmetric);
+      }
     }
     if (status == RET_NO_CHANGE) {
       continue;
@@ -263,7 +287,7 @@ int WeightQuantizer::DoCompression(const CNodePtr &cnode, const ParameterPtr &pa
 
 int WeightQuantizer::DoMixBitQuant(const CNodePtr &cnode, const ParameterPtr &parameter, int idx,
                                    const tensor::TensorPtr &tensor_info, int preferred_dim,
-                                   WeightQuantType weight_quant_type, bool symmetric) {
+                                   WeightQuantType weight_quant_type, bool symmetric, bool update_tensor) {
   auto primitive = GetValueNode<PrimitivePtr>(cnode->input(0));
   CHECK_NULL_RETURN(primitive);
   auto mixed_bit_quantization = MixedBitWeightQuantization(mixed_bit_init_scale_);
@@ -293,8 +317,15 @@ int WeightQuantizer::DoMixBitQuant(const CNodePtr &cnode, const ParameterPtr &pa
       << parameter->fullname_with_scope()
       << " mixed bit quantization search failed, the current layer rolls back to 8 bit fixed quantization.";
     FixedBitWeightQuantization fixed_bit_quant;
-    status = fixed_bit_quant.QuantFilter(parameter, tensor_info, primitive, quant_type_, quant_max, quant_min, bit_num_,
+    if (update_tensor) {
+      status =
+        fixed_bit_quant.QuantFilter(parameter, tensor_info, primitive, quant_type_, quant_max, quant_min, bit_num_,
+                                    weight_quant_type, kNumberTypeInt8, idx - 1, preferred_dim, symmetric);
+    } else {
+      status =
+        fixed_bit_quant.StatisticsFilter(parameter, tensor_info, primitive, quant_type_, quant_max, quant_min, bit_num_,
                                          weight_quant_type, kNumberTypeInt8, idx - 1, preferred_dim, symmetric);
+    }
   }
   return status;
 }
@@ -326,11 +357,9 @@ int WeightQuantizer::InsertDequantNode(const FuncGraphPtr &func_graph, const CNo
     MS_LOG(INFO) << tensor_name << " insert WeightQuant node";
     auto axis = GetPreferredDim(cnode, idx - kPrimOffset, ConvertShapeVectorToInt32(tensor_info->shape_c()));
     if (type_id == kNumberTypeFloat32) {
-      status =
-        quant_manager.InsertQuantDtypeCastFlyNode(func_graph, cnode, idx, kNumberTypeInt8, kNumberTypeFloat32, axis);
+      status = quant_manager.InsertWeightQuantNode(func_graph, cnode, idx, kNumberTypeInt8, kNumberTypeFloat32, axis);
     } else {
-      status =
-        quant_manager.InsertQuantDtypeCastFlyNode(func_graph, cnode, idx, kNumberTypeInt8, kNumberTypeFloat16, axis);
+      status = quant_manager.InsertWeightQuantNode(func_graph, cnode, idx, kNumberTypeInt8, kNumberTypeFloat16, axis);
     }
     if (status != RET_OK) {
       MS_LOG(ERROR) << tensor_name << " insert weight quant node failed.";
@@ -340,8 +369,8 @@ int WeightQuantizer::InsertDequantNode(const FuncGraphPtr &func_graph, const CNo
   return RET_OK;
 }
 
-int WeightQuantizer::MarkCNodeWeightQuantType(const CNodePtr &cnode) {
-  CHECK_NULL_RETURN(cnode);
+int WeightQuantizer::MarkCnodeWeightQuantType(const CNodePtr &cnode) {
+  MS_CHECK_TRUE_RET(cnode != nullptr, RET_NULL_PTR);
   auto primitive = GetValueNode<PrimitivePtr>(cnode->input(0));
   if (primitive == nullptr) {
     MS_LOG(ERROR) << "primitive is nullptr";
@@ -349,22 +378,22 @@ int WeightQuantizer::MarkCNodeWeightQuantType(const CNodePtr &cnode) {
   }
 
   auto quant_param_holder = GetCNodeQuantHolder(primitive);
-  CHECK_NULL_RETURN(quant_param_holder);
-  if (quant_param_holder->quant_type() == quant::QUANT_WEIGHT) {
+  MS_CHECK_TRUE_MSG(quant_param_holder != nullptr, RET_NULL_PTR, "quant_param_holder is nullptr.");
+  if (quant_param_holder->quant_type() == schema::QuantType_QUANT_WEIGHT) {
     // already marked with QuantType_QUANT_WEIGHT
     return RET_OK;
   }
 
   // Support Share Weight Quant.
   for (size_t i = kPrimOffset; i < cnode->size(); i++) {
-    auto input_node = cnode->input(i);
-    if (input_node->isa<Parameter>()) {
+    auto inputNode = cnode->input(i);
+    if (inputNode->isa<Parameter>()) {
       ParameterPtr param_node;
       tensor::TensorPtr tensor_info;
-      GetParameterAndTensor(input_node, &param_node, &tensor_info);
+      GetLiteParameter(inputNode, &param_node, &tensor_info);
       auto param = weight_quantized_tensors_.find(tensor_info);
       if (param != weight_quantized_tensors_.end()) {
-        quant_param_holder->set_quant_type(quant::QUANT_WEIGHT);
+        quant_param_holder->set_quant_type(schema::QuantType_QUANT_WEIGHT);
         continue;
       }
     }
@@ -377,20 +406,41 @@ int WeightQuantizer::MarkGraphWeightQuantType(const FuncGraphPtr &func_graph) {
   for (auto &cnode : func_graph->GetOrderedCnodes()) {
     auto primitive = GetValueNode<std::shared_ptr<ops::PrimitiveC>>(cnode->input(0));
     if (primitive == nullptr) {
-      MS_LOG(DEBUG) << cnode->fullname_with_scope() << " primitive is nullptr";
+      MS_LOG(DEBUG) << cnode->fullname_with_scope() << " : primitive is nullptr";
       continue;
     }
-    auto status = MarkCNodeWeightQuantType(cnode);
+    auto status = MarkCnodeWeightQuantType(cnode);
     if (status != RET_OK) {
-      MS_LOG(ERROR) << cnode->fullname_with_scope() << " mark graph QuantType failed.";
+      MS_LOG(ERROR) << "MarkGraphWeightQuantType error marking " << cnode->fullname_with_scope();
       return RET_ERROR;
     }
   }
   return RET_OK;
 }
 
+bool WeightQuantizer::CheckWeightQuantExist(const CNodePtr &cnode) {
+  auto quant_param_holder = GetCNodeQuantHolder(cnode);
+  MS_CHECK_TRUE_RET(quant_param_holder != nullptr, false);
+  for (size_t index = 1; index < cnode->size(); index++) {
+    auto input_node = cnode->input(index);
+    if (IsGraphInput(input_node)) {
+      continue;
+    }
+    if (input_node->isa<mindspore::Parameter>()) {
+      if (index == THIRD_INPUT + 1 && quant::CheckNodeInSet(cnode, quant::kHasBiasOperator)) {
+        continue;
+      }
+      // Constants have quantization parameters
+      if (quant_param_holder->CheckInit(index - quant::kPrimOffset, true)) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
 int WeightQuantizer::DoQuantize(FuncGraphPtr func_graph) {
-  CHECK_NULL_RETURN(func_graph);
+  MS_CHECK_TRUE_RET(func_graph != nullptr, RET_NULL_PTR);
   weight_quantized_tensors_.clear();
   const std::set<PrimitivePtr> support_primitive_types = {prim::kPrimConv2DFusion,  prim::kPrimConv2dTransposeFusion,
                                                           prim::kPrimMatMulFusion,  prim::kPrimFullConnection,

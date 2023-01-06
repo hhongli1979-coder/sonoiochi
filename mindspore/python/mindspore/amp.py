@@ -21,22 +21,29 @@ from ._checkparam import Validator as validator
 from .common import dtype as mstype
 from . import context
 from . import ops
-from .ops import constexpr
 from .common.api import jit_class
 from .common.parameter import Parameter
 from .common.tensor import Tensor
 from .train.loss_scale_manager import DynamicLossScaleManager, LossScaleManager, FixedLossScaleManager
 from .train.amp import build_train_network, auto_mixed_precision
 
+_ascend_target = context.get_context("device_target") == "Ascend"
+_gpu_target = context.get_context("device_target") == "GPU"
 
-@constexpr
-def _ascend_target():
-    return context.get_context("device_target") == "Ascend"
+_gpu_float_status = ops.FloatStatus()
 
+_npu_alloc_float_status = ops.NPUAllocFloatStatus()
+_npu_clear_float_status = ops.NPUClearFloatStatus()
+_npu_get_float_status = ops.NPUGetFloatStatus()
 
-@constexpr
-def _gpu_target():
-    return context.get_context("device_target") == "GPU"
+if _ascend_target:
+    _status = _npu_alloc_float_status()
+    _ = _npu_clear_float_status(_status)
+else:
+    _status = None
+
+_hypermap = ops.HyperMap()
+_partial = ops.Partial()
 
 
 def _grad_unscale(scale, grad):
@@ -48,40 +55,13 @@ def _grad_scale(scale, grad):
 
 
 def _is_finite(inputs):
-    if _gpu_target():
-        return ops.FloatStatus()(inputs)[0] == 0
+    if _gpu_target:
+        return _gpu_float_status(inputs)[0] == 0
     status = ops.isfinite(inputs)
     return status.all()
 
 
-def init_status():
-    r"""
-    Returns a Tensor indicating initialized status for overflow detection.
-
-    Note:
-        Only Ascend need status to capture overflow status, you can alse call
-        this function on GPU or CPU, but the return value is useless.
-
-    Returns:
-        Tensor, has the shape of `(8,)`.
-
-    Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
-
-    Examples:
-        >>> status = init_status()
-    """
-    if _ascend_target():
-        status = ops.NPUAllocFloatStatus()()
-        clear_status = ops.NPUClearFloatStatus()(status)
-        status = ops.depend(status, clear_status)
-    else:
-        status = Tensor([0, 0, 0, 0, 0, 0, 0, 0], mstype.float32)
-
-    return status
-
-
-def all_finite(inputs, status=None):
+def all_finite(inputs):
     r"""
     Returns a scalar Tensor indicating whether the inputs are finite.
 
@@ -105,16 +85,14 @@ def all_finite(inputs, status=None):
         >>> x = (Tensor(np.array([np.log(-1), 1, np.log(0)])), Tensor(np.array([1.0]))
         >>> output = all_finite(x)
     """
-    if _ascend_target():
-        if status is None:
-            raise ValueError("The status must be initialized on Ascend, but get 'None'.")
-        status = ops.depend(status, inputs)
-        get_status = ops.NPUGetFloatStatus()(status)
+    if _ascend_target:
+        status = ops.depend(_status, inputs)
+        get_status = _npu_get_float_status(status)
         status = ops.depend(status, get_status)
         status_finite = status.sum() == 0
-        _ = ops.NPUClearFloatStatus()(status)
+        _ = _npu_clear_float_status(status)
         return status_finite
-    outputs = ops.HyperMap()(ops.Partial()(_is_finite), inputs)
+    outputs = _hypermap(_partial(_is_finite), inputs)
     return ops.stack(outputs).all()
 
 
@@ -205,7 +183,7 @@ class StaticLossScaler(LossScaler):
         Returns:
             Union(Tensor, tuple(Tensor)), the scaled value.
         """
-        return ops.HyperMap()(ops.Partial()(_grad_scale, self.scale_value), inputs)
+        return _hypermap(_partial(_grad_scale, self.scale_value), inputs)
 
     def unscale(self, inputs):
         """
@@ -217,7 +195,7 @@ class StaticLossScaler(LossScaler):
         Returns:
             Union(Tensor, tuple(Tensor)), the unscaled value.
         """
-        return ops.HyperMap()(ops.Partial()(_grad_unscale, self.scale_value), inputs)
+        return _hypermap(_partial(_grad_unscale, self.scale_value), inputs)
 
     def adjust(self, grads_finite):
         """
@@ -280,7 +258,7 @@ class DynamicLossScaler(LossScaler):
         Returns:
             Union(Tensor, tuple(Tensor)), the scaled value.
         """
-        return ops.HyperMap()(ops.Partial()(_grad_scale, self.scale_value), inputs)
+        return _hypermap(_partial(_grad_scale, self.scale_value), inputs)
 
     def unscale(self, inputs):
         """
@@ -292,7 +270,7 @@ class DynamicLossScaler(LossScaler):
         Returns:
             Union(Tensor, tuple(Tensor)), the unscaled value.
         """
-        return ops.HyperMap()(ops.Partial()(_grad_unscale, self.scale_value), inputs)
+        return _hypermap(_partial(_grad_unscale, self.scale_value), inputs)
 
     def adjust(self, grads_finite):
         """
@@ -321,5 +299,5 @@ class DynamicLossScaler(LossScaler):
 __all__ = [
     "DynamicLossScaleManager", "LossScaleManager", "FixedLossScaleManager",
     "build_train_network", "DynamicLossScaler", "StaticLossScaler", "LossScaler",
-    "auto_mixed_precision", "init_status", "all_finite"
+    "auto_mixed_precision", "all_finite"
 ]

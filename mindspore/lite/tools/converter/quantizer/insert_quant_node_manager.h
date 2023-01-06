@@ -36,20 +36,19 @@ class InsertQuantNodeManager {
   int InsertDynamicQuantNode(const FuncGraphPtr &graph, const std::set<PrimitivePtr> &support_dynamic_quant_ops,
                              const std::set<std::string> &skip_quant_node);
 
-  int InsertDequantNode(const FuncGraphPtr &graph);
+  int InsertFP32DtypeCastNode(const FuncGraphPtr &graph);
 
   int InsertForwardCastNode(const FuncGraphPtr &graph, const CNodePtr &cnode, TypeId cast_dtype,
-                            quant::QuantType curr_quant_type);
+                            schema::QuantType curr_quant_type);
 
   int InsertCastNodeForFullQuant(const FuncGraphPtr &graph, const CNodePtr &cnode, TypeId cast_dtype,
-                                 quant::QuantType curr_quant_type);
+                                 schema::QuantType curr_quant_type);
 
   int InsertBackwardCastNode(const FuncGraphPtr &graph, const CNodePtr &cnode, TypeId cast_dtype,
-                             quant::QuantType curr_quant_type);
+                             schema::QuantType curr_quant_type);
 
-  int InsertQuantDtypeCastFlyNode(const FuncGraphPtr &func_graph, const CNodePtr &cnode, size_t input_index,
-                                  TypeId src_dtype, TypeId dst_dtype, int axis);
-
+  int InsertWeightQuantNode(const FuncGraphPtr &func_graph, const CNodePtr &cnode, size_t input_index, TypeId src_dtype,
+                            TypeId dst_dtype, int axis);
   int InsertFSEDecodeNode(const FuncGraphPtr &func_graph, const CNodePtr &cnode, size_t input_index, TypeId dst_dtype);
 
  private:
@@ -68,20 +67,10 @@ class InsertQuantNodeManager {
 
   int InsertBackwardDeQuantCastNode(const FuncGraphPtr &graph, const CNodePtr &cnode, TypeId cast_dtype, size_t index,
                                     const AnfNodePtr &output_node);
-
   int InserQuantCastNode(const FuncGraphPtr &graph, const CNodePtr &cnode, InsertDirection insert_direction,
                          TypeId cast_dtype, CastNodeType cast_node_type, size_t index, const AnfNodePtr &output_node);
-
   int CreateFSEInputs(const FuncGraphPtr &func_graph, const AnfNodePtr &input_node, std::vector<AnfNodePtr> *op_inputs,
                       TypeId dst_dtype);
-
-  ValueNodePtr NewQuantCastPrimitive(int src_type, int dst_type,
-                                     const std::vector<schema::QuantParamT> &input_quant_params,
-                                     const std::vector<schema::QuantParamT> &output_quant_params, int axis = 0,
-                                     bool set_quant_flag = true);
-
-  ValueNodePtr NewFSEDecodePrimitive(int dst_type, uint64_t curr_chunk, int64_t curr_chunk_index,
-                                     int64_t curr_bit_count, int64_t table_log);
 
  private:
   TypeId dst_type_ = kNumberTypeInt8;
