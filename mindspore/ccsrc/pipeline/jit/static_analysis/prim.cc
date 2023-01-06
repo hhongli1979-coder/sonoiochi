@@ -791,8 +791,7 @@ py::dict ConvertAbstractToPython(const AbstractBasePtr &abs_base, bool only_conv
   return dic;
 }
 
-namespace {
-py::tuple PreparePyInputs(const PrimitivePyPtr &, const AbstractBasePtrList &args) {
+py::tuple PreparePyInputs(const AbstractBasePtrList &args) {
   // The monad parameter is defined at the end of the parameter and needs to be ignored
   std::size_t size_args = args.size() - GetAbstractMonadNum(args);
   py::tuple py_args(size_args);
@@ -803,6 +802,7 @@ py::tuple PreparePyInputs(const PrimitivePyPtr &, const AbstractBasePtrList &arg
   return py_args;
 }
 
+namespace {
 void CheckCustomPrimOutputInferResult(const PrimitivePtr &prim, const AbstractBasePtr &res_spec) {
   MS_EXCEPTION_IF_NULL(prim);
   MS_EXCEPTION_IF_NULL(res_spec);
@@ -942,6 +942,18 @@ AbstractBasePtr MakePyInferRes2Abstract(const py::object &output) {
   }
 }
 
+AbstractBasePtr ConvertValueToAbstract(const ValuePtr &value) {
+  MS_EXCEPTION_IF_NULL(value);
+  auto res_spec = FromValue(value);
+  MS_EXCEPTION_IF_NULL(res_spec);
+  if (res_spec->isa<AbstractTensor>()) {
+    // Replace to tensor constant node in specialize
+    auto res_tensor = res_spec->cast<AbstractTensorPtr>();
+    res_tensor->set_value(value);
+  }
+  return res_spec;
+}
+}  // namespace
 AbstractBasePtr PyInferRes2Abstract(const PrimitivePyPtr &prim_py, const py::dict &output) {
   // Convert to AbstractValue based on type and shape
   if (output[ATTR_VALUE].is_none()) {
@@ -956,10 +968,9 @@ AbstractBasePtr PyInferRes2Abstract(const PrimitivePyPtr &prim_py, const py::dic
   if (!converted) {
     MS_LOG(EXCEPTION) << "Convert data failed";
   }
-  auto res_spec = FromValue(converted_ret);
+  auto res_spec = ConvertValueToAbstract(converted_ret);
   MS_EXCEPTION_IF_NULL(res_spec);
   if (res_spec->isa<AbstractTensor>()) {
-    // Replace to tensor constant node in specialize
     auto res_tensor = res_spec->cast<AbstractTensorPtr>();
     res_tensor->set_value(converted_ret);
     SetShapeValue(res_tensor, output);
@@ -967,25 +978,25 @@ AbstractBasePtr PyInferRes2Abstract(const PrimitivePyPtr &prim_py, const py::dic
   CheckCustomPrimOutputInferResult(prim_py, res_spec);
   return res_spec;
 }
-}  // namespace
 
-EvalResultPtr StandardPrimEvaluator::RunPyInferValue(const AnalysisEnginePtr &, const AbstractBasePtr &abs_base,
-                                                     const AbstractBasePtrList &args) {
+ValuePtr StandardPrimEvaluator::RunPyInferValue(const AbstractBasePtr &abs_base, const AbstractBasePtrList &args) {
   auto prim_py = dyn_cast<PrimitivePy>(prim_);
   if (prim_py == nullptr) {
-    MS_LOG(EXCEPTION) << "The primitive with type 'kPrimTypePyCheck' should be a python primitive.";
+    return nullptr;
+  }
+  if (!py::hasattr(prim_py->GetPyObj(), PY_PRIM_METHOD_INFER_VALUE)) {
+    return nullptr;
   }
   // Call checking method 'infer_value' for python primitive
   MS_LOG(DEBUG) << "Begin input args checking for: " << prim_py->ToString();
-  auto py_args = PreparePyInputs(prim_py, args);
+  auto py_args = PreparePyInputs(args);
   py::tuple py_vals(py_args.size());
-  auto added_attrs = prim_->evaluate_added_attrs();
   for (size_t i = 0; i < py_args.size(); ++i) {
     py_vals[i] = py_args[i][ATTR_VALUE];
   }
   py::object py_ret = prim_py->RunInferValue(py_vals);
   if (py::isinstance<py::none>(py_ret)) {
-    return std::make_shared<EvalResult>(abs_base, std::make_shared<AttrValueMap>(added_attrs));
+    return nullptr;
   }
   // Convert pyobject to Value, then to AbstractValue
   ValuePtr converted_ret = nullptr;
@@ -994,14 +1005,7 @@ EvalResultPtr StandardPrimEvaluator::RunPyInferValue(const AnalysisEnginePtr &, 
   if (!converted) {
     MS_LOG(EXCEPTION) << "Convert data failed";
   }
-  auto res_spec = FromValue(converted_ret);
-  MS_EXCEPTION_IF_NULL(res_spec);
-  if (res_spec->isa<AbstractTensor>()) {
-    // Replace to tensor constant node in specialize
-    auto res_tensor = res_spec->cast_ptr<AbstractTensor>();
-    res_tensor->set_value(converted_ret);
-  }
-  return std::make_shared<EvalResult>(res_spec, std::make_shared<AttrValueMap>(added_attrs));
+  return converted_ret;
 }
 
 // Apply EvalResult from cached result for a given primitive.
@@ -1020,18 +1024,15 @@ EvalResultPtr StandardPrimEvaluator::EvalPyCheckPrim(const AnalysisEnginePtr &en
     // Evaluator cache hit.
     return std::make_shared<EvalResult>(eval_result->abstract()->Clone(), eval_result->attribute());
   }
-  // In pynative mode (engine == nullptr), it is difficult to set added_attrs to
-  // python object by C++ code, so we disable global eval cache in pynative mode.
-  const bool enable_global_cache = (engine != nullptr);
-  if (enable_global_cache) {
-    // Try to get infer result from global primitive evaluate cache.
-    eval_result = eval_cache_->Get(prim_, args);
-    if (eval_result != nullptr) {
-      // Global primitive evaluate cache hit.
-      evaluator_cache_mgr_->SetValue(args, eval_result);
-      return ApplyCacheEvalResult(prim_, eval_result);
-    }
+
+  // Try to get infer result from global primitive evaluate cache.
+  eval_result = eval_cache_->Get(prim_, args);
+  if (eval_result != nullptr) {
+    // Global primitive evaluate cache hit.
+    evaluator_cache_mgr_->SetValue(args, eval_result);
+    return ApplyCacheEvalResult(prim_, eval_result);
   }
+
   // PrimitivePy is expected for EvalPyCheckPrim.
   auto prim_py = dyn_cast<PrimitivePy>(prim_);
   if (prim_py == nullptr) {
@@ -1039,25 +1040,9 @@ EvalResultPtr StandardPrimEvaluator::EvalPyCheckPrim(const AnalysisEnginePtr &en
   }
   // We should copy attributes before running check and infer,
   // since they may be changed during check and infer.
-  auto input_attrs = prim_py->attrs();
-  prim_py->BeginRecordAddAttr();
-  auto py_args = PreparePyInputs(prim_py, args);
+  auto py_args = PreparePyInputs(args);
   // Call checking method '__check__' for subclass of 'PrimitiveWithCheck'.
   prim_py->RunCheck(py_args);
-  auto abs = eval_impl_.InferShapeAndType(engine, prim_py, args);
-  MS_EXCEPTION_IF_NULL(abs);
-  prim_py->EndRecordAddAttr();
-  auto &added_attrs = prim_py->evaluate_added_attrs();
-  eval_result = std::make_shared<EvalResult>(abs, std::make_shared<AttrValueMap>(added_attrs));
-  if (py::hasattr(prim_py->GetPyObj(), PY_PRIM_METHOD_INFER_VALUE)) {
-    // Call 'infer_value()' method if it is exsited, for constant propagation.
-    eval_result = RunPyInferValue(engine, eval_result->abstract(), args);
-  }
-  // Save infer result to caches (evaluator cache and global cache).
-  if (enable_global_cache) {
-    eval_cache_->Put(prim_py, std::move(input_attrs), args, eval_result);
-  }
-  evaluator_cache_mgr_->SetValue(args, eval_result);
   return eval_result;
 }
 
@@ -1127,38 +1112,60 @@ EvalResultPtr StandardPrimEvaluator::EvalPrim(const AnalysisEnginePtr &engine, c
       return ret_abstract;
     }
   }
-  if (prim_->prim_type() == PrimType::kPrimTypePyCheck) {
-    return EvalPyCheckPrim(engine, args);
-  }
-  auto context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(context);
-  bool need_infer_value = !eval_impl_.IsInWhiteList();
-  if (need_infer_value == false) {
-    need_infer_value = ((context->get_param<int>(MS_CTX_EXECUTION_MODE) == kGraphMode)) &&
-                       std::all_of(args.begin(), args.end(), [](const AbstractBasePtr &abs) -> bool {
-                         MS_EXCEPTION_IF_NULL(abs);
-                         auto value = abs->BuildValue();
-                         return (value != nullptr && !value->isa<AnyValue>() && !value->isa<None>() &&
-                                 !value->isa<Monad>() && !value->isa<FuncGraph>());
-                       });
-  }
-  AbstractBasePtr abs_base = nullptr;
-  ValuePtr value = nullptr;
+  // Get original attr for cache
+  auto ori_attrs = prim_->attrs();
   prim_->BeginRecordAddAttr();
-  if (need_infer_value && eval_impl_.IsImplInferValue()) {
-    value = eval_impl_.InferValue(prim_, args);
-    if (value != nullptr) {
-      abs_base = value->ToAbstract();
+
+  if (prim_->prim_type() == PrimType::kPrimTypePyCheck) {
+    auto eval_res = EvalPyCheckPrim(engine, args);
+    if (eval_res != nullptr) {
       prim_->EndRecordAddAttr();
-      auto added_attrs = prim_->evaluate_added_attrs();
-      return std::make_shared<EvalResult>(abs_base, std::make_shared<AttrValueMap>(added_attrs));
+      return eval_res;
     }
   }
-  abs_base = eval_impl_.InferShapeAndType(engine, prim_, args);
+
+  auto abs_base = eval_impl_.InferShapeAndType(engine, prim_, args);
   MS_EXCEPTION_IF_NULL(abs_base);
-  prim_->EndRecordAddAttr();
+  auto value = RunInferValue(abs_base, args);
+  if (value != nullptr && !value->isa<AnyValue>()) {
+    abs_base = ConvertValueToAbstract(value);
+  }
+
+  SetEvalResultToCache(engine, abs_base, ori_attrs, args);
   const auto &added_attrs = prim_->evaluate_added_attrs();
+  prim_->EndRecordAddAttr();
+
   return std::make_shared<EvalResult>(abs_base, std::make_shared<AttrValueMap>(added_attrs));
+}
+
+ValuePtr StandardPrimEvaluator::RunInferValue(const AbstractBasePtr &abs, const AbstractBasePtrList &args) {
+  // Check the input if is all constant
+  bool need_infer_value = std::all_of(args.begin(), args.end(), [](const AbstractBasePtr &abs) -> bool {
+    MS_EXCEPTION_IF_NULL(abs);
+    auto value = abs->BuildValue();
+    return (value != nullptr && !value->isa<AnyValue>() && !value->isa<None>() && !value->isa<Monad>() &&
+            !value->isa<FuncGraph>());
+  });
+
+  if (need_infer_value) {
+    if (eval_impl_.IsImplInferValue()) {
+      return eval_impl_.InferValue(prim_, args);
+    }
+    return RunPyInferValue(abs, args);
+  }
+  return nullptr;
+}
+
+void StandardPrimEvaluator::SetEvalResultToCache(const AnalysisEnginePtr &engine, const AbstractBasePtr &abs,
+                                                 mindspore::HashMap<std::string, ValuePtr> ori_attr,
+                                                 const AbstractBasePtrList &args) {
+  if (prim_->prim_type() != PrimType::kPrimTypePyCheck) {
+    auto &added_attrs = prim_->evaluate_added_attrs();
+    auto eval_result = std::make_shared<EvalResult>(abs->Broaden(), std::make_shared<AttrValueMap>(added_attrs));
+    // Save infer result to caches (evaluator cache and global cache).
+    eval_cache_->Put(prim_, std::move(ori_attr), args, eval_result);
+    evaluator_cache_mgr_->SetValue(args, eval_result);
+  }
 }
 
 EvalResultPtr PythonPrimEvaluator::EvalPrim(const AnalysisEnginePtr &engine, const AbstractBasePtrList &args) {
@@ -1194,7 +1201,7 @@ EvalResultPtr PythonPrimEvaluator::EvalPrim(const AnalysisEnginePtr &engine, con
   // Cache miss, run infer. We should copy attributes before
   // running infer, since they may be changed during infer.
   auto input_attrs = prim_py_->attrs();
-  auto py_args = PreparePyInputs(prim_py_, args);
+  auto py_args = PreparePyInputs(args);
   prim_py_->BeginRecordAddAttr();
   py::dict output = prim_py_->RunInfer(py_args);
   prim_py_->EndRecordAddAttr();
@@ -1742,7 +1749,7 @@ EvalResultPtr ConstexprEvaluator::EvalPrim(const AnalysisEnginePtr &engine, cons
   // Consider all primitive implemented python infer() real use the tuple/list arguments.
   CheckSequenceArgumentForPythonPrimitive(prim_py_, args_spec_list);
   MS_EXCEPTION_IF_NULL(prim_py_);
-  auto py_args = PreparePyInputs(prim_py_, args_spec_list);
+  auto py_args = PreparePyInputs(args_spec_list);
   prim_py_->BeginRecordAddAttr();
   py::dict output = prim_py_->RunInfer(py_args);
   prim_py_->EndRecordAddAttr();

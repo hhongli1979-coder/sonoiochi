@@ -62,6 +62,7 @@ class MS_CORE_API StandardPrimitiveImplReg {
   OpInferBasePtr op_infer_{nullptr};  // Infer shape, type and value.
   bool is_impl_infer_shape_and_type_{true};
   bool is_impl_infer_value_{false};
+  bool has_inited_{false};
   // in_white_list_ is true means this primitive can be executed by vm backend
   // else will be optimized by frontend
   bool in_white_list_{true};
