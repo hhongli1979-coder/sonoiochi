@@ -41,7 +41,7 @@ void FilterInvalidKernelInfo(const CNodePtr &kernel_node,
   MS_EXCEPTION_IF_NULL(kernel_node);
   size_t unfold_output_tensor_num = AnfAlgo::GetOutputElementNum(kernel_node);
   size_t unfold_input_tensor_num = AnfAlgo::GetInputElementNum(kernel_node);
-  size_t fold_output_tensor_num = AnfAlgo::GetOutputTensorNum(kernel_node);
+  size_t fold_output_tensor_num = 1;
   size_t fold_input_tensor_num = common::AnfAlgo::GetInputTensorNum(kernel_node);
   std::vector<std::shared_ptr<kernel::KernelBuildInfo>> filtered_list;
   std::ostringstream buffer;
