@@ -63,13 +63,13 @@ struct ConverterPara {
 
   // inner
   std::vector<std::string> plugins_path;
-  lite::quant::CommonQuantParam commonQuantParam;
-  lite::quant::MixedBitWeightQuantParam mixedBitWeightQuantParam;
-  lite::quant::FullQuantParam fullQuantParam;
-  lite::quant::WeightQuantParam weightQuantParam;
-  lite::preprocess::DataPreProcessParam dataPreProcessParam;
-  lite::acl::AclModelOptionCfg aclModelOptionCfgParam;
-  lite::micro::MicroParam microParam;
+  lite::quant::CommonQuantParam common_quant_param;
+  lite::quant::MixedBitWeightQuantParam mixed_bit_weight_quant_param;
+  lite::quant::FullQuantParam full_quant_param;
+  lite::quant::WeightQuantParam weight_quant_param;
+  lite::preprocess::DataPreProcessParam data_pre_process_param;
+  lite::acl::AclModelOptionCfg acl_model_option_cfg_param;
+  lite::micro::MicroParam micro_param;
   ParallelSplitConfig parallel_split_config;
   std::string device;
 };

@@ -140,7 +140,7 @@ STATUS ConverterFuncGraph::UnifyFuncGraphForInfer(const std::shared_ptr<Converte
   if (!is_original) {
     return RET_OK;
   }
-  if (!param->weightQuantParam.update_mindir) {
+  if (!param->weight_quant_param.update_mindir) {
     MS_LOG(INFO) << "It will not unify funcgraph.";
     return RET_OK;
   }

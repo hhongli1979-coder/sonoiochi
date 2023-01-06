@@ -659,7 +659,7 @@ MSKernelCallBack BiasCorrectionStrategy::GetNVGPUInt8AfterCallBack() {
 
 int BiasCorrectionStrategy::DoBiasCorrection(const FuncGraphPtr &quant_func_graph) {
   int status;
-  switch (param_->fullQuantParam.target_device) {
+  switch (param_->full_quant_param.target_device) {
     case CPU:
       status = DoCPUBiasCorrection(quant_func_graph);
       break;
@@ -670,7 +670,8 @@ int BiasCorrectionStrategy::DoBiasCorrection(const FuncGraphPtr &quant_func_grap
       status = DoCPUBiasCorrection(quant_func_graph);
       break;
     default:
-      MS_LOG(ERROR) << "Unsupported target device " << param_->fullQuantParam.target_device << " for bias correction.";
+      MS_LOG(ERROR) << "Unsupported target device " << param_->full_quant_param.target_device
+                    << " for bias correction.";
       return RET_ERROR;
   }
   if (status != RET_OK) {

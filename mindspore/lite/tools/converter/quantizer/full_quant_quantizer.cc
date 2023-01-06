@@ -160,7 +160,7 @@ int FullQuantQuantizer::DoParameterNodeQuant(const CNodePtr &cnode, const Parame
       MS_LOG(ERROR) << op_name << " Do bias quant failed.";
       return ret;
     }
-  } else if (param_->fullQuantParam.per_channel && CheckNodeInSet(cnode, per_channel_ops_)) {
+  } else if (param_->full_quant_param.per_channel && CheckNodeInSet(cnode, per_channel_ops_)) {
     ret = DoParameterWeightQuant(cnode, input_node, primitive, input_index, true);
     if (ret != RET_OK) {
       MS_LOG(ERROR) << op_name << " Do bias quant failed.";
@@ -423,7 +423,7 @@ void FullQuantQuantizer::InitKirinConfig() {
   init_param_.weight_channel_symmetric_ = true;
   init_param_.weight_layer_symmetric_ = false;
   support_int8_ops_ = {prim::kPrimConv2DFusion, prim::kPrimFullConnection};
-  param_->fullQuantParam.bias_correction = false;
+  param_->full_quant_param.bias_correction = false;
   per_channel_ops_ = {prim::kPrimConv2DFusion};
 }
 
@@ -437,7 +437,7 @@ void FullQuantQuantizer::InitNvGpuConfig() {
   support_int8_ops_ = {prim::kPrimConv2DFusion, prim::kPrimMatMul, prim::kPrimActivation,
                        prim::kPrimConv2dTransposeFusion};
   per_channel_ops_ = {};
-  param_->fullQuantParam.bias_correction = false;
+  param_->full_quant_param.bias_correction = false;
 }
 
 void FullQuantQuantizer::InitDSPConfig() {
@@ -559,7 +559,7 @@ int FullQuantQuantizer::MarkQuantNode(const FuncGraphPtr &func_graph) {
 }
 
 int FullQuantQuantizer::InitDeviceConfig(const FuncGraphPtr &func_graph) {
-  switch (param_->fullQuantParam.target_device) {
+  switch (param_->full_quant_param.target_device) {
     case CPU:
       InitCpuConfig();
       break;
@@ -573,18 +573,18 @@ int FullQuantQuantizer::InitDeviceConfig(const FuncGraphPtr &func_graph) {
       InitDSPConfig();
       break;
     default:
-      MS_LOG(ERROR) << " Unsupported device " << param_->fullQuantParam.target_device;
+      MS_LOG(ERROR) << " Unsupported device " << param_->full_quant_param.target_device;
       return RET_ERROR;
   }
   InitQMinMax();
   calibrator_ =
     std::make_shared<Calibrator>(this->init_param_.bit_num_, init_param_.activation_q_max_,
-                                 init_param_.activation_q_min_, this->param_->fullQuantParam.activation_quant_method,
-                                 this->param_->dataPreProcessParam, init_param_.activation_symmetric_);
+                                 init_param_.activation_q_min_, this->param_->full_quant_param.activation_quant_method,
+                                 this->param_->data_pre_process_param, init_param_.activation_symmetric_);
   MSLITE_CHECK_PTR(calibrator_);
-  quant_strategy_ = std::make_unique<QuantStrategy>(param_->commonQuantParam.min_quant_weight_size,
-                                                    param_->commonQuantParam.min_quant_weight_channel,
-                                                    param_->commonQuantParam.skip_quant_node);
+  quant_strategy_ = std::make_unique<QuantStrategy>(param_->common_quant_param.min_quant_weight_size,
+                                                    param_->common_quant_param.min_quant_weight_channel,
+                                                    param_->common_quant_param.skip_quant_node);
   CHECK_NULL_RETURN(quant_strategy_);
   auto ret = MarkQuantNode(func_graph);
   if (ret != RET_OK) {
@@ -646,7 +646,7 @@ int FullQuantQuantizer::DoInference(CollectType collect_type) {
 int FullQuantQuantizer::DoQuantize(FuncGraphPtr func_graph) {
   MS_ASSERT(func_graph != nullptr);
   MS_LOG(INFO) << "start to parse config file";
-  if (param_->dataPreProcessParam.calibrate_path.empty()) {
+  if (param_->data_pre_process_param.calibrate_path.empty()) {
     MS_LOG(ERROR) << "calibrate path must pass. The format is input_name_1:input_1_dir,input_name_2:input_2_dir.";
     return RET_INPUT_PARAM_INVALID;
   }
@@ -677,7 +677,7 @@ int FullQuantQuantizer::DoQuantize(FuncGraphPtr func_graph) {
     return status;
   }
 
-  if (param_->fullQuantParam.activation_quant_method == KL) {
+  if (param_->full_quant_param.activation_quant_method == KL) {
     status = QuantWithKL();
     if (status != RET_OK) {
       MS_LOG(ERROR) << "Quant with KL failed.";
@@ -711,7 +711,7 @@ int FullQuantQuantizer::DoQuantize(FuncGraphPtr func_graph) {
     }
   }
 
-  if (this->param_->fullQuantParam.bias_correction) {
+  if (this->param_->full_quant_param.bias_correction) {
     MS_LOG(INFO) << "do bias correction";
     BiasCorrectionStrategy strategy(param_, calibrator_, quant_strategy_, fp32_ms_model_, init_param_.activation_q_min_,
                                     init_param_.activation_q_max_);

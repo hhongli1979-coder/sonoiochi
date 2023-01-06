@@ -54,8 +54,8 @@ int DoFullQuant(const FuncGraphPtr &old_graph, const std::shared_ptr<ConverterPa
 }
 
 int DoWeightQuant(const FuncGraphPtr &old_graph, const std::shared_ptr<ConverterPara> &param) {
-  double init_scale = param->mixedBitWeightQuantParam.init_scale;
-  if (param->commonQuantParam.bit_num == 0 && param->mixedBitWeightQuantParam.auto_tune) {
+  double init_scale = param->mixed_bit_weight_quant_param.init_scale;
+  if (param->common_quant_param.bit_num == 0 && param->mixed_bit_weight_quant_param.auto_tune) {
     ParameterOptimizer optimizer;
     auto status = optimizer.GridSearchForScale(old_graph, param, &init_scale);
     if (status != RET_OK) {
@@ -259,8 +259,8 @@ int PrepareQuantize(const FuncGraphPtr &old_graph, const std::shared_ptr<Convert
     return RET_ERROR;
   }
 
-  bool per_layer = param->commonQuantParam.quant_type == quant::QUANT_ALL && !param->fullQuantParam.per_channel &&
-                   param->fullQuantParam.target_device != DSP;
+  bool per_layer = param->common_quant_param.quant_type == quant::QUANT_ALL && !param->full_quant_param.per_channel &&
+                   param->full_quant_param.target_device != DSP;
   if (per_layer) {
     CLEStrategy cle_strategy(old_graph);
     auto status = cle_strategy.Run();
@@ -274,7 +274,7 @@ int PrepareQuantize(const FuncGraphPtr &old_graph, const std::shared_ptr<Convert
 
 int DoSingleGraphQuantize(const FuncGraphPtr &func_graph, const std::shared_ptr<ConverterPara> &param) {
   CHECK_NULL_RETURN(param);
-  if (param->commonQuantParam.quant_type == quant::QUANT_NONE) {
+  if (param->common_quant_param.quant_type == quant::QUANT_NONE) {
     return RET_OK;
   }
 
@@ -286,14 +286,14 @@ int DoSingleGraphQuantize(const FuncGraphPtr &func_graph, const std::shared_ptr<
 
   std::shared_ptr<mindspore::Model> origin;
   std::shared_ptr<lite::Model> origin_lite_model;
-  if (param->commonQuantParam.is_debug) {  // Bak fp32 model for debug
-    auto quant_type = param->commonQuantParam.quant_type;
-    param->commonQuantParam.quant_type = quant::QUANT_NONE;
+  if (param->common_quant_param.is_debug) {  // Bak fp32 model for debug
+    auto quant_type = param->common_quant_param.quant_type;
+    param->common_quant_param.quant_type = quant::QUANT_NONE;
     origin = std::make_shared<mindspore::Model>();
     CHECK_NULL_RETURN(origin);
     size_t size = 0;
     auto ret = BuildModelByFuncGraph(origin, func_graph, param, &size);
-    param->commonQuantParam.quant_type = quant_type;
+    param->common_quant_param.quant_type = quant_type;
     if (ret != kSuccess) {
       MS_LOG(ERROR) << "Build model failed";
       return RET_ERROR;
@@ -304,7 +304,7 @@ int DoSingleGraphQuantize(const FuncGraphPtr &func_graph, const std::shared_ptr<
       return RET_ERROR;
     }
   }
-  if (param->commonQuantParam.quant_type == quant::QUANT_ALL) {  // Full Quantization
+  if (param->common_quant_param.quant_type == quant::QUANT_ALL) {  // Full Quantization
     status = ConvertFp16ToFp32(func_graph);
     if (status != RET_OK) {
       MS_LOG(ERROR) << "Converter fp16 to fp32 failed.";
@@ -315,13 +315,13 @@ int DoSingleGraphQuantize(const FuncGraphPtr &func_graph, const std::shared_ptr<
       MS_LOG(ERROR) << "Do full quant failed.";
       return status;
     }
-  } else if (param->commonQuantParam.quant_type == quant::QUANT_WEIGHT) {  // Weight Quantization
+  } else if (param->common_quant_param.quant_type == quant::QUANT_WEIGHT) {  // Weight Quantization
     status = DoWeightQuant(func_graph, param);
     if (status != RET_OK) {
       MS_LOG(ERROR) << "Do weight quant failed.";
       return status;
     }
-  } else if (param->commonQuantParam.quant_type == quant::QUANT_DYNAMIC) {  // Dynamic Quantization
+  } else if (param->common_quant_param.quant_type == quant::QUANT_DYNAMIC) {  // Dynamic Quantization
     status = DoDynamicQuant(func_graph, param);
     if (status != RET_OK) {
       MS_LOG(ERROR) << "Do dynamic quant failed.";
@@ -341,7 +341,7 @@ int DoSingleGraphQuantize(const FuncGraphPtr &func_graph, const std::shared_ptr<
     return RET_ERROR;
   }
 
-  if (param->commonQuantParam.is_debug) {
+  if (param->common_quant_param.is_debug) {
     status = DoQuantDebug(func_graph, param, origin, origin_lite_model);
     if (status != RET_OK) {
       MS_LOG(ERROR) << "Do quant debug failed.";
