@@ -75,6 +75,12 @@ abstract::ShapePtr TileInferShape(const PrimitivePtr &primitive, const std::vect
     if (IsValueKnown(multiple_value)) {
       multiples_v = CheckAndConvertUtils::CheckTupleInt("input[multiples]", multiple_value, prim_name);
     } else {
+      if (input_args[1]->isa<abstract::AbstractTensor>()) {
+        auto multiples_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[1]->BuildShape())[kShape];
+        if (!IsDynamicRank(multiples_shape)) {
+          return std::make_shared<abstract::Shape>(ShapeVector(multiples_shape.size(), abstract::Shape::kShapeDimAny));
+        }
+      }
       return std::make_shared<abstract::Shape>(ShapeVector{abstract::Shape::kShapeRankAny});
     }
   }
