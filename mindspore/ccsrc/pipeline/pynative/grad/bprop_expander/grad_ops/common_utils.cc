@@ -192,7 +192,7 @@ std::vector<int64_t> ReduceShape(const std::vector<int64_t> &x, const std::vecto
   int64_t x_rank = SizeToLong(x.size());
   for (const auto &i : axis) {
     if (i >= x_rank || i < (-x_rank)) {
-      MS_LOG(EXCEPTION) << "axis should be in range [" << (-x_rank) << ", " << x_rank << ").";
+      MS_LOG(EXCEPTION) << "axis should be in range [" << (-x_rank) << ", " << x_rank << "), but get " << i;
     }
     (void)axis_set.insert(i);
   }

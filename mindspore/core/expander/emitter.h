@@ -50,6 +50,7 @@ class MS_CORE_API Emitter {
 
   NodePtr Cast(const NodePtr &node, const TypePtr &type) const;
   NodePtr Cast(const NodePtr &node, TypeId type_id) const { return Cast(node, TypeIdToType(type_id)); }
+  NodePtr BroadcastTo(const NodePtr &node, const ShapeVector &shape) const;
 
   NodePtr Reshape(const NodePtr &node, const ShapeVector &shape) const;
   NodePtr ExpandDims(const NodePtr &node, int64_t axis) const { return Emit(kExpandDimsOpName, {node, Value(axis)}); }

@@ -117,6 +117,8 @@ class BACKEND_EXPORT MindRTBackend : public MindRTBackendBase {
 
   void RunGraphByCondition(const ActorInfo &actor_info, const GraphCompilerInfo &graph_compiler_info,
                            const VectorRef &args, VectorRef *outputs) override;
+  void PynativeRunGraphByActor(const ActorInfo &actor_info, const GraphCompilerInfo &graph_compiler_info,
+                                     const std::vector<std::vector<tensor::TensorPtr>> &input_tensors, VectorRef *outputs);
   // Split complete kernel graph to single op graph in PyNative back
   // propagation, then compile and run single op graph.
   void RunGraphBySingleOp(const GraphCompilerInfo &graph_compiler_info, const VectorRef &args, VectorRef *outputs);

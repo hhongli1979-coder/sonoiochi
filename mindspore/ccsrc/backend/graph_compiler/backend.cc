@@ -20,6 +20,8 @@
 #include <map>
 #include <stack>
 #include <unordered_map>
+#include <string>
+#include <regex>
 #include "include/common/utils/parallel_context.h"
 #include "backend/graph_compiler/transform.h"
 #include "backend/common/session/session_factory.h"
@@ -130,6 +132,13 @@ VectorRef MsBackend::MsSimuRunGraph(const GraphId &g) {
 }
 
 namespace {
+std::vector<std::string> parse_str(const std::string &s) {
+  std::regex delimiters(",");
+  std::vector<std::string> strs(std::sregex_token_iterator(s.begin(), s.end(), delimiters, -1),
+                                std::sregex_token_iterator());
+  return strs;
+}
+
 std::vector<tensor::TensorPtr> GetTensorWithoutValueMask(const session::BackendOpRunInfoPtr &op_run_info) {
   MS_EXCEPTION_IF_NULL(op_run_info);
   std::vector<tensor::TensorPtr> tensors_without_value_node;
@@ -582,6 +591,64 @@ TensorPtr CreateOutputTensor(const AnfNodePtr &output_node, size_t output_index)
   return tensor;
 }
 }  // namespace
+
+void MindRTBackend::PynativeRunGraphByActor(const ActorInfo &actor_info, const GraphCompilerInfo &graph_compiler_info,
+                                            const std::vector<std::vector<tensor::TensorPtr>> &input_tensors,
+                                            VectorRef *outputs) {
+  WaitTaskFinish();
+  MS_EXCEPTION_IF_NULL(graph_compiler_);
+  auto graphs = graph_compiler_info.graphs_;
+  auto device_contexts = graph_compiler_info.device_contexts_;
+  if (device_contexts.size() != graphs.size()) {
+    MS_LOG(EXCEPTION) << "Graphs size " << graphs.size() << " is not equal to device_contexts size "
+                      << device_contexts.size();
+  }
+  bool no_control_flow = control_nodes_.size() <= 1 && graphs.size() == 1;
+  auto actor_set = runtime::GraphScheduler::GetInstance().Fetch(actor_info);
+  if (actor_set == nullptr) {
+    // Need to compile graph for the first step.
+    for (size_t i = 0; i < graphs.size(); ++i) {
+      const auto &graph = graphs[i];
+      MS_EXCEPTION_IF_NULL(graph);
+      graph->set_flag(kFlagPyNativeRunInGraph, true);
+
+      if (no_control_flow) {
+        MS_LOG(INFO) << "Replace parameter format";
+        // The input tensors of heterogeneous graphs or control flow graphs are null.
+        // Need to get tensor after ParseControlNodes.
+        pynative::GraphAdapter::ReplaceGraphParameterProperties(graph, input_tensors.at(i), device_contexts[i]);
+      }
+      (void)graph_compiler_->CompileGraphImpl(graph, device_contexts[i]);
+      pynative::GraphAdapter::RemoveUnusedValueNodes(graph);
+      graph->CacheGraphOutputToFrontNodeWithIndex({graph->output()}, graph->front_outputs());
+      // Clear front outputs after the outputs is cached.
+      graph->set_front_outputs({});
+      AnfAlgo::UpdateGraphValidRefPair(graph);
+      pynative::GraphAdapter::SensTensorToDevice(graph, device_contexts[i]);
+    }
+
+    ParseControlNodes(graph_compiler_info);
+    actor_set = runtime::GraphScheduler::GetInstance().Transform(graph_compiler_info);
+    MS_EXCEPTION_IF_NULL(actor_set);
+    constexpr auto kKernelActorThreshold = 5000;
+    // Turning off multithreading may cause stack overflow in control flow scenarios.
+    if (no_control_flow && actor_set->kernel_actors_.size() < kKernelActorThreshold) {
+      // Multithreading can cause spikes in memory usage and performance fluctuations.
+      actor_set->is_multi_thread_execution_ = false;
+      MS_LOG(INFO) << "Actor Multithreading is turned off!";
+    }
+    runtime::GraphScheduler::GetInstance().Schedule(actor_set);
+  }
+  pynative::GraphAdapter::HandleHeterogeneousTensors(input_tensors, device_contexts);
+  mindspore::ScopedLongRunning long_running;
+  runtime::GraphScheduler::GetInstance().Run(actor_set, input_tensors);
+  MS_EXCEPTION_IF_NULL(graph_compiler_);
+  graph_compiler_->Summary(graph_compiler_info.graphs_);
+  ConstructOutputs(actor_set, outputs, root_graph_);
+  runtime::GraphScheduler::GetInstance().ClearActorData(actor_set);
+  AnfUtils::CloseAbstractLock();
+  MS_LOG(INFO) << "Status record: end run actor: " << actor_info;
+}
 
 void MindRTBackend::RunGraphByActors(const ActorInfo &actor_info, const GraphCompilerInfo &graph_compiler_info,
                                      const VectorRef &args, VectorRef *outputs) {
@@ -1358,7 +1425,45 @@ void MindRTBackend::RunOpImplDynamic(bool single_op_cache_hit, const OpCompilerI
 void MindRTBackend::RunOp(const session::BackendOpRunInfoPtr &op_run_info, VectorRef *outputs) {
   MS_EXCEPTION_IF_NULL(op_run_info);
   MS_EXCEPTION_IF_NULL(graph_compiler_);
-  MS_LOG(INFO) << "Run Op " << op_run_info->base_op_run_info.op_name;
+  MS_LOG(ERROR) << "run node " << op_run_info->op_prim->name();
+  auto enable_func_graph_ops = parse_str(common::GetEnv("Enable_Func_Graph_Ops"));
+  auto can_expand = [&enable_func_graph_ops](const std::string &op_name) {
+    return std::find(enable_func_graph_ops.begin(), enable_func_graph_ops.end(), op_name) !=
+           enable_func_graph_ops.end();
+  };
+  if (can_expand(op_run_info->op_prim->name())) {
+    auto fg = op_run_info->op_prim->GetAttr("comp_func_graph")->cast<FuncGraphPtr>();
+    fg->set_attr("Composite", MakeValue(op_run_info->op_prim->name()));
+    auto mng = fg->manager();
+    if (mng == nullptr) {
+      mng = Manage(fg, true);
+      fg->set_manager(mng);
+    }
+    auto actor_info = this->CompileGraphs(fg);
+    auto graph_compiler_info = this->actor_to_graph_compiler_info_[actor_info];
+    std::vector<std::vector<tensor::TensorPtr>> input_tensors;
+    std::unordered_map<AnfNodePtr, size_t> para_index;
+    for (size_t i = 0; i < graph_compiler_info->origin_parameters_order_.size(); i++) {
+      (void)para_index.emplace(graph_compiler_info->origin_parameters_order_[i], i);
+    }
+
+    for (const auto &kernel_graph : graph_compiler_info->graphs_) {
+      std::vector<tensor::TensorPtr> input_tensor;
+      for (const auto &para : kernel_graph->input_nodes()) {
+        auto real_input = kernel_graph->GetFrontAnfByBackendAnf(para);
+        auto iter = para_index.find(real_input);
+        if (iter == para_index.end()) {
+          MS_LOG(EXCEPTION) << "cannot find graph’s parameter";
+        } else {
+          input_tensor.push_back(op_run_info->base_op_run_info.input_tensor[iter->second]);
+        }
+      }
+      input_tensors.push_back(input_tensor);
+    }
+    PynativeRunGraphByActor(actor_info, *graph_compiler_info, input_tensors, outputs);
+    return;
+  }
+
   // Get the device context.
   const auto &device_context =
     device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({device_name_, device_id_});

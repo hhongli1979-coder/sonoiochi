@@ -300,7 +300,15 @@ const ActorInfo &MindRTBackendBase::CompileGraphs(const FuncGraphPtr &func_graph
   MS_EXCEPTION_IF_NULL(func_graph);
   MS_LOG(INFO) << "Status record: start compile function graph: " << func_graph->ToString();
   PROF_START(compile_func_graph);
-
+  std::string fg_name = "";
+  if (auto attr = func_graph->get_attr("Composite"); attr != nullptr) {
+    fg_name = GetValue<std::string>(attr);
+  }
+  if (!fg_name.empty()) {
+    if (auto iter = graph_actor_infos_.find(fg_name); iter != graph_actor_infos_.end()) {
+      return iter->second;
+    }
+  }
   std::string func_graph_cell_id;
   if (enable_backend_dynamic_detect_ && func_graph->has_flag(kFlagIsPynativeBpropGraph)) {
     if (func_graph->has_attr(kAttrFuncGraphCellId)) {
@@ -378,6 +386,9 @@ const ActorInfo &MindRTBackendBase::CompileGraphs(const FuncGraphPtr &func_graph
 
   MS_LOG(INFO) << "Status record: end compile function graph: " << func_graph->ToString()
                << ", produce actor: " << actor_info;
+  if (!fg_name.empty()) {
+    graph_actor_infos_.emplace(fg_name, actor_info);
+  }
   return actor_info;
 }
 

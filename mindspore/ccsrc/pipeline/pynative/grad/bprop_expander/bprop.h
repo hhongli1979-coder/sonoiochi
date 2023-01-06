@@ -25,9 +25,10 @@
 #include "pipeline/pynative/grad/bprop_expander/bprop_irbuilder.h"
 
 namespace mindspore {
+using UserType = std::map<AnfNodePtr, std::vector<std::pair<std::weak_ptr<CNode>, int>>>;
+using DoutUserType = std::vector<std::pair<CNodePtr, int>>;
 namespace expander {
 namespace bprop {
-using UserType = std::map<AnfNodePtr, std::vector<std::pair<std::weak_ptr<CNode>, int>>>;
 class BpropExpander {
  public:
   BpropExpander() {}
@@ -36,7 +37,7 @@ class BpropExpander {
   bool Run(const CNodePtr &cnode);
   const std::vector<size_t> &GetUnusedInputs(const CNodePtr &cnode) const;
 
- private:
+ protected:
   bool RunBprop(const CNodePtr &cnode);
   NodePtrList ExtractInputs(const CNodePtr &cnode, const BpropIRBuilder *ir_builder);
   const BpropHandle *GetBpropHandle(const std::string &name) const {
@@ -44,6 +45,7 @@ class BpropExpander {
   }
   void PostProcess(const NodePtrList &inputs) const;
   void DumpResult(const std::string &name, const NodePtrList &inputs) const;
+  CNodePtrList *GetOutPuts() { return outputs_; };
 
  private:
   CNodePtrList *outputs_{nullptr};
@@ -65,5 +67,8 @@ using expander::bprop::BpropExpander;
 #ifdef _MSC_VER
 using expander::bprop::WinBpropRegister;
 #endif
+
+// used for composite op's bprop
+bool BuildBprop(const CNodePtr &fw_cnode, const CNodePtr &bp_input_node, CNodePtrList *outputs, UserType *users);
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_PIPELINE_PYNATIVE_GRAD_BPROP_EXPANDER_BPROP_H_
