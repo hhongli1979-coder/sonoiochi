@@ -1729,7 +1729,7 @@ std::vector<TypeId> AnfRuntimeAlgorithm::GetAllOutputObjectType(const AnfNodePtr
 std::vector<TypeId> AnfAlgo::GetAllOutputInferDataTypes(const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
   std::vector<TypeId> outputs;
-  auto out_nums = AnfAlgo::GetOutputTensorNum(node);
+  auto out_nums = AnfAlgo::GetOutputElementNum(node);
   for (size_t i = 0; i < out_nums; i++) {
     auto type = common::AnfAlgo::GetOutputInferDataType(node, i);
     outputs.push_back(type);
@@ -1746,7 +1746,7 @@ size_t AnfAlgo::GetInputElementNum(const AnfNodePtr &node) {
   for (size_t i = 0; i < input_num; ++i) {
     auto input_node = common::AnfAlgo::GetInputNode(cnode, i);
     if (common::AnfAlgo::IsTupleOutput(input_node)) {
-      element_num += AnfUtils::GetOutputTensorNum(input_node);
+      element_num += AnfAlgo::GetOutputElementNum(input_node);
     } else if (HasAbstractMonad(input_node)) {
       break;
     } else {
