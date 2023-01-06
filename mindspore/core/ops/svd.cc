@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "ops/svd.h"
+#include "mindspore/core/ops/svd.h"
 
 #include <algorithm>
 #include <set>
@@ -23,7 +23,7 @@
 #include "mindapi/ir/type.h"
 #include "utils/check_convert_utils.h"
 #include "utils/anf_utils.h"
-#include "ops/op_utils.h"
+#include "mindspore/core/ops/op_utils.h"
 #include "mindapi/src/helper.h"
 
 namespace mindspore {

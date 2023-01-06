@@ -14,9 +14,9 @@
  * limitations under the License.
  */
 
-#include "ops/affine.h"
+#include "mindspore/core/ops/affine.h"
 #include <vector>
-#include "ops/op_utils.h"
+#include "mindspore/core/ops/op_utils.h"
 #include "mindapi/src/helper.h"
 
 namespace mindspore {

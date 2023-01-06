@@ -14,12 +14,12 @@
  * limitations under the License.
  */
 
-#include "ops/kl_div_loss.h"
+#include "mindspore/core/ops/kl_div_loss.h"
 #include <map>
 #include <set>
 #include "mindapi/ir/type.h"
 #include "utils/check_convert_utils.h"
-#include "ops/op_utils.h"
+#include "mindspore/core/ops/op_utils.h"
 #include "mindapi/src/helper.h"
 
 namespace mindspore {

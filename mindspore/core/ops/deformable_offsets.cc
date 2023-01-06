@@ -14,12 +14,12 @@
  * limitations under the License.
  */
 
-#include "ops/deformable_offsets.h"
+#include "mindspore/core/ops/deformable_offsets.h"
 #include <map>
 #include <set>
 #include <algorithm>
 #include <memory>
-#include "ops/op_utils.h"
+#include "mindspore/core/ops/op_utils.h"
 #include "utils/check_convert_utils.h"
 #include "abstract/param_validator.h"
 #include "mindapi/src/helper.h"

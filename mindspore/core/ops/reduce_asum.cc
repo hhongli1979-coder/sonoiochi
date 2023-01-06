@@ -16,8 +16,8 @@
 
 #include <memory>
 
-#include "ops/reduce_asum.h"
-#include "ops/op_utils.h"
+#include "mindspore/core/ops/reduce_asum.h"
+#include "mindspore/core/ops/op_utils.h"
 #include "mindapi/src/helper.h"
 
 namespace mindspore {

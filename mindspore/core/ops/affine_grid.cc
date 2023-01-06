@@ -14,11 +14,11 @@
  * limitations under the License.
  */
 
-#include "ops/affine_grid.h"
+#include "mindspore/core/ops/affine_grid.h"
 #include <memory>
 #include <string>
 #include <set>
-#include "ops/op_utils.h"
+#include "mindspore/core/ops/op_utils.h"
 #include "utils/check_convert_utils.h"
 #include "utils/tensor_construct_utils.h"
 #include "abstract/ops/primitive_infer_map.h"

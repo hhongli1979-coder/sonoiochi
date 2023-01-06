@@ -14,21 +14,21 @@
  * limitations under the License.
  */
 
-#include "ops/tensor_scatter_arithmetic.h"
+#include "mindspore/core/ops/tensor_scatter_arithmetic.h"
 
 #include <map>
 #include <set>
 #include <string>
 
-#include "ops/tensor_scatter_add.h"
-#include "ops/tensor_scatter_sub.h"
-#include "ops/tensor_scatter_max.h"
-#include "ops/tensor_scatter_min.h"
-#include "ops/tensor_scatter_mul.h"
-#include "ops/tensor_scatter_div.h"
-#include "ops/tensor_scatter_update.h"
+#include "mindspore/core/ops/tensor_scatter_add.h"
+#include "mindspore/core/ops/tensor_scatter_sub.h"
+#include "mindspore/core/ops/tensor_scatter_max.h"
+#include "mindspore/core/ops/tensor_scatter_min.h"
+#include "mindspore/core/ops/tensor_scatter_mul.h"
+#include "mindspore/core/ops/tensor_scatter_div.h"
+#include "mindspore/core/ops/tensor_scatter_update.h"
 #include "abstract/ops/primitive_infer_map.h"
-#include "ops/op_utils.h"
+#include "mindspore/core/ops/op_utils.h"
 #include "utils/check_convert_utils.h"
 #include "mindapi/src/helper.h"
 

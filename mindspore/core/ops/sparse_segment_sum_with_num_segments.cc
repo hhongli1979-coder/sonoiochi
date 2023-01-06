@@ -16,9 +16,9 @@
 
 #include <algorithm>
 
-#include "ops/sparse_segment_sum_with_num_segments.h"
+#include "mindspore/core/ops/sparse_segment_sum_with_num_segments.h"
 #include "abstract/ops/primitive_infer_map.h"
-#include "ops/op_utils.h"
+#include "mindspore/core/ops/op_utils.h"
 #include "mindapi/src/helper.h"
 
 namespace mindspore {

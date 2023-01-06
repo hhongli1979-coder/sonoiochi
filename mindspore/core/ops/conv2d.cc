@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "ops/conv2d.h"
+#include "mindspore/core/ops/conv2d.h"
 #include <string>
 #include <algorithm>
 #include <memory>
@@ -23,7 +23,7 @@
 #include "ir/dtype/tensor_type.h"
 #include "utils/check_convert_utils.h"
 #include "abstract/ops/primitive_infer_map.h"
-#include "ops/op_utils.h"
+#include "mindspore/core/ops/op_utils.h"
 #include "mindapi/src/helper.h"
 
 using mindspore::abstract::Shape;

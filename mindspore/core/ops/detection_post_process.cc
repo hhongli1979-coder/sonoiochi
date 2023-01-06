@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#include "ops/detection_post_process.h"
-#include "ops/op_utils.h"
+#include "mindspore/core/ops/detection_post_process.h"
+#include "mindspore/core/ops/op_utils.h"
 #include "utils/check_convert_utils.h"
 #include "mindapi/src/helper.h"
 

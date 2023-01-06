@@ -17,8 +17,8 @@
 #include <map>
 #include <string>
 
-#include "ops/float_status.h"
-#include "ops/op_utils.h"
+#include "mindspore/core/ops/float_status.h"
+#include "mindspore/core/ops/op_utils.h"
 #include "abstract/param_validator.h"
 #include "utils/check_convert_utils.h"
 #include "abstract/ops/primitive_infer_map.h"

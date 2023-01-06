@@ -17,7 +17,7 @@
 #include <set>
 
 #include "mindapi/src/helper.h"
-#include "ops/non_max_suppression_with_overlaps.h"
+#include "mindspore/core/ops/non_max_suppression_with_overlaps.h"
 
 namespace mindspore {
 namespace ops {

@@ -13,13 +13,13 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "ops/invert.h"
+#include "mindspore/core/ops/invert.h"
 
 #include <map>
 #include <set>
 #include <string>
 
-#include "ops/op_utils.h"
+#include "mindspore/core/ops/op_utils.h"
 #include "utils/check_convert_utils.h"
 #include "mindapi/src/helper.h"
 #include "utils/ms_context.h"

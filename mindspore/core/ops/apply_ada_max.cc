@@ -14,12 +14,12 @@
  * limitations under the License.
  */
 
-#include "ops/apply_ada_max.h"
+#include "mindspore/core/ops/apply_ada_max.h"
 
 #include <algorithm>
 #include <set>
 #include "abstract/ops/primitive_infer_map.h"
-#include "ops/op_utils.h"
+#include "mindspore/core/ops/op_utils.h"
 #include "utils/tensor_construct_utils.h"
 #include "utils/check_convert_utils.h"
 #include "mindapi/src/helper.h"

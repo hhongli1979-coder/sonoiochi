@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "ops/fft_imag.h"
+#include "mindspore/core/ops/fft_imag.h"
 #include <memory>
 #include "utils/check_convert_utils.h"
 #include "abstract/ops/primitive_infer_map.h"

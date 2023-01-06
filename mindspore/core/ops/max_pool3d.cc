@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "ops/max_pool3d.h"
+#include "mindspore/core/ops/max_pool3d.h"
 #include <string>
 #include <memory>
 #include <set>
@@ -22,9 +22,9 @@
 #include "mindapi/src/helper.h"
 #include "utils/ms_context.h"
 #include "utils/check_convert_utils.h"
-#include "ops/base_operator.h"
-#include "ops/avg_pool_3d.h"
-#include "ops/op_name.h"
+#include "mindspore/core/ops/base_operator.h"
+#include "mindspore/core/ops/avg_pool_3d.h"
+#include "mindspore/core/ops/op_name.h"
 
 namespace mindspore {
 namespace ops {

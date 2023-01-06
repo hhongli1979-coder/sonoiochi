@@ -14,13 +14,13 @@
  * limitations under the License.
  */
 
-#include "ops/sparse_matrix_mat_mul.h"
+#include "mindspore/core/ops/sparse_matrix_mat_mul.h"
 #include <map>
 #include <memory>
 #include <set>
 #include <string>
 #include <vector>
-#include "ops/op_utils.h"
+#include "mindspore/core/ops/op_utils.h"
 #include "utils/check_convert_utils.h"
 #include "include/common/utils/convert_utils.h"
 #include "abstract/ops/primitive_infer_map.h"

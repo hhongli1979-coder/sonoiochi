@@ -14,10 +14,10 @@
  * limitations under the License.
  */
 
-#include "ops/scatter_elements.h"
+#include "mindspore/core/ops/scatter_elements.h"
 #include <set>
 #include <string>
-#include "ops/op_utils.h"
+#include "mindspore/core/ops/op_utils.h"
 #include "utils/check_convert_utils.h"
 #include "abstract/ops/primitive_infer_map.h"
 #include "mindapi/src/helper.h"

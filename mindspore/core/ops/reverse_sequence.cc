@@ -17,8 +17,8 @@
 #include <set>
 #include <vector>
 #include <memory>
-#include "ops/reverse_sequence.h"
-#include "ops/op_utils.h"
+#include "mindspore/core/ops/reverse_sequence.h"
+#include "mindspore/core/ops/op_utils.h"
 #include "utils/check_convert_utils.h"
 #include "mindapi/src/helper.h"
 

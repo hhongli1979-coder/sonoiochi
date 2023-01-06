@@ -17,11 +17,11 @@
 #include <vector>
 #include <string>
 
-#include "ops/tuple_get_item.h"
-#include "ops/list_getitem.h"
-#include "ops/real_tuple_getitem.h"
-#include "ops/real_list_getitem.h"
-#include "ops/op_utils.h"
+#include "mindspore/core/ops/tuple_get_item.h"
+#include "mindspore/core/ops/list_getitem.h"
+#include "mindspore/core/ops/real_tuple_getitem.h"
+#include "mindspore/core/ops/real_list_getitem.h"
+#include "mindspore/core/ops/op_utils.h"
 #include "abstract/param_validator.h"
 #include "abstract/ops/op_infer.h"
 #include "utils/check_convert_utils.h"

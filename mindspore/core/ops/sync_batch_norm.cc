@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "ops/sync_batch_norm.h"
+#include "mindspore/core/ops/sync_batch_norm.h"
 
 #include <map>
 #include <set>
@@ -22,7 +22,7 @@
 #include <utility>
 
 #include "mindapi/src/helper.h"
-#include "ops/op_utils.h"
+#include "mindspore/core/ops/op_utils.h"
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {

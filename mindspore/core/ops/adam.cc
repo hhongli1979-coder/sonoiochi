@@ -14,12 +14,12 @@
  * limitations under the License.
  */
 
-#include "ops/adam.h"
+#include "mindspore/core/ops/adam.h"
 
 #include <set>
 #include <functional>
 
-#include "ops/op_utils.h"
+#include "mindspore/core/ops/op_utils.h"
 #include "utils/check_convert_utils.h"
 #include "mindapi/src/helper.h"
 

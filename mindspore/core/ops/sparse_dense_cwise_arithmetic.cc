@@ -18,15 +18,15 @@
 #include <memory>
 #include <map>
 #include <string>
-#include "ops/op_utils.h"
+#include "mindspore/core/ops/op_utils.h"
 #include "utils/check_convert_utils.h"
 #include "abstract/ops/primitive_infer_map.h"
 #include "utils/tensor_construct_utils.h"
 #include "mindapi/src/helper.h"
-#include "ops/sparse_dense_cwise_arithmetic.h"
-#include "ops/sparse_dense_cwise_add.h"
-#include "ops/sparse_dense_cwise_mul.h"
-#include "ops/sparse_dense_cwise_div.h"
+#include "mindspore/core/ops/sparse_dense_cwise_arithmetic.h"
+#include "mindspore/core/ops/sparse_dense_cwise_add.h"
+#include "mindspore/core/ops/sparse_dense_cwise_mul.h"
+#include "mindspore/core/ops/sparse_dense_cwise_div.h"
 
 namespace mindspore {
 namespace ops {

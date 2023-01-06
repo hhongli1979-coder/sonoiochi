@@ -14,14 +14,14 @@
  * limitations under the License.
  */
 
-#include "ops/scalar_to_tensor.h"
+#include "mindspore/core/ops/scalar_to_tensor.h"
 
 #include <vector>
 #include <set>
 #include <string>
 #include <memory>
 
-#include "ops/op_utils.h"
+#include "mindspore/core/ops/op_utils.h"
 #include "abstract/ops/op_infer.h"
 #include "utils/check_convert_utils.h"
 #include "include/common/utils/utils.h"

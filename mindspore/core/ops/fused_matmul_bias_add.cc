@@ -14,15 +14,15 @@
  * limitations under the License.
  */
 
-#include "ops/fused_matmul_bias_add.h"
+#include "mindspore/core/ops/fused_matmul_bias_add.h"
 #include <set>
 #include <map>
 #include <string>
 #include <memory>
 #include <vector>
-#include "ops/mat_mul.h"
+#include "mindspore/core/ops/mat_mul.h"
 #include "utils/check_convert_utils.h"
-#include "ops/op_utils.h"
+#include "mindspore/core/ops/op_utils.h"
 #include "mindapi/src/helper.h"
 
 namespace mindspore {

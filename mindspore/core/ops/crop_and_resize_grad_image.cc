@@ -14,13 +14,13 @@
  * limitations under the License.
  */
 
-#include "ops/crop_and_resize_grad_image.h"
+#include "mindspore/core/ops/crop_and_resize_grad_image.h"
 
 #include <set>
 #include <memory>
 #include <string>
 #include "utils/check_convert_utils.h"
-#include "ops/op_utils.h"
+#include "mindspore/core/ops/op_utils.h"
 #include "mindapi/src/helper.h"
 #include "abstract/ops/primitive_infer_map.h"
 

@@ -14,11 +14,11 @@
  * limitations under the License.
  */
 
-#include "ops/check_valid.h"
+#include "mindspore/core/ops/check_valid.h"
 #include <set>
 #include "utils/check_convert_utils.h"
-#include "ops/primitive_c.h"
-#include "ops/op_utils.h"
+#include "mindspore/core/ops/primitive_c.h"
+#include "mindspore/core/ops/op_utils.h"
 #include "mindapi/src/helper.h"
 
 namespace mindspore {

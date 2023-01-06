@@ -14,13 +14,13 @@
  * limitations under the License.
  */
 
-#include "ops/edit_distance.h"
+#include "mindspore/core/ops/edit_distance.h"
 #include <map>
 #include <set>
 #include <vector>
 #include <string>
 #include <algorithm>
-#include "ops/op_utils.h"
+#include "mindspore/core/ops/op_utils.h"
 #include "utils/check_convert_utils.h"
 #include "include/common/utils/utils.h"
 #include "mindapi/src/helper.h"

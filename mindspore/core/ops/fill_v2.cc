@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "ops/fill_v2.h"
+#include "mindspore/core/ops/fill_v2.h"
 
 #include <memory>
 #include <set>
@@ -22,7 +22,7 @@
 #include <vector>
 
 #include "abstract/abstract_value.h"
-#include "ops/op_utils.h"
+#include "mindspore/core/ops/op_utils.h"
 #include "utils/check_convert_utils.h"
 #include "utils/tensor_construct_utils.h"
 #include "mindapi/src/helper.h"

@@ -14,14 +14,14 @@
  * limitations under the License.
  */
 
-#include "ops/crop_and_resize.h"
+#include "mindspore/core/ops/crop_and_resize.h"
 #include <algorithm>
 #include <memory>
 #include <set>
 #include <string>
 #include <vector>
 #include "utils/check_convert_utils.h"
-#include "ops/op_utils.h"
+#include "mindspore/core/ops/op_utils.h"
 #include "mindapi/src/helper.h"
 #include "utils/ms_context.h"
 

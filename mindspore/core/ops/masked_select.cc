@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "ops/masked_select.h"
+#include "mindspore/core/ops/masked_select.h"
 
 #include <functional>
 #include <iostream>
@@ -22,9 +22,9 @@
 #include <string>
 
 #include "abstract/ops/primitive_infer_map.h"
-#include "ops/op_utils.h"
+#include "mindspore/core/ops/op_utils.h"
 #include "utils/check_convert_utils.h"
-#include "ops/primitive_c.h"
+#include "mindspore/core/ops/primitive_c.h"
 #include "mindapi/src/helper.h"
 
 namespace mindspore {

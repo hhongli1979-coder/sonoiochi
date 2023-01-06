@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "ops/mish.h"
+#include "mindspore/core/ops/mish.h"
 #include <string>
 #include <algorithm>
 #include <vector>

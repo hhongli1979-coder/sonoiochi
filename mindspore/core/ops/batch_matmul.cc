@@ -14,18 +14,18 @@
  * limitations under the License.
  */
 
-#include "ops/batch_matmul.h"
+#include "mindspore/core/ops/batch_matmul.h"
 #include <map>
 #include <string>
 #include <memory>
 #include <set>
-#include "ops/op_utils.h"
+#include "mindspore/core/ops/op_utils.h"
 #include "utils/check_convert_utils.h"
 #include "utils/tensor_construct_utils.h"
 #include "utils/ms_context.h"
 #include "abstract/ops/primitive_infer_map.h"
 #include "mindapi/src/helper.h"
-#include "ops/mat_mul.h"
+#include "mindspore/core/ops/mat_mul.h"
 
 namespace mindspore {
 namespace ops {

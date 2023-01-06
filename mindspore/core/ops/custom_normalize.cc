@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "ops/custom_normalize.h"
+#include "mindspore/core/ops/custom_normalize.h"
 #include "utils/check_convert_utils.h"
 #include "abstract/ops/primitive_infer_map.h"
 #include "mindapi/src/helper.h"

@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "ops/scatter_add_with_axis.h"
+#include "mindspore/core/ops/scatter_add_with_axis.h"
 
 #include <map>
 #include <set>
@@ -22,7 +22,7 @@
 
 #include "abstract/ops/primitive_infer_map.h"
 #include "mindapi/src/helper.h"
-#include "ops/op_utils.h"
+#include "mindspore/core/ops/op_utils.h"
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {

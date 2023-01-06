@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "ops/floor.h"
+#include "mindspore/core/ops/floor.h"
 #include <string>
 #include <algorithm>
 #include <memory>

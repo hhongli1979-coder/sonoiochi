@@ -14,9 +14,9 @@
  * limitations under the License.
  */
 
-#include "ops/sigmoid_cross_entropy_with_logits.h"
+#include "mindspore/core/ops/sigmoid_cross_entropy_with_logits.h"
 #include <utility>
-#include "ops/op_utils.h"
+#include "mindspore/core/ops/op_utils.h"
 #include "utils/check_convert_utils.h"
 #include "mindapi/src/helper.h"
 

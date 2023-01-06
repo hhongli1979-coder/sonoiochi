@@ -14,16 +14,16 @@
  * limitations under the License.
  */
 
-#include "ops/gather.h"
+#include "mindspore/core/ops/gather.h"
 
 #include <set>
 #include <memory>
 #include <algorithm>
 
-#include "ops/op_utils.h"
+#include "mindspore/core/ops/op_utils.h"
 #include "mindapi/src/helper.h"
 #include "utils/check_convert_utils.h"
-#include "ops/gather_comm.h"
+#include "mindspore/core/ops/gather_comm.h"
 
 namespace mindspore {
 namespace ops {

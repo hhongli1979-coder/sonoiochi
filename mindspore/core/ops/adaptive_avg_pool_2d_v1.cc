@@ -14,14 +14,14 @@
  * limitations under the License.
  */
 
-#include "ops/adaptive_avg_pool_2d_v1.h"
-#include "ops/adaptive_avg_pool_2d.h"
+#include "mindspore/core/ops/adaptive_avg_pool_2d_v1.h"
+#include "mindspore/core/ops/adaptive_avg_pool_2d.h"
 
 #include <algorithm>
 #include <set>
 #include <string>
 
-#include "ops/op_utils.h"
+#include "mindspore/core/ops/op_utils.h"
 #include "utils/check_convert_utils.h"
 #include "mindapi/src/helper.h"
 

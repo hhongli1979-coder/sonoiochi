@@ -16,9 +16,9 @@
 #include <vector>
 #include <string>
 
-#include "ops/list_to_tensor.h"
-#include "ops/tuple_to_tensor.h"
-#include "ops/op_utils.h"
+#include "mindspore/core/ops/list_to_tensor.h"
+#include "mindspore/core/ops/tuple_to_tensor.h"
+#include "mindspore/core/ops/op_utils.h"
 #include "utils/check_convert_utils.h"
 #include "include/common/utils/utils.h"
 #include "mindapi/src/helper.h"

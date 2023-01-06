@@ -14,14 +14,14 @@
  * limitations under the License.
  */
 
-#include "ops/resize_nearest_neighbor_v2.h"
+#include "mindspore/core/ops/resize_nearest_neighbor_v2.h"
 #include <string>
 #include <algorithm>
 #include <memory>
 #include <map>
 #include <set>
 #include <vector>
-#include "ops/op_utils.h"
+#include "mindspore/core/ops/op_utils.h"
 #include "utils/check_convert_utils.h"
 #include "abstract/ops/primitive_infer_map.h"
 #include "mindapi/src/helper.h"

@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#include "ops/return.h"
-#include "ops/primitive_c.h"
+#include "mindspore/core/ops/return.h"
+#include "mindspore/core/ops/primitive_c.h"
 #include "mindapi/src/helper.h"
 
 namespace mindspore {
