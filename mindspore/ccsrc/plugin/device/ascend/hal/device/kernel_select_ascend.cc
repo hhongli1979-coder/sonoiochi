@@ -563,16 +563,6 @@ TypeId GetInputDeviceType(const CNodePtr &kernel_node, size_t input_idx) {
   return type;
 }
 
-void GetInputsDeviceType(const CNodePtr &kernel_node, std::vector<TypeId> *input_types) {
-  MS_EXCEPTION_IF_NULL(kernel_node);
-  MS_EXCEPTION_IF_NULL(input_types);
-  size_t input_num = common::AnfAlgo::GetInputTensorNum(kernel_node);
-  for (size_t i = 0; i < input_num; ++i) {
-    auto type = GetInputDeviceType(kernel_node, i);
-    input_types->emplace_back(type);
-  }
-}
-
 string InferOutputFormat(const CNodePtr &kernel_node, const std::vector<std::string> &inputs_format) {
   MS_EXCEPTION_IF_NULL(kernel_node);
   // Infer output format from inputs format.
@@ -641,22 +631,42 @@ KernelSelectStatus SelectCustomKernelInfo(const CNodePtr &kernel_node, KernelTyp
   // set inputs info
   std::vector<TypeId> inputs_device_type;
   std::vector<std::string> inputs_format;
-  GetInputsDeviceType(kernel_node, &inputs_device_type);
-  size_t input_num = common::AnfAlgo::GetInputTensorNum(kernel_node);
+  std::vector<kernel::KernelObjectType> inputs_kernel_object_type;
   std::unordered_set<string> all_input_formats;
+
+  size_t input_num = common::AnfAlgo::GetInputTensorNum(kernel_node);
   for (size_t i = 0; i < input_num; ++i) {
-    auto format = AnfAlgo::GetPrevNodeOutputFormat(kernel_node, i);
-    inputs_format.emplace_back(format);
-    all_input_formats.insert(format);
+    auto input_node = common::AnfAlgo::GetInputNode(kernel_node, i);
+    MS_EXCEPTION_IF_NULL(input_node);
+    if (common::AnfAlgo::CheckPrimitiveType(input_node, prim::kPrimMakeTuple)) {
+      auto input_cnode = input_node->cast<CNodePtr>();
+      MS_EXCEPTION_IF_NULL(input_cnode);
+      size_t tuple_unfold_input_tensor_num = common::AnfAlgo::GetInputTensorNum(input_node);
+      for (size_t tuple_index = 0; tuple_index < tuple_unfold_input_tensor_num; ++tuple_index) {
+        auto type = GetInputDeviceType(input_cnode, tuple_index);
+        inputs_device_type.emplace_back(type);
+        auto format = AnfAlgo::GetPrevNodeOutputFormat(input_cnode, tuple_index);
+        inputs_format.emplace_back(format);
+        all_input_formats.insert(format);
+      }
+      inputs_kernel_object_type.emplace_back(kernel::KernelObjectType::TUPLE_UNFOLD);
+    } else {
+      auto type = GetInputDeviceType(kernel_node, i);
+      inputs_device_type.emplace_back(type);
+      auto format = AnfAlgo::GetPrevNodeOutputFormat(kernel_node, i);
+      inputs_format.emplace_back(format);
+      all_input_formats.insert(format);
+      inputs_kernel_object_type.emplace_back(kernel::KernelObjectType::TENSOR);
+    }
   }
+
   if (all_input_formats.size() > 1) {
     MS_LOG(WARNING) << op_name << " has different input formats, the number of input formats is "
                     << all_input_formats.size();
   }
   builder->SetInputsDeviceType(inputs_device_type);
   builder->SetInputsFormat(inputs_format);
-  builder->SetInputsKernelObjectType(
-    std::vector<kernel::KernelObjectType>(inputs_format.size(), kernel::KernelObjectType::TENSOR));
+  builder->SetInputsKernelObjectType(inputs_kernel_object_type);
   // set outputs info
   std::vector<TypeId> outputs_device_type;
   std::vector<std::string> outputs_format;
