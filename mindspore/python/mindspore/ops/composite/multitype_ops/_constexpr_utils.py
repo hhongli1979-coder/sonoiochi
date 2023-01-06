@@ -25,6 +25,7 @@ from mindspore.common._register_for_tensor import tensor_operator_registry
 from mindspore.common.tensor import Tensor
 from mindspore.ops import operations as P
 from mindspore.ops.primitive import constexpr
+
 from mindspore import log as logger
 from mindspore import context
 
@@ -166,7 +167,6 @@ def _deep_tensor_to_nparray(array_like):
 
 
 #TODO: remove comment
-#@constexpr(run_graph=False)
 @constexpr
 def check_range(x, dim_size):
     if dim_size is None:
@@ -635,6 +635,12 @@ def _judge_order_continuous(order_sequence):
 @constexpr
 def scalar_in_sequence(x, y):
     """Determine whether the scalar in the sequence."""
+    if x is None:
+        raise ValueError("Judge scalar in tuple or list require scalar and sequence must be constant, "
+                         "but the scalar is not.")
+    if y is None:
+        raise ValueError("Judge scalar in tuple or list require scalar and sequence must be constant, "
+                         "but the sequence is not.")
     return x in y
 
 
@@ -1025,14 +1031,3 @@ def promote_binary_dtype(dtype_1, dtype_2):
     if dtype_1 in complex_types or dtype_2 in complex_types:
         return get_output_dtype(dtype_1, dtype_2, True)
     return get_output_dtype(dtype_1, dtype_2, False)
-
-
-@constexpr
-def generate_padding_shape(shape, length):
-    """
-    pad the `shape` to `length` with 1.
-    """
-    if len(shape) > length:
-        raise ValueError(f"Can not pad {shape} to length {length}.")
-
-    return shape + (1,) * (length - len(shape))

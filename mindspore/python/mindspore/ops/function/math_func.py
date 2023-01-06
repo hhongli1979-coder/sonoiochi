@@ -76,6 +76,7 @@ from mindspore._c_expression import Tensor as Tensor_
 import mindspore.ops.function as F
 
 
+#TODO: remove comment
 @constexpr
 def _make_tensor(val, dtype):
     """Returns the tensor with value `val` and dtype `dtype`."""
@@ -605,8 +606,7 @@ def positive(x):
 
     Examples:
         >>> import numpy as np
-        >>> from mindspore import Tensor, ops
-        >>> from mindspore import dtype as mstype
+        >>> from mindspore import Tensor
         >>> x = Tensor(np.array([-5.0, 1.5, 3.0, 100.0]), mstype.float32)
         >>> print(ops.positive(x))
         [-5.0, 1.5, 3.0, 100.0]
@@ -2851,7 +2851,7 @@ def bessel_i0(x):
         >>> x = Tensor(np.array([-1, -0.5, 0.5, 1]), mindspore.float32)
         >>> output = ops.bessel_i0(x)
         >>> print(output)
-        [1.266066  1.0634835 1.0634835 1.266066]
+        [1.26606588  1.06348337  1.06348337  1.26606588]
     """
     return bessel_i0_(x)
 
@@ -3890,8 +3890,7 @@ def isreal(x):
         ``GPU`` ``CPU``
 
     Examples:
-        >>> from mindspore import ops, Tensor
-        >>> from mindspore import dtype as mstype
+        >>> from mindspore import ops
         >>> x = Tensor([1, 1+1j, 2+0j], mstype.complex64)
         >>> output = ops.isreal(x)
         >>> print(output)
@@ -3928,8 +3927,7 @@ def is_complex(x):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
-        >>> from mindspore import ops, Tensor
-        >>> from mindspore import dtype as mstype
+        >>> from mindspore import ops
         >>> x = Tensor([1, 1+1j, 2+2j], mstype.complex64)
         >>> output = ops.is_complex(x)
         >>> print(output)
@@ -4758,7 +4756,6 @@ def addbmm(x, batch1, batch2, *, beta=1, alpha=1):
         Tensor, has the same dtype as `x`.
 
     Raises:
-        TypeError: If `alpha` or beta is not an int or float.
         ValueError: If `batch1`, `batch2` cannot apply batch matrix multiplication.
 
     Supported Platforms:
@@ -4777,10 +4774,6 @@ def addbmm(x, batch1, batch2, *, beta=1, alpha=1):
          [1285. 1377. 1469.]
          [1621. 1745. 1869.]]
     """
-    if not isinstance(alpha, (int, float)):
-        raise TypeError(f"For 'addbmm', parameter 'alpha' must be an int or float, but got {type(alpha)}.")
-    if not isinstance(beta, (int, float)):
-        raise TypeError(f"For 'addbmm', parameter 'beta' must be an int or float, but got {type(beta)}.")
     bmm_op = _get_cache_prim(P.BatchMatMul)()
     bmm_res = bmm_op(batch1, batch2)
     return beta * x + alpha * (bmm_res.sum(axis=0))
@@ -5330,7 +5323,7 @@ def deg2rad(x):
 
     Examples:
         >>> x = Tensor(np.array([[90.0, -90.0], [180.0, -180.0], [270.0, -270.0]]).astype(np.float32))
-        >>> output = ops.deg2rad(x)
+        >>> output = ops.deg2Rad(x)
         >>> print(output)
         [[ 1.5707964 -1.5707964]
          [ 3.1415927 -3.1415927]
@@ -5425,7 +5418,7 @@ def frac(x):
 #####################################
 
 
-@constexpr
+#remove constexpr
 def _create_cummin_perm(axis, x_shape):
     """Insure axis is in [-len(x_shape),len(s_shape)-1]"""
     len_axis = len(x_shape)
@@ -6575,6 +6568,7 @@ def hann_window(window_length, periodic=True):
     return Tensor(w[:-1]) if periodic else Tensor(w)
 
 
+#TODO: remove comment
 @constexpr
 def _type_convert(force, obj):
     """
@@ -7356,7 +7350,7 @@ def _min(*args):
     return min(*args)
 
 
-@constexpr
+#remove constexpr
 def _infer_shape_rem(shape1, shape2, ndim1, ndim2, transpose_b):
     """Infers the shape of the last two dimensions after performing matmul."""
     shape_rem = []
@@ -7371,7 +7365,7 @@ def _infer_shape_rem(shape1, shape2, ndim1, ndim2, transpose_b):
     return tuple(shape_rem)
 
 
-@constexpr
+#remove constexpr
 def _check_matmul_shapes(shape1, shape2, prim_name=None):
     """Checks shape1 and shape2 are valid to perform matmul, and returns output shape after broadcasting."""
     shape_out = list()
@@ -7386,7 +7380,7 @@ def _check_matmul_shapes(shape1, shape2, prim_name=None):
     return tuple(shape_out)
 
 
-@constexpr
+#remove constexpr
 def _tile_size(shape, out_shape, ndim):
     """Returns tile_size such that shape*tile_size = out_shape"""
     size = [1] * ndim
@@ -7396,7 +7390,7 @@ def _tile_size(shape, out_shape, ndim):
     return tuple(size)
 
 
-@constexpr
+#remove constexpr
 def _expand(x, ndim):
     """Expand x to ndim from axis, which can be 0 or -1."""
     rank_op = _get_cache_prim(P.Rank)()
@@ -9126,7 +9120,8 @@ def lgamma(x):
 
     Examples:
         >>> x = Tensor(np.array([0.5, 3.2, 8.5]), mindspore.float32)
-        >>> output = ops.lgamma(x)
+        >>> lgamma = ops.Lgamma()
+        >>> output = lgamma(x)
         >>> print(output)
         [0.5723649 0.8854049 9.549267 ]
     """
@@ -9159,7 +9154,8 @@ def digamma(x):
 
     Examples:
         >>> x = Tensor(np.array([1.5, 0.5, 9]).astype(np.float16))
-        >>> output = ops.digamma(x)
+        >>> digamma = P.Digamma()
+        >>> output = digamma(x)
         >>> print(output)
         [ 0.0365 -1.964   2.14  ]
     """
@@ -9610,28 +9606,6 @@ def sum(x, dim=None, keepdim=False, *, dtype=None):
     return out
 
 
-def tanhshrink(x):
-    '''
-    Applies element-wise, :math:`Tanhshrink(x)=x-Tanh(x)` .
-    See :class:`mindspore.nn.Tanhshrink` for more details.
-
-    Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
-
-    Examples:
-        >>> import mindspore as ms
-        >>> import mindspore.ops as ops
-        >>> from mindspore import Tensor
-        >>> import numpy as np
-        >>> x = Tensor(np.array([1, 2, 3, 2, 1]), ms.float16)
-        >>> output = ops.tanhshrink(x)
-        >>> print(output)
-        [0.2383 1.036  2.004  1.036  0.2383]
-    '''
-    tanh_op = _get_cache_prim(P.Tanh)()
-    return x - tanh_op(x)
-
-
 __all__ = [
     'addn',
     'absolute',
@@ -9750,7 +9724,6 @@ __all__ = [
     'sinh',
     'cosh',
     'tanh',
-    'tanhshrink',
     'asinh',
     'arcsinh',
     'acosh',

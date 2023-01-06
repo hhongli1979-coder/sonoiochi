@@ -114,6 +114,7 @@ def get_x_shape(x_shape):
     return (s,)
 
 
+#TODO: remove comment
 @constexpr
 def _check_attr_dtype(param_name, input_dtype, allow_dtypes, cls_name):
     validator.check_value_type(param_name, input_dtype, allow_dtypes, cls_name)
@@ -1487,6 +1488,7 @@ def flatten(input_x):
     return _flatten(input_x)
 
 
+#TODO: remove comment
 @constexpr
 def _check_select_type_match(scalar, tensor_type, scalar_name, tensor_name):
     if isinstance(scalar, int) and tensor_type != mstype.int32:
@@ -1497,6 +1499,7 @@ def _check_select_type_match(scalar, tensor_type, scalar_name, tensor_name):
                         f"then the input[{tensor_name}] must be a Tensor of float32.")
 
 
+#TODO: remove comment
 @constexpr
 def _check_select_type(is_cond_tensor, is_x_scalar, is_y_scalar, is_x_tensor, is_y_tensor):
     if not is_cond_tensor:
@@ -3060,7 +3063,8 @@ def argsort(input_x, axis=-1, descending=False):
     Examples:
         >>> x = Tensor(np.array([[8, 2, 1], [5, 9, 3], [4, 6, 7]]), mindspore.float16)
         >>> sort = ops.argsort(x)
-        >>> print(sort)
+        >>> output = sort(x)
+        >>> print(output)
     """
     _sort = _get_cache_prim(P.Sort)(axis, descending)
     _, arg_sort = _sort(input_x)
@@ -5514,6 +5518,7 @@ def expand(input_x, size):
     return expand_op(input_x, size)
 
 
+#TODO: remove comment
 @constexpr
 def _check_fold_param(param, param_name):
     """Check the parameters of fold op."""
@@ -5575,6 +5580,7 @@ def fold(input, output_size, kernel_size, dilation=1, padding=0, stride=1):
     return fold_op(input, output_size)
 
 
+#TODO: remove comment
 @constexpr
 def _check_unfold_params(param, param_name, param_size):
     """Check the parameters of unfold op."""
@@ -5641,6 +5647,7 @@ def unfold(input, kernel_size, dilation=1, padding=0, stride=1):
     return unfold_op(input)
 
 
+#TODO: remove comment
 @constexpr
 def _check_diagonal_axes(dim1, dim2, x_ndim):
     """Check the parameters of unfold op."""
@@ -5710,11 +5717,11 @@ def diagonal(input, offset=0, dim1=0, dim2=1):
     elif offset != 0:
         e = e.astype(mstype.float32)
         if offset > 0:
-            e_left = fill_op(mstype.float32, (n, offset), 0)
+            e_left = fill_op(dtype, (n, offset), 0)
             e_right = e[..., 0:m - offset:1]
             e = _get_cache_prim(P.Concat)(1)((e_left, e_right)).astype(dtype)
         elif offset < 0:
-            e_upper = fill_op(mstype.float32, (-offset, m), 0)
+            e_upper = fill_op(dtype, (-offset, m), 0)
             e_lower = e[0:n + offset:1, ...]
             e = _get_cache_prim(P.Concat)(0)((e_upper, e_lower)).astype(dtype)
     e = _get_cache_prim(P.BroadcastTo)(x_shape)(e)

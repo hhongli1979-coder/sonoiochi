@@ -147,8 +147,8 @@ inline BaseOperatorPtr CreateOperatorByCNode(const CNodePtr &cnode) {
   return base_operator;
 }
 
-bool CheckRealTupleFromCNode(const std::vector<mindspore::kernel::KernelObjectType> &input_obj_types,
-                             const size_t input_idx) {
+bool CheckInputIsRealTupleFromCNode(const std::vector<mindspore::kernel::KernelObjectType> &input_obj_types,
+                                    const size_t input_idx) {
   // if input_obj_types is empty, regard it as a Tensor by default.
   if (input_obj_types.size() != 0 && input_obj_types[input_idx] == KernelObjectType::TUPLE) {
     return true;
@@ -165,7 +165,7 @@ inline InOutKernelTensors AbstractInOutFromCNode(const CNodePtr &cnode) {
   auto build_info = AnfAlgo::GetSelectKernelBuildInfo(cnode);
   auto input_obj_types = build_info->GetAllInputKernelObjectTypes();
   for (size_t input_idx = 0; input_idx < input_num; ++input_idx) {
-    bool is_real_tuple_input = CheckRealTupleFromCNode(input_obj_types, input_idx);
+    bool is_real_tuple_input = CheckInputIsRealTupleFromCNode(input_obj_types, input_idx);
     const auto &[prev_node, output_idx] = common::AnfAlgo::GetPrevNodeOutput(cnode, input_idx);
     auto prev_abstract = prev_node->abstract();
     auto real_input_type = real_input_types[input_idx];
@@ -182,9 +182,7 @@ inline InOutKernelTensors AbstractInOutFromCNode(const CNodePtr &cnode) {
   auto cur_abstract = cnode->abstract();
   MS_EXCEPTION_IF_NULL(cur_abstract);
   size_t output_num = AnfAlgo::GetOutputTensorNum(cnode);
-  auto output_obj_types = build_info->GetAllOutputKernelObjectTypes();
   for (size_t output_idx = 0; output_idx < output_num; ++output_idx) {
-    bool is_real_tuple_output = CheckRealTupleFromCNode(output_obj_types, output_idx);
     auto child_abs = GetChildAbstract(cur_abstract, output_idx);
     if (child_abs->isa<abstract::AbstractMonad>()) {
       MS_LOG(DEBUG) << "The " << output_idx << " output of " << cnode->fullname_with_scope()
@@ -194,8 +192,8 @@ inline InOutKernelTensors AbstractInOutFromCNode(const CNodePtr &cnode) {
     auto real_output_type = real_output_types[output_idx];
     auto device_shape_adaptively = AnfAlgo::GetOutputDeviceShapeAdaptively(cnode, output_idx);
     auto format_str = AnfAlgo::GetOutputFormat(cnode, output_idx);
-    auto output_tensor = CreateKernelTensor(cur_abstract, real_output_type, output_idx, device_shape_adaptively,
-                                            format_str, is_real_tuple_output);
+    auto output_tensor =
+      CreateKernelTensor(cur_abstract, real_output_type, output_idx, device_shape_adaptively, format_str);
     output_tensors.push_back(output_tensor);
   }
   return std::make_pair(input_tensors, output_tensors);
@@ -1664,8 +1662,7 @@ std::pair<bool, size_t> MatchKernelAttrStrict(const KernelAttr &kernel_attr,
     for (size_t i = 0; i < input_num; ++i) {
       auto &input_attr = kernel_attr.GetInputAttr(i);
       auto &cur_input_attr = cur_kernel_attr.GetInputAttr(i);
-      if ((input_attr.dtype != cur_input_attr.dtype) ||
-          (!AnfAlgo::IsEquivalentFormat(input_attr.format, cur_input_attr.format)) ||
+      if ((input_attr.dtype != cur_input_attr.dtype) || (input_attr.format != cur_input_attr.format) ||
           (input_attr.object_type != cur_input_attr.object_type)) {
         mis_match = true;
         break;
@@ -1680,8 +1677,7 @@ std::pair<bool, size_t> MatchKernelAttrStrict(const KernelAttr &kernel_attr,
     for (size_t i = 0; i < output_num; ++i) {
       auto &output_attr = kernel_attr.GetOutputAttr(i);
       auto &cur_output_attr = cur_kernel_attr.GetOutputAttr(i);
-      if ((output_attr.dtype != cur_output_attr.dtype) ||
-          (!AnfAlgo::IsEquivalentFormat(output_attr.format, cur_output_attr.format)) ||
+      if ((output_attr.dtype != cur_output_attr.dtype) || (output_attr.format != cur_output_attr.format) ||
           (output_attr.object_type != cur_output_attr.object_type)) {
         mis_match = true;
         break;
@@ -1771,17 +1767,6 @@ KernelAttr GetKernelAttrFromTensors(const std::vector<KernelTensorPtr> &inputs,
   }
   for (auto tensor : outputs) {
     (void)kernel_attr.AddOutputAttr(tensor->GetDtype(), GetFormatFromEnumToStr(tensor->GetFormat()));
-  }
-  return kernel_attr;
-}
-
-KernelAttr GetKernelAttrFromTypes(const std::vector<TypeId> &inputs, const std::vector<TypeId> &outputs) {
-  KernelAttr kernel_attr;
-  for (auto type_id : inputs) {
-    (void)kernel_attr.AddInputAttr(type_id);
-  }
-  for (auto type_id : outputs) {
-    (void)kernel_attr.AddOutputAttr(type_id);
   }
   return kernel_attr;
 }
@@ -1944,6 +1929,7 @@ static const mindspore::HashMap<std::string, std::set<int64_t>> try_get_value_in
   {prim::kPrimROIAlignGrad->name(), ShapeSet{2}},
   {prim::kSlice, ShapeSet{1, 2}},
   {prim::kPrimSliceGrad->name(), ShapeSet{2, 3, 4}},
+  {prim::kStridedSliceGrad, ShapeSet{2, 3, 4}},
   {prim::kPrimTensorCopySlices->name(), ShapeSet{2, 3, 4}},
   {prim::kTranspose, ShapeSet{1}},
   {prim::kPrimGatherD->name(), ShapeSet{1}},
@@ -1952,7 +1938,9 @@ static const mindspore::HashMap<std::string, std::set<int64_t>> try_get_value_in
   {prim::kPrimScatterNd->name(), ShapeSet{2}},
   {prim::kStridedSlice, ShapeSet{1, 2, 3}},
   {prim::kStridedSliceGrad, ShapeSet{1, 2, 3, 4}},
+  {prim::kPrimTensorCopySlices->name(), ShapeSet{2, 3, 4}},
   {prim::kTile, ShapeSet{1}},
+  {prim::kTranspose, ShapeSet{1}},
   {prim::kPrimConv2DBackpropFilter->name(), ShapeSet{2}},
   {prim::kPrimConv2DBackpropInput->name(), ShapeSet{2}},
   {prim::kMatrixDiagPartV3, ShapeSet{1, 2}},
@@ -1977,24 +1965,13 @@ bool IfNeedSkipResize(const CNodePtr &node) {
     for (size_t i = 0; i < input_size; ++i) {
       auto input_node_with_index = common::AnfAlgo::GetPrevNodeOutput(node, i, false);
       auto real_input = input_node_with_index.first;
-
       // Inverse op have constant input need infer ,then resize
       auto shape_set = GetShapeSetFromResizeMap(node);
-      if (shape_set.find(i) != shape_set.end()) {
-        if (real_input->isa<Parameter>()) {
-          MS_LOG(DEBUG) << "Set Node Attr is Dynamic Shape";
-          common::AnfAlgo::SetNodeAttr(mindspore::kAttrOutputIsDynamicShape, MakeValue(true), node);
-          node->func_graph()->cast<KernelGraphPtr>()->SetGraphDynamicAttr(true);
-          return true;
-        } else if (real_input->isa<ValueNode>()) {
-          auto value_node = real_input->cast<ValueNodePtr>();
-          auto value = value_node->value();
-          MS_EXCEPTION_IF_NULL(value);
-          if (value->isa<tensor::Tensor>()) {
-            auto value_tensor_ptr = value->cast<tensor::TensorPtr>();
-            value_tensor_ptr->data_sync();
-          }
-        }
+      if (shape_set.find(i) != shape_set.end() && real_input->isa<Parameter>()) {
+        MS_LOG(DEBUG) << "Set Node Attr is Dynamic Shape";
+        common::AnfAlgo::SetNodeAttr(mindspore::kAttrOutputIsDynamicShape, MakeValue(true), node);
+        node->func_graph()->cast<KernelGraphPtr>()->SetGraphDynamicAttr(true);
+        return true;
       }
     }
   }

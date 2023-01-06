@@ -212,10 +212,8 @@ def test_equal_inf():
     Expectation: success
     """
     @ms.jit
-    def func(x, y):
-        return x == float("inf"), y == float("-inf"), x == y
+    def func(x):
+        return x == float("inf")
 
     x = float("inf")
-    y = float("-inf")
-    out = func(x, y)
-    assert out == (True, True, False)
+    assert func(x)

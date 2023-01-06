@@ -16,7 +16,6 @@
 from __future__ import absolute_import
 from types import FunctionType
 from collections.abc import Iterable
-from mindspore.ops import functional as F
 from .. import context
 from ..ops.primitive import constexpr
 from ..common import Tensor, CSRTensor
@@ -30,17 +29,13 @@ def _callable_const(x):
 
 
 @constexpr
-def is_pynative():
-    return context.get_context("mode") == context.PYNATIVE_MODE
-
-
 def is_within_graph(x):
     """
     Returns true if x is None. It's aim to check whether the call is within MindSpore graph.
     Because in graph mode, x should be None in constexpr when x is a variable of MindSpore.
     Note that always return true if the call is in pynative mode.
     """
-    return is_pynative() or not F.isconstant(x) or x is None
+    return context.get_context("mode") == context.PYNATIVE_MODE or x is None
 
 
 @constexpr

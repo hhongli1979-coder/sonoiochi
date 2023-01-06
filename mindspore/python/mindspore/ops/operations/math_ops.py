@@ -664,24 +664,29 @@ class ReduceMean(_Reduce):
 
 class CumulativeLogsumexp(Primitive):
     """
-    Compute the cumulative log-sum-exp of the input tensor `x` along `axis` . For example, with all parameters at
-    default values, if the input `x` is a tensor [a, b, c], the output will be [a, log(exp(a) + exp(b)),
-    log(exp(a) + exp(b) + exp(c))].
+    Compute the cumulative log-sum-exp of the tensor `x` along `axis` .
+
+    When `exclusive` is set `False`, this operation performs an inclusive cumulative log-sum-exp, which means that the
+    first element of the input is identical to the first element of the output. For example, when takes a tensor
+    [a, b, c] as input, this operation outputs [a, log(exp(a) + exp(b)), log(exp(a) + exp(b) + exp(c))]. When `reverse`
+    is set `True`, the cumulative log-sum-exp is performed in the opposite direction and thus get the output
+    [log(exp(a) + exp(b) + exp(c)), log(exp(b) + exp(c)), c].
+
+    When `exclusive` is set `True`, this operation performs an exclusive cumulative log-sum-exp instead. For example,
+    when takes a tensor [a, b, c] as input, this operation outputs [-inf, a, log(exp(a) * exp(b))]. Note that the
+    neutral element of the log-sum-exp operation is -inf, however, for performance reasons, the minimal value
+    representable by the floating point type is used instead. When `reverse` is set `True`, the cumulative log-sum-exp
+    is performed in the opposite direction and thus get the output [log(exp(b) * exp(c)), c, -inf].
 
     Args:
-        exclusive (bool, optional): If true, the last element will be skipped during the calculation and thus an
-                                    exclusive cumulative log-sum-exp will be performed. For example, this operation
-                                    will output [-inf, a, log(exp(a) * exp(b))] with tensor [a, b, c] as the input.
-                                    Note that the minimal value -inf, for performance reasons, is representable by the
-                                    floating point type. Default: False.
-        reverse (bool, optional): If true, the function accumulation values will be calculated after the elements of
-                                  `x` on `axis` are flipped, and the calculation result will be flipped afterwards. For
-                                  example, this operation will output [log(exp(c) + exp(b) + exp(a)), log(exp(c) +
-                                  exp(b)), c] with tensor [a, b, c] as the input. Default: False.
+        exclusive (bool, optional): If true, perform exclusive cumulative log-sum-exp.
+                          If false, perform inclusive cumulative log-sum-exp. Default: False.
+        reverse (bool, optional): If true, the cumulative log-sum-exp is performed in the opposite direction.
+                        If false, the cumulative log-sum-exp is performed in the forward direction. Default: False.
 
     Inputs:
-        - **x** (Tensor) - The input tensor. Must be one of the following types: float16, float32, float64. The
-          dimension of `x` must greater than 0.
+        - **x** (Tensor) - The input tensor. Must be one of the following types: float16, float32, float64.
+          The dimension of `x` must greater than 0.
         - **axis** (Tensor) - A 0-D tensor describing the dimension to compute the cumulative product. Must be one of
           the following types: int64, int32, int16. Must be in the range [-rank(x), rank(x)). Default: 0.
 
@@ -4956,12 +4961,12 @@ class BesselI0(Primitive):
         >>> x = Tensor(np.array([0.24, 0.83, 0.31, 0.09]), mindspore.float32)
         >>> output = bessel_i0(x)
         >>> print(output)
-        [1.0144521 1.1797839 1.0241698 1.0020262]
+        [1.014452  1.179784  1.0241697 1.0020261]
     """
 
     @prim_attr_register
     def __init__(self):
-        self.init_prim_io_names(inputs=['x'], outputs='y')
+        """Initialize BesselI0"""
 
 
 class BesselI1(Primitive):
@@ -6424,7 +6429,7 @@ class LuUnpack(Primitive):
         ...                             [ 0.1015, -0.5363,  0.6165]]]), mstype.float32)
         >>> LU_pivots = Tensor(np.array([[1, 3, 3],
         ...                              [2, 3, 3]]), mstype.int32)
-        >>> lu_unpack = ops.LuUnpack()
+        >>> lu_unpack = LuUnpack()
         >>> pivots, L, U = lu_unpack(LU_data, LU_pivots)
         >>> print(pivots)
         [[[1. 0. 0.]
@@ -7175,33 +7180,33 @@ class FFTWithSize(Primitive):
         ``CPU``
 
     Examples:
-        >>> # case FFT: signal_ndim: 1, inverse: False, real: False.
-        >>> fft_in = Tensor(np.array([2, 1, 2]), mindspore.complex64)
-        >>> fft_net = ops.FFTWithSize(signal_ndim=1, inverse=False, real=False)
-        >>> fft_output = fft_net(fft_in)
-        >>> print(fft_output)
-        [5.        +0.j         0.5       +0.86602545j 0.50000006-0.8660255j ]
-        >>> # case IFFT: signal_ndim: 1, inverse: True, real: False.
-        >>> ifft_in = fft_output
-        >>> ifft_net = ops.FFTWithSize(signal_ndim=1, inverse=True, real=False)
-        >>> ifft_output = ifft_net(ifft_in)
-        >>> print(ifft_output)
-        [2.        -1.9868216e-08j 0.99999994+0.0000000e+00j
-         1.9999999 +7.9472862e-08j]
-        >>> # case RFFT2D: signal_ndim: 2, inverse: False, real: True.
-        >>> rfft_in = Tensor(np.array([[2, 1, 2], [3, 1, 6]]), mindspore.float32)
-        >>> rfft_net = ops.FFTWithSize(signal_ndim=2, inverse=False, real=True)
-        >>> rfft_output = rfft_net(rfft_in)
-        >>> print(rfft_output)
-        [[ 1.5000000e+01+1.1920929e-07j -2.3841858e-07+5.1961522e+00j]
-         [-5.0000000e+00-2.9802322e-08j  9.9999988e-01-3.4641016e+00j]]
-        >>> # case IRFFT2D: signal_ndim: 2, inverse: True, real: True.
-        >>> irfft_in = rfft_output
-        >>> irfft_net = ops.FFTWithSize(signal_ndim=2, inverse=True, real=True, signal_sizes=rfft_in.shape)
-        >>> irfft_output = irfft_net(irfft_in)
-        >>> print(irfft_output)
-        [[2.         1.         2.        ]
-         [3.         0.99999994 5.9999995 ]]
+          >>> # case FFT: signal_ndim: 1, inverse: False, real: False.
+          >>> fft_in = Tensor(np.array([2, 1, 2]), mindspore.complex64)
+          >>> fft_net = math_ops.FFTWithSize(signal_ndim=1, inverse=False, real=False)
+          >>> fft_output = fft_net(fft_in)
+          >>> print(fft_output)
+          [5.0000005 +2.9802322e-08j 0.50000036+8.6602569e-01j
+           0.49999955-8.6602527e-01j]
+          >>> # case IFFT: signal_ndim: 1, inverse: True, real: False.
+          >>> ifft_in = fft_output
+          >>> ifft_net = math_ops.FFTWithSize(signal_ndim=1, inverse=True, real=False)
+          >>> ifft_output = ifft_net(ifft_in)
+          >>> print(ifft_output)
+          [2.       +1.291434e-07j 1.0000004+7.947286e-08j 2.0000005-7.947286e-08j]
+          >>> # case RFFT2D: signal_ndim: 2, inverse: False, real: True.
+          >>> rfft_in = Tensor(np.array([[2, 1, 2], [3, 1, 6]]), mindspore.float32)
+          >>> rfft_net = math_ops.FFTWithSize(signal_ndim=2, inverse=False, real=True)
+          >>> rfft_output = rfft_net(rfft_in)
+          >>> print(rfft_output)
+          [[ 1.5000001e+01+2.0954278e-07j  1.1920929e-06+5.1961541e+00j]
+           [-5.0000005e+00-5.9604645e-08j  9.9999934e-01-3.4641027e+00j]]
+          >>> # case IRFFT2D: signal_ndim: 2, inverse: True, real: True.
+          >>> irfft_in = rfft_output
+          >>> irfft_net = math_ops.FFTWithSize(signal_ndim=2, inverse=True, real=True, signal_sizes=rfft_in.shape)
+          >>> irfft_output = irfft_net(irfft_in)
+          >>> print(irfft_output)
+          [[2.0000002  0.99999976 2.0000005 ]
+          [3.0000007  0.999999   6.000002  ]]
     """
 
     @prim_attr_register
@@ -7731,7 +7736,6 @@ class SelfAdjointEig(Primitive):
            [[1.  0.]
             [0.  1.]]
     """
-
     @prim_attr_register
     def __init__(self, compute_v=True):
         """Initialize SelfAdjointEig."""
@@ -7882,7 +7886,6 @@ class Ormqr(Primitive):
          [ -53.659264  -28.157839  -70.42702 ]
          [ -79.54292    24.00183   -41.34253 ]]
     """
-
     @prim_attr_register
     def __init__(self, left=True, transpose=False):
         """Initialize Ormqr"""
