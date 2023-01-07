@@ -44,10 +44,6 @@ class SequenceGetItemCpuKernelMod : public NativeCpuKernelMod,
     return kernel_func_(this, inputs, outputs, workspace);
   }
 
-  bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
-              const std::vector<AddressPtr> &outputs) override {
-    return true;
-  }
   const std::vector<std::pair<KernelAttr, KernelRunFunc>> &GetFuncList() const override;
 
  protected:
