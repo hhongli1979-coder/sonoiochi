@@ -14,229 +14,242 @@
  * limitations under the License.
  */
 
-#include "plugin/device/cpu/kernel/median_grad_cpu_kernel.h"
+#include "plugin/device/cpu/kernel/median_cpu_kernel.h"
 
 #include <algorithm>
 #include <type_traits>
 
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
-#include "mindspore/core/ops/grad/median_grad.h"
+#include "mindspore/core/ops/median.h"
 
 namespace mindspore {
 namespace kernel {
 namespace {
-constexpr size_t kMedianGradInputsNum = 4;
-constexpr size_t kMedianGradOutputsNum = 1;
+constexpr size_t kMedianInputsNum = 1;
+constexpr size_t kMedianOutputsNum = 2;
 constexpr size_t kIndex0 = 0;
-constexpr size_t kIndex1 = 1;
-constexpr size_t kIndex2 = 2;
 constexpr size_t kHalf = 2;
 }  // namespace
 
-bool MedianGradCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
-                                  const std::vector<KernelTensorPtr> &outputs) {
+bool MedianCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+                              const std::vector<KernelTensorPtr> &outputs) {
   MS_EXCEPTION_IF_NULL(base_operator);
-  CHECK_KERNEL_INPUTS_NUM(inputs.size(), kMedianGradInputsNum, kernel_name_);
-  CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kMedianGradOutputsNum, kernel_name_);
+  CHECK_KERNEL_INPUTS_NUM(inputs.size(), kMedianInputsNum, kernel_name_);
+  CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kMedianOutputsNum, kernel_name_);
   kernel_name_ = base_operator->GetPrim()->name();
-  input0_type_ = inputs[kIndex0]->GetDtype();
-  input1_type_ = inputs[kIndex1]->GetDtype();
+  input_type_ = inputs[kIndex0]->GetDtype();
 
-  auto kernel_ptr = std::dynamic_pointer_cast<ops::MedianGrad>(base_operator);
+  auto kernel_ptr = std::dynamic_pointer_cast<ops::Median>(base_operator);
   MS_EXCEPTION_IF_NULL(kernel_ptr);
   global_median_ = kernel_ptr->get_global_median();
   axis_ = kernel_ptr->get_axis();
+  keepdim_ = kernel_ptr->get_keep_dims();
+  ignore_nan_ = kernel_ptr->get_ignore_nan();
   return MatchKernelFunc(base_operator, inputs, outputs);
 }
 
-int MedianGradCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
-                                   const std::vector<KernelTensorPtr> &outputs,
-                                   const std::map<uint32_t, tensor::TensorPtr> &) {
+int MedianCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+                               const std::vector<KernelTensorPtr> &outputs,
+                               const std::map<uint32_t, tensor::TensorPtr> &) {
   if (int ret = KernelMod::Resize(base_operator, inputs, outputs); ret != KRET_OK) {
     return ret;
   }
 
-  input0_shape_ = inputs[kIndex0]->GetDeviceShapeAdaptively();
-  input1_shape_ = inputs[kIndex1]->GetDeviceShapeAdaptively();
-  input2_shape_ = inputs[kIndex2]->GetDeviceShapeAdaptively();
-  input0_dim_ = input0_shape_.size();
-  input1_dim_ = input1_shape_.size();
-  input2_dim_ = input2_shape_.size();
-  input0_num_elements_ = 1;
-  input1_num_elements_ = 1;
-  axis_ = axis_ >= 0 ? axis_ : axis_ + static_cast<int>(input1_dim_);
-
-  for (size_t i = 0; i < input1_dim_; i++) {
-    input1_num_elements_ *= static_cast<size_t>(input1_shape_[i]);
+  input_shape_ = inputs[kIndex0]->GetDeviceShapeAdaptively();
+  input_dim_ = input_shape_.size();
+  input_num_elements_ = 1;
+  if (global_median_) {
+    if (axis_ != 0) {
+      MS_LOG(ERROR) << "For '" << kernel_name_ << "', when 'global_median' is True, the 'axis' must be 0, but got "
+                    << axis_;
+      return KRET_RESIZE_FAILED;
+    }
+    if (keepdim_) {
+      MS_LOG(ERROR) << "For '" << kernel_name_
+                    << "', when 'global_median' is True, the 'keep_dims' must be False, but got " << keepdim_;
+      return KRET_RESIZE_FAILED;
+    }
   }
-  for (size_t i = 0; i < input0_dim_; i++) {
-    input0_num_elements_ *= static_cast<size_t>(input0_shape_[i]);
-  }
-  if (input0_type_ != input1_type_) {
-    MS_LOG(ERROR) << "For " << kernel_name_ << ", the dtype of y_grad should be same with x, but got " << input0_type_
-                  << ".";
-    return KRET_RESIZE_FAILED;
-  }
-  if (input0_dim_ != input2_dim_) {
-    MS_LOG(ERROR) << "For " << kernel_name_ << ", the shape of y_grad should be same with y, but got " << input0_shape_
-                  << ".";
-    return KRET_RESIZE_FAILED;
-  }
-  for (size_t i = 0; i < input2_dim_; i++) {
-    if (input0_shape_[i] != input2_shape_[i]) {
-      MS_LOG(ERROR) << "For " << kernel_name_ << ", the shape of y_grad should be same with y, but got "
-                    << input0_shape_ << ".";
+  if (input_dim_ != 0) {
+    if (axis_ > static_cast<int>(input_dim_ - 1) || axis_ < static_cast<int>(-input_dim_)) {
+      MS_LOG(ERROR) << "For '" << kernel_name_ << "', the axis must be in [" << -input_dim_ << "," << input_dim_
+                    << "), but got " << axis_ << ".";
+      return KRET_RESIZE_FAILED;
+    }
+    for (size_t i = 0; i < input_dim_; i++) {
+      input_num_elements_ *= static_cast<size_t>(input_shape_[i]);
+    }
+  } else {
+    if (axis_ > 0 || axis_ < -1) {
+      MS_LOG(ERROR) << "For '" << kernel_name_ << "', the axis must be in [" << -1 << "," << 1 << "), but got " << axis_
+                    << ".";
       return KRET_RESIZE_FAILED;
     }
   }
   return KRET_OK;
 }
 
-const std::vector<std::pair<KernelAttr, MedianGradCpuKernelMod::KernelRunFunc>> &MedianGradCpuKernelMod::GetFuncList()
-  const {
-  static const std::vector<std::pair<KernelAttr, MedianGradCpuKernelMod::KernelRunFunc>> func_list = {
-    {KernelAttr()
-       .AddInputAttr(kNumberTypeInt16)
-       .AddInputAttr(kNumberTypeInt16)
-       .AddInputAttr(kNumberTypeInt16)
-       .AddInputAttr(kNumberTypeInt64)
-       .AddOutputAttr(kNumberTypeFloat32),
-     &MedianGradCpuKernelMod::LaunchKernel<int16_t, float>},
-    {KernelAttr()
-       .AddInputAttr(kNumberTypeInt32)
-       .AddInputAttr(kNumberTypeInt32)
-       .AddInputAttr(kNumberTypeInt32)
-       .AddInputAttr(kNumberTypeInt64)
-       .AddOutputAttr(kNumberTypeFloat32),
-     &MedianGradCpuKernelMod::LaunchKernel<int32_t, float>},
-    {KernelAttr()
-       .AddInputAttr(kNumberTypeInt64)
-       .AddInputAttr(kNumberTypeInt64)
-       .AddInputAttr(kNumberTypeInt64)
-       .AddInputAttr(kNumberTypeInt64)
-       .AddOutputAttr(kNumberTypeFloat32),
-     &MedianGradCpuKernelMod::LaunchKernel<int64_t, float>},
-    {KernelAttr()
-       .AddInputAttr(kNumberTypeFloat32)
-       .AddInputAttr(kNumberTypeFloat32)
-       .AddInputAttr(kNumberTypeFloat32)
-       .AddInputAttr(kNumberTypeInt64)
-       .AddOutputAttr(kNumberTypeFloat32),
-     &MedianGradCpuKernelMod::LaunchKernel<float, float>},
-    {KernelAttr()
-       .AddInputAttr(kNumberTypeFloat64)
-       .AddInputAttr(kNumberTypeFloat64)
-       .AddInputAttr(kNumberTypeFloat64)
-       .AddInputAttr(kNumberTypeInt64)
-       .AddOutputAttr(kNumberTypeFloat64),
-     &MedianGradCpuKernelMod::LaunchKernel<double, double>},
+const std::vector<std::pair<KernelAttr, MedianCpuKernelMod::KernelRunFunc>> &MedianCpuKernelMod::GetFuncList() const {
+  static const std::vector<std::pair<KernelAttr, MedianCpuKernelMod::KernelRunFunc>> func_list = {
+    {KernelAttr().AddInputAttr(kNumberTypeInt16).AddOutputAttr(kNumberTypeInt16).AddOutputAttr(kNumberTypeInt64),
+     &MedianCpuKernelMod::LaunchKernel<int16_t>},
+    {KernelAttr().AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt64),
+     &MedianCpuKernelMod::LaunchKernel<int32_t>},
+    {KernelAttr().AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeInt64),
+     &MedianCpuKernelMod::LaunchKernel<int64_t>},
+    {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeInt64),
+     &MedianCpuKernelMod::LaunchKernel<float>},
+    {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeInt64),
+     &MedianCpuKernelMod::LaunchKernel<double>},
   };
   return func_list;
 }
 
-template <typename T1, typename T2>
-bool MedianGradCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs,
-                                          const std::vector<AddressPtr> &workspace,
-                                          const std::vector<AddressPtr> &outputs) {
+template <typename T>
+bool MedianCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
+                                      const std::vector<AddressPtr> &outputs) {
   if (global_median_ == false) {
-    return MedianGradCompute<T1, T2>(inputs, outputs);
+    return MedianCompute<T>(inputs, outputs);
   } else {
-    return GlobalMedianGradCompute<T1, T2>(inputs, outputs);
+    return GlobalMedianCompute<T>(inputs, outputs);
   }
   return true;
 }
 
-template <typename T1, typename T2>
-bool MedianGradCpuKernelMod::GlobalMedianGradCompute(const std::vector<AddressPtr> &inputs,
-                                                     const std::vector<AddressPtr> &outputs) const {
-  auto y_grad = static_cast<T1 *>(inputs[0]->addr);
-  auto x = static_cast<T1 *>(inputs[1]->addr);
-  auto y = static_cast<T1 *>(inputs[2]->addr);
-  auto x_grad = static_cast<T2 *>(outputs[0]->addr);
+template <typename T>
+inline bool IsNan(T val) {
+  return std::isnan(T(val));
+}
 
-  int64_t count_repeat = 0;
-  for (size_t i = 0; i < input1_num_elements_; i++) {
-    bool is_equal = false;
-    if constexpr (std::is_same_v<T1, double>) {
-      is_equal = common::IsDoubleEqual(*(x + i), *y);
-    } else if constexpr (std::is_same_v<T1, float>) {
-      is_equal = common::IsFloatEqual(*(x + i), *y);
-    }
+template <typename T>
+bool CompareAll(T pos1, T pos2) {
+  return pos1 < pos2 || (IsNan(pos2) && !IsNan(pos1));
+}
 
-    count_repeat += is_equal ? 1 : 0;
+template <typename T>
+bool MedianCpuKernelMod::GlobalMedianCompute(const std::vector<AddressPtr> &inputs,
+                                             const std::vector<AddressPtr> &outputs) {
+  auto *input0 = static_cast<T *>(inputs[0]->addr);
+  auto *output0 = static_cast<T *>(outputs[0]->addr);
+  output_num_elements_ = 1;
+  if (ignore_nan_ == false) {
+    int64_t median_pos = static_cast<int64_t>((static_cast<int64_t>(input_num_elements_) - 1) / 
+                                                static_cast<int64_t>(kHalf));
+    std::nth_element(input0, input0 + median_pos, input0 + static_cast<int64_t>(input_num_elements_));
+    *output0 = *(input0 + median_pos);
+  } else {
+    int64_t nan_num = std::count_if(input0, input0 + input_num_elements_, IsNan<T>);
+    int64_t median_pos = static_cast<int64_t>((static_cast<int64_t>(input_num_elements_) - nan_num - 1) / 
+                                                static_cast<int64_t>(kHalf));
+    std::nth_element(input0, input0 + median_pos, 
+                     input0 + static_cast<int64_t>(input_num_elements_), CompareAll<T>);
+    *output0 = *(input0 + median_pos);
   }
-  auto sharder_mediangrad = [&](int64_t start, int64_t end) {
-    for (int64_t i = start; i < end; i++) {
-      bool is_equal = false;
-      if constexpr (std::is_same_v<T1, double>) {
-        is_equal = common::IsDoubleEqual(*(x + i), *y);
-      } else if constexpr (std::is_same_v<T1, float>) {
-        is_equal = common::IsFloatEqual(*(x + i), *y);
-      }
-
-      *(x_grad + i) = is_equal ? static_cast<T2>(*y_grad / count_repeat) : 0;
-    }
-  };
-  CPUKernelUtils::ParallelFor(sharder_mediangrad, input1_num_elements_);
   return true;
 }
 
-template <typename T1, typename T2>
-bool MedianGradCpuKernelMod::MedianGradCompute(const std::vector<AddressPtr> &inputs,
-                                               const std::vector<AddressPtr> &outputs) {
-  auto y_grad = static_cast<T1 *>(inputs[0]->addr);
-  auto indices = static_cast<int64_t *>(inputs[3]->addr);
-  auto x_grad = static_cast<T2 *>(outputs[0]->addr);
-
-  for (size_t i = 0; i < input1_num_elements_; i++) {
-    *(x_grad + i) = 0;
+template <typename T>
+bool MedianCpuKernelMod::MedianCompute(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &outputs) {
+  auto *input0 = static_cast<T *>(inputs[0]->addr);
+  auto *output0 = static_cast<T *>(outputs[0]->addr);
+  auto *output1 = static_cast<int64_t *>(outputs[1]->addr);
+  if (input_dim_ == 0) {
+    output_num_elements_ = 1;
+    *output0 = *input0;
+    *output1 = 0;
+    return true;
   }
-  std::vector<int64_t> shape_keepdim;
-  for (size_t i = 0; i < input1_dim_; i++) {
-    if (i == static_cast<size_t>(axis_)) {
-      shape_keepdim.push_back(1);
-    } else {
-      shape_keepdim.push_back(input1_shape_[i]);
+  if (axis_ < 0) {
+    axis_ += static_cast<int>(input_dim_);
+  }
+  size_t dim_data_num = static_cast<size_t>(input_shape_[axis_]);
+  T *temp_median_vec = new T[dim_data_num];
+  int64_t *temp_median_index_vec = new int64_t[dim_data_num];
+  size_t group = 1;
+  size_t jump = 1;
+  if (axis_ != 0) {
+    for (size_t i = 0; i < static_cast<size_t>(axis_); i++) {
+      group *= static_cast<size_t>(input_shape_[i]);
     }
   }
-
-  std::vector<int64_t> element_num_each_dim_x;
-  std::vector<int64_t> element_num_each_dim_y;
-  int64_t element_num_y = 1;
-  int64_t element_num_x = 1;
-  for (size_t i = 0; i < shape_keepdim.size(); i++) {
-    (void)element_num_each_dim_x.insert(element_num_each_dim_x.begin(), element_num_x);
-    element_num_x *= input1_shape_[shape_keepdim.size() - 1 - i];
-    (void)element_num_each_dim_y.insert(element_num_each_dim_y.begin(), element_num_y);
-    element_num_y *= shape_keepdim[shape_keepdim.size() - 1 - i];
-  }
-
-  auto sharder_mediangrad = [&](int64_t start, int64_t end) {
-    std::vector<int64_t> dim_vec;
-    for (size_t i = 0; i < input1_dim_; i++) {
-      dim_vec.push_back(0);
+  if (axis_ != static_cast<int>(input_dim_ - 1)) {
+    for (size_t i = static_cast<size_t>(axis_ + 1); i < input_dim_; i++) {
+      jump *= static_cast<size_t>(input_shape_[i]);
     }
-    for (int64_t nth_element = start; nth_element < end; nth_element++) {
-      int64_t elements_remain = nth_element;
-      for (size_t i = 0; i < input1_dim_; i++) {
-        dim_vec[i] = elements_remain / element_num_each_dim_y[i];
-        elements_remain %= element_num_each_dim_y[i];
-      }
-      int64_t update_element_pos = 0;
-      for (size_t i = 0; i < input1_dim_; i++) {
-        if (i == static_cast<size_t>(axis_)) {
-          update_element_pos += *(indices + nth_element) * element_num_each_dim_x[i];
-        } else {
-          update_element_pos += dim_vec[i] * element_num_each_dim_x[i];
+  }
+  auto start = input0;
+  if (ignore_nan_ == false) {
+    int64_t median_pos = static_cast<int64_t>((static_cast<int64_t>(dim_data_num) - 1) / 
+                                                static_cast<int64_t>(kHalf));
+    for (size_t i = 0; i < group; i++) {
+      for (size_t j = 0; j < jump; j++) {
+        for (size_t k = 0; k < dim_data_num; k++) {
+          auto num_index = start + k * jump + j;
+          temp_median_index_vec[k] = static_cast<int64_t>(k);
+          temp_median_vec[k] = *num_index;
         }
+        std::nth_element(temp_median_index_vec, 
+                          temp_median_index_vec + median_pos, 
+                          temp_median_index_vec + dim_data_num,
+                          [&temp_median_vec, dim_data_num](size_t pos1, size_t pos2) {
+                            bool is_equal = false;
+                            if constexpr (std::is_same_v<T, double>) {
+                              is_equal = common::IsDoubleEqual(*(temp_median_vec + pos1), *(temp_median_vec + pos2));
+                            } else if constexpr (std::is_same_v<T, float>) {
+                              is_equal = common::IsFloatEqual(*(temp_median_vec + pos1), *(temp_median_vec + pos2));
+                            }
+                            return (*(temp_median_vec + pos1) < *(temp_median_vec + pos2)) ||
+                                    (pos1 < dim_data_num && is_equal && pos1 < pos2);
+                          });
+        std::nth_element(temp_median_vec, temp_median_vec + median_pos, temp_median_vec + dim_data_num);
+        *(output0 + i * jump + j) = *(temp_median_vec + median_pos);
+        *(output1 + i * jump + j) = *(temp_median_index_vec + median_pos);
       }
-      *(x_grad + update_element_pos) = static_cast<T2>(*(y_grad + nth_element));
+      if (i != group - 1) {
+        start += jump * dim_data_num;
+      }
     }
-  };
-  CPUKernelUtils::ParallelFor(sharder_mediangrad, input0_num_elements_);
+  } else {
+    int64_t nan_num = 0;
+    int64_t median_pos = static_cast<int64_t>((static_cast<int64_t>(dim_data_num) - 1) / 
+                                                static_cast<int64_t>(kHalf));
+    for (size_t i = 0; i < group; i++) {
+      for (size_t j = 0; j < jump; j++) {
+        for (size_t k = 0; k < dim_data_num; k++) {
+          auto num_index = start + k * jump + j;
+          temp_median_index_vec[k] = static_cast<int64_t>(k);
+          temp_median_vec[k] = *num_index;
+        }
+        nan_num = std::count_if(temp_median_vec, temp_median_vec + dim_data_num, IsNan<T>);
+        median_pos = static_cast<int64_t>((static_cast<int64_t>(dim_data_num) - nan_num - 1) / 
+                                            static_cast<int64_t>(kHalf));
+        std::nth_element(temp_median_index_vec,
+                          temp_median_index_vec + median_pos,
+                          temp_median_index_vec + dim_data_num,
+                          [&temp_median_vec, dim_data_num](size_t pos1, size_t pos2) {
+                            bool is_equal = false;
+                            if constexpr (std::is_same_v<T, double>) {
+                              is_equal = common::IsDoubleEqual(*(temp_median_vec + pos1), *(temp_median_vec + pos2));
+                            } else if constexpr (std::is_same_v<T, float>) {
+                              is_equal = common::IsFloatEqual(*(temp_median_vec + pos1), *(temp_median_vec + pos2));
+                            }
+                            return (*(temp_median_vec + pos1) < *(temp_median_vec + pos2)) ||
+                                  (pos1 >= 0 && pos1 < dim_data_num && is_equal && pos1 < pos2) ||
+                                  (IsNan(*(temp_median_vec + pos2)) && !IsNan((*(temp_median_vec + pos1))));
+                          });
+        *(output1 + i * jump + j) = *(temp_median_index_vec + median_pos);
+        *(output0 + i * jump + j) = *(temp_median_vec + *(output1 + i * jump + j));
+      }
+      if (i != group - 1) {
+        start += jump * dim_data_num;
+      }
+    }
+  }
+  delete[] temp_median_vec;
+  delete[] temp_median_index_vec;
   return true;
 }
 
-MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, MedianGrad, MedianGradCpuKernelMod);
+MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, Median, MedianCpuKernelMod);
 }  // namespace kernel
 }  // namespace mindspore
