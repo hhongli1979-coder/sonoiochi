@@ -44,6 +44,7 @@ bool MedianCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::v
   global_median_ = kernel_ptr->get_global_median();
   axis_ = kernel_ptr->get_axis();
   keepdim_ = kernel_ptr->get_keep_dims();
+  ignore_nan_ = kernel_ptr->get_ignore_nan();
   return MatchKernelFunc(base_operator, inputs, outputs);
 }
 
@@ -116,14 +117,34 @@ bool MedianCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, con
 }
 
 template <typename T>
+inline bool IsNan(T val) {
+  return std::isnan(T(val));
+}
+
+template <typename T>
+bool CompareAll(T pos1, T pos2) {
+  return pos1 < pos2 || (IsNan(pos2) && !IsNan(pos1));
+}
+
+template <typename T>
 bool MedianCpuKernelMod::GlobalMedianCompute(const std::vector<AddressPtr> &inputs,
                                              const std::vector<AddressPtr> &outputs) {
   auto *input0 = static_cast<T *>(inputs[0]->addr);
   auto *output0 = static_cast<T *>(outputs[0]->addr);
   output_num_elements_ = 1;
-  int64_t median_pos = static_cast<int64_t>((input_num_elements_ - 1) / kHalf);
-  std::nth_element(input0, input0 + median_pos, input0 + static_cast<int64_t>(input_num_elements_));
-  *output0 = *(input0 + median_pos);
+  if (ignore_nan_ == false) {
+    int64_t median_pos = static_cast<int64_t>((static_cast<int64_t>(input_num_elements_) - 1) / 
+                                                static_cast<int64_t>(kHalf));
+    std::nth_element(input0, input0 + median_pos, input0 + static_cast<int64_t>(input_num_elements_));
+    *output0 = *(input0 + median_pos);
+  } else {
+    int64_t nan_num = std::count_if(input0, input0 + input_num_elements_, IsNan<T>);
+    int64_t median_pos = static_cast<int64_t>((static_cast<int64_t>(input_num_elements_) - nan_num - 1) / 
+                                                static_cast<int64_t>(kHalf));
+    std::nth_element(input0, input0 + median_pos, 
+                     input0 + static_cast<int64_t>(input_num_elements_), CompareAll<T>);
+    *output0 = *(input0 + median_pos);
+  }
   return true;
 }
 
@@ -146,7 +167,6 @@ bool MedianCpuKernelMod::MedianCompute(const std::vector<AddressPtr> &inputs, co
   int64_t *temp_median_index_vec = new int64_t[dim_data_num];
   size_t group = 1;
   size_t jump = 1;
-  int64_t median_pos = static_cast<int64_t>((dim_data_num - 1) / kHalf);
   if (axis_ != 0) {
     for (size_t i = 0; i < static_cast<size_t>(axis_); i++) {
       group *= static_cast<size_t>(input_shape_[i]);
@@ -158,30 +178,71 @@ bool MedianCpuKernelMod::MedianCompute(const std::vector<AddressPtr> &inputs, co
     }
   }
   auto start = input0;
-  for (size_t i = 0; i < group; i++) {
-    for (size_t j = 0; j < jump; j++) {
-      for (size_t k = 0; k < dim_data_num; k++) {
-        auto num_index = start + k * jump + j;
-        temp_median_index_vec[k] = static_cast<int64_t>(k);
-        temp_median_vec[k] = *num_index;
+  if (ignore_nan_ == false) {
+    int64_t median_pos = static_cast<int64_t>((static_cast<int64_t>(dim_data_num) - 1) / 
+                                                static_cast<int64_t>(kHalf));
+    for (size_t i = 0; i < group; i++) {
+      for (size_t j = 0; j < jump; j++) {
+        for (size_t k = 0; k < dim_data_num; k++) {
+          auto num_index = start + k * jump + j;
+          temp_median_index_vec[k] = static_cast<int64_t>(k);
+          temp_median_vec[k] = *num_index;
+        }
+        std::nth_element(temp_median_index_vec, 
+                          temp_median_index_vec + median_pos, 
+                          temp_median_index_vec + dim_data_num,
+                          [&temp_median_vec, dim_data_num](size_t pos1, size_t pos2) {
+                            bool is_equal = false;
+                            if constexpr (std::is_same_v<T, double>) {
+                              is_equal = common::IsDoubleEqual(*(temp_median_vec + pos1), *(temp_median_vec + pos2));
+                            } else if constexpr (std::is_same_v<T, float>) {
+                              is_equal = common::IsFloatEqual(*(temp_median_vec + pos1), *(temp_median_vec + pos2));
+                            }
+                            return (*(temp_median_vec + pos1) < *(temp_median_vec + pos2)) ||
+                                    (pos1 < dim_data_num && is_equal && pos1 < pos2);
+                          });
+        std::nth_element(temp_median_vec, temp_median_vec + median_pos, temp_median_vec + dim_data_num);
+        *(output0 + i * jump + j) = *(temp_median_vec + median_pos);
+        *(output1 + i * jump + j) = *(temp_median_index_vec + median_pos);
       }
-      std::nth_element(temp_median_index_vec, temp_median_index_vec + median_pos, temp_median_index_vec + dim_data_num,
-                       [&temp_median_vec, dim_data_num](size_t pos1, size_t pos2) {
-                         bool is_equal = false;
-                         if constexpr (std::is_same_v<T, double>) {
-                           is_equal = common::IsDoubleEqual(*(temp_median_vec + pos1), *(temp_median_vec + pos2));
-                         } else if constexpr (std::is_same_v<T, float>) {
-                           is_equal = common::IsFloatEqual(*(temp_median_vec + pos1), *(temp_median_vec + pos2));
-                         }
-                         return (*(temp_median_vec + pos1) < *(temp_median_vec + pos2)) ||
-                                (pos1 < dim_data_num && is_equal && pos1 < pos2);
-                       });
-      std::nth_element(temp_median_vec, temp_median_vec + median_pos, temp_median_vec + dim_data_num);
-      *(output0 + i * jump + j) = *(temp_median_vec + median_pos);
-      *(output1 + i * jump + j) = *(temp_median_index_vec + median_pos);
+      if (i != group - 1) {
+        start += jump * dim_data_num;
+      }
     }
-    if (i != group - 1) {
-      start += jump * dim_data_num;
+  } else {
+    int64_t nan_num = 0;
+    int64_t median_pos = static_cast<int64_t>((static_cast<int64_t>(dim_data_num) - 1) / 
+                                                static_cast<int64_t>(kHalf));
+    for (size_t i = 0; i < group; i++) {
+      for (size_t j = 0; j < jump; j++) {
+        for (size_t k = 0; k < dim_data_num; k++) {
+          auto num_index = start + k * jump + j;
+          temp_median_index_vec[k] = static_cast<int64_t>(k);
+          temp_median_vec[k] = *num_index;
+        }
+        nan_num = std::count_if(temp_median_vec, temp_median_vec + dim_data_num, IsNan<T>);
+        median_pos = static_cast<int64_t>((static_cast<int64_t>(dim_data_num) - nan_num - 1) / 
+                                            static_cast<int64_t>(kHalf));
+        std::nth_element(temp_median_index_vec,
+                          temp_median_index_vec + median_pos,
+                          temp_median_index_vec + dim_data_num,
+                          [&temp_median_vec, dim_data_num](size_t pos1, size_t pos2) {
+                            bool is_equal = false;
+                            if constexpr (std::is_same_v<T, double>) {
+                              is_equal = common::IsDoubleEqual(*(temp_median_vec + pos1), *(temp_median_vec + pos2));
+                            } else if constexpr (std::is_same_v<T, float>) {
+                              is_equal = common::IsFloatEqual(*(temp_median_vec + pos1), *(temp_median_vec + pos2));
+                            }
+                            return (*(temp_median_vec + pos1) < *(temp_median_vec + pos2)) ||
+                                  (pos1 >= 0 && pos1 < dim_data_num && is_equal && pos1 < pos2) ||
+                                  (IsNan(*(temp_median_vec + pos2)) && !IsNan((*(temp_median_vec + pos1))));
+                          });
+        *(output1 + i * jump + j) = *(temp_median_index_vec + median_pos);
+        *(output0 + i * jump + j) = *(temp_median_vec + *(output1 + i * jump + j));
+      }
+      if (i != group - 1) {
+        start += jump * dim_data_num;
+      }
     }
   }
   delete[] temp_median_vec;

@@ -59,6 +59,7 @@ class MedianCpuKernelMod : public NativeCpuKernelMod, public MatchKernelHelper<M
   std::vector<int64_t> output_shape_;
   bool global_median_;
   bool keepdim_{false};
+  bool ignore_nan_;
   int axis_{0};
   size_t input_num_elements_;
   size_t output_num_elements_;
