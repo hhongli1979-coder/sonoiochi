@@ -201,7 +201,7 @@ void InferOperation::InferOutputAbstract(const FrontendOpRunInfoPtr &op_run_info
     MS_LOG(DEBUG) << "Get output by const prim.";
     op_run_info->output_get_by_infer_value = true;
     infer_value = MakeValue("");
-  } else if (!abs_cache_hit) {
+  } else if (!abs_cache_hit && !op_run_info->base_op_run_info.use_dynamic_shape_process) {
     // Cache output abstract, the const infer value needs to infer every step.
     SaveOutputAbstractToCache(op_run_info);
   }
