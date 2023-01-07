@@ -3382,6 +3382,7 @@ class MedianGrad(Primitive):
 
     @prim_attr_register
     def __init__(self, global_median=False, axis=0, keep_dims=False):
+        self.add_prim_attr("cust_aicpu", self.name)
         validator.check_value_type("global_median", global_median, [bool], self.name)
         self.global_median = global_median
         if global_median is False:
