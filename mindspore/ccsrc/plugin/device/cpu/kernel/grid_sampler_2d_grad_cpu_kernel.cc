@@ -180,7 +180,7 @@ void GridSampler2DGradCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &
   } else if (dtype_ == kNumberTypeFloat32) {
     ComputeTask<float>(inputs, outputs);
   } else if (dtype_ == kNumberTypeFloat64) {
-    ComputeTask<double>(inputs, outputs);
+    ComputeTask<float>(inputs, outputs);
   }
 }
 
