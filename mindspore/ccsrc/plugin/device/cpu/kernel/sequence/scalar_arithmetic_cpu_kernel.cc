@@ -183,7 +183,7 @@ bool ScalarArithmeticCpuKernelMod::Init(const BaseOperatorPtr &base_operator,
     MS_LOG(ERROR) << "For '" << kernel_name_ << "', it does not support this kernel data type: " << kernel_attr;
     return false;
   }
-  if (is_logic_ops_) {
+  if (kernel_type_ == kScalarDiv) {
     kernel_func_ = div_func_list_[index].second;
   } else if (is_logic_ops_) {
     kernel_func_ = logic_func_list_[index].second;
