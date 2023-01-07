@@ -122,6 +122,10 @@ static bool CheckStridedSlice(const CNodePtr &cnode) {
   return true;
 }
 
+static bool CheckScatterNdUpdate(const CNodePtr &cnode) { return false; }
+
+static bool CheckScatterNd(const CNodePtr &cnode) { return false; }
+
 static bool CheckTopK(const CNodePtr &cnode) {
   if (common::AnfAlgo::HasNodeAttr(kAttrSorted, cnode)) {
     auto sorted = common::AnfAlgo::GetNodeAttr<bool>(cnode, kAttrSorted);
@@ -143,7 +147,9 @@ bool TbePropertyChecker::CheckTbeProperties(const mindspore::CNodePtr &cnode) {
   static std::map<std::string, CheckSupportFun> tbe_property_checker = {{kStridedSliceOpName, CheckStridedSlice},
                                                                         {kStridedSliceGradOpName, CheckStridedSlice},
                                                                         {kTopKOpName, CheckTopK},
-                                                                        {kKLDivLossOpName, CheckKLDivLoss}};
+                                                                        {kKLDivLossOpName, CheckKLDivLoss},
+                                                                        {kScatterNdUpdateOpName, CheckScatterNdUpdate},
+                                                                        {kScatterNdOpName, CheckScatterNd}};
   auto cnode_type = common::AnfAlgo::GetCNodeName(cnode);
   auto find_iter = tbe_property_checker.find(cnode_type);
   if (find_iter != tbe_property_checker.end()) {
