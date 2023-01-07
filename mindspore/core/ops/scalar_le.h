@@ -21,12 +21,12 @@
 
 namespace mindspore {
 namespace ops {
-/// \brief ScalarLe op is used to judge lessEqual between variable scalar.
-class MIND_API ScalarLe : public BaseOperator {
+/// \brief ScalarLessEqual op is used to judge lessEqual between variable scalar.
+class MIND_API ScalarLessEqual : public BaseOperator {
  public:
-  MIND_API_BASE_MEMBER(ScalarLe);
+  MIND_API_BASE_MEMBER(ScalarLessEqual);
   /// \brief Constructor.
-  ScalarLe() : BaseOperator(prim::kScalarLe) {}
+  ScalarLessEqual() : BaseOperator(prim::kScalarLe) {}
   /// \brief Init.
   void Init() const {}
 };

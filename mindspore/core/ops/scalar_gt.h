@@ -21,12 +21,12 @@
 
 namespace mindspore {
 namespace ops {
-/// \brief ScalarGt op is used to judge greater between variable scalar.
-class MIND_API ScalarGt : public BaseOperator {
+/// \brief ScalarGreater op is used to judge greater between variable scalar.
+class MIND_API ScalarGreater : public BaseOperator {
  public:
-  MIND_API_BASE_MEMBER(ScalarGt);
+  MIND_API_BASE_MEMBER(ScalarGreater);
   /// \brief Constructor.
-  ScalarGt() : BaseOperator(prim::kScalarGt) {}
+  ScalarGreater() : BaseOperator(prim::kScalarGt) {}
   /// \brief Init.
   void Init() const {}
 };

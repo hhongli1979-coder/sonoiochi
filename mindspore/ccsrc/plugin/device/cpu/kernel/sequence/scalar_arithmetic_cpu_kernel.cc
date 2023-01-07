@@ -307,12 +307,12 @@ MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeCpuKernelMod, ScalarMod,
 MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeCpuKernelMod, ScalarEqual,
                                  []() { return std::make_shared<ScalarArithmeticCpuKernelMod>(kScalarEq); });
 MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeCpuKernelMod, ScalarGreater,
-                                 []() { return std::make_shared<ScalarArithmeticCpuKernelMod>(kScalarGe); });
-MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeCpuKernelMod, ScalarGreaterEqual,
                                  []() { return std::make_shared<ScalarArithmeticCpuKernelMod>(kScalarGt); });
+MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeCpuKernelMod, ScalarGreaterEqual,
+                                 []() { return std::make_shared<ScalarArithmeticCpuKernelMod>(kScalarGe); });
 MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeCpuKernelMod, ScalarLess,
-                                 []() { return std::make_shared<ScalarArithmeticCpuKernelMod>(kScalarLe); });
-MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeCpuKernelMod, ScalarLessEqual,
                                  []() { return std::make_shared<ScalarArithmeticCpuKernelMod>(kScalarLt); });
+MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeCpuKernelMod, ScalarLessEqual,
+                                 []() { return std::make_shared<ScalarArithmeticCpuKernelMod>(kScalarLe); });
 }  // namespace kernel
 }  // namespace mindspore

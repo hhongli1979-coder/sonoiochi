@@ -21,12 +21,12 @@
 
 namespace mindspore {
 namespace ops {
-/// \brief ScalarEq op is used to judge equal between variable scalar.
-class MIND_API ScalarEq : public BaseOperator {
+/// \brief ScalarEqual op is used to judge equal between variable scalar.
+class MIND_API ScalarEqual : public BaseOperator {
  public:
-  MIND_API_BASE_MEMBER(ScalarEq);
+  MIND_API_BASE_MEMBER(ScalarEqual);
   /// \brief Constructor.
-  ScalarEq() : BaseOperator(prim::kScalarEq) {}
+  ScalarEqual() : BaseOperator(prim::kScalarEq) {}
   /// \brief Init.
   void Init() const {}
 };
