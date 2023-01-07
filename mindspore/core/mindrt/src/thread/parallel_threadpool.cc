@@ -91,7 +91,7 @@ void ParallelWorker::RunOtherPoolTask(ParallelTask *p_task) {
   Distributor expected_index = p_task->distributor;
   bool is_busy = false;
   while (p_task->valid && expected_index.started < expected_index.task_num) {
-    if (parallel_pool_->GetPoolRef() != 1) {
+    if (parallel_pool_->GetPoolRef() > static_cast<int>(parallel_pool_->thread_num())) {
       is_busy = true;
       break;
     }
@@ -110,24 +110,29 @@ void ParallelWorker::RunOtherPoolTask(ParallelTask *p_task) {
   return;
 }
 
-void ParallelWorker::ActivateByOtherPoolTask(ParallelTask *task) {
+bool ParallelWorker::ActivateByOtherPoolTask(ParallelTask *task) {
+  if (!worker_is_idle_) {
+    return false;
+  }
   std::unique_lock<std::mutex> l(other_task_mutex_);
-  wait_do_other_task_ = false;
+  worker_is_idle_ = false;
   other_task_ = task;
   cv_other_task_.notify_one();
+  return true;
 }
 
 void ParallelWorker::WaitOtherPoolTask() {
   std::unique_lock<std::mutex> l(other_task_mutex_);
-  while (alive_ && wait_do_other_task_) {
+  while (alive_ && worker_is_idle_) {
     cv_other_task_.wait(l);
   }
-  wait_do_other_task_ = true;
   if (other_task_ == nullptr) {
+    worker_is_idle_ = true;
     return;
   }
   RunOtherPoolTask(other_task_);
   other_task_ = nullptr;
+  worker_is_idle_ = true;
   return;
 }
 
@@ -268,7 +273,7 @@ int ParallelThreadPool::ParallelLaunch(const Func &func, Content content, int ta
   if (task_num <= 1) {
     return SyncRunFunc(func, content, 0, task_num);
   }
-  UseThreadPool(1);
+  UseThreadPool(task_num);
   // distribute task to the KernelThread and the idle ActorThread,
   // if the task num is greater than the KernelThread num
   size_t task_index;
@@ -302,8 +307,10 @@ int ParallelThreadPool::ParallelLaunch(const Func &func, Content content, int ta
   p_task->finished = 1;
   p_task->distributor = {1, task_num};
   p_task->valid.store(true);
+  p_task->task_num = task_num;
 
-  ParallelThreadPool *idle_pool = nullptr;
+  std::vector<ParallelThreadPool *> idle_pools;
+  std::vector<int> idel_pool_task_num;
   if (!enable_shared_) {
     ActiveWorkers();
   } else {
@@ -311,7 +318,8 @@ int ParallelThreadPool::ParallelLaunch(const Func &func, Content content, int ta
       static_cast<ParallelWorker *>(worker)->ActivateByOtherPoolTask();
     }
     if (thread_num_ < task_num) {
-      idle_pool = ParallelThreadPoolManager::GetInstance()->GetIdleThreadPool(bind_runner_id_, p_task);
+      idle_pools =
+        ParallelThreadPoolManager::GetInstance()->GetIdleThreadPool(bind_runner_id_, p_task, &idel_pool_task_num);
     }
   }
 
@@ -334,16 +342,18 @@ int ParallelThreadPool::ParallelLaunch(const Func &func, Content content, int ta
   if (p_task->status != THREAD_OK) {
     return THREAD_ERROR;
   }
-  if (idle_pool != nullptr) {
-    idle_pool->UseThreadPool(-1);
+  if (!idle_pools.empty()) {
+    for (size_t i = 0; i < idle_pools.size(); i++) {
+      idle_pools[i]->UseThreadPool(-idel_pool_task_num[i]);
+    }
   }
-  UseThreadPool(-1);
+  UseThreadPool(-task_num);
   return THREAD_OK;
 }
 
 bool ParallelThreadPool::IsIdlePool() {
-  auto export_ref_count = 0;
-  if (this->pool_ref_count_.compare_exchange_strong(export_ref_count, 1)) {
+  std::lock_guard<std::mutex> l(mutex_pool_ref_count_);
+  if (pool_ref_count_ < thread_num_) {
     return true;
   }
   return false;
