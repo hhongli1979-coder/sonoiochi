@@ -2995,7 +2995,7 @@ def scatter_nd_min(input_x, indices, updates, use_locking=False):
     return scatter_nd_min_inner(input_x, indices, updates)
 
 
-def sort(input_x, axis=-1, descending=False):
+def sort(input_x, dim=-1, descending=False):
     r"""
     Sorts the elements of the input tensor along the given dimension in the specified order.
 
@@ -3025,8 +3025,7 @@ def sort(input_x, axis=-1, descending=False):
 
     Examples:
         >>> x = Tensor(np.array([[8, 2, 1], [5, 9, 3], [4, 6, 7]]), mindspore.float16)
-        >>> sort = ops.Sort()
-        >>> output = sort(x)
+        >>> output = ops.sort(x, 0, False)
         >>> # The output below is based on the Ascend platform.
         >>> print(output)
         (Tensor(shape=[3, 3], dtype=Float16, value=
@@ -3037,7 +3036,7 @@ def sort(input_x, axis=-1, descending=False):
         [2, 0, 1],
         [0, 1, 2]]))
     """
-    _sort = _get_cache_prim(P.Sort)(axis, descending)
+    _sort = _get_cache_prim(P.Sort)(dim, descending)
     return _sort(input_x)
 
 
@@ -5982,6 +5981,7 @@ __all__ = [
     'diagonal',
     'lstsq',
     'mvlgamma',
-    'argsort'
+    'argsort',
+    'sort',
 ]
 __all__.sort()
