@@ -486,7 +486,16 @@ STATUS TFModelParser::ConvertParameter(const tensorflow::NodeDef &node, const Pa
     }
   }
 
-  type = (type == kNumberTypeInt64) ? kNumberTypeInt32 : type;
+  if (type == kNumberTypeInt64) {
+    auto abstract_tensor_int64 = CreateTensorAbstract(shape, type);
+    if (abstract_tensor_int64 == nullptr) {
+      MS_LOG(ERROR) << "Create tensor abstarct failed";
+      return RET_ERROR;
+    }
+    abstract_int64_vector_[node.name()] = abstract_tensor_int64;
+    abstract_int64_vector_[node.name() + ":0"] = abstract_tensor_int64;
+    type = kNumberTypeInt32;
+  }
   auto abstract_tensor = CreateTensorAbstract(shape, type);
   if (abstract_tensor == nullptr) {
     MS_LOG(ERROR) << "Create tensor abstarct failed";
@@ -963,6 +972,28 @@ STATUS TFModelParser::ConnectNullInput() {
   return RET_OK;
 }
 
+STATUS TFModelParser::ResetAbstractTensorToInt64(const std::vector<std::string> &input_names,
+                                                 const std::map<std::string, const tensorflow::NodeDef *> &tf_node_map,
+                                                 const std::unordered_map<std::string, AnfNodePtr> &anf_node_map) {
+  for (auto &input_name : input_names) {
+    // subgraph input name x:output:index,need flatten
+    auto flatten_input_name = TensorFlowUtils::GetFlattenNodeName(input_name);
+    if (tf_node_map.find(flatten_input_name) != tf_node_map.end()) {
+      auto input_node = tf_node_map.at(flatten_input_name);
+      flatten_input_name = GetOriginInputName(*input_node, tf_node_map);
+    }
+    if (abstract_int64_vector_.count(flatten_input_name)) {
+      auto input = GetAnfNode(flatten_input_name, anf_node_map);
+      if (input == nullptr) {
+        MS_LOG(ERROR) << "GetAnfNode failed:" << flatten_input_name;
+        return RET_ERROR;
+      }
+      input->set_abstract(abstract_int64_vector_[flatten_input_name]);
+    }
+  }
+  return RET_OK;
+}
+
 STATUS TFModelParser::ConvertOps(const tensorflow::NodeDef &node_def,
                                  const std::map<std::string, const tensorflow::NodeDef *> &tf_node_map,
                                  const FuncGraphPtr &func_graph_ptr,
@@ -1007,6 +1038,14 @@ STATUS TFModelParser::ConvertOps(const tensorflow::NodeDef &node_def,
     MS_LOG(ERROR) << "value_node is nullptr";
     return RET_ERROR;
   }
+
+  if (op_type == "SplitV" || op_type == "GatherV2") {
+    if (ResetAbstractTensorToInt64(input_names, tf_node_map, *anf_node_map) != RET_OK) {
+      MS_LOG(ERROR) << "ResetAbstractTensorToInt64 failed.";
+      return RET_ERROR;
+    }
+  }
+
   std::vector<AnfNodePtr> inputs = {value_node};
   std::vector<std::string> input_name_not_found{};
   status = ConvertInputNodes(node_def, input_names, tf_node_map, *anf_node_map, &inputs, &input_name_not_found);
