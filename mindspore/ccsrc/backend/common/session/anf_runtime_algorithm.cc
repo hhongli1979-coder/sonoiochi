@@ -86,7 +86,6 @@ struct AnfDumpHandlerRegister {
       if (node == nullptr) {
         return "";
       }
-      MS_LOG(WARNING) << "call 2AnfAlgo::GetOutputFormat";
       std::ostringstream buffer;
       size_t output_num = AnfAlgo::GetOutputTensorNum(node);
       for (size_t i = 0; i < output_num; ++i) {
