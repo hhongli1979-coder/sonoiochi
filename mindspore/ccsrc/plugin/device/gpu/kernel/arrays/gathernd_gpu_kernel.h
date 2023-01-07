@@ -86,6 +86,10 @@ class GatherNdFwdGpuKernelMod : public NativeGpuKernelMod {
     input_shapes_ = inputs[0]->GetShapeVector();
     indices_shapes_ = inputs[1]->GetShapeVector();
     output_shapes_ = outputs[0]->GetShapeVector();
+    // scalar shape (), convert to (1, ).
+    if (indices_shapes_.size() == 0) {
+      indices_shapes_.emplace_back(1);
+    }
     ResetResource();
     Reshape();
 

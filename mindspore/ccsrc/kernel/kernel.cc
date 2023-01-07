@@ -271,7 +271,6 @@ int KernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vector<Ke
     } else {
       tensor_size =
         shape.empty() ? type_size : std::accumulate(shape.begin(), shape.end(), type_size, std::multiplies<size_t>());
-      tensor_size = std::max(tensor_size, type_size);
     }
     (void)input_size_list_.emplace_back(tensor_size);
     input_shapes_.emplace_back(shape);
@@ -301,7 +300,6 @@ int KernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vector<Ke
     } else {
       tensor_size =
         shape.empty() ? type_size : std::accumulate(shape.begin(), shape.end(), type_size, std::multiplies<size_t>());
-      tensor_size = std::max(tensor_size, type_size);
     }
     (void)output_size_list_.emplace_back(tensor_size);
     output_shapes_.emplace_back(shape);

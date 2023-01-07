@@ -66,7 +66,10 @@ int GatherNdCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std
   input_shapes_ = inputs[0]->GetShapeVector();
   indices_shapes_ = inputs[1]->GetShapeVector();
   output_shapes_ = inputs[0]->GetShapeVector();
-
+  // scalar shape (), convert to (1, ).
+  if (indices_shapes_.size() == 0) {
+    indices_shapes_.emplace_back(1);
+  }
   // Reshape()
   size_t dim_of_indices = 1;
   for (size_t i = 0; i < indices_shapes_.size() - IntToSize(1); ++i) {
@@ -121,13 +124,19 @@ bool GatherNdCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr> &i
     size_t j = write_index % output_dim1;
 
     int read_index = 0;
+    bool out_of_bound = false;
     for (size_t k = 0; k < indices_dim1; k++) {
       size_t ind = indices_dim1 * i + k;
       int indices_i = indices_addr[ind];
+      out_of_bound |= !(indices_i < batch_indices_[k] && indices_i >= 0);
       read_index += indices_i * batch_indices_[k];
     }
     read_index += SizeToInt(j);
-    output_addr[write_index] = input_addr[read_index];
+    if (!out_of_bound) {
+      output_addr[write_index] = input_addr[read_index];
+    } else {
+      output_addr[write_index] = 0;
+    }
   }
   return true;
 }
