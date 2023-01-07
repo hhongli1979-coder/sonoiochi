@@ -17,30 +17,37 @@
 #ifndef MINDSPORE_CCSRC_PLUGIN_DEVICE_CPU_KERNEL_MEDIAN_CPU_KERNEL_H_
 #define MINDSPORE_CCSRC_PLUGIN_DEVICE_CPU_KERNEL_MEDIAN_CPU_KERNEL_H_
 
-#include <map>
 #include <algorithm>
-#include <vector>
+#include <map>
 #include <utility>
+#include <vector>
+
+#include "include/common/utils/convert_utils.h"
 #include "plugin/device/cpu/kernel/cpu_kernel.h"
 #include "plugin/factory/ms_factory.h"
-#include "include/common/utils/convert_utils.h"
 
 namespace mindspore {
 namespace kernel {
-class MedianCpuKernelMod : public NativeCpuKernelMod, public MatchKernelHelper<MedianCpuKernelMod> {
+class MedianCpuKernelMod : public NativeCpuKernelMod,
+                           public MatchKernelHelper<MedianCpuKernelMod> {
  public:
   MedianCpuKernelMod() = default;
   ~MedianCpuKernelMod() override = default;
 
-  bool Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+  bool Init(const BaseOperatorPtr &base_operator,
+            const std::vector<KernelTensorPtr> &inputs,
             const std::vector<KernelTensorPtr> &outputs) override;
 
-  int Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
-             const std::vector<KernelTensorPtr> &outputs, const std::map<uint32_t, tensor::TensorPtr> &) override;
+  int Resize(const BaseOperatorPtr &base_operator,
+             const std::vector<KernelTensorPtr> &inputs,
+             const std::vector<KernelTensorPtr> &outputs,
+             const std::map<uint32_t, tensor::TensorPtr> &) override;
 
-  const std::vector<std::pair<KernelAttr, KernelRunFunc>> &GetFuncList() const override;
+  const std::vector<std::pair<KernelAttr, KernelRunFunc>> &GetFuncList()
+      const override;
 
-  bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
+  bool Launch(const std::vector<AddressPtr> &inputs,
+              const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs) override {
     MS_EXCEPTION_IF_NULL(kernel_func_);
     return kernel_func_(this, inputs, workspace, outputs);
@@ -48,7 +55,8 @@ class MedianCpuKernelMod : public NativeCpuKernelMod, public MatchKernelHelper<M
 
  protected:
   template <typename T>
-  bool LaunchKernel(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
+  bool LaunchKernel(const std::vector<AddressPtr> &inputs,
+                    const std::vector<AddressPtr> &workspace,
                     const std::vector<AddressPtr> &outputs);
 
   std::vector<KernelAttr> GetOpSupport() override { return OpSupport(); }
@@ -59,14 +67,17 @@ class MedianCpuKernelMod : public NativeCpuKernelMod, public MatchKernelHelper<M
   std::vector<int64_t> output_shape_;
   bool global_median_;
   bool keepdim_{false};
+  bool ignore_nan_;
   int axis_{0};
   size_t input_num_elements_;
   size_t output_num_elements_;
   size_t input_dim_;
   template <typename T>
-  bool GlobalMedianCompute(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &outputs);
+  bool GlobalMedianCompute(const std::vector<AddressPtr> &inputs,
+                           const std::vector<AddressPtr> &outputs);
   template <typename T>
-  bool MedianCompute(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &outputs);
+  bool MedianCompute(const std::vector<AddressPtr> &inputs,
+                     const std::vector<AddressPtr> &outputs);
 };
 }  // namespace kernel
 }  // namespace mindspore
