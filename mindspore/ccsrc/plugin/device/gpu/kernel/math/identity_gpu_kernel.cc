@@ -18,6 +18,8 @@
 
 namespace mindspore {
 namespace kernel {
+template <typename T>
+using Complex = mindspore::utils::Complex<T>;
 bool IdentityGpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
                                 const std::vector<KernelTensorPtr> &outputs) {
   auto kernel_ptr = std::dynamic_pointer_cast<ops::Identity>(base_operator);
@@ -100,6 +102,10 @@ const std::vector<std::pair<KernelAttr, IdentityGpuKernelMod::KernelRunFunc>> &I
      &IdentityGpuKernelMod::LaunchKernel<uint8_t>},
     {KernelAttr().AddInputAttr(kNumberTypeInt8).AddOutputAttr(kNumberTypeInt8),
      &IdentityGpuKernelMod::LaunchKernel<int8_t>},
+    {KernelAttr().AddInputAttr(kNumberTypeComplex64).AddOutputAttr(kNumberTypeComplex64),
+     &IdentityGpuKernelMod::LaunchKernel<Complex<float>>},
+    {KernelAttr().AddInputAttr(kNumberTypeComplex128).AddOutputAttr(kNumberTypeComplex128),
+     &IdentityGpuKernelMod::LaunchKernel<Complex<double>>},
     {KernelAttr().AddInputAttr(kNumberTypeBool).AddOutputAttr(kNumberTypeBool),
      &IdentityGpuKernelMod::LaunchKernel<bool>},
   };
