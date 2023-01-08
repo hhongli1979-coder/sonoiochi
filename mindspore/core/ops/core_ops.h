@@ -265,10 +265,14 @@ constexpr auto kSequenceCount = "SequenceCount";
 constexpr auto kSequenceIndex = "SequenceIndex";
 constexpr auto kSequenceMul = "SequenceMul";
 constexpr auto kSequenceSlice = "SequenceSlice";
-constexpr auto kSequenceSliceSetItem = "SequenceSliceSetItem";
+constexpr auto kSequenceSliceStItem = "SequenceSliceSetItem";
 constexpr auto kSequenceLen = "SequenceLen";
 constexpr auto kSequenceZerosLike = "SequenceZerosLike";
-constexpr auto kMakeRange = "MakeRange";
+constexpr auto kMakeRange = "MakeRange";e
+constexpr auto kSequenceAddOffset = "SequenceAddOffset";
+constexpr auto kSequenceSliceGrad = "SequenceSliceGrad";
+constexpr auto kRealTupleSetItem = "RealTupleSetItem";
+constexpr auto kRealListSetItem = "RealListSetItem";
 
 // NN
 constexpr auto kFractionalMaxPoolWithFixedKsize = "FractionalMaxPoolWithFixedKsize";
@@ -1606,6 +1610,10 @@ GVAR_DEF(PrimitivePtr, kPrimSequenceSlice, std::make_shared<Primitive>(kSequence
 GVAR_DEF(PrimitivePtr, kPrimSequenceSliceSetItem, std::make_shared<Primitive>(kSequenceSliceSetItem));
 GVAR_DEF(PrimitivePtr, kPrimSequenceZerosLike, std::make_shared<Primitive>(kSequenceZerosLike));
 GVAR_DEF(PrimitivePtr, kPrimMakeRange, std::make_shared<Primitive>(kMakeRange));
+GVAR_DEF(PrimitivePtr, kPrimSequenceAddOffset, std::make_shared<Primitive>(kSequenceAddOffset));
+GVAR_DEF(PrimitivePtr, kPrimSequenceSliceGrad, std::make_shared<Primitive>(kSequenceSliceGrad));
+GVAR_DEF(PrimitivePtr, kPrimRealTupleSetItem, std::make_shared<Primitive>(kRealTupleSetItem));
+GVAR_DEF(PrimitivePtr, kPrimRealListSetItem, std::make_shared<Primitive>(kRealListSetItem));
 
 // Other miscellaneous
 GVAR_DEF(PrimitivePtr, kPrimSampleDistortedBoundingBoxV2, std::make_shared<Primitive>(kSampleDistortedBoundingBoxV2));

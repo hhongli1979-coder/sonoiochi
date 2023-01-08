@@ -43,8 +43,8 @@ class ListAppend(Primitive):
     @prim_attr_register
     def __init__(self):
         """Initialize ListAppend"""
-        self.add_prim_attr("primitive_target", "CPU")
-        self.init_prim_io_names(inputs=['input_data', 'target'], outputs=['output_data'])
+        self.init_prim_io_names(
+            inputs=['input_data', 'target'], outputs=['output_data'])
 
 
 class SequenceSlice(Primitive):
@@ -76,7 +76,8 @@ class SequenceSlice(Primitive):
     def __init__(self):
         """Initialize SequenceSlice"""
         self.add_prim_attr("primitive_target", "CPU")
-        self.init_prim_io_names(inputs=['seq', 'start', 'stop', 'step'], outputs=['output_data'])
+        self.init_prim_io_names(
+            inputs=['seq', 'start', 'stop', 'step'], outputs=['output_data'])
 
 
 class SequenceSliceSetItem(Primitive):
@@ -108,7 +109,50 @@ class SequenceSliceSetItem(Primitive):
     def __init__(self):
         """Initialize SequenceSliceSetItem"""
         self.add_prim_attr("primitive_target", "CPU")
-        self.init_prim_io_names(inputs=['seq', 'target', 'start', 'stop', 'step'], outputs=['output_data'])
+        self.init_prim_io_names(
+            inputs=['seq', 'target', 'start', 'stop', 'step'], outputs=['output_data'])
+
+
+class SequenceSliceGrad(Primitive):
+    """Reverse of slice."""
+
+    @prim_attr_register
+    def __init__(self):
+        """Initialize SequenceSliceGrad"""
+        self.add_prim_attr("primitive_target", "CPU")
+        self.init_prim_io_names(
+            inputs=['dy', 'x', 'start', 'stop', 'step'], outputs=['dx'])
+
+
+class SequenceSetItem(Primitive):
+    r"""
+    Sequence setitem operation.
+
+    .. note::
+        This it is only for internal used. The sequence input should be dynamic length sequence or at least one of
+        value/idx should be variable.
+        This primitive only have 'CPU' implementation, for other platform, it runs using heterogeneous.
+
+    Inputs:
+        - **seq** (Union[List, Tuple]) - The sequence to perform slice setitem.
+        - **value** ([int, int64, float, double]) - The value that item to set.
+        - **idx** (int) - index of item.
+
+    Outputs:
+        Dynamic length sequence after setitem.
+
+    Raises:
+        ValueError: The 'seq' input is not dynamic length and none of value/idx is variable.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+    """
+    @prim_attr_register
+    def __init__(self):
+        """Initialize SequenceSetItem"""
+        self.add_prim_attr("primitive_target", "CPU")
+        self.init_prim_io_names(
+            inputs=['seq', 'value', 'idx'], outputs=['output_data'])
 
 
 class SequenceAdd(Primitive):
@@ -137,7 +181,37 @@ class SequenceAdd(Primitive):
     def __init__(self):
         """Initialize SequenceAdd"""
         self.add_prim_attr("primitive_target", "CPU")
-        self.init_prim_io_names(inputs=['input_1', 'input_2'], outputs=['output_data'])
+        self.init_prim_io_names(
+            inputs=['input_1', 'input_2'], outputs=['output_data'])
+
+
+class SequenceAddOffset(Primitive):
+    r"""
+    Get offsets of SequenceAdd inputs within its output, refs to ConcatOffset.
+
+    .. note::
+        This it is only for internal used. At least one of the sequence should be dynamic length sequence.
+        This primitive only have 'CPU' implementation, for other platform, it runs using heterogeneous.
+
+    Inputs:
+        - **input_0** (List, Tuple) - A Tuple/List.
+        - **input_1** (List, Tuple) - A Tuple/List.
+
+    Outputs:
+        A tuple of offsets of SequenceAdd inputs within its output.
+
+    Raises:
+        TypeError: The data in 'input_0' and 'input_1' are not both list or tuple.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+    """
+    @prim_attr_register
+    def __init__(self):
+        """Initialize SequenceAddOffset"""
+        self.add_prim_attr("primitive_target", "CPU")
+        self.init_prim_io_names(
+            inputs=['shape_0', 'shape_1'], outputs=['output'])
 
 
 class TupleToTensor(Primitive):
@@ -312,8 +386,8 @@ class SequenceCount(Primitive):
     @prim_attr_register
     def __init__(self):
         """Initialize SequenceCount"""
-        self.add_prim_attr("primitive_target", "CPU")
-        self.init_prim_io_names(inputs=['sequence', 'target'], outputs=['output_data'])
+        self.init_prim_io_names(
+            inputs=['sequence', 'target'], outputs=['output_data'])
 
 
 class SequenceMul(Primitive):

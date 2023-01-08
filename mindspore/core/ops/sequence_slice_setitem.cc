@@ -27,7 +27,7 @@
 namespace mindspore {
 namespace ops {
 namespace {
-AbstractBasePtr SequenceSliceInferInner(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+AbstractBasePtr SequenceSliceSetItemInferInner(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
   constexpr size_t input_num = 5;
@@ -89,16 +89,16 @@ class SequenceSliceSetItemInfer : public abstract::OpInferBase {
  public:
   BaseShapePtr InferShape(const PrimitivePtr &primitive,
                           const std::vector<AbstractBasePtr> &input_args) const override {
-    return SequenceSliceInferInner(primitive, input_args)->BuildShape();
+    return SequenceSliceSetItemInferInner(primitive, input_args)->BuildShape();
   }
 
   TypePtr InferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) const override {
-    return SequenceSliceInferInner(prim, input_args)->BuildType();
+    return SequenceSliceSetItemInferInner(prim, input_args)->BuildType();
   }
 
   AbstractBasePtr InferShapeAndType(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                     const std::vector<AbstractBasePtr> &input_args) const override {
-    return SequenceSliceInferInner(primitive, input_args);
+    return SequenceSliceSetItemInferInner(primitive, input_args);
   }
 };
 REGISTER_PRIMITIVE_OP_INFER_IMPL(SequenceSliceSetItem, prim::kPrimSequenceSliceSetItem, SequenceSliceSetItemInfer,
