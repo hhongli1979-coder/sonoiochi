@@ -474,6 +474,33 @@ class Cell(Cell_):
 
         return all_prims
 
+    def set_device(self, device_target):
+        """
+        For all primitive ops in this cell(including ops of cells that wrapped by this cell),
+        set primitive been executed device.
+
+        Args:
+            device_target (str): The target device to run, support "Ascend", "GPU", and "CPU".
+
+        Examples:
+            >>> import mindspore.nn as nn
+            >>> net = nn.Dense(3, 4)
+            >>> net.set_device("CPU")
+        """
+
+        if not isinstance(device_target, str):
+            raise TypeError("For 'Cell', the property 'device_target' "
+                            "must be str type, but got type : {}".format(type(device_target)))
+
+        if device_target not in ["CPU", "GPU", "Ascend"]:
+            raise ValueError("For 'Cell', the property 'device_target' "
+                             "support 'Ascend', 'GPU', and 'CPU', but got {}".format(device_target))
+
+        all_prims = self._get_prims_recursively()
+        for prim in all_prims:
+            prim.set_device(device_target)
+        return self
+
     def set_data_parallel(self):
         """
         For all primitive ops in this cell(including ops of cells that wrapped by this cell),

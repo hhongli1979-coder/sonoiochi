@@ -443,6 +443,13 @@
             - **fusion_type** (int) - Parameter的 `comm_fusion` 属性的设置值。
             - **recurse** (bool) - 是否递归地设置子Cell的可训练参数。默认值：True。
 
+    .. py:method:: set_device(device_target)
+
+        递归设置该Cell中的所有Primitive算子的执行后端。
+
+        参数：
+            - **device_target** (str) - 后端名称，支持CPU、GPU、Ascend。
+
     .. py:method:: set_data_parallel()
 
         递归设置该Cell中的所有算子的并行策略为数据并行。
