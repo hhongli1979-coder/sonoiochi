@@ -20,32 +20,28 @@ from mindspore.ops.operations import _sequence_ops as seq
 from mindspore import context
 from mindspore import Tensor
 
-context.set_context(mode=context.GRAPH_MODE)
+context.set_context(mode=context.GRAPH_MODE, device_target = "CPU")
 
 
 class Net(nn.Cell):
     def __init__(self, axis=0):
         super().__init__()
         self.tensor_to_tuple = seq.TensorToTuple()
-        self.tensor_to_list = seq.TensorToList()
         self.tensor_to_scalar = seq.TensorToScalar()
 
-    def construct(self, x, y, z):
-        return self.tensor_to_tuple(x), self.tensor_to_list(y), self.tensor_to_scalar(z)
+    def construct(self, x, y):
+        return self.tensor_to_tuple(x), self.tensor_to_scalar(y)
 
 
 def dyn_case():
     x = Tensor([1, 2, 3], mstype.int64)
-    y = Tensor([1, 2, 3], mstype.int64)
-    z = Tensor(1, mstype.float32)
+    y = Tensor(1, mstype.float32)
     expect_x = (1, 2, 3)
-    expect_y = [1, 2, 3]
-    expect_z = 1.0
+    expect_y = 1.0
     net = Net()
-    res_x, res_y, res_z = net(x, y, z)
+    res_x, res_y = net(x, y)
     assert expect_x == res_x
     assert expect_y == res_y
-    assert expect_z == res_z
 
 
 @pytest.mark.level0

@@ -46,7 +46,6 @@ class ScalarDiv(Primitive):
     @prim_attr_register
     def __init__(self):
         """Initialize ScalarDiv"""
-        self.add_prim_attr("primitive_target", "CPU")
         self.init_prim_io_names(inputs=['x', 'y'], outputs=['output'])
 
 
@@ -74,7 +73,6 @@ class ScalarAdd(Primitive):
     @prim_attr_register
     def __init__(self):
         """Initialize ScalarAdd"""
-        self.add_prim_attr("primitive_target", "CPU")
         self.init_prim_io_names(inputs=['x', 'y'], outputs=['output'])
 
 
@@ -102,7 +100,6 @@ class ScalarSub(Primitive):
     @prim_attr_register
     def __init__(self):
         """Initialize ScalarSub"""
-        self.add_prim_attr("primitive_target", "CPU")
         self.init_prim_io_names(inputs=['x', 'y'], outputs=['output'])
 
 
@@ -130,7 +127,6 @@ class ScalarMul(Primitive):
     @prim_attr_register
     def __init__(self):
         """Initialize ScalarMul"""
-        self.add_prim_attr("primitive_target", "CPU")
         self.init_prim_io_names(inputs=['x', 'y'], outputs=['output'])
 
 
@@ -158,7 +154,6 @@ class ScalarEqual(Primitive):
     @prim_attr_register
     def __init__(self):
         """Initialize ScalarMul"""
-        self.add_prim_attr("primitive_target", "CPU")
         self.init_prim_io_names(inputs=['x', 'y'], outputs=['output'])
 
 
@@ -186,7 +181,6 @@ class ScalarGreater(Primitive):
     @prim_attr_register
     def __init__(self):
         """Initialize ScalarGreater"""
-        self.add_prim_attr("primitive_target", "CPU")
         self.init_prim_io_names(inputs=['x', 'y'], outputs=['output'])
 
 
@@ -214,7 +208,6 @@ class ScalarLess(Primitive):
     @prim_attr_register
     def __init__(self):
         """Initialize ScalarLess"""
-        self.add_prim_attr("primitive_target", "CPU")
         self.init_prim_io_names(inputs=['x', 'y'], outputs=['output'])
 
 
@@ -242,7 +235,6 @@ class ScalarGreaterEqual(Primitive):
     @prim_attr_register
     def __init__(self):
         """Initialize ScalarGreaterEqual"""
-        self.add_prim_attr("primitive_target", "CPU")
         self.init_prim_io_names(inputs=['x', 'y'], outputs=['output'])
 
 
@@ -270,7 +262,6 @@ class ScalarLessEqual(Primitive):
     @prim_attr_register
     def __init__(self):
         """Initialize ScalarLessEqual"""
-        self.add_prim_attr("primitive_target", "CPU")
         self.init_prim_io_names(inputs=['x', 'y'], outputs=['output'])
 
 
@@ -302,7 +293,6 @@ class ScalarMod(Primitive):
     @prim_attr_register
     def __init__(self):
         """Initialize ScalarMod"""
-        self.add_prim_attr("primitive_target", "CPU")
         self.init_prim_io_names(inputs=['x', 'y'], outputs=['output'])
 
 
@@ -329,7 +319,6 @@ class ScalarBool(Primitive):
     @prim_attr_register
     def __init__(self):
         """Initialize ScalarBool"""
-        self.add_prim_attr("primitive_target", "CPU")
         self.init_prim_io_names(inputs=['x'], outputs=['output'])
 
 
@@ -361,7 +350,6 @@ class ScalarBitwiseAnd(Primitive):
     @prim_attr_register
     def __init__(self):
         """Initialize ScalarMod"""
-        self.add_prim_attr("primitive_target", "CPU")
         self.init_prim_io_names(inputs=['x', 'y'], outputs=['output'])
 
 
@@ -389,5 +377,4 @@ class ScalarBitwiseOr(Primitive):
     @prim_attr_register
     def __init__(self):
         """Initialize ScalarMod"""
-        self.add_prim_attr("primitive_target", "CPU")
         self.init_prim_io_names(inputs=['x', 'y'], outputs=['output'])

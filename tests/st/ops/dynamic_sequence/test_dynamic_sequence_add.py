@@ -22,7 +22,7 @@ import mindspore.ops as ops
 from mindspore import context, jit
 from mindspore.common import mutable
 
-context.set_context(mode=context.GRAPH_MODE)
+context.set_context(mode=context.GRAPH_MODE, device_target = "CPU")
 
 
 class NetAdd(nn.Cell):

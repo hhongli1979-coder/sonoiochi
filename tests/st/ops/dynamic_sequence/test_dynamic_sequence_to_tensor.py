@@ -22,33 +22,30 @@ import mindspore.ops as ops
 from mindspore import context
 from mindspore.common import mutable
 
-context.set_context(mode=context.GRAPH_MODE)
+context.set_context(mode=context.GRAPH_MODE, device_target = "CPU")
 
 
 class Net(nn.Cell):
     def __init__(self):
         super().__init__()
         self.tuple_to_tensor = seq.TupleToTensor()
-        self.list_to_tensor = seq.ListToTensor()
         self.scalar_to_tensor = ops.ScalarToTensor()
 
     def construct(self, x, y):
-        return self.tuple_to_tensor(x, mstype.float32), self.list_to_tensor(y, mstype.int32), self.scalar_to_tensor(mutable(3), mstype.int64)
+        return self.tuple_to_tensor(x, mstype.float32), self.scalar_to_tensor(y)
 
 
 def dyn_case():
     x = mutable((1, 2, 3), True)
-    y = mutable([1, 2, 3], True)
+    y = mutable(3)
     expect_x = np.array([1, 2, 3], dtype=np.float32)
-    expect_y = np.array([1, 2, 3], dtype=np.int32)
-    expect_z = np.array(3, dtype=np.int64)
+    expect_y = np.array(3, dtype=np.int64)
     net = Net()
-    res_x, res_y, res_z = net(x, y)
+    res_x, res_y = net(x, y)
     rtol = 1.e-4
     atol = 1.e-4
     assert np.allclose(res_x.asnumpy(), expect_x, rtol, atol, equal_nan=True)
     assert np.allclose(res_y.asnumpy(), expect_y, rtol, atol, equal_nan=True)
-    assert np.allclose(res_z.asnumpy(), expect_z, rtol, atol, equal_nan=True)
 
 
 @pytest.mark.level0

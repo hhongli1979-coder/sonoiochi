@@ -22,67 +22,69 @@ import mindspore.ops as ops
 from mindspore import context
 from mindspore.common import mutable
 
-context.set_context(mode=context.GRAPH_MODE)
+context.set_context(mode=context.GRAPH_MODE, device_target = "CPU")
 
 
 class MathNet(nn.Cell):
     def __init__(self):
         super().__init__()
 
-    def construct(self):
-        return mutable(3) + mutable(4), mutable(4) - mutable(3), mutable(3) * mutable(4), mutable(3) / mutable(4), mutable(3) % mutable(4)
+    def construct(self, x, y):
+        return x + y, x - y, x *y, x / y, x % y
 
 
 class LogicNet(nn.Cell):
     def __init__(self):
         super().__init__()
 
-    def construct(self):
-        return mutable(3) == mutable(4), mutable(4) > mutable(3), mutable(3) >= mutable(4), mutable(3) < mutable(4), mutable(3) <= mutable(4)
+    def construct(self, x, y):
+        return x == y, x > y, x >= y, x < y, x <= y
 
 
 class BitwiseNet(nn.Cell):
     def __init__(self):
         super().__init__()
 
-    def construct(self):
-        return mutable(3) & mutable(4), mutable(4) | mutable(3)
+    def construct(self, x, y):
+        return x & y, x | y
 
 
 def dyn_math_case():
-    expect_add = np.array(7, dtype=np.int64)
-    expect_sub = np.array(1, dtype=np.int64)
-    expect_mul = np.array(12, dtype=np.int64)
-    expect_div = np.array(0.75, dtype=np.float32)
-    expect_mod = np.array(3, dtype=np.int64)
+    expect_add = 7
+    expect_sub = -1
+    expect_mul = 12
+    expect_div = 0.75
+    expect_mod = 3
+    x = mutable(3)
+    y = mutable(4)
     net = MathNet()
-    res_add, res_sub, res_mul, res_div, res_mod = net()
-    rtol = 1.e-4
-    atol = 1.e-4
-    assert np.allclose(np.array(res_add), expect_add, rtol, atol, equal_nan=True)
-    assert np.allclose(np.array(res_sub), expect_sub, rtol, atol, equal_nan=True)
-    assert np.allclose(np.array(res_mul), expect_mul, rtol, atol, equal_nan=True)
-    assert np.allclose(np.array(res_div), expect_div, rtol, atol, equal_nan=True)
-    assert np.allclose(np.array(res_mod), expect_mod, rtol, atol, equal_nan=True)
+    res_add, res_sub, res_mul, res_div, res_mod = net(x, y)
+    assert res_add == expect_add
+    assert res_sub == expect_sub
+    assert res_mul == expect_mul
+    assert res_div == expect_div
+    assert res_mod == expect_mod
 
 def dyn_logic_case():
     net = LogicNet()
-    res_eq, res_gt, res_ge, res_lt, res_le = net()
+    x = mutable(3)
+    y = mutable(4)
+    res_eq, res_gt, res_ge, res_lt, res_le = net(x, y)
     assert res_eq == False
-    assert res_gt == True
+    assert res_gt == False
     assert res_ge == False
     assert res_lt == True
     assert res_le == True
 
 def dyn_bitwise_case():
-    expect_and = np.array(0, dtype=np.int64)
-    expect_or = np.array(7, dtype=np.int64)
+    expect_and = 0
+    expect_or = 7
     net = BitwiseNet()
-    res_and, res_or = net()
-    rtol = 1.e-4
-    atol = 1.e-4
-    assert np.allclose(np.array(res_and), expect_and, rtol, atol, equal_nan=True)
-    assert np.allclose(np.array(res_or), expect_or, rtol, atol, equal_nan=True)
+    x = mutable(3)
+    y = mutable(4)
+    res_and, res_or = net(x, y)
+    assert expect_and == res_and
+    assert expect_or == res_or
 
 
 @pytest.mark.level0

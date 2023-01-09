@@ -18,7 +18,7 @@ from mindspore.ops.operations import _sequence_ops as seq
 from mindspore import context, jit
 from mindspore.common import mutable
 
-context.set_context(mode=context.GRAPH_MODE)
+context.set_context(mode=context.GRAPH_MODE, device_target = "CPU")
 
 
 class NetSlice(nn.Cell):
