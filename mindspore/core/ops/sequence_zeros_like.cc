@@ -44,7 +44,6 @@ AbstractBasePtr SequenceZerosLikeInferInner(const PrimitivePtr &primitive, const
     return seq_abs;
   }
   auto ret = seq_abs->Clone()->cast<abstract::AbstractSequencePtr>();
-  ret->CheckAndConvertToDynamicLenSequence();
   return ret;
 }
 
