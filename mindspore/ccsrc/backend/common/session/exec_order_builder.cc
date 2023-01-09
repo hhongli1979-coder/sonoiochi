@@ -16,6 +16,7 @@
 #include "backend/common/session/exec_order_builder.h"
 #include "backend/common/session/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
+#include "utils/ms_context.h"
 
 namespace mindspore {
 namespace session {
@@ -51,8 +52,13 @@ std::vector<CNodePtr> ExecOrderBuilder::Build(FuncGraph *graph) {
   graph_ = graph;
   ClearLinkInfo();
   BuildLinkInfo();
-  FindIndependentNodes();
-  return Build();
+  auto context_ptr = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context_ptr);
+  bool use_dfs = (context_ptr->get_param<int>(MS_CTX_MEMORY_OPTIMIZE_LEVEL) != kOptimizeO0);
+  if (use_dfs) {
+    return DFSBuild();
+  }
+  return BFSBuild();
 }
 
 void ExecOrderBuilder::ClearLinkInfo() {
@@ -119,6 +125,61 @@ void ExecOrderBuilder::BuildLinkInfo() {
       (void)visited.insert(input);
     }
   }
+}
+
+std::vector<CNodePtr> ExecOrderBuilder::DFSBuild() {
+  std::vector<CNodePtr> execution_order;
+  std::stack<AnfNodePtr> to_visit;
+  std::stack<AnfNodePtr> vnode_to_visit;
+  vnode_to_visit.push(graph_->get_return());
+  while (!to_visit.empty() || !vnode_to_visit.empty()) {
+    AnfNodePtr node = nullptr;
+    if (vnode_to_visit.empty()) {
+      node = to_visit.top();
+      to_visit.pop();
+    } else {
+      node = vnode_to_visit.top();
+      vnode_to_visit.pop();
+    }
+
+    MS_EXCEPTION_IF_NULL(node);
+    if (!node->isa<CNode>()) {
+      continue;
+    }
+
+    if (AnfUtils::IsRealKernel(node)) {
+      execution_order.emplace_back(node->cast<CNodePtr>());
+    }
+
+    if (AnfUtils::IsCustomActorNode(node)) {
+      continue;
+    }
+
+    auto cnode = node->cast<CNodePtr>();
+    MS_EXCEPTION_IF_NULL(cnode);
+    auto &inputs = cnode->inputs();
+    for (auto iter = inputs.rbegin(); iter != inputs.rend(); ++iter) {
+      auto &input = *iter;
+      MS_EXCEPTION_IF_NULL(input);
+      if (IsTrivialNode(input)) {
+        continue;
+      }
+      auto output_iter = node_output_num_.find(input);
+      if (output_iter != node_output_num_.end()) {
+        output_iter->second--;
+        if (output_iter->second != 0) {
+          continue;
+        }
+      }
+      if (AnfUtils::IsRealKernel(node)) {
+        to_visit.push(input);
+      } else {
+        vnode_to_visit.push(input);
+      }
+    }
+  }
+  std::reverse(execution_order.begin(), execution_order.end());
+  return execution_order;
 }
 
 void ExecOrderBuilder::FindIndependentNodes() {
@@ -207,14 +268,15 @@ void ExecOrderBuilder::EnqueueReadyNodes(const AnfNodePtr &node, std::deque<AnfN
     } else if ((is_comm_node && comm_first) || (!is_comm_node && !comm_first)) {
       visit_queue->push_back(output_node);
     } else {
-      active_nodes.emplace_back(output_node);
+      (void)active_nodes.emplace_back(output_node);
     }
   }
 
   (void)std::copy(active_nodes.begin(), active_nodes.end(), std::back_inserter(*visit_queue));
 }
 
-std::vector<CNodePtr> ExecOrderBuilder::Build() {
+std::vector<CNodePtr> ExecOrderBuilder::BFSBuild() {
+  FindIndependentNodes();
   std::vector<CNodePtr> execution_order;
   std::deque<AnfNodePtr> to_visit;
   std::deque<AnfNodePtr> delay_visit;
