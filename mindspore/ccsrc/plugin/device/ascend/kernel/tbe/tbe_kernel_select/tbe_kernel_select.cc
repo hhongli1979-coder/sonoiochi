@@ -380,9 +380,9 @@ bool TbeKernelSelect::TbeCheckSupported(const KernelBuildInfoPtr &kernel_build_i
   std::vector<KernelBuildInfoPtr> kernel_build_info_tmp_maketuple = {};
   for (size_t i = 0; i < real_input_num; i++) {
     auto input_node = common::AnfAlgo::GetInputNode(cnode_ptr_, i);
-    auto input_cnode = input_node->cast<CNodePtr>();
-    MS_EXCEPTION_IF_NULL(input_cnode);
-    if (common::AnfAlgo::CheckPrimitiveType(input_cnode, prim::kPrimMakeTuple)) {
+    if (common::AnfAlgo::CheckPrimitiveType(input_node, prim::kPrimMakeTuple)) {
+      auto input_cnode = input_node->cast<CNodePtr>();
+      MS_EXCEPTION_IF_NULL(input_cnode);
       for (size_t j = 0; j < common::AnfAlgo::GetInputTensorNum(input_cnode); ++j) {
         auto tuple_input_node = common::AnfAlgo::GetInputNode(input_cnode, j);
         kernel_build_info_tmp_maketuple.push_back(AnfAlgo::GetSelectKernelBuildInfo(tuple_input_node));
@@ -404,9 +404,9 @@ bool TbeKernelSelect::TbeCheckSupported(const KernelBuildInfoPtr &kernel_build_i
   size_t node_index = 0;
   for (size_t i = 0; i < real_input_num; i++) {
     auto input_node = common::AnfAlgo::GetInputNode(cnode_ptr_, i);
-    auto input_cnode = input_node->cast<CNodePtr>();
-    MS_EXCEPTION_IF_NULL(input_cnode);
-    if (common::AnfAlgo::CheckPrimitiveType(input_cnode, prim::kPrimMakeTuple)) {
+    if (common::AnfAlgo::CheckPrimitiveType(input_node, prim::kPrimMakeTuple)) {
+      auto input_cnode = input_node->cast<CNodePtr>();
+      MS_EXCEPTION_IF_NULL(input_cnode);
       for (size_t j = 0; j < common::AnfAlgo::GetInputTensorNum(input_cnode); ++j) {
         auto tuple_input_node = common::AnfAlgo::GetInputNode(input_cnode, j);
         AnfAlgo::SetSelectKernelBuildInfo(kernel_build_info_tmp_maketuple[node_index], tuple_input_node.get());
