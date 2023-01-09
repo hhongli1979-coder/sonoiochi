@@ -47,7 +47,7 @@ bool CheckValidInputAndHiddenSize(const AnfNodePtr &node) {
 }  // namespace
 
 bool HostCheck::CheckValidDeviceShape(const AnfNodePtr &node) {
-  size_t real_input_num = common::AnfAlgo::GetInputTensorNum(node);
+  size_t real_input_num = AnfAlgo::GetInputElementNum(node);
   for (size_t i = 0; i < real_input_num; i++) {
     auto format = AnfAlgo::GetInputFormat(node, i);
     if (!CheckValidInOutDeviceShape(node, i, false, format)) {
@@ -57,7 +57,7 @@ bool HostCheck::CheckValidDeviceShape(const AnfNodePtr &node) {
     }
   }
 
-  size_t real_output_num = AnfAlgo::GetOutputTensorNum(node);
+  size_t real_output_num = AnfAlgo::GetOutputElementNum(node);
   for (size_t i = 0; i < real_output_num; i++) {
     auto format = AnfAlgo::GetOutputFormat(node, i);
     if (!CheckValidInOutDeviceShape(node, i, true, format)) {
@@ -166,8 +166,8 @@ bool IsKernelDynamicImpl(const AnfNodePtr &node) {
 void GetSupportOriFormat(const CNodePtr &cnode, SupportFormat *support_format) {
   MS_EXCEPTION_IF_NULL(cnode);
   MS_EXCEPTION_IF_NULL(support_format);
-  auto input_num = common::AnfAlgo::GetInputTensorNum(cnode);
-  auto output_num = AnfAlgo::GetOutputTensorNum(cnode);
+  auto input_num = AnfAlgo::GetInputElementNum(cnode);
+  auto output_num = AnfAlgo::GetOutputElementNum(cnode);
   auto op_name = common::AnfAlgo::GetCNodeName(cnode);
   auto op_info = tbe::TbeDynamicShapeUtil::FindOp(op_name, cnode);
   MS_EXCEPTION_IF_NULL(op_info);
