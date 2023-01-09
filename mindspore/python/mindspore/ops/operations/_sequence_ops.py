@@ -43,8 +43,8 @@ class ListAppend(Primitive):
     @prim_attr_register
     def __init__(self):
         """Initialize ListAppend"""
-        self.add_prim_attr("primitive_target", "CPU")
-        self.init_prim_io_names(inputs=['input_data', 'target'], outputs=['output_data'])
+        self.init_prim_io_names(
+            inputs=['input_data', 'target'], outputs=['output_data'])
 
 
 class SequenceSlice(Primitive):
@@ -75,8 +75,8 @@ class SequenceSlice(Primitive):
     @prim_attr_register
     def __init__(self):
         """Initialize SequenceSlice"""
-        self.add_prim_attr("primitive_target", "CPU")
-        self.init_prim_io_names(inputs=['seq', 'start', 'stop', 'step'], outputs=['output_data'])
+        self.init_prim_io_names(
+            inputs=['seq', 'start', 'stop', 'step'], outputs=['output_data'])
 
 
 class SequenceSliceSetItem(Primitive):
@@ -107,8 +107,48 @@ class SequenceSliceSetItem(Primitive):
     @prim_attr_register
     def __init__(self):
         """Initialize SequenceSliceSetItem"""
-        self.add_prim_attr("primitive_target", "CPU")
-        self.init_prim_io_names(inputs=['seq', 'target', 'start', 'stop', 'step'], outputs=['output_data'])
+        self.init_prim_io_names(
+            inputs=['seq', 'target', 'start', 'stop', 'step'], outputs=['output_data'])
+
+
+class SequenceSliceGrad(Primitive):
+    """Reverse of slice."""
+
+    @prim_attr_register
+    def __init__(self):
+        """Initialize SequenceSliceGrad"""
+        self.init_prim_io_names(
+            inputs=['dy', 'x', 'start', 'stop', 'step'], outputs=['dx'])
+
+
+class SequenceSetItem(Primitive):
+    r"""
+    Sequence setitem operation.
+
+    .. note::
+        This it is only for internal used. The sequence input should be dynamic length sequence or at least one of
+        value/idx should be variable.
+        This primitive only have 'CPU' implementation, for other platform, it runs using heterogeneous.
+
+    Inputs:
+        - **seq** (Union[List, Tuple]) - The sequence to perform slice setitem.
+        - **value** ([int, int64, float, double]) - The value that item to set.
+        - **idx** (int) - index of item.
+
+    Outputs:
+        Dynamic length sequence after setitem.
+
+    Raises:
+        ValueError: The 'seq' input is not dynamic length and none of value/idx is variable.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+    """
+    @prim_attr_register
+    def __init__(self):
+        """Initialize SequenceSetItem"""
+        self.init_prim_io_names(
+            inputs=['seq', 'value', 'idx'], outputs=['output_data'])
 
 
 class SequenceAdd(Primitive):
@@ -136,8 +176,36 @@ class SequenceAdd(Primitive):
     @prim_attr_register
     def __init__(self):
         """Initialize SequenceAdd"""
-        self.add_prim_attr("primitive_target", "CPU")
-        self.init_prim_io_names(inputs=['input_1', 'input_2'], outputs=['output_data'])
+        self.init_prim_io_names(
+            inputs=['input_1', 'input_2'], outputs=['output_data'])
+
+
+class SequenceAddOffset(Primitive):
+    r"""
+    Get offsets of SequenceAdd inputs within its output, refs to ConcatOffset.
+
+    .. note::
+        This it is only for internal used. At least one of the sequence should be dynamic length sequence.
+        This primitive only have 'CPU' implementation, for other platform, it runs using heterogeneous.
+
+    Inputs:
+        - **input_0** (List, Tuple) - A Tuple/List.
+        - **input_1** (List, Tuple) - A Tuple/List.
+
+    Outputs:
+        A tuple of offsets of SequenceAdd inputs within its output.
+
+    Raises:
+        TypeError: The data in 'input_0' and 'input_1' are not both list or tuple.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+    """
+    @prim_attr_register
+    def __init__(self):
+        """Initialize SequenceAddOffset"""
+        self.init_prim_io_names(
+            inputs=['shape_0', 'shape_1'], outputs=['output'])
 
 
 class TupleToTensor(Primitive):
@@ -168,7 +236,6 @@ class TupleToTensor(Primitive):
     @prim_attr_register
     def __init__(self):
         """Initialize TupleToTensor"""
-        self.add_prim_attr("primitive_target", "CPU")
         self.init_prim_io_names(inputs=['input_tuple', 'dtype'], outputs=['output_data'])
 
 
@@ -200,7 +267,6 @@ class ListToTensor(Primitive):
     @prim_attr_register
     def __init__(self):
         """Initialize ListToTensor"""
-        self.add_prim_attr("primitive_target", "CPU")
         self.init_prim_io_names(inputs=['input_list', 'dtype'], outputs=['output_data'])
 
 
@@ -228,7 +294,6 @@ class TensorToTuple(Primitive):
     @prim_attr_register
     def __init__(self):
         """Initialize TensorToTuple"""
-        self.add_prim_attr("primitive_target", "CPU")
         self.init_prim_io_names(inputs=['input_tensor'], outputs=['output_data'])
 
 
@@ -256,7 +321,6 @@ class TensorToList(Primitive):
     @prim_attr_register
     def __init__(self):
         """Initialize TensorToList"""
-        self.add_prim_attr("primitive_target", "CPU")
         self.init_prim_io_names(inputs=['input_tensor'], outputs=['output_data'])
 
 
@@ -284,7 +348,6 @@ class TensorToScalar(Primitive):
     @prim_attr_register
     def __init__(self):
         """Initialize TensorToScalar"""
-        self.add_prim_attr("primitive_target", "CPU")
         self.init_prim_io_names(inputs=['input_tensor'], outputs=['output_data'])
 
 
@@ -312,7 +375,34 @@ class SequenceCount(Primitive):
     @prim_attr_register
     def __init__(self):
         """Initialize SequenceCount"""
-        self.add_prim_attr("primitive_target", "CPU")
+        self.init_prim_io_names(
+            inputs=['sequence', 'target'], outputs=['output_data'])
+
+
+class SequenceIndex(Primitive):
+    r"""
+    Support sequence index operation 'seq.index(target)'.
+
+    .. note::
+        This it is only for internal used.
+        This primitive only have 'CPU' implementation, for other platform, it runs using heterogeneous.
+
+    Inputs:
+        - **sequence** (Union[List, Tuple]) - The sequence to find the index value of the first occurrence.
+        - **target** (Any Object) - The target element to find in sequence.
+
+    Outputs:
+        Integer, the index value of the first occurrence of the target element.
+
+    Raises:
+        TypeError: The 'sequence' is not list or tuple.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+    """
+    @prim_attr_register
+    def __init__(self):
+        """Initialize SequenceIndex"""
         self.init_prim_io_names(inputs=['sequence', 'target'], outputs=['output_data'])
 
 
@@ -341,5 +431,63 @@ class SequenceMul(Primitive):
     @prim_attr_register
     def __init__(self):
         """Initialize SequenceMul"""
-        self.add_prim_attr("primitive_target", "CPU")
         self.init_prim_io_names(inputs=['sequence', 'scalar'], outputs=['output_data'])
+
+
+class SequenceZerosLike(Primitive):
+    r"""
+    Returns a Sequence with a value of 0 and its shape and data type is the same as the input.
+
+    .. note::
+        This it is only for internal used.
+        This primitive only have 'CPU' implementation, for other platform, it runs using heterogeneous.
+
+    Inputs:
+        - **sequence** (Union[List, Tuple]) - The sequence to count elements.
+
+    Outputs:
+        List or tuple filled with zeros.
+
+    Raises:
+        TypeError: The 'sequence' is not list or tuple.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+    """
+    @prim_attr_register
+    def __init__(self):
+        """Initialize SequenceZerosLike"""
+        self.init_prim_io_names(inputs=['sequence'], outputs=['output_data'])
+
+
+class MakeRange(Primitive):
+    r"""
+    Returns length of Sequence.
+
+    .. note::
+        This it is only for internal used.
+        This primitive only have 'CPU' implementation, for other platform, it runs using heterogeneous.
+
+    Inputs:
+        - **start** (Union[int, float]) - Start of interval.
+        - **limit** (Union[int, float]) - End of interval. 
+        - **delta** (Union[int, float]) - Spacing between values.
+
+    Outputs:
+        A 1-D Sequence, with the same type as the inputs.
+
+    Raises:
+        TypeError: If datatype of `start`, `limit` or `delta` is not same.
+        TypeError: If datatype of `start`, `limit` or `delta` is not supported.
+        ValueError: If `delta` = 0.
+        ValueError: If `start` >= `limit` when `delta` > 0.
+        ValueError: If `start` <= `limit` when `delta` < 0.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+    """
+    @prim_attr_register
+    def __init__(self):
+        """Initialize MakeRange"""
+        self.init_prim_io_names(
+            inputs=['start', 'limit', 'delta'], outputs=['output_data'])

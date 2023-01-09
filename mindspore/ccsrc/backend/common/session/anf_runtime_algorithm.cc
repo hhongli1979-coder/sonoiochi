@@ -65,26 +65,40 @@ std::string PrintKernelFormatAndType(const std::string &fmt, const TypeId &type,
 
 struct AnfDumpHandlerRegister {
   AnfDumpHandlerRegister() {
-    AnfDumpHandler::SetPrintInputTypeShapeFormatHandler(
-      [](const std::shared_ptr<AnfNode> &node, size_t idx) -> std::string {
-        if (node == nullptr) {
-          return "";
+    AnfDumpHandler::SetPrintInputTypeShapeFormatHandler([](const std::shared_ptr<AnfNode> &node) -> std::string {
+      if (node == nullptr) {
+        return "";
+      }
+      std::ostringstream buffer;
+      size_t input_num = common::AnfAlgo::GetInputTensorNum(node);
+      for (size_t i = 0; i < input_num; ++i) {
+        if (i != 0) {
+          buffer << ", ";
         }
-        auto format = AnfAlgo::GetInputFormat(node, idx);
-        auto type = AnfAlgo::GetInputDeviceDataType(node, idx);
-        auto shape = AnfAlgo::GetInputDeviceShape(node, idx);
-        return PrintKernelFormatAndType(format, type, shape);
-      });
-    AnfDumpHandler::SetPrintOutputTypeShapeFormatHandler(
-      [](const std::shared_ptr<AnfNode> &node, size_t idx) -> std::string {
-        if (node == nullptr) {
-          return "";
+        auto format = AnfAlgo::GetInputFormat(node, i);
+        auto type = AnfAlgo::GetInputDeviceDataType(node, i);
+        auto shape = AnfAlgo::GetInputDeviceShape(node, i);
+        buffer << PrintKernelFormatAndType(format, type, shape);
+      }
+      return buffer.str();
+    });
+    AnfDumpHandler::SetPrintOutputTypeShapeFormatHandler([](const std::shared_ptr<AnfNode> &node) -> std::string {
+      if (node == nullptr) {
+        return "";
+      }
+      std::ostringstream buffer;
+      size_t output_num = AnfAlgo::GetOutputTensorNum(node);
+      for (size_t i = 0; i < output_num; ++i) {
+        if (i != 0) {
+          buffer << ", ";
         }
-        auto format = AnfAlgo::GetOutputFormat(node, idx);
-        auto type = AnfAlgo::GetOutputDeviceDataType(node, idx);
-        auto shape = AnfAlgo::GetOutputDeviceShape(node, idx);
-        return PrintKernelFormatAndType(format, type, shape);
-      });
+        auto format = AnfAlgo::GetOutputFormat(node, i);
+        auto type = AnfAlgo::GetOutputDeviceDataType(node, i);
+        auto shape = AnfAlgo::GetOutputDeviceShape(node, i);
+        buffer << PrintKernelFormatAndType(format, type, shape);
+      }
+      return buffer.str();
+    });
     AnfDumpHandler::SetPrintInputKernelObjectTypesHandler([](const std::shared_ptr<AnfNode> &node) -> std::string {
       if (node == nullptr) {
         return "";
@@ -218,7 +232,32 @@ size_t AnfRuntimeAlgorithm::GetOutputTensorNum(const AnfNodePtr &node) {
 #endif
 }
 
-size_t AnfRuntimeAlgorithm::GetOutputElementNum(const AnfNodePtr &node) { return AnfUtils::GetOutputTensorNum(node); }
+namespace {
+bool IsTupleHasDynamicSequence(const abstract::AbstractBasePtr &abstract) {
+  MS_EXCEPTION_IF_NULL(abstract);
+  if (!abstract->isa<abstract::AbstractSequence>()) {
+    return false;
+  }
+  const auto &sequence_abs = abstract->cast<abstract::AbstractSequencePtr>();
+  MS_EXCEPTION_IF_NULL(sequence_abs);
+  if (sequence_abs->dynamic_len()) {
+    return true;
+  }
+  for (const auto &abs : sequence_abs->elements()) {
+    if (IsTupleHasDynamicSequence(abs)) {
+      return true;
+    }
+  }
+  return false;
+}
+}  // namespace
+
+size_t AnfRuntimeAlgorithm::GetOutputElementNum(const AnfNodePtr &node) {
+  if (node->abstract() != nullptr && IsTupleHasDynamicSequence(node->abstract())) {
+    return common::AnfAlgo::GetOutputNumByAbstract(node->abstract());
+  }
+  return AnfUtils::GetOutputTensorNum(node);
+}
 
 size_t AnfRuntimeAlgorithm::GetOutputTensorMemSize(const AnfNodePtr &node, size_t output_index) {
   MS_EXCEPTION_IF_NULL(node);
@@ -1208,7 +1247,7 @@ void AnfRuntimeAlgorithm::InferShape(const CNodePtr &node, std::map<uint32_t, te
         auto real_abs = real_input->abstract();
         if (real_abs->isa<abstract::AbstractTensor>()) {
           real_abs->set_value(tensor_ptr);
-        } else if (real_abs->isa<abstract::AbstractTuple>()) {
+        } else if (real_abs->isa<abstract::AbstractTuple>() && (!common::AnfAlgo::IsDynamicSequence(real_input))) {
           auto tuple_get_item_index = common::AnfAlgo::GetTupleGetItemOutIndex(cnode_input->cast<CNodePtr>());
           auto abstract_tuple = real_abs->cast<abstract::AbstractTuplePtr>();
           MS_EXCEPTION_IF_NULL(abstract_tuple);
@@ -1665,5 +1704,16 @@ size_t AnfAlgo::GetInputElementNum(const AnfNodePtr &node) {
     }
   }
   return element_num;
+}
+
+void AnfAlgo::DisableDynamicLen(const AnfNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(node);
+  if (node->abstract() != nullptr && node->abstract()->isa<abstract::AbstractSequence>()) {
+    const auto &tuple_abs = node->abstract()->cast<abstract::AbstractSequencePtr>();
+    MS_EXCEPTION_IF_NULL(tuple_abs);
+    if (tuple_abs->dynamic_len()) {
+      tuple_abs->set_dynamic_len(false);
+    }
+  }
 }
 }  // namespace mindspore::session

@@ -198,7 +198,7 @@ void DeviceAddressUtils::CreateValueNodeDeviceAddress(const DeviceContext *devic
 
     const auto &node_value = value_node->value();
     MS_EXCEPTION_IF_NULL(node_value);
-    if (node_value->isa<tensor::Tensor>() || node_value->isa<ValueTuple>()) {
+    if (node_value->isa<tensor::Tensor>() || node_value->isa<ValueTuple>() || node_value->isa<Scalar>()) {
       CreateDeviceAddressForTensorValue(device_context, node_value, 0, value_node);
     } else if (node_value->isa<StringImm>()) {
       auto value = GetValue<std::string>(node_value);

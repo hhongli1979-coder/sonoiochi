@@ -128,5 +128,6 @@ class ScalarToTensorInfer : public abstract::OpInferBase {
   }
 };
 MIND_API_OPERATOR_IMPL(ScalarToTensor, BaseOperator);
+REGISTER_PRIMITIVE_OP_INFER_IMPL(ScalarToTensor, prim::kPrimScalarToTensor, ScalarToTensorInfer, true);
 }  // namespace ops
 }  // namespace mindspore

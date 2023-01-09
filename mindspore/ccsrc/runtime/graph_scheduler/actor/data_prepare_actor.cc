@@ -328,6 +328,31 @@ void DataPrepareActor::Init() {
   }
 }
 
+namespace {
+std::vector<ShapeVector> TupleShapeToShapeVector(const abstract::BaseShapePtr &base_shape) {
+  MS_EXCEPTION_IF_NULL(base_shape);
+  if (base_shape->isa<abstract::Shape>()) {
+    const auto &shape = base_shape->cast<abstract::ShapePtr>();
+    MS_EXCEPTION_IF_NULL(shape);
+    return {shape->shape()};
+  } else if (base_shape->isa<abstract::TupleShape>()) {
+    const auto &tuple_shape = base_shape->cast<abstract::TupleShapePtr>();
+    MS_EXCEPTION_IF_NULL(tuple_shape);
+    if (tuple_shape->size() == 0) {
+      return {};
+    }
+    auto element_base_shape = (*tuple_shape)[0];
+    if (element_base_shape->isa<abstract::Shape>()) {
+      const auto &element_shape = element_base_shape->cast<abstract::ShapePtr>();
+      MS_EXCEPTION_IF_NULL(element_shape);
+      return std::vector<ShapeVector>(tuple_shape->size(), element_shape->shape());
+    }
+  }
+  MS_LOG(WARNING) << "Invalid tuple shape:" << base_shape->ToString();
+  return {};
+}
+}  // namespace
+
 void DataPrepareActor::UpdateDynamicShape(const AnfNodePtr &input_node, const TensorPtr &input_tensor) const {
   MS_EXCEPTION_IF_NULL(input_node);
   if (input_tensor == nullptr) {
@@ -343,10 +368,16 @@ void DataPrepareActor::UpdateDynamicShape(const AnfNodePtr &input_node, const Te
   if (!input_param->has_dynamic_shape()) {
     return;
   }
-
-  auto shape = input_tensor->shape();
-  common::AnfAlgo::SetOutputInferTypeAndShape({common::AnfAlgo::GetOutputInferDataType(input_node, 0)}, {shape},
-                                              input_node.get());
+  std::vector<TypeId> types = {common::AnfAlgo::GetOutputInferDataType(input_node, 0)};
+  std::vector<ShapeVector> shapes = {input_tensor->shape()};
+  if (input_tensor->base_shape_ptr() != nullptr && input_tensor->base_shape_ptr()->isa<abstract::TupleShape>()) {
+    shapes = TupleShapeToShapeVector(input_tensor->base_shape_ptr());
+    types = std::vector(shapes.size(), input_tensor->data_type());
+    common::AnfAlgo::SetScalarTupleOutputInferType(types, input_node);
+    return;
+  }
+  AnfAlgo::DisableDynamicLen(input_node);
+  common::AnfAlgo::SetOutputInferTypeAndShape(types, shapes, input_node.get());
 }
 
 void DataPrepareActor::UpdateDeviceAddressForDataNode(const AnfNodePtr &input_node, const TensorPtr &input_tensor,
@@ -714,7 +745,7 @@ void DataPrepareActor::PrepareDataForValueNode(const ValueNodePtr &node, const A
   auto &node_value = node->value();
   MS_EXCEPTION_IF_NULL(node_value);
 
-  if (node_value->isa<tensor::Tensor>() || node_value->isa<ValueTuple>()) {
+  if (node_value->isa<tensor::Tensor>() || node_value->isa<ValueTuple>() || node_value->isa<Scalar>()) {
     //  The branch processing that value type is tensor.
     PrepareDataForValueNodeTensor(node, node_value, front_node, device_context, context);
   } else if (node_value->isa<StringImm>()) {

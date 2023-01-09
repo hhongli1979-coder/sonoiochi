@@ -53,10 +53,19 @@ AbstractBasePtr SliceInferInner(const PrimitivePtr &primitive, const std::vector
   MS_EXCEPTION_IF_NULL(end_abs);
   auto step_abs = input_args[step_index];
   MS_EXCEPTION_IF_NULL(step_abs);
+
+  // all value is known
   if (start_abs->BuildValue() != kAnyValue && end_abs->BuildValue() != kAnyValue &&
       step_abs->BuildValue() != kAnyValue) {
-    MS_EXCEPTION(ValueError) << "For '" << prim_name << "', the input sequence should be dynamic length sequence or "
-                             << "at least one of the start/end/step should be variable, but got all constant.";
+    int start_v = GetValue<int>(start_abs->BuildValue());
+    int end_v = GetValue<int>(end_abs->BuildValue());
+    int step_v = GetValue<int>(step_abs->BuildValue());
+    int len = seq_abs->elements().size();
+    int output_size = SequenceSliceGetOutputSize(start_v, end_v, step_v, len);
+    abstract::AbstractBasePtrList abs{};
+    abs.push_back(std::make_shared<abstract::AbstractScalar>((int64_t)output_size));
+    auto ret = std::make_shared<abstract::AbstractTuple>(abs);
+    return ret;
   }
   auto ret = seq_abs->Clone()->cast<abstract::AbstractSequencePtr>();
   ret->CheckAndConvertToDynamicLenSequence();

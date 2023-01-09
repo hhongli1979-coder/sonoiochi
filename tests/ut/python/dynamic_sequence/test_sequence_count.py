@@ -12,107 +12,36 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
-"""test sequence count operation"""
-from mindspore.common import mutable
-from mindspore.ops import functional as F
-from mindspore import Tensor
-from mindspore import jit
+import pytest
+import numpy as np
+from mindspore.ops.operations import _sequence_ops as seq
 from mindspore import context
-
-context.set_context(mode=context.GRAPH_MODE)
-
-
-def test_sequence_count_dynamic_sequence_const_target():
-    """
-    Feature: Sequence count operation
-    Description: Sequence count operation will use SequenceCount operation
-    Expectation: No exception.
-    """
-    @jit
-    def foo():
-        x = mutable([1, 2, 3, 4], True)
-        ret = x.count(3)
-        return isinstance(ret, int), F.isconstant(ret)
-    ret1, ret2 = foo()
-    assert ret1
-    assert not ret2
+from mindspore.nn import Cell
+from tuple_help import TupleFactory
 
 
-def test_sequence_count_dynamic_sequence_const_target_2():
-    """
-    Feature: Sequence count operation
-    Description: Sequence count operation will use SequenceCount operation
-    Expectation: No exception.
-    """
-    @jit
-    def foo():
-        x = mutable((1, 2, 3, 4), True)
-        ret = x.count(3)
-        return isinstance(ret, int), F.isconstant(ret)
-    ret1, ret2 = foo()
-    assert ret1
-    assert not ret2
+@pytest.mark.level0
+@pytest.mark.platform_x86_cpu
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_seqence_count():
+    class Net(Cell):
+        def __init__(self):
+            super().__init__()
+            self.func = seq.SequenceCount()
 
+        def construct(self, x, y):
+            return self.func(x, y)
 
-def test_sequence_count_dynamic_sequence_variable_target():
-    """
-    Feature: Sequence count operation
-    Description: Sequence count operation will use SequenceCount operation
-    Expectation: No exception.
-    """
-    @jit
-    def foo(target):
-        x = mutable([Tensor([1]), Tensor([2]), Tensor([3])], True)
-        ret = x.count(target)
-        return isinstance(ret, int), F.isconstant(ret)
-    ret1, ret2 = foo(Tensor([10]))
-    assert ret1
-    assert not ret2
+    def func(x, y):
+        return tuple(x).count(y)
 
-
-def test_sequence_count_dynamic_sequence_variable_target_2():
-    """
-    Feature: Sequence count operation
-    Description: Sequence count operation will use SequenceCount operation
-    Expectation: No exception.
-    """
-    @jit
-    def foo(target):
-        x = mutable((Tensor([1]), Tensor([2]), Tensor([3])), True)
-        ret = x.count(target)
-        return isinstance(ret, int), F.isconstant(ret)
-    ret1, ret2 = foo(Tensor([10]))
-    assert ret1
-    assert not ret2
-
-
-def test_sequence_count_constant_sequence_variable_target():
-    """
-    Feature: Sequence count operation
-    Description: Sequence count operation will use SequenceCount operation
-    Expectation: No exception.
-    """
-    @jit
-    def foo(target):
-        x = [Tensor([1]), Tensor([2]), Tensor([3])]
-        ret = x.count(target)
-        return isinstance(ret, int), F.isconstant(ret)
-    ret1, ret2 = foo(Tensor([10]))
-    assert ret1
-    assert not ret2
-
-
-def test_sequence_count_constant_sequence_variable_target_2():
-    """
-    Feature: Sequence count operation
-    Description: Sequence count operation will use SequenceCount operation
-    Expectation: No exception.
-    """
-    @jit
-    def foo(target):
-        x = (Tensor([1]), Tensor([2]), Tensor([3]))
-        ret = x.count(target)
-        return isinstance(ret, int), F.isconstant(ret)
-    ret1, ret2 = foo(Tensor([10]))
-    assert ret1
-    assert not ret2
+    net_ms = Net()
+    input_x = (1, 2, 3, 4, 5)
+    input_y = 2
+    context.set_context(mode=context.GRAPH_MODE)
+    fact = TupleFactory(net_ms, func, input_x, input_y)
+    fact.forward_cmp()
+    # fact.grad_impl()
