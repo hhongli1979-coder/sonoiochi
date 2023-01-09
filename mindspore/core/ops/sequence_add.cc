@@ -66,9 +66,13 @@ AbstractBasePtr SequenceAddInferInner(const PrimitivePtr &primitive, const std::
 
   // all of elements is known
   if (!input_1->dynamic_len() && !input_2->dynamic_len()) {
-    int res_length = input_1->size() + input_2->size();
-    abstract::AbstractBasePtrList abs{};
-    abs.push_back(std::make_shared<abstract::AbstractScalar>(res_length));
+    abstract::AbstractBasePtrList abs;
+    for (size_t i = 0; i < input_1->size(); i++) {
+      abs.push_back(input_1->elements()[i]);
+    }
+    for (size_t i = 0; i < input_2->size(); i++) {
+      abs.push_back(input_2->elements()[i]);
+    }
     auto ret = std::make_shared<abstract::AbstractTuple>(abs);
     return ret;
   }

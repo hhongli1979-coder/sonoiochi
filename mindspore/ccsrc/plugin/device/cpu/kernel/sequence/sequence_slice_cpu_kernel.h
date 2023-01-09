@@ -36,7 +36,7 @@ class SequenceSliceCpuKernelMod : public NativeCpuKernelMod {
             const std::vector<KernelTensorPtr> &outputs) override;
 
   bool Launch(const std::vector<KernelTensorPtr> &inputs, const std::vector<KernelTensorPtr> &outputs,
-              const std::vector<AddressPtr> &workspace, void *stream_ptr) override;
+              const std::vector<AddressPtr> &workspace) override;
 
   int Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
              const std::vector<KernelTensorPtr> &outputs, const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost);

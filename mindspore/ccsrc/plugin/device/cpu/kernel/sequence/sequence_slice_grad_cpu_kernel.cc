@@ -126,7 +126,7 @@ bool SequenceSliceGradCpuKernelMod::LaunchKernel(const std::vector<KernelTensorP
 
 bool SequenceSliceGradCpuKernelMod::Launch(const std::vector<KernelTensorPtr> &inputs,
                                            const std::vector<KernelTensorPtr> &outputs,
-                                           const std::vector<AddressPtr> &workspace, void *stream_ptr) {
+                                           const std::vector<AddressPtr> &workspace) {
   CHECK_KERNEL_INPUTS_NUM(inputs.size(), kSequenceSliceGradInputNum, kernel_name_);
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kSequenceSliceGradOutputNum, kernel_name_);
   return kernel_func_(this, inputs, outputs, workspace);
