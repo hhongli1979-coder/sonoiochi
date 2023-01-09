@@ -268,11 +268,12 @@ constexpr auto kSequenceSlice = "SequenceSlice";
 constexpr auto kSequenceSliceStItem = "SequenceSliceSetItem";
 constexpr auto kSequenceLen = "SequenceLen";
 constexpr auto kSequenceZerosLike = "SequenceZerosLike";
-constexpr auto kMakeRange = "MakeRange";e
+constexpr auto kMakeRange = "MakeRange";
 constexpr auto kSequenceAddOffset = "SequenceAddOffset";
 constexpr auto kSequenceSliceGrad = "SequenceSliceGrad";
 constexpr auto kRealTupleSetItem = "RealTupleSetItem";
 constexpr auto kRealListSetItem = "RealListSetItem";
+constexpr auto kSequenceSliceSetItem = "SequenceSliceSetItem";
 
 // NN
 constexpr auto kFractionalMaxPoolWithFixedKsize = "FractionalMaxPoolWithFixedKsize";
