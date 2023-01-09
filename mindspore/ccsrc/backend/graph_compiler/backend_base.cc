@@ -153,7 +153,7 @@ TensorPtr SequenceToTensor(const ValuePtr &value) {
   }
   const auto &sequence_value = value->cast<ValueSequencePtr>();
   const auto &values = sequence_value->value();
-  if (values.empty() || values[0] == nullptr) {
+  if (values.empty() || values[0] == nullptr || (!values[0]->isa<Scalar>())) {
     MS_LOG(WARNING) << "Empty sequence in sequence value:" << value->ToString();
     return std::make_shared<tensor::Tensor>();
   }
@@ -164,7 +164,7 @@ TensorPtr SequenceToTensor(const ValuePtr &value) {
   } else if (values[0]->type()->type_id() == TypeId::kNumberTypeInt32) {
     tensor = std::make_shared<tensor::Tensor>(GetValue<std::vector<int32_t>>(value), values[0]->type());
   } else {
-    tensor = std::make_shared<tensor::Tensor>();
+    MS_LOG(EXCEPTION) << "Invalid tuple type:" << values[0]->type()->type_id() << " for value:" << value->ToString();
   }
   MS_EXCEPTION_IF_NULL(tensor);
   const auto &element_shape = std::make_shared<abstract::Shape>(ShapeVector({1}));

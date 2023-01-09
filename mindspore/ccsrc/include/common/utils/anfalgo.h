@@ -129,6 +129,7 @@ class COMMON_EXPORT AnfAlgo {
   // set infer shapes and types of anf node
   static void SetOutputInferTypeAndShape(const std::vector<TypeId> &types, const std::vector<ShapeVector> &shapes,
                                          AnfNode *node);
+  static void SetScalarTupleOutputInferType(const std::vector<TypeId> &types, const AnfNodePtr &node);
   // get and set output shape ptr
   static abstract::BaseShapePtr GetOutputDetailShape(const AnfNodePtr &node, size_t output_idx);
   static abstract::BaseShapePtr GetPrevNodeOutputDetailShape(const AnfNodePtr &node, size_t input_idx);

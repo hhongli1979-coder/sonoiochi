@@ -373,6 +373,8 @@ void DataPrepareActor::UpdateDynamicShape(const AnfNodePtr &input_node, const Te
   if (input_tensor->base_shape_ptr() != nullptr && input_tensor->base_shape_ptr()->isa<abstract::TupleShape>()) {
     shapes = TupleShapeToShapeVector(input_tensor->base_shape_ptr());
     types = std::vector(shapes.size(), input_tensor->data_type());
+    common::AnfAlgo::SetScalarTupleOutputInferType(types, input_node);
+    return;
   }
   AnfAlgo::DisableDynamicLen(input_node);
   common::AnfAlgo::SetOutputInferTypeAndShape(types, shapes, input_node.get());
