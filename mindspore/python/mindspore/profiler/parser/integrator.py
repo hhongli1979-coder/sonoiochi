@@ -61,6 +61,7 @@ class Integrator:
     _aicore_trace_data = []
 
     def __init__(self, profiling_dir, device_id):
+        csv.field_size_limit(sys.maxsize)
         self._profiling_dir = profiling_dir
         self._device_id = device_id
         self._op_time_cache = {}
