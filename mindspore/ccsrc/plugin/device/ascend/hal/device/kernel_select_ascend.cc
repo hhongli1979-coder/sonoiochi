@@ -466,7 +466,8 @@ void SetCastAndWeightFormat(const CNodePtr &kernel_node) {
   AnfAlgo::SetSelectKernelBuildInfo(info_builder->Build(), kernel_node.get());
 }
 
-void SetWeightFormat(const AnfNodePtr &real_input_node, std::vector<string> output_format, const CNodePtr &kernel_node,
+void SetWeightFormat(const AnfNodePtr &real_input_node, std::vector<string> output_format,
+                     const std::vector<kernel::KernelObjectType> object_type, const CNodePtr &kernel_node,
                      size_t input_index, bool force_fresh = false) {
   MS_EXCEPTION_IF_NULL(real_input_node);
   if (real_input_node->isa<CNode>()) {
@@ -509,17 +510,20 @@ void SetWeightFormat(const AnfNodePtr &real_input_node, std::vector<string> outp
       builder->SetOutputsFormat(output_format);
       std::vector<TypeId> output_type = {selected_kernel_info->GetInputDeviceType(input_index)};
       builder->SetOutputsDeviceType(output_type);
+      builder->SetOutputsKernelObjectType(object_type);
       AnfAlgo::SetSelectKernelBuildInfo(builder->Build(), real_input_node.get());
     } else {
       builder->SetOutputsFormat(output_format);
       std::vector<TypeId> output_type = {common::AnfAlgo::GetOutputInferDataType(real_input_node, 0)};
       builder->SetOutputsDeviceType(output_type);
+      builder->SetOutputsKernelObjectType(object_type);
       AnfAlgo::SetSelectKernelBuildInfo(builder->Build(), real_input_node.get());
     }
   }
 }
 
-bool RefreshCastAndParamWeightFormat(const AnfNodePtr &input_node, const string &format) {
+bool RefreshCastAndParamWeightFormat(const AnfNodePtr &input_node, const string &format,
+                                     const kernel::KernelObjectType &object_type) {
   MS_EXCEPTION_IF_NULL(input_node);
   if (MsContext::GetInstance()->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode) {
     return false;
@@ -543,9 +547,11 @@ bool RefreshCastAndParamWeightFormat(const AnfNodePtr &input_node, const string 
   MS_EXCEPTION_IF_NULL(info_builder);
   info_builder->SetInputsFormat({format});
   info_builder->SetOutputsFormat({format});
+  info_builder->SetInputsKernelObjectType({object_type});
+  info_builder->SetOutputsKernelObjectType({object_type});
   AnfAlgo::SetSelectKernelBuildInfo(info_builder->Build(), cast_node.get());
   auto cast_input_node = common::AnfAlgo::VisitKernel(common::AnfAlgo::GetInputNode(cast_node, 0), 0);
-  SetWeightFormat(cast_input_node.first, {format}, cast_node, 0, true);
+  SetWeightFormat(cast_input_node.first, {format}, {object_type}, cast_node, 0, true);
   return true;
 }
 
@@ -757,13 +763,14 @@ void ResetPreFixedFormat(const CNodePtr &kernel_node, kernel::KernelBuildInfoPtr
 }  // namespace
 
 void RefreshInputParameter(const CNodePtr &kernel_node, const AnfNodePtr &input_kernel_node,
-                           const std::string &input_format, size_t input_index) {
+                           const std::string &input_format, const kernel::KernelObjectType &object_type,
+                           size_t input_index) {
   auto input_with_index = common::AnfAlgo::VisitKernelWithReturnType(input_kernel_node, 0);
   MS_EXCEPTION_IF_NULL(input_with_index.first);
   auto real_input_node = input_with_index.first;
   MS_EXCEPTION_IF_NULL(real_input_node);
   // if (RefreshCastAndParamWeightFormat(real_input_node, selected_kernel_info->GetInputFormat(input_index))) {
-  if (RefreshCastAndParamWeightFormat(real_input_node, input_format)) {
+  if (RefreshCastAndParamWeightFormat(real_input_node, input_format, object_type)) {
     return;
   }
   if (real_input_node->isa<Parameter>() && !common::AnfAlgo::IsParameterWeight(real_input_node->cast<ParameterPtr>())) {
@@ -772,7 +779,8 @@ void RefreshInputParameter(const CNodePtr &kernel_node, const AnfNodePtr &input_
   // auto refresh_format = selected_kernel_info->GetInputFormat(input_index);
   // std::vector<std::string> output_format = {refresh_format};
   std::vector<std::string> output_format = {input_format};
-  SetWeightFormat(real_input_node, output_format, kernel_node, input_index);
+  std::vector<kernel::KernelObjectType> output_object_type = {object_type};
+  SetWeightFormat(real_input_node, output_format, output_object_type, kernel_node, input_index);
   return;
 }
 
@@ -794,7 +802,7 @@ void SetTensorDeviceInfo(const CNodePtr &kernel_node) {
         for (size_t tuple_index = 0; tuple_index < tuple_unfold_input_tensor_num; ++tuple_index) {
           auto maketuple_input_node = common::AnfAlgo::GetInputNode(input_cnode, tuple_index);
           RefreshInputParameter(kernel_node, maketuple_input_node, selected_kernel_info->GetInputFormat(real_input_num),
-                                real_input_num);
+                                selected_kernel_info->GetInputKernelObjectType(real_input_num), real_input_num);
           ++real_input_num;
         }
       } else {
@@ -802,7 +810,7 @@ void SetTensorDeviceInfo(const CNodePtr &kernel_node) {
       }
     } else {
       RefreshInputParameter(kernel_node, input_kernel_node, selected_kernel_info->GetInputFormat(real_input_num),
-                            real_input_num);
+                            selected_kernel_info->GetInputKernelObjectType(real_input_num), real_input_num);
       real_input_num++;
     }
   }
