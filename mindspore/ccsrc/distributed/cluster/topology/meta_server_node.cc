@@ -93,7 +93,9 @@ bool MetaServerNode::Finalize(bool force) {
     // Stop the topo monitor thread.
     enable_monitor_ = false;
     if (topo_monitor_.joinable()) {
+      MS_LOG(WARNING) << "lzylog begin topo_monitor_ join_";
       topo_monitor_.join();
+      MS_LOG(WARNING) << "lzylog end topo_monitor_ join_";
     }
     if (force) {
       MS_LOG(INFO) << "The meta server node is forced to finalized.";

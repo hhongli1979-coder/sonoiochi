@@ -227,7 +227,9 @@ void SSLClient::StopCheckCertTime() {
   is_ready_ = true;
   cond_.notify_all();
   if (check_time_thread_ != nullptr) {
+    MS_LOG(WARNING) << "lzylog begin check_time_thread_ join_";
     check_time_thread_->join();
+    MS_LOG(WARNING) << "lzylog end check_time_thread_ join_";
   }
 }
 

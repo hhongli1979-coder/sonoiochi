@@ -79,9 +79,13 @@ TaskExecutor::~TaskExecutor() {
   }
   cv_.notify_all();
   for (auto &t : working_threads_) {
+    MS_LOG(WARNING) << "lzylog begin t join_";
     t.join();
+    MS_LOG(WARNING) << "lzylog end t join_";
   }
+  MS_LOG(WARNING) << "lzylog begin notify_thread_ join_";
   notify_thread_.join();
+  MS_LOG(WARNING) << "lzylog end notify_thread_ join_";
 }
 }  // namespace core
 }  // namespace ps

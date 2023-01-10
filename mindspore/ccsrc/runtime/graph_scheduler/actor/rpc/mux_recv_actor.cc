@@ -27,21 +27,33 @@ void MuxRecvActor::SetMessageHandler() {
 }
 
 MessageBase *MuxRecvActor::HandleMessage(MessageBase *const msg) {
+  MS_LOG(WARNING) << "lzylog HandleMessage 1: " << msg << " , finalized_: " << finalized_;
   // Block the message handler if the context is invalid.
   std::unique_lock<std::mutex> lock(context_mtx_);
-  context_cv_.wait(lock, [this] { return is_context_valid_; });
+  MS_LOG(WARNING) << "lzylog HandleMessage 2: " << msg << " , finalized_: " << finalized_;
+  context_cv_.wait(lock, [this] { return is_context_valid_ || is_exception_thrown_ || finalized_; });
+  MS_LOG(WARNING) << "lzylog HandleMessage 3; ";
+  if (is_exception_thrown_) {
+    MS_LOG(WARNING) << "Mux recv actor stops waiting for op_context at exception.";
+    return distributed::rpc::NULL_MSG;
+  }
   lock.unlock();
+  MS_LOG(WARNING) << "lzylog HandleMessage 4: " << msg << " , finalized_: " << finalized_;
   // Once recv actor is launched, lock the context so that the next step's recv will not be launched in advance.
   ResetOpcontext();
+  MS_LOG(WARNING) << "lzylog HandleMessage 5: " << msg << " , finalized_: " << finalized_;
 
   if (finalized_ || msg == nullptr || op_context_ == nullptr) {
+    MS_LOG(WARNING) << "lzylog HandleMessage 6: " << msg << " , finalized_: " << finalized_;
     return distributed::rpc::NULL_MSG;
   }
 
   // Save from actor url.
   from_actor_aid_ = msg->From();
 
+  MS_LOG(WARNING) << "lzylog HandleMessage 7: " << msg << " , finalized_: " << finalized_;
   ActorDispatcher::Send(GetAID(), &MuxRecvActor::RunOpInterProcessData, msg, op_context_);
+  MS_LOG(WARNING) << "lzylog HandleMessage 8: " << msg << " , finalized_: " << finalized_;
   return distributed::rpc::NULL_MSG;
 }
 
@@ -91,12 +103,14 @@ void MuxRecvActor::ParseFinalizeReqData(size_t data_len, const MessageBase *cons
 }
 
 void MuxRecvActor::Finalize() {
+  MS_LOG(WARNING) << "lzylog begin finalize mux recv";
   std::unique_lock<std::mutex> lock(context_mtx_);
   finalized_ = true;
   is_context_valid_ = true;
 
   op_context_ = nullptr;
   context_cv_.notify_all();
+  MS_LOG(WARNING) << "lzylog end finalize mux recv";
 }
 }  // namespace runtime
 }  // namespace mindspore

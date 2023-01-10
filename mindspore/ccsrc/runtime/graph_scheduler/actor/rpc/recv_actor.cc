@@ -29,8 +29,11 @@ namespace mindspore {
 namespace runtime {
 RecvActor::~RecvActor() {
   if (server_) {
+    MS_LOG(WARNING) << "lzylog begin finalize recv actor";
     try {
+      MS_LOG(WARNING) << "lzylog begin finalize tcp server";
       server_->Finalize();
+      MS_LOG(WARNING) << "lzylog end finalize tcp server";
     } catch (const std::exception &) {
       MS_LOG(ERROR) << "Failed to finalize for tcp server in recv actor.";
     }

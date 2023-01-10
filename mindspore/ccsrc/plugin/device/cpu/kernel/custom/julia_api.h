@@ -187,7 +187,9 @@ class JuliaAPI {
     c_.notify_one();
     // join the julia thread
     if (t_.joinable()) {
+      MS_LOG(WARNING) << "lzylog begin t join_";
       t_.join();
+      MS_LOG(WARNING) << "lzylog end t join_";
     }
   }
 
