@@ -19,22 +19,48 @@ from mindspore.ops.op_info_register import op_info_register, TBERegOp, DataType
 strided_slice_d_op_info = TBERegOp("StridedSlice") \
     .fusion_type("OPAQUE") \
     .async_flag(False) \
-    .binfile_name("strided_slice_d.so") \
+    .binfile_name("strided_slice.so") \
     .compute_cost(10) \
-    .kernel_name("strided_slice_d") \
+    .kernel_name("strided_slice") \
     .partial_flag(True) \
-    .attr("begin", "optional", "listInt", "all") \
-    .attr("end", "optional", "listInt", "all") \
-    .attr("strides", "optional", "listInt", "all", "None") \
     .attr("begin_mask", "required", "int", "all") \
     .attr("end_mask", "required", "int", "all") \
     .attr("ellipsis_mask", "required", "int", "all") \
     .attr("new_axis_mask", "required", "int", "all") \
     .attr("shrink_axis_mask", "required", "int", "all") \
     .input(0, "x", False, "required", "all") \
+    .input(1, "begin", False, "required", "all", "optional") \
+    .input(2, "end", False, "required", "all", "optional") \
+    .input(3, "strides", False, "required", "all", "optional") \
     .output(0, "y", False, "required", "all") \
-    .is_dynamic_format(True) \
-    .dtype_format(DataType.None_None, DataType.None_None) \
+    .dtype_format(DataType.F16_Default, DataType.I32_Default, DataType.I32_Default, DataType.I32_Default,
+                  DataType.F16_Default) \
+    .dtype_format(DataType.F32_Default, DataType.I32_Default, DataType.I32_Default, DataType.I32_Default,
+                  DataType.F32_Default) \
+    .dtype_format(DataType.U8_Default, DataType.I32_Default, DataType.I32_Default, DataType.I32_Default,
+                  DataType.U8_Default) \
+    .dtype_format(DataType.I8_Default, DataType.I32_Default, DataType.I32_Default, DataType.I32_Default,
+                  DataType.I8_Default) \
+    .dtype_format(DataType.I16_Default, DataType.I32_Default, DataType.I32_Default, DataType.I32_Default,
+                  DataType.I16_Default) \
+    .dtype_format(DataType.I32_Default, DataType.I32_Default, DataType.I32_Default, DataType.I32_Default,
+                  DataType.I32_Default) \
+    .dtype_format(DataType.BOOL_Default, DataType.I32_Default, DataType.I32_Default, DataType.I32_Default,
+                  DataType.BOOL_Default) \
+    .dtype_format(DataType.F16_Default, DataType.I64_Default, DataType.I64_Default, DataType.I64_Default,
+                  DataType.F16_Default) \
+    .dtype_format(DataType.F32_Default, DataType.I64_Default, DataType.I64_Default, DataType.I64_Default,
+                  DataType.F32_Default) \
+    .dtype_format(DataType.U8_Default, DataType.I64_Default, DataType.I64_Default, DataType.I64_Default,
+                  DataType.U8_Default) \
+    .dtype_format(DataType.I8_Default, DataType.I64_Default, DataType.I64_Default, DataType.I64_Default,
+                  DataType.I8_Default) \
+    .dtype_format(DataType.I16_Default, DataType.I64_Default, DataType.I64_Default, DataType.I64_Default,
+                  DataType.I16_Default) \
+    .dtype_format(DataType.I32_Default, DataType.I64_Default, DataType.I64_Default, DataType.I64_Default,
+                  DataType.I32_Default) \
+    .dtype_format(DataType.BOOL_Default, DataType.I64_Default, DataType.I64_Default, DataType.I64_Default,
+                  DataType.BOOL_Default) \
     .get_op_info()
 
 
