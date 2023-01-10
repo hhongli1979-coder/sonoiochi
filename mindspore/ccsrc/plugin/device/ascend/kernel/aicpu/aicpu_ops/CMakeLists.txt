@@ -87,5 +87,7 @@ if(EXISTS ${CMAKE_C_COMPILER} AND EXISTS ${CMAKE_CXX_COMPILER})
     include_directories(${CMAKE_CURRENT_SOURCE_DIR}/cpu_kernel/utils)
     include_directories(${CMAKE_CURRENT_SOURCE_DIR}/cpu_kernel/)
     add_subdirectory(cpu_kernel)
-
+else()
+    message("There is no cross compiler, please confirm whether to install the toolkit package.
+             The libmindspore_aicpu_kernels.so and libmindspore_cpu_kernels.so isn't compiled.")
 endif()
