@@ -31,16 +31,20 @@ def test_real_make_tuple():
             super().__init__()
             self.func = seq.RealMakeTuple()
 
-        def construct(self, x, y):
-            return self.func(x, y)
+        def construct(self, *x):
+            return self.func(*x)
 
-    def func(x, y):
-        return tuple(x).count(y)
+    def func(*x):
+        make_tuple = ()
+        for item in x:
+            make_tuple = make_tuple + (item, )
+        return make_tuple
 
     net_ms = Net()
-    input_x = (1, 2, 3, 4, 5)
+    input_x = 1
     input_y = 2
+    input_z = 3
     context.set_context(mode=context.GRAPH_MODE, device_target="CPU")
-    fact = TupleFactory(net_ms, func, input_x, input_y)
+    fact = TupleFactory(net_ms, func, input_x, input_y, input_z)
     fact.forward_cmp()
     # fact.grad_impl()

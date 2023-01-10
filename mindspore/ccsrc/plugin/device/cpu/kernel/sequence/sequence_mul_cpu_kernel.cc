@@ -69,7 +69,7 @@ bool SequenceMulCpuKernelMod::LaunchKernel(const std::vector<KernelTensorPtr> &i
     if (cp_ret != EOK) {
       MS_LOG(EXCEPTION) << "For " << kernel_name_ << ", memcpy error, errorno: " << cp_ret;
     }
-    offset += input_x_size;
+    offset += (input_x_size / sizeof(T));
   }
   return true;
 }
