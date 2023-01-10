@@ -158,6 +158,9 @@ ShapeVector KernelTensor::GetShapeVector() const {
 }
 
 ShapeVector KernelTensor::GetMaxShape() const {
+  if (meta_type_ != kObjectTypeTensorType) {
+    return {};
+  }
   auto base_shape_ptr = GetBaseShape();
   if (base_shape_ptr == nullptr || !base_shape_ptr->isa<abstract::Shape>()) {
     return {};
@@ -232,6 +235,9 @@ void KernelTensor::SetShapeVector(const std::vector<int64_t> &shape) {
 }
 
 abstract::BaseShapePtr KernelTensor::GetBaseShape() const {
+  if (meta_type_ != kObjectTypeTensorType) {
+    return nullptr;
+  }
   const TensorInfo &info = std::get<TensorInfo>(meta_);
   if (info.base_ == nullptr) {
     return nullptr;
