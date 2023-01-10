@@ -13,17 +13,12 @@
 # limitations under the License.
 # ============================================================================
 import pytest
-import numpy as np
 from mindspore.common import mutable
-import mindspore.common.dtype as mstype
 from mindspore.ops.operations import _sequence_ops as seq
-import mindspore.ops.operations as P
 from mindspore import context
-from mindspore import Tensor
 from mindspore.nn import Cell
 
-context.set_context(mode=context.GRAPH_MODE,
-                    device_target="CPU", save_graphs=True)
+context.set_context(mode=context.GRAPH_MODE, device_target="CPU")
 
 
 class Net(Cell):
@@ -33,14 +28,6 @@ class Net(Cell):
 
     def construct(self, x):
         return self.zeros_like(x)
-
-
-def dyn_case():
-    x = mutable((1, 2, 3), True)
-    expect_x = (0, 0, 0)
-    net = Net()
-    res_x = net(x)
-    assert expect_x == res_x
 
 
 @pytest.mark.level0
@@ -53,4 +40,8 @@ def test_seq_zeros_like():
     Description: inputs is dynamic sequence.
     Expectation: the result match with numpy result
     """
-    dyn_case()
+    x = mutable((1, 2, 3), True)
+    expect_x = (0, 0, 0)
+    net = Net()
+    res_x = net(x)
+    assert expect_x == res_x

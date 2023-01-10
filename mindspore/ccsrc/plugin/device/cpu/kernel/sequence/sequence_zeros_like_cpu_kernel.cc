@@ -61,14 +61,6 @@ bool SequenceZerosLikeCpuKernelMod::LaunchKernel(const std::vector<KernelTensorP
 const std::vector<std::pair<KernelAttr, SequenceZerosLikeCpuKernelMod::KernelRunFunc>>
   &SequenceZerosLikeCpuKernelMod::GetFuncList() const {
   static const std::vector<std::pair<KernelAttr, SequenceZerosLikeCpuKernelMod::KernelRunFunc>> func_list = {
-    {KernelAttr().AddInputAttr(kObjectTypeList, kNumberTypeFloat32).AddOutputAttr(kObjectTypeList, kNumberTypeFloat32),
-     &SequenceZerosLikeCpuKernelMod::LaunchKernel<float>},
-    {KernelAttr().AddInputAttr(kObjectTypeList, kNumberTypeFloat64).AddOutputAttr(kObjectTypeList, kNumberTypeFloat64),
-     &SequenceZerosLikeCpuKernelMod::LaunchKernel<double>},
-    {KernelAttr().AddInputAttr(kObjectTypeList, kNumberTypeInt32).AddOutputAttr(kObjectTypeList, kNumberTypeInt32),
-     &SequenceZerosLikeCpuKernelMod::LaunchKernel<int>},
-    {KernelAttr().AddInputAttr(kObjectTypeList, kNumberTypeInt64).AddOutputAttr(kObjectTypeList, kNumberTypeInt64),
-     &SequenceZerosLikeCpuKernelMod::LaunchKernel<int64_t>},
     {KernelAttr()
        .AddInputAttr(kObjectTypeTuple, kNumberTypeFloat32)
        .AddOutputAttr(kObjectTypeTuple, kNumberTypeFloat32),

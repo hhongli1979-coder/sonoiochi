@@ -21,36 +21,29 @@ import mindspore.ops.operations as P
 from mindspore import context
 from mindspore import Tensor
 from mindspore.nn import Cell
+import mindspore
 
-context.set_context(mode=context.GRAPH_MODE,
-                    device_target="CPU", save_graphs=True)
+context.set_context(mode=context.GRAPH_MODE, device_target="CPU")
 
 
-class Net(Cell):
+class ShapeNet(Cell):
     def __init__(self, axis=0):
         super().__init__()
-        self.range = seq.MakeRange()
+        self.shape = mindspore.ops.shape
 
-    def construct(self):
-        x = mutable(1)
-        z = mutable(3)
-        return self.range(x, 10, z)
-
-
-def dyn_case():
-    expect_x = (1, 4, 7)
-    net = Net()
-    res_x = net()
-    assert expect_x == res_x
+    def construct(self, x):
+        return self.shape(x)
 
 
 @pytest.mark.level0
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu
 @pytest.mark.env_onecard
-def test_make_ranges():
-    """
-    Feature: test MakeRange.
-    Expectation: the result match with python result
-    """
-    dyn_case()
+def test_shape():
+    x = Tensor(np.random.randn(1, 2, 4).astype(np.float32))
+    dynx = Tensor(shape=(1, 2, None), dtype=mindspore.float32)
+    expect_x = (0, 0, 0)
+    net = ShapeNet()
+    net.set_inputs(dynx)
+    res_x = net(x)
+    assert expect_x == res_x

@@ -15,10 +15,8 @@
 import numpy as np
 import pytest
 
-import mindspore.common.dtype as mstype
 import mindspore.nn as nn
 from mindspore.ops.operations import _sequence_ops as seq
-import mindspore.ops as ops
 from mindspore import context, jit
 from mindspore.common import mutable
 
@@ -55,14 +53,10 @@ def test_seq_add():
     """
     x = mutable((1, 2, 3), True)
     y = mutable((4, 5, 6), True)
-    # expect = np.array([1, 2, 3, 4, 5, 6], dtype=np.float32)
     expect = (1, 2, 3, 4, 5, 6)
     net = NetAdd()
     res = net(x, y)
-    # rtol = 1.e-4
-    # atol = 1.e-4
     assert res == expect
-    # assert np.allclose(res.asnumpy(), expect, rtol, atol, equal_nan=True)
 
 
 @pytest.mark.level0
@@ -77,52 +71,7 @@ def test_seq_add_offset():
     """
     x = mutable((1, 2, 3), True)
     y = mutable((4, 5, 6), True)
-    # expect = np.array([1, 2, 3, 4, 5, 6], dtype=np.float32)
     expect = (0, 3)
     net = NetAddOffset()
     res = net(x, y)
-    assert res == expect
-
-
-@pytest.mark.level0
-@pytest.mark.platform_x86_cpu
-@pytest.mark.env_onecard
-def test_seq_add_list_jit():
-    """
-    Feature: Dynamic length sequence add operation(list).
-    Description: Addition including dynamic length sequence will use SequenceAdd operator
-    Expectation: get the correct result.
-    """
-
-    @jit
-    def seq_add():
-        a = mutable([1, 2, 3, 4], True)
-        b = mutable([1, 2, 3], True)
-        c = a + b
-        return c
-
-    res = seq_add()
-    expect = [1, 2, 3, 4, 1, 2, 3]
-    assert res == expect
-
-
-@pytest.mark.level0
-@pytest.mark.platform_x86_cpu
-@pytest.mark.env_onecard
-def test_seq_add_tuple_jit():
-    """
-    Feature: Dynamic length sequence add operation(tuple).
-    Description: Addition including dynamic length sequence will use SequenceAdd operator
-    Expectation: get the correct result.
-    """
-
-    @jit
-    def seq_add():
-        a = mutable((1, 2, 3, 4), True)
-        b = mutable((1, 2, 3), True)
-        c = a + b
-        return c
-
-    res = seq_add()
-    expect = (1, 2, 3, 4, 1, 2, 3)
     assert res == expect

@@ -489,7 +489,7 @@ class SequenceZerosLike(Primitive):
 
 class MakeRange(Primitive):
     r"""
-    Returns length of Sequence.
+    Creates a sequence of numbers in range [start, limit) with step size delta.
 
     .. note::
         This it is only for internal used.
@@ -518,3 +518,30 @@ class MakeRange(Primitive):
         """Initialize MakeRange"""
         self.init_prim_io_names(
             inputs=['start', 'limit', 'delta'], outputs=['output_data'])
+
+
+class SequenceLen(Primitive):
+    r"""
+    Returns length of Sequence.
+
+    .. note::
+        This it is only for internal used.
+        This primitive only have 'CPU' implementation, for other platform, it runs using heterogeneous.
+
+    Inputs:
+        - **sequence** (Union[List, Tuple]) - The sequence.
+
+    Outputs:
+        Integer, length of Sequence.
+
+    Raises:
+        TypeError: The 'sequence' is not list or tuple.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+    """
+    @prim_attr_register
+    def __init__(self):
+        """Initialize SequenceLen"""
+        self.init_prim_io_names(
+            inputs=['sequence'], outputs=['output_data'])

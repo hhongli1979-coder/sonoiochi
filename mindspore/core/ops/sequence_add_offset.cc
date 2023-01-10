@@ -31,13 +31,9 @@ AbstractBasePtr SequenceAddOffsetInferInner(const PrimitivePtr &primitive,
                                             const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
-  constexpr size_t input_len = 1;
+  constexpr size_t input_len = 2;
   constexpr size_t shapes_len = 2;
   (void)CheckAndConvertUtils::CheckInteger("input number", SizeToLong(input_args.size()), kEqual, input_len, prim_name);
-  auto input = dyn_cast<abstract::AbstractSequence>(input_args[0]);
-  MS_EXCEPTION_IF_NULL(input);
-  const auto &elements = input->elements();
-  (void)CheckAndConvertUtils::CheckInteger("shapes number", SizeToLong(elements.size()), kEqual, shapes_len, prim_name);
   // infershape result must be (2,)
   abstract::AbstractBasePtrList abs{};
   abs.push_back(std::make_shared<abstract::AbstractScalar>((int64_t)2));

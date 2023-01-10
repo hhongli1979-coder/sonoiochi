@@ -13,38 +13,36 @@
 # limitations under the License.
 # ============================================================================
 import pytest
-import numpy as np
 from mindspore.common import mutable
-import mindspore.common.dtype as mstype
 from mindspore.ops.operations import _sequence_ops as seq
-import mindspore.ops.operations as P
 from mindspore import context
-from mindspore import Tensor
 from mindspore.nn import Cell
-import mindspore
 
-context.set_context(mode=context.GRAPH_MODE,device_target="CPU",save_graphs=True)
+context.set_context(mode=context.GRAPH_MODE, device_target="CPU")
 
 
-class ShapeNet(Cell):
+class Net(Cell):
     def __init__(self, axis=0):
         super().__init__()
-        self.shape = mindspore.ops.shape
-    def construct(self, x):
-        return self.shape(x)
+        self.range = seq.MakeRange()
 
-def test():
-    x = Tensor(np.random.randn(1,2,4).astype(np.float32))
-    dynx = Tensor(shape=(1,2,None), dtype=mindspore.float32)
-    net = ShapeNet()
-    net.set_inputs(dynx)
-    print(net(x))
-    
+    def construct(self, x, y, z):
+        return self.range(x, y, z)
+
+
 @pytest.mark.level0
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu
 @pytest.mark.env_onecard
-def test_shape():
-
-    dyn_case()
-
+def test_make_ranges():
+    """
+    Feature: test MakeRange.
+    Expectation: the result match with python result
+    """
+    x = mutable(1)
+    y = 10
+    z = mutable(3)
+    expect_x = (1, 4, 7)
+    net = Net()
+    res_x = net(x, y, z)
+    assert expect_x == res_x

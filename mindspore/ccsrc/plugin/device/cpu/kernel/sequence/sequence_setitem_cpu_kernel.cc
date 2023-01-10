@@ -84,51 +84,27 @@ bool SequenceSetItemCpuKernelMod::Launch(const std::vector<KernelTensorPtr> &inp
 
 std::vector<std::pair<KernelAttr, SequenceSetItemCpuKernelMod::SequenceSetItemFunc>>
   SequenceSetItemCpuKernelMod::func_list_ = {{KernelAttr()
-                                                .AddInputAttr(kObjectTypeList, kNumberTypeFloat32)
-                                                .AddInputAttr(kNumberTypeFloat32)
-                                                .AddInputAttr(kNumberTypeInt64)
-                                                .AddOutputAttr(kObjectTypeList, kNumberTypeFloat32),
-                                              &SequenceSetItemCpuKernelMod::LaunchKernel<float>},
-                                             {KernelAttr()
-                                                .AddInputAttr(kObjectTypeList, kNumberTypeFloat64)
-                                                .AddInputAttr(kNumberTypeFloat64)
-                                                .AddInputAttr(kNumberTypeInt64)
-                                                .AddOutputAttr(kObjectTypeList, kNumberTypeFloat64),
-                                              &SequenceSetItemCpuKernelMod::LaunchKernel<double>},
-                                             {KernelAttr()
-                                                .AddInputAttr(kObjectTypeList, kNumberTypeInt32)
-                                                .AddInputAttr(kNumberTypeInt32)
-                                                .AddInputAttr(kNumberTypeInt64)
-                                                .AddOutputAttr(kObjectTypeList, kNumberTypeInt32),
-                                              &SequenceSetItemCpuKernelMod::LaunchKernel<int>},
-                                             {KernelAttr()
-                                                .AddInputAttr(kObjectTypeList, kNumberTypeInt64)
-                                                .AddInputAttr(kNumberTypeInt64)
-                                                .AddInputAttr(kNumberTypeInt64)
-                                                .AddOutputAttr(kObjectTypeList, kNumberTypeInt64),
-                                              &SequenceSetItemCpuKernelMod::LaunchKernel<int64_t>},
-                                             {KernelAttr()
                                                 .AddInputAttr(kObjectTypeTuple, kNumberTypeFloat32)
-                                                .AddInputAttr(kNumberTypeFloat32)
-                                                .AddInputAttr(kNumberTypeInt64)
+                                                .AddInputAttr(kObjectTypeNumber, kNumberTypeFloat32)
+                                                .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64)
                                                 .AddOutputAttr(kObjectTypeTuple, kNumberTypeFloat32),
                                               &SequenceSetItemCpuKernelMod::LaunchKernel<float>},
                                              {KernelAttr()
                                                 .AddInputAttr(kObjectTypeTuple, kNumberTypeFloat64)
-                                                .AddInputAttr(kNumberTypeFloat64)
-                                                .AddInputAttr(kNumberTypeInt64)
+                                                .AddInputAttr(kObjectTypeNumber, kNumberTypeFloat64)
+                                                .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64)
                                                 .AddOutputAttr(kObjectTypeTuple, kNumberTypeFloat64),
                                               &SequenceSetItemCpuKernelMod::LaunchKernel<double>},
                                              {KernelAttr()
                                                 .AddInputAttr(kObjectTypeTuple, kNumberTypeInt32)
-                                                .AddInputAttr(kNumberTypeInt32)
-                                                .AddInputAttr(kNumberTypeInt64)
+                                                .AddInputAttr(kObjectTypeNumber, kNumberTypeInt32)
+                                                .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64)
                                                 .AddOutputAttr(kObjectTypeTuple, kNumberTypeInt32),
                                               &SequenceSetItemCpuKernelMod::LaunchKernel<int>},
                                              {KernelAttr()
                                                 .AddInputAttr(kObjectTypeTuple, kNumberTypeInt64)
-                                                .AddInputAttr(kNumberTypeInt64)
-                                                .AddInputAttr(kNumberTypeInt64)
+                                                .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64)
+                                                .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64)
                                                 .AddOutputAttr(kObjectTypeTuple, kNumberTypeInt64),
                                               &SequenceSetItemCpuKernelMod::LaunchKernel<int64_t>}};
 
