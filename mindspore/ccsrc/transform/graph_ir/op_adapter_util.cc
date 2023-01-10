@@ -116,14 +116,29 @@ std::vector<int64_t> ConvertAnyUtil(const ValuePtr &value, const std::string &fo
 GeDataType ConvertAnyUtil(const ValuePtr &value, const AnyTraits<GEType>) {
   MS_EXCEPTION_IF_NULL(value);
   if (!value->isa<Type>()) {
-    MS_LOG(EXCEPTION) << "error convert Value to TypePtr for value: " << value->ToString()
-                      << ", type: " << value->type_name() << ", value should be a Typeptr";
+    MS_LOG(WARNING) << "It is not a TypePtr for value: " << value->ToString() << ", type: " << value->type_name();
   }
-  auto type = value->cast<TypePtr>();
-  MS_EXCEPTION_IF_NULL(type);
-  TypeId me_type = type->type_id();
-  if (kObjectTypeTensorType == me_type) {
-    me_type = dyn_cast<TensorType>(type)->element()->type_id();
+  TypeId me_type;
+  if (value->isa<Scalar>()) {
+    auto scalar = value->cast<ScalarPtr>();
+    MS_EXCEPTION_IF_NULL(scalar);
+    if (scalar->isa<UInt64Imm>()) {
+      int v = LongToInt(UlongToLong(GetValue<uint64_t>(scalar)));
+      me_type = static_cast<TypeId>(v);
+    } else if (scalar->isa<Int64Imm>()) {
+      int v = LongToInt(GetValue<int64_t>(scalar));
+      me_type = static_cast<TypeId>(v);
+    } else {
+      MS_LOG(EXCEPTION) << "error convert Value to TypePtr for value: " << value->ToString()
+                        << ", type: " << value->type_name();
+    }
+  } else {
+    auto type = value->cast<TypePtr>();
+    MS_EXCEPTION_IF_NULL(type);
+    me_type = type->type_id();
+    if (kObjectTypeTensorType == me_type) {
+      me_type = dyn_cast<TensorType>(type)->element()->type_id();
+    }
   }
   return TransformUtil::ConvertDataType(me_type);
 }
