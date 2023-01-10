@@ -166,8 +166,6 @@ def bprop_mutable(x, out, dout):
 @bprops.register("scalar_ne")
 @bprops.register("bool_and")
 @bprops.register("bool_or")
-@bprops.register(_scalar_ops.ScalarBitwiseAnd)
-@bprops.register(_scalar_ops.ScalarBitwiseOr)
 @bprops.register("bit_xor")
 @bprops.register("bit_left_shift")
 @bprops.register("bit_right_shift")

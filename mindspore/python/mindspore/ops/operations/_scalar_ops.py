@@ -77,7 +77,7 @@ class ScalarFloorDiv(Primitive):
     """
     @prim_attr_register
     def __init__(self):
-        """Initialize ScalarDiv"""
+        """Initialize ScalarFloorDiv"""
         self.init_prim_io_names(inputs=['x', 'y'], outputs=['output'])
 
 

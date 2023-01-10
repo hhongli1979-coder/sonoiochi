@@ -34,7 +34,7 @@ def get_bprop_scalar_sub(self):
     """Grad definition for `ScalarSub` operation."""
 
     def bprop(x, y, out, dout):
-        return dout, -dout
+        return dout, 0 - dout
 
     return bprop
 
@@ -57,7 +57,7 @@ def get_bprop_scalar_div(self):
 
     def bprop(x, y, out, dout):
         bc_dx = dout / y
-        bc_dy = -bc_dx * out
+        bc_dy = 0 - bc_dx * out
         return bc_dx, bc_dy
 
     return bprop
