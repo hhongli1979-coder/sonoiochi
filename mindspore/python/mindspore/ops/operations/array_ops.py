@@ -3922,6 +3922,7 @@ class ScatterNd(Primitive):
     def __init__(self):
         """Initialize ScatterNd"""
         self.init_prim_io_names(inputs=['indices', 'update', 'shape'], outputs=['output'])
+        self.add_prim_attr("cust_aicpu", "ScatterNd")
 
 
 class ResizeNearestNeighbor(Primitive):
@@ -4194,6 +4195,7 @@ class ScatterNdUpdate(Primitive):
         validator.check_value_type('use_locking', use_locking, [bool], self.name)
         self.init_prim_io_names(inputs=['input_x', 'indices', 'value'], outputs=['y'])
         self.add_prim_attr('side_effect_mem', True)
+        self.add_prim_attr("cust_aicpu", "ScatterNdUpdate")
 
 
 class ScatterMax(_ScatterOpDynamic):
@@ -6430,6 +6432,7 @@ class TensorScatterUpdate(_TensorScatterOp):
     def __init__(self):
         super().__init__("TensorScatterUpdate")
         self.init_prim_io_names(inputs=['input_x', 'indices', 'updates'], outputs=['y'])
+        self.add_prim_attr("cust_aicpu", "TensorScatterUpdate")
 
     def _infer_specified_value(self, input_x_value, indices_value, updates_value):
         """Calculate min/max value for output of TensorScatterUpdate op"""
