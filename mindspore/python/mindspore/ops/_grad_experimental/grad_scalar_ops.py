@@ -63,6 +63,16 @@ def get_bprop_scalar_div(self):
     return bprop
 
 
+@bprop_getters.register(_scalar_ops.ScalarFloorDiv)
+def get_bprop_scalar_floordiv(self):
+    """Grad definition for `ScalarFloorDiv` operation."""
+
+    def bprop(x, y, out, dout):
+        return zeros_like(x), zeros_like(y)
+
+    return bprop
+
+
 @bprop_getters.register(_scalar_ops.ScalarMod)
 def get_bprop_scalar_mod(self):
     """Grad definition for `ScalarMod` operation."""

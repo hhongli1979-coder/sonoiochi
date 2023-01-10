@@ -137,6 +137,32 @@ def test_scalar_mod():
             super().__init__()
 
         def construct(self, x, y):
+            return x % y
+
+    def func(x, y):
+        return x % y
+
+    net_ms = Net()
+    input_x = 3
+    input_y = 4
+    context.set_context(mode=context.GRAPH_MODE)
+    fact = TupleFactory(net_ms, func, input_x, input_y)
+    fact.forward_cmp()
+    fact.grad_impl()
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_cpu
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_scalar_floordiv():
+    class Net(Cell):
+        def __init__(self):
+            super().__init__()
+
+        def construct(self, x, y):
             return x // y
 
     def func(x, y):

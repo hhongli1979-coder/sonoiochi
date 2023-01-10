@@ -30,6 +30,7 @@ constexpr auto kScalarAdd = "ScalarAdd";
 constexpr auto kScalarSub = "ScalarSub";
 constexpr auto kScalarMul = "ScalarMul";
 constexpr auto kScalarDiv = "ScalarDiv";
+constexpr auto kScalarFloorDiv = "ScalarFloorDiv";
 constexpr auto kScalarMod = "ScalarMod";
 constexpr auto kScalarGt = "ScalarGreater";
 constexpr auto kScalarGe = "ScalarGreaterEqual";
@@ -107,6 +108,23 @@ void DivImpl(const T *in_x, const S *in_y, N *out) {
     }
   }
   *out = x / y;
+}
+
+template <typename T, typename S, typename N>
+void FloorDivImpl(const T *in_x, const S *in_y, N *out) {
+  N x = static_cast<N>(*in_x);
+  N y = static_cast<N>(*in_y);
+  N zero = 0;
+  if (y == zero) {
+    MS_EXCEPTION(ValueError) << "The divisor could not be zero. But the divisor is zero now.";
+  }
+  if constexpr (std::is_integral<N>::value && std::is_signed<N>::value) {
+    if (x == std::numeric_limits<N>::min() && static_cast<int64_t>(y) == -1) {
+      MS_EXCEPTION(ValueError) << "For prim ScalarDiv Overflow of the div of two signed number x: "
+                               << std::to_string(x) << ", y: " << std::to_string(y) << ".";
+    }
+  }
+  *out = std::floor(x / y);
 }
 
 template <typename T, typename S, typename N>
@@ -216,7 +234,7 @@ bool ScalarArithmeticCpuKernelMod::LaunchKernel(const std::vector<KernelTensorPt
     {kScalarAdd, AddImpl<T, S, N>}, {kScalarSub, SubImpl<T, S, N>}, {kScalarMul, MulImpl<T, S, N>},
     {kScalarDiv, DivImpl<T, S, N>}, {kScalarMod, ModImpl<T, S, N>}, {kScalarEq, EqImpl<T, S, N>},
     {kScalarGt, GtImpl<T, S, N>},   {kScalarLt, LtImpl<T, S, N>},   {kScalarGe, GeImpl<T, S, N>},
-    {kScalarLe, LeImpl<T, S, N>}};
+    {kScalarLe, LeImpl<T, S, N>},   {kScalarFloorDiv, FloorDivImpl<T, S, N>}};
   auto iter = func_map.find(kernel_name_);
   if (iter == func_map.end()) {
     MS_EXCEPTION(TypeError) << "For '" << kernel_name_
@@ -302,6 +320,8 @@ MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeCpuKernelMod, ScalarMul,
                                  []() { return std::make_shared<ScalarArithmeticCpuKernelMod>(kScalarMul); });
 MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeCpuKernelMod, ScalarDiv,
                                  []() { return std::make_shared<ScalarArithmeticCpuKernelMod>(kScalarDiv); });
+MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeCpuKernelMod, ScalarFloorDiv,
+                                 []() { return std::make_shared<ScalarArithmeticCpuKernelMod>(kScalarFloorDiv); });
 MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeCpuKernelMod, ScalarMod,
                                  []() { return std::make_shared<ScalarArithmeticCpuKernelMod>(kScalarMod); });
 MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeCpuKernelMod, ScalarEqual,
