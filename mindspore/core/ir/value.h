@@ -407,7 +407,7 @@ class MS_CORE_API StringImm : public Value {
   /// \brief Show the StringImm object.
   ///
   /// \return The description of the StringImm object.
-  std::string ToString() const override { return str_; }
+  std::string ToString() const override { return DumpText(); }
   /// \brief Show the StringImm object DumpText.
   ///
   /// \return The description of the StringImm object.
