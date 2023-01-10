@@ -215,7 +215,7 @@ MathImplFunc ChooseFunc(const std::string &prim_name) {
     {prim::kScalarAdd, AddImpl<T>}, {prim::kScalarSub, SubImpl<T>}, {prim::kScalarMul, MulImpl<T>},
     {prim::kScalarDiv, DivImpl<T>}, {prim::kScalarMod, ModImpl<T>}, {prim::kScalarEq, EqImpl<T>},
     {prim::kScalarGt, GtImpl<T>},   {prim::kScalarLt, LtImpl<T>},   {prim::kScalarGe, GeImpl<T>},
-    {prim::kScalarLe, LeImpl<T>},   {prim::kScalarFloordiv, FloorDivImpl<T>}};
+    {prim::kScalarLe, LeImpl<T>},   {prim::kScalarFloorDiv, FloorDivImpl<T>}};
   auto iter = infer_value_func_map.find(prim_name);
   if (iter == infer_value_func_map.end()) {
     MS_EXCEPTION(TypeError) << "For '" << prim_name

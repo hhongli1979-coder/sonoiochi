@@ -2923,7 +2923,7 @@ PrimitiveToImplMap &GetUniformPrimitiveToImplMap() {
     {prim::kPrimScalarDiv, R{prim::ScalarDiv, true, nullptr, true}},
     {prim::kPrimScalarMod, R{prim::ScalarMod, true, nullptr, true}},
     {prim::kPrimScalarPow, R{prim::ScalarPow, true, nullptr, true}},
-    {prim::kPrimScalarFloordiv, R{prim::ScalarFloordiv, true, nullptr, true}},
+    {prim::kPrimScalarFloorDiv, R{prim::ScalarFloordiv, true, nullptr, true}},
     {prim::kPrimScalarUadd, R{prim::ScalarUAdd, true, nullptr, true}},
     {prim::kPrimScalarUsub, R{prim::ScalarUSub, true, nullptr, true}},
     {prim::kPrimScalarLog, R{prim::ScalarLog, true, nullptr, true}},
