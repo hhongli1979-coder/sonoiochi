@@ -81,7 +81,8 @@ const AnfNodePtr AICpuLibSelectPass::Process(const FuncGraphPtr &graph, const An
                                                                mindspore::kQuantileOpName,
                                                                mindspore::kSparseSegmentSqrtNOpName,
                                                                mindspore::kUnsortedSegmentProdOpName,
-                                                               mindspore::kMulOpName};
+                                                               mindspore::kMulOpName,
+                                                               mindspore::kXlogyOpName};
   static const std::string kEnvOpSoNames = "mindspore_aicpu_kernels";
   static const std::string kCpuKernelSoName = "mindspore_cpu_kernels";
 
