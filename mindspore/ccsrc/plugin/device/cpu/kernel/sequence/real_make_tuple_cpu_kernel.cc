@@ -58,14 +58,15 @@ bool RealMakeTupleCpuKernelMod::LaunchKernel(const std::vector<KernelTensorPtr> 
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kOutputNum, kernel_name_);
   auto output_addr = reinterpret_cast<T *>(outputs[0]->GetData()->addr);
 
+  size_t offset = 0;
   for (size_t i = 0; i < inputs.size(); ++i) {
     const auto input_addr = reinterpret_cast<T *>(inputs[i]->GetData()->addr);
     auto input_size = inputs[i]->GetData()->size;
-    auto cp_ret = memcpy_s(output_addr, input_size, input_addr, input_size);
+    auto cp_ret = memcpy_s(output_addr + offset, input_size, input_addr, input_size);
     if (cp_ret != EOK) {
       MS_LOG(EXCEPTION) << "For " << kernel_name_ << ", memcpy error, errorno: " << cp_ret;
     }
-    output_addr += input_size;
+    offset += input_size;
   }
   return true;
 }

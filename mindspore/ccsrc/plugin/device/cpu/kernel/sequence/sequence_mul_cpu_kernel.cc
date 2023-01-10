@@ -63,12 +63,13 @@ bool SequenceMulCpuKernelMod::LaunchKernel(const std::vector<KernelTensorPtr> &i
   auto output_addr = reinterpret_cast<T *>(outputs[0]->GetData()->addr);
 
   auto input_x_size = inputs[0]->GetData()->size;
+  size_t offset = 0;
   for (auto i = 0; i < input_y_addr[0]; ++i) {
-    auto cp_ret = memcpy_s(output_addr, input_x_size, input_x_addr, input_x_size);
+    auto cp_ret = memcpy_s(output_addr + offset, input_x_size, input_x_addr, input_x_size);
     if (cp_ret != EOK) {
       MS_LOG(EXCEPTION) << "For " << kernel_name_ << ", memcpy error, errorno: " << cp_ret;
     }
-    output_addr += input_x_size;
+    offset += input_x_size;
   }
   return true;
 }

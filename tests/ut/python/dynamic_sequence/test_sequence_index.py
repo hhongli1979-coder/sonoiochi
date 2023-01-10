@@ -13,7 +13,6 @@
 # limitations under the License.
 # ============================================================================
 import pytest
-import numpy as np
 from mindspore.ops.operations import _sequence_ops as seq
 from mindspore import context
 from mindspore.nn import Cell
@@ -41,7 +40,7 @@ def test_seqence_index():
     net_ms = Net()
     input_x = (1, 2, 3, 4, 5)
     input_y = 2
-    context.set_context(mode=context.GRAPH_MODE)
+    context.set_context(mode=context.GRAPH_MODE, device_target="CPU")
     fact = TupleFactory(net_ms, func, input_x, input_y)
     fact.forward_cmp()
     # fact.grad_impl()

@@ -55,7 +55,15 @@ AbstractBasePtr SequenceMulInferInner(const PrimitivePtr &primitive, const std::
     return ret;
   }
 
-  return seq_abs;
+  abstract::AbstractBasePtrList mul;
+  int scalar_value = GetValue<int>(scalar_abs->BuildValue());
+  for (int i = 0; i < scalar; ++i) {
+    for (size_t j = 0; j < seq_abs->size(); ++j) {
+      mul.push_back(seq_abs->elements()[i]);
+    }
+  }
+  auto ret = std::make_shared<abstract::AbstractTuple>(mul);
+  return ret;
 }
 }  // namespace
 
