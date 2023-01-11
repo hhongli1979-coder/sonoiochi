@@ -25,7 +25,7 @@
 namespace mindspore {
 namespace kernel {
 namespace {
-constexpr size_t kSequenceSliceGradInputNum = 4;
+constexpr size_t kSequenceSliceGradInputNum = 5;
 constexpr size_t kSequenceSliceGradOutputNum = 1;
 }  // namespace
 
@@ -134,52 +134,19 @@ bool SequenceSliceGradCpuKernelMod::Launch(const std::vector<KernelTensorPtr> &i
 
 std::vector<std::pair<KernelAttr, SequenceSliceGradCpuKernelMod::SequenceSliceGradFunc>>
   SequenceSliceGradCpuKernelMod::func_list_ = {{KernelAttr()
-                                                  .AddInputAttr(kObjectTypeList, kNumberTypeFloat32)
-                                                  .AddInputAttr(kObjectTypeList, kNumberTypeFloat32)
-                                                  .AddInputAttr(kNumberTypeInt64)
-                                                  .AddInputAttr(kNumberTypeInt64)
-                                                  .AddInputAttr(kNumberTypeInt64)
-                                                  .AddOutputAttr(kObjectTypeList, kNumberTypeFloat32),
-                                                &SequenceSliceGradCpuKernelMod::LaunchKernel<float>},
-
-                                               {KernelAttr()
-                                                  .AddInputAttr(kObjectTypeList, kNumberTypeFloat64)
-                                                  .AddInputAttr(kObjectTypeList, kNumberTypeFloat64)
-                                                  .AddInputAttr(kNumberTypeInt64)
-                                                  .AddInputAttr(kNumberTypeInt64)
-                                                  .AddInputAttr(kNumberTypeInt64)
-                                                  .AddOutputAttr(kObjectTypeList, kNumberTypeFloat64),
-                                                &SequenceSliceGradCpuKernelMod::LaunchKernel<double>},
-                                               {KernelAttr()
-                                                  .AddInputAttr(kObjectTypeList, kNumberTypeInt32)
-                                                  .AddInputAttr(kObjectTypeList, kNumberTypeInt32)
-                                                  .AddInputAttr(kNumberTypeInt64)
-                                                  .AddInputAttr(kNumberTypeInt64)
-                                                  .AddInputAttr(kNumberTypeInt64)
-                                                  .AddOutputAttr(kObjectTypeList, kNumberTypeInt32),
-                                                &SequenceSliceGradCpuKernelMod::LaunchKernel<int>},
-                                               {KernelAttr()
-                                                  .AddInputAttr(kObjectTypeList, kNumberTypeInt64)
-                                                  .AddInputAttr(kObjectTypeList, kNumberTypeInt64)
-                                                  .AddInputAttr(kNumberTypeInt64)
-                                                  .AddInputAttr(kNumberTypeInt64)
-                                                  .AddInputAttr(kNumberTypeInt64)
-                                                  .AddOutputAttr(kObjectTypeList, kNumberTypeInt64),
-                                                &SequenceSliceGradCpuKernelMod::LaunchKernel<int64_t>},
-                                               {KernelAttr()
                                                   .AddInputAttr(kObjectTypeTuple, kNumberTypeFloat32)
                                                   .AddInputAttr(kObjectTypeTuple, kNumberTypeFloat32)
-                                                  .AddInputAttr(kNumberTypeInt64)
-                                                  .AddInputAttr(kNumberTypeInt64)
-                                                  .AddInputAttr(kNumberTypeInt64)
+                                                  .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64)
+                                                  .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64)
+                                                  .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64)
                                                   .AddOutputAttr(kObjectTypeTuple, kNumberTypeFloat32),
                                                 &SequenceSliceGradCpuKernelMod::LaunchKernel<float>},
                                                {KernelAttr()
                                                   .AddInputAttr(kObjectTypeTuple, kNumberTypeFloat64)
                                                   .AddInputAttr(kObjectTypeTuple, kNumberTypeFloat64)
-                                                  .AddInputAttr(kNumberTypeInt64)
-                                                  .AddInputAttr(kNumberTypeInt64)
-                                                  .AddInputAttr(kNumberTypeInt64)
+                                                  .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64)
+                                                  .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64)
+                                                  .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64)
                                                   .AddOutputAttr(kObjectTypeTuple, kNumberTypeFloat64),
                                                 &SequenceSliceGradCpuKernelMod::LaunchKernel<double>},
                                                {KernelAttr()
@@ -193,9 +160,9 @@ std::vector<std::pair<KernelAttr, SequenceSliceGradCpuKernelMod::SequenceSliceGr
                                                {KernelAttr()
                                                   .AddInputAttr(kObjectTypeTuple, kNumberTypeInt64)
                                                   .AddInputAttr(kObjectTypeTuple, kNumberTypeInt64)
-                                                  .AddInputAttr(kNumberTypeInt64)
-                                                  .AddInputAttr(kNumberTypeInt64)
-                                                  .AddInputAttr(kNumberTypeInt64)
+                                                  .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64)
+                                                  .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64)
+                                                  .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64)
                                                   .AddOutputAttr(kObjectTypeTuple, kNumberTypeInt64),
                                                 &SequenceSliceGradCpuKernelMod::LaunchKernel<int64_t>}};
 
