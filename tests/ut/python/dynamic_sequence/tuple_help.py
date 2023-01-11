@@ -82,12 +82,8 @@ class TupleFactory():
         out_mindspore = self.net(*self.input)
         assert out_func == out_mindspore
 
-    def mindspore_grad_cmp(self):
-        grad_net =  GradOfFirstInput(self.net) if input_num == 1 else GradOfAllInputs(self.net)
-        grad_net.set_train()
-        input_grad = grad_net(*input_ms, self.grad_input)
-        return input_grad
-
     def grad_cmp(self):
-        grad_mindspore = mindspore_grad_cmp()
-        
+        grad_net =  GradOfFirstInput(self.net) if self.input_num == 1 else GradOfAllInputs(self.net)
+        grad_net.set_train()
+        input_grad = grad_net(*self.input, self.grad_input)
+        print("grad out = ", input_grad)        
