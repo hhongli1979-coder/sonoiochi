@@ -201,6 +201,7 @@
     mindspore.Tensor.mm
     mindspore.Tensor.msort
     mindspore.Tensor.mT
+    mindspore.Tensor.mul
     mindspore.Tensor.multiply
     mindspore.Tensor.nan_to_num
     mindspore.Tensor.narrow
