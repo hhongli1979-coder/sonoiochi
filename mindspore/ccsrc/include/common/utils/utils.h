@@ -671,6 +671,7 @@ constexpr auto kUpdateStateOpName = "UpdateState";
 constexpr auto kDynamicBroadcastToOpName = "DynamicBroadcastTo";
 constexpr auto kCheckValidOpName = "CheckValid";
 constexpr auto kSoftmaxGradFusionOpName = "SoftmaxGradFusion";
+constexpr auto kXlogyOpName = "Xlogy";
 
 // Sequence ops
 constexpr auto kScalarToTensorOpName = "ScalarToTensor";
