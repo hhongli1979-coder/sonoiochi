@@ -208,9 +208,20 @@ TEST_F(AnfRuntimeAlgorithmTest, EraseNodeAttr) {
 TEST_F(AnfRuntimeAlgorithmTest, GetInputTensorNum) {
   auto kernel_graph = std::make_shared<KernelGraph>();
   // test cnode node
-  auto parameter_one = kernel_graph->NewParameter();
-  auto parameter_two = kernel_graph->NewParameter();
-  std::vector<AnfNodePtr> add_inputs{NewValueNode(prim::kPrimAdd), parameter_one, parameter_two};
+  std::vector<int64_t> shape = {2, 32, 224, 224};
+  auto x_abstract = std::make_shared<abstract::AbstractTensor>(kFloat32, shape);
+  auto parameter_one = kernel_graph->add_parameter();
+  MS_EXCEPTION_IF_NULL(parameter_one);
+  parameter_one->set_abstract(x_abstract);
+  auto parameter_new_one = kernel_graph->NewParameter(parameter_one);
+  EXPECT_NE(parameter_new_one, nullptr);
+  auto parameter_two = kernel_graph->add_parameter();
+  MS_EXCEPTION_IF_NULL(parameter_two);
+  parameter_two->set_abstract(x_abstract);
+  auto parameter_new_two = kernel_graph->NewParameter(parameter_two);
+  EXPECT_NE(parameter_new_two, nullptr);
+
+  std::vector<AnfNodePtr> add_inputs{NewValueNode(prim::kPrimAdd), parameter_new_one, parameter_new_two};
   auto add = kernel_graph->NewCNode(add_inputs);
   EXPECT_EQ(common::AnfAlgo::GetInputTensorNum(add), 2);
   EXPECT_THROW(common::AnfAlgo::GetInputTensorNum(nullptr), std::runtime_error);
@@ -265,8 +276,20 @@ TEST_F(AnfRuntimeAlgorithmTest, GetOutputFormat) {
 
 TEST_F(AnfRuntimeAlgorithmTest, GetInputFormat) {
   auto kernel_graph = std::make_shared<KernelGraph>();
-  std::vector<AnfNodePtr> inputs = {NewValueNode(prim::kPrimAdd), kernel_graph->NewParameter(),
-                                    kernel_graph->NewParameter()};
+  // test cnode node
+  std::vector<int64_t> shape = {2, 32, 224, 224};
+  auto x_abstract = std::make_shared<abstract::AbstractTensor>(kFloat32, shape);
+  auto parameter_one = kernel_graph->add_parameter();
+  MS_EXCEPTION_IF_NULL(parameter_one);
+  parameter_one->set_abstract(x_abstract);
+  auto parameter_new_one = kernel_graph->NewParameter(parameter_one);
+  EXPECT_NE(parameter_new_one, nullptr);
+  auto parameter_two = kernel_graph->add_parameter();
+  MS_EXCEPTION_IF_NULL(parameter_two);
+  parameter_two->set_abstract(x_abstract);
+  auto parameter_new_two = kernel_graph->NewParameter(parameter_two);
+  EXPECT_NE(parameter_new_two, nullptr);
+  std::vector<AnfNodePtr> inputs = {NewValueNode(prim::kPrimAdd), parameter_new_one, parameter_new_two};
   auto add = kernel_graph->NewCNode(inputs);
   MS_EXCEPTION_IF_NULL(add);
   add->set_kernel_info(std::make_shared<KernelInfo>());
@@ -467,8 +490,20 @@ TEST_F(AnfRuntimeAlgorithmTest, GetOutputDeviceDataTypeTest) {
 
 TEST_F(AnfRuntimeAlgorithmTest, GetInputDeviceDataTypeTest) {
   auto kernel_graph = std::make_shared<KernelGraph>();
-  std::vector<AnfNodePtr> inputs = {NewValueNode(prim::kPrimAdd), kernel_graph->NewParameter(),
-                                    kernel_graph->NewParameter()};
+  // test cnode node
+  std::vector<int64_t> shape = {2, 32, 224, 224};
+  auto x_abstract = std::make_shared<abstract::AbstractTensor>(kFloat32, shape);
+  auto parameter_one = kernel_graph->add_parameter();
+  MS_EXCEPTION_IF_NULL(parameter_one);
+  parameter_one->set_abstract(x_abstract);
+  auto parameter_new_one = kernel_graph->NewParameter(parameter_one);
+  EXPECT_NE(parameter_new_one, nullptr);
+  auto parameter_two = kernel_graph->add_parameter();
+  MS_EXCEPTION_IF_NULL(parameter_two);
+  parameter_two->set_abstract(x_abstract);
+  auto parameter_new_two = kernel_graph->NewParameter(parameter_two);
+  EXPECT_NE(parameter_new_two, nullptr);
+  std::vector<AnfNodePtr> inputs = {NewValueNode(prim::kPrimAdd), parameter_new_one, parameter_new_two};
   auto add = kernel_graph->NewCNode(inputs);
   MS_EXCEPTION_IF_NULL(add);
   add->set_kernel_info(std::make_shared<KernelInfo>());

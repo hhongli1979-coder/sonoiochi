@@ -57,6 +57,7 @@ void AicpuMetadataInfo(const CNodePtr &kernel_node, std::vector<std::shared_ptr<
 void AicpuMetadataInfoForSpecialNodes(const CNodePtr &kernel_node,
                                       std::vector<std::shared_ptr<KernelBuildInfo>> *kernel_info_list) {
   MS_EXCEPTION_IF_NULL(kernel_info_list);
+
   std::vector<std::string> inputs_format{};
   std::vector<TypeId> inputs_type{};
   std::vector<KernelObjectType> inputs_object_type{};

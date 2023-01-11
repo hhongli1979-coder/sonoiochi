@@ -858,8 +858,7 @@ AnfNodePtr AnfAlgo::GetInputNode(const CNodePtr &node, size_t index) {
   auto get_input_index = index + 1;
   if (get_input_index >= node->inputs().size()) {
     MS_LOG(EXCEPTION) << "Input index size " << get_input_index << ", but the node input size just "
-                      << node->inputs().size() << ". node: " << node->DebugString() << "."
-                      << trace::DumpSourceLines(node);
+                      << node->inputs().size() << "." << trace::DumpSourceLines(node);
   }
   // input 0 is primitive node
   return node->input(get_input_index);

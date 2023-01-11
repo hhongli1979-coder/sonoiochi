@@ -163,6 +163,7 @@ nlohmann::json TbeUtils::GenSocInfo() {
   soc_info_json["op_debug_dir"] = GetOpDebugPath();
   soc_info_json["kernel_meta_temp_dir"] = GetKernelMetaTempDir();
   soc_info_json["op_debug_level"] = GetOpDebugLevel();
+  soc_info_json["status_check"] = "true";
   soc_info_json["autoTilingMode"] = context_ptr->get_param<std::string>(MS_CTX_TUNE_MODE);
   soc_info_json["deviceId"] = std::to_string(context_ptr->get_param<uint32_t>(MS_CTX_DEVICE_ID));
   std::string config_path;

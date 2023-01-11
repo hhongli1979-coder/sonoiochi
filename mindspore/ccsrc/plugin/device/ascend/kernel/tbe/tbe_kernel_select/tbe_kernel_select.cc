@@ -474,11 +474,16 @@ void TbeKernelSelect::GenerateKernelBuildInfo(const SupportFormatDType &support_
   size_t real_output_num = AnfAlgo::GetOutputElementNum(cnode_ptr_);
   auto op_info_input_num = support_format_dtype.input_dtypes.size();
   auto op_info_output_num = support_format_dtype.output_dtypes.size();
-  if (op_info_output_num == 0 && op_info_input_num == 0) {
-    MS_LOG(EXCEPTION) << "input and output is null, please check, " << full_name_;
+  size_t select_support_num;
+  if (op_info_output_num != 0) {
+    select_support_num = support_format_dtype.output_dtypes.at(0).size();
+  } else if (op_info_input_num != 0) {
+    select_support_num = support_format_dtype.input_dtypes.at(0).size();
+  } else {
+    select_support_num = 1;
   }
 
-  auto select_support_num = support_format_dtype.output_dtypes.at(0).size();
+  // auto select_support_num = support_format_dtype.output_dtypes.at(0).size();
   for (size_t support_index = 0; support_index < select_support_num; ++support_index) {
     KernelBuildInfoItem input_kernel_build_info;
     KernelBuildInfoItem output_kernel_build_info;
