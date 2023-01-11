@@ -526,12 +526,12 @@ REG_BPROP_BUILDER("SparseSegmentSqrtNWithNumSegments").SetUnusedInputs({i0, i3})
   return CommonSparseSegmentBprop(ib, "SparseSegmentSqrtNGrad", true);
 });
 
-REG_BPROP_BUILDER("SparseSegmentSum").SetUnusedInputs({i0, i3}).SetBody(BODYFUNC(ib) {
-  if (ib->GetTargetFromContext() == kGPUDevice) {
-    return CommonSparseSegmentBprop(ib, "SparseSegmentSumGrad", false);
-  }
-  return CommonSparseSegmentBpropForCpu(ib, false);
-});
+//REG_BPROP_BUILDER("SparseSegmentSum").SetUnusedInputs({i0, i3}).SetBody(BODYFUNC(ib) {
+//  if (ib->GetTargetFromContext() == kGPUDevice) {
+//    return CommonSparseSegmentBprop(ib, "SparseSegmentSumGrad", false);
+//  }
+//  return CommonSparseSegmentBpropForCpu(ib, false);
+//});
 
 REG_BPROP_BUILDER("SparseSegmentSumWithNumSegments").SetUnusedInputs({i0, i3}).SetBody(BODYFUNC(ib) {
   if (ib->GetTargetFromContext() == kGPUDevice) {
