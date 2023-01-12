@@ -25,26 +25,22 @@ from tuple_help import TupleFactory
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
-def test_real_make_tuple():
+def test_seqence_mul():
     class Net(Cell):
         def __init__(self):
             super().__init__()
-            self.func = seq.RealMakeTuple()
+            self.func = seq.SequenceMul()
 
-        def construct(self, *x):
-            return self.func(*x)
+        def construct(self, x, y):
+            return self.func(x, y)
 
-    def func(*x):
-        make_tuple = ()
-        for item in x:
-            make_tuple = make_tuple + (item, )
-        return make_tuple
+    def func(x, y):
+        return x * y
 
     net_ms = Net()
-    input_x = 1
+    input_x = (1, 2, 3, 4, 5)
     input_y = 2
-    input_z = 3
     context.set_context(mode=context.GRAPH_MODE, device_target="CPU")
-    fact = TupleFactory(net_ms, func, input_x, input_y, input_z)
+    fact = TupleFactory(net_ms, func, input_x, input_y)
     fact.forward_cmp()
-    # fact.grad_impl()
+    fact.grad_impl()

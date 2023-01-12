@@ -59,19 +59,20 @@ def get_bprop_count(self):
 @bprop_getters.register(seq.SequenceMul)
 def get_bprop_count(self):
     """Generate bprop for SequenceMul"""
+    make_range = seq.MakeRange()
+    tuple_len = seq.SequenceLen()
 
     def bprop(x, y, out, dout):
-        return (zeros_like(x), zeros_like(y))
+        dx = ()
+        dx_one = ()
+        for i in make_range(tuple_len(x)):
+            dx_one = dx_one + (dout[i],)
+        for i in make_range(y):
+            dx = dx + (dx_one,)
+        return (dx, zeros_like(y))
 
     return bprop
 
-
-@bprop_getters.register(seq.RealMakeTuple)
-def get_bprop_count(self):
-    """Generate bprop for RealMakeTuple"""
-
-    def bprop(x, out, dout):
-        return (dout[0],)
 
 
 @bprop_getters.register(seq.SequenceAdd)

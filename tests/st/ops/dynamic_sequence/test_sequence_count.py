@@ -25,17 +25,17 @@ from tuple_help import TupleFactory
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
-def test_seqence_index():
+def test_seqence_count():
     class Net(Cell):
         def __init__(self):
             super().__init__()
-            self.func = seq.SequenceIndex()
+            self.func = seq.SequenceCount()
 
         def construct(self, x, y):
             return self.func(x, y)
 
     def func(x, y):
-        return tuple(x).index(y)
+        return tuple(x).count(y)
 
     net_ms = Net()
     input_x = (1, 2, 3, 4, 5)
@@ -43,4 +43,4 @@ def test_seqence_index():
     context.set_context(mode=context.GRAPH_MODE, device_target="CPU")
     fact = TupleFactory(net_ms, func, input_x, input_y)
     fact.forward_cmp()
-    # fact.grad_impl()
+    fact.grad_impl()

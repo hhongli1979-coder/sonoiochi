@@ -404,33 +404,6 @@ class SequenceMul(Primitive):
         self.init_prim_io_names(inputs=['sequence', 'scalar'], outputs=['output_data'])
 
 
-class RealMakeTuple(Primitive):
-    r"""
-    Combine all inputs into a sequence.
-    All inputs must have the same type.
-
-    .. note::
-        This it is only for internal used.
-        This primitive only have 'CPU' implementation, for other platform, it runs using heterogeneous.
-
-    Inputs:
-        - **inputs** (Any Object) -  Multiple scalar inputs of the same type.
-
-    Outputs:
-        A tuple or list composed of scalar.
-
-    Raises:
-        TypeError: All input types are not equal.
-
-    Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
-    """
-    @prim_attr_register
-    def __init__(self):
-        """Initialize SequenceMul"""
-        self.init_prim_io_names(inputs=['inputs'], outputs=['output_data'])
-
-
 class SequenceZerosLike(Primitive):
     r"""
     Returns a Sequence with a value of 0 and its shape and data type is the same as the input.
