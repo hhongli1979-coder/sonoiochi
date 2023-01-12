@@ -1739,7 +1739,7 @@ class CellBackwardHook(PrimitiveWithInfer):
         if not isinstance(args, tuple):
             args = (args,)
         for arg in args:
-            if isinstance(arg, Parameter) and arg.has_init:
+            if isinstance(arg, Parameter) and arg.need_init:
                 arg.init_data()
         return _run_op(self, self.name, args)
 

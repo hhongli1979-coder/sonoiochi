@@ -86,7 +86,7 @@ class MapParameter(Parameter):
         obj = Tensor_.__new__(cls)
         Tensor_.__init__(obj, data)
         # Compatible attributes with Parameter.
-        obj.has_init = False
+        obj.need_init = False
         obj.init_mode = None
         obj.is_default_input_init = False
         # MapParameter added attributes.
