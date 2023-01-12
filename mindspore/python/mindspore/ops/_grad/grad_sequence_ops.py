@@ -122,12 +122,13 @@ def get_bprop_slice(self):
     return bprop
 
 
-@bprop_getters.register(P.SequenceSetItem)
+@bprop_getters.register("tuple_setitem")
 def get_bprop_setitem(self):
     """Generate bprop for SequenceSetItem"""
-    def bprop(x, value, idx, out, dout):
-        d_x = P.SequenceSetItem(dout, 0, idx)
-        d_value = P.SequenceGetItem(dout, idx)
+    def bprop(x, idx, value, out, dout):
+        d_x = dout
+        d_x[idx] = 0
+        d_value = dout[idx]
         d_idx = 0
         return (d_x, d_value, d_idx)
 

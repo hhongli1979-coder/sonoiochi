@@ -27,6 +27,9 @@ namespace kernel {
 namespace {
 constexpr size_t kSequenceSetItemInputNum = 3;
 constexpr size_t kSequenceSetItemOutputNum = 1;
+constexpr size_t kDataIndex = 0;
+constexpr size_t kIdxIndex = 1;
+constexpr size_t kValueIndex = 2;
 }  // namespace
 
 bool SequenceSetItemCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
@@ -58,12 +61,25 @@ template <typename T>
 bool SequenceSetItemCpuKernelMod::LaunchKernel(const std::vector<KernelTensorPtr> &inputs,
                                                const std::vector<KernelTensorPtr> &outputs,
                                                const std::vector<AddressPtr> &workspace) {
-  const auto value_addr = reinterpret_cast<T *>(inputs[1]->GetData()->addr);
-  const auto idx_addr = reinterpret_cast<int64_t *>(inputs[3]->GetData()->addr);
+  const auto data_addr = reinterpret_cast<T *>(inputs[kDataIndex]->GetData()->addr);
+  const auto idx_addr = reinterpret_cast<int64_t *>(inputs[kIdxIndex]->GetData()->addr);
+  const auto value_addr = reinterpret_cast<T *>(inputs[kValueIndex]->GetData()->addr);
   auto output_addr = reinterpret_cast<T *>(outputs[0]->GetData()->addr);
   T value = value_addr[0];
   size_t idx = idx_addr[0];
-  size_t len = inputs[0]->GetData()->size;
+  auto input_size = inputs[kDataIndex]->GetData()->size;
+  auto output_size = outputs[0]->GetData()->size;
+  size_t len = input_size / sizeof(T);
+
+  if (input_size != output_size) {
+    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the size of 'input_x': {" << input_size
+                      << "} is not equal to the size of output: {" << output_size << "}";
+  }
+  auto cp_ret = memcpy_s(output_addr, output_size, data_addr, input_size);
+  if (cp_ret != EOK) {
+    MS_LOG(EXCEPTION) << "For " << kernel_name_ << ", memcpy error, errorno: " << cp_ret;
+  }
+
   if (idx < -len || idx >= len) {
     MS_EXCEPTION(ValueError) << "idx is out of range: " << -len << " < idx <= " << len << ", but got " << idx << ".";
   }
@@ -115,7 +131,6 @@ std::vector<KernelAttr> SequenceSetItemCpuKernelMod::GetOpSupport() {
   return support_list;
 }
 
-MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, RealTupleSetItem, SequenceSetItemCpuKernelMod);
-MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, RealListSetItem, SequenceSetItemCpuKernelMod);
+MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, TupleSetItem, SequenceSetItemCpuKernelMod);
 }  // namespace kernel
 }  // namespace mindspore

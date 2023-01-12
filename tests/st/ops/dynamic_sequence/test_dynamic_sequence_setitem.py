@@ -16,8 +16,9 @@ import pytest
 
 import mindspore.nn as nn
 from mindspore.ops.operations import _sequence_ops as seq
-from mindspore import context, jit
+from mindspore import context
 from mindspore.common import mutable
+from tuple_help import TupleFactory
 
 context.set_context(mode=context.GRAPH_MODE, device_target = "CPU")
 
@@ -25,10 +26,10 @@ context.set_context(mode=context.GRAPH_MODE, device_target = "CPU")
 class NetSetItem(nn.Cell):
     def __init__(self):
         super().__init__()
-        self.seq_slice = seq.SequenceSetItem()
 
     def construct(self, seq, value, idx):
-        return self.seq_slice(seq, value, idx)
+        seq[idx] = value
+        return seq
 
 
 @pytest.mark.level0
@@ -52,20 +53,19 @@ def test_seq_setitem():
 
 @pytest.mark.level0
 @pytest.mark.platform_x86_cpu
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
-def test_setitem_dynamic_length_list_constant_index():
-    """
-    Feature: Setitem operation including variable.
-    Description: setitem for dynamic length list and constant index return dynamic length list.
-    Expectation: No exception.
-    """
+def test_seq_add_grad():
+    def func(x, y):
+        return x + y
 
-    @jit
-    def foo():
-        a = mutable([1, 2, 3, 4], True)
-        a[0] = 20
-        return a
-
-    ret = foo()
-    expect = [1, 2, 3, 4]
-    assert ret == expect
+    input_x = (1, 2, 3)
+    idx = 1
+    value = 8
+    net_ms = NetSetItem()
+    context.set_context(mode=context.GRAPH_MODE)
+    fact = TupleFactory(net_ms, func, input_x, value, idx)
+    fact.forward_cmp()
+    fact.grad_impl()

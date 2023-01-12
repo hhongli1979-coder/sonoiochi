@@ -60,7 +60,7 @@ bool SequenceAddOffsetCpuKernelMod::LaunchKernel(const std::vector<KernelTensorP
                                                  const std::vector<KernelTensorPtr> &outputs,
                                                  const std::vector<AddressPtr> &workspace) {
   auto output_addr = reinterpret_cast<int64_t *>(outputs[0]->GetData()->addr);
-  auto input_0_size = inputs[0]->GetData()->size;
+  auto input_0_size = inputs[0]->GetData()->size / sizeof(T);
   output_addr[0] = 0;
   output_addr[1] = input_0_size;
   return true;
@@ -76,21 +76,6 @@ bool SequenceAddOffsetCpuKernelMod::Launch(const std::vector<KernelTensorPtr> &i
 
 std::vector<std::pair<KernelAttr, SequenceAddOffsetCpuKernelMod::SequenceAddOffsetFunc>>
   SequenceAddOffsetCpuKernelMod::func_list_ = {{KernelAttr()
-                                                  .AddInputAttr(kObjectTypeList, kNumberTypeFloat32)
-                                                  .AddInputAttr(kObjectTypeList, kNumberTypeFloat32)
-                                                  .AddOutputAttr(kObjectTypeTuple, kNumberTypeInt64),
-                                                &SequenceAddOffsetCpuKernelMod::LaunchKernel<float>},
-                                               {KernelAttr()
-                                                  .AddInputAttr(kObjectTypeTuple, kNumberTypeFloat32)
-                                                  .AddInputAttr(kObjectTypeTuple, kNumberTypeFloat32)
-                                                  .AddOutputAttr(kObjectTypeTuple, kNumberTypeInt64),
-                                                &SequenceAddOffsetCpuKernelMod::LaunchKernel<float>},
-                                               {KernelAttr()
-                                                  .AddInputAttr(kObjectTypeList, kNumberTypeFloat64)
-                                                  .AddInputAttr(kObjectTypeList, kNumberTypeFloat64)
-                                                  .AddOutputAttr(kObjectTypeTuple, kNumberTypeInt64),
-                                                &SequenceAddOffsetCpuKernelMod::LaunchKernel<double>},
-                                               {KernelAttr()
                                                   .AddInputAttr(kObjectTypeTuple, kNumberTypeFloat64)
                                                   .AddInputAttr(kObjectTypeTuple, kNumberTypeFloat64)
                                                   .AddOutputAttr(kObjectTypeTuple, kNumberTypeInt64),

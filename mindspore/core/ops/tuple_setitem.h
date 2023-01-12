@@ -1,5 +1,5 @@
 /**
- * Copyright 2022 Huawei Technologies Co., Ltd
+ * Copyright 2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,21 +14,21 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CORE_OPS_REAL_LIST_SET_ITEM_H_
-#define MINDSPORE_CORE_OPS_REAL_LIST_SET_ITEM_H_
+#ifndef MINDSPORE_CORE_OPS_TUPLE_SET_ITEM_H_
+#define MINDSPORE_CORE_OPS_TUPLE_SET_ITEM_H_
 #include "ops/base_operator.h"
 
 namespace mindspore {
 namespace ops {
-constexpr auto kNameRealListSetItem = "RealListSetItem";
-/// \brief RealListSetItem op is used to set one item to the specific position in the list.
-class MIND_API RealListSetItem : public BaseOperator {
+constexpr auto kNameTupleSetItem = "TupleSetItem";
+/// \brief RealTupleSetItem op is used to set one item to the specific position in the tuple.
+class MIND_API TupleSetItem : public BaseOperator {
  public:
-  MIND_API_BASE_MEMBER(RealListSetItem);
+  MIND_API_BASE_MEMBER(TupleSetItem);
   /// \brief Constructor.
-  RealListSetItem() : BaseOperator(kNameRealListSetItem) {}
+  TupleSetItem() : BaseOperator(kNameTupleSetItem) {}
 };
 }  // namespace ops
 }  // namespace mindspore
 
-#endif  // MINDSPORE_CORE_OPS_REAL_LIST_SET_ITEM_H_
+#endif  // MINDSPORE_CORE_OPS_TUPLE_SET_ITEM_H_

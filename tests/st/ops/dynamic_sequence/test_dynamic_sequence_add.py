@@ -17,8 +17,10 @@ import pytest
 
 import mindspore.nn as nn
 from mindspore.ops.operations import _sequence_ops as seq
-from mindspore import context, jit
+from mindspore import context
 from mindspore.common import mutable
+from mindspore.nn import Cell
+from tuple_help import TupleFactory
 
 context.set_context(mode=context.GRAPH_MODE, device_target = "CPU")
 
@@ -75,3 +77,29 @@ def test_seq_add_offset():
     net = NetAddOffset()
     res = net(x, y)
     assert res == expect
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_cpu
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_seq_add_grad():
+    class Net(Cell):
+        def __init__(self):
+            super().__init__()
+
+        def construct(self, x, y):
+            return x + y
+
+    def func(x, y):
+        return x + y
+
+    net_ms = Net()
+    input_x = (1, 2, 3)
+    input_y = (3, 4, 5, 6)
+    context.set_context(mode=context.GRAPH_MODE)
+    fact = TupleFactory(net_ms, func, input_x, input_y)
+    fact.forward_cmp()
+    fact.grad_impl()

@@ -121,36 +121,6 @@ class SequenceSliceGrad(Primitive):
             inputs=['dy', 'x', 'start', 'stop', 'step'], outputs=['dx'])
 
 
-class SequenceSetItem(Primitive):
-    r"""
-    Sequence setitem operation.
-
-    .. note::
-        This it is only for internal used. The sequence input should be dynamic length sequence or at least one of
-        value/idx should be variable.
-        This primitive only have 'CPU' implementation, for other platform, it runs using heterogeneous.
-
-    Inputs:
-        - **seq** (Union[List, Tuple]) - The sequence to perform slice setitem.
-        - **value** ([int, int64, float, double]) - The value that item to set.
-        - **idx** (int) - index of item.
-
-    Outputs:
-        Dynamic length sequence after setitem.
-
-    Raises:
-        ValueError: The 'seq' input is not dynamic length and none of value/idx is variable.
-
-    Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
-    """
-    @prim_attr_register
-    def __init__(self):
-        """Initialize SequenceSetItem"""
-        self.init_prim_io_names(
-            inputs=['seq', 'value', 'idx'], outputs=['output_data'])
-
-
 class SequenceAdd(Primitive):
     r"""
     Add elements of two sequence together.
