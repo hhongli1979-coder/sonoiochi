@@ -837,8 +837,6 @@ void SessionBasic::GetOpInputTensors(const CNodePtr &cnode,
   MS_EXCEPTION_IF_NULL(input_tensor_info);
   auto context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context);
-  std::string device_target = context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
-  auto is_mutable = common::AnfAlgo::HasNodeAttr(kAttrMutableKernel, cnode);
   std::vector<size_t> const_input_attr_index = {};
   GetConstValueDepend(cnode, &const_input_attr_index);
   MS_LOG(DEBUG) << "const_input_attr_index " << const_input_attr_index;
@@ -866,13 +864,9 @@ void SessionBasic::GetOpInputTensors(const CNodePtr &cnode,
           is_forward_output = true;
         }
       }
-      if (is_mutable && device_target == kAscendDevice) {
-        input_tensor_info->input_tensors_mask.emplace_back(
-          (is_value_node && !is_forward_output) ? kValueNodeTensorMask : kParameterDataTensorMask);
-      } else {
-        input_tensor_info->input_tensors_mask.emplace_back(
-          (is_value_node || !is_forward_output) ? kValueNodeTensorMask : kParameterDataTensorMask);
-      }
+
+      input_tensor_info->input_tensors_mask.emplace_back(
+        (is_value_node && !is_forward_output) ? kValueNodeTensorMask : kParameterDataTensorMask);
     } else if (real_input->isa<Parameter>()) {
       tensor = GetParameterOutputTensor(real_input, parameter_index, graph_inputs);
       input_tensor_info->input_tensors_mask.emplace_back(tensor->is_parameter() ? kParameterWeightTensorMask
