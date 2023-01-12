@@ -19,12 +19,11 @@
 #include "include/common/utils/utils.h"
 
 namespace mindspore::opt {
-bool ApplyAdagradV2PreCheck(const CNodePtr &node) {
-  // check input var data type
-  auto data_type = common::AnfAlgo::GetPrevNodeOutputInferDataType(node, 0);
-  if (data_type == kNumberTypeFloat32 || data_type == kNumberTypeFloat16) {
+bool NpuV3EnablePreCheck(const CNodePtr &node) {
+  if (common::GetEnv("MS_DISABLE_NPU_V3_OVERFLOW") == "1") {
+    return false;
+  } else {
     return true;
   }
-  return false;
 }
 }  // namespace mindspore::opt

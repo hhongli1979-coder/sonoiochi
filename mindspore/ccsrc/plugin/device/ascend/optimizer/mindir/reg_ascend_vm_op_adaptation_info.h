@@ -461,6 +461,16 @@ REG_ASCEND_VM_OP_ADAPTATION_INFO(kUnsortedSegmentSumOpName)
   .set_target_op_name(kUnsortedSegmentSumDOpName)
   .set_need_tbe_check_supported(true)
   .set_input_attr_info(2, "int");
+
+REG_ASCEND_VM_OP_ADAPTATION_INFO(kNPUClearFloatStatusOpName)
+  .set_backend_op_name(kNPUClearFloatStatusOpName)
+  .set_target_op_name(kNPUClearFloatStatusV3OpName)
+  .set_pre_check_func(NpuV3EnablePreCheck);
+
+REG_ASCEND_VM_OP_ADAPTATION_INFO(kNPUGetFloatStatusOpName)
+  .set_backend_op_name(kNPUGetFloatStatusOpName)
+  .set_target_op_name(kNPUGetFloatStatusV3OpName)
+  .set_pre_check_func(NpuV3EnablePreCheck);
 }  // namespace mindspore::opt
 
 #endif  // MINDSPORE_CCSRC_PLUGIN_DEVICE_ASCEND_OPTIMIZER_MINDIR_REG_ASCEND_VM_OP_ADAPTATION_INFO_H_

@@ -21,6 +21,7 @@
 #include "runtime/mem.h"
 #include "utils/ms_context.h"
 #include "utils/convert_utils_base.h"
+#include "backend/common/session/kernel_graph.h"
 #include "graphengine/inc/external/runtime/rt_error_codes.h"
 
 namespace mindspore {
@@ -35,6 +36,7 @@ constexpr double kHalfRatio = 0.5;
 // The Ascend max available device memory is 32GB.
 constexpr float kAscendMaxDeviceMemory = 32;
 constexpr uint64_t kOverflowAddrSize = 512;
+constexpr char kGlobalOverflowWorkspace[] = "GLOBAL_OVERFLOW_WORKSPACE";
 
 size_t AscendMemAdapter::GetRoundDownAlignSize(size_t input_size) {
   return (input_size / kAscendMemAlignSize) * kAscendMemAlignSize;
@@ -182,14 +184,25 @@ uint8_t *AscendMemAdapter::MallocDynamicDevMem(size_t size, const std::string &t
 
 uint8_t *AscendMemAdapter::MallocOverflowMem(const CNodePtr &kernel) {
   std::lock_guard<std::mutex> locker(overflow_mutex_);
-  auto funcGraph = kernel->func_graph();
-  MS_EXCEPTION_IF_NULL(funcGraph);
-  if (overflow_memory_info_map_.find(funcGraph->ToString()) != overflow_memory_info_map_.cend()) {
-    return overflow_memory_info_map_.find(funcGraph->ToString())->second;
+  auto func_graph = kernel->func_graph();
+  MS_EXCEPTION_IF_NULL(func_graph);
+  auto kernel_graph = func_graph->cast<KernelGraphPtr>();
+  if (kernel_graph->is_from_single_op()) {
+    if (overflow_memory_info_map_.find(kGlobalOverflowWorkspace) != overflow_memory_info_map_.cend()) {
+      return overflow_memory_info_map_.find(kGlobalOverflowWorkspace)->second;
+    } else {
+      auto overflow_memory_ptr = MallocStaticDevMem(kOverflowAddrSize, "global overflow memory ptr");
+      MS_EXCEPTION_IF_NULL(overflow_memory_ptr);
+      (void)overflow_memory_info_map_.emplace(kGlobalOverflowWorkspace, overflow_memory_ptr);
+      return overflow_memory_ptr;
+    }
+  }
+  if (overflow_memory_info_map_.find(func_graph->ToString()) != overflow_memory_info_map_.cend()) {
+    return overflow_memory_info_map_.find(func_graph->ToString())->second;
   } else {
-    auto overflow_memory_ptr = MallocStaticDevMem(kOverflowAddrSize, "overflow memory ptr");
+    auto overflow_memory_ptr = MallocStaticDevMem(kOverflowAddrSize, "graph overflow memory ptr");
     MS_EXCEPTION_IF_NULL(overflow_memory_ptr);
-    (void)overflow_memory_info_map_.emplace(funcGraph->ToString(), overflow_memory_ptr);
+    (void)overflow_memory_info_map_.emplace(func_graph->ToString(), overflow_memory_ptr);
     return overflow_memory_ptr;
   }
 }

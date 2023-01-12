@@ -97,7 +97,7 @@ CNodePtr CreateNodeHelper::ConvertToTargetOp(const CNodePtr &origin_op, OpAdapta
     return target_op;
   }
 
-  if (!input_to_attr_map.empty()) {
+  if (pre_check_func || !input_to_attr_map.empty()) {
     auto target_op = CreateTargetOp(origin_op, *op_adaptation_info);
     if (target_op == nullptr) {
       MS_LOG(DEBUG) << "Create target op failed for node " << origin_op->fullname_with_scope();

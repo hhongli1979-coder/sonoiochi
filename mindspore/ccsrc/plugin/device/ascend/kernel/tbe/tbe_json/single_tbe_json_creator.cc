@@ -56,6 +56,51 @@ bool SingleTbeJsonCreator::GenJson(const AnfNodePtr &anf_node, nlohmann::json *k
   return true;
 }
 
+void NpuClearV3PostProcessing(const AnfNodePtr &anf_node, std::vector<nlohmann::json> *op_list_json) {
+  if (op_list_json->size() != 2) {
+    MS_LOG(ERROR) << "Op list json's size is not equal to 2, abort post processing.";
+  }
+
+  auto compute_json = (*op_list_json)[1];
+  std::vector<nlohmann::json> empty_vector_json;
+  compute_json[kJInputDesc] = empty_vector_json;
+  compute_json[kJOutputDataDesc] = empty_vector_json;
+  compute_json[kJOutputDesc] = empty_vector_json;
+  compute_json[kJType] = kNPUClearFloatStatusV2OpName;
+  op_list_json->clear();
+  (*op_list_json).emplace_back(compute_json);
+  MS_LOG(DEBUG) << "Op list json after post processing:" << compute_json.dump();
+}
+
+void NpuGetV3PostProcessing(const AnfNodePtr &anf_node, std::vector<nlohmann::json> *op_list_json) {
+  if (op_list_json->size() != 2) {
+    MS_LOG(ERROR) << "Op list json's size is not equal to 2, abort post processing.";
+  }
+
+  auto compute_json = (*op_list_json)[1];
+  std::vector<nlohmann::json> empty_vector_json;
+  compute_json[kJInputDesc] = empty_vector_json;
+  auto &output_data_desc = compute_json[kJOutputDataDesc][0];
+  output_data_desc[kJDataType] = "int32";
+  output_data_desc[kJDtype] = "int32";
+  auto &output_desc = compute_json[kJOutputDesc][0];
+  output_desc[kJDataType] = "int32";
+  output_desc[kJDtype] = "int32";
+  compute_json[kJType] = kNPUGetFloatStatusV2OpName;
+  op_list_json->clear();
+  (*op_list_json).emplace_back(compute_json);
+  MS_LOG(DEBUG) << "Op list json after post processing:" << compute_json.dump();
+}
+
+void SingleTbeJsonCreator::OpListPostProcessing(const AnfNodePtr &anf_node, std::vector<nlohmann::json> *op_list_json) {
+  auto kernel_name = common::AnfAlgo::GetCNodeName(anf_node);
+  if (kernel_name == kNPUClearFloatStatusV3OpName) {
+    NpuClearV3PostProcessing(anf_node, op_list_json);
+  } else if (kernel_name == kNPUGetFloatStatusV3OpName) {
+    NpuGetV3PostProcessing(anf_node, op_list_json);
+  }
+}
+
 bool SingleTbeJsonCreator::GenOpListJson(const AnfNodePtr &anf_node, std::vector<nlohmann::json> *op_list_json) {
   MS_EXCEPTION_IF_NULL(anf_node);
   MS_EXCEPTION_IF_NULL(op_list_json);
@@ -67,6 +112,7 @@ bool SingleTbeJsonCreator::GenOpListJson(const AnfNodePtr &anf_node, std::vector
   }
   GenDataJson(anf_node, compute_json, op_list_json);
   (*op_list_json).push_back(compute_json);
+  OpListPostProcessing(anf_node, op_list_json);
   MS_LOG(DEBUG) << "End.";
   return true;
 }
