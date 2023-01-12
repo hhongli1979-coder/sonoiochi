@@ -166,8 +166,8 @@ bool IsKernelDynamicImpl(const AnfNodePtr &node) {
 void GetSupportOriFormat(const CNodePtr &cnode, SupportFormat *support_format) {
   MS_EXCEPTION_IF_NULL(cnode);
   MS_EXCEPTION_IF_NULL(support_format);
-  auto input_num = common::AnfAlgo::GetInputTensorNum(cnode);
-  auto output_num = AnfAlgo::GetOutputTensorNum(cnode);
+  auto input_num = AnfAlgo::GetInputElementNum(cnode);
+  auto output_num = AnfAlgo::GetOutputElementNum(cnode);
   auto op_name = common::AnfAlgo::GetCNodeName(cnode);
   auto op_info = tbe::TbeDynamicShapeUtil::FindOp(op_name, cnode);
   MS_EXCEPTION_IF_NULL(op_info);
