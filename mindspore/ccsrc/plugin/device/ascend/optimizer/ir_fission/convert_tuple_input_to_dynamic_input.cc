@@ -13,10 +13,11 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "backend/common/pass/convert_tuple_input_to_dynamic_input.h"
+#include "plugin/device/ascend/optimizer/ir_fission/convert_tuple_input_to_dynamic_input.h"
 
 #include <algorithm>
 #include <memory>
+#include <vector>
 
 #include "backend/common/optimizer/helper.h"
 #include "include/common/utils/anfalgo.h"

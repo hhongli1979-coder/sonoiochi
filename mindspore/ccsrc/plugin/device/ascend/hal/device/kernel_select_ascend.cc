@@ -330,10 +330,10 @@ bool MatchObjectType(const kernel::KernelObjectType &node_object, const kernel::
 // kernel:tuple, node:tensor -> compare objecttype
 // kernel:tensor, node:tensor -> compare objecttype
 // kernel:tensor, node:tuple -> unfold node，then compare object type
-bool MatchObjectType(const CNodePtr &cnode, kernel::KernelBuildInfo &kernel_build_info) {
+bool MatchObjectType(const CNodePtr &cnode, const std::shared_ptr<kernel::KernelBuildInfo> &kernel_build_info) {
   MS_EXCEPTION_IF_NULL(cnode);
   // Check input object type
-  auto kernel_inputs_object_type = kernel_build_info.GetAllInputKernelObjectTypes();
+  auto kernel_inputs_object_type = kernel_build_info->GetAllInputKernelObjectTypes();
   auto node_inputs_object_type = kernel::TypeIdToKernelObjectType(AnfAlgo::GetAllInputObjectType(cnode));
 
   size_t kernel_input_index = 0;
@@ -360,7 +360,6 @@ bool MatchObjectType(const CNodePtr &cnode, kernel::KernelBuildInfo &kernel_buil
         ++kernel_input_index;
       }
       new_input_object_types.push_back(kernel::KernelObjectType::TUPLE_UNFOLD);
-
     } else {
       auto node_object = node_inputs_object_type[input_index];
       auto kernel_object = kernel_inputs_object_type[kernel_input_index];
@@ -383,7 +382,7 @@ bool MatchObjectType(const CNodePtr &cnode, kernel::KernelBuildInfo &kernel_buil
   }
 
   // Check output object type
-  auto kernel_outputs_object_type = kernel_build_info.GetAllOutputKernelObjectTypes();
+  auto kernel_outputs_object_type = kernel_build_info->GetAllOutputKernelObjectTypes();
   auto node_output_object_type = AnfAlgo::GetAbstractObjectType(cnode->abstract());
   std::vector<kernel::KernelObjectType> new_output_object_types = {};
 
@@ -415,8 +414,8 @@ bool MatchObjectType(const CNodePtr &cnode, kernel::KernelBuildInfo &kernel_buil
     }
   }
 
-  kernel_build_info.SetInputsKernelObjectType(new_input_object_types);
-  kernel_build_info.SetOutputsKernelObjectType(new_output_object_types);
+  kernel_build_info->SetInputsKernelObjectType(new_input_object_types);
+  kernel_build_info->SetOutputsKernelObjectType(new_output_object_types);
 
   return true;
 }
@@ -427,7 +426,7 @@ std::vector<std::shared_ptr<kernel::KernelBuildInfo>> FilteredKernelInfoByObject
   for (const auto &kernel_build_info : kernel_info_list) {
     MS_EXCEPTION_IF_NULL(kernel_build_info);
     auto new_kernel_build_info = std::make_shared<kernel::KernelBuildInfo>(*kernel_build_info);
-    if (!MatchObjectType(cnode, *new_kernel_build_info)) {
+    if (!MatchObjectType(cnode, new_kernel_build_info)) {
       continue;
     }
     result.push_back(new_kernel_build_info);
@@ -467,7 +466,7 @@ void SetCastAndWeightFormat(const CNodePtr &kernel_node) {
 }
 
 void SetWeightFormat(const AnfNodePtr &real_input_node, std::vector<string> output_format,
-                     const std::vector<kernel::KernelObjectType> object_type, const CNodePtr &kernel_node,
+                     const std::vector<kernel::KernelObjectType> &object_type, const CNodePtr &kernel_node,
                      size_t input_index, bool force_fresh = false) {
   MS_EXCEPTION_IF_NULL(real_input_node);
   if (real_input_node->isa<CNode>()) {
