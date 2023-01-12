@@ -270,7 +270,7 @@ void DfGraphConvertor::SetupParamInitSubGraph(const TensorOrderMap &tensors,
   // set up init sub graph
   if (init_input->size() != 0) {
     // init sub graph needs no input
-    MS_LOG(INFO) << "Build data init subgraph.";
+    MS_LOG(INFO) << "Build data init subgraph. haha";
     (void)init_graph->SetInputs(*init_input);
     this->init_graph_ = init_graph;
   } else {
