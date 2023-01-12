@@ -32,11 +32,7 @@ namespace mindspore::opt {
 class OpAdaptationInfo {
  public:
   explicit OpAdaptationInfo(const std::string &me_op_name, std::string device_name, bool flag)
-      : me_op_name_(me_op_name),
-        backend_op_name_(me_op_name),
-        target_op_name_(me_op_name),
-        device_name_(std::move(device_name)),
-        flag_(flag) {}
+      : me_op_name_(me_op_name), backend_op_name_(me_op_name), device_name_(std::move(device_name)), flag_(flag) {}
 
   OpAdaptationInfo &operator=(const OpAdaptationInfo &op_adaptation_info);
   virtual ~OpAdaptationInfo() = default;

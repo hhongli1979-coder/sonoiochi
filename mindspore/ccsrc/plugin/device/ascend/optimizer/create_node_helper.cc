@@ -51,12 +51,17 @@ CNodePtr CreateNodeHelper::ConvertToTargetOp(const CNodePtr &origin_op, OpAdapta
   MS_EXCEPTION_IF_NULL(op_adaptation_info);
   auto me_op_name = op_adaptation_info->me_op_name();
   auto backend_op_name = op_adaptation_info->backend_op_name();
+  auto target_op_name = op_adaptation_info->target_op_name();
   auto pre_check_func = op_adaptation_info->pre_check_func();
   auto need_tbe_check = op_adaptation_info->need_tbe_check_supported();
   auto input_to_attr_map = op_adaptation_info->input_attr_map();
   // Step1: rename to default op name
   common::AnfAlgo::SetNodeAttr(kAttrMeOpName, MakeValue(me_op_name), origin_op);
   RenamePrimitiveName(origin_op, me_op_name, backend_op_name);
+  if (target_op_name.empty()) {
+    return origin_op;
+  }
+
   // Step2: pre_check
   if (pre_check_func) {
     if (!pre_check_func(origin_op)) {
