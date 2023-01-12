@@ -47,8 +47,6 @@ struct GradParam {
             bool grad_by_value)
       : cnode(cnode), op_args(op_args), out(out), fg(std::move(fprop_fg)), grad_by_value(grad_by_value) {}
 
-  void set_graph_cache_key(const std::string &key) { graph_cache_key = key; }
-  void set_use_dynamic_shape_process(bool id_dynamic) { use_dynamic_shape_process = id_dynamic; }
   // Primal CNode create by op forward process
   const CNodePtr cnode;
   // Input value for cnode
@@ -58,8 +56,9 @@ struct GradParam {
   // Forward func graph
   const FuncGraphPtr fg;
   // High order used this
-  bool grad_by_value = true;
-  bool use_dynamic_shape_process;
+  bool grad_by_value{true};
+  bool use_dynamic_shape_process{false};
+  bool out_used_in_bporp_graph{false};
   // For pass graph cache key
   std::string graph_cache_key;
 };
@@ -216,7 +215,7 @@ class AutoGradCellImpl {
   void ElimateTupleGetItem();
 
   // Fbprop
-  AnfNodePtr BuildKNode(const CNodePtr &cnode, const ValuePtr &out);
+  AnfNodePtr BuildKNode(const GradParamPtr &grad_param);
   void BuildKNodeListFromPrimalCNode(const CNodePtr &cnode, const ValuePtrList &op_args,
                                      std::vector<AnfNodePtr> *const node_list);
   AnfNodePtr BuildKNodeForCNodeInput(const AnfNodePtr &input_node);

@@ -346,7 +346,7 @@ bool AutoGradCellImpl::KPynativeOp(const GradParamPtr &grad_param) {
   // Custom forward cnode no need record in bprop graph, because it is a flag cnode for run python. So just create
   // bprop_cut grad op is ok
   if (!grad_param->grad_by_value && !is_custom_prim) {
-    variable_adjoint->set_k_node(BuildKNode(grad_param->cnode, grad_param->out));
+    variable_adjoint->set_k_node(BuildKNode(grad_param));
     need_do_manager_replace_ = true;
   }
   CNodePtr input_node = ConstructBpropGraphInput(grad_param, dout, variable_adjoint, is_custom_prim);
@@ -398,7 +398,7 @@ bool AutoGradCellImpl::KPynativeWithFProp(const GradParamPtr &grad_param) {
     }
     bprop_cnode = GetBPropFromFProp(grad_param, args_node_list, &dout);
   } else {
-    k_node = BuildKNode(grad_param->cnode, grad_param->out);
+    k_node = BuildKNode(grad_param);
     BuildKNodeListFromPrimalCNode(grad_param->cnode, grad_param->op_args, &args_node_list);
     bprop_cnode = GetBPropFromFProp(grad_param, args_node_list, &dout);
   }
@@ -667,15 +667,21 @@ void AutoGradCellImpl::BuildKNodeListFromPrimalCNode(const CNodePtr &cnode, cons
   }
 }
 
-AnfNodePtr AutoGradCellImpl::BuildKNode(const CNodePtr &cnode, const ValuePtr &out) {
-  MS_EXCEPTION_IF_NULL(cnode);
-  MS_EXCEPTION_IF_NULL(out);
+AnfNodePtr AutoGradCellImpl::BuildKNode(const GradParamPtr &grad_param) {
+  MS_EXCEPTION_IF_NULL(grad_param);
   AnfNodePtrList node_list;
-  for (size_t i = 0; i < cnode->inputs().size(); ++i) {
-    (void)node_list.emplace_back(BuildKNodeForCNodeInput(cnode->input(i)));
+  for (size_t i = 0; i < grad_param->cnode->inputs().size(); ++i) {
+    (void)node_list.emplace_back(BuildKNodeForCNodeInput(grad_param->cnode->input(i)));
   }
   auto k_node = ad_param_->tape_->NewCNode(node_list);
-  k_node->set_abstract(out->ToAbstract()->Broaden());
+  auto abs = grad_param->out->ToAbstract()->Broaden();
+  k_node->set_abstract(abs);
+  if (grad_param->out_used_in_bporp_graph) {
+    auto v_node = NewValueNode(grad_param->out);
+    v_node->set_abstract(abs);
+    k_node->set_forward(v_node, "");
+    ad_param_->tape_->set_used_forward_nodes({k_node});
+  }
   MS_LOG(DEBUG) << "Build knode " << k_node->DebugString();
   return k_node;
 }

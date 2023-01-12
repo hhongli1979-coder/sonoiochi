@@ -86,11 +86,10 @@ void ParsePyArgsToInputArgsInfo(const InputArgsInfoPtr &input_args_info, const p
   MS_EXCEPTION_IF_NULL(input_args_info);
   input_args_info->has_custom_bprop = py::hasattr(obj, parse::CUSTOM_BPROP_NAME);
   bool is_top_cell = input_args_info->is_grad_topest_cell || input_args_info->is_high_order_top_cell;
-  std::string obj_id;
   if (!py::isinstance<Cell>(obj) && is_top_cell) {
-    obj_id = GetFnInfoByPyObj(obj);
+    input_args_info->obj_id = GetFnInfoByPyObj(obj);
   } else {
-    obj_id = PyNativeAlgo::PyParser::GetIdByPyObj(obj);
+    input_args_info->obj_id = PyNativeAlgo::PyParser::GetIdByPyObj(obj);
   }
   input_args_info->input_size = args.size();
   for (size_t i = 0; i < input_args_info->input_size; i++) {
@@ -337,6 +336,21 @@ FuncGraphPtr BpropGraphFinalOpt(const FuncGraphPtr &bprop_graph, bool need_renor
   auto after_opt_bg = pipeline::OptGradGraphPass(resource);
   PyNativeAlgo::Common::DumpGraphIR("after_final_opt.ir", after_opt_bg);
   return after_opt_bg;
+}
+
+void ReplaceCnodeWithValueNode(const FuncGraphPtr &bprop_graph) {
+  MS_EXCEPTION_IF_NULL(bprop_graph);
+  auto mng = MakeManager({bprop_graph}, false);
+  auto tr = mng->Transact();
+  for (const auto &forward_node : bprop_graph->used_forward_nodes()) {
+    auto cnode = forward_node->cast<CNodePtr>();
+    auto v_node = cnode->forward().first;
+    bprop_graph->AddValueNode(v_node);
+    tr.Replace(forward_node, v_node);
+  }
+  tr.Commit();
+  bprop_graph->ClearUsedForwardNodes();
+  PyNativeAlgo::Common::DumpGraphIR("bprop_replace_valuenode.ir", bprop_graph);
 }
 
 void SetGraphInputArgs(const std::vector<ValuePtr> &input_vec, const pipeline::ResourcePtr &res,
@@ -1055,7 +1069,12 @@ FuncGraphPtr GradExecutor::GetBpropGraph(const ad::GradAttr &grad_attr, const ve
   UpdateParamAbsByArgs(top_input_args_info_->input_arg_value_vec, bprop_graph, grad_attr.has_sens);
   if (top_cell()->need_do_final_opt()) {
     bprop_graph = BpropGraphFinalOpt(bprop_graph, need_renormalize_);
-    MS_EXCEPTION_IF_NULL(bprop_graph);
+  }
+  if (top_input_args_info_->is_high_order_top_cell) {
+    top_cell()->resource()->set_optimize_graph(BasicClone(bprop_graph));
+    ReplaceCnodeWithValueNode(bprop_graph);
+  } else {
+    top_cell()->resource()->set_optimize_graph(bprop_graph);
   }
   need_renormalize_ = false;
   bprop_graph->set_flag(FUNC_GRAPH_FLAG_CORE, true);
@@ -1150,7 +1169,7 @@ py::object GradExecutor::RunGradGraph() {
   top_input_args_info_ = top_input_args_info;
   grad_is_running_ = false;
   MS_LOG(DEBUG) << "Eval run end " << out_value.ToString();
-  const auto &cur_run_bprop_graph = resource->func_graph();
+  const auto &cur_run_bprop_graph = resource->optimize_graph();
   const auto &out_abs = GetGradGraphOutputAbstract(cur_run_bprop_graph);
   MakeNestedCnode(top_input_args_info_->has_custom_bprop, top_input_args_info_->input_arg_value_vec,
                   cur_run_bprop_graph, out_value);
@@ -1196,8 +1215,8 @@ void GradExecutor::MakeNestedCnode(bool has_custom_bprop, const std::vector<Valu
 
   auto grad_param =
     std::make_shared<ad::GradParam>(cnode, input_args, out_value, first_grad_fg, !top_cell()->is_high_order_top_cell());
-  grad_param->set_graph_cache_key(cur_top_cell_id);
-  grad_param->set_use_dynamic_shape_process(use_dynamic_shape_process_ || vm_compile);
+  grad_param->graph_cache_key = cur_top_cell_id;
+  grad_param->use_dynamic_shape_process = use_dynamic_shape_process_ || vm_compile;
   if (!top_cell()->auto_grad_cell_ptr()->KPynativeWithFProp(grad_param)) {
     MS_LOG(EXCEPTION) << "Failed to run ad grad for second grad graph " << cnode->ToString();
   }
@@ -1581,6 +1600,8 @@ void GradExecutor::DoOpGrad(const FrontendOpRunInfoPtr &op_run_info, const CNode
 
   auto grad_param =
     std::make_shared<ad::GradParam>(cnode, cloned_op_args, cloned_out, nullptr, !top_cell()->is_high_order_top_cell());
+  grad_param->use_dynamic_shape_process = use_dynamic_shape_process_;
+  grad_param->out_used_in_bporp_graph = !is_unused_index(cloned_op_args.size());
   auto auto_grad_cell_ptr = top_cell()->auto_grad_cell_ptr();
   if (!MsContext::GetInstance()->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_SYNCHRONIZE)) {
     AsyncGradPynativeOp(auto_grad_cell_ptr, grad_param);
