@@ -20,6 +20,7 @@ from mindspore.common._register_for_tensor import tensor_operator_registry
 from mindspore.ops import _constants
 from mindspore.ops.function import *
 from mindspore.ops.function.array_func import narrow
+from mindspore.ops.operations import _sequence_ops as seq
 from mindspore.ops import operations as P
 from mindspore.ops.primitive import Primitive
 from mindspore.ops.operations import _grad_ops, _csr_ops, _inner_ops, linalg_ops, _scalar_ops
@@ -76,10 +77,10 @@ list_setitem = Primitive('list_setitem')
 dict_getitem = Primitive('dict_getitem')
 dict_setitem = Primitive('dict_setitem')
 tuple_div = Primitive("tuple_div")
-tuple_len = Primitive("sequence_len")
-list_len = Primitive("sequence_len")
+tuple_len = seq.SequenceLen()
+list_len = seq.SequenceLen()
 tuple_reversed = Primitive("tuple_reversed")
-make_range = Primitive("make_range")
+make_range = seq.MakeRange()
 make_tuple = Primitive('MakeTuple')
 make_dict = Primitive('make_dict')
 make_list = Primitive('make_list')

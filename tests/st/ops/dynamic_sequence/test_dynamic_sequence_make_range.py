@@ -13,36 +13,36 @@
 # limitations under the License.
 # ============================================================================
 import pytest
-from mindspore.common import mutable
 from mindspore.ops.operations import _sequence_ops as seq
 from mindspore import context
 from mindspore.nn import Cell
-
-context.set_context(mode=context.GRAPH_MODE, device_target="CPU")
-
-
-class Net(Cell):
-    def __init__(self, axis=0):
-        super().__init__()
-        self.range = seq.MakeRange()
-
-    def construct(self, x, y, z):
-        return self.range(x, y, z)
+from tuple_help import TupleFactory
 
 
 @pytest.mark.level0
 @pytest.mark.platform_x86_cpu
-@pytest.mark.platform_x86_gpu
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
-def test_make_ranges():
-    """
-    Feature: test MakeRange.
-    Expectation: the result match with python result
-    """
-    x = mutable(1)
-    y = 10
-    z = mutable(3)
-    expect_x = (1, 4, 7)
-    net = Net()
-    res_x = net(x, y, z)
-    assert expect_x == res_x
+def test_seqence_make_range():
+    class Net(Cell):
+        def __init__(self):
+            super().__init__()
+            self.func = seq.MakeRange()
+
+        def construct(self, x, y, z):
+            return self.func(x, y, z)
+
+    def func(x, y, z):
+        return tuple(range(x, y, z))
+
+    net_ms = Net()
+    input_x = 1
+    input_y = 10
+    input_z = 3
+
+    context.set_context(mode=context.GRAPH_MODE, device_target="CPU")
+    fact = TupleFactory(net_ms, func, input_x, input_y, input_z)
+    fact.forward_cmp()
+    fact.grad_impl()
