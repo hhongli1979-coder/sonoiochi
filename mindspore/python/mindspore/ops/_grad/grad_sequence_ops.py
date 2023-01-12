@@ -15,12 +15,11 @@
 
 """grad_sequence_ops"""
 
-from mindspore.ops import operations as P
-from mindspore.ops import functional as F
+from mindspore.ops.operations import _sequence_ops as seq
 from mindspore.ops._grad.grad_base import bprop_getters
 from mindspore.ops.composite.multitype_ops.zeros_like_impl import zeros_like
 
-@bprop_getters.register(P.SequenceLen)
+@bprop_getters.register(seq.SequenceLen)
 def get_bprop_sequence_len(self):
 
     def bprop(x, out, dout):
@@ -28,7 +27,7 @@ def get_bprop_sequence_len(self):
 
     return bprop
 
-@bprop_getters.register(P.MakeRange)
+@bprop_getters.register(seq.MakeRange)
 def get_bprop_range(self):
 
     def bprop(start, limit, delta, out, dout):
@@ -37,7 +36,7 @@ def get_bprop_range(self):
     return bprop
 
 
-@bprop_getters.register(P.SequenceCount)
+@bprop_getters.register(seq.SequenceCount)
 def get_bprop_count(self):
     """Generate bprop for SequenceCount"""
 
@@ -47,7 +46,7 @@ def get_bprop_count(self):
     return bprop
 
 
-@bprop_getters.register(P.SequenceIndex)
+@bprop_getters.register(seq.SequenceIndex)
 def get_bprop_count(self):
     """Generate bprop for SequenceIndex"""
 
@@ -57,7 +56,7 @@ def get_bprop_count(self):
     return bprop
 
 
-@bprop_getters.register(P.SequenceMul)
+@bprop_getters.register(seq.SequenceMul)
 def get_bprop_count(self):
     """Generate bprop for SequenceMul"""
 
@@ -67,7 +66,7 @@ def get_bprop_count(self):
     return bprop
 
 
-@bprop_getters.register(P.RealMakeTuple)
+@bprop_getters.register(seq.RealMakeTuple)
 def get_bprop_count(self):
     """Generate bprop for RealMakeTuple"""
 
@@ -75,18 +74,18 @@ def get_bprop_count(self):
         return (dout[0],)
 
 
-@bprop_getters.register(P.SequenceAdd)
+@bprop_getters.register(seq.SequenceAdd)
 def get_bprop_sequence_add(self):
     """Generate bprop for SequenceAdd
     
     x = [(1,2,),(3,4)]
     y = sequence_add(x)
-    out_offset = P.SequenceAddOffset()(x) = (0, 2)
+    out_offset = seq.SequenceAddOffset()(x) = (0, 2)
     """
 
     def bprop(x, out, dout):
         input_nums = len(x)
-        out_offset = P.SequenceAddOffset()(x)
+        out_offset = seq.SequenceAddOffset()(x)
         input_shapes = ()
         # 一定是tuple，但是得判断是否是dynamicshape？
         if isinstance(out_offset, tuple):
@@ -103,7 +102,7 @@ def get_bprop_sequence_add(self):
             dx = []
             for i in range(input_nums):
                 # 用的是SequenceSlice
-                slice_out = P.SequenceSlice()(dout, out_offset[i], input_shapes[i])
+                slice_out = seq.SequenceSlice()(dout, out_offset[i], input_shapes[i])
                 dx = dx + [slice_out,]
 
         return (dx,)
@@ -111,12 +110,12 @@ def get_bprop_sequence_add(self):
     return bprop
 
 
-@bprop_getters.register(P.SequenceSlice)
+@bprop_getters.register(seq.SequenceSlice)
 def get_bprop_slice(self):
     """Generate bprop for SequenceSlice"""
 
     def bprop(x, begin, size, out, dout):
-        dx = P.SequenceSliceGrad()(dout, x, begin, size)
+        dx = seq.SequenceSliceGrad()(dout, x, begin, size)
         return (dx, zeros_like(begin), zeros_like(size))
 
     return bprop
