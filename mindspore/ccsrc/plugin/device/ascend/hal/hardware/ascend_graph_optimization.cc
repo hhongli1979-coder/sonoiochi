@@ -155,11 +155,10 @@ void AscendGraphOptimization::Reset() {
 }
 
 void AscendGraphOptimization::InlineSubGraph(const KernelGraphPtr &graph) {
-  auto context_ptr = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(context_ptr);
+  auto context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context);
 #ifdef ENABLE_DUMP_IR
-  bool save_graphs = context_ptr->get_param<bool>(MS_CTX_SAVE_GRAPHS_FLAG);
-  if (save_graphs) {
+  if (context->CanDump(advanced)) {
     std::string file_name = "hwopt_d_before_inline_graph_" + std::to_string(graph->graph_id()) + ".ir";
     DumpIR(file_name, graph, true, kWholeStack);
   }
@@ -181,7 +180,7 @@ void AscendGraphOptimization::InlineSubGraph(const KernelGraphPtr &graph) {
   opt::AscendAfterInlineOptimization(graph);
   memo_.clear();
 #ifdef ENABLE_DUMP_IR
-  if (save_graphs) {
+  if (context->CanDump(advanced)) {
     std::string file_name = "hwopt_d_after_inline_graph_" + std::to_string(graph->graph_id()) + ".ir";
     DumpIR(file_name, graph, true, kWholeStack);
   }
