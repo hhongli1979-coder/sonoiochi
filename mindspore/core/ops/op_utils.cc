@@ -683,7 +683,7 @@ template AbstractBasePtr TensorToSequenceInfer<abstract::AbstractList>(const Pri
 template AbstractBasePtr TensorToSequenceInfer<abstract::AbstractTuple>(const PrimitivePtr &primitive,
                                                                         const std::vector<AbstractBasePtr> &input_args);
 
-void CheckDynamicLengthSequenceSetItem(const std::string &op_name, const AbstractSequencePtr &queue,
+void CheckDynamicLengthSequenceSetItem(const std::string &op_name, const abstract::AbstractSequencePtr &queue,
                                        const AbstractBasePtr &target) {
   auto element_abs = queue->dynamic_len_element_abs();
   if (element_abs == nullptr) {
@@ -698,9 +698,12 @@ void CheckDynamicLengthSequenceSetItem(const std::string &op_name, const Abstrac
 }
 
 template <typename T>
-AbstractBasePtr InferSequenceSetItem(const std::string &op_name, const AbstractBasePtrList &args_spec_list) {
+AbstractBasePtr InferSequenceSetItem(const PrimitivePtr &primitive, const AbstractBasePtrList &args_spec_list) {
   // Inputs: a tuple or list, a scalar whose value is an int64 number and an object of a subclass of AbstractBase.
+  MS_EXCEPTION_IF_NULL(primitive);
+  auto op_name = primitive->name();
   constexpr int args_spec_size = 3;
+  constexpr size_t kIndex2 = 2;
   abstract::CheckArgsSize(op_name, args_spec_list, args_spec_size);
   auto queue = abstract::CheckArg<T>(op_name, args_spec_list, 0);
   auto index = abstract::CheckArg<abstract::AbstractScalar>(op_name, args_spec_list, 1);
@@ -729,7 +732,7 @@ AbstractBasePtr InferSequenceSetItem(const std::string &op_name, const AbstractB
     }
     const auto precondition_log = "For " + op_name + ", when the index is variable and the queue is constant length";
     CheckAndConvertUtils::CheckAbstractTypeAndShapeSame(elements, precondition_log);
-    auto first_element = elements[kIndex0];
+    auto first_element = elements[0];
     const auto standard_abs_description = "element within constant length sequence";
     const auto differ_abs_description = "target element";
     CheckAndConvertUtils::CheckAbstractTypeAndShapeSame(std::vector<AbstractBasePtr>{first_element, target},
@@ -754,10 +757,10 @@ AbstractBasePtr InferSequenceSetItem(const std::string &op_name, const AbstractB
   return std::make_shared<T>(elements, queue->sequence_nodes());
 }
 
-template AbstractBasePtr InferSequenceSetItem<abstract::AbstractList>(const std::string &op_name,
+template AbstractBasePtr InferSequenceSetItem<abstract::AbstractList>(const PrimitivePtr &primitive,
                                                                       const AbstractBasePtrList &args_spec_list);
-template AbstractBasePtr InferSequenceSetItem<abstract::AbstractTuple>(const std::string &op_name,
-                                                                      const AbstractBasePtrList &args_spec_list);
+template AbstractBasePtr InferSequenceSetItem<abstract::AbstractTuple>(const PrimitivePtr &primitive,
+                                                                       const AbstractBasePtrList &args_spec_list);
 
 template <typename T>
 T GetScalarValue(const std::string &op_name, const ValuePtr &elem) {

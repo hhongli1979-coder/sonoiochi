@@ -21,8 +21,6 @@
 #include <utility>
 #include <map>
 #include "plugin/device/cpu/kernel/cpu_kernel.h"
-#include "mindspore/core/ops/real_tuple_setitem.h"
-#include "mindspore/core/ops/real_list_setitem.h"
 #include "plugin/factory/ms_factory.h"
 
 namespace mindspore {
@@ -30,7 +28,6 @@ namespace kernel {
 class SequenceSetItemCpuKernelMod : public NativeCpuKernelMod {
  public:
   SequenceSetItemCpuKernelMod() = default;
-  explicit SequenceSetItemCpuKernelMod(const std::string &kernel_type) : kernel_type_(kernel_type) {}
   ~SequenceSetItemCpuKernelMod() override = default;
 
   bool Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,

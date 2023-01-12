@@ -36,7 +36,7 @@ class ListSetItemInfer : public abstract::OpInferBase {
     return InferSequenceSetItem<abstract::AbstractList>(primitive, input_args)->BuildShape();
   }
 
-  TypePtr InferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) const override {
+  TypePtr InferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override {
     return InferSequenceSetItem<abstract::AbstractList>(primitive, input_args)->BuildType();
   }
 

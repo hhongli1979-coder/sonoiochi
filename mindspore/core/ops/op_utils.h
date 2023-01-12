@@ -113,7 +113,7 @@ template <typename T>
 AbstractBasePtr TensorToSequenceInfer(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args);
 
 template <typename T>
-AbstractBasePtr InferSequenceSetItem(const std::string &op_name, const AbstractBasePtrList &args_spec_list);
+AbstractBasePtr InferSequenceSetItem(const PrimitivePtr &primitive, const AbstractBasePtrList &args_spec_list);
 
 template <typename T>
 T GetScalarValue(const std::string &op_name, const ValuePtr &elem);

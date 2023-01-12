@@ -15,7 +15,6 @@
  */
 
 #include "ops/tuple_setitem.h"
-#include "ops/list_setitem.h"
 
 #include <string>
 #include <vector>
@@ -27,7 +26,6 @@
 
 namespace mindspore {
 namespace ops {
-namespace {
 class TupleSetItemInfer : public abstract::OpInferBase {
  public:
   BaseShapePtr InferShape(const PrimitivePtr &primitive,
