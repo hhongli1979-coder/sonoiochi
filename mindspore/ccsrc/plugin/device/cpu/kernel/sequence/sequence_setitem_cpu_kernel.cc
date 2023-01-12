@@ -101,20 +101,20 @@ bool SequenceSetItemCpuKernelMod::Launch(const std::vector<KernelTensorPtr> &inp
 std::vector<std::pair<KernelAttr, SequenceSetItemCpuKernelMod::SequenceSetItemFunc>>
   SequenceSetItemCpuKernelMod::func_list_ = {{KernelAttr()
                                                 .AddInputAttr(kObjectTypeTuple, kNumberTypeFloat32)
-                                                .AddInputAttr(kObjectTypeNumber, kNumberTypeFloat32)
                                                 .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64)
+                                                .AddInputAttr(kObjectTypeNumber, kNumberTypeFloat32)
                                                 .AddOutputAttr(kObjectTypeTuple, kNumberTypeFloat32),
                                               &SequenceSetItemCpuKernelMod::LaunchKernel<float>},
                                              {KernelAttr()
                                                 .AddInputAttr(kObjectTypeTuple, kNumberTypeFloat64)
-                                                .AddInputAttr(kObjectTypeNumber, kNumberTypeFloat64)
                                                 .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64)
+                                                .AddInputAttr(kObjectTypeNumber, kNumberTypeFloat64)
                                                 .AddOutputAttr(kObjectTypeTuple, kNumberTypeFloat64),
                                               &SequenceSetItemCpuKernelMod::LaunchKernel<double>},
                                              {KernelAttr()
                                                 .AddInputAttr(kObjectTypeTuple, kNumberTypeInt32)
-                                                .AddInputAttr(kObjectTypeNumber, kNumberTypeInt32)
                                                 .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64)
+                                                .AddInputAttr(kObjectTypeNumber, kNumberTypeInt32)
                                                 .AddOutputAttr(kObjectTypeTuple, kNumberTypeInt32),
                                               &SequenceSetItemCpuKernelMod::LaunchKernel<int>},
                                              {KernelAttr()
@@ -131,6 +131,6 @@ std::vector<KernelAttr> SequenceSetItemCpuKernelMod::GetOpSupport() {
   return support_list;
 }
 
-MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, TupleSetItem, SequenceSetItemCpuKernelMod);
+MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, tuple_setitem, SequenceSetItemCpuKernelMod);
 }  // namespace kernel
 }  // namespace mindspore

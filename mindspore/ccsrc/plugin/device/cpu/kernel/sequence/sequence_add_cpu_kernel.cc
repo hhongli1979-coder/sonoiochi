@@ -89,28 +89,6 @@ bool SequenceAddCpuKernelMod::Launch(const std::vector<KernelTensorPtr> &inputs,
 }
 
 std::vector<std::pair<KernelAttr, SequenceAddCpuKernelMod::SequenceAddFunc>> SequenceAddCpuKernelMod::func_list_ = {
-  {
-
-    KernelAttr()
-      .AddInputAttr(kObjectTypeList, kNumberTypeFloat32)
-      .AddInputAttr(kObjectTypeList, kNumberTypeFloat32)
-      .AddOutputAttr(kObjectTypeList, kNumberTypeFloat32),
-    &SequenceAddCpuKernelMod::LaunchKernel<float>},
-  {KernelAttr()
-     .AddInputAttr(kObjectTypeList, kNumberTypeFloat64)
-     .AddInputAttr(kObjectTypeList, kNumberTypeFloat64)
-     .AddOutputAttr(kObjectTypeList, kNumberTypeFloat64),
-   &SequenceAddCpuKernelMod::LaunchKernel<double>},
-  {KernelAttr()
-     .AddInputAttr(kObjectTypeList, kNumberTypeInt32)
-     .AddInputAttr(kObjectTypeList, kNumberTypeInt32)
-     .AddOutputAttr(kObjectTypeList, kNumberTypeInt32),
-   &SequenceAddCpuKernelMod::LaunchKernel<int>},
-  {KernelAttr()
-     .AddInputAttr(kObjectTypeList, kNumberTypeInt64)
-     .AddInputAttr(kObjectTypeList, kNumberTypeInt64)
-     .AddOutputAttr(kObjectTypeList, kNumberTypeInt64),
-   &SequenceAddCpuKernelMod::LaunchKernel<int64_t>},
   {KernelAttr()
      .AddInputAttr(kObjectTypeTuple, kNumberTypeFloat32)
      .AddInputAttr(kObjectTypeTuple, kNumberTypeFloat32)
