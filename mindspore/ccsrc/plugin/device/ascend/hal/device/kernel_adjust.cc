@@ -781,6 +781,43 @@ CNodePtr KernelAdjust::CreateNPUClearStatus(const std::shared_ptr<session::Kerne
   return npu_clear_cnode;
 }
 
+CNodePtr KernelAdjust::CreateNPUGetFloatStatusV2(const std::shared_ptr<session::KernelGraph> &kernel_graph_ptr) const {
+  MS_EXCEPTION_IF_NULL(kernel_graph_ptr);
+  auto npu_get_primitive = std::make_shared<Primitive>(kNPUGetFloatStatusV2OpName);
+  std::vector<AnfNodePtr> npu_get_inputs = {NewValueNode(npu_get_primitive)};
+  auto npu_get_cnode = kernel_graph_ptr->NewCNode(npu_get_inputs);
+  MS_EXCEPTION_IF_NULL(npu_get_cnode);
+  npu_get_cnode->set_scope(kDefaultScope);
+  npu_get_cnode->set_abstract(npu_get_cnode->abstract());
+
+  kernel::KernelBuildInfo::KernelBuildInfoBuilder selected_kernel_builder;
+  selected_kernel_builder.SetFusionType(kernel::kPatternOpaque);
+  selected_kernel_builder.SetProcessor(kernel::Processor::AICORE);
+  selected_kernel_builder.SetKernelType(KernelType::TBE_KERNEL);
+  selected_kernel_builder.SetOutputsFormat({kOpFormat_DEFAULT});
+  selected_kernel_builder.SetOutputsDeviceType({kNumberTypeInt32});
+  AnfAlgo::SetSelectKernelBuildInfo(selected_kernel_builder.Build(), npu_get_cnode.get());
+  return npu_get_cnode;
+}
+
+CNodePtr KernelAdjust::CreateNPUClearStatusV2(const std::shared_ptr<session::KernelGraph> &kernel_graph_ptr) const {
+  MS_EXCEPTION_IF_NULL(kernel_graph_ptr);
+  auto npu_clear_primitive = std::make_shared<Primitive>(kNPUClearFloatStatusV2OpName);
+  std::vector<AnfNodePtr> npu_clear_inputs = {NewValueNode(npu_clear_primitive)};
+  auto npu_clear_cnode = kernel_graph_ptr->NewCNode(npu_clear_inputs);
+  MS_EXCEPTION_IF_NULL(npu_clear_cnode);
+  npu_clear_cnode->set_scope(kDefaultScope);
+  npu_clear_cnode->set_abstract(npu_clear_cnode->abstract());
+
+  kernel::KernelBuildInfo::KernelBuildInfoBuilder selected_kernel_builder;
+  selected_kernel_builder.SetFusionType(kernel::kPatternOpaque);
+  selected_kernel_builder.SetProcessor(kernel::Processor::AICORE);
+  selected_kernel_builder.SetKernelType(KernelType::TBE_KERNEL);
+  AnfAlgo::SetSelectKernelBuildInfo(selected_kernel_builder.Build(), npu_clear_cnode.get());
+
+  return npu_clear_cnode;
+}
+
 CNodePtr KernelAdjust::CreateNPUAllocStatus(const std::shared_ptr<session::KernelGraph> &kernel_graph_ptr) const {
   MS_EXCEPTION_IF_NULL(kernel_graph_ptr);
   // create npu_alloc_cnode
@@ -800,6 +837,18 @@ CNodePtr KernelAdjust::CreateNPUAllocStatus(const std::shared_ptr<session::Kerne
   selected_kernel_builder.SetOutputsDeviceType({kNumberTypeFloat32});
   AnfAlgo::SetSelectKernelBuildInfo(selected_kernel_builder.Build(), npu_alloc_cnode.get());
   return npu_alloc_cnode;
+}
+
+AnfNodePtr KernelAdjust::CreateDepend(const FuncGraphPtr &graph, const AnfNodePtr &patron_node,
+                                      const std::vector<AnfNodePtr> &invalid_nodes) const {
+  MS_EXCEPTION_IF_NULL(graph);
+  std::vector<AnfNodePtr> make_tuple_list{NewValueNode(prim::kPrimMakeTuple)};
+  std::copy(invalid_nodes.begin(), invalid_nodes.end(), std::back_inserter(make_tuple_list));
+  auto make_tuple = graph->NewCNode(make_tuple_list);
+  std::vector<AnfNodePtr> depend_list{NewValueNode(prim::kPrimDepend), patron_node, make_tuple};
+  auto depend_cnode = graph->NewCNode(depend_list);
+  depend_cnode->set_abstract(patron_node->abstract());
+  return depend_cnode;
 }
 
 CNodePtr KernelAdjust::CreateAssignAdd(const std::shared_ptr<session::KernelGraph> &kernel_graph_ptr,
@@ -925,10 +974,12 @@ void KernelAdjust::InsertOverflowCheckOperations(const std::shared_ptr<session::
   }
 
   if (specify_param != nullptr) {
-    InsertGradientOverflowCheckOperations(specify_param, kernel_graph_ptr);
+    // InsertGradientOverflowCheckOperations(specify_param, kernel_graph_ptr);
+    InsertGradientOverflowCheckOperationsV2(specify_param, kernel_graph_ptr);
   }
   if (!dynamic_loss_scale_param_list.empty()) {
-    InsertDynamicLossScaleCheckOperations(kernel_graph_ptr, &dynamic_loss_scale_param_list);
+    // InsertDynamicLossScaleCheckOperations(kernel_graph_ptr, &dynamic_loss_scale_param_list);
+    InsertDynamicLossScaleCheckOperationsV2(kernel_graph_ptr, &dynamic_loss_scale_param_list);
   }
 
   for (const auto &node : kernel_graph_ptr->execution_order()) {
@@ -1071,6 +1122,140 @@ void KernelAdjust::InsertDynamicLossScaleCheckOperations(const std::shared_ptr<s
       }
       auto npu_clear_cnode = CreateNPUClearStatus(kernel_graph_ptr, npu_alloc_cnode);
       AnfAlgo::SetStreamId(cur_stream_id, npu_clear_cnode.get());
+      (void)new_execution_order.emplace_back(npu_clear_cnode);
+    }
+    (void)new_execution_order.emplace_back(cur_node);
+  }
+  kernel_graph_ptr->set_execution_order(new_execution_order);
+  MS_LOG(INFO) << "End Insert Dynamic Loss Scale Operations.";
+}
+
+void KernelAdjust::InsertGradientOverflowCheckOperationsV2(
+  const AnfNodePtr &specify_para, const std::shared_ptr<session::KernelGraph> &kernel_graph_ptr) const {
+  MS_LOG(WARNING) << "Start Insert Gradient Overflow Check Operations.";
+  MS_EXCEPTION_IF_NULL(kernel_graph_ptr);
+  CNodePtr assign_cnode;
+  std::vector<CNodePtr> new_execution_order;
+  auto execution_order = kernel_graph_ptr->execution_order();
+  for (size_t i = 0; i < execution_order.size() - 1; i++) {
+    new_execution_order.push_back(execution_order[i]);
+    auto cur_full_name = execution_order[i]->fullname_with_scope();
+    auto next_full_name = execution_order[i + 1]->fullname_with_scope();
+    auto cur_stream_id = AnfAlgo::GetStreamId(execution_order[i]);
+    auto next_stream_id = AnfAlgo::GetStreamId(execution_order[i + 1]);
+
+    if (cur_full_name.find(kGradients) == std::string::npos && next_full_name.find(kGradients) != std::string::npos) {
+      auto npu_clear_cnode = CreateNPUClearStatusV2(kernel_graph_ptr);
+      assign_cnode = CreateAssign(kernel_graph_ptr, specify_para);
+      AnfNodePtrList invalid_nodes = {assign_cnode};
+      auto depend_cnode = CreateDepend(kernel_graph_ptr, npu_clear_cnode, invalid_nodes);
+      AnfAlgo::SetStreamId(next_stream_id, npu_clear_cnode.get());
+      AnfAlgo::SetStreamId(next_stream_id, assign_cnode.get());
+      AnfAlgo::SetStreamId(next_stream_id, depend_cnode.get());
+      new_execution_order.push_back(npu_clear_cnode);
+      new_execution_order.push_back(assign_cnode);
+    }
+    if (cur_full_name.find(kGradients) != std::string::npos && next_full_name.find(kGradients) == std::string::npos) {
+      auto npu_get_cnode = CreateNPUGetFloatStatusV2(kernel_graph_ptr);
+      auto assign_add_cnode = CreateAssignAdd(kernel_graph_ptr, assign_cnode, specify_para);
+      AnfAlgo::SetStreamId(cur_stream_id, npu_get_cnode.get());
+      AnfAlgo::SetStreamId(cur_stream_id, assign_add_cnode.get());
+      new_execution_order.push_back(npu_get_cnode);
+      new_execution_order.push_back(assign_add_cnode);
+    }
+    if (i == execution_order.size() - kLastHandleDiff) {
+      new_execution_order.push_back(execution_order[i + 1]);
+      if (next_full_name.find(kGradients) != std::string::npos) {
+        auto npu_get_cnode = CreateNPUGetFloatStatusV2(kernel_graph_ptr);
+        auto assign_add_cnode = CreateAssignAdd(kernel_graph_ptr, assign_cnode, specify_para);
+        AnfAlgo::SetStreamId(cur_stream_id, npu_get_cnode.get());
+        AnfAlgo::SetStreamId(cur_stream_id, assign_add_cnode.get());
+        new_execution_order.push_back(npu_get_cnode);
+        new_execution_order.push_back(assign_add_cnode);
+      }
+    }
+  }
+  kernel_graph_ptr->set_execution_order(new_execution_order);
+  MS_LOG(INFO) << "End Insert Gradient Overflow Check Operations.";
+}
+
+void KernelAdjust::InsertDynamicLossScaleCheckOperationsV2(
+  const std::shared_ptr<session::KernelGraph> &kernel_graph_ptr,
+  std::vector<AnfNodePtr> *dynamic_loss_scale_param_list) const {
+  MS_LOG(WARNING) << "Start Insert Dynamic Loss Scale Operations.";
+  MS_EXCEPTION_IF_NULL(kernel_graph_ptr);
+  auto execution_order = kernel_graph_ptr->execution_order();
+  size_t end_gradient_index = 0;
+  for (size_t i = 0; i < execution_order.size(); ++i) {
+    if (execution_order[i]->fullname_with_scope().find(kGradients) != std::string::npos) {
+      end_gradient_index = i;
+    }
+  }
+
+  std::sort(dynamic_loss_scale_param_list->begin(), dynamic_loss_scale_param_list->end(),
+            [](const AnfNodePtr &node_a, const AnfNodePtr &node_b) {
+              const auto &param_name_a = node_a->fullname_with_scope();
+              const auto &param_name_b = node_b->fullname_with_scope();
+              int value_a = -1;
+              int value_b = -1;
+              try {
+                value_a = std::stoi(param_name_a.substr(param_name_a.rfind("_") + 1, param_name_a.size()).data());
+                value_b = std::stoi(param_name_b.substr(param_name_b.rfind("_") + 1, param_name_b.size()).data());
+              } catch (std::invalid_argument &) {
+                MS_LOG(EXCEPTION) << "Invalid param name:" << param_name_a << " and " << param_name_b;
+              }
+              return value_a < value_b;
+            });
+
+  // Manual module
+  // If this mul operator has kSplitOverFlow attr, insert npuallocstatus and npuclearstatus.
+  // If this mul operator has kLayerOverFLow attr, compare it with current dynamic parameter.
+  // insert npugetstatus ans assign value to this param.
+  bool first_layer_op = true;
+  std::vector<CNodePtr> new_execution_order;
+  int64_t cur_param = static_cast<int64_t>(dynamic_loss_scale_param_list->size()) - 1;
+  CNodePtr assign_cnode;
+  std::set<int64_t> viewed_id;
+  for (size_t i = 0; i < execution_order.size(); ++i) {
+    auto cur_node = execution_order[i];
+    auto cur_stream_id = AnfAlgo::GetStreamId(cur_node);
+    if (common::AnfAlgo::HasNodeAttr(kSplitOverFlow, cur_node) || (i == end_gradient_index)) {
+      if (first_layer_op) {
+        for (const auto &param : *dynamic_loss_scale_param_list) {
+          assign_cnode = CreateAssign(kernel_graph_ptr, param);
+          AnfAlgo::SetStreamId(cur_stream_id, assign_cnode.get());
+          (void)new_execution_order.emplace_back(assign_cnode);
+        }
+        first_layer_op = false;
+      } else {
+        if (common::AnfAlgo::HasNodeAttr(kLayerOverFlow, cur_node)) {
+          cur_param = common::AnfAlgo::GetNodeAttr<int64_t>(cur_node, kLayerOverFlow);
+        }
+        if (cur_param < 0 || cur_param >= static_cast<int64_t>(dynamic_loss_scale_param_list->size())) {
+          MS_LOG(WARNING) << "Overflow check index is invalid, value is " << cur_param;
+          (void)new_execution_order.emplace_back(cur_node);
+          continue;
+        }
+        if (viewed_id.count(cur_param) != 0) {
+          assign_cnode = CreateAssign(kernel_graph_ptr, dynamic_loss_scale_param_list->at(cur_param));
+          AnfAlgo::SetStreamId(cur_stream_id, assign_cnode.get());
+          (void)new_execution_order.emplace_back(assign_cnode);
+        }
+        auto npu_get_cnode = CreateNPUGetFloatStatusV2(kernel_graph_ptr);
+        AnfAlgo::SetStreamId(cur_stream_id, npu_get_cnode.get());
+        (void)new_execution_order.emplace_back(npu_get_cnode);
+        auto assign_add_cnode =
+          CreateAssignAdd(kernel_graph_ptr, assign_cnode, dynamic_loss_scale_param_list->at(cur_param));
+        AnfAlgo::SetStreamId(cur_stream_id, assign_add_cnode.get());
+        (void)new_execution_order.emplace_back(assign_add_cnode);
+        (void)viewed_id.insert(cur_param);
+        cur_param--;
+      }
+      auto npu_clear_cnode = CreateNPUClearStatusV2(kernel_graph_ptr);
+      AnfNodePtrList invalid_nodes = {assign_cnode};
+      auto depend_cnode = CreateDepend(kernel_graph_ptr, npu_clear_cnode, invalid_nodes);
+      AnfAlgo::SetStreamId(cur_stream_id, npu_clear_cnode.get());
+      AnfAlgo::SetStreamId(cur_stream_id, depend_cnode.get());
       (void)new_execution_order.emplace_back(npu_clear_cnode);
     }
     (void)new_execution_order.emplace_back(cur_node);
