@@ -29,6 +29,7 @@
 #include "src/extendrt/delegate/delegate_utils.h"
 #include "src/extendrt/delegate/tensorrt/tensorrt_utils.h"
 #include "src/common/utils.h"
+#include "src/common/file_utils.h"
 
 #include "ops/transpose.h"
 #include "ops/reshape.h"
@@ -42,13 +43,14 @@ TensorRTSubGraph::TensorRTSubGraph(std::vector<TensorRTOp *> ops, const std::vec
                                    const std::vector<TensorInfo> &outputs, const mindspore::Context *ctx,
                                    std::shared_ptr<GPUDeviceInfo> device_info, TensorRTRuntime *runtime,
                                    bool support_resize, bool support_hw_resize,
-                                   const ProfileConfigs &trt_profile_config)
+                                   const ProfileConfigs &trt_profile_config, const std::string &dump_config_path)
     : inputs_(inputs),
       outputs_(outputs),
       all_ops_(std::move(ops)),
       device_info_(device_info),
       runtime_(runtime),
-      trt_profile_config_(trt_profile_config) {
+      trt_profile_config_(trt_profile_config),
+      dump_config_path_(dump_config_path) {
   trt_specific_weight_handled_inner_ = {
     ops::kNameTranspose, ops::kNameReshape, ops::kNameExpandDims, ops::kNameTopKFusion, ops::kNameBroadcastTo,
   };
@@ -364,9 +366,15 @@ int TensorRTSubGraph::BuildTensorRTGraph() {
   if (engine_ != nullptr) {
     return ParseInputsProfile();
   }
+  // parse dump params
+  if (parseDumpParam() == RET_ERROR) {
+    MS_LOG(ERROR) << "parse dump params failed !";
+    return RET_ERROR;
+  }
   // build engine online
   for (auto cur_op : all_ops_) {
     cur_op->SetRuntime(runtime_);
+    cur_op->SetDumpInfo(dump_info_);
     for (size_t i = 0; i != cur_op->inputs().size(); ++i) {
       // Data From CPU
       auto in_tensor = cur_op->inputs()[i];
@@ -406,6 +414,9 @@ int TensorRTSubGraph::BuildTensorRTGraph() {
     MS_LOG(DEBUG) << "Parsing TensorRT op for " << cur_op->GetOpName();
 
     ret = cur_op->AddInnerOp(ctx_);
+    if (!dump_config_path_.empty()) {
+      ret = addDumpPrint(cur_op);
+    }
     if (ret != RET_OK) {
       MS_LOG(ERROR) << "Add op failed in TensorRT network: " << cur_op->GetOpName();
       return RET_ERROR;
@@ -491,6 +502,90 @@ int TensorRTSubGraph::MarkOutputs() {
       }
     }
   }
+  return RET_OK;
+}
+
+int TensorRTSubGraph::addDumpPrint(TensorRTOp *cur_op) {
+  std::string dump_mode = std::experimental::any_cast<std::string>(dump_info_["dump_mode"]);
+  std::vector<std::string> selectop_name =
+    std::experimental::any_cast<std::vector<std::string>>(dump_info_["dump_kernels"]);
+  std::string dump_output_dir = std::experimental::any_cast<std::string>(dump_info_["dump_output_dir"]);
+  // input_output-- 0:print input output 1:only print input 2:only print output
+  bool dump_flag = false;
+  dump_flag = (dump_mode == "all" || selectop_name.empty()) ||
+              ((dump_mode != "all") &&
+               (std::find(selectop_name.begin(), selectop_name.end(), cur_op->GetOpName()) != selectop_name.end()));
+  if (!dump_flag) {
+    return RET_OK;
+  }
+  if (dump_mode == "all" || dump_mode == "input_output" || dump_mode == "output") {
+    for (size_t i = 0; i != cur_op->outputs().size(); ++i) {
+      auto output_helper = cur_op->output(ctx_, i);
+      std::string file_path =
+        generate_file_path(cur_op->outputs()[i].Name(), output_helper, "output", i, dump_output_dir);
+      auto print_tensor = printOp(ctx_, cur_op->outputs()[i].Name() + "_output", output_helper, file_path);
+      if (print_tensor != nullptr) {
+        output_helper.trt_tensor_ = print_tensor;
+      }
+      ctx_->RegisterTensor(output_helper, cur_op->outputs()[i].Name());
+    }
+  }
+  return RET_OK;
+}
+
+int TensorRTSubGraph::parseDumpParam() {
+  if (dump_config_path_.empty()) {
+    MS_LOG(DEBUG) << "Do not have dump config";
+    return RET_OK;
+  }
+  auto real_path = RealPath(dump_config_path_.c_str());
+  std::ifstream ifs(real_path);
+  if (!ifs.good() || !ifs.is_open()) {
+    MS_LOG(ERROR) << "file: " << real_path << " not exist or open failed";
+    return RET_ERROR;
+  }
+  nlohmann::json dump_cfg_json;
+  try {
+    dump_cfg_json = nlohmann::json::parse(ifs);
+  } catch (const nlohmann::json::parse_error &error) {
+    MS_LOG(ERROR) << "parse json file failed, please check your file.";
+    return RET_ERROR;
+  }
+  if (dump_cfg_json[dump::kDump] == nullptr) {
+    MS_LOG(ERROR) << "\"dump\" is required.";
+    return RET_ERROR;
+  }
+  if (dump_cfg_json[dump::kDump][dump::kDumpMode] == nullptr) {
+    MS_LOG(ERROR) << "\"dump_mode\" is required.";
+    return RET_ERROR;
+  }
+  dump_info_.insert({"dump_mode", dump_cfg_json[dump::kDump][dump::kDumpMode].get<std::string>()});
+  if (dump_cfg_json[dump::kDump][dump::kDumpPath] == nullptr) {
+    MS_LOG(ERROR) << "\"dump_path\" is required.";
+    return RET_ERROR;
+  }
+  auto dump_path = dump_cfg_json[dump::kDump][dump::kDumpPath].get<std::string>();
+  if (dump_cfg_json[dump::kDump][dump::kDumpList] == nullptr ||
+      dump_cfg_json[dump::kDump][dump::kDumpList][0] == nullptr ||
+      dump_cfg_json[dump::kDump][dump::kDumpList][0][dump::kModelName] == nullptr ||
+      dump_cfg_json[dump::kDump][dump::kDumpList][0][dump::kLayer] == nullptr) {
+    MS_LOG(ERROR) << "\"dump_list content\" is required.";
+    return RET_ERROR;
+  }
+  dump_info_.insert(
+    {"dump_kernels", dump_cfg_json[dump::kDump][dump::kDumpList][0][dump::kLayer].get<std::vector<std::string>>()});
+  auto net_name = dump_cfg_json[dump::kDump][dump::kDumpList][0][dump::kModelName].get<std::string>();
+  std::string dump_file_output_dir;
+  if (dump_path.back() == '\\' || dump_path.back() == '/') {
+    dump_file_output_dir = dump_path + net_name;
+  } else {
+#ifdef _WIN32
+    dump_file_output_dir = dump_path + "\\" + net_name;
+#else
+    dump_file_output_dir = dump_path + "/" + net_name;
+#endif
+  }
+  dump_info_.insert({"dump_output_dir", dump_file_output_dir});
   return RET_OK;
 }
 
