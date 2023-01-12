@@ -56,10 +56,10 @@ AbstractBasePtr SequenceMulInferInner(const PrimitivePtr &primitive, const std::
   }
 
   abstract::AbstractBasePtrList mul;
-  int scalar_value = GetValue<int>(scalar_abs->BuildValue());
+  int scalar_value = GetValue<int64_t>(scalar_abs->BuildValue());
   for (int i = 0; i < scalar_value; ++i) {
     for (size_t j = 0; j < seq_abs->size(); ++j) {
-      mul.push_back(seq_abs->elements()[i]);
+      mul.push_back(seq_abs->elements()[j]);
     }
   }
   auto ret = std::make_shared<abstract::AbstractTuple>(mul);
@@ -83,6 +83,8 @@ class SequenceMulInfer : public abstract::OpInferBase {
                                     const std::vector<AbstractBasePtr> &input_args) const override {
     return SequenceMulInferInner(primitive, input_args);
   }
+
+  std::set<int64_t> GetValueDependArgIndices() const override { return {1}; }
 };
 REGISTER_PRIMITIVE_OP_INFER_IMPL(SequenceMul, prim::kPrimSequenceMul, SequenceMulInfer, true);
 }  // namespace ops
