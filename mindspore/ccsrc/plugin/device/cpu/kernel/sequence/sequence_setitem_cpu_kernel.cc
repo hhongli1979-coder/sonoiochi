@@ -66,10 +66,10 @@ bool SequenceSetItemCpuKernelMod::LaunchKernel(const std::vector<KernelTensorPtr
   const auto value_addr = reinterpret_cast<T *>(inputs[kValueIndex]->GetData()->addr);
   auto output_addr = reinterpret_cast<T *>(outputs[0]->GetData()->addr);
   T value = value_addr[0];
-  size_t idx = idx_addr[0];
+  int64_t idx = idx_addr[0];
   auto input_size = inputs[kDataIndex]->GetData()->size;
   auto output_size = outputs[0]->GetData()->size;
-  size_t len = input_size / sizeof(T);
+  auto len = static_cast<int64_t>(input_size / sizeof(T));
 
   if (input_size != output_size) {
     MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the size of 'input_x': {" << input_size
@@ -87,7 +87,7 @@ bool SequenceSetItemCpuKernelMod::LaunchKernel(const std::vector<KernelTensorPtr
     idx += len;
   }
   output_addr[idx] = value;
-  return false;
+  return true;
 }
 
 bool SequenceSetItemCpuKernelMod::Launch(const std::vector<KernelTensorPtr> &inputs,
@@ -131,6 +131,6 @@ std::vector<KernelAttr> SequenceSetItemCpuKernelMod::GetOpSupport() {
   return support_list;
 }
 
-MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, tuple_setitem, SequenceSetItemCpuKernelMod);
+MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, TupleSetItem, SequenceSetItemCpuKernelMod);
 }  // namespace kernel
 }  // namespace mindspore

@@ -182,6 +182,8 @@ constexpr auto kUnstack = "Unstack";
 constexpr auto kUnpack = "Unpack";
 constexpr auto kTupleGetItem = "TupleGetItem";
 constexpr auto kListGetItem = "list_getitem";
+constexpr auto kTupleSetItem = "TupleSetItem";
+constexpr auto kListSetItem = "ListSetitem";
 constexpr auto kSliceGetItem = "SliceGetItem";
 constexpr auto kGeLU = "GeLU";
 constexpr auto kUnravelIndex = "UnravelIndex";
@@ -476,7 +478,6 @@ constexpr auto kRealMakeTuple = "RealMakeTuple";
 constexpr auto kRealTupleGetItem = "RealTupleGetItem";
 constexpr auto kRealMakeList = "RealMakeList";
 constexpr auto kRealListGetItem = "RealListGetItem";
-constexpr auto kTupleSetItem = "TupleSetItem";
 constexpr auto kListToTensor = "ListToTensor";
 constexpr auto kTensorToList = "TensorToList";
 
@@ -1507,7 +1508,7 @@ GVAR_DEF(PrimitivePtr, kPrimMakeSlice, std::make_shared<Primitive>("make_slice")
 GVAR_DEF(PrimitivePtr, kPrimTupleGetItem, std::make_shared<Primitive>(kTupleGetItem));
 GVAR_DEF(PrimitivePtr, kPrimSliceGetItem, std::make_shared<Primitive>(kSliceGetItem));
 GVAR_DEF(PrimitivePtr, kPrimArrayGetItem, std::make_shared<Primitive>("array_getitem"));
-GVAR_DEF(PrimitivePtr, kPrimTupleSetItem, std::make_shared<Primitive>("tuple_setitem"));
+GVAR_DEF(PrimitivePtr, kPrimTupleSetItem, std::make_shared<Primitive>(kTupleSetItem));
 GVAR_DEF(PrimitivePtr, kPrimArraySetItem, std::make_shared<Primitive>("array_setitem"));
 GVAR_DEF(PrimitivePtr, kPrimGetAttr, std::make_shared<Primitive>("getattr"));
 GVAR_DEF(PrimitivePtr, kPrimArrayLen, std::make_shared<Primitive>("array_len"));
@@ -1591,7 +1592,7 @@ GVAR_DEF(PrimitivePtr, kPrimOpaquePredicate, std::make_shared<Primitive>("Opaque
 GVAR_DEF(PrimitivePtr, kPrimMakeList, std::make_shared<Primitive>("make_list"));
 GVAR_DEF(PrimitivePtr, kPrimMakeKeywordArg, std::make_shared<Primitive>("make_keyword_arg"));
 GVAR_DEF(PrimitivePtr, kPrimListGetItem, std::make_shared<Primitive>(kListGetItem));
-GVAR_DEF(PrimitivePtr, kPrimListSetItem, std::make_shared<Primitive>("list_setitem"));
+GVAR_DEF(PrimitivePtr, kPrimListSetItem, std::make_shared<Primitive>(kListSetItem));
 GVAR_DEF(PrimitivePtr, kPrimDictGetItem, std::make_shared<Primitive>("dict_getitem"));
 GVAR_DEF(PrimitivePtr, kPrimDictSetItem, std::make_shared<Primitive>("dict_setitem"));
 GVAR_DEF(PrimitivePtr, kPrimDictGetKeys, std::make_shared<Primitive>("dict_getkeys"));

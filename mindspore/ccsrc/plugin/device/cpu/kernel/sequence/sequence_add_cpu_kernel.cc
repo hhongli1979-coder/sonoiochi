@@ -73,7 +73,7 @@ bool SequenceAddCpuKernelMod::LaunchKernel(const std::vector<KernelTensorPtr> &i
     MS_LOG(EXCEPTION) << "For " << kernel_name_ << ", memcpy error, errorno: " << cp_ret;
   }
 
-  cp_ret = memcpy_s(output_addr + input_0_size, input_1_size, input_1_addr, input_1_size);
+  cp_ret = memcpy_s(output_addr + input_0_size / sizeof(T), input_1_size, input_1_addr, input_1_size);
   if (cp_ret != EOK) {
     MS_LOG(EXCEPTION) << "For " << kernel_name_ << ", memcpy error, errorno: " << cp_ret;
   }

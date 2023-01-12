@@ -701,7 +701,7 @@ TEST_F(TestPrim, test_list_setitem) {
   AbstractBasePtr abstract_v3 = FromValue(v2, false);
   AbstractBasePtrList args_spec_list = {abstract_tuple, abstract_v2, abstract_v3};
 
-  auto prim = std::make_shared<Primitive>("list_setitem");
+  auto prim = std::make_shared<Primitive>("ListSetItem");
   FuncGraphPtr func_graph = MakeFuncGraph(prim, 3);
 
   AbstractBasePtr res = engine_->Run(func_graph, args_spec_list).eval_result->abstract();
@@ -747,7 +747,7 @@ TEST_F(TestPrim, test_tuple_setitem) {
   AbstractBasePtr abstract_v3 = FromValue(v2, false);
   AbstractBasePtrList args_spec_list = {abstract_tuple, abstract_v2, abstract_v3};
 
-  auto prim = std::make_shared<Primitive>("tuple_setitem");
+  auto prim = std::make_shared<Primitive>("TupleSetItem");
   FuncGraphPtr func_graph = MakeFuncGraph(prim, 3);
 
   AbstractBasePtr res = engine_->Run(func_graph, args_spec_list).eval_result->abstract();

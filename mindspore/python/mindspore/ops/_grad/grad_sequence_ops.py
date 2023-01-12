@@ -84,29 +84,12 @@ def get_bprop_sequence_add(self):
     out_offset = seq.SequenceAddOffset()(x) = (0, 2)
     """
 
-    def bprop(x, out, dout):
-        input_nums = len(x)
-        out_offset = seq.SequenceAddOffset()(x)
-        input_shapes = ()
-        # 一定是tuple，但是得判断是否是dynamicshape？
-        if isinstance(out_offset, tuple):
-            for i in range(input_nums):
-                input_shapes = input_shapes + x[i]
-        else:
-            # # for dynamic shape
-            # for i in range(input_nums):
-            #     input_shapes = input_shapes + (dyn_shape_op(x[i]),)
-            pass
+    def bprop(x, y, out, dout):
+        out_offset = seq.SequenceAddOffset()(x, y)
+        dx = seq.SequenceSlice()(dout, out_offset[0], len(x))
+        dy = seq.SequenceSlice()(dout, out_offset[0], len(y))
 
-        # x一定是List[Tuple, Tuple] 或者 Tuple[Tuple, Tuple]
-        if isinstance(x, list):
-            dx = []
-            for i in range(input_nums):
-                # 用的是SequenceSlice
-                slice_out = seq.SequenceSlice()(dout, out_offset[i], input_shapes[i])
-                dx = dx + [slice_out,]
-
-        return (dx,)
+        return (dx, dy)
 
     return bprop
 
@@ -122,7 +105,7 @@ def get_bprop_slice(self):
     return bprop
 
 
-@bprop_getters.register("tuple_setitem")
+@bprop_getters.register("TupleSetItem")
 def get_bprop_setitem(self):
     """Generate bprop for SequenceSetItem"""
     def bprop(x, idx, value, out, dout):

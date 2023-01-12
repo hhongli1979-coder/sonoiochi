@@ -199,12 +199,12 @@ TEST_F(TestOps, ArrayGetItemTest) {
 }
 
 TEST_F(TestOps, TupleSetItemTest) {
-  auto prim = std::make_shared<Primitive>("tuple_setitem");
+  auto prim = std::make_shared<Primitive>("TupleSetItem");
   ASSERT_EQ(prim->name(), kPrimTupleSetItem->name());
 }
 
 TEST_F(TestOps, ListSetItemTest) {
-  auto prim = std::make_shared<Primitive>("list_setitem");
+  auto prim = std::make_shared<Primitive>("ListSetItem");
   ASSERT_EQ(prim->name(), kPrimListSetItem->name());
 }
 
