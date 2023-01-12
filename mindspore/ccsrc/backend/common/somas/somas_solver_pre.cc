@@ -198,11 +198,10 @@ void SomasSolverPre::Log(const session::KernelGraph &graph, const TensorsDescMap
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
   if (context_ptr->CanDump(advanced)) {
-    return;
+    SolverInputLog(graph, tensors, continuous_v);
+    SolverOutputLog(graph, tensors);
+    TensorRelationLog(pConstraints, graph);
   }
-  SolverInputLog(graph, tensors, continuous_v);
-  SolverOutputLog(graph, tensors);
-  TensorRelationLog(pConstraints, graph);
 }
 
 void SomasSolverPre::TensorRelationLog(const std::vector<DynamicBitSet> *pConstraints,
