@@ -36,7 +36,7 @@ const BaseRef ConvActivationFusion::DefinePattern() const {
 const AnfNodePtr ConvActivationFusion::Process(const FuncGraphPtr &func_graph, const AnfNodePtr &node,
                                                const EquivPtr &) const {
   // NVGPU don't support ConvActivationFusion
-  if (param_->fullQuantParam.target_device == lite::quant::NVGPU) {
+  if (param_->full_quant_param.target_device == lite::quant::NVGPU) {
     return nullptr;
   }
   if (func_graph == nullptr || node == nullptr) {

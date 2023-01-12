@@ -57,13 +57,13 @@ class WeightQuantizer : public Quantizer {
   }
 
   explicit WeightQuantizer(const std::shared_ptr<ConverterPara> &param, double init_scale = 0) : Quantizer(param) {
-    bit_num_ = param_->commonQuantParam.bit_num;
-    enable_encode_ = param_->commonQuantParam.enable_encode;
+    bit_num_ = param_->common_quant_param.bit_num;
+    enable_encode_ = param_->common_quant_param.enable_encode;
     if (bit_num_ == 0) {
       type_id_ = kNumberTypeInt16;
       is_mixed_bit_ = true;
-      mixed_bit_init_scale_ = param_->mixedBitWeightQuantParam.init_scale;
-      is_auto_tune_ = param_->mixedBitWeightQuantParam.auto_tune;
+      mixed_bit_init_scale_ = param_->mixed_bit_weight_quant_param.init_scale;
+      is_auto_tune_ = param_->mixed_bit_weight_quant_param.auto_tune;
     }
     // parse param for fixed bit quant.
     if (!is_mixed_bit_) {
@@ -79,19 +79,19 @@ class WeightQuantizer : public Quantizer {
         type_id_ = kNumberTypeInt16;
       }
     }
-    quant_strategy_ = std::make_unique<QuantStrategy>(param_->commonQuantParam.min_quant_weight_size,
-                                                      param_->commonQuantParam.min_quant_weight_channel,
-                                                      param_->commonQuantParam.skip_quant_node);
+    quant_strategy_ = std::make_unique<QuantStrategy>(param_->common_quant_param.min_quant_weight_size,
+                                                      param_->common_quant_param.min_quant_weight_channel,
+                                                      param_->common_quant_param.skip_quant_node);
     if (init_scale > 0) {
       mixed_bit_init_scale_ = init_scale;
     }
-    if (!param_->commonQuantParam.skip_quant_node.empty()) {
-      std::copy(param_->commonQuantParam.skip_quant_node.cbegin(), param_->commonQuantParam.skip_quant_node.cend(),
+    if (!param_->common_quant_param.skip_quant_node.empty()) {
+      std::copy(param_->common_quant_param.skip_quant_node.cbegin(), param_->common_quant_param.skip_quant_node.cend(),
                 std::inserter(skip_quant_node_, skip_quant_node_.begin()));
     }
-    quant_type_ = param_->commonQuantParam.quant_type;
-    dequant_strategy_ = param_->weightQuantParam.dequant_strategy;
-    if (param_->weightQuantParam.dequant_strategy == ON_THE_FLY) {
+    quant_type_ = param_->common_quant_param.quant_type;
+    dequant_strategy_ = param_->weight_quant_param.dequant_strategy;
+    if (param_->weight_quant_param.dequant_strategy == ON_THE_FLY) {
       weight_quant_type_ = WeightQuantType::FIXED_BIT_PER_LAYER;
     }
   }

@@ -42,7 +42,7 @@ namespace mindspore::lite::quant {
 class DynamicQuantizer : public Quantizer {
  public:
   explicit DynamicQuantizer(const std::shared_ptr<ConverterPara> &param) : Quantizer(param) {
-    bit_num_ = param->commonQuantParam.bit_num;
+    bit_num_ = param->common_quant_param.bit_num;
   }
   ~DynamicQuantizer() = default;
 

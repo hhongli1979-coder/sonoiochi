@@ -104,7 +104,7 @@ int ParameterOptimizer::WeightQuantModelInference(const FuncGraphPtr &func_graph
   *best_compress_ratio = 0.0f;
   *found_valid_scale = false;
   for (int scale = s_param->range_start; scale <= s_param->range_end; scale += s_param->step) {
-    param->commonQuantParam.quant_type = quant::QUANT_WEIGHT;
+    param->common_quant_param.quant_type = quant::QUANT_WEIGHT;
     FuncGraphPtr func_graph_bak;
     auto ret = CloneFuncGraph(func_graph, param, &func_graph_bak);
     if (ret != RET_OK) {
@@ -143,7 +143,7 @@ int ParameterOptimizer::WeightQuantModelInference(const FuncGraphPtr &func_graph
       continue;
     }
     auto weight_quant_inputs = weight_quant_model->GetInputs();
-    if ((param->dataPreProcessParam.calibrate_size == 0) && (param->mixedBitWeightQuantParam.use_cv_data)) {
+    if ((param->data_pre_process_param.calibrate_size == 0) && (param->mixed_bit_weight_quant_param.use_cv_data)) {
       if (ExtendBatchSize(weight_quant_model, &weight_quant_inputs, kNumOfCalibrationImages) != kSuccess) {
         MS_LOG(ERROR) << "Resize session for CV calibration failed!";
         return RET_ERROR;
@@ -278,7 +278,7 @@ int ParameterOptimizer::OriginModelInference(const FuncGraphPtr &func_graph,
     MS_LOG(ERROR) << "Clone FuncGraph failed.";
     return RET_ERROR;
   }
-  param->commonQuantParam.quant_type = quant::QUANT_NONE;
+  param->common_quant_param.quant_type = quant::QUANT_NONE;
   *origin_model_size = 0;
   auto status = BuildModelByFuncGraph(origin_model, func_graph_bak, param, origin_model_size);
   if (status != kSuccess) {
@@ -286,7 +286,7 @@ int ParameterOptimizer::OriginModelInference(const FuncGraphPtr &func_graph,
     return RET_ERROR;
   }
   auto origin_inputs = origin_model->GetInputs();
-  if ((param->dataPreProcessParam.calibrate_size == 0) && (param->mixedBitWeightQuantParam.use_cv_data)) {
+  if ((param->data_pre_process_param.calibrate_size == 0) && (param->mixed_bit_weight_quant_param.use_cv_data)) {
     if (ExtendBatchSize(origin_model, &origin_inputs, kNumOfCalibrationImages) != kSuccess) {
       MS_LOG(ERROR) << "Resize session for CV calibration failed!";
       return RET_ERROR;
@@ -294,10 +294,10 @@ int ParameterOptimizer::OriginModelInference(const FuncGraphPtr &func_graph,
   }
 
   for (auto input : origin_inputs) {
-    if (param->dataPreProcessParam.calibrate_size > 0) {
-      ret = preprocess::PreProcess(param->dataPreProcessParam, input.Name(), 0, &input);
+    if (param->data_pre_process_param.calibrate_size > 0) {
+      ret = preprocess::PreProcess(param->data_pre_process_param, input.Name(), 0, &input);
     } else {
-      if (param->mixedBitWeightQuantParam.use_cv_data && (input.Shape().size() == DIMENSION_4D) &&
+      if (param->mixed_bit_weight_quant_param.use_cv_data && (input.Shape().size() == DIMENSION_4D) &&
           (input.Shape().at(0) == kNumOfCalibrationImages) &&
           ((input.Shape().at(kNHWC_C) == kOneChannel) || (input.Shape().at(kNHWC_C) == kThreeChannels) ||
            (input.Shape().at(kNHWC_C) == kSixChannels)) &&
@@ -338,7 +338,7 @@ int ParameterOptimizer::GridSearchForScale(const FuncGraphPtr &func_graph, const
 
   float best_compress_ratio = 0;
   bool found_valid_scale = false;
-  int steps_per_stage = param->mixedBitWeightQuantParam.max_iterations / (kMaxFineSearchIterations + 1);
+  int steps_per_stage = param->mixed_bit_weight_quant_param.max_iterations / (kMaxFineSearchIterations + 1);
   if (steps_per_stage > kMaxStepCoarseSearch) {
     steps_per_stage = kMaxStepCoarseSearch;
   }

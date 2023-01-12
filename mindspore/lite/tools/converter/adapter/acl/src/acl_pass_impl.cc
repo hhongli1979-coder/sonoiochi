@@ -138,7 +138,7 @@ STATUS PreProcForOnnx(const FuncGraphPtr &func_graph, bool offline) {
 AclPassImpl::AclPassImpl(const std::shared_ptr<ConverterPara> &param)
     : fmk_type_(param->fmk_type),
       export_mindir_(param->export_mindir),
-      user_options_cfg_(std::move(param->aclModelOptionCfgParam)),
+      user_options_cfg_(std::move(param->acl_model_option_cfg_param)),
       om_parameter_(nullptr),
       custom_node_(nullptr) {}
 
