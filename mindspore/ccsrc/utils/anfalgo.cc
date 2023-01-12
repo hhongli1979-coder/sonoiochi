@@ -618,6 +618,9 @@ ShapeVector AnfAlgo::GetOutputInferShape(const AnfNodePtr &node, const abstract:
     if (tuple_shape->size() == 0) {
       return ShapeVector();
     }
+    if(IsDynamicSequence(node)) {
+      return ShapeVector{SizeToLong(tuple_shape->size())};
+    }
     if (output_idx >= tuple_shape->size()) {
       MS_LOG(EXCEPTION) << "Output index " << output_idx << "is larger than output number " << tuple_shape->size()
                         << node->DebugString() << trace::DumpSourceLines(node);
