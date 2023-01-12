@@ -15,8 +15,7 @@
 import pytest
 import mindspore.nn as nn
 from mindspore.ops.operations import _sequence_ops as seq
-from mindspore import context, jit
-from mindspore.common import mutable
+from mindspore import context
 from tuple_help import TupleFactory
 
 
@@ -39,10 +38,7 @@ def test_seq_slice():
             return self.seq_slice(seq, start, stop, step)
 
     def func(seq, start, stop, step):
-        a = []
-        for i in range(start, stop, step):
-            a.append(seq[i])
-        return tuple(a)
+        return seq[start:stop:step]
 
     seq = (1, 2, 3, 4, 5, 6)
     start = 1

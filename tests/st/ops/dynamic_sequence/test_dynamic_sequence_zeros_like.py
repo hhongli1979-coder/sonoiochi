@@ -13,35 +13,33 @@
 # limitations under the License.
 # ============================================================================
 import pytest
-from mindspore.common import mutable
+import numpy as np
 from mindspore.ops.operations import _sequence_ops as seq
 from mindspore import context
 from mindspore.nn import Cell
-
-context.set_context(mode=context.GRAPH_MODE, device_target="CPU")
-
-
-class Net(Cell):
-    def __init__(self, axis=0):
-        super().__init__()
-        self.zeros_like = seq.SequenceZerosLike()
-
-    def construct(self, x):
-        return self.zeros_like(x)
+from tuple_help import TupleFactory
 
 
 @pytest.mark.level0
 @pytest.mark.platform_x86_cpu
-@pytest.mark.platform_x86_gpu
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
-def test_seq_zeros_like():
-    """
-    Feature: test SequenceZerosLike.
-    Description: inputs is dynamic sequence.
-    Expectation: the result match with numpy result
-    """
-    x = mutable((1, 2, 3), True)
-    expect_x = (0, 0, 0)
-    net = Net()
-    res_x = net(x)
-    assert expect_x == res_x
+def test_seqence_zeros_like():
+    class Net(Cell):
+        def __init__(self):
+            super().__init__()
+            self.func = seq.SequenceZerosLike()
+
+        def construct(self, x):
+            return
+
+    def func(x):
+        return tuple(np.zeros_like(x))
+    net_ms = Net()
+    input_x = (1, 2, 3, 4, 5)
+    context.set_context(mode=context.GRAPH_MODE, device_target="CPU")
+    fact = TupleFactory(net_ms, func, input_x)
+    fact.forward_cmp()
+    fact.grad_impl()
