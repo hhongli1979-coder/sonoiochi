@@ -171,6 +171,15 @@ else
     exit 1
 fi
 
+# Run Benchmark cloud inference
+if [[ ${backend} =~ "cloud" ]]; then
+    echo "Run cloud fusion inference benchmark"
+    source ${benchmark_test}/run_benchmark_cloud_ascend.sh -v ${version} -b ${backend} -d ${device_id} -a ${arch} -c ${compile_type}
+    Run_benchmark_status=$?
+else
+    echo "Skip cloud fusion inference benchmark"
+fi
+
 # run python ST
 if [[ ${backend} =~ "cloud" &&! ${backend} =~ "ge" ]]; then
   models_python_config=${benchmark_test}/models_python_ascend.cfg
