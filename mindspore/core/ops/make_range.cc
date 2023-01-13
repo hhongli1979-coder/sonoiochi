@@ -27,30 +27,6 @@
 namespace mindspore {
 namespace ops {
 namespace {
-bool CheckMakeRangeInput(const std::vector<AbstractBasePtr> &input_args, const std::string &prim_name) {
-  constexpr size_t max_args_size = 3;
-  constexpr size_t min_args_size = 1;
-  auto inputs_size = input_args.size();
-  if (inputs_size > max_args_size || inputs_size < min_args_size) {
-    MS_LOG(EXCEPTION) << "For '" << prim_name << "', the input size should within [" << min_args_size << ", "
-                      << max_args_size << "] but got" << inputs_size;
-  }
-  bool has_variable = false;
-  for (size_t i = 0; i < input_args.size(); ++i) {
-    auto element = input_args[i];
-    MS_EXCEPTION_IF_NULL(element);
-    auto element_type = element->BuildType();
-    if (element_type->type_id() != kInt64->type_id()) {
-      MS_EXCEPTION(TypeError) << "For '" << prim_name << "', the " << i << "th input should be a int64 scalar but got "
-                              << element->ToString();
-    }
-    if (!has_variable && element->BuildValue() == kAnyValue) {
-      has_variable = true;
-    }
-  }
-  return has_variable;
-}
-
 abstract::AbstractTuplePtr CalcSlidePara(const std::vector<int64_t> &values, const std::string &prim_name) {
   int64_t start = 0;
   int64_t stop = 0;
@@ -107,27 +83,10 @@ abstract::AbstractTuplePtr CalcSlidePara(const std::vector<int64_t> &values, con
 
 AbstractBasePtr InferImplMakeRange(const PrimitivePtr &primitive, const AbstractBasePtrList &args_spec_list) {
   MS_EXCEPTION_IF_NULL(primitive);
-  auto prim_name = primitive->name();
-  bool has_variable = CheckMakeRangeInput(args_spec_list, prim_name);
-  if (has_variable) {
-    // If the input to make_range has variable input, the output abs should be dynamic length sequence.
-    auto element = std::make_shared<abstract::AbstractScalar>(kAnyValue, kInt64);
-    auto ret = std::make_shared<abstract::AbstractTuple>(AbstractBasePtrList{element});
-    ret->CheckAndConvertToDynamicLenSequence();
-    return ret;
-  }
-  std::vector<int64_t> values;
-  for (size_t i = 0; i < args_spec_list.size(); ++i) {
-    auto element = args_spec_list[i];
-    auto element_val = element->BuildValue();
-    if (!element_val->isa<Int64Imm>()) {
-      MS_EXCEPTION(TypeError) << "For '" << prim_name << "', the " << i << "th input should be a int64 scalar but got "
-                              << element->ToString();
-    }
-    values.push_back(element_val->cast<Int64ImmPtr>()->value());
-  }
-  return CalcSlidePara(values, prim_name);
-}
+  auto element = std::make_shared<abstract::AbstractScalar>(kAnyValue, kInt64);
+  auto ret = std::make_shared<abstract::AbstractTuple>(AbstractBasePtrList{element});
+  ret->CheckAndConvertToDynamicLenSequence();
+  return ret;
 }  // namespace
 
 MIND_API_OPERATOR_IMPL(MakeRange, BaseOperator);
@@ -149,6 +108,19 @@ class MIND_API AGMakeRangeInfer : public abstract::OpInferBase {
     return InferImplMakeRange(primitive, input_args);
   }
 
+  ValuePtr InferValue(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const {
+    std::vector<int64_t> values;
+    for (size_t i = 0; i < args_spec_list.size(); ++i) {
+      auto element = args_spec_list[i];
+      auto element_val = element->BuildValue();
+      if (!element_val->isa<Int64Imm>()) {
+        MS_EXCEPTION(TypeError) << "For '" << prim_name << "', the " << i
+                                << "th input should be a int64 scalar but got " << element->ToString();
+      }
+      values.push_back(element_val->cast<Int64ImmPtr>()->value());
+    }
+    return CalcSlidePara(values, prim_name);
+  }
   std::set<int64_t> GetValueDependArgIndices() const override { return {0, 1, 2}; }
 };
 

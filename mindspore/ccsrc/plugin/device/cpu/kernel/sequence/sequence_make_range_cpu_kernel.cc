@@ -63,9 +63,10 @@ template <typename T>
 bool MakeRangeCpuKernelMod::LaunchKernel(const std::vector<KernelTensorPtr> &inputs,
                                          const std::vector<KernelTensorPtr> &outputs,
                                          const std::vector<AddressPtr> &workspace) {
-  auto start = reinterpret_cast<T *>(inputs[0]->GetData()->addr)[0];
-  auto limit = reinterpret_cast<T *>(inputs[1]->GetData()->addr)[0];
-  auto delta = reinterpret_cast<T *>(inputs[2]->GetData()->addr)[0];
+  auto start = input.size() == 1 ? 0 : reinterpret_cast<T *>(inputs[0]->GetData()->addr)[0];
+  auto limit = input.size() == 1 ? reinterpret_cast<T *>(inputs[0]->GetData()->addr)[0]
+                                 : reinterpret_cast<T *>(inputs[1]->GetData()->addr)[0];
+  auto delta = input.size() <= 2 ? T(1) : reinterpret_cast<T *>(inputs[2]->GetData()->addr)[0];
   auto output_addr = reinterpret_cast<T *>(outputs[0]->GetData()->addr);
 
   size_t output_size = outputs[0]->GetData()->size / sizeof(T);
@@ -80,31 +81,34 @@ bool MakeRangeCpuKernelMod::LaunchKernel(const std::vector<KernelTensorPtr> &inp
 const std::vector<std::pair<KernelAttr, MakeRangeCpuKernelMod::KernelRunFunc>> &MakeRangeCpuKernelMod::GetFuncList()
   const {
   static const std::vector<std::pair<KernelAttr, MakeRangeCpuKernelMod::KernelRunFunc>> func_list = {
-    {KernelAttr()
-       .AddInputAttr(kObjectTypeNumber, kNumberTypeFloat32)
-       .AddInputAttr(kObjectTypeNumber, kNumberTypeFloat32)
-       .AddInputAttr(kObjectTypeNumber, kNumberTypeFloat32)
-       .AddOutputAttr(kObjectTypeTuple, kNumberTypeFloat32),
-     &MakeRangeCpuKernelMod::LaunchKernel<float>},
-    {KernelAttr()
-       .AddInputAttr(kObjectTypeNumber, kNumberTypeFloat64)
-       .AddInputAttr(kObjectTypeNumber, kNumberTypeFloat64)
-       .AddInputAttr(kObjectTypeNumber, kNumberTypeFloat64)
-       .AddOutputAttr(kObjectTypeTuple, kNumberTypeFloat64),
-     &MakeRangeCpuKernelMod::LaunchKernel<double>},
-    {KernelAttr()
-       .AddInputAttr(kObjectTypeNumber, kNumberTypeInt32)
-       .AddInputAttr(kObjectTypeNumber, kNumberTypeInt32)
-       .AddInputAttr(kObjectTypeNumber, kNumberTypeInt32)
-       .AddOutputAttr(kObjectTypeTuple, kNumberTypeInt32),
-     &MakeRangeCpuKernelMod::LaunchKernel<int>},
-    {KernelAttr()
-       .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64)
-       .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64)
-       .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64)
-       .AddOutputAttr(kObjectTypeTuple, kNumberTypeInt64),
-     &MakeRangeCpuKernelMod::LaunchKernel<int64_t>},
-  };
+    {
+      {KernelAttr()
+         .AddInputAttr(kObjectTypeNumber, kNumberTypeInt32)
+         .AddInputAttr(kObjectTypeNumber, kNumberTypeInt32)
+         .AddInputAttr(kObjectTypeNumber, kNumberTypeInt32)
+         .AddOutputAttr(kObjectTypeTuple, kNumberTypeInt32),
+       &MakeRangeCpuKernelMod::LaunchKernel<int>},
+      {KernelAttr()
+         .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64)
+         .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64)
+         .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64)
+         .AddOutputAttr(kObjectTypeTuple, kNumberTypeInt64),
+       &MakeRangeCpuKernelMod::LaunchKernel<int64_t>},
+      {KernelAttr()
+         .AddInputAttr(kObjectTypeNumber, kNumberTypeInt32)
+         .AddInputAttr(kObjectTypeNumber, kNumberTypeInt32)
+         .AddOutputAttr(kObjectTypeTuple, kNumberTypeInt32),
+       &MakeRangeCpuKernelMod::LaunchKernel<int>},
+      {KernelAttr()
+         .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64)
+         .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64)
+         .AddOutputAttr(kObjectTypeTuple, kNumberTypeInt64),
+       &MakeRangeCpuKernelMod::LaunchKernel<int64_t>},
+      {KernelAttr().AddInputAttr(kObjectTypeNumber, kNumberTypeInt32).AddOutputAttr(kObjectTypeTuple, kNumberTypeInt32),
+       &MakeRangeCpuKernelMod::LaunchKernel<int>},
+      {KernelAttr().AddInputAttr(kObjectTypeNumber, kNumberTypeInt64).AddOutputAttr(kObjectTypeTuple, kNumberTypeInt64),
+       &MakeRangeCpuKernelMod::LaunchKernel<int64_t>},
+    };
   return func_list;
 }
 
