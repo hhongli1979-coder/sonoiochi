@@ -1953,6 +1953,21 @@ void DfGraphConvertor::SetNodeControlInput(const AnfNodePtr &node, const AnfNode
                   << ", input: " << input->ToString();
     return;
   }
+
+  if (IsPrimitiveCNode(node, prim::kPrimLoad)) {
+    auto cnode = node->cast<CNodePtr>();
+    MS_EXCEPTION_IF_NULL(cnode);
+    auto data_input = cnode->input(kDataInputIndex);
+    MS_EXCEPTION_IF_NULL(data_input);
+    auto data_op = Convert(data_input);
+    if (data_op != nullptr && data_op->GetOpType() == "Const") {
+      MS_LOG(INFO) << "Node input is const, ignore the control edge. Node: " << node->fullname_with_scope()
+                   << ", data input: " << data_input->fullname_with_scope()
+                   << ", control input: " << input->fullname_with_scope();
+      return;
+    }
+  }
+
   auto dst = Convert(node);
   MS_EXCEPTION_IF_NULL(dst);
   auto src = Convert(input);
