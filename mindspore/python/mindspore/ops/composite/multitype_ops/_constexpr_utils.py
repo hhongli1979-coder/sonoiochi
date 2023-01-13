@@ -71,41 +71,35 @@ complex_priority_map = {
 complex_types = [mstype.complex64, mstype.complex128]
 
 
-#TODO: remove comment
 @constexpr
 def raise_value_error(msg):
     """Constexpr for raise_value_error."""
     raise ValueError(msg)
 
 
-#TODO: remove comment
 @constexpr
 def raise_index_error(msg):
     """Constexpr for raise_index_error."""
     raise IndexError(msg)
 
 
-#TODO: remove comment
 @constexpr
 def raise_type_error(msg):
     """Constexpr for raise_type_error."""
     raise TypeError(msg)
 
 
-#TODO: remove comment
 @constexpr
 def raise_unimplemented_error(msg):
     raise NotImplementedError(msg)
 
 
-#TODO: remove comment
 @constexpr
 def log_warning(msg):
     """Adds warning to logger."""
     logger.warning(msg)
 
 
-#TODO: remove comment
 @constexpr
 def check_equal(param1, param2, msg="{},{}"):
     """Checks whether the two parameters are equal or not."""
@@ -114,14 +108,12 @@ def check_equal(param1, param2, msg="{},{}"):
     return param1
 
 
-#TODO: remove comment
 @constexpr
 def make_empty_slice():
     """Creates a empty slice."""
     return slice(None, None, None)
 
 
-#TODO: remove comment
 @constexpr
 def _deep_list(array_like, dim_size=None):
     """convert nested tuple/list mixtures to pure nested list"""
@@ -132,7 +124,6 @@ def _deep_list(array_like, dim_size=None):
     return array_like
 
 
-#TODO: remove comment
 @constexpr
 def deep_tuple(array_like):
     """convert nested tuple/list mixtures to pure nested tuple"""
@@ -165,20 +156,16 @@ def _deep_tensor_to_nparray(array_like):
     return array_like
 
 
-#TODO: remove comment
-#@constexpr(run_graph=False)
 @constexpr
 def check_range(x, dim_size):
     if dim_size is None:
         return x
     if isinstance(x, int) and not isinstance(x, bool):
-        if x >= dim_size or x < -dim_size:
-            raise IndexError(f'index {x} is out of bounds for dimension with size {dim_size}')
-        x = x % dim_size
+        if x < dim_size and x >= -dim_size:
+            x = x % dim_size
     return x
 
 
-#TODO: remove comment
 @constexpr
 def make_tensor(a, dtype=mstype.int64, data_shape=None, dim_size=None):
     """
@@ -225,7 +212,6 @@ def make_tensor(a, dtype=mstype.int64, data_shape=None, dim_size=None):
 tensor_operator_registry.register('make_tensor', make_tensor)
 
 
-#TODO: remove comment
 @constexpr
 def judge_data_dim(data_dim, min_data_dim=0, max_data_dim=8):
     """Judges whether the data dim is valid."""
@@ -241,7 +227,6 @@ def get_source_shape(data_shape, value_shape):
     return value_shape
 
 
-#TODO: remove comment
 @constexpr
 def check_tensor_setitem_index(index, element_type=None):
     """Checks tuple index type of tensor assignment."""
@@ -268,7 +253,6 @@ def check_tensor_setitem_index(index, element_type=None):
         "Index of type '{}' is not supported yet.".format(type(index)))
 
 
-#TODO: remove comment
 @constexpr
 def is_same_type(inst, type_):
     """
@@ -284,7 +268,6 @@ def is_same_type(inst, type_):
     return inst == type_
 
 
-#TODO: remove comment
 @constexpr
 def check_valid_dim(dim, name):
     """Checks whether the dim is valid."""
@@ -292,7 +275,6 @@ def check_valid_dim(dim, name):
         raise ValueError(f"For '{name}', the dimension of inputs must be 1d or 2d, but got {dim}.")
 
 
-#TODO: remove comment
 @constexpr
 def judge_index_type(index_type, target_type):
     """Judges whether the index type is valid."""
@@ -301,7 +283,6 @@ def judge_index_type(index_type, target_type):
     return False
 
 
-#TODO: remove comment
 @constexpr
 def judge_indexes_types(dtypes, target_type):
     """Check a tuple of tensor data type."""
@@ -315,7 +296,6 @@ def judge_indexes_types(dtypes, target_type):
     return True
 
 
-#TODO: remove comment
 @constexpr
 def check_type_isinstance(dtype, target_type):
     """Checks whether the dtype is instance of target type."""
@@ -324,14 +304,12 @@ def check_type_isinstance(dtype, target_type):
     return isinstance(dtype, target_type)
 
 
-#TODO: remove comment
 @constexpr
 def check_type_invalid(dtype, target_type):
     """Checks whether the dtype is valid."""
     return dtype != target_type and (isinstance(target_type, (list, tuple)) and dtype not in target_type)
 
 
-#TODO: remove comment
 @constexpr
 def check_type_valid(dtype, target_type, op_name):
     """Checks whether the dtype is valid."""
@@ -343,7 +321,6 @@ def check_type_valid(dtype, target_type, op_name):
             f"The '{op_name}' doesn't support '{dtype}' and expect to receive {target_type}.")
 
 
-#TODO: remove comment
 @constexpr
 def check_types_valid(dtypes, target_type, op_name):
     """Check a tuple of tensor data type."""
@@ -351,7 +328,6 @@ def check_types_valid(dtypes, target_type, op_name):
         check_type_valid(dtype, target_type, op_name)
 
 
-#TODO: remove comment
 @constexpr
 def get_pos_of_indexes_types(indexes_types, op_name):
     """Separate the position information of tensor and slice and ellipsis from the mixed tensors index."""
@@ -435,7 +411,6 @@ def slice2indices(input_slice, shape):
     return P.Stack(-1)(mesh_arrays)
 
 
-#TODO: remove comment
 @constexpr
 def check_indices(indices_size, index):
     """Checks indices whether is empty."""
@@ -445,7 +420,6 @@ def check_indices(indices_size, index):
     return indices_size
 
 
-#TODO: remove comment
 @constexpr
 def check_indices_value_size(indices_size, value_size):
     """Checks if the sizes are already matched."""
@@ -459,7 +433,6 @@ def check_indices_value_size(indices_size, value_size):
     return value_size
 
 
-#TODO: remove comment
 @constexpr
 def tuple_index_type_cnt(types, op_name):
     """count the tensor type of types which contains the tuple elements' type."""
@@ -470,7 +443,6 @@ def tuple_index_type_cnt(types, op_name):
     return MIXED
 
 
-#TODO: remove comment
 @constexpr
 def check_value_elements(types):
     """Judges the type of all elements of the tuple."""
@@ -485,7 +457,6 @@ def check_value_elements(types):
     return CONTAIN_TENSOR
 
 
-#TODO: remove comment
 @constexpr
 def get_index_tensor_dtype(dtype):
     """Check a tuple of tensor data type."""
@@ -497,7 +468,6 @@ def get_index_tensor_dtype(dtype):
         f"For '{TENSOR_SETITEM}', the index tensor data type '{dtype}' is not supported.")
 
 
-#TODO: remove comment
 @constexpr
 def check_tensors_dtype_same(data_dtype, value_dtype, op_name):
     """Check tensors data type same."""
@@ -589,7 +559,6 @@ def generate_updates_shape(data_shape, index_shape, op_type, is_dynamic):
     return updates_shape
 
 
-#TODO: remove comment
 @constexpr
 def transform_slice_to_ele_list(slice_index, dim_len):
     """Transforms slice to element list."""
@@ -601,7 +570,6 @@ def transform_slice_to_ele_list(slice_index, dim_len):
     return slice_ele_list
 
 
-#TODO: remove comment
 @constexpr
 def generate_index_info_from_tuple_of_mixed_tensors(tensor_positions, tensor_indexes_shapes,
                                                     slice_shapes, op_name, fancy_position=None):
@@ -631,14 +599,12 @@ def _judge_order_continuous(order_sequence):
     return True
 
 
-#TODO: remove comment
 @constexpr
 def scalar_in_sequence(x, y):
     """Determine whether the scalar in the sequence."""
     return x in y
 
 
-#TODO: remove comment
 @constexpr
 def get_np_eps(input_dtype):
     """Get numpy eps."""
@@ -647,7 +613,6 @@ def get_np_eps(input_dtype):
     return float(eps)
 
 
-#TODO: remove comment
 @constexpr
 def check_number_index_type(number):
     """Check if it is int or bool number"""
@@ -686,7 +651,6 @@ def get_stride_info_from_integer(data_shape, number):
     return tuple(begin_strides), tuple(end_strides), tuple(step_strides)
 
 
-#TODO: remove comment
 @constexpr
 def get_slice_stride(index_slice, dim_size):
     """Get slice stride info"""
@@ -748,14 +712,12 @@ def get_stride_info_from_tuple(data_shape, tuple_index):
     return strides_v, shrink_axis
 
 
-#TODO: remove comment
 @constexpr
 def scalar_to_tensor(x):
     """Convert a scalar to a tensor"""
     return Tensor(x)
 
 
-#TODO: remove comment
 @constexpr
 def unpack(x):
     if isinstance(x, (tuple, list)) and len(x) == 1:
@@ -763,7 +725,6 @@ def unpack(x):
     return x
 
 
-#TODO: remove comment
 @constexpr
 def normalize_start(start, dim_size):
     """
@@ -779,7 +740,6 @@ def normalize_start(start, dim_size):
     return start if start < dim_size else dim_size
 
 
-#TODO: remove comment
 @constexpr
 def normalize_stop(stop, dim_size):
     """
@@ -797,7 +757,6 @@ def normalize_stop(stop, dim_size):
     return stop if stop < dim_size else dim_size
 
 
-#TODO: remove comment
 @constexpr
 def get_step_from_slice(input_slice):
     """get step in a slice."""
@@ -807,7 +766,6 @@ def get_step_from_slice(input_slice):
     return step
 
 
-#TODO: remove comment
 @constexpr
 def normalize_slice(input_slice, dim_size):
     """Normalizes start, stop, step in a slice."""
@@ -823,7 +781,6 @@ def normalize_slice(input_slice, dim_size):
     return start, stop, step
 
 
-#TODO: remove comment
 @constexpr
 def tuple_slice(tup, start, end):
     """get sliced tuple from start and end."""
@@ -834,7 +791,6 @@ def expanded_shape(shape, expand_size):
     return (1,)*expand_size + shape
 
 
-#TODO: remove comment
 @constexpr
 def sequence_mul_int(seq, number):
     """
@@ -852,14 +808,12 @@ def sequence_mul_int(seq, number):
     return seq * number
 
 
-#TODO: remove comment
 @constexpr
 def check_in_sequence(x, y):
     """Determine whether the input `x` is in the sequence `y`."""
     return x in y
 
 
-#TODO: remove comment
 @constexpr
 def is_slice(x):
     return isinstance(x, slice)
@@ -874,7 +828,6 @@ def filter_expanded_dims(shape, not_expanded_dim):
     return tuple(res)
 
 
-#TODO: remove comment
 @constexpr
 def sequence_to_index(sequence, dim_size):
     """Transforms sequence to tensor index."""
@@ -913,7 +866,6 @@ def int_to_index(i, shape):
     return P.Concat(-1)((P.Fill()(mstype.int64, P.Shape()(index)[:-1] + (1,), i), index))
 
 
-#TODO: remove comment
 @constexpr
 def rem_not_expanded_dims(idx_advanced, expand_true, tensor_index_ndim, rem_ndim, not_expanded_dim):
     """Adds remaining dimensions not indexed to not_expanded_dim"""
@@ -933,13 +885,11 @@ def rem_not_expanded_dims(idx_advanced, expand_true, tensor_index_ndim, rem_ndim
     return not_expanded_dim, idx_advanced
 
 
-#TODO: remove comment
 @constexpr
 def check_slice_empty(start, stop, step):
     return (start - stop)*step >= 0
 
 
-#TODO: remove comment
 @constexpr
 def real_axes(ndim_orig, ndim_out, axes_orig):
     """Returns the real axes to be reduced after performing broadcast"""
@@ -977,7 +927,6 @@ def infer_out_shape(*shapes):
     return tuple(shape_out)
 
 
-#TODO: remove comment
 @constexpr
 def use_copy_slice(tuple_index):
     if tuple_index is not None and len(tuple_index) >= 2:
@@ -987,7 +936,6 @@ def use_copy_slice(tuple_index):
     return False
 
 
-#TODO: remove comment
 @constexpr
 def is_ascend():
     return context.get_context('device_target') == "Ascend"
@@ -998,7 +946,6 @@ def gen_exception_msg(msg_format, *args):
     return msg_format.format(*args)
 
 
-#TODO: remove comment
 @constexpr
 def get_output_dtype(dtype_1, dtype_2, use_complex=False):
     """Returns output dtype after type promotion."""
@@ -1017,7 +964,6 @@ def get_output_dtype(dtype_1, dtype_2, use_complex=False):
     return dtype_2
 
 
-#TODO: remove comment
 @constexpr
 def promote_binary_dtype(dtype_1, dtype_2):
     if dtype_1 == dtype_2:
