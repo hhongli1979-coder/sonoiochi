@@ -43,6 +43,6 @@ def test_seqence_make_range():
     input_z = 3
 
     context.set_context(mode=context.GRAPH_MODE, device_target="CPU")
-    fact = TupleFactory(net_ms, func, input_x, input_y, input_z)
+    fact = TupleFactory(net_ms, func, (input_x, input_y, input_z))
     fact.forward_cmp()
     fact.grad_impl()

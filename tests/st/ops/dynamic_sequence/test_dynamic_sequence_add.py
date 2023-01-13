@@ -100,6 +100,32 @@ def test_seq_add_grad():
     input_x = (1, 2, 3)
     input_y = (3, 4, 5, 6)
     context.set_context(mode=context.GRAPH_MODE)
-    fact = TupleFactory(net_ms, func, input_x, input_y)
+    fact = TupleFactory(net_ms, func, (input_x, input_y))
+    fact.forward_cmp()
+    fact.grad_impl()
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_cpu
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_seq_add_grad_1():
+    class Net(Cell):
+        def __init__(self):
+            super().__init__()
+
+        def construct(self, x, y):
+            return x + y
+
+    def func(x, y):
+        return x + y
+
+    net_ms = Net()
+    input_x = (1, 2, 3)
+    input_y = (3, 4, 5, 6)
+    context.set_context(mode=context.GRAPH_MODE)
+    fact = TupleFactory(net_ms, func, (input_x, input_y), [1])
     fact.forward_cmp()
     fact.grad_impl()

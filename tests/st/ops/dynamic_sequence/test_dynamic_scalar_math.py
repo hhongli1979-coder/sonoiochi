@@ -41,7 +41,7 @@ def test_scalar_add():
     input_x = 3
     input_y = 4
     context.set_context(mode=context.GRAPH_MODE)
-    fact = TupleFactory(net_ms, func, input_x, input_y)
+    fact = TupleFactory(net_ms, func, (input_x, input_y))
     fact.forward_cmp()
     fact.grad_impl()
 
@@ -67,7 +67,7 @@ def test_scalar_sub():
     input_x = 3
     input_y = 4
     context.set_context(mode=context.GRAPH_MODE)
-    fact = TupleFactory(net_ms, func, input_x, input_y)
+    fact = TupleFactory(net_ms, func, (input_x, input_y))
     fact.forward_cmp()
     fact.grad_impl()
 
@@ -94,7 +94,7 @@ def test_scalar_mul():
     input_x = 3
     input_y = 4
     context.set_context(mode=context.GRAPH_MODE)
-    fact = TupleFactory(net_ms, func, input_x, input_y)
+    fact = TupleFactory(net_ms, func, (input_x, input_y))
     fact.forward_cmp()
     fact.grad_impl()
 
@@ -120,7 +120,7 @@ def test_scalar_div():
     input_x = 3
     input_y = 4
     context.set_context(mode=context.GRAPH_MODE)
-    fact = TupleFactory(net_ms, func, input_x, input_y)
+    fact = TupleFactory(net_ms, func, (input_x, input_y))
     fact.forward_cmp()
     fact.grad_impl()
 
@@ -146,7 +146,7 @@ def test_scalar_mod():
     input_x = 3
     input_y = 4
     context.set_context(mode=context.GRAPH_MODE)
-    fact = TupleFactory(net_ms, func, input_x, input_y)
+    fact = TupleFactory(net_ms, func, (input_x, input_y))
     fact.forward_cmp()
     fact.grad_impl()
 
@@ -172,7 +172,7 @@ def test_scalar_floordiv():
     input_x = 3
     input_y = 4
     context.set_context(mode=context.GRAPH_MODE)
-    fact = TupleFactory(net_ms, func, input_x, input_y)
+    fact = TupleFactory(net_ms, func, (input_x, input_y))
     fact.forward_cmp()
     fact.grad_impl()
 
@@ -198,7 +198,7 @@ def test_scalar_eq():
     input_x = 3
     input_y = 4
     context.set_context(mode=context.GRAPH_MODE)
-    fact = TupleFactory(net_ms, func, input_x, input_y)
+    fact = TupleFactory(net_ms, func, (input_x, input_y))
     fact.forward_cmp()
     fact.grad_impl()
 
@@ -224,7 +224,7 @@ def test_scalar_ge():
     input_x = 3
     input_y = 4
     context.set_context(mode=context.GRAPH_MODE)
-    fact = TupleFactory(net_ms, func, input_x, input_y)
+    fact = TupleFactory(net_ms, func, (input_x, input_y))
     fact.forward_cmp()
     fact.grad_impl()
 
@@ -250,7 +250,7 @@ def test_scalar_gt():
     input_x = 3
     input_y = 4
     context.set_context(mode=context.GRAPH_MODE)
-    fact = TupleFactory(net_ms, func, input_x, input_y)
+    fact = TupleFactory(net_ms, func, (input_x, input_y))
     fact.forward_cmp()
     fact.grad_impl()
 
@@ -276,7 +276,7 @@ def test_scalar_le():
     input_x = 3
     input_y = 4
     context.set_context(mode=context.GRAPH_MODE)
-    fact = TupleFactory(net_ms, func, input_x, input_y)
+    fact = TupleFactory(net_ms, func, (input_x, input_y))
     fact.forward_cmp()
     fact.grad_impl()
 
@@ -302,6 +302,6 @@ def test_scalar_lt():
     input_x = 3
     input_y = 4
     context.set_context(mode=context.GRAPH_MODE)
-    fact = TupleFactory(net_ms, func, input_x, input_y)
+    fact = TupleFactory(net_ms, func, (input_x, input_y))
     fact.forward_cmp()
     fact.grad_impl()

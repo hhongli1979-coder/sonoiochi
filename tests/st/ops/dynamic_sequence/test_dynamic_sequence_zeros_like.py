@@ -40,6 +40,6 @@ def test_seqence_zeros_like():
     net_ms = Net()
     input_x = (1, 2, 3, 4, 5)
     context.set_context(mode=context.GRAPH_MODE, device_target="CPU")
-    fact = TupleFactory(net_ms, func, input_x)
+    fact = TupleFactory(net_ms, func, (input_x))
     fact.forward_cmp()
     fact.grad_impl()

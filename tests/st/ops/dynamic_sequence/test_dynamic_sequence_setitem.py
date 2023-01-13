@@ -66,6 +66,6 @@ def test_seq_add_grad():
     value = 8
     net_ms = NetSetItem()
     context.set_context(mode=context.GRAPH_MODE)
-    fact = TupleFactory(net_ms, func, input_x, value, idx)
+    fact = TupleFactory(net_ms, func, (input_x, value, idx))
     fact.forward_cmp()
     fact.grad_impl()

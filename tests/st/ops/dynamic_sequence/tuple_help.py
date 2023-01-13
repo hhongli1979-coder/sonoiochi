@@ -63,14 +63,17 @@ class GradOfAllInputs(_Grad):
                          network=network, real_inputs_count=real_inputs_count)
 
 class TupleFactory():
-    def __init__(self, net_x, func_x, *input_x):
+    def __init__(self, net_x, func_x, input_x, const_value_idx=[]):
         self.input_num = len(input_x)
         self.input = []
-        for item in input_x:
-            if isinstance(item, int):
-                self.input.append(mutable(item))
+        for i, item in enumerate(input_x):
+            if i not in const_value_idx:
+                if isinstance(item, int):
+                    self.input.append(mutable(item))
+                else:
+                    self.input.append(mutable(item, True))
             else:
-                self.input.append(mutable(item, True))
+                self.input.append(item)
         self.input_func = input_x
         self.net = net_x
         self.func = func_x

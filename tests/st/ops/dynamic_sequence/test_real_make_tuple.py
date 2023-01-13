@@ -45,6 +45,6 @@ def test_real_make_tuple():
     input_z = 3
     scalar = 2
     context.set_context(mode=context.GRAPH_MODE, device_target="CPU")
-    fact = TupleFactory(net_ms, func, input_x, input_y, input_z, scalar)
+    fact = TupleFactory(net_ms, func, (input_x, input_y, input_z, scalar))
     fact.forward_cmp()
     fact.grad_impl()

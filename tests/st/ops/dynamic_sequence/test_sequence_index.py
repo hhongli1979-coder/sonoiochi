@@ -41,6 +41,6 @@ def test_sequence_index():
     input_x = (1, 2, 3, 4, 5)
     input_y = 2
     context.set_context(mode=context.GRAPH_MODE, device_target="CPU")
-    fact = TupleFactory(net_ms, func, input_x, input_y)
+    fact = TupleFactory(net_ms, func, (input_x, input_y))
     fact.forward_cmp()
     fact.grad_impl()
