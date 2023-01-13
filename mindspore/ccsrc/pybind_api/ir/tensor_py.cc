@@ -101,6 +101,17 @@ static TypeId GetDataType(const py::buffer_info &buf) {
       return TypeId::kNumberTypeComplex64;
     } else if (buf.format == "Zd") {
       return TypeId::kNumberTypeComplex128;
+    } else if (buf.format == "<f") {
+      switch (buf.itemsize) {
+        case kPyBufItemSize2:
+          return TypeId::kNumberTypeFloat16;
+        case kPyBufItemSize4:
+          return TypeId::kNumberTypeFloat32;
+        case kPyBufItemSize8:
+          return TypeId::kNumberTypeFloat64;
+        default:
+          break;
+      }
     }
   }
   MS_LOG(WARNING) << "Unsupported DataType format " << buf.format << ", item size " << buf.itemsize;
