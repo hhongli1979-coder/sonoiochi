@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -13,8 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MINDSPORE_CCSRC_BACKEND_OPTIMIZER_PASS_CONVERT_TUPLE_INPUT_TO_DYNAMIC_INPUT_H_
-#define MINDSPORE_CCSRC_BACKEND_OPTIMIZER_PASS_CONVERT_TUPLE_INPUT_TO_DYNAMIC_INPUT_H_
+#ifndef MINDSPORE_CCSRC_OPTIMIZER_ASCEND_IR_ASCEND_CONVERT_TUPLE_INPUT_TO_DYNAMIC_INPUT_H_
+#define MINDSPORE_CCSRC_OPTIMIZER_ASCEND_IR_ASCEND_CONVERT_TUPLE_INPUT_TO_DYNAMIC_INPUT_H_
 
 #include <string>
 
@@ -23,12 +23,12 @@
 
 namespace mindspore {
 namespace opt {
-class ConvertTupleInputToDynamicInput : public PatternProcessPass {
+class AscendConvertTupleInputToDynamicInput : public PatternProcessPass {
  public:
-  explicit ConvertTupleInputToDynamicInput(bool multigraph = true)
-      : PatternProcessPass("convert_tuple_input_to_dynamic_input", multigraph) {}
+  explicit AscendConvertTupleInputToDynamicInput(bool multigraph = true)
+      : PatternProcessPass("ascend_convert_tuple_input_to_dynamic_input", multigraph) {}
 
-  ~ConvertTupleInputToDynamicInput() override = default;
+  ~AscendConvertTupleInputToDynamicInput() override = default;
 
   const BaseRef DefinePattern() const override;
 
@@ -37,4 +37,4 @@ class ConvertTupleInputToDynamicInput : public PatternProcessPass {
 }  // namespace opt
 }  // namespace mindspore
 
-#endif  // MINDSPORE_CCSRC_BACKEND_OPTIMIZER_PASS_CONVERT_TUPLE_INPUT_TO_DYNAMIC_INPUT_H_
+#endif  // MINDSPORE_CCSRC_OPTIMIZER_ASCEND_IR_ASCEND_CONVERT_TUPLE_INPUT_TO_DYNAMIC_INPUT_H_

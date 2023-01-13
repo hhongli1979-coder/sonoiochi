@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2022 Huawei Technologies Co., Ltd
+ * Copyright 2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "plugin/device/ascend/optimizer/ir_fission/convert_tuple_input_to_dynamic_input.h"
+#include "plugin/device/ascend/optimizer/ir_fission/asccend_convert_tuple_input_to_dynamic_input.h"
 
 #include <algorithm>
 #include <memory>
@@ -126,10 +126,15 @@ const AnfNodePtr ConvertTupleInputToDynamicInput::Process(const FuncGraphPtr &fu
   MS_EXCEPTION_IF_NULL(cnode);
   // this pass should be in front of concat_fission, pack_fission, addn_fission, since the input should be unfold before
   // this passes.
+  bool is_communication_op = common::AnfAlgo::IsCommunicationOp(node);
   static const PrimitiveSet need_unfold_node = {prim::kPrimAddN, prim::kPrimConcatD, prim::kPrimPack};
   PrimitivePtr prim = common::AnfAlgo::GetCNodePrimitive(cnode);
   MS_EXCEPTION_IF_NULL(prim);
-  if (need_unfold_node.find(prim) == need_unfold_node.end()) {
+  if (!is_communication_op && need_unfold_node.find(prim) == need_unfold_node.end()) {
+    return nullptr;
+  }
+
+  if (common::AnfAlgo::HasDynamicTupleInput(cnode)) {
     return nullptr;
   }
 

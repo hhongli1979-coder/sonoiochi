@@ -185,7 +185,7 @@
 #include "plugin/device/ascend/optimizer/optimizer_factory.h"
 #include "plugin/device/ascend/hal/common/ascend_utils.h"
 #include "backend/common/pass/insert_type_transform_op.h"
-#include "plugin/device/ascend/optimizer/ir_fission/convert_tuple_input_to_dynamic_input.h"
+#include "plugin/device/ascend/optimizer/ir_fission/asccend_convert_tuple_input_to_dynamic_input.h"
 
 namespace mindspore {
 namespace opt {
@@ -223,7 +223,7 @@ void AddAscendIRFusionRulesPass(PassManager *ir_fusion_pm) {
 
 void AddAscendIRFusionPass(PassManager *ir_fusion_pm) {
   MS_EXCEPTION_IF_NULL(ir_fusion_pm);
-  ir_fusion_pm->AddPass(std::make_shared<ConvertTupleInputToDynamicInput>());
+  ir_fusion_pm->AddPass(std::make_shared<AscendConvertTupleInputToDynamicInput>());
   ir_fusion_pm->AddPass(std::make_shared<UnsortedSegmentSumReplace>());
   ir_fusion_pm->AddPass(std::make_shared<SingleBatchNormFission>());
   ir_fusion_pm->AddPass(std::make_shared<BatchNorm2BNInfer>());
