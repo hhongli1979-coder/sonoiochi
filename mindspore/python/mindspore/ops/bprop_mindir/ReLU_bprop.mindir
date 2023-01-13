@@ -1,5 +1,5 @@
 
-0.1.1	MindSpore*1.8.0:ê
+0.1.1	MindSpore*1.8.1:ê
 l
 bprop.1:dout
 bprop.1:outbprop.1:dx:1bprop.1:dx:1"REF::S-Prim-ReluGrad:2:Default/S-Prim-ReluGrad-op0
@@ -8,7 +8,7 @@ m
 	bprop.1:x*
 bprop.1:out*
 bprop.1:dout2
-bprop.1:[CNode]2:3:@d9605856bc74aad4cb0205ce68154100797423433f91f920320732b2465efc10Pb&
+bprop.1:[CNode]2:3:@d78c04d353634bce1a6d6b68acfcaa16ec8aa91b09c79a1739f323164e0d3211Pb&
 S-Prim-MakeTuple:4S-Prim-MakeTuplebr
 S-Prim-ReluGrad:2S-Prim-ReluGrad
 output_names€ŠZoutput€+
