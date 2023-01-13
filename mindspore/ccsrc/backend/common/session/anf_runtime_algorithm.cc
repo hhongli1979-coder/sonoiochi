@@ -1743,16 +1743,20 @@ size_t AnfAlgo::GetInputElementNum(const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(cnode);
   size_t element_num = 0;
   size_t input_num = cnode->inputs().size() - 1;
-  for (size_t i = 0; i < input_num; ++i) {
-    auto input_node = common::AnfAlgo::GetInputNode(cnode, i);
-    if (common::AnfAlgo::IsTupleOutput(input_node)) {
+  bool cal_monad_flag = false;
+  for (size_t i = input_num; i > 0; --i) {
+    auto input_node = common::AnfAlgo::GetInputNode(cnode, i - 1);
+    if (!cal_monad_flag && HasAbstractMonad(input_node)) {
+      continue;
+    } else if (common::AnfAlgo::IsTupleOutput(input_node)) {
       element_num += AnfAlgo::GetOutputElementNum(input_node);
-    } else if (HasAbstractMonad(input_node)) {
-      break;
+      cal_monad_flag = true;
     } else {
       ++element_num;
+      cal_monad_flag = true;
     }
   }
+
   return element_num;
 }
 }  // namespace mindspore::session
