@@ -185,7 +185,7 @@
 #include "plugin/device/ascend/optimizer/optimizer_factory.h"
 #include "plugin/device/ascend/hal/common/ascend_utils.h"
 #include "backend/common/pass/insert_type_transform_op.h"
-#include "plugin/device/ascend/optimizer/ir_fission/asccend_convert_tuple_input_to_dynamic_input.h"
+#include "plugin/device/ascend/optimizer/ir_fission/ascend_convert_tuple_input_to_dynamic_input.h"
 
 namespace mindspore {
 namespace opt {
