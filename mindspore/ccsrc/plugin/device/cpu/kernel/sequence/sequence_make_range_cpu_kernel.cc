@@ -25,7 +25,6 @@
 namespace mindspore {
 namespace kernel {
 namespace {
-constexpr int kInputsNum = 3;
 constexpr int kOutputsNum = 1;
 
 template <typename T>
@@ -44,7 +43,6 @@ bool MakeRangeCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std
                                  const std::vector<KernelTensorPtr> &outputs) {
   MS_EXCEPTION_IF_NULL(base_operator);
   kernel_name_ = base_operator->name();
-  CHECK_KERNEL_INPUTS_NUM(inputs.size(), kInputsNum, kernel_name_);
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kOutputsNum, kernel_name_);
   return MatchKernelFunc(base_operator, inputs, outputs);
 }
