@@ -102,19 +102,15 @@ CNodePtr CreateNodeHelper::ConvertToTargetOp(const CNodePtr &origin_op, OpAdapta
     return target_op;
   }
 
-  if (!input_to_attr_map.empty()) {
-    auto target_op = CreateTargetOp(origin_op, *op_adaptation_info);
-    if (target_op == nullptr) {
-      MS_LOG(DEBUG) << "Create target op failed for node " << origin_op->fullname_with_scope();
-      return origin_op;
-    }
-    if (kernel_graph != nullptr) {
-      kernel_graph->FrontBackendlMapUpdate(origin_op, target_op);
-    }
-    return target_op;
+  auto target_op = CreateTargetOp(origin_op, *op_adaptation_info);
+  if (target_op == nullptr) {
+    MS_LOG(DEBUG) << "Create target op failed for node " << origin_op->fullname_with_scope();
+    return origin_op;
   }
-
-  return origin_op;
+  if (kernel_graph != nullptr) {
+    kernel_graph->FrontBackendlMapUpdate(origin_op, target_op);
+  }
+  return target_op;
 }
 
 void CreateNodeHelper::RenamePrimitiveName(const CNodePtr &origin_op, const string &me_op_name,
