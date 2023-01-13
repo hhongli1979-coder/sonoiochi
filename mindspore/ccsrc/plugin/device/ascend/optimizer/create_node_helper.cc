@@ -109,26 +109,29 @@ CNodePtr CreateNodeHelper::ConvertToTargetOp(const CNodePtr &origin_op, OpAdapta
     return target_op;
   }
 
+  auto target_op_name = op_adaptation_info->target_op_name();
+  if (target_op_name != me_op_name) {
+    RenamePrimitiveName(origin_op, backend_op_name, target_op_name);
+  }
   return origin_op;
 }
 
-void CreateNodeHelper::RenamePrimitiveName(const CNodePtr &origin_op, const string &me_op_name,
-                                           const string &backend_op_name) {
-  MS_EXCEPTION_IF_NULL(origin_op);
-  if (backend_op_name == me_op_name) {
+void CreateNodeHelper::RenamePrimitiveName(const CNodePtr &node, const string &ori_op_name, const string &new_op_name) {
+  MS_EXCEPTION_IF_NULL(node);
+  if (new_op_name == ori_op_name) {
     return;
   }
-  auto primitive = GetCNodePrimitive(origin_op);
+  auto primitive = GetCNodePrimitive(node);
   MS_EXCEPTION_IF_NULL(primitive);
-  primitive->set_name(backend_op_name);
+  primitive->set_name(new_op_name);
   // reset full scope name
-  origin_op->set_fullname_with_scope("");
-  MS_LOG(INFO) << "Rename op type from " << me_op_name << " to " << backend_op_name << " for op "
-               << origin_op->fullname_with_scope();
-  if (me_op_name == kSparseGatherV2OpName) {
-    common::AnfAlgo::SetNodeAttr(kAttrIsSparse, MakeValue(true), origin_op);
+  node->set_fullname_with_scope("");
+  MS_LOG(INFO) << "Rename op type from " << ori_op_name << " to " << new_op_name << " for op "
+               << node->fullname_with_scope();
+  if (ori_op_name == kSparseGatherV2OpName) {
+    common::AnfAlgo::SetNodeAttr(kAttrIsSparse, MakeValue(true), node);
   }
-  common::AnfAlgo::SetNodeAttr(kAttrOpAdaptationProcessed, MakeValue(true), origin_op);
+  common::AnfAlgo::SetNodeAttr(kAttrOpAdaptationProcessed, MakeValue(true), node);
 }
 
 CNodePtr CreateNodeHelper::CreateTargetOp(const CNodePtr &origin_op, const OpAdaptationInfo &op_adaptation_info) {
