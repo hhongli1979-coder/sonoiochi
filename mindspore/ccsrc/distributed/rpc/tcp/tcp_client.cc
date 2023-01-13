@@ -50,7 +50,9 @@ bool TCPClient::Initialize() {
 
 void TCPClient::Finalize() {
   if (tcp_comm_ != nullptr) {
+    MS_LOG(WARNING) << "lzylog begin tcp client finalize";
     tcp_comm_->Finalize();
+    MS_LOG(WARNING) << "lzylog end tcp client finalize";
     tcp_comm_.reset();
     tcp_comm_ = nullptr;
   }

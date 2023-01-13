@@ -26,8 +26,11 @@ bool TCPServer::Initialize(const std::string &url, const MemAllocateCallback &al
 bool TCPServer::Initialize(const MemAllocateCallback &allocate_cb) { return InitializeImpl("", allocate_cb); }
 
 void TCPServer::Finalize() {
+  MS_LOG(WARNING) << "lzylog begin tcp server finalize 1";
   if (tcp_comm_ != nullptr) {
+    MS_LOG(WARNING) << "lzylog begin tcp server finalize";
     tcp_comm_->Finalize();
+    MS_LOG(WARNING) << "lzylog end tcp server finalize";
     tcp_comm_.reset();
     tcp_comm_ = nullptr;
   }

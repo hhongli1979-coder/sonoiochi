@@ -112,7 +112,9 @@ bool ComputeGraphNode::Finalize(bool force) {
   // Stop the heartbeat thread.
   enable_hb_ = false;
   if (heartbeat_.joinable()) {
+    MS_LOG(WARNING) << "lzylog begin heartbeart join_";
     heartbeat_.join();
+    MS_LOG(WARNING) << "lzylog end heartbeart join_";
   }
 
   // Exit the compute graph node from the cluster topology.

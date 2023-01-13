@@ -43,7 +43,9 @@ void StreamSynchronizer::Finalize() {
   }
   do_sync_stream_cv_.notify_all();
   if (worker_thread_.joinable()) {
+    MS_LOG(WARNING) << "lzylog begin worker_thread_ join_";
     worker_thread_.join();
+    MS_LOG(WARNING) << "lzylog end worker_thread_ join_";
   }
   device_context_ = nullptr;
 }

@@ -48,7 +48,9 @@ HttpServer::~HttpServer() {
     }
     for (size_t i = 0; i < worker_threads_.size(); i++) {
       if (worker_threads_[i] != nullptr && worker_threads_[i]->joinable()) {
+        MS_LOG(WARNING) << "lzylog begin worker_threads_ join_";
         worker_threads_[i]->join();
+        MS_LOG(WARNING) << "lzylog end worker_threads_ join_";
       }
     }
   } catch (const std::exception &e) {
@@ -169,7 +171,9 @@ bool HttpServer::Start() {
 
 bool HttpServer::Wait() {
   for (size_t i = 0; i < worker_threads_.size(); i++) {
+    MS_LOG(WARNING) << "lzylog begin worker_threads_ join_";
     worker_threads_[i]->join();
+    MS_LOG(WARNING) << "lzylog end worker_threads_ join_";
     worker_threads_[i].reset();
   }
   return true;

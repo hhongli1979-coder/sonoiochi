@@ -30,16 +30,22 @@ AbstractNode::~AbstractNode() {
       client_to_scheduler_->Stop();
     }
     if (client_to_scheduler_thread_ != nullptr && client_to_scheduler_thread_->joinable()) {
+      MS_LOG(WARNING) << "lzylog begin client_to_scheduler_thread_ join_";
       client_to_scheduler_thread_->join();
+      MS_LOG(WARNING) << "lzylog end client_to_scheduler_thread_ join_";
     }
     if (heart_beat_thread_ != nullptr && heart_beat_thread_->joinable()) {
+      MS_LOG(WARNING) << "lzylog begin heart_beat_thread_ join_";
       heart_beat_thread_->join();
+      MS_LOG(WARNING) << "lzylog end heart_beat_thread_ join_";
     }
     if (server_ != nullptr) {
       server_->Stop();
     }
     if (server_thread_ != nullptr && server_thread_->joinable()) {
+      MS_LOG(WARNING) << "lzylog begin server thread join_";
       server_thread_->join();
+      MS_LOG(WARNING) << "lzylog end server thread join_";
     }
   } catch (const std::exception &e) {
     MS_LOG(ERROR) << "AbstractNode destructor run failed, error message: " << e.what();
@@ -1119,7 +1125,9 @@ void AbstractNode::ConnectToScheduler() {
   }
 
   if (client_to_scheduler_thread_ != nullptr && client_to_scheduler_thread_->joinable()) {
+    MS_LOG(WARNING) << "lzylog begin client_to_scheduler_thread_ join_";
     client_to_scheduler_thread_->join();
+    MS_LOG(WARNING) << "lzylog end client_to_scheduler_thread_ join_";
   }
   client_to_scheduler_thread_ = std::make_unique<std::thread>([this]() {
     MS_LOG(INFO) << "The node start a tcp client!";

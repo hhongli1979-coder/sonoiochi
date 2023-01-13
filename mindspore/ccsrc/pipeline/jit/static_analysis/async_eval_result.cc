@@ -26,29 +26,40 @@ namespace abstract {
 thread_local std::string AnalysisSchedule::thread_id_ = "m";
 
 void AnalysisSchedule::Schedule() {
+  MS_LOG(WARNING) << "lzylog begin analysis schedule";
   const auto checkPeriod = std::chrono::seconds(3);
   while (run_ || infer_thread_count_.load() > 0) {
+    MS_LOG(WARNING) << "lzylog begin analysis schedule 1";
     std::unique_lock<std::mutex> lock(activate_thread_lock_);
+    MS_LOG(WARNING) << "lzylog begin analysis schedule 2";
     auto ok = activate_thread_cv_.wait_for(lock, checkPeriod,
                                            [this] { return activate_threads_.empty() && !schedule_list_.empty(); });
+    MS_LOG(WARNING) << "lzylog begin analysis schedule 3";
     if (ok) {
       SetNextReady();
     }
   }
+  MS_LOG(WARNING) << "lzylog end analysis schedule";
   MS_LOG(DEBUG) << "Success to exit.";
 }
 
 void AnalysisSchedule::YieldTask(AsyncInferTask *async_infer_task) {
   MS_EXCEPTION_IF_NULL(async_infer_task);
   {
+    MS_LOG(WARNING) << "lzylog begin YieldTask 1";
     std::lock_guard<std::mutex> activeLock(activate_thread_lock_);
+    MS_LOG(WARNING) << "lzylog begin YieldTask 2";
     if (async_infer_task->ready() == 0) {
       MS_LOG(DEBUG) << " The active thread count: " << activate_threads_.size() << " thread id: " << thread_id()
                     << " async_infer_task thread id:" << async_infer_task->thread_id();
+      MS_LOG(WARNING) << "lzylog begin YieldTask 3";
       (void)activate_threads_.erase(thread_id());
+      MS_LOG(WARNING) << "lzylog begin YieldTask 4";
     }
   }
+  MS_LOG(WARNING) << "lzylog begin YieldTask 5";
   activate_thread_cv_.notify_one();
+  MS_LOG(WARNING) << "lzylog begin YieldTask 6";
 }
 
 void AnalysisSchedule::HandleException(const std::exception &ex) {
@@ -91,19 +102,25 @@ void AnalysisSchedule::Stop() {
 }
 
 void AnalysisSchedule::Wait() {
+  MS_LOG(WARNING) << "lzylog begin wait 1";
   EnterWaiting();
   if (infer_thread_count_.load() > 0) {
     py::gil_scoped_release infer_gil_release;
     MS_LOG(DEBUG) << AnalysisSchedule::thread_id() << " waiting.";
+    MS_LOG(WARNING) << "lzylog begin wait 2";
     std::unique_lock<std::mutex> lock(infer_thread_lock_);
+    MS_LOG(WARNING) << "lzylog begin wait 3";
     infer_thread_cv_.wait(lock, [this] { return infer_thread_count_.load() <= 0; });
+    MS_LOG(WARNING) << "lzylog begin wait 4";
   }
   MS_LOG(DEBUG) << AnalysisSchedule::thread_id() << " active.";
   if (infer_thread_count_.load() < 0) {
     MS_LOG(ERROR) << "There is something wrong. thread count: " << infer_thread_count_;
   }
   MS_LOG(DEBUG) << "Infer finished.";
+  MS_LOG(WARNING) << "lzylog begin wait 5";
   StaticAnalysisException::Instance().CheckException();
+  MS_LOG(WARNING) << "lzylog begin wait 6";
 }
 
 void AnalysisSchedule::WaitForRun() const {
@@ -116,10 +133,14 @@ void AnalysisSchedule::WaitForRun() const {
 }
 
 void AnalysisSchedule::Add2Schedule(const AsyncInferTaskPtr &async_infer_task_ptr) {
+  MS_LOG(WARNING) << "lzylog begin add2 schedule 1";
   std::lock_guard<std::mutex> lock(activate_thread_lock_);
+  MS_LOG(WARNING) << "lzylog begin add2 schedule 2";
   MS_EXCEPTION_IF_NULL(async_infer_task_ptr);
   schedule_list_.push_back(async_infer_task_ptr);
+  MS_LOG(WARNING) << "lzylog begin add2 schedule 3";
   activate_thread_cv_.notify_one();
+  MS_LOG(WARNING) << "lzylog begin add2 schedule 4";
   MS_LOG(DEBUG) << " async: " << async_infer_task_ptr->thread_id() << " address: " << async_infer_task_ptr.get()
                 << " The active thread count: " << activate_threads_.size()
                 << " The infer_thread_count: " << infer_thread_count_

@@ -71,7 +71,9 @@ bool TopologyNode::Initialize() {
 }
 
 bool TopologyNode::Initialized() {
+  MS_LOG(WARNING) << "lzylog begin init_thread_ join_";
   init_thread_.join();
+  MS_LOG(WARNING) << "lzylog end init_thread_ join_";
   return initialized_;
 }
 

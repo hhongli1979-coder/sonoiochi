@@ -39,7 +39,9 @@ void CommunicatorBase::Join() {
     MS_LOG(INFO) << "The running thread of communicator is already joined.";
     return;
   }
+  MS_LOG(WARNING) << "lzylog begin runnint join_";
   running_thread_.join();
+  MS_LOG(WARNING) << "lzylog end runnint join_";
   return;
 }
 

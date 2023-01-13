@@ -115,7 +115,9 @@ void AsyncQueue::WorkerJoin() {
         task_cond_var_.notify_all();
         MS_LOG(DEBUG) << "Push exit task and notify all";
       }
+      MS_LOG(WARNING) << "lzylog begin worker_ join_";
       worker_->join();
+      MS_LOG(WARNING) << "lzylog end worker_ join_";
       MS_LOG(DEBUG) << "Worker join finish";
     }
   } catch (const std::exception &e) {

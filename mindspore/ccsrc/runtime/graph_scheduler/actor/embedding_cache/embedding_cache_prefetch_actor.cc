@@ -170,15 +170,23 @@ void EmbeddingCachePrefetchActor::Initialize() {
 }
 
 void EmbeddingCachePrefetchActor::Finalize() {
+  std::lock_guard<std::mutex> lock(finalize_mutex_);
+  MS_LOG(WARNING) << "lzylog finalize 1";
   if (!initialized_ || finalized_) {
     return;
   }
-  SyncEmbeddingTable();
+
+  MS_LOG(WARNING) << "lzylog finalize 2";
+  PsDataPrefetch::GetInstance().NotifyFinalize();
+  MS_LOG(WARNING) << "lzylog finalize 3";
+
+  MS_LOG(WARNING) << "lzylog finalize 4";
 
   running_ = false;
   (void)FinalizeRemote();
 
-  PsDataPrefetch::GetInstance().NotifyFinalize();
+  MS_LOG(WARNING) << "lzylog finalize 5";
+
   data_parser_.notify_all();
 
   if (emb_ops_ != nullptr) {
@@ -870,16 +878,20 @@ void EmbeddingCachePrefetchActor::SyncEmbeddingTable() {
   if (!initialized_) {
     return;
   }
+  MS_LOG(WARNING) << "lzylog sync table 1";
   if (!SyncHostEmbeddingTable()) {
     MS_LOG(ERROR) << "SyncHostEmbeddingTable failed.";
   }
+  MS_LOG(WARNING) << "lzylog sync table 2";
   if (!SyncDeviceEmbeddingTable()) {
     MS_LOG(ERROR) << "SyncDeviceEmbeddingTable failed.";
   }
+  MS_LOG(WARNING) << "lzylog sync table 3";
   finish_sync_embedding_table_ = true;
 }
 
 bool EmbeddingCachePrefetchActor::SyncHostEmbeddingTable() {
+  MS_LOG(WARNING) << "lzylog sync host 1";
   MS_ERROR_IF_NULL(embedding_cache_table_manager.embedding_host_cache_);
   MS_ERROR_IF_NULL(embedding_cache_table_manager.embedding_host_cache_->host_hash_map_);
   const auto &hash_id_to_index =
@@ -889,6 +901,7 @@ bool EmbeddingCachePrefetchActor::SyncHostEmbeddingTable() {
     return true;
   }
 
+  MS_LOG(WARNING) << "lzylog sync host 2";
   std::unique_ptr<int[]> host_to_server_ids_ptr = std::make_unique<int[]>(swap_indices_lens);
   MS_ERROR_IF_NULL(host_to_server_ids_ptr);
   std::unique_ptr<int[]> host_to_server_indices_ptr = std::make_unique<int[]>(swap_indices_lens);
@@ -908,11 +921,14 @@ bool EmbeddingCachePrefetchActor::SyncHostEmbeddingTable() {
     RETURN_IF_FALSE(LookupLocalHostCache(embedding_size, swap_indices_lens, host_hash_table_addr,
                                          host_to_server_indices_ptr.get(), swap_out_data.data()));
 
+    MS_LOG(WARNING) << "lzylog sync host 3";
     RETURN_IF_FALSE_WITH_LOG(
       PushEmbeddingsToRemote(hash_info.param_key_, host_to_server_ids_ptr.get(), swap_indices_lens,
                              swap_out_data.data(), swap_out_data.size() * sizeof(float)),
       "Push embeddings to remote failed.");
+    MS_LOG(WARNING) << "lzylog sync host 4";
   }
+  MS_LOG(WARNING) << "lzylog sync host 5";
   return true;
 }
 

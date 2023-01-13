@@ -819,9 +819,13 @@ bool SchedulerNode::Stop() {
     MS_ERROR_IF_NULL_W_RET_VAL(server_, false);
     MS_ERROR_IF_NULL_W_RET_VAL(scheduler_thread_, false);
     is_already_stopped_ = true;
+    MS_LOG(WARNING) << "lzylog begin update_state_thread_ join_";
     update_state_thread_->join();
+    MS_LOG(WARNING) << "lzylog end update_state_thread_ join_";
     server_->Stop();
+    MS_LOG(WARNING) << "lzylog begin scheduler thread join_";
     scheduler_thread_->join();
+    MS_LOG(WARNING) << "lzylog end scheduler thread join_";
     if (!connected_nodes_.empty()) {
       for (auto &connected_node : connected_nodes_) {
         auto client = connected_node.second;
@@ -833,13 +837,17 @@ bool SchedulerNode::Stop() {
       client_to_scheduler_->Stop();
     }
     if (client_thread_ != nullptr && client_thread_->joinable()) {
+      MS_LOG(WARNING) << "lzylog begin client thread join_";
       client_thread_->join();
+      MS_LOG(WARNING) << "lzylog end client thread join_";
     }
     is_ready_ = true;
 
     if (update_persistent_cmd_thread_ && update_persistent_cmd_thread_->joinable()) {
       persistent_cmd_cv_.notify_one();
+      MS_LOG(WARNING) << "lzylog begin update_persistent_cmd_thread_ join_";
       update_persistent_cmd_thread_->join();
+      MS_LOG(WARNING) << "lzylog end update_persistent_cmd_thread_ join_";
     }
   }
   return true;
