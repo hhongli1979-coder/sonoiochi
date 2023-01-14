@@ -80,6 +80,5 @@ class MindIRSerializer {
 // export func_graph
 int MindIRSerialize(const std::shared_ptr<ConverterPara> &param, const FuncGraphPtr &func_graph, bool need_buff,
                     void **buff, size_t *size);
-bool NeedSaveTogether(const FuncGraphPtr &func_graph);
 }  // namespace mindspore::lite
 #endif  // MINDSPORE_LITE_TOOLS_MINDIR_EXPORTER_MINDIR_SERIALIZER_H_

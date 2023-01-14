@@ -554,11 +554,6 @@ int MindIRSerializer::GetBuffAndSize(void **buff, size_t *size) {
   return RET_OK;
 }
 
-bool NeedSaveTogether(const FuncGraphPtr &func_graph) {
-  mindspore::lite::MindIRSerializer serializer;
-  return serializer.NeedSaveTogether(func_graph);
-}
-
 int MindIRSerialize(const std::shared_ptr<ConverterPara> &param, const FuncGraphPtr &func_graph, bool need_buff,
                     void **buff, size_t *size) {
   mindspore::lite::MindIRSerializer serializer;

@@ -43,10 +43,6 @@ class MS_API ModelConverter {
                        const std::map<std::string, std::string> &build_options) const;
   Buffer LoadAscendIRInner(const Buffer &model_data);
   Status SaveModel(const ge::ModelBufferData &model) const;
-#if defined(ENABLE_CLOUD_FUSION_INFERENCE)
-  Buffer LoadMindIRSplit(const FuncGraphPtr &func_graph);
-  Buffer LoadMindIRTogether(const FuncGraphPtr &func_graph);
-#endif
 
   std::weak_ptr<AclModelOptions> options_;
   std::shared_ptr<Graph> graph_ = nullptr;
