@@ -522,7 +522,7 @@ void InsertDepend2(const AnfNodePtr &prior_node, const AnfNodePtr &post_node, co
 AnfNodePtr FindReceiveUser(const FuncGraphPtr &root, const AnfNodePtr &node) {
   auto node_users_map = root->manager()->node_users();
   auto users = node_users_map[node];
-  for (auto &temp_user : users) {
+  for (auto &temp_user : users) {-
     auto temp_user_cnode = temp_user.first->cast<CNodePtr>();
     //auto recv_ptr = temp_user_cnode->input(1); //
     MS_LOG(WARNING)<<"Receive user: "<<(temp_user.first)->ToString();
@@ -539,6 +539,7 @@ void ReorderForForward(const PipelinePair &forward_start, const PipelinePair &fo
   MS_EXCEPTION_IF_NULL(manager);
 
   auto stage_num = g_device_manager->stage_num();
+  auto stage_id = g_device_manager->stage_id();
 
   for (size_t i = 1; i < forward_start.first.size(); ++i) {
     auto prior_node_begin = forward_end.first[i - 1];
@@ -553,7 +554,7 @@ void ReorderForForward(const PipelinePair &forward_start, const PipelinePair &fo
 
       MS_EXCEPTION_IF_NULL(post_node_begin);
       auto insert_idx = i - (micro_max + 1) + (stage_num-1);
-      auto send_node_begin = forward_end.first[insert_idx];      
+      auto send_node_begin = forward_end.first[insert_idx];
       auto send_node_end = forward_end.second[insert_idx];
       InsertDepend(post_node_end, send_node_begin, manager, root); // post node last receive -> insert node send 
 
@@ -563,6 +564,11 @@ void ReorderForForward(const PipelinePair &forward_start, const PipelinePair &fo
       // MS_LOG(WARNING)<<"Before send node"<<before_send_node->ToString();
 
       InsertDepend(before_send_node, receive_node, manager, root); // inserted node last receive -> post node first send 
+    }
+
+
+    if (i > forward_start.first.size() - 1 - micro_max - 1 + stage_num - stage_id) {
+      continue;
     }
 
     // if(IsLastStage() && i >= (size_t) (forward_start.first.size()-micro_max)){ // handle loss order, to reduce memory
@@ -575,6 +581,104 @@ void ReorderForForward(const PipelinePair &forward_start, const PipelinePair &fo
   }
   (*end_of_forward)->cast<CNodePtr>()->AddPrimalAttr(FORWARD_END, MakeValue(true));
   (*end_of_forward)->cast<CNodePtr>()->AddPrimalAttr(SEGMENT_MAX, MakeValue(seg_max));
+}
+
+void ReorderForBackward(const PipelinePair &forward_start_pair, const PipelinePair &forward_end_pair,
+                        const PipelinePair &backward_start_pair, const PipelinePair &backward_end_pair,
+                        const PipelinePair &forward_end_before_pair, int64_t seg_max, int64_t micro_max,
+                        const FuncGraphPtr &root, AnfNodePtr *start_of_backward) {
+  MS_EXCEPTION_IF_NULL(g_device_manager);
+  MS_EXCEPTION_IF_NULL(root);
+  auto manager = root->manager();
+  MS_EXCEPTION_IF_NULL(manager);
+  auto stage_num = g_device_manager->stage_num();
+  auto stage_id = g_device_manager->stage_id();
+  int64_t last_seg_index = SizeToLong(forward_start_pair.first.size()) - 1 -micro_max;
+
+  for (size_t i = LongToSize(stage_num - stage_id); i < LongToSize(micro_max + 1); ++i) {
+    auto prior_node1 = forward_end_before_pair.second[last_seg_index + i];
+    auto post_node1 = backward_start_pair.first[LongToSize(SizeToLong(i) - stage_num + stage_id + 1)];
+    InsertDepend(prior_node1, post_node2, manager, root);
+    if (IsFirstStage()) {
+      auto prior_node2 = backward_end_pair.second[LongToSize(SizeToLong(i) - stage_num + stage_id)];
+      auto post_node2 = FindReceiveUser(root, forward_start_pair.first[last_seg_index + i]);
+      InsertDepend(prior_node2, post_node2, manager, root);
+    }
+    else {
+      auto prior_node2 = backward_end_pair.second[LongToSize(SizeToLong(i) - stage_num + stage_id)];
+      auto post_node2 = forward_start_pair.first[last_seg_index + i];
+      InsertDepend(prior_node2, post_node2, manager, root);
+    }
+  }
+
+  for(size_t i = LongToSize(stage_num - stage_id); i < LongToSize(micro_max + 2); ++1){
+    if (!IsLastStage()) {
+      auto prior_node3 = backward_start_pair.second[LongToSize(SizeToLong(i) - stage_num + stage_id)];
+      auto post_node3 = forward_end_pair.first[last_seg_index + i -1];
+      InsertDepend(prior_node3, post_node3, manager, root);
+      auto prior_node4 = forward_end_pair.second[last_seg_index + i -1];
+      auto post_node4 = backward_end_pair.first[LongToSize(SizeToLong(i) - stage_num + stage_id)];
+      InsertDepend(prior_node4, post_node4 manager, root);
+    }
+  }
+
+  for (size_t i = LongToSize(micro_max + 1 - stage_num + stage_id + 1);
+      j < LongToSize(micro_max + 1); ++j) {
+    auto prior_node5 = backward_end_pair.second[j - 1];
+    auto post_node5 = backward_start_pair.fisrt[j];
+    InsertDepend(prior_node5, post_node5, manager, root);
+  }
+
+  for(!IsLastStage()){
+    auto prior_node6 = forward_end_before_pair.second[LongToSize(last_seg_index + stage_num - 1 - stage_id)];
+    auto post_node6 = backward_start_pair.first[0];
+    InsertDepend(prior_node6, post_node6, manager, root);
+  }
+
+  for(size_t i = 0; i < backward_start.first.size(); ++i) {
+      backward_start.first[i]->cast<CNodePtr>()->AddPrimalAttr(BACKWARD_MICRO_END, MakeValue(true));
+      backward_start.first[i]->cast<CNodePtr>()->AddPrimalAttr(SEGMENT_MAX, MakeValue(seg_max));
+  }
+  /////////////////////////////////////////////////////////////////////
+  for (size_t i = micro_max + 1; i < backward_start.first.size(); ++i) {
+    auto prior_node_begin = backward_end.first[i - 1];
+    auto prior_node_end = backward_end.second[i - 1];
+    auto post_node_begin = backward_start.first[i];
+    auto post_node_end = backward_start.second[i];
+
+    //MS_LOG(WARNING)<<"Reorder for Forward Insert Depend between "<< prior_node->ToString() << " and " << post_node->ToString();
+    if(IsLastStage() && (i > (size_t) micro_max)){
+      auto receive_node = post_node_begin;
+      post_node_begin = FindReceiveUser(root, post_node_begin); // For the first stage, reorder the receive
+      auto insert_idx = i - (micro_max + 1) + (stage_num-1);
+      auto send_node_begin = backward_end.first[insert_idx];
+      auto send_node_end = backward_end.second[insert_idx];
+      MS_LOG(WARNING)<<"reorder i:"<<i << " receive node: "<<receive_node->ToString();
+      MS_LOG(WARNING)<<"reorder insert idx:"<<insert_idx;
+
+      // auto send_node_start_end = backward_start.second[insert_idx];
+      InsertDepend(post_node_end, send_node_begin, manager, root);
+
+      auto send_cnode = send_node_begin->cast<CNodePtr>();
+      auto before_send_node = GetActualOp(send_cnode->input(1));
+      before_send_node = GetActualOp((before_send_node->cast<CNodePtr>())->input(1));
+      MS_LOG(WARNING)<<"Before send node"<<before_send_node->ToString();
+
+      InsertDepend(before_send_node, receive_node, manager, root);
+
+      // auto pre_send_node_end = backward_end.second[insert_idx-1];
+      // InsertDepend(pre_send_node_end, receive_node, manager, root);
+    }
+
+    // if(IsLastStage() && (i <= (size_t) micro_max)){ // handle loss order, to reduce memory
+    //   auto send_cnode_ = prior_node_end->cast<CNodePtr>();
+    //   auto before_send_node_ = GetActualOp(send_cnode_->input(1));
+    //   InsertDepend(before_send_node_, post_node_begin, manager, root);
+    // }
+
+    InsertDepend(prior_node_end, post_node_begin, manager, root);
+  }
+  *start_of_backward = backward_start.first[0];
 }
 
 void ReorderForBackward(const PipelinePair &backward_start, const PipelinePair &backward_end, int64_t seg_max, int64_t micro_max,
@@ -645,6 +749,10 @@ void ReorderForBackward(const PipelinePair &backward_start, const PipelinePair &
   }
 
 }
+
+
+
+
 
 // void ReorderForForward(const std::vector<AnfNodePtr> &forward_start, const std::vector<AnfNodePtr> &forward_end,
 //                        const FuncGraphPtr &root) {
@@ -1208,7 +1316,8 @@ void Reorder(const FuncGraphPtr &root) {
   MS_LOG(WARNING)<< "seg.max"<< seg_max;
   MS_LOG(WARNING)<< "micro.max"<< micro_max;
 
-  ReorderForBackward(backward_start_pair, backward_end_pair, seg_max, micro_max, root, &start_of_backward);
+  ReorderForBackward(forward_start_pair, forward_end_pair, backward_start_pair, backward_end_pair, forward_end_before_pair, seg_max, micro_max, root, &start_of_backward);
+  //ReorderForBackward(backward_start_pair, backward_end_pair, seg_max, micro_max, root, &start_of_backward);
   // ReorderForBackward(forward_start_pair, forward_end_pair, backward_start_pair, backward_end_pair,
   //                    forward_end_before_pair, root);
   MS_LOG(WARNING)<< "Before ReorderForParams(), insert end_of_forward "<< end_of_forward->ToString() << " start of backward " << start_of_backward->ToString();

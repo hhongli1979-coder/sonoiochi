@@ -44,6 +44,10 @@ void ReorderForBackward(const PipelinePair &backward_start, const PipelinePair &
 void ReorderForBackward(const PipelinePair &forward_start_pair, const PipelinePair &forward_end_pair,
                         const PipelinePair &backward_start_pair, const PipelinePair &backward_end_pair,
                         const PipelinePair &forward_end_before_pair, const FuncGraphPtr &root);
+void ReorderForBackward(const PipelinePair &forward_start_pair, const PipelinePair &forward_end_pair,
+                        const PipelinePair &backward_start_pair, const PipelinePair &backward_end_pair,
+                        const PipelinePair &forward_end_before_pair, int64_t seg_max, int64_t micro_max,
+                        const FuncGraphPtr &root, AnfNodePtr *start_of_backward);
 void ReorderForParams(const std::vector<AnfNodePtr> &backward_params, const std::vector<AnfNodePtr> &forward_params,
                       const std::vector<AnfNodePtr> &allreduce_params, const PipelinePair &forward_params_pair,
                       const PipelinePair &backward_params_pair, const std::vector<AnfNodePtr> &backward_end,

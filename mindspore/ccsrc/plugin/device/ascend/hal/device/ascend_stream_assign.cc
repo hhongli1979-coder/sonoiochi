@@ -271,7 +271,7 @@ void AscendStreamAssign::AssignStream(const NotNull<KernelGraphPtr> &graph_ptr) 
   SetLoopSink();
   GetMaxStreamTaskNum();
   ReorderIndependentOrders(graph_ptr);
-  ReorderTransDataOrders(graph_ptr);
+  //ReorderTransDataOrders(graph_ptr);
   auto parallel_mode = parallel::ParallelContext::GetInstance()->parallel_mode();
   static const auto gen_mask_not_fusion = (common::GetEnv("GENMASK_NOT_FUSION") == "1");
   if (parallel_mode != parallel::kSemiAutoParallel && parallel_mode != parallel::kAutoParallel) {
