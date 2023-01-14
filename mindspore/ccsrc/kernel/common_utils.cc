@@ -1729,14 +1729,18 @@ std::pair<bool, size_t> MatchKernelAttrStrict(const KernelAttr &kernel_attr,
 
 bool IsFoldKernelBuildInfo(const KernelBuildInfoPtr &kernel_build_info) {
   auto inputs_object_type = kernel_build_info->GetAllInputKernelObjectTypes();
-  bool ret = std::count(inputs_object_type.begin(), inputs_object_type.end(), KernelObjectType::TUPLE);
-  if (ret) {
+  if (std::find(inputs_object_type.begin(), inputs_object_type.end(), KernelObjectType::TUPLE) !=
+      inputs_object_type.end()) {
     return true;
   }
 
-  auto outputs_object_type = kernel_build_info->GetAllOutputDeviceTypes();
-  ret = std::count(outputs_object_type.begin(), outputs_object_type.end(), KernelObjectType::TUPLE);
-  return ret;
+  auto outputs_object_type = kernel_build_info->GetAllOutputKernelObjectTypes();
+  if (std::find(outputs_object_type.begin(), outputs_object_type.end(), KernelObjectType::TUPLE) !=
+      outputs_object_type.end()) {
+    return true;
+  }
+
+  return false;
 }
 
 KernelAttr GetKernelAttrFromBuildInfo(const KernelBuildInfoPtr &build_info) {

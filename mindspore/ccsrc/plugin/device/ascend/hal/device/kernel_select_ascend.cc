@@ -79,12 +79,11 @@ mindspore::HashSet<std::string> kHighPrecisionOp = {kConv2DOpName, kMatMulOpName
 bool MatchUnfoldInferOutputDataType(const CNodePtr &cnode, const kernel::KernelBuildInfoPtr &kernel_build_info) {
   MS_EXCEPTION_IF_NULL(cnode);
   // Check input data type
-  auto primitive = common::AnfAlgo::GetCNodePrimitive(cnode);
-  MS_EXCEPTION_IF_NULL(primitive);
   std::vector<int64_t> dyn_input_sizes = {};
-  if (primitive->HasAttr(kAttrDynInputSizes)) {
-    dyn_input_sizes = GetValue<std::vector<int64_t>>(primitive->GetAttr(kAttrDynInputSizes));
+  if (common::AnfAlgo::HasNodeAttr(kAttrDynInputSizes, cnode)) {
+    dyn_input_sizes = common::AnfAlgo::GetNodeAttr<std::vector<int64_t>>(cnode, kAttrDynInputSizes);
   }
+
   size_t kernel_input_index = 0;
   size_t fold_input_tensor_num = common::AnfAlgo::GetInputTensorNum(cnode);
   for (size_t input_index = 0; input_index < fold_input_tensor_num; ++input_index) {
@@ -107,6 +106,7 @@ bool MatchUnfoldInferOutputDataType(const CNodePtr &cnode, const kernel::KernelB
     }
   }
 
+  // Check output data type
   for (size_t output_index = 0; output_index < kernel_build_info->GetOutputNum(); ++output_index) {
     if (kernel_build_info->GetOutputDeviceType(output_index) !=
         common::AnfAlgo::GetOutputInferDataType(cnode, output_index)) {
