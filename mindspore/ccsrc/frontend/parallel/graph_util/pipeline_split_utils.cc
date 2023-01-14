@@ -82,7 +82,7 @@ bool IsLastStage() {
   return ((stage_num - 1) == stage_id);
 }
 
-bool IsFisrtStage() {
+bool IsFirstStage() {
   MS_EXCEPTION_IF_NULL(g_device_manager);
   auto stage_id = g_device_manager->stage_id();
   return (0 == stage_id);
@@ -522,7 +522,7 @@ void InsertDepend2(const AnfNodePtr &prior_node, const AnfNodePtr &post_node, co
 AnfNodePtr FindReceiveUser(const FuncGraphPtr &root, const AnfNodePtr &node) {
   auto node_users_map = root->manager()->node_users();
   auto users = node_users_map[node];
-  for (auto &temp_user : users) {-
+  for (auto &temp_user : users) {
     auto temp_user_cnode = temp_user.first->cast<CNodePtr>();
     //auto recv_ptr = temp_user_cnode->input(1); //
     MS_LOG(WARNING)<<"Receive user: "<<(temp_user.first)->ToString();
@@ -547,7 +547,7 @@ void ReorderForForward(const PipelinePair &forward_start, const PipelinePair &fo
     auto post_node_begin = forward_start.first[i];
     auto post_node_end = forward_start.second[i];
     // MS_LOG(WARNING)<<"Reorder for Forward Insert Depend between "<< prior_node_first->ToString() << " and " << post_node->ToString();
-    if(IsFisrtStage() && (i > (size_t) micro_max)){
+    if(IsFirstStage() && (i > (size_t) micro_max)){
       auto receive_node = post_node_begin;
       post_node_begin = FindReceiveUser(root, post_node_begin); // For the first stage, reorder the receive
       MS_LOG(WARNING)<<"post_node_begin: "<<(post_node_begin)->ToString();
@@ -593,12 +593,12 @@ void ReorderForBackward(const PipelinePair &forward_start_pair, const PipelinePa
   MS_EXCEPTION_IF_NULL(manager);
   auto stage_num = g_device_manager->stage_num();
   auto stage_id = g_device_manager->stage_id();
-  int64_t last_seg_index = SizeToLong(forward_start_pair.first.size()) - 1 -micro_max;
+  int64_t last_seg_index = SizeToLong(forward_start_pair.first.size()) - 1 - micro_max;
 
   for (size_t i = LongToSize(stage_num - stage_id); i < LongToSize(micro_max + 1); ++i) {
     auto prior_node1 = forward_end_before_pair.second[last_seg_index + i];
     auto post_node1 = backward_start_pair.first[LongToSize(SizeToLong(i) - stage_num + stage_id + 1)];
-    InsertDepend(prior_node1, post_node2, manager, root);
+    InsertDepend(prior_node1, post_node1, manager, root);
     if (IsFirstStage()) {
       auto prior_node2 = backward_end_pair.second[LongToSize(SizeToLong(i) - stage_num + stage_id)];
       auto post_node2 = FindReceiveUser(root, forward_start_pair.first[last_seg_index + i]);
