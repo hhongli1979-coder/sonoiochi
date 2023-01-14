@@ -611,48 +611,48 @@ void ReorderForBackward(const PipelinePair &forward_start_pair, const PipelinePa
     }
   }
 
-  for(size_t i = LongToSize(stage_num - stage_id); i < LongToSize(micro_max + 2); ++1){
+  for (size_t i = LongToSize(stage_num - stage_id); i < LongToSize(micro_max + 2); ++i) {
     if (!IsLastStage()) {
       auto prior_node3 = backward_start_pair.second[LongToSize(SizeToLong(i) - stage_num + stage_id)];
-      auto post_node3 = forward_end_pair.first[last_seg_index + i -1];
+      auto post_node3 = forward_end_pair.first[last_seg_index + i - 1];
       InsertDepend(prior_node3, post_node3, manager, root);
-      auto prior_node4 = forward_end_pair.second[last_seg_index + i -1];
+      auto prior_node4 = forward_end_pair.second[last_seg_index + i - 1];
       auto post_node4 = backward_end_pair.first[LongToSize(SizeToLong(i) - stage_num + stage_id)];
-      InsertDepend(prior_node4, post_node4 manager, root);
+      InsertDepend(prior_node4, post_node4, manager, root);
     }
   }
 
-  for (size_t i = LongToSize(micro_max + 1 - stage_num + stage_id + 1);
+  for (size_t j = LongToSize(micro_max + 1 - stage_num + stage_id + 1);
       j < LongToSize(micro_max + 1); ++j) {
     auto prior_node5 = backward_end_pair.second[j - 1];
-    auto post_node5 = backward_start_pair.fisrt[j];
+    auto post_node5 = backward_start_pair.first[j];
     InsertDepend(prior_node5, post_node5, manager, root);
   }
 
-  for(!IsLastStage()){
+  if(!IsLastStage()){
     auto prior_node6 = forward_end_before_pair.second[LongToSize(last_seg_index + stage_num - 1 - stage_id)];
     auto post_node6 = backward_start_pair.first[0];
     InsertDepend(prior_node6, post_node6, manager, root);
   }
 
-  for(size_t i = 0; i < backward_start.first.size(); ++i) {
-      backward_start.first[i]->cast<CNodePtr>()->AddPrimalAttr(BACKWARD_MICRO_END, MakeValue(true));
-      backward_start.first[i]->cast<CNodePtr>()->AddPrimalAttr(SEGMENT_MAX, MakeValue(seg_max));
+  for(size_t i = 0; i < backward_start_pair.first.size(); ++i) {
+      backward_start_pair.first[i]->cast<CNodePtr>()->AddPrimalAttr(BACKWARD_MICRO_END, MakeValue(true));
+      backward_start_pair.first[i]->cast<CNodePtr>()->AddPrimalAttr(SEGMENT_MAX, MakeValue(seg_max));
   }
   /////////////////////////////////////////////////////////////////////
-  for (size_t i = micro_max + 1; i < backward_start.first.size(); ++i) {
-    auto prior_node_begin = backward_end.first[i - 1];
-    auto prior_node_end = backward_end.second[i - 1];
-    auto post_node_begin = backward_start.first[i];
-    auto post_node_end = backward_start.second[i];
+  for (size_t i = micro_max + 1; i < backward_start_pair.first.size(); ++i) {
+    auto prior_node_begin = backward_end_pair.first[i - 1];
+    auto prior_node_end = backward_end_pair.second[i - 1];
+    auto post_node_begin = backward_start_pair.first[i];
+    auto post_node_end = backward_start_pair.second[i];
 
     //MS_LOG(WARNING)<<"Reorder for Forward Insert Depend between "<< prior_node->ToString() << " and " << post_node->ToString();
     if(IsLastStage() && (i > (size_t) micro_max)){
       auto receive_node = post_node_begin;
       post_node_begin = FindReceiveUser(root, post_node_begin); // For the first stage, reorder the receive
-      auto insert_idx = i - (micro_max + 1) + (stage_num-1);
-      auto send_node_begin = backward_end.first[insert_idx];
-      auto send_node_end = backward_end.second[insert_idx];
+      int64_t insert_idx = SizeToLong(i) - (micro_max + 1) + (stage_num-1);
+      auto send_node_begin = backward_end_pair.first[insert_idx];
+      auto send_node_end = backward_end_pair.second[insert_idx];
       MS_LOG(WARNING)<<"reorder i:"<<i << " receive node: "<<receive_node->ToString();
       MS_LOG(WARNING)<<"reorder insert idx:"<<insert_idx;
 
@@ -678,7 +678,7 @@ void ReorderForBackward(const PipelinePair &forward_start_pair, const PipelinePa
 
     InsertDepend(prior_node_end, post_node_begin, manager, root);
   }
-  *start_of_backward = backward_start.first[0];
+  *start_of_backward = backward_start_pair.first[0];
 }
 
 void ReorderForBackward(const PipelinePair &backward_start, const PipelinePair &backward_end, int64_t seg_max, int64_t micro_max,
