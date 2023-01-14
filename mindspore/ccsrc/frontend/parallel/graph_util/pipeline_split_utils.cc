@@ -1321,7 +1321,9 @@ void Reorder(const FuncGraphPtr &root) {
   // ReorderForBackward(forward_start_pair, forward_end_pair, backward_start_pair, backward_end_pair,
   //                    forward_end_before_pair, root);
   MS_LOG(WARNING)<< "Before ReorderForParams(), insert end_of_forward "<< end_of_forward->ToString() << " start of backward " << start_of_backward->ToString();
-  InsertDepend(end_of_forward, start_of_backward, root->manager(), root);
+  if(IsLastStage()){
+    InsertDepend(end_of_forward, start_of_backward, root->manager(), root);
+  }
   ReorderForParams(backward_params, forward_params, allreduce_params, forward_params_pair, backward_params_pair,
                    backward_end, forward_start_pair, root);
   
