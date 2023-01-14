@@ -1,5 +1,5 @@
 
-0.1.1	MindSpore*1.9.0:ú
+0.1.1	MindSpore*1.10.0:ú
 ˜
 bprop.147:xbprop.147:[CNode]148:1bprop.147:[CNode]148:1"(REF::S-Prim-hyper_map[zeros_like_leaf]:2:/Default/S-Prim-hyper_map[zeros_like_leaf]-op107
 ˜
@@ -11,6 +11,6 @@
 bprop.147:y*
 bprop.147:out*
 bprop.147:dout2
-bprop.147:[CNode]150:4:@157abcda70ad669686a320be427dedf2a17498d59a38b65d04c272c1a40296e0Pb&
+bprop.147:[CNode]150:4:@71dac9b1853707607159248687fdd6a466b6dc04fb6ff2c024496e27c235211bPb&
 S-Prim-MakeTuple:5S-Prim-MakeTuplebH
 #S-Prim-hyper_map[zeros_like_leaf]:2!S-Prim-hyper_map[zeros_like_leaf]h
