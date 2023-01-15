@@ -425,6 +425,11 @@ class Tensor(Tensor_):
             return "Unknown Tensor type!"
         return str(self.asnumpy())
 
+    def __format__(self, spec):
+        if self.dtype == mstype.type_none:
+            return "Unknown Tensor type doesn't support __format__!"
+        return self.asnumpy().__format__(spec)
+
     @property
     def shape(self):
         """
