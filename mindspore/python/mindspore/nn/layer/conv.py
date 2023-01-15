@@ -27,6 +27,7 @@ from mindspore.common.tensor import Tensor
 from mindspore._checkparam import Validator, Rel, twice, _check_3d_int_or_tuple
 from mindspore._extends import cell_attr_register
 from mindspore.nn.cell import Cell
+from mindspore.common import dtype as mstype
 
 __all__ = ['Conv2d', 'Conv2dTranspose', 'Conv1d', 'Conv1dTranspose', 'Conv3d', 'Conv3dTranspose']
 
@@ -49,7 +50,8 @@ class _Conv(Cell):
                  weight_init,
                  bias_init,
                  data_format='NCHW',
-                 transposed=False):
+                 transposed=False,
+                 weight_dtype=mstype.float32):
         """Initialize _Conv."""
         super(_Conv, self).__init__()
         self.in_channels = Validator.check_positive_int(in_channels, 'in_channels', self.cls_name)
@@ -95,10 +97,11 @@ class _Conv(Cell):
         else:
             shape = [out_channels, *kernel_size, in_channels // group] if self.data_format == "NHWC" else \
                 [out_channels, in_channels // group, *kernel_size]
-        self.weight = Parameter(initializer(self.weight_init, shape), name='weight')
+        self.weight_dtype = weight_dtype
+        self.weight = Parameter(initializer(self.weight_init, shape, weight_dtype), name='weight')
 
         if Validator.check_bool(has_bias, "has_bias", self.cls_name):
-            self.bias = Parameter(initializer(self.bias_init, [out_channels]), name='bias')
+            self.bias = Parameter(initializer(self.bias_init, [out_channels], weight_dtype), name='bias')
         else:
             if self.bias_init != 'zeros':
                 logger.warning("Value of 'has_bias' is False, value of 'bias_init' will be ignored.")
@@ -278,7 +281,8 @@ class Conv2d(_Conv):
                  has_bias=False,
                  weight_init='normal',
                  bias_init='zeros',
-                 data_format='NCHW'):
+                 data_format='NCHW',
+                 weight_dtype=mstype.float32):
         """Initialize Conv2d."""
         kernel_size = twice(kernel_size)
         stride = twice(stride)
@@ -296,7 +300,8 @@ class Conv2d(_Conv):
             has_bias,
             weight_init,
             bias_init,
-            data_format)
+            data_format,
+            weight_dtype=weight_dtype)
         self.conv2d = P.Conv2D(out_channel=self.out_channels,
                                kernel_size=self.kernel_size,
                                mode=1,

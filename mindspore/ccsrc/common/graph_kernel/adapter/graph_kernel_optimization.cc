@@ -61,6 +61,7 @@
 #include "common/graph_kernel/core/graph_kernel_utils.h"
 #include "common/graph_kernel/compact_tensor_liveness.h"
 #include "common/graph_kernel/graph_kernel_build.h"
+#include "common/graph_kernel/sparse_op_split.h"
 
 namespace mindspore::graphkernel {
 using opt::CommonSubexpressionElimination;
@@ -226,6 +227,7 @@ PassManagerPtr GraphKernelOptimizer::Build() const {
   pm->Add(std::make_shared<ExtendOutputForUpdateState>(), OptLevel_1);
   // Reduce fake output memory.
   pm->Add(std::make_shared<ReduceFakeOutMem>(), OptLevel_1);
+  pm->Add(std::make_shared<SparseOpSplit>(), OptLevel_1);
   // Compile graph kernel nodes, and inline nodes if compile failed.
   pm->Add(std::make_shared<GraphKernelBuild>(), OptLevel_1);
   pm->Add(std::make_shared<GetitemTuple>(), OptLevel_1);

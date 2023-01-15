@@ -1328,6 +1328,71 @@ class BatchNorm(PrimitiveWithInfer):
         validator.check_tensors_dtypes_same_and_valid(args, [mstype.float16, mstype.float32], self.name)
         return input_x, mstype.float32, mstype.float32, mstype.float32, mstype.float32
 
+class SparseConv2D(PrimitiveWithInfer):
+    r"""
+    2D sparse convolution layer.
+
+    Refer to :func:`mindspore.ops.sparse_conv2d` for more details.
+
+    Supported Platforms:
+     ``GPU`` 
+
+    Examples:
+        >>> x = Tensor(np.ones([10, 32, 32, 32]), mindspore.float32)
+        >>> weight = Tensor(np.ones([32, 32, 3, 3]), mindspore.float32)
+        >>> input_mask = Tensor(np.ones([10, 32, 32, 32]), mindspore.bool)
+        >>> weight_mask = Tensor(np.ones([32, 32, 3, 3]), mindspore.bool)
+        >>> output_mask = Tensor(np.ones([10, 30, 30, 32]), mindspore.bool)
+        >>> sparse_conv2d = ops.Conv2D(out_channel=32, kernel_size=3, input_mask=input_mask, weight_mask=weight_mask, output_mask=output_mask, data_format='NHWC')
+        >>> output = sparse_conv2d(x, weight)
+        >>> print(output.shape)
+        (10, 30, 30, 32)
+    """
+    @prim_attr_register
+    def __init__(self, out_channel, kernel_size, input_mask, weight_mask, output_mask, strides=(1, 1), pads=(0, 0, 0, 0), data_format='NHWC', sparsity_pattern="unstructured", squeeze_weight=False):
+        self.init_prim_io_names(inputs=['input', 'weight'], outputs=['output'])
+    def infer_shape(self, input_shape, weight_shape):
+        cls_name = self.name
+        if len(input_shape) != 4 or len(weight_shape) != 4:
+            raise ValueError(f"For '{cls_name}', the number of dimemsions of input and weight must be 4")
+        if self.data_format != 'NHWC':
+            raise ValueError(f"For '{cls_name}', only support NHWC format now") 
+        if (not self.squeeze_weight) and input_shape[-1] != weight_shape[-1]:
+            raise ValueError(f"For '{cls_name}', the last dim of input_shape and unsqueezed weight_shape must be same (in_channel)") 
+        
+        if isinstance(self.strides, int):
+            self.strides = (self.strides,) * 2
+        else:
+            validator.check_equal_int(len(self.strides), 2, 'stride size', self.name)
+        
+        if isinstance(self.pads, int):
+            self.pads = (self.pads,) * 4
+        else:
+            validator.check_equal_int(len(self.pads), 4, 'pad size', self.name)
+        
+        if isinstance(self.kernel_size, int):
+            self.kernel_size = (self.kernel_size,) * 2
+        else:
+            validator.check_equal_int(len(self.kernel_size), 2, 'kernel size', self.name)
+            
+        B, IH, IW, IC = input_shape
+        OC = self.out_channel
+        KH, KW = self.kernel_size
+
+        stride_h, stride_w = self.strides
+        pad_top, pad_bottom, pad_left, pad_right = self.pads
+        OH = (IH + pad_top + pad_bottom - KH) // stride_h + 1
+        OW = (IW + pad_left + pad_right - KW) // stride_w + 1
+        
+        output_shape = [B, OH, OW, OC]
+        # print(f"SparseConv2D output_shape in python='{output_shape}'")
+        return output_shape
+    def infer_dtype(self, x1_dtype, x2_dtype):
+        # kInt8, kInt16, kInt32, kInt64, kFloat16, kFloat32, kFloat64
+        valid_dtypes = [mstype.int8, mstype.int16, mstype.int32, mstype.int64, mstype.float16, mstype.float32, mstype.float64]
+        validator.check_tensors_dtypes_same_and_valid({'x1': x1_dtype}, valid_dtypes, self.name)
+        validator.check_tensors_dtypes_same_and_valid({'x2': x2_dtype}, valid_dtypes, self.name)
+        return x1_dtype
 
 class Conv2D(Primitive):
     r"""

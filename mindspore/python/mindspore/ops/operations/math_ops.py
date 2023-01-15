@@ -1516,6 +1516,96 @@ class MatMul(PrimitiveWithCheck):
         validator.check_tensors_dtypes_same_and_valid(args, mstype.float_type + mstype.int_type
                                                       + (mstype.complex64, mstype.complex128), self.name)
 
+class SlicedReduce(PrimitiveWithInfer):
+    @prim_attr_register
+    def __init__(self, input_bounds, shape, mask=None, mask_granularity=(1, 1), filled_value=0.0):
+        self.shape = shape
+        use_mask = mask is not None
+        self.del_prim_attr('filled_value')
+        self.add_prim_attr('filled_value', float(filled_value))
+        self.add_prim_attr('use_mask', use_mask)
+        self.init_prim_io_names(inputs=['inputs'], outputs=['output'])
+    def infer_shape(self, *args):
+        return self.shape
+    def infer_dtype(self, *args):
+        return args[0]
+    
+class SparseBatchMatMul(PrimitiveWithInfer):
+    r"""
+    Computes matrix multiplication between two tensors by batch.
+
+    .. math::
+
+        \text{output}[..., :, :] = \text{matrix}(x1[..., :, :]) * \text{matrix}(x2[..., :, :])
+
+    The first input tensor must be `3` and the second input must be `3`.
+
+    Args:
+        transpose_x1 (bool): If true, the last two dimensions of `x1` is transposed before multiplication.
+            Default: False.
+        transpose_x2 (bool): If true, the last two dimensions of `x2` is transposed before multiplication.
+            Default: False.
+        x1_mask (Tensor<bool>): The mask of `x1`, whose shape is (m, k) if transpose_x1 is False else (k, m).
+        x2_mask (Tensor<bool>): The mask of `x2`, whose shape is (k, n) if transpose_x2 is False else (n, k).
+        output_mask (Tensor<bool>): The mask of `output`, whose shape is (m, n)
+        granularity: 3-length vector (gM, gN, gK), where M / gM = m and N / gN = n and K / gK = k. 
+            Default: (1, 1, 1)
+
+    Inputs:
+        - **x1** (Tensor) - The first tensor to be multiplied. The shape of the tensor is :math:`(B, M, K)`,
+            If `transpose_x1` is True, its shape must be :math:`(B, K, M)`.
+        - **x2** (Tensor) - The second tensor to be multiplied. The shape of the tensor is :math:`(B, K, N)`. If
+          `transpose_x2` is True, its shape must be :math:`(B, N, K)`.
+
+    Outputs:
+        Tensor, the shape of the output tensor is :math:`(B, M, N)`.
+    
+    Examples:
+        >>> x1 = Tensor(np.ones(shape=[2, 2, 1]), mindspore.float32)
+        >>> x2 = Tensor(np.ones(shape=[2, 1, 2]), mindspore.float32)
+        >>> x1_mask = Tensor([[1], [1]], mindspore.bool_)
+        >>> x2_mask = Tensor([1, 1], mindspore.bool_)
+        >>> output_mask = Tensor([[1, 0], [0, 1]], mindspore.bool_)
+        >>> sparse_batmatmul = ops.SparseBatchMatMul(x1_mask, x2_mask, output_mask, granularity=(1, 1, 1))
+        >>> output = sparse_batmatmul(x1, x2)
+        >>> print(output)
+        [[[1. 0.]
+          [0. 1.]]
+         [[1. 0.]
+          [0. 1.]]]
+    """
+    @prim_attr_register
+    def __init__(self, x1_mask, x2_mask, output_mask, granularity=(1, 1, 1), transpose_x1=False, transpose_x2=False):
+        self.init_prim_io_names(inputs=['x1', 'x2'], outputs=['output'])
+
+    def infer_shape(self, x1_shape, x2_shape):
+        cls_name = self.name
+
+        if((len(x2_shape) != 3) or (len(x1_shape) != 3)):
+            raise ValueError(f"For '{cls_name}', the number of dimemsions of x1 and x2 must be 3")
+        # validate whether last two dims satisfying matrix multiply
+        x2_shape_last = x2_shape[-2:]
+        x1_shape_last = x1_shape[-2:]
+
+        x1_shape_col = x1_shape_last[not self.transpose_x1]
+        x2_shape_row = x2_shape_last[self.transpose_x2]
+        
+        if np.all(np.array(x2_shape) != -1) and np.all(np.array(x2_shape) != -1):
+            if x1_shape_col != x2_shape_row:
+                raise ValueError(f"For '{cls_name}', the input dimensions must be equal, but got 'x1_shape_col': {x1_shape_col} "
+                                 f"and 'x2_shape_row': {x2_shape_row}. And 'x1' shape {x1_shape}(transpose_weight={self.transpose_x1}), "
+                                 f"'x2' shape {x2_shape}(transpose_input={self.transpose_x2}).")
+        
+        output_shape = x1_shape[:-2] + [x1_shape_last[self.transpose_x1], x2_shape_last[not self.transpose_x2]]
+        return output_shape
+
+    def infer_dtype(self, x1_dtype, x2_dtype):
+        # kInt8, kInt16, kInt32, kInt64, kFloat16, kFloat32, kFloat64
+        valid_dtypes = [mstype.int8, mstype.int16, mstype.int32, mstype.int64, mstype.float16, mstype.float32, mstype.float64]
+        validator.check_tensors_dtypes_same_and_valid({'x1': x1_dtype}, valid_dtypes, self.name)
+        validator.check_tensors_dtypes_same_and_valid({'x2': x2_dtype}, valid_dtypes, self.name)
+        return x1_dtype
+
 
 class BatchMatMul(Primitive):
     r"""
