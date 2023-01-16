@@ -177,8 +177,8 @@ def addn(x):
 
     Args:
         x (Union(tuple[Tensor], list[Tensor])): A tuple or list composed of Tensor, the data type is
-            `bool_ <https://www.mindspore.cn/docs/en/r1.9/api_python/mindspore.html#mindspore.dtype>`_ or
-            `number <https://www.mindspore.cn/docs/en/r1.9/api_python/mindspore.html#mindspore.dtype>`_ .
+            `bool_ <https://www.mindspore.cn/docs/api/en/r1.9/api_python/mindspore.html#mindspore.dtype>`_ or
+            `number <https://www.mindspore.cn/docs/api/en/r1.9/api_python/mindspore.html#mindspore.dtype>`_ .
 
     Returns:
         Tensor, has the same shape and dtype as each Tensor of `x`.
@@ -1680,7 +1680,7 @@ def bitwise_and(x, y):
     the relatively highest priority data type.
 
     Args:
-        x (Tensor): The input tensor with dtype of signed or unsigned int. It has a shape :
+        x (Tensor): The input tensor with int16, int32 or uint16 data type.
             :math:`(N,*)` where :math:`*` means, any number of additional dimensions.
         y (Tensor): The input tensor with same type as the `x`.
 
@@ -1717,8 +1717,7 @@ def bitwise_or(x, y):
     the relatively highest priority data type.
 
     Args:
-        x (Tensor): The input tensor with dtype of signed or unsigned int. It has a shape :
-            :math:`(N,*)` where :math:`*` means, any number of additional dimensions.
+        x (Tensor): The input tensor with int16, int32 or uint16 data type.
         y (Tensor): The input tensor with same type as the `x`.
 
     Returns:
@@ -1754,8 +1753,7 @@ def bitwise_xor(x, y):
     the relatively highest priority data type.
 
     Args:
-        x (Tensor): The input tensor with dtype of signed or unsigned int. It has a shape :
-            :math:`(N,*)` where :math:`*` means, any number of additional dimensions.
+        x (Tensor): The input tensor with int16, int32 or uint16 data type.
         y (Tensor): The input tensor with same type as the `x`.
 
     Returns:

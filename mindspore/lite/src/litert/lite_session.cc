@@ -1572,7 +1572,7 @@ mindspore::ModelType lite::LiteSession::LoadModelByBuff(const char *model_buf, c
     return mindspore::ModelType::kUnknownType;
   }
 
-  flatbuffers::Verifier verify((const uint8_t *)model_buf, buf_size, INT32_MAX, INT32_MAX);
+  flatbuffers::Verifier verify((const uint8_t *)model_buf, buf_size);
   auto version_verify = lite::LiteModel::VersionVerify(&verify);
   if (version_verify != SCHEMA_INVALID) {
     MS_LOG(DEBUG) << "The kMindIR type model buffer is valid mslite model buffer";
@@ -1625,14 +1625,8 @@ std::string lite::LiteSession::ParseWeightPath() {
   return weight_path;
 }
 
-#ifdef ENABLE_LITE_HELPER
-int lite::LiteSession::LoadModelAndCompileByBuf(const char *model_buf, mindspore::ModelType model_type,
-                                                const size_t &buf_size,
-                                                mindspore::infer::helper::InferHelpers *infer_helpers) {
-#else
 int lite::LiteSession::LoadModelAndCompileByBuf(const char *model_buf, mindspore::ModelType model_type,
                                                 const size_t &buf_size) {
-#endif
   size_t lite_buf_size = 0;
   char *lite_buf = nullptr;
   auto buf_model_type = LoadModelByBuff(model_buf, buf_size, &lite_buf, &lite_buf_size, model_type);
@@ -1641,19 +1635,13 @@ int lite::LiteSession::LoadModelAndCompileByBuf(const char *model_buf, mindspore
     return RET_ERROR;
   }
   auto weight_path = ParseWeightPath();
-#ifdef ENABLE_LITE_HELPER
-  auto *model = lite::ImportFromBuffer(lite_buf, lite_buf_size, true, model_type, weight_path, infer_helpers);
-#else
   auto *model = lite::ImportFromBuffer(lite_buf, lite_buf_size, true, model_type, weight_path);
-#endif
   if (model == nullptr) {
     MS_LOG(ERROR) << "Import model failed";
     return RET_ERROR;
   }
   auto status = lite::PackWeightManager::GetInstance()->InitPackWeightByBuf(model_buf, buf_size);
   MS_CHECK_FALSE_MSG(status != RET_OK, RET_ERROR, "InitPackWeightByBuf failed.");
-
-  (reinterpret_cast<lite::LiteModel *>(model))->set_keep_model_buf(keep_model_buf_);
   auto ret = CompileGraph(model);
   model->buf = nullptr;
   if (ret != lite::RET_OK) {

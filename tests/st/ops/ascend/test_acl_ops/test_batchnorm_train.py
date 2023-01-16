@@ -13,6 +13,7 @@
 # limitations under the License.
 # ============================================================================
 import numpy as np
+import pytest
 import mindspore
 import mindspore.context as context
 import mindspore.nn as nn
@@ -52,6 +53,10 @@ class Net(nn.Cell):
         return self.bn(x, self.scale, self.b, self.mean, self.variance)[0]
 
 
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
 def test_net():
     """
     Feature: Test acl call with pynative mode and dynamic shape.

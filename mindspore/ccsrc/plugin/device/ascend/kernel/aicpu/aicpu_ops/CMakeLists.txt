@@ -27,9 +27,9 @@ if(EXISTS ${CMAKE_C_COMPILER} AND EXISTS ${CMAKE_CXX_COMPILER})
         ${CMAKE_CURRENT_SOURCE_DIR}/aicpu_sharder/aicpu_async_event.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/aicpu_sharder/aicpu_context.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/aicpu_sharder/aicpu_pulse.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/aicpu_sharder/aicpu_sharder.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/random_choice_with_mask_kernels.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/gather_grad_kernels.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/drop_out_gen_mask_kernels.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/deformable_offsets_grad_kernels.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/environ/aicpu_environ_manager.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/environ/environ_create.cc

@@ -21,26 +21,8 @@
 #include "backend/common/session/single_kernel_graph.h"
 #include "backend/common/session/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
-#include "plugin/device/ascend/kernel/tbe/tbe_kernel_compile.h"
-#include "plugin/device/ascend/kernel/tbe/tbe_json/single_tbe_json_creator.h"
-#include "acl/acl_rt.h"
 
 namespace mindspore::device::ascend {
-namespace {
-bool TbeCheckSupported(const CNodePtr &transdata_node) {
-  MS_EXCEPTION_IF_NULL(transdata_node);
-  auto &build_manager = kernel::ascend::TbeKernelCompileManager::GetInstance();
-  auto json_creator = std::make_shared<kernel::BuildTbeJsonCreator>();
-  MS_EXCEPTION_IF_NULL(json_creator);
-  nlohmann::json kernel_json;
-  auto ret = json_creator->GenJson(transdata_node, &kernel_json);
-  if (!ret) {
-    MS_LOG(EXCEPTION) << "Gen node hash failed. [" << transdata_node->fullname_with_scope() << "]";
-  }
-  ret = build_manager.TbeOpCheckSupported(transdata_node, &kernel_json);
-  return ret;
-}
-}  // namespace
 void AscendLaunchTransData::FreeDeviceMem(void *addr) { AscendLaunchKernel::FreeDeviceMem(addr); }
 
 size_t AscendLaunchTransData::AlignSizeForLaunchKernel(size_t size) {
@@ -81,16 +63,6 @@ void AscendLaunchTransData::LaunchOpKernel() {
   kernel_inputs.push_back(input);
   // obtain kernel outputs
   auto kernel_outputs = ObtainKernelOutputs(kernel_mod_->GetOutputSizeList());
-  if (kernel_type_ == KernelType::AICPU_KERNEL) {
-    // aicpu transdata need to clear output
-    for (auto &out : kernel_outputs) {
-      auto acl_ret = aclrtMemset(out->addr, out->size, 0, out->size);
-      if (acl_ret != ACL_RT_SUCCESS) {
-        MS_LOG(EXCEPTION) << "Clear transdata's output failed, aclrtMemset size = " << out->size
-                          << ", ret = " << acl_ret;
-      }
-    }
-  }
   // obtain kernel workspaces
   auto kernel_workspace = ObtainKernelWorkspaces(kernel_mod_->GetWorkspaceSizeList());
   // launch
@@ -129,7 +101,6 @@ void AscendLaunchTransData::ConstructKernelGraphAndSetAttr() {
     // set build info
     auto builder = std::make_shared<kernel::KernelBuildInfo::KernelBuildInfoBuilder>();
     builder->SetKernelType(KernelType::TBE_KERNEL);
-    kernel_type_ = KernelType::TBE_KERNEL;
     std::vector<TypeId> device_type = {dtype_};
     builder->SetInputsDeviceType(device_type);
     builder->SetOutputsDeviceType(device_type);
@@ -143,10 +114,6 @@ void AscendLaunchTransData::ConstructKernelGraphAndSetAttr() {
     common::AnfAlgo::SetNodeAttr(kAttrDstFormat, MakeValue(dst_format_), transdata_node);
     common::AnfAlgo::SetNodeAttr(kAttrGroups, MakeValue(groups_), transdata_node);
     common::AnfAlgo::SetNodeAttr(kAttrFracZGroup, MakeValue(groups_), transdata_node);
-    if (!TbeCheckSupported(transdata_node)) {
-      builder->SetKernelType(KernelType::AICPU_KERNEL);
-      kernel_type_ = KernelType::AICPU_KERNEL;
-    }
   }
 }
 }  // namespace mindspore::device::ascend

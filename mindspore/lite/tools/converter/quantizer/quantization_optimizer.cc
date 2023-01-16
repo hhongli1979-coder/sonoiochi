@@ -96,12 +96,11 @@ int DoDynamicQuant(const FuncGraphPtr &old_graph, const std::shared_ptr<Converte
   return RET_OK;
 }
 
-std::shared_ptr<lite::Model> ParseLiteModel(const FuncGraphPtr &func_graph,
-                                            const std::shared_ptr<ConverterPara> &param) {
+lite::LiteModel *ParseLiteModel(const FuncGraphPtr &func_graph, const std::shared_ptr<ConverterPara> &param) {
   auto meta_graph = Export(func_graph, true, true);
   if (meta_graph == nullptr) {
     MS_LOG(ERROR) << "Export to meta_graph failed";
-    return nullptr;
+    return static_cast<lite::LiteModel *>(nullptr);
   }
 
   // transform
@@ -111,7 +110,7 @@ std::shared_ptr<lite::Model> ParseLiteModel(const FuncGraphPtr &func_graph,
   if (status != RET_OK) {
     MS_LOG(ERROR) << "FBTransform model failed";
     delete meta_graph;
-    return nullptr;
+    return static_cast<LiteModel *>(nullptr);
   }
   meta_graph->version = Version();
 
@@ -123,16 +122,14 @@ std::shared_ptr<lite::Model> ParseLiteModel(const FuncGraphPtr &func_graph,
   auto content = reinterpret_cast<const char *>(builder.GetBufferPointer());
   if (content == nullptr) {
     MS_LOG(ERROR) << "GetBufferPointer nullptr";
-    delete meta_graph;
-    return nullptr;
+    return static_cast<LiteModel *>(nullptr);
   }
-  delete meta_graph;
-  return std::shared_ptr<lite::Model>(LiteModel::Import(content, size));
+  return static_cast<LiteModel *>(LiteModel::Import(content, size));
 }
 
 int DoQuantDebug(const FuncGraphPtr &old_graph, const std::shared_ptr<ConverterPara> &param,
                  const std::shared_ptr<mindspore::Model> &origin_model,
-                 const std::shared_ptr<lite::Model> &origin_lite_model) {
+                 const mindspore::lite::LiteModel *origin_lite_model) {
   auto quant_model = std::make_shared<mindspore::Model>();
   CHECK_NULL_RETURN(quant_model);
   size_t size = 0;
@@ -154,8 +151,8 @@ int DoQuantDebug(const FuncGraphPtr &old_graph, const std::shared_ptr<ConverterP
     MS_LOG(ERROR) << "Origin lite model nullptr.";
     return RET_ERROR;
   }
-  auto status = manager.CompareOriginWithQuant(origin_model, quant_model, op_parameters, param, origin_lite_model,
-                                               quant_lite_model);
+  auto status = manager.CompareOriginWithQuant(origin_model, quant_model, op_parameters, param, *origin_lite_model,
+                                               *quant_lite_model);
   auto free_buffer = [&] {
     for (auto parameter : op_parameters) {
       if (parameter.second != nullptr) {
@@ -229,7 +226,7 @@ int DoSingleGraphQuantize(const FuncGraphPtr &old_graph, const std::shared_ptr<C
   }
 
   std::shared_ptr<mindspore::Model> origin;
-  std::shared_ptr<lite::Model> origin_lite_model;
+  lite::LiteModel *origin_lite_model = nullptr;
   if (param->commonQuantParam.is_debug) {  // Bak fp32 model for debug
     auto quant_type = param->commonQuantParam.quant_type;
     param->commonQuantParam.quant_type = schema::QuantType_QUANT_NONE;

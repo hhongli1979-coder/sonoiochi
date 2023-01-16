@@ -482,12 +482,6 @@ class Tensor(Tensor_):
 
         return Tensor(Tensor_.from_numpy(array))
 
-    def ndimension(self):
-        r"""
-        Alias for :func:`mindspore.Tensor.ndim`.
-        """
-        return len(self._shape)
-
     def set_const_arg(self, const_arg=True):
         """
         Specify whether the tensor is a constant when it is used for the argument of a network.

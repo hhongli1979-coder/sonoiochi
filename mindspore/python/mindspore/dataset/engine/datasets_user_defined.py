@@ -16,7 +16,7 @@
 This file contains basic classes that help users do flexible dataset loading.
 You can define your own dataset loading class, and use GeneratorDataset to help load data.
 You can refer to the
-`tutorial <https://www.mindspore.cn/tutorials/en/r1.9/beginner/dataset.html#customizing-dataset>`_
+`tutorial <https://www.mindspore.cn/tutorials/zh-CN/r1.9/advanced/dataset/custom.html>`_
 to help define your dataset loading.
 After declaring the dataset object, you can further apply dataset operations
 (e.g. filter, skip, concat, map, batch) on it.
@@ -653,7 +653,7 @@ class GeneratorDataset(MappableDataset, UnionBaseDataset):
                 " to replace it with python implemented operator like numpy etc. Here decrease 'num_parallel_workers' "
                 "into 1.")
 
-        if platform.system().lower() == 'windows' and num_parallel_workers > 1 and python_multiprocessing:
+        if python_multiprocessing and platform.system().lower() == 'windows':
             logger.warning("Python multiprocessing is not supported on Windows platform.")
         self.python_multiprocessing = python_multiprocessing if platform.system().lower() != 'windows' else False
 

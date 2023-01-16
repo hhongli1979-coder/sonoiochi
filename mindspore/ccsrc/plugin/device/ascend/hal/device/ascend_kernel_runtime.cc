@@ -584,7 +584,7 @@ bool AscendKernelRuntime::LoadTask(const session::KernelGraph &graph) {
   }
 
   MS_LOG(INFO) << "LoadDavinciModel mode_id:" << model_iter->first;
-  ModelRunner::Instance().LoadDavinciModel(device_id_, model_iter->first, model_iter->first, model_iter->second);
+  ModelRunner::Instance().LoadDavinciModel(device_id_, 0, model_iter->first, model_iter->second);
 
 #ifndef ENABLE_SECURITY
   std::function<void *()> model_handle =
@@ -1120,21 +1120,19 @@ bool AscendKernelRuntime::RunTask(const session::KernelGraph &graph) {
 
 bool AscendKernelRuntime::SyncStream() {
   SetCurrentContext();
-  if (stream_ != nullptr) {
+  {
     // cppcheck-suppress unreadVariable
     auto lock = device::KernelRuntime::LockRuntime(stream_);
-    if (!AscendStreamMng::GetInstance().SyncStream(stream_)) {
+    if (stream_ != nullptr && !AscendStreamMng::GetInstance().SyncStream(stream_)) {
       MS_LOG(ERROR) << "Sync default stream failed.";
       return false;
     }
   }
-  if (communication_stream_ != nullptr) {
-    // cppcheck-suppress unreadVariable
-    auto lock = device::KernelRuntime::LockRuntime(communication_stream_);
-    if (!AscendStreamMng::GetInstance().SyncStream(communication_stream_)) {
-      MS_LOG(ERROR) << "Sync default stream failed.";
-      return false;
-    }
+  // cppcheck-suppress unreadVariable
+  auto lock = device::KernelRuntime::LockRuntime(communication_stream_);
+  if (communication_stream_ != nullptr && !AscendStreamMng::GetInstance().SyncStream(communication_stream_)) {
+    MS_LOG(ERROR) << "Sync default stream failed.";
+    return false;
   }
   return true;
 }
@@ -1244,7 +1242,6 @@ bool AscendKernelRuntime::InitDevice() {
 
 bool AscendKernelRuntime::ResetDevice(uint32_t device_id) {
   SetCurrentContext();
-  AscendStreamMng::GetInstance().DestroyAllRtEvents();
   if (!AscendStreamMng::GetInstance().DestroyAllStreams()) {
     MS_LOG(ERROR) << "Fail to destroy all streams when reset device.";
     return false;
