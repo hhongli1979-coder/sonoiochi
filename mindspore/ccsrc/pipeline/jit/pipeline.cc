@@ -1820,7 +1820,7 @@ void ClearResPart1() {
 
 void ClearResPart2() {
   MS_LOG(INFO) << "Start clear PyNativeExecutor...";
-  pynative::PyNativeExecutor::GetInstance()->ClearRes();
+  pynative::PyNativeExecutor::Clear();
   MS_LOG(INFO) << "End clear PyNativeExecutor.";
 
 #ifdef WITH_BACKEND

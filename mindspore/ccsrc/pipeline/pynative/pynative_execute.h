@@ -40,6 +40,13 @@ class PyNativeExecutor : public std::enable_shared_from_this<PyNativeExecutor> {
   }
   ~PyNativeExecutor() = default;
   static void Init();
+  static void Clear() {
+    std::lock_guard<std::mutex> i_lock(instance_lock_);
+    if (executor_ == nullptr) {
+      return;
+    }
+    executor_->ClearRes();
+  }
   PyNativeExecutor(const PyNativeExecutor &) = delete;
   PyNativeExecutor &operator=(const PyNativeExecutor &) = delete;
   inline GradExecutorPtr grad_executor() const {
