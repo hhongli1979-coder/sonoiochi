@@ -388,8 +388,12 @@ class SideEffectFinder {
 
   // Gets branch graph from a switch cnode at given input index.
   FuncGraphPtr GetSwitchBranch(const CNodePtr &cnode, size_t index) const {
+    auto func_node = cnode->inputs().at(index);
+    if (IsPrimitiveCNode(func_node, prim::kPrimPartial)) {
+      return GetValueNode<FuncGraphPtr>(func_node->cast<CNodePtr>()->input(kPartialGraphIndex));
+    }
     MS_EXCEPTION_IF_NULL(cnode);
-    return GetValueNode<FuncGraphPtr>(cnode->inputs().at(index));
+    return GetValueNode<FuncGraphPtr>(func_node);
   }
 
   // Gets branch graphs from a switch cnode.
@@ -416,6 +420,29 @@ class SideEffectFinder {
       MS_LOG(EXCEPTION) << "Invalid switch: " << cnode->DebugString();
     }
     return branches;
+  }
+
+  std::vector<AnfNodePtr> GetPartialArgs(const AnfNodePtr &partial) const {
+    if (!IsPrimitiveCNode(partial, prim::kPrimPartial)) {
+      return {};
+    }
+    auto cnode = partial->cast_ptr<CNode>();
+
+    return std::vector<AnfNodePtr>(cnode->inputs().cbegin() + kPartialMinInputSize, cnode->inputs().cend());
+  }
+
+  std::vector<std::vector<AnfNodePtr>> GetSwitchBranchesArgs(const CNodePtr &switch_call) const {
+    auto switch_node = switch_call->input(0)->cast<CNodePtr>();
+    MS_EXCEPTION_IF_NULL(switch_node);
+    auto true_branch_node = switch_node->input(kSwitchTrueBranchIndex);
+    auto false_branch_node = switch_node->input(kSwitchFalseBranchIndex);
+    auto true_partial_args = GetPartialArgs(true_branch_node);
+    auto false_partial_args = GetPartialArgs(false_branch_node);
+    true_partial_args.insert(true_partial_args.cend(), switch_call->inputs().cbegin() + 1,
+                             switch_call->inputs().cend());
+    false_partial_args.insert(false_partial_args.cend(), switch_call->inputs().cbegin() + 1,
+                              switch_call->inputs().cend());
+    return {true_partial_args, false_partial_args};
   }
 
   // Add monad parameter to switch branch graphs.
@@ -474,28 +501,34 @@ class SideEffectFinder {
 
   void CheckAndFixSwitchCall(const CNodePtr &caller, const FuncGraphVector &branches) const {
     MS_EXCEPTION_IF_NULL(caller);
-    const auto caller_input_size = caller->inputs().size();
-    for (auto &branch : branches) {
+    const auto branches_args = GetSwitchBranchesArgs(caller);
+    if (branches.size() != branches_args.size()) {
+      MS_LOG(EXCEPTION) << "branches size:" << branches.size()
+                        << " not equal to branch_args size:" << branches_args.size();
+    }
+    for (size_t i = 0; i < branches.size(); ++i) {
+      auto branch = branches[i];
+      auto branch_args = branches_args[i];
       MS_EXCEPTION_IF_NULL(branch);
-      if (caller_input_size != branch->parameters().size() + 1) {
+      if (branch_args.size() != branch->parameters().size()) {
         // Fix branch if number of parameter mismatch.
-        FixSwitchBranch(caller, branch);
+        FixSwitchBranch(branch_args, branch);
         // The number of parameter should matched after fix.
-        if (caller_input_size != branch->parameters().size() + 1) {
+        if (branch_args.size() != branch->parameters().size()) {
           MS_LOG(EXCEPTION) << "Fix switch branch parameters failed! " << caller->DebugString();
         }
       }
     }
   }
 
-  void FixSwitchBranch(const CNodePtr &caller, const FuncGraphPtr &branch) const {
+  void FixSwitchBranch(std::vector<AnfNodePtr> &args, const FuncGraphPtr &branch) const {
     MS_EXCEPTION_IF_NULL(branch);
-    for (size_t i = caller->size() - 1; i > 0; --i) {
-      auto &input = caller->input(i);
-      if (HasAbstractUMonad(input)) {
-        (void)AddMonadParameter(branch, "u", input->abstract());
-      } else if (HasAbstractIOMonad(input)) {
-        (void)AddMonadParameter(branch, "io", input->abstract());
+    for (size_t i = args.size() - 1; i >= 0; --i) {
+      auto &arg = args[i];
+      if (HasAbstractUMonad(arg)) {
+        (void)AddMonadParameter(branch, "u", arg->abstract());
+      } else if (HasAbstractIOMonad(arg)) {
+        (void)AddMonadParameter(branch, "io", arg->abstract());
       }
     }
   }
