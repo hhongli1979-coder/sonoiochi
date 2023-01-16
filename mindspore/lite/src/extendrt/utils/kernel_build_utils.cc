@@ -403,7 +403,7 @@ kernel::KernelAttr BuildKernelFromInput(const std::vector<TypeId> &inputs, const
 std::pair<std::string, ExceptionType> SetKernelInfoWithMsg(const CNodePtr &kernel_node) {
   MS_EXCEPTION_IF_NULL(kernel_node);
   const std::string &op_name = common::AnfAlgo::GetCNodeName(kernel_node);
-  if (IsPrimitiveCNode(kernel_node, prim::kPrimCustom)) {
+  if (IsPrimitiveCNode(kernel_node, prim::kPrimCustom) && common::AnfAlgo::HasNodeAttr(kAttrFuncType, kernel_node)) {
     auto tp = common::AnfAlgo::GetNodeAttr<std::string>(kernel_node, kAttrFuncType);
     if (IsOneOfCustomAkgType(tp)) {
       UpdateCustomKernelBuildInfo(kernel_node, true);
