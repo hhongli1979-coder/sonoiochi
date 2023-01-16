@@ -57,7 +57,7 @@ bool HostCheck::CheckValidDeviceShape(const AnfNodePtr &node) {
     }
   }
 
-  size_t real_output_num = AnfAlgo::GetOutputTensorNum(node);
+  size_t real_output_num = AnfAlgo::GetOutputElementNum(node);
   for (size_t i = 0; i < real_output_num; i++) {
     auto format = AnfAlgo::GetOutputFormat(node, i);
     if (!CheckValidInOutDeviceShape(node, i, true, format)) {
