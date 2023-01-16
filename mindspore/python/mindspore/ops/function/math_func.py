@@ -113,7 +113,6 @@ tensor_le = P.LessEqual()
 tensor_gt = P.Greater()
 tensor_ge = P.GreaterEqual()
 not_equal_ = P.NotEqual()
-transpose_ = P.Transpose()
 cast_ = P.Cast()
 
 #####################################
@@ -679,7 +678,7 @@ def permute(x, dims):
           [ 8. 11.]
           [ 9. 12.]]]
     """
-    return transpose_(x, dims)
+    return _get_cache_prim(P.Transpose)()(x, dims)
 
 
 def ceil(x):
