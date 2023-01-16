@@ -614,7 +614,7 @@ def test_tuple_setitem(tag):
     """ test_tuple_setitem """
     fns = FnDict()
     make_tuple = Primitive('MakeTuple')
-    tuple_setitem = Primitive('tuple_setitem')
+    tuple_setitem = Primitive('TupleSetItem')
 
     @fns
     def before_0(x, y, z):
@@ -638,7 +638,7 @@ def test_tuple_setitem(tag):
 def test_tuple_get_set_item(tag):
     """ test_tuple_get_set_item """
     fns = FnDict()
-    tuple_setitem = Primitive('tuple_setitem')
+    tuple_setitem = Primitive('TupleSetItem')
 
     @fns
     def before_0(t, x):
