@@ -86,10 +86,10 @@ Status ModelImpl::BuildByBufferImpl(const void *model_data, size_t data_size, Mo
   auto mindir_path = GetConfig(lite::kConfigModelFileSection, lite::kConfigMindIRPathKey);
   std::string weight_path = "";
   if (!mindir_path.empty()) {
-    weight_path = mindir_path.substr(0, mindir_path.rfind(".")) + "_variables";
+    weight_path = mindir_path.substr(0, mindir_path.rfind("_graph.mindir")) + "_variables";
   } else {
     // user does not set mindir_path, convert from model_path
-    weight_path = model_path.substr(0, model_path.rfind(".")) + "_variables";
+    weight_path = model_path.substr(0, model_path.rfind("_graph.mindir")) + "_variables";
   }
   auto dump_path = GetConfig(lite::kAscendContextSection, lite::kDumpPathKey);
   if (!dump_path.empty()) {
