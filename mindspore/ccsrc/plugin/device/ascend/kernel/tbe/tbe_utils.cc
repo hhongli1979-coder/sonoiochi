@@ -308,7 +308,7 @@ uintptr_t KernelManager::GenFuncStub(const mindspore::kernel::KernelPack &kernel
   }
   void *module = nullptr;
   if (BinaryRegister((*kernel_pack.GetKernel()), &module, magic, kernel_json_info.has_kernel_list) != 0) {
-    MS_LOG(INFO) << "Call runtime BinaryRegister error.";
+    MS_LOG(INFO) << "Call runtime BinaryRegister error. haha";
     if (module != nullptr) {
       (void)rtDevBinaryUnRegister(module);
     }
