@@ -62,11 +62,15 @@ void AicpuMetadataInfoForSpecialNodes(const CNodePtr &kernel_node,
   std::vector<KernelObjectType> inputs_object_type{};
   auto op_name = common::AnfAlgo::GetCNodeName(kernel_node);
   if (kDynamicInputOps.find(op_name) != kDynamicInputOps.end()) {
-    size_t input_num = AnfAlgo::GetInputElementNum(kernel_node);
+    size_t input_num = common::AnfAlgo::GetInputTensorNum(kernel_node);
     for (size_t input_index = 0; input_index < input_num; ++input_index) {
-      inputs_format.emplace_back(kOpFormat_DEFAULT);
-      (void)inputs_type.emplace_back(common::AnfAlgo::GetPrevNodeOutputInferDataType(kernel_node, input_index));
-      inputs_object_type.emplace_back(KernelObjectType::TENSOR);
+      std::vector<TypeId> input_index_types =
+        common::AnfAlgo::GetRealPrevNodesOutputInferDataType(kernel_node, input_index);
+      for (size_t i = 0; i < input_index_types.size(); ++i) {
+        inputs_format.emplace_back(kOpFormat_DEFAULT);
+        (void)inputs_type.emplace_back(input_index_types[i]);
+        inputs_object_type.emplace_back(KernelObjectType::TENSOR);
+      }
     }
   }
   std::vector<std::string> outputs_format;

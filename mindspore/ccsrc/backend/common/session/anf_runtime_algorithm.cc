@@ -1748,6 +1748,9 @@ size_t AnfAlgo::GetInputElementNum(const AnfNodePtr &node) {
     auto input_node = common::AnfAlgo::GetInputNode(cnode, i - 1);
     if (!cal_monad_flag && HasAbstractMonad(input_node)) {
       continue;
+    } else if (common::AnfAlgo::CheckPrimitiveType(input_node, prim::kPrimMakeTuple)) {
+      element_num += GetInputElementNum(input_node);
+      cal_monad_flag = true;
     } else if (common::AnfAlgo::IsTupleOutput(input_node)) {
       element_num += AnfAlgo::GetOutputElementNum(input_node);
       cal_monad_flag = true;

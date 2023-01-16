@@ -79,27 +79,15 @@ mindspore::HashSet<std::string> kHighPrecisionOp = {kConv2DOpName, kMatMulOpName
 bool MatchUnfoldInferOutputDataType(const CNodePtr &cnode, const kernel::KernelBuildInfoPtr &kernel_build_info) {
   MS_EXCEPTION_IF_NULL(cnode);
   // Check input data type
-  std::vector<int64_t> dyn_input_sizes = {};
-  if (common::AnfAlgo::HasNodeAttr(kAttrDynInputSizes, cnode)) {
-    dyn_input_sizes = common::AnfAlgo::GetNodeAttr<std::vector<int64_t>>(cnode, kAttrDynInputSizes);
-  }
-
   size_t kernel_input_index = 0;
   size_t fold_input_tensor_num = common::AnfAlgo::GetInputTensorNum(cnode);
   for (size_t input_index = 0; input_index < fold_input_tensor_num; ++input_index) {
-    auto input_node = cnode->inputs()[input_index + 1];
-    size_t input_tuple_num = 1;
-    if (!dyn_input_sizes.empty() && dyn_input_sizes[input_index] > 0 && common::AnfAlgo::IsTupleOutput(input_node)) {
-      input_tuple_num = static_cast<size_t>(dyn_input_sizes[input_index]);
-    }
-
-    for (size_t i = 0; i < input_tuple_num; ++i) {
+    std::vector<TypeId> inputs_type = common::AnfAlgo::GetRealPrevNodesOutputInferDataType(cnode, input_index);
+    for (size_t i = 0; i < inputs_type.size(); ++i) {
       if (kernel_input_index >= kernel_build_info->GetInputNum()) {
         return false;
       }
-      // 需要检查下这样拿对不对
-      TypeId input_origin_type = common::AnfAlgo::GetOutputInferDataType(input_node, i);
-      if (kernel_build_info->GetInputDeviceType(kernel_input_index) != input_origin_type) {
+      if (kernel_build_info->GetInputDeviceType(kernel_input_index) != inputs_type[i]) {
         return false;
       }
       ++kernel_input_index;
@@ -341,24 +329,24 @@ bool MatchObjectType(const CNodePtr &cnode, const std::shared_ptr<kernel::Kernel
   for (size_t input_index = 0; input_index < node_inputs_object_type.size(); ++input_index) {
     if (kernel_inputs_object_type[kernel_input_index] != kernel::KernelObjectType::TUPLE &&
         node_inputs_object_type[input_index] == kernel::KernelObjectType::TUPLE) {
-      auto input_node = common::AnfAlgo::GetInputNode(cnode, input_index);
-      auto tuple_abs = input_node->abstract()->cast<abstract::AbstractTuplePtr>();
-      MS_EXCEPTION_IF_NULL(tuple_abs);
-      auto items = tuple_abs->elements();
-      for (auto item : items) {
+      // tuple_unfold condition
+      std::vector<KernelWithIndex> index_inputs = common::AnfAlgo::GetRealPrevNodesOutput(cnode, input_index);
+      for (size_t i = 0; i < index_inputs.size(); ++i) {
+        auto real_input_node = index_inputs[i].first;
+        MS_EXCEPTION_IF_NULL(real_input_node);
         if (kernel_input_index >= kernel_inputs_object_type.size()) {
           MS_LOG(DEBUG) << "index is large equal than list size: " << kernel_input_index << " vs "
                         << kernel_inputs_object_type.size();
           return false;
         }
-
-        if (!MatchObjectType(kernel::TypeIdToKernelObjectType(AnfAlgo::GetAbstractObjectType(item)),
-                             kernel_inputs_object_type[kernel_input_index])) {
+        if (!MatchObjectType(
+              kernel::TypeIdToKernelObjectType(AnfAlgo::GetAbstractObjectType(real_input_node->abstract())),
+              kernel_inputs_object_type[kernel_input_index])) {
           return false;
         }
-
         ++kernel_input_index;
       }
+
       new_input_object_types.push_back(kernel::KernelObjectType::TUPLE_UNFOLD);
     } else {
       auto node_object = node_inputs_object_type[input_index];
@@ -791,26 +779,21 @@ void SetTensorDeviceInfo(const CNodePtr &kernel_node) {
   size_t real_input_num = 0;
   for (size_t input_index = 0; input_index < input_num; ++input_index) {
     auto input_object_type = selected_kernel_info->GetInputKernelObjectType(input_index);
-    auto input_kernel_node = common::AnfAlgo::GetInputNode(kernel_node, input_index);
-    MS_EXCEPTION_IF_NULL(input_kernel_node);
     if (input_object_type == kernel::KernelObjectType::TUPLE_UNFOLD) {
-      auto input_cnode = input_kernel_node->cast<CNodePtr>();
-      MS_EXCEPTION_IF_NULL(input_cnode);
-      size_t tuple_unfold_input_tensor_num = common::AnfAlgo::GetInputTensorNum(input_kernel_node);
-      if (common::AnfAlgo::CheckPrimitiveType(input_kernel_node, prim::kPrimMakeTuple)) {
-        for (size_t tuple_index = 0; tuple_index < tuple_unfold_input_tensor_num; ++tuple_index) {
-          auto maketuple_input_node = common::AnfAlgo::GetInputNode(input_cnode, tuple_index);
-          RefreshInputParameter(kernel_node, maketuple_input_node, selected_kernel_info->GetInputFormat(real_input_num),
-                                selected_kernel_info->GetInputKernelObjectType(real_input_num), real_input_num);
-          ++real_input_num;
-        }
-      } else {
-        real_input_num += tuple_unfold_input_tensor_num;
+      std::vector<KernelWithIndex> kernels_with_index =
+        common::AnfAlgo::GetRealPrevNodesOutput(kernel_node, input_index);
+      for (size_t i = 0; i < kernels_with_index.size(); ++i) {
+        RefreshInputParameter(kernel_node, kernels_with_index[i].first,
+                              selected_kernel_info->GetInputFormat(real_input_num),
+                              selected_kernel_info->GetInputKernelObjectType(real_input_num), real_input_num);
+        ++real_input_num;
       }
     } else {
+      auto input_kernel_node = common::AnfAlgo::GetInputNode(kernel_node, input_index);
+      MS_EXCEPTION_IF_NULL(input_kernel_node);
       RefreshInputParameter(kernel_node, input_kernel_node, selected_kernel_info->GetInputFormat(real_input_num),
                             selected_kernel_info->GetInputKernelObjectType(real_input_num), real_input_num);
-      real_input_num++;
+      ++real_input_num;
     }
   }
 }

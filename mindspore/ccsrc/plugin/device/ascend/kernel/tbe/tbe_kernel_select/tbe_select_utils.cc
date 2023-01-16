@@ -273,33 +273,23 @@ bool TagUnfoldRaiseReduce(const std::shared_ptr<kernel::KernelBuildInfo> &kernel
   MS_EXCEPTION_IF_NULL(kernel_build_info);
 
   // Check input data type
-  auto primitive = common::AnfAlgo::GetCNodePrimitive(cnode);
-  MS_EXCEPTION_IF_NULL(primitive);
-  std::vector<int64_t> dyn_input_sizes = {};
-  if (primitive->HasAttr(kAttrDynInputSizes)) {
-    dyn_input_sizes = GetValue<std::vector<int64_t>>(primitive->GetAttr(kAttrDynInputSizes));
-  }
   size_t kernel_input_index = 0;
-  for (size_t input_index = 0; input_index < common::AnfAlgo::GetInputTensorNum(cnode); ++input_index) {
-    auto input_node = cnode->inputs()[input_index + 1];
-    size_t input_tuple_num = 1;
-    if (!dyn_input_sizes.empty() && dyn_input_sizes[input_index] > 0 && common::AnfAlgo::IsTupleOutput(input_node)) {
-      input_tuple_num = static_cast<size_t>(dyn_input_sizes[input_index]);
-    }
-
-    for (size_t i = 0; i < input_tuple_num; ++i) {
+  size_t fold_input_tensor_num = common::AnfAlgo::GetInputTensorNum(cnode);
+  for (size_t input_index = 0; input_index < fold_input_tensor_num; ++input_index) {
+    std::vector<TypeId> inputs_type = common::AnfAlgo::GetRealPrevNodesOutputInferDataType(cnode, input_index);
+    for (size_t i = 0; i < inputs_type.size(); ++i) {
       if (kernel_input_index >= kernel_build_info->GetInputNum()) {
         return false;
       }
-      // 需要验证下， 与MatchUnfoldInferOutputDataType逻辑基本一致
-      TypeId in_dtype = common::AnfAlgo::GetOutputInferDataType(input_node, i);
+
       auto device_dtype = kernel_build_info->GetInputDeviceType(kernel_input_index);
       if (device_dtype == kNumberTypeFloat) {
         device_dtype = kNumberTypeFloat32;
       }
-      if (!CheckHitTargetDtype(type_map, in_dtype, device_dtype)) {
+      if (!CheckHitTargetDtype(type_map, inputs_type[i], device_dtype)) {
         return false;
       }
+
       ++kernel_input_index;
     }
   }
