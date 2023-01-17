@@ -77,34 +77,57 @@ class Conv3dGradFilterGpuKernelMod : public NativeGpuKernelMod {
 
     T *dw = nullptr;
     float *dw_float32 = nullptr;
+    double *dw_float64 = nullptr;
     if (cudnn_data_type_ == CUDNN_DATA_HALF) {
       dw = GetDeviceAddress<T>(workspace, 1);
       dw_float32 = GetDeviceAddress<float>(outputs, 0);
+    } else if (cudnn_data_type_ == CUDNN_DATA_DOUBLE) {
+      dw_float64 = GetDeviceAddress<double>(outputs, 0);
     } else {
       dw = GetDeviceAddress<T>(outputs, 0);
     }
 
-    const float alpha = 1;
-    const float beta = 0;
-    if (use_pad_) {
-      T *padded = GetDeviceAddress<T>(workspace, 1);
-      CalPad3d(padded_size_ / sizeof(T), x, n_, c_, old_depth_, old_height_, old_width_, old_depth_ + pad_depth_,
-               old_height_ + pad_height_, old_width_ + pad_width_, pad_head_, pad_top_, pad_left_, pad_value_, padded,
-               reinterpret_cast<cudaStream_t>(stream_ptr));
+    T alpha = static_cast<T>(1.0f);
+    T beta = static_cast<T>(0.0f);
+    if (cudnn_data_type_ == CUDNN_DATA_DOUBLE) {
+      if (use_pad_) {
+        T *padded = GetDeviceAddress<T>(workspace, 1);
+        CalPad3d(padded_size_ / sizeof(T), x, n_, c_, old_depth_, old_height_, old_width_, old_depth_ + pad_depth_,
+                 old_height_ + pad_height_, old_width_ + pad_width_, pad_head_, pad_top_, pad_left_, pad_value_, padded,
+                 reinterpret_cast<cudaStream_t>(stream_ptr));
+        CHECK_CUDNN_RET_WITH_EXCEPT_NOTRACE(
+          cudnnConvolutionBackwardFilter(cudnn_handle_, &alpha, padded_descriptor_, padded, dy_desc_, dy, conv_desc_,
+                                         algo_, work_space, workspace_size_, &beta, dw_desc_, dw_float64),
+          "ConvolutionBackwardFilter failed");
+        return true;
+      }
       CHECK_CUDNN_RET_WITH_EXCEPT_NOTRACE(
-        cudnnConvolutionBackwardFilter(cudnn_handle_, &alpha, padded_descriptor_, padded, dy_desc_, dy, conv_desc_,
-                                       algo_, work_space, workspace_size_, &beta, dw_desc_, dw),
+        cudnnConvolutionBackwardFilter(cudnn_handle_, &alpha, x_desc_, x, dy_desc_, dy, conv_desc_, algo_, work_space,
+                                       workspace_size_, &beta, dw_desc_, dw_float64),
         "ConvolutionBackwardFilter failed");
-      return true;
+    } else {
+      const float alphaf = static_cast<float>(alpha);
+      const float betaf = static_cast<float>(beta);
+      if (use_pad_) {
+        T *padded = GetDeviceAddress<T>(workspace, 1);
+        CalPad3d(padded_size_ / sizeof(T), x, n_, c_, old_depth_, old_height_, old_width_, old_depth_ + pad_depth_,
+                 old_height_ + pad_height_, old_width_ + pad_width_, pad_head_, pad_top_, pad_left_, pad_value_, padded,
+                 reinterpret_cast<cudaStream_t>(stream_ptr));
+        CHECK_CUDNN_RET_WITH_EXCEPT_NOTRACE(
+          cudnnConvolutionBackwardFilter(cudnn_handle_, &alphaf, padded_descriptor_, padded, dy_desc_, dy, conv_desc_,
+                                         algo_, work_space, workspace_size_, &betaf, dw_desc_, dw),
+          "ConvolutionBackwardFilter failed");
+        return true;
+      }
+      CHECK_CUDNN_RET_WITH_EXCEPT_NOTRACE(
+        cudnnConvolutionBackwardFilter(cudnn_handle_, &alphaf, x_desc_, x, dy_desc_, dy, conv_desc_, algo_, work_space,
+                                       workspace_size_, &betaf, dw_desc_, dw),
+        "ConvolutionBackwardFilter failed");
     }
-    CHECK_CUDNN_RET_WITH_EXCEPT_NOTRACE(
-      cudnnConvolutionBackwardFilter(cudnn_handle_, &alpha, x_desc_, x, dy_desc_, dy, conv_desc_, algo_, work_space,
-                                     workspace_size_, &beta, dw_desc_, dw),
-      "ConvolutionBackwardFilter failed");
-
     if (cudnn_data_type_ == CUDNN_DATA_HALF) {
       Cast(num_output_elements_, dw, dw_float32, reinterpret_cast<cudaStream_t>(stream_ptr), GET_CTX_DEVICE_ID);
     }
+
     return true;
   }
 
@@ -384,9 +407,15 @@ class Conv3dGradFilterGpuKernelMod : public NativeGpuKernelMod {
       padA[kPadDepthIdx] = 0;
       padA[kPadHeightIdx] = 0;
       padA[kPadWidthIdx] = 0;
-      CHECK_CUDNN_RET_WITH_EXCEPT_NOTRACE(cudnnSetConvolutionNdDescriptor(conv_desc_, kConvDims, padA, strideA, dilaA,
-                                                                          CUDNN_CROSS_CORRELATION, CUDNN_DATA_FLOAT),
-                                          "cudnnSetConvolutionNdDescriptor failed");
+      if (cudnn_data_type_ == CUDNN_DATA_DOUBLE) {
+        CHECK_CUDNN_RET_WITH_EXCEPT_NOTRACE(cudnnSetConvolutionNdDescriptor(conv_desc_, kConvDims, padA, strideA, dilaA,
+                                                                            CUDNN_CROSS_CORRELATION, CUDNN_DATA_DOUBLE),
+                                            "cudnnSetConvolutionNdDescriptor failed");
+      } else {
+        CHECK_CUDNN_RET_WITH_EXCEPT_NOTRACE(cudnnSetConvolutionNdDescriptor(conv_desc_, kConvDims, padA, strideA, dilaA,
+                                                                            CUDNN_CROSS_CORRELATION, CUDNN_DATA_FLOAT),
+                                            "cudnnSetConvolutionNdDescriptor failed");
+      }
       x_desc_real = padded_descriptor_;
     } else {
       if (pad_mode_ == kValidPadModeUpperCase || pad_mode_ == kValidPadModeLowerCase) {
@@ -397,9 +426,15 @@ class Conv3dGradFilterGpuKernelMod : public NativeGpuKernelMod {
       padA[kPadDepthIdx] = pad_depth_;
       padA[kPadHeightIdx] = pad_height_;
       padA[kPadWidthIdx] = pad_width_;
-      CHECK_CUDNN_RET_WITH_EXCEPT_NOTRACE(cudnnSetConvolutionNdDescriptor(conv_desc_, kConvDims, padA, strideA, dilaA,
-                                                                          CUDNN_CROSS_CORRELATION, CUDNN_DATA_FLOAT),
-                                          "cudnnSetConvolutionNdDescriptor failed");
+      if (cudnn_data_type_ == CUDNN_DATA_DOUBLE) {
+        CHECK_CUDNN_RET_WITH_EXCEPT_NOTRACE(cudnnSetConvolutionNdDescriptor(conv_desc_, kConvDims, padA, strideA, dilaA,
+                                                                            CUDNN_CROSS_CORRELATION, CUDNN_DATA_DOUBLE),
+                                            "cudnnSetConvolutionNdDescriptor failed");
+      } else {
+        CHECK_CUDNN_RET_WITH_EXCEPT_NOTRACE(cudnnSetConvolutionNdDescriptor(conv_desc_, kConvDims, padA, strideA, dilaA,
+                                                                            CUDNN_CROSS_CORRELATION, CUDNN_DATA_FLOAT),
+                                            "cudnnSetConvolutionNdDescriptor failed");
+      }
       x_desc_real = x_desc_;
     }
 
