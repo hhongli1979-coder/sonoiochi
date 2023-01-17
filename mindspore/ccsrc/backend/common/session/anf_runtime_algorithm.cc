@@ -636,9 +636,9 @@ std::string AnfRuntimeAlgorithm::GetInputReshapeType(const AnfNodePtr &node, siz
 
 std::string AnfRuntimeAlgorithm::GetOutputReshapeType(const AnfNodePtr &node, size_t output_idx) {
   MS_EXCEPTION_IF_NULL(node);
-  if (output_idx > AnfAlgo::GetOutputTensorNum(node)) {
+  if (output_idx > AnfAlgo::GetOutputElementNum(node)) {
     MS_LOG(EXCEPTION) << "The index [" << output_idx << "] is out of range of the node's output size [ "
-                      << AnfAlgo::GetOutputTensorNum(node) << "#node[ " << node->DebugString() << "]"
+                      << AnfAlgo::GetOutputElementNum(node) << "#node[ " << node->DebugString() << "]"
                       << trace::DumpSourceLines(node);
   }
   if (!AnfUtils::IsRealKernel(node)) {
