@@ -43,7 +43,7 @@ def test_seq_getitem():
     """
     seq = mutable((1, 2, 3, 4, 5, 6), True)
     idx = 3
-    expect = (1, 2, 3, 9, 5, 6)
+    expect = 4
     net = NetGetItem()
     res = net(seq, idx)
     assert res == expect

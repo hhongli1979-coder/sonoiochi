@@ -33,7 +33,7 @@ def test_seqence_zeros_like():
             self.func = seq.SequenceZerosLike()
 
         def construct(self, x):
-            return
+            return self.func(x)
 
     def func(x):
         return tuple(np.zeros_like(x))

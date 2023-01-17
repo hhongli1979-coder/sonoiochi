@@ -14,7 +14,7 @@
 # ============================================================================
 import pytest
 import mindspore.nn as nn
-from mindspore.ops.operations import _sequence_ops as seq
+from mindspore.ops.operations import _sequence_ops as S
 from mindspore import context
 from tuple_help import TupleFactory
 from mindspore.common import mutable
@@ -34,7 +34,7 @@ def test_seq_slice():
     class Net(nn.Cell):
         def __init__(self):
             super().__init__()
-            self.seq_slice = seq.SequenceSlice()
+            self.seq_slice = S.SequenceSlice()
 
         def construct(self, seq, start, stop, step):
             return self.seq_slice(seq, start, stop, step)
@@ -66,7 +66,7 @@ def test_seq_slice_grad():
     class Net(nn.Cell):
         def __init__(self):
             super().__init__()
-            self.seq_slice = seq.SequenceSlice()
+            self.seq_slice = S.SequenceSlice()
 
         def construct(self, seq, start, stop, step):
             return self.seq_slice(seq, start, stop, step)
