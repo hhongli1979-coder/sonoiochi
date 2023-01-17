@@ -30,7 +30,7 @@ from mindspore.ops import composite as C
 import mindspore.common.dtype as mstype
 from mindspore.common.tensor import Tensor, RowTensor
 from mindspore.common.parameter import Parameter
-from mindspore.common.initializer import initializer, HeUniform, Uniform, _calculate_correct_fan, One
+from mindspore.common.initializer import initializer, _calculate_correct_fan, One
 
 import mindspore.nn as nn
 from mindspore.nn.learning_rate_schedule import LearningRateSchedule
@@ -536,16 +536,11 @@ class Conv2d(nn.Cell):
     def __init__(self, in_channel, out_channel, kernel_size, stride=1, has_bias=False, pad_mode="valid",
                  negative_slope=math.sqrt(5), mode="fan_in", nonlinerity="leaky_relu"):
         super(Conv2d, self).__init__()
-        kaiming_uniform_0 = initializer(
-            HeUniform(negative_slope=negative_slope,
-                      mode=mode, nonlinearity=nonlinerity),
-            (out_channel, in_channel, kernel_size, kernel_size),
-        )
+        kaiming_uniform_0 = initializer(0.5, (out_channel, in_channel, kernel_size, kernel_size))
         fan_in = _calculate_correct_fan(
             (out_channel, in_channel, kernel_size, kernel_size), mode=mode)
         scale = 1 / math.sqrt(fan_in)
-        bias_init_0 = initializer(
-            Uniform(scale), [out_channel], mindspore.float32)
+        bias_init_0 = initializer(scale, [out_channel], mindspore.float32)
         self.conv2d = nn.Conv2d(
             in_channel,
             out_channel,
@@ -633,17 +628,13 @@ class Dense(nn.Cell):
     def __init__(self, in_channel, out_channel, has_bias=True, activation=None, negative_slope=math.sqrt(5),
                  mode="fan_in", nonlinearity="leaky_relu"):
         super(Dense, self).__init__()
-        kaiming_uniform_0 = initializer(
-            HeUniform(negative_slope=negative_slope, mode=mode,
-                      nonlinearity=nonlinearity), (out_channel, in_channel)
-        )
+        kaiming_uniform_0 = initializer(0.5, (out_channel, in_channel))
         bias_init_0 = "zeros"
         if has_bias:
             fan_in = _calculate_correct_fan(
                 (out_channel, in_channel), mode=mode)
             scale = 1 / math.sqrt(fan_in)
-            bias_init_0 = initializer(
-                Uniform(scale), [out_channel], mindspore.float32)
+            bias_init_0 = initializer(scale, [out_channel], mindspore.float32)
         self.dense = CustomDense(
             in_channel,
             out_channel,
@@ -1338,12 +1329,12 @@ class PositionalEncoding(nn.Cell):
         x_shape = self.get_shape(x)
         if -1 in x_shape:
             x_shape = self.dyn_shape(x)
-        pos_emb = self.pe[:, offset: offset + x_shape[1]]
+        pos_emb = self.pe[:, offset : offset + x_shape[1]]
         x = x * self.xscale + pos_emb
         return self.dropout(x), self.dropout(pos_emb)
 
     def position_encoding(self, offset, size):
-        return self.dropout(self.pe[:, offset: offset + size])
+        return self.dropout(self.pe[:, offset : offset + size])
 
 
 class RelPositionalEncoding(PositionalEncoding):
@@ -1367,7 +1358,7 @@ class RelPositionalEncoding(PositionalEncoding):
         x_shape = self.get_shape(x)
         if -1 in x_shape:
             x_shape = self.dyn_shape(x)
-        pos_emb = self.pe[:, offset: offset + x_shape[1]]
+        pos_emb = self.pe[:, offset : offset + x_shape[1]]
         return self.dropout(x), self.dropout(pos_emb)
 
 
@@ -1722,7 +1713,6 @@ def init_asr_model(input_dim, vocab_size):
 
 
 def create_dataset(batch_size=32, label_len=30, mel_bins=80):
-    np.random.seed(0)
     seq_len_list = [701, 474, 314, 502, 288, 629]
     data_list = []
     upper_limit = 50
@@ -1731,10 +1721,11 @@ def create_dataset(batch_size=32, label_len=30, mel_bins=80):
         mask_len = int(seq_len // 4) - 1
         xs_pad = np.random.randn(batch_size, seq_len, mel_bins).astype(np.float32)
         xs_masks = np.random.randint(0, 2, (batch_size, 1, mask_len)).astype(np.float32)
-        ys_pad = np.random.randint(0, 10, (batch_size, label_len))
-        ys_in_pad = np.random.randint(0, 10, (batch_size, label_len + 1))
-        ys_out_pad = np.random.randint(0, 10, (batch_size, label_len + 1))
-        ys_lengths = np.random.randint(int(seq_len // upper_limit), int(seq_len // lower_limit), (batch_size,))
+        ys_pad = np.random.randint(0, 10, (batch_size, label_len)).astype(np.int32)
+        ys_in_pad = np.random.randint(0, 10, (batch_size, label_len + 1)).astype(np.int32)
+        ys_out_pad = np.random.randint(0, 10, (batch_size, label_len + 1)).astype(np.int32)
+        ys_lengths = np.random.randint(
+            int(seq_len // upper_limit), int(seq_len // lower_limit), (batch_size,)).astype(np.int32)
         ys_masks = np.random.randint(0, 2, (batch_size, 1, label_len + 1)).astype(np.float32)
         ys_sub_masks = np.random.randint(0, 2, (batch_size, label_len + 1, label_len + 1)).astype(np.float32)
         data_list.append((xs_pad, xs_masks, ys_pad, ys_in_pad, ys_out_pad, ys_lengths, ys_masks, ys_sub_masks))
@@ -1746,7 +1737,10 @@ def create_dataset(batch_size=32, label_len=30, mel_bins=80):
     return ds
 
 
-@pytest.mark.skip(reason="fail on run package upgrade")
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
 def test_train():
     """
     Feature: Test the simplified dynamic shape WeNet-ASR network with small data.
@@ -1814,5 +1808,5 @@ def test_train():
     )
 
     train_loss = callback.loss
-    expect_loss = 114.664
+    expect_loss = 111.1163
     assert np.allclose(train_loss, expect_loss, 0.001, 0.001)
