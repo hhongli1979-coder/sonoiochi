@@ -16,20 +16,27 @@
 """Cache for Primitive."""
 from __future__ import absolute_import
 
-from mindspore.ops.primitive import constexpr
 from mindspore.ops import Primitive
+from mindspore.ops.primitive import PrimitiveWithInfer, prim_attr_register
 
 _PRIM_CACHE = {}
 
 
-def _temp_func():
-    return 0
+class _WithinGraphCompile(PrimitiveWithInfer):
+    @prim_attr_register
+    def __init__(self):
+        self.init_prim_io_names(inputs=[], outputs=["y"])
+
+    # Pynative mode will call __call__ if defined.
+    def __call__(self):
+        return False
+
+    # Graph mode will call infer_value for primitive.
+    def infer_value(self):
+        return True
 
 
-@constexpr(check=False)
-def _is_need_compile(func):
-    # No matter what the value of mode is, in ms_function scenario, this function always returns true.
-    return func is None
+_with_in_graph_compile = _WithinGraphCompile()
 
 
 def _get_cache_prim(cls: Primitive) -> Primitive:
@@ -85,6 +92,6 @@ def _get_cache_prim(cls: Primitive) -> Primitive:
             _PRIM_CACHE[key] = prim
         return _PRIM_CACHE.get(key)
 
-    if _is_need_compile(_temp_func):
+    if _with_in_graph_compile():
         return _new_prim_for_graph
     return _get_cache_prim_for_pynative
