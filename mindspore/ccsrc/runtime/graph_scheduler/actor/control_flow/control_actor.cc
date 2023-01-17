@@ -480,7 +480,7 @@ void ControlActor::UpdateDynamicShapeInParameter() {
     auto shape = trans::GetRuntimePaddingShape(node, input_device_tensors_[i]->GetNodeIndex().second);
     for (const auto &parameter : backend_parameters_[i]) {
       if(common::AnfAlgo::IsDynamicSequence(parameter)) {
-        const auto &shapes = TupleShapeToShapeVector(node->Shape());
+        const auto &shapes = BaseShapeToShapeVector(node->Shape());
         std::vector<TypeId> types = std::vector(shapes.size(), input_device_tensors_[i]->type_id());
         common::AnfAlgo::SetScalarTupleOutputInferType(types, parameter);
         continue;
