@@ -24,20 +24,19 @@
 
 namespace mindspore {
 namespace opt {
-class UnsortSegmentSumFission : public PatternProcessPass {
+class UnsortedSegmentSumFission : public PatternProcessPass {
  public:
-  explicit UnsortSegmentSumFission(bool multigraph = true)
+  explicit UnsortedSegmentSumFission(bool multigraph = true)
       : PatternProcessPass("unsorted_segment_sum_fission", multigraph) {}
-  ~UnsortSegmentSumFission() override = default;
+  ~UnsortedSegmentSumFission() override = default;
   const BaseRef DefinePattern() const override;
   const AnfNodePtr Process(const FuncGraphPtr &graph, const AnfNodePtr &node, const EquivPtr &) const override;
 
  private:
-  CNodePtr CreatePadding(const FuncGraphPtr &graph, const CNodePtr &origin_node, const size_t &pad_dim_size) const;
-  CNodePtr CreateUnsortedSegmentSum(const FuncGraphPtr &graph, const CNodePtr &origin_node, const CNodePtr &padding,
+  CNodePtr CreateConcatD(const FuncGraphPtr &graph, const CNodePtr &sum, const size_t &pad_dim_size) const;
+  CNodePtr CreateUnsortedSegmentSum(const FuncGraphPtr &graph, const CNodePtr &orig_sum, const CNodePtr &concat,
                                     const size_t &pad_dim_size) const;
-  CNodePtr CreateSlice(const FuncGraphPtr &graph, const CNodePtr &unsort_segment_sum,
-                       const CNodePtr &unsorted_segment_sum8) const;
+  CNodePtr CreateSlice(const FuncGraphPtr &graph, const CNodePtr &orig_sum, const CNodePtr &new_sum) const;
 };
 }  // namespace opt
 }  // namespace mindspore
