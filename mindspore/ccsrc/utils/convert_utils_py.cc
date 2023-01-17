@@ -473,6 +473,17 @@ py::object VectorRefToPyData(const VectorRef &value_list, const AbstractBasePtr 
   auto seq_abs = abs->cast<abstract::AbstractSequencePtr>();
   MS_EXCEPTION_IF_NULL(seq_abs);
   // The size of seq_abs may be larger than the size of value_list, because the backend will eliminate None.
+  bool is_dynamic_len = seq_abs->dynamic_len();
+  if (is_dynamic_len) {
+    auto element_abs = seq_abs->dynamic_len_element_abs();
+    MS_EXCEPTION_IF_NULL(element_abs); // Not consider empty yet.
+    size_t ref_idx = 0;
+    for (size_t i = 0; i < value_size; i++) {
+      ref_tuple[ref_idx] = BaseRefToPyData(value_list[ref_idx], element_abs);
+      ref_idx++;
+    }
+    return ref_tuple;
+  }
   size_t ref_idx = 0;
   for (size_t i = 0; i < seq_abs->size(); i++) {
     auto elem_abs = seq_abs->elements()[i];
