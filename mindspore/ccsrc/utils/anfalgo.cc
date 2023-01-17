@@ -800,7 +800,7 @@ void DeleteDynamicLen(AnfNode *node) {
 
 void AnfAlgo::SetScalarTupleOutputInferType(const std::vector<TypeId> &types, const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
-  DeleteDynamicLen(node);
+  DeleteDynamicLen(node.get());
   std::vector<abstract::AbstractBasePtr> abstract_list;
   for (size_t i = 0; i < types.size(); ++i) {
     abstract::AbstractScalarPtr abstract = std::make_shared<abstract::AbstractScalar>(TypeIdToType(types[i]));
