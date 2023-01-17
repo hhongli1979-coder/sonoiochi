@@ -49,7 +49,7 @@ class Cell(Cell_):
     base class.
 
     Layers in `mindspore.nn` are also the subclass of Cell, such as :class:`mindspore.nn.Conv2d`,
-    and :class:`mindspore.nn.ReLU`, etc. Cell will be compiled into a calculation
+    :class:`mindspore.nn.ReLU` and :class:`mindspore.nn.BatchNorm`, etc. Cell will be compiled into a calculation
     graph in GRAPH_MODE (static graph mode) and used as the basic module of neural networks in
     PYNATIVE_MODE (dynamic graph mode).
 
@@ -155,9 +155,6 @@ class Cell(Cell_):
         Cell_.__setstate__(self, base)
         self.__dict__ = dict_
         self._attr_synced = False
-
-    def __bool__(self):
-        return True
 
     @property
     def _cell_tag(self):

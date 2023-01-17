@@ -4,8 +4,8 @@ find_library(ge_graph libgraph.so ${ASCEND_CANN_RUNTIME_PATH} ${ASCEND_TOOLKIT_R
 
 aux_source_directory(src ACL_SRC)
 add_library(ascend_kernel_mid OBJECT ${ACL_SRC})
-add_dependencies(ascend_kernel_mid fbs_inner_src)
 
+add_dependencies(ascend_kernel_mid fbs_inner_src)
 if("${MSLITE_REGISTRY_DEVICE}" STREQUAL "SD3403" AND PLATFORM_ARM64)
     find_library(ge_graph libgraph.so ${ASCEND_CANN_RUNTIME_PATH} ${ASCEND_TOOLKIT_RUNTIME_PATH})
     find_library(acl libascendcl.so ${ASCEND_CANN_RUNTIME_PATH} ${ASCEND_TOOLKIT_RUNTIME_PATH})

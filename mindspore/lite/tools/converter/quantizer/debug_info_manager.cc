@@ -198,10 +198,6 @@ void DebugInfoManager::SaveInfo(std::ofstream &out_file, const QuantDebugInfo &i
 }
 
 int DebugInfoManager::SaveInfo(const std::string &file_path) {
-  if (file_path.empty()) {
-    MS_LOG(ERROR) << "path is invalid.";
-    return RET_ERROR;
-  }
   std::ofstream out_file;
   out_file.open(file_path, std::ios::out);
   if (!out_file.is_open()) {
@@ -293,13 +289,7 @@ int DebugInfoManager::SetQuantStaticInfo(const std::vector<mindspore::lite::Tens
     MS_LOG(ERROR) << "memcpy memory failed.";
     free(quant_debug_info->tensor_data.data);
     quant_debug_info->tensor_data.data = nullptr;
-    if (quant_data != static_cast<float *>(tensor.data())) {
-      free(quant_data);
-    }
     return false;
-  }
-  if (quant_data != static_cast<float *>(tensor.data())) {
-    free(quant_data);
   }
   quant_debug_info->tensor_data.data_type = kNumberTypeFloat32;
   quant_debug_info->tensor_data.size = buf_size;
@@ -378,12 +368,12 @@ int DebugInfoManager::AddComparedInfo(const mindspore::MSCallBackParam &call_bac
 }
 
 std::map<std::string, mindspore::schema::Tensor *> DebugInfoManager::ParseInputTensors(
-  const std::shared_ptr<lite::Model> &model) const {
+  const mindspore::lite::LiteModel &model) const {
   std::map<std::string, mindspore::schema::Tensor *> maps;
-  for (auto &node : model->graph_.all_nodes_) {
+  for (auto &node : model.graph_.all_nodes_) {
     for (auto &index : node->input_indices_) {
-      auto tensor_name = model->graph_.all_tensors_[index]->name()->str();
-      maps[tensor_name] = model->graph_.all_tensors_[index];
+      auto tensor_name = model.graph_.all_tensors_[index]->name()->str();
+      maps[tensor_name] = model.graph_.all_tensors_[index];
     }
   }
   return maps;
@@ -633,10 +623,6 @@ void DebugInfoManager::PrintQuantParam() {
 }
 
 int DebugInfoManager::SaveQuantParam(const std::string &file_path) {
-  if (file_path.empty()) {
-    MS_LOG(ERROR) << "path is invalid.";
-    return RET_ERROR;
-  }
   if (quant_params_.empty()) {
     return RET_OK;
   }
@@ -710,10 +696,6 @@ void DebugInfoManager::GetOutputInfo() {
 }
 
 int DebugInfoManager::SaveOutputInfo(const std::string &file_path) {
-  if (file_path.empty()) {
-    MS_LOG(ERROR) << "path is invalid.";
-    return RET_ERROR;
-  }
   if (output_infos_.empty()) {
     return RET_OK;
   }
@@ -790,14 +772,14 @@ int DebugInfoManager::StatisticsDataPerRound(
   return RET_OK;
 }
 
-void DebugInfoManager::CollectQuantParam(const std::shared_ptr<lite::Model> &quant_lite_model) {
-  for (auto &node : quant_lite_model->graph_.all_nodes_) {
+void DebugInfoManager::CollectQuantParam(const mindspore::lite::LiteModel &quant_lite_model) {
+  for (auto &node : quant_lite_model.graph_.all_nodes_) {
     for (auto &index : node->input_indices_) {
-      auto tensor = quant_lite_model->graph_.all_tensors_[index];
+      auto tensor = quant_lite_model.graph_.all_tensors_[index];
       AddQuantParamExtend(node, tensor);
     }
     for (auto &index : node->output_indices_) {
-      auto tensor = quant_lite_model->graph_.all_tensors_[index];
+      auto tensor = quant_lite_model.graph_.all_tensors_[index];
       AddQuantParamExtend(node, tensor);
     }
   }
@@ -805,9 +787,6 @@ void DebugInfoManager::CollectQuantParam(const std::shared_ptr<lite::Model> &qua
 
 std::string DebugInfoManager::CreateFilePath(const std::string &dir_path, const std::string &file_name) const {
   auto real_path = RealPath(dir_path.c_str());
-  if (real_path.empty()) {
-    return "";
-  }
   std::string file_path = real_path + FILE_SEPARATOR + file_name;
   return file_path;
 }
@@ -816,8 +795,8 @@ int DebugInfoManager::CompareOriginWithQuant(const std::shared_ptr<mindspore::Mo
                                              const std::shared_ptr<mindspore::Model> &quant,
                                              const std::map<std::string, OpParameter *> &op_parameters,
                                              const std::shared_ptr<ConverterPara> &param,
-                                             const std::shared_ptr<lite::Model> &origin_lite_model,
-                                             const std::shared_ptr<lite::Model> &quant_lite_model) {
+                                             const mindspore::lite::LiteModel &origin_lite_model,
+                                             const mindspore::lite::LiteModel &quant_lite_model) {
   auto begin = GetTimeUs();
   CollectQuantParam(quant_lite_model);
   std::string file_name = "quant_param.csv";

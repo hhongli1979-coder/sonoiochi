@@ -289,9 +289,10 @@ std::shared_ptr<LaunchKernel> AscendDeviceAddress::CreateLaunchTransData(const S
   auto runtime_instance = device::KernelRuntimeManager::Instance().GetCurrentKernelRuntime();
   MS_EXCEPTION_IF_NULL(runtime_instance);
   auto stream = runtime_instance->compute_stream();
+  auto node = GetNodeIndex();
   int64_t groups = 1;
-  if (format_ == kOpFormat_FRAC_Z) {
-    groups = GetGroupsWithCache();
+  if (format_ == kOpFormat_FRAC_Z && node.first != nullptr) {
+    groups = common::AnfAlgo::GetAttrGroups(node.first, node.second);
   }
   auto launch_trans_data =
     std::make_shared<AscendLaunchTransData>(stream, type_id_, size_, ori_format, dst_format, host_shape, groups);
@@ -568,7 +569,6 @@ bool AscendDeviceAddress::ConvertFormatAndSyncHostToDevice(const ShapeVector &sh
     (void)host_shape.emplace_back(1);
   }
   auto node_index = GetNodeIndex();
-  (void)GetGroupsWithCache();
   std::vector<int64_t> device_shape;
   if (format_ == kOpFormat_FRAC_NZ) {
     device_shape = trans::TransShapeToDevice(host_shape, format_, node_index.first, node_index.second, type_id_);
@@ -681,14 +681,6 @@ bool AscendDeviceAddress::DumpMemToFile(const std::string &filepath, const std::
 }
 #endif
 
-int64_t AscendDeviceAddress::GetGroupsWithCache() const {
-  auto node = GetNodeIndex();
-  if (node.first != nullptr) {
-    groups_ = common::AnfAlgo::GetAttrGroups(node.first, node.second);
-  }
-  return groups_;
-}
-
 #ifdef ENABLE_DEBUGGER
 /*
  * Feature group: Dump, Online debugger.
@@ -721,10 +713,6 @@ bool AscendDeviceAddress::LoadMemToHost(const std::string &tensor_name, int exec
   mindspore::tensor::TensorPtr out_tensor = std::make_shared<tensor::Tensor>(host_type, host_shape);
   MS_EXCEPTION_IF_NULL(out_tensor);
   size_t host_size = LongToSize(out_tensor->data().nbytes());
-  if (host_size == 0) {
-    MS_LOG(INFO) << "Tensor size is 0 for tensor: " << tensor_name;
-    return true;
-  }
   bool ret_sync = false;
   if (trans_flag) {
     ret_sync = SyncDeviceToHost(host_shape, host_size, host_type, out_tensor->data_c());

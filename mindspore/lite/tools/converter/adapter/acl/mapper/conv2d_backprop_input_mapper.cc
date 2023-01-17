@@ -27,8 +27,8 @@ namespace lite {
 namespace {
 constexpr auto kNameFormat = "data_format";
 constexpr auto kPrimIndex = 0;
-constexpr auto kOutBackpropIndex = 1;
-constexpr auto kFilterIndex = 2;
+constexpr auto kFilterIndex = 1;
+constexpr auto kOutBackpropIndex = 2;
 constexpr auto kInputSizeIndex = 3;
 constexpr auto kInputNum = 4;
 }  // namespace
@@ -76,8 +76,8 @@ STATUS Conv2DBackpropInputMapper::AdjustInputOrder(const CNodePtr &cnode) {
     return lite::RET_ERROR;
   }
   auto inputs = cnode->inputs();
-  std::vector<AnfNodePtr> new_inputs = {inputs[kPrimIndex], inputs[kInputSizeIndex], inputs[kFilterIndex],
-                                        inputs[kOutBackpropIndex]};
+  std::vector<AnfNodePtr> new_inputs = {inputs[kPrimIndex], inputs[kInputSizeIndex], inputs[kOutBackpropIndex],
+                                        inputs[kFilterIndex]};
   cnode->set_inputs(new_inputs);
   return lite::RET_OK;
 }

@@ -454,17 +454,9 @@ STATUS AdjustGatherD(const FuncGraphPtr &func_graph, const CNodePtr &cnode) {
   cnode->set_inputs(new_inputs);
   return RET_OK;
 }
-
-STATUS AdjustIdentity(const FuncGraphPtr &func_graph, const CNodePtr &cnode) {
-  MS_ASSERT(func_graph != nullptr && cnode != nullptr);
-  auto manager = func_graph->manager();
-  MS_CHECK_TRUE_RET(manager != nullptr, RET_ERROR);
-  manager->Replace(cnode, cnode->input(1));
-  return RET_OK;
-}
 }  // namespace
 
-bool OnnxInputAdjust::Adjust(const FuncGraphPtr &func_graph, const converter::ConverterParameters &flag) {
+bool OnnxInputAdjust::Adjust(const FuncGraphPtr &func_graph) {
   MS_ASSERT(func_graph != nullptr);
   auto manager = Manage(func_graph, true);
   if (manager == nullptr) {
@@ -495,7 +487,7 @@ bool OnnxInputAdjust::Adjust(const FuncGraphPtr &func_graph, const converter::Co
     }
     if (opt::CheckPrimitiveType(node, prim::kPrimConstant)) {
       status = ReplaceConstant(func_graph, cnode);
-    } else if (opt::CheckPrimitiveType(node, prim::kPrimTranspose) && flag.export_mindir != kMindIR) {
+    } else if (opt::CheckPrimitiveType(node, prim::kPrimTranspose)) {
       status = ReplaceTransposeWithGraphInput(func_graph, cnode);
     } else if (opt::CheckPrimitiveType(node, prim::kPrimStridedSlice)) {
       status = AdjustStridedSlice(func_graph, cnode);
@@ -507,8 +499,6 @@ bool OnnxInputAdjust::Adjust(const FuncGraphPtr &func_graph, const converter::Co
       status = AdjustGatherD(func_graph, cnode);
     } else if (opt::CheckPrimitiveType(node, prim::kPrimUnsqueeze)) {
       status = AdjustUnsqueeze(&need_update_manager, cnode);
-    } else if (opt::CheckPrimitiveType(node, opt::kPrimIdentity)) {
-      status = AdjustIdentity(func_graph, cnode);
     } else {
       continue;
     }

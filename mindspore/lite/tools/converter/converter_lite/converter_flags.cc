@@ -83,8 +83,7 @@ Flags::Flags() {
           "true | false",
           "false");
   AddFlag(&Flags::exportMindIR, "exportMindIR", "MINDIR | MINDIR_LITE", "MINDIR_LITE");
-  AddFlag(&Flags::noFusionStr, "NoFusion",
-          "Avoid fusion optimization true|false. NoFusion is true when exportMindIR is MINDIR.", "");
+  AddFlag(&Flags::noFusionStr, "NoFusion", "Avoid fusion optimization true|false", "false");
   AddFlag(&Flags::device, "device", "Set the target device, support Ascend310 or Ascend310P", "");
 }
 
@@ -235,7 +234,7 @@ int Flags::InitNoFusion() {
     this->disableFusion = true;
   } else if (this->noFusionStr == "false") {
     this->disableFusion = false;
-  } else if (!this->noFusionStr.empty()) {
+  } else {
     std::cerr << "INPUT ILLEGAL: NoFusion must be true|false " << std::endl;
     return RET_INPUT_PARAM_INVALID;
   }
@@ -250,10 +249,6 @@ int Flags::InitExportMindIR() {
   } else {
     std::cerr << "INPUT ILLEGAL: exportMindIR must be MINDIR|MINDIR_LITE " << std::endl;
     return RET_INPUT_PARAM_INVALID;
-  }
-
-  if (this->exportMindIR == "MINDIR") {
-    this->disableFusion = true;
   }
   return RET_OK;
 }
@@ -347,19 +342,17 @@ int Flags::Init(int argc, const char **argv) {
     std::cerr << "Init pre inference failed." << std::endl;
     return RET_INPUT_PARAM_INVALID;
   }
-
-  ret = InitExportMindIR();
-  if (ret != RET_OK) {
-    std::cerr << "Init export mindir failed." << std::endl;
-    return RET_INPUT_PARAM_INVALID;
-  }
-
   ret = InitNoFusion();
   if (ret != RET_OK) {
     std::cerr << "Init no fusion failed." << std::endl;
     return RET_INPUT_PARAM_INVALID;
   }
 
+  ret = InitExportMindIR();
+  if (ret != RET_OK) {
+    std::cerr << "Init export mindir failed." << std::endl;
+    return RET_INPUT_PARAM_INVALID;
+  }
   return RET_OK;
 }
 }  // namespace mindspore::converter

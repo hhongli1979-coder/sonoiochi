@@ -568,7 +568,7 @@ Status DataQueueOp::PushDataToGPU() {
   }
 
   // now we use this flag to judge whether exception raised.
-  if (stop_send_ || NoExceptionRaised()) {
+  if (NoExceptionRaised()) {
     send_finished_ = true;
   }
   tree_->SetFinished();

@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#include "src/extendrt/delegate/tensorrt/op/tensorrt_plugin.h"
 #include <cstring>
+#include "src/extendrt/delegate/tensorrt/op/tensorrt_plugin.h"
 
 namespace mindspore::lite {
 void SerializeValue(void **buffer, const void *value, size_t cpy_size) {

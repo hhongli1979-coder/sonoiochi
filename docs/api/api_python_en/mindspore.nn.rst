@@ -5,7 +5,7 @@ Neural Network Cell
 
 For building predefined building blocks or computational units in neural networks.
 
-Compared with the previous version, the added, deleted and supported platforms change information of `mindspore.nn` operators in MindSpore, please refer to the link `API Updates <https://gitee.com/mindspore/docs/blob/r1.9/resource/api_updates/nn_api_updates.md>`_ .
+Compared with the previous version, the added, deleted and supported platforms change information of `mindspore.nn` operators in MindSpore, please refer to the link `<https://gitee.com/mindspore/docs/blob/r1.9/resource/api_updates/nn_api_updates.md>`_.
 
 Basic Block
 -----------
@@ -188,6 +188,7 @@ Pooling Layer
     mindspore.nn.AdaptiveAvgPool3d
     mindspore.nn.AdaptiveMaxPool1d
     mindspore.nn.AdaptiveMaxPool2d
+    mindspore.nn.AdaptiveMaxPool3d
     mindspore.nn.AvgPool1d
     mindspore.nn.AvgPool2d
     mindspore.nn.MaxPool1d
