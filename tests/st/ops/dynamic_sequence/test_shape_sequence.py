@@ -38,11 +38,13 @@ class ShapeNet(Cell):
 @pytest.mark.level0
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
 def test_shape():
     x = Tensor(np.random.randn(1, 2, 4).astype(np.float32))
     dynx = Tensor(shape=(1, 2, None), dtype=mindspore.float32)
-    expect_x = (0, 0, 0)
+    expect_x = (1, 2, 4)
     net = ShapeNet()
     net.set_inputs(dynx)
     res_x = net(x)
