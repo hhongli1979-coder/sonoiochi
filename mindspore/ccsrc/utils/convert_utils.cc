@@ -514,6 +514,8 @@ std::vector<ShapeVector> TupleShapeToShapeVector(const abstract::BaseShapePtr &b
       const auto &element_shape = element_base_shape->cast<abstract::ShapePtr>();
       MS_EXCEPTION_IF_NULL(element_shape);
       return std::vector<ShapeVector>(tuple_shape->size(), element_shape->shape());
+    } else if (element_base_shape->isa<abstract::NoShape>()) {
+      return std::vector<ShapeVector>(tuple_shape->size(), {1});
     }
   }
   MS_LOG(WARNING) << "Invalid tuple shape:" << base_shape->ToString();
