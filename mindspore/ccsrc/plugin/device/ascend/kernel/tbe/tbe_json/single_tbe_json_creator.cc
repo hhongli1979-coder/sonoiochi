@@ -381,8 +381,6 @@ void SelectTbeJsonCreator::GenDescJson(const AnfNodePtr &anf_node, size_t node_o
   (*output_desc)[kJOutputIndex] = desc_output_idx;
 }
 
-// void SelectTbeJsonCreator::GenInputDescJson(const AnfNodePtr &anf_node, size_t real_input_index,
-//                                             nlohmann::json *input_desc) {
 void SelectTbeJsonCreator::GenInputDescJson(const AnfNodePtr &anf_node, const AnfNodePtr &maketuple_node,
                                             size_t node_input_index, size_t maketuple_input_index,
                                             nlohmann::json *input_desc) {
