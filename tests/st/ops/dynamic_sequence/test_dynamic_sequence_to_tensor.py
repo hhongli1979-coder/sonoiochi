@@ -32,7 +32,7 @@ class Net(nn.Cell):
         self.scalar_to_tensor = ops.ScalarToTensor()
 
     def construct(self, x, y):
-        return self.tuple_to_tensor(x, mstype.float32), self.scalar_to_tensor(y)
+        return self.tuple_to_tensor(x, mstype.float32), self.scalar_to_tensor(y, mstype.int64)
 
 
 def dyn_case():
