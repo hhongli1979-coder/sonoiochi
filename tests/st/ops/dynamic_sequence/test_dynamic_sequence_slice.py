@@ -48,7 +48,7 @@ def test_seq_slice():
     step = 1
     net_ms = Net()
     context.set_context(mode=context.GRAPH_MODE, device_target="CPU")
-    fact = TupleFactory(net_ms, func, seq, start, stop, step)
+    fact = TupleFactory(net_ms, func, (seq, start, stop, step))
     fact.forward_cmp()
     fact.grad_impl()
 
