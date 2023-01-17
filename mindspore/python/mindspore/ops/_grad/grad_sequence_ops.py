@@ -36,12 +36,15 @@ def get_bprop_range(self):
 
     return bprop
 
+
 @bprop_getters.register(seq.SequenceCount)
 def get_bprop_count(self):
     """Generate bprop for SequenceCount"""
 
     def bprop(x, y, out, dout):
         return (zeros_like(x), zeros_like(y))
+
+    return bprop
 
 
 @bprop_getters.register(seq.SequenceIndex)
@@ -50,6 +53,10 @@ def get_bprop_count(self):
 
     def bprop(x, y, out, dout):
         return (zeros_like(x), zeros_like(y))
+
+    return bprop
+
+
 @bprop_getters.register(seq.SequenceAdd)
 def get_bprop_sequence_add(self):
     """Generate bprop for SequenceAdd
@@ -81,6 +88,8 @@ def get_bprop_count(self):
         return (dx, zeros_like(y))
 
     return bprop
+
+
 @bprop_getters.register(seq.SequenceSlice)
 def get_bprop_slice(self):
     """Generate bprop for SequenceSlice"""

@@ -38,17 +38,17 @@ def test_real_make_tuple():
             super().__init__()
             self.func = seq.SequenceMul()
 
-        def construct(self, *x, y):
+        def construct(self, *x):
             make_tuple = (x[0], x[1], x[2])
-            return self.func(make_tuple, y)
+            return self.func(make_tuple, x[3])
 
     x_0 = 1
     x_1 = 2
     x_2 = 3
-    y = mutable(2)
+    x_3 = mutable(2)
     expect = (1, 2, 3, 1, 2, 3)
     net = Net()
-    res = net(x_0, x_1, x_2, y)
+    res = net(x_0, x_1, x_2, x_3)
     # assert res == expect
     print("output: ", res)
 
@@ -68,16 +68,16 @@ def test_real_make_tuple_dy():
             super().__init__()
             self.func = seq.SequenceMul()
 
-        def construct(self, *x, y):
+        def construct(self, *x):
             make_tuple = (x[0], x[1])
-            return self.func(make_tuple, y)
+            return self.func(make_tuple, x[2])
 
     x_0 = mutable(0)
     x_1 = mutable(2)
-    y = mutable(2)
+    x_3 = mutable(2)
     expect = (0, 2, 0, 2)
     net = Net()
-    res = net(x_0, x_1, y)
+    res = net(x_0, x_1, x_3)
     # assert res == expect
     print("output: ", res)
 
@@ -98,15 +98,15 @@ def test_real_make_tuple_grad():
             super().__init__()
             self.func = seq.SequenceMul()
 
-        def construct(self, *x, y):
+        def construct(self, *x):
             make_tuple = (x[0], x[1])
-            return self.func(make_tuple, y)
+            return self.func(make_tuple, x[2])
 
     x_0 = mutable(0)
     x_1 = mutable(2)
-    y = mutable(2)
+    x_2 = mutable(2)
     dout = mutable((0, 2, 0, 2), True)
     net = Net()
     grad_func = GradOperation(get_all=True, sens_param=True)(net)
-    res = grad_func(x_0, x_1, y, dout)
+    res = grad_func(x_0, x_1, x_2, dout)
     print("output: ", res)
