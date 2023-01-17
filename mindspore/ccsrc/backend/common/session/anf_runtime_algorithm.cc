@@ -1737,6 +1737,8 @@ std::vector<TypeId> AnfAlgo::GetAllOutputInferDataTypes(const AnfNodePtr &node) 
   return outputs;
 }
 
+// if input node is MakeTuple, find the PrevNodeNum recursively;
+// The monad node in the end is not included in the num;
 size_t AnfAlgo::GetInputElementNum(const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
   auto cnode = node->cast<CNodePtr>();

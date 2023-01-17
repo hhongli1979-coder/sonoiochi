@@ -315,13 +315,9 @@ bool TagFoldRaiseReduce(const std::shared_ptr<kernel::KernelBuildInfo> &kernel_b
   // Check input data type
   size_t kernel_input_index = 0;
   for (size_t input_index = 0; input_index < common::AnfAlgo::GetInputTensorNum(cnode); ++input_index) {
-    auto input_node = cnode->inputs()[input_index + 1];
-    size_t input_tuple_num = 1;
-    for (size_t i = 0; i < input_tuple_num; ++i) {
-      if (kernel_input_index >= kernel_build_info->GetInputNum()) {
-        return false;
-      }
-      TypeId in_dtype = common::AnfAlgo::GetOutputInferDataType(input_node, i);
+    if (kernel_build_info->GetInputKernelObjectType(input_index) == kernel::KernelObjectType::TUPLE) {
+      auto input_node = cnode->inputs()[input_index + 1];
+      TypeId in_dtype = common::AnfAlgo::GetOutputInferDataType(input_node, 0);
       auto device_dtype = kernel_build_info->GetInputDeviceType(kernel_input_index);
       if (device_dtype == kNumberTypeFloat) {
         device_dtype = kNumberTypeFloat32;
@@ -330,6 +326,22 @@ bool TagFoldRaiseReduce(const std::shared_ptr<kernel::KernelBuildInfo> &kernel_b
         return false;
       }
       ++kernel_input_index;
+    } else {
+      std::vector<TypeId> inputs_type = common::AnfAlgo::GetRealPrevNodesOutputInferDataType(cnode, input_index);
+      for (size_t i = 0; i < inputs_type.size(); ++i) {
+        if (kernel_input_index >= kernel_build_info->GetInputNum()) {
+          return false;
+        }
+        auto device_dtype = kernel_build_info->GetInputDeviceType(kernel_input_index);
+        if (device_dtype == kNumberTypeFloat) {
+          device_dtype = kNumberTypeFloat32;
+        }
+        if (!CheckHitTargetDtype(type_map, inputs_type[i], device_dtype)) {
+          return false;
+        }
+
+        ++kernel_input_index;
+      }
     }
   }
 

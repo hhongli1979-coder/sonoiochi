@@ -115,7 +115,7 @@ class COMMON_EXPORT AnfAlgo {
   static size_t GetInputTensorNum(const AnfNodePtr &node);
   // get prev node output width output index
   static KernelWithIndex GetPrevNodeOutput(const AnfNodePtr &anf_node, size_t input_idx, bool skip_nop_node = false);
-  // in condition include tuple, get all the real prev_nodes output
+  // get all the untuple real prev_nodes output
   static std::vector<KernelWithIndex> GetRealPrevNodesOutput(const AnfNodePtr &anf_node, size_t input_idx,
                                                              bool skip_nop_node = false);
 

@@ -50,8 +50,39 @@ void FilterInvalidKernelInfo(const CNodePtr &kernel_node,
     MS_EXCEPTION_IF_NULL(kernel_info);
     bool is_fold = kernel::IsFoldKernelBuildInfo(kernel_info);
     if (is_fold) {
-      if ((kernel_info->GetInputNum() == fold_input_tensor_num) &&
-          (kernel_info->GetOutputNum() == fold_output_tensor_num)) {
+      bool is_match = true;
+      if (!common::AnfAlgo::HasNodeAttr(kAttrDynInputSizes, kernel_node)) {
+        is_match = false;
+      } else {
+        // compare input num
+        std::vector<int64_t> dyn_input_sizes =
+          common::AnfAlgo::GetNodeAttr<std::vector<int64_t>>(kernel_node, kAttrDynInputSizes);
+        size_t real_input_num = 0;
+        for (size_t i = 0; i < fold_input_tensor_num; ++i) {
+          if (kernel_info->GetInputKernelObjectType(i) == kernel::KernelObjectType::TUPLE || dyn_input_sizes[i] == -1) {
+            ++real_input_num;
+          } else {
+            real_input_num += dyn_input_sizes[i];
+          }
+        }
+        if (kernel_info->GetInputNum() != real_input_num) {
+          is_match = false;
+        }
+      }
+
+      if (is_match) {
+        // compare output num
+        size_t real_output_num = unfold_output_tensor_num;
+        if (kernel_info->GetOutputKernelObjectType(0) == kernel::KernelObjectType::TUPLE) {
+          real_output_num = 1;
+        }
+
+        if (kernel_info->GetOutputNum() != real_output_num) {
+          is_match = false;
+        }
+      }
+
+      if (is_match) {
         (void)filtered_list.emplace_back(kernel_info);
       } else {
         buffer << "Kernel [ " << info_index << " ] [Fold]:";
