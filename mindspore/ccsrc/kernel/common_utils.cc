@@ -1277,6 +1277,7 @@ std::vector<KernelObjectType> CalKernelObjectTypes(const std::vector<TypeId> &ob
   if (object_types.size() == selected_object_types.size()) {
     for (size_t i = 0; i < selected_object_types.size(); ++i) {
       // Allsame/skip_check doesn't support the backoff.
+      if ((all_same || skip_check) && (selected_object_types[i] != object_types[i])) {
         (void)ret.emplace_back(TypeIdToKernelObjectTypeForTupleUnfold(object_types[i]));
       } else {
         (void)ret.emplace_back(TypeIdToKernelObjectType(selected_object_types[i]));
