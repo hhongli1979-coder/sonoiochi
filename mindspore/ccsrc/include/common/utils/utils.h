@@ -386,6 +386,7 @@ constexpr auto kGatherDOpName = "GatherD";
 constexpr auto kEmbeddingLookupCommGradOpName = "EmbeddingLookupCommGrad";
 constexpr auto kSubscalarOpName = "Subscalar";
 constexpr auto kUnsortedSegmentSumOpName = "UnsortedSegmentSum";
+constexpr auto kUnsortedSegmentSumDOpName = "UnsortedSegmentSumD";
 constexpr auto kCumSumOpName = "CumSum";
 constexpr auto kCumProdOpName = "CumProd";
 constexpr auto kUnsortedSegmentMaxOpName = "UnsortedSegmentMax";
