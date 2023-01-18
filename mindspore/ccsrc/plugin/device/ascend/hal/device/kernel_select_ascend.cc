@@ -315,7 +315,8 @@ bool MatchObjectType(const kernel::KernelObjectType &node_object, const kernel::
     return true;
   }
 
-  if ((node_object == kernel::TUPLE || node_object == kernel::TUPLE_UNFOLD) && (kernel_object == kernel::TENSOR)) {
+  if ((node_object == kernel::TUPLE || node_object == kernel::TUPLE_UNFOLD || node_object == kernel::SCALAR) &&
+      (kernel_object == kernel::TENSOR)) {
     return true;
   }
 
@@ -367,7 +368,11 @@ bool MatchObjectType(const CNodePtr &cnode, const std::shared_ptr<kernel::Kernel
       if (!MatchObjectType(node_object, kernel_object)) {
         return false;
       }
-      new_input_object_types.push_back(kernel_inputs_object_type[kernel_input_index]);
+      if (node_object == kernel::KernelObjectType::SCALAR && kernel_object == kernel::KernelObjectType::TENSOR) {
+        new_input_object_types.push_back(kernel::KernelObjectType::SCALAR);
+      } else {
+        new_input_object_types.push_back(kernel_inputs_object_type[kernel_input_index]);
+      }
       ++kernel_input_index;
     }
   }
