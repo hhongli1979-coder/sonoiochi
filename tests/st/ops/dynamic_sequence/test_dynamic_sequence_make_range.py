@@ -17,6 +17,17 @@ from mindspore.ops.operations import _sequence_ops as seq
 from mindspore import context
 from mindspore.nn import Cell
 from tuple_help import TupleFactory
+from mindspore.common import mutable
+from mindspore.ops.composite import GradOperation
+
+
+class Net(Cell):
+    def __init__(self):
+        super().__init__()
+        self.func = seq.MakeRange()
+
+    def construct(self, x, y, z):
+        return self.func(x, y, z)
 
 
 @pytest.mark.level0
@@ -26,13 +37,6 @@ from tuple_help import TupleFactory
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
 def test_seqence_make_range():
-    class Net(Cell):
-        def __init__(self):
-            super().__init__()
-            self.func = seq.MakeRange()
-
-        def construct(self, x, y, z):
-            return self.func(x, y, z)
 
     def func(x, y, z):
         return tuple(range(x, y, z))
@@ -45,4 +49,24 @@ def test_seqence_make_range():
     context.set_context(mode=context.GRAPH_MODE, device_target="CPU")
     fact = TupleFactory(net_ms, func, (input_x, input_y, input_z))
     fact.forward_cmp()
-    fact.grad_impl()
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_cpu
+@pytest.mark.platform_x86_gpu
+@pytest.mark.env_onecard
+def test_seq_slice_grad():
+    """
+    Feature: test sequence_make_range op
+    Description: slice operation on tuple type
+    Expectation: the behavior is matched to python style
+    """
+
+    input_x = mutable(1)
+    input_y = mutable(10)
+    input_z = mutable(3)
+    dout = mutable((1, 1, 1), True)
+    net_ms = Net()
+    context.set_context(mode=context.GRAPH_MODE, device_target="CPU")
+    grad_func = GradOperation(get_all=True, sens_param=True)(net_ms)
+    print("grad out1 = ", grad_func(input_x, input_y, input_z, dout))

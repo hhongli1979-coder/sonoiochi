@@ -27,7 +27,7 @@ class NetGetItem(nn.Cell):
     def __init__(self):
         super().__init__()
 
-    def construct(self, idx):
+    def construct(self, seq, idx):
         return seq[idx]
 
 
