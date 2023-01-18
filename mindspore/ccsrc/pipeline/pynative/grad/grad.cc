@@ -333,7 +333,7 @@ FuncGraphPtr BpropGraphFinalOpt(const FuncGraphPtr &bprop_graph, bool need_renor
   auto manager = resource->manager();
   MS_EXCEPTION_IF_NULL(manager);
   manager->AddFuncGraph(bprop_graph);
-  auto after_opt_bg = pipeline::OptGradGraphPass(resource);
+  auto after_opt_bg = pipeline::BpropGraphFinalOptPass(resource);
   PyNativeAlgo::Common::DumpGraphIR("after_final_opt.ir", after_opt_bg);
   return after_opt_bg;
 }

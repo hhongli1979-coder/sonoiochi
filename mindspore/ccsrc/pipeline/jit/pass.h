@@ -56,6 +56,7 @@ FuncGraphPtr PrimBpOptPassStep2(const opt::irpass::OptimizeIRPassLib &irpass, co
                                 const std::vector<bool> &need_grad_flags);
 FuncGraphPtr BpropGraphFinalOptPass(const ResourcePtr &resource);
 FuncGraphPtr OptGradGraphPass(const ResourcePtr &resource);
+FuncGraphPtr OptMsFunctionGradGraphPass(const ResourcePtr &resource);
 }  // namespace pipeline
 }  // namespace mindspore
 

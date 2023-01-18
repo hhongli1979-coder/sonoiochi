@@ -59,6 +59,7 @@ struct GradParam {
   bool grad_by_value{true};
   bool use_dynamic_shape_process{false};
   bool out_used_in_bporp_graph{false};
+  bool is_ms_function{false};
   // For pass graph cache key
   std::string graph_cache_key;
 };
@@ -150,7 +151,6 @@ class AutoGradCellImpl {
   bool KPynativeOp(const GradParamPtr &grad_param);
   // Reverse connect ms_function or higher order sub bprop funcgraph
   bool KPynativeWithFProp(const GradParamPtr &grad_param);
-  CNodePtr GetBPropFromFProp(const GradParamPtr &grad_param, const AnfNodePtrList &args, AnfNodePtr *const tape_dout);
   // Update top cell output, record last_node
   void UpdateOutputNodeOfTopCell(const AnfNodePtr &output_node, const ValuePtr &sens_out);
   // Build a back propagate funcgraph, each cnode in primal funcgraph is replaced by value node or formal cnode, so it
@@ -171,6 +171,10 @@ class AutoGradCellImpl {
   // Flag for ms_funtcion and high order
   bool need_do_manager_replace_{false};
 
+  CNodePtr GetBpropCNode(const GradParamPtr &grad_param, const AnfNodePtrList &args, AnfNodePtr *const tape_dout);
+  CNodePtr GetBPropFromExpander(const GradParamPtr &grad_param, const AnfNodePtrList &args,
+                                AnfNodePtr *const tape_dout);
+  CNodePtr GetBPropFromFProp(const GradParamPtr &grad_param, const AnfNodePtrList &args, AnfNodePtr *const tape_dout);
   FuncGraphPtr GradFuncGraph(const GradParamPtr &grad_param);
   void GradGraphByExpander(const GradParamPtr &grad_param);
   ValuePtrList GetInputArgs(const GradParamPtr &grad_param, const CNodePtr &cnode,

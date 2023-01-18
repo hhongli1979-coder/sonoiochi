@@ -291,6 +291,7 @@ CNodePtr MsFunction::MakeAdjointForMsFunction(const FrontendOpRunInfoPtr &op_run
   auto auto_grad_cell_ptr = top_cell->auto_grad_cell_ptr();
   auto grad_param = std::make_shared<ad::GradParam>(ms_function_cnode, op_run_info->input_value, op_run_info->out_value,
                                                     grad_graph, !top_cell->is_high_order_top_cell());
+  grad_param->is_ms_function = true;
   grad_param->graph_cache_key = op_run_info->op_info;
   grad_param->use_dynamic_shape_process = grad_executor->use_dynamic_shape_process();
   {

@@ -188,6 +188,18 @@ bool IsZerosLikeNode(const AnfNodePtr &node) {
   return false;
 }
 
+FuncGraphPtr OptimizeBpropBuilder(const FuncGraphPtr &bprop_func_graph) {
+  pynative::PyNativeAlgo::Common::DumpGraphIR("bprop_builder_before_opt.ir", bprop_func_graph);
+  pipeline::ResourcePtr resource = std::make_shared<pipeline::Resource>();
+  resource->set_func_graph(bprop_func_graph);
+  auto manager = resource->manager();
+  MS_EXCEPTION_IF_NULL(manager);
+  manager->AddFuncGraph(bprop_func_graph);
+  auto after_opt_bg = pipeline::OptMsFunctionGradGraphPass(resource);
+  pynative::PyNativeAlgo::Common::DumpGraphIR("bprop_builder_after_opt.ir", after_opt_bg);
+  return after_opt_bg;
+}
+
 bool IsOutputBothEmpty(const AnfNodePtr &inputs_grad, const AnfNodePtr &weights_grad) {
   if (!inputs_grad->isa<CNode>() || !weights_grad->isa<CNode>()) {
     return false;
@@ -396,11 +408,11 @@ bool AutoGradCellImpl::KPynativeWithFProp(const GradParamPtr &grad_param) {
       v_node->set_abstract(grad_param->op_args[i]->ToAbstract()->Broaden());
       (void)args_node_list.emplace_back(v_node);
     }
-    bprop_cnode = GetBPropFromFProp(grad_param, args_node_list, &dout);
+    bprop_cnode = GetBpropCNode(grad_param, args_node_list, &dout);
   } else {
     k_node = BuildKNode(grad_param);
     BuildKNodeListFromPrimalCNode(grad_param->cnode, grad_param->op_args, &args_node_list);
-    bprop_cnode = GetBPropFromFProp(grad_param, args_node_list, &dout);
+    bprop_cnode = GetBpropCNode(grad_param, args_node_list, &dout);
   }
   auto fn = std::make_shared<FunctionNode>(ad_param_->tape_, dout);
   auto variable_adjoint = std::make_shared<VariableAdjoint>(fn, grad_param->out);
@@ -419,8 +431,17 @@ bool AutoGradCellImpl::KPynativeWithFProp(const GradParamPtr &grad_param) {
   return true;
 }
 
-CNodePtr AutoGradCellImpl::GetBPropFromFProp(const GradParamPtr &grad_param, const AnfNodePtrList &args,
-                                             AnfNodePtr *const tape_dout) {
+CNodePtr AutoGradCellImpl::GetBpropCNode(const GradParamPtr &grad_param, const AnfNodePtrList &args,
+                                         AnfNodePtr *const tape_dout) {
+  MS_EXCEPTION_IF_NULL(grad_param);
+  if (grad_param->is_ms_function) {
+    return GetBPropFromFProp(grad_param, args, tape_dout);
+  }
+  return GetBPropFromExpander(grad_param, args, tape_dout);
+}
+
+CNodePtr AutoGradCellImpl::GetBPropFromExpander(const GradParamPtr &grad_param, const AnfNodePtrList &args,
+                                                AnfNodePtr *const tape_dout) {
   auto ad_graph = GradFuncGraph(grad_param);
   AnfNodePtrList bprop_inputs(args.begin(), args.end());
 
@@ -432,6 +453,47 @@ CNodePtr AutoGradCellImpl::GetBPropFromFProp(const GradParamPtr &grad_param, con
   auto get_bprop = ad_param_->tape_->NewCNode(bprop_inputs);
   // tape_dout is set by next op
   AddUser(*tape_dout, get_bprop, bprop_inputs.size() - 1);
+  return get_bprop;
+}
+
+CNodePtr AutoGradCellImpl::GetBPropFromFProp(const GradParamPtr &grad_param, const AnfNodePtrList &args,
+                                             AnfNodePtr *const tape_dout) {
+  // Wrap tuple_getitem(fprop_app, 1) in a FuncGraph and optimize it;
+  auto bprop_builder = std::make_shared<FuncGraph>();
+  bprop_builder->debug_info()->set_name("bprop_builder");
+
+  AnfNodePtrList fprop_app_inputs{NewValueNode(grad_param->fg)};
+  AnfNodePtrList bprop_builder_inputs;
+  for (const auto &arg : args) {
+    auto param = bprop_builder->add_parameter();
+    param->set_abstract(arg->abstract());
+    (void)fprop_app_inputs.emplace_back(param);
+    (void)bprop_builder_inputs.emplace_back(arg);
+  }
+  auto fprop_app = bprop_builder->NewCNode(fprop_app_inputs);
+  auto get_bprop =
+    bprop_builder->NewCNode({NewValueNode(prim::kPrimTupleGetItem), fprop_app, NewValueNode(static_cast<int64_t>(1))});
+
+  // Get bprop from fprop_fg, it is 2th output of fprop_fg
+  AnfNodePtrList node_list{get_bprop};
+  auto dout = bprop_builder->add_parameter();
+  MS_EXCEPTION_IF_NULL(grad_param->out);
+  dout->set_abstract(grad_param->out->ToAbstract()->Broaden());
+  (void)node_list.emplace_back(dout);
+  auto call_bprop = bprop_builder->NewCNode(node_list);
+  bprop_builder->set_output(call_bprop);
+
+  // Call pass for optimize graph, such as inline
+  auto after_opt_fg = OptimizeBpropBuilder(bprop_builder);
+
+  // Call by tape_
+  MS_EXCEPTION_IF_NULL(tape_dout);
+  *tape_dout = BuildZerosLikeNode(ad_param_->tape_, grad_param->out);
+  (void)bprop_builder_inputs.emplace_back(*tape_dout);
+  (void)bprop_builder_inputs.insert(bprop_builder_inputs.cbegin(), NewValueNode(after_opt_fg));
+  get_bprop = ad_param_->tape_->NewCNode(bprop_builder_inputs);
+  // tape_dout is set by next op
+  AddUser(*tape_dout, get_bprop, bprop_builder_inputs.size() - 1);
   return get_bprop;
 }
 

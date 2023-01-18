@@ -168,9 +168,8 @@ AbstractBasePtr InferOperation::GetAbstractByValue(const ValuePtr &value, size_t
   MS_EXCEPTION_IF_NULL(value);
   const auto &abs = value->ToAbstract();
   if (!marked_const) {
-    SetAnyValue(abs);
     if (value->isa<tensor::Tensor>() || value->isa<mindspore::Type>()) {
-      node_abs_cache_[input_id] = abs;
+      SetNodeAbsCacheById(input_id, abs);
     }
   }
   return abs;
@@ -271,8 +270,7 @@ std::vector<bool> InferOperation::CheckPrimitiveConstFlag(const FrontendOpRunInf
 }
 
 void InferOperation::SetNodeAbsCacheByValue(const FrontendOpRunInfoPtr &op_run_info) {
-  SetAnyValue(op_run_info->base_op_run_info.abstract);
-  node_abs_cache_[op_run_info->out_value_id] = op_run_info->base_op_run_info.abstract;
+  SetNodeAbsCacheById(op_run_info->out_value_id, op_run_info->base_op_run_info.abstract);
   // If value is a `value tuple` or `value list`, cache the abstract of each element value.
   if (op_run_info->out_value->isa<ValueSequence>()) {
     const auto &seq_value = op_run_info->out_value->cast<ValueSequencePtr>();
@@ -288,13 +286,8 @@ void InferOperation::SetNodeAbsCacheByValue(const FrontendOpRunInfoPtr &op_run_i
       return;
     }
     for (size_t i = 0; i < num; ++i) {
-      node_abs_cache_[PyNativeAlgo::Common::GetIdByValue(value_elems[i])] = abs_elems[i];
+      SetNodeAbsCacheById(PyNativeAlgo::Common::GetIdByValue(value_elems[i]), abs_elems[i]);
     }
-  }
-  // If Just call run op and have no cell or function running, node_abs_cache_ will not be clear.
-  // So, set a threshold for clear it.
-  if (only_single_op_run_ && node_abs_cache_.size() > kCacheThreshold) {
-    node_abs_cache_.clear();
   }
 }
 
@@ -305,11 +298,16 @@ void InferOperation::SaveSpecifiedOutputToCache(const std::string &op_name, cons
   }
   // BatchNormal forward only use first output
   if (op_name == kBatchNormOpName) {
-    node_abs_cache_[PyNativeAlgo::Common::GetIdByValue(value_list[0])] = abs_list[0];
+    SetNodeAbsCacheById(PyNativeAlgo::Common::GetIdByValue(value_list[0]), abs_list[0]);
   }
 }
 
 void InferOperation::SetNodeAbsCacheById(const std::string &id, const abstract::AbstractBasePtr &abs) {
+  // If Just call run op and have no cell or function running, node_abs_cache_ will not be clear.
+  // So, set a threshold for clear it.
+  if (only_single_op_run_ && node_abs_cache_.size() > kCacheThreshold) {
+    node_abs_cache_.clear();
+  }
   SetAnyValue(abs);
   node_abs_cache_[id] = abs;
 }

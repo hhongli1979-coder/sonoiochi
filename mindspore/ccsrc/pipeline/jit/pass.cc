@@ -238,6 +238,40 @@ FuncGraphPtr BpropGraphFinalOptPass(const ResourcePtr &resource) {
   return func_graph;
 }
 
+FuncGraphPtr OptMsFunctionGradGraphPass(const ResourcePtr &resource) {
+  opt::irpass::OptimizeIRPassLib irpass;
+  opt::OptPassConfig grad_graph_opt = opt::OptPassConfig({
+    irpass.inline_,
+    irpass.tuple_list_get_set_item_eliminator_,
+    irpass.tuple_list_get_item_eliminator_,
+    irpass.tuple_list_set_item_eliminator_,
+    irpass.depend_value_elim_,
+    irpass.reshape_eliminate_,
+    irpass.switch_simplify_,
+    irpass.addn_zero_filter_,
+    irpass.ad_related_special_op_eliminate_,
+  });
+  opt::OptPassConfig fill_zeros_like = opt::OptPassConfig{irpass.zero_like_fill_zero_};
+  OptPassGroupMap map({
+    {"ad_final_opt", grad_graph_opt},
+    {"zeros_like", fill_zeros_like},
+  });
+
+  (void)map.emplace_back(std::make_pair("renormalize", opt::OptPassConfig::Renormalize()));
+  opt::OptPassConfig real_op_eliminate = opt::OptPassConfig{irpass.real_op_eliminate_};
+  (void)map.emplace_back(std::make_pair("real_op_eliminate", real_op_eliminate));
+  MS_EXCEPTION_IF_NULL(resource);
+  auto bprop_graph_final_opt = opt::Optimizer::MakeOptimizer("grad_graph_opt", resource, map);
+  auto func_graph = resource->func_graph();
+  MS_EXCEPTION_IF_NULL(func_graph);
+  WITH(MsProfile::GetProfile()->Step("bprop_graph_final_opt"))[&bprop_graph_final_opt, &func_graph]() {
+    func_graph = bprop_graph_final_opt->step(func_graph, true);
+  };
+  func_graph = LiftingClone(func_graph);
+  //  Validate(func_graph);
+  return func_graph;
+}
+
 FuncGraphPtr OptGradGraphPass(const ResourcePtr &resource) {
   opt::irpass::OptimizeIRPassLib irpass;
   opt::OptPassConfig grad_graph_opt = opt::OptPassConfig({

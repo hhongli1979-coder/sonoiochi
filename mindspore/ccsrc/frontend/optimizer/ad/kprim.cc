@@ -406,7 +406,7 @@ void KPrim::TransformArgsForFuncGraph(const FuncGraphManagerPtr &mng, const Func
       // Notes: No need to replace p with transf_p as the only use of p is here.
       // If extra_node in bprop_fg use p as free variable, a replacement of p is required here.
       // This replacement will make the usage of p in current_primal_fg got replaced with transf_p
-      // of outer. outer will be released after it is being cloned to fg, so the func_graph_
+      // of outer. outer will be released after it is being cloned to fprop_fg, so the func_graph_
       // in transf_p will be nullptr.
       // So the RULE is DONT tamper the current_primal_fg;
       transf_args->push_back(transf_p);
