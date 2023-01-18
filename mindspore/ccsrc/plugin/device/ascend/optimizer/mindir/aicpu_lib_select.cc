@@ -80,7 +80,6 @@ const AnfNodePtr AICpuLibSelectPass::Process(const FuncGraphPtr &graph, const An
                                                                mindspore::kMedianOpName,
                                                                mindspore::kMedianGradOpName,
                                                                mindspore::kNMSWithMaskOpName,
-                                                               mindspore::kReduceSumOpName,
                                                                mindspore::kFFTWithSizeOpName,
                                                                mindspore::kHistogramDOpName,
                                                                mindspore::kIm2colOpName,
