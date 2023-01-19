@@ -1824,7 +1824,7 @@ bool AnfAlgo::IsDynamicSequence(const AnfNodePtr &node) {
 
     const auto &sequence_abstract = abstract->cast<abstract::AbstractSequencePtr>();
     MS_EXCEPTION_IF_NULL(sequence_abstract);
-    return sequence_abstract->dynamic_len();
+    return sequence_abstract->dynamic_len() || sequence_abstract->dynamic_len_element_abs() != nullptr;
   };
 
   // Check if the node is dynamic sequence by sign in node, in cnode it is an attr in primitive, in parameter, it is
