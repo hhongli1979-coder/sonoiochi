@@ -584,16 +584,13 @@ size_t RealInputIdxToOpInfoIdx(const AnfNodePtr &anf_node, size_t real_input_ind
   return ret;
 }
 
-void TbeJsonCreator::GenInputConstValue(const AnfNodePtr &anf_node, const AnfNodePtr &input_node, size_t op_info_index,
-                                        bool is_fold, nlohmann::json *input_desc) const {
+void TbeJsonCreator::GenInputConstValue(const AnfNodePtr &anf_node, size_t real_input_index,
+                                        nlohmann::json *input_desc) const {
   MS_EXCEPTION_IF_NULL(anf_node);
   MS_EXCEPTION_IF_NULL(input_desc);
-  MS_EXCEPTION_IF_NULL(input_node);
   auto cnode = anf_node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(cnode);
-  if (!is_fold) {
-    op_info_index = RealInputIdxToOpInfoIdx(anf_node, op_info_index);
-  }
+  auto op_info_index = RealInputIdxToOpInfoIdx(anf_node, real_input_index);
   auto op_name = common::AnfAlgo::GetCNodeName(cnode);
   auto op_info_ptr = tbe::TbeDynamicShapeUtil::FindOp(op_name, cnode);
   MS_EXCEPTION_IF_NULL(op_info_ptr);
@@ -603,7 +600,11 @@ void TbeJsonCreator::GenInputConstValue(const AnfNodePtr &anf_node, const AnfNod
   if (value_depend.empty() || value_depend == kIgnored) {
     return;
   }
-
+  auto input_node = cnode->inputs()[real_input_index + 1];
+  if (common::AnfAlgo::CheckPrimitiveType(input_node, prim::kPrimDepend)) {
+    input_node = common::AnfAlgo::VisitKernel(input_node, 0).first;
+  }
+  MS_EXCEPTION_IF_NULL(input_node);
   if (input_node->isa<ValueNode>()) {
     MS_LOG(DEBUG) << "Const Input value node info : " << GetValueNode(input_node)->ToString();
     auto value_node = input_node->cast<ValueNodePtr>();
@@ -619,7 +620,7 @@ void TbeJsonCreator::GenInputConstValue(const AnfNodePtr &anf_node, const AnfNod
       ParseConstValue(value, input_desc);
     }
   } else {
-    MS_LOG(DEBUG) << "The operator " << anf_node->fullname_with_scope() << "'s input" << op_info_index
+    MS_LOG(DEBUG) << "The operator " << anf_node->fullname_with_scope() << "'s input" << real_input_index
                   << "'s value depend is " << value_depend << ", but its input node is a " << input_node->type_name()
                   << ", not a value node.";
   }

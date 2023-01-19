@@ -190,12 +190,7 @@ bool FusionBuildTbeJsonCreator::GenInputsJson(const AnfNodePtr &anf_node, nlohma
     auto kernel_idx = common::AnfAlgo::VisitKernel(input, 0);
     nlohmann::json input_desc;
     GenDescJson(kernel_idx.first, kernel_idx.second, kernel_idx.second, &input_desc);
-    if (common::AnfAlgo::CheckPrimitiveType(input, prim::kPrimDepend)) {
-      GenInputConstValue(anf_node, kernel_idx.first, i - 1, false, &input_desc);
-    } else {
-      GenInputConstValue(anf_node, input, i - 1, false, &input_desc);
-    }
-
+    GenInputConstValue(anf_node, i - 1, &input_desc);
     if (is_dynamic_input) {
       input_desc[kJDynIndex] = (i - 1);
     }

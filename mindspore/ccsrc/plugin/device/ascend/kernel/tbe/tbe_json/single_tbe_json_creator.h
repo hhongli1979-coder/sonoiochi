@@ -31,8 +31,7 @@ class SingleTbeJsonCreator : public TbeJsonCreator {
   bool GenOpListJson(const AnfNodePtr &anf_node, std::vector<nlohmann::json> *op_list_json);
   void GenDataJson(const AnfNodePtr &anf_node, const nlohmann::json &compute_json,
                    std::vector<nlohmann::json> *op_list_json) const;
-  virtual void GenInputDescJson(const AnfNodePtr &anf_node, const AnfNodePtr &maketuple_node, size_t node_input_index,
-                                size_t maketuple_input_index, nlohmann::json *input_desc);
+  virtual void GenInputDescJson(const AnfNodePtr &anf_node, size_t real_input_index, nlohmann::json *input_desc);
   bool AssignInputsJson(const AnfNodePtr &anf_node, const std::vector<nlohmann::json> &inputs_desc,
                         const std::vector<size_t> &inputs_tensor_num, const std::vector<OpIOInfoPtr> &inputs_ptr,
                         std::vector<nlohmann::json> *inputs_json) const;
@@ -53,8 +52,7 @@ class SelectTbeJsonCreator : public SingleTbeJsonCreator {
                                nlohmann::json *attrs_json) override;
   void GenDescJson(const AnfNodePtr &anf_node, size_t node_out_idx, size_t desc_output_idx,
                    nlohmann::json *output_desc) override;
-  void GenInputDescJson(const AnfNodePtr &anf_node, const AnfNodePtr &maketuple_node, size_t node_input_index,
-                        size_t maketuple_input_index, nlohmann::json *input_desc) override;
+  void GenInputDescJson(const AnfNodePtr &anf_node, size_t real_input_index, nlohmann::json *input_desc) override;
 };
 class BuildTbeJsonCreator : public SingleTbeJsonCreator {
  public:

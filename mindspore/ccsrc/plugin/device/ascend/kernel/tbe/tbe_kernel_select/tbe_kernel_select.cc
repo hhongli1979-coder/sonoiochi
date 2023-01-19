@@ -375,46 +375,10 @@ bool TbeKernelSelect::TbeCheckSupported(const KernelBuildInfoPtr &kernel_build_i
   // replace kernel_info with current kernel info
   auto kernel_build_info_tmp = AnfAlgo::GetSelectKernelBuildInfo(cnode_ptr_);
   AnfAlgo::SetSelectKernelBuildInfo(kernel_build_info, cnode_ptr_.get());
-
-  size_t real_input_num = common::AnfAlgo::GetInputTensorNum(cnode_ptr_);
-  std::vector<KernelBuildInfoPtr> kernel_build_info_tmp_maketuple = {};
-  for (size_t i = 0; i < real_input_num; i++) {
-    auto input_node = common::AnfAlgo::GetInputNode(cnode_ptr_, i);
-    if (common::AnfAlgo::CheckPrimitiveType(input_node, prim::kPrimMakeTuple)) {
-      auto input_cnode = input_node->cast<CNodePtr>();
-      MS_EXCEPTION_IF_NULL(input_cnode);
-      for (size_t j = 0; j < common::AnfAlgo::GetInputTensorNum(input_cnode); ++j) {
-        auto tuple_input_node = common::AnfAlgo::GetInputNode(input_cnode, j);
-        kernel_build_info_tmp_maketuple.push_back(AnfAlgo::GetSelectKernelBuildInfo(tuple_input_node));
-        KernelBuildInfoPtr tuple_input_build_info = std::make_shared<KernelBuildInfo>();
-        tuple_input_build_info->SetOutputsFormat(kernel_build_info->GetAllInputFormats());
-        tuple_input_build_info->SetOutputsDeviceType(kernel_build_info->GetAllInputDeviceTypes());
-        AnfAlgo::SetSelectKernelBuildInfo(tuple_input_build_info, tuple_input_node.get());
-      }
-    }
-  }
-
-  // check supported
   auto &build_manager = kernel::ascend::TbeKernelCompileManager::GetInstance();
   auto ret =
     HostCheck::CheckValidDeviceShape(cnode_ptr_) && build_manager.TbeOpCheckSupported(cnode_ptr_, &kernel_json_);
-
-  // set back origin kernel_build_info
   AnfAlgo::SetSelectKernelBuildInfo(kernel_build_info_tmp, cnode_ptr_.get());
-  size_t node_index = 0;
-  for (size_t i = 0; i < real_input_num; i++) {
-    auto input_node = common::AnfAlgo::GetInputNode(cnode_ptr_, i);
-    if (common::AnfAlgo::CheckPrimitiveType(input_node, prim::kPrimMakeTuple)) {
-      auto input_cnode = input_node->cast<CNodePtr>();
-      MS_EXCEPTION_IF_NULL(input_cnode);
-      for (size_t j = 0; j < common::AnfAlgo::GetInputTensorNum(input_cnode); ++j) {
-        auto tuple_input_node = common::AnfAlgo::GetInputNode(input_cnode, j);
-        AnfAlgo::SetSelectKernelBuildInfo(kernel_build_info_tmp_maketuple[node_index], tuple_input_node.get());
-        node_index++;
-      }
-    }
-  }
-
   return ret;
 }
 
