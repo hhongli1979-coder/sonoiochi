@@ -383,24 +383,51 @@ void KernelPack::ParseArgsRemap(const std::string &key, const nlohmann::json &js
   }
 }
 
+void KernelPack::ParseGlogbleWorkSpace(const std::string &key, const nlohmann::json &js,
+                                       KernelJsonInfo *kernel_json_info) {
+  MS_EXCEPTION_IF_NULL(kernel_json_info);
+  if (js.find(key) == js.end()) {
+    return;
+  }
+  try {
+    auto globalWorkspace = js.at(key);
+    if (globalWorkspace.find("size") == globalWorkspace.end() &&
+        globalWorkspace.find("type") == globalWorkspace.end()) {
+      MS_LOG(WARNING) << "'size' and 'type' ars necessary in globleWorkspace, but not found. " << js.dump(indent);
+      return;
+    }
+    if (globalWorkspace.find("size") != globalWorkspace.end()) {
+      kernel_json_info->global_workspace.size = globalWorkspace.at("size");
+    }
+    if (globalWorkspace.find("type") != globalWorkspace.end()) {
+      kernel_json_info->global_workspace.type = globalWorkspace.at("type");
+    }
+    kernel_json_info->global_workspace.is_overflow = true;
+  } catch (std::exception &e) {
+    MS_LOG(ERROR) << "Parse json value failed, jsong is:" + js.dump() + ", error info: " << e.what();
+  }
+}
+
 void KernelPack::ParseKernelJson(const nlohmann::json &js) {
   using KernelJsonParser = std::function<void(const std::string &, const nlohmann::json &, KernelJsonInfo *)>;
-  const std::map<std::string, KernelJsonParser> kernel_json_map = {{"magic", ParseMagic},
-                                                                   {"blockDim", ParseBlockDim},
-                                                                   {"kernelName", ParseKernelName},
-                                                                   {"binFileName", ParseBinFileName},
-                                                                   {"binFileSuffix", ParseBinFileSuffix},
-                                                                   {"core_type", ParseCoreType},
-                                                                   {"taskRation", ParseTaskRatio},
-                                                                   {"workspace", ParseWorkSpace},
-                                                                   {"parameters", ParseParameters},
-                                                                   {"opParaSize", ParseOpParaSize},
-                                                                   {"sha256", ParseSHA256},
-                                                                   {"KBHit", ParseKBHit},
-                                                                   {"kernelList", ParseKernelList},
-                                                                   {"modeInArgsFirstField", ParseModeInArgsFirstField},
-                                                                   {"batchBindOnly", ParseBatchBindOnly},
-                                                                   {"args_remap", ParseArgsRemap}};
+  const std::map<std::string, KernelJsonParser> kernel_json_map = {
+    {"magic", ParseMagic},
+    {"blockDim", ParseBlockDim},
+    {"kernelName", ParseKernelName},
+    {"binFileName", ParseBinFileName},
+    {"binFileSuffix", ParseBinFileSuffix},
+    {"core_type", ParseCoreType},
+    {"taskRation", ParseTaskRatio},
+    {"workspace", ParseWorkSpace},
+    {"parameters", ParseParameters},
+    {"opParaSize", ParseOpParaSize},
+    {"sha256", ParseSHA256},
+    {"KBHit", ParseKBHit},
+    {"kernelList", ParseKernelList},
+    {"modeInArgsFirstField", ParseModeInArgsFirstField},
+    {"batchBindOnly", ParseBatchBindOnly},
+    {"args_remap", ParseArgsRemap},
+    {"globalworkspace_spec_workspace", ParseGlogbleWorkSpace}};
   auto iter = kernel_json_map.begin();
   while (iter != kernel_json_map.end()) {
     iter->second(iter->first, js, &kernel_json_info_);

@@ -738,7 +738,11 @@ CNodePtr KernelAdjust::CreateNPUGetFloatStatus(const std::shared_ptr<session::Ke
                                                const CNodePtr &npu_alloc_cnode) const {
   MS_EXCEPTION_IF_NULL(kernel_graph_ptr);
   MS_EXCEPTION_IF_NULL(npu_alloc_cnode);
-  auto npu_get_primitive = std::make_shared<Primitive>(kNPUGetFloatStatusOpName);
+  auto disable_npu_v3_overflow = common::GetEnv("MS_DISABLE_NPU_V3_OVERFLOW");
+  auto npu_get_primitive = std::make_shared<Primitive>(kNPUGetFloatStatusV3OpName);
+  if (!disable_npu_v3_overflow.empty() && disable_npu_v3_overflow == "1") {
+    npu_get_primitive = std::make_shared<Primitive>(kNPUGetFloatStatusOpName);
+  }
   std::vector<AnfNodePtr> npu_get_inputs = {NewValueNode(npu_get_primitive), npu_alloc_cnode};
   auto npu_get_cnode = kernel_graph_ptr->NewCNode(npu_get_inputs);
   MS_EXCEPTION_IF_NULL(npu_get_cnode);
@@ -761,7 +765,11 @@ CNodePtr KernelAdjust::CreateNPUClearStatus(const std::shared_ptr<session::Kerne
                                             const CNodePtr &npu_alloc_cnode) const {
   MS_EXCEPTION_IF_NULL(kernel_graph_ptr);
   MS_EXCEPTION_IF_NULL(npu_alloc_cnode);
-  auto npu_clear_primitive = std::make_shared<Primitive>(kNPUClearFloatStatusOpName);
+  auto disable_npu_v3_overflow = common::GetEnv("MS_DISABLE_NPU_V3_OVERFLOW");
+  auto npu_clear_primitive = std::make_shared<Primitive>(kNPUClearFloatStatusV3OpName);
+  if (!disable_npu_v3_overflow.empty() && disable_npu_v3_overflow == "1") {
+    npu_clear_primitive = std::make_shared<Primitive>(kNPUClearFloatStatusOpName);
+  }
   std::vector<AnfNodePtr> npu_clear_inputs = {NewValueNode(npu_clear_primitive), npu_alloc_cnode};
   auto npu_clear_cnode = kernel_graph_ptr->NewCNode(npu_clear_inputs);
   MS_EXCEPTION_IF_NULL(npu_clear_cnode);

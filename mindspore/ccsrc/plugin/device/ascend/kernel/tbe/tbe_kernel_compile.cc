@@ -32,6 +32,7 @@
 #include "plugin/device/ascend/kernel/tbe/tbe_utils.h"
 #include "plugin/device/ascend/kernel/tbe/tbe_kernel_mod.h"
 #include "plugin/device/ascend/kernel/tbe/dynamic_tbe_kernel_mod.h"
+#include "plugin/device/ascend/kernel/tbe/npu_v3_kernel_mod.h"
 #include "plugin/device/ascend/kernel/tbe/tbe_convert_utils.h"
 #include "backend/common/session/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
@@ -555,18 +556,52 @@ void TbeKernelCompileManager::Query(const std::string &type) {
   }
 }
 
+void TbeKernelCompileManager::GenNpuV3KernelMod(const CNodePtr &node, std::vector<CNodePtr> &success_nodes,
+                                                std::vector<CNodePtr> &failed_nodes) {
+  auto op_name = common::AnfAlgo::GetCNodeName(node);
+  auto full_name = node->fullname_with_scope();
+  auto json_name = full_name_to_json_name_[full_name];
+  auto kernel_pack = tbe::TbeUtils::SearchCache(json_name, false);
+  if (kernel_pack == nullptr) {
+    auto *bin_map = tbe::KernelMeta::GetInstance();
+    MS_EXCEPTION_IF_NULL(bin_map);
+    kernel_pack = bin_map->SearchInFile(json_name);
+    if (kernel_pack == nullptr) {
+      MS_LOG(INFO) << "Can not find .json file or the .o file for op:" << json_name << trace::DumpSourceLines(node);
+      (void)failed_nodes.emplace_back(node);
+      return;
+    }
+  }
+  auto kernel_info_json = kernel_pack->kernel_json_info();
+  std::shared_ptr<TbeKernelMod> kernel_mod_ptr = std::make_shared<NpuV3KernelMod>(kernel_pack, node);
+  MS_EXCEPTION_IF_NULL(kernel_mod_ptr);
+  constexpr size_t io_byte_size = 512;
+  const std::vector<size_t> size_list = {io_byte_size};
+  kernel_mod_ptr->SetInputSizeList(size_list);
+  kernel_mod_ptr->SetOutputSizeList(size_list);
+  kernel_mod_ptr->SetWorkspaceSizeList(kernel_info_json.workspaces);
+  AnfAlgo::SetKernelMod(kernel_mod_ptr, node.get());
+  (void)success_nodes.emplace_back(node);
+}
+
 std::pair<std::vector<CNodePtr>, std::vector<CNodePtr>> TbeKernelCompileManager::GenKernelMod(
   const std::vector<CNodePtr> &node_list) {
   MS_LOG(INFO) << "Gen kernel mod start!";
-  std::vector<CNodePtr> success_node;
-  std::vector<CNodePtr> failed_node;
+  std::vector<CNodePtr> success_nodes;
+  std::vector<CNodePtr> failed_nodes;
 
   for (auto &node : node_list) {
     MS_EXCEPTION_IF_NULL(node);
     if (AnfAlgo::GetKernelMod(node) != nullptr) {
-      (void)success_node.emplace_back(node);
+      (void)success_nodes.emplace_back(node);
       continue;  // kernel mod already exist, continue;
     }
+    auto op_name = common::AnfAlgo::GetCNodeName(node);
+    if (op_name == kNPUClearFloatStatusV3OpName || op_name == kNPUGetFloatStatusV3OpName) {
+      GenNpuV3KernelMod(node, success_nodes, failed_nodes);
+      continue;
+    }
+
     auto full_name = node->fullname_with_scope();
     if (common::AnfAlgo::HasNodeAttr(kAttrOriFusionName, node)) {
       full_name = common::AnfAlgo::GetNodeAttr<std::string>(node, kAttrOriFusionName);
@@ -579,7 +614,7 @@ std::pair<std::vector<CNodePtr>, std::vector<CNodePtr>> TbeKernelCompileManager:
       kernel_pack = bin_map->SearchInFile(json_name);
       if (kernel_pack == nullptr) {
         MS_LOG(INFO) << "Can not find .json file or the .o file for op:" << json_name << trace::DumpSourceLines(node);
-        (void)failed_node.emplace_back(node);
+        (void)failed_nodes.emplace_back(node);
         continue;
       }
     }
@@ -600,10 +635,10 @@ std::pair<std::vector<CNodePtr>, std::vector<CNodePtr>> TbeKernelCompileManager:
     kernel_mod_ptr->SetOutputSizeList(iter->second.output_size_list);
     kernel_mod_ptr->SetWorkspaceSizeList(kernel_info_json.workspaces);
     AnfAlgo::SetKernelMod(kernel_mod_ptr, node.get());
-    (void)success_node.emplace_back(node);
+    (void)success_nodes.emplace_back(node);
   }
   MS_LOG(INFO) << "Gen kernel mod end!";
-  return std::make_pair(success_node, failed_node);
+  return std::make_pair(success_nodes, failed_nodes);
 }
 
 void TbeKernelCompileManager::UpdateFusionTypeAndOutputDataDesc(const std::vector<CNodePtr> &nodes) {
