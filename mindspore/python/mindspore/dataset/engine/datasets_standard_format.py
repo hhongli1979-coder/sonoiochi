@@ -31,6 +31,7 @@ from .datasets import UnionBaseDataset, SourceDataset, MappableDataset, Shuffle,
     shuffle_to_shuffle_mode, shuffle_to_bool
 from .datasets_user_defined import GeneratorDataset
 from .obs.obs_mindrecord_dataset import MindRecordFromOBS
+from .obs.config_loader import config
 from .validators import check_csvdataset, check_minddataset, check_tfrecorddataset, check_obsminddataset
 
 
@@ -55,7 +56,7 @@ class CSVDataset(SourceDataset, UnionBaseDataset):
         column_names (list[str], optional): List of column names of the dataset. Default: None. If this
             is not provided, infers the column_names from the first row of CSV file.
         num_samples (int, optional): The number of samples to be included in the dataset.
-            Default: None, will include all images.
+            Default: None, will include all samples.
         num_parallel_workers (int, optional): Number of workers to read the data.
             Default: None, number set in the config.
         shuffle (Union[bool, Shuffle], optional): Perform reshuffling of the data every epoch.
@@ -351,7 +352,6 @@ class TFRecordDataset(SourceDataset, UnionBaseDataset):
 
 class OBSMindDataset(GeneratorDataset):
     """
-
     A source dataset that reads and parses MindRecord dataset which stored in cloud storage
     such as OBS, Minio or AWS S3.
 
@@ -432,7 +432,6 @@ class OBSMindDataset(GeneratorDataset):
                  shard_id=None,
                  shard_equal_rows=True):
 
-        from .obs.config_loader import config
         config.AK = ak
         config.SK = sk
         config.SERVER = server
