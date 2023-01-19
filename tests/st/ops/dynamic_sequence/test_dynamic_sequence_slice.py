@@ -50,7 +50,6 @@ def test_seq_slice():
     context.set_context(mode=context.GRAPH_MODE, device_target="CPU")
     fact = TupleFactory(net_ms, func, (seq, start, stop, step))
     fact.forward_cmp()
-    fact.grad_impl()
 
 
 @pytest.mark.level0

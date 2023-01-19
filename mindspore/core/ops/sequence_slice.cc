@@ -91,7 +91,7 @@ class SequenceSliceInfer : public abstract::OpInferBase {
                                     const std::vector<AbstractBasePtr> &input_args) const override {
     return SliceInferInner(primitive, input_args);
   }
-  std::set<int64_t> GetValueDependArgIndices() const override { return {2, 3, 4}; }
+  std::set<int64_t> GetValueDependArgIndices() const override { return {1, 2, 3}; }
 };
 REGISTER_PRIMITIVE_OP_INFER_IMPL(SequenceSlice, prim::kPrimSequenceSlice, SequenceSliceInfer, false);
 }  // namespace ops
