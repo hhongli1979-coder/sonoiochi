@@ -527,6 +527,8 @@ class _Reduce(PrimitiveWithCheck):
                 value = input_x.asnumpy()
                 if isinstance(axis, int):
                     pass
+                elif isinstance(axis, (Tensor, Tensor_)):
+                    axis = tuple(set(axis.asnumpy()))
                 elif axis:
                     axis = tuple(set(axis))
                 else:
