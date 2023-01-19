@@ -1093,6 +1093,47 @@ void SetAclKernelInfo(const CNodePtr &kernel_node) {
   AnfAlgo::SetSelectKernelBuildInfo(new_builder->Build(), kernel_node.get());
 }
 
+void SetDynamicInputSizeAttrBeforeKernelSelect(const CNodePtr &cnode) {
+  MS_EXCEPTION_IF_NULL(cnode);
+  if (common::AnfAlgo::CheckPrimitiveType(cnode, prim::kPrimCall) ||
+      common::AnfAlgo::CheckPrimitiveType(cnode, prim::kPrimPartial)) {
+    return;
+  }
+  if (common::AnfAlgo::HasNodeAttr(kAttrDynInputSizes, cnode)) {
+    return;
+  }
+  std::vector<int64_t> dyn_input_sizes;
+  size_t input_num = cnode->inputs().size() - 1;
+  for (size_t i = 0; i < input_num; ++i) {
+    auto input_node = common::AnfAlgo::GetInputNode(cnode, i);
+    dyn_input_sizes.push_back(kernel::CalOutputTupleSize(input_node));
+  }
+  if (std::any_of(dyn_input_sizes.begin(), dyn_input_sizes.end(), [](int64_t s) { return s >= 0; })) {
+    common::AnfAlgo::SetNodeAttr(kAttrDynInputSizes, MakeValue(dyn_input_sizes), cnode);
+  }
+}
+
+void RefreshDynamicInputSizeAttr(const CNodePtr &cnode) {
+  MS_EXCEPTION_IF_NULL(cnode);
+  if (!common::AnfAlgo::HasNodeAttr(kAttrDynInputSizes, cnode)) {
+    MS_LOG(INFO) << "Node has not set kAttrDynInputSizes yet, node: " << cnode->fullname_with_scope();
+    return;
+  }
+  std::vector<int64_t> dyn_input_sizes = common::AnfAlgo::GetNodeAttr<std::vector<int64_t>>(cnode, kAttrDynInputSizes);
+  auto input_obj_types = AnfAlgo::GetInputKernelObjectTypes(cnode);
+  size_t input_num = cnode->inputs().size() - 1;
+  for (size_t i = 0; i < input_num; ++i) {
+    if (input_obj_types[i] == kernel::KernelObjectType::TUPLE) {
+      dyn_input_sizes[i] = -1;
+    }
+  }
+  if (std::any_of(dyn_input_sizes.begin(), dyn_input_sizes.end(), [](int64_t s) { return s >= 0; })) {
+    common::AnfAlgo::SetNodeAttr(kAttrDynInputSizes, MakeValue(dyn_input_sizes), cnode);
+  } else {
+    common::AnfAlgo::EraseNodeAttr(kAttrDynInputSizes, cnode);
+  }
+}
+
 std::tuple<KernelSelectStatus, std::string, ExceptionType> SelectKernelInfoWithMsg(const CNodePtr &kernel_node,
                                                                                    KernelType kernel_type) {
   std::vector<std::shared_ptr<kernel::KernelBuildInfo>> kernel_info_list;
@@ -1102,16 +1143,18 @@ std::tuple<KernelSelectStatus, std::string, ExceptionType> SelectKernelInfoWithM
   std::tuple<KernelSelectStatus, std::string, ExceptionType> result =
     std::make_tuple(kStatusAllMatched, "", NoExceptionType);
   MS_EXCEPTION_IF_NULL(kernel_node);
-  kernel::SetDynamicInputSizeAttr(kernel_node);
+  SetDynamicInputSizeAttrBeforeKernelSelect(kernel_node);
   if (common::AnfAlgo::IsGraphKernel(kernel_node)) {
     auto func_graph = GetValueNode<FuncGraphPtr>(kernel_node->input(kAnfPrimitiveIndex));
     MS_EXCEPTION_IF_NULL(func_graph);
     SelectGraphKernelInfo(kernel_node, func_graph);
+    RefreshDynamicInputSizeAttr(kernel_node);
     return result;
   }
   if (IsPrimitiveCNode(kernel_node, prim::kPrimCallInline)) {
     opt::SelectCallInlineKernelInfo(kernel_node);
     SetTensorDeviceInfo(kernel_node);
+    RefreshDynamicInputSizeAttr(kernel_node);
     return result;
   }
   if (common::AnfAlgo::HasNodeAttr(ops::kBatchRank, kernel_node)) {
@@ -1125,6 +1168,7 @@ std::tuple<KernelSelectStatus, std::string, ExceptionType> SelectKernelInfoWithM
   if (IsPrimitiveCNode(kernel_node, prim::kPrimCustom)) {
     auto select_status = SelectCustomKernelInfo(kernel_node, &kernel_type);
     if (select_status == kStatusAllMatched) {
+      RefreshDynamicInputSizeAttr(kernel_node);
       return result;
     }
   }
@@ -1188,6 +1232,7 @@ std::tuple<KernelSelectStatus, std::string, ExceptionType> SelectKernelInfoWithM
     std::get<two>(result) = etype;
     return result;
   }
+  RefreshDynamicInputSizeAttr(kernel_node);
   SetRaiseOrReduceFlag(kernel_node, select_status);
   std::get<0>(result) = select_status;
   return result;

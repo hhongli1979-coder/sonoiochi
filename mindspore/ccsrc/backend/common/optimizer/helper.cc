@@ -1262,4 +1262,4 @@ AnfNodePtr ConvertMakeTupleInputToPlantInputs(const FuncGraphPtr &graph, const C
   return nullptr;
 }
 }  // namespace opt
-}  // namespace mindsporesh
+}  // namespace mindspore
