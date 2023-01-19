@@ -302,12 +302,17 @@ void AscendKernelExecutor::PreprocessBeforeRunSingleOpGraph(const KernelGraphPtr
   LaunchDeviceLibrary();
 }
 
-bool AscendKernelExecutor::PySyncRuning() const {
+bool AscendKernelExecutor::PySyncRuning(const CNodePtr &node) const {
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   if ((ms_context->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode) &&
       ms_context->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_SYNCHRONIZE) &&
       !res_manager_->SyncStream(kDefaultStreamIndex)) {
+    MS_LOG(ERROR) << "Kernel " << node->fullname_with_scope() << " failed, start dump data.";
+    auto node_name = node->fullname_with_scope();
+    auto path = E2eDump::GetDumpPath();
+    E2eDump::DumpInputData(node, false, path, &node_name);
+    E2eDump::DumpOutputData(node, false, path, &node_name);
     return false;
   }
   return true;
@@ -419,7 +424,7 @@ bool AscendKernelExecutor::LaunchKernel(const CNodePtr &kernel, const vector<Add
     ascend_instance->GetNodeTaskIdStreamId(kernel, graph_id, UintToInt(device_id), kernel_type);
   }
 #endif
-  return PySyncRuning();
+  return PySyncRuning(kernel);
 }
 
 bool AscendKernelExecutor::LaunchAtomicClean(const CNodePtr &node, const std::vector<AddressPtr> &workspace,

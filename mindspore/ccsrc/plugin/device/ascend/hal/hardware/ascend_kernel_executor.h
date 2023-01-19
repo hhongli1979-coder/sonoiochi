@@ -70,7 +70,7 @@ class AscendKernelExecutor : public DeprecatedKernelExecutor {
                              const std::map<CNodePtr, std::vector<CNodePtr>> &atomics_node) const;
 
   // launch
-  bool PySyncRuning() const;
+  bool PySyncRuning(const CNodePtr &node) const;
   bool MemoryCopyAsync(const CNodePtr &node, const vector<AddressPtr> &inputs, const vector<AddressPtr> &outputs) const;
   bool LaunchAtomicClean(const CNodePtr &node, const std::vector<AddressPtr> &workspace,
                          const std::vector<AddressPtr> &outputs, void *stream) const;

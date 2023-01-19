@@ -710,32 +710,9 @@ CNodePtr AscendKernelRuntime::GetErrorNodeName(uint32_t streamid, uint32_t taski
   return nullptr;
 }
 
-std::string AscendKernelRuntime::GetDumpPath() {
-  uint32_t rank_id = 0;
-  auto inst = parallel::ParallelContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(inst);
-  if (inst->parallel_mode() != parallel::kStandalone) {
-    if (!CommManager::GetInstance().GetRankID(kHcclWorldGroup, &rank_id)) {
-      MS_LOG(WARNING) << "Get rank id failed, now using the default value 0.";
-    }
-  }
-
-  auto ms_om_path = common::GetEnv("MS_OM_PATH");
-  std::string path;
-  const auto kSuffix = "/node_dump";
-  if (ms_om_path.empty()) {
-    MS_LOG(WARNING) << "The environment variable 'MS_OM_PATH' is not set, the files of node dump will save to the "
-                    << "process local path, as ./rank_id/node_dump/...";
-    path = "./rank_" + std::to_string(rank_id) + kSuffix;
-  } else {
-    path = ms_om_path + "/rank_" + std::to_string(rank_id) + kSuffix;
-  }
-  return path;
-}
-
 #ifndef ENABLE_SECURITY
 void AscendKernelRuntime::DumpTaskExceptionInfo(const session::KernelGraph & /* graph */) {
-  const std::string path = GetDumpPath();
+  const std::string path = E2eDump::GetDumpPath();
   if (access(path.c_str(), F_OK) == 0) {
     if (!DeleteDumpDir(path)) {
       MS_LOG(ERROR) << "Delete dump directory " << path << " failed";

@@ -33,6 +33,7 @@
 #include "utils/ms_context.h"
 #include "runtime/device/kernel_runtime_manager.h"
 #include "include/common/utils/config_manager.h"
+#include "include/common/utils/parallel_context.h"
 #include "utils/file_utils.h"
 #include "debug/data_dump/tensor_stat_dump.h"
 #include "abstract/utils.h"
@@ -671,5 +672,28 @@ void E2eDump::DumpParametersData(uint32_t rank_id, const Debugger *debugger) {
       DumpSingleParameterNode(item, dump_path, trans_flag, debugger);
     }
   }
+}
+
+std::string E2eDump::GetDumpPath() {
+  uint32_t rank_id = 0;
+  auto inst = parallel::ParallelContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(inst);
+  if (inst->parallel_mode() != parallel::kStandalone) {
+    if (!CommManager::GetInstance().GetRankID(kHcclWorldGroup, &rank_id)) {
+      MS_LOG(WARNING) << "Get rank id failed, now using the default value 0.";
+    }
+  }
+
+  auto ms_om_path = common::GetEnv("MS_OM_PATH");
+  std::string path;
+  const auto kSuffix = "/node_dump";
+  if (ms_om_path.empty()) {
+    MS_LOG(WARNING) << "The environment variable 'MS_OM_PATH' is not set, the files of node dump will save to the "
+                    << "process local path, as ./rank_id/node_dump/...";
+    path = "./rank_" + std::to_string(rank_id) + kSuffix;
+  } else {
+    path = ms_om_path + "/rank_" + std::to_string(rank_id) + kSuffix;
+  }
+  return path;
 }
 }  // namespace mindspore

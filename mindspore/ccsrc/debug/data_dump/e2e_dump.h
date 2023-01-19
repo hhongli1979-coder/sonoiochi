@@ -90,6 +90,8 @@ class BACKEND_EXPORT E2eDump {
 
   static bool IsMindRTKernelByKernel();
 
+  static std::string GetDumpPath();
+
  private:
   static void DumpOutput(const session::KernelGraph *graph, const std::string &dump_path, const Debugger *debugger);
 
