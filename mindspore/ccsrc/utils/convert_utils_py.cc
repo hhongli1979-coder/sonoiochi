@@ -474,7 +474,7 @@ py::object VectorRefToPyData(const VectorRef &value_list, const AbstractBasePtr 
   MS_EXCEPTION_IF_NULL(seq_abs);
   // The size of seq_abs may be larger than the size of value_list, because the backend will eliminate None.
   bool is_dynamic_len = seq_abs->dynamic_len();
-  if (is_dynamic_len) {
+  if (is_dynamic_len || seq_abs->dynamic_len_element_abs() != nullptr) {
     auto element_abs = seq_abs->dynamic_len_element_abs();
     MS_EXCEPTION_IF_NULL(element_abs); // Not consider empty yet.
     size_t ref_idx = 0;

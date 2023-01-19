@@ -358,7 +358,8 @@ size_t AnfAlgo::GetOutputNumByAbstract(const AbstractBasePtr &node_abstract) {
   size_t result = 0;
 
   if (!node_abstract->isa<abstract::AbstractSequence>() ||
-      node_abstract->cast<abstract::AbstractSequencePtr>()->dynamic_len()) {
+      node_abstract->cast<abstract::AbstractSequencePtr>()->dynamic_len() ||
+      node_abstract->cast<abstract::AbstractSequencePtr>()->dynamic_len_element_abs() != nullptr) {
     return 1;
   }
 
