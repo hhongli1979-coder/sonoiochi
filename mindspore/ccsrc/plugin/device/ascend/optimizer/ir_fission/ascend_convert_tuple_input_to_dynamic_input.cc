@@ -32,7 +32,7 @@ const BaseRef AscendConvertTupleInputToDynamicInput::DefinePattern() const {
 }
 
 const AnfNodePtr AscendConvertTupleInputToDynamicInput::Process(const FuncGraphPtr &func_graph, const AnfNodePtr &node,
-                                                          const EquivPtr &) const {
+                                                                const EquivPtr &) const {
   if (node == nullptr || !node->isa<CNode>() || !AnfUtils::IsRealKernel(node)) {
     return nullptr;
   }
@@ -40,8 +40,10 @@ const AnfNodePtr AscendConvertTupleInputToDynamicInput::Process(const FuncGraphP
   MS_EXCEPTION_IF_NULL(cnode);
   // this pass should be in front of concat_fission, pack_fission, addn_fission, since the input should be unfold before
   // this passes.
+  // the auto_monad pass should before this pass
   bool is_communication_op = common::AnfAlgo::IsCommunicationOp(node);
-  static const PrimitiveSet need_unfold_node = {prim::kPrimAddN, prim::kPrimConcatD, prim::kPrimPack};
+  static const PrimitiveSet need_unfold_node = {prim::kPrimAddN, prim::kPrimConcatD, prim::kPrimPack,
+                                                prim::kPrimCallInline};
   PrimitivePtr prim = common::AnfAlgo::GetCNodePrimitive(cnode);
   MS_EXCEPTION_IF_NULL(prim);
   if (!is_communication_op && need_unfold_node.find(prim) == need_unfold_node.end()) {
