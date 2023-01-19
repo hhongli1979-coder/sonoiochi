@@ -245,7 +245,7 @@ Status Arena::Init() {
   try {
     int64_t sz = size_in_MB_ * 1048576L;
 #ifdef WITH_BACKEND
-    if (is_cuda_malloc_) {
+    if (is_cuda_malloc_ && cuda_malloc_success_) {
       auto ms_context = MsContext::GetInstance();
       RETURN_UNEXPECTED_IF_NULL(ms_context);
       auto device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
@@ -253,6 +253,12 @@ Status Arena::Init() {
       RETURN_UNEXPECTED_IF_NULL(device_context);
       RETURN_UNEXPECTED_IF_NULL(device_context->device_res_manager_);
       ptr_ = device_context->device_res_manager_->AllocateHostMemory(sz);
+      // cudaMallocHost maybe fail in GPU env on platform wsl
+      if (ptr_ == nullptr) {
+        MS_LOG(WARNING) << "Maybe occurred cudaMallocHost error, will use host memory.";
+        ptr_ = std::shared_ptr<void>(::malloc(sz), ::free);
+	cuda_malloc_success_ = false;
+      }
     } else {
       ptr_ = std::shared_ptr<void>(::malloc(sz), ::free);
     }
@@ -267,7 +273,7 @@ Status Arena::Init() {
 }
 
 Arena::Arena(size_t val_in_MB, bool is_cuda_malloc)
-    : ptr_(nullptr), size_in_MB_(val_in_MB), is_cuda_malloc_(is_cuda_malloc) {}
+    : ptr_(nullptr), size_in_MB_(val_in_MB), is_cuda_malloc_(is_cuda_malloc), cuda_malloc_success_(true) {}
 
 Status Arena::CreateArena(std::shared_ptr<Arena> *p_ba, size_t val_in_MB, bool is_cuda_malloc) {
   RETURN_UNEXPECTED_IF_NULL(p_ba);
