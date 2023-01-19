@@ -25,6 +25,7 @@
 #include "plugin/device/ascend/kernel/akg/akg_kernel_metadata.h"
 #include "backend/common/session/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
+#include "backend/common/optimizer/helper.h"
 #include "utils/ms_context.h"
 #include "utils/trace_base.h"
 #include "kernel/common_utils.h"
@@ -155,21 +156,36 @@ void KernelQueryAll(const CNodePtr &kernel_node,
                     std::vector<std::shared_ptr<kernel::KernelBuildInfo>> *kernel_info_list) {
   MS_EXCEPTION_IF_NULL(kernel_node);
   MS_EXCEPTION_IF_NULL(kernel_info_list);
-  TbeMetadataInfo(kernel_node, kernel_info_list);
+  auto select_cnode = kernel_node;
+  auto tuple_unfold_node = opt::ConvertMakeTupleInputToPlantInputs(kernel_node->func_graph(), kernel_node);
+  if (tuple_unfold_node != nullptr) {
+    auto tuple_unfold_cnode = tuple_unfold_node->cast<CNodePtr>();
+    MS_EXCEPTION_IF_NULL(tuple_unfold_cnode);
+    select_cnode = tuple_unfold_cnode;
+    select_cnode->set_fullname_with_scope(kernel_node->fullname_with_scope());
+    MS_LOG(INFO) << "Create tuple unfold node " << tuple_unfold_node->fullname_with_scope() << ", debug string ["
+                 << tuple_unfold_node->DebugString() << "] from " << kernel_node->fullname_with_scope()
+                 << ", debug string [" << kernel_node->DebugString() << "].";
+  }
+
+  TbeMetadataInfo(select_cnode, kernel_info_list);
   if (kernel_info_list->empty()) {
-    GetRtKelInfo(kernel_node, kernel_info_list);
+    GetRtKelInfo(select_cnode, kernel_info_list);
     CheckKernelInfoListEmpty(kernel_info_list, "RT_Kernel");
   }
   if (kernel_info_list->empty()) {
-    HcclMetadataInfo(kernel_node, kernel_info_list);
+    HcclMetadataInfo(select_cnode, kernel_info_list);
     CheckKernelInfoListEmpty(kernel_info_list, "HCCL_Kernel");
   }
-  if (SelectAicpuReshapeInTaskSink(kernel_node)) {
+  if (SelectAicpuReshapeInTaskSink(select_cnode)) {
     return;
   }
   if (kernel_info_list->empty()) {
-    HostMetadataInfo(kernel_node, kernel_info_list);
+    HostMetadataInfo(select_cnode, kernel_info_list);
     CheckKernelInfoListEmpty(kernel_info_list, "HOST_Kernel");
+  }
+  if (!kernel_info_list->empty()) {
+    common::AnfAlgo::CopyNodeAttrs(select_cnode, kernel_node);
   }
 }
 
