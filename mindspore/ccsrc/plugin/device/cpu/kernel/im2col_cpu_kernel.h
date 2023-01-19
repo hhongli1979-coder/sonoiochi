@@ -58,7 +58,6 @@ class Im2ColCpuKernelMod : public NativeCpuKernelMod {
   std::vector<int64_t> dilations_ = {1};
   std::string padding_mode_ = "CALCULATED";
   std::vector<int64_t> pads_ = {0};
-  TypeId y_type_;
 };
 }  // namespace kernel
 }  // namespace mindspore
