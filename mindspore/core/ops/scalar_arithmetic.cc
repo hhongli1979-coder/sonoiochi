@@ -166,6 +166,9 @@ ValuePtr EqImpl(const ValuePtr &x_value, const ValuePtr &y_value, const std::str
   MS_EXCEPTION_IF_NULL(y_value);
   auto x = GetScalarValue<T>(op_name, x_value);
   auto y = GetScalarValue<T>(op_name, y_value);
+  if (std::isinf(static_cast<double>(x)) && std::isinf(static_cast<double>(y))) {
+    return MakeValue((x > 0 && y > 0) || (x < 0 && y < 0));
+  }
   double error = static_cast<double>(x) - static_cast<double>(y);
   error = fabs(error);
   return MakeValue(error < DBL_EPSILON);
