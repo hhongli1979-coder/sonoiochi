@@ -162,20 +162,27 @@ int MatmulDynamicBaseInt8CPUKernel::InitInputQuantParam() {
 }
 
 int MatmulDynamicBaseInt8CPUKernel::TransferB() {
-  auto weight_data = reinterpret_cast<int8_t *>(in_tensors_.at(kWeightIndex)->data());
-  CHECK_NULL_RETURN(weight_data);
-  for (int i = 0; i < b_batch_; i++) {
-    auto current_weight = weight_data + i * param_->deep_ * param_->col_;
-    auto current_b_pack = pack_b_ptr_ + i * param_->col_align_ * param_->deep_align_;
-    auto current_sums = weight_sums_ + i * param_->col_align_;
-    CHECK_NULL_RETURN(b_pack_func_);
-    if (param_->b_transpose_) {
-      b_pack_func_(current_weight, current_b_pack, param_->col_, param_->deep_);
-      CalcWeightSums(current_weight, param_->deep_, param_->col_, current_sums, ColMajor);
-    } else {
-      b_pack_func_(current_weight, current_b_pack, param_->deep_, param_->col_);
-      CalcWeightSums(current_weight, param_->deep_, param_->col_, current_sums, RowMajor);
+  if (!weight_is_packed_) {
+    auto weight_data = reinterpret_cast<int8_t *>(in_tensors_.at(kWeightIndex)->data());
+    CHECK_NULL_RETURN(weight_data);
+    for (int i = 0; i < b_batch_; i++) {
+      auto current_weight = weight_data + i * param_->deep_ * param_->col_;
+      auto current_b_pack = pack_b_ptr_ + i * param_->col_align_ * param_->deep_align_;
+      auto current_sums = weight_sums_ + i * param_->col_align_;
+      CHECK_NULL_RETURN(b_pack_func_);
+      if (param_->b_transpose_) {
+        b_pack_func_(current_weight, current_b_pack, param_->col_, param_->deep_);
+        CalcWeightSums(current_weight, param_->deep_, param_->col_, current_sums, ColMajor);
+      } else {
+        b_pack_func_(current_weight, current_b_pack, param_->deep_, param_->col_);
+        CalcWeightSums(current_weight, param_->deep_, param_->col_, current_sums, RowMajor);
+      }
     }
+  } else {
+    CHECK_NULL_RETURN(weight_sums_from_model_);
+    memcpy(pack_b_ptr_, in_tensors_.at(kWeightIndex)->data(),
+           b_batch_ * param_->col_align_ * param_->deep_align_ * sizeof(int8_t));
+    memcpy(weight_sums_, weight_sums_from_model_, b_batch_ * param_->col_align_ * sizeof(int));
   }
   return RET_OK;
 }

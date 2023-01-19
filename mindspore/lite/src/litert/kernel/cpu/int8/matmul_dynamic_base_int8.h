@@ -41,6 +41,8 @@ class MatmulDynamicBaseInt8CPUKernel : public LiteKernel {
   int ReSize() override;
   static int InitBroadcastParams(const std::vector<int> &a_shape_const, const std::vector<int> &b_shape_const,
                                  MatMulParameter *params, std::vector<int> *a_offsets, std::vector<int> *b_offsets);
+  void SetWeightIsPacked(bool weight_is_packed) { this->weight_is_packed_ = weight_is_packed; }
+  void SetWeightSumsFromModel(int *weight_sums_from_model) { this->weight_sums_from_model_ = weight_sums_from_model; }
 
  private:
   void ResizeMatrixBParameter();
@@ -90,6 +92,8 @@ class MatmulDynamicBaseInt8CPUKernel : public LiteKernel {
   int thread_stride_ = 0;
   bool enable_fp16_ = false;
   PackFunc b_pack_func_ = nullptr;
+  bool weight_is_packed_ = false;
+  int *weight_sums_from_model_ = nullptr;
 };
 }  // namespace mindspore::kernel
 
