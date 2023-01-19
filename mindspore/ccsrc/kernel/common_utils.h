@@ -434,7 +434,7 @@ inline std::map<uint32_t, tensor::TensorPtr> GetKernelDepends(const CNodePtr &cn
   return std::map<uint32_t, tensor::TensorPtr>();
 }
 
-std::string FetchPrintInfoByKernelAttr(KernelAttr selected_kernel_attr);
+BACKEND_EXPORT std::string FetchPrintInfoByKernelAttr(KernelAttr selected_kernel_attr);
 // The related interfaces of kernel object type.
 BACKEND_EXPORT void SetKernelObjectTypeBuildInfo(const AnfNodePtr &kernel_node,
                                                  const std::vector<KernelObjectType> &input_kernel_object_types,
