@@ -598,9 +598,10 @@ std::vector<KernelWithIndex> AnfAlgo::GetRealPrevNodesOutput(const AnfNodePtr &a
 std::vector<TypeId> AnfAlgo::GetRealPrevNodesOutputInferDataType(const AnfNodePtr &node, size_t input_idx) {
   std::vector<KernelWithIndex> kernels_with_index = AnfAlgo::GetRealPrevNodesOutput(node, input_idx);
   std::vector<TypeId> res;
-  for (auto kernel_with_index : kernels_with_index) {
-    res.emplace_back(AnfAlgo::GetOutputInferDataType(kernel_with_index.first, kernel_with_index.second));
-  }
+  (void)std::transform(kernels_with_index.begin(), kernels_with_index.end(), std::back_inserter(res),
+                       [](auto kernel_with_index) {
+                         return AnfAlgo::GetOutputInferDataType(kernel_with_index.first, kernel_with_index.second);
+                       });
   return res;
 }
 

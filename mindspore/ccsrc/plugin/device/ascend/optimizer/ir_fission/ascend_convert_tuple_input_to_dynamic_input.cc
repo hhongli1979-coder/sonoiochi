@@ -43,7 +43,7 @@ const AnfNodePtr AscendConvertTupleInputToDynamicInput::Process(const FuncGraphP
   // the auto_monad pass should before this pass
   bool is_communication_op = common::AnfAlgo::IsCommunicationOp(node);
   static const PrimitiveSet need_unfold_node = {prim::kPrimAddN, prim::kPrimConcatD, prim::kPrimPack,
-                                                prim::kPrimCallInline};
+                                                prim::kPrimCallInline, prim::kPrimPrint};
   PrimitivePtr prim = common::AnfAlgo::GetCNodePrimitive(cnode);
   MS_EXCEPTION_IF_NULL(prim);
   if (!is_communication_op && need_unfold_node.find(prim) == need_unfold_node.end()) {

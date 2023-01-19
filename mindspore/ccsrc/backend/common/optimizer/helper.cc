@@ -1219,6 +1219,13 @@ AnfNodePtr ConvertMakeTupleInputToPlantInputs(const FuncGraphPtr &graph, const C
       common::AnfAlgo::CheckPrimitiveType(cnode_ptr, prim::kPrimPartial)) {
     return nullptr;
   }
+
+  if (common::AnfAlgo::HasDynamicTupleInput(cnode_ptr)) {
+    MS_LOG(INFO) << "Node " << cnode_ptr->fullname_with_scope()
+                 << " has dynamic tuple input, can't convert. Node debug string:" << cnode_ptr->DebugString();
+    return nullptr;
+  }
+
   bool is_bprop_cut = common::AnfAlgo::CheckPrimitiveType(cnode_ptr, prim::kPrimBpropCut);
   bool cnode_is_print = common::AnfAlgo::CheckPrimitiveType(cnode_ptr, prim::kPrimPrint);
   std::vector<AnfNodePtr> plant_inputs;
