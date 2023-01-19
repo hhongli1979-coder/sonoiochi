@@ -216,6 +216,15 @@ class L2NormalizeNet(nn.Cell):
         return out
 
 
+class LocalResponseNormNet(nn.Cell):
+    def __init__(self):
+        super(LocalResponseNormNet, self).__init__()
+        self.local_response_norm = nn.LocalResponseNorm(size=2)
+
+    def construct(self, input_x):
+        return self.local_response_norm(input_x)
+
+
 class UpsampleNet(nn.Cell):
     def __init__(self):
         super(UpsampleNet, self).__init__()
@@ -568,6 +577,10 @@ test_cases = [
     ('L2Normalize', {
         'block': L2NormalizeNet(),
         'desc_inputs': [Tensor(np.array([[1.0, 2, 3], [4.0, 5, 6], [7.0, 8, 9]]), mindspore.float32)],
+    }),
+    ('LocalResponseNorm', {
+        'block': LocalResponseNormNet(),
+        'desc_inputs': [Tensor(np.array([[[[0.1], [0.2]], [[0.3], [0.4]]]]), mindspore.float32)]
     }),
     ('Upsample', {
         'block': UpsampleNet(),

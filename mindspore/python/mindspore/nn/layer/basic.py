@@ -37,7 +37,7 @@ from mindspore.nn.layer.activation import get_activation
 
 __all__ = ['Dropout', 'Flatten', 'Dense', 'ClipByNorm', 'Norm', 'OneHot', 'Pad', 'Unfold', 'Tril', 'Triu',
            'ResizeBilinear', 'MatrixDiag', 'MatrixDiagPart', 'MatrixSetDiag', 'L1Regularizer', 'Dropout1d',
-           'Dropout2d', 'Dropout3d', 'Upsample', 'Roll', 'Identity', 'Unflatten']
+           'Dropout2d', 'Dropout3d', 'LocalResponseNorm', 'Upsample', 'Roll', 'Identity', 'Unflatten']
 
 
 class L1Regularizer(Cell):
@@ -355,6 +355,59 @@ class Dropout3d(Cell):
 
     def extend_repr(self):
         return 'p={}'.format(self.keep_prob)
+
+
+class LocalResponseNorm(Cell):
+    r"""
+    Local Response Normalization.
+
+    .. math::
+        b_{c} = a_{c}\left(k + \frac{\alpha}{n}
+        \sum_{c'=\max(0, c-n/2)}^{\min(N-1,c+n/2)}a_{c'}^2\right)^{-\beta}
+
+    where the :math:`a_{c}` indicates the specific value of the pixel corresponding to c in feature map;
+    where the :math:`n` indicates the `size`; where the :math:`k` indicates the `bias`;
+    where the :math:`\alpha` indicates the `alpha`; where the :math:`\beta` indicates the `beta`.
+
+    Args:
+        size (int): Width of the 1-D normalization window with the shape of 0-D.
+        alpha (float): A scale factor, usually positive. Default: 0.0001.
+        beta (float): An exponent. Default: 0.75.
+        k (float): An offset (usually positive to avoid dividing by 0). Default: 1.0.
+
+    Inputs:
+        - **x** (Tensor) - A 4-D Tensor with float data type.
+
+    Outputs:
+        Tensor, with the same shape and data type as `x`.
+
+    Raises:
+        TypeError: If `size` is not an int.
+        TypeError: If `k`, `alpha` or `beta` is not a float.
+        TypeError: If `x` is not a Tensor.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> input_x = Tensor([[[[0.1], [0.2]], [[0.3], [0.4]]]])
+        >>> lrn = mindspore.nn.LocalResponseNorm(size=2)
+        >>> out = lrn(input_x)
+        >>> print(out.asnumpy())
+        [[[[0.09999925]
+           [0.199997  ]]
+        <BLANKLINE>
+          [[0.29999775]
+           [0.399994  ]]]]
+    """
+
+    def __init__(self, size, alpha=0.0001, beta=0.75, k=1.0):
+        """Initialize LocalResponseNorm."""
+        super().__init__()
+        self.lrn = P.LRN(depth_radius=size // 2, bias=k, alpha=alpha, beta=beta)
+
+    def construct(self, x):
+        return self.lrn(x)
 
 
 class Upsample(Cell):
