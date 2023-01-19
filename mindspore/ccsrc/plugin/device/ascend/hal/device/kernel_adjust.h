@@ -84,7 +84,11 @@ class KernelAdjust {
                                    const CNodePtr &npu_alloc_cnode) const;
   CNodePtr CreateNPUClearStatus(const std::shared_ptr<session::KernelGraph> &kernel_graph_ptr,
                                 const CNodePtr &npu_alloc_cnode) const;
+  CNodePtr CreateNPUGetFloatStatusV2(const std::shared_ptr<session::KernelGraph> &kernel_graph_ptr) const;
+  CNodePtr CreateNPUClearStatusV2(const std::shared_ptr<session::KernelGraph> &kernel_graph_ptr) const;
   CNodePtr CreateNPUAllocStatus(const std::shared_ptr<session::KernelGraph> &kernel_graph_ptr) const;
+  AnfNodePtr CreateDepend(const FuncGraphPtr &graph, const AnfNodePtr &patron_node,
+                          const std::vector<AnfNodePtr> &invalid_nodes) const;
   CNodePtr CreateAssignAdd(const std::shared_ptr<session::KernelGraph> &kernel_graph_ptr,
                            const CNodePtr &npu_alloc_cnode, const AnfNodePtr &specify_para) const;
   CNodePtr CreateAssign(const std::shared_ptr<session::KernelGraph> &kernel_graph_ptr,
@@ -170,6 +174,10 @@ class KernelAdjust {
                                              const std::shared_ptr<session::KernelGraph> &kernel_graph_ptr) const;
   void InsertDynamicLossScaleCheckOperations(const std::shared_ptr<session::KernelGraph> &kernel_graph_ptr,
                                              std::vector<AnfNodePtr> *dynamic_loss_scale_param_list) const;
+  void InsertGradientOverflowCheckOperationsV2(const AnfNodePtr &specify_para,
+                                               const std::shared_ptr<session::KernelGraph> &kernel_graph_ptr) const;
+  void InsertDynamicLossScaleCheckOperationsV2(const std::shared_ptr<session::KernelGraph> &kernel_graph_ptr,
+                                               std::vector<AnfNodePtr> *dynamic_loss_scale_param_list) const;
   std::shared_ptr<Tensor> CreateTensor(int32_t initial_value) const;
   std::shared_ptr<Parameter> CreateParameter(const std::shared_ptr<session::KernelGraph> &kernel_graph_ptr,
                                              const string parameter_name) const;

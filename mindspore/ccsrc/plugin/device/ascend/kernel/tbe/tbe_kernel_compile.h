@@ -124,6 +124,8 @@ class TbeKernelCompileManager {
   void UpdateFusionTypeAndOutputDataDesc(const std::vector<CNodePtr> &nodes);
   JsonNameMap GetAllSuccessFusion();
   std::pair<std::vector<CNodePtr>, std::vector<CNodePtr>> GenKernelMod(const std::vector<CNodePtr> &node_list);
+  void GenNpuV3KernelMod(const CNodePtr &node, std::vector<CNodePtr> &success_nodes,
+                         std::vector<CNodePtr> &failed_nodes);
   void DistributeCompileTask(const std::vector<CNodePtr> &node_list, const std::string &job_type);
   void DistributePreBuildTask(const std::vector<CNodePtr> &node_list);
 
