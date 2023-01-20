@@ -14,8 +14,10 @@
 # ============================================================================
 """Stub Tensor implementation."""
 
+from functools import reduce
 from mindspore.common.tensor import Tensor
-from mindspore.common.api import _pynative_executor, _convert_python_data
+from mindspore.common.api import _convert_python_data
+from mindspore.common.dtype import type_size_in_bytes
 
 
 class StubTensor(Tensor):
@@ -35,21 +37,58 @@ class StubTensor(Tensor):
     @property
     def shape(self):
         """shape stub."""
-        if self.tensor:
+        if self.tensor is not None:
             return self.tensor.shape
-        return _pynative_executor.get_stub_shape(self.stub)
+        return self.stub.get_shape()
 
     @property
     def dtype(self):
         """dtype stub."""
-        if self.tensor:
+        if self.tensor is not None:
             return self.tensor.dtype
-        return _pynative_executor.get_stub_dtype(self.stub)
+        return self.stub.get_dtype()
+
+    @property
+    def size(self):
+        """size stub."""
+        shape = self.shape
+        return reduce((lambda x, y: x * y), shape) if shape else 1
+
+    @property
+    def itemsize(self):
+        """itemsize stub."""
+        return type_size_in_bytes(self.dtype)
+
+    @property
+    def nbytes(self):
+        """nbytes stub."""
+        return self.size * self.itemsize
+
+    @property
+    def ndim(self):
+        """ndim stub."""
+        return len(self.shape)
+
+    @property
+    def strides(self):
+        """strides stub."""
+        return self.data().strides
+
+    @property
+    def has_init(self):
+        """has_init stub."""
+        return self.data().has_init
+
+    def ndimension(self):
+        r"""
+        Alias for :func:`mindspore.Tensor.ndim`.
+        """
+        return self.ndim
 
     def data(self):
         """get real tensor data."""
         if self.tensor is None:
-            val = _pynative_executor.get_stub_value(self.stub)
+            val = self.stub.get_value()
             self.tensor = _convert_python_data(val)
         return self.tensor
 
@@ -57,12 +96,80 @@ class StubTensor(Tensor):
         """api stub."""
         return self.data().asnumpy()
 
+    def is_persistent_data(self):
+        """
+        For details, please refer to :`mindspore.common.tensor.is_persistent_data`.
+        """
+        self.data().is_persistent_data()
+
+    def asnumpy_of_slice_persistent_data(self, param_key, slice_index):
+        """
+        For details, please refer to :`mindspore.common.tensor.asnumpy_of_slice_persistent_data`.
+        """
+        return self.data().asnumpy_of_slice_persistent_data(param_key, slice_index)
+
+    def slice_num_of_persistent_data(self):
+        """
+        For details, please refer to :`mindspore.common.tensor.slice_num_of_persistent_data`.
+        """
+        return self.data().slice_num_of_persistent_data()
+
+    def slice_shape_of_persistent_data(self):
+        """
+        For details, please refer to :`mindspore.common.tensor.slice_shape_of_persistent_data`.
+        """
+        return self.data().slice_shape_of_persistent_data()
+
+    def flush_from_cache(self):
+        """
+        For details, please refer to :`mindspore.common.tensor.flush_from_cache`.
+        """
+        self.data().flush_from_cache()
+
+
+class StubTuple(tuple):
+    """tuple that may contain stub tensor for async op run."""
+
+    def __new__(cls, stub_tuple):
+        """Do some pre-process before creating StubTuple
+
+        Args:
+            stub_tuple (tuple): a tuple of c_expression object that may contain `StubNode`
+
+        Returns:
+            StubTuple: a tuple of python object, in which `StubNode` is converted to `StubTensor`
+        """
+        new_tuple = StubTuple._dfs_convert_stubnode(stub_tuple)
+        ret = super(StubTuple, cls).__new__(cls, new_tuple)
+        return ret
+
+    @staticmethod
+    def _is_c_expression_stubnode(node):
+        """Currently we just simply use the function that defined in `py::class_<StubNode>`"""
+        return hasattr(node, "get_value")
+
+    @staticmethod
+    def _dfs_convert_stubnode(node):
+        if isinstance(node, (tuple, list)):
+            res = [StubTuple._dfs_convert_stubnode(o) for o in node]
+            return type(node)(res)
+        if StubTuple._is_c_expression_stubnode(node):
+            # Identify and handle CSR/COO/ROW Tensor here, we can use `_stub_map`
+            return StubTensor(node)
+        return node
+
 
 _stub_map = [
-    StubTensor
+    StubTensor,
+    StubTensor,  # CSR_TENSOR
+    StubTensor,  # COO_TENSOR
+    StubTensor,  # ROW_TENSOR
+    StubTuple,
 ]
 
 
 def _convert_stub(stub_type, stub):
     """convert stub node to stub tensor."""
+    if stub_type >= len(_stub_map):  # obj that already convert in c++, e.g. Scalar
+        return stub
     return _stub_map[stub_type](stub)

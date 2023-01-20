@@ -153,6 +153,9 @@ class Tensor(Tensor_):
             if input_data is not None:
                 Tensor_.__init__(self, input_data)
         else:
+            if hasattr(input_data, "stub"):
+                input_data = input_data.data()
+
             # If input data is numpy number, convert it to np array
             if isinstance(input_data, np_types):
                 input_data = np.array(input_data)
