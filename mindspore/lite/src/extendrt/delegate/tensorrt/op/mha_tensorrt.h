@@ -22,6 +22,7 @@
 #include "src/extendrt/delegate/tensorrt/op/tensorrt_op.h"
 #include "src/extendrt/delegate/tensorrt/op/tensorrt_plugin.h"
 #include "src/extendrt/delegate/tensorrt/cuda_impl/cudnn_utils.h"
+#include "src/fastertransformer/layers/encoder_layers/encoder.h"
 
 namespace mindspore::lite {
 class MhaTensorRT : public TensorRTOp {
@@ -42,41 +43,29 @@ class MhaTensorRT : public TensorRTOp {
 constexpr auto MHA_PLUGIN_NAME{"AttentionPlugin"};
 class MhaPlugin : public TensorRTPlugin {
  public:
-  MhaPlugin(const std::string name, int compute_type, int head_number, int head_size, bool is_cross,
-            bool is_position_bias, cublasHandle_t cublas_handle, cublasLtHandle_t cublaslt_handle, uint32_t device_id)
+  MhaPlugin(const std::string name, int compute_type, fastertransformer::encoderParamT params,
+            cublasLtHandle_t cublaslt_handle, uint32_t device_id)
       : TensorRTPlugin(name, std::string(MHA_PLUGIN_NAME), device_id),
         compute_type_(compute_type),
-        head_number_(head_number),
-        head_size_(head_size),
-        is_cross_(is_cross),
-        is_position_bias_(is_position_bias),
-        cublas_handle_(cublas_handle),
+        params_(params),
         cublaslt_handle_(cublaslt_handle) {}
 
   MhaPlugin(const char *name, const nvinfer1::PluginFieldCollection *fc)
       : TensorRTPlugin(std::string(name), std::string(MHA_PLUGIN_NAME)) {
     const nvinfer1::PluginField *fields = fc->fields;
     compute_type_ = static_cast<const int *>(fields[0].data)[0];
-    head_number_ = static_cast<const int *>(fields[1].data)[0];
-    head_size_ = static_cast<const int *>(fields[2].data)[0];
-    is_cross_ = static_cast<const int *>(fields[3].data)[0];
-    is_position_bias_ = static_cast<const int *>(fields[4].data)[0];
+    params_ = static_cast<const fastertransformer::encoderParamT *>(fields[1].data)[0];
   }
 
   MhaPlugin(const char *name, const void *serialData, size_t serialLength)
       : TensorRTPlugin(std::string(name), std::string(MHA_PLUGIN_NAME)) {
     DeserializeValue(&serialData, &serialLength, &compute_type_, sizeof(int));
-    DeserializeValue(&serialData, &serialLength, &head_number_, sizeof(int));
-    DeserializeValue(&serialData, &serialLength, &head_size_, sizeof(int));
-    DeserializeValue(&serialData, &serialLength, &is_cross_, sizeof(int));
-    DeserializeValue(&serialData, &serialLength, &is_position_bias_, sizeof(int));
+    DeserializeValue(&serialData, &serialLength, &params_, sizeof(fastertransformer::encoderParamT));
   }
 
   MhaPlugin() = delete;
 
-  ~MhaPlugin() override {
-    // std::cout << "~MhaPlugin" << std::endl;
-  }
+  ~MhaPlugin() override {}
 
   nvinfer1::IPluginV2DynamicExt *clone() const noexcept override;
   int enqueue(const nvinfer1::PluginTensorDesc *inputDesc, const nvinfer1::PluginTensorDesc *outputDesc,
@@ -95,38 +84,17 @@ class MhaPlugin : public TensorRTPlugin {
   int initialize() noexcept override;
 
  private:
-  bool needResize(const int *current_dims, const int *last_dims);
   template <typename T>
   int RunCudaMha(const nvinfer1::PluginTensorDesc *inputDesc, const nvinfer1::PluginTensorDesc *outputDesc,
                  const void *const *inputs, void *const *outputs, void *workspace, cudaStream_t stream,
-                 cublasGemmAlgo_t *algoId);
-  template <typename T>
-  void SetInnerAddr(void *workspace, size_t size_q, size_t size_k, size_t qk_buf_len, size_t qkv_buf_2_len,
-                    size_t extra_size);
-  template <typename T>
-  void RunPhase1GEMM(const nvinfer1::PluginTensorDesc *inputDesc, const void *const *inputs, int *gemm_dims,
-                     int *gemm_lds, cublasOperation_t *gemm_ops, cudaDataType *gemm_data_types, void *alpha, void *beta,
-                     cublasGemmAlgo_t algoId, cudaStream_t stream);
-
+                 cublasGemmAlgo_t algoId);
   const std::string layer_name_;
   std::string name_space_;
   int compute_type_;
-  int head_number_;
-  int head_size_;
-  bool is_cross_;
-  bool is_position_bias_;
-  cublasGemmAlgo_t fast_algo_gemm[4] = {CUBLAS_GEMM_DEFAULT_TENSOR_OP, CUBLAS_GEMM_DEFAULT_TENSOR_OP,
-                                        CUBLAS_GEMM_DEFAULT_TENSOR_OP, CUBLAS_GEMM_DEFAULT_TENSOR_OP};
-
-  cublasHandle_t cublas_handle_;
+  mutable fastertransformer::encoderParamT params_;
   cublasLtHandle_t cublaslt_handle_;
-  void *qkv_buf_{nullptr};
-  void *q_buf_2_{nullptr};
-  void *qk_buf_{nullptr};
-  void *qkv_buf_2_{nullptr};
-  void *qkv_buf_3_{nullptr};
-  void *output1_{nullptr};
-  void *output2_{nullptr};
+  int num_of_inputs_;
+  int num_of_outputs_;
 };
 class MhaPluginCreater : public TensorRTPluginCreater<MhaPlugin> {
  public:
