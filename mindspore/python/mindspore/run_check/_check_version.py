@@ -73,7 +73,10 @@ class GPUEnvChecker(EnvChecker):
 
     def __init__(self, library_path):
         self.version = ["10.1", "11.1", "11.6"]
-        self.lib_key_to_lib_name = {'libcu': 'libcuda.so', 'libcudnn': 'libcudnn.so'}
+        if platform.system().lower() == 'windows':
+            self.lib_key_to_lib_name = {'libcu': 'cudart64_110.dll', 'libcudnn': 'cudnn64_8.dll'}
+        else:
+            self.lib_key_to_lib_name = {'libcu': 'libcuda.so', 'libcudnn': 'libcudnn.so'}
         self.library_path = library_path
         # env
         self.path = os.getenv("PATH")
@@ -163,8 +166,14 @@ class GPUEnvChecker(EnvChecker):
     def _get_nvcc_version(self, is_set_env):
         """Get cuda version by nvcc command."""
         try:
-            nvcc_result = subprocess.run(["nvcc", "--version | grep release"],
-                                         timeout=3, text=True, capture_output=True, check=False)
+            if platform.system().lower() == 'windows':
+                nvcc_result = subprocess.run(["nvcc", "--version"],
+                                             timeout=3, text=True, capture_output=True, check=False)
+                nvcc_result = subprocess.run(["findstr", "release"], input=nvcc_result.stdout,
+                                             timeout=3, text=True, capture_output=True, check=False)
+            else:
+                nvcc_result = subprocess.run(["nvcc", "--version | grep release"],
+                                             timeout=3, text=True, capture_output=True, check=False)
         except OSError:
             if not is_set_env:
                 for path in self.cuda_bin_path:
@@ -218,7 +227,10 @@ class GPUEnvChecker(EnvChecker):
                              "guidelines: https://www.mindspore.cn/install")
                 return path_list
             ldd_r = subprocess.Popen(['ldd', self.library_path], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-            ldd_result = subprocess.Popen(['/bin/grep', lib_name], stdin=ldd_r.stdout, stdout=subprocess.PIPE)
+            if platform.system().lower() == 'windows':
+                ldd_result = subprocess.Popen(['findstr', lib_name], stdin=ldd_r.stdout, stdout=subprocess.PIPE)
+            else:
+                ldd_result = subprocess.Popen(['/bin/grep', lib_name], stdin=ldd_r.stdout, stdout=subprocess.PIPE)
             result = ldd_result.communicate(timeout=5)[0].decode()
             for i in result.split('\n'):
                 path = i.partition("=>")[2]
