@@ -491,7 +491,7 @@ std::vector<std::shared_ptr<::ge::Tensor>> GeGraphExecutor::GetInputGeTensor(con
   MS_EXCEPTION_IF_NULL(graph);
   MS_LOG(INFO) << "Start set input ge tensor for graph" << graph->ToString();
   // copy input from device to host
-  const auto &cur_inputs = graph->get_inputs();
+  const auto &cur_inputs = graph->parameters();
   std::vector<tensor::TensorPtr> input_tensors;
   for (const auto &input : cur_inputs) {
     MS_EXCEPTION_IF_NULL(input);
