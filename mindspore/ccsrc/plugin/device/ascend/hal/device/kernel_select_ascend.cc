@@ -310,16 +310,19 @@ std::vector<std::shared_ptr<kernel::KernelBuildInfo>> FilteredKernelInfoByDtype(
   return result;
 }
 
-bool MatchObjectType(const kernel::KernelObjectType &node_object, const kernel::KernelObjectType &kernel_object) {
+bool MatchObjectType(const kernel::KernelObjectType &node_object, const kernel::KernelObjectType &kernel_object,
+                     KernelType kernel_type = UNKNOWN_KERNEL_TYPE) {
   if (node_object == kernel_object) {
     return true;
   }
 
-  if ((node_object == kernel::TUPLE || node_object == kernel::TUPLE_UNFOLD || node_object == kernel::SCALAR) &&
-      (kernel_object == kernel::TENSOR)) {
+  if ((node_object == kernel::TUPLE || node_object == kernel::TUPLE_UNFOLD) && (kernel_object == kernel::TENSOR)) {
     return true;
   }
 
+  if (kernel_type == TBE_KERNEL && node_object == kernel::SCALAR && kernel_object == kernel::TENSOR) {
+    return true;
+  }
   // for monad output op such as labelset labelswitch labelgoto ...
   if (node_object == kernel::UNKNOWN_TYPE && kernel_object == kernel::TENSOR) {
     return true;
@@ -332,7 +335,8 @@ bool MatchObjectType(const kernel::KernelObjectType &node_object, const kernel::
 // kernel:tuple, node:tensor -> compare objecttype
 // kernel:tensor, node:tensor -> compare objecttype
 // kernel:tensor, node:tuple -> unfold node，then compare object type
-bool MatchObjectType(const CNodePtr &cnode, const std::shared_ptr<kernel::KernelBuildInfo> &kernel_build_info) {
+bool MatchObjectType(const CNodePtr &cnode, const std::shared_ptr<kernel::KernelBuildInfo> &kernel_build_info,
+                     KernelType kernel_type = UNKNOWN_KERNEL_TYPE) {
   MS_EXCEPTION_IF_NULL(cnode);
   // Check input object type
   auto kernel_inputs_object_type = kernel_build_info->GetAllInputKernelObjectTypes();
@@ -355,7 +359,7 @@ bool MatchObjectType(const CNodePtr &cnode, const std::shared_ptr<kernel::Kernel
         }
         if (!MatchObjectType(
               kernel::TypeIdToKernelObjectType(AnfAlgo::GetAbstractObjectType(real_input_node->abstract())),
-              kernel_inputs_object_type[kernel_input_index])) {
+              kernel_inputs_object_type[kernel_input_index], kernel_type)) {
           return false;
         }
         ++kernel_input_index;
@@ -365,7 +369,7 @@ bool MatchObjectType(const CNodePtr &cnode, const std::shared_ptr<kernel::Kernel
     } else {
       auto node_object = node_inputs_object_type[input_index];
       auto kernel_object = kernel_inputs_object_type[kernel_input_index];
-      if (!MatchObjectType(node_object, kernel_object)) {
+      if (!MatchObjectType(node_object, kernel_object, kernel_type)) {
         return false;
       }
       if (node_object == kernel::KernelObjectType::SCALAR && kernel_object == kernel::KernelObjectType::TENSOR) {
@@ -399,7 +403,7 @@ bool MatchObjectType(const CNodePtr &cnode, const std::shared_ptr<kernel::Kernel
         return false;
       }
       if (!MatchObjectType(kernel::TypeIdToKernelObjectType(AnfAlgo::GetAbstractObjectType(item)),
-                           kernel_outputs_object_type[output_index])) {
+                           kernel_outputs_object_type[output_index], kernel_type)) {
         return false;
       }
       ++output_index;
@@ -408,7 +412,8 @@ bool MatchObjectType(const CNodePtr &cnode, const std::shared_ptr<kernel::Kernel
   } else {
     auto output_num = AnfAlgo::GetOutputElementNum(cnode);
     if (output_num > 0) {
-      if (!MatchObjectType(kernel::TypeIdToKernelObjectType(node_output_object_type), kernel_outputs_object_type[0])) {
+      if (!MatchObjectType(kernel::TypeIdToKernelObjectType(node_output_object_type), kernel_outputs_object_type[0],
+                           kernel_type)) {
         return false;
       }
       new_output_object_types.push_back(kernel_outputs_object_type[0]);
@@ -422,12 +427,13 @@ bool MatchObjectType(const CNodePtr &cnode, const std::shared_ptr<kernel::Kernel
 }
 
 std::vector<std::shared_ptr<kernel::KernelBuildInfo>> FilteredKernelInfoByObjectType(
-  const CNodePtr &cnode, const std::vector<std::shared_ptr<kernel::KernelBuildInfo>> &kernel_info_list) {
+  const CNodePtr &cnode, const std::vector<std::shared_ptr<kernel::KernelBuildInfo>> &kernel_info_list,
+  KernelType kernel_type = UNKNOWN_KERNEL_TYPE) {
   std::vector<std::shared_ptr<kernel::KernelBuildInfo>> result;
   for (const auto &kernel_build_info : kernel_info_list) {
     MS_EXCEPTION_IF_NULL(kernel_build_info);
     auto new_kernel_build_info = std::make_shared<kernel::KernelBuildInfo>(*kernel_build_info);
-    if (!MatchObjectType(cnode, new_kernel_build_info)) {
+    if (!MatchObjectType(cnode, new_kernel_build_info, kernel_type)) {
       continue;
     }
     result.push_back(new_kernel_build_info);
@@ -812,7 +818,8 @@ void SetTensorDeviceInfo(const CNodePtr &kernel_node) {
 }
 
 KernelSelectStatus SetMatchedKernelInfo(const CNodePtr &kernel_node,
-                                        const std::vector<kernel::KernelBuildInfoPtr> &kernel_info_list) {
+                                        const std::vector<kernel::KernelBuildInfoPtr> &kernel_info_list,
+                                        KernelType kernel_type = UNKNOWN_KERNEL_TYPE) {
   MS_EXCEPTION_IF_NULL(kernel_node);
   KernelSelectStatus select_status = kNoMatched;
   if (kernel_info_list.empty()) {
@@ -838,7 +845,7 @@ KernelSelectStatus SetMatchedKernelInfo(const CNodePtr &kernel_node,
   // filter object_type and adjust tuple_unfold condition
   MS_LOG(DEBUG) << "Node " << kernel_node->fullname_with_scope() << "'s kernel info list size is "
                 << filtered_kernel_info_list.size() << " before object type matching";
-  filtered_kernel_info_list = FilteredKernelInfoByObjectType(kernel_node, filtered_kernel_info_list);
+  filtered_kernel_info_list = FilteredKernelInfoByObjectType(kernel_node, filtered_kernel_info_list, kernel_type);
   MS_LOG(DEBUG) << "Node " << kernel_node->fullname_with_scope() << "'s kernel info list size is "
                 << filtered_kernel_info_list.size() << " after object type matching";
   if (filtered_kernel_info_list.empty()) {
@@ -1175,7 +1182,7 @@ std::tuple<KernelSelectStatus, std::string, ExceptionType> SelectKernelInfoWithM
 
   kernel::KernelQuery(kernel_node, &kernel_info_list, kernel_type);
   FillNoneInKernelInfo(kernel_node, &kernel_info_list);
-  auto select_status = SetMatchedKernelInfo(kernel_node, kernel_info_list);
+  auto select_status = SetMatchedKernelInfo(kernel_node, kernel_info_list, TBE_KERNEL);
   if (IsPrimitiveCNode(kernel_node, prim::kPrimLabelSwitch)) {
     auto selected_kernel_info = ChooseMatchedKernelInfo(kernel_node, kernel_info_list);
     AnfAlgo::SetSelectKernelBuildInfo(selected_kernel_info, kernel_node.get());
@@ -1216,7 +1223,7 @@ std::tuple<KernelSelectStatus, std::string, ExceptionType> SelectKernelInfoWithM
     }
 
     kernel::AICPUQuery(kernel_node, &aicpu_kernel_info_list);
-    select_status = SetMatchedKernelInfo(kernel_node, aicpu_kernel_info_list);
+    select_status = SetMatchedKernelInfo(kernel_node, aicpu_kernel_info_list, AICPU_KERNEL);
     common::AnfAlgo::SetNodeAttr(kAttrIsAiCpuKernel, MakeValue(true), kernel_node);
   }
 
@@ -1274,14 +1281,14 @@ void SetAscendKernelInfo(const CNodePtr &kernel_node, KernelType kernel_type) {
     std::vector<std::shared_ptr<kernel::KernelBuildInfo>> kernel_info_list;
     std::vector<std::shared_ptr<kernel::KernelBuildInfo>> aicpu_kernel_info_list;
     kernel::KernelQuery(kernel_node, &kernel_info_list, kernel_type);
-    auto select_status = SetMatchedKernelInfo(kernel_node, kernel_info_list);
+    auto select_status = SetMatchedKernelInfo(kernel_node, kernel_info_list, TBE_KERNEL);
     if (select_status != kNoMatched) {
       new_kernel_type = TBE_KERNEL;
       new_processor = kernel::Processor::AICORE;
       MS_LOG(INFO) << kernel_node->fullname_with_scope() << " uses TBE_KERNEL";
     } else {
       kernel::AICPUQuery(kernel_node, &aicpu_kernel_info_list);
-      select_status = SetMatchedKernelInfo(kernel_node, aicpu_kernel_info_list);
+      select_status = SetMatchedKernelInfo(kernel_node, aicpu_kernel_info_list, AICPU_KERNEL);
       if (select_status != kNoMatched) {
         new_kernel_type = AICPU_KERNEL;
         new_processor = kernel::Processor::AICPU;
