@@ -32,6 +32,8 @@
 #include "kernel/common_utils.h"
 #ifndef ENABLE_SECURITY
 #include "profiler/device/profiling.h"
+#include "utils/profile.h"
+
 using mindspore::profiler::ProfilerManager;
 #endif
 
@@ -528,13 +530,17 @@ void UpdateKernelWorkspace(const CNodePtr &kernel) {
 
 // kernel_mode launch
 void LaunchKernelsDynamic(const KernelGraphPtr &graph, const device::DeviceContext *device_context,
-                          bool is_gradient_out) {
+                          bool is_gradient_out, const session::BackendOpRunInfoPtr &op_run_info) {
   MS_EXCEPTION_IF_NULL(graph);
   MS_EXCEPTION_IF_NULL(device_context);
   MS_LOG(DEBUG) << "Start";
 
   // Get device address from OpRuntimeInfo
   const auto &execution_order = graph->execution_order();
+  auto skip_infer = true;
+  if (execution_order.size() > 1) {
+    skip_infer = false;
+  }
   for (auto const &node : execution_order) {
     MS_EXCEPTION_IF_NULL(node);
     MS_LOG(INFO) << "Start launch kernel " << node->fullname_with_scope() << " kernel type "
@@ -546,9 +552,38 @@ void LaunchKernelsDynamic(const KernelGraphPtr &graph, const device::DeviceConte
     if (!MallocForKernelInput(runtime_info, device_context, node)) {
       MS_LOG(EXCEPTION) << "Malloc for kernel input failed, Memory isn't enough, node:" << node->fullname_with_scope();
     }
-    auto inputs = CreateKernelInputAddress(runtime_info);
 
-    InferNodeRealShape(node);
+    auto inputs = CreateKernelInputAddress(runtime_info);
+    auto in_dynamic = common::AnfAlgo::IsNodeInputDynamicShape(node);
+    auto out_dynamic = AnfUtils::IsNodeOutputShapeDynamic(node);
+    if (in_dynamic || out_dynamic || !skip_infer || op_run_info->base_op_run_info.abstract->BuildShape()->IsDynamic()) {
+//      MS_LOG(ERROR)<<"infer:"<<common::AnfAlgo::GetCNodeName(node);
+      auto start = GetTime();
+//      auto shape_ptr = node->Shape()->cast<abstract::ShapePtr>();
+//      if (shape_ptr) {
+//        MS_LOG(ERROR)<<"before_infer::"<<shape_ptr->shape();
+//      }
+      InferNodeRealShape(node);
+//      shape_ptr = node->Shape()->cast<abstract::ShapePtr>();
+//      if (shape_ptr) {
+//        MS_LOG(ERROR)<<"after_infer::"<<shape_ptr->shape();
+//      }
+      MsProfile::StatTime("4-InferNodeRealShape", GetTime() - start);
+    } else {
+//      MS_LOG(ERROR)<<"skip:"<<common::AnfAlgo::GetCNodeName(node);
+      auto start = GetTime();
+//      auto shape_ptr = node->Shape()->cast<abstract::ShapePtr>();
+//      if (shape_ptr) {
+//        MS_LOG(ERROR)<<"before_infer::"<<shape_ptr->shape();
+//      }
+      node->set_abstract(op_run_info->base_op_run_info.abstract);
+//      shape_ptr = node->Shape()->cast<abstract::ShapePtr>();
+//      if (shape_ptr) {
+//        MS_LOG(ERROR)<<"after_infer::"<<shape_ptr->shape();
+//      }
+      opt::dynamic_shape::SetOpArgs(node);
+      MsProfile::StatTime("4-SetOpArgs", GetTime() - start);
+    }
 
     runtime::DeviceAddressUtils::CreateKernelOutputDeviceAddress(device_context, graph, is_gradient_out);
     runtime::DeviceAddressUtils::UpdateDeviceAddressForInplaceNode(graph);
@@ -556,7 +591,6 @@ void LaunchKernelsDynamic(const KernelGraphPtr &graph, const device::DeviceConte
 
     ResizeNodeInput(node);
     UpdateKernelWorkspace(node);
-
     runtime::DeviceAddressUtils::CreateKernelWorkspaceDeviceAddress(device_context, graph);
     auto workspaces = CreateKernelWorkspaceAddressDynamic(runtime_info, device_context, node);
 
@@ -571,7 +605,9 @@ void LaunchKernelsDynamic(const KernelGraphPtr &graph, const device::DeviceConte
 
     if (is_dynamic_shape) {
       kernel::UpdateNodeShape(node);
+      auto start1 = GetTime();
       UpdateOutputAddrSize(node, runtime_info);
+      MsProfile::StatTime("4-UpdateOutputAddrSize", GetTime() - start1);
     }
   }
   MS_LOG(DEBUG) << "End";
@@ -670,10 +706,13 @@ void RunSingleOpGraph(const KernelGraphPtr &graph, const std::vector<tensor::Ten
 }
 
 void RunSingleOpGraphDynamic(const KernelGraphPtr &graph, const std::vector<tensor::TensorPtr> &input_tensors,
-                             const device::DeviceContext *device_context, bool is_gradient_out) {
+                             const device::DeviceContext *device_context, bool is_gradient_out,
+                             const session::BackendOpRunInfoPtr &op_run_info) {
   WaitCommunicationFinish(input_tensors);
   CopyDataToDevice(graph, input_tensors, device_context);
-  LaunchKernelsDynamic(graph, device_context, is_gradient_out);
+  auto start = GetTime();
+  LaunchKernelsDynamic(graph, device_context, is_gradient_out, op_run_info);
+  MsProfile::StatTime("3-LaunchKernelsDynamic", GetTime() - start);
   ReleaseKernelResource(graph);
 }
 }  // namespace mindspore::runtime

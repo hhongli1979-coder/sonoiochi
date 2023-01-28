@@ -20,6 +20,7 @@
 #include <vector>
 #include "backend/common/session/kernel_graph.h"
 #include "runtime/hardware/device_context.h"
+#include "backend/common/session/session_basic.h"
 
 namespace mindspore::runtime {
 // Update Tensor or input node DeviceAddress before PyNative async running.
@@ -29,6 +30,6 @@ void UpdateDeviceAddress(const KernelGraphPtr &graph, const std::vector<tensor::
 void RunSingleOpGraph(const KernelGraphPtr &graph, const std::vector<tensor::TensorPtr> &input_tensors,
                       const device::DeviceContext *device_context);
 void RunSingleOpGraphDynamic(const KernelGraphPtr &graph, const std::vector<tensor::TensorPtr> &input_tensors,
-                             const device::DeviceContext *device_context, bool is_gradient_out);
+                             const device::DeviceContext *device_context, bool is_gradient_out, const session::BackendOpRunInfoPtr &op_run_info);
 }  // namespace mindspore::runtime
 #endif  // MINDSPORE_MINDSPORE_CCSRC_RUNTIME_RUN_OP_RUN_OP_HELPER_H_
