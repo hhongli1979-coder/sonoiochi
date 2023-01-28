@@ -25,11 +25,12 @@
 #include "include/transform/graph_ir/types.h"
 #include "external/ge/ge_ir_build.h"
 #include "cxx_api/model/acl/acl_model_options.h"
+#include "include/api/graph.h"
 
 namespace mindspore {
 class MS_API ModelConverter {
  public:
-  ModelConverter() : options_() {}
+  ModelConverter() : options_(), graph_(nullptr) {}
   ~ModelConverter() = default;
 
   Buffer LoadMindIR(const FuncGraphPtr &func_graph);
@@ -44,6 +45,7 @@ class MS_API ModelConverter {
   Status SaveModel(const ge::ModelBufferData &model) const;
 
   std::weak_ptr<AclModelOptions> options_;
+  std::shared_ptr<Graph> graph_ = nullptr;
 };
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_CXXAPI_SESSION_ACL_MODEL_CONVERTER_H

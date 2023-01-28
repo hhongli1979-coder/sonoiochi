@@ -217,6 +217,9 @@ FuncGraphPtr MindIRLoader::LoadMindIR(const void *buffer, const size_t &size) {
 
   MSANFModelParser model_parser;
   InitModelParser(&model_parser);
+  if (mindir_path_ != "") {
+    model_parser.SetMindIRPath(mindir_path_);
+  }
   FuncGraphPtr func_graph = model_parser.Parse(model);
 
   return func_graph;

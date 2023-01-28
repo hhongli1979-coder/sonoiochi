@@ -419,6 +419,11 @@ endif()
 
 if(NOT WIN32)
     target_link_libraries(mindspore_converter dl)
+
+    # find symbols from the library first
+    target_link_options(mindspore_converter PRIVATE
+        -Wl,-Bsymbolic
+    )
 endif()
 
 if(MSLITE_ENABLE_MODEL_OBF)
