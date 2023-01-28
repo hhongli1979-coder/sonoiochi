@@ -333,10 +333,10 @@ void GeGraphExecutor::SetKernelBuildInfo(const KernelGraphPtr &kernel_graph) con
 
   for (const auto &node : nodes) {
     auto builder = std::make_shared<kernel::KernelBuildInfo::KernelBuildInfoBuilder>();
-    auto out_nums = common::AnfAlgo::GetOutputTensorNum(node);
+    auto out_nums = AnfAlgo::GetOutputTensorNum(node);
     std::vector<std::string> outputs_format(out_nums, kOpFormat_DEFAULT);
     builder->SetOutputsFormat(outputs_format);
-    auto outputs_type = common::AnfAlgo::GetAllOutputInferDataTypes(node);
+    auto outputs_type = AnfAlgo::GetAllOutputInferDataTypes(node);
     builder->SetOutputsDeviceType(outputs_type);
     AnfAlgo::SetSelectKernelBuildInfo(builder->Build(), node.get());
   }
@@ -568,7 +568,7 @@ std::vector<GeTensorPtr> GeGraphExecutor::SetGeTensorDeviceAddress(std::vector<M
     }
     auto ret = ge_tensor->SetData(reinterpret_cast<uint8_t *>(output_device_addr->GetMutablePtr()),
                                   output_device_addr->GetSize(), delete_func);
-    if (ret != ge::GRAPH_SUCCESS) {
+    if (ret != ::ge::GRAPH_SUCCESS) {
       MS_LOG(EXCEPTION) << "Set ge tensor device address failed, ret: " << ret;
     }
   }
@@ -579,7 +579,8 @@ bool GeGraphExecutor::RunGraph(const FuncGraphPtr &graph, const std::vector<tens
                                std::vector<tensor::Tensor> *outputs,
                                const std::map<string, string> & /* compile_options */) {
   MS_EXCEPTION_IF_NULL(graph);
-  MS_LOG(INFO) << "GE run graph " << graph->ToString() << " start.";
+  auto graph_name = graph->ToString();
+  MS_LOG(INFO) << "GE run graph " << graph_name << " start.";
   device_context_->device_res_manager_->BindDeviceToCurrentThread();
   auto ge_inputs = GetInputGeTensor(graph);
   auto ge_outputs = GetOutputGeTensor(graph);
