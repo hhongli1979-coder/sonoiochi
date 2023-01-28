@@ -107,3 +107,8 @@ mindspore/lite/test/do_test/
 
 # lite opencl compile file
 *.cl.inc
+
+
+./homework/fifth_course/mindrecord
+./homework/third_course/cifar-10-batches-bin
+./homework/third_course/cifar-10-binary.tar.gz
