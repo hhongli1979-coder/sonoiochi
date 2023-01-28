@@ -5914,6 +5914,8 @@ def atleast_1d(inputs):
     """
     if isinstance(inputs, Tensor):
         return _expand(inputs, 1)
+    if not inputs:
+        raise ValueError(f"For 'atleast_1d', the inputs can not be empty.")
     for tensor in inputs:
         if not isinstance(tensor, Tensor):
             raise TypeError(f"For 'atleast_1d', each element of 'inputs' must be a tensor, but got {type(tensor)}")
@@ -6162,6 +6164,8 @@ def atleast_2d(inputs):
     """
     if isinstance(inputs, Tensor):
         return _expand(inputs, 2)
+    if not inputs:
+        raise ValueError(f"For 'atleast_2d', the inputs can not be empty.")
     for tensor in inputs:
         if not isinstance(tensor, Tensor):
             msg = "expect Tensor or list of tensors, but got " + f"{type(tensor)}"
@@ -6262,6 +6266,8 @@ def atleast_3d(inputs):
 
     if isinstance(inputs, Tensor):
         return _expand3(inputs)
+    if not inputs:
+        raise ValueError(f"For 'atleast_3d', the inputs can not be empty.")
     for tensor in inputs:
         if not isinstance(tensor, Tensor):
             raise TypeError(f"For 'atleast_3d', each element of 'inputs' must be a tensor, but got {type(tensor)}")
