@@ -660,9 +660,6 @@ void GeDeviceContext::Initialize() {
     return;
   }
 
-  MS_EXCEPTION_IF_NULL(device_res_manager_);
-  device_res_manager_->Initialize();
-
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   // set MS_CTX_ENABLE_GE_HETEROGENOUS true according to  heterogeneous mode
@@ -670,6 +667,9 @@ void GeDeviceContext::Initialize() {
   (void)rtGetIsHeterogenous(&is_heterogenous);
   ms_context->set_param<bool>(MS_CTX_ENABLE_GE_HETEROGENOUS, is_heterogenous == 1);
   InitGe(ms_context);
+  // device_res_manage_ initialize should be after the InitGe, or rtContext is nullptr.
+  MS_EXCEPTION_IF_NULL(device_res_manager_);
+  device_res_manager_->Initialize();
   initialized_ = true;
 }
 
