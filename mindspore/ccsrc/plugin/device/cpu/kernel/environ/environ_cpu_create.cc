@@ -20,21 +20,33 @@
 
 namespace mindspore {
 namespace kernel {
-void EnvironCreateCpuKernelMod::InitKernel(const CNodePtr &node) {
-  MS_EXCEPTION_IF_NULL(node);
+bool EnvironCreateCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+                                     const std::vector<KernelTensorPtr> &outputs) {
+  MS_EXCEPTION_IF_NULL(base_operator);
   // Check the output handle.
-  auto handle_type = AnfAlgo::GetOutputDeviceDataType(node, 0);
-  auto handle_shapes = AnfAlgo::GetOutputDeviceShape(node, 0);
+  auto handle_type = outputs[kIndex0]->GetDtype();
+  auto handle_shapes = outputs[kIndex0]->GetDeviceShapeAdaptively();
   if (!EnvironMgr::GetInstance().IsScalarTensor(handle_type, handle_shapes)) {
-    MS_LOG(EXCEPTION) << "The output handle checks invalid, kernel: " << node->fullname_with_scope();
+    MS_LOG(EXCEPTION) << "The output handle checks invalid, kernel: " << base_operator->GetPrim()->name();
+    return false;
   }
-
-  handle_size_ = sizeof(int64_t);
-  output_size_list_.push_back(handle_size_);
+  return true;
 }
 
-bool EnvironCreateCpuKernelMod::Launch(const std::vector<AddressPtr> &, const std::vector<AddressPtr> &,
-                                       const std::vector<AddressPtr> &outputs) {
+int EnvironCreateCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+                                      const std::vector<KernelTensorPtr> &outputs,
+                                      const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost) {
+  if (auto ret = KernelMod::Resize(base_operator, inputs, outputs, inputsOnHost); ret != KRET_OK) {
+    return ret;
+  }
+  handle_size_ = sizeof(int64_t);
+  output_size_list_.push_back(handle_size_);
+  return KRET_OK;
+}
+
+bool EnvironCreateCpuKernelMod::Launch(const std::vector<kernel::AddressPtr> &inputs,
+                                       const std::vector<kernel::AddressPtr> &workspace,
+                                       const std::vector<kernel::AddressPtr> &outputs) {
   // Generate an unique handle.
   int64_t env_handle = EnvironMgr::GetInstance().Create();
 

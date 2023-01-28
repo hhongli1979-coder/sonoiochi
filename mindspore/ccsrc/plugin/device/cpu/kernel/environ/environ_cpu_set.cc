@@ -21,26 +21,38 @@
 
 namespace mindspore {
 namespace kernel {
-void EnvironSetCpuKernelMod::InitKernel(const CNodePtr &node) {
-  MS_EXCEPTION_IF_NULL(node);
-  if (!EnvironMgr::GetInstance().CheckEnvInput(node)) {
-    MS_LOG(EXCEPTION) << "The input checks invalid, kernel: " << node->fullname_with_scope();
+bool EnvironSetCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+                                  const std::vector<KernelTensorPtr> &outputs) {
+  MS_EXCEPTION_IF_NULL(base_operator);
+  prim_ = base_operator->GetPrim();
+  MS_EXCEPTION_IF_NULL(prim_);
+  if (!EnvironMgr::GetInstance().CheckEnvInput(prim_, inputs)) {
+    MS_LOG(EXCEPTION) << "The input checks invalid, kernel: " << prim_->name();
   }
-
   // Check the output handle.
-  auto handle_type = AnfAlgo::GetOutputDeviceDataType(node, 0);
-  auto handle_shapes = AnfAlgo::GetOutputDeviceShape(node, 0);
+  auto handle_type = outputs[kIndex0]->GetDtype();
+  auto handle_shapes = outputs[kIndex0]->GetDeviceShapeAdaptively();
   if (!EnvironMgr::GetInstance().IsScalarTensor(handle_type, handle_shapes)) {
-    MS_LOG(EXCEPTION) << "The output handle checks invalid, kernel: " << node->fullname_with_scope();
+    MS_LOG(EXCEPTION) << "The output handle checks invalid, kernel: " << prim_->name();
+    return false;
   }
 
-  value_type_attr_ = TypeId(common::AnfAlgo::GetNodeAttr<int>(node, kEnvValueTypeAttr));
-  MS_LOG(INFO) << "The EnvironSet kernel " << node->fullname_with_scope() << " value type: " << value_type_attr_;
+  value_type_attr_ = TypeId(GetValue<int>(prim_->GetAttr(kEnvValueTypeAttr)));
+  MS_LOG(INFO) << "The EnvironSet kernel " << prim_->name() << " value type: " << value_type_attr_;
+  return true;
+}
+
+int EnvironSetCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+                                   const std::vector<KernelTensorPtr> &outputs,
+                                   const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost) {
+  if (auto ret = KernelMod::Resize(base_operator, inputs, outputs, inputsOnHost); ret != KRET_OK) {
+    return ret;
+  }
   handle_size_ = sizeof(int64_t);
   key_size_ = sizeof(int64_t);
 
-  auto value_type = AnfAlgo::GetInputDeviceDataType(node, 2);
-  auto value_shapes = AnfAlgo::GetInputDeviceShape(node, 2);
+  auto value_type = inputs[kIndex2]->GetDtype();
+  auto value_shapes = inputs[kIndex2]->GetShapeVector();
   value_size_ = GetTypeByte(TypeIdToType(value_type));
   for (auto &i : value_shapes) {
     value_size_ *= static_cast<size_t>(i);
@@ -50,14 +62,15 @@ void EnvironSetCpuKernelMod::InitKernel(const CNodePtr &node) {
   input_size_list_.push_back(key_size_);
   input_size_list_.push_back(value_size_);
   output_size_list_.push_back(handle_size_);
+  return KRET_OK;
 }
 
 bool EnvironSetCpuKernelMod::Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &,
                                     const std::vector<AddressPtr> &outputs) {
-  auto input_handle = GetDeviceAddress<int64_t>(inputs, 0);
-  auto input_key = GetDeviceAddress<int64_t>(inputs, 1);
-  auto input_value = GetDeviceAddress<void>(inputs, 2);
-  auto output_handle = GetDeviceAddress<int64_t>(outputs, 0);
+  auto input_handle = GetDeviceAddress<int64_t>(inputs, kIndex0);
+  auto input_key = GetDeviceAddress<int64_t>(inputs, kIndex1);
+  auto input_value = GetDeviceAddress<void>(inputs, kIndex2);
+  auto output_handle = GetDeviceAddress<int64_t>(outputs, kIndex0);
 
   // Get host handle and host key.
   int64_t host_handle = input_handle[0];
