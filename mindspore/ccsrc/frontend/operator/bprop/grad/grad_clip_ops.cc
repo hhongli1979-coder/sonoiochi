@@ -19,7 +19,7 @@
 
 namespace mindspore::expander::bprop {
 REG_BPROP_BUILDERS_BEGIN(GradClipOps)
-REG_BPROP_BUILDER("ClipByNorm").SetBody([](const BpropIRBuilder *ib) -> NodePtrList {
+REG_BPROP_BUILDER("ClipByNorm").SetBody(BODYFUNC(ib) {
   auto x = ib->GetInput(kIndex0);
   auto clip_norm = ib->GetInput(kIndex1);
   auto out = ib->GetInput(kIndex2);
