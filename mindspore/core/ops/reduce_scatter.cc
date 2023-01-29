@@ -13,9 +13,9 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "ops/reduce_scatter.h"
+#include "mindspore/core/ops/reduce_scatter.h"
 #include <set>
-#include "ops/op_utils.h"
+#include "mindspore/core/ops/op_utils.h"
 #include "utils/ms_context.h"
 #include "utils/check_convert_utils.h"
 #include "mindspore/ccsrc/include/common/utils/utils.h"

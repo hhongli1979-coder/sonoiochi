@@ -14,12 +14,12 @@
  * limitations under the License.
  */
 
-#include "ops/stack.h"
+#include "mindspore/core/ops/stack.h"
 #include "utils/check_convert_utils.h"
-#include "ops/op_utils.h"
+#include "mindspore/core/ops/op_utils.h"
 #include "abstract/ops/primitive_infer_map.h"
 #include "mindapi/src/helper.h"
-#include "ops/stack_comm.h"
+#include "mindspore/core/ops/stack_comm.h"
 
 namespace mindspore {
 namespace ops {

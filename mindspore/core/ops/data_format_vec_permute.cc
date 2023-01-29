@@ -14,13 +14,13 @@
  * limitations under the License.
  */
 
-#include "ops/data_format_vec_permute.h"
+#include "mindspore/core/ops/data_format_vec_permute.h"
 
 #include <algorithm>
 #include <set>
 
 #include "abstract/ops/primitive_infer_map.h"
-#include "ops/op_utils.h"
+#include "mindspore/core/ops/op_utils.h"
 #include "utils/check_convert_utils.h"
 #include "utils/tensor_construct_utils.h"
 #include "mindapi/src/helper.h"

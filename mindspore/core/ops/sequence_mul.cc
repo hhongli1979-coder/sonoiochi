@@ -14,13 +14,13 @@
  * limitations under the License.
  */
 
-#include "ops/sequence_mul.h"
+#include "mindspore/core/ops/sequence_mul.h"
 
 #include <vector>
 #include <memory>
 #include <set>
 
-#include "ops/op_utils.h"
+#include "mindspore/core/ops/op_utils.h"
 #include "utils/check_convert_utils.h"
 #include "include/common/utils/utils.h"
 #include "mindapi/src/helper.h"

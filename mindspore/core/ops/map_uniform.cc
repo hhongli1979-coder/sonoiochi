@@ -14,9 +14,9 @@
  * limitations under the License.
  */
 
-#include "ops/map_uniform.h"
+#include "mindspore/core/ops/map_uniform.h"
 #include <algorithm>
-#include "ops/op_utils.h"
+#include "mindspore/core/ops/op_utils.h"
 #include "utils/check_convert_utils.h"
 #include "abstract/ops/primitive_infer_map.h"
 #include "mindapi/src/helper.h"

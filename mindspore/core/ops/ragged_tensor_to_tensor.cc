@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "ops/ragged_tensor_to_tensor.h"
+#include "mindspore/core/ops/ragged_tensor_to_tensor.h"
 #include <string>
 #include <vector>
 #include <memory>

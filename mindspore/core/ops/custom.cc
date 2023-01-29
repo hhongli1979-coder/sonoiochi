@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#include "ops/custom.h"
-#include "ops/op_utils.h"
+#include "mindspore/core/ops/custom.h"
+#include "mindspore/core/ops/op_utils.h"
 #include "mindapi/src/helper.h"
 
 namespace mindspore {

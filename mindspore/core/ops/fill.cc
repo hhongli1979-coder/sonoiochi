@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "ops/fill.h"
+#include "mindspore/core/ops/fill.h"
 
 #include <memory>
 #include <set>
@@ -24,7 +24,7 @@
 #include <complex>
 
 #include "abstract/abstract_value.h"
-#include "ops/op_utils.h"
+#include "mindspore/core/ops/op_utils.h"
 #include "utils/check_convert_utils.h"
 #include "utils/tensor_construct_utils.h"
 #include "abstract/ops/primitive_infer_map.h"

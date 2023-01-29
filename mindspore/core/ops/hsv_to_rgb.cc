@@ -13,11 +13,11 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "ops/hsv_to_rgb.h"
+#include "mindspore/core/ops/hsv_to_rgb.h"
 #include <set>
 #include <memory>
 #include <vector>
-#include "ops/op_utils.h"
+#include "mindspore/core/ops/op_utils.h"
 #include "utils/check_convert_utils.h"
 #include "abstract/ops/primitive_infer_map.h"
 #include "mindapi/src/helper.h"

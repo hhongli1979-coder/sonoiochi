@@ -14,9 +14,9 @@
  * limitations under the License.
  */
 
-#include "ops/sparse_matrix_ordering_amd.h"
+#include "mindspore/core/ops/sparse_matrix_ordering_amd.h"
 #include "abstract/ops/primitive_infer_map.h"
-#include "ops/op_utils.h"
+#include "mindspore/core/ops/op_utils.h"
 #include "mindapi/src/helper.h"
 
 namespace mindspore {

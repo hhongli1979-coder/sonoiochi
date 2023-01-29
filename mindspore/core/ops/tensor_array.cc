@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "ops/tensor_array.h"
+#include "mindspore/core/ops/tensor_array.h"
 #include <vector>
 #include "abstract/ops/primitive_infer_map.h"
 #include "mindapi/src/helper.h"

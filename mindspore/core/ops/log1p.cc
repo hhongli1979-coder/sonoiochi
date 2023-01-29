@@ -14,10 +14,10 @@
  * limitations under the License.
  */
 
-#include "ops/log1p.h"
+#include "mindspore/core/ops/log1p.h"
 #include <memory>
 #include <set>
-#include "ops/op_utils.h"
+#include "mindspore/core/ops/op_utils.h"
 #include "utils/check_convert_utils.h"
 #include "utils/tensor_construct_utils.h"
 #include "abstract/ops/primitive_infer_map.h"

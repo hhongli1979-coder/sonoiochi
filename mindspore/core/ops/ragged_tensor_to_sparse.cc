@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "ops/ragged_tensor_to_sparse.h"
+#include "mindspore/core/ops/ragged_tensor_to_sparse.h"
 #include <algorithm>
 #include <map>
 #include <memory>
@@ -25,7 +25,7 @@
 #include "utils/check_convert_utils.h"
 #include "abstract/abstract_value.h"
 #include "abstract/ops/primitive_infer_map.h"
-#include "ops/op_utils.h"
+#include "mindspore/core/ops/op_utils.h"
 
 namespace mindspore {
 namespace ops {

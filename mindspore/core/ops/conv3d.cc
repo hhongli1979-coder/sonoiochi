@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "ops/conv3d.h"
+#include "mindspore/core/ops/conv3d.h"
 
 #include <set>
 #include <map>
@@ -23,7 +23,7 @@
 #include "utils/check_convert_utils.h"
 #include "abstract/dshape.h"
 #include "ir/dtype/tensor_type.h"
-#include "ops/op_utils.h"
+#include "mindspore/core/ops/op_utils.h"
 #include "mindapi/src/helper.h"
 #include "include/common/utils/utils.h"
 

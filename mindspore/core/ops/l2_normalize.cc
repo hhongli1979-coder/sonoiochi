@@ -16,9 +16,9 @@
 
 #include <set>
 
-#include "ops/l2_normalize.h"
+#include "mindspore/core/ops/l2_normalize.h"
 #include "utils/check_convert_utils.h"
-#include "ops/op_utils.h"
+#include "mindspore/core/ops/op_utils.h"
 #include "mindapi/src/helper.h"
 #include "utils/ms_context.h"
 

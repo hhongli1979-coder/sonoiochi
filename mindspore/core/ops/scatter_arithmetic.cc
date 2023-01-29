@@ -14,18 +14,18 @@
  * limitations under the License.
  */
 
-#include "ops/scatter_arithmetic.h"
+#include "mindspore/core/ops/scatter_arithmetic.h"
 #include <map>
 #include <set>
 #include <string>
-#include "ops/scatter_add.h"
-#include "ops/scatter_update.h"
-#include "ops/scatter_min.h"
-#include "ops/scatter_max.h"
-#include "ops/scatter_div.h"
-#include "ops/scatter_mul.h"
+#include "mindspore/core/ops/scatter_add.h"
+#include "mindspore/core/ops/scatter_update.h"
+#include "mindspore/core/ops/scatter_min.h"
+#include "mindspore/core/ops/scatter_max.h"
+#include "mindspore/core/ops/scatter_div.h"
+#include "mindspore/core/ops/scatter_mul.h"
 #include "abstract/ops/primitive_infer_map.h"
-#include "ops/op_utils.h"
+#include "mindspore/core/ops/op_utils.h"
 #include "utils/check_convert_utils.h"
 #include "mindapi/src/helper.h"
 

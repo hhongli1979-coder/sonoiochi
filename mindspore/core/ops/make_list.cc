@@ -13,14 +13,14 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "ops/make_list.h"
+#include "mindspore/core/ops/make_list.h"
 
 #include <string>
 #include <memory>
 #include <vector>
 
-#include "ops/op_utils.h"
-#include "ops/real_makelist.h"
+#include "mindspore/core/ops/op_utils.h"
+#include "mindspore/core/ops/real_makelist.h"
 #include "abstract/ops/op_infer.h"
 #include "utils/check_convert_utils.h"
 #include "include/common/utils/utils.h"

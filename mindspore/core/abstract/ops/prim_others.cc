@@ -26,12 +26,12 @@
 #include "utils/ms_context.h"
 #include "utils/symbolic.h"
 #include "utils/shape_utils.h"
-#include "ops/real_div.h"
-#include "ops/add.h"
-#include "ops/mul.h"
-#include "ops/sub.h"
-#include "ops/square.h"
-#include "ops/assign.h"
+#include "mindspore/core/ops/real_div.h"
+#include "mindspore/core/ops/add.h"
+#include "mindspore/core/ops/mul.h"
+#include "mindspore/core/ops/sub.h"
+#include "mindspore/core/ops/square.h"
+#include "mindspore/core/ops/assign.h"
 
 namespace {
 constexpr auto kRankSize = "rank_size";

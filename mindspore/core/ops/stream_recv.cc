@@ -14,9 +14,9 @@
  * limitations under the License.
  */
 
-#include "ops/stream_recv.h"
+#include "mindspore/core/ops/stream_recv.h"
 
-#include "ops/op_utils.h"
+#include "mindspore/core/ops/op_utils.h"
 #include "mindapi/src/helper.h"
 #include "include/common/utils/utils.h"
 

@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "ops/densetodense_set_operation.h"
+#include "mindspore/core/ops/densetodense_set_operation.h"
 
 #include <algorithm>
 #include <functional>
@@ -25,7 +25,7 @@
 
 #include "abstract/ops/primitive_infer_map.h"
 #include "mindapi/src/helper.h"
-#include "ops/op_utils.h"
+#include "mindspore/core/ops/op_utils.h"
 #include "utils/check_convert_utils.h"
 #include "utils/tensor_construct_utils.h"
 

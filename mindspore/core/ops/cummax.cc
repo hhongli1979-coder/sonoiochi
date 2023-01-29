@@ -14,10 +14,10 @@
  * limitations under the License.
  */
 
-#include "ops/cummax.h"
+#include "mindspore/core/ops/cummax.h"
 #include <string>
 #include <set>
-#include "ops/op_utils.h"
+#include "mindspore/core/ops/op_utils.h"
 #include "utils/check_convert_utils.h"
 #include "abstract/ops/primitive_infer_map.h"
 #include "mindapi/src/helper.h"

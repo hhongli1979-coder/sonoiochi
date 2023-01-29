@@ -14,11 +14,11 @@
  * limitations under the License.
  */
 
-#include "ops/sparse_to_dense_v2.h"
+#include "mindspore/core/ops/sparse_to_dense_v2.h"
 #include <set>
 #include "abstract/ops/primitive_infer_map.h"
 #include "mindapi/src/helper.h"
-#include "ops/op_utils.h"
+#include "mindspore/core/ops/op_utils.h"
 #include "utils/check_convert_utils.h"
 #include "utils/tensor_construct_utils.h"
 

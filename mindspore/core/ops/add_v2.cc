@@ -14,14 +14,14 @@
  * limitations under the License.
  */
 
-#include "ops/add_v2.h"
+#include "mindspore/core/ops/add_v2.h"
 #include <map>
 #include <memory>
 #include <set>
 #include <string>
 #include <vector>
 
-#include "ops/op_utils.h"
+#include "mindspore/core/ops/op_utils.h"
 #include "utils/check_convert_utils.h"
 #include "utils/ms_context.h"
 #include "abstract/ops/primitive_infer_map.h"

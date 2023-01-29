@@ -14,9 +14,9 @@
  * limitations under the License.
  */
 
-#include "ops/rank.h"
+#include "mindspore/core/ops/rank.h"
 #include "utils/check_convert_utils.h"
-#include "ops/op_utils.h"
+#include "mindspore/core/ops/op_utils.h"
 #include "mindapi/src/helper.h"
 
 namespace mindspore {

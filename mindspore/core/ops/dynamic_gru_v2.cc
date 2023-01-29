@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "ops/dynamic_gru_v2.h"
+#include "mindspore/core/ops/dynamic_gru_v2.h"
 #include <algorithm>
 #include <map>
 #include <memory>
@@ -22,9 +22,9 @@
 #include <string>
 #include <vector>
 #include "abstract/abstract_value.h"
-#include "ops/op_utils.h"
-#include "ops/core_ops.h"
-#include "ops/op_name.h"
+#include "mindspore/core/ops/op_utils.h"
+#include "mindspore/core/ops/core_ops.h"
+#include "mindspore/core/ops/op_name.h"
 #include "utils/check_convert_utils.h"
 #include "abstract/ops/primitive_infer_map.h"
 #include "mindapi/src/helper.h"

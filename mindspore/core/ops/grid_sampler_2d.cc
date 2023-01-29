@@ -14,9 +14,9 @@
  * limitations under the License.
  */
 
-#include "ops/grid_sampler_2d.h"
+#include "mindspore/core/ops/grid_sampler_2d.h"
 #include <set>
-#include "ops/op_utils.h"
+#include "mindspore/core/ops/op_utils.h"
 #include "utils/check_convert_utils.h"
 #include "mindapi/src/helper.h"
 

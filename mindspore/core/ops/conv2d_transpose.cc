@@ -20,9 +20,9 @@
 #include <memory>
 #include <set>
 
-#include "ops/conv2d_transpose.h"
-#include "ops/op_utils.h"
-#include "ops/grad/conv2d_backprop_input.h"
+#include "mindspore/core/ops/conv2d_transpose.h"
+#include "mindspore/core/ops/op_utils.h"
+#include "mindspore/core/ops/grad/conv2d_backprop_input.h"
 #include "utils/check_convert_utils.h"
 #include "mindapi/src/helper.h"
 

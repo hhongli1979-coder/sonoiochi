@@ -14,10 +14,10 @@
  * limitations under the License.
  */
 
-#include "ops/square.h"
+#include "mindspore/core/ops/square.h"
 #include <complex>
 #include "abstract/ops/primitive_infer_map.h"
-#include "ops/op_utils.h"
+#include "mindspore/core/ops/op_utils.h"
 #include "utils/check_convert_utils.h"
 #include "mindapi/src/helper.h"
 

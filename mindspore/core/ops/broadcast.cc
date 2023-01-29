@@ -17,8 +17,8 @@
 #include <set>
 #include <vector>
 #include <memory>
-#include "ops/broadcast.h"
-#include "ops/op_utils.h"
+#include "mindspore/core/ops/broadcast.h"
+#include "mindspore/core/ops/op_utils.h"
 #include "utils/check_convert_utils.h"
 #include "mindapi/src/helper.h"
 

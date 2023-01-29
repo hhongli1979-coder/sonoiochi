@@ -15,8 +15,8 @@
  */
 
 #include <memory>
-#include "ops/size.h"
-#include "ops/primitive_c.h"
+#include "mindspore/core/ops/size.h"
+#include "mindspore/core/ops/primitive_c.h"
 #include "mindapi/src/helper.h"
 
 namespace mindspore {
