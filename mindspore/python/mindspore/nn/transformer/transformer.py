@@ -29,6 +29,7 @@ from mindspore import context
 import mindspore.common.dtype as mstype
 from mindspore.ops import operations as P
 from mindspore.ops import functional as F
+from mindspore.ops import stop_gradient
 from mindspore.nn.cell import Cell
 from mindspore._checkparam import Validator
 from mindspore import log as logger
@@ -41,6 +42,7 @@ from mindspore.nn.transformer.layers import _LayerNorm, _Linear, \
 from mindspore.nn.transformer.op_parallel_config import default_dpmp_config, _PipeLineConfig, OpParallelConfig, \
     _Config, _check_config, MoEParallelConfig
 from mindspore.nn.transformer.moe import default_moe_config, MoE, _check_moe_config
+from mindspore.nn.transformer.attention_opt_utils import DiagonalReinforcement
 
 __all__ = [
     "AttentionMask",
@@ -775,6 +777,7 @@ class MultiHeadAttention(Cell):
                 pass the single step's input tensor, and loop it. Default False.
             parallel_config(OpParallelConfig): The parallel configure. Default `default_dpmp_config`,
                 an instance of `OpParallelConfig` with default args.
+            optimization(str): Attention optimization method, currently supports 'lln+'. Default ''
 
         Inputs:
             - **query_tensor** (Tensor) - The query vector with shape (batch_size, src_seq_length, hidden_size) or
@@ -891,12 +894,16 @@ class MultiHeadAttention(Cell):
                  softmax_compute_type=mstype.float32,
                  param_init_type=mstype.float32,
                  use_past=False,
-                 parallel_config=default_dpmp_config):
+                 parallel_config=default_dpmp_config,
+                 optimization=''):
         super(MultiHeadAttention, self).__init__()
         self._is_ascend = context.get_context('device_target') in ["Ascend"]
         self.dp = parallel_config.data_parallel
         self.is_parallel_mode = _get_parallel_mode() in (
             ParallelMode.SEMI_AUTO_PARALLEL, ParallelMode.AUTO_PARALLEL)
+        Validator.check_string(optimization, ['', 'lln+'], 'optimization', 'MultiHeadAttention')
+        self._attn = self._std_attn
+
         if batch_size:
             Validator.check_positive_int(batch_size)
         if _get_parallel_mode() in (ParallelMode.AUTO_PARALLEL,) and _is_sharding_propagation():
@@ -974,6 +981,12 @@ class MultiHeadAttention(Cell):
 
             self.dtype = compute_dtype
             self.softmax_dtype = softmax_compute_type
+            if optimization == 'lln+':
+                self._attn = self._lln_plus_attn
+                self.diagonal_reinforcement = DiagonalReinforcement(self.size_per_head)
+                self.max = P.ReduceMax(keep_dims=True)
+                self.exp = P.Exp()
+                self.sum = P.ReduceSum()
             if self.use_past:
                 # operators used for state reuse
                 seq_range = np.arange(src_seq_length).reshape(1, 1, -1)
@@ -1089,6 +1102,12 @@ class MultiHeadAttention(Cell):
                                              (parallel_config.model_parallel,)))
             self.dtype = compute_dtype
             self.softmax_dtype = softmax_compute_type
+            if optimization == 'lln+':
+                self._attn = self._lln_plus_attn
+                self.diagonal_reinforcement = DiagonalReinforcement(self.size_per_head)
+                self.max = P.ReduceMax(keep_dims=True).shard(((1, 1, 1, 1),))
+                self.exp = P.Exp().shard(((parallel_config.data_parallel, 1, 1, 1),))
+                self.sum = P.ReduceSum().shard(((1, 1, 1, 1),))
             if self.use_past:
                 # operators used for state reuse
                 seq_range = np.arange(src_seq_length).reshape(1, 1, -1)
@@ -1289,7 +1308,58 @@ class MultiHeadAttention(Cell):
             attention_probs = F.reshape(attention_probs, shape)
         return attention_probs
 
-    def _attn(self, query, key, value, attention_mask):
+    def _lln_plus_attn(self, q, k, v, mask=None):
+        """
+        Implementation of Linear Log Normal Fast Attention
+
+        Inputs:
+            query: the query matrix
+            key: the key matrix
+            value: the value matrix
+            attention_mask: the attention mask matrix with shape (batch_size,
+            1, seq_length, seq_length)
+        Outputs:
+        """
+        _, _, n, d = F.shape(q)
+        if d > n:
+            return self._std_attn(q, k, v, mask)
+
+        eps = 1e-15
+        ori_dtype = P.DType()(q)
+        q = P.Cast()(q, self.softmax_dtype)
+        k = P.Cast()(k, self.softmax_dtype)
+        v = P.Cast()(v, self.softmax_dtype)
+        reinforcement = self.diagonal_reinforcement(q, k, v, mask)
+        def sigma_tild(sig_q, sig_k):
+            a = 0.16389382324647667
+            b = -0.6882055792994417
+            return ((sig_q**2 * sig_k**2 - b) / (2*a))**0.5
+        sigma_q = stop_gradient(q.std())
+        sigma_k = stop_gradient(k.std())
+        sigma_tilda = sigma_tild(sigma_q, sigma_k)
+        alpha = sigma_tilda / sigma_q
+        beta = sigma_tilda / sigma_k
+        q_tag = alpha * q
+        k_tag = beta * k
+
+        q_max = self.max(q_tag, (3))
+        q_exp = self.exp(q_tag - q_max)
+        k_max = self.max(k_tag, (2, 3))
+        k_exp = self.exp(k_tag - k_max)
+        k_sum = self.sum(k_exp, (3))
+        s = self.batch_matmul(q_exp, self.reshape(k_sum, (k_sum.shape + (1,)))) + eps
+        med = self.batch_matmul(k_exp, v)
+        out = self.batch_matmul(q_exp, med)
+        # Normalize by the sum
+        out = self.real_div(out, s)
+
+        # Add reinforcement of diagonal matrices
+        out = 0.5 * (out + reinforcement)
+        out = P.Cast()(out, ori_dtype)
+        attention_merge = self._merge_heads(out)
+        return attention_merge
+
+    def _std_attn(self, query, key, value, attention_mask):
         """
         Get the weighted score along the seq_length
 
@@ -1387,6 +1457,7 @@ class TransformerEncoderLayer(Cell):
             parallel_config(OpParallelConfig, MoEParallelConfig): The parallel configure. When MoE is applied,
                 MoEParallelConfig is effective, otherwise OpParallelConfig is effective. Default `default_dpmp_config`,
                 an instance of `OpParallelConfig` with default args.
+            optimization(str): Attention optimization method, currently supports 'lln+'. Default ''
 
         Inputs:
             - **x** (Tensor) - Float Tensor, shape should be [batch_size, seq_length, hidden_size] or
@@ -1492,10 +1563,12 @@ class TransformerEncoderLayer(Cell):
                  hidden_act='gelu',
                  use_past=False,
                  moe_config=default_moe_config,
-                 parallel_config=default_dpmp_config):
+                 parallel_config=default_dpmp_config,
+                 optimization=''):
         super(TransformerEncoderLayer, self).__init__()
         if batch_size or use_past:
             Validator.check_positive_int(batch_size)
+        Validator.check_string(optimization, ['', 'lln+'], 'optimization', 'TransformerEncoderLayer')
         self.batch_size = batch_size
         if _get_parallel_mode() in (ParallelMode.AUTO_PARALLEL,) and _is_sharding_propagation():
             _check_config(parallel_config)
@@ -1534,7 +1607,8 @@ class TransformerEncoderLayer(Cell):
                                                 softmax_compute_type=softmax_compute_type,
                                                 param_init_type=param_init_type,
                                                 use_past=use_past,
-                                                parallel_config=attention_parallel_config)
+                                                parallel_config=attention_parallel_config,
+                                                optimization=optimization)
             if self.use_moe:
                 self.output = MoE(hidden_size=hidden_size,
                                   dropout_rate=hidden_dropout_rate,
@@ -1611,7 +1685,8 @@ class TransformerEncoderLayer(Cell):
                                                 softmax_compute_type=softmax_compute_type,
                                                 param_init_type=param_init_type,
                                                 use_past=use_past,
-                                                parallel_config=attention_parallel_config)
+                                                parallel_config=attention_parallel_config,
+                                                optimization=optimization)
             if self.use_moe:
                 self.output = MoE(hidden_size=hidden_size,
                                   dropout_rate=hidden_dropout_rate,
@@ -2306,6 +2381,7 @@ class TransformerEncoder(Cell):
                 with default values. Please see `MoEConfig`.
             parallel_config(TransformerOpParallelConfig): The parallel configure. Default `default_transformer_config`,
                 an instance of `TransformerOpParallelConfig` with default args.
+            optimization(str): Attention optimization method, currently supports 'lln+'. Default ''
 
         Inputs:
             - **hidden_states** (Tensor) - Tensor, shape should be [batch_size, seq_length, hidden_size] or
@@ -2418,8 +2494,10 @@ class TransformerEncoder(Cell):
                  offset=0,
                  use_past=False,
                  moe_config=default_moe_config,
-                 parallel_config=default_transformer_config):
+                 parallel_config=default_transformer_config,
+                 optimization=''):
         super(TransformerEncoder, self).__init__()
+        Validator.check_string(optimization, ['', 'lln+'], 'optimization', 'TransformerEncoder')
         _check_config(parallel_config)
         _check_moe_config(moe_config, parallel_config)
         self.use_moe = (moe_config.expert_num > 1)
@@ -2444,7 +2522,8 @@ class TransformerEncoder(Cell):
                                                 param_init_type=param_init_type,
                                                 use_past=use_past,
                                                 moe_config=moe_config,
-                                                parallel_config=config_to_layer)
+                                                parallel_config=config_to_layer,
+                                                optimization=optimization)
                 # If the user doesn't pass the fusion function, use the default one
                 if not lambda_func:
                     lambda_func = _get_lambda_func()
@@ -2476,7 +2555,8 @@ class TransformerEncoder(Cell):
                                                 param_init_type=param_init_type,
                                                 use_past=use_past,
                                                 moe_config=moe_config,
-                                                parallel_config=config_to_layer)
+                                                parallel_config=config_to_layer,
+                                                optimization=optimization)
                 # If the user doesn't pass the fusion function, use the default one
                 if not lambda_func:
                     lambda_func = _get_lambda_func()
@@ -2805,6 +2885,7 @@ class Transformer(Cell):
                 with default values. Please see `MoEConfig`.
             parallel_config(TransformerOpParallelConfig): The parallel configure. Default `default_transformer_config`,
                 an instance of `TransformerOpParallelConfig` with default args.
+            optimization(str): Attention optimization method, currently supports 'lln+'. Default ''
 
         Inputs:
             - **encoder_inputs** (Tensor) - The input tensor with shape [batch_size, seq_length, hidden_size] or
@@ -2921,8 +3002,10 @@ class Transformer(Cell):
                  lambda_func=None,
                  use_past=False,
                  moe_config=default_moe_config,
-                 parallel_config=default_transformer_config):
+                 parallel_config=default_transformer_config,
+                 optimization=''):
         super(Transformer, self).__init__()
+        Validator.check_string(optimization, ['', 'lln+'], 'optimization', 'Transformer')
         if _get_parallel_mode() in (ParallelMode.AUTO_PARALLEL,) and _is_sharding_propagation():
             _check_config(parallel_config)
             self.batch_size = batch_size
@@ -2959,7 +3042,8 @@ class Transformer(Cell):
                                                   lambda_func=lambda_func,
                                                   use_past=use_past,
                                                   moe_config=moe_config,
-                                                  parallel_config=parallel_config)
+                                                  parallel_config=parallel_config,
+                                                  optimization=optimization)
             else:
                 self.encoder = None
 
@@ -3026,7 +3110,8 @@ class Transformer(Cell):
                                                   lambda_func=lambda_func,
                                                   use_past=use_past,
                                                   moe_config=moe_config,
-                                                  parallel_config=parallel_config)
+                                                  parallel_config=parallel_config,
+                                                  optimization=optimization)
             else:
                 self.encoder = None
 
