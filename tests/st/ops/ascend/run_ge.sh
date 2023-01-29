@@ -10,3 +10,5 @@ export ASCEND_SLOG_PRINT_TO_STDOUT=1
 python test_add.py &> ge.log &
 
 #python test_conv.py &> ge.log &
+
+#python test_assign.py &> ge.log &

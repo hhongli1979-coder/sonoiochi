@@ -42,7 +42,7 @@
 #include "plugin/device/ascend/hal/device/ascend_device_address.h"
 #include "plugin/device/ascend/hal/device/ascend_memory_manager.h"
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
-
+#include "kernel/oplib/op_info_utils.h"
 #include "acl/acl_rt.h"
 #include "runtime/context.h"
 namespace mindspore {
@@ -659,6 +659,11 @@ RunMode GeDeviceContext::GetRunMode(const FuncGraphPtr &func_graph) const { retu
 void GeDeviceContext::Initialize() {
   if (initialized_) {
     return;
+  }
+
+  auto soc_version = device::ascend::GetSocVersion();
+  if (!mindspore::kernel::OpInfoUtils::GenerateOpInfos(soc_version)) {
+    MS_LOG(EXCEPTION) << "Load op info form json config failed, version: " << soc_version;
   }
 
   auto ms_context = MsContext::GetInstance();
