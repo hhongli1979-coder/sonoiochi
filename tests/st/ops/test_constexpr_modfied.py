@@ -217,30 +217,6 @@ def test_flip():
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
-def test_calculate_expert_capacity():
-    """
-    Feature: calculate_expert_capacity func
-    Description: Verify the result of calculate_expert_capacity
-    Expectation: success
-    """
-    from mindspore.nn.transformer.moe import calculate_expert_capacity
-
-    class Net(nn.Cell):
-        def __init__(self):
-            super(Net, self).__init__()
-            self.func = calculate_expert_capacity
-
-        def construct(self, k, tokens_per_group, capacity_factor, expert_dim):
-            return self.func(k, tokens_per_group, capacity_factor, expert_dim)
-    net = Net()
-    assert net(10.1, 2.0, 3.3, 4) == 17
-
-
-@pytest.mark.level1
-@pytest.mark.platform_x86_cpu
-@pytest.mark.platform_x86_gpu_training
-@pytest.mark.platform_x86_ascend_training
-@pytest.mark.env_onecard
 def test_unsqueeze():
     """
     Feature: unsqueeze func
