@@ -48,6 +48,7 @@ class Net(nn.Cell):
 
 
 def test_net():
+    np.random.seed(0)
     x = np.random.randn(32, 3, 224, 224).astype(np.float32)
     conv = Net()
     output = conv(Tensor(x))

@@ -460,7 +460,8 @@ void GeGraphExecutor::AllocOutputMemory(const KernelGraphPtr &kernel_graph) cons
     if (common::AnfAlgo::IsNopNode(output_node)) {
       auto [real_node, real_idx] = common::AnfAlgo::GetPrevNodeOutput(output_node, i, true);
       if (real_node != output_node || real_idx != i) {
-        AllocNodeMemory(kernel_graph, real_node, real_idx);
+        auto device_address = AnfAlgo::GetMutableOutputAddr(output_node,i);
+        AnfAlgo::SetOutputAddr(device_address, real_idx, real_node.get());
       }
     }
   }
@@ -503,7 +504,7 @@ std::vector<std::shared_ptr<::ge::Tensor>> GeGraphExecutor::GetInputGeTensor(con
     tensor->set_device_address(output_addr, false);
     // TODO(jiaorui): debug  -> delete
     tensor->data_sync();
-    MS_LOG(INFO) << "input " << input->fullname_with_scope() << ", output device addr: " << output_addr->GetPtr()
+    MS_LOG(INFO) << "[result check before run graph] input " << input->fullname_with_scope() << ", output device addr: " << output_addr->GetPtr()
                  << ", debug string:" << tensor->ToStringRepr();
     input_tensors.emplace_back(std::move(tensor));
   }
@@ -634,7 +635,7 @@ bool GeGraphExecutor::RunGraph(const FuncGraphPtr &graph, const std::vector<tens
     MS_EXCEPTION_IF_NULL(tensor);
     tensor->set_device_address(output_addr, false);
     tensor->data_sync();
-    MS_LOG(INFO) << "input " << input->fullname_with_scope() << ", output device addr: " << output_addr->GetPtr()
+    MS_LOG(INFO) << "[result check after run graph] input " << input->fullname_with_scope() << ", output device addr: " << output_addr->GetPtr()
                  << ", debug string:" << tensor->ToStringRepr();
   }
 
