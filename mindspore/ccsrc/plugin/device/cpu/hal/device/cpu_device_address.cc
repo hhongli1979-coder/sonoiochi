@@ -200,6 +200,7 @@ bool CPUDeviceAddress::SyncHostToDevice(const ShapeVector &, size_t size, TypeId
     // the sync ends. Therefore, if the value is a string type or whose length is less than 16, it needs to be copied.
     const size_t kCopySize = 16;
     if (size <= kCopySize || type == kObjectTypeString) {
+      from_mem_pool_ = false;
       return ((memcpy_s(ptr_, size, host_ptr, size) != EOK) ? false : true);
     }
 
