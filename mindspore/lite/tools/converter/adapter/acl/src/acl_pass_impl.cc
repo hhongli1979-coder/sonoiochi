@@ -743,6 +743,14 @@ STATUS AclPassImpl::Quantization(const FuncGraphPtr &func_graph) {
     MS_LOG(ERROR) << "Do FullQuant failed.";
     return ret;
   }
+
+  value = func_graph->get_attr(ops::kFormat);
+  if (value == nullptr || GetValue<int64_t>(value) == mindspore::NHWC) {
+    if (!lite::RunOptimizerPass(func_graph, {kToNCHWFormatPass, "DecreaseTransposeAlgo"})) {
+      MS_LOG(ERROR) << "To nchw format failed.";
+      return lite::RET_ERROR;
+    }
+  }
   return lite::RET_OK;
 }
 
@@ -760,14 +768,6 @@ bool AclPassImpl::Run(const FuncGraphPtr &func_graph) {
   if (Quantization(func_graph) != lite::RET_OK) {
     MS_LOG(ERROR) << "Quantization failed.";
     return false;
-  }
-
-  auto value = func_graph->get_attr(ops::kFormat);
-  if (value == nullptr || GetValue<int64_t>(value) == mindspore::NHWC) {
-    if (!lite::RunOptimizerPass(func_graph, {kToNCHWFormatPass, "DecreaseTransposeAlgo"})) {
-      MS_LOG(ERROR) << "To nchw format failed.";
-      return lite::RET_ERROR;
-    }
   }
 
   if (DeparseGraph(func_graph, manager) != lite::RET_OK) {

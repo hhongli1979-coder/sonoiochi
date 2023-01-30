@@ -738,7 +738,6 @@ int InsertQuantNodeManager::InsertAscendQuantNode(const FuncGraphPtr &func_graph
   }
   CHECK_NULL_RETURN(manager);
   manager->SetEdge(cnode, 1, quant_cast_cnode);
-  //  manager->SetEdge(cnode->input(1), 1, quant_cast_cnode);
   MS_LOG(INFO) << cnode->fullname_with_scope() << " Insert Ascend QuantNode.";
   return RET_OK;
 }
@@ -751,27 +750,26 @@ int InsertQuantNodeManager::InsertAscendDeQuantNode(const FuncGraphPtr &func_gra
   auto input_quant_param = curr_quant_param_holder->get_input_quant_params();
   if (input_quant_param.size() < kMinSize2) {
     MS_LOG(ERROR) << cnode->fullname_with_scope() << " input quant params " << input_quant_param.size() << " < 2";
+    return RET_ERROR;
   }
   auto x_q_param = input_quant_param.at(0);
   if (x_q_param.size() != kPerTensor) {
     MS_LOG(ERROR) << cnode->fullname_with_scope() << " x quant param size " << x_q_param.size() << " != 1";
+    return RET_ERROR;
   }
   auto w_q_params = input_quant_param.at(1);
   if (w_q_params.empty()) {
     MS_LOG(ERROR) << cnode->fullname_with_scope() << " w quant param is empty.";
+    return RET_ERROR;
   }
   std::vector<uint64_t> deq_scales(w_q_params.size());
   for (size_t i = 0; i < w_q_params.size(); ++i) {
     float float32_deq_scale = static_cast<float>(x_q_param.at(0).scale * w_q_params.at(i).scale);
-    //    std::cout << float32_deq_scale << ":";
     uint32_t *uint32_deq_scale = reinterpret_cast<uint32_t *>(&float32_deq_scale);
     uint64_t u64_deq_scale = 0;
     u64_deq_scale |= *uint32_deq_scale;
     deq_scales[i] = u64_deq_scale;
-    //    std::cout << u64_deq_scale << ":";
-    //    std::cout << reinterpret_cast<float *>(&u64_deq_scale)[0] << " ";
   }
-  //  std::cout << std::endl;
   auto prim_c = std::make_shared<ops::QuantDTypeCast>();
   prim_c->Init(kNumberTypeInt32, kNumberTypeFloat32);
   auto prim = prim_c->GetPrim();

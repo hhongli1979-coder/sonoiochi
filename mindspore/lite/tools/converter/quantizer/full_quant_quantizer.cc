@@ -515,7 +515,6 @@ void FullQuantQuantizer::InitAscendConfig() {
   init_param_.weight_channel_symmetric_ = true;
   init_param_.weight_layer_symmetric_ = false;
   support_int8_ops_ = {prim::kPrimConv2DFusion, prim::kPrimFullConnection};
-  param_->fullQuantParam.bias_correction = false;
   per_channel_ops_ = {prim::kPrimConv2DFusion};
 }
 
@@ -709,7 +708,8 @@ int FullQuantQuantizer::DoQuantize(FuncGraphPtr func_graph) {
   }
 
   if (init_param_.activation_target_data_type_ == kNumberTypeInt8 ||
-      init_param_.activation_target_data_type_ == kNumberTypeUInt8) {
+      init_param_.activation_target_data_type_ == kNumberTypeUInt8 ||
+      this->param_->fullQuantParam.target_device == ASCEND) {  // ASCEND bias correction also need it.
     // add quant_cast
     for (auto &cnode : func_graph->GetOrderedCnodes()) {
       quant::QuantType curr_quant_type;
@@ -727,8 +727,33 @@ int FullQuantQuantizer::DoQuantize(FuncGraphPtr func_graph) {
     }
   }
 
+  if (this->param_->fullQuantParam.bias_correction) {
+    MS_LOG(INFO) << "do bias correction";
+    BiasCorrectionStrategy strategy(param_, calibrator_, quant_strategy_, fp32_ms_model_, init_param_.activation_q_min_,
+                                    init_param_.activation_q_max_);
+    status = strategy.DoBiasCorrection(func_graph);
+    if (status != RET_OK) {
+      MS_LOG(ERROR) << "Do bias correction failed.";
+      ReturnCode::GetSingleReturnCode()->UpdateReturnCode(status);
+      return RET_ERROR;
+    }
+  }
+
   if (this->param_->fullQuantParam.target_device == ASCEND) {
     // Remove QuantDtypeCast
+    for (auto &cnode : func_graph->GetOrderedCnodes()) {
+      if (opt::CheckPrimitiveType(cnode, prim::kPrimQuantDTypeCast)) {
+        auto manager = func_graph->manager();
+        if (manager == nullptr) {
+          manager = Manage(func_graph, true);
+        }
+        CHECK_NULL_RETURN(manager);
+        auto node_users = manager->node_users()[cnode];
+        for (auto &node_user : node_users) {
+          manager->SetEdge(node_user.first, node_user.second, cnode->input(1));
+        }
+      }
+    }
     // Insert QuantDtypeCast for conv & fc
     for (auto &cnode : func_graph->GetOrderedCnodes()) {
       quant::QuantType curr_quant_type;
@@ -762,17 +787,6 @@ int FullQuantQuantizer::DoQuantize(FuncGraphPtr func_graph) {
     }
   }
 
-  if (this->param_->fullQuantParam.bias_correction) {
-    MS_LOG(INFO) << "do bias correction";
-    BiasCorrectionStrategy strategy(param_, calibrator_, quant_strategy_, fp32_ms_model_, init_param_.activation_q_min_,
-                                    init_param_.activation_q_max_);
-    status = strategy.DoBiasCorrection(func_graph);
-    if (status != RET_OK) {
-      MS_LOG(ERROR) << "Do bias correction failed.";
-      ReturnCode::GetSingleReturnCode()->UpdateReturnCode(status);
-      return RET_ERROR;
-    }
-  }
   return RET_OK;
 }
 }  // namespace mindspore::lite::quant
