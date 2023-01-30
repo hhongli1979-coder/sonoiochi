@@ -211,6 +211,7 @@ class Profiler:
         self._dynamic_status = False
         self._decide_device_target(kwargs)
         if self.start_profile:
+            print(111)
             self.start()
 
     @staticmethod
