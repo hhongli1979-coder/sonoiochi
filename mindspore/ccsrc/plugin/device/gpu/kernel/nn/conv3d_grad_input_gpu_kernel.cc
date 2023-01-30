@@ -20,6 +20,13 @@ namespace mindspore {
 namespace kernel {
 MS_REG_GPU_KERNEL_ONE(Conv3DBackpropInput,
                       KernelAttr()
+                        .AddInputAttr(kNumberTypeFloat64)
+                        .AddInputAttr(kNumberTypeFloat64)
+                        .AddInputAttr(kNumberTypeInt64)
+                        .AddOutputAttr(kNumberTypeFloat64),
+                      Conv3dGradInputGpuKernelMod, double)
+MS_REG_GPU_KERNEL_ONE(Conv3DBackpropInput,
+                      KernelAttr()
                         .AddInputAttr(kNumberTypeFloat32)
                         .AddInputAttr(kNumberTypeFloat32)
                         .AddInputAttr(kNumberTypeInt64)

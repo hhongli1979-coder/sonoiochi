@@ -354,16 +354,27 @@ template CUDA_LIB_EXPORT void CalPadGeneral<Complex<double>>(const Complex<doubl
                                                              const size_t *input_shape, const size_t *strides,
                                                              const int *paddings, const int input_size,
                                                              const size_t input_rank, cudaStream_t cuda_stream);
-template CUDA_LIB_EXPORT void CalPad3d<float>(const size_t size, const float* input, const int num, const int channels,
+template CUDA_LIB_EXPORT void CalPad3d<double>(const size_t size, const double *input, const int num,
+                                               const int channels, const int old_depth, const int old_height,
+                                               const int old_width, const int padded_depth, const int padded_height,
+                                               const int padded_width, const int pad_head, const int pad_top,
+                                               const int pad_left, const float pad_value, double *output,
+                                               cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT void CalPad3d<float>(const size_t size, const float *input, const int num, const int channels,
                                               const int old_depth, const int old_height, const int old_width,
                                               const int padded_depth, const int padded_height, const int padded_width,
                                               const int pad_head, const int pad_top, const int pad_left,
-                                              const float pad_value, float* output, cudaStream_t cuda_stream);
-template CUDA_LIB_EXPORT void CalPad3d<half>(const size_t size, const half* input, const int num, const int channels,
+                                              const float pad_value, float *output, cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT void CalPad3d<half>(const size_t size, const half *input, const int num, const int channels,
                                              const int old_depth, const int old_height, const int old_width,
                                              const int padded_depth, const int padded_height, const int padded_width,
                                              const int pad_head, const int pad_top, const int pad_left,
-                                             const float pad_value, half* output, cudaStream_t cuda_stream);
+                                             const float pad_value, half *output, cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT void CalPadGrad3d<double>(const size_t size, const double *dy, const int num,
+                                                   const int channels, const int old_depth, const int old_height,
+                                                   const int old_width, const int padded_depth, const int padded_height,
+                                                   const int padded_width, const int pad_head, const int pad_top,
+                                                   const int pad_left, double *dx, cudaStream_t cuda_stream);
 template CUDA_LIB_EXPORT void CalPadGrad3d<float>(const size_t size, const float* dy, const int num, const int channels,
                                                   const int old_depth, const int old_height, const int old_width,
                                                   const int padded_depth, const int padded_height,
