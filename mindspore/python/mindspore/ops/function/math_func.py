@@ -6360,6 +6360,14 @@ def vstack(inputs):
     return out
 
 
+def row_stack(inputs):
+    """
+    Alias for ops.vstack()
+    For details, please refer to :func:`mindspore.ops.vstack`
+    """
+    return vstack(inputs)
+
+
 def combinations(x, r=2, with_replacement=False):
     r"""
     When `with_replacement` is set to `False`, the behavior is similar to python's
@@ -10259,6 +10267,7 @@ __all__ = [
     'approximate_equal',
     'frac',
     'kron',
+    'row_stack',
     'rot90',
     'remainder',
     'sgn',

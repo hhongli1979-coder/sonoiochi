@@ -265,6 +265,7 @@ Element-wise Operations
     mindspore.ops.remainder
     mindspore.ops.roll
     mindspore.ops.round
+    mindspore.ops.row_stack
     mindspore.ops.rsqrt
     mindspore.ops.sgn
     mindspore.ops.sign
