@@ -454,6 +454,7 @@
     "DynamicGRUV2",
     "DynamicRNN",
     "KLDivLossGrad",
+    "ScatterNd",
     "ScatterNdUpdate",
     "ScatterNdAdd",
     "ConcatOffset",

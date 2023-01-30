@@ -53,7 +53,7 @@ bool IsOneOfDynamicShapeConstInputToAttrGPU(const std::string &name) {
   const std::set<std::string> DynamicShapeConstInputToAttrGPU = {
     kCastOpName,      kExpandDimsOpName, kReshapeOpName,    kEmbeddingLookupOpName, kTransposeOpName,
     kReduceSumOpName, kReduceMinOpName,  kReduceMeanOpName, kReduceMaxOpName,       kReduceAllOpName,
-    kReduceAnyOpName, kConcatOpName,     kScatterNdOpName,  kGatherOpName,          kAvgPool3DGradOpName};
+    kReduceAnyOpName, kConcatOpName,     kGatherOpName,     kAvgPool3DGradOpName};
 
   auto iter = DynamicShapeConstInputToAttrGPU.find(name);
   return iter != DynamicShapeConstInputToAttrGPU.end();
