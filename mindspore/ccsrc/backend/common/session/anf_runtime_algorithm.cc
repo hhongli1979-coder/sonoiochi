@@ -198,16 +198,16 @@ void AnfRuntimeAlgorithm::KeepOrder(const KernelGraphPtr &kg, const AnfNodePtr &
 size_t AnfRuntimeAlgorithm::GetOutputTensorNum(const AnfNodePtr &node) {
 #ifdef ENABLE_TUPLE_UNFOLD
   MS_EXCEPTION_IF_NULL(node);
-  const auto &kernel_info = node->kernel_info();
-  if (kernel_info == nullptr || (!kernel_info->has_build_info())) {
-    return 1;
-  }
 
   size_t res;
   TypePtr type = node->Type();
   if (type == nullptr) {
     res = 0;
   } else if (type->isa<Tuple>()) {
+    const auto &kernel_info = node->kernel_info();
+    if (kernel_info == nullptr || (!kernel_info->has_build_info())) {
+      return 1;
+    }
     res = GetOutputTensorNumByKernelInfo(node);
   } else if (type->isa<TypeNone>()) {
     res = 0;
@@ -398,9 +398,9 @@ std::string AnfRuntimeAlgorithm::GetOriginDataFormat(const AnfNodePtr &node) {
 
 std::string AnfRuntimeAlgorithm::GetOutputFormat(const AnfNodePtr &node, size_t output_idx) {
   MS_EXCEPTION_IF_NULL(node);
-  if (output_idx > AnfAlgo::GetOutputTensorNum(node)) {
+  if (output_idx > AnfAlgo::GetOutputElementNum(node)) {
     MS_LOG(EXCEPTION) << "Output index:" << output_idx
-                      << " is out of the node output range :" << AnfAlgo::GetOutputTensorNum(node) << " #node ["
+                      << " is out of the node output range :" << AnfAlgo::GetOutputElementNum(node) << " #node ["
                       << node->DebugString() << "]" << trace::DumpSourceLines(node);
   }
   if (common::AnfAlgo::CheckAbsSparseTensor(node)) {
@@ -636,9 +636,9 @@ std::string AnfRuntimeAlgorithm::GetInputReshapeType(const AnfNodePtr &node, siz
 
 std::string AnfRuntimeAlgorithm::GetOutputReshapeType(const AnfNodePtr &node, size_t output_idx) {
   MS_EXCEPTION_IF_NULL(node);
-  if (output_idx > AnfAlgo::GetOutputTensorNum(node)) {
+  if (output_idx > AnfAlgo::GetOutputElementNum(node)) {
     MS_LOG(EXCEPTION) << "The index [" << output_idx << "] is out of range of the node's output size [ "
-                      << AnfAlgo::GetOutputTensorNum(node) << "#node[ " << node->DebugString() << "]"
+                      << AnfAlgo::GetOutputElementNum(node) << "#node[ " << node->DebugString() << "]"
                       << trace::DumpSourceLines(node);
   }
   if (!AnfUtils::IsRealKernel(node)) {
@@ -1699,7 +1699,9 @@ TypeId AnfRuntimeAlgorithm::GetOutputObjectType(const AnfNodePtr &node, size_t o
 TypeId AnfRuntimeAlgorithm::GetInputObjectType(const CNodePtr &node, size_t input_idx) {
   MS_EXCEPTION_IF_NULL(node);
   auto input_node = common::AnfAlgo::GetInputNode(node, input_idx);
-  return AnfAlgo::GetAbstractObjectType(input_node->abstract());
+  const std::vector<PrimitivePtr> need_handled_prims = {prim::kPrimMakeTuple, prim::kPrimTupleGetItem};
+  auto real_input_node = common::AnfAlgo::VisitKernelWithReturnType(input_node, 0, false, need_handled_prims).first;
+  return AnfAlgo::GetAbstractObjectType(real_input_node->abstract());
 }
 
 std::vector<TypeId> AnfRuntimeAlgorithm::GetAllInputObjectType(const AnfNodePtr &node) {
@@ -1727,7 +1729,7 @@ std::vector<TypeId> AnfRuntimeAlgorithm::GetAllOutputObjectType(const AnfNodePtr
 std::vector<TypeId> AnfAlgo::GetAllOutputInferDataTypes(const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
   std::vector<TypeId> outputs;
-  auto out_nums = AnfAlgo::GetOutputTensorNum(node);
+  auto out_nums = AnfAlgo::GetOutputElementNum(node);
   for (size_t i = 0; i < out_nums; i++) {
     auto type = common::AnfAlgo::GetOutputInferDataType(node, i);
     outputs.push_back(type);
@@ -1735,20 +1737,37 @@ std::vector<TypeId> AnfAlgo::GetAllOutputInferDataTypes(const AnfNodePtr &node) 
   return outputs;
 }
 
+// if input node is MakeTuple, find the PrevNodeNum recursively;
+// The monad node in the end is not included in the num;
 size_t AnfAlgo::GetInputElementNum(const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
   auto cnode = node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(cnode);
   size_t element_num = 0;
   size_t input_num = cnode->inputs().size() - 1;
-  for (size_t i = 0; i < input_num; ++i) {
-    auto input_node = common::AnfAlgo::GetInputNode(cnode, i);
-    if (common::AnfAlgo::IsTupleOutput(input_node)) {
-      element_num += AnfUtils::GetOutputTensorNum(input_node);
+  bool cal_monad_flag = false;
+  for (size_t i = input_num; i > 0; --i) {
+    auto input_node = common::AnfAlgo::GetInputNode(cnode, i - 1);
+    if (!cal_monad_flag && HasAbstractMonad(input_node)) {
+      continue;
+    } else if (common::AnfAlgo::CheckPrimitiveType(input_node, prim::kPrimMakeTuple)) {
+      element_num += GetInputElementNum(input_node);
+      cal_monad_flag = true;
+    } else if (common::AnfAlgo::IsTupleOutput(input_node)) {
+      element_num += AnfAlgo::GetOutputElementNum(input_node);
+      cal_monad_flag = true;
     } else {
       ++element_num;
+      cal_monad_flag = true;
     }
   }
+
   return element_num;
+}
+
+void AnfAlgo::SetDynamicAttrToPrim(const PrimitivePtr &prim) {
+  prim->AddAttr(kAttrMutableKernel, MakeValue(true));
+  prim->AddAttr(kAttrInputIsDynamicShape, MakeValue(true));
+  prim->AddAttr(kAttrOutputIsDynamicShape, MakeValue(true));
 }
 }  // namespace mindspore::session
