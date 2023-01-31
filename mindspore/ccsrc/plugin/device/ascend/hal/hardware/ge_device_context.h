@@ -26,10 +26,16 @@
 #include "utils/ms_context.h"
 #include "include/transform/graph_ir/types.h"
 #include "plugin/device/ascend/hal/hardware/ascend_collective_comm_lib.h"
+#include "plugin/device/ascend/kernel/tbe/tbe_dynamic_shape_util.h"
+#include "runtime/stream.h"
+#include "runtime/mem.h"
 
 namespace mindspore {
 namespace device {
 namespace ascend {
+using GeTensorPtr = std::shared_ptr<::ge::Tensor>;
+using MsTensorPtr = tensor::TensorPtr;
+
 class GeDeviceResManager : public DeviceResManager {
  public:
   GeDeviceResManager() : mem_manager_(nullptr) {}
@@ -44,6 +50,8 @@ class GeDeviceResManager : public DeviceResManager {
   DeviceAddressPtr CreateDeviceAddress(void *const device_ptr, size_t device_size, const string &format, TypeId type_id,
                                        const ShapeVector &shape, const UserDataPtr &user_data = nullptr) const override;
 
+  bool BindDeviceToCurrentThread() const override;
+
   static void CreateSessionAndGraphRunner(bool is_training);
 
   bool LoadCollectiveCommLib() override {
@@ -55,8 +63,23 @@ class GeDeviceResManager : public DeviceResManager {
   void *AllocateMemory(size_t size) const override;
   void FreeMemory(void *ptr) const override;
 
+  bool AllocateMemory(DeviceAddress *const &address) const override;
+
+  bool CreateStream(size_t *stream_id) const override;
+
+  bool DestroyStream(size_t stream_id) const override;
+
+  bool SyncStream(size_t stream_id) const override;
+
+  bool SyncAllStreams() const override;
+
+  //TODO(jiaorui): 临时方案
+  bool MemcpyAsync(void *dst, const void *src, uint64_t size, int32_t kind) const override;
+
  private:
   std::shared_ptr<MemoryManager> mem_manager_;
+  void *rt_context_{nullptr};
+  size_t mem_cpy_stream_{SIZE_MAX};
 };
 
 class GeGraphExecutor : public GraphExecutor {
@@ -70,8 +93,21 @@ class GeGraphExecutor : public GraphExecutor {
                                    bool export_air);
 
  private:
-  void AllocInputHostMemory(const KernelGraphPtr &kernel_graph) const;
-  void AllocOutputHostMemory(const KernelGraphPtr &kernel_graph) const;
+  void SetKernelBuildInfo(const KernelGraphPtr &kernel_graph) const;
+  void AllocGraphMemory(const KernelGraphPtr &kernel_graph);
+  void AllocInputMemory(const KernelGraphPtr &kernel_graph) const;
+  void AllocOutputMemory(const KernelGraphPtr &kernel_graph) const;
+  void AllocRefNodeMemory(const KernelGraphPtr &kernel_graph);
+  void AllocNodeMemory(const KernelGraphPtr &kernel_graph, const AnfNodePtr &node, size_t output_index) const;
+  bool IsRefNodeOfParameter(const AnfNodePtr &node, size_t output_index) const;
+  std::vector<GeTensorPtr> GetInputGeTensor(const FuncGraphPtr &graph) const;
+  std::vector<GeTensorPtr> GetOutputGeTensor(const FuncGraphPtr &graph) const;
+  std::vector<GeTensorPtr> SetGeTensorDeviceAddress(std::vector<MsTensorPtr> ms_tensors,
+                                                    std::vector<GeTensorPtr> ge_tensors) const;
+
+ private:
+  std::vector<AnfNodePtr> ref_nodes_;
+  size_t model_stream_{SIZE_MAX};
 };
 
 class GeDeviceContext : public DeviceInterface<GeGraphExecutor, GeDeviceResManager> {

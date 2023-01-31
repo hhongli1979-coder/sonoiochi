@@ -20,7 +20,8 @@ import mindspore.nn as nn
 from mindspore import Tensor
 from mindspore.ops import operations as P
 
-context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
+context.set_context(mode=context.GRAPH_MODE, device_target="Ascend", max_device_memory="2GB", save_graphs=True,
+                    save_graphs_path="./ms-graphs")
 
 
 class Net(nn.Cell):
@@ -32,16 +33,17 @@ class Net(nn.Cell):
         return self.add(x_, y_)
 
 
-x = np.ones([1, 3, 3, 4]).astype(np.float32)
-y = np.ones([1, 3, 3, 4]).astype(np.float32)
+x = np.ones([3, 3]).astype(np.float32)
+y = np.ones([3, 3]).astype(np.float32)
 
 
 def test_net():
     add = Net()
     output = add(Tensor(x), Tensor(y))
-    print(x)
-    print(y)
-    print(output.asnumpy())
+    print("test result:")
+    print("x: ", x)
+    print("y:", y)
+    print("output: ", output.asnumpy())
 
 
 def test_add_tensor_api(nptype):
@@ -71,3 +73,7 @@ def test_add_float32_tensor_api():
     test_add_tensor_api(np.float32)
     context.set_context(mode=context.PYNATIVE_MODE, device_target="Ascend")
     test_add_tensor_api(np.float32)
+
+
+if __name__ == "__main__":
+    test_net()

@@ -22,7 +22,8 @@ from mindspore.common.initializer import initializer
 from mindspore.common.parameter import Parameter
 from mindspore.ops import operations as P
 
-context.set_context(device_target="Ascend")
+context.set_context(mode=context.GRAPH_MODE, device_target="Ascend", max_device_memory="2GB", save_graphs=True,
+                    save_graphs_path="./ms-graphs")
 
 
 class Net(nn.Cell):
@@ -47,7 +48,13 @@ class Net(nn.Cell):
 
 
 def test_net():
+    np.random.seed(0)
     x = np.random.randn(32, 3, 224, 224).astype(np.float32)
     conv = Net()
     output = conv(Tensor(x))
+    print("test result")
     print(output.asnumpy())
+
+
+if __name__ == "__main__":
+    test_net()
