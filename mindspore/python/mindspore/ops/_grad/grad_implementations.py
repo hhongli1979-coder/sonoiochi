@@ -35,30 +35,6 @@ def bprop_max_and_minimum_grad_grad(x, y, z, out, dout):
     return F.zeros_like(x), F.zeros_like(y), dz
 
 
-@bprops.register(_constants.kScalarAdd)
-def bprop_scalar_add(x, y, out, dout):
-    """Backpropagator for primitive `scalar_add`."""
-    return dout, dout
-
-
-@bprops.register(_constants.kScalarMul)
-def bprop_scalar_mul(x, y, out, dout):
-    """Backpropagator for primitive `scalar_mul`."""
-    return dout * y, dout * x
-
-
-@bprops.register(_constants.kScalarSub)
-def bprop_scalar_sub(x, y, out, dout):
-    """Backpropagator for primitive `scalar_sub`."""
-    return dout, -dout
-
-
-@bprops.register(_constants.kScalarDiv)
-def bprop_scalar_div(x, y, out, dout):
-    """Backpropagator for primitive `scalar_div`."""
-    return dout / y, (-dout) * (out / y)
-
-
 @bprops.register(_constants.kScalarPow)
 def bprop_scalar_pow(x, y, out, dout):
     """Backpropagator for primitive `scalar_pow`."""
@@ -95,7 +71,7 @@ def bprop_tuple_getitem(data, idx, out, dout):
     return F.tuple_setitem(C.zeros_like(data), idx, dout), C.zeros_like(idx)
 
 
-@bprops.register("list_getitem")
+@bprops.register("ListGetItem")
 def bprop_list_getitem(data, idx, out, dout):
     """Backpropagator for primitive `list_getitem`."""
     return F.list_setitem(C.zeros_like(data), idx, dout), C.zeros_like(idx)
@@ -187,16 +163,9 @@ def bprop_mutable(x, out, dout):
     return (dout,)
 
 
-@bprops.register("scalar_gt")
-@bprops.register("scalar_lt")
-@bprops.register("scalar_ge")
-@bprops.register("scalar_le")
-@bprops.register("scalar_eq")
 @bprops.register("scalar_ne")
 @bprops.register("bool_and")
 @bprops.register("bool_or")
-@bprops.register("bit_and")
-@bprops.register("bit_or")
 @bprops.register("bit_xor")
 @bprops.register("bit_left_shift")
 @bprops.register("bit_right_shift")
