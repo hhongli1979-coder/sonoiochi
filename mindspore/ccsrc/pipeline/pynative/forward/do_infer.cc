@@ -59,21 +59,6 @@ ValuePtr GetInferValueFromAbstract(const AbstractBasePtr &abs) {
     return kAnyValue;
   }
 }
-
-void CallPyInferFunc(const PrimitivePtr &primitive, const FrontendOpRunInfoPtr &op_run_info) {
-  const AbstractBasePtrList &arg_spec = op_run_info->input_abs;
-  auto py_infer_args = PreparePyInputs(arg_spec);
-  auto prim_py = dyn_cast<PrimitivePy>(primitive);
-  MS_EXCEPTION_IF_NULL(prim_py);
-  if (primitive->prim_type() == kPrimTypePyCheck) {
-    prim_py->RunCheck(py_infer_args);
-    return;
-  }
-  auto py_infer_result = prim_py->RunInfer(py_infer_args);
-  auto abs = abstract::PyInferRes2Abstract(prim_py, py_infer_result);
-  primitive->EndRecordAddAttr();
-  op_run_info->base_op_run_info.abstract = abs;
-}
 }  // namespace
 void InferOperation::PynativeInfer(const FrontendOpRunInfoPtr &op_run_info) const {
   MS_EXCEPTION_IF_NULL(op_run_info);
@@ -83,25 +68,16 @@ void InferOperation::PynativeInfer(const FrontendOpRunInfoPtr &op_run_info) cons
   MS_EXCEPTION_IF_NULL(prim);
   op_run_info->base_op_run_info.abstract = nullptr;
   auto eval_impl = abstract::GetFrontendPrimitiveInferImpl(prim);
-  bool need_call_python_code = false;
+
   // Charge if the primitive should call the python code, when infer abstract.
   if (prim->prim_type() == kPrimTypePyCheck || !eval_impl.has_value()) {
-    need_call_python_code = true;
+    MS_LOG(EXCEPTION) << "Need to call python infer for " << prim->name()
+                      << ", kPrimTypePyCheck:" << (prim->prim_type() == kPrimTypePyCheck)
+                      << " eval_impl.has_value:" << eval_impl.has_value();
   }
-  // Only cache the abstract when the primitive should call the python code.
-  if (need_call_python_code && GetOutputAbstractByCache(op_run_info)) {
-    return;
-  }
+
   // Cache miss to call the infer function
   prim->BeginRecordAddAttr();
-
-  // Call Python func
-  if (need_call_python_code) {
-    CallPyInferFunc(prim, op_run_info);
-    if (op_run_info->base_op_run_info.abstract != nullptr) {
-      return;
-    }
-  }
 
   // the WhileList ops should be constant fold in Pynative mode.
   if (!eval_impl->IsInWhiteList() && eval_impl->IsImplInferValue()) {
