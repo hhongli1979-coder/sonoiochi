@@ -991,6 +991,62 @@ def zeros_like(x, *, dtype=None):
     return output
 
 
+def vander(x, N=None, increasing=False):  # pylint: disable=invalid-name
+    """
+    Use the input 1-D tensor to generate the Vandermend matrix.
+
+    The columns of the output matrix are powers of the input tensor. The order of
+    the powers is determined by the boolean argument `increasing`.
+
+    Args:
+        x (Tensor): 1-D input Tensor.
+        N (int, optional): Number of columns in the output. If N is not specified, a
+            square array is returned (``N = len(x)``).
+        increasing (bool, optional): Order of the powers of the columns. If True, the
+            powers increase from left to right, else reversed. Default: False.
+
+    Returns:
+        Tensor, a Vandermonde matrix.
+
+    Raises:
+        TypeError: If inputs have types not specified above.
+        ValueError: If `x` is not 1-D, or `N` < 0.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> import mindspore
+        >>> import numpy as np
+        >>> from mindspore import Tensor
+        >>> from mindspore import ops
+        >>> x = Tensor(np.array([1., 2., 3., 4., 5.]), mindspore.int32)
+        >>> print(ops.vander(x))
+        [[  1.   1.   1.   1.   1.]
+         [ 16.   8.   4.   2.   1.]
+         [ 81.  27.   9.   3.   1.]
+         [256.  64.  16.   4.   1.]
+         [625. 125.  25.   5.   1.]]
+    """
+    if not isinstance(x, Tensor):
+        raise TypeError("Input x must be Tensor, but got ", x)
+    if x.ndim != 1:
+        raise ValueError("Input x must be 1-D, but got dimension=", x.ndim)
+    N = N or x.size
+    if not isinstance(N, int):
+        raise TypeError("Input N must be an integer.")
+    if N <= 0:
+        raise ValueError("Input N must > 0.")
+    if not isinstance(increasing, bool):
+        raise TypeError("increasing must be a bool.")
+    if increasing:
+        exponent = arange(N, dtype=x.dtype)
+    exponent = arange(N, 0, -1, dtype=x.dtype)
+    x = F.expand_dims(x, 1)
+    exponent = F.expand_dims(exponent, 0)
+    return F.tensor_pow(x, exponent)
+
+
 def tile(input_x, multiples):
     r"""
     Replicates an input tensor with given multiples times.
@@ -6495,6 +6551,7 @@ __all__ = [
     'expand',
     'fold',
     'unfold',
+    'vander',
     'diagonal',
     'lstsq',
     'mvlgamma',

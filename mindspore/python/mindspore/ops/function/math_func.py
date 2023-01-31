@@ -7208,6 +7208,48 @@ def dot(a, b):
     return res.astype(res_dtype)
 
 
+def tensordot(a, b, axes=2):
+    """
+    Computation of Tensor contraction on arbitrary axes between tensors `a` and `b`.
+    Sum the product of the corresponding elements of the two tensors along multiple axes given by the axes.
+    The same number of axes must be specified for both x1 and x2, and values must be within range
+    of number of dims of both `a` and `b`.
+    Selected dims in both inputs must also match.
+
+    Args:
+        a (Tensor): Left tensor with datatype float16 or float32
+        b (Tensor): Right tensor with datatype float16 or float32
+        axes (Union[int, tuple(int), tuple(tuple(int)), list(list(int))]): Specify the axes of a and b.
+            If single value `N` passed, automatically picks up last N dims from `a` input shape
+            and first N dims from `b` input shape in order as axes for each respectively.
+
+    Returns:
+        Tensor, the shape of the output tensor is (N + M). Where N and M are the axes not contracted in both inputs.
+
+    Raises:
+        TypeError: If `a` or `b` is not a Tensor.
+        TypeError: If `axes` is not one of the following: int, tuple, list.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> from mindspore import Tensor, ops
+        >>> import mindspore
+        >>> import numpy as np
+        >>> input_x1 = Tensor(np.ones(shape=[1, 2, 3]), mindspore.float32)
+        >>> input_x2 = Tensor(np.ones(shape=[3, 1, 2]), mindspore.float32)
+        >>> output = ops.tensor_dot(input_x1, input_x2, ((0,1),(1,2)))
+        >>> print(output)
+        [[2. 2. 2]
+         [2. 2. 2]
+         [2. 2. 2]]
+    """
+    if F.rank(a)*F.rank(b) == 0 and axes == 0:
+        return F.tensor_mul(a, b)
+    return C.tensor_dot(a, b, axes)
+
+
 def norm(A, ord=None, dim=None, keepdim=False, *, dtype=None):
     r"""
     Returns the matrix norm or vector norm of a given tensor.
@@ -10261,6 +10303,7 @@ __all__ = [
     'kron',
     'rot90',
     'remainder',
+    'tensordot',
     'sgn',
     'sign',
     'signbit',

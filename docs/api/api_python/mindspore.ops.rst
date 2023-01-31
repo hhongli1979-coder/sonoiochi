@@ -521,6 +521,7 @@ Array操作
     mindspore.ops.tensor_scatter_sub
     mindspore.ops.tensor_scatter_elements
     mindspore.ops.tensor_split
+    mindspore.ops.tensordot
     mindspore.ops.tile
     mindspore.ops.tril
     mindspore.ops.transpose
@@ -534,6 +535,7 @@ Array操作
     mindspore.ops.unsorted_segment_sum
     mindspore.ops.unsqueeze
     mindspore.ops.unstack
+    mindspore.ops.vander
     mindspore.ops.view_as_real
     mindspore.ops.vsplit
     mindspore.ops.where
