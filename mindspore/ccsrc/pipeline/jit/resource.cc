@@ -478,6 +478,8 @@ BuiltInTypeMap &GetMethodMap() {
        {"qr", std::string("qr")},                                          // qr()
        {"amax", std::string("amax")},                                      // amax()
        {"amin", std::string("amin")},                                      // amin()
+       {"corrcoef", std::string("corrcoef")},                              // corrcoef()
+       {"take_along_dim", std::string("take_along_dim")},                  // take_along_dim()
      }},
     {kObjectTypeRowTensorType,
      {

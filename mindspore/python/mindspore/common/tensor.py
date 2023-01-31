@@ -1146,6 +1146,13 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         self._init_check()
         return tensor_operator_registry.get('sub')(self, y)
 
+    def take_along_dim(self, indices, axis):
+        """
+        For details, please refer to :func:`mindspore.ops.take_along_dim`.
+        """
+        self._init_check()
+        return tensor_operator_registry.get('take_along_dim')(self, indices, axis)
+
     def tan(self):
         """
         For details, please refer to :func:`mindspore.ops.tan`.
@@ -1179,6 +1186,13 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         Alias for :func:`mindspore.Tensor.acos`.
         """
         return self.acos()
+
+    def corrcoef(self):
+        r"""
+        For details, please refer to :func:`mindspore.ops.corrcoef`.
+        """
+        self._init_check()
+        return tensor_operator_registry.get('corrcoef')(self)
 
     def cos(self):
         r"""

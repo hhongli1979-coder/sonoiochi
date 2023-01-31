@@ -321,6 +321,13 @@ def chunk(x, chunks, axis=0):
     return F.chunk(x, chunks, axis)
 
 
+def take_along_dim(x, indices, axis):
+    r"""
+    For details, please refer to :func:`mindspore.ops.take_along_dim`.
+    """
+    return F.take_along_dim(x, indices, axis)
+
+
 def tril(x, diagonal=0):
     r"""
     For details, please refer to :func:`mindspore.ops.tril`.
@@ -3742,6 +3749,13 @@ def sinc(x):
     For details, please refer to :func:`mindspore.ops.sinc`.
     """
     return F.sinc(x)
+
+
+def corrcoef(x):
+    r"""
+    For details, please refer to :func:`mindspore.ops.corrcoef`.
+    """
+    return F.corrcoef(x)
 
 
 def cos(x):

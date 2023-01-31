@@ -1,0 +1,46 @@
+# Copyright 2023 Huawei Technologies Co., Ltd
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+# http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+# ============================================================================
+import numpy as np
+import pytest
+
+import mindspore as ms
+from mindspore import Tensor, nn
+import mindspore.ops.function as F
+
+
+class Net(nn.Cell):
+    def construct(self, x, y, z):
+        return F.take_along_dim(input=x, indices=y, axis=z)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+@pytest.mark.parametrize('mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
+def test_net(mode):
+    """
+    Feature: test take_along_dim op
+    Description: verify the result of take_along_dim
+    Expectation: assertion success
+    """
+    ms.set_context(mode=mode)
+    x = Tensor(np.arange(12).reshape(3, 4))
+    indices = Tensor(np.arange(3).reshape(1, 3))
+    take_along_dim = Net()
+    output = take_along_dim(x, indices, 1)
+    np_out = np.array([[0, 1, 2], [4, 5, 6], [8, 9, 10]])
+    assert np.allclose(output.asnumpy(), np_out)
