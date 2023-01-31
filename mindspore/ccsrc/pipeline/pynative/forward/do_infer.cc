@@ -70,7 +70,7 @@ void InferOperation::PynativeInfer(const FrontendOpRunInfoPtr &op_run_info) cons
   auto eval_impl = abstract::GetFrontendPrimitiveInferImpl(prim);
 
   // Charge if the primitive should call the python code, when infer abstract.
-  if (prim->prim_type() == kPrimTypePyCheck || !eval_impl.has_value()) {
+  if (!eval_impl.has_value()) {
     MS_LOG(EXCEPTION) << "Need to call python infer for " << prim->name()
                       << ", kPrimTypePyCheck:" << (prim->prim_type() == kPrimTypePyCheck)
                       << " eval_impl.has_value:" << eval_impl.has_value();
