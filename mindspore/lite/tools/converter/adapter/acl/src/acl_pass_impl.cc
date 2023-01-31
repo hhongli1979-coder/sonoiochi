@@ -47,6 +47,7 @@
 #include "tools/optimizer/graph/clip_convert_activation_pass.h"
 #include "tools/optimizer/fusion/transpose_fusion.h"
 #include "tools/converter/quantizer/full_quant_quantizer.h"
+#include "tools/converter/quantizer/insert_quant_node_manager.h"
 #include "tools/converter/parser/unify_format.h"
 
 namespace mindspore {
@@ -178,6 +179,8 @@ STATUS AclPassImpl::CommonPass(const FuncGraphPtr &func_graph) {
 }
 
 STATUS AclPassImpl::PreProcGraph(const FuncGraphPtr &func_graph) {
+  is_ascend_quant_ = param_->commonQuantParam.quant_type == lite::quant::QUANT_ALL &&
+                     param_->fullQuantParam.target_device == lite::quant::ASCEND;
   if (CommonPass(func_graph) != lite::RET_OK) {
     MS_LOG(ERROR) << "Common pass failed.";
     return lite::RET_ERROR;
@@ -689,11 +692,6 @@ STATUS AclPassImpl::ModifyGraphByCustomNode(const FuncGraphPtr &func_graph, cons
 }
 
 STATUS AclPassImpl::Quantization(const FuncGraphPtr &func_graph) {
-  bool is_ascend_quant = param_->commonQuantParam.quant_type == lite::quant::QUANT_ALL &&
-                         param_->fullQuantParam.target_device == lite::quant::ASCEND;
-  if (!is_ascend_quant) {
-    return RET_OK;
-  }
   auto value = func_graph->get_attr(ops::kFormat);
   if (value == nullptr) {
     auto unify_format = std::make_shared<lite::UnifyFormatToNHWC>(fmk_type_, false, param_->export_mindir);
@@ -743,12 +741,55 @@ STATUS AclPassImpl::Quantization(const FuncGraphPtr &func_graph) {
     MS_LOG(ERROR) << "Do FullQuant failed.";
     return ret;
   }
-
+  // Remove QuantDtypeCast & unused format
+  for (auto &cnode : func_graph->GetOrderedCnodes()) {
+    if (opt::CheckPrimitiveType(cnode, prim::kPrimQuantDTypeCast)) {
+      auto manager = func_graph->manager();
+      if (manager == nullptr) {
+        manager = Manage(func_graph, true);
+      }
+      CHECK_NULL_RETURN(manager);
+      auto node_users = manager->node_users()[cnode];
+      for (auto &node_user : node_users) {
+        manager->SetEdge(node_user.first, node_user.second, cnode->input(1));
+      }
+    }
+    auto prim = GetValueNode<PrimitivePtr>(cnode->input(0));
+    CHECK_NULL_RETURN(prim);
+    prim->DelAttr("io_format");
+  }
   value = func_graph->get_attr(ops::kFormat);
   if (value == nullptr || GetValue<int64_t>(value) == mindspore::NHWC) {
     if (!lite::RunOptimizerPass(func_graph, {kToNCHWFormatPass, "DecreaseTransposeAlgo"})) {
       MS_LOG(ERROR) << "To nchw format failed.";
       return lite::RET_ERROR;
+    }
+  }
+  // Insert QuantDtypeCast for conv & fc
+  for (auto &cnode : func_graph->GetOrderedCnodes()) {
+    lite::quant::QuantType curr_quant_type;
+    if (GetQuantType(cnode, &curr_quant_type) != RET_OK) {
+      MS_LOG(ERROR) << "Get quant type failed, cnode name: " << cnode->fullname_with_scope();
+      return RET_ERROR;
+    }
+    if (curr_quant_type != lite::quant::QUANT_ALL) {
+      continue;
+    }
+    lite::quant::InsertQuantNodeManager insert_node_manager;
+    ret = insert_node_manager.InsertAscendQuantNode(func_graph, cnode);
+    if (ret != RET_OK) {
+      MS_LOG(ERROR) << "Insert AscendQuant node failed, cnode name: " << cnode->fullname_with_scope();
+      return ret;
+    }
+    ret = insert_node_manager.InsertAscendDeQuantNode(func_graph, cnode);
+    if (ret != RET_OK) {
+      MS_LOG(ERROR) << "Insert AscendDeQuant node failed, cnode name: " << cnode->fullname_with_scope();
+      return ret;
+    }
+    ret = lite::UpdateDataType(cnode, kNumberTypeInt32);
+    if (ret != RET_OK) {
+      MS_LOG(ERROR) << "Update datatype failed, cnode name: " << cnode->fullname_with_scope();
+      return ret;
     }
   }
   return lite::RET_OK;
@@ -765,7 +806,7 @@ bool AclPassImpl::Run(const FuncGraphPtr &func_graph) {
     return false;
   }
 
-  if (Quantization(func_graph) != lite::RET_OK) {
+  if (is_ascend_quant_ && Quantization(func_graph) != lite::RET_OK) {
     MS_LOG(ERROR) << "Quantization failed.";
     return false;
   }

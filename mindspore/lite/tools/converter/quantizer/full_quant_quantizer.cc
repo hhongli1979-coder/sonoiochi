@@ -509,7 +509,7 @@ void FullQuantQuantizer::InitDSPConfig() {
 void FullQuantQuantizer::InitAscendConfig() {
   // `kTypeUnknown` represents the original data type
   init_param_.activation_quant_data_type_ = kNumberTypeInt8;
-  init_param_.activation_target_data_type_ = kNumberTypeInt32;
+  init_param_.activation_target_data_type_ = kNumberTypeInt8;// It will update to Int32 in acl pass
   init_param_.weight_data_type_ = kNumberTypeInt8;
   init_param_.activation_symmetric_ = false;
   init_param_.weight_channel_symmetric_ = true;
@@ -708,8 +708,7 @@ int FullQuantQuantizer::DoQuantize(FuncGraphPtr func_graph) {
   }
 
   if (init_param_.activation_target_data_type_ == kNumberTypeInt8 ||
-      init_param_.activation_target_data_type_ == kNumberTypeUInt8 ||
-      this->param_->fullQuantParam.target_device == ASCEND) {  // ASCEND bias correction also need it.
+      init_param_.activation_target_data_type_ == kNumberTypeUInt8) {  // ASCEND bias correction also need it.
     // add quant_cast
     for (auto &cnode : func_graph->GetOrderedCnodes()) {
       quant::QuantType curr_quant_type;
@@ -738,55 +737,6 @@ int FullQuantQuantizer::DoQuantize(FuncGraphPtr func_graph) {
       return RET_ERROR;
     }
   }
-
-  if (this->param_->fullQuantParam.target_device == ASCEND) {
-    // Remove QuantDtypeCast
-    for (auto &cnode : func_graph->GetOrderedCnodes()) {
-      if (opt::CheckPrimitiveType(cnode, prim::kPrimQuantDTypeCast)) {
-        auto manager = func_graph->manager();
-        if (manager == nullptr) {
-          manager = Manage(func_graph, true);
-        }
-        CHECK_NULL_RETURN(manager);
-        auto node_users = manager->node_users()[cnode];
-        for (auto &node_user : node_users) {
-          manager->SetEdge(node_user.first, node_user.second, cnode->input(1));
-        }
-      }
-    }
-    // Insert QuantDtypeCast for conv & fc
-    for (auto &cnode : func_graph->GetOrderedCnodes()) {
-      quant::QuantType curr_quant_type;
-      if (GetQuantType(cnode, &curr_quant_type) != RET_OK) {
-        MS_LOG(ERROR) << "Get quant type failed, cnode name: " << cnode->fullname_with_scope();
-        return RET_ERROR;
-      }
-      if (curr_quant_type != QUANT_ALL) {
-        continue;
-      }
-      // MS_LOG(ERROR) << cnode->fullname_with_scope();
-      quant::InsertQuantNodeManager insert_node_manager;
-      status = insert_node_manager.InsertAscendQuantNode(func_graph, cnode);
-      if (status != RET_OK) {
-        MS_LOG(ERROR) << "Insert AscendQuant node failed, cnode name: " << cnode->fullname_with_scope();
-        ReturnCode::GetSingleReturnCode()->UpdateReturnCode(status);
-        return status;
-      }
-      status = insert_node_manager.InsertAscendDeQuantNode(func_graph, cnode);
-      if (status != RET_OK) {
-        MS_LOG(ERROR) << "Insert AscendDeQuant node failed, cnode name: " << cnode->fullname_with_scope();
-        ReturnCode::GetSingleReturnCode()->UpdateReturnCode(status);
-        return status;
-      }
-      status = UpdateDataType(cnode, kNumberTypeInt32);
-      if (status != RET_OK) {
-        MS_LOG(ERROR) << "Update datatype failed, cnode name: " << cnode->fullname_with_scope();
-        ReturnCode::GetSingleReturnCode()->UpdateReturnCode(status);
-        return status;
-      }
-    }
-  }
-
   return RET_OK;
 }
 }  // namespace mindspore::lite::quant

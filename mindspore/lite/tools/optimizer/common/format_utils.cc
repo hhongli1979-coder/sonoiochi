@@ -100,9 +100,7 @@ static const std::unordered_map<std::string, std::vector<size_t>> NHWCOpMap = {
   {ops::kNameSGD, {2}},
   {ops::kNameSpaceToBatch, {1}},
   {ops::kNameSpaceToBatchND, {1}},
-  {ops::kNameSpaceToDepth, {1}},
-  {ops::kNameQuantDTypeCast, {1}},
-};
+  {ops::kNameSpaceToDepth, {1}}};
 
 static const std::unordered_map<std::string, std::vector<size_t>> NCHWOpMap = {};
 
@@ -133,9 +131,7 @@ static const std::unordered_map<std::string, std::vector<size_t>> ToNCHWOpMap = 
   {ops::kNameSGD, {2}},
   {ops::kNameSpaceToBatch, {1}},
   {ops::kNameSpaceToBatchND, {1}},
-  {ops::kNameSpaceToDepth, {1}},
-  {ops::kNameQuantDTypeCast, {1}},
-};
+  {ops::kNameSpaceToDepth, {1}}};
 
 // a certain op whose input's format is not fixed, bool value determines whether the op has axis attribute or not.
 static const std::unordered_map<std::string, bool> DynamicFormatOpList = {{ops::kNameAddN, false},
