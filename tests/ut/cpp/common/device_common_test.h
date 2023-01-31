@@ -21,6 +21,7 @@
 #include "abstract/abstract_function.h"
 #include "runtime/graph_scheduler/control_node_parser.h"
 #include "backend/graph_compiler/backend.h"
+#include "backend/common/pass/convert_tuple_input_to_dynamic_input.h"
 #include "runtime/hardware/device_context.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "kernel/common_utils.h"
@@ -88,6 +89,17 @@ class TestKernelExecutor : public device::KernelExecutor {
  public:
   TestKernelExecutor() = default;
   ~TestKernelExecutor() override = default;
+  virtual void OptimizeGraph(const FuncGraphPtr &graph) const {
+    auto optimizer = std::make_shared<opt::GraphOptimizer>();
+    auto pm = std::make_shared<opt::PassManager>();
+    pm->AddPass(std::make_shared<opt::ConvertTupleInputToDynamicInput>());
+    optimizer->AddPassManager(pm);
+    optimizer->Optimize(graph);
+    auto kernel_graph = graph->cast<KernelGraphPtr>();
+    MS_EXCEPTION_IF_NULL(kernel_graph);
+    kernel_graph->SetExecOrderByDefault();
+  }
+
   virtual void CreateKernel(const std::vector<CNodePtr> &nodes) const {
     for (const auto node : nodes) {
       MS_EXCEPTION_IF_NULL(node);
