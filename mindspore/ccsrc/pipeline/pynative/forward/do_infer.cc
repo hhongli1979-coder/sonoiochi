@@ -67,7 +67,7 @@ void InferOperation::PynativeInfer(const FrontendOpRunInfoPtr &op_run_info) cons
   const auto &prim = op_run_info->op_prim;
   MS_EXCEPTION_IF_NULL(prim);
   op_run_info->base_op_run_info.abstract = nullptr;
-  auto eval_impl = abstract::GetFrontendPrimitiveInferImpl(prim);
+  auto eval_impl = abstract::GetAllPrimitiveInferImpl(prim);
 
   // Charge if the primitive should call the python code, when infer abstract.
   if (!eval_impl.has_value()) {

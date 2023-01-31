@@ -1142,6 +1142,19 @@ std::optional<StandardPrimitiveImplReg> GetFrontendPrimitiveInferImpl(const Prim
   return std::optional<StandardPrimitiveImplReg>();
 }
 
+std::optional<StandardPrimitiveImplReg> GetAllPrimitiveInferImpl(const PrimitivePtr &primitive) {
+  auto iter = GetFrontendPrimitiveInferMap().find(primitive);
+  if (iter != GetFrontendPrimitiveInferMap().end()) {
+    return iter->second;
+  }
+
+  auto find = abstract::GetPrimitiveInferImpl(primitive);
+  if (find.has_value()) {
+    return find.value();
+  }
+  return std::optional<StandardPrimitiveImplReg>();
+}
+
 AbstractBasePtr SetAdapterFlag(const std::string &op_name, const AbstractBasePtr &abs_input, bool adapter_flag) {
   MS_EXCEPTION_IF_NULL(abs_input);
   // Clone is needed here.

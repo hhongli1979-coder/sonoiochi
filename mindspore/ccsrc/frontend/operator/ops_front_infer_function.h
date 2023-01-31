@@ -93,6 +93,7 @@ const PrimitiveEvalImplMap &GetFrontendPrimitiveInferMap();
 PrimitiveEvalImplMap *GetFrontendPrimitiveInferMapPtr();
 // get prim infer from core/ops infer map or frontend infer map
 std::optional<StandardPrimitiveImplReg> GetFrontendPrimitiveInferImpl(const PrimitivePtr &primitive);
+std::optional<StandardPrimitiveImplReg> GetAllPrimitiveInferImpl(const PrimitivePtr &primitive);
 #define REGISTER_PRIMITIVE_FRONT_EVAL_IMPL(name, primitive, infer_impl, infer_value_impl)                         \
   auto helper_##name = abstract::RegisterStandardPrimitiveEvalHelper(abstract::GetFrontendPrimitiveInferMapPtr(), \
                                                                      primitive, infer_impl, infer_value_impl, false);
