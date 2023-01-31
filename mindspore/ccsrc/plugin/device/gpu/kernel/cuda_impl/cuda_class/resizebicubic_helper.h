@@ -21,7 +21,7 @@
 #include <vector>
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_class/helper_base.h"
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/resize_bicubic_impl.cuh"
-#include "mindspore/ccsrc/kernel/common_utils.h"
+#include "nnacl/nnacl_common.h"
 
 namespace mindspore {
 namespace cukernel {
@@ -120,8 +120,8 @@ class ResizeBicubicHelperGpuKernel : public GpuKernelHelperBase {
     if (flag != 0) {
       return flag;
     }
-    h_scale_ = kernel::Scaling(inputheight_, outputheight_, align_corners_);
-    w_scale_ = kernel::Scaling(inputwidth_, outputwidth_, align_corners_);
+    h_scale_ = Scaling(inputheight_, outputheight_, align_corners_);
+    w_scale_ = Scaling(inputwidth_, outputwidth_, align_corners_);
     // call cuda kernel
     CalResizeBicubic(input_ptr, batch_, channel_, inputheight_, inputwidth_, outputheight_, outputwidth_, h_scale_,
                      w_scale_, output_ptr, half_pixel_centers_, device_id_,

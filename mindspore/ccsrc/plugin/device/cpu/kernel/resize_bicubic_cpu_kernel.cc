@@ -19,7 +19,7 @@
 #include <algorithm>
 #include <utility>
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
-#include "kernel/common_utils.h"
+#include "nnacl/nnacl_common.h"
 #include "mindspore/core/ops/resize_bicubic.h"
 
 namespace mindspore {

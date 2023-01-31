@@ -18,6 +18,8 @@
 #define MINDSPORE_NNACL_NNACL_COMMON_H_
 
 #include <stdint.h>
+#include <stddef.h>
+#include <stdbool.h>
 
 #ifdef __cplusplus
 extern "C" {
@@ -46,6 +48,10 @@ static inline void ComputeAxisDims(const int *shape, int shape_size, int axis, i
       *in_count = (*in_count) * shape[i];
     }
   }
+}
+
+static inline float Scaling(size_t in_size, size_t out_size, bool align_corners) {
+  return (align_corners && out_size > 1) ? (in_size - 1) / ((float)(out_size - 1)) : in_size / ((float)out_size);
 }
 
 static const unsigned int FP32_BIT_SIZE = 32;
