@@ -183,17 +183,34 @@ std::string KernelBuildInfo::ToString() const {
       output_buffer << ", ";
     }
     output_buffer << "<" << TypeIdLabel(GetInputDeviceType(index)) << "x" << GetInputFormat(index) << "x"
-                  << KernelObjectTypeLabel(GetInputKernelObjectType(index)) << ">";
+                  << ">";
   }
-  output_buffer << ") -> (";
+  output_buffer << ", [";
+  auto input_object_types = GetAllInputKernelObjectTypes();
+  for (size_t index = 0; index < input_object_types.size(); ++index) {
+    if (index != 0) {
+      output_buffer << ", ";
+    }
+    output_buffer << KernelObjectTypeLabel(input_object_types[index]);
+  }
+
+  output_buffer << "]) -> (";
   for (size_t index = 0; index < GetOutputNum(); ++index) {
     if (index != 0) {
       output_buffer << ", ";
     }
     output_buffer << "<" << TypeIdLabel(GetOutputDeviceType(index)) << "x" << GetOutputFormat(index) << "x"
-                  << KernelObjectTypeLabel(GetOutputKernelObjectType(index)) << ">";
+                  << ">";
   }
-  output_buffer << ")";
+  output_buffer << ", [";
+  auto output_object_types = GetAllOutputKernelObjectTypes();
+  for (size_t index = 0; index < output_object_types.size(); ++index) {
+    if (index != 0) {
+      output_buffer << ", ";
+    }
+    output_buffer << KernelObjectTypeLabel(output_object_types[index]);
+  }
+  output_buffer << "])";
   return output_buffer.str();
 }
 
