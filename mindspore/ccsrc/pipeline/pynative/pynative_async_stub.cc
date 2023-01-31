@@ -19,12 +19,6 @@
 
 namespace mindspore::pynative {
 namespace py = pybind11;
-namespace stub {
-static std::string MakeId() {
-  static std::atomic<uint64_t> last_id{1};
-  return "StubT" + std::to_string(last_id.fetch_add(1, std::memory_order_relaxed));
-}
-}  // namespace stub
 
 void RegPyNativeAsyncStub(const py::module *m) {
   (void)py::class_<StubNode, std::shared_ptr<StubNode>>(*m, "StubNode")
@@ -32,8 +26,6 @@ void RegPyNativeAsyncStub(const py::module *m) {
     .def("get_shape", &StubNode::GetShape, "get output shape of async stub.")
     .def("get_dtype", &StubNode::GetDtype, "get output dtype of async stub.");
 }
-
-StubNode::StubNode() : id_(stub::MakeId()) {}
 
 ShapeVector StubNode::GetShapeVector() {
   auto base = abs->BuildShape();
@@ -78,7 +70,8 @@ py::object StubOutConverter::Convert(const AbstractBasePtr &abs, const ValuePtr 
     result = ConvertList(abs->cast<abstract::AbstractListPtr>(), value);
     // Should we create StubNode::LIST? Otherwise, this list output will be cast to tuple in python.
     root_type_ = static_cast<int>(StubNode::TUPLE);
-  } else if (abs->isa<abstract::AbstractScalar>() || abs->isa<abstract::AbstractType>()) {
+  } else if (abs->isa<abstract::AbstractScalar>() || abs->isa<abstract::AbstractType>() ||
+             abs->isa<abstract::AbstractSlice>()) {
     // Here are some types that `output_get_by_infer_value == true`
     result = ConvertScalar(abs);
     root_type_ = static_cast<int>(StubNode::SCALAR);
@@ -134,4 +127,43 @@ py::object StubOutConverter::ConvertList(const abstract::AbstractListPtr &seq_ab
 py::object StubOutConverter::ConvertScalar(const AbstractBasePtr &abs) {
   return PyNativeAlgo::DataConvert::ValueToPyObj(abs->BuildValue());
 }
+
+StubPtr StubUtils::GetStubNodePtr(const py::handle &obj) {
+  if (py::isinstance<tensor::Tensor>(obj) && py::hasattr(obj, stub::PY_ATTR_STUB)) {
+    auto node = py::getattr(obj, stub::PY_ATTR_STUB);
+    if (py::isinstance<mindspore::pynative::StubNode>(node)) {
+      return py::getattr(obj, stub::PY_ATTR_STUB).cast<StubPtr>();
+    }
+  }
+  return nullptr;
+}
+
+StubPtr StubUtils::GetStubNodePtr(const py::object &obj) { return GetStubNodePtr(py::handle(obj)); }
+
+ValuePtr StubUtils::GetStubValue(const py::handle &obj) {
+  auto stub_node = GetStubNodePtr(obj);
+  if (stub_node) {
+    return stub_node->value;
+  }
+  return nullptr;
+}
+
+TensorPtr StubUtils::GetStubTensor(const py::handle &obj) {
+  auto stub_value = GetStubValue(obj);
+  if (stub_value) {
+    return stub_value->cast<tensor::TensorPtr>();
+  }
+  return nullptr;
+}
+
+TensorPtr StubUtils::GetStubTensor(const py::object &obj) { return GetStubTensor(py::handle(obj)); }
+
+std::string StubUtils::GetStubNodeTensorId(const py::object &obj) {
+  auto stub_tensor = GetStubTensor(obj);
+  if (stub_tensor) {
+    return stub_tensor->id();
+  }
+  return "";
+}
+
 }  // namespace mindspore::pynative

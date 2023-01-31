@@ -199,6 +199,10 @@ std::string PyParser::GetPyObjId(const py::handle &obj) {
 
 std::string PyParser::GetIdByPyObj(const py::object &obj) {
   if (py::isinstance<tensor::Tensor>(obj)) {
+    auto stub_id = StubUtils::GetStubNodeTensorId(obj);
+    if (!stub_id.empty()) {
+      return stub_id;
+    }
     return obj.cast<tensor::TensorPtr>()->id();
   } else if (py::isinstance<Cell>(obj)) {
     return obj.cast<CellPtr>()->id();

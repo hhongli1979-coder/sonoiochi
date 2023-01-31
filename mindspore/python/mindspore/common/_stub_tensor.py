@@ -26,27 +26,39 @@ class StubTensor(Tensor):
     def __init__(self, stub):
         Tensor.__init__(self, internal=True)
         self.stub = stub
-        self.tensor = None
+
+    def data_sync(self):
+        if self.stub:
+            val = self.stub.get_value()
+            Tensor.__init__(self, val, internal=True)
+            self.stub = None
 
     def __repr__(self):
-        return self.data().__repr__()
+        self.data_sync()
+        return super().__repr__()
 
     def __str__(self):
-        return self.data().__str__()
+        self.data_sync()
+        return super().__str__()
+
+    def __setitem__(self, index, value):
+        self.data_sync()
+        return super().__setitem__(index, value)
 
     @property
     def shape(self):
         """shape stub."""
-        if self.tensor is not None:
-            return self.tensor.shape
-        return self.stub.get_shape()
+        if self.stub:
+            return self.stub.get_shape()
+        return super().shape
 
     @property
     def dtype(self):
         """dtype stub."""
-        if self.tensor is not None:
-            return self.tensor.dtype
-        return self.stub.get_dtype()
+        if self.stub:
+            dtype = self.stub.get_dtype()
+            return _convert_python_data(dtype)
+        return super().dtype
 
     @property
     def size(self):
@@ -72,12 +84,14 @@ class StubTensor(Tensor):
     @property
     def strides(self):
         """strides stub."""
-        return self.data().strides
+        self.data_sync()
+        return super().strides
 
     @property
     def has_init(self):
         """has_init stub."""
-        return self.data().has_init
+        self.data_sync()
+        return super().has_init
 
     def ndimension(self):
         r"""
@@ -85,46 +99,45 @@ class StubTensor(Tensor):
         """
         return self.ndim
 
-    def data(self):
-        """get real tensor data."""
-        if self.tensor is None:
-            val = self.stub.get_value()
-            self.tensor = _convert_python_data(val)
-        return self.tensor
-
     def asnumpy(self):
         """api stub."""
-        return self.data().asnumpy()
+        self.data_sync()
+        return super().asnumpy()
 
     def is_persistent_data(self):
         """
         For details, please refer to :`mindspore.common.tensor.is_persistent_data`.
         """
-        self.data().is_persistent_data()
+        self.data_sync()
+        super().is_persistent_data()
 
     def asnumpy_of_slice_persistent_data(self, param_key, slice_index):
         """
         For details, please refer to :`mindspore.common.tensor.asnumpy_of_slice_persistent_data`.
         """
-        return self.data().asnumpy_of_slice_persistent_data(param_key, slice_index)
+        self.data_sync()
+        return super().asnumpy_of_slice_persistent_data(param_key, slice_index)
 
     def slice_num_of_persistent_data(self):
         """
         For details, please refer to :`mindspore.common.tensor.slice_num_of_persistent_data`.
         """
-        return self.data().slice_num_of_persistent_data()
+        self.data_sync()
+        return super().slice_num_of_persistent_data()
 
     def slice_shape_of_persistent_data(self):
         """
         For details, please refer to :`mindspore.common.tensor.slice_shape_of_persistent_data`.
         """
-        return self.data().slice_shape_of_persistent_data()
+        self.data_sync()
+        return super().slice_shape_of_persistent_data()
 
     def flush_from_cache(self):
         """
         For details, please refer to :`mindspore.common.tensor.flush_from_cache`.
         """
-        self.data().flush_from_cache()
+        self.data_sync()
+        super().flush_from_cache()
 
 
 class StubTuple(tuple):

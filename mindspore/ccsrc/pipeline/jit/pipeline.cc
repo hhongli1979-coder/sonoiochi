@@ -204,7 +204,13 @@ bool CheckArgValid(const py::handle &arg) {
   }
 
   if (py::isinstance<Tensor>(arg)) {
-    auto tensor = py::cast<TensorPtr>(arg);
+    TensorPtr tensor;
+    auto stub_tensor = mindspore::pynative::StubUtils::GetStubTensor(arg);
+    if (stub_tensor) {
+      tensor = stub_tensor;
+    } else {
+      tensor = py::cast<TensorPtr>(arg);
+    }
     if (tensor->data_type() == kNumberTypeBool) {
       MS_LOG(INFO) << "It is not recommended to use a tensor of bool data type as network input, which may cause "
                    << "operator compilation failure. For more details, please refer to the FAQ at "
@@ -395,7 +401,13 @@ py::bool_ VerifyInputSignature(const py::list &input_signature, const py::tuple 
   for (auto arg_obj : inputs) {
     if (py::isinstance<Tensor>(arg_obj)) {
       MS_LOG(DEBUG) << "Verify Tensor";
-      auto m_tensor = arg_obj.cast<std::shared_ptr<Tensor>>();
+      std::shared_ptr<Tensor> m_tensor;
+      auto stub_tensor = mindspore::pynative::StubUtils::GetStubTensor(arg_obj);
+      if (stub_tensor) {
+        m_tensor = stub_tensor;
+      } else {
+        m_tensor = arg_obj.cast<std::shared_ptr<Tensor>>();
+      }
       if (m_tensor == nullptr) {
         MS_LOG(ERROR) << "Verify Tensor error, get ptr is null";
         return false;

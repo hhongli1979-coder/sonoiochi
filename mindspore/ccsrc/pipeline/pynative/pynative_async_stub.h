@@ -32,11 +32,10 @@ void RegPyNativeAsyncStub(const py::module *m);
 class StubNode {
  public:
   enum { TENSOR = 0, CSR_TENSOR, COO_TENSOR, ROW_TENSOR, TUPLE, SCALAR, NOT_SUPPORT };
-  StubNode();
+  StubNode() {}
   ~StubNode() {}
   AbstractBasePtr abs;
   ValuePtr value;
-  std::string id() { return id_; }
 
   // Api for python StubTensor object
   py::object GetValue();
@@ -44,7 +43,6 @@ class StubNode {
   py::object GetDtype();
 
  private:
-  std::string id_{""};
   ShapeVector GetShapeVector();
   TypePtr GetTypePtr();
 };
@@ -66,5 +64,15 @@ class StubOutConverter {
 };
 
 using StubOutConverterPtr = std::shared_ptr<StubOutConverter>;
+
+class StubUtils {
+ public:
+  static StubPtr GetStubNodePtr(const py::object &obj);
+  static StubPtr GetStubNodePtr(const py::handle &obj);
+  static ValuePtr GetStubValue(const py::handle &obj);
+  static TensorPtr GetStubTensor(const py::object &obj);
+  static TensorPtr GetStubTensor(const py::handle &obj);
+  static std::string GetStubNodeTensorId(const py::object &obj);
+};
 }  // namespace mindspore::pynative
 #endif  // MINDSPORE_CCSRC_PIPELINE_PYNATIVE_PYNATIVE_ASYNC_STUB_H_
