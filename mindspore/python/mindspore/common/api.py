@@ -120,28 +120,30 @@ def _handle_func_args(func, *args, **kwargs):
         bound_arguments.apply_defaults()
         args = bound_arguments.args
         kwargs = bound_arguments.kwargs
-        # After apply_defaults, kwargs should be empty here.
-        if kwargs:
-            raise ValueError(f"Failed to handle kwargs of {func.__name__}. Maybe you pass wrong arguments, "
-                             f"or there is a key in kwargs that is not used as a function argument, "
-                             f"args: {args}, kwargs: {kwargs}")
 
     positional_args = 0
     default_args = 0
+    has_var = False
     for value in inspect.signature(func).parameters.values():
         if value.kind is inspect.Parameter.VAR_POSITIONAL or value.kind is inspect.Parameter.VAR_KEYWORD:
-            return args
+            has_var = True
+        if value.kind is inspect.Parameter.KEYWORD_ONLY:
+            raise TypeError(f"Function {func.__name__}, MindSpore does not support keyword-only arg: {value}.")
         if value.kind is inspect.Parameter.POSITIONAL_OR_KEYWORD:
             if value.default is inspect.Parameter.empty:
                 positional_args += 1
             else:
                 default_args += 1
+
+    if has_var:
+        return args, kwargs
+
     if len(args) < positional_args:
         raise TypeError(f"Function {func.__name__} needs {positional_args} positional argument, but got {len(args)}.")
     if len(args) > positional_args + default_args:
         raise TypeError(f"Function {func.__name__} needs {positional_args} positional argument and {default_args} "
                         f"default argument, total {positional_args + default_args}, but got {len(args)}.")
-    return args
+    return args, kwargs
 
 
 sys_path = list(sys.path)
@@ -240,25 +242,39 @@ def _get_parameter_layout():
     return layout
 
 
-def _get_args_for_run(obj, args_list):
-    """Get the actual input args for runtime."""
-    inputs = []
-    for i in args_list:
-        if isinstance(i, PythonTensor):
-            if i.has_init:
-                i.init_data()
-            if not i.const_arg:
-                inputs.append(i)
-        elif isinstance(i, (Tensor, CSRTensor, COOTensor)):
-            inputs.append(i)
-        elif hasattr(i, "__ms_mutable__") and getattr(i, "__ms_mutable__"):
-            inputs.append(i)
-        elif context.get_context("grad_for_scalar") and isinstance(i, (int, float)):
-            inputs.append(i)
-        elif hasattr(obj, "enable_tuple_broaden") and obj.enable_tuple_broaden and isinstance(i, tuple) and \
-                _check_all_tensor(i):
-            inputs.append(i)
-    return inputs
+def _handle_arg(obj, arg):
+    """Handle arg for runtime .If need handle the arg, return True"""
+    if isinstance(arg, PythonTensor):
+        if arg.has_init:
+            arg.init_data()
+        if not arg.const_arg:
+            return arg
+    elif isinstance(arg, (Tensor, CSRTensor, COOTensor)):
+        return arg
+    elif hasattr(arg, "__ms_mutable__") and getattr(arg, "__ms_mutable__"):
+        return arg
+    elif context.get_context("grad_for_scalar") and isinstance(arg, (int, float)):
+        return arg
+    elif hasattr(obj, "enable_tuple_broaden") and obj.enable_tuple_broaden and isinstance(arg, tuple) and \
+            _check_all_tensor(arg):
+        return arg
+    return None
+
+
+def _get_args_for_run(obj, args, kwargs):
+    """Get the actual input args and kwargs for runtime."""
+    new_args = []
+    for arg in args:
+        new_arg = _handle_arg(obj, arg)
+        if new_arg is not None:
+            new_args.append(new_arg)
+
+    for _, value in kwargs.items():
+        new_value = _handle_arg(obj, value)
+        if new_value is not None:
+            new_args.append(new_value)
+
+    return new_args
 
 
 class _MindsporeFunctionExecutor:
@@ -296,7 +312,7 @@ class _MindsporeFunctionExecutor:
         self.jit_config_dict = jit_config.jit_config_dict if jit_config else None
 
     @_wrap_func
-    def __call__(self, *args):
+    def __call__(self, *args, **kwargs):
         args_list = args
         if self.obj is not None:
             args_list = args_list[1:]
@@ -304,10 +320,10 @@ class _MindsporeFunctionExecutor:
             phase = ""
             if context.get_context("mode") == context.PYNATIVE_MODE:
                 _pynative_executor.set_ms_function_compile_status(True, phase)
-                phase = self.compile(args_list, self.fn.__name__)
+                phase = self.compile(self.fn.__name__, *args_list, **kwargs)
                 _pynative_executor.set_ms_function_compile_status(False, phase)
             else:
-                phase = self.compile(args_list, self.fn.__name__)
+                phase = self.compile(self.fn.__name__, *args_list, **kwargs)
         except Exception as err:
             _pynative_executor.clear_res()
             raise err
@@ -315,7 +331,7 @@ class _MindsporeFunctionExecutor:
         if context.get_context("precompile_only"):
             return None
 
-        new_inputs = self._generate_run_args(args_list)
+        new_inputs = self._generate_run_args(args_list, kwargs)
         output = self._graph_executor(tuple(new_inputs), phase)
         if context.get_context("mode") == context.PYNATIVE_MODE:
             output = _pynative_executor.grad_ms_function(output, *new_inputs)
@@ -332,7 +348,17 @@ class _MindsporeFunctionExecutor:
 
         return output
 
-    def compile(self, args_list, method_name):
+    @staticmethod
+    def _optimizer_state_init(opt_states):
+        """set data for all optimizer states in case it is executed in graph mode"""
+        prefix_list = ["moments", "accum", "moment1", "moment2", "lamb_m", "lamb_v", "mean_grad",
+                       "mean_square", "prev"]
+        for opt_param in opt_states:
+            prefix = opt_param.name[:opt_param.name.find(".")]
+            if opt_param.has_init and (prefix in prefix_list or opt_param.name == "global_step"):
+                opt_param.init_data()
+
+    def compile(self, method_name, *args, **kwargs):
         """Returns pipeline for the given args."""
         # Check whether hook function registered on Cell object.
         if self.obj and hasattr(self.obj, "_hook_fn_registered"):
@@ -341,9 +367,9 @@ class _MindsporeFunctionExecutor:
                                f"If you want to use hook function, please use context.set_context to set "
                                f"pynative mode and remove 'jit' decorator.")
         # Chose dynamic shape tensors or actual input tensors as compile args.
-        compile_args = self._generate_compile_args(args_list)
+        compile_args = self._generate_compile_args(args)
         # Restore the mutable attr for every arg.
-        compile_args = _restore_mutable_attr(args_list, compile_args)
+        compile_args = _restore_mutable_attr(args, compile_args)
 
         generate_name = self.fn.__module__ + "." + self.fn.__name__ + "." + self.fn.__code__.co_filename + "." + \
                         str(self.fn.__code__.co_firstlineno)
@@ -372,7 +398,7 @@ class _MindsporeFunctionExecutor:
             self.enable_tuple_broaden = self.obj.enable_tuple_broaden
 
         self._graph_executor.set_enable_tuple_broaden(self.enable_tuple_broaden)
-        key = self._graph_executor.generate_arguments_key(self.fn, compile_args, self.enable_tuple_broaden)
+        key = self._graph_executor.generate_arguments_key(self.fn, compile_args, kwargs, self.enable_tuple_broaden)
         phase = generate_name + '.' + str(key)
         if phase in ms_compile_cache:
             return phase
@@ -383,26 +409,16 @@ class _MindsporeFunctionExecutor:
             self._graph_executor.set_jit_config(self.jit_config_dict)
 
         if self.obj is None:
-            is_compile = self._graph_executor.compile(self.fn, compile_args, phase, True)
+            is_compile = self._graph_executor.compile(self.fn, compile_args, kwargs, phase, True)
         else:
             if isinstance(self.obj, ms.nn.Cell):
                 self._graph_executor.set_weights_values(self.obj.parameters_dict())
-            is_compile = self._graph_executor.compile(self.obj, compile_args, phase, True)
+            is_compile = self._graph_executor.compile(self.obj, compile_args, kwargs, phase, True)
 
         if not is_compile:
             raise RuntimeError("Executor compile failed.")
         ms_compile_cache.add(phase)
         return phase
-
-    @staticmethod
-    def _optimizer_state_init(opt_states):
-        """set data for all optimizer states in case it is executed in graph mode"""
-        prefix_list = ["moments", "accum", "moment1", "moment2", "lamb_m", "lamb_v", "mean_grad",
-                       "mean_square", "prev"]
-        for opt_param in opt_states:
-            prefix = opt_param.name[:opt_param.name.find(".")]
-            if opt_param.has_init and (prefix in prefix_list or opt_param.name == "global_step"):
-                opt_param.init_data()
 
     def _set_compile_cache_dep_files(self):
         # If enable compile cache, get the dependency files list
@@ -450,17 +466,18 @@ class _MindsporeFunctionExecutor:
                     raise ValueError("The input args is incompatible with the args in `input_signature`!")
         return compile_args
 
-    def _generate_run_args(self, args_list):
+    def _generate_run_args(self, args_list, kwargs):
         """
         Generate input args, which are required for running.
 
         Args:
             args_list (Tuple): Actual input args.
+            kwargs (Dict): Actual input kwargs.
 
         Returns:
             new_inputs, new input args, which are required for running.
         """
-        return _get_args_for_run(self, args_list)
+        return _get_args_for_run(self, args_list, kwargs)
 
 
 # The attributes used to identify a given object.
@@ -578,14 +595,15 @@ def jit(fn=None, input_signature=None, hash_args=None, jit_config=None):
             if os.getenv("MS_JIT") == '0':
                 return func(*args, **kwargs)
 
-            args = _handle_func_args(func, *args, **kwargs)
+            args, kwargs = _handle_func_args(func, *args, **kwargs)
+
             process_obj = None
             if args and not isinstance(args[0], PythonTensor) and hasattr(args[0], func.__name__):
                 process_obj = args[0]
             # only the function or cell instance wrapped by shard will fall into this branch
             if _is_pynative_parallel() and func.__name__ == _PYNATIVE_PARALLEL_FUNC_NAME:
                 process_obj = hash_args
-            out = _MindsporeFunctionExecutor(func, hash_obj, input_signature, process_obj, jit_config)(*args)
+            out = _MindsporeFunctionExecutor(func, hash_obj, input_signature, process_obj, jit_config)(*args, **kwargs)
             return out
 
         return staging_specialize
@@ -1275,6 +1293,18 @@ class _CellGraphExecutor:
         self._graph_executor.set_py_exe_path(sys.executable)
         self._graph_executor.set_kernel_build_server_dir(os.path.split(kernel_build_server.__file__)[0] + os.sep)
 
+    def __call__(self, obj, *args, phase='predict'):
+        if context.get_context("precompile_only") or _is_role_sched():
+            return None
+        return self.run(obj, *args, phase=phase)
+
+    @staticmethod
+    def _use_vm_mode():
+        enable_ge = context.get_context("enable_ge")
+        enable_debug_runtime = context.get_context("enable_debug_runtime")
+        exe_mode = context.get_context("mode") == context.PYNATIVE_MODE
+        return not enable_ge or (enable_debug_runtime and exe_mode)
+
     def init_dataset(self, queue_name, dataset_size, batch_size, dataset_types, dataset_shapes,
                      input_indexs, phase='dataset', need_run=True):
         """
@@ -1312,43 +1342,17 @@ class _CellGraphExecutor:
         """
         self._graph_executor.set_queue_name(queue_name)
 
-    def _set_dataset_mode(self, args_list):
-        """set dataset mode."""
-        # decide whether to sink based on whether the inputs is virtual or args_list is ()
-        if (args_list and isinstance(args_list[0], Tensor) and args_list[0].virtual_flag) or \
-                (args_list is not None and args_list == ()):
-            _set_dataset_mode_config('sink')
-        else:
-            _set_dataset_mode_config('normal')
-
-    @staticmethod
-    def _use_vm_mode():
-        enable_ge = context.get_context("enable_ge")
-        enable_debug_runtime = context.get_context("enable_debug_runtime")
-        exe_mode = context.get_context("mode") == context.PYNATIVE_MODE
-        return not enable_ge or (enable_debug_runtime and exe_mode)
-
-    def _build_data_graph(self, obj, phase):
-        self._graph_executor.build_data_graph(obj.parameters_dict(), phase)
-
-    def _set_compile_cache_dep_files(self, phase):
-        # If enable compile cache, get the dependency files list
-        enable_compile_cache = context.get_context("enable_compile_cache")
-        if enable_compile_cache is None:
-            enable_compile_cache = os.getenv('MS_COMPILER_CACHE_ENABLE')
-        if "train" in phase and (enable_compile_cache is True or enable_compile_cache == "1"):
-            self._graph_executor.set_compile_cache_dep_files(_get_compile_cache_dep_files())
-
-    def compile(self, obj, *args, phase='predict', do_convert=True, jit_config_dict=None):
+    def compile(self, obj, *args, phase='predict', do_convert=True, jit_config_dict=None, **kwargs):
         """
         Compiles graph.
 
         Args:
             obj (Function/Cell): The function or cell instance need compile.
-            args (tuple): Function or cell input arguments.
             phase (str): The name of compile phase. Default: 'predict'.
             do_convert (bool): When set to True, convert ME graph to GE graph after compiling graph.
             jit_config_dict (dict): Jit config for compile. Default: None.
+            args (tuple): Args of the Cell object.
+            kwargs (dict): Kwargs of the Cell object.
 
         Return:
             Str, the full phase of the cell.
@@ -1358,14 +1362,13 @@ class _CellGraphExecutor:
         if not hasattr(obj, obj.__parse_method__):
             raise AttributeError(
                 'The class {} dose not have method {}'.format(obj.__class__.__name__, obj.__parse_method__))
-        args_list = args
 
         self.enable_tuple_broaden = False
         if hasattr(obj, "enable_tuple_broaden"):
             self.enable_tuple_broaden = obj.enable_tuple_broaden
 
         self._graph_executor.set_enable_tuple_broaden(self.enable_tuple_broaden)
-        key = self._graph_executor.generate_arguments_key(obj, args_list, self.enable_tuple_broaden)
+        key = self._graph_executor.generate_arguments_key(obj, args, kwargs, self.enable_tuple_broaden)
         obj.arguments_key = str(key)
         phase = phase + '.' + str(obj.create_time) + '.' + str(id(obj)) + '.' + obj.arguments_key
 
@@ -1375,14 +1378,14 @@ class _CellGraphExecutor:
 
         obj.check_names()
         _check_full_batch()
-        self._set_dataset_mode(args_list)
+        self._set_dataset_mode(args)
         self._set_compile_cache_dep_files(phase)
 
         enable_ge = context.get_context("enable_ge")
         self._graph_executor.set_weights_values(obj.parameters_dict())
         if jit_config_dict:
             self._graph_executor.set_jit_config(jit_config_dict)
-        result = self._graph_executor.compile(obj, args_list, phase, self._use_vm_mode())
+        result = self._graph_executor.compile(obj, args, kwargs, phase, self._use_vm_mode())
         obj.compile_cache.add(phase)
         if not result:
             raise RuntimeError("Executor compile failed.")
@@ -1414,27 +1417,6 @@ class _CellGraphExecutor:
 
         return phase, True
 
-    def _update_param_node_default_input(self, phase, replace):
-        new_param = {x.name: replace[x] for x in replace if id(x) != id(replace[x])}
-        return self._graph_executor.updata_param_node_default_input(phase, new_param)
-
-    def _get_shard_strategy(self, obj):
-        real_phase = obj.phase + '.' + str(obj.create_time) + '.' + str(id(obj)) + '.' + obj.arguments_key
-        return self._graph_executor.get_strategy(real_phase)
-
-    def _get_num_parallel_ops(self, obj):
-        real_phase = obj.phase + '.' + str(obj.create_time) + '.' + str(id(obj)) + '.' + obj.arguments_key
-        return self._graph_executor.get_num_parallel_ops(real_phase)
-
-    def _get_allreduce_fusion(self, obj):
-        real_phase = obj.phase + '.' + str(obj.create_time) + '.' + str(id(obj)) + '.' + obj.arguments_key
-        return self._graph_executor.get_allreduce_fusion(real_phase)
-
-    def __call__(self, obj, *args, phase='predict'):
-        if context.get_context("precompile_only") or _is_role_sched():
-            return None
-        return self.run(obj, *args, phase=phase)
-
     def has_compiled(self, phase='predict'):
         """
         Specify whether have been compiled.
@@ -1447,18 +1429,13 @@ class _CellGraphExecutor:
         """
         return self._graph_executor.has_compiled(phase)
 
-    @_wrap_func
-    def _exec_pip(self, obj, *args, phase=''):
-        """Execute the generated pipeline."""
-        fn = obj.construct
-        obj.__parse_method__ = fn.__name__
-        return self._graph_executor(args, phase)
-
     def run(self, obj, *args, phase='predict'):
         """
         Run the specific graph.
 
         Args:
+            obj (Cell): The cell object.
+            args (tuple): Args of the Cell object.
             phase (str): The phase name. Default: 'predict'.
 
         Returns:
@@ -1475,6 +1452,70 @@ class _CellGraphExecutor:
 
     def del_net_res(self, obj, net_id):
         self._graph_executor.del_net_res(obj, net_id)
+
+    def get_optimize_graph_proto(self, obj):
+        """Return optimize graph binary proto."""
+        exec_id = obj.phase + "." + str(obj.create_time) + '.' + str(id(obj)) + '.' + obj.arguments_key
+        if self._graph_executor.has_compiled(exec_id) is False:
+            return None
+        graph_proto = self._graph_executor.get_optimize_graph_proto(exec_id)
+        if isinstance(graph_proto, str) and graph_proto == "":
+            logger.warning("Can not get optimize graph proto. Instead, try to find function graph.")
+            graph_proto = obj.get_func_graph_proto()
+        return graph_proto
+
+    def export(self, file_name, graph_id, enc_key=None, encrypt_func=None):
+        """
+        Export graph.
+
+        Args:
+            file_name (str): File name of model to export
+            graph_id (str): id of graph to be exported
+        """
+        self._graph_executor.export_graph(file_name, graph_id, encrypt_func, enc_key)
+
+    def _set_dataset_mode(self, args_list):
+        """set dataset mode."""
+        # decide whether to sink based on whether the inputs is virtual or args_list is ()
+        if (args_list and isinstance(args_list[0], Tensor) and args_list[0].virtual_flag) or \
+                (args_list is not None and args_list == ()):
+            _set_dataset_mode_config('sink')
+        else:
+            _set_dataset_mode_config('normal')
+
+    def _build_data_graph(self, obj, phase):
+        self._graph_executor.build_data_graph(obj.parameters_dict(), phase)
+
+    def _set_compile_cache_dep_files(self, phase):
+        # If enable compile cache, get the dependency files list
+        enable_compile_cache = context.get_context("enable_compile_cache")
+        if enable_compile_cache is None:
+            enable_compile_cache = os.getenv('MS_COMPILER_CACHE_ENABLE')
+        if "train" in phase and (enable_compile_cache is True or enable_compile_cache == "1"):
+            self._graph_executor.set_compile_cache_dep_files(_get_compile_cache_dep_files())
+
+    def _update_param_node_default_input(self, phase, replace):
+        new_param = {x.name: replace[x] for x in replace if id(x) != id(replace[x])}
+        return self._graph_executor.updata_param_node_default_input(phase, new_param)
+
+    def _get_shard_strategy(self, obj):
+        real_phase = obj.phase + '.' + str(obj.create_time) + '.' + str(id(obj)) + '.' + obj.arguments_key
+        return self._graph_executor.get_strategy(real_phase)
+
+    def _get_num_parallel_ops(self, obj):
+        real_phase = obj.phase + '.' + str(obj.create_time) + '.' + str(id(obj)) + '.' + obj.arguments_key
+        return self._graph_executor.get_num_parallel_ops(real_phase)
+
+    def _get_allreduce_fusion(self, obj):
+        real_phase = obj.phase + '.' + str(obj.create_time) + '.' + str(id(obj)) + '.' + obj.arguments_key
+        return self._graph_executor.get_allreduce_fusion(real_phase)
+
+    @_wrap_func
+    def _exec_pip(self, obj, *args, phase=''):
+        """Execute the generated pipeline."""
+        fn = obj.construct
+        obj.__parse_method__ = fn.__name__
+        return self._graph_executor(args, phase)
 
     def _get_obf_pair_password(self):
         if ('obf_ratio' not in self.obfuscate_config.keys()) or (
@@ -1499,27 +1540,6 @@ class _CellGraphExecutor:
                                                                        self.obfuscate_config['obf_ratio'], obf_password,
                                                                        append_password)
         return self._graph_executor.get_func_graph_proto(exec_id, ir_type, incremental)
-
-    def get_optimize_graph_proto(self, obj):
-        """Return optimize graph binary proto."""
-        exec_id = obj.phase + "." + str(obj.create_time) + '.' + str(id(obj)) + '.' + obj.arguments_key
-        if self._graph_executor.has_compiled(exec_id) is False:
-            return None
-        graph_proto = self._graph_executor.get_optimize_graph_proto(exec_id)
-        if isinstance(graph_proto, str) and graph_proto == "":
-            logger.warning("Can not get optimize graph proto. Instead, try to find function graph.")
-            graph_proto = obj.get_func_graph_proto()
-        return graph_proto
-
-    def export(self, file_name, graph_id, enc_key=None, encrypt_func=None):
-        """
-        Export graph.
-
-        Args:
-            file_name (str): File name of model to export
-            graph_id (str): id of graph to be exported
-        """
-        self._graph_executor.export_graph(file_name, graph_id, encrypt_func, enc_key)
 
 
 def ms_memory_recycle():
@@ -1548,7 +1568,7 @@ def _generate_pair_password(obf_password):
     word_repo = "ABCDEFGHIJKLMNOPQRSTUVWXYZ" + "abcdefghigklmnopqrstuvwxyz" + "0123456789"
     repo_len = len(word_repo)
     sha_string = ''
-    string_len = 1024*1024
+    string_len = 1024 * 1024
     for _ in range(string_len):
         rand_index = np.random.randint(0, repo_len)
         sha_string += word_repo[rand_index]
