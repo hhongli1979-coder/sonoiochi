@@ -18,13 +18,25 @@
 
 #include <cmath>
 #include <limits>
+#include <fstream>
 #include "external/acl/acl_rt.h"
+
+#include "include/common/utils/utils.h"
+#include "include/common/utils/parallel_context.h"
+#include "include/common/utils/comm_manager.h"
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
 #include "plugin/device/ascend/kernel/hccl/hcom_util.h"
 
 namespace mindspore {
 namespace kernel {
 namespace {
+inline int64_t SizeToLong(size_t u) {
+  if (u > static_cast<size_t>((std::numeric_limits<int64_t>::max)())) {
+    MS_LOG(EXCEPTION) << "The size_t value(" << u << ") exceeds the maximum value of int64_t.";
+  }
+  return static_cast<int64_t>(u);
+}
+
 template<typename T>
 void Check(void *data, uint32_t count) {
   T *base_addr = reinterpret_cast<T *>(data);
@@ -42,8 +54,76 @@ void Check(void *data, uint32_t count) {
     }
   }
 }
+
+std::string GetDumpPath() {
+  uint32_t rank_id = 0;
+  auto inst = parallel::ParallelContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(inst);
+  if (inst->parallel_mode() != parallel::kStandalone) {
+    if (!CommManager::GetInstance().GetRankID(kHcclWorldGroup, &rank_id)) {
+      MS_LOG(WARNING) << "Get rank id failed, now using the default value 0.";
+    }
+  }
+
+  auto ms_om_path = common::GetEnv("MS_OM_PATH");
+  std::string path;
+  const auto kSuffix = "/node_dump";
+  if (ms_om_path.empty()) {
+    MS_LOG(WARNING) << "The environment variable 'MS_OM_PATH' is not set, the files of node dump will save to the "
+                    << "process local path, as ./rank_id/node_dump/...";
+    path = "./rank_" + std::to_string(rank_id) + kSuffix;
+  } else {
+    path = ms_om_path + "/rank_" + std::to_string(rank_id) + kSuffix;
+  }
+  return path;
+}
+
+std::optional<std::string> GetRealPath(const char *path) {
+  if (path == nullptr) {
+    MS_LOG(ERROR) << "Input path is nullptr";
+    return std::nullopt;
+  }
+
+  char real_path[PATH_MAX] = {0};
+#if defined(_WIN32) || defined(_WIN64)
+  std::string new_path = FileUtils::UTF_8ToGB2312(path);
+  if (new_path.length() >= PATH_MAX || _fullpath(real_path, new_path.data(), PATH_MAX) == nullptr) {
+    MS_LOG(ERROR) << "Get realpath failed, path[" << path << "]";
+    return std::nullopt;
+  }
+#else
+  if (strlen(path) >= PATH_MAX || realpath(path, real_path) == nullptr) {
+    MS_LOG(ERROR) << "Get realpath failed, path[" << path << "]";
+    return std::nullopt;
+  }
+#endif
+  return std::string(real_path);
+}
+
+bool DumpToFile(const std::string &filename, const void *data, size_t len) {
+  if (filename.empty() || data == nullptr || len == 0) {
+    MS_LOG(ERROR) << "Incorrect parameter.";
+    return false;
+  }
+
+  auto realpath = GetRealPath(filename.c_str());
+  if (!realpath.has_value()) {
+    MS_LOG(ERROR) << "Get real path failed.";
+    return false;
+  }
+  std::ofstream fout;
+  fout.open(realpath.value(), std::ios::binary | std::ios::out);
+  if (!fout.is_open()) {
+    MS_LOG(ERROR) << "Open file " << realpath.value() << " fail.";
+    return false;
+  }
+  (void)fout.write(reinterpret_cast<const char *>(data), SizeToLong(len));
+  fout.close();
+  return true;
+}
 }
 void HcclChecker::CheckHcclData(void *addr, uint64_t hccl_count, HcclDataType data_type) {
+  static size_t g_ar_index = 0;
   // sync all stream
   device::ascend::AscendStreamMng::GetInstance().SyncAllStreams();
   // copy device to host
@@ -56,6 +136,9 @@ void HcclChecker::CheckHcclData(void *addr, uint64_t hccl_count, HcclDataType da
     MS_LOG(ERROR) << "SyncDeviceToHost: aclrtMemcpy mem size[" << total_size << "] fail, ret[" << ret << "]";
     return;
   }
+
+  auto dump_path = GetDumpPath();
+  DumpToFile(dump_path + "AllReduce" + std::to_string(g_ar_index++), host_data.data(), total_size);
 
   // convert data and check
   if (data_type == HCCL_DATA_TYPE_FP32) {
