@@ -39,6 +39,7 @@
 #include "mindspore/core/ops/op_name.h"
 #include "kernel/common_utils.h"
 #include "kernel/kernel_build_info.h"
+#include "plugin/device/cpu/hal/device/kernel_select_cpu.h"
 
 namespace mindspore {
 namespace device {
@@ -1325,6 +1326,40 @@ void SetAscendKernelInfo(const CNodePtr &kernel_node, KernelType kernel_type) {
   builder->SetProcessor(new_processor);
   kernel_node->set_kernel_info(std::make_shared<device::KernelInfo>());
   AnfAlgo::SetSelectKernelBuildInfo(builder->Build(), kernel_node.get());
+}
+
+// After operator selection in graph optimization, new nodes will be added, select kernel info for those nodes
+// check whether the node has completed the operator selection. If not, the operator
+// selection needs to be performed to set kernel info.
+void SelectKernelInfoAfterKernelSelect(const std::vector<CNodePtr> &nodes) {
+  // Check whether the node has completed kernel selection.
+  for (const auto &node : nodes) {
+    auto kernel_info = AnfAlgo::GetSelectKernelBuildInfo(node);
+    if (kernel_info != nullptr && kernel_info->valid() == true) {
+      continue;
+    }
+
+    // Kernel selection process.
+    auto [status, msg, etype] = SelectKernelInfoWithMsg(node);
+    if (status == device::ascend::kNoMatched) {
+      auto graph = AnfAlgo::FetchKernelGraph(node.get());
+      // The single op does not support the backoff ability.
+      if (!AnfAlgo::IsEnableKernelSelectBackoff() || (graph == nullptr) || graph->is_from_single_op() ||
+          graph->is_graph_run_mode()) {
+        MS_EXCEPTION(etype) << msg;
+      }
+      MS_LOG(INFO) << "Try to use backoff CPU kernel, node:" << node->fullname_with_scope();
+      auto [cpu_msg, cpu_etype] = device::cpu::SetKernelInfoWithMsg(node);
+      if (cpu_msg.empty()) {
+        std::pair<std::string, ExceptionType> failure_info = std::make_pair(msg, etype);
+        AnfAlgo::SetKernelSelectBackoffInfo(node, failure_info);
+        continue;
+      } else {
+        MS_EXCEPTION(etype) << "Ascend operator selection failed info: " << msg
+                            << "\nCPU operator selection failed info: " << cpu_msg;
+      }
+    }
+  }
 }
 }  // namespace ascend
 }  // namespace device
