@@ -17,6 +17,8 @@
 #include "plugin/device/ascend/kernel/hccl/hcom_all_reduce.h"
 #include "plugin/device/ascend/hal/hccl_adapter/hccl_adapter.h"
 
+#include "plugin/device/ascend/kernel/hccl/hccl_checker.h"
+
 namespace mindspore {
 namespace kernel {
 bool HcomAllReduceKernel::Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &,
@@ -30,6 +32,9 @@ bool HcomAllReduceKernel::Launch(const std::vector<AddressPtr> &inputs, const st
   MS_EXCEPTION_IF_NULL(inputs[0]);
   MS_EXCEPTION_IF_NULL(outputs[0]);
   MS_EXCEPTION_IF_NULL(stream_ptr);
+
+  HcclChecker::CheckHcclData(inputs[0]->addr, hccl_count_, hccl_data_type_list_[0]);
+
   auto hccl_result = hccl::HcclAdapter::GetInstance().HcclAllReduce(
     inputs[0]->addr, outputs[0]->addr, hccl_count_, hccl_data_type_list_[0], op_type_, stream_ptr, group_);
   if (hccl_result != HCCL_SUCCESS) {
