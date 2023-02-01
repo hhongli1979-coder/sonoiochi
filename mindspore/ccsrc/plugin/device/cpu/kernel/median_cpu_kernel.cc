@@ -18,6 +18,7 @@
 
 #include <algorithm>
 #include <type_traits>
+#include <cmath>
 
 #include "mindspore/core/ops/median.h"
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
@@ -58,9 +59,6 @@ bool MedianCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::v
   axis_ = kernel_ptr->get_axis();
   keepdim_ = kernel_ptr->get_keep_dims();
   ignore_nan_ = kernel_ptr->get_ignore_nan();
-  if (input_type_ != kNumberTypeFloat64 && input_type_ != kNumberTypeFloat32) {
-    ignore_nan_ = false;
-  }
   return MatchKernelFunc(base_operator, inputs, outputs);
 }
 
@@ -132,8 +130,11 @@ const std::vector<std::pair<KernelAttr, MedianCpuKernelMod::KernelRunFunc>> &Med
 template <typename T>
 bool MedianCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
                                       const std::vector<AddressPtr> &outputs) {
+  constexpr bool dtype_support_nan = std::is_same_v<T, float> || std::is_same_v<T, double>;
   if (global_median_ == false) {
-    if (ignore_nan_ == false) {
+    if constexpr ((!dtype_support_nan)) {
+      return MedianCompute<T>(inputs, workspace, outputs);
+    } else if (ignore_nan_ == false) {
       return MedianCompute<T>(inputs, workspace, outputs);
     } else {
       return MedianComputeIgnoreNan<T>(inputs, workspace, outputs);
@@ -147,10 +148,15 @@ bool MedianCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, con
 template <typename T>
 bool MedianCpuKernelMod::GlobalMedianCompute(const std::vector<AddressPtr> &inputs,
                                              const std::vector<AddressPtr> &outputs) {
+  constexpr bool dtype_support_nan = std::is_same_v<T, float> || std::is_same_v<T, double>;
   auto *input0 = static_cast<T *>(inputs[0]->addr);
   auto *output0 = static_cast<T *>(outputs[0]->addr);
   output_num_elements_ = 1;
-  if (ignore_nan_ == false) {
+  if constexpr ((!dtype_support_nan)) {
+    int64_t median_pos = static_cast<int64_t>((input_num_elements_ - 1) / kHalf);
+    std::nth_element(input0, input0 + median_pos, input0 + input_num_elements_);
+    *output0 = *(input0 + median_pos);
+  } else if (ignore_nan_ == false) {
     int64_t median_pos = static_cast<int64_t>((input_num_elements_ - 1) / kHalf);
     std::nth_element(input0, input0 + median_pos, input0 + input_num_elements_);
     *output0 = *(input0 + median_pos);
