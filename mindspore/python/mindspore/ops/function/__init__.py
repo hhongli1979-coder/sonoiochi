@@ -244,6 +244,7 @@ from .math_func import (
     matrix_solve,
     maximum,
     median,
+    nanmedian,
     nan_to_num,
     logaddexp,
     logaddexp2,
