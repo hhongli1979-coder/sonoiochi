@@ -212,6 +212,7 @@ class Profiler:
         self._get_output_path(kwargs)
         self._decide_device_target(kwargs)
         if self.start_profile:
+            print(111)
             self.start()
 
     @staticmethod
