@@ -1,5 +1,5 @@
 import mindspore as ms
-
+ms.context.set_context(save_graphs=True, save_graphs_path="./graph_ir")
 
 def test_for_not_expand1():
     @ms.jit
