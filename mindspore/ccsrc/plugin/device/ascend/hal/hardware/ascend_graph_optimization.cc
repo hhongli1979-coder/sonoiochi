@@ -606,7 +606,7 @@ void AscendGraphOptimization::SetOperatorInfo(const KernelGraphPtr &graph) {
           continue;
         } else {
           MS_EXCEPTION(etype) << "Ascend operator selection failed info: " << msg
-                              << "\nCPU operator selection failed info: " << cpu_msg;
+                              << "\nCPU operator selection failed type: " << cpu_etype << ". failed info: " << msg;
         }
       }
       (void)mng->Replace(node, cnode);
