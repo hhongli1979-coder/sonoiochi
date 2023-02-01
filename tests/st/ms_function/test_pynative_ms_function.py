@@ -480,7 +480,6 @@ def test_pynative_ms_function_with_kwargs_inputs():
     def foo(x, **kwargs):
         return x + kwargs.get('y')
 
-    with pytest.raises(ValueError):
-        x = Tensor(3, dtype=ms.int32)
-        data = {"y": 1}
-        foo(x, **data)
+    x = Tensor(3, dtype=ms.int32)
+    data = {"y": 1}
+    assert foo(x, **data).asnumpy() == [4]

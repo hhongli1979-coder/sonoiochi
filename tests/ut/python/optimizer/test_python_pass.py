@@ -30,10 +30,10 @@ context.set_context(mode=context.GRAPH_MODE)
 
 def get_func_graph(obj, *args, phase="validate"):
     _executor = GraphExecutor_.get_instance()
-    key = _executor.generate_arguments_key(args, False)
+    key = _executor.generate_arguments_key(args, {}, False)
     obj.arguments_key = str(key)
     phase = phase + '.' + str(obj.create_time) + '.' + str(id(obj)) + '.' + obj.arguments_key
-    _executor.compile(obj, args, phase, False)
+    _executor.compile(obj, args, {}, phase, False)
     return _executor.get_func_graph(phase)
 
 
