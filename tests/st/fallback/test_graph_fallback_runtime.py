@@ -17,6 +17,7 @@ import pytest
 import numpy as np
 
 import mindspore as ms
+from mindspore import ops, Tensor
 from mindspore.common.initializer import TruncatedNormal
 from mindspore import ops
 from mindspore import mutable
@@ -935,6 +936,7 @@ def test_resolve_cust_ms_function_call_class():
         net(ms.Tensor(x))
     assert "Nested execution during JIT execution is not supported." in str(err.value)
 
+<<<<<<< HEAD
 
 class PrintPyExecuteNet(ms.nn.Cell):
     def __init__(self, net):
@@ -1057,3 +1059,33 @@ def test_pyexecute_with_stub_tensor_3():
     output = net(ms.Tensor(x))
     assert isinstance(output, dict)
     assert output["100"] == 100
+
+
+def test_fallback_anytype():
+    """
+    Feature: runtime fallback any type.
+    Description: Test any type compute.
+    Expectation: AttributeError.
+    """
+
+    from mindspore import context
+    context.set_context(save_graphs = True,)
+    x1_np = np.arange(2*3*4).reshape(2, 3, 4), ms.float32
+    x2_np = np.arange(4*5).reshape(4, 5), ms.float32
+    x1 = Tensor(np.arange(2*3*4).reshape(2, 3, 4), ms.float32)
+    x2 = Tensor(np.arange(4*5).reshape(4, 5), ms.float32)
+    @ms.jit
+    def foo(x, y):
+        z = ops.matmul(x, y)
+        z_np = z.asnumpy()
+        z_np = z_np + z_np
+        z = Tensor(z_np)
+        return z + z
+
+    def foo_np(x, y):
+        z = ops.matmul(x, y)
+        return z + z
+
+    res = foo(x1, x2)
+    res_np = foo_np(x1_np, x2_np)
+    assert np.allclose(res.asnumpy(), res_np)
