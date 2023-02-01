@@ -1335,7 +1335,7 @@ void SelectKernelInfoAfterKernelSelect(const std::vector<CNodePtr> &nodes) {
         continue;
       } else {
         MS_EXCEPTION(etype) << "Ascend operator selection failed info: " << msg
-                            << "\nCPU operator selection failed info: " << cpu_msg;
+                            << "\nCPU operator selection failed type: " << cpu_etype << ". failed info: " << msg;
       }
     }
   }
