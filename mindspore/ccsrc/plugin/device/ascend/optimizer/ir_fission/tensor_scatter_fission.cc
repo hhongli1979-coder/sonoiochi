@@ -36,16 +36,17 @@ const AnfNodePtr TensorScatterFission::Process(const FuncGraphPtr &graph, const 
   MS_EXCEPTION_IF_NULL(graph);
   MS_EXCEPTION_IF_NULL(node);
   auto cnode = CheckAnfNodeIfCNodeAndInputSize(node, kTensorScatterInputSize);
-  // create TensorMove
-  auto tensor_move_inputs =
-    std::vector<AnfNodePtr>{NewValueNode(std::make_shared<Primitive>(kTensorMoveOpName)), cnode->input(kIndex1)};
-  auto tensor_move = NewCNode(tensor_move_inputs, graph);
-  tensor_move->set_scope(node->scope());
-  MS_EXCEPTION_IF_NULL(cnode->input(kIndex1));
-  tensor_move->set_abstract(cnode->input(kIndex1)->abstract());
+//  // create TensorMove
+//  auto tensor_move_inputs =
+//    std::vector<AnfNodePtr>{NewValueNode(std::make_shared<Primitive>(kTensorMoveOpName)), cnode->input(kIndex1)};
+//  auto tensor_move = NewCNode(tensor_move_inputs, graph);
+//  tensor_move->set_scope(node->scope());
+//  MS_EXCEPTION_IF_NULL(cnode->input(kIndex1));
+//  tensor_move->set_abstract(cnode->input(kIndex1)->abstract());
   // create ScatterNd node
   auto scatter_nd_inputs =
-    std::vector<AnfNodePtr>{GetScatterNdPrimNode(), tensor_move, cnode->input(kIndex2), cnode->input(kIndex3)};
+    std::vector<AnfNodePtr>{GetScatterNdPrimNode(), cnode->input(kIndex1),
+                            cnode->input(kIndex2), cnode->input(kIndex3)};
   auto scatter_nd_node = NewCNode(scatter_nd_inputs, graph);
   scatter_nd_node->set_scope(node->scope());
   scatter_nd_node->set_abstract(node->abstract());
