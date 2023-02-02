@@ -1,5 +1,5 @@
 /**
- * Copyright 2022 Huawei Technologies Co., Ltd
+ * Copyright 2022-2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -81,6 +81,11 @@ bool PyInterpretToExecute(const pipeline::ResourcePtr &resource) {
     py::object py_global_dict = ValueToPyData(global_dict);
     MS_LOG(DEBUG) << "py_global_dict: " << py::str(py_global_dict);
     CallPythonPushGlobalParams(py_global_dict);
+
+    if (IsValueNode<ValueDictionary>(cnode->input(input_index_three))) {
+      (void)transact.Replace(cnode, new_cnode);
+      continue;
+    }
 
     if (!IsPrimitiveCNode(cnode->input(input_index_three), prim::kPrimMakeDict)) {
       MS_LOG(EXCEPTION) << "The 3rd input should be a dictionary, but got "

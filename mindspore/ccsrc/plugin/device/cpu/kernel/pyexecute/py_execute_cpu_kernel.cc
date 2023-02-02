@@ -330,13 +330,16 @@ bool PyExecuteCpuKernelMod::Launch(const std::vector<AddressPtr> &inputs, const 
   MS_LOG(DEBUG) << "Python script: " << py_script << ", params: " << params;
   try {
     mindspore::ScopedFallbackRunning fallback_running;
-    const auto &output = CallPythonScript(py_script, params);
-    const auto &output_type = py::str(output.get_type());
-    MS_LOG(DEBUG) << "Python output type: " << output_type << ", output: " << output;
-    if (py::isinstance<tensor::Tensor>(output)) {
-      TensorToRawMemory(output.cast<tensor::TensorPtr>(), outputs[0]);
+    py::object output = py::none();
+    if (script != "None") {
+      output = CallPythonScript(py_script, params);
+      const auto &output_type = py::str(output.get_type());
+      MS_LOG(DEBUG) << "Python output type: " << output_type << ", output: " << output;
+      if (py::isinstance<tensor::Tensor>(output)) {
+        TensorToRawMemory(output.cast<tensor::TensorPtr>(), outputs[0]);
+      }
+      AttachPyOutputData(output);
     }
-    AttachPyOutputData(output);
   } catch (const py::error_already_set &e) {
     auto error_type_name = py::cast<std::string>(python_adapter::GetPyObjAttr(e.type(), "__name__"));
     auto error_iter = exception_types_map.find(error_type_name);

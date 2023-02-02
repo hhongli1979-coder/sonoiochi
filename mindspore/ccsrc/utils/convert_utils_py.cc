@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2021 Huawei Technologies Co., Ltd
+ * Copyright 2019-2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -534,6 +534,13 @@ bool IsGraphOutputValueNodeOrParameter(const AnfNodePtr &output, const py::tuple
     if ((args.size() + func_graph->fv_param_count()) != params.size()) {
       MS_LOG(EXCEPTION) << "Input size " << args.size() << " add Parameter count " << func_graph->fv_param_count()
                         << " not equal to graph input size " << params.size() << ", let graph to be executed.";
+    }
+    // Process arg of graph is None.
+    auto output_abs = output->abstract();
+    if (output_abs != nullptr && output_abs->isa<abstract::AbstractNone>()) {
+      auto value = std::make_shared<None>();
+      *ret_val = ValueToPyData(value, output->abstract());
+      return true;
     }
 
     auto it = std::find(params.begin(), params.end(), output);

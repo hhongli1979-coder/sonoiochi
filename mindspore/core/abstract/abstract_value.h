@@ -788,12 +788,16 @@ class MS_CORE_API AbstractTensor : public AbstractUndetermined {
   bool is_adapter() const { return is_adapter_; }
   void set_is_adapter(bool is_adapter) { is_adapter_ = is_adapter; }
 
+  bool is_none() const { return is_none_; }
+  void set_is_none(bool is_none) { is_none_ = is_none; }
+
  protected:
   bool equal_to(const AbstractTensor &other) const;
   ValuePtr min_value_ = nullptr;
   ValuePtr max_value_ = nullptr;
   ValuePtr shape_value_ = nullptr;
   bool is_adapter_ = false;
+  bool is_none_ = false;
 };
 using AbstractTensorPtr = std::shared_ptr<AbstractTensor>;
 using AbstractTensorPtrList = std::vector<AbstractTensorPtr>;

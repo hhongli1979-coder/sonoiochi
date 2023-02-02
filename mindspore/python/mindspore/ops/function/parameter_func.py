@@ -1,4 +1,4 @@
-# Copyright 2022 Huawei Technologies Co., Ltd
+# Copyright 2022-2023 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -53,7 +53,8 @@ def assign(variable, value):
         >>> print(variable.asnumpy())
         [2.]
     """
-    return assign_(variable, value)
+    assign_(variable, value)
+    return variable
 
 
 assign_sub_ = P.AssignSub()
@@ -100,7 +101,8 @@ def assign_sub(variable, value):
         >>> print(variable.asnumpy())
         [-99]
     """
-    return assign_sub_(variable, value)
+    assign_sub_(variable, value)
+    return variable
 
 
 assign_add_ = P.AssignAdd()
@@ -147,7 +149,8 @@ def assign_add(variable, value):
         >>> print(variable.asnumpy())
         [101]
     """
-    return assign_add_(variable, value)
+    assign_add_(variable, value)
+    return variable
 
 
 def index_add(x, indices, y, axis, use_lock=True, check_index_bound=True):
