@@ -1244,8 +1244,10 @@ std::tuple<KernelSelectStatus, std::string, ExceptionType> SelectKernelInfoWithM
 
     FallbackOps(kernel_node);
     kernel::AICPUQuery(kernel_node, &aicpu_kernel_info_list);
-    select_status = SetMatchedKernelInfo(kernel_node, aicpu_kernel_info_list);
-    common::AnfAlgo::SetNodeAttr(kAttrIsAiCpuKernel, MakeValue(true), kernel_node);
+    select_status = SetMatchedKernelInfo(kernel_node, aicpu_kernel_info_list, AICPU_KERNEL);
+    if (select_status != kNoMatched) {
+      common::AnfAlgo::SetNodeAttr(kAttrIsAiCpuKernel, MakeValue(true), kernel_node);
+    }
   }
 
   // The kernel info can not find in ai_cpu kernel lists and ai_core kernel lists
