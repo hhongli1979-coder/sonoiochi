@@ -78,43 +78,15 @@ std::string GetDumpPath() {
   return path;
 }
 
-std::optional<std::string> GetRealPath(const char *path) {
-  if (path == nullptr) {
-    MS_LOG(ERROR) << "Input path is nullptr";
-    return std::nullopt;
-  }
-
-  char real_path[PATH_MAX] = {0};
-#if defined(_WIN32) || defined(_WIN64)
-  std::string new_path = FileUtils::UTF_8ToGB2312(path);
-  if (new_path.length() >= PATH_MAX || _fullpath(real_path, new_path.data(), PATH_MAX) == nullptr) {
-    MS_LOG(ERROR) << "Get realpath failed, path[" << path << "]";
-    return std::nullopt;
-  }
-#else
-  if (strlen(path) >= PATH_MAX || realpath(path, real_path) == nullptr) {
-    MS_LOG(ERROR) << "Get realpath failed, path[" << path << "]";
-    return std::nullopt;
-  }
-#endif
-  return std::string(real_path);
-}
-
 bool DumpToFile(const std::string &filename, const void *data, size_t len) {
   if (filename.empty() || data == nullptr || len == 0) {
     MS_LOG(ERROR) << "Incorrect parameter.";
     return false;
   }
-
-  auto realpath = GetRealPath(filename.c_str());
-  if (!realpath.has_value()) {
-    MS_LOG(ERROR) << "Get real path failed.";
-    return false;
-  }
   std::ofstream fout;
-  fout.open(realpath.value(), std::ios::binary | std::ios::out);
+  fout.open(filename, std::ios::binary | std::ios::out);
   if (!fout.is_open()) {
-    MS_LOG(ERROR) << "Open file " << realpath.value() << " fail.";
+    MS_LOG(ERROR) << "Open file " << filename << " fail.";
     return false;
   }
   (void)fout.write(reinterpret_cast<const char *>(data), SizeToLong(len));
@@ -129,6 +101,7 @@ void HcclChecker::CheckHcclData(void *addr, uint64_t hccl_count, HcclDataType da
   // copy device to host
   uint32_t total_size;
   HcomUtil::GetHcomTypeSize(data_type, &total_size);
+  total_size *= hccl_count;
   auto host_data = std::vector<uint8_t>(total_size);
 
   auto ret = aclrtMemcpy(host_data.data(), total_size, addr, total_size, ACL_MEMCPY_DEVICE_TO_HOST);
@@ -138,7 +111,7 @@ void HcclChecker::CheckHcclData(void *addr, uint64_t hccl_count, HcclDataType da
   }
 
   auto dump_path = GetDumpPath();
-  DumpToFile(dump_path + "AllReduce" + std::to_string(g_ar_index++), host_data.data(), total_size);
+  DumpToFile(dump_path + "/AllReduce" + std::to_string(g_ar_index++), host_data.data(), total_size);
 
   // convert data and check
   if (data_type == HCCL_DATA_TYPE_FP32) {
