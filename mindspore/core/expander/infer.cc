@@ -51,7 +51,6 @@ static abstract::PrimitiveEvalImplMap unreg_infer_map = {
   {prim::kPrimResizeBilinearV2Grad, R{ops::ResizeBilinearGradInfer, nullptr, true}},
   {prim::kPrimSigmoidCrossEntropyWithLogitsV2, R{ops::BCEWithLogitsLossInfer, nullptr, true}},
   {prim::kPrimSoftmaxV2, R{ops::SoftmaxInfer, nullptr, true}},
-  {prim::kPrimCast, R{abstract::InferImplCast, nullptr, true}},            // remove when Cast core/ops infer ready
   {prim::kPrimBroadcast, R{abstract::InferImplBroadcast, nullptr, true}},  // remove when Broadcast core/ops infer ready
   {prim::kPrimAllGather, R{abstract::InferImplAllGather, nullptr, true}},  // remove when AllGather core/ops infer ready
   {prim::kPrimConcatOffset,
