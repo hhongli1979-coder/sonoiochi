@@ -100,6 +100,51 @@ int MindIRSerializer::RemoveQuantParameterHolder(FuncGraphPtr func_graph) {
   return RET_OK;
 }
 
+bool MindIRSerializer::NeedSaveTogether(const FuncGraphPtr &func_graph) {
+  if (func_graph == nullptr) {
+    MS_LOG(ERROR) << "func_graph is nullptr.";
+    return true;
+  }
+
+  auto ret = ConvertQuantHolderToQuantizationParam(func_graph);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "add quant parameter holder failed.";
+    return true;
+  }
+
+  ret = RemoveQuantParameterHolder(func_graph);
+  if (ret != RET_OK && ret != RET_NO_CHANGE) {
+    MS_LOG(ERROR) << "remove quant parameter holder failed.";
+    return true;
+  }
+
+  // Parse func_graph as model proto
+  std::string proto_string = GetBinaryProtoString(func_graph);
+  if (proto_string.empty()) {
+    MS_LOG(ERROR) << "parse proto string failed.";
+    return true;
+  }
+
+  if (!model_proto_.ParseFromString(proto_string)) {
+    MS_LOG(ERROR) << "parse model proto from string failed.";
+    return true;
+  }
+
+  ret = ParamDict(func_graph);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "parse param form funcgraph failed.";
+    return true;
+  }
+
+  ret = IfSaveTogether(&save_together_);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "error occur when check condition of saving together.";
+    return true;
+  }
+
+  return save_together_;
+}
+
 int MindIRSerializer::Save(const std::shared_ptr<ConverterPara> &param, const FuncGraphPtr &func_graph) {
   if (func_graph == nullptr) {
     MS_LOG(ERROR) << "func_graph is nullptr.";
@@ -116,42 +161,7 @@ int MindIRSerializer::Save(const std::shared_ptr<ConverterPara> &param, const Fu
     return ret;
   }
 
-  ret = ConvertQuantHolderToQuantizationParam(func_graph);
-  if (ret != RET_OK) {
-    MS_LOG(ERROR) << "add quant parameter holder failed.";
-    return ret;
-  }
-
-  ret = RemoveQuantParameterHolder(func_graph);
-  if (ret != RET_OK && ret != RET_NO_CHANGE) {
-    MS_LOG(ERROR) << "remove quant parameter holder failed.";
-    return ret;
-  }
-
-  auto proto_string = GetBinaryProtoString(func_graph);
-  if (proto_string.empty()) {
-    MS_LOG(ERROR) << "parse proto string failed.";
-    return RET_NULL_PTR;
-  }
-
-  if (!model_proto_.ParseFromString(proto_string)) {
-    MS_LOG(ERROR) << "parse model proto from string failed.";
-    return RET_NULL_PTR;
-  }
-
-  ret = ParamDict(func_graph);
-  if (ret != RET_OK) {
-    MS_LOG(ERROR) << "parse param form funcgraph failed.";
-    return ret;
-  }
-
-  ret = IfSaveTogether(&save_together_);
-  if (ret != RET_OK) {
-    MS_LOG(ERROR) << "error occur when check condition of saving together.";
-    return ret;
-  }
-
-  if (save_together_) {
+  if (NeedSaveTogether(func_graph)) {
     ret = SaveMindIRTogether();
   } else {
     ret = SplitSave();
@@ -550,14 +560,17 @@ int MindIRSerializer::GetBuffAndSize(void **buff, size_t *size) {
   return RET_OK;
 }
 
-int MindIRSerialize(const std::shared_ptr<ConverterPara> &param, const FuncGraphPtr &func_graph, void **buff,
-                    size_t *size) {
+int MindIRSerialize(const std::shared_ptr<ConverterPara> &param, const FuncGraphPtr &func_graph, bool need_buff,
+                    void **buff, size_t *size) {
   mindspore::lite::MindIRSerializer serializer;
   auto ret = serializer.Save(param, func_graph);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "MindIR serialize fail";
     return ret;
   }
-  return serializer.GetBuffAndSize(buff, size);
+  if (need_buff) {
+    return serializer.GetBuffAndSize(buff, size);
+  }
+  return RET_OK;
 }
 }  // namespace mindspore::lite
