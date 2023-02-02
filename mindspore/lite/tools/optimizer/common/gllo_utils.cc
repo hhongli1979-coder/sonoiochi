@@ -656,7 +656,6 @@ bool IsConvNode(const BaseRef &n) {
       prim = GetValueNode<PrimitivePtr>(anf_node);
     }
     if (prim == nullptr) {
-      MS_LOG(ERROR) << "prim is nullptr";
       return false;
     }
 

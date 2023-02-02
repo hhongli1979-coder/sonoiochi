@@ -77,7 +77,11 @@ class AclPassImpl {
   STATUS ModifyGraphByCustomNode(const FuncGraphPtr &func_graph, const FuncGraphManagerPtr &manager,
                                  const CNodePtr &custom_node);
 
+ private: /* Quantization */
+  STATUS Quantization(const FuncGraphPtr &func_graph);
+
  private:
+  std::shared_ptr<ConverterPara> param_;
   FmkType fmk_type_;
   ModelType export_mindir_;
   lite::acl::AclModelOptionCfg user_options_cfg_;
@@ -87,6 +91,7 @@ class AclPassImpl {
   AnfNodePtrList graph_outputs_;
   std::vector<size_t> tuple_idx_;
   std::vector<std::vector<int64_t>> graph_output_dims_;
+  bool is_ascend_quant_ = false;
 };
 }  // namespace opt
 }  // namespace mindspore

@@ -546,6 +546,8 @@ STATUS TFModelParser::ConvertParameter(const tensorflow::NodeDef &node, const Pa
         shape.push_back(shape_attr.dim(i).size());
       }
     }
+  } else {
+    shape = ConverterInnerContext::GetInstance()->GetGraphInputTensorShape(node.name());
   }
 
   if (TensorFlowUtils::FindAttrValue(node, "value", &attr_value)) {
