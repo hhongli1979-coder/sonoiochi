@@ -535,8 +535,9 @@ enum PrimType {
   PrimType_ScatterElements = 214,
   PrimType_Triu = 215,
   PrimType_Tril = 216,
+  PrimType_GridSampler3D = 217,
   PrimType_MIN = PrimType_NONE,
-  PrimType_MAX = PrimType_Tril + 1,
+  PrimType_MAX = PrimType_GridSampler3D + 1,
 
   // inner operators.
   PrimType_Inner_ToFormat = 10000,

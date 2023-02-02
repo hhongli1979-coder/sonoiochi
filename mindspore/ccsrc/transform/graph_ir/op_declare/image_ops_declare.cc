@@ -111,4 +111,12 @@ ATTR_MAP(NonMaxSuppressionWithOverlaps) = EMPTY_ATTR_MAP;
 OUTPUT_MAP(NonMaxSuppressionWithOverlaps) = {{0, OUTPUT_DESC(selected_indices)}};
 REG_ADPT_DESC(NonMaxSuppressionWithOverlaps, prim::kPrimNonMaxSuppressionWithOverlaps->name(),
               ADPT_DESC(NonMaxSuppressionWithOverlaps))
+
+// GridSampler3D
+INPUT_MAP(GridSampler3D) = {{1, INPUT_DESC(x)}, {2, INPUT_DESC(grid)}};
+ATTR_MAP(GridSampler3D) = {{"interpolation_mode", ATTR_DESC(interpolation_mode, AnyTraits<std::string>())},
+                           {"padding_mode", ATTR_DESC(padding_mode, AnyTraits<std::string>())},
+                           {"align_corners", ATTR_DESC(align_corners, AnyTraits<bool>())}};
+OUTPUT_MAP(GridSampler3D) = {{0, OUTPUT_DESC(y)}};
+REG_ADPT_DESC(GridSampler3D, kNameGridSampler3D, ADPT_DESC(GridSampler3D))
 }  // namespace mindspore::transform

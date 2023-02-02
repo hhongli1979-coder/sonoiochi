@@ -275,6 +275,7 @@ REG_MINDSPORE_OPERATOR(TensorScatterAdd)
 REG_MINDSPORE_OPERATOR(ScatterElements)
 REG_MINDSPORE_OPERATOR(Triu)
 REG_MINDSPORE_OPERATOR(Tril)
+REG_MINDSPORE_OPERATOR(GridSampler3D)
 }  // namespace lite
 }  // namespace mindspore
 
