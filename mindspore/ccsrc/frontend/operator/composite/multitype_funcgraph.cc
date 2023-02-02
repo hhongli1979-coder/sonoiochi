@@ -146,7 +146,7 @@ std::vector<mindspore::TypePtrList> GetSortedCache(const TypeListMap<py::functio
 
 // Return Exact match if exists,  else return non ambiguous sub class match
 // Return py::none() if matching is ambiguous
-const std::tuple<py::function, bool, size_t> MultitypeFuncGraph::SignMatch(const TypePtrList &types) {
+const std::tuple<py::function, bool> MultitypeFuncGraph::SignMatch(const TypePtrList &types) {
   // Exact match
   size_t match_max_idx = 0;
   for (auto &item : fn_cache_py_) {
@@ -165,10 +165,10 @@ const std::tuple<py::function, bool, size_t> MultitypeFuncGraph::SignMatch(const
       match_max_idx = match_idx;
     }
     if (match_idx == sign.size()) {
-      return std::make_tuple(item.second, has_extra_u_monad, sign.size());
+      return std::make_tuple(item.second, has_extra_u_monad);
     }
   }
-  return std::make_tuple(py::none(), false, match_max_idx);
+  return std::make_tuple(py::none(), false);
 }
 
 const std::string MultitypeFuncGraph::PrintMatchFailLog(const TypeListMap<py::function>, const TypePtrList &types,
@@ -222,8 +222,22 @@ const std::string MultitypeFuncGraph::PrintMatchFailLog(const TypeListMap<py::fu
   return oss.str();
 }
 
+FuncGraphPtr GeneratePyExecuteFuncGraph(const TypePtrList &types, const std::string &name) {
+  auto py_exec_func = std::make_shared<FuncGraph>();
+  std::vector<AnfNodePtr> exec_node_list{NewValueNode(prim::kPrimMakeTuple)};
+  std::transform(types.begin(), types.end(), std::back_inserter(exec_node_list),
+                 [&py_exec_func](const TypePtr &t) -> AnfNodePtr { return py_exec_func->add_parameter(); });
+  auto script_node = std::make_shared<ValueNode>(MakeValue("__internal_multitype_function"));
+  auto key_node = std::make_shared<ValueNode>(MakeValue("__internal_" + name));
+  auto exec_node = py_exec_func->NewCNode(exec_node_list);
+  auto result =
+    py_exec_func->NewCNode({std::make_shared<ValueNode>(prim::kPrimPyExecute), script_node, key_node, exec_node});
+  py_exec_func->set_output(result);
+  return py_exec_func;
+}
+
 FuncGraphPtr MultitypeFuncGraph::GenerateFromTypes(const TypePtrList &types) {
-  auto [py_fn, has_extra_u_monad, match_max_idx] = SignMatch(types);
+  auto [py_fn, has_extra_u_monad] = SignMatch(types);
   std::ostringstream buffer;
   buffer << types;
   if (!py_fn.is_none()) {
@@ -243,9 +257,10 @@ FuncGraphPtr MultitypeFuncGraph::GenerateFromTypes(const TypePtrList &types) {
     MS_LOG(DEBUG) << "GenerateStubFunc " << buffer.str() << ", function: " << stub->ToString() << ".";
     return stub;
   }
-
-  auto match_fail_log = PrintMatchFailLog(fn_cache_py_, types, match_max_idx);
-  MS_LOG(EXCEPTION) << match_fail_log;
+  // TODO: Is All implement type need to converter to the py_execute func_graph?
+  return GeneratePyExecuteFuncGraph(types, name());
+  //   auto match_fail_log = PrintMatchFailLog(fn_cache_py_, types, match_max_idx);
+  //   MS_LOG(EXCEPTION) << match_fail_log;
 }
 }  // namespace prim
 }  // namespace mindspore

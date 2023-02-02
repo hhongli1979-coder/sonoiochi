@@ -51,7 +51,7 @@ class MultitypeFuncGraph : public MetaFuncGraph {
   const TypeListMap<py::function> &GetPyFunctions() const { return fn_cache_py_; }
 
  private:
-  const std::tuple<py::function, bool, size_t> SignMatch(const TypePtrList &types);
+  const std::tuple<py::function, bool> SignMatch(const TypePtrList &types);
   const std::string PrintMatchFailLog(const TypeListMap<py::function>, const TypePtrList &types, size_t match_max_idx);
   TypeListMap<specialize_fn> fn_cache_;
   TypeListMap<py::function> fn_cache_py_;

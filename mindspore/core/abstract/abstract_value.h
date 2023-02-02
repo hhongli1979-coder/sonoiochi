@@ -1667,6 +1667,17 @@ class MS_CORE_API AbstractMapTensor final : public AbstractBase {
   // The value shape.
   ShapePtr value_shape_;
 };
+
+class AbstractAny final : public AbstractBase {
+ public:
+  AbstractAny() : AbstractBase() { set_type(std::make_shared<mindspore::TypeAnything>()); }
+  ~AbstractAny() override = default;
+  MS_DECLARE_PARENT(AbstractAny, AbstractBase)
+  TypePtr BuildType() const override { return std::make_shared<mindspore::TypeAnything>(); }
+  bool operator==(const AbstractBase &other) const override { return true; };
+  std::string ToString() const override { return "Anything"; };
+  AbstractBasePtr Clone() const override { return std::make_shared<AbstractAny>(); };
+};
 using AbstractMapTensorPtr = std::shared_ptr<AbstractMapTensor>;
 
 MS_CORE_API std::string ExtractLoggingInfo(const std::string &info);

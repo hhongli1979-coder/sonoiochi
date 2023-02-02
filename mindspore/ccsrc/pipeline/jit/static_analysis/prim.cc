@@ -2089,7 +2089,7 @@ EvalResultPtr PyExecuteEvaluator::EvalPrim(const AnalysisEnginePtr &, const Abst
     (void)shp.emplace_back(Shape::kShapeRankAny);
     shape = std::make_shared<Shape>(shp);
   }
-  AbstractBasePtr res = std::make_shared<AbstractTensor>(type, shape);
+  AbstractBasePtr res = std::make_shared<AbstractAny>();
   // User data '__py_execute_cnode_flag__' is used by 'IsPyExecuteCNodeData' to check forward PyExecute CNode.
   res->set_user_data("__py_execute_cnode_flag__", std::make_shared<bool>(true));
   auto infer_result = std::make_shared<EvalResult>(res, std::make_shared<AttrValueMap>());

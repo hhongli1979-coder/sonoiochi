@@ -534,6 +534,11 @@ EvalResultPtr Evaluator::Run(AnalysisEnginePtr engine, const ConfigPtrList &args
 EvalResultPtr TrivialPrimEvaluator::Run(AnalysisEnginePtr engine, const ConfigPtrList &args_conf_list,
                                         const AnfNodeConfigPtr &) {
   AbstractBasePtrList args_abs_list = EvaluateArguments(args_conf_list);
+  auto has_abs_any = std::any_of(args_abs_list.begin(), args_abs_list.end(),
+                                 [](const AbstractBasePtr &arg) -> bool { return arg->isa<AbstractAny>(); });
+  if (has_abs_any) {
+    return std::make_shared<EvalResult>(std::make_shared<AbstractAny>(), std::make_shared<AttrValueMap>());
+  }
   return EvalPrim(engine, args_abs_list);
 }
 
