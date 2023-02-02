@@ -1,97 +1,97 @@
 
 0.1.1	MindSpore*2.0.0:�
-}(get_bprop_strided_slice.370:[CNode]371:1(get_bprop_strided_slice.370:[CNode]371:1"REF::bprop.372:Default/bprop.372-op318
-B[ValueNode]382[ValueNode]382"Constant*
+}(get_bprop_strided_slice.961:[CNode]962:1(get_bprop_strided_slice.961:[CNode]962:1"REF::bprop.963:Default/bprop.963-op786
+B[ValueNode]973[ValueNode]973"Constant*
 value*
 begin_mask�
 �
- get_bprop_strided_slice.370:self
-[ValueNode]382)get_bprop_strided_slice.370:[CNode]383:11)get_bprop_strided_slice.370:[CNode]383:11"REF::getattr:12:Default/getattr-op325
-@[ValueNode]384[ValueNode]384"Constant*
+ get_bprop_strided_slice.961:self
+[ValueNode]973)get_bprop_strided_slice.961:[CNode]974:11)get_bprop_strided_slice.961:[CNode]974:11"REF::getattr:12:Default/getattr-op793
+@[ValueNode]975[ValueNode]975"Constant*
 value*end_mask�
 �
- get_bprop_strided_slice.370:self
-[ValueNode]384)get_bprop_strided_slice.370:[CNode]385:13)get_bprop_strided_slice.370:[CNode]385:13"REF::getattr:12:Default/getattr-op326
-E[ValueNode]386[ValueNode]386"Constant*
+ get_bprop_strided_slice.961:self
+[ValueNode]975)get_bprop_strided_slice.961:[CNode]976:13)get_bprop_strided_slice.961:[CNode]976:13"REF::getattr:12:Default/getattr-op794
+E[ValueNode]977[ValueNode]977"Constant*
 value*ellipsis_mask�
 �
- get_bprop_strided_slice.370:self
-[ValueNode]386)get_bprop_strided_slice.370:[CNode]387:14)get_bprop_strided_slice.370:[CNode]387:14"REF::getattr:12:Default/getattr-op327
-E[ValueNode]388[ValueNode]388"Constant*
+ get_bprop_strided_slice.961:self
+[ValueNode]977)get_bprop_strided_slice.961:[CNode]978:14)get_bprop_strided_slice.961:[CNode]978:14"REF::getattr:12:Default/getattr-op795
+E[ValueNode]979[ValueNode]979"Constant*
 value*new_axis_mask�
 �
- get_bprop_strided_slice.370:self
-[ValueNode]388)get_bprop_strided_slice.370:[CNode]389:15)get_bprop_strided_slice.370:[CNode]389:15"REF::getattr:12:Default/getattr-op328
-H[ValueNode]390[ValueNode]390"Constant*
+ get_bprop_strided_slice.961:self
+[ValueNode]979)get_bprop_strided_slice.961:[CNode]980:15)get_bprop_strided_slice.961:[CNode]980:15"REF::getattr:12:Default/getattr-op796
+H[ValueNode]981[ValueNode]981"Constant*
 value*shrink_axis_mask�
 �
- get_bprop_strided_slice.370:self
-[ValueNode]390)get_bprop_strided_slice.370:[CNode]391:16)get_bprop_strided_slice.370:[CNode]391:16"REF::getattr:12:Default/getattr-op329
+ get_bprop_strided_slice.961:self
+[ValueNode]981)get_bprop_strided_slice.961:[CNode]982:16)get_bprop_strided_slice.961:[CNode]982:16"REF::getattr:12:Default/getattr-op797
 �
-)get_bprop_strided_slice.370:[CNode]383:11
-)get_bprop_strided_slice.370:[CNode]385:13
-)get_bprop_strided_slice.370:[CNode]387:14
-)get_bprop_strided_slice.370:[CNode]389:15
-)get_bprop_strided_slice.370:[CNode]391:16+get_bprop_strided_slice.370:фinput_grad:17+get_bprop_strided_slice.370:фinput_grad:17"CREF::ClassType::mindspore.ops.operations._grad_ops.StridedSliceGrad:YDefault/MindIRClassType:class 'mindspore.ops.operations._grad_ops.StridedSliceGrad'-op330get_bprop_strided_slice.370*"
- get_bprop_strided_slice.370:self*
-get_bprop_strided_slice.370:x*%
-#get_bprop_strided_slice.370:фbegin*#
-!get_bprop_strided_slice.370:фend*'
-%get_bprop_strided_slice.370:фstrides*!
-get_bprop_strided_slice.370:out*$
-"get_bprop_strided_slice.370:фdout2*
-(get_bprop_strided_slice.370:[CNode]371:1:@10d9df60e7853a61b74b274af84fc8e52796d01df754c8b0b281600ac9347e97J/grad_array_ops.pyB�
+)get_bprop_strided_slice.961:[CNode]974:11
+)get_bprop_strided_slice.961:[CNode]976:13
+)get_bprop_strided_slice.961:[CNode]978:14
+)get_bprop_strided_slice.961:[CNode]980:15
+)get_bprop_strided_slice.961:[CNode]982:16+get_bprop_strided_slice.961:фinput_grad:17+get_bprop_strided_slice.961:фinput_grad:17"CREF::ClassType::mindspore.ops.operations._grad_ops.StridedSliceGrad:YDefault/MindIRClassType:class 'mindspore.ops.operations._grad_ops.StridedSliceGrad'-op798get_bprop_strided_slice.961*"
+ get_bprop_strided_slice.961:self*
+get_bprop_strided_slice.961:x*%
+#get_bprop_strided_slice.961:фbegin*#
+!get_bprop_strided_slice.961:фend*'
+%get_bprop_strided_slice.961:фstrides*!
+get_bprop_strided_slice.961:out*$
+"get_bprop_strided_slice.961:фdout2*
+(get_bprop_strided_slice.961:[CNode]962:1:@10d9df60e7853a61b74b274af84fc8e52796d01df754c8b0b281600ac9347e97J/grad_array_ops.pyB�
 z
-get_bprop_strided_slice.370:xbprop.372:x_shape:2bprop.372:x_shape:2"REF::S-Prim-Shape:3:Default/S-Prim-Shape-op319
+get_bprop_strided_slice.961:xbprop.963:x_shape:2bprop.963:x_shape:2"REF::S-Prim-Shape:3:Default/S-Prim-Shape-op787
 �
-bprop.372:x_shape:2bprop.372:[CNode]373:4bprop.372:[CNode]373:4"REF::S-Prim-IsShapeUnKnown:5:#Default/S-Prim-IsShapeUnKnown-op320
+bprop.963:x_shape:2bprop.963:[CNode]964:4bprop.963:[CNode]964:4"REF::S-Prim-IsShapeUnKnown:5:#Default/S-Prim-IsShapeUnKnown-op788
 q
-bprop.372:[CNode]373:4bprop.372:[CNode]374:6bprop.372:[CNode]374:6"REF::bool_.375:Default/bool_.375-op321
+bprop.963:[CNode]964:4bprop.963:[CNode]965:6bprop.963:[CNode]965:6"REF::bool_.966:Default/bool_.966-op789
 �
-bprop.372:[CNode]374:6
-✓bprop.376
-✗bprop.377bprop.372:[CNode]378:7bprop.372:[CNode]378:7"REF::Switch:8:Default/Switch-op322
-Rbprop.372:[CNode]379:9bprop.372:[CNode]379:9"REF::bprop.372:[CNode]378:7:323
+bprop.963:[CNode]965:6
+✓bprop.967
+✗bprop.968bprop.963:[CNode]969:7bprop.963:[CNode]969:7"REF::Switch:8:Default/Switch-op790
+Rbprop.963:[CNode]970:9bprop.963:[CNode]970:9"REF::bprop.963:[CNode]969:7:791
 y
-bprop.372:[CNode]379:9bprop.372:[CNode]380:10bprop.372:[CNode]380:10"REF::↓bprop.381:Default/↓bprop.381-op324	bprop.3722
-bprop.372:[CNode]380:10B�	
+bprop.963:[CNode]970:9bprop.963:[CNode]971:10bprop.963:[CNode]971:10"REF::↓bprop.972:Default/↓bprop.972-op792	bprop.9632
+bprop.963:[CNode]971:10B�	
 �
-"get_bprop_strided_slice.370:фdout
-↓bprop.381:фx_shape
-#get_bprop_strided_slice.370:фbegin
-!get_bprop_strided_slice.370:фend
-%get_bprop_strided_slice.370:фstrides↓bprop.381:dx:18↓bprop.381:dx:18"0REF::get_bprop_strided_slice.370:фinput_grad:17:331
+"get_bprop_strided_slice.961:фdout
+↓bprop.972:фx_shape
+#get_bprop_strided_slice.961:фbegin
+!get_bprop_strided_slice.961:фend
+%get_bprop_strided_slice.961:фstrides↓bprop.972:dx:18↓bprop.972:dx:18"0REF::get_bprop_strided_slice.961:фinput_grad:17:799
 �
-#get_bprop_strided_slice.370:фbegin↓bprop.381:[CNode]392:19↓bprop.381:[CNode]392:19".REF::MetaFuncGraph::hyper_map[zeros_like_leaf]:/Default/S-Prim-hyper_map[zeros_like_leaf]-op332
+#get_bprop_strided_slice.961:фbegin↓bprop.972:[CNode]983:19↓bprop.972:[CNode]983:19".REF::MetaFuncGraph::hyper_map[zeros_like_leaf]:/Default/S-Prim-hyper_map[zeros_like_leaf]-op800
 �
-!get_bprop_strided_slice.370:фend↓bprop.381:[CNode]393:20↓bprop.381:[CNode]393:20".REF::MetaFuncGraph::hyper_map[zeros_like_leaf]:/Default/S-Prim-hyper_map[zeros_like_leaf]-op333
+!get_bprop_strided_slice.961:фend↓bprop.972:[CNode]984:20↓bprop.972:[CNode]984:20".REF::MetaFuncGraph::hyper_map[zeros_like_leaf]:/Default/S-Prim-hyper_map[zeros_like_leaf]-op801
 �
-%get_bprop_strided_slice.370:фstrides↓bprop.381:[CNode]394:21↓bprop.381:[CNode]394:21".REF::MetaFuncGraph::hyper_map[zeros_like_leaf]:/Default/S-Prim-hyper_map[zeros_like_leaf]-op334
+%get_bprop_strided_slice.961:фstrides↓bprop.972:[CNode]985:21↓bprop.972:[CNode]985:21".REF::MetaFuncGraph::hyper_map[zeros_like_leaf]:/Default/S-Prim-hyper_map[zeros_like_leaf]-op802
 �
-↓bprop.381:dx:18
-↓bprop.381:[CNode]392:19
-↓bprop.381:[CNode]393:20
-↓bprop.381:[CNode]394:21↓bprop.381:[CNode]395:22↓bprop.381:[CNode]395:22"REF::S-Prim-MakeTuple:23:Default/S-Prim-MakeTuple-op335↓bprop.381*
-↓bprop.381:фx_shape2
-↓bprop.381:[CNode]395:22B
-after_block�	B%✗bprop.3772
-bprop.372:x_shape:2B�
+↓bprop.972:dx:18
+↓bprop.972:[CNode]983:19
+↓bprop.972:[CNode]984:20
+↓bprop.972:[CNode]985:21↓bprop.972:[CNode]986:22↓bprop.972:[CNode]986:22"REF::S-Prim-MakeTuple:23:Default/S-Prim-MakeTuple-op803↓bprop.972*
+↓bprop.972:фx_shape2
+↓bprop.972:[CNode]986:22B
+after_block�	B%✗bprop.9682
+bprop.963:x_shape:2B�
 �
-get_bprop_strided_slice.370:x✓bprop.376:x_shape:24✓bprop.376:x_shape:24"REF::S-Prim-TensorShape:25: Default/S-Prim-TensorShape-op336✓bprop.3762
-✓bprop.376:x_shape:24B�
-@[ValueNode]396[ValueNode]396"Constant*
+get_bprop_strided_slice.961:x✓bprop.967:x_shape:24✓bprop.967:x_shape:24"REF::S-Prim-TensorShape:25: Default/S-Prim-TensorShape-op804✓bprop.9672
+✓bprop.967:x_shape:24B�
+@[ValueNode]987[ValueNode]987"Constant*
 value*__bool__�
 w
-bool_.375:x
-[ValueNode]396bool_.375:[CNode]397:26bool_.375:[CNode]397:26"REF::getattr:12:Default/getattr-op337
-Ubool_.375:[CNode]398:27bool_.375:[CNode]398:27"REF::bool_.375:[CNode]397:26:338	bool_.375*
-bool_.375:x2
-bool_.375:[CNode]398:27Pb
+bool_.966:x
+[ValueNode]987bool_.966:[CNode]988:26bool_.966:[CNode]988:26"REF::getattr:12:Default/getattr-op805
+Ubool_.966:[CNode]989:27bool_.966:[CNode]989:27"REF::bool_.966:[CNode]988:26:806	bool_.966*
+bool_.966:x2
+bool_.966:[CNode]989:27Pb
 Switch:8Switchb
 
-getattr:12getattrb
-S-Prim-Shape:3S-Prim-Shapeb'
-S-Prim-MakeTuple:23S-Prim-MakeTuplebm
+getattr:12getattrb'
+S-Prim-MakeTuple:23S-Prim-MakeTupleb
+S-Prim-Shape:3S-Prim-Shapebm
 S-Prim-TensorShape:25S-Prim-TensorShape
 output_names��Zoutput�
 input_names��Zinput_x�b0

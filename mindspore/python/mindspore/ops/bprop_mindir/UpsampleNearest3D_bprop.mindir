@@ -1,32 +1,34 @@
 
-0.1.1	MindSpore*2.0.0:ç	
-‡0get_bprop_upsample_nearest_3d_grad.2:[CNode]13:10get_bprop_upsample_nearest_3d_grad.2:[CNode]13:1"REF::bprop.4:Default/bprop.4-op0
-ì0get_bprop_upsample_nearest_3d_grad.2:get_shape:20get_bprop_upsample_nearest_3d_grad.2:get_shape:2"8REF::ClassType::mindspore.ops.operations.array_ops.Shape:LDefault/MindIRClassType:class 'mindspore.ops.operations.array_ops.Shape'-op1
-A[ValueNode]14[ValueNode]14"Constant*
+0.1.1	MindSpore*2.0.0:»
+
+š5get_bprop_upsample_nearest_3d_grad.3022:[CNode]3023:15get_bprop_upsample_nearest_3d_grad.3022:[CNode]3023:1"REF::bprop.3024:Default/bprop.3024-op2293
+õ3get_bprop_upsample_nearest_3d_grad.3022:get_shape:23get_bprop_upsample_nearest_3d_grad.3022:get_shape:2"8REF::ClassType::mindspore.ops.operations.array_ops.Shape:ODefault/MindIRClassType:class 'mindspore.ops.operations.array_ops.Shape'-op2294
+E[ValueNode]3026[ValueNode]3026"Constant*
 value*output_size€
-Ç
-)get_bprop_upsample_nearest_3d_grad.2:self
-[ValueNode]142get_bprop_upsample_nearest_3d_grad.2:output_size:42get_bprop_upsample_nearest_3d_grad.2:output_size:4"REF::getattr:5:Default/getattr-op3
-<[ValueNode]15[ValueNode]15"Constant*
+Õ
+,get_bprop_upsample_nearest_3d_grad.3022:self
+[ValueNode]30265get_bprop_upsample_nearest_3d_grad.3022:output_size:45get_bprop_upsample_nearest_3d_grad.3022:output_size:4"REF::getattr:5:Default/getattr-op2296
+@[ValueNode]3027[ValueNode]3027"Constant*
 value*scales€
-½
-)get_bprop_upsample_nearest_3d_grad.2:self
-[ValueNode]15-get_bprop_upsample_nearest_3d_grad.2:scales:6-get_bprop_upsample_nearest_3d_grad.2:scales:6"REF::getattr:5:Default/getattr-op4$get_bprop_upsample_nearest_3d_grad.2*+
-)get_bprop_upsample_nearest_3d_grad.2:self*.
-,get_bprop_upsample_nearest_3d_grad.2:input_x**
-(get_bprop_upsample_nearest_3d_grad.2:out*+
-)get_bprop_upsample_nearest_3d_grad.2:dout22
-0get_bprop_upsample_nearest_3d_grad.2:[CNode]13:1:@89f303661abc4ca7469d2cbbfdc77c210c2a3053877fbd2b8ab19c9b86f6f56aJ/grad_nn_ops.pyB×
-
-,get_bprop_upsample_nearest_3d_grad.2:input_xbprop.4:[CNode]1:3bprop.4:[CNode]1:3"5REF::get_bprop_upsample_nearest_3d_grad.2:get_shape:2:2
-Ë
-bprop.4:[CNode]1:3
-2get_bprop_upsample_nearest_3d_grad.2:output_size:4
--get_bprop_upsample_nearest_3d_grad.2:scales:6bprop.4:input_grad:7bprop.4:input_grad:7"HREF::ClassType::mindspore.ops.operations._grad_ops.UpsampleNearest3DGrad:\Default/MindIRClassType:class 'mindspore.ops.operations._grad_ops.UpsampleNearest3DGrad'-op5
-e
-)get_bprop_upsample_nearest_3d_grad.2:doutbprop.4:dx:8bprop.4:dx:8"REF::bprop.4:input_grad:7:6
-n
-bprop.4:dx:8bprop.4:[CNode]3:9bprop.4:[CNode]3:9"REF::S-Prim-MakeTuple:10:Default/S-Prim-MakeTuple-op7bprop.42
-bprop.4:[CNode]3:9Pb
+Ë
+,get_bprop_upsample_nearest_3d_grad.3022:self
+[ValueNode]30270get_bprop_upsample_nearest_3d_grad.3022:scales:60get_bprop_upsample_nearest_3d_grad.3022:scales:6"REF::getattr:5:Default/getattr-op2297'get_bprop_upsample_nearest_3d_grad.3022*.
+,get_bprop_upsample_nearest_3d_grad.3022:self*1
+/get_bprop_upsample_nearest_3d_grad.3022:input_x*-
++get_bprop_upsample_nearest_3d_grad.3022:out*.
+,get_bprop_upsample_nearest_3d_grad.3022:dout27
+5get_bprop_upsample_nearest_3d_grad.3022:[CNode]3023:1:@89f303661abc4ca7469d2cbbfdc77c210c2a3053877fbd2b8ab19c9b86f6f56aJ/grad_nn_ops.pyB¬
+¥
+/get_bprop_upsample_nearest_3d_grad.3022:input_xbprop.3024:[CNode]3025:3bprop.3024:[CNode]3025:3"8REF::get_bprop_upsample_nearest_3d_grad.3022:get_shape:2:2295
+à
+bprop.3024:[CNode]3025:3
+5get_bprop_upsample_nearest_3d_grad.3022:output_size:4
+0get_bprop_upsample_nearest_3d_grad.3022:scales:6bprop.3024:input_grad:7bprop.3024:input_grad:7"HREF::ClassType::mindspore.ops.operations._grad_ops.UpsampleNearest3DGrad:_Default/MindIRClassType:class 'mindspore.ops.operations._grad_ops.UpsampleNearest3DGrad'-op2298
+t
+,get_bprop_upsample_nearest_3d_grad.3022:doutbprop.3024:dx:8bprop.3024:dx:8"REF::bprop.3024:input_grad:7:2299
+€
+bprop.3024:dx:8bprop.3024:[CNode]3028:9bprop.3024:[CNode]3028:9"REF::S-Prim-MakeTuple:10:Default/S-Prim-MakeTuple-op2300
+bprop.30242
+bprop.3024:[CNode]3028:9Pb
 	getattr:5getattrb'
 S-Prim-MakeTuple:10S-Prim-MakeTupleh

@@ -1,28 +1,30 @@
 
-0.1.1	MindSpore*2.0.0:×	
-w(get_bprop_batch_to_space_nd.1:[CNode]2:1(get_bprop_batch_to_space_nd.1:[CNode]2:1"REF::bprop.3:Default/bprop.3-op0
-?[ValueNode]4[ValueNode]4"Constant*
+0.1.1	MindSpore*2.0.0:Ù
+
+‹.get_bprop_batch_to_space_nd.1175:[CNode]1176:1.get_bprop_batch_to_space_nd.1175:[CNode]1176:1"REF::bprop.1177:Default/bprop.1177-op944
+E[ValueNode]1178[ValueNode]1178"Constant*
 value*block_shape€
-«
-"get_bprop_batch_to_space_nd.1:self
-[ValueNode]4(get_bprop_batch_to_space_nd.1:[CNode]5:2(get_bprop_batch_to_space_nd.1:[CNode]5:2"REF::getattr:3:Default/getattr-op1
-9[ValueNode]6[ValueNode]6"Constant*
+¿
+%get_bprop_batch_to_space_nd.1175:self
+[ValueNode]1178.get_bprop_batch_to_space_nd.1175:[CNode]1179:2.get_bprop_batch_to_space_nd.1175:[CNode]1179:2"REF::getattr:3:Default/getattr-op945
+?[ValueNode]1180[ValueNode]1180"Constant*
 value*crops€
-«
-"get_bprop_batch_to_space_nd.1:self
-[ValueNode]6(get_bprop_batch_to_space_nd.1:[CNode]7:4(get_bprop_batch_to_space_nd.1:[CNode]7:4"REF::getattr:3:Default/getattr-op2
-Î
-(get_bprop_batch_to_space_nd.1:[CNode]5:2
-(get_bprop_batch_to_space_nd.1:[CNode]7:46get_bprop_batch_to_space_nd.1:batch_to_space_nd_grad:56get_bprop_batch_to_space_nd.1:batch_to_space_nd_grad:5"AREF::ClassType::mindspore.ops.operations.array_ops.SpaceToBatchND:EDefault/class 'mindspore.ops.operations.array_ops.SpaceToBatchND'-op3get_bprop_batch_to_space_nd.1*$
-"get_bprop_batch_to_space_nd.1:self*!
-get_bprop_batch_to_space_nd.1:x*#
-!get_bprop_batch_to_space_nd.1:out*$
-"get_bprop_batch_to_space_nd.1:dout2*
-(get_bprop_batch_to_space_nd.1:[CNode]2:1:@bae659ee9c4ba628e8eb4986b38e636fc494d3625431852b881adfb243c2e261J/grad_array_ops.pyB‘
-€
-"get_bprop_batch_to_space_nd.1:doutbprop.3:dx:6bprop.3:dx:6";REF::get_bprop_batch_to_space_nd.1:batch_to_space_nd_grad:5:4
-m
-bprop.3:dx:6bprop.3:[CNode]8:7bprop.3:[CNode]8:7"REF::S-Prim-MakeTuple:8:Default/S-Prim-MakeTuple-op5bprop.32
-bprop.3:[CNode]8:7Pb
+¿
+%get_bprop_batch_to_space_nd.1175:self
+[ValueNode]1180.get_bprop_batch_to_space_nd.1175:[CNode]1181:4.get_bprop_batch_to_space_nd.1175:[CNode]1181:4"REF::getattr:3:Default/getattr-op946
+ò
+.get_bprop_batch_to_space_nd.1175:[CNode]1179:2
+.get_bprop_batch_to_space_nd.1175:[CNode]1181:49get_bprop_batch_to_space_nd.1175:batch_to_space_nd_grad:59get_bprop_batch_to_space_nd.1175:batch_to_space_nd_grad:5"AREF::ClassType::mindspore.ops.operations.array_ops.SpaceToBatchND:WDefault/MindIRClassType:class 'mindspore.ops.operations.array_ops.SpaceToBatchND'-op947 get_bprop_batch_to_space_nd.1175*'
+%get_bprop_batch_to_space_nd.1175:self*$
+"get_bprop_batch_to_space_nd.1175:x*&
+$get_bprop_batch_to_space_nd.1175:out*'
+%get_bprop_batch_to_space_nd.1175:dout20
+.get_bprop_batch_to_space_nd.1175:[CNode]1176:1:@bae659ee9c4ba628e8eb4986b38e636fc494d3625431852b881adfb243c2e261J/grad_array_ops.pyB¹
+Ž
+%get_bprop_batch_to_space_nd.1175:doutbprop.1177:dx:6bprop.1177:dx:6">REF::get_bprop_batch_to_space_nd.1175:batch_to_space_nd_grad:5:948
+~
+bprop.1177:dx:6bprop.1177:[CNode]1182:7bprop.1177:[CNode]1182:7"REF::S-Prim-MakeTuple:8:Default/S-Prim-MakeTuple-op949
+bprop.11772
+bprop.1177:[CNode]1182:7Pb
 	getattr:3getattrb&
 S-Prim-MakeTuple:8S-Prim-MakeTupleh

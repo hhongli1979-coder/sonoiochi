@@ -1,306 +1,305 @@
 
-0.1.1	MindSpore*2.0.0:�
-m#get_bprop_broadcast_to.1:[CNode]2:1#get_bprop_broadcast_to.1:[CNode]2:1"REF::bprop.3:Default/bprop.3-op0
-=4949"Constant*)
+0.1.1	MindSpore*2.0.0:�
+�)get_bprop_broadcast_to.1183:[CNode]1184:1)get_bprop_broadcast_to.1183:[CNode]1184:1"REF::bprop.1185:Default/bprop.1185-op950
+A12311231"Constant*)
 value*mindspore.ops._grad.grad_base�"
-:49_4149_41"Constant* 
+>1231_411231_41"Constant* 
 value*sum_grad_reduce_axis�#
-r
-49
-49_41get_bprop_broadcast_to.1:49:42get_bprop_broadcast_to.1:49:42"REF::resolve:43:Default/resolve-op33
-?[ValueNode]85[ValueNode]85"Constant*
+�
+1231
+1231_41#get_bprop_broadcast_to.1183:1231:42#get_bprop_broadcast_to.1183:1231:42"REF::resolve:43:Default/resolve-op983
+C[ValueNode]1267[ValueNode]1267"Constant*
 value*	keep_dims�
-�
-[ValueNode]85%get_bprop_broadcast_to.1:[CNode]86:81%get_bprop_broadcast_to.1:[CNode]86:81"REF::S-Prim-MakeTuple:82:Default/S-Prim-MakeTuple-op62
-6[ValueNode]87[ValueNode]87"Constant*
+�
+[ValueNode]1267*get_bprop_broadcast_to.1183:[CNode]1268:81*get_bprop_broadcast_to.1183:[CNode]1268:81"REF::S-Prim-MakeTuple:82:Default/S-Prim-MakeTuple-op1012
+:[ValueNode]1269[ValueNode]1269"Constant*
 value�	
-�
-[ValueNode]87%get_bprop_broadcast_to.1:[CNode]88:83%get_bprop_broadcast_to.1:[CNode]88:83"REF::S-Prim-MakeTuple:84:Default/S-Prim-MakeTuple-op63
-�
-%get_bprop_broadcast_to.1:[CNode]86:81
-%get_bprop_broadcast_to.1:[CNode]88:83%get_bprop_broadcast_to.1:[CNode]89:85%get_bprop_broadcast_to.1:[CNode]89:85"REF::S-Prim-make_dict:86:Default/S-Prim-make_dict-op64
-K9090"Constant*7
+�
+[ValueNode]1269*get_bprop_broadcast_to.1183:[CNode]1270:83*get_bprop_broadcast_to.1183:[CNode]1270:83"REF::S-Prim-MakeTuple:84:Default/S-Prim-MakeTuple-op1013
+�
+*get_bprop_broadcast_to.1183:[CNode]1268:81
+*get_bprop_broadcast_to.1183:[CNode]1270:83*get_bprop_broadcast_to.1183:[CNode]1271:85*get_bprop_broadcast_to.1183:[CNode]1271:85"REF::S-Prim-make_dict:86:Default/S-Prim-make_dict-op1014
+O12721272"Constant*7
 value*+mindspore.ops.operations.math_ops.ReduceSum�!
-�
-90
-%get_bprop_broadcast_to.1:[CNode]89:85+get_bprop_broadcast_to.1:reduce_keep_dim:87+get_bprop_broadcast_to.1:reduce_keep_dim:87"REF::MetaFuncGraph::unpack_call:Default/unpack_call.91-op65get_bprop_broadcast_to.1*
-get_bprop_broadcast_to.1:self*
-get_bprop_broadcast_to.1:x*
-get_bprop_broadcast_to.1:out*
-get_bprop_broadcast_to.1:dout2%
-#get_bprop_broadcast_to.1:[CNode]2:1:@a4cfb55f3df63a6c0d4df2948c19dc8ce349f1dbfc89aff5d56ae2941f16945fJ/grad_array_ops.pyB�
-u
-get_bprop_broadcast_to.1:xbprop.3:фx_shape:2bprop.3:фx_shape:2"REF::S-Prim-Shape:3:Default/S-Prim-Shape-op1
-~
-bprop.3:фx_shape:2bprop.3:[CNode]4:4bprop.3:[CNode]4:4"REF::S-Prim-IsShapeUnKnown:5:!Default/S-Prim-IsShapeUnKnown-op2
-_
-bprop.3:[CNode]4:4bprop.3:[CNode]5:6bprop.3:[CNode]5:6"REF::bool_.6:Default/bool_.6-op3
-w
-bprop.3:[CNode]5:6
-
-↰bprop.7
-
-↱bprop.8bprop.3:[CNode]9:7bprop.3:[CNode]9:7"REF::Switch:8:Default/Switch-op4
-Bbprop.3:dynamic:9bprop.3:dynamic:9"REF::bprop.3:[CNode]9:7:5
+�
+1272
+*get_bprop_broadcast_to.1183:[CNode]1271:85.get_bprop_broadcast_to.1183:reduce_keep_dim:87.get_bprop_broadcast_to.1183:reduce_keep_dim:87"REF::MetaFuncGraph::unpack_call:Default/unpack_call.1273-op1015get_bprop_broadcast_to.1183*"
+ get_bprop_broadcast_to.1183:self*
+get_bprop_broadcast_to.1183:x*!
+get_bprop_broadcast_to.1183:out*"
+ get_bprop_broadcast_to.1183:dout2+
+)get_bprop_broadcast_to.1183:[CNode]1184:1:@a4cfb55f3df63a6c0d4df2948c19dc8ce349f1dbfc89aff5d56ae2941f16945fJ/grad_array_ops.pyB�
 �
-bprop.3:dynamic:9bprop.3:[CNode]10:10bprop.3:[CNode]10:10"REF::MetaFuncGraph::logical_not:Default/S-Prim-logical_not-op6
-e
-bprop.3:[CNode]10:10bprop.3:[CNode]11:11bprop.3:[CNode]11:11"REF::bool_.6:Default/bool_.6-op7
-
-bprop.3:[CNode]11:11
-↰bprop.12
-↱bprop.13bprop.3:[CNode]14:12bprop.3:[CNode]14:12"REF::Switch:8:Default/Switch-op8
-Jbprop.3:[CNode]15:13bprop.3:[CNode]15:13"REF::bprop.3:[CNode]14:12:9
-f
-bprop.3:[CNode]15:13bprop.3:[CNode]16:14bprop.3:[CNode]16:14"REF::bool_.6:Default/bool_.6-op10
-�
-bprop.3:[CNode]16:14
-✓bprop.17
-✗bprop.18bprop.3:[CNode]19:15bprop.3:[CNode]19:15"REF::Switch:8:Default/Switch-op11
-Kbprop.3:[CNode]20:16bprop.3:[CNode]20:16"REF::bprop.3:[CNode]19:15:12
-�
-get_bprop_broadcast_to.1:outbprop.3:broadcast_shape:88bprop.3:broadcast_shape:88"REF::S-Prim-Shape:3:Default/S-Prim-Shape-op66
-
-get_bprop_broadcast_to.1:doutbprop.3:dout_shape:100bprop.3:dout_shape:100"REF::S-Prim-Shape:3:Default/S-Prim-Shape-op76bprop.32
-bprop.3:[CNode]20:16B�
-`✗bprop.18:[CNode]21:17✗bprop.18:[CNode]21:17"REF::↓bprop.22:Default/↓bprop.22-op13✗bprop.182
-✗bprop.18:[CNode]21:17B�	
-k
-bprop.3:dynamic:9↓bprop.22:[CNode]23:18↓bprop.22:[CNode]23:18"REF::bool_.6:Default/bool_.6-op14
-�
-↓bprop.22:[CNode]23:18
-↰↓bprop.24
-↱↓bprop.25↓bprop.22:[CNode]26:19↓bprop.22:[CNode]26:19"REF::Switch:8:Default/Switch-op15
-S↓bprop.22:dynamic:20↓bprop.22:dynamic:20"REF::↓bprop.22:[CNode]26:19:16
-�
-↓bprop.22:dynamic:20↓bprop.22:[CNode]27:21↓bprop.22:[CNode]27:21"REF::MetaFuncGraph::logical_not:Default/S-Prim-logical_not-op17
-r
-↓bprop.22:[CNode]27:21↓bprop.22:[CNode]28:22↓bprop.22:[CNode]28:22"REF::bool_.6:Default/bool_.6-op18
-�
-↓bprop.22:[CNode]28:22
-✓↓bprop.29
-✗↓bprop.30↓bprop.22:[CNode]31:23↓bprop.22:[CNode]31:23"REF::Switch:8:Default/Switch-op19
-W↓bprop.22:[CNode]32:24↓bprop.22:[CNode]32:24"REF::↓bprop.22:[CNode]31:23:20
-�
-↓bprop.22:[CNode]32:24↓bprop.22:[CNode]33:25↓bprop.22:[CNode]33:25"REF::↓↓bprop.34:Default/↓↓bprop.34-op21
-;[ValueNode]36[ValueNode]36"Constant*
-value*dtype�
-�
-get_bprop_broadcast_to.1:dout
-[ValueNode]36↓bprop.22:out_type:28↓bprop.22:out_type:28"REF::getattr:29:Default/getattr-op23↓bprop.222
-↓bprop.22:[CNode]33:25B
-after_block�	B�
-�
-↓↓bprop.34:фdx↓↓bprop.34:[CNode]35:26↓↓bprop.34:[CNode]35:26"REF::S-Prim-MakeTuple:27:Default/S-Prim-MakeTuple-op22↓↓bprop.34*
-↓↓bprop.34:фdx2
-↓↓bprop.34:[CNode]35:26B
-after_block�	B�
-@[ValueNode]37[ValueNode]37"Constant*
-valueb
-:value0�
-@[ValueNode]38[ValueNode]38"Constant*
-valueb
-:value0�
-@[ValueNode]39[ValueNode]39"Constant*
-valueb
-:value0�
-�
-[ValueNode]37
-[ValueNode]38
-[ValueNode]39✗↓bprop.30:[CNode]40:30✗↓bprop.30:[CNode]40:30"REF::S-Prim-MakeTuple:31:Default/S-Prim-MakeTuple-op24
-�
-↓bprop.22:out_type:28
-✗↓bprop.30:[CNode]40:30✗↓bprop.30:[CNode]41:32✗↓bprop.30:[CNode]41:32"REF::MetaFuncGraph::in:Default/S-Prim-in-op25
-{
-✗↓bprop.30:[CNode]41:32✗↓bprop.30:[CNode]42:33✗↓bprop.30:[CNode]42:33"REF::bool_.6:Default/bool_.6-op26
-�
-✗↓bprop.30:[CNode]42:33
-✓✗↓bprop.43
-✗✗↓bprop.44✗↓bprop.30:[CNode]45:34✗↓bprop.30:[CNode]45:34"REF::Switch:8:Default/Switch-op27
-`✗↓bprop.30:[CNode]46:35✗↓bprop.30:[CNode]46:35" REF::✗↓bprop.30:[CNode]45:34:28
+get_bprop_broadcast_to.1183:xbprop.1185:фx_shape:2bprop.1185:фx_shape:2"REF::S-Prim-Shape:3:Default/S-Prim-Shape-op951
 �
-✗↓bprop.30:[CNode]46:35✗↓bprop.30:[CNode]47:36✗↓bprop.30:[CNode]47:36"REF::↓✗↓bprop.48:Default/↓✗↓bprop.48-op29
-�
-get_bprop_broadcast_to.1:x✗↓bprop.30:фx_shape:38✗↓bprop.30:фx_shape:38"REF::S-Prim-TensorShape:39:Default/S-Prim-TensorShape-op31
-�✗↓bprop.30:[CNode]50:44✗↓bprop.30:[CNode]50:44"PREF::ClassType::mindspore.ops.operations._inner_ops.DynamicBroadcastGradientArgs:eDefault/MindIRClassType:class 'mindspore.ops.operations._inner_ops.DynamicBroadcastGradientArgs'-op34
-�
-get_bprop_broadcast_to.1:out!✗↓bprop.30:broadcast_shape:45!✗↓bprop.30:broadcast_shape:45"REF::S-Prim-TensorShape:39:Default/S-Prim-TensorShape-op35
-�
-!✗↓bprop.30:broadcast_shape:45
-✗↓bprop.30:фx_shape:38✗↓bprop.30:[CNode]51:46✗↓bprop.30:[CNode]51:46" REF::✗↓bprop.30:[CNode]50:44:36
-6[ValueNode]52[ValueNode]52"Constant*
-value�
-�
-✗↓bprop.30:[CNode]51:46
-[ValueNode]52 ✗↓bprop.30:reduction_axes:47 ✗↓bprop.30:reduction_axes:47"REF::MetaFuncGraph::getitem:Default/S-Prim-getitem-op37✗↓bprop.302
-✗↓bprop.30:[CNode]47:36B�
-�↓✗↓bprop.48:dx:37↓✗↓bprop.48:dx:37":REF::ClassType::mindspore.ops.operations.array_ops.Reshape:ODefault/MindIRClassType:class 'mindspore.ops.operations.array_ops.Reshape'-op30
-�
- ↓✗↓bprop.48:фreduced_grad
-✗↓bprop.30:фx_shape:38↓✗↓bprop.48:dx:40↓✗↓bprop.48:dx:40"REF::↓✗↓bprop.48:dx:37:32↓✗↓bprop.48*"
- ↓✗↓bprop.48:фreduced_grad2
-↓✗↓bprop.48:dx:40B
-after_block�	B�
-�
-get_bprop_broadcast_to.1:dout
- ✗↓bprop.30:reduction_axes:47✗✗↓bprop.44:[CNode]53:48✗✗↓bprop.44:[CNode]53:48"REF::S-Prim-MakeTuple:49:Default/S-Prim-MakeTuple-op38
-?[ValueNode]54[ValueNode]54"Constant*
-value*	keep_dims�
-�
-[ValueNode]54✗✗↓bprop.44:[CNode]55:50✗✗↓bprop.44:[CNode]55:50"REF::S-Prim-MakeTuple:51:Default/S-Prim-MakeTuple-op39
-6[ValueNode]56[ValueNode]56"Constant*
-value�	
-�
-[ValueNode]56✗✗↓bprop.44:[CNode]57:52✗✗↓bprop.44:[CNode]57:52"REF::S-Prim-MakeTuple:53:Default/S-Prim-MakeTuple-op40
-�
-✗✗↓bprop.44:[CNode]55:50
-✗✗↓bprop.44:[CNode]57:52✗✗↓bprop.44:[CNode]58:54✗✗↓bprop.44:[CNode]58:54"REF::S-Prim-make_dict:55:Default/S-Prim-make_dict-op41
-�
-get_bprop_broadcast_to.1:49:42
-✗✗↓bprop.44:[CNode]53:48
-✗✗↓bprop.44:[CNode]58:54!✗✗↓bprop.44:reduced_grad:56!✗✗↓bprop.44:reduced_grad:56"REF::MetaFuncGraph::unpack_call:Default/unpack_call.59-op42✗✗↓bprop.442#
-!✗✗↓bprop.44:reduced_grad:56B�
-�✓✗↓bprop.43:[CNode]60:57✓✗↓bprop.43:[CNode]60:57"7REF::ClassType::mindspore.ops.operations.array_ops.Cast:LDefault/MindIRClassType:class 'mindspore.ops.operations.array_ops.Cast'-op43
-�✓✗↓bprop.43:[CNode]61:58✓✗↓bprop.43:[CNode]61:58"7REF::ClassType::mindspore.ops.operations.array_ops.Cast:LDefault/MindIRClassType:class 'mindspore.ops.operations.array_ops.Cast'-op44
-@[ValueNode]62[ValueNode]62"Constant*
-valueb
-:value0�
-�
-get_bprop_broadcast_to.1:dout
-[ValueNode]62✓✗↓bprop.43:dout:59✓✗↓bprop.43:dout:59"#REF::✓✗↓bprop.43:[CNode]61:58:45
-�
-✓✗↓bprop.43:dout:59
- ✗↓bprop.30:reduction_axes:47✓✗↓bprop.43:[CNode]63:60✓✗↓bprop.43:[CNode]63:60"REF::S-Prim-MakeTuple:61:Default/S-Prim-MakeTuple-op46
-?[ValueNode]64[ValueNode]64"Constant*
-value*	keep_dims�
-�
-[ValueNode]64✓✗↓bprop.43:[CNode]65:62✓✗↓bprop.43:[CNode]65:62"REF::S-Prim-MakeTuple:63:Default/S-Prim-MakeTuple-op47
-6[ValueNode]66[ValueNode]66"Constant*
-value�	
-�
-[ValueNode]66✓✗↓bprop.43:[CNode]67:64✓✗↓bprop.43:[CNode]67:64"REF::S-Prim-MakeTuple:65:Default/S-Prim-MakeTuple-op48
-�
-✓✗↓bprop.43:[CNode]65:62
-✓✗↓bprop.43:[CNode]67:64✓✗↓bprop.43:[CNode]68:66✓✗↓bprop.43:[CNode]68:66"REF::S-Prim-make_dict:67:Default/S-Prim-make_dict-op49
-�
-get_bprop_broadcast_to.1:49:42
-✓✗↓bprop.43:[CNode]63:60
-✓✗↓bprop.43:[CNode]68:66!✓✗↓bprop.43:reduced_grad:68!✓✗↓bprop.43:reduced_grad:68"REF::MetaFuncGraph::unpack_call:Default/unpack_call.69-op50
-�
-!✓✗↓bprop.43:reduced_grad:68
-↓bprop.22:out_type:28!✓✗↓bprop.43:reduced_grad:69!✓✗↓bprop.43:reduced_grad:69"#REF::✓✗↓bprop.43:[CNode]60:57:51✓✗↓bprop.432#
-!✓✗↓bprop.43:reduced_grad:69B�
->[ValueNode]70[ValueNode]70"Constant*
-value*__bool__�
-m
-	bool_.6:x
-[ValueNode]70bool_.6:[CNode]71:70bool_.6:[CNode]71:70"REF::getattr:29:Default/getattr-op52
-Kbool_.6:[CNode]72:71bool_.6:[CNode]72:71"REF::bool_.6:[CNode]71:70:53bool_.6*
-	bool_.6:x2
-bool_.6:[CNode]72:71B�
-@[ValueNode]73[ValueNode]73"Constant*
-valueb
-:value0�
-@[ValueNode]74[ValueNode]74"Constant*
-valueb
-:value0�
-@[ValueNode]75[ValueNode]75"Constant*
-valueb
-:value0�
-�
-[ValueNode]73
-[ValueNode]74
-[ValueNode]75✓↓bprop.29:[CNode]76:72✓↓bprop.29:[CNode]76:72"REF::S-Prim-MakeTuple:73:Default/S-Prim-MakeTuple-op54
-�
-↓bprop.22:out_type:28
-✓↓bprop.29:[CNode]76:72✓↓bprop.29:[CNode]77:74✓↓bprop.29:[CNode]77:74"REF::MetaFuncGraph::in:Default/S-Prim-in-op55
-{
-✓↓bprop.29:[CNode]77:74✓↓bprop.29:[CNode]78:75✓↓bprop.29:[CNode]78:75"REF::bool_.6:Default/bool_.6-op56
-�
-✓↓bprop.29:[CNode]78:75
-✓✓↓bprop.79
-✗✓↓bprop.80✓↓bprop.29:[CNode]81:76✓↓bprop.29:[CNode]81:76"REF::Switch:8:Default/Switch-op57
-`✓↓bprop.29:[CNode]82:77✓↓bprop.29:[CNode]82:77" REF::✓↓bprop.29:[CNode]81:76:58
+bprop.1185:фx_shape:2bprop.1185:[CNode]1186:4bprop.1185:[CNode]1186:4"REF::S-Prim-IsShapeUnKnown:5:#Default/S-Prim-IsShapeUnKnown-op952
+y
+bprop.1185:[CNode]1186:4bprop.1185:[CNode]1187:6bprop.1185:[CNode]1187:6"REF::bool_.1188:Default/bool_.1188-op953
+�
+bprop.1185:[CNode]1187:6
+↰bprop.1189
+↱bprop.1190bprop.1185:[CNode]1191:7bprop.1185:[CNode]1191:7"REF::Switch:8:Default/Switch-op954
+Pbprop.1185:dynamic:9bprop.1185:dynamic:9"REF::bprop.1185:[CNode]1191:7:955
 �
-✓↓bprop.29:[CNode]82:77✓↓bprop.29:[CNode]83:78✓↓bprop.29:[CNode]83:78"REF::↓✓↓bprop.84:Default/↓✓↓bprop.84-op59
-�
-bprop.3:broadcast_shape:88
-bprop.3:фx_shape:2✓↓bprop.29:[CNode]92:89✓↓bprop.29:[CNode]92:89"$REF::S-Prim-BroadcastGradientArgs:90:)Default/S-Prim-BroadcastGradientArgs-op67
-6[ValueNode]93[ValueNode]93"Constant*
-value�
-�
-✓↓bprop.29:[CNode]92:89
-[ValueNode]93 ✓↓bprop.29:reduction_axes:91 ✓↓bprop.29:reduction_axes:91"REF::MetaFuncGraph::getitem:Default/S-Prim-getitem-op68✓↓bprop.292
-✓↓bprop.29:[CNode]83:78B�
-�↓✓↓bprop.84:dx:79↓✓↓bprop.84:dx:79":REF::ClassType::mindspore.ops.operations.array_ops.Reshape:ODefault/MindIRClassType:class 'mindspore.ops.operations.array_ops.Reshape'-op60
-�
- ↓✓↓bprop.84:фreduced_grad
-bprop.3:фx_shape:2↓✓↓bprop.84:dx:80↓✓↓bprop.84:dx:80"REF::↓✓↓bprop.84:dx:79:61↓✓↓bprop.84*"
- ↓✓↓bprop.84:фreduced_grad2
-↓✓↓bprop.84:dx:80B
-after_block�	B�
-�
-get_bprop_broadcast_to.1:dout
- ✓↓bprop.29:reduction_axes:91!✗✓↓bprop.80:reduced_grad:92!✗✓↓bprop.80:reduced_grad:92"0REF::get_bprop_broadcast_to.1:reduce_keep_dim:87:69✗✓↓bprop.802#
-!✗✓↓bprop.80:reduced_grad:92B�
-�✓✓↓bprop.79:[CNode]94:93✓✓↓bprop.79:[CNode]94:93"7REF::ClassType::mindspore.ops.operations.array_ops.Cast:LDefault/MindIRClassType:class 'mindspore.ops.operations.array_ops.Cast'-op70
-�✓✓↓bprop.79:[CNode]95:94✓✓↓bprop.79:[CNode]95:94"7REF::ClassType::mindspore.ops.operations.array_ops.Cast:LDefault/MindIRClassType:class 'mindspore.ops.operations.array_ops.Cast'-op71
-@[ValueNode]96[ValueNode]96"Constant*
-valueb
-:value0�
-�
-get_bprop_broadcast_to.1:dout
-[ValueNode]96✓✓↓bprop.79:dout:95✓✓↓bprop.79:dout:95"#REF::✓✓↓bprop.79:[CNode]95:94:72
-�
-✓✓↓bprop.79:dout:95
- ✓↓bprop.29:reduction_axes:91!✓✓↓bprop.79:reduced_grad:96!✓✓↓bprop.79:reduced_grad:96"0REF::get_bprop_broadcast_to.1:reduce_keep_dim:87:73
-�
-!✓✓↓bprop.79:reduced_grad:96
-↓bprop.22:out_type:28!✓✓↓bprop.79:reduced_grad:97!✓✓↓bprop.79:reduced_grad:97"#REF::✓✓↓bprop.79:[CNode]94:93:74✓✓↓bprop.792#
-!✓✓↓bprop.79:reduced_grad:97B�
+bprop.1185:dynamic:9bprop.1185:[CNode]1192:10bprop.1185:[CNode]1192:10"REF::MetaFuncGraph::logical_not: Default/S-Prim-logical_not-op956
+|
+bprop.1185:[CNode]1192:10bprop.1185:[CNode]1193:11bprop.1185:[CNode]1193:11"REF::bool_.1188:Default/bool_.1188-op957
+�
+bprop.1185:[CNode]1193:11
+↰bprop.1194
+↱bprop.1195bprop.1185:[CNode]1196:12bprop.1185:[CNode]1196:12"REF::Switch:8:Default/Switch-op958
+[bprop.1185:[CNode]1197:13bprop.1185:[CNode]1197:13"REF::bprop.1185:[CNode]1196:12:959
+|
+bprop.1185:[CNode]1197:13bprop.1185:[CNode]1198:14bprop.1185:[CNode]1198:14"REF::bool_.1188:Default/bool_.1188-op960
+�
+bprop.1185:[CNode]1198:14
+✓bprop.1199
+✗bprop.1200bprop.1185:[CNode]1201:15bprop.1185:[CNode]1201:15"REF::Switch:8:Default/Switch-op961
+[bprop.1185:[CNode]1202:16bprop.1185:[CNode]1202:16"REF::bprop.1185:[CNode]1201:15:962
+�
+get_bprop_broadcast_to.1183:outbprop.1185:broadcast_shape:88bprop.1185:broadcast_shape:88"REF::S-Prim-Shape:3:Default/S-Prim-Shape-op1016
+�
+ get_bprop_broadcast_to.1183:doutbprop.1185:dout_shape:100bprop.1185:dout_shape:100"REF::S-Prim-Shape:3:Default/S-Prim-Shape-op1026
+bprop.11852
+bprop.1185:[CNode]1202:16B�
+m✗bprop.1200:[CNode]1203:17✗bprop.1200:[CNode]1203:17"REF::↓bprop.1204:Default/↓bprop.1204-op963✗bprop.12002
+✗bprop.1200:[CNode]1203:17B�
+
+}
+bprop.1185:dynamic:9↓bprop.1204:[CNode]1205:18↓bprop.1204:[CNode]1205:18"REF::bool_.1188:Default/bool_.1188-op964
+�
+↓bprop.1204:[CNode]1205:18
+↰↓bprop.1206
+↱↓bprop.1207↓bprop.1204:[CNode]1208:19↓bprop.1204:[CNode]1208:19"REF::Switch:8:Default/Switch-op965
+\↓bprop.1204:dynamic:20↓bprop.1204:dynamic:20"!REF::↓bprop.1204:[CNode]1208:19:966
 �
-bprop.3:broadcast_shape:88↱↓bprop.25:[CNode]97:98↱↓bprop.25:[CNode]97:98"REF::S-Prim-IsShapeUnKnown:99:"Default/S-Prim-IsShapeUnKnown-op75↱↓bprop.252
-↱↓bprop.25:[CNode]97:98B%↰↓bprop.242
-bprop.3:dynamic:9B�
-�
-bprop.3:dout_shape:100↱bprop.8:[CNode]98:101↱bprop.8:[CNode]98:101"REF::S-Prim-IsShapeUnKnown:102:"Default/S-Prim-IsShapeUnKnown-op77
-↱bprop.82
-↱bprop.8:[CNode]98:101B"
-↰bprop.72
-bprop.3:[CNode]4:4B�
-�
-get_bprop_broadcast_to.1:dout✓bprop.17:[CNode]99:103✓bprop.17:[CNode]99:103"REF::S-Prim-MakeTuple:104:Default/S-Prim-MakeTuple-op78✓bprop.172
-✓bprop.17:[CNode]99:103B%↱bprop.132
-bprop.3:[CNode]10:10B�
+↓bprop.1204:dynamic:20↓bprop.1204:[CNode]1209:21↓bprop.1204:[CNode]1209:21"REF::MetaFuncGraph::logical_not: Default/S-Prim-logical_not-op967
+�
+↓bprop.1204:[CNode]1209:21↓bprop.1204:[CNode]1210:22↓bprop.1204:[CNode]1210:22"REF::bool_.1188:Default/bool_.1188-op968
+�
+↓bprop.1204:[CNode]1210:22
+✓↓bprop.1211
+✗↓bprop.1212↓bprop.1204:[CNode]1213:23↓bprop.1204:[CNode]1213:23"REF::Switch:8:Default/Switch-op969
+d↓bprop.1204:[CNode]1214:24↓bprop.1204:[CNode]1214:24"!REF::↓bprop.1204:[CNode]1213:23:970
+�
+↓bprop.1204:[CNode]1214:24↓bprop.1204:[CNode]1215:25↓bprop.1204:[CNode]1215:25"REF::↓↓bprop.1216:Default/↓↓bprop.1216-op971
+?[ValueNode]1218[ValueNode]1218"Constant*
+value*dtype�
+�
+ get_bprop_broadcast_to.1183:dout
+[ValueNode]1218↓bprop.1204:out_type:28↓bprop.1204:out_type:28"REF::getattr:29:Default/getattr-op973↓bprop.12042
+↓bprop.1204:[CNode]1215:25B
+after_block�	B�
+�
+↓↓bprop.1216:фdx↓↓bprop.1216:[CNode]1217:26↓↓bprop.1216:[CNode]1217:26"REF::S-Prim-MakeTuple:27:Default/S-Prim-MakeTuple-op972↓↓bprop.1216*
+↓↓bprop.1216:фdx2!
+↓↓bprop.1216:[CNode]1217:26B
+after_block�	B�
+D[ValueNode]1219[ValueNode]1219"Constant*
+valueb
+:value0�
+D[ValueNode]1220[ValueNode]1220"Constant*
+valueb
+:value0�
+D[ValueNode]1221[ValueNode]1221"Constant*
+valueb
+:value0�
+�
+[ValueNode]1219
+[ValueNode]1220
+[ValueNode]1221✗↓bprop.1212:[CNode]1222:30✗↓bprop.1212:[CNode]1222:30"REF::S-Prim-MakeTuple:31:Default/S-Prim-MakeTuple-op974
+�
+↓bprop.1204:out_type:28
+✗↓bprop.1212:[CNode]1222:30✗↓bprop.1212:[CNode]1223:32✗↓bprop.1212:[CNode]1223:32"REF::MetaFuncGraph::in:Default/S-Prim-in-op975
+�
+✗↓bprop.1212:[CNode]1223:32✗↓bprop.1212:[CNode]1224:33✗↓bprop.1212:[CNode]1224:33"REF::bool_.1188:Default/bool_.1188-op976
+�
+✗↓bprop.1212:[CNode]1224:33
+✓✗↓bprop.1225
+✗✗↓bprop.1226✗↓bprop.1212:[CNode]1227:34✗↓bprop.1212:[CNode]1227:34"REF::Switch:8:Default/Switch-op977
+m✗↓bprop.1212:[CNode]1228:35✗↓bprop.1212:[CNode]1228:35"$REF::✗↓bprop.1212:[CNode]1227:34:978
+�
+✗↓bprop.1212:[CNode]1228:35✗↓bprop.1212:[CNode]1229:36✗↓bprop.1212:[CNode]1229:36"REF::↓✗↓bprop.1230:!Default/↓✗↓bprop.1230-op979
 �
-bprop.3:фx_shape:2
-bprop.3:dout_shape:100↰bprop.12:[CNode]100:105↰bprop.12:[CNode]100:105"REF::MetaFuncGraph::equal:Default/S-Prim-equal-op79↰bprop.122
-↰bprop.12:[CNode]100:105Pb
+get_bprop_broadcast_to.1183:x✗↓bprop.1212:фx_shape:38✗↓bprop.1212:фx_shape:38"REF::S-Prim-TensorShape:39: Default/S-Prim-TensorShape-op981
+�✗↓bprop.1212:[CNode]1232:44✗↓bprop.1212:[CNode]1232:44"PREF::ClassType::mindspore.ops.operations._inner_ops.DynamicBroadcastGradientArgs:fDefault/MindIRClassType:class 'mindspore.ops.operations._inner_ops.DynamicBroadcastGradientArgs'-op984
+�
+get_bprop_broadcast_to.1183:out#✗↓bprop.1212:broadcast_shape:45#✗↓bprop.1212:broadcast_shape:45"REF::S-Prim-TensorShape:39: Default/S-Prim-TensorShape-op985
+�
+#✗↓bprop.1212:broadcast_shape:45
+✗↓bprop.1212:фx_shape:38✗↓bprop.1212:[CNode]1233:46✗↓bprop.1212:[CNode]1233:46"$REF::✗↓bprop.1212:[CNode]1232:44:986
+:[ValueNode]1234[ValueNode]1234"Constant*
+value�
+�
+✗↓bprop.1212:[CNode]1233:46
+[ValueNode]1234"✗↓bprop.1212:reduction_axes:47"✗↓bprop.1212:reduction_axes:47"REF::MetaFuncGraph::getitem:Default/S-Prim-getitem-op987✗↓bprop.12122!
+✗↓bprop.1212:[CNode]1229:36B�
+�↓✗↓bprop.1230:dx:37↓✗↓bprop.1230:dx:37":REF::ClassType::mindspore.ops.operations.array_ops.Reshape:PDefault/MindIRClassType:class 'mindspore.ops.operations.array_ops.Reshape'-op980
+�
+"↓✗↓bprop.1230:фreduced_grad
+✗↓bprop.1212:фx_shape:38↓✗↓bprop.1230:dx:40↓✗↓bprop.1230:dx:40"REF::↓✗↓bprop.1230:dx:37:982↓✗↓bprop.1230*$
+"↓✗↓bprop.1230:фreduced_grad2
+↓✗↓bprop.1230:dx:40B
+after_block�	B�
+�
+ get_bprop_broadcast_to.1183:dout
+"✗↓bprop.1212:reduction_axes:47"✗✗↓bprop.1226:[CNode]1235:48"✗✗↓bprop.1226:[CNode]1235:48"REF::S-Prim-MakeTuple:49:Default/S-Prim-MakeTuple-op988
+C[ValueNode]1236[ValueNode]1236"Constant*
+value*	keep_dims�
+�
+[ValueNode]1236"✗✗↓bprop.1226:[CNode]1237:50"✗✗↓bprop.1226:[CNode]1237:50"REF::S-Prim-MakeTuple:51:Default/S-Prim-MakeTuple-op989
+:[ValueNode]1238[ValueNode]1238"Constant*
+value�	
+�
+[ValueNode]1238"✗✗↓bprop.1226:[CNode]1239:52"✗✗↓bprop.1226:[CNode]1239:52"REF::S-Prim-MakeTuple:53:Default/S-Prim-MakeTuple-op990
+�
+"✗✗↓bprop.1226:[CNode]1237:50
+"✗✗↓bprop.1226:[CNode]1239:52"✗✗↓bprop.1226:[CNode]1240:54"✗✗↓bprop.1226:[CNode]1240:54"REF::S-Prim-make_dict:55:Default/S-Prim-make_dict-op991
+�
+#get_bprop_broadcast_to.1183:1231:42
+"✗✗↓bprop.1226:[CNode]1235:48
+"✗✗↓bprop.1226:[CNode]1240:54#✗✗↓bprop.1226:reduced_grad:56#✗✗↓bprop.1226:reduced_grad:56"REF::MetaFuncGraph::unpack_call:Default/unpack_call.1241-op992✗✗↓bprop.12262%
+#✗✗↓bprop.1226:reduced_grad:56B�
+�"✓✗↓bprop.1225:[CNode]1242:57"✓✗↓bprop.1225:[CNode]1242:57"7REF::ClassType::mindspore.ops.operations.array_ops.Cast:MDefault/MindIRClassType:class 'mindspore.ops.operations.array_ops.Cast'-op993
+�"✓✗↓bprop.1225:[CNode]1243:58"✓✗↓bprop.1225:[CNode]1243:58"7REF::ClassType::mindspore.ops.operations.array_ops.Cast:MDefault/MindIRClassType:class 'mindspore.ops.operations.array_ops.Cast'-op994
+D[ValueNode]1244[ValueNode]1244"Constant*
+valueb
+:value0�
+�
+ get_bprop_broadcast_to.1183:dout
+[ValueNode]1244✓✗↓bprop.1225:dout:59✓✗↓bprop.1225:dout:59"'REF::✓✗↓bprop.1225:[CNode]1243:58:995
+�
+✓✗↓bprop.1225:dout:59
+"✗↓bprop.1212:reduction_axes:47"✓✗↓bprop.1225:[CNode]1245:60"✓✗↓bprop.1225:[CNode]1245:60"REF::S-Prim-MakeTuple:61:Default/S-Prim-MakeTuple-op996
+C[ValueNode]1246[ValueNode]1246"Constant*
+value*	keep_dims�
+�
+[ValueNode]1246"✓✗↓bprop.1225:[CNode]1247:62"✓✗↓bprop.1225:[CNode]1247:62"REF::S-Prim-MakeTuple:63:Default/S-Prim-MakeTuple-op997
+:[ValueNode]1248[ValueNode]1248"Constant*
+value�	
+�
+[ValueNode]1248"✓✗↓bprop.1225:[CNode]1249:64"✓✗↓bprop.1225:[CNode]1249:64"REF::S-Prim-MakeTuple:65:Default/S-Prim-MakeTuple-op998
+�
+"✓✗↓bprop.1225:[CNode]1247:62
+"✓✗↓bprop.1225:[CNode]1249:64"✓✗↓bprop.1225:[CNode]1250:66"✓✗↓bprop.1225:[CNode]1250:66"REF::S-Prim-make_dict:67:Default/S-Prim-make_dict-op999
+�
+#get_bprop_broadcast_to.1183:1231:42
+"✓✗↓bprop.1225:[CNode]1245:60
+"✓✗↓bprop.1225:[CNode]1250:66#✓✗↓bprop.1225:reduced_grad:68#✓✗↓bprop.1225:reduced_grad:68"REF::MetaFuncGraph::unpack_call:Default/unpack_call.1251-op1000
+�
+#✓✗↓bprop.1225:reduced_grad:68
+↓bprop.1204:out_type:28#✓✗↓bprop.1225:reduced_grad:69#✓✗↓bprop.1225:reduced_grad:69"'REF::✓✗↓bprop.1225:[CNode]1242:57:1001✓✗↓bprop.12252%
+#✓✗↓bprop.1225:reduced_grad:69B�
+B[ValueNode]1252[ValueNode]1252"Constant*
+value*__bool__�
+~
+bool_.1188:x
+[ValueNode]1252bool_.1188:[CNode]1253:70bool_.1188:[CNode]1253:70"REF::getattr:29:Default/getattr-op1002
+\bool_.1188:[CNode]1254:71bool_.1188:[CNode]1254:71"REF::bool_.1188:[CNode]1253:70:1003
+bool_.1188*
+bool_.1188:x2
+bool_.1188:[CNode]1254:71B�
+D[ValueNode]1255[ValueNode]1255"Constant*
+valueb
+:value0�
+D[ValueNode]1256[ValueNode]1256"Constant*
+valueb
+:value0�
+D[ValueNode]1257[ValueNode]1257"Constant*
+valueb
+:value0�
+�
+[ValueNode]1255
+[ValueNode]1256
+[ValueNode]1257✓↓bprop.1211:[CNode]1258:72✓↓bprop.1211:[CNode]1258:72"REF::S-Prim-MakeTuple:73:Default/S-Prim-MakeTuple-op1004
+�
+↓bprop.1204:out_type:28
+✓↓bprop.1211:[CNode]1258:72✓↓bprop.1211:[CNode]1259:74✓↓bprop.1211:[CNode]1259:74"REF::MetaFuncGraph::in:Default/S-Prim-in-op1005
+�
+✓↓bprop.1211:[CNode]1259:74✓↓bprop.1211:[CNode]1260:75✓↓bprop.1211:[CNode]1260:75"REF::bool_.1188:Default/bool_.1188-op1006
+�
+✓↓bprop.1211:[CNode]1260:75
+✓✓↓bprop.1261
+✗✓↓bprop.1262✓↓bprop.1211:[CNode]1263:76✓↓bprop.1211:[CNode]1263:76"REF::Switch:8:Default/Switch-op1007
+n✓↓bprop.1211:[CNode]1264:77✓↓bprop.1211:[CNode]1264:77"$REF::✓↓bprop.1211:[CNode]1263:76:1008
+�
+✓↓bprop.1211:[CNode]1264:77✓↓bprop.1211:[CNode]1265:78✓↓bprop.1211:[CNode]1265:78"REF::↓✓↓bprop.1266:"Default/↓✓↓bprop.1266-op1009
+�
+bprop.1185:broadcast_shape:88
+bprop.1185:фx_shape:2✓↓bprop.1211:[CNode]1274:89✓↓bprop.1211:[CNode]1274:89"$REF::S-Prim-BroadcastGradientArgs:90:+Default/S-Prim-BroadcastGradientArgs-op1017
+:[ValueNode]1275[ValueNode]1275"Constant*
+value�
+�
+✓↓bprop.1211:[CNode]1274:89
+[ValueNode]1275"✓↓bprop.1211:reduction_axes:91"✓↓bprop.1211:reduction_axes:91"REF::MetaFuncGraph::getitem:Default/S-Prim-getitem-op1018✓↓bprop.12112!
+✓↓bprop.1211:[CNode]1265:78B�
+�↓✓↓bprop.1266:dx:79↓✓↓bprop.1266:dx:79":REF::ClassType::mindspore.ops.operations.array_ops.Reshape:QDefault/MindIRClassType:class 'mindspore.ops.operations.array_ops.Reshape'-op1010
+�
+"↓✓↓bprop.1266:фreduced_grad
+bprop.1185:фx_shape:2↓✓↓bprop.1266:dx:80↓✓↓bprop.1266:dx:80"REF::↓✓↓bprop.1266:dx:79:1011↓✓↓bprop.1266*$
+"↓✓↓bprop.1266:фreduced_grad2
+↓✓↓bprop.1266:dx:80B
+after_block�	B�
+�
+ get_bprop_broadcast_to.1183:dout
+"✓↓bprop.1211:reduction_axes:91#✗✓↓bprop.1262:reduced_grad:92#✗✓↓bprop.1262:reduced_grad:92"3REF::get_bprop_broadcast_to.1183:reduce_keep_dim:87:1019✗✓↓bprop.12622%
+#✗✓↓bprop.1262:reduced_grad:92B�
+�"✓✓↓bprop.1261:[CNode]1276:93"✓✓↓bprop.1261:[CNode]1276:93"7REF::ClassType::mindspore.ops.operations.array_ops.Cast:NDefault/MindIRClassType:class 'mindspore.ops.operations.array_ops.Cast'-op1020
+�"✓✓↓bprop.1261:[CNode]1277:94"✓✓↓bprop.1261:[CNode]1277:94"7REF::ClassType::mindspore.ops.operations.array_ops.Cast:NDefault/MindIRClassType:class 'mindspore.ops.operations.array_ops.Cast'-op1021
+D[ValueNode]1278[ValueNode]1278"Constant*
+valueb
+:value0�
+�
+ get_bprop_broadcast_to.1183:dout
+[ValueNode]1278✓✓↓bprop.1261:dout:95✓✓↓bprop.1261:dout:95"'REF::✓✓↓bprop.1261:[CNode]1277:94:1022
+�
+✓✓↓bprop.1261:dout:95
+"✓↓bprop.1211:reduction_axes:91#✓✓↓bprop.1261:reduced_grad:96#✓✓↓bprop.1261:reduced_grad:96"3REF::get_bprop_broadcast_to.1183:reduce_keep_dim:87:1023
+�
+#✓✓↓bprop.1261:reduced_grad:96
+↓bprop.1204:out_type:28#✓✓↓bprop.1261:reduced_grad:97#✓✓↓bprop.1261:reduced_grad:97"'REF::✓✓↓bprop.1261:[CNode]1276:93:1024✓✓↓bprop.12612%
+#✓✓↓bprop.1261:reduced_grad:97B�
+�
+bprop.1185:broadcast_shape:88↱↓bprop.1207:[CNode]1279:98↱↓bprop.1207:[CNode]1279:98"REF::S-Prim-IsShapeUnKnown:99:$Default/S-Prim-IsShapeUnKnown-op1025↱↓bprop.12072!
+↱↓bprop.1207:[CNode]1279:98B*↰↓bprop.12062
+bprop.1185:dynamic:9B�
+�
+bprop.1185:dout_shape:100↱bprop.1190:[CNode]1280:101↱bprop.1190:[CNode]1280:101"REF::S-Prim-IsShapeUnKnown:102:$Default/S-Prim-IsShapeUnKnown-op1027↱bprop.11902
+↱bprop.1190:[CNode]1280:101B+↰bprop.11892
+bprop.1185:[CNode]1186:4B�
+�
+ get_bprop_broadcast_to.1183:dout✓bprop.1199:[CNode]1281:103✓bprop.1199:[CNode]1281:103"REF::S-Prim-MakeTuple:104:Default/S-Prim-MakeTuple-op1028✓bprop.11992
+✓bprop.1199:[CNode]1281:103B,↱bprop.11952
+bprop.1185:[CNode]1192:10B�
+�
+bprop.1185:фx_shape:2
+bprop.1185:dout_shape:100↰bprop.1194:[CNode]1282:105↰bprop.1194:[CNode]1282:105"REF::MetaFuncGraph::equal:Default/S-Prim-equal-op1029↰bprop.11942
+↰bprop.1194:[CNode]1282:105Pb
 Switch:8Switchb
 
 getattr:29getattrb
 
-resolve:43resolveb(
+resolve:43resolveb1
+S-Prim-IsShapeUnKnown:99S-Prim-IsShapeUnKnownb'
+S-Prim-make_dict:67S-Prim-make_dictb(
 S-Prim-MakeTuple:104S-Prim-MakeTupleb'
-S-Prim-MakeTuple:27S-Prim-MakeTupleb
-S-Prim-Shape:3S-Prim-Shapebm
-S-Prim-TensorShape:39S-Prim-TensorShape
-output_names��Zoutput�
-input_names��Zinput_x�b'
-S-Prim-MakeTuple:61S-Prim-MakeTupleb'
-S-Prim-make_dict:67S-Prim-make_dictb'
-S-Prim-MakeTuple:63S-Prim-MakeTupleb'
-S-Prim-MakeTuple:65S-Prim-MakeTupleb'
 S-Prim-MakeTuple:51S-Prim-MakeTupleb'
-S-Prim-make_dict:55S-Prim-make_dictb'
-S-Prim-MakeTuple:82S-Prim-MakeTupleb?
-S-Prim-BroadcastGradientArgs:90S-Prim-BroadcastGradientArgsb'
-S-Prim-MakeTuple:73S-Prim-MakeTupleb'
 S-Prim-MakeTuple:31S-Prim-MakeTupleb'
+S-Prim-MakeTuple:82S-Prim-MakeTupleb'
 S-Prim-MakeTuple:49S-Prim-MakeTupleb'
 S-Prim-make_dict:86S-Prim-make_dictb'
+S-Prim-make_dict:55S-Prim-make_dictb'
+S-Prim-MakeTuple:73S-Prim-MakeTupleb0
+S-Prim-IsShapeUnKnown:5S-Prim-IsShapeUnKnownb'
 S-Prim-MakeTuple:53S-Prim-MakeTupleb'
-S-Prim-MakeTuple:84S-Prim-MakeTupleb0
-S-Prim-IsShapeUnKnown:5S-Prim-IsShapeUnKnownb2
-S-Prim-IsShapeUnKnown:102S-Prim-IsShapeUnKnownb1
-S-Prim-IsShapeUnKnown:99S-Prim-IsShapeUnKnownh
+S-Prim-MakeTuple:27S-Prim-MakeTupleb?
+S-Prim-BroadcastGradientArgs:90S-Prim-BroadcastGradientArgsbm
+S-Prim-TensorShape:39S-Prim-TensorShape
+output_names��Zoutput�
+input_names��Zinput_x�b2
+S-Prim-IsShapeUnKnown:102S-Prim-IsShapeUnKnownb'
+S-Prim-MakeTuple:84S-Prim-MakeTupleb
+S-Prim-Shape:3S-Prim-Shapeb'
+S-Prim-MakeTuple:65S-Prim-MakeTupleb'
+S-Prim-MakeTuple:61S-Prim-MakeTupleb'
+S-Prim-MakeTuple:63S-Prim-MakeTupleh

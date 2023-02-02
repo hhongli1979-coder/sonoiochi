@@ -199,12 +199,12 @@ TEST_F(TestOps, ArrayGetItemTest) {
 }
 
 TEST_F(TestOps, TupleSetItemTest) {
-  auto prim = std::make_shared<Primitive>("tuple_setitem");
+  auto prim = std::make_shared<Primitive>("TupleSetItem");
   ASSERT_EQ(prim->name(), kPrimTupleSetItem->name());
 }
 
 TEST_F(TestOps, ListSetItemTest) {
-  auto prim = std::make_shared<Primitive>("list_setitem");
+  auto prim = std::make_shared<Primitive>("ListSetItem");
   ASSERT_EQ(prim->name(), kPrimListSetItem->name());
 }
 
@@ -243,7 +243,7 @@ TEST_F(TestOps, GetAttrTest) {
 /// Description: Generate primitive.
 /// Expectation: No exception.
 TEST_F(TestOps, SequenceLenTest) {
-  auto prim = std::make_shared<Primitive>("sequence_len");
+  auto prim = std::make_shared<Primitive>("SequenceLen");
   ASSERT_EQ(prim->name(), kPrimSequenceLen->name());
 }
 

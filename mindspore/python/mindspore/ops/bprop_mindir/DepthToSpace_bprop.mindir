@@ -1,23 +1,24 @@
 
-0.1.1	MindSpore*2.0.0:Ì
-q%get_bprop_depth_to_space.1:[CNode]2:1%get_bprop_depth_to_space.1:[CNode]2:1"REF::bprop.3:Default/bprop.3-op0
->[ValueNode]4[ValueNode]4"Constant*
+0.1.1	MindSpore*2.0.0:œ
+Ö+get_bprop_depth_to_space.1155:[CNode]1156:1+get_bprop_depth_to_space.1155:[CNode]1156:1"REF::bprop.1157:Default/bprop.1157-op929
+D[ValueNode]1158[ValueNode]1158"Constant*
 value*
 block_sizeÄ
-¢
-get_bprop_depth_to_space.1:self
-[ValueNode]4%get_bprop_depth_to_space.1:[CNode]5:2%get_bprop_depth_to_space.1:[CNode]5:2"REF::getattr:3:Default/getattr-op1
-Ô
-%get_bprop_depth_to_space.1:[CNode]5:2get_bprop_depth_to_space.1:op:4get_bprop_depth_to_space.1:op:4"?REF::ClassType::mindspore.ops.operations.array_ops.SpaceToDepth:CDefault/class 'mindspore.ops.operations.array_ops.SpaceToDepth'-op2get_bprop_depth_to_space.1*!
-get_bprop_depth_to_space.1:self*
-get_bprop_depth_to_space.1:x* 
-get_bprop_depth_to_space.1:out*!
-get_bprop_depth_to_space.1:dout2'
-%get_bprop_depth_to_space.1:[CNode]2:1:@9dbff0a9fd1dc589c24963af4642946c62c84680ea770376abc776b4881a21c0J/grad_array_ops.pyBà
-r
-get_bprop_depth_to_space.1:doutbprop.3:[CNode]6:5bprop.3:[CNode]6:5"$REF::get_bprop_depth_to_space.1:op:4:3
-s
-bprop.3:[CNode]6:5bprop.3:[CNode]7:6bprop.3:[CNode]7:6"REF::S-Prim-MakeTuple:7:Default/S-Prim-MakeTuple-op4bprop.32
-bprop.3:[CNode]7:6Pb
+∂
+"get_bprop_depth_to_space.1155:self
+[ValueNode]1158+get_bprop_depth_to_space.1155:[CNode]1159:2+get_bprop_depth_to_space.1155:[CNode]1159:2"REF::getattr:3:Default/getattr-op930
+ç
++get_bprop_depth_to_space.1155:[CNode]1159:2"get_bprop_depth_to_space.1155:op:4"get_bprop_depth_to_space.1155:op:4"?REF::ClassType::mindspore.ops.operations.array_ops.SpaceToDepth:UDefault/MindIRClassType:class 'mindspore.ops.operations.array_ops.SpaceToDepth'-op931get_bprop_depth_to_space.1155*$
+"get_bprop_depth_to_space.1155:self*!
+get_bprop_depth_to_space.1155:x*#
+!get_bprop_depth_to_space.1155:out*$
+"get_bprop_depth_to_space.1155:dout2-
++get_bprop_depth_to_space.1155:[CNode]1156:1:@9dbff0a9fd1dc589c24963af4642946c62c84680ea770376abc776b4881a21c0J/grad_array_ops.pyBª
+Ü
+"get_bprop_depth_to_space.1155:doutbprop.1157:[CNode]1160:5bprop.1157:[CNode]1160:5"'REF::get_bprop_depth_to_space.1155:op:4:932
+á
+bprop.1157:[CNode]1160:5bprop.1157:[CNode]1161:6bprop.1157:[CNode]1161:6"REF::S-Prim-MakeTuple:7:Default/S-Prim-MakeTuple-op933
+bprop.11572
+bprop.1157:[CNode]1161:6Pb
 	getattr:3getattrb&
 S-Prim-MakeTuple:7S-Prim-MakeTupleh
