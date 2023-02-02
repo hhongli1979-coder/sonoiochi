@@ -12,6 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
+import os
 import numpy as np
 import mindspore as ms
 import mindspore.nn as nn
@@ -112,6 +113,7 @@ def test_pipeline_split_stage0():
 
 
 def test_pipeline_split_stage1():
+    os.environ['MS_DEV_ENABLE_FALLBACK_RUNTIME'] = '0'
     context.set_auto_parallel_context(device_num=32, global_rank=16, pipeline_stages=2)
     context.set_auto_parallel_context(parallel_mode="semi_auto_parallel")
     data = Tensor(np.ones([32, 64]), dtype=ms.float32)
@@ -124,3 +126,4 @@ def test_pipeline_split_stage1():
     optimizer = nn.Lamb(params, learning_rate=0.01)
     model = Model(net, optimizer=optimizer)
     model.train(2, dataset, dataset_sink_mode=False)
+    os.environ['MS_DEV_ENABLE_FALLBACK_RUNTIME'] = '1'

@@ -98,6 +98,7 @@ def test_unsortedsegmentmin_model_parallel_no_slice_1d():
 
 
 def test_unsortedsegmentmin_model_parallel_index_slice_2d():
+    os.environ['MS_DEV_ENABLE_FALLBACK_RUNTIME'] = '0'
     context.set_auto_parallel_context(device_num=4, global_rank=0)
     x = Tensor(np.ones((4, 8)), ms.float32)
     y = Tensor(np.arange(4), ms.int32)
@@ -105,6 +106,7 @@ def test_unsortedsegmentmin_model_parallel_index_slice_2d():
     strategy1 = (4, 1)
     strategy2 = (4,)
     compile_graph(x, y, num_segments, strategy1, strategy2)
+    os.environ['MS_DEV_ENABLE_FALLBACK_RUNTIME'] = '1'
 
 
 def test_unsortedsegmentmin_model_parallel_vector_slice_2d():

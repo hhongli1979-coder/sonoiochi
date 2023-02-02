@@ -12,7 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
-
+import os
 import numpy as np
 
 import mindspore as ms
@@ -78,6 +78,7 @@ def compile_graph(x, y, segments, strategy1, strategy2, auto=False):
 
 
 def test_UnsortedSegmentMax_model_parallel_slice_1d():
+    os.environ['MS_DEV_ENABLE_FALLBACK_RUNTIME'] = '0'
     context.set_auto_parallel_context(device_num=8, global_rank=0)
     x = Tensor(np.ones(8), ms.float32)
     y = Tensor(np.ones(8), ms.int32)
@@ -85,6 +86,7 @@ def test_UnsortedSegmentMax_model_parallel_slice_1d():
     strategy1 = (8,)
     strategy2 = (8,)
     compile_graph(x, y, num_segments, strategy1, strategy2)
+    os.environ['MS_DEV_ENABLE_FALLBACK_RUNTIME'] = '1'
 
 
 def test_UnsortedSegmentMax_model_parallel_no_slice_1d():

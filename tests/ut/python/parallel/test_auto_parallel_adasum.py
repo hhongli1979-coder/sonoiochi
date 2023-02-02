@@ -12,6 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+import os
 import numpy as np
 import mindspore as ms
 from mindspore import context, Tensor, Parameter
@@ -90,12 +91,14 @@ def test_auto_parallel_adasum3():
     Description: verify adasum by mul/matmul/gather, rank0, mix_dp_mp, mp
     Expectation: compile done without error.
     """
+    os.environ['MS_DEV_ENABLE_FALLBACK_RUNTIME'] = '0'
     context.set_auto_parallel_context(parallel_mode="semi_auto_parallel", device_num=32, global_rank=0)
     mul_strategy1 = ((8, 4), (8, 4))
     matmul_strategy2 = ((8, 4), (4, 1))
     gather_strategy3 = ((32, 1), (1,))
     net = Net(mul_strategy1, matmul_strategy2, gather_strategy3)
     compile_net(net)
+    os.environ['MS_DEV_ENABLE_FALLBACK_RUNTIME'] = '1'
 
 def test_auto_parallel_adasum4():
     """
@@ -116,12 +119,14 @@ def test_auto_parallel_adasum5():
     Description: verify adasum by mul/matmul/gather, rank16, dp, mp, not_full_dp
     Expectation: compile done without error.
     """
+    os.environ['MS_DEV_ENABLE_FALLBACK_RUNTIME'] = '0'
     context.set_auto_parallel_context(parallel_mode="semi_auto_parallel", device_num=32, global_rank=16)
     mul_strategy1 = ((8, 4), (8, 4))
     matmul_strategy2 = ((8, 1), (1, 1))
     gather_strategy3 = ((1, 1), (32,))
     net = Net(mul_strategy1, matmul_strategy2, gather_strategy3)
     compile_net(net)
+    os.environ['MS_DEV_ENABLE_FALLBACK_RUNTIME'] = '1'
 
 def test_auto_parallel_adasum6():
     """
@@ -129,9 +134,11 @@ def test_auto_parallel_adasum6():
     Description: verify adasum by mul/matmul/gather, rank16, dp, mp, not_full_dp
     Expectation: compile done without error.
     """
+    os.environ['MS_DEV_ENABLE_FALLBACK_RUNTIME'] = '0'
     context.set_auto_parallel_context(parallel_mode="semi_auto_parallel", device_num=32, global_rank=16)
     mul_strategy1 = ((8, 4), (8, 4))
     matmul_strategy2 = ((8, 1), (1, 1))
     gather_strategy3 = ((1, 1), (32,))
     net = Net(mul_strategy1, matmul_strategy2, gather_strategy3)
     compile_net(net, by_grad=False)
+    os.environ['MS_DEV_ENABLE_FALLBACK_RUNTIME'] = '1'

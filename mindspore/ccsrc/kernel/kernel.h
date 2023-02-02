@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2022 Huawei Technologies Co., Ltd
+ * Copyright 2019-2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -223,6 +223,9 @@ struct ListInfo {
 struct TupleInfo {
   abstract::AbstractTuplePtr base_;
 };
+struct NoneInfo {
+  abstract::AbstractNonePtr base_;
+};
 using TensorInfoPtr = std::shared_ptr<TensorInfo>;
 using BaseOperatorPtr = std::shared_ptr<ops::BaseOperator>;
 
@@ -246,7 +249,7 @@ class BACKEND_EXPORT KernelTensor {
     return Format::DEFAULT_FORMAT;
   }
   TypeId GetMetaType() const { return meta_type_; }
-  std::variant<TensorInfo, ScalarInfo, TupleInfo, ListInfo> GetMeta() const { return meta_; }
+  std::variant<TensorInfo, ScalarInfo, TupleInfo, ListInfo, NoneInfo> GetMeta() const { return meta_; }
   // If real type is not a list or tuple tensor, it will return kTypeUnknown.
   std::vector<TypeId> GetListOrTupleDtype() const;
   // If real type is not a single shape vector, it will return empty.
@@ -285,14 +288,18 @@ class BACKEND_EXPORT KernelTensor {
     meta_type_ = kObjectTypeList;
     meta_ = info;
   }
+  void SetNoneInfo(const NoneInfo &info) {
+    meta_type_ = kMetaTypeNone;
+    meta_ = info;
+  }
   // deprecated field for dynamic shape
   const ShapeVector &GetDeviceShapeAdaptively() const;
   void SetDeviceShapeAdaptively(const ShapeVector &device_shape_adaptively);
 
  private:
   TypeId meta_type_{kObjectTypeTensorType};
-  // meta is a type-safe union of TensorInfo, ScalarInfo, TupleInfo, ListInfo.
-  std::variant<TensorInfo, ScalarInfo, TupleInfo, ListInfo> meta_{TensorInfo()};
+  // meta is a type-safe union of TensorInfo, ScalarInfo, TupleInfo, ListInfo, NoneInfo.
+  std::variant<TensorInfo, ScalarInfo, TupleInfo, ListInfo, NoneInfo> meta_{TensorInfo()};
   AddressPtr data_{nullptr};       // Device data address.
   AddressPtr host_data_{nullptr};  // Host data address.
   string GetAbstractName() const;

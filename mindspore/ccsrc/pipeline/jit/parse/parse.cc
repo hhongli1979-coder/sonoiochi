@@ -1,7 +1,7 @@
 /**
  * This is the C++ adaptation and derivative work of Myia (https://github.com/mila-iqia/myia/).
  *
- * Copyright 2019-2022 Huawei Technologies Co., Ltd
+ * Copyright 2019-2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -668,11 +668,10 @@ FunctionBlockPtr Parser::ParseDefFunction(const py::object &node, const Function
   }
 
   if (current_fg->get_return() == nullptr) {
-    const auto &location = GetLocation(node);
-    py::str desc = python_adapter::CallPyModFn(ast_->module(), PYTHON_MOD_GET_OBJECT_DESCRIPTION, node,
-                                               location->file_name(), location->line());
-    MS_EXCEPTION(TypeError) << "Function must has 'return' statement, but missing in " << desc.cast<std::string>()
-                            << ".";
+    // If the def function has no return statement, mean that return none.
+    auto none_node = NewNoneNode(func_block);
+    auto return_node = current_fg->NewCNodeInOrder({NewValueNode(prim::kPrimReturn), none_node});
+    current_fg->set_return(return_node);
   }
   GenerateArgsDefaultValueForFunction(func_block, node);
   return func_block;
@@ -1022,9 +1021,11 @@ AnfNodePtr Parser::ParseName(const FunctionBlockPtr &block, const py::object &no
   return block->ReadVariable(name_id);
 }
 
-AnfNodePtr Parser::ParseNone(const FunctionBlockPtr &, const py::object &) {
+AnfNodePtr Parser::ParseNone(const FunctionBlockPtr &block, const py::object &node) {
+  MS_EXCEPTION_IF_NULL(block);
   MS_LOG(DEBUG) << "Process ast NoneType";
-  return NewValueNode(kNone);
+  AnfNodePtr none_node = NewNoneNode(block);
+  return none_node;
 }
 
 AnfNodePtr Parser::ParseEllipsis(const FunctionBlockPtr &, const py::object &) {
@@ -1057,7 +1058,7 @@ AnfNodePtr Parser::ParseStr(const FunctionBlockPtr &, const py::object &node) {
   return NewValueNode(str_s);
 }
 
-AnfNodePtr Parser::ParseConstant(const FunctionBlockPtr &, const py::object &node) {
+AnfNodePtr Parser::ParseConstant(const FunctionBlockPtr &block, const py::object &node) {
   MS_LOG(DEBUG) << "Process ast Constant";
   py::object obj = python_adapter::GetPyObjAttr(node, "value");
   if (py::isinstance<py::bool_>(obj)) {
@@ -1074,7 +1075,8 @@ AnfNodePtr Parser::ParseConstant(const FunctionBlockPtr &, const py::object &nod
     return NewValueNode(py::cast<std::string>(obj));
   } else if (py::isinstance<py::none>(obj)) {
     MS_LOG(INFO) << "The Constant is none:" << (std::string)py::str(obj);
-    return NewValueNode(kNone);
+    AnfNodePtr none_node = NewNoneNode(block);
+    return none_node;
   } else if (py::isinstance<py::ellipsis>(obj)) {
     MS_LOG(INFO) << "The Constance is ellipsis:" << (std::string)py::str(obj);
     return NewValueNode(kEllipsis);
@@ -1084,8 +1086,9 @@ AnfNodePtr Parser::ParseConstant(const FunctionBlockPtr &, const py::object &nod
   }
 }
 
-AnfNodePtr Parser::ParseNameConstant(const FunctionBlockPtr &, const py::object &node) {
+AnfNodePtr Parser::ParseNameConstant(const FunctionBlockPtr &block, const py::object &node) {
   MS_LOG(DEBUG) << "Process ast NameConstant";
+  MS_EXCEPTION_IF_NULL(block);
   py::object obj = python_adapter::GetPyObjAttr(node, "value");
   if (py::isinstance<py::bool_>(obj)) {
     MS_LOG(INFO) << "The NameConstant is bool:" << (std::string)py::str(obj);
@@ -1093,7 +1096,8 @@ AnfNodePtr Parser::ParseNameConstant(const FunctionBlockPtr &, const py::object 
     return NewValueNode(data);
   } else if (py::isinstance<py::none>(obj)) {
     MS_LOG(INFO) << "The NameConstant is none:" << (std::string)py::str(obj);
-    return NewValueNode(kNone);
+    AnfNodePtr none_node = NewNoneNode(block);
+    return none_node;
   }
   // no else actually
   errcode_ = PARSE_NODE_TYPE_UNKNOWN;
@@ -1497,8 +1501,6 @@ AnfNodePtr Parser::ParseCompare(const FunctionBlockPtr &block, const py::object 
   AnfNodePtr op_node = block->MakeResolveAstOp(ops[0]);
   MS_EXCEPTION_IF_NULL(block->func_graph());
   AnfNodePtr new_node = block->func_graph()->NewCNodeInOrder({op_node, left_node, right_node});
-  UpdateInterpretForUserNode(new_node, {left_node, right_node});
-  new_node = HandleInterpret(block, new_node, node);
   return new_node;
 }
 
@@ -1682,8 +1684,6 @@ AnfNodePtr Parser::ParseSlice(const FunctionBlockPtr &block, const py::object &n
   step_node = HandleInterpret(block, step_node, step);
   MS_EXCEPTION_IF_NULL(block->func_graph());
   AnfNodePtr slice_node = block->func_graph()->NewCNodeInOrder({op_makeslice, start_node, stop_node, step_node});
-  UpdateInterpretForUserNode(slice_node, {start_node, stop_node, step_node});
-  slice_node = HandleInterpret(block, slice_node, node);
   return slice_node;
 }
 
@@ -2790,6 +2790,9 @@ AnfNodePtr Parser::HandleInterpret(const FunctionBlockPtr &block, const AnfNodeP
   if (!use_fallback || !value_node->interpret()) {
     return value_node;
   }
+  if (py::isinstance<py::none>(value_object)) {
+    return MakeInterpretNode(block, value_node, (std::string)py::str(value_object));
+  }
   const auto script_text = py::cast<std::string>(ast()->GetAstNodeText(value_object));
   return MakeInterpretNode(block, value_node, script_text);
 }
@@ -3612,6 +3615,26 @@ bool Parser::IsSubscriptReferenceType(const py::object &obj) {
   auto node_type = ast_->GetNodeType(slice_node);
   auto node_name = node_type->node_name();
   return node_name != "Slice";
+}
+
+AnfNodePtr Parser::NewNoneNode(const FunctionBlockPtr &block) {
+  MS_EXCEPTION_IF_NULL(block);
+  static const auto support_fallback_runtime = (common::GetEnv("MS_DEV_ENABLE_FALLBACK_RUNTIME") != "0");
+  if (!support_fallback_runtime) {
+    auto none_node = NewValueNode(kNone);
+    none_node->set_abstract(std::make_shared<abstract::AbstractNone>());
+    return none_node;
+  }
+  auto script_node = NewValueNode(std::make_shared<parse::Script>("None"));
+  auto empty_dict = std::vector<std::pair<ValuePtr, ValuePtr>>();
+  auto global_dict_node = NewValueNode(std::make_shared<ValueDictionary>(empty_dict));
+  auto local_dict_node = NewValueNode(std::make_shared<ValueDictionary>(empty_dict));
+  auto func = block->func_graph();
+  MS_EXCEPTION_IF_NULL(func);
+  AnfNodePtr none_interpret_node =
+    func->NewCNodeInOrder({NewValueNode(prim::kPrimPyInterpret), script_node, global_dict_node, local_dict_node});
+  none_interpret_node->set_abstract(std::make_shared<abstract::AbstractNone>());
+  return none_interpret_node;
 }
 }  // namespace parse
 }  // namespace mindspore
