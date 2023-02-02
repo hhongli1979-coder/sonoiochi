@@ -1328,6 +1328,9 @@ void SelectKernelInfoAfterKernelSelect(const std::vector<CNodePtr> &nodes) {
         MS_EXCEPTION(etype) << msg;
       }
       MS_LOG(INFO) << "Try to use backoff CPU kernel, node:" << node->fullname_with_scope();
+      if (common::AnfAlgo::HasNodeAttr(kAttrDynInputSizes, node)) {
+        common::AnfAlgo::EraseNodeAttr(kAttrDynInputSizes, node);
+      }
       auto [cpu_msg, cpu_etype] = device::cpu::SetKernelInfoWithMsg(node);
       if (cpu_msg.empty()) {
         std::pair<std::string, ExceptionType> failure_info = std::make_pair(msg, etype);
