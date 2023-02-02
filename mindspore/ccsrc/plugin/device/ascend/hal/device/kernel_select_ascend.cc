@@ -1356,6 +1356,7 @@ void SelectKernelInfoAfterKernelSelect(const std::vector<CNodePtr> &nodes) {
       }
       auto [cpu_msg, cpu_etype] = device::cpu::SetKernelInfoWithMsg(node);
       if (cpu_msg.empty()) {
+        SetTensorDeviceInfo(node);
         std::pair<std::string, ExceptionType> failure_info = std::make_pair(msg, etype);
         AnfAlgo::SetKernelSelectBackoffInfo(node, failure_info);
         continue;
