@@ -71,6 +71,24 @@ int StridedSliceCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const
                   << input_shape_.size() << "D.";
     return KRET_RESIZE_FAILED;
   }
+
+  in_spaces_.resize(input_shape_.size(), 1);
+  for (size_t i = 0; i < input_shape_.size(); ++i) {
+    size_t space = 1;
+    for (size_t j = i + 1; j < input_shape_.size(); ++j) {
+      space *= input_shape_[j];
+    }
+    in_spaces_[i] = space;
+  }
+  out_spaces_.resize(output_shape_.size(), 1);
+  for (size_t i = 0; i < output_shape_.size(); ++i) {
+    size_t space = 1;
+    for (size_t j = i + 1; j < output_shape_.size(); ++j) {
+      space *= output_shape_[j];
+    }
+    out_spaces_[i] = space;
+  }
+
   parallel_ = MatchParallelPattern();
   if (parallel_) {
     InitParallelParam();
@@ -266,7 +284,7 @@ bool StridedSliceCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr
   if (parallel_ && thread_num >= 2) {
     ParallelRun(input_addr, output_addr, thread_num);
   } else {
-    (void)DoStridedSlice(input_addr, output_addr, &slice_param_);
+    (void)RunStridedSliceCalc<float>(input_addr, output_addr);
   }
   return true;
 }
