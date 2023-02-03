@@ -599,6 +599,9 @@ void AscendGraphOptimization::SetOperatorInfo(const KernelGraphPtr &graph) {
           MS_EXCEPTION(etype) << msg;
         }
         MS_LOG(INFO) << "Try to use backoff CPU kernel, node:" << node->fullname_with_scope();
+        if (common::AnfAlgo::HasNodeAttr(kAttrDynInputSizes, node)) {
+          common::AnfAlgo::EraseNodeAttr(kAttrDynInputSizes, node);
+        }
         auto [cpu_msg, cpu_etype] = device::cpu::SetKernelInfoWithMsg(node);
         if (cpu_msg.empty()) {
           device::ascend::SetTensorDeviceInfo(node);
