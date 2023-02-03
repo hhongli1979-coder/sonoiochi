@@ -53,6 +53,7 @@
 
 #include "runtime/device/device_address_utils.h"
 #include "backend/common/optimizer/dynamic_shape/dynamic_shape_helper.h"
+#include "pipeline/pynative/pynative_async_stub.h"
 
 namespace mindspore {
 namespace compile {
@@ -456,8 +457,20 @@ void GetControlOpInput(const std::shared_ptr<GraphCompiler> &graph_compiler, con
 void ConvertPyObjectToTensor(const py::object &input_object, std::vector<ValuePtr> *tensors) {
   MS_EXCEPTION_IF_NULL(tensors);
   ValuePtr tensor_ptr = nullptr;
+  // FIXME: use StubUtils here will get a ImportError
   if (py::isinstance<tensor::Tensor>(input_object)) {
-    tensor_ptr = py::cast<tensor::TensorPtr>(input_object);
+    if (py::isinstance<tensor::Tensor>(input_object) &&
+        py::hasattr(input_object, mindspore::pynative::stub::PY_ATTR_STUB)) {
+      auto node = py::getattr(input_object, mindspore::pynative::stub::PY_ATTR_STUB);
+      if (py::isinstance<mindspore::pynative::StubNode>(node)) {
+        auto stub =
+          py::getattr(input_object, mindspore::pynative::stub::PY_ATTR_STUB).cast<mindspore::pynative::StubPtr>();
+        tensor_ptr = stub->value->cast<tensor::TensorPtr>();
+      }
+    }
+    if (tensor_ptr == nullptr) {
+      tensor_ptr = py::cast<tensor::TensorPtr>(input_object);
+    }
   } else if (py::isinstance<py::float_>(input_object)) {
     double input_value = py::cast<py::float_>(input_object);
     tensor_ptr = std::make_shared<tensor::Tensor>(input_value, kFloat32);

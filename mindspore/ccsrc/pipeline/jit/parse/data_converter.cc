@@ -28,6 +28,7 @@
 #include "utils/symbolic.h"
 #include "utils/ms_context.h"
 #include "include/common/utils/utils.h"
+#include "pipeline/pynative/pynative_async_stub.h"
 
 namespace mindspore {
 namespace parse {
@@ -213,6 +214,24 @@ ValuePtr ConvertAdapterTensor(const py::object &obj) {
   MS_LOG(DEBUG) << "Converting adapter tensor";
   auto tensor = obj.cast<TensorPtr>();
   return std::make_shared<AdapterTensor>(tensor);
+}
+
+bool IsStubTensor(const py::object &obj) {
+  if (!py::hasattr(obj, pynative::stub::PY_ATTR_STUB)) {
+    return false;
+  }
+  // Only class instances are considered.
+  if (data_converter::IsClassType(obj)) {
+    return false;
+  }
+  auto node = py::getattr(obj, pynative::stub::PY_ATTR_STUB);
+  return py::isinstance<pynative::StubNode>(node);
+}
+
+ValuePtr ConvertStubTensor(const py::object &obj) {
+  auto attr = py::getattr(obj, pynative::stub::PY_ATTR_STUB);
+  auto node = py::cast<mindspore::pynative::StubPtr>(attr);
+  return node->value;
 }
 
 ValuePtr ConvertTuple(const py::object &obj, bool use_signature) {
@@ -597,6 +616,7 @@ static const std::vector<DataConverterPtr> &GetDataConverters() {
   static const std::vector<DataConverterPtr> data_converters{
     // AdapterTensor needs to be processed before Tensor because it inherits from Tensor.
     std::make_shared<ByFuncDataConverter>(IsAdapterTensor, ConvertAdapterTensor),
+    std::make_shared<ByFuncDataConverter>(IsStubTensor, ConvertStubTensor),
     std::make_shared<ByTypeDataConverter<Tensor>>(ObjCast<TensorPtr>),
     std::make_shared<ByTypeDataConverter<MetaTensor>>(ObjCast<MetaTensorPtr>),
     std::make_shared<ByTypeDataConverter<CSRTensor>>(ObjCast<CSRTensorPtr>),
