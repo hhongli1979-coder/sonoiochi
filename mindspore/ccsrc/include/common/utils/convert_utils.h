@@ -33,8 +33,10 @@
 #include "ir/anf.h"
 #include "ir/func_graph.h"
 #include "include/common/visible.h"
+#include "pybind11/pybind11.h"
 
 namespace mindspore {
+namespace py = pybind11;
 namespace tensor {
 class Tensor;
 }  // namespace tensor
@@ -91,6 +93,8 @@ COMMON_EXPORT tensor::MetaSparseTensorPtr TensorListToSparseTensor(const abstrac
 COMMON_EXPORT std::vector<ShapeVector> BaseShapeToShapeVector(const abstract::BaseShapePtr &base_shape);
 // Convert base shape to shape, not support the tuple shape.
 COMMON_EXPORT ShapeVector BaseShapeToShape(const abstract::BaseShapePtr &base_shape);
+// Convert python (stub) tensor to c++ tensor.
+COMMON_EXPORT tensor::TensorPtr PyTensorCast(const py::handle &obj);
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CCSRC_INCLUDE_COMMON_UTILS_CONVERT_UTILS_H_

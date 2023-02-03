@@ -30,7 +30,7 @@
 #include "include/common/utils/primitive_utils.h"
 #include "utils/check_convert_utils.h"
 #include "pipeline/pynative/pynative_execute.h"
-#include "pybind_api/utils/stub_tensor_py.h"
+#include "include/common/utils/convert_utils.h"
 
 namespace mindspore {
 namespace {

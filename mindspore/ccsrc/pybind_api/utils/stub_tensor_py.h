@@ -26,7 +26,6 @@
 #include "ir/tensor.h"
 #include "mindapi/base/shape_vector.h"
 #include "abstract/abstract_value.h"
-#include "include/backend/visible.h"
 
 namespace mindspore {
 namespace py = pybind11;
@@ -72,7 +71,5 @@ class StubOutConverter {
 };
 
 using StubOutConverterPtr = std::shared_ptr<StubOutConverter>;
-
-BACKEND_EXPORT tensor::TensorPtr PyTensorCast(const py::handle &obj);
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_UTILS_STUB_TENSOR_PY_H_

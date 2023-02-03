@@ -30,8 +30,10 @@
 #include "utils/ms_context.h"
 #include "utils/anf_utils.h"
 #include "include/common/utils/utils.h"
+#include "pybind_api/utils/stub_tensor_py.h"
 
 namespace mindspore {
+namespace py = pybind11;
 bool ValueToBool(const ValuePtr &v, bool *value) {
   MS_EXCEPTION_IF_NULL(v);
   if (v->isa<BoolImm>()) {
@@ -535,5 +537,22 @@ ShapeVector BaseShapeToShape(const abstract::BaseShapePtr &base_shape) {
   }
   MS_LOG(WARNING) << "Invalid shape:" << base_shape->ToString();
   return {};
+}
+
+tensor::TensorPtr PyTensorCast(const py::handle &obj) {
+  if (!py::isinstance<tensor::Tensor>(obj)) {
+    return nullptr;
+  }
+  auto is_stub_tensor = py::hasattr(obj, stub::PY_ATTR_STUB);
+  if (!is_stub_tensor) {
+    return py::cast<tensor::TensorPtr>(obj);
+  }
+  auto stub_node = py::getattr(obj, stub::PY_ATTR_STUB);
+  auto is_stub_tensor_sync = !py::isinstance<StubNode>(stub_node);
+  if (is_stub_tensor_sync) {
+    return py::cast<tensor::TensorPtr>(obj);
+  }
+  auto stub = py::getattr(obj, stub::PY_ATTR_STUB).cast<StubNodePtr>();
+  return stub->value->cast<tensor::TensorPtr>();
 }
 }  // namespace mindspore

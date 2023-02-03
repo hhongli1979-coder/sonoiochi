@@ -16,6 +16,7 @@
 #include "pybind_api/utils/stub_tensor_py.h"
 #include "pipeline/jit/parse/data_converter.h"
 #include "pipeline/pynative/pynative_utils.h"
+#include "include/common/utils/convert_utils.h"
 
 namespace mindspore {
 namespace py = pybind11;
@@ -57,23 +58,6 @@ py::object StubNode::GetShape() {
 }
 
 py::object StubNode::GetDtype() { return py::cast(GetTypePtr()); }
-
-tensor::TensorPtr PyTensorCast(const py::handle &obj) {
-  if (!py::isinstance<tensor::Tensor>(obj)) {
-    return nullptr;
-  }
-  auto is_stub_tensor = py::hasattr(obj, stub::PY_ATTR_STUB);
-  if (!is_stub_tensor) {
-    return py::cast<tensor::TensorPtr>(obj);
-  }
-  auto stub_node = py::getattr(obj, stub::PY_ATTR_STUB);
-  auto is_stub_tensor_sync = !py::isinstance<StubNode>(stub_node);
-  if (is_stub_tensor_sync) {
-    return py::cast<tensor::TensorPtr>(obj);
-  }
-  auto stub = py::getattr(obj, stub::PY_ATTR_STUB).cast<StubNodePtr>();
-  return stub->value->cast<tensor::TensorPtr>();
-}
 
 py::object StubOutConverter::Convert(const abstract::AbstractBasePtr &abs, const ValuePtr &value) {
   py::object result;

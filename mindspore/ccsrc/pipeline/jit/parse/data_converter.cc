@@ -28,7 +28,7 @@
 #include "utils/symbolic.h"
 #include "utils/ms_context.h"
 #include "include/common/utils/utils.h"
-#include "pybind_api/utils/stub_tensor_py.h"
+#include "include/common/utils/convert_utils.h"
 
 namespace mindspore {
 namespace parse {
