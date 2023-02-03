@@ -1753,6 +1753,7 @@ void GraphScheduler::LinkDataArrowForCopyActor(AbstractActor *const from_actor, 
   } else {
     UpdateRefCount(copy_actor->output_.get(), false);
   }
+  copy_actor->output_->ClearFlag(device::kDeviceAddressFlagNotUsed);
 }
 
 void GraphScheduler::LinkControlArrowByAutoMonad(
