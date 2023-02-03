@@ -231,6 +231,9 @@ union PrimitiveType {
     GroupNormFusion,
     Log1p,
     TensorScatterAdd,
+    SparseFillEmptyRows,
+    SparseReshape,
+    SparseSegmentSum,
     ScatterElements,
     Triu,
     Tril,
@@ -1300,6 +1303,15 @@ table Log1p {
 }
 
 table TensorScatterAdd {
+}
+
+table SparseFillEmptyRows {
+}
+
+table SparseReshape {
+}
+
+table SparseSegmentSum {
 }
 
 table ScatterElements {
