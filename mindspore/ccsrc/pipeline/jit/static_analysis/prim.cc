@@ -1439,7 +1439,9 @@ EvalResultPtr GetEvaluatedValueForNameSpaceString(const AbstractBasePtrList &arg
     MS_LOG(EXCEPTION) << "Resolve node failed";
   }
 
-  if (IsValueNode<TypeNull>(new_node)) {
+  // if (IsValueNode<TypeNull>(new_node)) {
+  if (IsValueNode<None>(new_node)) {
+    MS_LOG(ERROR) << "args_abs_list.size()" << args_abs_list.size();
     // Do not find the attribute.
     constexpr auto max_args_len = 3;
     bool has_default = (args_abs_list.size() == max_args_len);
