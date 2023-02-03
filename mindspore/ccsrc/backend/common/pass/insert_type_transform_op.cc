@@ -238,8 +238,8 @@ void SetKernelInfoForNewCNode(const CNodePtr &cnode, bool set_format_type) {
 
   // The node may not be supported in the current device.
   SetBackOffFlag(build_info, cnode);
-  MS_LOG(INFO) << "Set kernel info for cnode " << cnode->DebugString() << " " << cnode->fullname_with_scope() << " "
-               << build_info->ToString();
+  MS_LOG(INFO) << "Set kernel info for cnode " << cnode->DebugString() << " " << cnode->fullname_with_scope()
+               << ". Kernel info: " << build_info->ToString();
 }
 
 void SetKernelInfoForDynamicParamKernel(const CNodePtr &cnode) {
