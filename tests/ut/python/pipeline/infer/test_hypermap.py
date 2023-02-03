@@ -12,6 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
+import os
 import numpy as np
 
 from mindspore import Tensor, context
@@ -45,6 +46,7 @@ def test_hypermap_if():
 
 
 def test_hypermap_value():
+    os.environ['MS_DEV_ENABLE_FALLBACK_RUNTIME'] = '0'
     class Net(Cell):
         """DictNet1 definition"""
 
@@ -59,9 +61,11 @@ def test_hypermap_value():
 
     net = Net()
     assert net() == (23, 67, 89, 112)
+    os.environ['MS_DEV_ENABLE_FALLBACK_RUNTIME'] = '1'
 
 
 def test_hypermap_func_const():
+    os.environ['MS_DEV_ENABLE_FALLBACK_RUNTIME'] = '0'
     class NetMap(Cell):
         def __init__(self):
             super(NetMap, self).__init__()
@@ -81,3 +85,4 @@ def test_hypermap_func_const():
 
     net = NetMap()
     assert net() == (8, 12, 16)
+    os.environ['MS_DEV_ENABLE_FALLBACK_RUNTIME'] = '1'

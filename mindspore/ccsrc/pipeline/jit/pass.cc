@@ -77,7 +77,7 @@ using abstract::AnalysisResult;
 using mindspore::abstract::AnalysisContextPtr;
 using mindspore::validator::Validate;
 namespace {
-void UpdateArgsSpec(const FuncGraphPtr &func_graph, const ResourcePtr &resource) {
+abstract::AbstractBasePtrList UpdateArgsSpec(const FuncGraphPtr &func_graph, const ResourcePtr &resource) {
   MS_EXCEPTION_IF_NULL(func_graph);
   MS_EXCEPTION_IF_NULL(resource);
   abstract::AbstractBasePtrList args_abs;
@@ -86,6 +86,7 @@ void UpdateArgsSpec(const FuncGraphPtr &func_graph, const ResourcePtr &resource)
   (void)std::transform(parameters.begin(), parameters.end(), std::back_inserter(args_abs),
                        [](const AnfNodePtr &p) { return p->abstract(); });
   resource->set_args_abs(args_abs);
+  return args_abs;
 }
 }  // namespace
 
@@ -98,7 +99,7 @@ bool PyInterpretToExecutePass(const ResourcePtr &resource) {
   FuncGraphPtr func_graph = resource->func_graph();
   MS_EXCEPTION_IF_NULL(func_graph);
   (void)opt::PyInterpretToExecute(resource);
-  UpdateArgsSpec(func_graph, resource);
+  (void)UpdateArgsSpec(func_graph, resource);
   return true;
 }
 
@@ -107,7 +108,7 @@ bool SimplifyDataStructuresPass(const ResourcePtr &resource) {
   FuncGraphPtr func_graph = resource->func_graph();
   MS_EXCEPTION_IF_NULL(func_graph);
   (void)opt::SimplifyDataStructures(func_graph, resource->manager());
-  UpdateArgsSpec(func_graph, resource);
+  (void)UpdateArgsSpec(func_graph, resource);
   return true;
 }
 
@@ -134,8 +135,11 @@ bool CleanAfterOptAPass(const ResourcePtr &resource) {
   MS_EXCEPTION_IF_NULL(resource);
   FuncGraphPtr func_graph = resource->func_graph();
   MS_EXCEPTION_IF_NULL(func_graph);
-  (void)opt::CleanAfterOptA(func_graph, resource->manager());
-  UpdateArgsSpec(func_graph, resource);
+  bool need_renormalize = opt::CleanAfterOptA(func_graph, resource->manager());
+  const auto &args_spec_list = UpdateArgsSpec(func_graph, resource);
+  if (need_renormalize) {
+    func_graph = pipeline::Renormalize(resource, func_graph, args_spec_list);
+  }
   return true;
 }
 
