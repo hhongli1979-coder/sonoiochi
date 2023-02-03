@@ -81,20 +81,15 @@ std::vector<std::pair<KernelAttr, SequenceAddOffsetCpuKernelMod::SequenceAddOffs
                                                   .AddOutputAttr(kObjectTypeTuple, kNumberTypeInt64),
                                                 &SequenceAddOffsetCpuKernelMod::LaunchKernel<double>},
                                                {KernelAttr()
-                                                  .AddInputAttr(kObjectTypeList, kNumberTypeInt32)
-                                                  .AddInputAttr(kObjectTypeList, kNumberTypeInt32)
+                                                  .AddInputAttr(kObjectTypeTuple, kNumberTypeFloat32)
+                                                  .AddInputAttr(kObjectTypeTuple, kNumberTypeFloat32)
                                                   .AddOutputAttr(kObjectTypeTuple, kNumberTypeInt64),
-                                                &SequenceAddOffsetCpuKernelMod::LaunchKernel<int>},
+                                                &SequenceAddOffsetCpuKernelMod::LaunchKernel<float>},
                                                {KernelAttr()
                                                   .AddInputAttr(kObjectTypeTuple, kNumberTypeInt32)
                                                   .AddInputAttr(kObjectTypeTuple, kNumberTypeInt32)
                                                   .AddOutputAttr(kObjectTypeTuple, kNumberTypeInt64),
                                                 &SequenceAddOffsetCpuKernelMod::LaunchKernel<int>},
-                                               {KernelAttr()
-                                                  .AddInputAttr(kObjectTypeList, kNumberTypeInt64)
-                                                  .AddInputAttr(kObjectTypeList, kNumberTypeInt64)
-                                                  .AddOutputAttr(kObjectTypeTuple, kNumberTypeInt64),
-                                                &SequenceAddOffsetCpuKernelMod::LaunchKernel<int64_t>},
                                                {KernelAttr()
                                                   .AddInputAttr(kObjectTypeTuple, kNumberTypeInt64)
                                                   .AddInputAttr(kObjectTypeTuple, kNumberTypeInt64)
