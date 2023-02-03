@@ -19,6 +19,7 @@ from mindspore import context
 from mindspore.nn import Cell
 from tuple_help import TupleFactory
 
+context.set_context(mode=context.GRAPH_MODE, save_graphs=3, save_graphs_path="./dump_ir", device_target = "Ascend")
 
 @pytest.mark.level0
 @pytest.mark.platform_x86_cpu
@@ -39,6 +40,6 @@ def test_seqence_zeros_like():
         return tuple(np.zeros_like(x))
     net_ms = Net()
     input_x = (1, 2, 3, 4, 5)
-    context.set_context(mode=context.GRAPH_MODE, device_target="CPU")
+
     fact = TupleFactory(net_ms, func, (input_x,))
     fact.forward_cmp()

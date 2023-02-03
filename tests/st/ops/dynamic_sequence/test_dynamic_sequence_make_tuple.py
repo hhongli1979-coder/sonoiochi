@@ -20,8 +20,8 @@ from mindspore import context
 from mindspore.common import mutable
 from mindspore.ops.composite import GradOperation
 
-context.set_context(mode=context.GRAPH_MODE, device_target = "CPU")
-
+#context.set_context(mode=context.GRAPH_MODE, device_target = "CPU")
+context.set_context(mode=context.GRAPH_MODE, save_graphs=3, save_graphs_path="./dump_ir", device_target = "Ascend")
 
 @pytest.mark.level0
 @pytest.mark.platform_x86_cpu

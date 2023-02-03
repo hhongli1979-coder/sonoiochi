@@ -22,8 +22,8 @@ import mindspore.ops as ops
 from mindspore import context
 from mindspore.common import mutable
 
-context.set_context(mode=context.GRAPH_MODE, device_target = "CPU")
-
+#context.set_context(mode=context.GRAPH_MODE, device_target = "CPU")
+context.set_context(mode=context.GRAPH_MODE, save_graphs=3, save_graphs_path="./dump_ir", device_target = "Ascend")
 
 class Net(nn.Cell):
     def __init__(self):

@@ -20,8 +20,8 @@ from mindspore import context
 from mindspore.common import mutable
 from tuple_help import TupleFactory
 
-context.set_context(mode=context.GRAPH_MODE, device_target="CPU")
-
+#context.set_context(mode=context.GRAPH_MODE, device_target="CPU")
+context.set_context(mode=context.GRAPH_MODE, save_graphs=3, save_graphs_path="./dump_ir", device_target = "Ascend")
 
 class NetGetItem(nn.Cell):
     def __init__(self):

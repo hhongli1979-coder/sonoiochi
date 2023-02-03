@@ -20,7 +20,7 @@ from tuple_help import TupleFactory
 from mindspore.common import mutable
 from mindspore.ops.composite import GradOperation
 
-
+context.set_context(mode=context.GRAPH_MODE, save_graphs=3, save_graphs_path="./dump_ir", device_target = "Ascend")
 @pytest.mark.level0
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu
@@ -47,7 +47,7 @@ def test_seq_slice():
     stop = 3
     step = 1
     net_ms = Net()
-    context.set_context(mode=context.GRAPH_MODE, device_target="CPU")
+
     fact = TupleFactory(net_ms, func, (seq, start, stop, step))
     fact.forward_cmp()
 
@@ -79,6 +79,6 @@ def test_seq_slice_grad():
     step = 1
     dout = mutable((1, 1), True)
     net_ms = Net()
-    context.set_context(mode=context.GRAPH_MODE, device_target="CPU")
+
     grad_func = GradOperation(get_all=True, sens_param=True)(net_ms)
     print("grad out1 = ", grad_func(seq, start, stop, step, dout))

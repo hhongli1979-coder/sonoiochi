@@ -20,8 +20,8 @@ from mindspore.ops.operations import _sequence_ops as seq
 from mindspore import context
 from mindspore import Tensor
 
-context.set_context(mode=context.GRAPH_MODE, device_target = "CPU")
-
+#context.set_context(mode=context.GRAPH_MODE, device_target = "CPU")
+context.set_context(mode=context.GRAPH_MODE, save_graphs=3, save_graphs_path="./dump_ir", device_target = "Ascend")
 
 class Net(nn.Cell):
     def __init__(self, axis=0):

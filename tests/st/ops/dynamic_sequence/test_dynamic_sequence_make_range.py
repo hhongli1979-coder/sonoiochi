@@ -20,7 +20,7 @@ from tuple_help import TupleFactory
 from mindspore.common import mutable
 from mindspore.ops.composite import GradOperation
 
-
+context.set_context(mode=context.GRAPH_MODE, save_graphs=3, save_graphs_path="./dump_ir", device_target = "Ascend")
 class Net(Cell):
     def __init__(self):
         super().__init__()
@@ -46,7 +46,7 @@ def test_seqence_make_range():
     input_y = 10
     input_z = 3
 
-    context.set_context(mode=context.GRAPH_MODE, device_target="CPU")
+
     fact = TupleFactory(net_ms, func, (input_x, input_y, input_z))
     fact.forward_cmp()
 
@@ -67,6 +67,6 @@ def test_seq_slice_grad():
     input_z = mutable(3)
     dout = mutable((1, 1, 1), True)
     net_ms = Net()
-    context.set_context(mode=context.GRAPH_MODE, device_target="CPU")
+
     grad_func = GradOperation(get_all=True, sens_param=True)(net_ms)
     print("grad out1 = ", grad_func(input_x, input_y, input_z, dout))
