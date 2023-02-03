@@ -358,6 +358,17 @@ GraphId GraphCompiler::CompileGraph(const GraphSegmentPtr &segment, const AnfNod
     graph->set_run_mode(run_mode);
   }
 
+  // TODO: how to ge jit level
+  MS_EXCEPTION_IF_NULL(MsContext::GetInstance());
+  if (MsContext::GetInstance()->backend_policy() == "ge" && (device_terget == device::DeviceType::kAscend)) {
+    MS_EXCEPTION_IF_NULL(device_context->graph_executor_);
+    if (!device_context->graph_executor_->CompileGraph(graph, {})) {
+      MS_LOG(EXCEPTION) << "Compile graph failed: " << graph->graph_id();
+    }
+    graph->CacheGraphOutputToFrontNodeWithIndex({graph->output()}, outputs);
+    return graph->graph_id();
+  }
+
   GraphId graph_id = 0;
   if (run_in_pynative) {
     MS_EXCEPTION_IF_NULL(session_);

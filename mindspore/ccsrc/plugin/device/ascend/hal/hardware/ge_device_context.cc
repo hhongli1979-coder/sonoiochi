@@ -460,7 +460,7 @@ void GeGraphExecutor::AllocOutputMemory(const KernelGraphPtr &kernel_graph) cons
     if (common::AnfAlgo::IsNopNode(output_node)) {
       auto [real_node, real_idx] = common::AnfAlgo::GetPrevNodeOutput(output_node, i, true);
       if (real_node != output_node || real_idx != i) {
-        auto device_address = AnfAlgo::GetMutableOutputAddr(output_node,i);
+        auto device_address = AnfAlgo::GetMutableOutputAddr(output_node, i);
         AnfAlgo::SetOutputAddr(device_address, real_idx, real_node.get());
       }
     }
@@ -504,8 +504,8 @@ std::vector<std::shared_ptr<::ge::Tensor>> GeGraphExecutor::GetInputGeTensor(con
     tensor->set_device_address(output_addr, false);
     // TODO(jiaorui): debug  -> delete
     tensor->data_sync();
-    MS_LOG(INFO) << "[result check before run graph] input " << input->fullname_with_scope() << ", output device addr: " << output_addr->GetPtr()
-                 << ", debug string:" << tensor->ToStringRepr();
+    MS_LOG(INFO) << "[result check before run graph] input " << input->fullname_with_scope()
+                 << ", output device addr: " << output_addr->GetPtr() << ", debug string:" << tensor->ToStringRepr();
     input_tensors.emplace_back(std::move(tensor));
   }
   auto ge_tensors = transform::ConvertInputTensors(input_tensors, kOpFormat_NCHW);
@@ -614,7 +614,6 @@ bool GeGraphExecutor::RunGraph(const FuncGraphPtr &graph, const std::vector<tens
     MS_LOG(DEBUG) << "Run graph begin, inputs size is: " << inputs.size();
     transform::Status ret =
       transform::RunGraphWithStreamAsync(graph_runner, run_options, ge_inputs, ge_outputs, model_stream);
-    MS_LOG(DEBUG) << "Run graph finish, outputs size is: " << ge_outputs.size();
     if (ret != transform::Status::SUCCESS) {
       MS_LOG(EXCEPTION) << "Exec graph failed";
     }
@@ -623,6 +622,7 @@ bool GeGraphExecutor::RunGraph(const FuncGraphPtr &graph, const std::vector<tens
   if (!device_context_->device_res_manager_->SyncStream(model_stream_)) {
     MS_LOG(EXCEPTION) << "Sync stream failed after run graph: " << graph->ToString();
   }
+  MS_LOG(INFO) << "Run graph finish, outputs size is: " << ge_outputs.size();
 
   // TODO(jiaorui): debug -> delete
   const auto &cur_inputs = graph->parameters();
@@ -635,8 +635,8 @@ bool GeGraphExecutor::RunGraph(const FuncGraphPtr &graph, const std::vector<tens
     MS_EXCEPTION_IF_NULL(tensor);
     tensor->set_device_address(output_addr, false);
     tensor->data_sync();
-    MS_LOG(INFO) << "[result check after run graph] input " << input->fullname_with_scope() << ", output device addr: " << output_addr->GetPtr()
-                 << ", debug string:" << tensor->ToStringRepr();
+    MS_LOG(INFO) << "[result check after run graph] input " << input->fullname_with_scope()
+                 << ", output device addr: " << output_addr->GetPtr() << ", debug string:" << tensor->ToStringRepr();
   }
 
   auto graph_outputs = common::AnfAlgo::GetAllOutputWithIndex(graph->output());
@@ -652,7 +652,11 @@ bool GeGraphExecutor::RunGraph(const FuncGraphPtr &graph, const std::vector<tens
   return true;
 }
 
-bool GeDeviceContext::PartitionGraph(const FuncGraphPtr &func_graph) const { return true; }
+bool GeDeviceContext::PartitionGraph(const FuncGraphPtr &func_graph) const {
+  auto context_ptr = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context_ptr);
+  return context_ptr->get_param<bool>(MS_CTX_IS_MULTI_GRAPH_SINK);
+}
 
 RunMode GeDeviceContext::GetRunMode(const FuncGraphPtr &func_graph) const { return RunMode::kGraphMode; }
 

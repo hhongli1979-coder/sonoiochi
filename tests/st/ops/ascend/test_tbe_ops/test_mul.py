@@ -20,7 +20,7 @@ from mindspore import Tensor
 from mindspore.common.api import jit
 from mindspore.ops import operations as P
 
-context.set_context(device_target="Ascend")
+context.set_context(mode=context.GRAPH_MODE, device_target="Ascend", save_graphs=2, save_graphs_path="ms-graphs")
 
 
 class Net(nn.Cell):
@@ -28,18 +28,21 @@ class Net(nn.Cell):
         super(Net, self).__init__()
         self.mul = P.Mul()
 
-    @jit
+    # @jit
     def construct(self, x1, x2):
         return self.mul(x1, x2)
 
 
-arr_x1 = np.random.randn(3, 4).astype(np.float32)
-arr_x2 = np.random.randn(3, 4).astype(np.float32)
+arr_x1 = np.random.randn(2, 3).astype(np.float32)
+arr_x2 = np.random.randn(2, 3).astype(np.float32)
 
 
 def test_net():
     mul = Net()
     output = mul(Tensor(arr_x1), Tensor(arr_x2))
+    print("=============output========")
     print(arr_x1)
     print(arr_x2)
     print(output.asnumpy())
+
+test_net()
