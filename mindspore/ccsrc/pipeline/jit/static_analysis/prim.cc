@@ -2471,7 +2471,7 @@ class PyInterpretEvaluator : public TransitionPrimEvaluator {
     if (non_const_err_) {  // Would convert PyInterpret to PyExecute then.
       ShapeVector shp;
       (void)shp.emplace_back(Shape::kShapeDimAny);
-      AbstractBasePtr res = std::make_shared<AbstractTensor>(kInt32, std::make_shared<Shape>(shp));
+      AbstractBasePtr res = std::make_shared<AbstractAny>();
       auto infer_result = std::make_shared<EvalResult>(res, std::make_shared<AttrValueMap>());
       evaluator_cache_mgr_->SetValue(args_abs_list, infer_result);
       return infer_result;

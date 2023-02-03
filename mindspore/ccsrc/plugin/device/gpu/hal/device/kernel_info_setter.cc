@@ -650,7 +650,12 @@ std::pair<std::string, ExceptionType> SetKernelInfoWithMsg(const CNodePtr &kerne
   size_t input_num = common::AnfAlgo::GetInputTensorNum(kernel_node);
   for (size_t input_index = 0; input_index < input_num; ++input_index) {
     inputs_format.emplace_back(kOpFormat_DEFAULT);
-    inputs_type.push_back(common::AnfAlgo::GetPrevNodeOutputInferDataType(kernel_node, input_index));
+    auto type_id = common::AnfAlgo::GetPrevNodeOutputInferDataType(kernel_node, input_index);
+    if(type_id == kMetaTypeAnything){
+     inputs_type.push_back(kNumberTypeFloat32);
+    }else {
+      inputs_type.push_back(common::AnfAlgo::GetPrevNodeOutputInferDataType(kernel_node, input_index));
+    }
   }
 
   std::vector<std::string> outputs_format;

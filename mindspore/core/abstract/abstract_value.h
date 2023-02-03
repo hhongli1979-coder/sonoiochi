@@ -1667,6 +1667,7 @@ class MS_CORE_API AbstractMapTensor final : public AbstractBase {
   // The value shape.
   ShapePtr value_shape_;
 };
+using AbstractMapTensorPtr = std::shared_ptr<AbstractMapTensor>;
 
 class AbstractAny final : public AbstractBase {
  public:
@@ -1678,7 +1679,8 @@ class AbstractAny final : public AbstractBase {
   std::string ToString() const override { return "Anything"; };
   AbstractBasePtr Clone() const override { return std::make_shared<AbstractAny>(); };
 };
-using AbstractMapTensorPtr = std::shared_ptr<AbstractMapTensor>;
+
+using AbstractAnyPtr = std::shared_ptr<AbstractAny>;
 
 MS_CORE_API std::string ExtractLoggingInfo(const std::string &info);
 

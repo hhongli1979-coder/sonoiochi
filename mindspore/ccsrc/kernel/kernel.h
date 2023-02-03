@@ -232,6 +232,10 @@ struct ListInfo {
 struct TupleInfo {
   abstract::AbstractTuplePtr base_;
 };
+
+struct AnyInfo {
+  abstract::AbstractAnyPtr base_;
+};
 using TensorInfoPtr = std::shared_ptr<TensorInfo>;
 using BaseOperatorPtr = std::shared_ptr<ops::BaseOperator>;
 
@@ -255,7 +259,7 @@ class BACKEND_EXPORT KernelTensor {
     return Format::DEFAULT_FORMAT;
   }
   TypeId GetMetaType() const { return meta_type_; }
-  std::variant<TensorInfo, ScalarInfo, TupleInfo, ListInfo> GetMeta() const { return meta_; }
+  std::variant<TensorInfo, ScalarInfo, TupleInfo, ListInfo, AnyInfo> GetMeta() const { return meta_; }
   // If real type is not a list or tuple tensor, it will return kTypeUnknown.
   std::vector<TypeId> GetListOrTupleDtype() const;
   // If real type is not a single shape vector, it will return empty.
@@ -294,6 +298,11 @@ class BACKEND_EXPORT KernelTensor {
     meta_type_ = kObjectTypeList;
     meta_ = info;
   }
+
+  void SetAnyInfo(const AnyInfo &info) {
+    meta_ = info;
+    meta_type_ = kMetaTypeAnything;
+  }
   // deprecated field for dynamic shape
   const ShapeVector &GetDeviceShapeAdaptively() const;
   void SetDeviceShapeAdaptively(const ShapeVector &device_shape_adaptively);
@@ -301,7 +310,7 @@ class BACKEND_EXPORT KernelTensor {
  private:
   TypeId meta_type_{kObjectTypeTensorType};
   // meta is a type-safe union of TensorInfo, ScalarInfo, TupleInfo, ListInfo.
-  std::variant<TensorInfo, ScalarInfo, TupleInfo, ListInfo> meta_{TensorInfo()};
+  std::variant<TensorInfo, ScalarInfo, TupleInfo, ListInfo, AnyInfo> meta_{TensorInfo()};
   AddressPtr data_{nullptr};       // Device data address.
   AddressPtr host_data_{nullptr};  // Host data address.
   string GetAbstractName() const;

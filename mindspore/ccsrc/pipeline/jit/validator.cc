@@ -128,7 +128,7 @@ void ValidateAbstract(const AnfNodePtr &node) {
                            abstract->isa<AbstractTensor>() || abstract->isa<AbstractRowTensor>() ||
                            abstract->isa<AbstractRefTensor>() || abstract->isa<AbstractMapTensor>() ||
                            abstract->isa<abstract::AbstractNone>() || abstract->isa<abstract::AbstractMonad>() ||
-                           abstract->isa<abstract::AbstractScript>();
+                           abstract->isa<abstract::AbstractScript>() || abstract->isa<abstract::AbstractAny>();
   if (is_legal_abstract) {
     return;
   }
