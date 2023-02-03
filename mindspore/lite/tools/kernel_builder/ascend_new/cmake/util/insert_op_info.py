@@ -5,6 +5,7 @@ Copyright (c) Huawei Technologies Co., Ltd. 2020-2021. All rights reserved.
 """
 import json
 import os
+import stat
 import sys
 
 if __name__ == '__main__':
@@ -29,5 +30,7 @@ if __name__ == '__main__':
             print('insert op:[', k, '] success')
         all_operators[k] = insert_operator[k]
 
-    with open(sys.argv[2], 'w') as json_file:
+    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL
+    modes = stat.S_IWUSR | stat.S_IRUSR
+    with os.fdopen(os.open(sys.argv[2], flags, modes), 'w') as json_file:
         json_file.write(json.dumps(all_operators, indent=4))

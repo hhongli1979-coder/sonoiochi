@@ -138,10 +138,12 @@ def check_attr_dict(attr_dict, is_valid, attr):
     param_type = attr_dict.get("paramType")
     if attr_type is None or value is None:
         is_valid = False
-        print("If attr.list is exist, {0}.type and {0}.value is required".format(attr))
+        print(
+            "If attr.list is exist, {0}.type and {0}.value is required".format(attr))
     if param_type and param_type not in ATTR_PARAMTYPE_LIST:
         is_valid = False
-        print("{0}.paramType only support {1}.".format(attr, ATTR_PARAMTYPE_LIST))
+        print("{0}.paramType only support {1}.".format(
+            attr, ATTR_PARAMTYPE_LIST))
     if attr_type and attr_type not in ATTR_TYPE_LIST:
         is_valid = False
         print("{0}.type only support {1}.".format(attr, ATTR_TYPE_LIST))
@@ -170,7 +172,8 @@ def check_attr(op_dict, is_valid):
                     is_valid = check_attr_dict(attr_dict, is_valid, attr)
                 else:
                     is_valid = False
-                    print("%s is required in .ini file, when attr.list is %s!" % (attr, attr_list_str))
+                    print("%s is required in .ini file, when attr.list is %s!" % (
+                        attr, attr_list_str))
     return is_valid
 
 
@@ -215,11 +218,13 @@ def check_type_format(op_info, is_valid, op_info_key):
         for op_format in op_info_format:
             if op_format.strip() not in FORMAT_LIST:
                 is_valid = False
-                print("{0}.format not support {1}.".format(op_info_key, op_format))
+                print("{0}.format not support {1}.".format(
+                    op_info_key, op_format))
     if op_info_dtype_num > 0 and op_info_format_num > 0:
         if op_info_dtype_num != op_info_format_num:
             is_valid = False
-            print("The number of {0}.dtype not match the number of {0}.format.".format(op_info_key))
+            print("The number of {0}.dtype not match the number of {0}.format.".format(
+                op_info_key))
     return is_valid
 
 
@@ -251,14 +256,15 @@ def check_op_info(tbe_ops):
                     is_valid = False
                 else:
                     if not op_input_info["paramType"] in param_type_valid_value:
-                        print("op: " + op_key + " " + op_info_key + \
+                        print("op: " + op_key + " " + op_info_key +
                               " paramType not valid, valid key:[dynamic, "
                               "optional, required]")
                         is_valid = False
-                is_valid = check_type_format(op_input_info, is_valid, op_info_key)
+                is_valid = check_type_format(
+                    op_input_info, is_valid, op_info_key)
             if op_info_key.startswith("output"):
                 op_input_info = op_dict[op_info_key]
-                missing_keys=[]
+                missing_keys = []
                 for required_op_input_info_key in required_op_output_info_keys:
                     if not required_op_input_info_key in op_input_info:
                         missing_keys.append(required_op_input_info_key)
@@ -272,7 +278,8 @@ def check_op_info(tbe_ops):
                               " paramType not valid, valid key:[dynamic, "
                               "optional, required]")
                         is_valid = False
-                is_valid = check_type_format(op_input_info, is_valid, op_info_key)
+                is_valid = check_type_format(
+                    op_input_info, is_valid, op_info_key)
         is_valid = check_attr(op_dict, is_valid)
         is_valid = check_bool_flag(op_dict, is_valid)
     print("==============check valid for ops info end================\n\n")
@@ -288,8 +295,10 @@ def write_json_file(tbe_ops_info, json_file_path):
     json_file_path: json file path
     ----------------
     """
+    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL
+    modes = stat.S_IWUSR | stat.S_IRUSR
     json_file_real_path = os.path.realpath(json_file_path)
-    with open(json_file_real_path, "w") as file_path:
+    with os.fdopen(os.open(json_file_real_path, flags, modes), "w") as file_path:
         # Only the owner and group have rights
         os.chmod(json_file_real_path, stat.S_IWGRP + stat.S_IWUSR + stat.S_IRGRP
                  + stat.S_IRUSR)
