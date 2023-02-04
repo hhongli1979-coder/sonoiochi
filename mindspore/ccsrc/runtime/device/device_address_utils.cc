@@ -289,6 +289,41 @@ void DeviceAddressUtils::CreateKernelOutputDeviceAddress(const DeviceContext *de
   }
 }
 
+vector<device::DeviceAddressPtr> DeviceAddressUtils::CreateGraphOutputDeviceAddress(
+  const OpCompilerInfoPtr &op_compiler_info) {
+  MS_LOG(DEBUG) << "CreateGraphOutputDeviceAddress";
+  MS_EXCEPTION_IF_NULL(op_compiler_info);
+  const auto &graph = op_compiler_info->graph_;
+  MS_EXCEPTION_IF_NULL(graph);
+  auto device_context = op_compiler_info->device_context_;
+  MS_EXCEPTION_IF_NULL(device_context);
+  const auto &output_nodes = op_compiler_info->graph_output_nodes_;
+  auto outputs_address = op_compiler_info->outputs_;
+  if (outputs_address.size() != output_nodes.size()) {
+    MS_LOG(EXCEPTION) << "outputs_address size:" << outputs_address.size()
+                      << ",not equal to output_nodes size:" << output_nodes.size();
+  }
+  vector<device::DeviceAddressPtr> real_output_address_list;
+  for (size_t i = 0; i < output_nodes.size(); ++i) {
+    if (outputs_address[i]->GetPtr() == nullptr) {
+      auto output_node = output_nodes[i].first;
+      auto index = output_nodes[i].second;
+
+      auto address_size = AnfAlgo::GetOutputTensorMemSize(output_node, index);
+      auto output_format = AnfAlgo::GetOutputFormat(output_node, index);
+      auto output_type = AnfAlgo::GetOutputDeviceDataType(output_node, index);
+      auto device_address = device_context->device_res_manager_->CreateDeviceAddress(
+        nullptr, address_size, output_format, output_type, trans::GetRuntimePaddingShape(output_node, index));
+      MS_LOG(DEBUG) << "Create addr for node:" << common::AnfAlgo::GetNodeDebugString(output_node)
+                    << " addr:" << device_address;
+      real_output_address_list.emplace_back(device_address);
+    } else {
+      real_output_address_list.emplace_back(outputs_address[i]);
+    }
+  }
+  return real_output_address_list;
+}
+
 void DeviceAddressUtils::CreateKernelWorkspaceDeviceAddress(const DeviceContext *device_context,
                                                             const KernelGraphPtr &graph) {
   MS_EXCEPTION_IF_NULL(device_context);
@@ -429,6 +464,21 @@ void DeviceAddressUtils::UpdateDeviceAddressForRefNode(const KernelGraphPtr &gra
       }
     }
   }
+}
+
+device::DeviceAddressPtr DeviceAddressUtils::CloneEmptyDeviceAddress(const device::DeviceAddressPtr &old_device_address,
+                                                                     const DeviceContext *device_context) {
+  MS_EXCEPTION_IF_NULL(old_device_address);
+  MS_EXCEPTION_IF_NULL(device_context);
+  auto new_device_address = device_context->device_res_manager_->CreateDeviceAddress(
+    nullptr, old_device_address->GetSize(), old_device_address->format(), old_device_address->type_id(),
+    old_device_address->host_shape());
+  MS_EXCEPTION_IF_NULL(new_device_address);
+  new_device_address->set_original_ref_count(old_device_address->original_ref_count());
+  new_device_address->ResetRefCount();
+  auto node = old_device_address->GetNodeIndex();
+  new_device_address->SetNodeIndex(node.first, node.second);
+  return new_device_address;
 }
 }  // namespace runtime
 }  // namespace mindspore

@@ -18,6 +18,7 @@
 #define MINDSPORE_MINDSPORE_CCSRC_RUNTIME_RUN_OP_RUN_OP_HELPER_H_
 
 #include <vector>
+#include "runtime/pynative/op_compiler.h"
 #include "backend/common/session/kernel_graph.h"
 #include "runtime/hardware/device_context.h"
 
@@ -30,5 +31,7 @@ void RunSingleOpGraph(const KernelGraphPtr &graph, const std::vector<tensor::Ten
                       const device::DeviceContext *device_context);
 void RunSingleOpGraphDynamic(const KernelGraphPtr &graph, const std::vector<tensor::TensorPtr> &input_tensors,
                              const device::DeviceContext *device_context, bool is_gradient_out);
+void RunSingleOpDynamic(const session::BackendOpRunInfoPtr &op_run_info, const OpCompilerInfoPtr &op_compiler_info,
+                        vector<device::DeviceAddressPtr> *device_address_list);
 }  // namespace mindspore::runtime
 #endif  // MINDSPORE_MINDSPORE_CCSRC_RUNTIME_RUN_OP_RUN_OP_HELPER_H_
