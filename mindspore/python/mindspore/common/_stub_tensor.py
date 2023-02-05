@@ -86,6 +86,13 @@ class StubTensor(Tensor):
         self.stub_sync()
         return super().has_init
 
+    @property
+    def adapter_flag(self):
+        """adapter_flag stub."""
+        if self.stub:
+            return False
+        return super().adapter_flag
+
     def stub_sync(self):
         """data sync to get real tensor"""
         if self.stub:
