@@ -106,6 +106,13 @@ class StubTensor(Tensor):
         """
         return self.ndim
 
+    def dim(self):
+        r"""
+        Alias for :func:`mindspore.Tensor.ndim`.
+        """
+        return self.ndim
+
+
     def asnumpy(self):
         """api stub."""
         self.stub_sync()
