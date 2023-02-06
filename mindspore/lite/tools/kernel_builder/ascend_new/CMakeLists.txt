@@ -46,8 +46,8 @@ if(EXISTS "${CMAKE_SOURCE_DIR}/tbe")
     add_subdirectory(tbe)
 endif()
 
-if (UNIX)
-    if (NOT "x$ENV{ADD_TESTCASE}" STREQUAL "x")
+if(UNIX)
+    if(NOT "x$ENV{ADD_TESTCASE}" STREQUAL "x")
       # add testcases subdirectory
       if(IS_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/testcases")
         add_subdirectory(testcases)
@@ -79,9 +79,9 @@ endif()
 if(IS_DIRECTORY "${CMAKE_SOURCE_DIR}/framework/tf_plugin")
     set(ALL_MODULES ${ALL_MODULES} ${TF_PLUGIN_TARGET})
 endif()
-if (IS_DIRECTORY "${CMAKE_SOURCE_DIR}/framework/tf_scope_fusion_pass")
+if(IS_DIRECTORY "${CMAKE_SOURCE_DIR}/framework/tf_scope_fusion_pass")
     set(ALL_MODULES ${ALL_MODULES} ${TF_SCOPE_FUSION_PASS_TARGET})
-endif ()
+endif()
 if(IS_DIRECTORY "${CMAKE_SOURCE_DIR}/framework/onnx_plugin")
    set(ALL_MODULES ${ALL_MODULES} ${ONNX_PLUGIN_TARGET})
 endif()
@@ -109,6 +109,8 @@ endif()
 add_custom_command(TARGET ${RUN_TARGET}
         PRE_BUILD
         COMMAND chmod u+x ./makepkg/*.sh
-        COMMAND ${CMAKE_SOURCE_DIR}/cmake/util/makeself/makeself.sh --gzip --complevel 4 --nomd5 --sha256 ./makepkg ${RUN_TARGET} "version:1.0" ./install.sh
+        COMMAND ${CMAKE_SOURCE_DIR}/cmake/util/makeself/makeself.sh 
+                    --gzip --complevel 4 --nomd5 --sha256 
+                    ./makepkg ${RUN_TARGET} "version:1.0" ./install.sh
         )
 

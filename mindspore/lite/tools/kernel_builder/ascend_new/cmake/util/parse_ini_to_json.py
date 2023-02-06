@@ -66,16 +66,16 @@ def check_file_size(input_file):
         print('[WARN] The size of %s exceeds 10MB, it may take more time to run, please wait.' % input_file)
 
 
-def parse_ini_to_obj(ini_file, tbe_ops_info):
+def parse_ini_to_obj(ini_file_path, tbe_ops_info):
     """
     parse ini file to json obj
     Parameters:
     ----------------
-    ini_file:ini file path
+    ini_file_path:ini file path
     tbe_ops_info:ops_info
     ----------------
     """
-    with open(ini_file) as ini_file:
+    with open(ini_file_path) as ini_file:
         lines = ini_file.readlines()
         op_dict = {}
         op_name = ""
@@ -250,7 +250,7 @@ def check_op_info(tbe_ops):
                 for required_op_input_info_key in required_op_input_info_keys:
                     if not required_op_input_info_key in op_input_info:
                         missing_keys.append(required_op_input_info_key)
-                if len(missing_keys) > 0:
+                if missing_keys:
                     print("op: " + op_key + " " + op_info_key + " missing: " +
                           ",".join(missing_keys))
                     is_valid = False
@@ -268,7 +268,7 @@ def check_op_info(tbe_ops):
                 for required_op_input_info_key in required_op_output_info_keys:
                     if not required_op_input_info_key in op_input_info:
                         missing_keys.append(required_op_input_info_key)
-                if len(missing_keys) > 0:
+                if missing_keys:
                     print("op: " + op_key + " " + op_info_key + " missing: " +
                           ",".join(missing_keys))
                     is_valid = False
@@ -337,7 +337,7 @@ if __name__ == '__main__':
         if arg.endswith("json"):
             output_file_path = arg
 
-    if len(ini_file_path_list) == 0:
+    if not ini_file_path_list:
         ini_file_path_list.append("tbe_ops_info.ini")
 
     if not parse_ini_to_json(ini_file_path_list, output_file_path):

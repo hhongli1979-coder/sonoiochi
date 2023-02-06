@@ -92,7 +92,7 @@ def check_custom_op_opinfo(required_custom_op_info_keys, ops, op_key):
     for required_op_info_key in required_custom_op_info_keys:
         if required_op_info_key not in op_info:
             missing_keys.append(required_op_info_key)
-    if len(missing_keys) > 0:
+    if missing_keys:
         print("op: " + op_key + " opInfo missing: " + ",".join(missing_keys))
         raise KeyError("Check opInfo failed!")
 
@@ -125,7 +125,7 @@ def check_op_opinfo(required_op_info_keys, required_custom_op_info_keys,
     for required_op_info_key in required_op_info_keys:
         if required_op_info_key not in op_info:
             missing_keys.append(required_op_info_key)
-    if len(missing_keys) > 0:
+    if missing_keys:
         print("op: " + op_key + " opInfo missing: " + ",".join(missing_keys))
         raise KeyError("Check opInfo required key failed.")
     if op_info["opKernelLib"] == "CUSTAICPUKernel":
@@ -266,7 +266,7 @@ if __name__ == '__main__':
         if arg.endswith("json"):
             OUTPUT = arg
 
-    if len(ini_file_paths) == 0:
+    if not ini_file_paths:
         ini_file_paths.append("tf_kernel.ini")
 
     if not parse_ini_to_json(ini_file_paths, OUTPUT):

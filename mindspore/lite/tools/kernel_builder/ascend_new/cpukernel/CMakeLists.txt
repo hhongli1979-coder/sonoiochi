@@ -13,18 +13,18 @@ add_compile_options(
     )
 
 #Specify cross compiler
-if (LMIX)
+if(LMIX)
         add_definitions(-D_GLIBCXX_USE_CXX11_ABI=1)
         set(CMAKE_CXX_COMPILER ${TOOLCHAIN_DIR}-g++)
         set(CMAKE_C_COMPILER   ${TOOLCHAIN_DIR}-gcc)
 else()
-    if (NOT "x${TOOLCHAIN_DIR}" STREQUAL "x")
-        if (NOT IS_DIRECTORY ${TOOLCHAIN_DIR})
+    if(NOT "x${TOOLCHAIN_DIR}" STREQUAL "x")
+        if(NOT IS_DIRECTORY ${TOOLCHAIN_DIR})
             message(FATAL_ERROR "specify cross compile toolchain directory(${TOOLCHAIN_DIR}) is not exist")
         endif()
     endif()
     message(STATUS "TOOLCHAIN_DIR=${TOOLCHAIN_DIR}")
-    if (MINRC)
+    if(MINRC)
         add_definitions(-D_GLIBCXX_USE_CXX11_ABI=0)
         set(CMAKE_C_COMPILER ${TOOLCHAIN_DIR}/bin/aarch64-linux-gnu-gcc)
         set(CMAKE_CXX_COMPILER ${TOOLCHAIN_DIR}/bin/aarch64-linux-gnu-g++)
@@ -46,15 +46,15 @@ macro(GEN_OPS_INFO_FILE op_type output_dir output_file_name_prefix)
             OUTPUT_VARIABLE SUB_DIRS)
     string(REPLACE "\n" ";" SUB_DIRS ${SUB_DIRS})
     foreach(SUB_DIR ${SUB_DIRS})
-        if (IS_DIRECTORY ${INI_PATH}/${SUB_DIR})
+        if(IS_DIRECTORY ${INI_PATH}/${SUB_DIR})
             execute_process(COMMAND find ${INI_PATH}/${SUB_DIR} -name "*.ini"
                     OUTPUT_VARIABLE INI_FILES)
-            if (NOT "x${INI_FILES}" STREQUAL "x")
+            if(NOT "x${INI_FILES}" STREQUAL "x")
                 string(REPLACE "\n" "\t" INI_FILES ${INI_FILES})
             endif()
             #string(REPLACE "\n" "\t" INI_FILES ${INI_FILES})
             set(output_file_name ${output_file_name_prefix}_aicpu_kernel.json)
-            if (NOT "x${INI_FILES}" STREQUAL "x")
+            if(NOT "x${INI_FILES}" STREQUAL "x")
                 add_custom_command(OUTPUT ${output_file_name}
                         COMMAND echo "python3 ${AICPU_INI_2_JSON_PY} ${INI_FILES} ${output_dir}/${output_file_name}"
                         COMMAND mkdir -p ${output_dir}
@@ -64,12 +64,12 @@ macro(GEN_OPS_INFO_FILE op_type output_dir output_file_name_prefix)
             else()
                 message(STATUS "ini file not exists.")
                 execute_process(COMMAND mkdir -p ${output_dir})
-            endif ()
+            endif()
         endif()
     endforeach()
-endmacro(GEN_OPS_INFO_FILE)
+endmacro()
 
-if (NOT IS_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/op_info_cfg/aicpu_kernel)
+if(NOT IS_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/op_info_cfg/aicpu_kernel)
     add_custom_target(${AICPU_CONFIG_JSON_TARGET}
             COMMAND echo "can not find directory ${CMAKE_CURRENT_SOURCE_DIR}/op_info_cfg/aicpu_kernel")
     return(0)
@@ -77,10 +77,10 @@ endif()
 
 set(OUTPUT_FILES "")
 
-if (UNIX)
+if(UNIX)
     GEN_OPS_INFO_FILE("" ${AICPU_OP_INFO_CFG_OUT_DIR} cust)
 
-    if ("x${OUTPUT_FILES}" STREQUAL "x")
+    if("x${OUTPUT_FILES}" STREQUAL "x")
         add_custom_target(${AICPU_CONFIG_JSON_TARGET}
                 COMMAND echo "can not find ini file in ${CMAKE_CURRENT_SOURCE_DIR}/aicpu.")
         return(0)
@@ -100,7 +100,7 @@ macro(SUBDIRLIST current_dir)
             LIST(APPEND SUB_DIR_LIST ${child})
         endif()
     endforeach()
-endmacro(SUBDIRLIST)
+endmacro()
 
 # set compile option -std=c++11
 set(CMAKE_CXX_STANDARD 11)
@@ -121,7 +121,7 @@ if("x${ASCEND_OPP_PATH}" STREQUAL "x")
         message(FATAL_ERROR "ENV ASCEND_OPP_PATH is not set")
 endif()
 
-if (UNIX)
+if(UNIX)
     set(ASCEND_AICPU_PATH $ENV{ASCEND_AICPU_PATH})
     if("x${ASCEND_AICPU_PATH}" STREQUAL "x")
             message(FATAL_ERROR "ENV ASCEND_AICPU_PATH is not set")
@@ -142,7 +142,8 @@ set(AICPU_SOC_VERSION $ENV{AICPU_SOC_VERSION})
 message(STATUS "AICPU_SOC_VERSION=${AICPU_SOC_VERSION}")
 
 set(AICPU_OPP_PATH Ascend)
-if((AICPU_SOC_VERSION STREQUAL Ascend310) OR (AICPU_SOC_VERSION STREQUAL Ascend310P) OR (AICPU_SOC_VERSION STREQUAL Ascend310RC) OR (AICPU_SOC_VERSION STREQUAL Ascend910))
+if((AICPU_SOC_VERSION STREQUAL Ascend310) OR (AICPU_SOC_VERSION STREQUAL Ascend310P) 
+    OR (AICPU_SOC_VERSION STREQUAL Ascend310RC) OR (AICPU_SOC_VERSION STREQUAL Ascend910))
 set(AICPU_OPP_PATH ${AICPU_SOC_VERSION})
 endif()
 
@@ -156,7 +157,8 @@ if(EXISTS "${ASCEND_AICPU_PATH}/opp/built-in/op_impl/aicpu/aicpu_kernel/lib/${AI
         -Wl,--exclude-libs=libascend_protobuf.a
     )
 else()
-    message(FATAL_ERROR "Can not find libascend_protobuf.a in environment. Please check whether the path of libascend_protobuf.a is correct or not")
+    message(FATAL_ERROR "Can not find libascend_protobuf.a in environment. 
+            Please check whether the path of libascend_protobuf.a is correct or not")
 endif()
 
 if(EXISTS "${ASCEND_AICPU_PATH}/opp/built-in/op_impl/aicpu/aicpu_kernel/lib/${AICPU_OPP_PATH}/libcpu_kernels_context.a")
@@ -179,7 +181,10 @@ else()
             -Wl,--no-whole-archive
         )
     else()
-        message(FATAL_ERROR "Can not find libcpu_kernels_context.a or libcpu_kernels_context.so in environment. Please check whether the path of libcpu_kernels_context.a or libcpu_kernels_context.so is correct or not")
+        message(FATAL_ERROR "Can not find libcpu_kernels_context.a 
+                            or libcpu_kernels_context.so in environment. 
+                            Please check whether the path of libcpu_kernels_context.a 
+                            or libcpu_kernels_context.so is correct or not")
     endif()
 endif()
 
