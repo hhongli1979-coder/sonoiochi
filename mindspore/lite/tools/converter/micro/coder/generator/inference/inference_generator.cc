@@ -21,8 +21,8 @@
 #include "coder/opcoders/parallel.h"
 
 namespace mindspore::lite::micro {
-void InferenceGenerator::CodeNetExecuteFunc(std::ofstream &ofs) {
-  ofs << "void Execute(bool train_mode) {\n";
+void InferenceGenerator::CodeNetExecuteFunc(std::ofstream &ofs, int marker) {
+  ofs << "void Execute" << marker << "(bool train_mode) {\n";
   if (config_->support_parallel()) {
     ofs << "  " << gThreadNum << " = GetCurrentThreadNum();\n";
     ofs << "  SetSpinCountMaxValue();\n";
@@ -52,14 +52,14 @@ int InferenceGenerator::CodeNetHFile() {
   return RET_OK;
 }
 
-int InferenceGenerator::CodeNetCFile() {
+int InferenceGenerator::CodeNetCFile(int marker) {
   std::string net_impl_file = net_src_file_path_ + net_src_cfile_;
   std::ofstream ofs(net_impl_file);
   MS_CHECK_TRUE(!ofs.bad(), "filed to open file");
   MS_LOG(INFO) << "write " << net_impl_file;
   CodeCommonNetC(ofs);
   CodeCopyOutputsImplement(ofs, ctx_);
-  CodeNetExecuteFunc(ofs);
+  CodeNetExecuteFunc(ofs, marker);
   ofs.close();
   return RET_OK;
 }
