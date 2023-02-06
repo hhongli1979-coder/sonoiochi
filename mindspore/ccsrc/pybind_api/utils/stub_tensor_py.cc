@@ -60,7 +60,8 @@ py::object StubNode::GetDtype() { return py::cast(GetTypePtr()); }
 
 py::object StubOutConverter::Convert(const abstract::AbstractBasePtr &abs, const ValuePtr &value) {
   py::object result;
-  if (abs->isa<abstract::AbstractTensor>()) {
+  if (abs->isa<abstract::AbstractTensor>() || (value && value->isa<tensor::Tensor>())) {
+    // In `TensorArray` case, abstract is AbstractScalar and value is Tensor.
     result = ConvertTensor(abs->cast<abstract::AbstractTensorPtr>(), value);
     root_type_ = static_cast<int>(StubNode::TENSOR);
   } else if (abs->isa<abstract::AbstractTuple>()) {
