@@ -37,6 +37,7 @@
 #include "coder/opcoders/kernel_registry.h"
 
 namespace mindspore::lite::micro {
+static int marker = 0;
 int WriteContentToFile(const std::string &file, const std::string &content) {
   std::ofstream of(file);
   if (of.bad()) {
@@ -394,12 +395,13 @@ int Generator::CodeRegKernelHFile() {
 
 int Generator::GenerateCode() {
   MS_CHECK_RET_CODE(CodeNetHFile(), "code net h file failed.");
-  MS_CHECK_RET_CODE(CodeNetCFile(), "code net c file failed.");
+  MS_CHECK_RET_CODE(CodeNetCFile(marker), "code net c file failed.");
   MS_CHECK_RET_CODE(CodeWeightFile(), "code weight file failed.");
   MS_CHECK_RET_CODE(CodeSourceCMakeFile(), "code net cmake file failed.");
   MS_CHECK_RET_CODE(CodeStaticContent(), "code static content failed.");
   MS_CHECK_RET_CODE(CodeMSModelImplement(), "code session file failed.");
   MS_CHECK_RET_CODE(CodeRegKernelHFile(), "code registered kernel header file failed.");
+  marker++;
   return RET_OK;
 }
 }  // namespace mindspore::lite::micro
