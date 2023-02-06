@@ -19,6 +19,7 @@
 #include <string>
 #include <functional>
 #include <memory>
+#include <utility>
 
 #include "pybind11/pybind11.h"
 #include "base/base.h"
@@ -26,6 +27,7 @@
 #include "ir/tensor.h"
 #include "mindapi/base/shape_vector.h"
 #include "abstract/abstract_value.h"
+#include "base/base_ref.h"
 
 namespace mindspore {
 namespace py = pybind11;
@@ -59,15 +61,23 @@ class StubOutConverter {
  public:
   StubOutConverter() {}
   ~StubOutConverter() {}
-  py::object Convert(const abstract::AbstractBasePtr &abs, const ValuePtr &value = nullptr);
+  py::object Convert(const abstract::AbstractBasePtr &abs, VectorRef &stub_outputs, const ValuePtr &value = nullptr);
   int GetRootType() { return root_type_; }
 
  private:
-  py::object ConvertTensor(const abstract::AbstractTensorPtr &tensor_abs, const ValuePtr &value);
+  py::object ConvertTensor(const abstract::AbstractTensorPtr &tensor_abs, VectorRef &stub_outputs, const ValuePtr &value);
   py::object ConvertScalar(const abstract::AbstractBasePtr &scalar_abs);
-  py::object ConvertTuple(const abstract::AbstractTuplePtr &seq_abs, const ValuePtr &value);
-  py::object ConvertList(const abstract::AbstractListPtr &seq_abs, const ValuePtr &value);
+  py::object ConvertTuple(const abstract::AbstractTuplePtr &seq_abs, VectorRef &stub_outputs, const ValuePtr &value);
+  py::object ConvertList(const abstract::AbstractListPtr &seq_abs, VectorRef &stub_outputs, const ValuePtr &value);
   int root_type_{static_cast<int>(StubNode::NOT_SUPPORT)};
+};
+
+class StubWrapper : public Base {
+ public:
+  StubWrapper(StubNodePtr stub_node) : stub_node_(std::move(stub_node)) {}
+
+ private:
+  StubNodePtr stub_node_;
 };
 
 using StubOutConverterPtr = std::shared_ptr<StubOutConverter>;

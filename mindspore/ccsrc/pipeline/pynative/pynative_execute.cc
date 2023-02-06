@@ -95,10 +95,10 @@ py::object PyNativeExecutor::RunOpAsync(const py::args &args) const {
   const auto &adapter = prim.cast<PrimitivePyAdapterPtr>();
   auto run_args = py::make_tuple(prim, adapter->name(), input_args);
   FrontendOpRunInfoPtr op_run_info = forward_executor()->GenerateOpRunInfo(run_args);
-  PyNativeExecutorTry(forward_executor()->RunOpS, op_run_info);
   auto converter = std::make_shared<StubOutConverter>();
-  auto ret_obj = converter->Convert(op_run_info->base_op_run_info.abstract, op_run_info->out_value);
+  auto ret_obj = converter->Convert(op_run_info->base_op_run_info.abstract, op_run_info->stub_outputs, op_run_info->out_value);
   auto ret_type = converter->GetRootType();
+  PyNativeExecutorTry(forward_executor()->RunOpSAsync, op_run_info);
   return py::make_tuple(ret_type, ret_obj);
 }
 

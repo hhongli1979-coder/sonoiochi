@@ -24,6 +24,7 @@ enum TaskType {
   kOpRunTask,
   kOpBuildTask,
   kBpropTask,
+  kForwardTask,
   kExitTask,
 };
 class AsyncTask {

@@ -58,16 +58,17 @@ py::object StubNode::GetShape() {
 
 py::object StubNode::GetDtype() { return py::cast(GetTypePtr()); }
 
-py::object StubOutConverter::Convert(const abstract::AbstractBasePtr &abs, const ValuePtr &value) {
+py::object StubOutConverter::Convert(const abstract::AbstractBasePtr &abs, VectorRef &stub_outputs,
+                                     const ValuePtr &value) {
   py::object result;
   if (abs->isa<abstract::AbstractTensor>()) {
-    result = ConvertTensor(abs->cast<abstract::AbstractTensorPtr>(), value);
+    result = ConvertTensor(abs->cast<abstract::AbstractTensorPtr>(), stub_outputs, value);
     root_type_ = static_cast<int>(StubNode::TENSOR);
   } else if (abs->isa<abstract::AbstractTuple>()) {
-    result = ConvertTuple(abs->cast<abstract::AbstractTuplePtr>(), value);
+    result = ConvertTuple(abs->cast<abstract::AbstractTuplePtr>(), stub_outputs, value);
     root_type_ = static_cast<int>(StubNode::TUPLE);
   } else if (abs->isa<abstract::AbstractList>()) {
-    result = ConvertList(abs->cast<abstract::AbstractListPtr>(), value);
+    result = ConvertList(abs->cast<abstract::AbstractListPtr>(), stub_outputs, value);
     // Should we create StubNode::LIST? Otherwise, this list output will be cast to tuple in python.
     root_type_ = static_cast<int>(StubNode::TUPLE);
   } else if (abs->isa<abstract::AbstractScalar>() || abs->isa<abstract::AbstractType>() ||
@@ -81,14 +82,18 @@ py::object StubOutConverter::Convert(const abstract::AbstractBasePtr &abs, const
   return result;
 }
 
-py::object StubOutConverter::ConvertTensor(const abstract::AbstractTensorPtr &tensor_abs, const ValuePtr &value) {
+py::object StubOutConverter::ConvertTensor(const abstract::AbstractTensorPtr &tensor_abs, VectorRef &stub_outputs,
+                                           const ValuePtr &value) {
+  MS_EXCEPTION_IF_NULL(stub_outputs);
   auto stub = std::make_shared<StubNode>();
+  stub_outputs.emplace_back(std::make_shared<StubWrapper>(stub));
   stub->value = value;
   stub->abs = tensor_abs;
   return py::cast(stub);
 }
 
-py::object StubOutConverter::ConvertTuple(const abstract::AbstractTuplePtr &seq_abs, const ValuePtr &value) {
+py::object StubOutConverter::ConvertTuple(const abstract::AbstractTuplePtr &seq_abs, VectorRef &stub_outputs,
+                                          const ValuePtr &value) {
   auto elements = seq_abs->elements();
   py::tuple out(elements.size());
   MS_EXCEPTION_IF_NULL(value);
@@ -101,13 +106,16 @@ py::object StubOutConverter::ConvertTuple(const abstract::AbstractTuplePtr &seq_
     MS_LOG(EXCEPTION) << "value and abs size not match: value " << seq_value->size() << " vs abstract "
                       << seq_abs->size();
   }
+  VectorRef tuple_stub;
   for (size_t i = 0; i < elements.size(); ++i) {
-    out[i] = Convert(elements[i], seq_value->value()[i]);
+    out[i] = Convert(elements[i], tuple_stub, seq_value->value()[i]);
   }
+  stub_outputs.emplace_back(tuple_stub);
   return out;
 }
 
-py::object StubOutConverter::ConvertList(const abstract::AbstractListPtr &seq_abs, const ValuePtr &value) {
+py::object StubOutConverter::ConvertList(const abstract::AbstractListPtr &seq_abs, VectorRef &stub_outputs,
+                                         const ValuePtr &value) {
   auto elements = seq_abs->elements();
   MS_EXCEPTION_IF_NULL(value);
   if (!value->isa<ValueList>()) {
@@ -120,9 +128,12 @@ py::object StubOutConverter::ConvertList(const abstract::AbstractListPtr &seq_ab
                       << seq_abs->size();
   }
   py::list out(elements.size());
+
+  VectorRef tuple_stub;
   for (size_t i = 0; i < elements.size(); ++i) {
-    out[i] = Convert(elements[i], seq_value->value()[i]);
+    out[i] = Convert(elements[i], tuple_stub, seq_value->value()[i]);
   }
+  stub_outputs.emplace_back(tuple_stub);
   return out;
 }
 

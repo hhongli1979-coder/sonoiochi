@@ -23,6 +23,7 @@
 #include "include/common/utils/python_fallback_running.h"
 #include "backend/graph_compiler/transform.h"
 #include "utils/ms_context.h"
+#include "pipeline/pynative/forward/forward_task.h"
 
 namespace mindspore {
 namespace pynative {
@@ -157,6 +158,47 @@ void ForwardExecutor::Init() {
   compile::SetMindRTEnable();
   python_adapter::set_python_env_flag(true);
   init_ = true;
+}
+
+void ForwardExecutor::RunAsyncFunc(const FrontendOpRunInfoPtr &op_run_info) {
+  // 3.Run op with selected backend
+  if (!op_run_info->output_get_by_infer_value) {
+    GetOutput(op_run_info);
+  }
+
+  // Update output value to StubTensor
+  // auto &output_values = op_run_info->out_value;
+
+  if (!op_run_info->grad_flag) {
+    MS_LOG(DEBUG) << "Grad flag is false";
+    return;
+  }
+  // Set forward output flag for release memory,
+  // Because tensor address may change, it should set in main thread to ensure consistency.
+  PyNativeAlgo::Common::SetForwardOutputFlag(op_run_info->out_value);
+
+  // Const value no need do op grad
+  if (op_run_info->output_get_by_infer_value) {
+    return;
+  }
+  // 4. Do op grad and record op info
+  // If ms function is compile, op info will not be find in second training step
+  if (!is_ms_function_compiling_ && grad()->custom_bprop_cell_count() <= 0) {
+    grad()->ProcessOpGradInfo(op_run_info);
+  }
+}
+
+void ForwardExecutor::RunOpForwardAsync(const FrontendOpRunInfoPtr &op_run_info) {
+  Init();
+  MS_EXCEPTION_IF_NULL(op_run_info);
+  MS_LOG(DEBUG) << "RunOp name: " << op_run_info->base_op_run_info.op_name;
+  // 1.Set cast for inputs
+  SetCastForInputs(op_run_info);
+  // 2.Infer output abstract
+  InferOutputAbstract(op_run_info);
+
+  auto forward_task = std::make_shared<ForwardTask>(
+    [this](const FrontendOpRunInfoPtr &op_run_info) { RunAsyncFunc(op_run_info); }, op_run_info);
 }
 
 void ForwardExecutor::RunOpForward(const FrontendOpRunInfoPtr &op_run_info) {
