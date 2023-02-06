@@ -13,7 +13,7 @@
 # limitations under the License.
 # ============================================================================
 
-"""sequence_ops"""
+"""grad_sequence_ops"""
 
 from mindspore.ops.operations import _sequence_ops as seq
 from mindspore.ops.composite.multitype_ops.zeros_like_impl import zeros_like
@@ -31,12 +31,70 @@ def get_bprop_count(self):
     return bprop
 
 
+@bprop_getters.register(seq.SequenceLen)
+def get_bprop_sequence_len(self):
+    """Generate bprop for SequenceLen"""
+    def bprop(x, out, dout):
+        return (zeros_like(x),)
+
+    return bprop
+
+
+@bprop_getters.register(seq.MakeRange)
+def get_bprop_range(self):
+    """Generate bprop for MakeRange"""
+    def bprop(start, limit, delta, out, dout):
+        return (zeros_like(start), zeros_like(limit), zeros_like(delta))
+
+    return bprop
+
+
+@bprop_getters.register(seq.SequenceAdd)
+def get_bprop_sequence_add(self):
+    """Generate bprop for SequenceAdd"""
+    def bprop(x, y, out, dout):
+        out_offset = seq.SequenceAddOffset()(x, y)
+        dx = seq.SequenceSlice()(dout, out_offset[0], len(x), 1)
+        dy = seq.SequenceSlice()(dout, out_offset[1], len(x) + len(y), 1)
+
+        return (dx, dy)
+
+    return bprop
+
+
+@bprop_getters.register(seq.SequenceSlice)
+def get_bprop_slice(self):
+    """Generate bprop for SequenceSlice"""
+
+    def bprop(x, start, stop, step, out, dout):
+        dx = seq.SequenceSliceGrad()(dout, x, start, stop, step)
+        return (dx, zeros_like(start), zeros_like(stop), zeros_like(step))
+
+    return bprop
+
+
 @bprop_getters.register(seq.SequenceIndex)
 def get_bprop_index(self):
     """Generate bprop for SequenceIndex"""
 
     def bprop(x, y, out, dout):
         return (zeros_like(x), zeros_like(y))
+
+    return bprop
+
+
+@bprop_getters.register("TupleSetItem")
+@bprop_getters.register("ListSetItem")
+def get_bprop_setitem(self):
+    """Generate bprop for TupleSetItem and ListSetItem"""
+
+    tuple_setitem = Primitive('TupleSetItem')
+
+    def bprop(x, idx, value, out, dout):
+        d_x = tuple_setitem(dout, idx, 0)
+        d_value = dout[idx]
+        d_idx = 0
+        return d_x, zeros_like(d_idx), d_value
 
     return bprop
 

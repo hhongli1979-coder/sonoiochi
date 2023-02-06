@@ -2230,7 +2230,7 @@ class EmbeddingLookupCommGrad(PrimitiveWithInfer):
     def __init__(self):
         self.init_prim_io_names(inputs=['dy', 'split_num'], outputs=['output'])
         self.set_device('CPU')
-        self.tuple_setitem = Primitive('tuple_setitem')
+        self.tuple_setitem = Primitive('TupleSetItem')
 
     def __infer__(self, dy, split_num):
         """

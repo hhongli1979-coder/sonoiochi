@@ -1,54 +1,54 @@
 
 0.1.1	MindSpore*2.0.0:Î
-j get_bprop_flatten.54:[CNode]55:1 get_bprop_flatten.54:[CNode]55:1"REF::bprop.56:Default/bprop.56-op41
-Ý&get_bprop_flatten.54:Ñ„flatten_grad:11&get_bprop_flatten.54:Ñ„flatten_grad:11":REF::ClassType::mindspore.ops.operations.array_ops.Reshape:ODefault/MindIRClassType:class 'mindspore.ops.operations.array_ops.Reshape'-op48get_bprop_flatten.54*
-get_bprop_flatten.54:self*
-get_bprop_flatten.54:x*
-get_bprop_flatten.54:out*
-get_bprop_flatten.54:Ñ„dout2"
- get_bprop_flatten.54:[CNode]55:1:@c9fb0a7930c15f748e6e0c0ea7bf44732f93e58d10956672bcbb48d0e70de932J/grad_array_ops.pyBÆ
+j get_bprop_flatten.84:[CNode]85:1 get_bprop_flatten.84:[CNode]85:1"REF::bprop.86:Default/bprop.86-op61
+Ý&get_bprop_flatten.84:Ñ„flatten_grad:11&get_bprop_flatten.84:Ñ„flatten_grad:11":REF::ClassType::mindspore.ops.operations.array_ops.Reshape:ODefault/MindIRClassType:class 'mindspore.ops.operations.array_ops.Reshape'-op68get_bprop_flatten.84*
+get_bprop_flatten.84:self*
+get_bprop_flatten.84:x*
+get_bprop_flatten.84:out*
+get_bprop_flatten.84:Ñ„dout2"
+ get_bprop_flatten.84:[CNode]85:1:@c9fb0a7930c15f748e6e0c0ea7bf44732f93e58d10956672bcbb48d0e70de932J/grad_array_ops.pyBÆ
 p
-get_bprop_flatten.54:xbprop.56:shape_x:2bprop.56:shape_x:2"REF::S-Prim-Shape:3:Default/S-Prim-Shape-op42
+get_bprop_flatten.84:xbprop.86:shape_x:2bprop.86:shape_x:2"REF::S-Prim-Shape:3:Default/S-Prim-Shape-op62
 ‚
-bprop.56:shape_x:2bprop.56:[CNode]57:4bprop.56:[CNode]57:4"REF::S-Prim-IsShapeUnKnown:5:"Default/S-Prim-IsShapeUnKnown-op43
+bprop.86:shape_x:2bprop.86:[CNode]87:4bprop.86:[CNode]87:4"REF::S-Prim-IsShapeUnKnown:5:"Default/S-Prim-IsShapeUnKnown-op63
 h
-bprop.56:[CNode]57:4bprop.56:[CNode]58:6bprop.56:[CNode]58:6"REF::bool_.59:Default/bool_.59-op44
+bprop.86:[CNode]87:4bprop.86:[CNode]88:6bprop.86:[CNode]88:6"REF::bool_.89:Default/bool_.89-op64
 €
-bprop.56:[CNode]58:6
-âœ“bprop.60
-âœ—bprop.61bprop.56:[CNode]62:7bprop.56:[CNode]62:7"REF::Switch:8:Default/Switch-op45
-Kbprop.56:[CNode]63:9bprop.56:[CNode]63:9"REF::bprop.56:[CNode]62:7:46
+bprop.86:[CNode]88:6
+âœ“bprop.90
+âœ—bprop.91bprop.86:[CNode]92:7bprop.86:[CNode]92:7"REF::Switch:8:Default/Switch-op65
+Kbprop.86:[CNode]93:9bprop.86:[CNode]93:9"REF::bprop.86:[CNode]92:7:66
 p
-bprop.56:[CNode]63:9bprop.56:[CNode]64:10bprop.56:[CNode]64:10"REF::â†“bprop.65:Default/â†“bprop.65-op47bprop.562
-bprop.56:[CNode]64:10Bç
+bprop.86:[CNode]93:9bprop.86:[CNode]94:10bprop.86:[CNode]94:10"REF::â†“bprop.95:Default/â†“bprop.95-op67bprop.862
+bprop.86:[CNode]94:10Bç
 ‹
-get_bprop_flatten.54:Ñ„dout
-â†“bprop.65:Ñ„shape_xâ†“bprop.65:dx:12â†“bprop.65:dx:12"+REF::get_bprop_flatten.54:Ñ„flatten_grad:11:49
+get_bprop_flatten.84:Ñ„dout
+â†“bprop.95:Ñ„shape_xâ†“bprop.95:dx:12â†“bprop.95:dx:12"+REF::get_bprop_flatten.84:Ñ„flatten_grad:11:69
 €
-â†“bprop.65:dx:12â†“bprop.65:[CNode]66:13â†“bprop.65:[CNode]66:13"REF::S-Prim-MakeTuple:14:Default/S-Prim-MakeTuple-op50â†“bprop.65*
-â†“bprop.65:Ñ„shape_x2
-â†“bprop.65:[CNode]66:13B
-after_block€	B#âœ—bprop.612
-bprop.56:shape_x:2B¯
+â†“bprop.95:dx:12â†“bprop.95:[CNode]96:13â†“bprop.95:[CNode]96:13"REF::S-Prim-MakeTuple:14:Default/S-Prim-MakeTuple-op70â†“bprop.95*
+â†“bprop.95:Ñ„shape_x2
+â†“bprop.95:[CNode]96:13B
+after_block€	B#âœ—bprop.912
+bprop.86:shape_x:2B¯
 …
-get_bprop_flatten.54:xâœ“bprop.60:shape_x:15âœ“bprop.60:shape_x:15"REF::S-Prim-TensorShape:16:Default/S-Prim-TensorShape-op51âœ“bprop.602
-âœ“bprop.60:shape_x:15B³
->[ValueNode]67[ValueNode]67"Constant*
+get_bprop_flatten.84:xâœ“bprop.90:shape_x:15âœ“bprop.90:shape_x:15"REF::S-Prim-TensorShape:16:Default/S-Prim-TensorShape-op71âœ“bprop.902
+âœ“bprop.90:shape_x:15B³
+>[ValueNode]97[ValueNode]97"Constant*
 value*__bool__€
 p
 
-bool_.59:x
-[ValueNode]67bool_.59:[CNode]68:17bool_.59:[CNode]68:17"REF::getattr:18:Default/getattr-op52
-Nbool_.59:[CNode]69:19bool_.59:[CNode]69:19"REF::bool_.59:[CNode]68:17:53bool_.59*
+bool_.89:x
+[ValueNode]97bool_.89:[CNode]98:17bool_.89:[CNode]98:17"REF::getattr:18:Default/getattr-op72
+Nbool_.89:[CNode]99:19bool_.89:[CNode]99:19"REF::bool_.89:[CNode]98:17:73bool_.89*
 
-bool_.59:x2
-bool_.59:[CNode]69:19Pb
+bool_.89:x2
+bool_.89:[CNode]99:19Pb
 Switch:8Switchb
 
 getattr:18getattrb'
-S-Prim-MakeTuple:14S-Prim-MakeTuplebm
+S-Prim-MakeTuple:14S-Prim-MakeTupleb
+S-Prim-Shape:3S-Prim-Shapeb0
+S-Prim-IsShapeUnKnown:5S-Prim-IsShapeUnKnownbm
 S-Prim-TensorShape:16S-Prim-TensorShape
 output_names€ŠZoutput€
-input_names€ŠZinput_x€b0
-S-Prim-IsShapeUnKnown:5S-Prim-IsShapeUnKnownb
-S-Prim-Shape:3S-Prim-Shapeh
+input_names€ŠZinput_x€h

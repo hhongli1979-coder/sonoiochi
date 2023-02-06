@@ -1,16 +1,17 @@
 
-0.1.1	MindSpore*2.0.0:ª
-aget_bprop_hswish.1:[CNode]8:1get_bprop_hswish.1:[CNode]8:1"REF::bprop.3:Default/bprop.3-op0
-Ôget_bprop_hswish.1:input_grad:2get_bprop_hswish.1:input_grad:2"=REF::ClassType::mindspore.ops.operations._grad_ops.HSwishGrad:QDefault/MindIRClassType:class 'mindspore.ops.operations._grad_ops.HSwishGrad'-op1get_bprop_hswish.1*
-get_bprop_hswish.1:self*
-get_bprop_hswish.1:x*
-get_bprop_hswish.1:out*
-get_bprop_hswish.1:dout2
-get_bprop_hswish.1:[CNode]8:1:@ef72c31f38722807db7a3d6dde921c9321fd52ef3c30f03feb423924921a553dJ/grad_nn_ops.pyB„
-t
-get_bprop_hswish.1:dout
-get_bprop_hswish.1:xbprop.3:dx:3bprop.3:dx:3"$REF::get_bprop_hswish.1:input_grad:2:2
-m
-bprop.3:dx:3bprop.3:[CNode]2:4bprop.3:[CNode]2:4"REF::S-Prim-MakeTuple:5:Default/S-Prim-MakeTuple-op3bprop.32
-bprop.3:[CNode]2:4Pb&
+0.1.1	MindSpore*2.0.0:Ý
+v#get_bprop_hswish.1987:[CNode]1988:1#get_bprop_hswish.1987:[CNode]1988:1"REF::bprop.1989:Default/bprop.1989-op1501
+Ý"get_bprop_hswish.1987:input_grad:2"get_bprop_hswish.1987:input_grad:2"=REF::ClassType::mindspore.ops.operations._grad_ops.HSwishGrad:TDefault/MindIRClassType:class 'mindspore.ops.operations._grad_ops.HSwishGrad'-op1502get_bprop_hswish.1987*
+get_bprop_hswish.1987:self*
+get_bprop_hswish.1987:x*
+get_bprop_hswish.1987:out*
+get_bprop_hswish.1987:dout2%
+#get_bprop_hswish.1987:[CNode]1988:1:@ef72c31f38722807db7a3d6dde921c9321fd52ef3c30f03feb423924921a553dJ/grad_nn_ops.pyB²
+†
+get_bprop_hswish.1987:dout
+get_bprop_hswish.1987:xbprop.1989:dx:3bprop.1989:dx:3"'REF::get_bprop_hswish.1987:input_grad:2:1503
+
+bprop.1989:dx:3bprop.1989:[CNode]1990:4bprop.1989:[CNode]1990:4"REF::S-Prim-MakeTuple:5:Default/S-Prim-MakeTuple-op1504
+bprop.19892
+bprop.1989:[CNode]1990:4Pb&
 S-Prim-MakeTuple:5S-Prim-MakeTupleh

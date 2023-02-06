@@ -22,6 +22,7 @@ from mindspore.ops.function import *
 from mindspore.ops.function.array_func import narrow
 from mindspore.ops import operations as P
 from mindspore.ops.primitive import Primitive
+from mindspore.ops.operations import _sequence_ops as seq
 from mindspore.ops.operations import _grad_ops, _csr_ops, _inner_ops, linalg_ops, _scalar_ops
 from mindspore.ops.operations.math_ops import Median
 from mindspore.ops.operations.array_ops import UniqueConsecutive, Triu
@@ -68,17 +69,17 @@ scalar_lt = _scalar_ops.ScalarLess()
 scalar_eq = _scalar_ops.ScalarEqual()
 scalar_floordiv = _scalar_ops.ScalarFloorDiv()
 
-tuple_setitem = Primitive('tuple_setitem')
+tuple_setitem = Primitive('TupleSetItem')
 tuple_getitem = Primitive(_constants.kTupleGetItem)
 list_getitem = Primitive('ListGetItem')
-list_setitem = Primitive('list_setitem')
+list_setitem = Primitive('ListSetItem')
 dict_getitem = Primitive('dict_getitem')
 dict_setitem = Primitive('dict_setitem')
 tuple_div = Primitive("tuple_div")
-tuple_len = Primitive("sequence_len")
-list_len = Primitive("sequence_len")
+tuple_len = seq.SequenceLen()
+list_len = seq.SequenceLen()
 tuple_reversed = Primitive("tuple_reversed")
-make_range = Primitive("make_range")
+make_range = seq.MakeRange()
 make_tuple = Primitive('MakeTuple')
 make_dict = Primitive('make_dict')
 make_list = Primitive('make_list')
