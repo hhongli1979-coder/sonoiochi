@@ -34,7 +34,6 @@
 #include "plugin/device/ascend/hal/device/kernel_adjust.h"
 #include "plugin/device/cpu/hal/device/kernel_select_cpu.h"
 #include "backend/common/pass/insert_type_transform_op.h"
-#include "include/common/debug/anf_ir_dump.h"
 
 #ifndef ENABLE_SECURITY
 #include "include/common/debug/anf_ir_dump.h"

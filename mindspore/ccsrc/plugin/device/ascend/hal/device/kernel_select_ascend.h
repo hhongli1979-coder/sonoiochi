@@ -19,6 +19,7 @@
 #include <utility>
 #include <string>
 #include <tuple>
+#include <vector>
 #include "ir/anf.h"
 #include "utils/ms_context.h"
 #include "kernel/kernel_build_info.h"
