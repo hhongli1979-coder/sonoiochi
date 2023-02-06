@@ -1678,6 +1678,7 @@ class AbstractAny final : public AbstractBase {
   bool operator==(const AbstractBase &other) const override { return true; };
   std::string ToString() const override { return "Anything"; };
   AbstractBasePtr Clone() const override { return std::make_shared<AbstractAny>(); };
+  BaseShapePtr BuildShape() const override { return std::make_shared<mindspore::abstract::Shape>(ShapeVector{-2}); };
 };
 
 using AbstractAnyPtr = std::shared_ptr<AbstractAny>;

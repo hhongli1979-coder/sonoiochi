@@ -648,11 +648,14 @@ std::pair<std::string, ExceptionType> SetKernelInfoWithMsg(const CNodePtr &kerne
   std::vector<std::string> inputs_format;
   std::vector<TypeId> inputs_type;
   size_t input_num = common::AnfAlgo::GetInputTensorNum(kernel_node);
+  bool result = false;
   for (size_t input_index = 0; input_index < input_num; ++input_index) {
     inputs_format.emplace_back(kOpFormat_DEFAULT);
     auto type_id = common::AnfAlgo::GetPrevNodeOutputInferDataType(kernel_node, input_index);
     if(type_id == kMetaTypeAnything){
-     inputs_type.push_back(kNumberTypeFloat32);
+      // TODO : (Test raise and reduce precise --->   ???)
+     inputs_type.push_back(kMetaTypeAnything);
+     result = true;
     }else {
       inputs_type.push_back(common::AnfAlgo::GetPrevNodeOutputInferDataType(kernel_node, input_index));
     }
@@ -688,7 +691,7 @@ std::pair<std::string, ExceptionType> SetKernelInfoWithMsg(const CNodePtr &kerne
                << kernel::FetchPrintInfoByKernelAttr(kernel::GetKernelAttrFromBuildInfo(builder->Build()));
 
   std::vector<std::tuple<size_t, TypeId, TypeId>> input_reduce_index;
-  bool result = GetSelectKernelResult(kernel_node, builder, &kernel_type, &input_reduce_index);
+  result |= GetSelectKernelResult(kernel_node, builder, &kernel_type, &input_reduce_index);
   SetTensorDeviceInfo(*(builder->Build()), kernel_node, input_reduce_index);
 
   // Return the kernel select failure info.

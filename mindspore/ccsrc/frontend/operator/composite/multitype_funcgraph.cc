@@ -222,13 +222,23 @@ const std::string MultitypeFuncGraph::PrintMatchFailLog(const TypeListMap<py::fu
   return oss.str();
 }
 
-FuncGraphPtr GeneratePyExecuteFuncGraph(const TypePtrList &types, const std::string &name) {
+FuncGraphPtr MultitypeFuncGraph::GeneratePyExecuteFuncGraph(const TypePtrList &types, const std::string &name) {
   auto py_exec_func = std::make_shared<FuncGraph>();
   std::vector<AnfNodePtr> exec_node_list{NewValueNode(prim::kPrimMakeTuple)};
   std::transform(types.begin(), types.end(), std::back_inserter(exec_node_list),
                  [&py_exec_func](const TypePtr &t) -> AnfNodePtr { return py_exec_func->add_parameter(); });
-  auto script_node = std::make_shared<ValueNode>(MakeValue("__internal_multitype_function"));
-  auto key_node = std::make_shared<ValueNode>(MakeValue("__internal_" + name));
+  MS_EXCEPTION_IF_NULL(node_debug_info_);
+  auto debug_info = trace::GetSourceCodeDebugInfo(node_debug_info_);
+  auto location = debug_info->location();
+  MS_EXCEPTION_IF_NULL(location);
+  auto script = location->expr_src();
+  if (script.empty()) {
+    MS_LOG(EXCEPTION) << "Cannot generate a function graph using a empty string.";
+  }
+  auto script_node = std::make_shared<ValueNode>(MakeValue(script));
+  auto key_node_1 = std::make_shared<ValueNode>(MakeValue("z_np"));
+  auto key_node_2 = std::make_shared<ValueNode>(MakeValue("z_np"));
+  auto key_node = py_exec_func->NewCNode({std::make_shared<ValueNode>(prim::kPrimMakeTuple), key_node_1, key_node_2});
   auto exec_node = py_exec_func->NewCNode(exec_node_list);
   auto result =
     py_exec_func->NewCNode({std::make_shared<ValueNode>(prim::kPrimPyExecute), script_node, key_node, exec_node});

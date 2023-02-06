@@ -1069,22 +1069,24 @@ def test_fallback_anytype():
     """
 
     from mindspore import context
-    context.set_context(save_graphs = True,)
-    x1_np = np.arange(2*3*4).reshape(2, 3, 4), ms.float32
-    x2_np = np.arange(4*5).reshape(4, 5), ms.float32
-    x1 = Tensor(np.arange(2*3*4).reshape(2, 3, 4), ms.float32)
+    context.set_context(save_graphs = True,save_graphs_path = "./xxx")
+    x1_np = np.arange(3*4).reshape(3, 4).astype(np.float32)
+    x2_np = np.arange(4*5).reshape(4, 5).astype(np.float32)
+    x1 = Tensor(np.arange(3*4).reshape(3, 4), ms.float32)
     x2 = Tensor(np.arange(4*5).reshape(4, 5), ms.float32)
+    relu = ops.ReLU()
     @ms.jit
     def foo(x, y):
-        z = ops.matmul(x, y)
+        z = ops.MatMul()(x, y)
         z_np = z.asnumpy()
         z_np = z_np + z_np
         z = Tensor(z_np)
-        return z + z
+        return relu(z + z)
 
     def foo_np(x, y):
-        z = ops.matmul(x, y)
-        return z + z
+        z = np.matmul(x, y)
+        z = z + z
+        return np.maximum(z + z, 0)
 
     res = foo(x1, x2)
     res_np = foo_np(x1_np, x2_np)

@@ -313,6 +313,9 @@ size_t AnfRuntimeAlgorithm::GetOutputTensorMemSize(const AnfNodePtr &node, size_
   if (output_type_id == kTypeUnknown) {
     output_type_id = common::AnfAlgo::GetOutputInferDataType(node, output_index);
   }
+  if (output_type_id == kMetaTypeAnything) {
+    output_type_id = kNumberTypeFloat32;
+  }
   size_t type_size = GetTypeByte(TypeIdToType(output_type_id));
   auto shape = AnfAlgo::GetOutputDeviceShape(node, output_index);
   if (IsDynamic(shape)) {

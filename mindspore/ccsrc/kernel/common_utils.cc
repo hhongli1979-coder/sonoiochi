@@ -107,7 +107,7 @@ KernelTensorPtr CreateKernelTensor(const abstract::AbstractBasePtr &cur_abstract
     auto new_abstract = tag_abstract->Clone()->cast<abstract::AbstractListPtr>();
     ListInfo list_info{new_abstract};
     res_tensor->SetListInfo(list_info);
-  } else if(tag_abstract->isa<abstract::AbstractAny>()){
+  } else if (tag_abstract->isa<abstract::AbstractAny>()) {
     // AnyType
     auto new_abstract = tag_abstract->Clone()->cast<abstract::AbstractAnyPtr>();
     AnyInfo any_info{new_abstract};

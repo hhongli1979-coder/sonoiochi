@@ -219,7 +219,10 @@ std::set<int64_t> RectifyDependListFromDynamicInputAttr(const CNodePtr &cnode, c
     for (size_t i = 1; i < cnode->size(); ++i) {
       const auto &input = cnode->inputs()[i];
       const auto &input_abstract = input->abstract();
-      if (input_abstract != nullptr && input_abstract->isa<abstract::AbstractTensor>()) {
+      auto need_depend = [](const abstract::AbstractBasePtr &input_abstract) -> bool {
+        return input_abstract->isa<abstract::AbstractTensor>() || input_abstract->isa<abstract::AbstractAny>();
+      };
+      if (input_abstract != nullptr && need_depend(input_abstract)) {
         (void)rec_depend_list.emplace(SizeToLong(i - 1));
       }
     }

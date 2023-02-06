@@ -144,6 +144,11 @@ bool CPUDeviceAddress::SyncDeviceToHost(const ShapeVector &, size_t size, TypeId
     return true;
   }
 
+  auto type_id = type_id_;
+  if (type_id == kMetaTypeAnything) {
+    type_id = kNumberTypeFloat32;
+  }
+
   if (type == type_id_) {
     if (size > size_) {
       MS_LOG(WARNING) << "Please check whether need sync data, host size: " << size << ", device size: " << size_;
@@ -159,15 +164,15 @@ bool CPUDeviceAddress::SyncDeviceToHost(const ShapeVector &, size_t size, TypeId
     } else {
       return true;
     }
-  } else if (type == kNumberTypeFloat16 && type_id_ == kNumberTypeFloat32) {
+  } else if (type == kNumberTypeFloat16 && type_id == kNumberTypeFloat32) {
     FloatToHalf(host_ptr, ptr_, size >> 1);
-  } else if (type == kNumberTypeFloat64 && type_id_ == kNumberTypeFloat32) {
+  } else if (type == kNumberTypeFloat64 && type_id == kNumberTypeFloat32) {
     FloatToDouble(host_ptr, ptr_, size / sizeof(double));
-  } else if (type == kNumberTypeFloat32 && type_id_ == kNumberTypeFloat64) {
+  } else if (type == kNumberTypeFloat32 && type_id == kNumberTypeFloat64) {
     DoubleToFloat(host_ptr, ptr_, size >> 1);
-  } else if (type == kNumberTypeInt16 && type_id_ == kNumberTypeInt32) {
+  } else if (type == kNumberTypeInt16 && type_id == kNumberTypeInt32) {
     IntToShort(host_ptr, ptr_, size >> 1);
-  } else if (type == kNumberTypeInt64 && type_id_ == kNumberTypeInt32) {
+  } else if (type == kNumberTypeInt64 && type_id == kNumberTypeInt32) {
     IntToLong(host_ptr, ptr_, size / sizeof(int64_t));
   } else {
     MS_LOG(ERROR) << "Types not match. Device type: " << TypeIdLabel(type_id_) << ", host type: " << TypeIdLabel(type)
@@ -197,7 +202,12 @@ bool CPUDeviceAddress::SyncHostToDevice(const ShapeVector &, size_t size, TypeId
     return true;
   }
 
-  if (type == type_id_) {
+  auto type_id = type_id_;
+  if (type_id_ == kMetaTypeAnything) {
+    type_id = kNumberTypeFloat32;
+  }
+
+  if (type == type_id) {
     if (size > size_) {
       MS_LOG(WARNING) << "Please check whether need sync data, host size: " << size << ", device size: " << size_;
       return true;

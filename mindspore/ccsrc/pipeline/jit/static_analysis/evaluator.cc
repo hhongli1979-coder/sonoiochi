@@ -460,6 +460,7 @@ FuncGraphPtr MetaFuncGraphEvaluator::GetFuncGraph(AnalysisEnginePtr engine, cons
   FuncGraphPtr generated_func_graph;
   if (this->bound_node() != nullptr) {
     TraceGuard trace_guard(std::make_shared<TraceGenMetaFuncGraph>(bound_node()->debug_info()));
+    meta_func_graph_->set_node_debug_info(bound_node()->debug_info());
     generated_func_graph = meta_func_graph_->GenerateFuncGraph(args_abs_list);
   } else {
     generated_func_graph = meta_func_graph_->GenerateFuncGraph(args_abs_list);

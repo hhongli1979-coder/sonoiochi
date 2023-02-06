@@ -152,6 +152,7 @@ std::vector<TypeId> PrimOp::InferType(const NodePtrList &inputs, const DAttrs &a
 NodeBaseList PrimOp::Infer(const NodePtrList &inputs, const DAttrs &attrs) {
   Check(inputs, attrs);
   NodeBaseList result;
+  // TODO :????
   auto format = InferFormat(inputs, attrs);
   auto shapes = InferShape(inputs, attrs);
   auto types = InferType(inputs, attrs);
