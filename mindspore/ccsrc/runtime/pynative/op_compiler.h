@@ -29,6 +29,17 @@ namespace mindspore {
 using device::DeviceContext;
 using session::KernelWithIndex;
 namespace pynative {
+struct ExecuteKernelInfo {
+  ExecuteKernelInfo(tensor::TensorPtrListPtr inputs, tensor::TensorPtrListPtr outputs, CNodePtr kernel)
+      : inputs_(inputs),
+        outputs_(outputs),
+        kernel_(kernel) {}
+  ~ExecuteKernelInfo() = default;
+  tensor::TensorPtrListPtr inputs_;
+  tensor::TensorPtrListPtr outputs_;
+  CNodePtr kernel_;
+};
+using ExecuteKernelInfoList = std::vector<ExecuteKernelInfo>;
 struct OpCompilerInfo {
   OpCompilerInfo(GraphInfo graph_info, GraphId graph_id, KernelGraphPtr graph,
                  std::vector<KernelWithIndex> graph_output_nodes, DeviceContext *device_context, bool need_erase)
@@ -44,6 +55,9 @@ struct OpCompilerInfo {
   KernelGraphPtr graph_;
   std::vector<KernelWithIndex> graph_output_nodes_;
   DeviceContext *device_context_;
+
+  // graph执行顺序排列
+  ExecuteKernelInfoList execute_kernel_info_list_;
   bool need_erase_;
 };
 using OpCompilerInfoPtr = std::shared_ptr<OpCompilerInfo>;
