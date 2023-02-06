@@ -38,6 +38,9 @@ ShapeVector StubNode::GetShapeVector() {
 
 TypePtr StubNode::GetTypePtr() {
   auto base = abs->BuildType();
+  if (!base->isa<TensorType>()) {
+    return base;
+  }
   auto type = base->cast<TensorTypePtr>();
   if (!type) {
     MS_LOG(EXCEPTION) << "Only Tensor dtype is supported by Stub now: " << base->ToString();
@@ -62,7 +65,7 @@ py::object StubOutConverter::Convert(const abstract::AbstractBasePtr &abs, const
   py::object result;
   if (abs->isa<abstract::AbstractTensor>() || (value && value->isa<tensor::Tensor>())) {
     // In `TensorArray` case, abstract is AbstractScalar and value is Tensor.
-    result = ConvertTensor(abs->cast<abstract::AbstractTensorPtr>(), value);
+    result = ConvertTensor(abs, value);
     root_type_ = static_cast<int>(StubNode::TENSOR);
   } else if (abs->isa<abstract::AbstractTuple>()) {
     result = ConvertTuple(abs->cast<abstract::AbstractTuplePtr>(), value);
@@ -82,7 +85,7 @@ py::object StubOutConverter::Convert(const abstract::AbstractBasePtr &abs, const
   return result;
 }
 
-py::object StubOutConverter::ConvertTensor(const abstract::AbstractTensorPtr &tensor_abs, const ValuePtr &value) {
+py::object StubOutConverter::ConvertTensor(const abstract::AbstractBasePtr &tensor_abs, const ValuePtr &value) {
   auto stub = std::make_shared<StubNode>();
   stub->value = value;
   stub->abs = tensor_abs;
