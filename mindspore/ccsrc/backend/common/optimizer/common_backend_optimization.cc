@@ -59,6 +59,8 @@ void BackendCommonOptimization(const std::shared_ptr<session::KernelGraph> &kern
   auto common_pm = std::make_shared<PassManager>("common_pm");
   common_pm->AddPass(std::make_shared<AddDynamicShapeAttr>());
   common_pm->AddPass(std::make_shared<ConvertDynamicBroadcastTo>());
+  common_pm->AddPass(std::make_shared<FlattenConcatFission>());
+  common_pm->AddPass(std::make_shared<AddDropoutAttrs>());
   common_pm->AddPass(std::make_shared<ReduceOptimizer>());
   common_pm->AddPass(std::make_shared<ConvertConstInputToAttr>());
   common_pm->AddPass(std::make_shared<CustomOpConstInputToAttr>());
@@ -74,8 +76,6 @@ void BackendCommonOptimization(const std::shared_ptr<session::KernelGraph> &kern
 #else
   common_pm->AddPass(std::make_shared<ConvertTupleInputToDynamicInput>());
 #endif
-  common_pm->AddPass(std::make_shared<FlattenConcatFission>());
-  common_pm->AddPass(std::make_shared<AddDropoutAttrs>());
   optimizer->AddPassManager(common_pm);
   (void)optimizer->Optimize(kernel_graph);
   kernel_graph->SetExecOrderByDefault();

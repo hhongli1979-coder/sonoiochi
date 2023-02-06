@@ -37,6 +37,7 @@ FuncGraph::FuncGraph(GraphDebugInfoPtr &&debug_info)
       transforms_(),
       parameter_default_value_(),
       seen_(0),
+      has_gen_index_(false),
       parameters_(),
       has_vararg_(false),
       has_kwarg_(false),

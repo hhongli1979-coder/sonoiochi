@@ -23,22 +23,25 @@ namespace mindspore {
 namespace opt {
 namespace {
 constexpr auto kAttrUnifyIRPassed = "unifyir_passed";
+constexpr auto X1 = "X1";
+constexpr auto X2 = "X2";
+constexpr auto X3 = "X3";
+constexpr auto X4 = "X4";
+constexpr auto X5 = "X5";
+constexpr auto Xs = "Xs";
+constexpr auto m_batchnorm_grad = "m_batchnorm_grad";
+constexpr auto r_batchnorm_grad = "r_batchnorm_grad";
 }  // namespace
 
-AnfNodePtr BatchNormGradUnifyMindIR::CreateNewBatchNormGrad(const FuncGraphPtr &graph,
-                                                            const CNodePtr &bn_grad_node) const {
-  MS_EXCEPTION_IF_NULL(graph);
+AnfNodePtr BuildBatchNormGrad(const PatternMap &m, const AnfNodePtr &new_node) {
+  auto node = m.Get(m_batchnorm_grad);
+  MS_EXCEPTION_IF_NULL(node);
+  auto bn_grad_node = node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(bn_grad_node);
   size_t kBNGradInputNum = 6;
-  const auto &bn_grad_node_inputs = bn_grad_node->inputs();
   CheckCNodeInputSize(bn_grad_node, kBNGradInputNum);
-  std::vector<AnfNodePtr> bn_grad_inputs = {NewValueNode(std::make_shared<Primitive>(kBatchNormGradOpName)),
-                                            bn_grad_node_inputs[kDim1],
-                                            bn_grad_node_inputs[kDim2],
-                                            bn_grad_node_inputs[kDim3],
-                                            bn_grad_node_inputs[kDim4],
-                                            bn_grad_node_inputs[kDim5]};
-  auto new_bn_grad = NewCNode(bn_grad_inputs, graph);
+  auto new_bn_grad = new_node->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(new_bn_grad);
   MS_EXCEPTION_IF_NULL(new_bn_grad);
   new_bn_grad->set_scope(bn_grad_node->scope());
   auto types = {common::AnfAlgo::GetOutputInferDataType(bn_grad_node, 0UL),
@@ -57,24 +60,33 @@ AnfNodePtr BatchNormGradUnifyMindIR::CreateNewBatchNormGrad(const FuncGraphPtr &
   return new_bn_grad;
 }
 
-const BaseRef BatchNormGradUnifyMindIR::DefinePattern() const {
-  VarPtr Xs = std::make_shared<SeqVar>();
-  auto prim = std::make_shared<Primitive>(kBatchNormGradOpName);
-  return VectorRef({prim, Xs});
-}
-
-const AnfNodePtr BatchNormGradUnifyMindIR::Process(const FuncGraphPtr &func_graph, const AnfNodePtr &node,
-                                                   const EquivPtr &) const {
+bool BatchNormGradUnifyMindIR::CheckMatchedDAG(const PatternMap &, const FuncGraphPtr &func_graph,
+                                               const AnfNodePtr &node) const {
   MS_EXCEPTION_IF_NULL(node);
-  MS_EXCEPTION_IF_NULL(func_graph);
-
   auto cnode = node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(cnode);
   if (common::AnfAlgo::HasNodeAttr(kAttrUnifyIRPassed, cnode) ||
       (func_graph->has_flag(kAttrMutableKernel) && !GetBoolAttr(cnode, kAttrIsTraining))) {
-    return nullptr;
+    return false;
   }
-  return CreateNewBatchNormGrad(func_graph, cnode);
+  return true;
+}
+
+void BatchNormGradUnifyMindIR::DefineSrcPattern(SrcPattern *src_pattern) {
+  (*src_pattern)
+    .AddVar(X1)
+    .AddVar(X2)
+    .AddVar(X3)
+    .AddVar(X4)
+    .AddVar(X5)
+    .AddSeqVar(Xs)
+    .AddCNode(m_batchnorm_grad, {std::make_shared<Primitive>(kBatchNormGradOpName), X1, X2, X3, X4, X5, Xs});
+}
+
+void BatchNormGradUnifyMindIR::DefineDstPattern(DstPattern *dst_pattern) {
+  (*dst_pattern)
+    .AddCNode(r_batchnorm_grad, {std::make_shared<Primitive>(kBatchNormGradOpName), X1, X2, X3, X4, X5},
+              BuildBatchNormGrad);
 }
 }  // namespace opt
 }  // namespace mindspore
