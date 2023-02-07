@@ -503,7 +503,10 @@ void InferNodeRealShape(const CNodePtr &kernel) {
   if (session::AnfRuntimeAlgorithm::GetKernelType(kernel) == KernelType::AKG_KERNEL) {
     MS_LOG(EXCEPTION) << "Akg kernel do not support dynamic shape: " << kernel->fullname_with_scope();
   }
+  auto infer_begin = mindspore::GetCurrentUSec();
   opt::dynamic_shape::InferOp(kernel);
+  auto infer_end = mindspore::GetCurrentUSec();
+  MsProfile::StatTime("infer_op_time", infer_end - infer_begin);
 }
 
 void ResizeNodeInput(const CNodePtr &kernel) {
