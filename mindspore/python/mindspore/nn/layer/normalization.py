@@ -121,8 +121,23 @@ class _BatchNorm(Cell):
         self.assign_sub_mean = P.AssignSub().shard(data_parallel_strategy)
         self.assign_sub_var = P.AssignSub().shard(data_parallel_strategy)
 
+    @staticmethod
+    @constexpr
+    def _check_input_dims(name, input_dim):
+        """The input must have legal dimensions, otherwise raise a ValueError."""
+        if name == "BatchNorm1d":
+            if input_dim not in [2, 3]:
+                raise ValueError('The dim of input must be 2D or 3D, but got {}D input'
+                                 .format(input_dim))
+        else:
+            if name == "BatchNorm2d":
+                if input_dim not in [4]:
+                    raise ValueError('The dim of input must be 4D, but got {}D input'
+                                     .format(input_dim))
+        return
 
     def construct(self, x):
+        self._check_input_dims(self.cls_name, x.dim)
         if self.use_batch_statistics is None:
             if self.training:
                 return self.bn_train(x,
@@ -223,6 +238,12 @@ class BatchNorm1d(_BatchNorm):
          [ 0.4999975   0.399998   0.59999704 0.89999545 ]]
     """
 
+    # def _check_input_dims(self, input_dim):
+    #     """The input must have legal dimensions, otherwise raise a ValueError."""
+    #     if input_dim not in [2, 3]:
+    #         raise ValueError('The dim of input must be 2D or 3D, but got {}D input'
+    #                          .format(input_dim))
+    #     return
 
 class BatchNorm2d(_BatchNorm):
     r"""
@@ -307,7 +328,12 @@ class BatchNorm2d(_BatchNorm):
           [[ 0.999995 0.999995 ]
            [ 0.999995 0.999995 ]]]]
     """
-
+    # def _check_input_dims(self, input_dim):
+    #     """The input must have legal dimensions, otherwise raise a ValueError."""
+    #     if input_dim != 4:
+    #         raise ValueError('The dim of input must be 2D or 3D, but got {}D input'
+    #                          .format(input_dim))
+    #     return
 
 class BatchNorm3d(Cell):
     r"""
@@ -395,8 +421,16 @@ class BatchNorm3d(Cell):
         self.shape = P.Shape()
         self.reshape = P.Reshape()
 
+    @staticmethod
+    @constexpr
+    def _check_input_dims(input_dim):
+        if input_dim != 5:
+            raise ValueError('The dim of input must be 5D, but got {}D input'
+                             .format(input_dim))
 
     def construct(self, x):
+        x_dim = x.dim
+        self._check_input_dims(x_dim)
         x_shape = self.shape(x)
         x = self.reshape(x, (x_shape[0], x_shape[1], x_shape[2] * x_shape[3], x_shape[4]))
         bn2d_out = self.bn2d(x)
@@ -561,7 +595,6 @@ class SyncBatchNorm(_BatchNorm):
                     SYNC_BN_GROUP_NAME = "sync_bn_group%d" % i
                     management.create_group(SYNC_BN_GROUP_NAME, self.process_groups[i])
 
-
     def _check_rank_ids(self, process_groups, rank_size):
         seen = set()
         for rid in itertools.chain(*process_groups):
@@ -571,6 +604,11 @@ class SyncBatchNorm(_BatchNorm):
                                  f"but got {process_groups}.")
             seen.add(rid)
 
+    # def _check_input_dims(self, input_dim):
+    #     """The input must have legal dimensions, otherwise raise a ValueError."""
+    #     if input_dim not in [2, 4]:
+    #         raise ValueError('The dim of input must be 2D or 4D, but got {}D input'
+    #                          .format(input_dim))
 
 class LayerNorm(Cell):
     r"""
