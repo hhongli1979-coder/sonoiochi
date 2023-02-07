@@ -19,6 +19,7 @@ import math
 from itertools import accumulate
 import operator
 
+from itertools import zip_longest
 import mindspore.context as context
 from mindspore.ops import functional as F
 from mindspore.ops.primitive import constexpr
@@ -131,7 +132,11 @@ def _can_broadcast(*shapes):
     """
     Returns Ture if shapes can broadcast, False if they cannot.
     """
-    _infer_out_shape(*shapes)
+    reversed_shapes = map(reversed, shapes)
+    for items in zip_longest(*reversed_shapes, fillvalue=1):
+        max_size = 0 if 0 in items else max(items)
+        if any(item not in (1, max_size) for item in items):
+            return False
     return True
 
 
