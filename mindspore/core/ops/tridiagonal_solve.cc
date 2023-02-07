@@ -14,12 +14,12 @@
  * limitations under the License.
  */
 
-#include "ops/tridiagonal_solve.h"
+#include "mindspore/core/ops/tridiagonal_solve.h"
 #include <set>
 #include <map>
 #include <string>
 #include <utility>
-#include "ops/op_utils.h"
+#include "mindspore/core/ops/op_utils.h"
 #include "utils/check_convert_utils.h"
 #include "utils/tensor_construct_utils.h"
 #include "abstract/ops/primitive_infer_map.h"

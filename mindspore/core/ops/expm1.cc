@@ -18,9 +18,9 @@
 #include <map>
 #include <string>
 #include <vector>
-#include "ops/expm1.h"
+#include "mindspore/core/ops/expm1.h"
 #include "utils/check_convert_utils.h"
-#include "ops/primitive_c.h"
+#include "mindspore/core/ops/primitive_c.h"
 #include "mindapi/src/helper.h"
 #include "abstract/ops/primitive_infer_map.h"
 

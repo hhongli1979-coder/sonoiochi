@@ -19,10 +19,10 @@
 #include <vector>
 #include <set>
 #include <memory>
-#include "ir/primitive.h"
+#include "mindspore/core/ir/primitive.h"
 #include "mindspore/core/ops/core_ops.h"
-#include "abstract/abstract_value.h"
-#include "ir/anf.h"
+#include "mindspore/core/abstract/abstract_value.h"
+#include "mindspore/core/ir/anf.h"
 
 namespace mindspore {
 namespace abstract {

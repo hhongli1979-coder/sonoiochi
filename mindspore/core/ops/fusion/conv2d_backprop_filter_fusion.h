@@ -19,7 +19,7 @@
 #include <vector>
 #include <memory>
 
-#include "ops/grad/conv2d_backprop_filter.h"
+#include "mindspore/core/ops/grad/conv2d_backprop_filter.h"
 #include "mindapi/base/types.h"
 
 namespace mindspore {

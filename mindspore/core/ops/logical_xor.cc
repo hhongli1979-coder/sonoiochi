@@ -14,11 +14,11 @@
  * limitations under the License.
  */
 
-#include "ops/logical_xor.h"
+#include "mindspore/core/ops/logical_xor.h"
 #include <map>
 #include <string>
 #include <set>
-#include "ops/op_utils.h"
+#include "mindspore/core/ops/op_utils.h"
 #include "mindspore/core/ops/core_ops.h"
 #include "utils/check_convert_utils.h"
 #include "mindapi/src/helper.h"

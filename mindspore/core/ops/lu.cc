@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#include "ops/lu.h"
-#include "ops/op_utils.h"
+#include "mindspore/core/ops/lu.h"
+#include "mindspore/core/ops/op_utils.h"
 #include "mindapi/ir/type.h"
 #include "utils/check_convert_utils.h"
 #include "abstract/ops/primitive_infer_map.h"

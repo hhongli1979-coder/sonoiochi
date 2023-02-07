@@ -18,9 +18,9 @@
 #include <map>
 #include <string>
 #include <vector>
-#include "ops/smooth_l1_loss.h"
+#include "mindspore/core/ops/smooth_l1_loss.h"
 #include "utils/ms_context.h"
-#include "ops/op_utils.h"
+#include "mindspore/core/ops/op_utils.h"
 #include "utils/check_convert_utils.h"
 #include "mindapi/src/helper.h"
 

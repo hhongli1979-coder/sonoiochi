@@ -17,7 +17,7 @@
 #ifndef MINDSPORE_CORE_OPS_LIST_APPEND_H_
 #define MINDSPORE_CORE_OPS_LIST_APPEND_H_
 
-#include "ops/base_operator.h"
+#include "mindspore/core/ops/base_operator.h"
 #include "mindspore/core/ops/core_ops.h"
 
 namespace mindspore {

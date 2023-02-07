@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#include "ops/split_with_overlap.h"
-#include "ops/op_utils.h"
+#include "mindspore/core/ops/split_with_overlap.h"
+#include "mindspore/core/ops/op_utils.h"
 #include "mindapi/src/helper.h"
 
 namespace mindspore {

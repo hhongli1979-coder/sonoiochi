@@ -14,13 +14,15 @@
  * limitations under the License.
  */
 
-#include "ops/inv.h"
+#include "mindspore/core/ops/inv.h"
 #include <set>
 #include <string>
 #include <vector>
 #include "ops/primitive_c.h"
 #include "ops/op_utils.h"
 #include "ops/core_ops.h"
+#include "mindspore/core/ops/primitive_c.h"
+#include "mindspore/core/ops/core_ops.h"
 #include "utils/check_convert_utils.h"
 #include "mindapi/src/helper.h"
 #include "abstract/ops/primitive_infer_map.h"

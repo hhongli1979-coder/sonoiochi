@@ -23,7 +23,7 @@
 #include <memory>
 #include <algorithm>
 
-#include "ops/base_operator.h"
+#include "mindspore/core/ops/base_operator.h"
 #include "ir/dtype/type_id.h"
 #include "mindapi/ir/common.h"
 

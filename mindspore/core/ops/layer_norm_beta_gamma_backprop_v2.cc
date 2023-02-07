@@ -14,10 +14,10 @@
  * limitations under the License.
  */
 
-#include "ops/layer_norm_beta_gamma_backprop_v2.h"
+#include "mindspore/core/ops/layer_norm_beta_gamma_backprop_v2.h"
 #include <memory>
 #include <set>
-#include "ops/op_utils.h"
+#include "mindspore/core/ops/op_utils.h"
 #include "utils/check_convert_utils.h"
 #include "utils/tensor_construct_utils.h"
 #include "abstract/ops/primitive_infer_map.h"

@@ -14,9 +14,9 @@
  * limitations under the License.
  */
 
-#include "ops/sgd.h"
+#include "mindspore/core/ops/sgd.h"
 #include "utils/check_convert_utils.h"
-#include "ops/op_utils.h"
+#include "mindspore/core/ops/op_utils.h"
 #include "mindapi/src/helper.h"
 
 namespace mindspore {

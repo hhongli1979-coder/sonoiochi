@@ -18,7 +18,7 @@
 #define MINDSPORE_CORE_OPS_PRELU_FUSION_H_
 #include <vector>
 
-#include "ops/prelu.h"
+#include "mindspore/core/ops/prelu.h"
 #include "mindapi/base/types.h"
 
 namespace mindspore {

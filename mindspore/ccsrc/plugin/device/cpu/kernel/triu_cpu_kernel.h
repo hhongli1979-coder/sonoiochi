@@ -19,7 +19,7 @@
 
 #include <map>
 #include <vector>
-#include "ops/triu.h"
+#include "mindspore/core/ops/triu.h"
 #include "plugin/device/cpu/kernel/cpu_kernel.h"
 #include "plugin/factory/ms_factory.h"
 

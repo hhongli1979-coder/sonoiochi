@@ -19,9 +19,9 @@
 
 #include <vector>
 #include <memory>
-#include "ops/base_operator.h"
+#include "mindspore/core/ops/base_operator.h"
 #include "mindapi/base/types.h"
-#include "ops/primitive_c.h"
+#include "mindspore/core/ops/primitive_c.h"
 #include "abstract/abstract_value.h"
 #include "mindspore/core/ops/op_name.h"
 

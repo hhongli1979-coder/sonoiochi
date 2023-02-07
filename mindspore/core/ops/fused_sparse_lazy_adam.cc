@@ -14,12 +14,12 @@
  * limitations under the License.
  */
 
-#include "ops/fused_sparse_lazy_adam.h"
+#include "mindspore/core/ops/fused_sparse_lazy_adam.h"
 #include <string>
 #include <memory>
 #include <vector>
 #include <algorithm>
-#include "ops/op_utils.h"
+#include "mindspore/core/ops/op_utils.h"
 #include "utils/check_convert_utils.h"
 #include "abstract/ops/primitive_infer_map.h"
 #include "mindapi/src/helper.h"

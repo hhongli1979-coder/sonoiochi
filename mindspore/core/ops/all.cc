@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#include "ops/all.h"
-#include "ops/op_utils.h"
+#include "mindspore/core/ops/all.h"
+#include "mindspore/core/ops/op_utils.h"
 #include "utils/check_convert_utils.h"
 #include "mindapi/src/helper.h"
 

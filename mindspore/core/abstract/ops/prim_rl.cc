@@ -16,13 +16,13 @@
 
 #include <string>
 
-#include "ir/dtype.h"
-#include "utils/ms_utils.h"
-#include "abstract/ops/infer_functions.h"
-#include "abstract/utils.h"
-#include "utils/ms_context.h"
-#include "utils/symbolic.h"
-#include "utils/shape_utils.h"
+#include "mindspore/core/ir/dtype.h"
+#include "mindspore/core/utils/ms_utils.h"
+#include "mindspore/core/abstract/ops/infer_functions.h"
+#include "mindspore/core/abstract/utils.h"
+#include "mindspore/core/utils/ms_context.h"
+#include "mindspore/core/utils/symbolic.h"
+#include "mindspore/core/utils/shape_utils.h"
 
 namespace mindspore {
 namespace abstract {

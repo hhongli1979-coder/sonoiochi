@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "ops/rgb_to_hsv.h"
+#include "mindspore/core/ops/rgb_to_hsv.h"
 #include <set>
 #include "abstract/ops/primitive_infer_map.h"
 #include "mindapi/src/helper.h"

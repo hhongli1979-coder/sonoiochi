@@ -20,7 +20,7 @@
 #include <algorithm>
 #include "utils/ms_utils.h"
 #include "mindspore/core/ops/apply_ftrl.h"
-#include "ops/apply_ftrl.h"
+#include "mindspore/core/ops/apply_ftrl.h"
 
 namespace mindspore {
 namespace kernel {

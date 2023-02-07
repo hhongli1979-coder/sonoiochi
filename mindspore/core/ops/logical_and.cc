@@ -20,8 +20,8 @@
 #include <vector>
 #include <memory>
 
-#include "ops/logical_and.h"
-#include "ops/op_utils.h"
+#include "mindspore/core/ops/logical_and.h"
+#include "mindspore/core/ops/op_utils.h"
 #include "utils/check_convert_utils.h"
 #include "mindapi/src/helper.h"
 

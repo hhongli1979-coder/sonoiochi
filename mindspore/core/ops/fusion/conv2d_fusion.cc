@@ -16,8 +16,8 @@
 #include <string>
 #include <vector>
 
-#include "ops/fusion/conv2d_fusion.h"
-#include "ops/op_utils.h"
+#include "mindspore/core/ops/fusion/conv2d_fusion.h"
+#include "mindspore/core/ops/op_utils.h"
 #include "mindapi/src/helper.h"
 
 namespace mindspore {

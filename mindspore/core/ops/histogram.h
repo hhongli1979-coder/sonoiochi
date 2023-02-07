@@ -20,7 +20,7 @@
 #include <vector>
 
 #include "abstract/abstract_value.h"
-#include "ops/base_operator.h"
+#include "mindspore/core/ops/base_operator.h"
 #include "utils/check_convert_utils.h"
 #include "mindapi/base/types.h"
 

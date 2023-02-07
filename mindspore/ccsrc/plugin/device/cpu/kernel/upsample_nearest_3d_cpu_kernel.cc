@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "ops/upsample_nearest_3d.h"
+#include "mindspore/core/ops/upsample_nearest_3d.h"
 #include "plugin/device/cpu/kernel/upsample_nearest_3d_cpu_kernel.h"
 #include <string>
 #include <utility>

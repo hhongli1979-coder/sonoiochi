@@ -16,7 +16,7 @@
 
 #ifndef MINDSPORE_CORE_OPS_SUB_FUSION_H_
 #define MINDSPORE_CORE_OPS_SUB_FUSION_H_
-#include "ops/sub.h"
+#include "mindspore/core/ops/sub.h"
 #include "mindapi/base/types.h"
 
 namespace mindspore {

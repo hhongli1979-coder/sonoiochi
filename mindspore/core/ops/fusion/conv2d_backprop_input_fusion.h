@@ -17,7 +17,7 @@
 #ifndef MINDSPORE_CORE_OPS_CONV2D_BACKPROP_INPUT_FUSION_H_
 #define MINDSPORE_CORE_OPS_CONV2D_BACKPROP_INPUT_FUSION_H_
 #include <vector>
-#include "ops/grad/conv2d_backprop_input.h"
+#include "mindspore/core/ops/grad/conv2d_backprop_input.h"
 #include "mindapi/base/types.h"
 
 namespace mindspore {

@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "ops/neighborexchange.h"
+#include "mindspore/core/ops/neighborexchange.h"
 #include <string>
 #include "utils/check_convert_utils.h"
 #include "abstract/ops/primitive_infer_map.h"

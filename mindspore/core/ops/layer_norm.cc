@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#include "ops/layer_norm.h"
-#include "ops/op_utils.h"
+#include "mindspore/core/ops/layer_norm.h"
+#include "mindspore/core/ops/op_utils.h"
 #include "utils/ms_context.h"
 #include "utils/check_convert_utils.h"
 #include "mindapi/src/helper.h"

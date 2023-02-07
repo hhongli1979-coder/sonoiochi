@@ -14,17 +14,17 @@
  * limitations under the License.
  */
 
-#include "ops/eye.h"
+#include "mindspore/core/ops/eye.h"
 #include <complex>
 #include <memory>
 #include <string>
 #include <map>
 #include <set>
 #include "abstract/abstract_value.h"
-#include "ops/op_utils.h"
+#include "mindspore/core/ops/op_utils.h"
 #include "utils/check_convert_utils.h"
 #include "abstract/ops/primitive_infer_map.h"
-#include "ops/primitive_c.h"
+#include "mindspore/core/ops/primitive_c.h"
 #include "mindapi/src/helper.h"
 
 namespace mindspore {

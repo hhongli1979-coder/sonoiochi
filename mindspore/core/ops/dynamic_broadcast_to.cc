@@ -14,11 +14,11 @@
  * limitations under the License.
  */
 
-#include "ops/dynamic_broadcast_to.h"
+#include "mindspore/core/ops/dynamic_broadcast_to.h"
 
 #include <set>
 #include "utils/check_convert_utils.h"
-#include "ops/op_utils.h"
+#include "mindspore/core/ops/op_utils.h"
 
 namespace mindspore {
 namespace ops {

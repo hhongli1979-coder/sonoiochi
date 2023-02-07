@@ -16,22 +16,22 @@
 
 #include <string>
 
-#include "ir/dtype.h"
-#include "utils/log_adapter.h"
-#include "utils/ms_utils.h"
-#include "abstract/param_validator.h"
-#include "abstract/ops/infer_functions.h"
-#include "abstract/utils.h"
-#include "utils/anf_utils.h"
-#include "utils/ms_context.h"
-#include "utils/symbolic.h"
-#include "utils/shape_utils.h"
-#include "ops/real_div.h"
-#include "ops/add.h"
-#include "ops/mul.h"
-#include "ops/sub.h"
-#include "ops/square.h"
-#include "ops/assign.h"
+#include "mindspore/core/ir/dtype.h"
+#include "mindspore/core/utils/log_adapter.h"
+#include "mindspore/core/utils/ms_utils.h"
+#include "mindspore/core/abstract/param_validator.h"
+#include "mindspore/core/abstract/ops/infer_functions.h"
+#include "mindspore/core/abstract/utils.h"
+#include "mindspore/core/utils/anf_utils.h"
+#include "mindspore/core/utils/ms_context.h"
+#include "mindspore/core/utils/symbolic.h"
+#include "mindspore/core/utils/shape_utils.h"
+#include "mindspore/core/ops/real_div.h"
+#include "mindspore/core/ops/add.h"
+#include "mindspore/core/ops/mul.h"
+#include "mindspore/core/ops/sub.h"
+#include "mindspore/core/ops/square.h"
+#include "mindspore/core/ops/assign.h"
 
 namespace {
 constexpr auto kRankSize = "rank_size";

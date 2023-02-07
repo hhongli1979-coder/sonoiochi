@@ -20,7 +20,7 @@
 #include <limits>
 #include <memory>
 
-#include "ops/base_operator.h"
+#include "mindspore/core/ops/base_operator.h"
 #include "mindapi/base/types.h"
 #include "include/common/utils/utils.h"
 

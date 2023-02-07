@@ -18,10 +18,10 @@
 #include <memory>
 #include <set>
 #include <vector>
-#include "ops/batch_norm.h"
+#include "mindspore/core/ops/batch_norm.h"
 #include "abstract/ops/primitive_infer_map.h"
 #include "utils/check_convert_utils.h"
-#include "ops/op_utils.h"
+#include "mindspore/core/ops/op_utils.h"
 #include "mindapi/src/helper.h"
 
 namespace mindspore {

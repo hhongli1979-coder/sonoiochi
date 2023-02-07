@@ -21,7 +21,7 @@
 #include <vector>
 #include <string>
 #include <memory>
-#include "ops/adder.h"
+#include "mindspore/core/ops/adder.h"
 #include "mindapi/base/types.h"
 
 namespace mindspore {

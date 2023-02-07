@@ -15,9 +15,9 @@
  */
 
 #include <set>
-#include "ops/broadcast_to.h"
+#include "mindspore/core/ops/broadcast_to.h"
 #include "utils/check_convert_utils.h"
-#include "ops/op_utils.h"
+#include "mindspore/core/ops/op_utils.h"
 #include "mindapi/src/helper.h"
 
 namespace mindspore {

@@ -17,7 +17,7 @@
 #include "plugin/device/cpu/kernel/unpack_cpu_kernel.h"
 #include <map>
 #include <tuple>
-#include "ops/unstack.h"
+#include "mindspore/core/ops/unstack.h"
 #include "utils/ms_utils.h"
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
 

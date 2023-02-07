@@ -20,7 +20,7 @@
 #include <vector>
 #include <memory>
 #include <map>
-#include "ops/tril.h"
+#include "mindspore/core/ops/tril.h"
 #include "plugin/device/cpu/kernel/cpu_kernel.h"
 #include "plugin/factory/ms_factory.h"
 

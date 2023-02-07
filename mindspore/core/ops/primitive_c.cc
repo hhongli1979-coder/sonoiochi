@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "ops/primitive_c.h"
+#include "mindspore/core/ops/primitive_c.h"
 #include "utils/check_convert_utils.h"
 #include "abstract/ops/primitive_infer_map.h"
 namespace mindspore {

@@ -17,7 +17,7 @@
 #ifndef MINDSPORE_CORE_OPS_RANDOM_NORMAL_H_
 #define MINDSPORE_CORE_OPS_RANDOM_NORMAL_H_
 #include <string>
-#include "ops/base_operator.h"
+#include "mindspore/core/ops/base_operator.h"
 #include "mindapi/base/types.h"
 
 namespace mindspore {

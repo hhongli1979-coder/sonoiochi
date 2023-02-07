@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "ops/neighborexchangev2.h"
+#include "mindspore/core/ops/neighborexchangev2.h"
 #include <set>
 #include <string>
 #include "utils/check_convert_utils.h"

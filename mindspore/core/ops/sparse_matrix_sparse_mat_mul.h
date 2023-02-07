@@ -22,8 +22,8 @@
 #include <set>
 #include <string>
 #include <vector>
-#include "ops/op_utils.h"
-#include "ops/base_operator.h"
+#include "mindspore/core/ops/op_utils.h"
+#include "mindspore/core/ops/base_operator.h"
 #include "mindapi/base/types.h"
 
 namespace mindspore {

@@ -14,9 +14,9 @@
  * limitations under the License.
  */
 
-#include "ops/base_operator.h"
-#include "ops/primitive_c.h"
-#include "ops/op_name.h"
+#include "mindspore/core/ops/base_operator.h"
+#include "mindspore/core/ops/primitive_c.h"
+#include "mindspore/core/ops/op_name.h"
 #include "mindapi/src/helper.h"
 
 namespace mindspore {

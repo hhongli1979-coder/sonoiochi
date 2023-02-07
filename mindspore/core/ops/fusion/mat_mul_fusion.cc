@@ -17,8 +17,8 @@
 #include <set>
 #include <map>
 #include <string>
-#include "ops/fusion/mat_mul_fusion.h"
-#include "ops/op_utils.h"
+#include "mindspore/core/ops/fusion/mat_mul_fusion.h"
+#include "mindspore/core/ops/op_utils.h"
 #include "abstract/dshape.h"
 #include "mindapi/src/helper.h"
 

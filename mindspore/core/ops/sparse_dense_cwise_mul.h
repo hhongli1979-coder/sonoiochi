@@ -18,7 +18,7 @@
 #define MINDSPORE_CORE_OPS_SPARSE_DENSE_CWISE_MUL_H_
 #include <vector>
 #include <memory>
-#include "ops/base_operator.h"
+#include "mindspore/core/ops/base_operator.h"
 #include "mindapi/base/types.h"
 
 namespace mindspore {

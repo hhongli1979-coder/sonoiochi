@@ -19,10 +19,10 @@
 #include <set>
 #include <string>
 #include <vector>
-#include "ops/sparse_matrix_mul.h"
+#include "mindspore/core/ops/sparse_matrix_mul.h"
 #include "abstract/ops/primitive_infer_map.h"
 #include "mindapi/src/helper.h"
-#include "ops/op_utils.h"
+#include "mindspore/core/ops/op_utils.h"
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {

@@ -17,7 +17,7 @@
 #ifndef MINDSPORE_CORE_OPS_TENSOR_LIST_SET_ITEM_H_
 #define MINDSPORE_CORE_OPS_TENSOR_LIST_SET_ITEM_H_
 #include <memory>
-#include "ops/base_operator.h"
+#include "mindspore/core/ops/base_operator.h"
 #include "mindapi/base/types.h"
 
 namespace mindspore {

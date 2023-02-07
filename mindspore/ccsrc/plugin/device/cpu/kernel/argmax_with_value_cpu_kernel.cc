@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "ops/argmax_with_value.h"
+#include "mindspore/core/ops/argmax_with_value.h"
 #include "plugin/device/cpu/kernel/argmax_with_value_cpu_kernel.h"
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
 

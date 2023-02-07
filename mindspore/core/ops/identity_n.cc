@@ -14,11 +14,11 @@
  * limitations under the License.
  */
 
-#include "ops/identity_n.h"
+#include "mindspore/core/ops/identity_n.h"
 #include <memory>
 #include <set>
 #include <vector>
-#include "ops/op_utils.h"
+#include "mindspore/core/ops/op_utils.h"
 #include "utils/check_convert_utils.h"
 #include "abstract/ops/primitive_infer_map.h"
 #include "mindapi/src/helper.h"

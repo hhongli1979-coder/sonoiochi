@@ -20,7 +20,7 @@
 #include <utility>
 #include <memory>
 #include <map>
-#include "ops/sgd.h"
+#include "mindspore/core/ops/sgd.h"
 
 namespace mindspore {
 namespace kernel {

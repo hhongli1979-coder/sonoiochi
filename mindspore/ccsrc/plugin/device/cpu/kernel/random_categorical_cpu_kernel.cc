@@ -21,7 +21,7 @@
 #include <map>
 #include <utility>
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
-#include "ops/random_categorical.h"
+#include "mindspore/core/ops/random_categorical.h"
 
 namespace mindspore {
 namespace kernel {

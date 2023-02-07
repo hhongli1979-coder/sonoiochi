@@ -17,7 +17,7 @@
 #ifndef MINDSPORE_CORE_OPS_TOPK_FUSION_H_
 #define MINDSPORE_CORE_OPS_TOPK_FUSION_H_
 
-#include "ops/topk.h"
+#include "mindspore/core/ops/topk.h"
 #include "mindapi/base/types.h"
 
 namespace mindspore {

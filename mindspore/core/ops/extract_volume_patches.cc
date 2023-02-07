@@ -14,9 +14,9 @@
  * limitations under the License.
  */
 
-#include "ops/extract_volume_patches.h"
+#include "mindspore/core/ops/extract_volume_patches.h"
 #include "ir/dtype/number.h"
-#include "ops/op_utils.h"
+#include "mindspore/core/ops/op_utils.h"
 #include "utils/check_convert_utils.h"
 #include "mindapi/src/helper.h"
 

@@ -22,7 +22,7 @@
 #include <cmath>
 #include <string>
 
-#include "ops/base_operator.h"
+#include "mindspore/core/ops/base_operator.h"
 #include "abstract/ops/op_infer.h"
 #include "mindapi/base/types.h"
 #include "mindapi/base/format.h"

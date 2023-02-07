@@ -17,7 +17,7 @@
 #include "plugin/device/cpu/kernel/in_top_k_cpu_kernel.h"
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
 #include "include/common/thread_pool.h"
-#include "ops/in_top_k.h"
+#include "mindspore/core/ops/in_top_k.h"
 
 namespace mindspore {
 namespace kernel {

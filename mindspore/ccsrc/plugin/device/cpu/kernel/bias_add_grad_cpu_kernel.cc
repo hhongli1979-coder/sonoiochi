@@ -16,7 +16,7 @@
 
 #include "plugin/device/cpu/kernel/bias_add_grad_cpu_kernel.h"
 #include <complex>
-#include "ops/grad/bias_add_grad.h"
+#include "mindspore/core/ops/grad/bias_add_grad.h"
 
 namespace mindspore {
 namespace kernel {

@@ -14,13 +14,13 @@
  * limitations under the License.
  */
 
-#include "ops/is_close.h"
+#include "mindspore/core/ops/is_close.h"
 #include <string>
 #include <algorithm>
 #include <memory>
 #include <set>
 #include <vector>
-#include "ops/op_utils.h"
+#include "mindspore/core/ops/op_utils.h"
 #include "utils/ms_context.h"
 #include "utils/check_convert_utils.h"
 #include "abstract/ops/primitive_infer_map.h"

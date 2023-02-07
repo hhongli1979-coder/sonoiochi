@@ -23,7 +23,7 @@
 #include "utils/ms_utils.h"
 #include "plugin/device/cpu/kernel/sparse_count_sparse_output_cpu_kernel.h"
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
-#include "ops/sparse_count_sparse_output.h"
+#include "mindspore/core/ops/sparse_count_sparse_output.h"
 
 namespace mindspore {
 namespace kernel {

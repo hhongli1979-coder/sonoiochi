@@ -20,7 +20,7 @@
 #include <utility>
 #include "kernel/common_utils.h"
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
-#include "ops/fused_sparse_lazy_adam.h"
+#include "mindspore/core/ops/fused_sparse_lazy_adam.h"
 
 namespace mindspore {
 namespace kernel {

@@ -20,8 +20,8 @@
 #include <string>
 #include <vector>
 
-#include "ops/accumulate_n_v2.h"
-#include "ops/op_utils.h"
+#include "mindspore/core/ops/accumulate_n_v2.h"
+#include "mindspore/core/ops/op_utils.h"
 #include "utils/check_convert_utils.h"
 #include "mindapi/src/helper.h"
 

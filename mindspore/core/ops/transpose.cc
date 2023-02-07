@@ -14,13 +14,15 @@
  * limitations under the License.
  */
 
-#include "ops/transpose.h"
+#include "mindspore/core/ops/transpose.h"
 #include <vector>
 #include <string>
 #include <set>
 #include <memory>
 #include <algorithm>
 #include "ops/op_utils.h"
+#include "mindspore/core/ops/op_utils.h"
+#include "abstract/ops/op_infer.h"
 #include "utils/check_convert_utils.h"
 #include "mindapi/src/helper.h"
 #include "include/common/utils/utils.h"

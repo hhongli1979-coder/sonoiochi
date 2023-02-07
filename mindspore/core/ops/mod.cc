@@ -20,8 +20,8 @@
 #include <set>
 #include <map>
 #include <vector>
-#include "ops/mod.h"
-#include "ops/op_utils.h"
+#include "mindspore/core/ops/mod.h"
+#include "mindspore/core/ops/op_utils.h"
 
 #include "abstract/ops/primitive_infer_map.h"
 #include "utils/tensor_construct_utils.h"

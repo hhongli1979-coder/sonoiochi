@@ -19,8 +19,8 @@
 #include <vector>
 #include <memory>
 #include <map>
-#include "ops/matrix_triangular_solve.h"
-#include "ops/op_utils.h"
+#include "mindspore/core/ops/matrix_triangular_solve.h"
+#include "mindspore/core/ops/op_utils.h"
 #include "utils/check_convert_utils.h"
 #include "utils/ms_context.h"
 #include "mindapi/src/helper.h"

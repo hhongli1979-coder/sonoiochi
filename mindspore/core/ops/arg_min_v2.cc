@@ -16,10 +16,10 @@
 
 #include <set>
 #include <algorithm>
-#include "ops/arg_min_v2.h"
+#include "mindspore/core/ops/arg_min_v2.h"
 #include "mindapi/ir/type.h"
 #include "utils/check_convert_utils.h"
-#include "ops/op_utils.h"
+#include "mindspore/core/ops/op_utils.h"
 #include "mindapi/src/helper.h"
 
 namespace mindspore {

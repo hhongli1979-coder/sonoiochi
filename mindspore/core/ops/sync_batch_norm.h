@@ -23,7 +23,7 @@
 #include <vector>
 
 #include "mindapi/base/types.h"
-#include "ops/base_operator.h"
+#include "mindspore/core/ops/base_operator.h"
 
 namespace mindspore {
 namespace ops {

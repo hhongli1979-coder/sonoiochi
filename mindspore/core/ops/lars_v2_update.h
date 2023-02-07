@@ -21,7 +21,7 @@
 #include <string>
 #include <set>
 #include <map>
-#include "ops/base_operator.h"
+#include "mindspore/core/ops/base_operator.h"
 #include "mindapi/base/types.h"
 
 namespace mindspore {

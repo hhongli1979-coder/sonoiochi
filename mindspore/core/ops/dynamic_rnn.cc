@@ -16,8 +16,8 @@
 
 #include <map>
 #include <set>
-#include "ops/dynamic_rnn.h"
-#include "ops/op_utils.h"
+#include "mindspore/core/ops/dynamic_rnn.h"
+#include "mindspore/core/ops/op_utils.h"
 #include "utils/check_convert_utils.h"
 #include "mindapi/src/helper.h"
 

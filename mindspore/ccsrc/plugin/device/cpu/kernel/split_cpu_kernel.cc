@@ -20,7 +20,7 @@
 #include <complex>
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
 #include "include/common/thread_pool.h"
-#include "ops/split.h"
+#include "mindspore/core/ops/split.h"
 
 namespace mindspore {
 namespace kernel {

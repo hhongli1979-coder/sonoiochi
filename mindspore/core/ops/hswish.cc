@@ -13,13 +13,13 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "ops/hswish.h"
+#include "mindspore/core/ops/hswish.h"
 
 #include <set>
 #include <map>
 #include <string>
 #include "utils/check_convert_utils.h"
-#include "ops/op_utils.h"
+#include "mindspore/core/ops/op_utils.h"
 #include "mindapi/src/helper.h"
 
 namespace mindspore::ops {

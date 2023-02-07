@@ -16,7 +16,7 @@
 
 #include <algorithm>
 #include <functional>
-#include "ops/bucketize.h"
+#include "mindspore/core/ops/bucketize.h"
 #include "plugin/device/cpu/kernel/bucketize_cpu_kernel.h"
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
 #include "utils/convert_utils_base.h"

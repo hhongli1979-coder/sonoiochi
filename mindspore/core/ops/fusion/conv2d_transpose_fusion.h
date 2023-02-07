@@ -18,7 +18,7 @@
 #define MINDSPORE_CORE_OPS_CONV2D_TRANSPOSE_FUSION_H_
 #include <vector>
 
-#include "ops/conv2d_transpose.h"
+#include "mindspore/core/ops/conv2d_transpose.h"
 #include "mindapi/base/types.h"
 
 namespace mindspore {
