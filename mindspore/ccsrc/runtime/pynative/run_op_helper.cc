@@ -554,11 +554,20 @@ void LaunchKernelsDynamic(const KernelGraphPtr &graph, const device::DeviceConte
     MsProfile::StatTime("launch_kernels_dynamic_step_1", time_1 - time_0);
 
     InferNodeRealShape(node);
+    auto sub_time_0 = mindspore::GetCurrentUSec();
+    MsProfile::StatTime("infer_node_real_shape", sub_time_0 - time_1);
 
     runtime::DeviceAddressUtils::CreateKernelOutputDeviceAddress(device_context, graph, is_gradient_out);
+    auto sub_time_1 = mindspore::GetCurrentUSec();
+    MsProfile::StatTime("CreateKernelOutputDeviceAddress", sub_time_1 - sub_time_0);
+
     runtime::DeviceAddressUtils::UpdateDeviceAddressForInplaceNode(graph);
+    auto sub_time_2 = mindspore::GetCurrentUSec();
+    MsProfile::StatTime("UpdateDeviceAddressForInplaceNode", sub_time_2 - sub_time_1);
+
     runtime::DeviceAddressUtils::UpdateDeviceAddressForRefNode(graph);
     auto time_2 = mindspore::GetCurrentUSec();
+    MsProfile::StatTime("UpdateDeviceAddressForRefNode", time_2 - sub_time_2);
     MsProfile::StatTime("launch_kernels_dynamic_step_2", time_2 - time_1);
 
     auto resize_start = mindspore::GetCurrentUSec();
