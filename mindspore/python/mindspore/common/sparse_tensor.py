@@ -48,6 +48,10 @@ class RowTensorInner(RowTensor_):
             RowTensor_.__init__(self, row_tensor)
         # Init a RowTensor from indices, values and shape
         else:
+            if is_stub_tensor(indices):
+                indices.stub_sync()
+            if is_stub_tensor(values):
+                values.stub_sync()
             RowTensor_.__init__(self, indices, values, shape)
         self.init_finished = True
 
