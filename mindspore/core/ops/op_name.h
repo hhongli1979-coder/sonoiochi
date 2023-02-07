@@ -314,6 +314,10 @@ constexpr auto kMergeRepeated = "merge_repeated";
 constexpr auto kCount = "count";
 constexpr auto kDim = "dim";
 constexpr auto kLinearSumAssignment = "linear_sum_assignment";
+constexpr auto KCurrChunk = "curr_chunk";
+constexpr auto KCurrChunkIndex = "curr_chunk_index";
+constexpr auto KCurrBitCount = "curr_bit_count";
+constexpr auto KTableLog = "table_log";
 
 constexpr size_t kInputIndex0 = 0;
 constexpr size_t kInputIndex1 = 1;

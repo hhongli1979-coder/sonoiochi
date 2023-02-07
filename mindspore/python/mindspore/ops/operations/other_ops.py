@@ -389,10 +389,10 @@ class SampleDistortedBoundingBoxV2(Primitive):
 
     @prim_attr_register
     def __init__(self, seed=0, seed2=0, \
-                  aspect_ratio_range=(0.75, 1.33), \
-                  area_range=(0.05, 1.0), \
-                  max_attempts=100, \
-                  use_image_if_no_bounding_boxes=False):
+                 aspect_ratio_range=(0.75, 1.33), \
+                 area_range=(0.05, 1.0), \
+                 max_attempts=100, \
+                 use_image_if_no_bounding_boxes=False):
         validator.check_is_int(seed, "seed", self.name)
         validator.check_is_int(seed2, "seed2", self.name)
         validator.check_value_type("aspect_ratio_range", aspect_ratio_range, [list, tuple], self.name)
@@ -1194,3 +1194,37 @@ class BlackmanWindow(Primitive):
         validator.check_value_type("dtype", dtype, [mstype.Type], self.name)
         valid_values = (mstype.float16, mstype.float32, mstype.float64)
         validator.check_type_name("dtype", dtype, valid_values, self.name)
+
+
+class QuantDTypeCast(Primitive):
+    @prim_attr_register
+    def __init__(self, src_t=mstype.int8, dst_t=mstype.float32, axis=0):
+        """Initialize QuantDTypeCast"""
+        self.src_t = src_t
+        self.dst_t = dst_t
+        self.axis = axis
+        self.init_prim_io_names(inputs=['x', 'scales', 'zps', 'mean_corrs', 'var_corrs'],
+                                outputs=['y'])
+        self.add_prim_attr("src_t", src_t)
+        self.add_prim_attr("dst_t", dst_t)
+        self.add_prim_attr("axis", axis)
+
+
+class FSEDecode(Primitive):
+    @prim_attr_register
+    def __init__(self, src_t=mstype.float32, dst_t=mstype.float32, curr_chunk=mstype.int32, curr_chunk_index=mstype.int32,
+                 curr_bit_count=mstype.int32, table_log=mstype.int32):
+        """Initialize FSEDecode"""
+        self.src_t = src_t
+        self.dst_t = dst_t
+        self.curr_chunk = curr_chunk
+        self.curr_chunk_index = curr_chunk_index
+        self.curr_bit_count = curr_bit_count
+        self.table_log = table_log
+        self.init_prim_io_names(inputs=['x', 'states_table', 'bit_count_table', 'symbol_table', 'centroids'],
+                                outputs=['y'])
+        self.add_prim_attr("dst_t", dst_t)
+        self.add_prim_attr("curr_chunk", curr_chunk)
+        self.add_prim_attr("curr_chunk_index", curr_chunk_index)
+        self.add_prim_attr("curr_bit_count", curr_bit_count)
+        self.add_prim_attr("table_log", table_log)
