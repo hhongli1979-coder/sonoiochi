@@ -571,9 +571,13 @@ void LaunchKernelsDynamic(const KernelGraphPtr &graph, const device::DeviceConte
     }
     auto outputs = CreateKernelOutputAddress(runtime_info);
     const size_t stream_id = AnfAlgo::GetStreamId(node);
+
+    auto real_launch_start = mindspore::GetCurrentUSec();
     if (!device_context->kernel_executor_->LaunchKernel(node, inputs, workspaces, outputs, stream_id)) {
       MS_LOG(EXCEPTION) << "Launch kernel failed, name:" << node->fullname_with_scope();
     }
+    auto real_launch_end = mindspore::GetCurrentUSec();
+    MsProfile::StatTime("real_launch", real_launch_end - real_launch_start);
 
     if (is_dynamic_shape) {
       kernel::UpdateNodeShape(node);
