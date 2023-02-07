@@ -1079,10 +1079,6 @@ void UpdateInputForHighPrecisionOp(const CNodePtr &kernel_node,
 
 void SetAclKernelInfo(const CNodePtr &kernel_node) {
   MS_EXCEPTION_IF_NULL(kernel_node);
-  if (!common::AnfAlgo::HasNodeAttr(kAttrMutableKernel, kernel_node)) {
-    MS_LOG(INFO) << "No kAttrMutableKernel found, cannot set ACL_KERNEL for " << kernel_node->DebugString();
-    return;
-  }
 
   KernelType kernel_type = AnfAlgo::GetKernelType(kernel_node);
   if (kernel_type != AICPU_KERNEL && kernel_type != TBE_KERNEL) {

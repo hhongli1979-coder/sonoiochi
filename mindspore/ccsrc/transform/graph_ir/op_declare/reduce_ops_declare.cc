@@ -58,7 +58,7 @@ ATTR_INPUT_MAP(ReduceAny) = {{"axis", "axes"}};
 ATTR_MAP(ReduceAny) = {{"keep_dims", ATTR_DESC(keep_dims, AnyTraits<bool>())}};
 OUTPUT_MAP(ReduceAny) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(ReduceAny, kNameReduceAny, ADPT_DESC(ReduceAny))
-REG_ADPT_DESC(ReduceAnyD, kNameReduceAnyD, ADPT_DESC(ReduceAny))
+REG_ADPT_DESC(ReduceAnyD, prim::kPrimReduceAnyD->name(), ADPT_DESC(ReduceAny))
 
 // ReduceSum
 INPUT_MAP(ReduceSum) = {{1, INPUT_DESC(x)}, {2, INPUT_DESC(axes)}};
