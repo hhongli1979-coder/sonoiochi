@@ -144,7 +144,6 @@ bool MatMulGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, con
   try {
     if (is_fused_matmul_biasadd_) {
       auto input3_addr = GetDeviceAddress<T>(inputs, 2);
-      MS_LOG(ERROR) << "[MS_TEST] Matmul bias: ";
       Fill(m_, n_, input3_addr, output_addr, reinterpret_cast<cudaStream_t>(stream_ptr));
       beta = static_cast<S>(1.0f);
 
