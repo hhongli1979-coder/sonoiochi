@@ -85,6 +85,8 @@ class ForwardExecutor {
   }
   std::string device_target() const;
 
+  void WorkerJoin() { forward_queue_->WorkerJoin(); }
+
  private:
   GradExecutorPtr grad() const;
   std::string GetCurrentDeviceTarget(const PrimitivePtr &op_prim);

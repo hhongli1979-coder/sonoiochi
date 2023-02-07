@@ -76,7 +76,10 @@ class PyNativeExecutor : public std::enable_shared_from_this<PyNativeExecutor> {
   void Sync() const;
   void SetLazyBuild(bool enable) const;
   bool IsFirstCell() const;
-  void WorkerJoin() { grad_executor_->WorkerJoin(); }
+  void WorkerJoin() {
+    grad_executor_->WorkerJoin();
+    forward_executor_->WorkerJoin();
+  }
   void SetMsFunctionCompileStatus(bool is_compiling) const;
 
  private:

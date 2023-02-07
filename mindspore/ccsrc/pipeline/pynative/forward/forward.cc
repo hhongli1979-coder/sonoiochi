@@ -158,6 +158,7 @@ void ForwardExecutor::Init() {
   compile::SetMindRTEnable();
   python_adapter::set_python_env_flag(true);
   init_ = true;
+  forward_queue_ = std::make_shared<AsyncQueue>();
 }
 
 void ForwardExecutor::RunAsyncFunc(const FrontendOpRunInfoPtr &op_run_info) {
@@ -199,6 +200,8 @@ void ForwardExecutor::RunOpForwardAsync(const FrontendOpRunInfoPtr &op_run_info)
 
   auto forward_task = std::make_shared<ForwardTask>(
     [this](const FrontendOpRunInfoPtr &op_run_info) { RunAsyncFunc(op_run_info); }, op_run_info);
+  forward_queue_->Push(forward_task);
+  forward_queue_->Wait();
 }
 
 void ForwardExecutor::RunOpForward(const FrontendOpRunInfoPtr &op_run_info) {
