@@ -539,6 +539,7 @@ void LaunchKernelsDynamic(const KernelGraphPtr &graph, const device::DeviceConte
   const auto &execution_order = graph->execution_order();
   for (auto const &node : execution_order) {
     MS_EXCEPTION_IF_NULL(node);
+    auto time_0 = mindspore::GetCurrentUSec();
     MS_LOG(INFO) << "Start launch kernel " << node->fullname_with_scope() << " kernel type "
                  << AnfAlgo::GetKernelType(node);
     auto is_dynamic_shape = common::AnfAlgo::IsDynamicShape(node);
@@ -549,12 +550,16 @@ void LaunchKernelsDynamic(const KernelGraphPtr &graph, const device::DeviceConte
       MS_LOG(EXCEPTION) << "Malloc for kernel input failed, Memory isn't enough, node:" << node->fullname_with_scope();
     }
     auto inputs = CreateKernelInputAddress(runtime_info);
+    auto time_1 = mindspore::GetCurrentUSec();
+    MsProfile::StatTime("launch_kernels_dynamic_step_1", time_1 - time_0);
 
     InferNodeRealShape(node);
 
     runtime::DeviceAddressUtils::CreateKernelOutputDeviceAddress(device_context, graph, is_gradient_out);
     runtime::DeviceAddressUtils::UpdateDeviceAddressForInplaceNode(graph);
     runtime::DeviceAddressUtils::UpdateDeviceAddressForRefNode(graph);
+    auto time_2 = mindspore::GetCurrentUSec();
+    MsProfile::StatTime("launch_kernels_dynamic_step_2", time_2 - time_1);
 
     auto resize_start = mindspore::GetCurrentUSec();
     ResizeNodeInput(node);
@@ -571,6 +576,8 @@ void LaunchKernelsDynamic(const KernelGraphPtr &graph, const device::DeviceConte
     }
     auto outputs = CreateKernelOutputAddress(runtime_info);
     const size_t stream_id = AnfAlgo::GetStreamId(node);
+    auto time_3 = mindspore::GetCurrentUSec();
+    MsProfile::StatTime("launch_kernels_dynamic_step_3", time_3 - resize_end);
 
     auto real_launch_start = mindspore::GetCurrentUSec();
     if (!device_context->kernel_executor_->LaunchKernel(node, inputs, workspaces, outputs, stream_id)) {

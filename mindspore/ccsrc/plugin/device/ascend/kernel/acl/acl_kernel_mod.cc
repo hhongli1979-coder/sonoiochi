@@ -31,6 +31,7 @@ namespace mindspore {
 namespace kernel {
 namespace {
 const char kNAttrName[] = "N";
+std::set<AnfNodePtr> node_st;
 }
 int AclKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
                          const std::vector<KernelTensorPtr> &outputs,
@@ -40,6 +41,11 @@ int AclKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vector
   MS_EXCEPTION_IF_NULL(node);
   auto cnode = node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(cnode);
+
+  if (node_st.find(cnode) == node_st.end()) {
+    node_st.insert(cnode);
+    MsProfile::StatTime("new_cnode", 1);
+  }
 
   const auto &input_names = AclUtils::GetOpInputAnchorNames(cnode);
   size_t input_num = common::AnfAlgo::GetInputTensorNum(cnode);
