@@ -2432,7 +2432,7 @@ class Tensor(Tensor_):
         new_size = tensor_operator_registry.get('shape_mul')(new_shape)
         diff_size = new_size - cur_size
         if diff_size > 0:
-            pad_val = tensor_operator_registry.get('fill')(self.dtype, (diff_size,), 0)
+            pad_val = tensor_operator_registry.get('fill')()(self.dtype, (diff_size,), 0)
             res = tensor_operator_registry.get('concatenate')(0)((flattened, pad_val))
         else:
             res = flattened[:new_size]
@@ -2517,15 +2517,15 @@ class Tensor(Tensor_):
 
         e = tensor_operator_registry.get('eye')(n, m, dtype)
         if offset >= m or offset <= -n:
-            e = tensor_operator_registry.get('fill')(dtype, (n, m), 0)
+            e = tensor_operator_registry.get('fill')()(dtype, (n, m), 0)
         elif offset != 0:
             e = e.astype(mstype.float32)
             if offset > 0:
-                e_left = tensor_operator_registry.get('fill')(dtype, (n, offset), 0)
+                e_left = tensor_operator_registry.get('fill')()(dtype, (n, offset), 0)
                 e_right = e[..., 0:m - offset:1]
                 e = tensor_operator_registry.get('concatenate')(1)((e_left, e_right)).astype(dtype)
             elif offset < 0:
-                e_upper = tensor_operator_registry.get('fill')(dtype, (-offset, m), 0)
+                e_upper = tensor_operator_registry.get('fill')()(dtype, (-offset, m), 0)
                 e_lower = e[0:n + offset:1, ...]
                 e = tensor_operator_registry.get('concatenate')(0)((e_upper, e_lower)).astype(dtype)
         e = tensor_operator_registry.get('broadcast_to')(shape)(e)
@@ -2587,7 +2587,7 @@ class Tensor(Tensor_):
         if dtype is None:
             dtype = d.dtype
         if shape[-1] == 0:
-            return tensor_operator_registry.get('fill')(dtype, shape[:-1], 0)
+            return tensor_operator_registry.get('fill')()(dtype, shape[:-1], 0)
         res = tensor_operator_registry.get('reduce_sum')(d.astype(mstype.float32), -1)
         return res.astype(dtype)
 
@@ -2784,8 +2784,8 @@ class Tensor(Tensor_):
             sorter = sorter.reshape(sorter.shape + (1,))
             a = tensor_operator_registry.get('gather_nd')(a, sorter)
         less_op = tensor_operator_registry.get('__le__') if side == 'left' else tensor_operator_registry.get('__lt__')
-        i = tensor_operator_registry.get('fill')(mstype.int32, shape, 0)
-        j = tensor_operator_registry.get('fill')(mstype.int32, shape, a.size)
+        i = tensor_operator_registry.get('fill')()(mstype.int32, shape, 0)
+        j = tensor_operator_registry.get('fill')()(mstype.int32, shape, a.size)
 
         sort_range = tuple(range(validator.get_log2_size(tensor_operator_registry.get('shape_mul')(a.shape) + 1)))
         for _ in sort_range:
