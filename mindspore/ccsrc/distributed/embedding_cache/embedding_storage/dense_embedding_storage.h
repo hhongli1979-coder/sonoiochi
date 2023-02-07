@@ -59,7 +59,7 @@ class BACKEND_EXPORT DenseEmbeddingStorage : public EmbeddingStorage<KeyType, Va
    * Access an element of the cache generally affects the location or order of the elements in the cache, depending
    * on different cache strategies.
    */
-  bool Get(const ConstDataWithLen &keys, const DataWithLen &values) override;
+  bool Get(const ConstDataWithLen &keys, const DataWithLen &values, bool allow_miss_key = false) override;
 
   /**
    * @brief Batch embeddings update/insert operation.
@@ -97,13 +97,15 @@ class BACKEND_EXPORT DenseEmbeddingStorage : public EmbeddingStorage<KeyType, Va
   /**
    * @brief Insert the cache miss elements into the cache from persistent storage, and copy them to the output values.
    * @param[in] `keys`: The array records all origin keys for batch embeddings lookup operation.
+   * @param[in] `allow_miss_key`: Whether to allow the query key does not exist in embedding storage, if false, an error
+   * is reported when querying the miss key.
    * @param[in] `cache_miss_offsets`: The array records the offset(index) of cache miss key in origin keys array.
    * @param[in] `cache_miss_cnt`: The number of cache miss keys.
    * @param[out] `values`: The output embeddings.
    * @return Whether the function was successfully executed.
    */
-  bool InsertMissCacheFromStorage(const KeyType *keys, const int *cache_miss_offsets, size_t cache_miss_cnt,
-                                  ValueType *values);
+  bool InsertMissCacheFromStorage(const KeyType *keys, bool allow_miss_key, const int *cache_miss_offsets,
+                                  size_t cache_miss_cnt, ValueType *values);
 
   /**
    * @brief Insert the cache miss elements into the cache from host memory.

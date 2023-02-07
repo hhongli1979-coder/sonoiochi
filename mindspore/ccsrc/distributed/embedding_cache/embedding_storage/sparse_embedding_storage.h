@@ -63,7 +63,9 @@ class BACKEND_EXPORT SparseEmbeddingStorage : public EmbeddingStorage<KeyType, V
    * Access an element of the cache generally affects the location or order of the elements in the cache, depending
    * on different cache strategies.
    */
-  bool Get(const ConstDataWithLen &keys, const DataWithLen &) override { return true; }
+  bool Get(const ConstDataWithLen &keys, const DataWithLen &values, bool allow_miss_key = false) override {
+    return true;
+  }
 
   /**
    * @brief Batch embeddings update/insert operation.
