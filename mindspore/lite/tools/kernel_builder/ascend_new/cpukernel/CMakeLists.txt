@@ -142,7 +142,7 @@ set(AICPU_SOC_VERSION $ENV{AICPU_SOC_VERSION})
 message(STATUS "AICPU_SOC_VERSION=${AICPU_SOC_VERSION}")
 
 set(AICPU_OPP_PATH Ascend)
-if((AICPU_SOC_VERSION STREQUAL Ascend310) OR (AICPU_SOC_VERSION STREQUAL Ascend310P) 
+if((AICPU_SOC_VERSION STREQUAL Ascend310) OR (AICPU_SOC_VERSION STREQUAL Ascend310P)
     OR (AICPU_SOC_VERSION STREQUAL Ascend310RC) OR (AICPU_SOC_VERSION STREQUAL Ascend910))
 set(AICPU_OPP_PATH ${AICPU_SOC_VERSION})
 endif()
@@ -157,7 +157,7 @@ if(EXISTS "${ASCEND_AICPU_PATH}/opp/built-in/op_impl/aicpu/aicpu_kernel/lib/${AI
         -Wl,--exclude-libs=libascend_protobuf.a
     )
 else()
-    message(FATAL_ERROR "Can not find libascend_protobuf.a in environment. 
+    message(FATAL_ERROR "Can not find libascend_protobuf.a in environment.
             Please check whether the path of libascend_protobuf.a is correct or not")
 endif()
 
@@ -181,9 +181,9 @@ else()
             -Wl,--no-whole-archive
         )
     else()
-        message(FATAL_ERROR "Can not find libcpu_kernels_context.a 
-                            or libcpu_kernels_context.so in environment. 
-                            Please check whether the path of libcpu_kernels_context.a 
+        message(FATAL_ERROR "Can not find libcpu_kernels_context.a
+                            or libcpu_kernels_context.so in environment.
+                            Please check whether the path of libcpu_kernels_context.a
                             or libcpu_kernels_context.so is correct or not")
     endif()
 endif()

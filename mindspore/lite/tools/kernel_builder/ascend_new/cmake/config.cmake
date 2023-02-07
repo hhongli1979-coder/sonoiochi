@@ -109,7 +109,7 @@ set(CMAKE_CXX_FLAGS_DEBUG "${CMAKE_CXX_FLAGS} -ftrapv")
 
 set(CMAKE_CXX_FLAGS_DEBUG "${CMAKE_CXX_FLAGS} -fstack-check")
 
-set(CMAKE_C_FLAGS_DEBUG 
+set(CMAKE_C_FLAGS_DEBUG
     "-fPIC -pthread -Wfloat-equal -Wshadow -Wformat=2 -Wno-deprecated -fstack-protector-strong -Wall -Wextra")
 if("x${AICPU_KERNEL_TARGET}" STREQUAL "x")
     set(AICPU_KERNEL_TARGET "cust_aicpu_kernels")

@@ -46,7 +46,7 @@ def add_tik(x1, x2, y, kernel_name="add_tik"):
     tik_instance.vec_add(
         128, data_c_ub[0], data_a_ub[0], data_b_ub[0], 1, 8, 8, 8)
     tik_instance.data_move(data_c, data_c_ub, 0, 1, 128 // 16, 0, 0)
-    tik_instance.BuildCCE(kernel_name=kernel_name, inputs=[
-                          data_a, data_b], outputs=[data_c])
+    tik_instance.BuildCCE(kernel_name=kernel_name, 
+                            inputs=[data_a, data_b], outputs=[data_c])
 
     return tik_instance

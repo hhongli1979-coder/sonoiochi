@@ -83,7 +83,7 @@ if(IS_DIRECTORY "${CMAKE_SOURCE_DIR}/framework/tf_scope_fusion_pass")
     set(ALL_MODULES ${ALL_MODULES} ${TF_SCOPE_FUSION_PASS_TARGET})
 endif()
 if(IS_DIRECTORY "${CMAKE_SOURCE_DIR}/framework/onnx_plugin")
-   set(ALL_MODULES ${ALL_MODULES} ${ONNX_PLUGIN_TARGET})
+    set(ALL_MODULES ${ALL_MODULES} ${ONNX_PLUGIN_TARGET})
 endif()
 
 message(STATUS "ALL_MODULES=${ALL_MODULES}")
@@ -109,8 +109,8 @@ endif()
 add_custom_command(TARGET ${RUN_TARGET}
         PRE_BUILD
         COMMAND chmod u+x ./makepkg/*.sh
-        COMMAND ${CMAKE_SOURCE_DIR}/cmake/util/makeself/makeself.sh 
-                    --gzip --complevel 4 --nomd5 --sha256 
+        COMMAND ${CMAKE_SOURCE_DIR}/cmake/util/makeself/makeself.sh
+                    --gzip --complevel 4 --nomd5 --sha256
                     ./makepkg ${RUN_TARGET} "version:1.0" ./install.sh
         )
 

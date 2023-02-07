@@ -221,7 +221,7 @@ def write_json_file(aicpu_ops_info, json_file_path):
     write json file from ini file
     '''
     flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL
-    modes = stat.S_IWUSR | stat.S_IRUSR    
+    modes = stat.S_IWUSR | stat.S_IRUSR
     json_file_real_path = os.path.realpath(json_file_path)
     with os.fdopen(os.open(json_file_real_path, flags, modes), "w") as json_file:
         # Only the owner and group have rights
