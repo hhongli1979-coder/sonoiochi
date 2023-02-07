@@ -30,6 +30,7 @@
 #include "runtime/pynative/op_executor.h"
 #include "runtime/graph_scheduler/actor/actor_common.h"
 #include "kernel/common_utils.h"
+#include "utils/profile.h"
 #ifndef ENABLE_SECURITY
 #include "profiler/device/profiling.h"
 using mindspore::profiler::ProfilerManager;
@@ -529,6 +530,7 @@ void UpdateKernelWorkspace(const CNodePtr &kernel) {
 // kernel_mode launch
 void LaunchKernelsDynamic(const KernelGraphPtr &graph, const device::DeviceContext *device_context,
                           bool is_gradient_out) {
+  auto launch_start = mindspore::GetCurrentUSec();
   MS_EXCEPTION_IF_NULL(graph);
   MS_EXCEPTION_IF_NULL(device_context);
   MS_LOG(DEBUG) << "Start";
@@ -554,7 +556,11 @@ void LaunchKernelsDynamic(const KernelGraphPtr &graph, const device::DeviceConte
     runtime::DeviceAddressUtils::UpdateDeviceAddressForInplaceNode(graph);
     runtime::DeviceAddressUtils::UpdateDeviceAddressForRefNode(graph);
 
+    auto resize_start = mindspore::GetCurrentUSec();
     ResizeNodeInput(node);
+    auto resize_end = mindspore::GetCurrentUSec();
+    MsProfile::StatTime("resize_time", resize_end - resize_start);
+
     UpdateKernelWorkspace(node);
 
     runtime::DeviceAddressUtils::CreateKernelWorkspaceDeviceAddress(device_context, graph);
@@ -574,6 +580,8 @@ void LaunchKernelsDynamic(const KernelGraphPtr &graph, const device::DeviceConte
       UpdateOutputAddrSize(node, runtime_info);
     }
   }
+  auto launch_end = mindspore::GetCurrentUSec();
+  MsProfile::StatTime("launch_kernels_dynamic_time", launch_end - launch_start);
   MS_LOG(DEBUG) << "End";
 }
 
