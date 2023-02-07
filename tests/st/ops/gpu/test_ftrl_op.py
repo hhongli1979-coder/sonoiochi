@@ -18,11 +18,12 @@ import pytest
 
 import mindspore.context as context
 import mindspore.nn as nn
-from mindspore import Tensor
+from mindspore import Tensor, Parameter
 from mindspore.nn import Dense
 from mindspore.nn import TrainOneStepCell, WithLossCell
 from mindspore.nn.optim import FTRL
 from mindspore.ops import operations as P
+import mindspore.common.dtype as mstype
 
 context.set_context(mode=context.GRAPH_MODE, device_target="GPU")
 
@@ -74,3 +75,43 @@ def test_ftrl():
         label = Tensor(np.array([0]).astype(np.int32))
         loss = train_network(data, label)
         losses2.append(loss.asnumpy())
+
+
+class FtrlDynamic(nn.Cell):
+    def __init__(self, data_type):
+        super(FtrlDynamic, self).__init__()
+        self.apply_ftrl = P.ApplyFtrl()
+        self.var_np = np.array([[0.6, 0.4], [0.1, 0.5]]).astype(data_type)
+        self.var = Parameter(Tensor(self.var_np), name="var")
+        self.accum_np = np.array([[0.6, 0.5], [0.2, 0.6]]).astype(data_type)
+        self.accum = Parameter(Tensor(self.accum_np), name="accum")
+        self.linear_np = np.array([[0.9, 0.1], [0.7, 0.8]]).astype(data_type)
+        self.linear = Parameter(Tensor(self.linear_np), name="linear")
+
+    def construct(self, grad, lr, l1, l2, lr_power):
+        return self.apply_ftrl(self.var, self.accum, self.linear, grad, lr, l1, l2, lr_power)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.env_onecard
+def test_ftrl_gpu_dynamic_shape():
+    """
+    Feature: test ftrl op in gpu
+    Description: test the ops in dynamic_shape
+    Expectation: expect correct shape result
+    """
+    context.set_context(mode=context.GRAPH_MODE, device_target="GPU")
+    data_type = np.float32
+    net = FtrlDynamic(data_type)
+    lr = 0.001
+    l1 = 0.0
+    l2 = 0.0
+    lr_power = -0.5
+    grad_dyn = Tensor(shape=[2, None], dtype=mstype.float32)
+    net.set_inputs(grad_dyn, lr, l1, l2, lr_power)
+    grad_np = np.random.rand(2, 2).astype(data_type)
+    grad = Tensor(grad_np)
+    output = net(grad, lr, l1, l2, lr_power)
+    except_shape = (2, 2)
+    assert output.asnumpy().shape == except_shape

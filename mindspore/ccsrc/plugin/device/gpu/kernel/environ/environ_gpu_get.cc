@@ -20,41 +20,44 @@
 
 namespace mindspore {
 namespace kernel {
-bool EnvironGetGpuKernelMod::Init(const CNodePtr &kernel_node) {
-  MS_EXCEPTION_IF_NULL(kernel_node);
-  kernel_node_ = kernel_node;
-  if (!EnvironMgr::GetInstance().CheckEnvInput(kernel_node)) {
-    MS_LOG(ERROR) << "The input checks invalid, kernel: " << kernel_node->fullname_with_scope();
-    return false;
+bool EnvironGetGpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+                                  const std::vector<KernelTensorPtr> &outputs) {
+  MS_EXCEPTION_IF_NULL(base_operator);
+  prim_ = base_operator->GetPrim();
+  MS_EXCEPTION_IF_NULL(prim_);
+  if (!EnvironMgr::GetInstance().CheckEnvInput(prim_, inputs)) {
+    MS_LOG(EXCEPTION) << "The inputs checks invalid, kernel: " << prim_->name();
   }
+  value_type_attr_ = TypeId(GetValue<int>(prim_->GetAttr(kEnvValueTypeAttr)));
+  MS_LOG(INFO) << "The EnvironGet kernel " << prim_->name() << " value type: " << value_type_attr_;
+  return true;
+}
 
-  value_type_attr_ = TypeId(common::AnfAlgo::GetNodeAttr<int>(kernel_node, kEnvValueTypeAttr));
-  MS_LOG(INFO) << "The EnvironGet kernel " << kernel_node->fullname_with_scope() << " value type: " << value_type_attr_;
+int EnvironGetGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+                                   const std::vector<KernelTensorPtr> &outputs,
+                                   const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost) {
+  if (auto ret = KernelMod::Resize(base_operator, inputs, outputs, inputsOnHost); ret != KRET_OK) {
+    return ret;
+  }
   handle_size_ = sizeof(int64_t);
   key_size_ = sizeof(int64_t);
-
-  auto value_type = AnfAlgo::GetOutputDeviceDataType(kernel_node, 0);
-  auto value_shapes = AnfAlgo::GetOutputDeviceShape(kernel_node, 0);
-  auto default_value_type = AnfAlgo::GetInputDeviceDataType(kernel_node, 2);
-  auto default_value_shapes = AnfAlgo::GetInputDeviceShape(kernel_node, 2);
+  auto value_type = inputs[kIndex0]->GetDtype();
+  auto value_shapes = inputs[kIndex0]->GetDeviceShapeAdaptively();
+  auto default_value_type = inputs[kIndex2]->GetDtype();
+  auto default_value_shapes = inputs[kIndex2]->GetDeviceShapeAdaptively();
   if ((value_type != default_value_type) || (value_shapes != default_value_shapes)) {
-    MS_LOG(ERROR) << "The env value checks invalid, kernel: " << kernel_node->fullname_with_scope();
-    return false;
+    MS_LOG(EXCEPTION) << "The env value checks invalid, kernel: " << prim_->name();
   }
   value_size_ = GetTypeByte(TypeIdToType(value_type));
   for (auto &i : value_shapes) {
     value_size_ *= static_cast<size_t>(i);
   }
 
-  InitSizeLists();
-  return true;
-}
-
-void EnvironGetGpuKernelMod::InitSizeLists() {
   input_size_list_.push_back(handle_size_);
   input_size_list_.push_back(key_size_);
   input_size_list_.push_back(value_size_);
   output_size_list_.push_back(value_size_);
+  return KRET_OK;
 }
 
 bool EnvironGetGpuKernelMod::Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &,
@@ -67,16 +70,14 @@ bool EnvironGetGpuKernelMod::Launch(const std::vector<AddressPtr> &inputs, const
   // Get host handle and host key.
   int64_t host_handle = 0;
   int64_t host_key = 0;
-  CHECK_CUDA_RET_WITH_EXCEPT(kernel_node_,
-                             cudaMemcpyAsync(&host_handle, input_handle, handle_size_, cudaMemcpyDeviceToHost,
-                                             reinterpret_cast<cudaStream_t>(stream_ptr)),
-                             "Get handle failed.");
-  CHECK_CUDA_RET_WITH_EXCEPT(kernel_node_,
-                             cudaMemcpyAsync(&host_key, input_key, key_size_, cudaMemcpyDeviceToHost,
-                                             reinterpret_cast<cudaStream_t>(stream_ptr)),
-                             "Get key failed.");
-  CHECK_CUDA_RET_WITH_EXCEPT(kernel_node_, cudaStreamSynchronize(reinterpret_cast<cudaStream_t>(stream_ptr)),
-                             "Sync stream failed.");
+  CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(cudaMemcpyAsync(&host_handle, input_handle, handle_size_, cudaMemcpyDeviceToHost,
+                                                     reinterpret_cast<cudaStream_t>(stream_ptr)),
+                                     "Get handle failed.");
+  CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(cudaMemcpyAsync(&host_key, input_key, key_size_, cudaMemcpyDeviceToHost,
+                                                     reinterpret_cast<cudaStream_t>(stream_ptr)),
+                                     "Get key failed.");
+  CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(cudaStreamSynchronize(reinterpret_cast<cudaStream_t>(stream_ptr)),
+                                     "Sync stream failed.");
 
   // Get env and value by handle and key.
   const auto &env = EnvironMgr::GetInstance().Get(host_handle);
@@ -93,9 +94,7 @@ bool EnvironGetGpuKernelMod::Launch(const std::vector<AddressPtr> &inputs, const
     value_size = env_value->size_;
     value_type = env_value->value_type_;
   } else {
-    auto kernel_node = kernel_node_.lock();
-    const std::string &prim_name = (kernel_node == nullptr) ? "" : common::AnfAlgo::GetCNodeName(kernel_node);
-    MS_LOG(INFO) << "Use the default input value for kernel: " << prim_name << ", env handle: " << host_handle
+    MS_LOG(INFO) << "Use the default input value for kernel: " << prim_->name() << ", env handle: " << host_handle
                  << ", env key: " << host_key;
   }
 
@@ -105,12 +104,9 @@ bool EnvironGetGpuKernelMod::Launch(const std::vector<AddressPtr> &inputs, const
                   << ", value_type: " << value_type << ", value_type_attr_: " << value_type_attr_;
     return false;
   }
-
-  CHECK_CUDA_RET_WITH_EXCEPT(kernel_node_,
-                             cudaMemcpyAsync(output_value, value, value_size_, cudaMemcpyDeviceToDevice,
-                                             reinterpret_cast<cudaStream_t>(stream_ptr)),
-                             "Copy value failed.");
-
+  CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(cudaMemcpyAsync(output_value, value, value_size_, cudaMemcpyDeviceToDevice,
+                                                     reinterpret_cast<cudaStream_t>(stream_ptr)),
+                                     "Copy value failed.");
   return true;
 }
 }  // namespace kernel

@@ -18,11 +18,12 @@ import pytest
 
 import mindspore.context as context
 import mindspore.nn as nn
-from mindspore import Tensor
+from mindspore import Tensor, Parameter
 from mindspore.nn import Dense
 from mindspore.nn import TrainOneStepCell, WithLossCell
 from mindspore.nn.optim import Adam
 from mindspore.ops import operations as P
+import mindspore.common.dtype as mstype
 
 context.set_context(mode=context.GRAPH_MODE, device_target="CPU")
 
@@ -65,3 +66,39 @@ def test_adam():
         losses1.append(loss.asnumpy())
     assert losses1[0] > losses1[1]
     assert losses1[1] > losses1[2]
+
+
+class AdamDynamic(nn.Cell):
+    def __init__(self):
+        super(AdamDynamic, self).__init__()
+        self.apply_adam = P.Adam()
+        self.var = Parameter(Tensor(np.ones([2, 2]).astype(np.float32)), name="var")
+        self.m = Parameter(Tensor(np.ones([2, 2]).astype(np.float32)), name="m")
+        self.v = Parameter(Tensor(np.ones([2, 2]).astype(np.float32)), name="v")
+
+    def construct(self, beta1_power, beta2_power, lr, beta1, beta2, epsilon, grad):
+        out = self.apply_adam(self.var, self.m, self.v, beta1_power, beta2_power, lr, beta1, beta2,
+                              epsilon, grad)
+        return out
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_cpu_training
+@pytest.mark.env_onecard
+def test_adam_cpu_dynamic_shape():
+    """
+    Feature: test adam op in cpu
+    Description: test the ops in dynamic_shape
+    Expectation: expect correct shape result
+    """
+    context.set_context(mode=context.GRAPH_MODE, device_target="CPU")
+    net = AdamDynamic()
+    grad_dyn = Tensor(shape=[2, None], dtype=mstype.float32)
+    net.set_inputs(0.9, 0.999, 0.001, 0.9, 0.999, 1e-8, grad_dyn)
+    grad_np = np.random.rand(2, 2).astype(np.float32)
+    grad = Tensor(grad_np)
+    output = net(0.9, 0.999, 0.001, 0.9, 0.999, 1e-8, grad)
+    except_shape = (2, 2)
+    assert output[0].asnumpy().shape == except_shape
+    assert output[1].asnumpy().shape == except_shape
+    assert output[2].asnumpy().shape == except_shape
