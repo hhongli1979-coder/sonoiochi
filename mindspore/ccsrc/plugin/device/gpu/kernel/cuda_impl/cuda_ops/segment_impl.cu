@@ -104,22 +104,7 @@ half min_val_init() {
 
 template <typename DataType>
 DataType get_default_value(size_t op) {
-  return static_cast<DataType>(0);
-}
-
-template <>
-half get_default_value(size_t op) {
-  return op == 0 ? -65504 : 65504;
-}
-
-template <>
-float get_default_value(size_t op) {
-  return op == 0 ? std::numeric_limits<double>::lowest() : -std::numeric_limits<float>::lowest();
-}
-
-template <>
-double get_default_value(size_t op) {
-  return op == 0 ? std::numeric_limits<double>::lowest() : -std::numeric_limits<double>::lowest();
+  return op == 4 ? static_cast<DataType>(1) : static_cast<DataType>(0);
 }
 
 template <typename IndexType>
@@ -183,10 +168,6 @@ __global__ void SegmentProcess(DataType *inp_ptr, DataType *out_ptr, size_t *seg
           DataType segment_len = DataType(static_cast<double>(end_pos - begin_pos));
           out_ptr[block_idx_y * inner_size + thread_x] =
             (begin_pos >= end_pos) ? static_cast<DataType>(0) : res / segment_len;
-        } else if (op == 3) {
-          out_ptr[block_idx_y * inner_size + thread_x] = (begin_pos >= end_pos) ? static_cast<DataType>(0) : res;
-        } else if (op == 4) {
-          out_ptr[block_idx_y * inner_size + thread_x] = (begin_pos >= end_pos) ? static_cast<DataType>(1) : res;
         } else {
           out_ptr[block_idx_y * inner_size + thread_x] = (begin_pos >= end_pos) ? default_value : res;
         }
