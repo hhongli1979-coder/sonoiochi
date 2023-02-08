@@ -1,7 +1,6 @@
 #!/bin/bash
 vendor_name=mslite
 targetdir=/usr/local/Ascend/opp
-target_custom=0
 
 sourcedir=$PWD/packages
 vendordir=vendors/$vendor_name
@@ -77,7 +76,8 @@ upgrade()
                     elif [ "$orn" = m ]; then
                         break;
                     elif [ "$orn" = r ]; then
-                        rm -rf "${targetdir}/$vendordir/$1/*"
+                        rm_target="${targetdir}/${vendordir}/$1/*"
+                        rm -rf $rm_target
                         break;
                     else
                         echo "[ERROR] input error, please input again!"

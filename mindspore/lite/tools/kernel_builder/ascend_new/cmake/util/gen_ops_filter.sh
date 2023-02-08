@@ -20,8 +20,6 @@ if [ -f "$dest_file" ];then
     chmod u+w $dest_file
 fi
 
-echo $*
-
 add_ops() {
     name=$1
     isHeavy=$2
