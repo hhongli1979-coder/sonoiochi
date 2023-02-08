@@ -50,10 +50,15 @@ class ForwardExecutor {
     RunOpForward(std::forward<decltype(PH1)>(PH1));
   };
 
+  std::function<void(const FrontendOpRunInfoPtr &)> RunOpInfer = [this](auto &&PH1) {
+    RunOpCastAndInfer(std::forward<decltype(PH1)>(PH1));
+  };
+
   std::function<void(const FrontendOpRunInfoPtr &)> RunOpSAsync = [this](auto &&PH1) {
     RunOpForwardAsync(std::forward<decltype(PH1)>(PH1));
   };
 
+  void RunOpCastAndInfer(const FrontendOpRunInfoPtr &op_run_info);
   void RunOpForward(const FrontendOpRunInfoPtr &op_run_info);
   void RunOpForwardAsync(const FrontendOpRunInfoPtr &op_run_info);
   void RunAsyncFunc(const FrontendOpRunInfoPtr &op_run_info);
