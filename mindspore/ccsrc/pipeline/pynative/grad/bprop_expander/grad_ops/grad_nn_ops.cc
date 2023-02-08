@@ -1381,12 +1381,29 @@ REG_BPROP_BUILDER("GridSampler2D").SetUnusedInputs({i2}).SetBody(BODYFUNC(ib) {
   auto input_x = ib->GetInput(kIndex0);
   auto grid = ib->GetInput(kIndex1);
   auto dout = ib->GetInput(kIndex3);
+
+  auto device_target = ib->GetTargetFromContext();
+  auto is_cpu = device_target == "CPU";
+  auto input_x_dtype = ib->GetDtypeId(input_x);
+  if (is_cpu && input_x_dtype == kNumberTypeFloat16) {
+    input_x = ib->Cast(input_x, kFloat32);
+    grid = ib->Cast(grid, kFloat32);
+    dout = ib->Cast(dout, kFloat32);
+  }
+
   auto tmp = ib->Emit("GridSampler2DGrad", {dout, input_x, grid},
                       {{"interpolation_mode", ib->GetAttr("interpolation_mode")},
                        {"padding_mode", ib->GetAttr("padding_mode")},
                        {"align_corners", ib->GetAttr("align_corners")}});
   auto dx = ib->TupleGetItem(tmp, 0);
   auto dgrid = ib->TupleGetItem(tmp, 1);
+
+  if (is_cpu && input_x_dtype == kNumberTypeFloat16) {
+    input_x = ib->Cast(input_x, kFloat16);
+    grid = ib->Cast(grid, kFloat16);
+    dout = ib->Cast(dout, kFloat16);
+  }
+
   return {dx, dgrid};
 });
 

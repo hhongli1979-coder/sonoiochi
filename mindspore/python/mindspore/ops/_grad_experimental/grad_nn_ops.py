@@ -18,6 +18,7 @@
 from __future__ import absolute_import
 
 from mindspore import Tensor
+from mindspore import context
 from mindspore.ops import matmul
 from mindspore.ops.operations.nn_ops import GridSampler2D
 from mindspore.ops.operations.nn_ops import GridSampler3D
@@ -492,8 +493,18 @@ def get_bprop_grid_sampler_2d(self):
     """Grad definition for `GridSampler2D` operation."""
     grad = G.GridSampler2DGrad(self.interpolation_mode, self.padding_mode, self.align_corners)
 
+    is_cpu = context.get_context('device_target') == "CPU"
+    cast = P.Cast()
     def bprop(input_x, grid, out, dout):
+        dtype = input_x.dtype
+        if is_cpu and dtype == mstype.float16:
+            dout = cast(dout, mstype.float32)
+            input_x = cast(input_x, mstype.float32)
+            grid = cast(grid, mstype.float32)
         dx, dgrid = grad(dout, input_x, grid)
+        if is_cpu and dtype == mstype.float16:
+            dx = cast(dx, mstype.float16)
+            dgrid = cast(dgrid, mstype.float16)
         return dx, dgrid
 
     return bprop
