@@ -24,6 +24,7 @@
 #include "backend/graph_compiler/transform.h"
 #include "utils/ms_context.h"
 #include "pipeline/pynative/forward/forward_task.h"
+#include "pybind_api/utils/stub_tensor_py.h"
 
 namespace mindspore {
 namespace pynative {
@@ -168,7 +169,41 @@ void ForwardExecutor::RunAsyncFunc(const FrontendOpRunInfoPtr &op_run_info) {
   }
 
   // Update output value to StubTensor
-  // auto &output_values = op_run_info->out_value;
+  auto &output_value = op_run_info->out_value;
+  MS_EXCEPTION_IF_NULL(output_value);
+  auto &stub_outputs = op_run_info->stub_outputs;
+  if (output_value->isa<tensor::Tensor>()) {
+    if (stub_outputs.size() != 1) {
+      MS_LOG(EXCEPTION) << "stub_outputs is " << stub_outputs.size();
+    }
+    auto stub_wrapper = utils::cast<StubWrapperPtr>(stub_outputs[0]);
+    MS_EXCEPTION_IF_NULL(stub_wrapper);
+    MS_EXCEPTION_IF_NULL(stub_wrapper->stub_node_);
+    stub_wrapper->stub_node_->value = output_value;
+  } else if (output_value->isa<ValueTuple>()) {
+    auto value_tuple = output_value->cast<ValueTuplePtr>();
+    MS_EXCEPTION_IF_NULL(value_tuple);
+
+    if (!utils::isa<VectorRef>(stub_outputs[0])) {
+      MS_LOG(EXCEPTION) << "Not a vector ref ";
+    }
+
+    auto stub_vector = utils::cast<VectorRef>(stub_outputs[0]);
+    auto size = value_tuple->size();
+    if (stub_vector.size() != size) {
+      MS_LOG(EXCEPTION) << "value size " << size << " stub_vector size " << stub_vector.size();
+    }
+    for (size_t i = 0; i < size; ++i) {
+      auto value = value_tuple->value()[i];
+      auto stub_wrapper = utils::cast<StubWrapperPtr>(stub_vector[i]);
+      MS_EXCEPTION_IF_NULL(stub_wrapper);
+      MS_EXCEPTION_IF_NULL(stub_wrapper->stub_node_);
+      stub_wrapper->stub_node_->value = value;
+    }
+  } else {
+    MS_LOG(EXCEPTION) << "Not support type " << output_value->ToString();
+  }
+
 
   if (!op_run_info->grad_flag) {
     MS_LOG(DEBUG) << "Grad flag is false";

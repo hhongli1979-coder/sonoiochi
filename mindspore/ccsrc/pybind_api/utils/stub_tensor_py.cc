@@ -87,7 +87,8 @@ py::object StubOutConverter::ConvertTensor(const abstract::AbstractTensorPtr &te
   MS_EXCEPTION_IF_NULL(stub_outputs);
   auto stub = std::make_shared<StubNode>();
   stub_outputs.emplace_back(std::make_shared<StubWrapper>(stub));
-  stub->value = value;
+  // assign value in async task.
+  // stub->value = value;
   stub->abs = tensor_abs;
   return py::cast(stub);
 }

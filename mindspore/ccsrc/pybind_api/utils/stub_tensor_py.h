@@ -76,9 +76,9 @@ class StubWrapper : public Base {
  public:
   StubWrapper(StubNodePtr stub_node) : stub_node_(std::move(stub_node)) {}
 
- private:
   StubNodePtr stub_node_;
 };
+using StubWrapperPtr = std::shared_ptr<StubWrapper>;
 
 using StubOutConverterPtr = std::shared_ptr<StubOutConverter>;
 }  // namespace mindspore
