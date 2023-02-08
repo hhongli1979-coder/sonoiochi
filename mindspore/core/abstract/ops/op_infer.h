@@ -72,8 +72,8 @@ class OpInferBase {
   /// \return AbstractBasePtr with inferred shape and inferred type.
   virtual AbstractBasePtr InferShapeAndType(const abstract::AnalysisEnginePtr &engine, const PrimitivePtr &primitive,
                                             const std::vector<AbstractBasePtr> &input_args) const {
-    auto type = InferType(primitive, input_args);
     auto shape = InferShape(primitive, input_args);
+    auto type = InferType(primitive, input_args);
     return MakeAbstract(shape, type);
   }
 };
