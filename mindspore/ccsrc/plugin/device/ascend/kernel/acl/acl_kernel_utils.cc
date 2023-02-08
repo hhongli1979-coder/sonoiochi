@@ -29,6 +29,7 @@
 
 #include "plugin/device/ascend/hal/device/ge_types_convert.h"
 #include "plugin/device/ascend/optimizer/ascend_helper.h"
+#include "utils/profile.h"
 
 namespace mindspore {
 namespace kernel {
@@ -658,13 +659,20 @@ aclFormat AclUtils::ConvertFormatToAclFormat(const ::ge::Format &format) {
 bool AclUtils::UpdateTensorDesc(const AnfNodePtr &anf_node, std::vector<GeTensorDescPtr> *inputs,
                                 std::vector<GeTensorDescPtr> *outputs) {
   MS_EXCEPTION_IF_NULL(anf_node);
+  auto time_0 = mindspore::GetCurrentUSec();
   const auto &new_inputs = GetInputTensorDesc(anf_node);
+  auto time_1 = mindspore::GetCurrentUSec();
+  MsProfile::StatTime("GetInputTensorDesc time", time_1 - time_0);
   if (new_inputs.size() != inputs->size()) {
     MS_LOG(ERROR) << "Error match size between " << new_inputs.size() << " with " << inputs->size();
     return false;
   }
   *inputs = new_inputs;
+
+  auto time_2 = mindspore::GetCurrentUSec();
   const auto &new_outputs = GetOutputTensorDesc(anf_node);
+  auto time_3 = mindspore::GetCurrentUSec();
+  MsProfile::StatTime("GetOutputTensorDesc time", time_3 - time_2);
   if (new_outputs.size() != outputs->size()) {
     return false;
   }
@@ -678,11 +686,14 @@ std::vector<GeTensorDescPtr> AclUtils::GetInputTensorDesc(const AnfNodePtr &anf_
   const auto &input_names = AclUtils::GetOpInputAnchorNames(anf_node);
   std::vector<GeTensorDescPtr> res(input_names.size(), nullptr);
   for (size_t i = 0; i < input_num; ++i) {
+    auto time_0 = mindspore::GetCurrentUSec();
     auto index = AclUtils::GetInputKernelIdxByGraphIdx(anf_node, i);
     if (index < 0) {
       // if index less than 0, means the input "i" is useless in acl kernel.
       continue;
     }
+    auto time_1 = mindspore::GetCurrentUSec();
+    MsProfile::StatTime("GetInputTensorDesc stage 0 time", time_1 - time_0);
 
     auto [input, idx] = common::AnfAlgo::GetPrevNodeOutput(anf_node, i);
     auto input_type = AnfAlgo::GetOutputDeviceDataType(input, idx);
@@ -693,13 +704,21 @@ std::vector<GeTensorDescPtr> AclUtils::GetInputTensorDesc(const AnfNodePtr &anf_
     auto input_shape = AnfAlgo::GetOutputDeviceShape(input, idx);
     auto input_format = AnfAlgo::GetOutputFormat(input, idx);
     auto ori_format = IsOneOf3DFormat(input_format) ? kOpFormat_NCDHW : kOpFormat_DEFAULT;
+    auto time_2 = mindspore::GetCurrentUSec();
+    MsProfile::StatTime("GetInputTensorDesc stage 1 time", time_2 - time_1);
     if (!opt::NeedInsertTransData(ori_shape, input_format)) {
       MS_LOG_DEBUG << "Set format of " << anf_node->fullname_with_scope() << " to origin format";
       input_shape = ori_shape;
       input_format = ori_format;
     }
+    auto time_3 = mindspore::GetCurrentUSec();
+    MsProfile::StatTime("GetInputTensorDesc stage 2 time", time_3 - time_2);
     ori_shape = UpdateShape(ori_shape, input_format, anf_node);
+    auto time_4 = mindspore::GetCurrentUSec();
+    MsProfile::StatTime("GetInputTensorDesc stage 3 time", time_4 - time_3);
     auto input_desc = GeOpConvertor::GetTensorDesc(input_shape, input_type, input_format, ori_shape, ori_format);
+    auto time_5 = mindspore::GetCurrentUSec();
+    MsProfile::StatTime("GetInputTensorDesc stage 4 time", time_5 - time_4);
     MS_EXCEPTION_IF_NULL(input_desc);
     input_desc->SetName(input_names[index]);
     res[index] = input_desc;
