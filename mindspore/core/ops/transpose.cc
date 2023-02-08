@@ -64,6 +64,8 @@ ShapeVector CheckAndGetPermValue(const std::vector<AbstractBasePtr> &input_args,
       MS_EXCEPTION(ValueError) << "For 'transpose perm', " << op_name << " must be 1-D, but got"
                                << perm_shape->shape().size() << "-D.";
     }
+  } else if (input_value->isa<ValueTuple>()) {
+    return CheckAndConvertUtils::CheckTupleInt("perm", input_value, op_name);
   } else {
     MS_EXCEPTION(TypeError) << "For primitive[" << op_name
                             << "], the perm must be a tuple or a tensor with all Int elements, but got "
