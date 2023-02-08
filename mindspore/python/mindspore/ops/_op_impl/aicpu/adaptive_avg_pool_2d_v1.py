@@ -17,7 +17,7 @@
 """AdaptiveAvgPool2DV1 op"""
 from mindspore.ops.op_info_register import op_info_register, AiCPURegOp, DataType
 
-adaptive_avg_pool_2d_v1_op_info = AiCPURegOp("AdaptiveAvgPool2DV1") \
+adaptive_avg_pool_2d_v1_op_info = AiCPURegOp("AdaptiveAvgPool2d") \
     .fusion_type("OPAQUE") \
     .input(0, "x", "required")\
     .output(0, "y", "required") \

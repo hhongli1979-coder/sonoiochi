@@ -198,6 +198,7 @@ constexpr auto kSparseCross = "SparseCross";
 constexpr auto kChannelShuffle = "ChannelShuffle";
 constexpr auto kQuantDTypeCast = "QuantDTypeCast";
 constexpr auto kFSEDecode = "FSEDecode";
+constexpr auto kFillV2 = "FillV2";
 
 const std::set<std::string> kCpuKernelOps{kIdentity,
                                           kGather,
@@ -348,7 +349,8 @@ const std::map<std::string, std::string> kOpNameToAicpuOpNameMap{
   {kAdaptiveMaxPool3D, "AdaptiveMaxPool3d"},
   {kRandpermV2, "StatelessRandperm"},
   {kStridedSliceV2Grad, "StridedSliceGrad"},
-  {kAdaptiveMaxPool3DGrad, "AdaptiveMaxPool3dGrad"}};
+  {kAdaptiveMaxPool3DGrad, "AdaptiveMaxPool3dGrad"},
+  {kFillV2, "Fill"}};
 
 class AicpuOpUtil {
  public:
