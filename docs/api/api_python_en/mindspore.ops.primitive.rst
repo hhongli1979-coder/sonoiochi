@@ -687,6 +687,8 @@ Debugging Operator
     mindspore.ops.NPUAllocFloatStatus
     mindspore.ops.NPUClearFloatStatus
     mindspore.ops.NPUGetFloatStatus
+    mindspore.ops.NPUClearFloatStatusV2
+    mindspore.ops.NPUGetFloatStatusV2
 
 Sparse Operator
 ---------------
