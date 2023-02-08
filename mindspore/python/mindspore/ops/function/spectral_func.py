@@ -12,12 +12,20 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
-
 """Defines spectral operators with functional form."""
-
+import numpy as np
+from mindspore._checkparam import Validator as validator
 from mindspore.ops import operations as P
+from mindspore.ops.primitive import constexpr
 from mindspore.common import dtype as mstype
+from mindspore.common import Tensor
 from .._primitive_cache import _get_cache_prim
+
+dtype_ = P.DType()
+expand_dims_ = P.ExpandDims()
+transpose_ = P.Transpose()
+mul_ = P.Mul()
+squeeze0_ = P.Squeeze(0)
 
 
 def blackman_window(window_length, periodic=True, *, dtype=None):
@@ -81,7 +89,7 @@ def bartlett_window(window_length, periodic=True, *, dtype=None):
     r"""
     Bartlett window function.
 
-    The input `window_length` is a tensor that datatype must be an integer, which controlling the returned window size.
+    The input `window_length` is a tensor that datatype must be a integer, which controlling the returned window size.
     In particular, if `window_length` = 1, the returned window contains a single value 1.
 
     Attr `periodic` determines whether the returned window trims off the last duplicate value from the symmetric
@@ -135,9 +143,226 @@ def bartlett_window(window_length, periodic=True, *, dtype=None):
     return bartlett_window_op(window_length)
 
 
-__all__ = [
-    'blackman_window',
-    'bartlett_window',
-]
+@constexpr
+def _check_istft_parameters(n_fft, hop_length, win_length, center, normalized,
+                            onesided, return_complex, length):
+    validator.check_value_type('n_fft', n_fft, [int])
+    validator.check_value_type('hop_length', hop_length, [int, None])
+    validator.check_value_type('win_length', win_length, [int, None])
+    validator.check_value_type('center', center, [bool])
+    validator.check_value_type('normalized', normalized, [bool])
+    validator.check_value_type('onesided', onesided, [bool, None])
+    validator.check_value_type('return_complex', return_complex, [bool, None])
+    if length is not None:
+        validator.check_value_type('length', length, [int])
+
+
+def istft(input,
+          n_fft,
+          hop_length=None,
+          win_length=None,
+          window=None,
+          center=True,
+          normalized=False,
+          onesided=None,
+          length=None,
+          return_complex=False):
+    r"""
+    Inverse short time Fourier Transform, which is the inverse of stft.
+
+    It should return the least squares estimation of the original signal.
+    The algotithm will check using the NOLA condion (nonzero overlap).
+
+    Important consideration in `window` and `center` so that the envelop created
+    by the summation of all the windows is never zero at certain point in time.
+    Specially, math:` {\textstyle \sum_{t=-\infty }^{\infty }} \left | w \right |
+    ^{2} \left [ n-t\times hop\_length \right ] \ne 0`
+
+    [1] D. W. Griffin and J. S. Lim, "Signal estimation from modified short-time
+    Fourier transform," IEEE Trans. ASSP, vol.32, no.2, pp.236-243, Apr. 1984.
+
+    Args:
+        input (Tensor): The input tensor. Expected to be output of stft, it's shape should
+            be :math:`(channel, fft_size, n_frame)` where th `channel` dimension is optional.
+        n_fft (int): The size of Fourier transform.
+        hop_length (int, optional): The distance between neighboring sliding window
+            frames. Default: None (treated as equal to :math:`n\_fft // 4` ).
+        win_length (int, optional): The size of window frame and STFT filter.
+            Default: None (treated as equal to `n_fft`).
+        window (Tensor, optional): The optional window function.
+            Default: None (treated as window of all :math:`1` s).
+        center (bool, optional): Whether `input` was padded on both sides so that the t-th
+            frame is centered at time :math:`t\timeshop\_length` . Default: True.
+        normalized (bool, optional): Whether the STFT was normalized. Default: False.
+        onesided (bool, optional): Whether the STFT was onesided.
+            Default: True if :math:`n\_fft \ne fft\_size` , False otherwise.
+        length (int, optional): The amount to trim the signal by(i.e. the original signal length).
+            Default: whole signal length.
+        return_complex (bool, optional): whether the output should be complex, or if the input should
+            be assumed to derive from a real signal and window. Note that this is incompatible with
+            onesided=True. Default: False.
+
+    Returns:
+        - **output** (Tensor) - Least squares estimation of the original signal of size (..., signal_length).
+
+    Raises:
+        TypeError: If `input` is not a tensor.
+        ValueError: If `input` have values not specified above.
+
+    Examples:
+        >>> import mindspore as ms
+        >>> from mindspore import ops
+        >>> import numpy as np
+        >>> x = ms.Tensor(np.random.rand(2,7192), ms.float32)
+        >>> output = ops.stft(n_fft=64, x=x)
+        >>> print(output.shape)
+        (2, 33, 450, 2)
+    """
+
+    def _is_complex(input):
+        return dtype_(input) in [mstype.complex64, mstype.complex128]
+
+    _check_istft_parameters(n_fft, hop_length, win_length, center, normalized,
+                            onesided, return_complex, length)
+    if not _is_complex(input):
+        raise ValueError(
+            f"istft requires a complex-valued input tensor matching the\
+            output from stft with return_complex=True.")
+    if not isinstance(input, Tensor):
+        raise TypeError(
+            f"For 'istft', the type of 'input' must be Tensor, but got {type(input)}."
+        )
+    if hop_length is None:
+        hop_length = int(np.floor(n_fft / 4))
+    if win_length is None:
+        win_length = int(np.floor(n_fft))
+    if window is None:
+        ones_type = mstype.float32 if dtype_(input) in [
+            mstype.complex64, mstype.float32
+        ] else mstype.float64
+        window = _get_cache_prim(P.FillV2)()(Tensor([win_length]),
+                                             Tensor(1, ones_type))
+
+    input_dim = len(input.shape)
+    n_frames = input.shape[input_dim - 1]
+    fft_size = input.shape[input_dim - 2]
+    expected_output_signal_len = n_fft + hop_length * (n_frames - 1)
+
+    for i in range(input_dim):
+        if input.shape[i] == 0:
+            raise ValueError(f"input tensor cannot be empty.")
+    if input_dim != 3 and input_dim != 2:
+        raise ValueError(
+            f"expected a tensor with 2 or 3 dimensions, but got {input_dim}")
+
+    onesided = bool(fft_size != n_fft) if onesided is None else onesided
+    if onesided:
+        if n_fft // 2 + 1 != fft_size:
+            raise ValueError(
+                f"expected the frequency dimension (2nd to the last) of the \
+                input tensor to match n_fft // 2 + 1 when onesided=True, but got {fft_size}."
+            )
+    else:
+        if n_fft != fft_size:
+            raise ValueError(
+                f"expected the frequency dimension (2nd to the last) of the \
+                input tensor to match n_fft when onesided=False, but got {fft_size}."
+            )
+    if hop_length <= 0:
+        raise ValueError(
+            f"expected hop_length > 0, but got hop_length={hop_length}")
+    if win_length <= 0 or win_length > n_fft:
+        raise ValueError(
+            f"expected 0 < win_length < n_fft, but got win_length={win_length}"
+        )
+    if len(window.shape) != 1 or window.shape[0] != win_length:
+        raise ValueError(f"expected a 1D window tensor of size equal to \
+            win_length={win_length}, but got window with size {window.shape}")
+
+    if win_length < n_fft:
+        left = (n_fft - win_length) // 2
+        window = expand_dims_(window, 0)
+        window = _get_cache_prim(P.Pad)(
+            ((0, 0), (left, n_fft - win_length - left)))(window)
+        window = squeeze0_(window)
+
+    if input_dim == 2:
+        input = expand_dims_(input, 0)
+    input = transpose_(input, (0, 2, 1))  # (batch, n_frames, fft_size)
+
+    # IFFT or IRFFT
+    norm = "orrtho" if normalized else "backward"
+    if return_complex:
+        if onesided:
+            raise ValueError(
+                f"stft cannot have onesided output if window or input is complex"
+            )
+        input = P.FFTWithSize(1, True, False, norm, False)(input)
+    else:
+        if _is_complex(window):
+            raise ValueError(
+                f"Complex windows are incompatible with return_complex=False")
+        input = P.FFTWithSize(1, True, True, norm, onesided,
+                              input.shape[:2] + (n_fft, ))(input)
+
+    col2im = _get_cache_prim(P.Col2Im)((1, n_fft), (1, 1), (0, 0),
+                                       (1, hop_length))
+    squeeze_12 = _get_cache_prim(P.Squeeze)((1, 2))
+    y_tmp = mul_(input, window)  # (batch, n_frames, n_fft)
+    y_tmp = expand_dims_(transpose_(y_tmp, (0, 2, 1)),
+                         1)  # (batch, 1, n_fft, n_frames)
+    output_size = Tensor([1, expected_output_signal_len])
+    y = col2im(y_tmp, output_size)  # (batch, 1, 1, expected_output_signal_len)
+    y = squeeze_12(y)  # (batch, expected_output_signal_len)
+
+    pow_ = _get_cache_prim(P.Pow)()
+    reshape_ = _get_cache_prim(P.Reshape)()
+    window_tmp = reshape_(pow_(window, 2.), (n_fft, 1))
+    window_tmp = _get_cache_prim(P.Tile)()(window_tmp, (1, n_frames))
+    window_tmp = expand_dims_(expand_dims_(window_tmp, 0),
+                              0)  # (1, 1, n_fft, n_frames)
+    window_envelop = col2im(
+        window_tmp, output_size)  # (1, 1, 1, expected_output_signal_len)
+    window_envelop = squeeze_12(
+        window_envelop)  # shape: (1, expected_output_signal_len)
+
+    assert expected_output_signal_len == y.shape[1]
+    assert expected_output_signal_len == window_envelop.shape[1]
+
+    # trim the front padding away if centered
+    start = n_fft // 2 if center else 0
+    if length is not None:
+        end = start + length
+    elif center:
+        end = expected_output_signal_len - n_fft // 2
+    else:
+        end = expected_output_signal_len
+
+    strided_slice_ = _get_cache_prim(P.StridedSlice)()
+    y = strided_slice_(y, (0, start), (y.shape[0], end), (1, 1))
+    window_envelop = strided_slice_(window_envelop, (0, start),
+                                    (window_envelop.shape[0], end), (1, 1))
+
+    abs_ = _get_cache_prim(P.Abs)()
+    argmin_ = _get_cache_prim(P.ArgMinWithValue)()
+    window_envelop_lowest = argmin_(squeeze0_(abs_(window_envelop)))[1] < 1e-11
+    if window_envelop_lowest:
+        raise ValueError(f"window overlap add min: {window_envelop_lowest}")
+
+    div_ = _get_cache_prim(P.Div)()
+    y = div_(y, window_envelop)
+
+    # zero padding if the given lengthOpt is longer than expected
+    if end > expected_output_signal_len:
+        y = _get_cache_prim(P.Pad)(
+            ((0, 0), (0, end - expected_output_signal_len)))(y)
+
+    if input_dim == 2:
+        y = squeeze0_(y)
+
+    return y
+
+
+__all__ = ['blackman_window', 'bartlett_window', 'istft']
 
 __all__.sort()
