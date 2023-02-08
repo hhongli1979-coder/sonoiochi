@@ -690,6 +690,8 @@ Parameter操作算子
     mindspore.ops.NPUAllocFloatStatus
     mindspore.ops.NPUClearFloatStatus
     mindspore.ops.NPUGetFloatStatus
+    mindspore.ops.NPUClearFloatStatusV2
+    mindspore.ops.NPUGetFloatStatusV2
 
 稀疏算子
 ----------------
