@@ -281,6 +281,14 @@ void DoDisasterRecovery(const std::string &actor_set_name) {
   }
 }
 #endif
+
+std::string GetCopyActorName(AbstractActor *const actor, const AnfNodePtr &kernel, int64_t output_idx) {
+  MS_EXCEPTION_IF_NULL(actor);
+  MS_EXCEPTION_IF_NULL(kernel);
+  std::string name = "copy_from:" + actor->GetAID().Name() + "_node:" + kernel->fullname_with_scope() +
+                     "_output_index:" + std::to_string(output_idx);
+  return name;
+}
 }  // namespace
 
 GraphScheduler &GraphScheduler::GetInstance() noexcept {
@@ -1700,8 +1708,7 @@ void GraphScheduler::LinkDataArrowForCopyActor(AbstractActor *const from_actor, 
   auto from_kernel = from_kernel_with_output_idx.first;
   MS_EXCEPTION_IF_NULL(from_kernel);
 
-  std::string name = "copy_from:" + from_actor->GetAID().Name() + "_node:" + from_kernel->fullname_with_scope() +
-                     "_output_index:" + std::to_string(from_kernel_with_output_idx.second);
+  auto name = GetCopyActorName(from_actor, from_kernel, from_kernel_with_output_idx.second);
   CopyActor *copy_actor = dynamic_cast<CopyActor *>(FetchActor(name));
   // Link between from actor and copy actor.
   if (copy_actor == nullptr) {
@@ -2087,51 +2094,140 @@ void GraphScheduler::LinkControlArrowForCustomActor(const ActorSet *actor_set,
   }
 }
 
-void GraphScheduler::LinkDataArrowForCustomActor(const ActorSet *actor_set,
+bool GraphScheduler::IsHeterogeneous(AbstractActor *const from_actor, AbstractActor *const to_actor) const {
+  MS_EXCEPTION_IF_NULL(from_actor);
+  MS_EXCEPTION_IF_NULL(to_actor);
+
+  auto from_kernel_actor = dynamic_cast<KernelActor *>(from_actor);
+  MS_EXCEPTION_IF_NULL(from_kernel_actor);
+  auto real_kernel = from_kernel_actor->kernel();
+  MS_EXCEPTION_IF_NULL(real_kernel);
+  auto position = from_actor->FetchNodePosition({real_kernel, 0});
+  if ((from_actor->device_contexts_.size() <= position) || to_actor->device_contexts_.empty()) {
+    MS_LOG(EXCEPTION) << "The device contexts size is wrong!";
+  }
+
+  auto from_device_context = from_actor->device_contexts_[position];
+  MS_EXCEPTION_IF_NULL(from_device_context);
+  auto to_device_context = to_actor->device_contexts_[0];
+  MS_EXCEPTION_IF_NULL(to_device_context);
+  return from_device_context->GetDeviceType() != to_device_context->GetDeviceType();
+}
+
+void GraphScheduler::LinkDataArrowInControlCases(const ActorSet *actor_set, const CustomActorPtr &custom_actor,
                                                  const GraphCompilerInfo &graph_compiler_info) const {
-  MS_EXCEPTION_IF_NULL(actor_set);
-  MS_EXCEPTION_IF_NULL(actor_set->data_prepare_actor_);
+  MS_EXCEPTION_IF_NULL(custom_actor);
+  if (custom_actor->input_controls_num_ > 0) {
+    return;
+  }
+
+  auto kernel = custom_actor->kernel().lock();
+  MS_EXCEPTION_IF_NULL(kernel);
+  auto base_node = AnfUtils::GetCustomActorBaseNode(kernel);
+  MS_EXCEPTION_IF_NULL(base_node);
+  auto dynamic_shape_depends = abstract::GetValueDependArgIndices(base_node);
+
   const auto &parser = graph_compiler_info.control_node_parser_;
   MS_EXCEPTION_IF_NULL(parser);
-  // Handle the no input custom actor.
-  for (const auto &custom_actor : actor_set->custom_actors_) {
-    MS_EXCEPTION_IF_NULL(custom_actor);
-    if (custom_actor->input_controls_num_ > 0) {
-      continue;
-    }
-    auto kernel = custom_actor->kernel().lock();
-    MS_EXCEPTION_IF_NULL(kernel);
-    auto base_node = AnfUtils::GetCustomActorBaseNode(kernel);
-    MS_EXCEPTION_IF_NULL(base_node);
-    auto dynamic_shape_depends = abstract::GetValueDependArgIndices(base_node);
-    for (auto iter = dynamic_shape_depends.begin(); iter != dynamic_shape_depends.end(); ++iter) {
-      auto input_node = common::AnfAlgo::GetInputNode(base_node, LongToSize(*iter));
-      MS_EXCEPTION_IF_NULL(input_node);
-      KernelWithIndex from_kernel_with_output_idx = common::AnfAlgo::VisitKernelWithReturnType(input_node, 0, false);
-      auto graph = AnfAlgo::FetchKernelGraph(from_kernel_with_output_idx.first.get());
-      if (graph != nullptr && parser->IsControlFlowDataArrow(graph, from_kernel_with_output_idx.first)) {
-        MS_LOG(DEBUG) << "Skip link arrow for custom actor:" << custom_actor->GetAID()
-                      << " kernel:" << base_node->fullname_with_scope() << " input node:" << input_node->DebugString()
-                      << " index:" << *iter;
-        continue;
-      }
-      MS_LOG(DEBUG) << "Link arrow for custom actor:" << custom_actor->GetAID()
+
+  for (auto iter = dynamic_shape_depends.begin(); iter != dynamic_shape_depends.end(); ++iter) {
+    auto input_node = common::AnfAlgo::GetInputNode(base_node, LongToSize(*iter));
+    MS_EXCEPTION_IF_NULL(input_node);
+    KernelWithIndex from_kernel_with_output_idx = common::AnfAlgo::VisitKernelWithReturnType(input_node, 0, false);
+    auto graph = AnfAlgo::FetchKernelGraph(from_kernel_with_output_idx.first.get());
+    if (graph != nullptr && parser->IsControlFlowDataArrow(graph, from_kernel_with_output_idx.first)) {
+      MS_LOG(DEBUG) << "Skip link arrow for custom actor:" << custom_actor->GetAID()
                     << " kernel:" << base_node->fullname_with_scope() << " input node:" << input_node->DebugString()
                     << " index:" << *iter;
-      auto kernel_type =
-        FetchKernelTransformType(from_kernel_with_output_idx.first, graph, graph_compiler_info.origin_parameters_order_,
-                                 graph_compiler_info.strategy_);
-      auto from_actor = FetchActor(kernel_type, graph_compiler_info.name_, from_kernel_with_output_idx.first, graph);
-      // The input_node maybe a data(Tensor) and the from_actor is nullptr
-      if (from_actor != nullptr) {
-        SchedulerHelper::AddDataArrow(from_actor, custom_actor.get(), from_kernel_with_output_idx.second,
-                                      LongToSize(*iter), from_kernel_with_output_idx.first);
-      }
+      continue;
     }
-    // In control flow, no input actors should be linked to entrance actors.
-    if (!parser->IsInited()) {
-      SchedulerHelper::AddControlArrow(actor_set->data_prepare_actor_.get(), custom_actor.get());
+    MS_LOG(DEBUG) << "Link arrow for custom actor:" << custom_actor->GetAID()
+                  << " kernel:" << base_node->fullname_with_scope() << " input node:" << input_node->DebugString()
+                  << " index:" << *iter;
+    auto kernel_type =
+      FetchKernelTransformType(from_kernel_with_output_idx.first, graph, graph_compiler_info.origin_parameters_order_,
+                               graph_compiler_info.strategy_);
+    auto from_actor = FetchActor(kernel_type, graph_compiler_info.name_, from_kernel_with_output_idx.first, graph);
+    // The input_node maybe a data(Tensor) and the from_actor is nullptr
+    if (from_actor != nullptr) {
+      SchedulerHelper::AddDataArrow(from_actor, custom_actor.get(), from_kernel_with_output_idx.second,
+                                    LongToSize(*iter), from_kernel_with_output_idx.first);
     }
+  }
+
+  // In control flow, no input actors should be linked to entrance actors.
+  if (!parser->IsInited()) {
+    SchedulerHelper::AddControlArrow(actor_set->data_prepare_actor_.get(), custom_actor.get());
+  }
+}
+
+void GraphScheduler::LinkDataArrowInHeterogeneousCases(const CustomActorPtr &custom_actor,
+                                                       const GraphCompilerInfo &graph_compiler_info) {
+  MS_EXCEPTION_IF_NULL(custom_actor);
+  auto kernel = custom_actor->kernel().lock();
+  MS_EXCEPTION_IF_NULL(kernel);
+  if (AnfUtils::GetCustomActorType(kernel) != kInfer) {
+    return;
+  }
+
+  // Kernel in depends form map should link data arrow for infer shape in Heterogeneous cases.
+  auto base_node = AnfUtils::GetCustomActorBaseNode(kernel);
+  MS_EXCEPTION_IF_NULL(base_node);
+  auto graph = AnfAlgo::FetchKernelGraph(base_node.get());
+  MS_EXCEPTION_IF_NULL(graph);
+
+  auto dynamic_shape_depends = abstract::GetValueDependArgIndices(base_node);
+  for (auto depend_id : dynamic_shape_depends) {
+    auto input_node = common::AnfAlgo::GetInputNode(base_node, LongToSize(depend_id));
+    MS_EXCEPTION_IF_NULL(input_node);
+    // Only process data pass cross two subgraphs.
+    if (!IsInternalParameter(input_node, graph)) {
+      continue;
+    }
+
+    auto frontend_prev_output_with_index = graph->GetOriginFrontNodeByInternalParameter(input_node);
+    auto actor_iter = graph_output_to_actor_.find(frontend_prev_output_with_index);
+    if (actor_iter == graph_output_to_actor_.end()) {
+      MS_LOG(EXCEPTION) << "Can't find actor by front node: "
+                        << common::AnfAlgo::GetNodeDebugString(frontend_prev_output_with_index.first)
+                        << ", internal parameter is: " << common::AnfAlgo::GetNodeDebugString(input_node);
+    }
+
+    auto from_actor = actor_iter->second.first;
+    if (from_actor == nullptr) {
+      continue;
+    }
+
+    // Only process heterogeneous cases.
+    if (!IsHeterogeneous(from_actor, custom_actor.get())) {
+      continue;
+    }
+
+    auto from_kernel_actor = dynamic_cast<KernelActor *>(from_actor);
+    MS_EXCEPTION_IF_NULL(from_kernel_actor);
+    auto real_kernel = from_kernel_actor->kernel();
+    MS_EXCEPTION_IF_NULL(real_kernel);
+    auto name = GetCopyActorName(from_actor, real_kernel, frontend_prev_output_with_index.second);
+    CopyActor *copy_actor = dynamic_cast<CopyActor *>(FetchActor(name));
+    if (copy_actor == nullptr) {
+      MS_LOG(EXCEPTION) << "Copy actor for " << from_actor->GetAID().Name() << " must be existed before!";
+    }
+
+    SchedulerHelper::AddDataArrow(copy_actor, custom_actor.get(), 0, LongToSize(depend_id), nullptr);
+    UpdateRefCount(copy_actor->output_.get(), false);
+    MS_LOG(DEBUG) << "Link arrow from previous graph output actor " << from_actor->GetAID().Name() << " to "
+                  << custom_actor->GetAID().Name() << " for heterogeneous cases.";
+  }
+}
+
+void GraphScheduler::LinkDataArrowForCustomActor(const ActorSet *actor_set,
+                                                 const GraphCompilerInfo &graph_compiler_info) {
+  MS_EXCEPTION_IF_NULL(actor_set);
+  MS_EXCEPTION_IF_NULL(actor_set->data_prepare_actor_);
+  // Handle the no input custom actor.
+  for (const auto &custom_actor : actor_set->custom_actors_) {
+    LinkDataArrowInControlCases(actor_set, custom_actor, graph_compiler_info);
+    LinkDataArrowInHeterogeneousCases(custom_actor, graph_compiler_info);
   }
 }
 
