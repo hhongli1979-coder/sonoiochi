@@ -518,8 +518,15 @@ ValuePtr ForwardExecutor::RunOpInMsInner(const FrontendOpRunInfoPtr &op_run_info
   PyNativeAlgo::DataConvert::GetInputTensor(op_run_info, cur_target);
   // get graph info for checking it whether existing in the cache
   GetSingleOpGraphInfo(op_run_info, cur_target);
+
+  PrimitivePtr prim_c = nullptr;
+  {
+    py::gil_scoped_acquire gil;
+    prim_c = std::make_shared<Primitive>(*op_run_info->op_prim);
+  }
+
   auto backend_op_run_info =
-    std::make_shared<BackendOpRunInfo>(op_run_info->base_op_run_info, op_run_info->op_prim, true, false);
+    std::make_shared<BackendOpRunInfo>(op_run_info->base_op_run_info, prim_c, true, false);
 #if defined(__APPLE__)
   backend_op_run_info->base_op_run_info.lazy_build = false;
 #endif
