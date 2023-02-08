@@ -679,3 +679,4 @@ if(MSLITE_ENABLE_MODEL_OBF)
 endif()
 
 add_subdirectory(extendrt)
+add_subdirectory(common/ops/operator_populate)
