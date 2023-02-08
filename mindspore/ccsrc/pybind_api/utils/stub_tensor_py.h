@@ -51,6 +51,8 @@ class StubNode {
   py::object GetShape();
   py::object GetDtype();
 
+  std::function<void()> callback_;
+
  private:
   ShapeVector GetShapeVector();
   TypePtr GetTypePtr();
@@ -63,6 +65,8 @@ class StubOutConverter {
   ~StubOutConverter() {}
   py::object Convert(const abstract::AbstractBasePtr &abs, VectorRef &stub_outputs, const ValuePtr &value = nullptr);
   int GetRootType() { return root_type_; }
+
+  std::function<void()> callback_;
 
  private:
   py::object ConvertTensor(const abstract::AbstractTensorPtr &tensor_abs, VectorRef &stub_outputs, const ValuePtr &value);

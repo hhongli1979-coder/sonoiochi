@@ -238,10 +238,6 @@ void ForwardExecutor::RunOpForwardAsync(const FrontendOpRunInfoPtr &op_run_info)
   auto forward_task = std::make_shared<ForwardTask>(
     [this](const FrontendOpRunInfoPtr &op_run_info) { RunAsyncFunc(op_run_info); }, op_run_info);
   forward_queue_->Push(forward_task);
-  {
-    py::gil_scoped_release gil;
-    forward_queue_->Wait();
-  }
 }
 
 void ForwardExecutor::RunOpForward(const FrontendOpRunInfoPtr &op_run_info) {

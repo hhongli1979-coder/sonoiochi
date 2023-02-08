@@ -91,6 +91,7 @@ class ForwardExecutor {
   std::string device_target() const;
 
   void WorkerJoin() { forward_queue_->WorkerJoin(); }
+  std::shared_ptr<AsyncQueue> forward_queue_;
 
  private:
   GradExecutorPtr grad() const;
@@ -125,7 +126,6 @@ class ForwardExecutor {
   MindrtBackendMap mindrt_backends_;
   bool enable_async_ = false;
   mutable std::vector<PrimitivePyPtr> op_run_prim_py_list_;
-  std::shared_ptr<AsyncQueue> forward_queue_;
 };
 }  // namespace pynative
 }  // namespace mindspore

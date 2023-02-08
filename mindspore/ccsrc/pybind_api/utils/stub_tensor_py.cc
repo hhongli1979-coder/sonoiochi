@@ -45,7 +45,10 @@ TypePtr StubNode::GetTypePtr() {
   return type->element();
 }
 
-py::object StubNode::GetValue() { return pynative::PyNativeAlgo::DataConvert::ValueToPyObj(value); }
+py::object StubNode::GetValue() {
+  callback_();
+  return pynative::PyNativeAlgo::DataConvert::ValueToPyObj(value);
+}
 
 py::object StubNode::GetShape() {
   auto shape_vector = GetShapeVector();
@@ -90,6 +93,7 @@ py::object StubOutConverter::ConvertTensor(const abstract::AbstractTensorPtr &te
   // assign value in async task.
   // stub->value = value;
   stub->abs = tensor_abs;
+  stub->callback_ = callback_;
   return py::cast(stub);
 }
 

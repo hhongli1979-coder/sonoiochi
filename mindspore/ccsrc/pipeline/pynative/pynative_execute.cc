@@ -100,6 +100,10 @@ py::object PyNativeExecutor::RunOpAsync(const py::args &args) const {
   PyNativeExecutorTry(forward_executor()->RunOpInfer, op_run_info);
   // 2. Create stub
   auto converter = std::make_shared<StubOutConverter>();
+  converter->callback_ = [this]() {
+    py::gil_scoped_release gil_release;
+    forward_executor()->forward_queue_->Wait();
+  };
   auto ret_obj = converter->Convert(op_run_info->base_op_run_info.abstract, op_run_info->stub_outputs, op_run_info->out_value);
   auto ret_type = converter->GetRootType();
   // 3. Run Async
