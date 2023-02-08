@@ -425,7 +425,7 @@ AbstractBasePtr InferImplIsDimUnknown(const AnalysisEnginePtr &, const Primitive
   CheckArgsSize(op_name, args_spec_list, input_size);
   auto abs = args_spec_list[0];
   if (!abs->isa<AbstractSequence>()) {
-    MS_EXCEPTION(TypeError) << "The input of " << op_name << " should be tuple but got " << abs->ToString();
+    return std::make_shared<AbstractScalar>(std::make_shared<BoolImm>(false), kBool);
   }
   auto abs_seq = abs->cast<AbstractSequencePtr>();
   return std::make_shared<AbstractScalar>(std::make_shared<BoolImm>(abs_seq->dynamic_len()), kBool);
