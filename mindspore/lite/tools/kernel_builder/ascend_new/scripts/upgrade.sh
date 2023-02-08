@@ -47,7 +47,7 @@ upgrade()
                 or replace directory installation , please enter: [r]; \
                 or not install , please enter:[n]."
             fi
-	          while true
+            while true
             do
                 read mrn
                 if [ "$mrn" = m ]; then

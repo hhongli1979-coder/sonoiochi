@@ -54,8 +54,8 @@ upgrade()
             file_b=${file_a##*/};
             if [ "ls ${targetdir}/$vendordir/$1" = "" ]; then
                 log "[INFO] ${targetdir}/$vendordir/$1 is empty !!"
-		        return 1
-	          fi
+                return 1
+            fi
             grep -q $file_b <<<`ls ${targetdir}/$vendordir/$1`;
             if [[ $? -eq 0 ]]; then
                 echo -n "${file_b} "
@@ -141,7 +141,7 @@ upgrade_proto()
         log "[ERROR] copy new custom.proto failed"
         return 1
     fi
-	log "[INFO] copy custom.proto success"
+    log "[INFO] copy custom.proto success"
 
     return 0
 }
