@@ -1,7 +1,6 @@
 #!/bin/bash
 vendor_name=mslite
 targetdir=/usr/local/Ascend/opp
-target_custom=0
 
 sourcedir=$PWD/packages
 vendordir=vendors/$vendor_name

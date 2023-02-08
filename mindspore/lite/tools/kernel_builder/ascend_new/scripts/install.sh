@@ -55,7 +55,8 @@ upgrade()
                 log "[INFO] ${targetdir}/$vendordir/$1 is empty !!"
                 return 1
             fi
-            grep -q $file_b <<< `ls "${targetdir}/${vendordir}/$1"`;
+            ls_val=`ls "${targetdir}/${vendordir}/$1"`
+            grep -q $file_b <<< $ls_val;
             if [[ $? -eq 0 ]]; then
                 echo -n "${file_b} "
                 has_same_file=0
