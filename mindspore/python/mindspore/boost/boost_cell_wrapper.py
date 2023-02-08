@@ -637,23 +637,37 @@ class BoostTrainOneStepWithLossScaleCell(BoostTrainOneStepCell):
         Outputs:
             bool, whether the overflow occurs or not.
         """
-        status = F.depend(status, compute_output)
-        get_status = P.NPUGetFloatStatusV2()(status)
-        status = F.depend(status, get_status)
-        clear_status = P.NPUClearFloatStatusV2()(status)
+        if not self.gpu_target:
+            status = F.depend(status, compute_output)
+            get_status = P.NPUGetFloatStatusV2()(status)
+            status = F.depend(status, get_status)
+            clear_status = P.NPUClearFloatStatusV2()(status)
 
-        # TODO: 1. GPU逻辑
-        if self.is_distributed:
-            # sum overflow flag over devices
-            get_status = F.depend(get_status, clear_status)
-            flag_reduce = self.allreduce(get_status)
-            flag = self.equal(self.base0, flag_reduce)
-            overall_finite = self.reduce_all(flag)
+            if self.is_distributed:
+                # sum overflow flag over devices
+                get_status = F.depend(get_status, clear_status)
+                flag_reduce = self.allreduce(get_status)
+                # get_status not equal to [0,]*8 means overflow
+                flag = self.equal(self.base0, flag_reduce)
+                overall_finite = self.reduce_all(flag)
+            else:
+                get_status = F.depend(get_status, clear_status)
+                flag = self.equal(self.base0, get_status)
+                overall_finite = self.reduce_all(flag)
+            overflow = not overall_finite
         else:
-            get_status = F.depend(get_status, clear_status)
-            flag = self.equal(self.base0, get_status)
-            overall_finite = self.reduce_all(flag)
-        return not overall_finite
+            flag_sum = self.hyper_map(F.partial(_grad_overflow), compute_output)
+            flag_sum = P.AddN()(flag_sum)
+            # convert flag_sum to scalar
+            flag_sum = P.Reshape()(flag_sum, (()))
+
+            if self.is_distributed:
+                # sum overflow flag over devices
+                flag_reduce = self.allreduce(flag_sum)
+                overflow = self.less_equal(self.base, flag_reduce)
+            else:
+                overflow = self.less_equal(self.base, flag_sum)
+        return overflow
 
     def _process_loss_scale(self, overflow):
         """

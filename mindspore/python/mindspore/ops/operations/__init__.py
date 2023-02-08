@@ -305,6 +305,8 @@ __all__ = [
     'NPUAllocFloatStatus',
     'NPUGetFloatStatus',
     'NPUClearFloatStatus',
+    'NPUGetFloatStatusV2',
+    'NPUClearFloatStatusV2',
     'IsNan',
     'IsFinite',
     'IsInf',
