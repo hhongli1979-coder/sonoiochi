@@ -30,12 +30,12 @@ from mindspore.nn.cell import Cell
 __all__ = ['BiDense']
 
 
-@constexpr(check=False)
 def _check_is_tensor(param_name, input_data, cls_name):
     """Internal function, used to check whether the input data is Tensor."""
-    if input_data is not None and not isinstance(P.typeof(input_data), mstype.tensor_type):
+    if not isinstance(input_data, Tensor):
         raise TypeError(f"For '{cls_name}', the '{param_name}' must be '{mstype.tensor_type}', "
                         f"but got '{P.typeof(input_data)}'")
+    return
 
 
 class BiDense(Cell):

@@ -19,6 +19,7 @@ from mindspore.ops import functional as F
 from mindspore import Tensor
 from mindspore import jit
 from mindspore import context
+from mindspore.ops.primitive import constexpr
 
 
 def test_generate_mutable_sequence_with_dynamic_length_with_jit():
@@ -301,3 +302,29 @@ def test_dynamic_sequence_list_append_4():
     with pytest.raises(TypeError) as ex:
         foo()
     assert "is not same with the new added item" in str(ex.value)
+
+
+def test_mutable_sequence_as_constexpr_input():
+    """
+    Feature: Mutable sequence as constexpr input.
+    Description: If constexpr input is or contains variable, constexpr function should run as graph.
+    Expectation: No Exception.
+    """
+    context.set_context(mode=context.GRAPH_MODE)
+
+    @constexpr
+    def check(x):
+        return F.is_sequence_value_unknown(x)
+
+    @jit
+    def foo():
+        a = mutable([1, 2, 3, 4])
+        b = [1, 2, 3, None]
+        c = [1, 2, mutable(3), None]
+        return check(a), check(b), check(c)
+
+    ret = foo()
+    assert len(ret) == 3
+    assert ret[0]
+    assert not ret[1]
+    assert ret[2]
