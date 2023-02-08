@@ -30,7 +30,7 @@ upgrade()
         return 0
     fi
 
-    iif [ ! -d ${targetdir}/$vendordir/$1 ];then
+    if [ ! -d ${targetdir}/$vendordir/$1 ]; then
         log "[INFO] create ${targetdir}/$vendordir/$1."
         mkdir -p ${targetdir}/$vendordir/$1
         if [ $? -ne 0 ];then

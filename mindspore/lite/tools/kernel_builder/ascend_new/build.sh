@@ -41,7 +41,7 @@ export AICPU_KERNEL_TARGET=cust_aicpu_kernels
 
 # Indicates the name of the supplier to which the operator belongs. This field can be customized.
 vendor_name=mslite
-if [[ "$vendor_name" = "" ]] || [[ ! "vendor_name" ]]; then
+if [[ "$vendor_name" = "" ]] || [[ ! "$vendor_name" ]]; then
   vendor_name=mslite
 fi
 export OPP_CUSTOM_VENDOR=$vendor_name
