@@ -146,7 +146,6 @@ bool MatMulGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, con
       auto input3_addr = GetDeviceAddress<T>(inputs, 2);
       Fill(m_, n_, input3_addr, output_addr, reinterpret_cast<cudaStream_t>(stream_ptr));
       beta = static_cast<S>(1.0f);
-
     }
 
 #if CUDA_VERSION >= 11000
