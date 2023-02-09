@@ -85,9 +85,10 @@ CNodePtr InsertTransposeOp(const FuncGraphPtr &graph, const AnfNodePtr &node, co
   std::vector<AnfNodePtr> transpose_input = {NewValueNode(transpose_prim), node, perm_value_node};
   auto transpose_op = graph->NewCNode(transpose_input);
   // 3.Set the output info of transpose.
-  auto transpose_type = {common::AnfAlgo::GetPrevNodeOutputInferDataType(used_node, IntToSize(used_node_index))};
-  auto transpose_shape = {common::AnfAlgo::GetPrevNodeOutputDetailShape(used_node, IntToSize(used_node_index))};
-  common::AnfAlgo::SetOutputTypeAndDetailShape(transpose_type, transpose_shape, transpose_op.get());
+  AbstractBasePtrList args_list;
+  (void)args_list.emplace_back(node->abstract());
+  (void)args_list.emplace_back(perm_value_node->abstract());
+  CppInferShape(transpose_prim, args_list, transpose_op);
   // 4. Set the new edge of transpose op.
   FuncGraphManagerPtr manager = graph->manager();
   MS_EXCEPTION_IF_NULL(manager);
