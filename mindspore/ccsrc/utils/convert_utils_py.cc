@@ -693,6 +693,8 @@ tensor::TensorPtr PyTensorCast(const py::handle &obj) {
     return py::cast<tensor::TensorPtr>(obj);
   }
   auto stub = py::getattr(obj, stub::PY_ATTR_STUB).cast<StubNodePtr>();
+  // todo
+  stub->callback_();
   return stub->value->cast<tensor::TensorPtr>();
 }
 }  // namespace mindspore
