@@ -908,8 +908,11 @@ void MindRTBackend::BatchBuildCallback() {
     MS_EXCEPTION_IF_NULL(ms_context);
     auto infer_flag = ms_context->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_INFER);
 
-    CompileSingleOpGraphs(op_executor.GetOpBuildTasks());
-    op_executor.ClearOpBuildTasks();
+    auto build_tasks_in_queue = op_executor.PopOpBuildTasks();
+    CompileSingleOpGraphs(build_tasks_in_queue);
+    for (auto &task : build_tasks_in_queue) {
+      task->SetBuildReady(true);
+    }
 
     ms_context->set_param<bool>(MS_CTX_ENABLE_PYNATIVE_INFER, infer_flag);
     MS_LOG(DEBUG) << "End";

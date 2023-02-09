@@ -62,6 +62,8 @@ class BACKEND_EXPORT OpExecutor {
   // Clear the build tasks when batch build finished.
   void ClearOpBuildTasks();
 
+  std::vector<std::shared_ptr<pynative::BackendOpBuildTask>> PopOpBuildTasks();
+
   // When an exception occurs, the state needs to be reset.
   // Because we may sometimes have to ignore the exception and continue to run other tasks
   void Reset();

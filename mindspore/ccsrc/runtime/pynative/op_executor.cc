@@ -84,6 +84,13 @@ void OpExecutor::ClearOpBuildTasks() {
   MS_LOG(DEBUG) << "Clear build task";
 }
 
+std::vector<std::shared_ptr<pynative::BackendOpBuildTask>> OpExecutor::PopOpBuildTasks() {
+  std::unique_lock<std::mutex> lock(build_mutex_);
+  auto build_tasks = op_build_tasks_;
+  op_build_tasks_.clear();
+  return build_tasks;
+}
+
 bool OpExecutor::BuildQueueEmpty() {
   std::unique_lock<std::mutex> lock(build_mutex_);
   return op_build_tasks_.empty();
