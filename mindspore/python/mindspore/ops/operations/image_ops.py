@@ -677,10 +677,10 @@ class ResizeBicubic(PrimitiveWithInfer):
         # check input shape rank
         validator.check("images rank", len(images_shape), "expected", 4, Rel.EQ, self.name)
         # check size_value
-        height = math.ceil(images_shape[2] * scale_value[0])
-        width = math.ceil(images_shape[3] * scale_value[0])
+        height = math.floor(images_shape[2] * scale_value[0])
+        width = math.floor(images_shape[3] * scale_value[0])
         if scale_len == 2:
-            width = math.ceil(images_shape[3] * scale_value[1])
+            width = math.floor(images_shape[3] * scale_value[1])
         validator.check("height", height, "minimum", 0, Rel.GT, self.name)
         validator.check("height", width, "minimum", 0, Rel.GT, self.name)
         batch_size = images_shape[0]
