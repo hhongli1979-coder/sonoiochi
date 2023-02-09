@@ -25,6 +25,7 @@
 #include "utils/ms_context.h"
 #include "pipeline/pynative/forward/forward_task.h"
 #include "pybind_api/utils/stub_tensor_py.h"
+#include "runtime/pynative/op_executor.h"
 
 namespace mindspore {
 namespace pynative {
@@ -168,6 +169,7 @@ void ForwardExecutor::RunAsyncFunc(const FrontendOpRunInfoPtr &op_run_info) {
     GetOutput(op_run_info);
   }
 
+  // TODO: recursion
   // Update output value to StubTensor
   auto &output_value = op_run_info->out_value;
   MS_EXCEPTION_IF_NULL(output_value);
@@ -180,6 +182,11 @@ void ForwardExecutor::RunAsyncFunc(const FrontendOpRunInfoPtr &op_run_info) {
     MS_EXCEPTION_IF_NULL(stub_wrapper);
     MS_EXCEPTION_IF_NULL(stub_wrapper->stub_node_);
     stub_wrapper->stub_node_->value = output_value;
+    // TODO: wait forward task before backend task.
+    output_value->cast<TensorPtr>()->set_lazy_callback([this](){
+      forward_queue_->Wait();
+      runtime::OpExecutor::GetInstance().Wait();
+    });
   } else if (output_value->isa<ValueTuple>()) {
     auto value_tuple = output_value->cast<ValueTuplePtr>();
     MS_EXCEPTION_IF_NULL(value_tuple);
@@ -199,6 +206,15 @@ void ForwardExecutor::RunAsyncFunc(const FrontendOpRunInfoPtr &op_run_info) {
       MS_EXCEPTION_IF_NULL(stub_wrapper);
       MS_EXCEPTION_IF_NULL(stub_wrapper->stub_node_);
       stub_wrapper->stub_node_->value = value;
+
+      if (!value->isa<tensor::Tensor>()) {
+        MS_LOG(ERROR) << "Not support value type " << value->ToString();
+      }
+      // TODO: wait forward task before backend task.
+      value->cast<TensorPtr>()->set_lazy_callback([this](){
+        forward_queue_->Wait();
+        runtime::OpExecutor::GetInstance().Wait();
+      });
     }
   } else {
     MS_LOG(EXCEPTION) << "Not support type " << output_value->ToString();
