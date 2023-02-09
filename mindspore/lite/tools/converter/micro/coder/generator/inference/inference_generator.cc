@@ -22,10 +22,11 @@
 
 namespace mindspore::lite::micro {
 void InferenceGenerator::CodeNetExecuteFunc(std::ofstream &ofs) {
-  ofs << "void Execute(bool train_mode) {\n";
+  ofs << "void Execute" << ctx_->GetCurModelMarker() << "(bool train_mode) {\n";
   if (config_->support_parallel()) {
-    ofs << "  " << gThreadNum << " = GetCurrentThreadNum();\n";
-    ofs << "  SetSpinCountMaxValue();\n";
+    ofs << "  " << gThreadNum << "_" << ctx_->GetCurModelMarker() << " = GetCurrentThreadNum"
+        << ctx_->GetCurModelMarker() << "();\n";
+    ofs << "  SetSpinCountMaxValue" << ctx_->GetCurModelMarker() << "();\n";
   }
   for (const auto &block : ctx_->code_blocks()) {
     ofs << "  {\n" << block << "  }\n";
@@ -35,7 +36,7 @@ void InferenceGenerator::CodeNetExecuteFunc(std::ofstream &ofs) {
     ofs << block << "\n";
   }
   if (config_->support_parallel()) {
-    ofs << "  SetSpinCountMinValue();\n";
+    ofs << "  SetSpinCountMinValue" << ctx_->GetCurModelMarker() << "();\n";
   }
   ofs << "}\n";
 }
@@ -46,7 +47,7 @@ int InferenceGenerator::CodeNetHFile() {
   MS_CHECK_TRUE(!ofs.bad(), "filed to open file");
   MS_LOG(INFO) << "write " << net_include_file;
   CodeCommonNetH(ofs);
-  CodeCopyOutputsState(ofs);
+  CodeCopyOutputsState(ofs, ctx_->GetCurModelMarker());
   ofs << kEndExternCpp;
   ofs.close();
   return RET_OK;
