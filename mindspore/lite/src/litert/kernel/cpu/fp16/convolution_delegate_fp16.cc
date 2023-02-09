@@ -69,6 +69,8 @@ void *ConvolutionDelegateFP16CPUKernel::CopyData(const lite::Tensor *tensor) {
 int ConvolutionDelegateFP16CPUKernel::Prepare() {
   CHECK_LESS_RETURN(in_tensors_.size(), C2NUM);
   CHECK_LESS_RETURN(out_tensors_.size(), 1);
+  MS_CHECK_TRUE_MSG(in_tensors_.at(FIRST_INPUT)->data_type() == kNumberTypeFloat16, RET_ERROR, "input 0 dtype err");
+  MS_CHECK_TRUE_MSG(out_tensors_.at(kOutputIndex)->data_type() == kNumberTypeFloat16, RET_ERROR, "out 0 dtype err");
   auto weight_tensor = in_tensors_.at(kWeightIndex);
   CHECK_NULL_RETURN(weight_tensor);
   if (!InferShapeDone()) {
