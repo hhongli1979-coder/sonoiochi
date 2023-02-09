@@ -49,3 +49,27 @@ def test_mm_normal(mode):
     expect_out = np.array([[20, 23, 26, 29],
                            [56, 68, 80, 92]])
     assert np.allclose(out.asnumpy(), expect_out)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_cpu
+@pytest.mark.platform_arm_cpu
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+@pytest.mark.parametrize('mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
+def test_mmm_normal(mode):
+    """
+    Feature: mm
+    Description: Verify the result of mm
+    Expectation: success
+    """
+    ms.set_context(mode=mode)
+    net = Net()
+    x1 = ms.Tensor(np.arange(6).reshape((2, 3)), dtype=ms.float32)
+    x2 = ms.Tensor(np.arange(12).reshape((3, 4)), dtype=ms.float32)
+    out = net(x1, x2)
+    expect_out = np.array([[20, 23, 26, 29],
+                           [56, 68, 80, 92]])
+    assert np.allclose(out.asnumpy(), expect_out)
