@@ -464,8 +464,8 @@ class Tensor(Tensor_):
         return output
 
     @property
-    def has_init(self):
-        """Whether tensor is initialized."""
+    def need_init(self):
+        """Return True if tensor need to be initialized."""
         return self.init is not None
 
     @property
@@ -2201,7 +2201,7 @@ class Tensor(Tensor_):
         return self.clamp(min, max)
 
     def _init_check(self):
-        if self.has_init:
+        if self.need_init:
             self.init_data()
         return self
 

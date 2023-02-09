@@ -58,6 +58,7 @@ class Primitive(Primitive_):
         self.attrs = {}
         self.init_attrs = {"name": name}
         self._update_parameter = False
+        self._is_in_parallel = _is_in_auto_parallel_mode()
         Primitive_.__init__(self, name)
         if hasattr(self.__class__, '__mindspore_signature__'):
             out = self._fill_signature(self.__class__.__mindspore_signature__)
@@ -308,10 +309,11 @@ class Primitive(Primitive_):
         return (False, None)
 
     def __call__(self, *args):
+        if not self._is_in_parallel:
+            for arg in args:
+                if isinstance(arg, Parameter) and arg.need_init:
+                    arg.init_data()
         should_elim, output = self.check_elim(*args)
-        for arg in args:
-            if isinstance(arg, Parameter) and arg.has_init:
-                arg.init_data()
         if should_elim:
             return output
         return _run_op(self, self.name, args)

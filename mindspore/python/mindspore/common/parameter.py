@@ -175,7 +175,7 @@ class Parameter(Tensor_):
     _base_type = {}
 
     def __new__(cls, default_input, *args, **kwargs):
-        init_data_flag = bool(isinstance(default_input, Tensor) and default_input.has_init)
+        init_data_flag = bool(isinstance(default_input, Tensor) and default_input.need_init)
         rc = sys.getrefcount(default_input)
         input_class, *class_init_args = Parameter._get_parameter_new_args(default_input, rc)
         new_type = Parameter._get_base_class(input_class)
@@ -184,7 +184,7 @@ class Parameter(Tensor_):
         # it's better to make the Initializer a kind of tensor.
         obj.init_mode = None
         obj.is_default_input_init = init_data_flag
-        if obj.has_init:
+        if obj.need_init:
             obj.init_mode = default_input
         return obj
 
@@ -284,7 +284,7 @@ class Parameter(Tensor_):
         if isinstance(data, bool):
             raise ValueError('Parameter data can not be `bool`')
         if isinstance(data, Tensor):
-            if not data.has_init:
+            if not data.need_init:
                 if rc == 4:
                     # when ref count is 4, means the input data is not referenced
                     # in other place, so we can make a Tensor without copy data.
@@ -675,8 +675,8 @@ class Parameter(Tensor_):
                 self._raise_type_error(mstype.float_)
             data = Tensor(data, self.dtype)
         # both not init.
-        incoming_tensor_is_init = isinstance(data, Tensor) and not data.has_init
-        current_tensor_is_init = isinstance(self, Tensor) and not self.has_init
+        incoming_tensor_is_init = isinstance(data, Tensor) and not data.need_init
+        current_tensor_is_init = isinstance(self, Tensor) and not self.need_init
         Parameter._set_data_check_input_valid(self.shape, data.shape, current_tensor_is_init, incoming_tensor_is_init,
                                               slice_shape, self.slice_num)
         if self.dtype != data.dtype:
@@ -687,7 +687,7 @@ class Parameter(Tensor_):
                 if isinstance(data, Tensor) and data.init is not None:
                     data.init_data()
                 data = F.cast(data, self.dtype)
-        if isinstance(data, Tensor) and data.has_init:
+        if isinstance(data, Tensor) and data.need_init:
             # The parameter has been initialized, directly update by the data
             if current_tensor_is_init:
                 self._update_tensor_data(data.init_data())

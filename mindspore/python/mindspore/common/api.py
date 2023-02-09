@@ -245,7 +245,7 @@ def _get_args_for_run(obj, args_list):
     inputs = []
     for i in args_list:
         if isinstance(i, PythonTensor):
-            if i.has_init:
+            if i.need_init:
                 i.init_data()
             if not i.const_arg:
                 inputs.append(i)
@@ -395,7 +395,7 @@ class _MindsporeFunctionExecutor:
                        "mean_square", "prev"]
         for opt_param in opt_states:
             prefix = opt_param.name[:opt_param.name.find(".")]
-            if opt_param.has_init and (prefix in prefix_list or opt_param.name == "global_step"):
+            if opt_param.need_init and (prefix in prefix_list or opt_param.name == "global_step"):
                 opt_param.init_data()
 
     def _set_compile_cache_dep_files(self):

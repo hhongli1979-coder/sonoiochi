@@ -103,7 +103,7 @@ def _slice_parameter(parameter, phase, layout):
 
 def _init_optimizer_state(parameter, phase):
     """init optimizer state"""
-    if not parameter.has_init:
+    if not parameter.need_init:
         return
     graph_executor = GraphExecutor_.get_instance()
     new_param = parameter.init_data()

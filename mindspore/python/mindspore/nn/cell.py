@@ -594,7 +594,7 @@ class Cell(Cell_):
         """Check the input args's type"""
         index = 1
         for item in args:
-            if isinstance(item, Tensor) and item.has_init:
+            if isinstance(item, Tensor) and item.need_init:
                 item.init_data()
             elif isinstance(item, numpy.ndarray):
                 suffix = "th"
