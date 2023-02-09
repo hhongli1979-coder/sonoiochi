@@ -175,7 +175,7 @@ def arange(start=0, end=None, step=1, *, dtype=None):
             If Tensor, the shape must be (). Default: 1.
 
     Keyword Args:
-        dtype (mindspore.dtype, optional): The desired data type of returned tensor. Default: None.
+        dtype (mindspore.dtype, optional): Returns the data type of the sequence. Default: None.
             If dtype is not given or None, the dtype is inferred to be the type with the highest precision among
             the `start`, `end` and `step` parameters.
 

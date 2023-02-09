@@ -1868,7 +1868,7 @@ def cos(x):
 
 def cosine_similarity(x1, x2, dim=1, eps=1e-08):
     r"""
-    Returns cosine similarity between x1 and x2, computed along dim. x1 and x2 must be broadcastable to a common shape.
+    Cosine_similarity between x1 and x2 calculated along the axis. x1 and x2 must be broadcastable.
 
     .. math::
         \text{similarity} = \dfrac{x_1 \cdot x_2}{\max(\Vert x_1 \Vert _2 \cdot \Vert x_2 \Vert _2, \epsilon)}
@@ -1876,8 +1876,8 @@ def cosine_similarity(x1, x2, dim=1, eps=1e-08):
     Args:
         x1 (Tensor): The first input Tensor.
         x2 (Tensor): The second input Tensor.
-        dim (int, optional): Dimension along which cosine similarity is computed. Default: 1.
-        eps (float, optional): Small value to avoid division by zero. Default: 1e-8.
+        dim (int, optional): Axis for calculating cosine similarity. Default: 1.
+        eps (float, optional): Minimal value to avoid division by zero. Default: 1e-8.
 
     Returns:
         Tensor, cosine similarity between x1 and x2.
@@ -1929,7 +1929,7 @@ def cov(x, *, correction=1, fweights=None, aweights=None):
     covariance of each variable and its own. If 'x' represents a single variable (scalar or 1D),
     its variance is returned.
 
-    The unbiased sample covariance of the variables :math:`a` and :math:`b` is given by:
+    The unbiased sample covariance of the variables :math:`a` and :math:`b` is given by the following formula:
 
     .. math::
         \text{cov}_w(a,b) = \frac{\sum^{N}_{i = 1}(a_{i} - \bar{a})(b_{i} - \bar{b})}{N~-~1}
@@ -1953,12 +1953,12 @@ def cov(x, *, correction=1, fweights=None, aweights=None):
         x (Tensor): A 2D matrix, or a scalar or 1D vector of a single variable
 
     Keyword Args:
-        correction (int, optional): difference between the sample size and sample degrees of freedom.
+        correction (int, optional): The difference between sample size and sample degrees of freedom.
             Defaults to Bessel's correction, `correction = 1` which returns the unbiased estimate,
             even if both `fweights` and `aweights` are specified. `correction = 0`
             will return the simple average. Default: 1.
-        fweights (Tensor, optional): A scalar or 1D Tensor containing integer frequency weights represents
-            the number of repeats of each observation vector. Its numel must equal the number of columns of `x`.
+        fweights (Tensor, optional): Scalar or one-dimensional Tensor containing integer frequency weight, indicating
+            the number of repetition of each observation vector. Its numel must equal the number of columns of `x`.
             Ignored if `None`. Default: None.
         aweights (Tensor, optional): A scalar or 1D Tensor containing float observation weights represents
             the importance of each observation vector. The higher the importance, the greater the corresponding value.
@@ -4135,19 +4135,19 @@ def is_complex(x):
 
 def nan_to_num(x, nan=0.0, posinf=None, neginf=None):
     """
-    Replaces `NaN`, positive infinity, and negative infinity values in the `x` with the values
-    specified by `nan`, `posinf`, and `neginf`, respectively. By default, NaN is replaced by 0,
-    positive infinity is replaced by the largest finite value representable by the x dtype,
-    and negative infinity is replaced by the smallest finite value representable by the x dtype.
+    Replace the `NaN`, positive infinity and negative infinity values in 'x' with the values
+    specified by `nan`, `posinf`, and `neginf` respectively. By default, NaN is replaced by 0,
+    positive infinity is replaced by the upper limit supported by the `x` type, and negative infinity
+    is replaced by the lower limit supported by the `x` type.
 
     Args:
         x (Tensor): The shape of tensor is :math:`(x_1, x_2, ..., x_R)`. With float32 or float16 data type.
-        nan (float): The value to replace `NaN`. Default value is 0.0.
-        posinf (float): If a Number, the value to replace positive infinity values with. If None, positive
-          infinity values are replaced with the greatest finite value representable by `x`'s dtype.
+        nan (float): The replace value of 'NaN'. Default value is 0.0.
+        posinf (float): If it is a number, replace it with a positive infinite value. If it is None,
+        replace positive infinity with the upper limit supported by the `x` type.
           Default value is None.
-        neginf (float): if a Number, the value to replace negative infinity values with. If None, negative
-          infinity values are replaced with the lowest finite value representable by `x`'s dtype.
+        neginf (float): If it is a number, replace the negative infinite value, If it is None,
+        replace negative infinity with the lower limit supported by the `x` type.
           Default value is None.
 
     Returns:
@@ -4161,10 +4161,10 @@ def nan_to_num(x, nan=0.0, posinf=None, neginf=None):
         ``CPU``
 
     Examples:
-        >>> x = Tensor(np.array([float('nan'), float('inf'), -float('inf'), 3.14]), mindspore.float32)
+        >>> x = Tensor(np.array([float('nan'), float('inf'), -float('inf'), 5.0]), mindspore.float32)
         >>> output = ops.nan_to_num(x, 1.0, 2.0, 3.0)
         >>> print(output)
-        [1.  2.  3.  3.14]
+        [1.  2.  3.  5.0]
     """
     if not isinstance(x, (Tensor, Tensor_)):
         raise TypeError("the input x must be Tensor!")
