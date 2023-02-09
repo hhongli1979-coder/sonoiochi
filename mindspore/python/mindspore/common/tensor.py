@@ -3873,7 +3873,7 @@ class Tensor(Tensor_):
     @property
     def mT(self):
         r"""
-        Returns a view of this tensor with the last two dimensions transposed.
+        Interchanges the last two dimensions of this tensor and returns a view of the interchanged tensor.
         x.mT is equivalent to x.swapaxes(-2, -1).
         For details, please refer to :func:`mindspore.Tensor.swapaxes`.
         """
@@ -4141,14 +4141,15 @@ class Tensor(Tensor_):
 
     def new_zeros(self, size, *, dtype=None):
         r"""
-        Return a tensor of `size` filled with zeros. By default, the returned tensor has the same dtype as `self`.
+        Returns a tensor whose size is `size` and filled with zeros. By default, the returned tensor's dtype is
+            as the same as `self`.
 
         Args:
-            size (Union[int, tuple, list]): An int, list or tuple of integers defining the output shape.
+            size (Union[tuple, list, int]): A tuple, list or int of integers defining the output tensor's shape.
 
         Keyword Args:
-            dtype (mindspore.dtype, optional): The desired dtype of the output tensor. If None, same dtype as `self`.
-                Default: None.
+            dtype (mindspore.dtype, optional): The output tensor's desired dtype. Default: if None, the output tensor's
+                dtype is as the same as `self`.
 
         Returns:
             Tensor, the shape and dtype is defined above and filled with zeros.
@@ -4175,14 +4176,15 @@ class Tensor(Tensor_):
 
     def new_ones(self, size, *, dtype=None):
         r"""
-        Return a tensor of `size` filled with ones. By default, the returned tensor has the same dtype as `self`.
+        Returns a tensor whose size is `size` and filled with ones. By default, the returned tensor's dtype is
+            as the same as `self`.
 
         Args:
-            size (Union[int, tuple, list]): An int, list or tuple of integers defining the output shape.
+            size (Union[tuple, list, int]): A tuple, list or int of integers defining the output tensor's shape.
 
         Keyword Args:
-            dtype (mindspore.dtype, optional): The desired dtype of the output tensor. Default: if None, same dtype as
-                `self`.
+            dtype (mindspore.dtype, optional): The output tensor's desired dtype. Default: if None, the output tensor's
+                dtype is as the same as `self`.
 
         Returns:
             Tensor, the shape and dtype is defined above and filled with ones.
