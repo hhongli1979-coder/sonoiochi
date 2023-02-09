@@ -140,6 +140,16 @@ class BaseRewriter : protected SimpleRewriter {
     return nullptr;
   }
 
+  bool UsedByPyExecute(const AnfNodePtr &node) {
+    auto users = manager_->node_users()[node];
+    for (auto user : users) {
+      if (IsPrimitiveCNode(user.first, prim::kPrimPyExecute)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   void UpdateAbstracts() {
     const auto &nodes = manager_->all_nodes();
     for (const auto &node : nodes) {
@@ -163,7 +173,9 @@ class BaseRewriter : protected SimpleRewriter {
           }
         }
       }
-      if (is_interpret_dict) {
+      // Since the backend does not support dict types, PyExecute nodes need to be executed on the backend.
+      // Therefore, the dict type in the Execute node must be converted to two tuple.
+      if (is_interpret_dict && !UsedByPyExecute(node)) {
         continue;
       }
       // Call abstract converter.

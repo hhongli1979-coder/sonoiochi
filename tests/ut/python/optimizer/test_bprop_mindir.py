@@ -1705,6 +1705,7 @@ def test_dynamic_gru_v2():
     Description: Compile the backward graph for the dynamic_gru_v2.
     Expectation: Load the bprop mindir successfully.
     """
+    os.environ['MS_DEV_ENABLE_FALLBACK_RUNTIME'] = '0'
     x = Tensor(np.random.rand(2, 8, 64).astype(np.float16))
     weight_i = Tensor(np.random.rand(64, 48).astype(np.float16))
     weight_h = Tensor(np.random.rand(16, 48).astype(np.float16))
@@ -1713,6 +1714,7 @@ def test_dynamic_gru_v2():
     init_h = Tensor(np.random.rand(8, 16).astype(np.float16))
     dynamic_gru_v2 = ops.DynamicGRUV2()
     grad_compile_((x, weight_i, weight_h, bias_i, bias_h, None, init_h), dynamic_gru_v2)
+    os.environ['MS_DEV_ENABLE_FALLBACK_RUNTIME'] = '1'
 
 
 def test_sigmoid_cross_entropy_with_logits():

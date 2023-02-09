@@ -372,6 +372,7 @@ def test_pipeline_split_with_micro_batch_interleaved_stage1():
     Description: net with MicroBatchInterleaved in semi auto parallel.
     Expectation: success.
     """
+    os.environ['MS_DEV_ENABLE_FALLBACK_RUNTIME'] = '0'
     context.set_auto_parallel_context(device_num=32, global_rank=16, pipeline_stages=2)
     context.set_auto_parallel_context(parallel_mode="semi_auto_parallel")
     data = Tensor(np.ones([32, 64]), dtype=ms.float32)
@@ -385,6 +386,7 @@ def test_pipeline_split_with_micro_batch_interleaved_stage1():
     optimizer = nn.Lamb(params, learning_rate=0.01)
     model = Model(net, optimizer=optimizer)
     model.train(2, dataset, dataset_sink_mode=False)
+    os.environ['MS_DEV_ENABLE_FALLBACK_RUNTIME'] = '1'
 
 
 def test_pipeline_split_shared_parameter_with_micro_batch_interleaved_stage0_opt_shard():

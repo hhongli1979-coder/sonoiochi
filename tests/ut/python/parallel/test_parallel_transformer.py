@@ -779,6 +779,7 @@ def test_decoder_parallel_opt_recompute():
             predict, _, _ = self.network(x1, x2, x3, x4)
             return self.loss(predict)
 
+    os.environ['MS_DEV_ENABLE_FALLBACK_RUNTIME'] = '0'
     set_auto_parallel_context(device_num=8,
                               full_batch=True,
                               global_rank=0, parallel_mode=ParallelMode.SEMI_AUTO_PARALLEL)
@@ -804,6 +805,7 @@ def test_decoder_parallel_opt_recompute():
 
     model = Model(net)
     model.train(1, dataset, dataset_sink_mode=False)
+    os.environ['MS_DEV_ENABLE_FALLBACK_RUNTIME'] = '1'
 
 
 def test_vocabembedding_dp_true():

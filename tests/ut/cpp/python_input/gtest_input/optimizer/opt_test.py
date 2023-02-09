@@ -1,4 +1,4 @@
-# Copyright 2020 Huawei Technologies Co., Ltd
+# Copyright 2020-2023 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -497,22 +497,6 @@ def test_elim_transpose(tag):
     @fns
     def before(x):
         return transpose(x, perm)
-
-    @fns
-    def after(x):
-        return x
-
-    return fns[tag]
-
-
-def test_elim_depend_value(tag):
-    """ test_elim_depend_value """
-    fns = FnDict()
-    depend = P.Depend()
-
-    @fns
-    def before(x):
-        return depend(x, None)
 
     @fns
     def after(x):

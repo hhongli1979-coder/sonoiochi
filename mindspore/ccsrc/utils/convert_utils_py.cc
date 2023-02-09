@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2021 Huawei Technologies Co., Ltd
+ * Copyright 2019-2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -509,6 +509,12 @@ py::object VectorRefToPyData(const VectorRef &value_list, const AbstractBasePtr 
 
 bool IsGraphOutputValueNodeOrParameter(const AnfNodePtr &output, const py::tuple &args,
                                        const std::shared_ptr<py::object> &ret_val) {
+  auto output_abs = output->abstract();
+  // Support the parameter and the output of graph is None.
+  if (output_abs && output_abs->isa<abstract::AbstractNone>()) {
+    *ret_val = py::none();
+    return true;
+  }
   if (output->isa<ValueNode>()) {
     MS_LOG(INFO) << "Graph's output is a constant. No need to execute.";
     ValuePtr value = GetValueNode(output);

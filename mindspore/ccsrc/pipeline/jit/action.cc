@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2022 Huawei Technologies Co., Ltd
+ * Copyright 2019-2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -101,7 +101,8 @@ void UpdateFuncGraphParameter(const FuncGraphPtr &func_graph, const std::vector<
 
     AbstractBasePtr param_abs = param_node->abstract();
     MS_EXCEPTION_IF_NULL(param_abs);
-    if (param_abs->BuildValue() == kAnyValue || EnableGradForScalar(param_abs) || EnableTupleBroaden(param_abs)) {
+    if (param_abs->BuildValue() == kNone || param_abs->BuildValue() == kAnyValue || EnableGradForScalar(param_abs) ||
+        EnableTupleBroaden(param_abs)) {
       new_paras.push_back(param_node);
     } else {
       MS_LOG(INFO) << "Remove the " << i << "th parameter, since it's passed a constant argument.";
@@ -288,8 +289,11 @@ abstract::AnalysisResult AbstractAnalyze(const ResourcePtr &resource, const Func
             prev_inferred->isa<abstract::AbstractSequence>()) {
           SetSequenceNodeElementsUseFlags(node, nullptr);
         }
-        node->set_abstract(nullptr);
-        MS_LOG(DEBUG) << "Abstract of node " << node->DebugString() << " is set to nullptr";
+        // Support parameter is None, the abstract must be AbstractNone.
+        if (!node->isa<Parameter>()) {
+          node->set_abstract(nullptr);
+          MS_LOG(DEBUG) << "Abstract of node " << node->DebugString() << " is set to nullptr";
+        }
       }
     }
   }

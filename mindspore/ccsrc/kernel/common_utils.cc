@@ -1,5 +1,5 @@
 /**
- * Copyright 2019 Huawei Technologies Co., Ltd
+ * Copyright 2019-2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -55,7 +55,7 @@ abstract::BaseShapePtr GetValidShapeFromAbstract(const abstract::AbstractBasePtr
   abstract::BaseShapePtr res_shape;
   if (abs->isa<abstract::AbstractTensor>() || abs->isa<abstract::AbstractMapTensor>()) {
     res_shape = abs->BuildShape();
-  } else if (abs->isa<abstract::AbstractScalar>()) {
+  } else if (abs->isa<abstract::AbstractScalar>() || abs->isa<abstract::AbstractNone>()) {
     res_shape = std::make_shared<abstract::Shape>(ShapeVector{});
   } else {
     MS_EXCEPTION(TypeError) << "The abstract must be a Scalar or Tensor, but got " << abs->ToString();
@@ -1096,6 +1096,9 @@ size_t UnitSizeInBytes(const mindspore::TypeId &t) {
       break;
     case kObjectTypeString:
       bytes = sizeof(std::string);
+      break;
+    case kMetaTypeNone:
+      bytes = 0;
       break;
     case kNumberTypeInt4:
     default:

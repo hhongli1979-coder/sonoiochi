@@ -1,5 +1,5 @@
 /**
- * Copyright 2022 Huawei Technologies Co., Ltd
+ * Copyright 2022-2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -41,6 +41,48 @@ py::object CallPythonPushGlobalParams(const py::object &dict) {
 }
 }  // namespace
 
+AnfNodePtr NewNoneNode(const FuncGraphPtr &fg) {
+  const auto script_str = std::make_shared<StringImm>("None");
+  auto script_node = NewValueNode(script_str);
+  auto empty_dict = std::vector<std::pair<ValuePtr, ValuePtr>>();
+  auto global_dict_node = NewValueNode(std::make_shared<ValueDictionary>(empty_dict));
+  auto local_dict_node = NewValueNode(std::make_shared<ValueDictionary>(empty_dict));
+  AnfNodePtr none_execute_node =
+    fg->NewCNodeInOrder({NewValueNode(prim::kPrimPyExecute), script_node, global_dict_node, local_dict_node});
+  none_execute_node->set_abstract(std::make_shared<abstract::AbstractNone>());
+  MS_LOG(DEBUG) << "none_execute_node: " << none_execute_node->DebugString();
+  return none_execute_node;
+}
+
+void ConvertMakeDict(const FuncGraphPtr &fg, AnfNodePtr *node) {
+  if (!IsValueNode<ValueDictionary>(*node)) {
+    return;
+  }
+  std::vector<ValuePtr> key_list;
+  std::vector<ValuePtr> value_list;
+  std::vector<AnfNodePtr> value_make_tuple_inputs;
+  value_make_tuple_inputs.emplace_back(NewValueNode(prim::kPrimMakeTuple));
+  auto node_value = GetValueNode<ValueDictionaryPtr>(*node);
+  MS_EXCEPTION_IF_NULL(node_value);
+  const auto &keys_values = node_value->cast<ValueDictionaryPtr>()->value();
+  key_list.reserve(keys_values.size());
+  value_list.reserve(keys_values.size());
+  for (const auto &key_value : keys_values) {
+    (void)key_list.emplace_back(key_value.first);
+    auto key_value_node = NewValueNode(key_value.second);
+    if (IsValueNode<None>(key_value_node)) {
+      auto none_node = NewNoneNode(fg);
+      (void)value_make_tuple_inputs.emplace_back(none_node);
+    } else {
+      (void)value_make_tuple_inputs.emplace_back(key_value_node);
+    }
+
+  }
+  auto value_make_tuple = fg->NewCNode(value_make_tuple_inputs);
+  const auto key_tuple = std::make_shared<ValueTuple>(key_list);
+  *node = fg->NewCNode({NewValueNode(prim::kPrimMakeDict), NewValueNode(key_tuple), value_make_tuple});
+}
+
 // Convert PyInterpret into PyExecute:
 //   PyInterpret(script, global_dict, local_dict)
 //   -->
@@ -59,6 +101,7 @@ bool PyInterpretToExecute(const pipeline::ResourcePtr &resource) {
     if (!IsPrimitiveCNode(node, prim::kPrimPyInterpret)) {
       continue;
     }
+    auto fg = node->func_graph();
     const auto &cnode = node->cast<CNodePtr>();
     MS_LOG(DEBUG) << "cnode: " << cnode->DebugString();
     auto new_cnode = std::make_shared<CNode>(*cnode);
@@ -73,20 +116,26 @@ bool PyInterpretToExecute(const pipeline::ResourcePtr &resource) {
     const auto &script_strimm_node = NewValueNode(std::make_shared<StringImm>(script_str));
     new_cnode->set_input(input_index_one, script_strimm_node);
 
-    if (!IsValueNode<ValueDictionary>(cnode->input(input_index_two))) {
-      MS_LOG(EXCEPTION) << "The second input should be a dictionary, but got "
-                        << cnode->input(input_index_two)->DebugString();
+    auto global_dict_node = cnode->input(input_index_two);
+    if (!IsValueNode<ValueDictionary>(global_dict_node)) {
+      MS_LOG(EXCEPTION) << "The second input should be a dictionary, but got " << global_dict_node->DebugString();
     }
-    const auto &global_dict = GetValueNode<ValueDictionaryPtr>(cnode->input(input_index_two));
+    // Process InterpretedObject in global dict and local dict.
+    const auto &global_dict = GetValueNode<ValueDictionaryPtr>(global_dict_node);
     py::object py_global_dict = ValueToPyData(global_dict);
     MS_LOG(DEBUG) << "py_global_dict: " << py::str(py_global_dict);
     CallPythonPushGlobalParams(py_global_dict);
 
-    if (!IsPrimitiveCNode(cnode->input(input_index_three), prim::kPrimMakeDict)) {
-      MS_LOG(EXCEPTION) << "The 3rd input should be a dictionary, but got "
-                        << cnode->input(input_index_three)->DebugString();
+    // process local dict is a ValueNode.
+    auto local_dict_node = cnode->input(input_index_three);
+    if (IsValueNode<ValueDictionary>(local_dict_node)) {
+      // ValueDictionary convert MakeDict
+      ConvertMakeDict(fg, &local_dict_node);
     }
-    const auto &local_dict_cnode = dyn_cast<CNode>(cnode->input(input_index_three));
+    if (!IsPrimitiveCNode(local_dict_node, prim::kPrimMakeDict)) {
+      MS_LOG(EXCEPTION) << "The 3rd input should be a dictionary, but got " << local_dict_node->DebugString();
+    }
+    auto local_dict_cnode = dyn_cast<CNode>(local_dict_node);
     MS_EXCEPTION_IF_NULL(local_dict_cnode);
     const auto &local_dict_keys = local_dict_cnode->input(input_index_one);
     const auto &local_dict_values = local_dict_cnode->input(input_index_two);
@@ -98,7 +147,6 @@ bool PyInterpretToExecute(const pipeline::ResourcePtr &resource) {
     // Handle values and convert InterpretedObject element.
     const auto &make_tuple_cnode = dyn_cast<CNode>(local_dict_values);
     MS_EXCEPTION_IF_NULL(make_tuple_cnode);
-    const auto fg = make_tuple_cnode->func_graph();
     for (size_t i = 1; i < make_tuple_cnode->size(); ++i) {
       // Convert InterpretedObject value node to PyExecute CNode.
       const auto &input = make_tuple_cnode->input(i);

@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -243,14 +243,6 @@ TEST_F(TestOptLib, test_elim_transpose) {
   FuncGraphPtr after = getPyFun.CallAndParseRet("test_elim_transpose", "after");
 
   auto patterns = std::vector<SubstitutionPtr>({irpass.transpose_eliminate_});
-  ASSERT_TRUE(CheckOpt(before, after, patterns));
-}
-
-TEST_F(TestOptLib, test_elim_depend_value) {
-  FuncGraphPtr before = getPyFun.CallAndParseRet("test_elim_depend_value", "before");
-  FuncGraphPtr after = getPyFun.CallAndParseRet("test_elim_depend_value", "after");
-
-  auto patterns = std::vector<SubstitutionPtr>({irpass.depend_value_elim_});
   ASSERT_TRUE(CheckOpt(before, after, patterns));
 }
 

@@ -1,7 +1,7 @@
 /**
  * This is the C++ adaptation and derivative work of Myia (https://github.com/mila-iqia/myia/).
  *
- * Copyright 2019-2022 Huawei Technologies Co., Ltd
+ * Copyright 2019-2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -106,6 +106,7 @@ using mindspore::abstract::AbstractTensor;
 using mindspore::abstract::AbstractTensorPtr;
 using mindspore::abstract::AbstractTuple;
 using mindspore::abstract::AbstractTuplePtr;
+using DeviceTensor = mindspore::device::DeviceAddress;
 
 const char IR_TYPE_ANF[] = "anf_ir";
 const char IR_TYPE_ONNX[] = "onnx_ir";
@@ -337,7 +338,7 @@ py::object GetVectorRefOutputDataWithPyExecuteObject(const AnfNodePtr &node, con
   return ret;
 }
 
-py::object GetPyExecuteOutput(const AnfNodePtr &output, const BaseRef &value) {
+std::pair<py::object, bool> GetPyExecuteOutput(const AnfNodePtr &output, const BaseRef &value) {
   static const auto support_fallback_runtime = (common::GetEnv("MS_DEV_ENABLE_FALLBACK_RUNTIME") != "0");
   if (support_fallback_runtime) {
     const auto &real_output = GetRealOutput(output);
@@ -348,9 +349,8 @@ py::object GetPyExecuteOutput(const AnfNodePtr &output, const BaseRef &value) {
       const auto &output_data = real_output->user_data<kernel::PyExecuteOutputData>();
       py::object res_obj = output_data->obj;
       MS_LOG(INFO) << "Has \'PyExecuteOutputData\', just return it. res_obj: " << res_obj;
-      if (!py::isinstance<py::none>(res_obj)) {
-        return res_obj;
-      }
+      // Need support real none.
+      return {res_obj, true};
     }
     // Handle multiple input case.
     auto real_output_abs = real_output->abstract();
@@ -360,10 +360,10 @@ py::object GetPyExecuteOutput(const AnfNodePtr &output, const BaseRef &value) {
       if (!utils::isa<VectorRef>(value)) {
         MS_LOG(EXCEPTION) << "When the output is tuple, value should be vector ref.";
       }
-      return GetVectorRefOutputDataWithPyExecuteObject(real_output, value);
+      return {GetVectorRefOutputDataWithPyExecuteObject(real_output, value), true};
     }
   }
-  return py::none();
+  return {py::none(), false};
 }
 }  // namespace
 
@@ -1419,10 +1419,23 @@ py::object GraphExecutorPy::Run(const py::tuple &args, const py::object &phase_o
   for (int64_t i = 0; i < vm_loop; i++) {
     value = (*run)(execute_info->arg_list);
     res = BaseRefToPyData(value, output_abs);
+    if (py::isinstance<tensor::Tensor>(res)) {
+      auto res_tensor = res.cast<tensor::TensorPtr>();
+      MS_EXCEPTION_IF_NULL(res_tensor);
+      auto tensor_address = std::dynamic_pointer_cast<DeviceTensor>(res_tensor->device_address());
+      MS_LOG(DEBUG) << "res tensor_address:" << tensor_address;
+      AnfNodePtr real_node = AnfNodePtr(tensor_address->node_index().first);
+      MS_LOG(DEBUG) << "real_node:" << real_node->DebugString();
+      const auto &[py_res, has_real_output] = GetPyExecuteOutput(real_node, value);
+      if (has_real_output) {
+        MS_LOG(DEBUG) << "py_res:" << py_res;
+        return py_res;
+      }
+    }
   }
   // Replace the output if it's not Tensor, but Python data.
-  const auto &py_res = GetPyExecuteOutput(output, value);
-  if (py_res != py::none()) {
+  const auto &[py_res, has_real_output] = GetPyExecuteOutput(output, value);
+  if (has_real_output) {
     return py_res;
   }
 
