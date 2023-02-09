@@ -18,7 +18,7 @@ from mindspore.common import dtype as mstype
 from mindspore._checkparam import Validator as validator
 from mindspore.ops.primitive import constexpr
 from mindspore.ops import functional as F
-from mindspore.ops.operations._inner_ops import DynamicResizeNearestNeighbor
+from mindspore.ops.operations._inner_ops import DynamicResizeNearestNeighbor, CalcNewShape
 from mindspore.ops.function.math_func import cummin as cummin_
 from mindspore.ops import operations as P
 
@@ -252,17 +252,27 @@ def tensor_dot(x1, x2, axes):
     axes = _check_axes(axes, 'tensor_dot')
     # input compatibility check & axes format update
     axes = _axes_int_check(x1_shape, x2_shape, axes, 'tensor_dot')
-    x1_reshape_fwd, x1_transpose_fwd, x1_ret = _calc_new_shape(x1_shape, axes, 0)
+    # print("x1_shape:",x1_shape)
+    # print("x2_shape:",x2_shape)
+    # print("axes:",axes)
+    # x1_reshape_fwd, x1_transpose_fwd, x1_ret = _calc_new_shape(x1_shape, axes, 0)
     x2_reshape_fwd, x2_transpose_fwd, x2_ret = _calc_new_shape(x2_shape, axes, 1)
+    x1_reshape_fwd, x1_transpose_fwd, x1_ret = CalcNewShape(0)(x1_shape, axes[0])
+    # x2_reshape_fwd, x2_transpose_fwd, x2_ret = CalcNewShape(1)(x2_shape, axes[1])
     output_shape = x1_ret + x2_ret  # combine free axes from both inputs
     # run tensor_dot op
+    # print("x1_transpose_fwd:",x1_transpose_fwd)
+    # print("x2_transpose_fwd:",x2_transpose_fwd)
+    # print("x1_reshape_fwd:",x1_reshape_fwd)
+    # print("x2_reshape_fwd:",x2_reshape_fwd)
     x1_transposed = transpose_op(x1, x1_transpose_fwd)
-    x2_transposed = transpose_op(x2, x2_transpose_fwd)
-    x1_reshaped = reshape_op(x1_transposed, x1_reshape_fwd)
-    x2_reshaped = reshape_op(x2_transposed, x2_reshape_fwd)
-    mul_result = matmul_op(x1_reshaped, x2_reshaped)
-    final_result = reshape_op(mul_result, output_shape)
-    return final_result
+    return x1_transposed
+    # x2_transposed = transpose_op(x2, x2_transpose_fwd)
+    # x1_reshaped = reshape_op(x1_transposed, x1_reshape_fwd)
+    # x2_reshaped = reshape_op(x2_transposed, x2_reshape_fwd)
+    # mul_result = matmul_op(x1_reshaped, x2_reshaped)
+    # final_result = reshape_op(mul_result, output_shape)
+    # return final_result
 
 
 @constexpr

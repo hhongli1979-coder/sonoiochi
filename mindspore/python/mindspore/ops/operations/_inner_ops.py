@@ -2455,3 +2455,24 @@ class IsParameter(PrimitiveWithInfer):
         return {'shape': [],
                 'dtype': mstype.bool_,
                 'value': isinstance(x['dtype'], mstype.ref_type)}
+
+class CalcNewShape(Primitive):
+    """
+        Calculate transpose and reshape parameters for input transformations,
+        position' refers to whether tensor is first or second in the op.
+    """
+    @prim_attr_register
+    def __init__(self, position=0):
+        self.position = position
+        self.add_prim_attr("primitive_target", "CPU")
+        validator.check_value_type('position', position, [int], self.name)
+        self.init_prim_io_names(inputs=['shape', 'axes'], outputs=['new_shape', 'transpose_perm', 'free_dims'])
+
+class CheckMatmulShapes(Primitive):
+    """
+        Checks shape1 and shape2 are valid to perform matmul, and returns output shape after broadcasting.
+    """
+    @prim_attr_register
+    def __init__(self):
+        self.add_prim_attr("primitive_target", "CPU")
+        self.init_prim_io_names(inputs=['shape1', 'shape2'], outputs=['shape_out'])

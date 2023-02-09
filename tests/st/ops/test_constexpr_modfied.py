@@ -17,7 +17,8 @@ import pytest
 import mindspore as ms
 from mindspore import Tensor, ops, nn
 from mindspore import context
-context.set_context(mode=context.GRAPH_MODE)
+from mindspore.common import mutable
+context.set_context(mode=context.GRAPH_MODE, save_graphs=2, save_graphs_path='./IR')
 
 
 @pytest.mark.level1
@@ -43,8 +44,9 @@ def test_repeat_interleave():
     expect = Tensor(
         np.array([[0, 1, 2], [0, 1, 2], [3, 4, 5], [3, 4, 5]]), ms.int32)
     net = Net()
+    dyn_x1 = Tensor(shape=[None, None], dtype=ms.int32)
+    net.set_inputs(dyn_x1)
     output = net(x)
-    print(output)
     assert np.allclose(output.asnumpy(), expect.asnumpy())
 
 
@@ -72,6 +74,10 @@ def test_tensor_dot():
     expect = Tensor(
         np.array([[2, 2, 2], [2, 2, 2], [2, 2, 2]]), ms.float32)
     net = Net()
+    
+    dyn_x1 = Tensor(shape=[None, None, None], dtype=ms.float32)
+    dyn_x2 = Tensor(shape=[None, None, None], dtype=ms.float32)
+    net.set_inputs(dyn_x1, dyn_x2)
     output = net(input_x1, input_x2)
     assert np.allclose(output.asnumpy(), expect.asnumpy())
 
@@ -99,6 +105,9 @@ def test_dot():
     input_x2 = Tensor(np.ones(shape=[1, 3, 2]), ms.float32)
     expect = Tensor(np.array([[[[3, 3]], [[3, 3]]]]), ms.float32)
     net = Net()
+    dyn_x1 = Tensor(shape=[None, None, None], dtype=ms.float32)
+    dyn_x2 = Tensor(shape=[None, None, None], dtype=ms.float32)
+    net.set_inputs(dyn_x1, dyn_x2)
     output = net(input_x1, input_x2)
     assert np.allclose(output.asnumpy(), expect.asnumpy())
 
@@ -127,6 +136,9 @@ def test_batch_dot():
     expect = Tensor(
         np.array([[[3, 3], [3, 3]], [[3, 3], [3, 3]]]), ms.float32)
     net = Net()
+    dyn_x1 = Tensor(shape=[None, None, None], dtype=ms.float32)
+    dyn_x2 = Tensor(shape=[None, None, None], dtype=ms.float32)
+    net.set_inputs(dyn_x1, dyn_x2)
     output = net(input_x1, input_x2)
     assert np.allclose(output.asnumpy(), expect.asnumpy())
 
@@ -155,6 +167,8 @@ def test_cummin():
     expect = Tensor(np.array(
         [-0.2284, -0.6628, -0.6628, -0.6628, -1.3298, -1.3298]), ms.float32)
     net = Net()
+    dyn_x1 = Tensor(shape=[None], dtype=ms.float32)
+    net.set_inputs(dyn_x1)
     output = net(a)
     assert np.allclose(output[0].asnumpy(), expect.asnumpy())
 
@@ -182,6 +196,9 @@ def test_matmul():
     x2 = Tensor(np.arange(3*2).reshape(3, 2), ms.float32)
     expect = Tensor(np.array([10, 13]), ms.float32)
     net = Net()
+    dyn_x1 = Tensor(shape=[None, None], dtype=ms.float32)
+    dyn_x2 = Tensor(shape=[None, None], dtype=ms.float32)
+    net.set_inputs(dyn_x1, dyn_x2)
     output = net(x1, x2)
     assert np.allclose(output.asnumpy(), expect.asnumpy())
 
@@ -208,6 +225,8 @@ def test_flip():
     expect = Tensor(
         np.array([[[5, 4], [7, 6]], [[1, 0], [3, 2]]]), ms.int32)
     net = Net()
+    dyn_x1 = Tensor(shape=[None, None, None], dtype=ms.int64)
+    net.set_inputs(dyn_x1)
     output = net(x)
     assert np.allclose(output.asnumpy(), expect.asnumpy())
 
@@ -258,6 +277,8 @@ def test_unsqueeze():
             return self.func(x, dim)
     x = Tensor([[4.0, 9.0, 2.0, 10.0]]).astype("float32")
     net = Net()
+    dyn_x1 = Tensor(shape=[None, None], dtype=ms.float32)
+    net.set_inputs(dyn_x1, 0)
     x2 = net(x, 0)
     assert x2.shape == (1, 1, 4)
 
@@ -284,7 +305,12 @@ def test_infer_out_shape():
         def construct(self, *shape):
             return self.func(*shape)
     net = Net()
-    assert net((5,), (6, 1), (7, 1, 5), (8, 1, 6, 1)) == (8, 7, 6, 5)
+    x1 = mutable((5, ), False)
+    x2 = mutable((6, 1), False)
+    x3 = mutable((7, 1, 5), False)
+    x4 = mutable((8, 1, 6, 1), False)
+    assert net(x1, x2, x3, x4) == (8, 7, 6, 5)
+    # assert net((5,), (6, 1), (7, 1, 5), (8, 1, 6, 1)) == (8, 7, 6, 5)
 
 
 @pytest.mark.level1
@@ -412,6 +438,9 @@ def test_view():
             return self.func(x, y)
     x = Tensor(np.array([[1, 2, 3], [2, 3, 4]], dtype=np.float32))
     net = Net()
+    
+    dyn_x1 = Tensor(shape=[None, None], dtype=ms.float32)
+    net.set_inputs(dyn_x1, (3, 2))
     output = net(x, (3, 2))
     expect = [[1., 2.], [3., 2.], [3., 4.]]
     assert np.allclose(output.asnumpy(), expect)
@@ -440,6 +469,8 @@ def test_reshape():
     x = Tensor([[-0.1, 0.3, 3.6], [0.4, 0.5, -3.2]], dtype=ms.float32)
     expect = [[-0.1, 0.3], [3.6, 0.4], [0.5, -3.2]]
     net = Net()
+    dyn_x1 = Tensor(shape=[None, None], dtype=ms.float32)
+    net.set_inputs(dyn_x1, (3, 2))
     output = net(x, (3, 2))
     assert np.allclose(output.asnumpy(), expect)
 
@@ -473,6 +504,8 @@ def test_swapaxes():
 
               [[1., 1.], [1., 1.], [1., 1.]]]
     net = Net()
+    dyn_x1 = Tensor(shape=[None, None, None], dtype=ms.float32)
+    net.set_inputs(dyn_x1, 0, 2)
     output = net(x, 0, 2)
     assert np.allclose(output.asnumpy(), expect)
 
@@ -501,6 +534,8 @@ def test_squeeze():
     expect = [[1., 1.],
               [1., 1.]]
     net = Net()
+    dyn_x1 = Tensor(shape=[None, None, None, None], dtype=ms.float32)
+    net.set_inputs(dyn_x1, (0, 3))
     output = net(x, (0, 3))
     assert np.allclose(output.asnumpy(), expect)
 
@@ -527,6 +562,8 @@ def test_argmax():
             return self.func(x, y)
     a = Tensor(np.arange(10, 16).reshape(2, 3).astype("float32"))
     net = Net()
+    dyn_x1 = Tensor(shape=[None, None], dtype=ms.float32)
+    net.set_inputs(dyn_x1, None)
     output = net(a, None)
     expect = 5
     assert np.allclose(output.asnumpy(), expect)
@@ -555,6 +592,8 @@ def test_diagonal():
     a = Tensor(np.arange(4).reshape(2, 2))
     expect = [0, 3]
     net = Net()
+    dyn_x1 = Tensor(shape=[None, None], dtype=ms.int64)
+    net.set_inputs(dyn_x1)
     output = net(a)
     assert np.allclose(output.asnumpy(), expect)
 
@@ -583,6 +622,9 @@ def test_take():
     indices = Tensor(np.array([0, 1, 4]))
     expect = [4, 3, 6]
     net = Net()
+    dyn_x1 = Tensor(shape=[None], dtype=ms.int64)
+    dyn_x2 = Tensor(shape=[None], dtype=ms.int64)
+    net.set_inputs(dyn_x1, dyn_x2)
     output = net(a, indices)
     assert np.allclose(output.asnumpy(), expect)
 
@@ -612,6 +654,9 @@ def test_choose():
                [20, 21, 22, 23], [30, 31, 32, 33]]
     expect = [20, 31, 12, 3]
     net = Net()
+    dyn_x1 = Tensor(shape=[None], dtype=ms.int64)
+    dyn_x2 = Tensor(shape=[None, None], dtype=ms.int64)
+    net.set_inputs(dyn_x1, [1,])
     output = net(a, choices)
     assert np.allclose(output.asnumpy(), expect)
 
@@ -639,6 +684,8 @@ def test_var():
     a = Tensor(np.array([1., 2., 3., 4.]))
     expect = 1.25
     net = Net()
+    dyn_x1 = Tensor(shape=[None], dtype=ms.float64)
+    net.set_inputs(dyn_x1)
     output = net(a)
     assert np.allclose(output.asnumpy(), expect)
 
@@ -666,6 +713,8 @@ def test_searchsorted():
     a = Tensor(np.array([1., 2., 3., 4., 5.]))
     expect = 2
     net = Net()
+    dyn_x1 = Tensor(shape=[None], dtype=ms.float64)
+    net.set_inputs(dyn_x1, 3)
     output = net(a, 3)
     assert np.allclose(output.asnumpy(), expect)
 
@@ -693,6 +742,8 @@ def test_is_equal_one():
     a = Tensor(np.array([1., 2., 3., 4., 5.]))
     expect = False
     net = Net()
+    dyn_x1 = Tensor(shape=[None], dtype=ms.float64)
+    net.set_inputs(dyn_x1)
     output = net(a)
     assert output == expect
 
@@ -729,6 +780,8 @@ def test_triu():
               [0, 0, 0, 0],
               [0, 0, 0, 0]]
     net = nn.Triu()
+    dyn_x1 = Tensor(shape=[None, None], dtype=ms.int64)
+    net.set_inputs(dyn_x1, 2)
     output = net(x, 2)
     assert np.allclose(output.asnumpy(), expect)
 
@@ -766,6 +819,8 @@ def test_matrixdiag():
     """
     x = Tensor(np.array([[1, -1, 1], [1, -1, 1]]), ms.float32)
     matrix_diag = nn.MatrixDiag()
+    dyn_x1 = Tensor(shape=[None, None], dtype=ms.float32)
+    matrix_diag.set_inputs(dyn_x1)
     output = matrix_diag(x)
     print(output)
 
@@ -800,6 +855,8 @@ def test_centralcrop():
     Expectation: success
     """
     net = nn.CentralCrop(central_fraction=0.5)
+    dyn_x1 = Tensor(shape=[None, None, None, None], dtype=ms.float32)
+    net.set_inputs(dyn_x1)
     image = Tensor(np.random.random((4, 3, 4, 4)), ms.float32)
     expect = (4, 3, 2, 2)
     output = net(image)
@@ -818,6 +875,9 @@ def test_matmul_2():
     Expectation: success
     """
     net = nn.MatMul()
+    dyn_x1 = Tensor(shape=[None, None], dtype=ms.float32)
+    dyn_x2 = Tensor(shape=[None, None], dtype=ms.float32)
+    net.set_inputs(dyn_x1, dyn_x2)
     a = Tensor(np.arange(1, 17).reshape((4, 4)), ms.float32)
     b = Tensor(np.arange(1, 17).reshape((4, 4)), ms.float32)
     expect = [[90., 100., 110., 120.],
@@ -845,6 +905,8 @@ def test_reflectionpad1d():
     pad1d = ReflectionPad1d(padding)
     expect = [[[3., 2., 1., 0., 1., 2., 3., 2.],
                [7., 6., 5., 4., 5., 6., 7., 6.]]]
+    dyn_x1 = Tensor(shape=[None, None, None], dtype=ms.float32)
+    pad1d.set_inputs(dyn_x1)
     output = pad1d(x)
     assert np.allclose(output.asnumpy(), expect)
 
@@ -873,6 +935,8 @@ def test_constantpad1d():
     padding = (0, 1)
     value = 0.5
     pad1d = ConstantPad1d(padding, value)
+    dyn_x1 = Tensor(shape=[None, None, None, None], dtype=ms.float32)
+    pad1d.set_inputs(dyn_x1)
     output = pad1d(x)
     assert np.allclose(output.asnumpy(), expect)
 
@@ -923,8 +987,8 @@ def test_split_shape_index():
 
         def construct(self, input_shape, axis):
             return self.func(input_shape, axis)
-    input_shape = (2, 3, 4, 4)
-    axis = 3
+    input_shape = mutable((2, 3, 4, 4), False)
+    axis = mutable(3, False)
     net = Net()
     out1, out2 = net(input_shape, axis)
     assert  out1 == (4, 24)
