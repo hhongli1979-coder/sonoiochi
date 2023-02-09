@@ -32,6 +32,15 @@ constexpr size_t kMaxPoolGradWithArgmaxInputTensorNum = 3;
 constexpr size_t kMaxPoolGradWithArgmaxInputNum = 4;
 constexpr size_t kMaxPoolWithArgmaxShape = 4;
 constexpr size_t kAlignBytes = 16;
+constexpr auto X = "X";
+constexpr auto Y = "Y";
+constexpr auto index0 = "index0";
+constexpr auto m_max_pool = "m_max_pool";
+constexpr auto r_max_pool = "r_max_pool";
+constexpr auto m_maxpool_with_argmax = "m_maxpool_with_argmax";
+constexpr auto m_tuple_getitem0 = "m_tuple_getitem0";
+constexpr auto m_maxpool_grad_with_argmax = "m_maxpool_grad_with_argmax";
+constexpr auto r_maxpool_grad_with_argmax = "r_maxpool_grad_with_argmax";
 
 bool IsC(const BaseRef &n) {
   if (utils::isa<AnfNodePtr>(n)) {
@@ -48,17 +57,9 @@ CNodePtr GetMaxPoolWithArgmax(const CNodePtr &maxpool_grad_with_argmax) {
   MS_EXCEPTION_IF_NULL(tuple_getitem0_anf);
   return tuple_getitem0_anf->cast<CNodePtr>();
 }
-}  // namespace
 
-const BaseRef MaxPoolWithArgmaxUnifyMindIR::DefinePattern() const {
-  VarPtr X = std::make_shared<Var>();
-  VectorRef pattern({prim::kPrimMaxPoolWithArgmax, X});
-  return pattern;
-}
-
-const AnfNodePtr MaxPoolWithArgmaxUnifyMindIR::Process(const FuncGraphPtr &graph, const AnfNodePtr &node,
-                                                       const EquivPtr &) const {
-  MS_EXCEPTION_IF_NULL(graph);
+AnfNodePtr BuildMaxPoolWithArgmax(const PatternMap &m, const AnfNodePtr &) {
+  auto node = m.Get(m_max_pool);
   MS_EXCEPTION_IF_NULL(node);
   auto maxpool_with_argmax = node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(maxpool_with_argmax);
@@ -85,19 +86,8 @@ const AnfNodePtr MaxPoolWithArgmaxUnifyMindIR::Process(const FuncGraphPtr &graph
   return maxpool_with_argmax;
 }
 
-const BaseRef MaxPoolGradWithArgmaxUnifyMindIR::DefinePattern() const {
-  VarPtr X = std::make_shared<Var>();
-  VarPtr Y = std::make_shared<Var>();
-  VarPtr index0 = std::make_shared<CondVar>(IsC);
-  VectorRef maxpool_with_argmax({prim::kPrimMaxPoolWithArgmax, X});
-  VectorRef tuple_getitem0 = VectorRef({prim::kPrimTupleGetItem, maxpool_with_argmax, index0});
-  VectorRef maxpool_grad_with_argmax({prim::kPrimMaxPoolGradWithArgmax, X, Y, tuple_getitem0});
-  return maxpool_grad_with_argmax;
-}
-
-const AnfNodePtr MaxPoolGradWithArgmaxUnifyMindIR::Process(const FuncGraphPtr &graph, const AnfNodePtr &node,
-                                                           const EquivPtr &) const {
-  MS_EXCEPTION_IF_NULL(graph);
+AnfNodePtr BuildMaxPoolGradWithArgmax(const PatternMap &m, const AnfNodePtr &) {
+  auto node = m.Get(m_maxpool_grad_with_argmax);
   MS_EXCEPTION_IF_NULL(node);
   auto maxpool_grad_with_argmax = node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(maxpool_grad_with_argmax);
@@ -121,6 +111,30 @@ const AnfNodePtr MaxPoolGradWithArgmaxUnifyMindIR::Process(const FuncGraphPtr &g
   common::AnfAlgo::SetOutputInferTypeAndShape({argmax_dtype}, {argmax_shape}, tuple_getitem0_anf.get());
 
   return maxpool_grad_with_argmax;
+}
+}  // namespace
+
+void MaxPoolWithArgmaxUnifyMindIR::DefineSrcPattern(SrcPattern *src_pattern) {
+  (*src_pattern).AddVar(X).AddCNode(m_max_pool, {prim::kPrimMaxPoolWithArgmax, X});
+}
+
+void MaxPoolWithArgmaxUnifyMindIR::DefineDstPattern(DstPattern *dst_pattern) {
+  (*dst_pattern).AddCNode(r_max_pool, {prim::kPrimMaxPoolWithArgmax, X}, BuildMaxPoolWithArgmax);
+}
+
+void MaxPoolGradWithArgmaxUnifyMindIR::DefineSrcPattern(SrcPattern *src_pattern) {
+  (*src_pattern)
+    .AddVar(X)
+    .AddVar(Y)
+    .AddVar(index0, IsC)
+    .AddCNode(m_maxpool_with_argmax, {prim::kPrimMaxPoolWithArgmax, X})
+    .AddCNode(m_tuple_getitem0, {prim::kPrimTupleGetItem, m_maxpool_with_argmax, index0})
+    .AddCNode(m_maxpool_grad_with_argmax, {prim::kPrimMaxPoolGradWithArgmax, X, Y, m_tuple_getitem0});
+}
+void MaxPoolGradWithArgmaxUnifyMindIR::DefineDstPattern(DstPattern *dst_pattern) {
+  (*dst_pattern)
+    .AddCNode(r_maxpool_grad_with_argmax, {prim::kPrimMaxPoolGradWithArgmax, X, Y, m_tuple_getitem0},
+              BuildMaxPoolGradWithArgmax);
 }
 }  // namespace opt
 }  // namespace mindspore

@@ -25,24 +25,33 @@
 #include "backend/common/session/anf_runtime_algorithm.h"
 #include "runtime/device/kernel_runtime.h"
 #include "plugin/device/ascend/optimizer/ascend_helper.h"
+#include "utils/profile.h"
 
 namespace mindspore {
 namespace kernel {
 namespace {
 const char kNAttrName[] = "N";
+std::set<AnfNodePtr> node_st;
 }
 int AclKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
                          const std::vector<KernelTensorPtr> &outputs,
                          const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost) {
+  auto time_0 = mindspore::GetCurrentUSec();
   auto node = anf_node_.lock();
   MS_EXCEPTION_IF_NULL(node);
   auto cnode = node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(cnode);
 
+  if (node_st.find(cnode) == node_st.end()) {
+    node_st.insert(cnode);
+    MsProfile::StatTime("new_cnode", 1);
+  }
+
   const auto &input_names = AclUtils::GetOpInputAnchorNames(cnode);
   size_t input_num = common::AnfAlgo::GetInputTensorNum(cnode);
   input_size_list_.clear();
   input_size_list_.resize(input_names.size(), kSizeMax);
+  auto time_1 = mindspore::GetCurrentUSec();
   // Update input size list
   for (size_t i = 0; i < input_num; ++i) {
     auto index = AclUtils::GetInputKernelIdxByGraphIdx(node, i);
@@ -60,13 +69,23 @@ int AclKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vector
     auto input_size = type_size * SizeOf(shape);
     input_size_list_[index] = (input_size == 0) ? kSizeMax : input_size;
   }
+  auto time_2 = mindspore::GetCurrentUSec();
 
   // Update output size list
   AscendKernelMod::UpdateOutputSizeList();
 
+  auto time_3 = mindspore::GetCurrentUSec();
+
   if (!AclUtils::UpdateTensorDesc(node, &input_desc_list_, &output_desc_list_)) {
     MS_LOG(EXCEPTION) << "Fail to update op desc: " << node->fullname_with_scope();
   }
+
+  auto time_4 = mindspore::GetCurrentUSec();
+
+  MsProfile::StatTime("resize_time_step_0", time_1 - time_0);
+  MsProfile::StatTime("resize_time_step_1", time_2 - time_1);
+  MsProfile::StatTime("resize_time_step_2", time_3 - time_2);
+  MsProfile::StatTime("resize_time_step_3", time_4 - time_3);
   return 0;
 }
 

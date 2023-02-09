@@ -30,6 +30,7 @@
 #include "runtime/pynative/op_executor.h"
 #include "runtime/graph_scheduler/actor/actor_common.h"
 #include "kernel/common_utils.h"
+#include "utils/profile.h"
 #ifndef ENABLE_SECURITY
 #include "profiler/device/profiling.h"
 using mindspore::profiler::ProfilerManager;
@@ -502,7 +503,10 @@ void InferNodeRealShape(const CNodePtr &kernel) {
   if (session::AnfRuntimeAlgorithm::GetKernelType(kernel) == KernelType::AKG_KERNEL) {
     MS_LOG(EXCEPTION) << "Akg kernel do not support dynamic shape: " << kernel->fullname_with_scope();
   }
+  auto infer_begin = mindspore::GetCurrentUSec();
   opt::dynamic_shape::InferOp(kernel);
+  auto infer_end = mindspore::GetCurrentUSec();
+  MsProfile::StatTime("infer_op_time", infer_end - infer_begin);
 }
 
 void ResizeNodeInput(const CNodePtr &kernel) {
@@ -529,6 +533,7 @@ void UpdateKernelWorkspace(const CNodePtr &kernel) {
 // kernel_mode launch
 void LaunchKernelsDynamic(const KernelGraphPtr &graph, const device::DeviceContext *device_context,
                           bool is_gradient_out) {
+  auto launch_start = mindspore::GetCurrentUSec();
   MS_EXCEPTION_IF_NULL(graph);
   MS_EXCEPTION_IF_NULL(device_context);
   MS_LOG(DEBUG) << "Start";
@@ -537,6 +542,7 @@ void LaunchKernelsDynamic(const KernelGraphPtr &graph, const device::DeviceConte
   const auto &execution_order = graph->execution_order();
   for (auto const &node : execution_order) {
     MS_EXCEPTION_IF_NULL(node);
+    auto time_0 = mindspore::GetCurrentUSec();
     MS_LOG(INFO) << "Start launch kernel " << node->fullname_with_scope() << " kernel type "
                  << AnfAlgo::GetKernelType(node);
     auto is_dynamic_shape = common::AnfAlgo::IsDynamicShape(node);
@@ -547,14 +553,31 @@ void LaunchKernelsDynamic(const KernelGraphPtr &graph, const device::DeviceConte
       MS_LOG(EXCEPTION) << "Malloc for kernel input failed, Memory isn't enough, node:" << node->fullname_with_scope();
     }
     auto inputs = CreateKernelInputAddress(runtime_info);
+    auto time_1 = mindspore::GetCurrentUSec();
+    MsProfile::StatTime("launch_kernels_dynamic_step_1", time_1 - time_0);
 
     InferNodeRealShape(node);
+    auto sub_time_0 = mindspore::GetCurrentUSec();
+    MsProfile::StatTime("infer_node_real_shape", sub_time_0 - time_1);
 
     runtime::DeviceAddressUtils::CreateKernelOutputDeviceAddress(device_context, graph, is_gradient_out);
-    runtime::DeviceAddressUtils::UpdateDeviceAddressForInplaceNode(graph);
-    runtime::DeviceAddressUtils::UpdateDeviceAddressForRefNode(graph);
+    auto sub_time_1 = mindspore::GetCurrentUSec();
+    MsProfile::StatTime("CreateKernelOutputDeviceAddress", sub_time_1 - sub_time_0);
 
+    runtime::DeviceAddressUtils::UpdateDeviceAddressForInplaceNode(graph);
+    auto sub_time_2 = mindspore::GetCurrentUSec();
+    MsProfile::StatTime("UpdateDeviceAddressForInplaceNode", sub_time_2 - sub_time_1);
+
+    runtime::DeviceAddressUtils::UpdateDeviceAddressForRefNode(graph);
+    auto time_2 = mindspore::GetCurrentUSec();
+    MsProfile::StatTime("UpdateDeviceAddressForRefNode", time_2 - sub_time_2);
+    MsProfile::StatTime("launch_kernels_dynamic_step_2", time_2 - time_1);
+
+    auto resize_start = mindspore::GetCurrentUSec();
     ResizeNodeInput(node);
+    auto resize_end = mindspore::GetCurrentUSec();
+    MsProfile::StatTime("resize_time", resize_end - resize_start);
+
     UpdateKernelWorkspace(node);
 
     runtime::DeviceAddressUtils::CreateKernelWorkspaceDeviceAddress(device_context, graph);
@@ -565,15 +588,23 @@ void LaunchKernelsDynamic(const KernelGraphPtr &graph, const device::DeviceConte
     }
     auto outputs = CreateKernelOutputAddress(runtime_info);
     const size_t stream_id = AnfAlgo::GetStreamId(node);
+    auto time_3 = mindspore::GetCurrentUSec();
+    MsProfile::StatTime("launch_kernels_dynamic_step_3", time_3 - resize_end);
+
+    auto real_launch_start = mindspore::GetCurrentUSec();
     if (!device_context->kernel_executor_->LaunchKernel(node, inputs, workspaces, outputs, stream_id)) {
       MS_LOG(EXCEPTION) << "Launch kernel failed, name:" << node->fullname_with_scope();
     }
+    auto real_launch_end = mindspore::GetCurrentUSec();
+    MsProfile::StatTime("real_launch", real_launch_end - real_launch_start);
 
     if (is_dynamic_shape) {
       kernel::UpdateNodeShape(node);
       UpdateOutputAddrSize(node, runtime_info);
     }
   }
+  auto launch_end = mindspore::GetCurrentUSec();
+  MsProfile::StatTime("launch_kernels_dynamic_time", launch_end - launch_start);
   MS_LOG(DEBUG) << "End";
 }
 

@@ -26,6 +26,7 @@
 #include "utils/counter.h"
 #include "utils/trace_base.h"
 #include "mindspore/core/ops/core_ops.h"
+#include "include/common/utils/utils.h"
 
 namespace mindspore {
 namespace change {

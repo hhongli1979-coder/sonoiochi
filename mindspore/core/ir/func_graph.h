@@ -319,6 +319,11 @@ class MS_CORE_API FuncGraph : public FuncGraphBase, public EffectInfoHolder {
   // Parameter default value.
   std::map<std::string, AnfNodePtr> parameter_default_value_;
   SeenNum seen_;
+  // For Fast PattternToPattern Pass
+  mindspore::HashMap<AnfNodePtr, FuncGraphWeakPtr> node_to_fg_;
+  mindspore::HashMap<std::string, std::set<AnfNodePtr>> name_to_cnode_;
+  mindspore::HashMap<AnfNodePtr, std::set<AnfNodePtr>> subgraph_out_caller_map_;
+  mindspore::HashMap<AnfNodePtr, size_t> node_degree_;
 
   std::list<CNodePtr> GetOrderedCnodes();
   void EraseUnusedNodeInOrder(const AnfNodePtr &node);
@@ -374,6 +379,9 @@ class MS_CORE_API FuncGraph : public FuncGraphBase, public EffectInfoHolder {
     is_tensor_condition_branch_ = is_tensor_condition_branch;
   }
 
+  void set_has_gen_index(bool has_gen_index) { has_gen_index_ = has_gen_index; }
+  bool has_gen_index() const { return has_gen_index_; }
+
   /// \brief Topological sort a graph from the given end node.
   ///
   /// \param[in] node The end node of the graph to be sorted.
@@ -396,6 +404,9 @@ class MS_CORE_API FuncGraph : public FuncGraphBase, public EffectInfoHolder {
 
   // Graph is manipulated by manager and others.
   friend FuncGraphManager;
+
+  // For Fast PattternToPattern Pass
+  bool has_gen_index_ = false;
 
   // All nodes of the function.
   AnfNodeSet nodes_;

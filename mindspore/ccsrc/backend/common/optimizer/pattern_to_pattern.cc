@@ -16,7 +16,10 @@
 
 #include "backend/common/optimizer/pattern_to_pattern.h"
 #include <algorithm>
+#include <set>
+#include <queue>
 #include "ir/manager.h"
+#include "include/common/utils/anfalgo.h"
 
 namespace mindspore {
 namespace opt {
@@ -65,6 +68,8 @@ bool PatternMap::Emplace(const std::string &name, const AnfNodePtr &node) {
     MS_LOG(EXCEPTION) << "Var Key: " << name << " should not be in SeqVarMap.";
   }
 
+  opt_scope_.insert(node);
+
   auto iter = node_map_.find(name);
   if (iter == node_map_.end()) {
     node_map_.emplace(name, node);
@@ -81,6 +86,10 @@ bool PatternMap::Emplace(const std::string &name, const std::vector<AnfNodePtr> 
   name_set_.insert(name);
   if (node_map_.find(name) != node_map_.end()) {
     MS_LOG(EXCEPTION) << "SeqVar Key: " << name << " should not be in VarMap.";
+  }
+
+  for (const auto &node : v) {
+    opt_scope_.insert(node);
   }
 
   auto iter = seq_map_.find(name);
@@ -345,8 +354,8 @@ DstPattern &DstPattern::AddCNode(const string &name, const std::initializer_list
     for (size_t i = 0; i < anf_inputs.size(); i++) {
       if (!opt::AnfEqual(anf_inputs[i], cnode->input(i))) {
         MS_LOG(EXCEPTION) << "The actual input does not correspond to the input of the pattern, the input index: " << i
-                          << ", actual input: " << anf_inputs[i]->fullname_with_scope()
-                          << ", pattern input: " << new_node->cast<CNodePtr>()->input(i)->fullname_with_scope()
+                          << ", actual input: " << anf_inputs[i]->DebugString()
+                          << ", pattern input: " << new_node->cast<CNodePtr>()->input(i)->DebugString()
                           << ", CNode: " << name;
       }
     }
@@ -406,11 +415,27 @@ UnpackNode &UnpackNode::operator=(const std::string &name) {
   return *this;
 }
 
-AnfNodePtr PatternToPatternPass::Run(const FuncGraphPtr &func_graph, const AnfNodePtr &node) {
+AnfNodePtr PatternToPatternPass::GetSrcPatternRoot() {
   if (src_pattern_root_ == nullptr) {
     DefineSrcPattern(&src_pattern_);
     VarPtr fg = std::make_shared<Var>("RootG");
     src_pattern_root_ = SexpToNode(src_pattern_.GetRoot(), fg, primitive_vars_.get(), multigraph_);
+  }
+  return src_pattern_root_;
+}
+
+std::string PatternToPatternPass::GetPatternRootPrimitiveName() {
+  auto src_pattern_root = GetSrcPatternRoot();
+  auto prim = GetCNodePrimitive(src_pattern_root);
+  if (prim != nullptr) {
+    return prim->name();
+  }
+  return "";
+}
+
+AnfNodePtr PatternToPatternPass::Run(const FuncGraphPtr &func_graph, const AnfNodePtr &node) {
+  if (src_pattern_root_ == nullptr) {
+    (void)GetSrcPatternRoot();
   }
 
   auto primitive = GetCNodePrimitive(src_pattern_root_);
@@ -435,11 +460,189 @@ AnfNodePtr PatternToPatternPass::Run(const FuncGraphPtr &func_graph, const AnfNo
   return nullptr;
 }
 
+namespace {
+const auto kStageZero = 0;
+const auto kStageOne = 1;
+const auto kStageTwo = 2;
+
+void DeleteCNode(const FuncGraphPtr &top_graph, const AnfNodePtr &node, const FuncGraphPtr &sub_graph) {
+  if (node->isa<CNode>()) {
+    auto name_to_cnode_iter = top_graph->name_to_cnode_.find(GetCNodeKey(node));
+    if (name_to_cnode_iter == top_graph->name_to_cnode_.end()) {
+      MS_LOG(EXCEPTION) << "ProcessFastPass Error, name_to_cnode_ can't find cnode_name: "
+                        << common::AnfAlgo::GetCNodeName(node);
+    }
+    auto &cnode_set = name_to_cnode_iter->second;
+    auto cnode_set_iter = cnode_set.find(node);
+    if (cnode_set_iter == cnode_set.end()) {
+      MS_LOG(EXCEPTION) << "ProcessFastPass Error, name_to_cnode_ can't find node: " << node->fullname_with_scope();
+    }
+    cnode_set.erase(cnode_set_iter);
+    ModifyOutputAndCallerToMap(node->cast<CNodePtr>(), sub_graph, &top_graph->subgraph_out_caller_map_, false);
+  }
+}
+
+void AppendChild(const AnfNodePtr &node, const FuncGraphPtr &fg,
+                 std::queue<std::pair<AnfNodePtr, FuncGraphPtr>> *anf_q) {
+  if (IsValueNode<FuncGraph>(node)) {
+    auto const_func_graph = GetValueNode<FuncGraphPtr>(node);
+    MS_EXCEPTION_IF_NULL(const_func_graph);
+    if (!const_func_graph->has_attr(FUNC_GRAPH_ATTR_GRAPH_KERNEL)) {
+      anf_q->emplace(const_func_graph->output(), const_func_graph);
+    }
+  } else if (node->isa<CNode>()) {
+    auto cnode = node->cast<CNodePtr>();
+    MS_EXCEPTION_IF_NULL(cnode);
+    for (const auto &input_node : cnode->inputs()) {
+      anf_q->emplace(input_node, fg);
+    }
+  }
+}
+
+bool DelSrcPattern(const std::pair<AnfNodePtr, FuncGraphPtr> &top, const AnfNodePtr &root,
+                   const FuncGraphPtr &top_graph, const mindspore::HashSet<AnfNodePtr> &opt_scope,
+                   std::set<std::pair<AnfNodePtr, FuncGraphPtr>> *need_delete) {
+  auto node = top.first;
+  auto fg = top.second;
+  if (node != root) {
+    auto degree_iter = top_graph->node_degree_.find(node);
+    if (degree_iter == top_graph->node_degree_.end()) {
+      MS_LOG(EXCEPTION) << "ProcessFastPass Error, node: " << node->fullname_with_scope() << " not in degree map";
+    }
+    if (degree_iter->second <= 0) {
+      MS_LOG(EXCEPTION) << "ProcessFastPass Error, node: " << node->fullname_with_scope()
+                        << " degree error, degree: " << degree_iter->second;
+    }
+    degree_iter->second--;
+    if (degree_iter->second > 0) {
+      return false;
+    }
+  }
+  if (opt_scope.find(node) == opt_scope.end()) {
+    (*need_delete).insert({node, fg});
+    return false;
+  }
+
+  DeleteCNode(top_graph, node, fg);
+  return true;
+}
+
+bool AddDstPattern(const std::pair<AnfNodePtr, FuncGraphPtr> &top, const AnfNodePtr &root,
+                   const FuncGraphPtr &top_graph, const mindspore::HashSet<AnfNodePtr> &opt_scope,
+                   std::set<std::pair<AnfNodePtr, FuncGraphPtr>> *need_delete) {
+  auto node = top.first;
+  auto fg = top.second;
+  if (node->isa<CNode>()) {
+    ModifyOutputAndCallerToMap(node->cast<CNodePtr>(), fg, &top_graph->subgraph_out_caller_map_);
+    top_graph->name_to_cnode_[GetCNodeKey(node)].insert(node);
+    top_graph->node_to_fg_[node] = fg;
+  }
+
+  if (node != root) {
+    auto degree_iter = top_graph->node_degree_.find(node);
+    if (degree_iter == top_graph->node_degree_.end()) {
+      top_graph->node_degree_[node] = 0;
+      degree_iter = top_graph->node_degree_.find(node);
+    }
+    degree_iter->second++;
+    if (degree_iter->second != 1) {
+      return false;
+    }
+  }
+  if (opt_scope.find(node) == opt_scope.end()) {
+    (*need_delete).erase({node, fg});
+    return false;
+  }
+  return true;
+}
+
+bool DelCascadeNode(const std::pair<AnfNodePtr, FuncGraphPtr> &top, const FuncGraphPtr &top_graph,
+                    std::set<std::pair<AnfNodePtr, FuncGraphPtr>> *need_delete) {
+  auto node = top.first;
+  auto fg = top.second;
+  if ((*need_delete).find({node, fg}) == (*need_delete).end()) {
+    auto degree_iter = top_graph->node_degree_.find(node);
+    if (degree_iter == top_graph->node_degree_.end()) {
+      MS_LOG(EXCEPTION) << "ProcessFastPass Error, node: " << node->fullname_with_scope() << " not in degree map";
+    }
+    if (degree_iter->second <= 0) {
+      MS_LOG(EXCEPTION) << "ProcessFastPass Error, node: " << node->fullname_with_scope()
+                        << " degree error, degree: " << degree_iter->second;
+    }
+    degree_iter->second--;
+    if (degree_iter->second > 0) {
+      return false;
+    }
+  }
+
+  DeleteCNode(top_graph, node, fg);
+  return true;
+}
+
+void BFS(const AnfNodePtr &root, const FuncGraphPtr &top_graph, const FuncGraphPtr &sub_graph,
+         const mindspore::HashSet<AnfNodePtr> &opt_scope, std::set<std::pair<AnfNodePtr, FuncGraphPtr>> *need_delete,
+         size_t stage) {
+  std::queue<std::pair<AnfNodePtr, FuncGraphPtr>> anf_q;
+
+  if (stage == kStageZero || stage == kStageOne) {
+    anf_q.emplace(root, sub_graph);
+  } else if (stage == kStageTwo) {
+    for (const auto &p : (*need_delete)) {
+      anf_q.push(p);
+    }
+  } else {
+    MS_LOG(EXCEPTION) << "Illegal BFS stage, expected stage is 0/1/2, but get stage: " << stage;
+  }
+
+  while (!anf_q.empty()) {
+    auto top = anf_q.front();
+    anf_q.pop();
+
+    bool ret = false;
+    if (stage == kStageZero) {
+      ret = DelSrcPattern(top, root, top_graph, opt_scope, need_delete);
+    } else if (stage == kStageOne) {
+      ret = AddDstPattern(top, root, top_graph, opt_scope, need_delete);
+    } else if (stage == kStageTwo) {
+      ret = DelCascadeNode(top, top_graph, need_delete);
+    } else {
+      MS_LOG(EXCEPTION) << "Illegal BFS stage, expected stage is 0/1/2, but get stage: " << stage;
+    }
+    if (!ret) {
+      continue;
+    }
+
+    AppendChild(top.first, top.second, &anf_q);
+  }
+}
+}  // namespace
+
+void PatternToPatternPass::AfterProcess(const FuncGraphPtr &top_graph, const AnfNodePtr &old_node,
+                                        const AnfNodePtr &new_node, const FuncGraphPtr &sub_graph) {
+  std::set<std::pair<AnfNodePtr, FuncGraphPtr>> need_delete;
+  auto &opt_scope = m_->GetOptScope();
+
+  auto old_node_iter = top_graph->node_degree_.find(old_node);
+  if (old_node_iter == top_graph->node_degree_.end()) {
+    MS_LOG(EXCEPTION) << "ProcessFastPass Error, old_node: " << old_node->fullname_with_scope() << " not in degree map";
+  }
+  auto origin_degree = old_node_iter->second;
+
+  top_graph->node_degree_[new_node] = origin_degree;
+  top_graph->node_degree_[old_node] = 0;
+
+  BFS(old_node, top_graph, sub_graph, opt_scope, &need_delete, kStageZero);
+  BFS(new_node, top_graph, sub_graph, opt_scope, &need_delete, kStageOne);
+  BFS(new_node, top_graph, sub_graph, opt_scope, &need_delete, kStageTwo);
+}
+
 std::vector<UnpackNode> PatternToPatternPass::Unpacking(const std::string &s) {
   auto v = m_->GetSeq(s);
   std::vector<UnpackNode> ret;
   std::transform(v.begin(), v.end(), std::back_inserter(ret), [](const AnfNodePtr &node) { return UnpackNode(node); });
   return ret;
 }
+
+bool PatternToPatternPass::IsFastPass() { return is_fast_pass_; }
 }  // namespace opt
 }  // namespace mindspore
