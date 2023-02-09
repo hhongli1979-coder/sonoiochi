@@ -1,4 +1,4 @@
-# Copyright 2021 Huawei Technologies Co., Ltd
+# Copyright 2021-2023 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -13,6 +13,7 @@
 # limitations under the License.
 # ==============================================================================
 
+import os
 import math
 import pytest
 import numpy as np
@@ -135,6 +136,7 @@ def test_sit_gru_forward_input_3_32_32_is_32_hs_16():
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
 def test_sit_gru_grad_input_3_32_32_is_32_hs_16():
+    os.environ['MS_DEV_ENABLE_FALLBACK_RUNTIME'] = '0'
     input_size = 32
     hidden_size = 16
     has_bias = True
@@ -180,3 +182,4 @@ def test_sit_gru_grad_input_3_32_32_is_32_hs_16():
 
     assert np.allclose(x_grad, x_grad_pynative, 0.001, 0.001)
     assert np.allclose(h_grad, h_grad_pynative, 0.001, 0.001)
+    os.environ['MS_DEV_ENABLE_FALLBACK_RUNTIME'] = '1'
