@@ -45,7 +45,7 @@ class GetSubFuncGraph : public AnfVisitor {
     if (!converted) {
       MS_LOG(EXCEPTION) << "Failed to convert data for " << py::str(func_obj);
     }
-    if (!convert_result->isa<FuncGraph>()) {
+    if (!convert_result->isa<FuncGraph>() && !convert_result->isa<MetaFuncGraph>()) {
       MS_LOG(EXCEPTION) << "The result of convert should be a func_graph, but got " << convert_result->ToString();
     }
     return NewValueNode(convert_result);
