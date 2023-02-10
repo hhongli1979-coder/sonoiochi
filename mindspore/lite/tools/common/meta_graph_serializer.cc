@@ -223,13 +223,17 @@ int MetaGraphSerializer::Save(const schema::MetaGraphT &graph, const std::string
                               const size_t key_len, const std::string &enc_mode) {
   MetaGraphSerializer meta_graph_serializer;
   size_t size = 0;
+  size_t tensors_size = 0;
+  for (auto &tensor : graph.allTensors) {
+    tensors_size += tensor->data.size();
+  }
   flatbuffers::FlatBufferBuilder builder(kFlatbuffersBuilderInitSize);
   auto buffer = meta_graph_serializer.GetMetaGraphPackedBuff(&builder, graph, &size);
   if (!meta_graph_serializer.InitPath(output_path)) {
     MS_LOG(ERROR) << "Init path failed";
     return RET_ERROR;
   }
-  auto save_together = (size < kModelSizeLimit);
+  auto save_together = (tensors_size < kModelSizeLimit && size < kModelSizeLimit);
   if (!meta_graph_serializer.Init(graph, save_together)) {
     MS_LOG(ERROR) << "Init MetaGraphSerializer failed";
     return RET_ERROR;
