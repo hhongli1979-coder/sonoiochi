@@ -127,8 +127,6 @@ def _handle_func_args(func, *args, **kwargs):
     for value in inspect.signature(func).parameters.values():
         if value.kind is inspect.Parameter.VAR_POSITIONAL or value.kind is inspect.Parameter.VAR_KEYWORD:
             has_var = True
-        if value.kind is inspect.Parameter.KEYWORD_ONLY:
-            raise TypeError(f"Function {func.__name__}, MindSpore does not support keyword-only arg: {value}.")
         if value.kind is inspect.Parameter.POSITIONAL_OR_KEYWORD:
             if value.default is inspect.Parameter.empty:
                 positional_args += 1
@@ -342,9 +340,9 @@ class _MindsporeFunctionExecutor:
         if self.jit_config_dict:
             enable_jit_level_o3 = self.jit_config_dict.get('jit_level') == "O3"
             if (enable_ge and not enable_jit_level_o3) or (not enable_ge and enable_jit_level_o3):
-                raise RuntimeError("GE and jit_level=O3 should be used together, but "
-                                   "got MS_ENABLE_GE={}, jit_level={}".format(
-                                       os.getenv("MS_ENABLE_GE"), self.jit_config_dict.get('jit_level')))
+                raise RuntimeError(
+                    "GE and jit_level=O3 should be used together, but got MS_ENABLE_GE={}, jit_level={}".format(
+                        os.getenv("MS_ENABLE_GE"), self.jit_config_dict.get('jit_level')))
 
         return output
 

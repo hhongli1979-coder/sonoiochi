@@ -52,47 +52,46 @@ RET_SUCCESS = 0
 RET_FAILURE = 0xFF
 
 # Define resolve type
-RESOLVE_TYPE_NONE = 0                   # Resolve None.
-RESOLVE_TYPE_FUNCTION = 1               # Resolve function.
-RESOLVE_TYPE_METHOD = 2                 # Resolve class method.
-RESOLVE_TYPE_CLASS_TYPE = 3             # Resolve class type.
-RESOLVE_TYPE_CLASS_INSTANCE = 4         # Resolve the class instance of common class.
-RESOLVE_TYPE_NAMESPACE_INSTANCE = 5     # Resolve the namespace instance.
-RESOLVE_TYPE_NUMPY_INT_NUMBER = 6       # Resolve numpy int number.
-RESOLVE_TYPE_NUMPY_FLOAT_NUMBER = 7     # Resolve numpy float number.
-RESOLVE_TYPE_NUMPY_BOOL_NUMBER = 8     # Resolve numpy bool number.
-RESOLVE_TYPE_INVALID = 0xFF             # Resolve invalid.
+RESOLVE_TYPE_NONE = 0  # Resolve None.
+RESOLVE_TYPE_FUNCTION = 1  # Resolve function.
+RESOLVE_TYPE_METHOD = 2  # Resolve class method.
+RESOLVE_TYPE_CLASS_TYPE = 3  # Resolve class type.
+RESOLVE_TYPE_CLASS_INSTANCE = 4  # Resolve the class instance of common class.
+RESOLVE_TYPE_NAMESPACE_INSTANCE = 5  # Resolve the namespace instance.
+RESOLVE_TYPE_NUMPY_INT_NUMBER = 6  # Resolve numpy int number.
+RESOLVE_TYPE_NUMPY_FLOAT_NUMBER = 7  # Resolve numpy float number.
+RESOLVE_TYPE_NUMPY_BOOL_NUMBER = 8  # Resolve numpy bool number.
+RESOLVE_TYPE_INVALID = 0xFF  # Resolve invalid.
 
 # Define the class instance detail type
 # When the type is RESOLVE_TYPE_CLASS_INSTANCE
-CLASS_INSTANCE_TYPE_CELL = 0            # Class instance type is Cell
-CLASS_INSTANCE_TYPE_PRIMITIVE = 1       # Class instance type is Primitive
-CLASS_INSTANCE_TYPE_NUMPY_ARRAY = 2     # Class instance type is Numpy Array
+CLASS_INSTANCE_TYPE_CELL = 0  # Class instance type is Cell
+CLASS_INSTANCE_TYPE_PRIMITIVE = 1  # Class instance type is Primitive
+CLASS_INSTANCE_TYPE_NUMPY_ARRAY = 2  # Class instance type is Numpy Array
 CLASS_INSTANCE_TYPE_INVALID = 0xFF
 
 # Ast main type
-AST_MAIN_TYPE_STMT = 0                  # ast.Stmt
-AST_MAIN_TYPE_EXPR = 1                  # ast.Expr
-AST_MAIN_TYPE_SLICE = 2                 # ast.Slice
-AST_MAIN_TYPE_UNKNOWN = 0xFF            # unknown
+AST_MAIN_TYPE_STMT = 0  # ast.Stmt
+AST_MAIN_TYPE_EXPR = 1  # ast.Expr
+AST_MAIN_TYPE_SLICE = 2  # ast.Slice
+AST_MAIN_TYPE_UNKNOWN = 0xFF  # unknown
 
 # Ast sub type
-AST_SUB_TYPE_AND = 3                   # ast.And
-AST_SUB_TYPE_OR = 4                    # ast.Or
-AST_SUB_TYPE_NAME = 5                  # ast.Name
-AST_SUB_TYPE_TUPLE = 6                 # ast.Tuple
-AST_SUB_TYPE_SUBSCRIPT = 7             # ast.Subscript
-AST_SUB_TYPE_STARRED = 8               # ast.Starred
-AST_SUB_TYPE_ATTRIBUTE = 9             # ast.Attribute
-AST_SUB_TYPE_UNKNOWN = 0xFF            # unknown
+AST_SUB_TYPE_AND = 3  # ast.And
+AST_SUB_TYPE_OR = 4  # ast.Or
+AST_SUB_TYPE_NAME = 5  # ast.Name
+AST_SUB_TYPE_TUPLE = 6  # ast.Tuple
+AST_SUB_TYPE_SUBSCRIPT = 7  # ast.Subscript
+AST_SUB_TYPE_STARRED = 8  # ast.Starred
+AST_SUB_TYPE_ATTRIBUTE = 9  # ast.Attribute
+AST_SUB_TYPE_UNKNOWN = 0xFF  # unknown
 
 # Syntax support
-SYNTAX_SUPPORTED = 0                   # Supported syntax
-SYNTAX_UNSUPPORTED_INTERNAL_TYPE = 1   # Unsupported internal type
-SYNTAX_UNSUPPORTED_EXTERNAL_TYPE = 2   # Unsupported external type
-SYNTAX_HYBRID_TYPE = 3                 # Hybrid type
-SYNTAX_UNSUPPORTED_NAMESPACE = 4       # Unsupported namespace
-
+SYNTAX_SUPPORTED = 0  # Supported syntax
+SYNTAX_UNSUPPORTED_INTERNAL_TYPE = 1  # Unsupported internal type
+SYNTAX_UNSUPPORTED_EXTERNAL_TYPE = 2  # Unsupported external type
+SYNTAX_HYBRID_TYPE = 3  # Hybrid type
+SYNTAX_UNSUPPORTED_NAMESPACE = 4  # Unsupported namespace
 
 # Process expr statement white list
 # Add as needed, eg: "clear", "extend", "insert", "remove", "reverse"
@@ -206,8 +205,8 @@ def get_env_support_modules():
         finally:
             pass
         if module_spec is None:
-            raise ModuleNotFoundError(f"Cannot find module: {module}. " \
-                f"Please check if {module} is installed, or if MS_DEV_SUPPORT_MODULES is set correctly.")
+            raise ModuleNotFoundError(f"Cannot find module: {module}. Please check if {module} "
+                                      f"is installed, or if MS_DEV_SUPPORT_MODULES is set correctly.")
         # Add the outermost module.
         env_support_modules.append(module.split('.')[0])
     logger.debug(f"Get support modules from env: {env_support_modules}")
@@ -248,7 +247,7 @@ def resolve_symbol(namespace, symbol):
         if support_fallback_ == '0':
             # Raise NotImplementedError when parsing the numpy methods, but not the numpy constant.
             if namespace.name == "numpy" and \
-                isinstance(resolve_, (types.FunctionType, types.MethodType, types.ModuleType)):
+                    isinstance(resolve_, (types.FunctionType, types.MethodType, types.ModuleType)):
                 raise NotImplementedError("Mindspore does not support to use the numpy methods " \
                                           "within the construct() or @jit decorated function in graph mode.")
 
@@ -712,29 +711,29 @@ def get_args_default_values(node):
             args=[arg(a), arg(b), arg(c)], vararg=None, kwonlyargs=[], kw_defaults=[], kwarg=None, defaults=[Num(1)]
         )
     """
-    nondefaults = [None] * (len(node.args.args) - len(node.args.defaults))
-    defaults = nondefaults + node.args.defaults + node.args.kw_defaults
+    defaults = [None] * (len(node.args.args) - len(node.args.defaults))
+    defaults = defaults + node.args.defaults
     if node.args.vararg:
         defaults.append(None)
+    defaults = defaults + node.args.kw_defaults
     if node.args.kwarg:
         defaults.append(None)
     return defaults
 
 
 def get_args(node):
-    """Get the arg of parse object."""
+    """Get the arg of parse object. The order is [args, vararg, kwonlyargs, kwarg]"""
     args = []
     # Process position args.
     for arg in node.args.args:
         args.append(arg)
-
-    # Process kwonlyargs: kwonlyargs is append after position args.
+    # Process vararg: vararg is append after position.
+    if node.args.vararg:
+        args.append(node.args.vararg)
+    # Process kwonlyargs: kwonlyargs is append after vararg.
     if node.args.kwonlyargs:
         for kwonlyarg in node.args.kwonlyargs:
             args.append(kwonlyarg)
-    # Process vararg: vararg is append after kwonlyargs.
-    if node.args.vararg:
-        args.append(node.args.vararg)
     # Process kwarg: kwarg is append after vararg.
     if node.args.kwarg:
         args.append(node.args.kwarg)
@@ -790,7 +789,7 @@ def eval_script(exp_str, params):
         logger.debug(f"eval res: '{res}'")
     except Exception as e:
         error_info = f"When eval '{exp_str}' by using JIT Fallback feature, an error occurred: " + str(e) + \
-            ". You can try to turn off JIT Fallback feature by 'export MS_DEV_ENABLE_FALLBACK=0'."
+                     ". You can try to turn off JIT Fallback feature by 'export MS_DEV_ENABLE_FALLBACK=0'."
         logger.error(error_info)
         raise e
 
@@ -878,7 +877,6 @@ class Parser:
                 return True
         return False
 
-
     @staticmethod
     def is_hybrid_type(value):
         """To check if hybrid type, such as print"""
@@ -903,13 +901,13 @@ class Parser:
         """Parse the function or method."""
         logger.debug("fn: %r", self.fn)
         if isinstance(self.fn, (types.FunctionType, types.MethodType)) or \
-           type(self.fn).__name__ == 'cython_function_or_method':
+                type(self.fn).__name__ == 'cython_function_or_method':
             attr = 'source'
             try:
                 source = inspect.getsourcelines(self.fn)
                 if context.get_context('support_binary') and \
-                   '/mindspore/' not in self.filename and '\\mindspore\\' not in self.filename and \
-                   (not hasattr(self.fn, attr) or getattr(self.fn, attr) != source):
+                        '/mindspore/' not in self.filename and '\\mindspore\\' not in self.filename and \
+                        (not hasattr(self.fn, attr) or getattr(self.fn, attr) != source):
                     if not os.access(self.filename, os.W_OK):
                         raise PermissionError(f"Don't have the write permission on the file {self.filename}.")
                     with open(self.filename, 'a') as f:
