@@ -65,10 +65,16 @@ void OpExecutor::WaitForRun() {
 }
 
 void OpExecutor::Wait() {
-  py::gil_scoped_release gil_release;
-  forward_callback_();
-  WaitForBuild();
-  WaitForRun();
+  if (PyGILState_Check() != 0) {
+    py::gil_scoped_release gil_release;
+    forward_callback_();
+    WaitForBuild();
+    WaitForRun();
+  } else {
+    forward_callback_();
+    WaitForBuild();
+    WaitForRun();
+  }
 }
 
 void OpExecutor::PushOpBuildTask(const std::shared_ptr<pynative::BackendOpBuildTask> &op_build_task) {
