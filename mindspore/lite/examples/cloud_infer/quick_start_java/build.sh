@@ -14,7 +14,10 @@
 # limitations under the License.
 # ============================================================================
 
-BASEPATH=$(cd "$(dirname $0)" || exit; pwd)
+BASEPATH=$(
+    cd "$(dirname $0)" || exit
+    pwd
+)
 get_version() {
     VERSION_STR=$(cat ${BASEPATH}/../../../../../version.txt)
 }
@@ -32,7 +35,7 @@ if [ ! -e ${BASEPATH}/model/mobilenetv2.mindir ]; then
     wget -c -O ${BASEPATH}/model/mobilenetv2.mindir --no-check-certificate ${MODEL_DOWNLOAD_URL}
 fi
 if [ ! -e ${BASEPATH}/build/${MINDSPORE_FILE} ]; then
-  wget -c -O ${BASEPATH}/build/${MINDSPORE_FILE} --no-check-certificate ${MINDSPORE_LITE_DOWNLOAD_URL}
+    wget -c -O ${BASEPATH}/build/${MINDSPORE_FILE} --no-check-certificate ${MINDSPORE_LITE_DOWNLOAD_URL}
 fi
 tar xzvf ${BASEPATH}/build/${MINDSPORE_FILE} -C ${BASEPATH}/build/
 
