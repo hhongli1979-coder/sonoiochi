@@ -216,3 +216,49 @@ def test_multi_csr_in_if_else():
 
     forward_grad_net(net, indptr, indices, values, a, b, mode=context.PYNATIVE_MODE)
     forward_grad_net(net, indptr, indices, values, a, b, mode=context.GRAPH_MODE)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+def test_csr_in_multi_if_while():
+    """
+    Feature: Test multiple CSRTensors in if_while.
+    Description: Test CSRTensor computation in control flow.
+    Expectation: Success.
+    """
+    class Net(nn.Cell):
+        def __init__(self, shape):
+            super().__init__()
+            self.shape = shape
+
+        def construct(self, x, y, z, a, indptr, indices, values1, values2):
+            csr_tensor1 = CSRTensor(indptr, indices, values1, self.shape)
+            csr_tensor2 = CSRTensor(indptr, indices, values2, self.shape)
+            if x > y:
+                out = csr_add(csr_tensor2, 1)
+                while x > y:
+                    out = csr_add(out, 3)
+                    if z > y:
+                        out = csr_add(out, 5)
+                        while z > y:
+                            out = csr_add(out, csr_tensor1.values)
+                            y = y + 1
+                    y = y + 1
+            else:
+                out = csr_tensor1
+            return out
+
+    x = Tensor(np.array(30).astype(np.float32))
+    y = Tensor(np.array(0).astype(np.float32))
+    z = Tensor(np.array(10).astype(np.float32))
+    a = Tensor(np.array(5).astype(np.float32))
+    indptr = Tensor([0, 1, 1], dtype=mstype.int32)
+    indices = Tensor([2], dtype=mstype.int32)
+    values1 = Tensor([4], dtype=mstype.float32)
+    values2 = Tensor([6], dtype=mstype.float32)
+    shape = (2, 3)
+
+    forward_grad_net(Net(shape), x, y, z, a, indptr, indices, values1, values2, mode=context.PYNATIVE_MODE)
+    forward_grad_net(Net(shape), x, y, z, a, indptr, indices, values1, values2, mode=context.GRAPH_MODE)
