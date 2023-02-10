@@ -151,9 +151,6 @@ from .matmul_ds import _matmul_ds_tbe
 from .matmul_v2 import _matmul_v2_tbe
 from .sub import _sub_tbe
 from .sub_ds import _sub_ds_tbe
-from .scatter_nd import _scatter_nd_tbe
-from .scatter_nd_ds import _scatter_nd_ds_tbe
-from .scatter_nd_d import _scatter_nd_d_tbe
 from .scatter_nd_add import _scatter_nd_add_tbe
 from .scatter_nd_add_ds import _scatter_nd_add_ds_tbe
 from .scatter_nd_sub import _scatter_nd_sub_tbe
@@ -364,8 +361,6 @@ from .greater_equal_ds import _greater_equal_ds_tbe
 from .not_equal import _not_equal_tbe
 from .floor_mod import _floor_mod_tbe
 from .floor_mod_ds import _floor_mod_ds_tbe
-from .scatter_nd_update import _scatter_nd_update_tbe
-from .scatter_nd_update_ds import _scatter_nd_update_ds_tbe
 from .avg_pool import _avg_pool_tbe
 from .avg_pool_ds import _avg_pool_ds_tbe
 from .avg_pool_grad import _avg_pool_grad_tbe
@@ -520,7 +515,6 @@ from .sparse_apply_r_m_s_prop_ds import _sparse_apply_r_m_s_prop_ds_tbe
 from .data_format_dim_map import _data_format_dim_map_tbe
 from .data_format_dim_map_ds import _data_format_dim_map_ds_tbe
 from .histogram_fixed_width import _histogram_fixed_width_tbe
-from .tensor_scatter_update import _tensor_scatter_update_tbe
 from .inplace_update import _inplace_update_tbe
 from .inplace_update_ds import _inplace_update_v2_ds_tbe
 from .split_v import _split_v_tbe
