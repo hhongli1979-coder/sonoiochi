@@ -46,6 +46,10 @@ const AnfNodePtr AICpuLibSelectPass::Process(const FuncGraphPtr &graph, const An
                                                       kGatherDGradV2OpName,
                                                       kRandomShuffle,
                                                       kDeformableOffsetsGradOpName};
+  static const std::set<std::string> kMigrateAicpuKernelOps = {mindspore::kGatherNdOpName,
+                                                               mindspore::kScatterNdOpName,
+                                                               mindspore::kTensorScatterUpdateOpName,
+                                                               mindspore::kScatterNdUpdateOpName};
   static const std::string kEnvOpSoNames = "mindspore_aicpu_kernels";
 
   if (!node->isa<CNode>()) {
