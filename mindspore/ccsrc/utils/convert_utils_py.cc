@@ -694,7 +694,12 @@ tensor::TensorPtr PyTensorCast(const py::handle &obj) {
   }
   auto stub = py::getattr(obj, stub::PY_ATTR_STUB).cast<StubNodePtr>();
   // todo
-  stub->callback_();
+  if (PyGILState_Check() != 0) {
+    py::gil_scoped_release gil_release;
+    stub->callback_();
+  } else {
+    stub->callback_();
+  }
   return stub->value->cast<tensor::TensorPtr>();
 }
 }  // namespace mindspore
