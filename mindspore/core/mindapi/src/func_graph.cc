@@ -167,4 +167,4 @@ FuncGraphManagerPtr FuncGraphManager::Manage(const FuncGraphPtr &func_graph, boo
   }
   return MakeShared<FuncGraphManager>(mgr_impl);
 }
-}  // namespace mindspore::api
+}  // namespaces mindspore::api
