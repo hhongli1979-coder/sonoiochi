@@ -1764,6 +1764,11 @@ class MatrixDiagPart(Cell):
         return out_matrix_diag_part
 
 
+@constexpr
+def _check_shape(x_shape, cls_name):
+    Validator.check_int(len(x_shape), 1, Rel.GT, 'length of x', cls_name)
+
+
 class MatrixSetDiag(Cell):
     r"""
     Modifies the batched diagonal part of a batched tensor.
@@ -1818,6 +1823,7 @@ class MatrixSetDiag(Cell):
     def construct(self, input_x, diagonal):
         x_shape = F.shape(input_x)
         x_dtype = self.dtype(input_x)
+        _check_shape(x_shape, self.cls_name)
         assist = _get_matrix_diag_part_assist(x_shape, x_dtype)
         out_matrix_set_diag = self.matrix_set_diag(input_x, diagonal, assist)
         return out_matrix_set_diag
