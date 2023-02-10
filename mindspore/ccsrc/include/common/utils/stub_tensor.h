@@ -19,6 +19,9 @@
 #include <string>
 #include <functional>
 #include <memory>
+#include <atomic>
+#include <utility>
+#include <vector>
 
 #include "pybind11/pybind11.h"
 #include "base/base.h"
@@ -28,21 +31,21 @@
 #include "abstract/abstract_value.h"
 
 namespace mindspore {
-namespace py = pybind11;
-
 namespace stub {
+namespace py = pybind11;
 constexpr auto PY_ATTR_STUB = "stub";
-}  // namespace stub
 
-void RegPyNativeAsyncStub(const py::module *m);
-
-class StubNode {
+class COMMON_EXPORT StubNode {
  public:
   enum { TENSOR = 0, CSR_TENSOR, COO_TENSOR, ROW_TENSOR, TUPLE, SCALAR, NOT_SUPPORT };
-  StubNode() {}
-  ~StubNode() {}
-  abstract::AbstractBasePtr abs;
-  ValuePtr value;
+  StubNode() = default;
+  ~StubNode() = default;
+
+  // Api for async update
+  void SetAbstract(const abstract::AbstractBasePtr &abs);
+  void SetValue(const ValuePtr &val);
+
+  ValuePtr Value();
 
   // Api for python StubTensor object
   py::object GetValue();
@@ -50,26 +53,26 @@ class StubNode {
   py::object GetDtype();
 
  private:
-  ShapeVector GetShapeVector();
-  TypePtr GetTypePtr();
+  abstract::AbstractBasePtr abstract_;
+  ValuePtr value_;
+  std::atomic<bool> wait_flag_{false};
 };
 using StubNodePtr = std::shared_ptr<StubNode>;
 
-class StubOutConverter {
+class COMMON_EXPORT Utils {
  public:
-  StubOutConverter() {}
-  ~StubOutConverter() {}
-  py::object Convert(const abstract::AbstractBasePtr &abs, const ValuePtr &value = nullptr);
-  int GetRootType() { return root_type_; }
+  Utils() = default;
+  ~Utils() = default;
+
+  static std::pair<int, py::object> MakeMixedNodes(const abstract::AbstractBasePtr &abs,
+                                                   std::vector<StubNodePtr> *stub_list);
+  static void ApplyMixedNodesValue(const ValuePtr &value, const std::vector<StubNodePtr> &stub_list);
 
  private:
-  py::object ConvertTensor(const abstract::AbstractBasePtr &tensor_abs, const ValuePtr &value);
-  py::object ConvertScalar(const abstract::AbstractBasePtr &scalar_abs);
-  py::object ConvertTuple(const abstract::AbstractTuplePtr &seq_abs, const ValuePtr &value);
-  py::object ConvertList(const abstract::AbstractListPtr &seq_abs, const ValuePtr &value);
-  int root_type_{static_cast<int>(StubNode::NOT_SUPPORT)};
+  static void ApplyMixedNodesValue(const ValuePtr &value, const std::vector<StubNodePtr> &stub_list, int *index);
 };
 
-using StubOutConverterPtr = std::shared_ptr<StubOutConverter>;
+void COMMON_EXPORT RegPyNativeAsyncStub(const py::module *m);
+}  // namespace stub
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_UTILS_STUB_TENSOR_PY_H_
