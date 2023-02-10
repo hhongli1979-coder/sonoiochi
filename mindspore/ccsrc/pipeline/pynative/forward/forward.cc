@@ -161,6 +161,9 @@ void ForwardExecutor::Init() {
   python_adapter::set_python_env_flag(true);
   init_ = true;
   forward_queue_ = std::make_shared<AsyncQueue>();
+  runtime::OpExecutor::GetInstance().RegisterForwardCallback([this]() {
+    forward_queue_->Wait();
+  });
 }
 
 void ForwardExecutor::RunAsyncFunc(const FrontendOpRunInfoPtr &op_run_info) {
@@ -182,11 +185,6 @@ void ForwardExecutor::RunAsyncFunc(const FrontendOpRunInfoPtr &op_run_info) {
     MS_EXCEPTION_IF_NULL(stub_wrapper);
     MS_EXCEPTION_IF_NULL(stub_wrapper->stub_node_);
     stub_wrapper->stub_node_->value = output_value;
-    // TODO: wait forward task before backend task.
-    output_value->cast<TensorPtr>()->set_lazy_callback([this](){
-      forward_queue_->Wait();
-      runtime::OpExecutor::GetInstance().Wait();
-    });
   } else if (output_value->isa<ValueTuple>()) {
     auto value_tuple = output_value->cast<ValueTuplePtr>();
     MS_EXCEPTION_IF_NULL(value_tuple);
@@ -210,16 +208,10 @@ void ForwardExecutor::RunAsyncFunc(const FrontendOpRunInfoPtr &op_run_info) {
       if (!value->isa<tensor::Tensor>()) {
         MS_LOG(ERROR) << "Not support value type " << value->ToString();
       }
-      // TODO: wait forward task before backend task.
-      value->cast<TensorPtr>()->set_lazy_callback([this](){
-        forward_queue_->Wait();
-        runtime::OpExecutor::GetInstance().Wait();
-      });
     }
   } else {
     MS_LOG(EXCEPTION) << "Not support type " << output_value->ToString();
   }
-
 
   if (!op_run_info->grad_flag) {
     MS_LOG(DEBUG) << "Grad flag is false";
@@ -541,8 +533,7 @@ ValuePtr ForwardExecutor::RunOpInMsInner(const FrontendOpRunInfoPtr &op_run_info
     prim_c = std::make_shared<Primitive>(*op_run_info->op_prim);
   }
 
-  auto backend_op_run_info =
-    std::make_shared<BackendOpRunInfo>(op_run_info->base_op_run_info, prim_c, true, false);
+  auto backend_op_run_info = std::make_shared<BackendOpRunInfo>(op_run_info->base_op_run_info, prim_c, true, false);
 #if defined(__APPLE__)
   backend_op_run_info->base_op_run_info.lazy_build = false;
 #endif

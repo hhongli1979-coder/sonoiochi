@@ -44,6 +44,8 @@ class BACKEND_EXPORT OpExecutor {
     ~ExecuteGuard() { OpExecutor::GetInstance().executing_ = false; }
   };
 
+  void RegisterForwardCallback(const std::function<void()> &callback);
+
   // Register build callback function
   void Register(const std::function<void()> &callback);
 
@@ -96,6 +98,7 @@ class BACKEND_EXPORT OpExecutor {
   inline static size_t kMaxQueueSize = 20;
   bool executing_{false};
   std::mutex build_mutex_;
+  std::function<void()> forward_callback_{nullptr};
 };
 }  // namespace mindspore::runtime
 #endif  // MINDSPORE_MINDSPORE_CCSRC_RUNTIME_PYNATIVE_OP_EXECUTOR_H_

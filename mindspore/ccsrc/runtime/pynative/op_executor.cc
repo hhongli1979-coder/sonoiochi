@@ -26,6 +26,10 @@ OpExecutor::OpExecutor() = default;
 
 OpExecutor::~OpExecutor() = default;
 
+void OpExecutor::RegisterForwardCallback(const std::function<void()> &callback) {
+  forward_callback_ = callback;
+}
+
 void OpExecutor::Register(const std::function<void()> &callback) { batch_build_callback_ = callback; }
 
 void OpExecutor::Reset() {
@@ -61,6 +65,8 @@ void OpExecutor::WaitForRun() {
 }
 
 void OpExecutor::Wait() {
+  py::gil_scoped_release gil_release;
+  forward_callback_();
   WaitForBuild();
   WaitForRun();
 }
