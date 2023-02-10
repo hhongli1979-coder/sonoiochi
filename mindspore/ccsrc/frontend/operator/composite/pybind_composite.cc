@@ -57,7 +57,8 @@ void RegCompositeOpsGroup(const py::module *m) {
     .def(py::init<const std::string &>(), py::arg("fn"));
 
   // Reg TupleAdd
-  (void)py::class_<TupleAdd, MetaFuncGraph, std::shared_ptr<TupleAdd>>(*m, "TupleAdd_").def(py::init<std::string &>());
+  (void)py::class_<SequenceAdd, MetaFuncGraph, std::shared_ptr<SequenceAdd>>(*m, "SequenceAdd_")
+    .def(py::init<std::string &>());
 
   // Reg TupleGetItemTensor
   (void)py::class_<TupleGetItemTensor, MetaFuncGraph, std::shared_ptr<TupleGetItemTensor>>(*m, "TupleGetItemTensor_")

@@ -1350,30 +1350,23 @@ FuncGraphPtr TaylorOperation::GenerateFuncGraph(const AbstractBasePtrList &args_
   return grad_fg;
 }
 
-FuncGraphPtr TupleAdd::GenerateFuncGraph(const AbstractBasePtrList &args_spec_list) {
+FuncGraphPtr SequenceAdd::GenerateFuncGraph(const AbstractBasePtrList &args_spec_list) {
   // args: tuple1, tuple2
-  abstract::CheckArgsSize("TupleAdd", args_spec_list, 2);
+  abstract::CheckArgsSize("SequenceAdd", args_spec_list, 2);
   AbstractBasePtr abs_a = args_spec_list[0];
   AbstractBasePtr abs_b = args_spec_list[1];
 
-  AbstractTuplePtr a_tuple = dyn_cast<AbstractTuple>(abs_a);
-  AbstractTuplePtr b_tuple = dyn_cast<AbstractTuple>(abs_b);
-  if (a_tuple == nullptr || b_tuple == nullptr) {
-    TypePtrList types;
-    (void)std::transform(args_spec_list.begin(), args_spec_list.end(), std::back_inserter(types),
-                         [](const AbstractBasePtr &arg) -> TypePtr {
-                           MS_EXCEPTION_IF_NULL(arg);
-                           return arg->BuildType();
-                         });
-    auto stub = GenerateStubFunc(types);
-    if (stub != nullptr) {
-      MS_LOG(DEBUG) << "GenerateStubFunc for TupleAdd "
-                    << ", function: " << stub->ToString();
-      return stub;
-    }
-    MS_LOG(EXCEPTION) << "The type of argument in TupleAdd operator should be tuple, but the first argument is "
-                      << args_spec_list[0]->ToString() << ", the second argument is " << args_spec_list[1]->ToString();
+  auto a_seq = dyn_cast<AbstractSequence>(abs_a);
+  auto b_seq = dyn_cast<AbstractSequence>(abs_b);
+  if (a_seq == nullptr || b_seq == nullptr) {
+    MS_EXCEPTION(TypeError) << "For SequenceAdd, the two input must be sequence but got first input: "
+                            << abs_a->ToString() << " and second input: " << abs_b->ToString();
   }
+
+  if (name_ != "tuple_add" && name_ != "list_add") {
+    MS_LOG(EXCEPTION) << "For SequenceAdd, the name must be tuple_add or list_add but got: " << name_;
+  }
+  bool is_tuple = (name_ == "tuple_add");
 
   FuncGraphPtr ret = std::make_shared<FuncGraph>();
   ret->set_flag(FUNC_GRAPH_FLAG_CORE, true);
@@ -1381,16 +1374,22 @@ FuncGraphPtr TupleAdd::GenerateFuncGraph(const AbstractBasePtrList &args_spec_li
   AnfNodePtr p_tup_b = ret->add_parameter();
 
   std::vector<AnfNodePtr> elems;
-  elems.push_back(NewValueNode(prim::kPrimMakeTuple));
-
-  int64_t tuple_size = SizeToLong(a_tuple->size());
-  for (int64_t i = 0; i < tuple_size; ++i) {
-    elems.push_back(ret->NewCNodeInOrder({NewValueNode(prim::kPrimTupleGetItem), p_tup_a, NewValueNode(i)}));
+  if (is_tuple) {
+    elems.push_back(NewValueNode(prim::kPrimMakeTuple));
+  } else {
+    elems.push_back(NewValueNode(prim::kPrimMakeList));
   }
 
-  tuple_size = SizeToLong(b_tuple->size());
+  auto getitem_prim = is_tuple ? prim::kPrimTupleGetItem : prim::kPrimListGetItem;
+
+  int64_t tuple_size = SizeToLong(a_seq->size());
   for (int64_t i = 0; i < tuple_size; ++i) {
-    elems.push_back(ret->NewCNodeInOrder({NewValueNode(prim::kPrimTupleGetItem), p_tup_b, NewValueNode(i)}));
+    elems.push_back(ret->NewCNodeInOrder({NewValueNode(getitem_prim), p_tup_a, NewValueNode(i)}));
+  }
+
+  tuple_size = SizeToLong(b_seq->size());
+  for (int64_t i = 0; i < tuple_size; ++i) {
+    elems.push_back(ret->NewCNodeInOrder({NewValueNode(getitem_prim), p_tup_b, NewValueNode(i)}));
   }
 
   ret->set_output(ret->NewCNodeInOrder(elems));

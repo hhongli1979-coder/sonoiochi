@@ -35,28 +35,32 @@ using ".register" decorator.
 """
 
 
-class _TupleAdd(base.TupleAdd_):
+class _SequenceAdd(base.SequenceAdd_):
     """
     Adding two tuples.
 
     Args:
-        x (tuple): x
-        y (tuple): y
+        x (tuple/list): x
+        y (tuple/list): y
 
     Returns:
-        Tuple, consists of elements of x and elements of y.
+        Tuple/list, consists of elements of x and elements of y.
     """
 
     def __init__(self, name):
-        """Initialize _TupleAdd."""
-        base.TupleAdd_.__init__(self, name)
+        """Initialize _SequenceAdd."""
+        base.SequenceAdd_.__init__(self, name)
 
     def __call__(self, *args):
         pass
 
 
-_tuple_add = _TupleAdd('tuple_add')
-"""`_tuple_add` is an metafuncgraph object which will concatenate two tuples to form a tuple."""
+_tuple_add = _SequenceAdd('tuple_add')
+"""`_tuple_add` is an metafuncgraph object which will concatenate two constant length tuples to form a tuple."""
+
+
+_list_add = _SequenceAdd('list_add')
+"""`_list_add` is an metafuncgraph object which will concatenate two constant length lists to form a list."""
 
 
 @add.register("Number", "Number")
@@ -198,9 +202,7 @@ def _list_add_list(x, y):
     """
     if F.is_sequence_shape_unknown(x) or F.is_sequence_shape_unknown(y):
         return SequenceAdd()(x, y)
-    for i in y:
-        x.append(i)
-    return x
+    return _list_add(x, y)
 
 
 @add.register("Tensor", "Tensor")
