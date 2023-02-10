@@ -45,6 +45,7 @@ const AnfNodePtr AICpuLibSelectPass::Process(const FuncGraphPtr &graph, const An
                                                       kReservoirReplayBufferSample,
                                                       kReservoirReplayBufferDestroy,
                                                       kGatherDGradV2OpName,
+                                                      kGenerateEodMaskOpName,
                                                       kConcatOffsetOpName,
                                                       kSliceGradOpName,
                                                       kRandomShuffleOpName,
