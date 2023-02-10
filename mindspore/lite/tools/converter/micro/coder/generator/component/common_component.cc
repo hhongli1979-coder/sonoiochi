@@ -33,24 +33,6 @@ typedef struct {
   MSTensorHandleArray outputs;
 } MicroModel;
 )RAW";
-const char model_runtime_malloc_source[] = R"RAW(
-MSModelHandle MSModelCreate() {
-  MicroModel *micro_model = (MicroModel *)malloc(sizeof(MicroModel));
-  if (micro_model == NULL) {
-    return NULL;
-  }
-  int buffer_size = GetBufferSize();
-  void *runtime_buffer = malloc(buffer_size);
-  if (runtime_buffer == NULL) {
-    return NULL;
-  }
-  micro_model->runtime_buffer = runtime_buffer;
-  int ret = SetBuffer(runtime_buffer);
-  if (ret != kMSStatusSuccess) {
-    return NULL;
-  }
-
-)RAW";
 
 const char handle_array_destroy_state[] = R"RAW(
 void MSTensorHandleArrayDestroy(MSTensorHandleArray inputs);
@@ -210,7 +192,25 @@ void CodeMSTensorHandleArrayDestroyState(std::ofstream &ofs, const Configurator 
 void CodeMSModelCreate(std::ofstream &ofs, const std::unique_ptr<CoderContext> &ctx, const Configurator &config) {
   ofs << micro_model_define_source;
   if (config.target() != kCortex_M) {
-    ofs << model_runtime_malloc_source;
+    ofs << R"RAW(
+MSModelHandle MSModelCreate() {
+  MicroModel *micro_model = (MicroModel *)malloc(sizeof(MicroModel));
+  if (micro_model == NULL) {
+    return NULL;
+  }
+)RAW";
+    ofs << "int buffer_size = GetBufferSize" << ctx->GetCurModelMarker() << "();\n";
+    ofs << R"RAW(
+  void *runtime_buffer = malloc(buffer_size);
+  if (runtime_buffer == NULL) {
+    return NULL;
+  }
+  micro_model->runtime_buffer = runtime_buffer;
+)RAW";
+    ofs << "  int ret = SetBuffer" << ctx->GetCurModelMarker() << "(runtime_buffer);\n"
+        << "  if (ret != kMSStatusSuccess) {\n"
+        << "    return NULL;\n"
+        << "  }\n";
     if (config.code_mode() == CodeMode::Inference) {
       ofs << "  micro_model->train_mode = false;\n";
     } else if (config.code_mode() == CodeMode::Train) {
@@ -277,7 +277,7 @@ void CodeMSModelCreate(std::ofstream &ofs, const std::unique_ptr<CoderContext> &
   ofs << "}\n\n";
 }
 
-void CodeMSModelBuild(std::ofstream &ofs, const Configurator *config) {
+void CodeMSModelBuild(std::ofstream &ofs, const int model_marker, const Configurator *config) {
   ofs
     << "MSStatus MSModelBuild(MSModelHandle model, const void *model_data, size_t data_size, MSModelType model_type,\n"
        "                      const MSContextHandle model_context) {\n"
@@ -292,26 +292,29 @@ void CodeMSModelBuild(std::ofstream &ofs, const Configurator *config) {
        "  }\n";
   ofs << "  int ret = RET_OK;\n";
   if (config->target() != kCortex_M) {
-    ofs << "  ret = Init((void*)model_data, data_size);\n";
+    ofs << "  ret = Init" << model_marker << "((void*)model_data, data_size);\n";
   } else {
-    ofs << "  ret = Init(NULL, 0);\n";
+    ofs << "  ret = Init" << model_marker << "(NULL, 0);\n";
   }
   if (config->support_parallel()) {
     ofs << "  MicroContext *micro_context = (MicroContext *)model_context;\n"
            "  if (micro_context == NULL) {\n"
            "      return kMSStatusLiteNullptr;"
            "  }\n"
-           "  ret = CreateThreadPool(micro_context->thread_num_);\n"
+           "  ret = CreateThreadPool"
+        << model_marker
+        << "(micro_context->thread_num_);\n"
            "  if(ret != RET_OK) {\n"
            "     return ret;\n"
            "  }\n"
-           "  ret = SetCoreAffinity(micro_context->affinity_mode);\n";
+           "  ret = SetCoreAffinity"
+        << model_marker << "(micro_context->affinity_mode);\n";
   }
   ofs << "  return ret;\n";
   ofs << "}\n";
 }
 
-void CodeMSModelDestory(std::ofstream &ofs, const Configurator *config) {
+void CodeMSModelDestory(std::ofstream &ofs, const int model_marker, const Configurator *config) {
   if (config->target() != kCortex_M) {
     ofs << handle_array_destroy;
   }
@@ -323,14 +326,17 @@ void CodeMSModelDestory(std::ofstream &ofs, const Configurator *config) {
            "      free(micro_model->runtime_buffer);\n"
            "      micro_model->runtime_buffer = NULL;\n"
            "    }\n";
-    ofs << "    MSTensorHandleArrayDestroy(micro_model->inputs);\n"
-           "    MSTensorHandleArrayDestroy(micro_model->outputs);\n"
+    ofs << "    MSTensorHandleArrayDestroy" << model_marker
+        << "(micro_model->inputs);\n"
+           "    MSTensorHandleArrayDestroy"
+        << model_marker
+        << "(micro_model->outputs);\n"
            "    free(*model);\n"
            "    *model = NULL;\n"
            "  }\n";
 
     if (config->support_parallel()) {
-      ofs << "  ClearThreadPool();\n";
+      ofs << "  ClearThreadPool" << model_marker << "();\n";
     }
   } else {
     ofs << "  if (*model) {\n"
@@ -366,26 +372,30 @@ MSStatus MSModelPredict(MSModelHandle model, const MSTensorHandleArray inputs, M
   ofs << "  for (int i = 0; i < " << inputs_num << "; i++) {\n";
   ofs << "    inputs_data_array[i] = ((MicroTensor *)inputs.handle_list[i])->data;\n";
   ofs << "  }\n";
-  ofs << "  SetInputs(inputs_data_array, " << inputs_num << ");\n";
+  ofs << "  SetInputs" << ctx->GetCurModelMarker() << "(inputs_data_array, " << inputs_num << ");\n";
   ofs << "\n";
-  ofs << "  Execute(micro_model->train_mode);\n";
+  ofs << "  Execute" << ctx->GetCurModelMarker() << "(micro_model->train_mode);\n";
   ofs << "\n";
   ofs << "  void *outputs_data_array[" << outputs_num << "];\n";
   ofs << "  for (int i = 0; i < " << outputs_num << "; i++) {\n";
-  ofs << "    outputs_data_array[i] = MSTensorGetMutableData(outputs->handle_list[i]);\n";
+  ofs << "    outputs_data_array[i] = MSTensorGetMutableData" << ctx->GetCurModelMarker()
+      << "(outputs->handle_list[i]);\n";
   ofs << "  }\n";
-  ofs << "  CopyOutputsData(outputs_data_array, " << outputs_num << ");\n";
+  ofs << "  CopyOutputsData" << ctx->GetCurModelMarker() << "(outputs_data_array, " << outputs_num << ");\n";
   ofs << "  return kMSStatusSuccess;\n";
   ofs << "}\n\n";
 }
 
-void CodeCopyOutputsState(std::ofstream &ofs) { ofs << "int CopyOutputsData(void **outputs, int num);\n\n"; }
+void CodeCopyOutputsState(std::ofstream &ofs, const int model_marker) {
+  ofs << "int CopyOutputsData" << model_marker << "(void **outputs, int num);\n\n";
+}
 
 void CodeCopyOutputsImplement(std::ofstream &ofs, const std::unique_ptr<CoderContext> &ctx) {
   auto tensor_map = ctx->tensors_map();
   std::vector<Tensor *> outputs = ctx->graph_outputs();
   size_t outputs_size = outputs.size();
-  ofs << "int CopyOutputsData(void **outputs, int num) {\n"
+  ofs << "int CopyOutputsData" << ctx->GetCurModelMarker()
+      << "(void **outputs, int num) {\n"
          "  if (outputs == NULL) {\n"
          "    return RET_ERROR;\n"
          "  }\n"
@@ -407,7 +417,7 @@ void CodeGlobalCodeBlocks(std::ofstream &ofs, const std::unique_ptr<CoderContext
   }
 }
 
-void CodeInputState(std::ofstream &ofs) {
+void CodeInputState(std::ofstream &ofs, const int model_marker) {
   ofs << "/**\n"
       << "  * set input tensors\n"
       << "  * @param inputs, the input data ptr's array of the model, the tensors' count of input may be greater than "
@@ -415,7 +425,7 @@ void CodeInputState(std::ofstream &ofs) {
       << "  * @param num, the input data's number of the model.\n"
       << "  **/\n"
       << "int "
-      << "SetInputs(const void **inputs, int num);\n\n";
+      << "SetInputs" << model_marker << "(const void **inputs, int num);\n\n";
 }
 
 void CodeInputImplement(std::ofstream &ofs, const std::unique_ptr<CoderContext> &ctx) {
@@ -426,7 +436,7 @@ void CodeInputImplement(std::ofstream &ofs, const std::unique_ptr<CoderContext> 
   }
   size_t size = inputs.size();
   ofs << "int "
-      << "SetInputs(const void **inputs, int num) {\n"
+      << "SetInputs" << ctx->GetCurModelMarker() << "(const void **inputs, int num) {\n"
       << "  if (inputs == NULL) {\n"
          "    return RET_ERROR;\n"
          "  }\n"
@@ -439,12 +449,12 @@ void CodeInputImplement(std::ofstream &ofs, const std::unique_ptr<CoderContext> 
   ofs << "  return RET_OK;\n}\n";
 }
 
-void CodeGraphQuantArgsState(std::ofstream &ofs) {
+void CodeGraphQuantArgsState(std::ofstream &ofs, const int model_marker) {
   ofs << "/**\n"
       << "  * get input and output QuantArgs of the model \n"
       << "  **/\n"
       << "GraphQuantArgs "
-      << "GetInOutQuantArgs();\n\n";
+      << "GetInOutQuantArgs" << model_marker << "();\n\n";
 }
 
 void CodeGraphQuantArgsImplement(std::ofstream &ofs, const std::unique_ptr<CoderContext> &ctx) {
@@ -469,40 +479,40 @@ void CodeGraphQuantArgsImplement(std::ofstream &ofs, const std::unique_ptr<Coder
     return;
   }
   ofs << "GraphQuantArgs "
-      << "GetInOutQuantArgs() {\n"
+      << "GetInOutQuantArgs" << ctx->GetCurModelMarker() << "() {\n"
       << "\t\tGraphQuantArgs quan_args = { " << in_quant_args.at(0).scale << ", " << out_quant_args.at(0).scale << ", "
       << in_quant_args.at(0).zeroPoint << ", " << out_quant_args.at(0).zeroPoint << "};\n"
       << "\t\treturn quan_args;\n"
       << "}\n";
 }
 
-void CodeManageResourceState(std::ofstream &ofs) {
+void CodeManageResourceState(std::ofstream &ofs, const int model_marker) {
   ofs << "/**\n"
       << "  * get the memory space size of the inference.\n"
       << "  **/\n"
       << "int "
-      << "GetBufferSize();\n";
+      << "GetBufferSize" << model_marker << "();\n";
 
   ofs << "/**\n"
       << "  * set the memory space for the inference\n"
       << "  **/\n"
       << "int "
-      << "SetBuffer(void *buffer);\n\n";
+      << "SetBuffer" << model_marker << "(void *buffer);\n\n";
 
   ofs << "/**\n"
       << "  * free the memory of packed weights, and set the membuf buffer and input address to NULL\n"
       << "  **/\n"
       << "void "
-      << "FreeResource();\n";
+      << "FreeResource" << model_marker << "();\n";
 }
 
 void CodeInitResourceImplement(std::ofstream &ofs, const std::unique_ptr<CoderContext> &ctx) {
   ofs << "int "
-      << "GetBufferSize() {\n"
+      << "GetBufferSize" << ctx->GetCurModelMarker() << "() {\n"
       << "  return " << ctx->total_buffer_size() << ";\n"
       << "}\n";
   ofs << "int "
-      << "SetBuffer( void *buffer) {\n";
+      << "SetBuffer" << ctx->GetCurModelMarker() << "( void *buffer) {\n";
   ofs << "  " << ctx->buffer_name() << " = (unsigned char *)buffer;\n"
       << "  return RET_OK;\n"
          "}\n";
@@ -511,7 +521,7 @@ void CodeInitResourceImplement(std::ofstream &ofs, const std::unique_ptr<CoderCo
 void CodeFreeResourceImplement(std::ofstream &ofs, const std::unique_ptr<CoderContext> &ctx,
                                const Configurator &config) {
   ofs << "void "
-      << "FreeResource() {\n";
+      << "FreeResource" << ctx->GetCurModelMarker() << "() {\n";
   if (config.target() != kCortex_M) {
     ofs << "  " << ctx->buffer_name() << "= NULL;\n";
     std::vector<Tensor *> inputs = ctx->graph_inputs();
@@ -540,11 +550,11 @@ void CodeFreeResourceImplement(std::ofstream &ofs, const std::unique_ptr<CoderCo
   ofs << "}\n";
 }
 
-void CodeExecuteState(std::ofstream &ofs) {
+void CodeExecuteState(std::ofstream &ofs, const int model_marker) {
   ofs << "/**\n"
       << "  * net execute function\n"
       << "  **/\n"
       << "void "
-      << "Execute(bool train_mode);\n\n";
+      << "Execute" << model_marker << "(bool train_mode);\n\n";
 }
 }  // namespace mindspore::lite::micro

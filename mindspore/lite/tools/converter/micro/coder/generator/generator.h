@@ -60,6 +60,7 @@ class Generator {
   std::string net_weight_hfile_;
 
   std::string net_src_file_path_;
+  std::string net_model_file_path_;
   std::string net_main_file_path_;
 
  private:

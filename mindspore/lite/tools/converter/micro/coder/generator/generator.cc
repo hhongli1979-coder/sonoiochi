@@ -56,6 +56,7 @@ Generator::Generator(std::unique_ptr<CoderContext> ctx) {
   this->net_src_cfile_ = "net.c";
   this->net_weight_hfile_ = "weight.h";
   this->net_src_file_path_ = config_->code_path() + kSourcePath;
+  this->net_model_file_path_ = config_->code_path() + kModelPath;
   this->net_main_file_path_ = config_->code_path() + kBenchmarkPath;
   origin_umask_ = umask(user_umask_);
   MS_LOG(DEBUG) << "origin umask: " << origin_umask_ << ", user umask: " << user_umask_;
@@ -264,7 +265,7 @@ int Generator::CodeStaticContent() {
 }
 
 int Generator::CodeMSModelImplement() {
-  std::string cfile = net_src_file_path_ + "model.c";
+  std::string cfile = net_model_file_path_ + std::to_string(ctx_->GetCurModelMarker()) + "/model.c";
   std::ofstream ofs(cfile);
   MS_CHECK_TRUE(!ofs.bad(), "filed to open file");
   MS_LOG(INFO) << "write " << cfile;
@@ -281,16 +282,16 @@ int Generator::CodeMSModelImplement() {
   CodeMSModelCreate(ofs, ctx_, *config_);
   CodeMSModelCalcWorkspaceSize(ofs, ctx_, *config_);
   CodeMSModelSetWorkspace(ofs, ctx_, *config_);
-  CodeMSModelBuild(ofs, config_);
+  CodeMSModelBuild(ofs, ctx_->GetCurModelMarker(), config_);
   ofs << model_runtime_other_source;
   if (config_->code_mode() == CodeMode::Train) {
     CodeMSModelRunStep(ofs, ctx_);
     CodeMSModelSetTrainMode(ofs, ctx_);
-    CodeMSModelExportWeight(ofs);
+    CodeMSModelExportWeight(ofs, ctx_->GetCurModelMarker());
   } else {
     CodeMSModelPredict(ofs, ctx_);
   }
-  CodeMSModelDestory(ofs, config_);
+  CodeMSModelDestory(ofs, ctx_->GetCurModelMarker(), config_);
   return RET_OK;
 }
 
@@ -310,14 +311,15 @@ int Generator::CodeWeightFile() {
   cofs << g_hwLicense;
   cofs << "#include \"" << net_weight_hfile_ << "\"\n\n";
   cofs << "#include <stdio.h>\n\n";
-  cofs << "int  " << gThreadNum << " = 1; \n";
+  cofs << "int  " << gThreadNum << "_" << ctx_->GetCurModelMarker() << " = 1; \n";
   std::vector<Tensor *> inputs = ctx_->graph_inputs();
   for (size_t i = 0; i < inputs.size(); ++i) {
-    cofs << "extern const unsigned char *" << ctx_->input_name() + std::to_string(i) << ";\n";
+    cofs << "extern const unsigned char *" << ctx_->input_name() + std::to_string(i) << "_" << ctx_->GetCurModelMarker()
+         << ";\n";
   }
   if (config_->target() != kCortex_M) {
-    cofs << "unsigned char * " << ctx_->buffer_name() << " = 0; \n";
-    cofs << "unsigned char * " << ctx_->weight_name() << " = 0; \n";
+    cofs << "unsigned char *" << ctx_->buffer_name() << "_" << ctx_->GetCurModelMarker() << " = 0; \n";
+    cofs << "unsigned char *" << ctx_->weight_name() << "_" << ctx_->GetCurModelMarker() << " = 0; \n";
     std::string net_file = net_src_file_path_ + "net.bin";
     SaveDataToNet(ctx_->saved_weights(), net_file);
   } else {
@@ -326,15 +328,15 @@ int Generator::CodeWeightFile() {
       return RET_ERROR;
     }
     cofs << "int __errno; \n";
-    cofs << "unsigned char * " << ctx_->buffer_name() << " = NULL; \n";
-    cofs << "unsigned char * " << ctx_->weight_name() << " = NULL; \n";
+    cofs << "unsigned char * " << ctx_->buffer_name() << "_" << ctx_->GetCurModelMarker() << " = NULL; \n";
+    cofs << "unsigned char * " << ctx_->weight_name() << "_" << ctx_->GetCurModelMarker() << " = NULL; \n";
     CodeModelParamsData(cofs, ctx_->saved_weights());
   }
   CodeModelParamsForNet(hofs, cofs, ctx_, *config_);
-  CodeInitWeightState(hofs, *config_);
+  CodeInitWeightState(hofs, ctx_->GetCurModelMarker());
   if (config_->code_mode() == CodeMode::Train) {
     CodeWeightInitFuncForTrain(cofs, ctx_);
-    CodeExportWeightState(hofs, *config_);
+    CodeExportWeightState(hofs, ctx_->GetCurModelMarker());
     CodeWeightExportFunc(cofs, ctx_, *config_);
   } else {
     CodeWeightInitFunc(cofs, ctx_, *config_);
@@ -347,12 +349,12 @@ int Generator::CodeWeightFile() {
 void Generator::CodeCommonNetH(std::ofstream &ofs) {
   ofs << g_hwLicense;
   ofs << kExternCpp;
-  CodeInputState(ofs);
+  CodeInputState(ofs, ctx_->GetCurModelMarker());
   if (is_get_quant_args_) {
-    CodeGraphQuantArgsState(ofs);
+    CodeGraphQuantArgsState(ofs, ctx_->GetCurModelMarker());
   }
-  CodeManageResourceState(ofs);
-  CodeExecuteState(ofs);
+  CodeManageResourceState(ofs, ctx_->GetCurModelMarker());
+  CodeExecuteState(ofs, ctx_->GetCurModelMarker());
 }
 
 void Generator::CodeCommonNetC(std::ofstream &ofs) {
