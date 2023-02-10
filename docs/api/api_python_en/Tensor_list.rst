@@ -208,6 +208,7 @@
     mindspore.Tensor.nbytes
     mindspore.Tensor.ndim
     mindspore.Tensor.ndimension
+    mindspore.Tensor.ne
     mindspore.Tensor.negative
     mindspore.Tensor.nelement
     mindspore.Tensor.new_ones
