@@ -77,6 +77,8 @@ class BACKEND_EXPORT OpExecutor {
   // Wait for all OpRunTasks to finish executing.
   void Wait();
 
+  void WaitAll();
+
   // Thread join before the process exit.
   void WorkerJoin();
 

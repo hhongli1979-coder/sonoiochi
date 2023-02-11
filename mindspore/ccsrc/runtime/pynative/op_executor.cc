@@ -67,6 +67,19 @@ void OpExecutor::WaitForRun() {
 void OpExecutor::Wait() {
   if (PyGILState_Check() != 0) {
     py::gil_scoped_release gil_release;
+    ///forward_callback_();
+    WaitForBuild();
+    WaitForRun();
+  } else {
+    ///forward_callback_();
+    WaitForBuild();
+    WaitForRun();
+  }
+}
+
+void OpExecutor::WaitAll() {
+  if (PyGILState_Check() != 0) {
+    py::gil_scoped_release gil_release;
     forward_callback_();
     WaitForBuild();
     WaitForRun();

@@ -434,10 +434,7 @@ bool ForwardExecutor::CellNotSetMixedPrecision(const FrontendOpRunInfoPtr &op_ru
 
 void ForwardExecutor::ExecuteLazyTask() {
   mindspore::ScopedLongRunning long_running;
-  for (const auto &item : mindrt_backends_) {
-    MS_EXCEPTION_IF_NULL(item.second);
-    item.second->WaitTaskFinish();
-  }
+  runtime::OpExecutor::GetInstance().WaitAll();
 }
 
 void ForwardExecutor::PrintPyObjInfo(const py::object &obj, const std::string &str, bool is_cell) const {
