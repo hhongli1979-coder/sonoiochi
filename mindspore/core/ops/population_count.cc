@@ -37,6 +37,10 @@ abstract::ShapePtr PopulationCountInferShape(const PrimitivePtr &primitive,
   }
   auto x = input_args[0]->BuildShape();
   MS_EXCEPTION_IF_NULL(x);
+  auto in_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape())[kShape];
+  if (IsDynamicRank(in_shape)) {
+    return std::make_shared<abstract::Shape>(std::vector<int64_t>{-2});
+  }
   auto shape_element = x->cast<abstract::ShapePtr>();
   MS_EXCEPTION_IF_NULL(shape_element);
   return shape_element;

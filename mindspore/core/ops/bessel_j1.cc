@@ -28,6 +28,9 @@ namespace ops {
 namespace {
 abstract::ShapePtr BesselJ1InferShape(const PrimitivePtr &, const std::vector<AbstractBasePtr> &input_args) {
   auto in_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->GetShapeTrack())[kShape];
+  if (IsDynamicRank(in_shape)) {
+    return std::make_shared<abstract::Shape>(std::vector<int64_t>{-2});
+  }
   return std::make_shared<abstract::Shape>(in_shape);
 }
 TypePtr BesselJ1InferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {

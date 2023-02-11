@@ -37,6 +37,9 @@ abstract::ShapePtr SinhInferShape(const PrimitivePtr &primitive, const std::vect
                                            max_dim, prim_name);
   (void)CheckAndConvertUtils::CheckArgs<abstract::AbstractTensor>(prim_name, input_args, 0);
   MS_EXCEPTION_IF_NULL(x);
+  if (IsDynamicRank(in_shape)) {
+    return std::make_shared<abstract::Shape>(std::vector<int64_t>{-2});
+  }
   auto shape_element = x->cast<abstract::ShapePtr>();
   MS_EXCEPTION_IF_NULL(shape_element);
   return shape_element;

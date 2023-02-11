@@ -35,6 +35,10 @@ abstract::ShapePtr BesselI1eInferShape(const PrimitivePtr &primitive, const std:
   MS_EXCEPTION_IF_NULL(x);
   auto shape_element = x->cast<abstract::ShapePtr>();
   MS_EXCEPTION_IF_NULL(shape_element);
+  auto in_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->GetShapeTrack())[kShape];
+  if (IsDynamicRank(in_shape)) {
+    return std::make_shared<abstract::Shape>(std::vector<int64_t>{-2});
+  }
   return shape_element;
 }
 TypePtr BesselI1eInferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
