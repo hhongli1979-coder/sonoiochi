@@ -16,7 +16,7 @@
 #include <cstdint>
 
 #include "plugin/device/gpu/kernel/arrays/range_gpu_kernel.h"
-
+// Nov18
 namespace mindspore {
 namespace kernel {
 MS_REG_GPU_KERNEL_ONE(Range,

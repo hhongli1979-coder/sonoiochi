@@ -21,7 +21,7 @@
 #include "utils/check_convert_utils.h"
 #include "abstract/ops/primitive_infer_map.h"
 #include "mindapi/src/helper.h"
-
+// Nov18
 namespace mindspore {
 namespace ops {
 void Range::set_d_type(const int64_t d_type) { (void)this->AddAttr(kDType, api::MakeValue(d_type)); }
@@ -134,6 +134,7 @@ abstract::ShapePtr RangeCheckAndInferShape(const PrimitivePtr &primitive,
 }
 
 TypePtr RangeCheckAndInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
+  auto prim_name = prim->name();
   std::set<TypePtr> support_types = {kInt32, kInt64, kFloat32, kFloat64};
   auto start_type = CheckAndConvertUtils::CheckTensorTypeValid("start", input_args[kInputIndex0]->BuildType(),
                                                                support_types, prim->name());
@@ -144,12 +145,13 @@ TypePtr RangeCheckAndInferType(const PrimitivePtr &prim, const std::vector<Abstr
   MS_EXCEPTION_IF_NULL(start_type);
   MS_EXCEPTION_IF_NULL(limit_type);
   MS_EXCEPTION_IF_NULL(delta_type);
-  bool same_type = IsSameType(start_type, limit_type) && IsSameType(limit_type, delta_type);
-  if (!same_type) {
-    MS_EXCEPTION(TypeError) << "For Range, start, limit delta should have same type, but get start["
-                            << start_type->meta_type() << "], limit[" << limit_type->meta_type() << "], delta["
-                            << delta_type->meta_type() << "].";
-  }
+
+  std::map<std::string, TypePtr> types;
+  (void)types.emplace("start", input_args[kInputIndex0]->BuildType());
+  (void)types.emplace("limit", input_args[kInputIndex1]->BuildType());
+  (void)types.emplace("delta", input_args[kInputIndex2]->BuildType());
+  (void)CheckAndConvertUtils::CheckTensorTypeSame(types, support_types, prim_name);
+
   return start_type;
 }
 }  // namespace

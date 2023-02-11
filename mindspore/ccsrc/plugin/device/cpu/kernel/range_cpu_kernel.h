@@ -23,13 +23,18 @@
 #include <map>
 #include "plugin/device/cpu/kernel/cpu_kernel.h"
 #include "plugin/factory/ms_factory.h"
-
+// 1118
 namespace mindspore {
 namespace kernel {
 class RangeCpuKernelMod : public NativeCpuKernelMod, public MatchKernelHelper<RangeCpuKernelMod> {
  public:
   RangeCpuKernelMod() = default;
   ~RangeCpuKernelMod() override = default;
+  // Resize函数
+  int Resize(
+    const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+    const std::vector<KernelTensorPtr> &outputs,
+    const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost = std::map<uint32_t, tensor::TensorPtr>()) override;
 
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs) override {
