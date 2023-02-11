@@ -794,6 +794,17 @@ Status ModelImpl::BindGLTexture2DMemory(const std::map<std::string, unsigned int
   return kSuccess;
 }
 
+bool ModelImpl::CheckInputsAndDims(const std::vector<MSTensor> &inputs, const std::vector<std::vector<int64_t>> &dims) {
+  auto inputs_size = inputs.size();
+  for (unsigned i = 0; i < inputs_size; ++i) {
+    if (inputs[i].Shape().size() != dims[i].size()) {
+      MS_LOG(ERROR) << "Inputs index (" << i << ")'s size is not equal to dims index (" << i << ")";
+      return false;
+    }
+  }
+  return true;
+}
+
 Status ModelImpl::Resize(const std::vector<MSTensor> &inputs, const std::vector<std::vector<int64_t>> &dims) {
   if (session_ == nullptr) {
     MS_LOG(ERROR) << "Session is null.";
@@ -810,6 +821,9 @@ Status ModelImpl::Resize(const std::vector<MSTensor> &inputs, const std::vector<
   if (inputs.size() != dims.size()) {
     MS_LOG(ERROR) << "The size of inputs does not match the size of dims.";
     return kLiteInputParamInvalid;
+  }
+  if (!CheckInputsAndDims(inputs, dims)) {
+    return kLiteParamInvalid;
   }
   auto model_inputs = session_->GetInputs();
   if (model_inputs.empty()) {

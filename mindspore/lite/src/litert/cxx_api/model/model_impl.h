@@ -143,6 +143,7 @@ class ModelImpl {
   bool IsEnableModelSharing(const std::pair<const void *, size_t> &model_buff);
   std::map<std::string, TypeId> execution_plan_;
   std::map<std::string, std::map<std::string, std::string>> config_info_;
+  bool CheckInputsAndDims(const std::vector<MSTensor> &inputs, const std::vector<std::vector<int64_t>> &dims);
 };
 }  // namespace mindspore
 

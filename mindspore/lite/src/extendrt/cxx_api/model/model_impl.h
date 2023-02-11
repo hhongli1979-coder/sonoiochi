@@ -207,6 +207,8 @@ class ModelImpl {
   ///
   void SetMsContext();
 
+  bool CheckInputsAndDims(const std::vector<MSTensor> &inputs, const std::vector<std::vector<int64_t>> &dims);
+
   friend class Model;
   friend class Serialization;
 
