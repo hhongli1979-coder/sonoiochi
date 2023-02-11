@@ -97,7 +97,10 @@ class StubTensor(Tensor):
         """data sync to get real tensor"""
         if self.stub:
             val = self.stub.get_value()
-            Tensor_.__init__(self, val)
+            if isinstance(val, Tensor_):
+                self.assign_value(val)
+            else:
+                self.assign_value(Tensor(val))
             self.stub = None
 
     def ndimension(self):

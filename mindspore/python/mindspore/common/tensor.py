@@ -153,6 +153,8 @@ class Tensor(Tensor_):
         if internal:
             if input_data is not None:
                 Tensor_.__init__(self, input_data)
+            else:
+                Tensor_.__init__(self)
         else:
             if is_stub_tensor(input_data):
                 input_data.stub_sync()
