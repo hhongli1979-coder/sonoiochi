@@ -23,7 +23,11 @@
 namespace mindspore {
 namespace dataset {
 namespace {
+#ifndef BUILD_LITE
 constexpr auto kAclPluginRelatedPath = "./lib/plugin/ascend/libdvpp_utils.so";
+#else
+constexpr auto kAclPluginFileName = "libdvpp_utils.so";
+#endif
 }  // namespace
 AclAdapter &AclAdapter::GetInstance() {
   static AclAdapter instance{};
@@ -43,6 +47,7 @@ void AclAdapter::InitPlugin() {
   }
 #endif
 #if !defined(_WIN32) && !defined(_WIN64)
+#ifndef BUILD_LITE
   Dl_info dl_info;
   if (dladdr(reinterpret_cast<void *>(AclAdapter::GetInstance), &dl_info) == 0) {
     MS_LOG(INFO) << "Get dladdr error";
@@ -57,7 +62,14 @@ void AclAdapter::InitPlugin() {
                  << ", it can be ignored if not running on ascend.";
     return;
   }
-
+#else
+  plugin_handle_ = dlopen(kAclPluginFileName, RTLD_LAZY | RTLD_LOCAL);
+  if (plugin_handle_ == nullptr) {
+    MS_LOG(INFO) << "Cannot dlopen " << kAclPluginFileName << ", result = " << GetDlErrorMsg()
+                 << ", it can be ignored if not running on ascend.";
+    return;
+  }
+#endif
   create_dvpp_video_fun_obj_ = DlsymFuncObj(CreateDvppVideo, plugin_handle_);
   init_dvpp_video_fun_obj_ = DlsymFuncObj(InitDvppVideo, plugin_handle_);
   close_dvpp_video_fun_obj_ = DlsymFuncObj(CloseDvppVideo, plugin_handle_);
