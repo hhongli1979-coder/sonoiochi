@@ -718,13 +718,14 @@ int InsertQuantNodeManager::InsertAscendQuantNode(const FuncGraphPtr &func_graph
   x_q_param.at(0).scale = 1 / x_q_param.at(0).scale;
   ValueNodePtr new_primitive = NewQuantCastPrimitive(kNumberTypeFloat32, kNumberTypeInt8, x_q_param, x_q_param);
 
-  std::vector<AnfNodePtr> op_inputs = {new_primitive, cnode->input(1)};
+  size_t input_index = 1;
+  std::vector<AnfNodePtr> op_inputs = {new_primitive, cnode->input(input_index)};
   auto quant_cast_cnode = func_graph->NewCNode(op_inputs);
   CHECK_NULL_RETURN(quant_cast_cnode);
   quant_cast_cnode->set_fullname_with_scope(cnode->fullname_with_scope() + "-quant");
   // set abstract
   if (cnode->abstract() != nullptr) {
-    auto abstract = cnode->abstract()->Clone();
+    auto abstract = cnode->input(input_index)->abstract()->Clone();
     quant_cast_cnode->set_abstract(abstract);
     if (quant::UpdateDataType(quant_cast_cnode, kNumberTypeInt8) != RET_OK) {
       MS_LOG(ERROR) << "UpdateDataType failed, cnode name: " << quant_cast_cnode->fullname_with_scope();

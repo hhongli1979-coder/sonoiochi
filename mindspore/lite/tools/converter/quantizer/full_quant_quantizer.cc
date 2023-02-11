@@ -597,9 +597,14 @@ int FullQuantQuantizer::InitDeviceConfig(const FuncGraphPtr &func_graph) {
                                  init_param_.activation_q_min_, this->param_->fullQuantParam.activation_quant_method,
                                  this->param_->dataPreProcessParam, init_param_.activation_symmetric_);
   MSLITE_CHECK_PTR(calibrator_);
-  quant_strategy_ = std::make_unique<QuantStrategy>(param_->commonQuantParam.min_quant_weight_size,
-                                                    param_->commonQuantParam.min_quant_weight_channel,
-                                                    param_->commonQuantParam.skip_quant_node);
+  if (param_->fullQuantParam.target_device == ASCEND) {
+    quant_strategy_ = std::make_unique<QuantStrategy>(param_->commonQuantParam.min_quant_weight_size,
+                                                      param_->commonQuantParam.min_quant_weight_channel,
+                                                      param_->commonQuantParam.skip_quant_node);
+  } else {
+    quant_strategy_ = std::make_unique<QuantStrategy>(0, 0, param_->commonQuantParam.skip_quant_node);
+  }
+
   CHECK_NULL_RETURN(quant_strategy_);
   auto ret = MarkQuantNode(func_graph);
   if (ret != RET_OK) {

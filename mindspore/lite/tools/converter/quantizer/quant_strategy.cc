@@ -63,7 +63,7 @@ bool QuantStrategy::CanTensorQuantized(const CNodePtr &cnode, const AnfNodePtr &
     MS_LOG(ERROR) << "Get element num from shape failed.";
     return false;
   }
-  if (total_shape_size < 0 || static_cast<size_t>(total_shape_size) <= min_quant_weight_size_) {
+  if (total_shape_size < 0 || static_cast<size_t>(total_shape_size) < min_quant_weight_size_) {
     MS_LOG(INFO) << "shape_size " << total_shape_size << " less min_quant_weight_size_ " << min_quant_weight_size_;
     return false;
   }
@@ -71,7 +71,7 @@ bool QuantStrategy::CanTensorQuantized(const CNodePtr &cnode, const AnfNodePtr &
   static const std::set<PrimitivePtr> check_channel_ops = {prim::kPrimConv2DFusion, prim::kPrimConv2dTransposeFusion};
 
   if (CheckNodeInSet(cnode, check_channel_ops) && weight_shape.size() >= DIMENSION_2D &&
-      weight_shape[preferred_dim] <= static_cast<int>(min_quant_weight_channel_)) {
+      weight_shape[preferred_dim] < static_cast<int>(min_quant_weight_channel_)) {
     MS_LOG(INFO) << "preferred_dim shape:" << weight_shape[preferred_dim] << " less min_quant_weight_channel_ "
                  << min_quant_weight_channel_;
     return false;
@@ -119,6 +119,26 @@ bool QuantStrategy::CanOpFullQuantized(const CNodePtr &cnode, const std::set<Pri
     }
     auto activation = mindspore::ActivationType(GetValue<int64_t>(value_ptr));
     if (support_activation.find(activation) == support_activation.end()) {
+      return false;
+    }
+  }
+
+  static const std::set<PrimitivePtr> check_channel_ops = {prim::kPrimConv2DFusion, prim::kPrimConv2dTransposeFusion};
+
+  size_t min_rank = 3;
+  if (CheckNodeInSet(cnode, check_channel_ops) && cnode->size() >= min_rank) {
+    auto weight = cnode->input(kWeightIndex + kPrimOffset);
+    auto abstract = weight->abstract();
+    MS_CHECK_TRUE_RET(abstract != nullptr, false);
+    std::vector<int64_t> weight_shape;
+    ret = opt::FetchShapeFromAbstract(abstract, &weight_shape);
+    if (ret != RET_OK) {
+      MS_LOG(INFO) << "Dynamic Shape.";
+      return true;
+    }
+    if (weight_shape[0] < static_cast<int>(min_quant_weight_channel_)) {
+      MS_LOG(WARNING) << weight->fullname_with_scope() << " preferred_dim shape:" << weight_shape[0]
+                      << " less min_quant_weight_channel_ " << min_quant_weight_channel_ << " will not quant.";
       return false;
     }
   }
