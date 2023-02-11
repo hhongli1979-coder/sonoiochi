@@ -177,8 +177,8 @@ void ForwardExecutor::RunAsyncFunc(const FrontendOpRunInfoPtr &op_run_info) {
   auto &output_value = op_run_info->out_value;
   MS_EXCEPTION_IF_NULL(output_value);
   auto &stub_outputs = op_run_info->stub_outputs;
-  if (output_value->isa<ValueSequence>()) {
-    auto value_tuple = output_value->cast<ValueSequencePtr>();
+  if (utils::isa<ValueSequence>(output_value)) {
+    auto value_tuple = utils::cast<ValueSequencePtr>(output_value);
     MS_EXCEPTION_IF_NULL(value_tuple);
 
     if (!utils::isa<VectorRef>(stub_outputs[0])) {
@@ -197,7 +197,7 @@ void ForwardExecutor::RunAsyncFunc(const FrontendOpRunInfoPtr &op_run_info) {
       MS_EXCEPTION_IF_NULL(stub_wrapper->stub_node_);
       stub_wrapper->stub_node_->value = value;
 
-      if (!value->isa<tensor::Tensor>()) {
+      if (!utils::isa<tensor::Tensor>(value)) {
         MS_LOG(ERROR) << "Not support value type " << value->ToString();
       }
     }
