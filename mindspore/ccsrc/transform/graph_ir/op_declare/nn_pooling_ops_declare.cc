@@ -219,6 +219,17 @@ ATTR_INPUT_MAP(AvgPool3DGrad) = {{"origin_input_shape", "orig_input_shape"}};
 OUTPUT_MAP(AvgPool3DGrad) = {{0, OUTPUT_DESC(output)}};
 REG_ADPT_DESC(AvgPool3DGrad, kAvgPool3DGradDOpName, ADPT_DESC(AvgPool3DGrad))
 
+// Dilation2D
+INPUT_MAP(Dilation2D) = {{1, INPUT_DESC(x)}, {2, INPUT_DESC(filter)}};
+ATTR_MAP(Dilation2D) = {{"strides", ATTR_DESC(strides, AnyTraits<std::vector<int64_t>>())},
+                        {"rates", ATTR_DESC(rates, AnyTraits<std::vector<int64_t>>())},
+                        {"padding_mode", ATTR_DESC(padding_mode, AnyTraits<std::string>())},
+                        {"pads", ATTR_DESC(pads, AnyTraits<std::vector<int64_t>>())},
+                        {"ceil_mode", ATTR_DESC(ceil_mode, AnyTraits<bool>())},
+                        {"data_format", ATTR_DESC(data_format, AnyTraits<std::string>())}};
+OUTPUT_MAP(Dilation2D) = {{0, OUTPUT_DESC(y)}};
+REG_ADPT_DESC(Dilation2D, prim::kPrimDilation2D->name(), ADPT_DESC(Dilation2D))
+
 // Dilation2DBackpropFilter
 INPUT_MAP(Dilation2DBackpropFilter) = {{1, INPUT_DESC(x)}, {2, INPUT_DESC(filter)}, {3, INPUT_DESC(out_backprop)}};
 ATTR_MAP(Dilation2DBackpropFilter) = {{"strides", ATTR_DESC(strides, AnyTraits<std::vector<int64_t>>())},
