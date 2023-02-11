@@ -1795,6 +1795,10 @@ GVAR_DEF(PrimitivePtr, kPrimOCRRecognitionPreHandle, std::make_shared<Primitive>
 // Sponge Ops
 GVAR_DEF(PrimitivePtr, kPrimAngleAtomEnergy, std::make_shared<Primitive>("AngleAtomEnergy"));
 
+//Framework Ops
+GVAR_DEF(PrimitivePtr, kPrimCalcNewShape, std::make_shared<Primitive>("CalcNewShape"));
+GVAR_DEF(PrimitivePtr, kPrimCheckMatmulShapes, std::make_shared<Primitive>("CheckMatmulShapes"));
+
 class DoSignaturePrimitive : public Primitive {
  public:
   explicit DoSignaturePrimitive(const std::string &name, const ValuePtr &function)
