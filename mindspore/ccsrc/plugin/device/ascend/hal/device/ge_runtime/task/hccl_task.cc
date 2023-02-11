@@ -19,6 +19,8 @@
 #include "plugin/device/ascend/hal/device/ge_runtime/task/task_factory.h"
 #include "common/opskernel/ops_kernel_info_store.h"
 #include "common/opskernel/ge_task_info.h"
+#include "runtime/mem.h"
+#include "hccl/hccl_types.h"
 
 namespace mindspore::ge::model_runner {
 std::map<rtModel_t, std::map<uint32_t, std::vector<std::weak_ptr<HcclTask::StreamGuard>>>>
@@ -87,6 +89,14 @@ void HcclTask::Distribute() {
     ge_task.kernelHcclInfo[0].global_workspace_addr = task_info_->global_workspace_addr();
   }
 
+  // Get args
+  std::vector<void *> tensor_device_addrs = {task_info_->input_data_addr(), task_info_->output_data_addr(),
+                                             workspace_mem_};
+  size_t args_size = static_cast<uint32_t>(tensor_device_addrs.size() * sizeof(void *));
+  rtError_t rt_ret = rtMalloc(&args_, args_size, RT_MEMORY_HBM);
+  if (rt_ret != RT_ERROR_NONE) {
+    MS_LOG(EXCEPTION) << "Call rt api rtMalloc failed, ret: " << rt_ret << " mem size " << args_size;
+  }
   std::vector<rtStream_t> secondary_stream_list;
   std::transform(secondary_stream_list_.begin(), secondary_stream_list_.end(),
                  std::back_inserter(secondary_stream_list),
