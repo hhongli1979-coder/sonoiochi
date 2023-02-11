@@ -196,19 +196,23 @@ void ForwardExecutor::RunAsyncFunc(const FrontendOpRunInfoPtr &op_run_info) {
       MS_EXCEPTION_IF_NULL(stub_wrapper);
       MS_EXCEPTION_IF_NULL(stub_wrapper->stub_node_);
       stub_wrapper->stub_node_->value = value;
+      MS_LOG(DEBUG) << "Update StubNode value:" << output_value->ToString();
 
       if (!utils::isa<tensor::Tensor>(value)) {
         MS_LOG(ERROR) << "Not support value type " << value->ToString();
       }
     }
-  } else {
+  } else if (utils::isa<tensor::Tensor>(output_value)) {
     if (stub_outputs.size() != 1) {
-      MS_LOG(EXCEPTION) << "stub_outputs is " << stub_outputs.size();
+      MS_LOG(EXCEPTION) << "stub_outputs size is " << stub_outputs.size();
     }
     auto stub_wrapper = utils::cast<StubWrapperPtr>(stub_outputs[0]);
     MS_EXCEPTION_IF_NULL(stub_wrapper);
     MS_EXCEPTION_IF_NULL(stub_wrapper->stub_node_);
     stub_wrapper->stub_node_->value = output_value;
+    MS_LOG(DEBUG) << "Update StubNode value:" << output_value->ToString();
+  } else {
+    MS_LOG(INFO) << "Not update StubNode value:" << output_value->ToString();
   }
 
   if (!op_run_info->grad_flag) {
