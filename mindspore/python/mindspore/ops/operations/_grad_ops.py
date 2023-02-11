@@ -20,13 +20,12 @@ from __future__ import division
 from mindspore._checkparam import _check_3d_int_or_tuple
 from mindspore.ops.operations.nn_ops import _check_positive_int_or_tuple
 from mindspore.ops import signature as sig
-from mindspore.ops._utils import get_concat_offset
 from mindspore.ops.primitive import Primitive, PrimitiveWithInfer, prim_attr_register
 import mindspore.context as context
 from mindspore._checkparam import Validator as validator, Rel
 from mindspore.common import dtype as mstype
 from mindspore.communication.management import GlobalComm
-from mindspore.common._utils import is_shape_unknown, is_dim_unknown
+from mindspore.common._utils import is_shape_unknown
 
 
 class SparseFillEmptyRowsGrad(Primitive):
@@ -228,62 +227,16 @@ class LuUnpackGrad(Primitive):
         self.add_prim_attr("cust_aicpu", self.name)
 
 
-class ConcatOffset(PrimitiveWithInfer):
+class ConcatOffset(Primitive):
     """primitive for computing Concat's gradient."""
 
     @prim_attr_register
     def __init__(self, N=2, axis=0):
         """Initialize ConcatOffset"""
-
-    def __infer__(self, input_x):
-        axis = self.axis
-        x_shp = input_x['shape']
-        x_type = input_x['dtype']
-        self.add_prim_attr('T', x_type[0].element_type())
-
-        # input_x is dynamic rank
-        rank = -1
-        is_dyn_rank = False
-        for _, sh in enumerate(x_shp):
-            if is_dim_unknown(sh):
-                is_dyn_rank = True
-            else:
-                rank = len(sh)
-        if is_dyn_rank:
-            return {
-                'shape': [len(x_shp), rank],
-                'dtype': mstype.int64,
-                'value': None
-            }
-
-        # if the dimension of input_x on the axis is dynamic
-        if axis < -rank or axis >= rank:
-            raise ValueError("For 'ConcatOffset', 'axis' must be in range [{}, {}), but got {}"
-                             .format(-rank, rank, axis))
-        if axis < 0:
-            axis = axis + rank
-        for each in x_shp:
-            if each[axis] == -1:
-                return {
-                    'shape': [len(x_shp), len(x_shp[0])],
-                    'dtype': mstype.int64,
-                    'value': None
-                }
-
-        offset, _, axis = get_concat_offset(x_shp, x_type, axis, self.name)
-        offset_values = []
-        for i in range(len(x_shp)):
-            values = []
-            for j in range(len(x_shp[0])):
-                value = 0
-                if j == axis:
-                    value = offset[i]
-                values.append(value)
-            offset_values.append(tuple(values))
-        out = {'shape': None,
-               'dtype': None,
-               'value': tuple(offset_values)}
-        return out
+        validator.check_value_type("N", N, [int], self.name)
+        validator.check_value_type("axis", axis, [int], self.name)
+        self.add_prim_attr("N", N)
+        self.add_prim_attr("axis", axis)
 
 
 class Conv3DBackpropFilter(Primitive):
