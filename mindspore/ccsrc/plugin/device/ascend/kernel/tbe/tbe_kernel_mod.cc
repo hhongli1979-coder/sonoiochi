@@ -92,7 +92,7 @@ bool TbeKernelMod::Launch(const std::vector<mindspore::kernel::AddressPtr> &inpu
   AddressPtr overflow_address_ptr = GetOverflowAddress();
   if (overflow_address_ptr != nullptr) {
     runtimeargs.emplace_back(overflow_address_ptr->addr);
-    MS_LOG(DEBUG) << "Assign overflow memory for node " << cnode->fullname_with_scope() << ", addr is "
+    MS_LOG(ERROR) << "Assign overflow memory for node " << cnode->fullname_with_scope() << ", addr is "
                   << overflow_address_ptr->addr;
   }
 
@@ -154,7 +154,7 @@ std::vector<TaskInfoPtr> TbeKernelMod::GenTask(const std::vector<AddressPtr> &in
   AddressPtr overflow_address_ptr = GetOverflowAddress();
   if (overflow_address_ptr != nullptr) {
     workspace_addrs.emplace_back(overflow_address_ptr->addr);
-    MS_LOG(DEBUG) << "Assign overflow memory for node " << cnode->fullname_with_scope() << ", addr is "
+    MS_LOG(ERROR) << "Assign overflow memory for node " << cnode->fullname_with_scope() << ", addr is "
                   << overflow_address_ptr->addr;
   }
 
@@ -185,8 +185,9 @@ AddressPtr TbeKernelMod::GetOverflowAddress() {
   auto is_overflow = kernel_pack_.get()->kernel_json_info().global_workspace.is_overflow;
   if (is_overflow) {
     constexpr size_t size = 32;
+    MS_LOG(ERROR) << "tbe mem adaper " << &(device::ascend::AscendMemAdapter::GetInstance);
     auto overflow_memory_ptr =
-      device::ascend::AscendMemAdapter::GetInstance().MallocOverflowMem(anf_node_.lock()->cast<CNodePtr>());
+      device::ascend::AscendMemAdapter::GetInstance().MallocOverflowMem();
     MS_EXCEPTION_IF_NULL(overflow_memory_ptr);
     overflow_address_ptr = std::make_shared<kernel::Address>();
     overflow_address_ptr->addr = overflow_memory_ptr;

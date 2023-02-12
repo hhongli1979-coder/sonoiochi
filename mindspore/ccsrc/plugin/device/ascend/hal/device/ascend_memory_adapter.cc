@@ -182,12 +182,18 @@ uint8_t *AscendMemAdapter::MallocDynamicDevMem(size_t size, const std::string &t
   return memory_block_ptr;
 }
 
-uint8_t *AscendMemAdapter::MallocOverflowMem(const CNodePtr &kernel) {
+uint8_t *AscendMemAdapter::MallocOverflowMem() {
+  MS_LOG(ERROR) << "start MallocOverflowMem";
   std::lock_guard<std::mutex> locker(overflow_mutex_);
-  if (overflow_memory_info_map_.find(kGlobalOverflowWorkspace) != overflow_memory_info_map_.cend()) {
-    auto addr = overflow_memory_info_map_.find(kGlobalOverflowWorkspace);
-    return addr->second;
+  auto iter = overflow_memory_info_map_.find(kGlobalOverflowWorkspace);
+  if (iter != overflow_memory_info_map_.cend()) {
+    MS_LOG(ERROR) << "get overflow mem addr form map";
+    auto snd = iter->second;
+    MS_LOG(ERROR) << "generate the second";
+    MS_LOG(ERROR) << "get the overflow mem addr second " << &snd;
+    return snd;
   } else {
+    MS_LOG(ERROR) << "create new overflow mem addr";
     auto overflow_memory_ptr = MallocStaticDevMem(kOverflowAddrSize, "global overflow memory ptr");
     MS_EXCEPTION_IF_NULL(overflow_memory_ptr);
     (void)aclrtMemset(overflow_memory_ptr, kOverflowAddrSize, 0, kOverflowAddrSize);
