@@ -2540,29 +2540,29 @@ def atanh(x):
     return atanh_(x)
 
 
-def atan2(x, y):
+def atan2(input, other):
     r"""
-    Returns arctangent of x/y element-wise.
+    Returns arctangent of input/other element-wise.
 
     It returns :math:`\theta\ \in\ [-\pi, \pi]`
-    such that :math:`x = r*\sin(\theta), y = r*\cos(\theta)`, where :math:`r = \sqrt{x^2 + y^2}`.
+    such that :math:`input = r*\sin(\theta), other = r*\cos(\theta)`, where :math:`r = \sqrt{x^2 + y^2}`.
 
-    Args of `x` and `y` comply with the implicit type conversion rules to make the data types consistent.
+    Args of `input` and `other` comply with the implicit type conversion rules to make the data types consistent.
     If they have different data types, the lower precision data type will be converted to
     the relatively highest precision data type.
 
     Args:
-        x (Tensor): The input tensor.
+        input (Tensor): The input tensor.
             :math:`(N,*)` where :math:`*` means, any number of additional dimensions.
             The data type should be one of the following types: float16, float32, float64
-        y (Tensor): The input tensor. It has the same shape with `x`.
+        other (Tensor): The input tensor. It has the same shape with `input`.
 
     Returns:
-        Tensor, the shape is the same as the one after broadcasting,and the data type is same as `x`.
+        Tensor, the shape is the same as the one after broadcasting,and the data type is same as `input`.
 
     Raises:
-        TypeError: If `x` or `y` is not a Tensor.
-        RuntimeError: If the data type of `x` and `y` conversion of Parameter is required
+        TypeError: If `input` or `other` is not a Tensor.
+        RuntimeError: If the data type of `input` and `other` conversion of Parameter is required
                       when data type conversion of Parameter is not supported.
 
     Supported Platforms:
@@ -2576,7 +2576,7 @@ def atan2(x, y):
         [0.        0.7853982]
     """
     _atan2 = _get_cache_prim(P.Atan2)()
-    return _atan2(x, y)
+    return _atan2(input, other)
 
 
 def bitwise_and(x, y):

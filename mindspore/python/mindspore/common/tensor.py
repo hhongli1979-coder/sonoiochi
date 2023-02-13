@@ -4099,35 +4099,7 @@ class Tensor(Tensor_):
 
     def ne(self, other):
         r"""
-        Computes the non-equivalence of two tensors element-wise.
-
-        Note:
-            - Input tensor and `other` comply with the implicit type conversion rules to make the data
-              types consistent.
-            - The inputs must be two tensors or one tensor and one scalar.
-            - When the inputs are two tensors, the shapes of them could be broadcast.
-            - When the inputs are one tensor and one scalar, the scalar could only be a constant.
-            - Broadcasting is supported.
-
-        Args:
-            other (Union[Tensor, Number, bool]): The second input is a number or
-                a bool when the first input is a tensor or a tensor whose data type is number or bool.
-
-        Returns:
-            Tensor, the shape is the same as the one after broadcasting,and the data type is bool.
-
-        Raises:
-            TypeError: If input tensor and `other` is not one of the following: Tensor, Number, bool.
-            TypeError: If neither input tensor and `other` is a Tensor.
-
-        Supported Platforms:
-            ``Ascend`` ``GPU`` ``CPU``
-
-        Examples:
-            >>> x = Tensor(np.array([1, 2, 3]), mindspore.float32)
-            >>> output = x.ne(2.0)
-            >>> print(output)
-            [ True False  True]
+        For details, please refer to :func:`mindspore.ops.ne`.
         """
         self._init_check()
         return tensor_operator_registry.get('ne')(self, other)
@@ -4141,14 +4113,15 @@ class Tensor(Tensor_):
 
     def new_zeros(self, size, *, dtype=None):
         r"""
-        Return a tensor of `size` filled with zeros. By default, the returned tensor has the same dtype as `self`.
+        Returns a tensor whose shape is `size` and filled with zeros. By default, the returned tensor's dtype is
+            as the same as `self`.
 
         Args:
-            size (Union[int, tuple, list]): An int, list or tuple of integers defining the output shape.
+            size (Union[int, tuple, list]): An int, tuple, list of integers defining the output tensor's shape.
 
         Keyword Args:
-            dtype (mindspore.dtype, optional): The desired dtype of the output tensor. If None, same dtype as `self`.
-                Default: None.
+            dtype (mindspore.dtype, optional): The output tensor's desired dtype. If None, the output tensor's dtype
+                is as the same as `self`. Default: None.
 
         Returns:
             Tensor, the shape and dtype is defined above and filled with zeros.
@@ -4175,14 +4148,15 @@ class Tensor(Tensor_):
 
     def new_ones(self, size, *, dtype=None):
         r"""
-        Return a tensor of `size` filled with ones. By default, the returned tensor has the same dtype as `self`.
+        Returns a tensor whose shape is `size` and filled with ones. By default, the returned tensor's dtype is
+            as the same as `self`.
 
         Args:
-            size (Union[int, tuple, list]): An int, list or tuple of integers defining the output shape.
+            size (Union[int, tuple, list]): An int, tuple, list of integers defining the output tensor's shape.
 
         Keyword Args:
-            dtype (mindspore.dtype, optional): The desired dtype of the output tensor. Default: if None, same dtype as
-                `self`.
+            dtype (mindspore.dtype, optional): The output tensor's desired dtype. If None, the output tensor's dtype
+                is as the same as `self`. Default: None.
 
         Returns:
             Tensor, the shape and dtype is defined above and filled with ones.
