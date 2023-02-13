@@ -258,18 +258,6 @@ def vm_impl_conv2d_backprop_filter(self):
     return vm_impl
 
 
-@vm_impl_getters.register(G.FlattenGrad)
-def vm_impl_flatten_grad(self):
-    """Generate vm_impl function for FlattenGrad"""
-
-    def vm_impl(dout, x):
-        dout = dout.asnumpy()
-        dout = vm.flatten_grad(dout, x)
-        return Tensor(dout)
-
-    return vm_impl
-
-
 @vm_impl_getters.register(P.BiasAdd)
 def vm_impl_bias_add(self):
     """Generate vm_impl function for BiasAdd"""

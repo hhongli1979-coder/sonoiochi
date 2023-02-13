@@ -22,7 +22,6 @@
 
 using mindspore::schema::PrimitiveType_ExpandDims;
 using mindspore::schema::PrimitiveType_Flatten;
-using mindspore::schema::PrimitiveType_FlattenGrad;
 using mindspore::schema::PrimitiveType_Reshape;
 using mindspore::schema::PrimitiveType_Squeeze;
 using mindspore::schema::PrimitiveType_Unsqueeze;

@@ -183,7 +183,6 @@
 #include "ops/grad/de_conv2d_grad_filter.h"
 #include "ops/grad/div_grad.h"
 #include "ops/grad/dropout_grad.h"
-#include "ops/grad/flatten_grad.h"
 #include "ops/grad/group_conv2d_grad_input.h"
 #include "ops/grad/layer_norm_grad.h"
 #include "ops/grad/log_grad.h"
@@ -337,7 +336,6 @@ FUNC_MSOP2SCHEMAOP_DECLARE(FftImag)
 FUNC_MSOP2SCHEMAOP_DECLARE(FftReal)
 FUNC_MSOP2SCHEMAOP_DECLARE(Fill)
 FUNC_MSOP2SCHEMAOP_DECLARE(Flatten)
-FUNC_MSOP2SCHEMAOP_DECLARE(FlattenGrad)
 FUNC_MSOP2SCHEMAOP_DECLARE(Floor)
 FUNC_MSOP2SCHEMAOP_DECLARE(FloorDiv)
 FUNC_MSOP2SCHEMAOP_DECLARE(FloorMod)

@@ -246,8 +246,7 @@ void AscendKernelExecutor::PreprocessBeforeRunSingleOpGraph(const KernelGraphPtr
 
     // Save the nop_op that needs to be memcpy
     static mindspore::HashSet<std::string> nop_nodes = {prim::kPrimReshape->name(), prim::kPrimExpandDims->name(),
-                                                        prim::kPrimSqueeze->name(), prim::kPrimFlatten->name(),
-                                                        prim::kPrimFlattenGrad->name()};
+                                                        prim::kPrimSqueeze->name(), prim::kPrimFlatten->name()};
     // If the 2nd input of reshape is not a value node, then there are two inputs to select the host reshape operator
     bool is_host_reshape_op = false;
     if (op_name == prim::kPrimReshape->name()) {

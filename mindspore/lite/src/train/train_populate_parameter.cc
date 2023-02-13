@@ -644,8 +644,6 @@ void PopulateTrainParameters() {
                                                  lite::DefaultPopulateParameter, lite::SCHEMA_CUR);
   Registry SigmoidCrossEntropyWithLogitsGradRegistry(schema::PrimitiveType_SigmoidCrossEntropyWithLogitsGrad,
                                                      lite::DefaultPopulateParameter, lite::SCHEMA_CUR);
-  Registry FlattenGradParameterRegistry(schema::PrimitiveType_FlattenGrad, lite::DefaultPopulateParameter,
-                                        lite::SCHEMA_CUR);
   Registry StridedSliceGradParameterRegistry(schema::PrimitiveType_StridedSliceGrad, PopulateStridedSliceGradParameter,
                                              lite::SCHEMA_CUR);
   Registry SqrtGradParameterRegistry(schema::PrimitiveType_SqrtGrad, lite::DefaultPopulateParameter, lite::SCHEMA_CUR);

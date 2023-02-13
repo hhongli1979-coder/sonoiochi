@@ -23,7 +23,6 @@ namespace {
 constexpr size_t kMemcpyOutputsNum = 1;
 constexpr auto kReshape = "Reshape";
 constexpr auto kFlatten = "Flatten";
-constexpr auto kFlattenGrad = "FlattenGrad";
 constexpr auto kExpandDims = "ExpandDims";
 constexpr auto kSqueeze = "Squeeze";
 }  // namespace
@@ -112,8 +111,9 @@ std::vector<KernelAttr> MemcpyCpuKernelMod::common_two_valid_types_with_bool_com
 
 std::vector<KernelAttr> MemcpyCpuKernelMod::GetOpSupport() {
   static std::map<std::string, std::vector<KernelAttr>> support_list_map = {
-    {kReshape, common_two_valid_types_with_bool_complex_},     {kFlatten, common_valid_types_with_bool_complex_},
-    {kFlattenGrad, common_two_valid_types_with_bool_complex_}, {kExpandDims, common_two_valid_types_with_bool_complex_},
+    {kReshape, common_two_valid_types_with_bool_complex_},
+    {kFlatten, common_valid_types_with_bool_complex_},
+    {kExpandDims, common_two_valid_types_with_bool_complex_},
     {kSqueeze, common_valid_types_with_bool_complex_},
   };
 
@@ -127,8 +127,6 @@ MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeCpuKernelMod, Reshape,
                                  []() { return std::make_shared<MemcpyCpuKernelMod>(kReshape); });
 MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeCpuKernelMod, Flatten,
                                  []() { return std::make_shared<MemcpyCpuKernelMod>(kFlatten); });
-MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeCpuKernelMod, FlattenGrad,
-                                 []() { return std::make_shared<MemcpyCpuKernelMod>(kFlattenGrad); });
 MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeCpuKernelMod, ExpandDims,
                                  []() { return std::make_shared<MemcpyCpuKernelMod>(kExpandDims); });
 MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeCpuKernelMod, Squeeze,

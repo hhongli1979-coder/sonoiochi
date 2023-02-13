@@ -338,7 +338,6 @@ constexpr auto kFillV2OpName = "FillV2";
 constexpr auto kFillV2DOpName = "FillV2D";
 constexpr auto kFSEDecodeOpName = "FSEDecode";
 constexpr auto kFive2FourOpName = "Five2Four";
-constexpr auto kFlattenGradOpName = "FlattenGrad";
 constexpr auto kFloorDivOpName = "FloorDiv";
 constexpr auto kFminOpName = "Fmin";
 constexpr auto kFmaxOpName = "Fmax";

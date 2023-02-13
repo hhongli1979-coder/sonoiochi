@@ -594,22 +594,6 @@ class DropoutGrad(Primitive):
         self.keep_prob = validator.check_float_range(keep_prob, 0, 1, Rel.INC_RIGHT, "keep_prob", self.name)
 
 
-class FlattenGrad(PrimitiveWithInfer):
-    """Performs gradients of Flatten."""
-
-    @prim_attr_register
-    def __init__(self):
-        self.init_prim_io_names(inputs=['x', 'shape'], outputs=['output'])
-
-    def __infer__(self, *args):
-        out = {
-            'value': None,
-            'shape': args[1]['value'],
-            'dtype': args[0]['dtype'],
-        }
-        return out
-
-
 class InstanceNormGrad(PrimitiveWithInfer):
     """Gradients of InstanceNorm operation."""
 
