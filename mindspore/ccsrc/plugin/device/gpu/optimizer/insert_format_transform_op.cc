@@ -129,9 +129,11 @@ CNodePtr InsertTransposeOp(const FuncGraphPtr &graph, const AnfNodePtr &node, co
   auto transpose_op = graph->NewCNode(transpose_input);
   MS_EXCEPTION_IF_NULL(transpose_op);
   // 3.Set the output info of transpose.
-  auto transpose_type = {common::AnfAlgo::GetPrevNodeOutputInferDataType(used_node, used_node_index)};
-  auto base_shape = common::AnfAlgo::GetPrevNodeOutputDetailShape(used_node, used_node_index);
-  common::AnfAlgo::SetOutputTypeAndDetailShape(transpose_type, {base_shape}, transpose_op.get());
+  AbstractBasePtrList args_list;
+  const size_t kSecondInputIdx = 2;
+  (void)args_list.emplace_back(node->abstract());
+  (void)args_list.emplace_back(transpose_input[kSecondInputIdx]->abstract());
+  CppInferShape(transpose_prim, args_list, transpose_op);
 
   // 4. Set the new edge of transpose op.
   FuncGraphManagerPtr manager = graph->manager();
