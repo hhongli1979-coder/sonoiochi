@@ -27,6 +27,7 @@
 #include "src/common/version_manager.h"
 #include "src/common/utils.h"
 #include "src/common/log_util.h"
+#include "ops/base_operator.h"
 
 namespace mindspore {
 namespace lite {
@@ -34,12 +35,20 @@ constexpr int kOffsetTwo = 2;
 constexpr int kOffsetThree = 3;
 constexpr size_t kMinShapeSizeTwo = 2;
 constexpr size_t kMinShapeSizeFour = 4;
+using OpParameterPtr = std::shared_ptr<OpParameter>;
+using BaseOperatorPtr = std::shared_ptr<mindspore::ops::BaseOperator>;
 typedef OpParameter *(*ParameterGen)(const void *prim);
+typedef OpParameterPtr (*ParameterPtrGen)(const BaseOperatorPtr &base_operator);
 
 static const std::vector<schema::PrimitiveType> string_op = {
   schema::PrimitiveType_CustomExtractFeatures, schema::PrimitiveType_CustomNormalize,
   schema::PrimitiveType_CustomPredict,         schema::PrimitiveType_HashtableLookup,
   schema::PrimitiveType_LshProjection,         schema::PrimitiveType_SkipGram};
+
+static std::map<std::string, schema::PrimitiveType> OpNameWithPrimitiveType = {
+  {"Assert", schema::PrimitiveType_Assert},
+  {"Add", schema::PrimitiveType_AddFusion}
+};
 
 class PopulateRegistry {
  public:
@@ -47,6 +56,10 @@ class PopulateRegistry {
 
   void InsertParameterMap(int type, ParameterGen creator, int version) {
     parameters_[GenPrimVersionKey(type, version)] = creator;
+  }
+
+  void InsertOperatorParameterMap(const std::string &name, ParameterPtrGen creator) {
+    op_parameters_[name] = creator;
   }
 
   ParameterGen GetParameterCreator(int type, int version) {
@@ -67,9 +80,19 @@ class PopulateRegistry {
     return param_creator;
   }
 
+  ParameterPtrGen GetParameterPtrCreator(const std::string &name) {
+    auto iter = op_parameters_.find(name);
+    if (iter == op_parameters_.end()) {
+       MS_LOG(ERROR) << "Unsupported op in creator " << name;
+       return nullptr;
+    }
+    return iter->second;
+  }
+
  protected:
   // key:type * 1000 + schema_version
   std::map<int, ParameterGen> parameters_;
+  std::map<std::string, ParameterPtrGen> op_parameters_;
 };
 
 class Registry {
@@ -77,11 +100,18 @@ class Registry {
   Registry(int primitive_type, ParameterGen creator, int version) noexcept {
     PopulateRegistry::GetInstance()->InsertParameterMap(primitive_type, creator, version);
   }
+  Registry(std::string name, ParameterPtrGen creator) noexcept {
+    PopulateRegistry::GetInstance()->InsertOperatorParameterMap(name, creator);
+  }
+
   ~Registry() = default;
 };
 
 #define REG_POPULATE(primitive_type, creator, version) \
   static Registry g_##primitive_type##version(primitive_type, creator, version);
+
+#define REG_OPERATOR_POPULATE(name, creator) \
+  static Registry g_##creator(name, creator);
 
 }  // namespace lite
 }  // namespace mindspore

@@ -67,7 +67,7 @@ inline lite::QuantizationType A2L_ConvertQT(mindspore::QuantizationType qt) {
   return lite::QT_DEFAULT;
 }
 
-Status A2L_ConvertConfig(const TrainCfg *a_train_cfg, lite::TrainCfg *l_train_cfg);
+Status A2L_ConvertConfig(const lite::TrainCfg *a_train_cfg, lite::TrainCfg *l_train_cfg);
 }  // namespace mindspore
 
 #endif  // MINDSPORE_LITE_SRC_RUNTIME_CXX_API_CONVERTERS_H_
