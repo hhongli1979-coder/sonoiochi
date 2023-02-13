@@ -1310,21 +1310,21 @@ EvalResultPtr InterpretGetAttrNode(const AbstractBasePtrList &args_abs_list, con
   MS_EXCEPTION_IF_NULL(cnode);
   auto fg = cnode->func_graph();
 
+  constexpr auto debug_recursive_level = 2;
   const auto &debug_info = trace::GetSourceCodeDebugInfo(out_conf->node()->debug_info());
   const auto &location = debug_info->location();
   if (location == nullptr) {
-    MS_LOG(WARNING) << "Location info is null, node: " << out_conf->node()->DebugString();
+    MS_LOG(WARNING) << "Location info is null, node: " << out_conf->node()->DebugString(debug_recursive_level);
     return nullptr;
   }
   const auto expr = location->expr_src();
   if (expr.empty()) {
-    MS_LOG(WARNING) << "Location's expr is empty, node: " << out_conf->node()->DebugString();
+    MS_LOG(WARNING) << "Location's expr is empty, node: " << out_conf->node()->DebugString(debug_recursive_level);
     return nullptr;
   }
   auto owner_abs = args_abs_list[0];
   auto owner_value = owner_abs->BuildValue();
   auto owner_node = cnode->input(1);
-  constexpr auto debug_recursive_level = 2;
   MS_LOG(DEBUG) << "expr: " << expr << ", for node: " << out_conf->node()->DebugString(debug_recursive_level)
                 << ", owner_value: " << owner_value->ToString();
   if (owner_value->isa<parse::InterpretedObject>()) {
@@ -1372,7 +1372,7 @@ EvalResultPtr InterpretGetAttrNode(const AbstractBasePtrList &args_abs_list, con
   const auto getattr_node = fg->NewCNode(
     {NewValueNode(prim::kPrimPyExecute), NewValueNode(script_getattr_str), NewValueNode(key_tuple), value_tuple_node});
   getattr_node->set_debug_info(cnode->debug_info());
-  MS_LOG(DEBUG) << "getattr_node: " << getattr_node->DebugString();
+  MS_LOG(DEBUG) << "getattr_node: " << getattr_node->DebugString(debug_recursive_level);
 
   fg->ReplaceInOrder(cnode, getattr_node);
   auto eng = out_conf->engine();
@@ -1691,6 +1691,37 @@ EvalResultPtr GetEvaluatedValueForAdapterTensorAttrOrMethod(const AnalysisEngine
   return StaticGetterInferred(converted_value, data_conf, out_conf, require_type);
 }
 
+bool IsPyExecuteCNodeData(const AbstractBasePtr &data_abstract) {
+  if (data_abstract->has_user_data("__py_execute_cnode_flag__")) {
+    return true;
+  }
+  return false;
+}
+
+void CheckObjAttrValid(const TypePtr &data_type, const std::string &item_name, const AbstractBasePtr &data_args) {
+  // Check if the obj's attr is invalid or decoratored by @jit_forbidden_register
+  std::string data_type_str = TypeIdLabel(data_type->type_id());
+  if (data_args->isa<AbstractRefTensor>()) {
+    data_type_str = "Parameter";
+  }
+  py::module mod1 = python_adapter::GetPyModule(parse::PYTHON_MOD_PARSE_MODULE);
+  py::object obj_define = python_adapter::CallPyModFn(mod1, parse::PYTHON_MOD_GET_OBJ_DEFINED, data_type_str);
+  if (py::isinstance<py::none>(obj_define)) {
+    return;
+  }
+  py::module mod2 = python_adapter::GetPyModule(parse::PYTHON_MOD_MODULE);
+  auto is_jit_forbidden_method =
+    python_adapter::CallPyModFn(mod2, parse::PYTHON_MOD_IS_INVALID_METHOD, obj_define, data_type_str, item_name);
+  if (py::cast<bool>(is_jit_forbidden_method)) {
+    MS_LOG(EXCEPTION) << "Failed to compile in GRAPH_MODE because the '" << data_type_str << "' object's method '"
+                      << item_name << "' is not supported in 'construct' or function with @jit decorator. "
+                      << "Try to use the '" << data_type_str << "." << item_name << "' externally "
+                      << "such as initialized in the method '__init__' before assigning"
+                      << ".\nFor more details, please refer to "
+                      << "https://www.mindspore.cn/docs/zh-CN/master/design/dynamic_graph_and_static_graph.html \n";
+  }
+}
+
 EvalResultPtr GetEvaluatedValueForBuiltinTypeAttrOrMethod(const AnalysisEnginePtr &engine,
                                                           const AbstractBasePtrList &args_abs_list,
                                                           const ConfigPtr &data_conf,
@@ -1723,9 +1754,14 @@ EvalResultPtr GetEvaluatedValueForBuiltinTypeAttrOrMethod(const AnalysisEnginePt
           MS_EXCEPTION(AttributeError) << data_type->ToString() << " object has no attribute: " << item_name;
         }
 
+        constexpr auto recursive_level = 3;
+        CheckObjAttrValid(data_type, item_name, data_args);
         MS_LOG(DEBUG) << "Evaluate " << data_type->ToString() << " attribute: " << item_name
-                      << ".\nnode: " << out_conf->node()->DebugString() << "\n"
+                      << ".\nnode: " << out_conf->node()->DebugString(recursive_level) << "\n"
                       << trace::GetDebugInfo(out_conf->node()->debug_info());
+        if (!IsPyExecuteCNodeData(data_args)) {  // Not check if the data is PyExecute CNode.
+          CheckObjAttrValid(data_type, item_name, data_args);
+        }
         auto res = InterpretGetAttrNode(args_abs_list, out_conf);
         if (res == nullptr) {
           MS_EXCEPTION(AttributeError) << data_type->ToString() << " object has no attribute: " << item_name;
@@ -1850,7 +1886,7 @@ EvalResultPtr StaticGetter(const AnalysisEnginePtr &engine, const AbstractBasePt
   }
 
   constexpr auto max_args_size = 3;
-  if (args_abs_list.size() == max_args_size) {
+  if (!support_fallback_runtime && args_abs_list.size() == max_args_size) {
     constexpr size_t default_index = 2;
     auto default_args = args_abs_list[default_index];
     if (default_args->isa<abstract::AbstractScalar>()) {
@@ -1876,7 +1912,8 @@ EvalResultPtr StaticGetter(const AnalysisEnginePtr &engine, const AbstractBasePt
   }
   // Try to search method map, if not found, the data_type should be External type.
   TypePtr data_type = data_args->BuildType();
-  if (pipeline::Resource::IsTypeInBuiltInMap(data_type->type_id())) {
+  // Not check if the data is PyExecute CNode, since its Tensor output is pseud.
+  if (!IsPyExecuteCNodeData(data_args) && pipeline::Resource::IsTypeInBuiltInMap(data_type->type_id())) {
     return GetEvaluatedValueForBuiltinTypeAttrOrMethod(engine, args_abs_list, data_conf, out_conf);
   }
   return GetEvaluatedValueForNameSpace(args_abs_list, out_conf);
@@ -2039,6 +2076,8 @@ EvalResultPtr PyExecuteEvaluator::EvalPrim(const AnalysisEnginePtr &, const Abst
     shape = std::make_shared<Shape>(shp);
   }
   AbstractBasePtr res = std::make_shared<AbstractTensor>(type, shape);
+  // User data '__py_execute_cnode_flag__' is used by 'IsPyExecuteCNodeData' to check forward PyExecute CNode.
+  res->set_user_data("__py_execute_cnode_flag__", std::make_shared<bool>(true));
   auto infer_result = std::make_shared<EvalResult>(res, std::make_shared<AttrValueMap>());
   evaluator_cache_mgr_->SetValue(args_abs_list, infer_result);
   return infer_result;
