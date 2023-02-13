@@ -19,8 +19,8 @@ import mindspore as ms
 
 
 class Tensor(ms.Tensor):
-    def __init__(self, input_data=None, dtype=None, shape=None, init=None, inner=False):
-        super(Tensor, self).__init__(input_data=input_data, dtype=dtype, shape=shape, init=init)
+    def __init__(self, input_data=None, dtype=None, shape=None, init=None, inner=False, internal=False):
+        super(Tensor, self).__init__(input_data=input_data, dtype=dtype, shape=shape, init=init, internal=internal)
 
     @property
     def attr(self):
