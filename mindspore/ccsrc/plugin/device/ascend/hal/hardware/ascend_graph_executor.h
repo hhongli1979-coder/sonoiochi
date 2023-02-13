@@ -41,7 +41,6 @@ class AscendGraphExecutor : public GraphExecutor {
   // Launch graph, device such as Ascend support the whole graph sink to the device executing.
   bool RunGraph(const FuncGraphPtr &graph, const std::vector<tensor::Tensor> &inputs,
                 std::vector<tensor::Tensor> *outputs, const std::map<string, string> &compile_options) override;
-  AddressPtr GetOverflowAddress();
   // Adjust kernel graph before run graph, used in Graph Mode.
   void PreprocessBeforeRun(const KernelGraphPtr &graph) const;
 
