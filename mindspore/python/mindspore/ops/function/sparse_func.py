@@ -147,6 +147,8 @@ def csr_div(x, y):
     if is_scalar(y):
         if y.ndim > x.ndim:
             raise_value_error("dense tensor cannot broadcast to the sparse tensor.")
+        if y.sum() == 0:
+            raise_value_error("y is zero, can't divide by zero")
         return (x.values / y).reshape(x.values.shape)
     return _csr_ops.CSRDiv()(x.indptr, x.indices, x.values, x.shape, y)
 
