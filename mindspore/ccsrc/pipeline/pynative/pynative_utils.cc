@@ -651,7 +651,12 @@ void DataConvert::GetInputTensor(const FrontendOpRunInfoPtr &op_run_info, const 
       continue;
     }
     // Mark tensors, common tensor data : 0, weight param: 1, valuenode(float_, int_): 2
-    ConvertValueToTensor(op_run_info, input_object, index, op_prim);
+    if (input_object->isa<StubNode>()) {
+      auto real_value = input_object->cast<StubNodePtr>()->value();
+      ConvertValueToTensor(op_run_info, real_value, index, op_prim);
+    } else {
+      ConvertValueToTensor(op_run_info, input_object, index, op_prim);
+    }
     // -1 indicates input_object is not a dynInput
     if (op_prim->HasAttr(kAttrDynInputSizes)) {
       if (!MsContext::GetInstance()->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_SYNCHRONIZE)) {

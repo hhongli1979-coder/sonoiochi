@@ -38,24 +38,35 @@ constexpr auto PY_ATTR_STUB = "stub";
 
 void RegPyNativeAsyncStub(const py::module *m);
 
-class StubNode {
+class MS_CORE_API StubNode : public Value {
  public:
   enum { TENSOR = 0, CSR_TENSOR, COO_TENSOR, ROW_TENSOR, TUPLE, SCALAR, NOT_SUPPORT };
-  StubNode() {}
-  ~StubNode() {}
+  StubNode() = default;
+  ~StubNode() override = default;
+
+  MS_DECLARE_PARENT(StubNode, Value);
+
+  bool operator==(const StubNode &stub_node) const;
+  bool operator==(const Value &rhs) const override;
+
   abstract::AbstractBasePtr abs;
-  ValuePtr value;
+  ValuePtr value() const;
+
+  void set_value(const ValuePtr &value) { value_ = value; }
 
   // Api for python StubTensor object
   py::object GetValue();
   py::object GetShape();
   py::object GetDtype();
 
+  abstract::AbstractBasePtr ToAbstract() override { return abs; }
+
   std::function<void()> callback_;
 
  private:
   ShapeVector GetShapeVector();
   TypePtr GetTypePtr();
+  ValuePtr value_;
 };
 using StubNodePtr = std::shared_ptr<StubNode>;
 
@@ -69,7 +80,8 @@ class StubOutConverter {
   std::function<void()> callback_;
 
  private:
-  py::object ConvertTensor(const abstract::AbstractTensorPtr &tensor_abs, VectorRef &stub_outputs, const ValuePtr &value);
+  py::object ConvertTensor(const abstract::AbstractTensorPtr &tensor_abs, VectorRef &stub_outputs,
+                           const ValuePtr &value);
   py::object ConvertScalar(const abstract::AbstractBasePtr &scalar_abs);
   py::object ConvertTuple(const abstract::AbstractTuplePtr &seq_abs, VectorRef &stub_outputs, const ValuePtr &value);
   py::object ConvertList(const abstract::AbstractListPtr &seq_abs, VectorRef &stub_outputs, const ValuePtr &value);

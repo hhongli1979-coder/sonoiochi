@@ -397,6 +397,7 @@ void CastOperation::SetTensorMixPrecisionCast(const FrontendOpRunInfoPtr &op_run
   MS_EXCEPTION_IF_NULL(op_run_info->op_prim);
   const auto &signature = op_run_info->op_prim->signatures();
   for (size_t i = 0; i < op_run_info->input_size; i++) {
+    // TODO StubNode
     const auto &v = op_run_info->input_value[i];
     auto sig = SignatureEnumRW::kRWDefault;
     if (!signature.empty()) {

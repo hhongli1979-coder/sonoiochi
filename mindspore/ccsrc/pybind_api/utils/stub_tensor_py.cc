@@ -46,8 +46,7 @@ TypePtr StubNode::GetTypePtr() {
 }
 
 py::object StubNode::GetValue() {
-  callback_();
-  return pynative::PyNativeAlgo::DataConvert::ValueToPyObj(value);
+  return pynative::PyNativeAlgo::DataConvert::ValueToPyObj(value());
 }
 
 py::object StubNode::GetShape() {
@@ -60,6 +59,30 @@ py::object StubNode::GetShape() {
 }
 
 py::object StubNode::GetDtype() { return py::cast(GetTypePtr()); }
+
+ValuePtr StubNode::value() const {
+  // todo
+  if (PyGILState_Check() != 0) {
+    py::gil_scoped_release gil_release;
+    callback_();
+  } else {
+    callback_();
+  }
+  MS_EXCEPTION_IF_NULL(value_);
+  return value_;
+}
+
+bool StubNode::operator==(const StubNode &stub_node) const {
+  return (&stub_node == this || (abs == stub_node.abs && value() == stub_node.value()));
+}
+
+bool StubNode::operator==(const Value &rhs) const {
+  if (rhs.isa<StubNode>()) {
+    auto &other_ = static_cast<const StubNode &>(rhs);
+    return *this == other_;
+  }
+  return false;
+}
 
 py::object StubOutConverter::Convert(const abstract::AbstractBasePtr &abs, VectorRef &stub_outputs,
                                      const ValuePtr &value) {

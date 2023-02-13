@@ -195,7 +195,7 @@ void ForwardExecutor::RunAsyncFunc(const FrontendOpRunInfoPtr &op_run_info) {
       auto stub_wrapper = utils::cast<StubWrapperPtr>(stub_vector[i]);
       MS_EXCEPTION_IF_NULL(stub_wrapper);
       MS_EXCEPTION_IF_NULL(stub_wrapper->stub_node_);
-      stub_wrapper->stub_node_->value = value;
+      stub_wrapper->stub_node_->set_value(value);
       MS_LOG(DEBUG) << "Update StubNode value:" << output_value->ToString();
 
       if (!utils::isa<tensor::Tensor>(value)) {
@@ -209,7 +209,7 @@ void ForwardExecutor::RunAsyncFunc(const FrontendOpRunInfoPtr &op_run_info) {
     auto stub_wrapper = utils::cast<StubWrapperPtr>(stub_outputs[0]);
     MS_EXCEPTION_IF_NULL(stub_wrapper);
     MS_EXCEPTION_IF_NULL(stub_wrapper->stub_node_);
-    stub_wrapper->stub_node_->value = output_value;
+    stub_wrapper->stub_node_->set_value(output_value);
     MS_LOG(DEBUG) << "Update StubNode value:" << output_value->ToString();
   } else {
     MS_LOG(INFO) << "Not update StubNode value:" << output_value->ToString();

@@ -693,13 +693,23 @@ tensor::TensorPtr PyTensorCast(const py::handle &obj) {
     return py::cast<tensor::TensorPtr>(obj);
   }
   auto stub = py::getattr(obj, stub::PY_ATTR_STUB).cast<StubNodePtr>();
-  // todo
-  if (PyGILState_Check() != 0) {
-    py::gil_scoped_release gil_release;
-    stub->callback_();
-  } else {
-    stub->callback_();
+  MS_EXCEPTION_IF_NULL(stub);
+  return stub->value()->cast<tensor::TensorPtr>();
+}
+
+ValuePtr PyStubNodeCast(const py::handle &obj) {
+  if (!py::isinstance<tensor::Tensor>(obj)) {
+    return nullptr;
   }
-  return stub->value->cast<tensor::TensorPtr>();
+  auto is_stub_tensor = py::hasattr(obj, stub::PY_ATTR_STUB);
+  if (!is_stub_tensor) {
+    return py::cast<tensor::TensorPtr>(obj);
+  }
+  auto stub_node = py::getattr(obj, stub::PY_ATTR_STUB);
+  auto is_stub_tensor_sync = !py::isinstance<StubNode>(stub_node);
+  if (is_stub_tensor_sync) {
+    return py::cast<tensor::TensorPtr>(obj);
+  }
+  return py::getattr(obj, stub::PY_ATTR_STUB).cast<StubNodePtr>();
 }
 }  // namespace mindspore
