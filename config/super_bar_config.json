@@ -32,6 +32,12 @@
     "Dilation2D": {
       "strides": "stride"
     },
+    "Dilation2DBackpropFilter": {
+      "strides": "stride"
+    },
+    "Dilation2DBackpropInput": {
+      "strides": "stride"
+    },
     "Conv3DTransposeD": {
       "pads": "pad_list",
       "data_format": "format"
@@ -269,6 +275,15 @@
     },
     "MaxPoolGrad": {
       "data_format": "NHWC"
+    },
+    "Dilation2D": {
+      "rates": "1,1,1,1"
+    },
+    "Dilation2DBackpropFilter": {
+      "rates": "1,1,1,1"
+    },
+    "Dilation2DBackpropInput": {
+      "rates": "1,1,1,1"
     },
     "ResizeNearestNeighborV2D": {
       "align_corners": "false",
