@@ -1087,7 +1087,7 @@ void KernelGraph::CacheGraphOutputToFrontNodeWithIndex(const std::vector<AnfNode
 }
 
 kernel::KernelObjectType GetTupleGetItemOutputKernelObjectType(const AnfNodePtr &node) {
-  auto tuple_get_item = node->cast<CNodePtr>();
+  auto tuple_get_item = utils::cast<CNodePtr>(node);
   auto kernel_with_index = common::AnfAlgo::GetPrevNodeOutput(tuple_get_item, 0);
   auto input_node = kernel_with_index.first;
   auto input_idx = kernel_with_index.second;
