@@ -18,19 +18,7 @@
 #include "ir/anf.h"
 
 namespace mindspore {
-std::string TraceInfo::GetActionBetweenNode(const DebugInfoPtr &info) const {
-  if (info == nullptr) {
-    return "";
-  }
-  std::string act_name = action_name();
-  if (debug_info() == nullptr) {
-    MS_LOG(EXCEPTION) << "Traced debug info is null";
-  }
-  if (debug_info() == info) {
-    return act_name;
-  } else if (debug_info()->trace_info() != nullptr) {
-    return act_name + debug_info()->trace_info()->GetActionBetweenNode(info);
-  }
-  return "Not in the traced info";
+std::string TraceLabelInfo::GetActionBetweenNode(const DebugInfoPtr &info) const {
+  MS_LOG(EXCEPTION) << "This is a deprecated function.";
 }
 }  // namespace mindspore

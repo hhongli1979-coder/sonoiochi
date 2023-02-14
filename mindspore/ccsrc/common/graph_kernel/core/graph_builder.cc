@@ -267,7 +267,7 @@ std::tuple<FuncGraphPtr, AnfNodePtrList, AnfNodePtrList> BuildGraphFromNodes(con
   FuncGraphPtr fg = nullptr;
   {
     // limit the lifetime of guard.
-    TraceGuard guard(std::make_shared<TraceSegmentTransform>(nodes[0]->cast<CNodePtr>()->func_graph()->debug_info()));
+    TraceGuard guard(nodes[0]->func_graph()->debug_info()->DebugInfoCopy(std::make_shared<TraceSegmentTransform>());
     fg = std::make_shared<FuncGraph>();
   }
   AnfNodePtrList input_list;
