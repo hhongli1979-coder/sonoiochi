@@ -495,7 +495,7 @@ AnfNodePtr ResolveSymbol(const FuncGraphManagerPtr &manager, const NameSpacePtr 
   if (manager == nullptr) {
     MS_LOG(EXCEPTION) << "Manager is nullptr.";
   }
-  TraceGuard trace_guard(std::make_shared<TraceResolve>(node->debug_info()));
+  UpdateTraceGuard trace_guard(node->debug_info()->DebugInfoCopy()->AppendTraceLabel(std::make_shared<TraceResolve>()));
   auto obj = GetSymbolObject(name_space, symbol, node);
   AnfNodePtr resolved_node = ResolveObjectAndAddToManager(manager, obj, node);
   return resolved_node;
@@ -511,7 +511,8 @@ AnfNodePtr ResolveCellWithAttr(const FuncGraphManagerPtr &manager, const py::obj
     MS_LOG(EXCEPTION) << "Manager is nullptr.";
   }
   MS_LOG(DEBUG) << "obj: " << py::str(obj) << ", attr: " << attr->ToString();
-  TraceGuard trace_guard(std::make_shared<TraceResolve>(get_attr_node->debug_info()));
+  UpdateTraceGuard trace_guard(
+    get_attr_node->debug_info()->DebugInfoCopy()->AppendTraceLabel(std::make_shared<TraceResolve>()));
   if (!data_converter::IsCellInstance(obj)) {
     AnfNodePtr resolved_node = ResolveObjectAndAddToManager(manager, obj, resolve_node);
     AnfNodePtrList inputs = {NewValueNode(prim::kPrimGetAttr), resolved_node, attr};
@@ -605,7 +606,7 @@ AnfNodePtr ResolveSymbolWithAttr(const FuncGraphManagerPtr &manager, const AnfNo
 py::object GetObjectFromSequence(const NameSpacePtr &name_space, const SymbolPtr &symbol, const AnfNodePtr &node,
                                  const AnfNodePtr &index_node) {
   MS_EXCEPTION_IF_NULL(node);
-  TraceGuard trace_guard(std::make_shared<TraceResolve>(node->debug_info()));
+  UpdateTraceGuard trace_guard(node->debug_info()->DebugInfoCopy()->AppendTraceLabel(std::make_shared<TraceResolve>()));
   py::object obj = GetSymbolObject(name_space, symbol, node);
   // If obj is nn.CellList, convert it to sequence.
   py::module mod = python_adapter::GetPyModule(PYTHON_MOD_PARSE_MODULE);
@@ -705,7 +706,8 @@ AnfNodePtr ResolveMsClassWithAttr(const FuncGraphManagerPtr &manager, const py::
   MS_EXCEPTION_IF_NULL(manager);
   MS_EXCEPTION_IF_NULL(get_attr_node);
   MS_LOG(DEBUG) << "Resolve ms_class obj (" << py::str(cls_obj) << ") with attr " << attr << ".";
-  TraceGuard trace_guard(std::make_shared<TraceResolve>(get_attr_node->debug_info()));
+  UpdateTraceGuard trace_guard(
+    get_attr_node->debug_info()->DebugInfoCopy()->AppendTraceLabel(std::make_shared<TraceResolve>()));
 
   constexpr size_t prefix_index = 0;
   std::vector<std::string> support_attr{"__enter__", "__exit__"};

@@ -197,9 +197,12 @@ AnfNodePtr FunctionBlock::ReadVariable(const std::string &var_name) {
     }
   }
   // If have more than one predecessor blocks then build a phi node.
-  auto debug_info = std::make_shared<NodeDebugInfo>();
-  debug_info->set_name(var_name);
-  TraceGuard guard(std::make_shared<TracePhi>(debug_info));
+//  auto debug_info = std::make_shared<NodeDebugInfo>();
+//  debug_info->set_name(var_name);
+//  debug_info->set_location(func_graph()->debug_info()->location());
+//  BuildTraceGuard guard(debug_info->AppendTraceLabel(std::make_shared<TracePhi>()));
+  BuildTraceGuard location_guard(func_graph()->debug_info()->location());
+  BuildTraceGuard trace_label_guard(std::make_shared<TracePhi>());
   ParameterPtr phi_param = std::make_shared<Parameter>(func_graph());
   MS_LOG(DEBUG) << (func_graph_ ? func_graph_->ToString() : "FG(Null)") << " generate phi node "
                 << phi_param->ToString() << " for " << var_name;
@@ -238,7 +241,7 @@ AnfNodePtr FunctionBlock::ReadVariable(const std::string &var_name) {
 AnfNodePtr FunctionBlock::MakeResolveAstOp(const py::object &op) {
   auto ast = parser_.ast();
   MS_EXCEPTION_IF_NULL(ast);
-  TraceGuard trace_guard(parser_.GetLocation(op));
+  BuildTraceGuard trace_guard(parser_.GetLocation(op));
   py::tuple namespace_var = ast->CallParseModFunction(PYTHON_PARSE_GET_AST_NAMESPACE_SYMBOL, op);
   if (namespace_var.size() != 2) {
     MS_LOG(EXCEPTION) << "Resolve ast op failed, get namespace tuple size=" << namespace_var.size();
@@ -401,7 +404,7 @@ AnfNodePtr FunctionBlock::MakeInterpret(const std::string &script_text, const An
 // Add input for the block's phi parameter
 void FunctionBlock::SetPhiArgument(const ParameterPtr &phi) {
   MS_EXCEPTION_IF_NULL(phi);
-  TraceGuard trace_guard(std::make_shared<TraceResolve>(phi->debug_info()));
+  UpdateTraceGuard trace_guard(phi->debug_info()->DebugInfoCopy()->AppendTraceLabel(std::make_shared<TraceResolve>()));
   std::string var = phi_nodes_[phi];
   MS_LOG(DEBUG) << "graph " << (func_graph_ ? func_graph_->ToString() : "FG(Null)") << " set phi " << phi->ToString()
                 << " for var `" << var << "`";
@@ -507,7 +510,7 @@ CNodePtr FunctionBlock::ForceToBoolNode(const AnfNodePtr &cond) {
 
 CNodePtr FunctionBlock::ForceToWhileCond(const AnfNodePtr &cond) {
   MS_EXCEPTION_IF_NULL(cond);
-  TraceGuard trace_guard(std::make_shared<TraceForceWhileCond>(cond->debug_info()));
+  UpdateTraceGuard trace_guard(cond->debug_info()->DebugInfoCopy()->AppendTraceLabel(std::make_shared<TraceForceWhileCond>()));
   CNodePtr op_apply_node = func_graph_->NewCNodeInOrder({MakeResolveOperation("while_cond"), cond});
   return op_apply_node;
 }

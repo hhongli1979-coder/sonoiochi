@@ -80,7 +80,7 @@ bool CombineMomentumFusion::Run(const FuncGraphPtr &graph) {
         inputs.push_back(common::AnfAlgo::GetInputNode(cnode, i));
       }
     }
-    TraceGuard guard(std::make_shared<TraceOpt>(momentums[0]->debug_info()));
+    UpdateTraceGuard guard(momentums[0]->debug_info()->DebugInfoCopy()->AppendTraceLabel(std::make_shared<TraceOpt>()));
     auto combine_mom = graph->NewCNode(inputs);
     auto kernel_info = std::make_shared<device::KernelInfo>();
     MS_EXCEPTION_IF_NULL(combine_mom);

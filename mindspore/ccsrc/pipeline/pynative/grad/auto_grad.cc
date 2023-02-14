@@ -326,7 +326,7 @@ AutoGradCellImpl::AutoGradCellImpl(const AnfNodePtrList &cell_inputs, const std:
     weights_used_in_graph_.reserve(estimate_element_num);
   }
   for (size_t i = 0; i < cell_inputs.size(); ++i) {
-    TraceGuard trace_guard(std::make_shared<TraceCopy>(cell_inputs[i]->debug_info()));
+    UpdateTraceGuard trace_guard(cell_inputs[i]->debug_info()->DebugInfoCopy()->AppendTraceLabel(std::make_shared<TraceCopy>()));
     auto parameter = ad_param()->tape_->add_parameter();
     parameter->set_abstract(abs_list[i]);
     auto zeros_like_dout = BuildZerosLikeNode(ad_param()->tape_, input_param_values[i]);
@@ -1156,7 +1156,7 @@ void AutoGradCellImpl::SetSensAndWeights(const AnfNodePtrList &weights, bool has
   // Add weights parameter
   need_grad_weights_.clear();
   for (const auto &weight : weights) {
-    TraceGuard trace_guard(std::make_shared<TraceCopy>(weight->debug_info()));
+    UpdateTraceGuard trace_guard(weight->debug_info()->DebugInfoCopy()->AppendTraceLabel(std::make_shared<TraceCopy>()));
     auto t = pynative::PyNativeAlgo::Common::GetTensorFromParam(weight);
     (void)need_grad_weights_.emplace(t->id());
     auto p = ad_param()->tape_->add_parameter();

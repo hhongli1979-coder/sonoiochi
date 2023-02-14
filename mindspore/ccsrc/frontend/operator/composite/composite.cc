@@ -1157,7 +1157,8 @@ FuncGraphPtr GradOperation::GenerateFuncGraph(const AbstractBasePtrList &args_sp
 
   FuncGraphPtr grad_fg = nullptr;
   {
-    TraceGuard g(std::make_shared<TraceGradOperation>(forward_graph->debug_info()));
+    UpdateTraceGuard g(
+      forward_graph->debug_info()->DebugInfoCopy()->AppendTraceLabel(std::make_shared<TraceGradOperation>()));
     grad_fg = std::make_shared<FuncGraph>();
   }
   auto nparam = forward_graph->parameters().size();
@@ -1194,7 +1195,8 @@ FuncGraphPtr GradOperation::GenerateFuncGraph(const AbstractBasePtrList &args_sp
   // df is checked in GetGrad
   FuncGraphPtr k_child = nullptr;
   {
-    TraceGuard guard(std::make_shared<TraceGradOperation>(forward_graph->debug_info()));
+    UpdateTraceGuard guard(
+      forward_graph->debug_info()->DebugInfoCopy()->AppendTraceLabel(std::make_shared<TraceGradOperation>()));
     k_child = GetGrad(j, weights, position, forward_graph->parameters(),
                       forward_graph->has_flag("enable_tuple_grad_first"), is_weights_none);
   }
@@ -1364,7 +1366,8 @@ FuncGraphPtr VmapOperation::GenerateFuncGraph(const AbstractBasePtrList &args_sp
 
   FuncGraphPtr vmap_fg = nullptr;
   {
-    TraceGuard guard(std::make_shared<TraceVmapOperation>(origin_graph_info));
+    UpdateTraceGuard guard(
+      origin_graph_info->DebugInfoCopy()->AppendTraceLabel(std::make_shared<TraceVmapOperation>()));
     vmap_fg = std::make_shared<FuncGraph>();
   }
 
@@ -1394,7 +1397,8 @@ FuncGraphPtr VmapOperation::GenerateFuncGraph(const AbstractBasePtrList &args_sp
 
   FuncGraphPtr vmap_child = nullptr;
   {
-    TraceGuard guard(std::make_shared<TraceVmapOperation>(origin_graph_info));
+    UpdateTraceGuard guard(
+      origin_graph_info->DebugInfoCopy()->AppendTraceLabel(std::make_shared<TraceVmapOperation>()));
     vmap_child = GetVmap(vmap, nparam);
   }
 
@@ -1463,7 +1467,8 @@ FuncGraphPtr TaylorOperation::GenerateFuncGraph(const AbstractBasePtrList &args_
   auto mark_taylor = grad_fg->NewCNodeInOrder(inputs);
   FuncGraphPtr k_child = nullptr;
   {
-    TraceGuard guard(std::make_shared<TraceGradOperation>(forward_graph->debug_info()));
+    UpdateTraceGuard guard(
+      forward_graph->debug_info()->DebugInfoCopy()->AppendTraceLabel(std::make_shared<TraceGradOperation>()));
     k_child = GetTaylorGrad(mark_taylor, forward_graph->parameters());
   }
   grad_fg->set_output(NewValueNode(k_child));
@@ -1685,7 +1690,7 @@ FuncGraphPtr Shard::GenerateFuncGraph(const AbstractBasePtrList &args_spec_list)
   origin_graph->set_flag(FUNC_GRAPH_FLAG_DEFER_INLINE, true);
   FuncGraphPtr shard_fg = nullptr;
   {
-    TraceGuard g(std::make_shared<TraceShard>(origin_graph->debug_info()));
+    UpdateTraceGuard g(origin_graph->debug_info()->DebugInfoCopy()->AppendTraceLabel(std::make_shared<TraceShard>()));
     shard_fg = std::make_shared<FuncGraph>();
   }
   // Create the debug info
@@ -1705,7 +1710,7 @@ FuncGraphPtr Shard::GenerateFuncGraph(const AbstractBasePtrList &args_spec_list)
 
   FuncGraphPtr shard_child = nullptr;
   {
-    TraceGuard guard(std::make_shared<TraceShard>(shard_fg->debug_info()));
+    UpdateTraceGuard guard(shard_fg->debug_info()->DebugInfoCopy()->AppendTraceLabel(std::make_shared<TraceShard>()));
     shard_child = GetShard(shard, origin_graph->parameters());
   }
   shard_fg->set_output(NewValueNode(shard_child));

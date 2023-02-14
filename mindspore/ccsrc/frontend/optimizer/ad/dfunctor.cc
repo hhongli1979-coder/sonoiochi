@@ -44,7 +44,7 @@ bool lift_fv_before_grad = true;
 DFunctor::DFunctor(const FuncGraphPtr &primal_graph, const pipeline::ResourceBasePtr &resources, bool is_top)
     : primal_graph_(primal_graph), resources_(resources), need_cut_(false), is_top_(is_top) {
   {
-    TraceGuard guard(std::make_shared<TraceGradFprop>(primal_graph->debug_info()));
+    UpdateTraceGuard guard(primal_graph->debug_info()->DebugInfoCopy()->AppendTraceLabel(std::make_shared<TraceGradFprop>()));
     k_graph_ = std::make_shared<FuncGraph>();
   }
   // To keep switch or switch_layer's inputs from being inlined
@@ -53,7 +53,7 @@ DFunctor::DFunctor(const FuncGraphPtr &primal_graph, const pipeline::ResourceBas
   k_graph_->set_stage(primal_graph->stage());
 
   {
-    TraceGuard guard(std::make_shared<TraceGradBprop>(primal_graph->debug_info()));
+    UpdateTraceGuard guard(primal_graph->debug_info()->DebugInfoCopy()->AppendTraceLabel(std::make_shared<TraceGradBprop>()));
     tape_ = std::make_shared<FuncGraph>();
   }
   tape_->set_stage(primal_graph->stage());
@@ -364,7 +364,7 @@ AdjointPtr DFunctor::MapMorphism(const AnfNodePtr &morph) {
   }
   CNodePtr k_app = nullptr;
   {
-    TraceGuard guard(std::make_shared<TraceGradFpropApp>(cnode_morph->debug_info()));
+    UpdateTraceGuard guard(cnode_morph->debug_info()->DebugInfoCopy()->AppendTraceLabel(std::make_shared<TraceGradFpropApp>()));
     k_app = k_graph_->NewCNode(inputs);
   }
   // Run in pynative mode, when @jit is used.
@@ -649,7 +649,7 @@ AnfNodePtr DFunctor::MapParameterToK(const AnfNodePtr &primal) {
   }
   ScopeGuard scope_guard(primal->scope());
   // Map Parameter to K
-  TraceGuard trace_guard(std::make_shared<TraceGradFprop>(primal->debug_info()));
+  UpdateTraceGuard trace_guard(primal->debug_info()->DebugInfoCopy()->AppendTraceLabel(std::make_shared<TraceGradFprop>()));
   auto ret = k_graph_->add_parameter();
   return ret;
 }

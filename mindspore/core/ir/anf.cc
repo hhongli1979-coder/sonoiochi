@@ -29,8 +29,26 @@
 #include "utils/ms_context.h"
 #include "utils/anf_utils.h"
 #include "mindspore/core/ops/core_ops.h"
+#include "utils/info.h"
 
 namespace mindspore {
+AnfNode::AnfNode(const FuncGraphPtr &func_graph)
+    : func_graph_(FuncGraphWeakPtr(func_graph)),
+      abstract_(nullptr),
+      fullname_with_scope_(""),
+      scope_(ScopeManager::GetInstance().GetCurrentScope()) {
+  auto top_context = TraceManager::CurrentContextInfo();
+  const auto top_debug_info = top_context->debug_info();
+  if (top_debug_info != nullptr) {
+    auto node_debug_info = std::dynamic_pointer_cast<NodeDebugInfo>(top_debug_info);
+    if (node_debug_info != nullptr) {
+      set_debug_info(node_debug_info);
+    }
+  }
+  // else create new debug info
+  set_debug_info(std::make_shared<NodeDebugInfo>());
+}
+
 const AbstractBasePtr &AnfNode::abstract() const {
   // cppcheck-suppress unreadVariable
   auto lock = AnfUtils::GetAbstractLock(this);

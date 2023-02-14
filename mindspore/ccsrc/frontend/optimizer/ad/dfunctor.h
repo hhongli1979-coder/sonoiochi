@@ -202,14 +202,12 @@ FuncGraphPtr KPrim::BpropToK(const T &primal, const FuncGraphPtr &bprop_fg, cons
 
   GraphDebugInfoPtr debug_info = nullptr;
   {
-    TraceGuard guard(std::make_shared<TraceCopy>(bprop_fg->debug_info()));
+    UpdateTraceGuard guard(bprop_fg->debug_info()->DebugInfoCopy()->AppendTraceLabel(std::make_shared<TraceCopy>()));
     debug_info = std::make_shared<GraphDebugInfo>();
   }
-  if (debug_info->trace_info() != nullptr && debug_info->trace_info()->debug_info() != nullptr) {
-    debug_info->trace_info()->debug_info()->set_name(primal->ToString());
-  }
+  debug_info->set_name(primal->ToString());
   cloned_bprop_fg->debug_info()->set_name("");
-  cloned_bprop_fg->debug_info()->set_trace_info(std::make_shared<TraceGradBprop>(debug_info));
+  cloned_bprop_fg->debug_info()->set_trace_label_info(std::make_shared<TraceGradBprop>());
 
   // Make sure (out, dout) provided.
   if (cloned_bprop_fg->parameters().size() < 2) {
@@ -225,7 +223,7 @@ FuncGraphPtr KPrim::BpropToK(const T &primal, const FuncGraphPtr &bprop_fg, cons
   {
     auto outer_debug_info = std::make_shared<GraphDebugInfo>();
     outer_debug_info->set_name(primal->ToString());
-    TraceGuard guard(std::make_shared<TraceGradFprop>(outer_debug_info));
+    UpdateTraceGuard guard(outer_debug_info->DebugInfoCopy()->AppendTraceLabel(std::make_shared<TraceGradFprop>()));
     outer = std::make_shared<FuncGraph>();
     (void)outer->transforms().emplace("primal", FuncGraphTransform(primal));
     outer->set_output(NewValueNode(kNone));
@@ -252,7 +250,8 @@ FuncGraphPtr KPrim::BpropToK(const T &primal, const FuncGraphPtr &bprop_fg, cons
   }
   CNodePtr out_value = nullptr;
   if (cnode != nullptr) {  // Set equiv debug info. for Primitive CNode out.
-    TraceGuard trace_guard(std::make_shared<TraceEquiv>(cnode->debug_info()));
+    UpdateTraceGuard trace_guard(
+      cnode->debug_info()->DebugInfoCopy()->AppendTraceLabel(std::make_shared<TraceEquiv>()));
     out_value = outer->NewCNode(transf_args);
     if constexpr (std::is_same<T, PrimitivePtr>::value) {
       out_value->CloneCNodeInfo(cnode);
@@ -262,7 +261,7 @@ FuncGraphPtr KPrim::BpropToK(const T &primal, const FuncGraphPtr &bprop_fg, cons
   }
   (void)mng->Replace(out_param, out_value);
 
-  TraceGuard guard(std::make_shared<TraceGradSens>(out_param->debug_info()));
+  UpdateTraceGuard guard(out_param->debug_info()->DebugInfoCopy()->AppendTraceLabel(std::make_shared<TraceGradSens>()));
   auto new_dout = cloned_bprop_fg->add_parameter();
   (void)mng->Replace(dout, new_dout);
   // We remove all parameters except new_dout.

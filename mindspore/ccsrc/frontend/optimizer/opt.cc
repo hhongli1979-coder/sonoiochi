@@ -106,7 +106,7 @@ static AnfNodePtr DoTransform(const OptimizerPtr &optimizer, const AnfNodePtr &n
   MS_EXCEPTION_IF_NULL(manager);
   bool is_match = substitution->predicate_(node);
   if (is_match) {
-    TraceGuard trace_guard(std::make_shared<TraceOpt>(node->debug_info()));
+    UpdateTraceGuard trace_guard(node->debug_info()->DebugInfoCopy()->AppendTraceLabel(std::make_shared<TraceOpt>()));
     ScopeGuard scope_guard(node->scope());
     auto res = (*substitution)(optimizer, node);
     if (res != nullptr && res != node) {

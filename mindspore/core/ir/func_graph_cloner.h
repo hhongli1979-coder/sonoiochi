@@ -59,8 +59,8 @@ class MS_CORE_API Cloner {
  public:
   explicit Cloner(const FuncGraphVector &func_graphs = {}, bool clone_all_valuenodes = false,
                   bool clone_all_child_graphs = true, bool clone_all_used_graphs = false,
-                  const TraceInfoPtr &relation = std::make_shared<TraceCopy>(),
-                  const TraceInfoPtr &target_relation = nullptr);
+                  const TraceLabelInfoPtr &relation = std::make_shared<TraceCopy>(),
+                  const TraceLabelInfoPtr &target_relation = nullptr);
   ~Cloner() = default;
   void AddClone(const FuncGraphPtr &func_graph, const FuncGraphPtr &target_func_graph = nullptr,
                 const AnfNodePtrList &params = {}, CloneType type = kBasic);
@@ -121,8 +121,8 @@ class MS_CORE_API Cloner {
   bool clone_all_valuenodes_;
   bool clone_all_child_graphs_;
   bool clone_all_used_graphs_;
-  TraceInfoPtr relation_;
-  TraceInfoPtr target_relation_;
+  TraceLabelInfoPtr relation_;
+  TraceLabelInfoPtr target_relation_;
   NodeToNodeMap repl_node_;
   mindspore::HashMap<FuncGraphPtr, FuncGraphPtr> repl_func_graph_;
   FuncGraphManagerPtr manager_;
@@ -143,10 +143,10 @@ MS_CORE_API AnfNodePtr InlineClone(const FuncGraphPtr &func_graph, const FuncGra
 MS_CORE_API FuncGraphPtr LiftingClone(const FuncGraphPtr &func_graph);
 MS_CORE_API FuncGraphVector LiftingCloneMulti(const FuncGraphVector &func_graphs);
 
-MS_CORE_API ClonerPtr SpecializerClone(const FuncGraphPtr &func_graph, const TraceInfoPtr &relation);
+MS_CORE_API ClonerPtr SpecializerClone(const FuncGraphPtr &func_graph, const TraceLabelInfoPtr &relation);
 
 MS_CORE_API FuncGraphPtr TransformableClone(const FuncGraphPtr &func_graph,
-                                            const TraceInfoPtr &relation = std::make_shared<TraceTransform>());
+                                            const TraceLabelInfoPtr &relation = std::make_shared<TraceTransform>());
 MS_CORE_API FuncGraphPtr BasicClone(const FuncGraphPtr &func_graph, bool clone_value_nodes = false,
                                     const UpdateInfoPtr update_info = nullptr);
 }  // namespace mindspore

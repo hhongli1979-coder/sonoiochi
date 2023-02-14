@@ -195,12 +195,12 @@ ParameterPtr KernelGraphUtils::CreateNewParameter(const AnfNodePtr &anf, KernelG
   if (param_value != nullptr) {
     new_parameter = param_value->parameter();
     if (new_parameter == nullptr) {
-      TraceGuard trace_guard(std::make_shared<TraceCopy>(anf->debug_info()));
+      UpdateTraceGuard trace_guard(anf->debug_info()->DebugInfoCopy()->AppendTraceLabel(std::make_shared<TraceCopy>()));
       new_parameter = graph->NewParameter(anf->cast<ParameterPtr>());
       param_value->set_parameter(new_parameter);
     }
   } else {
-    TraceGuard trace_guard(std::make_shared<TraceCopy>(anf->debug_info()));
+    UpdateTraceGuard trace_guard(anf->debug_info()->DebugInfoCopy()->AppendTraceLabel(std::make_shared<TraceCopy>()));
     new_parameter = graph->NewParameter(anf->cast<ParameterPtr>());
   }
 
@@ -247,7 +247,7 @@ ParameterPtr KernelGraphUtils::CreateNewParameterFromParameter(const AnfNodePtr 
     if (new_parameter != nullptr) {
       return new_parameter;
     }
-    TraceGuard trace_guard(std::make_shared<TraceCopy>(anf->debug_info()));
+    UpdateTraceGuard trace_guard(anf->debug_info()->DebugInfoCopy()->AppendTraceLabel(std::make_shared<TraceCopy>()));
     new_parameter = graph->NewParameter(anf->cast<ParameterPtr>());
     graph_inputs->push_back(new_parameter);
     valid_inputs->push_back(true);
@@ -259,7 +259,7 @@ ParameterPtr KernelGraphUtils::CreateNewParameterFromParameter(const AnfNodePtr 
     new_parameter = param_value->parameter();
   }
   if (new_parameter == nullptr) {
-    TraceGuard trace_guard(std::make_shared<TraceCopy>(anf->debug_info()));
+    UpdateTraceGuard trace_guard((anf->debug_info()->DebugInfoCopy()->AppendTraceLabel(std::make_shared<TraceCopy>)));
     new_parameter = graph->NewParameter(anf->cast<ParameterPtr>());
 
     auto input_node_iter = partial_parameters_map_.find(anf);
@@ -557,7 +557,7 @@ CNodePtr KernelGraphUtils::CreateNewCNode(const CNodePtr &cnode, KernelGraph *gr
   }
   // handle inputs of cnode except primitive
   CreateCNodeInputs(cnode, graph, &cnode_inputs);
-  TraceGuard trace_guard(std::make_shared<TraceCopy>(cnode->debug_info()));
+  UpdateTraceGuard trace_guard(cnode->debug_info()->DebugInfoCopy()->AppendTraceLabel(std::make_shared<TraceCopy>()));
   auto new_cnode = graph->NewCNodeWithInfos(cnode_inputs, cnode);
   // if the cnode is call switch, remove call
   if (new_cnode->inputs().size() > 1) {

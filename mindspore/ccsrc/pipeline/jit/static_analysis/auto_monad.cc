@@ -1685,7 +1685,7 @@ class AutoMonadConverter {
 
   void AttachToOutput(const AnfNodePtr &node) const {
     auto output = GetGraphOutput();
-    TraceGuard guard(std::make_shared<TraceCopy>(output->debug_info()));
+    UpdateTraceGuard guard(output->debug_info()->DebugInfoCopy()->AppendTraceLabel(std::make_shared<TraceCopy>()));
     auto depend = NewValueNode(prim::kPrimDepend);
     // If isolated nodes dependencies exist.
     if (IsPrimitiveCNode(output, prim::kPrimDepend) &&

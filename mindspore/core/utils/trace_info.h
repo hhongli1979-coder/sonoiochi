@@ -21,43 +21,41 @@
 #include <memory>
 
 namespace mindspore {
-class TraceInfo;
-using TraceInfoPtr = std::shared_ptr<TraceInfo>;
+class TraceLabelInfo;
+using TraceLabelInfoPtr = std::shared_ptr<TraceLabelInfo>;
 class Location;
 using LocationPtr = std::shared_ptr<Location>;
 class DebugInfo;
 using DebugInfoPtr = std::shared_ptr<DebugInfo>;
 
-class TraceInfo {
+class TraceLabelInfo {
  public:
-  explicit TraceInfo(const DebugInfoPtr &info) : debug_info_(info) {}
-  TraceInfo(const TraceInfo &other) = default;
-  TraceInfo &operator=(const TraceInfo &) = default;
-  virtual ~TraceInfo() = default;
+  explicit TraceLabelInfo() {}
+  TraceLabelInfo(const TraceLabelInfo &other) = default;
+  TraceLabelInfo &operator=(const TraceLabelInfo &) = default;
+  virtual ~TraceLabelInfo() = default;
   virtual std::string name() const { return ""; }
   virtual std::string symbol() const { return ""; }
-  virtual std::string full_name() const { return name(); }
-  virtual TraceInfoPtr clone() { return std::make_shared<TraceInfo>(*this); }
-  virtual std::string action_name() const { return ""; }
+  virtual TraceLabelInfoPtr clone() { return std::make_shared<TraceLabelInfo>(*this); }
   std::string GetActionBetweenNode(const DebugInfoPtr &info) const;
-  void set_debug_info(const DebugInfoPtr &info) { debug_info_ = info; }
-  const DebugInfoPtr &debug_info() const { return debug_info_; }
   template <typename T>
   bool isa() const {
     return dynamic_cast<const T *>(this) != nullptr;
   }
+  void set_prev_label_info(const TraceLabelInfoPtr &label_info) { prev_label_info_ = label_info; }
+  const TraceLabelInfoPtr &prev_label_info() { return prev_label_info_; }
 
- protected:
-  DebugInfoPtr debug_info_;
+ private:
+  std::shared_ptr<TraceLabelInfo> prev_label_info_;
 };
 
 #define MS_DECLARE_TRACE_NAME_SYMBOL(trace_name, trace_symbol) \
   std::string name() const override { return trace_name; }     \
   std::string symbol() const override { return trace_symbol; }
 
-class TracePhi : public TraceInfo {
+class TracePhi : public TraceLabelInfo {
  public:
-  explicit TracePhi(const DebugInfoPtr &info) : TraceInfo(info) {}
+  explicit TracePhi() {}
   ~TracePhi() override = default;
   // phi: Φ
 #ifdef _WIN32
@@ -65,399 +63,348 @@ class TracePhi : public TraceInfo {
 #else
   MS_DECLARE_TRACE_NAME_SYMBOL("phi", "\u0444");
 #endif
-  TraceInfoPtr clone() override { return std::make_shared<TracePhi>(*this); }
+  TraceLabelInfoPtr clone() override { return std::make_shared<TracePhi>(*this); }
 };
 
-class TraceIfStmtTrueBranch : public TraceInfo {
+class TraceIfStmtTrueBranch : public TraceLabelInfo {
  public:
   TraceIfStmtTrueBranch(const TraceIfStmtTrueBranch &) = default;
   TraceIfStmtTrueBranch &operator=(const TraceIfStmtTrueBranch &) = default;
-  explicit TraceIfStmtTrueBranch(const DebugInfoPtr &info) : TraceInfo(info) {}
+  explicit TraceIfStmtTrueBranch() {}
   ~TraceIfStmtTrueBranch() override = default;
   // if_true: ✓
   MS_DECLARE_TRACE_NAME_SYMBOL("if_true", "\u2713");
-  TraceInfoPtr clone() override { return std::make_shared<TraceIfStmtTrueBranch>(*this); }
+  TraceLabelInfoPtr clone() override { return std::make_shared<TraceIfStmtTrueBranch>(*this); }
 };
 
-class TraceIfStmtFalseBranch : public TraceInfo {
+class TraceIfStmtFalseBranch : public TraceLabelInfo {
  public:
   TraceIfStmtFalseBranch(const TraceIfStmtFalseBranch &) = default;
   TraceIfStmtFalseBranch &operator=(const TraceIfStmtFalseBranch &) = default;
-  explicit TraceIfStmtFalseBranch(const DebugInfoPtr &info) : TraceInfo(info) {}
+  explicit TraceIfStmtFalseBranch() {}
   ~TraceIfStmtFalseBranch() override = default;
   // if_false: ✗
   MS_DECLARE_TRACE_NAME_SYMBOL("if_false", "\u2717");
-  TraceInfoPtr clone() override { return std::make_shared<TraceIfStmtFalseBranch>(*this); }
+  TraceLabelInfoPtr clone() override { return std::make_shared<TraceIfStmtFalseBranch>(*this); }
 };
 
-class TraceIfStmtAfterBranch : public TraceInfo {
+class TraceIfStmtAfterBranch : public TraceLabelInfo {
  public:
-  explicit TraceIfStmtAfterBranch(const DebugInfoPtr &info) : TraceInfo(info) {}
+  explicit TraceIfStmtAfterBranch() {}
   ~TraceIfStmtAfterBranch() override = default;
   // if_after: ↓
   MS_DECLARE_TRACE_NAME_SYMBOL("if_after", "\u2193");
-  TraceInfoPtr clone() override { return std::make_shared<TraceIfStmtAfterBranch>(*this); }
+  TraceLabelInfoPtr clone() override { return std::make_shared<TraceIfStmtAfterBranch>(*this); }
 };
 
-class TraceIfExpTrueBranch : public TraceInfo {
+class TraceIfExpTrueBranch : public TraceLabelInfo {
  public:
-  explicit TraceIfExpTrueBranch(const DebugInfoPtr &info) : TraceInfo(info) {}
+  explicit TraceIfExpTrueBranch() {}
   ~TraceIfExpTrueBranch() override = default;
   // ifexp_true: ↰
   MS_DECLARE_TRACE_NAME_SYMBOL("ifexp_true", "\u21B0");
-  TraceInfoPtr clone() override { return std::make_shared<TraceIfExpTrueBranch>(*this); }
+  TraceLabelInfoPtr clone() override { return std::make_shared<TraceIfExpTrueBranch>(*this); }
 };
 
-class TraceIfExpFalseBranch : public TraceInfo {
+class TraceIfExpFalseBranch : public TraceLabelInfo {
  public:
-  explicit TraceIfExpFalseBranch(const DebugInfoPtr &info) : TraceInfo(info) {}
+  explicit TraceIfExpFalseBranch() {}
   ~TraceIfExpFalseBranch() override = default;
   // ifexp_false: ↱
   MS_DECLARE_TRACE_NAME_SYMBOL("ifexp_false", "\u21B1");
-  TraceInfoPtr clone() override { return std::make_shared<TraceIfExpFalseBranch>(*this); }
+  TraceLabelInfoPtr clone() override { return std::make_shared<TraceIfExpFalseBranch>(*this); }
 };
 
-class TraceCopy : public TraceInfo {
+class TraceCopy : public TraceLabelInfo {
  public:
-  TraceCopy() : TraceInfo(nullptr) {}
-  explicit TraceCopy(const DebugInfoPtr &info) : TraceInfo(info) {}
+  TraceCopy() : TraceLabelInfo() {}
   ~TraceCopy() override = default;
   std::string name() const override { return "copy"; }
-  TraceInfoPtr clone() override { return std::make_shared<TraceCopy>(*this); }
+  TraceLabelInfoPtr clone() override { return std::make_shared<TraceCopy>(*this); }
 };
 
-class TraceIterator : public TraceInfo {
+class TraceIterator : public TraceLabelInfo {
  public:
-  explicit TraceIterator(const DebugInfoPtr &info) : TraceInfo(info) {}
+  explicit TraceIterator() {}
   ~TraceIterator() override = default;
   MS_DECLARE_TRACE_NAME_SYMBOL("iterator", "@");
-  TraceInfoPtr clone() override { return std::make_shared<TraceIterator>(*this); }
+  TraceLabelInfoPtr clone() override { return std::make_shared<TraceIterator>(*this); }
 };
 
-class TraceWhileHeader : public TraceInfo {
+class TraceWhileHeader : public TraceLabelInfo {
  public:
-  explicit TraceWhileHeader(const DebugInfoPtr &info) : TraceInfo(info) {}
+  explicit TraceWhileHeader() = default;
   ~TraceWhileHeader() override = default;
   // while_header: ↵
   MS_DECLARE_TRACE_NAME_SYMBOL("while_header", "\u21B5");
-  TraceInfoPtr clone() override { return std::make_shared<TraceWhileHeader>(*this); }
+  TraceLabelInfoPtr clone() override { return std::make_shared<TraceWhileHeader>(*this); }
 };
 
-class TraceWhileBody : public TraceInfo {
+class TraceWhileBody : public TraceLabelInfo {
  public:
-  explicit TraceWhileBody(const DebugInfoPtr &info) : TraceInfo(info) {}
+  explicit TraceWhileBody() {}
   ~TraceWhileBody() override = default;
   // while_body: ↻
   MS_DECLARE_TRACE_NAME_SYMBOL("while_body", "\u21BB");
-  TraceInfoPtr clone() override { return std::make_shared<TraceWhileBody>(*this); }
+  TraceLabelInfoPtr clone() override { return std::make_shared<TraceWhileBody>(*this); }
 };
 
-class TraceWhileAfter : public TraceInfo {
+class TraceWhileAfter : public TraceLabelInfo {
  public:
-  explicit TraceWhileAfter(const DebugInfoPtr &info) : TraceInfo(info) {}
+  explicit TraceWhileAfter() {}
   ~TraceWhileAfter() override = default;
   // while_after: ↓
   MS_DECLARE_TRACE_NAME_SYMBOL("while_after", "\u2193");
-  TraceInfoPtr clone() override { return std::make_shared<TraceWhileAfter>(*this); }
+  TraceLabelInfoPtr clone() override { return std::make_shared<TraceWhileAfter>(*this); }
 };
 
-class TraceForHeader : public TraceInfo {
+class TraceForHeader : public TraceLabelInfo {
  public:
-  explicit TraceForHeader(const DebugInfoPtr &info) : TraceInfo(info) {}
+  explicit TraceForHeader() {}
   ~TraceForHeader() override = default;
   // for_header: ↵
   MS_DECLARE_TRACE_NAME_SYMBOL("for_header", "\u21B5");
-  TraceInfoPtr clone() override { return std::make_shared<TraceForHeader>(*this); }
+  TraceLabelInfoPtr clone() override { return std::make_shared<TraceForHeader>(*this); }
 };
 
-class TraceForBody : public TraceInfo {
+class TraceForBody : public TraceLabelInfo {
  public:
-  explicit TraceForBody(const DebugInfoPtr &info) : TraceInfo(info) {}
+  explicit TraceForBody() {}
   ~TraceForBody() override = default;
   // for_body: ↻
   MS_DECLARE_TRACE_NAME_SYMBOL("for_body", "\u21BB");
-  TraceInfoPtr clone() override { return std::make_shared<TraceForBody>(*this); }
+  TraceLabelInfoPtr clone() override { return std::make_shared<TraceForBody>(*this); }
 };
 
-class TraceForRolledBody : public TraceInfo {
+class TraceForRolledBody : public TraceLabelInfo {
  public:
-  explicit TraceForRolledBody(const DebugInfoPtr &info) : TraceInfo(info) {}
+  explicit TraceForRolledBody() {}
   ~TraceForRolledBody() override = default;
   MS_DECLARE_TRACE_NAME_SYMBOL("for_rolled_body", "R-");
-  TraceInfoPtr clone() override { return std::make_shared<TraceForRolledBody>(*this); }
+  TraceLabelInfoPtr clone() override { return std::make_shared<TraceForRolledBody>(*this); }
 };
 
-class TraceForAfter : public TraceInfo {
+class TraceForAfter : public TraceLabelInfo {
  public:
-  explicit TraceForAfter(const DebugInfoPtr &info) : TraceInfo(info) {}
+  explicit TraceForAfter() {}
   ~TraceForAfter() override = default;
   // for_after: ↓
   MS_DECLARE_TRACE_NAME_SYMBOL("for_after", "\u2193");
-  TraceInfoPtr clone() override { return std::make_shared<TraceForAfter>(*this); }
+  TraceLabelInfoPtr clone() override { return std::make_shared<TraceForAfter>(*this); }
 };
 
-class TraceLoopEnd : public TraceInfo {
+class TraceLoopEnd : public TraceLabelInfo {
  public:
-  explicit TraceLoopEnd(const DebugInfoPtr &info) : TraceInfo(info) {}
+  explicit TraceLoopEnd() {}
   ~TraceLoopEnd() override = default;
   // loop_end: ⇊
   MS_DECLARE_TRACE_NAME_SYMBOL("loop_end", "\u21CA");
-  TraceInfoPtr clone() override { return std::make_shared<TraceLoopEnd>(*this); }
+  TraceLabelInfoPtr clone() override { return std::make_shared<TraceLoopEnd>(*this); }
 };
 
-class TraceEquiv : public TraceInfo {
+class TraceEquiv : public TraceLabelInfo {
  public:
-  explicit TraceEquiv(const DebugInfoPtr &info) : TraceInfo(info) {}
+  explicit TraceEquiv() {}
   ~TraceEquiv() override = default;
   MS_DECLARE_TRACE_NAME_SYMBOL("equiv", "equiv");
-  TraceInfoPtr clone() override { return std::make_shared<TraceEquiv>(*this); }
+  TraceLabelInfoPtr clone() override { return std::make_shared<TraceEquiv>(*this); }
 };
 
-class TraceGradFpropApp : public TraceInfo {
+class TraceGradFpropApp : public TraceLabelInfo {
  public:
-  TraceGradFpropApp() : TraceInfo(nullptr) {}
-  explicit TraceGradFpropApp(const DebugInfoPtr &info) : TraceInfo(info) {}
+  TraceGradFpropApp() {}
   ~TraceGradFpropApp() override = default;
   // grad_fprop_app: ▲
   MS_DECLARE_TRACE_NAME_SYMBOL("grad_fprop_app", "\u25B2");
-  TraceInfoPtr clone() override { return std::make_shared<TraceGradFpropApp>(*this); }
+  TraceLabelInfoPtr clone() override { return std::make_shared<TraceGradFpropApp>(*this); }
 };
 
-class TraceGradBpropApp : public TraceInfo {
+class TraceGradFprop : public TraceLabelInfo {
  public:
-  TraceGradBpropApp() : TraceInfo(nullptr) {}
-  explicit TraceGradBpropApp(const DebugInfoPtr &info) : TraceInfo(info) {}
-  ~TraceGradBpropApp() override = default;
-  // grad_bprop_app: ▼
-  MS_DECLARE_TRACE_NAME_SYMBOL("grad_bprop_app", "\u25BC");
-  TraceInfoPtr clone() override { return std::make_shared<TraceGradBpropApp>(*this); }
-};
-
-class TraceGradFprop : public TraceInfo {
- public:
-  TraceGradFprop() : TraceInfo(nullptr) {}
-  explicit TraceGradFprop(const DebugInfoPtr &info) : TraceInfo(info) {}
+  TraceGradFprop() {}
   ~TraceGradFprop() override = default;
   // grad_fprop: ▶
   MS_DECLARE_TRACE_NAME_SYMBOL("grad_fprop", "\u25B8");
-  TraceInfoPtr clone() override { return std::make_shared<TraceGradFprop>(*this); }
+  TraceLabelInfoPtr clone() override { return std::make_shared<TraceGradFprop>(*this); }
 };
 
-class TraceGradBprop : public TraceInfo {
+class TraceGradBprop : public TraceLabelInfo {
  public:
-  TraceGradBprop() : TraceInfo(nullptr) {}
-  explicit TraceGradBprop(const DebugInfoPtr &info) : TraceInfo(info) {}
+  TraceGradBprop() : TraceLabelInfo() {}
   ~TraceGradBprop() override = default;
   // grad_bprop: ◀
   MS_DECLARE_TRACE_NAME_SYMBOL("grad_bprop", "\u25C2");
-  TraceInfoPtr clone() override { return std::make_shared<TraceGradBprop>(*this); }
+  TraceLabelInfoPtr clone() override { return std::make_shared<TraceGradBprop>(*this); }
 };
 
-class TraceGradSens : public TraceInfo {
+class TraceGradSens : public TraceLabelInfo {
  public:
-  TraceGradSens() : TraceInfo(nullptr) {}
-  explicit TraceGradSens(const DebugInfoPtr &info) : TraceInfo(info) {}
+  TraceGradSens() : TraceLabelInfo() {}
   ~TraceGradSens() override = default;
   // grad_sens: ∇
   MS_DECLARE_TRACE_NAME_SYMBOL("grad_sens", "\u25BD");
-  TraceInfoPtr clone() override { return std::make_shared<TraceGradSens>(*this); }
+  TraceLabelInfoPtr clone() override { return std::make_shared<TraceGradSens>(*this); }
 };
 
-class TraceSpecialize : public TraceInfo {
+class TraceSpecialize : public TraceLabelInfo {
  public:
-  explicit TraceSpecialize(int64_t counter) : TraceInfo(nullptr), counter_(counter) {}
+  explicit TraceSpecialize(int64_t counter) : counter_(counter) {}
   std::string name() const override { return "specialize" + std::to_string(counter_); }
   std::string symbol() const override { return std::to_string(counter_) + "_"; }
-  std::string full_name() const override { return "specialize" + std::to_string(counter_) + "_"; }
   ~TraceSpecialize() override = default;
-  TraceInfoPtr clone() override { return std::make_shared<TraceSpecialize>(*this); }
+  TraceLabelInfoPtr clone() override { return std::make_shared<TraceSpecialize>(*this); }
 
  private:
   int64_t counter_;
 };
 
-class TraceGradOperation : public TraceInfo {
+class TraceGradOperation : public TraceLabelInfo {
  public:
-  explicit TraceGradOperation(const DebugInfoPtr &info) : TraceInfo(info) {}
+  explicit TraceGradOperation() {}
   ~TraceGradOperation() override = default;
   std::string name() const override { return "grad_ops"; }
-  TraceInfoPtr clone() override { return std::make_shared<TraceGradOperation>(*this); }
+  TraceLabelInfoPtr clone() override { return std::make_shared<TraceGradOperation>(*this); }
 };
 
-class TraceVmapOperation : public TraceInfo {
+class TraceVmapOperation : public TraceLabelInfo {
  public:
-  explicit TraceVmapOperation(const DebugInfoPtr &info) : TraceInfo(info) {}
+  explicit TraceVmapOperation() {}
   ~TraceVmapOperation() override = default;
   std::string name() const override { return "vmap_ops"; }
-  TraceInfoPtr clone() override { return std::make_shared<TraceVmapOperation>(*this); }
+  TraceLabelInfoPtr clone() override { return std::make_shared<TraceVmapOperation>(*this); }
 };
 
-class TraceForceBool : public TraceInfo {
+class TraceForceWhileCond : public TraceLabelInfo {
  public:
-  explicit TraceForceBool(const DebugInfoPtr &info) : TraceInfo(info) {}
-  ~TraceForceBool() override = default;
-  std::string name() const override { return "force_bool"; }
-  TraceInfoPtr clone() override { return std::make_shared<TraceForceBool>(*this); }
-};
-
-class TraceForceWhileCond : public TraceInfo {
- public:
-  explicit TraceForceWhileCond(const DebugInfoPtr &info) : TraceInfo(info) {}
+  explicit TraceForceWhileCond() {}
   ~TraceForceWhileCond() override = default;
   std::string name() const override { return "force_while_cond"; }
-  TraceInfoPtr clone() override { return std::make_shared<TraceForceWhileCond>(*this); }
+  TraceLabelInfoPtr clone() override { return std::make_shared<TraceForceWhileCond>(*this); }
 };
 
-class TraceExpandJ : public TraceInfo {
+class TraceExpandJ : public TraceLabelInfo {
  public:
-  explicit TraceExpandJ(const DebugInfoPtr &info) : TraceInfo(info) {}
+  explicit TraceExpandJ() {}
   ~TraceExpandJ() override = default;
   std::string name() const override { return "expand_j"; }
-  TraceInfoPtr clone() override { return std::make_shared<TraceExpandJ>(*this); }
+  TraceLabelInfoPtr clone() override { return std::make_shared<TraceExpandJ>(*this); }
 };
 
-class TraceGenMetaFuncGraph : public TraceInfo {
+class TraceGenMetaFuncGraph : public TraceLabelInfo {
  public:
-  explicit TraceGenMetaFuncGraph(const DebugInfoPtr &info) : TraceInfo(info) {}
+  explicit TraceGenMetaFuncGraph() {}
   ~TraceGenMetaFuncGraph() override = default;
   std::string name() const override { return "GenMetaFuncGraph"; }
-  TraceInfoPtr clone() override { return std::make_shared<TraceGenMetaFuncGraph>(*this); }
+  TraceLabelInfoPtr clone() override { return std::make_shared<TraceGenMetaFuncGraph>(*this); }
 };
 
-class TraceEvaluatorGenGraph : public TraceInfo {
+class TraceResolve : public TraceLabelInfo {
  public:
-  explicit TraceEvaluatorGenGraph(const DebugInfoPtr &info) : TraceInfo(info) {}
-  ~TraceEvaluatorGenGraph() override = default;
-  std::string name() const override { return "GenEvaluatorGraph"; }
-  TraceInfoPtr clone() override { return std::make_shared<TraceEvaluatorGenGraph>(*this); }
-};
-
-class TraceResolve : public TraceInfo {
- public:
-  explicit TraceResolve(const DebugInfoPtr &info) : TraceInfo(info) {}
+  explicit TraceResolve() {}
   ~TraceResolve() override = default;
   std::string name() const override { return "resolve"; }
-  TraceInfoPtr clone() override { return std::make_shared<TraceResolve>(*this); }
+  TraceLabelInfoPtr clone() override { return std::make_shared<TraceResolve>(*this); }
 };
 
-class TraceTransform : public TraceInfo {
+class TraceTransform : public TraceLabelInfo {
  public:
-  TraceTransform() : TraceTransform("") {}
-  explicit TraceTransform(const std::string &transform_name) : TraceInfo(nullptr), transform_name_(transform_name) {}
+  TraceTransform() {}
+  explicit TraceTransform(const std::string &transform_name) : transform_name_(transform_name) {}
   ~TraceTransform() override = default;
-  std::string name() const override { return "transform"; }
-  std::string full_name() const override { return "transform" + transform_name_; }
+  std::string name() const override { return "transform_" + transform_name_; }
   std::string symbol() const override { return transform_name_.empty() ? "" : (transform_name_ + "_"); }
-  TraceInfoPtr clone() override { return std::make_shared<TraceTransform>(*this); }
+  TraceLabelInfoPtr clone() override { return std::make_shared<TraceTransform>(*this); }
 
  private:
   std::string transform_name_;
 };
 
-class TraceGenerateVarArg : public TraceInfo {
+class TraceGenerateVarArg : public TraceLabelInfo {
  public:
-  explicit TraceGenerateVarArg(const DebugInfoPtr &info) : TraceInfo(info) {}
+  explicit TraceGenerateVarArg() {}
   ~TraceGenerateVarArg() override = default;
   std::string name() const override { return "GenerateVarArg"; }
-  TraceInfoPtr clone() override { return std::make_shared<TraceGenerateVarArg>(*this); }
+  TraceLabelInfoPtr clone() override { return std::make_shared<TraceGenerateVarArg>(*this); }
 };
 
-class TraceGenerateKwArg : public TraceInfo {
+class TraceGenerateKwArg : public TraceLabelInfo {
  public:
-  explicit TraceGenerateKwArg(const DebugInfoPtr &info) : TraceInfo(info) {}
+  explicit TraceGenerateKwArg() {}
   ~TraceGenerateKwArg() override = default;
   std::string name() const override { return "GenerateKwArg"; }
-  TraceInfoPtr clone() override { return std::make_shared<TraceGenerateKwArg>(*this); }
+  TraceLabelInfoPtr clone() override { return std::make_shared<TraceGenerateKwArg>(*this); }
 };
 
-class TraceTrasformK : public TraceInfo {
+class TracePartialTransform : public TraceLabelInfo {
  public:
-  explicit TraceTrasformK(const DebugInfoPtr &info) : TraceInfo(info) {}
-  ~TraceTrasformK() override = default;
-  std::string name() const override { return "TraceTrasformK"; }
-  TraceInfoPtr clone() override { return std::make_shared<TraceTrasformK>(*this); }
-};
-
-class TracePartialTransform : public TraceInfo {
- public:
-  explicit TracePartialTransform(const DebugInfoPtr &info) : TraceInfo(info) {}
+  explicit TracePartialTransform() {}
   ~TracePartialTransform() override = default;
   std::string name() const override { return "PartialTransform"; }
-  TraceInfoPtr clone() override { return std::make_shared<TracePartialTransform>(*this); }
+  TraceLabelInfoPtr clone() override { return std::make_shared<TracePartialTransform>(*this); }
 };
 
-class TraceGetEnv : public TraceInfo {
+class TraceDoSignature : public TraceLabelInfo {
  public:
-  explicit TraceGetEnv(const DebugInfoPtr &info) : TraceInfo(info) {}
-  ~TraceGetEnv() override = default;
-  std::string name() const override { return "get_env"; }
-  TraceInfoPtr clone() override { return std::make_shared<TraceGetEnv>(*this); }
-};
-
-class TraceDoSignature : public TraceInfo {
- public:
-  explicit TraceDoSignature(const DebugInfoPtr &info) : TraceInfo(info) {}
+  explicit TraceDoSignature() {}
   ~TraceDoSignature() override = default;
   std::string name() const override { return "DoSignature"; }
-  TraceInfoPtr clone() override { return std::make_shared<TraceDoSignature>(*this); }
+  TraceLabelInfoPtr clone() override { return std::make_shared<TraceDoSignature>(*this); }
 };
 
-class TraceCombileLikeGraphs : public TraceInfo {
+class TraceCombileLikeGraphs : public TraceLabelInfo {
  public:
-  TraceCombileLikeGraphs() : TraceInfo(nullptr) {}
-  explicit TraceCombileLikeGraphs(const DebugInfoPtr &info) : TraceInfo(info) {}
+  TraceCombileLikeGraphs() {}
   ~TraceCombileLikeGraphs() override = default;
   MS_DECLARE_TRACE_NAME_SYMBOL("CombileLike", "L-");
-  TraceInfoPtr clone() override { return std::make_shared<TraceCombileLikeGraphs>(*this); }
+  TraceLabelInfoPtr clone() override { return std::make_shared<TraceCombileLikeGraphs>(*this); }
 };
 
-class TraceGraphReusing : public TraceInfo {
+class TraceGraphReusing : public TraceLabelInfo {
  public:
-  TraceGraphReusing() : TraceInfo(nullptr) {}
-  explicit TraceGraphReusing(const DebugInfoPtr &info) : TraceInfo(info) {}
+  TraceGraphReusing() : TraceLabelInfo() {}
   ~TraceGraphReusing() override = default;
   MS_DECLARE_TRACE_NAME_SYMBOL("CellReusing", "CR-");
-  TraceInfoPtr clone() override { return std::make_shared<TraceGraphReusing>(*this); }
+  TraceLabelInfoPtr clone() override { return std::make_shared<TraceGraphReusing>(*this); }
 };
 
-class TraceSegmentTransform : public TraceInfo {
+class TraceSegmentTransform : public TraceLabelInfo, std::enable_shared_from_this<TraceSegmentTransform> {
  public:
-  explicit TraceSegmentTransform(const DebugInfoPtr &info) : TraceInfo(info) {}
+  TraceSegmentTransform() = default;
   ~TraceSegmentTransform() override = default;
   std::string name() const override { return "segment_transform"; }
-  TraceInfoPtr clone() override { return std::make_shared<TraceSegmentTransform>(*this); }
+  TraceLabelInfoPtr clone() override { return std::make_shared<TraceSegmentTransform>(*this); }
 };
 
-class TraceOpt : public TraceInfo {
+class TraceOpt : public TraceLabelInfo {
  public:
-  explicit TraceOpt(const DebugInfoPtr &info) : TraceInfo(info) {}
+  explicit TraceOpt() {}
   ~TraceOpt() override = default;
   std::string name() const override { return "opt"; }
-  TraceInfoPtr clone() override { return std::make_shared<TraceOpt>(*this); }
+  TraceLabelInfoPtr clone() override { return std::make_shared<TraceOpt>(*this); }
 };
 
-class TraceListComp : public TraceInfo {
+class TraceListComp : public TraceLabelInfo {
  public:
-  explicit TraceListComp(const DebugInfoPtr &info) : TraceInfo(info) {}
+  explicit TraceListComp() {}
   ~TraceListComp() override = default;
   MS_DECLARE_TRACE_NAME_SYMBOL("ListComp", "G-");
-  TraceInfoPtr clone() override { return std::make_shared<TraceListComp>(*this); }
+  TraceLabelInfoPtr clone() override { return std::make_shared<TraceListComp>(*this); }
 };
 
-class TraceMixedPrecision : public TraceInfo {
+class TraceMixedPrecision : public TraceLabelInfo {
  public:
-  explicit TraceMixedPrecision(const DebugInfoPtr &info) : TraceInfo(info) {}
+  explicit TraceMixedPrecision() {}
   MS_DECLARE_TRACE_NAME_SYMBOL("MixedPrecision", "C-");
   ~TraceMixedPrecision() override = default;
-  TraceInfoPtr clone() override { return std::make_shared<TraceMixedPrecision>(*this); }
+  TraceLabelInfoPtr clone() override { return std::make_shared<TraceMixedPrecision>(*this); }
 };
 
-class TraceShard : public TraceInfo {
+class TraceShard : public TraceLabelInfo {
  public:
-  explicit TraceShard(const DebugInfoPtr &info) : TraceInfo(info) {}
+  explicit TraceShard() {}
   ~TraceShard() override = default;
   std::string name() const override { return "shard_ops"; }
-  TraceInfoPtr clone() override { return std::make_shared<TraceShard>(*this); }
+  TraceLabelInfoPtr clone() override { return std::make_shared<TraceShard>(*this); }
 };
 }  // namespace mindspore
 

@@ -80,8 +80,7 @@ std::string GetGraphParamString(const FuncGraphPtr &graph, const abstract::Abstr
   return oss.str();
 }
 
-void DumpInferStack(std::ostringstream &oss) {
-  auto &graph_stack = GetCurrentGraphEvalStack();
+void DumpInferStack(TraceGraphEvalStack &graph_stack, std::ostringstream &oss) {
   if (graph_stack.empty()) {
     return;
   }
@@ -119,7 +118,7 @@ void TraceGraphEval() {
   std::ostringstream oss;
   oss << "\n*******************************graph evaluate stack**********************************";
   oss << std::endl;
-  DumpInferStack(oss);
+  DumpInferStack(graph_stack, oss);
   oss << "\n*************************************************************************************";
   MS_LOG(INFO) << oss.str();
 }

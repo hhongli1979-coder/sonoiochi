@@ -98,8 +98,9 @@ void FuncGraph::GenerateVarParams(const FuncGraphPtr &specialized_graph, int var
   for (size_t i = 0; i < IntToSize(GetPositionalArgsCount()); ++i) {
     specialized_parameter_list->push_back(specialized_graph->parameters()[i]);
   }
-  TraceGuard trace_guard(
-    std::make_shared<TraceGenerateVarArg>(specialized_graph->GetVariableArgParameter()->debug_info()));
+  UpdateTraceGuard trace_guard(
+    specialized_graph->GetVariableArgParameter()->debug_info()->DebugInfoCopy()->AppendTraceLabel(
+      std::make_shared<TraceGenerateVarArg>()));
   std::vector<AnfNodePtr> var_param_tuple_nodes;
   var_param_tuple_nodes.push_back(NewValueNode(prim::kPrimMakeTuple));
 
@@ -126,8 +127,10 @@ void FuncGraph::GenerateKwParams(const FuncGraphPtr &specialized_graph,
                                  mindspore::HashMap<AnfNodePtr, AnfNodePtr> *repl_nodes) const {
   std::vector<AnfNodePtr> kwarg_keys_tuple_nodes = {NewValueNode(prim::kPrimMakeTuple)};
   std::vector<AnfNodePtr> kwarg_values_tuple_nodes = {NewValueNode(prim::kPrimMakeTuple)};
-
   std::set<AnfNodePtr> kwarg_nodes;
+  UpdateTraceGuard guard(
+    specialized_graph->GetVariableKwargParameter()->debug_info()->DebugInfoCopy()->AppendTraceLabel(
+      std::make_shared<TraceGenerateKwArg>()));
   for (const auto &kwarg : kwarg_list) {
     MS_EXCEPTION_IF_NULL(kwarg);
     std::string kw_param_name = kwarg->get_key();
@@ -184,8 +187,9 @@ void FuncGraph::GenerateKwargReplNode(const FuncGraphPtr &specialized_graph,
                                       mindspore::HashMap<AnfNodePtr, AnfNodePtr> *repl_nodes) const {
   if (has_kwarg()) {
     MS_EXCEPTION_IF_NULL(specialized_graph);
-    TraceGuard guard(
-      std::make_shared<TraceGenerateKwArg>(specialized_graph->GetVariableKwargParameter()->debug_info()));
+    UpdateTraceGuard guard(
+      specialized_graph->GetVariableKwargParameter()->debug_info()->DebugInfoCopy()->AppendTraceLabel(
+        std::make_shared<TraceGenerateKwArg>()));
     auto make_tuple_keys = specialized_graph->NewCNode(kwarg_keys_tuple_nodes);
     auto make_tuple_values = specialized_graph->NewCNode(kwarg_values_tuple_nodes);
     auto make_dict_node =

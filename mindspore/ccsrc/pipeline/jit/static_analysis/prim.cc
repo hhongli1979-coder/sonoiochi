@@ -149,7 +149,8 @@ EvalResultPtr DoSignatureEvaluator::Run(AnalysisEnginePtr engine, const ConfigPt
   ScopePtr scope = out_conf->node()->scope();
   ScopeGuard scope_guard(scope);
   if (bound_node() != nullptr) {
-    TraceGuard trace_guard(std::make_shared<TraceDoSignature>(bound_node()->debug_info()));
+    UpdateTraceGuard trace_guard(
+      bound_node()->debug_info()->DebugInfoCopy()->AppendTraceLabel(std::make_shared<TraceDoSignature>()));
     new_node = prim::GenerateCNode(out_cnode->func_graph(), prim_->ToString(), func, args_abs_list, args_inputs);
   } else {
     new_node = prim::GenerateCNode(out_cnode->func_graph(), prim_->ToString(), func, args_abs_list, args_inputs);
@@ -340,7 +341,8 @@ EvalResultPtr MixedPrecisionCastEvaluator::Run(AnalysisEnginePtr engine, const C
                        });
 
   ScopeGuard scope_guard(out_conf->node()->scope());
-  TraceGuard trace_guard(std::make_shared<TraceMixedPrecision>(out_conf->node()->debug_info()));
+  UpdateTraceGuard trace_guard(
+    out_conf->node()->debug_info()->DebugInfoCopy()->AppendTraceLabel(std::make_shared<TraceMixedPrecision>()));
 
   FuncGraphPtr func_graph = out_node->func_graph();
   constexpr size_t source_node_index = 2;
@@ -2174,7 +2176,8 @@ class GetAttrEvaluator : public TransitionPrimEvaluator {
     }
     EvalResultPtr res = nullptr;
     if (bound_node() != nullptr) {
-      TraceGuard trace_guard(std::make_shared<TraceResolve>(bound_node()->debug_info()));
+      UpdateTraceGuard trace_guard(
+        bound_node()->debug_info()->DebugInfoCopy()->AppendTraceLabel(std::make_shared<TraceResolve>()));
       res = StaticGetter(engine, args_abs_list, in_conf0, out_conf);
     } else {
       res = StaticGetter(engine, args_abs_list, in_conf0, out_conf);
@@ -2200,7 +2203,8 @@ class ResolveEvaluator : public TransitionPrimEvaluator {
     }
     EvalResultPtr res = nullptr;
     if (bound_node() != nullptr) {
-      TraceGuard trace_guard(std::make_shared<TraceResolve>(bound_node()->debug_info()));
+      UpdateTraceGuard trace_guard(
+        bound_node()->debug_info()->DebugInfoCopy()->AppendTraceLabel(std::make_shared<TraceResolve>()));
       res = StaticGetter(engine, args_abs_list, in_conf0, out_conf);
     } else {
       res = StaticGetter(engine, args_abs_list, in_conf0, out_conf);
@@ -2272,7 +2276,8 @@ class CreateInstanceEvaluator : public TransitionPrimEvaluator {
 
     // Process the object.
     MS_EXCEPTION_IF_NULL(out_conf->node());
-    TraceGuard guard(std::make_shared<TraceResolve>(out_conf->node()->debug_info()));
+    UpdateTraceGuard guard(
+      out_conf->node()->debug_info()->DebugInfoCopy()->AppendTraceLabel(std::make_shared<TraceResolve>()));
     ValuePtr converted_res = nullptr;
     bool converted = parse::ConvertData(obj, &converted_res, true);
     if (!converted) {
@@ -2670,7 +2675,8 @@ class PartialEvaluator : public Evaluator {
     }
 
     ScopeGuard scope_guard(out_conf->node()->scope());
-    TraceGuard trace_guard(std::make_shared<TraceDoSignature>(out_conf->node()->debug_info()));
+    UpdateTraceGuard trace_guard(
+      out_conf->node()->debug_info()->DebugInfoCopy()->AppendTraceLabel(std::make_shared<TraceDoSignature>()));
     std::vector<AnfNodePtr> new_nodes_inputs = cnode->inputs();
     auto new_signature_value = std::make_shared<prim::DoSignatureMetaFuncGraph>("signature", signature_value);
     new_nodes_inputs[1] = NewValueNode(new_signature_value);

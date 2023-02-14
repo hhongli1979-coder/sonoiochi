@@ -426,7 +426,8 @@ bool CombineLikeGraphs(const ResourcePtr &resource) {
     }
     auto &cloned_nodes = cloner.cloned_nodes();
     for (auto &fv : fg->paramter_obj_nodes()) {
-      TraceGuard guard(std::make_shared<TraceCombileLikeGraphs>(fv->debug_info()));
+      UpdateTraceGuard guard(
+        fv->debug_info()->DebugInfoCopy()->AppendTraceLabel(std::make_shared<TraceCombileLikeGraphs>()));
       auto param = base_graph->add_parameter();
       MS_EXCEPTION_IF_NULL(resource->manager());
       auto &node_users = resource->manager()->node_users()[fv];
@@ -577,7 +578,7 @@ FuncGraphPtr GenerateReusingGraph(const FuncGraphPtr &fg) {
   auto &cloned_nodes = cloner.cloned_nodes();
   auto manager = fg->manager();
   for (auto &fv : parameters) {
-    TraceGuard guard(std::make_shared<TraceGraphReusing>(fv->debug_info()));
+    UpdateTraceGuard guard(fv->debug_info()->DebugInfoCopy()->AppendTraceLabel(std::make_shared<TraceGraphReusing>()));
     auto param = reusing_graph->add_parameter();
     auto &node_users = manager->node_users()[fv];
     for (auto &n : node_users) {

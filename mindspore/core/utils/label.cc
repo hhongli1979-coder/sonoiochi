@@ -35,12 +35,12 @@ struct NameWithTrace {
   std::string name;
   std::vector<std::string> trace_labels;
 };
-static std::string GetTraceName(const TraceInfoPtr &trace_info, TraceLabelType trace_label) {
+static std::string GetTraceName(const TraceLabelInfoPtr &trace_info, TraceLabelType trace_label) {
   switch (trace_label) {
     case TraceLabelType::kShortSymbol:
       return trace_info->symbol();
     case TraceLabelType::kFullName:
-      return "_" + trace_info->full_name() + "_";
+      return "_" + trace_info->name() + "_";
     default:
       return "";
   }
@@ -99,7 +99,7 @@ std::string CombineUniqueID(const DebugInfoPtr &debug_info) {
     }
 
     if (temp_info->trace_info() != nullptr) {
-      label = label + "_" + temp_info->trace_info()->full_name() + "_";
+      label = label + "_" + temp_info->trace_info()->name() + "_";
       temp_info = temp_info->trace_info()->debug_info();
     } else {
       temp_info = nullptr;

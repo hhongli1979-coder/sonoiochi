@@ -108,8 +108,22 @@ int64_t DebugInfo::get_id() const {
   return id_;
 }
 
+DebugInfoPtr DebugInfo::AppendTraceLabel(const TraceLabelInfoPtr &trace_label_info) {
+  trace_label_info->set_prev_label_info(trace_label_info_);
+  // Set label info as newest label info.
+  trace_label_info_ = trace_label_info;
+  return shared_from_this();
+}
+
+DebugInfoPtr DebugInfo::DebugInfoCopy() {
+  auto new_debug_info = Clone();
+  return new_debug_info;
+}
+
+DebugInfoPtr DebugInfo::DebugInfoMerge() { return nullptr; }
+
 int64_t DebugInfo::unique_id_through_copy() const {
-  auto info = trace_info();
+  auto info = trace_label_info();
   if (info != nullptr) {
     if (info->isa<TraceCopy>() && info->debug_info() != nullptr) {
       return info->debug_info()->unique_id_through_copy();
@@ -164,31 +178,26 @@ void TraceManager::DebugTrace(const std::string &func_name, const LocationPtr &l
   (void)trace_context_stack_.emplace_back(location, func_name);
 }
 
-void TraceManager::DebugTrace(const LocationPtr &location) {
-  MS_EXCEPTION_IF_NULL(location);
-  (void)trace_context_stack_.emplace_back(location);
-  if (record_debug_info_flag_) {
-    record_debug_info_ = std::make_shared<DebugInfo>(location);
-  }
-}
+void TraceManager::DebugTrace(const LocationPtr &location) { (void)trace_context_stack_.emplace_back(location); }
 
-void TraceManager::DebugTrace(const TraceInfoPtr &trace_info) {
+void TraceManager::DebugTrace(const TraceLabelInfoPtr &trace_info) {
   MS_EXCEPTION_IF_NULL(trace_info);
-  auto &debug_info = trace_info->debug_info();
-  MS_EXCEPTION_IF_NULL(debug_info);
+  // If func graph trace has parent graph, need insert parent trace in prev.
+  if (!trace_context_stack_.empty()) {
+    trace_info->set_prev_label_info(trace_context_stack_.back().trace_label_info());
+  }
   (void)trace_context_stack_.emplace_back(trace_info);
-  if (record_debug_info_flag_) {
-    record_debug_info_ = debug_info;
-  }
 }
 
-void TraceManager::DebugTrace(const DebugInfoPtr &debug_info, const TraceInfoPtr &trace_info) {
-  MS_EXCEPTION_IF_NULL(debug_info);
-  MS_EXCEPTION_IF_NULL(trace_info);
-  auto cloned_info = trace_info->clone();
-  cloned_info->set_debug_info(debug_info);
-  (void)trace_context_stack_.emplace_back(cloned_info);
-}
+// void TraceManager::DebugTrace(const DebugInfoPtr &debug_info, const TraceLabelInfoPtr &trace_info) {
+//  MS_EXCEPTION_IF_NULL(debug_info);
+//  MS_EXCEPTION_IF_NULL(trace_info);
+//  auto cloned_info = trace_info->clone();
+//  cloned_info->set_debug_info(debug_info);
+//  (void)trace_context_stack_.emplace_back(cloned_info);
+//}
+
+void TraceManager::DebugTrace(const DebugInfoPtr &debug_info) { (void)trace_context_stack_.emplace_back(debug_info); }
 
 void TraceManager::EndTrace() noexcept { trace_context_stack_.pop_back(); }
 
@@ -239,7 +248,7 @@ void UpdateDebugInfo(const FuncGraphPtr &func_graph, const ScopePtr &scope, cons
     return;
   }
   auto nodes = TopoSort(func_graph->get_return(), SuccDeeperSimple);
-  TraceGuard guard(std::make_shared<TraceGenMetaFuncGraph>(debug_info));
+  UpdateTraceGuard guard(debug_info->AppendTraceLabel(std::make_shared<TraceGenMetaFuncGraph>()));
   for (const auto &node : nodes) {
     if (!node->isa<CNode>()) {
       continue;

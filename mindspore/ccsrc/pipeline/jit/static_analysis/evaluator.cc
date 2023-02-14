@@ -437,7 +437,8 @@ FuncGraphPtr MetaFuncGraphEvaluator::GetFuncGraph(AnalysisEnginePtr engine, cons
   MS_EXCEPTION_IF_NULL(meta_func_graph_);
   FuncGraphPtr generated_func_graph;
   if (this->bound_node() != nullptr) {
-    TraceGuard trace_guard(std::make_shared<TraceGenMetaFuncGraph>(bound_node()->debug_info()));
+    UpdateTraceGuard trace_guard(
+      bound_node()->debug_info()->DebugInfoCopy()->AppendTraceLabel(std::make_shared<TraceGenMetaFuncGraph>()));
     generated_func_graph = meta_func_graph_->GenerateFuncGraph(args_abs_list);
   } else {
     generated_func_graph = meta_func_graph_->GenerateFuncGraph(args_abs_list);
