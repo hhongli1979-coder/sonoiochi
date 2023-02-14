@@ -51,6 +51,5 @@ float FusedBatchNorm::get_momentum() const {
   auto value_ptr = this->GetAttr(kMomentum);
   return GetValue<float>(value_ptr);
 }
-REGISTER_PRIMITIVE_C(kNameFusedBatchNorm, FusedBatchNorm);
 }  // namespace ops
 }  // namespace mindspore

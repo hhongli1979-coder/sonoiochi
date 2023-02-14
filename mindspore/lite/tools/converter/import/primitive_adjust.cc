@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2021-2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -364,6 +364,39 @@ int MoveAttrMapConv2D(const CNodePtr &cnode) {
   return lite::RET_OK;
 }
 
+int MoveAttrArgOp(const CNodePtr &cnode) {
+  MS_ASSERT(cnode != nullptr);
+  auto value_node = cnode->input(0)->cast<ValueNodePtr>();
+  MS_ASSERT(value_node != nullptr);
+  auto src_prim = GetValueNode<PrimitivePtr>(value_node);
+  if (src_prim == nullptr) {
+    MS_LOG(ERROR) << "value node is invalid.";
+    return lite::RET_ERROR;
+  }
+  PrimitivePtr dst_prim = nullptr;
+  if (src_prim->name() == kNameArgMax || src_prim->name() == kNameArgMaxWithValue) {
+    ops::ArgMaxFusion dst_node;
+    dst_prim = dst_node.GetPrim();
+    MS_CHECK_TRUE_MSG(dst_prim != nullptr, RET_NULL_PTR, "dst_prim is nullptr.");
+  } else if (src_prim->name() == kNameArgMin || src_prim->name() == kNameArgMinWithValue) {
+    ops::ArgMinFusion dst_node;
+    dst_prim = dst_node.GetPrim();
+    MS_CHECK_TRUE_MSG(dst_prim != nullptr, RET_NULL_PTR, "dst_prim is nullptr.");
+  } else {
+    MS_LOG(ERROR) << "unsupported arg op type.";
+    return lite::RET_ERROR;
+  }
+
+  dst_prim->SetAttrs(src_prim->attrs());
+  dst_prim->AddAttr(ops::kTopK, MakeValue(1));
+
+  (src_prim->name() == kNameArgMaxWithValue || src_prim->name() == kNameArgMinWithValue)
+    ? dst_prim->AddAttr(ops::kOutMaxValue, MakeValue(true))
+    : dst_prim->AddAttr(ops::kOutMaxValue, MakeValue(false));
+  value_node->set_value(dst_prim);
+  return lite::RET_OK;
+}
+
 int MoveAttrPool(const CNodePtr &cnode) {
   MS_ASSERT(cnode != nullptr);
   auto value_node = cnode->input(0)->cast<ValueNodePtr>();
@@ -388,6 +421,7 @@ int MoveAttrPool(const CNodePtr &cnode) {
   }
 
   dst_prim->SetAttrs(src_prim->attrs());
+  dst_prim->AddAttr(ops::kGlobal, MakeValue(false));
   auto status = AttrAdjust(dst_prim, ops::kKernelSize, {2, 3});
   if (status != lite::RET_OK) {
     MS_LOG(ERROR) << "adjust ksize failed.";
@@ -607,6 +641,25 @@ int MoveAttrMapBatchNormGrad(const CNodePtr &cnode) {
   value_node->set_value(dst_prim_c);
   return lite::RET_OK;
 }
+
+int MoveAttrMapTopK(const CNodePtr &cnode) {
+  MS_ASSERT(cnode != nullptr);
+  auto value_node = cnode->input(0)->cast<ValueNodePtr>();
+  MS_ASSERT(value_node != nullptr);
+  auto src_prim = GetValueNode<PrimitivePtr>(value_node);
+  if (src_prim == nullptr) {
+    MS_LOG(ERROR) << "value node is invalid.";
+    return lite::RET_ERROR;
+  }
+  auto dst_prim = std::make_shared<ops::TopKFusion>();
+  MS_CHECK_TRUE_MSG(dst_prim != nullptr, RET_NULL_PTR, "dst_prim is nullptr.");
+  dst_prim->set_axis(-1);
+  auto dst_prim_c = dst_prim->GetPrim();
+  MS_CHECK_TRUE_MSG(dst_prim_c != nullptr, RET_NULL_PTR, "dst_prim_c is nullptr.");
+  (void)dst_prim_c->SetAttrs(src_prim->attrs());
+  value_node->set_value(dst_prim_c);
+  return lite::RET_OK;
+}
 }  // namespace
 
 bool PrimitiveAdjust::Run(const FuncGraphPtr &func_graphs) {
@@ -679,10 +732,10 @@ bool PrimitiveAdjust::Run(const FuncGraphPtr &func_graphs) {
 
 REGIST_PRIMITIVE_ADJUST(kNameAdd, MoveAttrMapCommon<ops::AddFusion>)
 REGIST_PRIMITIVE_ADJUST(kNameAdder, MoveAttrMapAdder)
-REGIST_PRIMITIVE_ADJUST(kNameArgMax, MoveAttrMapCommon<ops::ArgMaxFusion>)
-REGIST_PRIMITIVE_ADJUST(kNameArgMaxWithValue, MoveAttrMapCommon<ops::ArgMaxFusion>)
-REGIST_PRIMITIVE_ADJUST(kNameArgMin, MoveAttrMapCommon<ops::ArgMinFusion>)
-REGIST_PRIMITIVE_ADJUST(kNameArgMinWithValue, MoveAttrMapCommon<ops::ArgMinFusion>)
+REGIST_PRIMITIVE_ADJUST(kNameArgMax, MoveAttrArgOp)
+REGIST_PRIMITIVE_ADJUST(kNameArgMaxWithValue, MoveAttrArgOp)
+REGIST_PRIMITIVE_ADJUST(kNameArgMin, MoveAttrArgOp)
+REGIST_PRIMITIVE_ADJUST(kNameArgMinWithValue, MoveAttrArgOp)
 REGIST_PRIMITIVE_ADJUST(kNameAvgPool, MoveAttrPool)
 REGIST_PRIMITIVE_ADJUST(kNameAvgPoolGrad, MoveAttrPoolGrad)
 REGIST_PRIMITIVE_ADJUST(kNameAvgPoolGradGpu, MoveAttrPoolGrad)
@@ -740,9 +793,7 @@ REGIST_PRIMITIVE_ADJUST(kNameStandardNormal, MoveAttrMapCommon<ops::RandomStanda
 REGIST_PRIMITIVE_ADJUST(kNameSub, MoveAttrMapCommon<ops::SubFusion>)
 REGIST_PRIMITIVE_ADJUST(kNameTanh, MoveAttrMapActivation)
 REGIST_PRIMITIVE_ADJUST(kNameTile, MoveAttrMapCommon<ops::TileFusion>)
-REGIST_PRIMITIVE_ADJUST(kNameTopK, MoveAttrMapCommon<ops::TopKFusion>)
-REGIST_PRIMITIVE_ADJUST(kNameSparseSoftmaxCrossEntropyWithLogits,
-                        MoveAttrMapCommon<ops::SparseSoftmaxCrossEntropyWithLogits>)
+REGIST_PRIMITIVE_ADJUST(kNameTopK, MoveAttrMapTopK)
 REGIST_PRIMITIVE_ADJUST(kNameResizeBilinearGrad, MoveAttrMapResizeGrad)
 REGIST_PRIMITIVE_ADJUST(kNameResizeNearestNeighborGrad, MoveAttrMapResizeGrad)
 REGIST_PRIMITIVE_ADJUST(kNameSoftplus, MoveAttrMapActivation)

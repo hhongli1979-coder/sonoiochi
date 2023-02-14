@@ -35,6 +35,5 @@ float EmbeddingLookupFusion::get_max_norm() const {
   return GetValue<float>(value_ptr);
 }
 void EmbeddingLookupFusion::Init(const float max_norm) { this->set_max_norm(max_norm); }
-REGISTER_PRIMITIVE_C(kNameEmbeddingLookupFusion, EmbeddingLookupFusion);
 }  // namespace ops
 }  // namespace mindspore

@@ -50,6 +50,5 @@ std::vector<float> PReLUFusion::get_slope() const {
   MS_EXCEPTION_IF_NULL(value_ptr);
   return GetValue<std::vector<float>>(value_ptr);
 }
-REGISTER_PRIMITIVE_C(kNamePReLUFusion, PReLUFusion);
 }  // namespace ops
 }  // namespace mindspore

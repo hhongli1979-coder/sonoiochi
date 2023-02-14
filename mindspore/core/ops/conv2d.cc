@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2021 Huawei Technologies Co., Ltd
+ * Copyright 2020-2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -49,6 +49,7 @@
 #include "utils/log_adapter.h"
 #include "utils/shape_utils.h"
 #include "mindapi/src/helper.h"
+#include "ops/fusion/conv2d_fusion.h"
 
 using mindspore::abstract::Shape;
 namespace mindspore {
@@ -86,11 +87,16 @@ int64_t CheckAttrPositiveInt64(const std::string &op, const ValuePtr &attr, cons
   return attr_val;
 }
 
-std::vector<int64_t> CheckAttrIntOrTuple(const ValuePtr &attr, const size_t start_idx, const size_t num_element) {
+std::vector<int64_t> CheckAttrIntOrTuple(const ValuePtr &attr, const size_t num_element,
+                                         bool allow_multiple_len = False) {
   std::vector<int64_t> result;
   MS_EXCEPTION_IF_NULL(attr);
   if (attr->isa<ValueTuple>()) {
     std::vector<ValuePtr> attr_vec = attr->cast<ValueTuplePtr>()->value();
+    size_t start_idx = 0;
+    if (allow_multiple_len && attr_vec.size() == kSize4) {
+      start_idx = start_index;
+    }
     if (attr_vec.size() < start_idx + num_element) {
       MS_LOG(EXCEPTION) << "ValueTuple size verify failed. ValueTuple size is " << attr_vec.size()
                         << ", start index is " << start_idx << ", element number is " << num_element;
@@ -252,7 +258,7 @@ abstract::ShapePtr Conv2dInferShape(const PrimitivePtr &primitive, const std::ve
                         << ", 'out_channel': " << out_channel << ".";
     }
   }
-  std::vector<int64_t> kernel_size = CheckAttrIntOrTuple(primitive->GetAttr("kernel_size"), 0, kernel_size_num);
+  std::vector<int64_t> kernel_size = CheckAttrIntOrTuple(primitive->GetAttr("kernel_size"), kernel_size_num);
   if ((w_shape[h_axis] != abstract::Shape::kShapeDimAny) && (w_shape[h_axis] != kernel_size[0])) {
     MS_LOG(EXCEPTION) << "For '" << prim_name << "', 'w_shape[" << h_axis
                       << "]' must be equal to 'kernel_size[0]', but got 'w_shape[" << h_axis
@@ -263,9 +269,11 @@ abstract::ShapePtr Conv2dInferShape(const PrimitivePtr &primitive, const std::ve
                       << "]' must be equal to 'kernel_size[1]', but got 'w_shape[" << w_axis
                       << "]': " << w_shape[w_axis] << ", 'kernel_size[1]': " << kernel_size[1] << ".";
   }
-  std::vector<int64_t> stride = CheckAttrIntOrTuple(primitive->GetAttr("stride"), start_index, stride_num);
-  std::vector<int64_t> dilation = CheckAttrIntOrTuple(primitive->GetAttr("dilation"), start_index, dilation_num);
-  std::vector<int64_t> padding = CheckAttrIntOrTuple(primitive->GetAttr("pad"), 0, padding_num);
+  // The stride attr will be (1, 1, sh, sw) for Conv2D or (sh, sw) for Conv2DFusion.
+  std::vector<int64_t> stride = CheckAttrIntOrTuple(primitive->GetAttr("stride"), stride_num, true);
+  // The dilation attr will be (1, 1, dh, dw) for Conv2D or (dh, dw) for Conv2DFusion.
+  std::vector<int64_t> dilation = CheckAttrIntOrTuple(primitive->GetAttr("dilation"), dilation_num, true);
+  std::vector<int64_t> padding = CheckAttrIntOrTuple(primitive->GetAttr("pad"), padding_num);
   int64_t pad_mode;
   CheckAndConvertUtils::GetPadModEnumValue(primitive->GetAttr("pad_mode"), &pad_mode);
   if (!CheckConv2dShape(prim_name, input_args, x_shape, w_shape, padding, pad_mode, w_axis, h_axis)) {
@@ -443,5 +451,6 @@ class MIND_API AGConv2dInfer : public abstract::OpInferBase {
 };
 
 REGISTER_PRIMITIVE_OP_INFER_IMPL(Conv2D, prim::kPrimConv2D, AGConv2dInfer, false);
+REGISTER_PRIMITIVE_OP_INFER_IMPL(Conv2DFusion, prim::kPrimConv2DFusion, AGConv2dInfer, false);
 }  // namespace ops
 }  // namespace mindspore

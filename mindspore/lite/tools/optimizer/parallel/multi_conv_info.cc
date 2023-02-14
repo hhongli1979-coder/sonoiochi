@@ -233,6 +233,15 @@ bool MultiConvSplit::CreateNewConvNode(const AnfNodePtr &ori_conv_node, const st
                                       std::to_string(output_conv_index + 1));
   conv_cnode->AddAttr(mindspore::ops::kDeviceType,
                       MakeValue(static_cast<int>(split_info_.dev_types[output_conv_index])));
+  auto node_abstract = ori_conv_node->abstract();
+  MS_CHECK_TRUE_MSG(node_abstract != nullptr, false, "conv node abstract is nullptr");
+  MS_CHECK_TRUE_MSG(node_abstract->isa<abstract::AbstractTensor>(), false, "conv node abstract should be tensor");
+  auto tensor_ptr = node_abstract->cast<abstract::AbstractTensorPtr>();
+  MS_CHECK_TRUE_MSG(tensor_ptr != nullptr, false, "conv node out tensor is nullptr");
+  AbstractBasePtr tensor =
+    abstract::MakeAbstractTensor(std::make_shared<abstract::Shape>(std::vector<int64_t>{}), tensor_ptr->BuildType());
+  conv_cnode->set_abstract(tensor);
+
   std::vector<AnfNodePtr> tmp_outputs;
   // conv2d only has one output, set to output_nodes
   if (!GetMultipleOutputsOfAnfNode(func_graph_, conv_cnode, 1, &tmp_outputs)) {

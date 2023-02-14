@@ -66,6 +66,5 @@ ActivationType Conv2DBackpropInputFusion::get_activation_type() const {
   MS_EXCEPTION_IF_NULL(value_ptr);
   return ActivationType(GetValue<int64_t>(value_ptr));
 }
-REGISTER_PRIMITIVE_C(kNameConv2DBackpropInputFusion, Conv2DBackpropInputFusion);
 }  // namespace ops
 }  // namespace mindspore

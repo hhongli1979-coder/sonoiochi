@@ -21,6 +21,7 @@
 #include "ops/split_with_overlap.h"
 #include "tools/common/node_util.h"
 #include "ops/concat.h"
+#include "ops/make_tuple.h"
 #include "tools/optimizer/parallel/spliter.h"
 #include "tools/optimizer/parallel/split_strategy.h"
 #include "nnacl/op_base.h"
@@ -305,14 +306,28 @@ bool GetMultipleOutputsOfAnfNode(const FuncGraphPtr &func_graph, const AnfNodePt
   MS_CHECK_TRUE_MSG(func_graph != nullptr, false, "input FuncGraphPtr is nullptr");
   MS_CHECK_TRUE_MSG(node != nullptr, false, "input AnfNodePtr is nullptr");
   MS_CHECK_TRUE_MSG(outputs != nullptr, false, "input std::vector<AnfNodePtr> is nullptr");
+
+  auto node_abstract = node->abstract();
+  MS_CHECK_TRUE_MSG(node_abstract != nullptr, false, "node abstract is nullptr");
+  abstract::AbstractTensorPtr tensor_ptr = nullptr;
+  if (node_abstract->isa<abstract::AbstractTensor>()) {
+    tensor_ptr = node_abstract->cast<abstract::AbstractTensorPtr>();
+  } else if (node_abstract->isa<abstract::AbstractTuple>()) {
+    auto element = node_abstract->cast<abstract::AbstractTuplePtr>()->elements()[0];
+    if (element->isa<abstract::AbstractTensor>()) {
+      tensor_ptr = element->cast<abstract::AbstractTensorPtr>();
+    }
+  }
+  MS_CHECK_TRUE_MSG(tensor_ptr != nullptr, false, "node tensor is nullptr");
+
   auto cnode = node->cast<CNodePtr>();
   MS_CHECK_TRUE_MSG(cnode != nullptr, false, "create CNode return nullptr");
   for (size_t i = 0; i < output_num; i++) {
     auto index = NewValueNode(SizeToInt(i));
     MS_CHECK_TRUE_MSG(index != nullptr, false, "create ValueNode return nullptr");
-    auto temp = SizeToInt(i);
-    auto imm = std::make_shared<Int32Imm>(temp);
-    MS_CHECK_TRUE_MSG(imm != nullptr, false, "create Int32Imm return nullptr");
+    auto temp = SizeToLong(i);
+    auto imm = std::make_shared<Int64Imm>(temp);
+    MS_CHECK_TRUE_MSG(imm != nullptr, false, "create Int64Imm return nullptr");
     auto abstract_scalar = std::make_shared<abstract::AbstractScalar>(imm);
     MS_CHECK_TRUE_MSG(abstract_scalar != nullptr, false, "create AbstractScalar return nullptr");
     index->set_abstract(abstract_scalar);
@@ -321,6 +336,9 @@ bool GetMultipleOutputsOfAnfNode(const FuncGraphPtr &func_graph, const AnfNodePt
     auto tuple_getitem = func_graph->NewCNode({tuple_getitem_primitive, node, index});
     MS_CHECK_TRUE_MSG(tuple_getitem != nullptr, false, "create CNode return nullptr");
     tuple_getitem->set_fullname_with_scope(cnode->fullname_with_scope() + "_TupleGetItem_" + std::to_string(i + 1));
+    AbstractBasePtr tensor =
+      abstract::MakeAbstractTensor(std::make_shared<abstract::Shape>(std::vector<int64_t>{}), tensor_ptr->BuildType());
+    tuple_getitem->set_abstract(tensor);
     outputs->push_back(tuple_getitem);
   }
   return true;
@@ -338,25 +356,49 @@ AnfNodePtr CreateOutputsOfConcat(const FuncGraphPtr &func_graph, const AnfNodePt
     return nullptr;
   }
 
+  auto make_tuple_prim = std::make_shared<ops::MakeTuple>();
+  MS_CHECK_TRUE_MSG(make_tuple_prim != nullptr, nullptr, "create ops::MakeTuple return nullptr");
+  auto make_tuple_prim_c = make_tuple_prim->GetPrim();
+  MS_CHECK_TRUE_MSG(make_tuple_prim_c != nullptr, nullptr, "create ops::make_tuple_prim_c return nullptr");
+
+  // the inputs of make_tuple are from the outputs of conv
+  auto make_tuple_primitive = NewValueNode(make_tuple_prim_c);
+  MS_CHECK_TRUE_MSG(make_tuple_primitive != nullptr, nullptr, "create make_tuple_primitive return nullptr");
+  std::vector<AnfNodePtr> make_tuple_inputs = {make_tuple_primitive};
+  for (size_t i = 0; i < static_cast<size_t>(nodes_num); i++) {
+    make_tuple_inputs.push_back(conv_outputs[i]);
+  }
+
+  auto make_tuple_cnode = func_graph->NewCNode(make_tuple_inputs);
+  MS_CHECK_TRUE_MSG(make_tuple_cnode != nullptr, nullptr, "create make_tuple_cnode return nullptr");
+  make_tuple_cnode->set_fullname_with_scope(node_name + "_MakeTuple");
+  make_tuple_cnode->set_scope(conv_cnode->scope());
+
   auto concat_prim = std::make_shared<ops::Concat>();
   MS_CHECK_TRUE_MSG(concat_prim != nullptr, nullptr, "create ops::Concat return nullptr");
   auto concat_prim_c = concat_prim->GetPrim();
   MS_CHECK_TRUE_MSG(concat_prim_c != nullptr, nullptr, "create ops::concat_prim_c return nullptr");
   concat_prim->set_axis(split_info.axis);
 
-  // the inputs of concate are from the outputs of conv
+  // the inputs of concate are from make_tuple_cnode
   auto concate_primitive = NewValueNode(concat_prim_c);
   MS_CHECK_TRUE_MSG(concate_primitive != nullptr, nullptr, "create concate_primitive return nullptr");
-  std::vector<AnfNodePtr> concate_inputs = {concate_primitive};
-  for (size_t i = 0; i < static_cast<size_t>(nodes_num); i++) {
-    concate_inputs.push_back(conv_outputs[i]);
-  }
-
+  std::vector<AnfNodePtr> concate_inputs = {make_tuple_cnode};
   auto concate_cnode = func_graph->NewCNode(concate_inputs);
   MS_CHECK_TRUE_MSG(concate_cnode != nullptr, nullptr, "create concate_cnode return nullptr");
 
   concate_cnode->set_fullname_with_scope(node_name + "_Concat");
   concate_cnode->set_scope(conv_cnode->scope());
+
+  auto node_abstract = conv_cnode->abstract();
+  MS_CHECK_TRUE_MSG(node_abstract != nullptr, nullptr, "conv node abstract is nullptr");
+  MS_CHECK_TRUE_MSG(node_abstract->isa<abstract::AbstractTensor>(), nullptr, "conv node abstract should be tensor");
+  auto tensor_ptr = node_abstract->cast<abstract::AbstractTensorPtr>();
+  MS_CHECK_TRUE_MSG(tensor_ptr != nullptr, nullptr, "conv node out tensor is nullptr");
+  AbstractBasePtr tensor =
+    abstract::MakeAbstractTensor(std::make_shared<abstract::Shape>(std::vector<int64_t>{}), tensor_ptr->BuildType());
+  concate_cnode->set_abstract(tensor);
+
   std::vector<AnfNodePtr> outputs;
   if (!GetMultipleOutputsOfAnfNode(func_graph, concate_cnode, 1, &outputs)) {
     MS_LOG(ERROR) << "GetMultipleOutputsOfAnfNode failed";
@@ -399,11 +441,6 @@ bool CreateOutputsOfSplitWithOverlap(const FuncGraphPtr &func_graph, const AnfNo
     MS_LOG(ERROR) << "out_num should greater then zero";
     return false;
   }
-  // create outputs op split
-  if (!GetMultipleOutputsOfAnfNode(func_graph, split_cnode, split_info.out_num, split_outputs)) {
-    MS_LOG(ERROR) << "GetMultipleOutputsOfAnfNode failed";
-    return false;
-  }
 
   AbstractBasePtrList ptr_list;
   for (int64_t i = 0; i < split_info.out_num; i++) {
@@ -416,6 +453,12 @@ bool CreateOutputsOfSplitWithOverlap(const FuncGraphPtr &func_graph, const AnfNo
     ptr_list.push_back(value_node);
   }
   split_cnode->set_abstract(std::make_shared<abstract::AbstractTuple>(ptr_list));
+
+  // create outputs op split
+  if (!GetMultipleOutputsOfAnfNode(func_graph, split_cnode, split_info.out_num, split_outputs)) {
+    MS_LOG(ERROR) << "GetMultipleOutputsOfAnfNode failed";
+    return false;
+  }
   return true;
 }
 

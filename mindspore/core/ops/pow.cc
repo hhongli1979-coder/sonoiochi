@@ -22,6 +22,7 @@
 #include "utils/check_convert_utils.h"
 #include "abstract/ops/primitive_infer_map.h"
 #include "mindapi/src/helper.h"
+#include "ops/fusion/pow_fusion.h"
 
 namespace mindspore {
 namespace ops {
@@ -98,5 +99,6 @@ class MIND_API AGPowInfer : public abstract::OpInferBase {
 };
 
 REGISTER_PRIMITIVE_OP_INFER_IMPL(Pow, prim::kPrimPow, AGPowInfer, false);
+REGISTER_PRIMITIVE_OP_INFER_IMPL(PowFusion, prim::kPrimPowFusion, AGPowInfer, false);
 }  // namespace ops
 }  // namespace mindspore

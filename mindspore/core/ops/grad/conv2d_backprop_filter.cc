@@ -22,6 +22,7 @@
 #include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
 #include "mindapi/src/helper.h"
+#include "ops/fusion/conv2d_backprop_filter_fusion.h"
 
 namespace mindspore {
 namespace ops {
@@ -193,5 +194,7 @@ class MIND_API AGConv2DBackpropFilterInfer : public abstract::OpInferBase {
 
 REGISTER_PRIMITIVE_OP_INFER_IMPL(Conv2DBackpropFilter, prim::kPrimConv2DBackpropFilter, AGConv2DBackpropFilterInfer,
                                  false);
+REGISTER_PRIMITIVE_OP_INFER_IMPL(Conv2DBackpropFilterFusion, prim::kPrimConv2DBackpropFilterFusion,
+                                 AGConv2DBackpropFilterInfer, false);
 }  // namespace ops
 }  // namespace mindspore

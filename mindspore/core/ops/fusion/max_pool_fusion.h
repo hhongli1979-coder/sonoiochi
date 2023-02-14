@@ -69,9 +69,6 @@ class MIND_API MaxPoolFusion : public MaxPool {
   /// \return activation type.
   ActivationType get_activation_type() const;
 };
-
-abstract::AbstractBasePtr MaxPoolFusionInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                                             const std::vector<abstract::AbstractBasePtr> &input_args);
 }  // namespace ops
 }  // namespace mindspore
 

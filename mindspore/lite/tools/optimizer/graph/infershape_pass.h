@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2021-2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -22,7 +22,7 @@
 #include <string>
 #include <vector>
 #include "backend/common/optimizer/pass.h"
-#include "tools/optimizer/graph/node_infershape.h"
+#include "tools/optimizer/graph/funcgraph_node_infershape.h"
 
 namespace mindspore {
 namespace opt {
@@ -52,7 +52,7 @@ class InferShapePass : public Pass {
   FmkType fmk_type_{converter::kFmkTypeMs};
   bool train_flag_{false};
   bool take_infer_invalid_as_failure_{false};
-  std::shared_ptr<NodeInferShape> node_infer_shape_{nullptr};
+  std::shared_ptr<FuncGraphNodeInferShape> node_infer_shape_{nullptr};
   std::map<FuncGraphPtr, std::vector<AnfNodePtr>> sub_inputs_map_{};
   FuncGraphManagerPtr manager_{nullptr};
 };
