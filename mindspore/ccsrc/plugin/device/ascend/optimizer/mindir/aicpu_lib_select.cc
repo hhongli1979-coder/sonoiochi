@@ -105,6 +105,7 @@ bool AICpuLibSelectPass::Process(const AnfNodePtr &node) const {
                                                                mindspore::kDivOpName,
                                                                mindspore::kReluGradOpName,
                                                                mindspore::kNonDeterministicIntsOpName,
+                                                               mindspore::kMirrorPadOpName,
                                                                mindspore::kMvlgammaOpName,
                                                                mindspore::kMvlgammaGradOpName,
                                                                mindspore::kFractionalMaxPoolWithFixedKsizeOpName,
@@ -137,6 +138,8 @@ bool AICpuLibSelectPass::Process(const AnfNodePtr &node) const {
                                                                mindspore::kTraceGradOpName,
                                                                mindspore::kTridiagonalSolveOpName,
                                                                mindspore::kSparseTensorToCSRSparseMatrixOpName,
+                                                               mindspore::kSspaddmmOpName,
+                                                               mindspore::kBatchMatMulOpName,
                                                                mindspore::kSparseTensorDenseAddOpName,
                                                                mindspore::kSparseTensorDenseMatMulOpName,
                                                                mindspore::kSparseSoftmaxOpName,
@@ -318,6 +321,7 @@ bool AICpuLibSelectPass::Process(const AnfNodePtr &node) const {
                                                                mindspore::kMaskedSelectOpName,
                                                                mindspore::kMaskedSelectGradOpName,
                                                                mindspore::kMultiMarginLossOpName,
+                                                               mindspore::kMultiMarginLossGradOpName,
                                                                mindspore::kMatrixInverseOpName};
 
   static const std::string kEnvOpSoNames = "mindspore_aicpu_kernels";
