@@ -28,8 +28,8 @@ namespace mindspore {
 namespace profiler {
 namespace gpu {
 #ifndef _MSC_VER
-inline void *LoadLib(const char *name) {
-  auto handle = dlopen(name, RTLD_LAZY | RTLD_LOCAL);
+inline void *LoadLib(std::string name) {
+  auto handle = dlopen(name.c_str(), RTLD_LAZY | RTLD_LOCAL);
   if (handle == nullptr) {
     MS_LOG(EXCEPTION) << "Load lib " << name << " Please check whether configured the path of CUPTI to LD_LIBRARY_PATH";
   }
