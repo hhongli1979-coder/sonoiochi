@@ -16,6 +16,7 @@
 #include "pybind_api/utils/stub_tensor_py.h"
 #include "pipeline/jit/parse/data_converter.h"
 #include "pipeline/pynative/pynative_utils.h"
+#include "pybind_api/gil_scoped_long_running.h"
 
 namespace mindspore {
 namespace py = pybind11;
@@ -61,6 +62,7 @@ py::object StubNode::GetShape() {
 py::object StubNode::GetDtype() { return py::cast(GetTypePtr()); }
 
 ValuePtr StubNode::value() const {
+  GilReleaseWithCheck gil_release;
   promise_.get_future().get();
   MS_EXCEPTION_IF_NULL(value_);
   return value_;

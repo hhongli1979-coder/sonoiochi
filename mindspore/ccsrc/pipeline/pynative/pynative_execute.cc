@@ -28,6 +28,7 @@
 #include "ir/cell.h"
 #include "abstract/utils.h"
 #include "pybind_api/utils/stub_tensor_py.h"
+#include "pybind_api/gil_scoped_long_running.h"
 
 namespace mindspore::pynative {
 std::shared_ptr<PyNativeExecutor> PyNativeExecutor::executor_ = nullptr;
@@ -100,14 +101,6 @@ py::object PyNativeExecutor::RunOpAsync(const py::args &args) const {
   PyNativeExecutorTry(forward_executor()->RunOpInfer, op_run_info);
   // 2. Create stub
   auto converter = std::make_shared<StubOutConverter>();
-  converter->callback_ = [this]() {
-    if (PyGILState_Check() != 0) {
-      py::gil_scoped_release gil_release;
-      forward_executor()->forward_queue_->Wait();
-    } else {
-      forward_executor()->forward_queue_->Wait();
-    }
-  };
   auto ret_obj = converter->Convert(op_run_info->base_op_run_info.abstract, op_run_info->stub_outputs, op_run_info->out_value);
   auto ret_type = converter->GetRootType();
   // 3. Run Async
