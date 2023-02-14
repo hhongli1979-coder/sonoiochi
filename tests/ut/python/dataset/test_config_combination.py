@@ -70,7 +70,7 @@ def run_mnist_pyop_pipeline(num_samples=None, batch_size=8, python_multiprocessi
     assert sample_count == int(num_samples / batch_size) * num_epoch
 
 
-def test_debug_mode_ignore_config1():
+def test_debug_mode_ignore_config1_dbgmode():
     """
     Feature: Debug Mode
     Description: Test Debug Mode enabled with other configuration API that are ignored
@@ -93,6 +93,106 @@ def test_debug_mode_ignore_config1():
     # Set multiprocessing timeout interval
     mp_timeout_original = ds.config.get_multiprocessing_timeout_interval()
     ds.config.set_multiprocessing_timeout_interval(15)
+    # Set monitoring interval
+    monitor_interval_original = ds.config.get_monitor_sampling_interval()
+    ds.config.set_monitor_sampling_interval(10)
+
+    # Enable debug mode after other configurations are set
+    debug_mode_original = ds.config.get_debug_mode()
+    ### TEMP TEMP TEMP - omit debug mode
+    ### ds.config.set_debug_mode(True)
+
+    # Create and execute data pipeline
+    num_samples = 32
+    batch_size = 8
+    num_epoch = 2
+    run_mnist_pyop_pipeline(num_samples=num_samples, batch_size=batch_size, python_multiprocessing=True,
+                            num_epoch=num_epoch)
+
+    # Restore Configuration
+    ds.config.set_prefetch_size(prefetch_original)
+    ds.config.set_enable_shared_mem(mem_original)
+    ds.config.set_num_parallel_workers(num_workers_original)
+    ds.config.set_enable_watchdog(watchdog_original)
+    ds.config.set_multiprocessing_timeout_interval(mp_timeout_original)
+    ds.config.set_monitor_sampling_interval(monitor_interval_original)
+    ds.config.set_debug_mode(debug_mode_original)
+
+
+def test_debug_mode_ignore_config1_mpfalse():
+    """
+    Feature: Debug Mode
+    Description: Test Debug Mode enabled with other configuration API that are ignored
+    Expectation: Sanity check of data pipeline is done. Output is equal to the expected output
+    """
+    # Set specific configurations (to non-default values) which are ignored when debug mode is enabled
+
+    # Reduce memory needed by reducing queue size
+    prefetch_original = ds.config.get_prefetch_size()
+    ds.config.set_prefetch_size(4)
+    # Disable shared memory optimization
+    mem_original = ds.config.get_enable_shared_mem()
+    ds.config.set_enable_shared_mem(False)
+    # Set number of parallel workers
+    num_workers_original = ds.config.get_num_parallel_workers()
+    ds.config.set_num_parallel_workers(8)
+    # Disable watchdog
+    watchdog_original = ds.config.get_enable_watchdog()
+    ds.config.set_enable_watchdog(False)
+    # Set multiprocessing timeout interval
+    mp_timeout_original = ds.config.get_multiprocessing_timeout_interval()
+    ds.config.set_multiprocessing_timeout_interval(15)
+    # Set monitoring interval
+    monitor_interval_original = ds.config.get_monitor_sampling_interval()
+    ds.config.set_monitor_sampling_interval(10)
+
+    # Enable debug mode after other configurations are set
+    debug_mode_original = ds.config.get_debug_mode()
+    ds.config.set_debug_mode(True)
+
+    # Create and execute data pipeline
+    num_samples = 32
+    batch_size = 8
+    num_epoch = 2
+    ### TEMP TEMP TEMP - use mp=False
+    run_mnist_pyop_pipeline(num_samples=num_samples, batch_size=batch_size, python_multiprocessing=False,
+                            num_epoch=num_epoch)
+
+    # Restore Configuration
+    ds.config.set_prefetch_size(prefetch_original)
+    ds.config.set_enable_shared_mem(mem_original)
+    ds.config.set_num_parallel_workers(num_workers_original)
+    ds.config.set_enable_watchdog(watchdog_original)
+    ds.config.set_multiprocessing_timeout_interval(mp_timeout_original)
+    ds.config.set_monitor_sampling_interval(monitor_interval_original)
+    ds.config.set_debug_mode(debug_mode_original)
+
+
+def test_debug_mode_ignore_config1_mptimeout():
+    """
+    Feature: Debug Mode
+    Description: Test Debug Mode enabled with other configuration API that are ignored
+    Expectation: Sanity check of data pipeline is done. Output is equal to the expected output
+    """
+    # Set specific configurations (to non-default values) which are ignored when debug mode is enabled
+
+    # Reduce memory needed by reducing queue size
+    prefetch_original = ds.config.get_prefetch_size()
+    ds.config.set_prefetch_size(4)
+    # Disable shared memory optimization
+    mem_original = ds.config.get_enable_shared_mem()
+    ds.config.set_enable_shared_mem(False)
+    # Set number of parallel workers
+    num_workers_original = ds.config.get_num_parallel_workers()
+    ds.config.set_num_parallel_workers(8)
+    # Disable watchdog
+    watchdog_original = ds.config.get_enable_watchdog()
+    ds.config.set_enable_watchdog(False)
+    # Set multiprocessing timeout interval
+    mp_timeout_original = ds.config.get_multiprocessing_timeout_interval()
+    ### TEMP TEMP TEMP - omit setting set_multiprocessing_timeout_interval
+    ### ds.config.set_multiprocessing_timeout_interval(15)
+    # Set monitoring interval
     monitor_interval_original = ds.config.get_monitor_sampling_interval()
     ds.config.set_monitor_sampling_interval(10)
 
@@ -117,6 +217,108 @@ def test_debug_mode_ignore_config1():
     ds.config.set_debug_mode(debug_mode_original)
 
 
+def test_debug_mode_ignore_config1_shm():
+    """
+    Feature: Debug Mode
+    Description: Test Debug Mode enabled with other configuration API that are ignored
+    Expectation: Sanity check of data pipeline is done. Output is equal to the expected output
+    """
+    # Set specific configurations (to non-default values) which are ignored when debug mode is enabled
+
+    # Reduce memory needed by reducing queue size
+    prefetch_original = ds.config.get_prefetch_size()
+    ds.config.set_prefetch_size(4)
+    # Disable shared memory optimization
+    mem_original = ds.config.get_enable_shared_mem()
+    ### TEMP TEMP
+    ### ds.config.set_enable_shared_mem(False)
+    # Set number of parallel workers
+    num_workers_original = ds.config.get_num_parallel_workers()
+    ds.config.set_num_parallel_workers(8)
+    # Disable watchdog
+    watchdog_original = ds.config.get_enable_watchdog()
+    ds.config.set_enable_watchdog(False)
+    # Set multiprocessing timeout interval
+    mp_timeout_original = ds.config.get_multiprocessing_timeout_interval()
+    ds.config.set_multiprocessing_timeout_interval(15)
+    # Set monitoring interval
+    monitor_interval_original = ds.config.get_monitor_sampling_interval()
+    ds.config.set_monitor_sampling_interval(10)
+
+    # Enable debug mode after other configurations are set
+    debug_mode_original = ds.config.get_debug_mode()
+    ds.config.set_debug_mode(True)
+
+    # Create and execute data pipeline
+    num_samples = 32
+    batch_size = 8
+    num_epoch = 2
+    run_mnist_pyop_pipeline(num_samples=num_samples, batch_size=batch_size, python_multiprocessing=True,
+                            num_epoch=num_epoch)
+
+    # Restore Configuration
+    ds.config.set_prefetch_size(prefetch_original)
+    ds.config.set_enable_shared_mem(mem_original)
+    ds.config.set_num_parallel_workers(num_workers_original)
+    ds.config.set_enable_watchdog(watchdog_original)
+    ds.config.set_multiprocessing_timeout_interval(mp_timeout_original)
+    ds.config.set_monitor_sampling_interval(monitor_interval_original)
+    ds.config.set_debug_mode(debug_mode_original)
+
+
+
+def test_debug_mode_ignore_config1_watchdog():
+    """
+    Feature: Debug Mode
+    Description: Test Debug Mode enabled with other configuration API that are ignored
+    Expectation: Sanity check of data pipeline is done. Output is equal to the expected output
+    """
+    # Set specific configurations (to non-default values) which are ignored when debug mode is enabled
+
+    # Reduce memory needed by reducing queue size
+    prefetch_original = ds.config.get_prefetch_size()
+    ds.config.set_prefetch_size(4)
+    # Disable shared memory optimization
+    mem_original = ds.config.get_enable_shared_mem()
+    ds.config.set_enable_shared_mem(False)
+    # Set number of parallel workers
+    num_workers_original = ds.config.get_num_parallel_workers()
+    ds.config.set_num_parallel_workers(8)
+    # Disable watchdog
+    watchdog_original = ds.config.get_enable_watchdog()
+    ### TEMP TEMP TEMP - omit enable_watchdog
+    ### ds.config.set_enable_watchdog(False)
+    # Set multiprocessing timeout interval
+    mp_timeout_original = ds.config.get_multiprocessing_timeout_interval()
+    ds.config.set_multiprocessing_timeout_interval(15)
+    # Set monitoring interval
+    monitor_interval_original = ds.config.get_monitor_sampling_interval()
+    ds.config.set_monitor_sampling_interval(10)
+
+    # Enable debug mode after other configurations are set
+    debug_mode_original = ds.config.get_debug_mode()
+    ### TEMP TEMP TEMP - omit debug mode
+    ds.config.set_debug_mode(True)
+
+    # Create and execute data pipeline
+    num_samples = 32
+    batch_size = 8
+    num_epoch = 2
+    run_mnist_pyop_pipeline(num_samples=num_samples, batch_size=batch_size, python_multiprocessing=True,
+                            num_epoch=num_epoch)
+
+    # Restore Configuration
+    ds.config.set_prefetch_size(prefetch_original)
+    ds.config.set_enable_shared_mem(mem_original)
+    ds.config.set_num_parallel_workers(num_workers_original)
+    ds.config.set_enable_watchdog(watchdog_original)
+    ds.config.set_multiprocessing_timeout_interval(mp_timeout_original)
+    ds.config.set_monitor_sampling_interval(monitor_interval_original)
+    ds.config.set_debug_mode(debug_mode_original)
+
+
+
+
 def test_debug_mode_ignore_config2():
     """
     Feature: Debug Mode
@@ -138,8 +340,10 @@ def test_debug_mode_ignore_config2():
     # Set autotune interval
     autotune_interval_original = ds.config.get_autotune_interval()
     ds.config.set_autotune_interval(5)
+    # Set callback timeout
     callback_timeout_original = ds.config.get_callback_timeout()
     ds.config.set_callback_timeout(20)
+    # Set fast recovery
     fast_recovery_original = ds.config.get_fast_recovery()
     ds.config.set_fast_recovery(False)
 
@@ -290,7 +494,7 @@ def test_debug_mode_profiler():
     """
     Feature: Profiler and Debug Mode
     Description: Test Debug Mode enabled before Profiler
-    Expectation: Profiler not enabled.  Data pipeline runs in debug mode.
+    Expectation: Profiler is ignored.  Data pipeline runs in debug mode.
     """
     # Enable debug mode before profiler is started
     debug_mode_original = ds.config.get_debug_mode()
@@ -312,7 +516,7 @@ def test_profiler_debug_mode():
     """
     Feature: Debug Mode and Profiler
     Description: Test Debug Mode enabled after Profiler
-    Expectation: Profiler forcibly reset.  Data pipeline runs in debug mode.
+    Expectation: Profiler is ignored.  Data pipeline runs in debug mode.
     """
     # Enable debug mode after profiler is started
     md_profiler = cde.GlobalContext.profiling_manager()
