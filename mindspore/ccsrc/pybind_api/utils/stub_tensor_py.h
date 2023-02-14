@@ -20,6 +20,7 @@
 #include <functional>
 #include <memory>
 #include <utility>
+#include <future>
 
 #include "pybind11/pybind11.h"
 #include "base/base.h"
@@ -52,7 +53,10 @@ class MS_CORE_API StubNode : public Value {
   abstract::AbstractBasePtr abs;
   ValuePtr value() const;
 
-  void set_value(const ValuePtr &value) { value_ = value; }
+  void set_value(const ValuePtr &value) {
+    value_ = value;
+    promise_.set_value(true);
+  }
 
   // Api for python StubTensor object
   py::object GetValue();
@@ -61,12 +65,11 @@ class MS_CORE_API StubNode : public Value {
 
   abstract::AbstractBasePtr ToAbstract() override { return abs; }
 
-  std::function<void()> callback_;
-
  private:
   ShapeVector GetShapeVector();
   TypePtr GetTypePtr();
   ValuePtr value_;
+  mutable std::promise<bool> promise_;
 };
 using StubNodePtr = std::shared_ptr<StubNode>;
 

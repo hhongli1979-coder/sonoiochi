@@ -61,13 +61,7 @@ py::object StubNode::GetShape() {
 py::object StubNode::GetDtype() { return py::cast(GetTypePtr()); }
 
 ValuePtr StubNode::value() const {
-  // todo
-  if (PyGILState_Check() != 0) {
-    py::gil_scoped_release gil_release;
-    callback_();
-  } else {
-    callback_();
-  }
+  promise_.get_future().get();
   MS_EXCEPTION_IF_NULL(value_);
   return value_;
 }
@@ -116,7 +110,6 @@ py::object StubOutConverter::ConvertTensor(const abstract::AbstractTensorPtr &te
   // assign value in async task.
   // stub->value = value;
   stub->abs = tensor_abs;
-  stub->callback_ = callback_;
   return py::cast(stub);
 }
 
