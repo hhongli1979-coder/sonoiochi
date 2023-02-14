@@ -15,6 +15,7 @@
  */
 
 #include "runtime/pynative/op_executor.h"
+#include "pybind_api/gil_scoped_long_running.h"
 
 namespace mindspore::runtime {
 OpExecutor &OpExecutor::GetInstance() {
@@ -65,29 +66,16 @@ void OpExecutor::WaitForRun() {
 }
 
 void OpExecutor::Wait() {
-  if (PyGILState_Check() != 0) {
-    py::gil_scoped_release gil_release;
-    ///forward_callback_();
-    WaitForBuild();
-    WaitForRun();
-  } else {
-    ///forward_callback_();
-    WaitForBuild();
-    WaitForRun();
-  }
+  GilReleaseWithCheck gil_release;
+  WaitForBuild();
+  WaitForRun();
 }
 
 void OpExecutor::WaitAll() {
-  if (PyGILState_Check() != 0) {
-    py::gil_scoped_release gil_release;
-    forward_callback_();
-    WaitForBuild();
-    WaitForRun();
-  } else {
-    forward_callback_();
-    WaitForBuild();
-    WaitForRun();
-  }
+  GilReleaseWithCheck gil_release;
+  forward_callback_();
+  WaitForBuild();
+  WaitForRun();
 }
 
 void OpExecutor::PushOpBuildTask(const std::shared_ptr<pynative::BackendOpBuildTask> &op_build_task) {

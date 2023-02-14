@@ -19,7 +19,7 @@
 #include <algorithm>
 #include <vector>
 #include "pipeline/pynative/pynative_utils.h"
-#include "include/common/utils/scoped_long_running.h"
+#include "pybind_api/gil_scoped_long_running.h"
 #include "include/common/utils/python_fallback_running.h"
 #include "backend/graph_compiler/transform.h"
 #include "utils/ms_context.h"
@@ -435,7 +435,7 @@ bool ForwardExecutor::CellNotSetMixedPrecision(const FrontendOpRunInfoPtr &op_ru
 }
 
 void ForwardExecutor::ExecuteLazyTask() {
-  mindspore::ScopedLongRunning long_running;
+  GilReleaseWithCheck gil_release;
   runtime::OpExecutor::GetInstance().WaitAll();
 }
 
@@ -506,7 +506,7 @@ void ForwardExecutor::Sync() {
 
 ValuePtr ForwardExecutor::RunOpInMs(const FrontendOpRunInfoPtr &op_run_info) {
   if (!ScopedFallbackRunning::on()) {
-    mindspore::ScopedLongRunning long_running;
+    GilReleaseWithCheck gil_relase;
     return RunOpInMsInner(op_run_info);
   }
   return RunOpInMsInner(op_run_info);
