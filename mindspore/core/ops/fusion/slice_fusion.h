@@ -48,8 +48,6 @@ class MIND_API SliceFusion : public BaseOperator {
   /// \return axes.
   std::vector<int64_t> get_axes() const;
 };
-abstract::AbstractBasePtr SliceFusionInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                                           const std::vector<abstract::AbstractBasePtr> &input_args);
 }  // namespace ops
 }  // namespace mindspore
 

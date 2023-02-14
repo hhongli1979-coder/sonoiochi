@@ -62,6 +62,5 @@ int64_t Conv2DBackpropFilterFusion::get_in_channel() const {
   MS_EXCEPTION_IF_NULL(value_ptr);
   return GetValue<int64_t>(value_ptr);
 }
-REGISTER_PRIMITIVE_C(kNameConv2DBackpropFilterFusion, Conv2DBackpropFilterFusion);
 }  // namespace ops
 }  // namespace mindspore

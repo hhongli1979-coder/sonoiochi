@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -251,22 +251,14 @@ abstract::AbstractBasePtr MaxPoolInfer(const abstract::AnalysisEnginePtr &, cons
   return abstract::MakeAbstract(shape, type);
 }
 
-// AG means auto generated
-class MIND_API AGMaxPoolInfer : public abstract::OpInferBase {
- public:
-  BaseShapePtr InferShape(const PrimitivePtr &primitive,
-                          const std::vector<AbstractBasePtr> &input_args) const override {
-    return MaxPoolInferShape(primitive, input_args);
-  }
+BaseShapePtr AGMaxPoolInfer::InferShape(const PrimitivePtr &primitive,
+                                        const std::vector<AbstractBasePtr> &input_args) const {
+  return MaxPoolInferShape(primitive, input_args);
+}
 
-  TypePtr InferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override {
-    return MaxPoolInferType(primitive, input_args);
-  }
-  AbstractBasePtr InferShapeAndType(const abstract::AnalysisEnginePtr &engine, const PrimitivePtr &primitive,
-                                    const std::vector<AbstractBasePtr> &input_args) const override {
-    return MaxPoolInfer(engine, primitive, input_args);
-  }
-};
+TypePtr AGMaxPoolInfer::InferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const {
+  return MaxPoolInferType(primitive, input_args);
+}
 
 REGISTER_PRIMITIVE_OP_INFER_IMPL(MaxPool, prim::kPrimMaxPool, AGMaxPoolInfer, false);
 }  // namespace ops

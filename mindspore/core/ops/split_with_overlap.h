@@ -69,21 +69,6 @@ class MIND_API SplitWithOverlap : public BaseOperator {
   /// \param[in] split_dim Define the split dim.
   void set_split_dim(int64_t split_dim);
 
-  /// \brief Method to set stride attributes.
-  ///
-  /// \param[in] stride Define the stride.
-  void set_split_stride(int64_t stride);
-
-  /// \brief Method to set pad_top attributes.
-  ///
-  /// \param[in] pad_top Define the pad top.
-  void set_pad_top(int64_t pad_top);
-
-  /// \brief Method to set trans_format attributes.
-  ///
-  /// \param[in] trans_format Define the trans format.
-  void set_trans_format(bool trans_format);
-
   /// \brief Method to get ratio attributes.
   ///
   /// \return ratio attributes.
@@ -108,21 +93,6 @@ class MIND_API SplitWithOverlap : public BaseOperator {
   ///
   /// \return split_dim attributes.
   int64_t get_split_dim() const;
-
-  /// \brief Method to get split_stride attributes.
-  ///
-  /// \return split_stride attributes.
-  int64_t get_split_stride() const;
-
-  /// \brief Method to get pad_top attributes.
-  ///
-  /// \return pad_top attributes.
-  int64_t get_pad_top() const;
-
-  /// \brief Method to get trans_format attributes.
-  ///
-  /// \return trans_format attributes.
-  bool get_trans_format() const;
 };
 }  // namespace ops
 }  // namespace mindspore

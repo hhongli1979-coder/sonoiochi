@@ -34,6 +34,7 @@
 #include "utils/convert_utils_base.h"
 #include "utils/log_adapter.h"
 #include "mindapi/src/helper.h"
+#include "ops/fusion/div_fusion.h"
 
 namespace mindspore {
 namespace ops {
@@ -69,5 +70,6 @@ class DivInfer : public abstract::OpInferBase {
 };
 
 REGISTER_PRIMITIVE_OP_INFER_IMPL(Div, prim::kPrimDiv, DivInfer, false);
+REGISTER_PRIMITIVE_OP_INFER_IMPL(DivFusion, prim::kPrimDivFusion, DivInfer, false);
 }  // namespace ops
 }  // namespace mindspore

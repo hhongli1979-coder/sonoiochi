@@ -38,6 +38,7 @@
 #include "utils/log_adapter.h"
 #include "utils/shape_utils.h"
 #include "mindapi/src/helper.h"
+#include "ops/fusion/layer_norm_fusion.h"
 
 namespace mindspore {
 namespace ops {
@@ -184,5 +185,6 @@ float LayerNorm::get_epsilon() const {
   return GetValue<float>(value_ptr);
 }
 REGISTER_PRIMITIVE_EVAL_IMPL(LayerNorm, prim::kPrimLayerNorm, LayerNormInfer, nullptr, true);
+REGISTER_PRIMITIVE_EVAL_IMPL(LayerNormFusion, prim::kPrimLayerNormFusion, LayerNormInfer, nullptr, true);
 }  // namespace ops
 }  // namespace mindspore

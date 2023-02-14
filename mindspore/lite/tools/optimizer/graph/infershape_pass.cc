@@ -1,5 +1,5 @@
 /**
- * Copyright 2021-2022 Huawei Technologies Co., Ltd
+ * Copyright 2021-2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -21,6 +21,7 @@
 #include "nnacl/op_base.h"
 #include "src/common/log_util.h"
 #include "ops/op_utils.h"
+#include "tools/converter/optimizer_manager.h"
 
 namespace mindspore {
 namespace opt {
@@ -160,12 +161,16 @@ int MergeTwoBranchOfIfOp(const CNodePtr &cnode, const CNodePtr &return_cnode, si
 }  // namespace
 
 bool InferShapePass::Run(const FuncGraphPtr &func_graph) {
+  if (!lite::RunOptimizerPass(func_graph, {"ToNCHWFormat", "DecreaseTransposeAlgo"})) {
+    MS_LOG(ERROR) << "Run ToNCHWFormat pass failed.";
+    return false;
+  }
   if (func_graph == nullptr) {
     MS_LOG(ERROR) << "func_graph is nullptr.";
     lite::ReturnCode::GetSingleReturnCode()->UpdateReturnCode(lite::RET_NULL_PTR);
     return false;
   }
-  node_infer_shape_ = std::make_shared<NodeInferShape>(fmk_type_, train_flag_);
+  node_infer_shape_ = std::make_shared<FuncGraphNodeInferShape>(fmk_type_, train_flag_);
   if (node_infer_shape_ == nullptr) {
     MS_LOG(ERROR) << "create NodeInferShape object failed.";
     return false;
@@ -187,6 +192,10 @@ bool InferShapePass::Run(const FuncGraphPtr &func_graph) {
   }
   if (ResetSubGraphInput() != lite::RET_OK) {
     MS_LOG(ERROR) << "ResetSubGraphInput failed.";
+    return false;
+  }
+  if (!lite::RunOptimizerPass(func_graph, {"ToNHWCFormat", "DecreaseTransposeAlgo"})) {
+    MS_LOG(ERROR) << "Run ToNHWCFormat pass failed.";
     return false;
   }
   return true;
@@ -248,9 +257,6 @@ STATUS InferShapePass::InferProcess(const FuncGraphPtr &func_graph) {
     }
     auto cnode = node->cast<CNodePtr>();
     MS_ASSERT(cnode != nullptr);
-    if (IsSpecialType(cnode)) {
-      continue;
-    }
     if (opt::CheckPrimitiveType(node, prim::kPrimIf) || opt::CheckPrimitiveType(node, prim::kPrimWhile)) {
       auto sub_func_graph = GetValueNode<FuncGraphPtr>(cnode->input(1));
       if (sub_func_graph == nullptr) {

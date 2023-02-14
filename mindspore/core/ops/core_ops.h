@@ -1730,6 +1730,12 @@ GVAR_DEF(PrimitivePtr, kPrimMatMulFusion, std::make_shared<Primitive>("MatMulFus
 GVAR_DEF(PrimitivePtr, kPrimDynamicQuant, std::make_shared<Primitive>("DynamicQuant"));
 GVAR_DEF(PrimitivePtr, kPrimPartialFusion, std::make_shared<Primitive>("PartialFusion"));
 GVAR_DEF(PrimitivePtr, kPrimFSEDecode, std::make_shared<Primitive>("FSEDecode"));
+GVAR_DEF(PrimitivePtr, kPrimAdderFusion, std::make_shared<Primitive>("AdderFusion"));
+GVAR_DEF(PrimitivePtr, kPrimConv2DBackpropFilterFusion, std::make_shared<Primitive>("Conv2DBackpropFilterFusion"));
+GVAR_DEF(PrimitivePtr, kPrimConv2DBackpropInputFusion, std::make_shared<Primitive>("Conv2DBackpropInputFusion"));
+GVAR_DEF(PrimitivePtr, kPrimL2NormalizeFuison, std::make_shared<Primitive>("L2NormalizeFuison"));
+GVAR_DEF(PrimitivePtr, kPrimEmbeddingLookupFusion, std::make_shared<Primitive>("EmbeddingLookupFusion"));
+GVAR_DEF(PrimitivePtr, kPrimSplitWithOverlap, std::make_shared<Primitive>("SplitWithOverlap"));
 
 // Type introspection
 GVAR_DEF(PrimitivePtr, kPrimTypeOf, std::make_shared<Primitive>("typeof"));

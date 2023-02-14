@@ -39,6 +39,7 @@
 #include "utils/log_adapter.h"
 #include "utils/shape_utils.h"
 #include "mindapi/src/helper.h"
+#include "ops/fusion/l2_normalize_fusion.h"
 
 namespace mindspore {
 namespace ops {
@@ -113,5 +114,6 @@ class L2NormalizeInfer : public abstract::OpInferBase {
 };
 
 REGISTER_PRIMITIVE_OP_INFER_IMPL(L2Normalize, prim::kPrimL2Normalize, L2NormalizeInfer, false);
+REGISTER_PRIMITIVE_OP_INFER_IMPL(L2NormalizeFusion, prim::kPrimL2NormalizeFuison, L2NormalizeInfer, false);
 }  // namespace ops
 }  // namespace mindspore

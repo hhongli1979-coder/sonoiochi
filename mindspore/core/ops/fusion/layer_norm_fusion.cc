@@ -43,6 +43,5 @@ bool LayerNormFusion::get_elementwise_affine() const {
   MS_EXCEPTION_IF_NULL(value_ptr);
   return GetValue<bool>(value_ptr);
 }
-REGISTER_PRIMITIVE_C(kNameLayerNormFusion, LayerNormFusion);
 }  // namespace ops
 }  // namespace mindspore

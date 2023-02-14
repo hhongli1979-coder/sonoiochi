@@ -1,5 +1,5 @@
 /**
- * Copyright 2021-2022 Huawei Technologies Co., Ltd
+ * Copyright 2021-2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -44,6 +44,7 @@
 #include "utils/log_adapter.h"
 #include "utils/shape_utils.h"
 #include "mindapi/src/helper.h"
+#include "ops/fusion/mat_mul_fusion.h"
 
 namespace mindspore {
 namespace ops {
@@ -145,8 +146,14 @@ abstract::ShapePtr BatchMatmulInferShape(const PrimitivePtr &primitive,
                                          const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto constexpr kBatchMatmulInputNum = 2;
-  (void)CheckAndConvertUtils::CheckInteger("input num", SizeToLong(input_args.size()), kEqual, kBatchMatmulInputNum,
-                                           primitive->name());
+  if (primitive->name() == kNameBatchMatMul) {
+    (void)CheckAndConvertUtils::CheckInteger("input num", SizeToLong(input_args.size()), kEqual, kBatchMatmulInputNum,
+                                             primitive->name());
+  }
+  if (primitive->name() == kNameMatMulFusion) {
+    (void)CheckAndConvertUtils::CheckInteger("input num", SizeToLong(input_args.size()), kGreaterEqual,
+                                             kBatchMatmulInputNum, primitive->name());
+  }
   auto prim_name = primitive->name();
   auto x_shape_map = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape());
   auto y_shape_map = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[1]->BuildShape());
@@ -243,5 +250,6 @@ class MIND_API AGBatchMatmulInfer : public abstract::OpInferBase {
 };
 
 REGISTER_PRIMITIVE_OP_INFER_IMPL(BatchMatMul, prim::kPrimBatchMatMul, AGBatchMatmulInfer, false);
+REGISTER_PRIMITIVE_OP_INFER_IMPL(MatMulFusion, prim::kPrimMatMulFusion, AGBatchMatmulInfer, false);
 }  // namespace ops
 }  // namespace mindspore

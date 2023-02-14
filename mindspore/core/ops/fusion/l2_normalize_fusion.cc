@@ -44,6 +44,5 @@ ActivationType L2NormalizeFusion::get_activation_type() const {
   MS_EXCEPTION_IF_NULL(value_ptr);
   return ActivationType(GetValue<int64_t>(value_ptr));
 }
-REGISTER_PRIMITIVE_C(kNameL2NormalizeFusion, L2NormalizeFusion);
 }  // namespace ops
 }  // namespace mindspore

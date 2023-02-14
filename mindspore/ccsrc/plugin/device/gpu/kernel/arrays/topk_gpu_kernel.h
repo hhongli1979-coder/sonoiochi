@@ -86,7 +86,7 @@ class TopKGpuKernelMod : public NativeGpuKernelMod {
             const std::vector<KernelTensorPtr> &outputs) override {
     kernel_name_ = base_operator->name();
     auto kernel_ptr = std::make_shared<ops::TopK>(base_operator->GetPrim());
-    sorted_ = kernel_ptr->get_attr("sorted");
+    sorted_ = kernel_ptr->get_sorted();
     return true;
   }
 

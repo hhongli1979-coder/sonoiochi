@@ -40,6 +40,7 @@
 #include "utils/convert_utils_base.h"
 #include "utils/log_adapter.h"
 #include "mindapi/src/helper.h"
+#include "ops/fusion/embedding_lookup_fusion.h"
 
 namespace mindspore {
 namespace ops {
@@ -130,5 +131,6 @@ class EmbeddingLookupInfer : public abstract::OpInferBase {
 };
 
 REGISTER_PRIMITIVE_OP_INFER_IMPL(EmbeddingLookup, prim::kPrimEmbeddingLookup, EmbeddingLookupInfer, false);
+REGISTER_PRIMITIVE_OP_INFER_IMPL(EmbeddingLookupFusion, prim::kPrimEmbeddingLookupFusion, EmbeddingLookupInfer, false);
 }  // namespace ops
 }  // namespace mindspore

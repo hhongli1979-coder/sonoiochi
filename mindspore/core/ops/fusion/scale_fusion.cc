@@ -23,6 +23,8 @@
 #include "ops/primitive_c.h"
 #include "utils/log_adapter.h"
 #include "mindapi/src/helper.h"
+#include "utils/check_convert_utils.h"
+#include "abstract/ops/primitive_infer_map.h"
 
 namespace mindspore {
 namespace ops {
@@ -42,6 +44,31 @@ ActivationType ScaleFusion::get_activation_type() const {
   MS_EXCEPTION_IF_NULL(value_ptr);
   return ActivationType(GetValue<int64_t>(value_ptr));
 }
-REGISTER_PRIMITIVE_C(kNameScaleFusion, ScaleFusion);
+
+class ScaleFusionInfer : public abstract::OpInferBase {
+ public:
+  BaseShapePtr InferShape(const PrimitivePtr &primitive,
+                          const std::vector<AbstractBasePtr> &input_args) const override {
+    const int64_t input_num = 1;
+    MS_EXCEPTION_IF_NULL(primitive);
+    CheckAndConvertUtils::CheckInteger("input size", SizeToLong(input_args.size()), kGreaterEqual, input_num,
+                                       primitive->name());
+    MS_EXCEPTION_IF_NULL(input_args[0]);
+    auto x_shape = input_args[0]->BuildShape();
+    return x_shape;
+  }
+
+  TypePtr InferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override {
+    const int64_t input_num = 1;
+    MS_EXCEPTION_IF_NULL(primitive);
+    CheckAndConvertUtils::CheckInteger("input size", SizeToLong(input_args.size()), kGreaterEqual, input_num,
+                                       primitive->name());
+    MS_EXCEPTION_IF_NULL(input_args[0]);
+    auto x_type = input_args[0]->BuildType();
+    return x_type;
+  }
+};
+
+REGISTER_PRIMITIVE_OP_INFER_IMPL(ScaleFusion, prim::kPrimScaleFusion, ScaleFusionInfer, false);
 }  // namespace ops
 }  // namespace mindspore

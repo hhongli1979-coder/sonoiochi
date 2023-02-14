@@ -45,6 +45,7 @@
 #include "utils/convert_utils_base.h"
 #include "utils/log_adapter.h"
 #include "mindapi/src/helper.h"
+#include "ops/fused_batch_norm.h"
 
 namespace mindspore {
 namespace ops {
@@ -230,5 +231,6 @@ REGISTER_PRIMITIVE_OP_INFER_IMPL(BatchNorm, prim::kPrimBatchNorm, BatchNormInfer
 REGISTER_PRIMITIVE_OP_INFER_IMPL(BatchNormWithActivation, prim::kPrimBatchNormWithActivation, BatchNormInfer, false);
 REGISTER_PRIMITIVE_OP_INFER_IMPL(BatchNormWithAddAndActivation, prim::kPrimBatchNormWithAddAndActivation,
                                  BatchNormInfer, false);
+REGISTER_PRIMITIVE_OP_INFER_IMPL(FusedBatchNorm, prim::kPrimFusedBatchNorm, BatchNormInfer, false);
 }  // namespace ops
 }  // namespace mindspore

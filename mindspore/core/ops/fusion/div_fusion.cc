@@ -39,6 +39,5 @@ ActivationType DivFusion::get_activation_type() const {
   MS_EXCEPTION_IF_NULL(value_ptr);
   return ActivationType(GetValue<int64_t>(value_ptr));
 }
-REGISTER_PRIMITIVE_C(kNameDivFusion, DivFusion);
 }  // namespace ops
 }  // namespace mindspore

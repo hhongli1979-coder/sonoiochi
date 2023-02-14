@@ -25,6 +25,7 @@
 #include "utils/check_convert_utils.h"
 #include "abstract/ops/primitive_infer_map.h"
 #include "mindapi/src/helper.h"
+#include "ops/fusion/sub_fusion.h"
 
 namespace mindspore {
 namespace ops {
@@ -58,5 +59,6 @@ AbstractBasePtr SubInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr
   return abstract::MakeAbstract(shape, type);
 }
 REGISTER_PRIMITIVE_EVAL_IMPL(Sub, prim::kPrimSub, SubInfer, nullptr, false);
+REGISTER_PRIMITIVE_EVAL_IMPL(SubFusion, prim::kPrimSubFusion, SubInfer, nullptr, false);
 }  // namespace ops
 }  // namespace mindspore
