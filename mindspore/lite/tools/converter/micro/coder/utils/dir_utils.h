@@ -17,6 +17,7 @@
 #ifndef MINDSPORE_LITE_TOOLS_CONVERTER_MICRO_CODER_UTILS_DIR_UTILS_H_
 #define MINDSPORE_LITE_TOOLS_CONVERTER_MICRO_CODER_UTILS_DIR_UTILS_H_
 #include <string>
+#include "tools/converter/micro/coder/context.h"
 namespace mindspore::lite::micro {
 #if defined(_WIN32) || defined(_WIN64)
 static const char kSlash[] = "\\";
@@ -24,7 +25,7 @@ static const char kSlash[] = "\\";
 static const char kSlash[] = "/";
 #endif
 
-int InitProjDirs(const std::string &project_root_dir, const std::string &proj_name);
+int InitProjDirs(const std::string &project_root_dir, const std::string &proj_name, const int model_index);
 
 bool DirExists(const std::string &dir_path);
 

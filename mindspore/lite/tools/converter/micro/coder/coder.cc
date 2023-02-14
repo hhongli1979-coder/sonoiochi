@@ -27,6 +27,7 @@
 
 namespace mindspore::lite::micro {
 namespace {
+static int kModelIndex = 0;
 std::shared_ptr<CoderSession> CreateCoderSession() {
   std::shared_ptr<CoderSession> session;
   auto code_mode = Configurator::GetInstance()->code_mode();
@@ -47,11 +48,12 @@ int Coder::Run(const void *model_buff, size_t size) {
     MS_LOG(ERROR) << "new session failed while running!";
     return RET_ERROR;
   }
-  STATUS status = session_->Init(model_buff, size);
+  STATUS status = session_->Init(model_buff, size, kModelIndex);
   if (status != RET_OK) {
     MS_LOG(ERROR) << "Init session failed!";
     return RET_ERROR;
   }
+  kModelIndex++;
 
   status = session_->Build();
   if (status != RET_OK) {
@@ -173,7 +175,7 @@ int Coder::Init(const std::string &code_mode, const std::string &target, bool su
     config->set_code_path(path);
   }
 
-  if (InitProjDirs(save_path_, model_name_) != RET_OK) {
+  if (InitProjDirs(save_path_, model_name_, kModelIndex) != RET_OK) {
     return RET_ERROR;
   }
 
