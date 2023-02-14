@@ -37,18 +37,6 @@ namespace opt {
 namespace {
 constexpr int kInputChannal = 3;
 constexpr size_t INITIAL_SIZE = 1024;
-void RectifyFormat(const std::vector<lite::Tensor *> &inputs, FmkType fmk_type) {
-  MS_ASSERT(cnode != nullptr);
-  if (fmk_type != converter::kFmkTypeOnnx) {
-    return;
-  }
-  for (auto &input : inputs) {
-    auto shape = input->shape();
-    if (shape.size() == kInputSizeFour && shape[kInputIndexThree] == kInputChannal && shape[1] == -1) {
-      input->set_format(mindspore::NHWC);
-    }
-  }
-}
 
 tensor::TensorPtr NewTensorInfo(const lite::Tensor *tensor) {
   std::vector<int> shape(tensor->shape());
@@ -131,7 +119,6 @@ STATUS NodeInferShape::InferShape(const CNodePtr &cnode) {
       fbb.Clear();
       return lite::RET_ERROR;
     }
-    RectifyFormat(inputs, fmk_type_);
     ret = KernelInferShape(inputs, outputs, parameter);
     if (parameter->destroy_func_ != nullptr) {
       parameter->destroy_func_(parameter);
