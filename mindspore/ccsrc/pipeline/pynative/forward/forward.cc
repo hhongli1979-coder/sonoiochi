@@ -172,48 +172,7 @@ void ForwardExecutor::RunAsyncFunc(const FrontendOpRunInfoPtr &op_run_info) {
     GetOutput(op_run_info);
   }
 
-  // TODO: recursion
-  // Update output value to StubTensor
-  auto &output_value = op_run_info->out_value;
-  MS_EXCEPTION_IF_NULL(output_value);
-  auto &stub_outputs = op_run_info->stub_outputs;
-  if (utils::isa<ValueSequence>(output_value)) {
-    auto value_tuple = utils::cast<ValueSequencePtr>(output_value);
-    MS_EXCEPTION_IF_NULL(value_tuple);
-
-    if (!utils::isa<VectorRef>(stub_outputs[0])) {
-      MS_LOG(EXCEPTION) << "Not a vector ref ";
-    }
-
-    auto stub_vector = utils::cast<VectorRef>(stub_outputs[0]);
-    auto size = value_tuple->size();
-    if (stub_vector.size() != size) {
-      MS_LOG(EXCEPTION) << "value size " << size << " stub_vector size " << stub_vector.size();
-    }
-    for (size_t i = 0; i < size; ++i) {
-      auto value = value_tuple->value()[i];
-      auto stub_wrapper = utils::cast<StubWrapperPtr>(stub_vector[i]);
-      MS_EXCEPTION_IF_NULL(stub_wrapper);
-      MS_EXCEPTION_IF_NULL(stub_wrapper->stub_node_);
-      stub_wrapper->stub_node_->set_value(value);
-      MS_LOG(DEBUG) << "Update StubNode value:" << output_value->ToString();
-
-      if (!utils::isa<tensor::Tensor>(value)) {
-        MS_LOG(ERROR) << "Not support value type " << value->ToString();
-      }
-    }
-  } else if (utils::isa<tensor::Tensor>(output_value)) {
-    if (stub_outputs.size() != 1) {
-      MS_LOG(EXCEPTION) << "stub_outputs size is " << stub_outputs.size();
-    }
-    auto stub_wrapper = utils::cast<StubWrapperPtr>(stub_outputs[0]);
-    MS_EXCEPTION_IF_NULL(stub_wrapper);
-    MS_EXCEPTION_IF_NULL(stub_wrapper->stub_node_);
-    stub_wrapper->stub_node_->set_value(output_value);
-    MS_LOG(DEBUG) << "Update StubNode value:" << output_value->ToString();
-  } else {
-    MS_LOG(INFO) << "Not update StubNode value:" << output_value->ToString();
-  }
+  PyNativeAlgo::Common::UpdateStubNodeValue(op_run_info);
 
   if (!op_run_info->grad_flag) {
     MS_LOG(DEBUG) << "Grad flag is false";

@@ -203,6 +203,51 @@ void Common::StubNodeToValue(const FrontendOpRunInfoPtr &op_run_info) {
   }
 }
 
+void Common::UpdateStubNodeValue(const FrontendOpRunInfoPtr &op_run_info) {
+  MS_EXCEPTION_IF_NULL(op_run_info);
+  // TODO: recursion
+  auto &output_value = op_run_info->out_value;
+  MS_EXCEPTION_IF_NULL(output_value);
+  auto &stub_outputs = op_run_info->stub_outputs;
+  if (utils::isa<ValueSequence>(output_value)) {
+    auto value_tuple = utils::cast<ValueSequencePtr>(output_value);
+    MS_EXCEPTION_IF_NULL(value_tuple);
+
+    if (!utils::isa<VectorRef>(stub_outputs[0])) {
+      MS_LOG(EXCEPTION) << "Not a vector ref ";
+    }
+
+    auto stub_vector = utils::cast<VectorRef>(stub_outputs[0]);
+    auto size = value_tuple->size();
+    if (stub_vector.size() != size) {
+      MS_LOG(EXCEPTION) << "value size " << size << " stub_vector size " << stub_vector.size();
+    }
+    for (size_t i = 0; i < size; ++i) {
+      auto value = value_tuple->value()[i];
+      auto stub_wrapper = utils::cast<StubWrapperPtr>(stub_vector[i]);
+      MS_EXCEPTION_IF_NULL(stub_wrapper);
+      MS_EXCEPTION_IF_NULL(stub_wrapper->stub_node_);
+      stub_wrapper->stub_node_->set_value(value);
+      MS_LOG(DEBUG) << "Update StubNode value:" << output_value->ToString();
+
+      if (!utils::isa<tensor::Tensor>(value)) {
+        MS_LOG(ERROR) << "Not support value type " << value->ToString();
+      }
+    }
+  } else if (utils::isa<tensor::Tensor>(output_value)) {
+    if (stub_outputs.size() != 1) {
+      MS_LOG(EXCEPTION) << "stub_outputs size is " << stub_outputs.size();
+    }
+    auto stub_wrapper = utils::cast<StubWrapperPtr>(stub_outputs[0]);
+    MS_EXCEPTION_IF_NULL(stub_wrapper);
+    MS_EXCEPTION_IF_NULL(stub_wrapper->stub_node_);
+    stub_wrapper->stub_node_->set_value(output_value);
+    MS_LOG(DEBUG) << "Update StubNode value:" << output_value->ToString();
+  } else {
+    MS_LOG(INFO) << "Not update StubNode value:" << output_value->ToString();
+  }
+}
+
 std::string PyParser::GetPyObjId(const py::handle &obj) {
   py::object out = python_adapter::CallPyFn(parse::PYTHON_MOD_PARSE_MODULE, parse::PYTHON_MOD_GET_OBJ_ID, obj);
   if (py::isinstance<py::none>(out)) {
