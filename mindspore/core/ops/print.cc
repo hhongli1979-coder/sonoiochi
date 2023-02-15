@@ -23,11 +23,6 @@
 
 namespace mindspore {
 namespace ops {
-constexpr auto kStringValue = "string_value";
-constexpr auto kStringPos = "string_pos";
-constexpr auto kValueType = "value_type";
-constexpr auto kValueTypePos = "value_type_pos";
-
 void Print::set_string_value(const std::vector<std::string> &string_value) {
   (void)this->AddAttr(kStringValue, api::MakeValue(string_value));
 }

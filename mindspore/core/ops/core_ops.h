@@ -1566,6 +1566,7 @@ GVAR_DEF(PrimitivePtr, kPrimCellBackwardHook, std::make_shared<Primitive>("CellB
 GVAR_DEF(PrimitivePtr, kPrimPrintShapeType, std::make_shared<Primitive>("PrintShapeType"));
 GVAR_DEF(PrimitivePtr, kPrimSameTypeShape, std::make_shared<Primitive>("SameTypeShape"));
 GVAR_DEF(PrimitivePtr, kPrimPrint, std::make_shared<Primitive>("Print"));
+GVAR_DEF(PrimitivePtr, kPrimRaiseError, std::make_shared<Primitive>("RaiseError"));
 GVAR_DEF(PrimitivePtr, kPrimIs_, std::make_shared<Primitive>("is_"));
 GVAR_DEF(PrimitivePtr, kPrimIsNot, std::make_shared<Primitive>("is_not"));
 GVAR_DEF(PrimitivePtr, kPrimInDict, std::make_shared<Primitive>("in_dict"));
