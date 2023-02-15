@@ -52,9 +52,17 @@ int WriteContentToFile(const std::string &file, const std::string &content) {
 Generator::Generator(std::unique_ptr<CoderContext> ctx) {
   ctx_ = std::move(ctx);
   this->config_ = Configurator::GetInstance();
-  this->net_inc_hfile_ = "net.h";
-  this->net_src_cfile_ = "net.c";
-  this->net_weight_hfile_ = "weight.h";
+  this->net_inc_hfile_ =
+    "model" + std::to_string(ctx_->GetCurModelIndex()) + "/net" + std::to_string(ctx_->GetCurModelIndex()) + ".h";
+  this->net_src_cfile_ =
+    "model" + std::to_string(ctx_->GetCurModelIndex()) + "/net" + std::to_string(ctx_->GetCurModelIndex()) + ".c";
+  this->net_weight_hfile_ =
+    "model" + std::to_string(ctx_->GetCurModelIndex()) + "/weight" + std::to_string(ctx_->GetCurModelIndex()) + ".h";
+  this->net_weight_cfile_ =
+    "model" + std::to_string(ctx_->GetCurModelIndex()) + "/weight" + std::to_string(ctx_->GetCurModelIndex()) + ".c";
+  this->net_model_cfile_ =
+    "model" + std::to_string(ctx_->GetCurModelIndex()) + "/model" + std::to_string(ctx_->GetCurModelIndex()) + ".c";
+  this->net_include_file_path_ = config_->code_path() + kIncludePath;
   this->net_src_file_path_ = config_->code_path() + kSourcePath;
   this->net_main_file_path_ = config_->code_path() + kBenchmarkPath;
   origin_umask_ = umask(user_umask_);
@@ -263,20 +271,36 @@ int Generator::CodeStaticContent() {
   return RET_OK;
 }
 
+int Generator::CodeModelHandleHFile() {
+  std::string handle_file = net_include_file_path_ + "model_handle.h";
+  std::ofstream ofs(handle_file);
+  MS_CHECK_TRUE(!ofs.bad(), "failed to open file");
+  MS_LOG(INFO) << "write " << handle_file;
+  ofs << g_hwLicense;
+  ofs << "#ifndef MINDSPORE_LITE_MICRO_LIBRARY_INCLUDE_MODEL_HANDEL_H_\n"
+         "#define MINDSPORE_LITE_MICRO_LIBRARY_INCLUDE_MODEL_HANDEL_H_\n"
+      << "#include \"c_api/model_c.h\"\n";
+  for (int i = 0; i <= ctx_->GetCurModelIndex(); ++i) {
+    ofs << "extern MSModelHandle model" << std::to_string(ctx_->GetCurModelIndex()) << ";\n";
+  }
+  ofs << "#endif MINDSPORE_LITE_MICRO_LIBRARY_INCLUDE_MODEL_HANDEL_H_\n";
+  return RET_OK;
+}
+
 int Generator::CodeMSModelImplement() {
-  std::string cfile = net_src_file_path_ + "model.c";
+  std::string cfile = net_src_file_path_ + net_model_cfile_;
   std::ofstream ofs(cfile);
-  MS_CHECK_TRUE(!ofs.bad(), "filed to open file");
+  MS_CHECK_TRUE(!ofs.bad(), "failed to open file");
   MS_LOG(INFO) << "write " << cfile;
   ofs << g_hwLicense;
   ofs << "#include \"tensor.h\"\n";
   ofs << "#include \"context.h\"\n";
   ofs << "#include \"c_api/model_c.h\"\n";
-  ofs << "#include \"net.h\"\n";
+  ofs << "#include " << net_inc_hfile_ << "\n\n";
   if (config_->support_parallel()) {
     ofs << "#include \"" << kThreadWrapper << "\"\n";
   }
-  ofs << "#include \"weight.h\"\n\n";
+  ofs << "#include " << net_weight_hfile_ << "\n\n";
   CodeMSTensorHandleArrayDestroyState(ofs, *config_);
   CodeMSModelCreate(ofs, ctx_, *config_);
   CodeMSModelCalcWorkspaceSize(ofs, ctx_, *config_);
@@ -303,12 +327,12 @@ int Generator::CodeWeightFile() {
   CodeWeightFileHeader(hofs, ctx_, *config_);
 
   // weight source file
-  std::string cfile = net_src_file_path_ + "weight.c";
+  std::string cfile = net_src_file_path_ + net_weight_cfile_;
   std::ofstream cofs(cfile);
   MS_CHECK_TRUE(!cofs.bad(), "filed to open file");
   MS_LOG(INFO) << "write " << cfile;
   cofs << g_hwLicense;
-  cofs << "#include \"" << net_weight_hfile_ << "\"\n\n";
+  cofs << "#include \"" << net_weight_hfile_ << "\"\n";
   cofs << "#include <stdio.h>\n\n";
   cofs << "int  " << gThreadNum << " = 1; \n";
   std::vector<Tensor *> inputs = ctx_->graph_inputs();
@@ -398,6 +422,7 @@ int Generator::GenerateCode() {
   MS_CHECK_RET_CODE(CodeWeightFile(), "code weight file failed.");
   MS_CHECK_RET_CODE(CodeSourceCMakeFile(), "code net cmake file failed.");
   MS_CHECK_RET_CODE(CodeStaticContent(), "code static content failed.");
+  MS_CHECK_RET_CODE(CodeModelHandleHFile(), "code model_handle h file failed.");
   MS_CHECK_RET_CODE(CodeMSModelImplement(), "code session file failed.");
   MS_CHECK_RET_CODE(CodeRegKernelHFile(), "code registered kernel header file failed.");
   return RET_OK;

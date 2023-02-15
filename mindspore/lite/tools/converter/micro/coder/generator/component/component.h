@@ -31,6 +31,8 @@ void InitGlobalVariable(int model_index);
 
 constexpr auto kModelName = "net";
 
+constexpr auto kIncludePath = "/include/";
+
 constexpr auto kSourcePath = "/src/";
 
 constexpr auto kBenchmarkPath = "/benchmark/";
