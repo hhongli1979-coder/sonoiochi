@@ -340,7 +340,10 @@ bool AicpuOpKernelMod::Launch(const std::vector<AddressPtr> &inputs, const std::
 #ifndef ENABLE_SECURITY
   if (ProfilingManager::GetInstance().IsProfilingInitialized()) {
     uint32_t task_id;
-    rtGetTaskIdAndStreamID(&task_id, &stream_id_);
+    auto rt_ret = rtGetTaskIdAndStreamID(&task_id, &stream_id_);
+    if (rt_ret != RT_ERROR_NONE) {
+      MS_LOG(EXCEPTION) << "Profiling get task_id and stream_id failed.";
+    }
     task_id_ = static_cast<int32_t>(task_id);
   }
 #endif
