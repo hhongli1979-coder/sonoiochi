@@ -185,7 +185,12 @@ class BACKEND_EXPORT GraphScheduler {
   void LinkGlobalControlArrow(ActorSet *const actor_set, const GroupNameToCommuNodes &communication_node_groups,
                               const std::vector<AbstractActor *> &auto_monad_actors,
                               const GraphCompilerInfo &graph_compiler_info);
-  void LinkDataArrowForCustomActor(const ActorSet *actor_set, const GraphCompilerInfo &graph_compiler_info) const;
+  void LinkDataArrowForCustomActor(const ActorSet *actor_set, const GraphCompilerInfo &graph_compiler_info);
+  bool IsHeterogeneous(AbstractActor *const from_actor, AbstractActor *const to_actor) const;
+  void LinkDataArrowInControlCases(const ActorSet *actor_set, const CustomActorPtr &custom_actor,
+                                   const GraphCompilerInfo &graph_compiler_info) const;
+  void LinkDataArrowInHeterogeneousCases(const CustomActorPtr &custom_actor,
+                                         const GraphCompilerInfo &graph_compiler_info);
   void LinkControlArrowForCustomActor(const ActorSet *actor_set, const GraphCompilerInfo &graph_compiler_info);
   void LinkControlArrowByExecutionOrder(const KernelGraphPtr &graph,
                                         const GraphCompilerInfo &graph_compiler_info) const;
