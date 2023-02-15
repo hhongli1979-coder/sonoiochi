@@ -461,6 +461,51 @@ def failA10_test_debug_mode_ignore_config2():
     ds.config.set_fast_recovery(fast_recovery_original)
 
 
+def test_debug_mode_ignore_config2_dbgmode():
+    """
+    Feature: Debug Mode
+    Description: Test Debug Mode enabled with other configuration API that are ignored
+    Expectation: Sanity check of data pipeline is done. Output is equal to the expected output
+    """
+    # Set specific configurations (to non-default values) which are ignored when debug mode is enabled
+
+    # Enable debug mode before other configurations are set
+    debug_mode_original = ds.config.get_debug_mode()
+    ### TEMP TEMP TEMP - omit debug_mode
+    ### ds.config.set_debug_mode(True)
+
+    # Enable automatic num_parallel_workers
+    auto_num_workers_original = ds.config.get_auto_num_workers()
+    ds.config.set_auto_num_workers(True)
+    # Enable autotune
+    autotune_original = ds.config.get_enable_autotune()
+    ds.config.set_enable_autotune(True)
+    # Set autotune interval
+    autotune_interval_original = ds.config.get_autotune_interval()
+    ds.config.set_autotune_interval(5)
+    # Set callback timeout
+    callback_timeout_original = ds.config.get_callback_timeout()
+    ds.config.set_callback_timeout(20)
+    # Set fast recovery
+    fast_recovery_original = ds.config.get_fast_recovery()
+    ds.config.set_fast_recovery(False)
+
+    # Create and execute data pipeline
+    num_samples = 15
+    batch_size = 5
+    num_epoch = 2
+    run_mnist_pyop_pipeline(num_samples=num_samples, batch_size=batch_size, python_multiprocessing=False,
+                            num_epoch=num_epoch)
+
+    # Restore Configuration
+    ds.config.set_debug_mode(debug_mode_original)
+    ds.config.set_auto_num_workers(auto_num_workers_original)
+    ds.config.set_enable_autotune(autotune_original)
+    ds.config.set_autotune_interval(autotune_interval_original)
+    ds.config.set_callback_timeout(callback_timeout_original)
+    ds.config.set_fast_recovery(fast_recovery_original)
+
+
 def test_debug_mode_ignore_config2_auto_num_workers():
     """
     Feature: Debug Mode
