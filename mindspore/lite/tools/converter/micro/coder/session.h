@@ -34,7 +34,7 @@ class CoderSession {
 
   ~CoderSession();
 
-  int Init(const void *content, int size);
+  int Init(const void *content, int size, const int model_index);
 
   virtual int Build();
 
