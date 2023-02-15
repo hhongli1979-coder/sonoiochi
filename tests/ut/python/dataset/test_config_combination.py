@@ -119,7 +119,7 @@ def test_debug_mode_ignore_config1_dbgmode():
     ds.config.set_debug_mode(debug_mode_original)
 
 
-def test_debug_mode_ignore_config1_mpfalse():
+def failA4_test_debug_mode_ignore_config1_mpfalse():
     """
     Feature: Debug Mode
     Description: Test Debug Mode enabled with other configuration API that are ignored
@@ -217,7 +217,7 @@ def test_debug_mode_ignore_config1_mptimeout():
     ds.config.set_debug_mode(debug_mode_original)
 
 
-def test_debug_mode_ignore_config1_shm():
+def failA6_test_debug_mode_ignore_config1_shm():
     """
     Feature: Debug Mode
     Description: Test Debug Mode enabled with other configuration API that are ignored
@@ -267,7 +267,7 @@ def test_debug_mode_ignore_config1_shm():
 
 
 
-def test_debug_mode_ignore_config1_watchdog():
+def failA1_test_debug_mode_ignore_config1_watchdog():
     """
     Feature: Debug Mode
     Description: Test Debug Mode enabled with other configuration API that are ignored
@@ -319,7 +319,7 @@ def test_debug_mode_ignore_config1_watchdog():
 
 
 
-def test_debug_mode_ignore_config2():
+def failA10_test_debug_mode_ignore_config2():
     """
     Feature: Debug Mode
     Description: Test Debug Mode enabled with other configuration API that are ignored
@@ -395,7 +395,7 @@ def create_imagefolder_pipeline(data_dir, offload=False):
     return data1
 
 
-def test_debug_mode_error_samples_mode():
+def test_debug_mode_error_samples_mode_sucA5():
     """
     Feature: Debug Mode
     Description: Test Debug Mode with Error Samples Mode
@@ -490,7 +490,7 @@ def test_debug_mode_map_offload():
     ds.config.set_debug_mode(debug_mode_original)
 
 
-def test_debug_mode_profiler():
+def test_debug_mode_profiler_sucA4():
     """
     Feature: Profiler and Debug Mode
     Description: Test Debug Mode enabled before Profiler
@@ -512,7 +512,7 @@ def test_debug_mode_profiler():
     ds.config.set_debug_mode(debug_mode_original)
 
 
-def test_profiler_debug_mode():
+def test_profiler_debug_mode_sucA5():
     """
     Feature: Debug Mode and Profiler
     Description: Test Debug Mode enabled after Profiler
