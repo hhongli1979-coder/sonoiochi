@@ -1205,6 +1205,16 @@ void TargetInfoSetter::GetTargetInfo() {
     return;
   }
 #endif
+
+  if (target == kAscendDevice) {
+#ifdef MSLITE_ENABLE_GRAPH_KERNEL
+    target_info_[kJsonKeyType] = "Ascend310P";
+#else
+    target_info_[kJsonKeyType] = "Ascend910";
+#endif
+    has_info_ = true;
+  }
+
   if (target == kCPUDevice) {
     has_info_ = GetCpuInfo(&target_info_);
     return;

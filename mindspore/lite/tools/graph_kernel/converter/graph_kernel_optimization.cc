@@ -36,8 +36,10 @@
 #include "tools/graph_kernel/converter/graph_kernel_splitter_lite.h"
 #include "tools/graph_kernel/converter/parameter_to_tensor.h"
 #include "tools/graph_kernel/converter/eliminate_maketuple_getitem.h"
+#include "tools/graph_kernel/converter/callback_impl.h"
 
-namespace mindspore::graphkernel {
+namespace mindspore {
+namespace graphkernel {
 using opt::GraphOptimizer;
 constexpr size_t kStagePreProcess = 0;
 constexpr size_t kStageCluster = 1;
@@ -45,8 +47,19 @@ constexpr size_t kStageHLO1 = 2;
 constexpr size_t kStageSplit = 3;
 constexpr size_t kStageBuildKernel = 4;
 
+class EmptyPass : public opt::Pass {
+ public:
+  EmptyPass() : Pass("empty_pass") {}
+  ~EmptyPass() override = default;
+  bool Run(const FuncGraphPtr &func_graph) override { return false; }
+};
+
 GkPassManagerPtr GraphKernelOptimizer::PreProcess() const {
   auto pm = std::make_shared<GraphKernelPassManagerLite>(kStagePreProcess, "preprocess");
+
+  // put an empty pass here to dump the ir before GraphKernel
+  pm->Add(std::make_shared<EmptyPass>(), OptLevel_1);
+
   // Recognize the formats for all CNodes
   pm->Add(std::make_shared<FormatRecognition>(), OptLevel_1);
 
@@ -109,18 +122,15 @@ GkPassManagerPtr GraphKernelOptimizer::BuildKernel() const {
 void GraphKernelOptimizer::Run(const FuncGraphPtr &func_graph) {
   MS_EXCEPTION_IF_NULL(func_graph);
   MS_EXCEPTION_IF_NULL(converter_param_);
-  auto optimizer = std::make_shared<GraphOptimizer>("graph_kernel_optimizer");
-  std::vector<GkPassManagerPtr> pm_list;
-  (void)pm_list.emplace_back(PreProcess());
-  (void)pm_list.emplace_back(Cluster());
-  (void)pm_list.emplace_back(HighLevelOpt1());
-  (void)pm_list.emplace_back(Split());
-  (void)pm_list.emplace_back(BuildKernel());
+  const CallbackImplRegister callback(
+    [this]() { return std::static_pointer_cast<Callback>(std::make_shared<CallbackImpl>(converter_param_)); });
 
-  for (auto &pm : pm_list) {
-    pm->SetDumpIr(converter_param_->export_mindir);
-    optimizer->AddPassManager(pm);
-  }
+  auto optimizer = std::make_shared<GraphOptimizer>("graph_kernel_optimizer");
+  optimizer->AddPassManager(PreProcess());
+  optimizer->AddPassManager(Cluster());
+  optimizer->AddPassManager(HighLevelOpt1());
+  optimizer->AddPassManager(Split());
+  optimizer->AddPassManager(BuildKernel());
 
   auto mng = func_graph->manager();
   if (mng == nullptr) {
@@ -129,10 +139,21 @@ void GraphKernelOptimizer::Run(const FuncGraphPtr &func_graph) {
   }
   (void)optimizer->Optimize(func_graph);
 }
+}  // namespace graphkernel
 
-void GraphKernelOptimize(const FuncGraphPtr &func_graph, const std::shared_ptr<ConverterPara> &param) {
-  if (graphkernel::GraphKernelFlags::GetInstance().IsEnableGraphKernel()) {
-    GraphKernelOptimizer(param).Run(func_graph);
+lite::STATUS GraphKernelOptimize(const FuncGraphPtr &func_graph, const std::shared_ptr<ConverterPara> &param) {
+#ifndef Debug
+  try {
+#endif
+    if (graphkernel::GraphKernelFlags::GetInstance().IsEnableGraphKernel()) {
+      graphkernel::GraphKernelOptimizer(param).Run(func_graph);
+    }
+    return lite::RET_OK;
+#ifndef Debug
+  } catch (const std::exception &e) {
+    MS_LOG(ERROR) << e.what();
+    return lite::RET_ERROR;
   }
+#endif
 }
-}  // namespace mindspore::graphkernel
+}  // namespace mindspore

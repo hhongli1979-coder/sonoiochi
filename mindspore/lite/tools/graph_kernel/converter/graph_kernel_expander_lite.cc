@@ -164,19 +164,30 @@ bool GraphKernelExpanderLite::DisableConvTuning() {
 }
 
 std::vector<PrimitivePtr> GraphKernelExpanderLite::InitOpList() {
-  std::vector<OpWithLevel> expand_ops_with_level = {
-    {kCPUDevice, OpLevel_0, prim::kPrimAddFusion},       {kCPUDevice, OpLevel_0, prim::kPrimMulFusion},
-    {kCPUDevice, OpLevel_0, prim::kPrimSubFusion},       {kCPUDevice, OpLevel_0, prim::kPrimSquare},
-    {kCPUDevice, OpLevel_1, prim::kPrimReduceFusion},    {kCPUDevice, OpLevel_0, prim::kPrimActivation},
-    {kCPUDevice, OpLevel_0, prim::kPrimDivFusion},       {kCPUDevice, OpLevel_1, prim::kPrimExpandDims},
-    {kCPUDevice, OpLevel_0, prim::kPrimExpFusion},       {kCPUDevice, OpLevel_1, prim::kPrimSqueeze},
-    {kCPUDevice, OpLevel_1, prim::kPrimTranspose},       {kCPUDevice, OpLevel_1, prim::kPrimReshape},
-    {kCPUDevice, OpLevel_1, prim::kPrimUnsqueeze},       {kCPUDevice, OpLevel_1, prim::kPrimGather},
-    {kCPUDevice, OpLevel_1, prim::kPrimShape},           {kCPUDevice, OpLevel_1, prim::kPrimConcat},
-    {kCPUDevice, OpLevel_1, prim::kPrimConstantOfShape}, {kCPUDevice, OpLevel_1, prim::kPrimStridedSlice},
-    {kCPUDevice, OpLevel_1, prim::kPrimLayerNormFusion}, {kCPUDevice, OpLevel_1, prim::kPrimFusedBatchNorm},
-    {kCPUDevice, OpLevel_1, prim::kPrimInstanceNorm},    {kCPUDevice, OpLevel_1, prim::kPrimSoftmax},
-    {kCPUDevice, OpLevel_1, prim::kPrimScaleFusion}};
+  std::vector<OpWithLevel> expand_ops_with_level = {{kAllTarget, OpLevel_0, prim::kPrimSquare},
+                                                    {kAllTarget, OpLevel_1, prim::kPrimExpandDims},
+                                                    {kAllTarget, OpLevel_1, prim::kPrimSqueeze},
+                                                    {kAllTarget, OpLevel_1, prim::kPrimTranspose},
+                                                    {kAllTarget, OpLevel_1, prim::kPrimReshape},
+                                                    {kAllTarget, OpLevel_1, prim::kPrimGather},
+                                                    {kAllTarget, OpLevel_1, prim::kPrimShape},
+                                                    {kAllTarget, OpLevel_1, prim::kPrimConcat},
+                                                    {kAllTarget, OpLevel_1, prim::kPrimFusedBatchNorm},
+                                                    {kAllTarget, OpLevel_1, prim::kPrimSoftmax},
+                                                    // cpu device
+                                                    {kCPUDevice, OpLevel_0, prim::kPrimAddFusion},
+                                                    {kCPUDevice, OpLevel_0, prim::kPrimMulFusion},
+                                                    {kCPUDevice, OpLevel_0, prim::kPrimSubFusion},
+                                                    {kCPUDevice, OpLevel_1, prim::kPrimReduceFusion},
+                                                    {kCPUDevice, OpLevel_0, prim::kPrimActivation},
+                                                    {kCPUDevice, OpLevel_0, prim::kPrimDivFusion},
+                                                    {kCPUDevice, OpLevel_0, prim::kPrimExpFusion},
+                                                    {kCPUDevice, OpLevel_1, prim::kPrimUnsqueeze},
+                                                    {kCPUDevice, OpLevel_1, prim::kPrimConstantOfShape},
+                                                    {kCPUDevice, OpLevel_1, prim::kPrimLayerNormFusion},
+                                                    {kCPUDevice, OpLevel_1, prim::kPrimInstanceNorm},
+                                                    {kCPUDevice, OpLevel_1, prim::kPrimStridedSlice},
+                                                    {kCPUDevice, OpLevel_1, prim::kPrimScaleFusion}};
   const auto &flags = GraphKernelFlags::GetInstance();
   auto conv_tuning_op_list = ConvTuningExpanderOps();
   if (DisableConvTuning()) {
