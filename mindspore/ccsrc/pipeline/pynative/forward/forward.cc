@@ -19,10 +19,12 @@
 #include <algorithm>
 #include <vector>
 #include "pipeline/pynative/pynative_utils.h"
-#include "include/common/utils/scoped_long_running.h"
+#include "pybind_api/gil_scoped_long_running.h"
 #include "include/common/utils/python_fallback_running.h"
 #include "backend/graph_compiler/transform.h"
 #include "utils/ms_context.h"
+#include "pipeline/pynative/forward/forward_task.h"
+#include "include/common/utils/stub_tensor.h"
 #include "runtime/pynative/op_executor.h"
 
 namespace mindspore {
@@ -144,6 +146,17 @@ std::string ForwardExecutor::device_target() const {
   return ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
 }
 
+void ForwardExecutor::WaitForwardTask() {
+  GilReleaseWithCheck gil_release;
+  if (forward_queue_ != nullptr) {
+    forward_queue_->Wait();
+  }
+}
+
+bool ForwardExecutor::IsVmOp(const std::string &op_name) const {
+  return kVmOperators.find(op_name) != kVmOperators.end();
+}
+
 GradExecutorPtr ForwardExecutor::grad() const {
   auto grad_executor = grad_executor_.lock();
   MS_EXCEPTION_IF_NULL(grad_executor);
@@ -158,6 +171,50 @@ void ForwardExecutor::Init() {
   compile::SetMindRTEnable();
   python_adapter::set_python_env_flag(true);
   init_ = true;
+  forward_queue_ = std::make_shared<AsyncQueue>();
+  runtime::OpExecutor::GetInstance().RegisterForwardCallback([this]() { forward_queue_->Wait(); });
+}
+
+void ForwardExecutor::RunAsyncFunc(const FrontendOpRunInfoPtr &op_run_info) {
+  MS_EXCEPTION_IF_NULL(op_run_info);
+  MS_LOG(DEBUG) << "RunOp name: " << op_run_info->base_op_run_info.op_name;
+  PyNativeAlgo::Common::StubNodeToValue(op_run_info);
+  // 1.Set cast for inputs
+  SetCastForInputs(op_run_info);
+  // 2.Infer output abstract
+  InferOutputAbstract(op_run_info);
+  // Update stub node abstract
+  op_run_info->stub_output->SetAbstract(op_run_info->base_op_run_info.abstract);
+
+  // 3.Run op with selected backend
+  if (!op_run_info->output_get_by_infer_value) {
+    GetOutput(op_run_info);
+  }
+
+  if (!op_run_info->grad_flag) {
+    MS_LOG(DEBUG) << "Grad flag is false";
+    return;
+  }
+  // Set forward output flag for release memory,
+  // Because tensor address may change, it should set in main thread to ensure consistency.
+  PyNativeAlgo::Common::SetForwardOutputFlag(op_run_info->out_value);
+
+  // Const value no need do op grad
+  if (op_run_info->output_get_by_infer_value) {
+    return;
+  }
+  // 4. Do op grad and record op info
+  // If ms function is compile, op info will not be find in second training step
+  if (!is_ms_function_compiling_ && grad()->custom_bprop_cell_count() <= 0) {
+    grad()->ProcessOpGradInfo(op_run_info);
+  }
+}
+
+void ForwardExecutor::RunOpForwardAsync(const FrontendOpRunInfoPtr &op_run_info) {
+  Init();
+  auto forward_task = std::make_shared<ForwardTask>(
+    [this](const FrontendOpRunInfoPtr &op_run_info) { RunAsyncFunc(op_run_info); }, op_run_info);
+  forward_queue_->Push(forward_task);
 }
 
 void ForwardExecutor::RunOpForward(const FrontendOpRunInfoPtr &op_run_info) {
@@ -188,7 +245,7 @@ void ForwardExecutor::RunOpForward(const FrontendOpRunInfoPtr &op_run_info) {
   }
 }
 
-FrontendOpRunInfoPtr ForwardExecutor::GenerateOpRunInfo(const py::args &args) const {
+FrontendOpRunInfoPtr ForwardExecutor::GenerateOpRunInfo(const py::args &args, bool stub) const {
   if (args.size() != static_cast<size_t>(RunOpArgsEnum::PY_ARGS_NUM)) {
     MS_LOG(EXCEPTION) << "Three args are needed by RunOp";
   }
@@ -203,7 +260,8 @@ FrontendOpRunInfoPtr ForwardExecutor::GenerateOpRunInfo(const py::args &args) co
   op_run_info->base_op_run_info.op_name = args[static_cast<size_t>(RunOpArgsEnum::PY_NAME)].cast<std::string>();
   op_run_info->base_op_run_info.lazy_build = lazy_build_;
   PyNativeAlgo::PyParser::SetPrim(op_run_info, args[static_cast<size_t>(RunOpArgsEnum::PY_PRIM)]);
-  PyNativeAlgo::PyParser::ParseOpInputByPythonObj(op_run_info, args[static_cast<size_t>(RunOpArgsEnum::PY_INPUTS)]);
+  PyNativeAlgo::PyParser::ParseOpInputByPythonObj(op_run_info, args[static_cast<size_t>(RunOpArgsEnum::PY_INPUTS)],
+                                                  stub);
   (void)op_run_prim_py_list_.emplace_back(op_run_info->op_prim);
   return op_run_info;
 }
@@ -244,6 +302,10 @@ void ForwardExecutor::GetOutput(const FrontendOpRunInfoPtr &op_run_info) {
     }
   }
 
+  // Some operators do not have StubNodes, such as Cast inserted for automatic mixed precision.
+  if (op_run_info->stub_output != nullptr) {
+    op_run_info->stub_output->SetValue(op_run_info->out_value);
+  }
   // Not use GetNext abs
   if (op_run_info->base_op_run_info.op_name != kGetNextOpName) {
     op_run_info->out_value_id = PyNativeAlgo::Common::GetIdByValue(op_run_info->out_value);
@@ -270,7 +332,7 @@ ValuePtr ForwardExecutor::RunOpWithBackendPolicy(const FrontendOpRunInfoPtr &op_
   auto backend_policy = GetBackendPolicy(device_target());
   if (backend_policy == kMsBackendVmOnly) {
 #ifndef ENABLE_TEST
-    if (kVmOperators.find(op_run_info->base_op_run_info.op_name) != kVmOperators.end()) {
+    if (IsVmOp(op_run_info->base_op_run_info.op_name)) {
       result = RunOpInVM(op_run_info);
     } else {
       result = RunOpInMs(op_run_info);
@@ -287,7 +349,7 @@ ValuePtr ForwardExecutor::RunOpInVM(const FrontendOpRunInfoPtr &op_run_info) con
   MS_EXCEPTION_IF_NULL(op_run_info);
   MS_EXCEPTION_IF_NULL(op_run_info->op_prim);
   op_run_info->run_in_vm = true;
-  if (kVmOperators.find(op_run_info->base_op_run_info.op_name) != kVmOperators.end()) {
+  if (IsVmOp(op_run_info->base_op_run_info.op_name)) {
     std::vector<ValuePtr> result(op_run_info->input_size);
     for (size_t i = 0; i < op_run_info->input_size; i++) {
       bool input_is_tensor = op_run_info->input_value[i]->isa<tensor::Tensor>();
@@ -314,7 +376,10 @@ ValuePtr ForwardExecutor::RunOpInVM(const FrontendOpRunInfoPtr &op_run_info) con
   for (size_t i = 0; i < op_run_info->input_size; ++i) {
     vm_op_inputs[i] = PyNativeAlgo::DataConvert::ValueToPyObj(op_run_info->input_value[i]);
   }
-  auto result = op_run_info->op_prim->RunPyComputeFunction(vm_op_inputs);
+  if (utils::isa<PrimitivePy>(op_run_info->op_prim)) {
+    MS_LOG(EXCEPTION) << "Not a PrimitivePy, " << op_run_info->op_prim->ToString();
+  }
+  auto result = utils::cast<PrimitivePyPtr>(op_run_info->op_prim)->RunPyComputeFunction(vm_op_inputs);
   if (py::isinstance<py::none>(result)) {
     MS_LOG(EXCEPTION) << "VM op " << op_run_info->base_op_run_info.op_name << " run failed!";
   }
@@ -346,11 +411,8 @@ bool ForwardExecutor::CellNotSetMixedPrecision(const FrontendOpRunInfoPtr &op_ru
 }
 
 void ForwardExecutor::ExecuteLazyTask() {
-  mindspore::ScopedLongRunning long_running;
-  for (const auto &item : mindrt_backends_) {
-    MS_EXCEPTION_IF_NULL(item.second);
-    item.second->WaitTaskFinish();
-  }
+  GilReleaseWithCheck gil_release;
+  runtime::OpExecutor::GetInstance().WaitAll();
 }
 
 void ForwardExecutor::PrintPyObjInfo(const py::object &obj, const std::string &str, bool is_cell) const {
@@ -389,6 +451,10 @@ void ForwardExecutor::ProcessBeforeEndGraph(const py::object &obj, bool is_cell)
 
   // Do some finishing work before end graph
   if (IsFirstCell()) {
+    if (forward_queue_ != nullptr) {
+      GilReleaseWithCheck gil_release;
+      forward_queue_->Wait();
+    }
     // Finish lazy task
     ExecuteLazyTask();
     if (!grad()->grad_flag()) {
@@ -430,7 +496,7 @@ void ForwardExecutor::Sync() {
 
 ValuePtr ForwardExecutor::RunOpInMs(const FrontendOpRunInfoPtr &op_run_info) {
   if (!ScopedFallbackRunning::on()) {
-    mindspore::ScopedLongRunning long_running;
+    GilReleaseWithCheck gil_relase;
     return RunOpInMsInner(op_run_info);
   }
   return RunOpInMsInner(op_run_info);
@@ -449,6 +515,7 @@ ValuePtr ForwardExecutor::RunOpInMsInner(const FrontendOpRunInfoPtr &op_run_info
   PyNativeAlgo::DataConvert::GetInputTensor(op_run_info, cur_target);
   // get graph info for checking it whether existing in the cache
   GetSingleOpGraphInfo(op_run_info, cur_target);
+
   auto backend_op_run_info =
     std::make_shared<BackendOpRunInfo>(op_run_info->base_op_run_info, op_run_info->op_prim, true, false);
 #if defined(__APPLE__)
