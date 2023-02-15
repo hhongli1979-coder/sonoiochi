@@ -19,6 +19,7 @@
 #include <utility>
 #include <algorithm>
 #include "pipeline/pynative/pynative_utils.h"
+#include "pybind_api/utils/stub_tensor_py.h"
 
 namespace mindspore {
 namespace pynative {
@@ -180,6 +181,7 @@ void CastOperation::GetDstType(const FrontendOpRunInfoPtr &op_run_info,
     bool has_scalar_float32 = false;
     bool has_scalar_int64 = false;
     bool has_tensor_int8 = false;
+    PyNativeAlgo::Common::StubNodeToValue(op_run_info);
     // Find the maximum priority of the same dtype
     for (size_t index : indexes) {
       if (index >= op_run_info->input_size) {
@@ -336,6 +338,7 @@ void CastOperation::DoSignatureCast(const FrontendOpRunInfoPtr &op_run_info,
   MS_EXCEPTION_IF_NULL(op_run_info);
   MS_EXCEPTION_IF_NULL(op_run_info->op_prim);
   const auto &signature = op_run_info->op_prim->signatures();
+  PyNativeAlgo::Common::StubNodeToValue(op_run_info);
   auto &input_args = op_run_info->input_value;
   size_t input_args_size = input_args.size();
   for (size_t i = 0; i < input_args_size; ++i) {
@@ -396,8 +399,8 @@ void CastOperation::SetTensorMixPrecisionCast(const FrontendOpRunInfoPtr &op_run
   }
   MS_EXCEPTION_IF_NULL(op_run_info->op_prim);
   const auto &signature = op_run_info->op_prim->signatures();
+  PyNativeAlgo::Common::StubNodeToValue(op_run_info);
   for (size_t i = 0; i < op_run_info->input_size; i++) {
-    // TODO StubNode
     const auto &v = op_run_info->input_value[i];
     auto sig = SignatureEnumRW::kRWDefault;
     if (!signature.empty()) {

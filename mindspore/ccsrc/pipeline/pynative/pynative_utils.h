@@ -39,6 +39,7 @@ struct Common {
   static void SetForwardOutputFlag(const ValuePtr &v);
   static void DumpGraphIR(const std::string &filename, const FuncGraphPtr &graph);
   static std::shared_ptr<PyNativeExecutor> GetPyNativeExecutor();
+  static void StubNodeToValue(const FrontendOpRunInfoPtr &op_run_info);
 };
 
 // Parser python

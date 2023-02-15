@@ -190,6 +190,19 @@ void Common::DumpGraphIR(const std::string &filename, const FuncGraphPtr &graph)
 #endif
 }
 
+void Common::StubNodeToValue(const FrontendOpRunInfoPtr &op_run_info) {
+  MS_EXCEPTION_IF_NULL(op_run_info);
+  for (size_t i = 0; i < op_run_info->input_size; i++) {
+    const auto &v = op_run_info->input_value[i];
+    MS_EXCEPTION_IF_NULL(v);
+    if (v->isa<StubNode>()) {
+      auto stub = v->cast<StubNodePtr>();
+      MS_EXCEPTION_IF_NULL(stub);
+      op_run_info->input_value[i] = stub->value();
+    }
+  }
+}
+
 std::string PyParser::GetPyObjId(const py::handle &obj) {
   py::object out = python_adapter::CallPyFn(parse::PYTHON_MOD_PARSE_MODULE, parse::PYTHON_MOD_GET_OBJ_ID, obj);
   if (py::isinstance<py::none>(out)) {
