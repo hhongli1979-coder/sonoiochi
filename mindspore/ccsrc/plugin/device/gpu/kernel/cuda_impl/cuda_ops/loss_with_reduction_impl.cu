@@ -139,13 +139,15 @@ __global__ void KLDivLossKernel(const int input_size, const ReductionMode reduct
   if (reduction == ReductionMode::kNone) {
     for (int i = blockIdx.x * blockDim.x + threadIdx.x; i < input_size; i += blockDim.x * gridDim.x) {
       T denominator = maxT(input_y[i], epsilon);
-      T value = input_y[i] * (logT(denominator) - input_x[i]);
+      T denominator_log = (denominator <= 0) ? static_cast<T>(0) : logT(denominator);
+      T value = input_y[i] * (denominator_log - input_x[i]);
       loss[i] = value;
     }
   } else {
     for (int i = blockIdx.x * blockDim.x + threadIdx.x; i < input_size; i += blockDim.x * gridDim.x) {
       T denominator = maxT(input_y[i], epsilon);
-      T value = input_y[i] * (logT(denominator) - input_x[i]);
+      T denominator_log = (denominator <= 0) ? static_cast<T>(0) : logT(denominator);
+      T value = input_y[i] * (denominator_log - input_x[i]);
       tmp_loss[i] = value;
     }
   }
