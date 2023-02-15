@@ -70,7 +70,7 @@ def run_mnist_pyop_pipeline(num_samples=None, batch_size=8, python_multiprocessi
     assert sample_count == int(num_samples / batch_size) * num_epoch
 
 
-def test_debug_mode_ignore_config1_dbgmode():
+def test_debug_mode_ignore_config1_dbgmode_sucB6():
     """
     Feature: Debug Mode
     Description: Test Debug Mode enabled with other configuration API that are ignored
@@ -168,7 +168,7 @@ def failA4_test_debug_mode_ignore_config1_mpfalse():
     ds.config.set_debug_mode(debug_mode_original)
 
 
-def test_debug_mode_ignore_config1_mptimeout():
+def failB9_test_debug_mode_ignore_config1_mptimeout():
     """
     Feature: Debug Mode
     Description: Test Debug Mode enabled with other configuration API that are ignored
@@ -431,7 +431,7 @@ def test_debug_mode_error_samples_mode_sucA5():
     ds.config.set_error_samples_mode(error_samples_mode_original)
 
 
-def test_debug_mode_auto_offload():
+def test_debug_mode_auto_offload_sucB5():
     """
     Feature: Debug Mode
     Description: Test Debug Mode with auto_offload configuration API
@@ -463,7 +463,7 @@ def test_debug_mode_auto_offload():
     ds.config.set_auto_offload(auto_offload_original)
 
 
-def test_debug_mode_map_offload():
+def test_debug_mode_map_offload_sucB10():
     """
     Feature: Debug Mode
     Description: Test Debug Mode with Map Op Offload Parameter
