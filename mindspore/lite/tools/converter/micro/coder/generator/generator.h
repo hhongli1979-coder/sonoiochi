@@ -58,7 +58,10 @@ class Generator {
   std::string net_inc_hfile_;
   std::string net_src_cfile_;
   std::string net_weight_hfile_;
+  std::string net_weight_cfile_;
+  std::string net_model_cfile_;
 
+  std::string net_include_file_path_;
   std::string net_src_file_path_;
   std::string net_main_file_path_;
 
@@ -66,6 +69,7 @@ class Generator {
   int CodeSourceCMakeFile();
   int CodeStaticContent();
   int CodeBenchmarkHFile(const std::string &file);
+  int CodeModelHandleHFile();
   int CodeMSModelImplement();
   int CodeDataCFile();
 
