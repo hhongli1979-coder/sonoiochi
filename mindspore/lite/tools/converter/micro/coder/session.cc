@@ -36,9 +36,6 @@
 #include "coder/opcoders/parallel.h"
 
 namespace mindspore::lite::micro {
-namespace {
-static int kModelIndex = 0;
-}  // namespace
 CoderSession::CoderSession() { allocator_ = MemoryAllocator::GetInstance(); }
 
 int CoderSession::PassArgsToContext() {
@@ -120,14 +117,14 @@ int CoderSession::GenerateCode() {
   return ret;
 }
 
-int CoderSession::Init(const void *content, int size) {
+int CoderSession::Init(const void *content, int size, const int model_index) {
   MS_LOG(INFO) << "CoderSession::Init start";
   Model *model = lite::Model::Import(static_cast<const char *>(content), size);
   MS_CHECK_PTR(model);
   coder_graph_ = std::make_unique<CoderGraph>(model);
-  InitGlobalVariable(kModelIndex);
-  InitThread(kModelIndex);
-  context_ = std::make_unique<CoderContext>(kModelIndex++);
+  InitGlobalVariable(model_index);
+  InitThread(model_index);
+  context_ = std::make_unique<CoderContext>(model_index);
   MS_LOG(INFO) << "CoderSession::Init done";
   return RET_OK;
 }
