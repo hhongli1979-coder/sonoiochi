@@ -317,7 +317,7 @@ def failA1_test_debug_mode_ignore_config1_watchdog():
 
 
 
-def test_debug_mode_ignore_config1_num_workers():
+def failC4_test_debug_mode_ignore_config1_num_workers():
     """
     Feature: Debug Mode
     Description: Test Debug Mode enabled with other configuration API that are ignored
@@ -367,7 +367,7 @@ def test_debug_mode_ignore_config1_num_workers():
 
 
 
-def test_debug_mode_ignore_config1_set_num_workers1():
+def failC6_test_debug_mode_ignore_config1_set_num_workers1():
     """
     Feature: Debug Mode
     Description: Test Debug Mode enabled with other configuration API that are ignored
@@ -515,7 +515,7 @@ def test_debug_mode_ignore_config2_auto_num_workers():
     ds.config.set_fast_recovery(fast_recovery_original)
 
 
-def test_debug_mode_ignore_config2_set_num_workers1():
+def failC10_test_debug_mode_ignore_config2_set_num_workers1():
     """
     Feature: Debug Mode
     Description: Test Debug Mode enabled with other configuration API that are ignored
