@@ -237,6 +237,7 @@ union PrimitiveType {
     ScatterElements,
     Triu,
     Tril,
+    GridSampler3D,
 }
 
 table Abs {
@@ -1321,4 +1322,10 @@ table Triu {
 }
 
 table Tril {
+}
+
+table GridSampler3D {
+    interpolation_mode: string;
+    padding_mode: string;
+    align_corners: bool;
 }

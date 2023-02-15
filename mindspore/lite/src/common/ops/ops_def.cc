@@ -237,6 +237,7 @@ OP_TYPE(SparseSegmentSum)
 OP_TYPE(ScatterElements)
 OP_TYPE(Triu)
 OP_TYPE(Tril)
+OP_TYPE(GridSampler3D)
 OP_TYPE_DEF_END(PrimitiveType)
 
 OP_SCHEMA_DEF(Abs)
@@ -1326,3 +1327,9 @@ OP_SCHEMA_DEF_END(Triu)
 
 OP_SCHEMA_DEF(Tril)
 OP_SCHEMA_DEF_END(Tril)
+
+OP_SCHEMA_DEF(GridSampler3D)
+OP_ATTR(interpolation_mode, string)
+OP_ATTR(padding_mode, string)
+OP_ATTR(align_corners, bool)
+OP_SCHEMA_DEF_END(GridSampler3D)
