@@ -57,6 +57,7 @@ class BACKEND_EXPORT AsyncQueue {
   std::mutex task_mutex_;
   std::condition_variable task_cond_var_;
 };
+using AsyncQueuePtr = std::shared_ptr<AsyncQueue>;
 }  // namespace pynative
 }  // namespace mindspore
 

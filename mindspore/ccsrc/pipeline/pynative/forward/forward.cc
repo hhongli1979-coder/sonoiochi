@@ -146,6 +146,11 @@ std::string ForwardExecutor::device_target() const {
   return ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
 }
 
+void ForwardExecutor::WaitForwardTask() {
+  GilReleaseWithCheck gil_release;
+  forward_queue_->Wait();
+}
+
 GradExecutorPtr ForwardExecutor::grad() const {
   auto grad_executor = grad_executor_.lock();
   MS_EXCEPTION_IF_NULL(grad_executor);
