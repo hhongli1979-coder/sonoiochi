@@ -21,7 +21,6 @@
 #endif
 #include <string>
 #include <fstream>
-#include <array>
 #include "include/errorcode.h"
 #include "src/common/log_adapter.h"
 
@@ -36,7 +35,7 @@ constexpr _mode_t kMicroDirMode = 0777;
 constexpr __mode_t kMicroDirMode = 0777;
 #endif
 
-static std::array<std::string, 2> kWorkDirs = {"src", "benchmark"};
+static std::array<std::string, 3> kWorkDirs = {"src", "benchmark", "include"};
 
 bool DirExists(const std::string &dir_path) {
   struct stat file_info;
@@ -80,7 +79,7 @@ static int MkMicroDir(const std::string &currentDir) {
   return RET_OK;
 }
 
-int InitProjDirs(const std::string &project_root_dir, const std::string &proj_name) {
+int InitProjDirs(const std::string &project_root_dir, const std::string &proj_name, const int model_index) {
 #if defined(_WIN32) || defined(_WIN64)
   std::ofstream pro_file;
   std::string read_me_file = project_root_dir + "\\readMe.txt";
@@ -113,6 +112,12 @@ int InitProjDirs(const std::string &project_root_dir, const std::string &proj_na
       pro_file.close();
       return ret;
     }
+  }
+  current_dir = work_dir + slashCh + kWorkDirs[0] + slashCh + "model" + std::to_string(model_index);
+  ret = MkMicroDir(current_dir);
+  if (ret == RET_ERROR) {
+    pro_file.close();
+    return ret;
   }
   pro_file.close();
   return RET_OK;
