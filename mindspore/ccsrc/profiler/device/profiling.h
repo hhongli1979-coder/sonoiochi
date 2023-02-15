@@ -16,6 +16,7 @@
 
 #ifndef MINDSPORE_CCSRC_PROFILER_DEVICE_PROFILING_H
 #define MINDSPORE_CCSRC_PROFILER_DEVICE_PROFILING_H
+#include <stdint.h>
 #include <algorithm>
 #include <cstdio>
 #include <map>
@@ -26,6 +27,7 @@
 #include <unordered_map>
 #include <utility>
 #include <vector>
+
 #include "utils/hash_map.h"
 #include "include/backend/visible.h"
 

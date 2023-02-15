@@ -21,9 +21,19 @@
 #include <set>
 #include <mutex>
 #include <optional>
+#include <iosfwd>
+
 #include "nlohmann/json.hpp"
 #include "utils/ms_utils.h"
 #include "include/common/visible.h"
+#include "nlohmann/json_fwd.hpp"
+
+namespace nlohmann {
+namespace detail {
+template <typename BasicJsonType>
+class iter_impl;
+}  // namespace detail
+}  // namespace nlohmann
 
 namespace mindspore {
 enum RdrModes : int { Exceptional = 1, Normal = 2 };

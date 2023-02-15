@@ -22,9 +22,16 @@
 #include <string>
 #include <memory>
 #include <unordered_map>
+#include <cstdint>
+#include <functional>
+
 #include "ir/value.h"
 #include "frontend/parallel/tensor_layout/tensor_layout.h"
 #include "frontend/parallel/tensor_layout/tensor_redistribution.h"
+#include "frontend/parallel/auto_parallel/costmodel.h"
+#include "frontend/parallel/device_matrix.h"
+#include "frontend/parallel/tensor_layout/tensor_info.h"
+#include "ir/device_sync.h"
 
 namespace mindspore {
 namespace parallel {

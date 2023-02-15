@@ -17,7 +17,9 @@
 #define MINDSPORE_CCSRC_CXX_API_UTILS_H_
 #include <string>
 #include <functional>
+
 #include "include/api/visible.h"
+
 namespace mindspore {
 MS_API bool CreateGroupsByCkptFile(const std::string &file);
 }  // namespace mindspore

@@ -16,8 +16,14 @@
 
 #include "runtime/pynative/op_runtime_info.h"
 
+#include <memory>
+
 #include "backend/common/session/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
+#include "ir/anf.h"
+#include "ir/kernel_info_dev.h"
+#include "runtime/device/kernel_info.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore::runtime {
 namespace {

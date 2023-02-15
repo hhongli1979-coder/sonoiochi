@@ -14,6 +14,8 @@
  * limitations under the License.
  */
 #include "common/graph_kernel/core/transform_op_optimizer.h"
+
+#include <stddef.h>
 #include <algorithm>
 #include <vector>
 #include <queue>
@@ -22,13 +24,25 @@
 #include <utility>
 #include <string>
 #include <tuple>
-#include "mindspore/core/ops/core_ops.h"
+#include <cstdint>
+
 #include "ir/graph_utils.h"
 #include "utils/anf_utils.h"
 #include "common/graph_kernel/model/lite_graph.h"
 #include "common/graph_kernel/model/op_register.h"
 #include "common/graph_kernel/core/graph_builder.h"
 #include "common/graph_kernel/core/graph_kernel_utils.h"
+#include "common/graph_kernel/core/graph_kernel_callback.h"
+#include "common/graph_kernel/model/op_node.h"
+#include "include/common/utils/utils.h"
+#include "include/robin_hood.h"
+#include "ir/anf.h"
+#include "ir/func_graph.h"
+#include "ir/manager.h"
+#include "ir/value.h"
+#include "utils/convert_utils_base.h"
+#include "utils/hash_map.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore::graphkernel {
 namespace {

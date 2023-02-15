@@ -17,13 +17,14 @@
 #include "backend/common/optimizer/dynamic_shape/convert_custom_op.h"
 
 #include <memory>
-#include <string>
-#include "backend/common/session/anf_runtime_algorithm.h"
+#include <vector>
+
 #include "include/common/utils/anfalgo.h"
-#include "backend/common/optimizer/helper.h"
 #include "backend/common/optimizer/dynamic_shape/dynamic_shape_helper.h"
-#include "utils/ms_context.h"
 #include "utils/anf_utils.h"
+#include "ir/func_graph.h"
+#include "ir/graph_utils.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace opt::dynamic_shape {

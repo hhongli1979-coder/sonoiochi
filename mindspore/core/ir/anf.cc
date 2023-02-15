@@ -21,7 +21,8 @@
 #include <algorithm>
 #include <sstream>
 #include <vector>
-#include <queue>
+#include <cstddef>
+#include <iterator>
 
 #include "utils/hash_map.h"
 #include "ir/func_graph.h"
@@ -29,6 +30,17 @@
 #include "utils/ms_context.h"
 #include "utils/anf_utils.h"
 #include "mindspore/core/ops/core_ops.h"
+#include "abstract/abstract_value.h"
+#include "ir/device_sync.h"
+#include "ir/manager.h"
+#include "ir/meta_tensor.h"
+#include "ir/param_info.h"
+#include "ir/scalar.h"
+#include "ir/value.h"
+#include "utils/compact_set.h"
+#include "utils/convert_utils_base.h"
+#include "utils/flags.h"
+#include "utils/ms_utils.h"
 
 namespace mindspore {
 const AbstractBasePtr &AnfNode::abstract() const {

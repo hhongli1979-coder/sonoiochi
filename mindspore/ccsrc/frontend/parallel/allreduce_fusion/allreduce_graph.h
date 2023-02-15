@@ -21,11 +21,13 @@
 #include <set>
 #include <utility>
 #include <vector>
+
 #include "utils/hash_map.h"
 #include "utils/hash_set.h"
 #include "ir/anf.h"
 #include "frontend/parallel/allreduce_fusion/allreduce_node.h"
 #include "frontend/parallel/status.h"
+#include "base/base.h"
 
 namespace mindspore {
 namespace parallel {

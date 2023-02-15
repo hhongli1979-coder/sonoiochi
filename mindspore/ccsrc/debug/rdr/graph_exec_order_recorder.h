@@ -20,6 +20,7 @@
 #include <memory>
 
 #include "include/common/debug/rdr/base_recorder.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 class GraphExecOrderRecorder : public BaseRecorder {

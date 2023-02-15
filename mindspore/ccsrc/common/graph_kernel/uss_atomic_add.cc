@@ -15,14 +15,15 @@
  */
 
 #include "common/graph_kernel/uss_atomic_add.h"
+
 #include <memory>
-#include "mindspore/core/ops/core_ops.h"
-#include "ir/tensor.h"
-#include "include/common/utils/utils.h"
-#include "kernel/kernel.h"
-#include "kernel/common_utils.h"
-#include "common/graph_kernel/graph_kernel_helper.h"
+#include <vector>
+
 #include "backend/common/session/kernel_graph.h"
+#include "ir/graph_utils.h"
+#include "ir/manager.h"
+#include "ir/primitive.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore::graphkernel {
 bool UssAtomicAdd::Run(const FuncGraphPtr &func_graph) {

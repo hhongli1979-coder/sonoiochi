@@ -22,9 +22,12 @@
 #include <string>
 
 #include "ir/anf.h"
+#include "base/base.h"
+#include "mindapi/base/macros.h"
 
 namespace mindspore {
 class FuncGraphBase;
+
 using FuncGraphBasePtr = std::shared_ptr<FuncGraphBase>;
 class MS_CORE_API FuncGraphLoopBreaker {
  public:

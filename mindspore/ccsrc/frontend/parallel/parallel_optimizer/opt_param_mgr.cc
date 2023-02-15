@@ -15,14 +15,36 @@
  */
 
 #include "frontend/parallel/parallel_optimizer/opt_param_mgr.h"
+
+#include <stddef.h>
 #include <string>
 #include <vector>
 #include <functional>
 #include <map>
 #include <memory>
+#include <cstdint>
+#include <numeric>
+#include <utility>
+
 #include "frontend/parallel/ops_info/operator_info.h"
 #include "include/common/utils/parallel_context.h"
-#include "ir/dtype/type_id.h"
+#include "abstract/dshape.h"
+#include "base/float16.h"
+#include "frontend/parallel/group_manager.h"
+#include "frontend/parallel/ops_info/ops_utils.h"
+#include "frontend/parallel/status.h"
+#include "frontend/parallel/tensor_layout/arrangement.h"
+#include "frontend/parallel/tensor_layout/tensor_layout.h"
+#include "ir/anf.h"
+#include "ir/dtype/tensor_type.h"
+#include "ir/dtype/type.h"
+#include "ir/func_graph.h"
+#include "ir/manager.h"
+#include "ir/param_info.h"
+#include "mindapi/base/shape_vector.h"
+#include "mindapi/base/type_id.h"
+#include "utils/compact_set.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace parallel {

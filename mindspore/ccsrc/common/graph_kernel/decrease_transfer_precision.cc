@@ -14,20 +14,38 @@
  * limitations under the License.
  */
 
+#include <stdint.h>
 #include <vector>
 #include <string>
 #include <algorithm>
 #include <memory>
 #include <utility>
+#include <list>
+
 #include "mindspore/core/ops/core_ops.h"
 #include "include/common/utils/utils.h"
 #include "common/graph_kernel/graph_kernel_helper.h"
-#include "ir/tensor.h"
 #include "ir/manager.h"
 #include "kernel/kernel_build_info.h"
 #include "kernel/common_utils.h"
 #include "runtime/device/kernel_info.h"
 #include "common/graph_kernel/decrease_transfer_precision.h"
+#include "abstract/abstract_value.h"
+#include "backend/common/session/anf_runtime_algorithm.h"
+#include "include/common/utils/anfalgo.h"
+#include "include/robin_hood.h"
+#include "ir/anf.h"
+#include "ir/device_sync.h"
+#include "ir/dtype/number.h"
+#include "ir/func_graph.h"
+#include "ir/graph_utils.h"
+#include "ir/primitive.h"
+#include "ir/value.h"
+#include "kernel/kernel.h"
+#include "mindapi/base/type_id.h"
+#include "utils/compact_set.h"
+#include "utils/convert_utils_base.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore::graphkernel {
 static const size_t GK_MIN_SIZE = 2;  // 2

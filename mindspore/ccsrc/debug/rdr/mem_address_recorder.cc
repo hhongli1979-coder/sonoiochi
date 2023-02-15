@@ -14,12 +14,17 @@
  * limitations under the License.
  */
 #include "debug/rdr/mem_address_recorder.h"
+
+#include <stddef.h>
+#include <sys/stat.h>
 #include <fstream>
-#include <sstream>
 #include <utility>
+#include <optional>
+
 #include "kernel/kernel.h"
 #include "include/common/debug/rdr/recorder_manager.h"
 #include "mindspore/core/utils/file_utils.h"
+#include "ir/device_sync.h"
 
 namespace mindspore {
 namespace {

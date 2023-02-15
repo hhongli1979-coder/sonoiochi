@@ -22,8 +22,13 @@
 #include <functional>
 #include <utility>
 #include <vector>
+#include <cstddef>
+#include <iosfwd>
 
 #include "ir/anf.h"
+#include "base/base.h"
+#include "mindapi/base/macros.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 /// \brief Named defines an abstract class that records the name and hash_id.

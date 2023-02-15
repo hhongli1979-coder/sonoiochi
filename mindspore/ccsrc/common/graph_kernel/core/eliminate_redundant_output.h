@@ -16,7 +16,11 @@
 #ifndef MINDSPORE_CCSRC_BACKEND_OPTIMIZER_GRAPH_KERNEL_CORE_ELIMINATE_REDUNDANT_OUTPUT_H_
 #define MINDSPORE_CCSRC_BACKEND_OPTIMIZER_GRAPH_KERNEL_CORE_ELIMINATE_REDUNDANT_OUTPUT_H_
 
+#include <stddef.h>
+
 #include "backend/common/optimizer/pass.h"
+#include "base/base.h"
+#include "ir/manager.h"
 
 namespace mindspore::graphkernel {
 /* Eliminate the output without external user

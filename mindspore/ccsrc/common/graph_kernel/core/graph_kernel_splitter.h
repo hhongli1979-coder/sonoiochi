@@ -17,9 +17,13 @@
 #define MINDSPORE_CCSRC_BACKEND_OPTIMIZER_GRAPH_KERNEL_CORE_GRAPH_KERNEL_SPLITTER_H_
 #include <memory>
 #include <string>
+
 #include "ir/func_graph.h"
 #include "backend/common/optimizer/pass.h"
 #include "common/graph_kernel/core/split_schemer.h"
+#include "base/base.h"
+#include "ir/anf.h"
+#include "ir/device_sync.h"
 
 namespace mindspore::graphkernel {
 class GraphKernelSplitter : public opt::Pass {

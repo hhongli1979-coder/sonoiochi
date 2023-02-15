@@ -15,9 +15,14 @@
  */
 
 #include "backend/common/pass/add_dynamic_shape_attr.h"
+
+#include <memory>
+
 #include "ir/anf.h"
-#include "backend/common/optimizer/optimizer.h"
 #include "include/common/utils/anfalgo.h"
+#include "backend/common/session/kernel_graph.h"
+#include "ir/func_graph.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace opt {

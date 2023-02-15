@@ -15,9 +15,14 @@
  */
 
 #include "plugin/device/cpu/hal/hardware/cpu_memory_pool.h"
+
+#include <stdio.h>
 #include <string>
+#include <cstdlib>
+
 #include "utils/log_adapter.h"
 #include "utils/convert_utils_base.h"
+#include "third_party/securec/include/securec.h"
 
 namespace mindspore {
 namespace device {

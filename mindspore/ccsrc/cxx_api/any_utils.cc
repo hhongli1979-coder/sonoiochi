@@ -16,6 +16,11 @@
 
 #include "cxx_api/any_utils.h"
 
+#include <cstdint>
+#include <type_traits>
+#include <typeinfo>
+#include <utility>
+
 namespace mindspore {
 namespace {
 template <class T, typename U = std::remove_cv_t<std::remove_reference_t<T>>>

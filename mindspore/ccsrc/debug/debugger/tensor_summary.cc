@@ -14,6 +14,9 @@
  * limitations under the License.
  */
 #include "debug/debugger/tensor_summary.h"
+
+#include <cxxabi.h>
+#include <stdlib.h>
 #include <cmath>
 #include <algorithm>
 #include <future>
@@ -21,7 +24,12 @@
 #include <memory>
 #include <bitset>
 #include <tuple>
-#include <type_traits>
+#include <cstdint>
+#include <system_error>
+
+#include "./debug_services.h"
+#include "include/robin_hood.h"
+#include "utils/log_adapter.h"
 
 #ifdef OFFLINE_DBG_MODE
 #include "base/float16.h"

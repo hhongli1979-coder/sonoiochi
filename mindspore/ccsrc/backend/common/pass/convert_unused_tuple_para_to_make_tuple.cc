@@ -15,9 +15,17 @@
  */
 
 #include "backend/common/pass/convert_unused_tuple_para_to_make_tuple.h"
-#include "backend/common/optimizer/helper.h"
+
+#include <memory>
+#include <vector>
+
 #include "backend/common/session/kernel_graph.h"
 #include "include/common/utils/anfalgo.h"
+#include "include/robin_hood.h"
+#include "ir/anf.h"
+#include "ir/func_graph.h"
+#include "ir/manager.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace opt {

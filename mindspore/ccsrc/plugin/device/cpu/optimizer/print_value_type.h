@@ -17,7 +17,11 @@
 #define MINDSPORE_CCSRC_PLUGIN_DEVICE_CPU_OPTIMIZER_PRINT_VALUE_TYPE_H_
 
 #include <string>
+
 #include "backend/common/optimizer/optimizer.h"
+#include "backend/common/optimizer/pass.h"
+#include "base/base.h"
+#include "ir/device_sync.h"
 
 namespace mindspore {
 namespace opt {

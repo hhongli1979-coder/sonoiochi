@@ -17,13 +17,25 @@
 #ifndef MINDSPORE_CCSRC_BACKEND_OPTIMIZER_MEM_REUSE_MEM_SWAP_MANAGER_H_
 #define MINDSPORE_CCSRC_BACKEND_OPTIMIZER_MEM_REUSE_MEM_SWAP_MANAGER_H_
 
+#include <stddef.h>
 #include <map>
 #include <memory>
 #include <vector>
 #include <utility>
+
 #include "utils/hash_map.h"
 #include "utils/hash_set.h"
 #include "common/mem_reuse/mem_copy_manager.h"
+#include "base/base.h"
+#include "include/backend/visible.h"
+#include "ir/anf.h"
+#include "runtime/device/device_address.h"
+
+namespace mindspore {
+namespace session {
+class KernelGraph;
+}  // namespace session
+}  // namespace mindspore
 
 using PerformPair = std::pair<float, float>;
 namespace mindspore {

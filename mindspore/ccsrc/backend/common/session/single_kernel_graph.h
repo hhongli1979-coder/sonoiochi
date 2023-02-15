@@ -20,10 +20,17 @@
 #include <string>
 #include <vector>
 #include <memory>
+
 #include "backend/common/session/kernel_graph.h"
+#include "include/backend/visible.h"
+#include "ir/device_sync.h"
+#include "mindapi/base/shape_vector.h"
+#include "mindapi/base/type_id.h"
 
 namespace mindspore {
 namespace session {
+class KernelGraph;
+
 class BACKEND_EXPORT SingleKernelGraph {
  public:
   SingleKernelGraph() = default;

@@ -17,10 +17,17 @@
 #ifndef MINDSPORE_CCSRC_BACKEND_OPTIMIZER_GRAPH_KERNEL_REORDER_OPS_H_
 #define MINDSPORE_CCSRC_BACKEND_OPTIMIZER_GRAPH_KERNEL_REORDER_OPS_H_
 
+#include <stddef.h>
 #include <memory>
 #include <vector>
 #include <string>
+
 #include "backend/common/optimizer/pass.h"
+#include "base/base.h"
+#include "ir/anf.h"
+#include "ir/device_sync.h"
+#include "ir/manager.h"
+#include "mindapi/base/type_id.h"
 
 namespace mindspore::graphkernel {
 struct NodeIOInfo {

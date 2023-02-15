@@ -16,19 +16,33 @@
 #ifndef MINDSPORE_CCSRC_BACKEND_OPTIMIZER_COMMON_HELPER_H_
 #define MINDSPORE_CCSRC_BACKEND_OPTIMIZER_COMMON_HELPER_H_
 
+#include <stddef.h>
+#include <stdint.h>
 #include <vector>
 #include <memory>
 #include <utility>
 #include <string>
 #include <set>
+
 #include "utils/hash_set.h"
 #include "ir/func_graph.h"
 #include "backend/common/session/kernel_graph.h"
 #include "utils/ms_utils.h"
 #include "backend/common/optimizer/pattern_engine.h"
 #include "include/backend/visible.h"
+#include "base/base.h"
+#include "ir/anf.h"
+#include "ir/device_sync.h"
+#include "ir/tensor.h"
+#include "ir/value.h"
+#include "kernel/kernel_build_info.h"
+#include "mindapi/base/type_id.h"
+#include "ops/base_operator.h"
 
 namespace mindspore {
+class BaseRef;
+class FuncGraph;
+
 namespace opt {
 constexpr size_t kTransOpInputTensorNum = 1;
 constexpr size_t kCastInputTensorNum = 1;

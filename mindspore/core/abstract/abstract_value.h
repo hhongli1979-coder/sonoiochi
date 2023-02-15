@@ -24,6 +24,9 @@
 #include <vector>
 #include <string>
 #include <memory>
+#include <cstddef>
+#include <functional>
+#include <ostream>
 
 #include "utils/log_adapter.h"
 #include "utils/hashing.h"
@@ -38,10 +41,22 @@
 #include "abstract/dshape.h"
 #include "abstract/utils.h"
 #include "utils/shape_utils.h"
+#include "ir/anf.h"
+#include "ir/device_sync.h"
+#include "ir/dtype/empty.h"
+#include "ir/dtype/monad_type.h"
+#include "ir/dtype/number.h"
+#include "ir/dtype/tensor_type.h"
+#include "ir/dtype/type.h"
+#include "ir/named.h"
+#include "mindapi/base/macros.h"
+#include "mindapi/base/shape_vector.h"
+#include "mindapi/base/type_id.h"
 
 namespace mindspore {
 namespace abstract {
 class AbstractBase;
+
 using AbstractBasePtrList = std::vector<AbstractBasePtr>;
 /// \brief The base class for abstract value of an anf node.
 ///
@@ -452,13 +467,17 @@ class MS_CORE_API AbstractScript final : public AbstractBase {
 using AbstractScriptPtr = std::shared_ptr<AbstractScript>;
 
 class Evaluator;
+
 using EvaluatorPtr = std::shared_ptr<Evaluator>;
 class AnalysisEngine;
+
 using AnalysisEnginePtr = std::shared_ptr<AnalysisEngine>;
 
 class AbstractFunction;
+
 using AbstractFunctionPtr = std::shared_ptr<AbstractFunction>;
 class AbstractFuncAtom;
+
 using AbstractFuncAtomPtr = std::shared_ptr<AbstractFuncAtom>;
 using AbstractFuncAtomPtrList = std::vector<AbstractFuncAtomPtr>;
 

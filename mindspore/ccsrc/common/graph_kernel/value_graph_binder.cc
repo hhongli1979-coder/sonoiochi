@@ -14,9 +14,20 @@
  * limitations under the License.
  */
 #include "common/graph_kernel/value_graph_binder.h"
+
+#include <vector>
+
 #include "backend/common/session/anf_runtime_algorithm.h"
-#include "include/common/utils/anfalgo.h"
-#include "common/graph_kernel/graph_kernel_helper.h"
+#include "backend/common/session/kernel_graph.h"
+#include "include/robin_hood.h"
+#include "ir/anf.h"
+#include "ir/func_graph.h"
+#include "ir/graph_utils.h"
+#include "ir/kernel_info_dev.h"
+#include "ir/manager.h"
+#include "ir/tensor.h"
+#include "runtime/device/kernel_info.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore::graphkernel {
 bool BindValueToGraph::Run(const FuncGraphPtr &func_graph) {

@@ -17,18 +17,29 @@
 #ifndef MINDSPORE_MINDSPORE_CCSRC_DEBUG_DUMP_JSON_PARSER_H_
 #define MINDSPORE_MINDSPORE_CCSRC_DEBUG_DUMP_JSON_PARSER_H_
 
+#include <stddef.h>
+#include <stdint.h>
 #include <string>
 #include <map>
 #include <set>
 #include <mutex>
 #include <vector>
 #include <memory>
+
 #include "nlohmann/json.hpp"
 #include "utils/ms_utils.h"
 #include "backend/common/session/kernel_graph.h"
 #include "include/backend/visible.h"
+#include "ir/device_sync.h"
+#include "mindapi/base/shape_vector.h"
+#include "mindapi/base/type_id.h"
+#include "nlohmann/json_fwd.hpp"
 
 namespace mindspore {
+namespace session {
+class KernelGraph;
+}  // namespace session
+
 class BACKEND_EXPORT DumpJsonParser {
  public:
   static DumpJsonParser &GetInstance() {

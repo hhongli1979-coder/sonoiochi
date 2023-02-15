@@ -18,14 +18,26 @@
 
 #include "ir/manager.h"
 
+#include <stdint.h>
 #include <algorithm>
 #include <list>
+#include <cstddef>
+#include <map>
+#include <set>
+#include <string>
+#include <type_traits>
 
 #include "ir/func_graph.h"
 #include "utils/convert_utils_base.h"
 #include "utils/counter.h"
 #include "utils/trace_base.h"
 #include "mindspore/core/ops/core_ops.h"
+#include "include/robin_hood.h"
+#include "ir/device_sync.h"
+#include "ir/primitive.h"
+#include "utils/hashing.h"
+#include "utils/log_adapter.h"
+#include "utils/ordered_set.h"
 
 namespace mindspore {
 namespace change {

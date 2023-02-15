@@ -16,18 +16,34 @@
 
 #ifndef MINDSPORE_CORE_EXPANDER_EMITTER_H_
 #define MINDSPORE_CORE_EXPANDER_EMITTER_H_
+#include <stddef.h>
+#include <stdint.h>
 #include <memory>
 #include <vector>
 #include <string>
 #include <utility>
 #include <map>
 #include <tuple>
+#include <functional>
+
 #include "ir/func_graph.h"
 #include "ops/core_ops.h"
 #include "ops/shape_clac.h"
 #include "include/common/utils/utils.h"
 #include "expander/node.h"
 #include "expander/infer.h"
+#include "base/base.h"
+#include "ir/anf.h"
+#include "ir/device_sync.h"
+#include "ir/dtype.h"
+#include "ir/primitive.h"
+#include "ir/scope.h"
+#include "ir/tensor.h"
+#include "ir/value.h"
+#include "mindapi/base/macros.h"
+#include "mindapi/base/shape_vector.h"
+#include "mindapi/base/type_id.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace expander {

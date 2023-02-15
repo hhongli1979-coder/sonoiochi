@@ -19,7 +19,10 @@
 #include <unordered_map>
 #include <tuple>
 #include <string>
+#include <memory>
+
 #include "ir/anf.h"
+#include "base/base.h"
 
 namespace mindspore::graphkernel {
 using AnfNodePtrToAnfNodePtrMap = std::unordered_map<AnfNodePtr, AnfNodePtr>;

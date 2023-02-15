@@ -17,11 +17,14 @@
 #ifndef MINDSPORE_CORE_IR_MAP_TENSOR_H_
 #define MINDSPORE_CORE_IR_MAP_TENSOR_H_
 
+#include <stdint.h>
 #include <tuple>
 #include <memory>
 #include <vector>
 #include <string>
 #include <utility>
+#include <cstddef>
+
 #include "ir/anf.h"
 #include "ir/dtype.h"
 #include "ir/tensor.h"
@@ -29,11 +32,17 @@
 #include "ir/scalar.h"
 #include "mindapi/base/macros.h"
 #include "utils/shape_utils.h"
+#include "abstract/dshape.h"
+#include "base/base.h"
+#include "ir/device_sync.h"
+#include "mindapi/base/shape_vector.h"
+#include "mindapi/base/type_id.h"
 
 namespace mindspore {
 using HashTableExportData = std::vector<std::shared_ptr<std::vector<char>>>;
 namespace tensor {
 class MapTensor;
+
 // Smart pointer for MapTensor.
 using MapTensorPtr = std::shared_ptr<MapTensor>;
 ///

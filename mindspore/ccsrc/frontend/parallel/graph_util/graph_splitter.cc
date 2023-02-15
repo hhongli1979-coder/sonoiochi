@@ -15,19 +15,40 @@
  */
 
 #include "frontend/parallel/graph_util/graph_splitter.h"
-#include <unordered_map>
+
 #include <set>
 #include <vector>
 #include <string>
 #include <utility>
 #include <algorithm>
 #include <memory>
+#include <cstdint>
+#include <iterator>
+#include <type_traits>
+
 #include "include/common/utils/utils.h"
 #include "mindspore/core/ops/core_ops.h"
 #include "mindspore/core/utils/ms_context.h"
 #include "include/common/utils/anfalgo.h"
 #include "include/common/debug/draw.h"
 #include "include/common/utils/parallel_context.h"
+#include "abstract/abstract_value.h"
+#include "abstract/dshape.h"
+#include "frontend/parallel/cache_embedding/ps_embedding_cache_inserter.h"
+#include "ir/dtype/type.h"
+#include "ir/func_graph.h"
+#include "ir/graph_utils.h"
+#include "ir/manager.h"
+#include "ir/primitive.h"
+#include "ir/tensor.h"
+#include "ir/value.h"
+#include "mindapi/base/shape_vector.h"
+#include "utils/anf_utils.h"
+#include "utils/compact_set.h"
+#include "utils/convert_utils_base.h"
+#include "utils/flags.h"
+#include "utils/log_adapter.h"
+#include "utils/ms_utils.h"
 #if defined(__linux__) && defined(WITH_BACKEND)
 #include "ps/ps_context.h"
 #endif

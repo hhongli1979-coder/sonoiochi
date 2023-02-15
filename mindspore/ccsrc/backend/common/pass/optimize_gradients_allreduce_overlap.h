@@ -24,6 +24,8 @@
 #include "ir/anf.h"
 #include "backend/common/optimizer/helper.h"
 #include "backend/common/optimizer/optimizer.h"
+#include "base/base.h"
+#include "include/backend/visible.h"
 
 namespace mindspore {
 namespace opt {

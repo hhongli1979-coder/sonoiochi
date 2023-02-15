@@ -15,13 +15,17 @@
  */
 #ifndef MINDSPORE_CCSRC_BACKEND_OPTIMIZER_PASS_DROPOUT_GEN_MASK_FUSION_H_
 #define MINDSPORE_CCSRC_BACKEND_OPTIMIZER_PASS_DROPOUT_GEN_MASK_FUSION_H_
+#include <stdint.h>
 #include <string>
 #include <vector>
 #include <set>
+
 #include "include/backend/visible.h"
 #include "backend/common/optimizer/pass.h"
 #include "ir/func_graph.h"
 #include "ir/anf.h"
+#include "base/base.h"
+#include "ir/manager.h"
 
 namespace mindspore {
 namespace opt {

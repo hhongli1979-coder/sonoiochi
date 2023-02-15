@@ -16,11 +16,17 @@
 
 #ifndef MINDSPORE_INCLUDE_COMMON_UTILS_JSON_OPERATION_UTILS_H
 #define MINDSPORE_INCLUDE_COMMON_UTILS_JSON_OPERATION_UTILS_H
+#include <nlohmann/json.hpp>
 #include <string>
 #include <vector>
-#include <nlohmann/json.hpp>
+#include <exception>
+#include <typeinfo>
+
 #include "ir/dtype.h"
 #include "include/common/visible.h"
+#include "nlohmann/detail/iterators/iter_impl.hpp"
+#include "nlohmann/json_fwd.hpp"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 

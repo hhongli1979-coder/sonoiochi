@@ -17,16 +17,21 @@
 #ifndef MINDSPORE_CCSRC_FRONTEND_PARALLEL_STRATEGY_CHEKCPOINT_PARALLEL_STRATEGY_CHECKPOINT_H_
 #define MINDSPORE_CCSRC_FRONTEND_PARALLEL_STRATEGY_CHEKCPOINT_PARALLEL_STRATEGY_CHECKPOINT_H_
 
+#include <stdint.h>
 #include <string>
 #include <vector>
 #include <memory>
 #include <utility>
+
 #include "utils/hash_map.h"
 #include "frontend/parallel/strategy.h"
 #include "include/common/utils/parallel_context.h"
 #include "frontend/parallel/tensor_layout/tensor_layout.h"
 #include "frontend/parallel/tensor_layout/tensor_info.h"
 #include "frontend/parallel/strategy_checkpoint/strategy_checkpoint_info.h"
+#include "frontend/parallel/device_matrix.h"
+#include "frontend/parallel/status.h"
+#include "ir/device_sync.h"
 
 namespace mindspore {
 namespace parallel {

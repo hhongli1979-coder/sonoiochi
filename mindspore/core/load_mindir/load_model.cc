@@ -15,19 +15,28 @@
  */
 
 #include <sys/stat.h>
-#include <sys/types.h>
+#include <dirent.h>
+#include <errno.h>
+#include <limits.h>
+#include <stdint.h>
+#include <stdlib.h>
 #include <cstring>
 #include <string>
 #include <memory>
 #include <algorithm>
 #include <fstream>
-#include <iostream>
+#include <initializer_list>
+#include <new>
 #include <nlohmann/json.hpp>
 
 #include "load_mindir/load_model.h"
 #include "utils/crypto.h"
-#include "utils/os.h"
 #include "include/common/debug/common.h"
+#include "google/protobuf/stubs/port.h"
+#include "nlohmann/json_fwd.hpp"
+#include "proto/mind_ir.pb.h"
+#include "utils/convert_utils_base.h"
+#include "utils/log_adapter.h"
 
 using std::string;
 using std::vector;

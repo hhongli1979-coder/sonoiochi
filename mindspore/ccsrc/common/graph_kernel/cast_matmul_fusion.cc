@@ -17,10 +17,20 @@
 
 #include <vector>
 #include <string>
+#include <algorithm>
+
 #include "backend/common/session/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
-#include "kernel/common_utils.h"
 #include "common/graph_kernel/graph_kernel_helper.h"
+#include "ir/anf.h"
+#include "ir/device_sync.h"
+#include "ir/func_graph.h"
+#include "ir/graph_utils.h"
+#include "ir/manager.h"
+#include "mindapi/base/type_id.h"
+#include "ops/core_ops.h"
+#include "utils/compact_set.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore::graphkernel {
 namespace {

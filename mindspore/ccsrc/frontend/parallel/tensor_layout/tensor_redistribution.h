@@ -25,6 +25,8 @@
 #include "frontend/parallel/tensor_layout/construct_operator.h"
 #include "frontend/parallel/tensor_layout/redistribution_operator_infer.h"
 #include "frontend/parallel/tensor_layout/tensor_layout.h"
+#include "frontend/parallel/auto_parallel/costmodel.h"
+#include "frontend/parallel/device_matrix.h"
 
 namespace mindspore {
 namespace parallel {

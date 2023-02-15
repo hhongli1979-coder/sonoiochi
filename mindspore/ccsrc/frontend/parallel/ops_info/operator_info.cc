@@ -24,16 +24,33 @@
 #include <vector>
 #include <unordered_map>
 #include <numeric>
+#include <cmath>
+#include <iterator>
+#include <map>
+#include <type_traits>
 
-#include "ir/dtype.h"
 #include "ir/tensor.h"
 #include "ir/value.h"
 #include "frontend/parallel/auto_parallel/edge_costmodel.h"
-#include "frontend/parallel/auto_parallel/graph_costmodel.h"
 #include "frontend/parallel/step_parallel_utils.h"
 #include "include/common/utils/parallel_context.h"
 #include "utils/log_adapter.h"
 #include "include/common/debug/anf_dump_utils.h"
+#include "frontend/parallel/costmodel_context.h"
+#include "frontend/parallel/device.h"
+#include "frontend/parallel/group_manager.h"
+#include "frontend/parallel/ops_info/ops_utils.h"
+#include "frontend/parallel/tensor_layout/arrangement.h"
+#include "frontend/parallel/tensor_layout/map.h"
+#include "include/robin_hood.h"
+#include "ir/dtype/type.h"
+#include "ir/func_graph.h"
+#include "ir/manager.h"
+#include "ir/param_info.h"
+#include "ir/primitive.h"
+#include "ir/scalar.h"
+#include "ops/core_ops.h"
+#include "utils/compact_set.h"
 
 namespace mindspore {
 namespace parallel {

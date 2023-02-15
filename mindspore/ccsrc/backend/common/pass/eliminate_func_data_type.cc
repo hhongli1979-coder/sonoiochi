@@ -15,12 +15,24 @@
  */
 
 #include "backend/common/pass/eliminate_func_data_type.h"
+
+#include <stdint.h>
 #include <memory>
 #include <utility>
+#include <algorithm>
+#include <vector>
+
 #include "ir/anf.h"
 #include "backend/common/session/kernel_graph.h"
-#include "backend/common/optimizer/helper.h"
 #include "include/common/utils/anfalgo.h"
+#include "abstract/abstract_value.h"
+#include "ir/dtype/type.h"
+#include "ir/func_graph.h"
+#include "ir/manager.h"
+#include "ir/scalar.h"
+#include "ir/value.h"
+#include "mindapi/base/type_id.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore::opt {
 namespace {

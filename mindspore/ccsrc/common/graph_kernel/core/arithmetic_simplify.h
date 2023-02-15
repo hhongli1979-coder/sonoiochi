@@ -24,9 +24,12 @@
 #include "backend/common/optimizer/pass.h"
 #include "ir/func_graph.h"
 #include "common/graph_kernel/model/lite_graph.h"
+#include "base/base.h"
+#include "ir/device_sync.h"
 
 namespace mindspore::graphkernel {
 class PatternTree;
+
 using PatternTreePtr = std::shared_ptr<PatternTree>;
 class ArithmeticSimplify : public opt::Pass {
  public:

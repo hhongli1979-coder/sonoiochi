@@ -15,17 +15,29 @@
  */
 
 #include "common/graph_kernel/reorder_ops.h"
+
 #include <memory>
 #include <vector>
 #include <string>
+#include <algorithm>
+
 #include "utils/hash_set.h"
 #include "mindspore/core/ops/core_ops.h"
-#include "include/common/utils/utils.h"
 #include "utils/log_adapter.h"
 #include "backend/common/session/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
-#include "include/common/debug/anf_ir_dump.h"
 #include "common/graph_kernel/core/graph_kernel_utils.h"
+#include "abstract/abstract_value.h"
+#include "include/robin_hood.h"
+#include "ir/dtype.h"
+#include "ir/func_graph.h"
+#include "ir/graph_utils.h"
+#include "ir/primitive.h"
+#include "ir/value.h"
+#include "kernel/kernel_build_info.h"
+#include "ops/base_operator.h"
+#include "runtime/device/kernel_info.h"
+#include "utils/compact_set.h"
 
 namespace mindspore::graphkernel {
 namespace {

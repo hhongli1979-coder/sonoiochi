@@ -14,11 +14,30 @@
  * limitations under the License.
  */
 
+#include <stddef.h>
 #include <tuple>
+#include <cstdint>
+#include <memory>
+#include <string>
+#include <vector>
+
 #include "pipeline/pynative/grad/bprop_expander/bprop_irbuilder.h"
 #include "pipeline/pynative/grad/bprop_expander/grad_ops/common_utils.h"
 #include "include/common/utils/utils.h"
 #include "utils/ms_context.h"
+#include "expander/emitter.h"
+#include "expander/node.h"
+#include "ir/anf.h"
+#include "ir/device_sync.h"
+#include "ir/dtype.h"
+#include "ir/dtype/number.h"
+#include "ir/dtype/type.h"
+#include "ir/scalar.h"
+#include "ir/value.h"
+#include "mindapi/base/shape_vector.h"
+#include "mindapi/base/type_id.h"
+#include "utils/convert_utils_base.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore::expander::bprop {
 namespace {

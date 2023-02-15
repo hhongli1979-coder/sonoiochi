@@ -18,8 +18,11 @@
 
 #include <string>
 #include <vector>
+
 #include "backend/common/optimizer/pass_manager.h"
 #include "include/backend/visible.h"
+#include "base/base.h"
+#include "ir/device_sync.h"
 
 namespace mindspore {
 namespace opt {

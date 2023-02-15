@@ -19,9 +19,15 @@
 #include <string>
 #include <vector>
 #include <unordered_set>
+#include <cstdint>
+#include <iterator>
+#include <ostream>
 
 #include "common/graph_kernel/model/lite_graph.h"
 #include "common/graph_kernel/model/node.h"
+#include "ir/scalar.h"
+#include "ir/value.h"
+#include "utils/convert_utils_base.h"
 
 namespace mindspore::graphkernel::expanders {
 constexpr int OFFSET1 = 1;

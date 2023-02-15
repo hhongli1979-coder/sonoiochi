@@ -14,11 +14,23 @@
  * limitations under the License.
  */
 
+#include <stddef.h>
+#include <stdint.h>
 #include <memory>
+#include <initializer_list>
+#include <string>
+#include <vector>
 
 #include "common/graph_kernel/expanders/op_desc_registry.h"
 #include "common/graph_kernel/expanders/utils.h"
 #include "kernel/common_utils.h"
+#include "common/graph_kernel/model/graph_builder.h"
+#include "common/graph_kernel/model/node.h"
+#include "include/common/utils/utils.h"
+#include "ir/device_sync.h"
+#include "mindapi/base/type_id.h"
+#include "utils/convert_utils_base.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore::graphkernel::expanders {
 class Softmax : public OpDesc {

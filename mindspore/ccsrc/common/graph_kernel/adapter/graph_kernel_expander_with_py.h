@@ -19,9 +19,14 @@
 #include <vector>
 #include <string>
 #include <nlohmann/json.hpp>
+
 #include "common/graph_kernel/core/graph_kernel_expander.h"
 #include "common/graph_kernel/adapter/expander.h"
 #include "ir/func_graph.h"
+#include "base/base.h"
+#include "common/graph_kernel/core/expander.h"
+#include "ir/anf.h"
+#include "ir/device_sync.h"
 
 namespace mindspore::graphkernel {
 class GraphKernelExpanderWithPy : public GraphKernelExpander {

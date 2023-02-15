@@ -15,7 +15,9 @@
  */
 
 #include "ir/dtype/ref.h"
-#include "utils/log_adapter.h"
+
+#include <ostream>
+
 #include "ir/dtype/tensor_type.h"
 
 namespace mindspore {

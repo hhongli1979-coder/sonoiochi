@@ -16,12 +16,21 @@
 
 #include "common/graph_kernel/core/expander.h"
 
-#include <string>
+#include <stddef.h>
+#include <map>
+#include <utility>
+
 #include "utils/anf_utils.h"
 #include "common/graph_kernel/core/graph_kernel_callback.h"
 #include "common/graph_kernel/core/graph_kernel_utils.h"
 #include "common/graph_kernel/core/convert_op_input_attr.h"
 #include "common/graph_kernel/expanders/op_desc_registry.h"
+#include "common/graph_kernel/expanders/utils.h"
+#include "common/graph_kernel/model/node.h"
+#include "ir/func_graph.h"
+#include "ir/primitive.h"
+#include "ir/value.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore::graphkernel {
 ExpanderPtr WrapExpander(const ExpanderPtr &base, const ExpanderCreatorFuncList &deco_creators) {

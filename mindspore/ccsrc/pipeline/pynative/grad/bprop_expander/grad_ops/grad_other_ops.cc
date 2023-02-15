@@ -14,9 +14,12 @@
  * limitations under the License.
  */
 
+#include <memory>
+
 #include "pipeline/pynative/grad/bprop_expander/bprop_irbuilder.h"
 #include "include/common/utils/utils.h"
 #include "pipeline/pynative/grad/bprop_expander/grad_ops/common_utils.h"
+#include "ir/anf.h"
 
 namespace mindspore::expander::bprop {
 REG_BPROP_BUILDERS_BEGIN(GradOtherOps)

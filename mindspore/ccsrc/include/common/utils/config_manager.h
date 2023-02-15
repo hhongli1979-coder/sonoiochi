@@ -22,6 +22,7 @@
 #include <vector>
 #include <map>
 #include <sstream>
+#include <cstdint>
 
 #include "utils/overload.h"
 #include "include/common/visible.h"

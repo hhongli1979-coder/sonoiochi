@@ -17,6 +17,7 @@
 #ifndef MINDSPORE_CORE_IR_FUNC_GRAPH_CLONER_H_
 #define MINDSPORE_CORE_IR_FUNC_GRAPH_CLONER_H_
 
+#include <stddef.h>
 #include <functional>
 #include <list>
 #include <memory>
@@ -31,9 +32,16 @@
 #include "ir/manager.h"
 #include "utils/hashing.h"
 #include "mindapi/base/macros.h"
+#include "base/base.h"
+#include "ir/scope.h"
+#include "utils/info.h"
+#include "utils/trace_info.h"
 
 namespace mindspore {
 class Cloner;
+template <typename T>
+struct PointerHash;
+
 using ClonerPtr = std::shared_ptr<Cloner>;
 using NodeToNodeMap = mindspore::HashMap<AnfNodePtr, AnfNodePtr, PointerHash<AnfNodePtr>>;
 

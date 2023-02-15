@@ -18,8 +18,12 @@
 
 #include <set>
 #include <string>
+#include <memory>
 
 #include "frontend/parallel/ops_info/ops_utils.h"
+#include "ir/device_sync.h"
+#include "ir/primitive.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace parallel {

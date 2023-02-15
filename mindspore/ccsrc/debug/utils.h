@@ -16,6 +16,8 @@
 #ifndef MINDSPORE_UTILS_H
 #define MINDSPORE_UTILS_H
 
+#include <stddef.h>
+#include <stdint.h>
 #include <string>
 
 namespace mindspore {

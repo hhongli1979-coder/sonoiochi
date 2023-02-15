@@ -19,7 +19,12 @@
 #include <map>
 #include <string>
 #include <nlohmann/json.hpp>
+
 #include "kernel/oplib/opinfo.h"
+#include "include/backend/visible.h"
+#include "ir/device_sync.h"
+#include "nlohmann/json_fwd.hpp"
+
 namespace mindspore::kernel {
 class BACKEND_EXPORT OpInfoUtils {
  public:

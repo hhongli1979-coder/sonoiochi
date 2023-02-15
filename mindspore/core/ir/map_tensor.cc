@@ -15,13 +15,22 @@
  */
 
 #include "ir/map_tensor.h"
+
 #include <vector>
 #include <algorithm>
+#include <iterator>
+
 #include "abstract/abstract_value.h"
 #include "ir/tensor.h"
 #include "utils/log_adapter.h"
-#include "utils/ms_utils_secure.h"
 #include "runtime/device/hash_table.h"
+#include "abstract/utils.h"
+#include "base/user_data.h"
+#include "ir/dtype/type.h"
+#include "ir/param_info.h"
+#include "ir/value.h"
+#include "third_party/securec/include/securec.h"
+#include "utils/convert_utils_base.h"
 
 namespace mindspore {
 using device::HashTable;

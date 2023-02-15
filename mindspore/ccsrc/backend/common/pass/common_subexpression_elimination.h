@@ -16,9 +16,14 @@
 #ifndef MINDSPORE_CCSRC_BACKEND_OPTIMIZER_PASS_COMMON_SUBEXPRESSION_ELIMINATION_H_
 #define MINDSPORE_CCSRC_BACKEND_OPTIMIZER_PASS_COMMON_SUBEXPRESSION_ELIMINATION_H_
 #include <string>
+
 #include "include/backend/visible.h"
 #include "backend/common/optimizer/pass.h"
 #include "include/common/utils/cse.h"
+#include "base/base.h"
+#include "ir/anf.h"
+#include "ir/device_sync.h"
+#include "ir/manager.h"
 
 namespace mindspore {
 namespace opt {

@@ -17,6 +17,8 @@
 #ifndef PARALLEL_AUTO_PARALLEL_REC_PARSE_GRAPH_H_
 #define PARALLEL_AUTO_PARALLEL_REC_PARSE_GRAPH_H_
 
+#include <stddef.h>
+#include <stdint.h>
 #include <map>
 #include <memory>
 #include <string>
@@ -26,9 +28,13 @@
 
 #include "frontend/parallel/auto_parallel/rec_core/rec_graph.h"
 #include "frontend/parallel/ops_info/operator_info.h"
+#include "frontend/parallel/auto_parallel/rec_core/rec_tensor.h"
+#include "ir/device_sync.h"
 
 namespace mindspore {
 namespace parallel {
+class OperatorInfo;
+
 static const std::set<OperatorType> ElementWiseOpType = {
   OperatorType::kRecReLU,         OperatorType::kRecLog,        OperatorType::kRecExp,
   OperatorType::kRecAdd,          OperatorType::kRecElmWiseOp,  OperatorType::kRecBiasAdd,

@@ -15,12 +15,24 @@
  */
 
 #include "backend/common/pass/add_akg_kernel_attrs.h"
+
 #include <memory>
 #include <vector>
 #include <string>
+
 #include "mindspore/core/ops/core_ops.h"
 #include "backend/common/session/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
+#include "abstract/dshape.h"
+#include "include/common/utils/utils.h"
+#include "ir/anf.h"
+#include "ir/device_sync.h"
+#include "ir/dtype.h"
+#include "ir/primitive.h"
+#include "ir/value.h"
+#include "mindapi/base/type_id.h"
+#include "ops/base_operator.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace opt {

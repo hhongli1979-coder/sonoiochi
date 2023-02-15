@@ -17,9 +17,14 @@
 #define MINDSPORE_CCSRC_BACKEND_OPTIMIZER_GRAPH_KERNEL_TENSOR_INPLACE_H_
 
 #include <string>
+
 #include "backend/common/optimizer/pass.h"
 #include "common/graph_kernel/graph_kernel_helper.h"
 #include "common/graph_kernel/inplace_assign_builder.h"
+#include "base/base.h"
+#include "ir/anf.h"
+#include "ir/device_sync.h"
+
 namespace mindspore::graphkernel {
 /**
  * @brief Inplace output tensor of a graph kernel to its input tensor if requirements satisfied

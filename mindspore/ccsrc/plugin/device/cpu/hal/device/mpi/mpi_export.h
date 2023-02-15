@@ -16,6 +16,7 @@
 
 #ifndef MINDSPORE_CCSRC_RUNTIME_DEVICE_CPU_MPI_MPI_EXPORT_H_
 #define MINDSPORE_CCSRC_RUNTIME_DEVICE_CPU_MPI_MPI_EXPORT_H_
+#include <stddef.h>
 #include <vector>
 #include <string>
 #ifndef FUNC_EXPORT

@@ -17,15 +17,20 @@
  */
 
 #include "ir/graph_utils.h"
+
+#include <stddef.h>
 #include <utility>
 #include <deque>
+#include <algorithm>
+#include <list>
+#include <memory>
+
 #include "ir/anf.h"
 #include "ir/func_graph.h"
-#include "utils/hash_map.h"
-#include "utils/hash_set.h"
 #include "utils/log_adapter.h"
-#include "utils/ms_context.h"
 #include "include/common/utils/utils.h"
+#include "ir/scalar.h"
+#include "utils/ordered_map.h"
 
 namespace mindspore {
 // Dump the circle from the strike node `next`.

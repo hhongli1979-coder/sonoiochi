@@ -15,13 +15,26 @@
  */
 #include "common/graph_kernel/core/shape_ops_splitter.h"
 
+#include <stddef.h>
 #include <algorithm>
 #include <vector>
 #include <set>
 #include <utility>
 #include <map>
+#include <iterator>
+#include <type_traits>
+
 #include "ir/anf.h"
 #include "utils/anf_utils.h"
+#include "include/robin_hood.h"
+#include "ir/func_graph.h"
+#include "ir/graph_utils.h"
+#include "ir/scope.h"
+#include "utils/compact_set.h"
+#include "utils/convert_utils_base.h"
+#include "utils/info.h"
+#include "utils/log_adapter.h"
+#include "utils/trace_info.h"
 
 namespace mindspore::graphkernel {
 namespace {

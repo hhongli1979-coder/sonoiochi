@@ -17,10 +17,18 @@
 #ifndef MINDSPORE_CCSRC_BACKEND_OPTIMIZER_GRAPH_KERNEL_INPLACE_ASSIGN_BUILDER_H_
 #define MINDSPORE_CCSRC_BACKEND_OPTIMIZER_GRAPH_KERNEL_INPLACE_ASSIGN_BUILDER_H_
 
+#include <stddef.h>
 #include <utility>
 #include <vector>
 #include <string>
+
 #include "backend/common/optimizer/optimizer.h"
+#include "backend/common/optimizer/pass.h"
+#include "base/base.h"
+#include "ir/anf.h"
+#include "ir/device_sync.h"
+#include "ir/manager.h"
+#include "mindapi/base/type_id.h"
 
 namespace mindspore::graphkernel {
 struct InplaceAssignerInfo {

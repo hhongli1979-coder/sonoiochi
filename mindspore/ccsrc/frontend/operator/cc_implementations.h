@@ -19,9 +19,12 @@
 
 #include <vector>
 #include <memory>
+#include <functional>
+
 #include "ir/anf.h"
 #include "ir/value.h"
 #include "utils/any.h"
+#include "base/base.h"
 
 namespace mindspore {
 // namespace to support primitive operators definition

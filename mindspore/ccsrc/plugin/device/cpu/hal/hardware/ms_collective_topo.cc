@@ -14,10 +14,21 @@
  * limitations under the License.
  */
 
+#include <stdint.h>
+#include <unistd.h>
 #include <string>
 #include <memory>
 #include <utility>
+#include <chrono>
+#include <functional>
+
 #include "plugin/device/cpu/hal/hardware/ms_collective_topo.h"
+#include "actor/aid.h"
+#include "actor/msg.h"
+#include "distributed/cluster/topology/compute_graph_node.h"
+#include "distributed/rpc/tcp/constants.h"
+#include "distributed/rpc/tcp/tcp_client.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace device {

@@ -16,6 +16,7 @@
 
 #ifndef MINDSPORE_CCSRC_BACKEND_OPTIMIZER_PASS_ADJUST_DEPEND_FOR_PARALLEL_OPTIMIZER_RECOMPUTE_ALL_GATHER_H_
 #define MINDSPORE_CCSRC_BACKEND_OPTIMIZER_PASS_ADJUST_DEPEND_FOR_PARALLEL_OPTIMIZER_RECOMPUTE_ALL_GATHER_H_
+#include <stdint.h>
 #include <vector>
 #include <string>
 #include <memory>
@@ -25,6 +26,8 @@
 #include "ir/anf.h"
 #include "backend/common/optimizer/helper.h"
 #include "backend/common/optimizer/optimizer.h"
+#include "base/base.h"
+#include "include/backend/visible.h"
 
 namespace mindspore {
 namespace opt {

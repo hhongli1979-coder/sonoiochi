@@ -15,6 +15,8 @@
  */
 
 #include "pipeline/jit/static_analysis/order_enforce.h"
+
+#include <stddef.h>
 #include <algorithm>
 #include <map>
 #include <set>
@@ -23,11 +25,28 @@
 #include <utility>
 #include <string>
 #include <memory>
+#include <functional>
+#include <iterator>
+#include <list>
+
 #include "utils/hash_map.h"
 #include "utils/hash_set.h"
 #include "utils/compact_set.h"
 #include "include/common/utils/utils.h"
 #include "mindspore/core/ops/core_ops.h"
+#include "abstract/abstract_value.h"
+#include "include/robin_hood.h"
+#include "ir/anf.h"
+#include "ir/device_sync.h"
+#include "ir/func_graph.h"
+#include "ir/graph_utils.h"
+#include "ir/manager.h"
+#include "ir/primitive.h"
+#include "ir/value.h"
+#include "utils/flags.h"
+#include "utils/log_adapter.h"
+#include "utils/ms_utils.h"
+#include "utils/ordered_set.h"
 
 namespace mindspore::pipeline {
 namespace {

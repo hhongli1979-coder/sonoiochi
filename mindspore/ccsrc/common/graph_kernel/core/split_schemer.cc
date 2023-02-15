@@ -14,7 +14,11 @@
  * limitations under the License.
  */
 #include "common/graph_kernel/core/split_schemer.h"
+
 #include "ops/core_ops.h"
+#include "ir/anf.h"
+#include "ir/func_graph.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore::graphkernel {
 bool SplitSchemer::NeedInline(size_t group_id) const {

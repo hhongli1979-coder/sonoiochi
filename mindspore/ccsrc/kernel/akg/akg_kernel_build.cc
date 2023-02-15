@@ -18,8 +18,15 @@
 #include <sys/shm.h>
 #include <fcntl.h>
 #include <unistd.h>
-
-#include <chrono>
+#include <dirent.h>
+#include <errno.h>
+#include <features.h>
+#include <limits.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/ipc.h>
+#include <sys/stat.h>
+#include <sys/time.h>
 #include <algorithm>
 #include <map>
 #include <memory>
@@ -27,14 +34,22 @@
 #include <unordered_set>
 #include <utility>
 #include <vector>
-#include <iostream>
-#include "ir/dtype.h"
+#include <iterator>
+#include <type_traits>
+
 #include "ir/func_graph.h"
 #include "common/graph_kernel/graph_kernel_flags.h"
 #include "kernel/common_utils.h"
 #include "kernel/akg/akg_kernel_json_generator.h"
 #include "backend/common/session/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
+#include "backend/common/session/kernel_build_client.h"
+#include "include/common/utils/convert_utils.h"
+#include "ir/anf.h"
+#include "ir/manager.h"
+#include "ops/core_ops.h"
+#include "third_party/securec/include/securec.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace kernel {

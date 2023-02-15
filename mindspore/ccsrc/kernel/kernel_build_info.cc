@@ -18,8 +18,11 @@
 
 #include <algorithm>
 #include <unordered_map>
+#include <iostream>
+#include <iterator>
+
 #include "utils/log_adapter.h"
-#include "include/common/debug/anf_dump_utils.h"
+#include "ir/dtype/type.h"
 
 namespace mindspore {
 namespace kernel {

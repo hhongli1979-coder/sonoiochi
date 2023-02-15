@@ -22,6 +22,7 @@
 #include <cfloat>
 
 #include "utils/convert_utils_base.h"
+#include "ir/scalar.h"
 
 namespace mindspore {
 const ValuePtr ValueSequence::operator[](const std::size_t &dim) const {

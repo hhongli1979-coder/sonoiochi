@@ -18,7 +18,11 @@
 
 #include <memory>
 #include <string>
+
 #include "backend/common/optimizer/optimizer.h"
+#include "backend/common/optimizer/pass.h"
+#include "base/base.h"
+#include "ir/device_sync.h"
 
 namespace mindspore::graphkernel {
 class ReshapeReduceForCSE : public opt::Pass {

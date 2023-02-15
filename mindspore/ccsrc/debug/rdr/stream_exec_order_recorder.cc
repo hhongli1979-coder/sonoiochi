@@ -14,12 +14,12 @@
  * limitations under the License.
  */
 #include "debug/rdr/stream_exec_order_recorder.h"
-#include <sstream>
+
+#include <sys/stat.h>
 #include <fstream>
-#include "mindspore/core/ir/anf.h"
+#include <optional>
+
 #include "mindspore/core/utils/log_adapter.h"
-#include "backend/common/session/anf_runtime_algorithm.h"
-#include "include/common/utils/anfalgo.h"
 #include "include/common/utils/utils.h"
 #include "include/common/debug/rdr/recorder_manager.h"
 #include "mindspore/core/utils/file_utils.h"

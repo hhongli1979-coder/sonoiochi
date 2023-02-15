@@ -15,14 +15,24 @@
  */
 
 #include "frontend/parallel/tensor_layout/tensor_redistribution.h"
+
+#include <stdint.h>
 #include <functional>
 #include <numeric>
 #include <memory>
 #include <utility>
 #include <string>
-#include "utils/ms_utils.h"
+#include <type_traits>
+#include <vector>
+
 #include "frontend/parallel/status.h"
-#include "frontend/parallel/tensor_layout/shape_util.h"
+#include "frontend/parallel/ops_info/ops_utils.h"
+#include "frontend/parallel/tensor_layout/arrangement.h"
+#include "frontend/parallel/tensor_layout/construct_operator.h"
+#include "frontend/parallel/tensor_layout/redistribution_layout_transfer.h"
+#include "frontend/parallel/tensor_layout/reshape_layout_transfer.h"
+#include "ir/device_sync.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace parallel {

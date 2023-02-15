@@ -15,8 +15,19 @@
  */
 #include <memory>
 #include <vector>
+#include <algorithm>
+#include <cstdint>
+#include <initializer_list>
+#include <string>
 
 #include "common/graph_kernel/expanders/op_desc_registry.h"
+#include "common/graph_kernel/expanders/utils.h"
+#include "common/graph_kernel/model/graph_builder.h"
+#include "common/graph_kernel/model/node.h"
+#include "ir/device_sync.h"
+#include "mindapi/base/shape_vector.h"
+#include "utils/convert_utils_base.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore::graphkernel::expanders {
 class ExpandDims : public OpDesc {

@@ -16,13 +16,32 @@
 
 #include "backend/common/pass/insert_type_transform_op.h"
 
+#include <stddef.h>
 #include <memory>
 #include <vector>
+#include <algorithm>
+#include <iterator>
+#include <optional>
+
 #include "backend/common/session/anf_runtime_algorithm.h"
 #include "include/common/utils/utils.h"
 #include "include/common/utils/anfalgo.h"
-#include "include/common/utils/convert_utils.h"
 #include "kernel/common_utils.h"
+#include "abstract/abstract_value.h"
+#include "abstract/ops/primitive_infer_map.h"
+#include "backend/common/optimizer/helper.h"
+#include "backend/common/session/kernel_graph.h"
+#include "ir/dtype.h"
+#include "ir/dtype/type.h"
+#include "ir/func_graph.h"
+#include "ir/kernel_info_dev.h"
+#include "ir/primitive.h"
+#include "ir/value.h"
+#include "mindapi/base/type_id.h"
+#include "ops/core_ops.h"
+#include "runtime/device/kernel_info.h"
+#include "utils/anf_utils.h"
+#include "utils/convert_utils_base.h"
 
 namespace mindspore {
 namespace opt {

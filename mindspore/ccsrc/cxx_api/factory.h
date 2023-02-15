@@ -21,12 +21,20 @@
 #include <vector>
 #include <memory>
 #include <utility>
+#include <mutex>
+
 #include "include/api/context.h"
 #include "include/common/utils/utils.h"
 #include "cxx_api/graph/graph_impl.h"
 #include "cxx_api/model/model_impl.h"
+#include "include/api/cell.h"
+#include "include/api/visible.h"
+#include "ir/device_sync.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
+class ModelImpl;
+
 constexpr auto Ascend310 = "Ascend310";
 constexpr auto Ascend910 = "Ascend910";
 constexpr auto kMS = "MS";

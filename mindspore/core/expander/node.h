@@ -16,15 +16,21 @@
 
 #ifndef MINDSPORE_CORE_EXPANDER_NODE_H_
 #define MINDSPORE_CORE_EXPANDER_NODE_H_
+#include <stdint.h>
 #include <vector>
 #include <string>
 #include <memory>
+
 #include "ir/anf.h"
 #include "ir/dtype.h"
+#include "base/base.h"
+#include "mindapi/base/macros.h"
+#include "utils/hash_map.h"
 
 namespace mindspore {
 namespace expander {
 class Emitter;
+
 using DAttr = mindspore::HashMap<std::string, ValuePtr>;
 
 class MS_CORE_API Node : public std::enable_shared_from_this<Node> {

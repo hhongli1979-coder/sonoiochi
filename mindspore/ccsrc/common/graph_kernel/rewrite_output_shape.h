@@ -15,9 +15,14 @@
  */
 #ifndef MINDSPORE_CCSRC_BACKEND_OPTIMIZER_GRAPH_KERNEL_REWRITE_OUTPUT_SHAPE_H_
 #define MINDSPORE_CCSRC_BACKEND_OPTIMIZER_GRAPH_KERNEL_REWRITE_OUTPUT_SHAPE_H_
+#include <stddef.h>
 #include <string>
+
 #include "ir/func_graph.h"
 #include "backend/common/optimizer/pass.h"
+#include "base/base.h"
+#include "ir/anf.h"
+#include "ir/device_sync.h"
 
 namespace mindspore::graphkernel {
 class SaveOutputShape : public opt::Pass {

@@ -15,7 +15,10 @@
  */
 
 #include "runtime/device/kernel_info.h"
+
 #include <utility>
+
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace device {

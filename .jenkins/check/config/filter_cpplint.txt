@@ -27,6 +27,8 @@
 "mindspore/mindspore/ccsrc/utils/dynamic_obfuscation/dynamic_obfuscation.cc"            "runtime/threadsafe_fn"
 "mindspore/mindspore/ccsrc/utils/dynamic_obfuscation/dynamic_obfuscation.cc"            "runtime/references"
 "mindspore/mindspore/ccsrc/utils/dynamic_obfuscation/dynamic_obfuscation.h"            "runtime/references"
+"mindspore/mindspore/ccsrc/kernel/oplib/op_info_utils.cc"                              "build/include_what_you_use"
+"mindspore/mindspore/ccsrc/backend/common/pass/reduce_optimizer.cc"                    "build/include_what_you_use"
 
 # Modelzoo
 "mindspore/model_zoo/official/cv/yolov4_tiny/infer/mxbase/src/Yolov4TinyDetection.h"                 "runtime/references"

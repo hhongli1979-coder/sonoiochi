@@ -16,14 +16,20 @@
 
 #include "debug/data_dump/tensor_stat_dump.h"
 
+#include <errno.h>
+#include <fcntl.h>
 #include <memory>
-#include <map>
+#include <optional>
+#include <vector>
+
 #include "utils/system/env.h"
 #include "utils/system/file_system.h"
 #include "utils/file_utils.h"
 #include "include/common/debug/common.h"
 #include "debug/debug_services.h"
 #include "debug/debugger/debugger.h"
+#include "ir/device_sync.h"
+#include "utils/log_adapter.h"
 
 namespace {
 constexpr auto kInput = "input";

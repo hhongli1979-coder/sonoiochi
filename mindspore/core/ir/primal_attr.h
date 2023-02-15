@@ -19,11 +19,13 @@
 #include <string>
 #include <memory>
 #include <stack>
+
 #include "utils/hash_map.h"
 #include "mindapi/base/macros.h"
 
 namespace mindspore {
 class Value;
+
 using ValuePtr = std::shared_ptr<Value>;
 
 class MS_CORE_API PrimalAttrManager {

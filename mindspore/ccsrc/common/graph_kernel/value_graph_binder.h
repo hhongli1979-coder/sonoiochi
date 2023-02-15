@@ -16,9 +16,11 @@
 #ifndef MINDSPORE_CCSRC_BACKEND_OPTIMIZER_GRAPH_KERNEL_VALUE_GRAPH_BINDER_H_
 #define MINDSPORE_CCSRC_BACKEND_OPTIMIZER_GRAPH_KERNEL_VALUE_GRAPH_BINDER_H_
 #include <memory>
+
 #include "ir/func_graph.h"
 #include "include/backend/visible.h"
 #include "backend/common/optimizer/pass.h"
+#include "base/base.h"
 
 namespace mindspore::graphkernel {
 class BACKEND_EXPORT BindValueToGraph : public opt::Pass {

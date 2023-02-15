@@ -17,16 +17,26 @@
 #ifndef MINDSPORE_CCSRC_RUNTIME_DEVICE_COMMON_SOMAS_ALLOCATOR_H
 #define MINDSPORE_CCSRC_RUNTIME_DEVICE_COMMON_SOMAS_ALLOCATOR_H
 
+#include <stddef.h>
+#include <stdint.h>
 #include <vector>
 #include <string>
 #include <map>
 #include <utility>
 #include <memory>
+
 #include "backend/common/somas/somas.h"
 #include "runtime/hardware/device_type.h"
 #include "utils/ms_context.h"
+#include "base/base.h"
+#include "ir/device_sync.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
+namespace session {
+class KernelGraph;
+}  // namespace session
+
 namespace device {
 class CommonSomasAllocator {
  public:

@@ -18,14 +18,20 @@
 
 #include <functional>
 #include <algorithm>
-#include <stack>
-#include "utils/ms_context.h"
-#include "utils/anf_utils.h"
-#include "runtime/device/ms_device_shape_transfer.h"
+#include <iterator>
+#include <numeric>
+
 #include "backend/common/session/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
-#include "backend/common/optimizer/helper.h"
 #include "kernel/common_utils.h"
+#include "ir/dtype.h"
+#include "ir/dtype/container.h"
+#include "ir/dtype/tensor_type.h"
+#include "ir/dtype/type.h"
+#include "ops/base_operator.h"
+#include "ops/primitive_c.h"
+#include "utils/shape_utils.h"
+
 using AnfAlgo = mindspore::session::AnfRuntimeAlgorithm;
 namespace mindspore {
 namespace kernel {

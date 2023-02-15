@@ -16,14 +16,26 @@
 
 #include "common/graph_kernel/graph_kernel_cse.h"
 
+#include <stddef.h>
 #include <algorithm>
 #include <memory>
 #include <string>
 #include <vector>
+
 #include "runtime/device/kernel_info.h"
 #include "utils/ms_utils.h"
 #include "include/common/utils/anfalgo.h"
 #include "common/graph_kernel/reshape_reduce_for_cse.h"
+#include "include/robin_hood.h"
+#include "ir/device_sync.h"
+#include "ir/func_graph.h"
+#include "ir/graph_utils.h"
+#include "ir/kernel_info_dev.h"
+#include "ir/primitive.h"
+#include "kernel/kernel_build_info.h"
+#include "ops/base_operator.h"
+#include "utils/hash_map.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore::graphkernel {
 namespace {

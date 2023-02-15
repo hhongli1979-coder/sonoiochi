@@ -16,14 +16,23 @@
 
 #include "backend/common/optimizer/dynamic_shape/link_custom_op.h"
 
+#include <stddef.h>
+#include <stdint.h>
 #include <memory>
 #include <vector>
-#include "utils/anf_utils.h"
+
 #include "backend/common/session/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
-#include "backend/common/optimizer/helper.h"
 #include "backend/common/optimizer/dynamic_shape/dynamic_shape_helper.h"
 #include "abstract/ops/primitive_infer_map.h"
+#include "ir/func_graph.h"
+#include "ir/graph_utils.h"
+#include "ir/manager.h"
+#include "ir/primitive.h"
+#include "ir/value.h"
+#include "ops/core_ops.h"
+#include "utils/convert_utils_base.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace opt::dynamic_shape {

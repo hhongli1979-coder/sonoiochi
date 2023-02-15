@@ -21,8 +21,15 @@
 #include <cstring>
 #include <vector>
 #include <utility>
+#include <cstdint>
+#include <istream>
+#include <memory>
+#include <type_traits>
+
 #include "nlohmann/json.hpp"
 #include "utils/ms_context.h"
+#include "nlohmann/json_fwd.hpp"
+#include "utils/log_adapter.h"
 
 namespace mindspore::graphkernel {
 namespace {

@@ -14,18 +14,39 @@
  * limitations under the License.
  */
 
+#include <stddef.h>
 #include <algorithm>
 #include <vector>
 #include <string>
 #include <memory>
+#include <utility>
+
 #include "mindspore/core/ops/core_ops.h"
-#include "backend/common/optimizer/helper.h"
 #include "backend/common/session/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 #include "common/graph_kernel/graph_kernel_helper.h"
 #include "common/graph_kernel/core/graph_kernel_utils.h"
 #include "kernel/common_utils.h"
 #include "common/graph_kernel/decrease_compute_precision.h"
+#include "abstract/abstract_value.h"
+#include "abstract/dshape.h"
+#include "include/common/utils/utils.h"
+#include "ir/anf.h"
+#include "ir/device_sync.h"
+#include "ir/dtype.h"
+#include "ir/dtype/number.h"
+#include "ir/func_graph.h"
+#include "ir/graph_utils.h"
+#include "ir/manager.h"
+#include "ir/primitive.h"
+#include "ir/tensor.h"
+#include "ir/value.h"
+#include "kernel/kernel.h"
+#include "kernel/kernel_build_info.h"
+#include "mindapi/base/shape_vector.h"
+#include "mindapi/base/type_id.h"
+#include "runtime/device/kernel_info.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore::graphkernel {
 // Add CastCNode

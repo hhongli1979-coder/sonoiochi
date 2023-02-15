@@ -17,6 +17,7 @@
 #ifndef MINDSPORE_CCSRC_FRONTEND_PARALLEL_TENSOR_LAYOUT_TENSOR_LAYOUT_H_
 #define MINDSPORE_CCSRC_FRONTEND_PARALLEL_TENSOR_LAYOUT_TENSOR_LAYOUT_H_
 
+#include <stddef.h>
 #include <cstdint>
 #include <map>
 #include <memory>
@@ -24,11 +25,15 @@
 #include <utility>
 #include <vector>
 #include <functional>
+
 #include "frontend/parallel/device_manager.h"
 #include "frontend/parallel/status.h"
 #include "frontend/parallel/tensor_layout/arrangement.h"
 #include "frontend/parallel/tensor_layout/map.h"
 #include "include/common/utils/convert_utils.h"
+#include "frontend/parallel/device_matrix.h"
+#include "frontend/parallel/tensor_layout/array.h"
+#include "ir/device_sync.h"
 
 namespace mindspore {
 namespace parallel {

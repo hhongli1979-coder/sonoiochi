@@ -15,12 +15,16 @@
  */
 #include "common/graph_kernel/core/graph_builder.h"
 
+#include <stddef.h>
+#include <stdint.h>
 #include <algorithm>
 #include <memory>
 #include <tuple>
 #include <set>
 #include <utility>
 #include <vector>
+#include <iterator>
+#include <list>
 
 #include "mindspore/core/ops/core_ops.h"
 #include "ir/func_graph.h"
@@ -30,6 +34,20 @@
 #include "common/graph_kernel/core/graph_kernel_callback.h"
 #include "common/graph_kernel/core/graph_kernel_utils.h"
 #include "ir/func_graph_cloner.h"
+#include "abstract/abstract_value.h"
+#include "include/robin_hood.h"
+#include "ir/anf.h"
+#include "ir/device_sync.h"
+#include "ir/graph_utils.h"
+#include "ir/manager.h"
+#include "ir/tensor.h"
+#include "ir/value.h"
+#include "utils/compact_set.h"
+#include "utils/convert_utils_base.h"
+#include "utils/hash_map.h"
+#include "utils/info.h"
+#include "utils/log_adapter.h"
+#include "utils/trace_info.h"
 
 namespace mindspore::graphkernel {
 // find outputs of nodes

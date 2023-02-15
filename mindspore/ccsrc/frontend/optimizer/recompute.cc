@@ -15,11 +15,19 @@
  */
 
 #include "frontend/optimizer/recompute.h"
+
 #include <list>
 #include <vector>
+#include <memory>
+
 #include "ir/func_graph.h"
 #include "include/common/utils/utils.h"
 #include "include/common/utils/recompute_helper.h"
+#include "include/robin_hood.h"
+#include "ir/anf.h"
+#include "utils/hash_map.h"
+#include "utils/hash_set.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace opt {

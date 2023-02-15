@@ -17,14 +17,23 @@
  */
 
 #include "ir/func_graph.h"
+
+#include <stddef.h>
 #include <algorithm>
+#include <iterator>
+#include <ostream>
+
 #include "utils/trace_base.h"
 #include "ir/manager.h"
 #include "utils/ordered_set.h"
 #include "utils/convert_utils_base.h"
 #include "abstract/abstract_function.h"
-#include "ir/func_graph_cloner.h"
 #include "utils/phase.h"
+#include "abstract/analysis_context.h"
+#include "ir/graph_utils.h"
+#include "ir/named.h"
+#include "ir/scalar.h"
+#include "utils/label.h"
 
 namespace mindspore {
 /*

@@ -19,14 +19,17 @@
 
 #include <memory>
 #include <vector>
+
 #include "utils/hash_map.h"
 #include "utils/hash_set.h"
 #include "ir/anf.h"
 #include "frontend/parallel/status.h"
+#include "base/base.h"
 
 namespace mindspore {
 namespace parallel {
 class AllreduceNode;
+
 using AllreduceNodePtr = std::shared_ptr<AllreduceNode>;
 
 class AllreduceNode {

@@ -16,6 +16,7 @@
 #ifndef MINDSPORE_CCSRC_BACKEND_OPTIMIZER_GRAPH_KERNEL_CORE_GRAPH_KERNEL_CLUSTER_H_
 #define MINDSPORE_CCSRC_BACKEND_OPTIMIZER_GRAPH_KERNEL_CORE_GRAPH_KERNEL_CLUSTER_H_
 
+#include <stddef.h>
 #include <vector>
 #include <memory>
 #include <sstream>
@@ -23,10 +24,12 @@
 #include "utils/hash_map.h"
 #include "ir/anf.h"
 #include "backend/common/optimizer/pass.h"
+#include "base/base.h"
 
 namespace mindspore {
 namespace graphkernel {
 class Graph;
+
 using GraphPtr = std::shared_ptr<Graph>;
 class GraphKernelCluster : public opt::Pass {
  public:

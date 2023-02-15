@@ -15,7 +15,8 @@
  */
 
 #include "load_mindir/anf_model_parser.h"
-#include <climits>
+
+#include <string.h>
 #include <functional>
 #include <map>
 #include <memory>
@@ -25,19 +26,38 @@
 #include <utility>
 #include <fstream>
 #include <algorithm>
+#include <iterator>
+
 #include "ir/tensor.h"
 #include "ir/param_info.h"
 #include "ir/map_tensor.h"
 #include "ops/primitive_c.h"
 #include "abstract/abstract_value.h"
-#include "abstract/ops/primitive_infer_map.h"
 #include "utils/hash_map.h"
 #include "utils/log_adapter.h"
-#include "utils/shape_utils.h"
 #include "utils/check_convert_utils.h"
 #include "utils/ms_utils_secure.h"
 #include "abstract/abstract_function.h"
 #include "load_mindir/infer_mindir.h"
+#include "abstract/dshape.h"
+#include "include/robin_hood.h"
+#include "ir/dtype.h"
+#include "ir/dtype/empty.h"
+#include "ir/dtype/number.h"
+#include "ir/dtype/ref.h"
+#include "ir/dtype/type.h"
+#include "ir/func_graph.h"
+#include "ir/named.h"
+#include "ir/primitive.h"
+#include "ir/quantization_param.h"
+#include "ir/value.h"
+#include "mindapi/base/shape_vector.h"
+#include "mindapi/base/type_id.h"
+#include "ops/core_ops.h"
+#include "proto/mind_ir.pb.h"
+#include "third_party/securec/include/securec.h"
+#include "utils/convert_utils_base.h"
+#include "utils/info.h"
 
 using std::string;
 

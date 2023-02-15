@@ -15,12 +15,11 @@
  */
 #include "backend/common/pass/convert_tuple_input_to_dynamic_input.h"
 
-#include <algorithm>
 #include <memory>
 
 #include "backend/common/optimizer/helper.h"
-#include "include/common/utils/anfalgo.h"
-#include "backend/common/session/anf_runtime_algorithm.h"
+#include "ir/anf.h"
+#include "utils/anf_utils.h"
 
 namespace mindspore {
 namespace opt {

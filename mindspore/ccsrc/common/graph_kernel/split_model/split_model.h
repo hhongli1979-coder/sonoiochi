@@ -16,14 +16,19 @@
 #ifndef MINDSPORE_CCSRC_BACKEND_OPTIMIZER_GRAPH_KERNEL_SPLIT_MODEL_SPLIT_MODEL_H_
 #define MINDSPORE_CCSRC_BACKEND_OPTIMIZER_GRAPH_KERNEL_SPLIT_MODEL_SPLIT_MODEL_H_
 
+#include <stddef.h>
 #include <vector>
 #include <list>
 #include <memory>
 #include <set>
 #include <utility>
+
 #include "common/graph_kernel/model/lite_graph.h"
 #include "common/graph_kernel/split_model/area.h"
 #include "common/graph_kernel/split_model/fuse_pattern.h"
+#include "common/graph_kernel/model/node.h"
+#include "common/graph_kernel/model/op_node.h"
+#include "utils/hash_map.h"
 
 namespace mindspore::graphkernel::inner {
 class ReachTable : public CircleChecker {

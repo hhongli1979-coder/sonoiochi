@@ -14,9 +14,22 @@
  * limitations under the License.
  */
 #include "backend/common/session/exec_order_builder.h"
-#include "backend/common/session/anf_runtime_algorithm.h"
+
+#include <algorithm>
+#include <iterator>
+#include <map>
+#include <queue>
+#include <string>
+
 #include "include/common/utils/anfalgo.h"
 #include "utils/ms_context.h"
+#include "include/common/utils/utils.h"
+#include "include/robin_hood.h"
+#include "ir/device_sync.h"
+#include "ir/func_graph.h"
+#include "utils/anf_utils.h"
+#include "utils/hash_set.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore::session {
 namespace {

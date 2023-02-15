@@ -21,15 +21,22 @@
 #include <vector>
 #include <memory>
 #include <utility>
+#include <cstdint>
+
 #include "nlohmann/json.hpp"
 #include "utils/hash_map.h"
 #include "frontend/parallel/strategy.h"
 #include "frontend/parallel/tensor_layout/tensor_layout.h"
 #include "frontend/parallel/tensor_layout/tensor_info.h"
 #include "proto/node_strategy.pb.h"
+#include "ir/anf.h"
+#include "ir/device_sync.h"
+#include "nlohmann/json_fwd.hpp"
 
 namespace mindspore {
 namespace parallel {
+class TensorLayout;
+
 using StrategyMap = mindspore::HashMap<std::string, StrategyPtr>;
 using TensorLayoutPtr = std::shared_ptr<TensorLayout>;
 using TensorInfoMap = mindspore::HashMap<std::string, TensorLayoutPtr>;

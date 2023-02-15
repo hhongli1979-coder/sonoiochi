@@ -15,9 +15,21 @@
  */
 
 #include "backend/common/pass/gradients_allreduce_depend_last_send.h"
-#include <algorithm>
+
+#include <stdint.h>
+#include <memory>
+#include <string>
+
 #include "include/common/utils/anfalgo.h"
 #include "include/common/utils/parallel_context.h"
+#include "ir/func_graph.h"
+#include "ir/graph_utils.h"
+#include "ir/manager.h"
+#include "ir/primitive.h"
+#include "ir/value.h"
+#include "ops/core_ops.h"
+#include "utils/anf_utils.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace opt {

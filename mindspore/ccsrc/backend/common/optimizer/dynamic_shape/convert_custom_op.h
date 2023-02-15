@@ -19,6 +19,8 @@
 
 #include "ir/anf.h"
 #include "backend/common/optimizer/optimizer.h"
+#include "backend/common/optimizer/pass.h"
+#include "base/base.h"
 
 namespace mindspore::opt::dynamic_shape {
 class ConvertCustomOp : public Pass {

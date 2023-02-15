@@ -17,11 +17,13 @@
 
 #include "frontend/parallel/ops_info/tmp_identity_info.h"
 
+#include <stddef.h>
 #include <memory>
 #include <vector>
 
 #include "utils/log_adapter.h"
 #include "utils/convert_utils_base.h"
+#include "frontend/parallel/device_matrix.h"
 
 namespace mindspore {
 namespace parallel {

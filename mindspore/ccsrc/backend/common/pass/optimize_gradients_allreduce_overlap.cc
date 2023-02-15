@@ -15,10 +15,32 @@
  */
 
 #include "backend/common/pass/optimize_gradients_allreduce_overlap.h"
+
+#include <stddef.h>
+#include <stdint.h>
 #include <algorithm>
 #include <vector>
+#include <iterator>
+#include <memory>
+#include <string>
+#include <utility>
+
 #include "include/common/utils/anfalgo.h"
 #include "include/common/utils/parallel_context.h"
+#include "include/common/utils/utils.h"
+#include "include/robin_hood.h"
+#include "ir/anf.h"
+#include "ir/device_sync.h"
+#include "ir/func_graph.h"
+#include "ir/graph_utils.h"
+#include "ir/manager.h"
+#include "ir/primitive.h"
+#include "ir/value.h"
+#include "ops/core_ops.h"
+#include "utils/anf_utils.h"
+#include "utils/compact_set.h"
+#include "utils/hash_map.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace opt {

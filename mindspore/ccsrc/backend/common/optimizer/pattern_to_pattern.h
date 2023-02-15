@@ -17,15 +17,26 @@
 #ifndef MINDSPORE_PATTERN_TO_PATTERN_H
 #define MINDSPORE_PATTERN_TO_PATTERN_H
 
+#include <stddef.h>
 #include <memory>
 #include <string>
 #include <utility>
 #include <vector>
+#include <functional>
+#include <initializer_list>
 
 #include "backend/common/optimizer/optimizer.h"
 #include "include/backend/visible.h"
 #include "base/base.h"
 #include "base/base_ref.h"
+#include "backend/common/optimizer/pattern_engine.h"
+#include "ir/anf.h"
+#include "ir/device_sync.h"
+#include "ir/primitive.h"
+#include "ir/value.h"
+#include "ops/base_operator.h"
+#include "utils/hash_map.h"
+#include "utils/hash_set.h"
 
 namespace mindspore {
 namespace opt {
@@ -90,6 +101,7 @@ class BACKEND_EXPORT InplaceValueFunc {
 };
 
 class BACKEND_EXPORT PatternToPatternPass;
+
 class BACKEND_EXPORT UnpackNode {
  public:
   UnpackNode &operator=(const std::string &name);

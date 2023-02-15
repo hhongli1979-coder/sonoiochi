@@ -14,14 +14,18 @@
  * limitations under the License.
  */
 #include "debug/rdr/graph_exec_order_recorder.h"
+
+#include <sys/stat.h>
 #include <fstream>
 #include <utility>
+#include <optional>
+
 #include "mindspore/core/ir/anf.h"
 #include "mindspore/core/utils/log_adapter.h"
 #include "backend/common/session/anf_runtime_algorithm.h"
-#include "include/common/utils/utils.h"
 #include "include/common/debug/rdr/recorder_manager.h"
 #include "mindspore/core/utils/file_utils.h"
+#include "ir/device_sync.h"
 
 namespace mindspore {
 namespace {

@@ -17,9 +17,19 @@
  */
 
 #include "ir/meta_func_graph.h"
-#include "utils/ms_context.h"
+
+#include <stddef.h>
+#include <algorithm>
+#include <iterator>
+#include <unordered_map>
+#include <utility>
+
 #include "abstract/abstract_function.h"
 #include "mindspore/core/ops/core_ops.h"
+#include "ir/func_graph.h"
+#include "ir/value.h"
+#include "mindapi/base/type_id.h"
+#include "utils/overload.h"
 
 // namespace to support intermediate representation definition
 namespace mindspore {

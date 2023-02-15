@@ -15,6 +15,13 @@
  */
 #include "backend/common/optimizer/graph_optimizer.h"
 
+#include <stddef.h>
+#include <memory>
+
+#include "ir/func_graph.h"
+#include "ir/graph_utils.h"
+#include "ir/manager.h"
+
 namespace mindspore {
 namespace opt {
 void GraphOptimizer::AddPassManager(const PassManagerPtr &pass_manager) {

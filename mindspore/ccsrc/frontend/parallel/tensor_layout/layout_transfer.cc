@@ -15,8 +15,11 @@
  */
 
 #include "frontend/parallel/tensor_layout/layout_transfer.h"
-#include "utils/ms_utils.h"
+
+#include <ostream>
+
 #include "frontend/parallel/status.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace parallel {

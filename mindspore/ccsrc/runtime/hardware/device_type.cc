@@ -15,6 +15,9 @@
  */
 
 #include "runtime/hardware/device_type.h"
+
+#include <utility>
+
 #include "utils/log_adapter.h"
 
 namespace mindspore {

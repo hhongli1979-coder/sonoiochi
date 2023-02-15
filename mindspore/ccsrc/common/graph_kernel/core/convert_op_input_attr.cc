@@ -14,13 +14,28 @@
  * limitations under the License.
  */
 #include "mindspore/ccsrc/common/graph_kernel/core/convert_op_input_attr.h"
-#include "mindspore/ccsrc/common/graph_kernel/core/graph_kernel_callback.h"
 
+#include <cstdint>
+#include <functional>
+#include <memory>
+#include <vector>
+
+#include "mindspore/ccsrc/common/graph_kernel/core/graph_kernel_callback.h"
 #include "mindspore/core/ops/core_ops.h"
 #include "ops/primitive_c.h"
-#include "utils/anf_utils.h"
 #include "utils/ms_context.h"
 #include "utils/check_convert_utils.h"
+#include "abstract/abstract_value.h"
+#include "common/graph_kernel/model/node.h"
+#include "include/common/utils/utils.h"
+#include "include/robin_hood.h"
+#include "ir/dtype/number.h"
+#include "ir/primitive.h"
+#include "ir/scalar.h"
+#include "ir/tensor.h"
+#include "ir/value.h"
+#include "mindapi/base/shape_vector.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore::graphkernel {
 std::map<std::string, HashSet<size_t>> ConvertOpUtils::op_idx_info_ = {{prim::kPrimReshape->name(), {1}},

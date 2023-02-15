@@ -24,15 +24,31 @@
 #include <memory>
 #include <queue>
 #include <set>
-#include <sstream>
 #include <stack>
 #include <tuple>
 #include <utility>
 #include <vector>
+#include <iterator>
+#include <list>
+#include <type_traits>
+
 #include "kernel/common_utils.h"
 #include "common/graph_kernel/graph_kernel_helper.h"
-#include "common/graph_kernel/core/graph_builder.h"
 #include "ir/func_graph_cloner.h"
+#include "backend/common/session/anf_runtime_algorithm.h"
+#include "base/base_ref.h"
+#include "common/graph_kernel/graph_kernel_flags.h"
+#include "include/common/utils/anfalgo.h"
+#include "include/common/utils/utils.h"
+#include "include/robin_hood.h"
+#include "ir/func_graph.h"
+#include "ir/graph_utils.h"
+#include "ops/base_operator.h"
+#include "ops/core_ops.h"
+#include "runtime/device/kernel_info.h"
+#include "utils/compact_set.h"
+#include "utils/convert_utils_base.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore::graphkernel {
 namespace {

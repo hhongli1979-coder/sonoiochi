@@ -17,11 +17,13 @@
 #include "runtime/pynative/async/async_queue.h"
 
 #include <utility>
+#include <exception>
 #if !defined(_WIN32) && !defined(_WIN64) && !defined(__APPLE__)
 #include "include/common/utils/signal_util.h"
 #endif
 #include "utils/log_adapter.h"
 #include "utils/ms_exception.h"
+#include "runtime/pynative/async/task.h"
 
 namespace mindspore {
 namespace pynative {

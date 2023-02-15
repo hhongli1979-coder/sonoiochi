@@ -17,6 +17,7 @@
 #ifndef MINDSPORE_CCSRC_FRONTEND_PARALLEL_OPS_INFO_OPERATOR_INFO_H_
 #define MINDSPORE_CCSRC_FRONTEND_PARALLEL_OPS_INFO_OPERATOR_INFO_H_
 
+#include <stddef.h>
 #include <cstdint>
 #include <map>
 #include <memory>
@@ -37,9 +38,17 @@
 #include "frontend/parallel/tensor_layout/tensor_info.h"
 #include "utils/log_adapter.h"
 #include "mindspore/core/ops/core_ops.h"
+#include "frontend/parallel/status.h"
+#include "frontend/parallel/tensor_layout/tensor_layout.h"
+#include "ir/anf.h"
+#include "ir/device_sync.h"
+#include "ir/tensor.h"
+#include "utils/convert_utils_base.h"
 
 namespace mindspore {
 namespace parallel {
+class Group;
+
 using ForwardOp = OperatorVector;
 using MirrorOps = std::vector<OperatorVector>;
 using Ops = std::vector<OperatorVector>;

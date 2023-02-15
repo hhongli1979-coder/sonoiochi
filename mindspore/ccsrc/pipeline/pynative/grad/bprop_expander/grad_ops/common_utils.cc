@@ -23,10 +23,24 @@
 #include <set>
 #include <unordered_set>
 #include <unordered_map>
+#include <cstdint>
+#include <iterator>
+#include <string>
 
-#include "ops/core_ops.h"
 #include "utils/anf_utils.h"
 #include "utils/check_convert_utils.h"
+#include "abstract/abstract_value.h"
+#include "expander/emitter.h"
+#include "include/common/utils/utils.h"
+#include "ir/device_sync.h"
+#include "ir/dtype.h"
+#include "ir/dtype/number.h"
+#include "ir/dtype/type.h"
+#include "ir/tensor.h"
+#include "ir/value.h"
+#include "pipeline/pynative/grad/bprop_expander/bprop_irbuilder.h"
+#include "utils/convert_utils_base.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore::expander::bprop {
 namespace {

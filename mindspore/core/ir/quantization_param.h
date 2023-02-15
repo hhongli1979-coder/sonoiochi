@@ -19,8 +19,14 @@
 
 #include <string>
 #include <memory>
+
 #include "ir/named.h"
 #include "ir/primal_attr.h"
+#include "base/base.h"
+#include "include/robin_hood.h"
+#include "ir/anf.h"
+#include "mindapi/base/macros.h"
+#include "utils/hash_map.h"
 
 namespace mindspore {
 /// \brief QuantizationParam defines tensor quantization param of MindSpore.

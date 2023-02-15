@@ -15,12 +15,15 @@
  */
 
 #include "frontend/parallel/allreduce_fusion/allreduce_graph.h"
+
 #include <algorithm>
 #include <functional>
+
 #include "ir/anf.h"
 #include "frontend/parallel/allreduce_fusion/allreduce_node.h"
 #include "frontend/parallel/ops_info/ops_utils.h"
 #include "utils/log_adapter.h"
+#include "include/robin_hood.h"
 
 namespace mindspore {
 namespace parallel {

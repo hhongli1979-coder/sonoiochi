@@ -17,13 +17,19 @@
 #ifndef MINDSPORE_CCSRC_INCLUDE_COMMON_DEBUG_COMMON_H_
 #define MINDSPORE_CCSRC_INCLUDE_COMMON_DEBUG_COMMON_H_
 
+#include <stdint.h>
+#include <string.h>
 #include <string>
 #include <optional>
+#include <memory>
+#include <ostream>
+
 #include "include/common/visible.h"
 #include "include/common/utils/contract.h"
 #include "utils/ms_context.h"
 #include "include/common/utils/comm_manager.h"
 #include "utils/system/base.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 static const int MAX_DIRECTORY_LENGTH = 1024;

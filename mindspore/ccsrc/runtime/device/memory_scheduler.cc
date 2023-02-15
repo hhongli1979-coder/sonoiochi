@@ -15,8 +15,7 @@
  */
 
 #include "runtime/device/memory_scheduler.h"
-#include <algorithm>
-#include <queue>
+
 #include <set>
 #ifdef _MSC_VER
 #include <time.h>
@@ -25,6 +24,7 @@
 #endif
 #include "utils/log_adapter.h"
 #include "utils/convert_utils_base.h"
+#include "include/robin_hood.h"
 
 namespace mindspore {
 namespace device {

@@ -16,13 +16,17 @@
 
 #ifndef MINDSPORE_CCSRC_BACKEND_KERNEL_OPLIB_SUPER_BAR_
 #define MINDSPORE_CCSRC_BACKEND_KERNEL_OPLIB_SUPER_BAR_
+#include <stddef.h>
 #include <map>
 #include <vector>
 #include <utility>
 #include <string>
 #include <optional>
 #include <nlohmann/json.hpp>
+
 #include "include/backend/visible.h"
+#include "nlohmann/json_fwd.hpp"
+
 namespace mindspore::kernel {
 class BACKEND_EXPORT SuperBar {
  public:

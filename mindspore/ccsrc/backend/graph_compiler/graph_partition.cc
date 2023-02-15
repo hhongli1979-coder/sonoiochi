@@ -15,20 +15,25 @@
  */
 
 #include "backend/graph_compiler/graph_partition.h"
+
+#include <stddef.h>
 #include <string>
-#include <functional>
 #include <utility>
 #include <map>
 #include <queue>
 #include <stack>
 #include <set>
 #include <algorithm>
+
 #include "mindspore/core/ops/core_ops.h"
-#include "include/common/utils/utils.h"
 #include "include/common/utils/anfalgo.h"
 #include "utils/ms_context.h"
-#include "ps/ps_context.h"
-#include "utils/anf_utils.h"
+#include "ir/func_graph.h"
+#include "ir/graph_utils.h"
+#include "ir/primitive.h"
+#include "utils/convert_utils_base.h"
+#include "utils/log_adapter.h"
+
 namespace mindspore {
 namespace compile {
 namespace {

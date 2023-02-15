@@ -16,10 +16,23 @@
 #ifndef MINDSPORE_CCSRC_BACKEND_OPTIMIZER_GRAPH_KERNEL_MODEL_GRAPH_BUILDER_H_
 #define MINDSPORE_CCSRC_BACKEND_OPTIMIZER_GRAPH_KERNEL_MODEL_GRAPH_BUILDER_H_
 
+#include <stddef.h>
+#include <stdint.h>
 #include <vector>
 #include <memory>
 #include <string>
+
 #include "common/graph_kernel/model/lite_graph.h"
+#include "base/base.h"
+#include "common/graph_kernel/model/node.h"
+#include "ir/anf.h"
+#include "ir/device_sync.h"
+#include "ir/dtype.h"
+#include "ir/tensor.h"
+#include "ir/value.h"
+#include "mindapi/base/shape_vector.h"
+#include "mindapi/base/type_id.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore::graphkernel::inner {
 class GraphBuilder : public LiteGraph::GraphBuilderBase {

@@ -15,13 +15,26 @@
  */
 
 #include "frontend/optimizer/comm_op_attrs.h"
+
+#include <stdint.h>
 #include <memory>
 #include <vector>
 #include <string>
 #include <algorithm>
+#include <iterator>
+
 #include "frontend/parallel/ops_info/ops_utils.h"
 #include "frontend/parallel/device_manager.h"
 #include "include/common/utils/anfalgo.h"
+#include "include/common/utils/utils.h"
+#include "ir/anf.h"
+#include "ir/device_sync.h"
+#include "ir/func_graph.h"
+#include "ir/graph_utils.h"
+#include "ir/primitive.h"
+#include "ir/value.h"
+#include "utils/convert_utils_base.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace opt {

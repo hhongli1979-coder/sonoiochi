@@ -18,6 +18,7 @@
 #define MINDSPORE_CORE_LOAD_MINDIR_INFER_MINDIR_H
 #include "base/base.h"
 #include "ir/anf.h"
+#include "mindapi/base/macros.h"
 
 namespace mindspore {
 MS_CORE_API bool InferMindir(const FuncGraphPtr &root, const AbstractBasePtrList &args, bool raise_exception = false);

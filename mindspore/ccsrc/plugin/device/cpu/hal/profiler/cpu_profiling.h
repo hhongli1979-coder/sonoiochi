@@ -16,6 +16,7 @@
 
 #ifndef MINDSPORE_CCSRC_PLUGIN_DEVICE_CPU_HAL_PROFILER_CPU_PROFILING_H
 #define MINDSPORE_CCSRC_PLUGIN_DEVICE_CPU_HAL_PROFILER_CPU_PROFILING_H
+#include <stdint.h>
 #include <algorithm>
 #include <cstdio>
 #include <map>
@@ -25,10 +26,14 @@
 #include <utility>
 #include <vector>
 #include <optional>
+#include <mutex>
+
 #include "profiler/device/profiling.h"
 #include "profiler/device/data_saver.h"
 #include "actor/actormgr.h"
 #include "backend/common/session/kernel_graph.h"
+#include "ir/anf.h"
+#include "ir/device_sync.h"
 
 namespace mindspore {
 namespace profiler {

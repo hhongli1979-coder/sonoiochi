@@ -20,10 +20,21 @@
 #include <memory>
 #include <utility>
 #include <algorithm>
+#include <iterator>
+
 #include "ir/anf.h"
 #include "common/graph_kernel/core/graph_kernel_utils.h"
 #include "common/graph_kernel/core/graph_kernel_callback.h"
 #include "common/graph_kernel/core/eliminate_redundant_output.h"
+#include "abstract/abstract_value.h"
+#include "include/common/utils/utils.h"
+#include "ir/func_graph.h"
+#include "ir/graph_utils.h"
+#include "ir/value.h"
+#include "ops/core_ops.h"
+#include "utils/compact_set.h"
+#include "utils/convert_utils_base.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore::graphkernel {
 AnfNodePtrList GetUpdateStateList(const FuncGraphPtr &func_graph) {

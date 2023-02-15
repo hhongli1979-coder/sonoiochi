@@ -15,15 +15,22 @@
  */
 
 #include "frontend/parallel/tensor_layout/tensor_layout.h"
+
 #include <iostream>
 #include <utility>
-#include "utils/ms_utils.h"
+#include <algorithm>
+#include <functional>
+#include <numeric>
+#include <vector>
+
 #include "ir/value.h"
 #include "frontend/parallel/device_matrix.h"
 #include "frontend/parallel/status.h"
 #include "include/common/utils/parallel_context.h"
 #include "frontend/parallel/tensor_layout/shape_util.h"
 #include "utils/log_adapter.h"
+#include "ir/anf.h"
+#include "utils/convert_utils_base.h"
 
 namespace mindspore {
 namespace parallel {

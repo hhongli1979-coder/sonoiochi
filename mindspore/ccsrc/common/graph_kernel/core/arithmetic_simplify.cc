@@ -15,12 +15,15 @@
  */
 #include "common/graph_kernel/core/arithmetic_simplify.h"
 
+#include <stddef.h>
 #include <algorithm>
 #include <list>
 #include <string>
 #include <functional>
 #include <set>
 #include <vector>
+#include <cstdint>
+#include <iterator>
 
 #include "ir/anf.h"
 #include "utils/hash_map.h"
@@ -31,12 +34,22 @@
 #include "common/graph_kernel/graph_kernel_flags.h"
 #include "common/graph_kernel/model/op_node.h"
 #include "common/graph_kernel/model/graph_builder.h"
+#include "common/graph_kernel/core/graph_kernel_callback.h"
+#include "common/graph_kernel/model/node.h"
+#include "include/robin_hood.h"
+#include "ir/func_graph.h"
+#include "ir/manager.h"
+#include "ir/tensor.h"
+#include "ir/value.h"
+#include "utils/convert_utils_base.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore::graphkernel {
 // operator which follows commutative rules
 static mindspore::HashSet<std::string> commutative_ops{"Add", "Mul"};
 
 class PatternNode;
+
 using PatternNodePtr = std::shared_ptr<PatternNode>;
 using PatternNodePtrList = std::vector<PatternNodePtr>;
 

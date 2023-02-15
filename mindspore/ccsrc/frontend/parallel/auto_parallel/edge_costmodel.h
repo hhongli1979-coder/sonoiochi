@@ -17,20 +17,31 @@
 #ifndef MINDSPORE_CCSRC_FRONTEND_PARALLEL_AUTO_PARALLEL_EDGE_COSTMODEL_H_
 #define MINDSPORE_CCSRC_FRONTEND_PARALLEL_AUTO_PARALLEL_EDGE_COSTMODEL_H_
 
+#include <stdint.h>
+#include <stdlib.h>
 #include <map>
 #include <memory>
 #include <string>
 #include <utility>
 #include <vector>
+
 #include "frontend/parallel/auto_parallel/costmodel.h"
 #include "frontend/parallel/ops_info/operator_info.h"
 #include "frontend/parallel/tensor_layout/tensor_info.h"
 #include "frontend/parallel/tensor_layout/tensor_layout.h"
 #include "frontend/parallel/graph_util/node_info.h"
 #include "utils/ms_utils.h"
+#include "base/base.h"
+#include "frontend/parallel/ops_info/ops_utils.h"
+#include "frontend/parallel/status.h"
+#include "frontend/parallel/strategy.h"
+#include "ir/device_sync.h"
 
 namespace mindspore {
 namespace parallel {
+class Edge;
+class TensorLayout;
+
 using CostPtrKey = std::pair<StrategyPtr, StrategyPtr>;
 using EdgePtr = std::shared_ptr<mindspore::parallel::Edge>;
 

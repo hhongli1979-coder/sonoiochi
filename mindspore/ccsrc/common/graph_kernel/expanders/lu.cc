@@ -13,14 +13,24 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+#include <stddef.h>
 #include <string>
 #include <utility>
 #include <vector>
 #include <memory>
+#include <cstdint>
+#include <map>
 
 #include "common/graph_kernel/expanders/op_desc_registry.h"
 #include "common/graph_kernel/expanders/utils.h"
 #include "common/graph_kernel/expanders/custom_op_utils.h"
+#include "common/graph_kernel/model/graph_builder.h"
+#include "common/graph_kernel/model/node.h"
+#include "ir/anf.h"
+#include "ir/device_sync.h"
+#include "ir/tensor.h"
+#include "mindapi/base/shape_vector.h"
+#include "mindapi/base/type_id.h"
 
 namespace mindspore::graphkernel::expanders {
 class LU : public OpDesc {

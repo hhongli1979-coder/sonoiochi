@@ -17,6 +17,7 @@
 #ifndef MINDSPORE_CCSRC_BACKEND_COMMON_SOMAS_SOMAS_H_
 #define MINDSPORE_CCSRC_BACKEND_COMMON_SOMAS_SOMAS_H_
 
+#include <stddef.h>
 #include <map>
 #include <memory>
 #include <string>
@@ -24,6 +25,9 @@
 #include <vector>
 #include <stack>
 #include <set>
+#include <cstdint>
+#include <functional>
+#include <iosfwd>
 
 #include "utils/hash_map.h"
 #include "utils/hash_set.h"
@@ -37,6 +41,12 @@
 #include "backend/common/session/kernel_graph.h"
 #include "runtime/hardware/device_type.h"
 #include "include/backend/visible.h"
+#include "backend/common/somas/somas_tensor.h"
+#include "base/base.h"
+#include "ir/anf.h"
+#include "ir/device_sync.h"
+#include "nlohmann/json_fwd.hpp"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace somas {

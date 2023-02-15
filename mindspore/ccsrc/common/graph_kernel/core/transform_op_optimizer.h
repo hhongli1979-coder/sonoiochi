@@ -20,9 +20,13 @@
 #include <vector>
 #include <memory>
 #include <functional>
+
 #include "backend/common/optimizer/pass.h"
 #include "ir/func_graph.h"
 #include "common/graph_kernel/model/lite_graph.h"
+#include "base/base.h"
+#include "common/graph_kernel/model/node.h"
+#include "ir/device_sync.h"
 
 namespace mindspore::graphkernel {
 using inner::NodePtr;

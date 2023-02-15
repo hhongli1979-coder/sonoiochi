@@ -15,16 +15,25 @@
  */
 #include "backend/common/pass/convert_const_input_to_tensor_input.h"
 
+#include <stddef.h>
 #include <vector>
 #include <memory>
 #include <set>
+#include <cstdint>
+#include <string>
 
-#include "ir/graph_utils.h"
 #include "backend/common/optimizer/helper.h"
-#include "backend/common/session/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 #include "backend/common/session/kernel_graph.h"
-#include "kernel/common_utils.h"
+#include "include/common/utils/convert_utils.h"
+#include "include/common/utils/utils.h"
+#include "ir/device_sync.h"
+#include "ir/func_graph.h"
+#include "ir/scalar.h"
+#include "ir/tensor.h"
+#include "ir/value.h"
+#include "ops/core_ops.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace opt {

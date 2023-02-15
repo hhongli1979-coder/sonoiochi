@@ -15,8 +15,23 @@
  */
 
 #include "common/graph_kernel/compact_tensor_liveness.h"
-#include "include/common/utils/utils.h"
+
+#include <algorithm>
+#include <memory>
+#include <utility>
+#include <vector>
+
 #include "include/common/utils/anfalgo.h"
+#include "include/robin_hood.h"
+#include "ir/anf.h"
+#include "ir/func_graph.h"
+#include "ir/graph_utils.h"
+#include "ir/manager.h"
+#include "ir/value.h"
+#include "ops/core_ops.h"
+#include "utils/compact_set.h"
+#include "utils/hash_set.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore::graphkernel {
 bool CompactTensorLiveness::Run(const FuncGraphPtr &func_graph) {

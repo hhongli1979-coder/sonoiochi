@@ -15,10 +15,12 @@
  */
 
 #include "plugin/device/cpu/hal/device/cpu_tensor_array.h"
-#include <vector>
-#include <string>
+
 #include <memory>
+
 #include "plugin/device/cpu/hal/hardware/cpu_memory_pool.h"
+#include "third_party/securec/include/securec.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace device {

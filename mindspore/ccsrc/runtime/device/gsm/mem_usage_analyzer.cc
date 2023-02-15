@@ -14,9 +14,17 @@
  * limitations under the License.
  */
 #include "runtime/device/gsm/mem_usage_analyzer.h"
+
 #include <memory>
+#include <utility>
+
 #include "backend/common/session/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
+#include "ir/anf.h"
+#include "kernel/kernel.h"
+#include "runtime/device/device_address.h"
+#include "runtime/device/gsm/swap_strategy.h"
+
 namespace mindspore {
 namespace {
 auto constexpr kInplaceNodeTypeSkip = "skip";

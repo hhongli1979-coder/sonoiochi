@@ -16,6 +16,7 @@
 #ifndef MINDSPORE_PROTO_EXPORTER_H
 #define MINDSPORE_PROTO_EXPORTER_H
 
+#include <stddef.h>
 #include <map>
 #include <string>
 #include <vector>
@@ -26,6 +27,13 @@
 #include "proto/debug_graph.pb.h"
 #include "utils/symbolic.h"
 #include "utils/trace_base.h"
+#include "backend/common/session/kernel_graph.h"
+#include "base/base.h"
+#include "include/backend/visible.h"
+#include "ir/anf.h"
+#include "ir/device_sync.h"
+#include "ir/scalar.h"
+#include "ir/value.h"
 
 namespace mindspore {
 enum LocDebugDumpMode { kDebugOff = 0, kDebugTopStack = 1, kDebugWholeStack = 2 };

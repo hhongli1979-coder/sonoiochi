@@ -17,11 +17,19 @@
 #ifndef MINDSPORE_CCSRC_RUNTIME_DEVICE_CPU_CPU_TENSOR_ARRAY_H_
 #define MINDSPORE_CCSRC_RUNTIME_DEVICE_CPU_CPU_TENSOR_ARRAY_H_
 
+#include <stddef.h>
+#include <stdint.h>
 #include <vector>
 #include <string>
 #include <memory>
+
 #include "runtime/device/tensor_array.h"
 #include "runtime/device/tensors_queue.h"
+#include "base/base.h"
+#include "common/mem_reuse/mem_dynamic_allocator.h"
+#include "ir/device_sync.h"
+#include "kernel/kernel.h"
+#include "mindapi/base/shape_vector.h"
 
 namespace mindspore {
 namespace device {

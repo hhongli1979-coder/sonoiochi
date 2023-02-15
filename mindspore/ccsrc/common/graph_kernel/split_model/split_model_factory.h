@@ -18,6 +18,8 @@
 
 #include <memory>
 #include <string>
+#include <functional>
+
 #include "common/graph_kernel/split_model/split_model.h"
 #include "utils/hash_map.h"
 #include "include/backend/visible.h"

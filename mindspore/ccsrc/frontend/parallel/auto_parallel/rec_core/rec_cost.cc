@@ -17,12 +17,14 @@
 #include "frontend/parallel/auto_parallel/rec_core/rec_cost.h"
 
 #include <algorithm>
-#include <limits>
 #include <string>
 #include <utility>
 #include <vector>
+#include <memory>
 
-#include "ir/anf.h"
+#include "frontend/parallel/auto_parallel/rec_core/rec_tensor.h"
+#include "utils/convert_utils_base.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace parallel {

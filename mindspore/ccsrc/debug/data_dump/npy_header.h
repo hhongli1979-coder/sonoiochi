@@ -21,6 +21,8 @@
 
 #include "mindspore/core/utils/shape_utils.h"
 #include "mindspore/core/ir/dtype/type_id.h"
+#include "mindapi/base/shape_vector.h"
+#include "mindapi/base/type_id.h"
 
 namespace mindspore {
 std::string GenerateNpyHeader(const ShapeVector &shape, TypeId type_id, bool fortran_order = false);

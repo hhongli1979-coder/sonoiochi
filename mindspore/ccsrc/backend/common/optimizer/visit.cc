@@ -21,11 +21,14 @@
 #include <vector>
 #include <memory>
 #include <algorithm>
+#include <string>
+
 #include "backend/common/optimizer/pattern_engine.h"
-#include "utils/any.h"
 #include "ir/anf.h"
 #include "ir/func_graph.h"
 #include "utils/log_adapter.h"
+#include "base/base_ref.h"
+#include "ir/value.h"
 
 /* namespace to support utils definition */
 namespace mindspore {

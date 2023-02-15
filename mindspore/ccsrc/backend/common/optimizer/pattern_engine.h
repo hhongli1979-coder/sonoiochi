@@ -28,6 +28,8 @@
 #include <stdexcept>
 #include <list>
 #include <utility>
+#include <cstddef>
+#include <functional>
 
 #include "utils/hash_map.h"
 #include "utils/hash_set.h"
@@ -36,10 +38,13 @@
 #include "base/base.h"
 #include "utils/log_adapter.h"
 #include "base/base_ref.h"
+#include "ir/anf.h"
 
 namespace mindspore {
 class CondVar;
 class SeqVar;
+class Visitor;
+
 using CondVarPtr = std::shared_ptr<CondVar>;
 using SVarPtr = std::shared_ptr<SeqVar>;
 const int kInvalidVarIndex = -2;

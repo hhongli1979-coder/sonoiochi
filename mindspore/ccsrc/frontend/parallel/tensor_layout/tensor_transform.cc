@@ -15,12 +15,22 @@
  */
 
 #include "frontend/parallel/tensor_layout/tensor_transform.h"
+
+#include <stddef.h>
 #include <functional>
 #include <algorithm>
 #include <memory>
 #include <utility>
 #include <string>
+#include <iterator>
+
 #include "include/common/utils/parallel_context.h"
+#include "frontend/parallel/ops_info/ops_utils.h"
+#include "frontend/parallel/tensor_layout/tensor_layout.h"
+#include "ir/anf.h"
+#include "ir/value.h"
+#include "utils/convert_utils_base.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace parallel {

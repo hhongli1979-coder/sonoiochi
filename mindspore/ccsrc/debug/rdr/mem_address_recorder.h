@@ -20,9 +20,11 @@
 #include <set>
 #include <memory>
 #include <mutex>
+#include <iosfwd>
 
 #include "include/common/debug/rdr/base_recorder.h"
 #include "include/backend/visible.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace kernel {

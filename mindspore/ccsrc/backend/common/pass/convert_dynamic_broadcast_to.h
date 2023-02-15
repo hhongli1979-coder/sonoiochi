@@ -18,7 +18,9 @@
 #define MINDSPORE_CONVERT_DYNAMIC_BROADCAST_TO_ATTR_H
 
 #include <memory>
+#include "ir/anf.h"
 #include "backend/common/optimizer/pattern_to_pattern.h"
+#include "base/base.h"
 
 namespace mindspore {
 namespace opt {

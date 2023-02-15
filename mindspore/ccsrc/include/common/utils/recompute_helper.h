@@ -18,11 +18,14 @@
 #define MINDSPORE_CCSRC_INCLUDE_COMMON_UTILS_RECOMPUTE_HELPER_H
 
 #include <vector>
+
 #include "ir/anf.h"
 #include "utils/hash_map.h"
 #include "utils/hash_set.h"
 #include "ir/func_graph.h"
 #include "include/common/visible.h"
+#include "base/base.h"
+#include "ir/manager.h"
 
 namespace mindspore {
 bool CanNotRecomputed(const CNodePtr &node);

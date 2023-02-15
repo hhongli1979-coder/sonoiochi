@@ -14,15 +14,22 @@
  * limitations under the License.
  */
 
+#include <memory>
+#include <string>
+
 #include "ir/anf.h"
-
-#include <sstream>
-
-#include "utils/hash_map.h"
 #include "ir/visitor.h"
 #include "ir/func_graph.h"
 #include "utils/anf_utils.h"
 #include "mindspore/core/ops/core_ops.h"
+#include "abstract/abstract_value.h"
+#include "abstract/dshape.h"
+#include "base/base.h"
+#include "ir/device_sync.h"
+#include "ir/primitive.h"
+#include "ir/scope.h"
+#include "utils/label.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 // namespace to support intermediate representation definition

@@ -19,6 +19,8 @@
 #include <string>
 #include <sstream>
 #include <iomanip>
+#include <optional>
+
 #include "include/common/debug/common.h"
 #include "include/common/visible.h"
 #include "utils/log_adapter.h"
@@ -48,8 +50,10 @@ class COMMON_EXPORT BaseRecorder {
 using BaseRecorderPtr = std::shared_ptr<BaseRecorder>;
 
 class CNode;
+
 using CNodePtr = std::shared_ptr<CNode>;
 class FuncGraph;
+
 using FuncGraphPtr = std::shared_ptr<FuncGraph>;
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_INCLUDE_COMMON_DEBUG_RDR_BASE_RECORDER_H_

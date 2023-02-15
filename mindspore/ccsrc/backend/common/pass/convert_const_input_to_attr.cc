@@ -15,11 +15,22 @@
  */
 #include "backend/common/pass/convert_const_input_to_attr.h"
 
-#include <algorithm>
+#include <stddef.h>
+#include <map>
+#include <memory>
+#include <string>
+#include <utility>
+
 #include "backend/common/optimizer/const_input_to_attr.h"
 #include "backend/common/optimizer/op_adaptation_info_factory.h"
 #include "include/common/utils/utils.h"
 #include "include/common/utils/anfalgo.h"
+#include "ir/anf.h"
+#include "ir/device_sync.h"
+#include "utils/anf_utils.h"
+#include "utils/hash_set.h"
+#include "utils/log_adapter.h"
+#include "utils/ms_context.h"
 
 namespace mindspore::opt {
 const AnfNodePtr ConvertConstInputToAttr::Process(const FuncGraphPtr &, const AnfNodePtr &node,

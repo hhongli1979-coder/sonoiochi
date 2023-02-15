@@ -16,14 +16,13 @@
 #include "backend/common/optimizer/optimizer.h"
 
 #include <memory>
-#include <string>
 #include <vector>
 #include <utility>
+#include <map>
 
-#include "backend/common/optimizer/pass_manager.h"
-#include "backend/common/session/anf_runtime_algorithm.h"
-#include "include/common/utils/anfalgo.h"
-#include "ir/manager.h"
+#include "backend/common/optimizer/helper.h"
+#include "include/robin_hood.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace opt {

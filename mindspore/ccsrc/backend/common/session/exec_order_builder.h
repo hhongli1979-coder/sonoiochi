@@ -16,6 +16,7 @@
 #ifndef MINDSPORE_CCSRC_BACKEND_COMMON_SESSION_EXEC_ORDER_BUILDER_H
 #define MINDSPORE_CCSRC_BACKEND_COMMON_SESSION_EXEC_ORDER_BUILDER_H
 
+#include <stddef.h>
 #include <string>
 #include <vector>
 #include <stack>
@@ -24,9 +25,16 @@
 #include <map>
 #include <set>
 #include <algorithm>
+#include <memory>
+
 #include "ir/anf.h"
 #include "ir/func_graph.h"
 #include "utils/hash_map.h"
+#include "base/base.h"
+
+namespace mindspore {
+class FuncGraph;
+}  // namespace mindspore
 
 namespace mindspore::session {
 class ExecOrderBuilder {

@@ -14,6 +14,9 @@
  * limitations under the License.
  */
 #include "debug/utils.h"
+
+#include <stdexcept>
+
 #include "mindspore/core/utils/log_adapter.h"
 
 namespace mindspore {

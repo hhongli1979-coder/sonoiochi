@@ -17,6 +17,7 @@
 #ifndef MINDSPORE_CORE_IR_TENSOR_H_
 #define MINDSPORE_CORE_IR_TENSOR_H_
 
+#include <sys/types.h>
 #include <memory>
 #include <string>
 #include <vector>
@@ -24,6 +25,9 @@
 #include <mutex>
 #include <condition_variable>
 #include <utility>
+#include <algorithm>
+#include <cstdint>
+#include <functional>
 
 #include "ir/device_sync.h"
 #include "ir/meta_tensor.h"
@@ -35,12 +39,19 @@
 #include "ir/device_event.h"
 #include "utils/os.h"
 #include "ir/quantization_param.h"
+#include "base/base.h"
+#include "ir/anf.h"
+#include "mindapi/base/macros.h"
+#include "mindapi/base/shape_vector.h"
+#include "mindapi/base/type_id.h"
 
 // brief mindspore namespace.
 //
 // mindspore namespace is the top level namespace of MindSpore project.
 // Other namespace should be a sub namespace of mindspore namespace in the ME project.
 namespace mindspore {
+class QuantizationParam;
+
 // brief mindspore::tensor namespace
 enum TensorSyncStatus {
   kNoNeedSync,
@@ -182,6 +193,7 @@ class WaitEvent : public ExceptionListener {
 };
 
 class Tensor;
+
 using TensorPtr = std::shared_ptr<Tensor>;
 using TensorPtrList = std::vector<std::shared_ptr<Tensor>>;
 

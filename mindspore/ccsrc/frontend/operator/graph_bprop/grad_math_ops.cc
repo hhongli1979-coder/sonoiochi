@@ -14,10 +14,18 @@
  * limitations under the License.
  */
 
+#include <stddef.h>
+#include <memory>
+#include <vector>
+
 #include "frontend/operator/graph_bprop/bprop_meta_func_graph.h"
 #include "frontend/operator/graph_bprop/utils.h"
 #include "frontend/operator/graph_bprop/ops_utils.h"
 #include "include/common/utils/utils.h"
+#include "base/base.h"
+#include "ir/anf.h"
+#include "ir/func_graph.h"
+#include "mindapi/base/type_id.h"
 
 namespace mindspore {
 namespace graph_bprop {

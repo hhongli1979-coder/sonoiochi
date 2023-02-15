@@ -17,11 +17,13 @@
 #ifndef MINDSPORE_CCSRC_COMMON_GRAPH_KERNEL_GRAPH_KERNEL_FLAGS_H
 #define MINDSPORE_CCSRC_COMMON_GRAPH_KERNEL_GRAPH_KERNEL_FLAGS_H
 
+#include <stdint.h>
 #include <map>
 #include <memory>
 #include <string>
 #include <vector>
 #include <utility>
+
 #include "include/backend/visible.h"
 
 namespace mindspore::graphkernel {

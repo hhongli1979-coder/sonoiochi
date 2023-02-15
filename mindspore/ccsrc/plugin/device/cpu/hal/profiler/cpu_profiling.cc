@@ -15,10 +15,20 @@
  */
 
 #include "plugin/device/cpu/hal/profiler/cpu_profiling.h"
+
+#include <algorithm>
+#include <shared_mutex>
+#include <thread>
+#include <unordered_map>
+#include <utility>
+
 #include "plugin/device/cpu/hal/profiler/cpu_data_saver.h"
 #include "utils/log_adapter.h"
-#include "include/common/utils/utils.h"
 #include "utils/ms_context.h"
+#include "abstract/dshape.h"
+#include "actor/actormgr.h"
+#include "base/base.h"
+#include "thread/actor_threadpool.h"
 
 namespace mindspore {
 namespace profiler {

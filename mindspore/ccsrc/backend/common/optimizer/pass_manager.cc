@@ -14,14 +14,18 @@
  * limitations under the License.
  */
 #include "backend/common/optimizer/pass_manager.h"
-#include <deque>
+
 #include <string>
-#include "ir/anf.h"
-#include "ir/manager.h"
+#include <chrono>
+#include <ostream>
+#include <ratio>
+#include <utility>
+
 #include "utils/ms_context.h"
 #include "include/common/debug/anf_ir_dump.h"
 #include "include/common/utils/anfalgo.h"
 #include "backend/common/session/anf_runtime_algorithm.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace opt {

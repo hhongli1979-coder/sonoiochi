@@ -17,17 +17,30 @@
 #include "ir/func_graph_cloner.h"
 
 #include <algorithm>
+#include <iterator>
+#include <list>
+#include <map>
+#include <set>
+#include <utility>
 
 #include "ir/manager.h"
-#include "ir/param_info.h"
 #include "abstract/abstract_function.h"
 #include "utils/convert_utils_base.h"
 #include "utils/log_adapter.h"
 #include "utils/profile.h"
 #include "utils/ms_context.h"
 #include "ir/graph_utils.h"
-#include "utils/parallel_node_check.h"
 #include "mindspore/core/ops/core_ops.h"
+#include "abstract/abstract_value.h"
+#include "abstract/analysis_context.h"
+#include "base/base_ref.h"
+#include "include/robin_hood.h"
+#include "ir/func_graph.h"
+#include "ir/value.h"
+#include "utils/flags.h"
+#include "utils/hash_set.h"
+#include "utils/ordered_map.h"
+#include "utils/ordered_set.h"
 
 // namespace to support intermediate representation definition
 namespace mindspore {

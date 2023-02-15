@@ -16,9 +16,15 @@
 #ifndef MINDSPORE_CCSRC_BACKEND_OPTIMIZER_GRAPH_KERNEL_SPLIT_UMONAD_H_
 #define MINDSPORE_CCSRC_BACKEND_OPTIMIZER_GRAPH_KERNEL_SPLIT_UMONAD_H_
 
+#include <stddef.h>
 #include <memory>
+
 #include "backend/common/optimizer/optimizer.h"
 #include "common/graph_kernel/core/graph_kernel_expander.h"
+#include "backend/common/optimizer/pattern_engine.h"
+#include "base/base.h"
+#include "base/base_ref.h"
+#include "common/graph_kernel/core/expander.h"
 
 namespace mindspore::graphkernel {
 class SplitAssign : public opt::PatternProcessPass {

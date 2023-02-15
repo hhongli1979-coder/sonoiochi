@@ -22,11 +22,14 @@
 #include <utility>
 #include <string>
 #include <sstream>
+#include <vector>
 
 #include "utils/hash_map.h"
 #include "common/graph_kernel/model/node.h"
 #include "common/graph_kernel/model/op_node.h"
 #include "common/graph_kernel/model/op_register.h"
+#include "include/robin_hood.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore::graphkernel::inner {
 std::string LiteGraph::ToString(bool reset_node_name) const {

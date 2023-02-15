@@ -18,8 +18,10 @@
 #define MINDSPORE_CCSRC_FRONTEND_PARALLEL_TENSOR_LAYOUT_LAYOUT_TRANSFER_H_
 
 #include <string>
+
 #include "frontend/parallel/status.h"
 #include "frontend/parallel/tensor_layout/tensor_layout.h"
+#include "ir/device_sync.h"
 
 namespace mindspore {
 namespace parallel {

@@ -21,15 +21,21 @@
 #include <regex>
 #include <algorithm>
 #include <utility>
+#include <iterator>
+#include <numeric>
+#include <type_traits>
 
 #include "ir/value.h"
-#include "utils/hash_map.h"
 #include "utils/hashing.h"
 #include "utils/log_adapter.h"
 #include "utils/ms_utils.h"
 #include "abstract/utils.h"
 #include "utils/ms_context.h"
 #include "utils/trace_base.h"
+#include "ir/dtype/container.h"
+#include "ir/dtype/ref.h"
+#include "ir/scalar.h"
+#include "utils/overload.h"
 
 namespace mindspore {
 namespace abstract {

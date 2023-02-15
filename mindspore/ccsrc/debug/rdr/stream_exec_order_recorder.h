@@ -15,14 +15,24 @@
  */
 #ifndef MINDSPORE_CCSRC_DEBUG_RDR_STREAM_EXEC_ORDER_RECORDER_H_
 #define MINDSPORE_CCSRC_DEBUG_RDR_STREAM_EXEC_ORDER_RECORDER_H_
+#include <stddef.h>
 #include <vector>
 #include <string>
 #include <memory>
 #include <utility>
+#include <cstdint>
+
 #include "nlohmann/json.hpp"
 #include "backend/common/session/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 #include "include/common/debug/rdr/base_recorder.h"
+#include "include/backend/visible.h"
+#include "include/common/utils/utils.h"
+#include "ir/anf.h"
+#include "ir/device_sync.h"
+#include "ir/value.h"
+#include "nlohmann/json_fwd.hpp"
+#include "utils/log_adapter.h"
 
 using json = nlohmann::json;
 

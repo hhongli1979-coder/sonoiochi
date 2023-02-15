@@ -16,7 +16,10 @@
 
 #include "ir/cell.h"
 
-#include "abstract/abstract_value.h"
+#include <stdint.h>
+#include <atomic>
+#include <ostream>
+
 #include "utils/ms_utils.h"
 
 namespace mindspore {

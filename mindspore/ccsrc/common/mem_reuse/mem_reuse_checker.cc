@@ -15,8 +15,28 @@
  */
 
 #include "common/mem_reuse/mem_reuse_checker.h"
+
 #include <fstream>
+#include <algorithm>
+#include <cstdint>
+#include <utility>
+
 #include "utils/trace_base.h"
+#include "backend/common/session/anf_runtime_algorithm.h"
+#include "backend/common/session/kernel_graph.h"
+#include "include/common/utils/anfalgo.h"
+#include "include/common/utils/utils.h"
+#include "include/robin_hood.h"
+#include "ir/anf.h"
+#include "ir/dtype.h"
+#include "ir/dtype/type.h"
+#include "ir/tensor.h"
+#include "kernel/kernel.h"
+#include "mindapi/base/type_id.h"
+#include "utils/convert_utils_base.h"
+#include "utils/hash_set.h"
+#include "utils/log_adapter.h"
+#include "utils/shape_utils.h"
 
 namespace mindspore {
 namespace memreuse {

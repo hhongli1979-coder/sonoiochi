@@ -22,6 +22,7 @@
 #include "backend/common/optimizer/pass.h"
 #include "ir/func_graph.h"
 #include "common/graph_kernel/graph_kernel_helper.h"
+#include "base/base.h"
 
 namespace mindspore::graphkernel {
 class InsertPadOps : public opt::Pass {

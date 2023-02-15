@@ -22,10 +22,19 @@
 #include <cstdint>
 #include <memory>
 #include <string>
+#include <cstddef>
+#include <functional>
 
 #include "abstract/abstract_value.h"
 #include "abstract/analysis_context.h"
 #include "ir/meta_func_graph.h"
+#include "base/base.h"
+#include "ir/anf.h"
+#include "ir/device_sync.h"
+#include "ir/primitive.h"
+#include "ir/scope.h"
+#include "mindapi/base/macros.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace abstract {

@@ -14,8 +14,18 @@
  * limitations under the License.
  */
 #include "debug/data_dump/dump_json_parser.h"
+
+#include <ctype.h>
+#include <errno.h>
+#include <sys/stat.h>
 #include <fstream>
 #include <algorithm>
+#include <cstddef>
+#include <cstdint>
+#include <initializer_list>
+#include <optional>
+#include <utility>
+
 #include "utils/log_adapter.h"
 #include "include/common/debug/common.h"
 #include "debug/utils.h"
@@ -27,6 +37,12 @@
 #include "include/common/debug/anf_dump_utils.h"
 #include "include/common/utils/comm_manager.h"
 #include "mindspore/core/utils/file_utils.h"
+#include "backend/common/session/kernel_graph.h"
+#include "include/common/utils/utils.h"
+#include "ir/anf.h"
+#include "kernel/kernel.h"
+#include "nlohmann/detail/iterators/iter_impl.hpp"
+#include "nlohmann/json.hpp"
 
 namespace {
 constexpr auto kCommonDumpSettings = "common_dump_settings";

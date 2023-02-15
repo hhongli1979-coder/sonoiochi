@@ -18,10 +18,15 @@
 #include <memory>
 #include <vector>
 #include <string>
+#include <algorithm>
+
 #include "backend/common/optimizer/pass.h"
 #include "ir/func_graph.h"
 #include "common/graph_kernel/core/expander.h"
 #include "common/graph_kernel/expanders/op_desc_registry.h"
+#include "base/base.h"
+#include "ir/anf.h"
+#include "ir/device_sync.h"
 
 namespace mindspore::graphkernel {
 class GraphKernelExpander : public opt::Pass {

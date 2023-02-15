@@ -17,6 +17,7 @@
 #ifndef MINDSPORE_CCSRC_RUNTIME_HARDWARE_CPU_MS_COLLECTIVE_TOPO_H_
 #define MINDSPORE_CCSRC_RUNTIME_HARDWARE_CPU_MS_COLLECTIVE_TOPO_H_
 
+#include <stddef.h>
 #include <string>
 #include <memory>
 #include <queue>
@@ -24,12 +25,26 @@
 #include <atomic>
 #include <mutex>
 #include <condition_variable>
+#include <thread>
+
 #include "actor/msg.h"
 #include "distributed/rpc/tcp/tcp_client.h"
 #include "distributed/rpc/tcp/tcp_server.h"
 #include "distributed/cluster/topology/compute_graph_node.h"
 
 namespace mindspore {
+class MessageBase;
+namespace distributed {
+namespace cluster {
+namespace topology {
+class ComputeGraphNode;
+}  // namespace topology
+}  // namespace cluster
+namespace rpc {
+class TCPClient;
+}  // namespace rpc
+}  // namespace distributed
+
 namespace device {
 namespace cpu {
 class TopologyNode {

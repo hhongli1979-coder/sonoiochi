@@ -17,9 +17,13 @@
 #ifndef MINDSPORE_CCSRC_BACKEND_OPTIMIZER_GRAPH_KERNEL_CORE_UPDATE_STATE_FORMATTER_H_
 #define MINDSPORE_CCSRC_BACKEND_OPTIMIZER_GRAPH_KERNEL_CORE_UPDATE_STATE_FORMATTER_H_
 
+#include <stddef.h>
 #include <vector>
+
 #include "backend/common/optimizer/pass.h"
 #include "ir/func_graph.h"
+#include "base/base.h"
+#include "ir/manager.h"
 
 namespace mindspore::graphkernel {
 /**

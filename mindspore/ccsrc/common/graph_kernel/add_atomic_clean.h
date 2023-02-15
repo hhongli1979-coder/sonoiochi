@@ -21,10 +21,17 @@
 #include <tuple>
 #include <vector>
 #include <string>
+
 #include "backend/common/optimizer/optimizer.h"
 #include "backend/common/session/kernel_graph.h"
 #include "common/graph_kernel/graph_kernel_helper.h"
 #include "common/graph_kernel/inplace_assign_builder.h"
+#include "base/base.h"
+#include "ir/anf.h"
+#include "ir/device_sync.h"
+#include "ir/manager.h"
+#include "ops/base_operator.h"
+#include "ops/core_ops.h"
 
 namespace mindspore::graphkernel {
 class AtomicAddChecker {

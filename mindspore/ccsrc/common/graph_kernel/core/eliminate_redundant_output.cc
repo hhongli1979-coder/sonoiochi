@@ -15,11 +15,12 @@
  */
 #include "common/graph_kernel/core/eliminate_redundant_output.h"
 
+#include <stdint.h>
 #include <memory>
 #include <algorithm>
 #include <vector>
-#include <string>
 #include <utility>
+#include <iterator>
 
 #include "mindspore/core/ops/core_ops.h"
 #include "ir/anf.h"
@@ -27,6 +28,14 @@
 #include "utils/anf_utils.h"
 #include "common/graph_kernel/core/graph_kernel_callback.h"
 #include "common/graph_kernel/core/graph_builder.h"
+#include "abstract/abstract_value.h"
+#include "include/common/utils/utils.h"
+#include "ir/func_graph.h"
+#include "ir/scalar.h"
+#include "ir/value.h"
+#include "utils/compact_set.h"
+#include "utils/convert_utils_base.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore::graphkernel {
 namespace {

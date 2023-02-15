@@ -17,13 +17,19 @@
 #ifndef MINDSPORE_CCSRC_BACKEND_OPTIMIZER_PASS_ELIMINATE_REDUNDANT_OP_H_
 #define MINDSPORE_CCSRC_BACKEND_OPTIMIZER_PASS_ELIMINATE_REDUNDANT_OP_H_
 
+#include <stddef.h>
 #include <vector>
 #include <string>
 #include <utility>
+#include <functional>
+
 #include "utils/hash_map.h"
 #include "ir/anf.h"
 #include "backend/common/optimizer/pattern_engine.h"
 #include "backend/common/optimizer/optimizer.h"
+#include "base/base.h"
+#include "include/backend/visible.h"
+#include "ir/device_sync.h"
 
 namespace mindspore {
 namespace opt {

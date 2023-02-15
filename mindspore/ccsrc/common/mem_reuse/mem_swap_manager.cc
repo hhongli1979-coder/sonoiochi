@@ -15,11 +15,23 @@
  */
 
 #include "common/mem_reuse/mem_swap_manager.h"
+
 #include <algorithm>
+#include <set>
+#include <string>
+
 #include "backend/common/session/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
-#include "backend/common/optimizer/helper.h"
-#include "runtime/device/kernel_runtime_manager.h"
+#include "backend/common/session/kernel_graph.h"
+#include "backend/common/somas/somas_solver_pre.h"
+#include "include/robin_hood.h"
+#include "ir/device_sync.h"
+#include "ir/manager.h"
+#include "kernel/kernel.h"
+#include "utils/anf_utils.h"
+#include "utils/compact_set.h"
+#include "utils/convert_utils_base.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace device {

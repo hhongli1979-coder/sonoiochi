@@ -17,8 +17,13 @@
 #define MINDSPORE_CCSRC_BACKEND_OPTIMIZER_GRAPH_KERNEL_FLOATSTATUS_ADDN_FUSION_H_
 
 #include <string>
+
 #include "backend/common/optimizer/pass.h"
 #include "common/graph_kernel/inplace_assign_builder.h"
+#include "base/base.h"
+#include "ir/anf.h"
+#include "ir/device_sync.h"
+#include "ir/manager.h"
 
 namespace mindspore::graphkernel {
 /**

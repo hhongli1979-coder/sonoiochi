@@ -16,9 +16,20 @@
 
 #include "frontend/parallel/strategy_checkpoint/strategy_checkpoint_info.h"
 
-#include <fstream>
+#include <stddef.h>
 #include <vector>
 #include <utility>
+#include <stdexcept>
+
+#include "frontend/parallel/device_matrix.h"
+#include "frontend/parallel/tensor_layout/arrangement.h"
+#include "frontend/parallel/tensor_layout/map.h"
+#include "frontend/parallel/tensor_layout/tensor_layout.h"
+#include "include/robin_hood.h"
+#include "nlohmann/detail/iterators/iteration_proxy.hpp"
+#include "nlohmann/json.hpp"
+#include "utils/convert_utils_base.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace parallel {

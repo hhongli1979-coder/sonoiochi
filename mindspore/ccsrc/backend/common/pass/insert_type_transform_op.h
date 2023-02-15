@@ -17,11 +17,22 @@
 #ifndef MINDSPORE_CCSRC_BACKEND_COMMON_PASS_INSERT_TYPE_TRANSFORM_OP_H_
 #define MINDSPORE_CCSRC_BACKEND_COMMON_PASS_INSERT_TYPE_TRANSFORM_OP_H_
 
+#include <stdint.h>
 #include <map>
 #include <vector>
 #include <string>
+#include <functional>
+#include <memory>
+
 #include "kernel/kernel_build_info.h"
 #include "backend/common/optimizer/optimizer.h"
+#include "backend/common/optimizer/pattern_engine.h"
+#include "base/base.h"
+#include "include/backend/visible.h"
+#include "ir/anf.h"
+#include "ir/device_sync.h"
+#include "ops/base_operator.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace opt {

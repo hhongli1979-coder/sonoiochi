@@ -18,11 +18,13 @@
 #ifndef MINDSPORE_CORE_ABSTRACT_PRIMITIVE_INFER_MAP_H_
 #define MINDSPORE_CORE_ABSTRACT_PRIMITIVE_INFER_MAP_H_
 
+#include <stdint.h>
 #include <vector>
 #include <set>
 #include <string>
 #include <memory>
 #include <optional>
+
 #include "utils/hash_map.h"
 #include "ir/primitive.h"
 #include "ops/primitive_c.h"
@@ -30,8 +32,15 @@
 #include "abstract/abstract_value.h"
 #include "ir/anf.h"
 #include "abstract/ops/op_infer.h"
+#include "abstract/dshape.h"
+#include "base/base.h"
+#include "ir/device_sync.h"
+#include "mindapi/base/macros.h"
 
 namespace mindspore {
+struct PrimitiveEqual;
+struct PrimitiveHasher;
+
 namespace abstract {
 using InferAbstractImpl = AbstractBasePtr (*)(const abstract::AnalysisEnginePtr &, const PrimitivePtr &,
                                               const AbstractBasePtrList &);

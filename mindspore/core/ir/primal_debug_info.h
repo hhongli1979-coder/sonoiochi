@@ -21,6 +21,8 @@
 #include <stack>
 #include <vector>
 #include <set>
+#include <algorithm>
+
 #include "utils/hash_map.h"
 #include "utils/info.h"
 #include "mindapi/base/macros.h"

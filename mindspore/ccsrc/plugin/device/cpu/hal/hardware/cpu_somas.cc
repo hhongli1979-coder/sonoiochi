@@ -16,7 +16,9 @@
 
 #include "plugin/device/cpu/hal/hardware/cpu_somas.h"
 #include <string>
-#include "utils/ms_context.h"
+#include <memory>
+
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace device {

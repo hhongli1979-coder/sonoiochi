@@ -19,21 +19,26 @@
 #ifndef MINDSPORE_CORE_ABSTRACT_DSHAPE_H_
 #define MINDSPORE_CORE_ABSTRACT_DSHAPE_H_
 
+#include <stdint.h>
 #include <vector>
 #include <string>
 #include <sstream>
 #include <typeindex>
 #include <memory>
 #include <algorithm>
+#include <cstddef>
+#include <initializer_list>
 
 #include "utils/hashing.h"
 #include "utils/log_adapter.h"
 #include "base/base.h"
 #include "mindapi/base/shape_vector.h"
+#include "mindapi/base/macros.h"
 
 namespace mindspore {
 namespace abstract {
 class BaseShape;
+
 using BaseShapePtr = std::shared_ptr<BaseShape>;
 using BaseShapePtrList = std::vector<BaseShapePtr>;
 

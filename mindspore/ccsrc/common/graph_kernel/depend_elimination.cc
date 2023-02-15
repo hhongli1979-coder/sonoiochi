@@ -15,7 +15,17 @@
  */
 
 #include "common/graph_kernel/depend_elimination.h"
+
+#include <memory>
+#include <vector>
+
 #include "include/common/utils/utils.h"
+#include "ir/anf.h"
+#include "ir/func_graph.h"
+#include "ir/graph_utils.h"
+#include "ir/manager.h"
+#include "ops/core_ops.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore::graphkernel {
 bool DependElimination::Run(const FuncGraphPtr &func_graph) {

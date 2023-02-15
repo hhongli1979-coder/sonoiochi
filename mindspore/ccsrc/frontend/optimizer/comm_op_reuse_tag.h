@@ -18,6 +18,7 @@
 #define MINDSPORE_CCSRC_FRONTEND_OPTIMIZER_COMM_OP_REUSE_TAG_H_
 
 #include "ir/anf.h"
+#include "base/base.h"
 
 namespace mindspore {
 namespace opt {

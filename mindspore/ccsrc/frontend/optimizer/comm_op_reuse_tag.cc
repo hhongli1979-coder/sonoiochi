@@ -15,18 +15,27 @@
  */
 
 #include "frontend/optimizer/comm_op_reuse_tag.h"
+
+#include <stdint.h>
 #include <memory>
 #include <vector>
 #include <string>
 #include <algorithm>
+#include <iterator>
+
 #include "ir/func_graph.h"
 #include "mindspore/core/ops/core_ops.h"
 #include "frontend/parallel/ops_info/ops_utils.h"
 #include "frontend/parallel/device_manager.h"
-#include "include/common/utils/parallel_context.h"
 #include "frontend/parallel/step_parallel_utils.h"
 #include "include/common/utils/utils.h"
-#include "include/common/utils/comm_manager.h"
+#include "ir/anf.h"
+#include "ir/device_sync.h"
+#include "ir/graph_utils.h"
+#include "ir/primitive.h"
+#include "ir/value.h"
+#include "utils/convert_utils_base.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace opt {

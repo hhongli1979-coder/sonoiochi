@@ -16,8 +16,13 @@
 #ifndef MINDSPORE_CCSRC_BACKEND_OPTIMIZER_GRAPH_KERNEL_AXIS_NORMALIZER_H_
 #define MINDSPORE_CCSRC_BACKEND_OPTIMIZER_GRAPH_KERNEL_AXIS_NORMALIZER_H_
 
+#include <stddef.h>
+#include <stdint.h>
+
 #include "ir/func_graph.h"
 #include "backend/common/optimizer/optimizer.h"
+#include "backend/common/optimizer/pass.h"
+#include "base/base.h"
 
 namespace mindspore::graphkernel {
 // change Reduce nodes' axis to non-negative value

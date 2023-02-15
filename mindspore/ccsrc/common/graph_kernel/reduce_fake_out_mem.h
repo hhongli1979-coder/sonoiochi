@@ -16,12 +16,15 @@
 #ifndef MINDSPORE_CCSRC_BACKEND_OPTIMIZER_GRAPH_KERNEL_REDUCE_FAKE_OUT_MEM_H_
 #define MINDSPORE_CCSRC_BACKEND_OPTIMIZER_GRAPH_KERNEL_REDUCE_FAKE_OUT_MEM_H_
 
+#include <stddef.h>
 #include <memory>
 #include <set>
+
 #include "common/graph_kernel/graph_kernel_flags.h"
 #include "backend/common/optimizer/pass.h"
 #include "common/graph_kernel/add_atomic_clean.h"
 #include "ir/func_graph.h"
+#include "base/base.h"
 
 namespace mindspore::graphkernel {
 /**

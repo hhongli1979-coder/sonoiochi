@@ -15,19 +15,33 @@
  */
 #include "common/graph_kernel/floatstatus_addn_fusion.h"
 
+#include <stddef.h>
 #include <vector>
 #include <string>
 #include <memory>
 #include <algorithm>
 #include <unordered_set>
-#include "backend/common/session/anf_runtime_algorithm.h"
+#include <iterator>
+#include <utility>
+
 #include "include/common/utils/anfalgo.h"
-#include "kernel/common_utils.h"
 #include "common/graph_kernel/graph_kernel_flags.h"
 #include "common/graph_kernel/graph_kernel_helper.h"
 #include "common/graph_kernel/adapter/expander.h"
 #include "common/graph_kernel/core/graph_builder.h"
 #include "common/graph_kernel/core/graph_kernel_utils.h"
+#include "abstract/abstract_value.h"
+#include "common/graph_kernel/core/expander.h"
+#include "include/robin_hood.h"
+#include "ir/dtype/tensor_type.h"
+#include "ir/dtype/type.h"
+#include "ir/func_graph.h"
+#include "ir/graph_utils.h"
+#include "ir/value.h"
+#include "ops/core_ops.h"
+#include "utils/anf_utils.h"
+#include "utils/hash_set.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore::graphkernel {
 namespace {

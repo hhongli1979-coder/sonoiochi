@@ -17,15 +17,20 @@
 #ifndef MINDSPORE_CCSRC_BACKEND_OPTIMIZER_GRAPH_KERNEL_CORE_CONVERT_OP_INPUT_ATTR_H_
 #define MINDSPORE_CCSRC_BACKEND_OPTIMIZER_GRAPH_KERNEL_CORE_CONVERT_OP_INPUT_ATTR_H_
 
+#include <stddef.h>
 #include <string>
 #include <tuple>
 #include <vector>
 #include <map>
 #include <memory>
+
 #include "mindspore/core/ops/core_ops.h"
 #include "ir/anf.h"
 #include "ir/func_graph.h"
 #include "utils/hash_map.h"
+#include "base/base.h"
+#include "ir/device_sync.h"
+#include "utils/hash_set.h"
 
 namespace mindspore::graphkernel {
 class ConvertOpUtils {

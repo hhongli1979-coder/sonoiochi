@@ -14,21 +14,41 @@
  * limitations under the License.
  */
 #include "common/graph_kernel/core/graph_kernel_splitter.h"
+
+#include <stddef.h>
 #include <algorithm>
 #include <vector>
 #include <string>
 #include <utility>
 #include <queue>
+#include <functional>
+#include <iterator>
+#include <list>
+
 #include "ir/anf.h"
 #include "utils/anf_utils.h"
 #include "utils/hash_map.h"
 #include "utils/hash_set.h"
-#include "common/graph_kernel/graph_kernel_flags.h"
-#include "kernel/akg/akg_kernel_json_generator.h"
 #include "common/graph_kernel/core/graph_kernel_callback.h"
 #include "common/graph_kernel/core/graph_kernel_utils.h"
 #include "common/graph_kernel/core/convert_op_input_attr.h"
 #include "common/graph_kernel/split_model/split_model_factory.h"
+#include "abstract/abstract_value.h"
+#include "common/graph_kernel/model/lite_graph.h"
+#include "common/graph_kernel/model/node.h"
+#include "common/graph_kernel/split_model/area.h"
+#include "common/graph_kernel/split_model/split_model.h"
+#include "include/common/utils/utils.h"
+#include "include/robin_hood.h"
+#include "ir/func_graph.h"
+#include "ir/graph_utils.h"
+#include "ir/manager.h"
+#include "ir/value.h"
+#include "ops/core_ops.h"
+#include "utils/convert_utils_base.h"
+#include "utils/info.h"
+#include "utils/log_adapter.h"
+#include "utils/trace_info.h"
 
 namespace mindspore::graphkernel {
 namespace {

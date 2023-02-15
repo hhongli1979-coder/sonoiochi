@@ -14,9 +14,10 @@
  * limitations under the License.
  */
 #include "backend/common/optimizer/common_backend_optimization.h"
+
 #include <memory>
 #include <string>
-#include "backend/common/optimizer/optimizer.h"
+
 #include "backend/common/pass/eliminate_func_data_type.h"
 #include "backend/common/pass/convert_const_input_to_attr.h"
 #include "backend/common/pass/custom_op_const_input_to_attr.h"
@@ -40,6 +41,12 @@
 #include "backend/common/pass/convert_dynamic_broadcast_to.h"
 #include "utils/ms_context.h"
 #include "include/common/debug/anf_ir_dump.h"
+#include "backend/common/optimizer/graph_optimizer.h"
+#include "backend/common/optimizer/pass_manager.h"
+#include "backend/common/session/kernel_graph.h"
+#include "include/common/utils/utils.h"
+#include "ir/device_sync.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace opt {

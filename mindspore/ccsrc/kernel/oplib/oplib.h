@@ -16,17 +16,25 @@
 
 #ifndef MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_OPLIB_OPLIB_H_
 #define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_OPLIB_OPLIB_H_
+#include <stddef.h>
 #include <vector>
 #include <string>
 #include <memory>
 #include <map>
 #include <nlohmann/json.hpp>
+
 #include "utils/ms_utils.h"
 #include "kernel/oplib/opinfo.h"
 #include "include/backend/visible.h"
+#include "ir/device_sync.h"
+#include "kernel/oplib/op_info_keys.h"
+#include "nlohmann/json_fwd.hpp"
 
 namespace mindspore {
 namespace kernel {
+class OpIOInfo;
+class OpInfo;
+
 class BACKEND_EXPORT OpLib {
  public:
   OpLib() = default;

@@ -19,8 +19,17 @@
 #include <memory>
 #include <set>
 #include <vector>
+#include <cstdint>
+
 #include "kernel/common_utils.h"
-#include "common/graph_kernel/graph_kernel_helper.h"
+#include "abstract/abstract_value.h"
+#include "include/common/utils/anfalgo.h"
+#include "ir/anf.h"
+#include "ir/dtype/number.h"
+#include "ir/func_graph.h"
+#include "ir/graph_utils.h"
+#include "ops/core_ops.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore::graphkernel {
 constexpr auto kFakeOut = "fake_output";

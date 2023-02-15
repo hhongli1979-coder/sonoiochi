@@ -19,6 +19,7 @@
 
 #include "ir/func_graph.h"
 #include "include/common/visible.h"
+#include "base/base.h"
 
 namespace mindspore::pipeline {
 // Enforce order of execution of the given graph.

@@ -15,18 +15,33 @@
  */
 
 #include "frontend/optimizer/overlap_opt_shard_in_pipeline.h"
+
+#include <stdint.h>
 #include <memory>
 #include <vector>
 #include <list>
 #include <algorithm>
 #include <string>
+#include <iterator>
+#include <utility>
+
 #include "mindspore/core/ops/core_ops.h"
 #include "frontend/parallel/ops_info/ops_utils.h"
 #include "frontend/parallel/device_manager.h"
 #include "include/common/utils/parallel_context.h"
 #include "frontend/parallel/step_parallel_utils.h"
 #include "include/common/utils/utils.h"
-#include "include/common/utils/comm_manager.h"
+#include "abstract/abstract_value.h"
+#include "frontend/parallel/group_manager.h"
+#include "ir/anf.h"
+#include "ir/device_sync.h"
+#include "ir/func_graph.h"
+#include "ir/manager.h"
+#include "ir/primitive.h"
+#include "ir/value.h"
+#include "utils/compact_set.h"
+#include "utils/info.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace opt {

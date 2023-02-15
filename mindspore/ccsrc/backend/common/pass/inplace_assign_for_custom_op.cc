@@ -15,12 +15,22 @@
  */
 #include "backend/common/pass/inplace_assign_for_custom_op.h"
 
+#include <stddef.h>
 #include <memory>
 #include <vector>
 #include <string>
 #include <regex>
-#include "backend/common/optimizer/helper.h"
+#include <cstdint>
+
 #include "include/common/utils/anfalgo.h"
+#include "include/common/utils/utils.h"
+#include "include/robin_hood.h"
+#include "ir/device_sync.h"
+#include "ir/func_graph.h"
+#include "ir/value.h"
+#include "ops/core_ops.h"
+#include "utils/convert_utils_base.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace opt {

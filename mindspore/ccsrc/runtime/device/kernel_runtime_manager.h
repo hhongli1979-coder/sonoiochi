@@ -16,6 +16,7 @@
 
 #ifndef MINDSPORE_CCSRC_RUNTIME_DEVICE_KERNEL_RUNTIME_MANAGER_H_
 #define MINDSPORE_CCSRC_RUNTIME_DEVICE_KERNEL_RUNTIME_MANAGER_H_
+#include <stdint.h>
 #include <map>
 #include <memory>
 #include <string>
@@ -24,12 +25,16 @@
 #include <mutex>
 #include <unordered_set>
 #include <vector>
+
 #include "utils/ms_utils.h"
 #include "runtime/device/kernel_runtime.h"
 #include "include/backend/visible.h"
+#include "ir/device_sync.h"
 
 namespace mindspore {
 namespace device {
+class KernelRuntime;
+
 using KernelRuntimeCreator = std::function<std::shared_ptr<KernelRuntime>()>;
 
 class BACKEND_EXPORT KernelRuntimeManager {

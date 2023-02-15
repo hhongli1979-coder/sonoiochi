@@ -15,17 +15,26 @@
  */
 #ifndef MINDSPORE_CCSRC_CXX_API_MODEL_MODEL_IMPL_H
 #define MINDSPORE_CCSRC_CXX_API_MODEL_MODEL_IMPL_H
+#include <stdint.h>
 #include <functional>
 #include <vector>
 #include <memory>
+
 #include "include/api/context.h"
 #include "include/api/model.h"
 #include "include/api/graph.h"
 #include "cxx_api/graph/graph_data.h"
 #include "include/common/utils/utils.h"
 #include "ir/func_graph.h"
+#include "base/base.h"
+#include "include/api/status.h"
+#include "include/api/types.h"
+#include "include/api/visible.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
+class GraphCell;
+
 class MS_API ModelImpl {
  public:
   ModelImpl() = default;

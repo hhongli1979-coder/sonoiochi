@@ -15,9 +15,16 @@
  */
 #include "backend/common/optimizer/op_adaptation_info_factory.h"
 
+#include <stdarg.h>
 #include <memory>
-#include "kernel/oplib/oplib.h"
+#include <cstdio>
+
 #include "utils/log_adapter.h"
+#include "include/robin_hood.h"
+#include "ir/device_sync.h"
+#include "utils/convert_utils_base.h"
+#include "utils/hash_set.h"
+#include "utils/ms_context.h"
 
 namespace mindspore::opt {
 OpAdaptationInfoRegister &OpAdaptationInfoRegister::GetInstance() {

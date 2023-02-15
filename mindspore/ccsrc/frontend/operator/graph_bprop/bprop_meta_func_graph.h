@@ -17,10 +17,18 @@
 #ifndef MINDSPORE_CCSRC_FRONTEND_OPERATOR_GRAPH_BPROP_BPROP_META_FUNC_GRAPH_H_
 #define MINDSPORE_CCSRC_FRONTEND_OPERATOR_GRAPH_BPROP_BPROP_META_FUNC_GRAPH_H_
 
+#include <stddef.h>
 #include <string>
 #include <memory>
 #include <vector>
+#include <functional>
+
 #include "ir/meta_func_graph.h"
+#include "abstract/abstract_value.h"
+#include "base/base.h"
+#include "ir/anf.h"
+#include "ir/device_sync.h"
+#include "utils/hash_map.h"
 
 namespace mindspore {
 namespace graph_bprop {

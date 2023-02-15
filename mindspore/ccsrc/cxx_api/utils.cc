@@ -14,9 +14,18 @@
  * limitations under the License.
  */
 #include "cxx_api/utils.h"
+
 #include <string>
+#include <utility>
+#include <vector>
+
 #include "mindspore/ccsrc/include/common/utils/comm_manager.h"
 #include "frontend/parallel/strategy_checkpoint/parallel_strategy_checkpoint.h"
+#include "frontend/parallel/status.h"
+#include "frontend/parallel/strategy_checkpoint/strategy_checkpoint_info.h"
+#include "ir/device_sync.h"
+#include "utils/log_adapter.h"
+
 namespace mindspore {
 bool CreateGroupsByCkptFile(const std::string &file) {
   parallel::GroupInfoMap group_info_map;

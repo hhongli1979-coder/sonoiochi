@@ -17,7 +17,11 @@
 #define MINDSPORE_CCSRC_BACKEND_OPTIMIZER_GRAPH_KERNEL_GRAPH_KERNEL_CSE_H_
 
 #include <vector>
+
 #include "backend/common/pass/common_subexpression_elimination.h"
+#include "backend/common/optimizer/pass.h"
+#include "base/base.h"
+#include "ir/anf.h"
 
 namespace mindspore::graphkernel {
 using opt::BackendCSE;

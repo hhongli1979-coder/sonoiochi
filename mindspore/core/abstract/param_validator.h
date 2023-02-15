@@ -17,20 +17,32 @@
 #ifndef MINDSPORE_CORE_ABSTRACT_PARAM_VALIDATOR_H_
 #define MINDSPORE_CORE_ABSTRACT_PARAM_VALIDATOR_H_
 
+#include <stddef.h>
+#include <stdint.h>
 #include <memory>
 #include <set>
 #include <string>
 #include <utility>
 #include <vector>
 #include <cassert>
+
 #include "abstract/abstract_value.h"
 #include "abstract/utils.h"
 #include "utils/any.h"
 #include "ir/primitive.h"
 #include "mindapi/base/macros.h"
+#include "base/base.h"
+#include "ir/anf.h"
+#include "ir/device_sync.h"
+#include "ir/dtype/type.h"
+#include "mindapi/base/shape_vector.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace abstract {
+template <typename T>
+struct ReportNameTraits;
+
 // check if variable's type is an instance of any of accepts or of a subclass of it.
 TypePtr CheckType(TypePtr type, const TypePtrList &accepts, const std::string &error_message_prefix);
 

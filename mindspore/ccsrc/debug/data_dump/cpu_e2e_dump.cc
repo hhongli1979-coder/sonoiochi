@@ -15,13 +15,25 @@
  */
 
 #include "debug/data_dump/cpu_e2e_dump.h"
-#include <map>
+
+#include <sys/stat.h>
 #include <fstream>
+#include <memory>
+#include <optional>
+#include <utility>
+#include <vector>
+
 #include "backend/common/session/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 #include "include/common/debug/anf_dump_utils.h"
 #include "include/common/debug/common.h"
 #include "mindspore/core/utils/file_utils.h"
+#include "data_dump/dump_json_parser.h"
+#include "data_dump/dump_utils.h"
+#include "include/common/utils/contract.h"
+#include "include/robin_hood.h"
+#include "mindapi/base/shape_vector.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 void CPUE2eDump::DumpCNodeData(const CNodePtr &node, uint32_t graph_id) {

@@ -20,11 +20,20 @@
 #include <memory>
 #include <string>
 #include <vector>
+#include <iterator>
+#include <map>
 
-#include "ir/value.h"
 #include "frontend/parallel/auto_parallel/rec_core/rec_graph.h"
 #include "frontend/parallel/auto_parallel/rec_core/rec_tensor.h"
 #include "frontend/parallel/ops_info/operator_info.h"
+#include "frontend/parallel/auto_parallel/rec_core/rec_strategy.h"
+#include "frontend/parallel/device_matrix.h"
+#include "frontend/parallel/ops_info/ops_utils.h"
+#include "include/robin_hood.h"
+#include "ir/anf.h"
+#include "ir/scalar.h"
+#include "utils/convert_utils_base.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace parallel {

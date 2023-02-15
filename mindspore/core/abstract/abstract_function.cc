@@ -19,17 +19,17 @@
 #include <vector>
 #include <utility>
 #include <algorithm>
+#include <ostream>
+
 #include "base/base.h"
-#include "ops/core_ops.h"
 #include "utils/hashing.h"
 #include "utils/hash_set.h"
 #include "utils/ms_utils.h"
 #include "abstract/abstract_value.h"
+#include "ir/func_graph.h"
 
 namespace mindspore {
 namespace abstract {
-class Evaluator;
-class AnalysisEngine;
 
 AbstractFunctionPtr AbstractFunction::MakeAbstractFunction(const AbstractFuncAtomPtrList &func_list) {
   if (func_list.size() == 1) {

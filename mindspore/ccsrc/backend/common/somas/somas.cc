@@ -15,6 +15,7 @@
 */
 
 #include "backend/common/somas/somas.h"
+
 #include <algorithm>
 #include <fstream>
 #include <iterator>
@@ -22,14 +23,34 @@
 #include <numeric>
 #include <set>
 #include <random>
+#include <chrono>
+#include <exception>
+#include <initializer_list>
+#include <thread>
+#include <type_traits>
 
 #include "backend/common/somas/somas_node.h"
 #include "backend/common/somas/somas_solver_pre.h"
 #include "backend/common/somas/somas_stream.h"
 #include "backend/common/somas/somas_tensor.h"
-#include "backend/common/optimizer/helper.h"
 #include "include/common/debug/common.h"
 #include "include/common/debug/anf_ir_dump.h"
+#include "backend/common/session/anf_runtime_algorithm.h"
+#include "include/common/debug/rdr/base_recorder.h"
+#include "include/common/utils/utils.h"
+#include "include/robin_hood.h"
+#include "ir/kernel_info_dev.h"
+#include "ir/value.h"
+#include "kernel/kernel.h"
+#include "mindapi/base/type_id.h"
+#include "nlohmann/detail/iterators/iter_impl.hpp"
+#include "nlohmann/json.hpp"
+#include "ops/core_ops.h"
+#include "runtime/device/kernel_info.h"
+#include "utils/anf_utils.h"
+#include "utils/convert_utils_base.h"
+#include "utils/ms_context.h"
+#include "utils/ms_utils.h"
 #ifdef ENABLE_DUMP_IR
 #include "debug/rdr/string_recorder.h"
 #endif
@@ -42,6 +63,14 @@ using mindspore::profiler::ascend::NodeMemory;
 using mindspore::profiler::ascend::TensorMemory;
 #endif
 namespace mindspore {
+namespace profiler {
+namespace ascend {
+class MemoryProfiling;
+class NodeMemory;
+class TensorMemory;
+}  // namespace ascend
+}  // namespace profiler
+
 namespace somas {
 constexpr auto kRetryIntervalSeconds = 500;
 constexpr auto kRefNodeTensorNum = 2;

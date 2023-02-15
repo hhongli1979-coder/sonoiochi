@@ -17,8 +17,12 @@
 #ifndef MINDSPORE_CCSRC_BACKEND_OPTIMIZER_DECREASE_TRANSFER_PRECISION_H_
 #define MINDSPORE_CCSRC_BACKEND_OPTIMIZER_DECREASE_TRANSFER_PRECISION_H_
 
+#include <stddef.h>
 #include <string>
+
 #include "backend/common/optimizer/optimizer.h"
+#include "backend/common/optimizer/pass.h"
+#include "base/base.h"
 
 namespace mindspore::graphkernel {
 class DecreaseTransferPrecision : public opt::Pass {

@@ -15,12 +15,27 @@
  */
 #include "common/graph_kernel/parallel_optimizer.h"
 
+#include <stdint.h>
 #include <vector>
 #include <utility>
 #include <algorithm>
+#include <functional>
+#include <memory>
+#include <type_traits>
+
 #include "abstract/utils.h"
-#include "include/common/utils/utils.h"
 #include "include/common/utils/anfalgo.h"
+#include "include/robin_hood.h"
+#include "ir/anf.h"
+#include "ir/func_graph.h"
+#include "ir/graph_utils.h"
+#include "ir/manager.h"
+#include "ops/core_ops.h"
+#include "utils/compact_set.h"
+#include "utils/convert_utils_base.h"
+#include "utils/hash_map.h"
+#include "utils/hash_set.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore::graphkernel {
 constexpr auto USER_NUM = 2;

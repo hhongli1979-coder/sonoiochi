@@ -15,8 +15,11 @@
  */
 
 #include "ir/named.h"
+
 #include "abstract/abstract_value.h"
 #include "abstract/abstract_function.h"
+#include "ir/dtype.h"
+#include "ir/meta_func_graph.h"
 
 namespace mindspore {
 bool Named::operator==(const Value &other) const {

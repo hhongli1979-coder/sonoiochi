@@ -15,11 +15,17 @@
  */
 #include "backend/common/pass/custom_op_const_input_to_attr.h"
 
+#include <stddef.h>
 #include <memory>
 
 #include "utils/hash_set.h"
 #include "backend/common/optimizer/const_input_to_attr.h"
 #include "include/common/utils/anfalgo.h"
+#include "backend/common/optimizer/helper.h"
+#include "ir/anf.h"
+#include "ops/core_ops.h"
+#include "utils/anf_utils.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace opt {

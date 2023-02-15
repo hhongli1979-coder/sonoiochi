@@ -33,6 +33,8 @@
 #include "base/base.h"
 #include "ir/named.h"
 #include "ir/dtype/type.h"
+#include "mindapi/base/macros.h"
+#include "mindapi/base/type_id.h"
 
 namespace mindspore {
 /// \brief UndeterminedType defines interface for tensor undetermined data type.

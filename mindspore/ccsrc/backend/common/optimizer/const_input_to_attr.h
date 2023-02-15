@@ -15,6 +15,7 @@
  */
 #ifndef MINDSPORE_CCSRC_BACKEND_OPTIMIZER_COMMON_CONST_INPUT_TO_ATTR_H_
 #define MINDSPORE_CCSRC_BACKEND_OPTIMIZER_COMMON_CONST_INPUT_TO_ATTR_H_
+#include <stddef.h>
 #include <string>
 
 #include "ir/anf.h"
@@ -22,6 +23,7 @@
 #include "utils/hash_set.h"
 #include "utils/ms_utils.h"
 #include "include/backend/visible.h"
+#include "include/robin_hood.h"
 
 namespace mindspore {
 namespace opt {

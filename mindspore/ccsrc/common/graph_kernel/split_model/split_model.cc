@@ -14,8 +14,11 @@
  * limitations under the License.
  */
 #include "common/graph_kernel/split_model/split_model.h"
+
 #include <algorithm>
+
 #include "utils/hash_set.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore::graphkernel::inner {
 ReachTable::ReachTable(size_t size) : size_(size), reach_(size, std::vector<bool>(size, false)) {

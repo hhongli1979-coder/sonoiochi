@@ -14,6 +14,9 @@
  * limitations under the License.
  */
 
+#include <stddef.h>
+#include <memory>
+
 #include "ir/func_graph.h"
 #include "ir/visitor.h"
 

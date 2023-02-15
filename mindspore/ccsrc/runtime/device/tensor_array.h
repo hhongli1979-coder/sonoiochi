@@ -17,14 +17,22 @@
 #ifndef MINDSPORE_CCSRC_RUNTIME_DEVICE_TENSOR_ARRAY_H_
 #define MINDSPORE_CCSRC_RUNTIME_DEVICE_TENSOR_ARRAY_H_
 
+#include <stddef.h>
+#include <stdint.h>
 #include <vector>
 #include <string>
 #include <memory>
+
 #include "backend/common/session/kernel_graph.h"
 #include "backend/common/session/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 #include "kernel/kernel.h"
 #include "common/mem_reuse/mem_dynamic_allocator.h"
+#include "base/base.h"
+#include "include/backend/visible.h"
+#include "ir/device_sync.h"
+#include "mindapi/base/shape_vector.h"
+#include "mindapi/base/type_id.h"
 
 namespace mindspore {
 namespace device {

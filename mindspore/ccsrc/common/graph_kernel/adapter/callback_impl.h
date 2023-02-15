@@ -16,9 +16,24 @@
 
 #ifndef MINDSPORE_CCSRC_BACKEND_OPTIMIZER_GRAPH_KERNEL_ADAPTER_CALLBACK_IMPL_H_
 #define MINDSPORE_CCSRC_BACKEND_OPTIMIZER_GRAPH_KERNEL_ADAPTER_CALLBACK_IMPL_H_
+#include <stddef.h>
 #include <string>
 #include <vector>
+
 #include "common/graph_kernel/core/graph_kernel_callback.h"
+#include "base/base.h"
+#include "include/common/visible.h"
+#include "ir/device_sync.h"
+#include "mindapi/base/shape_vector.h"
+#include "mindapi/base/type_id.h"
+
+namespace mindspore {
+namespace graphkernel {
+namespace inner {
+struct NodeBase;
+}  // namespace inner
+}  // namespace graphkernel
+}  // namespace mindspore
 
 namespace mindspore::graphkernel {
 class BACKEND_EXPORT CallbackImpl : public Callback {

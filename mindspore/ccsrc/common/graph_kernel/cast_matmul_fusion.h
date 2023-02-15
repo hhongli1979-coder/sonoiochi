@@ -21,6 +21,7 @@
 
 #include "backend/common/optimizer/pass.h"
 #include "ir/func_graph.h"
+#include "base/base.h"
 
 namespace mindspore::graphkernel {
 class CastMatmulFusion : public opt::Pass {

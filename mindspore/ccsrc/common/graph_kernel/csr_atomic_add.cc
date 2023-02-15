@@ -15,15 +15,24 @@
  */
 
 #include "common/graph_kernel/csr_atomic_add.h"
+
+#include <stddef.h>
 #include <memory>
 #include <vector>
+#include <list>
+
 #include "mindspore/core/ops/core_ops.h"
-#include "ir/tensor.h"
 #include "include/common/utils/utils.h"
-#include "kernel/kernel.h"
-#include "kernel/common_utils.h"
-#include "common/graph_kernel/graph_kernel_helper.h"
 #include "backend/common/session/kernel_graph.h"
+#include "common/graph_kernel/inplace_assign_builder.h"
+#include "include/common/utils/anfalgo.h"
+#include "include/common/utils/convert_utils.h"
+#include "ir/anf.h"
+#include "ir/func_graph.h"
+#include "ir/graph_utils.h"
+#include "ir/manager.h"
+#include "utils/compact_set.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore::graphkernel {
 class ReduceSumCsrChecker : public AtomicAddChecker {

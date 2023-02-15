@@ -16,11 +16,21 @@
 #include "backend/common/optimizer/const_input_to_attr.h"
 
 #include <vector>
+#include <memory>
+#include <utility>
+
 #include "utils/anf_utils.h"
 #include "include/common/utils/utils.h"
 #include "utils/log_adapter.h"
 #include "mindspore/core/ops/core_ops.h"
 #include "backend/common/optimizer/helper.h"
+#include "backend/common/session/kernel_graph.h"
+#include "base/base.h"
+#include "ir/device_sync.h"
+#include "ir/func_graph.h"
+#include "ir/primitive.h"
+#include "ir/tensor.h"
+#include "ir/value.h"
 
 namespace mindspore {
 namespace opt {

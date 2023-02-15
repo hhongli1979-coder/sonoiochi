@@ -16,12 +16,20 @@
 
 #include "pipeline/pynative/grad/bprop_expander/bprop_irbuilder.h"
 
-#include <algorithm>
+#include <limits.h>
 #include <vector>
-#include <limits>
+#include <cstdint>
+#include <numeric>
+#include <type_traits>
+#include <utility>
+
 #include "include/common/utils/utils.h"
 #include "utils/ms_context.h"
 #include "pipeline/pynative/grad/bprop_expander/grad_ops/common_utils.h"
+#include "ir/primitive.h"
+#include "ir/value.h"
+#include "ops/core_ops.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace expander {

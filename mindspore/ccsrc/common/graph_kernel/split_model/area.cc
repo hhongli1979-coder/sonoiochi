@@ -14,8 +14,15 @@
  * limitations under the License.
  */
 #include "common/graph_kernel/split_model/area.h"
+
 #include <algorithm>
 #include <sstream>
+#include <iterator>
+#include <set>
+
+#include "include/robin_hood.h"
+#include "utils/convert_utils_base.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore::graphkernel::inner {
 namespace {

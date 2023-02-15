@@ -15,11 +15,13 @@
  */
 
 #include "backend/common/optimizer/pattern_to_pattern.h"
+
 #include <algorithm>
 #include <set>
 #include <queue>
-#include "ir/manager.h"
+
 #include "include/common/utils/anfalgo.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace opt {

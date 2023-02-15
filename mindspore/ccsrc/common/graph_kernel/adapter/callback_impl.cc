@@ -15,16 +15,29 @@
  */
 #include "common/graph_kernel/adapter/callback_impl.h"
 
-#include <algorithm>
 #include <vector>
 #include <utility>
 #include <memory>
+
 #include "utils/ms_context.h"
 #include "backend/common/session/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 #include "kernel/common_utils.h"
 #include "common/graph_kernel/adapter/fake_abstract_shape.h"
 #include "kernel/graph_kernel_info.h"
+#include "abstract/abstract_value.h"
+#include "common/graph_kernel/model/node.h"
+#include "include/common/utils/utils.h"
+#include "ir/anf.h"
+#include "ir/dtype.h"
+#include "ir/func_graph.h"
+#include "ir/tensor.h"
+#include "kernel/kernel.h"
+#include "kernel/kernel_build_info.h"
+#include "ops/core_ops.h"
+#include "runtime/device/kernel_info.h"
+#include "utils/anf_utils.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore::graphkernel {
 GRAPH_KERNEL_CALLBACK_REGISTER(CallbackImpl);

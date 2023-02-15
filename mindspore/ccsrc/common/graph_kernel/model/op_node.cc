@@ -24,6 +24,9 @@
 #include <functional>
 #include <numeric>
 #include <utility>
+#include <cstdint>
+#include <iterator>
+#include <optional>
 
 #include "abstract/ops/primitive_infer_map.h"
 #include "utils/anf_utils.h"
@@ -31,6 +34,16 @@
 #include "common/graph_kernel/core/graph_kernel_utils.h"
 #include "common/graph_kernel/model/node.h"
 #include "backend/operator/ops_backend_infer_function.h"
+#include "abstract/abstract_value.h"
+#include "abstract/dshape.h"
+#include "base/base.h"
+#include "base/float16.h"
+#include "ir/dtype/container.h"
+#include "ir/dtype/tensor_type.h"
+#include "ir/dtype/type.h"
+#include "ir/primitive.h"
+#include "mindapi/base/shape_vector.h"
+#include "ops/primitive_c.h"
 
 namespace mindspore::graphkernel::inner {
 std::vector<int64_t> GetListInt(const ValuePtr &attr_value) {

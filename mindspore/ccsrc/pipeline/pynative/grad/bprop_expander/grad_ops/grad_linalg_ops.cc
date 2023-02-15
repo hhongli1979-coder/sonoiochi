@@ -14,10 +14,21 @@
  * limitations under the License.
  */
 
+#include <stdlib.h>
 #include <map>
+#include <cstdint>
+#include <memory>
+#include <utility>
+#include <vector>
+
 #include "pipeline/pynative/grad/bprop_expander/bprop_irbuilder.h"
-#include "pipeline/pynative/grad/bprop_expander/grad_ops/common_utils.h"
 #include "include/common/utils/utils.h"
+#include "expander/emitter.h"
+#include "expander/node.h"
+#include "ir/anf.h"
+#include "ir/dtype/number.h"
+#include "utils/convert_utils_base.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore::expander::bprop {
 NodePtr MatrixTranspose(const BpropIRBuilder *ib, const NodePtr &x) {

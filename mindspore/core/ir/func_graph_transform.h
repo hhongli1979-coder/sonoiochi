@@ -18,7 +18,11 @@
 
 #ifndef MINDSPORE_MINDSPORE_CORE_IR_FUNC_GRAPH_TRANSFORM_H_
 #define MINDSPORE_MINDSPORE_CORE_IR_FUNC_GRAPH_TRANSFORM_H_
+#include <memory>
+
 #include "ir/anf.h"
+#include "base/base.h"
+#include "mindapi/base/macros.h"
 
 namespace mindspore {
 // ANF transform class.

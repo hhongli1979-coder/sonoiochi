@@ -15,7 +15,13 @@
  */
 
 #include "runtime/device/kernel_runtime_manager.h"
+
+#include <exception>
+#include <type_traits>
+
 #include "utils/log_adapter.h"
+#include "runtime/device/kernel_runtime.h"
+#include "utils/ms_context.h"
 
 namespace mindspore {
 namespace device {

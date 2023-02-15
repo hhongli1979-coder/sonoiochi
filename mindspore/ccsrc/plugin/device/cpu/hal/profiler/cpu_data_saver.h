@@ -21,8 +21,12 @@
 #include <unordered_map>
 #include <string>
 #include <memory>
+
 #include "plugin/device/cpu/hal/profiler/cpu_profiling.h"
 #include "profiler/device/data_saver.h"
+#include "include/backend/visible.h"
+#include "ir/device_sync.h"
+
 namespace mindspore {
 namespace profiler {
 namespace cpu {

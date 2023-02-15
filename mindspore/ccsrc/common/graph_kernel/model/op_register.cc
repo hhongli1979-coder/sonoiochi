@@ -14,7 +14,9 @@
  * limitations under the License.
  */
 #include "common/graph_kernel/model/op_register.h"
+
 #include <memory>
+#include <type_traits>
 
 namespace mindspore::graphkernel::inner {
 namespace {

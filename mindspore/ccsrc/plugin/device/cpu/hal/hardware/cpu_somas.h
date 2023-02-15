@@ -17,10 +17,15 @@
 #ifndef MINDSPORE_CCSRC_plugin_DEVICE_CPU_HAL_HARDWARE_CPU_SOMAS_H__
 #define MINDSPORE_CCSRC_plugin_DEVICE_CPU_HAL_HARDWARE_CPU_SOMAS_H__
 
+#include <stddef.h>
 #include <string>
 #include <vector>
+
 #include "backend/common/somas/somas.h"
 #include "runtime/hardware/device_type.h"
+#include "backend/common/session/kernel_graph.h"
+#include "backend/common/somas/somas_tensor.h"
+#include "ir/device_sync.h"
 
 namespace mindspore {
 namespace device {

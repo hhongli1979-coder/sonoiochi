@@ -17,13 +17,24 @@
 #ifndef MINDSPORE_CCSRC_BACKEND_OPTIMIZER_GRAPH_KERNEL_TSA_ATOMIC_ADD_TO_FIRST_TENSOR_H_
 #define MINDSPORE_CCSRC_BACKEND_OPTIMIZER_GRAPH_KERNEL_TSA_ATOMIC_ADD_TO_FIRST_TENSOR_H_
 
+#include <stddef.h>
 #include <memory>
 #include <tuple>
 #include <utility>
 #include <vector>
+
 #include "backend/common/optimizer/optimizer.h"
 #include "common/graph_kernel/add_atomic_clean.h"
 #include "backend/common/session/kernel_graph.h"
+#include "base/base.h"
+#include "ir/anf.h"
+#include "ir/manager.h"
+
+namespace mindspore {
+namespace graphkernel {
+struct InplaceAssignerInfo;
+}  // namespace graphkernel
+}  // namespace mindspore
 
 namespace mindspore::graphkernel {
 /*

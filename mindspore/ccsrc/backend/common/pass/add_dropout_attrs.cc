@@ -16,12 +16,21 @@
 
 #include "backend/common/pass/add_dropout_attrs.h"
 
+#include <stdint.h>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "mindspore/core/ops/core_ops.h"
 #include "include/common/utils/anfalgo.h"
+#include "backend/common/optimizer/helper.h"
+#include "include/common/utils/utils.h"
+#include "ir/anf.h"
+#include "ir/func_graph.h"
+#include "ir/manager.h"
+#include "utils/compact_set.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace opt {

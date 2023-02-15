@@ -16,11 +16,15 @@
 
 #include "plugin/device/cpu/optimizer/insert_cast_cpu.h"
 
+#include <stddef.h>
 #include <memory>
 #include <string>
 #include <vector>
 #include <utility>
 #include <algorithm>
+#include <iterator>
+#include <type_traits>
+
 #include "backend/common/optimizer/helper.h"
 #include "kernel/kernel_build_info.h"
 #include "plugin/factory/ms_factory.h"
@@ -32,6 +36,26 @@
 #include "utils/ms_context.h"
 #include "kernel/common_utils.h"
 #include "mindspore/core/ops/core_ops.h"
+#include "abstract/abstract_value.h"
+#include "abstract/dshape.h"
+#include "base/base_ref.h"
+#include "include/robin_hood.h"
+#include "ir/anf.h"
+#include "ir/dtype.h"
+#include "ir/func_graph.h"
+#include "ir/graph_utils.h"
+#include "ir/manager.h"
+#include "ir/primitive.h"
+#include "ir/value.h"
+#include "kernel/kernel.h"
+#include "mindapi/base/type_id.h"
+#include "runtime/device/kernel_info.h"
+#include "thread/actor_threadpool.h"
+#include "utils/anf_utils.h"
+#include "utils/compact_set.h"
+#include "utils/convert_utils_base.h"
+#include "utils/log_adapter.h"
+#include "utils/trace_base.h"
 
 namespace mindspore {
 namespace opt {
