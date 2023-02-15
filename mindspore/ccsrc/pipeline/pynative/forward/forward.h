@@ -27,6 +27,7 @@
 #include "pipeline/pynative/forward/do_infer.h"
 #include "backend/graph_compiler/backend.h"
 #include "ir/cell.h"
+#include "runtime/pynative/async/async_queue.h"
 
 namespace mindspore {
 namespace pynative {
@@ -48,7 +49,19 @@ class ForwardExecutor {
   std::function<void(const FrontendOpRunInfoPtr &)> RunOpS = [this](auto &&PH1) {
     RunOpForward(std::forward<decltype(PH1)>(PH1));
   };
+
+  std::function<void(const FrontendOpRunInfoPtr &)> RunOpInfer = [this](auto &&PH1) {
+    RunOpCastAndInfer(std::forward<decltype(PH1)>(PH1));
+  };
+
+  std::function<void(const FrontendOpRunInfoPtr &)> RunOpSAsync = [this](auto &&PH1) {
+    RunOpForwardAsync(std::forward<decltype(PH1)>(PH1));
+  };
+
+  void RunOpCastAndInfer(const FrontendOpRunInfoPtr &op_run_info);
   void RunOpForward(const FrontendOpRunInfoPtr &op_run_info);
+  void RunOpForwardAsync(const FrontendOpRunInfoPtr &op_run_info);
+  void RunAsyncFunc(const FrontendOpRunInfoPtr &op_run_info);
   FrontendOpRunInfoPtr GenerateOpRunInfo(const py::args &args) const;
   void set_grad_executor(const GradExecutorPtr &grad_executor) { grad_executor_ = GradExecutorWeakPtr(grad_executor); }
   void ClearNodeAbsMap() const;
@@ -77,6 +90,9 @@ class ForwardExecutor {
     is_ms_function_compiling_ = is_ms_function_compiling;
   }
   std::string device_target() const;
+
+  void WorkerJoin() { forward_queue_->WorkerJoin(); }
+  void WaitForwardTask();
 
  private:
   GradExecutorPtr grad() const;
@@ -111,6 +127,7 @@ class ForwardExecutor {
   MindrtBackendMap mindrt_backends_;
   bool enable_async_ = false;
   mutable std::vector<PrimitivePyPtr> op_run_prim_py_list_;
+  AsyncQueuePtr forward_queue_;
 };
 }  // namespace pynative
 }  // namespace mindspore

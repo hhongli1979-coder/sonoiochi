@@ -25,6 +25,7 @@
 #include "include/common/utils/convert_utils_py.h"
 #include "include/common/debug/anf_ir_dump.h"
 #include "pipeline/jit/parse/data_converter.h"
+#include "include/common/utils/stub_tensor.h"
 
 namespace mindspore {
 namespace pynative {
@@ -283,6 +284,54 @@ void Common::ReplaceCNodeWithValueNode(const FuncGraphPtr &bprop_graph) {
   tr.Commit();
   bprop_graph->ClearUsedForwardNodes();
   PyNativeAlgo::Common::DumpGraphIR("replace_cnode_with_valuenode.ir", bprop_graph);
+}
+
+void Common::StubNodeToValue(const FrontendOpRunInfoPtr &op_run_info) {
+  MS_EXCEPTION_IF_NULL(op_run_info);
+  for (size_t i = 0; i < op_run_info->input_size; i++) {
+    const auto &v = op_run_info->input_value[i];
+    MS_EXCEPTION_IF_NULL(v);
+    if (v->isa<stub::StubNode>()) {
+      auto stub = v->cast<stub::StubNodePtr>();
+      MS_EXCEPTION_IF_NULL(stub);
+      op_run_info->input_value[i] = stub->WaitValue();
+    }
+  }
+}
+
+void Common::UpdateStubNodeValue(const FrontendOpRunInfoPtr &op_run_info) {
+  MS_EXCEPTION_IF_NULL(op_run_info);
+  auto &output_value = op_run_info->out_value;
+  MS_EXCEPTION_IF_NULL(output_value);
+  auto &stub_output = op_run_info->stub_output;
+  if (utils::isa<ValueSequence>(output_value)) {
+    if (!utils::isa<stub::SequenceNode>(stub_output)) {
+      MS_LOG(EXCEPTION) << "RunOp output is a " << output_value->ToAbstract() << ", but stub_output is " << stub_output->ToAbstract();
+    }
+
+    auto stub_sequence = utils::cast<stub::SequenceNodePtr>(stub_output);
+    auto value_tuple = utils::cast<ValueSequencePtr>(output_value);
+    MS_EXCEPTION_IF_NULL(value_tuple);
+    auto size = value_tuple->size();
+    const auto &stubs = stub_sequence->Elements();
+    if (stubs.size() != size) {
+      MS_LOG(EXCEPTION) << "Output value size " << size << " stub output size " << stubs.size();
+    }
+    for (size_t i = 0; i < size; ++i) {
+      const auto &value = value_tuple->value()[i];
+      MS_EXCEPTION_IF_NULL(value);
+      stubs[i]->SetValue(value);
+      MS_LOG(DEBUG) << "Update " << i << " output stub value:" << value->ToString();
+    }
+  } else if (utils::isa<tensor::Tensor>(output_value)) {
+    if (!utils::isa<stub::TensorNode>(stub_output)) {
+      MS_LOG(EXCEPTION) << "RunOp output is a " << output_value->ToAbstract() << ", but stub_output is " << stub_output->ToAbstract();
+    }
+    stub_output->SetValue(output_value);
+    MS_LOG(DEBUG) << "Update StubTensor value:" << output_value->ToString();
+  } else {
+    MS_LOG(INFO) << "Not update StubNode value:" << output_value->ToString();
+  }
 }
 
 std::string PyParser::GetIdByPyObj(const py::object &obj) {
@@ -740,7 +789,12 @@ void DataConvert::GetInputTensor(const FrontendOpRunInfoPtr &op_run_info, const 
       continue;
     }
     // Mark tensors, common tensor data : 0, weight param: 1, valuenode(float_, int_): 2
-    ConvertValueToTensor(op_run_info, input_object, index, op_prim);
+    if (utils::isa<stub::StubNode>(input_object)) {
+      auto real_value = utils::cast<stub::StubNodePtr>(input_object)->WaitValue();
+      ConvertValueToTensor(op_run_info, real_value, index, op_prim);
+    } else {
+      ConvertValueToTensor(op_run_info, input_object, index, op_prim);
+    }
     // -1 indicates input_object is not a dynInput
     if (op_prim->HasAttr(kAttrDynInputSizes)) {
       if (!MsContext::GetInstance()->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_SYNCHRONIZE)) {

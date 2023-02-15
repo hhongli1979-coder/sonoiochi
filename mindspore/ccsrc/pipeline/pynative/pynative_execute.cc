@@ -28,6 +28,7 @@
 #include "ir/cell.h"
 #include "abstract/utils.h"
 #include "include/common/utils/stub_tensor.h"
+#include "pybind_api/gil_scoped_long_running.h"
 
 namespace mindspore::pynative {
 std::shared_ptr<PyNativeExecutor> PyNativeExecutor::executor_ = nullptr;
@@ -95,7 +96,8 @@ py::object PyNativeExecutor::RunOpAsync(const py::args &args) const {
   const auto &adapter = prim.cast<PrimitivePyAdapterPtr>();
   auto run_args = py::make_tuple(prim, adapter->name(), input_args);
   FrontendOpRunInfoPtr op_run_info = forward_executor()->GenerateOpRunInfo(run_args);
-  PyNativeExecutorTry(forward_executor()->RunOpS, op_run_info);
+
+  PyNativeExecutorTry(forward_executor()->RunOpInfer, op_run_info);
   // 1. get top_type from Primitive::PredictOutputType
   auto top_type = op_run_info->base_op_run_info.abstract->BuildType();
   // 2. if predict failed(kAnyType), return after infer(half-asynchronous) or run(synchronous mode)
@@ -109,6 +111,10 @@ py::object PyNativeExecutor::RunOpAsync(const py::args &args) const {
   stub::StubNodePtr stub = node.second;
   stub->SetAbstract(op_run_info->base_op_run_info.abstract);
   stub->SetValue(op_run_info->out_value);
+
+  op_run_info->stub_output = stub;
+  PyNativeExecutorTry(forward_executor()->RunOpSAsync, op_run_info);
+
   // 5. return stub node
   return node.first;
 }
