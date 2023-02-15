@@ -49,6 +49,7 @@ bool AscendGeExecutorPlugin::Register() {
     return true;
   }
   auto ret = DLSoPath({"libmindspore-lite.so", "_c_lite"}, kAscendGePluginSoName, &plugin_path_);
+  MS_LOG(ERROR) << "plugin_path_: " << plugin_path_;
   if (ret != kSuccess) {
     MS_LOG(ERROR) << "Get real path of " << kAscendGePluginSoName << " failed.";
     return false;

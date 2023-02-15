@@ -56,6 +56,7 @@ Status TensorRTExecutorPlugin::TryRegister() {
   }
   std::string plugin_path;
   auto ret = DLSoPath({"libmindspore-lite.so", "_c_lite"}, kTensorRtPluginSoName, &plugin_path);
+  MS_LOG(ERROR) << "plugin_path: " << plugin_path;
   if (ret != kSuccess) {
     return {kLiteError, std::string("Get real path of ") + kTensorRtPluginSoName + " failed."};
   }
