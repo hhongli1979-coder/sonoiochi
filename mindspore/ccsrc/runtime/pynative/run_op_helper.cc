@@ -652,6 +652,7 @@ void ReleaseKernelResource(const KernelGraphPtr &graph) {
 // Determine the address of the graph and do not change the address in subsequent executions
 void UpdateDeviceAddress(const KernelGraphPtr &graph, const std::vector<tensor::TensorPtr> &tensors_without_value_mask,
                          const device::DeviceContext *device_context) {
+  device_context->device_res_manager_->SyncAllStreams();
   MS_EXCEPTION_IF_NULL(graph);
   MS_LOG(DEBUG) << "Start";
   const auto &input_nodes = graph->input_nodes();

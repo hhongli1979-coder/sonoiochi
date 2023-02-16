@@ -30,6 +30,8 @@
 #include "include/common/utils/stub_tensor.h"
 #include "pybind_api/gil_scoped_long_running.h"
 #include "ops/base_operator.h"
+#include "frontend/operator/ops_front_infer_function.h"
+#include "backend/operator/ops_backend_infer_function.h"
 
 namespace mindspore::pynative {
 std::shared_ptr<PyNativeExecutor> PyNativeExecutor::executor_ = nullptr;
@@ -108,6 +110,17 @@ BaseOperatorPtr CreateBaseOperator(const std::string &op_name) {
 }
 }  // namespace
 
+bool PyNativeExecutor::EnableAsync(const FrontendOpRunInfoPtr &op_run_info) const {
+  return !forward_executor()->IsVmOp(op_run_info->base_op_run_info.op_name) &&
+         (abstract::GetFrontendPrimitiveInferImpl(op_run_info->op_prim).has_value() ||
+          abstract::GetBackendPrimitiveInferImpl(op_run_info->op_prim).has_value());
+}
+
+void PyNativeExecutor::StoreAsyncStatus(const FrontendOpRunInfoPtr &op_run_info) const {
+  op_run_info->async_status.disable_mix_precision =
+    (forward_executor()->IsFirstCell() || forward_executor()->CellNotSetMixedPrecision(op_run_info));
+}
+
 py::object PyNativeExecutor::RunOpAsync(const py::args &args) const {
   if (args.size() != static_cast<size_t>(AsyncRunOpArgsEnum::PY_ARGS_NUM)) {
     MS_LOG(EXCEPTION) << "Two args are needed by RunOp";
@@ -118,7 +131,6 @@ py::object PyNativeExecutor::RunOpAsync(const py::args &args) const {
   auto run_args = py::make_tuple(prim, adapter->name(), input_args);
   FrontendOpRunInfoPtr op_run_info = forward_executor()->GenerateOpRunInfo(run_args);
 
-  PyNativeExecutorTry(forward_executor()->RunOpInfer, op_run_info);
   // 1. get top_type from Primitive::PredictOutputType
   auto base_op = CreateBaseOperator(adapter->name());
   TypePtr top_type;
@@ -135,6 +147,11 @@ py::object PyNativeExecutor::RunOpAsync(const py::args &args) const {
   }
   // 2. if predict failed(kAnyType), return after infer(half-asynchronous) or run(synchronous mode)
   if (top_type == kAnyType) {
+    // Wait for async task finish
+    forward_executor()->WaitForwardTask();
+    PyNativeAlgo::Common::StubNodeToValue(op_run_info);
+    // RunOp sync
+    PyNativeExecutorTry(forward_executor()->RunOpS, op_run_info);
     auto ret = PyNativeAlgo::DataConvert::ValueToPyObj(op_run_info->out_value);
     return py::make_tuple(static_cast<int>(stub::StubNode::IMMEDIATE), ret);
   }
@@ -142,11 +159,22 @@ py::object PyNativeExecutor::RunOpAsync(const py::args &args) const {
   auto node = stub::MakeTopNode(top_type);
   // 4. set abstract and value in asynchronous thread after infer and run
   stub::StubNodePtr stub = node.second;
-  stub->SetAbstract(op_run_info->base_op_run_info.abstract);
-  stub->SetValue(op_run_info->out_value);
 
-  op_run_info->stub_output = stub;
-  PyNativeExecutorTry(forward_executor()->RunOpSAsync, op_run_info);
+  StoreAsyncStatus(op_run_info);
+
+  if (!EnableAsync(op_run_info)) {
+    // Wait for async task finish
+    forward_executor()->WaitForwardTask();
+    PyNativeAlgo::Common::StubNodeToValue(op_run_info);
+    // RunOp sync
+    PyNativeExecutorTry(forward_executor()->RunOpS, op_run_info);
+    stub->SetAbstract(op_run_info->base_op_run_info.abstract);
+    stub->SetValue(op_run_info->out_value);
+  } else {
+    op_run_info->op_prim = std::make_shared<Primitive>(*op_run_info->op_prim);
+    op_run_info->stub_output = stub;
+    PyNativeExecutorTry(forward_executor()->RunOpSAsync, op_run_info);
+  }
 
   // 5. return stub node
   return node.first;
@@ -154,6 +182,7 @@ py::object PyNativeExecutor::RunOpAsync(const py::args &args) const {
 
 py::object PyNativeExecutor::RealRunOp(const py::args &args) const {
   FrontendOpRunInfoPtr op_run_info = forward_executor()->GenerateOpRunInfo(args);
+  StoreAsyncStatus(op_run_info);
   PyNativeExecutorTry(forward_executor()->RunOpS, op_run_info);
   if (PyGILState_Check() == 0) {
     py::gil_scoped_acquire acquire;

@@ -93,6 +93,7 @@ class ForwardExecutor {
 
   void WorkerJoin() { forward_queue_->WorkerJoin(); }
   void WaitForwardTask();
+  bool IsVmOp(const std::string &op_name) const;
 
  private:
   GradExecutorPtr grad() const;
@@ -126,7 +127,7 @@ class ForwardExecutor {
   InferOperationPtr infer_operation_;
   MindrtBackendMap mindrt_backends_;
   bool enable_async_ = false;
-  mutable std::vector<PrimitivePyPtr> op_run_prim_py_list_;
+  mutable std::vector<PrimitivePtr> op_run_prim_py_list_;
   AsyncQueuePtr forward_queue_;
 };
 }  // namespace pynative

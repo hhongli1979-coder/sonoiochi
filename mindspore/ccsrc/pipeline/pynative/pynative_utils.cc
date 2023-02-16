@@ -34,11 +34,7 @@ namespace {
 void ClonePrim(const FrontendOpRunInfoPtr &op_run_info) {
   // Clone a new prim
   MS_EXCEPTION_IF_NULL(op_run_info);
-  op_run_info->op_prim = std::make_shared<PrimitivePy>(*(op_run_info->op_prim));
-  MS_EXCEPTION_IF_NULL(op_run_info->op_prim->adapter());
-  if (op_run_info->op_prim->adapter()->attached_primitive() == nullptr) {
-    op_run_info->op_prim->adapter()->set_attached_primitive(op_run_info->op_prim);
-  }
+  op_run_info->op_prim = std::make_shared<Primitive>(*op_run_info->op_prim);
 }
 
 std::string GetObjIdFromPython(const py::handle &obj) {
@@ -286,51 +282,34 @@ void Common::ReplaceCNodeWithValueNode(const FuncGraphPtr &bprop_graph) {
   PyNativeAlgo::Common::DumpGraphIR("replace_cnode_with_valuenode.ir", bprop_graph);
 }
 
-void Common::StubNodeToValue(const FrontendOpRunInfoPtr &op_run_info) {
-  MS_EXCEPTION_IF_NULL(op_run_info);
-  for (size_t i = 0; i < op_run_info->input_size; i++) {
-    const auto &v = op_run_info->input_value[i];
-    MS_EXCEPTION_IF_NULL(v);
-    if (v->isa<stub::StubNode>()) {
-      auto stub = v->cast<stub::StubNodePtr>();
-      MS_EXCEPTION_IF_NULL(stub);
-      op_run_info->input_value[i] = stub->WaitValue();
+ValuePtr StubNodeToValueInner(const ValuePtr &v) {
+  MS_EXCEPTION_IF_NULL(v);
+  if (utils::isa<stub::StubNode>(v)) {
+    auto stub = utils::cast<stub::StubNodePtr>(v);
+    return stub->WaitValue();
+  } else if (utils::isa<ValueSequence>(v)) {
+    const auto &value_seq = utils::cast<ValueSequencePtr>(v);
+    const auto &values = value_seq->value();
+    ValuePtrList value_list;
+    for (auto &value : values) {
+      value_list.emplace_back(StubNodeToValueInner(value));
     }
+    if (utils::isa<ValueTuple>(v)) {
+      return std::make_shared<ValueTuple>(value_list);
+    } else if (utils::isa<ValueList>(v)) {
+      return std::make_shared<ValueList>(value_list);
+    } else {
+      MS_LOG(EXCEPTION) << "Not support ValueSequence " << v->ToString();
+    }
+  } else {
+    return v;
   }
 }
 
-void Common::UpdateStubNodeValue(const FrontendOpRunInfoPtr &op_run_info) {
+void Common::StubNodeToValue(const FrontendOpRunInfoPtr &op_run_info) {
   MS_EXCEPTION_IF_NULL(op_run_info);
-  auto &output_value = op_run_info->out_value;
-  MS_EXCEPTION_IF_NULL(output_value);
-  auto &stub_output = op_run_info->stub_output;
-  if (utils::isa<ValueSequence>(output_value)) {
-    if (!utils::isa<stub::SequenceNode>(stub_output)) {
-      MS_LOG(EXCEPTION) << "RunOp output is a " << output_value->ToAbstract() << ", but stub_output is " << stub_output->ToAbstract();
-    }
-
-    auto stub_sequence = utils::cast<stub::SequenceNodePtr>(stub_output);
-    auto value_tuple = utils::cast<ValueSequencePtr>(output_value);
-    MS_EXCEPTION_IF_NULL(value_tuple);
-    auto size = value_tuple->size();
-    const auto &stubs = stub_sequence->Elements();
-    if (stubs.size() != size) {
-      MS_LOG(EXCEPTION) << "Output value size " << size << " stub output size " << stubs.size();
-    }
-    for (size_t i = 0; i < size; ++i) {
-      const auto &value = value_tuple->value()[i];
-      MS_EXCEPTION_IF_NULL(value);
-      stubs[i]->SetValue(value);
-      MS_LOG(DEBUG) << "Update " << i << " output stub value:" << value->ToString();
-    }
-  } else if (utils::isa<tensor::Tensor>(output_value)) {
-    if (!utils::isa<stub::TensorNode>(stub_output)) {
-      MS_LOG(EXCEPTION) << "RunOp output is a " << output_value->ToAbstract() << ", but stub_output is " << stub_output->ToAbstract();
-    }
-    stub_output->SetValue(output_value);
-    MS_LOG(DEBUG) << "Update StubTensor value:" << output_value->ToString();
-  } else {
-    MS_LOG(INFO) << "Not update StubNode value:" << output_value->ToString();
+  for (size_t i = 0; i < op_run_info->input_size; i++) {
+    op_run_info->input_value[i] = StubNodeToValueInner(op_run_info->input_value[i]);
   }
 }
 
@@ -391,6 +370,7 @@ void PyParser::SetPrim(const FrontendOpRunInfoPtr &op_run_info, const py::object
     MS_LOG(EXCEPTION) << "Pyobj is empty";
   }
   op_run_info->op_prim = prim;
+  op_run_info->signatures = prim->signatures();
 }
 
 void PyParser::ParseOpInputByPythonObj(const FrontendOpRunInfoPtr &op_run_info, const py::list &op_inputs) {
@@ -789,12 +769,7 @@ void DataConvert::GetInputTensor(const FrontendOpRunInfoPtr &op_run_info, const 
       continue;
     }
     // Mark tensors, common tensor data : 0, weight param: 1, valuenode(float_, int_): 2
-    if (utils::isa<stub::StubNode>(input_object)) {
-      auto real_value = utils::cast<stub::StubNodePtr>(input_object)->WaitValue();
-      ConvertValueToTensor(op_run_info, real_value, index, op_prim);
-    } else {
-      ConvertValueToTensor(op_run_info, input_object, index, op_prim);
-    }
+    ConvertValueToTensor(op_run_info, input_object, index, op_prim);
     // -1 indicates input_object is not a dynInput
     if (op_prim->HasAttr(kAttrDynInputSizes)) {
       if (!MsContext::GetInstance()->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_SYNCHRONIZE)) {

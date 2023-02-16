@@ -92,7 +92,7 @@ AbstractBasePtr StubNode::WaitAbstract() {
     } else {
       wait_flag_.store(true);
       std::unique_lock<std::mutex> lock(stub_mutex_);
-      stub_cond_var_.wait(lock, [this] { return abstract_.get() == nullptr; });
+      stub_cond_var_.wait(lock, [this] { return abstract_.get() != nullptr; });
       wait_flag_.store(false);
     }
   }
@@ -107,7 +107,7 @@ ValuePtr StubNode::WaitValue() {
     } else {
       wait_flag_.store(true);
       std::unique_lock<std::mutex> lock(stub_mutex_);
-      stub_cond_var_.wait(lock, [this] { return value_.get() == nullptr; });
+      stub_cond_var_.wait(lock, [this] { return value_.get() != nullptr; });
       wait_flag_.store(false);
     }
   }
