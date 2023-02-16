@@ -21,6 +21,7 @@
 #include "tools/converter/adapter/acl/common/utils.h"
 #include "tools/optimizer/common/gllo_utils.h"
 #include "tools/converter/quantizer/quant_param_holder.h"
+#include "tools/converter/quantizer/quantize_util.h"
 #include "ops/batch_matmul.h"
 #include "ops/op_name.h"
 #include "ops/op_utils.h"
@@ -61,6 +62,21 @@ STATUS MatMulFusionMapper::Mapper(const CNodePtr &cnode) {
   return RET_OK;
 }
 
+void TransposeDim2Fp32(const float *in_data, float *out_data, const int *strides, int *out_strides, const int *perm,
+                       const int *output_shape) {
+  const int stride0 = strides[perm[0]];
+  const int stride1 = strides[perm[1]];
+  const int output0 = output_shape[0];
+  const int output1 = output_shape[1];
+  for (int i = 0; i < output0; ++i) {
+    int out_stride0_i = i * output1;
+    int stride0_i = i * 1 * stride0;
+    for (int j = 0; j < output1; ++j) {
+      out_data[out_stride0_i + j] = in_data[stride0_i + j * stride1];
+    }
+  }
+}
+
 STATUS MatMulFusionMapper::QuantMapper(const CNodePtr &cnode) {
   ValueNodePtr value_node = nullptr;
   PrimitivePtr src_prim = nullptr;
@@ -78,6 +94,18 @@ STATUS MatMulFusionMapper::QuantMapper(const CNodePtr &cnode) {
   }
   if (transpose_b != nullptr) {
     dst_prim->AddAttr("transpose_x2", transpose_b);
+    if (GetValue<bool>(transpose_b)) {
+      dst_prim->AddAttr("transpose_x2", MakeValue(false));
+      ParameterPtr param_node;
+      tensor::TensorPtr tensor_info;
+      quant::GetParameterAndTensor(cnode->input(2), &param_node, &tensor_info);
+      auto transfer_shape = {tensor_info->shape_c()[1], tensor_info->shape_c()[0]};
+      tensor_info->set_shape(transfer_shape);
+      MS_LOG(ERROR) << "===========" << cnode->input(2)->fullname_with_scope() << " shape is " << tensor_info->shape_c()
+                    << "=========";
+      auto abstract = param_node->abstract();
+      abstract->set_shape(std::make_shared<abstract::Shape>(transfer_shape));
+    }
   }
   if (MoveAttrMap(cnode, dst_prim) != RET_OK) {
     MS_LOG(ERROR) << "MatMulFusion mapper failed.";

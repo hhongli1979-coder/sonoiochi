@@ -742,6 +742,9 @@ int FullQuantQuantizer::DoQuantize(FuncGraphPtr func_graph) {
       return RET_ERROR;
     }
   }
+  for (auto node : func_graph->GetOrderedCnodes()) {
+    MS_LOG(ERROR) << node->type_name() << ":" << node->fullname_with_scope();
+  }
   return RET_OK;
 }
 }  // namespace mindspore::lite::quant
