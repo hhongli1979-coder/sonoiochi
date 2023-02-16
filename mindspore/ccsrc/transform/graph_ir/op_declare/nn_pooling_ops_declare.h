@@ -89,5 +89,8 @@ DECLARE_OP_USE_OUTPUT(Dilation2DBackpropFilter)
 
 DECLARE_OP_ADAPTER(Dilation2DBackpropInput)
 DECLARE_OP_USE_OUTPUT(Dilation2DBackpropInput)
+
+DECLARE_OP_ADAPTER(Dilation2D)
+DECLARE_OP_USE_OUTPUT(Dilation2D)
 }  // namespace mindspore::transform
 #endif  // MINDSPORE_CCSRC_TRANSFORM_GRAPH_IR_OP_DECLARE_NN_POOLING_OPS_DECLARE_H_
