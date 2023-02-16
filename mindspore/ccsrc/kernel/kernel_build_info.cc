@@ -53,6 +53,15 @@ std::string KernelTypeLabel(const KernelType &kernel_type) {
   return trans_map[kernel_type];
 }
 
+std::string OpTypeLabel(const OpType &op_type) {
+  std::unordered_map<OpType, std::string> trans_map{
+    {OpType::UNKNOWN_OP_TYPE, "UNKNOWN_OP_TYPE"}, {OpType::DYNAMIC, "DYNAMIC"}, {OpType::SKIP, "SKIP"}};
+  if (trans_map.find(op_type) == trans_map.end()) {
+    return "UNKNOWN_OP_TYPE";
+  }
+  return trans_map[op_type];
+}
+
 std::string KernelBuildInfo::GetInputFormat(size_t input_index) const {
   if (input_index >= inputs_format_.size()) {
     MS_LOG(ERROR) << "The index [" << input_index << "] is exceed the number of input node";
@@ -86,22 +95,36 @@ TypeId KernelBuildInfo::GetOutputDeviceType(size_t output_index) const {
 }
 
 KernelObjectType KernelBuildInfo::GetInputKernelObjectType(size_t input_index) const {
+  if (inputs_kernel_object_type_.empty()) {
+    return KernelObjectType::UNKNOWN_TYPE;
+  }
   if (input_index >= inputs_kernel_object_type_.size()) {
-#ifdef ENABLE_TUPLE_UNFOLD
-    MS_LOG(DEBUG) << "The input index [" << input_index
-                  << "] is exceed the number of input:" << inputs_kernel_object_type_.size();
-#endif
+    bool has_tuple_unfold =
+      std::any_of(inputs_kernel_object_type_.begin(), inputs_kernel_object_type_.end(),
+                  [](const KernelObjectType &obj_type) { return obj_type == KernelObjectType::TUPLE_UNFOLD; });
+    // tuple unfold may correspond to many formats or dtypes
+    if (!has_tuple_unfold) {
+      MS_LOG(ERROR) << "The input index [" << input_index
+                    << "] is exceed the number of input:" << inputs_kernel_object_type_.size();
+    }
     return KernelObjectType::UNKNOWN_TYPE;
   }
   return inputs_kernel_object_type_[input_index];
 }
 
 KernelObjectType KernelBuildInfo::GetOutputKernelObjectType(size_t output_index) const {
+  if (outputs_kernel_object_type_.empty()) {
+    return KernelObjectType::UNKNOWN_TYPE;
+  }
   if (output_index >= outputs_kernel_object_type_.size()) {
-#ifdef ENABLE_TUPLE_UNFOLD
-    MS_LOG(DEBUG) << "The output index [" << output_index
-                  << "] is exceed the number of output:" << outputs_kernel_object_type_.size();
-#endif
+    bool has_tuple_unfold =
+      std::any_of(outputs_kernel_object_type_.begin(), outputs_kernel_object_type_.end(),
+                  [](const KernelObjectType &obj_type) { return obj_type == KernelObjectType::TUPLE_UNFOLD; });
+    // tuple unfold may correspond to many formats or dtypes
+    if (!has_tuple_unfold) {
+      MS_LOG(ERROR) << "The output index [" << output_index
+                    << "] is exceed the number of output:" << outputs_kernel_object_type_.size();
+    }
     return KernelObjectType::UNKNOWN_TYPE;
   }
   return outputs_kernel_object_type_[output_index];
@@ -124,6 +147,8 @@ const std::vector<KernelObjectType> &KernelBuildInfo::GetAllOutputKernelObjectTy
 const std::vector<KernelObjectType> &KernelBuildInfo::GetAllInputKernelObjectTypes() const {
   return inputs_kernel_object_type_;
 }
+
+void KernelBuildInfo::SetOpType(const OpType &op_type) { op_type_ = op_type; }
 
 void KernelBuildInfo::SetOutputsKernelObjectType(const std::vector<KernelObjectType> &outputs_kernel_object_type) {
   outputs_kernel_object_type_ = outputs_kernel_object_type;
@@ -227,6 +252,7 @@ std::string KernelBuildInfo::ToString() const {
     output_buffer << KernelObjectTypeLabel(output_object_types[index]);
   }
   output_buffer << "], kernel_type: " << KernelTypeLabel(kernel_type());
+  output_buffer << ", op_type: " << OpTypeLabel(op_type());
   output_buffer << ")";
   return output_buffer.str();
 }
@@ -259,6 +285,11 @@ bool KernelBuildInfo::operator!=(const KernelBuildInfo &other) const { return !(
 void KernelBuildInfo::KernelBuildInfoBuilder::SetKernelType(const KernelType &kernel_type) {
   MS_EXCEPTION_IF_NULL(kernel_build_info_);
   kernel_build_info_->kernel_type_ = kernel_type;
+}
+
+void KernelBuildInfo::KernelBuildInfoBuilder::SetOpType(const OpType &op_type) {
+  MS_EXCEPTION_IF_NULL(kernel_build_info_);
+  kernel_build_info_->op_type_ = op_type;
 }
 
 void KernelBuildInfo::KernelBuildInfoBuilder::SetOriginDataFormat(const std::string &origin_data_format) {

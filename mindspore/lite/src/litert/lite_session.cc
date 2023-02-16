@@ -53,6 +53,9 @@
 #if SUPPORT_NNAPI
 #include "src/litert/delegate/nnapi/nnapi_delegate.h"
 #endif
+#ifdef ENABLE_COREML
+#include "src/litert/delegate/coreml/coreml_delegate.h"
+#endif
 #include "src/litert/runtime_convert.h"
 #include "extendrt/mindir_loader/model_loader.h"
 #ifndef __ANDROID__
@@ -584,7 +587,8 @@ int LiteSession::CompileGraph(Model *model) {
 
   // scheduler kernels
   Scheduler scheduler(context_.get(), ms_context_, model, &tensors_, &inputs_, &outputs_, is_train_session_,
-                      &is_infershape_, &is_control_flow_, execution_plan_, delegate_, delegate_device_type_);
+                      &is_infershape_, &is_control_flow_, &infer_along_running_, execution_plan_, delegate_,
+                      delegate_device_type_);
   scheduler.SetupSchedulerCb(std::move(sched_cb_));
   scheduler.SetConfig(config_info_);
   ret = scheduler.Schedule(&kernels_);
@@ -593,6 +597,7 @@ int LiteSession::CompileGraph(Model *model) {
     is_running_.store(false);
     return ret;
   }
+  infer_along_running_ = infer_along_running_ && !is_control_flow_ && !is_train_session_;
   InitGraphInOutTensorsMap(model);
 
   non_tail_call_kernels_ = scheduler.NonTailCallNodes();
@@ -625,7 +630,10 @@ int LiteSession::CompileGraph(Model *model) {
     is_running_.store(false);
     return ret;
   }
-
+  infer_along_running_ = infer_along_running_ && !is_control_flow_ && !is_train_session_;
+  if (infer_along_running_) {
+    this->context_->set_infer_checker(InferCheckerAll);
+  }
   is_running_.store(false);
   return RET_OK;
 }
@@ -753,6 +761,7 @@ int LiteSession::RunGraph(const KernelCallBack &before, const KernelCallBack &af
     MS_LOG(ERROR) << "Not support multi-threading";
     return RET_ERROR;
   }
+  ParallelThreadPoolManager::GetInstance()->ActivatePool(runner_id_, worker_id_);
   STATUS ret = CheckTensorsInvalid(inputs_);
   if (MS_UNLIKELY(ret != RET_OK)) {
     is_running_.store(false);
@@ -770,8 +779,46 @@ int LiteSession::RunGraph(const KernelCallBack &before, const KernelCallBack &af
   if (MS_UNLIKELY(ret != RET_OK)) {
     MS_LOG(ERROR) << "RunGraph failed : " << ret;
   }
+  if (infer_along_running_) {
+    this->context_->set_infer_checker(InferCheckerInput);
+    for (auto input : inputs_) {
+      input->set_shape_changed(false);
+    }
+  }
+  ParallelThreadPoolManager::GetInstance()->SetFreePool(runner_id_, worker_id_);
   is_running_.store(false);
   return ret;
+}
+
+int LiteSession::InitSharedThreadPool() {
+  int workers_num = -1;
+  int remaining_thread_num = -1;
+  int thread_num_limit = -1;
+  bool enable_shared_pool = false;
+  if (config_info_ != nullptr) {
+    auto runner_info_item = config_info_->find(kInnerModelParallelRunnerSection);
+    if (runner_info_item != config_info_->end()) {
+      auto item_runner = runner_info_item->second.find(kInnerRunnerIDKey);
+      if (item_runner != runner_info_item->second.end()) {
+        runner_id_ = runner_info_item->second.at(kInnerRunnerIDKey);
+      }
+      auto shared_pool_item = runner_info_item->second.find(kEnableSharedThreadPoolKey);
+      if (shared_pool_item != runner_info_item->second.end() &&
+          runner_info_item->second.at(kEnableSharedThreadPoolKey) == "true") {
+        workers_num = std::atoi(runner_info_item->second.at(kInnerWorkerNumKey).c_str());
+        remaining_thread_num = std::atoi(runner_info_item->second.at(kThreadNumRemainingPerWorkerKey).c_str());
+        thread_num_limit = std::atoi(runner_info_item->second.at(kThreadNumLimitPerWorkerKey).c_str());
+        worker_id_ = std::atoi(runner_info_item->second.at(kInnerModelIDKey).c_str());
+        enable_shared_pool = true;
+      }
+    }
+  }
+  MS_LOG(INFO) << "runner id: " << runner_id_ << "  enable_shared_pool: " << enable_shared_pool
+               << "  workers_num: " << workers_num << "  thread_num_limit: " << thread_num_limit
+               << "  remaining_thread_num: " << remaining_thread_num;
+  ParallelThreadPoolManager::GetInstance()->Init(enable_shared_pool, runner_id_, workers_num, remaining_thread_num,
+                                                 thread_num_limit);
+  return RET_OK;
 }
 
 int LiteSession::ContextInit(const std::shared_ptr<InnerContext> &context) {
@@ -780,17 +827,7 @@ int LiteSession::ContextInit(const std::shared_ptr<InnerContext> &context) {
     return RET_NULL_PTR;
   }
   this->context_ = context;
-  std::string runner_id;
-  if (config_info_ != nullptr) {
-    auto it_id = config_info_->find(kInnerModelParallelRunnerSection);
-    if (it_id != config_info_->end()) {
-      auto item_runner = it_id->second.find(kInnerRunnerIDKey);
-      if (item_runner != it_id->second.end()) {
-        runner_id = it_id->second.at(kInnerRunnerIDKey);
-      }
-    }
-  }
-  context_->SetBindRunnerId(runner_id);
+  context_->SetBindRunnerId(runner_id_);
   auto ret = this->context_->Init();
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Init Context failed";
@@ -808,8 +845,8 @@ int LiteSession::ContextInit(const std::shared_ptr<InnerContext> &context) {
   context_->thread_pool_->SetMinSpinCount(kDefaulLiteIosSpinCount);
 #endif
 
-  if (context_->inter_op_parallel_num_ > 1 && !runner_id.empty() &&
-      ParallelThreadPoolManager::GetInstance()->GetEnableSharedThreadPool(runner_id)) {
+  if (context_->inter_op_parallel_num_ > 1 && !runner_id_.empty() &&
+      ParallelThreadPoolManager::GetInstance()->GetEnableSharedThreadPool(runner_id_)) {
     MS_LOG(INFO) << "Enable subgraph parallelism and enable thread pool sharing";
     ParallelThreadPoolManager::GetInstance()->BindPoolToRunner(context_->thread_pool_, config_info_);
   }
@@ -916,6 +953,18 @@ int LiteSession::CreateNNAPIDelegate() {
   return RET_OK;
 }
 
+int LiteSession::CreateCoreMLDelegate() {
+#ifdef ENABLE_COREML
+  delegate_ = std::make_shared<CoreMLDelegate>();
+  if (delegate_ == nullptr) {
+    MS_LOG(ERROR) << "New delegate_ failed";
+    return RET_ERROR;
+  }
+  this->context_->delegate = delegate_;
+#endif
+  return RET_OK;
+}
+
 int LiteSession::DelegateInit() {
 #ifndef DELEGATE_CLIP
   int ret = RET_OK;
@@ -926,6 +975,9 @@ int LiteSession::DelegateInit() {
     switch (context_->delegate_mode_) {
       case kNNAPI:
         ret = CreateNNAPIDelegate();
+        break;
+      case kCoreML:
+        ret = CreateCoreMLDelegate();
         break;
       default:
         MS_LOG(ERROR) << "Unsupported built-in delegate mode: " << context_->delegate_mode_;
@@ -971,6 +1023,12 @@ int LiteSession::Init(const std::shared_ptr<InnerContext> &context) {
     return RET_NOT_SUPPORT;
   }
 
+  auto status = InitSharedThreadPool();
+  if (status != RET_OK) {
+    MS_LOG(ERROR) << "init Shared thread pool failed";
+    is_running_.store(false);
+    return status;
+  }
   auto ret = ContextInit(context);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Init Context failed";
@@ -1066,6 +1124,7 @@ LiteSession::~LiteSession() {
 #endif
   delete ms_context_;
   ms_context_ = nullptr;
+  ParallelThreadPoolManager::GetInstance()->ResetParallelThreadPoolManager(runner_id_);
   lite::PackWeightManager::GetInstance()->FreePackWeight(runner_id_, model_id_);
   if (model_ != nullptr && is_shared_weight_) {
     model_->buf = nullptr;
@@ -1140,6 +1199,9 @@ int LiteSession::ResizeInputs(const std::vector<mindspore::lite::Tensor *> &inpu
       return RET_PARAM_INVALID;
     }
     inputs_[i]->FreeData();
+    if (infer_along_running_ && !inputs_[i]->get_shape_changed()) {
+      inputs_[i]->set_shape_changed(dims[i] != inputs_[i]->shape());
+    }
     inputs_[i]->set_shape(dims[i]);
   }
   if (!is_train_session_) {
@@ -1152,6 +1214,7 @@ void LiteSession::ResetInputsShape(const std::vector<std::vector<int>> &dims) {
   for (size_t i = 0; i < inputs_.size(); ++i) {
     inputs_[i]->FreeData();
     inputs_[i]->set_shape(dims[i]);
+    inputs_[i]->set_shape_changed(false);
   }
 }
 
@@ -1283,6 +1346,15 @@ int LiteSession::Resize(const std::vector<mindspore::lite::Tensor *> &inputs,
     is_running_.store(false);
     return ret;
   }
+  ret = UpdateInputShapeMap();
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "update input shape map failed.";
+    return RET_ERROR;
+  }
+  if (infer_along_running_) {
+    is_running_.store(false);
+    return ret;
+  }
 
   ret = ReSizeKernels(kernels_, isolate_input_map_);
   if (ret != RET_OK) {
@@ -1308,11 +1380,6 @@ int LiteSession::Resize(const std::vector<mindspore::lite::Tensor *> &inputs,
   }
 
   is_running_.store(false);
-  ret = UpdateInputShapeMap();
-  if (ret != RET_OK) {
-    MS_LOG(ERROR) << "update input shape map failed.";
-    return RET_ERROR;
-  }
   return RET_OK;
 }
 
@@ -1696,6 +1763,8 @@ const char *lite::LiteSession::LoadModelByPath(const std::string &file, mindspor
   char *lite_buf = nullptr;
   auto buf_model_type = LoadModelByBuff(model_buf, buf_size, &lite_buf, size, model_type);
   if (buf_model_type == mindspore::ModelType::kUnknownType || lite_buf == nullptr) {
+    delete[] model_buf;
+    model_buf = nullptr;
     return nullptr;
   }
 

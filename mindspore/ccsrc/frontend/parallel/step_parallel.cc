@@ -911,7 +911,7 @@ void InsertVirtualOutput(const FuncGraphPtr &root, const std::vector<AnfNodePtr>
     }
   } else {
     Shapes shape_outputs = GetNodeShape(out_node);
-    if (shape_outputs[0].empty()) {
+    if (shape_outputs[0].empty() || out_node->isa<Parameter>()) {
       return;
     }
     auto node_input = CreateInput(op, out_node, VIRTUAL_OUTPUT);
@@ -973,8 +973,8 @@ static bool CheckInsertMirrorOps(const MirrorOps &mirror_ops, const CNodePtr &no
   }
 
   if (mirror_ops.size() != node_size - 1) {
-    MS_LOG(EXCEPTION) << "Mirrorops's size is wrong! mirror_ops size is " << mirror_ops.size() << ", node_size is "
-                      << (node_size - 1);
+    MS_LOG(EXCEPTION) << "For " << node->fullname_with_scope() << ", the Mirrorops's size is wrong! mirror_ops size is "
+                      << mirror_ops.size() << ", node_size is " << (node_size - 1);
   }
   return true;
 }

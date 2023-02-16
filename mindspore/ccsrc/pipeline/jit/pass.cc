@@ -207,40 +207,7 @@ FuncGraphPtr PrimBpOptPassStep2(const opt::irpass::OptimizeIRPassLib &irpass, co
   return func_graph;
 }
 
-FuncGraphPtr BpropGraphFinalOptPass(const ResourcePtr &resource) {
-  opt::irpass::OptimizeIRPassLib irpass;
-  opt::OptPassConfig bg_final_opt = opt::OptPassConfig({
-    irpass.inline_,
-    irpass.tuple_list_get_set_item_eliminator_,
-    irpass.tuple_list_get_item_eliminator_,
-    irpass.tuple_list_set_item_eliminator_,
-    irpass.depend_value_elim_,
-    irpass.switch_simplify_,
-    irpass.ad_related_special_op_eliminate_,
-  });
-  OptPassGroupMap map({{"ad_final_opt", bg_final_opt}});
-  if (pynative::PyNativeExecutor::GetInstance()->grad_executor()->need_renormalize()) {
-    (void)map.emplace_back(std::make_pair("renormalize", opt::OptPassConfig::Renormalize()));
-    opt::OptPassConfig real_op_eliminate = opt::OptPassConfig{irpass.real_op_eliminate_};
-    (void)map.emplace_back(std::make_pair("real_op_eliminate", real_op_eliminate));
-    opt::OptPassConfig environ_eliminate = opt::OptPassConfig({
-      irpass.incorporate_call_,
-      irpass.incorporate_call_switch_,
-    });
-    (void)map.emplace_back(std::make_pair("environ_eliminate", environ_eliminate));
-  }
-  auto bprop_graph_final_opt = opt::Optimizer::MakeOptimizer("bprop_graph_final_opt", resource, map);
-  MS_EXCEPTION_IF_NULL(resource);
-  auto func_graph = resource->func_graph();
-  MS_EXCEPTION_IF_NULL(func_graph);
-  ProfileExecute(MsProfile::GetProfile()->Step("bprop_graph_final_opt"), [&bprop_graph_final_opt, &func_graph]() {
-    func_graph = bprop_graph_final_opt->step(func_graph, true);
-  });
-  //  Validate(func_graph);
-  return func_graph;
-}
-
-FuncGraphPtr OptGradGraphPass(const ResourcePtr &resource) {
+FuncGraphPtr MsFunctionBpropGraphPass(const ResourcePtr &resource, bool need_renormalize) {
   opt::irpass::OptimizeIRPassLib irpass;
   opt::OptPassConfig grad_graph_opt = opt::OptPassConfig({
     irpass.inline_,
@@ -255,23 +222,39 @@ FuncGraphPtr OptGradGraphPass(const ResourcePtr &resource) {
   });
   opt::OptPassConfig fill_zeros_like = opt::OptPassConfig{irpass.zero_like_fill_zero_};
   OptPassGroupMap map({
-    {"ad_final_opt", grad_graph_opt},
+    {"grad_graph_opt", grad_graph_opt},
     {"zeros_like", fill_zeros_like},
   });
-
-  (void)map.emplace_back(std::make_pair("renormalize", opt::OptPassConfig::Renormalize()));
-  opt::OptPassConfig real_op_eliminate = opt::OptPassConfig{irpass.real_op_eliminate_};
-  (void)map.emplace_back(std::make_pair("real_op_eliminate", real_op_eliminate));
+  if (need_renormalize) {
+    (void)map.emplace_back(std::make_pair("renormalize", opt::OptPassConfig::Renormalize()));
+    opt::OptPassConfig real_op_eliminate = opt::OptPassConfig{irpass.real_op_eliminate_};
+    (void)map.emplace_back(std::make_pair("real_op_eliminate", real_op_eliminate));
+  }
   MS_EXCEPTION_IF_NULL(resource);
-  auto bprop_graph_final_opt = opt::Optimizer::MakeOptimizer("grad_graph_opt", resource, map);
   auto func_graph = resource->func_graph();
-  MS_EXCEPTION_IF_NULL(func_graph);
-  ProfileExecute(MsProfile::GetProfile()->Step("bprop_graph_final_opt"), [&bprop_graph_final_opt, &func_graph]() {
-    func_graph = bprop_graph_final_opt->step(func_graph, true);
-  });
+  auto graph_opt = opt::Optimizer::MakeOptimizer("ms_function_bprop_graph_opt", resource, map);
+  func_graph = graph_opt->step(func_graph, false);
   func_graph = LiftingClone(func_graph);
   //  Validate(func_graph);
   return func_graph;
+}
+
+FuncGraphPtr FinalBpropGraphPass(const ResourcePtr &resource) {
+  opt::irpass::OptimizeIRPassLib irpass;
+  opt::OptPassConfig grad_graph_opt = opt::OptPassConfig({
+    irpass.inline_,
+    irpass.tuple_list_get_item_eliminator_,
+    irpass.zero_like_fill_zero_,
+  });
+  OptPassGroupMap map({
+    {"ad_grad_graph_opt", grad_graph_opt},
+  });
+
+  MS_EXCEPTION_IF_NULL(resource);
+  auto func_graph = resource->func_graph();
+  auto graph_opt = opt::Optimizer::MakeOptimizer("final_bprop_graph_opt", resource, map);
+  return graph_opt->step(func_graph, false);
+  //  Validate(func_graph);
 }
 
 namespace {
@@ -323,6 +306,9 @@ opt::OptPassConfig GetOptPassA1(const opt::irpass::OptimizeIRPassLib &irpass) {
     irpass.tuple_list_get_set_item_eliminator_,
     irpass.tuple_list_get_item_depend_reorder_,
     irpass.tuple_list_convert_item_index_to_positive_,
+    irpass.dict_get_item_eliminator_,
+    irpass.dict_get_item_const_eliminator_,
+    irpass.dict_set_item_eliminator_,
 
     irpass.environ_get_eliminate_,
     irpass.environ_get_add_eliminate_,
@@ -566,6 +552,14 @@ OptPassGroupMap GetAfterRecomputePass(const opt::irpass::OptimizeIRPassLib &) {
   return map;
 }
 
+OptPassGroupMap GetItemDictEliminateAfterOptAPass(const opt::irpass::OptimizeIRPassLib &irpass) {
+  OptPassGroupMap map({{"mutable_eliminate", opt::OptPassConfig({irpass.mutable_op_eliminate_})},
+                       {"item_dict_eliminate",
+                        opt::OptPassConfig({irpass.dict_get_item_eliminator_, irpass.dict_get_item_const_eliminator_,
+                                            irpass.dict_set_item_eliminator_})}});
+  return map;
+}
+
 static mindspore::HashMap<std::string, std::shared_ptr<Optimizer>> g_pass_opts = {};
 
 void InitOpt(const ResourcePtr &resource) {
@@ -584,6 +578,8 @@ void InitOpt(const ResourcePtr &resource) {
     g_pass_opts["opt_prepare"] = Optimizer::MakeOptimizer("opt_prepare", resource, GetPreparePhases(irpass));
     g_pass_opts["opt_after_recompute"] =
       Optimizer::MakeOptimizer("opt_after_recompute", resource, GetAfterRecomputePass(irpass));
+    g_pass_opts["item_dict_eliminate_after_opt_a"] =
+      Optimizer::MakeOptimizer("item_dict_eliminate_after_opt_a", resource, GetItemDictEliminateAfterOptAPass(irpass));
   }
 }
 }  // namespace
@@ -622,6 +618,9 @@ bool OptPassTransformGraphGroup(const ResourcePtr &resource) { return OptPassGro
 bool ControlGroup(const ResourcePtr &resource) { return OptPassGroup(resource, "opt_control"); }
 bool PrepareGroup(const ResourcePtr &resource) { return OptPassGroup(resource, "opt_prepare"); }
 bool OptAfterRecomputeGroup(const ResourcePtr &resource) { return OptPassGroup(resource, "opt_after_recompute"); }
+bool ItemDictEliminateAfterOptAGroup(const ResourcePtr &resource) {
+  return OptPassGroup(resource, "item_dict_eliminate_after_opt_a");
+}
 
 bool OptPassRNGroup(const ResourcePtr &resource) { return OptPassGroup(resource, "renormal"); }
 
@@ -882,6 +881,7 @@ std::vector<PassItem> kVmPasses = {
   {"py_interpret_to_execute", PyInterpretToExecutePass},
   {"simplify_data_structures", SimplifyDataStructuresPass},
   {"opt_a", OptPassAGroup},
+  {"item_dict_eliminate_after_opt_a", ItemDictEliminateAfterOptAGroup},
   {"clean_after_opta", CleanAfterOptAPass},
   {"opt_b", OptPassBGroup},
   {"cconv", CconvPass},

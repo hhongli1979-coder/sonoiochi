@@ -885,12 +885,12 @@ class Tensor(Tensor_):
             axis = ()
         return tensor_operator_registry.get('any')(keep_dims)(self, axis)
 
-    def atan2(self, y):
+    def atan2(self, other):
         r"""
         For details, please refer to :func:`mindspore.ops.atan2`.
         """
         self._init_check()
-        return tensor_operator_registry.get('atan2')(self, y)
+        return tensor_operator_registry.get('atan2')(self, other)
 
     def baddbmm(self, batch1, batch2, beta=1, alpha=1):
         r"""
@@ -964,26 +964,26 @@ class Tensor(Tensor_):
         self._init_check()
         return tensor_operator_registry.get("t")(self)
 
-    def bitwise_and(self, x):
+    def bitwise_and(self, other):
         """
         For details, please refer to :func:`mindspore.ops.bitwise_and`.
         """
         self._init_check()
-        return tensor_operator_registry.get('bitwise_and')(self, x)
+        return tensor_operator_registry.get('bitwise_and')(self, other)
 
-    def bitwise_or(self, x):
+    def bitwise_or(self, other):
         """
         For details, please refer to :func:`mindspore.ops.bitwise_or`.
         """
         self._init_check()
-        return tensor_operator_registry.get('bitwise_or')(self, x)
+        return tensor_operator_registry.get('bitwise_or')(self, other)
 
-    def bitwise_xor(self, x):
+    def bitwise_xor(self, other):
         """
         For details, please refer to :func:`mindspore.ops.bitwise_xor`.
         """
         self._init_check()
-        return tensor_operator_registry.get('bitwise_xor')(self, x)
+        return tensor_operator_registry.get('bitwise_xor')(self, other)
 
     def bitwise_left_shift(self, other):
         """
@@ -1000,6 +1000,13 @@ class Tensor(Tensor_):
         _cast = tensor_operator_registry.get('cast')
         other = _cast(other, self.dtype)
         return tensor_operator_registry.get('bitwise_right_shift')(self, other)
+
+    def scatter(self, axis, index, src):
+        """
+        For details, please refer to :func:`mindspore.ops.scatter`.
+        """
+        self._init_check()
+        return tensor_operator_registry.get('scatter')(self, axis, index, src)
 
     def scatter_mul(self, indices, updates):
         """
@@ -1693,12 +1700,19 @@ class Tensor(Tensor_):
         self._init_check()
         return tensor_operator_registry.get('narrow')(self, axis, start, length)
 
-    def swapaxes(self, axis1, axis2):
+    def swapaxes(self, axis0, axis1):
         """
         For details, please refer to :func:`mindspore.ops.swapaxes`.
         """
         self._init_check()
-        return tensor_operator_registry.get('swapaxes')(self, axis1, axis2)
+        return tensor_operator_registry.get('swapaxes')(self, axis0, axis1)
+
+    def swapdims(self, dim0, dim1):
+        """
+        For details, please refer to :func:`mindspore.ops.swapdims`.
+        """
+        self._init_check()
+        return tensor_operator_registry.get('swapdims')(self, dim0, dim1)
 
     def squeeze(self, axis=None):
         """
@@ -3038,7 +3052,6 @@ class Tensor(Tensor_):
         For details, please refer to :func:`mindspore.ops.repeat_interleave`.
         """
         self._init_check()
-        dim = dim if dim is not None else 0
         return tensor_operator_registry.get('repeat_interleave')(self, repeats, dim)
 
     def bernoulli(self, p=0.5, seed=-1):
@@ -3860,8 +3873,8 @@ class Tensor(Tensor_):
     @property
     def mT(self):
         r"""
-        Returns a view of this tensor with the last two dimensions transposed.
-        x.mT is equivalent to x.swapaxes(-2, -1).
+        Returns the Tensor that exchanges the last two dimensions.
+        Accessing the attribute, x.mT, is equal to calling the method, x.swapaxes(-2, -1).
         For details, please refer to :func:`mindspore.Tensor.swapaxes`.
         """
         return self.swapaxes(-2, -1)
@@ -3951,6 +3964,13 @@ class Tensor(Tensor_):
         """
         self._init_check()
         return tensor_operator_registry.get('inner')(self, other)
+
+    def matrix_power(self, n):
+        r"""
+        For details, please refer to :func:`mindspore.ops.matrix_power`.
+        """
+        self._init_check()
+        return tensor_operator_registry.get('matrix_power')(self, n)
 
     def maximum(self, other):
         r"""
@@ -4280,7 +4300,7 @@ class Tensor(Tensor_):
              [0, 1, 2]]))
         """
         self._init_check()
-        return tensor_operator_registry.get('sort')(axis=dim, descending=descending)(self)
+        return tensor_operator_registry.get('sort')(self, axis=dim, descending=descending)
 
     def argsort(self, axis=-1, descending=False):
         """

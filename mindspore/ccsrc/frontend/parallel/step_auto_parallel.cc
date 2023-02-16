@@ -100,7 +100,7 @@ bool StepAutoParallel(const FuncGraphPtr &root, const opt::OptimizerPtr &) {
 #ifdef ENABLE_DUMP_IR
   auto context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context);
-  if (context->CanDump(kAdvanced)) {
+  if (context->CanDump(kIntroductory)) {
     DumpGraph(root, std::string(STEP_AUTO_PARALLEL_BEGIN));
   }
 #endif
@@ -1055,7 +1055,9 @@ Status ParallelStrategySearch(const std::vector<AnfNodePtr> &all_nodes, const Fu
   // print the selected strategy
   for (auto &op : entire_costgraph->GetOperators()) {
     StrategyPtr s_strategy = op->selected_strategy();
-    MS_LOG(INFO) << op->name() << ": The strategy is: " << s_strategy->ToString();
+    if (s_strategy != nullptr) {
+      MS_LOG(INFO) << op->name() << ": The strategy is: " << s_strategy->ToString();
+    }
   }
   // Remove some operatorInfo from the CNODEs
   (void)IgnoreOperatorsInCostGraph();
@@ -1209,7 +1211,9 @@ Status ParallelStrategyRecSearch(const std::vector<AnfNodePtr> &all_nodes, const
   // print the selected strategy
   for (auto &op : entire_costgraph->GetOperators()) {
     StrategyPtr s_strategy = op->selected_strategy();
-    MS_LOG(INFO) << op->name() << ": The strategy is: " << s_strategy->ToString();
+    if (s_strategy != nullptr) {
+      MS_LOG(INFO) << op->name() << ": The strategy is: " << s_strategy->ToString();
+    }
   }
 
   (void)IgnoreOperatorsInCostGraph();

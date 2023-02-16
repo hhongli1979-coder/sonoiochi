@@ -30,9 +30,6 @@ using mindspore::lite::RET_OK;
 using mindspore::schema::PrimitiveType_Adam;
 
 namespace mindspore::kernel {
-constexpr static int kWeightIdx = 0;
-constexpr static int kMomentVector1stIdx = 1;
-constexpr static int kMomentVector2stIdx = 2;
 constexpr static int kBeta1PowerIdx = 3;
 constexpr static int kBeta2PowerIdx = 4;
 constexpr static int kBeta1Idx = 6;

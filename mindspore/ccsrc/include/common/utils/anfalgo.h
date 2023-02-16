@@ -113,6 +113,8 @@ class COMMON_EXPORT AnfAlgo {
   static size_t GetInputNum(const CNodePtr &cnode);
   // get the num of inputs exclude monads for real_kernel (which can be build and run in device)
   static size_t GetInputTensorNum(const AnfNodePtr &node);
+  // get prev node output width output index has tuplegetitem
+  static bool IsPrevNodeHasTupleGetItem(const AnfNodePtr &anf_node, size_t input_idx, bool skip_nop_node = false);
   // get prev node output width output index
   static KernelWithIndex GetPrevNodeOutput(const AnfNodePtr &anf_node, size_t input_idx, bool skip_nop_node = false);
   // get all the untuple real prev_nodes output
@@ -120,9 +122,10 @@ class COMMON_EXPORT AnfAlgo {
                                                              bool skip_nop_node = false);
 
   // get output shapes inferred by ME from input nodes.
-  static ShapeVector GetOutputInferShape(const AnfNodePtr &node, size_t output_idx);
+  static ShapeVector GetOutputInferShape(const AnfNodePtr &node, size_t output_idx,
+                                         bool is_real_squence_output = false);
   static ShapeVector GetOutputInferShape(const AnfNodePtr &node, const abstract::BaseShapePtr &base_shape,
-                                         size_t output_idx);
+                                         size_t output_idx, bool is_real_squence_output = false);
   // get input shapes inferred by ME from input nodes.
   static ShapeVector GetPrevNodeOutputInferShape(const AnfNodePtr &node, size_t input_idx);
   // get output data type inferred by ME of anf node

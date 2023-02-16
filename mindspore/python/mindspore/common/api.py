@@ -36,7 +36,7 @@ from mindspore.common.tensor import Tensor as PythonTensor
 from mindspore.common.sparse_tensor import CSRTensor as PythonCSRTensor
 from mindspore.common.sparse_tensor import COOTensor as PythonCOOTensor
 from mindspore.common.sparse_tensor import RowTensor as PythonRowTensor
-from mindspore._c_expression import GraphExecutor_, Tensor, MetaTensor, CSRTensor, RowTensor, COOTensor, \
+from mindspore._c_expression import GraphExecutor_, Tensor, CSRTensor, RowTensor, COOTensor, \
     PyNativeExecutor_, verify_inputs_signature, init_exec_dataset, _set_dataset_mode_config, init_pipeline, \
     _ms_memory_recycle
 from mindspore.parallel._ps_context import _is_role_sched
@@ -301,28 +301,33 @@ class _MindsporeFunctionExecutor:
         if self.obj is not None:
             args_list = args_list[1:]
         try:
-            _pynative_executor.set_ms_function_compile_status(True)
-            phase = self.compile(args_list, self.fn.__name__)
-            _pynative_executor.set_ms_function_compile_status(False)
+            phase = ""
+            if context.get_context("mode") == context.PYNATIVE_MODE:
+                _pynative_executor.set_ms_function_compile_status(True, phase)
+                phase = self.compile(args_list, self.fn.__name__)
+                _pynative_executor.set_ms_function_compile_status(False, phase)
+            else:
+                phase = self.compile(args_list, self.fn.__name__)
         except Exception as err:
             _pynative_executor.clear_res()
             raise err
+
         if context.get_context("precompile_only"):
             return None
+
         new_inputs = self._generate_run_args(args_list)
         output = self._graph_executor(tuple(new_inputs), phase)
         if context.get_context("mode") == context.PYNATIVE_MODE:
-            _pynative_executor.set_graph_phase(phase)
             output = _pynative_executor.grad_ms_function(output, *new_inputs)
+
         enable_ge = os.getenv("MS_ENABLE_GE") == "1"
         if enable_ge and self.jit_config_dict is None:
             raise RuntimeError("GE and jit_level=O3 should be used together, but jit_config is None.")
         if self.jit_config_dict:
             enable_jit_level_o3 = self.jit_config_dict.get('jit_level') == "O3"
             if (enable_ge and not enable_jit_level_o3) or (not enable_ge and enable_jit_level_o3):
-                raise RuntimeError("GE and jit_level=O3 should be used together, but "
-                                   "got MS_ENABLE_GE={}, jit_level={}".format(
-                                       os.getenv("MS_ENABLE_GE"), self.jit_config_dict.get('jit_level')))
+                raise RuntimeError("GE and jit_level=O3 should be used together, but got MS_ENABLE_GE={}, jit_level={}".
+                                   format(os.getenv("MS_ENABLE_GE"), self.jit_config_dict.get('jit_level')))
 
         return output
 
@@ -413,32 +418,35 @@ class _MindsporeFunctionExecutor:
         # Case: The `set_inputs()` of Cell object has been set, using these dynamic shape args as compile args.
         if self.fn.__name__ == 'construct' and isinstance(self.obj, ms.nn.Cell) and self.obj.get_inputs():
             compile_args = self.obj.get_inputs()
-            for args in compile_args:
-                Validator.check_isinstance("args set in `set_inputs()` of Cell", args, PythonTensor)
-            Validator.check_dynamic_shape(compile_args, args_list)
+            if len(compile_args) != len(args_list):
+                raise ValueError(f"The number of actual input tensors: {len(args_list)} is not equal to the number of "
+                                 f"dynamic shape tensors: {len(compile_args)}.")
+            for i, elem in enumerate(compile_args):
+                if isinstance(elem, PythonTensor):
+                    Validator.check_dynamic_shape(compile_args[i], args_list[i], i)
+
         # Case: If dynamic shape tensors have been assigned to `input_signature`, they are preferred as compile args.
         if self.input_signature is not None:
             if not isinstance(self.input_signature, (tuple, list)):
                 self.input_signature = (self.input_signature,)
             self.input_signature = list(self.input_signature)
             dyn_shape = False
-            for sig_args in self.input_signature:
-                Validator.check_isinstance("args in `input_signature` of `jit` decorator", sig_args, MetaTensor)
-                if is_shape_unknown(sig_args.shape):
+            for i, elem in enumerate(self.input_signature):
+                if isinstance(elem, PythonTensor) and is_shape_unknown(elem.shape):
+                    Validator.check_dynamic_shape(self.input_signature[i], args_list[i], i)
                     dyn_shape = True
-            if not dyn_shape:
-                if not verify_inputs_signature(self.input_signature, args_list):
-                    raise ValueError("The input args is incompatible with the args in `input_signature`!")
-            else:
+            if dyn_shape:
                 # Checkout whether the `sens` has been added to args_list.
                 if len(self.input_signature) == len(args_list) - 1:
-                    logger.warning(f"The number of actual input args `{len(args_list)}` is one more than the number "
-                                   f"of input_signature args `{len(self.input_signature)}`. The last actual args may "
-                                   f"be `sens` and added it to compile args.")
+                    logger.warning(f"The number of actual input args '{len(args_list)}' is one more than the number "
+                                   f"of input_signature args '{len(self.input_signature)}'. The last actual args may "
+                                   f"be 'sens' and added it to compile args.")
                     self.input_signature.append(args_list[-1])
-                Validator.check_dynamic_shape(self.input_signature, args_list)
                 compile_args = tuple(self.input_signature)
                 _pynative_executor.set_dynamic_input(self.obj, *compile_args)
+            else:
+                if not verify_inputs_signature(self.input_signature, args_list):
+                    raise ValueError("The input args is incompatible with the args in `input_signature`!")
         return compile_args
 
     def _generate_run_args(self, args_list):
@@ -1132,18 +1140,6 @@ class _PyNativeExecutor:
         """
         return self._executor.grad_ms_function(output, *args)
 
-    def set_graph_phase(self, phase):
-        """
-        Set the phase of cell/function instance.
-
-        Args:
-            phase (str): The phase of cell/function instance.
-
-        Return:
-            None.
-        """
-        self._executor.set_graph_phase(phase)
-
     def grad_flag(self):
         """
         The flag of building grad graph.
@@ -1165,16 +1161,17 @@ class _PyNativeExecutor:
         """
         self._executor.set_grad_flag(flag)
 
-    def set_ms_function_compile_status(self, status):
+    def set_ms_function_compile_status(self, status, phase):
         """
         Set ms_function is compiling
 
         Args:
             status(bool): ms_function compile status
+            phase (str): The phase of cell/function instance.
         Return:
             None.
         """
-        self._executor.set_ms_function_compile_status(status)
+        self._executor.set_ms_function_compile_status(status, phase)
 
     def set_dynamic_input(self, obj, *args):
         """
@@ -1478,16 +1475,16 @@ class _CellGraphExecutor:
     def del_net_res(self, obj, net_id):
         self._graph_executor.del_net_res(obj, net_id)
 
-    def _get_obf_pair_password(self):
+    def _get_branch_control_input(self):
         if ('obf_ratio' not in self.obfuscate_config.keys()) or (
-                'obf_password' not in self.obfuscate_config.keys()):
-            raise ValueError("'obf_ratio' and 'obf_password' must be in obfuscate_config.")
-        obf_password = self.obfuscate_config.get('obf_password')
-        if obf_password == 0:
-            append_password = 0
+                'obf_random_seed' not in self.obfuscate_config.keys()):
+            raise ValueError("'obf_ratio' and 'obf_random_seed' must be in obfuscate_config.")
+        obf_random_seed = self.obfuscate_config.get('obf_random_seed')
+        if obf_random_seed == 0:
+            branch_control_input = 0
         else:
-            obf_password, append_password = _generate_pair_password(obf_password)
-        return obf_password, append_password
+            branch_control_input = _generate_branch_control_input(obf_random_seed)
+        return branch_control_input
 
     def _get_func_graph_proto(self, obj, exec_id, ir_type="onnx_ir", use_prefix=False, incremental=False):
         """Get graph proto from pipeline."""
@@ -1496,10 +1493,10 @@ class _CellGraphExecutor:
         if self._graph_executor.has_compiled(exec_id) is False:
             return None
         if self.obfuscate_config is not None:
-            obf_password, append_password = self._get_obf_pair_password()
+            branch_control_input = self._get_branch_control_input()
             return self._graph_executor.get_obfuscate_func_graph_proto(exec_id, incremental,
-                                                                       self.obfuscate_config['obf_ratio'], obf_password,
-                                                                       append_password)
+                                                                       self.obfuscate_config['obf_ratio'],
+                                                                       branch_control_input)
         return self._graph_executor.get_func_graph_proto(exec_id, ir_type, incremental)
 
     def get_optimize_graph_proto(self, obj):
@@ -1541,29 +1538,28 @@ def ms_memory_recycle():
     _ms_memory_recycle()
 
 
-def _generate_pair_password(obf_password):
-    """Generate pair password for dynamic obfuscation in password mode."""
+def _generate_branch_control_input(obf_random_seed):
+    """Generate append network input for dynamic obfuscation in random seed mode."""
     seed_max = 2 ** 32 - 1
     int_max = 2 ** 31 - 1
-    np.random.seed(obf_password % seed_max)
+    np.random.seed(obf_random_seed % seed_max)
     # generate a string as hash function inputs
     word_repo = "ABCDEFGHIJKLMNOPQRSTUVWXYZ" + "abcdefghigklmnopqrstuvwxyz" + "0123456789"
     repo_len = len(word_repo)
     sha_string = ''
-    string_len = 1024*1024
+    string_len = 1024 * 1024
     for _ in range(string_len):
         rand_index = np.random.randint(0, repo_len)
         sha_string += word_repo[rand_index]
     # get hash result
     sha_result = hashlib.sha256(sha_string.encode('utf-8')).hexdigest()  # len is 64
-    append_password = 1
+    branch_control_input = 1
     hex_base = 16
     for item in sha_result:
         if int(item, hex_base) > 0:
-            append_password *= int(item, hex_base)
-    append_password %= int_max
-    obf_password %= int_max
-    return obf_password, append_password
+            branch_control_input *= int(item, hex_base)
+    branch_control_input %= int_max
+    return branch_control_input
 
 
 _cell_graph_executor = _CellGraphExecutor()

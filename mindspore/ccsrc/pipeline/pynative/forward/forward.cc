@@ -175,14 +175,14 @@ void ForwardExecutor::RunOpForward(const FrontendOpRunInfoPtr &op_run_info) {
     MS_LOG(DEBUG) << "Grad flag is false";
     return;
   }
-  // Set forward output flag for release memory,
-  // Because tensor address may change, it should set in main thread to ensure consistency.
-  PyNativeAlgo::Common::SetForwardOutputFlag(op_run_info->out_value);
-
   // Const value no need do op grad
   if (op_run_info->output_get_by_infer_value) {
     return;
   }
+  // Set forward output flag for release memory,
+  // Because tensor address may change, it should set in main thread to ensure consistency.
+  PyNativeAlgo::Common::SetForwardOutputFlag(op_run_info->out_value);
+
   // 4. Do op grad and record op info
   // If ms function is compile, op info will not be find in second training step
   if (!is_ms_function_compiling_ && grad()->custom_bprop_cell_count() <= 0) {
@@ -197,7 +197,11 @@ FrontendOpRunInfoPtr ForwardExecutor::GenerateOpRunInfo(const py::args &args) co
   const auto &op_run_info = std::make_shared<FrontendOpRunInfo>();
   // Used for async run
   op_run_info->grad_flag = grad()->grad_flag();
-  op_run_info->base_op_run_info.use_dynamic_shape_process = grad()->use_dynamic_shape_process();
+  if (op_run_info->grad_flag) {
+    op_run_info->base_op_run_info.use_dynamic_shape_process = grad()->use_dynamic_shape_process();
+  } else {
+    op_run_info->base_op_run_info.use_dynamic_shape_process = grad()->forward_use_dynamic_shape_process();
+  }
   op_run_info->base_op_run_info.op_name = args[static_cast<size_t>(RunOpArgsEnum::PY_NAME)].cast<std::string>();
   op_run_info->base_op_run_info.lazy_build = lazy_build_;
   PyNativeAlgo::PyParser::SetPrim(op_run_info, args[static_cast<size_t>(RunOpArgsEnum::PY_PRIM)]);
@@ -288,18 +292,17 @@ ValuePtr ForwardExecutor::RunOpInVM(const FrontendOpRunInfoPtr &op_run_info) con
   if (kVmOperators.find(op_run_info->base_op_run_info.op_name) != kVmOperators.end()) {
     std::vector<ValuePtr> result(op_run_info->input_size);
     for (size_t i = 0; i < op_run_info->input_size; i++) {
-      auto tensor = op_run_info->input_value[i]->cast<TensorPtr>();
-      MS_EXCEPTION_IF_NULL(tensor);
-      if (op_run_info->base_op_run_info.op_name == prim::kPrimHookBackward->name() ||
-          op_run_info->base_op_run_info.op_name == prim::kPrimCellBackwardHook->name()) {
-        // the input object is not a output of forward cnode, eg: parameter
-        result[i] = tensor;
-      } else {
-        // the input object is a output of forward cnode
+      bool input_is_tensor = op_run_info->input_value[i]->isa<tensor::Tensor>();
+      if (input_is_tensor && op_run_info->base_op_run_info.op_name != prim::kPrimHookBackward->name() &&
+          op_run_info->base_op_run_info.op_name != prim::kPrimCellBackwardHook->name()) {
+        auto tensor = op_run_info->input_value[i]->cast<tensor::TensorPtr>();
+        // Just get new tensor id
         auto new_tensor = std::make_shared<tensor::Tensor>(tensor->data_type(), tensor->shape(), tensor->data_ptr());
         new_tensor->set_device_address(tensor->device_address());
         new_tensor->set_sync_status(tensor->sync_status());
         result[i] = new_tensor;
+      } else {
+        result[i] = op_run_info->input_value[i];
       }
     }
     auto result_v = std::make_shared<ValueTuple>(result);
@@ -366,8 +369,16 @@ void ForwardExecutor::ProcessBeforeNewGraph(const py::object &obj, const py::arg
   }
   PrintPyObjInfo(obj, kBegin, is_cell);
   infer_operation()->set_only_single_op_run(false);
-  grad()->SetTopCellDynamicAttr(obj);
+  if (!grad()->grad_flag()) {
+    const auto &obj_id = PyNativeAlgo::PyParser::GetIdByPyObj(obj);
+    if (grad()->is_cell_has_dynamic_inputs(obj_id)) {
+      MS_LOG(DEBUG) << "obj id:" << obj_id << " set forward use dynamic shape process true";
+      grad()->set_forward_use_dynamic_shape_process(true);
+    }
+  }
 }
+
+void ForwardExecutor::ProcessBeforeNewGraph(const py::object &obj) { grad()->SetTopCellDynamicAttr(obj); }
 
 void ForwardExecutor::ProcessBeforeEndGraph(const py::object &obj, bool is_cell) {
   if (is_cell) {
@@ -392,6 +403,10 @@ void ForwardExecutor::ProcessBeforeEndGraph(const py::object &obj, bool is_cell)
 void ForwardExecutor::ProcessAfterEndGraph(const py::object &obj, bool is_cell) const {
   if (IsFirstCell()) {
     ClearNodeAbsMap();
+    if (!grad()->grad_flag()) {
+      MS_LOG(DEBUG) << "first cell run end, set forward use dynamic shape process false";
+      grad()->set_forward_use_dynamic_shape_process(false);
+    }
   }
   PrintPyObjInfo(obj, kEnd, is_cell);
 }
@@ -449,6 +464,7 @@ ValuePtr ForwardExecutor::RunOpInMsInner(const FrontendOpRunInfoPtr &op_run_info
   bool use_dynamic_shape_process = op_run_info->base_op_run_info.use_dynamic_shape_process;
   if (use_dynamic_shape_process) {
     AnfAlgo::SetDynamicAttrToPrim(backend_op_run_info->op_prim);
+    backend_op_run_info->op_prim = std::make_shared<Primitive>(*backend_op_run_info->op_prim);
     cur_mind_rt_backend->RunOpDynamic(backend_op_run_info, &outputs);
   } else {
     cur_mind_rt_backend->RunOp(backend_op_run_info, &outputs);

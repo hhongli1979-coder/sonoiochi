@@ -1878,12 +1878,12 @@ class TripletMarginLoss(LossBase):
     r"""
     TripletMarginLoss operation.
 
-    Creates a criterion that measures the triplet loss given an input
-    tensors :math:`x`, :math:`positive`, :math:`negative` and a :math:`margin` with a value greater than :math:`0`.
-    This is used for measuring a relative similarity between samples.
-    A triplet is composed by `a`, `p` and `n` (i.e., `x`, `positive` and `negative` respectively).
-    The shapes of all input tensors should be
-    :math:`(N, D)`.
+    Triple loss is used to measure the relative similarity between samples,
+    which is measured by a triplet and a :math:`margin` with a value greater than :math:`0` .
+    The triplet is composed by :math:`a`, :math:`p`, :math:`n` in the following formula.
+
+    The shapes of all input tensors should be :math:`(N, *)` , where :math:`N` is batch size
+    and :math:`*` means any number of additional dimensions.
 
     The distance swap is described in detail in the paper
     `Learning local feature descriptors with triplets and shallow convolutional neural
@@ -1901,7 +1901,7 @@ class TripletMarginLoss(LossBase):
         d(x_i, y_i) = \left\lVert {\bf x}_i - {\bf y}_i \right\rVert_p
 
     Args:
-        p (int, optional): The norm degree for pairwise distance. Default: 2.
+        p (int, optional): The degree of norm for pairwise distance. Default: 2.
         eps (float, optional): Add small value to avoid division by zero. Default: 1e-06.
         swap (bool, optional): The distance swap change the negative distance to the distance between positive
             sample and negative sample. Default: "False".
@@ -1910,18 +1910,19 @@ class TripletMarginLoss(LossBase):
 
     Inputs:
         - **x** (Tensor) - A sample randomly selected from the training set. Data type must be BasicType.
-        - **positive** (Tensor) - A sample belonging to the same category as `x`, with the same type and shape as `x`.
+          :math:`a` in the above formula.
+        - **positive** (Tensor) - A sample belonging to the same category as `x`, with the same type and
+          shape as `x`. :math:`p` in the above formula.
         - **negative** (Tensor) - A sample belonging to the different class from `x`, with the same type and shape
-          as `x`.
-        - **margin** (Tensor) - Make a margin between the positive pair and the negative pair.
+          as `x`. :math:`n` in the above formula.
+        - **margin** (Union[Tensor, float]) - Make a margin between the positive pair and the negative pair.
 
     Outputs:
         Tensor. If `reduction` is "none", its shape is :math:`(N)`. Otherwise, a scalar value will be returned.
 
     Raises:
-        TypeError: If `x` or `positive` or 'negative' or 'margin' is not a Tensor.
+        TypeError: If `x` or `positive` or 'negative' is not a Tensor.
         TypeError: If dtype of `x`, `positive` and `negative` is not the same.
-        TypeError: If `margin` is not float32.
         TypeError: If `p` is not an int.
         TypeError: If `eps` is not a float.
         TypeError: If `swap` is not a bool.
@@ -2318,6 +2319,7 @@ class CTCLoss(LossBase):
         ValueError: If `reduction` is not "none", "mean" or "sum".
         ValueError: If the types of `targets`, `input_lengths` or `target_lengths` are different.
         ValueError: If the value of `blank` is not in range [0, C). C is number of classes of `log_probs` .
+        ValueError: If the dimension of `targets` is not one when the shape of `log_prob` is (T, C).
         RuntimeError: If any value of `input_lengths` is larger than T. T is length of `log_probs` .
         RuntimeError: If any target_lengths[i] is not in range [0, input_length[i]].
 
@@ -2368,33 +2370,39 @@ class CTCLoss(LossBase):
         _check_is_tensor('log_probs', log_probs, self.cls_name)
         _check_is_tensor('targets', targets, self.cls_name)
         if log_probs.ndim == 2:
+            if targets.ndim > 1:
+                raise ValueError("For CTCLoss, when the shape of log_probs is (T, C), the dimension of targets should"
+                                 "be equal to one.")
             log_probs = log_probs.expand_dims(-2)
             targets = targets.expand_dims(0)
+            neg_log_hood, _ = F.ctc_loss(log_probs, targets, input_lengths, target_lengths, self.blank, self.reduction,
+                                         self.zero_infinity)
+            return neg_log_hood.squeeze()
         neg_log_hood, _ = F.ctc_loss(log_probs, targets, input_lengths, target_lengths, self.blank, self.reduction,
                                      self.zero_infinity)
         return neg_log_hood
 
 
 class GaussianNLLLoss(LossBase):
-    r"""Gaussian negative log likelihood loss.
+    r"""
+    Gaussian negative log likelihood loss.
 
-    The targets are treated as samples from Gaussian distributions with expectations and variances predicted by the
-    neural network. For a `labels` tensor modelled as having Gaussian distribution with a tensor of expectations
-    `logits` and a tensor of positive variances `var` the loss is:
+    The target values are considered to be samples from a Gaussian distribution, where the expectation and variance are
+    predicted by a neural network. For `labels` modeled on a Gaussian distribution, `logits` to record expectations,
+    and the variance `var` (elements are all positive), the calculated loss is:
 
     .. math::
         \text{loss} = \frac{1}{2}\left(\log\left(\text{max}\left(\text{var},
         \ \text{eps}\right)\right) + \frac{\left(\text{logits} - \text{labels}\right)^2}
         {\text{max}\left(\text{var}, \ \text{eps}\right)}\right) + \text{const.}
 
-    where `eps` is used for stability of :math:`log`. By default, the constant term of the loss function is omitted
-    unless :math:`full=True`. If the shape of :math:`var` is not the same as `logits` (due to a
-    homoscedastic assumption), it must either have a final dimension of 1 or have one fewer dimension
-    (with all other sizes being the same) for correct broadcasting.
+    where `eps` is used for stability of :math:`log`. When :math:`full=True`, a constant will be added to the loss. If
+    the shape of :math:`var` and `logits` are not the same (due to a homoscedastic assumption), their shapes must allow
+    correct broadcasting.
 
     Args:
-        full (bool): Include the constant term in the loss calculation. When :math:`full=True`, the constant term
-            `const.` will be :math:`0.5 * log(2\pi)`. Default: False.
+        full (bool): Whether include the constant term in the loss calculation. When :math:`full=True`,
+             the constant term `const.` will be :math:`0.5 * log(2\pi)`. Default: False.
         eps (float): Used to improve the stability of log function. Default: 1e-6.
         reduction (str): Apply specific reduction method to the output: 'none', 'mean', or 'sum'. Default: 'mean'.
 

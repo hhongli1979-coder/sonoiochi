@@ -109,6 +109,7 @@ bool CanExpandFallback(const AnfNodePtr &node) {
     {kAllTarget, OpLevel_0, prim::kPrimAdam},
     {kAllTarget, OpLevel_0, prim::kPrimVmapStackAssign},
     {kAllTarget, OpLevel_0, prim::kPrimVmapUnstackAssign},
+    {kAllTarget, OpLevel_0, prim::kPrimSiLU},
     // some ops including custom op are only used expand fallbak on Ascend.
     {kAscendDevice, OpLevel_0, prim::kPrimSolveTriangular},
     {kAscendDevice, OpLevel_0, prim::kPrimLU},
@@ -203,7 +204,7 @@ AnfNodePtr TryExpandCNode(const AnfNodePtr &node, const std::function<bool(const
 #ifdef ENABLE_DUMP_IR
   auto context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context);
-  if (context->CanDump(kFully)) {
+  if (context->CanDump(kAdvanced)) {
     DumpIR("verbose_ir_files/expand_" + GetCNodeFuncName(node->cast<CNodePtr>()) + ".ir", expand_fg);
   }
 #endif

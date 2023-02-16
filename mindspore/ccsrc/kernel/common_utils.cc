@@ -81,9 +81,9 @@ abstract::AbstractBasePtr GetChildAbstract(const abstract::AbstractBasePtr &cur_
 
 KernelTensorPtr CreateKernelTensor(const abstract::AbstractBasePtr &cur_abstract, const TypeId &real_type, size_t idx,
                                    const ShapeVector &device_shape_adaptively, const std::string &format_str,
-                                   bool is_real_tuple_input = false) {
+                                   bool is_real_tuple = false) {
   abstract::AbstractBasePtr tag_abstract = nullptr;
-  if (is_real_tuple_input) {
+  if (is_real_tuple) {
     tag_abstract = cur_abstract;
   } else {
     tag_abstract = GetChildAbstract(cur_abstract, idx);
@@ -163,17 +163,15 @@ inline InOutKernelTensors AbstractInOutFromCNode(const CNodePtr &cnode) {
   std::vector<KernelTensorPtr> input_tensors;
   auto real_input_types = AnfAlgo::GetAllInputDeviceTypes(cnode);
   size_t input_num = common::AnfAlgo::GetInputTensorNum(cnode);
-  auto build_info = AnfAlgo::GetSelectKernelBuildInfo(cnode);
-  auto input_obj_types = build_info->GetAllInputKernelObjectTypes();
   for (size_t input_idx = 0; input_idx < input_num; ++input_idx) {
-    bool is_real_tuple_input = CheckRealTupleFromCNode(input_obj_types, input_idx);
     const auto &[prev_node, output_idx] = common::AnfAlgo::GetPrevNodeOutput(cnode, input_idx);
+    bool prev_node_has_getitem = common::AnfAlgo::IsPrevNodeHasTupleGetItem(cnode, input_idx);
     auto prev_abstract = prev_node->abstract();
     auto real_input_type = real_input_types[input_idx];
     auto device_shape_adaptively = AnfAlgo::GetInputDeviceShapeAdaptively(cnode, input_idx);
     auto format_str = AnfAlgo::GetInputFormat(cnode, input_idx);
     auto input_tensor = CreateKernelTensor(prev_abstract, real_input_type, output_idx, device_shape_adaptively,
-                                           format_str, is_real_tuple_input);
+                                           format_str, !prev_node_has_getitem);
     input_tensors.push_back(input_tensor);
   }
 
@@ -183,6 +181,7 @@ inline InOutKernelTensors AbstractInOutFromCNode(const CNodePtr &cnode) {
   auto cur_abstract = cnode->abstract();
   MS_EXCEPTION_IF_NULL(cur_abstract);
   size_t output_num = AnfAlgo::GetOutputTensorNum(cnode);
+  auto build_info = AnfAlgo::GetSelectKernelBuildInfo(cnode);
   auto output_obj_types = build_info->GetAllOutputKernelObjectTypes();
   for (size_t output_idx = 0; output_idx < output_num; ++output_idx) {
     bool is_real_tuple_output = CheckRealTupleFromCNode(output_obj_types, output_idx);
@@ -496,6 +495,8 @@ void SetKernelBuildInfo(const std::shared_ptr<KernelBuildInfo::KernelBuildInfoBu
     builder->SetKernelType(CPU_KERNEL);
   } else if (imply_type == kImplyAICPU) {
     builder->SetKernelType(AICPU_KERNEL);
+  } else if (imply_type == kImplyBISHENG) {
+    builder->SetKernelType(BISHENG_KERNEL);
   } else {
     builder->SetKernelType(TBE_KERNEL);
   }
@@ -1451,6 +1452,7 @@ int64_t CalOutputTupleSize(const AnfNodePtr &node) {
   }
   auto output_size = AnfAlgo::GetOutputElementNum(node);
   if (node->isa<CNode>() && common::AnfAlgo::CheckPrimitiveType(node, prim::kPrimMakeTuple)) {
+    output_size = 0;
     auto make_tuple = node->cast<CNodePtr>();
     size_t tuple_input_num = common::AnfAlgo::GetInputTensorNum(make_tuple);
     for (size_t j = 0; j < tuple_input_num; ++j) {
@@ -1459,6 +1461,8 @@ int64_t CalOutputTupleSize(const AnfNodePtr &node) {
       // Handle tuple nested scenes.
       if (dyn_input_node->isa<CNode>() && common::AnfAlgo::CheckPrimitiveType(dyn_input_node, prim::kPrimMakeTuple)) {
         output_size += CalOutputTupleSize(dyn_input_node);
+      } else {
+        output_size++;
       }
     }
   }
@@ -1473,7 +1477,7 @@ void SetDynamicInputSizeAttr(const CNodePtr &cnode) {
   }
   std::vector<int64_t> dyn_input_sizes;
   auto input_obj_types = AnfAlgo::GetInputKernelObjectTypes(cnode);
-  size_t input_num = cnode->inputs().size() - 1;
+  size_t input_num = common::AnfAlgo::GetInputTensorNum(cnode);
   for (size_t i = 0; i < input_num; ++i) {
     if (i < input_obj_types.size() && input_obj_types[i] == kernel::KernelObjectType::TUPLE_UNFOLD) {
       auto input_node = common::AnfAlgo::GetInputNode(cnode, i);

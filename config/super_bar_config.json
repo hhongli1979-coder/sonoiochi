@@ -371,7 +371,33 @@
       2,
       3
     ],
+    "FusionOp_Conv2DBackpropInputD_Add_ReluGradV2": [
+      1,
+      0,
+      2,
+      3
+    ],
     "FusionOp_Conv2DBackpropInputD_ReluGradV2": [
+      1,
+      0,
+      2
+    ],
+    "FusionOp_Conv2DBackpropInputD_Relu": [
+      1,
+      0,
+      2
+    ],
+    "FusionOp_Conv2DBackpropInputD_LeakyRelu": [
+      1,
+      0,
+      2
+    ],
+    "FusionOp_Conv2DBackpropInputD_PRelu": [
+      1,
+      0,
+      2
+    ],
+    "FusionOp_Conv2DBackpropInputD_Add": [
       1,
       0,
       2
@@ -415,7 +441,8 @@
     "TransData ": "support boll",
     "ScatterNdD ": "Accuracy issues",
     "Trace": "Hadn't adapted tbe implementation",
-    "AssignAdd": "Frac_nz in pangu not support"
+    "AssignAdd": "Frac_nz in pangu not support",
+    "Range": "not support dynamic shape with tiling failed"
   },
   "SkipNodes": [
     "BroadcastTo",
@@ -444,7 +471,8 @@
     "ACos",
     "TransData",
     "ScatterNdD",
-    "AssignAdd"
+    "AssignAdd",
+    "Range"
   ],
   "FallbackOps": {
     "DeformableOffsets": [

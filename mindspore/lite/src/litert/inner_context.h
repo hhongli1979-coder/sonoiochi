@@ -19,6 +19,7 @@
 #include <set>
 #include <string>
 #include <vector>
+#include <memory>
 #include <unordered_map>
 #ifdef BFC_MEMORY
 #include "src/extendrt/dynamic_mem_allocator.h"
@@ -31,6 +32,11 @@
 #include "src/litert/cpu_info.h"
 #endif
 #include "include/lite_types.h"
+#include "src/litert/infer_manager.h"
+
+namespace mindspore {
+class DeviceInfoContext;
+}
 
 namespace mindspore::lite {
 typedef struct CpuDeviceInfo {
@@ -59,11 +65,17 @@ typedef struct AscendDeviceInfo {
   std::string image_size_;
 } AscendDeviceInfo;
 
+/// \brief CustomDeviceInfo defined for user defined device configuration information.
+typedef struct CustomDeviceInfo {
+  std::shared_ptr<DeviceInfoContext> user_defined_device_info_;
+} CustomDeviceInfo;
+
 struct DeviceInfo {
   CpuDeviceInfo cpu_device_info_;
   GpuDeviceInfo gpu_device_info_;
   NpuDeviceInfo npu_device_info_;
   AscendDeviceInfo ascend_device_info_;
+  CustomDeviceInfo custom_device_info_;
 };
 
 struct DeviceContext {
@@ -82,7 +94,7 @@ typedef struct InstructionsContext {
   bool support_avx512 = false;
 } InstructionsContext;
 
-struct InnerContext {
+struct MS_API InnerContext {
  public:
   InnerContext();
   virtual ~InnerContext();
@@ -103,6 +115,8 @@ struct InnerContext {
   void ReplaceLinkInfoReceiverWithNewOne(void *new_receiver, void *old_receiver);
   void ReplaceLinkInfoSenderWithNewOne(void *new_sender, void *old_sender);
   inline void SetBindRunnerId(std::string runner_id) { runner_id_ = runner_id; }
+  inline void set_infer_checker(const InferChecker checker) { infer_checker_ = checker; }
+  inline const InferChecker get_infer_checker() const { return infer_checker_; }
 
   std::string vendor_name_;
   InstructionsContext instructions_ctx_;
@@ -118,6 +132,7 @@ struct InnerContext {
 
   bool device_and_pkg_support_fp16_ = false;
   ThreadPool *thread_pool_ = nullptr;
+  InferChecker infer_checker_{InferCheckerOutput};
   // key is the precursor tensor's pointer, value is the group of successors' pointer.
   std::unordered_map<void *, std::set<void *>> link_info_{};
 

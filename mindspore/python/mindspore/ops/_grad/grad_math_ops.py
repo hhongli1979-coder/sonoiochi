@@ -30,6 +30,7 @@ from mindspore.ops._grad.grad_base import convert_to_tensor
 from mindspore.ops._grad.grad_base import sum_grad_reduce_axis, dyn_fill, dyn_rank
 from mindspore.ops._grad.grad_base import dyn_ones, dyn_rank_1d
 from mindspore.ops.primitive import constexpr
+from mindspore.ops.primitive import _primexpr
 from mindspore.ops.composite.multitype_ops import _constexpr_utils as const_utils
 from mindspore.ops.operations._inner_ops import DynamicBroadcastGradientArgs, IsSubClass, DynamicBroadcastTo
 from mindspore.ops.operations import array_ops as A
@@ -364,6 +365,8 @@ def get_bprop_mul(self):
     mul_func = P.Mul()
 
     def bprop(x, y, out, dout):
+        if x.dtype in (mstype.complex64, mstype.complex128):
+            raise TypeError("For 'Mul', gradient not support for complex type currently.")
         bc_dx = mul_func(y, dout)
         bc_dy = mul_func(x, dout)
         return binop_grad_common(x, y, bc_dx, bc_dy)
@@ -760,6 +763,8 @@ def get_bprop_pow(self):
     ln = P.Log()
 
     def bprop(x, power, out, dout):
+        if x.dtype in (mstype.complex64, mstype.complex128):
+            raise TypeError("For 'Pow', gradient not support for complex type currently.")
         bc_dx = power * pow_op(x, power - 1.0) * dout
         shape_x = shape_op(x)
         if F.is_sequence_value_unknown(shape_x):
@@ -856,7 +861,7 @@ def get_bprop_cumsum(self):
     return bprop
 
 
-@constexpr
+@_primexpr
 def _split_shape_index(input_shape, axis):
     """Calculate reduce_prod grad transpose indices and perm shape."""
     rank = len(input_shape)
@@ -920,6 +925,10 @@ def get_bprop_reduceprod(self):
         """Grad definition for `Product` operation."""
         # Expand dout to full input shape
         input_shape = shape_op(x)
+        if input_shape == ():
+            dx = _sum_grad(x, axis, dout)
+            return dx, zeros_like(axis)
+
         if F.is_sequence_value_unknown(input_shape):
             input_shape = dyn_shape_op(x)
             input_shape = P.Cast()(input_shape, ms.int64)
@@ -1061,7 +1070,7 @@ def get_bprop_reduce_mean(self):
         grad = _sum_grad(x, axis, dout)
         shape_x = shape_op(x)
         shape_out = shape_op(out)
-        if F.is_sequence_value_unknown(shape_x):
+        if F.is_sequence_value_unknown(shape_x) or F.is_sequence_value_unknown(shape_out):
             shape_x = dyn_shape_op(x)
             shape_out = dyn_shape_op(out)
             div_shape = reduce_prod(cast(shape_x, mstype.float32), ()) /\

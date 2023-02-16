@@ -90,7 +90,6 @@
 #include "include/common/debug/rdr/recorder_manager.h"
 #include "ir/cell.h"
 #endif
-#include "pybind_api/utils/stub_tensor_py.h"
 
 #include "pybind_api/ir/log_adapter_py.h"  // Only include one-time in the whole project.
 #include "pybind_api/ir/py_execute_py.h"   // Only include one-time in the whole project.
@@ -289,7 +288,7 @@ AnfNodePtr GetRealOutput(const AnfNodePtr &node) {
 
 bool ContainPyExecuteOutputData(const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
-  if (node->has_user_data<kernel::PyExecuteOutputData>()) {
+  if (node->has_user_data<kernel::PyExecuteOutputUserData>()) {
     return true;
   }
   auto abs = node->abstract();
@@ -314,9 +313,9 @@ py::object GetVectorRefOutputDataWithPyExecuteObject(const AnfNodePtr &node, con
   MS_EXCEPTION_IF_NULL(real_node);
   auto abs = real_node->abstract();
   if (!abs->isa<abstract::AbstractSequence>() || !real_node->isa<CNode>()) {
-    if (real_node->has_user_data<kernel::PyExecuteOutputData>()) {
+    if (real_node->has_user_data<kernel::PyExecuteOutputUserData>()) {
       // None case will consider later.
-      const auto &output_data = real_node->user_data<kernel::PyExecuteOutputData>();
+      const auto &output_data = real_node->user_data<kernel::PyExecuteOutputUserData>();
       return output_data->obj;
     }
     return BaseRefToPyData(value, abs);
@@ -343,12 +342,13 @@ py::object GetPyExecuteOutput(const AnfNodePtr &output, const BaseRef &value) {
   if (support_fallback_runtime) {
     const auto &real_output = GetRealOutput(output);
     MS_LOG(INFO) << "Real output: " << real_output << ", " << real_output->DebugString()
-                 << ", has \'PyExecuteOutputData\': " << real_output->has_user_data<kernel::PyExecuteOutputData>();
-    if (real_output->has_user_data<kernel::PyExecuteOutputData>()) {
+                 << ", has \'PyExecuteOutputUserData\': "
+                 << real_output->has_user_data<kernel::PyExecuteOutputUserData>();
+    if (real_output->has_user_data<kernel::PyExecuteOutputUserData>()) {
       py::gil_scoped_acquire gil_acquire;
-      const auto &output_data = real_output->user_data<kernel::PyExecuteOutputData>();
+      const auto &output_data = real_output->user_data<kernel::PyExecuteOutputUserData>();
       py::object res_obj = output_data->obj;
-      MS_LOG(INFO) << "Has \'PyExecuteOutputData\', just return it. res_obj: " << res_obj;
+      MS_LOG(INFO) << "Has \'PyExecuteOutputUserData\', just return it. res_obj: " << res_obj;
       if (!py::isinstance<py::none>(res_obj)) {
         return res_obj;
       }
@@ -587,15 +587,14 @@ py::bytes GraphExecutorPy::GetFuncGraphProto(const std::string &phase, const std
 }
 
 py::bytes GraphExecutorPy::GetObfuscateFuncGraphProto(const std::string &phase, const bool &incremental,
-                                                      const float obf_ratio, const int obf_password,
-                                                      const int append_password) {
+                                                      const float obf_ratio, const int branch_control_input) {
   FuncGraphPtr fg_ptr = GetFuncGraph(phase);
   // obfuscate model
-  if (obf_password == 0) {
+  if (branch_control_input == 0) {
     (void)mindspore::kernel::CustomizedOpaquePredicate::GetInstance().set_func_names();
     MS_LOG(DEBUG) << "[GetObfuscateFuncGraphProto] set customized function names finished";
   }
-  mindspore::DynamicObfuscator dynamic_obfuscator(obf_ratio, obf_password, append_password);
+  mindspore::DynamicObfuscator dynamic_obfuscator(obf_ratio, branch_control_input);
   mindspore::FuncGraphPtr obfuscated_graph = dynamic_obfuscator.ObfuscateMindIR(fg_ptr);
 
   std::string proto_str = GetBinaryProtoString(obfuscated_graph, incremental);
@@ -917,9 +916,9 @@ bool GraphExecutorPy::CompileInner(const py::object &source_obj, const py::tuple
   std::vector<ValuePtr> arguments;
   std::size_t size = args.size();
   MS_EXCEPTION_IF_NULL(parallel::ParallelContext::GetInstance());
-  bool is_auto_parallel = (parallel::ParallelContext::GetInstance()->parallel_mode() == parallel::kSemiAutoParallel ||
-                           parallel::ParallelContext::GetInstance()->parallel_mode() == parallel::kAutoParallel) &&
-                          !py::hasattr(source_obj, parallel::kSkipAutoParallelCompile) &&
+  bool is_parallel_mode = parallel::ParallelContext::GetInstance()->parallel_mode() == parallel::kSemiAutoParallel ||
+                          parallel::ParallelContext::GetInstance()->parallel_mode() == parallel::kAutoParallel;
+  bool is_auto_parallel = is_parallel_mode && !py::hasattr(source_obj, parallel::kSkipAutoParallelCompile) &&
                           !py::hasattr(source_obj, parallel::kKeepInputUnchanged);
   for (std::size_t i = 0; i < size; i++) {
     ValuePtr converted = nullptr;
@@ -957,7 +956,7 @@ bool GraphExecutorPy::CompileInner(const py::object &source_obj, const py::tuple
 
   // Save the compiled graph to MsPipeLine.
   SaveCompiledGraph(phase);
-  if (is_auto_parallel) {
+  if (is_parallel_mode) {
     ParallelPostProcess(phase, use_compile_cache);
   }
 #ifdef ENABLE_DUMP_IR
@@ -1189,7 +1188,7 @@ void SaveGraphForReadability(const std::string &action_name, const FuncGraphPtr 
 #ifdef ENABLE_DUMP_IR
     auto context = MsContext::GetInstance();
     MS_EXCEPTION_IF_NULL(context);
-    if (context->CanDump(kAdvanced)) {
+    if (context->CanDump(kIntroductory)) {
       DumpIRProto(graph, action_name);
     }
 #endif
@@ -1262,7 +1261,7 @@ void Pipeline::Run() {
 #ifdef ENABLE_DUMP_IR
   auto context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context);
-  if (context->CanDump(kAdvanced) && (user_graph != nullptr)) {
+  if (context->CanDump(kIntroductory) && (user_graph != nullptr)) {
     if (context->CanDump(kFully)) {
       draw::DrawUserFuncGraph("ModelDigraph.dot", user_graph);
     }
@@ -1752,21 +1751,20 @@ FuncGraphPtr LoadMindIR(const std::string &file_name, const char *dec_key, const
 #ifdef ENABLE_DUMP_IR
   auto context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context);
-  if (context->CanDump(kAdvanced)) {
+  if (context->CanDump(kIntroductory)) {
     DumpIR("load.ir", func_graph);
   }
 #endif
   return func_graph;
 }
 
-FuncGraphPtr DynamicObfuscateMindIR(const std::string &file_name, float obf_ratio, int obf_password,
-                                    int append_password, char *dec_key, const size_t key_len,
-                                    const std::string &dec_mode) {
-  if (obf_password == 0) {
+FuncGraphPtr DynamicObfuscateMindIR(const std::string &file_name, float obf_ratio, int branch_control_input,
+                                    char *dec_key, const size_t key_len, const std::string &dec_mode) {
+  if (branch_control_input == 0) {
     (void)mindspore::kernel::CustomizedOpaquePredicate::GetInstance().set_func_names();
     MS_LOG(DEBUG) << "[DynamicObfuscateMindIR] set function names finished.";
   }
-  mindspore::DynamicObfuscator dynamic_obfuscator(obf_ratio, obf_password, append_password);
+  mindspore::DynamicObfuscator dynamic_obfuscator(obf_ratio, branch_control_input);
   MindIRLoader mindir_loader(false, reinterpret_cast<unsigned char *>(dec_key), key_len, dec_mode, false);
   FuncGraphPtr func_graph = mindir_loader.LoadMindIR(file_name);
   if (func_graph == nullptr) {
@@ -1843,6 +1841,7 @@ void MemoryRecycle() {
   parse::data_converter::ClearObjectCache();
   parse::Parser::CleanParserResource();
   trace::ClearTraceStack();
+  pynative::autograd::ClearPyNativeAutoGradStaticRes();
   pynative::PyNativeExecutor::GetInstance()->ClearRes();
   pynative::PyNativeExecutor::GetInstance()->WorkerJoin();
   ConfigManager::GetInstance().ResetConfig();

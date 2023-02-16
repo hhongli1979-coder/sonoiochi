@@ -34,7 +34,7 @@ from mindspore._c_expression import init_pipeline, update_func_graph_hyper_param
 from mindspore._checkparam import Validator
 from mindspore.common import dtype as mstype
 from mindspore.common.api import _cell_graph_executor, _pynative_executor, _get_args_for_run, cells_compile_cache
-from mindspore.common.api import _generate_pair_password
+from mindspore.common.api import _generate_branch_control_input
 from mindspore.common.parameter import Parameter, ParameterTuple
 from mindspore.common.tensor import Tensor
 from mindspore.ops.operations import Cast
@@ -42,6 +42,29 @@ from mindspore.ops.primitive import Primitive
 from mindspore.ops.operations import _inner_ops as inner
 from mindspore.parallel.shard import Shard
 from mindspore._check_jit_forbidden_api import jit_forbidden_register
+
+
+def _check_args(args):
+    """Check the input args's type"""
+    index = 1
+    for item in args:
+        if isinstance(item, Tensor) and item.has_init:
+            item.init_data()
+        elif isinstance(item, numpy.ndarray):
+            suffix = "th"
+            if index == 1:
+                suffix = "st"
+            elif index == 2:
+                suffix = "nd"
+            elif index == 3:
+                suffix = "rd"
+
+            input_index = str(index) + suffix
+            raise TypeError(f"For 'Cell', inputs should not be numpy array. Only support bool, int, float, None, "
+                            f"Tensor, Parameter, mstype.Number(mstype.bool, mstype.int, mstype.float, mstype.uint"
+                            f"), and tuple or list containing only these types, and dict whose values are these "
+                            f"types, but the {input_index} arg type is {type(item)}.")
+        index += 1
 
 
 class Cell(Cell_):
@@ -590,28 +613,6 @@ class Cell(Cell_):
 
         return cast_inputs
 
-    def _check_args(self, args):
-        """Check the input args's type"""
-        index = 1
-        for item in args:
-            if isinstance(item, Tensor) and item.has_init:
-                item.init_data()
-            elif isinstance(item, numpy.ndarray):
-                suffix = "th"
-                if index == 1:
-                    suffix = "st"
-                elif index == 2:
-                    suffix = "nd"
-                elif index == 3:
-                    suffix = "rd"
-
-                input_index = str(index) + suffix
-                raise TypeError(f"For 'Cell', inputs should not be numpy array. Only support bool, int, float, None, "
-                                f"Tensor, Parameter, mstype.Number(mstype.bool, mstype.int, mstype.float, mstype.uint"
-                                f"), and tuple or list containing only these types, and dict whose values are these "
-                                f"types, but the {input_index} arg type is {type(item)}.")
-            index += 1
-
     def __call__(self, *args, **kwargs):
         if self.__class__.construct is Cell.construct:
             raise AttributeError("For 'Cell', the method 'construct' is not defined. ")
@@ -639,7 +640,7 @@ class Cell(Cell_):
             # There many Casts in parameter_broadcast. Enable lazy_build and build faster.
             self._do_parameter_broadcast()
 
-        self._check_args(args)
+        _check_args(args)
         self._check_cell_flags_in_pynative()
 
         if self.requires_grad:
@@ -1603,6 +1604,10 @@ class Cell(Cell_):
         for training and predicting, such as `BatchNorm`, will distinguish between the branches by this attribute. If
         set to true, the training branch will be executed, otherwise another branch.
 
+        Note:
+            When execute function Model.train(), framework will call Cell.set_train(True).
+            When execute function Model.eval(), framework will call Cell.set_train(False).
+
         Args:
             mode (bool): Specifies whether the model is training. Default: True.
 
@@ -1649,9 +1654,8 @@ class Cell(Cell_):
             enable_ge = os.getenv("MS_ENABLE_GE") == '1'
             enable_jit_level_o3 = self._jit_config_dict.get('jit_level') == "O3"
             if (not enable_ge and enable_jit_level_o3) or (enable_ge and not enable_jit_level_o3):
-                raise RuntimeError("GE and jit_level=O3 should be used together, but "
-                                   "got MS_ENABLE_GE={}, jie_level={}".format(
-                                       os.getenv("MS_ENABLE_GE"), self.jit_config_dict.get('jit_level')))
+                raise RuntimeError("GE and jit_level=O3 should be used together, but got MS_ENABLE_GE={}, jie_level={}".
+                                   format(os.getenv("MS_ENABLE_GE"), self.jit_config_dict.get('jit_level')))
 
     def flatten_weights(self, fusion_size=0):
         """
@@ -2208,7 +2212,7 @@ class Cell(Cell_):
                 if not isinstance(net_input, Tensor):
                     raise TypeError(
                         f"The {index + 1}th input type of 'set_inputs' must be Tensor, but got {type(net_input)}.")
-                if set_input.dtype is not net_input.dtype:
+                if set_input.dtype != net_input.dtype:
                     raise ValueError(
                         f"The {index + 1}th input type of 'set_inputs' must be the same as network's input, "
                         f"but got 'set_inputs': {set_input.dtype} and network's input: {net_input.dtype}.")
@@ -2235,10 +2239,10 @@ class GraphCell(Cell):
             The key is the parameter name whose type is str, and the value is a Tensor or Parameter.
             If the parameter exists in the graph according to the name, update it's value.
             If the parameter does not exist, ignore it. Default: None.
-        obf_password (int): The password used for dynamic obfuscation. "dynamic obfuscation" is used for model
-            protection, which can refer to :func:`mindspore.obfuscate_model`. If the input 'graph' is a
-            func_graph loaded from a mindir file obfuscated in password mode, then obf_password should be provided.
-            obf_password should be larger than zero and less or equal than int_64 (9223372036854775807). default: None.
+        obf_random_seed (Union[int, None]): The random seed used for dynamic obfuscation. "dynamic obfuscation" is
+            used for model protection, which can refer to :func:`mindspore.obfuscate_model`. If the input `graph` is
+            a func_graph loaded from a mindir file obfuscated with `obf_random_seed` , then `obf_random_seed` should be
+            provided. `obf_random_seed` should be in (0, 9223372036854775807]. default: None.
 
     Raises:
         TypeError: If the `graph` is not a FuncGraph.
@@ -2268,22 +2272,22 @@ class GraphCell(Cell):
            [4. 6. 4.]]]]
     """
 
-    def __init__(self, graph, params_init=None, obf_password=None):
+    def __init__(self, graph, params_init=None, obf_random_seed=None):
         super(GraphCell, self).__init__(auto_prefix=True)
         if not isinstance(graph, FuncGraph):
             raise TypeError(f"For 'GraphCell', the argument 'graph' must be a FuncGraph loaded from MindIR, "
                             f"but got type {type(graph)}.")
         self.graph = graph
-        self.obf_password = obf_password
-        if obf_password is not None:
-            if not isinstance(obf_password, int):
-                raise TypeError("'obf_password' must be int, but got {}.".format(type(obf_password)))
+        self.obf_random_seed = obf_random_seed
+        if obf_random_seed is not None:
+            if not isinstance(obf_random_seed, int):
+                raise TypeError("'obf_random_seed' must be int, but got {}.".format(type(obf_random_seed)))
             int_64_max = 9223372036854775807
-            if obf_password <= 0 or obf_password > int_64_max:
+            if obf_random_seed <= 0 or obf_random_seed > int_64_max:
                 raise ValueError(
-                    "'obf_password' must be larger than 0, and less or equal than int64 ({}),"
-                    "but got {}.".format(int_64_max, obf_password))
-            self._obf_password, self._append_password = _generate_pair_password(self.obf_password)
+                    "'obf_random_seed' must be larger than 0, and less or equal than int64 ({}),"
+                    "but got {}.".format(int_64_max, obf_random_seed))
+            self._branch_control_input = _generate_branch_control_input(self.obf_random_seed)
         params_init = {} if params_init is None else params_init
         if not isinstance(params_init, dict):
             raise TypeError(f"For 'GraphCell', the argument 'params_init' must be a dict, but got {type(params_init)}.")
@@ -2303,11 +2307,10 @@ class GraphCell(Cell):
     def __call__(self, *inputs):
         self.phase = "graph_load_from_mindir"
         self._add_attr("graph_load_from_mindir", self.graph)
-        if not self.obf_password:
+        if not self.obf_random_seed:
             return self.compile_and_run(*inputs)
-        append_input_1 = Tensor((numpy.ones((1, 1)) * self._obf_password).astype(numpy.int32))
-        append_input_2 = Tensor((numpy.ones((1, 1)) * self._append_password).astype(numpy.int32))
-        return self.compile_and_run(*inputs, append_input_1, append_input_2)
+        append_input = Tensor((numpy.ones((1, 1)) * self._branch_control_input).astype(numpy.int32))
+        return self.compile_and_run(*inputs, append_input)
 
 
 def _check_param_list_tuple(value):

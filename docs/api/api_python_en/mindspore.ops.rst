@@ -1,6 +1,8 @@
 mindspore.ops
 ==============
 
+Compared with the previous version, the added, deleted and supported platforms change information of `mindspore.ops` operators in MindSpore, please refer to the link `mindspore.ops API Interface Change <https://gitee.com/mindspore/docs/blob/master/resource/api_updates/func_api_updates_en.md>`_.
+
 Neural Network Layer Functions
 ------------------------------
 
@@ -65,7 +67,7 @@ Loss Functions
     mindspore.ops.margin_ranking_loss
     mindspore.ops.mse_loss
     mindspore.ops.multi_margin_loss
-    mindspore.ops.multi_label_margin_loss
+    mindspore.ops.multilabel_margin_loss
     mindspore.ops.multilabel_soft_margin_loss
     mindspore.ops.nll_loss
     mindspore.ops.smooth_l1_loss
@@ -229,6 +231,7 @@ Element-wise Operations
     mindspore.ops.float_power
     mindspore.ops.fmod
     mindspore.ops.frac
+    mindspore.ops.gcd
     mindspore.ops.hypot
     mindspore.ops.igamma
     mindspore.ops.igammac

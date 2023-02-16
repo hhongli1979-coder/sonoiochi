@@ -1,6 +1,8 @@
 mindspore.ops
 =============================
 
+MindSpore中 `mindspore.ops` 接口与上一版本相比，新增、删除和支持平台的变化信息请参考 `mindspore.ops API接口变更 <https://gitee.com/mindspore/docs/blob/master/resource/api_updates/func_api_updates_cn.md>`_ 。
+
 神经网络层函数
 ----------------
 
@@ -65,7 +67,7 @@ mindspore.ops
     mindspore.ops.margin_ranking_loss
     mindspore.ops.mse_loss
     mindspore.ops.multi_margin_loss
-    mindspore.ops.multi_label_margin_loss
+    mindspore.ops.multilabel_margin_loss
     mindspore.ops.multilabel_soft_margin_loss
     mindspore.ops.nll_loss
     mindspore.ops.smooth_l1_loss
@@ -229,6 +231,7 @@ mindspore.ops
     mindspore.ops.float_power
     mindspore.ops.fmod
     mindspore.ops.frac
+    mindspore.ops.gcd
     mindspore.ops.hypot
     mindspore.ops.igamma
     mindspore.ops.igammac

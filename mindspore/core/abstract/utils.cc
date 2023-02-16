@@ -292,6 +292,12 @@ AbstractBasePtr MakeAbstract(const BaseShapePtr &base_shape, const TypePtr &type
   if ((base_shape->isa<Shape>())) {
     auto shape = base_shape->cast<ShapePtr>();
     MS_EXCEPTION_IF_NULL(shape);
+    auto shape_vec = shape->shape();
+    // if the size of shape list is empty, return an scalar abstract
+    if (shape_vec.empty() && (!type->isa<TensorType>())) {
+      abstract::AbstractScalarPtr abs_scalar = std::make_shared<abstract::AbstractScalar>(kAnyValue, type);
+      return abs_scalar;
+    }
     return MakeAbstractTensor(shape, type);
   } else if (base_shape->isa<NoShape>() && type->isa<Number>()) {
     return std::make_shared<abstract::AbstractScalar>(kAnyValue, type);
@@ -351,7 +357,14 @@ FuncGraphPtr GetFuncGraphFromAbs(const abstract::AbstractBasePtr &abs, const Anf
     auto abs_func = abs_partial_closure->fn();
     return GetFuncGraphFromAbs(abs_func, anf_node);
   }
-  MS_LOG(ERROR) << "Unexpected abs: " << abs->ToString();
+  if (abs->isa<abstract::MetaFuncGraphAbstractClosure>()) {
+    if (!IsValueNode<FuncGraph>(anf_node)) {
+      MS_LOG(EXCEPTION) << "Got unexpected MetaFuncGraphAbstractClosure: " << abs->ToString()
+                        << ", anf node: " << anf_node->DebugString();
+    }
+    return GetValueNode<FuncGraphPtr>(anf_node);
+  }
+  MS_LOG(ERROR) << "Unexpected abs: " << abs->ToString() << ", node: " << anf_node->DebugString();
   return nullptr;
 }
 }  // namespace

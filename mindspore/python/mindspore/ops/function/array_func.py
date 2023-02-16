@@ -175,9 +175,9 @@ def arange(start=0, end=None, step=1, *, dtype=None):
             If Tensor, the shape must be (). Default: 1.
 
     Keyword Args:
-        dtype (mindspore.dtype, optional): The desired data type of returned tensor. Default: None.
-            If dtype is not given or None, the dtype is inferred to be the type with the highest precision among
-            the `start`, `end` and `step` parameters.
+        dtype (mindspore.dtype, optional): The required data type of returned Tensor. Default: None.
+            If the value is not specified or is None, the type with the highest precision in the
+            `start`, `end`, and `step` parameters is inferred.
 
     Returns:
         A 1-D Tensor, with the same type as the inputs.
@@ -717,11 +717,10 @@ def full(size, fill_value, *, dtype=None): # pylint: disable=redefined-outer-nam
 
 def full_like(x, fill_value, *, dtype=None):
     """
-    Returns  a Tensor with the same size as `x` filled with `fill_value`. `ops.full_like(x, fill_value)` is
-    equivalent to `ops.full(x.shape, fill_value, dtype=x.dtype)` .
+    Return a Tensor of the same shape as `x` and filled with `fill_value`.
 
     Args:
-        x (Tensor): The shape of `x` will determine shape of the output Tensor.
+        x (Tensor): input Tensor and the output Tensor have the same shape as `x`.
         fill_value (number.Number): Value to fill the returned Tensor. Complex numbers are not supported for now.
 
     Keyword Args:
@@ -757,15 +756,15 @@ def full_like(x, fill_value, *, dtype=None):
 
 def chunk(x, chunks, axis=0):
     """
-    Splits the Tensor into chunks along the given axis.
+    Cut the input Tensor into `chunks` sub-tensors along the specified axis.
 
     Note:
         This function may return less then the specified number of chunks!
 
     Args:
-        x (Tensor): A Tensor to be divided.
-        chunks (int): Number of chunks to return.
-        axis (int): The axis along which to split. Default: 0.
+        x (Tensor): A Tensor to be cut.
+        chunks (int): Number of sub-tensors to cut.
+        axis (int): Specify the dimensions that you want to split. Default: 0.
 
     Returns:
         A tuple of sub-tensors.
@@ -848,8 +847,18 @@ def ones(shape, dtype=None):  # pylint: disable=redefined-outer-name
          [1. 1.]]
     """
     _dtype = mstype.float32 if dtype is None else dtype
-    ones_op = P.Ones()
-    output = ones_op(shape, _dtype)
+    ones_op = P.FillV2()
+    value = Tensor(1, _dtype)
+    if isinstance(shape, int):
+        shape = tuple([shape])
+    shape_tensor = shape
+    if isinstance(shape, (list, tuple)) and not shape:
+        shape_tensor = Tensor(shape, dtype=mstype.int64)
+    elif not isinstance(shape, Tensor):
+        shape_tensor = Tensor(shape)
+    if shape_tensor.ndim == 0 and shape_tensor.size == 1:
+        shape_tensor = shape_tensor.reshape(1)
+    output = ones_op(shape_tensor, value)
     return output
 
 
@@ -905,9 +914,19 @@ def zeros(shape, dtype=None):  # pylint: disable=redefined-outer-name
         [[0. 0.]
          [0. 0.]]
     """
-    zero_op = P.Zeros()
+    zero_op = P.FillV2()
     _dtype = mstype.float32 if dtype is None else dtype
-    output = zero_op(shape, _dtype)
+    value = Tensor(0, _dtype)
+    if isinstance(shape, int):
+        shape = tuple([shape])
+    shape_tensor = shape
+    if isinstance(shape, (list, tuple)) and not shape:
+        shape_tensor = Tensor(shape, dtype=mstype.int64)
+    elif not isinstance(shape, Tensor):
+        shape_tensor = Tensor(shape)
+    if shape_tensor.ndim == 0 and shape_tensor.size == 1:
+        shape_tensor = shape_tensor.reshape(1)
+    output = zero_op(shape_tensor, value)
     return output
 
 
@@ -3333,6 +3352,7 @@ def tensor_scatter_add(input_x, indices, updates):
     Raises:
         TypeError: If dtype of `indices` is neither int32 nor int64.
         ValueError: If length of shape of `input_x` is less than the last dimension of shape of `indices`.
+        RuntimeError: If a value of `indices` is not in `input_x`.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -3385,6 +3405,7 @@ def tensor_scatter_sub(input_x, indices, updates):
     Raises:
         TypeError: If dtype of `indices` is neither int32 nor int64.
         ValueError: If length of shape of `input_x` is less than the last dimension of shape of `indices`.
+        RuntimeError: If a value of `indices` is not in `input_x`.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -3432,6 +3453,7 @@ def tensor_scatter_max(input_x, indices, updates):
     Raises:
         TypeError: If dtype of `indices` is neither int32 nor int64.
         ValueError: If length of shape of `input_x` is less than the last dimension of shape of `indices`.
+        RuntimeError: If a value of `indices` is not in `input_x`.
 
     Supported Platforms:
         ``GPU`` ``CPU``
@@ -3483,6 +3505,7 @@ def tensor_scatter_min(input_x, indices, updates):
     Raises:
         TypeError: If dtype of `indices` is neither int32 nor int64.
         ValueError: If length of shape of `input_x` is less than the last dimension of shape of `indices`.
+        RuntimeError: If a value of `indices` is not in `input_x`.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -4027,8 +4050,8 @@ def meshgrid(*inputs, indexing='xy'):
     coordinate tensors for evaluating expressions on an N-D grid.
 
     Args:
-        inputs (tuple[Tensor]): A list of N 1-D Tensor objects.
-            The length of input should be greater than 1. The data type is Number.
+        inputs: List of 1-D tensors.
+            The length of inputs should be greater than 1. The data type is Number.
 
     Keyword Args:
         indexing ('xy', 'ij', optional): Cartesian ('xy', default) or
@@ -4055,8 +4078,7 @@ def meshgrid(*inputs, indexing='xy'):
         >>> x = Tensor(np.array([1, 2, 3, 4]).astype(np.int32))
         >>> y = Tensor(np.array([5, 6, 7]).astype(np.int32))
         >>> z = Tensor(np.array([8, 9, 0, 1, 2]).astype(np.int32))
-        >>> inputs = (x, y, z)
-        >>> output = ops.meshgrid(inputs, indexing='xy')
+        >>> output = ops.meshgrid(x, y, z, indexing='xy')
         >>> print(output)
         (Tensor(shape=[3, 4, 5], dtype=Int32, value=
          [[[1, 1, 1, 1, 1],
@@ -4437,18 +4459,18 @@ def _check_check_axis_in_range(axis, ndim):
 
 def index_select(x, axis, index):
     """
-    Returns a new Tensor which indexes the `x` Tensor along dimension `axis` using the entries in `index` .
-
-    The returned Tensor has the same number of dimensions as the original Tensor ( `x` ). The `axis` th dimension
-    has the same size as the length of `index` ; other dimensions have the same size as in the original Tensor.
+    Generates a new Tensor that accesses the values of `x` along the specified `axis` dimension
+    using the indices specified in `index`. The new Tensor has the same number of dimensions as `x`,
+    with the size of the `axis` dimension being equal to the length of `index`, and the size of all other
+    dimensions will be unchanged from the original `x` Tensor.
 
     .. note::
         The value of index must be in the range of `[0, x.shape[axis])`, the result is undefined out of range.
 
     Args:
-        x (Tensor): Input Tensor.
-        axis (int): Dimension in which we index.
-        index (Tensor): The 1-D Tensor containing the indices to index. The data type can be int32 or int64.
+        x (Tensor): The input Tensor.
+        axis (int): The dimension to be indexed.
+        index (Tensor): A 1-D Tensor with the indices to access in `x` along the specified axis.
 
     Returns:
         Tensor, has the same dtype as input Tensor.
@@ -4466,13 +4488,17 @@ def index_select(x, axis, index):
         >>> import mindspore
         >>> from mindspore import Tensor, ops
         >>> import numpy as np
-        >>> x = Tensor(np.array([[1, 2, 3], [4, 5, 6], [7, 8, 9]], dtype=np.float32))
-        >>> index = Tensor([0, 2], mindspore.int32)
+        >>> x = Tensor(np.arange(16).astype(np.float32).reshape(2, 2, 4))
+        >>> print(x)
+        [[[ 0.  1.  2.  3.]
+          [ 4.  5.  6.  7.]]
+         [[ 8.  9. 10. 11.]
+          [12. 13. 14. 15.]]]
+        >>> index = Tensor([0,], mindspore.int32)
         >>> y = ops.index_select(x, 1, index)
         >>> print(y)
-        [[1. 3.]
-         [4. 6.]
-         [7. 9.]]
+        [[[ 0.  1.  2.  3.]]
+         [[ 8.  9. 10. 11.]]]
     """
     if not (isinstance(x, Tensor) and isinstance(index, Tensor)):
         raise TypeError(f"For 'index_select', inputs `x` and `index` must be all tensors.")
@@ -4590,6 +4616,7 @@ def tensor_scatter_mul(input_x, indices, updates):
     Raises:
         TypeError: If dtype of `indices` is neither int32 nor int64.
         ValueError: If length of shape of `input_x` is less than the last dimension of shape of `indices`.
+        RuntimeError: If a value of `indices` is not in `input_x`.
 
     Supported Platforms:
         ``GPU`` ``CPU``
@@ -4645,6 +4672,7 @@ def tensor_scatter_div(input_x, indices, updates):
     Raises:
         TypeError: If dtype of `indices` is neither int32 nor int64.
         ValueError: If length of shape of `input_x` is less than the last dimension of shape of `indices`.
+        RuntimeError: If a value of `indices` is not in `input_x`.
 
     Supported Platforms:
         ``GPU`` ``CPU``
@@ -4911,7 +4939,7 @@ def col2im(input_x, output_size, kernel_size, dilation, padding_value, stride):
         ValueError: If input_x.shape[3] does not match the calculated number of sliding blocks.
 
     Supported Platforms:
-        ``GPU``
+        ``GPU`` ``CPU``
 
     Examples:
         >>> x = Tensor(input_data=np.random.rand(16, 16, 4, 25), dtype=mstype.float32)
@@ -5030,9 +5058,8 @@ def split(x, split_size_or_sections, axis=0):
 
 def tril(input_x, diagonal=0): # pylint: disable=redefined-outer-name
     """
-    Returns the lower triangular part of the matrix (2-D tensor) or batch of matrices input,
-    the other elements of the result tensor out are set to 0.
-    The lower triangular part of the matrix is defined as the elements on and below the diagonal.
+    Returns the lower triangle part of 'input_x' (elements that contain the diagonal and below),
+    and set the other elements to zeros.
 
     Args:
         input_x (Tensor): A Tensor with shape :math:`(x_1, x_2, ..., x_R)`. The rank must be at least 2.
@@ -6245,7 +6272,7 @@ def _get_moved_perm(ndim, source, destination):
     from source to destination.
     """
     dest_sorted_idx = [i for i, _ in sorted(enumerate(destination), key=operator.itemgetter(1))]
-    axis_orig = [i for i in np.arange(ndim) if i not in source]
+    axis_orig = [i for i in builtins.range(0, ndim) if i not in source]
 
     k = 0
     m = 0
@@ -6310,21 +6337,7 @@ def moveaxis(x, source, destination):
     """
     Alias for `ops.movedim`. Moves axis of an array from source to destination.
 
-    Other axis remain in their original order.
-
-    Args:
-        x (Tensor): The array whose axis should be reordered.
-        source (Union[int, sequence[int]]): Original positions of the
-            axis to move. These must be unique.
-        destination (Union[int, sequence[int]]): Destination positions
-            for each of the original axis. These must also be unique.
-
-    Returns:
-        Tensor, array with moved axis.
-
-    Raises:
-        ValueError: If axis are out of the range of [-a.ndim, a.ndim), or
-            if the axis contain duplicates.
+    Refer to :func:`mindspore.ops.movedim` for more detail.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -6380,7 +6393,6 @@ def count_nonzero(x, dims=None):
     return count_nonzero_(x)
 
 
-#TODO: remove comment
 @constexpr
 def _check_swapaxes_axis(axes, ndim):
     return validator.check_swapaxes_axis(axes, ndim)
@@ -6424,7 +6436,7 @@ def swapaxes(x, axis0, axis1):
     if axis0 > axis1:
         axis0, axis1 = axis1, axis0
 
-    perm = tuple(builtins.range(0, x.ndim))
+    perm = F.make_range(0, x.ndim)
     if axis1 + 1 < x.ndim:
         new_perm = perm[0:axis0] + perm[axis1:axis1 + 1] + \
                    perm[axis0 + 1:axis1] + perm[axis0:axis0 + 1] + perm[axis1 + 1:]
@@ -6508,7 +6520,8 @@ def repeat_interleave(x, repeats, dim=None):
         x (Tensor): The tensor to repeat values for. Must be of type: float16,
             float32, int8, uint8, int16, int32, or int64.
         repeats (int): The number of times to repeat, must be positive.
-        dim (int, optional): The axis along which to repeat, if None, defaults to 0.
+        dim (int, optional): The axis along which to repeat, default: None. if dims is None, the input Tensor will be
+            flattened and the output will alse be flattened.
 
     Returns:
         One tensor with values repeated along the specified axis. If x has shape
@@ -6527,6 +6540,9 @@ def repeat_interleave(x, repeats, dim=None):
          [3 4 5]
          [3 4 5]]
     """
+    if dim is None:
+        x = x.reshape(-1)
+        dim = 0
     return repeat_elements(x, repeats, dim)
 
 
@@ -6606,7 +6622,7 @@ def sequence_mask(lengths, maxlen=None):
         TypeError: If dtype of `lengths` is neither int32 nor int64.
 
     Supported Platforms:
-        ``GPU``
+        ``GPU`` ``CPU``
 
     Examples:
         >>> # case 1: When maxlen is assigned
@@ -6786,6 +6802,7 @@ __all__ = [
     'column_stack',
     'hstack',
     'movedim',
-    'moveaxis'
+    'moveaxis',
+    'sort'
 ]
 __all__.sort()

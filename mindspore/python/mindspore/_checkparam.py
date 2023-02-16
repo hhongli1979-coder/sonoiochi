@@ -1128,19 +1128,15 @@ class Validator:
                             f"{indices_dtype}.")
 
     @staticmethod
-    def check_dynamic_shape(dyn_inputs, actual_inputs):
+    def check_dynamic_shape(dyn_elem, actual_input, i):
         """Check the consistency of dynamic shape tensors and actual input tensors."""
-        if len(dyn_inputs) != len(actual_inputs):
-            raise ValueError(f"The number of actual input tensors: {len(actual_inputs)} is not equal to the number of "
-                             f"dynamic shape tensors: {len(dyn_inputs)}.")
-        for i, dyn_elem in enumerate(dyn_inputs):
-            if dyn_elem.dtype is not actual_inputs[i].dtype:
-                raise TypeError(f"The data type of `{i}`th args in actual input tensors should be `{dyn_elem.dtype}`, "
-                                f"but got `{actual_inputs[i].dtype}`.")
-            if dyn_elem.ndim != actual_inputs[i].ndim:
-                raise ValueError(f"The dimension of `{i}`th args in actual input tensors should be `{dyn_elem.ndim}`, "
-                                 f"but got `{actual_inputs[i].ndim}`.")
-            check_dyn_shape_value_equal(i, dyn_elem.shape, actual_inputs[i].shape)
+        if dyn_elem.dtype != actual_input.dtype:
+            raise TypeError(f"The data type of '{i}'th args in actual input tensors should be '{dyn_elem.dtype}', "
+                            f"but got '{actual_input.dtype}'.")
+        if dyn_elem.ndim != actual_input.ndim:
+            raise ValueError(f"The dimension of '{i}'th args in actual input tensors should be '{dyn_elem.ndim}', "
+                             f"but got '{actual_input.ndim}'.")
+        check_dyn_shape_value_equal(i, dyn_elem.shape, actual_input.shape)
 
     @staticmethod
     def check_element_type_of_iterable(arg_name, arg_value, valid_types, prim_name=None):
@@ -1307,31 +1303,3 @@ def args_type_check(*type_args, **type_kwargs):
 
 
 _set_record = {}
-
-
-def args_unreset_check(*unreset_args, **unreset_kwargs):
-    """Check the entered non repeatable setting properties."""
-
-    def unreset_check(func):
-        sig = inspect.signature(func)
-        bound_unreset = sig.bind_partial(*unreset_args, **unreset_kwargs).arguments
-
-        @wraps(func)
-        def wrapper(*args, **kwargs):
-            nonlocal bound_unreset
-            bound_values = sig.bind(*args, **kwargs)
-            argument_dict = bound_values.arguments
-            if "kwargs" in bound_unreset:
-                bound_unreset = bound_unreset["kwargs"]
-            if "kwargs" in argument_dict:
-                argument_dict = argument_dict["kwargs"]
-            for name, value in argument_dict.items():
-                if name in _set_record.keys():
-                    raise TypeError("For 'set_context', the parameter '{}' can not be set repeatedly.".format(name))
-                if name in bound_unreset:
-                    _set_record[name] = value
-            return func(*args, **kwargs)
-
-        return wrapper
-
-    return unreset_check

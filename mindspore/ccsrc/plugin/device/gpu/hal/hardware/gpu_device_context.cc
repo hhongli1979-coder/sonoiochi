@@ -361,6 +361,10 @@ void GPUKernelExecutor::OptimizeGraphWithDeviceInfo(const KernelGraphPtr &graph)
 #ifdef ENABLE_TUPLE_UNFOLD
   pm->AddPass(std::make_shared<opt::InsertTypeTransformOp>("insert_type_transform_op"));
 #endif
+  // ReplaceAddNFusion depends on the input expansion of AddN, so must be after the operator select.
+  pm->AddPass(std::make_shared<opt::ReplaceAddNFusion>());
+  // PrintReduceFusion depends on the input expansion of Print, so must be after the operator select.
+  pm->AddPass(std::make_shared<opt::PrintReduceFusion>("print_reduce"));
   pm->AddPass(std::make_shared<opt::BatchNormReluFusion>());
   pm->AddPass(std::make_shared<opt::BatchNormReluGradFusion>());
   pm->AddPass(std::make_shared<opt::BatchNormAddReluFusion>());
@@ -399,7 +403,6 @@ void GPUKernelExecutor::FuseOperators(const KernelGraphPtr &graph) const {
   // Therefore, this kind of scene does not support dynamic shape.
   if (graph->is_dynamic_shape()) {
     MS_LOG(INFO) << "Dynamic shape skip some fusion pass";
-    pm->AddPass(std::make_shared<opt::PrintReduceFusion>("print_reduce"));
     pm->AddPass(std::make_shared<opt::InsertCastGPU>("insert_cast_gpu"));
   } else {
     pm->AddPass(std::make_shared<opt::ClipByNormFission>());
@@ -415,8 +418,6 @@ void GPUKernelExecutor::FuseOperators(const KernelGraphPtr &graph) const {
     }
     pm->AddPass(std::make_shared<opt::CombineMomentumFusion>("combine_momentum"));
     pm->AddPass(std::make_shared<opt::ReplaceMomentumCastFusion>());
-    pm->AddPass(std::make_shared<opt::ReplaceAddNFusion>());
-    pm->AddPass(std::make_shared<opt::PrintReduceFusion>("print_reduce"));
     pm->AddPass(std::make_shared<opt::BCEWithLogitsLossFusion>());
     pm->AddPass(std::make_shared<opt::InsertCastGPU>("insert_cast_gpu"));
     pm->AddPass(std::make_shared<opt::NeighborExchangeV2Fusion>());
@@ -608,7 +609,7 @@ void GPUKernelExecutor::OptimizeGraph(const FuncGraphPtr &graph) const {
 #ifdef ENABLE_DUMP_IR
     const auto &ms_context = MsContext::GetInstance();
     MS_EXCEPTION_IF_NULL(ms_context);
-    if (ms_context->CanDump(kAdvanced)) {
+    if (ms_context->CanDump(kIntroductory)) {
       DumpIR("hwopt_comm_after_kernel_select_" + graph->ToString() + ".ir", graph, true);
     }
 #endif

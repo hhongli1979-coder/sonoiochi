@@ -183,6 +183,7 @@ constexpr auto kSign = "Sign";
 constexpr auto kFmax = "Fmax";
 constexpr auto kGLU = "GLU";
 constexpr auto kFmin = "Fmin";
+constexpr auto kFillV2 = "FillV2";
 constexpr auto kArgmax = "Argmax";
 constexpr auto kArgmin = "Argmin";
 constexpr auto kRange = "Range";
@@ -198,11 +199,14 @@ constexpr auto kSparseCross = "SparseCross";
 constexpr auto kChannelShuffle = "ChannelShuffle";
 constexpr auto kQuantDTypeCast = "QuantDTypeCast";
 constexpr auto kFSEDecode = "FSEDecode";
+constexpr auto kSparseSegmentSum = "SparseSegmentSum";
+constexpr auto kRealDiv = "RealDiv";
 
 const std::set<std::string> kCpuKernelOps{kIdentity,
                                           kGather,
                                           kDynamicStitch,
                                           kSearchSorted,
+                                          kSparseSegmentSum,
                                           kResizeBilinear,
                                           kResizeBilinearGrad,
                                           kTensorScatterElements,
@@ -257,7 +261,8 @@ const std::set<std::string> kCpuKernelOps{kIdentity,
                                           kOnesLike,
                                           kStatelessDropOutGenMask,
                                           kTopK,
-                                          kSign};
+                                          kSign,
+                                          kRealDiv};
 const std::set<std::string> kCacheKernelOps{kUpdateCache, kCacheSwapTable,      kSubAndFilter, kPadAndShift, kDropout3D,
                                             kDropout2D,   kNonMaxSuppressionV3, kGetNext,      kInitData,    kPrint};
 const std::set<std::string> kCpuKernelBaseOps{kDropoutGenMaskOpName,
@@ -313,6 +318,7 @@ const std::map<std::string, std::string> kOpNameToAicpuOpNameMap{
   {kUpsampleNearest3DGrad, "UpsampleNearest3dGrad"},
   {kNameRangeV2, "Range"},
   {kReLUV3, "Relu"},
+  {kFillV2, "Fill"},
   {kUpsampleTrilinear3D, "UpsampleTrilinear3d"},
   {kUpsampleTrilinear3DGrad, "UpsampleTrilinear3dGrad"},
   {kStack, "Pack"},

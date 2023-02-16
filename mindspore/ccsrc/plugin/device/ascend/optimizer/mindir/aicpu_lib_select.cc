@@ -24,12 +24,7 @@
 
 namespace mindspore {
 namespace opt {
-const AnfNodePtr AICpuLibSelectPass::Process(const FuncGraphPtr &graph, const AnfNodePtr &node,
-                                             const EquivPtr &equiv) const {
-  MS_EXCEPTION_IF_NULL(graph);
-  MS_EXCEPTION_IF_NULL(node);
-  MS_EXCEPTION_IF_NULL(equiv);
-
+bool AICpuLibSelectPass::Process(const AnfNodePtr &node) const {
   static const std::set<std::string> kAICpuOpNames = {kDropoutGenMaskOpName,
                                                       kEnvironCreateOpName,
                                                       kEnvironSetOpName,
@@ -72,7 +67,7 @@ const AnfNodePtr AICpuLibSelectPass::Process(const FuncGraphPtr &graph, const An
                                                                mindspore::kCSRSparseMatrixToDenseOpName,
                                                                mindspore::kCSRSparseMatrixToSparseTensorOpName,
                                                                mindspore::kDataFormatVecPermuteOpName,
-                                                               mindspore::kFillOpName,
+                                                               mindspore::kFillV2OpName,
                                                                mindspore::kLogMatrixDeterminantOpName,
                                                                mindspore::kMatrixSolveLsOpName,
                                                                mindspore::kMedianOpName,
@@ -98,8 +93,66 @@ const AnfNodePtr AICpuLibSelectPass::Process(const FuncGraphPtr &graph, const An
                                                                mindspore::KAsinhGradOpName,
                                                                mindspore::kAvgPoolV1OpName,
                                                                mindspore::kAvgPoolGradV1OpName,
+                                                               mindspore::kNextAfterOpName,
                                                                mindspore::kBartlettWindowOpName,
                                                                mindspore::kBatchNormGradGradOpName,
+                                                               mindspore::kBatchMatMulOpName,
+                                                               mindspore::kCoalesceOpName,
+                                                               mindspore::kDepthToSpaceOpName,
+                                                               mindspore::kDenseToDenseSetOperation,
+                                                               mindspore::kCropAndResizeGradBoxesOpName,
+                                                               mindspore::kCropAndResizeGradImageOpName,
+                                                               mindspore::kDivOpName,
+                                                               mindspore::kReluGradOpName,
+                                                               mindspore::kNonDeterministicIntsOpName,
+                                                               mindspore::kMvlgammaOpName,
+                                                               mindspore::kMvlgammaGradOpName,
+                                                               mindspore::kFractionalMaxPoolWithFixedKsizeOpName,
+                                                               mindspore::kFractionalMaxPool3DWithFixedKsizeOpName,
+                                                               mindspore::kFractionalMaxPool3DGradWithFixedKsizeOpName,
+                                                               mindspore::kPowOpName,
+                                                               mindspore::kRandomPoissonOpName,
+                                                               mindspore::kMatrixPowerOpName,
+                                                               mindspore::kHammingWindowOpName,
+                                                               mindspore::kMaxPool3DGradWithArgmaxOpName,
+                                                               mindspore::kMaxPool3DWithArgmaxOpName,
+                                                               mindspore::kMaxPoolGradV1OpName,
+                                                               mindspore::kMaxUnpool2DOpName,
+                                                               mindspore::kMaxUnpool2DGradOpName,
+                                                               mindspore::kMaxUnpool3DOpName,
+                                                               mindspore::kMaxUnpool3DGradOpName,
+                                                               mindspore::kDivNoNanOpName,
+                                                               mindspore::kRealOpName,
+                                                               mindspore::kIgammaOpName,
+                                                               mindspore::kIgammacOpName,
+                                                               mindspore::kIgammaGradAOpName,
+                                                               mindspore::kImagOpName,
+                                                               mindspore::kSliceOpName,
+                                                               mindspore::kInstanceNormV2OpName,
+                                                               mindspore::kSparseSegmentMeanWithNumSegmentsOpName,
+                                                               mindspore::kListDiffOpName,
+                                                               mindspore::kLogOpName,
+                                                               mindspore::kTruncatedNormal,
+                                                               mindspore::kTraceOpName,
+                                                               mindspore::kTraceGradOpName,
+                                                               mindspore::kTridiagonalSolveOpName,
+                                                               mindspore::kSparseTensorToCSRSparseMatrixOpName,
+                                                               mindspore::kSparseTensorDenseAddOpName,
+                                                               mindspore::kSparseTensorDenseMatMulOpName,
+                                                               mindspore::kSparseSoftmaxOpName,
+                                                               mindspore::kSparseSliceOpName,
+                                                               mindspore::kSparseSliceGradOpName,
+                                                               mindspore::kSparseReorderOpName,
+                                                               mindspore::kSparseCrossOpName,
+                                                               mindspore::kSetSizeOpName,
+                                                               mindspore::kLogSpaceOpName,
+                                                               mindspore::kSegmentMeanOpName,
+                                                               mindspore::kSegmentProdOpName,
+                                                               mindspore::kSegmentSumOpName,
+                                                               mindspore::kSegmentMinOpName,
+                                                               mindspore::kInstanceNormV2GradOpName,
+                                                               mindspore::kLayerNormGradGradOpName,
+                                                               mindspore::kExpm1OpName,
                                                                mindspore::kBiasAddOpName,
                                                                mindspore::kBiasAddGradOpName,
                                                                mindspore::kBincountOpName,
@@ -159,6 +212,7 @@ const AnfNodePtr AICpuLibSelectPass::Process(const FuncGraphPtr &graph, const An
                                                                mindspore::kMultinomialOpName,
                                                                mindspore::kNanToNumOpName,
                                                                mindspore::kQrOpName,
+                                                               mindspore::kResizeAreaOpName,
                                                                mindspore::kResizeBicubicOpName,
                                                                mindspore::kResizeBicubicGradOpName,
                                                                mindspore::kNuclearNormOpName,
@@ -194,6 +248,7 @@ const AnfNodePtr AICpuLibSelectPass::Process(const FuncGraphPtr &graph, const An
                                                                mindspore::kRGBToHSVOpName,
                                                                mindspore::kRsqrtGradOpName,
                                                                mindspore::kSampleDistortedBoundingBoxV2OpName,
+                                                               mindspore::kScaleAndTranslateOpName,
                                                                mindspore::kScaleAndTranslateGradOpName,
                                                                mindspore::kScatterNdOpName,
                                                                mindspore::kScatterNdUpdateOpName,
@@ -256,13 +311,20 @@ const AnfNodePtr AICpuLibSelectPass::Process(const FuncGraphPtr &graph, const An
                                                                mindspore::kLessEqualOpName,
                                                                mindspore::kHSVToRGBOpName,
                                                                mindspore::kLuSolveOpName,
-                                                               mindspore::kExtractGlimpseOpName};
+                                                               mindspore::kExtractGlimpseOpName,
+                                                               mindspore::kMatrixSolveOpName,
+                                                               mindspore::kIsInfOpName,
+                                                               mindspore::kMultinomialWithReplacementOpName,
+                                                               mindspore::kMaskedSelectOpName,
+                                                               mindspore::kMaskedSelectGradOpName,
+                                                               mindspore::kMultiMarginLossOpName,
+                                                               mindspore::kMatrixInverseOpName};
 
   static const std::string kEnvOpSoNames = "mindspore_aicpu_kernels";
   static const std::string kCpuKernelSoName = "mindspore_cpu_kernels";
 
   if (!node->isa<CNode>()) {
-    return node;
+    return false;
   }
   auto kernel_name = common::AnfAlgo::GetCNodeName(node);
   if (kAICpuOpNames.find(kernel_name) != kAICpuOpNames.end()) {
@@ -272,7 +334,7 @@ const AnfNodePtr AICpuLibSelectPass::Process(const FuncGraphPtr &graph, const An
     common::AnfAlgo::SetNodeAttr(kAttrCustAicpu, MakeValue(kCpuKernelSoName), node);
   }
 
-  return node;
+  return true;
 }
 }  // namespace opt
 }  // namespace mindspore

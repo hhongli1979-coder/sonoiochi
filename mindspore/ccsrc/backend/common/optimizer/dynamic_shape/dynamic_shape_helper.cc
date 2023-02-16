@@ -80,18 +80,18 @@ TypeId GetSequenceType(const abstract::AbstractSequencePtr &seq_abs) {
     MS_LOG(EXCEPTION) << "The 0'th element of sequence must be a scalar, but got:" << elems[0]->ToString();
   }
 
-  auto fixed_type = elems[0]->BuildType();
+  auto fixed_type = elems[0]->BuildType()->type_id();
   for (size_t i = 1; i < elems.size(); i++) {
     if (!elems[i]->isa<abstract::AbstractScalar>()) {
       MS_LOG(EXCEPTION) << "The " << i << "'th element of sequence must be a scalar, but got:" << elems[i]->ToString();
     }
-    auto follow_type = elems[i]->BuildType();
-    if (!(fixed_type == follow_type)) {
-      MS_LOG(EXCEPTION) << "Different type found between 0'th element[Type: " << fixed_type->ToString() << "] and " << i
-                        << "'th element[Type: " << follow_type->ToString() << "]";
+    auto follow_type = elems[i]->BuildType()->type_id();
+    if (fixed_type != follow_type) {
+      MS_LOG(EXCEPTION) << "Different type found between 0'th element[Type: " << fixed_type << "] and " << i
+                        << "'th element[Type: " << follow_type << "]";
     }
   }
-  return fixed_type->type_id();
+  return fixed_type;
 }
 
 tensor::TensorPtr CreateTensorMem(const std::pair<AnfNodePtr, size_t> &input_node_with_index) {
@@ -135,38 +135,36 @@ tensor::TensorPtr CreateTensorMem(const std::pair<AnfNodePtr, size_t> &input_nod
 tensor::TensorPtr GetDependValueTensor(const AnfNodePtr &node, size_t i,
                                        const std::pair<AnfNodePtr, size_t> &input_node_with_index, bool skip_nop_node,
                                        void *args) {
-  auto real_input = input_node_with_index.first;
-  MS_EXCEPTION_IF_NULL(real_input);
-  auto real_input_index = input_node_with_index.second;
-
+  MS_EXCEPTION_IF_NULL(input_node_with_index.first);
   auto depended_value = CreateTensorMem(input_node_with_index);
-  auto output_addr = AnfAlgo::GetMutableOutputAddr(real_input, real_input_index, skip_nop_node);
+  // First use the data of args.
+  if (args != nullptr) {
+    auto input_device_address = reinterpret_cast<std::vector<device::DeviceAddress *> *>(args);
+    if (i < input_device_address->size() && input_device_address->at(i) != nullptr) {
+      MS_EXCEPTION_IF_NULL(node);
+      depended_value->data_sync_directly(input_device_address->at(i));
+      return depended_value;
+    }
+  }
+
+  // Second use the device address of node.
+  auto output_addr =
+    AnfAlgo::GetMutableOutputAddr(input_node_with_index.first, input_node_with_index.second, skip_nop_node);
   if (output_addr != nullptr && output_addr->IsPtrValid()) {
     // The second parameter must be false, otherwise the device address cannot be released and allocated, and the
     // address size will be wrong in the dynamic shape scenario.
     depended_value->set_device_address(output_addr, false);
     depended_value->data_sync();
-  } else {
-    // If real_input is parameter and is control flow's output, the device address stored in AnfNode is useless.
-    if (args == nullptr) {
-      MS_LOG(EXCEPTION) << "Address is nullptr, and no valid address args is passed!";
-    }
-    auto input_device_address = reinterpret_cast<std::vector<device::DeviceAddress *> *>(args);
-    if (i >= input_device_address->size() || input_device_address->at(i) == nullptr) {
-      MS_EXCEPTION_IF_NULL(node);
-      if (IsPrimitiveCNode(node, prim::kPrimPyExecute)) {
-        MS_LOG(INFO) << "There is no valid address for " << i << " input of " << node->DebugString() << ", "
-                     << node->fullname_with_scope();
-        return depended_value;
-      }
-      MS_LOG(EXCEPTION) << "There is no valid address for " << i << " input of " << node->DebugString() << ", "
-                        << node->fullname_with_scope();
-    }
-
-    depended_value->data_sync_directly(input_device_address->at(i));
+    return depended_value;
   }
 
-  return depended_value;
+  if (IsPrimitiveCNode(node, prim::kPrimPyExecute)) {
+    MS_LOG(INFO) << "There is no valid address for " << i << " input of " << node->DebugString() << ", "
+                 << node->fullname_with_scope();
+    return depended_value;
+  }
+  MS_LOG(EXCEPTION) << "There is no valid data for " << i << " input of " << node->DebugString() << ", "
+                    << node->fullname_with_scope();
 }
 
 abstract::AbstractBasePtr MakeNewAbstract(const AnfNodePtr &input, const tensor::TensorPtr &depended_value,
@@ -178,9 +176,9 @@ abstract::AbstractBasePtr MakeNewAbstract(const AnfNodePtr &input, const tensor:
     new_abs->set_value(depended_value);
 
     // Set user data for PyExecute infer.
-    if (input->has_user_data<kernel::PyExecuteOutputData>()) {
-      const auto &output_data = input->user_data<kernel::PyExecuteOutputData>();
-      new_abs->set_user_data<kernel::PyExecuteOutputData>(output_data);
+    if (input->has_user_data<kernel::PyExecuteOutputUserData>()) {
+      const auto &output_data = input->user_data<kernel::PyExecuteOutputUserData>();
+      new_abs->set_user_data<kernel::PyExecuteOutputUserData>(output_data);
     }
   } else if (abs->isa<abstract::AbstractScalar>()) {
     auto type = depended_value->Dtype()->type_id();
@@ -220,9 +218,9 @@ abstract::AbstractBasePtr MakeNewAbstract(const AnfNodePtr &input, const tensor:
       new_abs = std::make_shared<abstract::AbstractTuple>(elems);
     } else if (abs->isa<abstract::AbstractList>()) {
       new_abs = std::make_shared<abstract::AbstractList>(elems);
+    } else {
+      MS_LOG(EXCEPTION) << "Unsupported abstract type:" << abs->ToString();
     }
-
-    MS_LOG(EXCEPTION) << "Unsupported abstract type:" << abs->ToString();
   } else if (abs->isa<abstract::AbstractSequence>()) {
     auto abstract_seq = abs->cast<abstract::AbstractSequencePtr>();
     MS_EXCEPTION_IF_NULL(abstract_seq);
@@ -272,7 +270,7 @@ void InferShape(const CNodePtr &cnode, std::map<uint32_t, tensor::TensorPtr> *de
       }
 
       auto updated_abs = MakeNewAbstract(real_input, depended_value, real_input_index);
-      if (updated_abs->has_user_data<kernel::PyExecuteOutputData>()) {
+      if (updated_abs->has_user_data<kernel::PyExecuteOutputUserData>()) {
         has_py_execute_data = true;
       }
       (void)args_spec_list.emplace_back(updated_abs);

@@ -704,8 +704,16 @@ bool AnfEqual(const BaseRef &a, const BaseRef &b) {
       if (b_value_ptr == nullptr) {
         MS_LOG(EXCEPTION) << "Value ptr is nullptr.";
       }
-
-      return (*a_value_ptr) == (*b_value_ptr);
+      if (a_value_ptr->isa<tensor::Tensor>() && b_value_ptr->isa<tensor::Tensor>()) {
+        auto a_tensor_ptr = a_value_ptr->cast<tensor::TensorPtr>();
+        auto b_tensor_ptr = b_value_ptr->cast<tensor::TensorPtr>();
+        if (a_tensor_ptr == nullptr || b_tensor_ptr == nullptr) {
+          MS_LOG(EXCEPTION) << "Cast value node ptr fail.";
+        }
+        return a_tensor_ptr->ValueEqual(*b_tensor_ptr);
+      } else {
+        return (*a_value_ptr) == (*b_value_ptr);
+      }
     }
     MS_LOG(DEBUG) << "check AnfNodePtr equal";
   }
@@ -810,11 +818,13 @@ AbstractBasePtrList RectifyAbstractFromDynamicInput(const PrimitivePtr &prim,
   for (auto item : dynamic_inputs_index) {
     if (item == kNotDynamicFlag) {
       if (input_index >= input_abstract.size()) {
-        // Not to check for PyExecute.
         if ((prim->Hash() == prim::kPrimPyExecute->Hash() && prim->name() == prim::kPrimPyExecute->name())) {
+          MS_LOG(WARNING) << "For primitive \'PyExecute\', index " << input_index
+                          << " is out of range in input abstract " << input_abstract.size();
           continue;
         }
-        MS_LOG(EXCEPTION) << "Index " << input_index << " is out of range in input abstract " << input_abstract.size();
+        MS_LOG(EXCEPTION) << "For primitive \'" << prim->name() << "\', index " << input_index
+                          << " is out of range in input abstract " << input_abstract.size();
       }
       (void)rectifyed_abs_list.emplace_back(input_abstract[input_index++]);
     } else {
@@ -825,12 +835,13 @@ AbstractBasePtrList RectifyAbstractFromDynamicInput(const PrimitivePtr &prim,
       AbstractBasePtrList dynamic_inputs_abs;
       for (auto index = item; index > 0; --index) {
         if (input_index >= input_abstract.size()) {
-          // Not to check for PyExecute.
           if ((prim->Hash() == prim::kPrimPyExecute->Hash() && prim->name() == prim::kPrimPyExecute->name())) {
+            MS_LOG(WARNING) << "For primitive \'PyExecute\', index " << input_index
+                            << " is out of range in input abstract " << input_abstract.size();
             continue;
           }
-          MS_LOG(EXCEPTION) << "Index " << input_index << " is out of range in input abstract "
-                            << input_abstract.size();
+          MS_LOG(EXCEPTION) << "For primitive \'" << prim->name() << "\', index " << input_index
+                            << " is out of range in input abstract " << input_abstract.size();
         }
         (void)dynamic_inputs_abs.emplace_back(input_abstract[input_index++]);
       }

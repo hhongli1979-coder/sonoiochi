@@ -48,6 +48,9 @@ class OptimizeIRPassLib {
   SubstitutionPtr tuple_list_get_item_depend_reorder_;
   SubstitutionPtr tuple_list_convert_item_index_to_positive_;
   SubstitutionPtr make_slice_get_slice_eliminator_;
+  SubstitutionPtr dict_get_item_eliminator_;
+  SubstitutionPtr dict_get_item_const_eliminator_;
+  SubstitutionPtr dict_set_item_eliminator_;
 
   SubstitutionPtr stack_unstack_eliminate_;
   SubstitutionPtr tile_eliminate_;
@@ -164,9 +167,6 @@ class OptimizeIRPassLib {
 
   // Recompute
   SubstitutionPtr set_cell_output_no_recompute_;
-
-  // Workaround
-  SubstitutionPtr stop_gradient_special_op_;
 };
 
 // the collection of irpass for resolve action

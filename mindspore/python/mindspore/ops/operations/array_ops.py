@@ -455,7 +455,7 @@ class Im2Col(Primitive):
         ValueError: If `pads` value is not greater than zero.
 
     Supported Platforms:
-        ``Ascend`` ``CPU`` ``GPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> x = Tensor(input_data=np.random.rand(4, 4, 32, 32), dtype=mstype.float64)
@@ -481,10 +481,11 @@ class Im2Col(Primitive):
         self.ksizes = (ksizes, ksizes) if isinstance(ksizes, int) else ksizes
         self.strides = (strides, strides) if isinstance(strides, int) else strides
         self.dilations = (dilations, dilations) if isinstance(dilations, int) else dilations
+        self.pads = pads
         if isinstance(pads, (list, tuple)):
             if len(pads) == 2:
                 self.pads = (pads[0], pads[0], pads[1], pads[1])
-        self.pads = (pads, pads, pads, pads) if isinstance(pads, int) else pads
+        self.pads = (pads, pads, pads, pads) if isinstance(pads, int) else self.pads
 
         validator.check("ksizes size", len(self.ksizes), "", [1, 2], Rel.IN, self.name)
         validator.check_positive_int_sequence(self.ksizes, "ksizes", self.name)
@@ -564,7 +565,7 @@ class Col2Im(Primitive):
         ValueError: If x.shape[3] does not match the calculated number of sliding blocks.
 
     Supported Platforms:
-        ``CPU`` ``GPU``
+        ``GPU`` ``CPU``
 
     Examples:
         >>> import numpy as np
@@ -1491,7 +1492,7 @@ class Fills(Primitive):
         self.init_prim_io_names(inputs=['x', 'value'], outputs=['y'])
 
 
-class FillV2(Primitive):
+class FillV2(PrimitiveWithCheck):
     """
     Creates a tensor with shape described by `shape` and fills it with values in `value` .
 
@@ -1533,11 +1534,11 @@ class FillV2(Primitive):
         self.init_prim_io_names(inputs=['shape', 'value'], outputs=['y'])
 
     def infer_value(self, dims, x):
+        if isinstance(dims, Tensor_):
+            dims = dims.asnumpy()
+        if isinstance(x, Tensor_):
+            x = x.asnumpy()
         if dims is not None and None not in dims and x is not None:
-            if isinstance(dims, Tensor):
-                dims = dims.asnumpy()
-            if isinstance(x, Tensor):
-                x = x.asnumpy()
             ret = np.full(dims, x)
             return Tensor(ret)
         return None
@@ -6252,6 +6253,7 @@ class TensorScatterUpdate(_TensorScatterOp):
         TypeError: If dtype of `indices` is neither int32 nor int64.
         ValueError: If length of shape of `input_x` is less than the last dimension of shape of `indices`.
         ValueError: If the value of `input_x` are not match with input `indices`.
+        RuntimeError: If a value of `indices` is not in `input_x`.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -6953,7 +6955,7 @@ class LowerBound(Primitive):
         ValueError: If the first dimension of the shape of `sorted_x` is not equal to that of `values`.
 
     Supported Platforms:
-        ``GPU`` ``CPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> import mindspore
@@ -7006,7 +7008,7 @@ class UpperBound(Primitive):
         ValueError: If the number of rows of `sorted_x` is not consistent with that of `values`.
 
     Supported Platforms:
-        ``GPU`` ``CPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> import mindspore

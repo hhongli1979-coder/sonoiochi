@@ -33,6 +33,7 @@
 #include "abstract/abstract_value.h"
 #include "include/common/utils/parallel_context.h"
 #include "frontend/parallel/graph_util/graph_splitter.h"
+#include "frontend/parallel/step_parallel_utils.h"
 #include "pipeline/jit/pipeline.h"
 #include "pipeline/jit/pass.h"
 #include "pipeline/jit/parse/parse_base.h"
@@ -271,7 +272,7 @@ abstract::AnalysisResult AbstractAnalyze(const ResourcePtr &resource, const Func
           auto is_load = primitive->GetAttr("is_load");
           if (abstract::GetPrimEvaluator(primitive, engine) == nullptr && is_load != nullptr &&
               GetValue<bool>(is_load)) {
-            MS_LOG(WARNING) << "The primitive is not defined in front end. Primitive: " << primitive->ToString();
+            MS_LOG(INFO) << "The primitive is not defined in front end. Primitive: " << primitive->ToString();
             continue;
           }
         }
@@ -883,18 +884,24 @@ bool EliminateForwardCNode(const ResourcePtr &resource) {
   MS_LOG(DEBUG) << "The phase of current pipeline graph is: " << phase;
   // Exporting graph in PyNative mode or only running forward process no need to do this action.
   auto pynative_exec = pynative::PyNativeExecutor::GetInstance();
+  pynative_exec->grad_executor()->ms_function()->set_graph_phase(phase);
   if (phase.find("export") == 0 || !pynative_exec->grad_flag()) {
     MS_LOG(DEBUG) << "When exporting graph or only running forward process, no need to eliminate forward cnode.";
     auto grad_exec = pynative_exec->grad_executor();
     grad_exec->set_eliminate_forward(true);
     return true;
   }
-
-  // Run grad process for func_graph and replace forward nodes with its output tensors.
-  MS_LOG(INFO) << "Run eliminate forward nodes action.";
   MS_EXCEPTION_IF_NULL(resource);
   auto ms_func_graph = resource->func_graph();
   MS_EXCEPTION_IF_NULL(ms_func_graph);
+  // Not exist control flow
+  if (!ExistControlFlow(ms_func_graph) && !parallel::IsAutoParallelCareGraph(ms_func_graph)) {
+    pynative_exec->grad_executor()->ms_function()->ModifyMsFunctionForwardOutput(ms_func_graph);
+    return true;
+  }
+
+  // Run grad process for func_graph and replace forward nodes with its output tensors.
+  MS_LOG(INFO) << "Run eliminate forward nodes action.";
   auto grad_exec = pynative_exec->grad_executor();
   bool eliminate_forward = grad_exec->eliminate_forward();
   grad_exec->set_eliminate_forward(eliminate_forward && ms_func_graph->func_graphs_used().empty());
@@ -970,6 +977,18 @@ bool SupportInlinePartial(const AnfNodePtr &input0) {
   return false;
 }
 
+bool HasAbstractFunction(const AbstractBasePtr &abs) {
+  if (abs->isa<abstract::AbstractSequence>() && !abs->isa<abstract::AbstractSparseTensor>()) {
+    auto abs_seq = abs->cast<abstract::AbstractSequencePtr>();
+    if (abs_seq->dynamic_len()) {
+      return HasAbstractFunction(abs_seq->dynamic_len_element_abs());
+    }
+    return std::any_of(abs_seq->elements().cbegin(), abs_seq->elements().cend(), HasAbstractFunction);
+  }
+  // if abs it not AbstractSequence.
+  return abs->isa<abstract::AbstractFunction>();
+}
+
 bool HasIncorporateCall(const std::vector<AnfNodePtr> &all_nodes) {
   for (const auto &node : all_nodes) {
     if (node == nullptr || !node->isa<CNode>()) {
@@ -1012,7 +1031,13 @@ bool HasIncorporateCall(const std::vector<AnfNodePtr> &all_nodes) {
       auto input0 = cnode->input(0);
       if (IsPrimitiveCNode(input0, prim::kPrimSwitch) || IsPrimitiveCNode(input0, prim::kPrimSwitchLayer) ||
           IsValueNode<FuncGraph>(input0)) {
-        continue;
+        auto func_graphs = abstract::GetFuncGraphsFromAbs(input0);
+        auto graph_has_function_output = [](const FuncGraphPtr &fg) {
+          return HasAbstractFunction(fg->output()->abstract());
+        };
+        if (std::all_of(func_graphs.cbegin(), func_graphs.cend(), std::not_fn(graph_has_function_output))) {
+          continue;
+        }
       }
       if (SupportInlinePartial(input0)) {
         continue;

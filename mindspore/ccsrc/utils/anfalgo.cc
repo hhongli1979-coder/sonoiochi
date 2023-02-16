@@ -542,6 +542,19 @@ size_t AnfAlgo::GetInputTensorNum(const AnfNodePtr &node) {
   return AnfUtils::GetInputTensorNum(node);
 }
 
+bool AnfAlgo::IsPrevNodeHasTupleGetItem(const AnfNodePtr &anf_node, size_t input_idx, bool skip_nop_node) {
+  if (!anf_node->isa<CNode>()) {
+    MS_LOG(EXCEPTION) << anf_node->DebugString() << "anf_node is not CNode." << trace::DumpSourceLines(anf_node);
+  }
+  auto input_node = AnfAlgo::GetInputNode(anf_node->cast<CNodePtr>(), input_idx);
+  MS_EXCEPTION_IF_NULL(input_node);
+  auto res = VisitKernelWithReturnType(input_node, 0, skip_nop_node, {prim::kPrimTupleGetItem});
+  if (CheckPrimitiveType(res.first, prim::kPrimTupleGetItem)) {
+    return true;
+  }
+  return false;
+}
+
 KernelWithIndex AnfAlgo::GetPrevNodeOutput(const AnfNodePtr &anf_node, size_t input_idx, bool skip_nop_node) {
   MS_EXCEPTION_IF_NULL(anf_node);
   if (!anf_node->isa<CNode>()) {
@@ -637,7 +650,7 @@ abstract::BaseShapePtr GetDynamicSequenceShape(const AnfNodePtr &node, size_t ou
 }  // namespace
 
 ShapeVector AnfAlgo::GetOutputInferShape(const AnfNodePtr &node, const abstract::BaseShapePtr &base_shape,
-                                         size_t output_idx) {
+                                         size_t output_idx, bool is_real_squence_output) {
   MS_EXCEPTION_IF_NULL(node);
   MS_EXCEPTION_IF_NULL(base_shape);
   if (base_shape->isa<abstract::Shape>()) {
@@ -653,7 +666,7 @@ ShapeVector AnfAlgo::GetOutputInferShape(const AnfNodePtr &node, const abstract:
     if (tuple_shape->size() == 0) {
       return ShapeVector();
     }
-    if (IsDynamicSequence(node)) {
+    if (IsDynamicSequence(node) || is_real_squence_output) {
       return ShapeVector{SizeToLong(tuple_shape->size())};
     }
     if (output_idx >= tuple_shape->size()) {
@@ -687,9 +700,9 @@ ShapeVector AnfAlgo::GetOutputInferShape(const AnfNodePtr &node, const abstract:
                     << base_shape->ToString() << " node : " << node->DebugString() << trace::DumpSourceLines(node);
 }
 
-ShapeVector AnfAlgo::GetOutputInferShape(const AnfNodePtr &node, size_t output_idx) {
+ShapeVector AnfAlgo::GetOutputInferShape(const AnfNodePtr &node, size_t output_idx, bool is_real_squence_output) {
   MS_EXCEPTION_IF_NULL(node);
-  return GetOutputInferShape(node, node->Shape(), output_idx);
+  return GetOutputInferShape(node, node->Shape(), output_idx, is_real_squence_output);
 }
 
 ShapeVector AnfAlgo::GetPrevNodeOutputInferShape(const AnfNodePtr &node, size_t input_idx) {

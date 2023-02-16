@@ -101,7 +101,7 @@ class GradExecutor {
   py::object CheckAlreadyRun(const prim::GradOperationPtr &grad, const py::object &obj, const py::object &grad_hash_id,
                              const py::args &args);
   TopCellInfoPtr GetAlreadyRunTopCell(const std::string &already_run_cell_id) const;
-  void GetPreRunTopCell(const std::string &cell_id);
+  void GetPreRunTopCell(const prim::GradOperationPtr &grad, const py::object &obj, const py::args &args);
   void ProcessOpGradInfo(const FrontendOpRunInfoPtr &op_run_info) const;
   void AsyncProcessOpGradInfo(const FrontendOpRunInfoPtr &op_run_info) const;
   AnfNodePtr GetInput(const ValuePtr &v, const string &obj_id) const;
@@ -127,6 +127,14 @@ class GradExecutor {
       return;
     }
     return top_cell()->set_use_dynamic_shape_process(use_dynamic_shape_process);
+  }
+
+  inline bool forward_use_dynamic_shape_process() const { return forward_use_dynamic_shape_process_; }
+  inline void set_forward_use_dynamic_shape_process(bool forward_use_dynamic_shape_process) {
+    forward_use_dynamic_shape_process_ = forward_use_dynamic_shape_process;
+  }
+  inline bool is_cell_has_dynamic_inputs(const std::string &obj_id) const {
+    return dynamic_inputs_cells_.count(obj_id) > 0;
   }
 
  private:
@@ -190,16 +198,14 @@ class GradExecutor {
                           const InputArgsInfoPtr &input_args_info);
   void DoGradForCustomBprop(const InputArgsInfoPtr &input_args_info, const std::string &out_id);
   void CheckNeedCompileGraph(const InputArgsInfoPtr &input_args_info);
-  void EraseTopCellFromTopCellList(const TopCellInfoPtr &top_cell);
   void GetGradGraph(const autograd::GradAttr &grad_attr, const std::vector<AnfNodePtr> &w_args,
                     const std::vector<size_t> &p_args);
   FuncGraphPtr GetBpropGraph(const autograd::GradAttr &grad_attr, const vector<AnfNodePtr> &w_args,
                              const vector<size_t> &p_args);
   std::vector<AnfNodePtr> GetWeightsArgs(const py::object &weights, bool *weight_param_is_tuple) const;
-  void CheckParamShapeAndType(const AnfNodePtr &param, const ParameterPtr &param_node,
-                              const abstract::AbstractBasePtr &input_abs,
-                              const abstract::AbstractBasePtr &param_tensor_abs, const std::string &input_shape);
-  void UpdateParamAbsByArgs(const std::vector<ValuePtr> &input_args, const FuncGraphPtr &bprop_graph, bool has_sens);
+  void CheckParamShapeAndType(const ParameterPtr &param_node, const abstract::AbstractBasePtr &input_abs,
+                              const abstract::AbstractBasePtr &ir_abs);
+  void UpdateParamAbsByArgs(const std::vector<ValuePtr> &input_args, const FuncGraphPtr &bprop_graph);
   std::vector<size_t> GetGradPositionArgs(const py::object &grad_position, bool get_by_position) const;
   void SaveForwardTensorInfoInBpropGraph(const pipeline::ResourcePtr &resource) const;
   // Manage resource for construct forward graph.
@@ -233,14 +239,14 @@ class GradExecutor {
   std::vector<std::string> bprop_cell_list_;
   // For high grad order
   std::stack<TopCellInfoPtr> high_order_stack_;
-  std::vector<TopCellInfoPtr> top_cell_list_;
   // Record all top cell which has been ran
-  mindspore::HashMap<std::string, TopCellInfoPtr> already_run_top_cell_;
+  mindspore::OrderedMap<std::string, TopCellInfoPtr> already_run_top_cell_;
   ForwardExecutorWeakPtr forward_executor_;
   MsFunctionPtr ms_function_;
   std::shared_ptr<AsyncQueue> async_executor_;
   mutable CellIdWithDynamicNodesMap cell_id_with_dynamic_detect_nodes_;
   std::set<std::string> dynamic_inputs_cells_;
+  bool forward_use_dynamic_shape_process_{false};
 };
 }  // namespace pynative
 }  // namespace mindspore

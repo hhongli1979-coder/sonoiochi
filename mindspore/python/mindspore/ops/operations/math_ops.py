@@ -1141,7 +1141,7 @@ class Bucketize(Primitive):
         TypeError: If `input` is not a Tensor.
 
     Supported Platforms:
-        ``GPU`` ``CPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> class Bucketize(nn.Cell):
@@ -5559,7 +5559,7 @@ class LogMatrixDeterminant(Primitive):
     Refer to :func:`mindspore.ops.log_matrix_determinant` for more details.
 
     Supported Platforms:
-        ``GPU`` ``CPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> input_x = Tensor(np.array([[[-4.5, -1.5], [7.0, 6.0]], [[2.5, 0.5], [3.0, 9.0]]]), mindspore.float32)
@@ -5702,7 +5702,7 @@ class Erfinv(Primitive):
         TypeError: If dtype of `input_x` is not float16, float32 or float64.
 
     Supported Platforms:
-        ``Ascend`` ``GPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> x = Tensor(np.array([0, 0.5, -0.9]), mindspore.float32)
@@ -6572,7 +6572,7 @@ class CholeskyInverse(Primitive):
     Refer to :func:`mindspore.ops.cholesky_inverse` for more details.
 
     Supported Platforms:
-        ``GPU`` ``CPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> x = Tensor(np.array([[2,0,0], [4,1,0], [-1,1,2]]), mindspore.float32)
@@ -6598,7 +6598,7 @@ class Cross(Primitive):
     Refer to :func:`mindspore.ops.cross` for more details.
 
     Supported Platforms:
-        ``CPU``
+        ``Ascend`` ``CPU``
 
     Examples:
         >>> import mindspore
@@ -6644,7 +6644,7 @@ class RaggedRange(Primitive):
 
           - if type of the input `starts`, input `limits` and input `deltas`
             are int32 or int64, shape of the output `rt_dense_values` is equal to
-            sum(abs(limits[i] - starts[i]) + abs(deltas[i]) - 1) / abs(deltas[i])),
+            sum(abs(limits[i] - starts[i]) + abs(deltas[i] - 1) / abs(deltas[i])),
           - if type of the input `starts`, input `limits` and input `deltas`
             are float32 or float64, shape of the output `rt_dense_values` is equal to
             sum(ceil(abs((limits[i] - starts[i]) / deltas[i]))).
@@ -7216,8 +7216,8 @@ class Polar(Primitive):
     r"""
     Converts polar coordinates to Cartesian coordinates.
 
-    Returns a complex tensor whose elements are Cartesian coordinates corresponding to the polar
-    coordinates with absolute value and angle.
+    Returns a complex tensor, its elements are Cartesian coordinates constructed with the polar
+    coordinates which is specified by radial distance `abs` and polar angle `angle`.
 
     .. math::
 
@@ -7929,5 +7929,5 @@ class Roll(Primitive):
                 validator.check_equal_int(len(axis), 1, "shift size", self.name)
                 validator.check_equal_int(axis[0], 0, "axis", self.name)
             elif isinstance(shift, int) and isinstance(axis, int):
-                validator.check_equal_int(axis, 0, "axis", self.name)
+                validator.check_is_int(axis, "axis", self.name)
         self.init_prim_io_names(inputs=['input_x'], outputs=['output'])
