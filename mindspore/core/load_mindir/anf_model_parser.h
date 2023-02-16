@@ -62,7 +62,12 @@ class Layout {
 using LayoutPtr = std::shared_ptr<Layout>;
 using LayoutMap = std::map<string, LayoutPtr>;
 
+#if defined(__APPLE__) || defined(_MSC_VER)
 class MSANFModelParser {
+#else
+class MS_CORE_API MSANFModelParser {
+#endif
+
  public:
   MSANFModelParser() = default;
   ~MSANFModelParser() = default;
