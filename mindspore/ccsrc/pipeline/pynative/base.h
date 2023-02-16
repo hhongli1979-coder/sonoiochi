@@ -29,6 +29,7 @@
 #include "pybind_api/ir/primitive_py.h"
 #include "pipeline/jit/parse/parse.h"
 #include "abstract/abstract_value.h"
+#include "include/common/utils/stub_tensor.h"
 
 namespace mindspore {
 namespace pynative {
@@ -69,6 +70,7 @@ struct FrontendOpRunInfo {
   std::vector<AbstractBasePtr> input_abs;
   std::vector<ValuePtr> input_value;
   std::vector<std::string> input_value_id;
+  stub::StubNodePtr stub_output;
 };
 using FrontendOpRunInfoPtr = std::shared_ptr<FrontendOpRunInfo>;
 

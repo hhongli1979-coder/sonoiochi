@@ -28,12 +28,15 @@
 #include "ir/cell.h"
 #include "abstract/utils.h"
 #include "include/common/utils/stub_tensor.h"
+#include "pybind_api/gil_scoped_long_running.h"
+#include "ops/base_operator.h"
 
 namespace mindspore::pynative {
 std::shared_ptr<PyNativeExecutor> PyNativeExecutor::executor_ = nullptr;
 ForwardExecutorPtr PyNativeExecutor::forward_executor_ = nullptr;
 GradExecutorPtr PyNativeExecutor::grad_executor_ = nullptr;
 std::mutex PyNativeExecutor::instance_lock_;
+using BaseOperatorPtr = std::shared_ptr<ops::BaseOperator>;
 
 namespace {
 enum class AsyncRunOpArgsEnum : size_t { PY_PRIM = 0, PY_INPUTS, PY_ARGS_NUM };
@@ -84,6 +87,25 @@ T PyNativeExecutorTry(const std::function<T(const Args &...)> &method, const Arg
 #endif
   }
 }
+
+BaseOperatorPtr CreateBaseOperator(const std::string &op_name) {
+  const auto &op_primc_fns = ops::OpPrimCRegister::GetInstance().GetPrimCMap();
+  const auto iter = op_primc_fns.find(op_name);
+  PrimitivePtr primc = nullptr;
+  if (iter == op_primc_fns.end()) {
+    primc = std::make_shared<ops::PrimitiveC>(op_name);
+  } else {
+    primc = iter->second();
+  }
+  static auto operator_fns = ops::OperatorRegister::GetInstance().GetOperatorMap();
+  if (operator_fns.find(op_name) == operator_fns.end()) {
+    MS_LOG(WARNING) << "Cannot create BaseOperator for " << op_name;
+    return nullptr;
+  }
+  auto base_operator = operator_fns[op_name](primc);
+  MS_EXCEPTION_IF_NULL(base_operator);
+  return base_operator;
+}
 }  // namespace
 
 py::object PyNativeExecutor::RunOpAsync(const py::args &args) const {
@@ -95,9 +117,21 @@ py::object PyNativeExecutor::RunOpAsync(const py::args &args) const {
   const auto &adapter = prim.cast<PrimitivePyAdapterPtr>();
   auto run_args = py::make_tuple(prim, adapter->name(), input_args);
   FrontendOpRunInfoPtr op_run_info = forward_executor()->GenerateOpRunInfo(run_args);
-  PyNativeExecutorTry(forward_executor()->RunOpS, op_run_info);
+
   // 1. get top_type from Primitive::PredictOutputType
-  auto top_type = op_run_info->base_op_run_info.abstract->BuildType();
+  auto base_op = CreateBaseOperator(adapter->name());
+  TypePtr top_type;
+  if (base_op == nullptr) {
+    // This probably means there is no kernel for this prim, so we should wait and return scalar immediately.
+    top_type = kAnyType;
+  } else {
+    top_type = base_op->PredictOutputType();
+  }
+  bool is_dyn_len_op = top_type == kTuple && top_type->cast<TuplePtr>()->elements().empty();
+  if (is_dyn_len_op) {
+    // For op like Split, we cannot predict output length so we wait for abstract.
+    top_type = op_run_info->base_op_run_info.abstract->BuildType();
+  }
   // 2. if predict failed(kAnyType), return after infer(half-asynchronous) or run(synchronous mode)
   if (top_type == kAnyType) {
     auto ret = PyNativeAlgo::DataConvert::ValueToPyObj(op_run_info->out_value);
@@ -107,8 +141,13 @@ py::object PyNativeExecutor::RunOpAsync(const py::args &args) const {
   auto node = stub::MakeTopNode(top_type);
   // 4. set abstract and value in asynchronous thread after infer and run
   stub::StubNodePtr stub = node.second;
-  stub->SetAbstract(op_run_info->base_op_run_info.abstract);
-  stub->SetValue(op_run_info->out_value);
+  // Update later in another thread.
+//  stub->SetAbstract(op_run_info->base_op_run_info.abstract);
+//  stub->SetValue(op_run_info->out_value);
+
+  op_run_info->stub_output = stub;
+  PyNativeExecutorTry(forward_executor()->RunOpSAsync, op_run_info);
+
   // 5. return stub node
   return node.first;
 }

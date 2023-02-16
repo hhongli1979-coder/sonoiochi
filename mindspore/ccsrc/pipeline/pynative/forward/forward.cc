@@ -19,10 +19,13 @@
 #include <algorithm>
 #include <vector>
 #include "pipeline/pynative/pynative_utils.h"
-#include "include/common/utils/scoped_long_running.h"
+#include "pybind_api/gil_scoped_long_running.h"
 #include "include/common/utils/python_fallback_running.h"
 #include "backend/graph_compiler/transform.h"
 #include "utils/ms_context.h"
+#include "pipeline/pynative/forward/forward_task.h"
+#include "include/common/utils/stub_tensor.h"
+#include "runtime/pynative/op_executor.h"
 
 namespace mindspore {
 namespace pynative {
@@ -143,6 +146,11 @@ std::string ForwardExecutor::device_target() const {
   return ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
 }
 
+void ForwardExecutor::WaitForwardTask() {
+  GilReleaseWithCheck gil_release;
+  forward_queue_->Wait();
+}
+
 GradExecutorPtr ForwardExecutor::grad() const {
   auto grad_executor = grad_executor_.lock();
   MS_EXCEPTION_IF_NULL(grad_executor);
@@ -157,6 +165,63 @@ void ForwardExecutor::Init() {
   compile::SetMindRTEnable();
   python_adapter::set_python_env_flag(true);
   init_ = true;
+  forward_queue_ = std::make_shared<AsyncQueue>();
+  runtime::OpExecutor::GetInstance().RegisterForwardCallback([this]() {
+    forward_queue_->Wait();
+  });
+}
+
+void ForwardExecutor::RunAsyncFunc(const FrontendOpRunInfoPtr &op_run_info) {
+  MS_EXCEPTION_IF_NULL(op_run_info);
+  MS_LOG(DEBUG) << "RunOp name: " << op_run_info->base_op_run_info.op_name;
+  // 1.Set cast for inputs
+  SetCastForInputs(op_run_info);
+  // 2.Infer output abstract
+  InferOutputAbstract(op_run_info);
+  // Update stub node abstract
+  op_run_info->stub_output->SetAbstract(op_run_info->base_op_run_info.abstract);
+
+  // 3.Run op with selected backend
+  if (!op_run_info->output_get_by_infer_value) {
+    GetOutput(op_run_info);
+  }
+
+  PyNativeAlgo::Common::UpdateStubNodeValue(op_run_info);
+
+  if (!op_run_info->grad_flag) {
+    MS_LOG(DEBUG) << "Grad flag is false";
+    return;
+  }
+  // Set forward output flag for release memory,
+  // Because tensor address may change, it should set in main thread to ensure consistency.
+  PyNativeAlgo::Common::SetForwardOutputFlag(op_run_info->out_value);
+
+  // Const value no need do op grad
+  if (op_run_info->output_get_by_infer_value) {
+    return;
+  }
+  // 4. Do op grad and record op info
+  // If ms function is compile, op info will not be find in second training step
+  if (!is_ms_function_compiling_ && grad()->custom_bprop_cell_count() <= 0) {
+    grad()->ProcessOpGradInfo(op_run_info);
+  }
+}
+
+void ForwardExecutor::RunOpCastAndInfer(const FrontendOpRunInfoPtr &op_run_info) {
+  Init();
+  MS_EXCEPTION_IF_NULL(op_run_info);
+  MS_LOG(DEBUG) << "RunOp name: " << op_run_info->base_op_run_info.op_name;
+  // 1.Set cast for inputs
+  SetCastForInputs(op_run_info);
+  // 2.Infer output abstract
+  InferOutputAbstract(op_run_info);
+}
+
+void ForwardExecutor::RunOpForwardAsync(const FrontendOpRunInfoPtr &op_run_info) {
+  Init();
+  auto forward_task = std::make_shared<ForwardTask>(
+    [this](const FrontendOpRunInfoPtr &op_run_info) { RunAsyncFunc(op_run_info); }, op_run_info);
+  forward_queue_->Push(forward_task);
 }
 
 void ForwardExecutor::RunOpForward(const FrontendOpRunInfoPtr &op_run_info) {
@@ -347,11 +412,8 @@ bool ForwardExecutor::CellNotSetMixedPrecision(const FrontendOpRunInfoPtr &op_ru
 }
 
 void ForwardExecutor::ExecuteLazyTask() {
-  mindspore::ScopedLongRunning long_running;
-  for (const auto &item : mindrt_backends_) {
-    MS_EXCEPTION_IF_NULL(item.second);
-    item.second->WaitTaskFinish();
-  }
+  GilReleaseWithCheck gil_release;
+  runtime::OpExecutor::GetInstance().WaitAll();
 }
 
 void ForwardExecutor::PrintPyObjInfo(const py::object &obj, const std::string &str, bool is_cell) const {
@@ -433,7 +495,7 @@ void ForwardExecutor::Sync() {
 
 ValuePtr ForwardExecutor::RunOpInMs(const FrontendOpRunInfoPtr &op_run_info) {
   if (!ScopedFallbackRunning::on()) {
-    mindspore::ScopedLongRunning long_running;
+    GilReleaseWithCheck gil_relase;
     return RunOpInMsInner(op_run_info);
   }
   return RunOpInMsInner(op_run_info);
@@ -452,8 +514,14 @@ ValuePtr ForwardExecutor::RunOpInMsInner(const FrontendOpRunInfoPtr &op_run_info
   PyNativeAlgo::DataConvert::GetInputTensor(op_run_info, cur_target);
   // get graph info for checking it whether existing in the cache
   GetSingleOpGraphInfo(op_run_info, cur_target);
-  auto backend_op_run_info =
-    std::make_shared<BackendOpRunInfo>(op_run_info->base_op_run_info, op_run_info->op_prim, true, false);
+
+  PrimitivePtr prim_c = nullptr;
+  {
+    py::gil_scoped_acquire gil;
+    prim_c = std::make_shared<Primitive>(*op_run_info->op_prim);
+  }
+
+  auto backend_op_run_info = std::make_shared<BackendOpRunInfo>(op_run_info->base_op_run_info, prim_c, true, false);
 #if defined(__APPLE__)
   backend_op_run_info->base_op_run_info.lazy_build = false;
 #endif
