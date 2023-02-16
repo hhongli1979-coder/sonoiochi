@@ -52,6 +52,7 @@ class MIND_API Split : public BaseOperator {
   ///
   /// \return output_num.
   int64_t get_output_num() const;
+  std::shared_ptr<mindspore::Type> PredictOutputType() override { return kTuple; }
 };
 MIND_API abstract::AbstractBasePtr SplitInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                               const std::vector<abstract::AbstractBasePtr> &input_args);

@@ -36,6 +36,10 @@ class MIND_API SoftmaxCrossEntropyWithLogits : public BaseOperator {
   SoftmaxCrossEntropyWithLogits() : BaseOperator(kNameSoftmaxCrossEntropyWithLogits) {
     InitIOName({"features", "labels"}, {"loss", "backprop"});
   }
+  std::shared_ptr<mindspore::Type> PredictOutputType() override {
+    TypePtrList element_type_list{kTensorType, kTensorType};
+    return std::make_shared<Tuple>(element_type_list);
+  }
   /// \brief Init.
   void Init() const {}
 };

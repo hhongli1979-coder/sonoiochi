@@ -69,6 +69,9 @@ class MIND_API BatchNorm : public BaseOperator {
   ///
   /// \return momentum.
   float get_momentum() const;
+  std::shared_ptr<mindspore::Type> PredictOutputType() override {
+    return std::make_shared<Tuple>(TypePtrList{kTensorType, kTensorType, kTensorType, kTensorType, kTensorType});
+  }
 };
 
 class MIND_API BatchNormWithActivation : public BatchNorm {
