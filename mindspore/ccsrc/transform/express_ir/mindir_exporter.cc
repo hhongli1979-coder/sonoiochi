@@ -111,7 +111,7 @@ using IrExporterPtr = std::shared_ptr<IrExporter>;
 class IrExportBuilder {
  public:
   explicit IrExportBuilder(const bool &incremental = false)
-      : model_(std::make_shared<mind_ir::ModelProto>()), incremental_(incremental) {}
+    : model_(std::make_shared<mind_ir::ModelProto>()), incremental_(incremental) {}
   ~IrExportBuilder() = default;
   std::string GetProtoString() const;
   void BuildModelInfo();
@@ -236,7 +236,6 @@ std::string IrExportBuilder::GetPrimitiveUniqueName(const PrimitivePtr &primitiv
 
 bool IrExportBuilder::BuildPrimitives() {
   for (auto it = primitive_name_map_.begin(); it != primitive_name_map_.end(); ++it) {
-    MS_LOG(ERROR) << it->first->type_name() << ":" << it->first->ToString() << ":" << it->second;
     auto prim_proto = model_->add_primitives();
     auto prim = it->first;
     prim_proto->set_name(it->second);
@@ -249,7 +248,7 @@ bool IrExportBuilder::BuildPrimitives() {
 
     // Set primitive attributes
     for (const auto &attr : prim->attrs()) {
-      MS_LOG(ERROR) << "attr: " << attr.first << " " << attr.second->DumpText() << " " << attr.second->type_name();
+      MS_LOG(DEBUG) << "attr: " << attr.first << " " << attr.second->DumpText() << " " << attr.second->type_name();
       auto iter = g_export_attr_blacklist.find(attr.first);
       if (iter != g_export_attr_blacklist.end()) {
         continue;
@@ -1216,13 +1215,8 @@ bool IrExportBuilder::SetNamedValueToAttributeProto(const ValuePtr &value, mind_
 }
 
 bool IrExportBuilder::SetValueToAttributeProto(const ValuePtr &value, mind_ir::AttributeProto *const attr_proto) {
-  if (value == nullptr) {
-    MS_LOG(ERROR) << "ValuePtr is null!";
-    return false;
-  }
-  if (attr_proto == nullptr) {
-    MS_LOG(ERROR) << "AttributeProto is null!";
-    return false;
+  if (value == nullptr || attr_proto == nullptr) {
+    MS_LOG(EXCEPTION) << "ValuePtr or AttributeProto is null!";
   }
   if (value->isa<StringImm>() || value->isa<Scalar>()) {
     return SetScalarToAttributeProto_ir(value, attr_proto);

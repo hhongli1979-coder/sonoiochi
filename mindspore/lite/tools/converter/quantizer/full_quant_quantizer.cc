@@ -550,6 +550,10 @@ void FullQuantQuantizer::InitQMinMax() {
 
 int FullQuantQuantizer::MarkQuantNode(const FuncGraphPtr &func_graph) {
   auto cnodes = func_graph->GetOrderedCnodes();
+  MS_LOG(ERROR) << "=========================" << support_int8_ops_.size();
+  for (auto ops : support_int8_ops_) {
+    MS_LOG(ERROR) << ops->ToString();
+  }
   for (auto &cnode : cnodes) {
     auto is_skip_op = quant_strategy_->IsSkipOp(cnode->fullname_with_scope());
     if (is_skip_op) {
@@ -560,6 +564,7 @@ int FullQuantQuantizer::MarkQuantNode(const FuncGraphPtr &func_graph) {
     auto is_support_op =
       quant_strategy_->CanOpFullQuantized(cnode, support_int8_ops_, skip_check_dtype_ops_, support_activation_);
     if (is_support_op) {
+      MS_LOG(ERROR) << cnode->fullname_with_scope() << " mark quant.";
       auto ret = calibrator_->AddQuantizedOp(cnode);
       if (ret != RET_OK) {
         MS_LOG(ERROR) << cnode->fullname_with_scope() << " add quantized op failed.";
@@ -598,6 +603,7 @@ int FullQuantQuantizer::InitDeviceConfig(const FuncGraphPtr &func_graph) {
                                  this->param_->dataPreProcessParam, init_param_.activation_symmetric_);
   MSLITE_CHECK_PTR(calibrator_);
   if (param_->fullQuantParam.target_device == ASCEND) {
+    MS_LOG(ERROR) << "================" << param_->commonQuantParam.skip_quant_node.size();
     quant_strategy_ = std::make_unique<QuantStrategy>(param_->commonQuantParam.min_quant_weight_size,
                                                       param_->commonQuantParam.min_quant_weight_channel,
                                                       param_->commonQuantParam.skip_quant_node);
@@ -741,9 +747,6 @@ int FullQuantQuantizer::DoQuantize(FuncGraphPtr func_graph) {
       ReturnCode::GetSingleReturnCode()->UpdateReturnCode(status);
       return RET_ERROR;
     }
-  }
-  for (auto node : func_graph->GetOrderedCnodes()) {
-    MS_LOG(ERROR) << node->type_name() << ":" << node->fullname_with_scope();
   }
   return RET_OK;
 }
