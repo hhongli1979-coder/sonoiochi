@@ -26,11 +26,7 @@
 #include "include/common/utils/anfalgo.h"
 #include "runtime/device/ms_device_shape_transfer.h"
 #include "backend/common/session/anf_runtime_algorithm.h"
-
-#include "plugin/device/ascend/optimizer/ascend_helper.h"
 #include "acl/acl_rt.h"
-#include "include/robin_hood.h"
-#include "ir/primitive.h"
 #include "ir/scalar.h"
 #include "kernel/oplib/super_bar.h"
 #include "ops/base_operator.h"

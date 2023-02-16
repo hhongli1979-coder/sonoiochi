@@ -15,11 +15,16 @@
  */
 
 #include "plugin/device/ascend/hal/device/ascend_launch_mul.h"
-#include "abstract/utils.h"
-#include "runtime/mem.h"
+
 #include "acl/acl_rt.h"
-#include "backend/common/session/single_kernel_graph.h"
-#include "include/common/utils/parallel_context.h"
+#include "runtime/base.h"
+#include "utils/log_adapter.h"
+
+namespace mindspore {
+namespace session {
+class KernelGraph;
+}  // namespace session
+}  // namespace mindspore
 
 namespace mindspore::device::ascend {
 void AscendLaunchMul::FreeDeviceMem(void *addr) { AscendLaunchKernel::FreeDeviceMem(addr); }

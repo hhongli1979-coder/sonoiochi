@@ -15,13 +15,22 @@
  */
 
 #include "plugin/device/ascend/kernel/tbe/tbe_json/tbe_json_utils.h"
-#include "mindspore/core/ops/core_ops.h"
+
+#include <algorithm>
+#include <cstdint>
+#include <memory>
+#include <string>
+
 #include "backend/common/session/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
-#include "plugin/device/ascend/kernel/tbe/tbe_convert_utils.h"
-#include "plugin/device/ascend/kernel/tbe/tbe_dynamic_shape_util.h"
-#include "runtime/dev.h"
-#include "include/common/utils/json_operation_utils.h"
+#include "abstract/dshape.h"
+#include "backend/common/session/kernel_graph.h"
+#include "include/common/utils/utils.h"
+#include "ir/anf.h"
+#include "ir/primitive.h"
+#include "ir/value.h"
+#include "utils/convert_utils_base.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore::kernel {
 bool TbeJsonUtils::GetInputsRealNum(const AnfNodePtr &anf_node, const std::vector<OpIOInfoPtr> &inputs_ptr,

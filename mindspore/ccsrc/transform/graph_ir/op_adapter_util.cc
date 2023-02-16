@@ -19,13 +19,27 @@
 #include <string>
 #include <vector>
 #include <algorithm>
+#include <cstdint>
+#include <iterator>
+#include <ostream>
 
 #include "include/common/utils/utils.h"
 #include "utils/check_convert_utils.h"
 #include "transform/graph_ir/op_adapter_base.h"
 #include "transform/graph_ir/io_format_map.h"
+#include "include/robin_hood.h"
+#include "ir/dtype/tensor_type.h"
+#include "ir/dtype/type.h"
+#include "ir/primitive.h"
+#include "ir/scalar.h"
+#include "mindapi/base/type_id.h"
+#include "transform/graph_ir/transform_util.h"
 
 namespace mindspore {
+namespace tensor {
+class Tensor;
+}  // namespace tensor
+
 namespace transform {
 GeTensor ConvertAnyUtil(const ValuePtr &value, const AnyTraits<mindspore::tensor::Tensor> &) {
   // To-DO the format may read from ME tensor

@@ -17,7 +17,11 @@
 #define MINDSPORE_CCSRC_BACKEND_OPTIMIZER_ASCEND_IR_FUSION_BN_REDUCE_GRAD_CONV2D_BACKPROP_FILTER_FUSION_H_
 
 #include <memory>
+
 #include "plugin/device/ascend/optimizer/ascend_pass_control.h"
+#include "backend/common/optimizer/pattern_engine.h"
+#include "base/base.h"
+#include "base/base_ref.h"
 
 namespace mindspore {
 namespace opt {

@@ -8,9 +8,15 @@
  * Description: tensorflow's kernel info
  */
 #include "cpu_kernel/common/node_def_builder.h"
+
 #include <memory>
 #include <vector>
+
 #include "cpu_kernel/common/cpu_kernel_utils.h"
+#include "cpu_attr_value.h"
+#include "cpu_node_def.h"
+#include "cpu_tensor.h"
+#include "cpu_tensor_shape.h"
 
 namespace aicpu {
 std::shared_ptr<NodeDef> NodeDefBuilder::CreateNodeDef() {

@@ -20,6 +20,14 @@
 
 #include "ir/anf.h"
 #include "backend/common/optimizer/op_adaptation_info_factory.h"
+#include "base/base.h"
+
+namespace mindspore {
+class Primitive;
+namespace opt {
+class OpAdaptationInfo;
+}  // namespace opt
+}  // namespace mindspore
 
 namespace mindspore::opt {
 class CreateNodeHelper {

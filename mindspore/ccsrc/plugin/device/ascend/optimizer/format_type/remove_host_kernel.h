@@ -17,7 +17,12 @@
 #ifndef MINDSPORE_CCSRC_PLUGIN_DEVICE_ASCEND_OPTIMIZER_FORMAT_TYPE_REMOVE_HOST_KERNEL_H_
 #define MINDSPORE_CCSRC_PLUGIN_DEVICE_ASCEND_OPTIMIZER_FORMAT_TYPE_REMOVE_HOST_KERNEL_H_
 #include <string>
+
 #include "backend/common/optimizer/optimizer.h"
+#include "backend/common/optimizer/pattern_engine.h"
+#include "base/base.h"
+#include "base/base_ref.h"
+
 namespace mindspore {
 namespace opt {
 class RemoveHostKernel : public PatternProcessPass {

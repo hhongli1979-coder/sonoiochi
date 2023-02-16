@@ -20,6 +20,7 @@
 #include <vector>
 
 #include "cpu_kernel/format_transfer/register_format_transfer.h"
+#include "cpu_types.h"
 
 namespace aicpu {
 namespace formats {

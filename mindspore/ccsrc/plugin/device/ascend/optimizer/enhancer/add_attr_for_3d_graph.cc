@@ -16,6 +16,19 @@
 
 #include "plugin/device/ascend/optimizer/enhancer/add_attr_for_3d_graph.h"
 
+#include <algorithm>
+#include <string>
+#include <vector>
+
+#include "backend/common/optimizer/helper.h"
+#include "backend/common/session/anf_runtime_algorithm.h"
+#include "include/common/utils/anfalgo.h"
+#include "include/common/utils/utils.h"
+#include "ir/anf.h"
+
+#include "utils/anf_utils.h"
+#include "utils/log_adapter.h"
+
 namespace mindspore {
 namespace opt {
 namespace {

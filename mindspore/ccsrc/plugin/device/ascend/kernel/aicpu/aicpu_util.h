@@ -23,7 +23,11 @@
 #include <map>
 #include <set>
 #include <string>
+
 #include "kernel/kernel.h"
+#include "include/common/utils/utils.h"
+#include "mindapi/base/type_id.h"
+
 namespace mindspore {
 namespace kernel {
 constexpr auto kLibAicpuKernelSoName = "libaicpu_kernels.so";

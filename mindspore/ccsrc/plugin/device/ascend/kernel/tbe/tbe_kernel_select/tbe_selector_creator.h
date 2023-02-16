@@ -21,6 +21,12 @@
 #include "plugin/device/ascend/kernel/tbe/tbe_kernel_select/tbe_select_utils.h"
 #include "ir/anf.h"
 
+namespace mindspore {
+namespace kernel {
+struct SupportFormatDType;
+}  // namespace kernel
+}  // namespace mindspore
+
 namespace mindspore::kernel {
 using GetSupportedFormatDTypeFunc =
   std::function<void(const CNodePtr &cnode, SupportFormatDType *support_format_dtype)>;

@@ -15,7 +15,12 @@
  */
 
 #include "environ/environ_create.h"
+
+#include <vector>
+
 #include "environ/aicpu_environ_manager.h"
+#include "environ/aicpu_environ.h"
+#include "proto/aicpu_tensor.pb.h"
 
 namespace aicpu {
 uint32_t EnvironCreateKernel::DoCompute() {

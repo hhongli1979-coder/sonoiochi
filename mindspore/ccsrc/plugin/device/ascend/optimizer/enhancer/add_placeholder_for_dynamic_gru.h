@@ -18,8 +18,12 @@
 #define MINDSPORE_CCSRC_PRE_ACTIVATE_ASCEND_ENHANCER_ADD_PLACEHOLDER_FOR_DYNAMIC_GRU_H_
 
 #include <memory>
+
 #include "backend/common/optimizer/optimizer.h"
 #include "plugin/device/ascend/optimizer/ascend_helper.h"
+#include "backend/common/optimizer/pattern_engine.h"
+#include "base/base.h"
+#include "base/base_ref.h"
 
 namespace mindspore {
 namespace opt {

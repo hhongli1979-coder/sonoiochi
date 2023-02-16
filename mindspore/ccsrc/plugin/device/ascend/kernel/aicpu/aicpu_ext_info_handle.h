@@ -21,11 +21,15 @@
 #include <vector>
 #include <utility>
 #include <memory>
+#include <cstdint>
+
 #include "plugin/device/ascend/kernel/aicpu/aicpu_util.h"
 #include "include/common/utils/contract.h"
 #include "cce/fwk_adpt_struct.h"
 #include "external/graph/types.h"
 #include "cce/aicpu_engine_struct.h"
+#include "base/base.h"
+#include "mindapi/base/type_id.h"
 
 namespace mindspore {
 namespace device {

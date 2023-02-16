@@ -14,9 +14,16 @@
  * limitations under the License.
  */
 #include "transform/graph_ir/op_adapter_map.h"
+
 #include <memory>
+#include <map>
+#include <vector>
+
 #include "graph/operator.h"
 #include "transform/graph_ir/op_adapter_desc.h"
+#include "include/transform/graph_ir/types.h"
+
+#include "transform/graph_ir/op_adapter.h"
 
 namespace mindspore {
 namespace transform {

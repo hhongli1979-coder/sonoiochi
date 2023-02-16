@@ -18,6 +18,9 @@
 #define MINDSPORE_CCSRC_PLUGIN_DEVICE_ASCEND_OPTIMIZER_GE_CONVERT_RESIZE_NEAREST_NEIGHBOR_X_DTYPE_H_
 
 #include "backend/common/optimizer/optimizer.h"
+#include "backend/common/optimizer/pattern_engine.h"
+#include "base/base.h"
+#include "base/base_ref.h"
 
 namespace mindspore {
 namespace opt {

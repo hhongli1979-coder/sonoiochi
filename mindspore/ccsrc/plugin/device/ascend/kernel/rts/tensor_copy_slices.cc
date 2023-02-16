@@ -15,18 +15,24 @@
  */
 
 #include "plugin/device/ascend/kernel/rts/tensor_copy_slices.h"
+
 #include <memory>
 #include <numeric>
 #include <functional>
 #include <string>
+#include <cstdint>
+
 #include "abstract/utils.h"
 #include "backend/common/session/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 #include "kernel/common_utils.h"
-#include "runtime/mem.h"
 #include "acl/acl_rt.h"
 #include "runtime/device/kernel_runtime.h"
-#include "utils/ms_context.h"
+#include "include/common/utils/utils.h"
+#include "ir/value.h"
+#include "kernel/kernel_build_info.h"
+#include "runtime/base.h"
+#include "utils/log_adapter.h"
 
 using mindspore::ge::model_runner::MemcpyAsyncTaskInfo;
 namespace mindspore {

@@ -14,9 +14,17 @@
  * limitations under the License.
  */
 #include "plugin/device/ascend/optimizer/ir_fusion/conv2d_backprop_input_biasadd_fusion.h"
+
 #include <memory>
 #include <vector>
+#include <string>
+
 #include "include/common/utils/anfalgo.h"
+#include "backend/common/optimizer/helper.h"
+
+#include "ir/value.h"
+#include "utils/log_adapter.h"
+#include "utils/trace_base.h"
 
 namespace mindspore {
 namespace opt {

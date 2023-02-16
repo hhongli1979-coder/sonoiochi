@@ -20,6 +20,8 @@
 #include <vector>
 #include <memory>
 #include <set>
+#include <cstdint>
+
 #include "utils/hash_set.h"
 #include "backend/common/optimizer/const_input_to_attr.h"
 #include "kernel/kernel_build_info.h"
@@ -28,9 +30,25 @@
 #include "backend/common/session/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 #include "runtime/device/kernel_info.h"
-#include "utils/ms_context.h"
 #include "plugin/device/ascend/optimizer/optimizer_factory.h"
 #include "common/util/platform_info.h"
+#include "backend/common/optimizer/helper.h"
+#include "base/float16.h"
+#include "common/util/platform_info_def.h"
+#include "ir/anf.h"
+
+#include "ir/dtype/number.h"
+#include "ir/dtype/tensor_type.h"
+#include "ir/dtype/type.h"
+#include "ir/func_graph.h"
+#include "ir/meta_tensor.h"
+#include "ir/primitive.h"
+#include "ir/tensor.h"
+#include "ir/value.h"
+#include "kernel/kernel.h"
+#include "mindapi/base/type_id.h"
+#include "utils/convert_utils_base.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore::opt {
 namespace {

@@ -18,8 +18,10 @@
 #define MINDSPORE_CCSRC_RUNTIME_DEVICE_ASCEND_ASCEND_MEMORY_MANAGER_H_
 
 #include <vector>
+
 #include "runtime/device/memory_manager.h"
 #include "plugin/device/ascend/hal/device/ascend_memory_pool.h"
+#include "runtime/device/device_address.h"
 
 namespace mindspore {
 namespace device {

@@ -14,11 +14,15 @@
  * limitations under the License.
  */
 #include <string>
+#include <memory>
+
 #include "plugin/device/ascend/kernel/akg/akg_kernel_metadata.h"
-#include "backend/common/session/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 #include "kernel/oplib/oplib.h"
 #include "kernel/common_utils.h"
+#include "kernel/kernel.h"
+#include "kernel/oplib/op_info_keys.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace kernel {

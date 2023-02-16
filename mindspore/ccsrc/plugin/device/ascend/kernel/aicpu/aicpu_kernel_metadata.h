@@ -19,10 +19,14 @@
 
 #include <vector>
 #include <memory>
+
 #include "kernel/kernel_build_info.h"
+#include "ir/anf.h"
 
 namespace mindspore {
 namespace kernel {
+class KernelBuildInfo;
+
 void AicpuMetadataInfo(const CNodePtr &kernel_node, std::vector<std::shared_ptr<KernelBuildInfo>> *kernel_info_list);
 void AicpuMetadataInfoForSpecialNodes(const CNodePtr &kernel_node,
                                       std::vector<std::shared_ptr<KernelBuildInfo>> *kernel_info_list);

@@ -19,9 +19,12 @@
 #include <algorithm>
 #include <utility>
 #include <vector>
+#include <memory>
 
 #include "mindspore/ccsrc/plugin/device/ascend/kernel/aicpu/aicpu_ops/common/kernel_log.h"
 #include "cpu_kernel/common/status.h"
+#include "cpu_tensor.h"
+#include "cpu_tensor_shape.h"
 
 namespace {
 const int64_t kNoBroadcastValue = 1;

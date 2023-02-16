@@ -18,6 +18,8 @@
 #include <algorithm>
 #include <utility>
 
+#include "status.h"
+
 namespace aicpu {
 BroadcastIterator::BroadcastIterator(std::vector<int64_t> &input_shape_a, std::vector<int64_t> &input_shape_b,
                                      std::vector<int64_t> &output_shape)

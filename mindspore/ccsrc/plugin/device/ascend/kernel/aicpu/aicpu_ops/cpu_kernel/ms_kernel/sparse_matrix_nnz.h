@@ -19,6 +19,7 @@
 #include "cpu_ops_kernel.h"
 
 namespace aicpu {
+class CpuKernelContext;
 
 class SparseMatrixNNZCpuKernel : public CpuKernel {
  public:

@@ -15,10 +15,20 @@
  */
 
 #include "plugin/device/ascend/kernel/rts/stream_active.h"
+
+#include <cstdint>
+#include <memory>
+
 #include "runtime/stream.h"
 #include "plugin/device/ascend/hal/device/ge_runtime/task_info.h"
-#include "backend/common/session/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
+#include "include/common/utils/utils.h"
+#include "ir/anf.h"
+#include "ir/primitive.h"
+#include "ir/value.h"
+#include "kernel/task_stream.h"
+#include "runtime/base.h"
+#include "utils/log_adapter.h"
 
 using mindspore::ge::model_runner::StreamActiveTaskInfo;
 using StreamActiveTaskInfoPtr = std::shared_ptr<StreamActiveTaskInfo>;

@@ -16,7 +16,10 @@
 #include "plugin/device/ascend/kernel/aicpu/aicpu_ops/concat_offset_kernel.h"
 #include <vector>
 #include <string>
+#include <memory>
+
 #include "proto/aicpu_tensor.pb.h"
+#include "google/protobuf/stubs/common.h"
 
 namespace aicpu {
 namespace {

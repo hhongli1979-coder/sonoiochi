@@ -13,10 +13,15 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+#include <memory>
+
 #include "cpu_kernel/inc/cpu_tensor.h"
 #include "cpu_kernel/cpu_proto/tensor_impl.h"
+#include "cpu_types.h"
 
 namespace aicpu {
+class TensorShape;
+
 Tensor::Tensor(TensorImpl *impl) : impl_(impl) {}
 
 /*

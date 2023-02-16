@@ -23,8 +23,17 @@
 #include "cpu_kernel/inc/cpu_context.h"
 #include "cpu_kernel/common/cpu_node_def.h"
 #include "cpu_kernel/inc/cpu_tensor.h"
+#include "cpu_tensor_shape.h"
 
 namespace aicpu {
+class AttrValue;
+class AttrValueImpl;
+class CpuKernelContext;
+class NodeDef;
+class Tensor;
+class TensorImpl;
+class TensorShapeImpl;
+
 class AICPU_VISIBILITY CpuKernelUtils {
  public:
   /*

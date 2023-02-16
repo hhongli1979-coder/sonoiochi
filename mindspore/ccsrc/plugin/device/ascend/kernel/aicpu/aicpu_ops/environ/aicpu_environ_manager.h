@@ -22,11 +22,17 @@
 #include <memory>
 #include <vector>
 #include <mutex>
+
 #include "environ/aicpu_environ.h"
 #include "aicpu_sharder/aicpu_sharder.h"
 #include "proto/aicpu_tensor.pb.h"
 #include "common/distinct_uniform_int_distribution.h"
 #include "common/tensor.h"
+
+namespace aicpuops {
+class NodeDef;
+class Tensor;
+}  // namespace aicpuops
 
 namespace aicpu {
 class EnvironMgr {

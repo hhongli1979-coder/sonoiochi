@@ -14,13 +14,22 @@
  * limitations under the License.
  */
 #include "plugin/device/ascend/optimizer/ir_fusion/softmax_dropout_do_mask_v3_fusion.h"
+
 #include <vector>
-#include "backend/common/session/anf_runtime_algorithm.h"
+#include <memory>
+
 #include "include/common/utils/anfalgo.h"
 #include "ir/primitive.h"
 #include "include/common/utils/utils.h"
 #include "mindspore/core/ops/core_ops.h"
 #include "backend/common/optimizer/helper.h"
+#include "abstract/dshape.h"
+#include "ir/anf.h"
+#include "ir/func_graph.h"
+#include "ir/manager.h"
+#include "ir/value.h"
+#include "mindapi/base/type_id.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace opt {

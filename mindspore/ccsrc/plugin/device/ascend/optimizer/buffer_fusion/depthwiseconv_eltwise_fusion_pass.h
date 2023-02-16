@@ -28,6 +28,10 @@
 #include "backend/common/session/kernel_graph.h"
 
 namespace mindspore {
+namespace session {
+class KernelGraph;
+}  // namespace session
+
 namespace opt {
 class DepthwiseConvEltwiseFusionPass : public FusionBasePass {
  public:

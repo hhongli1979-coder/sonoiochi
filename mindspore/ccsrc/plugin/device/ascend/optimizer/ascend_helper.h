@@ -20,6 +20,7 @@
 #include <string>
 #include <set>
 #include <vector>
+
 #include "plugin/device/ascend/hal/device/kernel_select_ascend.h"
 #include "plugin/device/ascend/kernel/kernel_query.h"
 #include "kernel/oplib/oplib.h"
@@ -27,6 +28,16 @@
 #include "include/common/utils/anfalgo.h"
 #include "plugin/device/ascend/kernel/tbe/tbe_dynamic_shape_util.h"
 #include "plugin/device/ascend/kernel/tbe/tbe_kernel_select/tbe_kernel_select.h"
+#include "abstract/dshape.h"
+#include "base/base.h"
+#include "include/common/utils/utils.h"
+#include "ir/anf.h"
+#include "kernel/kernel_build_info.h"
+#include "kernel/oplib/opinfo.h"
+#include "mindapi/base/shape_vector.h"
+#include "mindapi/base/type_id.h"
+#include "utils/convert_utils_base.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 const std::set<TypeId> kFloatDataTypeSet = {kNumberTypeFloat16, kNumberTypeFloat32};

@@ -17,6 +17,7 @@
 #define AICPU_OPS_AICPU_RANDOM_CHOICE_WITH_MASK_KERNELS_H_
 
 #include <vector>
+
 #include "common/kernel_base.h"
 
 namespace aicpu {

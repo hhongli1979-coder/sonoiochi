@@ -23,11 +23,21 @@
 #include <utility>
 #include <vector>
 #include <nlohmann/json.hpp>
+
 #include "ir/dtype.h"
 #include "kernel/kernel.h"
 #include "kernel/kernel_fusion.h"
 #include "kernel/oplib/oplib.h"
 #include "plugin/device/ascend/kernel/tbe/tbe_adapter.h"
+#include "base/base.h"
+#include "kernel/oplib/opinfo.h"
+#include "nlohmann/json_fwd.hpp"
+
+namespace mindspore {
+namespace kernel {
+struct FusionScopeInfo;
+}  // namespace kernel
+}  // namespace mindspore
 
 namespace mindspore::kernel {
 enum ATTR_DTYPE {

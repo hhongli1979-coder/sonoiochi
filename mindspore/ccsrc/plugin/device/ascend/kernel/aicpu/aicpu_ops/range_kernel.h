@@ -17,7 +17,9 @@
 #define AICPU_OPS_AICPU_RANGE_KERNELS_H_
 
 #include <vector>
+
 #include "common/kernel_base.h"
+#include "proto/aicpu_tensor.pb.h"
 
 namespace aicpu {
 class RangeKernel : public KernelBase {

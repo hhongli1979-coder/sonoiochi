@@ -15,16 +15,28 @@
  */
 
 #include "plugin/device/ascend/optimizer/format_type/insert_transpose_for_basiclstm_op.h"
+
 #include <memory>
 #include <vector>
+#include <cstdint>
+#include <string>
+
 #include "include/common/utils/utils.h"
 #include "plugin/device/ascend/optimizer/ascend_helper.h"
 #include "plugin/device/ascend/optimizer/create_node_helper.h"
 #include "backend/common/session/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
-#include "runtime/device/kernel_info.h"
-#include "kernel/oplib/oplib.h"
-#include "utils/ms_context.h"
+#include "backend/common/optimizer/helper.h"
+#include "backend/common/session/kernel_graph.h"
+#include "ir/anf.h"
+
+#include "ir/func_graph.h"
+#include "ir/primitive.h"
+#include "ir/value.h"
+#include "mindapi/base/shape_vector.h"
+#include "mindapi/base/type_id.h"
+#include "ops/core_ops.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace opt {

@@ -18,6 +18,7 @@
 #define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_AICPU_AICPU_OPS_ENVIRON_ENVIRON_SET_H_
 
 #include "common/kernel_base.h"
+
 namespace aicpu {
 class EnvironSetKernel : public KernelBase {
  public:

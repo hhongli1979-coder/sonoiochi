@@ -15,9 +15,15 @@
  */
 #include "plugin/device/ascend/optimizer/mindir/ascend_vm_op_adapter.h"
 
+#include <memory>
+
 #include "include/common/utils/anfalgo.h"
 #include "backend/common/session/anf_runtime_algorithm.h"
 #include "plugin/device/ascend/optimizer/create_node_helper.h"
+#include "include/common/utils/utils.h"
+#include "ir/func_graph.h"
+#include "utils/anf_utils.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore::opt {
 const AnfNodePtr AscendVmOpAdapter::Process(const FuncGraphPtr &graph, const AnfNodePtr &node, const EquivPtr &) const {

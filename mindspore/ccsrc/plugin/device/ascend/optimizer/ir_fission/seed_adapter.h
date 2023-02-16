@@ -17,7 +17,11 @@
 #define MINDSPORE_CCSRC_BACKEND_OPTIMIZER_ASCEND_IR_FISSION_SEED_ADAPTER_H_
 
 #include <memory>
+
 #include "backend/common/optimizer/optimizer.h"
+#include "backend/common/optimizer/pattern_engine.h"
+#include "base/base.h"
+#include "base/base_ref.h"
 
 namespace mindspore::opt {
 class SeedAdapter : public PatternProcessPass {

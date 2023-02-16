@@ -14,8 +14,17 @@
  * limitations under the License.
  */
 #include "unravel_index.h"
+
+#include <algorithm>
+#include <string>
+
 #include "cpu_kernel_utils.h"
 #include "utils/kernel_util.h"
+#include "cpu_context.h"
+#include "cpu_tensor.h"
+#include "cpu_types.h"
+#include "kernel_log.h"
+#include "status.h"
 
 namespace {
 const char *KUnravelIndex = "UnravelIndex";

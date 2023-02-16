@@ -16,6 +16,11 @@
 
 #include "plugin/device/ascend/kernel/tbe/tbe_version.h"
 
+#include <cstring>
+
+#include "backend/common/session/kernel_build_client.h"
+#include "utils/log_adapter.h"
+
 namespace mindspore {
 namespace kernel {
 namespace tbe {

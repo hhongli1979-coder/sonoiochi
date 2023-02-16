@@ -14,19 +14,27 @@
  * limitations under the License.
  */
 #include "plugin/device/ascend/kernel/aicpu/aicpu_kernel_load.h"
+
 #include <dlfcn.h>
 #include <unistd.h>
 #include <utility>
 #include <string>
 #include <ios>
 #include <fstream>
+#include <cstdint>
+#include <optional>
+
 #include "runtime/kernel.h"
 #include "runtime/mem.h"
 #include "runtime/context.h"
 #include "include/common/utils/utils.h"
 #include "utils/file_utils.h"
-#include "backend/common/session/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
+#include "ir/anf.h"
+#include "kernel/aicpu/aicpu_kernel_mod.h"
+#include "kernel/aicpu/aicpu_util.h"
+#include "runtime/stream.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace kernel {

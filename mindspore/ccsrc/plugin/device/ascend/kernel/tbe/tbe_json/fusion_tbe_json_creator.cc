@@ -15,19 +15,32 @@
  */
 
 #include "plugin/device/ascend/kernel/tbe/tbe_json/fusion_tbe_json_creator.h"
+
 #include <algorithm>
 #include <string>
 #include <vector>
-#include "mindspore/core/ops/core_ops.h"
+#include <cstdint>
+#include <exception>
+#include <iterator>
+#include <memory>
+#include <numeric>
+#include <utility>
+
 #include "backend/common/session/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 #include "plugin/device/ascend/kernel/tbe/tbe_adapter.h"
 #include "plugin/device/ascend/kernel/tbe/tbe_convert_utils.h"
 #include "plugin/device/ascend/kernel/tbe/tbe_dynamic_shape_util.h"
 #include "plugin/device/ascend/kernel/tbe/tbe_utils.h"
-#include "runtime/dev.h"
 #include "include/common/utils/json_operation_utils.h"
 #include "plugin/device/ascend/kernel/tbe/tbe_json/tbe_json_utils.h"
+#include "include/common/utils/utils.h"
+#include "ir/value.h"
+#include "kernel/kernel_fusion.h"
+#include "nlohmann/detail/iterators/iter_impl.hpp"
+#include "nlohmann/json.hpp"
+#include "utils/convert_utils_base.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore::kernel {
 using mindspore::kernel::tbe::TbeAdapter;

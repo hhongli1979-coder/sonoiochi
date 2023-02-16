@@ -15,15 +15,25 @@
  */
 
 #include "plugin/device/ascend/kernel/hccl/hccl_kernel_metadata.h"
+
 #include <memory>
 #include <algorithm>
 #include <set>
+#include <string>
+
 #include "runtime/device/ms_device_shape_transfer.h"
 #include "include/common/utils/utils.h"
 #include "plugin/device/ascend/kernel/hccl/hcom_util.h"
 #include "backend/common/session/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 #include "include/common/utils/parallel_context.h"
+#include "base/base.h"
+#include "ir/dtype.h"
+#include "ir/dtype/type.h"
+#include "kernel/kernel.h"
+#include "kernel/kernel_build_info.h"
+#include "mindapi/base/type_id.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace kernel {

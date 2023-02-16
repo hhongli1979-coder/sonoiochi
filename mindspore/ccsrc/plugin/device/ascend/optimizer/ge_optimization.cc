@@ -18,15 +18,10 @@
 #include <string>
 #include <memory>
 
-#include "backend/common/optimizer/optimizer.h"
-#include "include/common/utils/config_manager.h"
-#include "common/graph_kernel/graph_kernel_flags.h"
 #include "include/common/debug/anf_ir_dump.h"
 #include "plugin/device/ascend/optimizer/ge/clip_by_norm_fission.h"
 #include "plugin/device/ascend/optimizer/ge/lamb_fission.h"
 #include "plugin/device/ascend/optimizer/ge/reduce_axis_update.h"
-#include "plugin/device/ascend/optimizer/ge/convert_resize_nearest_neighbor_x_dtype.h"
-#include "plugin/device/ascend/optimizer/ge/convert_attr_to_input.h"
 #include "plugin/device/ascend/optimizer/ge/batchnorm_transform.h"
 #include "plugin/device/ascend/optimizer/ge/dropout_for_ge.h"
 #include "plugin/device/ascend/optimizer/ge/avg_pool_grad_for_ge.h"
@@ -35,6 +30,14 @@
 #include "plugin/device/ascend/optimizer/ge/sparse_softmax_cross_entropy_with_logits_split.h"
 #include "plugin/device/ascend/optimizer/enhancer/add_placeholder_for_dynamic_gru.h"
 #include "plugin/device/ascend/optimizer/enhancer/add_placeholder_for_dynamic_rnn.h"
+#include "backend/common/optimizer/graph_optimizer.h"
+#include "backend/common/optimizer/pass_manager.h"
+#include "backend/common/session/kernel_graph.h"
+
+#include "ir/func_graph.h"
+#include "utils/log_adapter.h"
+#include "utils/ms_context.h"
+#include "utils/ms_utils.h"
 
 namespace mindspore {
 namespace opt {

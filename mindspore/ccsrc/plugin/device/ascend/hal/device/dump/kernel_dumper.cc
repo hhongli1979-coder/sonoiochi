@@ -15,6 +15,7 @@
  */
 
 #include "plugin/device/ascend/hal/device/dump/kernel_dumper.h"
+
 #include <algorithm>
 #ifndef ENABLE_SECURITY
 #include "debug/data_dump/dump_json_parser.h"
@@ -28,12 +29,21 @@
 #include "include/common/utils/comm_manager.h"
 #include "utils/ms_context.h"
 #include "include/common/utils/utils.h"
+#include "backend/common/session/kernel_graph.h"
+#include "base/base.h"
+#include "common/aicpu_task_struct.h"
+#include "google/protobuf/util/json_util.h"
+#include "ir/func_graph.h"
+#include "ir/tensor.h"
+#include "mindapi/base/type_id.h"
+#include "runtime/dev.h"
+#include "runtime/mem.h"
+#include "runtime/stream.h"
+#include "utils/log_adapter.h"
+#include "utils/ms_utils.h"
 #ifndef ENABLE_SECURITY
 #include "plugin/device/ascend/hal/device/dump/dumper_base.h"
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
-#endif
-#ifdef ENABLE_DEBUGGER
-#include "debug/debugger/debugger.h"
 #endif
 
 namespace mindspore {

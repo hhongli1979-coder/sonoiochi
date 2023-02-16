@@ -17,7 +17,6 @@
 #define AICPU_UTILS_BROADCAST_ITERATOR_H
 
 #include <array>
-#include <cstdint>
 #include <vector>
 
 #include "cpu_kernel/common/status.h"

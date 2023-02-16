@@ -14,8 +14,9 @@
  * limitations under the License.
  */
 #include "plugin/device/ascend/kernel/aicpu/aicpu_util.h"
+
 #include "proto/types.pb.h"
-#include "include/common/utils/convert_utils.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace kernel {

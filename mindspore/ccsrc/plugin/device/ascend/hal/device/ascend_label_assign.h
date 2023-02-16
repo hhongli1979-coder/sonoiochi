@@ -19,10 +19,16 @@
 
 #include <memory>
 #include <map>
+#include <mutex>
+
 #include "backend/common/session/kernel_graph.h"
 #include "include/common/utils/contract.h"
 
 namespace mindspore {
+namespace session {
+class KernelGraph;
+}  // namespace session
+
 namespace device {
 namespace ascend {
 class AscendLabelAssign {

@@ -22,12 +22,19 @@
 #include <sstream>
 #include <string>
 #include <vector>
+#include <map>
+#include <memory>
 
 #include "cpu_kernel/inc/cpu_context.h"
 #include "mindspore/ccsrc/plugin/device/ascend/kernel/aicpu/aicpu_ops/common/kernel_log.h"
 #include "cpu_kernel/common/status.h"
+#include "cpu_types.h"
 
 namespace aicpu {
+class CpuKernelContext;
+class Tensor;
+class TensorShape;
+
 constexpr uint32_t kResvCpuNum = 2;
 constexpr uint32_t kThreadNum = 32;
 constexpr uint32_t kFirstInputIndex = 0;

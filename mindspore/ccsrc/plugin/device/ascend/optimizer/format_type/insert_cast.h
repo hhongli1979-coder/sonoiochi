@@ -20,6 +20,8 @@
 #include "backend/common/optimizer/optimizer.h"
 #include "backend/common/optimizer/pattern_engine.h"
 #include "ir/anf.h"
+#include "base/base.h"
+#include "base/base_ref.h"
 
 namespace mindspore {
 namespace opt {

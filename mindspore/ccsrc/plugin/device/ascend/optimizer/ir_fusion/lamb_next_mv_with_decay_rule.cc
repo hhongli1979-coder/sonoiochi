@@ -14,12 +14,19 @@
  * limitations under the License.
  */
 #include "plugin/device/ascend/optimizer/ir_fusion/lamb_next_mv_with_decay_rule.h"
+
 #include <utility>
-#include "backend/common/session/anf_runtime_algorithm.h"
+#include <algorithm>
+
 #include "plugin/device/ascend/optimizer/ascend_helper.h"
-#include "include/common/utils/anfalgo.h"
-#include "frontend/optimizer/opt.h"
 #include "utils/trace_base.h"
+#include "abstract/abstract_value.h"
+#include "include/robin_hood.h"
+#include "ir/func_graph.h"
+#include "ir/manager.h"
+#include "ir/value.h"
+#include "utils/log_adapter.h"
+
 namespace mindspore {
 namespace opt {
 AnfNodePtr LambNextMVWithDecayRule::GetLambNextMVWithDecayOutput(const FuncGraphPtr &func_graph,

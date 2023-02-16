@@ -18,6 +18,8 @@
 
 #include <vector>
 #include <random>
+#include <cstdint>
+
 #include "common/kernel_base.h"
 
 namespace aicpu {

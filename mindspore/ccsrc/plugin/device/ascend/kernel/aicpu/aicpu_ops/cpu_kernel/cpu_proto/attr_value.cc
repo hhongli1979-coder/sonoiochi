@@ -13,8 +13,15 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+#include <memory>
+#include <string>
+#include <vector>
+
 #include "cpu_kernel/cpu_proto/attr_value_impl.h"
 #include "cpu_kernel/inc/cpu_attr_value.h"
+#include "cpu_tensor.h"
+#include "cpu_tensor_shape.h"
+#include "cpu_types.h"
 
 namespace aicpu {
 AttrValue::AttrValue(AttrValueImpl *impl) : impl_(impl) {}

@@ -17,6 +17,7 @@
 #define MINDSPORE_CCSRC_BACKEND_OPTIMIZER_ASCEND_BUFFER_FUSION_PASS_CONV_SINGLE_IN_FUSION_PASS_H_
 
 #include <utility>
+
 #include "utils/hash_set.h"
 #include "plugin/device/ascend/optimizer/buffer_fusion/fusion_base_pass.h"
 #include "ir/anf.h"
@@ -27,6 +28,10 @@
 #include "backend/common/session/kernel_graph.h"
 
 namespace mindspore {
+namespace session {
+class KernelGraph;
+}  // namespace session
+
 namespace opt {
 class ConvSingleInFusionPass : public FusionBasePass {
  public:

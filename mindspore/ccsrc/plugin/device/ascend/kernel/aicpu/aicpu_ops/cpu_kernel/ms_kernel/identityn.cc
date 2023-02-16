@@ -15,13 +15,21 @@
  */
 
 #include "identityn.h"
+
 #include <algorithm>
 #include <vector>
+#include <cstdint>
+#include <memory>
+#include <string>
+
 #include "cpu_types.h"
 #include "kernel_log.h"
 #include "securec.h"
 #include "status.h"
 #include "utils/kernel_util.h"
+#include "cpu_context.h"
+#include "cpu_tensor.h"
+#include "cpu_tensor_shape.h"
 
 namespace {
 const char *kIdentityN = "IdentityN";

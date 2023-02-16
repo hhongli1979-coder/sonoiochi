@@ -19,6 +19,7 @@
 #include <string>
 #include <utility>
 #include <unordered_set>
+
 #include "utils/hash_map.h"
 #include "utils/hash_set.h"
 #include "ir/anf.h"
@@ -28,8 +29,15 @@
 #include "runtime/device/kernel_info.h"
 #include "kernel/kernel.h"
 #include "backend/common/session/kernel_graph.h"
+#include "base/base.h"
+
+#include "kernel/kernel_build_info.h"
 
 namespace mindspore {
+namespace session {
+class KernelGraph;
+}  // namespace session
+
 namespace opt {
 constexpr size_t MAX_ELTWISE_NUM = 3;
 constexpr size_t MIN_ELTWISE_SIZE = 2;

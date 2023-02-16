@@ -15,9 +15,12 @@
  */
 
 #include "common/async_cpu_kernel.h"
+
 #include "cpu_kernel/common/notification.h"
 
 namespace aicpu {
+class CpuKernelContext;
+
 uint32_t AsyncCpuKernel::Compute(CpuKernelContext &ctx) {
   Notification n;
   uint32_t ret = ComputeAsync(ctx, [&n](uint32_t status) { n.Notify(); });

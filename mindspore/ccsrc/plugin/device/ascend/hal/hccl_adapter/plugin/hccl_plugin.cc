@@ -14,11 +14,16 @@
  * limitations under the License.
  */
 #include "plugin/device/ascend/hal/hccl_adapter/plugin/hccl_plugin.h"
+
+#include <utility>
+
 #define google ascend_private
 #include "register/ops_kernel_builder_registry.h"
-#include "common/opskernel/ops_kernel_info_store.h"
+#include "ge/ge_api_types.h"
+#include "google/protobuf/stubs/casts.h"
+#include "graph/ge_attr_value.h"
+
 #undef google
-#include "hccl/hcom.h"
 
 extern "C" {
 ge::Status Initialize(const std::map<std::string, std::string> &);

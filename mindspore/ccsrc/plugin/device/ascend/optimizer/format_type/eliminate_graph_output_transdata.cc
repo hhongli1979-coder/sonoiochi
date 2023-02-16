@@ -20,8 +20,25 @@
 #include <string>
 #include <tuple>
 #include <vector>
+#include <memory>
+#include <utility>
+
 #include "include/common/utils/anfalgo.h"
 #include "backend/common/session/anf_runtime_algorithm.h"
+#include "abstract/dshape.h"
+#include "include/common/utils/utils.h"
+#include "include/robin_hood.h"
+#include "ir/anf.h"
+
+#include "ir/func_graph.h"
+#include "ir/graph_utils.h"
+#include "ir/manager.h"
+#include "ops/base_operator.h"
+#include "ops/core_ops.h"
+#include "utils/anf_utils.h"
+#include "utils/convert_utils_base.h"
+#include "utils/hash_map.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace opt {

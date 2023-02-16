@@ -15,13 +15,27 @@
  */
 
 #include "plugin/device/ascend/optimizer/ir_fusion/parameter_and_transop_fusion.h"
+
 #include <memory>
+#include <string>
+#include <vector>
+
 #include "backend/common/session/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 #include "include/common/utils/utils.h"
 #include "mindspore/core/ops/core_ops.h"
 #include "runtime/device/kernel_info.h"
-#include "backend/common/optimizer/helper.h"
+#include "ir/anf.h"
+
+#include "ir/func_graph.h"
+#include "ir/graph_utils.h"
+#include "ir/kernel_info_dev.h"
+#include "ir/manager.h"
+#include "ir/primitive.h"
+#include "kernel/kernel_build_info.h"
+#include "mindapi/base/type_id.h"
+#include "utils/compact_set.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace opt {

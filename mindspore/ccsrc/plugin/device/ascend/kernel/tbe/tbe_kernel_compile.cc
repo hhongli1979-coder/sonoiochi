@@ -15,16 +15,19 @@
  */
 
 #include "plugin/device/ascend/kernel/tbe/tbe_kernel_compile.h"
+
 #include <unistd.h>
 #include <algorithm>
 #include <map>
 #include <memory>
 #include <string>
-#include <unordered_map>
-#include <unordered_set>
 #include <utility>
 #include <vector>
-#include "plugin/device/ascend/kernel/tbe/tbe_json/tbe_json_creator.h"
+#include <exception>
+#include <istream>
+#include <iterator>
+#include <stdexcept>
+
 #include "plugin/device/ascend/kernel/tbe/tbe_json/tbe_json_utils.h"
 #include "plugin/device/ascend/kernel/tbe/tbe_json/single_tbe_json_creator.h"
 #include "plugin/device/ascend/kernel/tbe/tbe_json/fusion_tbe_json_creator.h"
@@ -32,21 +35,31 @@
 #include "plugin/device/ascend/kernel/tbe/tbe_utils.h"
 #include "plugin/device/ascend/kernel/tbe/tbe_kernel_mod.h"
 #include "plugin/device/ascend/kernel/tbe/dynamic_tbe_kernel_mod.h"
-#include "plugin/device/ascend/kernel/tbe/tbe_convert_utils.h"
 #include "backend/common/session/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 #include "backend/common/session/kernel_build_client.h"
 #include "common/util/error_manager/error_manager.h"
-#include "include/common/debug/anf_ir_dump.h"
-#include "frontend/operator/ops.h"
 #include "utils/ms_context.h"
 #include "utils/ms_utils.h"
 #include "utils/trace_base.h"
 #include "include/common/utils/utils.h"
 #include "include/common/utils/json_operation_utils.h"
+#include "graph/ge_attr_value.h"
+#include "kernel/kernel.h"
+#include "kernel/kernel_fusion.h"
+#include "kernel/tbe/tbe_kernel_build.h"
+#include "nlohmann/detail/iterators/iter_impl.hpp"
+#include "ops/core_ops.h"
+#include "utils/anf_utils.h"
+#include "utils/convert_utils_base.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace kernel {
+namespace tbe {
+class TbeAdapter;
+}  // namespace tbe
+
 namespace ascend {
 using mindspore::kernel::tbe::TbeAdapter;
 using mindspore::kernel::tbe::TbeUtils;

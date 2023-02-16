@@ -15,12 +15,12 @@
  */
 
 #include "plugin/device/ascend/kernel/rts/end_graph.h"
+
 #include <memory>
 #include <vector>
-#include "runtime/stream.h"
+
 #include "plugin/device/ascend/hal/device/ge_runtime/task_info.h"
-#include "backend/common/session/anf_runtime_algorithm.h"
-#include "include/common/utils/anfalgo.h"
+#include "utils/log_adapter.h"
 
 using mindspore::ge::model_runner::EndGraphTaskInfo;
 using EndGraphTaskInfoPtr = std::shared_ptr<EndGraphTaskInfo>;

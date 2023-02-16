@@ -18,6 +18,10 @@
 #include <mutex>
 #include <vector>
 #include <memory>
+#include <chrono>
+#include <cstdint>
+#include <ratio>
+#include <utility>
 
 #include "aicpu_sharder/aicpu_context.h"
 #include "aicpu_sharder/aicpu_async_event.h"
@@ -26,6 +30,7 @@
 #include "cpu_kernel/common/status.h"
 #include "cpu_kernel/common/async_event_util.h"
 #include "cpu_kernel/common/async_cpu_kernel.h"
+#include "cpu_context.h"
 
 namespace {
 #define TYPE_REGISTAR(type, fun) type##Registerar(type, fun)

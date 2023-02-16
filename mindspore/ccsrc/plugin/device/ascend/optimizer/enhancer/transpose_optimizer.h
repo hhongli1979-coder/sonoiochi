@@ -18,12 +18,16 @@
 #define MINDSPORE_CCSRC_PLUGIN_DEVICE_ASCEND_OPTIMIZER_ENHANCER_TRANSPOSE_OPTIMIZER_H_
 #include <string>
 #include <memory>
+
 #include "ir/func_graph.h"
 #include "ir/anf.h"
 #include "backend/common/optimizer/helper.h"
 #include "backend/common/optimizer/optimizer.h"
 #include "backend/common/optimizer/pass.h"
 #include "plugin/device/ascend/optimizer/ascend_helper.h"
+#include "backend/common/optimizer/pattern_engine.h"
+#include "base/base.h"
+#include "base/base_ref.h"
 
 namespace mindspore {
 namespace opt {

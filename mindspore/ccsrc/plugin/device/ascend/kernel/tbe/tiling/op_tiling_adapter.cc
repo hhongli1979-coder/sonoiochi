@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+#include <ext/new_allocator.h>
 #include <algorithm>
 #include <utility>
 #include <unordered_set>
@@ -28,6 +29,25 @@
 #include "plugin/device/ascend/kernel/ascend_kernel_mod.h"
 #include "graph/utils/tensor_utils.h"
 #include "kernel/oplib/super_bar.h"
+#include "abstract/ops/primitive_infer_map.h"
+#include "base/base.h"
+#include "graph/any_value.h"
+#include "graph/compute_graph.h"
+#include "graph/debug/ge_attr_define.h"
+#include "graph/ge_attr_value.h"
+#include "graph/ge_tensor.h"
+#include "graph/op_desc.h"
+#include "graph/utils/attr_utils.h"
+#include "ir/dtype/type.h"
+#include "ir/primitive.h"
+#include "ir/scalar.h"
+#include "ir/value.h"
+#include "kernel/kernel.h"
+#include "kernel/oplib/opinfo.h"
+#include "mindapi/base/type_id.h"
+#include "runtime/device/ms_device_shape_transfer.h"
+#include "utils/convert_utils_base.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace device {

@@ -17,10 +17,9 @@
 #include "replay_buffer/reservoir_replay_buffer.h"
 
 #include <vector>
-#include <tuple>
 #include <memory>
 #include <algorithm>
-#include <limits>
+
 #include "securec/include/securec.h"
 #include "common/kernel_log.h"
 

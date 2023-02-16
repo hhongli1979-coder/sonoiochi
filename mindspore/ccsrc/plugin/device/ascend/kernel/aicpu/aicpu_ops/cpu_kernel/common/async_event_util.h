@@ -18,6 +18,7 @@
 #define AICPU_CONTEXT_COMMON_ASYNC_EVENT_H_
 
 #include <functional>
+
 #include "aicpu_sharder/aicpu_context.h"
 
 namespace aicpu {

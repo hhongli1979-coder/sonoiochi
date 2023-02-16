@@ -22,8 +22,11 @@
 #include <map>
 #include <utility>
 #include <memory>
+
 #include "backend/common/somas/somas.h"
 #include "runtime/hardware/device_type.h"
+#include "backend/common/session/kernel_graph.h"
+#include "backend/common/somas/somas_tensor.h"
 
 namespace mindspore {
 namespace device {

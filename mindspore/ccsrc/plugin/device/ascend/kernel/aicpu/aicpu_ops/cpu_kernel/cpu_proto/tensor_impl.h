@@ -21,8 +21,15 @@
 
 #include "cpu_kernel/inc/cpu_tensor_shape.h"
 #include "proto/cpu_tensor.pb.h"
+#include "cpu_types.h"
+
+namespace aicpuops {
+class Tensor;
+}  // namespace aicpuops
 
 namespace aicpu {
+class TensorShape;
+
 class TensorImpl {
   friend class CpuKernelUtils;
 

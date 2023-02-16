@@ -12,6 +12,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+#include <fstream>
 #include "plugin/device/ascend/hal/profiler/parallel_strategy_profiling.h"
 #include "sys/stat.h"
 #include "include/common/debug/dump_proto.h"

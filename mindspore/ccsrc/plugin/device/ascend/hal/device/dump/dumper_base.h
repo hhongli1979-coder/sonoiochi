@@ -18,6 +18,8 @@
 #define MINDSPORE_CCSRC_RUNTIME_DEVICE_ASCEND_DUMP_DUMPER_BASE_H_
 #include <map>
 #include <string>
+#include <cstdint>
+
 #include "ir/anf.h"
 #include "include/common/utils/contract.h"
 #include "include/common/utils/anfalgo.h"
@@ -25,11 +27,13 @@
 #include "acl/acl_rt.h"
 #include "runtime/rt_model.h"
 #include "proto/op_mapping_info.pb.h"
+#include "mindapi/base/shape_vector.h"
 
 namespace aicpu {
 namespace dump {
 class OpMappingInfo;
 class Task;
+class Shape;
 }  // namespace dump
 }  // namespace aicpu
 namespace mindspore {

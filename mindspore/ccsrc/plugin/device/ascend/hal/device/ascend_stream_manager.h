@@ -20,9 +20,11 @@
 #include <memory>
 #include <vector>
 #include <mutex>
+
 #include "utils/hash_map.h"
 #include "runtime/event.h"
 #include "runtime/stream.h"
+#include "runtime/base.h"
 
 namespace mindspore {
 namespace device {

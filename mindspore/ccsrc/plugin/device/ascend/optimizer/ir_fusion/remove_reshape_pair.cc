@@ -15,10 +15,16 @@
  */
 
 #include "plugin/device/ascend/optimizer/ir_fusion/remove_reshape_pair.h"
+
 #include <memory>
+
 #include "backend/common/session/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 #include "kernel/common_utils.h"
+#include "backend/common/optimizer/helper.h"
+#include "ir/anf.h"
+#include "ops/core_ops.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace opt {

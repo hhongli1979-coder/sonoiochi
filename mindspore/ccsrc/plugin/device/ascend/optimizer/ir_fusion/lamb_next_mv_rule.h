@@ -20,11 +20,19 @@
 #include <vector>
 #include <string>
 #include <memory>
+
 #include "utils/hash_map.h"
 #include "ir/anf.h"
 #include "backend/common/optimizer/pattern_engine.h"
 #include "backend/common/optimizer/helper.h"
 #include "backend/common/optimizer/optimizer.h"
+#include "base/base.h"
+#include "base/base_ref.h"
+#include "include/common/utils/utils.h"
+
+#include "ir/primitive.h"
+#include "ops/base_operator.h"
+#include "ops/core_ops.h"
 
 namespace mindspore {
 namespace opt {

@@ -24,7 +24,14 @@
 #include "cpu_kernel/inc/cpu_tensor.h"
 #include "proto/cpu_node_def.pb.h"
 
+namespace aicpuops {
+class NodeDef;
+}  // namespace aicpuops
+
 namespace aicpu {
+class AttrValue;
+class Tensor;
+
 class NodeDefImpl {
   friend class CpuKernelUtils;
 

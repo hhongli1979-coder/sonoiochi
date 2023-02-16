@@ -16,9 +16,12 @@
 #ifndef MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_ACL_ACL_KERNEL_BUILD_H_
 #define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_ACL_ACL_KERNEL_BUILD_H_
 #include <memory>
+
 #include "kernel/kernel.h"
 
 namespace mindspore {
+class AnfNode;
+
 namespace kernel {
 KernelModPtr AclOpBuild(const std::shared_ptr<AnfNode> &anf_node);
 }  // namespace kernel

@@ -19,14 +19,25 @@
 #include <climits>
 #include <string>
 #include <vector>
+#include <cstdint>
+#include <new>
+#include <utility>
 
 #include "cce/aicpu_engine_struct.h"
-#include "cpu_kernel/inc/cpu_ops_kernel.h"
 #include "cpu_kernel/common/cpu_kernel_register.h"
 #include "cpu_kernel/common/cpu_kernel_utils.h"
 #include "mindspore/ccsrc/plugin/device/ascend/kernel/aicpu/aicpu_ops/common/kernel_log.h"
 #include "cpu_kernel/common/runtime_tensor_desc.h"
 #include "cpu_kernel/common/status.h"
+#include "cce/fwk_adpt_struct.h"
+#include "common/aicpu_task_struct.h"
+#include "cpu_attr_value.h"
+#include "cpu_context.h"
+#include "cpu_node_def.h"
+#include "cpu_tensor.h"
+#include "cpu_tensor_shape.h"
+#include "cpu_types.h"
+#include "device_cpu_kernel.h"
 
 namespace {
 // max io address number limit is 1024

@@ -18,6 +18,9 @@
 #include <algorithm>
 #include <memory>
 #include <vector>
+#include <cstdint>
+#include <new>
+#include <string>
 
 #include "cpu_kernel/format_transfer/format_transfer_utils.h"
 #include "cpu_kernel/format_transfer/formats_definitions.h"
@@ -25,6 +28,7 @@
 #include "mindspore/ccsrc/plugin/device/ascend/kernel/aicpu/aicpu_ops/common/kernel_log.h"
 #include "securec/include/securec.h"
 #include "cpu_kernel/common/status.h"
+#include "format_transfer/register_format_transfer.h"
 
 namespace aicpu {
 namespace formats {

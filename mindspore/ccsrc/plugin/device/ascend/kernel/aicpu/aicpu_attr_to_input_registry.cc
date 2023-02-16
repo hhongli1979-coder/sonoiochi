@@ -18,6 +18,8 @@
 
 #include "include/common/utils/anfalgo.h"
 #include "mindspore/core/ops/core_ops.h"
+#include "ir/primitive.h"
+#include "ops/base_operator.h"
 
 namespace mindspore {
 namespace kernel {

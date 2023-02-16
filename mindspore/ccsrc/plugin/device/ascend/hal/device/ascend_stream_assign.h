@@ -27,11 +27,16 @@
 #include <memory>
 #include <unordered_set>
 #include <utility>
+#include <cstdint>
+
 #include "runtime/base.h"
 #include "runtime/rt_model.h"
 #include "runtime/stream.h"
 #include "backend/common/session/kernel_graph.h"
 #include "include/common/utils/contract.h"
+#include "base/base.h"
+#include "ir/anf.h"
+#include "utils/hash_map.h"
 
 namespace mindspore {
 namespace device {

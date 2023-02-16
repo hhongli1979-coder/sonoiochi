@@ -15,9 +15,34 @@
  */
 
 #include "plugin/device/ascend/optimizer/enhancer/insert_transpose_for_sort.h"
+
 #include <algorithm>
 #include <string>
+#include <cstdint>
+#include <memory>
+#include <utility>
+#include <vector>
+
 #include "plugin/device/ascend/optimizer/create_node_helper.h"
+#include "abstract/dshape.h"
+#include "backend/common/optimizer/helper.h"
+#include "backend/common/session/anf_runtime_algorithm.h"
+#include "backend/common/session/kernel_graph.h"
+#include "include/common/utils/anfalgo.h"
+#include "include/common/utils/utils.h"
+#include "ir/anf.h"
+
+#include "ir/func_graph.h"
+#include "ir/manager.h"
+#include "ir/primitive.h"
+#include "ir/value.h"
+#include "mindapi/base/shape_vector.h"
+#include "mindapi/base/type_id.h"
+#include "ops/core_ops.h"
+#include "utils/anf_utils.h"
+#include "utils/compact_set.h"
+#include "utils/convert_utils_base.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace opt {

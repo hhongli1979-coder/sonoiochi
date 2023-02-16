@@ -14,10 +14,20 @@
  * limitations under the License.
  */
 #include "dense_to_csr_sparse_matrix.h"
+
 #include <complex>
 #include <numeric>
-#include "cpu_kernel_utils.h"
+#include <cstdint>
+#include <memory>
+#include <string>
+
 #include "utils/kernel_util.h"
+#include "cpu_context.h"
+#include "cpu_tensor.h"
+#include "cpu_tensor_shape.h"
+#include "cpu_types.h"
+#include "kernel_log.h"
+#include "status.h"
 
 namespace {
 const uint32_t kInputNum = 2;

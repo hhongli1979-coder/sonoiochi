@@ -18,7 +18,8 @@
 #include <numeric>
 #include "common/kernel_base.h"
 #include "common/kernel_errcode.h"
-#include "common/tensor.h"
+#include "cce/fwk_adpt_struct.h"
+#include "common/aicpu_task_struct.h"
 
 namespace aicpu {
 namespace {

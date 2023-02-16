@@ -20,10 +20,14 @@
 #include <memory>
 #include <map>
 #include <functional>
+
 #include "external/ge/ge_api_types.h"
 #include "hccl/hccl.h"
 #include "hccl/hcom.h"
 #include "utils/dlopen_macro.h"
+#include "acl/acl_base.h"
+#include "hccl/base.h"
+#include "hccl/hccl_types.h"
 
 constexpr const char *kHcclOpsKernelInfoStore = "ops_kernel_info_hccl";
 

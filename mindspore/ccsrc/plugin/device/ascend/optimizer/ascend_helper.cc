@@ -18,9 +18,11 @@
 
 #include <set>
 #include <algorithm>
+#include <cstdint>
+#include <utility>
+
 #include "plugin/device/ascend/optimizer/create_node_helper.h"
 #include "runtime/device/ms_device_shape_transfer.h"
-#include "utils/ms_utils.h"
 #include "backend/common/optimizer/helper.h"
 #include "include/common/utils/utils.h"
 #include "runtime/device/kernel_info.h"
@@ -30,8 +32,19 @@
 #include "backend/common/session/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 #include "backend/common/session/kernel_graph.h"
-#include "utils/ms_context.h"
 #include "utils/trace_base.h"
+#include "abstract/abstract_value.h"
+#include "ir/dtype.h"
+#include "ir/func_graph.h"
+#include "ir/manager.h"
+#include "ir/primitive.h"
+#include "ir/value.h"
+#include "kernel/kernel.h"
+#include "kernel/oplib/op_info_keys.h"
+#include "ops/base_operator.h"
+#include "utils/anf_utils.h"
+#include "utils/compact_set.h"
+
 namespace mindspore {
 namespace opt {
 using KernelBuildInfoBuilder = kernel::KernelBuildInfo::KernelBuildInfoBuilder;

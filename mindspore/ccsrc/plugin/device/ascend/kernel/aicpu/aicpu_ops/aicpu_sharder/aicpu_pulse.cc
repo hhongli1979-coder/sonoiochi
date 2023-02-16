@@ -15,9 +15,12 @@
  */
 
 #include "aicpu_sharder/aicpu_pulse.h"
+
 #include <unordered_map>
 #include <mutex>
 #include <string>
+#include <utility>
+
 #include "common/kernel_log.h"
 
 namespace {

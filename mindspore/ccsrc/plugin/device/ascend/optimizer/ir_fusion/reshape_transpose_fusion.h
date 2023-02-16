@@ -19,6 +19,7 @@
 
 #include <string>
 #include <memory>
+
 #include "ir/anf.h"
 #include "backend/common/optimizer/pattern_engine.h"
 #include "backend/common/optimizer/helper.h"

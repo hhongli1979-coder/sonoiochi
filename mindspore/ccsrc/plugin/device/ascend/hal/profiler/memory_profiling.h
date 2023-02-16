@@ -17,11 +17,14 @@
 #ifndef MINDSPORE_CCSRC_PLUGIN_DEVICE_ASCEND_HAL_PROFILER_PROFILING_MEMORY_H
 #define MINDSPORE_CCSRC_PLUGIN_DEVICE_ASCEND_HAL_PROFILER_PROFILING_MEMORY_H
 
-#include "proto/memory_profiling.pb.h"
 #include <string>
 #include <map>
 #include <vector>
 #include <memory>
+#include <algorithm>
+#include <cstdint>
+
+#include "proto/memory_profiling.pb.h"
 #include "utils/ms_context.h"
 #include "include/backend/visible.h"
 

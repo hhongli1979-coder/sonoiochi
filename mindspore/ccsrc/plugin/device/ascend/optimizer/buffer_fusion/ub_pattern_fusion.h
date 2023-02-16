@@ -17,6 +17,7 @@
 #define MINDSPORE_CCSRC_BACKEND_OPTIMIZER_ASCEND_BUFFER_FUSION_UB_PATTERN_FUSION_H_
 #include <string>
 #include <map>
+
 #include "utils/hash_map.h"
 #include "utils/hash_set.h"
 #include "plugin/device/ascend/optimizer/buffer_fusion/fusion_base_pass.h"
@@ -26,9 +27,16 @@
 #include "runtime/device/kernel_info.h"
 #include "kernel/kernel.h"
 #include "backend/common/session/kernel_graph.h"
+#include "base/base.h"
 
 namespace mindspore {
+namespace session {
+class KernelGraph;
+}  // namespace session
+
 namespace opt {
+struct BufferFusionInfo_t;
+
 class UbPatternFusion : public PassWithSwitch {
  public:
   UbPatternFusion() : PassWithSwitch("TbeBufferFusion") {}

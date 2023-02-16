@@ -15,15 +15,29 @@
  */
 #include "plugin/device/ascend/optimizer/create_node_helper.h"
 
+#include <ext/alloc_traits.h>
 #include <memory>
 #include <vector>
-#include <set>
-#include "plugin/device/ascend/optimizer/mindir/reg_ascend_vm_op_adaptation_info.h"
+#include <functional>
+#include <map>
+#include <utility>
+
 #include "include/common/utils/utils.h"
 #include "include/common/utils/anfalgo.h"
 #include "plugin/device/ascend/optimizer/ascend_helper.h"
 #include "backend/common/optimizer/helper.h"
-#include "plugin/device/ascend/kernel/tbe/tbe_dynamic_shape_util.h"
+#include "backend/common/optimizer/op_adaptation_info_factory.h"
+#include "backend/common/session/kernel_graph.h"
+#include "include/common/utils/convert_utils.h"
+#include "ir/device_sync.h"
+#include "ir/func_graph.h"
+#include "ir/primitive.h"
+#include "ir/tensor.h"
+#include "ir/value.h"
+#include "ops/core_ops.h"
+#include "utils/anf_utils.h"
+#include "utils/log_adapter.h"
+#include "utils/ms_context.h"
 
 namespace mindspore::opt {
 AnfNodePtr CreateNodeHelper::CreateNodeWithCheck(const AnfNodePtr &node) {

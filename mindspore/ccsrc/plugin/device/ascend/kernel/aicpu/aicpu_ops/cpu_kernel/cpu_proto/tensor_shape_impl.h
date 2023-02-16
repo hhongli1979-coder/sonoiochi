@@ -22,6 +22,10 @@
 #include "cpu_kernel/inc/cpu_types.h"
 #include "proto/cpu_tensor_shape.pb.h"
 
+namespace aicpuops {
+class TensorShape;
+}  // namespace aicpuops
+
 namespace aicpu {
 class TensorShapeImpl {
   friend class CpuKernelUtils;

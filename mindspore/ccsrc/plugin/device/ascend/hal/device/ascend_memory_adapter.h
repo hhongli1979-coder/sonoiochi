@@ -21,8 +21,10 @@
 #include <string>
 #include <memory>
 #include <vector>
+
 #include "utils/ms_context.h"
 #include "ir/anf.h"
+#include "utils/hash_map.h"
 
 namespace mindspore {
 namespace device {

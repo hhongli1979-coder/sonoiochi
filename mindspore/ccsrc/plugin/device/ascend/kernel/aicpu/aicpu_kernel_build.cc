@@ -38,6 +38,21 @@
 #include "external/graph/types.h"
 #include "transform/graph_ir/transform_util.h"
 #include "cce/aicpu_engine_struct.h"
+#include "base/base.h"
+#include "google/protobuf/stubs/port.h"
+#include "ir/anf.h"
+#include "ir/dtype.h"
+#include "ir/dtype/type.h"
+#include "ir/primitive.h"
+#include "ir/scalar.h"
+#include "ir/value.h"
+#include "kernel/oplib/op_info_keys.h"
+#include "kernel/oplib/opinfo.h"
+#include "mindapi/base/type_id.h"
+#include "ops/core_ops.h"
+#include "proto/types.pb.h"
+#include "utils/convert_utils_base.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace kernel {

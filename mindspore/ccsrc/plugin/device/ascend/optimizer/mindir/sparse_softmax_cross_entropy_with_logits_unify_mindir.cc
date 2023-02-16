@@ -15,17 +15,34 @@
  */
 
 #include "plugin/device/ascend/optimizer/mindir/sparse_softmax_cross_entropy_with_logits_unify_mindir.h"
+
 #include <vector>
 #include <string>
 #include <algorithm>
+#include <cstdint>
+#include <memory>
+
 #include "backend/common/session/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 #include "backend/common/optimizer/helper.h"
 #include "include/common/utils/utils.h"
 #include "ir/primitive.h"
 #include "ir/tensor.h"
-#include "ir/dtype/type_id.h"
-#include "ir/dtype/type.h"
+#include "abstract/abstract_value.h"
+#include "abstract/dshape.h"
+#include "backend/common/session/kernel_graph.h"
+#include "ir/anf.h"
+#include "ir/dtype/number.h"
+#include "ir/func_graph.h"
+#include "ir/manager.h"
+#include "ir/value.h"
+#include "kernel/kernel_build_info.h"
+#include "mindapi/base/shape_vector.h"
+#include "mindapi/base/type_id.h"
+#include "ops/core_ops.h"
+#include "runtime/device/kernel_info.h"
+#include "utils/log_adapter.h"
+#include "utils/trace_base.h"
 
 namespace mindspore {
 namespace opt {

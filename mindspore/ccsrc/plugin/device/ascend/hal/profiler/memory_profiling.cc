@@ -15,13 +15,18 @@
  */
 
 #include "plugin/device/ascend/hal/profiler/memory_profiling.h"
+
 #include <fstream>
 #include <memory>
+#include <initializer_list>
+#include <utility>
+
 #include "utils/log_adapter.h"
 #include "utils/ms_context.h"
 #include "utils/ms_utils.h"
 #include "nlohmann/json.hpp"
 #include "plugin/device/ascend/hal/profiler/options.h"
+#include "nlohmann/json_fwd.hpp"
 
 namespace mindspore {
 namespace profiler {

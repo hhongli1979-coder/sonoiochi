@@ -21,12 +21,23 @@
 #include <vector>
 #include <memory>
 #include <tuple>
+
 #define google ascend_private
 #include "graph/node.h"
 #include "proto/task.pb.h"
+#include "google/protobuf/stubs/casts.h"
+#include "graph/any_value.h"
+#include "graph/ge_attr_value.h"
+#include "graph/op_desc.h"
+#include "hccl/hccl_types.h"
+
 #undef google
 #include "plugin/device/ascend/hal/hccl_adapter/hccl_adapter.h"
 #include "mindspore/core/ir/anf.h"
+
+namespace domi {
+class TaskDef;
+}  // namespace domi
 
 namespace mindspore::hccl {
 // return graph ptr to keep reference count

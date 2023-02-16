@@ -19,11 +19,18 @@
 
 #include <vector>
 #include <memory>
+
 #include "plugin/device/ascend/kernel/rts/rt_kernel.h"
 #include "plugin/device/ascend/kernel/rts/rt_kernel_info.h"
+#include "base/base.h"
+#include "ir/anf.h"
+#include "kernel/kernel.h"
+#include "mindapi/base/type_id.h"
 
 namespace mindspore {
 namespace kernel {
+class KernelBuildInfo;
+
 class TensorCopySlices : public RtKernel {
  public:
   TensorCopySlices();

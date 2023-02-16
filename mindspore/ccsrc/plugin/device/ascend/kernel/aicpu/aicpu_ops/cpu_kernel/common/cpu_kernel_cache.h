@@ -28,6 +28,14 @@
 #include "cpu_kernel/common/device_cpu_kernel.h"
 
 namespace aicpu {
+class CpuKernelContext;
+class NodeDef;
+namespace FWKAdapter {
+struct ExtInfo;
+struct ShapeAndType;
+}  // namespace FWKAdapter
+struct AicpuParamHead;
+
 struct ExtInfoMsg {
   bool has_sess_info = false;
   uint64_t kernel_id = 0U;

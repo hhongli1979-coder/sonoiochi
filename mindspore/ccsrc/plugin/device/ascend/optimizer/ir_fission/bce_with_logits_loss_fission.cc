@@ -14,17 +14,23 @@
  * limitations under the License.
  */
 #include "plugin/device/ascend/optimizer/ir_fission/bce_with_logits_loss_fission.h"
+
 #include <vector>
 #include <memory>
 #include <string>
-#include <algorithm>
+
 #include "include/common/utils/utils.h"
-#include "utils/ms_context.h"
 #include "backend/common/optimizer/helper.h"
-#include "backend/common/session/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
-#include "utils/trace_base.h"
 #include "abstract/dshape.h"
+#include "ir/anf.h"
+
+#include "ir/dtype.h"
+#include "ir/primitive.h"
+#include "ir/value.h"
+#include "mindapi/base/type_id.h"
+#include "ops/core_ops.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace opt {

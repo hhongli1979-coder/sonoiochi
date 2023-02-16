@@ -21,8 +21,10 @@
 #include <string>
 #include <utility>
 #include <memory>
+
 #include "ir/anf.h"
 #include "backend/common/optimizer/pass.h"
+#include "base/base.h"
 
 namespace mindspore {
 namespace opt {

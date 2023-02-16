@@ -15,9 +15,12 @@
  */
 
 #include "plugin/device/ascend/kernel/rts/assign.h"
+
 #include <memory>
-#include "runtime/mem.h"
+
 #include "acl/acl_rt.h"
+#include "runtime/base.h"
+#include "utils/log_adapter.h"
 
 using mindspore::ge::model_runner::MemcpyAsyncTaskInfo;
 using MemcpyAsyncTaskInfoPtr = std::shared_ptr<MemcpyAsyncTaskInfo>;

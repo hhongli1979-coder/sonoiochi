@@ -24,6 +24,8 @@
 
 namespace mindspore {
 namespace kernel {
+class KernelBuildInfo;
+
 class LabelSwitchKernel : public RtKernel {
  public:
   LabelSwitchKernel();

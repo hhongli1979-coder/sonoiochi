@@ -22,6 +22,7 @@
 #include <algorithm>
 #include <vector>
 #include <string>
+
 #include "mindspore/core/ops/core_ops.h"
 #include "backend/common/session/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
@@ -29,6 +30,9 @@
 #include "plugin/device/ascend/kernel/tbe/tbe_dynamic_shape_util.h"
 #include "runtime/dev.h"
 #include "utils/ms_utils.h"
+#include "base/base.h"
+#include "kernel/oplib/opinfo.h"
+
 namespace mindspore::kernel {
 constexpr auto kJFusionOpList = "op_list";
 constexpr auto kJFusionKernelNamePrefix = "te_fusion_";

@@ -14,11 +14,23 @@
  * limitations under the License.
  */
 #include "plugin/device/ascend/optimizer/ir_fission/adam_weight_decay_fission.h"
+
 #include <memory>
 #include <vector>
 #include <string>
+
 #include "include/common/utils/anfalgo.h"
 #include "mindspore/core/ops/core_ops.h"
+#include "backend/common/optimizer/helper.h"
+#include "backend/common/session/kernel_graph.h"
+#include "include/common/utils/utils.h"
+#include "ir/anf.h"
+
+#include "ir/func_graph.h"
+#include "ir/primitive.h"
+#include "ir/tensor.h"
+#include "ir/value.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace opt {

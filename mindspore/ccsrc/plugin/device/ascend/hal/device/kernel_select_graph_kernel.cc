@@ -14,6 +14,14 @@
  * limitations under the License.
  */
 
+#include <algorithm>
+#include <cstdint>
+#include <memory>
+#include <string>
+#include <unordered_map>
+#include <utility>
+#include <vector>
+
 #include "plugin/device/ascend/hal/device/kernel_select_ascend.h"
 #include "backend/common/session/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
@@ -22,6 +30,24 @@
 #include "kernel/common_utils.h"
 #include "plugin/device/ascend/kernel/kernel_query.h"
 #include "kernel/kernel_build_info.h"
+#include "base/base.h"
+#include "include/common/utils/utils.h"
+#include "include/robin_hood.h"
+#include "ir/anf.h"
+#include "ir/dtype/type.h"
+#include "ir/kernel_info_dev.h"
+#include "ir/manager.h"
+#include "ir/primitive.h"
+#include "ir/scalar.h"
+#include "ir/tensor.h"
+#include "ir/value.h"
+#include "kernel/kernel.h"
+#include "mindapi/base/shape_vector.h"
+#include "mindapi/base/type_id.h"
+#include "ops/core_ops.h"
+#include "utils/compact_set.h"
+#include "utils/convert_utils_base.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace device {

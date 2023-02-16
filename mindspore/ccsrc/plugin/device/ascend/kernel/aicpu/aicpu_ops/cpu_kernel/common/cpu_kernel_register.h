@@ -20,11 +20,15 @@
 #include <memory>
 #include <string>
 #include <vector>
+#include <functional>
 
 #include "cpu_kernel/inc/cpu_context.h"
 #include "cpu_kernel/inc/cpu_ops_kernel.h"
+#include "cpu_tensor_shape.h"
 
 namespace aicpu {
+class CpuKernelContext;
+
 class AICPU_VISIBILITY CpuKernelRegister {
  public:
   /*

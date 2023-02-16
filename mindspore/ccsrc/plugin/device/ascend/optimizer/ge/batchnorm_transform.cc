@@ -15,13 +15,34 @@
  */
 
 #include "plugin/device/ascend/optimizer/ge/batchnorm_transform.h"
+
 #include <algorithm>
 #include <vector>
 #include <memory>
 #include <map>
-#include "backend/common/session/anf_runtime_algorithm.h"
-#include "include/common/utils/anfalgo.h"
+#include <cstdint>
+#include <string>
+#include <utility>
+
 #include "include/common/utils/convert_utils.h"
+#include "abstract/abstract_value.h"
+#include "backend/common/optimizer/helper.h"
+#include "include/common/utils/utils.h"
+#include "include/robin_hood.h"
+#include "ir/anf.h"
+#include "ir/func_graph.h"
+#include "ir/manager.h"
+#include "ir/named.h"
+#include "ir/primitive.h"
+#include "ir/scalar.h"
+#include "ir/tensor.h"
+#include "ir/value.h"
+#include "ops/base_operator.h"
+#include "ops/core_ops.h"
+#include "utils/compact_set.h"
+#include "utils/convert_utils_base.h"
+#include "utils/log_adapter.h"
+
 using std::vector;
 
 namespace mindspore {

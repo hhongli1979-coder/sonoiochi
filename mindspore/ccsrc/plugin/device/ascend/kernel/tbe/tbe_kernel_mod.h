@@ -21,8 +21,11 @@
 #include <string>
 #include <vector>
 #include <utility>
+
 #include "plugin/device/ascend/kernel/ascend_kernel_mod.h"
 #include "plugin/device/ascend/kernel/tbe/tbe_utils.h"
+#include "base/base.h"
+#include "kernel/kernel.h"
 
 namespace mindspore {
 namespace kernel {

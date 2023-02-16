@@ -18,8 +18,11 @@
 #define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_RTS_STREAM_ACTIVE_H
 #include <memory>
 #include <vector>
+
 #include "plugin/device/ascend/kernel/rts/rt_kernel.h"
 #include "plugin/device/ascend/kernel/rts/rt_kernel_info.h"
+#include "base/base.h"
+#include "kernel/kernel.h"
 
 namespace mindspore {
 namespace kernel {

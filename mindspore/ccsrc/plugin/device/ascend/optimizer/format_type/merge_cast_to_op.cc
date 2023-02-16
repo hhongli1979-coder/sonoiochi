@@ -20,12 +20,25 @@
 #include <vector>
 #include <algorithm>
 #include <string>
+#include <utility>
 
 #include "backend/common/session/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 #include "include/common/utils/utils.h"
 #include "utils/trace_base.h"
 #include "mindspore/core/ops/core_ops.h"
+#include "abstract/dshape.h"
+#include "backend/common/optimizer/helper.h"
+#include "ir/anf.h"
+
+#include "ir/dtype.h"
+#include "ir/primitive.h"
+#include "kernel/kernel_build_info.h"
+#include "mindapi/base/shape_vector.h"
+#include "mindapi/base/type_id.h"
+#include "utils/anf_utils.h"
+#include "utils/convert_utils_base.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace opt {

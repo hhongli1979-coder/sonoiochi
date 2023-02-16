@@ -25,6 +25,8 @@
 
 namespace mindspore {
 namespace kernel {
+class KernelBuildInfo;
+
 class GetNextDynamic : public RtKernel {
  public:
   GetNextDynamic();

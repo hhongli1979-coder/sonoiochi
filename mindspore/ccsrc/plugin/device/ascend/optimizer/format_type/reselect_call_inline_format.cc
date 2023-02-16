@@ -15,7 +15,13 @@
  */
 
 #include "plugin/device/ascend/optimizer/format_type/reselect_call_inline_format.h"
+
+#include <memory>
+
 #include "plugin/device/ascend/optimizer/ascend_helper.h"
+#include "ir/anf.h"
+#include "ops/core_ops.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace opt {

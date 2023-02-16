@@ -21,11 +21,18 @@
 #include <utility>
 #include <string>
 #include <vector>
+
 #include "ir/anf.h"
 #include "runtime/device/device_address.h"
 #include "backend/common/session/kernel_graph.h"
+#include "base/base.h"
+#include "utils/hash_map.h"
 
 namespace mindspore {
+namespace session {
+class KernelGraph;
+}  // namespace session
+
 namespace device {
 namespace ascend {
 namespace tasksink {

@@ -19,8 +19,12 @@
 #include <memory>
 #include <map>
 #include <string>
+
 #include "plugin/device/ascend/kernel/ascend_kernel_mod.h"
 #include "plugin/device/ascend/kernel/acl/acl_kernel_utils.h"
+#include "base/base.h"
+#include "ir/tensor.h"
+#include "kernel/kernel.h"
 
 namespace mindspore {
 namespace kernel {

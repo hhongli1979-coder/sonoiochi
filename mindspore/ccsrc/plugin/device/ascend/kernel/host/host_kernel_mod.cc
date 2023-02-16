@@ -15,11 +15,13 @@
  */
 
 #include "plugin/device/ascend/kernel/host/host_kernel_mod.h"
-
-#include "runtime/mem.h"
-#include "utils/ms_context.h"
 #include "kernel/common_utils.h"
 #include "runtime/device/kernel_runtime.h"
+#include "backend/common/session/anf_runtime_algorithm.h"
+#include "include/common/utils/anfalgo.h"
+#include "ir/anf.h"
+#include "ir/dtype.h"
+#include "utils/convert_utils_base.h"
 
 namespace mindspore {
 namespace kernel {

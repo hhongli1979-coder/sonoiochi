@@ -18,7 +18,15 @@
 
 #include <memory>
 #include <string>
+
 #include "backend/common/optimizer/optimizer.h"
+#include "backend/common/optimizer/pattern_engine.h"
+#include "base/base.h"
+#include "base/base_ref.h"
+#include "ir/anf.h"
+
+#include "ir/primitive.h"
+#include "ops/core_ops.h"
 
 namespace mindspore {
 namespace opt {

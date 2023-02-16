@@ -16,13 +16,28 @@
 
 #include "plugin/device/ascend/hal/device/tasksink/task_generator.h"
 
-#include <runtime/rt.h>
+#include <cstdint>
+#include <fstream>
+#include <set>
+#include <utility>
+
 #include "backend/common/session/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
-#include "kernel/task_stream.h"
-#include "plugin/device/ascend/kernel/hccl/hccl_kernel.h"
 #include "include/common/utils/utils.h"
 #include "utils/ms_utils.h"
+#include "base/base.h"
+#include "hal/device/profiling/profiling_reporter.h"
+#include "include/common/debug/common.h"
+#include "include/common/debug/rdr/base_recorder.h"
+#include "include/robin_hood.h"
+#include "ir/func_graph.h"
+#include "ir/manager.h"
+#include "ir/value.h"
+#include "ops/core_ops.h"
+#include "utils/anf_utils.h"
+#include "utils/compact_set.h"
+#include "utils/log_adapter.h"
+#include "utils/ms_context.h"
 #ifndef ENABLE_SECURITY
 #include "plugin/device/ascend/hal/device/profiling/profiling_utils.h"
 #include "plugin/device/ascend/hal/device/profiling/profiling_manager.h"

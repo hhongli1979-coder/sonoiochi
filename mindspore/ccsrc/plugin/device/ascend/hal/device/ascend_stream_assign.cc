@@ -19,8 +19,9 @@
 #include <algorithm>
 #include <utility>
 #include <unordered_set>
+#include <iterator>
+#include <type_traits>
 
-#include "ir/manager.h"
 #include "utils/ms_context.h"
 #include "utils/ms_utils.h"
 #include "include/common/utils/parallel_context.h"
@@ -28,9 +29,26 @@
 #include "include/common/utils/anfalgo.h"
 #include "plugin/device/ascend/hal/device/kernel_adjust.h"
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
-#include "backend/common/optimizer/helper.h"
 #include "kernel/oplib/oplib.h"
 #include "include/common/utils/utils.h"
+#include "backend/common/somas/somas_solver_pre.h"
+#include "hal/device/profiling/profiling_reporter.h"
+#include "include/common/debug/rdr/base_recorder.h"
+#include "include/common/utils/comm_manager.h"
+#include "include/robin_hood.h"
+#include "ir/func_graph.h"
+#include "ir/value.h"
+#include "kernel/kernel.h"
+#include "kernel/oplib/op_info_keys.h"
+#include "kernel/oplib/opinfo.h"
+#include "ops/base_operator.h"
+#include "ops/core_ops.h"
+#include "runtime/base.h"
+#include "runtime/device/kernel_info.h"
+#include "runtime/stream.h"
+#include "utils/anf_utils.h"
+#include "utils/convert_utils_base.h"
+#include "utils/log_adapter.h"
 
 #ifdef ENABLE_DUMP_IR
 #include "debug/rdr/stream_exec_order_recorder.h"

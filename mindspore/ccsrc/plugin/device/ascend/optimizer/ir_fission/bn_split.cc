@@ -21,12 +21,21 @@
 #include <limits>
 
 #include "include/common/utils/utils.h"
-#include "utils/ms_context.h"
 #include "backend/common/optimizer/helper.h"
 #include "runtime/device/kernel_info.h"
-#include "backend/common/session/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 #include "utils/trace_base.h"
+#include "abstract/abstract_value.h"
+#include "abstract/dshape.h"
+#include "backend/common/session/kernel_graph.h"
+#include "ir/dtype/number.h"
+#include "ir/func_graph.h"
+#include "ir/primitive.h"
+#include "ir/tensor.h"
+#include "ir/value.h"
+#include "mindapi/base/type_id.h"
+#include "ops/core_ops.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace opt {

@@ -15,10 +15,15 @@
  */
 
 #include "plugin/device/ascend/hal/device/ascend_launch_kernel.h"
+#include <vector>
+
 #include "runtime/device/memory_manager.h"
 #include "plugin/device/ascend/hal/device/ascend_memory_pool.h"
 #include "plugin/device/ascend/hal/device/kernel_build_ascend.h"
 #include "plugin/device/ascend/hal/device/kernel_select_ascend.h"
+#include "backend/common/session/kernel_graph.h"
+#include "ir/anf.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore::device::ascend {
 void AscendLaunchKernel::FreeDeviceMem(void *addr) { AscendMemoryPool::GetInstance().FreeTensorMem(addr); }

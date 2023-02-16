@@ -15,13 +15,14 @@
  */
 
 #include "plugin/device/ascend/kernel/akg/akg_ascend_kernel_build.h"
+
 #include <memory>
-#include "ir/dtype.h"
-#include "ir/func_graph.h"
+
 #include "kernel/common_utils.h"
 #include "plugin/device/ascend/kernel/tbe/tbe_utils.h"
 #include "plugin/device/ascend/kernel/akg/akg_ascend_kernel_mod.h"
 #include "backend/common/session/anf_runtime_algorithm.h"
+#include "kernel/akg/akg_kernel_json_generator.h"
 
 namespace mindspore {
 namespace kernel {

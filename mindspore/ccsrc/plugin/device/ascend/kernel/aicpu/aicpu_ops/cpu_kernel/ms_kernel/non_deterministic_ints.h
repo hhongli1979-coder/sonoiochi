@@ -16,8 +16,11 @@
 
 #ifndef AICPU_KERNELS_NORMALIZED_NONDETERMINISTICINTS_H_
 #define AICPU_KERNELS_NORMALIZED_NONDETERMINISTICINTS_H_
+
 #include "cpu_ops_kernel.h"
+
 namespace aicpu {
+class CpuKernelContext;
 
 class NonDeterministicIntsCpuKernel : public CpuKernel {
  public:

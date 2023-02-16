@@ -14,14 +14,31 @@
  * limitations under the License.
  */
 #include "plugin/device/ascend/optimizer/ir_fusion/transposed_update_fusion.h"
-#include <set>
+
 #include <vector>
 #include <algorithm>
+#include <cstdint>
+#include <iterator>
+
 #include "plugin/device/ascend/optimizer/ascend_helper.h"
 #include "backend/common/session/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
-#include "include/common/debug/anf_ir_dump.h"
-#include "utils/trace_base.h"
+#include "backend/common/session/kernel_graph.h"
+#include "include/common/utils/utils.h"
+#include "ir/anf.h"
+#include "ir/dtype/number.h"
+#include "ir/dtype/tensor_type.h"
+#include "ir/func_graph.h"
+#include "ir/meta_tensor.h"
+#include "ir/primitive.h"
+#include "ir/tensor.h"
+#include "ir/value.h"
+#include "kernel/kernel_build_info.h"
+#include "mindapi/base/type_id.h"
+#include "ops/core_ops.h"
+#include "runtime/device/kernel_info.h"
+#include "utils/convert_utils_base.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore::opt {
 namespace {

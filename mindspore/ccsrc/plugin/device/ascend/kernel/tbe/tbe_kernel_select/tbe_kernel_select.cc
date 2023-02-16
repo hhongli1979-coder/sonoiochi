@@ -22,14 +22,30 @@
 #include <vector>
 #include <iterator>
 #include <algorithm>
-#include "kernel/common_utils.h"
+#include <cstdint>
+#include <functional>
+#include <iosfwd>
+
 #include "plugin/device/ascend/kernel/tbe/tbe_convert_utils.h"
 #include "plugin/device/ascend/kernel/tbe/tbe_dynamic_shape_util.h"
 #include "plugin/device/ascend/kernel/tbe/tbe_json/single_tbe_json_creator.h"
 #include "plugin/device/ascend/kernel/tbe/tbe_kernel_compile.h"
 #include "plugin/device/ascend/kernel/tbe/tbe_kernel_select/tbe_property_checker.h"
 #include "plugin/device/ascend/kernel/tbe/tbe_kernel_select/tbe_selector_creator.h"
-#include "backend/common/optimizer/helper.h"
+#include "abstract/dshape.h"
+#include "backend/common/session/anf_runtime_algorithm.h"
+#include "include/common/utils/anfalgo.h"
+#include "include/common/utils/utils.h"
+#include "include/robin_hood.h"
+#include "ir/primitive.h"
+#include "ir/value.h"
+#include "kernel/kernel.h"
+#include "kernel/oplib/op_info_keys.h"
+#include "mindapi/base/type_id.h"
+#include "ops/base_operator.h"
+#include "ops/core_ops.h"
+#include "utils/convert_utils_base.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore::kernel {
 constexpr int64_t kDynamicInvalidNum = -1;

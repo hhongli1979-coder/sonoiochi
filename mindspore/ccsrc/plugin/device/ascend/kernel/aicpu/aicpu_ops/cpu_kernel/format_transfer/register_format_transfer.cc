@@ -18,6 +18,8 @@
 #include <map>
 #include <utility>
 
+#include "cpu_types.h"
+
 namespace aicpu {
 namespace formats {
 namespace {

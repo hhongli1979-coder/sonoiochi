@@ -17,8 +17,11 @@
 #ifndef AICPU_UTILS_SAMPLING_KERNELS_H_
 #define AICPU_UTILS_SAMPLING_KERNELS_H_
 
-#include <cmath>
 #include <stdio.h>
+#include <bits/std_abs.h>
+#include <cmath>
+#include <string>
+
 #include "cpu_context.h"
 
 namespace aicpu {

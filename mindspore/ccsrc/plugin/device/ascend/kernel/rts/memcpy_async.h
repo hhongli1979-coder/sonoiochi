@@ -24,6 +24,8 @@
 
 namespace mindspore {
 namespace kernel {
+class KernelBuildInfo;
+
 class MemCpyAsyncKernel : public RtKernel {
  public:
   MemCpyAsyncKernel();

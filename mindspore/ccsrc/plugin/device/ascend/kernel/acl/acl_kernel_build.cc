@@ -17,12 +17,22 @@
 
 #include <vector>
 #include <string>
+#include <algorithm>
+#include <unordered_set>
+
 #include "ir/dtype.h"
 #include "include/common/utils/anfalgo.h"
 #include "kernel/common_utils.h"
 #include "backend/common/session/anf_runtime_algorithm.h"
 #include "plugin/device/ascend/kernel/acl/acl_kernel_mod.h"
 #include "plugin/device/ascend/kernel/acl/acl_kernel_utils.h"
+#include "base/base.h"
+#include "include/common/utils/utils.h"
+#include "ir/anf.h"
+#include "ir/dtype/type.h"
+#include "mindapi/base/type_id.h"
+#include "utils/convert_utils_base.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace kernel {

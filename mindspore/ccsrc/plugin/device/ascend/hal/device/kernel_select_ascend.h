@@ -20,11 +20,15 @@
 #include <string>
 #include <tuple>
 #include <vector>
+
 #include "ir/anf.h"
 #include "utils/ms_context.h"
 #include "kernel/kernel_build_info.h"
 #include "kernel/graph_kernel_info.h"
 #include "backend/common/session/kernel_graph.h"
+#include "base/base.h"
+#include "kernel/kernel.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace device {

@@ -24,6 +24,8 @@
 #include "cpu_ops_kernel.h"
 
 namespace aicpu {
+class CpuKernelContext;
+
 class PolarCpuKernel : public CpuKernel {
  public:
   PolarCpuKernel() = default;

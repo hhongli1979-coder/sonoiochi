@@ -24,10 +24,13 @@
 #include <utility>
 #include <vector>
 #include <nlohmann/json.hpp>
+
 #include "ir/dtype.h"
 #include "kernel/kernel.h"
 #include "kernel/oplib/oplib.h"
 #include "plugin/device/ascend/kernel/tbe/tbe_adapter.h"
+#include "base/base.h"
+#include "nlohmann/json_fwd.hpp"
 
 namespace mindspore {
 namespace kernel {

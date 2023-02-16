@@ -14,11 +14,14 @@
  * limitations under the License.
  */
 #include "plugin/device/ascend/kernel/host/host_kernel_build.h"
+
 #include <string>
 #include "plugin/device/ascend/kernel/host/host_kernel_mod.h"
 #include "include/common/utils/anfalgo.h"
 #include "utils/log_adapter.h"
 namespace mindspore {
+class AnfNode;
+
 namespace kernel {
 KernelModPtr HostOpBuild(const std::shared_ptr<AnfNode> &anf_node) {
   MS_EXCEPTION_IF_NULL(anf_node);

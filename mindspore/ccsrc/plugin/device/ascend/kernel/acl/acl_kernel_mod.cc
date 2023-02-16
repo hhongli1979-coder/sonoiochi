@@ -17,14 +17,25 @@
 
 #include <vector>
 #include <map>
-#include <set>
-#include "runtime/rt.h"
+#include <algorithm>
+#include <utility>
+
 #include "ir/tensor.h"
 #include "include/common/utils/anfalgo.h"
-#include "kernel/common_utils.h"
 #include "backend/common/session/anf_runtime_algorithm.h"
 #include "runtime/device/kernel_runtime.h"
 #include "plugin/device/ascend/optimizer/ascend_helper.h"
+#include "acl/acl_base.h"
+#include "acl/acl_op.h"
+#include "acl/acl_op_compiler.h"
+#include "include/common/utils/utils.h"
+#include "include/robin_hood.h"
+#include "ir/anf.h"
+#include "ir/dtype.h"
+#include "ir/dtype/type.h"
+#include "kernel/acl/acl_kernel_utils.h"
+#include "utils/log_adapter.h"
+#include "utils/shape_utils.h"
 
 namespace mindspore {
 namespace kernel {

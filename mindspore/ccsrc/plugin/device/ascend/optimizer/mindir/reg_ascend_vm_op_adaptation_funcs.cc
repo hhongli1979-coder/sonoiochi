@@ -14,9 +14,9 @@
  * limitations under the License.
  */
 #include "plugin/device/ascend/optimizer/mindir/reg_ascend_vm_op_adaptation_funcs.h"
-#include "backend/common/optimizer/op_adaptation_info_factory.h"
+
 #include "include/common/utils/anfalgo.h"
-#include "include/common/utils/utils.h"
+#include "mindapi/base/type_id.h"
 
 namespace mindspore::opt {
 bool ApplyAdagradV2PreCheck(const CNodePtr &node) {

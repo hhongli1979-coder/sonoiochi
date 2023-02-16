@@ -25,6 +25,8 @@
 #include "ir/anf.h"
 #include "backend/common/optimizer/optimizer.h"
 #include "backend/common/optimizer/op_adaptation_info_factory.h"
+#include "backend/common/optimizer/pattern_engine.h"
+#include "base/base.h"
 
 namespace mindspore {
 namespace opt {

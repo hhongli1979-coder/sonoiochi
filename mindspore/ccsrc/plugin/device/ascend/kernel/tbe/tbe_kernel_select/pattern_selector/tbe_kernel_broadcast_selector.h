@@ -20,8 +20,10 @@
 #include <vector>
 #include <string>
 #include <utility>
+
 #include "ir/anf.h"
 #include "plugin/device/ascend/kernel/tbe/tbe_kernel_select/tbe_select_utils.h"
+#include "mindapi/base/shape_vector.h"
 
 namespace mindspore::kernel {
 class TbeKernelBroadcastSelector {

@@ -14,7 +14,10 @@
  * limitations under the License.
  */
 #include "plugin/device/ascend/hal/device/tasksink/task_debug_info_recorder.h"
+
 #include <utility>
+#include <optional>
+
 #include "plugin/device/ascend/hal/device/tasksink/task_generator.h"
 #include "include/common/debug/rdr/recorder_manager.h"
 

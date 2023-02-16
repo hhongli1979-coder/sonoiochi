@@ -15,15 +15,32 @@
  */
 
 #include "plugin/device/ascend/optimizer/format_type/deal_ref_output.h"
+
 #include <utility>
 #include <vector>
 #include <memory>
 #include <string>
-#include "kernel/oplib/oplib.h"
+#include <type_traits>
+#include <unordered_map>
+
 #include "backend/common/session/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 #include "backend/common/session/kernel_graph.h"
 #include "backend/common/optimizer/helper.h"
+#include "abstract/abstract_value.h"
+#include "include/common/utils/utils.h"
+
+#include "ir/dtype/container.h"
+#include "ir/dtype/type.h"
+#include "ir/func_graph.h"
+#include "ir/manager.h"
+#include "ir/primitive.h"
+#include "ir/value.h"
+#include "kernel/oplib/opinfo.h"
+#include "ops/core_ops.h"
+#include "utils/anf_utils.h"
+#include "utils/compact_set.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace opt {

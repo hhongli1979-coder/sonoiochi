@@ -17,8 +17,20 @@
 #include "plugin/device/ascend/optimizer/ge/ge_tensor_array.h"
 
 #include <memory>
-#include <utility>
-#include "include/common/utils/anfalgo.h"
+#include <vector>
+
+#include "abstract/abstract_value.h"
+#include "ir/anf.h"
+#include "ir/dtype.h"
+#include "ir/dtype/type.h"
+#include "ir/func_graph.h"
+#include "ir/manager.h"
+#include "ir/primitive.h"
+#include "ir/value.h"
+#include "mindapi/base/type_id.h"
+#include "ops/core_ops.h"
+#include "utils/convert_utils_base.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace opt {

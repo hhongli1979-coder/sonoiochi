@@ -21,11 +21,18 @@
 #include <string>
 #include <utility>
 #include <vector>
+#include <cstdint>
+
 #include "runtime/device/ms_device_shape_transfer.h"
 #include "mindspore/core/ir/anf.h"
 #include "kernel/oplib/oplib.h"
+#include "base/base.h"
+#include "mindapi/base/type_id.h"
+
 namespace mindspore {
 namespace kernel {
+class OpInfo;
+
 namespace tbe {
 using RangePair = std::vector<std::pair<int64_t, int64_t>>;
 class TbeDynamicShapeUtil {

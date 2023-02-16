@@ -14,8 +14,22 @@
  * limitations under the License.
  */
 #include "plugin/device/ascend/optimizer/ir_fusion/adam_apply_one_fusion.h"
-#include "backend/common/session/anf_runtime_algorithm.h"
+
+#include <map>
+#include <utility>
+
 #include "plugin/device/ascend/optimizer/ascend_helper.h"
+#include "abstract/abstract_value.h"
+#include "backend/common/optimizer/helper.h"
+#include "include/common/utils/anfalgo.h"
+#include "include/common/utils/utils.h"
+#include "ir/func_graph.h"
+#include "ir/manager.h"
+#include "ir/value.h"
+#include "ops/base_operator.h"
+#include "utils/log_adapter.h"
+#include "utils/trace_base.h"
+
 namespace mindspore {
 namespace opt {
 const BaseRef AdamApplyOneFusion::DefinePattern() const {

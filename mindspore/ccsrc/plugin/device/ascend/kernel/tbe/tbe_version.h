@@ -17,6 +17,7 @@
 #ifndef MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_TBE_TBE_VERSION_H_
 #define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_TBE_TBE_VERSION_H_
 #include <string>
+
 #include "backend/common/session/kernel_build_client.h"
 
 namespace mindspore {

@@ -15,11 +15,16 @@
  */
 
 #include "environ/environ_set.h"
+
 #include <string>
 #include <memory>
-#include "mindspore/ccsrc/plugin/device/ascend/kernel/aicpu/aicpu_ops/aicpu_sharder/aicpu_sharder.h"
-#include "mindspore/ccsrc/plugin/device/ascend/kernel/aicpu/aicpu_ops/common/tensor.h"
+#include <vector>
+
 #include "environ/aicpu_environ_manager.h"
+#include "environ/aicpu_environ.h"
+#include "google/protobuf/stubs/common.h"
+#include "proto/aicpu_tensor.pb.h"
+#include "securec/include/securec.h"
 
 namespace aicpu {
 constexpr auto kEnvValueTypeAttr = "value_type";

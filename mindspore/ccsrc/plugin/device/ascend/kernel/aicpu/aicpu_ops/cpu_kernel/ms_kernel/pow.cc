@@ -15,7 +15,6 @@
  */
 #include "pow.h"
 #include <math.h>
-#include <stdint.h>
 #include "Eigen/Dense"
 #include "cpu_kernel_utils.h"
 #include "cpu_types.h"

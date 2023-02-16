@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 #include "plugin/device/ascend/optimizer/ir_fusion/adaptive_max_pool2d_fusion.h"
+
 #include <memory>
 #include <vector>
 

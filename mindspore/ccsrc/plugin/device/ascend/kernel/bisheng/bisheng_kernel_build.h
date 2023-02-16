@@ -18,6 +18,7 @@
 #define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_BISHENG_KERNEL_BUILD_H_
 
 #include "kernel/kernel.h"
+#include "base/base.h"
 
 namespace mindspore {
 namespace kernel {

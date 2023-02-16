@@ -20,8 +20,15 @@
 #include <memory>
 #include <vector>
 #include <string>
+
 #include "backend/common/optimizer/optimizer.h"
 #include "backend/common/optimizer/pattern_engine.h"
+#include "base/base.h"
+#include "base/base_ref.h"
+#include "include/backend/visible.h"
+
+#include "mindapi/base/shape_vector.h"
+#include "mindapi/base/type_id.h"
 
 // This pass will split `ClipByNorm` op to smaller ops, such as `square`, `sqrt`, `reducesum` to achieve same function
 namespace mindspore::opt {

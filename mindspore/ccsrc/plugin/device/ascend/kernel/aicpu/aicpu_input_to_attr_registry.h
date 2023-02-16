@@ -21,8 +21,10 @@
 #include <string>
 #include <utility>
 #include <vector>
+
 #include "kernel/kernel.h"
 #include "utils/hash_map.h"
+#include "ir/anf.h"
 
 namespace mindspore {
 namespace kernel {

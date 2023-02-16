@@ -15,12 +15,17 @@
  */
 
 #include "plugin/device/ascend/kernel/rts/recv.h"
+
+#include <memory>
+
 #include "runtime/stream.h"
-#include "utils/ms_context.h"
 #include "plugin/device/ascend/hal/device/ge_runtime/task_info.h"
-#include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
-#include "backend/common/session/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
+#include "include/common/utils/utils.h"
+#include "ir/anf.h"
+#include "ir/primitive.h"
+#include "runtime/event.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace kernel {

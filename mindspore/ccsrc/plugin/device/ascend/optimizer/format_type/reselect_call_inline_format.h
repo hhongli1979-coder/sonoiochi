@@ -18,7 +18,9 @@
 #define MINDSPORE_CCSRC_BACKEND_OPTIMIZER_ASCEND_FORMAT_TYPE_RESELECT_CALL_INLINE_FORMAT_H_
 
 #include <memory>
+
 #include "backend/common/optimizer/pattern_to_pattern.h"
+#include "base/base.h"
 
 namespace mindspore {
 namespace opt {

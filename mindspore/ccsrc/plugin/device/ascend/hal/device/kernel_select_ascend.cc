@@ -25,6 +25,10 @@
 #include <vector>
 #include <tuple>
 #include <algorithm>
+#include <cstdint>
+#include <ostream>
+#include <set>
+
 #include "plugin/device/ascend/kernel/kernel_query.h"
 #include "kernel/oplib/oplib.h"
 #include "kernel/oplib/super_bar.h"
@@ -34,12 +38,35 @@
 #include "plugin/device/ascend/optimizer/ascend_helper.h"
 #include "backend/common/optimizer/helper.h"
 #include "include/common/debug/anf_ir_dump.h"
-#include "frontend/operator/ops.h"
 #include "utils/trace_base.h"
 #include "mindspore/core/ops/op_name.h"
 #include "kernel/common_utils.h"
 #include "kernel/kernel_build_info.h"
 #include "plugin/device/cpu/hal/device/kernel_select_cpu.h"
+#include "abstract/abstract_value.h"
+#include "backend/common/session/anf_runtime_algorithm.h"
+#include "include/common/utils/anfalgo.h"
+#include "include/common/utils/convert_utils.h"
+#include "include/common/utils/utils.h"
+#include "ir/func_graph.h"
+#include "ir/kernel_info_dev.h"
+#include "ir/meta_tensor.h"
+#include "ir/primitive.h"
+#include "ir/scalar.h"
+#include "ir/tensor.h"
+#include "ir/value.h"
+#include "kernel/oplib/op_info_keys.h"
+#include "kernel/oplib/opinfo.h"
+#include "mindapi/base/shape_vector.h"
+#include "mindapi/base/type_id.h"
+#include "nlohmann/json.hpp"
+#include "ops/base_operator.h"
+#include "ops/core_ops.h"
+#include "runtime/device/device_address.h"
+#include "runtime/device/kernel_info.h"
+#include "runtime/device/ms_device_shape_transfer.h"
+#include "utils/anf_utils.h"
+#include "utils/hash_set.h"
 
 namespace mindspore {
 namespace device {
