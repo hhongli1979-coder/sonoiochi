@@ -37,6 +37,10 @@ class MIND_API CTCGreedyDecoder : public BaseOperator {
   void set_merge_repeated(const bool merge_repeated);
 
   bool get_merge_repeated() const;
+
+  std::shared_ptr<mindspore::Type> PredictOutputType() override {
+    return std::make_shared<Tuple>(TypePtrList{kTensorType, kTensorType, kTensorType, kTensorType});
+  }
 };
 
 MIND_API abstract::AbstractBasePtr CTCGreedyDecoderInfer(const abstract::AnalysisEnginePtr &,

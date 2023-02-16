@@ -57,6 +57,10 @@ class MIND_API MaxPool3DWithArgmax : public BaseOperator {
   bool get_ceil_mode() const;
   Format get_format() const;
   TypeId get_argmax_type() const;
+
+  std::shared_ptr<mindspore::Type> PredictOutputType() override {
+    return std::make_shared<Tuple>(TypePtrList{kTensorType, kTensorType});
+  }
 };
 
 AbstractBasePtr MaxPool3DWithArgmaxInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,

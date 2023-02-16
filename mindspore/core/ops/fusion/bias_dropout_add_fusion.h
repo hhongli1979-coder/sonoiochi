@@ -51,6 +51,10 @@ class MIND_API BiasDropoutAdd : public BaseOperator {
   ///
   /// \return seed1.
   int64_t get_seed1() const;
+
+  std::shared_ptr<mindspore::Type> PredictOutputType() override {
+    return std::make_shared<Tuple>(TypePtrList{kTensorType, kTensorType});
+  }
 };
 }  // namespace ops
 }  // namespace mindspore

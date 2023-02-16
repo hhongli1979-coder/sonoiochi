@@ -52,6 +52,10 @@ class MIND_API GRUV2 : public BaseOperator {
     auto value_ptr = this->GetAttr(kHasBias);
     return GetValue<bool>(value_ptr);
   }
+
+  std::shared_ptr<mindspore::Type> PredictOutputType() override {
+    return std::make_shared<Tuple>(TypePtrList{kTensorType, kTensorType, kTensorType, kTensorType});
+  }
 };
 AbstractBasePtr GRUV2Infer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                            const std::vector<AbstractBasePtr> &input_args);

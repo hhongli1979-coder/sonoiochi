@@ -31,6 +31,10 @@ class MIND_API ApplyPowerSign : public BaseOperator {
   ApplyPowerSign() : BaseOperator(kNameApplyPowerSign) {
     InitIOName({"var", "m", "lr", "logbase", "sign_decay", "beta", "grad"}, {"var", "m"});
   }
+
+  std::shared_ptr<mindspore::Type> PredictOutputType() override {
+    return std::make_shared<Tuple>(TypePtrList{kTensorType, kTensorType});
+  }
 };
 MIND_API abstract::AbstractBasePtr ApplyPowerSignInfer(const abstract::AnalysisEnginePtr &,
                                                        const PrimitivePtr &primitive,

@@ -33,6 +33,10 @@ class MIND_API SubAndFilter : public BaseOperator {
   SubAndFilter() : BaseOperator(kNameSubAndFilter) {
     InitIOName({"input_x", "max_num", "offset"}, {"sub_res", "sub_idx"});
   }
+
+  std::shared_ptr<mindspore::Type> PredictOutputType() override {
+    return std::make_shared<Tuple>(TypePtrList{kTensorType, kTensorType});
+  }
 };
 AbstractBasePtr SubAndFilterInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                   const std::vector<AbstractBasePtr> &input_args);
