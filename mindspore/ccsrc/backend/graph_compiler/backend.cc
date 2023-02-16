@@ -863,7 +863,9 @@ void MindRTBackend::CompileSingleOpGraphs(
   ms_context->set_param<bool>(MS_CTX_ENABLE_PYNATIVE_INFER, task_context->is_pynative_infer());
 
   auto device_context = task_context->device_context();
+  auto start = GetTime();
   pynative::OpCompiler::BatchBuild(graphs, device_context);
+  MsProfile::StatTime("2-BatchBuild",GetTime()-start);
 }
 
 void MindRTBackend::OpRunCallback(const std::shared_ptr<pynative::OpTaskContext> &context) {
@@ -875,7 +877,8 @@ void MindRTBackend::OpRunCallback(const std::shared_ptr<pynative::OpTaskContext>
   bool use_dynamic_shape_process = context->op_run_info()->base_op_run_info.use_dynamic_shape_process;
   if (use_dynamic_shape_process) {
     runtime::RunSingleOpGraphDynamic(context->graph(), GetTensorWithoutValueMask(context->op_run_info()),
-                                     context->device_context(), context->op_run_info()->is_gradient_out);
+                                     context->device_context(), context->op_run_info()->is_gradient_out,
+                                     context->op_run_info());
   } else {
     runtime::RunSingleOpGraph(context->graph(), GetTensorWithoutValueMask(context->op_run_info()),
                               context->device_context());
@@ -1040,7 +1043,7 @@ void MindRTBackend::RunOpImplDynamic(bool single_op_cache_hit, const OpCompilerI
   MS_EXCEPTION_IF_NULL(graph_compiler_);
   const auto &output_nodes = op_compiler_info->graph_output_nodes_;
   MS_EXCEPTION_IF_NULL(outputs);
-
+  auto start = GetTime();
   auto device_context = op_compiler_info->device_context_;
   auto &op_executor = runtime::OpExecutor::GetInstance();
   bool is_dynamic_shape = op_run_info->base_op_run_info.has_dynamic_output;
@@ -1049,16 +1052,21 @@ void MindRTBackend::RunOpImplDynamic(bool single_op_cache_hit, const OpCompilerI
     WaitTaskFinish();
   }
   if (!single_op_cache_hit) {
+    start = GetTime();
     CompileSingleOpGraph(graph, device_context);
+    MsProfile::StatTime("2-CompileSingleOpGraph", GetTime()-start);
   }
   const auto &tensors_without_value_mask = GetTensorWithoutValueMask(op_run_info);
   runtime::UpdateDeviceAddress(graph, tensors_without_value_mask, device_context);
-  runtime::RunSingleOpGraphDynamic(graph, tensors_without_value_mask, device_context, op_run_info->is_gradient_out);
-
+  start = GetTime();
+  runtime::RunSingleOpGraphDynamic(graph, tensors_without_value_mask, device_context, op_run_info->is_gradient_out,op_run_info);
+  MsProfile::StatTime("2-RunSingleOpGraphDynamic", GetTime()-start);
   if (!op_run_info->is_infer) {
     ReleaseForwardOutput(op_run_info->base_op_run_info.input_tensor);
   }
+  start = GetTime();
   UpdateOutput(output_nodes, outputs);
+  MsProfile::StatTime("2-UpdateOutput", GetTime()-start);
   ClearGraphDeviceAddressDynamic(graph, device_context, op_run_info->is_gradient_out);
   ClearInputDeviceAddressDynamic(graph, device_context);
   if (is_dynamic_shape) {
@@ -1127,7 +1135,9 @@ void MindRTBackend::RunOpDynamic(const session::BackendOpRunInfoPtr &op_run_info
     op_compiler_info->need_erase_ = !enable_cache;
   }
   UpdateGraphInputAbstract(graph, op_run_info, device_context);
+  auto start = GetTime();
   RunOpImplDynamic(single_op_cache_hit, op_compiler_info, op_run_info, outputs);
+  MsProfile::StatTime("1-RunOpImplDynamic", GetTime()-start);
 }
 
 void MindRTBackend::CompileSingleOpGraph(const KernelGraphPtr &graph, const DeviceContext *device_context) const {
