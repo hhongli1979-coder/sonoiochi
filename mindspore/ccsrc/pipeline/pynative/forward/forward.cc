@@ -172,6 +172,15 @@ void ForwardExecutor::Init() {
 }
 
 void ForwardExecutor::RunAsyncFunc(const FrontendOpRunInfoPtr &op_run_info) {
+  MS_EXCEPTION_IF_NULL(op_run_info);
+  MS_LOG(DEBUG) << "RunOp name: " << op_run_info->base_op_run_info.op_name;
+  // 1.Set cast for inputs
+  SetCastForInputs(op_run_info);
+  // 2.Infer output abstract
+  InferOutputAbstract(op_run_info);
+  // Update stub node abstract
+  op_run_info->stub_output->SetAbstract(op_run_info->base_op_run_info.abstract);
+
   // 3.Run op with selected backend
   if (!op_run_info->output_get_by_infer_value) {
     GetOutput(op_run_info);
@@ -209,6 +218,7 @@ void ForwardExecutor::RunOpCastAndInfer(const FrontendOpRunInfoPtr &op_run_info)
 }
 
 void ForwardExecutor::RunOpForwardAsync(const FrontendOpRunInfoPtr &op_run_info) {
+  Init();
   auto forward_task = std::make_shared<ForwardTask>(
     [this](const FrontendOpRunInfoPtr &op_run_info) { RunAsyncFunc(op_run_info); }, op_run_info);
   forward_queue_->Push(forward_task);

@@ -118,7 +118,6 @@ py::object PyNativeExecutor::RunOpAsync(const py::args &args) const {
   auto run_args = py::make_tuple(prim, adapter->name(), input_args);
   FrontendOpRunInfoPtr op_run_info = forward_executor()->GenerateOpRunInfo(run_args);
 
-  PyNativeExecutorTry(forward_executor()->RunOpInfer, op_run_info);
   // 1. get top_type from Primitive::PredictOutputType
   auto base_op = CreateBaseOperator(adapter->name());
   TypePtr top_type;
@@ -142,8 +141,9 @@ py::object PyNativeExecutor::RunOpAsync(const py::args &args) const {
   auto node = stub::MakeTopNode(top_type);
   // 4. set abstract and value in asynchronous thread after infer and run
   stub::StubNodePtr stub = node.second;
-  stub->SetAbstract(op_run_info->base_op_run_info.abstract);
-  stub->SetValue(op_run_info->out_value);
+  // Update later in another thread.
+//  stub->SetAbstract(op_run_info->base_op_run_info.abstract);
+//  stub->SetValue(op_run_info->out_value);
 
   op_run_info->stub_output = stub;
   PyNativeExecutorTry(forward_executor()->RunOpSAsync, op_run_info);
