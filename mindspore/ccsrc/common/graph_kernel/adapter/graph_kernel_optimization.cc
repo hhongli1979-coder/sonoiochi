@@ -61,6 +61,7 @@
 #include "common/graph_kernel/core/graph_kernel_utils.h"
 #include "common/graph_kernel/compact_tensor_liveness.h"
 #include "common/graph_kernel/graph_kernel_build.h"
+#include "common/graph_kernel/core/graph_kernel_cuda_graph.h"
 
 namespace mindspore::graphkernel {
 using opt::CommonSubexpressionElimination;
@@ -230,6 +231,7 @@ PassManagerPtr GraphKernelOptimizer::Build() const {
   pm->Add(std::make_shared<GraphKernelBuild>(), OptLevel_1);
   pm->Add(std::make_shared<GetitemTuple>(), OptLevel_1);
   pm->Add(std::make_shared<MergeOutputForUpdateState>(), OptLevel_1);
+  pm->Add(std::make_shared<GraphKernelCudaGraph>(), OptLevel_2, is_gpu);
   return pm;
 }
 

@@ -300,7 +300,8 @@ std::tuple<FuncGraphPtr, AnfNodePtrList, AnfNodePtrList> BuildGraphFromNodes(con
 }
 
 // Transform nodes(including basic and composite node) to a new graph, and collect their inputs and outputs.
-std::tuple<FuncGraphPtr, AnfNodePtrList, AnfNodePtrList> BuildSingleGraphFromNodes(const AnfNodePtrList &nodes) {
+std::tuple<FuncGraphPtr, AnfNodePtrList, AnfNodePtrList> BuildSingleGraphFromNodes(const AnfNodePtrList &nodes,
+                                                                                   const bool &is_cuda_graph) {
   FuncGraphPtr fg;
   AnfNodePtrList inputs;
   AnfNodePtrList outputs;
@@ -308,8 +309,9 @@ std::tuple<FuncGraphPtr, AnfNodePtrList, AnfNodePtrList> BuildSingleGraphFromNod
 
   FuncGraphManagerPtr mng = GkUtils::GetFuncGraphManager(fg);
   MS_EXCEPTION_IF_NULL(mng);
-
-  (void)InlineInnerFuncGraph(fg);
+  if (!is_cuda_graph) {
+    (void)InlineInnerFuncGraph(fg);
+  }
   // eliminate tuple of tuple, and set Abstract for output MakeTuple
   EliminateTupleOfTuple(fg);
   (void)EliminateMaketupleGetitem(fg);
@@ -329,7 +331,7 @@ AnfNodePtr CreateNewFuseCNode(const FuncGraphPtr &main_fg, const FuncGraphPtr &s
 }
 
 AnfNodePtr ReplaceNodesWithGraphKernelNode(const AnfNodePtrList &nodes, const FuncGraphPtr &main_graph,
-                                           const std::string &postfix) {
+                                           const std::string &postfix, const bool &is_cuda_graph) {
   auto mng = main_graph->manager();
   if (mng == nullptr) {
     mng = Manage(main_graph, true);
@@ -338,7 +340,7 @@ AnfNodePtr ReplaceNodesWithGraphKernelNode(const AnfNodePtrList &nodes, const Fu
   FuncGraphPtr fg;
   AnfNodePtrList inputs;
   AnfNodePtrList outputs;
-  std::tie(fg, inputs, outputs) = BuildSingleGraphFromNodes(nodes);
+  std::tie(fg, inputs, outputs) = BuildSingleGraphFromNodes(nodes, is_cuda_graph);
   auto fuse_new_node = CreateNewFuseCNode(main_graph, fg, inputs);
   ReplaceNewFuseCNode(main_graph, fuse_new_node, outputs);
   auto fuse_op_name = GkUtils::ExtractGraphKernelName(nodes, "", postfix);
