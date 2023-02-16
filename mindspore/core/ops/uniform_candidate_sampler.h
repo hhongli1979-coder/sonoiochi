@@ -93,6 +93,10 @@ class MIND_API UniformCandidateSampler : public BaseOperator {
 
   /// \brief Method to get flag, whether accidental hit is removed.
   bool get_remove_accidental_hits() const;
+
+  std::shared_ptr<mindspore::Type> PredictOutputType() override {
+    return std::make_shared<Tuple>(TypePtrList{kTensorType, kTensorType, kTensorType});
+  }
 };
 
 MIND_API abstract::AbstractBasePtr UniformCandidateSamplerInfer(const abstract::AnalysisEnginePtr &,

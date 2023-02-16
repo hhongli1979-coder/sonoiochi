@@ -40,6 +40,10 @@ class MIND_API SparseMatrixTranspose : public BaseOperator {
   void set_conjugate(const bool conjugate);
 
   bool get_conjugate() const;
+
+  std::shared_ptr<mindspore::Type> PredictOutputType() override {
+    return std::make_shared<Tuple>(TypePtrList{kTensorType, kTensorType, kTensorType, kTensorType, kTensorType});
+  }
 };
 
 MIND_API abstract::AbstractBasePtr SparseMatrixTransposeInfer(const abstract::AnalysisEnginePtr &,

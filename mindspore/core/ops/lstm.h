@@ -98,6 +98,10 @@ class MIND_API LSTM : public BaseOperator {
   ///
   /// \return good_ld.
   int64_t get_good_ld(const int64_t dim, const int64_t type_size);
+
+  std::shared_ptr<mindspore::Type> PredictOutputType() override {
+    return std::make_shared<Tuple>(TypePtrList{kTensorType, kTensorType, kTensorType, kTensorType, kTensorType});
+  }
 };
 MIND_API abstract::AbstractBasePtr LstmInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                              const std::vector<abstract::AbstractBasePtr> &input_args);

@@ -35,6 +35,10 @@ class MIND_API SparseReshape : public BaseOperator {
     InitIOName({"indices", "shape", "new_shape"}, {"y_indices", "y_shape"});
   }
   MIND_API_BASE_MEMBER(SparseReshape);
+
+  std::shared_ptr<mindspore::Type> PredictOutputType() override {
+    return std::make_shared<Tuple>(TypePtrList{kTensorType, kTensorType});
+  }
 };
 AbstractBasePtr SparseReshapeInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                    const std::vector<AbstractBasePtr> &input_args);

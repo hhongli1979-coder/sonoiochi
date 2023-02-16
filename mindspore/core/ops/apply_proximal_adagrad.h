@@ -34,6 +34,10 @@ class MIND_API ApplyProximalAdagrad : public BaseOperator {
   ApplyProximalAdagrad() : BaseOperator(kNameApplyProximalAdagrad) {
     InitIOName({"var", "accum", "lr", "l1", "l2", "grad"}, {"var", "accum"});
   }
+
+  std::shared_ptr<mindspore::Type> PredictOutputType() override {
+    return std::make_shared<Tuple>(TypePtrList{kTensorType, kTensorType});
+  }
 };
 
 MIND_API abstract::AbstractBasePtr ApplyProximalAdagradInfer(const abstract::AnalysisEnginePtr &,

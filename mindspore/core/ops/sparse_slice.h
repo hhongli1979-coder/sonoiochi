@@ -35,6 +35,10 @@ class MIND_API SparseSlice : public BaseOperator {
     InitIOName({"indices", "values", "shape", "start", "size"}, {"y_indices", "y_values", "y_shape"});
   }
   void Init() const {}
+
+  std::shared_ptr<mindspore::Type> PredictOutputType() override {
+    return std::make_shared<Tuple>(TypePtrList{kTensorType, kTensorType, kTensorType});
+  }
 };
 }  // namespace ops
 }  // namespace mindspore

@@ -44,6 +44,10 @@ class MIND_API LayerNormGradGrad : public BaseOperator {
   void set_begin_params_axis(const int64_t begin_params_axis);
   int64_t get_begin_norm_axis() const;
   int64_t get_begin_params_axis() const;
+
+  std::shared_ptr<mindspore::Type> PredictOutputType() override {
+    return std::make_shared<Tuple>(TypePtrList{kTensorType, kTensorType, kTensorType});
+  }
 };
 }  // namespace ops
 }  // namespace mindspore

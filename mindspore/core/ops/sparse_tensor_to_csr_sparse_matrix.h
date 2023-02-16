@@ -32,6 +32,10 @@ class MIND_API SparseTensorToCSRSparseMatrix : public BaseOperator {
     InitIOName({"x_indices", "x_values", "x_dense_shape"},
                {"y_dense_shape", "y_batch_pointers", "y_row_pointers", "y_col_indices", "y_values"});
   }
+
+  std::shared_ptr<mindspore::Type> PredictOutputType() override {
+    return std::make_shared<Tuple>(TypePtrList{kTensorType, kTensorType, kTensorType, kTensorType, kTensorType});
+  }
 };
 MIND_API abstract::AbstractBasePtr SparseTensorToCSRSparseMatrixInfer(
   const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,

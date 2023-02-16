@@ -32,6 +32,10 @@ class MIND_API Lu : public BaseOperator {
  public:
   MIND_API_BASE_MEMBER(Lu);
   Lu() : BaseOperator(kNameLu) { InitIOName({"input"}, {"lu", "p"}); }
+
+  std::shared_ptr<mindspore::Type> PredictOutputType() override {
+    return std::make_shared<Tuple>(TypePtrList{kTensorType, kTensorType});
+  }
 };
 MIND_API abstract::AbstractBasePtr LuInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                            const std::vector<abstract::AbstractBasePtr> &input_args);

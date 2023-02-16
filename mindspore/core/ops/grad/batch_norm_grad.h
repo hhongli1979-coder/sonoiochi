@@ -43,18 +43,30 @@ class MIND_API BatchNormGrad : public BaseOperator {
   Format get_format() const;
   std::string get_inplace_algo() const;
   void set_inplace_algo(const std::string &inplace_algo);
+
+  std::shared_ptr<mindspore::Type> PredictOutputType() override {
+    return std::make_shared<Tuple>(TypePtrList{kTensorType, kTensorType, kTensorType});
+  }
 };
 
 class MIND_API BatchNormGradWithActivation : public BatchNormGrad {
  public:
   MIND_API_BASE_MEMBER(BatchNormGradWithActivation);
   BatchNormGradWithActivation() : BatchNormGrad(kNameBatchNormGradWithActivation) {}
+
+  std::shared_ptr<mindspore::Type> PredictOutputType() override {
+    return std::make_shared<Tuple>(TypePtrList{kTensorType, kTensorType, kTensorType});
+  }
 };
 
 class MIND_API BatchNormGradWithAddAndActivation : public BatchNormGrad {
  public:
   MIND_API_BASE_MEMBER(BatchNormGradWithAddAndActivation);
   BatchNormGradWithAddAndActivation() : BatchNormGrad(kNameBatchNormGradWithAddAndActivation) {}
+
+  std::shared_ptr<mindspore::Type> PredictOutputType() override {
+    return std::make_shared<Tuple>(TypePtrList{kTensorType, kTensorType, kTensorType});
+  }
 };
 }  // namespace ops
 }  // namespace mindspore

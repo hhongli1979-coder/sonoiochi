@@ -34,6 +34,10 @@ class MIND_API LuUnpackGrad : public BaseOperator {
   LuUnpackGrad() : BaseOperator(kNameLuUnpackGrad) {
     InitIOName({"L_grad", "U_grad", "LU_data"}, {"L_data_grad", "U_data_grad"});
   }
+
+  std::shared_ptr<mindspore::Type> PredictOutputType() override {
+    return std::make_shared<Tuple>(TypePtrList{kTensorType, kTensorType});
+  }
 };
 
 MIND_API abstract::AbstractBasePtr LuUnpackGradInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,

@@ -50,6 +50,10 @@ class MIND_API SparseCountSparseOutput : public BaseOperator {
   void set_maxlength(const int64_t &maxlength);
 
   int64_t get_maxlength() const;
+
+  std::shared_ptr<mindspore::Type> PredictOutputType() override {
+    return std::make_shared<Tuple>(TypePtrList{kTensorType, kTensorType, kTensorType});
+  }
 };
 MIND_API abstract::AbstractBasePtr SparseCountSparseOutputInfer(
   const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,

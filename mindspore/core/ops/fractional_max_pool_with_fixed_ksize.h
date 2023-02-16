@@ -60,6 +60,10 @@ class MIND_API FractionalMaxPoolWithFixedKsize : public BaseOperator {
   /// \brief Method to get data format attributes.
   ///
   /// \return data format attributes.
+
+  std::shared_ptr<mindspore::Type> PredictOutputType() override {
+    return std::make_shared<Tuple>(TypePtrList{kTensorType, kTensorType});
+  }
 };
 
 MIND_API abstract::AbstractBasePtr FractionalMaxPoolWithFixedKsizeInfer(

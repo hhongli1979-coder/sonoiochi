@@ -72,6 +72,10 @@ class MIND_API SparseApplyFtrl : public BaseOperator {
   ///
   /// \return use_locking.
   bool get_use_locking() const;
+
+  std::shared_ptr<mindspore::Type> PredictOutputType() override {
+    return std::make_shared<Tuple>(TypePtrList{kTensorType, kTensorType, kTensorType});
+  }
 };
 
 MIND_API abstract::AbstractBasePtr SparseApplyFtrlInfer(const abstract::AnalysisEnginePtr &,

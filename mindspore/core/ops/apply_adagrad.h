@@ -38,6 +38,10 @@ class MIND_API ApplyAdagrad : public BaseOperator {
   ///
   /// \return update_slots.
   bool get_update_slots() const;
+
+  std::shared_ptr<mindspore::Type> PredictOutputType() override {
+    return std::make_shared<Tuple>(TypePtrList{kTensorType, kTensorType});
+  }
 };
 
 MIND_API abstract::AbstractBasePtr ApplyAdagradInferFunc(const abstract::AnalysisEnginePtr &,

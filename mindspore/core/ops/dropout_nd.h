@@ -35,6 +35,10 @@ class MIND_API Dropout2D : public BaseOperator {
   void set_keep_prob(float keep_prob);
 
   float get_keep_prob() const;
+
+  std::shared_ptr<mindspore::Type> PredictOutputType() override {
+    return std::make_shared<Tuple>(TypePtrList{kTensorType, kTensorType});
+  }
 };
 
 class MIND_API Dropout3D : public BaseOperator {
@@ -48,6 +52,10 @@ class MIND_API Dropout3D : public BaseOperator {
   void set_keep_prob(float keep_prob);
 
   float get_keep_prob() const;
+
+  std::shared_ptr<mindspore::Type> PredictOutputType() override {
+    return std::make_shared<Tuple>(TypePtrList{kTensorType, kTensorType});
+  }
 };
 
 MIND_API abstract::AbstractBasePtr Dropout2DInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
