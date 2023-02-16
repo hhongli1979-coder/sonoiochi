@@ -307,10 +307,10 @@ STATUS AclPassImpl::MapperForOrgMindIR(const FuncGraphPtr &func_graph) {
 }
 
 STATUS AclPassImpl::DeparseGraph(const FuncGraphPtr &func_graph, const FuncGraphManagerPtr &manager) {
-  if (fmk_type_ == converter::kFmkTypeMs) {
-    MapperForOrgMindIR(func_graph);
-    return lite::RET_OK;
-  }
+  //  if (fmk_type_ == converter::kFmkTypeMs) {
+  //    MapperForOrgMindIR(func_graph);
+  //    return lite::RET_OK;
+  //  }
   if (RunPrimitiveMapper(func_graph) != lite::RET_OK) {
     MS_LOG(ERROR) << "Run mapper primitive failed.";
     return lite::RET_ERROR;
