@@ -123,13 +123,14 @@ bool QuantStrategy::CanOpFullQuantized(const CNodePtr &cnode, const std::set<Pri
     }
   }
 
-  if (opt::CheckPrimitiveType(cnode, prim::kPrimMatMulFusion)) {
-    if (cnode->input(kWeightIndex + kPrimOffset)->isa<CNode>()) {
-      MS_LOG(ERROR) << cnode->fullname_with_scope() << " both activation.";
-      return false;
-    }
-    return true;
-  }
+  // TODO
+  //  if (opt::CheckPrimitiveType(cnode, prim::kPrimMatMulFusion)) {
+  //    if (cnode->input(kWeightIndex + kPrimOffset)->isa<CNode>()) {
+  //      MS_LOG(ERROR) << cnode->fullname_with_scope() << " both activation.";
+  //      return false;
+  //    }
+  //    return true;
+  //  }
 
   static const std::set<PrimitivePtr> check_channel_ops = {prim::kPrimConv2DFusion, prim::kPrimConv2dTransposeFusion};
 

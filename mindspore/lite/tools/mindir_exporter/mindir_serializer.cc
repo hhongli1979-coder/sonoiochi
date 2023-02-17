@@ -252,6 +252,12 @@ int MindIRSerializer::ConvertQuantHolderToQuantizationParam(const FuncGraphPtr &
           continue;
         }
         auto parameter_ptr = input->cast<ParameterPtr>();
+        CHECK_NULL_RETURN(parameter_ptr);
+        if (!parameter_ptr->has_default()) {
+          MS_LOG(WARNING) << input->fullname_with_scope() << " is parameter but don't have default.";
+          continue;
+        }
+        CHECK_NULL_RETURN(parameter_ptr->default_param());
         auto tensor = parameter_ptr->default_param()->cast<tensor::TensorPtr>();
         auto quant_cluster = quant_params_holder->GetQuantClusters(index);
         if (!quant_cluster.empty()) {
