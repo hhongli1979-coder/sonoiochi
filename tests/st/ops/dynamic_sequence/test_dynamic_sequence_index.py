@@ -35,7 +35,9 @@ class Net(nn.Cell):
 
 
 @pytest.mark.level1
-@pytest.mark.platform_x86_gpu
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
 def test_seq_index_tuple_dy():
     """
@@ -52,7 +54,9 @@ def test_seq_index_tuple_dy():
 
 
 @pytest.mark.level1
-@pytest.mark.platform_x86_gpu
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
 def test_seq_index_scalar_dy():
     """
@@ -69,7 +73,9 @@ def test_seq_index_scalar_dy():
 
 
 @pytest.mark.level0
-@pytest.mark.platform_x86_gpu
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
 def test_seq_index_all_dy():
     """
@@ -86,7 +92,9 @@ def test_seq_index_all_dy():
 
 
 @pytest.mark.level0
-@pytest.mark.platform_x86_gpu
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
 def test_seq_index_grad():
     """
