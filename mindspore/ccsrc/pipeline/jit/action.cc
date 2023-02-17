@@ -1435,6 +1435,8 @@ bool RemoveValueNodeDuplicationsAction(const ResourcePtr &resource) {
 
 bool PipelineSplitAction(const ResourcePtr &resource) { return PipelineSplitPass(resource); }
 
+bool NoneConvertAction(const ResourcePtr &resource) { return NoneConvertPass(resource); }
+
 bool ValidateAction(const ResourcePtr &resource) { return ValidatePass(resource); }
 
 bool SetMindIRGraphAction(const ResourcePtr &resource) {
@@ -1545,6 +1547,7 @@ std::vector<ActionItem> GePipeline() {
   (void)actions.emplace_back(std::make_pair("remove_value_node_duplications", RemoveValueNodeDuplicationsAction));
   (void)actions.emplace_back(std::make_pair("auto_monad_reorder", OrderEnforceAction));
   (void)actions.emplace_back(std::make_pair("eliminate_special_op_node", EliminateSpecialOpNode));
+  (void)actions.emplace_back(std::make_pair("none_convert", NoneConvertAction));
   (void)actions.emplace_back(std::make_pair("validate", ValidateAction));
 #ifdef WITH_BACKEND
   // Compile the ANF graph
@@ -1573,6 +1576,7 @@ std::vector<ActionItem> VmPipeline(const ResourcePtr &resource) {
 
     // Eliminate the virtual mirror node
     (void)actions.emplace_back(std::make_pair("eliminate_special_op_node", EliminateSpecialOpNode));
+    (void)actions.emplace_back(std::make_pair("none_convert", NoneConvertAction));
     (void)actions.emplace_back(std::make_pair("validate", ValidateAction));
   }
 
@@ -1605,6 +1609,7 @@ std::vector<ActionItem> MindIRPipeline() {
   std::vector<ActionItem> actions;
   // Set funcGraph loaded from MindIR to resource.
   (void)actions.emplace_back(std::make_pair("load_mindir", SetMindIRGraphAction));
+  (void)actions.emplace_back(std::make_pair("none_convert", NoneConvertAction));
   (void)actions.emplace_back(std::make_pair("validate", ValidateAction));
   // Compile the ANF graph
   (void)actions.emplace_back(std::make_pair("task_emit", TaskEmitAction));
@@ -1623,6 +1628,7 @@ std::vector<ActionItem> PSchedulerPipeline(const ResourcePtr &resource) {
   (void)actions.emplace_back(std::make_pair("auto_monad_reorder", OrderEnforceAction));
   (void)actions.emplace_back(std::make_pair("eliminate_forward_cnode", EliminateForwardCNode));
   (void)actions.emplace_back(std::make_pair("eliminate_special_op_node", EliminateSpecialOpNode));
+  (void)actions.emplace_back(std::make_pair("none_convert", NoneConvertAction));
   (void)actions.emplace_back(std::make_pair("validate", ValidateAction));
   (void)actions.emplace_back(std::make_pair("scheduler", StartPSSchedulerAction));
   return actions;

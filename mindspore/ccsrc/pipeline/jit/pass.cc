@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2022 Huawei Technologies Co., Ltd
+ * Copyright 2019-2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -26,6 +26,7 @@
 #include "pipeline/jit/parse/parse_base.h"
 #include "pipeline/jit/resource.h"
 #include "pipeline/jit/validator.h"
+#include "pipeline/jit/none_converter.h"
 #include "pipeline/jit/remove_value_node_dup.h"
 #include "frontend/optimizer/opt.h"
 #include "frontend/optimizer/optimizer.h"
@@ -75,7 +76,9 @@ using Optimizer = opt::Optimizer;
 using CompileGraphs = compile::CompileGraphs;
 using abstract::AnalysisResult;
 using mindspore::abstract::AnalysisContextPtr;
+using mindspore::none_converter::NoneConvert;
 using mindspore::validator::Validate;
+
 namespace {
 void UpdateArgsSpec(const FuncGraphPtr &func_graph, const ResourcePtr &resource) {
   MS_EXCEPTION_IF_NULL(func_graph);
@@ -744,6 +747,14 @@ bool CconvPass(const ResourcePtr &resource) {
 }
 
 bool PipelineSplitPass(const ResourcePtr &resource) { return PipelineSplit(resource); }
+
+bool NoneConvertPass(const ResourcePtr &resource) {
+  MS_EXCEPTION_IF_NULL(resource);
+  MS_EXCEPTION_IF_NULL(resource->func_graph());
+  FuncGraphPtr func_graph = resource->func_graph();
+  NoneConvert(func_graph);
+  return true;
+}
 
 bool ValidatePass(const ResourcePtr &resource) {
   MS_EXCEPTION_IF_NULL(resource);

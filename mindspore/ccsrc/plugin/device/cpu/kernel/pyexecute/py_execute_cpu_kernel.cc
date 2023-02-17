@@ -334,6 +334,14 @@ bool PyExecuteCpuKernelMod::Launch(const std::vector<AddressPtr> &inputs, const 
   MS_LOG(DEBUG) << "Script: " << input0_str->ToString();
   const std::string &script = input0_str->value();
 
+  MS_LOG(DEBUG) << "PyExecute output address: " << outputs[0];
+  // Process None.
+  if (script == "None") {
+    auto output = py::none();
+    AttachPyOutputData(output);
+    return true;
+  }
+
   // Build local parameters dict.
   const auto &local_dict = BuildLocalParameters(inputs);
   // To call the script with global and local parameters.
