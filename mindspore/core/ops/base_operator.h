@@ -23,7 +23,6 @@
 #include <map>
 
 #include "mindapi/ir/primitive.h"
-#include "ir/dtype.h"
 
 namespace mindspore {
 namespace abstract {
@@ -53,7 +52,11 @@ class MIND_API BaseOperator : public api::Primitive {
   void set_batch_rank(int64_t batch_rank);
   int64_t get_batch_rank() const;
 
-  virtual std::shared_ptr<mindspore::Type> PredictOutputType() { return kTensorType; }
+  // 0 -> kScalar
+  // 1 -> kTensor
+  // N(>1) -> kTuple<kTensor, ..., *N>
+  // -1 -> unknown length of kTuple
+  virtual int PredictOutputType() { return 1; }
 
  protected:
   void InitIOName(const std::vector<std::string> &inputs_name, const std::vector<std::string> &outputs_name);
