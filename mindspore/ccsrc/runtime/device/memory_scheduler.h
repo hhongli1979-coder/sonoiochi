@@ -16,14 +16,18 @@
 
 #ifndef MINDSPORE_CCSRC_RUNTIME_DEVICE_MEMORY_SCHEDULER_H_
 #define MINDSPORE_CCSRC_RUNTIME_DEVICE_MEMORY_SCHEDULER_H_
+#include <stddef.h>
 #include <vector>
 #include <map>
 #include <set>
 #include <memory>
 #include <queue>
 #include <utility>
+#include <cstdint>
+
 #include "runtime/device/memory_offload_strategy.h"
 #include "runtime/device/auto_mem_offload.h"
+#include "utils/hash_set.h"
 
 namespace mindspore {
 namespace device {

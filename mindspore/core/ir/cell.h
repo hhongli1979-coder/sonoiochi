@@ -24,6 +24,12 @@
 #include "utils/hash_map.h"
 #include "abstract/abstract_value.h"
 #include "utils/misc.h"
+#include "base/base.h"
+#include "include/robin_hood.h"
+#include "ir/anf.h"
+#include "ir/device_sync.h"
+#include "ir/named.h"
+#include "mindapi/base/macros.h"
 
 namespace mindspore {
 using abstract::AbstractBasePtr;

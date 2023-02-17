@@ -22,13 +22,19 @@
 #include <string>
 #include <utility>
 #include <vector>
+#include <cstdint>
+
 #include "frontend/parallel/strategy.h"
 #include "frontend/parallel/tensor_layout/tensor_info.h"
 #include "frontend/parallel/costmodel_context.h"
+#include "base/base.h"
+#include "ir/anf.h"
+#include "ir/device_sync.h"
 
 namespace mindspore {
 namespace parallel {
 struct Decision;
+
 using OperatorName = std::string;
 using Attr = std::pair<std::string, ValuePtr>;
 using Param = std::pair<std::pair<std::string, ValuePtr>, int64_t>;

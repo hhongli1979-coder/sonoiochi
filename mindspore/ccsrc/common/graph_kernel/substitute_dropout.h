@@ -16,8 +16,12 @@
 #ifndef MINDSPORE_CCSRC_BACKEND_OPTIMIZER_GRAPH_KERNEL_SUBSTITUTE_DROPOUT_H_
 #define MINDSPORE_CCSRC_BACKEND_OPTIMIZER_GRAPH_KERNEL_SUBSTITUTE_DROPOUT_H_
 
+#include <stdint.h>
 #include <memory>
+
 #include "common/graph_kernel/core/graph_kernel_expander.h"
+#include "base/base.h"
+#include "common/graph_kernel/core/expander.h"
 
 namespace mindspore::graphkernel {
 class DropoutExpanderDeco : public ExpanderDecorator {

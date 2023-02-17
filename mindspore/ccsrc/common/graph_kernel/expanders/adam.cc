@@ -16,9 +16,17 @@
 
 #include <memory>
 #include <vector>
+#include <initializer_list>
+#include <string>
 
 #include "common/graph_kernel/expanders/op_desc_registry.h"
-#include "ir/dtype.h"
+#include "common/graph_kernel/expanders/utils.h"
+#include "common/graph_kernel/model/graph_builder.h"
+#include "common/graph_kernel/model/node.h"
+#include "ir/anf.h"
+#include "ir/device_sync.h"
+#include "mindapi/base/type_id.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore::graphkernel::expanders {
 class Adam : public OpDesc {

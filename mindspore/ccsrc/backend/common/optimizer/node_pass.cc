@@ -15,6 +15,7 @@
  */
 #include "backend/common/optimizer/node_pass.h"
 
+#include <stddef.h>
 #include <deque>
 #include <utility>
 #include <vector>
@@ -27,6 +28,15 @@
 #include "utils/hash_set.h"
 #include "backend/common/session/kernel_graph.h"
 #include "include/common/utils/anfalgo.h"
+#include "include/common/utils/utils.h"
+#include "include/robin_hood.h"
+#include "mindapi/base/shape_vector.h"
+#include "mindapi/base/type_id.h"
+#include "ops/core_ops.h"
+#include "utils/compact_set.h"
+#include "utils/info.h"
+#include "utils/log_adapter.h"
+#include "utils/trace_info.h"
 
 namespace mindspore {
 namespace opt {

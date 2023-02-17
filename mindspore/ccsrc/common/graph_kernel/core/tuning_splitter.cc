@@ -14,10 +14,21 @@
  * limitations under the License.
  */
 #include "common/graph_kernel/core/tuning_splitter.h"
+
+#include <stddef.h>
 #include <fstream>
 #include <vector>
-#include "utils/ms_utils.h"
+#include <algorithm>
+#include <initializer_list>
+#include <memory>
+
 #include "common/graph_kernel/core/graph_kernel_utils.h"
+#include "include/common/utils/utils.h"
+#include "ir/anf.h"
+#include "ir/func_graph.h"
+#include "nlohmann/json.hpp"
+#include "utils/hash_map.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore::graphkernel {
 bool TuningSplitSchemer::ReadCache(const std::string &filename, nlohmann::json *result) const {

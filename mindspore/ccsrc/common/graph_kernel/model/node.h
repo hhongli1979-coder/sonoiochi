@@ -16,6 +16,7 @@
 #ifndef MINDSPORE_CCSRC_BACKEND_OPTIMIZER_GRAPH_KERNEL_MODEL_NODE_H_
 #define MINDSPORE_CCSRC_BACKEND_OPTIMIZER_GRAPH_KERNEL_MODEL_NODE_H_
 
+#include <stddef.h>
 #include <memory>
 #include <vector>
 #include <set>
@@ -27,6 +28,11 @@
 #include "utils/hash_map.h"
 #include "utils/shape_utils.h"
 #include "include/common/utils/utils.h"
+#include "base/base.h"
+#include "ir/anf.h"
+#include "ir/device_sync.h"
+#include "mindapi/base/shape_vector.h"
+#include "mindapi/base/type_id.h"
 
 namespace mindspore::graphkernel::inner {
 enum class NType {
@@ -49,6 +55,7 @@ struct NodeBase {
 using NodeBaseList = std::vector<NodeBase>;
 
 class Node;
+
 using NodePtr = std::shared_ptr<Node>;
 using NodePtrList = std::vector<NodePtr>;
 class Node : public NodeBase, public std::enable_shared_from_this<Node> {

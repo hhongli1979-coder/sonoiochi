@@ -18,9 +18,29 @@
 
 #include "abstract/utils.h"
 
-#include "utils/ms_context.h"
-#include "utils/symbolic.h"
+#include <stdint.h>
+#include <algorithm>
+#include <cstddef>
+#include <iterator>
+#include <map>
+#include <memory>
+#include <string>
+#include <utility>
+
 #include "abstract/abstract_function.h"
+#include "abstract/abstract_value.h"
+#include "ir/device_sync.h"
+#include "ir/dtype.h"
+#include "ir/dtype/container.h"
+#include "ir/dtype/empty.h"
+#include "ir/dtype/number.h"
+#include "ir/dtype/tensor_type.h"
+#include "ir/dtype/type.h"
+#include "ir/func_graph.h"
+#include "ir/value.h"
+#include "utils/convert_utils_base.h"
+#include "utils/log_adapter.h"
+#include "utils/overload.h"
 
 namespace mindspore {
 namespace abstract {

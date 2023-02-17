@@ -18,6 +18,7 @@
 #define MINDSPORE_CCSRC_FRONTEND_OPTIMIZER_OVERLAP_OPT_SHARD_IN_PIPELINE_H_
 
 #include "ir/anf.h"
+#include "base/base.h"
 
 namespace mindspore {
 namespace opt {

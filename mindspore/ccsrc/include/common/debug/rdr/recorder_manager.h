@@ -22,6 +22,9 @@
 #include <memory>
 #include <mutex>
 #include <utility>
+#include <cstddef>
+#include <functional>
+
 #include "utils/hash_map.h"
 #include "include/common/debug/rdr/base_recorder.h"
 #include "include/common/debug/env_config_parser.h"

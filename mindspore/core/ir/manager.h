@@ -19,6 +19,7 @@
 #ifndef MINDSPORE_CORE_IR_MANAGER_H_
 #define MINDSPORE_CORE_IR_MANAGER_H_
 
+#include <stddef.h>
 #include <set>
 #include <map>
 #include <list>
@@ -40,10 +41,17 @@
 #include "ir/graph_utils.h"
 #include "utils/hashing.h"
 #include "base/base_ref.h"
+#include "base/base.h"
+#include "ir/scope.h"
+#include "mindapi/base/macros.h"
 
 namespace mindspore {
+template <typename T>
+struct PointerHash;
+
 namespace change {
 struct ChangeCounter;
+
 struct Change {
   virtual ~Change() = default;
   virtual void Apply(ChangeCounter *counter) = 0;

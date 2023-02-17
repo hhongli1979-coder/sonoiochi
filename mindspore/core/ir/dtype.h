@@ -23,9 +23,9 @@
 #include <string>
 #include <vector>
 #include <unordered_map>
+
 #include "base/base.h"
 #include "ir/named.h"
-
 #include "ir/dtype/type.h"
 #include "ir/dtype/number.h"
 #include "ir/dtype/container.h"
@@ -34,6 +34,8 @@
 #include "ir/dtype/ref.h"
 #include "ir/dtype/monad_type.h"
 #include "utils/ms_utils.h"
+#include "mindapi/base/macros.h"
+#include "mindapi/base/type_id.h"
 
 /* namespace to support intermediate representation definition */
 namespace mindspore {

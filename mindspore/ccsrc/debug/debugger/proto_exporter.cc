@@ -15,19 +15,23 @@
  */
 #include "debug/debugger/proto_exporter.h"
 
+#include <errno.h>
+#include <sys/stat.h>
 #include <fstream>
 #include <map>
 #include <memory>
 #include <utility>
 #include <algorithm>
+#include <cstdint>
+#include <iterator>
+#include <optional>
+#include <vector>
 
 #include "utils/hash_map.h"
-#include "utils/hash_set.h"
 #include "include/common/debug/anf_dump_utils.h"
 #include "debug/data_dump/dump_utils.h"
 #include "include/common/debug/common.h"
 #include "debug/debugger/debugger.h"
-#include "debug/data_dump/dump_json_parser.h"
 #include "proto/debug_graph.pb.h"
 #include "ir/graph_utils.h"
 #include "utils/symbolic.h"
@@ -35,6 +39,27 @@
 #include "debug/data_dump/e2e_dump.h"
 #include "mindspore/core/utils/file_utils.h"
 #include "utils/anf_utils.h"
+#include "abstract/dshape.h"
+#include "debugger/grpc_client.h"
+#include "include/common/utils/contract.h"
+#include "include/robin_hood.h"
+#include "ir/dtype.h"
+#include "ir/dtype/container.h"
+#include "ir/dtype/empty.h"
+#include "ir/dtype/monad_type.h"
+#include "ir/dtype/number.h"
+#include "ir/dtype/ref.h"
+#include "ir/dtype/tensor_type.h"
+#include "ir/dtype/type.h"
+#include "ir/func_graph.h"
+#include "ir/named.h"
+#include "ir/primitive.h"
+#include "ir/scope.h"
+#include "ir/tensor.h"
+#include "mindapi/base/shape_vector.h"
+#include "mindapi/base/type_id.h"
+#include "ops/base_operator.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 

@@ -14,10 +14,25 @@
  * limitations under the License.
  */
 
+#include <unistd.h>
 #include <utility>
+#include <atomic>
+#include <cstdint>
+#include <map>
+#include <string>
+#include <thread>
+#include <type_traits>
+
 #include "utils/ms_exception.h"
 #include "distributed/cluster/cluster_context.h"
 #include "plugin/device/cpu/hal/hardware/ms_collective_node.h"
+#include "distributed/cluster/topology/compute_graph_node.h"
+#include "proto/comm.pb.h"
+#include "ps/core/communicator/tcp_client.h"
+#include "ps/core/configuration.h"
+#include "ps/core/file_configuration.h"
+#include "ps/core/node_info.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace ps {

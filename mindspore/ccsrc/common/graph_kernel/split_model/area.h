@@ -15,13 +15,17 @@
  */
 #ifndef MINDSPORE_CCSRC_BACKEND_OPTIMIZER_GRAPH_KERNEL_SPLIT_MODEL_AREA_H_
 #define MINDSPORE_CCSRC_BACKEND_OPTIMIZER_GRAPH_KERNEL_SPLIT_MODEL_AREA_H_
-
+#include <stddef.h>
+#include <stdint.h>
 #include <memory>
 #include <vector>
 #include <utility>
 #include <string>
+
 #include "utils/hash_map.h"
 #include "common/graph_kernel/model/op_node.h"
+#include "common/graph_kernel/model/node.h"
+#include "ir/device_sync.h"
 
 namespace mindspore::graphkernel::inner {
 using NodePattern = PrimOp::ComputeType;
@@ -39,6 +43,7 @@ enum class EdgeRelation : int { INJECTIVE = 0, BROADCAST = 1 };
 enum class AreaMode { BASIC, COMPOSITE };
 
 class Area;
+
 using AreaPtr = std::shared_ptr<Area>;
 using AreaWithRelation = std::pair<AreaPtr, EdgeRelation>;
 

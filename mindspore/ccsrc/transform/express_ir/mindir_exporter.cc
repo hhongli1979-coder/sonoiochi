@@ -14,16 +14,23 @@
  * limitations under the License.
  */
 
+#include <errno.h>
+#include <stddef.h>
+#include <stdint.h>
+#include <sys/stat.h>
 #include <map>
 #include <memory>
 #include <utility>
 #include <algorithm>
-#include <functional>
 #include <fstream>
+#include <list>
+#include <optional>
+#include <set>
+#include <string>
+#include <vector>
 
 #include "utils/hash_map.h"
 #include "ir/tensor.h"
-#include "ir/param_info.h"
 #include "ir/func_graph.h"
 #include "ir/quantization_param.h"
 #include "mindspore/core/ops/core_ops.h"
@@ -32,6 +39,33 @@
 #include "include/common/debug/dump_proto.h"
 #include "utils/ms_utils.h"
 #include "include/common/utils/utils.h"
+#include "abstract/abstract_value.h"
+#include "abstract/dshape.h"
+#include "base/base.h"
+#include "frontend/parallel/tensor_layout/arrangement.h"
+#include "frontend/parallel/tensor_layout/map.h"
+#include "include/common/debug/common.h"
+#include "include/robin_hood.h"
+#include "ir/anf.h"
+#include "ir/device_sync.h"
+#include "ir/dtype.h"
+#include "ir/dtype/container.h"
+#include "ir/dtype/empty.h"
+#include "ir/dtype/monad_type.h"
+#include "ir/dtype/number.h"
+#include "ir/dtype/ref.h"
+#include "ir/dtype/tensor_type.h"
+#include "ir/dtype/type.h"
+#include "ir/graph_utils.h"
+#include "ir/map_tensor.h"
+#include "ir/meta_func_graph.h"
+#include "ir/named.h"
+#include "ir/primitive.h"
+#include "ir/scalar.h"
+#include "ir/value.h"
+#include "mindapi/base/type_id.h"
+#include "utils/convert_utils_base.h"
+#include "utils/log_adapter.h"
 #ifndef MINDIR_EXPORT_TENSOR_LAYOUT_CLIP
 #include "frontend/parallel/tensor_layout/tensor_layout.h"
 #endif
@@ -94,6 +128,7 @@ static std::set<std::string> g_export_attr_blacklist = {kAttrDump};
 
 // Can build different builder according to format
 class IrExportBuilder;
+
 using IrExportBuilderPtr = std::shared_ptr<IrExportBuilder>;
 
 class IrExporter {

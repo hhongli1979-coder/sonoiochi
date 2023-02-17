@@ -13,10 +13,35 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+#include <stddef.h>
+#include <algorithm>
+#include <cstdint>
+#include <functional>
+#include <iterator>
+#include <memory>
+#include <numeric>
+#include <string>
+#include <vector>
+
 #include "pipeline/pynative/grad/bprop_expander/bprop_irbuilder.h"
 #include "pipeline/pynative/grad/bprop_expander/grad_ops/common_utils.h"
 #include "include/common/utils/utils.h"
 #include "utils/check_convert_utils.h"
+#include "abstract/abstract_value.h"
+#include "base/base.h"
+#include "expander/emitter.h"
+#include "expander/node.h"
+#include "ir/anf.h"
+#include "ir/device_sync.h"
+#include "ir/dtype.h"
+#include "ir/dtype/number.h"
+#include "ir/named.h"
+#include "ir/tensor.h"
+#include "ir/value.h"
+#include "mindapi/base/shape_vector.h"
+#include "mindapi/base/type_id.h"
+#include "utils/convert_utils_base.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore::expander::bprop {
 NodePtrList Dropout2DBpropExpander(const BpropIRBuilder *ib) {

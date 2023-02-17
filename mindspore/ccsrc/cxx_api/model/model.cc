@@ -14,12 +14,21 @@
  * limitations under the License.
  */
 #include "include/api/model.h"
+
+#include <algorithm>
+#include <iterator>
+
 #include "include/api/context.h"
 #include "cxx_api/model/model_impl.h"
 #include "cxx_api/factory.h"
-#include "include/common/utils/utils.h"
+#include "include/api/cell.h"
+#include "include/api/graph.h"
+#include "ir/device_sync.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
+class TrainCfg;
+
 Status Model::Build(GraphCell graph_cell, const std::shared_ptr<Context> &model_context,
                     const std::shared_ptr<TrainCfg> &) {
   if (graph_cell.GetGraph() == nullptr) {

@@ -16,6 +16,7 @@
 
 #include "common/graph_kernel/inplace_assign_builder.h"
 
+#include <stdint.h>
 #include <algorithm>
 #include <memory>
 #include <utility>
@@ -23,15 +24,26 @@
 #include <string>
 #include <map>
 #include <vector>
+#include <type_traits>
+
 #include "mindspore/core/ops/core_ops.h"
-#include "ir/tensor.h"
 #include "include/common/utils/utils.h"
-#include "include/common/debug/anf_ir_dump.h"
 #include "utils/log_adapter.h"
-#include "kernel/kernel.h"
-#include "kernel/common_utils.h"
 #include "common/graph_kernel/graph_kernel_helper.h"
 #include "common/graph_kernel/core/graph_kernel_utils.h"
+#include "backend/common/session/anf_runtime_algorithm.h"
+#include "include/common/utils/anfalgo.h"
+#include "ir/dtype.h"
+#include "ir/dtype/number.h"
+#include "ir/func_graph.h"
+#include "ir/graph_utils.h"
+#include "ir/kernel_info_dev.h"
+#include "ir/value.h"
+#include "kernel/kernel_build_info.h"
+#include "mindapi/base/shape_vector.h"
+#include "runtime/device/kernel_info.h"
+#include "utils/compact_set.h"
+#include "utils/convert_utils_base.h"
 
 namespace mindspore::graphkernel {
 namespace {

@@ -14,12 +14,22 @@
  * limitations under the License.
  */
 
-#include <cmath>
+#include <stddef.h>
+#include <memory>
+#include <string>
+#include <vector>
+
 #include "abstract/ops/infer_functions.h"
 #include "abstract/param_validator.h"
-#include "abstract/utils.h"
-#include "utils/check_convert_utils.h"
-#include "utils/shape_utils.h"
+#include "abstract/abstract_value.h"
+#include "abstract/dshape.h"
+#include "base/base.h"
+#include "ir/anf.h"
+#include "ir/device_sync.h"
+#include "ir/dtype/number.h"
+#include "ir/primitive.h"
+#include "mindapi/base/shape_vector.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace abstract {

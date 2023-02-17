@@ -15,30 +15,46 @@
  */
 
 #include "runtime/device/kernel_runtime.h"
+
 #include <algorithm>
 #include <functional>
 #include <utility>
 #include <vector>
 #include <set>
 #include <shared_mutex>
-#include "backend/common/optimizer/helper.h"
+#include <cstdint>
+#include <iterator>
+#include <type_traits>
+
 #include "backend/common/session/anf_runtime_algorithm.h"
 #include "backend/common/optimizer/dynamic_shape/dynamic_shape_helper.h"
 #include "include/common/utils/anfalgo.h"
 #include "backend/common/session/kernel_graph.h"
 #include "runtime/device/ms_device_shape_transfer.h"
 #include "runtime/pynative/op_runtime_info.h"
-#include "runtime/device/kernel_runtime_manager.h"
 #include "debug/data_dump/dump_json_parser.h"
-#include "frontend/operator/ops.h"
 #include "ir/value.h"
 #include "utils/ms_context.h"
-#include "utils/ms_utils.h"
-#include "utils/shape_utils.h"
 #include "include/common/utils/utils.h"
-#include "include/common/utils/parallel_context.h"
 #include "include/common/debug/env_config_parser.h"
 #include "kernel/common_utils.h"
+#include "abstract/abstract_value.h"
+#include "include/common/utils/convert_utils.h"
+#include "include/robin_hood.h"
+#include "ir/device_event.h"
+#include "ir/func_graph.h"
+#include "ir/kernel_info_dev.h"
+#include "ir/meta_tensor.h"
+#include "mindapi/base/shape_vector.h"
+#include "ops/base_operator.h"
+#include "ops/core_ops.h"
+#include "runtime/device/auto_mem_offload.h"
+#include "runtime/device/kernel_info.h"
+#include "runtime/device/memory_offload_strategy.h"
+#include "utils/anf_utils.h"
+#include "utils/convert_utils_base.h"
+#include "utils/hash_set.h"
+#include "utils/log_adapter.h"
 
 using mindspore::kernel::Address;
 using mindspore::kernel::AddressPtr;

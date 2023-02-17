@@ -19,6 +19,8 @@
 
 #include <fcntl.h>
 #include <sys/stat.h>
+#include <stddef.h>
+#include <stdint.h>
 #ifndef _MSC_VER
 #include <sys/time.h>
 #endif
@@ -27,6 +29,8 @@
 #include <set>
 #include <map>
 #include <algorithm>
+#include <chrono>
+#include <type_traits>
 
 #include "utils/log_adapter.h"
 #include "ir/dtype/type.h"

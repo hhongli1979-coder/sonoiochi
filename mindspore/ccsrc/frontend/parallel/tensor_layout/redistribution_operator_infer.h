@@ -17,6 +17,7 @@
 #ifndef MINDSPORE_CCSRC_FRONTEND_PARALLEL_TENSOR_LAYOUT_REDISTRIBUTION_OPERATOR_INFER_H_
 #define MINDSPORE_CCSRC_FRONTEND_PARALLEL_TENSOR_LAYOUT_REDISTRIBUTION_OPERATOR_INFER_H_
 
+#include <stdint.h>
 #include <algorithm>
 #include <string>
 #include <utility>
@@ -26,6 +27,13 @@
 #include "frontend/parallel/tensor_layout/construct_operator.h"
 #include "frontend/parallel/tensor_layout/redistribution_layout_transfer.h"
 #include "include/common/utils/convert_utils.h"
+#include "frontend/parallel/auto_parallel/costmodel.h"
+#include "frontend/parallel/device_matrix.h"
+#include "frontend/parallel/status.h"
+#include "frontend/parallel/tensor_layout/arrangement.h"
+#include "frontend/parallel/tensor_layout/map.h"
+#include "frontend/parallel/tensor_layout/tensor_layout.h"
+
 namespace mindspore {
 namespace parallel {
 using DeviceArrangement = Shape;

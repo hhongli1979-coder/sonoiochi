@@ -19,16 +19,25 @@
 #ifndef MINDSPORE_CORE_ABSTRACT_UTILS_H_
 #define MINDSPORE_CORE_ABSTRACT_UTILS_H_
 
+#include <stddef.h>
 #include <vector>
 #include <utility>
 #include <memory>
 #include <string>
 #include <functional>
+#include <numeric>
+
 #include "abstract/abstract_value.h"
 #include "utils/any.h"
 #include "utils/misc.h"
 #include "utils/shape_utils.h"
 #include "mindapi/base/macros.h"
+#include "abstract/dshape.h"
+#include "base/base.h"
+#include "ir/anf.h"
+#include "ir/dtype/monad_type.h"
+#include "mindapi/base/shape_vector.h"
+#include "mindapi/base/type_id.h"
 
 namespace mindspore {
 namespace abstract {

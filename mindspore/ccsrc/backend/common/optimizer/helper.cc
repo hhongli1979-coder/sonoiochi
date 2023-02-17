@@ -15,26 +15,44 @@
  */
 
 #include "backend/common/optimizer/helper.h"
+
 #include <string>
 #include <utility>
 #include <algorithm>
 #include <map>
 #include <set>
 #include <deque>
+#include <cstdint>
+#include <iterator>
+#include <numeric>
+#include <optional>
+
 #include "utils/hash_set.h"
 #include "include/common/utils/utils.h"
 #include "base/base_ref.h"
 #include "backend/common/session/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 #include "mindspore/core/ops/core_ops.h"
-#include "utils/ms_utils.h"
-#include "include/common/utils/convert_utils.h"
 #include "runtime/device/kernel_info.h"
-#include "utils/ms_context.h"
 #include "utils/trace_base.h"
-#include "backend/common/optimizer/const_input_to_attr.h"
 #include "backend/operator/ops_backend_infer_function.h"
-#include "frontend/operator/ops_front_infer_function.h"
+#include "abstract/abstract_value.h"
+#include "abstract/dshape.h"
+#include "abstract/ops/primitive_infer_map.h"
+#include "include/robin_hood.h"
+#include "ir/dtype/number.h"
+#include "ir/dtype/type.h"
+#include "ir/func_graph.h"
+#include "ir/manager.h"
+#include "ir/meta_tensor.h"
+#include "ir/primitive.h"
+#include "ir/scalar.h"
+#include "mindapi/base/shape_vector.h"
+#include "third_party/securec/include/securec.h"
+#include "utils/anf_utils.h"
+#include "utils/compact_set.h"
+#include "utils/convert_utils_base.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace opt {

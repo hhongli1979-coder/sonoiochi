@@ -19,10 +19,24 @@
 #include <string>
 #include <vector>
 #include <unordered_set>
+#include <exception>
+#include <istream>
 
 #include "kernel/oplib/opinfo.h"
 #include "kernel/oplib/oplib.h"
 #include "include/common/utils/anfalgo.h"
+#include "include/common/utils/utils.h"
+#include "ir/anf.h"
+#include "ir/device_sync.h"
+#include "ir/primitive.h"
+#include "ir/scalar.h"
+#include "ir/value.h"
+#include "kernel/oplib/op_info_keys.h"
+#include "ops/base_operator.h"
+#include "ops/core_ops.h"
+#include "utils/anf_utils.h"
+#include "utils/log_adapter.h"
+#include "utils/trace_base.h"
 
 namespace mindspore {
 namespace opt {

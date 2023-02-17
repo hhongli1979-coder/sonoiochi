@@ -15,16 +15,31 @@
  */
 #include "plugin/device/cpu/optimizer/print_value_type.h"
 
+#include <stddef.h>
 #include <memory>
 #include <vector>
 #include <string>
 #include <utility>
 #include <algorithm>
+#include <cstdint>
+#include <iterator>
+#include <type_traits>
+
 #include "backend/common/session/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
-#include "ir/primitive.h"
 #include "include/common/utils/utils.h"
-#include "backend/common/optimizer/helper.h"
+#include "abstract/abstract_value.h"
+#include "abstract/dshape.h"
+#include "base/base_ref.h"
+#include "ir/anf.h"
+#include "ir/func_graph.h"
+#include "ir/graph_utils.h"
+#include "ir/value.h"
+#include "kernel/kernel_build_info.h"
+#include "mindapi/base/shape_vector.h"
+#include "mindapi/base/type_id.h"
+#include "ops/core_ops.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace opt {

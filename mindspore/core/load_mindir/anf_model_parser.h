@@ -17,17 +17,39 @@
 #ifndef MINDSPORE_CORE_LOAD_MINDIR_ANF_MODEL_PARSER_H
 #define MINDSPORE_CORE_LOAD_MINDIR_ANF_MODEL_PARSER_H
 
+#include <stddef.h>
 #include <string>
 #include <map>
 #include <memory>
 #include <vector>
+#include <cstdint>
+
 #include "utils/hash_map.h"
 #include "google/protobuf/io/zero_copy_stream_impl.h"
 #include "ir/func_graph.h"
 #include "proto/mind_ir.pb.h"
 #include "utils/crypto.h"
+#include "abstract/abstract_value.h"
+#include "base/base.h"
+#include "ir/anf.h"
+#include "ir/device_sync.h"
+#include "ir/tensor.h"
+#include "utils/ms_utils.h"
+
+namespace mind_ir {
+class AttributeProto;
+class GraphProto;
+class MapTensorProto;
+class ModelProto;
+class NodeProto;
+class PrimitiveProto;
+class TensorProto;
+class ValueInfoProto;
+}  // namespace mind_ir
 
 namespace mindspore {
+class QuantizationParam;
+
 using int32 = int32_t;
 using int64 = int64_t;
 using uint64 = uint64_t;

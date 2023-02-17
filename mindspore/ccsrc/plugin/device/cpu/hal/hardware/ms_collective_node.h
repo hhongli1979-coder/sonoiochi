@@ -17,11 +17,25 @@
 #ifndef MINDSPORE_CCSRC_RUNTIME_HARDWARE_CPU_MS_COLLECTIVE_NODE_H_
 #define MINDSPORE_CCSRC_RUNTIME_HARDWARE_CPU_MS_COLLECTIVE_NODE_H_
 
+#include <stdint.h>
 #include <memory>
+
 #include "ps/core/ps_worker_node.h"
 #include "distributed/cluster/topology/compute_graph_node.h"
+#include "include/backend/visible.h"
+#include "ps/core/cluster_config.h"
+#include "ps/core/node.h"
+#include "ps/ps_context.h"
 
 namespace mindspore {
+namespace distributed {
+namespace cluster {
+namespace topology {
+class ComputeGraphNode;
+}  // namespace topology
+}  // namespace cluster
+}  // namespace distributed
+
 namespace ps {
 namespace core {
 class BACKEND_EXPORT CollectiveNode : public PSWorkerNode {

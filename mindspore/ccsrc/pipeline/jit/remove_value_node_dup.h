@@ -18,11 +18,15 @@
 #define MINDSPORE_CCSRC_PIPELINE_JIT_REMOVE_VALUE_NODE_DUP_H_
 
 #include <vector>
+#include <cstddef>
+
 #include "utils/hash_map.h"
 #include "base/base.h"
 #include "ir/manager.h"
 
 namespace mindspore {
+class FuncGraphManager;
+
 namespace pipeline {
 using HashCache = mindspore::HashMap<std::size_t, std::vector<AnfNodePtr>>;
 using HashValue = mindspore::HashMap<AnfNodePtr, std::size_t>;

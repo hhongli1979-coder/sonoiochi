@@ -17,15 +17,18 @@
 #include <algorithm>
 #include <chrono>
 #include <cstdio>
-#include <ctime>
 #include <memory>
-#include <string>
 #include <vector>
 #include <map>
+#include <type_traits>
+#include <utility>
+
 #include "utils/hash_map.h"
 #include "backend/common/somas/somas_solver_alg.h"
 #include "backend/common/somas/somas_solver_core.h"
 #include "backend/common/somas/somas_solver_pre.h"
+#include "include/robin_hood.h"
+#include "utils/log_adapter.h"
 
 using mindspore::HashMap;
 using std::sort;

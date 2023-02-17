@@ -17,9 +17,13 @@
 #include "include/common/duplex_pipe.h"
 
 #include <sys/wait.h>
+#include <errno.h>
+#include <unistd.h>
 #include <iostream>
 #include <vector>
 #include <algorithm>
+#include <iterator>
+
 #include "utils/convert_utils_base.h"
 
 namespace mindspore {

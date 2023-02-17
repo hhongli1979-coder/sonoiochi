@@ -22,10 +22,15 @@
 #include <vector>
 #include <utility>
 #include <map>
+#include <cstddef>
+
 #include "utils/hash_map.h"
 #include "ir/anf.h"
 #include "ir/manager.h"
 #include "include/common/visible.h"
+#include "base/base.h"
+#include "utils/hash_set.h"
+#include "utils/ordered_map.h"
 
 namespace mindspore {
 /* namespace to support opt */

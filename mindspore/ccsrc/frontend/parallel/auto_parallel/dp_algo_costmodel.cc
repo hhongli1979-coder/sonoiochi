@@ -16,9 +16,15 @@
 
 #include "frontend/parallel/auto_parallel/dp_algo_costmodel.h"
 
+#include <stddef.h>
 #include <memory>
 #include <utility>
 #include <vector>
+
+#include "frontend/parallel/auto_parallel/costmodel.h"
+#include "frontend/parallel/costmodel_context.h"
+#include "frontend/parallel/ops_info/operator_info.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace parallel {

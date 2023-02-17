@@ -15,6 +15,7 @@
  */
 #ifndef MINDSPORE_CCSRC_RUNTIME_DEVICE_MS_DEVICE_SHAPE_TRANSFER_H_
 #define MINDSPORE_CCSRC_RUNTIME_DEVICE_MS_DEVICE_SHAPE_TRANSFER_H_
+#include <stddef.h>
 #include <algorithm>
 #include <functional>
 #include <map>
@@ -25,6 +26,9 @@
 #include <vector>
 #include <numeric>
 #include <optional>
+#include <cstdint>
+#include <iterator>
+
 #include "kernel/oplib/oplib.h"
 #include "ir/dtype.h"
 #include "kernel/kernel.h"
@@ -39,6 +43,11 @@
 #include "utils/log_adapter.h"
 #include "include/common/utils/utils.h"
 #include "include/backend/visible.h"
+#include "base/base.h"
+#include "ir/anf.h"
+#include "ir/device_sync.h"
+#include "ir/kernel_info_dev.h"
+#include "mindapi/base/type_id.h"
 
 namespace mindspore {
 namespace trans {

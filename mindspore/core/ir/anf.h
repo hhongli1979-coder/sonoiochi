@@ -26,6 +26,10 @@
 #include <utility>
 #include <set>
 #include <bitset>
+#include <cstdint>
+#include <cstdio>
+#include <iostream>
+#include <type_traits>
 
 #include "utils/hash_map.h"
 #include "utils/hash_set.h"
@@ -40,6 +44,10 @@
 #include "utils/hashing.h"
 #include "utils/ms_utils.h"
 #include "utils/os.h"
+#include "include/robin_hood.h"
+#include "mindapi/base/macros.h"
+#include "utils/log_adapter.h"
+#include "utils/ordered_set.h"
 
 // A MindSpore ANF IR defined here.
 // with BNF followed:
@@ -62,35 +70,41 @@ using NodeDebugInfoSet = std::set<NodeDebugInfoPtr, DebugInfoCompare>;
 using SeenNum = uint32_t;
 
 class Value;
+
 using ValuePtr = std::shared_ptr<Value>;
 using ValuePtrList = std::vector<ValuePtr>;
 
 class ValueNode;
+
 using ValueNodePtr = std::shared_ptr<ValueNode>;
 
 class CNode;
+
 using CNodePtr = std::shared_ptr<CNode>;
 using CNodePtrList = std::vector<CNodePtr>;
 using CNodeWeakPtr = std::weak_ptr<CNode>;
 
 class FuncGraph;
+
 using FuncGraphSet = OrderedSet<FuncGraphPtr>;
 using FuncGraphVector = std::vector<FuncGraphPtr>;
 
 class Primitive;
+
 using PrimitivePtr = std::shared_ptr<Primitive>;
 struct PrimitiveHasher;
 struct PrimitiveEqual;
+
 using PrimitiveSet = mindspore::HashSet<PrimitivePtr, PrimitiveHasher, PrimitiveEqual>;
 
 class BaseRef;
-
 class Var;
+
 using VarPtr = std::shared_ptr<Var>;
 
 class AnfIrVisitor;
-
 class ParamInfo;
+
 using ParamInfoPtr = std::shared_ptr<ParamInfo>;
 
 // AnfNode is the basic class of the IR definition derived from Base.

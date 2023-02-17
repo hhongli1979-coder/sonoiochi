@@ -16,6 +16,8 @@
 #ifndef MINDSPORE_CCSRC_BACKEND_SESSION_KERNEL_GRAPH_H
 #define MINDSPORE_CCSRC_BACKEND_SESSION_KERNEL_GRAPH_H
 
+#include <stddef.h>
+#include <stdint.h>
 #include <vector>
 #include <memory>
 #include <utility>
@@ -25,6 +27,7 @@
 #include <set>
 #include <stack>
 #include <atomic>
+
 #include "utils/hash_map.h"
 #include "utils/hash_set.h"
 #include "ir/func_graph.h"
@@ -33,6 +36,13 @@
 #include "include/common/utils/contract.h"
 #include "runtime/device/kernel_info.h"
 #include "include/backend/visible.h"
+#include "base/base.h"
+#include "base/base_ref.h"
+#include "include/robin_hood.h"
+#include "ir/device_sync.h"
+#include "ir/tensor.h"
+#include "ops/base_operator.h"
+#include "runtime/hardware/device_type.h"
 
 namespace mindspore {
 namespace session {

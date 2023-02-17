@@ -15,6 +15,7 @@
  */
 #ifndef MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_KERNEL_H_
 #define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_KERNEL_H_
+#include <stddef.h>
 #include <vector>
 #include <string>
 #include <memory>
@@ -22,6 +23,10 @@
 #include <set>
 #include <optional>
 #include <variant>
+#include <algorithm>
+#include <cstdint>
+#include <ostream>
+
 #include "nlohmann/json.hpp"
 #include "ir/anf.h"
 #include "ir/dtype.h"
@@ -33,6 +38,13 @@
 #include "abstract/ops/primitive_infer_map.h"
 #include "include/api/format.h"
 #include "include/backend/visible.h"
+#include "abstract/abstract_value.h"
+#include "base/base.h"
+#include "ir/device_sync.h"
+#include "mindapi/base/format.h"
+#include "mindapi/base/shape_vector.h"
+#include "mindapi/base/type_id.h"
+#include "nlohmann/json_fwd.hpp"
 
 #ifdef _MSC_VER
 #undef OPAQUE
@@ -43,6 +55,11 @@
 #endif
 
 namespace mindspore {
+class UserData;
+namespace ops {
+class BaseOperator;
+}  // namespace ops
+
 enum KernelType : int {
   UNKNOWN_KERNEL_TYPE = 0,
   AKG_KERNEL,
@@ -228,6 +245,7 @@ using TensorInfoPtr = std::shared_ptr<TensorInfo>;
 using BaseOperatorPtr = std::shared_ptr<ops::BaseOperator>;
 
 class KernelAttr;
+
 // we extend KernelTensor to represent tensor/map_tensor/list/tuple/scalar data type.
 class BACKEND_EXPORT KernelTensor {
  public:

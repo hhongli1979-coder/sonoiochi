@@ -16,15 +16,13 @@
 
 #include "common/graph_kernel/adapter/graph_kernel_expander_with_py.h"
 
-#include <string>
-#include <utility>
 #include <vector>
-#include <map>
-#include <algorithm>
 
 #include "utils/ms_context.h"
 #include "common/graph_kernel/graph_kernel_flags.h"
 #include "common/graph_kernel/core/graph_kernel_utils.h"
+#include "ops/core_ops.h"
+
 namespace mindspore::graphkernel {
 std::vector<PrimitivePtr> GraphKernelExpanderWithPy::GetExpanderOps() {
   std::vector<OpWithLevel> expand_ops_with_level = {

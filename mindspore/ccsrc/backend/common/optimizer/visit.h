@@ -25,9 +25,13 @@
 #include "utils/hash_map.h"
 #include "base/base.h"
 #include "base/base_ref.h"
+#include "ir/anf.h"
 
 // namespace to support utils definition
 namespace mindspore {
+class BaseRef;
+class VectorRef;
+
 class Visitor {
  public:
   Visitor() {}

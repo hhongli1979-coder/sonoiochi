@@ -24,12 +24,22 @@
 #include <memory>
 #include <vector>
 #include <algorithm>
+#include <cstddef>
+#include <ostream>
 
 #include "ir/dtype.h"
 #include "ir/anf.h"
 #include "ir/func_graph.h"
 #include "ir/signature.h"
 #include "abstract/abstract_value.h"
+#include "base/base.h"
+#include "ir/device_sync.h"
+#include "ir/dtype/type.h"
+#include "ir/func_graph_base.h"
+#include "mindapi/base/macros.h"
+#include "utils/info.h"
+#include "utils/log_adapter.h"
+#include "utils/trace_info.h"
 
 namespace mindspore {
 // namespace to support intermediate representation definition

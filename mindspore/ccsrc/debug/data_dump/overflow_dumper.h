@@ -20,6 +20,10 @@
 #include <string>
 #include <map>
 
+#include "include/backend/visible.h"
+#include "ir/anf.h"
+#include "ir/device_sync.h"
+
 #ifndef ENABLE_SECURITY
 #include "include/common/utils/anfalgo.h"
 #include "mindspore/ccsrc/kernel/kernel.h"

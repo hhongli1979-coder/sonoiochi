@@ -16,14 +16,20 @@
 #ifndef PARALLEL_AUTO_PARALLEL_OPERATOR_COSTMODEL_H_
 #define PARALLEL_AUTO_PARALLEL_OPERATOR_COSTMODEL_H_
 
+#include <stddef.h>
 #include <memory>
 #include <vector>
 #include <map>
+#include <cstdint>
+
 #include "frontend/parallel/device_manager.h"
 #include "frontend/parallel/tensor_layout/tensor_info.h"
+#include "frontend/parallel/device_matrix.h"
 
 namespace mindspore {
 namespace parallel {
+class TensorInfo;
+
 constexpr size_t MAXIMUM_INPUT_NUMBER = 100;
 constexpr size_t DEFAULT_DATA_TYPE_LENGTH = 4;
 constexpr double DROPOUT_COST_RATE = 1.125;  // the DropoutGenMask need 12.5% memory
@@ -33,6 +39,7 @@ constexpr size_t GATHERV2_COST_WEIGHT2 = 2;
 constexpr size_t GATHERV2_COST_WEIGHT3 = 6;
 
 class OperatorCost;
+
 using OperatorCostPtr = std::shared_ptr<OperatorCost>;
 
 template <typename T>

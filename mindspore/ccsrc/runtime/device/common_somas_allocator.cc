@@ -15,10 +15,18 @@
  */
 
 #include "runtime/device/common_somas_allocator.h"
+
 #include <utility>
 #include <string>
-#include "backend/common/optimizer/helper.h"
+#include <vector>
+
 #include "utils/ms_context.h"
+#include "backend/common/session/kernel_graph.h"
+#include "backend/common/somas/somas.h"
+#include "ir/anf.h"
+#include "ir/kernel_info_dev.h"
+#include "runtime/device/kernel_info.h"
+#include "runtime/hardware/device_type.h"
 #ifdef ENABLE_DUMP_IR
 #include "debug/rdr/string_recorder.h"
 #endif

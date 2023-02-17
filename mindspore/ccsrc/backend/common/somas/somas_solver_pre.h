@@ -26,8 +26,17 @@
 #include <stack>
 #include <vector>
 #include <climits>
+#include <cstdint>
+
 #include "utils/hash_map.h"
 #include "backend/common/session/kernel_graph.h"
+#include "utils/log_adapter.h"
+
+namespace mindspore {
+namespace session {
+class KernelGraph;
+}  // namespace session
+}  // namespace mindspore
 
 using mindspore::HashMap;
 using std::vector;

@@ -16,10 +16,14 @@
 #ifndef MINDSPORE_CCSRC_BACKEND_OPTIMIZER_GRAPH_KERNEL_SPLIT_MODEL_FUSE_PATTERN_H_
 #define MINDSPORE_CCSRC_BACKEND_OPTIMIZER_GRAPH_KERNEL_SPLIT_MODEL_FUSE_PATTERN_H_
 
+#include <stddef.h>
 #include <string>
 #include <vector>
 #include <memory>
+
 #include "common/graph_kernel/split_model/area.h"
+#include "ir/device_sync.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore::graphkernel::inner {
 class CircleChecker {

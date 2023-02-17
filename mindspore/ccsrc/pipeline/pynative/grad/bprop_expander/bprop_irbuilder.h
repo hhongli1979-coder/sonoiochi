@@ -16,15 +16,27 @@
 #ifndef MINDSPORE_CCSRC_PIPELINE_PYNATIVE_GRAD_BPROP_EXPANDER_BPROP_IRBUILDER_H_
 #define MINDSPORE_CCSRC_PIPELINE_PYNATIVE_GRAD_BPROP_EXPANDER_BPROP_IRBUILDER_H_
 
+#include <stddef.h>
+#include <stdint.h>
 #include <memory>
 #include <vector>
 #include <string>
 #include <map>
 #include <functional>
+#include <initializer_list>
 
 #include "expander/node.h"
 #include "expander/emitter.h"
 #include "utils/hash_map.h"
+#include "base/base.h"
+#include "expander/infer.h"
+#include "include/robin_hood.h"
+#include "ir/anf.h"
+#include "ir/device_sync.h"
+#include "ir/dtype/type.h"
+#include "ir/scope.h"
+#include "mindapi/base/shape_vector.h"
+#include "mindapi/base/type_id.h"
 
 namespace mindspore {
 namespace expander {

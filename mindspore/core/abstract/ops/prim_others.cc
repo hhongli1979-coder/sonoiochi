@@ -14,11 +14,16 @@
  * limitations under the License.
  */
 
+#include <stddef.h>
+#include <stdint.h>
 #include <string>
+#include <algorithm>
+#include <iterator>
+#include <memory>
+#include <vector>
 
 #include "ir/dtype.h"
 #include "utils/log_adapter.h"
-#include "utils/ms_utils.h"
 #include "abstract/param_validator.h"
 #include "abstract/ops/infer_functions.h"
 #include "abstract/utils.h"
@@ -31,7 +36,21 @@
 #include "ops/mul.h"
 #include "ops/sub.h"
 #include "ops/square.h"
-#include "ops/assign.h"
+#include "abstract/abstract_value.h"
+#include "abstract/dshape.h"
+#include "base/base.h"
+#include "ir/anf.h"
+#include "ir/device_sync.h"
+#include "ir/dtype/number.h"
+#include "ir/dtype/type.h"
+#include "ir/primitive.h"
+#include "ir/scalar.h"
+#include "ir/tensor.h"
+#include "ir/value.h"
+#include "mindapi/base/shape_vector.h"
+#include "mindapi/base/type_id.h"
+#include "ops/base_operator.h"
+#include "utils/convert_utils_base.h"
 
 namespace {
 constexpr auto kRankSize = "rank_size";

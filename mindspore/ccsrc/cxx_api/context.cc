@@ -14,12 +14,14 @@
  * limitations under the License.
  */
 #include "include/api/context.h"
+
 #include <any>
 #include <map>
-#include <type_traits>
-#include "cxx_api/factory.h"
+#include <cstdint>
+
 #include "cxx_api/any_utils.h"
 #include "utils/log_adapter.h"
+#include "ir/device_sync.h"
 
 constexpr auto kModelOptionCpuEnableFP16 = "mindspore.option.cpu.enable_fp16";
 constexpr auto kModelOptionGPUEnableFP16 = "mindspore.option.gpu.enable_fp16";

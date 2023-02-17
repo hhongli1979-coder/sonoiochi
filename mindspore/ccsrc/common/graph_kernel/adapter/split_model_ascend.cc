@@ -14,9 +14,23 @@
  * limitations under the License.
  */
 #include "common/graph_kernel/adapter/split_model_ascend.h"
+
+#include <stddef.h>
+#include <stdint.h>
 #include <memory>
 #include <string>
+#include <utility>
+#include <vector>
+
 #include "utils/ms_context.h"
+#include "common/graph_kernel/model/node.h"
+#include "common/graph_kernel/split_model/fuse_pattern.h"
+#include "common/graph_kernel/split_model/split_model_factory.h"
+#include "include/common/utils/utils.h"
+#include "include/robin_hood.h"
+#include "ir/anf.h"
+#include "ir/device_sync.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore::graphkernel::inner {
 namespace ascend {

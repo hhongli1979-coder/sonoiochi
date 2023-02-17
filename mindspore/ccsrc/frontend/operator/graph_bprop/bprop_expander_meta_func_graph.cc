@@ -14,10 +14,6 @@
  * limitations under the License.
  */
 #include "frontend/operator/graph_bprop/bprop_expander_meta_func_graph.h"
-#include "frontend/operator/graph_bprop/utils.h"
-#include "frontend/operator/graph_bprop/ops_utils.h"
-#include "include/common/utils/utils.h"
-#include "pipeline/pynative/grad/bprop_expander/bprop.h"
 
 namespace mindspore {
 namespace graph_bprop {

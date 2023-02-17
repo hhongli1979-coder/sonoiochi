@@ -25,15 +25,26 @@
 #include <type_traits>
 #include <map>
 #include <vector>
+#include <atomic>
+#include <iterator>
+#include <ostream>
+
 #include "mindapi/base/type_id.h"
 #include "abstract/utils.h"
 #include "abstract/abstract_value.h"
 #include "base/complex_storage.h"
 #include "utils/log_adapter.h"
-#include "mindspore/ccsrc/include/common/utils/convert_utils.h"
 #include "utils/ms_utils_secure.h"
 #include "utils/shape_utils.h"
 #include "utils/ordered_set.h"
+#include "ir/dtype.h"
+#include "ir/dtype/number.h"
+#include "ir/dtype/type.h"
+#include "ir/param_info.h"
+#include "ir/value.h"
+#include "third_party/securec/include/securec.h"
+#include "utils/convert_utils_base.h"
+#include "utils/overload.h"
 
 namespace mindspore {
 namespace tensor {

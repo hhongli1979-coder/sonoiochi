@@ -19,7 +19,11 @@
 #include <memory>
 #include <string>
 #include <vector>
+
 #include "backend/common/optimizer/optimizer.h"
+#include "backend/common/optimizer/pass.h"
+#include "base/base.h"
+#include "include/backend/visible.h"
 
 namespace mindspore {
 namespace opt {

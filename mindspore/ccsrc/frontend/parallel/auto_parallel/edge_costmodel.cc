@@ -16,14 +16,21 @@
 
 #include "frontend/parallel/auto_parallel/edge_costmodel.h"
 
+#include <stddef.h>
 #include <algorithm>
 #include <functional>
-#include <iterator>
 #include <utility>
+
 #include "frontend/parallel/auto_parallel/costmodel.h"
-#include "frontend/parallel/auto_parallel/graph_costmodel.h"
 #include "frontend/parallel/tensor_layout/tensor_redistribution.h"
 #include "frontend/parallel/ops_info/reshape_info.h"
+#include "frontend/parallel/costmodel_context.h"
+#include "frontend/parallel/device_matrix.h"
+#include "frontend/parallel/tensor_layout/tensor_layout.h"
+#include "ir/anf.h"
+#include "ir/dtype/type.h"
+#include "mindapi/base/type_id.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace parallel {

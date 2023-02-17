@@ -19,8 +19,12 @@
 
 #include <vector>
 #include <string>
+
 #include "backend/common/optimizer/optimizer.h"
 #include "backend/common/session/kernel_graph.h"
+#include "backend/common/optimizer/pass.h"
+#include "base/base.h"
+#include "ops/base_operator.h"
 
 namespace mindspore::graphkernel {
 class DecreaseComputePrecision : public opt::Pass {

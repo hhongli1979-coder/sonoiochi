@@ -17,12 +17,16 @@
 #ifndef MINDSPORE_CCSRC_BACKEND_COMMON_SOMAS_SOMAS_TENSOR_H
 #define MINDSPORE_CCSRC_BACKEND_COMMON_SOMAS_SOMAS_TENSOR_H
 
+#include <stddef.h>
 #include <memory>
 #include <set>
 #include <vector>
 #include <string>
+
 #include "utils/hash_map.h"
 #include "backend/common/somas/somas_solver_pre.h"
+#include "include/backend/visible.h"
+#include "ir/device_sync.h"
 
 namespace mindspore {
 namespace somas {

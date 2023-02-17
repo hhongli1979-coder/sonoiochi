@@ -17,11 +17,17 @@
 #ifndef MINDSPORE_MINDSPORE_CCSRC_DEBUG_DATA_DUMP_CPU_E_2_E_DUMP_H_
 #define MINDSPORE_MINDSPORE_CCSRC_DEBUG_DATA_DUMP_CPU_E_2_E_DUMP_H_
 
+#include <stddef.h>
+#include <stdint.h>
 #include <map>
 #include <string>
 
 #include "debug/data_dump/dump_json_parser.h"
 #include "debug/data_dump/dump_utils.h"
+#include "backend/common/session/kernel_graph.h"
+#include "base/base.h"
+#include "ir/anf.h"
+#include "ir/device_sync.h"
 
 namespace mindspore {
 class CPUE2eDump {

@@ -14,12 +14,13 @@
  * limitations under the License.
  */
 #include "plugin/device/cpu/hal/profiler/cpu_data_saver.h"
-#include <fstream>
-#include <numeric>
+
+#include <stdint.h>
+#include <cctype>
+
 #include "utils/log_adapter.h"
 #include "utils/ms_utils.h"
 #include "utils/ms_context.h"
-#include "mindspore/core/utils/file_utils.h"
 
 namespace mindspore {
 namespace profiler {

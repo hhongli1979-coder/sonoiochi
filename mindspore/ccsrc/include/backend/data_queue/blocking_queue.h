@@ -17,6 +17,8 @@
 #ifndef MINDSPORE_CCSRC_INCLUDE_BACKEND_DATA_QUEUE_BLOCKING_QUEUE_H
 #define MINDSPORE_CCSRC_INCLUDE_BACKEND_DATA_QUEUE_BLOCKING_QUEUE_H
 
+#include <stddef.h>
+#include <stdint.h>
 #include <iostream>
 #include <memory>
 #include <mutex>
@@ -24,7 +26,10 @@
 #include <vector>
 #include <condition_variable>
 #include <functional>
+
 #include "include/backend/data_queue/data_queue.h"
+#include "include/backend/visible.h"
+
 namespace mindspore {
 namespace device {
 class BACKEND_EXPORT BlockingQueue {

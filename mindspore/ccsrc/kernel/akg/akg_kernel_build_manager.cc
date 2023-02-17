@@ -15,9 +15,15 @@
  */
 
 #include "kernel/akg/akg_kernel_build_manager.h"
+
 #include <memory>
+
+#include "utils/log_adapter.h"
+
 namespace mindspore {
 namespace kernel {
+class AkgKernelBuilder;
+
 AkgKernelBuildManager &AkgKernelBuildManager::Instance() {
   static AkgKernelBuildManager instance{};
   return instance;

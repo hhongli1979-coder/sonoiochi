@@ -15,11 +15,19 @@
  */
 #include "backend/common/pass/dropout_gen_mask_fusion.h"
 
+#include <stddef.h>
 #include <memory>
+#include <cstdint>
+#include <utility>
 
 #include "ir/graph_utils.h"
 #include "include/common/utils/utils.h"
 #include "include/common/utils/parallel_context.h"
+#include "include/robin_hood.h"
+#include "ir/func_graph.h"
+#include "ops/core_ops.h"
+#include "utils/compact_set.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace opt {

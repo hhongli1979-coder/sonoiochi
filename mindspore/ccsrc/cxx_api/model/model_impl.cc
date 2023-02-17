@@ -14,10 +14,21 @@
  * limitations under the License.
  */
 #include "cxx_api/model/model_impl.h"
+
+#include <stddef.h>
 #include <string>
+#include <cstdint>
+
 #include "cxx_api/dlutils.h"
+#include "include/api/cell.h"
+#include "ir/device_sync.h"
+#include "third_party/securec/include/securec.h"
 
 namespace mindspore {
+namespace dataset {
+class Execute;
+}  // namespace dataset
+
 Status ModelImpl::Predict(const std::vector<MSTensor> &inputs, std::vector<MSTensor> *outputs) {
   MS_EXCEPTION_IF_NULL(outputs);
   if (graph_ == nullptr) {

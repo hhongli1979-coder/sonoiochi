@@ -18,6 +18,8 @@
 #include <vector>
 #include <set>
 #include <memory>
+#include <algorithm>
+#include <cstdint>
 
 #include "utils/hash_map.h"
 #include "ir/graph_utils.h"
@@ -28,6 +30,23 @@
 #include "kernel/kernel_build_info.h"
 #include "backend/common/optimizer/helper.h"
 #include "include/common/utils/parallel_context.h"
+#include "abstract/abstract_value.h"
+#include "backend/common/session/kernel_graph.h"
+#include "include/robin_hood.h"
+#include "ir/dtype.h"
+#include "ir/dtype/type.h"
+#include "ir/func_graph.h"
+#include "ir/manager.h"
+#include "ir/primitive.h"
+#include "ir/scalar.h"
+#include "ir/value.h"
+#include "mindapi/base/shape_vector.h"
+#include "mindapi/base/type_id.h"
+#include "utils/compact_set.h"
+#include "utils/convert_utils_base.h"
+#include "utils/info.h"
+#include "utils/log_adapter.h"
+#include "utils/trace_info.h"
 
 namespace mindspore {
 namespace opt {

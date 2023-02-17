@@ -14,11 +14,12 @@
  * limitations under the License.
  */
 
-#include <memory>
 #include <vector>
 
 #include "common/graph_kernel/expanders/op_desc_registry.h"
-#include "ir/dtype.h"
+#include "common/graph_kernel/expanders/utils.h"
+#include "common/graph_kernel/model/graph_builder.h"
+#include "common/graph_kernel/model/node.h"
 
 namespace mindspore::graphkernel::expanders {
 class Square : public OpDesc {

@@ -14,12 +14,25 @@
  * limitations under the License.
  */
 #include "common/mem_reuse/mem_reuse.h"
+
 #include <algorithm>
 #include <memory>
 #include <utility>
+#include <iterator>
+#include <string>
+
 #include "common/graph_kernel/graph_kernel_flags.h"
 #include "common/mem_reuse/mem_reuse_checker.h"
 #include "backend/common/optimizer/helper.h"
+#include "backend/common/session/anf_runtime_algorithm.h"
+#include "include/common/utils/anfalgo.h"
+#include "include/robin_hood.h"
+#include "ir/device_sync.h"
+#include "kernel/kernel.h"
+#include "ops/base_operator.h"
+#include "ops/core_ops.h"
+#include "utils/anf_utils.h"
+#include "utils/convert_utils_base.h"
 
 namespace mindspore {
 namespace memreuse {

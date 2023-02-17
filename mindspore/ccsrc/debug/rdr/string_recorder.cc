@@ -14,10 +14,12 @@
  * limitations under the License.
  */
 #include "debug/rdr/string_recorder.h"
-#include <sys/stat.h>
+
+#include <fcntl.h>
 #include <fstream>
 #include <utility>
-#include "include/common/utils/utils.h"
+#include <optional>
+
 #include "mindspore/core/utils/log_adapter.h"
 #include "include/common/debug/rdr/recorder_manager.h"
 #include "mindspore/core/utils/file_utils.h"

@@ -14,8 +14,11 @@
  * limitations under the License.
  */
 
+#include <memory>
+
 #include "ir/dtype/type.h"
 #include "abstract/abstract_value.h"
+#include "base/base.h"
 
 namespace mindspore {
 abstract::AbstractBasePtr Type::ToAbstract() {

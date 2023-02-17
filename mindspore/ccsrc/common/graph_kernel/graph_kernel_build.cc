@@ -16,18 +16,32 @@
 #ifdef ENABLE_AKG
 #include "common/graph_kernel/graph_kernel_build.h"
 
-#include <fstream>
+#include <stddef.h>
 #include <utility>
 #include <string>
 #include <map>
 #include <unordered_set>
+#include <sstream>
+#include <type_traits>
+
 #include "include/common/utils/anfalgo.h"
 #include "backend/common/session/anf_runtime_algorithm.h"
 #include "kernel/akg/akg_kernel_json_generator.h"
-#include "common/graph_kernel/graph_kernel_helper.h"
 #include "common/graph_kernel/graph_kernel_flags.h"
-#include "common/graph_kernel/core/graph_kernel_utils.h"
 #include "kernel/akg/akg_kernel_build_manager.h"
+#include "common/graph_kernel/core/graph_kernel_callback.h"
+#include "include/common/utils/utils.h"
+#include "ir/anf.h"
+#include "ir/func_graph.h"
+#include "ir/graph_utils.h"
+#include "ir/manager.h"
+#include "kernel/common_utils.h"
+#include "nlohmann/json.hpp"
+#include "ops/core_ops.h"
+#include "utils/anf_utils.h"
+#include "utils/hash_map.h"
+#include "utils/log_adapter.h"
+#include "utils/ms_context.h"
 
 namespace mindspore::graphkernel {
 namespace {

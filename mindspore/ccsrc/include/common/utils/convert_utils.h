@@ -16,12 +16,15 @@
 #ifndef MINDSPORE_CCSRC_INCLUDE_COMMON_UTILS_CONVERT_UTILS_H_
 #define MINDSPORE_CCSRC_INCLUDE_COMMON_UTILS_CONVERT_UTILS_H_
 
+#include <stdint.h>
 #include <limits>
 #include <memory>
 #include <utility>
 #include <stack>
 #include <string>
 #include <vector>
+#include <cstddef>
+#include <functional>
 
 #include "utils/hash_map.h"
 #include "utils/hash_set.h"
@@ -33,8 +36,17 @@
 #include "ir/anf.h"
 #include "ir/func_graph.h"
 #include "include/common/visible.h"
+#include "abstract/dshape.h"
+#include "ir/meta_tensor.h"
+#include "ir/scalar.h"
+#include "ir/tensor.h"
+#include "ir/value.h"
+#include "mindapi/base/shape_vector.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
+class BaseRef;
+
 namespace tensor {
 class Tensor;
 }  // namespace tensor

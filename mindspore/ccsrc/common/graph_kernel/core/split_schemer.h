@@ -15,13 +15,16 @@
  */
 #ifndef MINDSPORE_CCSRC_COMMON_GRAPH_KERNEL_CORE_SPLIT_SCHEMER_H_
 #define MINDSPORE_CCSRC_COMMON_GRAPH_KERNEL_CORE_SPLIT_SCHEMER_H_
+#include <stddef.h>
 #include <map>
 #include <memory>
 #include <string>
 #include <vector>
+
 #include "ir/anf.h"
 #include "ir/func_graph.h"
 #include "utils/hash_map.h"
+#include "base/base.h"
 
 namespace mindspore::graphkernel {
 class SplitSchemer {

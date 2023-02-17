@@ -20,9 +20,15 @@
 #include <memory>
 #include <utility>
 #include <vector>
+#include <string>
+
 #include "frontend/parallel/auto_parallel/edge_costmodel.h"
 #include "frontend/parallel/auto_parallel/graph_costmodel.h"
 #include "ir/value.h"
+#include "base/base.h"
+#include "frontend/parallel/graph_util/node_info.h"
+#include "frontend/parallel/status.h"
+#include "ir/device_sync.h"
 
 namespace mindspore {
 namespace parallel {

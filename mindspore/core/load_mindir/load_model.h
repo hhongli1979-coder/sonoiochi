@@ -16,6 +16,7 @@
 #ifndef MINDSPORE_CORE_LOAD_MODEL_H
 #define MINDSPORE_CORE_LOAD_MODEL_H
 
+#include <stddef.h>
 #include <map>
 #include <vector>
 #include <string>
@@ -24,6 +25,15 @@
 #include "ir/func_graph.h"
 #include "load_mindir/anf_model_parser.h"
 #include "proto/mind_ir.pb.h"
+#include "base/base.h"
+#include "ir/anf.h"
+#include "ir/device_sync.h"
+#include "mindapi/base/macros.h"
+
+namespace mind_ir {
+class GraphProto;
+class ModelProto;
+}  // namespace mind_ir
 
 namespace mindspore {
 class MS_CORE_API MindIRLoader {

@@ -15,8 +15,19 @@
  */
 
 #include "backend/common/session/single_kernel_graph.h"
+
+#include <stddef.h>
+
 #include "utils/trace_base.h"
 #include "include/common/utils/anfalgo.h"
+#include "backend/common/session/kernel_graph.h"
+#include "base/base.h"
+#include "include/common/utils/utils.h"
+#include "ir/anf.h"
+#include "ir/primitive.h"
+#include "ir/tensor.h"
+#include "ops/base_operator.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace session {

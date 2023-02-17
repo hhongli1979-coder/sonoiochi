@@ -17,8 +17,13 @@
 #include "backend/common/somas/somas_solver_alg.h"
 
 #include <algorithm>
-#include <stack>
 #include <utility>
+#include <chrono>
+#include <type_traits>
+
+#include "include/robin_hood.h"
+#include "utils/convert_utils_base.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace somas {

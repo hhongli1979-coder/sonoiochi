@@ -24,13 +24,18 @@
 #include <vector>
 #include <utility>
 #include <unordered_map>
+#include <cstddef>
 
 #include "mindapi/base/macros.h"
 #include "utils/hashing.h"
 #include "ir/func_graph.h"
 #include "abstract/abstract_value.h"
+#include "base/base.h"
+#include "ir/device_sync.h"
 
 namespace mindspore {
+class FuncGraph;
+
 namespace abstract {
 //
 // AnalysisContext represents the context that a func graph is called.

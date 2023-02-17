@@ -22,6 +22,8 @@
 #include "utils/hash_map.h"
 #include "common/graph_kernel/model/op_node.h"
 #include "include/backend/visible.h"
+#include "include/robin_hood.h"
+#include "ir/device_sync.h"
 
 namespace mindspore::graphkernel::inner {
 using CreatorFunc = std::function<PrimOpPtr(const std::string &)>;

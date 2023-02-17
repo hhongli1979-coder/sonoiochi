@@ -16,10 +16,19 @@
 
 #include "frontend/parallel/auto_parallel/operator_costmodel.h"
 
+#include <stdint.h>
 #include <algorithm>
-#include <random>
+#include <string>
+
 #include "frontend/parallel/device_matrix.h"
 #include "frontend/parallel/tensor_layout/tensor_redistribution.h"
+#include "frontend/parallel/device_manager.h"
+#include "frontend/parallel/ops_info/ops_utils.h"
+#include "frontend/parallel/status.h"
+#include "frontend/parallel/tensor_layout/tensor_info.h"
+#include "ir/device_sync.h"
+#include "utils/convert_utils_base.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace parallel {

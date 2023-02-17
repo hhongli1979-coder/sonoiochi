@@ -22,6 +22,8 @@
 
 #include "backend/common/optimizer/pass.h"
 #include "include/backend/visible.h"
+#include "base/base.h"
+#include "ir/device_sync.h"
 
 namespace mindspore {
 namespace opt {

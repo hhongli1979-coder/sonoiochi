@@ -17,11 +17,14 @@
 #ifndef MINDSPORE_CCSRC_BACKEND_SESSION_KERNEL_BUILD_CLIENT_H_
 #define MINDSPORE_CCSRC_BACKEND_SESSION_KERNEL_BUILD_CLIENT_H_
 
+#include <errno.h>
 #include <vector>
 #include <string>
 #include <cstring>
 #include <memory>
 #include <mutex>
+#include <cstdio>
+#include <functional>
 
 #include "include/common/duplex_pipe.h"
 #include "include/backend/visible.h"

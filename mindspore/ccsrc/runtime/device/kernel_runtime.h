@@ -16,15 +16,28 @@
 
 #ifndef MINDSPORE_CCSRC_RUNTIME_DEVICE_KERNEL_RUNTIME_H_
 #define MINDSPORE_CCSRC_RUNTIME_DEVICE_KERNEL_RUNTIME_H_
+#include <stddef.h>
+#include <stdint.h>
 #include <vector>
 #include <memory>
 #include <string>
 #include <map>
 #include <utility>
 #include <unordered_set>
+#include <algorithm>
+#include <functional>
+#include <mutex>
+
 #include "runtime/device/device_address.h"
 #include "ir/tensor.h"
 #include "include/common/utils/convert_utils.h"
+#include "backend/common/somas/somas_solver_pre.h"
+#include "base/base.h"
+#include "ir/anf.h"
+#include "ir/device_sync.h"
+#include "mindapi/base/type_id.h"
+#include "runtime/hardware/device_type.h"
+#include "utils/hash_map.h"
 #ifdef ENABLE_DEBUGGER
 #include "debug/debugger/debugger.h"
 #endif
@@ -36,6 +49,10 @@
 #include "runtime/device/memory_manager.h"
 #include "runtime/device/memory_scheduler.h"
 #include "include/backend/visible.h"
+
+namespace mindspore {
+class DeviceEvent;
+}  // namespace mindspore
 
 using mindspore::tensor::Tensor;
 using std::vector;

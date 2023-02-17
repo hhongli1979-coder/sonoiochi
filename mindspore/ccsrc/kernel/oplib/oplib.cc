@@ -19,13 +19,22 @@
 #include <map>
 #include <utility>
 #include <fstream>
+#include <algorithm>
+#include <exception>
+#include <initializer_list>
+#include <optional>
+#include <stdexcept>
+#include <vector>
+
 #include "kernel/oplib/op_info_keys.h"
 #include "kernel/oplib/opinfo.h"
 #include "utils/log_adapter.h"
-#include "utils/overload.h"
 #include "utils/ms_context.h"
-#include "kernel/oplib/super_bar.h"
 #include "utils/file_utils.h"
+#include "include/common/utils/utils.h"
+#include "nlohmann/detail/iterators/iter_impl.hpp"
+#include "nlohmann/json.hpp"
+#include "utils/ms_utils.h"
 
 namespace mindspore::kernel {
 std::vector<std::string> SplitStrToVec(const std::string &input) {

@@ -16,15 +16,23 @@
 
 #ifndef MINDSPORE_CCSRC_BACKEND_OPTIMIZER_MEM_REUSE_MEM_REUSE_H_
 #define MINDSPORE_CCSRC_BACKEND_OPTIMIZER_MEM_REUSE_MEM_REUSE_H_
+#include <stddef.h>
+#include <stdint.h>
 #include <map>
 #include <memory>
 #include <vector>
+
 #include "utils/hash_map.h"
 #include "common/mem_reuse/kernel_refcount.h"
 #include "backend/common/session/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 #include "backend/common/session/kernel_graph.h"
 #include "utils/ms_context.h"
+#include "base/base.h"
+#include "include/backend/visible.h"
+#include "ir/anf.h"
+#include "utils/log_adapter.h"
+
 namespace mindspore {
 namespace memreuse {
 static constexpr int kMaxRefCount = 9999;

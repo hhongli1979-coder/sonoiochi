@@ -18,16 +18,28 @@
 #include <fstream>
 #include <algorithm>
 #include <map>
-#include <set>
 #include <vector>
 #include <string>
 #include <memory>
+#include <cctype>
+#include <exception>
+#include <functional>
+#include <initializer_list>
+#include <optional>
+#include <stdexcept>
+#include <utility>
 #include <nlohmann/json.hpp>
+
 #include "kernel/oplib/op_info_keys.h"
 #include "kernel/oplib/super_bar.h"
 #include "kernel/oplib/oplib.h"
 #include "utils/file_utils.h"
 #include "utils/dlopen_macro.h"
+#include "nlohmann/detail/iterators/iter_impl.hpp"
+#include "utils/convert_utils_base.h"
+#include "utils/log_adapter.h"
+#include "utils/ms_utils.h"
+#include "utils/os.h"
 
 namespace mindspore::kernel {
 namespace {

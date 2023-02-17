@@ -17,9 +17,13 @@
 #define MINDSPORE_CCSRC_COMMON_GRAPH_KERNEL_CORE_EXPANDER_H_
 #include <vector>
 #include <memory>
+#include <functional>
+
 #include "ir/func_graph.h"
 #include "include/backend/visible.h"
 #include "common/graph_kernel/core/graph_kernel_callback.h"
+#include "base/base.h"
+#include "ir/anf.h"
 
 namespace mindspore::graphkernel {
 class BACKEND_EXPORT Expander {

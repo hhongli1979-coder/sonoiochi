@@ -17,6 +17,9 @@
  */
 
 #include "abstract/dshape.h"
+
+#include <sstream>
+
 #include "utils/shape_utils.h"
 
 namespace mindspore {

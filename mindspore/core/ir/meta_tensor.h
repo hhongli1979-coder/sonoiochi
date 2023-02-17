@@ -17,10 +17,13 @@
 #ifndef MINDSPORE_CORE_IR_META_TENSOR_H_
 #define MINDSPORE_CORE_IR_META_TENSOR_H_
 
+#include <stdint.h>
 #include <utility>
 #include <vector>
 #include <memory>
 #include <string>
+#include <cstddef>
+#include <functional>
 
 #include "base/base.h"
 #include "ir/param_info.h"
@@ -28,6 +31,10 @@
 #include "utils/convert_utils_base.h"
 #include "utils/hashing.h"
 #include "utils/shape_utils.h"
+#include "ir/anf.h"
+#include "mindapi/base/macros.h"
+#include "mindapi/base/shape_vector.h"
+#include "mindapi/base/type_id.h"
 
 // brief mindspore namespace.
 //

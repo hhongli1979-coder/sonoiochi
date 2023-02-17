@@ -18,12 +18,22 @@
 
 #ifndef MINDSPORE_CORE_ABSTRACT_INFER_FUNCTIONS_H_
 #define MINDSPORE_CORE_ABSTRACT_INFER_FUNCTIONS_H_
+#include <stddef.h>
 #include <string>
 #include <memory>
+
 #include "abstract/abstract_value.h"
 #include "abstract/param_validator.h"
 #include "mindspore/core/ops/core_ops.h"
 #include "abstract/ops/primitive_infer_map.h"
+#include "base/base.h"
+#include "ir/anf.h"
+#include "ir/device_sync.h"
+#include "ir/dtype/number.h"
+#include "ir/value.h"
+#include "mindapi/base/macros.h"
+#include "utils/convert_utils_base.h"
+
 namespace mindspore {
 namespace abstract {
 MIND_API AbstractBasePtr InferImplReturn(const AnalysisEnginePtr &, const PrimitivePtr &,

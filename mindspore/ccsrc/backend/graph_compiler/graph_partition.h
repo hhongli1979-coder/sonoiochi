@@ -19,11 +19,14 @@
 #include <vector>
 #include <string>
 #include <memory>
+
 #include "ir/anf.h"
 #include "ir/func_graph.h"
 #include "ir/graph_utils.h"
 #include "base/base_ref.h"
 #include "include/backend/visible.h"
+#include "base/base.h"
+#include "ir/device_sync.h"
 
 namespace mindspore {
 constexpr char kMsConvert[] = "ms";

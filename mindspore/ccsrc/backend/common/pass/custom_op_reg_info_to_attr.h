@@ -16,7 +16,9 @@
 #ifndef MINDSPORE_CCSRC_BACKEND_OPTIMIZER_PASS_CUSTOM_OP_REG_INFO_TO_ATTR_H_
 #define MINDSPORE_CCSRC_BACKEND_OPTIMIZER_PASS_CUSTOM_OP_REG_INFO_TO_ATTR_H_
 #include <memory>
+#include "ir/anf.h"
 #include "backend/common/optimizer/pattern_to_pattern.h"
+#include "base/base.h"
 
 namespace mindspore {
 namespace opt {

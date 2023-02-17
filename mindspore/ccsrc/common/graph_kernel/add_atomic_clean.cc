@@ -16,25 +16,35 @@
 
 #include "common/graph_kernel/add_atomic_clean.h"
 
+#include <stddef.h>
 #include <algorithm>
-#include <functional>
-#include <map>
 #include <memory>
 #include <utility>
 #include <set>
 #include <stack>
 #include <string>
 #include <vector>
+#include <cstdint>
+#include <numeric>
+#include <ostream>
+
 #include "mindspore/core/ops/core_ops.h"
-#include "ir/tensor.h"
 #include "include/common/utils/utils.h"
 #include "utils/log_adapter.h"
 #include "kernel/kernel.h"
 #include "common/graph_kernel/graph_kernel_helper.h"
-#include "common/graph_kernel/core/graph_kernel_utils.h"
 #include "backend/common/session/kernel_graph.h"
-#include "include/common/debug/anf_ir_dump.h"
 #include "kernel/common_utils.h"
+#include "backend/common/session/anf_runtime_algorithm.h"
+#include "include/common/utils/anfalgo.h"
+#include "ir/dtype/tensor_type.h"
+#include "ir/dtype/type.h"
+#include "ir/func_graph.h"
+#include "ir/graph_utils.h"
+#include "mindapi/base/shape_vector.h"
+#include "mindapi/base/type_id.h"
+#include "utils/compact_set.h"
+#include "utils/convert_utils_base.h"
 
 namespace mindspore::graphkernel {
 namespace {

@@ -14,11 +14,30 @@
  * limitations under the License.
  */
 
+#include <stddef.h>
+#include <algorithm>
+#include <memory>
+#include <string>
+#include <utility>
+#include <vector>
+
 #include "abstract/param_validator.h"
 #include "abstract/ops/infer_functions.h"
 #include "abstract/abstract_function.h"
-#include "abstract/utils.h"
-#include "utils/symbolic.h"
+#include "abstract/abstract_value.h"
+#include "abstract/dshape.h"
+#include "base/base.h"
+#include "ir/anf.h"
+#include "ir/device_sync.h"
+#include "ir/dtype/number.h"
+#include "ir/dtype/type.h"
+#include "ir/func_graph.h"
+#include "ir/named.h"
+#include "ir/primitive.h"
+#include "ir/scalar.h"
+#include "ir/value.h"
+#include "mindapi/base/type_id.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace abstract {

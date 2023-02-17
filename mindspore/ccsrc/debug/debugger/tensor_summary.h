@@ -16,6 +16,8 @@
 #ifndef MINDSPORE_TENSOR_SUMMARY_H
 #define MINDSPORE_TENSOR_SUMMARY_H
 
+#include <math.h>
+#include <stdint.h>
 #include <vector>
 #include <tuple>
 #include <memory>
@@ -23,6 +25,9 @@
 
 #include "utils/hash_map.h"
 #include "debug/debug_services.h"
+#include "base/float16.h"
+#include "ir/device_sync.h"
+#include "./tensor_data.h"
 
 namespace mindspore {
 class RangeCountCalculator {

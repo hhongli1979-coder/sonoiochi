@@ -19,6 +19,7 @@
 
 #include <memory>
 #include <utility>
+
 #include "include/common/visible.h"
 
 namespace mindspore {

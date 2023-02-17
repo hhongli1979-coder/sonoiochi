@@ -14,10 +14,17 @@
  * limitations under the License.
  */
 #include "common/graph_kernel/model/node.h"
+
 #include <algorithm>
 #include <sstream>
 #include <utility>
+
 #include "abstract/utils.h"
+#include "abstract/abstract_value.h"
+#include "include/robin_hood.h"
+#include "ir/dtype.h"
+#include "utils/convert_utils_base.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore::graphkernel::inner {
 void Node::SetBaseInfo(const NodeBaseList &baseinfo) {

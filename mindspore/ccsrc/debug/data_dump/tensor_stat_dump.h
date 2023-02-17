@@ -17,6 +17,8 @@
 #ifndef MINDSPORE_MINDSPORE_CCSRC_DEBUG_DATA_DUMP_TENSOR_STAT_DUMP_H_
 #define MINDSPORE_MINDSPORE_CCSRC_DEBUG_DATA_DUMP_TENSOR_STAT_DUMP_H_
 
+#include <stddef.h>
+#include <stdint.h>
 #include <memory>
 #include <string>
 #include <fstream>
@@ -28,6 +30,7 @@
 namespace mindspore {
 class Debugger;
 class TensorData;
+
 class CsvWriter {
  public:
   static CsvWriter &GetInstance() {

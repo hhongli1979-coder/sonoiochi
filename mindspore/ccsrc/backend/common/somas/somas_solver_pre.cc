@@ -14,16 +14,22 @@
  * limitations under the License.
 */
 
-#include <cstdio>
-#include <fstream>
+#include <stdint.h>
 #include <memory>
 #include <string>
-#include <utility>
-#include "include/common/thread_pool.h"
+#include <chrono>
+#include <exception>
+#include <type_traits>
 
+#include "include/common/thread_pool.h"
 #include "backend/common/somas/somas_solver_core.h"
 #include "backend/common/somas/somas_solver_pre.h"
 #include "include/common/debug/common.h"
+#include "backend/common/session/kernel_graph.h"
+#include "include/robin_hood.h"
+#include "ir/device_sync.h"
+#include "utils/convert_utils_base.h"
+#include "utils/ms_context.h"
 
 namespace mindspore {
 namespace somas {

@@ -15,12 +15,27 @@
  */
 #include "pipeline/pynative/grad/bprop_expander/bprop.h"
 
+#include <stdint.h>
 #include <algorithm>
 #include <queue>
 #include <set>
+#include <exception>
+#include <iterator>
+#include <map>
+
 #include "expander/infer.h"
 #include "utils/anf_utils.h"
 #include "include/common/debug/anf_ir_dump.h"
+#include "abstract/abstract_value.h"
+#include "include/common/utils/utils.h"
+#include "include/robin_hood.h"
+#include "ir/func_graph.h"
+#include "ir/graph_utils.h"
+#include "ir/primitive.h"
+#include "ir/value.h"
+#include "ops/core_ops.h"
+#include "utils/log_adapter.h"
+#include "utils/ms_utils.h"
 
 namespace mindspore {
 namespace expander {

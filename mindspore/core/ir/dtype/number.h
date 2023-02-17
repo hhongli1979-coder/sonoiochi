@@ -17,6 +17,7 @@
 #ifndef MINDSPORE_CORE_IR_DTYPE_NUMBER_H_
 #define MINDSPORE_CORE_IR_DTYPE_NUMBER_H_
 
+#include <stddef.h>
 #include <map>
 #include <memory>
 #include <sstream>
@@ -26,6 +27,8 @@
 #include "base/base.h"
 #include "ir/named.h"
 #include "ir/dtype/type.h"
+#include "mindapi/base/macros.h"
+#include "mindapi/base/type_id.h"
 
 namespace mindspore {
 /// \brief Number defines an Object class whose type is number.

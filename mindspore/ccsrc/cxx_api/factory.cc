@@ -15,6 +15,10 @@
  */
 
 #include "cxx_api/factory.h"
+
+#include "cxx_api/graph/graph_impl.h"
+#include "cxx_api/model/model_impl.h"
+
 namespace mindspore {
 GraphImplFactory &GraphImplFactory::Instance() {
   std::call_once(once_flag_, []() {

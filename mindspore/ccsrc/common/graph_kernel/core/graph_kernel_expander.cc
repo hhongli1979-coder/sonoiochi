@@ -18,12 +18,15 @@
 
 #include <string>
 #include <vector>
-#include <algorithm>
+#include <memory>
 
 #include "utils/anf_utils.h"
 #include "common/graph_kernel/core/graph_builder.h"
 #include "common/graph_kernel/core/graph_kernel_utils.h"
-#include "common/graph_kernel/core/convert_op_input_attr.h"
+#include "ir/func_graph.h"
+#include "ir/graph_utils.h"
+#include "ir/manager.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore::graphkernel {
 AnfNodePtr GraphKernelExpander::CreateExpandedNode(const CNodePtr &node, const std::string &name) const {

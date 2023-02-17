@@ -14,7 +14,10 @@
  * limitations under the License.
  */
 #include "plugin/device/cpu/hal/device/mpi/mpi_export.h"
+
 #include <vector>
+#include <memory>
+
 #include "plugin/device/cpu/hal/device/mpi/mpi_adapter.h"
 
 extern "C" {

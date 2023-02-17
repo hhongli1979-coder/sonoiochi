@@ -15,10 +15,14 @@
  */
 
 #include "frontend/parallel/auto_parallel/costmodel.h"
-#include <cmath>
+
+#include <stdlib.h>
 #include <numeric>
 #include <utility>
-#include "frontend/parallel/auto_parallel/graph_costmodel.h"
+
+#include "frontend/parallel/costmodel_context.h"
+#include "frontend/parallel/ops_info/ops_utils.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace parallel {

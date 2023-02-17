@@ -14,24 +14,39 @@
  * limitations under the License.
  */
 #include "backend/common/session/kernel_graph.h"
+
 #include <algorithm>
 #include <queue>
 #include <set>
 #include <exception>
+#include <cstdint>
+#include <iterator>
+
 #include "utils/hash_set.h"
 #include "mindspore/core/ops/core_ops.h"
-#include "ir/param_info.h"
 #include "include/common/utils/utils.h"
-#include "utils/check_convert_utils.h"
 #include "backend/common/session/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 #include "runtime/device/kernel_info.h"
 #include "kernel/kernel_build_info.h"
 #include "runtime/device/kernel_runtime_manager.h"
 #include "kernel/common_utils.h"
-#include "backend/common/optimizer/helper.h"
 #include "utils/anf_utils.h"
 #include "backend/common/session/exec_order_builder.h"
+#include "abstract/abstract_value.h"
+#include "backend/common/somas/somas_solver_pre.h"
+#include "include/common/utils/convert_utils.h"
+#include "ir/dtype/type.h"
+#include "ir/kernel_info_dev.h"
+#include "ir/primitive.h"
+#include "ir/scalar.h"
+#include "ir/value.h"
+#include "kernel/kernel.h"
+#include "mindapi/base/shape_vector.h"
+#include "mindapi/base/type_id.h"
+#include "runtime/device/device_address.h"
+#include "utils/convert_utils_base.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace session {

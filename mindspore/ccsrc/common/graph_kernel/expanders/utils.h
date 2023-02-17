@@ -16,14 +16,21 @@
 #ifndef MINDSPORE_CCSRC_COMMON_GRAPH_KERNEL_EXPANDERS_UTILS_H_
 #define MINDSPORE_CCSRC_COMMON_GRAPH_KERNEL_EXPANDERS_UTILS_H_
 
+#include <stddef.h>
+#include <stdint.h>
 #include <string>
 #include <memory>
 #include <vector>
 #include <utility>
+#include <initializer_list>
 
 #include "common/graph_kernel/model/lite_graph.h"
 #include "common/graph_kernel/model/node.h"
 #include "common/graph_kernel/model/graph_builder.h"
+#include "ir/anf.h"
+#include "ir/device_sync.h"
+#include "mindapi/base/shape_vector.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore::graphkernel::expanders {
 using inner::NodePtr;

@@ -19,12 +19,16 @@
 
 #include <string>
 #include <memory>
+
 #include "frontend/parallel/tensor_layout/tensor_layout.h"
 #include "frontend/parallel/graph_util/node_info.h"
 #include "base/base.h"
+#include "ir/device_sync.h"
 
 namespace mindspore {
 namespace parallel {
+class TensorLayout;
+
 class OptParamMgr {
  public:
   virtual ~OptParamMgr() = default;

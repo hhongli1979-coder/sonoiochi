@@ -15,11 +15,24 @@
  */
 
 #include "runtime/device/launch_mul.h"
+
+#include <cstdint>
+
 #include "abstract/utils.h"
 #include "backend/common/session/single_kernel_graph.h"
 #include "backend/common/session/anf_runtime_algorithm.h"
-#include "include/common/utils/anfalgo.h"
 #include "include/common/utils/parallel_context.h"
+#include "backend/common/session/kernel_graph.h"
+#include "include/common/utils/utils.h"
+#include "mindapi/base/shape_vector.h"
+#include "utils/convert_utils_base.h"
+#include "utils/log_adapter.h"
+
+namespace mindspore {
+namespace kernel {
+class KernelMod;
+}  // namespace kernel
+}  // namespace mindspore
 
 namespace mindspore::device {
 std::shared_ptr<session::KernelGraph> LaunchMul::ObtainMulKernelGraph() const {

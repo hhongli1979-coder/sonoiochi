@@ -20,6 +20,7 @@
 
 #include "include/common/debug/rdr/base_recorder.h"
 #include "include/backend/visible.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 struct DumpGraphParams {

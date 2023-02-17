@@ -16,15 +16,18 @@
 
 #ifndef MINDSPORE_CCSRC_PROFILER_DEVICE_DATA_SAVER_H
 #define MINDSPORE_CCSRC_PROFILER_DEVICE_DATA_SAVER_H
+#include <stdint.h>
 #include <iostream>
 #include <algorithm>
 #include <unordered_map>
 #include <vector>
 #include <string>
 #include <memory>
+
 #include "profiler/device/profiling.h"
 #include "utils/log_adapter.h"
 #include "mindspore/core/utils/file_utils.h"
+#include "include/backend/visible.h"
 
 namespace mindspore {
 namespace profiler {

@@ -14,15 +14,23 @@
  * limitations under the License.
  */
 #include "backend/common/pass/const_to_attr_strided_slice_grad.h"
+
+#include <stddef.h>
+#include <stdint.h>
 #include <memory>
 #include <vector>
 #include <string>
+
 #include "ir/primitive.h"
 #include "utils/ms_context.h"
 #include "include/common/utils/utils.h"
-#include "abstract/abstract_value.h"
 #include "backend/common/optimizer/const_input_to_attr.h"
 #include "include/common/utils/anfalgo.h"
+#include "ir/anf.h"
+#include "ir/device_sync.h"
+#include "ir/scalar.h"
+#include "ir/value.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace opt {

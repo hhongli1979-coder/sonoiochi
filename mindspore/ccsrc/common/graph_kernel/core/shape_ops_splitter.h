@@ -18,8 +18,12 @@
 #include <memory>
 #include <vector>
 #include <utility>
+
 #include "ir/func_graph.h"
 #include "backend/common/optimizer/pass.h"
+#include "base/base.h"
+#include "ir/anf.h"
+#include "ir/manager.h"
 
 namespace mindspore::graphkernel {
 class ShapeOpsSplitter : public opt::Pass {

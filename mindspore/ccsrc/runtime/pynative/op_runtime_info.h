@@ -16,13 +16,24 @@
 #ifndef MINDSPORE_MINDSPORE_CCSRC_RUNTIME_RUN_OP_OP_RUNTIME_INFO_H_
 #define MINDSPORE_MINDSPORE_CCSRC_RUNTIME_RUN_OP_OP_RUNTIME_INFO_H_
 
+#include <stddef.h>
 #include <memory>
 #include <utility>
 #include <vector>
 #include <string>
+
 #include "runtime/device/device_address.h"
 #include "runtime/device/kernel_info.h"
 #include "backend/common/session/kernel_graph.h"
+#include "include/backend/visible.h"
+#include "ir/device_sync.h"
+#include "mindapi/base/type_id.h"
+
+namespace mindspore {
+namespace device {
+class KernelInfo;
+}  // namespace device
+}  // namespace mindspore
 
 namespace mindspore::runtime {
 class BACKEND_EXPORT OpRuntimeInfo {

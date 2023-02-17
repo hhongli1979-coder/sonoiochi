@@ -17,7 +17,11 @@
 #ifndef MINDSPORE_CORE_EXPANDER_INFER_H_
 #define MINDSPORE_CORE_EXPANDER_INFER_H_
 #include <memory>
+
 #include "expander/node.h"
+#include "base/base.h"
+#include "ir/anf.h"
+#include "mindapi/base/macros.h"
 
 namespace mindspore {
 namespace expander {

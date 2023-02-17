@@ -19,8 +19,27 @@
 #include <vector>
 #include <functional>
 #include <memory>
+#include <cstdint>
+#include <numeric>
+#include <utility>
+
+#include "distributed/cluster/cluster_context.h"
+#include "distributed/cluster/topology/node_base.h"
+#include "plugin/device/cpu/hal/hardware/ms_collective_node.h"
+#include "proto/comm.pb.h"
+#include "third_party/securec/include/securec.h"
+#include "utils/convert_utils_base.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
+namespace distributed {
+namespace cluster {
+namespace topology {
+class ComputeGraphNode;
+}  // namespace topology
+}  // namespace cluster
+}  // namespace distributed
+
 namespace device {
 namespace cpu {
 namespace {

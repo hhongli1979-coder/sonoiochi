@@ -14,8 +14,13 @@
  * limitations under the License.
  */
 #include "backend/common/pass/eliminate_redundant_op.h"
+
+#include <stdint.h>
 #include <memory>
 #include <utility>
+#include <algorithm>
+#include <type_traits>
+
 #include "utils/hash_map.h"
 #include "backend/common/session/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
@@ -23,6 +28,15 @@
 #include "backend/common/optimizer/helper.h"
 #include "mindspore/core/ops/core_ops.h"
 #include "kernel/common_utils.h"
+#include "backend/common/session/kernel_graph.h"
+#include "include/robin_hood.h"
+#include "ir/func_graph.h"
+#include "ir/manager.h"
+#include "ir/primitive.h"
+#include "utils/anf_utils.h"
+#include "utils/compact_set.h"
+#include "utils/convert_utils_base.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace opt {

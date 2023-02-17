@@ -16,15 +16,27 @@
 
 #ifndef MINDSPORE_CCSRC_RUNTIME_DEVICE_MEMORY_MANAGER_H_
 #define MINDSPORE_CCSRC_RUNTIME_DEVICE_MEMORY_MANAGER_H_
+#include <stddef.h>
+#include <stdint.h>
 #include <memory>
 #include <utility>
 #include <vector>
 #include <map>
 #include <queue>
+
 #include "common/mem_reuse/mem_reuse.h"
 #include "runtime/device/common_somas_allocator.h"
+#include "base/base.h"
+#include "include/backend/visible.h"
+#include "runtime/device/device_address.h"
+#include "runtime/device/kernel_info.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
+namespace session {
+class KernelGraph;
+}  // namespace session
+
 namespace device {
 enum MemType { kStaticMem, kDynamicMem, kSomasReuseDynamicMem };
 constexpr int kGetAllOuts = -1;

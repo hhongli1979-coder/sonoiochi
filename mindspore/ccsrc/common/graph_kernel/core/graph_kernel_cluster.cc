@@ -18,8 +18,11 @@
 #include <algorithm>
 #include <set>
 #include <utility>
-#include <fstream>
 #include <string>
+#include <functional>
+#include <iterator>
+#include <map>
+#include <optional>
 
 #include "utils/hash_map.h"
 #include "mindspore/core/ops/core_ops.h"
@@ -33,6 +36,14 @@
 #include "common/graph_kernel/core/graph_kernel_utils.h"
 #include "common/graph_kernel/core/convert_op_input_attr.h"
 #include "common/graph_kernel/core/graph_builder.h"
+#include "include/robin_hood.h"
+#include "ir/device_sync.h"
+#include "ir/func_graph.h"
+#include "ir/manager.h"
+#include "ir/primitive.h"
+#include "mindapi/base/type_id.h"
+#include "utils/convert_utils_base.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore::graphkernel {
 std::vector<PrimitivePtr> GraphKernelCluster::GetClusterOps() {

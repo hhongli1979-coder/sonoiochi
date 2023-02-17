@@ -17,9 +17,12 @@
 #include "frontend/parallel/costmodel_context.h"
 
 #include <memory>
+#include <new>
 
 #include "frontend/parallel/allreduce_fusion/allreduce_fusion.h"
 #include "utils/ms_context.h"
+#include "ir/device_sync.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace parallel {

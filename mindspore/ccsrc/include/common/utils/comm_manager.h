@@ -17,11 +17,13 @@
 #ifndef MINDSPORE_CCSRC_INCLUDE_COMMON_UTILS_COMM_MANAGER_H
 #define MINDSPORE_CCSRC_INCLUDE_COMMON_UTILS_COMM_MANAGER_H
 
+#include <stdint.h>
 #include <string>
 #include <vector>
 #include <utility>
 #include <map>
 #include <memory>
+
 #include "utils/log_adapter.h"
 #include "include/common/visible.h"
 

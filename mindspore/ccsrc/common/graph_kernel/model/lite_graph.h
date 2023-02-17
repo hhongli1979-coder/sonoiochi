@@ -16,14 +16,19 @@
 #ifndef MINDSPORE_CCSRC_BACKEND_OPTIMIZER_GRAPH_KERNEL_MODEL_LITE_GRAPH_H_
 #define MINDSPORE_CCSRC_BACKEND_OPTIMIZER_GRAPH_KERNEL_MODEL_LITE_GRAPH_H_
 
+#include <stddef.h>
 #include <memory>
 #include <string>
+
 #include "common/graph_kernel/model/node.h"
+#include "ir/device_sync.h"
+#include "ir/tensor.h"
 
 namespace mindspore::graphkernel::inner {
 class LiteGraph {
  public:
   class GraphBuilderBase;
+
   explicit LiteGraph(const std::string &name = "") : name_(name), output_(new OutputNode()) {}
 
   const NodePtrList &GetOrderedNodes();

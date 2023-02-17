@@ -17,8 +17,11 @@
 
 #include <list>
 #include <algorithm>
+
 #include "ir/func_graph.h"
 #include "ir/meta_func_graph.h"
+#include "ir/device_sync.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 FuncGraphLoopBreaker::~FuncGraphLoopBreaker() {

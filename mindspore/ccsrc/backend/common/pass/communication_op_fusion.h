@@ -15,14 +15,19 @@
  */
 #ifndef MINDSPORE_CCSRC_BACKEND_OPTIMIZER_PASS_COMMUNICATION_OP_FUSION_H_
 #define MINDSPORE_CCSRC_BACKEND_OPTIMIZER_PASS_COMMUNICATION_OP_FUSION_H_
+#include <stddef.h>
+#include <stdint.h>
 #include <utility>
 #include <vector>
 #include <string>
+
 #include "include/backend/visible.h"
 #include "backend/common/optimizer/pass.h"
 #include "ir/func_graph.h"
 #include "ir/anf.h"
 #include "include/common/utils/utils.h"
+#include "base/base.h"
+#include "ir/device_sync.h"
 
 namespace mindspore {
 namespace opt {

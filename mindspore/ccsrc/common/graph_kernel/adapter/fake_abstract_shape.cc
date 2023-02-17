@@ -14,8 +14,16 @@
  * limitations under the License.
  */
 #include "common/graph_kernel/adapter/fake_abstract_shape.h"
+
+#include <stddef.h>
+#include <stdint.h>
 #include <sstream>
+#include <functional>
+#include <map>
+#include <utility>
+
 #include "include/common/utils/utils.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore::graphkernel {
 namespace {

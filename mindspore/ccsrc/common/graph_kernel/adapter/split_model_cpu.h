@@ -17,6 +17,10 @@
 #define MINDSPORE_CCSRC_BACKEND_OPTIMIZER_GRAPH_KERNEL_ADAPTER_SPLIT_MODEL_CPU_H_
 
 #include "common/graph_kernel/split_model/split_model_factory.h"
+#include "common/graph_kernel/model/op_node.h"
+#include "common/graph_kernel/split_model/area.h"
+#include "common/graph_kernel/split_model/split_model.h"
+
 namespace mindspore::graphkernel::inner {
 class SplitModelCpu : public SplitModel {
  public:

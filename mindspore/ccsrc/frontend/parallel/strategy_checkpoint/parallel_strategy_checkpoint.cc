@@ -16,15 +16,24 @@
 
 #include "frontend/parallel/strategy_checkpoint/parallel_strategy_checkpoint.h"
 
+#include <limits.h>
+#include <stddef.h>
+#include <sys/stat.h>
 #include <fstream>
 #include <vector>
 #include <utility>
-#include "include/common/utils/utils.h"
-#include "utils/ms_utils.h"
-#include "include/common/utils/convert_utils.h"
+#include <cstdint>
+#include <memory>
+#include <optional>
+
 #include "utils/log_adapter.h"
 #include "include/common/debug/common.h"
 #include "mindspore/core/utils/file_utils.h"
+#include "include/common/utils/parallel_context.h"
+#include "nlohmann/json.hpp"
+#include "nlohmann/json_fwd.hpp"
+#include "proto/node_strategy.pb.h"
+#include "utils/convert_utils_base.h"
 
 namespace mindspore {
 namespace parallel {

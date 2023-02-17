@@ -19,6 +19,7 @@
 #ifndef MINDSPORE_CORE_IR_FUNC_GRAPH_H_
 #define MINDSPORE_CORE_IR_FUNC_GRAPH_H_
 
+#include <stdint.h>
 #include <set>
 #include <map>
 #include <string>
@@ -28,6 +29,7 @@
 #include <memory>
 #include <functional>
 #include <utility>
+#include <cstddef>
 
 #include "utils/hash_map.h"
 #include "utils/hash_set.h"
@@ -41,6 +43,12 @@
 #include "ir/func_graph_transform.h"
 #include "ir/func_graph_base.h"
 #include "abstract/abstract_value.h"
+#include "base/base.h"
+#include "include/robin_hood.h"
+#include "ir/device_sync.h"
+#include "utils/hashing.h"
+#include "utils/info.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 using BaseRefCounterMap = OrderedMap<BaseRef, int, BaseRefHash>;

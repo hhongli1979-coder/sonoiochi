@@ -15,10 +15,19 @@
  */
 
 #include <memory>
+#include <string>
+
 #include "backend/common/pass/convert_dynamic_broadcast_to.h"
 #include "ir/anf.h"
 #include "include/common/utils/anfalgo.h"
 #include "backend/common/optimizer/helper.h"
+#include "abstract/abstract_value.h"
+#include "abstract/dshape.h"
+#include "include/common/utils/utils.h"
+#include "ir/primitive.h"
+#include "ir/value.h"
+#include "ops/core_ops.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace opt {

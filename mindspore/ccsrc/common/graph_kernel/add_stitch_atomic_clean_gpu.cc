@@ -15,17 +15,32 @@
  */
 #include "common/graph_kernel/add_stitch_atomic_clean_gpu.h"
 
+#include <stddef.h>
 #include <algorithm>
 #include <string>
+#include <iterator>
+
 #include "mindspore/core/ops/core_ops.h"
-#include "ir/tensor.h"
 #include "include/common/utils/utils.h"
 #include "utils/log_adapter.h"
-#include "kernel/kernel.h"
 #include "kernel/common_utils.h"
 #include "common/graph_kernel/graph_kernel_helper.h"
 #include "common/graph_kernel/core/graph_kernel_utils.h"
 #include "backend/common/session/kernel_graph.h"
+#include "backend/common/session/anf_runtime_algorithm.h"
+#include "common/graph_kernel/inplace_assign_builder.h"
+#include "include/common/utils/anfalgo.h"
+#include "ir/device_sync.h"
+#include "ir/func_graph.h"
+#include "ir/graph_utils.h"
+#include "ir/kernel_info_dev.h"
+#include "ir/manager.h"
+#include "ir/value.h"
+#include "kernel/kernel_build_info.h"
+#include "mindapi/base/type_id.h"
+#include "runtime/device/kernel_info.h"
+#include "utils/compact_set.h"
+#include "utils/convert_utils_base.h"
 
 namespace mindspore::graphkernel {
 void StitchAtomicCleanInserter::CorrectKernelBuildInfo(

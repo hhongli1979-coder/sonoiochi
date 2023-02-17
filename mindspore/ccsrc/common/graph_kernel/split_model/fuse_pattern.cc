@@ -14,7 +14,9 @@
  * limitations under the License.
  */
 #include "common/graph_kernel/split_model/fuse_pattern.h"
+
 #include <sstream>
+#include <utility>
 
 namespace mindspore::graphkernel::inner {
 bool FuseReshape::Match(const AreaPtr &dom) {

@@ -17,6 +17,7 @@
 #ifndef MINDSPORE_CORE_BASE_BASE_H_
 #define MINDSPORE_CORE_BASE_BASE_H_
 
+#include <stdint.h>
 #include <atomic>
 #include <iostream>
 #include <memory>
@@ -26,6 +27,9 @@
 #include <vector>
 #include <utility>
 #include <algorithm>
+#include <cstddef>
+#include <type_traits>
+
 #include "utils/hashing.h"
 #include "mindapi/base/macros.h"
 #include "utils/log_adapter.h"
@@ -215,9 +219,11 @@ inline T *dyn_cast_ptr(const std::shared_ptr<U> &r) {
   std::string type_name() const override { return #current_t; }
 
 class Type;
+
 using TypePtr = std::shared_ptr<Type>;
 
 class AnfNode;
+
 using AnfNodePtr = std::shared_ptr<AnfNode>;
 using AnfNodePtrList = std::vector<AnfNodePtr>;
 using AnfNodeSet = OrderedSet<AnfNodePtr>;
@@ -225,14 +231,17 @@ using AnfNodeWeakPtr = std::weak_ptr<AnfNode>;
 using AnfNodeWeakPtrList = std::vector<AnfNodeWeakPtr>;
 
 class FuncGraph;
+
 using FuncGraphPtr = std::shared_ptr<FuncGraph>;
 using FuncGraphWeakPtr = std::weak_ptr<FuncGraph>;
 
 namespace abstract {
 class AbstractBase;
+
 using AbstractBasePtr = std::shared_ptr<AbstractBase>;
 using AbstractElementPair = std::pair<AbstractBasePtr, AbstractBasePtr>;
 class AnalysisContext;
+
 using AnalysisContextPtr = std::shared_ptr<AnalysisContext>;
 }  // namespace abstract
 }  // namespace mindspore

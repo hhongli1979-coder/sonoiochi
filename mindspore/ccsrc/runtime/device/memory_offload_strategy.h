@@ -16,17 +16,21 @@
 
 #ifndef MINDSPORE_CCSRC_RUNTIME_DEVICE_MEMORY_OFFLOAD_STRATEGY_H_
 #define MINDSPORE_CCSRC_RUNTIME_DEVICE_MEMORY_OFFLOAD_STRATEGY_H_
+#include <stddef.h>
 #include <vector>
 #include <map>
 #include <set>
 #include <memory>
 #include <utility>
 #include <algorithm>
+
 #include "utils/hash_map.h"
 #include "utils/hash_set.h"
 
 namespace mindspore {
 namespace device {
+class DeviceAddress;
+
 enum MemPriority { kMemPriorityLow, kMemPriorityHigh };
 
 enum MemEventType { kInit, kMalloc, kGet, kFree, kSwapIn, kSwapOut };

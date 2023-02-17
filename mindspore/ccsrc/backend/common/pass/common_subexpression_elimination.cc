@@ -15,16 +15,27 @@
  */
 #include "backend/common/pass/common_subexpression_elimination.h"
 
+#include <stddef.h>
 #include <memory>
 #include <vector>
 #include <map>
 #include <utility>
+#include <algorithm>
+#include <cstdint>
+
 #include "runtime/device/kernel_info.h"
 #include "mindspore/core/ops/core_ops.h"
 #include "utils/ms_context.h"
 #include "include/common/utils/utils.h"
 #include "include/common/utils/anfalgo.h"
 #include "backend/common/optimizer/helper.h"
+#include "abstract/abstract_value.h"
+#include "ir/func_graph.h"
+#include "ir/graph_utils.h"
+#include "ir/kernel_info_dev.h"
+#include "ir/primitive.h"
+#include "ir/tensor.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace opt {

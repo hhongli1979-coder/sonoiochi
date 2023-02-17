@@ -16,6 +16,10 @@
 
 #include "runtime/device/launch_kernel.h"
 
+#include <stdint.h>
+
+#include "utils/log_adapter.h"
+
 namespace mindspore::device {
 std::vector<kernel::AddressPtr> LaunchKernel::ObtainKernelAddress(const std::vector<size_t> &list,
                                                                   std::vector<uint8_t *> *addr) {

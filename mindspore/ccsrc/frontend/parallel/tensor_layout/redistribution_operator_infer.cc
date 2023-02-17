@@ -16,10 +16,17 @@
 
 #include "frontend/parallel/tensor_layout/redistribution_operator_infer.h"
 
+#include <stddef.h>
 #include <utility>
+#include <memory>
+#include <string>
+#include <type_traits>
 
-#include "frontend/parallel/device_manager.h"
 #include "include/common/utils/parallel_context.h"
+#include "frontend/parallel/ops_info/ops_utils.h"
+#include "include/robin_hood.h"
+#include "utils/convert_utils_base.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace parallel {

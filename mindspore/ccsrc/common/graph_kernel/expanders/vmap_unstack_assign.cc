@@ -14,11 +14,18 @@
  * limitations under the License.
  */
 
-#include <memory>
+#include <stddef.h>
+#include <stdint.h>
 #include <vector>
 
 #include "common/graph_kernel/expanders/op_desc_registry.h"
-#include "ir/dtype.h"
+#include "common/graph_kernel/expanders/utils.h"
+#include "common/graph_kernel/model/graph_builder.h"
+#include "common/graph_kernel/model/node.h"
+#include "ir/anf.h"
+#include "mindapi/base/type_id.h"
+#include "utils/convert_utils_base.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore::graphkernel::expanders {
 constexpr size_t kInputLowerLimit = 4;

@@ -17,9 +17,23 @@
 #ifndef MINDSPORE_MINDSPORE_CCSRC_RUNTIME_DEVICE_LAUNCH_MUL_H_
 #define MINDSPORE_MINDSPORE_CCSRC_RUNTIME_DEVICE_LAUNCH_MUL_H_
 
+#include <stddef.h>
+#include <stdint.h>
 #include <vector>
 #include <memory>
+
 #include "backend/common/session/kernel_graph.h"
+#include "include/backend/visible.h"
+#include "mindapi/base/type_id.h"
+
+namespace mindspore {
+namespace kernel {
+class KernelMod;
+}  // namespace kernel
+namespace session {
+class KernelGraph;
+}  // namespace session
+}  // namespace mindspore
 
 namespace mindspore::device {
 class BACKEND_EXPORT LaunchMul {

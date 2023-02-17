@@ -22,6 +22,8 @@
 
 #include "base/base.h"
 #include "ir/dtype/type.h"
+#include "mindapi/base/macros.h"
+#include "mindapi/base/type_id.h"
 
 namespace mindspore {
 class MonadType : public Object {

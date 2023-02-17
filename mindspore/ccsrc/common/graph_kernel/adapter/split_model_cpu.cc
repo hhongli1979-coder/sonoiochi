@@ -14,8 +14,13 @@
  * limitations under the License.
  */
 #include "common/graph_kernel/adapter/split_model_cpu.h"
+
+#include <stddef.h>
 #include <memory>
+
 #include "utils/ms_context.h"
+#include "common/graph_kernel/split_model/fuse_pattern.h"
+#include "common/graph_kernel/split_model/split_model_factory.h"
 
 namespace mindspore::graphkernel::inner {
 SPLIT_MODEL_REGISTER(kCPUDevice, SplitModelCpu);

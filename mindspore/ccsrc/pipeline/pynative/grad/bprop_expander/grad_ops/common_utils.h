@@ -16,12 +16,27 @@
 #ifndef MINDSPORE_CCSRC_PIPELINE_PYNATIVE_GRAD_BPROP_EXPANDER_GRAD_OPS_COMMON_UTILS_H_
 #define MINDSPORE_CCSRC_PIPELINE_PYNATIVE_GRAD_BPROP_EXPANDER_GRAD_OPS_COMMON_UTILS_H_
 
+#include <stddef.h>
+#include <stdint.h>
 #include <cmath>
 #include <vector>
 #include <utility>
 #include <set>
+
 #include "expander/node.h"
 #include "pipeline/pynative/grad/bprop_expander/bprop_irbuilder.h"
+#include "base/base.h"
+#include "ir/anf.h"
+#include "mindapi/base/shape_vector.h"
+#include "mindapi/base/type_id.h"
+
+namespace mindspore {
+namespace expander {
+namespace bprop {
+class BpropIRBuilder;
+}  // namespace bprop
+}  // namespace expander
+}  // namespace mindspore
 
 namespace mindspore::expander::bprop {
 constexpr size_t i0 = 0;

@@ -17,6 +17,8 @@
 #ifndef MINDSPORE_CCSRC_BACKEND_COMMON_SOMAS_SOMAS_SOLVER_CORE_H_
 #define MINDSPORE_CCSRC_BACKEND_COMMON_SOMAS_SOMAS_SOLVER_CORE_H_
 
+#include <stddef.h>
+#include <stdint.h>
 #include <algorithm>
 #include <chrono>
 #include <memory>

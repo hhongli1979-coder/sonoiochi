@@ -19,13 +19,18 @@
 
 #include <memory>
 #include <string>
+
 #include "ir/anf.h"
 #include "ir/dtype.h"
 #include "ir/tensor.h"
+#include "base/base.h"
+#include "ir/device_sync.h"
+#include "mindapi/base/macros.h"
 
 namespace mindspore {
 namespace tensor {
 class AdapterTensor;
+
 // Smart pointer for AdapterTensor.
 using AdapterTensorPtr = std::shared_ptr<AdapterTensor>;
 ///

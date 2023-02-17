@@ -28,8 +28,16 @@
 #include "kernel/kernel.h"
 #include "kernel/akg/akg_kernel_build.h"
 #include "common/graph_kernel/core/graph_kernel_splitter.h"
+#include "backend/common/optimizer/pass.h"
+#include "base/base.h"
+#include "common/graph_kernel/core/split_schemer.h"
+#include "ir/device_sync.h"
 
 namespace mindspore {
+namespace kernel {
+class KernelMeta;
+}  // namespace kernel
+
 namespace graphkernel {
 class SafeSplitSchemer : public CommonSplitSchemer {
  public:

@@ -13,13 +13,25 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+#include <stddef.h>
 #include <string>
 #include <utility>
 #include <vector>
 #include <memory>
+#include <algorithm>
+#include <cstdint>
+#include <initializer_list>
+#include <iterator>
 
 #include "common/graph_kernel/expanders/op_desc_registry.h"
 #include "common/graph_kernel/expanders/utils.h"
+#include "common/graph_kernel/model/graph_builder.h"
+#include "common/graph_kernel/model/node.h"
+#include "include/common/utils/utils.h"
+#include "ir/anf.h"
+#include "ir/device_sync.h"
+#include "mindapi/base/type_id.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore::graphkernel::expanders {
 class BiasAdd : public OpDesc {

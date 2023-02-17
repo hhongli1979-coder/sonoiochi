@@ -17,14 +17,28 @@
 #ifndef MINDSPORE_CCSRC_FRONTEND_OPERATOR_GRAPH_BPROP_BPROP_EXPANDER_META_FUNC_GRAPH_H_
 #define MINDSPORE_CCSRC_FRONTEND_OPERATOR_GRAPH_BPROP_BPROP_EXPANDER_META_FUNC_GRAPH_H_
 
+#include <stddef.h>
+#include <stdint.h>
 #include <string>
 #include <memory>
 #include <vector>
+
 #include "ir/meta_func_graph.h"
 #include "frontend/operator/graph_bprop/bprop_meta_func_graph.h"
 #include "pipeline/pynative/grad/bprop_expander/bprop.h"
 #include "frontend/optimizer/expander.h"
 #include "include/common/debug/anf_ir_dump.h"
+#include "abstract/abstract_value.h"
+#include "base/base.h"
+#include "ir/anf.h"
+#include "ir/device_sync.h"
+#include "ir/func_graph.h"
+#include "ir/primitive.h"
+#include "ir/value.h"
+#include "ops/base_operator.h"
+#include "ops/core_ops.h"
+#include "utils/convert_utils_base.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace graph_bprop {

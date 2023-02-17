@@ -17,6 +17,8 @@
 #define MINDSPORE_CCSRC_KERNEL_COMMON_UTILS_H_
 
 #include <dirent.h>
+#include <math.h>
+#include <stddef.h>
 #include <limits>
 #include <functional>
 #include <memory>
@@ -30,13 +32,23 @@
 #include <vector>
 #include <utility>
 #include <tuple>
+#include <cstdint>
+#include <iterator>
 #include <nlohmann/json.hpp>
+
 #include "include/common/utils/utils.h"
 #include "kernel/kernel.h"
 #include "kernel/oplib/opinfo.h"
 #include "kernel/kernel_build_info.h"
 #include "ops/base_operator.h"
 #include "ops/strided_slice.h"
+#include "base/base.h"
+#include "include/backend/visible.h"
+#include "ir/anf.h"
+#include "ir/device_sync.h"
+#include "ir/tensor.h"
+#include "mindapi/base/format.h"
+#include "mindapi/base/shape_vector.h"
 
 namespace mindspore {
 namespace kernel {

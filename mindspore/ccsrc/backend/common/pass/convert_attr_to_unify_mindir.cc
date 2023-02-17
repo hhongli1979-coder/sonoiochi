@@ -16,10 +16,17 @@
 #include "backend/common/pass/convert_attr_to_unify_mindir.h"
 
 #include <string>
+#include <memory>
+#include <vector>
+
 #include "utils/check_convert_utils.h"
-#include "backend/common/session/anf_runtime_algorithm.h"
-#include "include/common/utils/anfalgo.h"
-#include "kernel/common_utils.h"
+#include "include/robin_hood.h"
+#include "ir/anf.h"
+#include "ir/device_sync.h"
+#include "ir/primitive.h"
+#include "ops/base_operator.h"
+#include "utils/anf_utils.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace opt {

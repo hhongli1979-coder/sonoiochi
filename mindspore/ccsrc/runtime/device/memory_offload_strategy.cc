@@ -14,16 +14,21 @@
  * limitations under the License.
  */
 #include "runtime/device/memory_offload_strategy.h"
+
+#include <stdint.h>
 #include <vector>
 #include <map>
 #include <memory>
 #include <utility>
 #include <algorithm>
+
 #include "utils/log_adapter.h"
-#include "runtime/device/device_address.h"
+#include "include/robin_hood.h"
 
 namespace mindspore {
 namespace device {
+class DeviceAddress;
+
 constexpr size_t kFirstGetMemEventIndex = 1;
 constexpr size_t kInitOrMallocMemEventIndex = 0;
 

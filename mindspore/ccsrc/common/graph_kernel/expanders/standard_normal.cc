@@ -16,8 +16,15 @@
 
 #include <memory>
 #include <vector>
+#include <initializer_list>
+#include <string>
 
 #include "common/graph_kernel/expanders/op_desc_registry.h"
+#include "common/graph_kernel/expanders/utils.h"
+#include "common/graph_kernel/model/graph_builder.h"
+#include "common/graph_kernel/model/node.h"
+#include "ir/device_sync.h"
+#include "ir/value.h"
 
 namespace mindspore::graphkernel::expanders {
 class StandardNormal : public OpDesc {

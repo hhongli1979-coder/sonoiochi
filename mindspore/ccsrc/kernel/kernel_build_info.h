@@ -16,15 +16,23 @@
 
 #ifndef MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_KERNEL_BUILD_INFO_H_
 #define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_KERNEL_BUILD_INFO_H_
+#include <stddef.h>
 #include <iostream>
 #include <vector>
 #include <memory>
 #include <string>
 #include <utility>
+
 #include "kernel/oplib/op_info_keys.h"
 #include "ir/dtype.h"
 #include "ir/kernel_info_dev.h"
 #include "kernel/kernel.h"
+#include "include/backend/visible.h"
+#include "include/common/utils/utils.h"
+#include "ir/device_sync.h"
+#include "mindapi/base/type_id.h"
+#include "nlohmann/json.hpp"
+#include "nlohmann/json_fwd.hpp"
 
 #ifdef OPAQUE
 #undef OPAQUE

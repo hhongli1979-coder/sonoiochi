@@ -18,6 +18,7 @@
 #define MINDSPORE_CCSRC_FRONTEND_PARALLEL_NODE_CHECK_H_
 
 #include "ir/primitive.h"
+#include "ir/anf.h"
 
 namespace mindspore {
 namespace parallel {

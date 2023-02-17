@@ -17,14 +17,18 @@
 #ifndef MINDSPORE_DEVICE_KERNEL_INFO_H_
 #define MINDSPORE_DEVICE_KERNEL_INFO_H_
 
+#include <stddef.h>
+#include <stdint.h>
 #include <vector>
 #include <memory>
 #include <utility>
+
 #include "ir/kernel_info_dev.h"
 #include "kernel/kernel_build_info.h"
 #include "kernel/kernel.h"
 #include "runtime/device/device_address.h"
 #include "include/backend/visible.h"
+#include "include/common/utils/utils.h"
 
 namespace mindspore {
 const uint32_t kInvalidGraphId = UINT32_MAX;

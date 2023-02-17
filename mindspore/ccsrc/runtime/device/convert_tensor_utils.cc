@@ -14,8 +14,16 @@
  * limitations under the License.
  */
 #include "runtime/device/convert_tensor_utils.h"
+
+#include <stdint.h>
 #include <complex>
-#include <vector>
+#include <string>
+
+#include "base/float16.h"
+#include "ir/device_sync.h"
+#include "ir/dtype/type.h"
+#include "utils/log_adapter.h"
+
 namespace mindspore {
 namespace device {
 void HalfToFloat(void *dst, const void *src, size_t elem_num) {

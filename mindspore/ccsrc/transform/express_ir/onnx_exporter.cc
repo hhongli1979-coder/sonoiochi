@@ -14,21 +14,49 @@
  * limitations under the License.
  */
 
+#include <stdlib.h>
 #include <algorithm>
 #include <functional>
 #include <map>
 #include <memory>
 #include <utility>
 #include <vector>
+#include <cmath>
+#include <cstddef>
+#include <cstdint>
+#include <iterator>
+#include <limits>
+#include <numeric>
+#include <string>
 
 #include "mindspore/core/ops/core_ops.h"
 #include "ir/func_graph.h"
-#include "ir/param_info.h"
 #include "ir/tensor.h"
 #include "proto/onnx.pb.h"
 #include "utils/check_convert_utils.h"
 #include "utils/hash_map.h"
 #include "utils/ms_context.h"
+#include "abstract/dshape.h"
+#include "base/base.h"
+#include "google/protobuf/stubs/port.h"
+#include "include/robin_hood.h"
+#include "ir/anf.h"
+#include "ir/device_sync.h"
+#include "ir/dtype/container.h"
+#include "ir/dtype/tensor_type.h"
+#include "ir/dtype/type.h"
+#include "ir/graph_utils.h"
+#include "ir/primitive.h"
+#include "ir/scalar.h"
+#include "ir/value.h"
+#include "mindapi/base/shape_vector.h"
+#include "mindapi/base/type_id.h"
+#include "mindapi/base/types.h"
+#include "third_party/securec/include/securec.h"
+#include "utils/convert_utils_base.h"
+#include "utils/hash_set.h"
+#include "utils/info.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 const int ONNX_VERSION = 11;

@@ -20,10 +20,22 @@
 #include <functional>
 #include <unordered_set>
 #include <utility>
+#include <cstdint>
+#include <iterator>
+#include <numeric>
+
 #include "ops/primitive_c.h"
-#include "utils/anf_utils.h"
 #include "utils/check_convert_utils.h"
-#include "utils/ms_context.h"
+#include "abstract/abstract_value.h"
+#include "abstract/dshape.h"
+#include "include/robin_hood.h"
+#include "ir/dtype/tensor_type.h"
+#include "ir/dtype/type.h"
+#include "ir/func_graph.h"
+#include "ir/scalar.h"
+#include "ops/base_operator.h"
+#include "utils/convert_utils_base.h"
+#include "utils/shape_utils.h"
 
 namespace mindspore {
 namespace expander {

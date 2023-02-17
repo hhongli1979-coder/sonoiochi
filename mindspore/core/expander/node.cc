@@ -15,9 +15,18 @@
  */
 
 #include "expander/node.h"
+
 #include <algorithm>
+#include <cstdint>
+
 #include "expander/emitter.h"
 #include "expander/infer.h"
+#include "abstract/dshape.h"
+#include "ir/dtype/container.h"
+#include "ir/dtype/tensor_type.h"
+#include "ir/dtype/type.h"
+#include "mindapi/base/shape_vector.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace expander {

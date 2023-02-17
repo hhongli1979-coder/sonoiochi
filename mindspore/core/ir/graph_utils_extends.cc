@@ -14,16 +14,17 @@
  * limitations under the License.
  */
 
-#include "ir/graph_utils.h"
+#include <stddef.h>
+#include <functional>
+#include <memory>
+#include <utility>
+#include <vector>
 
-#include "utils/hash_map.h"
-#include "utils/hash_set.h"
+#include "ir/graph_utils.h"
 #include "ir/visitor.h"
-#include "ir/manager.h"
 #include "ir/func_graph.h"
-#include "utils/label.h"
-#include "utils/log_adapter.h"
-#include "utils/ms_utils.h"
+#include "base/base.h"
+#include "ir/anf.h"
 
 namespace mindspore {
 namespace {

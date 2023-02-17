@@ -17,6 +17,8 @@
 #ifndef MINDSPORE_CCSRC_FRONTEND_PARALLEL_GRAPH_UTIL_GRAPH_SPLITTER_H_
 #define MINDSPORE_CCSRC_FRONTEND_PARALLEL_GRAPH_UTIL_GRAPH_SPLITTER_H_
 
+#include <stddef.h>
+#include <stdint.h>
 #include <map>
 #include <set>
 #include <tuple>
@@ -24,12 +26,16 @@
 #include <string>
 #include <memory>
 #include <vector>
+#include <functional>
+
 #include "ir/value.h"
 #include "ir/graph_utils.h"
 #include "base/base.h"
 #include "include/common/utils/utils.h"
 #include "ir/func_graph.h"
 #include "distributed/constants.h"
+#include "ir/anf.h"
+#include "ir/device_sync.h"
 #if defined(__linux__) && defined(WITH_BACKEND)
 #include "distributed/cluster/cluster_context.h"
 #else
@@ -38,6 +44,12 @@
 #include "frontend/parallel/cache_embedding/ps_embedding_cache_inserter.h"
 
 namespace mindspore {
+namespace distributed {
+namespace cluster {
+class ClusterContext;
+}  // namespace cluster
+}  // namespace distributed
+
 namespace parallel {
 using distributed::cluster::ClusterContext;
 

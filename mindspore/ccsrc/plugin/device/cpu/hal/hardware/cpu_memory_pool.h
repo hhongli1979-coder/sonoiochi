@@ -17,9 +17,12 @@
 #ifndef MINDSPORE_CCSRC_RUNTIME_HARDWARE_CPU_CPU_MEMORY_POOL_H_
 #define MINDSPORE_CCSRC_RUNTIME_HARDWARE_CPU_CPU_MEMORY_POOL_H_
 
+#include <stddef.h>
 #include <memory>
+
 #include "utils/ms_utils.h"
 #include "common/mem_reuse/mem_dynamic_allocator.h"
+#include "include/backend/visible.h"
 
 namespace mindspore {
 namespace device {

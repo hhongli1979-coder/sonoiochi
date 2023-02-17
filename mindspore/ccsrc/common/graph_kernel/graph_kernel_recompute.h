@@ -16,15 +16,26 @@
 #ifndef MINDSPORE_CCSRC_BACKEND_OPTIMIZER_GRAPH_KERNEL_GRAPH_KERNEL_RECOMPUTE_H_
 #define MINDSPORE_CCSRC_BACKEND_OPTIMIZER_GRAPH_KERNEL_GRAPH_KERNEL_RECOMPUTE_H_
 
+#include <stddef.h>
+#include <stdint.h>
 #include <map>
 #include <ostream>
 #include <string>
 #include <tuple>
 #include <utility>
 #include <vector>
+#include <functional>
+#include <memory>
+
 #include "common/graph_kernel/graph_kernel_flags.h"
 #include "backend/common/optimizer/pass.h"
 #include "ir/func_graph.h"
+#include "base/base.h"
+#include "ir/anf.h"
+#include "ir/device_sync.h"
+#include "ir/manager.h"
+#include "utils/ordered_map.h"
+#include "utils/ordered_set.h"
 
 namespace mindspore::graphkernel {
 /*

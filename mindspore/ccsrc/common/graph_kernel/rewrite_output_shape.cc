@@ -15,12 +15,22 @@
  */
 #include "common/graph_kernel/rewrite_output_shape.h"
 
+#include <stdint.h>
 #include <vector>
 #include <memory>
-#include "ir/scalar.h"
+
 #include "common/graph_kernel/graph_kernel_helper.h"
-#include "backend/common/session/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
+#include "abstract/abstract_value.h"
+#include "include/common/utils/utils.h"
+#include "ir/func_graph.h"
+#include "ir/manager.h"
+#include "ir/primitive.h"
+#include "ir/value.h"
+#include "ops/core_ops.h"
+#include "utils/anf_utils.h"
+#include "utils/convert_utils_base.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore::graphkernel {
 bool SaveOutputShape::Run(const FuncGraphPtr &func_graph) {

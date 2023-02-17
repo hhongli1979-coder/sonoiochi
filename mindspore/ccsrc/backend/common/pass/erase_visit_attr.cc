@@ -14,11 +14,12 @@
  * limitations under the License.
  */
 #include "backend/common/pass/erase_visit_attr.h"
+
 #include <memory>
-#include "kernel/common_utils.h"
-#include "backend/common/session/anf_runtime_algorithm.h"
+
 #include "include/common/utils/anfalgo.h"
 #include "backend/common/optimizer/helper.h"
+#include "include/common/utils/utils.h"
 
 namespace mindspore {
 namespace opt {

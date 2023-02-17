@@ -14,12 +14,26 @@
  * limitations under the License.
  */
 #include "backend/common/pass/replace_node_by_proxy.h"
+
+#include <stddef.h>
 #include <vector>
 #include <memory>
+
 #include "runtime/device/kernel_info.h"
 #include "backend/common/session/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 #include "kernel/kernel_build_info.h"
+#include "abstract/abstract_value.h"
+#include "include/common/utils/utils.h"
+#include "ir/func_graph.h"
+#include "ir/graph_utils.h"
+#include "ir/manager.h"
+#include "ir/primitive.h"
+#include "ir/value.h"
+#include "mindapi/base/type_id.h"
+#include "utils/info.h"
+#include "utils/log_adapter.h"
+#include "utils/trace_info.h"
 
 namespace mindspore {
 namespace opt {

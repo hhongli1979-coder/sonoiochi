@@ -18,8 +18,12 @@
 
 #include <string>
 #include <nlohmann/json.hpp>
+
 #include "ir/func_graph.h"
 #include "common/graph_kernel/core/split_schemer.h"
+#include "base/base.h"
+#include "ir/device_sync.h"
+#include "nlohmann/json_fwd.hpp"
 
 namespace mindspore::graphkernel {
 class TuningSplitSchemer : public CommonSplitSchemer {

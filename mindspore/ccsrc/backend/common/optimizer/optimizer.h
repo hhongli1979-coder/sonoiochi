@@ -19,6 +19,7 @@
 #include <memory>
 #include <string>
 #include <vector>
+#include <initializer_list>
 
 #include "utils/hash_map.h"
 #include "ir/anf.h"
@@ -31,6 +32,12 @@
 #include "backend/common/optimizer/helper.h"
 #include "backend/common/optimizer/graph_optimizer.h"
 #include "include/backend/visible.h"
+#include "backend/common/optimizer/node_pass.h"
+#include "backend/common/optimizer/visit.h"
+#include "backend/common/session/kernel_graph.h"
+#include "base/base.h"
+#include "base/base_ref.h"
+#include "ir/device_sync.h"
 
 namespace mindspore {
 namespace opt {

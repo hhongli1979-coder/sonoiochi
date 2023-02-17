@@ -30,6 +30,7 @@
 #include "ir/tensor.h"
 #include "utils/label.h"
 #include "mindapi/base/macros.h"
+#include "base/base.h"
 
 namespace mindspore {
 enum IncludeType { FOLLOW, NOFOLLOW, EXCLUDE };

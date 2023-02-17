@@ -23,6 +23,7 @@
 
 #include "frontend/parallel/status.h"
 #include "include/common/utils/convert_utils.h"
+#include "ir/device_sync.h"
 
 namespace mindspore {
 namespace parallel {

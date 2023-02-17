@@ -15,7 +15,11 @@
  */
 
 #include "ir/dtype.h"
+
 #include <cstdlib>
+#include <algorithm>
+#include <iterator>
+
 #include "utils/log_adapter.h"
 #include "utils/ms_utils.h"
 

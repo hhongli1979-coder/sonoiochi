@@ -15,9 +15,31 @@
  */
 
 #include "backend/common/pass/reduce_optimizer.h"
+
+#include <stddef.h>
 #include <vector>
+#include <cstdint>
+#include <memory>
+#include <string>
+#include <utility>
+
 #include "include/common/utils/anfalgo.h"
-#include "utils/ms_context.h"
+#include "abstract/abstract_value.h"
+#include "abstract/dshape.h"
+#include "backend/common/optimizer/helper.h"
+#include "include/common/utils/utils.h"
+#include "ir/device_sync.h"
+#include "ir/dtype/number.h"
+#include "ir/func_graph.h"
+#include "ir/primitive.h"
+#include "ir/scalar.h"
+#include "ir/tensor.h"
+#include "ir/value.h"
+#include "mindapi/base/shape_vector.h"
+#include "ops/core_ops.h"
+#include "utils/convert_utils_base.h"
+#include "utils/log_adapter.h"
+#include "utils/trace_base.h"
 
 namespace mindspore {
 namespace opt {

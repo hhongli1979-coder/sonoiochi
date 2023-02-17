@@ -16,15 +16,20 @@
 
 #ifndef MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_AKG_AKG_KERNEL_BUILD_MANAGER_H_
 #define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_AKG_AKG_KERNEL_BUILD_MANAGER_H_
-#include "kernel/akg/akg_kernel_build.h"
 #include <map>
 #include <utility>
 #include <memory>
 #include <string>
+#include <functional>
+
+#include "kernel/akg/akg_kernel_build.h"
 #include "include/backend/visible.h"
+#include "ir/device_sync.h"
 
 namespace mindspore {
 namespace kernel {
+class AkgKernelBuilder;
+
 using AkgKernelBuildCreator = std::function<std::shared_ptr<AkgKernelBuilder>()>;
 
 class BACKEND_EXPORT AkgKernelBuildManager {

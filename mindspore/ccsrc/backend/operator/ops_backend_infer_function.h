@@ -18,9 +18,12 @@
 #include <string>
 #include <vector>
 #include <optional>
+
 #include "abstract/abstract_value.h"
 #include "abstract/ops/primitive_infer_map.h"
 #include "include/backend/visible.h"
+#include "ir/anf.h"
+
 namespace mindspore {
 namespace abstract {
 BACKEND_EXPORT const PrimitiveEvalImplMap &GetBackendPrimitiveInferMap();

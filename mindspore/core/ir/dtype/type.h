@@ -36,6 +36,10 @@
 #include "ir/named.h"
 #include "ir/dtype/type_id.h"
 #include "utils/ms_utils.h"
+#include "ir/anf.h"
+#include "mindapi/base/macros.h"
+#include "mindapi/base/type_id.h"
+#include "utils/hashing.h"
 
 namespace mindspore {
 

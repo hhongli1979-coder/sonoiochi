@@ -17,8 +17,11 @@
 #define MINDSPORE_CCSRC_BACKEND_OPTIMIZER_GRAPH_KERNEL_OPTIMIZE_ASSIGN_H_
 
 #include <memory>
+
 #include "backend/common/optimizer/optimizer.h"
 #include "backend/common/session/kernel_graph.h"
+#include "backend/common/optimizer/pass.h"
+#include "base/base.h"
 
 namespace mindspore::graphkernel {
 class OptimizeAssign : public opt::Pass {

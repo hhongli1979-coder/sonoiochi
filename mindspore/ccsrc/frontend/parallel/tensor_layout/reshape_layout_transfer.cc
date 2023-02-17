@@ -15,8 +15,10 @@
  */
 
 #include "frontend/parallel/tensor_layout/reshape_layout_transfer.h"
+
 #include "frontend/parallel/status.h"
-#include "frontend/parallel/tensor_layout/shape_util.h"
+#include "frontend/parallel/tensor_layout/arrangement.h"
+#include "frontend/parallel/tensor_layout/tensor_layout.h"
 
 namespace mindspore {
 namespace parallel {

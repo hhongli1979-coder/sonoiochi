@@ -18,6 +18,7 @@
 #define MINDSPORE_CCSRC_FRONTEND_OPTIMIZER_COMM_OP_ATTRS_H_
 
 #include "ir/func_graph.h"
+#include "base/base.h"
 
 namespace mindspore {
 /* namespace to support opt */

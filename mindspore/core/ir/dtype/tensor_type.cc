@@ -15,8 +15,15 @@
  */
 
 #include "ir/dtype/tensor_type.h"
+
+#include <algorithm>
+#include <iostream>
+#include <iterator>
+#include <vector>
+
 #include "utils/log_adapter.h"
 #include "utils/ms_utils.h"
+#include "utils/hashing.h"
 
 namespace mindspore {
 TypePtr UndeterminedType::DeepCopy() const {

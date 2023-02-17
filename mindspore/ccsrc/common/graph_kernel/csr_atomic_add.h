@@ -19,9 +19,11 @@
 
 #include <memory>
 #include <tuple>
+
 #include "backend/common/optimizer/optimizer.h"
 #include "common/graph_kernel/add_atomic_clean.h"
 #include "backend/common/session/kernel_graph.h"
+#include "base/base.h"
 
 namespace mindspore::graphkernel {
 // Insert atomic clean node for reduce sum if any csr op is found in the graph.

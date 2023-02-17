@@ -17,12 +17,21 @@
 #ifndef MINDSPORE_CCSRC_RUNTIME_HARDWARE_CPU_ALLREDUCE_IMPL_H_
 #define MINDSPORE_CCSRC_RUNTIME_HARDWARE_CPU_ALLREDUCE_IMPL_H_
 
+#include <stddef.h>
 #include <string>
 #include <memory>
+
 #include "distributed/cluster/cluster_context.h"
 #include "plugin/device/cpu/hal/hardware/ms_collective_node.h"
+#include "distributed/constants.h"
 
 namespace mindspore {
+namespace ps {
+namespace core {
+class CollectiveNode;
+}  // namespace core
+}  // namespace ps
+
 namespace device {
 namespace cpu {
 class AllReduceLauncher {

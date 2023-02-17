@@ -17,6 +17,7 @@
 #ifndef MINDSPORE_CCSRC_INCLUDE_COMMON_UTILS_PARALLEL_CONTEXT_H_
 #define MINDSPORE_CCSRC_INCLUDE_COMMON_UTILS_PARALLEL_CONTEXT_H_
 
+#include <stddef.h>
 #include <cstdint>
 #include <map>
 #include <memory>
@@ -29,6 +30,8 @@
 #include "include/common/utils/convert_utils.h"
 #include "utils/info.h"
 #include "include/common/visible.h"
+#include "base/base.h"
+#include "ir/device_sync.h"
 
 namespace mindspore::parallel {
 constexpr char kStandalone[] = "stand_alone";

@@ -16,7 +16,10 @@
 #ifndef MINDSPORE_CCSRC_BACKEND_OPTIMIZER_GRAPH_KERNEL_PARALLEL_OPTIMIZER_H_
 #define MINDSPORE_CCSRC_BACKEND_OPTIMIZER_GRAPH_KERNEL_PARALLEL_OPTIMIZER_H_
 
+#include <stddef.h>
+
 #include "backend/common/optimizer/pass.h"
+#include "base/base.h"
 
 namespace mindspore::graphkernel {
 /**

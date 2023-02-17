@@ -14,18 +14,36 @@
  * limitations under the License.
  */
 #include "load_mindir/infer_mindir.h"
+
+#include <stddef.h>
 #include <deque>
 #include <set>
 #include <map>
 #include <memory>
 #include <algorithm>
 #include <string>
+#include <exception>
+#include <iterator>
+#include <list>
+#include <optional>
+#include <utility>
+#include <vector>
+
 #include "ir/func_graph.h"
 #include "abstract/abstract_function.h"
-#include "ops/primitive_c.h"
 #include "abstract/abstract_value.h"
-#include "utils/ms_context.h"
 #include "abstract/ops/primitive_infer_map.h"
+#include "abstract/analysis_context.h"
+#include "include/robin_hood.h"
+#include "ir/device_sync.h"
+#include "ir/dtype/type.h"
+#include "ir/manager.h"
+#include "ir/primitive.h"
+#include "mindapi/base/type_id.h"
+#include "ops/core_ops.h"
+#include "utils/compact_set.h"
+#include "utils/convert_utils_base.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace {

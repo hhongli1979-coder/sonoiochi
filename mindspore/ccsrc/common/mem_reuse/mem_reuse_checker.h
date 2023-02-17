@@ -15,18 +15,30 @@
  */
 #ifndef MINDSPORE_CCSRC_BACKEND_OPTIMIZER_MEM_REUSE_MEM_REUSE_CHECKER_H_
 #define MINDSPORE_CCSRC_BACKEND_OPTIMIZER_MEM_REUSE_MEM_REUSE_CHECKER_H_
+#include <stddef.h>
+#include <stdint.h>
 #include <map>
 #include <set>
 #include <vector>
 #include <string>
 #include <memory>
 #include <functional>
+#include <iosfwd>
+
 #include "mindspore/core/ir/anf.h"
 #include "backend/common/session/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 #include "common/mem_reuse/mem_reuse.h"
 #include "kernel/common_utils.h"
+#include "common/mem_reuse/kernel_refcount.h"
+#include "include/backend/visible.h"
+#include "ir/device_sync.h"
+
 namespace mindspore {
+namespace session {
+class KernelGraph;
+}  // namespace session
+
 namespace memreuse {
 constexpr auto kSplitC = '/';
 class BACKEND_EXPORT MemReuseChecker {

@@ -16,7 +16,10 @@
 
 #include "ir/primitive.h"
 
-#include <utility>
+#include <stddef.h>
+#include <atomic>
+#include <ostream>
+
 #include "abstract/abstract_function.h"
 #include "utils/ms_utils.h"
 

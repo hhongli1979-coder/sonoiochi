@@ -15,14 +15,22 @@
  */
 #ifndef MINDSPORE_CCSRC_RUNTIME_DEVICE_GSM_MEM_USAGE_ANALYZER_H_
 #define MINDSPORE_CCSRC_RUNTIME_DEVICE_GSM_MEM_USAGE_ANALYZER_H_
+#include <stddef.h>
 #include <memory>
 #include <vector>
 #include <map>
 #include <set>
+
 #include "backend/common/session/kernel_graph.h"
 #include "runtime/device/gsm/swap_strategy.h"
+#include "base/base.h"
+#include "utils/log_adapter.h"
+
 namespace mindspore {
 namespace device {
+struct MemUsageKernelInfo;
+struct MemUsageTensorInfo;
+
 class MemUsageAnalyzer {
  public:
   MemUsageAnalyzer() = default;

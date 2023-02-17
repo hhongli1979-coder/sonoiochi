@@ -14,10 +14,27 @@
  * limitations under the License.
  */
 #include "runtime/device/ms_device_shape_transfer.h"
+
 #include <functional>
 #include <numeric>
 #include <utility>
 #include <algorithm>
+
+#include "abstract/dshape.h"
+#include "abstract/utils.h"
+#include "backend/common/session/anf_runtime_algorithm.h"
+#include "base/float16.h"
+#include "include/common/utils/anfalgo.h"
+#include "ir/dtype/type.h"
+#include "ir/map_tensor.h"
+#include "ir/scalar.h"
+#include "ir/tensor.h"
+#include "ir/value.h"
+#include "mindapi/base/shape_vector.h"
+#include "runtime/device/convert_tensor_utils.h"
+#include "third_party/securec/include/securec.h"
+#include "utils/convert_utils_base.h"
+#include "utils/shape_utils.h"
 
 namespace mindspore {
 namespace trans {

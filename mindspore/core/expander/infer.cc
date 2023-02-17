@@ -17,12 +17,23 @@
 #include "expander/infer.h"
 
 #include <algorithm>
+#include <iterator>
+#include <optional>
+#include <stdexcept>
+#include <string>
+#include <vector>
+
 #include "abstract/ops/primitive_infer_map.h"
 #include "ir/anf.h"
 #include "ir/primitive.h"
 #include "ops/base_operator.h"
 #include "abstract/ops/infer_functions.h"
 #include "ops/export_infer.h"
+#include "abstract/abstract_value.h"
+#include "include/robin_hood.h"
+#include "ir/device_sync.h"
+#include "ops/core_ops.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace expander {

@@ -24,6 +24,8 @@
 #include "include/common/debug/common.h"
 #include "include/common/visible.h"
 #include "proto/anf_ir.pb.h"
+#include "base/base.h"
+#include "ir/device_sync.h"
 
 namespace mindspore {
 COMMON_EXPORT std::string GetFuncGraphProtoString(const FuncGraphPtr &func_graph);

@@ -17,16 +17,22 @@
 #ifndef MINDSPORE_CCSRC_RUNTIME_HARDWARE_CPU_MS_COLLECTIVE_OPS_IMPL_H_
 #define MINDSPORE_CCSRC_RUNTIME_HARDWARE_CPU_MS_COLLECTIVE_OPS_IMPL_H_
 
+#include <stddef.h>
+#include <stdint.h>
 #include <map>
 #include <memory>
 #include <string>
 #include <vector>
 #include <functional>
+#include <mutex>
+
 #include "plugin/device/cpu/hal/hardware/ms_collective_topo.h"
 
 namespace mindspore {
 namespace device {
 namespace cpu {
+class TopologyNode;
+
 // The timeout for server collective communication in case of network jitter.
 constexpr uint32_t kCollectiveCommTimeout = 30;
 // The max timeout for server collective communication, used in disaster recovery to prevent networking flapping.

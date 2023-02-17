@@ -15,6 +15,10 @@
  */
 #include "runtime/device/tensor_array.h"
 
+#include "ir/dtype/type.h"
+#include "utils/convert_utils_base.h"
+#include "utils/log_adapter.h"
+
 namespace mindspore {
 namespace device {
 bool TensorArray::CheckValue(const TypeId &dtype, const ShapeVector &shape) {

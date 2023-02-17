@@ -16,14 +16,33 @@
 
 #include "common/graph_kernel/tensor_inplace.h"
 
+#include <stddef.h>
 #include <algorithm>
 #include <utility>
 #include <vector>
+#include <functional>
+#include <iterator>
+#include <memory>
+
 #include "common/graph_kernel/model/op_node.h"
 #include "common/graph_kernel/model/op_register.h"
-#include "include/common/utils/utils.h"
 #include "include/common/utils/anfalgo.h"
 #include "common/graph_kernel/graph_kernel_helper.h"
+#include "backend/common/session/anf_runtime_algorithm.h"
+#include "include/robin_hood.h"
+#include "ir/func_graph.h"
+#include "ir/graph_utils.h"
+#include "ir/manager.h"
+#include "ir/primitive.h"
+#include "mindapi/base/shape_vector.h"
+#include "mindapi/base/type_id.h"
+#include "ops/base_operator.h"
+#include "ops/core_ops.h"
+#include "utils/compact_set.h"
+#include "utils/convert_utils_base.h"
+#include "utils/hash_map.h"
+#include "utils/hash_set.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore::graphkernel {
 namespace {

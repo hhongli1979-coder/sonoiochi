@@ -15,10 +15,12 @@
  */
 
 #include "profiler/device/profiling.h"
+
 #include <chrono>
-#include <cmath>
+#include <algorithm>
+#include <type_traits>
+
 #include "utils/log_adapter.h"
-#include "include/common/utils/utils.h"
 #include "utils/ms_context.h"
 
 namespace mindspore {

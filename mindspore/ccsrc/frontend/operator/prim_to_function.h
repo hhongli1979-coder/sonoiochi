@@ -17,6 +17,7 @@
 #ifndef MINDSPORE_CCSRC_FRONTEND_OPERATOR_PRIM_TO_FUNCTION_H_
 #define MINDSPORE_CCSRC_FRONTEND_OPERATOR_PRIM_TO_FUNCTION_H_
 
+#include <stdint.h>
 #include <memory>
 #include <mutex>
 #include <sstream>
@@ -28,6 +29,7 @@
 #include "ir/anf.h"
 #include "ir/primitive.h"
 #include "ir/dtype.h"
+#include "ir/device_sync.h"
 
 namespace mindspore {
 /* namespace to support prim related definition */

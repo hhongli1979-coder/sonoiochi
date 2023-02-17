@@ -15,15 +15,20 @@
  */
 
 #include "frontend/parallel/auto_parallel/rec_core/rec_partition.h"
+
+#include <stdint.h>
+#include <stdlib.h>
 #include <algorithm>
 #include <memory>
 #include <string>
 #include <utility>
 #include <vector>
+#include <cmath>
 
-#include "ir/anf.h"
 #include "frontend/parallel/status.h"
 #include "frontend/parallel/ops_info/ops_utils.h"
+#include "frontend/parallel/auto_parallel/rec_core/rec_cost.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace parallel {
