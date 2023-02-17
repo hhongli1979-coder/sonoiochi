@@ -358,6 +358,7 @@ constexpr const char kNameGlobalAvgPool[] = "GlobalAveragePool";
 constexpr const char kNameAdaptiveMaxPool2D[] = "AdaptiveMaxPool2D";
 constexpr const char kNameAdaptiveMaxPool2d[] = "AdaptiveMaxPool2d";
 constexpr const char kNameDilation2DBackpropInput[] = "Dilation2DBackpropInput";
+constexpr const char kNameDilation2D[] = "Dilation2D";
 constexpr const char kNameStridedSliceV2[] = "StridedSliceV2";
 constexpr const char kNameBNInference[] = "BNInference";
 constexpr const char kNameDeconvolution[] = "Deconvolution";

@@ -285,6 +285,12 @@
     },
     "BasicLSTMCellCStateGradV2": {
       "gate_order": "ijfo"
+    },
+    "Dilation2D": {
+      "padding_mode": "SAME",
+      "pads": "0,0,0,0",
+      "data_format": "NHWC",
+      "ceil_mode": "false"
     }
   },
   "InputOrders": {
