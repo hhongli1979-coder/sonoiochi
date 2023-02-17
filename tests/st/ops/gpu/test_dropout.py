@@ -16,7 +16,7 @@ import numpy as np
 import pytest
 
 import mindspore.nn as nn
-from mindspore import Tensor
+from mindspore import Tensor, ops
 import mindspore.context as context
 from mindspore.ops import operations as P
 from mindspore.ops.operations import _inner_ops as inner
@@ -60,6 +60,10 @@ def test_dropout():
     mask_sum = np.sum(mask_np)
     assert np.count_nonzero(mask_np) == nonzero_count
     assert abs(mask_sum - nonzero_count) / nonzero_count < 0.1
+    # check grad
+    grad = ops.GradOperation()(dropout)(tx)
+    expect = tx * 2
+    np.allclose(grad.asnumpy(), expect.asnumpy(), rtol=1e-5, atol=1e-5, equal_nan=True)
 
 
 class DropoutDynamic(nn.Cell):
@@ -71,6 +75,18 @@ class DropoutDynamic(nn.Cell):
     def construct(self, x):
         x = self.test_dynamic(x)
         return self.drop(x)
+
+
+class DropoutGradDynamic(nn.Cell):
+    def __init__(self, keep_prob):
+        super(DropoutGradDynamic, self).__init__()
+        self.test_dynamic = inner.GpuConvertToDynamicShape()
+        self.drop = P._grad_ops.DropoutGrad(keep_prob)
+
+    def construct(self, x, y):
+        x = self.test_dynamic(x)
+        y = self.test_dynamic(y)
+        return self.drop(x, y)
 
 
 @pytest.mark.level1
@@ -98,6 +114,9 @@ def test_dropout_dynamic():
     mask_sum_1 = np.sum(mask_1.asnumpy())
     assert np.count_nonzero(mask_1.asnumpy()) == nonzero_count_1
     assert abs(mask_sum_1 - nonzero_count_1) / nonzero_count_1 < 0.1
+    grad = DropoutGradDynamic(keep_prob)(Tensor(x_1), Tensor(x_1))
+    expect = (1 / keep_prob) * Tensor(x_1) * Tensor(x_1)
+    np.allclose(grad.asnumpy(), expect.asnumpy(), rtol=1e-5, atol=1e-5, equal_nan=True)
 
     output_2, mask_2 = net(Tensor(x_2))
     elem_count_2 = x_2.size
@@ -109,6 +128,9 @@ def test_dropout_dynamic():
     mask_sum_2 = np.sum(mask_2.asnumpy())
     assert np.count_nonzero(mask_2.asnumpy()) == nonzero_count_2
     assert abs(mask_sum_2 - nonzero_count_2) / nonzero_count_2 < 0.1
+    grad = DropoutGradDynamic(keep_prob)(Tensor(x_2), Tensor(x_2))
+    expect = (1 / keep_prob) * Tensor(x_2) * Tensor(x_2)
+    np.allclose(grad.asnumpy(), expect.asnumpy(), rtol=1e-5, atol=1e-5, equal_nan=True)
 
 
 class NetFilter(nn.Cell):
@@ -147,9 +169,15 @@ def test_dropout_attrs():
     output_np = output.asnumpy()
     output_sum = np.sum(output_np)
     assert abs(output_sum - x_sum) / x_sum < 1.1
+    grad = ops.GradOperation()(dropout)(tx)
+    expect = tx * 2
+    np.allclose(grad.asnumpy(), expect.asnumpy(), rtol=1e-5, atol=1e-5, equal_nan=True)
 
     # only use second output
     dropout1 = NetFilter(keep_prob, False)
     mask = dropout1(tx)
     mask_sum = np.sum(mask.asnumpy())
     assert abs(mask_sum - x_sum) / x_sum < (keep_prob + 0.1)
+    grad = ops.GradOperation()(dropout1)(tx)
+    expect = tx * 2
+    np.allclose(grad.asnumpy(), expect.asnumpy(), rtol=1e-5, atol=1e-5, equal_nan=True)
