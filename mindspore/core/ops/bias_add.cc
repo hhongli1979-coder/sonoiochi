@@ -86,7 +86,7 @@ abstract::ShapePtr BiasAddInferShape(const PrimitivePtr &primitive, const std::v
                                 "shape when data_format is "
                              << attr_value_str << ".";
   }
-  if (kDataFormat == static_cast<int64_t>(Format::NHWC) && (input_shape.size() == x_max_rank) && is_ascend) {
+  if ((data_format == static_cast<int64_t>(Format::NHWC)) && (input_shape.size() == x_max_rank) && is_ascend) {
     MS_EXCEPTION(ValueError) << "For 5-D input, '" << prim_name << "', only supports NCHW and NCDHW on Ascend, "
                              << "but got an invalid data_format NHwC.";
   }
