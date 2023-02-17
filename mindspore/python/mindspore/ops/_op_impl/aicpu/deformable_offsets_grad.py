@@ -1,4 +1,4 @@
-# Copyright 2022 Huawei Technologies Co., Ltd
+# Copyright 2023 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -38,6 +38,6 @@ deformable_offsets_grad_op_info = AiCPURegOp("DeformableOffsetsGrad") \
 
 
 @op_info_register(deformable_offsets_grad_op_info)
-def _deformable_offsets_grad_op_info_aicpu():
+def _deformable_offsets_grad_aicpu():
     """DeformableOffsetsGrad AiCPU register"""
     return
