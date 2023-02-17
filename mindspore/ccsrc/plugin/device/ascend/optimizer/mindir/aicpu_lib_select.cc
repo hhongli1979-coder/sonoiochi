@@ -48,8 +48,8 @@ bool AICpuLibSelectPass::Process(const AnfNodePtr &node) const {
                                                       kRangeOpName,
                                                       kQuantDTypeCastOpName,
                                                       kFSEDecodeOpName};
-  static const std::set<std::string> kMigrateAicpuKernelOps = {mindspore::kAdaptiveAvgPool2DV1OpName,
-                                                               mindspore::kAdaptiveAvgPool2DGradV1OpName,
+  static const std::set<std::string> kMigrateAicpuKernelOps = {mindspore::kAdaptiveAvgPool2dOpName,
+                                                               mindspore::kAdaptiveAvgPool2dGradOpName,
                                                                mindspore::kBucketizeOpName,
                                                                mindspore::kCauchyOpName,
                                                                mindspore::kChannelShuffleOpName,
