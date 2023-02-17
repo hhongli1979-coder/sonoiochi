@@ -69,6 +69,8 @@ class MIND_API BatchNorm : public BaseOperator {
   ///
   /// \return momentum.
   float get_momentum() const;
+
+  int PredictOutputType() override { return 5; }
 };
 
 class MIND_API BatchNormWithActivation : public BatchNorm {
