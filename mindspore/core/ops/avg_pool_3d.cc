@@ -28,6 +28,8 @@ namespace mindspore {
 namespace ops {
 namespace {
 constexpr size_t kAvgPool3DPadDims = 6;
+constexpr size_t kAvgPool3DInputNum1 = 1;
+constexpr size_t kAvgPool3DInputNum2 = 2;
 
 void GetAttrs(const PrimitivePtr &primitive, std::vector<int64_t> *kernel_size, std::vector<int64_t> *strides,
               int64_t *pad_mode, std::vector<int64_t> *pad_list, bool *ceil_mode, bool *count_include_pad) {
@@ -138,7 +140,11 @@ abstract::ShapePtr AvgPool3DInferShape(const PrimitivePtr &primitive, const std:
   constexpr int64_t k5DInputDims = 5;
   MS_EXCEPTION_IF_NULL(primitive);
   auto op_name = primitive->name();
-  (void)CheckAndConvertUtils::CheckInteger("input size", int64_t(input_args.size()), kEqual, 1, op_name);
+  auto input_size = input_args.size();
+  if (input_size != kAvgPool3DInputNum1 && input_size != kAvgPool3DInputNum2) {
+    MS_LOG(EXCEPTION) << "For primitive[" << op_name << "], the input size must be " << kAvgPool3DInputNum1 << " or "
+                      << kAvgPool3DInputNum2 << ", but got " << input_size << " .";
+  }
   for (const auto &item : input_args) {
     MS_EXCEPTION_IF_NULL(item);
   }
@@ -148,7 +154,7 @@ abstract::ShapePtr AvgPool3DInferShape(const PrimitivePtr &primitive, const std:
   if (IsDynamicRank(in_shape)) {
     return std::make_shared<abstract::Shape>(std::vector<int64_t>(k5DOuputDims, abstract::Shape::kShapeDimAny));
   }
-  (void)CheckAndConvertUtils::CheckInteger("x_rank", SizeToLong(in_shape.size()), kEqual, k5DInputDims, op_name);
+  (void)CheckAndConvertUtils::CheckInteger("x_rank", SizeToLong(in_shape.size()), kLessEqual, k5DInputDims, op_name);
 
   std::vector<int64_t> kernel_size;
   std::vector<int64_t> strides;
@@ -188,7 +194,11 @@ abstract::ShapePtr AvgPool3DInferShape(const PrimitivePtr &primitive, const std:
 TypePtr AvgPool3DInferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto op_name = primitive->name();
-  (void)CheckAndConvertUtils::CheckInteger("input size", int64_t(input_args.size()), kEqual, 1, op_name);
+  auto input_size = input_args.size();
+  if (input_size != kAvgPool3DInputNum1 && input_size != kAvgPool3DInputNum2) {
+    MS_LOG(EXCEPTION) << "For primitive[" << op_name << "], the input size must be " << kAvgPool3DInputNum1 << " or "
+                      << kAvgPool3DInputNum2 << ", but got " << input_size << " .";
+  }
   for (const auto &item : input_args) {
     MS_EXCEPTION_IF_NULL(item);
   }
