@@ -144,7 +144,9 @@ AnfNodePtr KernelGraph::MakeValueNode(const AnfNodePtr &node) const {
   }
   ValueNodePtr new_value_node = std::make_shared<ValueNode>(value_node->value());
   MS_EXCEPTION_IF_NULL(new_value_node);
-  new_value_node->set_abstract(value_node->abstract());
+  if (value_node->abstract() != nullptr) {
+    new_value_node->set_abstract(value_node->abstract()->Clone());
+  }
   this->SetKernelInfoForNode(new_value_node);
   return new_value_node;
 }
@@ -430,7 +432,9 @@ ParameterPtr KernelGraph::NewParameter(const ParameterPtr &parameter) {
 
 ParameterPtr KernelGraph::NewParameter(const abstract::AbstractBasePtr &abstract) {
   ParameterPtr new_parameter = add_parameter();
-  new_parameter->set_abstract(abstract);
+  if (abstract != nullptr) {
+    new_parameter->set_abstract(abstract->Clone());
+  }
   // create kernel_info form new parameter
   SetKernelInfoForNode(new_parameter);
   AnfAlgo::SetGraphId(graph_id_, new_parameter.get());
@@ -450,7 +454,7 @@ ValueNodePtr KernelGraph::NewValueNode(const AbstractBasePtr &abstract, const Va
   MS_EXCEPTION_IF_NULL(value);
   ValueNodePtr new_value_node = std::make_shared<ValueNode>(value);
   MS_EXCEPTION_IF_NULL(new_value_node);
-  new_value_node->set_abstract(abstract);
+  new_value_node->set_abstract(abstract->Clone());
   SetKernelInfoForNode(new_value_node);
   AnfAlgo::SetGraphId(graph_id(), new_value_node.get());
   return new_value_node;
@@ -498,7 +502,7 @@ AnfNodePtr KernelGraph::TransValueNodeTuple(const AbstractBasePtr &abstract, con
   }
   auto make_tuple = NewCNode(std::move(make_tuple_inputs));
   MS_EXCEPTION_IF_NULL(make_tuple);
-  make_tuple->set_abstract(tuple_abstract);
+  make_tuple->set_abstract(tuple_abstract->Clone());
   return make_tuple;
 }
 
@@ -521,7 +525,7 @@ AnfNodePtr KernelGraph::TransParameterTuple(const AbstractBasePtr &abstract) {
     make_tuple_inputs.push_back(TransParameterTuple(abs));
   }
   auto make_tuple = NewCNode(std::move(make_tuple_inputs));
-  make_tuple->set_abstract(tuple_abstract);
+  make_tuple->set_abstract(tuple_abstract->Clone());
   return make_tuple;
 }
 
@@ -538,7 +542,7 @@ AnfNodePtr KernelGraph::CreatTupleGetItemNode(const AnfNodePtr &node, size_t out
   MS_EXCEPTION_IF_NULL(abs);
   auto abs_i = abs->elements()[output_idx];
   MS_EXCEPTION_IF_NULL(abs_i);
-  tuple_getitem->set_abstract(abs_i);
+  tuple_getitem->set_abstract(abs_i->Clone());
   return tuple_getitem;
 }
 

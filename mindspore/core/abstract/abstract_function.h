@@ -89,7 +89,7 @@ class MS_CORE_API AbstractFuncUnion final : public AbstractFunction {
 
   std::size_t hash() const override;
 
-  AbstractFunctionPtr Copy() const override { MS_LOG(EXCEPTION) << "Cannot Copy from AbstractFuncUnion"; }
+  AbstractFunctionPtr Copy() const override { return std::make_shared<AbstractFuncUnion>(func_list_); }
 
  private:
   AbstractFuncAtomPtrList func_list_;
