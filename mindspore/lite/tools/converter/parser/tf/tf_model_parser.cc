@@ -332,8 +332,9 @@ STATUS TFModelParser::SetInt64TensorInfoMap(const tensorflow::TensorProto &tenso
   return RET_OK;
 }
 
-STATUS TFModelParser::SetInt64TensorInfo(const tensorflow::TensorProto &tensor_proto, tensor::TensorPtr *tensor_info,
-                                         const std::string &node_name) {
+STATUS TFModelParser::SetInt64TensorToInt32Tensor(const tensorflow::TensorProto &tensor_proto,
+                                                  tensor::TensorPtr *tensor_info) {
+
   auto shape_size = GetShapeSize(tensor_proto);
   auto &tensor_shape = tensor_proto.tensor_shape();
   ShapeVector shape_vector{};
@@ -391,7 +392,52 @@ STATUS TFModelParser::SetInt64TensorInfo(const tensorflow::TensorProto &tensor_p
       }
     }
   }
+  return RET_OK;
+}
 
+STATUS TFModelParser::SetInt64TensorToInt64Tensor(const tensorflow::TensorProto &tensor_proto,
+                                                  tensor::TensorPtr *tensor_info) {
+  auto &tensor_shape = tensor_proto.tensor_shape();
+  ShapeVector shape_vector{};
+  for (int i = 0; i < tensor_shape.dim_size(); i++) {
+    shape_vector.push_back(tensor_shape.dim(i).size());
+  }
+  tensor::TensorPtr tensor_info_int64;
+  if (tensor_proto.tensor_content().empty()) {
+    tensor_info_int64 = CreateTensorInfo(nullptr, 0, shape_vector, kNumberTypeInt64);
+    if (tensor_info_int64 == nullptr) {
+      MS_LOG(ERROR) << "CreateTensorInfo failed.";
+      return RET_ERROR;
+    }
+    auto tensor_int64_data = reinterpret_cast<int64_t *>(tensor_info_int64->data_c());
+    if (tensor_int64_data == nullptr) {
+      MS_LOG(ERROR) << "new data failed";
+      return RET_ERROR;
+    }
+    const auto &origin_data = tensor_proto.int64_val();
+    for (int i = 0; i < tensor_proto.int64_val_size(); ++i) {
+      tensor_int64_data[i] = origin_data[i];
+    }
+  } else {
+    const auto origin_data = reinterpret_cast<const int64_t *>(tensor_proto.tensor_content().data());
+    tensor_info_int64 =
+      CreateTensorInfo(origin_data, tensor_proto.tensor_content().size(), shape_vector, kNumberTypeInt64);
+    if (tensor_info_int64 == nullptr) {
+      MS_LOG(ERROR) << "CreateTensorInfo failed.";
+      return RET_ERROR;
+    }
+  }
+  *tensor_info = tensor_info_int64;
+  return RET_OK;
+}
+
+STATUS TFModelParser::SetInt64TensorInfo(const tensorflow::TensorProto &tensor_proto, tensor::TensorPtr *tensor_info,
+                                         const std::string &node_name) {
+
+  if (SetInt64TensorToInt64Tensor(tensor_proto, tensor_info) != RET_OK) {
+    MS_LOG(ERROR) << "SetInt64TensorInfoMap failed.";
+    return RET_ERROR;
+  }
   if (SetInt64TensorInfoMap(tensor_proto, node_name) != RET_OK) {
     MS_LOG(ERROR) << "SetInt64TensorInfoMap failed.";
     return RET_ERROR;
@@ -569,8 +615,13 @@ STATUS TFModelParser::ConvertParameter(const tensorflow::NodeDef &node, const Pa
     }
     int64_abstract_map_[node.name()] = abstract_tensor_int64;
     int64_abstract_map_[node.name() + ":0"] = abstract_tensor_int64;
-    type = kNumberTypeInt32;
   }
+  // 当不保持原始输入的时候，改变int64为int32，记录int64 abstract
+  // 当保持原始输入的时候，所有abstract维持原始输入，无法进行int64运算的，插入cast算子。遇到常量时，在常量折叠里被转为int32
+  // if ((keep_origin_type_ == false) && (type == kNumberTypeInt64)) {
+  //   type = kNumberTypeInt32;
+  // }
+
   auto abstract_tensor = CreateTensorAbstract(shape, type);
   if (abstract_tensor == nullptr) {
     MS_LOG(ERROR) << "Create tensor abstarct failed";
@@ -1159,11 +1210,12 @@ STATUS TFModelParser::ConvertOps(const tensorflow::NodeDef &node_def,
     return RET_ERROR;
   }
 
-  if (ResetAbstractTensorToInt64(op_type, input_names, tf_node_map, *anf_node_map) != RET_OK) {
-    MS_LOG(ERROR) << "ResetAbstractTensorToInt64 failed.";
-    return RET_ERROR;
-  }
-
+  // if (keep_origin_type_ == true) {
+  //   if (ResetAbstractTensorToInt64(op_type, input_names, tf_node_map, *anf_node_map) != RET_OK) {
+  //     MS_LOG(ERROR) << "ResetAbstractTensorToInt64 failed.";
+  //     return RET_ERROR;
+  //   }
+  // }
   std::vector<AnfNodePtr> inputs = {value_node};
   std::vector<std::string> input_name_not_found{};
   status = ConvertInputNodes(node_def, input_names, tf_node_map, *anf_node_map, &inputs, &input_name_not_found);
