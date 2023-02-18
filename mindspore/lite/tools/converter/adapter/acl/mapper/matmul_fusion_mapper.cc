@@ -84,11 +84,23 @@ STATUS MatMulFusionMapper::QuantMapper(const CNodePtr &cnode) {
     MS_LOG(ERROR) << "Get shape of cnode failed.";
     return RET_ERROR;
   }
+  std::vector<int64_t> shape_vector;
+  if (acl::GetShapeVectorFromCNode(cnode, &shape_vector) != RET_OK) {
+    MS_LOG(ERROR) << "Get shape of cnode failed.";
+    return RET_ERROR;
+  }
+
+  ops::MatMul mat_mul;
+  PrimitiveCPtr dst_prim = nullptr;
+  if (shape_vector.size() == DIMENSION_2D) {
+    dst_prim = std::make_shared<acl::MatMulV2>();
+  } else {
+    dst_prim = std::make_shared<acl::BatchMatMulV2>();
+  };
 
   auto transpose_a = src_prim->GetAttr(mindspore::ops::kTransposeA);
   auto transpose_b = src_prim->GetAttr(mindspore::ops::kTransposeB);
 
-  PrimitivePtr dst_prim = std::make_shared<acl::BatchMatMulV2>();
   if (transpose_a != nullptr) {
     dst_prim->AddAttr("transpose_x1", transpose_a);
   }
