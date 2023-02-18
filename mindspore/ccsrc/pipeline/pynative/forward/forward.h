@@ -62,7 +62,7 @@ class ForwardExecutor {
   void RunOpForward(const FrontendOpRunInfoPtr &op_run_info);
   void RunOpForwardAsync(const FrontendOpRunInfoPtr &op_run_info);
   void RunAsyncFunc(const FrontendOpRunInfoPtr &op_run_info);
-  FrontendOpRunInfoPtr GenerateOpRunInfo(const py::args &args) const;
+  FrontendOpRunInfoPtr GenerateOpRunInfo(const py::args &args, bool stub = false) const;
   void set_grad_executor(const GradExecutorPtr &grad_executor) { grad_executor_ = GradExecutorWeakPtr(grad_executor); }
   void ClearNodeAbsMap() const;
   void SetNodeAbsMapByValue(const FrontendOpRunInfoPtr &op_run_info) const;

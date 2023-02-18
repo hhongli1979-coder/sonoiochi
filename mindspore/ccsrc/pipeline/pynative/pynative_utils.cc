@@ -373,23 +373,40 @@ void PyParser::SetPrim(const FrontendOpRunInfoPtr &op_run_info, const py::object
   op_run_info->signatures = prim->signatures();
 }
 
-void PyParser::ParseOpInputByPythonObj(const FrontendOpRunInfoPtr &op_run_info, const py::list &op_inputs) {
+void PyParser::ParseOpInputByPythonObj(const FrontendOpRunInfoPtr &op_run_info, const py::list &op_inputs, bool stub) {
   MS_EXCEPTION_IF_NULL(op_run_info);
   op_run_info->input_size = op_inputs.size();
   op_run_info->input_value.resize(op_run_info->input_size);
   for (size_t i = 0; i < op_run_info->input_size; ++i) {
-    op_run_info->input_value[i] = PyNativeAlgo::DataConvert::PyObjToValue(op_inputs[i]);
+    op_run_info->input_value[i] = PyNativeAlgo::DataConvert::PyObjToValue(op_inputs[i], stub);
   }
 }
 
 py::object DataConvert::ValueToPyObj(const ValuePtr &v) { return ValueToPyData(v); }
 
-ValuePtr DataConvert::PyObjToValue(const py::object &obj) {
+ValuePtr DataConvert::PyObjToValue(const py::object &obj, bool stub) {
   // In PyNative mode, AdapterTensor is treated as ms.Tensor.
   if (py::hasattr(obj, PYTHON_ADAPTER_TENSOR) && py::getattr(obj, PYTHON_ADAPTER_TENSOR).cast<bool>()) {
     py::setattr(obj, PYTHON_ADAPTER_TENSOR, py::bool_(false));
   }
-  ValuePtr converted_ret = parse::data_converter::PyDataToValue(obj);
+  ValuePtr converted_ret;
+  if (stub) {
+    converted_ret = parse::data_converter::PyDataToStubNode(obj);
+  } else {
+    converted_ret = parse::data_converter::PyDataToValue(obj);
+  }
+  if (converted_ret == nullptr) {
+    MS_LOG(EXCEPTION) << "Attribute convert error with type: " << std::string(py::str(obj));
+  }
+  return converted_ret;
+}
+
+ValuePtr DataConvert::PyObjToStubNode(const py::object &obj) {
+  // In PyNative mode, AdapterTensor is treated as ms.Tensor.
+  if (py::hasattr(obj, PYTHON_ADAPTER_TENSOR) && py::getattr(obj, PYTHON_ADAPTER_TENSOR).cast<bool>()) {
+    py::setattr(obj, PYTHON_ADAPTER_TENSOR, py::bool_(false));
+  }
+  ValuePtr converted_ret = parse::data_converter::PyDataToStubNode(obj);
   if (converted_ret == nullptr) {
     MS_LOG(EXCEPTION) << "Attribute convert error with type: " << std::string(py::str(obj));
   }

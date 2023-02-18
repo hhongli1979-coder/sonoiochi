@@ -129,7 +129,7 @@ py::object PyNativeExecutor::RunOpAsync(const py::args &args) const {
   auto input_args = args[static_cast<size_t>(AsyncRunOpArgsEnum::PY_INPUTS)];
   const auto &adapter = prim.cast<PrimitivePyAdapterPtr>();
   auto run_args = py::make_tuple(prim, adapter->name(), input_args);
-  FrontendOpRunInfoPtr op_run_info = forward_executor()->GenerateOpRunInfo(run_args);
+  FrontendOpRunInfoPtr op_run_info = forward_executor()->GenerateOpRunInfo(run_args, true);
 
   // 1. get top_type from Primitive::PredictOutputType
   auto base_op = CreateBaseOperator(adapter->name());
