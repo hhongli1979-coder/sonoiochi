@@ -95,6 +95,7 @@ STATUS MatMulFusionMapper::QuantMapper(const CNodePtr &cnode) {
   if (transpose_b != nullptr) {
     dst_prim->AddAttr("transpose_x2", transpose_b);
     if (GetValue<bool>(transpose_b)) {
+      // TODO BatchMatMul dont support transpose.
       dst_prim->AddAttr("transpose_x2", MakeValue(false));
       ParameterPtr param_node;
       tensor::TensorPtr tensor_info;
