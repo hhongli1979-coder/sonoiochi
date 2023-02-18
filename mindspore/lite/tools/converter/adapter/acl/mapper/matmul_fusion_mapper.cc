@@ -92,11 +92,11 @@ STATUS MatMulFusionMapper::QuantMapper(const CNodePtr &cnode) {
 
   ops::MatMul mat_mul;
   PrimitiveCPtr dst_prim = nullptr;
-  if (shape_vector.size() == DIMENSION_2D) {
-    dst_prim = std::make_shared<acl::MatMulV2>();
-  } else {
-    dst_prim = std::make_shared<acl::BatchMatMulV2>();
-  };
+  //  if (shape_vector.size() == DIMENSION_2D) {
+  //    dst_prim = std::make_shared<acl::MatMulV2>();
+  //  } else {
+  dst_prim = std::make_shared<acl::BatchMatMulV2>();
+  //  };
 
   auto transpose_a = src_prim->GetAttr(mindspore::ops::kTransposeA);
   auto transpose_b = src_prim->GetAttr(mindspore::ops::kTransposeB);
