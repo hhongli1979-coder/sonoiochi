@@ -39,7 +39,7 @@ class MIND_API RaggedRange : public BaseOperator {
   /// \brief Method to init the op.
   void Init() const {}
 
-  std::shared_ptr<mindspore::Type> PredictOutputType() override {
+  mindspore::TypePtr PredictOutputType() override {
     return std::make_shared<Tuple>(TypePtrList{kTensorType, kTensorType});
   }
 };

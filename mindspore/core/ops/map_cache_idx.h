@@ -37,7 +37,7 @@ class MIND_API MapCacheIdx : public BaseOperator {
                {"cache_idx", "old_emb_idx", "miss_emb_idx", "swap_cache_idx"});
   }
 
-  std::shared_ptr<mindspore::Type> PredictOutputType() override {
+  mindspore::TypePtr PredictOutputType() override {
     return std::make_shared<Tuple>(TypePtrList{kTensorType, kTensorType, kTensorType, kTensorType});
   }
 };

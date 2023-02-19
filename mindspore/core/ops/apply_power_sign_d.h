@@ -32,7 +32,7 @@ class MIND_API ApplyPowerSign : public BaseOperator {
     InitIOName({"var", "m", "lr", "logbase", "sign_decay", "beta", "grad"}, {"var", "m"});
   }
 
-  std::shared_ptr<mindspore::Type> PredictOutputType() override {
+  mindspore::TypePtr PredictOutputType() override {
     return std::make_shared<Tuple>(TypePtrList{kTensorType, kTensorType});
   }
 };

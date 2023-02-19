@@ -29,6 +29,8 @@ class MIND_API TensorToScalar : public BaseOperator {
   TensorToScalar() : BaseOperator(prim::kTensorToScalar) {}
   /// \brief Init.
   void Init() const {}
+
+  mindspore::TypePtr PredictOutputType() override { return kAnyType; }
 };
 }  // namespace ops
 }  // namespace mindspore

@@ -33,7 +33,7 @@ class MIND_API DenseToSparseSetOperation : public BaseOperator {
     InitIOName({"x1", "x2_indices", "x2_values", "x2_shape"}, {"y_indices", "y_values", "y_shape"});
   }
 
-  std::shared_ptr<mindspore::Type> PredictOutputType() override {
+  mindspore::TypePtr PredictOutputType() override {
     return std::make_shared<Tuple>(TypePtrList{kTensorType, kTensorType, kTensorType});
   }
 };

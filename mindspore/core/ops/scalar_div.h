@@ -29,6 +29,8 @@ class MIND_API ScalarDiv : public BaseOperator {
   ScalarDiv() : BaseOperator(prim::kScalarDiv) {}
   /// \brief Init.
   void Init() const {}
+
+  mindspore::TypePtr PredictOutputType() override { return kAnyType; }
 };
 }  // namespace ops
 }  // namespace mindspore

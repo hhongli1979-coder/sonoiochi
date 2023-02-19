@@ -34,7 +34,7 @@ class MIND_API SubAndFilter : public BaseOperator {
     InitIOName({"input_x", "max_num", "offset"}, {"sub_res", "sub_idx"});
   }
 
-  std::shared_ptr<mindspore::Type> PredictOutputType() override {
+  mindspore::TypePtr PredictOutputType() override {
     return std::make_shared<Tuple>(TypePtrList{kTensorType, kTensorType});
   }
 };

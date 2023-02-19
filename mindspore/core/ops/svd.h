@@ -49,7 +49,7 @@ class MIND_API Svd : public BaseOperator {
   /// \return compute_uv.
   bool compute_uv() const;
 
-  std::shared_ptr<mindspore::Type> PredictOutputType() override {
+  mindspore::TypePtr PredictOutputType() override {
     return std::make_shared<Tuple>(TypePtrList{kTensorType, kTensorType, kTensorType});
   }
 };

@@ -32,7 +32,7 @@ class MIND_API PReLUGrad : public BaseOperator {
   PReLUGrad() : BaseOperator(kPReLUGrad) { InitIOName({"dy", "x", "w"}, {"dx", "dw"}); }
   void Init() const {}
 
-  std::shared_ptr<mindspore::Type> PredictOutputType() override {
+  mindspore::TypePtr PredictOutputType() override {
     return std::make_shared<Tuple>(TypePtrList{kTensorType, kTensorType});
   }
 };

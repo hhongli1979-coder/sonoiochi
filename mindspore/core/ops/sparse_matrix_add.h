@@ -45,7 +45,7 @@ class MIND_API SparseMatrixAdd : public BaseOperator {
   /// \return dense shape.
   std::vector<int64_t> get_dense_shape() const;
 
-  std::shared_ptr<mindspore::Type> PredictOutputType() override {
+  mindspore::TypePtr PredictOutputType() override {
     return std::make_shared<Tuple>(TypePtrList{kTensorType, kTensorType, kTensorType, kTensorType, kTensorType});
   }
 };

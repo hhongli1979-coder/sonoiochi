@@ -36,7 +36,7 @@ class MIND_API Cummax : public BaseOperator {
 
   int64_t get_axis() const;
 
-  std::shared_ptr<mindspore::Type> PredictOutputType() override {
+  mindspore::TypePtr PredictOutputType() override {
     return std::make_shared<Tuple>(TypePtrList{kTensorType, kTensorType});
   }
 };

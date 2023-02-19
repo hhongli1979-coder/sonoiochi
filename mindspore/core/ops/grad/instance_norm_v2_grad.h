@@ -35,7 +35,7 @@ class MIND_API InstanceNormV2Grad : public BaseOperator {
     InitIOName({"dy", "x", "gamma", "mean", "variance", "save_mean", "save_variance"}, {"pd_x", "pd_gamma", "pd_beta"});
   }
 
-  std::shared_ptr<mindspore::Type> PredictOutputType() override {
+  mindspore::TypePtr PredictOutputType() override {
     return std::make_shared<Tuple>(TypePtrList{kTensorType, kTensorType, kTensorType});
   }
 };

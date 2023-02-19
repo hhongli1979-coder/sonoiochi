@@ -53,7 +53,7 @@ class MIND_API GRUV2 : public BaseOperator {
     return GetValue<bool>(value_ptr);
   }
 
-  std::shared_ptr<mindspore::Type> PredictOutputType() override {
+  mindspore::TypePtr PredictOutputType() override {
     return std::make_shared<Tuple>(TypePtrList{kTensorType, kTensorType, kTensorType, kTensorType});
   }
 };

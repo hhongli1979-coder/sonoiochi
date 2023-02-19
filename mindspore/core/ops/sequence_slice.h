@@ -30,6 +30,8 @@ class MIND_API SequenceSlice : public BaseOperator {
   SequenceSlice() : BaseOperator(prim::kSequenceSlice) {}
   /// \brief Init function.
   void Init() const {}
+
+  mindspore::TypePtr PredictOutputType() override { return kAnyType; }
 };
 
 inline static int64_t SequenceSliceGetOutputSize(int64_t start, int64_t stop, int64_t step, int64_t len) {

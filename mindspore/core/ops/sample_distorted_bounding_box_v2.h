@@ -48,7 +48,7 @@ class MIND_API SampleDistortedBoundingBoxV2 : public BaseOperator {
   void set_use_image(const bool use_image);
   bool get_use_image() const;
 
-  std::shared_ptr<mindspore::Type> PredictOutputType() override {
+  mindspore::TypePtr PredictOutputType() override {
     return std::make_shared<Tuple>(TypePtrList{kTensorType, kTensorType, kTensorType});
   }
 };

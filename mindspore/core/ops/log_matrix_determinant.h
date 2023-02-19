@@ -28,6 +28,8 @@ class MIND_API LogMatrixDeterminant : public BaseOperator {
  public:
   MIND_API_BASE_MEMBER(LogMatrixDeterminant);
   LogMatrixDeterminant() : BaseOperator(kNameLogMatrixDeterminant) { InitIOName({"x"}, {"sign", "output"}); }
+
+  mindspore::TypePtr PredictOutputType() override { return kAnyType; }
 };
 
 MIND_API abstract::AbstractBasePtr LogMatrixDeterminantInfer(const abstract::AnalysisEnginePtr &,

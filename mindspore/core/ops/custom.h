@@ -58,6 +58,8 @@ class MIND_API Custom : public BaseOperator {
   ///
   /// \return a map which contains all attributes of the custom op.
   std::map<std::string, std::vector<uint8_t>> get_attr() const;
+
+  mindspore::TypePtr PredictOutputType() override { return kAnyType; }
 };
 }  // namespace ops
 }  // namespace mindspore

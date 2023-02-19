@@ -63,7 +63,7 @@ class MIND_API SparseApplyRMSProp : public BaseOperator {
   /// \return use_locking.
   bool get_use_locking() const;
 
-  std::shared_ptr<mindspore::Type> PredictOutputType() override {
+  mindspore::TypePtr PredictOutputType() override {
     return std::make_shared<Tuple>(TypePtrList{kTensorType, kTensorType, kTensorType});
   }
 };

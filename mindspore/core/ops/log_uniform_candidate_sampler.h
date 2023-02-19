@@ -69,6 +69,10 @@ class MIND_API LogUniformCandidateSampler : public BaseOperator {
   inline void set_seed(int64_t seed) { (void)this->AddAttr(kSeed, api::MakeValue(seed)); }
 
   inline int64_t get_seed() { return GetValue<int64_t>(GetAttr(kSeed)); }
+
+  mindspore::TypePtr PredictOutputType() override {
+    return std::make_shared<Tuple>(TypePtrList{kTensorType, kTensorType, kTensorType});
+  }
 };
 }  // namespace ops
 }  // namespace mindspore

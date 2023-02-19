@@ -58,7 +58,7 @@ class MIND_API MaxPool3DWithArgmax : public BaseOperator {
   Format get_format() const;
   TypeId get_argmax_type() const;
 
-  std::shared_ptr<mindspore::Type> PredictOutputType() override {
+  mindspore::TypePtr PredictOutputType() override {
     return std::make_shared<Tuple>(TypePtrList{kTensorType, kTensorType});
   }
 };

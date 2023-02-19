@@ -43,6 +43,8 @@ class MIND_API Unpack : public BaseOperator {
   ///
   /// \return axis.
   int64_t get_axis() const;
+
+  mindspore::TypePtr PredictOutputType() override { return kAnyType; }
 };
 MIND_API abstract::AbstractBasePtr UnpackInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                                const std::vector<abstract::AbstractBasePtr> &input_args);

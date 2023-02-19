@@ -45,7 +45,7 @@ class MIND_API TopK : public BaseOperator {
   bool get_sorted() const;
   bool get_attr(const char *attr) const;
 
-  std::shared_ptr<mindspore::Type> PredictOutputType() override {
+  mindspore::TypePtr PredictOutputType() override {
     return std::make_shared<Tuple>(TypePtrList{kTensorType, kTensorType});
   }
 };

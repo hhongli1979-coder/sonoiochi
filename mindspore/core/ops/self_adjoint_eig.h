@@ -29,7 +29,7 @@ class MIND_API SelfAdjointEig : public BaseOperator {
   MIND_API_BASE_MEMBER(SelfAdjointEig);
   SelfAdjointEig() : BaseOperator(kNameSelfAdjointEig) { InitIOName({"x"}, {"eigen_value", "eigen_vector"}); }
 
-  std::shared_ptr<mindspore::Type> PredictOutputType() override {
+  mindspore::TypePtr PredictOutputType() override {
     return std::make_shared<Tuple>(TypePtrList{kTensorType, kTensorType});
   }
 };

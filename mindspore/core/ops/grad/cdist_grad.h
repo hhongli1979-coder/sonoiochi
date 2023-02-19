@@ -40,6 +40,8 @@ class MIND_API CdistGrad : public BaseOperator {
   ///
   /// \return p.
   float get_p() const;
+
+  mindspore::TypePtr PredictOutputType() override { return kAnyType; }
 };
 
 MIND_API abstract::AbstractBasePtr CdistGradInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,

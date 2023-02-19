@@ -29,6 +29,8 @@ class MIND_API MakeTuple : public BaseOperator {
   MakeTuple() : BaseOperator(kNameMakeTuple) {}
   /// \brief Init.
   void Init() const {}
+
+  mindspore::TypePtr PredictOutputType() override { return kAnyType; }
 };
 }  // namespace ops
 }  // namespace mindspore

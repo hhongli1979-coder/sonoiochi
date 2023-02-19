@@ -44,7 +44,7 @@ class MIND_API Qr : public BaseOperator {
   /// \return full_matrices.
   bool get_full_matrices() const;
 
-  std::shared_ptr<mindspore::Type> PredictOutputType() override {
+  mindspore::TypePtr PredictOutputType() override {
     return std::make_shared<Tuple>(TypePtrList{kTensorType, kTensorType});
   }
 };

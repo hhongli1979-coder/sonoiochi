@@ -36,7 +36,7 @@ class MIND_API SparseMatrixSoftmax : public BaseOperator {
                {"c_dense_shape", "c_batch_pointers", "c_row_pointer", "c_col_indices", "c_values"});
   }
 
-  std::shared_ptr<mindspore::Type> PredictOutputType() override {
+  mindspore::TypePtr PredictOutputType() override {
     return std::make_shared<Tuple>(TypePtrList{kTensorType, kTensorType, kTensorType, kTensorType, kTensorType});
   }
 };

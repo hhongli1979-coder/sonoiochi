@@ -39,7 +39,7 @@ class MIND_API CombinedNonMaxSuppression : public BaseOperator {
   bool get_pad_per_class() const;
   bool get_clip_boxes() const;
 
-  std::shared_ptr<mindspore::Type> PredictOutputType() override {
+  mindspore::TypePtr PredictOutputType() override {
     return std::make_shared<Tuple>(TypePtrList{kTensorType, kTensorType, kTensorType, kTensorType});
   }
 };

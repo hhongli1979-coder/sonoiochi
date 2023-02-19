@@ -47,7 +47,7 @@ class MIND_API NMSWithMask : public BaseOperator {
   /// \return iou_threshold.
   std::vector<float> get_iou_threshold() const;
 
-  std::shared_ptr<mindspore::Type> PredictOutputType() override {
+  mindspore::TypePtr PredictOutputType() override {
     return std::make_shared<Tuple>(TypePtrList{kTensorType, kTensorType, kTensorType});
   }
 };

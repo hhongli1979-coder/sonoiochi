@@ -29,7 +29,7 @@ class MIND_API Geqrf : public BaseOperator {
   MIND_API_BASE_MEMBER(Geqrf);
   Geqrf() : BaseOperator(kNameGeqrf) { InitIOName({"x"}, {"y", "tau"}); }
 
-  std::shared_ptr<mindspore::Type> PredictOutputType() override {
+  mindspore::TypePtr PredictOutputType() override {
     return std::make_shared<Tuple>(TypePtrList{kTensorType, kTensorType});
   }
 };

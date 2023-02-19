@@ -39,7 +39,7 @@ class MIND_API ApplyAdagradDA : public BaseOperator {
                {"var", "gradient_accumulator", "gradient_squared_accumulator"});
   }
 
-  std::shared_ptr<mindspore::Type> PredictOutputType() override {
+  mindspore::TypePtr PredictOutputType() override {
     return std::make_shared<Tuple>(TypePtrList{kTensorType, kTensorType, kTensorType});
   }
 };

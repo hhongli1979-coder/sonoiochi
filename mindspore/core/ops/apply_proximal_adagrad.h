@@ -35,7 +35,7 @@ class MIND_API ApplyProximalAdagrad : public BaseOperator {
     InitIOName({"var", "accum", "lr", "l1", "l2", "grad"}, {"var", "accum"});
   }
 
-  std::shared_ptr<mindspore::Type> PredictOutputType() override {
+  mindspore::TypePtr PredictOutputType() override {
     return std::make_shared<Tuple>(TypePtrList{kTensorType, kTensorType});
   }
 };

@@ -33,7 +33,7 @@ class MIND_API Lu : public BaseOperator {
   MIND_API_BASE_MEMBER(Lu);
   Lu() : BaseOperator(kNameLu) { InitIOName({"input"}, {"lu", "p"}); }
 
-  std::shared_ptr<mindspore::Type> PredictOutputType() override {
+  mindspore::TypePtr PredictOutputType() override {
     return std::make_shared<Tuple>(TypePtrList{kTensorType, kTensorType});
   }
 };

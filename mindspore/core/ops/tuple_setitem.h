@@ -27,6 +27,8 @@ class MIND_API tuple_setitem : public BaseOperator {
   MIND_API_BASE_MEMBER(tuple_setitem);
   /// \brief Constructor.
   tuple_setitem() : BaseOperator(kNameTupleSetItem) {}
+
+  mindspore::TypePtr PredictOutputType() override { return kAnyType; }
 };
 }  // namespace ops
 }  // namespace mindspore

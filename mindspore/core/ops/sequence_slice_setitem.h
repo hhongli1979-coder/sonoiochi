@@ -30,6 +30,8 @@ class MIND_API SequenceSliceSetItem : public BaseOperator {
   SequenceSliceSetItem() : BaseOperator(prim::kSequenceSliceSetItem) {}
   /// \brief Init function.
   void Init() const {}
+
+  mindspore::TypePtr PredictOutputType() override { return kAnyType; }
 };
 }  // namespace ops
 }  // namespace mindspore

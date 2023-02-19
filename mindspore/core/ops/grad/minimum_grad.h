@@ -34,7 +34,7 @@ class MIND_API MinimumGrad : public BaseOperator {
   bool get_grad_x() const;
   bool get_grad_y() const;
 
-  std::shared_ptr<mindspore::Type> PredictOutputType() override {
+  mindspore::TypePtr PredictOutputType() override {
     return std::make_shared<Tuple>(TypePtrList{kTensorType, kTensorType});
   }
 };

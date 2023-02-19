@@ -38,7 +38,7 @@ class MIND_API ReLUV2 : public BaseOperator {
   /// \brief Init.
   void Init() const {}
 
-  std::shared_ptr<mindspore::Type> PredictOutputType() override {
+  mindspore::TypePtr PredictOutputType() override {
     return std::make_shared<Tuple>(TypePtrList{kTensorType, kTensorType});
   }
 };

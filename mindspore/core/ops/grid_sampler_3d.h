@@ -35,7 +35,7 @@ class MIND_API GridSampler3D : public BaseOperator {
   std::string get_padding_mode() const;
   bool get_align_corners() const;
 
-  std::shared_ptr<mindspore::Type> PredictOutputType() override {
+  mindspore::TypePtr PredictOutputType() override {
     return std::make_shared<Tuple>(TypePtrList{kTensorType, kTensorType});
   }
 };

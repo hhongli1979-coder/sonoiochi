@@ -33,7 +33,7 @@ class MIND_API CSRSparseMatrixToSparseTensor : public BaseOperator {
                {"indices", "values", "dense_shape"});
   }
 
-  std::shared_ptr<mindspore::Type> PredictOutputType() override {
+  mindspore::TypePtr PredictOutputType() override {
     return std::make_shared<Tuple>(TypePtrList{kTensorType, kTensorType, kTensorType});
   }
 };

@@ -36,7 +36,7 @@ class MIND_API SparseReshape : public BaseOperator {
   }
   MIND_API_BASE_MEMBER(SparseReshape);
 
-  std::shared_ptr<mindspore::Type> PredictOutputType() override {
+  mindspore::TypePtr PredictOutputType() override {
     return std::make_shared<Tuple>(TypePtrList{kTensorType, kTensorType});
   }
 };

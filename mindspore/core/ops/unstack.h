@@ -43,6 +43,8 @@ class MIND_API Unstack : public BaseOperator {
   ///
   /// \return axis.
   int64_t get_axis() const;
+
+  mindspore::TypePtr PredictOutputType() override { return kAnyType; }
 };
 }  // namespace ops
 }  // namespace mindspore

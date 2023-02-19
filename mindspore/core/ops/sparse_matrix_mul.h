@@ -40,7 +40,7 @@ class MIND_API SparseMatrixMul : public BaseOperator {
   /// mindspore.ops._csr_ops.SparseMatrixMul for the inputs.
   void Init() const {}
 
-  std::shared_ptr<mindspore::Type> PredictOutputType() override {
+  mindspore::TypePtr PredictOutputType() override {
     return std::make_shared<Tuple>(TypePtrList{kTensorType, kTensorType, kTensorType, kTensorType, kTensorType});
   }
 };

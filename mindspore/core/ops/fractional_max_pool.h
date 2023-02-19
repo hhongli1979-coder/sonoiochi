@@ -73,7 +73,7 @@ class MIND_API FractionalMaxPool : public BaseOperator {
   ///
   /// \return pooling seed2 attributes.
 
-  std::shared_ptr<mindspore::Type> PredictOutputType() override {
+  mindspore::TypePtr PredictOutputType() override {
     return std::make_shared<Tuple>(TypePtrList{kTensorType, kTensorType, kTensorType});
   }
 };

@@ -29,6 +29,8 @@ class MIND_API scalar_lt : public BaseOperator {
   scalar_lt() : BaseOperator(prim::kScalarLt) {}
   /// \brief Init.
   void Init() const {}
+
+  mindspore::TypePtr PredictOutputType() override { return kAnyType; }
 };
 }  // namespace ops
 }  // namespace mindspore

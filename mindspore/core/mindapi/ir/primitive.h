@@ -75,7 +75,7 @@ class MIND_API Primitive : public Value {
   ///
   /// \return The attribute map of this primitive.
   std::unordered_map<std::string, ValuePtr> attrs() const;
-  virtual std::shared_ptr<mindspore::Type> PredictOutputType() {
+  virtual mindspore::TypePtr PredictOutputType() {
     return kAnyType;
   }
 };

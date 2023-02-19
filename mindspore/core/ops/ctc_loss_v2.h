@@ -53,6 +53,10 @@ class MIND_API CTCLossV2 : public BaseOperator {
   ///
   /// \return zero_infinity.
   bool get_zero_infinity() const;
+
+  mindspore::TypePtr PredictOutputType() override {
+    return std::make_shared<Tuple>(TypePtrList{kTensorType, kTensorType});
+  }
 };
 
 MIND_API abstract::AbstractBasePtr CTCLossV2Infer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,

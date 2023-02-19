@@ -36,7 +36,7 @@ class MIND_API ListDiff : public BaseOperator {
   /// \brief Constructor.
   ListDiff() : BaseOperator(kNameListDiff) { InitIOName({"x", "y"}, {"out", "idx"}); }
 
-  std::shared_ptr<mindspore::Type> PredictOutputType() override {
+  mindspore::TypePtr PredictOutputType() override {
     return std::make_shared<Tuple>(TypePtrList{kTensorType, kTensorType});
   }
 };

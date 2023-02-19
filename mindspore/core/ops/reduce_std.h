@@ -44,7 +44,7 @@ class MIND_API ReduceStd : public BaseOperator {
   std::vector<int64_t> get_axis() const;
   void set_axis(const std::vector<int64_t> &axis);
 
-  std::shared_ptr<mindspore::Type> PredictOutputType() override {
+  mindspore::TypePtr PredictOutputType() override {
     return std::make_shared<Tuple>(TypePtrList{kTensorType, kTensorType});
   }
 };

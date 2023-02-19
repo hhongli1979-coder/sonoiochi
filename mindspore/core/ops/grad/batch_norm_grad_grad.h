@@ -41,7 +41,7 @@ class MIND_API BatchNormGradGrad : public BaseOperator {
   void set_format(const std::string &format);
   std::string get_format() const;
 
-  std::shared_ptr<mindspore::Type> PredictOutputType() override {
+  mindspore::TypePtr PredictOutputType() override {
     return std::make_shared<Tuple>(TypePtrList{kTensorType, kTensorType, kTensorType});
   }
 };
