@@ -5393,6 +5393,117 @@ def elu(input_x, alpha=1.0):
     return _get_cache_prim(P.Elu)(alpha=alpha)(input_x)
 
 
+def embedding_bag(weight, indices, offsets=None, per_sample_weights=None, mode="mean", scale_grad_by_freq=False,
+                  sparse=False, include_last_offset=False):
+    r"""
+    Computes sum, mean or max of bags of embeddings, without instantiating the intermediate embeddings.
+
+    Each element in the input `offsets` is the starting index position for each bag (sequence) in the input `indices`.
+    offsets[i] ~ offsets[i+1]-1 (including boundary values) constitute a bag, so `offsets` are monotonically-increasing.
+    We divide the input `indices` into different bag based on `offsets`. Input `indices` contains indexes of `weight`,
+    each of which corresponds to an embedding vector. Depending on the attr `mode`, the aggregate value of all embedding
+    vectors in the bag is calculated. When `mode` is "sum", we sum all the vectors in the bag; when `mode` is "mean", we
+    average all vectors in the package; when `mode` is "max", we take the maximum value of each column of all vectors in
+    the bag as the result.
+
+    Only when `mode` is "sum", we aggregate vectors in the bag with weighted sum using the input `per_sample_weights`.
+
+    Args:
+        mode (str): An optional string. Specifies the way to reduce the bag. The optional values are "sum", "mean" or
+            "max". Default: "mean".
+        scale_grad_by_freq (bool): If True, this will scale gradients by the inverse of frequency of the words in the 
+            mini-batch. This attr is not supported when `mode` is "max". Default: False.
+        sparse (bool): If True, the gradient with respect to input `weight` will be a sparse tensor. This attr is not
+            supported when `mode` is "max". Default: False.
+        include_last_offset (bool): If true, the size of `offsets` is equal to the number of bags + 1.  Specifically,
+            if `indices` is 2D shape, then the last bag will be ignored; If `indices` is 1D shape, the last element of
+            `offsets` will not be treated as starting position of a bag. Default: False.
+
+    Inputs:
+        - **weight** (Tensor) - A look-up table. The dimension of `weight` should be 2. The rows represent the number of 
+          embedded entities, and the columns represent the embedded dimensions. Shape: (num_embeddings, embedding_dim).
+          Data type must be float32.
+        - **indices** (Tensor) - If `indices` is 2D of shape (B, N), it will be treated as B bags (sequences) with fixed
+          length N, and this will return B values aggregated in a way depending on the mode. `offsets` is ignored
+          in this case. If `indices` is 1D of shape (N), it will be treated as a concatenation of multiple bags
+          (sequences). `offsets` is required to be a 1D tensor containing the starting index positions of each bag in
+          `indices`. Therefore, for offsets of shape (B), `indices` will be viewed as having B bags. Empty bags (i.e.,
+          having 0-length) will have returned vectors filled by zeros. Data type must be int32.
+        - **offsets** (Tensor) - Only used when `indices` is 1D. `offsets` determine the starting index position for each
+          bag (sequence) in the `indices`. `offsets` is ignored when `indices` is 2D tensor. Data type must be int32.
+        - **per_sample_weights** (Tensor) - `per_sample_weights` is a tensor of float weights that must have the same
+          shape as `indices`. Only mode="sum" is supported. If you don't need to do a weighted sum of the vectors in
+          the bag, you can just set it to an all-1 tensor of the same shape as `indices`. Data type must be float32.
+          `per_sample_weights` will be ignored in other modes.
+
+    Outputs:
+        Tensor, contains the aggregated embedding values for all bags, shape is (B, embedding_dim). The data type is same
+        as `weight`.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU``
+
+    Raises:
+        TypeError: If dtype of `weight` is neither float32.
+        TypeError: If dtype of `indices` is neither int32.
+        TypeError: If dtype of `offsets` is neither int32.
+        TypeError: If dtype of `per_sample_weights` is neither float32.
+        TypeError: If dtype of `mode` is not string.
+        TypeError: If dtype of `scale_grad_by_freq` is not bool.
+        TypeError: If dtype of `sparse` is not bool.
+        TypeError: If dtype of `include_last_offset` is not bool.
+        ValueError: If dimension of Tensor `weight` is not 2.
+        ValueError: If dimension of Tensor `indices` is neither 2 nor 1.
+        ValueError: If dimension of Tensor `offsets` is not 1, when `indices` is 1D tensor.
+        ValueError: If the value of `indices` is not in range [0, num_embeddings).
+        ValueError: If `offsets` is non-monotonically-increasing, when `indices` is 1D tensor.
+        ValueError: The first element of `offsets` is not 0, when `indices` is 1D tensor.
+        ValueError: The element of `offsets` is not in range [0, indices_length], when `indices` is 1D tensor.
+        ValueError: If the shape of `per_sample_weights` is different from the shape of `indices`.
+        ValueError: If `mode` is not "sum", "mean" or "max".
+        ValueError: If `mode` is "max", when `scale_grad_by_freq` is True.
+        ValueError: If `mode` is "max", when `sparse` is True.
+        ValueError: If `offsets` is not None, when `indices` is 2D tensor.
+        ValueError: If `offsets` is None, when `indices` is 1D tensor.
+        ValueError: If `mode` is not "sum", when `per_sample_weights` is not None.
+        RuntimeError: If both `scale_grad_by_freq` and `sparse` are True.
+
+    Examples:
+        >>> weight = Tensor(np.array([0.3220, 0.9545, 0.7879, 0.0975,
+        ...                           0.3698, 0.5135, 0.5740, 0.3435,
+        ...                           0.1895, 0.8764, 0.4980, 0.9673,
+        ...                           0.9879, 0.6988, 0.9022, 0.9304,
+        ...                           0.1558, 0.0153, 0.1559, 0.9852]).reshape([5, 4]), dtype=ms.float32)
+        >>> indices = Tensor(np.array([0, 0, 1, 2, 2, 3]), dtype=ms.int32)
+        >>> offsets = Tensor(np.array([0, 2, 3]), dtype=ms.int32)
+        >>> psw = Tensor(np.array([1.0, 1.0, 1.0, 1.0, 1.0, 1.0]), dtype=ms.float32)
+        >>> y = mindspore.ops.embedding_bag(weight, indices, offsets=offsets, per_sample_weights=psw,
+        ...                                 mode="sum",scale_grad_by_freq=False,
+        ...                                 sparse=False, include_last_offset=False)
+        >>> print(y)
+        [[0.644  1.909  1.5758 0.195 ]
+         [0.3698 0.5135 0.574  0.3435]
+         [1.3669 2.4516 1.8982 2.865 ]]
+    """
+    if (len(indices.shape) == 2) and (offsets is not None):
+        return ValueError(f"For embedding_bag, when indices is 2D, offsets has to be None")
+    if (len(indices.shape) == 1) and (offsets is None):
+        return ValueError(f"For embedding_bag, when indices is 1D, offsets has to be 1D tensor")
+    if per_sample_weights is not None:
+        if mode != "sum":
+            return ValueError(f"For embedding_bag, per_sample_weights only support mode=\"sum\".")
+
+    if offsets is None:
+        _ones = _get_cache_prim(P.Ones)()
+        offsets = _ones(indices.shape[0], mstype.int32)
+    if per_sample_weights is None:
+        _ones = _get_cache_prim(P.Ones)()
+        per_sample_weights = _ones(indices.shape[0], mstype.float32)
+    return _get_cache_prim(P.EmbeddingBag)(mode=mode, scale_grad_by_freq=scale_grad_by_freq, sparse=sparse,
+                                           include_last_offset=include_last_offset)(weight, indices, offsets,
+                                                                                    per_sample_weights)
+
+
 def gelu(input_x, approximate='none'):
     r"""
     Gaussian Error Linear Units activation function.
@@ -5881,6 +5992,7 @@ __all__ = [
     'multilabel_margin_loss',
     'multilabel_soft_margin_loss',
     'elu',
+    'embedding_bag',
     'gelu',
     'hinge_embedding_loss',
     'gaussian_nll_loss',

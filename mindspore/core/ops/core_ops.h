@@ -345,7 +345,10 @@ constexpr auto kIFMR = "IFMR";
 constexpr auto kSparseApplyMomentum = "SparseApplyMomentum";
 constexpr auto kSparseApplyProximalGradientDescent = "SparseApplyProximalGradientDescent";
 constexpr auto kAdaptiveMaxPool3DGrad = "AdaptiveMaxPool3DGrad";
-
+constexpr auto kEmbeddingBag = "EmbeddingBag";
+constexpr auto kEmbeddingBagDenseGrad = "EmbeddingBagDenseGrad";
+constexpr auto kEmbeddingBagSparseGrad = "EmbeddingBagSparseGrad";
+constexpr auto kEmbeddingBagPerSampleWeightsGrad = "EmbeddingBagPerSampleWeightsGrad";
 // Random
 constexpr auto kStandardNormal = "StandardNormal";
 constexpr auto kRandomGammaGrad = "RandomGammaGrad";
@@ -1144,6 +1147,10 @@ GVAR_DEF(PrimitivePtr, kPrimSparseApplyProximalGradientDescent,
          std::make_shared<Primitive>(kSparseApplyProximalGradientDescent));
 GVAR_DEF(PrimitivePtr, kPrimAdaptiveMaxPool3DGrad, std::make_shared<Primitive>("AdaptiveMaxPool3DGrad"));
 GVAR_DEF(PrimitivePtr, kPrimChannelShuffle, std::make_shared<Primitive>(kChannelShuffle));
+GVAR_DEF(PrimitivePtr, kPrimEmbeddingBag, std::make_shared<Primitive>(kEmbeddingBag));
+GVAR_DEF(PrimitivePtr, kPrimEmbeddingBagDenseGrad, std::make_shared<Primitive>(kEmbeddingBagDenseGrad));
+GVAR_DEF(PrimitivePtr, kPrimEmbeddingBagSparseGrad, std::make_shared<Primitive>(kEmbeddingBagSparseGrad));
+GVAR_DEF(PrimitivePtr, kPrimEmbeddingBagPerSampleWeightsGrad, std::make_shared<Primitive>(kEmbeddingBagPerSampleWeightsGrad));
 
 // Comm ops
 GVAR_DEF(PrimitivePtr, kPrimMirror, std::make_shared<Primitive>("_MirrorOperator"));
