@@ -2366,7 +2366,7 @@ class ConvertToAdapterTensor(Primitive):
 
     def __call__(self, x):
         """run in PyNative mode"""
-        return ms_adapter_registry.tensor(x, inner=True)
+        return ms_adapter_registry.tensor(x, internal=True)
 
 convert_to_adapter_tensor = ConvertToAdapterTensor()
 
@@ -2397,7 +2397,7 @@ class ConvertToMsTensor(Primitive):
 
     def __call__(self, x):
         """run in PyNative mode"""
-        return Tensor(x)
+        return Tensor(x, internal=True)
 
 convert_to_ms_tensor = ConvertToMsTensor()
 
