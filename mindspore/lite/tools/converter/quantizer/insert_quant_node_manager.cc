@@ -699,8 +699,23 @@ ValueNodePtr InsertQuantNodeManager::NewFSEDecodePrimitive(int dst_type, uint64_
   MS_CHECK_TRUE_MSG(prim != nullptr, nullptr, "prim is nullptr");
   return NewValueNode(prim);
 }
-
 int InsertQuantNodeManager::InsertAscendQuantNode(const FuncGraphPtr &func_graph, const CNodePtr &cnode) {
+  MS_LOG(ERROR) << "InsertAscendQuantNode " << cnode->fullname_with_scope();
+  for (size_t i = 1; i < cnode->size(); i++) {
+    if (cnode->input(i)->isa<CNode>() || IsGraphInput(cnode->input(i))) {
+      MS_LOG(ERROR) << cnode->input(i)->fullname_with_scope();
+      auto ret = InsertAscendQuantNode(func_graph, cnode, i);
+      if (ret != RET_OK) {
+        MS_LOG(ERROR) << "InsertAscendQuantNode failed.";
+        return ret;
+      }
+    }
+  }
+  return RET_OK;
+}
+
+int InsertQuantNodeManager::InsertAscendQuantNode(const FuncGraphPtr &func_graph, const CNodePtr &cnode,
+                                                  size_t input_index) {
   CHECK_NULL_RETURN(func_graph);
   CHECK_NULL_RETURN(cnode);
   auto curr_quant_param_holder = GetCNodeQuantHolder(cnode);
@@ -710,7 +725,7 @@ int InsertQuantNodeManager::InsertAscendQuantNode(const FuncGraphPtr &func_graph
     MS_LOG(ERROR) << cnode->fullname_with_scope() << " input quant params " << input_quant_param.size() << " < 2";
     return RET_ERROR;
   }
-  auto x_q_param = input_quant_param.at(0);
+  auto x_q_param = input_quant_param.at(input_index - kPrimOffset);
   if (x_q_param.size() != kPerTensor) {
     MS_LOG(ERROR) << cnode->fullname_with_scope() << " x quant param size " << x_q_param.size() << " != 1";
     return RET_ERROR;
@@ -718,11 +733,10 @@ int InsertQuantNodeManager::InsertAscendQuantNode(const FuncGraphPtr &func_graph
   x_q_param.at(0).scale = 1 / x_q_param.at(0).scale;
   ValueNodePtr new_primitive = NewQuantCastPrimitive(kNumberTypeFloat32, kNumberTypeInt8, x_q_param, x_q_param);
 
-  size_t input_index = 1;
   std::vector<AnfNodePtr> op_inputs = {new_primitive, cnode->input(input_index)};
   auto quant_cast_cnode = func_graph->NewCNode(op_inputs);
   CHECK_NULL_RETURN(quant_cast_cnode);
-  quant_cast_cnode->set_fullname_with_scope(cnode->fullname_with_scope() + "-quant");
+  quant_cast_cnode->set_fullname_with_scope(cnode->fullname_with_scope() + "-quant-" + std::to_string(input_index));
   // set abstract
   if (cnode->abstract() != nullptr) {
     auto abstract = cnode->input(input_index)->abstract()->Clone();
@@ -740,7 +754,7 @@ int InsertQuantNodeManager::InsertAscendQuantNode(const FuncGraphPtr &func_graph
     manager = Manage(func_graph, true);
   }
   CHECK_NULL_RETURN(manager);
-  manager->SetEdge(cnode, 1, quant_cast_cnode);
+  manager->SetEdge(cnode, input_index, quant_cast_cnode);
   MS_LOG(INFO) << cnode->fullname_with_scope() << " Insert Ascend QuantNode.";
   return RET_OK;
 }
@@ -767,6 +781,7 @@ int InsertQuantNodeManager::InsertAscendDeQuantNode(const FuncGraphPtr &func_gra
   }
   std::vector<uint64_t> deq_scales(w_q_params.size());
   for (size_t i = 0; i < w_q_params.size(); ++i) {
+    MS_LOG(ERROR) << x_q_param.at(0).scale << " * " << w_q_params.at(i).scale;
     float float32_deq_scale = static_cast<float>(x_q_param.at(0).scale * w_q_params.at(i).scale);
     void *ptr = &float32_deq_scale;
     uint32_t *uint32_deq_scale = reinterpret_cast<uint32_t *>(ptr);
