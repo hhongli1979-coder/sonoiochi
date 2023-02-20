@@ -32,6 +32,8 @@ class MIND_API SequenceSliceGrad : public BaseOperator {
   }
   /// \brief Init function.
   void Init() const {}
+
+  mindspore::TypePtr PredictOutputType() override { return kAnyType; }
 };
 }  // namespace ops
 }  // namespace mindspore

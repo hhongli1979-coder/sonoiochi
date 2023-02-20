@@ -36,6 +36,10 @@ class MIND_API Sort : public BaseOperator {
   int64_t get_axis() const;
   void set_descending(bool descending);
   bool get_descending() const;
+
+  mindspore::TypePtr PredictOutputType() override {
+    return std::make_shared<Tuple>(TypePtrList{kTensorType, kTensorType});
+  }
 };
 MIND_API abstract::AbstractBasePtr SortInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                              const std::vector<abstract::AbstractBasePtr> &input_args);

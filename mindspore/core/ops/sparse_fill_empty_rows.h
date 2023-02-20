@@ -32,6 +32,10 @@ class MIND_API SparseFillEmptyRows : public BaseOperator {
                {"output_indices", "output_values", "empty_row_indicator", "reverse_index_map"});
   }
   void Init() const {}
+
+  mindspore::TypePtr PredictOutputType() override {
+    return std::make_shared<Tuple>(TypePtrList{kTensorType, kTensorType, kTensorType, kTensorType});
+  }
 };
 MIND_API abstract::AbstractBasePtr SparseFillEmptyRowsInfer(const abstract::AnalysisEnginePtr &,
                                                             const PrimitivePtr &primitive,

@@ -43,6 +43,10 @@ class MIND_API NLLLoss : public BaseOperator {
   ///
   /// \return reduction.
   Reduction get_reduction() const;
+
+  mindspore::TypePtr PredictOutputType() override {
+    return std::make_shared<Tuple>(TypePtrList{kTensorType, kTensorType});
+  }
 };
 }  // namespace ops
 }  // namespace mindspore

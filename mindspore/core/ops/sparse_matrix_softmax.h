@@ -35,6 +35,10 @@ class MIND_API SparseMatrixSoftmax : public BaseOperator {
     InitIOName({"a_dense_shape", "a_batch_pointers", "a_row_pointer", "a_col_indices", "a_values"},
                {"c_dense_shape", "c_batch_pointers", "c_row_pointer", "c_col_indices", "c_values"});
   }
+
+  mindspore::TypePtr PredictOutputType() override {
+    return std::make_shared<Tuple>(TypePtrList{kTensorType, kTensorType, kTensorType, kTensorType, kTensorType});
+  }
 };
 MIND_API abstract::AbstractBasePtr SparseMatrixSoftmaxInfer(const abstract::AnalysisEnginePtr &,
                                                             const PrimitivePtr &primitive,

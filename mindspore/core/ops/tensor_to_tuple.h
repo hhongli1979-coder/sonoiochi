@@ -29,6 +29,8 @@ class MIND_API TensorToTuple : public BaseOperator {
   TensorToTuple() : BaseOperator(prim::kTensorToTuple) {}
   /// \brief Init.
   void Init() const {}
+
+  mindspore::TypePtr PredictOutputType() override { return kAnyType; }
 };
 }  // namespace ops
 }  // namespace mindspore

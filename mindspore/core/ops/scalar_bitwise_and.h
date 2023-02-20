@@ -29,6 +29,8 @@ class MIND_API bit_and : public BaseOperator {
   bit_and() : BaseOperator(prim::kScalarBitwiseAnd) {}
   /// \brief Init.
   void Init() const {}
+
+  mindspore::TypePtr PredictOutputType() override { return kAnyType; }
 };
 }  // namespace ops
 }  // namespace mindspore

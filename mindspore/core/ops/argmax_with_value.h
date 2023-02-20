@@ -32,6 +32,10 @@ class MIND_API ArgMaxWithValue : public BaseOperator {
 
   int64_t axis() const;
   bool keep_dims() const;
+
+  mindspore::TypePtr PredictOutputType() override {
+    return std::make_shared<Tuple>(TypePtrList{kTensorType, kTensorType});
+  }
 };
 MIND_API abstract::AbstractBasePtr ArgMaxWithValueInfer(const abstract::AnalysisEnginePtr &,
                                                         const PrimitivePtr &primitive,

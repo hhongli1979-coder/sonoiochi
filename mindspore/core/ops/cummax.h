@@ -35,6 +35,10 @@ class MIND_API Cummax : public BaseOperator {
   void set_axis(const int64_t &axis);
 
   int64_t get_axis() const;
+
+  mindspore::TypePtr PredictOutputType() override {
+    return std::make_shared<Tuple>(TypePtrList{kTensorType, kTensorType});
+  }
 };
 MIND_API abstract::AbstractBasePtr CummaxInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                                const std::vector<abstract::AbstractBasePtr> &input_args);

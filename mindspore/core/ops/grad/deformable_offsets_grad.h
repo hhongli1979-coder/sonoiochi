@@ -53,6 +53,10 @@ class MIND_API DeformableOffsetsGrad : public BaseOperator {
   std::string get_format() const;
   int64_t get_deformable_groups() const;
   bool get_modulated() const;
+
+  mindspore::TypePtr PredictOutputType() override {
+    return std::make_shared<Tuple>(TypePtrList{kTensorType, kTensorType});
+  }
 };
 MIND_API abstract::AbstractBasePtr DeformableOffsetsGradInfer(const abstract::AnalysisEnginePtr &,
                                                               const PrimitivePtr &primitive,

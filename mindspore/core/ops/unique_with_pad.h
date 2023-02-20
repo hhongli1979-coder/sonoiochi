@@ -38,6 +38,10 @@ class MIND_API UniqueWithPad : public BaseOperator {
   UniqueWithPad() : BaseOperator(kNameUniqueWithPad) { InitIOName({"x", "pad_num"}, {"y", "idx"}); }
   /// \brief Init.
   void Init() const {}
+
+  mindspore::TypePtr PredictOutputType() override {
+    return std::make_shared<Tuple>(TypePtrList{kTensorType, kTensorType});
+  }
 };
 
 AbstractBasePtr UniqueWithPadInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,

@@ -29,6 +29,8 @@ class MIND_API scalar_eq : public BaseOperator {
   scalar_eq() : BaseOperator(prim::kScalarEq) {}
   /// \brief Init.
   void Init() const {}
+
+  mindspore::TypePtr PredictOutputType() override { return kAnyType; }
 };
 }  // namespace ops
 }  // namespace mindspore

@@ -36,6 +36,10 @@ class MIND_API SparseSparseMaximum : public BaseOperator {
   }
   /// \brief Init.
   void Init() const {}
+
+  mindspore::TypePtr PredictOutputType() override {
+    return std::make_shared<Tuple>(TypePtrList{kTensorType, kTensorType});
+  }
 };
 }  // namespace ops
 }  // namespace mindspore

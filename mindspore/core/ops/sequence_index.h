@@ -30,6 +30,8 @@ class MIND_API SequenceIndex : public BaseOperator {
   SequenceIndex() : BaseOperator(prim::kSequenceIndex) {}
   /// \brief Init function.
   void Init() const {}
+
+  mindspore::TypePtr PredictOutputType() override { return kAnyType; }
 };
 }  // namespace ops
 }  // namespace mindspore

@@ -33,6 +33,10 @@ class MIND_API MapTensorGetData : public BaseOperator {
   MapTensorGetData() : BaseOperator(kNameMapTensorGetData) { InitIOName({"map_tensor"}, {"output"}); }
   /// \brief Init.
   void Init() const {}
+
+  mindspore::TypePtr PredictOutputType() override {
+    return std::make_shared<Tuple>(TypePtrList{kTensorType, kTensorType});
+  }
 };
 MIND_API abstract::AbstractBasePtr MapTensorGetDataInfer(const abstract::AnalysisEnginePtr &,
                                                          const PrimitivePtr &primitive,

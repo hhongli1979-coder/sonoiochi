@@ -32,6 +32,10 @@ class MIND_API DenseToSparseSetOperation : public BaseOperator {
   DenseToSparseSetOperation() : BaseOperator(kNameDenseToSparseSetOperation) {
     InitIOName({"x1", "x2_indices", "x2_values", "x2_shape"}, {"y_indices", "y_values", "y_shape"});
   }
+
+  mindspore::TypePtr PredictOutputType() override {
+    return std::make_shared<Tuple>(TypePtrList{kTensorType, kTensorType, kTensorType});
+  }
 };
 MIND_API abstract::AbstractBasePtr DenseToSparseSetOperationInfer(
   const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,

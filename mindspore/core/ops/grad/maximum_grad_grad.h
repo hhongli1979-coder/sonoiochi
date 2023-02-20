@@ -37,6 +37,10 @@ class MIND_API MaximumGradGrad : public BaseOperator {
   void set_grad_y(const bool grad_y);
   bool get_grad_x() const;
   bool get_grad_y() const;
+
+  mindspore::TypePtr PredictOutputType() override {
+    return std::make_shared<Tuple>(TypePtrList{kTensorType, kTensorType, kTensorType});
+  }
 };
 
 MIND_API abstract::AbstractBasePtr MaximumGradGradInfer(const abstract::AnalysisEnginePtr &,

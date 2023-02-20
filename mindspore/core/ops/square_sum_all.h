@@ -35,6 +35,10 @@ class MIND_API SquareSumAll : public BaseOperator {
   SquareSumAll() : BaseOperator(kNameSquareSumAll) { InitIOName({"x", "y"}, {"output_x", "output_y"}); }
   /// \brief Init.
   void Init() const {}
+
+  mindspore::TypePtr PredictOutputType() override {
+    return std::make_shared<Tuple>(TypePtrList{kTensorType, kTensorType});
+  }
 };
 
 MIND_API abstract::AbstractBasePtr SquareSumAllInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,

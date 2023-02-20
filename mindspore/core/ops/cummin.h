@@ -37,6 +37,10 @@ class MIND_API Cummin : public BaseOperator {
   void set_axis(const int64_t &axis);
 
   int64_t get_axis() const;
+
+  mindspore::TypePtr PredictOutputType() override {
+    return std::make_shared<Tuple>(TypePtrList{kTensorType, kTensorType});
+  }
 };
 
 MIND_API abstract::AbstractBasePtr CumminInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,

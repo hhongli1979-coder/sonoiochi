@@ -72,6 +72,10 @@ class MIND_API FractionalMaxPool : public BaseOperator {
   /// \brief Method to get seed2 attributes.
   ///
   /// \return pooling seed2 attributes.
+
+  mindspore::TypePtr PredictOutputType() override {
+    return std::make_shared<Tuple>(TypePtrList{kTensorType, kTensorType, kTensorType});
+  }
 };
 MIND_API abstract::AbstractBasePtr FractionalMaxPoolInfer(const abstract::AnalysisEnginePtr &,
                                                           const PrimitivePtr &primitive,

@@ -54,6 +54,10 @@ class MIND_API LayerNorm : public BaseOperator {
   ///
   /// \return epsilon.
   float get_epsilon() const;
+
+  mindspore::TypePtr PredictOutputType() override {
+    return std::make_shared<Tuple>(TypePtrList{kTensorType, kTensorType, kTensorType});
+  }
 };
 
 MIND_API abstract::AbstractBasePtr LayerNormInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,

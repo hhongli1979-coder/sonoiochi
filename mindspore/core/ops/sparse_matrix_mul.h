@@ -39,6 +39,10 @@ class MIND_API SparseMatrixMul : public BaseOperator {
   /// Refer to the parameters of python API @ref
   /// mindspore.ops._csr_ops.SparseMatrixMul for the inputs.
   void Init() const {}
+
+  mindspore::TypePtr PredictOutputType() override {
+    return std::make_shared<Tuple>(TypePtrList{kTensorType, kTensorType, kTensorType, kTensorType, kTensorType});
+  }
 };
 MIND_API abstract::AbstractBasePtr SparseMatrixMulInfer(const abstract::AnalysisEnginePtr &,
                                                         const PrimitivePtr &primitive,

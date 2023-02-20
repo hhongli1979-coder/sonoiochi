@@ -30,6 +30,10 @@ class MIND_API SparseAddGrad : public BaseOperator {
     InitIOName({"dout", "x1_indices", "x2_indices", "out_indices"}, {"dx1", "dx2"});
   }
   void Init();
+
+  mindspore::TypePtr PredictOutputType() override {
+    return std::make_shared<Tuple>(TypePtrList{kTensorType, kTensorType});
+  }
 };
 MIND_API abstract::AbstractBasePtr SparseAddGradInfer(const abstract::AnalysisEnginePtr &,
                                                       const PrimitivePtr &primitive,

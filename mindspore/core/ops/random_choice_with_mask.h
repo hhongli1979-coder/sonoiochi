@@ -57,6 +57,10 @@ class MIND_API RandomChoiceWithMask : public BaseOperator {
   ///
   /// \return count attributes.
   int64_t get_count() const;
+
+  mindspore::TypePtr PredictOutputType() override {
+    return std::make_shared<Tuple>(TypePtrList{kTensorType, kTensorType});
+  }
 };
 }  // namespace ops
 }  // namespace mindspore

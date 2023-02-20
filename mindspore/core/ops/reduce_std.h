@@ -43,6 +43,10 @@ class MIND_API ReduceStd : public BaseOperator {
   void set_unbiased(bool unbiased);
   std::vector<int64_t> get_axis() const;
   void set_axis(const std::vector<int64_t> &axis);
+
+  mindspore::TypePtr PredictOutputType() override {
+    return std::make_shared<Tuple>(TypePtrList{kTensorType, kTensorType});
+  }
 };
 
 MIND_API abstract::AbstractBasePtr ReduceStdInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,

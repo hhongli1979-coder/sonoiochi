@@ -30,6 +30,8 @@ class MIND_API SequenceZerosLike : public BaseOperator {
   SequenceZerosLike() : BaseOperator(prim::kSequenceZerosLike) {}
   /// \brief Init function.
   void Init() const {}
+
+  mindspore::TypePtr PredictOutputType() override { return kAnyType; }
 };
 }  // namespace ops
 }  // namespace mindspore

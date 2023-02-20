@@ -36,6 +36,10 @@ class MIND_API Eig : public BaseOperator {
   MIND_API_BASE_MEMBER(Eig);
   /// \brief Constructor.
   Eig() : BaseOperator(kNameEig) { InitIOName({"x"}, {"eigen_values", "eigen_vectors"}); }
+
+  mindspore::TypePtr PredictOutputType() override {
+    return std::make_shared<Tuple>(TypePtrList{kTensorType, kTensorType});
+  }
 };
 MIND_API abstract::AbstractBasePtr EigInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                             const std::vector<abstract::AbstractBasePtr> &input_args);

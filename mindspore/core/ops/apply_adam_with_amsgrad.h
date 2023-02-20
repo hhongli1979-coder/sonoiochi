@@ -47,6 +47,10 @@ class MIND_API ApplyAdamWithAmsgrad : public BaseOperator {
   float get_epsilon() const;
 
   bool get_use_locking() const;
+
+  mindspore::TypePtr PredictOutputType() override {
+    return std::make_shared<Tuple>(TypePtrList{kTensorType, kTensorType, kTensorType, kTensorType});
+  }
 };
 
 MIND_API abstract::AbstractBasePtr ApplyAdamWithAmsgradInfer(const abstract::AnalysisEnginePtr &,

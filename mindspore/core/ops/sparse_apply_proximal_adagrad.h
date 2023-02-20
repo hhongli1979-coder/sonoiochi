@@ -41,6 +41,10 @@ class MIND_API SparseApplyProximalAdagrad : public BaseOperator {
   void set_use_locking(const bool use_locking);
 
   bool get_use_locking() const;
+
+  mindspore::TypePtr PredictOutputType() override {
+    return std::make_shared<Tuple>(TypePtrList{kTensorType, kTensorType});
+  }
 };
 
 MIND_API abstract::AbstractBasePtr SparseApplyProximalAdagradInfer(const abstract::AnalysisEnginePtr &,

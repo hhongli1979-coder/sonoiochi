@@ -30,6 +30,8 @@ class MIND_API make_range : public BaseOperator {
   make_range() : BaseOperator(prim::kMakeRange) {}
   /// \brief Init function.
   void Init() const {}
+
+  mindspore::TypePtr PredictOutputType() override { return kAnyType; }
 };
 }  // namespace ops
 }  // namespace mindspore

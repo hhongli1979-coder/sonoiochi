@@ -36,6 +36,10 @@ class MIND_API MapCacheIdx : public BaseOperator {
     InitIOName({"hashmap", "indices", "step", "emb_max_num", "offset"},
                {"cache_idx", "old_emb_idx", "miss_emb_idx", "swap_cache_idx"});
   }
+
+  mindspore::TypePtr PredictOutputType() override {
+    return std::make_shared<Tuple>(TypePtrList{kTensorType, kTensorType, kTensorType, kTensorType});
+  }
 };
 MIND_API abstract::AbstractBasePtr MapCacheIdxInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                                     const std::vector<abstract::AbstractBasePtr> &input_args);

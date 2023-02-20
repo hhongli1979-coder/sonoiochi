@@ -41,6 +41,10 @@ class MIND_API AdamWeightDecay : public BaseOperator {
   ///
   /// \return use_locking.
   bool get_use_locking() const;
+
+  mindspore::TypePtr PredictOutputType() override {
+    return std::make_shared<Tuple>(TypePtrList{kTensorType, kTensorType, kTensorType});
+  }
 };
 }  // namespace ops
 }  // namespace mindspore

@@ -35,6 +35,10 @@ class MIND_API SparseSoftmaxCrossEntropyWithLogitsV2 : public BaseOperator {
   SparseSoftmaxCrossEntropyWithLogitsV2() : BaseOperator(kNameSparseSoftmaxCrossEntropyWithLogitsV2) {
     InitIOName({"features", "labels"}, {"loss", "backprop"});
   }
+
+  mindspore::TypePtr PredictOutputType() override {
+    return std::make_shared<Tuple>(TypePtrList{kTensorType, kTensorType});
+  }
 };
 MIND_API abstract::AbstractBasePtr SparseSoftmaxCrossEntropyWithLogitsV2Infer(
   const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,

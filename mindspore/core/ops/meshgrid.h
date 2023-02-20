@@ -38,6 +38,8 @@ class MIND_API Meshgrid : public BaseOperator {
   void set_indexing(const std::string &indexing = "xy");
   /// \brief Method to get lambd.
   std::string get_indexing() const;
+
+  mindspore::TypePtr PredictOutputType() override { return kAnyType; }
 };
 
 MIND_API abstract::AbstractBasePtr MeshgridInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,

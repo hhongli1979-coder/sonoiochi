@@ -33,6 +33,10 @@ class MIND_API LuUnpack : public BaseOperator {
  public:
   MIND_API_BASE_MEMBER(LuUnpack);
   LuUnpack() : BaseOperator(kNameLuUnpack) { InitIOName({"LU_data", "LU_pivots"}, {"pivots", "L", "U"}); }
+
+  mindspore::TypePtr PredictOutputType() override {
+    return std::make_shared<Tuple>(TypePtrList{kTensorType, kTensorType, kTensorType});
+  }
 };
 MIND_API abstract::AbstractBasePtr LuUnpackInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                                  const std::vector<abstract::AbstractBasePtr> &input_args);

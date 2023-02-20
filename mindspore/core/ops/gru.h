@@ -51,6 +51,10 @@ class MIND_API GRU : public BaseOperator {
   ///
   /// \return a boolean value.
   bool get_bidirectional() const;
+
+  mindspore::TypePtr PredictOutputType() override {
+    return std::make_shared<Tuple>(TypePtrList{kTensorType, kTensorType, kTensorType, kTensorType});
+  }
 };
 }  // namespace ops
 }  // namespace mindspore

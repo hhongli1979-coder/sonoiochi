@@ -28,6 +28,7 @@
 #include "ir/cell.h"
 #include "abstract/utils.h"
 #include "include/common/utils/stub_tensor.h"
+#include "ops/base_operator.h"
 
 namespace mindspore::pynative {
 std::shared_ptr<PyNativeExecutor> PyNativeExecutor::executor_ = nullptr;
@@ -38,7 +39,7 @@ std::mutex PyNativeExecutor::instance_lock_;
 namespace {
 enum class AsyncRunOpArgsEnum : size_t { PY_PRIM = 0, PY_INPUTS, PY_ARGS_NUM };
 template <typename T, typename... Args>
-T PyNativeExecutorTry(const std::function<T(const Args &...)> &method, const Args &... args) {
+T PyNativeExecutorTry(const std::function<T(const Args &...)> &method, const Args &...args) {
   const auto &inst = PyNativeExecutor::GetInstance();
   MS_EXCEPTION_IF_NULL(inst);
   MS_EXCEPTION_IF_NULL(method);
@@ -84,6 +85,25 @@ T PyNativeExecutorTry(const std::function<T(const Args &...)> &method, const Arg
 #endif
   }
 }
+
+TypePtr PredictOutTypeByName(const std::string &op_name) {
+  const auto &op_primc_fns = ops::OpPrimCRegister::GetInstance().GetPrimCMap();
+  const auto iter = op_primc_fns.find(op_name);
+  PrimitivePtr primc = nullptr;
+  if (iter == op_primc_fns.end()) {
+    primc = std::make_shared<ops::PrimitiveC>(op_name);
+  } else {
+    primc = iter->second();
+  }
+  static auto operator_fns = ops::OperatorRegister::GetInstance().GetOperatorMap();
+  if (operator_fns.find(op_name) == operator_fns.end()) {
+    MS_LOG(WARNING) << "Cannot predict output type for " << op_name << ", use kAnyType";
+    return kAnyType;
+  }
+  auto base_operator = operator_fns[op_name](primc);
+  MS_EXCEPTION_IF_NULL(base_operator);
+  return base_operator->PredictOutputType();
+}
 }  // namespace
 
 py::object PyNativeExecutor::RunOpAsync(const py::args &args) const {
@@ -97,11 +117,12 @@ py::object PyNativeExecutor::RunOpAsync(const py::args &args) const {
   FrontendOpRunInfoPtr op_run_info = forward_executor()->GenerateOpRunInfo(run_args);
   PyNativeExecutorTry(forward_executor()->RunOpS, op_run_info);
   // 1. get top_type from Primitive::PredictOutputType
-  auto top_type = op_run_info->base_op_run_info.abstract->BuildType();
+  auto top_type = PredictOutTypeByName(adapter->name());
   // 2. if predict failed(kAnyType), return after infer(half-asynchronous) or run(synchronous mode)
+  std::cout << adapter->name() << "[top_type] = " << top_type << " [actual_type] = "
+            << op_run_info->base_op_run_info.abstract->BuildType() << '\n';
   if (top_type == kAnyType) {
-    auto ret = PyNativeAlgo::DataConvert::ValueToPyObj(op_run_info->out_value);
-    return py::make_tuple(static_cast<int>(stub::StubNode::IMMEDIATE), ret);
+    return PyNativeAlgo::DataConvert::ValueToPyObj(op_run_info->out_value);
   }
   // 3. create top stub node
   auto node = stub::MakeTopNode(top_type);

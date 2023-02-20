@@ -31,6 +31,10 @@ class MIND_API AdaptiveMaxPool3D : public BaseOperator {
  public:
   MIND_API_BASE_MEMBER(AdaptiveMaxPool3D);
   AdaptiveMaxPool3D() : BaseOperator(kNameAdaptiveMaxPool3D) { InitIOName({"x", "output_size"}, {"y", "argmax"}); }
+
+  mindspore::TypePtr PredictOutputType() override {
+    return std::make_shared<Tuple>(TypePtrList{kTensorType, kTensorType});
+  }
 };
 MIND_API abstract::AbstractBasePtr AdaptiveMaxPool3DInfer(const abstract::AnalysisEnginePtr &,
                                                           const PrimitivePtr &primitive,

@@ -38,6 +38,10 @@ class MIND_API DenseToCSRSparseMatrix : public BaseOperator {
     InitIOName({"dense_input", "indices"},
                {"y_dense_shape", "y_batch_pointers", "y_row_pointers", "y_col_indices", "y_values"});
   }
+
+  mindspore::TypePtr PredictOutputType() override {
+    return std::make_shared<Tuple>(TypePtrList{kTensorType, kTensorType, kTensorType, kTensorType, kTensorType});
+  }
 };
 MIND_API abstract::AbstractBasePtr DenseToCSRSparseMatrixInfer(
   const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,

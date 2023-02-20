@@ -33,6 +33,10 @@ class MIND_API SparseReorder : public BaseOperator {
     InitIOName({"indices", "values", "shape"}, {"y_indices", "y_values"});
   }
   MIND_API_BASE_MEMBER(SparseReorder);
+
+  mindspore::TypePtr PredictOutputType() override {
+    return std::make_shared<Tuple>(TypePtrList{kTensorType, kTensorType});
+  }
 };
 MIND_API abstract::AbstractBasePtr SparseReorderInfer(const abstract::AnalysisEnginePtr &,
                                                       const PrimitivePtr &primitive,

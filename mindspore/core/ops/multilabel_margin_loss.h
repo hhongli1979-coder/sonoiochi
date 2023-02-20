@@ -37,6 +37,10 @@ class MIND_API MultilabelMarginLoss : public BaseOperator {
   MultilabelMarginLoss() : BaseOperator(kNameMultilabelMarginLoss) { InitIOName({"x", "target"}, {"y", "is_target"}); }
   /// \brief Get reduction.
   int64_t get_reduction() const;
+
+  mindspore::TypePtr PredictOutputType() override {
+    return std::make_shared<Tuple>(TypePtrList{kTensorType, kTensorType});
+  }
 };
 
 MIND_API abstract::AbstractBasePtr MultilabelMarginLossInfer(const abstract::AnalysisEnginePtr &,

@@ -56,6 +56,10 @@ class MIND_API InstanceNorm : public BaseOperator {
   ///
   /// \return a value.
   float get_momentum() const;
+
+  mindspore::TypePtr PredictOutputType() override {
+    return std::make_shared<Tuple>(TypePtrList{kTensorType, kTensorType, kTensorType});
+  }
 };
 }  // namespace ops
 }  // namespace mindspore

@@ -52,6 +52,10 @@ class MIND_API FusedSparseAdam : public BaseOperator {
   ///
   /// \return use_nesterov.
   bool get_use_nesterov() const;
+
+  mindspore::TypePtr PredictOutputType() override {
+    return std::make_shared<Tuple>(TypePtrList{kTensorType, kTensorType, kTensorType});
+  }
 };
 
 MIND_API abstract::AbstractBasePtr FusedSparseAdamInfer(const abstract::AnalysisEnginePtr &,

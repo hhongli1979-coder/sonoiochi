@@ -34,6 +34,10 @@ class MIND_API InstanceNormV2Grad : public BaseOperator {
   InstanceNormV2Grad() : BaseOperator(kNameInstanceNormV2Grad) {
     InitIOName({"dy", "x", "gamma", "mean", "variance", "save_mean", "save_variance"}, {"pd_x", "pd_gamma", "pd_beta"});
   }
+
+  mindspore::TypePtr PredictOutputType() override {
+    return std::make_shared<Tuple>(TypePtrList{kTensorType, kTensorType, kTensorType});
+  }
 };
 
 MIND_API abstract::AbstractBasePtr InstanceNormV2GradInfer(const abstract::AnalysisEnginePtr &,

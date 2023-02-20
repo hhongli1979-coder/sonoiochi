@@ -30,6 +30,8 @@ class MIND_API sequence_len : public BaseOperator {
   sequence_len() : BaseOperator(prim::kSequenceLen) {}
   /// \brief Init function.
   void Init() const {}
+
+  mindspore::TypePtr PredictOutputType() override { return kAnyType; }
 };
 }  // namespace ops
 }  // namespace mindspore

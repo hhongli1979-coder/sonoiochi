@@ -32,6 +32,10 @@ class MIND_API SparseSparseMinimum : public BaseOperator {
     InitIOName({"x1_indices", "x1_values", "x1_shape", "x2_indices", "x2_values", "x2_shape"},
                {"y_indices", "y_values"});
   }
+
+  mindspore::TypePtr PredictOutputType() override {
+    return std::make_shared<Tuple>(TypePtrList{kTensorType, kTensorType});
+  }
 };
 using PrimSparseSparseMinimumPtr = std::shared_ptr<SparseSparseMinimum>;
 }  // namespace ops

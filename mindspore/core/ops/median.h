@@ -54,6 +54,10 @@ class MIND_API Median : public BaseOperator {
   ///
   /// \return axis.
   int64_t get_axis() const;
+
+  mindspore::TypePtr PredictOutputType() override {
+    return std::make_shared<Tuple>(TypePtrList{kTensorType, kTensorType});
+  }
 };
 
 MIND_API abstract::AbstractBasePtr MedianInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,

@@ -47,6 +47,10 @@ class MIND_API Adam : public BaseOperator {
   ///
   /// \return use_nesterov.
   bool get_use_nesterov() const;
+
+  mindspore::TypePtr PredictOutputType() override {
+    return std::make_shared<Tuple>(TypePtrList{kTensorType, kTensorType, kTensorType});
+  }
 };
 using kPrimAdamPtr = std::shared_ptr<Adam>;
 MIND_API abstract::AbstractBasePtr ApplyAdamInferFunc(const abstract::AnalysisEnginePtr &,

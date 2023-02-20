@@ -36,6 +36,10 @@ class MIND_API DenseToDenseSetOperation : public BaseOperator {
   }
   /// \brief Init. Refer to the parameters of Python API @ref mindspore.ops.DenseToDenseSetOperation for more details.
   void Init() const {}
+
+  mindspore::TypePtr PredictOutputType() override {
+    return std::make_shared<Tuple>(TypePtrList{kTensorType, kTensorType, kTensorType});
+  }
 };
 MIND_API abstract::AbstractBasePtr DenseToDenseSetOperationInfer(
   const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,

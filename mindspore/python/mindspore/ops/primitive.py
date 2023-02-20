@@ -874,14 +874,14 @@ def _primexpr(fn=None, get_instance=True, name=None, reuse_result=True):
     return deco
 
 
-_RUN_OP_ASYNC = False
+_RUN_OP_ASYNC = True
 
 
 def _run_op(obj, op_name, args):
     """Single op execution function supported by ge in PyNative mode."""
     if _RUN_OP_ASYNC:
-        stub_type, stub = _pynative_executor.run_op_async(obj, args)
-        return _convert_stub(stub_type, stub)
+        stub = _pynative_executor.run_op_async(obj, args)
+        return _convert_stub(stub)
     return _run_op_sync(obj, op_name, args)
 
 

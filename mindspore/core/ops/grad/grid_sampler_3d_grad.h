@@ -36,6 +36,10 @@ class MIND_API GridSampler3DGrad : public BaseOperator {
   std::string get_interpolation_mode() const;
   std::string get_padding_mode() const;
   bool get_align_corners() const;
+
+  mindspore::TypePtr PredictOutputType() override {
+    return std::make_shared<Tuple>(TypePtrList{kTensorType, kTensorType});
+  }
 };
 MIND_API abstract::AbstractBasePtr GridSampler3DGradInfer(const abstract::AnalysisEnginePtr &,
                                                           const PrimitivePtr &primitive,

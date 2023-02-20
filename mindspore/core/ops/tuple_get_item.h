@@ -28,6 +28,8 @@ class MIND_API TupleGetItem : public BaseOperator {
   MIND_API_BASE_MEMBER(TupleGetItem);
   /// \brief Constructor.
   TupleGetItem() : BaseOperator(kNameTupleGetItem) { InitIOName({"input", "index"}, {"output"}); }
+
+  mindspore::TypePtr PredictOutputType() override { return kAnyType; }
 };
 }  // namespace ops
 }  // namespace mindspore

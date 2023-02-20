@@ -33,6 +33,10 @@ class MIND_API SparseFillEmptyRowsGrad : public BaseOperator {
     InitIOName({"reverse_index_map", "grad_values"}, {"y_values", "y_default_value"});
   }
   void Init() const {}
+
+  mindspore::TypePtr PredictOutputType() override {
+    return std::make_shared<Tuple>(TypePtrList{kTensorType, kTensorType});
+  }
 };
 MIND_API abstract::AbstractBasePtr SparseFillEmptyRowsGradInfer(
   const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,

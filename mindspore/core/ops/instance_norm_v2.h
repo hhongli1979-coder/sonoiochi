@@ -34,6 +34,10 @@ class MIND_API InstanceNormV2 : public BaseOperator {
   InstanceNormV2() : BaseOperator(kNameInstanceNormV2) {
     InitIOName({"x", "gamma", "beta", "mean", "variance"}, {"y", "batch_mean", "batch_variance"});
   }
+
+  mindspore::TypePtr PredictOutputType() override {
+    return std::make_shared<Tuple>(TypePtrList{kTensorType, kTensorType, kTensorType});
+  }
 };
 
 MIND_API abstract::AbstractBasePtr InstanceNormV2Infer(const abstract::AnalysisEnginePtr &,

@@ -23,6 +23,7 @@
 #include "mindapi/base/base.h"
 #include "mindapi/ir/common.h"
 #include "mindapi/ir/value.h"
+#include "ir/dtype.h"
 
 namespace mindspore::api {
 /// \brief Primitive defines a primitive operator.
@@ -74,6 +75,9 @@ class MIND_API Primitive : public Value {
   ///
   /// \return The attribute map of this primitive.
   std::unordered_map<std::string, ValuePtr> attrs() const;
+  virtual mindspore::TypePtr PredictOutputType() {
+    return kAnyType;
+  }
 };
 }  // namespace mindspore::api
 #endif  // MINDSPORE_CORE_MINDAPI_IR_PRIMITIVE_H_

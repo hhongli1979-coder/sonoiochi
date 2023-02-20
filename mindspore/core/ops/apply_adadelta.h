@@ -34,6 +34,10 @@ class MIND_API ApplyAdadelta : public BaseOperator {
   ApplyAdadelta() : BaseOperator(kNameApplyAdadelta) {
     InitIOName({"var", "accum", "accum_update", "lr", "rho", "epsilon", "grad"}, {"var", "accum", "accum_update"});
   }
+  
+  mindspore::TypePtr PredictOutputType() override {
+    return std::make_shared<Tuple>(TypePtrList{kTensorType, kTensorType, kTensorType});
+  }
 };
 MIND_API abstract::AbstractBasePtr ApplyAdadeltaInfer(const abstract::AnalysisEnginePtr &,
                                                       const PrimitivePtr &primitive,

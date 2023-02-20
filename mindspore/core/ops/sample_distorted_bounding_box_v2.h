@@ -47,6 +47,10 @@ class MIND_API SampleDistortedBoundingBoxV2 : public BaseOperator {
   int64_t get_max_attempts() const;
   void set_use_image(const bool use_image);
   bool get_use_image() const;
+
+  mindspore::TypePtr PredictOutputType() override {
+    return std::make_shared<Tuple>(TypePtrList{kTensorType, kTensorType, kTensorType});
+  }
 };
 MIND_API abstract::AbstractBasePtr SampleDistortedBoundingBoxV2Infer(
   const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,

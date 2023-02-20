@@ -29,6 +29,8 @@ class MIND_API scalar_ge : public BaseOperator {
   scalar_ge() : BaseOperator(prim::kScalarGe) {}
   /// \brief Init.
   void Init() const {}
+
+  mindspore::TypePtr PredictOutputType() override { return kAnyType; }
 };
 }  // namespace ops
 }  // namespace mindspore

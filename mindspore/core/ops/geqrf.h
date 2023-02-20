@@ -28,6 +28,10 @@ class MIND_API Geqrf : public BaseOperator {
  public:
   MIND_API_BASE_MEMBER(Geqrf);
   Geqrf() : BaseOperator(kNameGeqrf) { InitIOName({"x"}, {"y", "tau"}); }
+
+  mindspore::TypePtr PredictOutputType() override {
+    return std::make_shared<Tuple>(TypePtrList{kTensorType, kTensorType});
+  }
 };
 MIND_API abstract::AbstractBasePtr GeqrfInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                               const std::vector<abstract::AbstractBasePtr> &input_args);

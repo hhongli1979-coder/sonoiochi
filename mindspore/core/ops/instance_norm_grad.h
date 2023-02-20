@@ -56,6 +56,10 @@ class MIND_API InstanceNormGrad : public BaseOperator {
   ///
   /// \return a value.
   std::string get_inplace_algo() const;
+
+  mindspore::TypePtr PredictOutputType() override {
+    return std::make_shared<Tuple>(TypePtrList{kTensorType, kTensorType, kTensorType});
+  }
 };
 }  // namespace ops
 }  // namespace mindspore

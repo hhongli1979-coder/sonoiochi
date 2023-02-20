@@ -32,6 +32,10 @@ class MIND_API LinearSumAssignment : public BaseOperator {
   LinearSumAssignment() : BaseOperator(kNameLinearSumAssignment) {
     InitIOName({"cost_matrix", "dimension_limit", "maximize"}, {"row_idx", "col_idx"});
   }
+
+  mindspore::TypePtr PredictOutputType() override {
+    return std::make_shared<Tuple>(TypePtrList{kTensorType, kTensorType});
+  }
 };
 MIND_API abstract::AbstractBasePtr LinearSumAssignmentInfer(const abstract::AnalysisEnginePtr &,
                                                             const PrimitivePtr &primitive,
