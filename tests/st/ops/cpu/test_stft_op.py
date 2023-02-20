@@ -17,6 +17,51 @@ import numpy as np
 import pytest
 from mindspore import Tensor
 from mindspore.ops import functional as F
+import mindspore as ms
+
+
+class Net(nn.Cell):
+    def __init__(self,
+                 n_fft,
+                 hop_length=None,
+                 win_length=None,
+                 window=None,
+                 center=True,
+                 normalized=False,
+                 onesided=None,
+                 return_complex=True):
+        super(Net, self).__init__()
+        self.n_fft = n_fft
+        self.hop_length = hop_length
+        self.win_length = win_length
+        self.window = window
+        self.center = center
+        self.normalized = normalized
+        self.onesided = onesided
+        self.return_complex = return_complex
+
+    def construct(self, input):
+        return F.stft(input,
+                      self.n_fft,
+                      hop_length=self.hop_length,
+                      win_length=self.win_length,
+                      window=self.window,
+                      center=self.center,
+                      normalized=self.normalized,
+                      onesided=self.onesided,
+                      return_complex=self.return_complex)
+
+
+def dyn_case():
+    net = Net(4, 1, 3, center=True, onesided=False)
+
+    x_np = np.random.rand(2, 10).astype(np.complex128)
+    x = Tensor(x_np)
+    x_dyn = Tensor(shape=[None for _ in range(len(x.shape))], dtype=ms.complex128)
+
+    net.set_inputs(x_dyn)
+    out_ms = net(x)
+    print(out_ms)
 
 
 def np_all_close_with_loss(out, expect):
@@ -37,11 +82,9 @@ def test_stft_real_input(data_type):
     x_np = np.array([[1, 1, 1, 1, 1, 1], [1, 1, 1, 1, 1, 1]]).astype(data_type)
     x_ms = Tensor(x_np)
     out_ms = F.stft(x_ms, 4, center=False, onesided=True)
-    expect = np.array([[[[4, 0], [4, 0], [4, 0]],
-                        [[0, 0], [0, 0], [0, 0]],
+    expect = np.array([[[[4, 0], [4, 0], [4, 0]], [[0, 0], [0, 0], [0, 0]],
                         [[0, 0], [0, 0], [0, 0]]],
-                       [[[4, 0], [4, 0], [4, 0]],
-                        [[0, 0], [0, 0], [0, 0]],
+                       [[[4, 0], [4, 0], [4, 0]], [[0, 0], [0, 0], [0, 0]],
                         [[0, 0], [0, 0], [0, 0]]]]).astype(data_type)
     assert np.allclose(out_ms.asnumpy(), expect)
 
@@ -57,18 +100,19 @@ def test_stft_complex_input(input_data_type, win_data_type):
     Description: test the rightness of STFT cpu kernel.
     Expectation: Success.
     """
-    x_np = np.array([[1j, 1j, 1j, 1j, 1j, 1j], [1j, 1j, 1j, 1j, 1j, 1j]]).astype(input_data_type)
+    x_np = np.array([[1j, 1j, 1j, 1j, 1j, 1j], [1j, 1j, 1j, 1j, 1j,
+                                                1j]]).astype(input_data_type)
     win_np = np.array([1j, 1j, 1j, 1j]).astype(win_data_type)
     x_ms = Tensor(x_np)
     win_ms = Tensor(win_np)
-    out_ms = F.stft(x_ms, 4, window=win_ms, center=False, onesided=False, return_complex=True)
-    expect = np.array([[[-4, -4, -4],
-                        [0, 0, 0],
-                        [0, 0, 0],
-                        [0, 0, 0]],
-                       [[-4, -4, -4],
-                        [0, 0, 0],
-                        [0, 0, 0],
+    out_ms = F.stft(x_ms,
+                    4,
+                    window=win_ms,
+                    center=False,
+                    onesided=False,
+                    return_complex=True)
+    expect = np.array([[[-4, -4, -4], [0, 0, 0], [0, 0, 0], [0, 0, 0]],
+                       [[-4, -4, -4], [0, 0, 0], [0, 0, 0],
                         [0, 0, 0]]]).astype(np.complex128)
     assert np.allclose(out_ms.asnumpy(), expect)
 
@@ -85,18 +129,27 @@ def test_stft_diff_type(input_data_type, win_data_type):
     Expectation: Success.
     """
     x_np = np.array([[1 + 1j, 1 + 1j, 1 + 1j, 1 + 1j, 1 + 1j, 1 + 1j],
-                     [1 + 1j, 1 + 1j, 1 + 1j, 1 + 1j, 1 + 1j, 1 + 1j]]).astype(input_data_type)
+                     [1 + 1j, 1 + 1j, 1 + 1j, 1 + 1j, 1 + 1j,
+                      1 + 1j]]).astype(input_data_type)
     win_np = np.array([1, 1, 1, 1]).astype(win_data_type)
     x_ms = Tensor(x_np)
     win_ms = Tensor(win_np)
-    out_ms = F.stft(x_ms, 4, window=win_ms, center=False, onesided=False,
-                    return_complex=True, normalized=True)
-    expect = np.array([[[2 + 2j, 2 + 2j, 2 + 2j],
-                        [0, 0, 0],
-                        [0, 0, 0],
+    out_ms = F.stft(x_ms,
+                    4,
+                    window=win_ms,
+                    center=False,
+                    onesided=False,
+                    return_complex=True,
+                    normalized=True)
+    expect = np.array([[[2 + 2j, 2 + 2j, 2 + 2j], [0, 0, 0], [0, 0, 0],
                         [0, 0, 0]],
-                       [[2 + 2j, 2 + 2j, 2 + 2j],
-                        [0, 0, 0],
-                        [0, 0, 0],
+                       [[2 + 2j, 2 + 2j, 2 + 2j], [0, 0, 0], [0, 0, 0],
                         [0, 0, 0]]]).astype(np.complex128)
     assert np.allclose(out_ms.asnumpy(), expect)
+
+
+if __name__ == "__main__":
+    context.set_context(mode=context.PYNATIVE_MODE, device_target='CPU')
+    dyn_case()
+    context.set_context(mode=context.GRAPH_MODE, device_target='CPU')
+    dyn_case()

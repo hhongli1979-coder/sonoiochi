@@ -328,7 +328,6 @@ from .math_func import (
     bessel_i1e,
     bessel_k1,
     bessel_k1e,
-    stft,
     exp2,
     deg2rad,
     isreal,
@@ -587,6 +586,8 @@ from .image_func import (
 from .spectral_func import (
     blackman_window,
     bartlett_window,
+    stft,
+    istft
 )
 from .vmap_func import (
     vmap,
