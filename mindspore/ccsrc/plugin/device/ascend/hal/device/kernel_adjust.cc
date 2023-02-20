@@ -464,6 +464,7 @@ void KernelAdjust::ProcessLoopSink(const std::shared_ptr<session::KernelGraph> &
   uint32_t getnext_stream_id = UINT32_MAX;
   size_t order_index = 0;
 
+
   if (exist_getnext) {
     InsertGetNextLoopStreamSwitch(kernel_graph_ptr, &exec_order, &getnext_switch_stream_id, &getnext_stream_id,
                                   switch_loop_input);
@@ -498,6 +499,9 @@ void KernelAdjust::ProcessLoopSink(const std::shared_ptr<session::KernelGraph> &
   if (exist_getnext) {
     InsertFpBpStartRecv(kernel_graph_ptr, &exec_order, fpbp_start_event_id, fpbp_stream_id);
   }
+  auto dump_switch_assign_node = CreateStreamAssignAddForStreamSwitch(kernel_graph_ptr, switch_loop_input);
+  AnfAlgo::SetStreamId(fpbp_stream_id, dump_switch_assign_node.get());
+  exec_order.push_back(dump_switch_assign_node);
   InsertNextLoopAssignAdd(kernel_graph_ptr, &exec_order, switch_loop_input, fpbp_stream_id);
 
   std::vector<CNodePtr> memcpy_list;
@@ -689,6 +693,42 @@ CNodePtr KernelAdjust::CreateStreamAssignAddnOP(const std::shared_ptr<session::K
   session::KernelWithIndex kernel_with_index =
     common::AnfAlgo::VisitKernel(common::AnfAlgo::GetInputNode(assign_add_one, 0), 0);
   kernel_graph_ptr->AddRefCorrespondPairs(final_pair, kernel_with_index);
+  return assign_add_one;
+}
+
+CNodePtr KernelAdjust::CreateStreamAssignAddForStreamSwitch(
+  const std::shared_ptr<session::KernelGraph> &kernel_graph_ptr,
+  const std::map<std::string, mindspore::ParameterPtr> &switch_loop_input) const {
+  MS_EXCEPTION_IF_NULL(kernel_graph_ptr);
+  kernel::KernelBuildInfo::KernelBuildInfoBuilder selected_kernel_builder = CreateMngKernelBuilder(
+    {kOpFormat_DEFAULT, kOpFormat_DEFAULT}, {TypeId::kNumberTypeInt32, TypeId::kNumberTypeInt32});
+  selected_kernel_builder.SetOutputsFormat({kOpFormat_DEFAULT});
+  selected_kernel_builder.SetOutputsDeviceType({kNumberTypeInt32});
+  // AssignAdd
+  auto assign_add = std::make_shared<Primitive>(kAddOpName);
+  std::vector<AnfNodePtr> inputs;
+  inputs.push_back(NewValueNode(assign_add));
+
+  inputs.push_back(switch_loop_input.at(kNextLoopCountName));
+  inputs.push_back(switch_loop_input.at(kConstLoopNumInEpochName));
+  CNodePtr assign_add_one = kernel_graph_ptr->NewCNode(inputs);
+  MS_EXCEPTION_IF_NULL(assign_add_one);
+  MS_LOG(ERROR) << "create stream switch dump node, node: " << assign_add_one->fullname_with_scope();
+  AnfAlgo::SetSelectKernelBuildInfo(selected_kernel_builder.Build(), assign_add_one.get());
+  std::vector<std::string> input_names = {"ref", "value"};
+  std::vector<std::string> output_names = {"output"};
+  ValuePtr input_names_v = MakeValue(input_names);
+  ValuePtr output_names_v = MakeValue(output_names);
+  common::AnfAlgo::SetNodeAttr("input_names", input_names_v, assign_add_one);
+  common::AnfAlgo::SetNodeAttr("output_names", output_names_v, assign_add_one);
+  selected_kernel_builder.SetKernelType(KernelType::TBE_KERNEL);
+  MS_EXCEPTION_IF_NULL(switch_loop_input.at(kCurLoopCountName));
+  assign_add_one->set_abstract(switch_loop_input.at(kCurLoopCountName)->abstract());
+  // add AssignAdd op to kernel ref node map
+//  session::AnfWithOutIndex final_pair = std::make_pair(assign_add_one, 0);
+//  session::KernelWithIndex kernel_with_index =
+//    common::AnfAlgo::VisitKernel(common::AnfAlgo::GetInputNode(assign_add_one, 0), 0);
+//  kernel_graph_ptr->AddRefCorrespondPairs(final_pair, kernel_with_index);
   return assign_add_one;
 }
 
@@ -1129,6 +1169,9 @@ void KernelAdjust::InsertDeviceLoopCtrl(const std::shared_ptr<session::KernelGra
   // constant one tensor
   device_loop_ctrl_tensors[kConstOneName] = CreateTensor(1);
   device_loop_ctrl_params[kConstOneName] = CreateParameter(kernel_graph_ptr, kConstOneName);
+
+  device_loop_ctrl_tensors["stream_switch_dump"] = CreateTensor(0);
+  device_loop_ctrl_params["stream_switch_dump"] = CreateParameter(kernel_graph_ptr, "stream_switch_dump");
 
   // constant loop num in epoch tensor
   int32_t initial_value = 0;
