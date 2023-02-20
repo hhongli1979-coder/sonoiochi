@@ -18,9 +18,11 @@
 #define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_TBE_COMMON_UTILS_H_
 
 #include <string>
+
 #include "kernel/kernel.h"
 #include "base/base.h"
 #include "ir/dtype/type.h"
+#include "mindapi/base/type_id.h"
 
 namespace mindspore {
 namespace kernel {

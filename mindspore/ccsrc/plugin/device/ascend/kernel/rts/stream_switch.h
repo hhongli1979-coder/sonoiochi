@@ -19,8 +19,12 @@
 
 #include <memory>
 #include <vector>
+
 #include "plugin/device/ascend/kernel/rts/rt_kernel.h"
 #include "plugin/device/ascend/kernel/rts/rt_kernel_info.h"
+#include "base/base.h"
+#include "kernel/kernel.h"
+#include "runtime/base.h"
 
 namespace mindspore {
 namespace kernel {

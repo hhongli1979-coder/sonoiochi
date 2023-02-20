@@ -16,14 +16,22 @@
 
 #include "plugin/device/ascend/hal/device/ascend_launch_transdata.h"
 
-#include <algorithm>
-#include "abstract/utils.h"
+#include <vector>
+
 #include "backend/common/session/single_kernel_graph.h"
 #include "backend/common/session/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 #include "plugin/device/ascend/kernel/tbe/tbe_kernel_compile.h"
 #include "plugin/device/ascend/kernel/tbe/tbe_json/single_tbe_json_creator.h"
 #include "acl/acl_rt.h"
+#include "acl/error_codes/rt_error_codes.h"
+#include "backend/common/session/kernel_graph.h"
+#include "include/common/utils/utils.h"
+#include "ir/anf.h"
+#include "kernel/kernel_build_info.h"
+#include "nlohmann/json.hpp"
+#include "nlohmann/json_fwd.hpp"
+#include "utils/log_adapter.h"
 
 namespace mindspore::device::ascend {
 namespace {

@@ -14,16 +14,33 @@
  * limitations under the License.
  */
 #include "plugin/device/ascend/hal/hccl_adapter/hccl_adapter.h"
+
 #include <dlfcn.h>
 #include <map>
 #include <algorithm>
+#include <functional>
+#include <iterator>
+#include <stdexcept>
+#include <tuple>
+#include <utility>
+
 #define google ascend_private
 #include "common/opskernel/ops_kernel_info_store.h"
 #include "common/opskernel/ops_kernel_builder.h"
 #include "external/ge/ge_api_types.h"
+#include "common/opskernel/ops_kernel_info_types.h"
+#include "ge/ge_api_error_codes.h"
+#include "google/protobuf/stubs/casts.h"
+#include "graph/ge_attr_value.h"
+#include "graph/node.h"
+#include "graph/op_desc.h"
+#include "hal/hccl_adapter/plugin/hccl_plugin.h"
+#include "hccl/base.h"
+#include "ir/anf.h"
+#include "proto/task.pb.h"
+#include "utils/dlopen_macro.h"
+
 #undef google
-#include "hccl/hccl.h"
-#include "hccl/hcom.h"
 #include "utils/log_adapter.h"
 #include "utils/ms_utils.h"
 #include "utils/ms_context.h"

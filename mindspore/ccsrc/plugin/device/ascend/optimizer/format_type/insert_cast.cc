@@ -19,6 +19,7 @@
 #include <string>
 #include <vector>
 #include <utility>
+
 #include "plugin/device/ascend/optimizer/ascend_helper.h"
 #include "backend/common/optimizer/helper.h"
 #include "kernel/kernel_build_info.h"
@@ -26,7 +27,22 @@
 #include "include/common/utils/anfalgo.h"
 #include "backend/common/session/kernel_graph.h"
 #include "include/common/utils/utils.h"
-#include "kernel/common_utils.h"
+#include "abstract/abstract_value.h"
+#include "abstract/dshape.h"
+#include "ir/anf.h"
+
+#include "ir/dtype/container.h"
+#include "ir/dtype/type.h"
+#include "ir/func_graph.h"
+#include "ir/manager.h"
+#include "ir/scalar.h"
+#include "ir/value.h"
+#include "mindapi/base/type_id.h"
+#include "ops/core_ops.h"
+#include "utils/anf_utils.h"
+#include "utils/compact_set.h"
+#include "utils/convert_utils_base.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace opt {

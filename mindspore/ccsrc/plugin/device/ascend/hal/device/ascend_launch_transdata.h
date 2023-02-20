@@ -21,7 +21,17 @@
 #include <vector>
 #include <memory>
 #include <string>
+
 #include "plugin/device/ascend/hal/device/ascend_launch_kernel.h"
+#include "kernel/kernel.h"
+#include "mindapi/base/shape_vector.h"
+#include "mindapi/base/type_id.h"
+
+namespace mindspore {
+namespace session {
+class KernelGraph;
+}  // namespace session
+}  // namespace mindspore
 
 namespace mindspore::device::ascend {
 class AscendLaunchTransData : public AscendLaunchKernel {

@@ -15,12 +15,18 @@
  */
 
 #include "plugin/device/ascend/kernel/rts/stream_switch.h"
+
 #include <memory>
 #include <vector>
+
 #include "runtime/stream.h"
 #include "plugin/device/ascend/hal/device/ge_runtime/task_info.h"
-#include "backend/common/session/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
+#include "include/common/utils/utils.h"
+#include "ir/anf.h"
+#include "ir/primitive.h"
+#include "kernel/task_stream.h"
+#include "utils/log_adapter.h"
 
 using mindspore::ge::model_runner::StreamSwitchTaskInfo;
 using StreamSwitchTaskInfoPtr = std::shared_ptr<StreamSwitchTaskInfo>;

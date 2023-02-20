@@ -20,6 +20,7 @@
 #include <string>
 #include <map>
 #include <vector>
+#include <mutex>
 
 #include "runtime/base.h"
 #include "base/base.h"
@@ -29,6 +30,8 @@
 
 namespace mindspore {
 namespace kernel {
+class AicpuOpKernelMod;
+
 constexpr auto kBatchLoadBuf = "batchLoadsoFrombuf";
 
 #pragma pack(push, 1)

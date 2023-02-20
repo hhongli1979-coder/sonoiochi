@@ -18,8 +18,10 @@
 #define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_AICPU_AICPU_OPS_RESERVOIR_REPLAY_BUFFER_H_
 
 #include <vector>
+
 #include "common/kernel_base.h"
 #include "replay_buffer/reservoir_replay_buffer.h"
+#include "replay_buffer/fifo_replay_buffer.h"
 
 namespace aicpu {
 class ReservoirReplayBufferCreate : public KernelBase {

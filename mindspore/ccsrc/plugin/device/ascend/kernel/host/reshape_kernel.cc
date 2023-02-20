@@ -18,13 +18,34 @@
 
 #include <algorithm>
 #include <functional>
+#include <exception>
+#include <iterator>
+#include <memory>
+#include <numeric>
+#include <string>
+
 #include "backend/common/session/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 #include "abstract/utils.h"
-#include "runtime/device/kernel_runtime_manager.h"
 #include "utils/check_convert_utils.h"
 #include "utils/trace_base.h"
 #include "runtime/mem.h"
+#include "backend/common/session/kernel_graph.h"
+#include "base/base.h"
+#include "ir/anf.h"
+#include "ir/dtype.h"
+#include "ir/dtype/type.h"
+#include "ir/primitive.h"
+#include "ir/scalar.h"
+#include "ir/tensor.h"
+#include "ir/value.h"
+#include "mindapi/base/shape_vector.h"
+#include "mindapi/base/type_id.h"
+#include "runtime/base.h"
+#include "runtime/device/device_address.h"
+#include "runtime/device/kernel_runtime.h"
+#include "runtime/hardware/device_type.h"
+#include "utils/convert_utils_base.h"
 
 namespace mindspore {
 namespace kernel {

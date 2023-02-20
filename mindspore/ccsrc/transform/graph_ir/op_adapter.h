@@ -21,11 +21,32 @@
 #include <vector>
 #include <string>
 #include <map>
+#include <cstdint>
+
 #include "utils/hash_map.h"
 #include "transform/graph_ir/op_adapter_util.h"
 #include "transform/graph_ir/op_adapter_base.h"
 #include "include/common/utils/utils.h"
+#include "abstract/dshape.h"
+#include "base/base.h"
+#include "include/robin_hood.h"
+#include "include/transform/graph_ir/types.h"
+#include "ir/anf.h"
+
+#include "ir/dtype/container.h"
+#include "ir/dtype/type.h"
+#include "ir/value.h"
+#include "utils/log_adapter.h"
+
 namespace mindspore {
+class MonadType;
+class Scalar;
+class TypeNone;
+class TypeNull;
+namespace tensor {
+class Tensor;
+}  // namespace tensor
+
 namespace transform {
 class OpAdapterImpl {
  public:

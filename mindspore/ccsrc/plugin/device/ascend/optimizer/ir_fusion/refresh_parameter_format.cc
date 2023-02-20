@@ -15,11 +15,21 @@
  */
 
 #include "plugin/device/ascend/optimizer/ir_fusion/refresh_parameter_format.h"
+
+#include <memory>
+#include <string>
+#include <vector>
+
 #include "backend/common/session/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 #include "include/common/utils/utils.h"
-#include "runtime/device/kernel_info.h"
-#include "backend/common/optimizer/helper.h"
+#include "ir/anf.h"
+
+#include "ir/func_graph.h"
+#include "ir/graph_utils.h"
+#include "kernel/kernel_build_info.h"
+#include "mindapi/base/type_id.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace opt {

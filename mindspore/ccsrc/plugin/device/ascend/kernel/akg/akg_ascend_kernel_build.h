@@ -18,11 +18,20 @@
 #define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_AKG_ASCEND_AKG_ASCEND_KERNEL_BUILD_H_
 
 #include <string>
+
 #include "ir/anf.h"
 #include "kernel/akg/akg_kernel_build.h"
 #include "kernel/akg/akg_kernel_build_manager.h"
+#include "backend/common/session/kernel_build_client.h"
+#include "base/base.h"
+#include "kernel/kernel.h"
+#include "utils/ms_context.h"
 
 namespace mindspore {
+namespace graphkernel {
+class AkgKernelJsonGenerator;
+}  // namespace graphkernel
+
 namespace kernel {
 class AkgAscendKernelBuilder : public AkgKernelBuilder {
  public:

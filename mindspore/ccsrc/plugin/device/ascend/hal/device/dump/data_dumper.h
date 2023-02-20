@@ -23,7 +23,11 @@
 #include <string>
 #include <vector>
 #include <functional>
+#include <cstdint>
+
 #include "backend/common/session/kernel_graph.h"
+#include "include/common/utils/contract.h"
+#include "ir/anf.h"
 
 namespace aicpu {
 namespace dump {
@@ -32,6 +36,10 @@ class Task;
 }  // namespace dump
 }  // namespace aicpu
 namespace mindspore {
+namespace session {
+class KernelGraph;
+}  // namespace session
+
 namespace device {
 namespace ascend {
 // tuple(op_name, task_id, stream_id, args)

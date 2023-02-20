@@ -18,8 +18,10 @@
 #define MINDSPORE_CCSRC_BACKEND_OPTIMIZER_ASCEND_FORMAT_TYPE_SET_FRACZ_GROUP_ATTR_H_
 
 #include <memory>
+
 #include "ir/anf.h"
 #include "backend/common/optimizer/pass.h"
+#include "base/base.h"
 
 namespace mindspore {
 namespace opt {

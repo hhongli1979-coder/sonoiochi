@@ -14,11 +14,31 @@
  * limitations under the License.
  */
 #include "plugin/device/ascend/optimizer/ir_fusion/layer_norm_beta_gamma_backprop_fusion.h"
+
 #include <memory>
 #include <vector>
+#include <algorithm>
+#include <string>
+#include <utility>
+
 #include "backend/common/session/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 #include "utils/trace_base.h"
+#include "backend/common/optimizer/helper.h"
+#include "include/common/utils/utils.h"
+#include "include/robin_hood.h"
+#include "ir/anf.h"
+
+#include "ir/func_graph.h"
+#include "ir/manager.h"
+#include "ir/primitive.h"
+#include "kernel/kernel_build_info.h"
+#include "mindapi/base/type_id.h"
+#include "ops/core_ops.h"
+#include "utils/compact_set.h"
+#include "utils/log_adapter.h"
+#include "utils/ms_utils.h"
+
 namespace mindspore {
 namespace opt {
 using common::SafeCStr;

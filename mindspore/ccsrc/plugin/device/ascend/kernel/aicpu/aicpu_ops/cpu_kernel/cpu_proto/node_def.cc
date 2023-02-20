@@ -13,10 +13,17 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+#include <memory>
+#include <string>
+#include <unordered_map>
+
 #include "cpu_kernel/common/cpu_node_def.h"
 #include "cpu_kernel/cpu_proto/node_def_impl.h"
 
 namespace aicpu {
+class AttrValue;
+class Tensor;
+
 NodeDef::NodeDef(NodeDefImpl *impl) : impl_(impl) {}
 
 /*

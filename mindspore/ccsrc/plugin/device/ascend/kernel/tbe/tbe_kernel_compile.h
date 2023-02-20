@@ -23,14 +23,21 @@
 #include <memory>
 #include <vector>
 #include <utility>
+#include <cstdint>
+
 #include "ir/anf.h"
 #include "kernel/kernel.h"
 #include "kernel/kernel_fusion.h"
 #include "plugin/device/ascend/kernel/tbe/tbe_kernel_build.h"
 #include "backend/common/session/kernel_graph.h"
+#include "base/base.h"
+#include "nlohmann/json.hpp"
+#include "nlohmann/json_fwd.hpp"
 
 namespace mindspore {
 namespace kernel {
+struct FusionScopeInfo;
+
 namespace ascend {
 using JsonNameMap = std::map<int64_t, std::string>;
 struct TargetJobStatus {

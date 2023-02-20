@@ -19,6 +19,7 @@
 #include <memory>
 #include <vector>
 #include <string>
+
 #include "mindspore/core/ir/anf.h"
 
 namespace mindspore::hccl {

@@ -15,14 +15,31 @@
  */
 
 #include "plugin/device/ascend/optimizer/ir_fusion/avgpool_fusion.h"
+
 #include <vector>
 #include <memory>
 #include <string>
 #include <algorithm>
 #include <functional>
+#include <cstdint>
+#include <numeric>
+
 #include "include/common/utils/utils.h"
-#include "backend/common/session/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
+#include "abstract/abstract_value.h"
+#include "base/float16.h"
+#include "ir/dtype/number.h"
+#include "ir/dtype/tensor_type.h"
+#include "ir/func_graph.h"
+#include "ir/manager.h"
+#include "ir/meta_tensor.h"
+#include "ir/primitive.h"
+#include "ir/tensor.h"
+#include "ir/value.h"
+#include "mindapi/base/shape_vector.h"
+#include "mindapi/base/type_id.h"
+#include "ops/core_ops.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace opt {

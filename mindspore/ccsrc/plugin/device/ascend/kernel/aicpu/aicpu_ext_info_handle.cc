@@ -15,10 +15,16 @@
  */
 
 #include "plugin/device/ascend/kernel/aicpu/aicpu_ext_info_handle.h"
-#include <algorithm>
+
+#include <atomic>
+#include <new>
+
 #include "backend/common/session/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 #include "plugin/device/ascend/kernel/aicpu/aicpu_util.h"
+#include "abstract/dshape.h"
+#include "utils/convert_utils_base.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace device {

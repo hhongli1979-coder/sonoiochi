@@ -15,12 +15,16 @@
  */
 
 #include "plugin/device/ascend/optimizer/mindir/aicpu_lib_select.h"
-#include "plugin/device/ascend/kernel/aicpu/aicpu_util.h"
+
 #include <set>
 #include <string>
+#include <memory>
+
 #include "include/common/utils/utils.h"
-#include "backend/common/session/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
+#include "ir/anf.h"
+
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace opt {

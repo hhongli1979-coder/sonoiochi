@@ -29,9 +29,12 @@
 #include "kernel/kernel_build_info.h"
 #include "kernel/kernel.h"
 #include "include/common/utils/utils.h"
+#include "ir/anf.h"
 
 namespace mindspore {
 namespace kernel {
+class KernelBuildInfo;
+
 class RtKerDesc {
  public:
   virtual ~RtKerDesc() {}

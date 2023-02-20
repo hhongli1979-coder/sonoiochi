@@ -19,9 +19,28 @@
 #include <string>
 #include <memory>
 #include <vector>
+#include <algorithm>
+#include <cstdint>
 
-#include "backend/common/session/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
+#include "abstract/abstract_value.h"
+#include "abstract/dshape.h"
+#include "backend/common/optimizer/helper.h"
+#include "include/common/utils/utils.h"
+#include "ir/anf.h"
+#include "ir/dtype/number.h"
+#include "ir/func_graph.h"
+#include "ir/manager.h"
+#include "ir/primitive.h"
+#include "ir/scalar.h"
+#include "ir/tensor.h"
+#include "ir/value.h"
+#include "mindapi/base/shape_vector.h"
+#include "mindapi/base/type_id.h"
+#include "ops/core_ops.h"
+#include "utils/convert_utils_base.h"
+#include "utils/log_adapter.h"
+#include "utils/trace_base.h"
 
 namespace mindspore {
 namespace opt {

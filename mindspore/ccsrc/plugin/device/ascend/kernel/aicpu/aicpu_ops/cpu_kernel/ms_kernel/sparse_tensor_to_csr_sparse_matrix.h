@@ -19,6 +19,8 @@
 #include "cpu_ops_kernel.h"
 
 namespace aicpu {
+class CpuKernelContext;
+
 class SparseTensorToCSRSparseMatrixCpuKernel : public CpuKernel {
  public:
   ~SparseTensorToCSRSparseMatrixCpuKernel() = default;

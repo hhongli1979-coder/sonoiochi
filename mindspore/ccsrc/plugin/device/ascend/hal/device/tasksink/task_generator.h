@@ -24,12 +24,21 @@
 #include <unordered_map>
 #include <vector>
 #include <fstream>
+#include <cstddef>
+
 #include "runtime/device/kernel_runtime.h"
 #include "ir/anf.h"
 #include "plugin/device/ascend/kernel/ascend_kernel_mod.h"
 #include "plugin/device/ascend/hal/device/ge_runtime/task_info.h"
+#include "kernel/kernel.h"
 
 namespace mindspore {
+namespace ge {
+namespace model_runner {
+class TaskInfo;
+}  // namespace model_runner
+}  // namespace ge
+
 namespace device {
 namespace ascend {
 namespace tasksink {

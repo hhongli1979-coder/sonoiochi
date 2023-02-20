@@ -18,6 +18,11 @@
 
 #include "backend/common/optimizer/optimizer.h"
 #include "backend/common/optimizer/pass.h"
+#include "abstract/dshape.h"
+#include "backend/common/optimizer/pattern_engine.h"
+#include "base/base.h"
+#include "base/base_ref.h"
+#include "mindapi/base/type_id.h"
 
 namespace mindspore {
 namespace opt {

@@ -19,7 +19,15 @@
 
 #include <vector>
 #include <memory>
+
 #include "plugin/device/ascend/hal/device/ascend_launch_kernel.h"
+#include "mindapi/base/type_id.h"
+
+namespace mindspore {
+namespace session {
+class KernelGraph;
+}  // namespace session
+}  // namespace mindspore
 
 namespace mindspore::device::ascend {
 class AscendLaunchAtomicClean : public AscendLaunchKernel {

@@ -20,9 +20,20 @@
 #include <vector>
 #include <memory>
 #include <string>
+
 #include "plugin/device/ascend/hal/device/ge_runtime/task_info.h"
 #include "kernel/kernel.h"
 #include "kernel/common_utils.h"
+#include "base/base.h"
+#include "ir/anf.h"
+
+namespace mindspore {
+namespace ge {
+namespace model_runner {
+class TaskInfo;
+}  // namespace model_runner
+}  // namespace ge
+}  // namespace mindspore
 #ifndef ENABLE_SECURITY
 #include "debug/data_dump/dump_json_parser.h"
 #endif

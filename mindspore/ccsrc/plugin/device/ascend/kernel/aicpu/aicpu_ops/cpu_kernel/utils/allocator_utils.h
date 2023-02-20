@@ -23,8 +23,12 @@
 #include "cpu_kernel/inc/cpu_context.h"
 #include "cpu_kernel/common/cpu_node_def.h"
 #include "cpu_kernel/inc/cpu_tensor.h"
+#include "cpu_tensor_shape.h"
+#include "cpu_types.h"
 
 namespace aicpu {
+class Tensor;
+
 class AICPU_VISIBILITY CpuKernelAllocatorUtils {
  public:
   static uint32_t ParamCheck(const std::vector<int64_t> &dims, const void *data_ptr, Tensor *&outputResultTensor);

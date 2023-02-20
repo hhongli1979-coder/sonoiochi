@@ -16,9 +16,13 @@
 
 #include "plugin/device/ascend/kernel/tbe/tbe_kernel_select/agnostic_selector/tbe_kernel_agnostic_selector.h"
 
+#include <memory>
+#include <string>
+
 #include "include/common/utils/utils.h"
-#include "include/common/utils/anfalgo.h"
 #include "plugin/device/ascend/kernel/tbe/tbe_kernel_select/tbe_select_utils.h"
+#include "backend/common/session/anf_runtime_algorithm.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore::kernel {
 void TbeKernelAgnosticSelector::GetSupportedFormatDType(SupportFormatDType *support_format_dtype) {

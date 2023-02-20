@@ -14,18 +14,30 @@
  * limitations under the License.
  */
 #include "plugin/device/ascend/optimizer/ir_fusion/bn_reduce_grad_conv2d_backprop_filter_fusion.h"
+
 #include <memory>
 #include <vector>
 #include <set>
-#include "backend/common/session/anf_runtime_algorithm.h"
+#include <algorithm>
+#include <string>
+
 #include "include/common/utils/anfalgo.h"
 #include "ir/primitive.h"
 #include "include/common/utils/utils.h"
 #include "utils/trace_base.h"
 #include "mindspore/core/ops/core_ops.h"
-#include "abstract/abstract_value.h"
 #include "backend/common/optimizer/helper.h"
 #include "plugin/device/ascend/optimizer/platform.h"
+#include "abstract/dshape.h"
+#include "common/util/platform_info.h"
+#include "ir/anf.h"
+
+#include "ir/func_graph.h"
+#include "ir/manager.h"
+#include "ir/value.h"
+#include "mindapi/base/shape_vector.h"
+#include "mindapi/base/type_id.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace opt {

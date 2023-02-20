@@ -18,9 +18,18 @@
 
 #include <vector>
 #include <memory>
+#include <cstdint>
+#include <string>
 
-#include "backend/common/session/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
+#include "base/base_ref.h"
+
+#include "ir/value.h"
+#include "mindapi/base/shape_vector.h"
+#include "ops/core_ops.h"
+#include "utils/convert_utils_base.h"
+#include "utils/log_adapter.h"
+#include "utils/trace_base.h"
 
 namespace mindspore {
 namespace opt {

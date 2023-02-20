@@ -16,13 +16,14 @@
 
 #include "cpu_kernel/format_transfer/format_transfer_utils.h"
 
-#include <functional>
 #include <memory>
-#include <numeric>
+#include <string>
 
 #include "cpu_kernel/format_transfer/formats_definitions.h"
 #include "utils/kernel_util.h"
 #include "mindspore/ccsrc/plugin/device/ascend/kernel/aicpu/aicpu_ops/common/kernel_log.h"
+#include "format_transfer/register_format_transfer.h"
+#include "status.h"
 
 namespace aicpu {
 namespace formats {

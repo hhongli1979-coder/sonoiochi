@@ -14,12 +14,23 @@
  * limitations under the License.
  */
 #include "plugin/device/ascend/optimizer/ir_fusion/adam_apply_one_with_decay_rule.h"
-#include "backend/common/session/anf_runtime_algorithm.h"
+
+#include <map>
+#include <utility>
+
 #include "plugin/device/ascend/optimizer/ascend_helper.h"
 #include "include/common/utils/anfalgo.h"
 #include "ir/primitive.h"
 #include "backend/common/optimizer/helper.h"
 #include "utils/trace_base.h"
+#include "abstract/dshape.h"
+#include "include/common/utils/utils.h"
+#include "ir/func_graph.h"
+#include "ir/manager.h"
+#include "ir/value.h"
+#include "mindapi/base/type_id.h"
+#include "ops/base_operator.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace opt {

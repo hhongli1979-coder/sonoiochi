@@ -24,6 +24,7 @@
 #include "mindspore/ccsrc/plugin/device/ascend/kernel/aicpu/aicpu_ops/common/kernel_log.h"
 #include "cpu_kernel/common/session_cache.h"
 #include "cpu_kernel/common/status.h"
+#include "common/aicpu_task_struct.h"
 
 using namespace aicpu;
 namespace {

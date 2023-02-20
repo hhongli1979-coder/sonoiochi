@@ -17,8 +17,15 @@
 #ifndef MINDSPORE_CCSRC_PLUGIN_DEVICE_ASCEND_SELECT_TBE_KERNEL_COMMON_SELECTOR_H_
 #define MINDSPORE_CCSRC_PLUGIN_DEVICE_ASCEND_SELECT_TBE_KERNEL_COMMON_SELECTOR_H_
 #include <utility>
+
 #include "ir/anf.h"
 #include "plugin/device/ascend/kernel/tbe/tbe_kernel_select/tbe_select_utils.h"
+
+namespace mindspore {
+namespace kernel {
+struct SupportFormatDType;
+}  // namespace kernel
+}  // namespace mindspore
 
 namespace mindspore::kernel {
 class TbeKernelCommonSelector {

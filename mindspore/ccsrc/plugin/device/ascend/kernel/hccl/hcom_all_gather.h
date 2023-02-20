@@ -19,7 +19,10 @@
 
 #include <vector>
 #include <memory>
+
 #include "plugin/device/ascend/kernel/hccl/hccl_kernel.h"
+#include "kernel/kernel.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace kernel {

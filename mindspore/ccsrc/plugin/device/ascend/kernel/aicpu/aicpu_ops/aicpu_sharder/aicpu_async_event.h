@@ -22,6 +22,7 @@
 #include <string>
 #include <map>
 #include <mutex>
+
 #include "aicpu_sharder/aicpu_context.h"
 
 namespace aicpu {

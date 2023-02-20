@@ -14,13 +14,16 @@
  * limitations under the License.
  */
 #include "cpu_kernel/utils/allocator_utils.h"
+
 #include <unordered_set>
 #include <vector>
-#include "securec/include/securec.h"
+#include <cstdint>
 
+#include "securec/include/securec.h"
 #include "cce/fwk_adpt_struct.h"
 #include "mindspore/ccsrc/plugin/device/ascend/kernel/aicpu/aicpu_ops/common/kernel_log.h"
 #include "cpu_kernel/common/status.h"
+#include "cpu_tensor.h"
 
 namespace {
 std::unordered_set<uint64_t> g_allocated_ptr;

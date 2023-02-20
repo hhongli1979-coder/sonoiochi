@@ -15,9 +15,6 @@
  */
 
 #include "transform/graph_ir/op_declare/pad_ops_declare.h"
-#include <vector>
-#include <string>
-
 namespace mindspore::transform {
 // Pad
 INPUT_MAP(Pad) = {{1, INPUT_DESC(x)}, {2, INPUT_DESC(paddings)}};

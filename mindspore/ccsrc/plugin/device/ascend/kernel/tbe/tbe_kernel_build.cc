@@ -15,17 +15,22 @@
  */
 
 #include "plugin/device/ascend/kernel/tbe/tbe_kernel_build.h"
+
 #include <memory>
 #include <map>
-#include "mindspore/core/ops/core_ops.h"
-#include "backend/common/session/anf_runtime_algorithm.h"
+#include <cstdint>
+#include <string>
+#include <utility>
+
 #include "include/common/utils/anfalgo.h"
 #include "plugin/device/ascend/kernel/tbe/tbe_convert_utils.h"
-#include "utils/ms_context.h"
-#include "runtime/dev.h"
 #include "utils/convert_utils_base.h"
-#include "utils/ms_utils.h"
 #include "plugin/device/ascend/kernel/tbe/tbe_json/tbe_json_utils.h"
+#include "ir/anf.h"
+#include "nlohmann/detail/iterators/iter_impl.hpp"
+#include "nlohmann/json.hpp"
+#include "utils/log_adapter.h"
+
 namespace mindspore {
 namespace kernel {
 void GetRealInputSize(const nlohmann::json &input_json, std::vector<size_t> *input_size_list, size_t *size_i) {

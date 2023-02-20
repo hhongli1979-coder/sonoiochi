@@ -22,12 +22,18 @@
 #include <string>
 #include <vector>
 #include <tuple>
+#include <cstddef>
+
 #include "kernel/oplib/opinfo.h"
 #include "register/op_tiling.h"
 #include "external/graph/operator.h"
 #include "graph/utils/op_desc_utils.h"
 #include "graph/utils/graph_utils.h"
 #include "abstract/ops/primitive_infer_map.h"
+#include "graph/node.h"
+#include "ir/anf.h"
+#include "ir/tensor.h"
+#include "mindapi/base/shape_vector.h"
 
 namespace mindspore {
 namespace device {

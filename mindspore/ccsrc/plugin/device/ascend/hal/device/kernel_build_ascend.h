@@ -19,7 +19,11 @@
 
 #include <vector>
 #include <map>
+#include <memory>
+
 #include "backend/common/session/kernel_graph.h"
+#include "base/base.h"
+#include "ir/anf.h"
 
 namespace mindspore {
 namespace device {

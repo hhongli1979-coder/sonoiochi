@@ -15,12 +15,19 @@
  */
 
 #include "plugin/device/ascend/optimizer/enhancer/transpose_optimizer.h"
+
 #include <vector>
-#include <algorithm>
-#include "backend/common/session/anf_runtime_algorithm.h"
+#include <cstdint>
+#include <memory>
+
 #include "include/common/utils/anfalgo.h"
-#include "include/common/debug/anf_ir_dump.h"
-#include "utils/trace_base.h"
+#include "ir/anf.h"
+#include "ir/dtype/number.h"
+#include "ir/tensor.h"
+#include "mindapi/base/type_id.h"
+#include "ops/core_ops.h"
+#include "securec/include/securec.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace opt {

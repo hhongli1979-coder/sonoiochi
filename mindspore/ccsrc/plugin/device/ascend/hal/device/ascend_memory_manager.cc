@@ -13,12 +13,16 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include <string>
+#include <memory>
+
 #include "plugin/device/ascend/hal/device/ascend_memory_manager.h"
 #include "plugin/device/ascend/hal/device/ascend_memory_adapter.h"
-#include "utils/ms_context.h"
-#include "runtime/mem.h"
 #include "acl/acl_rt.h"
+#include "runtime/base.h"
+#include "runtime/device/kernel_info.h"
+#include "runtime/stream.h"
+#include "utils/convert_utils_base.h"
+#include "utils/log_adapter.h"
 #ifndef ENABLE_SECURITY
 #include "plugin/device/ascend/hal/device/profiling/profiling_manager.h"
 #include "plugin/device/ascend/hal/profiler/memory_profiling.h"
@@ -30,6 +34,8 @@ using mindspore::profiler::ascend::MemoryProfiling;
 namespace mindspore {
 namespace device {
 namespace ascend {
+class ProfilingManager;
+
 void AscendMemoryManager::Initialize() { (void)AscendMemAdapter::GetInstance().Initialize(); }
 
 void AscendMemoryManager::Finalize() {

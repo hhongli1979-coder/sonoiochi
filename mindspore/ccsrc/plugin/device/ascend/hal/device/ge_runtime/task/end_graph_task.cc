@@ -15,10 +15,13 @@
  */
 
 #include "plugin/device/ascend/hal/device/ge_runtime/task/end_graph_task.h"
-#include "runtime/mem.h"
-#include "acl/acl_rt.h"
+
+#include <vector>
+
 #include "runtime/kernel.h"
 #include "plugin/device/ascend/hal/device/ge_runtime/task/task_factory.h"
+#include "runtime/rt_model.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore::ge::model_runner {
 EndGraphTask::EndGraphTask(const ModelContext &model_context, const std::shared_ptr<EndGraphTaskInfo> &task_info)

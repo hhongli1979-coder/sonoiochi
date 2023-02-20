@@ -20,7 +20,9 @@
 #include <map>
 #include <set>
 #include <algorithm>
-#include "runtime/rt.h"
+#include <iterator>
+#include <type_traits>
+
 #include "external/acl/acl_rt.h"
 #include "ir/tensor.h"
 #include "include/common/utils/anfalgo.h"
@@ -28,6 +30,20 @@
 #include "backend/common/session/anf_runtime_algorithm.h"
 #include "plugin/device/ascend/hal/device/ge_runtime/model_runner.h"
 #include "plugin/device/ascend/hal/device/tasksink/task_generator.h"
+#include "acl/acl_base.h"
+#include "backend/common/session/kernel_graph.h"
+#include "backend/common/somas/somas_solver_pre.h"
+#include "include/common/utils/utils.h"
+#include "include/robin_hood.h"
+#include "ir/anf.h"
+#include "ir/kernel_info_dev.h"
+#include "ir/value.h"
+#include "kernel/kernel.h"
+#include "runtime/base.h"
+#include "runtime/device/device_address.h"
+#include "runtime/stream.h"
+#include "utils/log_adapter.h"
+#include "utils/ms_context.h"
 
 namespace mindspore {
 namespace device {

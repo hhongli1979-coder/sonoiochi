@@ -15,6 +15,7 @@
  */
 
 #include "plugin/device/ascend/optimizer/mindir/all_to_all_unify_mindir.h"
+
 #include <vector>
 #include <string>
 #include "utils/trace_base.h"
@@ -22,6 +23,17 @@
 #include "include/common/utils/comm_manager.h"
 #include "backend/common/optimizer/helper.h"
 #include "frontend/parallel/ops_info/ops_utils.h"
+#include "include/common/utils/utils.h"
+
+#include "ir/named.h"
+#include "ir/primitive.h"
+#include "ir/value.h"
+#include "mindapi/base/shape_vector.h"
+#include "mindapi/base/type_id.h"
+#include "ops/base_operator.h"
+#include "ops/core_ops.h"
+#include "utils/convert_utils_base.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace opt {

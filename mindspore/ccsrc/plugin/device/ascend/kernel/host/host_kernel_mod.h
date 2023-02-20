@@ -20,7 +20,14 @@
 #include <string>
 #include <map>
 #include <utility>
+#include <functional>
+
 #include "plugin/device/ascend/kernel/ascend_kernel_mod.h"
+#include "base/base.h"
+#include "ir/tensor.h"
+#include "kernel/kernel.h"
+#include "utils/log_adapter.h"
+
 namespace mindspore {
 namespace kernel {
 class HostKernelMod : public AscendKernelMod {

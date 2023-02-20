@@ -19,9 +19,20 @@
 #include <string>
 #include <vector>
 #include <memory>
+
 #include "backend/common/session/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 #include "kernel/oplib/opinfo.h"
+#include "base/base.h"
+#include "ir/anf.h"
+#include "mindapi/base/shape_vector.h"
+#include "mindapi/base/type_id.h"
+
+namespace mindspore {
+namespace kernel {
+class KernelBuildInfo;
+}  // namespace kernel
+}  // namespace mindspore
 
 namespace mindspore::kernel {
 using SupportFormatItem = std::vector<std::string>;

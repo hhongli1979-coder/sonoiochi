@@ -15,16 +15,20 @@
  */
 
 #include "plugin/device/ascend/kernel/rts/memcpy_async.h"
+
 #include <memory>
 #include <string>
+
 #include "abstract/utils.h"
-#include "runtime/mem.h"
 #include "acl/acl_rt.h"
 #include "backend/common/session/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
-#include "runtime/device/ms_device_shape_transfer.h"
-#include "utils/ms_context.h"
 #include "runtime/device/kernel_runtime.h"
+#include "include/common/utils/utils.h"
+#include "kernel/kernel_build_info.h"
+#include "runtime/base.h"
+#include "utils/convert_utils_base.h"
+#include "utils/log_adapter.h"
 
 using mindspore::ge::model_runner::MemcpyAsyncTaskInfo;
 using MemcpyAsyncTaskInfoPtr = std::shared_ptr<MemcpyAsyncTaskInfo>;

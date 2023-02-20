@@ -14,13 +14,11 @@
  * limitations under the License.
  */
 #include "igamma_utils.h"
+
 #include <array>
 #include <cmath>
 #include <iostream>
 #include <limits>
-#include <map>
-#include <string>
-#include <tuple>
 #include <vector>
 
 using namespace std;

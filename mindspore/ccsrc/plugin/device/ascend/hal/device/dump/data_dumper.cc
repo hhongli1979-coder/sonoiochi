@@ -29,12 +29,17 @@
 #include "proto/op_mapping_info.pb.h"
 #include "include/common/utils/comm_manager.h"
 #include "utils/ms_context.h"
+#include "backend/common/session/kernel_graph.h"
+#include "include/common/utils/utils.h"
+#include "ir/tensor.h"
+#include "kernel/kernel.h"
+#include "mindapi/base/type_id.h"
+#include "runtime/base.h"
+#include "utils/log_adapter.h"
+#include "utils/ms_utils.h"
 #ifndef ENABLE_SECURITY
 #include "debug/data_dump/dump_json_parser.h"
 #include "plugin/device/ascend/hal/device/dump/dumper_base.h"
-#endif
-#ifdef ENABLE_DEBUGGER
-#include "debug/debugger/debugger.h"
 #endif
 
 namespace mindspore {

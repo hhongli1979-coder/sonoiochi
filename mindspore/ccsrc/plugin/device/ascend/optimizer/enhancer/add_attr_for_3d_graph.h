@@ -18,10 +18,12 @@
 #define MINDSPORE_CCSRC_PRE_ACTIVATE_ASCEND_ENHANCER_ADD_ATTR_FOR_3D_GRAPH_H
 #include <string>
 #include <memory>
+
 #include "ir/anf.h"
 #include "backend/common/optimizer/optimizer.h"
 #include "plugin/device/ascend/optimizer/ascend_helper.h"
 #include "backend/common/optimizer/pattern_to_pattern.h"
+#include "base/base.h"
 
 namespace mindspore {
 namespace opt {

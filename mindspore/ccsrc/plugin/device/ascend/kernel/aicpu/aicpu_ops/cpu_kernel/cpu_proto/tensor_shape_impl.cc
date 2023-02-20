@@ -15,7 +15,11 @@
  */
 #include "cpu_kernel/cpu_proto/tensor_shape_impl.h"
 
+#include <cstdint>
+
 #include "mindspore/ccsrc/plugin/device/ascend/kernel/aicpu/aicpu_ops/common/kernel_log.h"
+#include "cpu_types.h"
+#include "proto/cpu_tensor_shape.pb.h"
 
 namespace aicpu {
 /*

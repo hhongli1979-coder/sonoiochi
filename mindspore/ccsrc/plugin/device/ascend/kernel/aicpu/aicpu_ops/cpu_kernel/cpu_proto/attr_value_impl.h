@@ -23,8 +23,16 @@
 #include "cpu_kernel/inc/cpu_tensor.h"
 #include "cpu_kernel/inc/cpu_tensor_shape.h"
 #include "proto/cpu_attr.pb.h"
+#include "cpu_types.h"
+
+namespace aicpuops {
+class AttrValue;
+}  // namespace aicpuops
 
 namespace aicpu {
+class Tensor;
+class TensorShape;
+
 class AttrValueImpl {
   friend class CpuKernelUtils;
 

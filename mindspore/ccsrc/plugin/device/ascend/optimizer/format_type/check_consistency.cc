@@ -18,12 +18,19 @@
 #include <string>
 #include <memory>
 #include <vector>
+#include <set>
+#include <utility>
 
 #include "include/common/utils/utils.h"
-#include "runtime/device/ms_device_shape_transfer.h"
 #include "backend/common/session/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
-#include "kernel/common_utils.h"
+#include "ir/anf.h"
+
+#include "ir/dtype/type.h"
+#include "mindapi/base/type_id.h"
+#include "utils/anf_utils.h"
+#include "utils/convert_utils_base.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace opt {

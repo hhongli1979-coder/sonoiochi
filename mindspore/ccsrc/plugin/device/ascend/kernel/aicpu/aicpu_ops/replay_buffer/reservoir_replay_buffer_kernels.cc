@@ -19,7 +19,13 @@
 #include <string>
 #include <memory>
 #include <vector>
+#include <random>
+#include <tuple>
+
 #include "replay_buffer/replay_buffer_factory.h"
+#include "google/protobuf/stubs/common.h"
+#include "proto/aicpu_tensor.pb.h"
+#include "replay_buffer/reservoir_replay_buffer.h"
 
 namespace aicpu {
 using ReservoirReplayBufferFactory = ReplayBufferFactory<ReservoirReplayBuffer>;

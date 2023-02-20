@@ -15,8 +15,13 @@
  */
 
 #include "plugin/device/ascend/kernel/kernel_query.h"
+
 #include <algorithm>
 #include <string>
+#include <cstdint>
+#include <iterator>
+#include <ostream>
+
 #include "plugin/device/ascend/kernel/aicpu/aicpu_kernel_metadata.h"
 #include "plugin/device/ascend/kernel/host/host_kernel_metadata.h"
 #include "plugin/device/ascend/kernel/rts/rt_kernel_info.h"
@@ -27,9 +32,13 @@
 #include "include/common/utils/anfalgo.h"
 #include "backend/common/optimizer/helper.h"
 #include "utils/ms_context.h"
-#include "utils/trace_base.h"
 #include "kernel/common_utils.h"
 #include "kernel/oplib/oplib.h"
+#include "include/common/utils/utils.h"
+#include "ir/primitive.h"
+#include "ir/value.h"
+#include "ops/base_operator.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace kernel {

@@ -14,15 +14,21 @@
  * limitations under the License.
  */
 #include <utility>
-#include "cpu_kernel/cpu_proto/node_def_impl.h"
+#include <new>
 
+#include "cpu_kernel/cpu_proto/node_def_impl.h"
 #include "cpu_kernel/cpu_proto/attr_value_impl.h"
 #include "cpu_kernel/common/cpu_kernel_utils.h"
 #include "mindspore/ccsrc/plugin/device/ascend/kernel/aicpu/aicpu_ops/common/kernel_log.h"
-#include "cpu_kernel/common/status.h"
 #include "cpu_kernel/cpu_proto/tensor_impl.h"
+#include "google/protobuf/stubs/common.h"
+#include "proto/cpu_attr.pb.h"
+#include "proto/cpu_node_def.pb.h"
 
 namespace aicpu {
+class AttrValue;
+class Tensor;
+
 /*
  * parse parameter from string.
  */

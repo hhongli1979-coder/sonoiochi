@@ -18,7 +18,11 @@
 #include <vector>
 #include <memory>
 #include <string>
+
 #include "plugin/device/ascend/kernel/host/host_kernel_mod.h"
+#include "kernel/kernel.h"
+#include "utils/log_adapter.h"
+
 namespace mindspore {
 namespace kernel {
 class ReshapeKernelMod : public HostKernelMod {

@@ -14,8 +14,24 @@
  * limitations under the License.
  */
 #include "plugin/device/ascend/optimizer/ir_fission/transdata_split.h"
+
 #include <set>
-#include "include/common/debug/anf_ir_dump.h"
+#include <cstdint>
+#include <utility>
+#include <vector>
+
+#include "abstract/dshape.h"
+#include "backend/common/optimizer/helper.h"
+#include "backend/common/session/anf_runtime_algorithm.h"
+#include "backend/common/session/kernel_graph.h"
+#include "include/common/utils/anfalgo.h"
+#include "include/common/utils/utils.h"
+#include "ir/func_graph.h"
+#include "ir/primitive.h"
+#include "ops/core_ops.h"
+#include "utils/info.h"
+#include "utils/log_adapter.h"
+#include "utils/trace_info.h"
 
 namespace mindspore {
 namespace opt {

@@ -19,8 +19,12 @@
 
 #include "backend/common/optimizer/optimizer.h"
 #include "backend/common/optimizer/pattern_to_pattern.h"
+#include "base/base.h"
+#include "ir/anf.h"
 
 namespace mindspore {
+class BaseRef;
+
 namespace opt {
 class ReduceAxisUpdate : public PatternToPatternPass {
  public:

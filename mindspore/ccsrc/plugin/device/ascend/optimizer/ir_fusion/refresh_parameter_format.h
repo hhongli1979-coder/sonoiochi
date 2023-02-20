@@ -20,8 +20,10 @@
 #include <vector>
 #include <memory>
 #include <utility>
+
 #include "ir/anf.h"
 #include "backend/common/optimizer/pass.h"
+#include "base/base.h"
 
 namespace mindspore {
 namespace opt {

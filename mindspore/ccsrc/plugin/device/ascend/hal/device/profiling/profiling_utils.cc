@@ -14,17 +14,30 @@
  * limitations under the License.
  */
 #include "plugin/device/ascend/hal/device/profiling/profiling_utils.h"
+
 #include <algorithm>
+#include <initializer_list>
+#include <iterator>
+#include <sstream>
+#include <utility>
+
 #include "kernel/kernel.h"
 #include "plugin/device/ascend/hal/device/profiling/profiling_manager.h"
 #include "backend/common/session/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
-#include "utils/ms_utils.h"
 #include "include/common/utils/utils.h"
 #include "utils/ms_context.h"
 #include "nlohmann/json.hpp"
-#include "mindspore/core/ops/core_ops.h"
 #include "profiler/device/profiling.h"
+#include "abstract/abstract_value.h"
+#include "backend/common/session/kernel_graph.h"
+#include "ir/primitive.h"
+#include "ir/value.h"
+#include "kernel/kernel_build_info.h"
+#include "mindapi/base/type_id.h"
+#include "nlohmann/detail/iterators/iter_impl.hpp"
+#include "ops/base_operator.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace device {

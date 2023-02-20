@@ -17,11 +17,18 @@
 #include "data_format_vec_permute.h"
 
 #include <string>
-#include "cpu_kernel_utils.h"
+#include <iosfwd>
+#include <memory>
+
 #include "cpu_types.h"
 #include "kernel_log.h"
 #include "status.h"
 #include "utils/kernel_util.h"
+#include "cpu_attr_value.h"
+#include "cpu_context.h"
+#include "cpu_tensor.h"
+#include "cpu_tensor_shape.h"
+
 using namespace std;
 
 namespace {

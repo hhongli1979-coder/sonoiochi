@@ -14,9 +14,24 @@
  * limitations under the License.
  */
 #include "plugin/device/ascend/optimizer/ir_fission/reduce_min_fission.h"
+
 #include <memory>
 #include <vector>
+#include <algorithm>
+#include <cstdint>
+#include <iterator>
+
 #include "include/common/utils/anfalgo.h"
+#include "backend/common/optimizer/helper.h"
+#include "include/common/utils/utils.h"
+#include "ir/anf.h"
+#include "ir/primitive.h"
+#include "ir/value.h"
+#include "mindapi/base/shape_vector.h"
+#include "mindapi/base/type_id.h"
+#include "ops/core_ops.h"
+#include "utils/convert_utils_base.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace opt {

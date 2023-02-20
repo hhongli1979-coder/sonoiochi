@@ -14,14 +14,19 @@
  * limitations under the License.
  */
 #include "plugin/device/ascend/optimizer/ir_fusion/conv2d_backprop_input_dilation_fusion.h"
+
 #include <memory>
 #include <vector>
-#include "backend/common/session/anf_runtime_algorithm.h"
+#include <cstdint>
+
 #include "backend/common/optimizer/helper.h"
 #include "include/common/utils/utils.h"
-#include "utils/trace_base.h"
-#include "plugin/device/ascend/hal/device/lic_manager.h"
 #include "include/common/utils/anfalgo.h"
+#include "common/util/platform_info.h"
+#include "ir/value.h"
+#include "mindapi/base/shape_vector.h"
+#include "mindapi/base/type_id.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace opt {

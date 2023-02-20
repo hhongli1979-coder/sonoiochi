@@ -19,15 +19,17 @@
 #include <vector>
 #include <memory>
 #include <string>
-#include <algorithm>
+#include <cstdint>
 
 #include "include/common/utils/utils.h"
-#include "utils/ms_context.h"
 #include "utils/trace_base.h"
-#include "backend/common/optimizer/helper.h"
-#include "runtime/device/kernel_info.h"
-#include "backend/common/session/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
+#include "ir/anf.h"
+
+#include "ir/primitive.h"
+#include "ir/value.h"
+#include "utils/log_adapter.h"
+#include "utils/shape_utils.h"
 
 namespace mindspore {
 namespace opt {

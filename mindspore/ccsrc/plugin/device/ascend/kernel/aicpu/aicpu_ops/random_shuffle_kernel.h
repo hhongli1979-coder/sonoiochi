@@ -18,6 +18,7 @@
 
 #include <vector>
 #include <random>
+
 #include "common/kernel_base.h"
 
 namespace aicpu {

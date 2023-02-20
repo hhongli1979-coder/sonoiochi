@@ -15,14 +15,21 @@
  */
 
 #include "plugin/device/ascend/optimizer/enhancer/add_placeholder_for_dynamic_rnn.h"
+
 #include <vector>
 #include <memory>
+#include <string>
+
 #include "backend/common/optimizer/helper.h"
-#include "backend/common/session/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 #include "include/common/utils/utils.h"
 #include "abstract/abstract_value.h"
-#include "mindspore/core/ops/core_ops.h"
+#include "backend/common/session/kernel_graph.h"
+#include "ir/anf.h"
+#include "ir/func_graph.h"
+#include "ir/named.h"
+#include "ir/value.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace opt {

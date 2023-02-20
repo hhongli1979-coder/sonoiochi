@@ -14,16 +14,17 @@
  * limitations under the License.
  */
 #include "sparse_matrix_nnz.h"
-#include <securec.h>
-#include <complex>
-#include <numeric>
-#include <string>
-#include "cpu_kernel_utils.h"
+
+#include <algorithm>
+#include <cstdint>
+#include <iosfwd>
+
 #include "cpu_types.h"
 #include "kernel_log.h"
 #include "status.h"
-#include "utils/allocator_utils.h"
 #include "utils/kernel_util.h"
+#include "cpu_context.h"
+#include "cpu_tensor.h"
 
 using namespace std;
 

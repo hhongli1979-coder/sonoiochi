@@ -21,11 +21,16 @@
 #include <map>
 #include <vector>
 #include <memory>
+#include <cstdint>
+
 #include "ir/dtype.h"
 #include "hccl/base.h"
 #include "include/common/utils/contract.h"
 #include "hccl/hccl_types.h"
 #include "utils/shape_utils.h"
+#include "base/base.h"
+#include "mindapi/base/shape_vector.h"
+#include "mindapi/base/type_id.h"
 
 namespace mindspore {
 using std::map;

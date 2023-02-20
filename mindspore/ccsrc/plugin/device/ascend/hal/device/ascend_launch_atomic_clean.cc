@@ -15,11 +15,24 @@
  */
 
 #include "plugin/device/ascend/hal/device/ascend_launch_atomic_clean.h"
+
+#include <cstdint>
+#include <vector>
+
 #include "abstract/utils.h"
 #include "backend/common/session/single_kernel_graph.h"
 #include "backend/common/session/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
-#include "include/common/debug/anf_ir_dump.h"
+#include "abstract/abstract_value.h"
+#include "backend/common/session/kernel_graph.h"
+#include "include/common/utils/utils.h"
+#include "ir/anf.h"
+#include "ir/value.h"
+#include "kernel/kernel.h"
+#include "kernel/kernel_build_info.h"
+#include "mindapi/base/shape_vector.h"
+#include "utils/convert_utils_base.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore::device::ascend {
 void AscendLaunchAtomicClean::FreeDeviceMem(void *addr) { AscendLaunchKernel::FreeDeviceMem(addr); }

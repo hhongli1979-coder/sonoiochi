@@ -15,13 +15,20 @@
  */
 
 #include "plugin/device/ascend/kernel/hccl/hcom_util.h"
+
 #include <memory>
-#include "kernel/common_utils.h"
+#include <algorithm>
+#include <utility>
+
 #include "backend/common/session/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
-#include "utils/ms_context.h"
 #include "include/common/utils/utils.h"
 #include "utils/trace_base.h"
+#include "ir/anf.h"
+#include "ir/dtype/number.h"
+#include "ir/primitive.h"
+#include "utils/convert_utils_base.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 bool HcomUtil::GetKernelInputShape(const AnfNodePtr &anf_node, vector<ShapeVector> *hccl_kernel_intput_shape_list) {

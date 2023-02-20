@@ -17,8 +17,17 @@
 #include <algorithm>
 #include <utility>
 #include <map>
+#include <iterator>
+
 #include "utils/check_convert_utils.h"
 #include "ops/split_combination_ops.h"
+#include "ir/dtype/tensor_type.h"
+#include "ir/named.h"
+#include "ir/primitive.h"
+#include "ir/scalar.h"
+#include "mindapi/base/shape_vector.h"
+#include "mindapi/base/type_id.h"
+#include "transform/graph_ir/transform_util.h"
 
 namespace mindspore {
 namespace transform {

@@ -19,10 +19,12 @@
 
 #include <map>
 #include <string>
+
 #include "proto/ge_dtype.pb.h"
 #include "ir/dtype/type_id.h"
 #include "include/common/utils/utils.h"
 #include "external/graph/types.h"
+#include "mindapi/base/type_id.h"
 
 namespace mindspore {
 namespace device {

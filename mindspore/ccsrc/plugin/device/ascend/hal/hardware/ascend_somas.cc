@@ -19,10 +19,21 @@
 #include <map>
 #include <utility>
 #include <vector>
-#include "backend/common/optimizer/helper.h"
+#include <cstdint>
+#include <memory>
+
 #include "utils/ms_context.h"
 #include "plugin/device/ascend/hal/device/ascend_stream_assign.h"
 #include "plugin/device/ascend/hal/profiler/memory_profiling.h"
+#include "backend/common/session/anf_runtime_algorithm.h"
+#include "backend/common/somas/somas_node.h"
+#include "backend/common/somas/somas_solver_pre.h"
+#include "include/common/utils/anfalgo.h"
+#include "include/common/utils/utils.h"
+#include "include/robin_hood.h"
+#include "ir/anf.h"
+#include "utils/hash_map.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace device {

@@ -17,9 +17,14 @@
 #ifndef AICPU_KERNELS_NORMALIZED_IDENTITY_N_H_
 #define AICPU_KERNELS_NORMALIZED_IDENTITY_N_H_
 
+#include <vector>
+
 #include "cpu_ops_kernel.h"
+#include "cpu_types.h"
 
 namespace aicpu {
+class CpuKernelContext;
+
 class IdentityNCpuKernel : public CpuKernel {
  public:
   IdentityNCpuKernel() = default;

@@ -14,7 +14,10 @@
  * limitations under the License.
  */
 #include "aicpu_sharder/aicpu_async_event.h"
+
 #include <string>
+#include <utility>
+
 #include "common/kernel_log.h"
 #include "aicpu_sharder/aicpu_context.h"
 

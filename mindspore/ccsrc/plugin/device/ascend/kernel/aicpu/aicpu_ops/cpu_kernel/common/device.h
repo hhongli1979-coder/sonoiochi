@@ -17,8 +17,11 @@
 #define AICPU_CONTEXT_COMMON_DEVICE_H
 
 #include "cpu_kernel/common/sharder.h"
+#include "cpu_types.h"
 
 namespace aicpu {
+class Sharder;
+
 class Device {
  public:
   explicit Device(DeviceType device);

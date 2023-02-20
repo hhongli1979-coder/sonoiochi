@@ -17,6 +17,7 @@
 #define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_RTS_PROFILING_KERNEL_MOD_H_
 #include <vector>
 #include "plugin/device/ascend/kernel/rts/rt_kernel.h"
+
 namespace mindspore {
 namespace kernel {
 class ProfilingKernelMod : public RtKernel {

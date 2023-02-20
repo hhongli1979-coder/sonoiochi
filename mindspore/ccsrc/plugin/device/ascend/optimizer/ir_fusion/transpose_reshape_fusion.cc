@@ -15,14 +15,23 @@
  */
 
 #include "plugin/device/ascend/optimizer/ir_fusion/transpose_reshape_fusion.h"
+
 #include <memory>
 #include <vector>
-#include "backend/common/session/anf_runtime_algorithm.h"
+
 #include "include/common/utils/anfalgo.h"
 #include "include/common/utils/utils.h"
 #include "backend/common/optimizer/helper.h"
 #include "mindspore/core/ops/core_ops.h"
 #include "plugin/device/ascend/optimizer/ir_fusion/reshape_transpose_fusion.h"
+#include "backend/common/session/kernel_graph.h"
+#include "ir/func_graph.h"
+#include "ir/primitive.h"
+#include "ir/value.h"
+#include "mindapi/base/shape_vector.h"
+#include "ops/base_operator.h"
+#include "utils/convert_utils_base.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace opt {

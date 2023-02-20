@@ -15,6 +15,7 @@
  */
 
 #include "plugin/device/ascend/optimizer/mindir/neighbor_exchange_v2_unify_mindir.h"
+
 #include <algorithm>
 #include <vector>
 #include <string>
@@ -24,6 +25,15 @@
 #include "backend/common/optimizer/helper.h"
 #include "utils/trace_base.h"
 #include "frontend/parallel/ops_info/ops_utils.h"
+#include "abstract/dshape.h"
+
+#include "ir/dtype.h"
+#include "ir/func_graph.h"
+#include "ir/primitive.h"
+#include "ir/value.h"
+#include "ops/core_ops.h"
+#include "utils/convert_utils_base.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace opt {

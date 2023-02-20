@@ -19,7 +19,14 @@
 
 #include <vector>
 #include <memory>
+
 #include "runtime/device/launch_kernel.h"
+
+namespace mindspore {
+namespace session {
+class KernelGraph;
+}  // namespace session
+}  // namespace mindspore
 
 namespace mindspore::device::ascend {
 class AscendLaunchKernel : public LaunchKernel {

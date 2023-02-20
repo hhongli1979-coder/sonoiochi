@@ -19,8 +19,11 @@
 
 #include <vector>
 #include <memory>
+
 #include "kernel/kernel.h"
 #include "kernel/kernel_build_info.h"
+#include "base/base.h"
+#include "ir/anf.h"
 
 namespace mindspore {
 namespace kernel {

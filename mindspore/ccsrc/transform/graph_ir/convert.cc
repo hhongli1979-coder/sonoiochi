@@ -18,15 +18,16 @@
 
 #include <cinttypes>
 #include <algorithm>
-#include <queue>
-#include <stack>
-#include <unordered_set>
 #include <functional>
+#include <cstdint>
+#include <iterator>
+#include <list>
+#include <type_traits>
+
 #include "include/common/utils/utils.h"
 #include "include/common/utils/anfalgo.h"
 #include "include/common/debug/anf_ir_dump.h"
 #include "mindspore/core/ops/core_ops.h"
-#include "utils/anf_utils.h"
 #include "utils/log_adapter.h"
 #include "ir/graph_utils.h"
 #include "utils/symbolic.h"
@@ -41,8 +42,30 @@
 #include "ops/math_ops.h"
 #include "ops/save_ops.h"
 #include "ops/data_flow_ops.h"
-#include "transform/graph_ir/op_adapter.h"
 #include "transform/graph_ir/op_adapter_desc.h"
+#include "abstract/abstract_value.h"
+#include "abstract/dshape.h"
+#include "base/base_ref.h"
+#include "graph/ge_attr_value.h"
+#include "graph/op_desc.h"
+#include "graph/utils/op_desc_utils.h"
+#include "graph/utils/tensor_utils.h"
+#include "include/robin_hood.h"
+#include "ir/dtype.h"
+#include "ir/dtype/container.h"
+#include "ir/dtype/tensor_type.h"
+#include "ir/dtype/type.h"
+#include "ir/manager.h"
+#include "ir/named.h"
+#include "ir/primitive.h"
+#include "ir/scalar.h"
+#include "ir/tensor.h"
+#include "ir/value.h"
+#include "transform/graph_ir/transform_util.h"
+#include "utils/compact_set.h"
+#include "utils/convert_utils_base.h"
+#include "utils/ordered_set.h"
+#include "utils/overload.h"
 
 namespace mindspore {
 namespace transform {

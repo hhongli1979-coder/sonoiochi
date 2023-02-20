@@ -22,8 +22,11 @@
 #include <memory>
 #include <map>
 #include <string>
+#include <functional>
+
 #include "plugin/device/ascend/kernel/ascend_kernel_mod.h"
 #include "kernel/task_stream.h"
+#include "base/base.h"
 
 namespace mindspore {
 namespace kernel {

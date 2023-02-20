@@ -14,13 +14,12 @@
  * limitations under the License.
  */
 #include "plugin/device/ascend/kernel/aicpu/aicpu_ops/range_kernel.h"
+
 #include <cmath>
-#include <thread>
-#include <numeric>
 #include <vector>
-#include <functional>
-#include "common/atomic_op.h"
-#include "aicpu_sharder/aicpu_sharder.h"
+#include <cstdint>
+#include <type_traits>
+
 #include "proto/aicpu_tensor.pb.h"
 
 namespace aicpu {

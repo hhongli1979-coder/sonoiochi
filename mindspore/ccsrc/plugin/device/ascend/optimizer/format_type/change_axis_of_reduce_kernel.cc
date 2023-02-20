@@ -19,6 +19,9 @@
 #include <memory>
 #include <vector>
 #include <map>
+#include <cstdint>
+#include <functional>
+#include <utility>
 
 #include "include/common/utils/utils.h"
 #include "utils/trace_base.h"
@@ -26,6 +29,13 @@
 #include "include/common/utils/anfalgo.h"
 #include "kernel/common_utils.h"
 #include "plugin/device/ascend/optimizer/ascend_helper.h"
+#include "ir/anf.h"
+
+#include "ir/primitive.h"
+#include "ir/value.h"
+#include "kernel/oplib/op_info_keys.h"
+#include "utils/anf_utils.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore::opt {
 namespace {

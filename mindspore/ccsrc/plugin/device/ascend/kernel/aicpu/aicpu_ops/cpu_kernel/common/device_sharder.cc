@@ -16,7 +16,9 @@
 #include "cpu_kernel/common/device_sharder.h"
 
 #include <dlfcn.h>
+
 #include "mindspore/ccsrc/plugin/device/ascend/kernel/aicpu/aicpu_ops/common/kernel_log.h"
+#include "sharder.h"
 
 namespace {
 const char *kSharderPath = "/usr/lib64/libaicpu_sharder.so";

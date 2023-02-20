@@ -17,19 +17,17 @@
 #include "plugin/device/ascend/kernel/rts/getnext_dynamic.h"
 
 #include <memory>
-#include <numeric>
-#include <functional>
 #include <string>
 #include <map>
-#include "abstract/utils.h"
+
 #include "backend/common/session/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
-#include "kernel/common_utils.h"
-#include "runtime/mem.h"
-#include "acl/acl_rt.h"
 #include "runtime/device/kernel_runtime.h"
-#include "utils/ms_context.h"
 #include "include/backend/data_queue/data_queue_mgr.h"
+#include "include/common/utils/utils.h"
+#include "kernel/kernel_build_info.h"
+#include "mindapi/base/type_id.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace kernel {

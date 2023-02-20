@@ -15,14 +15,25 @@
  */
 
 #include "plugin/device/ascend/kernel/tbe/tbe_dynamic_shape_util.h"
+
 #include <memory>
 #include <string>
 #include <utility>
 #include <vector>
-#include "utils/ms_context.h"
-#include "backend/common/optimizer/helper.h"
+
 #include "backend/common/session/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
+#include "include/common/utils/utils.h"
+#include "ir/anf.h"
+#include "ir/kernel_info_dev.h"
+#include "kernel/oplib/op_info_keys.h"
+#include "kernel/oplib/opinfo.h"
+#include "kernel/oplib/oplib.h"
+#include "mindapi/base/shape_vector.h"
+#include "runtime/device/kernel_info.h"
+#include "runtime/device/ms_device_shape_transfer.h"
+#include "utils/anf_utils.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore::kernel::tbe {
 bool TbeDynamicShapeUtil::GetDynamicShapeAttr(const AnfNodePtr &anf_node) {

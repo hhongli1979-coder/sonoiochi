@@ -15,13 +15,17 @@
  */
 
 #include "plugin/device/ascend/kernel/rts/rt_kernel_info.h"
-#include <unordered_map>
+
 #include <algorithm>
-#include "include/common/utils/convert_utils.h"
+#include <set>
+
 #include "include/common/utils/utils.h"
-#include "utils/ms_utils.h"
 #include "backend/common/session/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
+#include "kernel/kernel.h"
+#include "kernel/kernel_build_info.h"
+#include "mindapi/base/type_id.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace kernel {

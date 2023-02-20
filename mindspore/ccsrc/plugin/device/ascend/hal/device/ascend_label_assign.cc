@@ -17,9 +17,18 @@
 #include <vector>
 #include <string>
 #include <set>
+#include <cstdint>
+#include <utility>
+
 #include "plugin/device/ascend/hal/device/ascend_label_assign.h"
-#include "backend/common/session/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
+#include "backend/common/session/kernel_graph.h"
+#include "base/base.h"
+#include "include/common/utils/utils.h"
+#include "ir/anf.h"
+#include "ir/value.h"
+#include "ops/core_ops.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace device {

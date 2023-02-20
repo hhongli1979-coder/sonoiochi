@@ -15,9 +15,27 @@
  */
 
 #include "plugin/device/ascend/optimizer/ge/clip_by_norm_fission.h"
+
+#include <algorithm>
+#include <cstdint>
+#include <iterator>
+#include <memory>
+
 #include "ir/anf.h"
 #include "include/common/utils/anfalgo.h"
 #include "backend/common/optimizer/helper.h"
+#include "abstract/abstract_value.h"
+#include "abstract/dshape.h"
+#include "include/common/utils/utils.h"
+#include "ir/dtype.h"
+#include "ir/dtype/number.h"
+#include "ir/primitive.h"
+#include "ir/scalar.h"
+#include "ir/tensor.h"
+#include "ir/value.h"
+#include "ops/core_ops.h"
+#include "utils/convert_utils_base.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace opt {

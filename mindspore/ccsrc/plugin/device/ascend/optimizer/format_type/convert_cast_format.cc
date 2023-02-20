@@ -24,6 +24,14 @@
 #include "backend/common/session/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 #include "backend/common/optimizer/helper.h"
+#include "include/common/utils/utils.h"
+#include "include/robin_hood.h"
+#include "ir/primitive.h"
+#include "kernel/kernel_build_info.h"
+#include "ops/core_ops.h"
+#include "utils/anf_utils.h"
+#include "utils/log_adapter.h"
+
 namespace mindspore {
 namespace opt {
 const BaseRef ConvertCastFormat::DefinePattern() const {

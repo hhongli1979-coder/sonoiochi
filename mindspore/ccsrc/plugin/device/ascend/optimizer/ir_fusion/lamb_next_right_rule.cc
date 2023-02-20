@@ -14,10 +14,23 @@
  * limitations under the License.
  */
 #include "plugin/device/ascend/optimizer/ir_fusion/lamb_next_right_rule.h"
+
 #include <vector>
+#include <map>
+#include <string>
+#include <utility>
+
 #include "backend/common/optimizer/helper.h"
 #include "plugin/device/ascend/optimizer/ascend_helper.h"
 #include "utils/trace_base.h"
+#include "abstract/abstract_value.h"
+#include "include/common/utils/utils.h"
+
+#include "ir/func_graph.h"
+#include "ir/manager.h"
+#include "ir/value.h"
+#include "utils/log_adapter.h"
+
 namespace mindspore {
 namespace opt {
 AnfNodePtr LambNextRightRule::CreateLambNextRightNode(const FuncGraphPtr &func_graph, const EquivPtr &equiv) const {

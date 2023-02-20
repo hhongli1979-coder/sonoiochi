@@ -14,11 +14,21 @@
  * limitations under the License.
  */
 #include "plugin/device/ascend/optimizer/buffer_fusion/fusion_base_pass.h"
+
 #include <memory>
-#include "utils/ms_context.h"
+
 #include "backend/common/optimizer/fusion_id_allocator.h"
 #include "backend/common/session/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
+#include "backend/common/session/kernel_graph.h"
+#include "include/robin_hood.h"
+#include "ir/anf.h"
+#include "ir/func_graph.h"
+#include "ir/manager.h"
+#include "ops/core_ops.h"
+#include "utils/anf_utils.h"
+#include "utils/compact_set.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace opt {

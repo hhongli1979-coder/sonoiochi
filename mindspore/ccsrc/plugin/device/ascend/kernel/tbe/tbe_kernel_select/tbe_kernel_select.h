@@ -20,9 +20,22 @@
 #include <string>
 #include <vector>
 #include <memory>
+
 #include "kernel/oplib/opinfo.h"
 #include "kernel/kernel_build_info.h"
 #include "plugin/device/ascend/kernel/tbe/tbe_kernel_select/tbe_select_utils.h"
+#include "ir/anf.h"
+#include "mindapi/base/shape_vector.h"
+#include "nlohmann/json.hpp"
+#include "nlohmann/json_fwd.hpp"
+#include "utils/hash_map.h"
+
+namespace mindspore {
+namespace kernel {
+struct KernelBuildInfoItem;
+struct SupportFormatDType;
+}  // namespace kernel
+}  // namespace mindspore
 
 namespace mindspore::kernel {
 void TbeMetadataInfo(const CNodePtr &kernel_node, std::vector<std::shared_ptr<KernelBuildInfo>> *kernel_info_list);

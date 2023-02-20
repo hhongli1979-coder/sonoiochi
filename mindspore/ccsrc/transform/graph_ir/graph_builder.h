@@ -20,10 +20,13 @@
 #include <string>
 #include <memory>
 #include <map>
+
 #include "include/transform/graph_ir/types.h"
 #include "transform/graph_ir/convert.h"
 
 namespace mindspore {
+class DatasetGraphParam;
+
 namespace transform {
 Status BuildDatasetGraph(const DatasetGraphParam &param, const std::string &phase = "dataset");
 }  // namespace transform

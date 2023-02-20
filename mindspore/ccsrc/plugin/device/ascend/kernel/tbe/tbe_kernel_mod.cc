@@ -17,10 +17,17 @@
 #include "plugin/device/ascend/kernel/tbe/tbe_kernel_mod.h"
 
 #include <algorithm>
-#include "runtime/rt.h"
-#include "utils/ms_context.h"
+#include <iterator>
+#include <string>
+
 #include "plugin/device/ascend/hal/device/ge_runtime/task_info.h"
 #include "runtime/device/kernel_runtime.h"
+#include "backend/common/session/anf_runtime_algorithm.h"
+#include "debug/debugger/debugger.h"
+#include "runtime/base.h"
+#include "runtime/kernel.h"
+#include "utils/convert_utils_base.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace kernel {

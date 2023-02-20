@@ -20,6 +20,13 @@
 #include <map>
 #include <string>
 #include <vector>
+#include <utility>
+
+#include "cpu_context.h"
+#include "cpu_tensor.h"
+#include "cpu_tensor_shape.h"
+#include "kernel_log.h"
+#include "status.h"
 
 namespace aicpu {
 namespace {

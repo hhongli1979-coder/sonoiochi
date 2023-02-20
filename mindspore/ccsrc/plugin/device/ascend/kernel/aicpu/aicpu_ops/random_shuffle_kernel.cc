@@ -16,6 +16,7 @@
 #include "plugin/device/ascend/kernel/aicpu/aicpu_ops/random_shuffle_kernel.h"
 #include <vector>
 #include <string>
+
 #include "securec/include/securec.h"
 #include "proto/aicpu_tensor.pb.h"
 #include "google/protobuf/stubs/common.h"
@@ -24,8 +25,6 @@
 #include "./kernel_log.h"
 
 namespace aicpu {
-template <typename Scalar>
-void RandomShuffleKernel::IndexShuffle(const size_t &size, void *data) {
   Scalar *perm = reinterpret_cast<Scalar *>(data);
   for (size_t i = size - 1; i > 0; --i) {
     std::uniform_int_distribution<size_t> dist(0, i);

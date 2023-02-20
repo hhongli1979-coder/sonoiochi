@@ -15,12 +15,14 @@
  */
 
 #include "plugin/device/ascend/kernel/rts/rt_kernel_build.h"
+
 #include <string>
 #include <memory>
 #include <algorithm>
+
 #include "plugin/device/ascend/kernel/rts/rt_kernel.h"
-#include "backend/common/session/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace kernel {

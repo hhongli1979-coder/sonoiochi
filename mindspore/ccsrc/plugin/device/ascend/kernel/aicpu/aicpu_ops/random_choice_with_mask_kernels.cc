@@ -14,15 +14,18 @@
  * limitations under the License.
  */
 #include "./random_choice_with_mask_kernels.h"
+
 #include <random>
 #include <climits>
 #include <vector>
 #include <algorithm>
 #include <string>
-#include "aicpu_sharder/aicpu_sharder.h"
+#include <cstdint>
+
 #include "proto/aicpu_tensor.pb.h"
 #include "common/distinct_uniform_int_distribution.h"
-#include "common/tensor.h"
+#include "cce/fwk_adpt_struct.h"
+#include "google/protobuf/stubs/common.h"
 
 namespace aicpu {
 static void ParseOutputCoordinate(std::vector<int64_t> dims_, int64_t output_length, int64_t input_dim_size,

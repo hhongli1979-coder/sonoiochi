@@ -22,6 +22,7 @@
 #include <memory>
 #include <limits>
 #include <random>
+
 #include "replay_buffer/fifo_replay_buffer.h"
 #include "replay_buffer/segment_tree.h"
 

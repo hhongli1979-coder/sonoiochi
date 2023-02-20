@@ -20,6 +20,9 @@
 #include <memory>
 #include <map>
 #include <string>
+#include <cstdint>
+#include <utility>
+
 #include "base/base.h"
 #include "runtime/device/ms_device_shape_transfer.h"
 #include "backend/common/session/anf_runtime_algorithm.h"
@@ -28,6 +31,10 @@
 #include "plugin/device/ascend/kernel/tbe/tbe_dynamic_shape_util.h"
 #include "utils/ms_context.h"
 #include "kernel/common_utils.h"
+#include "abstract/dshape.h"
+#include "kernel/kernel_build_info.h"
+#include "utils/convert_utils_base.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore::kernel {
 namespace {

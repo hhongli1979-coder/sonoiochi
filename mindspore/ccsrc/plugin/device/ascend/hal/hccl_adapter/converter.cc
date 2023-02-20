@@ -14,13 +14,25 @@
  * limitations under the License.
  */
 #include "plugin/device/ascend/hal/hccl_adapter/converter.h"
+
 #include <map>
-#include <algorithm>
 #include <tuple>
+#include <cstdint>
+#include <memory>
+#include <utility>
+#include <vector>
+
 #define google ascend_private
-#include "register/ops_kernel_builder_registry.h"
 #include "graph/compute_graph.h"
 #include "graph/debug/ge_attr_define.h"
+#include "graph/ge_tensor.h"
+#include "graph/utils/attr_utils.h"
+#include "hal/hccl_adapter/hccl_adapter.h"
+#include "include/common/utils/utils.h"
+#include "ir/anf.h"
+#include "ir/value.h"
+#include "proto/task.pb.h"
+
 #undef google
 #include "backend/common/session/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"

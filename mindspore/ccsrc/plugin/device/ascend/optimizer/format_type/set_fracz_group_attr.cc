@@ -15,15 +15,29 @@
  */
 
 #include "plugin/device/ascend/optimizer/format_type/set_fracz_group_attr.h"
+
 #include <set>
 #include <string>
 #include <algorithm>
 #include <utility>
 #include <vector>
+#include <cstdint>
+#include <iterator>
+#include <memory>
+
 #include "backend/common/session/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 #include "include/common/utils/utils.h"
-#include "backend/common/optimizer/helper.h"
+#include "include/robin_hood.h"
+#include "ir/anf.h"
+
+#include "ir/func_graph.h"
+#include "ir/graph_utils.h"
+#include "ir/manager.h"
+#include "ir/value.h"
+#include "ops/core_ops.h"
+#include "utils/compact_set.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore::opt {
 namespace {

@@ -15,7 +15,14 @@
  */
 
 #include "environ/aicpu_environ_manager.h"
+
 #include <string>
+#include <cstdint>
+#include <memory>
+#include <utility>
+
+#include "google/protobuf/stubs/common.h"
+#include "proto/aicpu_tensor.pb.h"
 
 namespace aicpu {
 constexpr auto kScalarTensorShapeDim = 1;

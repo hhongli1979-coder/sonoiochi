@@ -22,13 +22,24 @@
 #include <vector>
 #include <set>
 #include <unordered_map>
+#include <cstdint>
+
 #include "backend/common/session/kernel_graph.h"
 #include "include/common/utils/contract.h"
 #include "plugin/device/ascend/hal/device/profiling/profiling_reporter.h"
+#include "base/base.h"
+#include "ir/anf.h"
+#include "nlohmann/json_fwd.hpp"
 
 namespace mindspore {
+namespace session {
+class KernelGraph;
+}  // namespace session
+
 namespace device {
 namespace ascend {
+class StepPointDesc;
+
 struct ProfilingTraceInfo {
   // (trace_begin) -> FP -> BP -> (trace_bp_end) -> OPTIMIZER -> (trace_iter_end)
   std::string trace_begin;

@@ -20,11 +20,16 @@
 #include <memory>
 #include <string>
 #include <vector>
+
 #include "cpu_kernel/common/status.h"
 #include "cpu_kernel/format_transfer/register_format_transfer.h"
+#include "cpu_types.h"
 
 namespace aicpu {
 namespace formats {
+struct TransArgs;
+struct TransResult;
+
 static const int kCubeSize = 16;
 static const int kNiSize = 16;
 static const int64_t kShapeItemNumMAX = 1024UL * 1024UL * 1024UL * 1024UL;

@@ -22,6 +22,9 @@
 #include <vector>
 #include <algorithm>
 #include <unordered_set>
+#include <iterator>
+#include <optional>
+
 #include "nlohmann/json.hpp"
 #include "base/base.h"
 #include "kernel/oplib/opinfo.h"
@@ -29,6 +32,16 @@
 #include "kernel/kernel_fusion.h"
 #include "backend/common/session/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
+#include "nlohmann/json_fwd.hpp"
+#include "utils/log_adapter.h"
+
+namespace mindspore {
+class AnfNode;
+namespace kernel {
+struct FusionScopeInfo;
+}  // namespace kernel
+}  // namespace mindspore
+
 // Note: This file is mainly used to adapt the ME front-end operator description and
 //       the TBE back-end operator implementation difference
 namespace mindspore::kernel::tbe {

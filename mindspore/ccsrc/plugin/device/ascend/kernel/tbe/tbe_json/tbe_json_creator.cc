@@ -19,22 +19,43 @@
 #include <map>
 #include <utility>
 #include <algorithm>
+#include <cmath>
+#include <cstdint>
+#include <exception>
+#include <istream>
+#include <iterator>
+#include <stdexcept>
+#include <unordered_map>
+
 #include "common/util/platform_info.h"
 #include "backend/common/session/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
-#include "kernel/common_utils.h"
 #include "plugin/device/ascend/kernel/tbe/tbe_adapter.h"
 #include "plugin/device/ascend/kernel/tbe/tbe_convert_utils.h"
 #include "plugin/device/ascend/kernel/tbe/tbe_dynamic_shape_util.h"
 #include "utils/ms_context.h"
-#include "runtime/dev.h"
-#include "utils/ms_utils.h"
 #include "include/common/utils/json_operation_utils.h"
 #include "include/common/utils/convert_utils.h"
 #include "plugin/device/ascend/kernel/tbe/tbe_json/tbe_json_utils.h"
-#include "plugin/device/ascend/kernel/tbe/tbe_utils.h"
 #include "plugin/device/ascend/kernel/tbe/tbe_kernel_select/tbe_select_utils.h"
 #include "kernel/oplib/super_bar.h"
+#include "common/util/platform_info_def.h"
+#include "include/common/utils/utils.h"
+#include "ir/anf.h"
+#include "ir/dtype/type.h"
+#include "ir/kernel_info_dev.h"
+#include "ir/primitive.h"
+#include "ir/scalar.h"
+#include "ir/tensor.h"
+#include "ir/value.h"
+#include "kernel/kernel_build_info.h"
+#include "kernel/oplib/op_info_keys.h"
+#include "mindapi/base/type_id.h"
+#include "nlohmann/detail/iterators/iter_impl.hpp"
+#include "nlohmann/json.hpp"
+#include "ops/core_ops.h"
+#include "runtime/device/kernel_info.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore::kernel {
 namespace {

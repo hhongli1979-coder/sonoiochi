@@ -15,13 +15,17 @@
  */
 
 #include "plugin/device/ascend/kernel/host/host_kernel_metadata.h"
+
 #include <memory>
 #include <string>
-#include "kernel/oplib/oplib.h"
-#include "kernel/common_utils.h"
+
 #include "backend/common/session/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
-#include "mindspore/core/ops/core_ops.h"
+#include "include/common/utils/utils.h"
+#include "kernel/kernel.h"
+#include "kernel/kernel_build_info.h"
+#include "mindapi/base/type_id.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace kernel {

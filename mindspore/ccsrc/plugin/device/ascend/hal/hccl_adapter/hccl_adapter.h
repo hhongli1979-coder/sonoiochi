@@ -22,13 +22,21 @@
 #include <map>
 #include <memory>
 #include <mutex>
+#include <string_view>
+
 #include "mindspore/core/ir/anf.h"
 #include "hccl/hccl_types.h"
 #include "plugin/device/ascend/hal/hccl_adapter/plugin/hccl_plugin.h"
+#include "acl/acl_base.h"
+#include "base/base.h"
+
+struct HcomAllToAllVParams;
+struct HcomOperation;
 
 namespace ge {
 class OpsKernelInfoStore;
 class OpsKernelvBuilder;
+class OpsKernelBuilder;
 }  // namespace ge
 
 namespace mindspore::hccl {

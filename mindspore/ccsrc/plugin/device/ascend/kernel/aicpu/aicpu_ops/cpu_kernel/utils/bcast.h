@@ -22,6 +22,8 @@
 #include "cpu_kernel/inc/cpu_context.h"
 
 namespace aicpu {
+class Tensor;
+
 // broadcast shape type
 // 1. SAME_SHAPE : x and y have the same shape
 // 2. X_ONE : x has only one element

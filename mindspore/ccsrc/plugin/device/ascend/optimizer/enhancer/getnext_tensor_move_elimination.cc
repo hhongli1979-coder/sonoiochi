@@ -15,10 +15,23 @@
  */
 
 #include "plugin/device/ascend/optimizer/enhancer/getnext_tensor_move_elimination.h"
+
 #include <memory>
-#include "backend/common/session/anf_runtime_algorithm.h"
+#include <algorithm>
+#include <utility>
+#include <vector>
+
 #include "include/common/utils/anfalgo.h"
-#include "frontend/optimizer/opt.h"
+#include "include/common/utils/utils.h"
+#include "include/robin_hood.h"
+#include "ir/anf.h"
+#include "ir/func_graph.h"
+#include "ir/manager.h"
+#include "ir/primitive.h"
+#include "ops/base_operator.h"
+#include "ops/core_ops.h"
+#include "utils/compact_set.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore::opt {
 namespace {

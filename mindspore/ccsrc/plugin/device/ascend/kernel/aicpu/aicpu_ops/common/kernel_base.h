@@ -30,6 +30,12 @@
 #include "proto/aicpu_tensor.pb.h"
 
 namespace aicpu {
+namespace FWKAdapter {
+struct ExtInfo;
+struct ShapeAndType;
+}  // namespace FWKAdapter
+struct AicpuParamHead;
+
 class KernelBase {
  public:
   explicit KernelBase(const std::string &kernel_name);

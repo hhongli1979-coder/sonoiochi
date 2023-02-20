@@ -20,6 +20,7 @@
 
 #include "common/util/platform_info.h"
 #include "utils/log_adapter.h"
+#include "common/util/platform_info_def.h"
 
 namespace mindspore {
 namespace opt {

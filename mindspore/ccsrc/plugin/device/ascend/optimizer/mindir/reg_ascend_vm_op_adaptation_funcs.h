@@ -18,6 +18,7 @@
 
 #include "backend/common/optimizer/op_adaptation_info_factory.h"
 #include "include/common/utils/utils.h"
+#include "ir/anf.h"
 
 namespace mindspore::opt {
 bool ApplyAdagradV2PreCheck(const CNodePtr &node);

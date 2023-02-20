@@ -17,9 +17,13 @@
 #define AICPU_KERNELS_NORMALIZED_DATA_FORMAT_VEC_PERMUTE_H_
 
 #include <string>
+
 #include "cpu_ops_kernel.h"
 
 namespace aicpu {
+class CpuKernelContext;
+class Tensor;
+
 class DataFormatVecPermute : public CpuKernel {
  public:
   DataFormatVecPermute() = default;

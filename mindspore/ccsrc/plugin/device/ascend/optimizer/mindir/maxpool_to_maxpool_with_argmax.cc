@@ -21,12 +21,13 @@
 #include <string>
 
 #include "include/common/utils/utils.h"
-#include "utils/ms_context.h"
 #include "utils/trace_base.h"
 #include "backend/common/optimizer/helper.h"
-#include "runtime/device/kernel_info.h"
-#include "backend/common/session/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
+
+#include "ir/func_graph.h"
+#include "ir/manager.h"
+#include "ir/primitive.h"
 
 namespace mindspore {
 namespace opt {

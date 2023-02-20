@@ -44,10 +44,27 @@
 #include "graph/utils/op_desc_utils.h"
 #include "graph/utils/tensor_utils.h"
 #include "ops/hcom_ops.h"
+#include "base/base.h"
+#include "include/transform/graph_ir/types.h"
+#include "mindapi/base/shape_vector.h"
+#include "mindapi/base/type_id.h"
+#include "transform/graph_ir/op_adapter_base.h"
+#include "utils/log_adapter.h"
+#include "utils/ms_utils.h"
+
+namespace ge {
+class GNode;
+}  // namespace ge
+namespace mindspore {
+namespace tensor {
+class Tensor;
+}  // namespace tensor
+}  // namespace mindspore
 
 namespace mindspore {
 namespace transform {
 class BaseOpAdapter;
+
 using HcomBroadcast = ::ge::op::HcomBroadcast;
 
 using ParamIndexMap = std::map<std::size_t, std::size_t>;

@@ -14,11 +14,22 @@
  * limitations under the License.
  */
 #include "plugin/device/ascend/kernel/tbe/tbe_kernel_select/tbe_property_checker.h"
+
 #include <map>
 #include <string>
 #include <vector>
 #include "include/common/utils/anfalgo.h"
 #include "utils/trace_base.h"
+#include "abstract/abstract_value.h"
+#include "base/base.h"
+#include "include/common/utils/utils.h"
+#include "ir/anf.h"
+#include "ir/dtype/type.h"
+#include "ir/tensor.h"
+#include "ir/value.h"
+#include "mindapi/base/type_id.h"
+#include "utils/convert_utils_base.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace kernel {

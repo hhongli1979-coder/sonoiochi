@@ -20,6 +20,7 @@
 #include <set>
 #include <vector>
 #include <map>
+
 #include "kernel/kernel.h"
 #include "mindapi/base/type_id.h"
 #include "acl/acl_op_compiler.h"
@@ -27,6 +28,12 @@
 #include "transform/graph_ir/convert.h"
 #include "kernel/oplib/oplib.h"
 #include "kernel/oplib/super_bar.h"
+#include "acl/acl_op.h"
+#include "base/base.h"
+#include "graph/ge_attr_value.h"
+#include "include/transform/graph_ir/types.h"
+#include "ir/anf.h"
+#include "mindapi/base/shape_vector.h"
 
 namespace mindspore {
 namespace kernel {

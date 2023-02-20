@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 #include "plugin/device/ascend/optimizer/format_type/dynamic_rnn_grad_reformat.h"
+
 #include <memory>
 #include <string>
 #include <utility>

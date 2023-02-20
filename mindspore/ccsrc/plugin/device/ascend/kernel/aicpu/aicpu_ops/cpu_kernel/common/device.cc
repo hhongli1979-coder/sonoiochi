@@ -20,6 +20,7 @@
 
 #include "cpu_kernel/common/device_sharder.h"
 #include "cpu_kernel/common/host_sharder.h"
+#include "sharder.h"
 
 namespace aicpu {
 Device::Device(DeviceType device) : device_(device), sharder_(InitSharder(device)){};

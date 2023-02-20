@@ -15,8 +15,11 @@
  */
 
 #include "plugin/device/ascend/kernel/hccl/hcom_all_broadcast.h"
-#include "utils/ms_context.h"
+
+#include <memory>
+
 #include "plugin/device/ascend/hal/hccl_adapter/hccl_adapter.h"
+#include "hccl/hccl_types.h"
 
 namespace mindspore {
 namespace kernel {

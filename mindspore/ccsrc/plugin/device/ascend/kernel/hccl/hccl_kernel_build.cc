@@ -18,9 +18,10 @@
 
 #include <string>
 #include <memory>
+
 #include "plugin/device/ascend/kernel/hccl/hccl_kernel.h"
-#include "backend/common/session/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace kernel {

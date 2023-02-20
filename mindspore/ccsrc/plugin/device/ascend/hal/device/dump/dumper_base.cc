@@ -17,18 +17,22 @@
 
 #include <memory>
 #include <string>
-#include "utility"
+#include <utility>
+#include <vector>
+
 #include "acl/acl_rt.h"
 #include "runtime/kernel.h"
-#include "runtime/rt_model.h"
 #include "backend/common/session/anf_runtime_algorithm.h"
 #include "debug/data_dump/dump_json_parser.h"
 #include "proto/op_mapping_info.pb.h"
-#include "plugin/device/ascend/hal/device/ge_types_convert.h"
-#include "runtime/dev.h"
 #include "runtime/mem.h"
-#include "include/common/utils/comm_manager.h"
 #include "google/protobuf/util/json_util.h"
+#include "kernel/kernel.h"
+#include "proto/ge_dtype.pb.h"
+#include "plugin/device/ascend/hal/device/ge_types_convert.h"
+#include "runtime/base.h"
+#include "utils/convert_utils_base.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace device {

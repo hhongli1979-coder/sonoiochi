@@ -17,12 +17,17 @@
 
 #include <memory>
 #include <vector>
-#include <set>
-#include "backend/common/session/anf_runtime_algorithm.h"
+#include <cstdint>
+
 #include "include/common/utils/anfalgo.h"
 #include "ir/primitive.h"
 #include "include/common/utils/utils.h"
 #include "backend/common/optimizer/helper.h"
+#include "ir/scalar.h"
+#include "ir/value.h"
+#include "mindapi/base/shape_vector.h"
+#include "utils/convert_utils_base.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace opt {

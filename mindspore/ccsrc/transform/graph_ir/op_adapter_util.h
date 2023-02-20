@@ -19,10 +19,21 @@
 
 #include <string>
 #include <vector>
+#include <memory>
 
 #include "transform/graph_ir/op_adapter_base.h"
+#include "base/base.h"
+#include "include/transform/graph_ir/types.h"
+#include "ir/anf.h"
+
+#include "ir/value.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
+namespace tensor {
+class Tensor;
+}  // namespace tensor
+
 namespace transform {
 template <typename T>
 inline ValuePtr GetRealValue(const T &value) {

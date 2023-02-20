@@ -14,15 +14,25 @@
  * limitations under the License.
  */
 #include "plugin/device/ascend/optimizer/ir_fission/diag_fission.h"
-#include <algorithm>
+
 #include <memory>
 #include <vector>
 #include <set>
-#include "backend/common/session/anf_runtime_algorithm.h"
+
 #include "include/common/utils/anfalgo.h"
-#include "frontend/optimizer/opt.h"
-#include "backend/common/optimizer/helper.h"
 #include "utils/ms_context.h"
+#include "abstract/abstract_value.h"
+#include "backend/common/session/kernel_graph.h"
+#include "base/float16.h"
+#include "include/common/utils/utils.h"
+#include "ir/dtype/number.h"
+#include "ir/dtype/type.h"
+#include "ir/func_graph.h"
+#include "ir/primitive.h"
+#include "ir/tensor.h"
+#include "ir/value.h"
+#include "ops/core_ops.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace opt {

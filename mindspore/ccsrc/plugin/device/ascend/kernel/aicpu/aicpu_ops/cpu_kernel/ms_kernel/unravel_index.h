@@ -20,6 +20,8 @@
 #include "cpu_ops_kernel.h"
 
 namespace aicpu {
+class CpuKernelContext;
+
 class UnravelIndexCpuKernel : public CpuKernel {
  public:
   ~UnravelIndexCpuKernel() = default;

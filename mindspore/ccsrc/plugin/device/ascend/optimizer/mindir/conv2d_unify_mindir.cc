@@ -20,17 +20,25 @@
 #include <string>
 #include <memory>
 #include <utility>
-#include <algorithm>
+#include <cstdint>
 
 #include "include/common/utils/utils.h"
-#include "utils/ms_context.h"
 #include "utils/check_convert_utils.h"
 #include "utils/trace_base.h"
 #include "backend/common/optimizer/helper.h"
-#include "runtime/device/kernel_info.h"
 #include "plugin/device/ascend/optimizer/ascend_helper.h"
-#include "backend/common/session/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
+
+#include "ir/func_graph.h"
+#include "ir/manager.h"
+#include "ir/primitive.h"
+#include "ir/value.h"
+#include "mindapi/base/format.h"
+#include "mindapi/base/shape_vector.h"
+#include "mindapi/base/type_id.h"
+#include "ops/core_ops.h"
+#include "utils/anf_utils.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace opt {

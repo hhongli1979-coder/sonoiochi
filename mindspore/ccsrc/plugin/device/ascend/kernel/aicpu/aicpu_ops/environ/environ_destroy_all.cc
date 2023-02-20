@@ -15,7 +15,12 @@
  */
 
 #include "environ/environ_destroy_all.h"
+
 #include "environ/aicpu_environ_manager.h"
+#include "environ/aicpu_environ.h"
+#include "./kernel_errcode.h"
+#include "./kernel_log.h"
+#include "proto/aicpu_tensor.pb.h"
 
 namespace aicpu {
 uint32_t EnvironDestroyAllKernel::DoCompute() {

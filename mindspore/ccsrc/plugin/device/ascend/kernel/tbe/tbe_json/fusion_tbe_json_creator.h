@@ -17,7 +17,19 @@
 #define MINDSPORE_FUSION_TBE_JSON_CREATOR_H
 #include <map>
 #include <vector>
+
 #include "plugin/device/ascend/kernel/tbe/tbe_json/tbe_json_creator.h"
+#include "base/base.h"
+#include "ir/anf.h"
+#include "kernel/oplib/opinfo.h"
+#include "nlohmann/json_fwd.hpp"
+
+namespace mindspore {
+namespace kernel {
+struct FusionScopeInfo;
+}  // namespace kernel
+}  // namespace mindspore
+
 namespace mindspore::kernel {
 
 using ANodeFusionDataTypeMap = std::map<const AnfNodePtr, tbe::FusionDataType>;

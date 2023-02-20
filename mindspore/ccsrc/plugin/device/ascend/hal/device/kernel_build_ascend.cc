@@ -15,12 +15,18 @@
  */
 
 #include "plugin/device/ascend/hal/device/kernel_build_ascend.h"
+
 #include <algorithm>
 #include <vector>
 #include <string>
 #include <memory>
 #include <set>
 #include <map>
+#include <cstdint>
+#include <iterator>
+#include <mutex>
+#include <utility>
+
 #include "plugin/device/ascend/hal/device/kernel_select_ascend.h"
 #include "plugin/device/ascend/kernel/tbe/tbe_kernel_compile.h"
 #include "plugin/device/ascend/kernel/akg/akg_ascend_kernel_build.h"
@@ -29,11 +35,33 @@
 #include "plugin/device/ascend/kernel/hccl/hccl_kernel_build.h"
 #include "plugin/device/ascend/kernel/bisheng/bisheng_kernel_build.h"
 #include "plugin/device/ascend/kernel/rts/rt_kernel_build.h"
-#include "plugin/device/ascend/kernel/tbe/tbe_utils.h"
 #include "plugin/device/ascend/kernel/ascend_kernel_mod.h"
 #include "plugin/device/ascend/kernel/acl/acl_kernel_build.h"
+#include "abstract/abstract_value.h"
+#include "backend/common/session/anf_runtime_algorithm.h"
+#include "include/common/utils/anfalgo.h"
+#include "include/common/utils/utils.h"
+#include "ir/func_graph.h"
+#include "ir/primitive.h"
+#include "ir/value.h"
+#include "kernel/kernel.h"
+#include "kernel/kernel_build_info.h"
+#include "ops/base_operator.h"
+#include "ops/core_ops.h"
+#include "runtime/device/kernel_info.h"
+#include "utils/anf_utils.h"
+#include "utils/convert_utils_base.h"
+#include "utils/log_adapter.h"
+#include "utils/ms_context.h"
+#include "utils/ms_utils.h"
 
 namespace mindspore {
+namespace kernel {
+namespace tbe {
+class TbeUtils;
+}  // namespace tbe
+}  // namespace kernel
+
 namespace device {
 namespace ascend {
 using mindspore::kernel::tbe::TbeUtils;

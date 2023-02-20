@@ -18,6 +18,10 @@
 #include <string>
 #include <vector>
 #include <memory>
+#include <cstdint>
+#include <set>
+#include <type_traits>
+
 #include "backend/common/optimizer/helper.h"
 #include "kernel/kernel_build_info.h"
 #include "include/common/utils/utils.h"
@@ -27,6 +31,17 @@
 #include "include/common/utils/anfalgo.h"
 #include "runtime/device/kernel_info.h"
 #include "kernel/oplib/oplib.h"
+#include "ir/anf.h"
+
+#include "ir/dtype/number.h"
+#include "ir/dtype/tensor_type.h"
+#include "ir/func_graph.h"
+#include "ir/meta_tensor.h"
+#include "ir/tensor.h"
+#include "kernel/oplib/op_info_keys.h"
+#include "kernel/oplib/opinfo.h"
+#include "mindapi/base/type_id.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore::opt {
 namespace {

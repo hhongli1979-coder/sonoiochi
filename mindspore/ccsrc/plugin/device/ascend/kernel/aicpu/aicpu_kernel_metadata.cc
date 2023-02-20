@@ -15,13 +15,23 @@
  */
 
 #include "plugin/device/ascend/kernel/aicpu/aicpu_kernel_metadata.h"
+
 #include <memory>
 #include <string>
+#include <set>
+
 #include "kernel/oplib/oplib.h"
 #include "kernel/common_utils.h"
 #include "plugin/device/ascend/kernel/aicpu/aicpu_util.h"
 #include "backend/common/session/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
+#include "include/common/utils/utils.h"
+#include "ir/primitive.h"
+#include "kernel/kernel.h"
+#include "kernel/kernel_build_info.h"
+#include "kernel/oplib/op_info_keys.h"
+#include "mindapi/base/type_id.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace kernel {

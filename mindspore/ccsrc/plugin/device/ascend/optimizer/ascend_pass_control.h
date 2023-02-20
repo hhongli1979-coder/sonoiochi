@@ -18,8 +18,11 @@
 
 #include <string>
 #include <map>
+
 #include "backend/common/optimizer/optimizer.h"
 #include "plugin/device/ascend/hal/device/lic_manager.h"
+#include "backend/common/optimizer/pass.h"
+#include "base/base.h"
 
 namespace mindspore {
 namespace opt {

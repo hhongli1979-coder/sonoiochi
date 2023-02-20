@@ -14,8 +14,9 @@
  * limitations under the License.
  */
 #include <string>
-#include "cpu_kernel/common/cpu_kernel_utils.h"
+#include <new>
 
+#include "cpu_kernel/common/cpu_kernel_utils.h"
 #include "cpu_kernel/cpu_proto/attr_value_impl.h"
 #include "cpu_kernel/common/device.h"
 #include "mindspore/ccsrc/plugin/device/ascend/kernel/aicpu/aicpu_ops/common/kernel_log.h"
@@ -24,6 +25,14 @@
 #include "cpu_kernel/common/status.h"
 #include "cpu_kernel/cpu_proto/tensor_impl.h"
 #include "cpu_kernel/cpu_proto/tensor_shape_impl.h"
+#include "cpu_attr_value.h"
+#include "cpu_context.h"
+#include "cpu_node_def.h"
+#include "cpu_tensor.h"
+#include "proto/cpu_attr.pb.h"
+#include "proto/cpu_node_def.pb.h"
+#include "proto/cpu_tensor.pb.h"
+#include "proto/cpu_tensor_shape.pb.h"
 
 namespace aicpu {
 /*
