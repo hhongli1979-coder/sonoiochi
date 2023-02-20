@@ -622,7 +622,7 @@ std::string AkgKernelJsonGenerator::GetProcessorByTarget() const {
   if (target == kAscendDevice) {
     return "aicore";
   }
-  return "cpu";
+  return "aicore";
 }
 
 bool AkgKernelJsonGenerator::GenerateSingleKernelJson(const AnfNodePtr &anf_node, nlohmann::json *node_json) {

@@ -35,7 +35,80 @@ struct ParallelSplitConfig {
   std::vector<std::string> parallel_devices_;
 };
 
+namespace {
+std::string print_map_map(const std::map<std::string, std::map<std::string, std::string>> &data) {
+  std::ostringstream  ss;
+  for (auto &i: data) {
+    ss << "[" << i.first << ": ";
+    for (auto &j: i.second) {
+      ss << "(" << j.first << ": " << j.second << "), ";
+    }
+    ss << "], ";
+  }
+  return ss.str();
+}
+std::string print_map_vec(const std::map<std::string, std::vector<int64_t>> &data) {
+  std::ostringstream  ss;
+  for (auto &i: data) {
+    ss << "[" << i.first << ": ";
+    for (auto &j: i.second) {
+      ss << j << ", ";
+    }
+    ss << "], ";
+  }
+  return ss.str();
+}
+std::string print_set(const std::set<std::string> &data) {
+  std::ostringstream  ss;
+  ss << "(";
+  for (auto &i: data) {
+    ss << i << ", ";
+  }
+  ss << ")";
+  return ss.str();
+}
+std::string print_vec(const std::vector<std::string> &data) {
+  std::ostringstream  ss;
+  ss << "(";
+  for (auto &i: data) {
+    ss << i << ", ";
+  }
+  ss << ")";
+  return ss.str();
+}
+}
 struct ConverterPara {
+  std::string dump() {
+    std::ostringstream ss;
+    ss << "\n/----------------------------------------\n";
+    ss << "\t fmk_type: " << fmk_type << ";\n";
+    ss << "\t model_file: " << model_file << ";\n";
+    ss << "\t output_file: " << output_file << ";\n";
+    ss << "\t weight_file: " << weight_file << ";\n";
+    ss << "\t config_file: " << config_file << ";\n";
+    ss << "\t config_param: " << print_map_map(config_param) << ";\n";
+    ss << "\t input_shape: " << print_map_vec(input_shape) << ";\n";
+    ss << "\t input_format: " << input_format << ";\n";
+    ss << "\t spec_input_format: " << spec_input_format << ";\n";
+    ss << "\t input_data_type: " << input_data_type << ";\n";
+    ss << "\t output_data_type: " << output_data_type << ";\n";
+    ss << "\t export_mindir: " << export_mindir << ";\n";
+    ss << "\t decrypt_key: " << decrypt_key << ";\n";
+    ss << "\t decrypt_mode: " << decrypt_mode << ";\n";
+    ss << "\t encrypt_key: " << encrypt_key << ";\n";
+    ss << "\t encrypt_mode: " << encrypt_mode << ";\n";
+    ss << "\t enable_encryption: " << enable_encryption << ";\n";
+    ss << "\t pre_infer: " << pre_infer << ";\n";
+    ss << "\t train_model: " << train_model << ";\n";
+    ss << "\t no_fusion: " << no_fusion << ";\n";
+    ss << "\t optimize_transformer: " << optimize_transformer << ";\n";
+    ss << "\t is_runtime_converter: " << is_runtime_converter << ";\n";
+    ss << "\t fusion_blacklists: " << print_set(fusion_blacklists) << ";\n";
+    ss << "\t plugins_path: " << print_vec(plugins_path) << ";\n";
+    ss << "\t device: " << device << ";\n";
+    ss << "----------------------------------------/\n";
+    return ss.str();
+  }
   converter::FmkType fmk_type;
   std::string model_file;
   std::string output_file;
