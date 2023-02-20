@@ -23,6 +23,7 @@ from mindspore.nn.cell import Cell
 from mindspore.common import Tensor
 from mindspore.common.sparse_tensor import RowTensorInner
 from mindspore.common.parameter import Parameter
+from mindspore.ops.operations.math_ops import NPUGetFloatStatusV2, NPUClearFloatStatusV2
 from mindspore.ops import functional as F
 from mindspore.ops import composite as C
 from mindspore.ops import operations as P
@@ -393,12 +394,11 @@ class TrainOneStepWithLossScaleCell(TrainOneStepCell):
             The second value is the same as the input of `compute_input`, but contains some information about the
             execution order.
         """
-        status = Tensor([0, 0, 0, 0, 0, 0, 0, 0], mstype.int32)
+        status = Tensor([0] * 8, mstype.int32)
         if not self.gpu_target:
-            # init overflow buffer
             status = F.depend(status, pre_cond)
             # clear overflow buffer
-            clear_status = P.NPUClearFloatStatusV2()(status)
+            clear_status = NPUClearFloatStatusV2()(status)
             compute_input = F.depend(compute_input, clear_status)
         return status, compute_input
 
@@ -421,18 +421,20 @@ class TrainOneStepWithLossScaleCell(TrainOneStepCell):
         """
         if not self.gpu_target:
             status = F.depend(status, compute_output)
-            get_status = P.NPUGetFloatStatusV2()(status)
-            status = F.depend(status, get_status)
-            clear_status = P.NPUClearFloatStatusV2()(status)
+            get_status = NPUGetFloatStatusV2()(status)
 
             if self.is_distributed:
                 # sum overflow flag over devices
-                get_status = F.depend(get_status, clear_status)
                 flag_reduce = self.allreduce(get_status)
-                # get_status not equal to [0,]*8 means overflow
+                # get_status not equal to [0]*8 means overflow
                 flag = self.equal(self.base0, flag_reduce)
+                status = F.depend(status, flag)
+                clear_status = NPUClearFloatStatusV2()(status)
+                flag = F.depend(flag, clear_status)
                 overall_finite = self.reduce_all(flag)
             else:
+                status = F.depend(status, get_status)
+                clear_status = NPUClearFloatStatusV2()(status)
                 get_status = F.depend(get_status, clear_status)
                 flag = self.equal(self.base0, get_status)
                 overall_finite = self.reduce_all(flag)
@@ -450,7 +452,6 @@ class TrainOneStepWithLossScaleCell(TrainOneStepCell):
             else:
                 overflow = self.less_equal(self.base, flag_sum)
         return overflow
-
 
     def process_loss_scale(self, overflow):
         """

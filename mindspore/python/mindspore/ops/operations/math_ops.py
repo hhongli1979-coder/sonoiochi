@@ -4475,66 +4475,79 @@ class NPUClearFloatStatus(Primitive):
 
 class NPUGetFloatStatusV2(Primitive):
     """
-    `mindspore.ops.NPUGetFloatStatus` updates the flag which is
-    the output tensor of :class:`mindspore.ops.NPUAllocFloatStatus` with the latest overflow status.
-
+    Get the flag for storage overflow status. This flag is located in a register at a
+    fixed address on the `Ascend` device, and overflow information is automatically
+    written to this register.
+    The flag is a one-dimensional Tensor with shape :math:`(8,)` and data type `mindspore.dtype.int32`.
+    If the value of flag is zero, no overflow has occurred, otherwise, overflow.
+    When performing overflow detection on the network, you should first call `NPUClearFloatStatusV2` to
+    reset the register before the detection, and then call `NPUGetFloatStatusV2` to get the register
+    status after the network execution is completed.
 
     Note:
-        The flag is a tensor whose shape is `(8,)` and data type is `mindspore.dtype.float32`.
-        If the sum of the flag equals to 0, there is no overflow happened. If the sum of the
-        flag is bigger than 0, there is overflow happened.
-        In addition, there are strict sequencing requirements for use, i.e., before
-        using the NPUGetFloatStatus operator, need to ensure that the NPUClearFlotStatus
-        and your compute has been executed. We use :class:`mindspore.ops.Depend` to ensure the execution order.
+        - In order to avoid mis-optimization by the compiler, additional input is added to
+          this operator. The input is defined as a shape of: math:`(8,)` and data type of
+          `mindspore.dtype.int32` Tensor, meaningless.
+        - Since this op lacks contextual dependencies with parameters in the network,
+          :class:`mindspore.ops.Depend` needs to be used to ensure order of execution.
 
     Inputs:
-        - **x** (Tensor) - The output tensor of `NPUAllocFloatStatus`.
-          The data type must be float16 or float32.
-          :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should be less than 8.
+        Tensor, an additional input created to avoid compiler optimization, is specified as shape :math:`(8,)`,
+        data type is `mindspore.dtype.int32`, and has no actual meaning.
+        Usually use the output of `NPUClearFloatStatusV2`.
 
     Outputs:
-        Tensor, has the same shape as `x`. All the elements in the tensor will be zero.
+        Tensor, shape and data type are the same as input. If all are zero, it means no overflow, otherwise, overflow.
 
     Raises:
         TypeError: If `x` is not a Tensor.
-        TypeError: If dtype of `x` is neither float16 nor float32.
+        TypeError: If dtype of `x` is not int32.
+        ValueError: If shape of `x` is not equal to :math:`(8,)`.
 
     Supported Platforms:
         ``Ascend``
 
     Examples:
+        >>> import mindspore as ms
         >>> import numpy as np
-        >>> import mindspore.nn as nn
-        >>> from mindspore import ops
-        >>> from mindspore.common import dtype as mstype
-        >>> from mindspore.common.tensor import Tensor
+        >>> from mindspore import ops, nn, Tensor
         >>> class Net(nn.Cell):
         ...     def __init__(self):
         ...         super().__init__()
-        ...         self.alloc_status = ops.NPUAllocFloatStatus()
-        ...         self.get_status = ops.NPUGetFloatStatus()
-        ...         self.clear_status = ops.NPUClearFloatStatus()
+        ...         self.clear_status = ops.NPUClearFloatStatusV2()
+        ...         self.get_status = ops.NPUGetFloatStatusV2()
         ...         self.sub = ops.Sub()
         ...         self.neg = ops.Neg()
+        ...         self.equal = ops.Equal()
+        ...         self.reduce_all = ops.ReduceAll(keep_dims=False)
+        ...         self.base = Tensor([0], dtype=ms.int32)
         ...
         ...     def construct(self, x):
-        ...         init = self.alloc_status()
+        ...         init = Tensor([0]*8, dtype=ms.int32)
         ...         clear_status = self.clear_status(init)
         ...         x = ops.depend(x, clear_status)
         ...         res = self.sub(x, self.neg(x))
         ...         init = ops.depend(init, res)
         ...         get_status = self.get_status(init)
-        ...         res = ops.depend(res, get_status)
-        ...         return res
-        >>>
-        >>> value = 5
+        ...         flag = self.equal(self.base, get_status)
+        ...         overall_finite = self.reduce_all(flag)
+        ...         overflow = not overall_finite
+        ...         return overflow
+        ...
+        >>> value = 65504
         >>> data = np.full((2, 3), value, dtype=np.float16)
-        >>> x = Tensor(data, dtype=mstype.float16)
+        >>> x = Tensor(data, dtype=ms.float16)
         >>> net = Net()
         >>> res = net(x)
         >>> print(res)
-        [[10. 10. 10.]
-         [10. 10. 10.]]
+        True
+        >>> value = 10
+        >>> data = np.full((2, 3), value, dtype=np.float16)
+        >>> x = Tensor(data, dtype=ms.float16)
+        >>> net = Net()
+        >>> res = net(x)
+        >>> print(res)
+        False
     """
 
     @prim_attr_register
@@ -4545,60 +4558,78 @@ class NPUGetFloatStatusV2(Primitive):
 
 class NPUClearFloatStatusV2(Primitive):
     """
-    Clears the flag which stores the overflow status.
+    Clear the flag for storage overflow status. This flag is located in a register at a
+    fixed address on the `Ascend` device, and overflow information is automatically
+    written to this register.
+    The flag is a one-dimensional Tensor with shape :math:`(8,)` and data type `mindspore.dtype.int32`.
+    If the value of flag is zero, no overflow has occurred, otherwise, overflow.
+    When performing overflow detection on the network, you should first call `NPUClearFloatStatusV2` to
+    reset the register before the detection, and then call `NPUGetFloatStatusV2` to get the register
+    status after the network execution is completed.
 
     Note:
-        The flag is in the register on the `Ascend` device. It will be reset and can not be reused again after the
-        `NPUClearFloatStatus` is called.
-        In addition, there are strict sequencing requirements for use, i.e., before using the NPUGetFloatStatus
-        operator, need to ensure that the NPUClearFlotStatus and your compute has been executed.
-        We use :class:`mindspore.ops.Depend` on ensure the execution order.
-
-        Please refer to the Examples of :class:`mindspore.ops.NPUGetFloatStatus`.
+        - In order to avoid mis-optimization by the compiler, additional input and output are added to
+          this operator. The input and output are defined as a shape of: math:`(8,)` and data type of
+          `mindspore.dtype.int32` Tensor, meaningless.
+        - Since this op lacks contextual dependencies with parameters in the network,
+          :class:`mindspore.ops.Depend` needs to be used to ensure order of execution.
 
     Inputs:
-        - **x** (Tensor) - The output tensor of `NPUAllocFloatStatus`.
-          The data type must be float16 or float32.
+        Tensor, an additional input created to avoid compiler optimization, is specified as shape :math:`(8,)`,
+        data type is `mindspore.dtype.int32`, and has no actual meaning.
 
     Outputs:
-        Tensor, has the same shape as `x`. All the elements in the tensor will be zero.
+        Tensor, shape and data type are the same as input, meaningless.
+
+    Raises:
+        TypeError: If `x` is not a Tensor.
+        TypeError: If dtype of `x` is not int32.
+        ValueError: If shape of `x` is not equal to :math:`(8,)`.
 
     Supported Platforms:
         ``Ascend``
 
     Examples:
+        >>> import mindspore as ms
         >>> import numpy as np
-        >>> import mindspore.nn as nn
-        >>> from mindspore import ops
-        >>> from mindspore.common import dtype as mstype
-        >>> from mindspore.common.tensor import Tensor
+        >>> from mindspore import ops, nn, Tensor
         >>> class Net(nn.Cell):
         ...     def __init__(self):
         ...         super().__init__()
-        ...         self.alloc_status = ops.NPUAllocFloatStatus()
-        ...         self.get_status = ops.NPUGetFloatStatus()
-        ...         self.clear_status = ops.NPUClearFloatStatus()
+        ...         self.clear_status = ops.NPUClearFloatStatusV2()
+        ...         self.get_status = ops.NPUGetFloatStatusV2()
         ...         self.sub = ops.Sub()
         ...         self.neg = ops.Neg()
+        ...         self.equal = ops.Equal()
+        ...         self.reduce_all = ops.ReduceAll(keep_dims=False)
+        ...         self.base = Tensor([0], dtype=ms.int32)
         ...
         ...     def construct(self, x):
-        ...         init = self.alloc_status()
+        ...         init = Tensor([0]*8, dtype=ms.int32)
         ...         clear_status = self.clear_status(init)
         ...         x = ops.depend(x, clear_status)
         ...         res = self.sub(x, self.neg(x))
         ...         init = ops.depend(init, res)
         ...         get_status = self.get_status(init)
-        ...         res = ops.depend(res, get_status)
-        ...         return res
-        >>>
-        >>> value = 5
+        ...         flag = self.equal(self.base, get_status)
+        ...         overall_finite = self.reduce_all(flag)
+        ...         overflow = not overall_finite
+        ...         return overflow
+        ...
+        >>> value = 65504
         >>> data = np.full((2, 3), value, dtype=np.float16)
-        >>> x = Tensor(data, dtype=mstype.float16)
+        >>> x = Tensor(data, dtype=ms.float16)
         >>> net = Net()
         >>> res = net(x)
         >>> print(res)
-        [[10. 10. 10.]
-         [10. 10. 10.]]
+        True
+        >>> value = 10
+        >>> data = np.full((2, 3), value, dtype=np.float16)
+        >>> x = Tensor(data, dtype=ms.float16)
+        >>> net = Net()
+        >>> res = net(x)
+        >>> print(res)
+        False
     """
 
     @prim_attr_register

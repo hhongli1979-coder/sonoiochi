@@ -1,5 +1,6 @@
 import pytest
 
+from mindspore.ops.operations.math_ops import NPUGetFloatStatusV2, NPUClearFloatStatusV2
 from mindspore import Tensor, nn, ops
 from mindspore import dtype as mstype
 import mindspore as ms
@@ -17,19 +18,18 @@ class OverFlowNetV2GetStatusAfterClear(nn.Cell):
         self.equal = ops.Equal()
 
     def start_overflow_check(self, pre_cond, compute_input):
-        # init overflow buffer
-        status = Tensor([0]*8, mstype.int32)
+        status = Tensor([0] * 8, mstype.int32)
         status = ops.depend(status, pre_cond)
         # clear overflow buffer
-        clear_status = ops.NPUClearFloatStatusV2()(status)
+        clear_status = NPUClearFloatStatusV2()(status)
         compute_input = ops.depend(compute_input, clear_status)
         return status, compute_input
 
     def get_overflow_status(self, status, compute_output):
         status = ops.depend(status, compute_output)
-        get_status = ops.NPUGetFloatStatusV2()(status)
+        get_status = NPUGetFloatStatusV2()(status)
         status = ops.depend(status, get_status)
-        clear_status = ops.NPUClearFloatStatusV2()(status)
+        clear_status = NPUClearFloatStatusV2()(status)
         get_status = ops.depend(get_status, clear_status)
         flag = self.equal(self.base, get_status)
         overall_finite = self.reduce_all(flag)
@@ -53,19 +53,18 @@ class OverFlowNetV2GetStatus(nn.Cell):
         self.equal = ops.Equal()
 
     def start_overflow_check(self, pre_cond, compute_input):
-        # init overflow buffer
-        status = Tensor([0]*8, mstype.int32)
+        status = Tensor([0] * 8, mstype.int32)
         status = ops.depend(status, pre_cond)
         # clear overflow buffer
-        clear_status = ops.NPUClearFloatStatusV2()(status)
+        clear_status = NPUClearFloatStatusV2()(status)
         compute_input = ops.depend(compute_input, clear_status)
         return status, compute_input
 
     def get_overflow_status(self, status, compute_output):
         status = ops.depend(status, compute_output)
-        get_status = ops.NPUGetFloatStatusV2()(status)
+        get_status = NPUGetFloatStatusV2()(status)
         status = ops.depend(status, get_status)
-        clear_status = ops.NPUClearFloatStatusV2()(status)
+        clear_status = NPUClearFloatStatusV2()(status)
         get_status = ops.depend(get_status, clear_status)
         flag = self.equal(self.base, get_status)
         overall_finite = self.reduce_all(flag)
