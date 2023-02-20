@@ -80,35 +80,31 @@ class ArithmeticSelfCpuKernelFunc : public CpuKernelFunc {
                const std::vector<AddressPtr> &outputs) override;
 
  private:
-  template <typename T>
-  void LaunchKernel(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &outputs);
-  void LaunchLogicalNot(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &outputs);
-  template <typename T>
-  void LaunchKernelComplex(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &outputs);
-  void LaunchKernelFloat16(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &outputs);
+  using ArithmeticSelfFunc = std::function<void(ArithmeticSelfCpuKernelFunc *, const T *, S *, size_t)>;
+  std::map<std::string, std::vector<std::pair<KernelAttr, ArithmeticSelfFunc>>> arith_kernel_attr_list_map_;
   std::string kernel_name_{kUnknown};
   TypeId dtype_{kTypeUnknown};
 };
 
-template <typename T>
-void Square(ArithmeticSelfCpuKernelFunc *content, const T *in, T *out, size_t size) {
+template <typename T, typename S>
+void Square(ArithmeticSelfCpuKernelFunc *content, const T *in, S *out, size_t size) {
   auto task = [&in, &out](size_t start, size_t end) {
     for (size_t i = start; i < end; i++) {
-      out[i] = static_cast<T>(in[i] * in[i]);
+      out[i] = static_cast<S>(in[i] * in[i]);
     }
   };
   ParallelLaunchAutoSearch(task, size, content, &content->parallel_search_info_);
 }
 
-template <typename T>
-void Sign(ArithmeticSelfCpuKernelFunc *content, const T *in, T *out, size_t size) {
+template <typename T, typename S>
+void Sign(ArithmeticSelfCpuKernelFunc *content, const T *in, S *out, size_t size) {
   auto task = [&in, &out](size_t start, size_t end) {
-    auto zero = static_cast<T>(0);
+    auto zero = static_cast<S>(0);
     for (size_t i = start; i < end; i++) {
       if (in[i] < zero) {
-        out[i] = static_cast<T>(-1);
+        out[i] = static_cast<S>(-1);
       } else if (in[i] > zero) {
-        out[i] = static_cast<T>(1);
+        out[i] = static_cast<S>(1);
       } else {
         out[i] = zero;
       }
@@ -117,8 +113,8 @@ void Sign(ArithmeticSelfCpuKernelFunc *content, const T *in, T *out, size_t size
   ParallelLaunchAutoSearch(task, size, content, &content->parallel_search_info_);
 }
 
-template <typename T>
-void Neg(ArithmeticSelfCpuKernelFunc *, const T *in, T *out, size_t size) {
+template <typename T, typename S>
+void Neg(ArithmeticSelfCpuKernelFunc *, const T *in, S *out, size_t size) {
   auto task = [&in, &out](size_t start, size_t end) {
     for (size_t i = start; i < end; i++) {
       out[i] = -in[i];
@@ -136,68 +132,68 @@ void LogicalNot(ArithmeticSelfCpuKernelFunc *content, const bool *in, bool *out,
   ParallelLaunchAutoSearch(task, size, content, &content->parallel_search_info_);
 }
 
-template <typename T>
-void Floor(ArithmeticSelfCpuKernelFunc *content, const T *in, T *out, size_t size) {
+template <typename T, typename S>
+void Floor(ArithmeticSelfCpuKernelFunc *content, const T *in, S *out, size_t size) {
   auto task = [&in, &out](size_t start, size_t end) {
     for (size_t i = start; i < end; i++) {
-      out[i] = static_cast<T>(floor(in[i]));
+      out[i] = static_cast<S>(floor(in[i]));
     }
   };
   ParallelLaunchAutoSearch(task, size, content, &content->parallel_search_info_);
 }
 
-template <typename T>
-void Rint(ArithmeticSelfCpuKernelFunc *content, const T *in, T *out, size_t size) {
+template <typename T, typename S>
+void Rint(ArithmeticSelfCpuKernelFunc *content, const T *in, S *out, size_t size) {
   if constexpr ((std::is_same_v<T, float16>)) {
     auto task = [&](size_t start, size_t end) {
       for (size_t i = start; i < end; i++) {
-        out[i] = static_cast<T>(rint(static_cast<float>(in[i])));
+        out[i] = static_cast<S>(rint(static_cast<float>(in[i])));
       }
     };
     ParallelLaunchAutoSearch(task, size, content, &content->parallel_search_info_);
   } else {
     auto task = [&](size_t start, size_t end) {
       for (size_t i = start; i < end; i++) {
-        out[i] = static_cast<T>(rint(in[i]));
+        out[i] = static_cast<S>(rint(in[i]));
       }
     };
     ParallelLaunchAutoSearch(task, size, content, &content->parallel_search_info_);
   }
 }
 
-template <typename T>
-void Round(ArithmeticSelfCpuKernelFunc *content, const T *in, T *out, size_t size) {
+template <typename T, typename S>
+void Round(ArithmeticSelfCpuKernelFunc *content, const T *in, S *out, size_t size) {
   auto task = [&](size_t start, size_t end) {
     for (size_t i = start; i < end; i++) {
-      out[i] = static_cast<T>(nearbyint(in[i]));
+      out[i] = static_cast<S>(nearbyint(in[i]));
     }
   };
   ParallelLaunchAutoSearch(task, size, content, &content->parallel_search_info_);
 }
 
-template <typename T>
-void Reciprocal(ArithmeticSelfCpuKernelFunc *content, const T *in, T *out, size_t size) {
+template <typename T, typename S>
+void Reciprocal(ArithmeticSelfCpuKernelFunc *content, const T *in, S *out, size_t size) {
   auto task = [&in, &out](size_t start, size_t end) {
     for (size_t i = start; i < end; i++) {
       if constexpr ((std::is_same_v<T, double>) || (std::is_same_v<T, float>) || (std::is_same_v<T, complex64>) ||
                     (std::is_same_v<T, complex128>)) {
-        T one = static_cast<T>(1.0);
-        out[i] = static_cast<T>(one / in[i]);
+        S one = static_cast<S>(1.0);
+        out[i] = static_cast<S>(one / in[i]);
       } else {
-        out[i] = static_cast<T>(1.0 / in[i]);
+        out[i] = static_cast<S>(1.0 / in[i]);
       }
     }
   };
   ParallelLaunchAutoSearch(task, size, content, &content->parallel_search_info_);
 }
 
-template <typename T>
-void Inv(ArithmeticSelfCpuKernelFunc *content, const T *in, T *out, size_t size) {
-  Reciprocal<T>(content, in, out, size);
+template <typename T, typename S>
+void Inv(ArithmeticSelfCpuKernelFunc *content, const T *in, S *out, size_t size) {
+  Reciprocal<T, S>(content, in, out, size);
 }
 
-template <typename T>
-void Invert(ArithmeticSelfCpuKernelFunc *content, const T *in, T *out, size_t size) {
+template <typename T, typename S>
+void Invert(ArithmeticSelfCpuKernelFunc *content, const T *in, S *out, size_t size) {
   if constexpr ((std::is_same_v<T, double>) || (std::is_same_v<T, float>) || (std::is_same_v<T, float16>)) {
     MS_LOG(EXCEPTION) << "'Invert' cannot be instantiated.";
   } else {
@@ -210,295 +206,201 @@ void Invert(ArithmeticSelfCpuKernelFunc *content, const T *in, T *out, size_t si
   }
 }
 
-template <typename T>
-void Gelu(ArithmeticSelfCpuKernelFunc *content, const T *in, T *out, size_t size) {
+template <typename T, typename S>
+void Gelu(ArithmeticSelfCpuKernelFunc *content, const T *in, S *out, size_t size) {
   auto task = [&in, &out](size_t start, size_t end) {
     auto factor_a = static_cast<T>(0.7978845608);
     auto factor_b = static_cast<T>(0.044715);
     for (size_t i = start; i < end; i++) {
       T x = in[i];
       auto double_x = static_cast<T>(x);
-      T tanh_res = static_cast<T>(std::tanh(factor_a * (double_x + factor_b * double_x * double_x * double_x)));
-      out[i] = x * (static_cast<T>(1.0) + tanh_res) / static_cast<T>(2.0);
+      S tanh_res = static_cast<S>(std::tanh(factor_a * (double_x + factor_b * double_x * double_x * double_x)));
+      out[i] = x * (static_cast<S>(1.0) + tanh_res) / static_cast<S>(2.0);
     }
   };
   ParallelLaunchAutoSearch(task, size, content, &content->parallel_search_info_);
 }
 
-template <typename T>
-void Asin(ArithmeticSelfCpuKernelFunc *content, const T *in, T *out, size_t size) {
+template <typename T, typename S>
+void Asin(ArithmeticSelfCpuKernelFunc *content, const T *in, S *out, size_t size) {
   auto task = [&in, &out](size_t start, size_t end) {
     if constexpr ((std::is_same_v<T, complex64>) || (std::is_same_v<T, complex128>)) {
       for (size_t i = start; i < end; i++) {
-        out[i] = static_cast<T>(asin(in[i]));
+        out[i] = static_cast<S>(asin(in[i]));
       }
     } else {
       for (size_t i = start; i < end; i++) {
-        out[i] = static_cast<T>(asin(static_cast<double>(in[i])));
+        out[i] = static_cast<S>(asin(static_cast<double>(in[i])));
       }
     }
   };
   ParallelLaunchAutoSearch(task, size, content, &content->parallel_search_info_);
 }
 
-template <typename T>
-void ACos(ArithmeticSelfCpuKernelFunc *content, const T *in, T *out, size_t size) {
+template <typename T, typename S>
+void ACos(ArithmeticSelfCpuKernelFunc *content, const T *in, S *out, size_t size) {
   auto task = [&in, &out](size_t start, size_t end) {
     for (size_t i = start; i < end; i++) {
-      out[i] = static_cast<T>(acos(static_cast<double>(in[i])));
+      out[i] = static_cast<S>(acos(static_cast<double>(in[i])));
     }
   };
   ParallelLaunchAutoSearch(task, size, content, &content->parallel_search_info_);
 }
 
-template <typename T>
-void Atan(ArithmeticSelfCpuKernelFunc *content, const T *in, T *out, size_t size) {
+template <typename T, typename S>
+void Atan(ArithmeticSelfCpuKernelFunc *content, const T *in, S *out, size_t size) {
   auto task = [&in, &out](size_t start, size_t end) {
     for (size_t i = start; i < end; i++) {
-      out[i] = static_cast<T>(atan(static_cast<double>(in[i])));
+      out[i] = static_cast<S>(atan(static_cast<double>(in[i])));
     }
   };
   ParallelLaunchAutoSearch(task, size, content, &content->parallel_search_info_);
 }
 
-template <typename T>
-void ComplexAtan(ArithmeticSelfCpuKernelFunc *content, const T *in, T *out, size_t size) {
+template <typename T, typename S>
+void ComplexAtan(ArithmeticSelfCpuKernelFunc *content, const T *in, S *out, size_t size) {
   auto task = [&in, &out](size_t start, size_t end) {
     for (size_t i = start; i < end; i++) {
-      out[i] = static_cast<T>(atan(in[i]));
+      out[i] = static_cast<S>(atan(in[i]));
     }
   };
   ParallelLaunchAutoSearch(task, size, content, &content->parallel_search_info_);
 }
 
-template <typename T>
-void Sin(ArithmeticSelfCpuKernelFunc *content, const T *in, T *out, size_t size) {
+template <typename T, typename S>
+void Sin(ArithmeticSelfCpuKernelFunc *content, const T *in, S *out, size_t size) {
   auto task = [&in, &out](size_t start, size_t end) {
     for (size_t i = start; i < end; i++) {
-      out[i] = static_cast<T>(sin(static_cast<double>(in[i])));
+      out[i] = static_cast<S>(sin(static_cast<double>(in[i])));
     }
   };
   ParallelLaunchAutoSearch(task, size, content, &content->parallel_search_info_);
 }
 
-template <typename T>
-void Cos(ArithmeticSelfCpuKernelFunc *content, const T *in, T *out, size_t size) {
+template <typename T, typename S>
+void Cos(ArithmeticSelfCpuKernelFunc *content, const T *in, S *out, size_t size) {
   auto task = [&in, &out](size_t start, size_t end) {
     for (size_t i = start; i < end; i++) {
-      out[i] = static_cast<T>(cos(static_cast<double>(in[i])));
+      out[i] = static_cast<S>(cos(static_cast<double>(in[i])));
     }
   };
   ParallelLaunchAutoSearch(task, size, content, &content->parallel_search_info_);
 }
 
-template <typename T>
-void Erf(ArithmeticSelfCpuKernelFunc *content, const T *in, T *out, size_t size) {
+template <typename T, typename S>
+void Erf(ArithmeticSelfCpuKernelFunc *content, const T *in, S *out, size_t size) {
   auto task = [&in, &out](size_t start, size_t end) {
     for (size_t i = start; i < end; i++) {
-      out[i] = static_cast<T>(erf(static_cast<double>(in[i])));
+      out[i] = static_cast<S>(erf(static_cast<double>(in[i])));
     }
   };
   ParallelLaunchAutoSearch(task, size, content, &content->parallel_search_info_);
 }
 
-template <typename T>
-void Erfc(ArithmeticSelfCpuKernelFunc *content, const T *in, T *out, size_t size) {
+template <typename T, typename S>
+void Erfc(ArithmeticSelfCpuKernelFunc *content, const T *in, S *out, size_t size) {
   auto task = [&in, &out](size_t start, size_t end) {
     for (size_t i = start; i < end; i++) {
-      out[i] = static_cast<T>(erfc(static_cast<double>(in[i])));
+      out[i] = static_cast<S>(erfc(static_cast<double>(in[i])));
     }
   };
   ParallelLaunchAutoSearch(task, size, content, &content->parallel_search_info_);
 }
 
-template <typename T>
-void ComplexSin(ArithmeticSelfCpuKernelFunc *content, const T *in, T *out, size_t size) {
+template <typename T, typename S>
+void Exp(ArithmeticSelfCpuKernelFunc *content, const T *in, S *out, size_t size) {
   auto task = [&in, &out](size_t start, size_t end) {
     for (size_t i = start; i < end; i++) {
-      out[i] = static_cast<T>(sin(in[i]));
+      out[i] = static_cast<S>(exp(static_cast<double>(in[i])));
     }
   };
   ParallelLaunchAutoSearch(task, size, content, &content->parallel_search_info_);
 }
 
-template <typename T>
-void ComplexSign(ArithmeticSelfCpuKernelFunc *content, const T *in, T *out, size_t size) {
-  auto task = [&in, &out](size_t start, size_t end) {
-    for (size_t i = start; i < end; i++) {
-      if (in[i] != static_cast<T>(0)) {
-        out[i] = (in[i] / abs(in[i]));
-      } else {
-        out[i] = static_cast<T>(0);
-      }
-    }
-  };
-  ParallelLaunchAutoSearch(task, size, content, &content->parallel_search_info_);
-}
-
-template <typename T>
-void ComplexSinh(ArithmeticSelfCpuKernelFunc *content, const T *in, T *out, size_t size) {
-  auto task = [&in, &out](size_t start, size_t end) {
-    for (size_t i = start; i < end; i++) {
-      out[i] = static_cast<T>(sinh(in[i]));
-    }
-  };
-  ParallelLaunchAutoSearch(task, size, content, &content->parallel_search_info_);
-}
-
-template <typename T>
-void ComplexCos(ArithmeticSelfCpuKernelFunc *content, const T *in, T *out, size_t size) {
-  auto task = [&in, &out](size_t start, size_t end) {
-    for (size_t i = start; i < end; i++) {
-      out[i] = static_cast<T>(cos(in[i]));
-    }
-  };
-  ParallelLaunchAutoSearch(task, size, content, &content->parallel_search_info_);
-}
-
-template <typename T>
-void ComplexACos(ArithmeticSelfCpuKernelFunc *content, const T *in, T *out, size_t size) {
-  auto task = [&in, &out](size_t start, size_t end) {
-    for (size_t i = start; i < end; i++) {
-      out[i] = static_cast<T>(acos(in[i]));
-    }
-  };
-  ParallelLaunchAutoSearch(task, size, content, &content->parallel_search_info_);
-}
-
-template <typename T>
-void ComplexCosh(ArithmeticSelfCpuKernelFunc *content, const T *in, T *out, size_t size) {
-  auto task = [&in, &out](size_t start, size_t end) {
-    for (size_t i = start; i < end; i++) {
-      out[i] = static_cast<T>(cosh(in[i]));
-    }
-  };
-  ParallelLaunchAutoSearch(task, size, content, &content->parallel_search_info_);
-}
-
-template <typename T>
-void Exp(ArithmeticSelfCpuKernelFunc *content, const T *in, T *out, size_t size) {
-  auto task = [&in, &out](size_t start, size_t end) {
-    for (size_t i = start; i < end; i++) {
-      out[i] = static_cast<T>(exp(static_cast<double>(in[i])));
-    }
-  };
-  ParallelLaunchAutoSearch(task, size, content, &content->parallel_search_info_);
-}
-
-template <typename T>
-void ComplexExp(ArithmeticSelfCpuKernelFunc *content, const T *in, T *out, size_t size) {
-  auto task = [&in, &out](size_t start, size_t end) {
-    for (size_t i = start; i < end; i++) {
-      out[i] = static_cast<T>(exp(in[i]));
-    }
-  };
-  ParallelLaunchAutoSearch(task, size, content, &content->parallel_search_info_);
-}
-
-template <typename T>
-void Tan(ArithmeticSelfCpuKernelFunc *content, const T *in, T *out, size_t size) {
+template <typename T, typename S>
+void Tan(ArithmeticSelfCpuKernelFunc *content, const T *in, S *out, size_t size) {
   auto task = [&in, &out](size_t start, size_t end) {
     for (size_t i = start; i < end; i++) {
       if constexpr (std::is_same<T, float>::value) {
-        out[i] = static_cast<T>(tan(static_cast<double>(in[i])));
+        out[i] = static_cast<S>(tan(static_cast<double>(in[i])));
       } else {
-        out[i] = static_cast<T>(tan(in[i]));
+        out[i] = static_cast<S>(tan(in[i]));
       }
     }
   };
   ParallelLaunchAutoSearch(task, size, content, &content->parallel_search_info_);
 }
 
-template <typename T>
-void Sinh(ArithmeticSelfCpuKernelFunc *content, const T *in, T *out, size_t size) {
+template <typename T, typename S>
+void Sinh(ArithmeticSelfCpuKernelFunc *content, const T *in, S *out, size_t size) {
   auto task = [&in, &out](size_t start, size_t end) {
     for (size_t i = start; i < end; i++) {
-      out[i] = static_cast<T>(sinh(static_cast<double>(in[i])));
+      out[i] = static_cast<S>(sinh(static_cast<double>(in[i])));
     }
   };
   ParallelLaunchAutoSearch(task, size, content, &content->parallel_search_info_);
 }
 
-template <typename T>
-void Cosh(ArithmeticSelfCpuKernelFunc *content, const T *in, T *out, size_t size) {
+template <typename T, typename S>
+void Cosh(ArithmeticSelfCpuKernelFunc *content, const T *in, S *out, size_t size) {
   auto task = [&in, &out](size_t start, size_t end) {
     for (size_t i = start; i < end; i++) {
-      out[i] = static_cast<T>(cosh(static_cast<double>(in[i])));
+      out[i] = static_cast<S>(cosh(static_cast<double>(in[i])));
     }
   };
   ParallelLaunchAutoSearch(task, size, content, &content->parallel_search_info_);
 }
 
-template <typename T>
-void Tanh(ArithmeticSelfCpuKernelFunc *content, const T *in, T *out, size_t size) {
+template <typename T, typename S>
+void Tanh(ArithmeticSelfCpuKernelFunc *content, const T *in, S *out, size_t size) {
   auto task = [&in, &out](size_t start, size_t end) {
     for (size_t i = start; i < end; i++) {
       if constexpr (std::is_same<T, float>::value) {
-        out[i] = static_cast<T>(tanh(static_cast<double>(in[i])));
+        out[i] = static_cast<S>(tanh(static_cast<double>(in[i])));
       } else {
-        out[i] = static_cast<T>(tanh(in[i]));
+        out[i] = static_cast<S>(tanh(in[i]));
       }
     }
   };
   ParallelLaunchAutoSearch(task, size, content, &content->parallel_search_info_);
 }
 
-template <typename T>
-void ComplexAsinh(ArithmeticSelfCpuKernelFunc *content, const T *in, T *out, size_t size) {
+template <typename T, typename S>
+void Asinh(ArithmeticSelfCpuKernelFunc *content, const T *in, S *out, size_t size) {
   auto task = [&in, &out](size_t start, size_t end) {
     for (size_t i = start; i < end; i++) {
-      out[i] = static_cast<T>(asinh(in[i]));
+      out[i] = static_cast<S>(asinh(static_cast<double>(in[i])));
     }
   };
   ParallelLaunchAutoSearch(task, size, content, &content->parallel_search_info_);
 }
 
-template <typename T>
-void Asinh(ArithmeticSelfCpuKernelFunc *content, const T *in, T *out, size_t size) {
+template <typename T, typename S>
+void Acosh(ArithmeticSelfCpuKernelFunc *content, const T *in, S *out, size_t size) {
   auto task = [&in, &out](size_t start, size_t end) {
     for (size_t i = start; i < end; i++) {
-      out[i] = static_cast<T>(asinh(static_cast<double>(in[i])));
+      out[i] = static_cast<S>(acosh(static_cast<double>(in[i])));
     }
   };
   ParallelLaunchAutoSearch(task, size, content, &content->parallel_search_info_);
 }
 
-template <typename T>
-void ComplexAcosh(ArithmeticSelfCpuKernelFunc *content, const T *in, T *out, size_t size) {
-  auto task = [&in, &out](size_t start, size_t end) {
-    for (size_t i = start; i < end; i++) {
-      out[i] = static_cast<T>(acosh(in[i]));
-    }
-  };
-  ParallelLaunchAutoSearch(task, size, content, &content->parallel_search_info_);
-}
-
-template <typename T>
-void Acosh(ArithmeticSelfCpuKernelFunc *content, const T *in, T *out, size_t size) {
-  auto task = [&in, &out](size_t start, size_t end) {
-    for (size_t i = start; i < end; i++) {
-      out[i] = static_cast<T>(acosh(static_cast<double>(in[i])));
-    }
-  };
-  ParallelLaunchAutoSearch(task, size, content, &content->parallel_search_info_);
-}
-
-template <typename T>
-void Atanh(ArithmeticSelfCpuKernelFunc *content, const T *in, T *out, size_t size) {
+template <typename T, typename S>
+void Atanh(ArithmeticSelfCpuKernelFunc *content, const T *in, S *out, size_t size) {
   auto task = [&in, &out](size_t start, size_t end) {
     for (size_t i = start; i < end; i++) {
       if constexpr (std::is_same<T, float>::value) {
-        out[i] = static_cast<T>(atanh(static_cast<double>(in[i])));
+        out[i] = static_cast<S>(atanh(static_cast<double>(in[i])));
       } else {
-        out[i] = static_cast<T>(atanh(in[i]));
+        out[i] = static_cast<S>(atanh(in[i]));
       }
     }
   };
   ParallelLaunchAutoSearch(task, size, content, &content->parallel_search_info_);
 }
 
-template <typename T>
-void Abs(ArithmeticSelfCpuKernelFunc *content, const T *in, T *out, size_t size) {
+template <typename T, typename S>
+void Abs(ArithmeticSelfCpuKernelFunc *content, const T *in, S *out, size_t size) {
   if constexpr ((std::is_same_v<T, uint8_t>) || (std::is_same_v<T, uint16_t>) || (std::is_same_v<T, uint32_t>) ||
                 (std::is_same_v<T, uint64_t>)) {
     MS_LOG(EXCEPTION) << "'Abs' cannot be instantiated.";
@@ -512,48 +414,38 @@ void Abs(ArithmeticSelfCpuKernelFunc *content, const T *in, T *out, size_t size)
   }
 }
 
-template <typename T>
-void Log(ArithmeticSelfCpuKernelFunc *content, const T *in, T *out, size_t size) {
+template <typename T, typename S>
+void Log(ArithmeticSelfCpuKernelFunc *content, const T *in, S *out, size_t size) {
   auto task = [&in, &out](size_t start, size_t end) {
     for (size_t i = start; i < end; i++) {
-      out[i] = static_cast<T>(log(static_cast<double>(in[i])));
+      out[i] = static_cast<S>(log(static_cast<double>(in[i])));
     }
   };
   ParallelLaunchAutoSearch(task, size, content, &content->parallel_search_info_);
 }
 
-template <typename T>
-void ComplexLog(ArithmeticSelfCpuKernelFunc *content, const T *in, T *out, size_t size) {
+template <typename T, typename S>
+void Sqrt(ArithmeticSelfCpuKernelFunc *content, const T *in, S *out, size_t size) {
   auto task = [&in, &out](size_t start, size_t end) {
     for (size_t i = start; i < end; i++) {
-      out[i] = static_cast<T>(log(in[i]));
+      out[i] = static_cast<S>(sqrt(in[i]));
     }
   };
   ParallelLaunchAutoSearch(task, size, content, &content->parallel_search_info_);
 }
 
-template <typename T>
-void Sqrt(ArithmeticSelfCpuKernelFunc *content, const T *in, T *out, size_t size) {
+template <typename T, typename S>
+void Rsqrt(ArithmeticSelfCpuKernelFunc *content, const T *in, S *out, size_t size) {
   auto task = [&in, &out](size_t start, size_t end) {
     for (size_t i = start; i < end; i++) {
-      out[i] = static_cast<T>(sqrt(in[i]));
+      out[i] = static_cast<S>(1) / sqrt(in[i]);
     }
   };
   ParallelLaunchAutoSearch(task, size, content, &content->parallel_search_info_);
 }
 
-template <typename T>
-void Rsqrt(ArithmeticSelfCpuKernelFunc *content, const T *in, T *out, size_t size) {
-  auto task = [&in, &out](size_t start, size_t end) {
-    for (size_t i = start; i < end; i++) {
-      out[i] = static_cast<T>(1) / sqrt(in[i]);
-    }
-  };
-  ParallelLaunchAutoSearch(task, size, content, &content->parallel_search_info_);
-}
-
-template <typename T>
-void Softsign(ArithmeticSelfCpuKernelFunc *, const T *in, T *out, size_t size) {
+template <typename T, typename S>
+void Softsign(ArithmeticSelfCpuKernelFunc *, const T *in, S *out, size_t size) {
   if constexpr ((std::is_same_v<T, uint8_t>) || (std::is_same_v<T, uint16_t>) || (std::is_same_v<T, uint32_t>) ||
                 (std::is_same_v<T, uint64_t>)) {
     MS_LOG(EXCEPTION) << "'Softsign' cannot be instantiated.";
@@ -568,7 +460,7 @@ void Softsign(ArithmeticSelfCpuKernelFunc *, const T *in, T *out, size_t size) {
     } else {
       auto task = [&in, &out](size_t start, size_t end) {
         for (size_t i = start; i < end; i++) {
-          out[i] = in[i] / (static_cast<T>(1.0) + std::abs(in[i]));
+          out[i] = in[i] / (static_cast<S>(1.0) + std::abs(in[i]));
         }
       };
       constexpr float min_batch_size = 1024;
@@ -577,11 +469,11 @@ void Softsign(ArithmeticSelfCpuKernelFunc *, const T *in, T *out, size_t size) {
   }
 }
 
-template <typename T>
-void Relu(ArithmeticSelfCpuKernelFunc *content, const T *in, T *out, size_t size) {
+template <typename T, typename S>
+void Relu(ArithmeticSelfCpuKernelFunc *content, const T *in, S *out, size_t size) {
   auto task = [in, out](size_t start, size_t end) {
     for (size_t i = start; i < end; i++) {
-      out[i] = std::greater<T>()(in[i], 0) ? in[i] : 0;
+      out[i] = std::greater<T>()(in[i], 0) ? static_cast<S>(in[i]) : 0;
     }
   };
   ParallelLaunchAutoSearch(task, size, content, &content->parallel_search_info_);
@@ -595,7 +487,7 @@ void Identity(const T *in, T *out, size_t size) {
 template <typename T>
 bool IdentityCpuFunc(const std::vector<kernel::AddressPtr> &inputs, const std::vector<kernel::AddressPtr> &outputs) {
   T *input = reinterpret_cast<T *>(inputs[0]->addr);
-  T *output = reinterpret_cast<T *>(outputs[0]->addr);
+  S *output = reinterpret_cast<T *>(outputs[0]->addr);
   size_t lens = outputs[0]->size > 0 ? static_cast<size_t>(outputs[0]->size / sizeof(T)) : 1;
   Identity<T>(input, output, lens);
   return true;
@@ -624,459 +516,265 @@ void ArithmeticSelfCpuKernelFunc::InitFunc(const BaseOperatorPtr &base_operator,
   dtype_ = inputs.at(kIndex0)->GetDtype();
 }
 
-bool ArithmeticSelfCpuKernelFunc::RunFunc(const std::vector<kernel::AddressPtr> &inputs,
-                                          const std::vector<kernel::AddressPtr> &,
-                                          const std::vector<kernel::AddressPtr> &outputs) {
-  CHECK_KERNEL_INPUTS_NUM(inputs.size(), kInputsNum, kernel_name_);
-  CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kOutputsNum, kernel_name_);
-  if (dtype_ == kNumberTypeFloat32) {
-    LaunchKernel<float>(inputs, outputs);
-  } else if (dtype_ == kNumberTypeFloat16) {
-    LaunchKernelFloat16(inputs, outputs);
-  } else if (dtype_ == kNumberTypeFloat64) {
-    LaunchKernel<double>(inputs, outputs);
-  } else if (dtype_ == kNumberTypeComplex64) {
-    LaunchKernelComplex<std::complex<float>>(inputs, outputs);
-  } else if (dtype_ == kNumberTypeComplex128) {
-    LaunchKernelComplex<std::complex<double>>(inputs, outputs);
-  } else if (dtype_ == kNumberTypeInt8) {
-    LaunchKernel<int8_t>(inputs, outputs);
-  } else if (dtype_ == kNumberTypeInt16) {
-    LaunchKernel<int16_t>(inputs, outputs);
-  } else if (dtype_ == kNumberTypeInt32) {
-    LaunchKernel<int>(inputs, outputs);
-  } else if (dtype_ == kNumberTypeInt64) {
-    LaunchKernel<int64_t>(inputs, outputs);
-  } else if (dtype_ == kNumberTypeUInt8) {
-    LaunchKernel<uint8_t>(inputs, outputs);
-  } else if (dtype_ == kNumberTypeUInt16) {
-    LaunchKernel<uint16_t>(inputs, outputs);
-  } else if (dtype_ == kNumberTypeUInt32) {
-    LaunchKernel<uint32_t>(inputs, outputs);
-  } else if (dtype_ == kNumberTypeUInt64) {
-    LaunchKernel<uint64_t>(inputs, outputs);
-  } else if (dtype_ == kNumberTypeBool) {
-    LaunchLogicalNot(inputs, outputs);
-  } else {
-    MS_LOG(EXCEPTION) << "For '" << kernel_name_
-                      << "', the type of 'x' must be float16, float32, float64, complex64, complex128, int8, int16, "
-                         "int32, int64, uint8, uint16, uint32, uint64, or bool, but got "
-                      << TypeIdLabel(dtype_);
-  }
-  return true;
-}
-
-void ArithmeticSelfCpuKernelFunc::LaunchLogicalNot(const std::vector<AddressPtr> &inputs,
-                                                   const std::vector<AddressPtr> &outputs) {
-  auto *input = reinterpret_cast<bool *>(inputs[0]->addr);
-  auto *output = reinterpret_cast<bool *>(outputs[0]->addr);
-  size_t lens = outputs[0]->size / sizeof(bool);
-  LogicalNot(this, input, output, lens);
-}
-
-template <typename T>
-void ArithmeticSelfCpuKernelFunc::LaunchKernel(const std::vector<AddressPtr> &inputs,
-                                               const std::vector<AddressPtr> &outputs) {
-  const auto *input = reinterpret_cast<T *>(inputs[0]->addr);
-  auto *output = reinterpret_cast<T *>(outputs[0]->addr);
-  const size_t lens = outputs[0]->size / sizeof(T);
-  static const std::unordered_map<std::string,
-                                  std::function<void(ArithmeticSelfCpuKernelFunc *, const T *, T *, size_t)>>
-    arithmeticSelfFuncMap{{prim::kPrimSquare->name(), Square<T>},
-                          {prim::kPrimSign->name(), Sign<T>},
-                          {prim::kPrimNeg->name(), Neg<T>},
-                          {prim::kPrimAtanh->name(), Atanh<T>},
-                          {prim::kPrimAcosh->name(), Acosh<T>},
-                          {prim::kPrimFloor->name(), Floor<T>},
-                          {prim::kPrimSin->name(), Sin<T>},
-                          {prim::kPrimGeLU->name(), Gelu<T>},
-                          {prim::kPrimCos->name(), Cos<T>},
-                          {prim::kPrimLog->name(), Log<T>},
-                          {prim::kPrimTan->name(), Tan<T>},
-                          {prim::kPrimAsin->name(), Asin<T>},
-                          {prim::kPrimACos->name(), ACos<T>},
-                          {prim::kPrimAtan->name(), Atan<T>},
-                          {prim::kPrimSinh->name(), Sinh<T>},
-                          {prim::kPrimCosh->name(), Cosh<T>},
-                          {prim::kPrimTanh->name(), Tanh<T>},
-                          {prim::kPrimAsinh->name(), Asinh<T>},
-                          {prim::kPrimReciprocal->name(), Reciprocal<T>},
-                          {prim::kPrimInv->name(), Inv<T>},
-                          {prim::kPrimInvert->name(), Invert<T>},
-                          {prim::kPrimRint->name(), Rint<T>},
-                          {prim::kPrimRound->name(), Round<T>},
-                          {prim::kPrimAbs->name(), Abs<T>},
-                          {prim::kPrimSqrt->name(), Sqrt<T>},
-                          {prim::kPrimRsqrt->name(), Rsqrt<T>},
-                          {prim::kPrimErf->name(), Erf<T>},
-                          {prim::kPrimErfc->name(), Erfc<T>},
-                          {prim::kPrimSoftsign->name(), Softsign<T>},
-                          {prim::kPrimReLU->name(), Relu<T>},
-                          {prim::kPrimExp->name(), Exp<T>}};
-
-  const auto func_pair = arithmeticSelfFuncMap.find(kernel_name_);
-  if (arithmeticSelfFuncMap.find(kernel_name_) == arithmeticSelfFuncMap.end()) {
-    MS_LOG(EXCEPTION)
-      << "For 'ArithmeticSelf', only supports operators in "
-      << Map2Str<std::unordered_map, std::function<void(ArithmeticSelfCpuKernelFunc *, const T *, T *, size_t)>>(
-           arithmeticSelfFuncMap)
-      << ", but got " << kernel_name_;
-  }
-  func_pair->second(this, input, output, lens);
-}
-
-template <typename T>
-void ArithmeticSelfCpuKernelFunc::LaunchKernelComplex(const std::vector<AddressPtr> &inputs,
-                                                      const std::vector<AddressPtr> &outputs) {
-  const auto *input = reinterpret_cast<T *>(inputs[0]->addr);
-  auto *output = reinterpret_cast<T *>(outputs[0]->addr);
-  const size_t lens = outputs[0]->size / sizeof(T);
-  static const std::unordered_map<std::string,
-                                  std::function<void(ArithmeticSelfCpuKernelFunc *, const T *, T *, size_t)>>
-    arithmeticSelfFuncMap{{prim::kPrimSquare->name(), Square<T>},
-                          {prim::kPrimAcosh->name(), ComplexAcosh<T>},
-                          {prim::kPrimAsinh->name(), ComplexAsinh<T>},
-                          {prim::kPrimNeg->name(), Neg<T>},
-                          {prim::kPrimSinh->name(), ComplexSinh<T>},
-                          {prim::kPrimCosh->name(), ComplexCosh<T>},
-                          {prim::kPrimSin->name(), ComplexSin<T>},
-                          {prim::kPrimCos->name(), ComplexCos<T>},
-                          {prim::kPrimACos->name(), ComplexACos<T>},
-                          {prim::kPrimRsqrt->name(), Rsqrt<T>},
-                          {prim::kPrimReciprocal->name(), Reciprocal<T>},
-                          {prim::kPrimSqrt->name(), Sqrt<T>},
-                          {prim::kPrimTan->name(), Tan<T>},
-                          {prim::kPrimAtan->name(), ComplexAtan<T>},
-                          {prim::kPrimTanh->name(), Tanh<T>},
-                          {prim::kPrimAtanh->name(), Atanh<T>},
-                          {prim::kPrimInv->name(), Inv<T>},
-                          {prim::kPrimSign->name(), ComplexSign<T>},
-                          {prim::kPrimLog->name(), ComplexLog<T>},
-                          {prim::kPrimExp->name(), ComplexExp<T>},
-                          {prim::kPrimAsin->name(), Asin<T>}};
-  const auto func_pair = arithmeticSelfFuncMap.find(kernel_name_);
-  if (arithmeticSelfFuncMap.find(kernel_name_) == arithmeticSelfFuncMap.end()) {
-    MS_LOG(EXCEPTION) << "For 'ArithmeticSelf', it does not support " << kernel_name_ << " with complex as input. ";
-  }
-  func_pair->second(this, input, output, lens);
-}
-
-void ArithmeticSelfCpuKernelFunc::LaunchKernelFloat16(const std::vector<AddressPtr> &inputs,
-                                                      const std::vector<AddressPtr> &outputs) {
-  const auto *input = static_cast<float16 *>(inputs[0]->addr);
-  auto *output = static_cast<float16 *>(outputs[0]->addr);
-  const size_t lens = outputs[0]->size / sizeof(float16);
-  static const std::unordered_map<
-    std::string, std::function<void(ArithmeticSelfCpuKernelFunc *, const float16 *, float16 *, size_t)>>
-    arithmeticSelfFuncMap{{prim::kPrimNeg->name(), Neg<float16>},     {prim::kPrimAcosh->name(), Acosh<float16>},
-                          {prim::kPrimSin->name(), Sin<float16>},     {prim::kPrimCos->name(), Cos<float16>},
-                          {prim::kPrimAsin->name(), Asin<float16>},   {prim::kPrimACos->name(), ACos<float16>},
-                          {prim::kPrimSinh->name(), Sinh<float16>},   {prim::kPrimCosh->name(), Cosh<float16>},
-                          {prim::kPrimAsinh->name(), Asinh<float16>}, {prim::kPrimErfc->name(), Erfc<float16>},
-                          {prim::kPrimRsqrt->name(), Rsqrt<float16>}, {prim::kPrimErf->name(), Erf<float16>},
-                          {prim::kPrimSign->name(), Sign<float16>},   {prim::kPrimRint->name(), Rint<float16>},
-                          {prim::kPrimAtan->name(), Atan<float16>}};
-  const auto func_pair = arithmeticSelfFuncMap.find(kernel_name_);
-  if (arithmeticSelfFuncMap.find(kernel_name_) == arithmeticSelfFuncMap.end()) {
-    MS_LOG(EXCEPTION) << "For 'ArithmeticSelf', it does not support " << kernel_name_ << " with float16 as input. ";
-  }
-  func_pair->second(this, input, output, lens);
-}
-
-// MKLDNN Sqrt
-class SqrtMKLKernelFunc : public CpuKernelFunc, private EltWiseCpuKernelMod {
- public:
-  SqrtMKLKernelFunc() : EltWiseCpuKernelMod(kSqrt) {}
-  ~SqrtMKLKernelFunc() override = default;
-
-  void InitFunc(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
-                const std::vector<KernelTensorPtr> &outputs) override {
-    if (!EltWiseCpuKernelMod::Init(base_operator, inputs, outputs)) {
-      MS_LOG(EXCEPTION) << "For 'Sqrt', init failed.";
-    }
-  }
-
-  int Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
-             const std::vector<KernelTensorPtr> &outputs,
-             const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost) override {
-    // The Resize of EltWiseCpuKernelMod must be called here.
-    return EltWiseCpuKernelMod::Resize(base_operator, inputs, outputs, inputsOnHost);
-  }
-
-  bool RunFunc(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
-               const std::vector<AddressPtr> &outputs) override {
-    return EltWiseCpuKernelMod::Launch(inputs, workspace, outputs);
-  }
-};
-
-// MKLDNN Log
-class LogMKLKernelFunc : public CpuKernelFunc, private EltWiseCpuKernelMod {
- public:
-  LogMKLKernelFunc() : EltWiseCpuKernelMod(kLog) {}
-  ~LogMKLKernelFunc() override = default;
-  void InitFunc(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
-                const std::vector<KernelTensorPtr> &outputs) override {
-    if (!EltWiseCpuKernelMod::Init(base_operator, inputs, outputs)) {
-      MS_LOG(EXCEPTION) << "For 'Log', init failed.";
-    }
-  }
-
-  int Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
-             const std::vector<KernelTensorPtr> &outputs,
-             const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost) override {
-    // The Resize of EltWiseCpuKernelMod must be called here.
-    return EltWiseCpuKernelMod::Resize(base_operator, inputs, outputs, inputsOnHost);
-  }
-
-  bool RunFunc(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
-               const std::vector<AddressPtr> &outputs) override {
-    return EltWiseCpuKernelMod::Launch(inputs, workspace, outputs);
-  }
-};
-
-// MKLDNN Exp
-class ExpMKLKernelFunc : public CpuKernelFunc, private EltWiseCpuKernelMod {
- public:
-  ExpMKLKernelFunc() : EltWiseCpuKernelMod(kExp) {}
-  ~ExpMKLKernelFunc() override = default;
-  void InitFunc(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
-                const std::vector<KernelTensorPtr> &outputs) override {
-    if (!EltWiseCpuKernelMod::Init(base_operator, inputs, outputs)) {
-      MS_LOG(EXCEPTION) << "For 'Exp', init failed.";
-    }
-  }
-
-  int Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
-             const std::vector<KernelTensorPtr> &outputs,
-             const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost) override {
-    // The Resize of EltWiseCpuKernelMod must be called here.
-    return EltWiseCpuKernelMod::Resize(base_operator, inputs, outputs, inputsOnHost);
-  }
-
-  bool RunFunc(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
-               const std::vector<AddressPtr> &outputs) override {
-    return EltWiseCpuKernelMod::Launch(inputs, workspace, outputs);
-  }
-};
-
-// MKLDNN Tanh
-class TanhMKLKernelFunc : public CpuKernelFunc, private EltWiseCpuKernelMod {
- public:
-  TanhMKLKernelFunc() : EltWiseCpuKernelMod(kTanh) {}
-  ~TanhMKLKernelFunc() override = default;
-
-  void InitFunc(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
-                const std::vector<KernelTensorPtr> &outputs) override {
-    if (!EltWiseCpuKernelMod::Init(base_operator, inputs, outputs)) {
-      MS_LOG(EXCEPTION) << "For 'Tanh', init failed.";
-    }
-  }
-
-  int Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
-             const std::vector<KernelTensorPtr> &outputs,
-             const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost) override {
-    // The Resize of EltWiseCpuKernelMod must be called here.
-    return EltWiseCpuKernelMod::Resize(base_operator, inputs, outputs, inputsOnHost);
-  }
-
-  bool RunFunc(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
-               const std::vector<AddressPtr> &outputs) override {
-    return EltWiseCpuKernelMod::Launch(inputs, workspace, outputs);
-  }
-};
-
-std::shared_ptr<CpuKernelFunc> CreateArithSelfFunc() { return std::make_shared<ArithmeticSelfCpuKernelFunc>(); }
-using ArithFuncCreator = std::function<std::shared_ptr<CpuKernelFunc>()>;
-static std::map<std::string, std::vector<std::pair<KernelAttr, ArithFuncCreator>>> arith_kernel_attr_list_map = {
-  {kRsqrt,
-   {{KernelAttr().AddInputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeFloat16), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeComplex64).AddOutputAttr(kNumberTypeComplex64), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeComplex128).AddOutputAttr(kNumberTypeComplex128), CreateArithSelfFunc}}},
-  {kSquare,
-   {{KernelAttr().AddInputAttr(kNumberTypeInt8).AddOutputAttr(kNumberTypeInt8), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeUInt8).AddOutputAttr(kNumberTypeUInt8), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeInt16).AddOutputAttr(kNumberTypeInt16), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeUInt16).AddOutputAttr(kNumberTypeUInt16), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt32), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeUInt32).AddOutputAttr(kNumberTypeUInt32), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeInt64), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeUInt64).AddOutputAttr(kNumberTypeUInt64), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeComplex64).AddOutputAttr(kNumberTypeComplex64), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeComplex128).AddOutputAttr(kNumberTypeComplex128), CreateArithSelfFunc}}},
-  {kNeg,
-   {{KernelAttr().AddInputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeFloat16), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeInt8).AddOutputAttr(kNumberTypeInt8), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeInt16).AddOutputAttr(kNumberTypeInt16), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt32), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeInt64), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeComplex64).AddOutputAttr(kNumberTypeComplex64), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeComplex128).AddOutputAttr(kNumberTypeComplex128), CreateArithSelfFunc}}},
-  {kSign,
-   {{KernelAttr().AddInputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeFloat16), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt32), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeInt64), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeComplex64).AddOutputAttr(kNumberTypeComplex64), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeComplex128).AddOutputAttr(kNumberTypeComplex128), CreateArithSelfFunc}}},
-  {kFloor,
-   {{KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64), CreateArithSelfFunc}}},
-  {kRint,
-   {{KernelAttr().AddInputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeFloat16), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64), CreateArithSelfFunc}}},
-  {kRound,
-   {{KernelAttr().AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt32), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeInt64), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64), CreateArithSelfFunc}}},
-  {kReciprocal,
-   {{KernelAttr().AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt32), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeInt64), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeComplex64).AddOutputAttr(kNumberTypeComplex64), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeComplex128).AddOutputAttr(kNumberTypeComplex128), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64), CreateArithSelfFunc}}},
-  {kInv,
-   {{KernelAttr().AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt32), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeInt64), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeComplex64).AddOutputAttr(kNumberTypeComplex64), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeComplex128).AddOutputAttr(kNumberTypeComplex128), CreateArithSelfFunc}}},
-  {kInvert,
-   {{KernelAttr().AddInputAttr(kNumberTypeInt8).AddOutputAttr(kNumberTypeInt8), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeUInt8).AddOutputAttr(kNumberTypeUInt8), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeInt16).AddOutputAttr(kNumberTypeInt16), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeUInt16).AddOutputAttr(kNumberTypeUInt16), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt32), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeUInt32).AddOutputAttr(kNumberTypeUInt32), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeInt64), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeUInt64).AddOutputAttr(kNumberTypeUInt64), CreateArithSelfFunc}}},
-  {kGeLU,
-   {{KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64), CreateArithSelfFunc}}},
-  {kLogicalNot, {{KernelAttr().AddInputAttr(kNumberTypeBool).AddOutputAttr(kNumberTypeBool), CreateArithSelfFunc}}},
-  {kAsin,
-   {{KernelAttr().AddInputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeFloat16), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeComplex64).AddOutputAttr(kNumberTypeComplex64), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeComplex128).AddOutputAttr(kNumberTypeComplex128), CreateArithSelfFunc}}},
-  {kACos,
-   {{KernelAttr().AddInputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeFloat16), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeComplex64).AddOutputAttr(kNumberTypeComplex64), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeComplex128).AddOutputAttr(kNumberTypeComplex128), CreateArithSelfFunc}}},
-  {kAtan,
-   {{KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeFloat16), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeComplex64).AddOutputAttr(kNumberTypeComplex64), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeComplex128).AddOutputAttr(kNumberTypeComplex128), CreateArithSelfFunc}}},
-  {kSin,
-   {{KernelAttr().AddInputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeFloat16), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeComplex64).AddOutputAttr(kNumberTypeComplex64), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeComplex128).AddOutputAttr(kNumberTypeComplex128), CreateArithSelfFunc}}},
-  {kCos,
-   {{KernelAttr().AddInputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeFloat16), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeComplex64).AddOutputAttr(kNumberTypeComplex64), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeComplex128).AddOutputAttr(kNumberTypeComplex128), CreateArithSelfFunc}}},
-  {kTan,
-   {{KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeComplex64).AddOutputAttr(kNumberTypeComplex64), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeComplex128).AddOutputAttr(kNumberTypeComplex128), CreateArithSelfFunc}}},
-  {kSinh,
-   {{KernelAttr().AddInputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeFloat16), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeComplex64).AddOutputAttr(kNumberTypeComplex64), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeComplex128).AddOutputAttr(kNumberTypeComplex128), CreateArithSelfFunc}}},
-  {kCosh,
-   {{KernelAttr().AddInputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeFloat16), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeComplex64).AddOutputAttr(kNumberTypeComplex64), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeComplex128).AddOutputAttr(kNumberTypeComplex128), CreateArithSelfFunc}}},
-  {kTanh,
-   {{KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32),
-     []() { return std::make_shared<TanhMKLKernelFunc>(); }},
-    {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeComplex64).AddOutputAttr(kNumberTypeComplex64), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeComplex128).AddOutputAttr(kNumberTypeComplex128), CreateArithSelfFunc}}},
-  {kAsinh,
-   {{KernelAttr().AddInputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeFloat16), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeComplex64).AddOutputAttr(kNumberTypeComplex64), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeComplex128).AddOutputAttr(kNumberTypeComplex128), CreateArithSelfFunc}}},
-  {kAcosh,
-   {{KernelAttr().AddInputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeFloat16), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeComplex64).AddOutputAttr(kNumberTypeComplex64), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeComplex128).AddOutputAttr(kNumberTypeComplex128), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64), CreateArithSelfFunc}}},
-  {kAtanh,
-   {{KernelAttr().AddInputAttr(kNumberTypeComplex64).AddOutputAttr(kNumberTypeComplex64), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeComplex128).AddOutputAttr(kNumberTypeComplex128), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64), CreateArithSelfFunc}}},
-  {kAbs,
-   {{KernelAttr().AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt32), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeInt64), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64), CreateArithSelfFunc}}},
-  {kSqrt,
-   {{KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32),
-     []() { return std::make_shared<SqrtMKLKernelFunc>(); }},
-    {KernelAttr().AddInputAttr(kNumberTypeComplex64).AddOutputAttr(kNumberTypeComplex64), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeComplex128).AddOutputAttr(kNumberTypeComplex128), CreateArithSelfFunc}}},
-  {kLog,
-   {{KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeComplex64).AddOutputAttr(kNumberTypeComplex64), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeComplex128).AddOutputAttr(kNumberTypeComplex128), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32),
-     []() { return std::make_shared<LogMKLKernelFunc>(); }}}},
-  {kErf,
-   {{KernelAttr().AddInputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeFloat16), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64), CreateArithSelfFunc}}},
-  {kErfc,
-   {{KernelAttr().AddInputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeFloat16), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64), CreateArithSelfFunc}}},
-  {kSoftsign,
-   {{KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32), CreateArithSelfFunc}}},
-  {kReLU,
-   {{KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeInt64), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt32), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeInt16).AddOutputAttr(kNumberTypeInt16), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeInt8).AddOutputAttr(kNumberTypeInt8), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeUInt8).AddOutputAttr(kNumberTypeUInt8), CreateArithSelfFunc}}},
-  {kExp,
-   {{KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeComplex64).AddOutputAttr(kNumberTypeComplex64), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeComplex128).AddOutputAttr(kNumberTypeComplex128), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32),
-     []() { return std::make_shared<ExpMKLKernelFunc>(); }}}}};
-}  // namespace
+static std::map<std::string, std::vector<std::pair<KernelAttr, ArithmeticSelfCpuKernelFunc::ArithmeticSelfFunc>>>
+  arith_kernel_attr_list_map_ = {
+    {kRsqrt,
+     {{KernelAttr().AddInputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeFloat16), Rsqrt<float16, complex16>},
+      {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32), Rsqrt<float, float>},
+      {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64), Rsqrt<double, double>},
+      {KernelAttr().AddInputAttr(kNumberTypeComplex64).AddOutputAttr(kNumberTypeComplex64),
+       Rsqrt<complex64, complex64>},
+      {KernelAttr().AddInputAttr(kNumberTypeComplex128).AddOutputAttr(kNumberTypeComplex128),
+       Rsqrt<complex128, complex128>}}},
+    {kSquare,
+     {{KernelAttr().AddInputAttr(kNumberTypeInt8).AddOutputAttr(kNumberTypeInt8), Square<int8_t, int8_t>},
+      {KernelAttr().AddInputAttr(kNumberTypeUInt8).AddOutputAttr(kNumberTypeUInt8), Square<uint8_t, uint8_t>},
+      {KernelAttr().AddInputAttr(kNumberTypeInt16).AddOutputAttr(kNumberTypeInt16), Square<int16_t, int16_t>},
+      {KernelAttr().AddInputAttr(kNumberTypeUInt16).AddOutputAttr(kNumberTypeUInt16), Square<uint16_t, uint16_t>},
+      {KernelAttr().AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt32), Square<int, int>},
+      {KernelAttr().AddInputAttr(kNumberTypeUInt32).AddOutputAttr(kNumberTypeUInt32), Square<uint32_t, uint32_t>},
+      {KernelAttr().AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeInt64), Square<int64_t, int64_t>},
+      {KernelAttr().AddInputAttr(kNumberTypeUInt64).AddOutputAttr(kNumberTypeUInt64), Square<uint64_t, uint64_t>},
+      {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32), Square<float, float>},
+      {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64), Square<double, double>},
+      {KernelAttr().AddInputAttr(kNumberTypeComplex64).AddOutputAttr(kNumberTypeComplex64),
+       Square<complex64, complex64>},
+      {KernelAttr().AddInputAttr(kNumberTypeComplex128).AddOutputAttr(kNumberTypeComplex128),
+       Square<complex128, complex128>}}},
+    {kNeg,
+     {{KernelAttr().AddInputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeFloat16), Neg<float16, complex16>},
+      {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32), Neg<float, float>},
+      {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64), Neg<double, double>},
+      {KernelAttr().AddInputAttr(kNumberTypeInt8).AddOutputAttr(kNumberTypeInt8), Neg<int8_t, int8_t>},
+      {KernelAttr().AddInputAttr(kNumberTypeInt16).AddOutputAttr(kNumberTypeInt16), Neg<int16_t, int16_t>},
+      {KernelAttr().AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt32), Neg<int, int>},
+      {KernelAttr().AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeInt64), Neg<int64_t, int64_t>},
+      {KernelAttr().AddInputAttr(kNumberTypeComplex64).AddOutputAttr(kNumberTypeComplex64), Neg<complex64, complex64>},
+      {KernelAttr().AddInputAttr(kNumberTypeComplex128).AddOutputAttr(kNumberTypeComplex128),
+       Neg<complex128, complex128>}}},
+    {kSign,
+     {{KernelAttr().AddInputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeFloat16), Sign<float16, complex16>},
+      {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32), Sign<float, float>},
+      {KernelAttr().AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt32), Sign<int, int>},
+      {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64), Sign<double, double>},
+      {KernelAttr().AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeInt64), Sign<int64_t, int64_t>},
+      {KernelAttr().AddInputAttr(kNumberTypeComplex64).AddOutputAttr(kNumberTypeComplex64), Sign<complex64, complex64>},
+      {KernelAttr().AddInputAttr(kNumberTypeComplex128).AddOutputAttr(kNumberTypeComplex128),
+       Sign<complex128, complex128>}}},
+    {kFloor,
+     {{KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32), Floor<float, float>},
+      {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64), Floor<double, double>}}},
+    {kRint,
+     {{KernelAttr().AddInputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeFloat16), Rint<float16, complex16>},
+      {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32), Rint<float, float>},
+      {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64), Rint<double, double>}}},
+    {kRound,
+     {{KernelAttr().AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt32), Round<int, int>},
+      {KernelAttr().AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeInt64), Round<int64_t, int64_t>},
+      {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32), Round<float, float>},
+      {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64), Round<double, double>}}},
+    {kReciprocal,
+     {{KernelAttr().AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt32), Reciprocal<int, int>},
+      {KernelAttr().AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeInt64), Reciprocal<int64_t, int64_t>},
+      {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32), Reciprocal<float, float>},
+      {KernelAttr().AddInputAttr(kNumberTypeComplex64).AddOutputAttr(kNumberTypeComplex64),
+       Reciprocal<complex64, complex64>},
+      {KernelAttr().AddInputAttr(kNumberTypeComplex128).AddOutputAttr(kNumberTypeComplex128),
+       Reciprocal<complex128, complex128>},
+      {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64), Reciprocal<double, double>}}},
+    {kInv,
+     {{KernelAttr().AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt32), Inv<int, int>},
+      {KernelAttr().AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeInt64), Inv<int64_t, int64_t>},
+      {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32), Inv<float, float>},
+      {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64), Inv<double, double>},
+      {KernelAttr().AddInputAttr(kNumberTypeComplex64).AddOutputAttr(kNumberTypeComplex64), Inv<complex64, complex64>},
+      {KernelAttr().AddInputAttr(kNumberTypeComplex128).AddOutputAttr(kNumberTypeComplex128),
+       Inv<complex128, complex128>}}},
+    {kInvert,
+     {{KernelAttr().AddInputAttr(kNumberTypeInt8).AddOutputAttr(kNumberTypeInt8), Invert<int8_t, int8_t>},
+      {KernelAttr().AddInputAttr(kNumberTypeUInt8).AddOutputAttr(kNumberTypeUInt8), Invert<uint8_t, uint8_t>},
+      {KernelAttr().AddInputAttr(kNumberTypeInt16).AddOutputAttr(kNumberTypeInt16), Invert<int16_t, int16_t>},
+      {KernelAttr().AddInputAttr(kNumberTypeUInt16).AddOutputAttr(kNumberTypeUInt16), Invert<uint16_t, uint16_t>},
+      {KernelAttr().AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt32), Invert<int, int>},
+      {KernelAttr().AddInputAttr(kNumberTypeUInt32).AddOutputAttr(kNumberTypeUInt32), Invert<uint32_t, uint32_t>},
+      {KernelAttr().AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeInt64), Invert<int64_t, int64_t>},
+      {KernelAttr().AddInputAttr(kNumberTypeUInt64).AddOutputAttr(kNumberTypeUInt64), Invert<uint64_t, uint64_t>}}},
+    {kGeLU,
+     {{KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32), GeLU<float, float>},
+      {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64), GeLU<double, double>}}},
+    {kLogicalNot,
+     {{KernelAttr().AddInputAttr(kNumberTypeBool).AddOutputAttr(kNumberTypeBool), LogicalNot<bool, bool>}}},
+    {kAsin,
+     {{KernelAttr().AddInputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeFloat16), Asin<float16, complex16>},
+      {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32), Asin<float, float>},
+      {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64), Asin<double, double>},
+      {KernelAttr().AddInputAttr(kNumberTypeComplex64).AddOutputAttr(kNumberTypeComplex64), Asin<complex64, complex64>},
+      {KernelAttr().AddInputAttr(kNumberTypeComplex128).AddOutputAttr(kNumberTypeComplex128),
+       Asin<complex128, complex128>}}},
+    {kACos,
+     {{KernelAttr().AddInputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeFloat16), ACos<float16, complex16>},
+      {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32), ACos<float, float>},
+      {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64), ACos<double, double>},
+      {KernelAttr().AddInputAttr(kNumberTypeComplex64).AddOutputAttr(kNumberTypeComplex64), ACos<complex64, complex64>},
+      {KernelAttr().AddInputAttr(kNumberTypeComplex128).AddOutputAttr(kNumberTypeComplex128),
+       ACos<complex128, complex128>}}},
+    {kAtan,
+     {{KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32), Atan<float, float>},
+      {KernelAttr().AddInputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeFloat16), Atan<float16, complex16>},
+      {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64), Atan<double, double>},
+      {KernelAttr().AddInputAttr(kNumberTypeComplex64).AddOutputAttr(kNumberTypeComplex64), Atan<complex64, complex64>},
+      {KernelAttr().AddInputAttr(kNumberTypeComplex128).AddOutputAttr(kNumberTypeComplex128),
+       Atan<complex128, complex128>}}},
+    {kSin,
+     {{KernelAttr().AddInputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeFloat16), Sin<float16, complex16>},
+      {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32), Sin<float, float>},
+      {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64), Sin<double, double>},
+      {KernelAttr().AddInputAttr(kNumberTypeComplex64).AddOutputAttr(kNumberTypeComplex64), Sin<complex64, complex64>},
+      {KernelAttr().AddInputAttr(kNumberTypeComplex128).AddOutputAttr(kNumberTypeComplex128),
+       Sin<complex128, complex128>}}},
+    {kCos,
+     {{KernelAttr().AddInputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeFloat16), Cos<float16, complex16>},
+      {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32), Cos<float, float>},
+      {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64), Cos<double, double>},
+      {KernelAttr().AddInputAttr(kNumberTypeComplex64).AddOutputAttr(kNumberTypeComplex64), Cos<complex64, complex64>},
+      {KernelAttr().AddInputAttr(kNumberTypeComplex128).AddOutputAttr(kNumberTypeComplex128),
+       Cos<complex128, complex128>}}},
+    {kTan,
+     {{KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32), Tan<float, float>},
+      {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64), Tan<double, double>},
+      {KernelAttr().AddInputAttr(kNumberTypeBool).AddOutputAttr(kNumberTypeFloat32), Tan<bool, float>},
+      {KernelAttr().AddInputAttr(kNumberTypeInt8).AddOutputAttr(kNumberTypeFloat32), Tan<int8_t, float>},
+      {KernelAttr().AddInputAttr(kNumberTypeUInt8).AddOutputAttr(kNumberTypeFloat32), Tan<uint8_t, float>},
+      {KernelAttr().AddInputAttr(kNumberTypeInt16).AddOutputAttr(kNumberTypeFloat32), Tan<int16_t, float>},
+      {KernelAttr().AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeFloat32), Tan<int, float>},
+      {KernelAttr().AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeFloat32), Tan<int64_t, double>},
+      {KernelAttr().AddInputAttr(kNumberTypeComplex64).AddOutputAttr(kNumberTypeComplex64), Tan<complex64, complex64>},
+      {KernelAttr().AddInputAttr(kNumberTypeComplex128).AddOutputAttr(kNumberTypeComplex128),
+       Tan<complex128, complex128>}}},
+    {kSinh,
+     {{KernelAttr().AddInputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeFloat16), Sinh<float16, complex16>},
+      {KernelAttr().AddInputAttr(kNumberTypeBool).AddOutputAttr(kNumberTypeFloat32), Sinh<bool, float>},
+      {KernelAttr().AddInputAttr(kNumberTypeInt8).AddOutputAttr(kNumberTypeFloat32), Sinh<int8_t, float>},
+      {KernelAttr().AddInputAttr(kNumberTypeUInt8).AddOutputAttr(kNumberTypeFloat32), Sinh<uint8_t, float>},
+      {KernelAttr().AddInputAttr(kNumberTypeInt16).AddOutputAttr(kNumberTypeFloat32), Sinh<int16_t, float>},
+      {KernelAttr().AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeFloat32), Sinh<int, float>},
+      {KernelAttr().AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeFloat32), Sinh<int64_t, double>},
+      {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32), Sinh<float, float>},
+      {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64), Sinh<double, double>},
+      {KernelAttr().AddInputAttr(kNumberTypeComplex64).AddOutputAttr(kNumberTypeComplex64), Sinh<complex64, complex64>},
+      {KernelAttr().AddInputAttr(kNumberTypeComplex128).AddOutputAttr(kNumberTypeComplex128),
+       Sinh<complex128, complex128>}}},
+    {kCosh,
+     {{KernelAttr().AddInputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeFloat16), Cosh<float16, complex16>},
+      {KernelAttr().AddInputAttr(kNumberTypeBool).AddOutputAttr(kNumberTypeFloat32), Cosh<bool, float>},
+      {KernelAttr().AddInputAttr(kNumberTypeInt8).AddOutputAttr(kNumberTypeFloat32), Cosh<int8_t, float>},
+      {KernelAttr().AddInputAttr(kNumberTypeUInt8).AddOutputAttr(kNumberTypeFloat32), Cosh<uint8_t, float>},
+      {KernelAttr().AddInputAttr(kNumberTypeInt16).AddOutputAttr(kNumberTypeFloat32), Cosh<int16_t, float>},
+      {KernelAttr().AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeFloat32), Cosh<int, float>},
+      {KernelAttr().AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeFloat32), Cosh<int64_t, double>},
+      {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32), Cosh<float, float>},
+      {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64), Cosh<double, double>},
+      {KernelAttr().AddInputAttr(kNumberTypeComplex64).AddOutputAttr(kNumberTypeComplex64), Cosh<complex64, complex64>},
+      {KernelAttr().AddInputAttr(kNumberTypeComplex128).AddOutputAttr(kNumberTypeComplex128),
+       Cosh<complex128, complex128>}}},
+    {kTanh,
+     {{KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32), Tanh<float, float>},
+      {KernelAttr().AddInputAttr(kNumberTypeBool).AddOutputAttr(kNumberTypeFloat32), Tanh<bool, float>},
+      {KernelAttr().AddInputAttr(kNumberTypeInt8).AddOutputAttr(kNumberTypeFloat32), Tanh<int8_t, float>},
+      {KernelAttr().AddInputAttr(kNumberTypeUInt8).AddOutputAttr(kNumberTypeFloat32), Tanh<uint8_t, float>},
+      {KernelAttr().AddInputAttr(kNumberTypeInt16).AddOutputAttr(kNumberTypeFloat32), Tanh<int16_t, float>},
+      {KernelAttr().AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeFloat32), Tanh<int, float>},
+      {KernelAttr().AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeFloat32), Tanh<int64_t, double>},
+      {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64), Tanh<double, double>},
+      {KernelAttr().AddInputAttr(kNumberTypeComplex64).AddOutputAttr(kNumberTypeComplex64), Tanh<complex64, complex64>},
+      {KernelAttr().AddInputAttr(kNumberTypeComplex128).AddOutputAttr(kNumberTypeComplex128),
+       Tanh<complex128, complex128>}}},
+    {kAsinh,
+     {{KernelAttr().AddInputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeFloat16), Asinh<float16, complex16>},
+      {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32), Asinh<float, float>},
+      {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64), Asinh<double, double>},
+      {KernelAttr().AddInputAttr(kNumberTypeComplex64).AddOutputAttr(kNumberTypeComplex64),
+       Asinh<complex64, complex64>},
+      {KernelAttr().AddInputAttr(kNumberTypeComplex128).AddOutputAttr(kNumberTypeComplex128),
+       Asinh<complex128, complex128>}}},
+    {kAcosh,
+     {{KernelAttr().AddInputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeFloat16), Acosh<float16, complex16>},
+      {KernelAttr().AddInputAttr(kNumberTypeComplex64).AddOutputAttr(kNumberTypeComplex64),
+       Acosh<complex64, complex64>},
+      {KernelAttr().AddInputAttr(kNumberTypeComplex128).AddOutputAttr(kNumberTypeComplex128),
+       Acosh<complex128, complex128>},
+      {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32), Acosh<float, float>},
+      {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64), Acosh<double, double>}}},
+    {kAtanh,
+     {{KernelAttr().AddInputAttr(kNumberTypeComplex64).AddOutputAttr(kNumberTypeComplex64),
+       Atanh<complex64, complex64>},
+      {KernelAttr().AddInputAttr(kNumberTypeComplex128).AddOutputAttr(kNumberTypeComplex128),
+       Atanh<complex128, complex128>},
+      {KernelAttr().AddInputAttr(kNumberTypeBool).AddOutputAttr(kNumberTypeFloat32), Atanh<bool, float>},
+      {KernelAttr().AddInputAttr(kNumberTypeInt8).AddOutputAttr(kNumberTypeFloat32), Atanh<int8_t, float>},
+      {KernelAttr().AddInputAttr(kNumberTypeUInt8).AddOutputAttr(kNumberTypeFloat32), Atanh<uint8_t, float>},
+      {KernelAttr().AddInputAttr(kNumberTypeInt16).AddOutputAttr(kNumberTypeFloat32), Atanh<int16_t, float>},
+      {KernelAttr().AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeFloat32), Atanh<int, float>},
+      {KernelAttr().AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeFloat32), Atanh<int64_t, double>},
+      {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32), Atanh<float, float>},
+      {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64), Atanh<double, double>}}},
+    {kAbs,
+     {{KernelAttr().AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt32), Abs<int, int>},
+      {KernelAttr().AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeInt64), Abs<int64_t, int64_t>},
+      {KernelAttr().AddInputAttr(kNumberTypeInt8).AddOutputAttr(kNumberTypeInt8), Abs<int8_t, int8_t>},
+      {KernelAttr().AddInputAttr(kNumberTypeInt16).AddOutputAttr(kNumberTypeInt16), Abs<int16_t, int16_t>},
+      {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32), Abs<float, float>},
+      {KernelAttr().AddInputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeFloat16), Abs<float16, complex16>},
+      {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64), Abs<double, double>}}},
+    {kSqrt,
+     {{KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64), Sqrt<double, double>},
+      {KernelAttr().AddInputAttr(kNumberTypeBool).AddOutputAttr(kNumberTypeFloat32), Sqrt<bool, float>},
+      {KernelAttr().AddInputAttr(kNumberTypeInt8).AddOutputAttr(kNumberTypeFloat32), Sqrt<int8_t, float>},
+      {KernelAttr().AddInputAttr(kNumberTypeUInt8).AddOutputAttr(kNumberTypeFloat32), Sqrt<uint8_t, float>},
+      {KernelAttr().AddInputAttr(kNumberTypeInt16).AddOutputAttr(kNumberTypeFloat32), Sqrt<int16_t, float>},
+      {KernelAttr().AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeFloat32), Sqrt<int, float>},
+      {KernelAttr().AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeFloat32), Sqrt<int64_t, double>},
+      {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32), Sqrt<float, float>},
+      {KernelAttr().AddInputAttr(kNumberTypeComplex64).AddOutputAttr(kNumberTypeComplex64), Sqrt<complex64, complex64>},
+      {KernelAttr().AddInputAttr(kNumberTypeComplex128).AddOutputAttr(kNumberTypeComplex128),
+       Sqrt<complex128, complex128>}}},
+    {kLog,
+     {{KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64), Log<double, double>},
+      {KernelAttr().AddInputAttr(kNumberTypeComplex64).AddOutputAttr(kNumberTypeComplex64), Log<complex64, complex64>},
+      {KernelAttr().AddInputAttr(kNumberTypeComplex128).AddOutputAttr(kNumberTypeComplex128),
+       Log<complex128, complex128>},
+      {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32), Log<float, float>}}},
+    {kErf,
+     {{KernelAttr().AddInputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeFloat16), Erf<float16, complex16>},
+      {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32), Erf<float, float>},
+      {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64), Erf<double, double>}}},
+    {kErfc,
+     {{KernelAttr().AddInputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeFloat16), Erfc<float16, complex16>},
+      {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32), Erfc<float, float>},
+      {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64), Erfc<double, double>}}},
+    {kSoftsign,
+     {{KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64), Softsign<double, double>},
+      {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32), Softsign<float, float>}}},
+    {kReLU,
+     {{KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64), ReLU<double, double>},
+      {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32), ReLU<float, float>},
+      {KernelAttr().AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeInt64), ReLU<int64_t, int64_t>},
+      {KernelAttr().AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt32), ReLU<int, int>},
+      {KernelAttr().AddInputAttr(kNumberTypeInt16).AddOutputAttr(kNumberTypeInt16), ReLU<int16_t, int16_t>},
+      {KernelAttr().AddInputAttr(kNumberTypeInt8).AddOutputAttr(kNumberTypeInt8), ReLU<int8_t, int8_t>},
+      {KernelAttr().AddInputAttr(kNumberTypeUInt8).AddOutputAttr(kNumberTypeUInt8), ReLU<uint8_t, uint8_t>}}},
+    {kExp,
+     {{KernelAttr().AddInputAttr(kNumberTypeBool).AddOutputAttr(kNumberTypeFloat32), Exp<bool, float>},
+      {KernelAttr().AddInputAttr(kNumberTypeInt8).AddOutputAttr(kNumberTypeFloat32), Exp<int8_t, float>},
+      {KernelAttr().AddInputAttr(kNumberTypeUInt8).AddOutputAttr(kNumberTypeFloat32), Exp<uint8_t, float>},
+      {KernelAttr().AddInputAttr(kNumberTypeInt16).AddOutputAttr(kNumberTypeFloat32), Exp<int16_t, float>},
+      {KernelAttr().AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeFloat32), Exp<int, float>},
+      {KernelAttr().AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeFloat32), Exp<int64_t, double>},
+      {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64), Exp<double, double>},
+      {KernelAttr().AddInputAttr(kNumberTypeComplex64).AddOutputAttr(kNumberTypeComplex64), Exp<complex64, complex64>},
+      {KernelAttr().AddInputAttr(kNumberTypeComplex128).AddOutputAttr(kNumberTypeComplex128),
+       Exp<complex128, complex128>},
+      {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32), Exp<float, float>}}}};
 
 bool ArithmeticSelfCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
                                       const std::vector<KernelTensorPtr> &outputs) {
