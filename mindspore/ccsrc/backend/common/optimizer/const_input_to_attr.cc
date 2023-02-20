@@ -82,7 +82,6 @@ ConstInputToAttrInfoRegistry::ConstInputToAttrInfoRegistry() {
   Register(kEyeOpName, {0, 1, 2});
   Register(kStridedSliceGradOpName, {1, 2, 3, 4});
   Register(kTensorCopySlicesOpName, {2, 3, 4});
-  Register(kFlattenGradOpName, {1});
   Register(kExpandDimsOpName, {1});
   Register(kSplitOpName, {0});
   Register(kErfOpName, {1});

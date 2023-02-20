@@ -381,7 +381,7 @@ enum PrimType {
   PrimType_FftImag = 60,
   PrimType_Flatten = 61,
   PrimType_FlattenGrad = 62,
-  PrimType_Floor = 63,
+  PrimType_Floor = 63,  // Unused any more.
   PrimType_FloorDiv = 64,
   PrimType_FloorMod = 65,
   PrimType_Fill = 66,

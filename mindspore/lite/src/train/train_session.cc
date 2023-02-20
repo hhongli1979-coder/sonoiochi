@@ -1364,8 +1364,8 @@ std::set<schema::PrimitiveType> inPlaceSupportedKernels = {
   mindspore::schema::PrimitiveType_FloorDiv,   mindspore::schema::PrimitiveType_FloorMod,
   mindspore::schema::PrimitiveType_Eltwise,    mindspore::schema::PrimitiveType_SquaredDifference,
   mindspore::schema::PrimitiveType_ExpandDims, mindspore::schema::PrimitiveType_Cast,
-  mindspore::schema::PrimitiveType_Flatten,    mindspore::schema::PrimitiveType_FlattenGrad,
-  mindspore::schema::PrimitiveType_Squeeze,    mindspore::schema::PrimitiveType_Unsqueeze};
+  mindspore::schema::PrimitiveType_Flatten,    mindspore::schema::PrimitiveType_Squeeze,
+  mindspore::schema::PrimitiveType_Unsqueeze};
 
 bool TrainSession::IsInPlaceKernel(kernel::KernelExec *kernel) {
   if (inPlaceSupportedKernels.find(kernel->type()) != inPlaceSupportedKernels.end() &&

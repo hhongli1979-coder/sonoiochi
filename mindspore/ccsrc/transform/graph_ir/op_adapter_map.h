@@ -58,7 +58,6 @@ constexpr const char kNameGreaterEqual[] = "GreaterEqual";
 constexpr const char kNameApproximateEqual[] = "ApproximateEqual";
 constexpr const char kNameEqual[] = "Equal";
 constexpr const char kNameNotEqual[] = "NotEqual";
-constexpr const char kNameFlattenGrad[] = "FlattenGrad";
 constexpr const char kNameConvolution[] = "Convolution";
 constexpr const char kNameMaxPool3D[] = "MaxPool3D";
 constexpr const char kNameMaxPool3DGrad[] = "MaxPool3DGrad";

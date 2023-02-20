@@ -26,7 +26,6 @@ template <typename T>
 using Complex = mindspore::utils::Complex<T>;
 constexpr auto kReshape = "Reshape";
 constexpr auto kFlatten = "Flatten";
-constexpr auto kFlattenGrad = "FlattenGrad";
 constexpr auto kExpandDims = "ExpandDims";
 constexpr auto kSqueeze = "Squeeze";
 }  // namespace
@@ -121,8 +120,9 @@ std::vector<KernelAttr> MemcpyGpuKernelMod::GetOpSupport() {
       .AddOutputAttr(kNumberTypeComplex128)};
 
   static std::map<std::string, std::vector<KernelAttr>> support_list_map = {
-    {kReshape, common_valid_types_with_double_input},     {kFlatten, common_valid_types_with_single_input},
-    {kFlattenGrad, common_valid_types_with_single_input}, {kExpandDims, common_valid_types_with_double_input},
+    {kReshape, common_valid_types_with_double_input},
+    {kFlatten, common_valid_types_with_single_input},
+    {kExpandDims, common_valid_types_with_double_input},
     {kSqueeze, common_valid_types_with_single_input},
   };
 
@@ -136,8 +136,6 @@ MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeGpuKernelMod, Reshape,
                                  []() { return std::make_shared<MemcpyGpuKernelMod>(kReshape); });
 MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeGpuKernelMod, Flatten,
                                  []() { return std::make_shared<MemcpyGpuKernelMod>(kFlatten); });
-MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeGpuKernelMod, FlattenGrad,
-                                 []() { return std::make_shared<MemcpyGpuKernelMod>(kFlattenGrad); });
 MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeGpuKernelMod, ExpandDims,
                                  []() { return std::make_shared<MemcpyGpuKernelMod>(kExpandDims); });
 MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeGpuKernelMod, Squeeze,
