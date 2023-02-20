@@ -348,15 +348,15 @@ def get_bprop_padding(self):
     return bprop
 
 
-@_primexpr
-def _concat_grad_uniform(input_shapes, input_nums):
+@constexpr
+def _concat_grad_uniform(input_shapes, input_nums, axis):
     """Helper function for bprop of Concat"""
-    is_uniform = True
     for i in range(1, input_nums):
+        if len(input_shapes[i - 1]) > axis and input_shapes[i - 1][axis] is None:
+            return False
         if input_shapes[i - 1] != input_shapes[i]:
-            is_uniform = False
-            break
-    return is_uniform
+            return False
+    return True
 
 
 @bprop_getters.register(P.Concat)
@@ -368,16 +368,9 @@ def get_bprop_concat(self):
         out_offset = G.ConcatOffset(len(x), axis)(x)
         input_nums = len(x)
         input_shapes = ()
-        if isinstance(out_offset, tuple):
-            for i in range(input_nums):
-                input_shapes = input_shapes + (shape_op(x[i]),)
-            is_uniform = _concat_grad_uniform(input_shapes, input_nums)
-        else:
-            # for dynamic shape
-            for i in range(input_nums):
-                input_shapes = input_shapes + (dyn_shape_op(x[i]),)
-            is_uniform = False
-
+        for i in range(input_nums):
+            input_shapes = input_shapes + (shape_op(x[i]),)
+        is_uniform = _concat_grad_uniform(input_shapes, input_nums, axis)
         if isinstance(x, list):
             dx = []
             if is_uniform:
