@@ -86,7 +86,7 @@ IF "%1%" == "lite" (
         where sccache
         IF %errorlevel% == 0 (
             echo "use sccache to speed up compile"
-            cmake -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER_LAUNCHER=sccache -DCMAKE_CXX_COMPILER_LAUNCHER=sccache -DENABLE_CPU=ON -DENABLE_MINDDATA=ON -DUSE_GLOG=ON -DENABLE_GITEE=%ENABLE_GITEE% ^
+            cmake -DCMAKE_BUILD_TYPE=Release -DCMAKE_VERBOSE_MAKEFILE=ON -DCMAKE_C_COMPILER_LAUNCHER=sccache -DCMAKE_CXX_COMPILER_LAUNCHER=sccache -DENABLE_CPU=ON -DENABLE_MINDDATA=ON -DUSE_GLOG=ON -DENABLE_GITEE=%ENABLE_GITEE% ^
                 -GNinja ../..
         ) ELSE (
             echo "fail to find sccache"
@@ -114,10 +114,10 @@ IF ON == %ENABLE_MSVC% (
     IF ON == %ENABLE_INCREDIBUILD% (
         buildconsole /command="cmake --build . --config %BUILD_TYPE% --target package"
     ) ELSE (
-        cmake --build . --config %BUILD_TYPE% --target package
+        cmake --build . --config %BUILD_TYPE% --target package -v
     )
 ) ELSE (
-    cmake --build . --target package -- -j%threads%
+    cmake --build . --target package -- -j%threads% -v
 )
 
 IF NOT %errorlevel% == 0 (
