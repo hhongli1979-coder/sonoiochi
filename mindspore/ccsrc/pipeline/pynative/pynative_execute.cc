@@ -114,6 +114,8 @@ py::object PyNativeExecutor::RunOpAsync(const py::args &args) const {
   PyNativeExecutorTry(forward_executor()->RunOpS, op_run_info);
   // 1. get top_type from Primitive::PredictOutputType
   auto top_type = PredictOutTypeByName(adapter->name());
+  std::cout << adapter->name() << "[top_type] = " << top_type << " [actual_type] = "
+            << op_run_info->base_op_run_info.abstract->BuildType() << '\n';
   // 2. if predict failed(kAnyType), return after infer(half-asynchronous) or run(synchronous mode)
   if (top_type == kAnyType) {
     return PyNativeAlgo::DataConvert::ValueToPyObj(op_run_info->out_value);
