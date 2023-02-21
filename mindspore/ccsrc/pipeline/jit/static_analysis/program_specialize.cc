@@ -1,7 +1,7 @@
 /**
  * This is the C++ adaptation and derivative work of Myia (https://github.com/mila-iqia/myia/).
  *
- * Copyright 2019-2022 Huawei Technologies Co., Ltd
+ * Copyright 2019-2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -1473,6 +1473,18 @@ AnfNodePtr FuncGraphSpecializer::BuildValueNodeForAbstractFunction(const AnfNode
   return nullptr;
 }
 
+bool ExistSideEffectInCallFunc(const FuncGraphPtr &func) {
+  if (func->has_isolated_side_effect_node()) {
+    return true;
+  }
+  for (auto fg : func->func_graphs_used_total()) {
+    if (fg->has_isolated_side_effect_node()) {
+      return true;
+    }
+  }
+  return false;
+}
+
 AnfNodePtr FuncGraphSpecializer::BuildPossibleValueNode(const AnfNodePtr &origin_node, const AbstractBasePtr &ival,
                                                         const AttrValueMapPtr &attrs, const AnfNodePtr &cnode) {
   MS_EXCEPTION_IF_NULL(origin_node);
@@ -1497,6 +1509,21 @@ AnfNodePtr FuncGraphSpecializer::BuildPossibleValueNode(const AnfNodePtr &origin
     // Keep primitive 'depend' not to be optimized
     if (IsPrimitiveCNode(origin_node, prim::kPrimDepend)) {
       return nullptr;
+    }
+    // StopGradient(call_func)
+    // If the func or the inner graph in the func has side effect, should not replaced by value node.
+    if (IsPrimitiveCNode(origin_node, prim::kPrimStopGradient)) {
+      auto call_func = origin_node->cast<CNodePtr>()->input(1);
+      if (call_func->isa<CNode>()) {
+        auto call_func_cnode = call_func->cast<CNodePtr>();
+        MS_EXCEPTION_IF_NULL(call_func_cnode);
+        if (IsValueNode<FuncGraph>(call_func_cnode->input(0))) {
+          auto func = GetValueNode<FuncGraphPtr>(call_func_cnode->input(0));
+          if (ExistSideEffectInCallFunc(func)) {
+            return nullptr;
+          }
+        }
+      }
     }
     return BuildValueNode(val, ival);
   }
