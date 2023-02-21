@@ -53,6 +53,7 @@ class MS_CORE_API Emitter {
   NodePtr BroadcastTo(const NodePtr &node, const ShapeVector &shape) const;
 
   NodePtr Reshape(const NodePtr &node, const ShapeVector &shape) const;
+  NodePtr BroadcastTo(const NodePtr &node, const ShapeVector &shape) const;
   NodePtr ExpandDims(const NodePtr &node, int64_t axis) const { return Emit(kExpandDimsOpName, {node, Value(axis)}); }
   NodePtr Abs(const NodePtr &node) const { return Emit(prim::kAbs, {node}); }
   NodePtr Neg(const NodePtr &node) const { return Emit(prim::kNeg, {node}); }

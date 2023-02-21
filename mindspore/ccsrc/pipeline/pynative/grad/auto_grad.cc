@@ -319,13 +319,26 @@ ValuePtr ClearMetaOpDouts(const ValuePtr &orig_value, const FuncGraphPtr &fw_gra
   if (!orig_value->isa<ValueSequence>()) {
     return orig_value;
   }
-  MS_LOG(DEBUG) << "Start to ClearMetaOpDouts for compsite op graph.";
+  MS_LOG(ERROR) << "Start to ClearMetaOpDouts for compsite op graph.";
   auto tuple = orig_value->cast<ValueSequencePtr>();
   MS_EXCEPTION_IF_NULL(tuple);
   auto fw_out = fw_graph->output()->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(fw_out);
   ValuePtrList new_value;
-  MS_LOG(DEBUG) << "tuple->size() = " << tuple->size() << " fw_out.size() = " << fw_out->size() << "\n";
+  if (tuple->size() + 1 != fw_out->size()) {
+    // std::cout << "ERROR: tuple->size() = " << tuple->size() << " fw_out.size() = " << fw_out->size() << "\n";
+    MS_LOG(ERROR) << "??????????";
+    // for (size_t i = 1; i < fw_out->size(); ++i) {
+    //   auto cnode = fw_out->input(i);
+    //   auto cprim = GetCNodePrimitive(cnode);
+    //   std::cout << "prim " << cprim->name() << "\n";
+    // }
+    // for (size_t i = 0; i < tuple->size(); ++i) {
+    //   auto v = tuple->value()[i];
+    //   std::cout << "tuple value " << v->ToString() << "\n";
+    // }
+    return orig_value;
+  }
   MS_EXCEPTION_IF_CHECK_FAIL(tuple->size() + 1 == fw_out->size(), "Invalid composite op graph.");
   for (size_t i = 0; i < tuple->size(); ++i) {
     auto cnode = fw_out->input(i + 1);
@@ -347,7 +360,7 @@ ValuePtr ClearMetaOpDouts(const ValuePtr &orig_value, const FuncGraphPtr &fw_gra
 bool AutoGradCellImpl::KPynativeOp(const GradParamPtr &grad_param) {
   MS_EXCEPTION_IF_NULL(grad_param);
 
-  MS_LOG(DEBUG) << "Forward cnode: " << grad_param->cnode->DebugString();
+  MS_LOG(ERROR) << "Forward cnode: " << grad_param->cnode->DebugString();
   auto prim = GetCNodePrimitive(grad_param->cnode);
   if (prim == nullptr) {
     MS_LOG(EXCEPTION) << "Should be primitive, but: " << grad_param->cnode->DebugString();
@@ -361,7 +374,14 @@ bool AutoGradCellImpl::KPynativeOp(const GradParamPtr &grad_param) {
   // anfnode_to_variable_adjoint_ hold out value, to avoid device not release, clear its device_address
   auto cloned_value = ShallowCopyTensorValue(grad_param->out);
   ClearDeviceAddress(cloned_value);
+  
   if (prim->HasAttr(expander::composite::kCompFuncGraph)) {
+  // if (prim->HasAttr("curr_key")) {
+    // auto func_key = GetValue<size_t>(prim->GetAttr("curr_key"));
+    // auto curr_key = GetValue<std::string>(prim->GetAttr("curr_key"));
+    // auto func_key = curr_key + "_" + expander::composite::kCompFuncGraph;
+    // auto fw_graph = prim->GetAttr(func_key)->cast<FuncGraphPtr>();
+
     auto fw_graph = prim->GetAttr(expander::composite::kCompFuncGraph)->cast<FuncGraphPtr>();
     MS_EXCEPTION_IF_NULL(fw_graph);
     cloned_value = ClearMetaOpDouts(cloned_value, fw_graph);
@@ -383,7 +403,9 @@ bool AutoGradCellImpl::KPynativeOp(const GradParamPtr &grad_param) {
     BuildBPropCutCNode(input_node, prim, &outputs);
   } else {
     if (prim->HasAttr(expander::composite::kCompFuncGraph)) {
-      mindspore::BuildBprop(grad_param->cnode, input_node, &outputs, &users_);
+    // if (prim->HasAttr("curr_key")) {
+      // mindspore::BuildBprop(grad_param->cnode, input_node, &outputs, &users_);
+      CompositeOpBpropExpander(&outputs, &users_, grad_param->cnode).Run(input_node);
     } else {
       BpropExpander(&outputs, &users_).Run(input_node);
     }

@@ -248,6 +248,7 @@ void PyParser::ParseOpInputByPythonObj(const FrontendOpRunInfoPtr &op_run_info, 
   op_run_info->input_value.resize(op_run_info->input_size);
   for (size_t i = 0; i < op_run_info->input_size; ++i) {
     op_run_info->input_value[i] = PyNativeAlgo::DataConvert::PyObjToValue(op_inputs[i]);
+    // std::cout << "Input " << i << " value = " << op_run_info->input_value[i]->ToString() << "\n";
   }
 }
 
@@ -528,6 +529,7 @@ void DataConvert::ConvertValueToTensor(const FrontendOpRunInfoPtr &op_run_info, 
   } else if (v->isa<None>() || v->isa<Monad>()) {
     return;
   } else {
+    MS_LOG(ERROR) << v << " : " << v->DumpText();
     MS_LOG(EXCEPTION) << "Run op inputs type is invalid!";
   }
   MS_EXCEPTION_IF_NULL(tensor_ptr);
@@ -576,7 +578,9 @@ void DataConvert::GetInputTensor(const FrontendOpRunInfoPtr &op_run_info, const 
     ClonePrim(op_run_info);
   }
   const auto &op_prim = op_run_info->op_prim;
-
+  if (op_prim->name() == "Fill") {
+    std::cout << "need_convert_input_to_attr = " << need_convert_input_to_attr << "\n";
+  }
   // Get input tensors.
   op_prim->BeginRecordAddAttr();
   for (size_t index = 0; index < op_run_info->input_size; ++index) {
@@ -584,6 +588,9 @@ void DataConvert::GetInputTensor(const FrontendOpRunInfoPtr &op_run_info, const 
     // convert const input to attr
     if (need_convert_input_to_attr &&
         RunOpConvertConstInputToAttr(op_run_info, input_object, index, op_prim, input_to_attr)) {
+        if (op_prim->name() == "Fill") {
+          std::cout << "Skip input " << index << "\n";
+        }
       continue;
     }
     // Mark tensors, common tensor data : 0, weight param: 1, valuenode(float_, int_): 2

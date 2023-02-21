@@ -63,3 +63,7 @@ def test_net_multilayer():
     output = net(Tensor(x))
     print(x)
     print(output.asnumpy())
+
+
+if __name__ == "__main__":
+    test_net()

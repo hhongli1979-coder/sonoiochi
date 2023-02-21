@@ -110,7 +110,10 @@ void CreateGPUKernel(const std::vector<CNodePtr> &kernels) {
       // inputs_tensor_map is ops's valueDepend input. if this input is const_value tensor,
       // we will put this tensor in args.inputs.host_data_.
       auto inputs_tensor_map = std::map<uint32_t, tensor::TensorPtr>();
+      MS_LOG(ERROR) << "inputs_tensor_map.size() " << inputs_tensor_map.size();
       kernel::SetInputsByConstInputs(kernel, &inputs_tensor_map);
+      MS_LOG(ERROR) << "inputs_tensor_map.size() " << inputs_tensor_map.size();
+      MS_LOG(ERROR) << kernel->fullname_with_scope() << " SetInputsByDependMap";
       kernel::SetInputsByDependMap(inputs_tensor_map, &args.inputs);
       if (old_gpu_kernel_mod) {
         kernel::SetArgsToCNode(kernel, args);

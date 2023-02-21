@@ -1146,6 +1146,13 @@ GVAR_DEF(PrimitivePtr, kPrimBroadcast, std::make_shared<Primitive>("Broadcast"))
 GVAR_DEF(PrimitivePtr, kPrimAllGather, std::make_shared<Primitive>("AllGather"));
 GVAR_DEF(PrimitivePtr, kPrimReduceScatter, std::make_shared<Primitive>("ReduceScatter"));
 GVAR_DEF(PrimitivePtr, kPrimReduceLogSumExp, std::make_shared<Primitive>("ReduceLogSumExp"));
+GVAR_DEF(PrimitivePtr, kPrimDense, std::make_shared<Primitive>("Dense"));
+GVAR_DEF(PrimitivePtr, kPrimIntToIndex, std::make_shared<Primitive>("IntToIndex"));
+GVAR_DEF(PrimitivePtr, kPrimTensorSetItem, std::make_shared<Primitive>("TensorSetItem"));
+GVAR_DEF(PrimitivePtr, kPrimTensorSetItemByTensor, std::make_shared<Primitive>("TensorSetItemByTensor"));
+GVAR_DEF(PrimitivePtr, kPrimTensorSetItemBySlice, std::make_shared<Primitive>("TensorSetItemBySlice"));
+GVAR_DEF(PrimitivePtr, kPrimTensorSetItemByEllipsis, std::make_shared<Primitive>("TensorSetItemByEllipsis"));
+GVAR_DEF(PrimitivePtr, kPrimTensorGetItem, std::make_shared<Primitive>("TensorGetItem"));
 GVAR_DEF(PrimitivePtr, kPrimMemCpyAsync, std::make_shared<Primitive>("memcpy_async"));
 GVAR_DEF(PrimitivePtr, kPrimFill, std::make_shared<Primitive>("Fill"));
 GVAR_DEF(PrimitivePtr, kPrimFusedPushWeight, std::make_shared<Primitive>("FusedPushWeight"));

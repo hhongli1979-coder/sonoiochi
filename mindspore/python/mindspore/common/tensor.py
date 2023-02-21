@@ -255,6 +255,9 @@ class Tensor(Tensor_):
 
     def __bool__(self):
         data = self.asnumpy()
+        # TODO: fix data bool
+        if isinstance(data, bool):
+            return data
         if data.shape == ():
             return bool(data)
         if data.shape == (1,):
@@ -597,6 +600,10 @@ class Tensor(Tensor_):
         Returns:
             Tensor, Tensor that's been assigned.
         """
+        if hasattr(value, "tracer"):
+        # if not value.has_init:
+            self.assign_value_cpp(value.data())
+            return self
         self.assign_value_cpp(value)
         return self
 

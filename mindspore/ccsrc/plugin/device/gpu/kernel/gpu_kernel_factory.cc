@@ -160,7 +160,7 @@ std::pair<bool, size_t> NativeGpuKernelModFactory::GpuKernelAttrCheck(const std:
                                                                       const KernelBuildInfo *kernel_info) {
   auto iter = map_kernel_name_to_creater_.find(kernel_name);
   if (map_kernel_name_to_creater_.end() == iter) {
-    MS_LOG(INFO) << "Not registered GPU kernel: op[" << kernel_name << "]!";
+    MS_LOG(ERROR) << "Not registered GPU kernel: op[" << kernel_name << "]!";
     return std::make_pair(false, 0);
   }
   if ((iter->second).size() == 1 && (iter->second)[0].first.GetInputSize() == 0) {
@@ -219,6 +219,10 @@ NativeGpuKernelMod *NativeGpuKernelModFactory::Create(const std::string &kernel_
   if (ret_pair.first) {
     SetRefMapToKernelInfo(kernel_name, ret_pair.second, kernel_info);
     return (map_kernel_name_to_creater_.find(kernel_name)->second)[ret_pair.second].second();
+  } else {
+    MS_LOG(ERROR) << "GpuKernelAttrCheck fail : " << kernel_name;
+    SetRefMapToKernelInfo(kernel_name, 0, kernel_info);
+    return (map_kernel_name_to_creater_.find(kernel_name)->second)[0].second();
   }
   return nullptr;
 }

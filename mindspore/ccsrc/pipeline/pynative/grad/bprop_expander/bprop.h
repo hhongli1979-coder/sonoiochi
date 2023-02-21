@@ -64,11 +64,10 @@ class WinBpropRegister {
 }  // namespace expander
 
 using expander::bprop::BpropExpander;
+using expander::bprop::CompositeOpBpropExpander;
 #ifdef _MSC_VER
 using expander::bprop::WinBpropRegister;
 #endif
 
-// used for composite op's bprop
-bool BuildBprop(const CNodePtr &fw_cnode, const CNodePtr &bp_input_node, CNodePtrList *outputs, UserType *users);
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_PIPELINE_PYNATIVE_GRAD_BPROP_EXPANDER_BPROP_H_

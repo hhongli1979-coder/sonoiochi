@@ -102,7 +102,56 @@ class ReduceLogSumExp(Primitive):
         self.axis = axis
         self.add_prim_attr('keep_dims', keep_dims)
     
+    
+class Dense(Primitive):
+    @prim_attr_register
+    def __init__(self, has_bias, activation="", activation_flag=False):
+        self.has_bias = has_bias
+        self.activation = activation
+        self.activation_flag = activation_flag
+        # self.activation = get_activation(activation) if isinstance(activation, str) else activation
+        
+        self.add_prim_attr('has_bias', has_bias)
+        self.add_prim_attr('activation', activation)
+        self.add_prim_attr('activation_flag', activation_flag)
 
+
+class TensorGetItem(Primitive):
+    @prim_attr_register
+    def __init__(self):
+        self.init_prim_io_names(inputs=['index', 'value'], outputs=['y'])
+
+class TensorSetItem(Primitive):
+    @prim_attr_register
+    def __init__(self):
+        self.init_prim_io_names(inputs=['index', 'value'], outputs=['y'])
+
+class TensorSetItemByTensor(Primitive):
+    @prim_attr_register
+    def __init__(self):
+        self.init_prim_io_names(inputs=['index', 'value'], outputs=['y'])
+    
+class TensorSetItemBySlice(Primitive):
+    @prim_attr_register
+    def __init__(self):
+        self.init_prim_io_names(inputs=['index', 'value'], outputs=['y'])
+
+class TensorSetItemByEllipsis(Primitive):
+    @prim_attr_register
+    def __init__(self):
+        self.init_prim_io_names(inputs=['index', 'value'], outputs=['y'])
+
+class IntToIndex(Primitive):
+    @prim_attr_register
+    def __init__(self):
+        pass
+        
+    # def __init__(self, index):
+    #     self.index = index
+    #     self.add_prim_attr('index', index)
+        # self.shape = shape
+        # self.add_prim_attr('shape', shape)
+        
 class CeLU(Primitive):
     r"""
     Computes CeLU (Continuously differentiable exponential linear units) of input tensors element-wise.

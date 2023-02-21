@@ -742,8 +742,8 @@ class SoftmaxCrossEntropyWithLogits(LossBase):
         self.sparse_softmax_cross_entropy = P.SparseSoftmaxCrossEntropyWithLogits()
 
     def construct(self, logits, labels):
-        _check_is_tensor('logits', logits, self.cls_name)
-        _check_is_tensor('labels', labels, self.cls_name)
+        #_check_is_tensor('logits', logits, self.cls_name)
+        #_check_is_tensor('labels', labels, self.cls_name)
         if self.sparse:
             if self.reduction == 'mean':
                 x = self.sparse_softmax_cross_entropy(logits, labels)

@@ -23,6 +23,7 @@
 #include <mutex>
 #include <string>
 #include <utility>
+#include <time.h>
 
 #include "ir/anf.h"
 #include "ir/cell.h"
@@ -1047,11 +1048,13 @@ EvalResultPtr StandardPrimEvaluator::EvalPyCheckPrim(const AnalysisEnginePtr &en
   prim_py->RunCheck(py_args);
   auto abs = eval_impl_.InferShapeAndType(engine, prim_py, args);
   MS_EXCEPTION_IF_NULL(abs);
+  // std::cout << "abs = " << abs->ToString() << "\n";
   prim_py->EndRecordAddAttr();
   auto &added_attrs = prim_py->evaluate_added_attrs();
   eval_result = std::make_shared<EvalResult>(abs, std::make_shared<AttrValueMap>(added_attrs));
   if (py::hasattr(prim_py->GetPyObj(), PY_PRIM_METHOD_INFER_VALUE)) {
     // Call 'infer_value()' method if it is exsited, for constant propagation.
+    // std::cout << "RunPyInferValue!\n";
     eval_result = RunPyInferValue(engine, eval_result->abstract(), args);
   }
   // Save infer result to caches (evaluator cache and global cache).
@@ -1129,12 +1132,14 @@ EvalResultPtr StandardPrimEvaluator::EvalPrim(const AnalysisEnginePtr &engine, c
     }
   }
   if (prim_->prim_type() == PrimType::kPrimTypePyCheck) {
+    // std::cout << "Prim " << prim_->name() << " EvalPyCheckPrim!!!\n";
     return EvalPyCheckPrim(engine, args);
   }
   auto context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context);
   bool need_infer_value = !eval_impl_.IsInWhiteList();
   if (need_infer_value == false) {
+    // std::cout << "Prim " << prim_->name() << " don't need infer value!!!\n";
     need_infer_value = ((context->get_param<int>(MS_CTX_EXECUTION_MODE) == kGraphMode)) &&
                        std::all_of(args.begin(), args.end(), [](const AbstractBasePtr &abs) -> bool {
                          MS_EXCEPTION_IF_NULL(abs);
@@ -1143,6 +1148,8 @@ EvalResultPtr StandardPrimEvaluator::EvalPrim(const AnalysisEnginePtr &engine, c
                                  !value->isa<Monad>() && !value->isa<FuncGraph>());
                        });
   }
+  // std::cout << "Prim " << prim_->name() << " final need infer value = " << need_infer_value << "\n";
+
   AbstractBasePtr abs_base = nullptr;
   ValuePtr value = nullptr;
   prim_->BeginRecordAddAttr();
@@ -1156,13 +1163,72 @@ EvalResultPtr StandardPrimEvaluator::EvalPrim(const AnalysisEnginePtr &engine, c
     }
   }
   abs_base = eval_impl_.InferShapeAndType(engine, prim_, args);
+  MS_LOG(ERROR) << "Infer prim " << prim_->name();
+
   if (abs_base == nullptr) {
-    if (prim_->HasAttr(expander::composite::kCompFuncGraph)) {
-      auto expand_fg = prim_->GetAttr(expander::composite::kCompFuncGraph)->cast<FuncGraphPtr>();
+    MS_LOG(ERROR) << "Comp expand!";
+    const char *ret = getenv("TIME");
+    auto need_time = ret != nullptr ? std::string(ret) : std::string();
+    std::ostringstream buf;
+    // clock_t start, end_genkey, end_query, end_expand;
+    // start = clock();
+    for (auto in_arg : args) {
+      // std::cout << "In arg : shape " << in_arg->BuildShape()->ToString() << " type " << in_arg->BuildType()->ToString() << "\n";
+      // buf << in_arg->BuildShape()->ToString() << "_" << in_arg->BuildType()->ToString();
+      // buf << in_arg->hash() << "_";
+      buf << in_arg->hash();
+    }
+    auto uni_key = buf.str();
+
+    // end_genkey = clock();
+
+    // std::cout << "uni_key = " << uni_key << "\n";
+    // std::string same_key = "same_";
+    // same_key += expander::composite::kCompFuncGraph;
+    // auto func_key = std::hash<std::string>{}(uni_key);
+    // TODO: how to design cache key?
+#if 1
+    // auto func_key = std::hash<std::string>{}(prim_->name() + uni_key);
+    // auto func_key = std::hash<std::string>{}(uni_key);
+    auto func_key = uni_key;
+    // auto func_key = prim_->name() + uni_key;
+    auto expand_fg = CompExpanderFuncGraphFactory::Instance().GetFuncGraph(func_key);
+    // end_query = clock();
+    if (expand_fg != nullptr) {
+      if (!need_time.empty()) {
+        std::cout << prim_->name() << " Cache Hit!!!\n";
+      }
+      abs_base = expand_fg->output()->abstract();
+      // prim_->set_attr(same_key, expand_fg);
+      prim_->set_attr(expander::composite::kCompFuncGraph, expand_fg);
+#else
+    // // size_t curr_key;
+    // std::string curr_key;
+    // if (prim_->HasAttr("curr_key")) {
+    //   // curr_key = GetValue<size_t>(prim_->GetAttr("curr_key"));
+    //   curr_key = GetValue<std::string>(prim_->GetAttr("curr_key"));
+    // }
+    auto func_key = uni_key + "_" + expander::composite::kCompFuncGraph;
+    auto cache_hit = prim_->HasAttr(func_key);
+    // end_query = clock();
+    if (cache_hit) {
+    // if (curr_key == uni_key) {
+    // if (prim_->HasAttr(expander::composite::kCompFuncGraph)) {
+      MS_LOG(ERROR) << "Cache Hit!!!";
+      // if (!need_time.empty()) {
+      // std::cout << prim_->name() << " Cache Hit!!!\n";
+      // }
+      auto expand_fg = prim_->GetAttr(func_key)->cast<FuncGraphPtr>();
       if (expand_fg != nullptr) {
         abs_base = expand_fg->output()->abstract();
       }
+#endif
     } else {
+      MS_LOG(ERROR) << "Gen graph!!!";
+      if (!need_time.empty()) {
+        std::cout << prim_->name() << " Gen graph!!!\n";
+        // std::cout << " uni key : " << uni_key << "\n";
+      }
       auto fg = std::make_shared<FuncGraph>();
       AnfNodePtrList fake_inputs = {NewValueNode(prim_)};
       for (const auto &abs : args) {
@@ -1175,11 +1241,34 @@ EvalResultPtr StandardPrimEvaluator::EvalPrim(const AnalysisEnginePtr &engine, c
       if (expand_node != nullptr) {
         auto expand_fg = GetCNodeFuncGraph(expand_node);
         if (expand_fg != nullptr) {
-          prim_->set_attr(expander::composite::kCompFuncGraph, expand_fg);
           abs_base = expand_fg->output()->abstract();
+          auto orig_in_size = expand_fg->parameters().size();
+          prim_->set_attr("orig_in_size", MakeValue(orig_in_size));
+
+          auto new_param = InnerInputExtend(expand_fg);
+          expand_fg->set_parameters(new_param);
+#if 1
+          CompExpanderFuncGraphFactory::Instance().RegFuncGraph(func_key, expand_fg);
+          // prim_->set_attr(same_key, expand_fg);
+          prim_->set_attr(expander::composite::kCompFuncGraph, expand_fg);
+#else
+          prim_->set_attr(func_key, expand_fg);
+#endif
+          // prim_->EraseAttr("is_extent_graph");
+          // prim_->EraseAttr(expander::composite::kOrigOutSize);
+          // prim_->EraseAttr("orig_in_size");
         }
       }
     }
+    // end_expand = clock();
+#if 0
+    prim_->set_attr("curr_key", MakeValue(uni_key));
+#endif
+    // if (!need_time.empty()) {
+    //   std::cout << ">>> GenKeyTime: " << double(end_genkey - start) / CLOCKS_PER_SEC << "\n";
+    //   std::cout << ">>> QueryKeyTime: " << double(end_query - end_genkey) / CLOCKS_PER_SEC << "\n";
+    //   std::cout << ">>> ExpandTime: " << double(end_expand - end_query) / CLOCKS_PER_SEC << "\n";
+    // }
   }
   MS_EXCEPTION_IF_NULL(abs_base);
   prim_->EndRecordAddAttr();

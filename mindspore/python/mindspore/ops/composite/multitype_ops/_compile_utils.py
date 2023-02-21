@@ -15,7 +15,7 @@
 
 """constexpr util"""
 from __future__ import absolute_import
-
+import time
 from mindspore.ops.composite.multitype_ops import _constexpr_utils as const_utils
 from mindspore.ops import functional as F
 from mindspore.ops import operations as P
@@ -28,13 +28,32 @@ from mindspore.common._register_for_tensor import tensor_operator_registry
 from mindspore.common import Tensor, CSRTensor, COOTensor
 from mindspore.common import mutable
 from mindspore import ops
-
+import mindspore as ms
+from mindspore.ops.operations.nn_ops import TensorSetItem, TensorGetItem, TensorSetItemBySlice, TensorSetItemByEllipsis, TensorSetItemByTensor
 slice_get_item = SliceGetItem()
 hyper_map = base.HyperMap()
 stack = P.Stack(axis=-1)
 copy_slice = TensorCopySlices()
 toptypeof = TopTypeof()
+comp_tensor_setitem = TensorSetItem()
+comp_tensor_setitem_by_tensor = TensorSetItemByTensor()
+comp_tensor_setitem_by_slice = TensorSetItemBySlice()
+comp_tensor_setitem_by_ellipsis = TensorSetItemByEllipsis()
+comp_tensor_getitem = TensorGetItem()
+from collections import defaultdict
+setitem_start_time = defaultdict(list)
+setitem_end_time = defaultdict(list)
+getitem_start_time = defaultdict(list)
+getitem_end_time = defaultdict(list)
+tensor_cases = list()
 
+import os
+use_comp = os.environ.get("USE_COMP", "0") == "1"
+
+def update_prim():
+    global comp_tensor_setitem, comp_tensor_setitem_by_tensor
+    comp_tensor_setitem = TensorSetItem()
+    comp_tensor_setitem_by_tensor = TensorSetItemByTensor()
 
 def strided_slice(data, begin_strides, end_strides, step_strides, begin_mask=0, end_mask=0, ellipsis_mask=0,
                   new_axis_mask=0, shrink_axis_mask=0):
@@ -46,48 +65,284 @@ def strided_slice(data, begin_strides, end_strides, step_strides, begin_mask=0, 
 
 def _tensor_getitem(self, index):
     """Handle tensor getitem"""
+    # use_comp = os.environ.get("USE_COMP", "0") == "1"
+    use_comp2 = False
+    # start_time = time.time()
+    name = "all"
     if isinstance(index, Tensor):
-        return tensor_index_by_tensor(self, index)
+        res = tensor_index_by_tensor(self, index)
+        name = "tensor"
     if isinstance(index, list):
-        return tensor_index_by_list(self, index)
+        res = tensor_index_by_list(self, index)
+        name = "list"
+        
     if isinstance(index, tuple):
-        return tensor_index_by_tuple(self, index)
+        indexes_types = hyper_map(toptypeof, index)
+        if use_comp2 and all(isinstance(ele, (mstype.Int, )) for ele in indexes_types):
+            res = comp_tensor_getitem(self, index)[0]
+        else:
+            tensor_cases.append({"data": self, "index": index})
+            res = tensor_index_by_tuple(self, index)
+        name = "tuple"
+        
     if isinstance(index, bool):
-        return _tensor_index_by_bool(self, index)
+        res = _tensor_index_by_bool(self, index)
+        name = "bool"
+        
     if isinstance(index, int):
-        return _tensor_index_by_integer(self, index)
+        if use_comp2:
+            res = comp_tensor_getitem(self, index)[0]
+        else:
+            res = _tensor_index_by_integer(self, index)
+        name = "int"
+        
     if isinstance(index, slice):
-        return tensor_index_by_slice(self, index)
+        name = "slice"
+        
+        if use_comp == "1":
+            data_shape=F.shape(self)
+            begin, end, step= const_utils.get_slice_stride(index,data_shape[0])
+            begin_mask = 1 if index.start is None else 0
+            end_mask = 1 if index.stop is None else 0
+            new_index=(begin, end, step, begin_mask, end_mask)
+            res = comp_tensor_getitem(self, new_index)[0]
+            # end_time = time.time()
+            # print("{}_tensor_getitem_time = {}".format("COMP" if use_comp == "1" else "CELL", end_time - start_time))
+        else:
+            res = tensor_index_by_slice(self, index)
+            # end_time = time.time()
+            # print("{}_tensor_getitem_time = {}".format("COMP" if use_comp == "1" else "CELL", end_time - start_time))
+            
     if index is None:
-        return F.expand_dims(self, 0)
+        res = F.expand_dims(self, 0)
+        name = "none"
+        
     if index is ...:
-        return self
+        res = self
+        name = "..."
+    
+    # end_time = time.time()
+    # getitem_start_time[name].append(start_time)
+    # getitem_end_time[name].append(end_time)
+    return res
+        
     raise IndexError(f"Only support integers, slices(`:`), ellipsis(`...`), None, bool, tensor with int, "
                      f"list and tuple ,but got {index} with type {type(index)}.")
 
+use_comp = os.environ.get("USE_COMP", "0") == "1"
+if use_comp:
+    def _tensor_setitem(self, index, value):
+# def _tensor_setitem(self, index, value):
+    # use_comp = os.environ.get("USE_COMP", "0") == "1"
+    # if use_comp:
+        if not isinstance(value, (int, float, bool, list, tuple, Tensor)):
+            raise ValueError(f"only support numbers, Tensor, tuple, list as value,"
+                            f"but got {value} with type {type(value)}.")
+        if isinstance(index, list):
+            index = format_list_indices(index, F.shape(self)[0])
+        if isinstance(index, slice):
+            # start_time = time.time()
+            res = None
+            check_result = const_utils.check_tensor_setitem_index(index)
+            if check_result:
+                step = const_utils.get_step_from_slice(index)
+                start, stop, step = const_utils.normalize_slice(index, self.shape[0])
+                slice_list = (start, stop, step)
+                res = comp_tensor_setitem_by_slice(self, slice_list, value)[0]
+            #     end_time = time.time()
+            # setitem_start_time["slice"].append(start_time)
+            # setitem_end_time["slice"].append(end_time)
+            return res
+        if index in (None, ...):
+            # start_time = time.time()
+            res = comp_tensor_setitem_by_ellipsis(self, value)[0]
+            # end_time = time.time()
+            # setitem_start_time["ellipsis"].append(start_time)
+            # setitem_end_time["ellipsis"].append(end_time)
+            return res
+        if isinstance(index, Tensor):
+            start_time = time.time()
+            res = comp_tensor_setitem_by_tensor(self, index, value)
+            # res = tensor_setitem_by_tensor(self, index, value)
+            end_time = time.time()
+            setitem_start_time["tensor"].append(start_time)
+            setitem_end_time["tensor"].append(end_time)
+            # tensor_cases.append({"data": self, "index": index, "value": value})
+            return res
+        if isinstance(index, tuple):
+            # start_time = time.time()
+            # indexes_types = hyper_map(toptypeof, index)
+            # tensor_cases.append({"indexes_types": indexes_types})
+            res = tensor_setitem_by_tuple(self, index, value)
+            # end_time = time.time()
+            # setitem_start_time["tuple"].append(start_time)
+            # setitem_end_time["tuple"].append(end_time)
+            return res
+        if isinstance(index, bool):
+            # start_time = time.time()
+            res = tensor_setitem_by_bool(self, index, value)
+            # end_time = time.time()
+            # setitem_start_time["bool"].append(start_time)
+            # setitem_end_time["bool"].append(end_time)
+            return res
 
-def _tensor_setitem(self, index, value):
-    """Handle tensor setitem"""
-    if not isinstance(value, (int, float, bool, list, tuple, Tensor)):
-        raise ValueError(f"only support numbers, Tensor, tuple, list as value,"
-                         f"but got {value} with type {type(value)}.")
-    if isinstance(index, list):
-        index = format_list_indices(index, F.shape(self)[0])
-    if isinstance(index, Tensor):
-        return tensor_setitem_by_tensor(self, index, value)
-    if isinstance(index, tuple):
-        return tensor_setitem_by_tuple(self, index, value)
-    if isinstance(index, bool):
-        return tensor_setitem_by_bool(self, index, value)
-    if isinstance(index, int):
-        return tensor_setitem_by_number(self, index, value)
-    if isinstance(index, slice):
-        return tensor_setitem_by_slice(self, index, value)
-    if index in (None, ...):
-        return tensor_setitem_by_ellipsis(self, index, value)
+        # tensor_cases.append({"data": self, "index": index, "value": value})
+        start_time = time.time()
+        # index is int
+        index = F.fill(ms.int64, (), index)
+        res = comp_tensor_setitem_by_tensor(self, index, value)
+        
+        # res = comp_tensor_setitem(self, index, value)[0]
+       
+        # res = tensor_setitem_by_number(self, index, value)
+       
+        end_time = time.time()
+        setitem_start_time["number"].append(start_time)
+        setitem_end_time["number"].append(end_time)
+        return res
+else:
+    # else:
+    def _tensor_setitem(self, index, value):
+        """Handle tensor setitem"""
+        if not isinstance(value, (int, float, bool, list, tuple, Tensor)):
+            raise ValueError(f"only support numbers, Tensor, tuple, list as value,"
+                            f"but got {value} with type {type(value)}.")
+        if isinstance(index, list):
+            index = format_list_indices(index, F.shape(self)[0])
+        if isinstance(index, Tensor):
+            start_time = time.time()
+            res = tensor_setitem_by_tensor(self, index, value)
+            end_time = time.time()
+            setitem_start_time["tensor"].append(start_time)
+            setitem_end_time["tensor"].append(end_time)
+            return res
+        if isinstance(index, tuple):
+            # start_time = time.time()
+            res = tensor_setitem_by_tuple(self, index, value)
+            # end_time = time.time()
+            # setitem_start_time["tuple"].append(start_time)
+            # setitem_end_time["tuple"].append(end_time)
+            return res
+            
+        if isinstance(index, bool):
+            # start_time = time.time()
+            res = tensor_setitem_by_bool(self, index, value)
+            # end_time = time.time()
+            # setitem_start_time["bool"].append(start_time)
+            # setitem_end_time["bool"].append(end_time)
+            return res
+            
+        if isinstance(index, int):
+            start_time = time.time()
+            res = tensor_setitem_by_number(self, index, value)
+            end_time = time.time()
+            setitem_start_time["number"].append(start_time)
+            setitem_end_time["number"].append(end_time)
+            return res
+        
+        if isinstance(index, slice):
+            # start_time = time.time()
+            res = tensor_setitem_by_slice(self, index, value)
+            # end_time = time.time()
+            # setitem_start_time["slice"].append(start_time)
+            # setitem_end_time["slice"].append(end_time)
+            return res
+        
+        if index in (None, ...):
+            # start_time = time.time()
+            res = tensor_setitem_by_ellipsis(self, index, value)
+            # end_time = time.time()
+            # setitem_start_time["ellipsis"].append(start_time)
+            # setitem_end_time["ellipsis"].append(end_time)
+            return res
 
-    raise IndexError("Tensor setitem index only support integers, slices(`:`), ellipsis(`...`), bool, tensor, \
-        list and tuple, but got {index} with type{type(index)}")
+        raise IndexError("Tensor setitem index only support integers, slices(`:`), ellipsis(`...`), bool, tensor, \
+            list and tuple, but got {index} with type{type(index)}")
+
+# def _tensor_setitem(self, index, value):
+#     """Handle tensor setitem"""
+#     use_comp = os.environ.get("USE_COMP_ALL", "0")
+#     # comp_tensor_setitem = TensorSetItem()
+
+#     start_time = time.time()
+#     if not isinstance(value, (int, float, bool, list, tuple, Tensor)):
+#         raise ValueError(f"only support numbers, Tensor, tuple, list as value,"
+#                          f"but got {value} with type {type(value)}.")
+#     if isinstance(index, list):
+#         index = format_list_indices(index, F.shape(self)[0])
+#     if isinstance(index, Tensor):
+#         if use_comp == "1":
+#             res = comp_tensor_setitem(self, index, value)[0]
+#         else:
+#             res = tensor_setitem_by_tensor(self, index, value)
+#         end_time = time.time()
+#         # print("{}tensor_setitem_by_tensor = {}".format("COMP" if use_comp == "1" else "CELL", end_time - start_time))
+#         return res
+#     if isinstance(index, tuple):
+#         if use_comp == "1":
+#             try:
+#                 res = comp_tensor_setitem(self, index, value)[0]
+#                 print("succ")
+#             except:
+#                 res = tensor_setitem_by_tuple(self, index, value)
+#                 print("fail: index {} value {} data shape {}".format(index, value, F.shape(self)))
+#         else:
+#             res = tensor_setitem_by_tuple(self, index, value)
+#         end_time = time.time()
+#         # print("{}tensor_setitem_by_tuple = {}".format("COMP" if use_comp == "1" else "CELL", end_time - start_time))
+#         return res
+#     if isinstance(index, bool):
+#         if use_comp == "1":
+#             res = comp_tensor_setitem(self, index, value)[0]
+#         else:
+#             res = tensor_setitem_by_bool(self, index, value)
+#         end_time = time.time()
+#         # print("{}tensor_setitem_by_bool = {}".format("COMP" if use_comp == "1" else "CELL", end_time - start_time))
+#         return res
+#     if isinstance(index, int):
+#         if use_comp == "0":
+#             # print("!!!!!!!!!!!!: index {} value {}".format(index, value))
+#             # try:
+#             res = comp_tensor_setitem(self, index, value)[0]
+#                 # print("succ")
+#             # except:
+#                 # res = tensor_setitem_by_number(self, index, value)
+#                 # print("fail: index {} value {} data shape {}".format(index, value, F.shape(self)))
+                
+#         else:
+#             res = tensor_setitem_by_number(self, index, value)
+#         end_time = time.time()
+#         # print("{}tensor_setitem_by_number = {}".format("COMP" if use_comp == "1" else "CELL", end_time - start_time))
+#         return res
+#     if isinstance(index, slice):
+#         if use_comp == "0":
+#             res = None
+#             # try:
+#             # res = comp_tensor_setitem(self, index, value)[0]
+#             # except:
+#             check_result = const_utils.check_tensor_setitem_index(index)
+#             if check_result:
+#                 step = const_utils.get_step_from_slice(index)
+#                 start, stop, step = const_utils.normalize_slice(index, self.shape[0])
+#                 slice_list = (start, stop, step)
+#                 res = comp_tensor_setitem_by_slice(self, slice_list, value)[0]
+                
+#         else:
+#             res = tensor_setitem_by_slice(self, index, value)
+#         end_time = time.time()
+#         # print("{}tensor_setitem_by_slice = {}".format("COMP" if use_comp == "1" else "CELL", end_time - start_time))
+#         return res
+#     if index in (None, ...):
+#         if use_comp == "0":
+#             res = comp_tensor_setitem_by_ellipsis(self, value)[0]
+#         else:
+#             res = tensor_setitem_by_ellipsis(self, index, value)
+#         end_time = time.time()
+#         # print("{}tensor_setitem_by_ellipsis = {}".format("COMP" if use_comp == "1" else "CELL", end_time - start_time))
+#         return res
+
+#     raise IndexError("Tensor setitem index only support integers, slices(`:`), ellipsis(`...`), bool, tensor, \
+#         list and tuple, but got {index} with type{type(index)}")
 
 
 tensor_operator_registry.register("__getitem__", _tensor_getitem)
@@ -1011,7 +1266,10 @@ def tensor_setitem_by_tuple_with_sequence(data, tuple_index, value):
 
 def tensor_setitem_by_number_with_number(data, index, value):
     """Assigns the tensor by number with number value."""
-    value = F.fill(F.dtype(data), (), value)
+    # import pdb;pdb.set_trace()
+    # value = F.fill(F.dtype(data), (), value)
+    # value = Tensor(value, F.dtype(data))
+    value = const_utils.pytrace_fill(F.dtype(data), (), value)
     return tensor_setitem_by_number_with_tensor(data, index, value)
 
 
@@ -1034,8 +1292,15 @@ def tensor_setitem_by_number_with_tensor(data, index, value):
         raise IndexError(f'index {index} is out of bounds for axis 0 with size {dim_size}')
     index = const_utils.int_to_index(index, data_shape)
     value_shape = const_utils.tuple_slice(F.shape(index), None, -1)
-    value = _broadcast(value_shape, value.astype(F.dtype(data)))
-    return F.tensor_scatter_update(data, index, value)
+    # import pdb;pdb.set_trace()
+    cast_value = value.astype(F.dtype(data))
+    # import pdb;pdb.set_trace()
+    # print("value_shape = ", value_shape)
+    # print("cast_value = ", cast_value)
+    broadcast_value = _broadcast(value_shape, cast_value)
+    res = F.tensor_scatter_update(data, index, broadcast_value)
+    # print("RES = ", res)
+    return res
 
 
 def tensor_setitem_by_ellipsis_with_number(data, value):

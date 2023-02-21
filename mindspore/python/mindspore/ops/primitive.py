@@ -27,7 +27,9 @@ from mindspore.common.api import _pynative_executor
 from mindspore._c_expression import Primitive_, prim_type
 from mindspore._checkparam import Validator
 from mindspore.ops import signature as sig
-
+import time
+from collections import defaultdict
+time_record = defaultdict(list)
 
 class Primitive(Primitive_):
     """
@@ -313,6 +315,9 @@ class Primitive(Primitive_):
                 arg.init_data()
         if should_elim:
             return output
+        if self.name == "TensorSetItemByTensor":
+            return _run_op(self, self.name, args)[0]
+            
         return _run_op(self, self.name, args)
 
     def __getstate__(self):
@@ -806,5 +811,8 @@ def constexpr(fn=None, get_instance=True, name=None, reuse_result=True, check=Tr
 @_wrap_func
 def _run_op(obj, op_name, args):
     """Single op execution function supported by ge in PyNative mode."""
+    start_time = time.time()
     output = _pynative_executor.real_run_op(obj, op_name, args)
+    end_time = time.time()
+    time_record[op_name].append(round((end_time - start_time) * 1000, 4))
     return output

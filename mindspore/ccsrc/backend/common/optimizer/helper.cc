@@ -1021,7 +1021,8 @@ void CppInferShape(const PrimitivePtr &prim, const AbstractBasePtrList &args_spe
     auto infer_spec_list = RectifyAbstract(prim_clone, args_spec_list);
     auto shape = infer.InferShape(prim_clone, infer_spec_list);
     if (shape == nullptr) {
-      MS_LOG(EXCEPTION) << "Infer shape with backend function failed";
+      MS_LOG(ERROR) << "Infer shape with backend function failed";
+      return;
     }
     out_abs->set_shape(shape);
     if (prim_clone != prim) {

@@ -23,6 +23,7 @@
 #include "backend/graph_compiler/transform.h"
 #include "utils/ms_context.h"
 #include "pipeline/pynative/composite/composite_expander.h"
+// #include <time.h>
 
 #define USE_COMP_KERNEL true
 
@@ -114,7 +115,9 @@ void GetSingleOpGraphInfo(const FrontendOpRunInfoPtr &op_run_info, const std::st
     buf << input_tensor->padding_type();
     // In the case of the same shape, but dtype and format are inconsistent
     auto tensor_addr = input_tensor->device_address();
-    if (tensor_addr != nullptr && !has_hidden_side_effect) {
+    bool is_composite_op = op_prim->HasAttr(expander::composite::kCompFuncGraph);
+
+    if (tensor_addr != nullptr && !has_hidden_side_effect && !is_composite_op) {
       auto p_address = std::dynamic_pointer_cast<device::DeviceAddress>(tensor_addr);
       MS_EXCEPTION_IF_NULL(p_address);
       buf << p_address->type_id();
@@ -162,25 +165,60 @@ void ForwardExecutor::Init() {
 }
 
 void ForwardExecutor::RunOpForward(const FrontendOpRunInfoPtr &op_run_info) {
+  const char *ret = getenv("TIME");
+  auto need_time = ret != nullptr ? std::string(ret) : std::string();
+  if (!need_time.empty()) {
+    std::cout << "--------------------------RunOpForward Start--------------------------\n";
+  }
+  clock_t start, end_init, end_cast, end_infer, end_extent, end_fw, end_bp;
+  start = clock();
   Init();
+  end_init = clock();
+
   MS_EXCEPTION_IF_NULL(op_run_info);
   MS_LOG(DEBUG) << "RunOp name: " << op_run_info->base_op_run_info.op_name;
   // 1.Set cast for inputs
   SetCastForInputs(op_run_info);
+  end_cast = clock();
+
   // 2.Infer output abstract
   InferOutputAbstract(op_run_info);
   // 3. Run op with selected backend
+  end_infer = clock();
 
   bool is_composite_op = op_run_info->op_prim->HasAttr(expander::composite::kCompFuncGraph);
-  if (is_composite_op && !op_run_info->op_prim->HasAttr("is_extent_graph")) {
-    ExtentCompOpFwGraphOutputs(op_run_info);
+  // bool is_composite_op = op_run_info->op_prim->HasAttr("curr_key");
+  
+  if (is_composite_op) {
+    // if (!op_run_info->op_prim->HasAttr("is_extent_graph")) {
+    //   ExtentCompOpFwGraphOutputs(op_run_info);
+    // }
+    ExtentCompOpFwGraphInputs(op_run_info);
   }
+  end_extent = clock();
 
   if (!op_run_info->output_get_by_infer_value) {
+    MS_LOG(ERROR) << "Start GetOutput";
     GetOutput(op_run_info);
+    MS_LOG(ERROR) << "End GetOutput";
+  } else if (!need_time.empty()) {
+    std::cout << "        " << op_run_info->op_prim->name() << " output_get_by_infer_value\n";
   }
+  if (is_composite_op) {
+    ClearMetaOpInputs(op_run_info);
+  }
+  end_fw = clock();
+  if (!need_time.empty()) {
+    std::cout << ">>> InitTime: " << double(end_init - start) / CLOCKS_PER_SEC << "\n";
+    std::cout << ">>> CastTime: " << double(end_cast - end_init) / CLOCKS_PER_SEC << "\n";
+    std::cout << ">>> InferTime: " << double(end_infer - end_cast) / CLOCKS_PER_SEC << "\n";
+    std::cout << ">>> ExtentTime: " << double(end_extent - end_infer) / CLOCKS_PER_SEC << "\n";
+    std::cout << ">>> ForwardTime: " << double(end_fw - end_extent) / CLOCKS_PER_SEC << "\n";
+    std::cout << "--------------------------RunOpForward End--------------------------\n";
+  }
+
   if (!op_run_info->grad_flag) {
-    MS_LOG(DEBUG) << "Grad flag is false";
+    MS_LOG(ERROR) << "Grad flag is false";
     return;
   }
   // Set forward output flag for release memory,
@@ -192,37 +230,181 @@ void ForwardExecutor::RunOpForward(const FrontendOpRunInfoPtr &op_run_info) {
     return;
   }
 
-  if (is_composite_op) {
-    const char *ret = getenv("GI");
-    auto grad_inline = ret != nullptr ? std::string(ret) : std::string();
+  // if (is_composite_op) {
+  //   const char *ret = getenv("GI");
+  //   auto grad_inline = ret != nullptr ? std::string(ret) : std::string();
 
-    if (grad_inline == "1") {
-      CompOpGradInline(op_run_info);
-    }
-  }  // else: Bprop Expander
+  //   if (grad_inline == "1") {
+  //     CompOpGradInline(op_run_info);
+  //   }
+  // }  // else: Bprop Expander
 
   // 4. Do op grad and record op info
   // If ms function is compile, op info will not be find in second training step
   if (!is_ms_function_compiling_ && grad()->custom_bprop_cell_count() <= 0) {
+    MS_LOG(ERROR) << "Start Grad";
     grad()->ProcessOpGradInfo(op_run_info);
+    MS_LOG(ERROR) << "End Grad";
+  }
+  end_bp = clock();
+  if (!need_time.empty()) {
+    std::cout << ">>> BPropTime: " << double(end_bp - end_fw) / CLOCKS_PER_SEC << "\n";
   }
 }
 
 void ForwardExecutor::ExtentCompOpFwGraphOutputs(const FrontendOpRunInfoPtr &op_run_info) {
+  // auto func_key = GetValue<size_t>(op_run_info->op_prim->GetAttr("curr_key"));
+  // auto curr_key = GetValue<std::string>(op_run_info->op_prim->GetAttr("curr_key"));
+  // auto func_key = curr_key + "_" + expander::composite::kCompFuncGraph;
+  // auto orig_fg = op_run_info->op_prim->GetAttr(func_key)->cast<FuncGraphPtr>();
   auto orig_fg = op_run_info->op_prim->GetAttr(expander::composite::kCompFuncGraph)->cast<FuncGraphPtr>();
   MS_EXCEPTION_IF_NULL(orig_fg);
   MS_EXCEPTION_IF_ZERO("Composite op original output size", orig_fg->get_return()->size());
-  auto orig_out_size = orig_fg->get_return()->size() - 1;
-  auto extend_fg = InnerOutputExtend(orig_fg);
-  MS_EXCEPTION_IF_NULL(orig_fg);
-  MS_EXCEPTION_IF_NULL(extend_fg->output());
-  auto extend_output_abs = extend_fg->output()->abstract();
-  MS_EXCEPTION_IF_NULL(extend_output_abs);
-  op_run_info->base_op_run_info.abstract = extend_output_abs;
-  op_run_info->op_prim->set_attr(expander::composite::kCompFuncGraph, extend_fg);
-  op_run_info->op_prim->set_attr("is_extent_graph", MakeValue(true));  // extent graph only once
+  size_t orig_out_size = 0;
+  // const char *ret = getenv("EXTENT");
+  // auto need_extent = ret != nullptr ? std::string(ret) : std::string();
+  // if (!need_extent.empty()) {
+  if (true) {
+    auto extend_fg = InnerOutputExtend(orig_fg);
+    MS_EXCEPTION_IF_NULL(orig_fg);
+    MS_EXCEPTION_IF_NULL(extend_fg->output());
+    auto extend_output_abs = extend_fg->output()->abstract();
+    MS_EXCEPTION_IF_NULL(extend_output_abs);
+    op_run_info->base_op_run_info.abstract = extend_output_abs;
+    // op_run_info->op_prim->set_attr(func_key, extend_fg);
+    op_run_info->op_prim->set_attr(expander::composite::kCompFuncGraph, extend_fg);
+    op_run_info->op_prim->set_attr("is_extent_graph", MakeValue(true));  // extent graph only once
+  } else {
+    op_run_info->op_prim->set_attr("is_extent_graph", MakeValue(false));  // extent graph only once
+  }
+  auto todos = TopoSort(orig_fg->get_return());
+  for (auto todo : todos) {
+    auto todo_cnode = todo->cast<CNodePtr>();
+    if (!todo_cnode || !AnfUtils::IsRealKernel(todo_cnode)) {
+      continue;
+    }
+    auto prim = GetCNodePrimitive(todo);
+    if (prim->HasAttr(expander::composite::kOrigOutIdx)) {
+      ++orig_out_size;
+    }
+  }
+  MS_LOG(ERROR) << "Set orig out size " << orig_out_size;
   op_run_info->op_prim->set_attr(expander::composite::kOrigOutSize, MakeValue(orig_out_size));
+  auto orig_in_size = orig_fg->parameters().size();
+  MS_LOG(ERROR) << "Set orig in size " << orig_in_size;
+  op_run_info->op_prim->set_attr("orig_in_size", MakeValue(orig_in_size));
 }
+
+
+void ForwardExecutor::ClearMetaOpInputs(const FrontendOpRunInfoPtr &op_run_info) {
+  MS_LOG(ERROR) << "ClearMetaOpInputs";
+  std::vector<ValuePtr> new_input_value;
+  std::vector<AbstractBasePtr> new_input_abs;
+  auto orig_in_size = GetValue<size_t>(op_run_info->op_prim->GetAttr("orig_in_size"));
+  for (size_t i = 0; i < orig_in_size; ++i) {
+    new_input_value.push_back(op_run_info->input_value[i]);
+    new_input_abs.push_back(op_run_info->input_abs[i]);
+  }
+  op_run_info->input_value = new_input_value;
+  op_run_info->input_abs = new_input_abs;
+  MS_LOG(ERROR) << "Orig in size " << op_run_info->input_size << " new size " << orig_in_size;
+  op_run_info->input_size = orig_in_size;
+}
+
+void ForwardExecutor::ExtentCompOpFwGraphInputs(const FrontendOpRunInfoPtr &op_run_info) {
+  // auto func_key = GetValue<size_t>(op_run_info->op_prim->GetAttr("curr_key"));
+  // auto curr_key = GetValue<std::string>(op_run_info->op_prim->GetAttr("curr_key"));
+  // auto func_key = curr_key + "_" + expander::composite::kCompFuncGraph;
+  // auto orig_fg = op_run_info->op_prim->GetAttr(func_key)->cast<FuncGraphPtr>();
+  auto orig_fg = op_run_info->op_prim->GetAttr(expander::composite::kCompFuncGraph)->cast<FuncGraphPtr>();
+  MS_EXCEPTION_IF_NULL(orig_fg);
+  MS_EXCEPTION_IF_ZERO("Composite op original output size", orig_fg->get_return()->size());
+#if 0
+  auto orig_in_size = op_run_info->input_size;
+#endif
+  std::vector<AbstractBasePtr> new_input_abs;
+  std::vector<ValuePtr> new_input_value;
+  MS_LOG(ERROR) << "Orig input size " << op_run_info->input_size << " abs size " << op_run_info->input_abs.size() << " in size " << op_run_info->input_value.size();
+  for (size_t i = 0; i < op_run_info->input_size; ++i) {
+#if 0
+    if (op_run_info->input_abs[i]->isa<abstract::AbstractSlice>()|| op_run_info->input_abs[i]->isa<abstract::AbstractEllipsis>()) {
+      MS_LOG(ERROR) << "Remove slice!!!";
+      orig_in_size--;
+      continue;
+    }
+#endif
+    new_input_abs.push_back(op_run_info->input_abs[i]);
+    new_input_value.push_back(op_run_info->input_value[i]);
+  }
+  MS_LOG(ERROR) << "Orig Clean input size " << new_input_abs.size();
+
+#if 0
+  op_run_info->op_prim->set_attr("orig_in_size", MakeValue(orig_in_size));
+#else
+  auto orig_in_size = GetValue<size_t>(op_run_info->op_prim->GetAttr("orig_in_size"));
+#endif
+
+#if 0
+  AnfNodePtrList new_param;
+  if (!op_run_info->op_prim->HasAttr("is_extent_input")) {
+    new_param = InnerInputExtend(orig_fg);
+  } else {
+    new_param = orig_fg->parameters();
+  }
+
+  MS_LOG(ERROR) << "ExtentCompOpFwGraphInputs: new param size " << new_param.size() << " orig param size " << orig_in_size;
+
+  AnfNodePtrList clean_param;
+  for (auto p : new_param) {
+    if (!p->abstract() || p->abstract()->isa<abstract::AbstractSlice>() || p->abstract()->isa<abstract::AbstractEllipsis>()) {
+      continue;
+    }
+    clean_param.push_back(p);
+  }
+#else
+  AnfNodePtrList clean_param = orig_fg->parameters();
+#endif
+
+  MS_LOG(ERROR) << "clean_param size = " << clean_param.size();
+  for (size_t i = orig_in_size; i < clean_param.size(); ++i) {
+    auto p = clean_param[i];
+    new_input_abs.push_back(p->abstract());
+    UpdateInputValue(p, new_input_value);
+  }
+  MS_LOG(ERROR) << "new input size = " << new_input_abs.size() << " orig input size = " << op_run_info->input_size;
+  op_run_info->input_size = new_input_abs.size();
+  op_run_info->input_value = new_input_value;
+  op_run_info->input_abs = new_input_abs;
+
+  // orig_fg->set_parameters(clean_param);
+  // op_run_info->op_prim->set_attr(expander::composite::kCompFuncGraph, orig_fg);
+}
+
+void ForwardExecutor::UpdateInputValue(const AnfNodePtr &p, ValuePtrList &new_input_value) {
+  if (p->isa<Value>()) {
+    new_input_value.push_back( p->cast<ValuePtr>());
+  } else if (p->isa<ValueNode>()) {
+    new_input_value.push_back(p->cast<ValueNodePtr>()->value());
+  } else if (p->isa<ValueTuple>()) {
+    new_input_value.push_back(p->cast<ValueTuplePtr>());
+  } else if (p->isa<ValueSequence>()) {
+    new_input_value.push_back(p->cast<ValueSequencePtr>());
+  } else if (p->isa<CNode>()) {
+    auto cnode = p->cast<CNodePtr>();
+    if (GetCNodePrimitive(cnode)->name() == prim::kMakeTuple) {
+      ValuePtrList value_list;
+      for (size_t in_i = 1; in_i < cnode->size(); ++in_i) {
+        auto in_node = cnode->input(in_i);
+        UpdateInputValue(in_node, value_list);
+      }
+      auto value_tuple = std::make_shared<ValueTuple>(value_list);
+      new_input_value.push_back(value_tuple);
+    }
+  } else {
+    MS_LOG(ERROR) << " not a valuenode : ";
+  }
+}
+
 
 void ForwardExecutor::CompOpGradInline(const FrontendOpRunInfoPtr &op_run_info) {
   std::unordered_map<AnfNodePtr, ValuePtr> comp_op_data;

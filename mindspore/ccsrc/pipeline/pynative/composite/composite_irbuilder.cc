@@ -36,12 +36,21 @@ bool CompositeIRBuilder::Run(const NodePtrList &inputs, const DAttr &attrs, CNod
   auto func = CompositeIRBuilderFactory::Instance().GetBuilder(name());
   auto output_nodes = func(this);
   outputs->reserve(output_nodes.size());
-  (void)std::transform(output_nodes.cbegin(), output_nodes.cend(), std::back_inserter(*outputs),
-                       [](const NodePtr &node) {
-                         auto cnode = node->get<CNodePtr>();
-                         MS_EXCEPTION_IF_NULL(cnode);
-                         return cnode;
-                       });
+  for (auto node : output_nodes) {
+    auto cnode = node->get<CNodePtr>();
+    if (!cnode) {
+      MS_LOG(ERROR) << "node " << node->get()->abstract();
+    } else {
+      outputs->push_back(cnode);
+    }
+  }
+  // (void)std::transform(output_nodes.cbegin(), output_nodes.cend(), std::back_inserter(*outputs),
+  //                      [](const NodePtr &node) {
+  //                        auto cnode = node->get<CNodePtr>();
+  //                        MS_LOG(ERROR) << "node " << node->get()->abstract();
+  //                        MS_EXCEPTION_IF_NULL(cnode);
+  //                        return cnode;
+  //                      });
   return true;
 }
 

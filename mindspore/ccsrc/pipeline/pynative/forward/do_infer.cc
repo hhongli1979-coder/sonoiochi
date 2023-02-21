@@ -16,6 +16,7 @@
 
 #include "pipeline/pynative/forward/do_infer.h"
 #include "pipeline/pynative/pynative_utils.h"
+#include <time.h>
 
 namespace mindspore {
 namespace pynative {
@@ -91,8 +92,18 @@ void PynativeInfer(const FrontendOpRunInfoPtr &op_run_info) {
 }  // namespace
 
 void InferOperation::DoInfer(const FrontendOpRunInfoPtr &op_run_info) {
+  const char *ret = getenv("TIME");
+  auto need_time = ret != nullptr ? std::string(ret) : std::string();
+  clock_t start, end_set, end_infer;
+  start = clock();
   SetInputAbstract(op_run_info);
+  end_set = clock();
   InferOutputAbstract(op_run_info);
+  end_infer = clock();
+  if (!need_time.empty()) {
+    std::cout << ">>> SetInputAbstract: " << double(end_set - start) / CLOCKS_PER_SEC << "\n";
+    std::cout << ">>> InferOutputAbstract: " << double(end_infer - end_set) / CLOCKS_PER_SEC << "\n";
+  }
 }
 
 void InferOperation::SetInputAbstract(const FrontendOpRunInfoPtr &op_run_info) {
@@ -177,14 +188,21 @@ AbstractBasePtr InferOperation::GetAbstractByValue(const ValuePtr &value, size_t
 }
 
 void InferOperation::InferOutputAbstract(const FrontendOpRunInfoPtr &op_run_info) {
+  const char *ret = getenv("TIME");
+  auto need_time = ret != nullptr ? std::string(ret) : std::string();
+  clock_t start, end_cache, end_infer, end_infer_value, end_save;
+  start = clock();
   // Step 1 : Get output abstract from cache.
   bool abs_cache_hit = GetOutputAbstractByCache(op_run_info);
+  end_cache = clock();
+  // std::cout << "abs_cache_hit = " << abs_cache_hit << "\n";
 
   // Step 2 : Infer output abstract when cache not hit.
   MS_EXCEPTION_IF_NULL(op_run_info);
   if (!abs_cache_hit || kForceInferPrim.find(op_run_info->base_op_run_info.op_name) != kForceInferPrim.end()) {
     PynativeInfer(op_run_info);
   }
+  end_infer = clock();
 
   // Step 3: Check whether output shape is dynamic.
   const auto &shape = op_run_info->base_op_run_info.abstract->BuildShape();
@@ -195,6 +213,8 @@ void InferOperation::InferOutputAbstract(const FrontendOpRunInfoPtr &op_run_info
 
   // Step 4: Get infer value from output abstract.
   auto infer_value = GetInferValueFromAbstract(op_run_info->base_op_run_info.abstract);
+  end_infer_value = clock();
+
   MS_EXCEPTION_IF_NULL(infer_value);
   if (!infer_value->isa<AnyValue>()) {
     MS_LOG(DEBUG) << "Get output by constant folding, output is " << infer_value->ToString();
@@ -207,7 +227,14 @@ void InferOperation::InferOutputAbstract(const FrontendOpRunInfoPtr &op_run_info
     // Cache output abstract, the const infer value needs to infer every step.
     SaveOutputAbstractToCache(op_run_info);
   }
+  end_save = clock();
   op_run_info->out_value = infer_value;
+  if (!need_time.empty()) {
+    std::cout << "  >>> GetOutputAbstractByCache: " << double(end_cache - start) / CLOCKS_PER_SEC << "\n";
+    std::cout << "  >>> PynativeInfer: " << double(end_infer - end_cache) / CLOCKS_PER_SEC << "\n";
+    std::cout << "  >>> GetInferValueFromAbstract: " << double(end_infer_value - end_infer) / CLOCKS_PER_SEC << "\n";
+    std::cout << "  >>> SaveOutputAbstractToCache: " << double(end_save - end_infer_value) / CLOCKS_PER_SEC << "\n";
+  }
 }
 
 bool InferOperation::GetOutputAbstractByCache(const FrontendOpRunInfoPtr &op_run_info) const {

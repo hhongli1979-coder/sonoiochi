@@ -110,7 +110,7 @@ class PrimitivePyAdapter {
   void set_name(const std::string &name) { name_ = name; }
   const bool parse_info_ = true;
 
- private:
+ //private:
   friend PrimitivePy;
   bool is_const_prim_{false};
   int backward_hook_fn_key_{-1};

@@ -52,6 +52,11 @@ class ForwardExecutor {
 
   void CompOpGradInline(const FrontendOpRunInfoPtr &op_run_info);
   void ExtentCompOpFwGraphOutputs(const FrontendOpRunInfoPtr &op_run_info);
+  void ExtentCompOpFwGraphInputs(const FrontendOpRunInfoPtr &op_run_info);
+  void ClearMetaOpInputs(const FrontendOpRunInfoPtr &op_run_info);
+
+  void UpdateInputValue(const AnfNodePtr &p, ValuePtrList &new_input_value);
+
   FrontendOpRunInfoPtr GenerateSingleGradRunInfo(const FrontendOpRunInfoPtr &comp_op_run_info);
 
   FrontendOpRunInfoPtr GenerateOpRunInfo(const py::args &args) const;

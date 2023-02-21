@@ -70,6 +70,16 @@ complex_priority_map = {
 
 complex_types = [mstype.complex64, mstype.complex128]
 
+def pytrace_fill(dtype, dims, x):
+    x_nptype = mstype.dtype_to_nptype(dtype)
+    if dims is not None and None not in dims and x is not None:
+        if isinstance(dims, Tensor):
+            dims = dims.asnumpy()
+        if isinstance(x, Tensor):
+            x = x.asnumpy()
+        ret = np.full(dims, x, x_nptype)
+        return Tensor(ret)
+    return None
 
 #TODO: remove comment
 @constexpr
@@ -898,11 +908,13 @@ def int_to_index(i, shape):
     dim_size = shape[0]
     i = (i + dim_size) % dim_size
     if len(shape) == 1:
-        return P.Fill()(mstype.int64, (1, 1), i)
+        return pytrace_fill(mstype.int64, (1, 1), i)
+        # return P.Fill()(mstype.int64, (1, 1), i)
     mesh = list()
     ndim = len(shape) - 1
     for j, size in enumerate(shape[1:]):
-        grid = P.Range()(Tensor(0, mstype.int64), P.Fill()(mstype.int64, (), size), Tensor(1, mstype.int64))
+        grid = P.Range()(Tensor(0, mstype.int64), pytrace_fill(mstype.int64, (), size), Tensor(1, mstype.int64))
+        # grid = P.Range()(Tensor(0, mstype.int64), P.Fill()(mstype.int64, (), size), Tensor(1, mstype.int64))
         mesh.append(P.Reshape()(grid, tuple([size if j == t else 1 for t in range(ndim)])))
     shapes = map(P.Shape(), mesh)
     out_shape = infer_out_shape(*shapes)
@@ -910,7 +922,9 @@ def int_to_index(i, shape):
     for arr in mesh:
         mesh_arrays.append(P.BroadcastTo(out_shape)(arr))
     index = P.Stack(-1)(mesh_arrays)
-    return P.Concat(-1)((P.Fill()(mstype.int64, P.Shape()(index)[:-1] + (1,), i), index))
+    
+    return P.Concat(-1)((pytrace_fill(mstype.int64, P.Shape()(index)[:-1] + (1,), i), index))
+    # return P.Concat(-1)((P.Fill()(mstype.int64, P.Shape()(index)[:-1] + (1,), i), index))
 
 
 #TODO: remove comment

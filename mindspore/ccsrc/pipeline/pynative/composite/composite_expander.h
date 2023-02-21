@@ -43,6 +43,56 @@ class CompositeExpander {
 }  // namespace expander
 AnfNodePtr TryExpandCompositeNode(const AnfNodePtr &node);
 FuncGraphPtr InnerOutputExtend(const FuncGraphPtr &orig_fg);
+void InnerOutputExtendV2(const FuncGraphPtr &new_fg);
 
+AnfNodePtrList InnerInputExtend(const FuncGraphPtr &orig_fg);
+void InsertParamIfNew(const AnfNodePtr &todo_in, AnfNodePtrList &new_param);
+#if 1
+class CompExpanderFuncGraphFactory {
+ public:
+  static CompExpanderFuncGraphFactory &Instance() {
+    static CompExpanderFuncGraphFactory instance{};
+    return instance;
+  }
+
+  FuncGraphPtr GetFuncGraph(const std::string &uni_key) {
+    auto iter = registry().find(uni_key);
+    return (iter == registry().end()) ? nullptr : iter->second;
+  }
+
+  void RegFuncGraph(const std::string &uni_key, const FuncGraphPtr &func_graph) { 
+    registry()[uni_key] = func_graph;
+  }
+
+ private:
+  HashMap<std::string, FuncGraphPtr> &registry() const {
+    static HashMap<std::string, FuncGraphPtr> reg;
+    return reg;
+  }
+};
+#else
+class CompExpanderFuncGraphFactory {
+ public:
+  static CompExpanderFuncGraphFactory &Instance() {
+    static CompExpanderFuncGraphFactory instance{};
+    return instance;
+  }
+
+  FuncGraphPtr GetFuncGraph(size_t uni_key) {
+    auto iter = registry().find(uni_key);
+    return (iter == registry().end()) ? nullptr : iter->second;
+  }
+
+  void RegFuncGraph(size_t uni_key, const FuncGraphPtr &func_graph) { 
+    registry()[uni_key] = func_graph;
+  }
+
+ private:
+  HashMap<size_t, FuncGraphPtr> &registry() const {
+    static HashMap<size_t, FuncGraphPtr> reg;
+    return reg;
+  }
+};
+#endif
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_PIPELINE_PYNATIVE_COMPOSITE_COMPOSITE_EXPANDER_H_

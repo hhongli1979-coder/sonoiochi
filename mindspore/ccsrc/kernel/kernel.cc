@@ -318,10 +318,12 @@ std::vector<int64_t> GetIntValueFromData(void *const data_c, const TypeId &type_
   MS_EXCEPTION_IF_NULL(data_c);
   if (type_id == kNumberTypeInt32) {
     auto tensor_data = reinterpret_cast<int32_t *>(data_c);
+    MS_LOG(ERROR) << "tensor data " << tensor_data << " data size " << data_size;
     MS_EXCEPTION_IF_NULL(tensor_data);
     tensor_value.assign(tensor_data, tensor_data + data_size / sizeof(int32_t));
   } else if (type_id == kNumberTypeInt64) {
     auto tensor_data = reinterpret_cast<int64_t *>(data_c);
+    MS_LOG(ERROR) << "tensor data " << tensor_data << " data size " << data_size;
     MS_EXCEPTION_IF_NULL(tensor_data);
     tensor_value.assign(tensor_data, tensor_data + data_size / sizeof(int64_t));
   } else {
@@ -349,7 +351,7 @@ std::optional<std::vector<int64_t>> TryGetIntValueFromInputs(const std::vector<K
 
   // The value of dynamic attr can only be obtained after the InferOp() is executed.
   if (data == nullptr || data->addr == nullptr) {
-    MS_LOG(DEBUG) << "For '" << kernel_name << "', fail to find the " << input_index << "th input's data.";
+    MS_LOG(ERROR) << "For '" << kernel_name << "', fail to find the " << input_index << "th input's data.";
     return std::nullopt;
   }
 

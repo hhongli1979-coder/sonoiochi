@@ -29,12 +29,16 @@
 
 namespace mindspore {
 namespace kernel {
-
+const std::unordered_set<std::string> copy_data_to_host_map = {"TensorCopySlices"};
+const std::unordered_set<std::string> copy_data_to_device_map = {};
 enum class MetaOpDataSource { Input = 0, Output, Workspace };
 struct MetaOpDataFlow {
+  MetaOpDataFlow(MetaOpDataSource s) : source(s) {}
+  MetaOpDataFlow(MetaOpDataSource s, KernelTensorPtr p) : source(s), tensor_ptr(p) {}
+  MetaOpDataFlow(MetaOpDataSource s, size_t i) : source(s), index(i) {}
   MetaOpDataFlow(MetaOpDataSource s, size_t i, KernelTensorPtr p) : source(s), index(i), tensor_ptr(p) {}
   MetaOpDataSource source;
-  size_t index;
+  size_t index{0};
   KernelTensorPtr tensor_ptr{nullptr};
 };
 using MetaOpDataFlowPtr = std::shared_ptr<MetaOpDataFlow>;
@@ -45,10 +49,30 @@ struct MetaKernelModInfo {
   std::vector<KernelTensorPtr> inputs;
   std::vector<KernelTensorPtr> outputs;
 
+  // For unregistered kernel's CreateKernelMod
+  std::vector<std::string> input_format;
+  std::vector<TypeId> inputs_device_type;
+  std::vector<std::string> output_format;
+  std::vector<TypeId> outputs_device_type;
+
   // For MetaOp's Launch
   std::vector<MetaOpDataFlowPtr> in_data_flow;
   std::vector<MetaOpDataFlowPtr> out_data_flow;
   std::vector<size_t> wksp_data_flow;  // that is always from workspace, only need index here
+
+  void ReloadInputTensorPtr() {
+    inputs.clear();
+    for (auto flow : in_data_flow) {
+      inputs.push_back(flow->tensor_ptr);
+    }
+  }
+
+  void ReloadOutputTensorPtr() {
+    outputs.clear();
+    for (auto flow : out_data_flow) {
+      outputs.push_back(flow->tensor_ptr);
+    }
+  }
 
   std::string Name() {
     if (!base_operator || !base_operator->GetPrim()) {
@@ -102,6 +126,7 @@ class CompositeOpGpuKernelMod : public NativeGpuKernelMod {
       }
     };
     for (auto info : kernel_mod_list_) {
+      MS_LOG(ERROR) << "[COMP] Launch kernel " << info->Name();
       std::vector<AddressPtr> kernel_input_addr;
       std::vector<AddressPtr> kernel_output_addr;
       std::vector<AddressPtr> kernel_wksp_addr;
@@ -136,13 +161,22 @@ class CompositeOpGpuKernelMod : public NativeGpuKernelMod {
  private:
   void BuildKernelModList(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
                           const std::vector<KernelTensorPtr> &outputs);
+  void PackInput(const AnfNodePtr &kernel_in, const MetaKernelModInfoPtr &kernel_mod_info, bool is_registered);
+  void PackOutput(const CNodePtr &kernel, const MetaKernelModInfoPtr &kernel_mod_info, bool is_registered);
 
   void ResetResource() noexcept;
+
+  // utils
+  AnfNodePtrList GetTopoSortKernels(const FuncGraphPtr &fw_graph);
 
   string kernel_name_;
   void *stream_ptr_{nullptr};
   void *cuda_stream_{nullptr};
   KernelModList kernel_mod_list_;
+
+  std::unordered_map<AnfNodePtr, MetaOpDataFlowPtr> dataflow_map;
+  bool output_to_wksp{false};
+  bool copy_data_{false};
 };
 }  // namespace kernel
 }  // namespace mindspore

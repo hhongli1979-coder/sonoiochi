@@ -758,22 +758,27 @@ class Dense(Cell):
             raise TypeError(f"For '{self.cls_name}', the 'activation' must be str or Cell or Primitive, but got "
                             f"{type(activation).__name__}.")
         self.activation_flag = self.activation is not None
-
     def construct(self, x):
-        x_shape = self.shape_op(x)
-        check_dense_input_shape(x_shape, self.cls_name)
-        if len(x_shape) != 2:
-            x = self.reshape(x, (-1, x_shape[-1]))
-        x = self.matmul(x, self.weight)
-        if self.has_bias:
+        if 0: # no control flow
+            x_shape = self.shape_op(x)
+            check_dense_input_shape(x_shape, self.cls_name)
+            x = self.matmul(x, self.weight)
             x = self.bias_add(x, self.bias)
-        if self.activation_flag:
-            x = self.activation(x)
-        if len(x_shape) != 2:
-            out_shape = x_shape[:-1] + (-1,)
-            x = self.reshape(x, out_shape)
-        return x
-
+            return x
+        else:
+            x_shape = self.shape_op(x)
+            check_dense_input_shape(x_shape, self.cls_name)
+            if len(x_shape) != 2:
+                x = self.reshape(x, (-1, x_shape[-1]))
+            x = self.matmul(x, self.weight)
+            if self.has_bias:
+                x = self.bias_add(x, self.bias)
+            if self.activation_flag:
+                x = self.activation(x)
+            if len(x_shape) != 2:
+                out_shape = x_shape[:-1] + (-1,)
+                x = self.reshape(x, out_shape)
+            return x
     def extend_repr(self):
         s = 'input_channels={}, output_channels={}'.format(self.in_channels, self.out_channels)
         if self.has_bias:

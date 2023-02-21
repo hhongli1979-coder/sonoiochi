@@ -1523,12 +1523,17 @@ void GradExecutor::SetHookChanged(const py::object &cell) const {
 
 void GradExecutor::ProcessOpGradInfo(const FrontendOpRunInfoPtr &op_run_info) const {
   MS_EXCEPTION_IF_NULL(op_run_info);
+  MS_LOG(ERROR) << "ConstructForwardGraph";
   const auto &cnode = ConstructForwardGraph(op_run_info);
   MS_EXCEPTION_IF_NULL(cnode);
   cnode->set_abstract(op_run_info->base_op_run_info.abstract);
+  MS_LOG(ERROR) << "SaveOutputNodeMap";
   SaveOutputNodeMap(op_run_info->out_value_id, op_run_info, cnode);
+  MS_LOG(ERROR) << "DoOpGrad";
   DoOpGrad(op_run_info, cnode, op_run_info->out_value);
+  MS_LOG(ERROR) << "UpdateForwardTensorInfoInBpropGraph";
   UpdateForwardTensorInfoInBpropGraph(op_run_info);
+  MS_LOG(ERROR) << "CheckGraphDynamic";
   (void)CheckGraphDynamic(cnode);
 }
 

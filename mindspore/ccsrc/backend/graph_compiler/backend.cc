@@ -1482,7 +1482,13 @@ void MindRTBackend::RunOp(const session::BackendOpRunInfoPtr &op_run_info, Vecto
   if (runtime::OpExecutor::GetInstance().ActorInQueue(op_compiler_info->graph_id_)) {
     WaitTaskFinish();
   }
+  const char *ret = getenv("TIME");
+  auto need_time = ret != nullptr ? std::string(ret) : std::string();
+  if (!need_time.empty()) {
+    std::cout << "        [S] " <<  op_run_info->op_prim->name() << " single_op_cache_hit = " << single_op_cache_hit << "\n";
+    std::cout << "                   GraphInfo = " << op_run_info->base_op_run_info.graph_info << "\n";
 
+  }
   if (!single_op_cache_hit) {
     auto context_ptr = MsContext::GetInstance();
     MS_EXCEPTION_IF_NULL(context_ptr);
@@ -1523,7 +1529,14 @@ void MindRTBackend::RunOpDynamic(const session::BackendOpRunInfoPtr &op_run_info
 
   const auto &graph = op_compiler_info->graph_;
   MS_EXCEPTION_IF_NULL(graph);
-
+  const char *ret = getenv("TIME");
+  auto need_time = ret != nullptr ? std::string(ret) : std::string();
+  if (!need_time.empty()) {
+    std::cout << "        [D] " << op_run_info->op_prim->name() << " single_op_cache_hit = " << single_op_cache_hit << "\n";
+    if (!single_op_cache_hit && op_run_info->op_prim->name() == "TensorSetItemByTensor") {
+      std::cout << "                   GraphInfo = " << op_run_info->base_op_run_info.graph_info << "\n";
+    }
+  }
   if (!single_op_cache_hit) {
     auto context_ptr = MsContext::GetInstance();
     MS_EXCEPTION_IF_NULL(context_ptr);

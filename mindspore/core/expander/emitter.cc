@@ -110,6 +110,26 @@ NodePtr Emitter::BroadcastTo(const NodePtr &node, const ShapeVector &shape) cons
   return node;
 }
 
+NodePtr Emitter::BroadcastTo(const NodePtr &node, const ShapeVector &shape) const {
+  MS_EXCEPTION_IF_NULL(node);
+  MS_LOG(ERROR) << node->get()->abstract();
+  auto node_shape = node->shape();
+  MS_LOG(ERROR) << node_shape;
+  if (node_shape.empty()) {
+    MS_LOG(ERROR) << "Should use Fill!";
+  }
+  if (shape.size() != node_shape.size()) {
+    MS_LOG(ERROR) << "Broadcast to " << shape;
+    return Emit(prim::kBroadcastTo, {node}, {{"shape", MakeValue(shape)}});
+  }
+  for (size_t i = 0; i < shape.size(); ++i) {
+    if (shape[i] != node_shape[i] && shape[i] != -1) {
+      return Emit(prim::kBroadcastTo, {node}, {{"shape", MakeValue(shape)}});
+    }
+  }
+  return node;
+}
+
 NodePtr Emitter::MatMul(const NodePtr &a, const NodePtr &b, bool transpose_a, bool transpose_b) const {
   return UnifyDtypeAndEmit(prim::kPrimMatMul->name(), a, b,
                            {{"transpose_x1", MakeValue(transpose_a)},
