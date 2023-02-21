@@ -2210,7 +2210,7 @@ def polar(abs, angle):  # pylint: disable=redefined-outer-name
             Must be one of the following types: float32, float64.
 
     Returns:
-        Tensor, has the same shape and data type as `abs`.
+        Tensor, has the same shape as `abs`.Data type is complex.
 
     Raises:
         TypeError: If neither `abs` nor `angle` is a Tensor.
