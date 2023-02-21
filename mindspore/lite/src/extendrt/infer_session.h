@@ -136,7 +136,7 @@ class InferSession : public std::enable_shared_from_this<InferSession> {
   // FuncGraph pointer for model.
   FuncGraphPtr graph_;
   // Graph Partition Manager for control flow, not implemented.
-  compile::GraphPartitionPtr partition_;
+  infer::GraphCompiler compiler_;
 };  // namespace mindspore
 }  // namespace mindspore
 #endif
