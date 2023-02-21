@@ -84,9 +84,10 @@ IF "%1%" == "lite" (
         echo "======Start gen VS2019 Project for MS cpu ======"
         for /f "delims=" %%i in ('powershell.exe -ExecutionPolicy Bypass -Command "Get-ChildItem HKLM:\SOFTWARE\Wow6432Node\Microsoft\Windows\CurrentVersion\Uninstall | foreach { Get-ItemProperty $_.PsPath } | where { $_.DisplayName -like '*Visual Studio*' -and $_.InstallLocation.Length -gt 0 } | sort InstallDate -Descending | foreach { Join-Path $_.InstallLocation 'VC\Auxiliary\Build'}"') do (call "%%i\vcvars64.bat")
         where sccache
+        set
         IF %errorlevel% == 0 (
             echo "use sccache to speed up compile"
-            cmake -DCMAKE_BUILD_TYPE=Release -DCMAKE_VERBOSE_MAKEFILE=ON -DCMAKE_C_COMPILER_LAUNCHER=sccache -DCMAKE_CXX_COMPILER_LAUNCHER=sccache -DENABLE_CPU=ON -DENABLE_MINDDATA=ON -DUSE_GLOG=ON -DENABLE_GITEE=%ENABLE_GITEE% ^
+            cmake -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER_LAUNCHER=sccache -DCMAKE_CXX_COMPILER_LAUNCHER=sccache -DENABLE_CPU=ON -DENABLE_MINDDATA=ON -DUSE_GLOG=ON -DENABLE_GITEE=%ENABLE_GITEE% ^
                 -GNinja ../..
         ) ELSE (
             echo "fail to find sccache"
@@ -114,10 +115,10 @@ IF ON == %ENABLE_MSVC% (
     IF ON == %ENABLE_INCREDIBUILD% (
         buildconsole /command="cmake --build . --config %BUILD_TYPE% --target package"
     ) ELSE (
-        cmake --build . --config %BUILD_TYPE% --target package -v
+        cmake --build . --config %BUILD_TYPE% --target package
     )
 ) ELSE (
-    cmake --build . --target package -- -j%threads% -v
+    cmake --build . --target package -- -j%threads%
 )
 
 IF NOT %errorlevel% == 0 (
