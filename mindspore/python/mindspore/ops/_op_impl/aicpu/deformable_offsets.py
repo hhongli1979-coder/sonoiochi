@@ -21,8 +21,14 @@ deformable_offsets_op_info = AiCPURegOp("DeformableOffsets") \
     .input(0, "x", "required") \
     .input(1, "offsets", "required") \
     .output(0, "y", "required") \
-    .dtype_format(DataType.F16_NHWC, DataType.F16_NHWC, DataType.F16_NHWC) \
-    .dtype_format(DataType.F32_NHWC, DataType.F32_NHWC, DataType.F32_NHWC) \
+    .attr("strides", "listInt") \
+    .attr("pads", "listInt") \
+    .attr("ksize", "listInt") \
+    .attr("dilations", "listInt", "{1,1,1,1}") \
+    .attr("deformable_groups", "int", "1") \
+    .attr("modulated", "bool", "true") \
+    .dtype_format(DataType.F16_NCHW, DataType.F16_NCHW, DataType.F16_NCHW) \
+    .dtype_format(DataType.F32_NCHW, DataType.F32_NCHW, DataType.F32_NCHW) \
     .get_op_info()
 
 
