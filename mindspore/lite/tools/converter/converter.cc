@@ -767,6 +767,7 @@ int ConverterImpl::Convert(const std::shared_ptr<ConverterPara> &param, void **m
     MS_LOG(ERROR) << "Init config file failed: " << ret << " " << GetErrorInfo(ret);
     return ret;
   }
+  MS_LOG(WARNING) << "param: " << param->dump();
   ret = StoreConverterParameters(param);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Get converter parameter failed: " << ret << " " << GetErrorInfo(ret);

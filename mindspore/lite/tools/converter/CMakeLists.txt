@@ -339,6 +339,16 @@ set(TFLITE_FBS_FILES
 ms_build_flatbuffers_lite(TFLITE_FBS_FILES ${CMAKE_CURRENT_SOURCE_DIR}/parser/tflite/ tflite_fbs_src
         ${CMAKE_BINARY_DIR}/schema "inner")
 
+list(REMOVE_ITEM LITE_SRC
+        "${SRC_DIR}/litert/cxx_api/serialization.cc"
+        )
+
+file(GLOB ACL_SRC_T
+        ${TOP_DIR}/mindspore/lite/src/extendrt/utils/serialization.cc
+        ${TOP_DIR}/mindspore/lite/src/extendrt/cxx_api/serialization.cc
+)
+list(APPEND CCSRC_SRC ${ACL_SRC_T})
+
 set_property(SOURCE ${CONVERTER_SRC} PROPERTY COMPILE_DEFINITIONS SUBMODULE_ID=mindspore::SubModuleId::SM_LITE)
 set_property(SOURCE ${CCSRC_SRC} PROPERTY COMPILE_DEFINITIONS SUBMODULE_ID=mindspore::SubModuleId::SM_LITE)
 set_property(SOURCE ${LITE_SRC} PROPERTY COMPILE_DEFINITIONS SUBMODULE_ID=mindspore::SubModuleId::SM_LITE)
@@ -350,6 +360,15 @@ add_library(mindspore_converter SHARED $<TARGET_OBJECTS:converter_runtime_mid>)
 
 add_library(converter_src_mid OBJECT ${CONVERTER_SRC})
 add_dependencies(converter_src_mid fbs_src fbs_inner_src)
+
+
+include_directories(${TOP_DIR}/graphengine/metadef/inc)
+include_directories(${TOP_DIR}/graphengine/inc/framework)
+include_directories(${TOP_DIR}/graphengine/ge)
+include_directories(${TOP_DIR}/graphengine/third_party/fwkacllib/inc)
+
+include_directories(/usr/local/Ascend/latest/include)
+include_directories(${TOP_DIR}/graphengine/inc)
 
 add_library(ccsrc_src_mid OBJECT ${CCSRC_SRC})
 add_dependencies(ccsrc_src_mid fbs_src fbs_inner_src)
@@ -374,6 +393,8 @@ if(MSLITE_ENABLE_FP16)
         )
 endif()
 
+add_dependencies(mindspore_converter mindspore_shared_lib)
+add_dependencies(mindspore_converter graph)
 target_link_libraries(mindspore_converter
         ccsrc_src_mid
         converter_src_mid
@@ -401,6 +422,8 @@ target_link_libraries(mindspore_converter
         config_parser_mid
         coder_mid
         mindir_serializer_mid
+        graph
+        mindspore_shared_lib
         )
 
 if(SUPPORT_TRAIN)

@@ -35,9 +35,9 @@ class MS_API ModelConverter {
   Buffer LoadMindIR(const FuncGraphPtr &func_graph);
 
   void set_options(const std::weak_ptr<AclModelOptions> &options) { options_ = options; }
-
- private:
+  
   transform::DfGraphPtr ConvertFuncGraphToAIR(const FuncGraphPtr &anf_graph) const;
+ private:
   Buffer BuildAirModel(const transform::DfGraphPtr &graph, const std::map<std::string, std::string> &init_options,
                        const std::map<std::string, std::string> &build_options) const;
   Buffer LoadAscendIRInner(const Buffer &model_data);

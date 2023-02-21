@@ -32,6 +32,7 @@
 #include "utils/file_utils.h"
 #include "utils/log_adapter.h"
 #include "utils/system/env.h"
+#include "mindspore/ccsrc/cxx_api/model/acl/model_converter.h"
 
 namespace mindspore::graphkernel {
 bool CompileSingleJson(const std::string &json_name) {
@@ -134,6 +135,39 @@ bool SaveJsonInfo(const std::string &json_name, const std::string &info) {
   return true;
 }
 
+class SaveGraphToMindIR {
+ public:
+  SaveGraphToMindIR(const FuncGraphPtr &graph, std::string name) : graph_(graph), save_file_(name) {};
+
+  void SaveToFile() {
+    MS_LOG(WARNING) << "begin save graph name: " << graph_->ToString();
+    ModelConverter mode_converter;
+    auto fg = mode_converter.ConvertFuncGraphToAIR(graph_);
+    fg->SaveToFile(save_file_);
+    MS_LOG(WARNING) << "save akg air done";
+
+    // const auto &device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({"GE", 0});
+    // MS_EXCEPTION_IF_NULL(device_context);
+    // auto deprecated_ptr = device_context->GetDeprecatedInterface();
+    // MS_EXCEPTION_IF_NULL(deprecated_ptr);
+    // MS_LOG(WARNING) << "begin to save ...";
+    // pybind11::dict param;
+    // auto new_graph = deprecated_ptr->BuildDFGraph(graph_, param);
+    // const std::string filename = save_file_;
+    // const std::string graphname = new_graph->ToString();
+    // if (graphname.empty()) {
+    //   MS_LOG(ERROR) << "parse proto string failed.";
+    // }
+    // const pybind11::object obj;
+    // char *key = nullptr;
+    // deprecated_ptr->ExportDFGraph(filename, graphname, obj, key);
+  }
+
+ private:
+  const FuncGraphPtr &graph_;
+  std::string save_file_;
+};
+
 std::string SaveNodesInfo(const AnfNodePtrList &nodes, const std::string &dir, const DumpOption &option,
                           std::map<AnfNodePtr, std::string> *node_kernel, std::set<std::string> *kernel_names) {
   auto dir_path = FileUtils::CreateNotExistDirs(dir);
@@ -155,6 +189,14 @@ std::string SaveNodesInfo(const AnfNodePtrList &nodes, const std::string &dir, c
     GkUtils::GetValidKernelNodes(fg, &node_list, &input_list, &output_list);
     akg_kernel_json_generator.CollectFusedJson(node_list, input_list, output_list);
     auto json_kernel_name = akg_kernel_json_generator.kernel_name();
+    MS_LOG(WARNING) << "save graph json_kernel_name: " << json_kernel_name;
+
+    const char *value = std::getenv("MS_GRAPH_KERNEL_DUMP_AIR");
+    if (value != nullptr && std::string(value) == "on") {
+      SaveGraphToMindIR save_air(fg, json_kernel_name + ".air");
+      save_air.SaveToFile();
+    }
+
     if (node_kernel != nullptr) {
       (*node_kernel)[node] = json_kernel_name;
     }
