@@ -129,36 +129,21 @@ py::object PyNativeExecutor::RunOpAsync(const py::args &args) const {
   // 1. get top_type from Primitive::PredictOutputType
   auto top_type = PredictOutTypeByName(adapter->name());
   // 2. if predict failed(kAnyType), return after infer(half-asynchronous) or run(synchronous mode)
-  if (top_type == kAnyType) {
+  if (top_type == kAnyType || !EnableAsync(op_run_info)) {
     // Wait for async task finish
     forward_executor()->WaitForwardTask();
     PyNativeAlgo::Common::StubNodeToValue(op_run_info);
     // RunOp sync
     PyNativeExecutorTry(forward_executor()->RunOpS, op_run_info);
-    //auto ret = PyNativeAlgo::DataConvert::ValueToPyObj(op_run_info->out_value);
-    //return py::make_tuple(static_cast<int>(stub::StubNode::IMMEDIATE), ret);
     return PyNativeAlgo::DataConvert::ValueToPyObj(op_run_info->out_value);
   }
   // 3. create top stub node
   auto node = stub::MakeTopNode(top_type);
   // 4. set abstract and value in asynchronous thread after infer and run
-  stub::StubNodePtr stub = node.second;
-
   StoreAsyncStatus(op_run_info);
-
-  if (!EnableAsync(op_run_info)) {
-    // Wait for async task finish
-    forward_executor()->WaitForwardTask();
-    PyNativeAlgo::Common::StubNodeToValue(op_run_info);
-    // RunOp sync
-    PyNativeExecutorTry(forward_executor()->RunOpS, op_run_info);
-    stub->SetAbstract(op_run_info->base_op_run_info.abstract);
-    stub->SetValue(op_run_info->out_value);
-  } else {
-    op_run_info->op_prim = std::make_shared<Primitive>(*op_run_info->op_prim);
-    op_run_info->stub_output = stub;
-    PyNativeExecutorTry(forward_executor()->RunOpSAsync, op_run_info);
-  }
+  op_run_info->op_prim = std::make_shared<Primitive>(*op_run_info->op_prim);
+  op_run_info->stub_output = node.second;
+  PyNativeExecutorTry(forward_executor()->RunOpSAsync, op_run_info);
 
   // 5. return stub node
   return node.first;
