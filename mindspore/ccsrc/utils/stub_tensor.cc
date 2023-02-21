@@ -104,14 +104,14 @@ AbstractBasePtr StubNode::WaitAbstract() {
 ValuePtr StubNode::WaitValue() {
   GilReleaseWithCheck gil_release;
   if (value_.get() == nullptr) {
-    if (top_node_) {
-      top_node_->WaitValue();
-    } else {
+//    if (top_node_) {
+//      top_node_->WaitValue();
+//    } else {
       wait_flag_.store(true);
       std::unique_lock<std::mutex> lock(stub_mutex_);
       stub_cond_var_.wait(lock, [this] { return value_.get() != nullptr; });
       wait_flag_.store(false);
-    }
+//    }
   }
   return value_;
 }
