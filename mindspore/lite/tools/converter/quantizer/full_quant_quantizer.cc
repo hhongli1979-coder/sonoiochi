@@ -511,9 +511,9 @@ void FullQuantQuantizer::InitAscendConfig() {
   init_param_.activation_quant_data_type_ = kNumberTypeInt8;
   init_param_.activation_target_data_type_ = kNumberTypeInt8;  // It will update to Int32 in acl pass
   init_param_.weight_data_type_ = kNumberTypeInt8;
-  init_param_.activation_symmetric_ = false;
+  init_param_.activation_symmetric_ = true;
   init_param_.weight_channel_symmetric_ = true;
-  init_param_.weight_layer_symmetric_ = false;
+  init_param_.weight_layer_symmetric_ = true;
   support_int8_ops_ = {prim::kPrimConv2DFusion, prim::kPrimFullConnection, prim::kPrimMatMulFusion};
   per_channel_ops_ = {prim::kPrimConv2DFusion, prim::kPrimMatMulFusion};
 }
