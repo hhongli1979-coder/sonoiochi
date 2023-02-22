@@ -73,6 +73,7 @@ constexpr auto kJsonKeyCpuFeature = "feature";
 constexpr auto kJsonKeyCpuType = "cpu";
 constexpr auto kJsonKeyNodeName = "node_name";
 constexpr auto kJsonKeyDynamicInputIndex = "dynamic_input_index";
+constexpr auto kJsonKeyType = "type";
 
 // dump option
 struct DumpOption {

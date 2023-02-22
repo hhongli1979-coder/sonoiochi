@@ -122,6 +122,7 @@
 #include "tools/converter/parser/conv2d_transpose_input_adjust.h"
 #include "tools/converter/parser/parser_utils.h"
 #include "tools/converter/parser/unify_format.h"
+#include "tools/graph_kernel/converter/graph_kernel_optimization.h"
 #include "backend/common/optimizer/graph_optimizer.h"
 #include "tools/optimizer/fusion/squeeze_expanddims_fusion.h"
 #include "mindspore/core/ops/op_name.h"
@@ -705,6 +706,15 @@ STATUS AnfTransform::TransformFuncGraph(const FuncGraphPtr &old_graph, const std
     }
   }
 
+#ifdef MSLITE_ENABLE_GRAPH_KERNEL
+  if (param->device.find("Ascend") != std::string::npos) {
+    if (GraphKernelOptimize(old_graph, param) != RET_OK) {
+      MS_LOG(ERROR) << "Run graphkernel optimization failed.";
+      return RET_ERROR;
+    }
+  }
+#endif
+
   if (RunPass(old_graph, param) != RET_OK) {
     MS_LOG(ERROR) << "Proc online transform failed.";
     return RET_ERROR;
@@ -790,6 +800,16 @@ STATUS AnfTransform::Transform(const FuncGraphPtr &main_graph, const std::shared
     MS_LOG(ERROR) << "optimizer failed.";
     return RET_NULL_PTR;
   }
+
+#ifdef MSLITE_ENABLE_GRAPH_KERNEL
+  if (param->device.find("Ascend") == std::string::npos) {
+    if (GraphKernelOptimize(main_graph, param) != RET_OK) {
+      MS_LOG(ERROR) << "Run graphkernel optimization failed.";
+      return RET_NULL_PTR;
+    }
+  }
+#endif
+
   return RET_OK;
 }
 }  // namespace mindspore::lite

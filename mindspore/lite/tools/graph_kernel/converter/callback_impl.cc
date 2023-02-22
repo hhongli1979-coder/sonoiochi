@@ -28,11 +28,6 @@
 #include "common/graph_kernel/core/graph_kernel_utils.h"
 
 namespace mindspore::graphkernel {
-// register the callback object
-#ifndef ENABLE_CLOUD_FUSION_INFERENCE
-GRAPH_KERNEL_CALLBACK_REGISTER(CallbackImpl);
-#endif
-
 ShapeVector CallbackImpl::GetInputShape(const AnfNodePtr &node, size_t i) { return GetInputInferShape(node, i); }
 
 ShapeVector CallbackImpl::GetOutputShape(const AnfNodePtr &node, size_t i) { return GetOutputInferShape(node, i); }
@@ -140,9 +135,19 @@ std::string CallbackImpl::GetOutputFormat(const AnfNodePtr &node, size_t i) {
   }
 }
 
-std::string CallbackImpl::GetProcessor(const AnfNodePtr &node) { return "cpu"; }
+std::string CallbackImpl::GetProcessor(const AnfNodePtr &node) {
+  if (converter_param_->device.find("Ascend") != std::string::npos) {
+    return "aicore";
+  }
+  return "cpu";
+}
 
-std::string CallbackImpl::GetTargetFromContext() { return "CPU"; }
+std::string CallbackImpl::GetTargetFromContext() {
+  if (converter_param_->device.find("Ascend") != std::string::npos) {
+    return "Ascend";
+  }
+  return "CPU";
+}
 
 void CallbackImpl::SetGraphKernelNodeKernelInfo(const AnfNodePtr &node) {
   std::vector<std::string> graph_output_format;

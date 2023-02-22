@@ -19,6 +19,8 @@
 
 namespace mindspore::graphkernel::inner {
 SPLIT_MODEL_REGISTER(kCPUDevice, SplitModelCpu);
+SPLIT_MODEL_REGISTER(kAscendDevice, SplitModelCpu);  // temporary solution for ascend
+
 constexpr size_t kReduceFusionDepth = 20;
 constexpr size_t kBroadcastFusionDepth = 20;
 

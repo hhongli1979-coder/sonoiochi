@@ -463,10 +463,8 @@ void DumpIR(const std::string &filename, const FuncGraphPtr &graph, bool dump_fu
 }  // namespace dumpir
 
 void GraphKernelPassManagerLite::DumpPassIR(const FuncGraphPtr &func_graph, const std::string &pass_fullname) const {
-  if (dump_ir_) {
-    std::string filename = "verbose_ir_files/" + pass_fullname + ".ir";
-    dumpir::DumpIR(filename, func_graph, true);
-  }
+  std::string filename = "verbose_ir_files/" + pass_fullname + ".ir";
+  dumpir::DumpIR(filename, func_graph, true);
 }
 
 // transplant this function from pass_manager_extends.cc because the implement was moved to PassManagerLite.
