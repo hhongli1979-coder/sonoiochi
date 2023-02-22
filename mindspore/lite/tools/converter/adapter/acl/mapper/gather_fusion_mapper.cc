@@ -28,28 +28,31 @@ constexpr size_t kNameGatherInputNum = 4;
 }  // namespace
 
 STATUS GatherMapper::Mapper(const CNodePtr &cnode) {
+  MS_LOG(ERROR) << "GatherMapper begin";
   MS_CHECK_TRUE_MSG(cnode != nullptr, lite::RET_ERROR, "Cnode is nullptr.");
   if (cnode->size() != kNameGatherInputNum) {
     MS_LOG(ERROR) << "Input size of gather must be " << kNameGatherInputNum << ", real size: " << cnode->size();
     return lite::RET_ERROR;
   }
-  // convert last parameter to const value node
-  auto axis_input = cnode->input(kNameGatherInputNum - 1);
-  MS_CHECK_TRUE_MSG(axis_input != nullptr, lite::RET_ERROR, "axis_input is nullptr.");
-  if (!utils::isa<ParameterPtr>(axis_input)) {
-    MS_LOG(ERROR) << "The axis node is not parameter.";
-    return lite::RET_ERROR;
-  }
-  ParameterPtr axis_param = axis_input->cast<ParameterPtr>();
-  MS_CHECK_TRUE_MSG(axis_param != nullptr, lite::RET_ERROR, "axis_param is nullptr.");
-  auto data = acl::GetIntParameterData(axis_param);
-  int64_t axis = data.empty() ? 0 : static_cast<int64_t>(data.front());
+  //  MS_LOG(ERROR) << cnode->fullname_with_scope() << " size is " << cnode->size();
+  //  // convert last parameter to const value node
+  //  auto axis_input = cnode->input(kNameGatherInputNum - 1);
+  //  MS_CHECK_TRUE_MSG(axis_input != nullptr, lite::RET_ERROR, "axis_input is nullptr.");
+  //  if (!utils::isa<ParameterPtr>(axis_input)) {
+  //    MS_LOG(ERROR) << axis_input->fullname_with_scope() << " The axis node is not parameter." <<
+  //    axis_input->type_name(); return lite::RET_ERROR;
+  //  }
+  //  ParameterPtr axis_param = axis_input->cast<ParameterPtr>();
+  //  MS_CHECK_TRUE_MSG(axis_param != nullptr, lite::RET_ERROR, "axis_param is nullptr.");
+  //  auto data = acl::GetIntParameterData(axis_param);
+  int64_t axis = 0;
   ValueNodePtr value_node = NewValueNode<int64_t>(axis);
   std::vector<int64_t> shape_vec_shape = {};
   auto abstract = std::make_shared<abstract::AbstractTensor>(kInt64, shape_vec_shape);
   value_node->set_abstract(abstract);
   MS_CHECK_TRUE_MSG(value_node != nullptr, lite::RET_ERROR, "New value node failed.");
   cnode->set_input(kNameGatherInputNum - 1, value_node);
+  MS_LOG(ERROR) << "GatherMapper end";
   return lite::RET_OK;
 }
 

@@ -26,6 +26,7 @@
 #include "tools/converter/optimizer_manager.h"
 #include "tools/converter/adapter/acl/common/utils.h"
 #include "tools/converter/converter_context.h"
+#include "tools/common/tensor_util.h"
 #include "include/registry/pass_registry.h"
 #include "ops/custom.h"
 #include "ops/op_utils.h"
@@ -50,6 +51,7 @@
 #include "tools/converter/quantizer/full_quant_quantizer.h"
 #include "tools/converter/quantizer/insert_quant_node_manager.h"
 #include "tools/converter/parser/unify_format.h"
+#include "tools/lite_exporter/fetch_content.h"
 
 namespace mindspore {
 namespace opt {

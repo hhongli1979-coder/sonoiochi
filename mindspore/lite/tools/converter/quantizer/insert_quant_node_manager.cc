@@ -781,7 +781,6 @@ int InsertQuantNodeManager::InsertAscendDeQuantNode(const FuncGraphPtr &func_gra
   }
   std::vector<uint64_t> deq_scales(w_q_params.size());
   for (size_t i = 0; i < w_q_params.size(); ++i) {
-    MS_LOG(ERROR) << x_q_param.at(0).scale << " * " << w_q_params.at(i).scale;
     float float32_deq_scale = static_cast<float>(x_q_param.at(0).scale * w_q_params.at(i).scale);
     void *ptr = &float32_deq_scale;
     uint32_t *uint32_deq_scale = reinterpret_cast<uint32_t *>(ptr);
