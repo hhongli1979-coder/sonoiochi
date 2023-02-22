@@ -83,6 +83,17 @@ __attribute__((unused)) static std::chrono::milliseconds ElapsedTime(
   const std::chrono::high_resolution_clock::time_point &start_time) {
   return std::chrono::duration_cast<std::chrono::milliseconds>(Now() - start_time);
 }
+
+__attribute__((unused)) static bool CheckFilePath(const std::string &path) {
+  char real_path[PATH_MAX] = {0};
+  auto resolved_path = realpath(path.c_str(), real_path);
+  if (resolved_path == nullptr) {
+    free(resolved_path);
+    return false;
+  }
+  free(resolved_path);
+  return true;
+}
 }  // namespace topology
 }  // namespace cluster
 }  // namespace distributed
