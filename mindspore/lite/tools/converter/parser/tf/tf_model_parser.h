@@ -118,6 +118,7 @@ class TFModelParser : public converter::ModelParser {
   std::map<CNodePtr, FuncGraphPtr> while_cond_map_, while_body_map_, if_then_map_, if_else_map_;
   std::map<std::string, AbstractBasePtr> int64_abstract_map_;
   std::map<std::string, std::pair<tensor::TensorPtr, AbstractBasePtr>> int64_tensor_info_map_;
+  bool keep_origin_type_ = false;
 };
 }  // namespace lite
 }  // namespace mindspore
