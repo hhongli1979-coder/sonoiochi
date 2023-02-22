@@ -739,6 +739,10 @@ STATUS AclPassImpl::PreQuantization(const FuncGraphPtr &func_graph) {
 }
 
 STATUS AclPassImpl::PostQuantization(const FuncGraphPtr &func_graph) {
+  if (!lite::RunOptimizerPass(func_graph, {kInferShapePass})) {
+    MS_LOG(ERROR) << "Infer shape pass failed.";
+    return lite::RET_ERROR;
+  }
   // Remove QuantDtypeCast & unused format
   for (auto &cnode : func_graph->GetOrderedCnodes()) {
     if (opt::CheckPrimitiveType(cnode, prim::kPrimQuantDTypeCast)) {
