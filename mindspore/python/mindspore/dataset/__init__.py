@@ -122,5 +122,8 @@ from .engine.graphdata import GraphData, SamplingStrategy, OutputFormat
 from .engine.samplers import *
 from .engine.serializer_deserializer import compare, deserialize, serialize, show
 
+from .utils.env import _set_default_env
+_set_default_env()
+
 __all__ = []
 __all__.extend(engine.__all__)
