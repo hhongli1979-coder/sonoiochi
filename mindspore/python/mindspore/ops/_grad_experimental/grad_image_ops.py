@@ -23,6 +23,8 @@ from mindspore.ops import functional as F
 from mindspore.ops.operations import _grad_ops as G
 from mindspore.ops.operations.image_ops import ResizeBicubic
 from mindspore.ops.operations._grad_ops import ResizeBicubicGrad
+from mindspore.ops.operations.image_ops import ResizeD
+from mindspore.ops.operations._grad_ops import ResizeGradD
 from mindspore.ops.composite.multitype_ops.zeros_like_impl import zeros_like
 from mindspore.ops.operations.image_ops import CropAndResize
 from mindspore.ops.operations.image_ops import CropAndResizeGradImage
@@ -158,6 +160,37 @@ def function7_rgbtohsv(greens, green_biggest, dhb5, dh_db_1, dh_db_2, dh_db_3, d
     dvds_drgb = P.Add()(dv_drgb, ds_drgb)
     doutient_input = P.Add()(dvds_drgb, dh_drgb)
     return (doutient_input,)
+
+
+@bprop_getters.register(ResizeD)
+def get_bprop_resize_d(self):
+    """Grad definition for `ResizeD` operation."""
+    get_shape = P.Shape()
+    roi = self.roi
+    scales = self.scales
+    coordinate_transformation_mode = self.coordinate_transformation_mode
+    cubic_coeff_a = self.cubic_coeff_a
+    exclude_outside = self.exclude_outside
+    extrapolation_value = self.extrapolation_value
+    mode = self.mode
+    nearest_mode = self.nearest_mode
+
+    allowed_types = [mstype.float16, mstype.float32, mstype.float64]
+
+    def bprop(x, out, dout):
+        image_type = x.dtype
+        if image_type not in allowed_types:
+            x = F.cast(x, mstype.float32)
+        shape_x = get_shape(x)
+        gradimage = ResizeGradD((shape_x[0], shape_x[1], shape_x[3]), roi, scales,
+                                coordinate_transformation_mode,
+                                cubic_coeff_a, exclude_outside,
+                                extrapolation_value, mode, nearest_mode)
+        dimage = gradimage(dout)
+        out = (dimage,)
+        return out
+    return bprop
+
 
 
 @bprop_getters.register(RGBToHSV)
