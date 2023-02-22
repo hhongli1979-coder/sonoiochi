@@ -93,11 +93,25 @@ Status DefaultInferSession::RunGraph(const std::vector<tensor::Tensor> &inputs, 
   // auto inner_outputs = xxx(outputs);
   auto inner_inputs = runtime->GetInputs();
   auto inner_outputs = runtime->GetOutputs();
-
-  auto status = runtime->Execute(inner_inputs, inner_outputs);
+  auto status = CopyDataToInnerTensors(inputs, inner_inputs);
+  if (status != kSuccess) {
+    MS_LOG(ERROR) << "DefaultInferSession::RunGraph Copy Data Pointer to input tensors failed";
+    return status;
+  }
+  status = CopyDataToInnerTensors(outputs, inner_outputs);
+  if (status != kSuccess) {
+    MS_LOG(ERROR) << "DefaultInferSession::RunGraph Copy Data Pointer to output tensors failed";
+    return status;
+  }
+  status = runtime->Execute(inner_inputs, inner_outputs);
   if (status != kSuccess) {
     MS_LOG(ERROR) << "DefaultInferSession::RunGraph Execute Execution Plan Failed";
     return status;
+  }
+  *outputs = LiteTensorToTensor(inner_outputs);
+  if (outputs->size() != inner_outputs.size()) {
+    MS_LOG(ERROR) << "DefaultInferSession::RunGraph Convert output tensors failed";
+    return kLiteNullptr;
   }
   MS_LOG(DEBUG) << "DefaultInferSession::RunGraph Execute ExecutionPlan End";
   return kSuccess;
@@ -189,6 +203,31 @@ std::vector<MutableTensorImplPtr> &DefaultInferSession::AbstractTensorsToTensorI
   (void)std::transform(abstract_tensors.begin(), abstract_tensors.end(), std::back_inserter(tensorImpls),
                        [](abstract::Tensor *tensor) { return std::make_shared<LiteTensorImpl>(tensor); });
   return tensorImpls;
+}
+
+std::vector<mindspore::tensor::Tensor> DefaultInferSession::LiteTensorToTensor(
+  const std::vector<abstract::Tensor *> &abstract_tensors) {
+  std::vector<mindspore::tensor::Tensor> tensors;
+  for (auto abstract_tensor : abstract_tensors) {
+    if (abstract_tensor == nullptr) {
+      MS_LOG(ERROR) << "DefaultInferSession::LiteTensorToTensor get nullptr tensor";
+      return std::vector<mindspore::tensor::Tensor>{};
+    }
+    auto type_id = abstract_tensor->data_type();
+    auto shape = abstract_tensor->shape();
+    auto data = abstract_tensor->MutableData();
+    auto data_size = abstract_tensor->Size();
+    auto ref_tensor_data =
+      std::make_shared<TensorRefData>(data, abstract_tensor->ElementNum(), data_size, shape.size());
+    mindspore::tensor::Tensor tensor(type_id, shape, ref_tensor_data);
+    auto device_address = abstract_tensor->device_data();
+    if (device_address != nullptr) {
+      auto lite_device_address = std::make_shared<LiteDeviceAddress>(device_address, abstract_tensor->DataSize());
+      tensor.set_device_address(lite_device_address);
+    }
+    tensors.emplace_back(std::move(tensor));
+  }
+  return tensors;
 }
 
 static std::shared_ptr<InferSession> DefaultSessionCreator(const std::shared_ptr<Context> &ctx,

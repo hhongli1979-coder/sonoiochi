@@ -30,9 +30,19 @@ class DefaultGraphCompiler : public mindspore::infer::abstract::GraphCompiler {
  protected:
   virtual std::vector<GraphSegmentPtr> Partition(const FuncGraphPtr &graph);
 
-  virtual std::shared_ptr<abstract::ExecutionPlan> Schedule(const std::vector<GraphSegmentPtr> &graph_segments);
+  virtual std::shared_ptr<abstract::ExecutionPlan> Schedule(const std::vector<GraphSegmentPtr> &graph_segments,
+                                                            FuncGraphPtr func_graph);
 
-  virtual std::shared_ptr<abstract::ExecutionFlow> Schedule(const GraphSegmentPtr &graph_segment);
+  virtual std::shared_ptr<abstract::ExecutionFlow> Schedule(const GraphSegmentPtr &graph_segment,
+                                                            const std::vector<AnfNodePtr> &inputs,
+                                                            const std::vector<AnfNodePtr> &outputs);
+
+ private:
+  infer::abstract::Tensor *CreateTensor(AnfNodePtr node);
+  std::vector<infer::abstract::Tensor *> CreateTensors(const std::vector<AnfNodePtr> &nodes);
+
+ private:
+  mindspore::HashMap<AnfNodePtr, infer::abstract::Tensor *> anf_tensor_map_;
 }
 }  // namespace mindspore
 
