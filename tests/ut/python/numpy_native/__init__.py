@@ -1,4 +1,4 @@
-# Copyright 2021 Huawei Technologies Co., Ltd
+# Copyright 2020-2021 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -12,10 +12,10 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
-"""setup for pytest"""
+"""setup for pytest in mindspore.numpy"""
 import mindspore.context as context
 
 
 # pylint: disable=unused-argument
 def setup_module(module):
-    context.set_context(mode=context.GRAPH_MODE)
+    context.set_context(mode=context.PYNATIVE_MODE)
