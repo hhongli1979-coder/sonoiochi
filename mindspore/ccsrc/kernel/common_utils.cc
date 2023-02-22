@@ -960,11 +960,6 @@ std::string GetStrProcessorFromContext() {
   return str_processor;
 }
 
-float Scaling(size_t in_size, size_t out_size, bool align_corners) {
-  return (align_corners && out_size > 1) ? (in_size - 1) / static_cast<float>(out_size - 1)
-                                         : in_size / static_cast<float>(out_size);
-}
-
 float ScaleGrid(const int x, const float scale, bool half_pixel_centers) {
   if (half_pixel_centers) {
     return (static_cast<float>(x) + 0.5f) * scale - 0.5f;

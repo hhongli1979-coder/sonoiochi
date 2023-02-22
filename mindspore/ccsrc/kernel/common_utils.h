@@ -163,7 +163,6 @@ BACKEND_EXPORT std::vector<int64_t> GetReduceAttrAxis(const CNodePtr &cnode);
 std::string GetProcessorStr(const AnfNodePtr &anf_node);
 Processor GetProcessorFromContext();
 std::string GetStrProcessorFromContext();
-BACKEND_EXPORT float Scaling(size_t in_size, size_t out_size, bool align_corners);
 inline float Scaler(const size_t x, const float scale, bool half_pixel_centers) {
   if (half_pixel_centers) {
     /**
