@@ -710,255 +710,6 @@ class CleanAfterOptARewriter : public BaseRewriter {
     return nullptr;
   }
 
-  // DictGetItem --> PyExecute()
-  AnfNodePtr ConvertDictGetItem(const CNodePtr &node) {
-    MS_EXCEPTION_IF_NULL(node);
-    // Inputs should be [dict_setitem, dict, item]
-    const size_t expect_inputs_size = 3;
-    CheckInputsSize(node, expect_inputs_size);
-
-    const size_t data_index = 1;
-    const size_t item_key_index = 2;
-    const auto &inputs = node->inputs();
-    auto &data = inputs[data_index];
-    auto &key = inputs[item_key_index];
-    MS_EXCEPTION_IF_NULL(data);
-    MS_EXCEPTION_IF_NULL(key);
-
-    auto abs_dict = GetAbstract<AbstractDictionary>(data);
-    if (abs_dict == nullptr) {
-      return nullptr;
-    }
-    auto func_graph = node->func_graph();
-    MS_EXCEPTION_IF_NULL(func_graph);
-
-    // Script
-    constexpr auto internal_dict_self_str = "__internal_dict_self__";
-    constexpr auto internal_dict_key_str = "__internal_dict_key__";
-    std::stringstream script_buffer;
-    script_buffer << internal_dict_self_str << "[" << internal_dict_key_str << "]";
-    const std::string &script = script_buffer.str();
-    const auto script_str = std::make_shared<StringImm>(script);
-    auto script_str_node = NewValueNode(script_str);
-    script_str_node->set_abstract(script_str->ToAbstract());
-
-    // Pack local parameters keys.
-    const auto script_dict_self_name = std::make_shared<StringImm>(internal_dict_self_str);
-    auto script_dict_self_name_node = NewValueNode(script_dict_self_name);
-    script_dict_self_name_node->set_abstract(script_dict_self_name->ToAbstract());
-    const auto script_dict_key_name = std::make_shared<StringImm>(internal_dict_key_str);
-    auto script_dict_key_name_node = NewValueNode(script_dict_key_name);
-    script_dict_key_name_node->set_abstract(script_dict_key_name->ToAbstract());
-    std::vector<AnfNodePtr> key_value_names_list{NewValueNode(prim::kPrimMakeTuple)};
-    (void)key_value_names_list.emplace_back(script_dict_self_name_node);
-    (void)key_value_names_list.emplace_back(script_dict_key_name_node);
-    const auto key_value_name_tuple = func_graph->NewCNode(key_value_names_list);
-    key_value_name_tuple->set_abstract(std::make_shared<AbstractTuple>(
-      AbstractBasePtrList{script_dict_self_name_node->abstract(), script_dict_key_name_node->abstract()}));
-
-    // Pack the local parameters values, not support list, tuple, or dict.
-    std::vector<AnfNodePtr> key_value_list{NewValueNode(prim::kPrimMakeTuple)};
-    (void)key_value_list.emplace_back(data);
-    (void)key_value_list.emplace_back(key);
-    const auto key_value_tuple = func_graph->NewCNode(key_value_list);
-    key_value_tuple->set_abstract(
-      std::make_shared<AbstractTuple>(AbstractBasePtrList{data->abstract(), key->abstract()}));
-
-    // Build the new dict node.
-    const auto dict_getitem_node = func_graph->NewCNodeInOrder(
-      {NewValueNode(prim::kPrimPyExecute), script_str_node, key_value_name_tuple, key_value_tuple});
-    int64_t index = GetElementIndex(abs_dict->elements(), key);
-    const auto &val = abs_dict->elements()[index].second;
-    const auto &tensor_val = dyn_cast<abstract::AbstractTensor>(val);
-    if (tensor_val != nullptr) {
-      const auto &tensor_type = tensor_val->element()->BuildType();
-      dict_getitem_node->set_user_data<Type>("__py_execute_tensor_type__", tensor_type);
-      const auto &tensor_shape = dyn_cast<abstract::Shape>(tensor_val->BuildShape());
-      MS_EXCEPTION_IF_NULL(tensor_shape);
-      dict_getitem_node->set_user_data<abstract::Shape>("__py_execute_tensor_shape__", tensor_shape);
-      MS_LOG(DEBUG) << "key: " << key->abstract()->BuildValue()->ToString() << ", type: " << tensor_type->ToString()
-                    << ", shape: " << tensor_shape->ToString() << ", val: " << tensor_val->ToString();
-    }
-    MS_LOG(DEBUG) << "Made dict getitem node: " << dict_getitem_node->DebugString();
-    dict_getitem_node->set_debug_info(node->debug_info());
-    ShapeVector shp{abstract::Shape::kShapeRankAny};
-    auto abs = std::make_shared<abstract::AbstractTensor>(kFloat64, std::make_shared<abstract::Shape>(shp));
-    dict_getitem_node->set_abstract(abs);
-    return dict_getitem_node;
-  }
-
-  // DictSetItem --> PyExecute()
-  AnfNodePtr ConvertDictSetItem(const CNodePtr &node) {
-    MS_EXCEPTION_IF_NULL(node);
-    // Inputs should be [dict_setitem, dict, item, value]
-    const size_t expect_inputs_size = 4;
-    CheckInputsSize(node, expect_inputs_size);
-
-    const size_t data_index = 1;
-    const size_t item_key_index = 2;
-    const size_t item_value_index = 3;
-    const auto &inputs = node->inputs();
-    auto &data = inputs[data_index];
-    auto &key = inputs[item_key_index];
-    auto &item_value = inputs[item_value_index];
-    MS_EXCEPTION_IF_NULL(data);
-    MS_EXCEPTION_IF_NULL(key);
-
-    auto abs_dict = GetAbstract<AbstractDictionary>(data);
-    if (abs_dict == nullptr) {
-      return nullptr;
-    }
-    auto func_graph = node->func_graph();
-    MS_EXCEPTION_IF_NULL(func_graph);
-
-    // Script
-    constexpr auto internal_dict_self_str = "__internal_dict_self__";
-    constexpr auto internal_dict_key_str = "__internal_dict_key__";
-    constexpr auto internal_dict_value_str = "__internal_dict_value__";
-    std::stringstream script_buffer;
-    script_buffer << "__import__('mindspore').common._utils.dict_setitem(" << internal_dict_self_str << ", "
-                  << internal_dict_key_str << ", " << internal_dict_value_str << ")";
-    const std::string &script = script_buffer.str();
-    const auto script_str = std::make_shared<StringImm>(script);
-
-    // Pack local parameters keys.
-    const auto script_dict_self_name = std::make_shared<StringImm>(internal_dict_self_str);
-    const auto script_dict_key_name = std::make_shared<StringImm>(internal_dict_key_str);
-    const auto script_dict_value_name = std::make_shared<StringImm>(internal_dict_value_str);
-    std::vector<AnfNodePtr> key_value_names_list{NewValueNode(prim::kPrimMakeTuple)};
-    (void)key_value_names_list.emplace_back(NewValueNode(script_dict_self_name));
-    (void)key_value_names_list.emplace_back(NewValueNode(script_dict_key_name));
-    (void)key_value_names_list.emplace_back(NewValueNode(script_dict_value_name));
-    const auto key_value_name_tuple = func_graph->NewCNode(key_value_names_list);
-
-    // Pack the local parameters values, not support list, tuple, or dict.
-    std::vector<AnfNodePtr> key_value_list{NewValueNode(prim::kPrimMakeTuple)};
-    (void)key_value_list.emplace_back(data);
-    (void)key_value_list.emplace_back(key);
-    (void)key_value_list.emplace_back(item_value);
-    const auto key_value_tuple = func_graph->NewCNode(key_value_list);
-
-    // Build the new dict node.
-    const auto dict_setitem_node = func_graph->NewCNodeInOrder(
-      {NewValueNode(prim::kPrimPyExecute), NewValueNode(script_str), key_value_name_tuple, key_value_tuple});
-    MS_LOG(DEBUG) << "Made dict setitem node: " << dict_setitem_node->DebugString();
-    dict_setitem_node->set_debug_info(node->debug_info());
-    return dict_setitem_node;
-  }
-
-  AnfNodePtr ConstructInternalTupleKeysNode(const FuncGraphPtr &fg, const AnfNodePtr &keys_node) {
-    constexpr auto internal_tuple_keys_str = "__internal_tuple_keys__";
-    MS_EXCEPTION_IF_NULL(fg);
-    ShapeVector shp{abstract::Shape::kShapeRankAny};
-    auto shape = std::make_shared<abstract::Shape>(shp);
-    auto abs = std::make_shared<abstract::AbstractTensor>(kFloat64, shape);
-    const auto script_key_tuple_str = std::make_shared<StringImm>(internal_tuple_keys_str);
-    auto script_key_tuple_str_node = NewValueNode(script_key_tuple_str);
-    script_key_tuple_str_node->set_abstract(script_key_tuple_str->ToAbstract());
-
-    auto dict_py_exec_key = std::make_shared<ValueTuple>(std::vector<ValuePtr>{script_key_tuple_str});
-    auto dict_py_exec_key_node = NewValueNode(dict_py_exec_key);
-    dict_py_exec_key_node->set_abstract(dict_py_exec_key->ToAbstract());
-
-    auto dict_tuple_key_value = fg->NewCNode({std::make_shared<ValueNode>(prim::kPrimMakeTuple), keys_node});
-    dict_tuple_key_value->set_abstract(
-      std::make_shared<AbstractTuple>(std::vector<AbstractBasePtr>{keys_node->abstract()}));
-
-    const auto make_key_tuple_node = fg->NewCNode(
-      {NewValueNode(prim::kPrimPyExecute), script_key_tuple_str_node, dict_py_exec_key_node, dict_tuple_key_value});
-    make_key_tuple_node->set_abstract(abs);
-    return make_key_tuple_node;
-  }
-
-  AnfNodePtr ConstructInternalTupleValueNode(const FuncGraphPtr &fg, const AnfNodePtr &values_node) {
-    constexpr auto internal_tuple_values_str = "__internal_tuple_values__";
-    MS_EXCEPTION_IF_NULL(fg);
-    ShapeVector shp{abstract::Shape::kShapeRankAny};
-    auto shape = std::make_shared<abstract::Shape>(shp);
-    auto abs = std::make_shared<abstract::AbstractTensor>(kFloat64, shape);
-    const auto script_value_tuple_str = std::make_shared<StringImm>(internal_tuple_values_str);
-    auto script_value_tuple_str_node = NewValueNode(script_value_tuple_str);
-    script_value_tuple_str_node->set_abstract(script_value_tuple_str->ToAbstract());
-
-    auto dict_py_exec_value = std::make_shared<ValueTuple>(std::vector<ValuePtr>{script_value_tuple_str});
-    auto dict_py_exec_value_node = NewValueNode(dict_py_exec_value);
-    dict_py_exec_value_node->set_abstract(dict_py_exec_value->ToAbstract());
-
-    auto dict_tuple_node = fg->NewCNode({std::make_shared<ValueNode>(prim::kPrimMakeTuple), values_node});
-    dict_tuple_node->set_abstract(
-      std::make_shared<AbstractTuple>(std::vector<AbstractBasePtr>{values_node->abstract()}));
-    const auto make_value_tuple_node = fg->NewCNode(
-      {NewValueNode(prim::kPrimPyExecute), script_value_tuple_str_node, dict_py_exec_value_node, dict_tuple_node});
-    make_value_tuple_node->set_abstract(abs);
-    return make_value_tuple_node;
-  }
-
-  AnfNodePtr ConstructNewDictNode(const FuncGraphPtr &fg, const AnfNodePtr &make_key_tuple_node,
-                                  const AnfNodePtr &make_value_tuple_node) {
-    constexpr auto internal_dict_zip_keys_str = "__internal_dict_zip_keys__";
-    constexpr auto internal_dict_zip_values_str = "__internal_dict_zip_values__";
-    ShapeVector shp{abstract::Shape::kShapeRankAny};
-    auto shape = std::make_shared<abstract::Shape>(shp);
-    auto abs = std::make_shared<abstract::AbstractTensor>(kFloat64, shape);
-    // Pack the local parameters values
-    std::vector<AnfNodePtr> key_value_list{NewValueNode(prim::kPrimMakeTuple)};
-    (void)key_value_list.emplace_back(make_key_tuple_node);
-    (void)key_value_list.emplace_back(make_value_tuple_node);
-    const auto key_value_tuple = fg->NewCNode(key_value_list);
-    key_value_tuple->set_abstract(std::make_shared<AbstractTuple>(
-      AbstractBasePtrList{make_key_tuple_node->abstract(), make_value_tuple_node->abstract()}));
-
-    // Pack local parameters keys.
-    const auto script_dict_key_name = std::make_shared<StringImm>(internal_dict_zip_keys_str);
-    const auto script_dict_value_name = std::make_shared<StringImm>(internal_dict_zip_values_str);
-    std::vector<AnfNodePtr> key_value_names_list{NewValueNode(prim::kPrimMakeTuple)};
-    auto script_dict_key_name_node = NewValueNode(script_dict_key_name);
-    script_dict_key_name_node->set_abstract(script_dict_key_name->ToAbstract());
-    (void)key_value_names_list.emplace_back(script_dict_key_name_node);
-    auto script_dict_value_name_node = NewValueNode(script_dict_value_name);
-    script_dict_value_name_node->set_abstract(script_dict_value_name->ToAbstract());
-    (void)key_value_names_list.emplace_back(script_dict_value_name_node);
-    const auto key_value_name_tuple = fg->NewCNode(key_value_names_list);
-    key_value_name_tuple->set_abstract(std::make_shared<AbstractTuple>(
-      AbstractBasePtrList{script_dict_key_name_node->abstract(), script_dict_value_name_node->abstract()}));
-
-    // Construct Script Node
-    std::stringstream script_buffer;
-    script_buffer << "dict(zip(" << internal_dict_zip_keys_str << "," << internal_dict_zip_values_str << "),)";
-    const std::string &script = script_buffer.str();
-    const auto script_str = std::make_shared<StringImm>(script);
-    auto script_str_node = NewValueNode(script_str);
-    script_str_node->set_abstract(script_str->ToAbstract());
-
-    // Build the new dict node.
-    const auto make_dict_node =
-      fg->NewCNodeInOrder({NewValueNode(prim::kPrimPyExecute), script_str_node, key_value_name_tuple, key_value_tuple});
-    MS_LOG(DEBUG) << "Made dict node: " << make_dict_node->DebugString();
-    make_dict_node->set_abstract(abs);
-    return make_dict_node;
-  }
-
-  // MakeDict(keys, values) --> PyExecute('dict(zip(keys, values))', ...)
-  AnfNodePtr ConvertMakeDict(const CNodePtr &node) {
-    const auto &fg = node->func_graph();
-    MS_EXCEPTION_IF_NULL(fg);
-    // Local parameters values.
-    // Get the key tuple.
-    constexpr size_t keys_input_index = 1;
-    auto keys_node = node->input(keys_input_index);
-    const auto make_key_tuple_node = ConstructInternalTupleKeysNode(fg, keys_node);
-    make_key_tuple_node->set_debug_info(node->input(keys_input_index)->debug_info());
-    // Get the value tuple.
-    constexpr size_t values_input_index = 2;
-    auto values_node = node->input(values_input_index);
-    const auto make_value_tuple_node = ConstructInternalTupleValueNode(fg, values_node);
-    make_value_tuple_node->set_debug_info(node->input(values_input_index)->debug_info());
-
-    auto new_dict_node = ConstructNewDictNode(fg, make_key_tuple_node, make_value_tuple_node);
-    new_dict_node->set_debug_info(node->debug_info());
-    return new_dict_node;
-  }
-
   using Converter = AnfNodePtr (ThisClass::*)(const CNodePtr &);
   using ConverterMap = mindspore::HashMap<PrimitivePtr, Converter, PrimitiveHasher, PrimitiveEqual>;
   static inline const ConverterMap converters_{
@@ -979,9 +730,6 @@ class CleanAfterOptARewriter : public BaseRewriter {
     {prim::kPrimCOOTensorGetIndices, &ThisClass::ConvertSparseGetAttrToTupleGetItem},
     {prim::kPrimCOOTensorGetValues, &ThisClass::ConvertSparseGetAttrToTupleGetItem},
     {prim::kPrimCOOTensorGetDenseShape, &ThisClass::ConvertSparseGetAttrToTupleGetItem},
-    {prim::kPrimDictGetItem, &ThisClass::ConvertDictGetItem},
-    {prim::kPrimDictSetItem, &ThisClass::ConvertDictSetItem},
-    {prim::kPrimMakeDict, &ThisClass::ConvertMakeDict},
   };
 
   AnfNodePtr NoneConvertPyExecute(const FuncGraphPtr &func_graph) {
@@ -1072,46 +820,7 @@ class CleanAfterOptARewriter : public BaseRewriter {
     return value;
   }
 
-  // dict(k0:v0, k1:v1, ...) --> PyExecute('dict(zip(keys, values))', ...)
-  AnfNodePtr RebuildValueDict(const ValueNodePtr &value_node, const ValueDictionaryPtr &dict) {
-    const auto &keys_values = dict->value();
-    std::vector<ValuePtr> key_list;
-    key_list.reserve(keys_values.size());
-    std::vector<ValuePtr> value_list;
-    value_list.reserve(keys_values.size());
-    for (const auto &key_value : keys_values) {
-      (void)key_list.emplace_back(key_value.first);
-      (void)value_list.emplace_back(key_value.second);
-    }
-
-    // Local parameters values.
-    // Pack the key tuple.
-    const auto key_tuple = std::make_shared<ValueTuple>(key_list);
-    auto key_tuple_node = NewValueNode(key_tuple);
-    key_tuple_node->set_abstract(key_tuple->ToAbstract());
-    auto tuple_dict_key = root_graph_->NewCNode({NewValueNode(prim::kPrimMakeTuple), key_tuple_node});
-    tuple_dict_key->set_abstract(
-      std::make_shared<AbstractTuple>(std::vector<AbstractBasePtr>{key_tuple_node->abstract()}));
-
-    // Pack the value
-    const auto value_tuple = std::make_shared<ValueTuple>(value_list);
-    auto value_tuple_node = NewValueNode(value_tuple);
-    value_tuple_node->set_abstract(value_tuple->ToAbstract());
-
-    // Generate Make Dict PyExecute Node value
-    auto make_key_tuple_node = ConstructInternalTupleKeysNode(root_graph_, key_tuple_node);
-    auto make_value_tuple_node = ConstructInternalTupleValueNode(root_graph_, value_tuple_node);
-
-    auto make_dict_node = ConstructNewDictNode(root_graph_, make_key_tuple_node, make_value_tuple_node);
-    make_dict_node->set_debug_info(value_node->debug_info());
-    return make_dict_node;
-  }
-
   AnfNodePtr ConvertValueNode(const ValueNodePtr &value_node, const ValuePtr &value) override {
-    const auto support_fallback_runtime = (common::GetEnv("MS_DEV_ENABLE_FALLBACK_RUNTIME") != "0");
-    if (value->isa<ValueDictionary>() && support_fallback_runtime) {
-      return RebuildValueDict(value_node, value->cast<ValueDictionaryPtr>());
-    }
     bool need_convert = false;
     auto convert_value = ConvertValueSequenceToValueTuple(value, 0, &need_convert);
     if (need_convert) {
@@ -1120,7 +829,7 @@ class CleanAfterOptARewriter : public BaseRewriter {
     return nullptr;
   }
 
-  // AbstractSequence, AbstractDict, AbstractRowTensor --> AbstractTuple.
+  // AbstractSequence, AbstractRowTensor --> AbstractTuple.
   static AbstractBasePtr ConvertToAbstractTuple(const AbstractBasePtr &abs, size_t depth) {
     if (depth > kMaxSeqRecursiveDepth) {
       MS_LOG(EXCEPTION) << "List or Dict nesting is not allowed more than " << kMaxSeqRecursiveDepth << " levels.";
@@ -1165,12 +874,6 @@ class CleanAfterOptARewriter : public BaseRewriter {
         }
       }
       return std::make_shared<AbstractTuple>(std::move(elements));
-    }
-    // AbstractDict --> AbstractTuple.
-    auto abs_dict = abs->cast<AbstractDictionaryPtr>();
-    if (abs_dict != nullptr) {
-      ShapeVector shp{abstract::Shape::kShapeRankAny};
-      return std::make_shared<abstract::AbstractTensor>(kFloat64, std::make_shared<abstract::Shape>(shp));
     }
     // AbstractRowTensor --> AbstractTuple.
     auto abs_row_tensor = abs->cast<std::shared_ptr<AbstractRowTensor>>();
