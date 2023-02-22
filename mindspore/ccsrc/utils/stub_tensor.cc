@@ -17,6 +17,7 @@
 #include <mutex>
 #include "include/common/utils/convert_utils_py.h"
 #include "include/common/utils/stub_tensor.h"
+#include "pybind_api/gil_scoped_long_running.h"
 
 namespace mindspore {
 namespace stub {
@@ -86,6 +87,7 @@ void StubNode::SetValue(const ValuePtr &val) {
 }
 
 AbstractBasePtr StubNode::WaitAbstract() {
+  GilReleaseWithCheck gil_release;
   if (abstract_.get() == nullptr) {
     if (top_node_) {
       top_node_->WaitAbstract();
@@ -100,15 +102,16 @@ AbstractBasePtr StubNode::WaitAbstract() {
 }
 
 ValuePtr StubNode::WaitValue() {
+  GilReleaseWithCheck gil_release;
   if (value_.get() == nullptr) {
-    if (top_node_) {
-      top_node_->WaitValue();
-    } else {
+//    if (top_node_) {
+//      top_node_->WaitValue();
+//    } else {
       wait_flag_.store(true);
       std::unique_lock<std::mutex> lock(stub_mutex_);
       stub_cond_var_.wait(lock, [this] { return value_.get() != nullptr; });
       wait_flag_.store(false);
-    }
+//    }
   }
   return value_;
 }

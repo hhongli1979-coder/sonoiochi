@@ -29,6 +29,7 @@
 #include "frontend/optimizer/expander.h"
 #include "pipeline/jit/pass.h"
 #include "pipeline/pynative/grad/bprop_expander/bprop.h"
+#include "pybind_api/gil_scoped_long_running.h"
 
 namespace mindspore {
 namespace pynative {
@@ -678,7 +679,9 @@ void GradExecutor::EndGraphInner(const py::object &obj, const py::object &out, c
   }
   const auto input_args_info = input_args_info_stack_.top();
   MS_EXCEPTION_IF_NULL(input_args_info);
-  UpdateInputArgsInfo(input_args_info, obj, out, args);
+  if (input_args_info->cell_id == top_cell()->cell_id()) {
+    UpdateInputArgsInfo(input_args_info, obj, out, args);
+  }
   PopInputArgsInfoStack();
 
   // May be can async here
@@ -702,27 +705,29 @@ void GradExecutor::EndGraphImpl(const InputArgsInfoPtr &input_args_info) {
   MS_LOG(DEBUG) << "EndGraphInner start " << input_args_info->input_size << ", cell_id " << input_args_info->cell_id
                 << ", input args info ptr " << input_args_info.get();
   bool is_top_cell_end = (input_args_info->cell_id == top_cell()->cell_id());
+  std::string out_id;
   if (is_top_cell_end) {
     input_args_info->out_value = ConvertOutputValueToTensor(input_args_info->out_value);
+    out_id = PyNativeAlgo::Common::GetIdByValue(input_args_info->out_value);
   }
-  const auto &out_id = PyNativeAlgo::Common::GetIdByValue(input_args_info->out_value);
-  DoGradForCustomBprop(input_args_info, out_id);
+
+  ///DoGradForCustomBprop(input_args_info, out_id);
   // Update bprop grad stack
-  if (input_args_info->grad_is_running && !bprop_grad_stack_.empty()) {
-    if (!bprop_grad_stack_.top().second) {
-      auto output_node = GetInput(input_args_info->out_value, out_id);
-      CheckGraphDynamic(output_node);
-      curr_g()->set_output(output_node);
-      bprop_grad_stack_.pop();
-      return;
-    } else if (bprop_grad_stack_.top().first == input_args_info->cell_id) {
-      bprop_grad_stack_.pop();
-    }
-  }
+//  if (input_args_info->grad_is_running && !bprop_grad_stack_.empty()) {
+//    if (!bprop_grad_stack_.top().second) {
+//      auto output_node = GetInput(input_args_info->out_value, out_id);
+//      CheckGraphDynamic(output_node);
+//      curr_g()->set_output(output_node);
+//      bprop_grad_stack_.pop();
+//      return;
+//    } else if (bprop_grad_stack_.top().first == input_args_info->cell_id) {
+//      bprop_grad_stack_.pop();
+//    }
+//  }
   // Just only dump the last forward graph
   if (is_top_cell_end) {
     auto output_node = GetInput(input_args_info->out_value, out_id);
-    CheckGraphDynamic(output_node);
+    ///CheckGraphDynamic(output_node);
     auto context = MsContext::GetInstance();
     MS_EXCEPTION_IF_NULL(context);
     if (context->CanDump(kIntroductory)) {
@@ -905,6 +910,7 @@ TopCellInfoPtr GradExecutor::GetAlreadyRunTopCell(const std::string &already_run
 
 void GradExecutor::GradNetInner(const prim::GradOperationPtr &grad, const py::object &obj, const py::object &weights,
                                 const py::object &grad_position, const py::args &args) {
+  PyNativeAlgo::Common::GetPyNativeExecutor()->forward_executor()->WaitForwardTask();
   MS_EXCEPTION_IF_NULL(top_input_args_info_);
   MS_LOG(DEBUG) << "GradNetInner start " << args.size() << ", cell_id " << top_input_args_info_->cell_id
                 << ", input args info ptr " << top_input_args_info_.get();
