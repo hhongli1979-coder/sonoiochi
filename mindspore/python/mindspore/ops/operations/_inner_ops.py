@@ -33,6 +33,7 @@ from mindspore.common.parameter import Parameter
 from mindspore.communication.management import GlobalComm
 from mindspore.common.api import _pynative_executor
 from mindspore.common._register_for_adapter import ms_adapter_registry
+from mindspore._c_expression import Tensor as Tensor_
 
 
 # Bit operation
@@ -51,6 +52,13 @@ string_in = Primitive("string_in")
 string_mul = Primitive("string_mul")
 string_getitem = Primitive("string_getitem")
 
+ERROR_NO_BEGIN = 1
+VALUE_ERROR_NO = ERROR_NO_BEGIN
+TYPE_ERROR_NO = 2
+RUNTIME_ERROR_NO = 3
+ERROR_NO_END = RUNTIME_ERROR_NO
+
+funcs = {0 : ValueError, 1 : TypeError, 2 : RuntimeError}
 
 class ExtractImagePatches(Primitive):
     r"""
@@ -2477,3 +2485,28 @@ class SiLU(Primitive):
     def __init__(self):
         """Initialize SiLU"""
         self.init_prim_io_names(inputs=['x'], outputs=['output'])
+
+class RaiseError(Primitive):
+    @prim_attr_register
+    def __init__(self, error_type):
+        """Initialize _Raise."""
+        self.add_prim_attr("side_effect_io", True)
+        if not isinstance(error_type, int):
+            raise TypeError(f"For 'RaiseError', the error_type must be Integer, but got '{error_type}'.")
+
+        if error_type < ERROR_NO_BEGIN or error_type > ERROR_NO_END:
+            raise ValueError(f"For 'RaiseError', the value  of error_type must be between\
+                              '{ERROR_NO_BEGIN}' and '{ERROR_NO_END}', but got '{error_type}'.")
+
+        self.error_type = error_type
+
+    def __call__(self, *args):
+        msg = ''
+        for arg in args:
+            if isinstance(arg, Parameter):
+                msg = msg + str(Tensor_.__repr__(arg))
+            elif isinstance(arg, Tensor_):
+                msg = msg + str(arg.__repr__())
+            else:
+                msg = msg + str(arg)
+        raise funcs[self.error_type](msg)

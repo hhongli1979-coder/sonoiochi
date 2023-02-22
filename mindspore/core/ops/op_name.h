@@ -393,6 +393,11 @@ constexpr auto KCurrChunk = "curr_chunk";
 constexpr auto KCurrChunkIndex = "curr_chunk_index";
 constexpr auto KCurrBitCount = "curr_bit_count";
 constexpr auto KTableLog = "table_log";
+constexpr auto kErrorType = "error_type";
+constexpr auto kStringValue = "string_value";
+constexpr auto kStringPos = "string_pos";
+constexpr auto kValueType = "value_type";
+constexpr auto kValueTypePos = "value_type_pos";
 
 constexpr size_t kInputIndex0 = 0;
 constexpr size_t kInputIndex1 = 1;
