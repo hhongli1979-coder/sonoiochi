@@ -436,9 +436,7 @@ int ThreadPool::InitAffinityInfo() {
   }
 #endif
 
-#ifdef PARALLEL_INFERENCE
   server_cpu_frequence = CoreAffinity::GetServerFrequency() / 1000.0f;  // 1GHz = 1000MHz
-#endif
 
   return THREAD_OK;
 }

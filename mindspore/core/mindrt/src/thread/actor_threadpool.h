@@ -64,7 +64,7 @@ class ActorWorker : public Worker {
   bool RunQueueActorTask();
 };
 
-class ActorThreadPool : public ThreadPool {
+class MS_CORE_API ActorThreadPool : public ThreadPool {
  public:
   // create ThreadPool that contains actor thread and kernel thread
   static ActorThreadPool *CreateThreadPool(size_t actor_thread_num, size_t all_thread_num, BindMode bind_mode) {
