@@ -112,9 +112,9 @@ IF NOT %errorlevel% == 0 (
 
 IF ON == %ENABLE_MSVC% (
     IF ON == %ENABLE_INCREDIBUILD% (
-        buildconsole /command="cmake --build . --config %BUILD_TYPE% --target package"
+        buildconsole /command="cmake --build . --config %BUILD_TYPE% --target package -j8"
     ) ELSE (
-        cmake --build . --config %BUILD_TYPE% --target package
+        cmake --build . --config %BUILD_TYPE% --target package -j8
     )
 ) ELSE (
     cmake --build . --target package -- -j%threads%
