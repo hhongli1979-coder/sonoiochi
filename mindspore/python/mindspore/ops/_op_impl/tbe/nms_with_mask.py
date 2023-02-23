@@ -12,28 +12,3 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
-
-"""NMSWithMask op"""
-from mindspore.ops.op_info_register import op_info_register, TBERegOp, DataType
-
-nms_with_mask_op_info = TBERegOp("NMSWithMask") \
-    .fusion_type("OPAQUE") \
-    .async_flag(False) \
-    .binfile_name("nms_with_mask.so") \
-    .compute_cost(10) \
-    .kernel_name("nms_with_mask") \
-    .partial_flag(True) \
-    .attr("iou_threshold", "optional", "float", "all") \
-    .input(0, "box_scores", False, "required", "all") \
-    .output(0, "selected_boxes", False, "required", "all") \
-    .output(0, "selected_idx", False, "required", "all") \
-    .output(0, "selected_mask", False, "required", "all") \
-    .dtype_format(DataType.F16_Default, DataType.F16_Default, DataType.I32_Default, DataType.U8_Default) \
-    .dtype_format(DataType.F16_Default, DataType.F16_Default, DataType.I32_Default, DataType.BOOL_Default) \
-    .get_op_info()
-
-
-@op_info_register(nms_with_mask_op_info)
-def _nms_with_mask_tbe():
-    """NMSWithMask TBE register"""
-    return
