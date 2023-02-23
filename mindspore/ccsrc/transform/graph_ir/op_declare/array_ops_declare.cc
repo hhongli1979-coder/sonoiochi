@@ -170,6 +170,12 @@ ATTR_MAP(SelectV2) = EMPTY_ATTR_MAP;
 OUTPUT_MAP(SelectV2) = {{0, OUTPUT_DESC(result)}};
 REG_ADPT_DESC(SelectV2, kNameWhere, ADPT_DESC(SelectV2))
 
+// Where
+INPUT_MAP(Where) = {{1, INPUT_DESC(x)}};
+ATTR_MAP(Where) = EMPTY_ATTR_MAP;
+OUTPUT_MAP(Where) = {{0, OUTPUT_DESC(y)}};
+REG_ADPT_DESC(Where, kNameWhere, ADPT_DESC(Where))
+
 // Unique
 INPUT_MAP(Unique) = {{1, INPUT_DESC(x)}};
 ATTR_MAP(Unique) = EMPTY_ATTR_MAP;
