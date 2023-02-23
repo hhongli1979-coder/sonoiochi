@@ -93,7 +93,7 @@ void InferSession::HandleContext(const std::shared_ptr<Context> &context) {
       }
       continue;
     }
-    if (device_info->GetDeviceType() == kAuto) {
+    if (device_info->GetDeviceType() == kAllDevice) {
       // Auto Device: MSLite will detect available device and run graph/sub-graph on suitable device by its scheduler
       continue;
     }
@@ -114,19 +114,13 @@ SessionType InferSession::SelectSession(const std::shared_ptr<Context> &context)
       if (device_context->GetDeviceType() == kGPU || device_context->GetDeviceType() == kCPU) {
         return kDelegateSession;
       }
-      if (device_context->GetDeviceType() == kAuto) {
+      if (device_context->GetDeviceType() == kAllDevice) {
         // Default Session support auto device context
         return kDefaultSession;
       }
     }
   }
 
-  if (is_infer_single_op) {
-    return kSingleOpSession;
-  }
-  if (is_use_lite_session) {
-    return kLiteInferSession;
-  }
   return kDefaultSession;
 }
 

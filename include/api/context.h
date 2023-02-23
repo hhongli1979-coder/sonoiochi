@@ -38,7 +38,7 @@ enum DeviceType {
   kAscend910,
   kAscend310,
   kCustomDevice,
-  kAuto,
+  kAllDevice,
   // add new type here
   kInvalidDeviceType = 100,
 };
@@ -231,7 +231,7 @@ class MS_API AutoDeviceInfo : public DeviceInfoContext {
   /// \brief Get the type of this DeviceInfoContext.
   ///
   /// \return Type of this DeviceInfoContext.
-  enum DeviceType GetDeviceType() const override { return DeviceType::kAuto; };
+  enum DeviceType GetDeviceType() const override { return DeviceType::kAllDevice; };
 
   /// \brief Get a mutable reference of DeviceInfoContext vector in this context. Only MindSpore Lite supports
   /// heterogeneous scenarios with multiple members in the vector.
