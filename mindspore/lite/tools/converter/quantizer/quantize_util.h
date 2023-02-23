@@ -105,5 +105,7 @@ bool CheckControlFlowType(const AnfNodePtr &node);
 
 int CloneFuncGraph(const FuncGraphPtr &func_graph, const std::shared_ptr<ConverterPara> &param,
                    FuncGraphPtr *func_graph_bak);
+
+int ConvertFp16ToFp32(const FuncGraphPtr &old_graph);
 }  // namespace mindspore::lite::quant
 #endif  // MINDSPORE_LITE_TOOLS_CONVERTER_QUANTIZER_QUANTIZE_UTIL_H_

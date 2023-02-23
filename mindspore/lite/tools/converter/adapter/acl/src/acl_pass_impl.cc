@@ -50,6 +50,7 @@
 #include "tools/optimizer/fusion/transpose_fusion.h"
 #include "tools/converter/quantizer/full_quant_quantizer.h"
 #include "tools/converter/quantizer/insert_quant_node_manager.h"
+#include "tools/converter/quantizer/quantize_util.h"
 #include "tools/converter/parser/unify_format.h"
 #include "tools/lite_exporter/fetch_content.h"
 
@@ -730,6 +731,10 @@ STATUS AclPassImpl::PreQuantization(const FuncGraphPtr &func_graph) {
   if (optimizer->Optimize(func_graph) == nullptr) {
     MS_LOG(ERROR) << "run op fusion failed.";
     return RET_ERROR;
+  }
+  if (lite::quant::ConvertFp16ToFp32(func_graph)) {
+    MS_LOG(ERROR) << "ConvertFp16ToFp32 failed.";
+    return lite::RET_ERROR;
   }
   if (!lite::RunOptimizerPass(func_graph, {kInferShapePass})) {
     MS_LOG(ERROR) << "Infer shape pass failed.";
