@@ -984,6 +984,10 @@ class CleanAfterOptARewriter : public BaseRewriter {
       auto none_py_execute = NoneConvertPyExecute(cur_func);
       manager_->Replace(input, none_py_execute);
     }
+    // If the cnode is depend node, need renew the abstract of the cnode.
+    if (IsPrimitiveCNode(cnode, prim::kPrimDepend) && IsPrimitiveCNode(cnode->input(1), prim::kPrimPyExecute)) {
+      cnode->set_abstract(cnode->input(1)->abstract());
+    }
   }
 
   AnfNodePtr ConvertPrimitiveCNode(const CNodePtr &cnode, const PrimitivePtr &prim) override {
@@ -1108,6 +1112,18 @@ class CleanAfterOptARewriter : public BaseRewriter {
     const auto support_fallback_runtime = (common::GetEnv("MS_DEV_ENABLE_FALLBACK_RUNTIME") != "0");
     if (value->isa<ValueDictionary>() && support_fallback_runtime) {
       return RebuildValueDict(value_node, value->cast<ValueDictionaryPtr>());
+    }
+    // If there is only one None node in the graph
+    // the None node cannot be obtained through the inputs of CNode(ConvertPrimitiveCNode not contain Return(None)).
+    if (IsValueNode<None>(value_node) && support_fallback_runtime) {
+      const auto &users = manager_->node_users()[value_node];
+      auto user = users.front().first;
+      if (IsPrimitiveCNode(user, prim::kPrimReturn)) {
+        auto func = user->func_graph();
+        MS_EXCEPTION_IF_NULL(func);
+        auto none_exec = NoneConvertPyExecute(func);
+        return none_exec;
+      }
     }
     bool need_convert = false;
     auto convert_value = ConvertValueSequenceToValueTuple(value, 0, &need_convert);
