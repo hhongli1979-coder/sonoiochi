@@ -232,12 +232,6 @@ class MS_API AutoDeviceInfo : public DeviceInfoContext {
   ///
   /// \return Type of this DeviceInfoContext.
   enum DeviceType GetDeviceType() const override { return DeviceType::kAllDevice; };
-
-  /// \brief Get a mutable reference of DeviceInfoContext vector in this context. Only MindSpore Lite supports
-  /// heterogeneous scenarios with multiple members in the vector.
-  ///
-  /// \return Mutable reference of DeviceInfoContext vector in this context.
-  std::vector<std::shared_ptr<DeviceInfoContext>> &MutableDeviceInfo();
 };
 
 /// \brief Derived from DeviceInfoContext, The configuration of the model running on the CPU. This option is only valid
