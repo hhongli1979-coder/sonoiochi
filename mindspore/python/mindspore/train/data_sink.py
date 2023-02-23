@@ -14,6 +14,7 @@
 # ============================================================================
 """Data sink help for minddata dataset"""
 from functools import wraps
+import atexit
 import mindspore.ops as ops
 from mindspore import context
 from mindspore.common.dtype import pytype_to_dtype
@@ -183,10 +184,7 @@ def data_sink(fn, dataset, sink_size=1, jit_config=None, input_signature=None):
         2
     """
 
-    Validator.check_value_type("sink_size", sink_size, int, "Data sink")
-    if sink_size <= 0:
-        raise ValueError(
-            f"The 'sink_size' must be positive, but got sink_size {sink_size}.")
+    Validator.check_positive_int(sink_size, "sink_size", "data_sink")
 
     if context.get_context('device_target') not in ('Ascend', 'GPU'):
         raise ValueError(
@@ -199,6 +197,12 @@ def data_sink(fn, dataset, sink_size=1, jit_config=None, input_signature=None):
         create_info = (loop == 1)
         loop = 1
     ori_next_op, is_info_queue = _init_sink_dataset(dataset, loop, input_signature, create_info)
+
+    @atexit.register
+    def _release_dataset():  # pylint: disable=W0612
+        if hasattr(dataset, '__transfer_dataset__'):
+            dataset.__transfer_dataset__.stop_send()
+            dataset.__transfer_dataset__.release()
 
     @wraps(fn)
     def sink_process(*args, **kwargs):
