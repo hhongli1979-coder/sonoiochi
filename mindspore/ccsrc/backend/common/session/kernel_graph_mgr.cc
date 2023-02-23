@@ -483,7 +483,10 @@ CNodePtr KernelGraphMgr::CreateNewCNode(const CNodePtr &cnode, KernelGraph *grap
         common::AnfAlgo::CheckPrimitiveType(first_input, prim::kPrimSwitchLayer)) {
       auto abstract = cnode->abstract();
       new_cnode = first_input->cast<CNodePtr>();
-      new_cnode->set_abstract(abstract);
+      MS_EXCEPTION_IF_NULL(abstract);
+      MS_EXCEPTION_IF_NULL(new_cnode);
+      // Front node and backend node abstract separation.
+      new_cnode->set_abstract(abstract->Clone());
     }
   }
   return new_cnode;
@@ -506,11 +509,13 @@ CNodePtr KernelGraphMgr::CreateSwitchInput(const CNodePtr &cnode, const AnfNodeP
     auto parameter = CreateNewParameterFromCNode(cnode, kernel_graph.get());
     MS_EXCEPTION_IF_NULL(parameter);
     MS_EXCEPTION_IF_NULL(cnode);
-    parameter->set_abstract(cnode->abstract());
+    MS_EXCEPTION_IF_NULL(cnode->abstract());
+    // Front node and backend node abstract separation.
+    parameter->set_abstract(cnode->abstract()->Clone());
     auto primitive = NewValueNode(std::make_shared<Primitive>(prim::kPrimReturn->name()));
     auto return_node = kernel_graph->NewCNode({primitive, parameter});
     MS_EXCEPTION_IF_NULL(return_node);
-    return_node->set_abstract(cnode->abstract());
+    return_node->set_abstract(cnode->abstract()->Clone());
     kernel_graph->set_return(return_node);
     partial_inputs.emplace_back(std::make_shared<ValueNode>(kernel_graph));
     partial_inputs.emplace_back(graph->GetBackendAnfByFrontAnf(node_input));
@@ -599,11 +604,12 @@ void KernelGraphMgr::ProcessNodeRetFunc(const CNodePtr &cnode, KernelGraph *grap
       cnode_inputs.push_back(new_parameter);
     }
     auto new_cnode = kernel_graph->NewCNode(cnode_inputs);
-    new_cnode->set_abstract(cnode->abstract());
+    MS_EXCEPTION_IF_NULL(cnode->abstract());
+    new_cnode->set_abstract(cnode->abstract()->Clone());
     std::vector<AnfNodePtr> return_inputs = {
       kernel_graph->NewValueNode(NewValueNode(std::make_shared<Primitive>(prim::kPrimReturn->name()))), new_cnode};
     auto return_node = kernel_graph->NewCNode(return_inputs);
-    return_node->set_abstract(cnode->abstract());
+    return_node->set_abstract(cnode->abstract()->Clone());
     kernel_graph->set_return(return_node);
     call_inputs.push_back(std::make_shared<ValueNode>(kernel_graph));
   }
@@ -616,7 +622,8 @@ void KernelGraphMgr::ProcessNodeRetFunc(const CNodePtr &cnode, KernelGraph *grap
 
   auto call_node = graph->NewCNode(call_inputs);
   MS_EXCEPTION_IF_NULL(call_node);
-  call_node->set_abstract(cnode->abstract());
+  MS_EXCEPTION_IF_NULL(cnode->abstract());
+  call_node->set_abstract(cnode->abstract()->Clone());
   // update return input
   ret->set_input(kFirstDataInputIndex, call_node);
 }
@@ -841,7 +848,8 @@ ValueNodePtr KernelGraphMgr::CreateValueNodeKernelGraph(const AnfNodePtr &anf, K
 
   ValueNodePtr new_value_node = std::make_shared<ValueNode>(sub_kernel_graph);
   MS_EXCEPTION_IF_NULL(new_value_node);
-  new_value_node->set_abstract(value_node->abstract());
+  MS_EXCEPTION_IF_NULL(value_node->abstract());
+  new_value_node->set_abstract(value_node->abstract()->Clone());
   // create new kernel_info of new value_node
   auto kernel_info = std::make_shared<device::KernelInfo>();
   MS_EXCEPTION_IF_NULL(kernel_info);
@@ -920,7 +928,9 @@ bool KernelGraphMgr::CreateCNodeOfKernelGraph(const AnfNodePtr &node, KernelGrap
   if (new_cnode == nullptr) {
     return false;
   }
-  new_cnode->set_abstract(cnode->abstract());
+  if (cnode->abstract() != nullptr) {
+    new_cnode->set_abstract(cnode->abstract()->Clone());
+  }
   std::string fullname = cnode->fullname_with_scope();
   new_cnode->set_fullname_with_scope(fullname);
   new_cnode->set_scope(cnode->scope());
@@ -1066,7 +1076,9 @@ KernelGraphPtr KernelGraphMgr::ConstructKernelGraph(const AnfNodePtrList &lst, c
     // create a new cnode object
     auto new_cnode = CreateNewCNode(cnode, graph.get(), &other_graph_cnode);
     MS_EXCEPTION_IF_NULL(new_cnode);
-    new_cnode->set_abstract(cnode->abstract());
+    MS_EXCEPTION_IF_NULL(cnode->abstract());
+    // Front node and backend node abstract separation.
+    new_cnode->set_abstract(cnode->abstract()->Clone());
     new_cnode->set_scope(cnode->scope());
     new_cnode->set_attrs(cnode->attrs());
     // record map relations between anf from ME and new anf node used in backend
