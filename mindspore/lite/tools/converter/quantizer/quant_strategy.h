@@ -24,6 +24,7 @@
 #include "ir/anf.h"
 #include "mindspore/core/ops/core_ops.h"
 #include "utils/check_convert_utils.h"
+#include "ir/manager.h"
 
 namespace mindspore::lite::quant {
 class QuantStrategy {
@@ -35,7 +36,8 @@ class QuantStrategy {
 
   ~QuantStrategy() = default;
 
-  bool CanOpFullQuantized(const CNodePtr &cnode, const std::set<PrimitivePtr> &support_int8_ops,
+  bool CanOpFullQuantized(const FuncGraphManagerPtr &manager, const CNodePtr &cnode,
+                          const std::set<PrimitivePtr> &support_int8_ops,
                           const std::set<PrimitivePtr> &skip_check_dtype_ops,
                           const std::set<mindspore::ActivationType> &support_activation);
 

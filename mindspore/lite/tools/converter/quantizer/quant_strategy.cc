@@ -79,10 +79,12 @@ bool QuantStrategy::CanTensorQuantized(const CNodePtr &cnode, const AnfNodePtr &
   return true;
 }
 
-bool QuantStrategy::CanOpFullQuantized(const CNodePtr &cnode, const std::set<PrimitivePtr> &support_int8_ops,
+bool QuantStrategy::CanOpFullQuantized(const FuncGraphManagerPtr &manager, const CNodePtr &cnode,
+                                       const std::set<PrimitivePtr> &support_int8_ops,
                                        const std::set<PrimitivePtr> &skip_check_dtype_ops,
                                        const std::set<mindspore::ActivationType> &support_activation) {
   MS_CHECK_TRUE_RET(cnode != nullptr, false);
+  MS_CHECK_TRUE_RET(manager != nullptr, false);
   // The return node does not need to be quantified.
   if (opt::CheckPrimitiveType(cnode, prim::kPrimReturn) || opt::CheckPrimitiveType(cnode, prim::kPrimMakeTuple)) {
     return false;
@@ -123,14 +125,22 @@ bool QuantStrategy::CanOpFullQuantized(const CNodePtr &cnode, const std::set<Pri
     }
   }
 
-  // TODO
-  //  if (opt::CheckPrimitiveType(cnode, prim::kPrimMatMulFusion)) {
-  //    if (cnode->input(kWeightIndex + kPrimOffset)->isa<CNode>()) {
-  //      MS_LOG(ERROR) << cnode->fullname_with_scope() << " both activation.";
-  //      return false;
-  //    }
-  //    return true;
-  //  }
+  // TODO true & false is reverse
+  if (opt::CheckPrimitiveType(cnode, prim::kPrimMatMulFusion) || opt::CheckPrimitiveType(cnode, prim::kPrimMatMul)) {
+    auto input = cnode->input(kWeightIndex + kPrimOffset);
+    if (input->isa<CNode>()) {
+      MS_LOG(ERROR) << cnode->fullname_with_scope() << " both activation.";
+      return true;
+    } else {
+      auto node_map = manager->node_users();
+      auto node_user = node_map[input];
+      if (node_user.size() > 1) {
+        MS_LOG(ERROR) << input->fullname_with_scope() << " is shared.";
+        return false;
+      }
+    }
+    return false;
+  }
 
   static const std::set<PrimitivePtr> check_channel_ops = {prim::kPrimConv2DFusion, prim::kPrimConv2dTransposeFusion};
 

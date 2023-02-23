@@ -557,8 +557,8 @@ int FullQuantQuantizer::MarkQuantNode(const FuncGraphPtr &func_graph) {
       continue;
     }
     //  Mark quantifiable nodes
-    auto is_support_op =
-      quant_strategy_->CanOpFullQuantized(cnode, support_int8_ops_, skip_check_dtype_ops_, support_activation_);
+    auto is_support_op = quant_strategy_->CanOpFullQuantized(func_graph->manager(), cnode, support_int8_ops_,
+                                                             skip_check_dtype_ops_, support_activation_);
     if (is_support_op) {
       MS_LOG(ERROR) << cnode->fullname_with_scope() << " mark quant.";
       auto ret = calibrator_->AddQuantizedOp(cnode);
