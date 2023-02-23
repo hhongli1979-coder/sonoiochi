@@ -748,8 +748,8 @@ CSR Functions
     mindspore.ops.csr_tan
     mindspore.ops.csr_tanh
 
-Other Functions
-^^^^^^^^^^^^^^^
+Built-in Functions
+^^^^^^^^^^^^^^^^^^
 
 .. msplatformautosummary::
     :toctree: ops

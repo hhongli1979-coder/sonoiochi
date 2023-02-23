@@ -748,7 +748,7 @@ CSR函数
     mindspore.ops.csr_tan
     mindspore.ops.csr_tanh
 
-Other函数
+内置函数
 ^^^^^^^^^^^^^^^^
 
 .. mscnplatformautosummary::
