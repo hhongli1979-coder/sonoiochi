@@ -71,6 +71,7 @@ std::string GetCellId(const py::object &obj, const py::args &args, const InputAr
   const auto &node_abs_map = forward->NodeAbsMap();
   bool id_not_exist = (input_args_info == nullptr);
   for (size_t i = 0; i < args.size(); ++i) {
+    // wait
     const auto &arg_id =
       id_not_exist ? PyNativeAlgo::PyParser::GetIdByPyObj(args[i]) : input_args_info->input_arg_id_vec[i];
     // Find in step process
@@ -78,8 +79,9 @@ std::string GetCellId(const py::object &obj, const py::args &args, const InputAr
     if (it != node_abs_map.end()) {
       fn(it->second);
     } else {
+      // wait
       auto abs = PyNativeAlgo::DataConvert::PyObjToValue(args[i])->ToAbstract();
-      forward->SetNodeAbsMapById(arg_id, abs);
+      ///forward->SetNodeAbsMapById(arg_id, abs);
       fn(abs);
     }
   }
@@ -695,7 +697,12 @@ void GradExecutor::UpdateInputArgsInfo(const InputArgsInfoPtr &input_args_info, 
     grad_flag_ = false;
     obj_order_ = 0;
   }
-  input_args_info->out_value = PyNativeAlgo::DataConvert::PyObjToValue(out);
+  bool is_top_cell_end = (input_args_info->cell_id == top_cell()->cell_id());
+  bool need_custom_bprop = input_args_info->has_custom_bprop && input_args_info->custom_bprop_cell_count == 0;
+  bool need_update_bprop_stack = input_args_info->grad_is_running && !bprop_grad_stack_.empty();
+  if (is_top_cell_end || need_custom_bprop || need_update_bprop_stack) {
+    input_args_info->out_value = PyNativeAlgo::DataConvert::PyObjToValue(out);
+  }
 }
 
 void GradExecutor::EndGraphImpl(const InputArgsInfoPtr &input_args_info) {
@@ -703,13 +710,18 @@ void GradExecutor::EndGraphImpl(const InputArgsInfoPtr &input_args_info) {
   MS_LOG(DEBUG) << "EndGraphInner start " << input_args_info->input_size << ", cell_id " << input_args_info->cell_id
                 << ", input args info ptr " << input_args_info.get();
   bool is_top_cell_end = (input_args_info->cell_id == top_cell()->cell_id());
+  bool need_custom_bprop = input_args_info->has_custom_bprop && input_args_info->custom_bprop_cell_count == 0;
+  bool need_update_bprop_stack = input_args_info->grad_is_running && !bprop_grad_stack_.empty();
+  std::string out_id;
   if (is_top_cell_end) {
     input_args_info->out_value = ConvertOutputValueToTensor(input_args_info->out_value);
   }
-  const auto &out_id = PyNativeAlgo::Common::GetIdByValue(input_args_info->out_value);
+  if (is_top_cell_end || need_custom_bprop || need_update_bprop_stack) {
+    out_id = PyNativeAlgo::Common::GetIdByValue(input_args_info->out_value);
+  }
   DoGradForCustomBprop(input_args_info, out_id);
   // Update bprop grad stack
-  if (input_args_info->grad_is_running && !bprop_grad_stack_.empty()) {
+  if (need_update_bprop_stack) {
     if (!bprop_grad_stack_.top().second) {
       auto output_node = GetInput(input_args_info->out_value, out_id);
       CheckGraphDynamic(output_node);
@@ -723,23 +735,23 @@ void GradExecutor::EndGraphImpl(const InputArgsInfoPtr &input_args_info) {
   // Just only dump the last forward graph
   if (is_top_cell_end) {
     auto output_node = GetInput(input_args_info->out_value, out_id);
-    CheckGraphDynamic(output_node);
+    // TODO: add mutex.
+    // CheckGraphDynamic(output_node);
     auto context = MsContext::GetInstance();
     MS_EXCEPTION_IF_NULL(context);
     if (context->CanDump(kIntroductory)) {
       curr_g()->set_output(output_node);
       PyNativeAlgo::Common::DumpGraphIR("fg.ir", curr_g());
     }
-  }
-  // Reset grad flag and update output node of the outermost cell
-  if (input_args_info->is_grad_topest_cell && is_top_cell_end) {
-    MS_LOG(DEBUG) << "Cur top last cell " << input_args_info->cell_id;
-    (void)PopHighOrderGraphStack();
-    SetForwardLastNodeInfo(input_args_info->out_value, out_id);
-    top_cell()->ClearCellHookOp();
-  }
-  // Checkout whether need to compile graph when each top cell has run finished
-  if (is_top_cell_end) {
+
+    // Reset grad flag and update output node of the outermost cell
+    if (input_args_info->is_grad_topest_cell) {
+      MS_LOG(DEBUG) << "Cur top last cell " << input_args_info->cell_id;
+      (void)PopHighOrderGraphStack();
+      SetForwardLastNodeInfo(input_args_info->out_value, out_id);
+      top_cell()->ClearCellHookOp();
+    }
+    // Checkout whether need to compile graph when each top cell has run finished
     // In high grad cases, the output of the internal graph may be a tuple, and node needs to be created in the getobj
     if (!input_args_info->is_grad_topest_cell) {
       SetForwardLastNodeInfo(input_args_info->out_value, out_id);
