@@ -15,6 +15,7 @@
  */
 #include "extendrt/graph_runtime/default_graph_runtime.h"
 
+#include "extendrt/flow_executor.h"
 #include "src/common/log.h"
 
 namespace mindspore {
@@ -110,7 +111,7 @@ std::shared_ptr<abstract::Executor> DefaultGraphRuntime::SelectExecutor(
   auto it = executor_map_.find(execution_flow);
   if (it == executor_map_.end()) {
     // create a new executor for execution flow
-    auto executor = std::make_shared<abstract::Executor>();
+    auto executor = std::make_shared<infer::FlowExecutor>("flow-executor");
     executor_map_[execution_flow] = executor;
     return executor;
   }

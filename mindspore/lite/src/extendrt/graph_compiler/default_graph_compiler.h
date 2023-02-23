@@ -40,6 +40,9 @@ class DefaultGraphCompiler : public mindspore::infer::abstract::GraphCompiler {
  private:
   infer::abstract::Tensor *CreateTensor(AnfNodePtr node);
   std::vector<infer::abstract::Tensor *> CreateTensors(const std::vector<AnfNodePtr> &nodes);
+  Status GetDTAndShapeFromParameter(ParameterPtr parameter, TypeId *data_type, ShapeVector *shape_vector);
+  Status GetDTAndShapeFromAbTensor(const abstract::AbstractTensorPtr &abstract, TypeId *data_type,
+                                   ShapeVector *shape_vector);
 
  private:
   mindspore::HashMap<AnfNodePtr, infer::abstract::Tensor *> anf_tensor_map_;

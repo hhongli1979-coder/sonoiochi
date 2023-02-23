@@ -59,11 +59,29 @@ class ExecutionPlan : public abstract::ExecutionPlan {
     outputs_ = outputs;
   }
 
+  void SetInputsMap(std::unordered_map<Tensor *, Tensor *> *input_isolate_map) {
+    input_isolate_map_ = input_isolate_map;
+  }
+
+  std::unordered_map<Tensor *, Tensor *> *GetInputMap() {
+    return input_isolate_map_;
+  }
+
+  void SetOutputsMap(std::unordered_map<Tensor *, Tensor *> *output_isolate_map) {
+    output_isolate_map_ = output_isolate_map;
+  }
+
+  std::unordered_map<Tensor *, Tensor *> *GetOutputMap() {
+    return output_isolate_map_;
+  }
+
  private:
   std::vector<std::shared_ptr<abstract::ExecutionFlow>> execution_flows_;
   FuncGraphPtr func_graph_;
   std::vector<abstract::Tensor *> inputs_;
   std::vector<abstract::Tensor *> outputs_;
+  std::unordered_map<Tensor *, Tensor *> *input_isolate_map_ = nullptr;
+  std::unordered_map<Tensor *, Tensor *> *output_isolate_map_ = nullptr;
 };
 }  // namespace mindspore::infer
 
