@@ -799,6 +799,10 @@ STATUS AclPassImpl::PostQuantization(const FuncGraphPtr &func_graph) {
       return ret;
     }
   }
+  if (lite::quant::ConvertFp32ToFp16(func_graph)) {
+    MS_LOG(ERROR) << "ConvertFp32ToFp16 failed.";
+    return lite::RET_ERROR;
+  }
   return RET_OK;
 }
 

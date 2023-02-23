@@ -130,7 +130,7 @@ bool QuantStrategy::CanOpFullQuantized(const FuncGraphManagerPtr &manager, const
     auto input = cnode->input(kWeightIndex + kPrimOffset);
     if (input->isa<CNode>()) {
       MS_LOG(ERROR) << cnode->fullname_with_scope() << " both activation.";
-      return true;
+      return false;
     } else {
       auto node_map = manager->node_users();
       auto node_user = node_map[input];
@@ -139,7 +139,7 @@ bool QuantStrategy::CanOpFullQuantized(const FuncGraphManagerPtr &manager, const
         return false;
       }
     }
-    return false;
+    return true;
   }
 
   static const std::set<PrimitivePtr> check_channel_ops = {prim::kPrimConv2DFusion, prim::kPrimConv2dTransposeFusion};

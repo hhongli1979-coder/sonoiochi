@@ -67,6 +67,19 @@ STATUS DivFusionMapper::Mapper(const CNodePtr &cnode) {
 
 STATUS MulFusionMapper::Mapper(const CNodePtr &cnode) {
   ops::Mul mul_op;
+  TypeId type_id;
+  auto ret = opt::GetDataTypeFromAnfNode(cnode->input(1), &type_id);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Fetch DataType from cnode failed.";
+    return false;
+  }
+  MS_LOG(ERROR) << cnode->input(1)->fullname_with_scope() << ":" << type_id;
+  ret = opt::GetDataTypeFromAnfNode(cnode->input(2), &type_id);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Fetch DataType from cnode failed.";
+    return false;
+  }
+  MS_LOG(ERROR) << cnode->input(1)->fullname_with_scope() << ":" << type_id;
   auto dst_prim = mul_op.GetPrim();
   if (MoveAttrMap(cnode, dst_prim) != RET_OK) {
     MS_LOG(ERROR) << "MulFusion mapper failed.";
