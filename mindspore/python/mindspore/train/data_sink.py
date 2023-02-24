@@ -13,8 +13,6 @@
 # limitations under the License.
 # ============================================================================
 """Data sink help for minddata dataset"""
-from functools import wraps
-import atexit
 import mindspore.ops as ops
 from mindspore import context
 from mindspore.common.dtype import pytype_to_dtype
@@ -191,38 +189,36 @@ def data_sink(fn, dataset, sink_size=1, jit_config=None, input_signature=None):
             f"Data sinking supports ascend or gpu device target, "
             f"but device target is {context.get_context('device_target')}.")
 
-    loop = sink_size
-    create_info = True
-    if jit_config is None:
-        create_info = (loop == 1)
-        loop = 1
-    ori_next_op, is_info_queue = _init_sink_dataset(dataset, loop, input_signature, create_info)
+    class SinkProcess:
+        """
+        Execute the sink function.
+        """
+        def __init__(self):
+            self.loop = sink_size
+            self.dataset = dataset
+            self.next_op = None
+            create_info = True
+            if jit_config is None:
+                create_info = (self.loop == 1)
+                self.loop = 1
+            self.ori_next_op, self.is_info_queue = _init_sink_dataset(self.dataset, self.loop, input_signature, create_info)
+            if jit_config is not None:
+                self.loop = 1
 
-    @atexit.register
-    def _release_dataset():  # pylint: disable=W0612
-        if hasattr(dataset, '__transfer_dataset__'):
-            dataset.__transfer_dataset__.stop_send()
-            dataset.__transfer_dataset__.release()
+        def __call__(self, *args, **kwargs):
+            self.next_op, key_info = _get_next_op(self.dataset, self.ori_next_op, self.is_info_queue)
+            real_sink_fun = _get_sink_fun(self.sink_fun, key_info, self.is_info_queue, self.dataset, jit_config)
+            for _ in range(self.loop):
+                out = real_sink_fun()
+            return out
 
-    @wraps(fn)
-    def sink_process(*args, **kwargs):
-        next_op, key_info = _get_next_op(dataset, ori_next_op, is_info_queue)
+        def __del__(self):
+            if hasattr(self.dataset, "__transfer_dataset__"):
+                self.dataset.__transfer_dataset__.stop_send()
 
-        def sink_fun():
-            data = next_op()
+        def sink_fun(self):
+            data = self.next_op()
             out = fn(*data)
             return out
 
-        real_sink_fun = _get_sink_fun(sink_fun, key_info, is_info_queue, dataset, jit_config)
-
-        loop = sink_size
-        if jit_config is not None:
-            loop = 1
-
-        out = None
-        for _ in range(loop):
-            out = real_sink_fun()
-
-        return out
-
-    return sink_process
+    return SinkProcess()
