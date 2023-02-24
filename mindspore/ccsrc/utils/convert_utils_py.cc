@@ -368,13 +368,16 @@ py::object BaseRefToPyData(const BaseRef &value, const AbstractBasePtr &abs) {
     ret = BuiltinsToPyData(value);
   } else if (utils::isa<ValuePtr>(value)) {
     MS_LOG(DEBUG) << "ValuePtr";
+    MS_LOG(WARNING) << "lzylog ValuePtr";
     ValuePtr v = utils::cast<ValuePtr>(value);
     ret = ValueToPyData(v, abs);
   } else if (utils::isa<PyObjectRef>(value)) {
     MS_LOG(DEBUG) << "py obj";
+    MS_LOG(WARNING) << "lzylog py obj";
     PyObjectRef py_ref = utils::cast<PyObjectRef>(value);
     ret = py_ref.object_;
   } else if (utils::isa<VectorRef>(value)) {
+    MS_LOG(WARNING) << "lzylog VectorRef";
     auto vec_ref = utils::cast<VectorRef>(value);
     ret = VectorRefToPyData(vec_ref, abs);
   } else if (utils::isa<TypePtr>(value)) {
@@ -457,6 +460,7 @@ py::object VectorRefToPyData(const VectorRef &value_list, const AbstractBasePtr 
   size_t value_size = value_list.size();
   auto ref_tuple = py::tuple(value_size);
   if (abs == nullptr) {
+    MS_LOG(WARNING) << "lzylog abs == nullptr, value size: " << value_size;
     for (size_t i = 0; i < value_size; i++) {
       ref_tuple[i] = BaseRefToPyData(value_list[i]);
     }
@@ -464,8 +468,13 @@ py::object VectorRefToPyData(const VectorRef &value_list, const AbstractBasePtr 
     return ret;
   }
 
+  if (value_size == 0) {
+    return ref_tuple;
+  }
+
   // Current VectorRef reflects a COOTensor type
   MS_LOG(DEBUG) << "abs: " << abs->ToString();
+  MS_LOG(WARNING) << "lzylog abs: " << abs->ToString();
   if (abs->isa<abstract::AbstractCSRTensor>()) {
     return MakeCSRTensor(value_list);
   }

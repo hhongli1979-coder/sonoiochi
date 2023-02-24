@@ -115,7 +115,7 @@ def _get_training_dataset():
     return _train_dataset
 
 
-def _reset_training_dataset(step, epoch):
+def _reset_training_dataset(global_step, step_per_epoch):
     """
     Reset the training dataset to the given step and epoch number.
 
@@ -125,7 +125,10 @@ def _reset_training_dataset(step, epoch):
     """
     dataset = _get_training_dataset()
     if dataset is not None:
-        dataset._reset(step, epoch)  # pylint: disable=protected-access
+        # dataset._reset(step, epoch)  # pylint: disable=protected-access
+        epoch = global_step // step_per_epoch
+        logger.warning("lzylog reset epoch: "+str(epoch)+", reset global step: "+str(global_step))
+        dataset._reset(global_step, epoch)
     else:
         raise RuntimeError("Training dataset is not set.")
 
