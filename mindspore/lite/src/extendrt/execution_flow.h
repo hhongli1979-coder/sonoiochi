@@ -25,7 +25,23 @@ namespace mindspore::infer {
 class ExecutionFlow : public abstract::ExecutionFlow {
  public:
   ExecutionFlow() = default;
-  virtual ~ExecutionFlow() = default;
+  virtual ~ExecutionFlow() {
+    for (auto tensor : inputs_) {
+      if (tensor != nullptr) {
+        delete tensor;
+      }
+    }
+    for (auto tensor : outputs_) {
+      if (tensor != nullptr) {
+        delete tensor;
+      }
+    }
+    for (auto kernel : kernels_) {
+      if (kernel != nullptr) {
+        delete kernel;
+      }
+    }
+  }
 
   std::vector<abstract::Kernel *> GetKernels() override { return kernels_; }
 

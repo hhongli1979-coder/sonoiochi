@@ -27,7 +27,27 @@ namespace mindspore::infer {
 class ExecutionPlan : public abstract::ExecutionPlan {
  public:
   ExecutionPlan() = default;
-  virtual ~ExecutionPlan() = default;
+  virtual ~ExecutionPlan() {
+    if (input_isolate_map_ != nullptr) {
+      delete input_isolate_map_;
+      input_isolate_map_ = nullptr;
+    }
+    if (output_isolate_map_) {
+      delete output_isolate_map_;
+      output_isolate_map_ = nullptr;
+    }
+
+    for (auto tensor : inputs_) {
+      if (tensor != nullptr) {
+        delete tensor;
+      }
+    }
+    for (auto tensor : outputs_) {
+      if (tensor != nullptr) {
+        delete tensor;
+      }
+    }
+  }
 
   std::vector<std::shared_ptr<abstract::ExecutionFlow>> GetExecutionFLows() override { return execution_flows_; }
 

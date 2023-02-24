@@ -14,6 +14,9 @@
  * limitations under the License.
  */
 
+#include <unordered_map>
+#include <algorithm>
+
 #include "extendrt/graph_compiler/default_graph_compiler.h"
 
 #include "backend/graph_compiler/graph_partition.h"
@@ -72,22 +75,30 @@ std::shared_ptr<abstract::ExecutionPlan> DefaultGraphCompiler::Schedule(
   auto graph_inputs = func_grapn->get_inputs();
   if (graph_inputs.empty()) {
     MS_LOG(ERROR) << "DefaultGraphCompiler::Schedule get graph inputs node failed";
+    delete input_isolate_map;
+    delete output_isolate_map;
     return nullptr;
   }
   auto graph_output = func_graph->output();
   if (graph_output == nullptr) {
     MS_LOG(ERROR) << "DefaultGraphCompiler::Schedule get graph output node failed";
+    delete input_isolate_map;
+    delete output_isolate_map;
     return nullptr;
   }
   auto graph_input_tensors = CreateTensors(graph_inputs);
   if (graph_input_tensors.size() != graph_inputs.size()) {
     MS_LOG(ERROR) << "DefaultGraphCompiler::Schedule create graph input tensors failed";
+    delete input_isolate_map;
+    delete output_isolate_map;
     return nullptr;
   }
   execution_plan->SetInputs(graph_input_tensors);
   auto graph_output_tensor = CreateTensor(graph_output);
   if (graph_output_tensor == nullptr) {
     MS_LOG(ERROR) << "DefaultGraphCompiler::Schedule create graph output tensor failed";
+    delete input_isolate_map;
+    delete output_isolate_map;
     return nullptr;
   }
   execution_plan->SetOutputs(graph_output_tensor);
@@ -100,6 +111,8 @@ std::shared_ptr<abstract::ExecutionPlan> DefaultGraphCompiler::Schedule(
     auto execution_flow = this->Schedule(graph_segment, inputs, outputs);
     if (execution_flow == nullptr) {
       MS_LOG(ERROR) << "DefaultGraphCompiler::Schedule schedule graph segment failed";
+      delete input_isolate_map;
+      delete output_isolate_map;
       return nullptr;
     }
 
