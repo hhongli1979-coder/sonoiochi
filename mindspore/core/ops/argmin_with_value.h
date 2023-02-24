@@ -30,6 +30,10 @@ class MIND_API ArgMinWithValue : public BaseOperator {
   MIND_API_BASE_MEMBER(ArgMinWithValue);
   ArgMinWithValue() : BaseOperator(kNameArgMinWithValue) { InitIOName({"x"}, {"index", "values"}); }
 
+  std::shared_ptr<mindspore::Type> PredictOutputType() override {
+    return std::make_shared<Tuple>(TypePtrList{kTensorType, kTensorType});
+  }
+
   int64_t axis() const;
   bool keep_dims() const;
 };

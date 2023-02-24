@@ -29,6 +29,10 @@ class MIND_API DynamicBroadcastGradientArgs : public BaseOperator {
   MIND_API_BASE_MEMBER(DynamicBroadcastGradientArgs);
   DynamicBroadcastGradientArgs() : BaseOperator(kNameDynamicBroadcastGradientArgs) {}
   void Init() const {}
+
+  std::shared_ptr<mindspore::Type> PredictOutputType() override {
+    return std::make_shared<Tuple>(TypePtrList{kTensorType, kTensorType});
+  }
 };
 }  // namespace ops
 }  // namespace mindspore

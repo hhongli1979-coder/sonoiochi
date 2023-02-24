@@ -36,6 +36,9 @@ class MIND_API LSTMV2 : public BaseOperator {
   LSTMV2() : BaseOperator(kNameLSTMV2) {
     InitIOName({"input", "h", "w", "seq_lengths"}, {"output", "h_n", "reserve", "state"});
   }
+  std::shared_ptr<mindspore::Type> PredictOutputType() override {
+    return std::make_shared<Tuple>(TypePtrList{kTensorType, kTensorType, kTensorType, kTensorType, kTensorType});
+  }
 };
 AbstractBasePtr LSTMV2Infer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                             const std::vector<AbstractBasePtr> &input_args);

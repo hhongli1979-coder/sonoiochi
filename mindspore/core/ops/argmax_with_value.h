@@ -30,6 +30,10 @@ class MIND_API ArgMaxWithValue : public BaseOperator {
   MIND_API_BASE_MEMBER(ArgMaxWithValue);
   ArgMaxWithValue() : BaseOperator(kNameArgMaxWithValue) { InitIOName({"x"}, {"index", "values"}); }
 
+  std::shared_ptr<mindspore::Type> PredictOutputType() override {
+    return std::make_shared<Tuple>(TypePtrList{kTensorType, kTensorType});
+  }
+
   int64_t axis() const;
   bool keep_dims() const;
 };
