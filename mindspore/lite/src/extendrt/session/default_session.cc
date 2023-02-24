@@ -14,6 +14,9 @@
  * limitations under the License.
  */
 
+#include <algorithm>
+#include <utility>
+
 #include "extendrt/session/default_session.h"
 #include "plugin/factory/ms_factory.h"
 #include "extendrt/session/factory.h"
@@ -149,7 +152,7 @@ MutableTensorImplPtr DefaultInferSession::GetOutputByTensorName(const std::strin
 MutableTensorImplPtr DefaultInferSession::GetInputByTensorName(const std::string &name) { return nullptr; }
 
 Status DefaultInferSession::CopyDataToInnerTensors(const std::vector<tensor::Tensor> &tensors,
-                                                   std::vector<abstract::Tensor *> &inner_tensors) {
+                                                   std::vector<abstract::Tensor *> inner_tensors) {
   if (tensors.size() == inner_tensors.size()) {
     MS_LOG(EXCEPTION) << "user input size " << tensors.size() << " is not equal to graphp input size "
                       << inner_tensors.size();

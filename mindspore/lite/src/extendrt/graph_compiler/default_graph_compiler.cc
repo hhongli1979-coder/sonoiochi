@@ -131,7 +131,7 @@ std::shared_ptr<abstract::ExecutionPlan> DefaultGraphCompiler::Schedule(
   }
   execution_plan->SetInputMap(input_isolate_map);
   execution_plan->SetOutputMap(output_isolate_map);
-  
+
   return execution_plan;
 }
 
@@ -219,5 +219,3 @@ std::shared_ptr<abstract::ExecutionFlow> DefaultGraphCompiler::Schedule(const Gr
   return nullptr;
 }
 }  // namespace mindspore
-
-#endif  // MINDSPORE_LITE_EXTENDRT_GRAPH_COMPILER_DEFAULT_GRAPH_COMPILER_H_

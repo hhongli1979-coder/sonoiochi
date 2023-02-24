@@ -16,13 +16,16 @@
 #ifndef MINDSPORE_LITE_EXTENDRT_GRAPH_COMPILER_DEFAULT_GRAPH_COMPILER_H_
 #define MINDSPORE_LITE_EXTENDRT_GRAPH_COMPILER_DEFAULT_GRAPH_COMPILER_H_
 
+#include <memory>
+#include <vector>
+
 #include "infer/graph_compiler.h"
 
 namespace mindspore {
 
 class DefaultGraphCompiler : public mindspore::infer::abstract::GraphCompiler {
  public:
-  explicit DefaultGraphCompiler() {}
+  DefaultGraphCompiler() {}
   virtual ~DefaultGraphCompiler() = default;
 
   std::shared_ptr<abstract::ExecutionPlan> Compile(FuncGraphPtr graph) override;

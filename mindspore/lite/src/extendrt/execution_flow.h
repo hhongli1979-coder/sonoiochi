@@ -17,6 +17,8 @@
 #ifndef MINDSPORE_LITE_SRC_EXTENDRT_EXECUTION_FLOW_H_
 #define MINDSPORE_LITE_SRC_EXTENDRT_EXECUTION_FLOW_H_
 
+#include <vector>
+
 #include "infer/execution_flow.h"
 
 namespace mindspore::infer {
@@ -25,55 +27,31 @@ class ExecutionFlow : public abstract::ExecutionFlow {
   ExecutionFlow() = default;
   virtual ~ExecutionFlow() = default;
 
-  std::vector<abstract::Kernel *> GetKernels() override {
-    return kernels_;
-  }
+  std::vector<abstract::Kernel *> GetKernels() override { return kernels_; }
 
-  void SetKernels(std::vector<abstract::Kernel *> kernels) {
-    kernels_ = kernels;
-  }
+  void SetKernels(std::vector<abstract::Kernel *> kernels) { kernels_ = kernels; }
 
-  std::vector<abstract::Tensor *> GetInputs() override {
-    return inputs_;
-  }
+  std::vector<abstract::Tensor *> GetInputs() override { return inputs_; }
 
-  void SetInputs(const std::vector<abstract::Tensor *> &inputs) override {
-    inputs_ = inputs;
-  }
+  void SetInputs(const std::vector<abstract::Tensor *> &inputs) override { inputs_ = inputs; }
 
-  std::vector<abstract::Tensor *> GetOutputs() override {
-    return outputs_;
-  }
+  std::vector<abstract::Tensor *> GetOutputs() override { return outputs_; }
 
-  void SetOutputs(const std::vector<abstract::Tensor *> &outputs) override {
-    outputs_ = outputs;
-  }
+  void SetOutputs(const std::vector<abstract::Tensor *> &outputs) override { outputs_ = outputs; }
 
-  abstract::Context *GetContext() override {
-    return context_;
-  }
+  abstract::Context *GetContext() override { return context_; }
 
-  void SetContext(abstract::Context *context) override {
-    context_ = context;
-  }
+  void SetContext(abstract::Context *context) override { context_ = context; }
 
-  const abstract::KernelCallBack &GetKernelBeforeCallBack() override {
-    return before_;
-  }
+  const abstract::KernelCallBack &GetKernelBeforeCallBack() override { return before_; }
 
-  void SetKernelBeforeCallBack(const abstract::KernelCallBack &callback) override {
-    before_ = callback;
-  }
+  void SetKernelBeforeCallBack(const abstract::KernelCallBack &callback) override { before_ = callback; }
 
-  const abstract::KernelCallBack &GetKernelAfterCallBack() override {
-    return after_;
-  }
+  const abstract::KernelCallBack &GetKernelAfterCallBack() override { return after_; }
 
-  void SetKernelAfterCallBack(const abstract::KernelCallBack &callback) override {
-    after_ = callback;
-  }
+  void SetKernelAfterCallBack(const abstract::KernelCallBack &callback) override { after_ = callback; }
 
-private:
+ private:
   std::vector<abstract::Kernel *> kernels_;
   std::vector<abstract::Tensor *> inputs_;
   std::vector<abstract::Tensor *> outputs_;

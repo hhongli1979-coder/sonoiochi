@@ -51,7 +51,7 @@ class DefaultInferSession : public InferSession {
 
  private:
   Status CopyDataToInnerTensors(const std::vector<tensor::Tensor> &tensors,
-                                std::vector<abstract::Tensor *> &inner_tensors);
+                                std::vector<abstract::Tensor *> inner_tensors);
   std::vector<MutableTensorImplPtr> &AbstractTensorsToTensorImpls(
     const std::vector<abstract::Tensor *> &abstract_tensors);
   std::vector<mindspore::tensor::Tensor> LiteTensorToTensor(const std::vector<abstract::Tensor *> &abstract_tensors);

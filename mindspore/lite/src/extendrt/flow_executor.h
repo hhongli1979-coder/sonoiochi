@@ -17,6 +17,10 @@
 #ifndef MINDSPORE_LITE_SRC_EXTENDRT_FLOW_EXECUTOR_H_
 #define MINDSPORE_LITE_SRC_EXTENDRT_FLOW_EXECUTOR_H_
 
+#include <memory>
+#include <vector>
+#include <string>
+
 #include "infer/executor.h"
 #include "infer/execution_plan.h"
 #include "litert/executor.h"

@@ -17,6 +17,10 @@
 #ifndef MINDSPORE_LITE_SRC_EXTENDRT_EXECUTION_PLAN_H_
 #define MINDSPORE_LITE_SRC_EXTENDRT_EXECUTION_PLAN_H_
 
+#include <memory>
+#include <vector>
+#include <unordered_map>
+
 #include "infer/execution_plan.h"
 
 namespace mindspore::infer {
@@ -35,45 +39,29 @@ class ExecutionPlan : public abstract::ExecutionPlan {
     execution_flows_.emplace_back(execution_flow);
   }
 
-  FuncGraphPtr GetFuncGraph() override {
-    return func_graph_;
-  }
-  
-  void SetFuncGraph(FuncGraphPtr func_graph) override {
-    func_graph_ = func_graph;
-  }
+  FuncGraphPtr GetFuncGraph() override { return func_graph_; }
 
-  std::vector<abstract::Tensor *> GetInputs() override {
-    return inputs_;
-  }
+  void SetFuncGraph(FuncGraphPtr func_graph) override { func_graph_ = func_graph; }
 
-  void SetInputs(const std::vector<abstract::Tensor *> &inputs) override {
-    inputs_ = inputs;
-  }
+  std::vector<abstract::Tensor *> GetInputs() override { return inputs_; }
 
-  std::vector<abstract::Tensor *> GetOutputs() override {
-    return outputs_;
-  }
+  void SetInputs(const std::vector<abstract::Tensor *> &inputs) override { inputs_ = inputs; }
 
-  void SetOutputs(const std::vector<abstract::Tensor *> &outputs) override {
-    outputs_ = outputs;
-  }
+  std::vector<abstract::Tensor *> GetOutputs() override { return outputs_; }
+
+  void SetOutputs(const std::vector<abstract::Tensor *> &outputs) override { outputs_ = outputs; }
 
   void SetInputsMap(std::unordered_map<Tensor *, Tensor *> *input_isolate_map) {
     input_isolate_map_ = input_isolate_map;
   }
 
-  std::unordered_map<Tensor *, Tensor *> *GetInputMap() {
-    return input_isolate_map_;
-  }
+  std::unordered_map<Tensor *, Tensor *> *GetInputMap() { return input_isolate_map_; }
 
   void SetOutputsMap(std::unordered_map<Tensor *, Tensor *> *output_isolate_map) {
     output_isolate_map_ = output_isolate_map;
   }
 
-  std::unordered_map<Tensor *, Tensor *> *GetOutputMap() {
-    return output_isolate_map_;
-  }
+  std::unordered_map<Tensor *, Tensor *> *GetOutputMap() { return output_isolate_map_; }
 
  private:
   std::vector<std::shared_ptr<abstract::ExecutionFlow>> execution_flows_;

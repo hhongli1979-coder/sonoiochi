@@ -18,6 +18,7 @@
 
 #include <string>
 #include <memory>
+#include <vector>
 
 #include "include/api/status.h"
 #include "infer/execution_flow.h"
