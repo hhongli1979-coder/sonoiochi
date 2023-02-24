@@ -18,12 +18,19 @@
 #include "utils/ms_exception.h"
 #include "include/common/utils/convert_utils_py.h"
 #include "include/common/utils/stub_tensor.h"
+#include "pybind_api/gil_scoped_long_running.h"
 
 namespace mindspore {
 namespace stub {
 namespace {
 std::condition_variable stub_cond_var_;
 std::mutex stub_mutex_;
+
+static std::string MakeId() {
+  // Use atomic to make id generator thread safe.
+  static std::atomic<uint64_t> last_id{1};
+  return "ST" + std::to_string(last_id.fetch_add(1, std::memory_order_relaxed));
+}
 
 StubNodePtr MakeStubNode(const TypePtr &type) {
   if (type->isa<Tuple>() || type->isa<List>()) {
@@ -95,6 +102,8 @@ class StubException : public ExceptionListener {
 };
 }  // namespace
 
+StubNode::StubNode() : id_(MakeId()) {}
+
 void StubNode::SetAbstract(const AbstractBasePtr &abs) {
   abstract_ = abs;
   if (wait_flag_.load()) {
@@ -104,7 +113,14 @@ void StubNode::SetAbstract(const AbstractBasePtr &abs) {
 }
 
 void StubNode::SetValue(const ValuePtr &val) {
+  MS_EXCEPTION_IF_NULL(val);
   value_ = val;
+  if (val->isa<tensor::Tensor>()) {
+    auto t = val->cast<tensor::TensorPtr>();
+    MS_EXCEPTION_IF_NULL(t);
+    MS_LOG(DEBUG) << "Update tensor id from " << t->id() << " to " << id_;
+    t->set_id(id_);
+  }
   if (wait_flag_.load()) {
     std::unique_lock<std::mutex> lock(stub_mutex_);
     stub_cond_var_.notify_all();
@@ -112,6 +128,7 @@ void StubNode::SetValue(const ValuePtr &val) {
 }
 
 AbstractBasePtr StubNode::WaitAbstract() {
+  GilReleaseWithCheck gil_release;
   if (abstract_.get() == nullptr) {
     auto top = top_node_;
     if (top) {
@@ -129,6 +146,7 @@ AbstractBasePtr StubNode::WaitAbstract() {
 }
 
 ValuePtr StubNode::WaitValue() {
+  GilReleaseWithCheck gil_release;
   if (value_.get() == nullptr) {
     auto top = top_node_;
     if (top) {

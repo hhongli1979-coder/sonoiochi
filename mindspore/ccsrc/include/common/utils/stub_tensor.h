@@ -20,6 +20,7 @@
 #include <atomic>
 #include <vector>
 #include <utility>
+#include <string>
 
 #include "pybind11/pybind11.h"
 #include "base/base.h"
@@ -39,7 +40,7 @@ using abstract::AbstractBasePtr;
 
 class COMMON_EXPORT StubNode : public Value {
  public:
-  StubNode() = default;
+  StubNode();
   virtual ~StubNode() = default;
   MS_DECLARE_PARENT(StubNode, Value);
 
@@ -49,6 +50,7 @@ class COMMON_EXPORT StubNode : public Value {
   AbstractBasePtr WaitAbstract();
   ValuePtr WaitValue();
 
+  std::string id() const { return id_; }
   AbstractBasePtr ToAbstract() override { return WaitAbstract(); }
   bool operator==(const Value &other) const override { return other.isa<StubNode>() && &other == this; }
 
@@ -59,6 +61,7 @@ class COMMON_EXPORT StubNode : public Value {
   ValuePtr value_;
   std::atomic<bool> wait_flag_{false};
   StubNodePtr top_node_;
+  std::string id_;
 };
 
 class TensorNode : public StubNode {
@@ -87,6 +90,7 @@ class SequenceNode : public StubNode {
  private:
   std::vector<StubNodePtr> elements_;
 };
+using SequenceNodePtr = std::shared_ptr<SequenceNode>;
 
 COMMON_EXPORT std::pair<py::object, StubNodePtr> MakeTopNode(const TypePtr &type);
 COMMON_EXPORT void RegStubNodes(const py::module *m);

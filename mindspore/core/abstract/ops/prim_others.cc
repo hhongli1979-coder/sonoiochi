@@ -415,7 +415,6 @@ AbstractBasePtr InferImplCast(const AnalysisEnginePtr &, const PrimitivePtr &pri
     auto type_abs = CheckArg<AbstractType>(op_name, args_spec_list, 1);
     attr = type_abs->BuildValue();
     MS_EXCEPTION_IF_NULL(attr);
-    primitive->set_attr("dst_type", attr);
   }
   auto input_type = attr->cast<TypePtr>();
   auto ret = std::make_shared<AbstractTensor>(input_type, input_x->shape());
