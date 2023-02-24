@@ -153,6 +153,8 @@ from .array_func import (
     movedim,
     moveaxis,
     searchsorted,
+    aminmax,
+    count_nonzero,
     sort
 )
 from .parameter_func import (
@@ -239,9 +241,7 @@ from .math_func import (
     gcd,
     log,
     logdet,
-    log_matrix_determinant,
     slogdet,
-    matrix_determinant,
     det,
     linspace,
     matrix_solve,
@@ -393,7 +393,18 @@ from .math_func import (
     sum,
     matrix_power,
     matrix_exp,
-    logspace
+    logspace,
+    diag_embed,
+    fmax,
+    fmin,
+    inplace_index_add,
+    lu_unpack,
+    nanquantile,
+    polar,
+    polygamma,
+    quantile,
+    tril_indices,
+    triu_indices,
 )
 from .nn_func import (
     adaptive_avg_pool1d,
@@ -479,7 +490,9 @@ from .nn_func import (
     lp_pool2d,
     mse_loss,
     triplet_margin_loss,
-    msort
+    msort,
+    channel_shuffle,
+    hardsigmoid,
 )
 from .linalg_func import (
     svd,
@@ -542,7 +555,9 @@ from .random_func import (
     randn,
     randn_like,
     randint,
-    randint_like
+    randint_like,
+    multinomial_with_replacement,
+    randperm,
 )
 from .grad import (
     grad_func,
@@ -646,6 +661,10 @@ from .clip_func import (
     clip,
     clip_by_global_norm,
 )
+from .other_func import (
+    depend,
+    partial,
+)
 
 __all__ = []
 __all__.extend(array_func.__all__)
@@ -662,4 +681,5 @@ __all__.extend(spectral_func.__all__)
 __all__.extend(vmap_func.__all__)
 __all__.extend(sparse_unary_func.__all__)
 __all__.extend(clip_func.__all__)
+__all__.extend(other_func.__all__)
 __all__.sort()

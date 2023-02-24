@@ -36,7 +36,7 @@ FuncGraphPtr BpropExpanderMetaFuncGraph::BpropExpanderFunc(const AbstractBasePtr
   auto out = fg->add_parameter();
   out->set_abstract(args_spec_list[list_size - kTwo]);
   (void)grads.emplace_back(out);
-  auto dout = fg->NewCNode({NewValueNode(prim::kPrimZerosLike), out});
+  auto dout = fg->add_parameter();
   dout->set_abstract(args_spec_list[list_size - kOne]);
   (void)grads.emplace_back(dout);
   auto newcnode = fg->NewCNode(grads);
@@ -46,7 +46,7 @@ FuncGraphPtr BpropExpanderMetaFuncGraph::BpropExpanderFunc(const AbstractBasePtr
     bprop_fg = be.GetGraph();
     (void)mindspore::opt::ConvertPrimToPrimPy(bprop_fg);
   } else {
-    MS_LOG(DEBUG) << "Expander failed. Prim is: " << primal_->name();
+    MS_LOG(EXCEPTION) << "Expander failed. Prim is: " << primal_->name();
   }
   return bprop_fg;
 }
@@ -141,6 +141,7 @@ void RegMathBpropExpanderOps2() {
   REGISTER_EXPANDER_BPROP_IMPL(NPUClearFloatStatus);
   REGISTER_EXPANDER_BPROP_IMPL(ScalarCast);
   REGISTER_EXPANDER_BPROP_IMPL(Logit);
+  REGISTER_EXPANDER_BPROP_IMPL(LuUnpack);
   REGISTER_EXPANDER_BPROP_IMPL(Floor);
   REGISTER_EXPANDER_BPROP_IMPL(Ceil);
   REGISTER_EXPANDER_BPROP_IMPL(Square);
@@ -148,6 +149,7 @@ void RegMathBpropExpanderOps2() {
   REGISTER_EXPANDER_BPROP_IMPL(Trunc);
   REGISTER_EXPANDER_BPROP_IMPL(Ger);
   REGISTER_EXPANDER_BPROP_IMPL(Cross);
+  REGISTER_EXPANDER_BPROP_IMPL(Median);
   REGISTER_EXPANDER_BPROP_IMPL(Erfinv);
   REGISTER_EXPANDER_BPROP_IMPL(Bernoulli);
   REGISTER_EXPANDER_BPROP_IMPL(ComplexAbs);
@@ -155,6 +157,31 @@ void RegMathBpropExpanderOps2() {
   REGISTER_EXPANDER_BPROP_IMPL(Imag);
   REGISTER_EXPANDER_BPROP_IMPL(Complex);
   REGISTER_EXPANDER_BPROP_IMPL(MinimumGrad);
+  REGISTER_EXPANDER_BPROP_IMPL(AddN);
+  REGISTER_EXPANDER_BPROP_IMPL(Sinc);
+  REGISTER_EXPANDER_BPROP_IMPL(MatrixPower);
+  REGISTER_EXPANDER_BPROP_IMPL(TridiagonalMatMul);
+  REGISTER_EXPANDER_BPROP_IMPL(LpNorm);
+  REGISTER_EXPANDER_BPROP_IMPL(AccumulateNV2);
+  REGISTER_EXPANDER_BPROP_IMPL(BesselI1);
+  REGISTER_EXPANDER_BPROP_IMPL(BesselJ1);
+  REGISTER_EXPANDER_BPROP_IMPL(Atan2);
+  REGISTER_EXPANDER_BPROP_IMPL(RealDiv);
+  REGISTER_EXPANDER_BPROP_IMPL(DivNoNan);
+  REGISTER_EXPANDER_BPROP_IMPL(Xdivy);
+  REGISTER_EXPANDER_BPROP_IMPL(FloorMod);
+  REGISTER_EXPANDER_BPROP_IMPL(TruncateMod);
+  REGISTER_EXPANDER_BPROP_IMPL(Mod);
+  REGISTER_EXPANDER_BPROP_IMPL(Xlogy);
+}
+
+void RegMathBpropExpanderOps3() {
+  REGISTER_EXPANDER_BPROP_IMPL(SquaredDifference);
+  REGISTER_EXPANDER_BPROP_IMPL(Hypot);
+  REGISTER_EXPANDER_BPROP_IMPL(Lerp);
+  REGISTER_EXPANDER_BPROP_IMPL(AddV2);
+  REGISTER_EXPANDER_BPROP_IMPL(Addcdiv);
+  REGISTER_EXPANDER_BPROP_IMPL(Addcmul);
 }
 
 void RegNNBpropExpanderOps1() {
@@ -226,9 +253,65 @@ void RegNNBpropExpanderOps2() {
   REGISTER_EXPANDER_BPROP_IMPL(Softsign);
   REGISTER_EXPANDER_BPROP_IMPL(TanhGrad);
   REGISTER_EXPANDER_BPROP_IMPL(UpsampleTrilinear3D);
+  REGISTER_EXPANDER_BPROP_IMPL(AvgPool);
+  REGISTER_EXPANDER_BPROP_IMPL(MulNoNan);
+  REGISTER_EXPANDER_BPROP_IMPL(Tanh);
+  REGISTER_EXPANDER_BPROP_IMPL(LSTM);
+  REGISTER_EXPANDER_BPROP_IMPL(Dropout2D);
+  REGISTER_EXPANDER_BPROP_IMPL(Dropout3D);
+  REGISTER_EXPANDER_BPROP_IMPL(UpsampleNearest3D);
+  REGISTER_EXPANDER_BPROP_IMPL(PadV3);
+  REGISTER_EXPANDER_BPROP_IMPL(MaxUnpool2D);
+  REGISTER_EXPANDER_BPROP_IMPL(MaxUnpool3D);
+  REGISTER_EXPANDER_BPROP_IMPL(AdaptiveAvgPool2DV1);
+  REGISTER_EXPANDER_BPROP_IMPL(SparseSoftmaxCrossEntropyWithLogitsV2);
 }
 
-void RegArrayBpropExpanderOps1() {}
+void RegArrayBpropExpanderOps1() {
+  REGISTER_EXPANDER_BPROP_IMPL(Argmax);
+  REGISTER_EXPANDER_BPROP_IMPL(Argmin);
+  REGISTER_EXPANDER_BPROP_IMPL(BatchToSpace);
+  REGISTER_EXPANDER_BPROP_IMPL(CheckNumerics);
+  REGISTER_EXPANDER_BPROP_IMPL(Col2Im);
+  REGISTER_EXPANDER_BPROP_IMPL(ConjugateTranspose);
+  REGISTER_EXPANDER_BPROP_IMPL(DepthToSpace);
+  REGISTER_EXPANDER_BPROP_IMPL(Diag);
+  REGISTER_EXPANDER_BPROP_IMPL(DiagPart);
+  REGISTER_EXPANDER_BPROP_IMPL(DType);
+  REGISTER_EXPANDER_BPROP_IMPL(Fill);
+  REGISTER_EXPANDER_BPROP_IMPL(Fills);
+  REGISTER_EXPANDER_BPROP_IMPL(GatherD);
+  REGISTER_EXPANDER_BPROP_IMPL(Identity);
+  REGISTER_EXPANDER_BPROP_IMPL(IdentityN);
+  REGISTER_EXPANDER_BPROP_IMPL(MaskedSelect);
+  REGISTER_EXPANDER_BPROP_IMPL(MatrixDiagV3);
+  REGISTER_EXPANDER_BPROP_IMPL(NonZero);
+  REGISTER_EXPANDER_BPROP_IMPL(OnesLike);
+  REGISTER_EXPANDER_BPROP_IMPL(Range);
+  REGISTER_EXPANDER_BPROP_IMPL(Rank);
+  REGISTER_EXPANDER_BPROP_IMPL(ReverseSequence);
+  REGISTER_EXPANDER_BPROP_IMPL(ReverseV2);
+  REGISTER_EXPANDER_BPROP_IMPL(ScatterMax);
+  REGISTER_EXPANDER_BPROP_IMPL(ScatterMin);
+  REGISTER_EXPANDER_BPROP_IMPL(SegmentMax);
+  REGISTER_EXPANDER_BPROP_IMPL(SegmentMin);
+  REGISTER_EXPANDER_BPROP_IMPL(Select);
+  REGISTER_EXPANDER_BPROP_IMPL(Slice);
+  REGISTER_EXPANDER_BPROP_IMPL(SpaceToBatch);
+  REGISTER_EXPANDER_BPROP_IMPL(SpaceToDepth);
+  REGISTER_EXPANDER_BPROP_IMPL(Split);
+  REGISTER_EXPANDER_BPROP_IMPL(SplitV);
+  REGISTER_EXPANDER_BPROP_IMPL(TensorScatterAdd);
+  REGISTER_EXPANDER_BPROP_IMPL(TensorScatterDiv);
+  REGISTER_EXPANDER_BPROP_IMPL(TensorScatterElement);
+  REGISTER_EXPANDER_BPROP_IMPL(TensorScatterMul);
+  REGISTER_EXPANDER_BPROP_IMPL(TensorScatterSub);
+  REGISTER_EXPANDER_BPROP_IMPL(TensorScatterUpdate);
+  REGISTER_EXPANDER_BPROP_IMPL(Tril);
+  REGISTER_EXPANDER_BPROP_IMPL(Triu);
+  REGISTER_EXPANDER_BPROP_IMPL(ZerosLike);
+}
+
 void RegArrayBpropExpanderOps2() {}
 void RegClipBpropExpanderOps() {}
 void RegCommBpropExpanderOps() {}
@@ -240,6 +323,7 @@ void RegSparseBpropExpanderOps() {}
 void RegBpropExpanderOps() {
   RegMathBpropExpanderOps1();
   RegMathBpropExpanderOps2();
+  RegMathBpropExpanderOps3();
   RegNNBpropExpanderOps1();
   RegNNBpropExpanderOps2();
   RegArrayBpropExpanderOps1();

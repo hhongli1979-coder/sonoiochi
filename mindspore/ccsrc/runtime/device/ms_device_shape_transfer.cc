@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2021-2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -275,18 +275,7 @@ ShapeVector GetRuntimePaddingShape(const AnfNodePtr &node, size_t index) {
     if (tensor == nullptr) {
       MS_LOG(EXCEPTION) << " The node[ " << node->DebugString() << "]'s cannot convert ";
     }
-    auto shape_temp = tensor->shape();
-    if (IsDynamic(shape_temp) && !tensor->isa<tensor::MapTensor>()) {
-      auto base_shape = tensor->base_shape_ptr();
-      MS_EXCEPTION_IF_NULL(base_shape);
-      if (base_shape->cast<abstract::ShapePtr>() == nullptr) {
-        MS_LOG(EXCEPTION) << "Tensor with dynamic shape should be ShapePtr type.";
-      }
-      host_shape = base_shape->cast<abstract::ShapePtr>()->shape();
-    } else {
-      host_shape = shape_temp;
-    }
-
+    host_shape = tensor->shape();
     if (host_shape.empty()) {
       host_shape.push_back(1);
     }
@@ -581,6 +570,9 @@ ShapeVector DeviceShapeTransfer::NC1HWC0DeviceShape(const ShapeVector &shape, co
 }
 
 ShapeVector DeviceShapeTransfer::NDC1HWC0DeviceShape(const ShapeVector &shape, const TypeId &type) {
+  if (shape.size() == kDim6) {
+    return shape;
+  }
   if (shape.size() != kDim5) {
     MS_LOG(EXCEPTION) << "Check dims failed, expect shape dim 5, but got shape dim : " << shape.size();
   }

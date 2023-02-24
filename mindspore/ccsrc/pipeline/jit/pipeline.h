@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2022 Huawei Technologies Co., Ltd
+ * Copyright 2019-2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -77,13 +77,18 @@ class GraphExecutorPy : public std::enable_shared_from_this<GraphExecutorPy> {
   const std::string &phase() const { return phase_; }
   const std::map<std::string, std::string> &jit_config() const { return jit_config_; }
   void SaveCompiledGraph(const std::string &phase);
-  bool CompileInner(const py::object &source_obj, const py::tuple &args, const py::object &phase_obj, bool use_vm);
-  bool Compile(const py::object &source_obj, const py::tuple &args, const py::object &phase, bool use_vm);
+  void ConvertArgs(const py::tuple &args, const py::dict &kwargs, bool is_auto_parallel,
+                   abstract::AbstractBasePtrList *args_abs, std::vector<ValuePtr> *arguments);
+  bool CompileInner(const py::object &source_obj, const py::tuple &args, const py::dict &kwargs,
+                    const py::object &phase_obj, bool use_vm);
+  bool Compile(const py::object &source_obj, const py::tuple &args, const py::dict &kwargs, const py::object &phase,
+               bool use_vm);
 
   void ProcessVmArg(const py::tuple &args, const std::string &phase, VectorRef *const arg_list);
 
   // for pynative mode when use_vm is on
   py::object Run(const py::tuple &args, const py::object &phase_obj);
+  std::pair<py::object, bool> GetPyExecuteOutputFromAddress(const py::object &res, const BaseRef &value);
   ResourcePtr GetResource(const std::string &phase);
   FuncGraphPtr GetFuncGraph(const std::string &phase);
   FuncGraphPtr GetGradGraph(const std::string &phase);
@@ -131,7 +136,8 @@ class GraphExecutorPy : public std::enable_shared_from_this<GraphExecutorPy> {
 #endif
 
   // Generate a key for mapping function graph
-  py::object GenerateArgumentsKey(const py::object &obj, const py::tuple &args, bool enable_tuple_broaden = false);
+  py::object GenerateArgumentsKey(const py::object &obj, const py::tuple &args, const py::dict &kwargs,
+                                  bool enable_tuple_broaden = false);
 
   void ClearCurConvertInput();
 
@@ -183,6 +189,7 @@ void FinalizeBackend();
 void ME_EXPORT ClearResAtexit();
 void CloseTsd(bool force = false);
 void MemoryRecycle();
+void BindDeviceCtx();
 
 FuncGraphPtr LoadMindIR(const std::string &file_name, const char *dec_key, const size_t key_len,
                         const std::string &dec_mode, const py::object decrypt = py::none(),

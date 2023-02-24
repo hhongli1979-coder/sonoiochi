@@ -415,12 +415,16 @@ CNodePtr KernelGraph::NewCNode(const CNodePtr &cnode) {
 ParameterPtr KernelGraph::NewParameter(const ParameterPtr &parameter) {
   auto abstract = parameter == nullptr ? std::make_shared<abstract::AbstractNone>() : parameter->abstract();
   auto new_parameter = NewParameter(abstract);
+  MS_EXCEPTION_IF_NULL(new_parameter);
   // if don't use default parameter = nullptr,it remarks create a new parameter from a old parameter
   if (parameter != nullptr) {
     new_parameter->set_name(parameter->name());
     if (common::AnfAlgo::IsParameterWeight(parameter)) {
       new_parameter->set_default_param(parameter->default_param());
     }
+  } else {
+    // The created parameter name is empty, so set name to ensure that the parameter name is unique.
+    new_parameter->set_name(new_parameter->UniqueName());
   }
   // create kernel_info form new parameter
   SetKernelInfoForNode(new_parameter);
@@ -430,7 +434,10 @@ ParameterPtr KernelGraph::NewParameter(const ParameterPtr &parameter) {
 
 ParameterPtr KernelGraph::NewParameter(const abstract::AbstractBasePtr &abstract) {
   ParameterPtr new_parameter = add_parameter();
+  MS_EXCEPTION_IF_NULL(new_parameter);
   new_parameter->set_abstract(abstract);
+  // The created parameter name is empty, so set name to ensure that the parameter name is unique.
+  new_parameter->set_name(new_parameter->UniqueName());
   // create kernel_info form new parameter
   SetKernelInfoForNode(new_parameter);
   AnfAlgo::SetGraphId(graph_id_, new_parameter.get());
@@ -478,13 +485,13 @@ ValueNodePtr KernelGraph::NewValueNode(const tensor::TensorPtr &input_tensor) {
 AnfNodePtr KernelGraph::TransValueNodeTuple(const AbstractBasePtr &abstract, const ValuePtr &value) {
   MS_EXCEPTION_IF_NULL(abstract);
   MS_EXCEPTION_IF_NULL(value);
-  if (!abstract->isa<abstract::AbstractTuple>()) {
+  if (!abstract->isa<abstract::AbstractSequence>()) {
     auto new_value_node = NewValueNode(abstract, value);
     AddValueNodeToGraph(new_value_node);
     return new_value_node;
   }
-  auto tuple_abstract = abstract->cast<abstract::AbstractTuplePtr>();
-  auto value_tuple = value->cast<ValueTuplePtr>();
+  auto tuple_abstract = abstract->cast<abstract::AbstractSequencePtr>();
+  auto value_tuple = value->cast<ValueSequencePtr>();
   MS_EXCEPTION_IF_NULL(tuple_abstract);
   MS_EXCEPTION_IF_NULL(value_tuple);
   if (tuple_abstract->size() != value_tuple->size()) {
@@ -1086,24 +1093,6 @@ void KernelGraph::CacheGraphOutputToFrontNodeWithIndex(const std::vector<AnfNode
   }
 }
 
-kernel::KernelObjectType GetTupleGetItemOutputKernelObjectType(const AnfNodePtr &node) {
-  auto tuple_get_item = node->cast<CNodePtr>();
-  auto kernel_with_index = common::AnfAlgo::GetPrevNodeOutput(tuple_get_item, 0);
-  auto input_node = kernel_with_index.first;
-  auto input_idx = kernel_with_index.second;
-  auto kernel_info = dynamic_cast<device::KernelInfo *>(input_node->kernel_info());
-  if (kernel_info != nullptr && kernel_info->has_build_info()) {
-    auto build_info = kernel_info->select_kernel_build_info();
-    const auto &input_kernel_obj_types = build_info->GetAllInputKernelObjectTypes();
-    const auto &output_kernel_obj_types = build_info->GetAllOutputKernelObjectTypes();
-    if (input_idx < input_kernel_obj_types.size() && output_kernel_obj_types.size() > 0 &&
-        output_kernel_obj_types[0] == kernel::KernelObjectType::TUPLE_UNFOLD) {
-      return input_kernel_obj_types[input_idx];
-    }
-  }
-  return kernel::TypeIdToKernelObjectTypeForTupleUnfold(AnfAlgo::GetAbstractObjectType(node->abstract()));
-}
-
 void KernelGraph::SetKernelObjectTypesForUnrealNodes() {
   auto SetKernelObjectTypesForUnrealNode = [](const AnfNodePtr &node) {
     MS_EXCEPTION_IF_NULL(node);
@@ -1120,7 +1109,8 @@ void KernelGraph::SetKernelObjectTypesForUnrealNodes() {
       }
       if (IsPrimitiveCNode(node, prim::kPrimTupleGetItem) &&
           (!kernel_info->has_build_info() || AnfAlgo::GetOutputKernelObjectTypes(node).empty())) {
-        output_kernel_object_types = {GetTupleGetItemOutputKernelObjectType(node)};
+        const auto &output_object_types = AnfAlgo::GetAllOutputObjectType(node);
+        output_kernel_object_types = kernel::TypeIdToKernelObjectTypeForTupleUnfold(output_object_types);
         const auto &input_object_types = AnfAlgo::GetAllInputObjectType(node);
         input_kernel_object_types = kernel::TypeIdToKernelObjectTypeForTupleUnfold(input_object_types);
       }

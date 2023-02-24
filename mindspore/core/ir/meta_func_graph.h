@@ -65,6 +65,7 @@ class MS_CORE_API MetaFuncGraph : public FuncGraphBase {
   std::string name() { return name_; }
   std::string ToString() const override {
     std::ostringstream buffer;
+    buffer << "MetaFuncGraph-";
     buffer << name_;
     buffer << "." << debug_info_->get_id();
     return buffer.str();

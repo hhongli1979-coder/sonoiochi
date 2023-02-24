@@ -14,14 +14,36 @@
  * limitations under the License.
  */
 #include "ops/parameterized_truncated_normal.h"
+
 #include <string>
-#include <algorithm>
 #include <memory>
 #include <set>
 #include <vector>
-#include "ops/op_utils.h"
+#include <functional>
+#include <map>
+#include <numeric>
+
 #include "utils/check_convert_utils.h"
 #include "abstract/ops/primitive_infer_map.h"
+#include "abstract/abstract_value.h"
+#include "abstract/dshape.h"
+#include "abstract/ops/op_infer.h"
+#include "abstract/utils.h"
+#include "base/base.h"
+#include "ir/anf.h"
+#include "ir/dtype/number.h"
+#include "ir/named.h"
+#include "ir/primitive.h"
+#include "ir/value.h"
+#include "mindapi/base/shape_vector.h"
+#include "mindapi/base/shared_ptr.h"
+#include "mindapi/ir/value.h"
+#include "ops/core_ops.h"
+#include "ops/op_name.h"
+#include "ops/primitive_c.h"
+#include "utils/convert_utils_base.h"
+#include "utils/log_adapter.h"
+#include "utils/shape_utils.h"
 #include "mindapi/src/helper.h"
 
 namespace mindspore {
@@ -36,12 +58,12 @@ void ParameterizedTruncatedNormalCheckdims(const std::vector<AbstractBasePtr> &i
     auto para_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[i]->BuildShape())[kShape];
     if (para_shape.size() > 1) {
       MS_EXCEPTION(ValueError) << "For ParameterizedTruncatedNormal, " << parameters.at(i - 1)
-                               << "should be at most rank 1, but got rank " << para_shape.size() << ".";
+                               << " should be at most rank 1, but got rank " << para_shape.size() << ".";
     }
     if (para_shape.size() == 1) {
       int64_t para_num = std::accumulate(para_shape.begin(), para_shape.end(), int64_t(1), std::multiplies{});
       if (!(para_num == 1 || para_num == batch_size)) {
-        MS_EXCEPTION(ValueError) << "For ParameterizedTruncatedNormal, " << parameters.at(i - 1) << "must be 0d, or "
+        MS_EXCEPTION(ValueError) << "For ParameterizedTruncatedNormal, " << parameters.at(i - 1) << " must be 0d, or "
                                  << parameters.at(i - 1) << ".shape = (" << batch_size << ", ), but got (" << para_num
                                  << ", ).";
       }
@@ -61,10 +83,8 @@ abstract::ShapePtr ParameterizedTruncatedNormalInferShape(const PrimitivePtr &pr
 
   (void)CheckAndConvertUtils::CheckInteger("rank of argument[shape]", SizeToLong(shape_shape.size()), kEqual, 1,
                                            op_name);
-  if (shape_shape[0] > 0) {
-    (void)CheckAndConvertUtils::CheckInteger("size of argument[shape]", shape_shape[0], kGreaterEqual, kShapeSize,
-                                             op_name);
-  }
+  (void)CheckAndConvertUtils::CheckInteger("size of argument[shape]", shape_shape[0], kGreaterEqual, kShapeSize,
+                                           op_name);
 
   auto shape_value = input_args[kInputIndex0]->BuildValue();
   MS_EXCEPTION_IF_NULL(shape_value);

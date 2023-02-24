@@ -319,7 +319,7 @@ bool PluginLoader::GetPluginPath(std::string *file_path) {
 #ifndef _WIN32
   auto plugin_so_path = cur_so_path.substr(0, pos) + "/plugin";
 #else
-  auto plugin_so_path = cur_so_path.substr(0, pos) + "\\bin";
+  auto plugin_so_path = cur_so_path.substr(0, pos);
 #endif
   if (plugin_so_path.size() >= PATH_MAX) {
     MS_LOG(INFO) << "Current path [" << plugin_so_path << "] is invalid.";
@@ -460,6 +460,14 @@ void DeviceContextManager::ClearDeviceContexts() {
     iter.second->Destroy();
   }
   device_contexts_.clear();
+}
+
+void DeviceContextManager::BindDeviceCtx() const {
+  for (auto &iter : device_contexts_) {
+    MS_EXCEPTION_IF_NULL(iter.second);
+    MS_EXCEPTION_IF_NULL(iter.second->device_res_manager_);
+    iter.second->device_res_manager_->BindDeviceToCurrentThread(true);
+  }
 }
 
 DeviceContext *DeviceContextManager::GetOrCreateDeviceContext(const DeviceContextKey &device_context_key,

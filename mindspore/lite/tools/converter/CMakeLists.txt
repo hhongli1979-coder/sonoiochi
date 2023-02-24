@@ -13,7 +13,35 @@ set(CCSRC_SRC
         ${CCSRC_DIR}/backend/common/optimizer/visit.cc
         ${CCSRC_DIR}/backend/common/optimizer/graph_optimizer.cc
         ${CCSRC_DIR}/backend/operator/ops_backend_infer_function.cc
+        ${CCSRC_DIR}/kernel/kernel_factory.cc
         )
+
+if(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE OR MSLITE_ENABLE_CLOUD_INFERENCE)
+    set(CCSRC_SRC ${CCSRC_SRC}
+        ${CCSRC_DIR}/ps/ps_context.cc
+        ${CCSRC_DIR}/common/thread_pool.cc
+        ${CCSRC_DIR}/plugin/device/cpu/kernel/cpu_kernel.cc
+        ${CCSRC_DIR}/distributed/cluster/dummy_cluster_context.cc
+        ${CCSRC_DIR}/kernel/common_utils.cc
+        ${CCSRC_DIR}/kernel/kash/kernel_pack.cc
+        ${CCSRC_DIR}/kernel/kernel_build_info.cc
+        ${CCSRC_DIR}/kernel/oplib/oplib.cc
+        ${CCSRC_DIR}/kernel/kernel.cc
+        ${CCSRC_DIR}/kernel/oplib/super_bar.cc
+        ${CCSRC_DIR}/runtime/device/kernel_info.cc
+        ${CCSRC_DIR}/runtime/graph_scheduler/actor/actor_common.cc
+        ${CCSRC_DIR}/runtime/device/ms_device_shape_transfer.cc
+        ${CCSRC_DIR}/runtime/hardware/device_type.cc
+        ${CCSRC_DIR}/runtime/device/kernel_runtime_manager.cc
+        ${CCSRC_DIR}/runtime/hardware/device_context_manager.cc
+        ${CCSRC_DIR}/runtime/device/convert_tensor_utils.cc
+        ${CCSRC_DIR}/backend/common/session/exec_order_builder.cc
+        ${CCSRC_DIR}/backend/common/session/kernel_graph.cc
+        ${CCSRC_DIR}/backend/common/session/anf_runtime_algorithm.cc
+        ${SRC_DIR}/extendrt/lite_kernel_mod.cc
+        ${SRC_DIR}/extendrt/utils/tensor_utils.cc
+        )
+endif()
 
 if(NOT WIN32)
     set(CCSRC_SRC ${CCSRC_SRC}
@@ -47,6 +75,8 @@ include_directories(${TOP_DIR}/mindspore/ccsrc/plugin/device/cpu/kernel)
 file(GLOB_RECURSE CONVERTER_SRC RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         ${CMAKE_CURRENT_SOURCE_DIR}/ops/*.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/converter.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/offline_packing_optimizer.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/converter_packed_node.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/converter_funcgraph.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/converter_metagraph.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/anf_transform.cc
@@ -121,6 +151,17 @@ file(GLOB CXX_API_SRCS
         ${SRC_DIR}/litert/cxx_api/model/*.cc
         ${SRC_DIR}/litert/cxx_api/graph/*.cc
         ${SRC_DIR}/litert/cxx_api/tensor/*.cc)
+if(MSLITE_ENABLE_PARALLEL_INFERENCE)
+    set(CXX_API_SRCS
+            ${CXX_API_SRCS}
+            ${SRC_DIR}/extendrt/cxx_api/model_pool/predict_task_queue.cc
+            ${SRC_DIR}/extendrt/cxx_api/model_pool/model_worker.cc
+            ${SRC_DIR}/extendrt/cxx_api/model_pool/model_pool.cc
+            ${SRC_DIR}/extendrt/cxx_api/model_pool/model_parallel_runner.cc
+            ${SRC_DIR}/extendrt/cxx_api/model_pool/model_parallel_runner_impl.cc
+            ${SRC_DIR}/extendrt/cxx_api/model_pool/resource_manager.cc
+            )
+endif()
 
 file(GLOB RUNTIME_PASS_SRCS
         ${SRC_DIR}/litert/pass/*.cc)
@@ -166,6 +207,7 @@ set(LITE_SRC ${API_SRC}
         ${SRC_DIR}/litert/sub_graph_split.cc
         ${KERNEL_ONLINE_FUSION_SRC}
         ${SRC_DIR}/litert/lite_session.cc
+        ${SRC_DIR}/litert/runtime_packed_node_pass.cc
         ${SRC_DIR}/litert/executor.cc
         ${SRC_DIR}/litert/lite_model.cc
         ${SRC_DIR}/litert/model_manager.cc
@@ -273,14 +315,6 @@ if(MSLITE_ENABLE_MINDRT)
     include_directories(${CORE_DIR}/mindrt)
     include_directories(${CORE_DIR}/mindrt/include)
     include_directories(${CORE_DIR}/mindrt/src/)
-    file(GLOB MINDRT_SRC
-            ${CORE_DIR}/mindrt/src/*.cc
-            ${CORE_DIR}/mindrt/src/actor/*.cc
-            ${CORE_DIR}/mindrt/src/async/*.cc
-            ${CORE_DIR}/mindrt/src/evloop/*.cc
-            ${CORE_DIR}/mindrt/src/timer/*.cc
-            ${CORE_DIR}/mindrt/src/thread/*.cc
-            )
 
     set(LITE_SRC
             ${LITE_SRC}

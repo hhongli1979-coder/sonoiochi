@@ -116,6 +116,7 @@ from .acosh import _acosh_aicpu
 from .acosh_grad import _acosh_grad_aicpu
 from .rnnt_loss import _rnnt_loss_aicpu
 from .greater import _greater_aicpu
+from .greater_equal import _greater_equal_aicpu
 from .random_categorical import _random_categorical_aicpu
 from .tanh_grad import _tanh_grad_aicpu
 from .cast import _cast_aicpu
@@ -304,7 +305,6 @@ from .sinh import _sinh_aicpu
 from .smooth_l1_loss_grad import _smooth_l1_loss_grad_aicpu
 from .smooth_l1_loss import _smooth_l1_loss_aicpu
 from .cumulative_logsumexp import _cumulative_logsumexp_aicpu
-from .nuclear_norm import _nuclear_norm_aicpu
 from .sparse_segment_sqrt_n import _sparse_segment_sqrt_n_aicpu
 from .scale_and_translate import _scale_and_translate_aicpu
 from .quant_dtype_cast import _quant_dtype_cast_aicpu
@@ -411,3 +411,12 @@ from .trace import _trace_aicpu
 from .tracegrad import _tracegrad_aicpu
 from .tridiagonal_solve import _tridiagonal_solve_aicpu
 from .truncated_normal import _truncated_normal_aicpu
+from .glu import _glu_aicpu
+from .deformable_offsets import _deformable_offsets_aicpu
+from .deformable_offsets_grad import _deformable_offsets_grad_aicpu
+from .multi_margin_loss import _multi_margin_loss_aicpu
+from .multi_margin_loss_grad import _multi_margin_loss_grad_aicpu
+from .sparse_to_dense_v2 import _sparse_to_dense_v2_aicpu
+from .bernoulli import _bernoulli_aicpu
+from .glu_grad import _glu_grad_aicpu
+from .sspaddmm import _sspaddmm_aicpu

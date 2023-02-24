@@ -633,10 +633,10 @@ CNodePtr AddCastNode(const FuncGraphPtr &func_graph, const TypeId dst_type, cons
   if (is_input) {
     auto node_input = common::AnfAlgo::GetInputNode(node, 0);
     (void)new_cast_inputs.emplace_back(node_input);
-    shape = common::AnfAlgo::GetOutputDetailShape(node_input, 0);
+    shape = AnfAlgo::GetOutputDetailShape(node_input, 0);
   } else {
     (void)new_cast_inputs.emplace_back(node);
-    shape = common::AnfAlgo::GetOutputDetailShape(node, 0);
+    shape = AnfAlgo::GetOutputDetailShape(node, 0);
   }
   CNodePtr new_cast = NewCNode(new_cast_inputs, func_graph, {node});
   new_cast->set_scope(node->scope());
@@ -1008,10 +1008,10 @@ void GetPrimitiveChangeInfo(const PrimitivePtr &prim, std::string *me_name, bool
     *ir_change = GetValue<bool>(prim->GetAttr(kAttrIRChange));
   }
   if (*ir_change || !me_name->empty()) {
-    MS_LOG(INFO) << "Note: primitive(" << prim->ToString() << ", me_name:" << *me_name << ", ori_name: " << prim->name()
-                 << ", ir_change" << *ir_change << ") "
-                 << "has been changed in ascend vm pass, it should been rectify abstract before infer or provide a "
-                    "new infer func";
+    MS_LOG(DEBUG) << "Note: primitive(" << prim->ToString() << ", me_name:" << *me_name
+                  << ", ori_name: " << prim->name() << ", ir_change" << *ir_change << ") "
+                  << "has been changed in ascend vm pass, it should been rectify abstract before infer or provide a "
+                     "new infer func";
   }
 }
 

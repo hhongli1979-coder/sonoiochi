@@ -20,6 +20,7 @@
 #include <algorithm>
 #include <utility>
 #include <map>
+#include <set>
 #include "include/transform/graph_ir/types.h"
 #include "include/transform/graph_ir/utils.h"
 #include "include/common/utils/utils.h"
@@ -50,6 +51,7 @@ constexpr auto kMindsporeDumpConfig = "MINDSPORE_DUMP_CONFIG";
 constexpr auto kOpDebugConfigFile = "ge_op_debug_config.ini";
 constexpr char kGeDumpMode[3][7] = {"all", "input", "output"};
 const std::set<std::string> kIgnoreGEShapeOps = {kSoftMarginLossOpName};
+const std::set<std::string> kAscend910BVersions = {"Ascend910B1", "Ascend910B2", "Ascend910B3", "Ascend910B4"};
 
 std::string GetGraphName(const FuncGraphPtr &graph) {
   MS_EXCEPTION_IF_NULL(graph);
@@ -423,16 +425,26 @@ bool GeGraphExecutor::RunGraph(const FuncGraphPtr &graph, const std::vector<tens
     const auto &[output_node, idx] = common::AnfAlgo::FetchRealNodeSkipMonadControl(graph_outputs[i]);
     const auto &tensor = ge_outputs[i];
     auto output_addr = AnfAlgo::GetMutableOutputAddr(output_node, idx);
-    output_addr->set_ptr(device_context_->device_res_manager_->AllocateMemory(tensor->GetSize()));
-    output_addr->SetSize(tensor->GetSize());
-    output_addr->set_is_ptr_persisted(false);
-
-    if (output_addr->GetSize() < LongToSize(UlongToLong(tensor->GetSize()))) {
-      MS_LOG(EXCEPTION) << "Output node " << output_node->DebugString() << "'s mem size " << output_addr->GetSize()
-                        << " is less than actual output size " << tensor->GetSize();
+    ::ge::Placement dp = tensor->GetTensorDesc().GetPlacement();
+    auto ge_data = tensor->ResetData().release();
+    MS_EXCEPTION_IF_NULL(ge_data);
+    if (dp != ::ge::kPlacementDevice) {
+      constexpr int64_t kTensorAlignBytes = 64;
+      if (reinterpret_cast<uintptr_t>(ge_data) % kTensorAlignBytes != 0) {
+        MS_LOG(EXCEPTION) << "Skip zero-copy ge tensor " << reinterpret_cast<uintptr_t>(ge_data)
+                          << ", bytes not aligned with expected.";
+      }
+      if (me_types[i] == TypeId::kObjectTypeString) {
+        MS_LOG(EXCEPTION) << "It is not supported that Output node " << output_node->DebugString()
+                          << "'s output data type is string now.";
+      }
+      MS_LOG(INFO) << "Zero-copy ge tensor " << reinterpret_cast<uintptr_t>(ge_data) << " as aligned with "
+                   << kTensorAlignBytes << " types.";
+      output_addr->set_ptr(ge_data);
+      output_addr->SetSize(tensor->GetSize());
+      output_addr->set_is_ptr_persisted(false);
     }
-    // memcpy_s does not support data that more than 2GB
-    (void)memcpy(reinterpret_cast<uint8_t *>(output_addr->GetMutablePtr()), tensor->GetData(), tensor->GetSize());
+
     auto actual_shapes = tensor->GetTensorDesc().GetShape().GetDims();
     UpdateOutputNodeShape(output_node, idx, me_types[i], actual_shapes);
   }
@@ -567,6 +579,32 @@ void UseOpDebugConfig(std::map<std::string, std::string> *ge_options) {
     MS_LOG(INFO) << "Use MS_COMPILER_OP_DEBUG_CONFIG:" << ge_op_debug_config;
   }
 }
+void GeDeviceContext::SetAscendConfig(const std::shared_ptr<MsContext> &ms_context_ptr,
+                                      std::map<std::string, std::string> *ge_options) {
+  MS_EXCEPTION_IF_NULL(ms_context_ptr);
+  MS_EXCEPTION_IF_NULL(ge_options);
+  if (ms_context_ptr->get_param<std::string>(MS_CTX_PRECISION_MODE) != "") {
+    (*ge_options)["ge.exec.precision_mode"] = ms_context_ptr->get_param<std::string>(MS_CTX_PRECISION_MODE);
+    MS_LOG(INFO) << "Set precision_mode " << ms_context_ptr->get_param<std::string>(MS_CTX_PRECISION_MODE) << ".";
+  } else if (IsGeTrain()) {
+    auto soc_version = device::ascend::GetSocVersion();
+    if (kAscend910BVersions.count(soc_version) != 0) {
+      (*ge_options)["ge.exec.precision_mode"] = "must_keep_origin_dtype";
+      MS_LOG(INFO) << "Set precision_mode must_keep_origin_dtype. soc_version is " << soc_version;
+    } else {
+      (*ge_options)["ge.exec.precision_mode"] = "allow_fp32_to_fp16";
+      MS_LOG(INFO) << "Set precision_mode allow_fp32_to_fp16. soc_version is " << soc_version;
+    }
+  } else {
+    (*ge_options)["ge.exec.precision_mode"] = "force_fp16";
+  }
+
+  if (ms_context_ptr->get_param<bool>(MS_CTX_ENABLE_JIT_COMPILE)) {
+    (*ge_options)["ge.jit_compile"] = "1";
+  } else {
+    (*ge_options)["ge.jit_compile"] = "0";
+  }
+}
 
 void GeDeviceContext::GetGeOptions(const std::shared_ptr<MsContext> &ms_context_ptr,
                                    std::map<std::string, std::string> *ge_options) {
@@ -664,13 +702,7 @@ void GeDeviceContext::GetGeOptions(const std::shared_ptr<MsContext> &ms_context_
     MS_LOG(WARNING) << "Set proto lib path failed!";
   }
 
-  if (training) {
-    (*ge_options)["ge.exec.precision_mode"] = "allow_mix_precision";
-  } else {
-    (*ge_options)["ge.exec.precision_mode"] = "force_fp16";
-  }
-
-  (*ge_options)["ge.enableSmallChannel"] = "1";
+  SetAscendConfig(ms_context_ptr, ge_options);
 
   // Disable the global variable acc, only enable it while adding training graph in pipeline
   (*ge_options)["ge.exec.variable_acc"] = "0";

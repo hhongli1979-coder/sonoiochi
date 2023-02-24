@@ -17,6 +17,12 @@
       "padding": "pad_mode",
       "data_format": "format"
     },
+    "AvgPoolGrad": {
+      "orig_input_shape": "x_origin",
+      "ksize": "kernel_size",
+      "padding": "pad_mode",
+      "data_format": "format"
+    },
     "AccumulateNV2": {
       "N": "n"
     },
@@ -411,15 +417,16 @@
     "SoftmaxCrossEntropyWithLogits",
     "ReduceMeanD",
     "SquareSumV1",
+    "SplitVD",
     "BiasAddGrad"
   ],
   "SkipNodesComments": {
     "BroadcastTo": "The name is occupied",
     "DynamicBroadcastTo ": "The name is occupied",
-    "BatchToSpaceD ": "attr type is listInt，not listListInt",
-    "BatchToSpaceNDD ": "attr type is listInt，not listListInt",
-    "SpaceToBatchD ": "attr type is listInt，not listListInt",
-    "SpaceToBatchNDD ": "attr type is listInt，not listListInt",
+    "BatchToSpaceD ": "attr type is listInt, not listListInt",
+    "BatchToSpaceNDD ": "attr type is listInt, not listListInt",
+    "SpaceToBatchD ": "attr type is listInt, not listListInt",
+    "SpaceToBatchNDD ": "attr type is listInt, not listListInt",
     "DynamicGRUV2": "input4 is None, GE will change to hidden op by pass",
     "DynamicRNN ": "input4 is None, GE will change to hidden op by pass",
     "KLDivLossGrad": " Accuracy issues",

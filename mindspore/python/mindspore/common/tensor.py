@@ -20,7 +20,7 @@ import math
 import numbers
 import numpy as np
 
-from mindspore.communication.management import get_rank, get_group_size
+from mindspore.communication.management import get_group_size
 from mindspore.common._utils import is_shape_unknown, is_stub_tensor
 from mindspore.common.seed import get_seed
 from mindspore import context
@@ -32,6 +32,7 @@ from mindspore.common._register_for_tensor import tensor_operator_registry
 from mindspore._c_expression import Tensor as Tensor_
 from mindspore._checkparam import Rel, check_is_number
 from mindspore._checkparam import Validator as validator
+from mindspore._check_jit_forbidden_api import jit_forbidden_register
 
 np_types = (np.int8, np.int16, np.int32, np.int64,
             np.uint8, np.uint16, np.uint32, np.uint64, np.float16,
@@ -47,8 +48,8 @@ def _check_input_data_type(input_data):
                     np.float16, np.float32, np.float64, np.bool_, np.str_, np.complex64, np.complex128)
     if isinstance(input_data, np.ndarray) and input_data.dtype not in valid_dtypes and \
             input_data.dtype.kind != 'U' and input_data.dtype.kind != 'S':  # Support dtype np.str_
+        new_line = '\n'
         for index, x in np.ndenumerate(input_data):
-            new_line = '\n'
             if np.array(x).dtype not in valid_dtypes:
                 raise TypeError(f"initializing tensor by numpy array failed, because the "
                                 f"element type '{type(x)}' of array is not supported.\n"
@@ -520,6 +521,7 @@ class Tensor(Tensor_):
         """
         return len(self._shape)
 
+    @jit_forbidden_register
     def set_const_arg(self, const_arg=True):
         """
         Specify whether the tensor is a constant when it is used for the argument of a network.
@@ -860,7 +862,7 @@ class Tensor(Tensor_):
         self._init_check()
         return tensor_operator_registry.get('adjoint')(self)
 
-    def all(self, axis=(), keep_dims=False):
+    def all(self, axis=None, keep_dims=False):
         r"""
         For details, please refer to :func:`mindspore.ops.all`.
         """
@@ -876,7 +878,7 @@ class Tensor(Tensor_):
         self._init_check()
         return tensor_operator_registry.get('angle')(self)
 
-    def any(self, axis=(), keep_dims=False):
+    def any(self, axis=None, keep_dims=False):
         r"""
         For details, please refer to :func:`mindspore.ops.any`.
         """
@@ -1173,29 +1175,8 @@ class Tensor(Tensor_):
         return tensor_operator_registry.get('cov')(self, correction=correction, fweights=fweights, aweights=aweights)
 
     def acosh(self):
-        r"""
-        Computes inverse hyperbolic cosine of the inputs element-wise.
-
-        .. math::
-
-            out_i = \cosh^{-1}(input_i)
-
-        .. warning::
-            Given an input tensor x, the function computes inverse hyperbolic cosine of every element.
-            Input range is [1, inf].
-
-        Returns:
-            Tensor, has the same shape as `x`.
-
-        Supported Platforms:
-            ``Ascend`` ``GPU`` ``CPU``
-
-        Examples:
-            >>> from mindspore import Tensor
-            >>> a = Tensor(np.array([1.0, 1.5, 3.0, 100.0]), mindspore.float32)
-            >>> output = a.acosh()
-            >>> print(output)
-            [0.        0.9624237 1.7627472 5.298292]
+        """
+        For details, please refer to :func:`mindspore.ops.acosh`.
         """
         self._init_check()
         return tensor_operator_registry.get('acosh')(self)
@@ -1278,13 +1259,6 @@ class Tensor(Tensor_):
             tensor_operator_registry.get('__sub__')(input_x, input_y)
         ), tolerance)
 
-    def matrix_determinant(self):
-        r"""
-        For details, please refer to :func:`mindspore.ops.matrix_determinant`.
-        """
-        self._init_check()
-        return tensor_operator_registry.get('matrix_determinant')(self)
-
     def log1p(self):
         r"""
         For details, please refer to :func:`mindspore.ops.log1p`.
@@ -1329,13 +1303,6 @@ class Tensor(Tensor_):
         """
         self._init_check()
         return tensor_operator_registry.get('logdet')(self)
-
-    def log_matrix_determinant(self):
-        r"""
-        For details, please refer to :func:`mindspore.ops.log_matrix_determinant`.
-        """
-        self._init_check()
-        return tensor_operator_registry.get('log_matrix_determinant')(self)
 
     def i0(self):
         r"""
@@ -1444,11 +1411,13 @@ class Tensor(Tensor_):
             axis = ()
         return tensor_operator_registry.get('mean')(keep_dims)(self, axis)
 
-    def amin(self, axis=(), keep_dims=False):
+    def amin(self, axis=None, keep_dims=False):
         """
         For details, please refer to :func:`mindspore.ops.amin`.
         """
         self._init_check()
+        if axis is None:
+            axis = ()
         return tensor_operator_registry.get('amin')(self, axis, keep_dims)
 
     def reverse(self, axis):
@@ -1458,11 +1427,13 @@ class Tensor(Tensor_):
         self._init_check()
         return tensor_operator_registry.get('reverse')(axis)(self)
 
-    def amax(self, axis=(), keep_dims=False):
+    def amax(self, axis=None, keep_dims=False):
         """
         For details, please refer to :func:`mindspore.ops.amax`.
         """
         self._init_check()
+        if axis is None:
+            axis = ()
         return tensor_operator_registry.get('amax')(self, axis, keep_dims)
 
     def reverse_sequence(self, seq_lengths, seq_dim=0, batch_dim=0):
@@ -2280,9 +2251,9 @@ class Tensor(Tensor_):
                 self._np_seed = np.random.get_state()[1][0]
                 self.need_set_seed = (slice_index is not None)
                 self._global_seed = global_seed
-                self._device_num = 1
+                self._seed_offset = 1
                 if self.need_set_seed:
-                    self._device_num = get_group_size()
+                    self._seed_offset = get_group_size() * 2
 
             def __enter__(self):
                 if self.need_set_seed:
@@ -2293,7 +2264,7 @@ class Tensor(Tensor_):
                     else:
                         np.random.seed(slice_index + Tensor.delta_seed)
                         self.init.seed = slice_index + Tensor.delta_seed
-                        Tensor.delta_seed += self._device_num
+                        Tensor.delta_seed += self._seed_offset
 
             def __exit__(self, ptype, value, trace):
                 if self.need_set_seed:
@@ -2302,10 +2273,6 @@ class Tensor(Tensor_):
 
         with seed_context(self.init):
             self.init(data)
-        if opt_shard_group:
-            rank = get_rank(opt_shard_group)
-            size = get_group_size(opt_shard_group)
-            data = np.split(data, size)[rank]
         self.init = None
 
         # At embedding cache scenes. When size of tensor is out of range, we store data to persistent storage
@@ -4031,39 +3998,7 @@ class Tensor(Tensor_):
 
     def mul(self, value):
         r"""
-        Multiplies two tensors element-wise.
-
-        .. note::
-            - Inputs of input tensor and `value` comply with the implicit type conversion rules to make
-              the data types consistent.
-            - The inputs must be two tensors or one tensor and one scalar.
-            - When the inputs are two tensors,
-              dtypes of them cannot be bool at the same time, and the shapes of them can be broadcast.
-            - When the inputs are one tensor and one scalar, the scalar could only be a constant.
-
-        Args:
-            value (Union[Tensor, number.Number, bool]): The second input, when the first input is a Tensor,
-                the second input should be a number.Number or bool value, or a Tensor whose data type is number
-                or bool\_. When the first input is Scalar, the second input must be a Tensor whose data type is
-                number or bool\_.
-
-        Returns:
-            Tensor, the shape is the same as the one after broadcasting,
-            and the data type is the one with higher precision or higher digits among the two inputs.
-
-        Raises:
-            TypeError: If input tensor and `value` is not one of the following: Tensor, number.Number, bool.
-            ValueError: If input tensor and `value` are not the same shape.
-
-        Supported Platforms:
-            ``Ascend`` ``GPU`` ``CPU``
-
-        Examples:
-            >>> x = Tensor(np.array([1.0, 2.0, 3.0]), mindspore.float32)
-            >>> y = Tensor(np.array([4.0, 5.0, 6.0]), mindspore.float32)
-            >>> output = x.mul(y)
-            >>> print(output)
-            [ 4. 10. 18.]
+        For details, please refer to :func:`mindspore.ops.mul`.
         """
         self._init_check()
         return tensor_operator_registry.get('mul')(self, value)

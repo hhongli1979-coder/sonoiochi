@@ -41,7 +41,7 @@ AnfNodePtr AddReduceNode(const FuncGraphPtr &func_graph, const AnfNodePtr &node)
   MS_EXCEPTION_IF_NULL(kernel_graph);
   auto predict_input = cnode->inputs()[1];
   auto new_node_dtype = {common::AnfAlgo::GetOutputInferDataType(predict_input, 0)};
-  auto new_node_shape = {common::AnfAlgo::GetOutputDetailShape(predict_input, 0)};
+  auto new_node_shape = {AnfAlgo::GetOutputDetailShape(predict_input, 0)};
   common::AnfAlgo::SetOutputTypeAndDetailShape(new_node_dtype, new_node_shape, new_cnode.get());
 
   // Add reduce node
@@ -58,6 +58,7 @@ AnfNodePtr AddReduceNode(const FuncGraphPtr &func_graph, const AnfNodePtr &node)
   axis_node->set_abstract(axis_tensor->ToAbstract());
   axis_node = kernel_graph->NewValueNode(axis_node);
   kernel_graph->AddValueNodeToGraph(axis_node);
+  common::AnfAlgo::SetNodeAttr(kAttrReduction, MakeValue("none"), new_cnode);
   if (reduction == "sum") {
     reduce_inputs = {NewValueNode(std::make_shared<Primitive>(prim::kPrimReduceSum->name())), new_cnode, axis_node};
   } else if (reduction == "mean") {
@@ -69,7 +70,7 @@ AnfNodePtr AddReduceNode(const FuncGraphPtr &func_graph, const AnfNodePtr &node)
   auto reduce_node = func_graph->NewCNode(reduce_inputs);
   MS_EXCEPTION_IF_NULL(reduce_node);
   auto type = common::AnfAlgo::GetOutputInferDataType(node, 0);
-  auto shape = {common::AnfAlgo::GetOutputDetailShape(node, 0)};
+  auto shape = {AnfAlgo::GetOutputDetailShape(node, 0)};
   common::AnfAlgo::SetOutputTypeAndDetailShape({type}, shape, reduce_node.get());
   common::AnfAlgo::SetNodeAttr("keep_dims", MakeValue(false), reduce_node);
   reduce_node->set_scope(cnode->scope());

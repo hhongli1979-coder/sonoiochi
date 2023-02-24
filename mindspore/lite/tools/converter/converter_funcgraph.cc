@@ -52,9 +52,11 @@
 #include "tools/common/func_graph_utils.h"
 #include "tools/converter/import/remove_public_primitive.h"
 #include "tools/optimizer/graph/redundant_op_remove_pass.h"
+#include "tools/optimizer/graph/input_data_type_trans_pass.h"
 #include "tools/converter/parser/unify_format.h"
 #include "tools/optimizer/graph/specify_graph_input_format.h"
 #include "tools/converter/anf_transform.h"
+#include "tools/converter/offline_packing_optimizer.h"
 
 namespace mindspore {
 namespace lite {
@@ -72,7 +74,7 @@ FuncGraphPtr ConverterFuncGraph::Load3rdModelToFuncgraph(const std::shared_ptr<C
   }
   converter::ConverterParameters converter_parameters;
   converter_parameters.fmk = param->fmk_type;
-  converter_parameters.export_mindir = param->export_mindir;
+  converter_parameters.save_type = param->save_type;
   converter_parameters.model_file = param->model_file;
   converter_parameters.weight_file = param->weight_file;
   func_graph_base = model_parser->Parse(converter_parameters);
@@ -194,8 +196,7 @@ STATUS ConverterFuncGraph::UnifyFuncGraphForInfer(const std::shared_ptr<Converte
     }
   }
 
-  auto unify_format =
-    std::make_shared<UnifyFormatToNHWC>(converter::kFmkTypeMs, param->train_model, param->export_mindir);
+  auto unify_format = std::make_shared<UnifyFormatToNHWC>(converter::kFmkTypeMs, param->train_model, param->save_type);
   MS_CHECK_TRUE_MSG(unify_format != nullptr, RET_NULL_PTR, "unify_format is nullptr.");
   if (!unify_format->Run(func_graph)) {
     MS_LOG(ERROR) << "Run insert transpose failed.";
@@ -217,7 +218,7 @@ STATUS ConverterFuncGraph::UnifyFuncGraphInputFormat(const std::shared_ptr<Conve
 
   auto spec_input_format = param->spec_input_format;
   if (spec_input_format == DEFAULT_FORMAT) {
-    if (param->export_mindir == kMindIR || param->fmk_type != converter::kFmkTypeMs) {
+    if (param->save_type == kMindIR || param->fmk_type != converter::kFmkTypeMs) {
       // if it saves to mindir, the input format must be the same as the original model
       // if it saves to mindir lite, the input format must be the same as the original model for 3rd model
       func_graph->set_attr(kInputFormat, MakeValue(static_cast<int>(cur_input_format)));
@@ -232,6 +233,21 @@ STATUS ConverterFuncGraph::UnifyFuncGraphInputFormat(const std::shared_ptr<Conve
     return RET_ERROR;
   }
   func_graph->set_attr(kInputFormat, MakeValue(static_cast<int>(spec_input_format)));
+  return RET_OK;
+}
+
+STATUS ConverterFuncGraph::UnifyFuncGraphInputDataType(const std::shared_ptr<ConverterPara> &param,
+                                                       FuncGraphPtr func_graph) {
+  if (param->input_data_type == DataType::kNumberTypeInt64) {
+    return RET_OK;
+  }
+
+  opt::InputDTypeTransPass pass(DataType::kNumberTypeInt32, DataType::kNumberTypeInt64);
+  auto status = pass.Run(func_graph);
+  if (!status) {
+    MS_LOG(ERROR) << "Failed to Specify graph input data type to " << param->input_data_type;
+    return RET_ERROR;
+  }
   return RET_OK;
 }
 
@@ -283,6 +299,13 @@ STATUS ConverterFuncGraph::Optimize(const std::shared_ptr<ConverterPara> &param,
       return RET_ERROR;
     }
   }
+
+  status = UnifyFuncGraphInputDataType(param, func_graph);
+  if (status != RET_OK) {
+    MS_LOG(ERROR) << "UnifyFuncGraphForInfer failed.";
+    return status;
+  }
+
   // For converted MindIR model, update input name to the name of abstract.
   SetInputParameterName(func_graph);
   status = UpdateFuncGraphInputsAndOutputsDtype(func_graph);
@@ -309,6 +332,14 @@ STATUS ConverterFuncGraph::Optimize(const std::shared_ptr<ConverterPara> &param,
   SetInputParameterAbstractName(func_graph);
   if (!param->no_fusion) {
     func_graph->set_attr(kIsOptimized, MakeValue(true));
+  }
+
+  if (!param->cpuOptionCfgParam.architecture.empty()) {
+    // Do offline pack.
+    if (OfflinePackingOptimizer().Optimize(func_graph, "ANDROID_ARM_CPU") != RET_OK) {
+      MS_LOG(ERROR) << "Do offline packing failed.";
+      return status;
+    }
   }
 
   return RET_OK;

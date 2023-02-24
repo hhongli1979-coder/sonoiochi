@@ -26,15 +26,16 @@ function Run_Converter() {
 }
 
 function Run_TensorRT() {
-    source /etc/profile.tensorrt8
+    source /etc/profile.tensorrt8.5.1
     # cd ${tensorrt_path} || exit 1
     # tar -zxf ${x86_path}/cloud_fusion/mindspore-lite-${version}-linux-x64.tar.gz || exit 1
     # tar -zxf mindspore-lite-${version}-linux-x64.tar.gz || exit 1
     # cd ${tensorrt_path}/mindspore-lite-${version}-linux-x64/ || exit 1
     echo 'cd  '${x86_path}'/mindspore-lite-'${version}'-linux-*'
     cd ${x86_path}/mindspore-lite-${version}-linux-*/ || exit 1
-    export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:./runtime/lib:./runtime/third_party/glog
-    export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:./tools/converter/lib/:./runtime/third_party/glog
+    export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:./runtime/lib:./tools/converter/lib/
+    export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:./runtime/third_party/glog
+    export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:./runtime/third_party/dnnl
     cp tools/benchmark/benchmark ./ || exit 1
 
     local line_info model_info spec_acc_limit model_name input_num input_shapes \
@@ -235,7 +236,6 @@ if [[ $(Exist_File_In_Path ${ms_models_path} ".mindir") != "true" ]]; then
 fi
 
 # Write benchmark result to temp file
-export GLOG_logtostderr=0
 run_benchmark_result_file=${basepath}/run_benchmark_result.txt
 echo ' ' > ${run_benchmark_result_file}
 

@@ -15,9 +15,28 @@
  */
 
 #include <set>
+#include <map>
+#include <memory>
+
 #include "ops/depth_to_space.h"
-#include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
+#include "abstract/abstract_value.h"
+#include "abstract/dshape.h"
+#include "abstract/ops/op_infer.h"
+#include "abstract/ops/primitive_infer_map.h"
+#include "abstract/utils.h"
+#include "base/base.h"
+#include "ir/anf.h"
+#include "ir/dtype.h"
+#include "ir/primitive.h"
+#include "mindapi/base/shared_ptr.h"
+#include "mindapi/ir/value.h"
+#include "ops/core_ops.h"
+#include "ops/op_name.h"
+#include "ops/primitive_c.h"
+#include "utils/convert_utils_base.h"
+#include "utils/log_adapter.h"
+#include "utils/shape_utils.h"
 #include "mindapi/src/helper.h"
 
 namespace mindspore {
@@ -65,10 +84,6 @@ abstract::ShapePtr DepthToSpaceInferShape(const PrimitivePtr &primitive,
   auto data_format_ptr = primitive->GetAttr("format");
   int64_t format = CheckAndConvertUtils::GetAndCheckFormat(primitive->GetAttr("format"));
   (void)primitive->AddAttr("data_format", data_format_ptr);
-  // Set default value for mode
-  if (!primitive->GetAttr("mode")) {
-    (void)primitive->AddAttr("mode", MakeValue("DCR"));
-  }
   const int64_t dim_0 = 0;
   const int64_t dim_1 = 1;
   const int64_t dim_2 = 2;

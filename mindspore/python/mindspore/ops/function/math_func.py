@@ -24,7 +24,7 @@ from mindspore.ops.primitive import constexpr
 from mindspore.ops.primitive import _primexpr
 from mindspore.ops import operations as P
 from mindspore.ops import composite as C
-from mindspore.ops.operations._inner_ops import Cummin
+from mindspore.ops.operations._inner_ops import Cummin, TileSize
 from mindspore.ops.operations.math_ops import STFT
 from mindspore.ops.operations.math_ops import ReduceStd
 from mindspore.ops.operations.math_ops import Logit
@@ -168,8 +168,6 @@ minimum_ = P.Minimum()
 lerp_ = P.Lerp()
 tensor_round_ = P.Round()
 linspace_ = P.LinSpace()
-matrix_determinant_ = P.MatrixDeterminant()
-log_matrix_determinant_ = P.LogMatrixDeterminant()
 matrix_exp_ = MatrixExp()
 exp2_ = P.Pow()
 truncate_div_ = P.TruncateDiv()
@@ -1306,7 +1304,7 @@ def logdet(x):
         >>> print(output)
         [1.9459091 0.6931454]
     """
-    det_x = matrix_determinant(x)
+    det_x = det(x)
     return log_(det_x)
 
 
@@ -1731,7 +1729,7 @@ def signbit(x):
 
 def sgn(x):
     r"""
-    Extension of :func:`mindspore.ops.sign` in the plural.
+    Extension of :func:`mindspore.ops.sign` in complex domain.
     For real number input, this function is the same as :func:`mindspore.ops.sign`.
     For complex input, this function is calculated according to the following formula.
 
@@ -1873,10 +1871,13 @@ def cos(x):
 
 def cosine_similarity(x1, x2, dim=1, eps=1e-08):
     r"""
-    Calculate cosine similarity between `x1` and `x2` along the axis, `dim`. `x1` and `x2` must be broadcastable.
+    Calculate cosine similarity between `x1` and `x2` along the axis, `dim`.
 
     .. math::
         \text{similarity} = \dfrac{x_1 \cdot x_2}{\max(\Vert x_1 \Vert _2 \cdot \Vert x_2 \Vert _2, \epsilon)}
+
+    Note:
+        Currently, broadcast of input is not supported.
 
     Args:
         x1 (Tensor): The first input Tensor.
@@ -1953,6 +1954,9 @@ def cov(x, *, correction=1, fweights=None, aweights=None):
     .. warning::
         The values of `fweights` and `aweights` cannot be negative, and the negative weight scene result is undefined.
 
+    .. note::
+        Currently, complex number is not supported.
+
     Args:
         x (Tensor): A 2D matrix, or a scalar or 1D vector of a single variable
 
@@ -2028,10 +2032,10 @@ def cov(x, *, correction=1, fweights=None, aweights=None):
         w = None
 
     if w is not None:
-        w_sum = w.sum().astype(mstype.float32)
+        w_sum = w.sum()
         avg = (input_x * w).sum(1) / w_sum
     else:
-        w_sum = Tensor(num_observations, dtype=mstype.float32)
+        w_sum = Tensor(num_observations, dtype=mstype.int64)
         avg = input_x.sum(1) / w_sum
 
     if w is not None and aweights is not None and correction != 0:
@@ -2207,7 +2211,8 @@ def polar(abs, angle):  # pylint: disable=redefined-outer-name
             Must be one of the following types: float32, float64.
 
     Returns:
-        Tensor, has the same shape and data type as `abs`.
+        Tensor, has the same shape as `abs`.If the inputs are float32,data type must be complex64.
+    If the inputs are float64,data type must be complex128.
 
     Raises:
         TypeError: If neither `abs` nor `angle` is a Tensor.
@@ -2550,21 +2555,27 @@ def atan2(input, other):
     It returns :math:`\theta\ \in\ [-\pi, \pi]`
     such that :math:`input = r*\sin(\theta), other = r*\cos(\theta)`, where :math:`r = \sqrt{input^2 + other^2}`.
 
-    Args of `input` and `other` comply with the implicit type conversion rules to make the data types consistent.
-    If they have different data types, the lower precision data type will be converted to
-    the relatively highest precision data type.
+    Note:
+        - Arg `input` and `other` comply with the implicit type conversion rules to make the data types consistent.
+          If they have different data types, the lower precision data type will be converted to relatively the
+          highest precision data type.
+        - The inputs must be two tensors or one tensor and one scalar.
+        - When the inputs are one tensor and one scalar, the scalar could only be a constant.
 
     Args:
-        input (Tensor): The input tensor.
+        input (Tensor, Number.number): The input tensor or scalar.
             :math:`(N,*)` where :math:`*` means, any number of additional dimensions.
             The data type should be one of the following types: float16, float32, float64
-        other (Tensor): The input tensor. It has the same shape with `input`.
+        other (Tensor, Number.number): The input tensor or scalar. It has the same shape with `input`.
+
+        .. note::
+            At least one of the input args should be Tensor.
 
     Returns:
-        Tensor, the shape is the same as the one after broadcasting,and the data type is same as `input`.
+        Tensor or scalar, the shape is the same as the one after broadcasting,and the data type is same as `input`.
 
     Raises:
-        TypeError: If `input` or `other` is not a Tensor.
+        TypeError: If `input` or `other` is not a Tensor or scalar.
         RuntimeError: If the data type of `input` and `other` conversion of Parameter is required
                       when data type conversion of Parameter is not supported.
 
@@ -3180,8 +3191,10 @@ def linspace(start, stop, num):
         \end{aligned}
 
     Args:
-        start (Tensor): Start value of interval. The tensor data type must be float32 or float64 and with shape of 0-D.
-        stop (Tensor): Last value of interval. The tensor data type must be float32 or float64 and with shape of 0-D.
+        start (Union[Tensor, int, float]): Start value of interval. The tensor data type must be float32 or float64
+            and with shape of 0-D.
+        stop (Union[Tensor, int, float]): Last value of interval. The tensor data type must be float32 or float64
+            and with shape of 0-D.
         num (Union[Tensor, int]): Number of ticks in the interval, inclusive of start and stop.
             Must be positive int number or 0D int32/int64 Tensor.
 
@@ -3206,10 +3219,14 @@ def linspace(start, stop, num):
         >>> print(output)
         [ 1.    3.25  5.5   7.75 10.  ]
     """
+    if not isinstance(start, Tensor):
+        start = Tensor(start, mstype.float32)
+    if not isinstance(stop, Tensor):
+        stop = Tensor(stop, mstype.float32)
     return linspace_(start, stop, num)
 
 
-def matrix_determinant(x):
+def det(x):
     r"""
     Computes the determinant of one or more square matrices.
 
@@ -3232,21 +3249,14 @@ def matrix_determinant(x):
 
     Examples:
         >>> input_x = Tensor(np.array([[[-4.5, -1.5], [7.0, 6.0]], [[2.5, 0.5], [3.0, 9.0]]]), mindspore.float32)
-        >>> output = ops.matrix_determinant(input_x)
+        >>> output = ops.det(input_x)
         >>> print(output)
         [-16.5 21. ]
-    """
-    return _get_cache_prim(P.MatrixDeterminant)()(x)
-
-
-def det(x):
-    """
-    Alias for :func:`mindspore.ops.matrix_determinant` .
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
     """
-    return matrix_determinant(x)
+    return _get_cache_prim(P.MatrixDeterminant)()(x)
 
 
 def matrix_exp(x):
@@ -3282,41 +3292,6 @@ def matrix_exp(x):
         [0.        2.7182817]]
     """
     return matrix_exp_(x)
-
-
-def log_matrix_determinant(x):
-    r"""
-    Computes the sign and the log of the absolute value of the determinant of one or more square matrices.
-
-    Args:
-        x (Tensor): A matrix to be calculated, its shape is :math:`[..., M, M]`.
-          The matrix must be at least two dimensions, and the last two
-          dimensions must be the same size. Data type must be float32, float64, complex64 or complex128.
-
-    Returns:
-        - Tensor. The signs of the log determinants. The shape is :math:`x.shape[:-2]`,
-          and the dtype is same as `x`.
-        - Tensor. The absolute values of the log determinants. The shape is :math:`x.shape[:-2]`, and
-          the dtype is same as `x`.
-
-    Raises:
-        TypeError: If `x` is not a Tensor.
-        TypeError: If dtype of `x` not float32, float64, complex64 or complex128.
-        ValueError: If the last two dimensions of `x` is not same size.
-        ValueError: If the dimension of `x` is less than 2.
-
-    Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
-
-    Examples:
-        >>> input_x = Tensor(np.array([[[-4.5, -1.5], [7.0, 6.0]], [[2.5, 0.5], [3.0, 9.0]]]), mindspore.float32)
-        >>> sign, output = ops.log_matrix_determinant(input_x)
-        >>> print(sign)
-        [-1.   1.]
-        >>> print(output)
-        [2.80336046e+00    3.04452229e+00]
-    """
-    return log_matrix_determinant_(x)
 
 
 def matrix_solve(matrix, rhs, adjoint=False):  # pylint: disable=redefined-outer-name
@@ -3389,7 +3364,7 @@ def slogdet(x):
         ValueError: If the dimension of `x` is less than 2.
 
     Supported Platforms:
-        ``GPU`` ``CPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> input_x = Tensor(np.array([[[-4.5, -1.5], [7.0, 6.0]], [[2.5, 0.5], [3.0, 9.0]]]), mindspore.float32)
@@ -3399,7 +3374,7 @@ def slogdet(x):
         >>> print(output)
         [2.80336046e+00    3.04452229e+00]
     """
-    return log_matrix_determinant_(x)
+    return _get_cache_prim(P.LogMatrixDeterminant)()(x)
 
 
 def truncate_div(x, y):
@@ -3537,7 +3512,7 @@ def ldexp(x, other):
     Raises:
         TypeError: If `x` is not a Tensor.
         TypeError: If `other` is not a Tensor.
-        ValueError: If the size of tensor `x` and `other` are different at non-singleton dimension, and not equal to 1.
+        ValueError: If shape of `x` and `other` can not broadcast.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -4147,10 +4122,8 @@ def nan_to_num(x, nan=0.0, posinf=None, neginf=None):
         nan (float): The replace value of 'NaN'. Default value is 0.0.
         posinf (float): the value to replace positive infinity values with. Default: None,
             replacing positive infinity with the maximum value supported by the data type of `x`.
-          Default value is None.
         neginf (float): the value to replace negative infinity values with. Default: None,
             replacing negative infinity with the minimum value supported by the data type of `x`.
-          Default value is None.
 
     Returns:
         Tensor, has the same shape and dtype as the `x`.
@@ -4199,28 +4172,26 @@ def fmax(x1, x2):
     r"""
     Computes the maximum of input tensors element-wise.
 
-    Note:
-        - Inputs of `x1` and `x2` comply with the implicit type conversion rules to make the data types consistent.
-        - The inputs must be two tensors.
-        - Types of them are one of the following: float16, float32, float64, int32, int64.
-        - Shapes of them are supposed to be broadcast.
-        - If one of the elements to be compared is NaN, another element is returned.
-
     .. math::
         output_i = max(x1_i, x2_i)
 
+    Note:
+        - Inputs of `x1` and `x2` comply with the implicit type conversion rules to make the data types consistent.
+        - Shapes of `x1` and `x2` should be able to broadcast.
+        - If one of the elements to be compared is NaN, another element is returned.
+
     Args:
-        x1 (Tensor): The first input is a tensor whose data type is number.
-        x2 (Tensor): The second input is is a tensor whose data type is number.
+        x1 (Tensor): The first tensor. The supported dtypes are: float16, float32, float64, int32, int64.
+        x2 (Tensor): The second tensor. The supported dtypes are: float16, float32, float64, int32, int64.
 
     Returns:
         A Tensor, the shape is the same as the one after broadcasting,
         and the data type is the one with higher precision or higher digits among the two inputs.
 
     Raises:
-        TypeError: If `x1` and `x2` is not Tensor.
-        TypeError: If dtype of `x1` and 'x2' is not one of: float16, float32, float64, int32, int64.
-        ValueError: If `x1` and `x2` are not the same shape after broadcast.
+        TypeError: If `x1` or `x2` is not Tensor.
+        TypeError: If dtype of `x1` or `x2` is not one of: float16, float32, float64, int32, int64.
+        ValueError: If the shape of  `x1` and `x2` can not broadcast.
 
     Supported Platforms:
         ``CPU``
@@ -4291,28 +4262,26 @@ def fmin(x1, x2):
     r"""
     Computes the minimum of input tensors element-wise.
 
-    Note:
-        - Inputs of `x1` and `x2` comply with the implicit type conversion rules to make the data types consistent.
-        - The inputs must be two tensors.
-        - Types of them are one of the following: float16, float32, float64, int32, int64.
-        - Shapes of them are supposed to be broadcast.
-        - If one of the elements to be compared is NaN, another element is returned.
-
     .. math::
         output_i = min(x1_i, x2_i)
 
+    Note:
+        - Inputs of `x1` and `x2` comply with the implicit type conversion rules to make the data types consistent.
+        - Shapes of `x1` and `x2` should be able to broadcast.
+        - If one of the elements to be compared is NaN, another element is returned.
+
     Args:
-        x1 (Tensor): The first input is a tensor whose data type is number.
-        x2 (Tensor): The second input is is a tensor whose data type is number.
+        x1 (Tensor): The first tensor. The supported dtypes are: float16, float32, float64, int32, int64.
+        x2 (Tensor): The second tensor. The supported dtypes are: float16, float32, float64, int32, int64.
 
     Returns:
         A Tensor, the shape is the same as the one after broadcasting,
         and the data type is the one with higher precision or higher digits among the two inputs.
 
     Raises:
-        TypeError: If `x1` and `x2` is not Tensor.
-        TypeError: If dtype of `x1` and 'x2' is not one of: float16, float32, float64, int32, int64.
-        ValueError: If `x1` and `x2` are not the same shape after broadcast.
+        TypeError: If `x1` or `x2` is not Tensor.
+        TypeError: If dtype of `x1` or `x2` is not one of: float16, float32, float64, int32, int64.
+        ValueError: If the shape of  `x1` and `x2` can not broadcast.
 
     Supported Platforms:
         ``CPU``
@@ -5118,7 +5087,7 @@ def addmv(x, mat, vec, beta=1, alpha=1):
         TypeError: If `mat`, `vec`, `x` is not a Tensor.
         TypeError: If inputs `x`, `mat`, 'vec' are not the same dtype.
         ValueError: If `mat` is not a 2-D Tensor.
-            If `x`, `vec` is not a 1-D Tensor.
+        ValueError: If `vec` is not a 1-D Tensor.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -5136,8 +5105,10 @@ def addmv(x, mat, vec, beta=1, alpha=1):
     input_dtype = dtypeop(x)
     if not (isinstance(x, Tensor) and isinstance(mat, Tensor) and isinstance(vec, Tensor)):
         raise TypeError("For Addmv, inputs must be all tensors.")
-    if not (input_dtype == dtypeop(mat) and input_dtype == dtypeop(vec)):
-        raise TypeError("For Addmv, the inputs should be the same dtype.")
+    if dtypeop(mat) != dtypeop(vec):
+        raise TypeError("For Addmv, the mat and vec should be the same dtype.")
+    _check_input_1d(vec.shape, "vec", "Addmv")
+    _check_input_2d(mat.shape, "mat", "Addmv")
     _check_input_dtype("x", input_dtype,
                        [mstype.float16, mstype.float32, mstype.float64,
                         mstype.int16, mstype.int32, mstype.int64], "Addmv")
@@ -5205,8 +5176,7 @@ def addr(x, vec1, vec2, beta=1, alpha=1):
     Raises:
         TypeError: If `x`, `vec1`, `vec2` is not a Tensor.
         TypeError: If inputs `x`, `vec1`, `vec2` are not the same dtype.
-        ValueError: If `x` is not a 2-D Tensor.
-            If `vec1`, `vec2` is not a 1-D Tensor.
+        ValueError: If `vec1`, `vec2` is not a 1-D Tensor.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -5226,11 +5196,13 @@ def addr(x, vec1, vec2, beta=1, alpha=1):
     input_dtype = dtypeop(x)
     if not (isinstance(x, Tensor) and isinstance(vec1, Tensor) and isinstance(vec2, Tensor)):
         raise TypeError("For Addr, inputs must be all tensors.")
-    if not (input_dtype == dtypeop(vec1) and input_dtype == dtypeop(vec2)):
-        raise TypeError("For Addr, the inputs should be the same dtype.")
+    if dtypeop(vec1) != dtypeop(vec2):
+        raise TypeError("For Addr, the vec1 and vec2 should be the same dtype.")
+    _check_input_1d(vec1.shape, "vec1", "Addr")
+    _check_input_1d(vec2.shape, "vec2", "Addr")
     _check_input_dtype("x", input_dtype,
                        [mstype.float16, mstype.float32, mstype.float64,
-                        mstype.int16, mstype.int32, mstype.int64], "Addmv")
+                        mstype.int16, mstype.int32, mstype.int64], "Addr")
     _check_attr_dtype("alpha", alpha, [int, float, bool], "Addr")
     _check_attr_dtype("beta", beta, [int, float, bool], "Addr")
     if input_dtype in (mstype.int16, mstype.int32, mstype.int64):
@@ -5564,6 +5536,20 @@ def _check_input_dtype(param_name, input_dtype, allow_dtypes, cls_name):
     validator.check_type_name(param_name, input_dtype, allow_dtypes, cls_name)
 
 
+@constexpr
+def _check_input_1d(input_shape, param_name, func_name):
+    if len(input_shape) != 1:
+        raise ValueError(f"{func_name} {param_name} should be 1d, but got shape {input_shape}")
+    return True
+
+
+@constexpr
+def _check_input_2d(input_shape, param_name, func_name):
+    if len(input_shape) != 2:
+        raise ValueError(f"{func_name} {param_name} should be 2d, but got shape {input_shape}")
+    return True
+
+
 def deg2rad(x):
     """
     Calculates a new tensor with each of the elements of `x` converted from angles in degrees to radians.
@@ -5679,7 +5665,7 @@ def frac(x):
 #####################################
 
 
-@constexpr
+@_primexpr
 def _create_cummin_perm(axis, x_shape):
     """Insure axis is in [-len(x_shape),len(s_shape)-1]"""
     len_axis = len(x_shape)
@@ -5961,18 +5947,18 @@ def block_diag(*inputs):
 
 def atleast_1d(inputs):
     r"""
-    Converts `inputs` to arrays with at least one dimension.
+    Reshapes Tensor in `inputs`, every Tensor has at least one dimension after this operation.
 
-    Scalar `inputs` are converted to 1-dimensional arrays, whilst higher-dimensional `inputs` are preserved.
+    Scalar is converted to a 1-D Tensor, input tensor with one or more dimensions will be returned as it is.
 
     Args:
-        inputs (Union[Tensor, List[Tensor]]): One or more input tensors.
+        inputs (Union[Tensor, list[Tensor]]): One or more input tensors.
 
     Returns:
-        Tensor or list of tensors, each with ``a.ndim >= 1``.
+        Tensor or list[Tensor]. If returned a list, every element `a` in that list satisfies `a.ndim >= 1`.
 
     Raises:
-        TypeError: If the input is not a tensor or a list of tensors.
+        TypeError: If the `input` is not a tensor or a list of tensors.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -6000,14 +5986,14 @@ def atleast_1d(inputs):
 
 def dstack(inputs):
     r"""
-    Stacks tensors in sequence depth wise (along the third axis).
+    Stacks tensors in sequence depth wise.
 
     This is equivalent to concatenation along the third axis.
     1-D tensors :math:`(N,)` should be reshaped to :math:`(1,N,1)`.
     2-D tensors :math:`(M,N)` should be reshaped to :math:`(M,N,1)` before concatenation.
 
     Args:
-        inputs (Union(List[tensor], Tuple[tensor])): A sequence of tensors.
+        inputs (Union(List[Tensor], Tuple[Tensor])): A sequence of tensors.
             The tensors must have the same shape along all but the third axis.
             1-D or 2-D tensors must have the same shape.
 
@@ -6023,13 +6009,16 @@ def dstack(inputs):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
-        >>> x1 = Tensor([1., 2., 3.])
-        >>> x2 = Tensor([4., 5., 6.])
+        >>> x1 = Tensor(np.arange(1, 7).reshape(2, 3))
+        >>> x2 = Tensor(np.arange(7, 13).reshape(2, 3))
         >>> out = ops.dstack([x1, x2])
         >>> print(out.asnumpy())
-        [[[1. 4.]
-          [2. 5.]
-          [3. 6.]]]
+        [[[ 1.  7.]
+          [ 2.  8.]
+          [ 3.  9.]]
+         [[ 4. 10.]
+          [ 5. 11.]
+          [ 6. 12.]]]
     """
     if not isinstance(inputs, (tuple, list)):
         raise TypeError(f"For 'dstack', 'diff', 'inputs' must be list or tuple of tensors, but got {type(inputs)}")
@@ -6047,6 +6036,11 @@ def dstack(inputs):
     if not trans_inputs:
         raise ValueError("For 'dstack', 'diff', at least one tensor is needed to concatenate.")
     return P.Concat(2)(trans_inputs)
+
+
+@constexpr
+def _check_is_int(arg_value, arg_name, cls_name):
+    validator.check_is_int(arg_value, arg_name, cls_name)
 
 
 def diff(x, n=1, axis=-1, prepend=None, append=None):
@@ -6102,6 +6096,7 @@ def diff(x, n=1, axis=-1, prepend=None, append=None):
         raise TypeError(f"For 'diff', 'x' must be a tensor, but got {type(x)}")
     if x.ndim < 1:
         raise TypeError(f"For 'diff', the dimension 'x' must be at least 1, but got {x.ndim}")
+    _check_is_int(n, 'n', 'diff')
     if n != 1:
         raise RuntimeError(f"For 'diff', 'n' must be 1, but got {n}")
     if x.dtype in (mstype.uint16, mstype.uint32, mstype.uint64):
@@ -6121,11 +6116,12 @@ def diff(x, n=1, axis=-1, prepend=None, append=None):
 
 def tril_indices(row, col, offset=0, dtype=mstype.int64):
     r"""
-    Returns the indices of the lower triangular part of a row-by- col matrix in a 2-by-N Tensor,
-    where the first row contains row coordinates of all indices and the second row contains column coordinates.
-    Indices are ordered based on rows and then columns.
+    Calculates the indices of the lower triangular elements in a `row` * `col` matrix
+    and returns them as a 2-by-N Tensor. The first row of the Tensor contains
+    row coordinates, and the second row contains column coordinates. The coordinates are
+    sorted by row and then by column.
 
-    The lower triangular part of the matrix is defined as the elements on and below the diagonal.
+    The lower triangular part of the matrix consists of all elements on and below the diagonal.
 
     Note:
         When running on CUDA, row * col must be less than 2^59 to prevent overflow during calculation.
@@ -6133,9 +6129,9 @@ def tril_indices(row, col, offset=0, dtype=mstype.int64):
     Args:
         row (int): number of rows in the 2-D matrix.
         col (int): number of columns in the 2-D matrix.
-        offset (int): diagonal offset from the main diagonal. Default: 0.
-        dtype (:class:`mindspore.dtype`): The specified type of output tensor.
-            An optional data type of `mindspore.int32` and `mindspore.int64`. Default: `mindspore.int32`.
+        offset (int, optional): diagonal offset from the main diagonal. Default: 0.
+        dtype (:class:`mindspore.dtype`, optional): The specified type of output tensor.
+            An optional data type of `mindspore.int32` and `mindspore.int64`. Default: `mindspore.int64`.
 
     Returns:
         - **y** (Tensor) - indices of the elements in lower triangular part of matrix. The type is specified by `dtype`.
@@ -6153,8 +6149,8 @@ def tril_indices(row, col, offset=0, dtype=mstype.int64):
     Examples:
         >>> output = ops.tril_indices(4, 3, -1, mindspore.int64)
         >>> print(output)
-        [[1 2 2 3 3 3]
-         [0 0 1 0 1 2]]
+        [[2 3 3]
+         [0 0 1]]
         >>> print(output.dtype)
         Int64
     """
@@ -6165,11 +6161,12 @@ def tril_indices(row, col, offset=0, dtype=mstype.int64):
 
 def triu_indices(row, col, offset=0, dtype=mstype.int64):
     r"""
-    Returns the indices of the upper triangular part of a row by col matrix in a 2-by-N Tensor,
-    where the first row contains row coordinates of all indices and the second row contains column coordinates.
-    Indices are ordered based on rows and then columns.
+    Calculates the indices of the upper triangular elements in a `row` * `col` matrix
+    and returns them as a 2-by-N Tensor. The first row of the Tensor contains
+    row coordinates, and the second row contains column coordinates. The coordinates are
+    sorted by row and then by column.
 
-    The upper triangular part of the matrix is defined as the elements on and above the diagonal.
+    The upper triangular part of the matrix consists of all elements on and above the diagonal.
 
     Note:
         When running on CUDA, row * col must be less than 2^59 to prevent overflow during calculation.
@@ -6177,9 +6174,9 @@ def triu_indices(row, col, offset=0, dtype=mstype.int64):
     Args:
         row (int): number of rows in the 2-D matrix.
         col (int): number of columns in the 2-D matrix.
-        offset (int): diagonal offset from the main diagonal. Default: 0.
-        dtype (:class:`mindspore.dtype`): The specified type of output tensor.
-            An optional data type of `mindspore.int32` and `mindspore.int64`. Default: `mindspore.int32`.
+        offset (int, optional): diagonal offset from the main diagonal. Default: 0.
+        dtype (:class:`mindspore.dtype`, optional): The specified type of output tensor.
+            An optional data type of `mindspore.int32` and `mindspore.int64`. Default: `mindspore.int64`.
 
     Returns:
         - **y** (Tensor) - indices of the elements in upper triangular part of matrix. The type is specified by `dtype`.
@@ -6195,7 +6192,7 @@ def triu_indices(row, col, offset=0, dtype=mstype.int64):
         ``GPU`` ``CPU``
 
     Examples:
-        >>> output = ops.triu_indices(5, 4, 2, mindspore.int64)
+        >>> output = ops.triu_indices(4, 4, 2, mindspore.int64)
         >>> print(output)
         [[0 0 1]
          [2 3 3]]
@@ -6209,17 +6206,18 @@ def triu_indices(row, col, offset=0, dtype=mstype.int64):
 
 def atleast_2d(inputs):
     r"""
-    Reshapes `inputs` as arrays with at least two dimensions.
-    Input tensor with two or more dimensions will be returned as is.
+    Reshapes Tensor in `inputs`, every Tensor has at least 2 dimension after this operation.
+
+    Scalar or 1-D Tensor is converted to 2-D Tensor, tensor with higher dimensions will be returned as it is.
 
     Args:
-        inputs (Union[tensor, List[tensor]]): one or more input tensors.
+        inputs (Union[Tensor, list[Tensor]]): One or more input tensors.
 
     Returns:
-        Tensor or list of tensors, each with ``a.ndim >= 2``.
+        Tensor or list[Tensor]. If returned a list, every element `a` in that list satisfies `a.ndim >= 2` .
 
     Raises:
-        TypeError: If the input is not a tensor or a list of tensors.
+        TypeError: If the `input` is not a tensor or a list of tensors.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -6287,19 +6285,21 @@ def cartesian_prod(*inputs):
 
 def atleast_3d(inputs):
     r"""
-    Reshapes `inputs` as arrays with at least three dimensions.
-    Input tensor with three or more dimensions will be returned as is.
+    Reshapes Tensor in `inputs`, every Tensor has at least 2 dimension after this operation.
+
+    Scalar, 1-D or 2-D Tensor is converted to 2-D Tensor,
+    tensor with higher dimensions will be returned as it is.
 
     Args:
-        inputs (Union[Tensor, List[Tensor]]): One or more input tensors.
+        inputs (Union[Tensor, list[Tensor]]): One or more input tensors.
 
     Returns:
-        Tensor or list of tensors, each with ``a.ndim >= 3``. For example,
-        a 1-D array of shape `(N,)` becomes a tensor of shape `(1, N, 1)`, and
-        a 2-D array of shape `(M, N)` becomes a tensor of shape `(M, N, 1)`.
+        Tensor or list[Tensor]. If returned a list, every element `a` in that list satisfies `a.ndim >= 3`.
+        For example, a 1-D Tensor of shape :math:`(N,)` becomes a Tensor of shape :math:`(1, N, 1)`, and
+        a 2-D Tensor of shape :math:`(M, N)` becomes a tensor of shape :math:`(M, N, 1)`.
 
     Raises:
-        TypeError: If the input is not a tensor or a list of tensors.
+        TypeError: If the `input` is not a tensor or a list of tensors.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -6384,7 +6384,8 @@ def vstack(inputs):
     Stacks tensors in sequence vertically.
 
     This is equivalent to concatenation along the first axis.
-    1-D tensors should firstly be reshaped to :math:`(1, N)`, and then be concatenated along the first axis.
+    1-D tensors :math:`(N)` should firstly be reshaped to :math:`(1, N)`,
+    and then be concatenated along the first axis.
 
     Args:
         inputs (Union(List[tensor], Tuple[tensor])): A sequence of 1-D or 2-D tensors.
@@ -6396,7 +6397,7 @@ def vstack(inputs):
         The output shape is similar to the output of `numpy.vstack()` function.
 
     Raises:
-        TypeError: If `inputs` is not list.
+        TypeError: If `inputs` is not list or tuple.
         ValueError: If `inputs` is empty.
 
     Supported Platforms:
@@ -6404,12 +6405,12 @@ def vstack(inputs):
 
     Examples:
         >>> import mindspore.numpy as np
-        >>> x1 = np.array([1, 2, 3])
-        >>> x2 = np.array([4, 5, 6])
+        >>> x1 = np.array([3, 1, 4])
+        >>> x2 = np.array([1, 5, 9])
         >>> out = ops.vstack([x1, x2])
         >>> print(out)
-        [[1 2 3]
-         [4 5 6]]
+        [[3 1 4]
+         [1 5 9]]
     """
     if not isinstance(inputs, (tuple, list)):
         msg = f"List or tuple of tensors are required, but got {type(inputs)}"
@@ -6439,20 +6440,24 @@ def vstack(inputs):
 
 def combinations(x, r=2, with_replacement=False):
     r"""
-    When `with_replacement` is set to `False`, the behavior is similar to python's
+    Returns all r-length subsequences of input Tensor.
+
+    When `with_replacement` is set to `False`, it works similar to Python's
     `itertools.combinations`, and when `with_replacement` is set to `True`,
     it behaves like `itertools.combinations_with_replacement`.
 
     Args:
         x (Tensor): One-dimensional tensors.
-        r (int, optional): Number of elements. Default: 2.
+        r (int, optional): Number of elements to perform combination. Default: 2.
         with_replacement (bool, optional): Allow duplication or not. Default: False.
 
     Returns:
-        Tensor, equivalent to resulting list.
+        Tensor, contains all possible combinations of elements sampled from input Tensor.
 
     Raises:
         TypeError: If `x` is not a tensor.
+        TypeError: If `x` is not an int.
+        TypeError: If `with_replacement` is not bool.
         ValueError: If `x` is not one-dimensional.
 
     Supported Platforms:
@@ -6620,13 +6625,11 @@ def copysign(x, other):
             "integer, float or Tensor is expected, but got " + f"{type(other)}"
         )
 
-    if not isinstance(x, Tensor):
+    if not isinstance(other, Tensor):
         other = _type_convert(Tensor, other)
     other = _broadcast_to_shape(other, P.Shape()(x))
 
     if _check_same_type(P.DType()(x), mstype.bool_):
-        raise TypeError("copysign does not accept dtype bool.")
-    if _check_same_type(P.DType()(other), mstype.bool_):
         raise TypeError("copysign does not accept dtype bool.")
 
     if _check_same_type(P.DType()(x), mstype.complex64):
@@ -6762,24 +6765,24 @@ def logsumexp(x, axis, keep_dims=False):
     return x_logsumexp + x_max
 
 
-def amin(x, axis=(), keep_dims=False):
+def amin(input, axis=None, keep_dims=False):
     r"""
-    Reduces all dimensions of a tensor by returning the minimum value in `x`, by default. And also can
-    reduce a dimension of `x` along specified `axis`.  `keep_dims` determines whether the dimensions of
+    Reduces all dimensions of a tensor by returning the minimum value in `input`, by default. And also can
+    reduce a dimension of `input` along specified `axis`. `keep_dims` determines whether the dimensions of
     output and input are the same.
 
     Args:
-        x (Tensor[Number]): The input tensor. The dtype of the tensor to be reduced is number.
-          :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should be less than 8.
-        axis (Union[int, tuple(int), list(int)]): The dimensions to reduce. Default: (), reduce all dimensions.
-          Only constant value is allowed. Assume the rank of `x` is r, and the value range is [-r,r)..
-        keep_dims (bool): If true, keep these reduced dimensions and the length is 1.
-                          If false, don't keep these dimensions. Default: False.
+        input (Tensor[Number]): The input tensor. The dtype of the tensor to be reduced is number.
+            :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should be less than 8.
+        axis (Union[int, tuple(int), list(int)]): The dimensions to reduce. Default: None, reduce all dimensions.
+            Only constant value is allowed. Assume the rank of `x` is r, and the value range is [-r,r)..
+        keep_dims (bool): If true, keep these reduced dimensions and the length is 1. If false, don't keep
+            these dimensions. Default: False.
 
     Returns:
         Tensor, has the same data type as input tensor.
 
-        - If `axis` is (), and `keep_dims` is False,
+        - If `axis` is None, and `keep_dims` is False,
           the output is a 0-D tensor representing the product of all elements in the input tensor.
         - If `axis` is int, set as 1, and `keep_dims` is False,
           the shape of output is :math:`(x_0, x_2, ..., x_R)`.
@@ -6787,7 +6790,7 @@ def amin(x, axis=(), keep_dims=False):
           the shape of output is :math:`(x_0, x_3, ..., x_R)`.
 
     Raises:
-        TypeError: If `x` is not a Tensor.
+        TypeError: If `input` is not a Tensor.
         TypeError: If `axis` is not one of the following: int, tuple or list.
         TypeError: If `keep_dims` is not a bool.
         ValueError: If `axis` is out of range.
@@ -6835,35 +6838,36 @@ def amin(x, axis=(), keep_dims=False):
           [8.]
           [9.]]]
     """
-    return _get_cache_prim(P.ReduceMin)(keep_dims)(x, axis)
+    if axis is None:
+        axis = ()
+    return _get_cache_prim(P.ReduceMin)(keep_dims)(input, axis)
 
 
-def amax(x, axis=(), keep_dims=False):
+def amax(input, axis=None, keep_dims=False):
     r"""
-    Reduces all dimensions of a tensor by returning the maximum value in `x`, by default. And also can
-    reduce a dimension of `x` along specified `axis`.  `keep_dims` determines whether the dimensions of
+    Reduces all dimensions of a tensor by returning the maximum value in `input`, by default. And also can
+    reduce a dimension of `input` along specified `axis`.  `keep_dims` determines whether the dimensions of
     output and input are the same.
 
     Args:
-        x (Tensor[Number]): The input tensor. The dtype of the tensor to be reduced is number.
-          :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should be less than 8.
-        axis (Union[int, tuple(int), list(int)]): The dimensions to reduce. Default: (), reduce all dimensions.
-          Only constant value is allowed. Assume the rank of `x` is r, and the value range is [-r,r).
-        keep_dims (bool): If true, keep these reduced dimensions and the length is 1.
-                          If false, don't keep these dimensions. Default: False.
+        input (Tensor[Number]): The input tensor. The dtype of the tensor to be reduced is number.
+            :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should be less than 8.
+        axis (Union[int, tuple(int), list(int)]): The dimensions to reduce. Default: None, reduce all dimensions.
+            Only constant value is allowed. Assume the rank of `x` is r, and the value range is [-r,r).
+        keep_dims (bool): If true, keep these reduced dimensions and the length is 1. If false, don't keep these
+            dimensions. Default: False.
 
     Returns:
         Tensor, has the same data type as input tensor.
 
-        - If `axis` is (), and `keep_dims` is False,
-          the output is a 0-D tensor representing the product of all elements in the input tensor.
-        - If `axis` is int, set as 1, and `keep_dims` is False,
-          the shape of output is :math:`(x_0, x_2, ..., x_R)`.
-        - If `axis` is tuple(int), set as (1, 2), and `keep_dims` is False,
-          the shape of output is :math:`(x_0, x_3, ..., x_R)`.
+        - If `axis` is None, and `keep_dims` is False, the output is a 0-D tensor representing the product of all
+            elements in the input tensor.
+        - If `axis` is int, set as 1, and `keep_dims` is False, the shape of output is :math:`(x_0, x_2, ..., x_R)`.
+        - If `axis` is tuple(int), set as (1, 2), and `keep_dims` is False, the shape of output is
+            :math:`(x_0, x_3, ..., x_R)`.
 
     Raises:
-        TypeError: If `x` is not a Tensor.
+        TypeError: If `input` is not a Tensor.
         TypeError: If `axis` is not one of the following: int, tuple or list.
         TypeError: If `keep_dims` is not a bool.
         ValueError: If `axis` is out of range.
@@ -6911,7 +6915,9 @@ def amax(x, axis=(), keep_dims=False):
           [8.]
           [9.]]]
     """
-    return _get_cache_prim(P.ReduceMax)(keep_dims)(x, axis)
+    if axis is None:
+        axis = ()
+    return _get_cache_prim(P.ReduceMax)(keep_dims)(input, axis)
 
 
 def mean(x, axis=(), keep_dims=False):
@@ -7090,11 +7096,11 @@ def normalize_axis_index(axis, ndim):
 
 
 def moveaxis(x, source, destination):
-    perm = [i for i in range(x.ndim)]
-    for s, d in zip(source, destination):
-        tmp = perm[s]
-        perm[s] = perm[d]
-        perm[d] = tmp
+    destination = tuple([normalize_axis_index(ax, x.ndim) for ax in destination])
+    source = tuple([normalize_axis_index(ax, x.ndim) for ax in source])
+    perm = [n for n in range(x.ndim) if n not in source]
+    for dest, src in sorted(zip(destination, source)):
+        perm.insert(dest, src)
     perm = tuple(perm)
     return ops.transpose(x, perm)
 
@@ -7180,6 +7186,9 @@ def norm(A, ord=None, dim=None, keepdim=False, *, dtype=None):
     `-2`                    smallest singular value          as below
     other `int` or `float`  -- not supported --              :math:`sum(abs(x)^{ord})^{(1 / ord)}`
     ====================== ================================ ==========================================
+
+    .. note::
+        Currently, complex numbers are not supported.
 
     Args:
         A (Tensor): Tensor of shape :math:`(*, n)` or :math:`(*, m, n)` where * is zero or more batch dimensions.
@@ -7287,23 +7296,36 @@ def norm(A, ord=None, dim=None, keepdim=False, *, dtype=None):
 
     if isinstance(ord, int):
         if len(dim) == 2:
+            row_axis, col_axis = dim
+            row_axis = normalize_axis_index(row_axis, ndim)
+            col_axis = normalize_axis_index(col_axis, ndim)
             if ord == 1:
-                return A.abs().sum(0).max()
-            if ord == -1:
-                return A.abs().sum(0).min()
-            if ord == 2:
-                return ops.svd(A, False, False).max(axis=-1)
-            if ord == -2:
-                return ops.svd(A, False, False).min(axis=-1)
-            raise ValueError(f"For norm, the ord {ord} are not support for matrices.")
+                if col_axis > row_axis:
+                    col_axis -= 1
+                ret = A.abs().sum(row_axis).max(axis=col_axis)
+            elif ord == -1:
+                if col_axis > row_axis:
+                    col_axis -= 1
+                ret = A.abs().sum(row_axis).min(axis=col_axis)
+            elif ord == 2:
+                ret = _multi_svd_norm(A, row_axis, col_axis, 'amax')
+            elif ord == -2:
+                ret = _multi_svd_norm(A, row_axis, col_axis, 'amin')
+            else:
+                raise ValueError(f"For norm, the ord {ord} are not support for matrices.")
+            if keepdim:
+                ret_shape = list(A.shape)
+                ret_shape[dim[0]] = 1
+                ret_shape[dim[1]] = 1
+                ret = ret.reshape(ret_shape)
+            return ret
         if len(dim) == 1:
             if ord == 0:
-                tmp = A != 0
-                return tmp.astype(mstype.float32).sum()
+                return (A != 0).astype(A.dtype).sum(axis=dim, keepdims=keepdim)
             if ord > 0:
                 _lp_norm = _get_cache_prim(ops.LpNorm)(dim, ord, keepdim)
                 return _lp_norm(A)
-            return ops.sum(ops.abs(A).pow(ord)).pow(1.0 / ord)
+            return ops.sum(ops.abs(A).pow(ord), dim=dim, keepdim=keepdim).pow(1.0 / ord)
     if len(dim) == 1:
         if ord == float('inf'):
             return ops.abs(A).max(dim, keepdim)
@@ -7324,8 +7346,6 @@ def norm(A, ord=None, dim=None, keepdim=False, *, dtype=None):
             ret **= ops.reciprocal(ord)
         else:
             ret **= 1 / ord
-        if ops.isnan(ret):
-            return ops.zeros_like(ret)
         return ret
     if len(dim) == 2:
         row_axis, col_axis = dim
@@ -7620,7 +7640,7 @@ def kaiser_window(window_length, periodic=True, beta=12.0):
     alpha = (window_length - 1) / 2.0
     w = np.i0(
         beta * np.sqrt(1 - ((n - alpha) / alpha) ** 2.0)
-    ) / np.i0(beta)
+    ) / np.i0(float(beta))
     out = Tensor(w[:-1]) if periodic else Tensor(w)
     return out
 
@@ -7628,45 +7648,69 @@ def kaiser_window(window_length, periodic=True, beta=12.0):
 def stft(x, n_fft, hop_length=None, win_length=None, window=None, center=True,
          pad_mode="REFLECT", normalized=False, onesided=None, return_complex=None):
     r"""
-    STFTs can be used as a way of quantifying the change
-    of a nonstationary signal’s frequency and phase content over time.
-    Ignoring the optional batch dimension, this method computes the following expression:
-    math:`X[\omega, m]=\sum_{k=0}^{\text {win_length-1 }}
-    \text { window }[k] \text { input }[m \times \text { hop_length }+
-    k] \exp \left(-j \frac{2 \pi \cdot \omega k}{\text { win_length }}\right)`
-    where m is the index of the sliding window, and
-    math:`\omegaω` is the frequency math:`0 \leq \omega < \text{n\_fft}0≤ω<n_fft`
+    STFT segments the signal into narrow time intervals and takes the Fourier transform
+    of each segment to quantify the change of a nonstationary signal's frequency
+    and phase content over time.
+
+    Ignoring the optional batch dimension, this operation computes the following expression:
+
+    .. math::
+
+        X[\omega, m]=\sum_{k=0}^{\text {win_length-1 }}
+        \text { window }[k] \text { input }[m \times \text { hop_length }+
+        k] \exp \left(-j \frac{2 \pi \cdot \omega k}{\text { win_length }}\right)
+
+    where :math:`m` is the index of the sliding window, and
+    :math:`ω` is the frequency in range :math:`0 \leq \omega < \text{n\_fft}0≤ω<n_fft`.
+
     Args:
-        x (Tensor): Time sequence of stft, must be either a 1-D time tensor or a 2-D tensor.
+        x (Tensor): Time sequences of stft, must be either a 1-D time tensor or a 2-D tensor.
         n_fft (int): The size of Fourier transform.
         hop_length (int, optional): The distance between neighboring sliding window
-            frames. Default: ``None`` (treated as equal to ``floor(n_fft / 4)``).
+            frames. Default: None(treated as equal to :math:`floor(n_fft / 4)`).
         win_length (int, optional): the size of window frame and STFT filter.
-            Default: ``None``  (treated as equal to :attr:`n_fft`).
-        window (Tensor, optional): the optional window function.
-            Default: ``None`` (treated as window of all :math:`1` s).
-        center (bool, optional): whether to pad :attr:`input` on both sides.
-            Default: ``True``.
-        pad_mode (string, optional): controls the padding method used when
-            :attr:`center` is ``True``. Default: ``"REFLECT"``.
+            Default: None(treated as equal to `n_fft`).
+        window (Tensor, optional): the optional window function, 1-D tensor of size `win_length`.
+            Default: None(treated as window of all :math:`1` s). If `win_length` < `n_fft`,
+            `window` will be padded on both sides with ones to length `n_fft` before it takes effect.
+        center (bool, optional): whether to pad `x` on both sides. Default: True.
+        pad_mode (str, optional): controls the padding method used when
+            `center` is True. Default: 'REFLECT'.
         normalized (bool, optional): controls whether to return the normalized STFT results
-             Default: ``False``.
+             Default: False.
         onesided (bool, optional): controls whether to return half of results to
             avoid redundancy for real inputs.
-            Default: ``True`` for real :attr:`input` and :attr:`window`, ``False`` otherwise.
+            Default: None. True for real `x` and `window`, False otherwise.
         return_complex (bool, optional): whether to return a complex tensor, or
             a real tensor with an extra last dimension for the real and
             imaginary components.
-            Default: ``True`` for complex :attr:`input` or :attr:`window`, ``False`` otherwise.
+            Default: None. True for complex `x` or `window`, False otherwise.
 
     Returns:
-        Tensor.
+        - **output** (Tensor) - A tensor containing the STFT result.
+            If `return_complex` is True, it returns a complex Tensor with shape :math:`(*, N, T)`.
+            If `return_complex` is False, it returns a real Tensor with shape :math:`(*, N, T, 2)`.
 
-        - **output** (Tensor) - A tensor containing the STFT result with shape described above.
+            `N` is size of Fourier transform, it depends on parameter `onesided`:
+            - If `onesided` is False, :math:`N = n_fft`.
+            - If `onesided` is True, :math:`N = n_fft // 2 + 1`.
+
+            `T` is the total number of frames used, calculated by this formula:
+            :math:`T = 1 + (len - n_fft) / hop_length`, where `len` depends on parameter `center`:
+            - If `center` is False, :math:`len = signal_length`.
+            - If `center` is True, :math:`len = signal_length + (n_fft // 2) * 2`.
+            where :math:`signal_length` is the signal length, it equals to :math:`x.shape[-1]`.
 
     Raises:
-        TypeError: If the x is not a tensor.
-        ValueError: If x arguments have values not specified above.
+        TypeError: If `x` is not a 1-D or 2-D tensor.
+        TypeError: If `window` is not a 1-D tensor.
+        TypeError: If any one of `center` , `normalized` , `onesided`
+            and `return_complex` is assigned a nonboolean value.
+        TypeError: If `pad_mode` is is assigned a value that is not string.
+        TypeError: If `n_fft` , `hop_length` or `hop_length` is not an int.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU``
 
     Examples:
         >>> import mindspore as ms
@@ -7726,7 +7770,7 @@ def _min(*args):
     return min(*args)
 
 
-@constexpr
+@_primexpr
 def _infer_shape_rem(shape1, shape2, ndim1, ndim2, transpose_b):
     """Infers the shape of the last two dimensions after performing matmul."""
     shape_rem = []
@@ -7741,7 +7785,7 @@ def _infer_shape_rem(shape1, shape2, ndim1, ndim2, transpose_b):
     return tuple(shape_rem)
 
 
-@constexpr
+@_primexpr
 def _check_matmul_shapes(shape1, shape2, prim_name=None):
     """Checks shape1 and shape2 are valid to perform matmul, and returns output shape after broadcasting."""
     shape_out = list()
@@ -7753,16 +7797,6 @@ def _check_matmul_shapes(shape1, shape2, prim_name=None):
         max_size = max(items)
         shape_out.append(max_size)
     return tuple(shape_out)
-
-
-@constexpr
-def _tile_size(shape, out_shape, ndim):
-    """Returns tile_size such that shape*tile_size = out_shape"""
-    size = [1] * ndim
-    for idx, (i, j) in enumerate(zip(shape, out_shape)):
-        if i != j:
-            size[idx] = j
-    return tuple(size)
 
 
 @_primexpr
@@ -7778,7 +7812,9 @@ def _expand(x, ndim):
 def _broadcast_to(x, shape_cur, shape_to, ndim_to):
     """Broadcasts x from shape_cur to shape_to."""
     tile_op = _get_cache_prim(P.Tile)()
-    size = _tile_size(shape_cur, shape_to, ndim_to)
+    tile_size_op = _get_cache_prim(TileSize)()
+    size = tile_size_op(shape_cur, shape_to, ndim_to)
+    F.stop_gradient(size)
     return tile_op(x, size)
 
 
@@ -7988,22 +8024,22 @@ def bmm(input_x, mat2):
 
 def quantile(x, q, axis=None, keepdims=False):
     r"""
-    Computes the q-th quantiles of all elements in the input tensor, doing a linear interpolation when the
-    q-th quantile lies between two data points.
+    Computes the q-th quantiles of all elements in `x`, when the
+    q-th quantile lies between two data points, a linear interpolation is implemented between them.
 
     Args:
         x (Tensor): The shape of tensor is :math:`(x_1, x_2, ..., x_R)`.
-                    Supported dtypes: float32, float64.
-        q (float or Tensor): A scalar or 1D tensor of quantile values in the range [0, 1].
-                            Supported dtypes: float32, float64.
-        axis (int): The dimension to reduce. Default: None. By default,
-                    axis is None resulting in the input tensor being flattened before computation.
-        keepdims (bool): Whether the output tensor has dim retained or not. Default: False.
+            Supported dtypes: float32, float64.
+        q (Union[float, Tensor]): A scalar or 1D tensor of quantile values in the range [0, 1].
+            Supported dtypes: float32, float64.
+        axis (int, optional): The dimension to reduce. By default, `axis` is None resulting in the
+            input tensor being flattened before computation. Default: None.
+        keepdims (bool, optional): Whether the output tensor has dim retained or not. Default: False.
 
     Returns:
-        Tensor, has the same dtype as the `input`.
+        Tensor, has the same dtype as the `x`.
 
-        Assume the input shape is :math:`(m, x_0, x_1, ..., x_i, ..., X_R)`, axis = :math:`i` and m is
+        Suppose the shape of `x` is :math:`(m, x_0, x_1, ..., x_i, ..., X_R)`, `axis` = :math:`i` and m is
         the element count of input `q`.
 
         - If `q` is scalar and `keepdims` is True, the shape of output is :math:`(x_0, x_1, ..., 1, ..., X_R)`.
@@ -8014,9 +8050,9 @@ def quantile(x, q, axis=None, keepdims=False):
     Raises:
         TypeError: If `x` is not a Tensor.
         TypeError: If `q` is not a Tensor or float.
-        TypeError: If dtype of `input` is not float32 or float64.
+        TypeError: If dtype of `x` is not float32 or float64.
         TypeError: If dtype of `q` is not float32 or float64.
-        TypeError: If dtype of `input` and the dtype of `q` is different.
+        TypeError: If dtype of `x` and the dtype of `q` is different.
         ValueError: If the `q` values not in the range [0, 1].
         ValueError: If the `axis` values out of range.
 
@@ -8042,25 +8078,25 @@ def quantile(x, q, axis=None, keepdims=False):
 
 def nanquantile(x, q, axis=None, keepdims=False):
     r"""
-    This is a variant of mindspore.ops.quantile() that 'ignores' NaN values,
-    computing the quantiles q as if NaN values in input did not exist.
-    If all values in a reduced row are NaN then the quantiles for that reduction will be NaN.
+    This operator is derived from mindspore.ops.quantile() that 'ignores' NaN values.
+    It computes quantiles as though the input has no NaN values. If all values in a
+    reduced dimension are NaN then the quantiles for that reduction will be NaN.
 
-    Refer to :func:`mindspore.ops.quantile` for more detail.
+    Refer to :func:`mindspore.ops.quantile` for more details.
 
     Args:
         x (Tensor): The shape of tensor is :math:`(x_1, x_2, ..., x_R)`.
-                    Supported dtypes: float32, float64.
-        q (float or Tensor): A scalar or 1D tensor of quantile values in the range [0, 1].
-                            Supported dtypes: float32, float64.
-        axis (int): The dimension to reduce. Default: None. By default,
-                    axis is None resulting in the input tensor being flattened before computation.
-        keepdims (bool): Whether the output tensor has dim retained or not. Default: False.
+            Supported dtypes: float32, float64.
+        q (Union[float, Tensor]): A scalar or 1D tensor of quantile values in the range [0, 1].
+            Supported dtypes: float32, float64.
+        axis (int, optional): The dimension to reduce. By default, `axis` is None resulting in the
+            input tensor being flattened before computation. Default: None.
+        keepdims (bool, optional): Whether the output tensor has dim retained or not. Default: False.
 
     Returns:
-        Tensor, has the same dtype as the `input`.
+        Tensor, has the same dtype as the `x`.
 
-        Assume the input shape is :math:`(m, x_0, x_1, ..., x_i, ..., X_R)`, axis = :math:`i` and m is
+        Suppose the shape of `x` is :math:`(m, x_0, x_1, ..., x_i, ..., X_R)`, `axis` = :math:`i` and m is
         the element count of input `q`.
 
         - If `q` is scalar and `keepdims` is True, the shape of output is :math:`(x_0, x_1, ..., 1, ..., X_R)`.
@@ -8071,10 +8107,10 @@ def nanquantile(x, q, axis=None, keepdims=False):
     Raises:
         TypeError: If `x` is not a Tensor.
         TypeError: If `q` is not a Tensor or float.
-        TypeError: If dtype of `input` is not float32 or float64.
+        TypeError: If dtype of `x` is not float32 or float64.
         TypeError: If dtype of `q` is not float32 or float64.
-        TypeError: If dtype of `input` and the dtype of `q` is different.
-        ValueError: If the `q` values not in the range [0, 1]
+        TypeError: If dtype of `x` and the dtype of `q` is different.
+        ValueError: If the `q` values not in the range [0, 1].
         ValueError: If the `axis` values out of range.
 
     Supported Platforms:
@@ -8543,34 +8579,34 @@ def kron(x, y):
     return result
 
 
-def all(x, axis=(), keep_dims=False):
+def all(input, axis=None, keep_dims=False):
     r"""
-    Reduces a dimension of `x` by the "logicalAND" of all elements in the dimension, by default. And also can
-    reduce a dimension of `x` along the axis. Determine whether the dimensions of the output and input are the same by
-    controlling `keep_dims`.
+    Reduces a dimension of `input` by the "logicalAND" of all elements in the dimension, by default. And also can
+    reduce a dimension of `input` along the axis. Determine whether the dimensions of the output and input are the same
+    by controlling `keep_dims`.
 
     Args:
-        x (Tensor[bool]): The input Tensor. The dtype of the Tensor is bool.
+        input (Tensor[bool]): The input Tensor. The dtype of the Tensor is bool.
             :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should be less than 8.
         axis (Union[int, tuple(int), list(int)], optional): The dimensions to reduce.
-            Only constant value is allowed. Supposed the rank of `x` is r,
-            axis must be in the range [-rank(x), rank(x)). Default: (), all dimensions are reduced.
+            Only constant value is allowed. Supposed the rank of `input` is r,
+            axis must be in the range [-rank(input), rank(input)). Default: None, all dimensions are reduced.
         keep_dims (bool, optional): If true, keep these reduced dimensions and the length is 1.
             If false, don't keep these dimensions. Default : False.
 
     Returns:
         Tensor, the dtype is bool.
 
-        - If axis is (), and keep_dims is False,
+        - If axis is None, and keep_dims is False,
           the output is a 0-D Tensor representing the "logical and" of all elements in the input Tensor.
         - If axis is int, set as 2, and keep_dims is False,
-          the shape of output is :math:`(x_1, x_3, ..., x_R)`.
+          the shape of output is :math:`(input_1, input_3, ..., input_R)`.
         - If axis is tuple(int), set as (2, 3), and keep_dims is False,
-          the shape of output is :math:`(x_1, x_4, ..., x_R)`.
+          the shape of output is :math:`(input_1, input_4, ..., input_R)`.
 
     Raises:
         TypeError: If `keep_dims` is not a bool.
-        TypeError: If `x` is not a Tensor.
+        TypeError: If `input` is not a Tensor.
         TypeError: If `axis` is not one of the following: int, tuple or list.
 
     Supported Platforms:
@@ -8593,38 +8629,39 @@ def all(x, axis=(), keep_dims=False):
         >>> print(output)
         [False True]
     """
+    if axis is None:
+        axis = ()
+    return _get_cache_prim(P.ReduceAll)(keep_dims)(input, axis)
 
-    return _get_cache_prim(P.ReduceAll)(keep_dims)(x, axis)
 
-
-def any(x, axis=(), keep_dims=False):
+def any(input, axis=None, keep_dims=False):
     r"""
-    Reduces a dimension of `x` by the "logical OR" of all elements in the dimension, by default. And also can
-    reduce a dimension of `x` along the axis. Determine whether the dimensions of the output and input are the same by
-    controlling `keep_dims`.
+    Reduces a dimension of `input` by the "logical OR" of all elements in the dimension, by default. And also can
+    reduce a dimension of `input` along the axis. Determine whether the dimensions of the output and input are the same
+    by controlling `keep_dims`.
 
     Args:
-        x (Tensor[bool]): The input Tensor. The dtype of the Tensor is bool.
+        input (Tensor[bool]): The input Tensor. The dtype of the Tensor is bool.
             :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should be less than 8.
         axis (Union[int, tuple(int), list(int)], optional): The dimensions to reduce.
-            Only constant value is allowed. Supposed the rank of `x` is r,
-            axis must be in the range [-rank(x), rank(x)). Default: (), all dimensions are reduced.
+            Only constant value is allowed. Supposed the rank of `input` is r,
+            axis must be in the range [-rank(input), rank(input)). Default: None, all dimensions are reduced.
         keep_dims (bool, optional): If true, keep these reduced dimensions and the length is 1.
             If false, don't keep these dimensions. Default : False.
 
     Returns:
         Tensor, the dtype is bool.
 
-        - If axis is (), and keep_dims is False,
+        - If axis is None, and keep_dims is False,
           the output is a 0-D Tensor representing the "logical or" of all elements in the input Tensor.
         - If axis is int, set as 2, and keep_dims is False,
-          the shape of output is :math:`(x_1, x_3, ..., x_R)`.
+          the shape of output is :math:`(input_1, input_3, ..., input_R)`.
         - If axis is tuple(int), set as (2, 3), and keep_dims is False,
-          the shape of output is :math:`(x_1, x_4, ..., x_R)`.
+          the shape of output is :math:`(input_1, input_4, ..., input_R)`.
 
     Raises:
         TypeError: If `keep_dims` is not a bool.
-        TypeError: If `x` is not a Tensor.
+        TypeError: If `input` is not a Tensor.
         TypeError: If `axis` is not one of the following: int, tuple or list.
 
     Supported Platforms:
@@ -8647,8 +8684,9 @@ def any(x, axis=(), keep_dims=False):
         >>> print(output)
         [True True]
     """
-
-    return _get_cache_prim(P.ReduceAny)(keep_dims)(x, axis)
+    if axis is None:
+        axis = ()
+    return _get_cache_prim(P.ReduceAny)(keep_dims)(input, axis)
 
 
 def remainder(x, y):
@@ -8677,7 +8715,7 @@ def remainder(x, y):
 
     Returns:
         Tensor, the shape is the same as the one after broadcasting,
-        and the data type is the one with higher precision or higher digits among the two inputs.
+        and the data type is the one with higher precision.
 
     Raises:
         TypeError: If neither `x` nor `y` is one of the following: Tensor, number, bool.
@@ -9138,11 +9176,11 @@ def _einsum_convert_num_to_char(num):
 
 def einsum(equation, *operands):
     r"""
-    Sums the product of the elements of the input Tensor along
-    dimensions specified notation based on the Einstein summation convention(Einsum).
+    According to the Einstein summation Convention (Einsum),
+    the product of the input tensor elements is summed along the specified dimension.
     You can use this operator to perform diagonal, reducesum, transpose, matmul, mul, inner product operations, etc.
 
-    Note::
+    Note:
         The sublist format is alse supported. For example, ops.einsum(op1, sublist1, op2, sublist2, ..., sublist_out).
         In this format, equation can be derived by the sublists which are made up of Python's Ellipsis and list of
         integers in [0, 52). Each operand is followed by a sublist and an output sublist is at the end.
@@ -9581,41 +9619,31 @@ def polygamma(a, x):
     .. math::
         \psi^{(a)}(x) = \frac{d^{(a)}}{dx^{(a)}} \psi(x)
 
+    where \psi(x) is the digamma function.
+
     Args:
-        a (Tensor): the order of the polygamma function, types: int32, int64, the shape of a is 0.
-        x (Tensor): the tensor to compute the polygamma function.
+        a (Tensor): The order of the polygamma function.
+            Supported dtypes: int32, int64. The shape of `a` is :math:`()`.
+        x (Tensor): The tensor to compute the `a^{th}` derivative of the polygamma function with.
 
     Returns:
         Tensor, has the same dtype as `x`.
 
     Raises:
-        TypeError: If x is not a Tensor.
-        TypeError: If dtype of input x is not one of: float16, float32, float64.
-        TypeError: If dtype of input a is not one of: int32, int64.
-        TypeError: If shape of input a is not 0.
+        TypeError: If `x` is not a Tensor.
+        TypeError: If dtype of `x` is not one of: float16, float32, float64.
+        TypeError: If dtype of `a` is not one of: int32, int64.
+        TypeError: If shape of `a` is not :math:`()`.
 
     Supported Platforms:
         ``GPU`` ``CPU``
 
     Examples:
-        >>> x = Tensor(np.array([1.0, -0.5]), mindspore.float32)
+        >>> x = Tensor(np.array([3.14, -2.71]), mindspore.float64)
         >>> a = Tensor(np.array(1), mindspore.int64)
-        >>> polygamma = ops.Polygamma()
-        >>> output = polygamma(a, x)
+        >>> output = ops.polygamma(a, x)
         >>> print(output)
-        [1.644934 8.934802]
-        >>> a = Tensor(np.array(2), mindspore.int64)
-        >>> output = polygamma(a, x)
-        >>> print(output)
-        [-2.404114  -0.8287967]
-        >>> a = Tensor(np.array(3), mindspore.int64)
-        >>> output = polygamma(a, x)
-        >>> print(output)
-        [  6.4939404 193.40909  ]
-        >>> a = Tensor(np.array(4), mindspore.int64)
-        >>> output = polygamma(a, x)
-        >>> print(output)
-        [-24.886265   -3.4742498]
+        [ 0.3745, 15.4988]
     """
     polygamma_op = _get_cache_prim(P.Polygamma)()
     return polygamma_op(a, x)
@@ -9853,11 +9881,13 @@ def diag_embed(x, offset=0, dim1=-2, dim2=-1):
 
     Args:
         x (Tensor): Values to fill diagonal.
-        offset (int): Offset of the diagonal. :math:`offset=0` refers to the main diagonal. If :math:`offset>0`,
-            fill the diagonals that are `offset` units upward from the main diagonal. If :math:`offset<0`, fill the
-            diagonals that are `offset` units downward from the main diagonal. Default: 0.
-        dim1 (int): The first dimension in `x` with respect to which to fill diagonal. Default: -2.
-        dim2 (int): The second dimension in `x` with respect to which to fill diagonal. Default: -1.
+        offset (int, optional): Offset of the diagonal. :math:`offset=0` refers to the main diagonal. Default: 0.
+
+            - If :math:`offset>0`, fill the diagonals that are `offset` units upward from the main diagonal.
+            - If :math:`offset<0`, fill the diagonals that are `offset` units downward from the main diagonal.
+
+        dim1 (int, optional): The first dimension in `x` with respect to which to fill diagonal. Default: -2.
+        dim2 (int, optional): The second dimension in `x` with respect to which to fill diagonal. Default: -1.
 
     Returns:
         Tensor, has the same dtype as `x`, but the shape of output is one dimension higher than the `x`.
@@ -9866,9 +9896,8 @@ def diag_embed(x, offset=0, dim1=-2, dim2=-1):
         TypeError: If `x` is not a Tensor.
         TypeError: If dtype of `x` is not supported.
         TypeError: If `offset` is not an int.
-        TypeError: If `dim1` is not an int.
-        TypeError: If `dim2` is not an int.
-        ValueError: If the dimension of input is not 1-6D.
+        TypeError: If `dim1` or `dim2` is not an int.
+        ValueError: If the dimension of `x` is not 1D-6D.
         ValueError: If `dim1` is not in range of [-len(x.shape), len(x.shape)).
         ValueError: If `dim2` is not in range of [-len(x.shape), len(x.shape)).
         ValueError: If `dim1` and `dim2` are identical.
@@ -10167,8 +10196,6 @@ __all__ = [
     'is_complex',
     'log',
     'logdet',
-    'log_matrix_determinant',
-    'matrix_determinant',
     'det',
     'linspace',
     'logspace',
@@ -10313,5 +10340,16 @@ __all__ = [
     'matrix_exp',
     'matrix_power',
     'orgqr',
+    'diag_embed',
+    'fmax',
+    'fmin',
+    'inplace_index_add',
+    'lu_unpack',
+    'nanquantile',
+    'polar',
+    'polygamma',
+    'quantile',
+    'tril_indices',
+    'triu_indices'
 ]
 __all__.sort()

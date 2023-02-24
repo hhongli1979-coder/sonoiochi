@@ -42,7 +42,17 @@ void ClearDeviceAddress(const ValuePtr &value) {
   TensorValueToTensor(value, &tensors);
   for (auto tensor : tensors) {
     tensor->set_device_address(nullptr);
-    tensor->set_is_forward_output(false);
+  }
+}
+
+void ClearDeviceAddress(const ValuePtr &value, const std::vector<size_t> &tuple_indices) {
+  std::vector<tensor::TensorPtr> tensors;
+  TensorValueToTensor(value, &tensors);
+  for (auto i : tuple_indices) {
+    if (i < tensors.size()) {
+      tensors[i]->set_device_address(nullptr);
+      tensors[i]->set_is_forward_output(false);
+    }
   }
 }
 
@@ -107,8 +117,13 @@ AnfNodePtr GetNonTensorInput(const ValuePtr &v, const std::string &obj_id) {
   MS_EXCEPTION_IF_NULL(v);
   bool is_value_seq = v->isa<ValueSequence>();
   bool is_single_non_tensor = !is_value_seq && !PyNativeAlgo::Common::IsTensor(v);
-  bool is_seq_non_tensor = is_value_seq && !PyNativeAlgo::Common::IsTensor(v, true);
-  if (is_single_non_tensor || is_seq_non_tensor) {
+  bool mixed_tensor = true;
+  if (is_value_seq) {
+    const auto &v_seq = v->cast<ValueSequencePtr>();
+    mixed_tensor = std::any_of(v_seq->value().begin(), v_seq->value().end(),
+                               [](const ValuePtr &e) { return PyNativeAlgo::Common::IsTensor(e, true); });
+  }
+  if (is_single_non_tensor || !mixed_tensor) {
     auto node = NewValueNode(v);
     MS_LOG(DEBUG) << "Get input value node " << node->ToString() << ", id " << obj_id;
     node->set_abstract(PyNativeAlgo::Common::SetAbstractValueToAnyValue(v->ToAbstract()));
@@ -386,6 +401,18 @@ ForwardExecutorPtr GradExecutor::forward() const {
   return forward_executor;
 }
 
+void GradExecutor::Init() {
+  if (init_) {
+    return;
+  }
+#ifdef _MSC_VER
+  static WinBpropRegister reg;
+  reg.DoNothing();
+  MS_LOG(DEBUG) << "Do windows bprop expander register";
+#endif
+  init_ = true;
+}
+
 TopCellInfoPtr GradExecutor::PopHighOrderGraphStack() {
   if (high_order_stack_.empty()) {
     MS_LOG(EXCEPTION) << "Stack high_order_stack_ is empty";
@@ -477,6 +504,13 @@ void GradExecutor::InitResourceAndDfBuilder(const InputArgsInfoPtr &input_args_i
     } else if (input_args_info->is_high_order_top_cell) {
       MS_LOG(DEBUG) << "Nested grad graph existed in construct";
       MakeNewTopGraph(input_args_info);
+      // We need wait construct bprop task of outer top cell finish, if main thread run quickly, when it execute gradnet
+      // and clear async_executor queue, bprop task of outer top cell may not finish, it will cause not found cnode
+      // error.
+      {
+        py::gil_scoped_release gil_release;
+        async_executor_->Wait();
+      }
     }
   }
 
@@ -882,8 +916,11 @@ void GradExecutor::GradNetInner(const prim::GradOperationPtr &grad, const py::ob
   auto already_run_top_cell = already_run_top_cell_.at(top_cell()->already_run_cell_id());
   if (!already_run_top_cell->need_compile_graph()) {
     MS_LOG(DEBUG) << "No need compile graph";
-    // If no need compile, we can finish construct left bprop
-    async_executor_->Clear();
+    // If no need compile, we can clear construct bprop queue.
+    {
+      py::gil_scoped_release gil_release;
+      async_executor_->Clear();
+    }
     set_top_cell(already_run_top_cell);
     top_cell()->UpdateTopCellInfo(false, false, false);
     return;
@@ -1046,7 +1083,7 @@ void GradExecutor::CheckParamShapeAndType(const ParameterPtr &param_node, const 
     if (input_shape != ir_shape) {
       // Sens shape in ir graph is determined by graph output, so it can be dynamic shape; But input shape is
       // determined by user input, which could not be dynamic shape.
-      if (param_node->debug_info()->name() != "sens" || !input_abs->BuildShape()->IsDynamic()) {
+      if (param_node->debug_info()->name() != "sens" || !ir_abs->BuildShape()->IsDynamic()) {
         MS_EXCEPTION(ValueError) << "The shape should be " << ir_shape << ", but got " << input_shape << ", "
                                  << param_node->DebugString();
       }
@@ -1057,9 +1094,6 @@ void GradExecutor::CheckParamShapeAndType(const ParameterPtr &param_node, const 
       MS_EXCEPTION(TypeError) << "The dtype should be " << ir_dtype << ", but got " << input_dtype << ", "
                               << param_node->DebugString();
     }
-  }
-  if (param_node->debug_info()->name() == "sens" && ir_shape != input_shape) {
-    need_renormalize_ = true;
   }
 }
 
@@ -1111,7 +1145,7 @@ FuncGraphPtr GradExecutor::GetBpropGraph(const autograd::GradAttr &grad_attr, co
   need_renormalize_ = false;
   bprop_graph->set_flag(FUNC_GRAPH_FLAG_CORE, true);
   bprop_graph->set_flag(kFlagIsPynativeBpropGraph, true);
-  bprop_graph->set_flag(kFlagUseDynamicShapeProcess, top_cell()->use_dynamic_shape_process());
+  bprop_graph->set_flag(kFlagEnableRunGraphBySingleOp, top_cell()->use_dynamic_shape_process());
   bprop_graph->set_attr(kAttrFuncGraphCellId, MakeValue(top_input_args_info_->obj_id));
   return bprop_graph;
 }
@@ -1324,6 +1358,7 @@ void GradExecutor::SwitchTopCell() {
   // If inner graph compile graph, outer must be compile
   if (top_cell()->vm_compile()) {
     outer_top_cell->set_force_top_cell_compile(true);
+    outer_top_cell->set_use_dynamic_shape_process(top_cell()->use_dynamic_shape_process());
   }
   set_top_cell(outer_top_cell);
 }
@@ -1607,14 +1642,56 @@ void GradExecutor::SaveOutputNodeMap(const std::string &obj_id, const FrontendOp
   top_cell()->SetNodeMapInGraphInfoMap(obj_id, cnode);
 }
 
+bool GradExecutor::FreeUselessTensors(const CNodePtr &cnode, const ValuePtrList &inputs, const ValuePtr &output) const {
+  bool out_is_used = true;
+  const auto &unused_inputs = BpropExpander().GetUnusedInputs(cnode);
+  auto is_unused_index = [&unused_inputs](size_t i) {
+    return std::find(unused_inputs.begin(), unused_inputs.end(), i) != unused_inputs.end();
+  };
+  for (size_t i = 0; i < inputs.size(); i++) {
+    if (is_unused_index(i)) {
+      ClearDeviceAddress(inputs[i]);
+      MS_LOG(DEBUG) << "Clear device address for inputs[" << i << "] of " << cnode->fullname_with_scope();
+    }
+  }
+  if (is_unused_index(inputs.size())) {
+    ClearDeviceAddress(output);
+    out_is_used = false;
+    MS_LOG(DEBUG) << "Clear device address for the output of " << cnode->fullname_with_scope();
+  }
+
+  // special cases, manually free more inputs.
+  if (IsPrimitiveCNode(cnode, prim::kPrimBatchNorm)) {
+    // 1. BatchNorm is a multi-output node, it's out[0] and out[1] are not used.
+    ClearDeviceAddress(output, {kIndex0, kIndex1});
+    MS_LOG(DEBUG) << "Clear device address for output[0, 1] of " << cnode->fullname_with_scope();
+  } else if (IsOneOfPrimitiveCNode(cnode, {prim::kPrimMul, prim::kPrimMatMul, prim::kPrimConv2D})) {
+    // 2. For operators like Mul, the dx ONLY rely on y, and dy ONLY rely on x.
+    //    so if y is a valuenode, the dy is useless, we can free x in ahead.
+    if (cnode->input(kIndex1)->isa<ValueNode>()) {
+      ClearDeviceAddress(inputs[kIndex1]);
+      MS_LOG(DEBUG) << "Clear device address for inputs[1] of " << cnode->fullname_with_scope();
+    }
+    if (cnode->input(kIndex2)->isa<ValueNode>()) {
+      ClearDeviceAddress(inputs[kIndex0]);
+      MS_LOG(DEBUG) << "Clear device address for inputs[0] of " << cnode->fullname_with_scope();
+    }
+  } else if (IsOneOfPrimitiveCNode(cnode, {prim::kPrimDiv, prim::kPrimRealDiv})) {
+    // 3. For operators like Div, the dy does not rely on output node, so if y is a valuenode, we can free output.
+    if (cnode->input(kIndex2)->isa<ValueNode>()) {
+      ClearDeviceAddress(output);
+      out_is_used = false;
+      MS_LOG(DEBUG) << "Clear device address for the output of " << cnode->fullname_with_scope();
+    }
+  }
+
+  return out_is_used;
+}
+
 // Run ad grad for curr op and connect grad graph with previous op
 void GradExecutor::DoOpGrad(const FrontendOpRunInfoPtr &op_run_info, const CNodePtr &cnode,
                             const ValuePtr &op_out) const {
   MS_EXCEPTION_IF_NULL(op_run_info);
-#ifdef _MSC_VER
-  static WinBpropRegister reg;
-  reg.DoNothing();
-#endif
   if (grad_is_running_ && !bprop_grad_stack_.top().second) {
     MS_LOG(DEBUG) << "Custom bprop, no need do op grad";
     return;
@@ -1625,23 +1702,12 @@ void GradExecutor::DoOpGrad(const FrontendOpRunInfoPtr &op_run_info, const CNode
                        std::back_inserter(cloned_op_args),
                        [](const ValuePtr &value) { return ShallowCopyTensorValue(value); });
   ValuePtr cloned_out = ShallowCopyTensorValue(op_out);
-  const auto &unused_inputs = BpropExpander().GetUnusedInputs(cnode);
-  auto is_unused_index = [&unused_inputs](size_t i) {
-    return std::find(unused_inputs.begin(), unused_inputs.end(), i) != unused_inputs.end();
-  };
-  for (size_t i = 0; i < cloned_op_args.size(); i++) {
-    if (is_unused_index(i)) {
-      ClearDeviceAddress(cloned_op_args[i]);
-    }
-  }
-  if (is_unused_index(cloned_op_args.size())) {
-    ClearDeviceAddress(cloned_out);
-  }
+  bool out_is_used = FreeUselessTensors(cnode, cloned_op_args, cloned_out);
 
   auto grad_param = std::make_shared<autograd::GradParam>(cnode, cloned_op_args, cloned_out, nullptr,
                                                           !top_cell()->is_high_order_top_cell());
   grad_param->use_dynamic_shape_process = top_cell()->use_dynamic_shape_process();
-  grad_param->out_used_in_bporp_graph = !is_unused_index(cloned_op_args.size());
+  grad_param->out_used_in_bporp_graph = out_is_used;
   auto auto_grad_cell_ptr = top_cell()->auto_grad_cell_ptr();
   if (!MsContext::GetInstance()->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_SYNCHRONIZE)) {
     AsyncGradPynativeOp(auto_grad_cell_ptr, grad_param);
@@ -1675,10 +1741,6 @@ void GradExecutor::AsyncUpdateOutputNodeOfTopCell(const AnfNodePtr &output_node,
 
 void GradExecutor::UpdateForwardTensorInfoInBpropGraph(const FrontendOpRunInfoPtr &op_run_info) const {
   MS_EXCEPTION_IF_NULL(op_run_info);
-  if (op_run_info->base_op_run_info.use_dynamic_shape_process) {
-    MS_LOG(DEBUG) << "Get dynamic shape process";
-    return;
-  }
   top_cell()->GetOpInfo(op_run_info);
   MS_LOG(DEBUG) << "Current op info: " << op_run_info->op_info;
 
@@ -1790,9 +1852,6 @@ void GradExecutor::UpdatePreTensorInfo(const tensor::TensorPtr &new_tensor,
 }
 
 void GradExecutor::SaveForwardTensorInfoInBpropGraph(const pipeline::ResourcePtr &resource) const {
-  if (top_cell()->use_dynamic_shape_process()) {
-    return;
-  }
   // Get all tensors id of forward op
   mindspore::HashSet<std::string> forward_op_tensor_id;
   const auto &op_info_with_tensor_id = top_cell()->op_info_with_tensor_id();
@@ -1820,10 +1879,12 @@ void GradExecutor::SaveForwardTensorInfoInBpropGraph(const pipeline::ResourcePtr
       continue;
     }
     tensor->set_is_forward_output(true);
-    top_cell()->set_tensor_id_with_tensor_object(tensor->id(), tensor);
-    MS_LOG(DEBUG) << "Save forward tensor " << tensor.get() << " id " << tensor->id()
-                  << " device address: " << tensor->device_address() << " shape and dtype "
-                  << tensor->GetShapeAndDataTypeInfo();
+    if (!top_cell()->use_dynamic_shape_process()) {
+      top_cell()->set_tensor_id_with_tensor_object(tensor->id(), tensor);
+      MS_LOG(DEBUG) << "Save forward tensor " << tensor.get() << " id " << tensor->id()
+                    << " device address: " << tensor->device_address() << " shape and dtype "
+                    << tensor->GetShapeAndDataTypeInfo();
+    }
   }
 }
 

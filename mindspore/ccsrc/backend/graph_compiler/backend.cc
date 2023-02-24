@@ -434,7 +434,12 @@ void GetControlOpInput(const std::shared_ptr<GraphCompiler> &graph_compiler, con
       if (value->isa<ValueSequence>()) {
         const auto &value_sequeue = value->cast<ValueSequencePtr>();
         MS_EXCEPTION_IF_NULL(value_sequeue);
-        back_index += value_sequeue->size();
+        if (std::all_of(value_sequeue->value().begin(), value_sequeue->value().end(),
+                        [](const ValuePtr &v) { return !v->isa<tensor::Tensor>(); })) {
+          ++back_index;
+        } else {
+          back_index += value_sequeue->size();
+        }
       } else {
         ++back_index;
       }
@@ -727,7 +732,7 @@ void MindRTBackend::RunGraphBySingleOp(const GraphCompilerInfo &graph_compiler_i
   auto &op_executor = runtime::OpExecutor::GetInstance();
   op_executor.Register([this]() { BatchBuildCallback(); });
 
-  MS_LOG(INFO) << "Start";
+  MS_LOG(DEBUG) << "Start";
   MS_EXCEPTION_IF_NULL(graph_compiler_);
   const auto &graphs = graph_compiler_info.graphs_;
   auto inputs = GetRunGraphInputs(graph_compiler_info, args);
@@ -756,7 +761,6 @@ void MindRTBackend::RunGraphBySingleOp(const GraphCompilerInfo &graph_compiler_i
                                                      parameter_index);
     }
 
-    bool use_dynamic_shape_process = root_graph_->has_flag(kFlagUseDynamicShapeProcess);
     py::gil_scoped_release release;
     for (const auto &kernel : graph->execution_order()) {
       MS_LOG(INFO) << "Split and run op " << kernel->fullname_with_scope();
@@ -768,7 +772,7 @@ void MindRTBackend::RunGraphBySingleOp(const GraphCompilerInfo &graph_compiler_i
                            &input_tensor_info, &op_outputs);
         // Execute remaining lazy tasks before PyNative hook exit.
         WaitTaskFinish();
-      } else if (use_dynamic_shape_process && common::AnfAlgo::HasNodeAttr(kAttrMsFunctionControl, kernel)) {
+      } else if (common::AnfAlgo::HasNodeAttr(kAttrMsFunctionControl, kernel)) {
         WaitTaskFinish();
         graph_compiler_->GetSingleOpInputTensors(kernel, op_output_map, parameter_index, inputs[graph_index],
                                                  &input_tensor_info);
@@ -784,15 +788,11 @@ void MindRTBackend::RunGraphBySingleOp(const GraphCompilerInfo &graph_compiler_i
         GraphInfo graph_info;
         graph_compiler_->GetSingleOpInputTensors(kernel, op_output_map, parameter_index, inputs[graph_index],
                                                  &input_tensor_info);
-        graph_compiler_->GetSingleOpRunInfoAndGraphInfo(kernel, input_tensor_info, use_dynamic_shape_process,
-                                                        &op_run_info, &graph_info, &graph_output_info);
-        if (use_dynamic_shape_process) {
-          op_run_info->op_prim = std::make_shared<Primitive>(*op_run_info->op_prim);
-          AnfAlgo::SetDynamicAttrToPrim(op_run_info->op_prim);
-          RunOpDynamic(op_run_info, &op_outputs);
-        } else {
-          RunOp(op_run_info, &op_outputs);
-        }
+        graph_compiler_->GetSingleOpRunInfoAndGraphInfo(kernel, input_tensor_info, true, &op_run_info, &graph_info,
+                                                        &graph_output_info);
+        op_run_info->op_prim = std::make_shared<Primitive>(*op_run_info->op_prim);
+        AnfAlgo::SetDynamicAttrToPrim(op_run_info->op_prim);
+        RunOpDynamic(op_run_info, &op_outputs);
       }
 
       graph_compiler_->UpdateRefCount(input_tensor_info.input_kernel, &cnode_ref_count, &op_output_map);
@@ -802,10 +802,7 @@ void MindRTBackend::RunGraphBySingleOp(const GraphCompilerInfo &graph_compiler_i
     }
     WaitTaskFinish();
   }
-  if (root_graph_->has_flag(kFlagUseDynamicShapeProcess)) {
-    ClearResource();
-  }
-  MS_LOG(INFO) << "End";
+  MS_LOG(DEBUG) << "End";
 }
 
 void MindRTBackend::RunGraphByCondition(const ActorInfo &actor_info, const GraphCompilerInfo &graph_compiler_info,
@@ -1101,7 +1098,7 @@ void MindRTBackend::RunOp(const session::BackendOpRunInfoPtr &op_run_info, Vecto
 void MindRTBackend::RunOpDynamic(const session::BackendOpRunInfoPtr &op_run_info, VectorRef *outputs) {
   MS_EXCEPTION_IF_NULL(op_run_info);
   MS_EXCEPTION_IF_NULL(graph_compiler_);
-  MS_LOG(INFO) << "Run Op " << op_run_info->base_op_run_info.op_name;
+  MS_LOG(DEBUG) << "Run Op " << op_run_info->base_op_run_info.op_name;
   // Get the device context.
   const auto &device_context =
     device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({device_name_, device_id_});

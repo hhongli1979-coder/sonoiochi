@@ -61,9 +61,7 @@
 #include "backend/common/pass/optimize_updatestate.h"
 #include "abstract/ops/primitive_infer_map.h"
 #include "common/graph_kernel/adapter/expander.h"
-#ifdef ENABLE_AKG
 #include "common/graph_kernel/value_graph_binder.h"
-#endif
 #include "plugin/device/cpu/kernel/cpu_kernel.h"
 
 namespace mindspore {
@@ -90,7 +88,7 @@ static thread_local bool cur_thread_device_inited{false};
 
 void GPUDeviceContext::Initialize() {
   if (initialized_) {
-    if (!device_res_manager_->BindDeviceToCurrentThread()) {
+    if (!device_res_manager_->BindDeviceToCurrentThread(false)) {
       MS_LOG(EXCEPTION) << "BindDeviceToCurrentThread failed.";
     }
     GPUMemoryAllocator::GetInstance().CheckMaxDeviceMemory();
@@ -222,7 +220,7 @@ void GPUDeviceContext::Destroy() {
 
 void *GPUDeviceResManager::AllocateMemory(size_t size) const {
   MS_EXCEPTION_IF_NULL(mem_manager_);
-  if (!BindDeviceToCurrentThread()) {
+  if (!BindDeviceToCurrentThread(false)) {
     return nullptr;
   }
   return mem_manager_->MallocMemFromMemPool(size, false);
@@ -247,7 +245,7 @@ bool GPUDeviceResManager::AllocateMemory(DeviceAddress *const &address) const {
     return false;
   }
 
-  if (!BindDeviceToCurrentThread()) {
+  if (!BindDeviceToCurrentThread(false)) {
     return false;
   }
   if (auto_mem_offload_ != nullptr) {
@@ -264,7 +262,7 @@ bool GPUDeviceResManager::AllocateMemory(DeviceAddress *const &address) const {
 }
 
 std::vector<void *> GPUDeviceResManager::AllocateContinuousMemory(const std::vector<size_t> &size_list) const {
-  if (!BindDeviceToCurrentThread()) {
+  if (!BindDeviceToCurrentThread(false)) {
     std::vector<void *> ptr_list;
     return ptr_list;
   }
@@ -424,6 +422,7 @@ void GPUKernelExecutor::FuseOperators(const KernelGraphPtr &graph) const {
     pm->AddPass(std::make_shared<opt::NeighborExchangeV2GradFusion>());
     pm->AddPass(std::make_shared<opt::BiasDropoutAddFusion>());
   }
+  pm->AddPass(std::make_shared<opt::DynamicSequenceOpsAdaptation>());
   optimizer->AddPassManager(pm);
   (void)optimizer->Optimize(graph);
   graph->SetExecOrderByDefault();
@@ -622,9 +621,7 @@ void GPUKernelExecutor::OptimizeGraph(const FuncGraphPtr &graph) const {
 
     // Graph kernel fusion optimization
     if (graphkernel::GraphKernelFlags::GetInstance().IsEnableGraphKernel()) {
-#if (defined(ENABLE_AKG) && !defined(_WIN32))
       graphkernel::GraphKernelOptimize(kernel_graph);
-#endif
       kernel_graph->SetExecOrderByDefault();
     }
 
@@ -659,16 +656,13 @@ void GPUKernelExecutor::SetOperatorInfo(const KernelGraphPtr &graph) const {
     mng = Manage(graph, true);
     graph->set_manager(mng);
   }
-#if (defined(ENABLE_AKG) && !defined(_WIN32))
   bool do_expand = false;
-#endif
   auto &node_list = graph->execution_order();
   for (auto &node : node_list) {
     const auto &failure_info = SetKernelInfoWithMsg(node);
     if (failure_info.first.empty()) {
       continue;
     }
-#if (defined(ENABLE_AKG) && !defined(_WIN32))
     auto f = [](const CNodePtr &n) {
       auto res = SetKernelInfoWithMsg(n);
       return res.first.empty();
@@ -683,17 +677,11 @@ void GPUKernelExecutor::SetOperatorInfo(const KernelGraphPtr &graph) const {
     auto expand_fg = GetCNodeFuncGraph(cnode);
     graphkernel::InlineExpandFuncGraph(cnode, expand_fg);
     do_expand = true;
-#else
-    HandleKernelSelectFailure(graph, node, failure_info);
-    continue;
-#endif
   }
-#if (defined(ENABLE_AKG) && !defined(_WIN32))
   if (do_expand) {
     graphkernel::BindValueToGraph().Run(graph);
     graph->SetExecOrderByDefault();
   }
-#endif
 }
 
 void GPUKernelExecutor::CreateKernel(const std::vector<CNodePtr> &nodes) const {
@@ -705,7 +693,7 @@ bool GPUKernelExecutor::LaunchKernel(const CNodePtr &kernel, const std::vector<A
                                      const std::vector<AddressPtr> &workspace, const std::vector<AddressPtr> &outputs,
                                      size_t stream_id) const {
   MS_EXCEPTION_IF_NULL(kernel);
-  if (!res_manager_->BindDeviceToCurrentThread()) {
+  if (!res_manager_->BindDeviceToCurrentThread(false)) {
     return false;
   }
   bool ret = true;
@@ -857,8 +845,8 @@ bool GPUDeviceResManager::LoadCollectiveCommLib() {
 #endif
 }
 
-bool GPUDeviceResManager::BindDeviceToCurrentThread() const {
-  if (cur_thread_device_inited) {
+bool GPUDeviceResManager::BindDeviceToCurrentThread(bool force_bind) const {
+  if (cur_thread_device_inited && !force_bind) {
     return true;
   }
 

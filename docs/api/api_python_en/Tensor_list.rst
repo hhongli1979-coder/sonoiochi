@@ -29,6 +29,7 @@
     mindspore.Tensor.abs
     mindspore.Tensor.absolute
     mindspore.Tensor.acos
+    mindspore.Tensor.acosh
     mindspore.Tensor.add
     mindspore.Tensor.addbmm
     mindspore.Tensor.addcdiv
@@ -178,7 +179,6 @@
     mindspore.Tensor.log10
     mindspore.Tensor.log1p
     mindspore.Tensor.log2
-    mindspore.Tensor.log_matrix_determinant
     mindspore.Tensor.logaddexp
     mindspore.Tensor.logaddexp2
     mindspore.Tensor.logdet
@@ -192,7 +192,6 @@
     mindspore.Tensor.lt
     mindspore.Tensor.masked_fill
     mindspore.Tensor.masked_select
-    mindspore.Tensor.matrix_determinant
     mindspore.Tensor.matrix_power
     mindspore.Tensor.max
     mindspore.Tensor.mean
@@ -205,6 +204,7 @@
     mindspore.Tensor.moveaxis
     mindspore.Tensor.msort
     mindspore.Tensor.mT
+    mindspore.Tensor.mul
     mindspore.Tensor.multiply
     mindspore.Tensor.nan_to_num
     mindspore.Tensor.nansum

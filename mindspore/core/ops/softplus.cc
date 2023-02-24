@@ -15,12 +15,23 @@
  */
 
 #include "ops/softplus.h"
+
 #include <memory>
 #include <set>
-#include "ops/op_utils.h"
+#include <vector>
+
 #include "utils/check_convert_utils.h"
-#include "utils/tensor_construct_utils.h"
 #include "abstract/ops/primitive_infer_map.h"
+#include "abstract/abstract_value.h"
+#include "abstract/ops/op_infer.h"
+#include "base/base.h"
+#include "ir/anf.h"
+#include "ir/dtype/number.h"
+#include "ir/primitive.h"
+#include "ops/core_ops.h"
+#include "ops/primitive_c.h"
+#include "utils/convert_utils_base.h"
+#include "utils/log_adapter.h"
 #include "mindapi/src/helper.h"
 
 namespace mindspore {
@@ -44,7 +55,7 @@ class SoftplusInfer : public abstract::OpInferBase {
     // check
     (void)CheckAndConvertUtils::CheckInteger("input numbers", SizeToLong(input_args.size()), kEqual, 1, prim_name);
     MS_EXCEPTION_IF_NULL(input_args[0]);
-    std::set<TypePtr> valid_index_types = {kFloat16, kFloat32};
+    std::set<TypePtr> valid_index_types = {kFloat16, kFloat32, kFloat64};
     auto x_type = input_args[0]->BuildType();
     (void)CheckAndConvertUtils::CheckTensorTypeValid("x", x_type, valid_index_types, prim_name);
     return x_type;

@@ -14,15 +14,31 @@
  * limitations under the License.
  */
 
-#include <string>
 #include <algorithm>
 #include <memory>
-#include <set>
 #include <vector>
+#include <iterator>
+
 #include "ops/op_utils.h"
 #include "ops/grad/resize_nearest_neighbor_grad.h"
 #include "utils/check_convert_utils.h"
 #include "abstract/ops/primitive_infer_map.h"
+#include "abstract/abstract_value.h"
+#include "abstract/dshape.h"
+#include "abstract/ops/op_infer.h"
+#include "abstract/utils.h"
+#include "base/base.h"
+#include "ir/anf.h"
+#include "ir/primitive.h"
+#include "ir/tensor.h"
+#include "ir/value.h"
+#include "mindapi/base/shared_ptr.h"
+#include "mindapi/ir/value.h"
+#include "ops/core_ops.h"
+#include "ops/op_name.h"
+#include "ops/primitive_c.h"
+#include "utils/convert_utils_base.h"
+#include "utils/log_adapter.h"
 #include "mindapi/src/helper.h"
 
 namespace mindspore {
@@ -46,14 +62,9 @@ abstract::ShapePtr ResizeNearestNeighborGradInferShape(const PrimitivePtr &primi
 
   std::vector<int64_t> size_v;
   if (size_ptr->isa<tensor::Tensor>()) {
-    auto size_tensor = size_ptr->cast<tensor::TensorPtr>();
-    MS_EXCEPTION_IF_NULL(size_tensor);
-    size_t data_size = size_tensor->DataSize();
-    auto tensor_data = reinterpret_cast<int64_t *>(size_tensor->data_c());
-    MS_EXCEPTION_IF_NULL(tensor_data);
-    for (size_t i = 0; i < data_size; ++i) {
-      size_v.push_back(static_cast<int64_t>(*tensor_data));
-      ++tensor_data;
+    auto tensor_data = CheckAndConvertUtils::CheckTensorIntValue("input[size]", size_ptr, prim_name);
+    for (auto iter = tensor_data.begin(); iter != tensor_data.end(); ++iter) {
+      size_v.push_back(static_cast<int64_t>(*iter));
     }
   } else if (size_ptr->isa<ValueTuple>() && IsValueKnown(size_ptr)) {
     std::vector<ValuePtr> size_vec = size_ptr->cast<ValueTuplePtr>()->value();

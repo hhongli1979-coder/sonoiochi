@@ -15,10 +15,25 @@
  */
 
 #include "ops/inplace_index_add.h"
-#include <algorithm>
-#include "ops/op_utils.h"
+
+#include <memory>
+#include <set>
+
 #include "abstract/ops/primitive_infer_map.h"
 #include "utils/check_convert_utils.h"
+#include "abstract/abstract_value.h"
+#include "abstract/dshape.h"
+#include "abstract/ops/op_infer.h"
+#include "abstract/utils.h"
+#include "base/base.h"
+#include "ir/anf.h"
+#include "ir/dtype/number.h"
+#include "ir/primitive.h"
+#include "ops/core_ops.h"
+#include "ops/op_name.h"
+#include "ops/primitive_c.h"
+#include "utils/convert_utils_base.h"
+#include "utils/log_adapter.h"
 #include "mindapi/src/helper.h"
 
 namespace mindspore {
@@ -49,9 +64,11 @@ abstract::ShapePtr InplaceIndexAddInferShape(const PrimitivePtr &primitive,
   auto indices_shape = indices_shape_ptr->shape();
   auto indices_rank = SizeToLong(indices_shape.size());
   (void)CheckAndConvertUtils::CheckInteger("indices size", indices_rank, kEqual, 1, prim_name);
-  size_t axis_rank = LongToSize(axis);
+  size_t axis_rank = 0;
   if (axis < 0) {
     axis_rank = axis + var_rank;
+  } else {
+    axis_rank = LongToSize(axis);
   }
   if (updates_is_dynamic) {
     return var_shape_ptr;

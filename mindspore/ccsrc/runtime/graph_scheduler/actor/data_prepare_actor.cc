@@ -351,9 +351,12 @@ void DataPrepareActor::UpdateDynamicShape(const AnfNodePtr &input_node, const Te
   // If the shape of the tensor exists and is a tuple shape, it means that the tensor is a tuple type, and it needs
   // to be restored the shape to tuple type when infer shape.
   if (input_tensor->base_shape_ptr() != nullptr && input_tensor->base_shape_ptr()->isa<abstract::SequenceShape>()) {
+    MS_LOG(DEBUG) << "trans to scalar abs for node:" << input_node->fullname_with_scope()
+                  << " shape:" << input_tensor->base_shape_ptr()->ToString()
+                  << " abs:" << (input_node->abstract() == nullptr ? "nullptr" : input_node->abstract()->ToString());
     shapes = BaseShapeToShapeVector(input_tensor->base_shape_ptr());
     types = std::vector(shapes.size(), input_tensor->data_type());
-    common::AnfAlgo::SetScalarTupleOutputInferType(types, input_node);
+    common::AnfAlgo::SetScalarTupleOutputInferType(types, shapes, input_node);
     return;
   }
   // In runtime, the dynamic len tag should be removed.
@@ -377,8 +380,11 @@ void DataPrepareActor::UpdateDeviceAddressForDataNode(const AnfNodePtr &input_no
         kOpFormat_DEFAULT, kOpFormat_ND, kOpFormat_NCHW, kOpFormat_NHWC, kOpFormat_HWCN,
       };
       if (kNormalFormat.find(device_format) != kNormalFormat.end()) {
+        MS_LOG(DEBUG) << "Set device address:" << device_address << " size from:" << device_address->GetSize()
+                      << " to:" << tensor_data_size;
         device_address->SetSize(tensor_data_size);
       } else {
+        MS_LOG(DEBUG) << "Update data node device address size";
         // Size of 5D format device_address is larger than tensor_data_size.
         UpdateDataNodeDeviceAddressSize(input_node, input_tensor, device_address);
       }
@@ -538,8 +544,12 @@ void DataPrepareActor::PrepareDataForDeviceTensorStore(const std::vector<std::ve
     MS_EXCEPTION_IF_NULL(graph);
     // Prepare the data of device tensor store(value nodes of graph).
     for (const auto &value_node : graph->graph_value_nodes()) {
+      MS_EXCEPTION_IF_NULL(value_node);
       if (AnfAlgo::OutputAddrExist(value_node, 0)) {
         const auto &front_node = AnfAlgo::FetchFrontNodeByBackendNode(value_node, *graph);
+        MS_LOG(DEBUG) << "Prepare data for value node:" << value_node->fullname_with_scope()
+                      << ", debug name:" << value_node->DebugString()
+                      << ", front node:" << front_node->fullname_with_scope();
         PrepareDataForValueNode(value_node, front_node, device_context, context);
       }
     }
@@ -766,8 +776,10 @@ void DataPrepareActor::CopyDataFromDeviceTensorStore(const AnfNodePtr &front_nod
   MS_EXCEPTION_IF_NULL(device_context);
   MS_EXCEPTION_IF_NULL(context);
   const auto &device_tensors = DeviceTensorStore::GetInstance().Fetch(front_node.get());
-  if (device_tensors.size() > 1) {
-    auto another_device_tensor = (device_tensors[0] == host_tensor_address) ? device_tensors[1] : device_tensors[0];
+  for (auto &another_device_tensor : device_tensors) {
+    if (another_device_tensor == host_tensor_address) {
+      continue;
+    }
     MS_EXCEPTION_IF_NULL(another_device_tensor);
     auto another_device_name = device::GetDeviceNameByType(another_device_tensor->GetDeviceType());
     const auto &another_device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(

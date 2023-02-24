@@ -1,5 +1,5 @@
 /**
- * Copyright 2022 Huawei Technologies Co., Ltd
+ * Copyright 2022-2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -33,8 +33,12 @@ NodePtrList CompareBpropExpander(const BpropIRBuilder *ib) {
 
 NodePtrList AddnGradFunc(const BpropIRBuilder *ib) {
   auto dout = ib->GetInput(kIndex2);
-  auto n = LongToSize(ib->GetAttr<int64_t>("n"));
-  NodePtrList result(n, dout);
+  auto x_abs = ib->GetInput(kIndex0)->get()->abstract();
+  auto x_len = x_abs->cast<abstract::AbstractSequencePtr>()->elements().size();
+  NodePtrList result(x_len, dout);
+  if (x_abs->isa<abstract::AbstractList>()) {
+    return {ib->MakeList(result)};
+  }
   return {ib->MakeTuple(result)};
 }
 
@@ -74,20 +78,15 @@ REG_BPROP_BUILDER("MatMul").SetUnusedInputs({i2}).SetBody(BODYFUNC(ib) {
   auto dout = ib->GetInput(kIndex3);
   NodePtr dx;
   NodePtr dw;
-  auto x_dtype_id = ib->GetDtypeId(x);
-  if (x_dtype_id == kNumberTypeComplex64 || x_dtype_id == kNumberTypeComplex128) {
-    MS_EXCEPTION(TypeError) << "For 'MatMul', gradient not support for complex type currently.";
+  if (ta) {
+    dx = ib->MatMul(w, dout, (ta && tb), (ta || (!tb)));
   } else {
-    if (ta) {
-      dx = ib->MatMul(w, dout, (ta && tb), (ta || (!tb)));
-    } else {
-      dx = ib->MatMul(dout, w, (ta && tb), (ta || (!tb)));
-    }
-    if (tb) {
-      dw = ib->MatMul(dout, x, ((!ta) || tb), (ta && tb));
-    } else {
-      dw = ib->MatMul(x, dout, ((!ta) || tb), (ta && tb));
-    }
+    dx = ib->MatMul(dout, w, (ta && tb), (ta || (!tb)));
+  }
+  if (tb) {
+    dw = ib->MatMul(dout, x, ((!ta) || tb), (ta && tb));
+  } else {
+    dw = ib->MatMul(x, dout, ((!ta) || tb), (ta && tb));
   }
   return {dx, dw};
 });
@@ -936,7 +935,7 @@ REG_BPROP_BUILDER("ReduceSum").SetUnusedInputs({i0, i2}).SetBody(BODYFUNC(ib) {
   auto x = ib->GetInput(kIndex0);
   auto axis = ib->GetInput(kIndex1);
   auto dout = ib->GetInput(kIndex3);
-  auto dx = SumGrad(ib, x, GetIntList(axis), dout);
+  auto dx = SumGrad(ib, x, axis, dout);
   return {dx, ib->ZerosLike(axis)};
 });
 
@@ -959,8 +958,13 @@ REG_BPROP_BUILDER("ReduceProd").SetUnusedInputs({i2}).SetBody(BODYFUNC(ib) {
                         {{"exclusive", MakeValue(true)}, {"reverse", MakeValue(true)}});
   auto y = ib->Reshape(ib->Mul(left, right), permuted_shape);
   auto out = ib->Mul(ib->Transpose(y, InvertPermutation(perm)), grad);
-  auto dx = ib->Reshape(out, input_shape);
-  return {dx, ib->ZerosLike(axis)};
+  auto x_dtype_id = ib->GetDtypeId(x);
+  if (x_dtype_id == kNumberTypeComplex64 || x_dtype_id == kNumberTypeComplex128) {
+    MS_EXCEPTION(TypeError) << "For 'ReduceProd', gradient not support for complex type currently.";
+  } else {
+    auto dx = ib->Reshape(out, input_shape);
+    return {dx, ib->ZerosLike(axis)};
+  }
 });
 
 REG_BPROP_BUILDER("ReduceMax").SetBody(BODYFUNC(ib) {
@@ -968,8 +972,13 @@ REG_BPROP_BUILDER("ReduceMax").SetBody(BODYFUNC(ib) {
   auto axis = ib->GetInput(kIndex1);
   auto out = ib->GetInput(kIndex2);
   auto dout = ib->GetInput(kIndex3);
-  auto dx = MinOrMaxGrad(ib, x, GetIntList(axis), out, dout);
-  return {dx, ib->ZerosLike(axis)};
+  auto x_dtype_id = ib->GetDtypeId(x);
+  if (x_dtype_id == kNumberTypeComplex64 || x_dtype_id == kNumberTypeComplex128) {
+    MS_EXCEPTION(TypeError) << "For 'ReduceMax', gradient not support for complex type currently.";
+  } else {
+    auto dx = MinOrMaxGrad(ib, x, GetIntList(axis), out, dout);
+    return {dx, ib->ZerosLike(axis)};
+  }
 });
 
 REG_BPROP_BUILDER("ReduceMin").SetBody(BODYFUNC(ib) {
@@ -977,8 +986,13 @@ REG_BPROP_BUILDER("ReduceMin").SetBody(BODYFUNC(ib) {
   auto axis = ib->GetInput(kIndex1);
   auto out = ib->GetInput(kIndex2);
   auto dout = ib->GetInput(kIndex3);
-  auto dx = MinOrMaxGrad(ib, x, GetIntList(axis), out, dout);
-  return {dx, ib->ZerosLike(axis)};
+  auto x_dtype_id = ib->GetDtypeId(x);
+  if (x_dtype_id == kNumberTypeComplex64 || x_dtype_id == kNumberTypeComplex128) {
+    MS_EXCEPTION(TypeError) << "For 'ReduceMin', gradient not support for complex type currently.";
+  } else {
+    auto dx = MinOrMaxGrad(ib, x, GetIntList(axis), out, dout);
+    return {dx, ib->ZerosLike(axis)};
+  }
 });
 
 REG_BPROP_BUILDER("ReduceMean").SetUnusedInputs({i0, i2}).SetBody(BODYFUNC(ib) {
@@ -986,7 +1000,7 @@ REG_BPROP_BUILDER("ReduceMean").SetUnusedInputs({i0, i2}).SetBody(BODYFUNC(ib) {
   auto axis = ib->GetInput(kIndex1);
   auto out = ib->GetInput(kIndex2);
   auto dout = ib->GetInput(kIndex3);
-  auto grad = SumGrad(ib, x, GetIntList(axis), dout);
+  auto grad = SumGrad(ib, x, axis, dout);
   auto shape_x = ib->GetShape(x);
   auto shape_out = ib->GetShape(out);
   auto getSize = [](const ShapeVector shape) {
@@ -1001,8 +1015,13 @@ REG_BPROP_BUILDER("ReduceMean").SetUnusedInputs({i0, i2}).SetBody(BODYFUNC(ib) {
     MS_EXCEPTION(ValueError) << "out shape size can not be 0";
   }
   auto div_shape = getSize(shape_x) / shape_out_sz;
-  auto dx = ib->RealDiv(grad, ib->Tensor(div_shape, ib->GetDtype(grad)));
-  return {dx, ib->ZerosLike(axis)};
+  auto x_dtype_id = ib->GetDtypeId(x);
+  if (x_dtype_id == kNumberTypeComplex64 || x_dtype_id == kNumberTypeComplex128) {
+    MS_EXCEPTION(TypeError) << "For 'ReduceMean', gradient not support for complex type currently.";
+  } else {
+    auto dx = ib->RealDiv(grad, ib->Tensor(div_shape, ib->GetDtype(grad)));
+    return {dx, ib->ZerosLike(axis)};
+  }
 });
 
 REG_BPROP_BUILDER("ArgMaxWithValue").SetBody(BODYFUNC(ib) {
@@ -1314,6 +1333,17 @@ REG_BPROP_BUILDER("Lerp").SetUnusedInputs({i3}).SetBody(BODYFUNC(ib) {
     auto val = GetValue<float>(v);
     sub_w = ib->Tensor(1.0 - val, dout_type);
     mul_w = ib->Tensor(val, dout_type);
+  } else if (weight->isa<Parameter>()) {
+    auto v = weight->get()->abstract()->BuildValue();
+    MS_EXCEPTION_IF_NULL(v);
+    if (v->isa<Scalar>()) {
+      auto val = GetValue<float>(v);
+      sub_w = ib->Tensor(1.0 - val, dout_type);
+      mul_w = ib->Tensor(val, dout_type);
+    } else {
+      sub_w = ib->Sub(ib->Tensor(1.0, ib->GetDtype(weight)), weight);
+      mul_w = weight;
+    }
   } else {
     sub_w = ib->Sub(ib->Tensor(1.0, ib->GetDtype(weight)), weight);
     mul_w = weight;
@@ -1545,12 +1575,14 @@ REG_BPROP_BUILDER("LpNorm").SetBody(BODYFUNC(ib) {
     auto input_x_abs = ib->Emit("Abs", {input_x});
     auto input_scaled = ib->Mul(ib->Pow(input_x_abs, ib->Tensor(p - 2, ib->GetDtype(input_x_abs))), input_x);
     auto scale_v = ib->RealDiv(dout, ib->Pow(out, ib->Tensor(p - 1, ib->GetDtype(out))));
-    return {ib->Mul(input_scaled, scale_v)};
+    auto equal_zero = ib->Equal(input_scaled, ib->Tensor(0, ib->GetDtype(input_scaled)));
+    return {ib->Select(equal_zero, ib->Fill(0.0, ib->GetShape(input_scaled), ib->GetDtype(input_scaled)->type_id()),
+                       ib->Mul(input_scaled, scale_v))};
   }
 });
 
 REG_BPROP_BUILDER("Renorm").SetUnusedInputs({i1}).SetBody(BODYFUNC(ib) {
-  auto p = FloatToInt(GetValue<float>(ib->GetAttr("p")));
+  auto p = GetValue<float>(ib->GetAttr("p"));
   float ext = 1e-07;
   auto dim = GetIntList(ib->GetAttr("dim"))[0];
   auto max_norm = GetValue<float>(ib->GetAttr("maxnorm"));
@@ -1567,7 +1599,7 @@ REG_BPROP_BUILDER("Renorm").SetUnusedInputs({i1}).SetBody(BODYFUNC(ib) {
   auto norm = ib->Emit("LpNorm", {input_x},
                        {{"keep_dims", MakeValue(true)},
                         {"axis", MakeValue(dims)},
-                        {"p", MakeValue(p)},
+                        {"p", MakeValue<int64_t>(p)},
                         {"epsilon", MakeValue<float>(1e-12)}});
   norm = ib->Emit("BroadcastTo", {norm}, {{"shape", MakeValue(shape)}});
   auto grad_out = ib->Mul(input_x, dout);

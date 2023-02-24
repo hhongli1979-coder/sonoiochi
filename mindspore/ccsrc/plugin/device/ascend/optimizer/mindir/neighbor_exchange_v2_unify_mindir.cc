@@ -19,10 +19,8 @@
 #include <vector>
 #include <string>
 #include <utility>
-#include "backend/common/session/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 #include "include/common/utils/utils.h"
-#include "plugin/device/ascend/hal/hccl_adapter/hccl_adapter.h"
 #include "backend/common/optimizer/helper.h"
 #include "utils/trace_base.h"
 #include "frontend/parallel/ops_info/ops_utils.h"
@@ -837,7 +835,7 @@ CNodePtr NeighborExchangeV2GradUnifyMindIR::CreateSplitGradNodes(const FuncGraph
   auto centerx = GetCenter(graph, neighbor_exchange_v2_grad, split_nodes, split_num, send_rank_ids);
   auto centerx_dtype = common::AnfAlgo::GetOutputInferDataType(centerx, 0UL);
   auto centerx_shape = common::AnfAlgo::GetOutputInferShape(centerx, 0UL);
-  auto base_shape = common::AnfAlgo::GetOutputDetailShape(centerx, 0UL);
+  auto base_shape = AnfAlgo::GetOutputDetailShape(centerx, 0UL);
   // empty
   int64_t all_to_all_output_num =
     std::count_if(recv_rank_ids.begin(), recv_rank_ids.end(), [](int64_t ids) { return ids != kInvalidId; });

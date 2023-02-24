@@ -27,7 +27,9 @@
 #include "src/litert/pack_weight_manager.h"
 #include "src/extendrt/numa_adapter.h"
 #include "src/common/common.h"
+#if defined(PARALLEL_INFERENCE) && defined(ENABLE_MINDRT)
 #include "thread/parallel_thread_pool_manager.h"
+#endif
 #include "src/common/config_file.h"
 namespace mindspore {
 namespace {
@@ -424,7 +426,6 @@ Status ModelPool::SetWorkersNumaId(std::vector<int> *numa_node_id) {
 std::shared_ptr<Context> ModelPool::CopyContext(const std::shared_ptr<Context> &context) {
   auto new_context = std::make_shared<Context>();
   new_context->SetThreadNum(context->GetThreadNum());
-  new_context->SetEnableParallel(context->GetEnableParallel());
   new_context->SetInterOpParallelNum(context->GetInterOpParallelNum());
   new_context->SetThreadAffinity(context->GetThreadAffinityMode());
   new_context->SetThreadAffinity(context->GetThreadAffinityCoreList());
@@ -1117,6 +1118,10 @@ ModelPool::~ModelPool() {
   }
   if (allocator_ != nullptr && graph_buf_ != nullptr) {
     allocator_->Free(graph_buf_);
+    graph_buf_ = nullptr;
+  }
+  if (allocator_ == nullptr && graph_buf_ != nullptr) {
+    delete[] graph_buf_;
     graph_buf_ = nullptr;
   }
   MS_LOG(INFO) << "delete model worker.";

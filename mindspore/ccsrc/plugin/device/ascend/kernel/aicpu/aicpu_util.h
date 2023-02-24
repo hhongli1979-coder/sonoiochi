@@ -46,6 +46,7 @@ constexpr auto kShapes = "shapes";
 constexpr auto kTypes = "types";
 constexpr auto kQueueName = "queue_name";
 constexpr auto kNameRangeV2 = "RangeV2";
+constexpr auto kSparseTensorDenseMatmul = "SparseTensorDenseMatmul";
 constexpr auto kSeed = "seed";
 constexpr auto kSeed0 = "Seed0";
 constexpr auto kSeed1 = "Seed1";
@@ -103,6 +104,8 @@ constexpr auto kEnvironDestroyAll = "EnvironDestroyAll";
 constexpr auto kKLDivLoss = "KLDivLoss";
 constexpr auto kKLDivLossGrad = "KLDivLossGrad";
 constexpr auto kSampleDistortedBoundingBoxV2 = "SampleDistortedBoundingBoxV2";
+constexpr auto kSequenceAdd = "SequenceAdd";
+constexpr auto kSequenceAddOffset = "SequenceAddOffset";
 constexpr auto kSparseToDenseV2 = "SparseToDenseV2";
 constexpr auto kSparseSoftmaxCrossEntropyWithLogitsV2 = "SparseSoftmaxCrossEntropyWithLogitsV2";
 constexpr auto kPriorityReplayBufferCreate = "PriorityReplayBufferCreate";
@@ -178,6 +181,7 @@ constexpr auto kZeta = "Zeta";
 constexpr auto kSquaredDifference = "SquaredDifference";
 constexpr auto kZerosLike = "ZerosLike";
 constexpr auto kEqual = "Equal";
+constexpr auto kGreaterEqual = "GreaterEqual";
 constexpr auto kOnesLike = "OnesLike";
 constexpr auto kSign = "Sign";
 constexpr auto kFmax = "Fmax";
@@ -186,6 +190,8 @@ constexpr auto kFmin = "Fmin";
 constexpr auto kFillV2 = "FillV2";
 constexpr auto kArgmax = "Argmax";
 constexpr auto kArgmin = "Argmin";
+constexpr auto kResizeV2 = "ResizeV2";
+constexpr auto kResizeV2Grad = "ResizeV2Grad";
 constexpr auto kRange = "Range";
 constexpr auto kSliceGrad = "SliceGrad";
 constexpr auto kStatelessDropOutGenMask = "StatelessDropOutGenMask";
@@ -201,6 +207,8 @@ constexpr auto kQuantDTypeCast = "QuantDTypeCast";
 constexpr auto kFSEDecode = "FSEDecode";
 constexpr auto kSparseSegmentSum = "SparseSegmentSum";
 constexpr auto kRealDiv = "RealDiv";
+constexpr auto kDeformableOffsets = "DeformableOffsets";
+constexpr auto kDeformableOffsetsGrad = "DeformableOffsetsGrad";
 
 const std::set<std::string> kCpuKernelOps{kIdentity,
                                           kGather,
@@ -262,7 +270,8 @@ const std::set<std::string> kCpuKernelOps{kIdentity,
                                           kStatelessDropOutGenMask,
                                           kTopK,
                                           kSign,
-                                          kRealDiv};
+                                          kRealDiv,
+                                          kGreaterEqual};
 const std::set<std::string> kCacheKernelOps{kUpdateCache, kCacheSwapTable,      kSubAndFilter, kPadAndShift, kDropout3D,
                                             kDropout2D,   kNonMaxSuppressionV3, kGetNext,      kInitData,    kPrint};
 const std::set<std::string> kCpuKernelBaseOps{kDropoutGenMaskOpName,
@@ -282,6 +291,8 @@ const std::set<std::string> kCpuKernelBaseOps{kDropoutGenMaskOpName,
                                               kReservoirReplayBufferDestroy,
                                               kGatherDGradV2,
                                               kConcatOffset,
+                                              kSequenceAdd,
+                                              kSequenceAddOffset,
                                               kSliceGrad,
                                               kRandomShuffle,
                                               kRange,
@@ -318,6 +329,7 @@ const std::map<std::string, std::string> kOpNameToAicpuOpNameMap{
   {kUpsampleNearest3DGrad, "UpsampleNearest3dGrad"},
   {kNameRangeV2, "Range"},
   {kReLUV3, "Relu"},
+  {kSparseTensorDenseMatmul, "SparseTensorDenseMatMul"},
   {kFillV2, "Fill"},
   {kUpsampleTrilinear3D, "UpsampleTrilinear3d"},
   {kUpsampleTrilinear3DGrad, "UpsampleTrilinear3dGrad"},
@@ -348,6 +360,8 @@ const std::map<std::string, std::string> kOpNameToAicpuOpNameMap{
   {kHSigmoidGrad, "HardSigmoidGrad"},
   {kArgmax, "ArgMax"},
   {kArgmin, "ArgMin"},
+  {kResizeV2, "Resize"},
+  {kResizeV2Grad, "ResizeGrad"},
   {kGLU, "Glu"},
   {kChannelShuffle, "ShuffleChannel"},
   {kStridedSliceV2, "StridedSlice"},

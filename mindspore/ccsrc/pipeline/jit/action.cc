@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2022 Huawei Technologies Co., Ltd
+ * Copyright 2019-2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -53,6 +53,7 @@
 #include "backend/graph_compiler/transform.h"
 #include "load_mindir/infer_mindir.h"
 #include "debug/data_dump/dump_json_parser.h"
+#include "common/graph_kernel/graph_kernel_flags.h"
 #if defined(__linux__) && defined(WITH_BACKEND)
 #include "ps/scheduler.h"
 #include "distributed/cluster/cluster_context.h"
@@ -507,6 +508,16 @@ bool HasIsolatedSideEffectNode(const FuncGraphPtr &func_graph) {
       }
     }
   } else {
+    // Process call function
+    if (isolated_node->isa<CNode>()) {
+      auto first_input = isolated_node->cast<CNodePtr>()->input(0);
+      if (IsValueNode<FuncGraph>(first_input)) {
+        auto func = GetValueNode<FuncGraphPtr>(first_input);
+        if (IsSideEffectCNode(func->output()) || HasIsolatedSideEffectNode(func)) {
+          return true;
+        }
+      }
+    }
     if (IsSideEffectCNode(isolated_node)) {
       MS_LOG(DEBUG) << "Single isolated side-effect node: " << isolated_node->DebugString();
       return true;
@@ -839,7 +850,6 @@ bool VmOptimizeAction(const ResourcePtr &resource) {
   }
 #endif
   auto ret = OptimizeAction(resource, kVmPasses);
-  TraceManager::ClearParseOrResolveDebugInfo();
   TraceManager::CloseRecordDebugInfoFlag();
   return ret;
 }
@@ -1109,6 +1119,7 @@ void SetRunMode(const FuncGraphPtr &func_graph, compile::Backend *backend_ptr) {
 
   auto jit_level = pipeline::GetJitLevel();
   func_graph->set_attr(kAttrJitLevel, MakeValue<std::string>(jit_level));
+  graphkernel::GraphKernelFlags::SaveJitConfig(pipeline::GraphExecutorPy::GetInstance()->jit_config());
 
   const auto &all_nodes = TopoSort(func_graph->return_node(), SuccDeeperSimple, AlwaysInclude);
   // GPU/CPU no need set any context.
@@ -1118,14 +1129,14 @@ void SetRunMode(const FuncGraphPtr &func_graph, compile::Backend *backend_ptr) {
 
   // GRAPH | Single Op : KernelByKernel path in MindRT.
   if (common::GetEnv(kGraphOpRun) == "1") {
-    MS_LOG(INFO) << "Run graph mode with kernelbykernel because GraphOpRun is set to 1.";
+    MS_LOG(INFO) << "Run graph mode with kernel by kernel because env value GRAPH_OP_RUN is set to 1.";
     set_ctx(false, false, false);
     return;
   }
 
   // GRAPH | Dynamic Shape : KernelByKernel path in MindRT.
   if (IsDynamicShapeGraph(func_graph)) {
-    MS_LOG(INFO) << "Run graph mode with kernelbykernel(Dynamic Shape).";
+    MS_LOG(INFO) << "Run graph mode with kernel by kernel because graph exist dynamic shape.";
     set_ctx(false, false, false);
     return;
   }
@@ -1137,12 +1148,12 @@ void SetRunMode(const FuncGraphPtr &func_graph, compile::Backend *backend_ptr) {
   (void)graphs.insert(func_graph);
   bool exist_control_flow = ExistControlFlow(func_graph);
   bool exist_func = exist_control_flow && HasIncorporateCall(all_nodes);
-  MS_LOG(INFO) << func_graph->ToString() << " exist_func: " << exist_func;
   if (exist_func) {
-    MS_LOG(INFO) << "Run graph mode with kernelbykernel.";
     if (common::GetEnv("DISABLE_SUBGRAPH_SINK") != "1" && (!pynative_mode)) {
+      MS_LOG(INFO) << "Run graph mode with sub graph sink because graph exist control flow and incorporate call.";
       set_ctx(true, false, false);
     } else {
+      MS_LOG(INFO) << "Run graph mode with kernel by kernel because graph exist control flow and incorporate call.";
       set_ctx(false, false, false);
     }
     return;
@@ -1151,10 +1162,11 @@ void SetRunMode(const FuncGraphPtr &func_graph, compile::Backend *backend_ptr) {
     std::any_of(graphs.cbegin(), graphs.cend(), [](const FuncGraphPtr &fg) { return fg->recursive(); });
   MS_LOG(INFO) << func_graph->ToString() << " exist_while: " << exist_while;
   if (exist_while || ExistSwitchRef(func_graph, all_nodes)) {
-    MS_LOG(INFO) << "Run graph mode with kernelbykernel.";
     if (common::GetEnv("DISABLE_SUBGRAPH_SINK") != "1" && (!pynative_mode)) {
+      MS_LOG(INFO) << "Run graph mode with sub graph sink because graph exist while or switch ref.";
       set_ctx(true, false, false);
     } else {
+      MS_LOG(INFO) << "Run graph mode with kernel by kernel because graph exist while or switch ref.";
       set_ctx(false, false, false);
     }
     return;
@@ -1164,25 +1176,26 @@ void SetRunMode(const FuncGraphPtr &func_graph, compile::Backend *backend_ptr) {
   if (func_graph->exist_multi_target()) {
     // Heterogeneous scenario + ControlFlow : KernelByKernel path in MindRT.
     if (exist_control_flow && (common::GetEnv("DISABLE_SUBGRAPH_SINK") == "1" || pynative_mode)) {
-      MS_LOG(INFO) << "Run graph mode with kernelbykernel.";
+      MS_LOG(INFO) << "Run graph mode with kernel by kernel because graph exist multi device target and control flow.";
       set_ctx(false, false, false);
       return;
     }
     // GRAPH | Heterogeneous scenario : No control flow, subgraph sink path in MindRT.
-    MS_LOG(INFO) << "Run graph mode with subgraph sink.";
+    MS_LOG(INFO) << "Run graph mode with subgraph sink because graph exist multi device target.";
     set_ctx(true, false, false);
     return;
   }
 
 #if defined(__linux__) && defined(WITH_BACKEND)
   if (ps::PSContext::instance()->cache_enable()) {
+    MS_LOG(INFO) << "Run graph mode with subgraph sink because PS cache enable.";
     set_ctx(true, false, false);
     return;
   }
 #endif
 
   // GRAPH | normal network and if/for/switch scenario etc : MultiGraph path in MindRT.
-  MS_LOG(INFO) << "Run graph mode with multigraph sink.";
+  MS_LOG(INFO) << "Run graph mode with multi graph sink.";
   set_ctx(true, true, true);
   return;
 }

@@ -20,7 +20,7 @@ import numpy as np
 
 import mindspore.ops as ops
 import mindspore.nn as nn
-from mindspore.ops.primitive import constexpr
+from mindspore.ops.primitive import constexpr, _primexpr
 from mindspore.ops import operations as P
 from mindspore.ops.operations import nn_ops as NN_OPS
 import mindspore.common.dtype as mstype
@@ -46,9 +46,14 @@ mish_ = NN_OPS.Mish()
 selu_ = NN_OPS.SeLU()
 scalar_to_tensor_ = P.ScalarToTensor()
 sigmoid_ = NN_OPS.Sigmoid()
+check_positive_int_const = constexpr(validator.check_positive_int)
+check_positive_int_sequence_const = constexpr(validator.check_positive_int_sequence)
+check_positive_float_const = constexpr(validator.check_positive_float)
+check_positive_float_sequence_const = constexpr(validator.check_positive_float_sequence)
+check_bool_const = constexpr(validator.check_bool)
 
 
-def adaptive_avg_pool2d(input_x, output_size):
+def adaptive_avg_pool2d(input, output_size):
     r"""
     This operator applies a 2D adaptive average pooling to an input signal composed of multiple input planes.
     That is, for any input size, the size of the specified output is H x W.
@@ -70,16 +75,16 @@ def adaptive_avg_pool2d(input_x, output_size):
         \end{align}
 
     Args:
-        input_x (Tensor): The input of adaptive_avg_pool2d, which is a 3D or 4D tensor,
-          with float16, float32 or float64 data type.
+        input (Tensor): The input of adaptive_avg_pool2d, which is a 3D or 4D tensor,
+            with float16, float32 or float64 data type.
         output_size (Union[int, tuple]): The target output size is H x W.
             `ouput_size` can be a tuple consisted of int type H and W, or a single H for H x H, or None.
             If it is None, it means the output size is the same as the input size.
 
     Returns:
-        Tensor, with the same type as the `input_x`.
+        Tensor, with the same type as the `input`.
 
-        Shape of the output is `input_x_shape[:len(input_x_shape) - len(out_shape)] + out_shape`.
+        Shape of the output is `input_shape[:len(input_shape) - len(out_shape)] + out_shape`.
 
     .. math::
 
@@ -93,19 +98,19 @@ def adaptive_avg_pool2d(input_x, output_size):
 
     Raises:
         ValueError: If `output_size` is a tuple and the length of `output_size` is not 2.
-        TypeError: If `input_x` is not a Tensor.
-        TypeError: If dtype of `input_x` is not float16, float32 or float64.
-        ValueError: If the dimension of `input_x` is less than or equal to the dimension of `output_size`.
+        TypeError: If `input` is not a Tensor.
+        TypeError: If dtype of `input` is not float16, float32 or float64.
+        ValueError: If the dimension of `input` is less than or equal to the dimension of `output_size`.
 
     Supported Platforms:
         ``GPU``
 
     Examples:
         >>> # case 1: output_size=(None, 2)
-        >>> input_x = Tensor(np.array([[[1.0, 2.0, 3.0], [4.0, 5.0, 6.0], [7.0, 8.0, 9.0]],
+        >>> input = Tensor(np.array([[[1.0, 2.0, 3.0], [4.0, 5.0, 6.0], [7.0, 8.0, 9.0]],
         ...                            [[1.0, 2.0, 3.0], [4.0, 5.0, 6.0], [7.0, 8.0, 9.0]],
         ...                            [[1.0, 2.0, 3.0], [4.0, 5.0, 6.0], [7.0, 8.0, 9.0]]]), mindspore.float32)
-        >>> output = ops.adaptive_avg_pool2d(input_x, (None, 2))
+        >>> output = ops.adaptive_avg_pool2d(input, (None, 2))
         >>> print(output)
         [[[1.5 2.5]
           [4.5 5.5]
@@ -117,7 +122,7 @@ def adaptive_avg_pool2d(input_x, output_size):
           [4.5 5.5]
           [7.5 8.5]]]
         >>> # case 2: output_size=2
-        >>> output = ops.adaptive_avg_pool2d(input_x, 2)
+        >>> output = ops.adaptive_avg_pool2d(input, 2)
         >>> print(output)
         [[[3. 4.]
           [6. 7.]]
@@ -126,17 +131,17 @@ def adaptive_avg_pool2d(input_x, output_size):
          [[3. 4.]
           [6. 7.]]]
         >>> # case 3: output_size=(1, 2)
-        >>> output = ops.adaptive_avg_pool2d(input_x, (1, 2))
+        >>> output = ops.adaptive_avg_pool2d(input, (1, 2))
         >>> print(output)
         [[[4.5 5.5]]
          [[4.5 5.5]]
          [[4.5 5.5]]]
     """
     adaptive_avgpool2d_ = _get_cache_prim(P.AdaptiveAvgPool2D)(output_size)
-    return adaptive_avgpool2d_(input_x)
+    return adaptive_avgpool2d_(input)
 
 
-def adaptive_avg_pool3d(input_x, output_size):
+def adaptive_avg_pool3d(input, output_size):
     r"""
     This operator applies a 3D adaptive average pooling to an input signal composed of multiple input planes.
     That is, for any input size, the size of the specified output is :math:`(D, H, W)`.
@@ -160,48 +165,48 @@ def adaptive_avg_pool3d(input_x, output_size):
         \end{array}
 
     Args:
-        input_x (Tensor): The input of adaptive_avg_pool3d, which is a 5D or 4D Tensor.
+        input (Tensor): The input of adaptive_avg_pool3d, which is a 5D or 4D Tensor.
         output_size (Union[int, tuple]): The target output size. `ouput_size` can be a tuple :math:`(D, H, W)`,
             or an int D for :math:`(D, D, D)`. :math:`D`, :math:`H` and :math:`W` can be int or None
             which means the output size is the same as that of the input.
 
     Returns:
-        Tensor, with the same type as the `input_x`.
+        Tensor, with the same type as the `input`.
 
     Raises:
-        TypeError: If `input_x` is not a Tensor.
-        TypeError: If dtype of `input_x` is not float16, float32 or float64.
-        ValueError: If the dimension of `input_x` is not 4D or 5D.
+        TypeError: If `input` is not a Tensor.
+        TypeError: If dtype of `input` is not float16, float32 or float64.
+        ValueError: If the dimension of `input` is not 4D or 5D.
         ValueError: If `output_size` value is not positive.
 
     Supported Platforms:
-        ``GPU`` ``CPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> # case 1: output_size=(3, 3, 4)
         >>> output_size=(3, 3, 4)
-        >>> input_x_val = np.random.randn(4, 3, 5, 6, 7)
-        >>> input_x = Tensor(input_x_val, mindspore.float32)
-        >>> output = ops.adaptive_avg_pool3d(input_x, output_size)
+        >>> input_val = np.random.randn(4, 3, 5, 6, 7)
+        >>> input = Tensor(input_val, mindspore.float32)
+        >>> output = ops.adaptive_avg_pool3d(input, output_size)
         >>> print(output.shape)
         (4, 3, 3, 3, 4)
         >>> # case 2: output_size=4
         >>> output_size=5
-        >>> input_x_val = np.random.randn(2, 3, 8, 6, 12)
-        >>> input_x = Tensor(input_x_val, mindspore.float32)
-        >>> output = ops.adaptive_avg_pool3d(input_x, output_size)
+        >>> input_val = np.random.randn(2, 3, 8, 6, 12)
+        >>> input = Tensor(input_val, mindspore.float32)
+        >>> output = ops.adaptive_avg_pool3d(input, output_size)
         >>> print(output.shape)
         (2, 3, 5, 5, 5)
         >>> # case 3: output_size=(None, 4, 5)
         >>> output_size=(None, 4, 5)
-        >>> input_x_val = np.random.randn(4, 1, 9, 10, 8)
-        >>> input_x = Tensor(input_x_val, mindspore.float32)
-        >>> output = ops.adaptive_avg_pool3d(input_x, output_size)
+        >>> input_val = np.random.randn(4, 1, 9, 10, 8)
+        >>> input = Tensor(input_val, mindspore.float32)
+        >>> output = ops.adaptive_avg_pool3d(input, output_size)
         >>> print(output.shape)
         (4, 1, 9, 4, 5)
     """
     adaptive_avg_pool3d_ = _get_cache_prim(NN_OPS.AdaptiveAvgPool3D)(output_size)
-    return adaptive_avg_pool3d_(input_x)
+    return adaptive_avg_pool3d_(input)
 
 
 @constexpr
@@ -539,12 +544,79 @@ def avg_pool3d(input_x, kernel_size=1, stride=1, padding=0, ceil_mode=False, cou
 
 
 @constexpr
+def _check_adaptive_max_pool1d_output_size(output_size):
+    """Check the output_size value in adaptive_max_pool1d op."""
+    validator.check_int(output_size, 1, Rel.GE, "output_size", 'adaptive_max_pool1d')
+    validator.check_value_type('output_size', output_size, [int], 'adaptive_max_pool1d')
+
+
+def adaptive_max_pool1d(input, output_size, return_indices=False):
+    r"""
+    Apply 1D adaptive max pooling to a 1-D signal with batch and channel dimensions.
+
+    Typically, the input is of shape :math:`(N_{in}, C_{in}, L_{in})` or :math:`(C_{in}, L_{in})`.
+    The output is of shape :math:`(N_{in}, C_{in}, L_{out})` or :math:`(C_{in}, L_{out})`,
+    where :math:`L_{out}` is defined by `output_size`.
+
+    Note:
+        Ascend platform does not support the `return_indices` parameter.
+
+    Args:
+        input (Tensor): Tensor of shape :math:`(N, C_{in}, L_{in})` or :math:`(N, C_{in}, L_{in})`.
+        output_size (int): the target output size :math:`L_{out}`.
+        return_indices (bool): If `return_indices` is True, the indices of max value would be output.
+            Default: False.
+
+    Returns:
+        Tensor of shape :math:`(N_{in}, C_{in}, L_{out})` or :math:`(C_{in}, L_{out})`, has the same type as `input`.
+
+    Raises:
+        TypeError: If `input` is not a Tensor.
+        TypeError: If `output_size` is not an int.
+        TypeError: If `return_indices` is not a bool.
+        ValueError: If `output_size` is less than 1.
+        ValueError: If dimension of `input` is not equal to 3 or 2.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> input = Tensor(np.random.randint(0, 10, [1, 3, 6]), mindspore.float32)
+        >>> output = ops.adaptive_max_pool1d(input, output_size=2)
+        >>> print(output.shape)
+        (1, 3, 2)
+    """
+    if not isinstance(input, Tensor):
+        raise TypeError(f"For adaptive_max_pool1d, the type of 'input' must be Tensor, but got {type(input)}.")
+    _check_adaptive_max_pool1d_output_size(output_size)
+    _check_value_type("return_indices", return_indices, bool, "adaptive_max_pool1d")
+    dim = input.ndim
+    if dim not in (2, 3):
+        raise ValueError("For adaptive_max_pool1d input must have 2 or 3 dim, but got {}.".format(dim))
+    output_size = (output_size, 1)
+    input = input.unsqueeze(-1)
+    if dim == 2:
+        input = input.unsqueeze(0)
+    _adaptive_max_pool2d = _get_cache_prim(NN_OPS.AdaptiveMaxPool2D)(output_size)
+    out, indices = _adaptive_max_pool2d(input)
+    out = out.squeeze(-1)
+    if dim == 2:
+        out = out.squeeze(0)
+    if return_indices:
+        indices = indices.squeeze(-1)
+        if dim == 2:
+            indices = indices.squeeze(0)
+        out = (out, indices)
+    return out
+
+
+@constexpr
 def _check_adaptive_max_pool2d(return_indices):
     """check the type of return_indices"""
     validator.check_value_type("return_indices", return_indices, bool, "adaptive_max_pool2d")
 
 
-def adaptive_max_pool2d(input_x, output_size, return_indices=False):
+def adaptive_max_pool2d(input, output_size, return_indices=False):
     r"""
     This operator applies a 2D adaptive max pooling to an input signal composed of multiple input planes.
     That is, for any input size, the size of the specified output is H x W.
@@ -564,10 +636,10 @@ def adaptive_max_pool2d(input_x, output_size, return_indices=False):
         \end{align}
 
     Note:
-        Ascend platform only supports float16 type for input_x.
+        Ascend platform only supports float16 type for input.
 
     Args:
-        input_x (Tensor): The input of adaptive_max_pool2d, which is a 3D or 4D tensor,
+        input (Tensor): The input of adaptive_max_pool2d, which is a 3D or 4D tensor,
             with float16, float32 or float64 data type.
 
         output_size (Union[int, tuple]): The target output size is H x W.
@@ -578,27 +650,27 @@ def adaptive_max_pool2d(input_x, output_size, return_indices=False):
             Default: False.
 
     Returns:
-        Tensor, with the same type as the `input_x`.
+        Tensor, with the same type as the `input`.
 
-        Shape of the output is `input_x_shape[:len(input_x_shape) - len(out_shape)] + out_shape`.
+        Shape of the output is `input_shape[:len(input_shape) - len(out_shape)] + out_shape`.
 
     Raises:
         TypeError: If `output_size` is not int or tuple.
-        TypeError: If `input_x` is not a tensor.
+        TypeError: If `input` is not a tensor.
         TypeError: If `return_indices` is not a bool.
-        TypeError: If dtype of `input_x` is not float16, float32 or float64.
+        TypeError: If dtype of `input` is not float16, float32 or float64.
         ValueError: If `output_size` is a tuple and the length of `output_size` is not 2.
-        ValueError: If the dimension of `input_x` is not NCHW or CHW.
+        ValueError: If the dimension of `input` is not NCHW or CHW.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> # case 1: output_size=(None, 2)
-        >>> input_x = Tensor(np.array([[[[1.0, 2.0, 3.0], [4.0, 5.0, 6.0], [7.0, 8.0, 9.0]],
+        >>> input = Tensor(np.array([[[[1.0, 2.0, 3.0], [4.0, 5.0, 6.0], [7.0, 8.0, 9.0]],
         ...                             [[1.0, 2.0, 3.0], [4.0, 5.0, 6.0], [7.0, 8.0, 9.0]],
         ...                             [[1.0, 2.0, 3.0], [4.0, 5.0, 6.0], [7.0, 8.0, 9.0]]]]), mindspore.float32)
-        >>> output = ops.adaptive_max_pool2d(input_x, (None, 2))
+        >>> output = ops.adaptive_max_pool2d(input, (None, 2))
         >>> print(output)
         [[[[2. 3.]
            [5. 6.]
@@ -610,7 +682,7 @@ def adaptive_max_pool2d(input_x, output_size, return_indices=False):
            [5. 6.]
            [8. 9.]]]]
         >>> # case 2: output_size=2
-        >>> output = ops.adaptive_max_pool2d(input_x, 2)
+        >>> output = ops.adaptive_max_pool2d(input, 2)
         >>> print(output)
         [[[[5. 6.]
            [8. 9.]]
@@ -619,7 +691,7 @@ def adaptive_max_pool2d(input_x, output_size, return_indices=False):
           [[5. 6.]
            [8. 9.]]]]
         >>> # case 3: output_size=(1, 2)
-        >>> output = ops.adaptive_max_pool2d(input_x, (1, 2))
+        >>> output = ops.adaptive_max_pool2d(input, (1, 2))
         >>> print(output)
         [[[[8. 9.]]
           [[8. 9.]]
@@ -627,12 +699,12 @@ def adaptive_max_pool2d(input_x, output_size, return_indices=False):
     """
     _check_adaptive_max_pool2d(return_indices)
     _adaptive_max_pool2d = _get_cache_prim(NN_OPS.AdaptiveMaxPool2D)(output_size)
-    out = _adaptive_max_pool2d(input_x)
+    out = _adaptive_max_pool2d(input)
     output = out if return_indices else out[0]
     return output
 
 
-def adaptive_max_pool3d(x, output_size, return_indices=False):
+def adaptive_max_pool3d(input, output_size, return_indices=False):
     r"""
     Applies a 3D adaptive max pooling over an input signal composed of several input planes.
 
@@ -640,7 +712,7 @@ def adaptive_max_pool3d(x, output_size, return_indices=False):
     The number of output features is equal to the number of input planes.
 
     Args:
-        x (Tensor): Tensor, with shape :math:`(C, D, H, W)` or :math:`(N, C, D, H, W)`, which support int8, int16,
+        input (Tensor): Tensor, with shape :math:`(C, D, H, W)` or :math:`(N, C, D, H, W)`, which support int8, int16,
             int32, int64, uint8, uint16, uint32, uint64, float16, float32 or float64 data type.
         output_size (Union[int, tuple]): The target output size. `ouput_size` can be a tuple :math:`(D, H, W)`,
             or an int D for :math:`(D, D, D)`. :math:`D`, :math:`H` and :math:`W` can be int or None
@@ -649,14 +721,14 @@ def adaptive_max_pool3d(x, output_size, return_indices=False):
             else would not be output. Default: False.
 
     Returns:
-        - **y** (Tensor) - Tensor, with the same number of dims and data type as the `x`.
+        - **y** (Tensor) - Tensor, with the same number of dims and data type as the `input`.
         - **argmax** (Tensor) - Tensor, the indices of max value, which has the same shape as the
           `y` and it's data type is int32. It will output only when `return_indices` is True.
 
     Raises:
-        TypeError: If `x` is not a Tensor.
-        ValueError: If the dimensions number of `x` is not 4 or 5.
-        TypeError: If dtype of `x` is not int8, int16, int32, int64, uint8, uint16, uint32, uint64,
+        TypeError: If `input` is not a Tensor.
+        ValueError: If the dimensions number of `input` is not 4 or 5.
+        TypeError: If dtype of `input` is not int8, int16, int32, int64, uint8, uint16, uint32, uint64,
                    float16, float32 or float64.
         ValueError: If `output_size` is neither an int nor a tuple with shape (3,).
 
@@ -664,9 +736,9 @@ def adaptive_max_pool3d(x, output_size, return_indices=False):
         ``GPU`` ``CPU``
 
     Examples:
-        >>> x = Tensor(np.arange(0,36).reshape((1, 3, 3, 4)).astype(np.float32))
+        >>> input = Tensor(np.arange(0,36).reshape((1, 3, 3, 4)).astype(np.float32))
         >>> output_size = (1, 1, 2)
-        >>> output = ops.adaptive_max_pool3d(x, output_size, True)
+        >>> output = ops.adaptive_max_pool3d(input, output_size, True)
         >>> print(output[0].asnumpy())
         [[[[33. 35.]]]]
         >>> print(output[1].asnumpy())
@@ -674,7 +746,7 @@ def adaptive_max_pool3d(x, output_size, return_indices=False):
     """
     adaptive_max_pool3d_ = _get_cache_prim(NN_OPS.AdaptiveMaxPool3D)()
     output_size_ = Tensor(output_size, dtype=mstype.int32)
-    out = adaptive_max_pool3d_(x, output_size_)
+    out = adaptive_max_pool3d_(input, output_size_)
     output = out if return_indices else out[0]
     return output
 
@@ -703,7 +775,7 @@ def max_unpool1d(x, indices, kernel_size, stride=None, padding=0, output_size=No
           Data type must be in int32 or int64.
         kernel_size (Union[int, tuple[int]]): The size of kernel used to take the maximum value.
         stride (Union[int, tuple[int]]): The distance of kernel moving,
-            If stride is None, then stride equal to kernel_size. Default: None.
+            If stride is 0, (0) or None, then stride equal to kernel_size. Default: None.
         padding (Union[int, tuple[int]]): The pad value to be filled. Default: 0.
         output_size (tuple[int], optional): The output shape. Default: None.
             If output_size == (), then the shape of output computed by `kernel_size`, `stride` and `padding`.
@@ -1772,7 +1844,7 @@ def flip(x, dims):
         ValueError: If `dims` is not a tuple of ints.
 
     Supported Platforms:
-        ``GPU`` ``CPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> import mindspore as ms
@@ -1786,23 +1858,13 @@ def flip(x, dims):
          [[2 1]
           [4 3]]]
     """
-    _check_input_tensor("flip", x)
-    ndim = ops.rank(x)
-    shape = ops.shape(x)
-    dims = _check_axis_valid(dims, ndim)
-    if _is_shape_empty(shape):
-        return x
-    start = _get_flip_start(ndim, shape, dims)
-    end = _get_flip_end(ndim, shape, dims)
-    strides = _get_flip_strides(ndim, dims)
-    res = ops.strided_slice(x, start, end, strides)
+    res = _get_cache_prim(ops.ReverseV2)(axis=dims)(x)
     return res
 
 
 def flipud(x):
     """
-    Flips the entries in each column in the up/down direction.
-    Rows are preserved, but appear in a different order than before.
+    Flips the elements of each column in the up/down direction, while preserving the rows of the input tensor.
 
     Args:
         x (Tensor): Input array.
@@ -1814,7 +1876,7 @@ def flipud(x):
         TypeError: If the input is not a tensor.
 
     Supported Platforms:
-        ``GPU`` ``CPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> import mindspore as ms
@@ -1833,8 +1895,7 @@ def flipud(x):
 
 def fliplr(x):
     """
-    Flips the entries in each row in the left/right direction.
-    Columns are preserved, but appear in a different order than before.
+    Flips the elements of each row in the left/right direction, while preserving the columns of the input tensor.
 
     Args:
         x (Tensor): Input tensor.
@@ -1846,7 +1907,7 @@ def fliplr(x):
         TypeError: If the input is not a tensor.
 
     Supported Platforms:
-        ``GPU`` ``CPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> import mindspore as ms
@@ -1927,7 +1988,7 @@ def hardswish(x):
     return hardswish_(x)
 
 
-@constexpr
+@_primexpr
 def _scale_factor_convert_size(shape, scale_factor, dim):
     return [int(floor(float(shape[i + 2]) * scale_factor[i])) for i in range(dim)]
 
@@ -2121,23 +2182,27 @@ def interpolate(x, size=None, scale_factor=None, mode="nearest", align_corners=N
                     f"For 'interpolate', 'x' and 'size' must have same number of spatial dimensions, "
                     f"but got 'x' is {x.ndim - 2}D, 'size' is {len(size)}D"
                 )
+            check_positive_int_sequence_const(size, "size", "interpolate")
         else:
+            check_positive_int_const(size, "size", "interpolate")
             size = [size for _ in range(x.ndim - 2)]
     elif scale_factor is not None:
         if isinstance(scale_factor, (list, tuple)):
             if len(scale_factor) != x.ndim - 2:
                 raise ValueError(
                     f"For 'interpolate', 'x' and 'scale_factor' must have same number of spatial dimensions, "
-                    f"but got 'x' is {x.ndim - 2}D, 'scale_factor' is {len(size)}D"
+                    f"but got 'x' is {x.ndim - 2}D, 'scale_factor' is {len(scale_factor)}D"
                 )
+            check_positive_float_sequence_const(scale_factor, "scale_factor", "interpolate")
         else:
+            check_positive_float_const(scale_factor, "scale_factor", "interpolate")
             scale_factor = [scale_factor for _ in range(x.ndim - 2)]
     else:
         raise ValueError(
             "For 'interpolate', either 'size' or 'scale_factor' should be defined"
         )
 
-    if mode not in supported_dict:
+    if isinstance(mode, list) or mode not in supported_dict:
         raise ValueError(
             f"For 'interpolate', 'mode' must be in '{list(supported_dict)}', but got {mode}"
         )
@@ -2149,7 +2214,7 @@ def interpolate(x, size=None, scale_factor=None, mode="nearest", align_corners=N
     if mode == "area" and size is None:
         recompute_scale_factor = True
     if recompute_scale_factor is not None and recompute_scale_factor:
-        # todo: check bool type
+        check_bool_const(recompute_scale_factor, "recompute_scale_factor", "interpolate")
         if size is not None:
             raise ValueError(
                 "For 'interpolate', 'recompute_scale_factor' is not meaningful with an explicit size"
@@ -2163,6 +2228,7 @@ def interpolate(x, size=None, scale_factor=None, mode="nearest", align_corners=N
                 f"mode = {mode} and dim = {x.ndim}D."
             )
     if align_corners is not None:
+        check_bool_const(align_corners, "align_corners", "interpolate")
         if "align_corners" not in supported_dict.get(mode, {}).get(x.ndim):
             raise ValueError(
                 f"For 'interpolate', 'align_corners' option cannot currently be set with the "
@@ -3667,7 +3733,7 @@ def margin_ranking_loss(input1, input2, target, margin=0.0, reduction='mean'):
     return _get_loss(x, reduction, "margin_ranking_loss")
 
 
-@constexpr
+@_primexpr
 def _check_reduced_shape_valid(ori_shape, reduced_shape, axis, cls_name, arg_name1, arg_name2):
     """Internal function, used to check whether the reduced shape meets the requirements."""
     validator.check_reduce_shape(ori_shape, reduced_shape, axis, cls_name, arg_name1, arg_name2)
@@ -4090,7 +4156,7 @@ def hinge_embedding_loss(inputs, targets, margin=1.0, reduction='mean'):
     Args:
         inputs (Tensor): Tensor of shape :math:`(*)` where :math:`*` means any number of dimensions.
         targets (Tensor): Same shape as the logits, contains -1 or 1.
-        margin (float): Threshold defined by Hinge Embedding Loss :math:`margin`.
+        margin (float, int): Threshold defined by Hinge Embedding Loss :math:`margin`.
             Represented as :math:`\Delta` in the formula. Default: 1.0.
         reduction (str): Specify the computing method to be applied to the outputs: 'none', 'mean', or 'sum'.
             Default: 'mean'.
@@ -4099,9 +4165,9 @@ def hinge_embedding_loss(inputs, targets, margin=1.0, reduction='mean'):
         Tensor or Tensor scalar, the computed loss depending on `reduction`.
 
     Raises:
-        TypeError: If `inputs` is not a Tensor.
-        TypeError: If `targets` is not a Tensor.
-        TypeError: If `margin` is not a float.
+        TypeError: If `inputs` is not a Tensor of floats.
+        TypeError: If `targets` is not a Tensor of floats.
+        TypeError: If `margin` is not a float or int.
         ValueError: If `targets` does not have the same shape as `inputs`.
         ValueError: If `reduction` is not one of 'none', 'mean', 'sum'.
 
@@ -4121,13 +4187,25 @@ def hinge_embedding_loss(inputs, targets, margin=1.0, reduction='mean'):
         >>> print(loss)
         0.16666666
     """
-    _dtype = inputs.dtype
-    min_val = Tensor(0, _dtype)
+    if not isinstance(margin, (float, int)):
+        raise TypeError(f"For 'HingeEmbeddingLoss', 'margin' must be a float or int, but got {type(margin)}.")
+    if reduction not in ['none', 'mean', 'sum']:
+        raise ValueError(f"For 'HingeEmbeddingLoss', 'reduction' must be one of 'none', 'mean', 'sum',"
+                         f"but got {reduction}.")
+    inputs_dtype = inputs.dtype
+    targets_dtype = targets.dtype
+    if inputs_dtype not in mstype.float_type:
+        raise TypeError(f"For 'HingeEmbeddingLoss', the dtype of the first input must be float, but got "
+                        f"{inputs_dtype}.")
+    if targets_dtype not in mstype.float_type:
+        raise TypeError(f"For 'HingeEmbeddingLoss', the dtype of the second input must be float, but got "
+                        f"{targets_dtype}.")
+    min_val = Tensor(0, inputs_dtype)
     pos_index = targets > 0
     neg_index = targets < 0
     pos = pos_index * inputs
     neg = neg_index * inputs
-    m = ops.cast(margin, _dtype)
+    m = ops.cast(margin, inputs_dtype)
     margin_matrix = m * neg_index
     neg = margin_matrix - neg
     neg = ops.clip_by_value(neg, min_val)
@@ -4464,7 +4542,7 @@ def hardtanh(x, min_val=-1.0, max_val=1.0):
 def huber_loss(x, target, reduction='mean', delta=1.0):
     r"""
     huber_loss calculates the error between the predicted value and the target value.
-    It has the advantages of both l1_loss and mse_loss.
+    It has the best of both the loss of l1 and the loss of mse.
 
     Assuming that the :math:`x` and :math:`y` are 1-D Tensor, length :math:`N`, the reduction parameter is set to "none"
     then calculate the loss of :math:`x` and :math:`y` without dimensionality reduction. The formula is as follows:
@@ -4493,11 +4571,13 @@ def huber_loss(x, target, reduction='mean', delta=1.0):
 
     Args:
         x (Tensor): Predicted value, Tensor of any dimension.
-        target (Tensor): Target value, same dtype and shape as the `x`.
-        reduction (str): Type of reduction to be applied to loss. The optional values are "mean", "sum", and "none".
+        target (Tensor): Target value, has same dtype and shape as the `x` in common cases.
+            However, when the shape of `target` is different from the shape of `x`,
+            and they should be broadcasted to each other.
+        reduction (str): Type of reduction to be applied to loss. The optional values are "mean", "sum" and "none".
             Default: "mean".
         delta (Union[int, float]): The threshold to change between two type of loss.
-            The value must be positive. Default: 1.0.
+            The value must be greater than zero. Default: 1.0.
 
     Returns:
         Tensor, with the same dtype and shape as `x`.
@@ -4507,7 +4587,7 @@ def huber_loss(x, target, reduction='mean', delta=1.0):
         TypeError: If dtype of `delta` is neither float nor int.
         ValueError: If `delta` is less than or equal to 0.
         ValueError: If `reduction` is not one of "none", "mean", "sum".
-        ValueError: If `x` and `target` have different shapes.
+        ValueError: If `x` and `target` have different shapes and cannot be broadcasted to each other.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -4523,8 +4603,6 @@ def huber_loss(x, target, reduction='mean', delta=1.0):
     _check_is_tensor('target', target, "huber_loss")
     _check_value_type("delta", delta, [int, float], "huber_loss")
     _check_number_gt_value("delta", delta, 0.0, "huber_loss")
-    if x.shape != target.shape:
-        raise ValueError(f"For huber_loss, x and target must be the same shape, but got {x.shape} and {target.shape}")
     sub = _get_cache_prim(P.Sub)()
     multi = _get_cache_prim(P.Mul)()
     z = sub(x, target)
@@ -4536,7 +4614,7 @@ def huber_loss(x, target, reduction='mean', delta=1.0):
     return _get_loss(loss, reduction, "huber_loss")
 
 
-def adaptive_avg_pool1d(input_x, output_size):
+def adaptive_avg_pool1d(input, output_size):
     r"""
     Applies a 1D adaptive average pooling over an input Tensor which can be regarded as a composition of 1D input
     planes.
@@ -4549,34 +4627,34 @@ def adaptive_avg_pool1d(input_x, output_size):
         :math:`L_{in}` must be divisible by `output_size`.
 
     Args:
-        input_x (Tensor): Tensor of shape :math:`(N, C_{in}, L_{in})`, with float16 or float32 data type.
+        input (Tensor): Tensor of shape :math:`(N, C_{in}, L_{in})`, with float16 or float32 data type.
         output_size (int): the target output size :math:`L_{out}`.
 
     Returns:
-        Tensor of shape :math:`(N, C_{in}, L_{out})`, has the same type as `input_x`.
+        Tensor of shape :math:`(N, C_{in}, L_{out})`, has the same type as `input`.
 
     Raises:
         TypeError: If `output_size` is not an int.
-        TypeError: If `input_x` is neither float16 nor float32.
+        TypeError: If `input` is neither float16 nor float32.
         ValueError: If `output_size` is less than 1.
-        ValueError: If length of shape of `input_x` is not equal to 3.
-        ValueError: If the last dimension of `input_x` is smaller than `output_size`.
-        ValueError: If the last dimension of `input_x` is not divisible by `output_size`.
+        ValueError: If length of shape of `input` is not equal to 3.
+        ValueError: If the last dimension of `input` is smaller than `output_size`.
+        ValueError: If the last dimension of `input` is not divisible by `output_size`.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
-        >>> input_x = Tensor(np.random.randint(0, 10, [1, 3, 6]), mindspore.float32)
-        >>> output = ops.adaptive_avg_pool1d(input_x, output_size=2)
+        >>> input = Tensor(np.random.randint(0, 10, [1, 3, 6]), mindspore.float32)
+        >>> output = ops.adaptive_avg_pool1d(input, output_size=2)
         >>> print(output.shape)
         (1, 3, 2)
     """
-    if not isinstance(input_x, (Tensor, Tensor_)):
-        raise TypeError("For adaptive_avg_pool1d, the input input_x must be tensor")
+    if not isinstance(input, (Tensor, Tensor_)):
+        raise TypeError("For adaptive_avg_pool1d, the input input must be tensor")
 
-    x_in_shape = input_x.shape
-    x_dtype = _get_cache_prim(P.DType)()(input_x)
+    x_in_shape = input.shape
+    x_dtype = _get_cache_prim(P.DType)()(input)
 
     validator.check_int(output_size, 1, Rel.GE, "output_size", 'adaptive_avg_pool1d')
     validator.check_value_type('output_size', output_size, [int], 'adaptive_avg_pool1d')
@@ -4590,7 +4668,7 @@ def adaptive_avg_pool1d(input_x, output_size):
         raise ValueError("For adaptive_avg_pool1d input's last dimension must be divisible by "
                          "output size {}, but got {}.".format(output_size, x_in_shape[2]))
     if x_dtype not in [mstype.float16, mstype.float32]:
-        raise TypeError("For adaptive_avg_pool1d, the input_x dtype must be float16 or float32, "
+        raise TypeError("For adaptive_avg_pool1d, the input dtype must be float16 or float32, "
                         "but got {}.".format(x_dtype))
 
     expand_ = _get_cache_prim(P.ExpandDims)()
@@ -4604,93 +4682,11 @@ def adaptive_avg_pool1d(input_x, output_size):
 
     avg_pool_ = _get_cache_prim(P.AvgPool)(kernel_size=kernel_size, strides=stride)
 
-    input_x = expand_(input_x, 2)
-    input_x = avg_pool_(input_x)
-    input_x = squeeze_(input_x)
+    input = expand_(input, 2)
+    input = avg_pool_(input)
+    input = squeeze_(input)
 
-    return input_x
-
-
-@constexpr
-def _check_adaptive_max_pool1d_output_size(output_size):
-    """Check the output_size value in adaptive_max_pool1d op."""
-    validator.check_int(output_size, 1, Rel.GE, "output_size", 'adaptive_max_pool1d')
-    validator.check_value_type('output_size', output_size, [int], 'adaptive_max_pool1d')
-
-
-def adaptive_max_pool1d(input_x, output_size):
-    r"""
-    Applies a 1D adaptive maximum pooling over an input Tensor which can be regarded as
-    a composition of 1D input planes.
-
-    Typically, the input is of shape :math:`(N_{in}, C_{in}, L_{in})`,
-    adaptive_max_pool1d outputs regional maximum in the :math:`L_{in}`-dimension. The output is of
-    shape :math:`(N_{in}, C_{in}, L_{out})`, where :math:`L_{out}` is defined by `output_size`.
-
-    Note:
-        :math:`L_{in}` must be divisible by `output_size`.
-
-    Args:
-        input_x (Tensor): Tensor of shape :math:`(N, C_{in}, L_{in})`, with float16 or float32 data type.
-        output_size (int): the target output size :math:`L_{out}`.
-
-    Returns:
-        Tensor of shape :math:`(N, C_{in}, L_{out})`, has the same type as `input_x`.
-
-    Raises:
-        TypeError: If `input_x` is neither float16 nor float32.
-        TypeError: If `output_size` is not an int.
-        ValueError: If `output_size` is less than 1.
-        ValueError: If the last dimension of `input_x` is smaller than `output_size`.
-        ValueError: If the last dimension of `input_x` is not divisible by `output_size`.
-        ValueError: If length of shape of `input_x` is not equal to 3.
-
-
-    Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
-
-    Examples:
-        >>> input_x = Tensor(np.random.randint(0, 10, [1, 3, 6]), mindspore.float32)
-        >>> output = ops.adaptive_max_pool1d(input_x, output_size=2)
-        >>> print(output.shape)
-        (1, 3, 2)
-    """
-    if not isinstance(input_x, (Tensor, Tensor_)):
-        raise TypeError("For adaptive_max_pool1d, the input input_x must be tensor")
-
-    _check_adaptive_max_pool1d_output_size(output_size)
-
-    x_in_shape = input_x.shape
-    x_dtype = _get_cache_prim(P.DType)()(input_x)
-
-    if len(x_in_shape) != 3:
-        raise ValueError("For adaptive_max_pool1d input must have 3 dim, but got {}.".format(len(x_in_shape)))
-    if x_in_shape[2] < output_size:
-        raise ValueError("For adaptive_max_pool1d input's last dimension must be greater or equal to "
-                         "output size {}, but got {}.".format(output_size, x_in_shape[2]))
-    if x_in_shape[2] % output_size != 0:
-        raise ValueError("For adaptive_max_pool1d input's last dimension must be divisible by "
-                         "output size {}, but got {}.".format(output_size, x_in_shape[2]))
-    if x_dtype not in [mstype.float16, mstype.float32]:
-        raise TypeError("For adaptive_max_pool1d, the input_x dtype must be float16 or float32, "
-                        "but got {}.".format(x_dtype))
-
-    expand_ = _get_cache_prim(P.ExpandDims)()
-    squeeze_ = _get_cache_prim(P.Squeeze)(2)
-
-    width = x_in_shape[2]
-    stride = width // output_size
-    kernel_size = width - (output_size - 1) * stride
-
-    stride = (1, width // output_size)
-    kernel_size = (1, kernel_size)
-
-    max_pool_ = _get_cache_prim(P.MaxPool)(kernel_size=kernel_size, strides=stride)
-    input_x = expand_(input_x, 2)
-    input_x = max_pool_(input_x)
-    input_x = squeeze_(input_x)
-
-    return input_x
+    return input
 
 
 def batch_norm(input_x, running_mean, running_var, weight, bias, training=False, momentum=0.1, eps=1e-5):
@@ -5277,15 +5273,21 @@ def multilabel_margin_loss(inputs, target, reduction='mean'):
 def multilabel_soft_margin_loss(x, target, weight=None, reduction='mean'):
     r"""
     Calculates the MultiLabelSoftMarginLoss.
-    Create a criterion for optimizing multi-label one-to-total loss based on maximum entropy.
+    The multi-label soft margin loss is a commonly used loss function in multi-label classification tasks
+    where an input sample can belong to multiple classes.
+    Given an input `x` and binary labels `y` of size `(N,C)`, where `N` denotes the number of samples
+    and `C` denotes the number of classes.
 
     .. math::
-        \mathcal{L}_{D} = - \frac{1}{|D|}\sum_{i = 0}^{|D|}\left(
-        y_{i}\ln\frac{1}{1 + e^{- x_{i}}} + \left( 1 - y_{i}
-        \right)\ln\frac{1}{1 + e^{x_{i}}} \right)
+        \mathcal{loss\left( x , y \right)} = - \frac{1}{N}\frac{1}{C}\sum_{i = 1}^{N}
+        \sum_{j = 1}^{C}\left(y_{ij}\log\frac{1}{1 + e^{- x_{ij}}} + \left( 1 - y_{ij}
+        \right)\log\frac{e^{-x_{ij}}}{1 + e^{-x_{ij}}} \right)
 
-    where :math:`\mathcal{L}_{D}` is the loss, :math:`y_{i}` is the `target`,
-    :math:`x_{i}` is the `x`. `weight` will multiply to the loss of each class if given.
+    where :math:`x{ij}` represents the predicted score of sample :math:`i` for class :math:`j`. :math:`y{ij}`
+    represents the binary label of sample :math:`i` for class :math:`j`, where sample :math:`i` belongs to
+    class :math:`j` if :math:`y{ij}=1` , and sample :math:`i` does not belong to class :math:`j` if :math:`y{ij}=0`.
+    For a multi-label classification task, each sample may have multiple labels with a value of 1 in the binary
+    label :math:`y`. `weight` will multiply to the loss of each class if given.
 
     Args:
         x (Tensor): A tensor of shape (N, C), where N is batch size and C is number of classes.
@@ -5795,6 +5797,283 @@ def triplet_margin_loss(anchor, positive, negative, margin=1.0, p=2, eps=1e-06, 
     return triplet_margin_loss_op(anchor, positive, negative, margin_tensor)
 
 
+def linear(x, w, b):
+    out = ops.matmul(x, w.swapaxes(-1, -2))
+    if b is not None:
+        out = out + b
+    return out
+
+
+def _in_projection(q, k, v, w_q, w_k, w_v, b_q=None, b_k=None, b_v=None):
+    """in projection function"""
+    Eq, Ek, Ev = q.shape[-1], k.shape[-1], v.shape[-1]
+    assert w_q.shape == (Eq, Eq), f"expecting query weights shape of {(Eq, Eq)}, but got {w_q.shape}"
+    assert w_k.shape == (Eq, Ek), f"expecting key weights shape of {(Eq, Ek)}, but got {w_k.shape}"
+    assert w_v.shape == (Eq, Ev), f"expecting value weights shape of {(Eq, Ev)}, but got {w_v.shape}"
+    assert b_q is None or b_q.shape == (Eq,), f"expecting query bias shape of {(Eq,)}, but got {b_q.shape}"
+    assert b_k is None or b_k.shape == (Eq,), f"expecting key bias shape of {(Eq,)}, but got {b_k.shape}"
+    assert b_v is None or b_v.shape == (Eq,), f"expecting value bias shape of {(Eq,)}, but got {b_v.shape}"
+    return linear(q, w_q, b_q), linear(k, w_k, b_k), linear(v, w_v, b_v)
+
+
+def _in_projection_packed(q, k, v, w, b, k_is_v, q_is_k):
+    """in projecktion packed function"""
+    E = q.shape[-1]
+    if k_is_v:
+        if q_is_k:
+            # self-attention
+            return linear(q, w, b).tensor_split(3, axis=-1)
+        # encoder-decoder attention
+        w_q, w_kv = w.split([E, E * 2])
+        if b is None:
+            b_q = b_kv = None
+        else:
+            b_q, b_kv = b.split([E, E * 2])
+        return (linear(q, w_q, b_q),) + linear(k, w_kv, b_kv).tensor_split(2, axis=-1)
+    w_q, w_k, w_v = w.tensor_split(3)
+    if b is None:
+        b_q = b_k = b_v = None
+    else:
+        b_q, b_k, b_v = b.tensor_split(3)
+    return linear(q, w_q, b_q), linear(k, w_k, b_k), linear(v, w_v, b_v)
+
+
+def _scaled_dot_product_attention(query, key, value, attn_mask, dropout_p, is_causal, is_training):
+    """scaled dot product attention"""
+    embed_size = query.shape[-1]
+    scaling_factor = Tensor(embed_size, mstype.float32).sqrt().sqrt()
+    query = query / scaling_factor
+
+    if is_causal:
+        L = query.shape[-2], S = key.shape[-2]
+        attn_mask = ops.ones((L, S), mstype.bool_).tril()
+
+    attn = ops.matmul(query, key.swapaxes(-2, -1) / scaling_factor)
+    if attn_mask is not None:
+        attn = attn + attn_mask
+    attn = ops.softmax(attn, -1)
+    if dropout_p > 0. and is_training:
+        attn = ops.dropout(attn, dropout_p)
+    output = ops.matmul(attn, value)
+
+    return (output, attn)
+
+
+def _mha_shape_check(query, key, value, key_padding_mask, attn_mask, num_heads):
+    """
+    Verifies the expected shape for `query, `key`, `value`, `key_padding_mask` and `attn_mask`
+    and returns if the input is batched or not.
+    Raises an error if `query` is not 2-D (unbatched) or 3-D (batched) tensor.
+    """
+    # Shape check.
+    if query.ndim == 3:
+        # Batched Inputs
+        is_batched = True
+        assert key.ndim == 3 and value.ndim == 3, \
+            ("For batched (3-D) `query`, expected `key` and `value` to be 3-D"
+             f" but found {key.ndim}-D and {value.ndim}-D tensors respectively")
+        if key_padding_mask is not None:
+            assert key_padding_mask.ndim == 2, \
+                ("For batched (3-D) `query`, expected `key_padding_mask` to be `None` or 2-D"
+                 f" but found {key_padding_mask.ndim}-D tensor instead")
+        if attn_mask is not None:
+            assert attn_mask.ndim in (2, 3), \
+                ("For batched (3-D) `query`, expected `attn_mask` to be `None`, 2-D or 3-D"
+                 f" but found {attn_mask.ndim}-D tensor instead")
+    elif query.ndim == 2:
+        # Unbatched Inputs
+        is_batched = False
+        assert key.ndim == 2 and value.ndim == 2, \
+            ("For unbatched (2-D) `query`, expected `key` and `value` to be 2-D"
+             f" but found {key.ndim}-D and {value.ndim}-D tensors respectively")
+
+        if key_padding_mask is not None:
+            assert key_padding_mask.ndim == 1, \
+                ("For unbatched (2-D) `query`, expected `key_padding_mask` to be `None` or 1-D"
+                 f" but found {key_padding_mask.ndim}-D tensor instead")
+
+        if attn_mask is not None:
+            assert attn_mask.ndim in (2, 3), \
+                ("For unbatched (2-D) `query`, expected `attn_mask` to be `None`, 2-D or 3-D"
+                 f" but found {attn_mask.ndim}-D tensor instead")
+            if attn_mask.ndim == 3:
+                expected_shape = (num_heads, query.shape[0], key.shape[0])
+                assert attn_mask.shape == expected_shape, \
+                    (f"Expected `attn_mask` shape to be {expected_shape} but got {attn_mask.shape}")
+    else:
+        raise AssertionError(
+            f"query should be unbatched 2D or batched 3D tensor but received {query.ndim}-D query tensor")
+
+    return is_batched
+
+
+def multi_head_attention_forward(query, key, value, embed_dim_to_check, num_heads, in_proj_weight,
+                                 in_proj_bias, bias_k, bias_v, add_zero_attn, dropout_p, out_proj_weight,
+                                 out_proj_bias, training=True, key_padding_mask=None, attn_mask=None,
+                                 use_separate_proj_weight=False, q_proj_weight=None, k_proj_weight=None,
+                                 v_proj_weight=None, static_k=None, static_v=None, average_attn_weights=True,
+                                 is_causal=False, k_is_v=False, q_is_k=False):
+    """multi head attetion forward function"""
+    is_batched = _mha_shape_check(query, key, value, key_padding_mask, attn_mask, num_heads)
+
+    if not is_batched:
+        query = query.expand_dims(1)
+        key = key.expand_dims(1)
+        value = value.expand_dims(1)
+        if key_padding_mask is not None:
+            key_padding_mask = key_padding_mask.expand_dims(0)
+
+    tgt_len, bsz, embed_dim = query.shape
+    src_len, _, _ = key.shape
+    if key_padding_mask is not None:
+        _kpm_dtype = key_padding_mask.dtype
+        if _kpm_dtype != mstype.bool_ and not ops.is_floating_point(key_padding_mask):
+            raise AssertionError(
+                "only bool and floating types of key_padding_mask are supported")
+    assert embed_dim == embed_dim_to_check, \
+        f"was expecting embedding dimension of {embed_dim_to_check}, but got {embed_dim}"
+
+    head_dim = embed_dim // num_heads
+    assert head_dim * num_heads == embed_dim, f"embed_dim {embed_dim} not divisible by num_heads {num_heads}"
+    if use_separate_proj_weight:
+        # allow MHA to have different embedding dimensions when separate projection weights are used
+        assert key.shape[:2] == value.shape[:2], \
+            f"key's sequence and batch dims {key.shape[:2]} do not match value's {value.shape[:2]}"
+    else:
+        assert key.shape == value.shape, f"key shape {key.shape} does not match value shape {value.shape}"
+
+    # compute in-projection
+    if not use_separate_proj_weight:
+        assert in_proj_weight is not None, "use_separate_proj_weight is False but in_proj_weight is None"
+        q, k, v = _in_projection_packed(query, key, value, in_proj_weight, in_proj_bias, k_is_v, q_is_k)
+    else:
+        assert q_proj_weight is not None, "use_separate_proj_weight is True but q_proj_weight is None"
+        assert k_proj_weight is not None, "use_separate_proj_weight is True but k_proj_weight is None"
+        assert v_proj_weight is not None, "use_separate_proj_weight is True but v_proj_weight is None"
+        if in_proj_bias is None:
+            b_q = b_k = b_v = None
+        else:
+            b_q, b_k, b_v = in_proj_bias.tensor_split(3)
+        q, k, v = _in_projection(query, key, value, q_proj_weight, k_proj_weight, v_proj_weight, b_q, b_k, b_v)
+
+    # prep attention mask
+    if attn_mask is not None:
+        if attn_mask.dtype == mstype.uint8:
+            attn_mask = attn_mask.astype(mstype.bool_)
+        else:
+            assert ops.is_floating_point(attn_mask) or attn_mask.dtype == mstype.bool_, \
+                f"Only float, byte, and bool types are supported for attn_mask, not {attn_mask.dtype}"
+        # ensure attn_mask's dim is 3
+        if attn_mask.ndim == 2:
+            correct_2d_size = (tgt_len, src_len)
+            if attn_mask.shape != correct_2d_size:
+                raise RuntimeError(f"The shape of the 2D attn_mask is {attn_mask.shape}, "
+                                   "but should be {correct_2d_size}.")
+            attn_mask = attn_mask.expand_dims(0)
+        elif attn_mask.ndim == 3:
+            correct_3d_size = (bsz * num_heads, tgt_len, src_len)
+            if attn_mask.shape != correct_3d_size:
+                raise RuntimeError(f"The shape of the 3D attn_mask is {attn_mask.shape}, "
+                                   "but should be {correct_3d_size}.")
+        else:
+            raise RuntimeError(f"attn_mask's dimension {attn_mask.ndim} is not supported")
+
+    # add bias along batch dimension
+    if bias_k is not None and bias_v is not None:
+        assert static_k is None, "bias cannot be added to static key."
+        assert static_v is None, "bias cannot be added to static value."
+        k = ops.cat([k, bias_k.repeat(1, bsz, 1)])
+        v = ops.cat([v, bias_v.repeat(1, bsz, 1)])
+        if attn_mask is not None:
+            attn_mask = ops.pad(attn_mask, (0, 1))
+        if key_padding_mask is not None:
+            key_padding_mask = ops.pad(key_padding_mask, (0, 1))
+    else:
+        assert bias_k is None
+        assert bias_v is None
+
+    # reshape q, k, v for multihead attention and make em batch first
+    q = q.view(tgt_len, bsz * num_heads, head_dim).swapaxes(0, 1)
+    if static_k is None:
+        k = k.view(k.shape[0], bsz * num_heads, head_dim).swapaxes(0, 1)
+    else:
+        # TODO finish disentangling control flow so we don't do in-projections when statics are passed
+        assert static_k.shape[0] == bsz * num_heads, \
+            f"expecting static_k.size(0) of {bsz * num_heads}, but got {static_k.size(0)}"
+        assert static_k.shape[2] == head_dim, \
+            f"expecting static_k.size(2) of {head_dim}, but got {static_k.size(2)}"
+        k = static_k
+    if static_v is None:
+        v = v.view(v.shape[0], bsz * num_heads, head_dim).swapaxes(0, 1)
+    else:
+        # TODO finish disentangling control flow so we don't do in-projections when statics are passed
+        assert static_v.shape[0] == bsz * num_heads, \
+            f"expecting static_v.size(0) of {bsz * num_heads}, but got {static_v.size(0)}"
+        assert static_v.shape[2] == head_dim, \
+            f"expecting static_v.size(2) of {head_dim}, but got {static_v.size(2)}"
+        v = static_v
+
+    # add zero attention along batch dimension (now first)
+    if add_zero_attn:
+        zero_attn_shape = (bsz * num_heads, 1, head_dim)
+        k = ops.cat([k, ops.zeros(zero_attn_shape, dtype=k.dtype)], axis=1)
+        v = ops.cat([v, ops.zeros(zero_attn_shape, dtype=v.dtype)], axis=1)
+        if attn_mask is not None:
+            attn_mask = ops.pad(attn_mask, (0, 1))
+        if key_padding_mask is not None:
+            key_padding_mask = ops.pad(key_padding_mask, (0, 1))
+
+    # update source sequence length after adjustments
+    src_len = k.shape[1]
+
+    # merge key padding and attention masks
+    if key_padding_mask is not None:
+        assert key_padding_mask.shape == (bsz, src_len), \
+            f"expecting key_padding_mask shape of {(bsz, src_len)}, but got {key_padding_mask.shape}"
+        key_padding_mask = key_padding_mask.view(bsz, 1, 1, src_len).   \
+            expand(-1, num_heads, -1, -1).reshape(bsz * num_heads, 1, src_len)
+        if attn_mask is None:
+            attn_mask = key_padding_mask
+        elif attn_mask.dtype == mstype.bool_:
+            attn_mask = attn_mask.logical_or(key_padding_mask)
+        else:
+            attn_mask = attn_mask.masked_fill(key_padding_mask, float("-inf"))
+
+    # convert mask to float
+    if attn_mask is not None and attn_mask.dtype == mstype.bool_:
+        new_attn_mask = ops.zeros_like(attn_mask, dtype=q.dtype)
+        new_attn_mask.masked_fill(attn_mask, float("-inf"))
+        attn_mask = new_attn_mask
+
+    if attn_mask is not None:
+        if attn_mask.shape[0] == 1:
+            attn_mask = attn_mask.expand_dims(0)
+        else:
+            attn_mask = attn_mask.view(bsz, num_heads, -1, src_len)
+
+    q = q.view(bsz, num_heads, tgt_len, head_dim)
+    k = k.view(bsz, num_heads, src_len, head_dim)
+    v = v.view(bsz, num_heads, src_len, head_dim)
+
+    attn_output, attn_output_weights = _scaled_dot_product_attention(
+        q, k, v, attn_mask, dropout_p, is_causal, training)
+    attn_output = attn_output.transpose(2, 0, 1, 3).view(bsz * tgt_len, embed_dim)
+
+    attn_output = linear(attn_output, out_proj_weight, out_proj_bias)
+    attn_output = attn_output.view(tgt_len, bsz, attn_output.shape[1])
+
+    # optionally average attention weights over heads
+    attn_output_weights = attn_output_weights.view(bsz, num_heads, tgt_len, src_len)
+    if average_attn_weights:
+        attn_output_weights = attn_output_weights.sum(axis=1) / num_heads
+
+    if not is_batched:
+        # squeeze the output if input was unbatched
+        attn_output = attn_output.squeeze(1)
+        attn_output_weights = attn_output_weights.squeeze(0)
+    return attn_output, attn_output_weights
+
+
 __all__ = [
     'adaptive_avg_pool1d',
     'adaptive_avg_pool2d',
@@ -5880,5 +6159,7 @@ __all__ = [
     'mse_loss',
     'msort',
     'triplet_margin_loss',
+    'channel_shuffle',
+    'hardsigmoid'
 ]
 __all__.sort()

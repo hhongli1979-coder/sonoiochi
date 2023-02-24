@@ -78,7 +78,6 @@ Neural Network
     mindspore.ops.MaxUnpool2D
     mindspore.ops.MirrorPad
     mindspore.ops.NthElement
-    mindspore.ops.NuclearNorm
     mindspore.ops.Pad
     mindspore.ops.EmbeddingLookup
     mindspore.ops.Padding
@@ -224,7 +223,6 @@ Image Processing
     mindspore.ops.NMSWithMask
     mindspore.ops.NonMaxSuppressionV3
     mindspore.ops.NonMaxSuppressionWithOverlaps
-    mindspore.ops.PSROIPooling
     mindspore.ops.RGBToHSV
     mindspore.ops.ResizeArea
     mindspore.ops.ResizeBicubic
@@ -456,7 +454,6 @@ Random Generation Operator
     mindspore.ops.ParameterizedTruncatedNormal
     mindspore.ops.RandomCategorical
     mindspore.ops.RandomChoiceWithMask
-    mindspore.ops.RandomGamma
     mindspore.ops.RandomPoisson
     mindspore.ops.Randperm
     mindspore.ops.StandardLaplace
@@ -483,6 +480,7 @@ Array Operation
     mindspore.ops.Col2Im
     mindspore.ops.Concat
     mindspore.ops.ConjugateTranspose
+    mindspore.ops.CountNonZero
     mindspore.ops.Cummax
     mindspore.ops.Cummin
     mindspore.ops.CumProd
@@ -579,7 +577,6 @@ Array Operation
     mindspore.ops.SplitV
     mindspore.ops.Squeeze
     mindspore.ops.Stack
-    mindspore.ops.STFT
     mindspore.ops.StridedSlice
     mindspore.ops.TensorScatterAdd
     mindspore.ops.TensorScatterDiv

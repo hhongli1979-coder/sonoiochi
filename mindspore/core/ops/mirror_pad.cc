@@ -14,13 +14,32 @@
  * limitations under the License.
  */
 
-#include <set>
 #include <utility>
 #include <string>
+#include <memory>
+#include <vector>
+
 #include "ops/mirror_pad.h"
-#include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
 #include "abstract/ops/primitive_infer_map.h"
+#include "abstract/abstract_value.h"
+#include "abstract/dshape.h"
+#include "abstract/ops/op_infer.h"
+#include "base/base.h"
+#include "ir/anf.h"
+#include "ir/dtype/number.h"
+#include "ir/named.h"
+#include "ir/primitive.h"
+#include "ir/value.h"
+#include "mindapi/base/shape_vector.h"
+#include "mindapi/base/shared_ptr.h"
+#include "mindapi/ir/value.h"
+#include "ops/core_ops.h"
+#include "ops/op_name.h"
+#include "ops/primitive_c.h"
+#include "utils/convert_utils_base.h"
+#include "utils/log_adapter.h"
+#include "utils/shape_utils.h"
 #include "mindapi/src/helper.h"
 
 namespace mindspore {
@@ -110,6 +129,8 @@ class MirrorPadInfer : public abstract::OpInferBase {
     auto paddings = input_args[1]->BuildValue();
     MS_EXCEPTION_IF_NULL(paddings);
     auto x_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape())[kShape];
+    auto paddings_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[1]->BuildShape())[kShape];
+    CheckPaddingParam(paddings_shape, x_shape, prim_name);
     // if shape of x is determined and padding value is unknown, return a all -1 shape
     if (paddings->isa<AnyValue>() || paddings->isa<None>()) {
       return std::make_shared<abstract::Shape>(ShapeVector(x_shape.size(), abstract::Shape::kShapeDimAny));
@@ -117,9 +138,7 @@ class MirrorPadInfer : public abstract::OpInferBase {
     auto paddings_arg = CheckAndConvertUtils::CheckTensorIntValue(kPaddings, paddings, prim_name);
     std::vector<std::pair<int64_t, int64_t>> paddings_attr;
 
-    auto paddings_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[1]->BuildShape())[kShape];
     auto mode = GetValue<std::string>(primitive->GetAttr(kMode));
-    CheckPaddingParam(paddings_shape, x_shape, prim_name);
     for (size_t i = 0; i < paddings_arg.size(); i = i + static_cast<size_t>(kPaddingsSecondDimSize)) {
       paddings_attr.push_back(std::make_pair(paddings_arg[i], paddings_arg[i + 1]));
     }

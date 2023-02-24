@@ -19,11 +19,25 @@
 #include <map>
 #include <set>
 #include <string>
+#include <memory>
 
 #include "abstract/ops/primitive_infer_map.h"
-#include "mindapi/src/helper.h"
-#include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
+#include "abstract/abstract_value.h"
+#include "abstract/dshape.h"
+#include "abstract/utils.h"
+#include "base/base.h"
+#include "ir/anf.h"
+#include "ir/dtype/container.h"
+#include "ir/dtype/number.h"
+#include "ir/primitive.h"
+#include "ops/core_ops.h"
+#include "ops/op_name.h"
+#include "ops/primitive_c.h"
+#include "utils/convert_utils_base.h"
+#include "utils/log_adapter.h"
+#include "utils/shape_utils.h"
+#include "mindapi/src/helper.h"
 
 namespace mindspore {
 namespace ops {
@@ -38,11 +52,12 @@ abstract::TupleShapePtr SparseSoftmaxCrossEntropyWithLogitsV2InferShape(
   if (!IsDynamic(features_shape)) {
     (void)CheckAndConvertUtils::CheckInteger("dimension of labels", SizeToLong(labels_shape.size()), kEqual,
                                              labels_rank, op_name);
+    (void)CheckAndConvertUtils::CheckInteger("dimension of logits(features)", SizeToLong(features_shape.size()), kEqual,
+                                             features_rank, op_name);
     (void)CheckAndConvertUtils::CheckInteger("batch of logits(features)", features_shape[kInputIndex0], kEqual,
                                              labels_shape[kInputIndex0], op_name);
   }
-  (void)CheckAndConvertUtils::CheckInteger("dimension of logits(features)", SizeToLong(features_shape.size()), kEqual,
-                                           features_rank, op_name);
+
   auto loss_shape = labels_shape;
   auto backprop_shape = features_shape;
   abstract::ShapePtr loss_shape_ptr, backprop_shape_ptr;

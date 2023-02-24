@@ -51,6 +51,8 @@ constexpr auto kCropAndResize = "CropAndResize";
 constexpr auto kCropAndResizeGradImage = "CropAndResizeGradImage";
 constexpr auto kScaleAndTranslate = "ScaleAndTranslate";
 constexpr auto kScaleAndTranslateGrad = "ScaleAndTranslateGrad";
+constexpr auto kResizeV2 = "ResizeV2";
+constexpr auto kResizeV2Grad = "ResizeV2Grad";
 
 // String
 constexpr auto kStringEq = "string_eq";
@@ -180,8 +182,16 @@ constexpr auto kPack = "Pack";
 constexpr auto kLogNormalReverse = "LogNormalReverse";
 constexpr auto kUnstack = "Unstack";
 constexpr auto kUnpack = "Unpack";
+// Tuple
+constexpr auto kMakeTuple = "MakeTuple";
 constexpr auto kTupleGetItem = "TupleGetItem";
+constexpr auto kTupleSetItem = "tuple_setitem";
+// List
+constexpr auto kMakeList = "MakeList";
+constexpr auto kMakeListNew = "make_list";
 constexpr auto kListGetItem = "list_getitem";
+constexpr auto kListSetItem = "list_setitem";
+
 constexpr auto kSliceGetItem = "SliceGetItem";
 constexpr auto kGeLU = "GeLU";
 constexpr auto kUnravelIndex = "UnravelIndex";
@@ -272,6 +282,8 @@ constexpr auto kMakeRange = "make_range";
 constexpr auto kSequenceAddOffset = "SequenceAddOffset";
 constexpr auto kSequenceSliceGrad = "SequenceSliceGrad";
 constexpr auto kSequenceSliceSetItem = "SequenceSliceSetItem";
+constexpr auto kSequenceMax = "SequenceMax";
+constexpr auto kSequenceMin = "SequenceMin";
 
 // NN
 constexpr auto kFractionalMaxPoolWithFixedKsize = "FractionalMaxPoolWithFixedKsize";
@@ -441,8 +453,6 @@ constexpr auto kVmap = "Vmap";
 constexpr auto kTaylor = "Taylor";
 
 // Others
-constexpr auto kMakeTuple = "MakeTuple";
-constexpr auto kMakeList = "MakeList";
 constexpr auto kSwitch = "Switch";
 constexpr auto kLoad = "Load";
 constexpr auto kUpdateState = "UpdateState";
@@ -474,9 +484,6 @@ constexpr auto kTensorToTuple = "TensorToTuple";
 constexpr auto kTensorToScalar = "TensorToScalar";
 constexpr auto kRealMakeTuple = "RealMakeTuple";
 constexpr auto kRealTupleGetItem = "RealTupleGetItem";
-constexpr auto kRealMakeList = "RealMakeList";
-constexpr auto kRealListGetItem = "RealListGetItem";
-constexpr auto kTupleSetItem = "TupleSetItem";
 constexpr auto kListToTensor = "ListToTensor";
 constexpr auto kTensorToList = "TensorToList";
 
@@ -788,6 +795,8 @@ GVAR_DEF(PrimitivePtr, kPrimRGBToHSV, std::make_shared<Primitive>("RGBToHSV"));
 GVAR_DEF(PrimitivePtr, kPrimResizeBilinearGrad, std::make_shared<Primitive>(kResizeBilinearGrad));
 GVAR_DEF(PrimitivePtr, kPrimCropAndResize, std::make_shared<Primitive>(kCropAndResize));
 GVAR_DEF(PrimitivePtr, kPrimCropAndResizeGradImage, std::make_shared<Primitive>(kCropAndResizeGradImage));
+GVAR_DEF(PrimitivePtr, kPrimResizeV2, std::make_shared<Primitive>(kResizeV2));
+GVAR_DEF(PrimitivePtr, kPrimResizeV2Grad, std::make_shared<Primitive>(kResizeV2Grad));
 
 // NN
 GVAR_DEF(PrimitivePtr, kPrimFractionalMaxPoolWithFixedKsize,
@@ -1367,6 +1376,7 @@ GVAR_DEF(PrimitivePtr, kPrimSubscalar, std::make_shared<Primitive>("Subscalar"))
 GVAR_DEF(PrimitivePtr, kPrimInplaceAdd, std::make_shared<Primitive>("InplaceAdd"));
 GVAR_DEF(PrimitivePtr, kPrimInplaceIndexAdd, std::make_shared<Primitive>("InplaceIndexAdd"));
 GVAR_DEF(PrimitivePtr, kPrimInplaceUpdate, std::make_shared<Primitive>("InplaceUpdate"));
+GVAR_DEF(PrimitivePtr, kPrimInplaceUpdateD, std::make_shared<Primitive>("InplaceUpdateD"));
 GVAR_DEF(PrimitivePtr, kPrimInplaceUpdateV2, std::make_shared<Primitive>("InplaceUpdateV2"));
 GVAR_DEF(PrimitivePtr, kPrimLpNorm, std::make_shared<Primitive>(kLpNorm));
 GVAR_DEF(PrimitivePtr, kPrimInplaceSub, std::make_shared<Primitive>("InplaceSub"));
@@ -1512,7 +1522,7 @@ GVAR_DEF(PrimitivePtr, kPrimMakeSlice, std::make_shared<Primitive>("make_slice")
 GVAR_DEF(PrimitivePtr, kPrimTupleGetItem, std::make_shared<Primitive>(kTupleGetItem));
 GVAR_DEF(PrimitivePtr, kPrimSliceGetItem, std::make_shared<Primitive>(kSliceGetItem));
 GVAR_DEF(PrimitivePtr, kPrimArrayGetItem, std::make_shared<Primitive>("array_getitem"));
-GVAR_DEF(PrimitivePtr, kPrimTupleSetItem, std::make_shared<Primitive>("tuple_setitem"));
+GVAR_DEF(PrimitivePtr, kPrimTupleSetItem, std::make_shared<Primitive>(kTupleSetItem));
 GVAR_DEF(PrimitivePtr, kPrimArraySetItem, std::make_shared<Primitive>("array_setitem"));
 GVAR_DEF(PrimitivePtr, kPrimGetAttr, std::make_shared<Primitive>("getattr"));
 GVAR_DEF(PrimitivePtr, kPrimArrayLen, std::make_shared<Primitive>("array_len"));
@@ -1591,10 +1601,10 @@ GVAR_DEF(PrimitivePtr, kPrimBlackmanWindow, std::make_shared<Primitive>("Blackma
 GVAR_DEF(PrimitivePtr, kPrimOpaquePredicate, std::make_shared<Primitive>("OpaquePredicate"));
 
 // Structures
-GVAR_DEF(PrimitivePtr, kPrimMakeList, std::make_shared<Primitive>("make_list"));
+GVAR_DEF(PrimitivePtr, kPrimMakeList, std::make_shared<Primitive>(kMakeListNew));
 GVAR_DEF(PrimitivePtr, kPrimMakeKeywordArg, std::make_shared<Primitive>("make_keyword_arg"));
 GVAR_DEF(PrimitivePtr, kPrimListGetItem, std::make_shared<Primitive>(kListGetItem));
-GVAR_DEF(PrimitivePtr, kPrimListSetItem, std::make_shared<Primitive>("list_setitem"));
+GVAR_DEF(PrimitivePtr, kPrimListSetItem, std::make_shared<Primitive>(kListSetItem));
 GVAR_DEF(PrimitivePtr, kPrimDictGetItem, std::make_shared<Primitive>("dict_getitem"));
 GVAR_DEF(PrimitivePtr, kPrimDictSetItem, std::make_shared<Primitive>("dict_setitem"));
 GVAR_DEF(PrimitivePtr, kPrimDictGetKeys, std::make_shared<Primitive>("dict_getkeys"));
@@ -1613,6 +1623,8 @@ GVAR_DEF(PrimitivePtr, kPrimSequenceSliceSetItem, std::make_shared<Primitive>(kS
 GVAR_DEF(PrimitivePtr, kPrimSequenceZerosLike, std::make_shared<Primitive>(kSequenceZerosLike));
 GVAR_DEF(PrimitivePtr, kPrimSequenceAddOffset, std::make_shared<Primitive>(kSequenceAddOffset));
 GVAR_DEF(PrimitivePtr, kPrimSequenceSliceGrad, std::make_shared<Primitive>(kSequenceSliceGrad));
+GVAR_DEF(PrimitivePtr, kPrimSequenceMax, std::make_shared<Primitive>(kSequenceMax));
+GVAR_DEF(PrimitivePtr, kPrimSequenceMin, std::make_shared<Primitive>(kSequenceMin));
 
 // Other miscellaneous
 GVAR_DEF(PrimitivePtr, kPrimSampleDistortedBoundingBoxV2, std::make_shared<Primitive>(kSampleDistortedBoundingBoxV2));
@@ -1795,6 +1807,9 @@ GVAR_DEF(PrimitivePtr, kPrimOCRRecognitionPreHandle, std::make_shared<Primitive>
 
 // Sponge Ops
 GVAR_DEF(PrimitivePtr, kPrimAngleAtomEnergy, std::make_shared<Primitive>("AngleAtomEnergy"));
+
+// Framework ops
+GVAR_DEF(PrimitivePtr, kPrimTileSize, std::make_shared<Primitive>("TileSize"));
 
 class DoSignaturePrimitive : public Primitive {
  public:

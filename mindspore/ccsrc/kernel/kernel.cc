@@ -18,13 +18,10 @@
 
 #include <functional>
 #include <algorithm>
-#include <stack>
-#include "utils/ms_context.h"
-#include "utils/anf_utils.h"
-#include "runtime/device/ms_device_shape_transfer.h"
+#include <iterator>
+#include <numeric>
 #include "backend/common/session/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
-#include "backend/common/optimizer/helper.h"
 #include "kernel/common_utils.h"
 using AnfAlgo = mindspore::session::AnfRuntimeAlgorithm;
 namespace mindspore {
@@ -77,12 +74,18 @@ TypeId KernelTensor::GetDtype() const {
     if (info.base_->dynamic_len()) {
       return info.base_->dynamic_len_element_abs()->BuildType()->type_id();
     }
+    if (info.base_->elements().empty()) {
+      return TypeId::kTypeUnknown;
+    }
     return info.base_->elements()[0]->BuildType()->type_id();
   } else if (meta_type_ == kObjectTypeList) {
     // List
     const ListInfo &info = std::get<ListInfo>(meta_);
     if (info.base_->dynamic_len()) {
       return info.base_->dynamic_len_element_abs()->BuildType()->type_id();
+    }
+    if (info.base_->elements().empty()) {
+      return TypeId::kTypeUnknown;
     }
     return info.base_->elements()[0]->BuildType()->type_id();
   } else {

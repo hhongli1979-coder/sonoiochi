@@ -33,10 +33,14 @@
 #include "include/backend/data_queue/data_queue_mgr.h"
 #include "aicpu/common/aicpu_task_struct.h"
 #include "external/graph/types.h"
-
+#ifndef ENABLE_SECURITY
+#include "plugin/device/ascend/hal/device/profiling/profiling_manager.h"
+#endif
 using AicpuTaskInfoPtr = std::shared_ptr<mindspore::ge::model_runner::AicpuTaskInfo>;
 using EventWaitTaskInfoPtr = std::shared_ptr<mindspore::ge::model_runner::EventWaitTaskInfo>;
-
+#ifndef ENABLE_SECURITY
+using mindspore::device::ascend::ProfilingManager;
+#endif
 namespace mindspore {
 namespace kernel {
 namespace {
@@ -214,7 +218,7 @@ bool AicpuOpKernelMod::CheckDeviceSupportBlockingAicpuOpProcess() const {
 
 void AicpuOpKernelMod::CreateCpuKernelInfo(const std::vector<AddressPtr> &inputs,
                                            const std::vector<AddressPtr> &outputs) {
-  MS_LOG(INFO) << "CreateCpuKernelInfoOffline start";
+  MS_LOG(DEBUG) << "CreateCpuKernelInfoOffline start";
 
   ParseNodeNameAndNodeSo();
 
@@ -266,7 +270,7 @@ void AicpuOpKernelMod::CreateCpuKernelInfo(const std::vector<AddressPtr> &inputs
     (void)args_.append(reinterpret_cast<const char *>(node_def_str_.data()), node_def_len);
   }
 
-  MS_LOG(INFO) << "CreateCpuKernelInfoOffline end";
+  MS_LOG(DEBUG) << "CreateCpuKernelInfoOffline end";
 }
 
 bool AicpuOpKernelMod::Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &,
@@ -282,7 +286,7 @@ bool AicpuOpKernelMod::Launch(const std::vector<AddressPtr> &inputs, const std::
   MS_EXCEPTION_IF_NULL(node);
   auto cnode = node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(cnode);
-  MS_LOG(INFO) << "Start launch of node: " << cnode->fullname_with_scope();
+  MS_LOG(DEBUG) << "Start launch of node: " << cnode->fullname_with_scope();
 
   // create asyncflag_op's event
   CreateAsyncWaitEventAndUpdateEventInfo(cnode);
@@ -325,7 +329,13 @@ bool AicpuOpKernelMod::Launch(const std::vector<AddressPtr> &inputs, const std::
     MS_LOG(ERROR) << "Aicpu op launch failed! node: " << cnode->fullname_with_scope();
     return false;
   }
-
+#ifndef ENABLE_SECURITY
+  if (ProfilingManager::GetInstance().IsProfilingInitialized()) {
+    uint32_t task_id;
+    rtGetTaskIdAndStreamID(&task_id, &stream_id_);
+    task_id_ = static_cast<int32_t>(task_id);
+  }
+#endif
   // for asyncflag op, create event wait op
   if (is_blocking_ && CheckDeviceSupportBlockingAicpuOpProcess()) {
     MS_LOG(INFO) << "Insert EventWait, stream: " << stream_ptr << ", event: " << rt_event_
@@ -368,7 +378,7 @@ int AicpuOpKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::ve
     AscendKernelMod::UpdateOutputSizeList();
   }
 
-  MS_LOG(INFO) << "UpdateExtInfo of " << cnode->fullname_with_scope() << " start";
+  MS_LOG(DEBUG) << "UpdateExtInfo of " << cnode->fullname_with_scope() << " start";
   auto input_num = common::AnfAlgo::GetInputTensorNum(cnode);
   auto output_num = AnfAlgo::GetOutputTensorNum(cnode);
   if (input_num == 0 && output_num == 0) {

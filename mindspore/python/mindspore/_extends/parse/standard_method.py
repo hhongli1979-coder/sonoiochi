@@ -39,9 +39,9 @@ from ...ops.operations.math_ops import Median
 from ...ops.operations._inner_ops import Format, issubclass_
 from ...ops.operations import _csr_ops
 from ...ops.operations import _map_tensor_ops
-from ...ops.primitive import constexpr
+from ...ops.primitive import constexpr, _primexpr
 from ...common import dtype as mstype
-from ...ops.operations._sequence_ops import ListAppend
+from ...ops.operations._sequence_ops import ListAppend, SequenceMax, SequenceMin
 
 __all__ = ['MultitypeFuncGraph', 'env_get',
            'hyper_add', 'zeros_like', 'ones_like']
@@ -2426,6 +2426,24 @@ def exist_tensor(data):
     return False
 
 
+def check_sequence_all_variable_scalar(x, str):
+    """Check whether x can be used in SequenceMax and SequenceMin"""
+    if F.is_sequence_shape_unknown(x):
+        if F.is_dynamic_sequence_element_unknown(x):
+            const_utils.raise_value_error(str + "() arg is an empty sequence.")
+        if not isinstance(x[0], (int, float)):
+            const_utils.raise_value_error(
+                "When the input to " + str + "() is dynamic length sequence, only support scalar type input")
+        return True
+    contain_variable_scalar = False
+    for i in x:
+        if not isinstance(i, (int, float)):
+            return False
+        if not contain_variable_scalar and not F.isconstant(i):
+            contain_variable_scalar = True
+    return contain_variable_scalar
+
+
 def ms_max_one_element(x):
     """Implementation of `max` which inputs has only one element."""
     if isinstance(x, Tensor):
@@ -2440,6 +2458,8 @@ def ms_max_one_element(x):
         return x.max()
     # Deal with Tensor in tuple or list
     if isinstance(x, (list, tuple)):
+        if check_sequence_all_variable_scalar(x, "max"):
+            return SequenceMax()(x)
         if len(x) == 0:
             const_utils.raise_value_error("max() arg is an empty sequence.")
         tensor_num = get_tensor_num(x)
@@ -2518,6 +2538,8 @@ def ms_min_one_element(x):
         return x.min()
     # Deal with Tensor in tuple or list
     if isinstance(x, (list, tuple)):
+        if check_sequence_all_variable_scalar(x, "min"):
+            return SequenceMin()(x)
         if len(x) == 0:
             const_utils.raise_value_error("min() arg is an empty sequence.")
         tensor_num = get_tensor_num(x)
@@ -3109,10 +3131,10 @@ def check_is_const_int(x, op_name, arg_name):
     return True
 
 
-@constexpr
+@_primexpr
 def check_is_tensor_bool_cond(shp):
     """check if tensor is a bool condition"""
-    if shp in ((), (1,)):
+    if not shp or (len(shp) == 1 and shp[0] == 1):
         return True
     if None in shp:
         raise ValueError(f"Only tensor which shape is () or (1,) can be converted to bool, but got tensor shape is "
@@ -3171,8 +3193,7 @@ check_value_type = constexpr(validator.check_value_type)
 
 def tensor_bool(x):
     """tensor as condition, if is constant, return immediate bool value"""
-    is_cond = check_is_tensor_bool_cond(F.shape(x))
-    if is_cond and F.isconstant(x):
+    if F.isconstant(x) and check_is_tensor_bool_cond(F.shape(x)):
         return const_tensor_to_bool(x)
     return F.cast(x, mstype.bool_)
 
@@ -3221,11 +3242,6 @@ def str_bool(x):
     return True
 
 
-def matrix_determinant(x):
-    """Computes the determinant of one or more square matrices."""
-    return F.matrix_determinant(x)
-
-
 def matrix_power(x, n):
     """
     Raises a square matrix to the (integer) power `n` .
@@ -3269,11 +3285,6 @@ def logit(x, eps=None):
 def logdet(x):
     """Returns the log determinant of one or batches of square matrices."""
     return F.logdet(x)
-
-
-def log_matrix_determinant(x):
-    """Computes the sign and the log of the absolute value of the determinant of one or more square matrices."""
-    return F.log_matrix_determinant(x)
 
 
 def lerp(start, end, weight):

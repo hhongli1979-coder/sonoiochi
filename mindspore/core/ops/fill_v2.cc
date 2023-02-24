@@ -24,7 +24,24 @@
 #include "abstract/abstract_value.h"
 #include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
-#include "utils/tensor_construct_utils.h"
+#include "abstract/dshape.h"
+#include "abstract/ops/op_infer.h"
+#include "abstract/ops/primitive_infer_map.h"
+#include "abstract/utils.h"
+#include "base/base.h"
+#include "ir/anf.h"
+#include "ir/dtype.h"
+#include "ir/dtype/number.h"
+#include "ir/dtype/tensor_type.h"
+#include "ir/dtype/type.h"
+#include "ir/primitive.h"
+#include "mindapi/base/shape_vector.h"
+#include "ops/core_ops.h"
+#include "ops/op_name.h"
+#include "ops/primitive_c.h"
+#include "utils/convert_utils_base.h"
+#include "utils/log_adapter.h"
+#include "utils/shape_utils.h"
 #include "mindapi/src/helper.h"
 
 namespace mindspore {
@@ -44,10 +61,7 @@ class MIND_API AGFillV2Infer : public abstract::OpInferBase {
 
     auto input2_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[1]->BuildShape())[kShape];
     if (!IsDynamic(input2_shape)) {
-      if (input2_shape.size() > 1 || (input2_shape.size() == 1 && input2_shape[0] > 1)) {
-        MS_EXCEPTION(ValueError) << "For '" << prim_name
-                                 << "', the value input only takes scalar or scalar within a tensor!";
-      }
+      CheckAndConvertUtils::CheckInteger("value's rank", SizeToLong(input2_shape.size()), kEqual, kDimZero, prim_name);
     }
 
     auto input1_type = input_args[kInputIndex0]->BuildType();

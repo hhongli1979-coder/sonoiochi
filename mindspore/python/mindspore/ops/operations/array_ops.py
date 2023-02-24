@@ -1438,7 +1438,7 @@ class MatrixBandPart(Primitive):
         self.init_prim_io_names(inputs=['x', 'lower', 'upper'], outputs=['y'])
 
 
-class Fill(Primitive):
+class Fill(PrimitiveWithCheck):
     """
     Create a Tensor of the specified shape and fill it with the specified value.
 
@@ -1464,6 +1464,34 @@ class Fill(Primitive):
     def __init__(self):
         """Initialize Fill"""
         self.init_prim_io_names(inputs=['type', 'shape', 'value'], outputs=['y'])
+
+    def __call__(self, dtype, dims, x):
+        if dtype not in mstype.all_types and dtype not in [mstype.uint16, mstype.uint32, mstype.uint64]:
+            raise TypeError(
+                f"For \'{self.name}\', the supported data type is ['bool', 'int8', 'int16', 'int32', 'int64', 'uint8', "
+                "'uint16', 'uint32', 'uint64','float16', 'float32', 'float64'], but got an invalid dtype!.")
+        x_nptype = mstype.dtype_to_nptype(dtype)
+        if not isinstance(dims, Tensor) and not isinstance(dims, tuple):
+            raise TypeError(f"For \'{self.name}\', input[1] must be tensor.")
+        if not isinstance(x, Tensor) and not isinstance(x, float) and not isinstance(x, int):
+            raise TypeError(f"For \'{self.name}\', the value input only takes scalar or scalar within a tensor!.")
+        if isinstance(dims, Tensor):
+            dims = dims.asnumpy()
+        if isinstance(x, Tensor):
+            x = x.asnumpy()
+        ret = np.full(dims, x, x_nptype)
+        return Tensor(ret)
+
+    def infer_value(self, dtype, dims, x):
+        x_nptype = mstype.dtype_to_nptype(dtype)
+        if dims is not None and None not in dims and x is not None:
+            if isinstance(dims, Tensor):
+                dims = dims.asnumpy()
+            if isinstance(x, Tensor):
+                x = x.asnumpy()
+            ret = np.full(dims, x, x_nptype)
+            return Tensor(ret)
+        return None
 
 
 class Fills(Primitive):
@@ -1497,20 +1525,19 @@ class FillV2(PrimitiveWithCheck):
     Creates a tensor with shape described by `shape` and fills it with values in `value` .
 
     Inputs:
-        - **shape** (tensor) - 1-D Tensor, the specified shape of output tensor.
-          It's dtype must be int32 or int64.
-        - **value** (tensor) - A scalar tensor, the value to fill the output tensor.
-          The shape of `value` must be 0D and it's dtype must be one of the following types:
-          bool, int8, int16, int32, int64, uint8, uint16, uint32, uint64, float16, float32, float64.
+        - **shape** (Union[Tuple[int], Tensor[int]]) - 1-D Tensor or Tuple, specify the shape
+          of output tensor. Its dtype must be int32 or int64.
+        - **value** (Tensor) - A scalar tensor, the value to fill the output tensor `y` .
+          Its dtype must be one of the following types: bool, int8, int16, int32, int64,
+          uint8, uint16, uint32, uint64, float16, float32, float64, complex64, complex128.
 
     Outputs:
-        - **y** (Tensor) - A tensor, it's shape and value are described above.
+        - **y** (Tensor) - A tensor, its shape and value are described above.
 
     Raises:
-        ValueError: If `shape` is not a 1-D tensor.
+        TypeError: If `shape` is not a 1-D tensor or tuple.
         TypeError: If the data type of `shape` is not int32 or int64.
-        ValueError: If `value` is not a 0-D tensor.
-        ValueError: If the number of output elements is greater than 1000000.
+        ValueError: If `value` is not a scalar tensor.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -1734,7 +1761,7 @@ class ScalarToTensor(PrimitiveWithInfer):
         self.init_prim_io_names(inputs=['input_scalar', 'dtype'], outputs=['output_data'])
 
     def __call__(self, x, dtype=mstype.float32):
-        validator.check_value_type("x", x, [int, float], self.name)
+        validator.check_value_type("x", x, [bool, int, float], self.name)
         validator.check_subclass("dtype", dtype, mstype.number, self.name)
         data_type = mstype.dtype_to_nptype(dtype)
         return Tensor(np.array(x, data_type))
@@ -2158,11 +2185,15 @@ class Tile(PrimitiveWithInfer):
 
     def __infer__(self, x, multiples):
         multiples_v = multiples['value']
-        if multiples_v is None:
+        if multiples_v is None or None in multiples_v:
             if 'max_value' not in multiples or 'min_value' not in multiples:
-                if len(multiples['shape']) != 1:
+                if isinstance(multiples['shape'], (list, tuple)):
+                    shape = [len(multiples['shape'])]
+                else:
+                    shape = multiples['shape']
+                if len(shape) != 1:
                     raise ValueError(f'For \'{self.name}\', the dim of multiples must be 1.')
-                rank = max(len(x['shape']), multiples['shape'][0])
+                rank = max(len(x['shape']), shape[0])
                 out_shape = [-1] * rank
                 return {
                     'shape': out_shape,
@@ -2897,6 +2928,7 @@ class ReverseV2(Primitive):
     Raises:
         TypeError: If `axis` is neither list nor tuple.
         TypeError: If element of `axis` is not an int.
+        ValueError: There are multiple identical axes in `axis`.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -7862,7 +7894,9 @@ class TopK(Primitive):
     Finds values and indices of the `k` largest entries along the last dimension.
 
     .. warning::
-        - If sorted is set to False, it will use the aicpu operator, the performance may be reduced.
+        - If sorted is set to False, it will use the aicpu operator, the performance may be reduced. In addition, due to
+          different memory layout and traversal methods on different platforms, the display order of calculation results
+          may be inconsistent when `sorted` is False.
 
     If the `input_x` is a one-dimensional Tensor, finds the `k` largest entries in the Tensor,
     and outputs its value and index as a Tensor. values[`k`] is the `k` largest item in `input_x`,
@@ -7879,7 +7913,7 @@ class TopK(Primitive):
 
     Args:
         sorted (bool, optional): If True, the obtained elements will be sorted by the values in descending order.
-            If False, the obtained elements will be sorted by the values in ascending order. Default: True.
+            If False, the obtained elements will not be sorted. Default: True.
 
     Inputs:
         - **input_x** (Tensor) - Input to be computed, data type must be float16, float32 or int32.
@@ -7963,10 +7997,10 @@ class Bincount(Primitive):
 
 class CountNonZero(Primitive):
     """
-    Counts the number of non-zero values in the input tensor along the given dims.
-    If no dim is specified then all non-zeros in the tensor are counted.
+    Calculates the total number of non-zero entries in the input tensor along the
+    specified dimensions.
 
-    Refer to :func:`mindspore.ops.count_nonzero` for more detail.
+    Refer to :func:`mindspore.ops.count_nonzero` for more details.
 
     Supported Platforms:
          ``CPU``

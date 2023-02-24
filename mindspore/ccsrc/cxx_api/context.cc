@@ -16,8 +16,6 @@
 #include "include/api/context.h"
 #include <any>
 #include <map>
-#include <type_traits>
-#include "cxx_api/factory.h"
 #include "cxx_api/any_utils.h"
 #include "utils/log_adapter.h"
 
@@ -95,7 +93,7 @@ std::vector<int32_t> Context::GetThreadAffinityCoreList() const {
   return data_->affinity_core_list_;
 }
 
-std::vector<std::shared_ptr<DeviceInfoContext>> &Context::MutableDeviceInfo() const {
+std::vector<std::shared_ptr<DeviceInfoContext>> &Context::MutableDeviceInfo() {
   MS_EXCEPTION_IF_NULL(data_);
   return data_->device_info_list;
 }

@@ -15,17 +15,30 @@
  */
 
 #include "ops/ragged_tensor_to_sparse.h"
-#include <algorithm>
-#include <map>
+
 #include <memory>
 #include <string>
 #include <vector>
 #include <set>
-#include "mindapi/src/helper.h"
+
 #include "utils/check_convert_utils.h"
 #include "abstract/abstract_value.h"
 #include "abstract/ops/primitive_infer_map.h"
-#include "ops/op_utils.h"
+#include "abstract/dshape.h"
+#include "abstract/ops/op_infer.h"
+#include "abstract/utils.h"
+#include "base/base.h"
+#include "ir/dtype/container.h"
+#include "ir/dtype/number.h"
+#include "ir/primitive.h"
+#include "mindapi/base/shape_vector.h"
+#include "ops/core_ops.h"
+#include "ops/op_name.h"
+#include "ops/primitive_c.h"
+#include "utils/convert_utils_base.h"
+#include "utils/log_adapter.h"
+#include "utils/shape_utils.h"
+#include "mindapi/src/helper.h"
 
 namespace mindspore {
 namespace ops {
@@ -43,6 +56,16 @@ abstract::TupleShapePtr RaggedTensorToSparseInferShape(const PrimitivePtr &primi
 
   auto rt_dense_values_shape = input_args[kRttsInputValuesStart]->BuildShape();
   auto in_values_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(rt_dense_values_shape)[kShape];
+  auto inputs_splits_element0_shape =
+    CheckAndConvertUtils::ConvertShapePtrToShapeMap(inputs_splits[0]->BuildShape())[kShape];
+  if (IsDynamic(inputs_splits_element0_shape) || IsDynamic(in_values_shape)) {
+    abstract::ShapePtr out_indices =
+      std::make_shared<abstract::Shape>(ShapeVector({abstract::Shape::kShapeDimAny, abstract::Shape::kShapeDimAny}));
+    abstract::ShapePtr out_values = std::make_shared<abstract::Shape>(ShapeVector({abstract::Shape::kShapeDimAny}));
+    abstract::ShapePtr out_shape = std::make_shared<abstract::Shape>(ShapeVector({abstract::Shape::kShapeDimAny}));
+    return std::make_shared<abstract::TupleShape>(
+      std::vector<abstract::BaseShapePtr>{out_indices, out_values, out_shape});
+  }
   CheckAndConvertUtils::CheckInteger("rank of 'rt_dense_values'", SizeToLong(in_values_shape.size()), kGreaterEqual, 1,
                                      primitive->name());
   ShapeVector out_values_shape = {};

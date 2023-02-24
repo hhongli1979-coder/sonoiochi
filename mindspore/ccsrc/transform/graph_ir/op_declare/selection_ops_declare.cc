@@ -28,7 +28,7 @@ REG_ADPT_DESC(CumSum, kNameCumSum, ADPT_DESC(CumsumD))
 
 // Cumsum
 INPUT_MAP(Cumsum) = {{1, INPUT_DESC(x)}, {2, INPUT_DESC(axis)}};
-ATTR_INPUT_MAP(Cumsum) = {{"axis", {"axis"}}};
+ATTR_INPUT_MAP(Cumsum) = {{"axis", "axis"}};
 ATTR_MAP(Cumsum) = {{"exclusive", ATTR_DESC(exclusive, AnyTraits<bool>())},
                     {"reverse", ATTR_DESC(reverse, AnyTraits<bool>())}};
 OUTPUT_MAP(Cumsum) = {{0, OUTPUT_DESC(y)}};
@@ -41,7 +41,15 @@ INPUT_ATTR_MAP(CumprodD) = {{2, ATTR_DESC(axis, AnyTraits<int64_t>())}};
 ATTR_MAP(CumprodD) = {{"exclusive", ATTR_DESC(exclusive, AnyTraits<bool>())},
                       {"reverse", ATTR_DESC(reverse, AnyTraits<bool>())}};
 OUTPUT_MAP(CumprodD) = {{0, OUTPUT_DESC(y)}};
-REG_ADPT_DESC(CumprodD, kNameCumProd, ADPT_DESC(CumprodD))
+REG_ADPT_DESC(Cumprod, kNameCumProd, ADPT_DESC(CumprodD))
+
+// Cumprod
+INPUT_MAP(Cumprod) = {{1, INPUT_DESC(x)}, {2, INPUT_DESC(axis)}};
+ATTR_INPUT_MAP(Cumprod) = {{"axis", "axis"}};
+ATTR_MAP(Cumprod) = {{"exclusive", ATTR_DESC(exclusive, AnyTraits<bool>())},
+                     {"reverse", ATTR_DESC(reverse, AnyTraits<bool>())}};
+OUTPUT_MAP(Cumprod) = {{0, OUTPUT_DESC(y)}};
+REG_ADPT_DESC(CumprodD, kNameCumProdD, ADPT_DESC(Cumprod))
 
 INPUT_MAP(Tile) = {{1, INPUT_DESC(x)}, {2, INPUT_DESC(multiples)}};
 ATTR_INPUT_MAP(Tile) = {{"multiples", "multiples"}};
@@ -205,13 +213,6 @@ ATTR_MAP(UnsortedSegmentProd) = EMPTY_ATTR_MAP;
 OUTPUT_MAP(UnsortedSegmentProd) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(UnsortedSegmentProd, kNameUnsortedSegmentProd, ADPT_DESC(UnsortedSegmentProd))
 
-// UnsortedSegmentMaxD
-INPUT_MAP(UnsortedSegmentMaxD) = {{1, INPUT_DESC(x)}, {2, INPUT_DESC(segment_ids)}};
-INPUT_ATTR_MAP(UnsortedSegmentMaxD) = {{3, ATTR_DESC(num_segments, AnyTraits<int64_t>())}};
-ATTR_MAP(UnsortedSegmentMaxD) = EMPTY_ATTR_MAP;
-OUTPUT_MAP(UnsortedSegmentMaxD) = {{0, OUTPUT_DESC(y)}};
-REG_ADPT_DESC(UnsortedSegmentMaxD, kNameUnsortedSegmentMax, ADPT_DESC(UnsortedSegmentMaxD))
-
 // UnsortedSegmentMin
 INPUT_MAP(UnsortedSegmentMin) = {{1, INPUT_DESC(x)}, {2, INPUT_DESC(segment_ids)}, {3, INPUT_DESC(num_segments)}};
 ATTR_MAP(UnsortedSegmentMin) = EMPTY_ATTR_MAP;
@@ -296,5 +297,6 @@ INPUT_MAP(UnsortedSegmentMax) = {{1, INPUT_DESC(x)}, {2, INPUT_DESC(segment_ids)
 ATTR_INPUT_MAP(UnsortedSegmentMax) = {{"num_segments", "num_segments"}};
 ATTR_MAP(UnsortedSegmentMax) = EMPTY_ATTR_MAP;
 OUTPUT_MAP(UnsortedSegmentMax) = {{0, OUTPUT_DESC(y)}};
-REG_ADPT_DESC(UnsortedSegmentMax, kUnsortedSegmentMaxDOpName, ADPT_DESC(UnsortedSegmentMax))
+REG_ADPT_DESC(UnsortedSegmentMax, kUnsortedSegmentMaxOpName, ADPT_DESC(UnsortedSegmentMax))
+REG_ADPT_DESC(UnsortedSegmentMaxD, kUnsortedSegmentMaxDOpName, ADPT_DESC(UnsortedSegmentMax))
 }  // namespace mindspore::transform

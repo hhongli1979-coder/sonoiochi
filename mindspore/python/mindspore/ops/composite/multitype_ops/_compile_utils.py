@@ -345,6 +345,12 @@ def get_stride_info_from_slice(data, slice_index):
     data_shape = F.dyn_shape(data)
     begin_strides, end_strides, step_strides = [], [], []
     start, stop, step = get_slice_stride(slice_index, data_shape[0])
+    if start.ndim > 0:
+        start = start.item()
+    if stop.ndim > 0:
+        stop = stop.item()
+    if step.ndim > 0:
+        step = step.item()
     begin_strides.append(start)
     end_strides.append(stop)
     step_strides.append(step)
@@ -832,7 +838,8 @@ def _tensor_setitem_by_int_tensor_with_tensor(data, index, value):
         index = F.expand_dims(index, 0)
         updates = F.expand_dims(updates, 0)
     if is_parameter(data):
-        return F.scatter_nd_update(data, index, updates)
+        F.scatter_nd_update(data, index, updates)
+        return data
     return F.tensor_scatter_update(data, index, updates)
 
 
@@ -1039,7 +1046,8 @@ def tensor_setitem_by_number_with_tensor(data, index, value):
     value_shape = const_utils.tuple_slice(F.shape(index), None, -1)
     value = _broadcast(value_shape, value.astype(F.dtype(data)))
     if is_parameter(data):
-        return F.scatter_nd_update(data, index, value)
+        F.scatter_nd_update(data, index, value)
+        return data
     return F.tensor_scatter_update(data, index, value)
 
 

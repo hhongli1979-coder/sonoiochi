@@ -18,7 +18,7 @@ from __future__ import absolute_import
 
 from mindspore.ops import operations as P
 from mindspore.ops import functional as F
-from mindspore.ops.primitive import constexpr
+from mindspore.ops.primitive import constexpr, _primexpr
 from mindspore.ops.composite.multitype_ops import _constexpr_utils as const_utils
 from mindspore.common import dtype as mstype
 from mindspore.common.seed import _get_graph_seed
@@ -634,9 +634,9 @@ def normal(shape, mean, stddev, seed=None):
     Args:
         shape (tuple): The shape of random tensor to be generated.
           The format is :math:`(N,*)` where :math:`*` means, any number of additional dimensions.
-        mean (Tensor): The mean μ distribution parameter, which specifies the location of the peak,
+        mean (Union[Tensor, int, float]): The mean μ distribution parameter, which specifies the location of the peak,
           with data type in [int8, int16, int32, int64, float16, float32].
-        stddev (Tensor): The deviation σ distribution parameter. It should be greater than 0,
+        stddev (Union[Tensor, int, float]): The deviation σ distribution parameter. It should be greater than 0,
           with data type in [int8, int16, int32, int64, float16, float32].
         seed (int): Seed is used as entropy source for the Random number engines to generate pseudo-random numbers.
           The value must be non-negative. Default: None, which will be treated as 0.
@@ -675,12 +675,16 @@ def normal(shape, mean, stddev, seed=None):
         >>> print(result)
         (3, 3, 3)
     """
+    if not isinstance(mean, Tensor):
+        mean = Tensor(mean)
+    if not isinstance(stddev, Tensor):
+        mean = Tensor(stddev)
     mean_dtype = F.dtype(mean)
     stddev_dtype = F.dtype(stddev)
     const_utils.check_type_valid(mean_dtype, mstype.int_type + (mstype.float16, mstype.float32), 'normal')
     const_utils.check_type_valid(stddev_dtype, mstype.int_type + (mstype.float16, mstype.float32), 'normal')
     seed1, seed2 = _get_seed(seed, "normal")
-    stdnormal = P.StandardNormal(seed1, seed2)
+    stdnormal = _get_cache_prim(P.StandardNormal)(seed1, seed2)
     _check_shape(shape)
     random_normal = stdnormal(shape)
     value = random_normal * stddev + mean
@@ -816,7 +820,7 @@ def gamma(shape, alpha, beta, seed=None):
     return value
 
 
-@constexpr
+@_primexpr
 def _generate_shapes(shape):
     """Generate shapes for randn and rand."""
     if not shape:
@@ -1269,6 +1273,6 @@ __all__ = [
     'standard_laplace', 'random_categorical', 'uniform', 'standard_normal', 'random_gamma',
     'uniform_candidate_sampler', 'random_poisson', 'log_uniform_candidate_sampler', 'shuffle', 'choice_with_mask',
     'normal', 'laplace', 'gamma', 'poisson', 'multinomial', 'rand', 'rand_like', 'randn', 'randn_like', 'randint',
-    'randint_like'
+    'randint_like', 'multinomial_with_replacement', 'randperm'
 ]
 __all__.sort()

@@ -697,7 +697,7 @@ class CumulativeLogsumexp(Primitive):
         RuntimeError: If `axis` is out of range [-rank(x), rank(x)).
 
     Supported Platforms:
-        ``Ascend`` ``CPU``
+        ``Ascend`` ``CPU`` ``GPU``
 
     Examples:
         >>> x = Tensor(np.array([1.0, 2.0, 3.0]).astype(np.float32))
@@ -5532,10 +5532,10 @@ class MatrixDeterminant(Primitive):
     """
     Computes the determinant of one or more square matrices.
 
-    Refer to :func:`mindspore.ops.matrix_determinant` for more details.
+    Refer to :func:`mindspore.ops.det` for more details.
 
     Supported Platforms:
-        ``GPU`` ``CPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> input_x = Tensor(np.array([[[-4.5, -1.5], [7.0, 6.0]], [[2.5, 0.5], [3.0, 9.0]]]), mindspore.float32)
@@ -5556,7 +5556,7 @@ class LogMatrixDeterminant(Primitive):
     """
     Computes the sign and the log of the absolute value of the determinant of one or more square matrices.
 
-    Refer to :func:`mindspore.ops.log_matrix_determinant` for more details.
+    Refer to :func:`mindspore.ops.slogdet` for more details.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -5615,7 +5615,7 @@ class MatrixLogarithm(Primitive):
 
 class IndexAdd(Primitive):
     """
-    Adds tensor `y` to specified axis and indices of tensor `x`. The axis should be in [0,  len(x.dim) - 1],
+    Adds tensor `y` to specified axis and indices of tensor `x`. The axis should be in [-len(x.dim),  len(x.dim) - 1],
     and indices should be in [0, the size of `x` - 1] at the axis dimension.
 
     Args:
@@ -6659,7 +6659,7 @@ class RaggedRange(Primitive):
         ValueError: If the shape of `starts`, `limits` and `deltas` are not same.
 
     Supported Platforms:
-        ``Ascend`` ``CPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> raggedrange = ops.RaggedRange(Tsplits=mstype.int64)
@@ -6992,25 +6992,14 @@ class Cholesky(Primitive):
 
 class STFT(Primitive):
     """
-    STFTs can be used as a way of quantifying the change of a nonstationary signal’s
-    frequency and phase content over time.
+    STFT segments the signal into narrow time intervals and takes the Fourier transform
+    of each segment to quantify the change of a nonstationary signal’s frequency
+    and phase content over time.
 
-    Args:
-        n_fft (int): The size of Fourier transform.
-        hop_length (int): The distance between neighboring sliding window frames.
-        win_length (int): the size of window frame and STFT filter.
-        normalized (bool): controls whether to return the normalized STFT results.
-        onesided (bool): controls whether to return half of results to
-            avoid redundancy for real inputs.
-        return_complex (bool): If True, return a complex tensor. If False, return
-            a real tensor with an extra last dimension for the real and imaginary components.
+    Refer to :func:`mindspore.ops.stft` for more details.
 
-    Inputs:
-        - **x** (Tensor) - Time sequence of stft, must be either a 1-D time tensor or a 2-D tensor.
-        - **window** (Tensor) - the optional window function.
-
-    Outputs:
-        - **y** (Tensor) - A tensor containing the STFT result with shape described above.
+    Supported Platforms:
+        ``Ascend`` ``CPU``
 
     Examples:
         >>> import mindspore as ms
@@ -7309,33 +7298,10 @@ class NextAfter(Primitive):
 
 class TrilIndices(Primitive):
     r"""
-    Returns the indices of the lower triangular part of a `row` -by- `col` matrix in a Tensor.
-    The Tensor has a shape :math:`(2, tril\_size)` where :math:`tril\_size` is the number of
-    elements in the lower triangular matrix. The first row contains row coordinates of
-    all indices and the second row contains column coordinates.
-    Indices are ordered based on rows and then columns.
+    Calculates the indices of the lower triangular elements in a `row` * `col` matrix
+    and returns them as a 2-by-N Tensor.
 
-    The lower triangular part of the matrix is defined as the elements on and below the diagonal.
-
-    Note:
-        When running on CUDA, row * col must be less than 2^59 to prevent overflow during calculation.
-
-    Args:
-        row (int): number of rows in the 2-D matrix.
-        col (int): number of columns in the 2-D matrix.
-        offset (int, optional): diagonal offset from the main diagonal. Default: 0.
-        dtype (:class:`mindspore.dtype`, optional): The specified type of output tensor.
-            An optional data type of `mstype.int32` and `mstype.int64`. Default: `mstype.int32`.
-
-    Outputs:
-        - **y** (Tensor) - indices of the elements in lower triangular part of matrix. The type specified by `dtype`.
-          The shape of output is :math:`(2, tril\_size)`, where :math:`tril\_size` is the number of elements in the
-          lower triangular matrix.
-
-    Raises:
-        TypeError: If `row`, `col` or `offset` is not an int.
-        TypeError: If `dtype` is neither int32 nor int64.
-        ValueError: If `row` or `col` < 0.
+    Refer to :func:`mindspore.ops.tril_indices` for more details.
 
     Supported Platforms:
         ``GPU`` ``CPU``
@@ -7538,33 +7504,10 @@ class Orgqr(Primitive):
 
 class TriuIndices(Primitive):
     r"""
-    Returns the indices of the upper triangular part of a `row` -by- `col` matrix in a Tensor.
-    The Tensor has a shape :math:`(2, tril\_size)` where :math:`tril\_size` is the number of
-    elements in the upper triangular matrix. The first row contains row coordinates of
-    all indices and the second row contains column coordinates.
-    Indices are ordered based on rows and then columns.
+    Calculates the indices of the upper triangular elements in a `row` * `col` matrix
+    and returns them as a 2-by-N Tensor.
 
-    The upper triangular part of the matrix is defined as the elements on and above the diagonal.
-
-    Note:
-        When running on CUDA, row * col must be less than 2^59 to prevent overflow during calculation.
-
-    Args:
-        row (int): number of rows in the 2-D matrix.
-        col (int): number of columns in the 2-D matrix.
-        offset (int, optional): diagonal offset from the main diagonal. Default: 0.
-        dtype (:class:`mindspore.dtype`, optional): The specified type of output tensor.
-            An optional data type of `mstype.int32` and `mstype.int64`. Default: `mstype.int32`.
-
-    Outputs:
-        - **y** (Tensor) - indices of the elements in lower triangular part of matrix. The type specified by `dtype`.
-          The shape of output is :math:`(2, tril\_size)`, where :math:`tril\_size` is the number of elements in the
-          lower triangular matrix.
-
-    Raises:
-        TypeError: If `row`, `col` or `offset` is not an int.
-        TypeError: If `dtype` is neither int32 nor int64.
-        ValueError: If `row` or `col` < 0.
+    Refer to :func:`mindspore.ops.triu_indices` for more details.
 
     Supported Platforms:
         ``GPU`` ``CPU``

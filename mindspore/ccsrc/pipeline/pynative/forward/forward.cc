@@ -23,6 +23,7 @@
 #include "include/common/utils/python_fallback_running.h"
 #include "backend/graph_compiler/transform.h"
 #include "utils/ms_context.h"
+#include "runtime/pynative/op_executor.h"
 
 namespace mindspore {
 namespace pynative {
@@ -179,9 +180,6 @@ void ForwardExecutor::RunOpForward(const FrontendOpRunInfoPtr &op_run_info) {
   if (op_run_info->output_get_by_infer_value) {
     return;
   }
-  // Set forward output flag for release memory,
-  // Because tensor address may change, it should set in main thread to ensure consistency.
-  PyNativeAlgo::Common::SetForwardOutputFlag(op_run_info->out_value);
 
   // 4. Do op grad and record op info
   // If ms function is compile, op info will not be find in second training step
@@ -300,6 +298,7 @@ ValuePtr ForwardExecutor::RunOpInVM(const FrontendOpRunInfoPtr &op_run_info) con
         auto new_tensor = std::make_shared<tensor::Tensor>(tensor->data_type(), tensor->shape(), tensor->data_ptr());
         new_tensor->set_device_address(tensor->device_address());
         new_tensor->set_sync_status(tensor->sync_status());
+        new_tensor->set_lazy_callback([]() { runtime::OpExecutor::GetInstance().Wait(); });
         result[i] = new_tensor;
       } else {
         result[i] = op_run_info->input_value[i];
@@ -390,8 +389,6 @@ void ForwardExecutor::ProcessBeforeEndGraph(const py::object &obj, bool is_cell)
 
   // Do some finishing work before end graph
   if (IsFirstCell()) {
-    // Reset lazy build
-    set_lazy_build(false);
     // Finish lazy task
     ExecuteLazyTask();
     if (!grad()->grad_flag()) {

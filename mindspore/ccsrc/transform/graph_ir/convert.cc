@@ -68,6 +68,8 @@ constexpr size_t kDataInputIndex = 1;
 constexpr size_t kReturnInputSize = 2;
 constexpr size_t kMergeInputSize = 2;
 constexpr size_t kNoOpOptThreshold = 3;
+constexpr auto kHcclFusionByFusionID = 2;
+constexpr auto kHcclFusionDefault = 1;
 constexpr auto kTypeNoOp = "NoOp";
 constexpr auto kTypeIdentity = "Identity";
 constexpr auto kTypeIdentityN = "IdentityN";
@@ -83,6 +85,7 @@ const std::map<std::string, std::vector<std::pair<size_t, TypeId>>> kTransInputD
   {kResizeNearestNeighborGradOpName, {{2, kNumberTypeInt32}}},
   {kTileOpName, {{1, kNumberTypeInt32}}},
   {kConv2DBackpropFilterOpName, {{3, kNumberTypeInt32}}},
+  {kConv2DBackpropInputOpName, {{3, kNumberTypeInt32}}},
   {kOneHotOpName, {{2, kNumberTypeInt32}}},
   {kLinSpaceOpName, {{3, kNumberTypeInt32}}}};
 
@@ -490,16 +493,17 @@ DfGraphConvertor &DfGraphConvertor::InitParam(const TensorOrderMap &tensors) {
     return *this;
   }
 
-  // Processing input with MakeDatasetHandler and check whether input is dynamic
+  // Processing input with MakeDatasetHandler
   for (auto &it : anf_graph_->parameters()) {
     auto op_itor = op_cache_.find(it.get());  // converted node
-    if (it->isa<Parameter>() && op_itor != op_cache_.end()) {
+    if (it->isa<Parameter>()) {
       const auto &param = std::static_pointer_cast<Parameter>(it);
       string name = param->name();
       auto tensor_itor = tensors.find(name);  // in init value map
       if (tensor_itor == tensors.end()) {
-        MakeDatasetHandler(name, input_idx, it);
-        AddGraphDynamicInput(param);
+        if (op_itor != op_cache_.end()) {
+          MakeDatasetHandler(name, input_idx, it);
+        }
         input_idx++;
       }
     }
@@ -2109,17 +2113,41 @@ void DfGraphConvertor::SetNodeInput(const AnfNodePtr node) {
   DfGraphConvertor::SetOpInput(adpt, cnode);
 }
 
-void DfGraphConvertor::AddGraphDynamicInput(const ParameterPtr &param) {
-  MS_EXCEPTION_IF_NULL(param);
-  const auto &base_shape = param->Shape();
-  MS_EXCEPTION_IF_NULL(base_shape);
-  const auto &shape = base_shape->cast<abstract::ShapePtr>();
-  MS_EXCEPTION_IF_NULL(shape);
-  const auto &sv = shape->shape();
-  if (std::any_of(sv.cbegin(), sv.cend(), [](const auto e) { return e == -1; })) {
-    dynamic_shape_inputs_ = true;
+void DfGraphConvertor::AddGraphDynamicInputs(const AnfNodePtrList &params) {
+  std::vector<std::pair<std::string, BaseShapePtr>> unsupported_inputs;
+  for (const auto &input : params) {
+    MS_EXCEPTION_IF_NULL(input);
+    const auto param = input->cast<ParameterPtr>();
+    if (param != nullptr && !param->has_default()) {
+      const auto &base_shape = param->Shape();
+      MS_EXCEPTION_IF_NULL(base_shape);
+      const auto &shape = base_shape->cast<abstract::ShapePtr>();
+      if (shape == nullptr) {
+        (void)unsupported_inputs.emplace_back(param->name(), base_shape);
+        continue;
+      }
+      const auto &sv = shape->shape();
+      dynamic_shape_inputs_ |= std::any_of(sv.cbegin(), sv.cend(), [](const auto e) { return e == -1; });
+      (void)input_shapes_.emplace_back(sv);
+    }
   }
-  (void)input_shapes_.emplace_back(sv);
+  // failback to static inputs if inputs contains unsupported shapes
+  if (unsupported_inputs.size() > 0) {
+    dynamic_shape_inputs_ = false;
+    input_shapes_.clear();
+    std::ostringstream inputs_info;
+    inputs_info << "[";
+    for (size_t i = 0; i < unsupported_inputs.size(); ++i) {
+      if (i != 0) {
+        inputs_info << ", ";
+      }
+      const auto &p = unsupported_inputs[i];
+      inputs_info << "'" << p.first << "'"
+                  << ": " << p.second->ToString();
+    }
+    inputs_info << "]";
+    MS_LOG(INFO) << "Fallback to static inputs because following inputs shapes are unsupported: " << inputs_info.str();
+  }
 }
 
 std::string DfGraphConvertor::GetGNodeName(const ::ge::GNode &node) const {
@@ -2669,11 +2697,16 @@ void DfGraphConvertor::ConvertAllReduce(const CNodePtr &node) {
   auto fusion = GetValue<int64_t>(fusion_value);
   int64_t fusion_id = -1;
 
-  if (fusion != 0 && fusion != 1) {
+  // fusion 0: no fusion; 1(default): fusion; 2: fusion the ops by fusion id.
+  if (fusion > 1) {
     fusion_id = fusion;
+    fusion = kHcclFusionByFusionID;
+  } else if (fusion < 0) {
+    fusion = kHcclFusionDefault;
   }
 
   (void)op->SetAttr("fusion_id", fusion_id);
+  (void)op->SetAttr("fusion", fusion);
   op_cache_[node.get()] = op;
 }
 

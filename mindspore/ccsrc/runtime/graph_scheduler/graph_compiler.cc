@@ -302,7 +302,7 @@ void SetRunGraphBySingleOpFlag(const KernelGraphPtr &graph) {
     MS_EXCEPTION_IF_NULL(node->input(0));
     bool enable = false;
     if (!AnfAlgo::NodeValueIsFuncGraph(node->input(0))) {
-      if (kernel::IfNeedSkipResize(node)) {
+      if (kernel::IfNeedSkipResize(node) && graph->has_flag(kFlagPyNativeRunInGraph)) {
         MS_LOG(DEBUG) << "Enable Run Graph By Single Op";
         enable = true;
       }
@@ -458,6 +458,8 @@ GraphId GraphCompiler::CompileWholeGraphForGraphRunMode(const FuncGraphPtr &func
     graph->set_root_graph_id(root_graph->graph_id());
     graph->set_run_mode(device::RunMode::kGraphMode);
     graph->set_is_loop_count_sink(true);
+    // Convert the illegal data type.
+    opt::EliminateIllegalDataTypePass(graph);
   }
 
   // todo: waiting for GraphExecutor

@@ -25,7 +25,7 @@ function Run_Converter() {
 }
 
 function Run_TensorRT() {
-    source /etc/profile.tensorrt8
+    source /etc/profile.tensorrt8.5.1
     cd ${tensorrt_path} || exit 1
     tar -zxf ${x86_path}/mindspore-lite-${version}-linux-x64.tar.gz || exit 1
     tar -zxf mindspore-lite-${version}-linux-x64.tar.gz || exit 1
@@ -218,7 +218,6 @@ if [[ $(Exist_File_In_Path ${ms_models_path} ".ms") != "true" ]]; then
 fi
 
 # Write benchmark result to temp file
-export GLOG_logtostderr=0
 run_benchmark_result_file=${basepath}/run_benchmark_result.txt
 echo ' ' > ${run_benchmark_result_file}
 

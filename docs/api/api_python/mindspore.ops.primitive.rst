@@ -79,7 +79,6 @@ MindSpore中 `mindspore.ops.primitive` 接口与上一版本相比，新增、�
     mindspore.ops.MaxUnpool2D
     mindspore.ops.MirrorPad
     mindspore.ops.NthElement
-    mindspore.ops.NuclearNorm
     mindspore.ops.Pad
     mindspore.ops.Padding
     mindspore.ops.PadV3
@@ -225,7 +224,6 @@ MindSpore中 `mindspore.ops.primitive` 接口与上一版本相比，新增、�
     mindspore.ops.NMSWithMask
     mindspore.ops.NonMaxSuppressionV3
     mindspore.ops.NonMaxSuppressionWithOverlaps
-    mindspore.ops.PSROIPooling
     mindspore.ops.RGBToHSV
     mindspore.ops.ResizeArea
     mindspore.ops.ResizeBicubic
@@ -457,7 +455,6 @@ Tensor创建
     mindspore.ops.ParameterizedTruncatedNormal
     mindspore.ops.RandomCategorical
     mindspore.ops.RandomChoiceWithMask
-    mindspore.ops.RandomGamma
     mindspore.ops.RandomPoisson
     mindspore.ops.Randperm
     mindspore.ops.StandardLaplace
@@ -484,6 +481,7 @@ Array操作
     mindspore.ops.Col2Im
     mindspore.ops.Concat
     mindspore.ops.ConjugateTranspose
+    mindspore.ops.CountNonZero
     mindspore.ops.Cummax
     mindspore.ops.Cummin
     mindspore.ops.CumProd
@@ -580,7 +578,6 @@ Array操作
     mindspore.ops.SplitV
     mindspore.ops.Squeeze
     mindspore.ops.Stack
-    mindspore.ops.STFT
     mindspore.ops.StridedSlice
     mindspore.ops.TensorScatterAdd
     mindspore.ops.TensorScatterDiv

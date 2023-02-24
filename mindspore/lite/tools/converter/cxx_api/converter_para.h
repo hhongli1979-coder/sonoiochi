@@ -35,6 +35,11 @@ struct ParallelSplitConfig {
   std::vector<std::string> parallel_devices_;
 };
 
+struct CpuOptionCfg {
+  std::string architecture;
+  std::string instruction;
+};
+
 struct ConverterPara {
   converter::FmkType fmk_type;
   std::string model_file;
@@ -49,7 +54,11 @@ struct ConverterPara {
   Format spec_input_format = DEFAULT_FORMAT;
   DataType input_data_type = DataType::kNumberTypeFloat32;
   DataType output_data_type = DataType::kNumberTypeFloat32;
-  ModelType export_mindir = kMindIR_Lite;
+#if defined(ENABLE_CLOUD_FUSION_INFERENCE) || defined(ENABLE_CLOUD_INFERENCE)
+  ModelType save_type = kMindIR;
+#else
+  ModelType save_type = kMindIR_Lite;
+#endif
   std::string decrypt_key;
   std::string decrypt_mode = "AES-GCM";
   std::string encrypt_key;
@@ -73,6 +82,7 @@ struct ConverterPara {
   lite::micro::MicroParam microParam;
   ParallelSplitConfig parallel_split_config;
   std::string device;
+  CpuOptionCfg cpuOptionCfgParam;
 };
 }  // namespace mindspore
 #endif  // MINDSPORE_LITE_TOOLS_CONVERTER_CXX_API_CONVERTER_PARA_H_

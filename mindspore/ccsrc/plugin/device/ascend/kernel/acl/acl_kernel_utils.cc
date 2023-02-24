@@ -16,19 +16,28 @@
 #include "plugin/device/ascend/kernel/acl/acl_kernel_utils.h"
 #include <string>
 #include <map>
-#include <set>
 #include <utility>
-#include <functional>
 #include <algorithm>
+#include <iterator>
+#include <optional>
+
 #include "ir/value.h"
 #include "include/common/utils/utils.h"
 #include "include/common/utils/anfalgo.h"
-#include "kernel/common_utils.h"
 #include "runtime/device/ms_device_shape_transfer.h"
+#include "runtime/pynative/op_runtime_info.h"
 #include "backend/common/session/anf_runtime_algorithm.h"
 
-#include "plugin/device/ascend/hal/device/ge_types_convert.h"
 #include "plugin/device/ascend/optimizer/ascend_helper.h"
+#include "acl/acl_rt.h"
+#include "include/robin_hood.h"
+#include "ir/primitive.h"
+#include "ir/scalar.h"
+#include "kernel/oplib/super_bar.h"
+#include "ops/base_operator.h"
+#include "ops/core_ops.h"
+#include "utils/convert_utils_base.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace kernel {
@@ -58,13 +67,15 @@ static const std::map<std::string, std::vector<int>> kInputOrders = {
   // op_name: {graph_id to kernel_id} . -1 means the the graph id is useless in acl kernel
   {prim::kPrimOneHotD->name(), {0, 2, 3}},
   {prim::kPrimAvgPool->name(), {0, -1, -1}},
+  {prim::kPrimInplaceUpdateD->name(), {0, 2}},
   {prim::kPrimDeformableOffsets->name(), {0, 1, -1}}};
 
 static const std::map<std::string, std::vector<int>> kOutputOrders = {
   // op_name: {graph_id to kernel_id} . -1 means the the graph id is useless in acl kernel
   {prim::kPrimApplyMomentum->name(), {0, -1}},          {prim::kPrimApplyFtrlD->name(), {0, -1, -1}},
   {prim::kPrimSparseApplyFtrlV2D->name(), {0, -1, -1}}, {prim::kPrimApplyAdam->name(), {0, -1, -1}},
-  {prim::kPrimApplyAdamD->name(), {0, -1, -1}},         {prim::kPrimApplyMomentumD->name(), {0, -1}}};
+  {prim::kPrimApplyAdamD->name(), {0, -1, -1}},         {prim::kPrimApplyMomentumD->name(), {0, -1}},
+  {prim::kPrimApplyFtrl->name(), {0, -1, -1}}};
 }  // namespace
 
 AclOpDesc::AclOpDesc(const std::string &op_type, const AnfNodePtr &anf_node_ptr) {
@@ -172,7 +183,7 @@ void AclOpDesc::AddDataBuf(const std::vector<AddressPtr> &inputs, const std::vec
   MS_EXCEPTION_IF_NULL(node);
   const auto &input_names = AclUtils::GetOpInputAnchorNames(node);
   input_tensor_data_.clear();
-  input_tensor_data_.resize(input_names.size(), aclCreateDataBuffer(nullptr, 0));
+  input_tensor_data_.resize(input_names.size(), nullptr);
   for (size_t i = 0; i < inputs.size(); i++) {
     auto idx = AclUtils::GetInputKernelIdxByGraphIdx(node, i);
     if (idx < 0) {
@@ -183,7 +194,9 @@ void AclOpDesc::AddDataBuf(const std::vector<AddressPtr> &inputs, const std::vec
                         << ", node:" << node->fullname_with_scope();
     }
     if (input_size_list[idx] == kSizeMax) {
-      CreateNullAclTensor(idx, true);
+      if (input_tensor_desc_[idx] != nullptr || common::AnfAlgo::IsNoneInput(node, i)) {
+        CreateNullAclTensor(idx, true);
+      }
       continue;
     }
     input_tensor_data_[idx] = CreateDataBuf(inputs[i], input_size_list[idx]);
@@ -192,17 +205,18 @@ void AclOpDesc::AddDataBuf(const std::vector<AddressPtr> &inputs, const std::vec
   output_tensor_data_.clear();
   output_tensor_data_.resize(output_names.size(), aclCreateDataBuffer(nullptr, 0));
   for (size_t i = 0; i < outputs.size(); ++i) {
-    if (AclUtils::GetOutputKernelIdxByGraphIdx(node, i) < 0) {
+    auto idx = AclUtils::GetOutputKernelIdxByGraphIdx(node, i);
+    if (idx < 0) {
       continue;
     }
-    if (i >= output_size_list.size()) {
-      MS_LOG(EXCEPTION) << "Invalid output index: " << i << ", node:" << node->fullname_with_scope();
+    if (idx >= SizeToInt(output_size_list.size())) {
+      MS_LOG(EXCEPTION) << "Invalid output index: " << idx << ", node:" << node->fullname_with_scope();
     }
-    if (output_size_list[i] == kSizeMax) {
-      CreateNullAclTensor(i, false);
+    if (output_size_list[idx] == kSizeMax) {
+      CreateNullAclTensor(idx, false);
       continue;
     }
-    output_tensor_data_[i] = CreateDataBuf(outputs[i], output_size_list[i]);
+    output_tensor_data_[idx] = CreateDataBuf(outputs[i], output_size_list[idx]);
   }
 }
 
@@ -406,10 +420,11 @@ void AclOpDesc::AddConstDescAndBuf(const T &val, const TypeId type, const std::s
       is_empty_vec = true;
     }
   } else {
+    real_size = sizeof(T);
     if constexpr (std::is_same_v<T, int64_t>) {
       new_type = kNumberTypeInt32;
+      real_size = sizeof(int32_t);
     }
-    real_size = sizeof(T);
     shape.push_back(1);
     ret = aclrtMemcpy(current_addr, kMaxAttrToInputSize - attr_data_offset_, &val, real_size, ACL_MEMCPY_HOST_TO_HOST);
   }
@@ -630,9 +645,6 @@ std::vector<std::string> AclUtils::GetOpOutputAnchorNames(const AnfNodePtr &node
 }
 
 ShapeVector AclUtils::UpdateShape(const ShapeVector &shape, const std::string &format, const AnfNodePtr &node) {
-  if (common::AnfAlgo::GetCNodeName(node) != kTransDataOpName) {
-    return shape;
-  }
   if (!IsOneOfNoPaddingFormat(format) && shape.size() < kDim4) {
     return trans::PaddingShape(shape, format);
   }
@@ -685,13 +697,19 @@ std::vector<GeTensorDescPtr> AclUtils::GetInputTensorDesc(const AnfNodePtr &anf_
     }
 
     auto [input, idx] = common::AnfAlgo::GetPrevNodeOutput(anf_node, i);
-    auto input_type = AnfAlgo::GetOutputDeviceDataType(input, idx);
+    auto op_runtime_info = input->user_data<runtime::OpRuntimeInfo>();
+    auto input_type =
+      (op_runtime_info == nullptr) ? AnfAlgo::GetOutputDeviceDataType(input, idx) : op_runtime_info->output_type(idx);
     if (input_type == kMetaTypeNone) {
       continue;
     }
-    auto ori_shape = common::AnfAlgo::GetOutputInferShape(input, idx);
-    auto input_shape = AnfAlgo::GetOutputDeviceShape(input, idx);
-    auto input_format = AnfAlgo::GetOutputFormat(input, idx);
+    auto ori_shape = (op_runtime_info == nullptr) ? common::AnfAlgo::GetOutputInferShape(input, idx)
+                                                  : op_runtime_info->output_infer_shape(idx);
+    auto input_shape = (op_runtime_info == nullptr) ? AnfAlgo::GetOutputDeviceShape(input, idx)
+                                                    : op_runtime_info->output_device_shape(idx);
+
+    auto input_format =
+      (op_runtime_info == nullptr) ? AnfAlgo::GetOutputFormat(input, idx) : op_runtime_info->output_format(idx);
     auto ori_format = IsOneOf3DFormat(input_format) ? kOpFormat_NCDHW : kOpFormat_DEFAULT;
     if (!opt::NeedInsertTransData(ori_shape, input_format)) {
       MS_LOG_DEBUG << "Set format of " << anf_node->fullname_with_scope() << " to origin format";
@@ -712,19 +730,24 @@ std::vector<GeTensorDescPtr> AclUtils::GetOutputTensorDesc(const AnfNodePtr &anf
   size_t output_num = AnfAlgo::GetOutputTensorNum(anf_node);
   const auto &output_names = AclUtils::GetOpOutputAnchorNames(anf_node);
   std::vector<GeTensorDescPtr> res(output_names.size(), nullptr);
+  auto op_runtime_info = anf_node->user_data<runtime::OpRuntimeInfo>();
 
   for (size_t i = 0; i < output_num; ++i) {
     auto index = AclUtils::GetOutputKernelIdxByGraphIdx(anf_node, i);
     if (index < 0) {
       continue;
     }
-    auto output_type = AnfAlgo::GetOutputDeviceDataType(anf_node, i);
+    auto output_type =
+      (op_runtime_info == nullptr) ? AnfAlgo::GetOutputDeviceDataType(anf_node, i) : op_runtime_info->output_type(i);
     if (output_type == kMetaTypeNone) {
       continue;
     }
-    auto ori_shape = common::AnfAlgo::GetOutputInferShape(anf_node, i);
-    auto output_shape = AnfAlgo::GetOutputDeviceShape(anf_node, i);
-    auto output_format = AnfAlgo::GetOutputFormat(anf_node, i);
+    auto ori_shape = (op_runtime_info == nullptr) ? common::AnfAlgo::GetOutputInferShape(anf_node, i)
+                                                  : op_runtime_info->output_infer_shape(i);
+    auto output_shape = (op_runtime_info == nullptr) ? AnfAlgo::GetOutputDeviceShape(anf_node, i)
+                                                     : op_runtime_info->output_device_shape(i);
+    auto output_format =
+      (op_runtime_info == nullptr) ? AnfAlgo::GetOutputFormat(anf_node, i) : op_runtime_info->output_format(i);
     auto ori_format = IsOneOf3DFormat(output_format) ? kOpFormat_NCDHW : kOpFormat_DEFAULT;
     if (!opt::NeedInsertTransData(ori_shape, output_format)) {
       MS_LOG_DEBUG << "Set format of " << anf_node->fullname_with_scope() << " to origin format";

@@ -21,18 +21,48 @@
 #include <string>
 #include <set>
 #include <algorithm>
+#include <iterator>
+#include <list>
+
 #include "utils/hash_map.h"
-#include "kernel/common_utils.h"
 #include "plugin/device/ascend/kernel/tbe/tbe_kernel_compile.h"
-#include "plugin/device/ascend/kernel/tbe/tbe_utils.h"
-#include "include/common/debug/anf_ir_dump.h"
 #include "backend/common/optimizer/helper.h"
-#ifdef ENABLE_AKG
+#include "abstract/abstract_value.h"
+#include "abstract/dshape.h"
+#include "backend/common/session/anf_runtime_algorithm.h"
+#include "backend/common/session/kernel_graph.h"
+#include "include/common/utils/anfalgo.h"
+#include "include/common/utils/utils.h"
+#include "include/robin_hood.h"
+#include "ir/anf.h"
+#include "ir/func_graph.h"
+#include "ir/graph_utils.h"
+#include "ir/manager.h"
+#include "ir/primitive.h"
+#include "ir/scalar.h"
+#include "ir/value.h"
+#include "kernel/kernel.h"
+#include "kernel/kernel_build_info.h"
+#include "kernel/kernel_fusion.h"
+#include "mindapi/base/type_id.h"
+#include "ops/core_ops.h"
+#include "utils/anf_utils.h"
+#include "utils/compact_set.h"
+#include "utils/convert_utils_base.h"
+#include "utils/hash_set.h"
+#include "utils/info.h"
+#include "utils/log_adapter.h"
+#include "utils/trace_info.h"
 #include "common/graph_kernel/graph_kernel_flags.h"
 #include "common/graph_kernel/adapter/graph_kernel_optimization.h"
-#endif
 
 namespace mindspore {
+namespace kernel {
+namespace tbe {
+class TbeUtils;
+}  // namespace tbe
+}  // namespace kernel
+
 namespace opt {
 using mindspore::kernel::tbe::TbeUtils;
 namespace {
@@ -166,7 +196,7 @@ AnfNodePtr CreateTupleGetItem(const AnfNodePtr &buffer_fusion_kernel, session::K
   MS_EXCEPTION_IF_NULL(tuple_item);
   common::AnfAlgo::SetOutputTypeAndDetailShape(
     {common::AnfAlgo::GetOutputInferDataType(buffer_fusion_kernel, output_index)},
-    {common::AnfAlgo::GetOutputDetailShape(buffer_fusion_kernel, output_index)}, tuple_item.get());
+    {AnfAlgo::GetOutputDetailShape(buffer_fusion_kernel, output_index)}, tuple_item.get());
   return tuple_item;
 }
 
@@ -224,7 +254,6 @@ void GetFusionScopeComputeNodeList(const session::KernelGraph *kernel_graph,
     }
   }
 
-#ifdef ENABLE_AKG
   // If Graph Kernel Fusion is enabled, we will let Graph Kernel fuse these nodes if it supports.
   if (graphkernel::GraphKernelFlags::GetInstance().IsEnableGraphKernel()) {
     auto iter = buffer_fusion_infos->begin();
@@ -237,7 +266,6 @@ void GetFusionScopeComputeNodeList(const session::KernelGraph *kernel_graph,
       }
     }
   }
-#endif
 }
 
 void GetFusionScopeInputNodeList(const session::KernelGraph &kernel_graph,
@@ -554,7 +582,7 @@ bool UbPatternFusion::ReplaceFusionOp(mindspore::HashMap<int64_t, BufferFusionIn
     size_t out_num = AnfAlgo::GetOutputTensorNum(out_node);
     for (size_t idx = 0; idx < out_num; ++idx) {
       (void)types.emplace_back(common::AnfAlgo::GetOutputInferDataType(out_node, idx));
-      (void)shapes.emplace_back(common::AnfAlgo::GetOutputDetailShape(out_node, idx));
+      (void)shapes.emplace_back(AnfAlgo::GetOutputDetailShape(out_node, idx));
     }
   }
   if (types.empty() || shapes.empty()) {

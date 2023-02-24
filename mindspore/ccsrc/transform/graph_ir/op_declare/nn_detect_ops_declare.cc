@@ -78,12 +78,12 @@ REG_ADPT_DESC(ROIAlign, kNameROIAlign, ADPT_DESC(ROIAlign))
 // ROIAlignGrad
 INPUT_MAP(ROIAlignGrad) = {{1, INPUT_DESC(ydiff)}, {2, INPUT_DESC(rois)}};
 OUTPUT_MAP(ROIAlignGrad) = {{0, OUTPUT_DESC(xdiff)}};
-ATTR_MAP(ROIAlignGrad) = {
-  {"xdiff_shape", ATTR_DESC(xdiff_shape, AnyTraits<std::vector<int64_t>>(), AnyTraits<std::vector<int64_t>>())},
-  {"pooled_height", ATTR_DESC(pooled_height, AnyTraits<int64_t>())},
-  {"pooled_width", ATTR_DESC(pooled_width, AnyTraits<int64_t>())},
-  {"spatial_scale", ATTR_DESC(spatial_scale, AnyTraits<float>())},
-  {"sample_num", ATTR_DESC(sample_num, AnyTraits<int64_t>())}};
+INPUT_ATTR_MAP(ROIAlignGrad) = {
+  {3, ATTR_DESC(xdiff_shape, AnyTraits<std::vector<int64_t>>(), AnyTraits<std::vector<int64_t>>())}};
+ATTR_MAP(ROIAlignGrad) = {{"pooled_height", ATTR_DESC(pooled_height, AnyTraits<int64_t>())},
+                          {"pooled_width", ATTR_DESC(pooled_width, AnyTraits<int64_t>())},
+                          {"spatial_scale", ATTR_DESC(spatial_scale, AnyTraits<float>())},
+                          {"sample_num", ATTR_DESC(sample_num, AnyTraits<int64_t>())}};
 REG_ADPT_DESC(ROIAlignGrad, kNameROIAlignGrad, ADPT_DESC(ROIAlignGrad))
 
 // PSROIPooling
@@ -96,16 +96,16 @@ REG_ADPT_DESC(PSROIPooling, prim::kPrimPSROIPooling->name(), ADPT_DESC(PSROIPool
 
 // PSROIPoolingV2
 INPUT_MAP(PSROIPoolingV2) = {{1, INPUT_DESC(x)}, {2, INPUT_DESC(rois)}};
-ATTR_MAP(PSROIPoolingV2) = {{"output_dim", ATTR_DESC(output_dim, AnyTraits<int32_t>())},
-                            {"group_size", ATTR_DESC(group_size, AnyTraits<int32_t>())},
+ATTR_MAP(PSROIPoolingV2) = {{"output_dim", ATTR_DESC(output_dim, AnyTraits<int64_t>(), AnyTraits<int32_t>())},
+                            {"group_size", ATTR_DESC(group_size, AnyTraits<int64_t>(), AnyTraits<int32_t>())},
                             {"spatial_scale", ATTR_DESC(spatial_scale, AnyTraits<float>())}};
 OUTPUT_MAP(PSROIPoolingV2) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(PSROIPoolingV2, prim::kPrimPSROIPoolingV2->name(), ADPT_DESC(PSROIPoolingV2))
 
 // PSROIPoolingGradV2D
 INPUT_MAP(PSROIPoolingGradV2D) = {{1, INPUT_DESC(x)}, {2, INPUT_DESC(rois)}};
-ATTR_MAP(PSROIPoolingGradV2D) = {{"output_dim", ATTR_DESC(output_dim, AnyTraits<int32_t>())},
-                                 {"group_size", ATTR_DESC(group_size, AnyTraits<int32_t>())},
+ATTR_MAP(PSROIPoolingGradV2D) = {{"output_dim", ATTR_DESC(output_dim, AnyTraits<int64_t>(), AnyTraits<int32_t>())},
+                                 {"group_size", ATTR_DESC(group_size, AnyTraits<int64_t>(), AnyTraits<int32_t>())},
                                  {"spatial_scale", ATTR_DESC(spatial_scale, AnyTraits<float>())},
                                  {"input_size", ATTR_DESC(input_size, AnyTraits<std::vector<int64_t>>())}};
 OUTPUT_MAP(PSROIPoolingGradV2D) = {{0, OUTPUT_DESC(y)}};

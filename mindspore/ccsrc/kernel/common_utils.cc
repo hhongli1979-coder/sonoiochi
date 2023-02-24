@@ -484,21 +484,30 @@ void SetKernelBuildInfo(const std::shared_ptr<KernelBuildInfo::KernelBuildInfoBu
                         const std::shared_ptr<const OpInfo> &op_info_ptr) {
   MS_EXCEPTION_IF_NULL(builder);
   MS_EXCEPTION_IF_NULL(op_info_ptr);
-
-  auto imply_type = op_info_ptr->imply_type();
   builder->SetProcessor(processor);
-  if (imply_type == kImplyAKG) {
-    builder->SetKernelType(AKG_KERNEL);
-  } else if (imply_type == kImplyGPU) {
-    builder->SetKernelType(GPU_KERNEL);
-  } else if (imply_type == kImplyCPU) {
-    builder->SetKernelType(CPU_KERNEL);
-  } else if (imply_type == kImplyAICPU) {
-    builder->SetKernelType(AICPU_KERNEL);
-  } else if (imply_type == kImplyBISHENG) {
-    builder->SetKernelType(BISHENG_KERNEL);
-  } else {
-    builder->SetKernelType(TBE_KERNEL);
+  auto imply_type = op_info_ptr->imply_type();
+  switch (imply_type) {
+    case kImplyAKG:
+      builder->SetKernelType(AKG_KERNEL);
+      break;
+    case kImplyTBE:
+      builder->SetKernelType(TBE_KERNEL);
+      break;
+    case kImplyGPU:
+      builder->SetKernelType(GPU_KERNEL);
+      break;
+    case kImplyCPU:
+      builder->SetKernelType(CPU_KERNEL);
+      break;
+    case kImplyAICPU:
+      builder->SetKernelType(AICPU_KERNEL);
+      break;
+    case kImplyBISHENG:
+      builder->SetKernelType(BISHENG_KERNEL);
+      break;
+    default:
+      MS_LOG(EXCEPTION) << "Unknown Imply Type.";
+      break;
   }
 }
 
@@ -1652,7 +1661,7 @@ std::pair<bool, size_t> MatchKernelAttr(const KernelAttr &kernel_attr,
     bool mis_match = false;
     for (size_t i = 0; i < input_num; ++i) {
       auto dtype = cur_kernel_attr.GetInputAttr(cur_kernel_attr.GetAllSame() ? 0 : i).dtype;
-      if (kernel_attr.GetInputAttr(i).dtype != dtype) {
+      if (kernel_attr.GetInputAttr(i).dtype != dtype && kernel_attr.GetInputAttr(i).dtype != kTypeUnknown) {
         mis_match = true;
         break;
       }
@@ -1663,7 +1672,7 @@ std::pair<bool, size_t> MatchKernelAttr(const KernelAttr &kernel_attr,
 
     for (size_t i = 0; i < output_num; ++i) {
       auto dtype = cur_kernel_attr.GetOutputAttr(cur_kernel_attr.GetAllSame() ? 0 : i).dtype;
-      if (kernel_attr.GetOutputAttr(i).dtype != dtype) {
+      if (kernel_attr.GetOutputAttr(i).dtype != dtype && kernel_attr.GetOutputAttr(i).dtype != kTypeUnknown) {
         mis_match = true;
         break;
       }
@@ -1682,6 +1691,10 @@ std::pair<bool, size_t> MatchKernelAttrStrict(const KernelAttr &kernel_attr,
   auto output_num = kernel_attr.GetOutputSize();
   for (size_t index = 0; index < kernel_attr_list.size(); ++index) {
     const auto &cur_kernel_attr = kernel_attr_list[index];
+    // Attr skip indicates that any attr is supported.
+    if (cur_kernel_attr.GetSkipCheck()) {
+      return std::make_pair(true, index);
+    }
     auto cur_input_num = cur_kernel_attr.GetInputSize();
     auto cur_output_num = cur_kernel_attr.GetOutputSize();
     // The num must be equal when not all same.
@@ -1697,7 +1710,7 @@ std::pair<bool, size_t> MatchKernelAttrStrict(const KernelAttr &kernel_attr,
       auto &cur_input_attr = cur_kernel_attr.GetInputAttr(i);
       if ((input_attr.dtype != cur_input_attr.dtype) ||
           (!AnfAlgo::IsEquivalentFormat(input_attr.format, cur_input_attr.format)) ||
-          (input_attr.object_type != cur_input_attr.object_type)) {
+          (input_attr.object_type != cur_input_attr.object_type && input_attr.object_type != kTypeUnknown)) {
         mis_match = true;
         break;
       }
@@ -1714,7 +1727,7 @@ std::pair<bool, size_t> MatchKernelAttrStrict(const KernelAttr &kernel_attr,
       auto &cur_output_attr = cur_kernel_attr.GetOutputAttr(i);
       if ((output_attr.dtype != cur_output_attr.dtype) ||
           (!AnfAlgo::IsEquivalentFormat(output_attr.format, cur_output_attr.format)) ||
-          (output_attr.object_type != cur_output_attr.object_type)) {
+          (output_attr.object_type != cur_output_attr.object_type && output_attr.object_type != kTypeUnknown)) {
         mis_match = true;
         break;
       }

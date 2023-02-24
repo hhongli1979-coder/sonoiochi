@@ -1,7 +1,7 @@
 /**
  * This is the C++ adaptation and derivative work of Myia (https://github.com/mila-iqia/myia/).
  *
- * Copyright 2019-2022 Huawei Technologies Co., Ltd
+ * Copyright 2019-2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -143,8 +143,13 @@ void Parser::CheckFuncReturn(const FuncGraphPtr &fn) {
     const auto &location = GetLocation(node);
     py::str desc = python_adapter::CallPyModFn(ast_->module(), PYTHON_MOD_GET_OBJECT_DESCRIPTION, ast_->function(),
                                                location->file_name(), location->line());
-    MS_EXCEPTION(TypeError) << "Function must has 'return' statement, but missing in " << desc.cast<std::string>()
-                            << ". FuncGraph: " << func_graph->ToString();
+    MS_LOG(WARNING) << "Function must has 'return' statement, but missing in " << desc.cast<std::string>()
+                    << ". FuncGraph: " << func_graph->ToString()
+                    << ". We will add a 'return None' statement automatically.";
+    // If the def function has no return statement, mean that return none.
+    auto none_node = NewValueNode(kNone);
+    auto return_node = func_graph->NewCNodeInOrder({NewValueNode(prim::kPrimReturn), none_node});
+    func_graph->set_return(return_node);
   }
 }
 
@@ -652,8 +657,21 @@ FunctionBlockPtr Parser::ParseDefFunction(const py::object &node, const Function
   // Save the function node to block
   func_block->WriteVariable(function_name, NewValueNode(current_fg));
 
-  py::object funcObj = python_adapter::GetPyObjAttr(node, "body");
-  (void)ParseStatements(func_block, funcObj);
+  py::object func_obj = python_adapter::GetPyObjAttr(node, "body");
+  (void)ParseStatements(func_block, func_obj);
+  if (current_fg->get_return() == nullptr) {
+    // If the def function has no return statement, mean that return none.
+    py::object node = ast_->GetAstNode();
+    const auto &location = GetLocation(node);
+    py::str desc = python_adapter::CallPyModFn(ast_->module(), PYTHON_MOD_GET_OBJECT_DESCRIPTION, ast_->function(),
+                                               location->file_name(), location->line());
+    MS_LOG(WARNING) << "Function must has 'return' statement, but missing in " << desc.cast<std::string>()
+                    << ". FuncGraph: " << current_fg->ToString()
+                    << ". We will add a 'return None' statement automatically.";
+    auto none_node = NewValueNode(kNone);
+    auto return_node = current_fg->NewCNodeInOrder({NewValueNode(prim::kPrimReturn), none_node});
+    current_fg->set_return(return_node);
+  }
 
   // Add unused variables as isolate nodes.
   for (auto &func_block_item : func_block_list_) {
@@ -667,13 +685,6 @@ FunctionBlockPtr Parser::ParseDefFunction(const py::object &node, const Function
     }
   }
 
-  if (current_fg->get_return() == nullptr) {
-    const auto &location = GetLocation(node);
-    py::str desc = python_adapter::CallPyModFn(ast_->module(), PYTHON_MOD_GET_OBJECT_DESCRIPTION, node,
-                                               location->file_name(), location->line());
-    MS_EXCEPTION(TypeError) << "Function must has 'return' statement, but missing in " << desc.cast<std::string>()
-                            << ".";
-  }
   GenerateArgsDefaultValueForFunction(func_block, node);
   return func_block;
 }
@@ -764,7 +775,6 @@ FunctionBlockPtr Parser::ParseStatement(const FunctionBlockPtr &block, const py:
   MS_LOG(DEBUG) << "Ast node is " << node_name;
   if (stmt_method_map_.count(node_name) != 0) {
     auto stmt_block = (this->*stmt_method_map_[node_name])(block, node);
-    TraceManager::ClearParseOrResolveDebugInfo();
     return stmt_block;
   } else {
     errcode_ = PARSE_NODE_METHOD_UNSUPPORTED;
@@ -788,7 +798,6 @@ AnfNodePtr Parser::ParseExprNode(const FunctionBlockPtr &block, const py::object
   MS_LOG(DEBUG) << "Ast node is " << node_name;
   if (expr_method_map_.count(node_name) != 0) {
     auto expr_node = (this->*expr_method_map_[node_name])(block, node);
-    TraceManager::ClearParseOrResolveDebugInfo();
     return expr_node;
   } else {
     errcode_ = PARSE_NODE_METHOD_UNSUPPORTED;
@@ -1337,15 +1346,14 @@ void Parser::ParseKeywordsInCall(const FunctionBlockPtr &block, const py::object
         values.push_back(ret_node);
       }
     }
-    auto keys_tuple = GenerateMakeTuple(block, keys);
-    auto values_tuple = GenerateMakeTuple(block, values);
-    auto make_dict_op = block->MakeResolveOperation(NAMED_PRIMITIVE_MAKEDICT);
-    std::vector<AnfNodePtr> make_dict_nodes;
-    make_dict_nodes.push_back(make_dict_op);
-    make_dict_nodes.push_back(keys_tuple);
-    make_dict_nodes.push_back(values_tuple);
-    MS_EXCEPTION_IF_NULL(block->func_graph());
-    args_context->packed_arguments.push_back(block->func_graph()->NewCNodeInOrder(std::move(make_dict_nodes)));
+    if (!keys.empty()) {
+      auto keys_tuple = GenerateMakeTuple(block, keys);
+      auto values_tuple = GenerateMakeTuple(block, values);
+      auto make_dict_op = block->MakeResolveOperation(NAMED_PRIMITIVE_MAKEDICT);
+      std::vector<AnfNodePtr> make_dict_nodes = {make_dict_op, keys_tuple, values_tuple};
+      MS_EXCEPTION_IF_NULL(block->func_graph());
+      args_context->packed_arguments.push_back(block->func_graph()->NewCNodeInOrder(std::move(make_dict_nodes)));
+    }
   }
 }
 
@@ -3562,7 +3570,7 @@ FuncGraphPtr MakeTopGraph(const py::object &cell, const ValuePtr &cell_ptr) {
     param->set_name(name);
     MS_EXCEPTION_IF_NULL(param->debug_info());
     param->debug_info()->set_name(name);
-    param->debug_info()->set_location(param->debug_info()->location());
+    param->debug_info()->set_location(orig_param->debug_info()->location());
     param->set_is_top_graph_param(true);
   }
   func_graph->set_has_vararg(current_graph->has_vararg());

@@ -187,10 +187,9 @@ AnfNodePtr CreateRealMakeTupleByTupleUnfoldInput(const FuncGraphPtr &func_graph,
 }
 
 void SetBackOffFlag(const KernelBuildInfoPtr &build_info, const CNodePtr &cnode) {
-  std::vector<std::string> back_off_op_list = {prim::kTupleToTensor,  prim::kScalarToTensor,  prim::kTensorToTuple,
-                                               prim::kTensorToScalar, prim::kRealMakeTuple,   prim::kRealTupleGetItem,
-                                               prim::kRealMakeList,   prim::kRealListGetItem, prim::kTupleSetItem,
-                                               prim::kListToTensor,   prim::kTensorToList};
+  std::vector<std::string> back_off_op_list = {prim::kTupleToTensor,  prim::kScalarToTensor, prim::kTensorToTuple,
+                                               prim::kTensorToScalar, prim::kRealMakeTuple,  prim::kRealTupleGetItem,
+                                               prim::kTupleSetItem};
   if (std::find(back_off_op_list.begin(), back_off_op_list.end(), common::AnfAlgo::GetCNodeName(cnode)) !=
       back_off_op_list.end()) {
     build_info->set_valid(false);
@@ -211,7 +210,8 @@ void SetKernelInfoForNewCNode(const CNodePtr &cnode, bool set_format_type) {
   }
   KernelBuildInfoPtr build_info = AnfAlgo::GetSelectKernelBuildInfo(cnode);
   MS_EXCEPTION_IF_NULL(build_info);
-
+  MS_LOG(DEBUG) << "Start setting kernel info for cnode " << cnode->DebugString() << " " << cnode->fullname_with_scope()
+                << ",set_format_type: " << set_format_type;
   // Set input and output object type for subsequent type matching process.
   std::vector<KernelObjectType> input_obj_type;
   std::vector<KernelObjectType> output_obj_type;
@@ -226,16 +226,16 @@ void SetKernelInfoForNewCNode(const CNodePtr &cnode, bool set_format_type) {
     size_t input_num = common::AnfAlgo::GetInputTensorNum(cnode);
     for (size_t input_index = 0; input_index < input_num; ++input_index) {
       auto input_node = common::AnfAlgo::GetInputNode(cnode, input_index);
-      if (input_node->kernel_info() == nullptr) {
+      MS_EXCEPTION_IF_NULL(input_node);
+
+      auto real_input = common::AnfAlgo::VisitKernelWithReturnType(input_node, kIndex0);
+      auto real_input_node = real_input.first;
+      MS_EXCEPTION_IF_NULL(real_input_node);
+      auto output_index = real_input.second;
+      if (real_input_node->kernel_info() == nullptr) {
         inputs_format.emplace_back(kOpFormat_DEFAULT);
       } else {
-        auto real_input_node = common::AnfAlgo::VisitKernelWithReturnType(input_node, kIndex0).first;
-        MS_EXCEPTION_IF_NULL(real_input_node);
-        if (real_input_node->kernel_info() == nullptr) {
-          inputs_format.emplace_back(kOpFormat_DEFAULT);
-        } else {
-          inputs_format.emplace_back(AnfAlgo::GetOutputFormat(real_input_node, kIndex0));
-        }
+        inputs_format.emplace_back(AnfAlgo::GetOutputFormat(real_input_node, output_index));
       }
       inputs_type.push_back(common::AnfAlgo::GetPrevNodeOutputInferDataType(cnode, input_index));
     }
@@ -339,8 +339,7 @@ void GenerateKernelObjectTypeForNewCNode(const CNodePtr &cnode, std::vector<Kern
         auto abs_type = AnfAlgo::GetAbstractObjectType(input_node->abstract());
         input_obj_type->push_back(kernel::TypeIdToKernelObjectType(abs_type));
       } else {
-        auto kernel_build_info = AnfAlgo::GetSelectKernelBuildInfo(input_node);
-        input_obj_type->push_back(kernel_build_info->GetOutputKernelObjectType(kIndex0));
+        input_obj_type->push_back(AnfAlgo::GetOutputKernelObjectType(input_node, kIndex0));
       }
     }
   };
@@ -663,13 +662,14 @@ AnfNodePtrList InsertTypeTransformOp::ProcessTupleToTupleUnfold(const FuncGraphP
   }
   auto index_input = node->input(kIndex2);
   MS_EXCEPTION_IF_NULL(index_input);
-  if (index_input->kernel_info() == nullptr && index_input->isa<ValueNode>()) {
+  if (index_input->isa<ValueNode>()) {
     SetKernelInfoForValueNode(index_input->cast<ValueNodePtr>());
     // Because the index is used as real kernel RealTupleGetItem's second input, we must add TupleGetItem's index to
     // kernel graph so that its device address will be allocated.
     auto kg = func_graph->cast<KernelGraphPtr>();
     MS_EXCEPTION_IF_NULL(kg);
-    MS_LOG(DEBUG) << "Add value " << index_input->DebugString() << " to kernel graph.";
+    MS_LOG(INFO) << "Add value:" << index_input->DebugString() << ", full name:" << index_input->fullname_with_scope()
+                 << " to kernel graph.";
     kg->AddValueNodeToGraph(index_input->cast<ValueNodePtr>());
   }
 
