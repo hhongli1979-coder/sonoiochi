@@ -58,13 +58,13 @@ int ScalarBoolCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const s
 }
 
 template <typename T>
-bool ScalarBoolCpuKernelMod::LaunchKernel(const std::vector<KernelTensorPtr> &inputs,
-                                          const std::vector<KernelTensorPtr> &outputs,
-                                          const std::vector<AddressPtr> &) {
+bool ScalarBoolCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs,
+                                          const std::vector<AddressPtr> &workspace,
+                                          const std::vector<AddressPtr> &outputs) {
   CHECK_KERNEL_INPUTS_NUM(inputs.size(), kInputNum, kernel_name_);
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kOutputNum, kernel_name_);
-  auto input_x = reinterpret_cast<T *>(inputs[0]->GetData()->addr);
-  auto output = reinterpret_cast<bool *>(outputs[0]->GetData()->addr);
+  T *input_x = GetDeviceAddress<T>(inputs, 0);
+  bool *output = GetDeviceAddress<bool>(outputs, 0);
   *output = static_cast<bool>(*input_x);
   return true;
 }
