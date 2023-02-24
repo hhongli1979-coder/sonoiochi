@@ -18,7 +18,11 @@ import pytest
 import mindspore as ms
 
 
-@pytest.mark.skip(reason="No support by now.")
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
 def test_builtin_int():
     """
     Feature: Return scalar.
@@ -35,7 +39,11 @@ def test_builtin_int():
     assert isinstance(out, int) and out == 1
 
 
-@pytest.mark.skip(reason="No support by now.")
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
 def test_builtin_float():
     """
     Feature: Return scalar.
@@ -52,7 +60,11 @@ def test_builtin_float():
     assert isinstance(out, float) and math.isclose(out, 1, abs_tol=1e-5)
 
 
-@pytest.mark.skip(reason="No support by now.")
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
 def test_builtin_bool():
     """
     Feature: Return scalar.
@@ -69,7 +81,11 @@ def test_builtin_bool():
     assert out is True
 
 
-@pytest.mark.skip(reason="No support by now.")
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
 def test_scalar_in_tuple_output():
     """
     Feature: Return scalar.
@@ -107,7 +123,11 @@ def test_bool_condition():
     assert isinstance(out, int) and out == 6
 
 
-@pytest.mark.skip(reason="No support by now.")
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
 def test_scalar_int_calculation():
     """
     Feature: Return scalar.
@@ -244,3 +264,20 @@ def test_scalar_in_inner_function():
     out = func(x)
     print(f'out: {out}')
     assert out[0] == 2
+
+
+@pytest.mark.skip(reason="No support by now.")
+def test_mutable_int():
+    """
+    Feature: Return scalar.
+    Description: Support mutable int().
+    Expectation: No exception.
+    """
+    @ms.jit
+    def func(x):
+        return int(x)
+
+    x = ms.mutable(1)
+    out = func(x)
+    print(f'out: {out}')
+    assert isinstance(out, int) and out == 1

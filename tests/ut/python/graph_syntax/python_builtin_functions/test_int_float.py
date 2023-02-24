@@ -13,6 +13,7 @@
 # limitations under the License.
 # ============================================================================
 """ test graph fallback buildin python function int and float"""
+import os
 import math
 import pytest
 import numpy as np
@@ -27,12 +28,15 @@ def test_fallback_int_with_input_tensor():
     Description: Test int() in graph mode with tensor input.
     Expectation: No exception.
     """
+    os.environ['MS_DEV_ENABLE_FALLBACK_RUNTIME'] = '0'
     @jit
     def foo(x):
         return int(x)
+
     with pytest.raises(TypeError) as ex:
         foo(Tensor([1, 2, 4]))
     assert "int() does not support non-constant input." in str(ex.value)
+    os.environ['MS_DEV_ENABLE_FALLBACK_RUNTIME'] = '1'
 
 
 def test_fallback_int_with_input_tensor_2():
@@ -215,12 +219,14 @@ def test_fallback_float_with_input_tensor_2():
     Description: Test int() in graph mode with tensor input.
     Expectation: No exception.
     """
+    os.environ['MS_DEV_ENABLE_FALLBACK_RUNTIME'] = '0'
     @jit
     def foo(x):
         return float(x)
     with pytest.raises(TypeError) as ex:
         foo(Tensor([1, 2, 4]))
     assert "float() does not support non-constant input." in str(ex.value)
+    os.environ['MS_DEV_ENABLE_FALLBACK_RUNTIME'] = '1'
 
 
 def test_fallback_float_with_input_tensor_3():

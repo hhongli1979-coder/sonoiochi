@@ -13,6 +13,7 @@
 # limitations under the License.
 # ============================================================================
 """ test graph fallback buildin python function bool"""
+import os
 import pytest
 import numpy as np
 import mindspore.nn as nn
@@ -26,12 +27,14 @@ def test_fallback_bool_with_input_tensor1():
     Description: Test bool() in graph mode with tensor input.
     Expectation: No exception.
     """
+    os.environ['MS_DEV_ENABLE_FALLBACK_RUNTIME'] = '0'
     @jit
     def foo(x):
         return bool(x)
     with pytest.raises(ValueError) as ex:
         foo(Tensor([1, 2, 4]))
     assert "The truth value of an array with" in str(ex.value)
+    os.environ['MS_DEV_ENABLE_FALLBACK_RUNTIME'] = '1'
 
 
 def test_fallback_bool_with_input_tensor_3():

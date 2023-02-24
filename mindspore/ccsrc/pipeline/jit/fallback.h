@@ -17,10 +17,16 @@
 #ifndef MINDSPORE_CCSRC_PIPELINE_JIT_FALLBACK_H_
 #define MINDSPORE_CCSRC_PIPELINE_JIT_FALLBACK_H_
 
+#include <string>
 #include "ir/anf.h"
+#include "pipeline/jit/static_analysis/static_analysis.h"
 
 namespace mindspore {
+namespace fallback {
 AnfNodePtr ConvertInterpretedObjectToPyExecute(const FuncGraphPtr &fg, const ValuePtr &value, const AnfNodePtr &node);
+CNodePtr ConvertScalarClassNodeToPyExecute(const std::string &class_name, const CNodePtr &cnode,
+                                           const abstract::AnfNodeConfigPtr &conf);
+}  // namespace fallback
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CCSRC_PIPELINE_JIT_FALLBACK_H_
