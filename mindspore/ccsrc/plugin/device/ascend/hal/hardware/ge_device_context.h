@@ -56,7 +56,7 @@ class GeDeviceResManager : public DeviceResManager {
   void FreeMemory(void *ptr) const override;
 
  private:
-  static void GeSetContextOptions(const std::shared_ptr<MsContext> &ms_context_ptr, transform::SessionOptions *options);
+  static void GeSetSessionContext(const std::shared_ptr<MsContext> &ms_context_ptr, transform::SessionOptions *ge_options);
   std::shared_ptr<MemoryManager> mem_manager_;
 };
 
