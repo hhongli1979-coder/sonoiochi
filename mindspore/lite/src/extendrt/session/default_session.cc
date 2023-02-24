@@ -120,6 +120,7 @@ Status DefaultInferSession::RunGraph(const std::vector<tensor::Tensor> &inputs, 
 Status DefaultInferSession::RunGraph(const std::vector<tensor::Tensor> &inputs, std::vector<tensor::Tensor> *outputs) {
   return RunGraph(inputs, outputs, nullptr, nullptr);
 }
+
 std::vector<MutableTensorImplPtr> DefaultInferSession::GetOutputs() {
   auto runtime = this->GetRuntime();
   if (runtime_ == nullptr) {
