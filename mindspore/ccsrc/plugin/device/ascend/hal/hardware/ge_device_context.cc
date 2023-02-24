@@ -612,34 +612,6 @@ void GeDeviceContext::GetGeOptions(const std::shared_ptr<MsContext> &ms_context_
   MS_EXCEPTION_IF_NULL(ge_options);
 
   (*ge_options)["device_id"] = "0";
-  // set up dump options
-  auto dump_env = common::GetEnv(kMindsporeDumpConfig);
-  if (!dump_env.empty()) {
-    auto &dump_parser = DumpJsonParser::GetInstance();
-    dump_parser.Parse();
-    (*ge_options)["ge.exec.enableDump"] = std::to_string(static_cast<int>(dump_parser.async_dump_enabled()));
-    (*ge_options)["ge.exec.dumpPath"] = dump_parser.path();
-    // Parse() make sure that input_output is less than 3.
-    (*ge_options)["ge.exec.dumpMode"] = kGeDumpMode[dump_parser.input_output()];
-    // DumpStep is set to "all" by default
-    if (dump_parser.iteration_string() != "all") {
-      (*ge_options)["ge.exec.dumpStep"] = dump_parser.iteration_string();
-    }
-    if (dump_parser.dump_mode() == 1) {
-      (*ge_options)["ge.exec.dumpLayer"] = dump_parser.dump_layer();
-      MS_LOG(INFO) << "Set dumplayer to: " << (*ge_options)["ge.exec.dumpLayer"];
-    }
-    MS_LOG(INFO) << "The enable dump state is " << (*ge_options)["ge.exec.enableDump"] << ", save dump path is "
-                 << (*ge_options)["ge.exec.dumpPath"] << ", dump mode is " << kGeDumpMode[dump_parser.input_output()]
-                 << ", dump step is " << dump_parser.iteration_string() << ".";
-  }
-  auto profiler_manager = profiler::ProfilerManager::GetInstance();
-  MS_EXCEPTION_IF_NULL(profiler_manager);
-  (*ge_options)["ge.exec.profilingMode"] = std::to_string(static_cast<int>(profiler_manager->GetProfilingEnableFlag()));
-  if (profiler_manager->GetProfilingEnableFlag()) {
-    (*ge_options)["ge.exec.profilingOptions"] = profiler_manager->GetProfilingOptions();
-  }
-
   (*ge_options)["rank_table_file"] = "";
   auto env_ddk_version = common::GetEnv("DDK_VERSION");
   if (!env_ddk_version.empty()) {
@@ -648,11 +620,6 @@ void GeDeviceContext::GetGeOptions(const std::shared_ptr<MsContext> &ms_context_
     (*ge_options)["ge.DDK_version"] = "1.60.T17.B830";
   }
   (*ge_options)["graphType"] = "1";
-
-  bool training = IsGeTrain();
-  if (training) {
-    (*ge_options)["ge.graphRunMode"] = "1";
-  }
 
   SetDisableReuseMemoryFlag(ge_options);
   SetHcclOptions(ms_context_ptr, ge_options);
@@ -677,12 +644,6 @@ void GeDeviceContext::GetGeOptions(const std::shared_ptr<MsContext> &ms_context_
     MS_LOG(INFO) << "Use AICPU, make sure aicpu lib is set in OPTION_EXEC_EXTERN_PLUGIN_PATH.";
   }
 
-  auto env_op_precision = common::GetEnv("MS_GE_OP_PRECISION");
-  if (!env_op_precision.empty()) {
-    (*ge_options)["ge.exec.op_precision_mode"] = env_op_precision;
-    MS_LOG(INFO) << "Use MS_GE_OP_PRECISION, op precision mode path:" << env_op_precision;
-  }
-
   auto proto_lib_path = common::GetEnv("OPTION_PROTO_LIB_PATH");
   if (!proto_lib_path.empty()) {
     char real_path[PATH_MAX] = {0};
@@ -693,8 +654,6 @@ void GeDeviceContext::GetGeOptions(const std::shared_ptr<MsContext> &ms_context_
   } else {
     MS_LOG(WARNING) << "Set proto lib path failed!";
   }
-
-  SetAscendConfig(ms_context_ptr, ge_options);
 
   // Disable the global variable acc, only enable it while adding training graph in pipeline
   (*ge_options)["ge.exec.variable_acc"] = "0";
@@ -784,35 +743,76 @@ bool GeDeviceContext::FinalizeGe(const std::shared_ptr<MsContext> &inst_context)
   return true;
 }
 
-void GeDeviceResManager::GeSetContextOptions(const std::shared_ptr<MsContext> &ms_context_ptr,
+void GeDeviceResManager::GeSetSessionContext(const std::shared_ptr<MsContext> &ms_context_ptr,
                                              transform::SessionOptions *options) {
   MS_EXCEPTION_IF_NULL(options);
+  if (is_training) {
+    (*ge_options)["ge.trainFlag"] = "1";
+    (*ge_options)["ge.streamNum"] = "100";
+    (*ge_options)["ge.enabledLocalFmkop"] = "1";
+    (*ge_options)["ge.hcomParallel"] = "1";
+  } else {
+    (*ge_options)["ge.trainFlag"] = "0";
+  }
+  (*ge_options)["ge.enablePrintOpPass"] = "0";
+
+  // set up dump options
+  auto dump_env = common::GetEnv(kMindsporeDumpConfig);
+  if (!dump_env.empty()) {
+    auto &dump_parser = DumpJsonParser::GetInstance();
+    dump_parser.Parse();
+    (*ge_options)["ge.exec.enableDump"] = std::to_string(static_cast<int>(dump_parser.async_dump_enabled()));
+    (*ge_options)["ge.exec.dumpPath"] = dump_parser.path();
+    // Parse() make sure that input_output is less than 3.
+    (*ge_options)["ge.exec.dumpMode"] = kGeDumpMode[dump_parser.input_output()];
+    // DumpStep is set to "all" by default
+    if (dump_parser.iteration_string() != "all") {
+      (*ge_options)["ge.exec.dumpStep"] = dump_parser.iteration_string();
+    }
+    if (dump_parser.dump_mode() == 1) {
+      (*ge_options)["ge.exec.dumpLayer"] = dump_parser.dump_layer();
+      MS_LOG(INFO) << "Set dumplayer to: " << (*ge_options)["ge.exec.dumpLayer"];
+    }
+    MS_LOG(INFO) << "The enable dump state is " << (*ge_options)["ge.exec.enableDump"] << ", save dump path is "
+                 << (*ge_options)["ge.exec.dumpPath"] << ", dump mode is " << kGeDumpMode[dump_parser.input_output()]
+                 << ", dump step is " << dump_parser.iteration_string() << ".";
+  }
+  auto profiler_manager = profiler::ProfilerManager::GetInstance();
+  MS_EXCEPTION_IF_NULL(profiler_manager);
+  (*ge_options)["ge.exec.profilingMode"] = std::to_string(static_cast<int>(profiler_manager->GetProfilingEnableFlag()));
+  if (profiler_manager->GetProfilingEnableFlag()) {
+    (*ge_options)["ge.exec.profilingOptions"] = profiler_manager->GetProfilingOptions();
+  }
+
   if (ms_context_ptr->get_param<std::string>(MS_CTX_GRAPH_MEMORY_MAX_SIZE) != "0") {
-    (*options)["ge.graphMemoryMaxSize"] = ms_context_ptr->get_param<std::string>(MS_CTX_GRAPH_MEMORY_MAX_SIZE);
+    (*ge_options)["ge.graphMemoryMaxSize"] = ms_context_ptr->get_param<std::string>(MS_CTX_GRAPH_MEMORY_MAX_SIZE);
   }
 
   if (ms_context_ptr->get_param<std::string>(MS_CTX_VARIABLE_MEMORY_MAX_SIZE) != "0") {
-    (*options)["ge.variableMemoryMaxSize"] = ms_context_ptr->get_param<std::string>(MS_CTX_VARIABLE_MEMORY_MAX_SIZE);
+    (*ge_options)["ge.variableMemoryMaxSize"] = ms_context_ptr->get_param<std::string>(MS_CTX_VARIABLE_MEMORY_MAX_SIZE);
   }
+  
+  bool training = IsGeTrain();
+  if (training) {
+    (*ge_options)["ge.graphRunMode"] = "1";
+  }
+
+  auto env_op_precision = common::GetEnv("MS_GE_OP_PRECISION");
+  if (!env_op_precision.empty()) {
+    (*ge_options)["ge.exec.op_precision_mode"] = env_op_precision;
+    MS_LOG(INFO) << "Use MS_GE_OP_PRECISION, op precision mode path:" << env_op_precision;
+  }
+
+  SetAscendConfig(ms_context_ptr, ge_options);
 }
 
 void GeDeviceResManager::CreateSessionAndGraphRunner(bool is_training) {
   std::shared_ptr<::ge::Session> sess = transform::GetGeSession();
   if (sess == nullptr) {
     transform::SessionOptions options;
-    if (is_training) {
-      options["ge.trainFlag"] = "1";
-      options["ge.streamNum"] = "100";
-      options["ge.enabledLocalFmkop"] = "1";
-      options["ge.hcomParallel"] = "1";
-    } else {
-      options["ge.trainFlag"] = "0";
-    }
-
-    options["ge.enablePrintOpPass"] = "0";
     auto ms_context = MsContext::GetInstance();
     MS_EXCEPTION_IF_NULL(ms_context);
-    GeSetContextOptions(ms_context, &options);
+    GeSetSessionContext(ms_context, &options);
 
     sess = transform::NewSession(options);
     transform::SetGeSession(sess);
