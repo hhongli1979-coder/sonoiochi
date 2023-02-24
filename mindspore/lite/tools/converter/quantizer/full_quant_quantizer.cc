@@ -667,19 +667,19 @@ int FullQuantQuantizer::DoInference(CollectType collect_type) {
 int FullQuantQuantizer::DoQuantize(FuncGraphPtr func_graph) {
   MS_ASSERT(func_graph != nullptr);
   MS_LOG(INFO) << "start to parse config file";
-  auto cnodes = func_graph->GetOrderedCnodes();
-  for (const auto &cnode : cnodes) {
-    MS_LOG(ERROR) << "===before===" << cnode->fullname_with_scope() << ":" << NodePrimitiveType(cnode) << "=======";
-    for (size_t i = 1; i < cnode->size(); ++i) {
-      TypeId type_id;
-      auto tmp_flag = opt::GetDataTypeFromAnfNode(cnode, &type_id);
-      if (tmp_flag != RET_OK) {
-        MS_LOG(ERROR) << "Fetch DataType from cnode failed.";
-        return false;
-      }
-      MS_LOG(ERROR) << cnode->input(i)->fullname_with_scope() << " : " << type_id;
-    }
-  }
+  //  auto cnodes = func_graph->GetOrderedCnodes();
+  //  for (const auto &cnode : cnodes) {
+  //    MS_LOG(ERROR) << "===before===" << cnode->fullname_with_scope() << ":" << NodePrimitiveType(cnode) << "=======";
+  //    for (size_t i = 1; i < cnode->size(); ++i) {
+  //      TypeId type_id;
+  //      auto tmp_flag = opt::GetDataTypeFromAnfNode(cnode, &type_id);
+  //      if (tmp_flag != RET_OK) {
+  //        MS_LOG(ERROR) << "Fetch DataType from cnode failed.";
+  //        return false;
+  //      }
+  //      MS_LOG(ERROR) << cnode->input(i)->fullname_with_scope() << " : " << type_id;
+  //    }
+  //  }
   if (param_->dataPreProcessParam.calibrate_path.empty()) {
     MS_LOG(ERROR) << "calibrate path must pass. The format is input_name_1:input_1_dir,input_name_2:input_2_dir.";
     return RET_INPUT_PARAM_INVALID;
@@ -756,19 +756,19 @@ int FullQuantQuantizer::DoQuantize(FuncGraphPtr func_graph) {
       return RET_ERROR;
     }
   }
-  cnodes = func_graph->GetOrderedCnodes();
-  for (const auto &cnode : cnodes) {
-    MS_LOG(ERROR) << "===after===" << cnode->fullname_with_scope() << ":" << NodePrimitiveType(cnode) << "=======";
-    for (size_t i = 1; i < cnode->size(); ++i) {
-      TypeId type_id;
-      auto tmp_flag = opt::GetDataTypeFromAnfNode(cnode, &type_id);
-      if (tmp_flag != RET_OK) {
-        MS_LOG(ERROR) << "Fetch DataType from cnode failed.";
-        return false;
-      }
-      MS_LOG(ERROR) << cnode->input(i)->fullname_with_scope() << " : " << type_id;
-    }
-  }
+  //  cnodes = func_graph->GetOrderedCnodes();
+  //  for (const auto &cnode : cnodes) {
+  //    MS_LOG(ERROR) << "===after===" << cnode->fullname_with_scope() << ":" << NodePrimitiveType(cnode) << "=======";
+  //    for (size_t i = 1; i < cnode->size(); ++i) {
+  //      TypeId type_id;
+  //      auto tmp_flag = opt::GetDataTypeFromAnfNode(cnode, &type_id);
+  //      if (tmp_flag != RET_OK) {
+  //        MS_LOG(ERROR) << "Fetch DataType from cnode failed.";
+  //        return false;
+  //      }
+  //      MS_LOG(ERROR) << cnode->input(i)->fullname_with_scope() << " : " << type_id;
+  //    }
+  //  }
   return RET_OK;
 }
 }  // namespace mindspore::lite::quant

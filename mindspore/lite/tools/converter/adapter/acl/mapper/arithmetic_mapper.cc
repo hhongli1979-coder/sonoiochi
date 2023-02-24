@@ -21,6 +21,8 @@
 #include <string>
 #include "tools/converter/adapter/acl/mapper/primitive_mapper_register.h"
 #include "tools/converter/adapter/acl/common/utils.h"
+#include "tools/converter/quantizer/quantize_util.h"
+#include "tools/optimizer/common/gllo_utils.h"
 #include "src/common/log_util.h"
 #include "ops/real_div.h"
 #include "ops/op_utils.h"
@@ -45,6 +47,39 @@ STATUS DivFusionMapper::Mapper(const CNodePtr &cnode) {
     MS_LOG(ERROR) << "Get primitive from cnode failed.";
     return lite::RET_ERROR;
   }
+
+  TypeId type_id_1;
+  auto ret = opt::GetDataTypeFromAnfNode(cnode->input(1), &type_id_1);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Fetch DataType from cnode failed.";
+    return false;
+  }
+  MS_LOG(ERROR) << cnode->input(1)->fullname_with_scope() << ":" << type_id_1;
+  TypeId type_id_2;
+  ret = opt::GetDataTypeFromAnfNode(cnode->input(2), &type_id_2);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Fetch DataType from cnode failed.";
+    return false;
+  }
+  MS_LOG(ERROR) << cnode->input(2)->fullname_with_scope() << ":" << type_id_2;
+  if (type_id_1 != type_id_2) {
+    lite::quant::ConvertCNodeFp32ToFp16(cnode);
+  }
+  TypeId type_id;
+  //  TypeId type_id;
+  ret = opt::GetDataTypeFromAnfNode(cnode->input(1), &type_id);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Fetch DataType from cnode failed.";
+    return false;
+  }
+  MS_LOG(ERROR) << cnode->input(1)->fullname_with_scope() << ":" << type_id;
+  ret = opt::GetDataTypeFromAnfNode(cnode->input(2), &type_id);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Fetch DataType from cnode failed.";
+    return false;
+  }
+  MS_LOG(ERROR) << cnode->input(2)->fullname_with_scope() << ":" << type_id;
+
   std::string original_name = "Div";
   auto name_ptr = src_prim->GetAttr(ops::kOriginalOpName);
   if (name_ptr != nullptr) {
@@ -66,9 +101,29 @@ STATUS DivFusionMapper::Mapper(const CNodePtr &cnode) {
 }
 
 STATUS MulFusionMapper::Mapper(const CNodePtr &cnode) {
+  MS_LOG(ERROR) << cnode->fullname_with_scope();
   ops::Mul mul_op;
+
+  TypeId type_id_1;
+  auto ret = opt::GetDataTypeFromAnfNode(cnode->input(1), &type_id_1);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Fetch DataType from cnode failed.";
+    return false;
+  }
+  MS_LOG(ERROR) << cnode->input(1)->fullname_with_scope() << ":" << type_id_1;
+  TypeId type_id_2;
+  ret = opt::GetDataTypeFromAnfNode(cnode->input(2), &type_id_2);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Fetch DataType from cnode failed.";
+    return false;
+  }
+  MS_LOG(ERROR) << cnode->input(2)->fullname_with_scope() << ":" << type_id_2;
+  if (type_id_1 != type_id_2) {
+    lite::quant::ConvertCNodeFp32ToFp16(cnode);
+  }
   TypeId type_id;
-  auto ret = opt::GetDataTypeFromAnfNode(cnode->input(1), &type_id);
+  //  TypeId type_id;
+  ret = opt::GetDataTypeFromAnfNode(cnode->input(1), &type_id);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Fetch DataType from cnode failed.";
     return false;
@@ -79,7 +134,8 @@ STATUS MulFusionMapper::Mapper(const CNodePtr &cnode) {
     MS_LOG(ERROR) << "Fetch DataType from cnode failed.";
     return false;
   }
-  MS_LOG(ERROR) << cnode->input(1)->fullname_with_scope() << ":" << type_id;
+  MS_LOG(ERROR) << cnode->input(2)->fullname_with_scope() << ":" << type_id;
+
   auto dst_prim = mul_op.GetPrim();
   if (MoveAttrMap(cnode, dst_prim) != RET_OK) {
     MS_LOG(ERROR) << "MulFusion mapper failed.";
