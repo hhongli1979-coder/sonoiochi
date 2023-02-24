@@ -120,9 +120,6 @@ SessionType InferSession::SelectSession(const std::shared_ptr<Context> &context)
       }
     }
   }
-
   return kDefaultSession;
 }
-
-
 }  // namespace mindspore

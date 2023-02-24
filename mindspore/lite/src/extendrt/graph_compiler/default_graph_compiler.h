@@ -22,7 +22,6 @@
 #include "infer/graph_compiler.h"
 
 namespace mindspore {
-
 class DefaultGraphCompiler : public mindspore::infer::abstract::GraphCompiler {
  public:
   DefaultGraphCompiler() {}
