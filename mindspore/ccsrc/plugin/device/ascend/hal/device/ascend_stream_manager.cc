@@ -202,6 +202,8 @@ bool AscendStreamMng::SyncStream(rtStream_t stream) const {
 bool AscendStreamMng::SyncAllStreams() const {
   for (size_t i = 0; i < streams_.size(); ++i) {
     const auto stream = streams_[i];
+    // cppcheck-suppress unreadVariable
+    auto lock = device::KernelRuntime::LockRuntime(stream);
     if (stream != nullptr && !SyncStream(stream)) {
       MS_LOG(ERROR) << "SyncStream for stream id " << i << " failed.";
       return false;
