@@ -1265,9 +1265,9 @@ static void InsertAllGatherOp(const FuncGraphPtr &root, const std::string &group
     op = CreateAllGatherOp(group);
   }
   CNodePtr cast_node = InsertAllGatherAfterCast(cnode);
+  bool is_with_mirror = false;
   auto param_ptr = node->cast<ParameterPtr>();
   MS_EXCEPTION_IF_NULL(param_ptr);
-  bool is_with_mirror = false;
   if (param_ptr->user_data<TensorLayout>()) {
     auto opt_shard_mirror_group = param_ptr->user_data<TensorLayout>()->opt_shard_mirror_group();
     is_with_mirror = !opt_shard_mirror_group.empty();
@@ -1276,6 +1276,7 @@ static void InsertAllGatherOp(const FuncGraphPtr &root, const std::string &group
       is_with_mirror = mirror_group.size() > 1;
     }
   }
+
   if (!is_shared_param && cast_node) {
     allgather = ReplaceNode(op, cast_node, graph, PARALLEL_OPTIMIZER_ALLGATHER_NOT_COMPUTE, param_name, root);
     MS_LOG(INFO) << "Parallel optimizer is applied before Cast for " << param_name;
@@ -1312,15 +1313,17 @@ static void InsertAllGatherOp(const FuncGraphPtr &root, const std::string &group
   }
 }
 
+
 static void ApplyParallelOptOnParam(const FuncGraphPtr &root, const AnfNodePtr &parameter,
                                     const std::string &opt_shard_group) {
-  int32_t split_stage_num = ParallelContext::GetInstance()->pipeline_stage_split_num();
   auto enable_opt_shard = ParallelContext::GetInstance()->enable_parallel_optimizer();
-  if ((opt_shard_group.empty() && split_stage_num <= 1) || (!enable_opt_shard)) {
+  if (!enable_opt_shard) {
     return;
   }
 
-  if (opt_shard_group.empty() && (!ParameterRequireGrad(parameter) || !root->has_flag(kTraining))) {
+  int32_t split_stage_num = ParallelContext::GetInstance()->pipeline_stage_split_num();
+  if (opt_shard_group.empty() &&
+      (split_stage_num <= 1 || !ParameterRequireGrad(parameter) || !root->has_flag(kTraining))) {
     return;
   }
 
@@ -1349,6 +1352,9 @@ static void ApplyParallelOptOnParam(const FuncGraphPtr &root, const AnfNodePtr &
       OperatorInfoPtr distribute_operator = cnode->user_data<OperatorInfo>();
       if (distribute_operator == nullptr) {
         MS_LOG(DEBUG) << "Parallel optimizer: " << GetPrimName(cnode) << " 's OperatorInfoPtr is nullptr";
+      } else if (IntToSize(param_pair.second - 1) >= distribute_operator->inputs_tensor_info().size()) {
+        MS_LOG(EXCEPTION) << "The index is out of range, index is  " << (param_pair.second - 1) << ", vector size is  "
+                          << distribute_operator->inputs_tensor_info().size();
       }
 
       if (insert_flag) {
@@ -1372,6 +1378,7 @@ static void ApplyParallelOptOnParam(const FuncGraphPtr &root, const AnfNodePtr &
     }
   }
 }
+
 
 // When this function returns non-empty string, that means parallel optimizer is applied on this parameter.
 static std::string SetParallelShape(const AnfNodePtr &parameter, const std::pair<AnfNodePtr, int64_t> &res,

@@ -1483,3 +1483,4 @@ def test_file_writer_parallel(file_name=None, remove_file=True):
     with pytest.raises(TypeError) as e:
         writer.write_raw_data([], 18)
     assert "The parameter `parallel_writer` must be bool." in str(e)
+
