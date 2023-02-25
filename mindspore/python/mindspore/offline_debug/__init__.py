@@ -19,3 +19,4 @@ for watchpoints and other debugging services.
 from . import dbg_services
 from . import mi_validator_helpers
 from . import mi_validators
+from . import stub_tracer
