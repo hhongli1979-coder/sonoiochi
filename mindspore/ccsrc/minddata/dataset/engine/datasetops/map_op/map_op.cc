@@ -251,20 +251,7 @@ Status MapOp::WorkerCompute(const TensorRow &in_row, TensorRow *out_row,
   for (size_t i = 0; i < job_list.size(); i++) {
     RETURN_IF_INTERRUPTED();
     // Execute MapWorkerJob.
-    Status rc = job_list[i]->Run(job_input_table, &result_table);
-    if (rc.IsError()) {
-      // if thread had been interrupted, don't care the error
-      if (TaskManager::FindMe()->Interrupted()) {
-        MS_LOG(INFO) << "Current thread had been interrupted by TaskManager.";
-        return StatusCode::kMDInterrupted;
-      } else if (python_mp_ != nullptr && !python_mp_->is_running()) {
-        // when sink_mode=True, dataset_size / output_shapes / output_types / columna_names ops before training
-        // will cause map workers to stop first
-        MS_LOG(INFO) << "The multi workers of map operation had stopped.";
-        return StatusCode::kMDInterrupted;
-      }
-      return rc;
-    }
+    RETURN_IF_NOT_OK(job_list[i]->Run(job_input_table, &result_table));
     // Assign the processed data as an input for the next job processing, except for the last TensorOp in the list.
     if (i + 1 < job_list.size()) {
       job_input_table = std::move(result_table);
