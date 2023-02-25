@@ -223,7 +223,9 @@ Status StridedSliceInfo::GetAttrs() {
   if (prim->HasAttr(parallel::SKIP_REDISTRIBUTION)) {
     skip_redistribution_ = GetValue<bool>(prim->GetAttr(parallel::SKIP_REDISTRIBUTION));
   }
-
+  if (prim->HasAttr("out_shard_size")) {
+    out_shard_size_ = GetValue<int64_t>(prim->GetAttr("out_shard_size"));
+  }
   return SUCCESS;
 }
 
@@ -353,6 +355,71 @@ Status StridedSliceInfo::InferTensorMap() {
   return SUCCESS;
 }
 
+Status StridedSliceInfo::InferTensorInfo() {
+  if (inputs_shape_.empty() || outputs_shape_.empty() || inputs_tensor_map_.empty() || outputs_tensor_map_.empty()) {
+    MS_LOG(ERROR) << name_ << ": Invalid args";
+    return FAILED;
+  }
+
+  for (size_t i = 0; i < inputs_tensor_map_.size(); ++i) {
+    TensorLayout input_layout;
+    if (input_layout.InitFromVector(dev_matrix_shape_, inputs_tensor_map_[i], inputs_shape_[i]) != SUCCESS) {
+      MS_LOG(ERROR) << name_ << ": Infer input tensor layout failed, the index is " << i;
+      return FAILED;
+    }
+    TensorInfo input_tensor_info(input_layout);
+    inputs_tensor_info_.push_back(input_tensor_info);
+  }
+
+  for (size_t i = 0; i < outputs_tensor_map_.size(); ++i) {
+    TensorLayout output_layout;
+    if (skip_redistribution_ && out_shard_size_ >= 1) {
+      output_layout = CreateOutTensorLayout();
+    } else {
+      if (output_layout.InitFromVector(dev_matrix_shape_, outputs_tensor_map_[i], outputs_shape_[i]) != SUCCESS) {
+        MS_LOG(ERROR) << name_ << ": Infer output tensor layout failed, the index is " << i;
+        return FAILED;
+      }
+    }
+    TensorInfo output_tensor_info(output_layout);
+    outputs_tensor_info_.push_back(output_tensor_info);
+  }
+
+  return SUCCESS;
+}
+
+TensorLayout StridedSliceInfo::CreateOutTensorLayout(){
+  Shape out_dev_matrix_shape = strategy_->GetInputDim()[0];
+  out_dev_matrix_shape[0] = out_shard_size_;
+  int64_t dev_matrix_size =
+    std::accumulate(out_dev_matrix_shape.begin(), out_dev_matrix_shape.end(), 1, std::multiplies<int64_t>());
+  auto out_repeated_calc_num = stage_device_size_ / dev_matrix_size;
+  if (repeated_num_in_dev_matrix_right_) {
+    out_dev_matrix_shape.push_back(out_repeated_calc_num);
+  } else {
+    (void)out_dev_matrix_shape.insert(out_dev_matrix_shape.cbegin(), out_repeated_calc_num);
+  }
+  TensorMap tensor_map;
+  int64_t size = SizeToLong(inputs_shape_[0].size());
+  for (int64_t i = 0; i < size; ++i) {
+    tensor_map.push_back(size - i - 1);
+  }
+  if ((out_repeated_calc_num > 1) && repeated_num_in_dev_matrix_right_) {
+    for (auto &element : tensor_map) {
+      if (element == MAP_NONE) {
+        continue;
+      }
+      element += 1;
+    }
+  }
+  TensorLayout output_layout;
+  if (output_layout.InitFromVector(out_dev_matrix_shape, tensor_map, outputs_shape_[0]) != SUCCESS) {
+    MS_LOG(EXCEPTION) << name_ << ": Infer output tensor layout failed";
+  }
+  MS_LOG(ERROR) << "====pipeline slice out layout is " << output_layout.ToString();
+  return output_layout;
+}
+
 Status StridedSliceInfo::ChangeCNodeBeginEnd() {
   if (!skip_redistribution_) {
     return SUCCESS;
@@ -360,10 +427,19 @@ Status StridedSliceInfo::ChangeCNodeBeginEnd() {
   auto shard_size = strategy_->GetInputDim()[0];
   auto begin_new = begin_;
   auto end_new = end_;
-  for (size_t i = 0; i < shard_size.size(); ++i) {
-    begin_new[i] = begin_new[i] / shard_size[i];
-    end_new[i] = end_new[i] / shard_size[i];
+  if (out_shard_size_ <= 0) {
+    begin_new[0] = begin_new[0] / shard_size[0];
+    end_new[0] = end_new[0] / shard_size[0];
+  } else {
+    if (begin_new[0] % out_shard_size_ != 0 || end_new[0] % out_shard_size_ != 0 ) {
+      MS_LOG(ERROR) << "out_shard_size_ " << out_shard_size_ << "shoud be divisible by begin "
+                    << begin_new[0] << " and end " << end_new[0];
+      return FAILED;
+    }
+    begin_new[0] = begin_new[0] / out_shard_size_;
+    end_new[0] = end_new[0] / out_shard_size_;
   }
+
   auto begin_new_value = MakeValue(begin_new);
   auto end_new_value = MakeValue(end_new);
   auto new_begin_value_node = std::make_shared<ValueNode>(begin_new_value);
