@@ -24,6 +24,7 @@
 #include "abstract/utils.h"
 #include "ir/anf.h"
 #include "plugin/device/cpu/hal/device/cpu_common.h"
+#include "plugin/device/cpu/kernel/utils/cpu_utils.h"
 #include "include/common/fallback.h"
 #include "include/common/utils/python_adapter.h"
 #include "include/common/utils/python_fallback_running.h"
@@ -276,6 +277,18 @@ void TensorToRawMemory(const tensor::TensorPtr &tensor, const AddressPtr &addres
   }
 }
 
+void PyObjectToRawMemory(const py::object &obj, const AddressPtr &address) {
+  if (py::isinstance<tensor::Tensor>(obj)) {
+    TensorToRawMemory(obj.cast<tensor::TensorPtr>(), address);
+  } else if (py::isinstance<py::bool_>(obj)) {
+    ScalarToRawMemory(obj, kNumberTypeBool, address);
+  } else if (py::isinstance<py::int_>(obj)) {
+    ScalarToRawMemory(obj, kNumberTypeInt64, address);
+  } else if (py::isinstance<py::float_>(obj)) {
+    ScalarToRawMemory(obj, kNumberTypeFloat32, address);
+  }
+}
+
 bool PyExecuteCpuKernelMod::Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &,
                                    const std::vector<AddressPtr> &outputs) {
   MS_LOG(DEBUG) << "Launch PyExecute(), inputs.size: " << inputs.size() << ", outputs: " << outputs.size();
@@ -303,9 +316,7 @@ bool PyExecuteCpuKernelMod::Launch(const std::vector<AddressPtr> &inputs, const 
     const auto &output = PopPyExecuteOutput(input0_str);
     const auto &output_type = py::str(output.get_type());
     MS_LOG(DEBUG) << "Python *prebuilt* output type: " << output_type << ", output: " << output;
-    if (py::isinstance<tensor::Tensor>(output)) {
-      TensorToRawMemory(output.cast<tensor::TensorPtr>(), outputs[0]);
-    }
+    PyObjectToRawMemory(output, outputs[0]);
     AttachPyOutputData(output);
     return true;
   }
@@ -324,9 +335,7 @@ bool PyExecuteCpuKernelMod::Launch(const std::vector<AddressPtr> &inputs, const 
     const auto &output = CallPythonScript(py_script, params);
     const auto &output_type = py::str(output.get_type());
     MS_LOG(DEBUG) << "Python output type: " << output_type << ", output: " << output;
-    if (py::isinstance<tensor::Tensor>(output)) {
-      TensorToRawMemory(output.cast<tensor::TensorPtr>(), outputs[0]);
-    }
+    PyObjectToRawMemory(output, outputs[0]);
     AttachPyOutputData(output);
   } catch (const py::error_already_set &e) {
     auto error_type_name = py::cast<std::string>(python_adapter::GetPyObjAttr(e.type(), "__name__"));

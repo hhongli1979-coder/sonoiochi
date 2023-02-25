@@ -32,6 +32,7 @@
 #include "ir/func_graph_cloner.h"
 #include "pipeline/jit/static_analysis/evaluator.h"
 #include "pipeline/jit/debug/trace.h"
+#include "pipeline/jit/fallback.h"
 #include "include/common/debug/anf_ir_dump.h"
 #include "pipeline/jit/static_analysis/async_eval_result.h"
 #include "frontend/operator/ops_front_infer_function.h"
@@ -433,17 +434,21 @@ EvalResultPtr ConvertClassToFunc(const CNodePtr &cnode, const AbstractBasePtr &a
     MS_EXCEPTION(ValueError) << "Can not call " << class_name << " to create python object in graph mode. "
                              << "Try using 'jit_class' to decorate the class?";
   }
-  auto list_func_fg = parse::ParsePythonCode(py_fn);
   auto fg = cnode->func_graph();
-  list_func_fg->set_manager(fg->manager());
-
-  auto &inputs = cnode->inputs();
-  std::vector<AnfNodePtr> new_cnode_inputs;
-  (void)new_cnode_inputs.emplace_back(NewValueNode(list_func_fg));
-  for (std::size_t i = 1; i < inputs.size(); ++i) {
-    (void)new_cnode_inputs.emplace_back(inputs[i]);
+  MS_EXCEPTION_IF_NULL(fg);
+  // If there is no need to fallback to runtime, follow the original parsing process.
+  CNodePtr new_cnode = fallback::ConvertScalarClassNodeToPyExecute(class_name, cnode, conf);
+  if (new_cnode == nullptr) {
+    auto list_func_fg = parse::ParsePythonCode(py_fn);
+    list_func_fg->set_manager(fg->manager());
+    std::vector<AnfNodePtr> new_cnode_inputs;
+    (void)new_cnode_inputs.emplace_back(NewValueNode(list_func_fg));
+    auto &inputs = cnode->inputs();
+    for (std::size_t i = 1; i < inputs.size(); ++i) {
+      (void)new_cnode_inputs.emplace_back(inputs[i]);
+    }
+    new_cnode = fg->NewCNodeInOrder(new_cnode_inputs);
   }
-  auto new_cnode = fg->NewCNodeInOrder(new_cnode_inputs);
   fg->ReplaceInOrder(cnode, new_cnode);
 
   AnalysisEnginePtr eng = conf->engine();

@@ -1328,7 +1328,7 @@ EvalResultPtr InterpretGetAttrNode(const AbstractBasePtrList &args_abs_list, con
   MS_LOG(DEBUG) << "expr: " << expr << ", for node: " << out_conf->node()->DebugString(debug_recursive_level)
                 << ", owner_value: " << owner_value->ToString();
   if (owner_value->isa<parse::InterpretedObject>()) {
-    owner_node = ConvertInterpretedObjectToPyExecute(fg, owner_value, owner_node);
+    owner_node = fallback::ConvertInterpretedObjectToPyExecute(fg, owner_value, owner_node);
   }
 
   constexpr auto internal_getattr_owner_str = "__internal_getattr_owner__";
@@ -2063,6 +2063,16 @@ EvalResultPtr PyExecuteEvaluator::EvalPrim(const AnalysisEnginePtr &, const Abst
   const std::string &script = script_obj->value();
   // Call python script string.
   MS_LOG(DEBUG) << "Call script: " << script << ", args: " << args_abs_list;
+
+  // Check if current_interpret_node is converted from scalar.
+  if (current_interpret_node->has_user_data("__py_execute_scalar_type__")) {
+    auto scalar_type = current_interpret_node->user_data<Type>("__py_execute_scalar_type__");
+    MS_LOG(DEBUG) << "scalar type: " << scalar_type->ToString();
+    AbstractBasePtr scalar_abs = std::make_shared<AbstractScalar>(kAnyValue, scalar_type);
+    auto infer_scalar_result = std::make_shared<EvalResult>(scalar_abs, std::make_shared<AttrValueMap>());
+    evaluator_cache_mgr_->SetValue(args_abs_list, infer_scalar_result);
+    return infer_scalar_result;
+  }
 
   TypePtr type = kFloat64;
   if (current_interpret_node->has_user_data("__py_execute_tensor_type__")) {
