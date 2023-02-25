@@ -52,8 +52,7 @@ class PyNativeExecutor : public std::enable_shared_from_this<PyNativeExecutor> {
     return forward_executor_;
   }
 
-  py::object RunOpAsync(const py::args &args) const;
-  py::object RealRunOp(const py::args &args) const;
+  py::object RunOp(const py::args &args) const;
   py::object CallConstantFolding(const py::args &args) const;
   bool grad_flag() const;
   void set_grad_flag(bool flag) const;

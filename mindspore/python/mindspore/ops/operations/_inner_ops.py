@@ -1742,7 +1742,7 @@ class CellBackwardHook(PrimitiveWithInfer):
         for arg in args:
             if isinstance(arg, Parameter) and arg.has_init:
                 arg.init_data()
-        return _run_op(self, self.name, args)
+        return _run_op(self, args)
 
     def infer_shape(self, *inputs_shape):
         if len(inputs_shape) == 1:

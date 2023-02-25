@@ -98,6 +98,7 @@ void InferOperation::PynativeInfer(const FrontendOpRunInfoPtr &op_run_info) cons
 
   // Call Python func
   if (need_call_python_code) {
+    py::gil_scoped_acquire acquire;
     CallPyInferFunc(prim, op_run_info);
     if (op_run_info->base_op_run_info.abstract != nullptr) {
       return;

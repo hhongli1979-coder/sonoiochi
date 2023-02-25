@@ -46,9 +46,11 @@ class ForwardExecutor {
 
   void Init();
   std::function<void(const FrontendOpRunInfoPtr &)> RunOpS = [this](auto &&PH1) {
-    RunOpForward(std::forward<decltype(PH1)>(PH1));
+    return RunOp(std::forward<decltype(PH1)>(PH1));
   };
-  void RunOpForward(const FrontendOpRunInfoPtr &op_run_info);
+  void RunOp(const FrontendOpRunInfoPtr &op_run_info);
+  void RunOpSync(const FrontendOpRunInfoPtr &op_run_info);
+  void RunOpAsync(const FrontendOpRunInfoPtr &op_run_info);
   FrontendOpRunInfoPtr GenerateOpRunInfo(const py::args &args) const;
   void set_grad_executor(const GradExecutorPtr &grad_executor) { grad_executor_ = GradExecutorWeakPtr(grad_executor); }
   void ClearNodeAbsMap() const;
@@ -76,7 +78,6 @@ class ForwardExecutor {
   inline void set_is_ms_function_compiling(bool is_ms_function_compiling) {
     is_ms_function_compiling_ = is_ms_function_compiling;
   }
-  std::string device_target() const;
 
  private:
   GradExecutorPtr grad() const;
@@ -86,11 +87,10 @@ class ForwardExecutor {
     MS_EXCEPTION_IF_NULL(cast_operation_);
     return cast_operation_;
   }
-  ValuePtr RunOpInVM(const FrontendOpRunInfoPtr &op_run_info) const;
-  ValuePtr RunOpInMs(const FrontendOpRunInfoPtr &op_run_info);
-  ValuePtr RunOpInMsInner(const FrontendOpRunInfoPtr &op_run_info);
-  ValuePtr RunOpWithBackendPolicy(const FrontendOpRunInfoPtr &op_run_info);
-  void GetOutput(const FrontendOpRunInfoPtr &op_run_info);
+  void PrepareForRunOp(const FrontendOpRunInfoPtr &op_run_info);
+  void PostForRunOp(const FrontendOpRunInfoPtr &op_run_info);
+  void RunOpInVM(const FrontendOpRunInfoPtr &op_run_info) const;
+  void RunOpInMs(const FrontendOpRunInfoPtr &op_run_info);
   // Mix precision and Implicit transform
   void SetCastForInputs(const FrontendOpRunInfoPtr &op_run_info) const;
   // Infer output abstract
