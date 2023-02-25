@@ -22,6 +22,7 @@
 #include "graphengine/inc/external/acl/error_codes/rt_error_codes.h"
 #include "runtime/event.h"
 #include "runtime/stream.h"
+#include "runtime/device/kernel_runtime.h"
 
 namespace mindspore {
 namespace device {
