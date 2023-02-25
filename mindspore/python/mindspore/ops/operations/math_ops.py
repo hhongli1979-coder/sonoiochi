@@ -20,6 +20,7 @@ from __future__ import division
 import numpy as np
 
 from mindspore import context
+from mindspore import log as logger
 from mindspore.ops import signature as sig
 from mindspore._checkparam import Validator as validator
 from mindspore._checkparam import Rel
@@ -4339,6 +4340,7 @@ class NPUAllocFloatStatus(Primitive):
     @prim_attr_register
     def __init__(self):
         """Initialize NPUAllocFloatStatus"""
+        logger.warning("The 'NPUAllocFloatStatus' operator will be deprecated in the future. Please don't use it.")
 
 
 class NPUGetFloatStatus(Primitive):
@@ -4408,6 +4410,7 @@ class NPUGetFloatStatus(Primitive):
     @prim_attr_register
     def __init__(self):
         """Initialize NPUGetFloatStatus"""
+        logger.warning("The 'NPUGetFloatStatus' operator will be deprecated in the future. Please don't use it.")
 
 
 class NPUClearFloatStatus(Primitive):
@@ -4471,6 +4474,7 @@ class NPUClearFloatStatus(Primitive):
     @prim_attr_register
     def __init__(self):
         """Initialize NPUClearFloatStatus"""
+        logger.warning("The 'NPUClearFloatStatus' operator will be deprecated in the future. Please don't use it.")
 
 
 class NPUGetFloatStatusV2(Primitive):
@@ -4511,11 +4515,12 @@ class NPUGetFloatStatusV2(Primitive):
         >>> import mindspore as ms
         >>> import numpy as np
         >>> from mindspore import ops, nn, Tensor
+        >>> from mindspore.ops.operations.math_ops import NPUGetFloatStatusV2, NPUClearFloatStatusV2
         >>> class Net(nn.Cell):
         ...     def __init__(self):
         ...         super().__init__()
-        ...         self.clear_status = ops.NPUClearFloatStatusV2()
-        ...         self.get_status = ops.NPUGetFloatStatusV2()
+        ...         self.clear_status = NPUClearFloatStatusV2()
+        ...         self.get_status = NPUGetFloatStatusV2()
         ...         self.sub = ops.Sub()
         ...         self.neg = ops.Neg()
         ...         self.equal = ops.Equal()
@@ -4593,11 +4598,12 @@ class NPUClearFloatStatusV2(Primitive):
         >>> import mindspore as ms
         >>> import numpy as np
         >>> from mindspore import ops, nn, Tensor
+        >>> from mindspore.ops.operations.math_ops import NPUGetFloatStatusV2, NPUClearFloatStatusV2
         >>> class Net(nn.Cell):
         ...     def __init__(self):
         ...         super().__init__()
-        ...         self.clear_status = ops.NPUClearFloatStatusV2()
-        ...         self.get_status = ops.NPUGetFloatStatusV2()
+        ...         self.clear_status = NPUClearFloatStatusV2()
+        ...         self.get_status = NPUGetFloatStatusV2()
         ...         self.sub = ops.Sub()
         ...         self.neg = ops.Neg()
         ...         self.equal = ops.Equal()
