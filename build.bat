@@ -86,6 +86,11 @@ IF "%1%" == "lite" (
         where sccache
         IF %errorlevel% == 0 (
             echo "use sccache to speed up compile"
+            sccache --stop-server 2> NUL
+            set SCCACHE_DIR=D:\cache_data
+            set SCCACHE_CACHE_SIZE=50G
+            set SCCACHE_IDLE_TIMEOUT=0
+            set SCCACHE_LOG=quiet
             cmake -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER_LAUNCHER=sccache -DCMAKE_CXX_COMPILER_LAUNCHER=sccache -DENABLE_CPU=ON -DENABLE_MINDDATA=ON -DUSE_GLOG=ON -DENABLE_GITEE=%ENABLE_GITEE% ^
                 -G Ninja ../..
         ) ELSE (
