@@ -23,7 +23,7 @@ from mindspore._c_expression import Tensor as Tensor_
 from mindspore.common import mutable
 import mindspore.common._monad as monad
 from mindspore.common.sparse_tensor import RowTensorInner
-from mindspore.ops.composite.base import _append, _insert, _pop, _list_clear, _reverse, \
+from mindspore.ops.composite.base import _insert, _pop, _list_clear, _reverse, \
     _extend, _dict_clear, _haskey, _update, _fromkeys
 
 from ... import _checkparam as validator
@@ -3542,13 +3542,6 @@ def array_next(xs):
 def array_hasnext(xs):
     """Whether the array is empty or not."""
     return len(xs) > 0
-
-
-def list_append(self_, list_item):
-    """Append into list"""
-    if F.is_sequence_shape_unknown(self_):
-        return ListAppend()(self_, list_item)
-    return _append(self_, list_item)
 
 
 def list_insert(self_, index, obj):

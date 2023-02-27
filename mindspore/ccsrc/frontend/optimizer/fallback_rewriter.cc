@@ -29,6 +29,7 @@
 #include "mindspore/core/ops/core_ops.h"
 #include "pipeline/jit/debug/trace.h"
 #include "pipeline/jit/action.h"
+#include "include/common/fallback.h"
 #include "frontend/optimizer/opt.h"
 #include "frontend/operator/composite/composite.h"
 #include "ir/anf.h"
@@ -636,6 +637,66 @@ class AfterOptARewriter : public BaseRewriter {
   ~AfterOptARewriter() override = default;
 
  protected:
+  AnfNodePtr ConvertListGetItemToPyExecute(const CNodePtr &node) const {
+    auto node_abs = node->abstract();
+    MS_EXCEPTION_IF_NULL(node_abs);
+
+    MS_LOG(ERROR) << "Convert list getitem to PyExecute node.";
+    constexpr auto internal_list_str = "__internal_list__";
+    constexpr auto internal_index_str = "__internal_index__";
+    constexpr size_t list_index = 1;
+    constexpr size_t index_input_index = 2;
+    auto func_graph = node->func_graph();
+    MS_EXCEPTION_IF_NULL(func_graph);
+
+    // Script
+    std::stringstream script_buffer;
+    script_buffer << internal_list_str << "[" << internal_index_str << "]";
+    const std::string &script = script_buffer.str();
+    const auto script_str = std::make_shared<StringImm>(script);
+    auto script_node = NewValueNode(script_str);
+    script_node->set_abstract(script_str->ToAbstract());
+
+
+    // Pack local parameters keys.
+    const auto script_list_name = std::make_shared<StringImm>(internal_list_str);
+    auto script_list_name_node = NewValueNode(script_list_name);
+    script_list_name_node->set_abstract(script_list_name->ToAbstract());
+    const auto script_target_name = std::make_shared<StringImm>(internal_index_str);
+    auto script_target_name_node = NewValueNode(script_target_name);
+    script_target_name_node->set_abstract(script_target_name->ToAbstract());
+    std::vector<AnfNodePtr> key_value_names_list{NewValueNode(prim::kPrimMakeTuple)};
+    (void)key_value_names_list.emplace_back(script_list_name_node);
+    (void)key_value_names_list.emplace_back(script_target_name_node);
+    const auto key_value_name_tuple = func_graph->NewCNode(key_value_names_list);
+    key_value_name_tuple->set_abstract(std::make_shared<AbstractTuple>(
+      AbstractBasePtrList{script_list_name_node->abstract(), script_target_name_node->abstract()}));
+
+    // Pack the local parameters values
+    auto cnode = node->cast<CNodePtr>();
+    MS_EXCEPTION_IF_NULL(cnode);
+    auto list_node = cnode->input(list_index);
+    auto target_node = cnode->input(index_input_index);
+    std::vector<AnfNodePtr> key_value_list{NewValueNode(prim::kPrimMakeTuple), list_node, target_node};
+    const auto key_value_tuple = func_graph->NewCNode(key_value_list);
+    key_value_tuple->set_abstract(std::make_shared<AbstractTuple>(
+      AbstractBasePtrList{list_node->abstract(), target_node->abstract()}));
+
+    auto ret = func_graph->NewCNode({NewValueNode(prim::kPrimPyExecute), script_node, key_value_name_tuple,
+                                     key_value_tuple});
+
+    auto list_abs = list_node->abstract();
+    MS_EXCEPTION_IF_NULL(list_abs);
+    if (list_abs->has_user_data(kPyObject)) {
+      MS_LOG(ERROR) << "Attach list object to result pyexecute node: " << ret->DebugString();
+      ret->set_user_data<PyListObject>(kPyObject, list_abs->user_data<PyListObject>(kPyObject));
+    }
+
+    ret->set_abstract(node_abs->Clone());
+    ret->set_user_data<abstract::AbstractBase>(kRealAbs, node_abs->Clone());
+    return ret;
+  }
+
   // From:
   //   MakeSparseTensor(indices, values, dense_shape)
   // To:
@@ -893,9 +954,83 @@ class AfterOptARewriter : public BaseRewriter {
     return raise_pyexecute_node;
   }
 
+  // ListAppend(list, target) --> PyExecute('list_append_func(list, target)', ...)
+  AnfNodePtr ConvertListAppend(const CNodePtr &node) const {
+    auto node_abs = node->abstract();
+    MS_EXCEPTION_IF_NULL(node_abs);
+
+    MS_LOG(ERROR) << "Found python object, convert to pyexecute node.";
+    constexpr auto internal_list_str = "__internal_list__";
+    constexpr auto internal_target_str = "__internal_target__";
+    constexpr size_t list_index = 1;
+    constexpr size_t target_index = 2;
+    auto func_graph = node->func_graph();
+    MS_EXCEPTION_IF_NULL(func_graph);
+
+    // Script
+    std::stringstream script_buffer;
+    script_buffer << "__import__('mindspore').common._utils.list_append(" << internal_list_str << ", "
+                  << internal_target_str << ")";
+    const std::string &script = script_buffer.str();
+    const auto script_str = std::make_shared<StringImm>(script);
+    auto script_node = NewValueNode(script_str);
+    script_node->set_abstract(script_str->ToAbstract());
+
+
+    // Pack local parameters keys.
+    const auto script_list_name = std::make_shared<StringImm>(internal_list_str);
+    auto script_list_name_node = NewValueNode(script_list_name);
+    script_list_name_node->set_abstract(script_list_name->ToAbstract());
+    const auto script_target_name = std::make_shared<StringImm>(internal_target_str);
+    auto script_target_name_node = NewValueNode(script_target_name);
+    script_target_name_node->set_abstract(script_target_name->ToAbstract());
+    std::vector<AnfNodePtr> key_value_names_list{NewValueNode(prim::kPrimMakeTuple)};
+    (void)key_value_names_list.emplace_back(script_list_name_node);
+    (void)key_value_names_list.emplace_back(script_target_name_node);
+    const auto key_value_name_tuple = func_graph->NewCNode(key_value_names_list);
+    key_value_name_tuple->set_abstract(std::make_shared<AbstractTuple>(
+      AbstractBasePtrList{script_list_name_node->abstract(), script_target_name_node->abstract()}));
+
+    // Pack the local parameters values
+    auto cnode = node->cast<CNodePtr>();
+    MS_EXCEPTION_IF_NULL(cnode);
+    auto list_node = cnode->input(list_index);
+    auto target_node = cnode->input(target_index);
+    std::vector<AnfNodePtr> key_value_list{NewValueNode(prim::kPrimMakeTuple), list_node, target_node};
+    const auto key_value_tuple = func_graph->NewCNode(key_value_list);
+    key_value_tuple->set_abstract(std::make_shared<AbstractTuple>(
+      AbstractBasePtrList{list_node->abstract(), target_node->abstract()}));
+
+    AnfNodePtrList ret_inputs{NewValueNode(prim::kPrimPyExecute), script_node, key_value_name_tuple,
+                              key_value_tuple};
+    if (node->inputs().size() == 3) {
+      // attach monad input to PyExecute node.
+      (void)ret_inputs.emplace_back(node->input(2));
+    }
+
+    auto ret = func_graph->NewCNode(ret_inputs);
+
+    if (node_abs->has_user_data(kPyObject)) {
+      MS_LOG(ERROR) << "Attach list object to result pyexecute node: " << ret->DebugString();
+      auto origin_py_obj = node_abs->user_data<PyListObject>(kPyObject);
+      auto new_py_obj = std::make_shared<PyListObject>();
+      new_py_obj->obj = origin_py_obj->obj;
+      new_py_obj->changed = true;
+      ret->set_user_data<PyListObject>(kPyObject, new_py_obj);
+    }
+
+    MS_LOG(ERROR) << "Set abstract for the new node.";
+    auto ret_abs = node_abs->Clone();
+
+    ret->set_abstract(ret_abs);
+    ret->set_user_data<abstract::AbstractBase>(kRealAbs, ret_abs);
+    return ret;
+  }
+
   using Converter = AnfNodePtr (ThisClass::*)(const CNodePtr &) const;
   using ConverterMap = std::unordered_map<PrimitivePtr, Converter, PrimitiveHasher, PrimitiveEqual>;
   static inline const ConverterMap converters_{
+    {prim::kPrimListGetItem, &ThisClass::ConvertListGetItemToPyExecute},
     // SparseProcess: 1.MakeSparse->MakeTuple 2.SparseGetAttr->TupleGetItem
     {prim::kPrimMakeRowTensor, &ThisClass::ConvertMakeSparseToMakeTuple},
     {prim::kPrimRowTensorGetIndices, &ThisClass::ConvertSparseGetAttrToTupleGetItem},
@@ -914,6 +1049,7 @@ class AfterOptARewriter : public BaseRewriter {
     {prim::kPrimDictSetItem, &ThisClass::ConvertDictSetItem},
     {prim::kPrimMakeDict, &ThisClass::ConvertMakeDict},
     {prim::kPrimRaise, &ThisClass::ConvertRaise},
+    {prim::kPrimListAppend, &ThisClass::ConvertListAppend},
   };
 
   // Convert ValueNode<None> to PyExecute("None", ("None"), ("None")).
@@ -1080,6 +1216,12 @@ class AfterOptARewriter : public BaseRewriter {
     script_buffer << "))";
     const std::string &script = script_buffer.str();
     const auto script_str = std::make_shared<StringImm>(script);
+    bool list_empty = key_value_names_list.size() == 1;
+    if (list_empty) {
+      // Runtime can not empty tuple/list input, add dummy input.
+      constexpr auto inter_dummy_input = "__internal_dummy_input__";
+      (void)key_value_names_list.emplace_back(NewValueNode(inter_dummy_input));
+    }
     const auto key_value_name_tuple = func_graph->NewCNode(key_value_names_list);
 
     // Pack the local parameters values, not support list, tuple, or dict.
@@ -1087,6 +1229,10 @@ class AfterOptARewriter : public BaseRewriter {
     for (auto element : values) {
       auto converted_element = ProcessValueSequence(element);
       (void)key_value_list.emplace_back(converted_element);
+    }
+    if (list_empty) {
+      // Runtime can not empty tuple/list input, add dummy input.
+      (void)key_value_list.emplace_back(NewValueNode(1));
     }
     const auto key_value_tuple = func_graph->NewCNode(key_value_list);
 
@@ -1162,6 +1308,26 @@ class AfterOptARewriter : public BaseRewriter {
     return ConvertInterpretedObjectToPyExecute(root_graph_, value, node);
   }
 
+  AnfNodePtr RebuildValueList(const ValueNodePtr &value_node, const ValueListPtr &list) {
+    auto node_abs = value_node->abstract();
+    MS_EXCEPTION_IF_NULL(node_abs);
+    if (!node_abs->has_user_data(kPyObject)) {
+      MS_LOG(EXCEPTION) << "user data not found.";
+      return nullptr;
+    }
+    auto ret = ValueListConvertPyExecute(list, root_graph_);
+
+    MS_LOG(ERROR) << "Attach list object to result pyexecute node: " << ret->DebugString();
+    ret->set_user_data<PyListObject>(kPyObject, node_abs->user_data<PyListObject>(kPyObject));
+
+    MS_LOG(ERROR) << "Set abstract for the new node.";
+    auto ret_abs = node_abs->Clone();
+
+    ret->set_abstract(ret_abs);
+    ret->set_user_data<abstract::AbstractBase>(kRealAbs, ret_abs);
+    return ret;
+  }
+
   AnfNodePtr ConvertValueNode(const ValueNodePtr &value_node, const ValuePtr &value) override {
     const auto support_fallback_runtime = (common::GetEnv("MS_DEV_ENABLE_FALLBACK_RUNTIME") != "0");
     if (support_fallback_runtime) {
@@ -1169,6 +1335,8 @@ class AfterOptARewriter : public BaseRewriter {
         return RebuildValueDict(value_node, value->cast<ValueDictionaryPtr>());
       } else if (value->isa<parse::InterpretedObject>()) {
         return ConvertInterpretedObjectValue(value_node, value->cast<parse::InterpretedObjectPtr>());
+      } else if (value->isa<ValueList>()) {
+        return RebuildValueList(value_node, value->cast<ValueListPtr>());
       }
     }
     return nullptr;

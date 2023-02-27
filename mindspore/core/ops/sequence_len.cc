@@ -34,6 +34,8 @@
 #include "utils/convert_utils_base.h"
 #include "utils/log_adapter.h"
 #include "mindapi/src/helper.h"
+#include "pipeline/jit/fallback.h"
+#include "include/common/fallback.h"
 
 namespace mindspore {
 namespace ops {
@@ -42,6 +44,14 @@ AbstractBasePtr SequenceLenInferInner(const PrimitivePtr &primitive, const std::
   constexpr size_t input_num = 1;
   CheckAndConvertUtils::CheckInputArgs(input_args, kEqual, SizeToLong(input_num), op_name);
   auto arg = input_args[0];
+  if (arg->has_user_data(kPyObject)) {
+    auto py_object = arg->user_data<PyListObject>(kPyObject);
+    if (py_object->changed) {
+      // List object can not get correct length in compile time.
+      MS_LOG(ERROR) << "The input to sequence length is list object after change. Return kValueAny scalar.";
+      return std::make_shared<abstract::AbstractScalar>(kValueAny, kInt64);
+    }
+  }
   auto seq_abs = arg->cast<abstract::AbstractSequencePtr>();
   if (seq_abs->dynamic_len()) {
     return std::make_shared<abstract::AbstractScalar>(kValueAny, kInt64);

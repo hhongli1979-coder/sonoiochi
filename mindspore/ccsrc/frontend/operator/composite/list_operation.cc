@@ -26,32 +26,6 @@
 namespace mindspore {
 // namespace to support composite operators definition
 namespace prim {
-FuncGraphPtr ListAppend::GenerateFuncGraph(const abstract::AbstractBasePtrList &args_list) {
-  constexpr size_t list_append_size_expect = 2;
-  abstract::CheckArgsSize("ListAppend", args_list, list_append_size_expect);
-
-  AbstractBasePtr obj_arg = args_list[0];
-  abstract::AbstractListPtr arg0_list = dyn_cast<abstract::AbstractList>(obj_arg);
-  MS_EXCEPTION_IF_NULL(arg0_list);
-
-  FuncGraphPtr ret = std::make_shared<FuncGraph>();
-  ret->set_flag(FUNC_GRAPH_FLAG_CORE, true);
-  ret->debug_info()->set_name("append");
-  AnfNodePtr arg0_node = ret->add_parameter();
-
-  std::vector<AnfNodePtr> elems;
-  elems.push_back(NewValueNode(prim::kPrimMakeList));
-  size_t arg0_length = arg0_list->size();
-  for (size_t i = 0; i < arg0_length; ++i) {
-    elems.push_back(ret->NewCNode({NewValueNode(prim::kPrimListGetItem), arg0_node, NewValueNode(SizeToLong(i))}));
-  }
-  AnfNodePtr arg1_node = ret->add_parameter();
-  elems.push_back(arg1_node);
-
-  ret->set_output(ret->NewCNode(elems));
-  return ret;
-}
-
 FuncGraphPtr ListInsert::GenerateFuncGraph(const abstract::AbstractBasePtrList &args_list) {
   const size_t list_insert_args_size = 3;
   abstract::CheckArgsSize("ListInsert", args_list, list_insert_args_size);

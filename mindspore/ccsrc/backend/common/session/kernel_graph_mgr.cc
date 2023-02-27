@@ -21,6 +21,7 @@
 #include <functional>
 #include <unordered_map>
 #include "include/common/debug/anf_ir_dump.h"
+#include "include/common/fallback.h"
 #include "runtime/device/kernel_runtime_manager.h"
 #include "backend/common/optimizer/common_backend_optimization.h"
 #include "utils/trace_base.h"
@@ -1059,6 +1060,14 @@ KernelGraphPtr KernelGraphMgr::ConstructKernelGraph(const AnfNodePtrList &lst, c
     new_cnode->set_abstract(cnode->abstract());
     new_cnode->set_scope(cnode->scope());
     new_cnode->set_attrs(cnode->attrs());
+    if (node->has_user_data(kPyObject)) {
+      MS_LOG(ERROR) << "When building kernel graph, found python object in the origin graph.";
+      auto py_list_obj = node->user_data<PyListObject>(kPyObject);
+      MS_EXCEPTION_IF_NULL(py_list_obj);
+      auto script_input_abs = new_cnode->input(1)->abstract();
+      MS_EXCEPTION_IF_NULL(script_input_abs);
+      script_input_abs->set_user_data<py::object>(kPyObject, std::make_shared<py::object>(py_list_obj->obj));
+    }
     // record map relations between anf from ME and new anf node used in backend
     graph->FrontBackendMapAdd(node, new_cnode);
   }

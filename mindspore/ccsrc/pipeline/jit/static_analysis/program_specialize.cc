@@ -28,6 +28,8 @@
 #include "ir/graph_utils.h"
 #include "utils/log_adapter.h"
 #include "pipeline/jit/debug/trace.h"
+#include "include/common/fallback.h"
+#include "include/common/utils/convert_utils_py.h"
 
 namespace mindspore {
 namespace abstract {
@@ -702,6 +704,11 @@ void PurifySequenceValueNode(const CNodePtr &cnode, size_t index, ProgramSpecial
   std::shared_ptr<AnfNodeWeakPtrList> sequence_nodes = std::make_shared<AnfNodeWeakPtrList>();
   (void)sequence_nodes->emplace_back(AnfNodeWeakPtr(new_input));
   new_sequence_abs->set_sequence_nodes(sequence_nodes);
+  if (old_input->has_user_data(kPyObject)) {
+    auto py_obj = old_input->user_data<PyListObject>(kPyObject);
+    new_sequence_abs->set_user_data(kPyObject, py_obj);
+    new_input->set_user_data(kPyObject, py_obj);
+  }
   new_input->set_abstract(new_sequence_abs);
   // Always reset tuple value node's use flags as non-use.
   SetSequenceNodeElementsUseFlags(new_input, flags);
@@ -1500,7 +1507,28 @@ AnfNodePtr FuncGraphSpecializer::BuildPossibleValueNode(const AnfNodePtr &origin
     if (IsPrimitiveCNode(origin_node, prim::kPrimDepend)) {
       return nullptr;
     }
-    return BuildValueNode(val, ival);
+
+    if (IsPrimitiveCNode(origin_node, prim::kPrimPyExecute)) {
+      return nullptr;
+    }
+    auto ret = BuildValueNode(val, ival);
+    if (ival->has_user_data(kPyObject)) {
+      MS_LOG(ERROR) << "When build possible value node, the origin  has python object, attach it to new node.";
+      ret->abstract()->set_user_data<PyListObject>(kPyObject, ival->user_data<PyListObject>(kPyObject));
+      ret->set_user_data<PyListObject>(kPyObject, ival->user_data<PyListObject>(kPyObject));
+    } else if (origin_node->has_user_data(kPyObject)) {
+      MS_LOG(ERROR) << "When build possible value node, the origin node has python object, attach it to new node.";
+      ret->abstract()->set_user_data<PyListObject>(kPyObject, origin_node->user_data<PyListObject>(kPyObject));
+      ret->set_user_data<PyListObject>(kPyObject, origin_node->user_data<PyListObject>(kPyObject));
+    } else if (val->isa<ValueList>()) {
+      MS_LOG(ERROR) << "Build python object for value list.";
+      auto py_obj = ValueToPyData(val);
+      auto list_obj = std::make_shared<PyListObject>();
+      list_obj->obj = py_obj;
+      list_obj->changed = false;
+      ret->abstract()->set_user_data<PyListObject>(kPyObject, list_obj);
+    }
+    return ret;
   }
 }
 

@@ -49,6 +49,7 @@
 #include "utils/info.h"
 #include "utils/crypto.h"
 #include "utils/phase.h"
+#include "include/common/fallback.h"
 #include "include/common/utils/comm_manager.h"
 #include "include/common/utils/stub_tensor.h"
 #include "utils/interpret_node_recorder.h"
@@ -188,6 +189,32 @@ bool GradForScalar(const ValuePtr &value) {
   return MsContext::GetInstance()->get_param<bool>(MS_CTX_GRAD_FOR_SCALAR) && value->isa<Scalar>();
 }
 
+template <typename T>
+void HandleNestedValueNode(const AbstractBasePtr &abs, const py::object &obj) {
+  // Do not consider dictionary yet.
+  if (!abs->isa<abstract::AbstractSequence>()) {
+    return;
+  }
+  auto seq_abs = abs->cast<abstract::AbstractSequencePtr>();
+  auto seq_obj = T(obj);
+  for (size_t i = 0; i < seq_abs->size(); ++i) {
+    auto element_abs = seq_abs->elements()[i];
+    if (!element_abs->isa<abstract::AbstractSequence>()) {
+      continue;
+    }
+    auto element_obj = seq_obj[i];
+    if (element_abs->isa<abstract::AbstractList>()) {
+      MS_LOG(ERROR) << "Move partial python object to partial abstract.";
+      auto element_list_obj = std::make_shared<PyListObject>();
+      element_list_obj->obj = element_obj;
+      element_abs->set_user_data<PyListObject>(kPyObject, element_list_obj);
+      HandleNestedValueNode<py::list>(element_abs, element_obj);
+    } else {
+      HandleNestedValueNode<py::tuple>(element_abs, element_obj);
+    }
+  }
+}
+
 AbstractBasePtr ArgsToAbstract(const py::object &arg, const ValuePtr &value, bool enable_tuple_broaden = false) {
   bool broaden = TensorArgMutable(arg, value) || Mutable(arg, value) || value->isa<MetaSparseTensor>() ||
                  EnableTupleBroaden(value, enable_tuple_broaden) || GradForScalar(value);
@@ -196,6 +223,16 @@ AbstractBasePtr ArgsToAbstract(const py::object &arg, const ValuePtr &value, boo
     ret = AbstractBroaden(ret);
   }
   CheckAndConvertToVariableLenSequence(arg, ret);
+  if (py::isinstance<py::list>(arg)) {
+    MS_LOG(ERROR) << "The input is list, attach the object to the corresponding abstract";
+    HandleNestedValueNode<py::list>(ret, arg);
+    auto py_list_object = std::make_shared<PyListObject>();
+    py_list_object->obj = arg;
+    ret->set_user_data<PyListObject>(kPyObject, py_list_object);
+  } else if (py::isinstance<py::tuple>(arg)) {
+    MS_LOG(ERROR) << "The input is tuple, check whether contain list insider the tuple.";
+    HandleNestedValueNode<py::tuple>(ret, arg);
+  }
   return ret;
 }
 
@@ -300,6 +337,9 @@ bool ContainPyExecuteOutputData(const AnfNodePtr &node) {
   if (abs == nullptr || !abs->isa<abstract::AbstractSequence>()) {
     return false;
   }
+  if (abs->cast<abstract::AbstractSequencePtr>()->dynamic_len()) {
+    return false;
+  }
   if (!node->isa<CNode>()) {
     return false;
   }
@@ -317,12 +357,11 @@ py::object GetVectorRefOutputDataWithPyExecuteObject(const AnfNodePtr &node, con
   auto real_node = GetRealOutput(node);
   MS_EXCEPTION_IF_NULL(real_node);
   auto abs = real_node->abstract();
+  if (real_node->has_user_data<kernel::PyExecuteOutputUserData>()) {
+    const auto &output_data = real_node->user_data<kernel::PyExecuteOutputUserData>();
+    return output_data->obj;
+  }
   if (!abs->isa<abstract::AbstractSequence>() || !real_node->isa<CNode>()) {
-    if (real_node->has_user_data<kernel::PyExecuteOutputUserData>()) {
-      // None case will consider later.
-      const auto &output_data = real_node->user_data<kernel::PyExecuteOutputUserData>();
-      return output_data->obj;
-    }
     return BaseRefToPyData(value, abs);
   }
   auto abs_seq = utils::cast<abstract::AbstractSequencePtr>(abs);

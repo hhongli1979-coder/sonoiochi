@@ -17,8 +17,10 @@ import pytest
 import numpy as np
 
 import mindspore as ms
+from mindspore import Tensor
 from mindspore.nn import Cell
 from mindspore.common import mutable
+from mindspore.common.api import jit
 
 ms.set_context(mode=ms.GRAPH_MODE)
 
@@ -468,3 +470,130 @@ def test_change_net_attr_2():
     assert len(ret) == 2
     assert np.all(ret[0] == np.array([3, 5, 7]))
     assert np.all(ret[1] == np.array([-2, -3, -4]))
+
+x1 = [1, 2, 3, 4]
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_list_inplace_1():
+    """
+    Feature: Support list inplace operation in graph mode.
+    Description: Support list inplace operation in graph mode.
+    Expectation: No exception.
+    """
+
+    @jit
+    def foo():
+        x1.append(2)
+        x1.append(2)
+        return x1
+
+    ret = foo()
+    assert id(x1) == id(ret)
+
+
+x2 = [1, 2, 3, 4]
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_list_inplace_2():
+    """
+    Feature: Support list inplace operation in graph mode.
+    Description: Support list inplace operation in graph mode.
+    Expectation: No exception.
+    """
+
+    @jit
+    def foo(m):
+        x2.append(m)
+        x2.append(m)
+        return x2
+
+    ret = foo(2)
+    assert id(x2) == id(ret)
+
+
+x3 = [1, 2, 3, 4]
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_list_inplace_3():
+    """
+    Feature: Support list inplace operation in graph mode.
+    Description: Support list inplace operation in graph mode.
+    Expectation: No exception.
+    """
+
+    @jit
+    def foo(m):
+        x3.append(m)
+        x3.append(m)
+        return x3
+
+    ret = foo(Tensor([2]))
+    assert id(x3) == id(ret)
+
+
+x4 = [[1, 2, 3], 3, 4]
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_list_inplace_4():
+    """
+    Feature: Support list inplace operation in graph mode.
+    Description: Support list inplace operation in graph mode.
+    Expectation: No exception.
+    """
+
+    @jit
+    def foo(m):
+        b = x4[0]
+        b.append(m)
+        b.append(m)
+        return b
+
+    ret = foo(Tensor([2]))
+    assert id(x4[0]) == id(ret)
+
+
+x5 = [1, 2, 3, 4]
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_list_inplace_5():
+    """
+    Feature: Support list inplace operation in graph mode.
+    Description: Support list inplace operation in graph mode.
+    Expectation: No exception.
+    """
+
+    @jit
+    def foo(m):
+        if m > 2:
+            x5.append(3)
+        else:
+            x5.append(2)
+        x5.append(Tensor([1, 2, 3]))
+        return x5
+
+    ret = foo(2)
+    assert id(x5) == id(ret)

@@ -20,7 +20,6 @@
 #include <memory>
 
 #include "ops/tuple_get_item.h"
-#include "ops/list_getitem.h"
 #include "ops/real_tuple_getitem.h"
 #include "abstract/param_validator.h"
 #include "abstract/ops/op_infer.h"
@@ -115,9 +114,7 @@ class SequenceGetItemInfer : public abstract::OpInferBase {
 };
 MIND_API_OPERATOR_IMPL(TupleGetItem, BaseOperator);
 MIND_API_OPERATOR_IMPL(RealTupleGetItem, BaseOperator);
-MIND_API_OPERATOR_IMPL(list_getitem, BaseOperator);
 REGISTER_PRIMITIVE_OP_INFER_IMPL(TupleGetItem, prim::kPrimTupleGetItem, SequenceGetItemInfer, false);
 REGISTER_PRIMITIVE_OP_INFER_IMPL(RealTupleGetItem, prim::kPrimRealTupleGetItem, SequenceGetItemInfer, false);
-REGISTER_PRIMITIVE_OP_INFER_IMPL(list_getitem, prim::kPrimListGetItem, SequenceGetItemInfer, false);
 }  // namespace ops
 }  // namespace mindspore
