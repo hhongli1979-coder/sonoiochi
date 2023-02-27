@@ -128,6 +128,15 @@ namespace gpu {
     }                                                                                         \
   } while (0);
 
+#define CUDNN_ALGO_SELECT(heuristic_algo, find_best_algo, args...)                          \
+  do {                                                                                      \
+    if (MsContext::GetInstance()->get_param<bool>(MS_CTX_ENABLE_CUDNN_HEURISTIC_SEARCH)) {  \
+      CHECK_CUDNN_RET_WITH_EXCEPT_NOTRACE(heuristic_algo(args), #heuristic_algo " failed"); \
+    } else {                                                                                \
+      CHECK_CUDNN_RET_WITH_EXCEPT_NOTRACE(find_best_algo(args), #find_best_algo " failed"); \
+    }                                                                                       \
+  } while (0);
+
 #define CHECK_CUDNN_RET_WITH_ERROR_NOTRACE(expression, message)                           \
   do {                                                                                    \
     cudnnStatus_t status = (expression);                                                  \

@@ -265,10 +265,9 @@ class Conv3dGradInputGpuKernelMod : public NativeGpuKernelMod {
     const int requested_algo_count = 1;
     int returned_algo_count = 0;
     cudnnConvolutionBwdDataAlgoPerf_t perf_results;
-    CHECK_CUDNN_RET_WITH_EXCEPT_NOTRACE(
-      cudnnGetConvolutionBackwardDataAlgorithm_v7(cudnn_handle_, w_desc_, dy_desc_, conv_desc_, dx_desc_real,
-                                                  requested_algo_count, &returned_algo_count, &perf_results),
-      "cudnnGetConvolutionBackwardDataAlgorithm_v7 failed");
+    CUDNN_ALGO_SELECT(cudnnGetConvolutionBackwardDataAlgorithm_v7, cudnnFindConvolutionBackwardDataAlgorithm,
+                      cudnn_handle_, w_desc_, dy_desc_, conv_desc_, dx_desc_real, requested_algo_count,
+                      &returned_algo_count, &perf_results);
     algo_ = perf_results.algo;
   }
 

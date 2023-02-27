@@ -180,10 +180,9 @@ void Conv3dGpuKernelMod::SelectAlgorithm(cudnnTensorDescriptor_t input_descripto
   const int requested_algo_count = 1;
   int returned_algo_count = 0;
   cudnnConvolutionFwdAlgoPerf_t perf_results;
-  CHECK_CUDNN_RET_WITH_EXCEPT_NOTRACE(
-    cudnnGetConvolutionForwardAlgorithm_v7(cudnn_handle_, input_descriptor_real, filter_desc_, conv_desc_, output_desc_,
-                                           requested_algo_count, &returned_algo_count, &perf_results),
-    "cudnnGetConvolutionForwardAlgorithm_v7 failed");
+  CUDNN_ALGO_SELECT(cudnnGetConvolutionForwardAlgorithm_v7, cudnnFindConvolutionForwardAlgorithm, cudnn_handle_,
+                    input_descriptor_real, filter_desc_, conv_desc_, output_desc_, requested_algo_count,
+                    &returned_algo_count, &perf_results);
   conv_algorithm_ = perf_results.algo;
 }
 
