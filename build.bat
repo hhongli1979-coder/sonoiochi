@@ -126,10 +126,12 @@ IF ON == %ENABLE_MSVC% (
 )
 
 IF NOT %errorlevel% == 0 (
+    sccache -s
     echo "build fail."
     call :clean
     EXIT /b 1
 )
+sccache -s
 
 call :clean
 EXIT /b 0
