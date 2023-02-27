@@ -29,6 +29,7 @@
 #include "frontend/optimizer/irpass/incorporate_call.h"
 #include "frontend/optimizer/irpass/item_tuple_or_list_eliminate.h"
 #include "frontend/optimizer/irpass/item_dict_eliminate.h"
+#include "frontend/optimizer/irpass/dict_to_py_execute.h"
 #include "frontend/optimizer/irpass/merge_addn.h"
 #include "frontend/optimizer/irpass/accumulaten_eliminate.h"
 #include "frontend/optimizer/irpass/less_batch_normalization.h"
@@ -281,6 +282,16 @@ OptimizeIRPassLib::OptimizeIRPassLib() {
   // recompute
   set_cell_output_no_recompute_ = MakeSubstitution(std::make_shared<SetCellOutputNoRecompute>(),
                                                    "set_cell_output_no_recompute", IsValueNode<FuncGraph>);
+
+  // Dict to PyExecute
+  dict_getitem_to_py_execute_ =
+    MakeSubstitution(std::make_shared<DictGetitemToPyExecute>(), "dict_getitem_to_py_execute", prim::kPrimDictGetItem);
+  dict_setitem_to_py_execute_ =
+    MakeSubstitution(std::make_shared<DictSetitemToPyExecute>(), "dict_setitem_to_py_execute", prim::kPrimDictSetItem);
+  make_dict_to_py_execute_ =
+    MakeSubstitution(std::make_shared<MakeDictToPyExecute>(), "make_dict_to_py_execute", prim::kPrimMakeDict);
+  value_dict_to_py_execute_ = MakeSubstitution(std::make_shared<ValueDictToPyExecute>(), "value_dict_to_py_execute",
+                                               IsValueNode<ValueDictionary>);
 }
 
 ResolveIRPassLib::ResolveIRPassLib() {

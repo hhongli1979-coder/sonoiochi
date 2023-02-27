@@ -167,6 +167,12 @@ class OptimizeIRPassLib {
 
   // Recompute
   SubstitutionPtr set_cell_output_no_recompute_;
+
+  // Dict to PyExecute
+  SubstitutionPtr dict_getitem_to_py_execute_;
+  SubstitutionPtr dict_setitem_to_py_execute_;
+  SubstitutionPtr make_dict_to_py_execute_;
+  SubstitutionPtr value_dict_to_py_execute_;
 };
 
 // the collection of irpass for resolve action
