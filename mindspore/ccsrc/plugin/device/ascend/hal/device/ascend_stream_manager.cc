@@ -22,6 +22,7 @@
 #include "graphengine/inc/external/acl/error_codes/rt_error_codes.h"
 #include "runtime/event.h"
 #include "runtime/stream.h"
+#include "runtime/device/kernel_runtime.h"
 
 namespace mindspore {
 namespace device {
@@ -202,6 +203,8 @@ bool AscendStreamMng::SyncStream(rtStream_t stream) const {
 bool AscendStreamMng::SyncAllStreams() const {
   for (size_t i = 0; i < streams_.size(); ++i) {
     const auto stream = streams_[i];
+    // cppcheck-suppress unreadVariable
+    auto lock = device::KernelRuntime::LockRuntime(stream);
     if (stream != nullptr && !SyncStream(stream)) {
       MS_LOG(ERROR) << "SyncStream for stream id " << i << " failed.";
       return false;

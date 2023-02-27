@@ -395,6 +395,10 @@ void KernelActor::OnMemoryAllocFinish(OpContext<DeviceTensor> *const context) {
         std::string error_info = "Launch kernel failed: " + kernel_->fullname_with_scope();
         SET_OPCONTEXT_FAIL_RET_WITH_ERROR_BY_STRATEGY(strategy_, (*context), error_info);
       }
+      if (common::AnfAlgo::HasNodeAttr("isdevicechanged", kernel_) &&
+          common::AnfAlgo::GetNodeAttr<bool>(kernel_, "isdevicechanged")) {
+        syncstram()
+      }
     }
   } catch (const std::exception &e) {
     if (strategy_ == GraphExecutionStrategy::kPipeline) {

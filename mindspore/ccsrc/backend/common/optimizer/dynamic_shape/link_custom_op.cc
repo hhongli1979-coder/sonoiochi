@@ -82,6 +82,11 @@ bool LinkCustomOp::LinkInputOp(const FuncGraphPtr &g, const CNodePtr &cnode, Anf
     if (prev_node == nullptr) {
       continue;
     }
+    auto xxxnow = common::Anfalgo::GetSelectKernelBuildInfo(cnode);
+    auto xxxprev = common::AnfAlgo::GetSelectKernelBuildInfo(prev_node);
+    if (xxxprev->kernel_type() != xxxnow->kernel_type()) {
+      common::AnfAlgo::SetNodeAttr("isdevicechanged", MakeValue<bool>(true), prev_node);
+    }
     if (!CustomActorNodeManager::Instance().IsRegistered(prev_node)) {
       // when its subgraph and its input is a dynamic_shape_parameter, link prev_parameter => curr.infer
       if (prev_node->isa<Parameter>()) {
