@@ -17,6 +17,7 @@
 #ifndef MINDSPORE_CORE_MINDAPI_IR_UTILS_H_
 #define MINDSPORE_CORE_MINDAPI_IR_UTILS_H_
 
+#include <type_traits>
 #include "mindapi/base/base.h"
 #include "mindapi/base/shared_ptr.h"
 #include "mindapi/base/type_traits.h"

@@ -196,6 +196,7 @@ constexpr auto kTupleSetItem = "tuple_setitem";
 // List
 constexpr auto kMakeList = "MakeList";
 constexpr auto kMakeListNew = "make_list";
+constexpr auto kArrayGetItem = "array_getitem";
 constexpr auto kListGetItem = "list_getitem";
 constexpr auto kListSetItem = "list_setitem";
 
@@ -1534,9 +1535,9 @@ GVAR_DEF(PrimitivePtr, kPrimCallInline, std::make_shared<Primitive>("call_inline
 GVAR_DEF(PrimitivePtr, kPrimMakeTuple, std::make_shared<Primitive>(kMakeTuple));
 GVAR_DEF(PrimitivePtr, kPrimMakeSlice, std::make_shared<Primitive>("make_slice"));
 GVAR_DEF(PrimitivePtr, kPrimTupleGetItem, std::make_shared<Primitive>(kTupleGetItem));
-GVAR_DEF(PrimitivePtr, kPrimSliceGetItem, std::make_shared<Primitive>(kSliceGetItem));
-GVAR_DEF(PrimitivePtr, kPrimArrayGetItem, std::make_shared<Primitive>("array_getitem"));
 GVAR_DEF(PrimitivePtr, kPrimTupleSetItem, std::make_shared<Primitive>(kTupleSetItem));
+GVAR_DEF(PrimitivePtr, kPrimSliceGetItem, std::make_shared<Primitive>(kSliceGetItem));
+GVAR_DEF(PrimitivePtr, kPrimArrayGetItem, std::make_shared<Primitive>(kArrayGetItem));
 GVAR_DEF(PrimitivePtr, kPrimArraySetItem, std::make_shared<Primitive>("array_setitem"));
 GVAR_DEF(PrimitivePtr, kPrimGetAttr, std::make_shared<Primitive>("getattr"));
 GVAR_DEF(PrimitivePtr, kPrimArrayLen, std::make_shared<Primitive>("array_len"));
