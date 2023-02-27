@@ -99,19 +99,23 @@ bool QuantStrategy::CanOpFullQuantized(const FuncGraphManagerPtr &manager, const
                  << " not need to check data type.";
     return true;
   }
-  TypeId type_id;
-  auto ret = opt::GetDataTypeFromAnfNode(cnode, &type_id);
-  if (ret != RET_OK) {
-    MS_LOG(ERROR) << "Fetch DataType from cnode failed.";
-    return false;
-  }
 
-  bool is_data_type_fp32 = type_id == kNumberTypeFloat32;
-  if (!is_data_type_fp32) {
-    MS_LOG(WARNING) << " type:" << type << " node name is " << cnode->fullname_with_scope() << ", type_id " << type_id
-                    << " is not float32 and will not be quantified.";
-    return false;
-  }
+  // TODO data type
+
+  //  TypeId type_id;
+  //  auto ret = opt::GetDataTypeFromAnfNode(cnode, &type_id);
+  //  if (ret != RET_OK) {
+  //    MS_LOG(ERROR) << "Fetch DataType from cnode failed.";
+  //    return false;
+  //  }
+  //
+  //  bool is_data_type_fp32 = type_id == kNumberTypeFloat32;
+  //  if (!is_data_type_fp32) {
+  //    MS_LOG(WARNING) << " type:" << type << " node name is " << cnode->fullname_with_scope() << ", type_id " <<
+  //    type_id
+  //                    << " is not float32 and will not be quantified.";
+  //    return false;
+  //  }
 
   // Check Activation
   if (!support_activation.empty() && opt::CheckPrimitiveType(cnode, prim::kPrimActivation)) {
@@ -150,7 +154,7 @@ bool QuantStrategy::CanOpFullQuantized(const FuncGraphManagerPtr &manager, const
     auto abstract = weight->abstract();
     MS_CHECK_TRUE_RET(abstract != nullptr, false);
     std::vector<int64_t> weight_shape;
-    ret = opt::FetchShapeFromAbstract(abstract, &weight_shape);
+    auto ret = opt::FetchShapeFromAbstract(abstract, &weight_shape);
     if (ret != RET_OK) {
       MS_LOG(INFO) << "Dynamic Shape.";
       return true;

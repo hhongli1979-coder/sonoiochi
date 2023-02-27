@@ -561,6 +561,9 @@ int CloneFuncGraph(const FuncGraphPtr &func_graph, const std::shared_ptr<Convert
 int ConvertFp16ToFp32(const FuncGraphPtr &old_graph) {
   auto cnodes = old_graph->GetOrderedCnodes();
   for (auto &cnode : cnodes) {
+    if (!opt::CheckPrimitiveType(cnode, prim::kPrimMatMulFusion)) {
+      return false;
+    }
     for (size_t i = kPrimOffset; i < cnode->size(); ++i) {
       auto input = cnode->input(i);
       MS_LOG(ERROR) << input->fullname_with_scope() << ":" << input->type_name();
@@ -584,6 +587,7 @@ int ConvertFp16ToFp32(const FuncGraphPtr &old_graph) {
         param_node->set_default_param(tensor_ptr);
         param_node->set_abstract(tensor_ptr->ToAbstract());
       }
+      cnode->AddAttr("origin_type", MakeValue(static_cast<int>(kNumberTypeFloat16)));
     }
   }
   return RET_OK;

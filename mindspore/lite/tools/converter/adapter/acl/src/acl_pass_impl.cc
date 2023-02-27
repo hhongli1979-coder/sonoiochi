@@ -315,25 +315,6 @@ STATUS AclPassImpl::DeparseGraph(const FuncGraphPtr &func_graph, const FuncGraph
   //    return lite::RET_OK;
   //  }
 
-  //  if (lite::quant::ConvertFp32ToFp16(func_graph)) {
-  //    MS_LOG(ERROR) << "ConvertFp32ToFp16 failed.";
-  //    return lite::RET_ERROR;
-  //  }
-  //  auto cnodes = func_graph->GetOrderedCnodes();
-  //  for (const auto &cnode : cnodes) {
-  //    MS_LOG(ERROR) << "===after===" << cnode->fullname_with_scope() << ":" << lite::quant::NodePrimitiveType(cnode)
-  //                  << "=======";
-  //    for (size_t i = 1; i < cnode->size(); ++i) {
-  //      TypeId type_id;
-  //      auto tmp_flag = opt::GetDataTypeFromAnfNode(cnode, &type_id);
-  //      if (tmp_flag != RET_OK) {
-  //        MS_LOG(ERROR) << "Fetch DataType from cnode failed.";
-  //        return false;
-  //      }
-  //      MS_LOG(ERROR) << cnode->input(i)->fullname_with_scope() << " : " << type_id;
-  //    }
-  //  }
-
   if (RunPrimitiveMapper(func_graph) != lite::RET_OK) {
     MS_LOG(ERROR) << "Run mapper primitive failed.";
     return lite::RET_ERROR;
@@ -819,6 +800,25 @@ STATUS AclPassImpl::PostQuantization(const FuncGraphPtr &func_graph) {
       return ret;
     }
   }
+
+  //  if (lite::quant::ConvertFp16ToFp32(func_graph)) {
+  //    MS_LOG(ERROR) << "ConvertFp32ToFp16 failed.";
+  //    return lite::RET_ERROR;
+  //  }
+  //  auto cnodes = func_graph->GetOrderedCnodes();
+  //  for (const auto &cnode : cnodes) {
+  //    MS_LOG(ERROR) << "===after===" << cnode->fullname_with_scope() << ":" << lite::quant::NodePrimitiveType(cnode)
+  //                  << "=======";
+  //    for (size_t i = 1; i < cnode->size(); ++i) {
+  //      TypeId type_id;
+  //      auto tmp_flag = opt::GetDataTypeFromAnfNode(cnode, &type_id);
+  //      if (tmp_flag != RET_OK) {
+  //        MS_LOG(ERROR) << "Fetch DataType from cnode failed.";
+  //        return false;
+  //      }
+  //      MS_LOG(ERROR) << cnode->input(i)->fullname_with_scope() << " : " << type_id;
+  //    }
+  //  }
   return RET_OK;
 }
 

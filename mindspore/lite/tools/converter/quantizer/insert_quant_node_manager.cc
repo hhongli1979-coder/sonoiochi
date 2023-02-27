@@ -700,10 +700,10 @@ ValueNodePtr InsertQuantNodeManager::NewFSEDecodePrimitive(int dst_type, uint64_
   return NewValueNode(prim);
 }
 int InsertQuantNodeManager::InsertAscendQuantNode(const FuncGraphPtr &func_graph, const CNodePtr &cnode) {
-  MS_LOG(ERROR) << "InsertAscendQuantNode " << cnode->fullname_with_scope();
+  //  MS_LOG(ERROR) << "InsertAscendQuantNode " << cnode->fullname_with_scope();
   for (size_t i = 1; i < cnode->size(); i++) {
     if (cnode->input(i)->isa<CNode>() || IsGraphInput(cnode->input(i))) {
-      MS_LOG(ERROR) << cnode->input(i)->fullname_with_scope();
+      //      MS_LOG(ERROR) << cnode->input(i)->fullname_with_scope();
       auto ret = InsertAscendQuantNode(func_graph, cnode, i);
       if (ret != RET_OK) {
         MS_LOG(ERROR) << "InsertAscendQuantNode failed.";
@@ -788,9 +788,13 @@ int InsertQuantNodeManager::InsertAscendDeQuantNode(const FuncGraphPtr &func_gra
     u64_deq_scale |= *uint32_deq_scale;
     deq_scales[i] = u64_deq_scale;
   }
+  auto dst_type = kNumberTypeFloat32;
+  if (cnode->HasAttr("origin_type")) {
+    dst_type = kNumberTypeFloat16;
+  }
   auto prim_c = std::make_shared<ops::QuantDTypeCast>();
   CHECK_NULL_RETURN(prim_c);
-  prim_c->Init(kNumberTypeInt32, kNumberTypeFloat32);
+  prim_c->Init(kNumberTypeInt32, dst_type);
   auto prim = prim_c->GetPrim();
   auto quant_dtype_cast_primitive = NewValueNode(prim);
   std::vector<AnfNodePtr> op_inputs;
@@ -809,7 +813,7 @@ int InsertQuantNodeManager::InsertAscendDeQuantNode(const FuncGraphPtr &func_gra
   if (cnode->abstract() != nullptr) {
     auto abstract = cnode->abstract()->Clone();
     quant_cast_cnode->set_abstract(abstract);
-    if (quant::UpdateDataType(quant_cast_cnode, kNumberTypeFloat32) != RET_OK) {
+    if (quant::UpdateDataType(quant_cast_cnode, dst_type) != RET_OK) {
       MS_LOG(ERROR) << "UpdateDataType failed, cnode name: " << quant_cast_cnode->fullname_with_scope();
       return RET_ERROR;
     }
