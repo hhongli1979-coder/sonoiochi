@@ -16,9 +16,6 @@
 #ifndef MINDSPORE_LITE_EXTENDRT_GRAPH_RUNTIME_TYPE_H_
 #define MINDSPORE_LITE_EXTENDRT_GRAPH_RUNTIME_TYPE_H_
 
-#include <memory>
-#include <vector>
-
 namespace mindspore {
 enum GraphRuntimeType { kDefaultRuntime = 0, kSingleOpSession, kLiteInferSession, kDelegateSession, kNoneRuntime };
 }  // namespace mindspore

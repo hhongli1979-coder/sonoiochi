@@ -13,19 +13,13 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MINDSPORE_LITE_INFER_CALLBACK_H_
-#define MINDSPORE_LITE_INFER_CALLBACK_H_
+#ifndef MINDSPORE_LITE_INFER_KERNEL_CALLBACK_H_
+#define MINDSPORE_LITE_INFER_KERNEL_CALLBACK_H_
 
 #include <memory>
 
-#include "executor/kernel_exec.h"
-
 namespace mindspore::infer::abstract {
 using KernelCallBack = mindspore::lite::KernelCallBack;
-// class CallBack : public std::enable_shared_from_this<CallBack> {
-//  public:
-//   virtual ~CallBack() = default;
-// };
 }  // namespace mindspore::infer::abstract
 
-#endif  // MINDSPORE_LITE_INFER_CALLBACK_H_
+#endif  // MINDSPORE_LITE_INFER_KERNEL_CALLBACK_H_
