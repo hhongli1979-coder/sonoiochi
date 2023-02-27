@@ -152,6 +152,7 @@ void ReduceStdCpuKernelMod::RunReduceStdWithSAxis(const std::vector<kernel::Addr
 bool ReduceStdCpuKernelMod::Launch(const std::vector<kernel::AddressPtr> &inputs,
                                    const std::vector<kernel::AddressPtr> &,
                                    const std::vector<kernel::AddressPtr> &outputs) {
+   MS_LOG(INFO) << "Launch-----------------------";
   CHECK_KERNEL_INPUTS_NUM(inputs.size(), kReduceStdInputsNum, kernel_name_);
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kReduceStdOutputsNum, kernel_name_);
 
@@ -168,6 +169,7 @@ bool ReduceStdCpuKernelMod::Launch(const std::vector<kernel::AddressPtr> &inputs
       RunReduceStdWithSAxis<float>(inputs, outputs);
     }
   }
+  MS_LOG(INFO) << "end-----------------------";
   return true;
 }
 

@@ -126,11 +126,14 @@ std::vector<int64_t> ReduceStd::get_axis() const {
 
 AbstractBasePtr ReduceStdInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                const std::vector<AbstractBasePtr> &input_args) {
+  MS_LOG(INFO) << "11111111111111111111111111111";
   MS_EXCEPTION_IF_NULL(primitive);
   const int64_t kInputsNum = 1;
   CheckAndConvertUtils::CheckInputArgs(input_args, kEqual, kInputsNum, primitive->name());
   auto infer_type = ReduceStdInferType(primitive, input_args);
+    MS_LOG(INFO) << "22222222222222222222222222222";
   auto infer_shape = ReduceStdInferShape(primitive, input_args);
+      MS_LOG(INFO) << "3333333333333333333333333";
   return abstract::MakeAbstract(infer_shape, infer_type);
 }
 

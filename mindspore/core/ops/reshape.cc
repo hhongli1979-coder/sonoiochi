@@ -35,6 +35,9 @@ ShapeVector update_shape(const std::vector<int> &padding_axis_value, const Shape
   for (int64_t value : x_shape) {
     x_num = LongMulWithOverflowCheck(value, x_num);
   }
+  MS_LOG(INFO) << "padding_axis_value----------" << padding_axis_value;
+  MS_LOG(INFO) << "x_shape----------" << x_shape;
+  MS_LOG(INFO) << "shape-----before-----" << shape;
 
   auto it_first = find(shape.begin(), shape.end(), -1);
   if (it_first != shape.end()) {
@@ -61,12 +64,15 @@ ShapeVector update_shape(const std::vector<int> &padding_axis_value, const Shape
   }
 
   int64_t shape_num = 1;
+  MS_LOG(INFO) << "shape-----after-----" << shape;
   for (int64_t value : shape) {
     shape_num = LongMulWithOverflowCheck(value, shape_num);
   }
   if (shape_num == abstract::Shape::kShapeRankAny) {
     return {abstract::Shape::kShapeRankAny};
   }
+  MS_LOG(INFO) << "shape_num----" << shape_num;
+  MS_LOG(INFO) << "x_num----" << x_num;
   if (shape_num != x_num) {
     MS_EXCEPTION(ValueError) << "The accumulate of x_shape must be equal to out_shape, but got x_shape: " << x_shape
                              << ", and out_shape: " << shape;
