@@ -513,6 +513,7 @@ void RegMetaTensor(const py::module *m) {
   // Define python Tensor class.
   // dtype should define before Tensor, because Tensor init depend dtype
   (void)py::class_<Tensor, MetaTensor, std::shared_ptr<Tensor>>(*m, "Tensor")
+    .def(py::init())
     .def(py::init([](const Tensor &tensor) { return std::make_shared<Tensor>(tensor); }), py::arg("input"))
     .def(py::init([](const Tensor &tensor, const TypePtr &type_ptr) {
            TypeId data_type = type_ptr ? type_ptr->type_id() : kTypeUnknown;
