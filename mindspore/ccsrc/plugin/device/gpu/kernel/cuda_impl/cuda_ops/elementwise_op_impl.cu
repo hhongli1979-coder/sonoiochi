@@ -92,7 +92,7 @@ template CUDA_LIB_EXPORT void ExpOpt<Complex<double>>(const Complex<double> *inp
 template <typename T>
 struct LogFunctor {
   LogFunctor() {}
-  __device__ __forceinline__ T operator()(T x) const { return logf(x); }
+  __device__ __forceinline__ T operator()(T x) const { return logf(static_cast<float>(x)); }
 };
 
 template <>
