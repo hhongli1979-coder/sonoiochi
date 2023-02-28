@@ -21,27 +21,15 @@ using mindspore::ops::kNameUnstack;
 namespace mindspore {
 namespace lite {
 OpParameter *PopulateUnstackOpParameter(const BaseOperatorPtr &base_operator) {
-  MS_CHECK_TRUE_RET(base_operator != nullptr, nullptr);
-  auto *param = reinterpret_cast<UnstackParameter *>(malloc(sizeof(UnstackParameter)));
+  auto param = reinterpret_cast<UnstackParameter *>(PopulateOpParameter<UnstackParameter>(base_operator));
   if (param == nullptr) {
-    MS_LOG(ERROR) << "malloc UnstackParameter failed.";
+    MS_LOG(ERROR) << "new UnstackParameter failed.";
     return nullptr;
   }
-  memset(param, 0, sizeof(UnstackParameter));
 
-  auto name = base_operator->name();
-  auto iter = kOpNameWithPrimitiveType.find(name);
-
-  if (iter == kOpNameWithPrimitiveType.end()) {
-    MS_LOG(ERROR) << "Can not find ParameterPtrGen : " << name;
-    free(param);
-    return nullptr;
-  }
-  param->op_parameter_.type_ = iter->second;
-
-  ValuePtr attr = base_operator->GetPrim()->GetAttr(kAxis);
+  mindspore::ValuePtr attr = base_operator->GetPrim()->GetAttr(mindspore::ops::kAxis);
   if (attr == nullptr) {
-    MS_LOG(ERROR) << "The attr(" << kAxis << ") of operator(" << base_operator->name() << ") not exist";
+    MS_LOG(ERROR) << "The attr(" << mindspore::ops::kAxis << ") of operator(" << base_operator->name() << ") not exist";
     free(param);
     return nullptr;
   }
@@ -50,6 +38,6 @@ OpParameter *PopulateUnstackOpParameter(const BaseOperatorPtr &base_operator) {
   param->axis_ = axis;
   return reinterpret_cast<OpParameter *>(param);
 }
-REG_OPERATOR_POPULATE(kNameUnstackUnstack, PopulateUnstackOpParameter)
+REG_OPERATOR_POPULATE(kNameUnstack, PopulateUnstackOpParameter)
 }  // namespace lite
 }  // namespace mindspore
