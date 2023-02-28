@@ -92,6 +92,13 @@ class ForwardExecutor {
   void WorkerJoin() { forward_queue_->WorkerJoin(); }
   void WaitForwardTask();
   bool IsVmOp(const std::string &op_name) const;
+  /// @brief infer value interface by calling cpu backend
+  /// @param prim primitive operator to be inferred
+  /// @param abs_base type and shape of primitive output
+  /// @param args primitive input values
+  /// @return value of primitive output
+  static ValuePtr InferValue(const PrimitivePyPtr &prim, const AbstractBasePtr &abs_base,
+                             const AbstractBasePtrList &args);
 
  private:
   GradExecutorPtr grad() const;
@@ -103,7 +110,7 @@ class ForwardExecutor {
   }
   ValuePtr RunOpInVM(const FrontendOpRunInfoPtr &op_run_info) const;
   ValuePtr RunOpInMs(const FrontendOpRunInfoPtr &op_run_info);
-  ValuePtr RunOpInMsInner(const FrontendOpRunInfoPtr &op_run_info);
+  ValuePtr RunOpInMsInner(const FrontendOpRunInfoPtr &op_run_info, bool is_infer_value = false);
   ValuePtr RunOpWithBackendPolicy(const FrontendOpRunInfoPtr &op_run_info);
   void GetOutput(const FrontendOpRunInfoPtr &op_run_info);
   // Mix precision and Implicit transform
