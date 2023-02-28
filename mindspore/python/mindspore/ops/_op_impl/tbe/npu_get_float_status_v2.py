@@ -31,5 +31,5 @@ npu_get_float_status_v2_op_info = TBERegOp("NPUGetFloatStatusV2") \
 
 @op_info_register(npu_get_float_status_v2_op_info)
 def _npu_get_float_status_v2_tbe():
-    """NPUGetFloatStatus TBE register"""
+    """NPUGetFloatStatusV2 TBE register"""
     return

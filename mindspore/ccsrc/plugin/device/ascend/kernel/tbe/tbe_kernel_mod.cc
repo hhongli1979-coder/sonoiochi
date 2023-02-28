@@ -92,7 +92,7 @@ bool TbeKernelMod::Launch(const std::vector<mindspore::kernel::AddressPtr> &inpu
   AddressPtr overflow_address_ptr = GetOverflowAddress();
   if (overflow_address_ptr != nullptr) {
     runtimeargs.emplace_back(overflow_address_ptr->addr);
-    MS_LOG(ERROR) << "Assign overflow memory for node " << cnode->fullname_with_scope() << ", addr is "
+    MS_LOG(DEBUG) << "Assign overflow memory for node " << cnode->fullname_with_scope() << ", addr is "
                   << overflow_address_ptr->addr;
   }
 
@@ -154,7 +154,7 @@ std::vector<TaskInfoPtr> TbeKernelMod::GenTask(const std::vector<AddressPtr> &in
   AddressPtr overflow_address_ptr = GetOverflowAddress();
   if (overflow_address_ptr != nullptr) {
     workspace_addrs.emplace_back(overflow_address_ptr->addr);
-    MS_LOG(ERROR) << "Assign overflow memory for node " << cnode->fullname_with_scope() << ", addr is "
+    MS_LOG(DEBUG) << "Assign overflow memory for node " << cnode->fullname_with_scope() << ", addr is "
                   << overflow_address_ptr->addr;
   }
 

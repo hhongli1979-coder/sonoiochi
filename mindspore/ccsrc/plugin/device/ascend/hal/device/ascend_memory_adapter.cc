@@ -188,7 +188,7 @@ uint8_t *AscendMemAdapter::MallocOverflowMem() {
   if (iter != overflow_memory_info_map_.cend()) {
     return iter->second;
   } else {
-    auto overflow_memory_ptr = MallocStaticDevMem(kOverflowAddrSize, "global overflow memory ptr");
+    auto overflow_memory_ptr = MallocStaticDevMem(kOverflowAddrSize, "func_graph overflow memory ptr");
     MS_EXCEPTION_IF_NULL(overflow_memory_ptr);
     (void)aclrtMemset(overflow_memory_ptr, kOverflowAddrSize, 0, kOverflowAddrSize);
     (void)overflow_memory_info_map_.emplace(kGlobalOverflowWorkspace, overflow_memory_ptr);
