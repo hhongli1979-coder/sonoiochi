@@ -55,8 +55,12 @@ int GroupnormCPUKernel::Prepare() {
   if (!InferShapeDone()) {
     return RET_OK;
   }
-  kernel_ =
-    CreateKernel(op_parameter_, in_, in_tensors().size(), out_, out_tensors_.size(), kNumberTypeFloat32, Format_NCHW);
+  if (ms_context_ == nullptr) {
+    return RET_NULL_PTR;
+  }
+  auto env = ms_context_->GetExecEnv();
+  kernel_ = CreateKernel(op_parameter_, in_, in_tensors().size(), out_, out_tensors_.size(), kNumberTypeFloat32,
+                         Format_NCHW, const_cast<ExecEnv *>(env));
   if (kernel_ == nullptr) {
     return RET_NULL_PTR;
   }

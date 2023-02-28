@@ -133,7 +133,6 @@ KernelBase *CreateGroupNorm(OpParameter *param, TensorC *in, size_t insize, Tens
   groupnorm->base.insize = insize;
   groupnorm->base.out = out;
   groupnorm->base.outsize = outsize;
-  groupnorm->base.env = GetExecEnv();
   groupnorm->base.prepare = groupnorm_prepare;
   groupnorm->base.resize = groupnorm_resize;
   groupnorm->base.release = groupnorm_release;
