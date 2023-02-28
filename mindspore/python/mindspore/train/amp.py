@@ -27,12 +27,14 @@ from mindspore.parallel._utils import _get_pipeline_stages
 from mindspore.train.loss_scale_manager import DynamicLossScaleManager, LossScaleManager
 from mindspore import boost, context
 from mindspore.ops import operations as P
+from mindspore.ops import Primitive
+from mindspore import log as logger
 
 
 STREE = None
 
 
-AMP_WHITE_LIST_Cell = (
+AMP_WHITE_LIST_CELL = (
     nn.Conv1d,
     nn.Conv2d,
     nn.Conv3d,
@@ -60,12 +62,14 @@ AMP_WHITE_LIST_OPS = (
 )
 
 
-AMP_BLACK_LIST = (
+AMP_BLACK_LIST_CELL = (
     nn.BatchNorm1d,
     nn.BatchNorm2d,
     nn.BatchNorm3d,
     nn.LayerNorm
 )
+
+AMP_BLACK_LIST_OPS = ()
 
 
 class _OutputTo16(nn.Cell):
@@ -120,7 +124,7 @@ def _insert_cast_operator(stree):
                     stree.insert(position, new_cast_node)
                     node.set_arg_by_node(idx, new_cast_node)
             # insert cast before the Cell operators in white_list
-            elif node.get_instance_type() in AMP_WHITE_LIST_Cell:
+            elif node.get_instance_type() in AMP_WHITE_LIST_CELL:
                 in_white_list = True
                 node.get_instance().to_float(mstype.float16)
 
@@ -199,10 +203,8 @@ def _auto_white_list(network):
     return STREE.get_network()
 
 
-def _auto_black_list(network, black_list=None):
+def _auto_black_list(network):
     """process the black list of network."""
-    if black_list is None:
-        black_list = AMP_BLACK_LIST
     network.to_float(mstype.float16)
     cells = network.name_cells()
     change = False
@@ -210,16 +212,142 @@ def _auto_black_list(network, black_list=None):
         subcell = cells[name]
         if subcell == network:
             continue
-        if isinstance(subcell, black_list):
+        if isinstance(subcell, AMP_BLACK_LIST_CELL):
             network._cells[name] = _OutputTo16(subcell.to_float(mstype.float32))
             change = True
         else:
-            _auto_black_list(subcell, black_list)
+            _auto_black_list(subcell)
     if isinstance(network, nn.SequentialCell) and change:
         network.cell_list = list(network.cells())
 
 
-def auto_mixed_precision(network, amp_level="O0"):
+def _pick_out_cell_and_ops(custom_list_value: list, list_cell: list, list_ops: list):
+    """ Pick out elem from input_list to list_cell and list_ops """
+    for elem in custom_list_value:
+        if issubclass(elem, nn.Cell):
+            list_cell.append(elem)
+        elif issubclass(elem, Primitive):
+            list_ops.append(elem)
+        else:
+            raise TypeError(f"The subclass of value in custom_list should be one of 'Cell' and 'Primitive', "
+                            f"but got {elem}")
+
+
+def _parse_custom_list(custom_list: {str: list}, white_list_cell: list, white_list_ops: list,
+                       black_list_cell: list, black_list_ops: list):
+    """
+    Parse user custom list to get white lists and black lists .
+
+    Args:
+        custom_list ({str: list}): User custom lists, including white list and black lists.
+        white_list_cell: amp white list of cell type
+        white_list_ops: amp white list of primitive type
+        black_list_cell: amp black list of cell type
+        black_list_ops: amp black list of primitive type
+
+    Returns:
+        white_list_valid: If True, white_list is not None and internal list need to be updated.
+        black_list_valid: If True, black_list is not None and internal list need to be updated.
+    """
+    white_list_valid = False
+    black_list_valid = False
+    for key, value in custom_list.items():
+        if not isinstance(key, str):
+            raise TypeError(f"The type of key in custom_list should be string, but got {type(key)}")
+        if key not in ("white_list", "black_list"):
+            raise ValueError(f"The key of custom_list should be one of 'white_list' and 'black_list', but got {key}")
+        if value is None:
+            # internal list will not be replaced if value is None
+            continue
+        if not isinstance(value, list):
+            raise TypeError(f"The type of value in custom_list should be list, but got {type(value)}")
+
+        if key == "white_list":
+            white_list_valid = True
+            _pick_out_cell_and_ops(value, white_list_cell, white_list_ops)
+        elif key == "black_list":
+            black_list_valid = True
+            _pick_out_cell_and_ops(value, black_list_cell, black_list_ops)
+        else:
+            raise ValueError(f"The key of custom_list should be one of 'white_list' and 'black_list', but got {key}")
+    return white_list_valid, black_list_valid
+
+
+def _check_list_element_overlap(white_list_cell, white_list_ops, black_list_cell, black_list_ops):
+    """ Check whether black_list and white_list elements overlap """
+    for elem in white_list_cell + white_list_ops:
+        if elem in black_list_cell + black_list_ops:
+            raise ValueError(f"{elem} cannot be in AMP white list and black list at the same time")
+
+
+def _fill_inner_lists(white_list_valid: bool, black_list_valid: bool, white_list_cell: list, white_list_ops: list,
+                      black_list_cell: list, black_list_ops: list):
+    """ fill lists from custom_list to internal lists """
+    global AMP_WHITE_LIST_CELL, AMP_WHITE_LIST_OPS, AMP_BLACK_LIST_CELL, AMP_BLACK_LIST_OPS
+
+    # elem in internal black list will be removed if not in the new black list or in the new white list
+    for elem in AMP_BLACK_LIST_CELL + AMP_BLACK_LIST_OPS:
+        if black_list_valid and elem not in black_list_cell + black_list_ops or\
+            white_list_valid and elem in white_list_cell + white_list_ops:
+            logger.warning(f"{elem} is removed from AMP black list.")
+
+    if not white_list_valid:
+        white_list_cell = list(AMP_WHITE_LIST_CELL)
+        white_list_ops = list(AMP_WHITE_LIST_OPS)
+
+    if not black_list_valid:
+        black_list_cell = list(AMP_BLACK_LIST_CELL)
+        black_list_ops = list(AMP_BLACK_LIST_OPS)
+
+    if white_list_valid and not black_list_valid:
+        # When only custom white_list is inputted, elem in the internal black_list will
+        # be removed if appeared in the custom white_list.
+        for elem in white_list_cell + white_list_ops:
+            if elem in black_list_cell:
+                black_list_cell.remove(elem)
+            if elem in black_list_ops:
+                black_list_ops.remove(elem)
+    elif black_list_valid and not white_list_valid:
+        # When only custom black_list is inputted, elem in the internal white_list will
+        # be removed if appeared in the custom black_list.
+        for elem in black_list_cell + black_list_ops:
+            if elem in white_list_cell:
+                white_list_cell.remove(elem)
+            if elem in white_list_ops:
+                white_list_ops.remove(elem)
+
+    # update internal lists
+    AMP_WHITE_LIST_CELL = tuple(white_list_cell)
+    AMP_WHITE_LIST_OPS = tuple(white_list_ops)
+    AMP_BLACK_LIST_CELL = tuple(black_list_cell)
+    AMP_BLACK_LIST_OPS = tuple(black_list_ops)
+
+
+def _update_amp_lists(custom_list: {str: list}):
+    """
+    Update amp white lists and black lists from user custom lists to internal lists.
+    """
+    if custom_list is None:
+        return
+    if not isinstance(custom_list, dict):
+        raise TypeError(f"The type of parameter custom_list should be dict, but got {type(custom_list)}")
+
+    white_list_cell = []
+    white_list_ops = []
+    black_list_cell = []
+    black_list_ops = []
+    white_list_valid, black_list_valid = _parse_custom_list(custom_list, white_list_cell, white_list_ops,
+                                                            black_list_cell, black_list_ops)
+    # elem cannot both in white list and black list
+    if white_list_valid and black_list_valid:
+        _check_list_element_overlap(white_list_cell, white_list_ops, black_list_cell, black_list_ops)
+
+    # fill lists from custom_list to internal lists
+    _fill_inner_lists(white_list_valid, black_list_valid, white_list_cell, white_list_ops,
+                      black_list_cell, black_list_ops)
+
+
+def auto_mixed_precision(network, amp_level="O0", custom_list: {str: list}=None):
     """
     auto mixed precision function.
 
@@ -232,6 +360,18 @@ def auto_mixed_precision(network, amp_level="O0"):
             - "O2": Cast network to float16, keep operators in black_list run in float32,
             - "O3": Cast network to float16.
 
+        custom_list {str: list}: Replace internal amp black list and amp white list by input list.
+            The type of key is string, and supported keys are ["white_list", "black_list"].
+
+            - "white_list": The white list of auto mixed precision. Inner white list will be replaced if not None.
+            - "black_list": The black list of auto mixed precision. Inner black list will be replaced if not None.
+
+            if custom_list is None, internal white list and black list will not be replaced.
+            Format: custom_list = {"white_list":[Primitive or nn.Cell], "black_list":[Primitive or nn.Cell]}
+            It is not recommended to delete members of the internal blacklist.
+            Internal blacklist: (nn.BatchNorm1d, nn.BatchNorm2d, nn.BatchNorm3d, nn.LayerNorm)
+            Default:None.
+
     Raises:
         ValueError: If amp level is not supported.
 
@@ -243,6 +383,9 @@ def auto_mixed_precision(network, amp_level="O0"):
     """
     if not isinstance(network, nn.Cell):
         raise TypeError("The network type should be Cell.")
+    if custom_list is not None:
+        _update_amp_lists(custom_list)
+
     if amp_level == "O0":
         pass
     elif amp_level == "O1":
@@ -266,7 +409,7 @@ def _do_keep_batchnorm_fp32(network):
         subcell = cells[name]
         if subcell == network:
             continue
-        elif isinstance(subcell, AMP_BLACK_LIST):
+        elif isinstance(subcell, AMP_BLACK_LIST_CELL):
             network._cells[name] = _OutputTo16(subcell.to_float(mstype.float32))
             change = True
         else:
@@ -361,7 +504,8 @@ def _add_loss_network(network, loss_fn, cast_model_type):
     return network
 
 
-def build_train_network(network, optimizer, loss_fn=None, level='O0', boost_level='O0', **kwargs):
+def build_train_network(network, optimizer, loss_fn=None, level='O0', boost_level='O0',
+                        custom_list=None, **kwargs):
     """
     Build the mixed precision training cell automatically.
 
@@ -406,6 +550,17 @@ def build_train_network(network, optimizer, loss_fn=None, level='O0', boost_leve
         loss_scale_manager (Union[None, LossScaleManager]): If not None, must be subclass of
             :class:`mindspore.amp.LossScaleManager` for scaling the loss. If set, the `level` setting will
             take no effect on this property.
+        custom_list {str: list}: Replace internal amp black list and amp white list by input list.
+            The type of key is string, and supported keys are ["white_list", "black_list"].
+
+            - "white_list": The white list of auto mixed precision. Inner white list will be replaced if not None.
+            - "black_list": The black list of auto mixed precision. Inner black list will be replaced if not None.
+
+            if custom_list is None, internal white list and black list will not be replaced.
+            Format: custom_list = {"white_list":[Primitive or nn.Cell], "black_list":[Primitive or nn.Cell]}
+            It is not recommended to delete members of the internal blacklist.
+            Internal blacklist: (nn.BatchNorm1d, nn.BatchNorm2d, nn.BatchNorm3d, nn.LayerNorm)
+            Default:None.
 
     Raises:
         ValueError: If device is CPU, property `loss_scale_manager` is not `None` or `FixedLossScaleManager`
@@ -437,7 +592,7 @@ def build_train_network(network, optimizer, loss_fn=None, level='O0', boost_leve
     elif config["cast_model_type"] == mstype.float32 and level in ("O2", "O3"):
         pass
     else:
-        network = auto_mixed_precision(network, level)
+        network = auto_mixed_precision(network, level, custom_list)
 
     if loss_fn:
         network = _add_loss_network(network, loss_fn, config["cast_model_type"])

@@ -16,6 +16,7 @@
 import numpy as np
 import pytest
 
+import mindspore
 import mindspore.context as context
 from mindspore import Tensor
 from mindspore import amp
@@ -163,3 +164,25 @@ def compile_model_train_O2_parallel():
     GlobalComm.CHECK_ENVS = True
     model = Model(net, loss_fn=loss, optimizer=optimizer, metrics={"acc"}, amp_level="O2")
     model.train(2, dataset, dataset_sink_mode=False)
+
+def test_amp_custom_lists():
+    new_custom_list = {
+        "white_list": [
+            nn.Dense,
+            nn.TripletMarginLoss,
+            nn.ReLU
+        ],
+        "black_list": [
+            nn.BatchNorm1d,
+            nn.BatchNorm2d,
+            nn.BatchNorm3d,
+            nn.LayerNorm
+        ]
+    }
+    net = NetNoLoss(16, 16)
+    net = amp.auto_mixed_precision(net, "O0", new_custom_list)
+    inner_whitelist = mindspore.train.amp.AMP_WHITE_LIST_CELL + mindspore.train.amp.AMP_WHITE_LIST_OPS
+    inner_blacklist = mindspore.train.amp.AMP_BLACK_LIST_CELL + mindspore.train.amp.AMP_BLACK_LIST_OPS
+    diff_whitelist = set(new_custom_list["white_list"]) ^ set(inner_whitelist)
+    diff_blacklist = set(new_custom_list["black_list"]) ^ set(inner_blacklist)
+    assert not diff_whitelist and not diff_blacklist
