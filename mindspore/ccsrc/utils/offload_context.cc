@@ -33,8 +33,6 @@ std::shared_ptr<OffloadContext> OffloadContext::GetInstance() {
   return inst_context_;
 }
 
-void OffloadContext::set_enable_offload(bool enable_offload) { enable_offload_ = enable_offload; }
-
 void OffloadContext::set_offload_param(const std::string &offload_param) { offload_param_ = offload_param; }
 
 void OffloadContext::set_offload_path(const std::string &offload_path) { offload_path_ = offload_path; }

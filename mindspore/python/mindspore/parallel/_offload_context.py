@@ -26,7 +26,6 @@ class _OffloadConfig:
     """
     The key of the Offload Config.
     """
-    ENABLE_OFFLOAD = "enable_offload"
     OFFLOAD_PARAM = "offload_param"
     OFFLOAD_PATH = "offload_path"
     OFFLOAD_CHECKPOINT = "offload_checkpoint"
@@ -66,7 +65,6 @@ class _OffloadContext:
     def set_offload_config(self, offload_config):
         """Set offfload context"""
         self.check_context_handle()
-        enable_offload = _OffloadConfig.ENABLE_OFFLOAD
         offload_param = _OffloadConfig.OFFLOAD_PARAM
         offload_path = _OffloadConfig.OFFLOAD_PATH
         offload_checkpoint = _OffloadConfig.OFFLOAD_CHECKPOINT
@@ -79,19 +77,13 @@ class _OffloadContext:
 
         for config_name in offload_config:
             unknown_config = []
-            if config_name not in [enable_offload, offload_param, offload_path, offload_checkpoint,
+            if config_name not in [offload_param, offload_path, offload_checkpoint,
                                    offload_ddr_size, offload_disk_size, enable_aio, aio_block_size,
                                    aio_queue_depth, enable_pinned_mem]:
                 unknown_config.append(config_name)
 
             if unknown_config:
                 raise ValueError("Unknown config: {}".format(unknown_config))
-
-        if enable_offload in offload_config:
-            Validator.check_bool(
-                offload_config[enable_offload], enable_offload, enable_offload)
-            self._context_handle.set_enable_offload(
-                offload_config[enable_offload])
 
         if offload_param in offload_config:
             Validator.check_string(
@@ -144,7 +136,6 @@ class _OffloadContext:
         """Get config of offload"""
         self.check_context_handle()
         offload_config = {
-            _OffloadConfig.ENABLE_OFFLOAD: self._context_handle.enable_offload(),
             _OffloadConfig.OFFLOAD_PARAM: self._context_handle.offload_param(),
             _OffloadConfig.OFFLOAD_PATH: self._context_handle.offload_path(),
             _OffloadConfig.OFFLOAD_CHECKPOINT: self._context_handle.offload_checkpoint(),
