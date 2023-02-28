@@ -97,7 +97,7 @@ def test_ascend_cell_dump():
         if os.path.isdir(dump_path):
             shutil.rmtree(dump_path)
         run_multi_layer_train(IsDump.SET_DUMP_TRUE)
-        dump_file_path = os.path.join(dump_path, 'rank_0', 'Net', '0', '0')
+        dump_file_path = os.path.join(dump_path, 'rank_0', 'Net', '3', '0')
         for _ in range(5):
             if not os.path.exists(dump_file_path):
                 time.sleep(2)
@@ -142,7 +142,7 @@ def test_ascend_not_cell_dump():
         if os.path.isdir(dump_path):
             shutil.rmtree(dump_path)
         run_multi_layer_train(IsDump.SET_DUMP_TRUE)
-        dump_file_path = os.path.join(dump_path, 'rank_0', 'Net', '0', '0')
+        dump_file_path = os.path.join(dump_path, 'rank_0', 'Net', '3', '0')
         for _ in range(5):
             if not os.path.exists(dump_file_path):
                 time.sleep(2)
@@ -205,7 +205,7 @@ def test_ascend_cell_dump_set_enable_false():
         if os.path.isdir(dump_path):
             shutil.rmtree(dump_path)
         run_multi_layer_train(IsDump.SET_DUMP_FALSE)
-        dump_file_path = os.path.join(dump_path, 'rank_0', 'Net', '0', '0')
+        dump_file_path = os.path.join(dump_path, 'rank_0', 'Net', '3', '0')
         for _ in range(5):
             if not os.path.exists(dump_file_path):
                 time.sleep(1)
@@ -255,7 +255,7 @@ def test_ascend_cell_dump_with_operate_symbol():
         set_dump(net)
         net(x)
 
-        dump_file_path = os.path.join(dump_path, 'rank_0', 'Net', '0', '0')
+        dump_file_path = os.path.join(dump_path, 'rank_0', 'Net', '1', '0')
         for _ in range(5):
             if not os.path.exists(dump_file_path):
                 time.sleep(1)

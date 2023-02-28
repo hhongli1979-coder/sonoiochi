@@ -43,5 +43,6 @@ def test_tensor_nansum(mode):
     x = Tensor([[float("nan"), 128.1, -256.9], [float("nan"), float("nan"), 128]], ms.float32)
     net = Net()
     output = net(x)
+    output = net(x)
     expect_output = [[0, 128, -128]]
     assert np.allclose(output.asnumpy(), expect_output)
