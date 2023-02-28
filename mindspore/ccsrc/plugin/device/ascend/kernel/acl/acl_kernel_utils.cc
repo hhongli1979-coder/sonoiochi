@@ -46,14 +46,14 @@ namespace {
 constexpr size_t kMaxAttrToInputSize = 1024;
 constexpr auto kParamDynamic = "dynamic";
 
-static const std::map<::ge::DataType, aclDataType> kMsTypeToAclType = {
+static const mindspore::HashMap<::ge::DataType, aclDataType> kMsTypeToAclType = {
   {::ge::DT_BOOL, ACL_BOOL},       {::ge::DT_INT8, ACL_INT8},     {::ge::DT_INT16, ACL_INT16},
   {::ge::DT_INT32, ACL_INT32},     {::ge::DT_INT64, ACL_INT64},   {::ge::DT_UINT8, ACL_UINT8},
   {::ge::DT_UINT16, ACL_UINT16},   {::ge::DT_UINT32, ACL_UINT32}, {::ge::DT_UINT64, ACL_UINT64},
   {::ge::DT_FLOAT16, ACL_FLOAT16}, {::ge::DT_FLOAT, ACL_FLOAT},   {::ge::DT_DOUBLE, ACL_DOUBLE},
   {::ge::DT_STRING, ACL_STRING}};
 
-static const std::map<::ge::Format, aclFormat> kMsFormatToAclFormat = {
+static const mindspore::HashMap<::ge::Format, aclFormat> kMsFormatToAclFormat = {
   {::ge::FORMAT_NCHW, ACL_FORMAT_NCHW},           {::ge::FORMAT_HWCN, ACL_FORMAT_NCHW},
   {::ge::FORMAT_NHWC, ACL_FORMAT_NHWC},           {::ge::FORMAT_ND, ACL_FORMAT_ND},
   {::ge::FORMAT_FRACTAL_Z_3D, ACL_FRACTAL_Z_3D},  {::ge::FORMAT_NC1HWC0, ACL_FORMAT_NC1HWC0},
@@ -61,10 +61,10 @@ static const std::map<::ge::Format, aclFormat> kMsFormatToAclFormat = {
   {::ge::FORMAT_NDHWC, ACL_FORMAT_NDHWC},         {::ge::FORMAT_FRACTAL_NZ, ACL_FORMAT_FRACTAL_NZ},
   {::ge::FORMAT_NCDHW, ACL_FORMAT_NCDHW},         {::ge::FORMAT_NDC1HWC0, ACL_FORMAT_NDC1HWC0}};
 
-static const std::map<std::string, aclFormat> kMsSpecOriginFormat = {{"BatchMatMul", ACL_FORMAT_ND},
-                                                                     {"MatMul", ACL_FORMAT_ND}};
+static const mindspore::HashMap<std::string, aclFormat> kMsSpecOriginFormat = {{"BatchMatMul", ACL_FORMAT_ND},
+                                                                               {"MatMul", ACL_FORMAT_ND}};
 
-static const std::unordered_map<std::string, std::string> kMsNeedPad = {{kTransDataOpName, ""},
+static const mindspore::HashMap<std::string, std::string> kMsNeedPad = {{kTransDataOpName, ""},
                                                                         {kBNTrainingReduceOpName, kOpFormat_NCHW},
                                                                         {kBNTrainingUpdateOpName, kOpFormat_NCHW},
                                                                         {kBNTrainingReduceGradOpName, kOpFormat_NCHW},
