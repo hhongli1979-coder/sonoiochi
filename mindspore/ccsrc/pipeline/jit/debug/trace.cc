@@ -81,7 +81,8 @@ std::string GetGraphParamString(const FuncGraphPtr &graph, const abstract::Abstr
 }
 
 void DumpInferStack(std::ostringstream &oss) {
-  auto &graph_stack = GetCurrentGraphEvalStack();
+  // Can't use reference, because the graph eval stack can't be changed.
+  auto graph_stack = GetCurrentGraphEvalStack();
   if (graph_stack.empty()) {
     return;
   }

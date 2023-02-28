@@ -1190,6 +1190,12 @@ EvalResultPtr AnalysisEngine::ExecuteMultipleEvaluatorsMultiThread(const std::ve
   MS_EXCEPTION_IF_NULL(possible_parent_fg);
   // Eval result of the main.
   AsyncAbstractPtr async_result_main = std::make_shared<AsyncAbstract>();
+  if (possible_parent_fg->has_flag(GRAPH_FLAG_IS_WHILE_HEADER)) {
+    async_result_main->set_head(true);
+  }
+  if (possible_parent_fg->has_flag(FUNC_GRAPH_FLAG_IGNORE_VALUE)) {
+    async_result_main->set_ignore_value(true);
+  }
   // Eval result of the branches
   std::vector<AsyncAbstractPtr> async_result_branches;
   SetUndeterminedFlag(AnalysisSchedule::thread_id(), *possible_parent_fg);
@@ -1355,6 +1361,18 @@ AbstractBasePtr ToAbstract(const ValuePtr &value, const AnalysisContextPtr &cont
   }
   if (value->isa<FuncGraph>()) {
     auto func_graph = value->cast<FuncGraphPtr>();
+    // The evaluator should be the same where before block and body block call head graph.
+    if (func_graph->has_flag(GRAPH_FLAG_IS_WHILE_HEADER)) {
+      auto ctx = context->FindOwnOrParentContext(func_graph->parent().get());
+      MS_LOG(DEBUG) << func_graph.get() << "_func: " << func_graph->ToString()
+                    << " ignore: " << func_graph->has_flag(FUNC_GRAPH_FLAG_IGNORE_VALUE)
+                    << "\t\t\t p_func: " << func_graph->parent().get()
+                    << (func_graph->parent() ? func_graph->parent()->ToString() : "Null")
+                    << "\t\t\t ctx: " << context.get() << "_" << context->ToString() << "\t\t\t p_ctx: " << ctx.get()
+                    << "_" << ctx->ToString();
+      return MakeAbstractClosure(func_graph, ctx, nullptr);
+    }
+
     return MakeAbstractClosure(func_graph, context, anf_node);
   }
   if (value->isa<MetaFuncGraph>()) {
