@@ -29,6 +29,7 @@
 #include "plugin/device/ascend/kernel/ascend_kernel_mod.h"
 #include "acl/acl_rt.h"
 #include "plugin/device/ascend/hal/device/kernel_adjust.h"
+#include "utils/profile.h"
 
 #ifndef ENABLE_SECURITY
 #include "debug/data_dump/dump_json_parser.h"
@@ -347,6 +348,7 @@ bool AscendKernelExecutor::GetKernelRealInputs(const CNodePtr &kernel, const vec
 bool AscendKernelExecutor::LaunchKernel(const CNodePtr &kernel, const vector<AddressPtr> &inputs,
                                         const vector<AddressPtr> &workspace, const vector<AddressPtr> &outputs,
                                         size_t stream_id) const {
+  auto time_0 = mindspore::GetCurrentUSec();
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   auto graph_id = AnfAlgo::GetGraphId(kernel.get());
@@ -392,7 +394,10 @@ bool AscendKernelExecutor::LaunchKernel(const CNodePtr &kernel, const vector<Add
     }
   } else {
     MS_LOG(DEBUG) << "Begin launch kernel: " << kernel->fullname_with_scope();
+    auto launch_time_0 = mindspore::GetCurrentUSec();
     ret = kernel_mod->Launch(real_inputs, workspace, outputs, stream);
+    auto launch_time_1 = mindspore::GetCurrentUSec();
+    MsProfile::StatTime("kernel_mod->Launch: ", launch_time_1 - launch_time_0);
     MS_LOG(DEBUG) << "End launch kernel: " << kernel->fullname_with_scope();
     if (!ret) {
       MS_LOG(ERROR) << "Launch kernel failed, kernel full name: " << kernel->fullname_with_scope();
@@ -406,6 +411,8 @@ bool AscendKernelExecutor::LaunchKernel(const CNodePtr &kernel, const vector<Add
     ascend_instance->GetNodeTaskIdStreamId(kernel, graph_id, UintToInt(device_id), kernel_type, kernel_mod->task_id());
   }
 #endif
+  auto time_1 = mindspore::GetCurrentUSec();
+  MsProfile::StatTime("AscendKernelExecutor::LaunchKernel: ", time_1 - time_0);
   return PySyncRuning();
 }
 

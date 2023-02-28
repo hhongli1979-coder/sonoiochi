@@ -159,6 +159,45 @@ aclTensorDesc *AclOpDesc::CreateTensorDesc(const GeTensorDescPtr &tensor_desc) {
   return acl_desc;
 }
 
+void AclOpDesc::CreateTensorDesc(std::vector<aclTensorDesc *> *acl_tensors_desc,
+                                 const std::vector<GeTensorDescPtr> &tensors_desc,
+                                 const std::vector<std::string> &names) {
+  if (tensors_desc.size() != names.size()) {
+    MS_LOG(EXCEPTION) << "Tensors_desc size: " << tensors_desc.size() << " not equal to names size: " << names.size();
+  }
+  for (size_t i = 0; i < tensors_desc.size(); i++) {
+    auto &tensor_desc = tensors_desc[i];
+    if (tensor_desc == nullptr) {
+      continue;
+    }
+    auto ori_shape = tensor_desc->GetOriginShape().GetDims();
+    auto dev_shape = tensor_desc->GetShape().GetDims();
+    auto dev_type = tensor_desc->GetDataType();
+    auto dev_format = tensor_desc->GetFormat();
+
+    auto acl_type = AclUtils::ConvertTypeIdToAclType(dev_type);
+    auto acl_format = AclUtils::ConvertFormatToAclFormat(dev_format);
+
+    auto ori_format = tensor_desc->GetOriginFormat();
+    auto acl_ori_format = AclUtils::ConvertFormatToAclFormat(ori_format);
+    auto ori_iter = kMsSpecOriginFormat.find(op_type_);
+    acl_ori_format = (ori_iter == kMsSpecOriginFormat.end()) ? acl_ori_format : ori_iter->second;
+
+    auto acl_desc = aclCreateTensorDesc(acl_type, ori_shape.size(), ori_shape.data(), acl_ori_format);
+    MS_EXCEPTION_IF_NULL(acl_desc);
+    if (!dev_shape.empty() && aclSetTensorShape(acl_desc, dev_shape.size(), dev_shape.data())) {
+      MS_LOG(EXCEPTION) << "Acl set tensor shape failed!";
+    }
+    if (aclSetTensorFormat(acl_desc, acl_format)) {
+      MS_LOG(EXCEPTION) << "Acl set tensor format failed!";
+    }
+    if (!names[i].empty()) {
+      aclSetTensorDescName(acl_desc, names[i].c_str());
+    }
+    acl_tensors_desc->emplace_back(acl_desc);
+  }
+}
+
 aclDataBuffer *AclOpDesc::CreateDataBuf(const AddressPtr &address, const size_t op_size) {
   MS_EXCEPTION_IF_NULL(address);
   auto data_buf = aclCreateDataBuffer(address->addr, op_size);
@@ -166,23 +205,11 @@ aclDataBuffer *AclOpDesc::CreateDataBuf(const AddressPtr &address, const size_t 
   return data_buf;
 }
 
-void AclOpDesc::AddTensorDesc(const std::vector<GeTensorDescPtr> &inputs, const std::vector<GeTensorDescPtr> &outputs) {
-  (void)std::transform(inputs.begin(), inputs.end(), std::back_inserter(input_tensor_desc_),
-                       [this](const GeTensorDescPtr &desc) -> aclTensorDesc * {
-                         if (desc == nullptr) {
-                           return nullptr;
-                         } else {
-                           return CreateTensorDesc(desc);
-                         }
-                       });
-  (void)std::transform(outputs.begin(), outputs.end(), std::back_inserter(output_tensor_desc_),
-                       [this](const GeTensorDescPtr &desc) -> aclTensorDesc * {
-                         if (desc == nullptr) {
-                           return nullptr;
-                         } else {
-                           return CreateTensorDesc(desc);
-                         }
-                       });
+void AclOpDesc::AddTensorDesc(const std::vector<GeTensorDescPtr> &inputs, const std::vector<GeTensorDescPtr> &outputs,
+                              const std::vector<std::string> &input_names,
+                              const std::vector<std::string> &output_names) {
+  CreateTensorDesc(&input_tensor_desc_, inputs, input_names);
+  CreateTensorDesc(&output_tensor_desc_, outputs, output_names);
 }
 
 void AclOpDesc::AddDataBuf(const std::vector<AddressPtr> &inputs, const std::vector<size_t> &input_size_list,

@@ -51,7 +51,8 @@ class AclOpDesc {
   AclOpDesc(const std::string &op_type, const AnfNodePtr &anf_node_ptr);
   ~AclOpDesc();
 
-  void AddTensorDesc(const std::vector<GeTensorDescPtr> &inputs, const std::vector<GeTensorDescPtr> &outputs);
+  void AddTensorDesc(const std::vector<GeTensorDescPtr> &inputs, const std::vector<GeTensorDescPtr> &outputs,
+                     const std::vector<std::string> &input_names, const std::vector<std::string> &output_names);
   void AddDataBuf(const std::vector<AddressPtr> &inputs, const std::vector<size_t> &input_size_list,
                   const std::vector<AddressPtr> &outputs, const std::vector<size_t> &output_size_list,
                   const std::vector<std::string> &input_names, const std::vector<std::string> &output_names);
@@ -66,6 +67,8 @@ class AclOpDesc {
 
  protected:
   aclTensorDesc *CreateTensorDesc(const GeTensorDescPtr &tensor_desc);
+  void CreateTensorDesc(std::vector<aclTensorDesc *> *acl_tensors_desc,
+                        const std::vector<GeTensorDescPtr> &tensors_desc, const std::vector<std::string> &names);
   aclDataBuffer *CreateDataBuf(const AddressPtr &address, const size_t op_size);
 
   void GetListAttr(const std::string &attr_name, const ValuePtr &value, const ProcessAttrMode &mode);

@@ -25,17 +25,17 @@
 #include "backend/common/session/anf_runtime_algorithm.h"
 #include "runtime/device/kernel_runtime.h"
 #include "plugin/device/ascend/optimizer/ascend_helper.h"
+#include "utils/profile.h"
 
 namespace mindspore {
 namespace kernel {
 namespace {
 const char kNAttrName[] = "N";
+std::map<std::pair<AnfNodePtr, size_t>, GeTensorDescPtr> desc_map;
 }  // namespace
 
 int AclKernelMod::UpdateInput(const AnfNodePtr &node, const runtime::OpRuntimeInfoPtr &node_op_runtime_info) {
-  bool need_cache_input_names = node_op_runtime_info != nullptr && node_op_runtime_info->acl_runtime_info_ != nullptr &&
-                                node_op_runtime_info->acl_runtime_info_->use() &&
-                                !node_op_runtime_info->acl_runtime_info_->is_dynamic_input_size();
+  bool need_cache_input_names = node_op_runtime_info != nullptr && node_op_runtime_info->VaildAclInputCache();
   const auto &input_names = (need_cache_input_names) ? node_op_runtime_info->acl_runtime_info_->input_names()
                                                      : AclUtils::GetOpInputAnchorNames(node);
   size_t input_num = common::AnfAlgo::GetInputTensorNum(node);
@@ -47,6 +47,11 @@ int AclKernelMod::UpdateInput(const AnfNodePtr &node, const runtime::OpRuntimeIn
                       << ", input_desc_list_ size: " << input_desc_list_.size();
   }
 
+//  auto& input_tensors = node_op_runtime_info->input_tensors();
+//  if (input_tensors.size() != 0) {
+//
+//  }
+
   for (size_t i = 0; i < input_num; ++i) {
     auto index = AclUtils::GetInputKernelIdxByGraphIdx(node, i);
     if (index < 0) {
@@ -56,24 +61,25 @@ int AclKernelMod::UpdateInput(const AnfNodePtr &node, const runtime::OpRuntimeIn
     auto op_runtime_info = input->user_data<runtime::OpRuntimeInfo>();
 
     ShapeVector ori_shape;
-    ShapeVector input_shape;
     std::string input_format;
+    ShapeVector input_shape;
     TypeId input_type;
     size_t input_size = 0;
 
     if (op_runtime_info == nullptr) {
       input_type = AnfAlgo::GetOutputDeviceDataType(input, idx);
-      ori_shape = common::AnfAlgo::GetOutputInferShape(input, idx);
       input_shape = AnfAlgo::GetOutputDeviceShape(input, idx);
       input_format = AnfAlgo::GetOutputFormat(input, idx);
+      ori_shape = common::AnfAlgo::GetOutputInferShape(input, idx);
       auto type_size = GetTypeByte(TypeIdToType(input_type));
       input_size = type_size * SizeOf(input_shape);
     } else {
-      input_size = op_runtime_info->output_tensor_size(idx);
-      input_type = op_runtime_info->output_type(idx);
-      ori_shape = op_runtime_info->output_infer_shape(idx);
-      input_shape = op_runtime_info->output_device_shape(idx);
-      input_format = op_runtime_info->output_format(idx);
+      auto& output_tensor = op_runtime_info->output_tensor(idx);
+      input_size = output_tensor.output_tensor_size;
+      input_type = output_tensor.output_type;
+      input_shape = output_tensor.output_device_shape;
+      input_format = output_tensor.output_format;
+      ori_shape = output_tensor.output_infer_shape;
     }
 
     if (IsDynamic(input_shape)) {
@@ -84,25 +90,26 @@ int AclKernelMod::UpdateInput(const AnfNodePtr &node, const runtime::OpRuntimeIn
     if (input_type == kMetaTypeNone) {
       continue;
     }
-    auto ori_format = IsOneOf3DFormat(input_format) ? kOpFormat_NCDHW : kOpFormat_DEFAULT;
-    if (!opt::NeedInsertTransData(ori_shape, input_format)) {
-      MS_LOG_DEBUG << "Set format of " << node->fullname_with_scope() << " to origin format";
-      input_shape = ori_shape;
-      input_format = ori_format;
+    auto iter = desc_map.find({input, idx});
+    if (iter == desc_map.end()) {
+      auto ori_format = IsOneOf3DFormat(input_format) ? kOpFormat_NCDHW : kOpFormat_DEFAULT;
+      if (!opt::NeedInsertTransData(ori_shape, input_format)) {
+        MS_LOG_DEBUG << "Set format of " << node->fullname_with_scope() << " to origin format";
+        input_shape = ori_shape;
+        input_format = ori_format;
+      }
+      AclUtils::UpdateShape(node, &ori_shape, &input_format);
+      if (need_cache_input_names && input_desc_list_[index] != nullptr) {
+        input_desc_list_[index]->SetShape(GeShape(input_shape));
+        input_desc_list_[index]->SetOriginShape(GeShape(ori_shape));
+        continue;
+      }
+      auto input_desc = GeOpConvertor::GetTensorDesc(input_shape, input_type, input_format, ori_shape, ori_format);
+      MS_EXCEPTION_IF_NULL(input_desc);
+      input_desc_list_[index] = input_desc;
+    } else {
+      input_desc_list_[index] = iter->second;
     }
-    AclUtils::UpdateShape(node, &ori_shape, &input_format);
-    if (op_runtime_info != nullptr && op_runtime_info->acl_runtime_info_ != nullptr &&
-        op_runtime_info->acl_runtime_info_->use() && !op_runtime_info->acl_runtime_info_->is_dynamic_input_size() &&
-        input_desc_list_[index] != nullptr) {
-      input_desc_list_[index]->SetShape(GeShape(input_shape));
-      input_desc_list_[index]->SetOriginShape(GeShape(ori_shape));
-      continue;
-    }
-
-    auto input_desc = GeOpConvertor::GetTensorDesc(input_shape, input_type, input_format, ori_shape, ori_format);
-    MS_EXCEPTION_IF_NULL(input_desc);
-    input_desc->SetName(input_names[index]);
-    input_desc_list_[index] = input_desc;
   }
   return 0;
 }
@@ -137,10 +144,11 @@ void AclKernelMod::UpdateOutput(const AnfNodePtr &node, const runtime::OpRuntime
       output_shape = AnfAlgo::GetOutputDeviceShape(node, i);
       output_format = AnfAlgo::GetOutputFormat(node, i);
     } else {
-      output_type = node_op_runtime_info->output_type(i);
-      ori_shape = node_op_runtime_info->output_infer_shape(i);
-      output_shape = node_op_runtime_info->output_device_shape(i);
-      output_format = node_op_runtime_info->output_format(i);
+      auto& output_tensor = node_op_runtime_info->output_tensor(i);
+      output_type = output_tensor.output_type;
+      ori_shape = output_tensor.output_infer_shape;
+      output_shape = output_tensor.output_device_shape;
+      output_format = output_tensor.output_format;
     }
 
     auto ori_format = IsOneOf3DFormat(output_format) ? kOpFormat_NCDHW : kOpFormat_DEFAULT;
@@ -154,24 +162,28 @@ void AclKernelMod::UpdateOutput(const AnfNodePtr &node, const runtime::OpRuntime
         output_desc_list_[index] != nullptr) {
       output_desc_list_[index]->SetShape(GeShape(output_shape));
       output_desc_list_[index]->SetOriginShape(GeShape(ori_shape));
-      continue;
+    } else {
+      auto output_desc = GeOpConvertor::GetTensorDesc(output_shape, output_type, output_format, ori_shape, ori_format);
+      MS_EXCEPTION_IF_NULL(output_desc);
+      output_desc_list_[index] = output_desc;
     }
-
-    auto output_desc = GeOpConvertor::GetTensorDesc(output_shape, output_type, output_format, ori_shape, ori_format);
-    MS_EXCEPTION_IF_NULL(output_desc);
-    output_desc->SetName(output_names[index]);
-    output_desc_list_[index] = output_desc;
+    if (node_op_runtime_info != nullptr) {
+      desc_map[{node, i}] = output_desc_list_[index];
+    }
   }
 }
 
 int AclKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
                          const std::vector<KernelTensorPtr> &outputs,
                          const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost) {
+  auto time_0 = mindspore::GetCurrentUSec();
+
   auto node = anf_node_.lock();
   MS_EXCEPTION_IF_NULL(node);
   auto cnode = node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(cnode);
 
+  auto a0 = mindspore::GetCurrentUSec();
   auto node_op_runtime_info = node->user_data<runtime::OpRuntimeInfo>();
   // init acl runtime info
   if (node_op_runtime_info != nullptr && node_op_runtime_info->acl_runtime_info_ != nullptr &&
@@ -188,16 +200,29 @@ int AclKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vector
       node_op_runtime_info->acl_runtime_info_->SetOutputNames(AclUtils::GetOpOutputAnchorNames(node));
     }
   }
+  auto a1 = mindspore::GetCurrentUSec();
+  MsProfile::StatTime("wyc resize stage 0: ", a1 - a0);
 
   // Update input size list & input desc list
   auto ret = UpdateInput(node, node_op_runtime_info);
   if (ret != 0) {
     return ret;
   }
+  auto a2 = mindspore::GetCurrentUSec();
+  MsProfile::StatTime("wyc resize stage 1: ", a2 - a1);
+
   // Resize & Update output size list
   AscendKernelMod::UpdateOutputSizeList();
+  auto a3 = mindspore::GetCurrentUSec();
+  MsProfile::StatTime("wyc resize stage 2: ", a3 - a2);
+
   // Update Output desc list
   UpdateOutput(node, node_op_runtime_info);
+  auto a4 = mindspore::GetCurrentUSec();
+  MsProfile::StatTime("wyc resize stage 3: ", a4 - a3);
+
+  auto time_1 = mindspore::GetCurrentUSec();
+  MsProfile::StatTime("AclKernelMod::Resize: ", time_1 - time_0);
 
   return 0;
 }
@@ -240,6 +265,7 @@ void AclKernelMod::ProcessAttribute(const std::shared_ptr<AclOpDesc> &op_desc_pt
 
 bool AclKernelMod::Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &,
                           const std::vector<AddressPtr> &outputs, void *stream_ptr) {
+  auto time_0 = mindspore::GetCurrentUSec();
   if (stream_ptr == nullptr) {
     MS_LOG(ERROR) << "stream_ptr should not be nullptr.";
     return false;
@@ -261,7 +287,7 @@ bool AclKernelMod::Launch(const std::vector<AddressPtr> &inputs, const std::vect
 
   auto op_desc_ptr = std::make_shared<AclOpDesc>(op_type_, node);
   MS_EXCEPTION_IF_NULL(op_desc_ptr);
-  op_desc_ptr->AddTensorDesc(input_desc_list_, output_desc_list_);
+  op_desc_ptr->AddTensorDesc(input_desc_list_, output_desc_list_, input_names, output_names);
   op_desc_ptr->AddDataBuf(inputs, input_size_list_, outputs, output_size_list_, input_names, output_names);
   ProcessAttribute(op_desc_ptr, input_names);
   op_desc_ptr->ClearNullTensor();
@@ -292,17 +318,22 @@ bool AclKernelMod::Launch(const std::vector<AddressPtr> &inputs, const std::vect
                   << node->fullname_with_scope();
     return false;
   }
+  auto acl_time_0 = mindspore::GetCurrentUSec();
   bool ret = aclopCompileAndExecute(const_cast<char *>(op_type_.c_str()), op_desc_ptr->input_tensor_desc().size(),
                                     op_desc_ptr->input_tensor_desc().data(), op_desc_ptr->input_tensor_data().data(),
                                     op_desc_ptr->output_tensor_desc().size(), op_desc_ptr->output_tensor_desc().data(),
                                     op_desc_ptr->output_tensor_data().data(), op_desc_ptr->acl_attr(), ACL_ENGINE_SYS,
                                     ACL_COMPILE_SYS, nullptr, stream_ptr);
+  auto acl_time_1 = mindspore::GetCurrentUSec();
+  MsProfile::StatTime("aclopCompileAndExecute time: ", acl_time_1 - acl_time_0);
   if (ret != ACL_SUCCESS) {
     MS_LOG(ERROR) << "Acl compile and execute failed, node:" << node->fullname_with_scope();
     return false;
   }
 
   MS_LOG(DEBUG) << "Success launch of node: " << node->fullname_with_scope();
+  auto time_1 = mindspore::GetCurrentUSec();
+  MsProfile::StatTime("AclKernelMod::Launch: ", time_1 - time_0);
   return true;
 }
 

@@ -30,6 +30,7 @@
 #include "runtime/pynative/op_executor.h"
 #include "runtime/graph_scheduler/actor/actor_common.h"
 #include "kernel/common_utils.h"
+#include "utils/profile.h"
 #ifndef ENABLE_SECURITY
 #include "profiler/device/profiling.h"
 using mindspore::profiler::ProfilerManager;
@@ -580,7 +581,10 @@ void LaunchKernelsDynamic(const KernelGraphPtr &graph, const device::DeviceConte
     runtime::DeviceAddressUtils::UpdateDeviceAddressForInplaceNode(graph);
     runtime::DeviceAddressUtils::UpdateDeviceAddressForRefNode(graph);
 
+    auto resize_time_0 = mindspore::GetCurrentUSec();
     ResizeNodeInput(node);
+    auto resize_time_1 = mindspore::GetCurrentUSec();
+    MsProfile::StatTime("Resize time: ", resize_time_1 - resize_time_0);
     UpdateKernelWorkspace(node);
 
     runtime::DeviceAddressUtils::CreateKernelWorkspaceDeviceAddress(device_context, graph);
@@ -591,9 +595,12 @@ void LaunchKernelsDynamic(const KernelGraphPtr &graph, const device::DeviceConte
     }
     auto outputs = CreateKernelOutputAddress(runtime_info);
     const size_t stream_id = AnfAlgo::GetStreamId(node);
+    auto launch_time_0 = mindspore::GetCurrentUSec();
     if (!device_context->kernel_executor_->LaunchKernel(node, inputs, workspaces, outputs, stream_id)) {
       MS_LOG(EXCEPTION) << "Launch kernel failed, name:" << node->fullname_with_scope();
     }
+    auto launch_time_1 = mindspore::GetCurrentUSec();
+    MsProfile::StatTime("Launch time: ", launch_time_1 - launch_time_0);
 
     if (is_dynamic_shape) {
       kernel::UpdateNodeShape(node);
