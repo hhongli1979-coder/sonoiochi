@@ -35,6 +35,7 @@ OpParameter *PopulateAddOpParameter(const BaseOperatorPtr &base_operator) {
   auto iter = kOpNameWithPrimitiveType.find(name);
   if (iter == kOpNameWithPrimitiveType.end()) {
     MS_LOG(ERROR) << "Can not find ParameterPtrGen : " << name;
+    free(op_parameter_ptr);
     return nullptr;
   }
   op_parameter_ptr->op_parameter_.type_ = iter->second;
