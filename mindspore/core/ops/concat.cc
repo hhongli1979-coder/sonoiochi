@@ -29,9 +29,11 @@ abstract::ShapePtr ConcatInferShape(const PrimitivePtr &primitive, const std::ve
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
   const int64_t kOneNum = 1;
-  auto elements = input_args[0]->isa<abstract::AbstractTuple>()
-                    ? input_args[0]->cast<abstract::AbstractTuplePtr>()->elements()
-                    : input_args[0]->cast<abstract::AbstractListPtr>()->elements();
+  auto elements =
+    input_args[0]->isa<abstract::AbstractTensor>()
+      ? input_args
+      : (input_args[0]->isa<abstract::AbstractTuple>() ? input_args[0]->cast<abstract::AbstractTuplePtr>()->elements()
+                                                       : input_args[0]->cast<abstract::AbstractListPtr>()->elements());
   (void)CheckAndConvertUtils::CheckInteger("concat element num", SizeToLong(elements.size()), kGreaterEqual, kOneNum,
                                            prim_name);
   (void)primitive->AddAttr("N", MakeValue(SizeToLong(elements.size())));
