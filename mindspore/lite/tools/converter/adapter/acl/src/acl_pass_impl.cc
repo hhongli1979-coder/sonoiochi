@@ -305,7 +305,11 @@ STATUS AclPassImpl::ConvertGraphToOm(const FuncGraphPtr &func_graph, Buffer *om_
   // call interface of cloud
   ModelConverter model_converter;
   model_converter.set_options(options_);
+#ifdef ENABLE_CLOUD_FUSION_INFERENCE
+  *om_data = model_converter.LoadMindIRSingle(func_graph);
+#else
   *om_data = model_converter.LoadMindIR(func_graph);
+#endif
   if (om_data->Data() == nullptr || om_data->DataSize() == 0) {
     MS_LOG(ERROR) << "Model converter load mindir failed.";
     return lite::RET_ERROR;
