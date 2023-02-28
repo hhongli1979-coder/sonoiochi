@@ -79,7 +79,7 @@ TEST_F(TestHWTBEJsonCreator, DISABLED_test_tbe_single_common) {
   EXPECT_EQ(tbe_json_creator_select->GetJsonHash(), 12207851473833394607U)
     << "Error json is:" << kernel_json << ", for expected json, see file: tbe_single_common_select.json";
   EXPECT_TRUE(tbe_json_creator_build->GenJson(relu1, &kernel_json));
-  EXPECT_EQ(tbe_json_creator_build->GetJsonHash(), 2389029245513168162U)
+  EXPECT_EQ(tbe_json_creator_build->GetJsonHash(), 16421169242879893427U)
     << "Error json is:" << kernel_json << ", for expected json, see file: tbe_single_common_build.json";
 }
 
@@ -122,7 +122,7 @@ TEST_F(TestHWTBEJsonCreator, DISABLED_test_tbe_single_conv2d_backprop_filter) {
     << "Error json is:" << kernel_json
     << ", for expected json, see file: tbe_single_conv2d_backprop_filter_select.json";
   EXPECT_TRUE(tbe_json_creator_build->GenJson(conv2d_backprop_filter, &kernel_json));
-  EXPECT_EQ(tbe_json_creator_build->GetJsonHash(), 6097606936200506174U)
+  EXPECT_EQ(tbe_json_creator_build->GetJsonHash(), 5689978013186943992U)
     << "Error json is:" << kernel_json
     << ", for expected json, see file: tbe_single_conv2d_backprop_filter_build.json";
 }
@@ -180,7 +180,7 @@ TEST_F(TestHWTBEJsonCreator, DISABLED_test_tbe_single_dynamic_rnn) {
   EXPECT_EQ(tbe_json_creator_select->GetJsonHash(), 16143536111232395651U)
     << "Error json is:" << kernel_json << ", for expected json, see file: tbe_single_dynamic_rnn_select.json";
   EXPECT_TRUE(tbe_json_creator_build->GenJson(dynamic_rnn, &kernel_json));
-  EXPECT_EQ(tbe_json_creator_build->GetJsonHash(), 14916511955212123861U)
+  EXPECT_EQ(tbe_json_creator_build->GetJsonHash(), 14129897137867186805U)
     << "Error json is:" << kernel_json << ", for expected json, see file: tbe_single_dynamic_rnn_build.json";
 }
 
@@ -233,7 +233,7 @@ TEST_F(TestHWTBEJsonCreator, DISABLED_test_tbe_single_layer_norm) {
   EXPECT_EQ(tbe_json_creator_select->GetJsonHash(), 1161191001728520611U)
     << "Error json is:" << kernel_json << ", for expected json, see file: tbe_single_layer_norm_select.json";
   EXPECT_TRUE(tbe_json_creator_build->GenJson(layer_norm, &kernel_json));
-  EXPECT_EQ(tbe_json_creator_build->GetJsonHash(), 2848618249728529296U)
+  EXPECT_EQ(tbe_json_creator_build->GetJsonHash(), 16857239637259424247U)
     << "Error json is:" << kernel_json << ", for expected json, see file: tbe_single_layer_norm_build.json";
 }
 
