@@ -125,6 +125,9 @@ class MetaServerNode : public NodeBase {
   // Try to transition the state of cluster to be initialized.
   bool TransitionToInitialized();
 
+  // For each computing graph node, port range shoud be assigned by meta server node for rpc servers to bind.
+  void AssignPortRange();
+
   // Recover metadata from the configuration if recovery is enabled.
   bool Recovery();
 
@@ -150,6 +153,9 @@ class MetaServerNode : public NodeBase {
 
   // Stores the registered compute graph nodes.
   std::map<std::string, std::shared_ptr<NodeInfo>> nodes_;
+
+  // Stores compute graph nodes' port range.
+  std::unordered_map<std::string, PortRange> nodes_port_range_;
 
   mutable std::shared_mutex nodes_mutex_;
 
