@@ -362,14 +362,53 @@ void BroadenArgs(const AbstractBasePtrList &args_abs_list, AbstractBasePtrList *
                        });
 }
 
+AbstractBasePtrList BaseFuncGraphEvaluator::NormalizeArgs_(const AbstractBasePtrList &args_abs_list) {
+  auto args = NormalizeArgs(args_abs_list);
+  if (this->func_ignore_value()) {
+    auto joined_args = JoinArgs(args);
+    if (!joined_args.empty()) {
+      MS_LOG(DEBUG) << this << "_" << ToString() << "ctx: "
+                    << "\t\t\t old args: " << mindspore::ToString(args_abs_list)
+                    << "\t\t\t Joined:" << mindspore::ToString(joined_args);
+
+      return joined_args;
+    }
+  }
+  MS_LOG(DEBUG) << this << "_" << ToString() << "ctx: "
+                << "\t\t\t old args: " << mindspore::ToString(args_abs_list)
+                << "\t\t\t Joined:" << mindspore::ToString(args);
+  return args;
+}
+
+AbstractBasePtrList BaseFuncGraphEvaluator::JoinArgs(const AbstractBasePtrList &args_abs_list) {
+  AbstractBasePtrList joined_args;
+  if (trace_.empty() || args_abs_list.size() != trace_.back().size()) {
+    return joined_args;
+  }
+  auto &last_args_abs_list = trace_.back();
+  // The args may be not joinable (AbstractScalar join with AbstractTensor), just ignore that case.
+  try {
+    MS_LOG_TRY_CATCH_SCOPE;
+    joined_args = abstract::AbstractJoin(args_abs_list, last_args_abs_list);
+  } catch (const std::exception &e) {
+    MS_LOG(DEBUG) << "Cannot join, args1: " << ::mindspore::ToString(args_abs_list)
+                  << ", args2: " << ::mindspore::ToString(last_args_abs_list);
+    joined_args.clear();
+  }
+  return joined_args;
+}
+
 AbstractBasePtrList FuncGraphEvaluator::NormalizeArgs(const AbstractBasePtrList &args_abs_list) const {
   MS_EXCEPTION_IF_NULL(func_graph_);
   if (func_graph_->has_flag(FUNC_GRAPH_FLAG_IGNORE_VALUE)) {
     AbstractBasePtrList broadened_list;
     auto broaden_scalar = !func_graph_->has_flag(FUNC_GRAPH_FLAG_VMAP_TRANSFORMED);
     BroadenArgs(args_abs_list, &broadened_list, broaden_scalar);
-    MS_LOG(DEBUG) << func_graph_->ToString() << ", original: " << mindspore::ToString(args_abs_list)
-                  << ", broadened: " << mindspore::ToString(broadened_list);
+    MS_LOG(DEBUG) << this->ToString() << "_" << this << " " << func_graph_->ToString() << "_" << func_graph_.get()
+                  << ", original: " << mindspore::ToString(args_abs_list)
+                  << ", broadened: " << mindspore::ToString(broadened_list) << ", trace size: " << trace_.size()
+                  << " parent_ctx: " << parent_context().get() << "  " << parent_context()->ToString();
+
     return broadened_list;
   }
   return args_abs_list;
@@ -379,6 +418,18 @@ AbstractBasePtrList FuncGraphEvaluator::BroadenUndeterminedArgs(const AbstractBa
                                                                 const AnalysisEnginePtr &engine) {
   MS_EXCEPTION_IF_NULL(func_graph_);
   if (func_graph_->has_flag(FUNC_GRAPH_FLAG_IGNORE_VALUE)) {
+    this->SetFuncFLageIgnoreValue(true);
+    if (this->trace_.size() && args_abs_list.size()) {
+      auto joined_args = JoinArgs(args_abs_list);
+      if (joined_args.size()) {
+        MS_LOG(DEBUG) << this->ToString() << "_" << this << " " << func_graph_->ToString() << "_" << func_graph_.get()
+                      << ", original: " << mindspore::ToString(args_abs_list)
+                      << ", Joined: " << mindspore::ToString(joined_args);
+        this->trace_.push_back(joined_args);
+        return joined_args;
+      }
+    }
+    this->trace_.push_back(args_abs_list);
     return args_abs_list;
   }
   // Set ignore flag for mutlithread eval.
@@ -386,13 +437,26 @@ AbstractBasePtrList FuncGraphEvaluator::BroadenUndeterminedArgs(const AbstractBa
   // Set ignore flag for recursive eval.
   if (func_graph_->has_flag(kFuncGraphFlagUndetermined)) {
     func_graph_->set_flag(FUNC_GRAPH_FLAG_IGNORE_VALUE, true);
+    this->SetFuncFLageIgnoreValue(true);
     MS_LOG(DEBUG) << "Set " << func_graph_->ToString() << " with IGNORE_VALUES flag in recursive eval.";
   }
   if (func_graph_->has_flag(FUNC_GRAPH_FLAG_IGNORE_VALUE)) {
     auto normalized_args_spec_list = NormalizeArgs(args_abs_list);
     MS_LOG(DEBUG) << "Normalized args " << mindspore::ToString(normalized_args_spec_list);
+    if (this->trace_.size() && normalized_args_spec_list.size()) {
+      auto joined_args = JoinArgs(normalized_args_spec_list);
+      if (joined_args.size()) {
+        MS_LOG(DEBUG) << this->ToString() << "_" << this << " " << func_graph_->ToString() << "_" << func_graph_.get()
+                      << ", original: " << mindspore::ToString(normalized_args_spec_list)
+                      << ", Joined: " << mindspore::ToString(joined_args);
+        this->trace_.push_back(joined_args);
+        return joined_args;
+      }
+    }
+    this->trace_.push_back(normalized_args_spec_list);
     return normalized_args_spec_list;
   }
+  this->trace_.push_back(args_abs_list);
   return args_abs_list;
 }
 

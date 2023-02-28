@@ -1032,11 +1032,11 @@ void ExecEvaluator(EvaluatorPtr eval, AnalysisEnginePtr engine, ConfigPtrList ar
     // Acquire GIL for eval to callback python.
     EvalResultPtr result;
     {
-      MS_LOG(DEBUG) << std::this_thread::get_id() << " begin.";
+      MS_LOG(DEBUG) << eval->ToString() << "_" << AnalysisSchedule::thread_id() << " begin.";
       py::gil_scoped_acquire py_guard;
       result = eval->Run(engine, args_conf_list, out_conf);
     }
-    MS_LOG(DEBUG) << std::this_thread::get_id() << " end.";
+    MS_LOG(DEBUG) << eval->ToString() << "_" << AnalysisSchedule::thread_id() << " end.";
     MS_EXCEPTION_IF_NULL(result);
     MS_EXCEPTION_IF_NULL(result->abstract());
 
@@ -1044,6 +1044,7 @@ void ExecEvaluator(EvaluatorPtr eval, AnalysisEnginePtr engine, ConfigPtrList ar
     AnalysisResultCacheMgr::GetInstance().CheckSwitchValueJoinable(out_conf, result->abstract());
     // Broaden the result of switch(c,t,f)()
     auto broaden_abstract = result->abstract()->Broaden();
+    AnalysisResultCacheMgr::GetInstance().SetSwitchValue(out_conf, broaden_abstract);
     // Notify the thread of waiting for branch value and the main thread to continue.
     async_result_branch->set_result(broaden_abstract);
     async_result_main->set_result(broaden_abstract);
@@ -1051,7 +1052,8 @@ void ExecEvaluator(EvaluatorPtr eval, AnalysisEnginePtr engine, ConfigPtrList ar
                   << " asyncResult address = " << async_result_branch.get()
                   << " value = " << async_result_branch->TryGetResult()->ToString();
   } catch (const std::exception &ex) {
-    MS_LOG(INFO) << "Eval node: " << out_conf->node()->ToString() << "  " << eval->ToString() << " threw exception.";
+    MS_LOG(ERROR) << GetInferThread() << "Eval node: " << out_conf->node()->ToString() << "  " << eval->ToString()
+                  << " threw exception: " << ex.what();
     AnalysisSchedule::GetInstance().HandleException(ex);
   }
   trace::ClearTraceStack();
@@ -1111,7 +1113,7 @@ void BuildPossibleSpecs(const AbstractBasePtr &first_result,
   std::size_t len = branch_async_abstract_list.size();
 
   for (size_t i = 0; i < len; ++i) {
-    auto result = branch_async_abstract_list[i]->TryGetResult();
+    auto result = branch_async_abstract_list[i]->GetResult();
     if (result) {
       out_specs->push_back(result);
     } else {
@@ -1143,7 +1145,7 @@ EvalResultPtr AnalysisEngine::ExecuteMultipleEvaluatorsMultiThread(const std::ve
   MS_EXCEPTION_IF_NULL(out_conf);
   MS_EXCEPTION_IF_NULL(out_conf->node());
   // Release GIL for C++
-  MS_LOG(DEBUG) << std::this_thread::get_id() << " begin.";
+  MS_LOG(DEBUG) << out_conf->func_graph()->ToString() << "_" << std::this_thread::get_id() << " begin.";
   py::gil_scoped_release infer_gil_release;
 
   // Only one thread to run
@@ -1198,11 +1200,12 @@ EvalResultPtr AnalysisEngine::ExecuteMultipleEvaluatorsMultiThread(const std::ve
   AbstractBasePtrList out_specs;
   size_t len = evaluators.size();
   if (NeedWaitForBranches(first_result)) {
+    MS_LOG(DEBUG) << GetInferThread() << " BuildPossibleSpecs.";
     BuildPossibleSpecs(first_result, async_result_branches, &out_specs);
   } else {
     for (size_t i = 0; i < len; ++i) {
       // Not wait to get the result of branch.
-      auto result = async_result_branches[i]->TryGetResult();
+      auto result = async_result_branches[i]->GetResult();
       if (result) {
         MS_LOG(DEBUG) << "#" << i << ": " << GetInferThread() << " async get " << evaluators[i]->ToString()
                       << ", result: " << result->ToString() << ", args: " << args_conf_list;
@@ -1211,13 +1214,10 @@ EvalResultPtr AnalysisEngine::ExecuteMultipleEvaluatorsMultiThread(const std::ve
     }
   }
 
-  MS_LOG(DEBUG) << std::this_thread::get_id() << " finish.";
-  const auto &processed_result = ProcessEvalResults(out_specs, out_conf->node());
-  if (processed_result != nullptr) {
-    // This is the final switch()() value.
-    AnalysisResultCacheMgr::GetInstance().SetSwitchValue(out_conf, processed_result->abstract());
-  }
-  return processed_result;
+  MS_LOG(DEBUG) << GetInferThread() << " finish.";
+  auto join_result = ProcessEvalResults(out_specs, out_conf->node());
+  MS_LOG(DEBUG) << GetInferThread() << "join finish.";
+  return join_result;
 }
 
 EvalResultPtr AnalysisEngine::ExecuteMultipleEvaluators(const std::vector<EvaluatorPtr> &evaluators,
@@ -1319,6 +1319,19 @@ AbstractBasePtr ToAbstract(const ValuePtr &value, const AnalysisContextPtr &cont
   }
   if (value->isa<FuncGraph>()) {
     auto func_graph = value->cast<FuncGraphPtr>();
+
+    // The evaluator should be the same where before block and body block call head graph.
+    if (func_graph->has_flag(GRAPH_FLAG_IS_WHILE_HEADER)) {
+      auto ctx = context->FindOwnOrParentContext(func_graph->parent().get());
+      MS_LOG(DEBUG) << func_graph.get() << "_func: " << func_graph->ToString()
+                    << " ignore: " << func_graph->has_flag(FUNC_GRAPH_FLAG_IGNORE_VALUE)
+                    << "\t\t\t p_func: " << func_graph->parent().get()
+                    << (func_graph->parent() ? func_graph->parent()->ToString() : "Null")
+                    << "\t\t\t ctx: " << context.get() << "_" << context->ToString() << "\t\t\t p_ctx: " << ctx.get()
+                    << "_" << ctx->ToString();
+      return MakeAbstractClosure(func_graph, ctx, nullptr);
+    }
+
     return MakeAbstractClosure(func_graph, context, anf_node);
   }
   if (value->isa<MetaFuncGraph>()) {
