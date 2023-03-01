@@ -33,6 +33,7 @@ from mindspore.ops.primitive import _primexpr
 from mindspore.ops.composite.multitype_ops import _constexpr_utils as const_utils
 from mindspore.ops.operations._inner_ops import DynamicBroadcastGradientArgs, IsSubClass, DynamicBroadcastTo
 from mindspore.ops.operations import array_ops as A
+from mindspore.ops.operations import _InOperator
 
 shape_op = P.Shape()
 dyn_shape_op = P.TensorShape()
@@ -1184,6 +1185,16 @@ def get_bprop_less(self):
 @bprop_getters.register(P.LessEqual)
 def get_bprop_less_equal(self):
     """Grad definition for `LessEqual` operation."""
+
+    def bprop(x, y, out, dout):
+        return zeros_like(x), zeros_like(y)
+
+    return bprop
+
+
+@bprop_getters.register(_InOperator)
+def get_bprop_in(self):
+    """Grad definition for `InOperator` operation."""
 
     def bprop(x, y, out, dout):
         return zeros_like(x), zeros_like(y)
