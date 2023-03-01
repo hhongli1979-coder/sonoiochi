@@ -101,6 +101,7 @@ def test_approxmiate_equal_different_shape():
         x1 = np.random.rand(8, 6, 5, 4, 3, 2, 1).astype(np.float32)
         x2 = np.random.rand(7, 6, 5, 4, 3, 2, 1).astype(np.float32)
         approx_equal.change_xy(Tensor(x1), Tensor(x2))
+        _pynative_executor.sync()
 
 
 @pytest.mark.level0
@@ -137,6 +138,7 @@ def test_approxmiate_equal_max_rank():
         x2 = np.random.rand(2, 2, 2, 2, 2, 2, 2, 2, 2,
                             2, 2, 2).astype(np.float32)
         approx_equal.change_xy(Tensor(x1), Tensor(x2))
+        _pynative_executor.sync()
 
 
 @pytest.mark.level0
