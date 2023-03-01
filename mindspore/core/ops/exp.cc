@@ -78,14 +78,18 @@ TypePtr ExpInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr
     MS_EXCEPTION_IF_NULL(item);
   }
   std::map<std::string, TypePtr> types;
-  (void)types.emplace("x", input_args[0]->BuildType());
+  auto x_type = input_args[0]->BuildType();
+  (void)types.emplace("x", x_type);
   std::set<TypePtr> valid_params_types = {kTensorType};
   if (!input_args[0]->isa<abstract::AbstractTensor>()) {
     MS_EXCEPTION(TypeError) << "For '" << prim->name() << "', the input x only support tensor!";
   }
   (void)CheckAndConvertUtils::CheckSubClass("x_type", input_args[0]->BuildType(), valid_params_types, prim->name());
   (void)CheckAndConvertUtils::CheckTensorTypeSame(types, common_valid_types_with_complex_and_bool, prim->name());
-  return input_args[0]->BuildType();
+  if (x_type->typeid() == kFloat64 || x_type->typeid() == kComplex64 || x_type->typeid() == kComplex128) {
+    return x_type;
+  }
+  return std::make_shared<TensorType>(kFloat32);
 }
 
 ValuePtr ExpInferValue(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
