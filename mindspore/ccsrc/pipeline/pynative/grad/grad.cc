@@ -507,7 +507,7 @@ void GradExecutor::InitResourceAndDfBuilder(const InputArgsInfoPtr &input_args_i
       // We need wait construct bprop task of outer top cell finish, if main thread run quickly, when it execute gradnet
       // and clear async_executor queue, bprop task of outer top cell may not finish, it will cause not found cnode
       // error.
-      {
+      if (PyGILState_Check() != 0) {
         py::gil_scoped_release gil_release;
         async_executor_->Wait();
       }
@@ -917,7 +917,7 @@ void GradExecutor::GradNetInner(const prim::GradOperationPtr &grad, const py::ob
   if (!already_run_top_cell->need_compile_graph()) {
     MS_LOG(DEBUG) << "No need compile graph";
     // If no need compile, we can clear construct bprop queue.
-    {
+    if (PyGILState_Check() != 0) {
       py::gil_scoped_release gil_release;
       async_executor_->Clear();
     }
@@ -926,7 +926,7 @@ void GradExecutor::GradNetInner(const prim::GradOperationPtr &grad, const py::ob
     return;
   }
   MS_LOG(DEBUG) << "Need compile graph";
-  {
+  if (PyGILState_Check() != 0) {
     py::gil_scoped_release gil_release;
     async_executor_->Wait();
   }
@@ -1219,8 +1219,13 @@ py::object GradExecutor::RunGradGraph() {
 
   const auto &backend = MsContext::GetInstance()->backend_policy();
   MS_LOG(DEBUG) << "Eval run " << backend;
+  // Async clear resource
+  auto ad_cell = top_cell()->auto_grad_cell_ptr();
+  MS_EXCEPTION_IF_NULL(ad_cell);
+  const auto fn = [ad_cell]() { ad_cell->Clear(); };
+  auto task = std::make_shared<BpropTask>(fn);
+  async_executor_->Push(task);
   grad_is_running_ = true;
-  top_cell()->set_auto_grad_cell_ptr(nullptr);
   // In custom bprop, when running bprop function, top_input_args_info_ will be changed.
   // So, here copy and restore after running finished.
   auto top_input_args_info = top_input_args_info_;
@@ -1232,6 +1237,10 @@ py::object GradExecutor::RunGradGraph() {
   auto out_abs = cur_run_bprop_graph->output()->abstract();
   MakeNestedCnode(top_input_args_info_->has_custom_bprop, top_input_args_info_->input_arg_value_vec,
                   cur_run_bprop_graph, out_value);
+  if (PyGILState_Check() != 0) {
+    py::gil_scoped_release gil_release;
+    async_executor_->Wait();
+  }
   return BaseRefToPyData(out_value, out_abs);
 }
 
@@ -1747,7 +1756,6 @@ void GradExecutor::UpdateForwardTensorInfoInBpropGraph(const std::string &op_inf
   TensorValueToTensor(v, &op_output_tensors);
   // Save all tensors info of current op
   top_cell()->set_opinfo_with_tensor_id(op_info, op_output_tensors);
-
   // First run top cell
   const auto &pre_top_cell = GetAlreadyRunTopCell(top_cell()->already_run_cell_id());
   if (pre_top_cell == nullptr) {

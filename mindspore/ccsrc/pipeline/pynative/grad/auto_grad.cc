@@ -368,6 +368,15 @@ AnfNodePtr VariableAdjoint::RealDout() {
   return accumulate_dout;
 }
 
+void VariableAdjoint::ClearDeviceMemory() {
+  for (auto &bprop_input : bprop_inputs_) {
+    auto value = bprop_input.lock();
+    if (value != nullptr) {
+      ClearDeviceAddress(value);
+    }
+  }
+}
+
 AutoGradCellImpl::AutoGradCellImpl(const AnfNodePtrList &cell_inputs, const std::vector<ValuePtr> &input_param_values,
                                    const AbstractBasePtrList &abs_list, size_t op_num_in_bprop_graph)
     : ad_param_(std::make_shared<AdParam>()), cell_inputs_(cell_inputs), op_num_in_bprop_graph_(op_num_in_bprop_graph) {
@@ -779,6 +788,7 @@ CNodePtr AutoGradCellImpl::ConstructBpropGraphInput(const GradParamPtr &grad_par
   std::vector<AnfNodePtr> node_list;
   (void)node_list.emplace_back(grad_param->cnode->input(0));
   if (grad_param->grad_by_value || is_custom_prim) {
+    ValueWeakPtrList bprop_inputs;
     for (size_t i = 0; i < grad_param->op_args.size(); ++i) {
       auto node = grad_param->cnode->input(i + 1);
       if (node->isa<Parameter>()) {
@@ -795,11 +805,13 @@ CNodePtr AutoGradCellImpl::ConstructBpropGraphInput(const GradParamPtr &grad_par
       // Node abstract obj may free, so v node abstract will be not correct
       v_node->set_abstract(node->abstract()->Clone());
       (void)node_list.emplace_back(v_node);
+      (void)bprop_inputs.emplace_back(grad_param->op_args[i]);
     }
     // Set out
     auto out_node = NewValueNode(grad_param->out);
     out_node->set_abstract(grad_param->cnode->abstract());
     (void)node_list.emplace_back(out_node);
+    (void)bprop_inputs.emplace_back(grad_param->out);
   } else {
     // Input is a Parameter or cnode, not a value node
     BuildKNodeListFromPrimalCNode(grad_param->cnode, grad_param->op_args, &node_list);
@@ -1275,6 +1287,9 @@ void AutoGradCellImpl::BackPropagate() {
     const auto &variable = iter->second;
     if (!variable->is_need_propagate() || !variable->is_need_grad()) {
       MS_LOG(DEBUG) << "No need grad";
+      // If the variable need not grad, we need to clear device address of input tensor which may hold by built cnode
+      // manually.
+      variable->ClearDeviceMemory();
       continue;
     }
     if (variable->is_fake_bprop()) {
