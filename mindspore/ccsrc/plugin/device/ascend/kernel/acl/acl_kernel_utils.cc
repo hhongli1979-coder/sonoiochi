@@ -124,6 +124,10 @@ void AclOpDesc::ClearResource() {
       output_data = nullptr;
     }
   }
+  input_tensor_desc_.clear();
+  output_tensor_desc_.clear();
+  input_tensor_data_.clear();
+  output_tensor_data_.clear();
 }
 
 void AclOpDesc::Init(const std::string &op_type) {
