@@ -285,12 +285,15 @@ bool AclKernelMod::Launch(const std::vector<AddressPtr> &inputs, const std::vect
       ? node_op_runtime_info->acl_runtime_info_->output_names()
       : AclUtils::GetOpOutputAnchorNames(node);
 
-  auto op_desc_ptr = std::make_shared<AclOpDesc>(op_type_, node);
-  MS_EXCEPTION_IF_NULL(op_desc_ptr);
-  op_desc_ptr->AddTensorDesc(input_desc_list_, output_desc_list_, input_names, output_names);
-  op_desc_ptr->AddDataBuf(inputs, input_size_list_, outputs, output_size_list_, input_names, output_names);
-  ProcessAttribute(op_desc_ptr, input_names);
-  op_desc_ptr->ClearNullTensor();
+  if (acl_op_desc_ == nullptr) {
+    acl_op_desc_ = std::make_shared<AclOpDesc>(node);
+  }
+  MS_EXCEPTION_IF_NULL(acl_op_desc_);
+  acl_op_desc_->Init(op_type_);
+  acl_op_desc_->AddTensorDesc(input_desc_list_, output_desc_list_, input_names, output_names);
+  acl_op_desc_->AddDataBuf(inputs, input_size_list_, outputs, output_size_list_, input_names, output_names);
+  ProcessAttribute(acl_op_desc_, input_names);
+  acl_op_desc_->ClearNullTensor();
 
   // cppcheck-suppress unreadVariable
   auto lock = device::KernelRuntime::LockRuntime(stream_ptr);

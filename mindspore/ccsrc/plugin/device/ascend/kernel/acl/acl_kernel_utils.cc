@@ -86,18 +86,16 @@ static const std::map<std::string, std::vector<int>> kOutputOrders = {
   {prim::kPrimApplyFtrl->name(), {0, -1, -1}}};
 }  // namespace
 
-AclOpDesc::AclOpDesc(const std::string &op_type, const AnfNodePtr &anf_node_ptr) {
-  op_type_ = op_type;
+AclOpDesc::AclOpDesc(const AnfNodePtr &anf_node_ptr) {
   acl_attr_ = aclopCreateAttr();
-  auto ret = aclrtMallocHost(&attr_to_input_, kMaxAttrToInputSize);
-  if (ret != ACL_SUCCESS) {
-    MS_LOG(WARNING) << "Malloc acl attr memory failed! error info:" << ret;
-  }
   anf_node_ = anf_node_ptr;
 }
 
-AclOpDesc::~AclOpDesc() {
-  aclopDestroyAttr(acl_attr_);
+void AclOpDesc::ClearResource() {
+  if (acl_attr_ != nullptr) {
+    aclopDestroyAttr(acl_attr_);
+    acl_attr_ = nullptr;
+  }
   if (attr_to_input_ != nullptr) {
     aclrtFreeHost(attr_to_input_);
     attr_to_input_ = nullptr;
@@ -105,19 +103,37 @@ AclOpDesc::~AclOpDesc() {
   for (auto *input_desc : input_tensor_desc_) {
     if (input_desc != nullptr) {
       aclDestroyTensorDesc(input_desc);
+      input_desc = nullptr;
     }
   }
   for (auto *output_desc : output_tensor_desc_) {
     if (output_desc != nullptr) {
       aclDestroyTensorDesc(output_desc);
+      output_desc = nullptr;
     }
   }
   for (auto *input_data : input_tensor_data_) {
-    aclDestroyDataBuffer(input_data);
+    if (input_data != nullptr) {
+      aclDestroyDataBuffer(input_data);
+      input_data = nullptr;
+    }
   }
   for (auto *output_data : output_tensor_data_) {
-    aclDestroyDataBuffer(output_data);
+    if (output_data != nullptr) {
+      aclDestroyDataBuffer(output_data);
+      output_data = nullptr;
+    }
   }
+}
+
+void AclOpDesc::Init(const std::string &op_type) {
+  ClearResource();
+  op_type_ = op_type;
+  acl_attr_ = aclopCreateAttr();
+}
+
+AclOpDesc::~AclOpDesc() {
+  ClearResource();
 }
 
 template <typename T>
@@ -420,6 +436,12 @@ void AclOpDesc::AddConstDescAndBuf(const T &val, const TypeId type, const std::s
   std::vector<int> value_list_int;
   std::vector<int64_t> value_list_long;
   TypeId new_type = type;
+  if (attr_to_input_ == nullptr) {
+    auto ret_info = aclrtMallocHost(&attr_to_input_, kMaxAttrToInputSize);
+    if (ret_info != ACL_SUCCESS) {
+      MS_LOG(EXCEPTION) << "Malloc acl attr memory failed! error info:" << ret_info;
+    }
+  }
   void *current_addr = static_cast<void *>(static_cast<int *>(attr_to_input_) + attr_data_offset_ / sizeof(int));
   if constexpr (is_vector<T>) {
     if constexpr (is_vector<typename T::value_type>) {

@@ -48,9 +48,9 @@ typedef enum { SET_ACL_ATTR, SET_ACL_INPUT } ProcessAttrMode;
 
 class AclOpDesc {
  public:
-  AclOpDesc(const std::string &op_type, const AnfNodePtr &anf_node_ptr);
+  AclOpDesc(const AnfNodePtr &anf_node_ptr);
   ~AclOpDesc();
-
+  void Init(const std::string &op_type);
   void AddTensorDesc(const std::vector<GeTensorDescPtr> &inputs, const std::vector<GeTensorDescPtr> &outputs,
                      const std::vector<std::string> &input_names, const std::vector<std::string> &output_names);
   void AddDataBuf(const std::vector<AddressPtr> &inputs, const std::vector<size_t> &input_size_list,
@@ -83,6 +83,7 @@ class AclOpDesc {
   void ListListToListInt(const std::vector<std::vector<int64_t>> &value_list, std::vector<int64_t> *array_list);
   aclError AclSetAttrListListInt(const std::string &attr_name, const std::vector<std::vector<int64_t>> &value_list);
   aclError AclSetAttrListString(const std::string &attr_name, const std::vector<std::string> &value_list);
+  void ClearResource();
 
   template <typename T>
   void CallFunc(const T &val, const TypeId type, const std::string &attr_name, const ProcessAttrMode &mode);
@@ -104,6 +105,7 @@ class AclOpDesc {
   std::vector<aclDataBuffer *> input_tensor_data_{};
   std::vector<aclDataBuffer *> output_tensor_data_{};
 };
+using AclOpDescPtr = std::shared_ptr<AclOpDesc>;
 
 class AclUtils {
  public:

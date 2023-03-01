@@ -27,8 +27,8 @@ namespace mindspore {
 namespace kernel {
 class AclKernelMod : public AscendKernelMod {
  public:
-  AclKernelMod() = default;
-  explicit AclKernelMod(const AnfNodePtr &anf_node_ptr) : AscendKernelMod(anf_node_ptr) {}
+  AclKernelMod() : acl_op_desc_(nullptr) {}
+  explicit AclKernelMod(const AnfNodePtr &anf_node_ptr) : AscendKernelMod(anf_node_ptr), acl_op_desc_(nullptr) {}
   ~AclKernelMod() = default;
 
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
@@ -58,6 +58,7 @@ class AclKernelMod : public AscendKernelMod {
   std::vector<GeTensorDescPtr> output_desc_list_{};
   std::string op_type_{};
   bool is_dynamic_{false};
+  AclOpDescPtr acl_op_desc_;
 };
 
 using AclKernelModPtr = std::shared_ptr<AclKernelMod>;
