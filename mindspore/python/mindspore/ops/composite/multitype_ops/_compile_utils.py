@@ -15,6 +15,9 @@
 
 """constexpr util"""
 from __future__ import absolute_import
+import os
+from enum import IntEnum
+
 
 from mindspore.ops.composite.multitype_ops import _constexpr_utils as const_utils
 from mindspore.ops import functional as F
@@ -22,7 +25,7 @@ from mindspore.ops import operations as P
 from mindspore.ops.composite import base
 from mindspore.ops._primitive_cache import _get_cache_prim
 from mindspore.ops.operations._inner_ops import TensorCopySlices, SliceGetItem, \
-    TopTypeof, issubclass_, IsParameter
+    TopTypeof, issubclass_, IsParameter, GetitemTensorIndexInfo, SetitemTensorIndexInfo
 from mindspore.common import dtype as mstype
 from mindspore.common._register_for_tensor import tensor_operator_registry
 from mindspore.common import Tensor, CSRTensor, COOTensor
@@ -35,6 +38,8 @@ stack = P.Stack(axis=-1)
 copy_slice = TensorCopySlices()
 toptypeof = TopTypeof()
 is_parameter = IsParameter()
+getitem_tesnor_index_info = GetitemTensorIndexInfo(const_utils.is_ascend())
+setitem_tesnor_index_info = SetitemTensorIndexInfo(const_utils.is_ascend())
 
 
 def strided_slice(data, begin_strides, end_strides, step_strides, begin_mask=0, end_mask=0, ellipsis_mask=0,
@@ -45,8 +50,92 @@ def strided_slice(data, begin_strides, end_strides, step_strides, begin_mask=0, 
     return strided_slice_(data, begin_strides, end_strides, step_strides)
 
 
+class ValueTransferType(IntEnum):
+    """Transfer op types of handling tensor getitem/setitem"""
+    TensorScatterUpdate = 0
+    NumberToTensor = 1
+    SequenceToTensor = 2
+    ExpandDims = 3
+    BroadCast = 4
+    Cast = 5
+    Reshape = 6
+    ReshapeToSourceShape = 7
+    Select = 8
+    ByPass = 9
+    ReSetItem = 10
+    Fill = 11
+    UpdateByCastValue = 12
+    UpdateByValue = 13
+    Gather = 14
+    StridedSlice = 15
+    StridedSliceWithMask = 16
+    GatherND = 17
+    CopySlice = 18
+    SetItemByBool = 19
+
+
+def data_update(transfer_types, args, data, new_index, special_for_parameters=None, value=None):
+    """
+    We finally generate a new tensor when handling tensor getitem/setitem
+    by transfer data and value with index.
+    """
+    for transfer_type, arg in zip(transfer_types, args):
+        if transfer_type == ValueTransferType.ByPass:
+            return data
+        if transfer_type == ValueTransferType.StridedSliceWithMask:
+            stride_info, mask_index = arg[0], arg[1]
+            return strided_slice(data, stride_info[0], stride_info[1], stride_info[2],
+                                 mask_index[0], mask_index[1], 0, 0, mask_index[2])
+        if transfer_type == ValueTransferType.GatherND:
+            return F.gather_nd(data, new_index)
+        if transfer_type == ValueTransferType.TensorScatterUpdate:
+            if special_for_parameters and is_parameter(data):
+                return F.scatter_nd_update(data, new_index, value)
+            return F.tensor_scatter_update(data, new_index, value)
+        if transfer_type == ValueTransferType.Select:
+            return F.select(new_index, value, data)
+        if transfer_type == ValueTransferType.SetItemByBool:
+            return tensor_setitem_by_bool(data, new_index, value)
+        if transfer_type == ValueTransferType.Reshape:
+            data = F.reshape(data, arg)
+        elif transfer_type == ValueTransferType.Gather:
+            data = F.gather(data, new_index, 0)
+        elif transfer_type == ValueTransferType.ExpandDims:
+            data = F.expand_dims(data, 0)
+        else:
+            print(transfer_type)
+    return data
+
+
+def value_update(transfer_types, args, data, pre_index, value):
+    """Transfer value before set value to tensor when handling tensor setitem"""
+    for transfer_type, arg in zip(transfer_types, args):
+        if transfer_type == ValueTransferType.ByPass:
+            continue
+        elif transfer_type == ValueTransferType.NumberToTensor:
+            value = Tensor(value)
+        elif transfer_type == ValueTransferType.SequenceToTensor:
+            value = _generate_updates_from_sequence(
+                data, pre_index, value, arg)
+        elif transfer_type == ValueTransferType.ExpandDims:
+            value = F.expand_dims(value, arg)
+        elif transfer_type == ValueTransferType.BroadCast:
+            value = _broadcast(arg, value.astype(F.dtype(data)))
+        elif transfer_type == ValueTransferType.Cast:
+            value = F.cast(value, F.dtype(data))
+        elif transfer_type == ValueTransferType.Reshape:
+            value = F.reshape(value, arg)
+        else:
+            print(transfer_types)
+    return value
+
+
 def _tensor_getitem(self, index):
     """Handle tensor getitem"""
+    if os.environ.get("FAST_INDEX") == "1":
+        new_index, tensor_update_types, tensor_update_args = getitem_tesnor_index_info(
+            self, index)
+        return data_update(tensor_update_types, tensor_update_args, self, new_index)
     if isinstance(index, Tensor):
         return tensor_index_by_tensor(self, index)
     if isinstance(index, list):
@@ -69,6 +158,18 @@ def _tensor_getitem(self, index):
 
 def _tensor_setitem(self, index, value):
     """Handle tensor setitem"""
+    if os.environ.get("FAST_INDEX") == "1":
+        setitem_info = setitem_tesnor_index_info(self, index, value)
+        new_index = setitem_info[0]
+        v_transfer_types = setitem_info[1]
+        v_transfer_args = setitem_info[2]
+        data_update_types = setitem_info[3]
+        data_update_args = setitem_info[4]
+        parameter = setitem_info[5]
+        value = value_update(
+            v_transfer_types, v_transfer_args, self, index, value)
+        return data_update(data_update_types, data_update_args, self, new_index, parameter, value)
+
     if not isinstance(value, (int, float, bool, list, tuple, Tensor)):
         raise ValueError(f"only support numbers, Tensor, tuple, list as value,"
                          f"but got {value} with type {type(value)}.")
