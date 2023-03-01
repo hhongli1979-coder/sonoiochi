@@ -39,7 +39,7 @@
 #include "coder/utils/dir_utils.h"
 
 namespace mindspore::lite::micro {
-const char micro_model_define_source[] = R"RAW(
+const char micro_model_define_source_multi[] = R"RAW(
 typedef struct {
   void *runtime_buffer;
   bool train_mode;  // true: train mode, false: eval mode
@@ -291,6 +291,9 @@ int Generator::CodeStaticContent() {
 
 int Generator::CodeCommonModelFile() {
   // model header file
+  if (config_->target() == kCortex_M) {
+    return RET_OK;
+  }
   std::string hfile = net_src_file_path_ + "model.h";
   std::ofstream hofs(hfile);
   MS_CHECK_TRUE(!hofs.bad(), "filed to open file");
@@ -306,7 +309,7 @@ int Generator::CodeCommonModelFile() {
     hofs << set_workspace_state;
     hofs << calc_workspace_state;
   }
-  hofs << micro_model_define_source;
+  hofs << micro_model_define_source_multi;
   if (config_->target() == kCortex_M) {
     hofs << "  ModelSetWorkspace set_work_space;\n"
          << "  ModelCalcWorkspaceSize calc_work_space;\n";
@@ -350,6 +353,9 @@ int Generator::CodeCommonModelFile() {
 }
 
 int Generator::CodeModelHandleHFile() {
+  if (config_->target() == kCortex_M) {
+    return RET_OK;
+  }
   std::string handle_file = net_include_file_path_ + "model_handle.h";
   std::ofstream ofs(handle_file);
   MS_CHECK_TRUE(!ofs.bad(), "failed to open file");
@@ -366,7 +372,12 @@ int Generator::CodeModelHandleHFile() {
 }
 
 int Generator::CodeMSModelImplement() {
-  std::string cfile = model_dir_ + net_model_cfile_;
+  std::string cfile;
+  if (config_->target() == kCortex_M) {
+    cfile = net_src_file_path_ + "model.c";
+  } else {
+    cfile = model_dir_ + net_model_cfile_;
+  }
   std::ofstream ofs(cfile);
   MS_CHECK_TRUE(!ofs.bad(), "failed to open file");
   MS_LOG(INFO) << "write " << cfile;
@@ -374,37 +385,48 @@ int Generator::CodeMSModelImplement() {
   ofs << "#include \"src/tensor.h\"\n";
   ofs << "#include \"src/context.h\"\n";
   ofs << "#include \"c_api/model_c.h\"\n";
-  ofs << "#include \"src/model.h\"\n";
-  ofs << "#include \"src/model" << ctx_->GetCurModelIndex() << "/" << net_inc_hfile_ << "\"\n";
+
   if (config_->target() != kCortex_M) {
+    ofs << "#include \"src/model.h\"\n";
+    ofs << "#include \"src/model" << ctx_->GetCurModelIndex() << "/" << net_inc_hfile_ << "\"\n";
     ofs << "#include \"src/allocator.h\"\n";
+    ofs << "#include \"src/model" << ctx_->GetCurModelIndex() << "/" << net_weight_hfile_ << "\"\n\n";
+  } else {
+    ofs << "#include \"net.h\"\n";
+    ofs << "#include \"weight.h\"\n\n";
   }
   if (config_->support_parallel()) {
     ofs << "#include \"" << kThreadWrapper << "\"\n";
   }
-  ofs << "#include \"src/model" << ctx_->GetCurModelIndex() << "/" << net_weight_hfile_ << "\"\n\n";
-
-  ofs << "MSStatus MSModelBuild" << ctx_->GetCurModelIndex() << "(MSModelHandle model, const void *model_data,\n"
-      << "                       size_t data_size, const MSContextHandle model_context);\n";
-  ofs << "MSStatus MSModelPredict" << ctx_->GetCurModelIndex()
-      << "(MSModelHandle model, const MSTensorHandleArray inputs,\n"
-      << "                         MSTensorHandleArray *output,\n"
-      << "                         const MSKernelCallBackC before,\n"
-      << "                         const MSKernelCallBackC after);\n";
-  ofs << "static MicroModel gModel" << ctx_->GetCurModelIndex() << " = {.runtime_buffer = NULL,\n"
-      << "                             .train_mode = false,\n"
-      << "                             .inputs = {0, NULL},\n"
-      << "                             .outputs = {0, NULL},\n"
-      << "                             .build = MSModelBuild" << ctx_->GetCurModelIndex() << ",\n"
-      << "                             .predict = MSModelPredict" << ctx_->GetCurModelIndex() << ",\n"
-      << "                             .free_resource = FreeResource" << ctx_->GetCurModelIndex() << "};\n";
-  ofs << "MSModelHandle model" << ctx_->GetCurModelIndex() << " = &gModel" << ctx_->GetCurModelIndex() << ";\n\n";
+  if (config_->target() != kCortex_M) {
+    ofs << "MSStatus MSModelBuild" << ctx_->GetCurModelIndex() << "(MSModelHandle model, const void *model_data,\n"
+        << "                       size_t data_size, const MSContextHandle model_context);\n";
+    ofs << "MSStatus MSModelPredict" << ctx_->GetCurModelIndex()
+        << "(MSModelHandle model, const MSTensorHandleArray inputs,\n"
+        << "                         MSTensorHandleArray *output,\n"
+        << "                         const MSKernelCallBackC before,\n"
+        << "                         const MSKernelCallBackC after);\n";
+    ofs << "static MicroModel gModel" << ctx_->GetCurModelIndex() << " = {.runtime_buffer = NULL,\n"
+        << "                             .train_mode = false,\n"
+        << "                             .inputs = {0, NULL},\n"
+        << "                             .outputs = {0, NULL},\n"
+        << "                             .build = MSModelBuild" << ctx_->GetCurModelIndex() << ",\n"
+        << "                             .predict = MSModelPredict" << ctx_->GetCurModelIndex() << ",\n"
+        << "                             .free_resource = FreeResource" << ctx_->GetCurModelIndex() << "};\n";
+    ofs << "MSModelHandle model" << ctx_->GetCurModelIndex() << " = &gModel" << ctx_->GetCurModelIndex() << ";\n\n";
+  } else {
+    CodeMSTensorHandleArrayDestroyState(ofs, *config_);
+  }
 
   CodeMSModelCreate(ofs, ctx_, *config_);
-  CodeMSModelBuild(ofs, ctx_->GetCurModelIndex(), *config_);
+
   if (config_->target() == kCortex_M) {
+    CodeMSModelBuildCortex(ofs, *config_);
     CodeMSModelCalcWorkspaceSize(ofs, ctx_, *config_);
     CodeMSModelSetWorkspace(ofs, ctx_, *config_);
+    ofs << model_runtime_other_source;
+  } else {
+    CodeMSModelBuild(ofs, ctx_->GetCurModelIndex(), *config_);
   }
   if (config_->code_mode() == CodeMode::Train) {
     CodeMSModelRunStep(ofs, ctx_);
@@ -413,24 +435,41 @@ int Generator::CodeMSModelImplement() {
   } else {
     CodeMSModelPredict(ofs, ctx_, *config_);
   }
+  if (config_->target() == kCortex_M) {
+    CodeMSModelDestory(ofs, config_);
+  }
   return RET_OK;
 }
 
 int Generator::CodeWeightFile() {
   // weight header file
-  std::string hfile = model_dir_ + net_weight_hfile_;
+  std::string hfile;
+  if (config_->target() == kCortex_M) {
+    hfile = net_src_file_path_ + net_weight_hfile_;
+  } else {
+    hfile = model_dir_ + net_weight_hfile_;
+  }
   std::ofstream hofs(hfile);
   MS_CHECK_TRUE(!hofs.bad(), "filed to open file");
   MS_LOG(INFO) << "write " << hfile;
   CodeWeightFileHeader(hofs, ctx_);
 
   // weight source file
-  std::string cfile = model_dir_ + net_weight_cfile_;
+  std::string cfile;
+  if (config_->target() == kCortex_M) {
+    cfile = net_src_file_path_ + "weight.c";
+  } else {
+    cfile = model_dir_ + net_weight_cfile_;
+  }
   std::ofstream cofs(cfile);
   MS_CHECK_TRUE(!cofs.bad(), "filed to open file");
   MS_LOG(INFO) << "write " << cfile;
   cofs << g_hwLicense;
-  cofs << "#include \"src/model" << ctx_->GetCurModelIndex() << "/" << net_weight_hfile_ << "\"\n";
+  if (config_->target() == kCortex_M) {
+    cofs << "#include \"" << net_weight_hfile_ << "\"\n\n";
+  } else {
+    cofs << "#include \"src/model" << ctx_->GetCurModelIndex() << "/" << net_weight_hfile_ << "\"\n";
+  }
   cofs << "#include <stdio.h>\n\n";
   cofs << "int  " << gThreadNum << " = 1; \n";
   std::vector<Tensor *> inputs = ctx_->graph_inputs();
@@ -478,9 +517,14 @@ void Generator::CodeCommonNetH(std::ofstream &ofs) {
 }
 
 void Generator::CodeCommonNetC(std::ofstream &ofs) {
-  ofs << g_hwLicense << "\n"
-      << "#include \"src/model" << ctx_->GetCurModelIndex() << "/" << net_weight_hfile_ << "\"\n"  //
-      << "#include \"src/model" << ctx_->GetCurModelIndex() << "/" << net_inc_hfile_ << "\"\n\n";
+  ofs << g_hwLicense << "\n";
+  if (config_->target() == kCortex_M) {
+    ofs << "#include \"" << net_weight_hfile_ << "\"\n"
+        << "#include \"" << net_inc_hfile_ << "\"\n\n";
+  } else {
+    ofs << "#include \"src/model" << ctx_->GetCurModelIndex() << "/" << net_weight_hfile_ << "\"\n"
+        << "#include \"src/model" << ctx_->GetCurModelIndex() << "/" << net_inc_hfile_ << "\"\n\n";
+  }
   if (config_->support_parallel()) {
     ofs << "#include \"" << kThreadWrapper << "\"\n\n";
   }

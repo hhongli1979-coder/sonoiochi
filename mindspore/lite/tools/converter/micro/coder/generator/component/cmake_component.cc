@@ -21,7 +21,9 @@
 namespace mindspore::lite::micro {
 void CodeCMakeNetLibrary(std::ofstream &ofs, const std::unique_ptr<CoderContext> &ctx, const Configurator *config) {
   ofs << "include_directories(${CMAKE_CURRENT_SOURCE_DIR}/../include/)\n";
-  ofs << "include_directories(${CMAKE_CURRENT_SOURCE_DIR}/../)\n";
+  if (config->target() != kCortex_M) {
+    ofs << "include_directories(${CMAKE_CURRENT_SOURCE_DIR}/../)\n";
+  }
   if (config->target() == kCortex_M) {
     ofs << "include_directories(${OP_HEADER_PATH}/CMSIS/NN/Include)\n"
         << "include_directories(${OP_HEADER_PATH}/CMSIS/DSP/Include)\n"
@@ -31,10 +33,17 @@ void CodeCMakeNetLibrary(std::ofstream &ofs, const std::unique_ptr<CoderContext>
   for (const std::string &c_file : ctx->c_files()) {
     ofs << "    " << c_file << ".o\n";
   }
-  for (int i = 0; i <= ctx->GetCurModelIndex(); ++i) {
-    ofs << "    weight" << i << ".c.o\n"
-        << "    net" << i << ".c.o\n"
-        << "    model" << i << ".c.o\n";
+  if (config->target() != kCortex_M) {
+    for (int i = 0; i <= ctx->GetCurModelIndex(); ++i) {
+      ofs << "    weight" << i << ".c.o\n"
+          << "    net" << i << ".c.o\n"
+          << "    model" << i << ".c.o\n";
+    }
+  } else {
+    ofs << "    weight"
+        << ".c.o\n"
+        << "    net"
+        << ".c.o\n";
   }
   ofs << "    model.c.o\n"
       << "    context.c.o\n"
