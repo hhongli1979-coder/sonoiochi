@@ -108,11 +108,27 @@ bool QuantStrategy::CanOpFullQuantized(const FuncGraphManagerPtr &manager, const
 
   bool is_data_type_fp32 = type_id == kNumberTypeFloat32;
   if (!is_data_type_fp32) {
-    MS_LOG(WARNING) << " type:" << type << " node name is " << cnode->fullname_with_scope() << ", type_id " << type_id
-                    << " is not float32 and will not be quantified.";
+    MS_LOG(ERROR) << " type:" << type << " node name is " << cnode->fullname_with_scope() << ", type_id " << type_id
+                  << " is not float32 and will not be quantified.";
+    // TODO true & false is reverse
+    if (opt::CheckPrimitiveType(cnode, prim::kPrimMatMulFusion) || opt::CheckPrimitiveType(cnode, prim::kPrimMatMul)) {
+      auto input = cnode->input(kWeightIndex + kPrimOffset);
+      if (input->isa<CNode>()) {
+        MS_LOG(ERROR) << cnode->fullname_with_scope() << " both activation.";
+        return false;
+      } else {
+        auto node_map = manager->node_users();
+        auto node_user = node_map[input];
+        if (node_user.size() > 1) {
+          MS_LOG(ERROR) << input->fullname_with_scope() << " is shared.";
+          return false;
+        }
+      }
+      ConvertCNodeFp16ToFp32(cnode);
+      return true;
+    }
     return false;
   }
-
   // Check Activation
   if (!support_activation.empty() && opt::CheckPrimitiveType(cnode, prim::kPrimActivation)) {
     auto value_ptr = GetValueNode<PrimitivePtr>(cnode->input(0))->GetAttr(ops::kActivationType);
@@ -123,23 +139,6 @@ bool QuantStrategy::CanOpFullQuantized(const FuncGraphManagerPtr &manager, const
     if (support_activation.find(activation) == support_activation.end()) {
       return false;
     }
-  }
-
-  // TODO true & false is reverse
-  if (opt::CheckPrimitiveType(cnode, prim::kPrimMatMulFusion) || opt::CheckPrimitiveType(cnode, prim::kPrimMatMul)) {
-    auto input = cnode->input(kWeightIndex + kPrimOffset);
-    if (input->isa<CNode>()) {
-      MS_LOG(ERROR) << cnode->fullname_with_scope() << " both activation.";
-      return false;
-    } else {
-      auto node_map = manager->node_users();
-      auto node_user = node_map[input];
-      if (node_user.size() > 1) {
-        MS_LOG(ERROR) << input->fullname_with_scope() << " is shared.";
-        return false;
-      }
-    }
-    return false;
   }
 
   static const std::set<PrimitivePtr> check_channel_ops = {prim::kPrimConv2DFusion, prim::kPrimConv2dTransposeFusion};
@@ -161,6 +160,7 @@ bool QuantStrategy::CanOpFullQuantized(const FuncGraphManagerPtr &manager, const
       return false;
     }
   }
+
   return true;
 }
 

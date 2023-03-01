@@ -29,6 +29,7 @@
 #include "tools/common/tensor_util.h"
 #include "tools/converter/quantizer/fse_decoder.h"
 #include "ops/fse_decode.h"
+#include "ir/dtype.h"
 
 namespace mindspore::lite::quant {
 namespace {
@@ -788,9 +789,15 @@ int InsertQuantNodeManager::InsertAscendDeQuantNode(const FuncGraphPtr &func_gra
     u64_deq_scale |= *uint32_deq_scale;
     deq_scales[i] = u64_deq_scale;
   }
+  auto dtype = kNumberTypeFloat32;
+  if (cnode->HasAttr("origin_type")) {
+    auto value = cnode->GetAttr("origin_type");
+    dtype = static_cast<TypeId>(opt::CastToInt(value).front());
+  }
   auto prim_c = std::make_shared<ops::QuantDTypeCast>();
   CHECK_NULL_RETURN(prim_c);
-  prim_c->Init(kNumberTypeInt32, kNumberTypeFloat32);
+
+  prim_c->Init(kNumberTypeInt32, dtype);
   auto prim = prim_c->GetPrim();
   auto quant_dtype_cast_primitive = NewValueNode(prim);
   std::vector<AnfNodePtr> op_inputs;
@@ -809,7 +816,7 @@ int InsertQuantNodeManager::InsertAscendDeQuantNode(const FuncGraphPtr &func_gra
   if (cnode->abstract() != nullptr) {
     auto abstract = cnode->abstract()->Clone();
     quant_cast_cnode->set_abstract(abstract);
-    if (quant::UpdateDataType(quant_cast_cnode, kNumberTypeFloat32) != RET_OK) {
+    if (quant::UpdateDataType(quant_cast_cnode, dtype) != RET_OK) {
       MS_LOG(ERROR) << "UpdateDataType failed, cnode name: " << quant_cast_cnode->fullname_with_scope();
       return RET_ERROR;
     }

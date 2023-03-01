@@ -91,13 +91,7 @@ STATUS MatMulFusionMapper::QuantMapper(const CNodePtr &cnode) {
   }
 
   ops::MatMul mat_mul;
-  PrimitiveCPtr dst_prim = nullptr;
-  //  if (shape_vector.size() == DIMENSION_2D) {
-  //    dst_prim = std::make_shared<acl::MatMulV2>();
-  //  } else {
-  dst_prim = std::make_shared<acl::BatchMatMulV2>();
-  //  };
-
+  auto dst_prim = std::make_shared<acl::BatchMatMulV2>();
   auto transpose_a = src_prim->GetAttr(mindspore::ops::kTransposeA);
   auto transpose_b = src_prim->GetAttr(mindspore::ops::kTransposeB);
 
@@ -114,15 +108,9 @@ STATUS MatMulFusionMapper::QuantMapper(const CNodePtr &cnode) {
       quant::GetParameterAndTensor(cnode->input(2), &param_node, &tensor_info);
       auto transfer_shape = {tensor_info->shape_c()[1], tensor_info->shape_c()[0]};
       tensor_info->set_shape(transfer_shape);
-      MS_LOG(ERROR) << "===========" << cnode->input(2)->fullname_with_scope() << " shape is " << tensor_info->shape_c()
-                    << "=========";
       auto abstract = param_node->abstract();
       abstract->set_shape(std::make_shared<abstract::Shape>(transfer_shape));
     }
-  }
-  if (MoveAttrMap(cnode, dst_prim) != RET_OK) {
-    MS_LOG(ERROR) << "MatMulFusion mapper failed.";
-    return RET_ERROR;
   }
   value_node->set_value(dst_prim);
   return RET_OK;
