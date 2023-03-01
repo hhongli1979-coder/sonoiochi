@@ -91,6 +91,8 @@ class DataDumper {
   std::map<std::string, std::shared_ptr<RuntimeInfo>> runtime_info_map_;
   std::map<uint32_t, uint32_t> end_graph_info_map_;
   bool is_op_debug_;
+  void *proto_dev_mem_ = nullptr;
+  void *proto_size_dev_mem_ = nullptr;
 };
 }  // namespace ascend
 }  // namespace device

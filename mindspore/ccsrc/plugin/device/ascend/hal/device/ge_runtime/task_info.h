@@ -20,8 +20,10 @@
 #include <memory>
 #include <string>
 #include <vector>
+#include <map>
 #include "external/graph/types.h"
 #include "hccl/hccl_types.h"
+#include "ir/tensor.h"
 
 namespace mindspore::ge::model_runner {
 enum TaskInfoType {

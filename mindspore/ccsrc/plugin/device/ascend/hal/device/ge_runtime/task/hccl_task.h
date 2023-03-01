@@ -57,6 +57,9 @@ class HcclTask : public TaskRepeater<HcclTaskInfo> {
   // map<key: model pointer, value: map<key: primary stream id, value: vector<secondary stream pointer>>>
   static std::map<rtModel_t, std::map<uint32_t, std::vector<std::weak_ptr<StreamGuard>>>> model_stream_mapping_;
   static std::mutex model_stream_mapping_mutex_;
+
+  void *proto_dev_mem_ = nullptr;
+  void *proto_size_dev_mem_ = nullptr;
 };
 
 class HcclTask::StreamGuard {
