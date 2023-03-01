@@ -25,6 +25,15 @@
 #include "include/c_api/model_c.h"
 
 namespace mindspore::lite::micro {
+const char micro_model_define_source[] = R"RAW(
+typedef struct {
+  void *runtime_buffer;
+  bool train_mode;  // true: train mode, false: eval mode
+  MSTensorHandleArray inputs;
+  MSTensorHandleArray outputs;
+} MicroModel;
+)RAW";
+
 const char handle_array_destroy_state[] = R"RAW(
 void MSTensorHandleArrayDestroy(MSTensorHandleArray inputs);
 )RAW";
@@ -119,8 +128,7 @@ void CodeMSModelCalcWorkspaceSize(std::ofstream &ofs, const std::unique_ptr<Code
     for (size_t i = 0; i < outputs.size(); ++i) {
       ofs << "  shape_size += " << outputs[i]->shape().size() << " * sizeof(int64_t);\n";
     }
-    ofs << "  return UP_ROUND(GetBufferSize" << ctx->GetCurModelIndex()
-        << "(),4) + UP_ROUND(WEIGHT_BUF_SIZE,4) + shape_size + "
+    ofs << "  return UP_ROUND(GetBufferSize(),4) + UP_ROUND(WEIGHT_BUF_SIZE,4) + shape_size + "
         << "(UP_ROUND(sizeof(MicroTensor),4) + UP_ROUND(sizeof(MicroTensor *),4)) * "
         << (ctx->graph_inputs().size() + ctx->graph_outputs().size()) << ";\n}\n";
   } else {
@@ -182,11 +190,13 @@ void CodeMSModelSetWorkspace(std::ofstream &ofs, const std::unique_ptr<CoderCont
           << "    buffer_size = UP_ROUND(buffer_size,4);\n";
     }
     ofs << "  }\n";
-    ofs << "  if (buffer_size > workspace_size) {\n"
-        << "    micro_model->runtime_buffer = NULL;\n"
-        << "    SetBuffer" << ctx->GetCurModelIndex() << "(NULL);\n"
-        << "    return;\n"
-        << "  }\n";
+    ofs << R"RAW(
+  if (buffer_size > workspace_size) {
+    micro_model->runtime_buffer = NULL;
+    SetBuffer(NULL);
+    return;
+  }
+)RAW";
     auto array_tostring = [&ofs](Tensor *tensor, const std::string &prefix, size_t index) {
       ofs << kAlignedString << prefix << "_tensors[" << index << "]->type = " << EnumNameMSDataType(tensor->data_type())
           << ";\n";
@@ -289,7 +299,7 @@ void CodeMSModelCreate(std::ofstream &ofs, const std::unique_ptr<CoderContext> &
     ofs << "#define GRAPH_INPUTS_SIZE " << ctx->graph_inputs().size() << "\n";
     ofs << "#define GRAPH_OUTPUTS_SIZE " << ctx->graph_outputs().size() << "\n";
     ofs << "#define WEIGHT_BUF_SIZE " << ctx->weight_buffer_size() << "\n";
-    ofs << "MSModelHandle MSModelCreate" << ctx->GetCurModelIndex() << "() {\n";
+    ofs << "MSModelHandle MSModelCreate() {\n";
     ofs << "  static MicroModel model;\n";
     ofs << "  model.runtime_buffer = NULL;\n";
     ofs << "  model.inputs.handle_num = GRAPH_INPUTS_SIZE;\n";
@@ -320,6 +330,36 @@ void CodeMSModelBuildCommon(std::ofstream &ofs, const Configurator &config) {
 )RAW";
 }
 
+void CodeMSModelBuildCortex(std::ofstream &ofs, const Configurator &config) {
+  ofs
+    << "MSStatus MSModelBuild(MSModelHandle model, const void *model_data, size_t data_size, MSModelType model_type,\n"
+       "                      const MSContextHandle model_context) {\n"
+       "  if (model_type != kMSModelTypeMindIR) {\n"
+       "    return kMSStatusLiteNotSupport;\n"
+       "  }\n"
+       "  if (model == NULL) {\n"
+       "    return kMSStatusLiteParamInvalid;\n"
+       "  }\n"
+       "  if (((MicroModel *)model)->runtime_buffer == NULL) {\n"
+       "    return kMSStatusLiteMemoryFailed;\n"
+       "  }\n";
+  ofs << "  int ret = RET_OK;\n";
+  ofs << "  ret = Init(NULL, 0);\n";
+  if (config.support_parallel()) {
+    ofs << "  MicroContext *micro_context = (MicroContext *)model_context;\n"
+           "  if (micro_context == NULL) {\n"
+           "      return kMSStatusLiteNullptr;"
+           "  }\n"
+           "  ret = CreateThreadPool(micro_context->thread_num_);\n"
+           "  if(ret != RET_OK) {\n"
+           "     return ret;\n"
+           "  }\n"
+           "  ret = SetCoreAffinity(micro_context->affinity_mode);\n";
+  }
+  ofs << "  return ret;\n";
+  ofs << "}\n";
+}
+
 void CodeMSModelBuild(std::ofstream &ofs, const int model_index, const Configurator &config) {
   ofs << "MSStatus MSModelBuild" << model_index
       << "(MSModelHandle model, const void *model_data, size_t data_size,\n"
@@ -334,11 +374,7 @@ void CodeMSModelBuild(std::ofstream &ofs, const int model_index, const Configura
          "  if (ret != kMSStatusSuccess) {\n"
          "    return ret;\n"
          "  }\n";
-  if (config.target() != kCortex_M) {
-    ofs << "  ret = Init" << model_index << "((void*)model_data, data_size);\n";
-  } else {
-    ofs << "  ret = Init" << model_index << "(NULL, 0);\n";
-  }
+  ofs << "  ret = Init" << model_index << "((void*)model_data, data_size);\n";
   if (config.support_parallel()) {
     ofs << "  MicroContext *micro_context = (MicroContext *)model_context;\n"
            "  if (micro_context == NULL) {\n"
@@ -405,10 +441,10 @@ MSStatus MSModelPredict(MSModelHandle model, const MSTensorHandleArray inputs, M
 void CodeMSModelPredict(std::ofstream &ofs, const std::unique_ptr<CoderContext> &ctx, const Configurator &config) {
   auto inputs_num = ctx->graph_inputs().size();
   auto outputs_num = ctx->graph_outputs().size();
-  ofs << "MSStatus MSModelPredict" << ctx->GetCurModelIndex()
-      << "(MSModelHandle model, const MSTensorHandleArray inputs, MSTensorHandleArray *outputs,\n"
-      << "                         const MSKernelCallBackC before, const MSKernelCallBackC after) {\n";
-  ofs << R"RAW(
+  if (config.target() == kCortex_M) {
+    ofs << R"RAW(
+MSStatus MSModelPredict(MSModelHandle model, const MSTensorHandleArray inputs, MSTensorHandleArray *outputs,
+                        const MSKernelCallBackC before, const MSKernelCallBackC after) {
   MicroModel *micro_model = (MicroModel *)model;
   if (micro_model == NULL) {
     return kMSStatusLiteNullptr;
@@ -417,45 +453,81 @@ void CodeMSModelPredict(std::ofstream &ofs, const std::unique_ptr<CoderContext> 
     return kMSStatusLiteMemoryFailed;
   }
 )RAW";
-  ofs << "  if (inputs.handle_num != " << inputs_num << ") {\n";
-  ofs << "    return kMSStatusLiteParamInvalid;\n";
-  ofs << "  }\n";
-  ofs << "  if (outputs->handle_num != " << outputs_num << ") {\n";
-  ofs << "    return kMSStatusLiteParamInvalid;\n";
-  ofs << "  }\n";
-  if (config.target() != kCortex_M) {
-    ofs << "  if (!LockBuffer(micro_model->runtime_buffer)) {\n"
-        << "    void *buffer = Malloc(GetBufferSize" << ctx->GetCurModelIndex() << "());\n"
-        << "    if (buffer == NULL) {\n"
-        << "      return kMSStatusLiteNullptr;\n"
-        << "    }\n"
-        << "    if (micro_model->runtime_buffer != buffer) {\n"
-        << "      micro_model->runtime_buffer = buffer;\n"
-        << "      int ret = SetBuffer" << ctx->GetCurModelIndex() << "(((MemBlock *)buffer)->addr);\n"
-        << "      if (ret != kMSStatusSuccess) {\n"
-        << "        return kMSStatusLiteMemoryFailed;\n"
-        << "      }\n"
-        << "    }\n"
-        << "  }\n";
+    ofs << "  if (inputs.handle_num != " << inputs_num << ") {\n";
+    ofs << "    return kMSStatusLiteParamInvalid;\n";
+    ofs << "  }\n";
+    ofs << "  if (outputs->handle_num != " << outputs_num << ") {\n";
+    ofs << "    return kMSStatusLiteParamInvalid;\n";
+    ofs << "  }\n";
+    ofs << "  const void *inputs_data_array[" << inputs_num << "];\n";
+    ofs << "  for (int i = 0; i < " << inputs_num << "; i++) {\n";
+    ofs << "    inputs_data_array[i] = ((MicroTensor *)inputs.handle_list[i])->data;\n";
+    ofs << "  }\n";
+    ofs << "  SetInputs(inputs_data_array, " << inputs_num << ");\n";
+    ofs << "\n";
+    ofs << "  Execute(micro_model->train_mode);\n";
+    ofs << "\n";
+    ofs << "  void *outputs_data_array[" << outputs_num << "];\n";
+    ofs << "  for (int i = 0; i < " << outputs_num << "; i++) {\n";
+    ofs << "    outputs_data_array[i] = MSTensorGetMutableData(outputs->handle_list[i]);\n";
+    ofs << "  }\n";
+    ofs << "  CopyOutputsData(outputs_data_array, " << outputs_num << ");\n";
+    ofs << "  return kMSStatusSuccess;\n";
+    ofs << "}\n\n";
+  } else {
+    ofs << "MSStatus MSModelPredict" << ctx->GetCurModelIndex()
+        << "(MSModelHandle model, const MSTensorHandleArray inputs, MSTensorHandleArray *outputs,\n"
+        << "                         const MSKernelCallBackC before, const MSKernelCallBackC after) {\n";
+
+    ofs << R"RAW(
+  MicroModel *micro_model = (MicroModel *)model;
+  if (micro_model == NULL) {
+    return kMSStatusLiteNullptr;
   }
-  ofs << "  const void *inputs_data_array[" << inputs_num << "];\n";
-  ofs << "  for (int i = 0; i < " << inputs_num << "; i++) {\n";
-  ofs << "    inputs_data_array[i] = ((MicroTensor *)inputs.handle_list[i])->data;\n";
-  ofs << "  }\n";
-  ofs << "  SetInputs" << ctx->GetCurModelIndex() << "(inputs_data_array, " << inputs_num << ");\n";
-  ofs << "\n";
-  ofs << "  Execute" << ctx->GetCurModelIndex() << "(micro_model->train_mode);\n";
-  ofs << "\n";
-  ofs << "  void *outputs_data_array[" << outputs_num << "];\n";
-  ofs << "  for (int i = 0; i < " << outputs_num << "; i++) {\n";
-  ofs << "    outputs_data_array[i] = MSTensorGetMutableData(outputs->handle_list[i]);\n";
-  ofs << "  }\n";
-  ofs << "  CopyOutputsData" << ctx->GetCurModelIndex() << "(outputs_data_array, " << outputs_num << ");\n";
-  if (config.target() != kCortex_M) {
-    ofs << "  UnLockBuffer(micro_model->runtime_buffer);\n";
+  if (micro_model->runtime_buffer == NULL) {
+    return kMSStatusLiteMemoryFailed;
   }
-  ofs << "  return kMSStatusSuccess;\n";
-  ofs << "}\n";
+)RAW";
+    ofs << "  if (inputs.handle_num != " << inputs_num << ") {\n";
+    ofs << "    return kMSStatusLiteParamInvalid;\n";
+    ofs << "  }\n";
+    ofs << "  if (outputs->handle_num != " << outputs_num << ") {\n";
+    ofs << "    return kMSStatusLiteParamInvalid;\n";
+    ofs << "  }\n";
+    if (config.target() != kCortex_M) {
+      ofs << "  if (!LockBuffer(micro_model->runtime_buffer)) {\n"
+          << "    void *buffer = Malloc(GetBufferSize" << ctx->GetCurModelIndex() << "());\n"
+          << "    if (buffer == NULL) {\n"
+          << "      return kMSStatusLiteNullptr;\n"
+          << "    }\n"
+          << "    if (micro_model->runtime_buffer != buffer) {\n"
+          << "      micro_model->runtime_buffer = buffer;\n"
+          << "      int ret = SetBuffer" << ctx->GetCurModelIndex() << "(((MemBlock *)buffer)->addr);\n"
+          << "      if (ret != kMSStatusSuccess) {\n"
+          << "        return kMSStatusLiteMemoryFailed;\n"
+          << "      }\n"
+          << "    }\n"
+          << "  }\n";
+    }
+    ofs << "  const void *inputs_data_array[" << inputs_num << "];\n";
+    ofs << "  for (int i = 0; i < " << inputs_num << "; i++) {\n";
+    ofs << "    inputs_data_array[i] = ((MicroTensor *)inputs.handle_list[i])->data;\n";
+    ofs << "  }\n";
+    ofs << "  SetInputs" << ctx->GetCurModelIndex() << "(inputs_data_array, " << inputs_num << ");\n";
+    ofs << "\n";
+    ofs << "  Execute" << ctx->GetCurModelIndex() << "(micro_model->train_mode);\n";
+    ofs << "\n";
+    ofs << "  void *outputs_data_array[" << outputs_num << "];\n";
+    ofs << "  for (int i = 0; i < " << outputs_num << "; i++) {\n";
+    ofs << "    outputs_data_array[i] = MSTensorGetMutableData(outputs->handle_list[i]);\n";
+    ofs << "  }\n";
+    ofs << "  CopyOutputsData" << ctx->GetCurModelIndex() << "(outputs_data_array, " << outputs_num << ");\n";
+    if (config.target() != kCortex_M) {
+      ofs << "  UnLockBuffer(micro_model->runtime_buffer);\n";
+    }
+    ofs << "  return kMSStatusSuccess;\n";
+    ofs << "}\n";
+  }
 }
 
 void CodeCopyOutputsState(std::ofstream &ofs, const int model_index) {
