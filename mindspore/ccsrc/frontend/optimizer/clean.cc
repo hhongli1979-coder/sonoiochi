@@ -916,6 +916,46 @@ class CleanAfterOptARewriter : public BaseRewriter {
     return new_dict_node;
   }
 
+  // InOperator(left, right) --> PyExecute(left in right)
+  AnfNodePtr ConvertInOperator(const CNodePtr &node) {
+    const auto &fg = node->func_graph();
+    MS_EXCEPTION_IF_NULL(fg);
+    // Local parameters values.
+    // Get left.
+    constexpr size_t keys_input_index = 1;
+    auto keys_node = node->input(keys_input_index);
+    // Get right.
+    constexpr size_t values_input_index = 2;
+    auto values_node = node->input(values_input_index);
+    // Pack the local parameters values
+    constexpr auto internal_in_left_str = "__internal_in_left__";
+    constexpr auto internal_in_right_str = "__internal_in_right__";
+    std::vector<AnfNodePtr> key_value_list{NewValueNode(prim::kPrimMakeTuple)};
+    (void)key_value_list.emplace_back(keys_node);
+    (void)key_value_list.emplace_back(values_node);
+    const auto key_value_tuple = fg->NewCNode(key_value_list);
+
+    // Pack local parameters keys.
+    const auto script_left_name = std::make_shared<StringImm>(internal_in_left_str);
+    const auto script_right_name = std::make_shared<StringImm>(internal_in_right_str);
+    std::vector<AnfNodePtr> key_value_names_list{NewValueNode(prim::kPrimMakeTuple)};
+    (void)key_value_names_list.emplace_back(NewValueNode(script_left_name));
+    (void)key_value_names_list.emplace_back(NewValueNode(script_right_name));
+    const auto key_value_name_tuple = fg->NewCNode(key_value_names_list);
+
+    // Construct Script Node
+    std::stringstream script_buffer;
+    script_buffer << internal_in_left_str << " in " << internal_in_right_str;
+    const std::string &script = script_buffer.str();
+    const auto script_str = std::make_shared<StringImm>(script);
+
+    // Build the new dict node.
+    const auto make_in_node = fg->NewCNodeInOrder(
+      {NewValueNode(prim::kPrimPyExecute), NewValueNode(script_str), key_value_name_tuple, key_value_tuple});
+    MS_LOG(DEBUG) << "Made in node: " << make_in_node->DebugString();
+    return make_in_node;
+  }
+
   using Converter = AnfNodePtr (ThisClass::*)(const CNodePtr &);
   using ConverterMap = mindspore::HashMap<PrimitivePtr, Converter, PrimitiveHasher, PrimitiveEqual>;
   static inline const ConverterMap converters_{
@@ -939,6 +979,7 @@ class CleanAfterOptARewriter : public BaseRewriter {
     {prim::kPrimDictGetItem, &ThisClass::ConvertDictGetItem},
     {prim::kPrimDictSetItem, &ThisClass::ConvertDictSetItem},
     {prim::kPrimMakeDict, &ThisClass::ConvertMakeDict},
+    {prim::kPrimInOperator, &ThisClass::ConvertInOperator},
   };
 
   AnfNodePtr NoneConvertPyExecute(const FuncGraphPtr &func_graph) {

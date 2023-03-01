@@ -19,6 +19,7 @@ from mindspore.ops.operations import _inner_ops as inner
 from mindspore.ops.composite.multitype_ops import _constexpr_utils as const_utils
 from mindspore.ops.composite.multitype_ops import _compile_utils as compile_utils
 from mindspore.ops import functional as F
+from mindspore.ops.operations import _InOperator
 from mindspore.ops.composite import base
 
 in_ = base.MultitypeFuncGraph("in", True)
@@ -179,3 +180,18 @@ def _mstype_in_tuple(x, y):
        bool, if x in y return true, x not in y return false.
    """
     return const_utils.check_in_sequence(x, y)
+
+
+@in_.register("default", "default")
+def _default_in_default(x, y):
+    """
+    Determine if a mindspore type needs to used jit fallback.
+
+    Args:
+       x: anytype
+       y: anytype
+
+    Returns:
+       bool, if x in y return true, x not in y return false.
+   """
+    return _InOperator()(x, y)
