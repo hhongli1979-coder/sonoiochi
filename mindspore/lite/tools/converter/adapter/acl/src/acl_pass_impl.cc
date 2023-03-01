@@ -693,6 +693,11 @@ STATUS AclPassImpl::ModifyGraphByCustomNode(const FuncGraphPtr &func_graph, cons
 }
 
 STATUS AclPassImpl::PreQuantization(const FuncGraphPtr &func_graph) {
+  auto ret = lite::quant::MarkOriginDataType(func_graph);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "mark origin data type failed.";
+    return ret;
+  }
   auto value = func_graph->get_attr(ops::kFormat);
   if (value == nullptr) {
     auto unify_format = std::make_shared<lite::UnifyFormatToNHWC>(fmk_type_, false, param_->export_mindir);
@@ -739,6 +744,7 @@ STATUS AclPassImpl::PreQuantization(const FuncGraphPtr &func_graph) {
 }
 
 STATUS AclPassImpl::PostQuantization(const FuncGraphPtr &func_graph) {
+  MS_LOG(ERROR) << "PostQuantization";
   if (!lite::RunOptimizerPass(func_graph, {kInferShapePass})) {
     MS_LOG(ERROR) << "Infer shape pass failed.";
     return lite::RET_ERROR;
@@ -777,6 +783,7 @@ STATUS AclPassImpl::PostQuantization(const FuncGraphPtr &func_graph) {
     if (curr_quant_type != lite::quant::QUANT_ALL) {
       continue;
     }
+    MS_LOG(ERROR) << "PostQuantization";
     lite::quant::InsertQuantNodeManager insert_node_manager;
     auto ret = insert_node_manager.InsertAscendQuantNode(func_graph, cnode);
     if (ret != RET_OK) {

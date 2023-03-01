@@ -700,6 +700,7 @@ ValueNodePtr InsertQuantNodeManager::NewFSEDecodePrimitive(int dst_type, uint64_
   MS_CHECK_TRUE_MSG(prim != nullptr, nullptr, "prim is nullptr");
   return NewValueNode(prim);
 }
+
 int InsertQuantNodeManager::InsertAscendQuantNode(const FuncGraphPtr &func_graph, const CNodePtr &cnode) {
   MS_LOG(ERROR) << "InsertAscendQuantNode " << cnode->fullname_with_scope();
   for (size_t i = 1; i < cnode->size(); i++) {
@@ -761,6 +762,7 @@ int InsertQuantNodeManager::InsertAscendQuantNode(const FuncGraphPtr &func_graph
 }
 
 int InsertQuantNodeManager::InsertAscendDeQuantNode(const FuncGraphPtr &func_graph, const CNodePtr &cnode) {
+  MS_LOG(ERROR) << cnode->fullname_with_scope() << ":" << cnode->HasAttr("origin_type");
   CHECK_NULL_RETURN(func_graph);
   CHECK_NULL_RETURN(cnode);
   auto curr_quant_param_holder = GetCNodeQuantHolder(cnode);
@@ -793,6 +795,7 @@ int InsertQuantNodeManager::InsertAscendDeQuantNode(const FuncGraphPtr &func_gra
   if (cnode->HasAttr("origin_type")) {
     auto value = cnode->GetAttr("origin_type");
     dtype = static_cast<TypeId>(opt::CastToInt(value).front());
+    MS_LOG(ERROR) << cnode->fullname_with_scope() << " origin type is " << dtype;
   }
   auto prim_c = std::make_shared<ops::QuantDTypeCast>();
   CHECK_NULL_RETURN(prim_c);

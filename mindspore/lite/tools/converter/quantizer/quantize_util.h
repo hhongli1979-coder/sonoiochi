@@ -113,5 +113,7 @@ int ConvertFp32ToFp16(const FuncGraphPtr &old_graph);
 int ConvertCNodeFp32ToFp16(const CNodePtr &cnode);
 
 int ConvertCNodeFp16ToFp32(const CNodePtr &cnode);
+
+int MarkOriginDataType(const FuncGraphPtr &func_graph);
 }  // namespace mindspore::lite::quant
 #endif  // MINDSPORE_LITE_TOOLS_CONVERTER_QUANTIZER_QUANTIZE_UTIL_H_

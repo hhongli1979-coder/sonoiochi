@@ -37,7 +37,7 @@ STATUS GatherMapper::Mapper(const CNodePtr &cnode) {
   auto axis_input = cnode->input(kNameGatherInputNum - 1);
   MS_CHECK_TRUE_MSG(axis_input != nullptr, lite::RET_ERROR, "axis_input is nullptr.");
   if (axis_input->isa<ValueNode>()) {
-    MS_LOG(ERROR) << axis_input->fullname_with_scope() << " is value node";
+    MS_LOG(INFO) << axis_input->fullname_with_scope() << " is value node";
     return lite::RET_OK;
   }
   if (!utils::isa<ParameterPtr>(axis_input)) {

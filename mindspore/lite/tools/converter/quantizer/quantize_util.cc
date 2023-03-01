@@ -558,16 +558,36 @@ int CloneFuncGraph(const FuncGraphPtr &func_graph, const std::shared_ptr<Convert
   return RET_OK;
 }
 
-int ConvertFp16ToFp32(const FuncGraphPtr &old_graph) {
-  auto cnodes = old_graph->GetOrderedCnodes();
+int MarkOriginDataType(const FuncGraphPtr &func_graph) {
+  auto cnodes = func_graph->GetOrderedCnodes();
   for (auto &cnode : cnodes) {
-    ConvertCNodeFp16ToFp32(cnode);
+    TypeId type_id = kTypeUnknown;
+    auto ret = opt::GetDataTypeFromAnfNode(cnode, &type_id);
+    if (ret != RET_OK) {
+      MS_LOG(ERROR) << "Fetch DataType from cnode failed.";
+      return ret;
+    }
+    if (type_id != kTypeUnknown) {
+      MS_LOG(ERROR) << cnode->fullname_with_scope() << " origin type is " << type_id;
+      cnode->AddAttr("origin_type", MakeValue(static_cast<int>(type_id)));
+    }
+  }
+  return RET_OK;
+}
+
+int ConvertFp16ToFp32(const FuncGraphPtr &func_graph) {
+  auto cnodes = func_graph->GetOrderedCnodes();
+  for (auto &cnode : cnodes) {
+    auto ret = ConvertCNodeFp16ToFp32(cnode);
+    if (ret != RET_OK) {
+      MS_LOG(ERROR) << cnode->fullname_with_scope() << " convert fp16 To fp32 failed.";
+      return ret;
+    }
   }
   return RET_OK;
 }
 
 int ConvertCNodeFp32ToFp16(const CNodePtr &cnode) {
-  MS_LOG(ERROR) << cnode->fullname_with_scope();
   for (size_t i = kPrimOffset; i < cnode->size(); ++i) {
     auto input = cnode->input(i);
     if (input->isa<Parameter>() && input->cast<ParameterPtr>()->has_default()) {
@@ -578,7 +598,7 @@ int ConvertCNodeFp32ToFp16(const CNodePtr &cnode) {
       CHECK_NULL_RETURN(tensor_info);
       CHECK_NULL_RETURN(param_node);
       if (tensor_info->data_type() == kNumberTypeFloat32) {
-        MS_LOG(ERROR) << "convert " << input->fullname_with_scope() << " from fp16 to fp32.";
+        MS_LOG(INFO) << "convert " << input->fullname_with_scope() << " from fp16 to fp32.";
         auto data = static_cast<float *>(tensor_info->data_c());
         std::vector<float16> fp16_data(tensor_info->DataSize());
         for (size_t j = 0; j < tensor_info->DataSize(); j++) {
@@ -590,12 +610,7 @@ int ConvertCNodeFp32ToFp16(const CNodePtr &cnode) {
         param_node->set_abstract(tensor_ptr->ToAbstract());
       }
     } else if (input->isa<ValueNode>()) {
-      MS_LOG(ERROR) << cnode->fullname_with_scope() << " ValueNode.";
-      //        FetchDataFromValueNode
       auto value_node = input->cast<ValueNodePtr>();
-      //        CHECK_NULL_RETURN(value_node)
-      //        auto value = value_node->value();
-      //        auto prim = GetValueNode<PrimitivePtr>(cnode->input(0));
       DataInfo data_info;
       auto ret = FetchDataFromValueNode(cnode, i, converter::kFmkTypeMs, false, &data_info, false);
       if (ret != RET_OK) {
@@ -630,9 +645,8 @@ int ConvertCNodeFp32ToFp16(const CNodePtr &cnode) {
   return RET_OK;
 }
 
-int ConvertFp32ToFp16(const FuncGraphPtr &old_graph) {
-  MS_LOG(ERROR) << "ConvertFp32ToFp16";
-  auto cnodes = old_graph->GetOrderedCnodes();
+int ConvertFp32ToFp16(const FuncGraphPtr &func_graph) {
+  auto cnodes = func_graph->GetOrderedCnodes();
   for (auto &cnode : cnodes) {
     ConvertCNodeFp32ToFp16(cnode);
   }
@@ -642,7 +656,6 @@ int ConvertFp32ToFp16(const FuncGraphPtr &old_graph) {
 int ConvertCNodeFp16ToFp32(const CNodePtr &cnode) {
   for (size_t i = kPrimOffset; i < cnode->size(); ++i) {
     auto input = cnode->input(i);
-    MS_LOG(ERROR) << input->fullname_with_scope() << ":" << input->type_name();
     if (!input->isa<Parameter>() || !input->cast<ParameterPtr>()->has_default()) {
       continue;
     }
@@ -663,7 +676,6 @@ int ConvertCNodeFp16ToFp32(const CNodePtr &cnode) {
       param_node->set_default_param(tensor_ptr);
       param_node->set_abstract(tensor_ptr->ToAbstract());
     }
-    cnode->AddAttr("origin_type", MakeValue(static_cast<int>(kNumberTypeFloat16)));
   }
   return RET_OK;
 }

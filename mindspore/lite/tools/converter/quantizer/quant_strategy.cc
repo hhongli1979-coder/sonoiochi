@@ -108,26 +108,23 @@ bool QuantStrategy::CanOpFullQuantized(const FuncGraphManagerPtr &manager, const
 
   bool is_data_type_fp32 = type_id == kNumberTypeFloat32;
   if (!is_data_type_fp32) {
-    MS_LOG(ERROR) << " type:" << type << " node name is " << cnode->fullname_with_scope() << ", type_id " << type_id
-                  << " is not float32 and will not be quantified.";
-    // TODO true & false is reverse
-    if (opt::CheckPrimitiveType(cnode, prim::kPrimMatMulFusion) || opt::CheckPrimitiveType(cnode, prim::kPrimMatMul)) {
-      auto input = cnode->input(kWeightIndex + kPrimOffset);
-      if (input->isa<CNode>()) {
-        MS_LOG(ERROR) << cnode->fullname_with_scope() << " both activation.";
-        return false;
-      } else {
-        auto node_map = manager->node_users();
-        auto node_user = node_map[input];
-        if (node_user.size() > 1) {
-          MS_LOG(ERROR) << input->fullname_with_scope() << " is shared.";
-          return false;
-        }
+    if (opt::CheckPrimitiveType(cnode, prim::kPrimMatMulFusion) && type_id == kNumberTypeFloat16) {
+      MS_LOG(INFO) << cnode->fullname_with_scope() << " will update to fp32";
+      ret = lite::quant::ConvertCNodeFp16ToFp32(cnode);
+      if (ret != RET_OK) {
+        MS_LOG(ERROR) << "Converter fp16 to fp32 failed.";
+        return ret;
       }
-      ConvertCNodeFp16ToFp32(cnode);
-      return true;
+      ret = UpdateDataType(cnode, kNumberTypeFloat32);
+      if (ret != RET_OK) {
+        MS_LOG(ERROR) << cnode->fullname_with_scope() << " set new dtype failed.";
+        return ret;
+      }
+    } else {
+      MS_LOG(WARNING) << " type:" << type << " node name is " << cnode->fullname_with_scope() << ", type_id " << type_id
+                      << " is not float32 and will not be quantified.";
+      return false;
     }
-    return false;
   }
   // Check Activation
   if (!support_activation.empty() && opt::CheckPrimitiveType(cnode, prim::kPrimActivation)) {
@@ -139,6 +136,25 @@ bool QuantStrategy::CanOpFullQuantized(const FuncGraphManagerPtr &manager, const
     if (support_activation.find(activation) == support_activation.end()) {
       return false;
     }
+  }
+
+  // limit matmul.
+  if (opt::CheckPrimitiveType(cnode, prim::kPrimMatMulFusion)) {
+    auto input = cnode->input(kWeightIndex + kPrimOffset);
+    // activation
+    if (input->isa<CNode>()) {
+      MS_LOG(ERROR) << cnode->fullname_with_scope() << " both activation.";
+      return false;
+    } else {
+      // shared weight
+      auto node_map = manager->node_users();
+      auto node_user = node_map[input];
+      if (node_user.size() > 1) {
+        MS_LOG(ERROR) << input->fullname_with_scope() << " is shared.";
+        return false;
+      }
+    }
+    return true;
   }
 
   static const std::set<PrimitivePtr> check_channel_ops = {prim::kPrimConv2DFusion, prim::kPrimConv2dTransposeFusion};

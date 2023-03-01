@@ -54,8 +54,8 @@ STATUS QuantDTypeCastMapper::Mapper(const CNodePtr &cnode) {
     CHECK_NULL_RETURN(dst_prim);
     dst_prim->AddAttr("scale", MakeValue(static_cast<float>(quant_param.front().scale)));
     dst_prim->AddAttr("offset", MakeValue(static_cast<float>(quant_param.front().zeroPoint)));
-    MS_LOG(ERROR) << cnode->fullname_with_scope() << " scale:" << quant_param.front().scale;
-    MS_LOG(ERROR) << cnode->fullname_with_scope() << " offset:" << quant_param.front().zeroPoint;
+    MS_LOG(INFO) << cnode->fullname_with_scope() << " scale:" << quant_param.front().scale;
+    MS_LOG(INFO) << cnode->fullname_with_scope() << " offset:" << quant_param.front().zeroPoint;
   } else if (cnode->inputs().size() == kDequantInputNum) {
     // map to Dequant.
     dst_prim = std::make_shared<acl::Dequant>();

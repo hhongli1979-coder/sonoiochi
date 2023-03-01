@@ -28,7 +28,6 @@ constexpr size_t kNameCastInputNum = 3;
 }  // namespace
 
 STATUS CastMapper::Mapper(const CNodePtr &cnode) {
-  MS_LOG(ERROR) << "CastMapper begin";
   MS_CHECK_TRUE_MSG(cnode != nullptr, lite::RET_ERROR, "Cnode is nullptr.");
   if (cnode->size() != kNameCastInputNum) {
     MS_LOG(ERROR) << "Input size of cast must be " << kNameCastInputNum << ", real size: " << cnode->size();
@@ -38,7 +37,6 @@ STATUS CastMapper::Mapper(const CNodePtr &cnode) {
   auto to_input = cnode->input(kNameCastInputNum - 1);
   MS_CHECK_TRUE_MSG(to_input != nullptr, lite::RET_ERROR, "to_input is nullptr.");
   if (to_input->isa<ValueNode>()) {
-    MS_LOG(ERROR) << to_input->fullname_with_scope() << " is value node";
     return lite::RET_OK;
   }
   if (!utils::isa<ParameterPtr>(to_input)) {
