@@ -412,7 +412,8 @@ AbstractBasePtr InferImplCast(const AnalysisEnginePtr &, const PrimitivePtr &pri
   MS_EXCEPTION_IF_NULL(input_x);
 
   ValuePtr dst_type;
-  if (args_spec_list.size() < 2) {
+  constexpr auto kCastInputSize = 2;
+  if (args_spec_list.size() < kCastInputSize) {
     dst_type = primitive->GetAttr("dst_type");
   } else {
     auto type_abs = CheckArg<AbstractType>(op_name, args_spec_list, 1);
