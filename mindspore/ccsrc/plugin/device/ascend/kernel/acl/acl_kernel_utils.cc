@@ -128,6 +128,7 @@ void AclOpDesc::ClearResource() {
   output_tensor_desc_.clear();
   input_tensor_data_.clear();
   output_tensor_data_.clear();
+  attr_data_offset_ = 0;
 }
 
 void AclOpDesc::Init(const std::string &op_type) {
