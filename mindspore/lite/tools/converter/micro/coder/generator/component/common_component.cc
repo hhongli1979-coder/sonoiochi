@@ -286,9 +286,6 @@ void CodeMSModelCreate(std::ofstream &ofs, const std::unique_ptr<CoderContext> &
     }
     ofs << "  return kMSStatusSuccess;\n";
   } else {
-    ofs << "#define GRAPH_INPUTS_SIZE " << ctx->graph_inputs().size() << "\n";
-    ofs << "#define GRAPH_OUTPUTS_SIZE " << ctx->graph_outputs().size() << "\n";
-    ofs << "#define WEIGHT_BUF_SIZE " << ctx->weight_buffer_size() << "\n";
     ofs << "MSModelHandle MSModelCreate" << ctx->GetCurModelIndex() << "() {\n";
     ofs << "  static MicroModel model;\n";
     ofs << "  model.runtime_buffer = NULL;\n";
