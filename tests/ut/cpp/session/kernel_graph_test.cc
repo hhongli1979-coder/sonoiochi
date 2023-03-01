@@ -65,7 +65,7 @@ TEST_F(KernelGraphTest, NewParameter) {
   EXPECT_NE(new_paramter, nullptr);
   EXPECT_TRUE(new_paramter->isa<Parameter>());
   EXPECT_EQ(AnfAlgo::GetOutputFormat(new_paramter, 0), kOpFormat_DEFAULT);
-  EXPECT_EQ(AnfAlgo::GetOutputDeviceDataType(new_paramter, 0), kMetaTypeNone);
+  EXPECT_THROW(AnfAlgo::GetOutputDeviceDataType(new_paramter, 0), std::runtime_error);
   // test non-weight parameter node as input
   std::vector<int64_t> shape = {2, 32, 224, 224};
   auto x_abstract = std::make_shared<abstract::AbstractTensor>(kFloat32, shape);
