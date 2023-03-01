@@ -65,7 +65,7 @@ bool SequenceGetItemCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &in
     MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "' index = " << *index
                       << " must be smaller the input_tuple_size = " << tuple_shape_[0];
   }
-  if (tuple_shape_.size() == 1 || tuple_shape_[1] == 0) {
+  if (tuple_shape_.size() == 1) {
     *output_addr = input_addr[*index];
     return true;
   }
