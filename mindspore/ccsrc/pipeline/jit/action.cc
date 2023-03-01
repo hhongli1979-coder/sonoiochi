@@ -50,6 +50,7 @@
 #include "frontend/optimizer/ad/grad.h"
 #include "utils/ms_context.h"
 #include "utils/ms_utils.h"
+#include "utils/profile.h"
 #include "backend/graph_compiler/transform.h"
 #include "load_mindir/infer_mindir.h"
 #include "debug/data_dump/dump_json_parser.h"
@@ -1585,6 +1586,12 @@ std::vector<ActionItem> VmPipeline(const ResourcePtr &resource) {
     }
   }
 #endif
+  // Make the reusable cell to be the reusable function graph
+  bool only_front_end = (common::GetEnv("MS_DEV_ONLY_FRONT_END") == "1");
+  if (only_front_end){
+    MS_LOG(ERROR) << "MS_DEV_ONLY_FRONT_END=1";
+    return actions;
+  }
   // Compile the ANF graph
   (void)actions.emplace_back(std::make_pair("task_emit", TaskEmitAction));
 
