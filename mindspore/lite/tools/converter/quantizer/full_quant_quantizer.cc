@@ -511,11 +511,11 @@ void FullQuantQuantizer::InitAscendConfig() {
   init_param_.activation_quant_data_type_ = kNumberTypeInt8;
   init_param_.activation_target_data_type_ = kNumberTypeInt8;  // It will update to Int32 in acl pass
   init_param_.weight_data_type_ = kNumberTypeInt8;
-  init_param_.activation_symmetric_ = false;
+  init_param_.activation_symmetric_ = true;
   init_param_.weight_channel_symmetric_ = true;
-  init_param_.weight_layer_symmetric_ = false;
-  support_int8_ops_ = {prim::kPrimConv2DFusion, prim::kPrimFullConnection};
-  per_channel_ops_ = {prim::kPrimConv2DFusion};
+  init_param_.weight_layer_symmetric_ = true;
+  support_int8_ops_ = {prim::kPrimConv2DFusion, prim::kPrimFullConnection, prim::kPrimMatMulFusion};
+  per_channel_ops_ = {prim::kPrimConv2DFusion, prim::kPrimMatMulFusion};
 }
 
 void FullQuantQuantizer::InitQMinMax() {
@@ -557,9 +557,10 @@ int FullQuantQuantizer::MarkQuantNode(const FuncGraphPtr &func_graph) {
       continue;
     }
     //  Mark quantifiable nodes
-    auto is_support_op =
-      quant_strategy_->CanOpFullQuantized(cnode, support_int8_ops_, skip_check_dtype_ops_, support_activation_);
+    auto is_support_op = quant_strategy_->CanOpFullQuantized(func_graph->manager(), cnode, support_int8_ops_,
+                                                             skip_check_dtype_ops_, support_activation_);
     if (is_support_op) {
+      MS_LOG(ERROR) << cnode->fullname_with_scope() << " mark quant.";
       auto ret = calibrator_->AddQuantizedOp(cnode);
       if (ret != RET_OK) {
         MS_LOG(ERROR) << cnode->fullname_with_scope() << " add quantized op failed.";
@@ -597,9 +598,14 @@ int FullQuantQuantizer::InitDeviceConfig(const FuncGraphPtr &func_graph) {
                                  init_param_.activation_q_min_, this->param_->fullQuantParam.activation_quant_method,
                                  this->param_->dataPreProcessParam, init_param_.activation_symmetric_);
   MSLITE_CHECK_PTR(calibrator_);
-  quant_strategy_ = std::make_unique<QuantStrategy>(param_->commonQuantParam.min_quant_weight_size,
-                                                    param_->commonQuantParam.min_quant_weight_channel,
-                                                    param_->commonQuantParam.skip_quant_node);
+  if (param_->fullQuantParam.target_device == ASCEND) {
+    quant_strategy_ = std::make_unique<QuantStrategy>(param_->commonQuantParam.min_quant_weight_size,
+                                                      param_->commonQuantParam.min_quant_weight_channel,
+                                                      param_->commonQuantParam.skip_quant_node);
+  } else {
+    quant_strategy_ = std::make_unique<QuantStrategy>(0, 0, param_->commonQuantParam.skip_quant_node);
+  }
+
   CHECK_NULL_RETURN(quant_strategy_);
   auto ret = MarkQuantNode(func_graph);
   if (ret != RET_OK) {
@@ -661,6 +667,19 @@ int FullQuantQuantizer::DoInference(CollectType collect_type) {
 int FullQuantQuantizer::DoQuantize(FuncGraphPtr func_graph) {
   MS_ASSERT(func_graph != nullptr);
   MS_LOG(INFO) << "start to parse config file";
+  //  auto cnodes = func_graph->GetOrderedCnodes();
+  //  for (const auto &cnode : cnodes) {
+  //    MS_LOG(ERROR) << "===before===" << cnode->fullname_with_scope() << ":" << NodePrimitiveType(cnode) << "=======";
+  //    for (size_t i = 1; i < cnode->size(); ++i) {
+  //      TypeId type_id;
+  //      auto tmp_flag = opt::GetDataTypeFromAnfNode(cnode, &type_id);
+  //      if (tmp_flag != RET_OK) {
+  //        MS_LOG(ERROR) << "Fetch DataType from cnode failed.";
+  //        return false;
+  //      }
+  //      MS_LOG(ERROR) << cnode->input(i)->fullname_with_scope() << " : " << type_id;
+  //    }
+  //  }
   if (param_->dataPreProcessParam.calibrate_path.empty()) {
     MS_LOG(ERROR) << "calibrate path must pass. The format is input_name_1:input_1_dir,input_name_2:input_2_dir.";
     return RET_INPUT_PARAM_INVALID;
@@ -737,6 +756,19 @@ int FullQuantQuantizer::DoQuantize(FuncGraphPtr func_graph) {
       return RET_ERROR;
     }
   }
+  //  cnodes = func_graph->GetOrderedCnodes();
+  //  for (const auto &cnode : cnodes) {
+  //    MS_LOG(ERROR) << "===after===" << cnode->fullname_with_scope() << ":" << NodePrimitiveType(cnode) << "=======";
+  //    for (size_t i = 1; i < cnode->size(); ++i) {
+  //      TypeId type_id;
+  //      auto tmp_flag = opt::GetDataTypeFromAnfNode(cnode, &type_id);
+  //      if (tmp_flag != RET_OK) {
+  //        MS_LOG(ERROR) << "Fetch DataType from cnode failed.";
+  //        return false;
+  //      }
+  //      MS_LOG(ERROR) << cnode->input(i)->fullname_with_scope() << " : " << type_id;
+  //    }
+  //  }
   return RET_OK;
 }
 }  // namespace mindspore::lite::quant

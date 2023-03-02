@@ -17,7 +17,11 @@
 #include "tools/converter/adapter/acl/mapper/matmul_fusion_mapper.h"
 #include <memory>
 #include "tools/converter/adapter/acl/mapper/primitive_mapper_register.h"
+#include "tools/converter/adapter/acl/mapper/tbe_op_def.h"
 #include "tools/converter/adapter/acl/common/utils.h"
+#include "tools/optimizer/common/gllo_utils.h"
+#include "tools/converter/quantizer/quant_param_holder.h"
+#include "tools/converter/quantizer/quantize_util.h"
 #include "ops/batch_matmul.h"
 #include "ops/op_name.h"
 #include "ops/op_utils.h"
@@ -26,6 +30,10 @@
 namespace mindspore {
 namespace lite {
 STATUS MatMulFusionMapper::Mapper(const CNodePtr &cnode) {
+  auto quant_holder = GetCNodeQuantHolder(cnode);
+  if (quant_holder->quant_type() != quant::QUANT_NONE) {
+    return QuantMapper(cnode);
+  }
   auto src_prim = GetValueNode<PrimitivePtr>(cnode->input(0));
   auto transpose_a = src_prim->GetAttr(mindspore::ops::kTransposeA);
   auto transpose_b = src_prim->GetAttr(mindspore::ops::kTransposeB);
@@ -51,6 +59,72 @@ STATUS MatMulFusionMapper::Mapper(const CNodePtr &cnode) {
     MS_LOG(ERROR) << "MatMulFusion mapper failed.";
     return RET_ERROR;
   }
+  return RET_OK;
+}
+
+void TransposeDim2Fp32(const float *in_data, float *out_data, const int *strides, int *out_strides, const int *perm,
+                       const int *output_shape) {
+  const int stride0 = strides[perm[0]];
+  const int stride1 = strides[perm[1]];
+  const int output0 = output_shape[0];
+  const int output1 = output_shape[1];
+  for (int i = 0; i < output0; ++i) {
+    int out_stride0_i = i * output1;
+    int stride0_i = i * 1 * stride0;
+    for (int j = 0; j < output1; ++j) {
+      out_data[out_stride0_i + j] = in_data[stride0_i + j * stride1];
+    }
+  }
+}
+
+STATUS MatMulFusionMapper::QuantMapper(const CNodePtr &cnode) {
+  ValueNodePtr value_node = nullptr;
+  PrimitivePtr src_prim = nullptr;
+  if (GetValueNodeAndPrimFromCnode(cnode, &value_node, &src_prim) != lite::RET_OK) {
+    MS_LOG(ERROR) << "Get shape of cnode failed.";
+    return RET_ERROR;
+  }
+  std::vector<int64_t> shape_vector;
+  if (acl::GetShapeVectorFromCNode(cnode, &shape_vector) != RET_OK) {
+    MS_LOG(ERROR) << "Get shape of cnode failed.";
+    return RET_ERROR;
+  }
+
+  ops::MatMul mat_mul;
+  PrimitiveCPtr dst_prim = nullptr;
+  //  if (shape_vector.size() == DIMENSION_2D) {
+  //    dst_prim = std::make_shared<acl::MatMulV2>();
+  //  } else {
+  dst_prim = std::make_shared<acl::BatchMatMulV2>();
+  //  };
+
+  auto transpose_a = src_prim->GetAttr(mindspore::ops::kTransposeA);
+  auto transpose_b = src_prim->GetAttr(mindspore::ops::kTransposeB);
+
+  if (transpose_a != nullptr) {
+    dst_prim->AddAttr("transpose_x1", transpose_a);
+  }
+  if (transpose_b != nullptr) {
+    dst_prim->AddAttr("transpose_x2", transpose_b);
+    if (GetValue<bool>(transpose_b)) {
+      // TODO BatchMatMul dont support transpose.
+      dst_prim->AddAttr("transpose_x2", MakeValue(false));
+      ParameterPtr param_node;
+      tensor::TensorPtr tensor_info;
+      quant::GetParameterAndTensor(cnode->input(2), &param_node, &tensor_info);
+      auto transfer_shape = {tensor_info->shape_c()[1], tensor_info->shape_c()[0]};
+      tensor_info->set_shape(transfer_shape);
+      MS_LOG(ERROR) << "===========" << cnode->input(2)->fullname_with_scope() << " shape is " << tensor_info->shape_c()
+                    << "=========";
+      auto abstract = param_node->abstract();
+      abstract->set_shape(std::make_shared<abstract::Shape>(transfer_shape));
+    }
+  }
+  if (MoveAttrMap(cnode, dst_prim) != RET_OK) {
+    MS_LOG(ERROR) << "MatMulFusion mapper failed.";
+    return RET_ERROR;
+  }
+  value_node->set_value(dst_prim);
   return RET_OK;
 }
 

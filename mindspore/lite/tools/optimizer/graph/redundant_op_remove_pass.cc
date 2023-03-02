@@ -493,11 +493,16 @@ bool RemoveRedundantOpPass::Run(const FuncGraphPtr &func_graph) {
     if (!utils::isa<CNodePtr>(node)) {
       continue;
     }
+    auto cnode = node->cast<CNodePtr>();
     if (CheckPrimitiveType(node, kPrimIdentity)) {
       status = ReplaceOp(node, manager);
     }
     if (CheckPrimitiveType(node, prim::kPrimLoad)) {
       status = ReplaceOp(node, manager);
+    }
+    if (CheckPrimitiveType(node, prim::kPrimTensorMove)) {
+      status = ReplaceOp(node, manager);
+      MS_LOG(ERROR) << node->fullname_with_scope() << ":" << cnode->size();
     }
     if (CheckPrimitiveType(node, prim::kPrimUpdateState)) {
       status = ReplaceUpdateStateOp(func_graph, node);

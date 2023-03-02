@@ -353,6 +353,7 @@ STATUS ConvertGraphInputs(const onnx::GraphProto &onnx_graph, const FuncGraphPtr
     }
     std::vector<int64_t> shape_vector =
       ConverterInnerContext::GetInstance()->GetGraphInputTensorShape(input_value.name());
+    MS_LOG(ERROR) << input_value.name();
     if (ConverterInnerContext::GetInstance()->GetGraphInputTensorShapeMapSize() > 0 && shape_vector.empty()) {
       MS_LOG(WARNING) << "Can not find name in map. name is " << input_value.name();
     }

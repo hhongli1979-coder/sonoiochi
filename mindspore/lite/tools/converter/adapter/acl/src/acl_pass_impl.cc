@@ -26,6 +26,7 @@
 #include "tools/converter/optimizer_manager.h"
 #include "tools/converter/adapter/acl/common/utils.h"
 #include "tools/converter/converter_context.h"
+#include "tools/common/tensor_util.h"
 #include "include/registry/pass_registry.h"
 #include "ops/custom.h"
 #include "ops/op_utils.h"
@@ -50,7 +51,9 @@
 #include "tools/optimizer/fusion/transpose_fusion.h"
 #include "tools/converter/quantizer/full_quant_quantizer.h"
 #include "tools/converter/quantizer/insert_quant_node_manager.h"
+#include "tools/converter/quantizer/quantize_util.h"
 #include "tools/converter/parser/unify_format.h"
+#include "tools/lite_exporter/fetch_content.h"
 
 namespace mindspore {
 namespace opt {
@@ -304,10 +307,11 @@ STATUS AclPassImpl::MapperForOrgMindIR(const FuncGraphPtr &func_graph) {
 }
 
 STATUS AclPassImpl::DeparseGraph(const FuncGraphPtr &func_graph, const FuncGraphManagerPtr &manager) {
-  if (fmk_type_ == converter::kFmkTypeMs) {
-    MapperForOrgMindIR(func_graph);
-    return lite::RET_OK;
-  }
+  //  if (fmk_type_ == converter::kFmkTypeMs) {
+  //    MapperForOrgMindIR(func_graph);
+  //    return lite::RET_OK;
+  //  }
+
   if (RunPrimitiveMapper(func_graph) != lite::RET_OK) {
     MS_LOG(ERROR) << "Run mapper primitive failed.";
     return lite::RET_ERROR;
@@ -781,6 +785,10 @@ STATUS AclPassImpl::PreQuantization(const FuncGraphPtr &func_graph) {
     MS_LOG(ERROR) << "run op fusion failed.";
     return RET_ERROR;
   }
+  if (lite::quant::ConvertFp16ToFp32(func_graph)) {
+    MS_LOG(ERROR) << "ConvertFp16ToFp32 failed.";
+    return lite::RET_ERROR;
+  }
   if (!lite::RunOptimizerPass(func_graph, {kInferShapePass})) {
     MS_LOG(ERROR) << "Infer shape pass failed.";
     return lite::RET_ERROR;
@@ -789,6 +797,10 @@ STATUS AclPassImpl::PreQuantization(const FuncGraphPtr &func_graph) {
 }
 
 STATUS AclPassImpl::PostQuantization(const FuncGraphPtr &func_graph) {
+  if (!lite::RunOptimizerPass(func_graph, {kInferShapePass})) {
+    MS_LOG(ERROR) << "Infer shape pass failed.";
+    return lite::RET_ERROR;
+  }
   // Remove QuantDtypeCast & unused format
   for (auto &cnode : func_graph->GetOrderedCnodes()) {
     if (opt::CheckPrimitiveType(cnode, prim::kPrimQuantDTypeCast)) {
@@ -840,6 +852,25 @@ STATUS AclPassImpl::PostQuantization(const FuncGraphPtr &func_graph) {
       return ret;
     }
   }
+
+  //  if (lite::quant::ConvertFp16ToFp32(func_graph)) {
+  //    MS_LOG(ERROR) << "ConvertFp32ToFp16 failed.";
+  //    return lite::RET_ERROR;
+  //  }
+  //  auto cnodes = func_graph->GetOrderedCnodes();
+  //  for (const auto &cnode : cnodes) {
+  //    MS_LOG(ERROR) << "===after===" << cnode->fullname_with_scope() << ":" << lite::quant::NodePrimitiveType(cnode)
+  //                  << "=======";
+  //    for (size_t i = 1; i < cnode->size(); ++i) {
+  //      TypeId type_id;
+  //      auto tmp_flag = opt::GetDataTypeFromAnfNode(cnode, &type_id);
+  //      if (tmp_flag != RET_OK) {
+  //        MS_LOG(ERROR) << "Fetch DataType from cnode failed.";
+  //        return false;
+  //      }
+  //      MS_LOG(ERROR) << cnode->input(i)->fullname_with_scope() << " : " << type_id;
+  //    }
+  //  }
   return RET_OK;
 }
 

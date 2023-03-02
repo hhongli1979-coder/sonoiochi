@@ -420,6 +420,7 @@ int UpdateDataType(const AnfNodePtr &cnode, TypeId new_data_type) {
   CHECK_NULL_RETURN(abstract_tensor);
   CHECK_NULL_RETURN(abstract_tensor->element());
   abstract_tensor->element()->set_type(TypeIdToType(new_data_type));
+  abstract_base->set_type(TypeIdToType(new_data_type));
   return RET_OK;
 }
 }  // namespace lite

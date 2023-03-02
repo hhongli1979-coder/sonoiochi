@@ -557,4 +557,112 @@ int CloneFuncGraph(const FuncGraphPtr &func_graph, const std::shared_ptr<Convert
   }
   return RET_OK;
 }
+
+int ConvertFp16ToFp32(const FuncGraphPtr &old_graph) {
+  auto cnodes = old_graph->GetOrderedCnodes();
+  for (auto &cnode : cnodes) {
+    if (!opt::CheckPrimitiveType(cnode, prim::kPrimMatMulFusion)) {
+      return false;
+    }
+    for (size_t i = kPrimOffset; i < cnode->size(); ++i) {
+      auto input = cnode->input(i);
+      MS_LOG(ERROR) << input->fullname_with_scope() << ":" << input->type_name();
+      if (!input->isa<Parameter>() || !input->cast<ParameterPtr>()->has_default()) {
+        continue;
+      }
+      ParameterPtr param_node;
+      tensor::TensorPtr tensor_info;
+      GetParameterAndTensor(input, &param_node, &tensor_info);
+      CHECK_NULL_RETURN(tensor_info);
+      CHECK_NULL_RETURN(param_node);
+      if (tensor_info->data_type() == kNumberTypeFloat16) {
+        MS_LOG(ERROR) << "convert " << input->fullname_with_scope() << " from fp16 to fp32.";
+        auto data = static_cast<float16 *>(tensor_info->data_c());
+        std::vector<float> fp32_data(tensor_info->DataSize());
+        for (size_t j = 0; j < tensor_info->DataSize(); j++) {
+          fp32_data[j] = mindspore::Float16::ToFloat32(data[j]);
+        }
+        mindspore::tensor::TensorPtr tensor_ptr = std::make_shared<mindspore::tensor::Tensor>(
+          kNumberTypeFloat32, tensor_info->shape_c(), fp32_data.data(), fp32_data.size() * sizeof(float));
+        param_node->set_default_param(tensor_ptr);
+        param_node->set_abstract(tensor_ptr->ToAbstract());
+      }
+      cnode->AddAttr("origin_type", MakeValue(static_cast<int>(kNumberTypeFloat16)));
+    }
+  }
+  return RET_OK;
+}
+
+int ConvertCNodeFp32ToFp16(const CNodePtr &cnode) {
+  MS_LOG(ERROR) << cnode->fullname_with_scope();
+  for (size_t i = kPrimOffset; i < cnode->size(); ++i) {
+    auto input = cnode->input(i);
+    if (input->isa<Parameter>() && input->cast<ParameterPtr>()->has_default()) {
+      MS_LOG(ERROR) << cnode->fullname_with_scope() << " Parameter.";
+      ParameterPtr param_node;
+      tensor::TensorPtr tensor_info;
+      GetParameterAndTensor(input, &param_node, &tensor_info);
+      CHECK_NULL_RETURN(tensor_info);
+      CHECK_NULL_RETURN(param_node);
+      if (tensor_info->data_type() == kNumberTypeFloat32) {
+        MS_LOG(ERROR) << "convert " << input->fullname_with_scope() << " from fp16 to fp32.";
+        auto data = static_cast<float *>(tensor_info->data_c());
+        std::vector<float16> fp16_data(tensor_info->DataSize());
+        for (size_t j = 0; j < tensor_info->DataSize(); j++) {
+          fp16_data[j] = mindspore::Float16(data[j]);
+        }
+        mindspore::tensor::TensorPtr tensor_ptr = std::make_shared<mindspore::tensor::Tensor>(
+          kNumberTypeFloat16, tensor_info->shape_c(), fp16_data.data(), fp16_data.size() * sizeof(float) / 2);
+        param_node->set_default_param(tensor_ptr);
+        param_node->set_abstract(tensor_ptr->ToAbstract());
+      }
+    } else if (input->isa<ValueNode>()) {
+      MS_LOG(ERROR) << cnode->fullname_with_scope() << " ValueNode.";
+      //        FetchDataFromValueNode
+      auto value_node = input->cast<ValueNodePtr>();
+      //        CHECK_NULL_RETURN(value_node)
+      //        auto value = value_node->value();
+      //        auto prim = GetValueNode<PrimitivePtr>(cnode->input(0));
+      DataInfo data_info;
+      auto ret = FetchDataFromValueNode(cnode, i, converter::kFmkTypeMs, false, &data_info, false);
+      if (ret != RET_OK) {
+        MS_LOG(ERROR) << "Fetch data from value node failed.";
+        return ret;
+      }
+      std::vector<int64_t> shapes;
+      for (size_t j = 0; j < data_info.shape_.size(); ++j) {
+        shapes.push_back(data_info.shape_.at(j));
+      }
+      int total_size = 0;
+      ret = GetElementNumFromShape(data_info.shape_, &total_size);
+      if (ret != RET_OK) {
+        MS_LOG(ERROR) << "GetElementNumFromShape failed.";
+        return ret;
+      }
+      if (data_info.data_type_ == kNumberTypeFloat32) {
+        MS_LOG(ERROR) << "convert " << input->fullname_with_scope() << " from fp16 to fp32.";
+        auto data = static_cast<float *>(data_info.data_ptr_);
+        std::vector<float16> fp16_data(total_size);
+        for (int j = 0; j < total_size; j++) {
+          fp16_data[j] = mindspore::Float16(data[j]);
+        }
+        mindspore::tensor::TensorPtr tensor_ptr = std::make_shared<mindspore::tensor::Tensor>(
+          kNumberTypeFloat16, shapes, fp16_data.data(), fp16_data.size() * sizeof(float) / 2);
+        auto values = MakeValue(tensor_ptr);
+        value_node->set_value(values);
+        value_node->set_abstract(tensor_ptr->ToAbstract());
+      }
+    }
+  }
+  return RET_OK;
+}
+
+int ConvertFp32ToFp16(const FuncGraphPtr &old_graph) {
+  MS_LOG(ERROR) << "ConvertFp32ToFp16";
+  auto cnodes = old_graph->GetOrderedCnodes();
+  for (auto &cnode : cnodes) {
+    ConvertCNodeFp32ToFp16(cnode);
+  }
+  return RET_OK;
+}
 }  // namespace mindspore::lite::quant
