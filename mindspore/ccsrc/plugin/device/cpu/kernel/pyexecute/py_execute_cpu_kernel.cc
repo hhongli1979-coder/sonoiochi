@@ -252,6 +252,9 @@ py::dict PyExecuteCpuKernelMod::BuildLocalParameters(const std::vector<AddressPt
     MS_EXCEPTION_IF_NULL(key_address);
     const auto &key_input_info = inputs_info_.at(key_index);
     const auto &key_abstract = key_input_info.abstract;
+
+    const auto &input_type = key_abstract->BuildType();
+    MS_EXCEPTION_IF_NULL(input_type);
     const auto &key = ConstructLocalDictKey(key_abstract);
     MS_LOG(DEBUG) << "String, input[" << i << "]: " << key_abstract->ToString() << ", got the key :" << key;
     // Get Values

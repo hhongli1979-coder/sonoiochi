@@ -20,6 +20,7 @@
 #include <iostream>
 #include <memory>
 #include <string>
+#include <vector>
 
 #include "include/common/utils/python_adapter.h"
 #include "utils/log_adapter.h"
