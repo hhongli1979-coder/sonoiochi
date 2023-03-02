@@ -541,7 +541,7 @@ void Parser::GenerateArgsNodeForFunction(const FunctionBlockPtr &block, const py
         continue;
       }
     }
-    TraceGuard guard(GetLocation(args[i]));
+    BuildTraceGuard guard(GetLocation(args[i]));
     auto para_node = std::make_shared<Parameter>(block_fg);
     MS_EXCEPTION_IF_NULL(para_node);
     para_node->set_name(arg_name);
@@ -604,7 +604,7 @@ FunctionBlockPtr Parser::ParseDefFunction(const py::object &node, const Function
   ScopePtr scope = GetScopeForParseFunction();
   // The node created in the parsefunction context, will inherit the scope created using scope_guard
   ScopeGuard scope_guard(scope);
-  TraceGuard trace_guard(data_converter::GetObjKey(ast_->obj())[0], GetLocation(node));
+  BuildTraceGuard trace_guard(data_converter::GetObjKey(ast_->obj())[0], GetLocation(node));
   FunctionBlockPtr func_block = MakeFunctionBlock(*this);
   if (block != nullptr) {
     func_block->AddPrevBlock(block);
@@ -1529,11 +1529,11 @@ AnfNodePtr Parser::ProcessBoolOpValueList(const FunctionBlockPtr &block, const p
     FunctionBlockPtr false_block = nullptr;
     auto block_fg = block->func_graph();
     {
-      TraceGuard guard(std::make_shared<TraceIfExpTrueBranch>(block_fg->debug_info()));
+      TraceGuard guard(std::make_shared<TraceIfExpTrueBranch>();
       true_block = MakeFunctionBlock(*this);
     }
     {
-      TraceGuard guard(std::make_shared<TraceIfExpFalseBranch>(block_fg->debug_info()));
+      TraceGuard guard(std::make_shared<TraceIfExpFalseBranch>();
       false_block = MakeFunctionBlock(*this);
     }
     MakeConditionBlocks(block, true_block, false_block);
@@ -1894,18 +1894,17 @@ FunctionBlockPtr Parser::ParseIf(const FunctionBlockPtr &block, const py::object
   auto block_fg = block->func_graph();
   MS_EXCEPTION_IF_NULL(block_fg);
   {
-    TraceGuard guard(std::make_shared<TraceIfStmtTrueBranch>(block_fg->debug_info()));
+    TraceGuard guard(std::make_shared<TraceIfStmtTrueBranch>());
     true_block = MakeFunctionBlock(*this);
   }
   {
-    TraceGuard guard(std::make_shared<TraceIfStmtFalseBranch>(block_fg->debug_info()));
+    TraceGuard guard(std::make_shared<TraceIfStmtFalseBranch>());
     false_block = MakeFunctionBlock(*this);
   }
 
   MakeConditionBlocks(block, true_block, false_block);
-
   {
-    TraceGuard guard(std::make_shared<TraceIfStmtAfterBranch>(block_fg->debug_info()));
+    TraceGuard guard(std::make_shared<TraceIfStmtAfterBranch>());
     after_block = MakeFunctionBlock(*this);
   }
 
@@ -2055,7 +2054,7 @@ FunctionBlockPtr Parser::ParseWhile(const FunctionBlockPtr &block, const py::obj
   return after_block;
 }
 
-FunctionBlockPtr Parser::GenerateBlock(const TraceInfoPtr &trace_info) {
+FunctionBlockPtr Parser::GenerateBlock(const TraceLabelInfoPtr &trace_info) {
   TraceGuard trace_guard(trace_info);
   FunctionBlockPtr block = MakeFunctionBlock(*this);
   MS_EXCEPTION_IF_NULL(block);

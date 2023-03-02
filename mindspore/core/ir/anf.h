@@ -111,18 +111,7 @@ class MS_CORE_API AnfNode : public Base {
   /// \brief Constructor.
   ///
   /// \param[in] func_graph The FuncGraph to which this AnfNode belongs.
-  /// \param[in] debug_info The debug info to be used for this AnfNode.
-  AnfNode(const FuncGraphPtr &func_graph, NodeDebugInfoPtr &&debug_info)
-      : func_graph_(FuncGraphWeakPtr(func_graph)),
-        abstract_(nullptr),
-        debug_info_(std::move(debug_info)),
-        fullname_with_scope_(""),
-        scope_(ScopeManager::GetInstance().GetCurrentScope()) {}
-
-  /// \brief Constructor.
-  ///
-  /// \param[in] func_graph The FuncGraph to which this AnfNode belongs.
-  explicit AnfNode(const FuncGraphPtr &func_graph) : AnfNode(func_graph, std::make_shared<NodeDebugInfo>()) {}
+  explicit AnfNode(const FuncGraphPtr &func_graph);
 
   /// \brief Destructor.
   ~AnfNode() override = default;

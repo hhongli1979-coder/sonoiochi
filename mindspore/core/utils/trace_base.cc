@@ -242,46 +242,5 @@ std::vector<std::string> GetSourceLineList(const AnfNodePtr &node) {
   GetPrimalDebugInfos(cnode, &result);
   return result;
 }
-
-std::vector<LocationPtr> GetSourceLocationList(const AnfNodePtr &node) {
-  std::vector<LocationPtr> result;
-  if (node == nullptr) {
-    MS_LOG(WARNING) << "Node is null";
-    return result;
-  }
-  auto info_vec = GetSourceCodeDebugInfoVec(node->debug_info());
-  for (const auto &info : info_vec) {
-    MS_EXCEPTION_IF_NULL(info);
-    if (info->location() != nullptr) {
-      result.emplace_back(info->location());
-    }
-  }
-  return result;
-}
-
-std::string GetDebugTraceInfo(const AnfNodePtr &node, bool is_debug) {
-  if (node == nullptr) {
-    MS_LOG(WARNING) << "Node is null";
-    return "";
-  }
-  auto info_vec = GetSourceCodeDebugInfoVec(node->debug_info(), is_debug);
-  std::ostringstream oss;
-  for (const auto &info : info_vec) {
-    MS_EXCEPTION_IF_NULL(info);
-    auto trace_info = info->trace_info();
-    if (trace_info != nullptr) {
-      oss << trace_info->symbol() << "(" << trace_info->full_name() << ") ";
-    }
-    auto loc = info->location();
-    if (loc == nullptr) {
-      oss << "Location miss\n";
-      continue;
-    }
-    auto loc_str = loc->ToString(kSourceLineTipDiscard);
-    ReplaceLinefeed(&loc_str);
-    oss << loc_str << "\n";
-  }
-  return oss.str();
-}
 }  // namespace trace
 }  // namespace mindspore

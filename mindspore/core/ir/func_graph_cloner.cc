@@ -32,7 +32,7 @@
 // namespace to support intermediate representation definition
 namespace mindspore {
 namespace {
-NodeDebugInfoPtr CloneNodeDebugInfo(const NodeDebugInfoPtr &debug_info, const TraceInfoPtr &relation) {
+NodeDebugInfoPtr CloneNodeDebugInfo(const NodeDebugInfoPtr &debug_info, const TraceLabelInfoPtr &relation) {
   auto trace_info = relation->clone();
   trace_info->set_debug_info(debug_info);
   return std::make_shared<NodeDebugInfo>(std::move(trace_info));
@@ -43,7 +43,7 @@ NodeDebugInfoPtr CloneNodeDebugInfo(const NodeDebugInfoPtr &debug_info) {
   return std::make_shared<NodeDebugInfo>(std::move(trace_info));
 }
 
-GraphDebugInfoPtr CloneGraphDebugInfo(const GraphDebugInfoPtr &debug_info, const TraceInfoPtr &relation) {
+GraphDebugInfoPtr CloneGraphDebugInfo(const GraphDebugInfoPtr &debug_info, const TraceLabelInfoPtr &relation) {
   auto trace_info = relation->clone();
   trace_info->set_debug_info(debug_info);
   return std::make_shared<GraphDebugInfo>(std::move(trace_info));
@@ -51,7 +51,7 @@ GraphDebugInfoPtr CloneGraphDebugInfo(const GraphDebugInfoPtr &debug_info, const
 }  // namespace
 
 Cloner::Cloner(const FuncGraphVector &func_graphs, bool clone_all_valuenodes, bool clone_all_child_graphs,
-               bool clone_all_used_graphs, const TraceInfoPtr &relation, const TraceInfoPtr &target_relation)
+               bool clone_all_used_graphs, const TraceLabelInfoPtr &relation, const TraceLabelInfoPtr &target_relation)
     : clone_all_valuenodes_(clone_all_valuenodes),
       clone_all_child_graphs_(clone_all_child_graphs),
       clone_all_used_graphs_(clone_all_used_graphs),
@@ -890,7 +890,7 @@ FuncGraphVector LiftingCloneMulti(const FuncGraphVector &func_graphs) {
   return lifted_func_graphs;
 }
 
-ClonerPtr SpecializerClone(const FuncGraphPtr &func_graph, const TraceInfoPtr &relation) {
+ClonerPtr SpecializerClone(const FuncGraphPtr &func_graph, const TraceLabelInfoPtr &relation) {
   MS_EXCEPTION_IF_NULL(func_graph);
   FuncGraphVector func_graphs = {func_graph};
   ClonerPtr cloner =
@@ -905,7 +905,7 @@ ClonerPtr SpecializerClone(const FuncGraphPtr &func_graph, const TraceInfoPtr &r
   return cloner;
 }
 
-FuncGraphPtr TransformableClone(const FuncGraphPtr &func_graph, const TraceInfoPtr &relation) {
+FuncGraphPtr TransformableClone(const FuncGraphPtr &func_graph, const TraceLabelInfoPtr &relation) {
   MS_EXCEPTION_IF_NULL(func_graph);
   auto debug_info = CloneGraphDebugInfo(func_graph->debug_info(), relation);
   auto new_func_graph = std::make_shared<FuncGraph>(std::move(debug_info));

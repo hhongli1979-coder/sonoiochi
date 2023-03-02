@@ -108,6 +108,21 @@ int64_t DebugInfo::get_id() const {
   return id_;
 }
 
+DebugInfoPtr DebugInfo::AppendTraceLabel(const TraceLabelInfoPtr &label_info) {
+  label_info->set_prev_label_info(trace_label_info_);
+  // Set label info as newest label info.
+  trace_label_info_ = label_info;
+}
+
+DebugInfoPtr DebugInfo::DebugInfoCopy(const TraceLabelInfoPtr &trace_label_info) {
+  auto new_debug_info = Clone();
+  trace_label_info->set_prev_label_info(trace_info());
+  new_debug_info->set_trace_info(trace_label_info);
+  return new_debug_info;
+}
+
+DebugInfoPtr DebugInfo::DebugInfoMerge() { return nullptr; }
+
 int64_t DebugInfo::unique_id_through_copy() const {
   auto info = trace_info();
   if (info != nullptr) {
@@ -165,30 +180,26 @@ void TraceManager::DebugTrace(const std::string &func_name, const LocationPtr &l
 }
 
 void TraceManager::DebugTrace(const LocationPtr &location) {
-  MS_EXCEPTION_IF_NULL(location);
   (void)trace_context_stack_.emplace_back(location);
-  if (record_debug_info_flag_) {
-    record_debug_info_ = std::make_shared<DebugInfo>(location);
-  }
 }
 
-void TraceManager::DebugTrace(const TraceInfoPtr &trace_info) {
+void TraceManager::DebugTrace(const TraceLabelInfoPtr &trace_info) {
   MS_EXCEPTION_IF_NULL(trace_info);
-  auto &debug_info = trace_info->debug_info();
-  MS_EXCEPTION_IF_NULL(debug_info);
+  if(!trace_context_stack_.empty()) {
+    trace_info->set_prev_label_info(trace_context_stack_.back().trace_label_info());
+  }
   (void)trace_context_stack_.emplace_back(trace_info);
-  if (record_debug_info_flag_) {
-    record_debug_info_ = debug_info;
-  }
 }
 
-void TraceManager::DebugTrace(const DebugInfoPtr &debug_info, const TraceInfoPtr &trace_info) {
-  MS_EXCEPTION_IF_NULL(debug_info);
-  MS_EXCEPTION_IF_NULL(trace_info);
-  auto cloned_info = trace_info->clone();
-  cloned_info->set_debug_info(debug_info);
-  (void)trace_context_stack_.emplace_back(cloned_info);
-}
+// void TraceManager::DebugTrace(const DebugInfoPtr &debug_info, const TraceLabelInfoPtr &trace_info) {
+//  MS_EXCEPTION_IF_NULL(debug_info);
+//  MS_EXCEPTION_IF_NULL(trace_info);
+//  auto cloned_info = trace_info->clone();
+//  cloned_info->set_debug_info(debug_info);
+//  (void)trace_context_stack_.emplace_back(cloned_info);
+//}
+
+void TraceManager::DebugTrace(const DebugInfoPtr &debug_info) { (void)trace_context_stack_.emplace_back(debug_info); }
 
 void TraceManager::EndTrace() noexcept {
   trace_context_stack_.pop_back();

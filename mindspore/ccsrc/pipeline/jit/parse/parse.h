@@ -309,7 +309,7 @@ class Parser {
   // Process a bool operation value list
   AnfNodePtr ProcessBoolOpValueList(const FunctionBlockPtr &block, const py::list &value_list, AstSubType mode);
 
-  FunctionBlockPtr GenerateBlock(const TraceInfoPtr &trace_info);
+  FunctionBlockPtr GenerateBlock(const TraceLabelInfoPtr &trace_info);
 
   void ParseKeywordsInCall(const FunctionBlockPtr &block, const py::object &node, ArgsContext *args_context);
 
