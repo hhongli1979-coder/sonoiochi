@@ -46,14 +46,14 @@ namespace {
 constexpr size_t kMaxAttrToInputSize = 1024;
 constexpr auto kParamDynamic = "dynamic";
 
-static const mindspore::HashMap<::ge::DataType, aclDataType> kMsTypeToAclType = {
+const mindspore::HashMap<::ge::DataType, aclDataType> kMsTypeToAclType = {
   {::ge::DT_BOOL, ACL_BOOL},       {::ge::DT_INT8, ACL_INT8},     {::ge::DT_INT16, ACL_INT16},
   {::ge::DT_INT32, ACL_INT32},     {::ge::DT_INT64, ACL_INT64},   {::ge::DT_UINT8, ACL_UINT8},
   {::ge::DT_UINT16, ACL_UINT16},   {::ge::DT_UINT32, ACL_UINT32}, {::ge::DT_UINT64, ACL_UINT64},
   {::ge::DT_FLOAT16, ACL_FLOAT16}, {::ge::DT_FLOAT, ACL_FLOAT},   {::ge::DT_DOUBLE, ACL_DOUBLE},
   {::ge::DT_STRING, ACL_STRING}};
 
-static const mindspore::HashMap<::ge::Format, aclFormat> kMsFormatToAclFormat = {
+const mindspore::HashMap<::ge::Format, aclFormat> kMsFormatToAclFormat = {
   {::ge::FORMAT_NCHW, ACL_FORMAT_NCHW},           {::ge::FORMAT_HWCN, ACL_FORMAT_NCHW},
   {::ge::FORMAT_NHWC, ACL_FORMAT_NHWC},           {::ge::FORMAT_ND, ACL_FORMAT_ND},
   {::ge::FORMAT_FRACTAL_Z_3D, ACL_FRACTAL_Z_3D},  {::ge::FORMAT_NC1HWC0, ACL_FORMAT_NC1HWC0},
@@ -61,23 +61,23 @@ static const mindspore::HashMap<::ge::Format, aclFormat> kMsFormatToAclFormat = 
   {::ge::FORMAT_NDHWC, ACL_FORMAT_NDHWC},         {::ge::FORMAT_FRACTAL_NZ, ACL_FORMAT_FRACTAL_NZ},
   {::ge::FORMAT_NCDHW, ACL_FORMAT_NCDHW},         {::ge::FORMAT_NDC1HWC0, ACL_FORMAT_NDC1HWC0}};
 
-static const mindspore::HashMap<std::string, aclFormat> kMsSpecOriginFormat = {{"BatchMatMul", ACL_FORMAT_ND},
-                                                                               {"MatMul", ACL_FORMAT_ND}};
+const mindspore::HashMap<std::string, aclFormat> kMsSpecOriginFormat = {{"BatchMatMul", ACL_FORMAT_ND},
+                                                                        {"MatMul", ACL_FORMAT_ND}};
 
-static const mindspore::HashMap<std::string, std::string> kMsNeedPad = {{kTransDataOpName, ""},
-                                                                        {kBNTrainingReduceOpName, kOpFormat_NCHW},
-                                                                        {kBNTrainingUpdateOpName, kOpFormat_NCHW},
-                                                                        {kBNTrainingReduceGradOpName, kOpFormat_NCHW},
-                                                                        {kBNTrainingUpdateGradOpName, kOpFormat_NCHW}};
+const mindspore::HashMap<std::string, std::string> kMsNeedPad = {{kTransDataOpName, ""},
+                                                                 {kBNTrainingReduceOpName, kOpFormat_NCHW},
+                                                                 {kBNTrainingUpdateOpName, kOpFormat_NCHW},
+                                                                 {kBNTrainingReduceGradOpName, kOpFormat_NCHW},
+                                                                 {kBNTrainingUpdateGradOpName, kOpFormat_NCHW}};
 
-static const std::map<std::string, std::vector<int>> kInputOrders = {
+const std::map<std::string, std::vector<int>> kInputOrders = {
   // op_name: {graph_id to kernel_id} . -1 means the the graph id is useless in acl kernel
   {prim::kPrimOneHotD->name(), {0, 2, 3}},
   {prim::kPrimAvgPool->name(), {0, -1, -1}},
   {prim::kPrimInplaceUpdateD->name(), {0, 2}},
   {prim::kPrimDeformableOffsets->name(), {0, 1, -1}}};
 
-static const std::map<std::string, std::vector<int>> kOutputOrders = {
+const std::map<std::string, std::vector<int>> kOutputOrders = {
   // op_name: {graph_id to kernel_id} . -1 means the the graph id is useless in acl kernel
   {prim::kPrimApplyMomentum->name(), {0, -1}},
   {prim::kPrimApplyFtrlD->name(), {0, -1, -1}},
@@ -128,9 +128,7 @@ void AclOpDesc::Init(const std::string &op_type) {
   acl_attr_ = aclopCreateAttr();
 }
 
-AclOpDesc::~AclOpDesc() {
-  ClearResource();
-}
+AclOpDesc::~AclOpDesc() { ClearResource(); }
 
 template <typename T>
 void AclOpDesc::CallFunc(const T &val, const TypeId type, const std::string &attr_name, const ProcessAttrMode &mode) {
@@ -218,6 +216,7 @@ void AclOpDesc::CreateDataBuf(aclDataBuffer **data_buf, const AddressPtr &addres
     if (ret != ACL_ERROR_NONE) {
       MS_LOG(EXCEPTION) << "Failed to update Data Buffer, data size: " << op_size;
     }
+    return;
   }
   (*data_buf) = aclCreateDataBuffer(address->addr, op_size);
   MS_EXCEPTION_IF_NULL((*data_buf));
