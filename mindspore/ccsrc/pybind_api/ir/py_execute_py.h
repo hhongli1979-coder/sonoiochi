@@ -64,15 +64,6 @@ class PyExecuteInitializer {
     const auto &keys_tuple_abs = input_args[1];
     const auto &keys_tuple = keys_tuple_abs->BuildValue();
     const auto &keys = dyn_cast<ValueSequence>(keys_tuple);
-    // Process PyExecute("None", (), (), io)
-    // Since the backend converts the empty tuple into an empty tensor(not keep ValueSequence),
-    // so special handling of None is required.
-    if (script->ToString() == "None") {
-      const auto &output = py::none();
-      PushPyExecuteOutput(script, output);
-      const auto &infer_shape = std::make_shared<abstract::Shape>(ShapeVector({1}));
-      return abstract::MakeAbstract(infer_shape, kFloat64);
-    }
     if (keys == nullptr) {
       MS_LOG(DEBUG) << "The keys is not tuple value, but got " << keys_tuple->ToString();
       const auto &infer_shape = std::make_shared<abstract::Shape>(ShapeVector({1}));
@@ -92,27 +83,25 @@ class PyExecuteInitializer {
     }
     MS_LOG(DEBUG) << "script: " << script->ToString() << ", keys_tuple: " << keys_tuple->ToString()
                   << ", values_tuple: " << values_tuple->ToString();
-
+    if (keys->size() != values->size()) {
+      MS_LOG(EXCEPTION) << "The length of keys(" << keys->size() << ") is not equal of the length of values("
+                        << values->size() << ").";
+    }
     py::gil_scoped_acquire gil_acquire;
     py::dict local_dict;
+
     for (size_t i = 0; i < keys->size(); ++i) {
       const auto &key = (*keys)[i];
       const auto &key_str = dyn_cast<StringImm>(key);
       MS_EXCEPTION_IF_NULL(key_str);
       const auto &value = (*values)[i];
-      MS_LOG(DEBUG) << "input[" << i << "], value : " << value;
+      MS_LOG(DEBUG) << "input[" << i << "], value : " << value->ToString();
       const auto &tuple_abs = values_tuple_abs->cast<abstract::AbstractSequencePtr>();
       const auto &value_abs = (*tuple_abs)[i];
-      if (value_abs->has_user_data<kernel::PyExecuteOutputUserData>()) {
-        const auto &output_data = value_abs->user_data<kernel::PyExecuteOutputUserData>();
-        auto obj = output_data->obj;
-        MS_LOG(DEBUG) << "input[" << i << "] convert value from user data, obj: " << obj;
-        local_dict[py::str(key_str->value())] = obj;
-      } else {
-        auto obj = ValueToPyData(value, value_abs);
-        local_dict[py::str(key_str->value())] = obj;
-        MS_LOG(DEBUG) << "input[" << i << "] convert value from abstract, obj: " << obj;
-      }
+
+      auto obj = ValueToPyData(value, value_abs);
+      local_dict[py::str(key_str->value())] = obj;
+      MS_LOG(DEBUG) << "input[" << i << "] convert value from abstract, obj: " << obj;
     }
     const auto &py_script = py::str(script_str->value());
     const auto &global_dict = CallPythonGetGlobalParams();

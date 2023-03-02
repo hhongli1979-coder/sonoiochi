@@ -38,6 +38,7 @@
 #include "utils/ms_context.h"
 #include "include/common/utils/stub_tensor.h"
 #include "include/common/utils/convert_utils.h"
+#include "mindspore/ccsrc/plugin/device/cpu/kernel/pyexecute/py_execute_cpu_kernel.h"
 
 namespace mindspore {
 py::object BuiltinsToPyData(const Any &value);
@@ -359,6 +360,9 @@ py::object ValueToPyData(const ValuePtr &value, const AbstractBasePtr &abs) {
     MS_LOG(EXCEPTION) << "The `value` should not be null";
   }
   py::gil_scoped_acquire gil;
+  if (abs != nullptr && abs->has_user_data<kernel::PyExecuteOutputUserData>()) {
+    return abs->user_data<kernel::PyExecuteOutputUserData>()->obj;
+  }
   for (auto &iter : value_name_to_converter) {
     if (value->IsFromTypeId(iter.first)) {
       return iter.second(value, abs);
