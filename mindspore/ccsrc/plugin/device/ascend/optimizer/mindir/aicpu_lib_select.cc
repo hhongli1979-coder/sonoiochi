@@ -330,7 +330,8 @@ bool AICpuLibSelectPass::Process(const AnfNodePtr &node) const {
                                                                mindspore::kTrilOpName,
                                                                mindspore::kBernoulliOpName,
                                                                mindspore::kGluOpName,
-                                                               mindspore::kGluGradOpName};
+                                                               mindspore::kGluGradOpName,
+                                                               mindspore::kSegmentMaxOpName};
 
   static const std::string kEnvOpSoNames = "mindspore_aicpu_kernels";
   static const std::string kCpuKernelSoName = "mindspore_cpu_kernels";
