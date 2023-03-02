@@ -84,6 +84,10 @@ void AsyncQueue::Push(const std::shared_ptr<AsyncTask> &task) {
 }
 
 void AsyncQueue::Wait() {
+  // Avoid deadlock.
+  if (worker_->get_id() == std::this_thread::get_id()) {
+    return;
+  }
   std::unique_lock<std::mutex> lock(task_mutex_);
   task_cond_var_.wait(lock, [this]() { return tasks_.empty(); });
   MsException::Instance().CheckException();
