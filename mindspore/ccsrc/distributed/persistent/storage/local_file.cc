@@ -386,7 +386,7 @@ bool LocalFile<KeyType, ValueType>::LoadBlocksInfo() {
 }
 
 template <typename KeyType, typename ValueType>
-void LocalFile<KeyType, ValueType>::Read(const ConstDataWithLen &keys, const DataWithLen &values) {
+void LocalFile<KeyType, ValueType>::Read(const ConstDataWithLen &keys, const DataWithLen &values, bool allow_miss_key) {
   // Check input data valid.
   const KeyType *keys_data = reinterpret_cast<const KeyType *>(keys.data_);
   size_t keys_len = keys.data_len_;
@@ -409,6 +409,9 @@ void LocalFile<KeyType, ValueType>::Read(const ConstDataWithLen &keys, const Dat
     // 1. Find the position offset measured in bytes from the beginning of this file by keys.
     auto iter = keys_to_locations_.find(keys_data[i]);
     if (iter == keys_to_locations_.end()) {
+      if (allow_miss_key) {
+        continue;
+      }
       MS_LOG(EXCEPTION) << "Can not find key: " << keys_data[i] << " to locate the position in file.";
     }
     const std::pair<size_t, size_t> &offset = iter->second;

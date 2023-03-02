@@ -86,7 +86,9 @@ class StorageBase {
   // Parameter[in] `keys`: The keys whose values need to read, containing data pointer and data buffer length.
   // Parameter[out] `values`: The values corresponding to keys need to read, containing data pointer and data buffer
   // length.
-  virtual void Read(const ConstDataWithLen &keys, const DataWithLen &values) {}
+  // Parameter[in] `allow_miss_key`: Whether to allow the query key does not exist in persistent storage, if false, an
+  // error is reported when querying the miss key.
+  virtual void Read(const ConstDataWithLen &keys, const DataWithLen &values, bool allow_miss_key = false) {}
 };
 }  // namespace storage
 }  // namespace distributed

@@ -43,8 +43,8 @@ void DenseEmbeddingStorage<KeyType, ValueType, Allocator>::Finalize() {
 }
 
 template <typename KeyType, typename ValueType, typename Allocator>
-bool DenseEmbeddingStorage<KeyType, ValueType, Allocator>::Get(const ConstDataWithLen &keys,
-                                                               const DataWithLen &values) {
+bool DenseEmbeddingStorage<KeyType, ValueType, Allocator>::Get(const ConstDataWithLen &keys, const DataWithLen &values,
+                                                               bool allow_miss_key) {
   const KeyType *keys_data = reinterpret_cast<const KeyType *>(keys.data_);
   ValueType *values_data = reinterpret_cast<ValueType *>(values.data_);
   size_t key_num = keys.data_len_ / sizeof(KeyType);
@@ -92,8 +92,9 @@ bool DenseEmbeddingStorage<KeyType, ValueType, Allocator>::Get(const ConstDataWi
   RETURN_IF_FALSE_WITH_LOG(TryEvict(cache_miss_cnt), "Reserve space for miss keys failed.");
 
   // 4. Insert the cache miss elements into the cache from persistent storage, and copy them to the returned values.
-  RETURN_IF_FALSE_WITH_LOG(InsertMissCacheFromStorage(keys_data, cache_miss_offsets, cache_miss_cnt, values_data),
-                           "Insert the cache miss elements into the cache from persistent storage failed.");
+  RETURN_IF_FALSE_WITH_LOG(
+    InsertMissCacheFromStorage(keys_data, allow_miss_key, cache_miss_offsets, cache_miss_cnt, values_data),
+    "Insert the cache miss elements into the cache from persistent storage failed.");
 
   this->FreeMemory(indices_in_cache);
   this->FreeMemory(cache_miss_offsets);
@@ -242,10 +243,8 @@ bool DenseEmbeddingStorage<KeyType, ValueType, Allocator>::TryEvict(size_t reser
 }
 
 template <typename KeyType, typename ValueType, typename Allocator>
-bool DenseEmbeddingStorage<KeyType, ValueType, Allocator>::InsertMissCacheFromStorage(const KeyType *keys,
-                                                                                      const int *cache_miss_offsets,
-                                                                                      size_t cache_miss_cnt,
-                                                                                      ValueType *values) {
+bool DenseEmbeddingStorage<KeyType, ValueType, Allocator>::InsertMissCacheFromStorage(
+  const KeyType *keys, bool allow_miss_key, const int *cache_miss_offsets, size_t cache_miss_cnt, ValueType *values) {
   MS_EXCEPTION_IF_NULL(keys);
   MS_EXCEPTION_IF_NULL(cache_miss_offsets);
   MS_EXCEPTION_IF_NULL(values);
@@ -268,7 +267,8 @@ bool DenseEmbeddingStorage<KeyType, ValueType, Allocator>::InsertMissCacheFromSt
 
   // Read the persistent storage.
   MS_EXCEPTION_IF_NULL(this->storage_);
-  this->storage_->Read({cache_miss_keys, cache_miss_keys_len}, {cache_miss_values, cache_miss_values_len});
+  this->storage_->Read({cache_miss_keys, cache_miss_keys_len}, {cache_miss_values, cache_miss_values_len},
+                       allow_miss_key);
 
   // 2. Insert the cache miss elements into cache, and copy them to the returned values.
   for (size_t i = 0; i < cache_miss_cnt; i++) {

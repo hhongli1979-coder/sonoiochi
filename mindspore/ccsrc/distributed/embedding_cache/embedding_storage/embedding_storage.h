@@ -68,9 +68,13 @@ class BACKEND_EXPORT EmbeddingStorage : public AbstractEmbeddingStorage {
    * on different cache strategies.
    * @param[in] `keys`: All keys which need to query, containing data pointer and data buffer length.
    * @param[out] `values`: The output embeddings, containing data pointer and data buffer length.
+   * @param[in] `allow_miss_key`: Whether to allow the query key does not exist in embedding storage, if false, an error
+   * is reported when querying the miss key.
    * @return Whether the function was successfully executed.
    */
-  bool Get(const ConstDataWithLen &keys, const DataWithLen &values) override { return true; }
+  bool Get(const ConstDataWithLen &keys, const DataWithLen &values, bool allow_miss_key = false) override {
+    return true;
+  }
 
   /**
    * @brief Batch embeddings update/insert operation.
