@@ -48,25 +48,30 @@ typedef enum { SET_ACL_ATTR, SET_ACL_INPUT } ProcessAttrMode;
 
 class AclOpDesc {
  public:
-  AclOpDesc(const std::string &op_type, const AnfNodePtr &anf_node_ptr);
+  AclOpDesc(const AnfNodePtr &anf_node_ptr);
   ~AclOpDesc();
-
-  void AddTensorDesc(const std::vector<GeTensorDescPtr> &inputs, const std::vector<GeTensorDescPtr> &outputs);
+  void Init(const std::string &op_type);
+  void AddTensorDesc(const std::vector<GeTensorDescPtr> &inputs, const std::vector<GeTensorDescPtr> &outputs,
+                     const std::vector<std::string> &input_names, const std::vector<std::string> &output_names);
   void AddDataBuf(const std::vector<AddressPtr> &inputs, const std::vector<size_t> &input_size_list,
                   const std::vector<AddressPtr> &outputs, const std::vector<size_t> &output_size_list,
                   const std::vector<std::string> &input_names, const std::vector<std::string> &output_names);
   void ProcessAclAttrs(const std::string &attr_name, const ValuePtr &value, const ProcessAttrMode &mode);
   void ClearNullTensor();
 
-  std::vector<aclTensorDesc *> input_tensor_desc() const { return input_tensor_desc_; }
-  std::vector<aclTensorDesc *> output_tensor_desc() const { return output_tensor_desc_; }
-  std::vector<aclDataBuffer *> input_tensor_data() const { return input_tensor_data_; }
-  std::vector<aclDataBuffer *> output_tensor_data() const { return output_tensor_data_; }
+  const std::vector<aclTensorDesc *> &exec_input_tensor_desc() const { return exec_input_tensor_desc_; }
+  const std::vector<aclTensorDesc *> &exec_output_tensor_desc() const { return exec_output_tensor_desc_; }
+  const std::vector<aclDataBuffer *> &exec_input_tensor_data() const { return exec_input_tensor_data_; }
+  const std::vector<aclDataBuffer *> &exec_output_tensor_data() const { return exec_output_tensor_data_; }
   aclopAttr *acl_attr() const { return acl_attr_; }
 
  protected:
   aclTensorDesc *CreateTensorDesc(const GeTensorDescPtr &tensor_desc);
-  aclDataBuffer *CreateDataBuf(const AddressPtr &address, const size_t op_size);
+  void UpdateTensorDesc(std::vector<aclTensorDesc *> *acl_tensors_desc,
+                        const std::vector<GeTensorDescPtr> &tensors_desc, const std::vector<std::string> &names);
+  void CreateTensorDesc(std::vector<aclTensorDesc *> *acl_tensors_desc,
+                        const std::vector<GeTensorDescPtr> &tensors_desc, const std::vector<std::string> &names);
+  void CreateDataBuf(aclDataBuffer **data_buf, const AddressPtr &address, const size_t op_size);
 
   void GetListAttr(const std::string &attr_name, const ValuePtr &value, const ProcessAttrMode &mode);
   void GetListListAttr(const std::string &attr_name, const ValuePtr &value, const ProcessAttrMode &mode);
@@ -80,6 +85,7 @@ class AclOpDesc {
   void ListListToListInt(const std::vector<std::vector<int64_t>> &value_list, std::vector<int64_t> *array_list);
   aclError AclSetAttrListListInt(const std::string &attr_name, const std::vector<std::vector<int64_t>> &value_list);
   aclError AclSetAttrListString(const std::string &attr_name, const std::vector<std::string> &value_list);
+  void ClearResource();
 
   template <typename T>
   void CallFunc(const T &val, const TypeId type, const std::string &attr_name, const ProcessAttrMode &mode);
@@ -91,6 +97,10 @@ class AclOpDesc {
   void CreateNullAclTensor(const size_t idx, const bool is_input);
 
  private:
+  void ClearInputTensorDesc();
+  void ClearOutputTensorDesc();
+  void ClearInputTensorData();
+  void ClearOutputTensorData();
   AnfNodeWeakPtr anf_node_;
   void *attr_to_input_{nullptr};
   size_t attr_data_offset_{0};
@@ -100,7 +110,13 @@ class AclOpDesc {
   std::vector<aclTensorDesc *> output_tensor_desc_{};
   std::vector<aclDataBuffer *> input_tensor_data_{};
   std::vector<aclDataBuffer *> output_tensor_data_{};
+
+  std::vector<aclTensorDesc *> exec_input_tensor_desc_{};
+  std::vector<aclTensorDesc *> exec_output_tensor_desc_{};
+  std::vector<aclDataBuffer *> exec_input_tensor_data_{};
+  std::vector<aclDataBuffer *> exec_output_tensor_data_{};
 };
+using AclOpDescPtr = std::shared_ptr<AclOpDesc>;
 
 class AclUtils {
  public:

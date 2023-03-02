@@ -129,59 +129,66 @@ void CacheForGraphInputs(const KernelGraphPtr &graph) {
 }  // namespace
 
 std::string OpRuntimeInfo::output_format(size_t index) const {
-  if (index >= output_format_.size()) {
-    MS_LOG(EXCEPTION) << "Invalid index:" << index << " total output_format:" << output_format_.size();
+  if (index >= output_tensors_.size()) {
+    MS_LOG(EXCEPTION) << "Invalid index:" << index << " total output_format:" << output_tensors_.size();
   }
-  return output_format_[index];
+  return output_tensors_[index].output_format;
 }
 
 TypeId OpRuntimeInfo::output_type(size_t index) const {
-  if (index >= output_type_.size()) {
-    MS_LOG(EXCEPTION) << "Invalid index:" << index << " total output_type:" << output_type_.size();
+  if (index >= output_tensors_.size()) {
+    MS_LOG(EXCEPTION) << "Invalid index:" << index << " total output_type:" << output_tensors_.size();
   }
-  return output_type_[index];
+  return output_tensors_[index].output_type;
 }
 
 size_t OpRuntimeInfo::output_tensor_size(size_t index) const {
-  if (index >= output_tensor_size_.size()) {
-    MS_LOG(EXCEPTION) << "Invalid index:" << index << " total output_tensor_size:" << output_tensor_size_.size();
+  if (index >= output_tensors_.size()) {
+    MS_LOG(EXCEPTION) << "Invalid index:" << index << " total output_tensor_size:" << output_tensors_.size();
   }
-  return output_tensor_size_[index];
+  return output_tensors_[index].output_tensor_size;
+}
+
+const RuntimeTensor &OpRuntimeInfo::output_tensor(size_t index) const {
+  if (index >= output_tensors_.size()) {
+    MS_LOG(EXCEPTION) << "Invalid index:" << index << " total output_tensor_size:" << output_tensors_.size();
+  }
+  return output_tensors_[index];
 }
 
 const ShapeVector &OpRuntimeInfo::output_infer_shape(size_t index) const {
-  if (index >= output_infer_shape_.size()) {
-    MS_LOG(EXCEPTION) << "Invalid index:" << index << " total output_infer_shape:" << output_infer_shape_.size();
+  if (index >= output_tensors_.size()) {
+    MS_LOG(EXCEPTION) << "Invalid index:" << index << " total output_infer_shape:" << output_tensors_.size();
   }
-  return output_infer_shape_[index];
+  return output_tensors_[index].output_infer_shape;
 }
 
 const ShapeVector &OpRuntimeInfo::output_device_shape(size_t index) const {
-  if (index >= output_device_shape_.size()) {
-    MS_LOG(EXCEPTION) << "Invalid index:" << index << " total output_infer_shape:" << output_device_shape_.size();
+  if (index >= output_tensors_.size()) {
+    MS_LOG(EXCEPTION) << "Invalid index:" << index << " total output_infer_shape:" << output_tensors_.size();
   }
-  return output_device_shape_[index];
+  return output_tensors_[index].output_device_shape;
 }
 
 void OpRuntimeInfo::SetOutputTensorSize(size_t index, size_t tensor_size) {
-  if (index >= output_tensor_size_.size()) {
-    MS_LOG(EXCEPTION) << "Invalid index:" << index << " total output_tensor_size:" << output_tensor_size_.size();
+  if (index >= output_tensors_.size()) {
+    MS_LOG(EXCEPTION) << "Invalid index:" << index << " total output_tensor_size:" << output_tensors_.size();
   }
-  output_tensor_size_[index] = tensor_size;
+  output_tensors_[index].output_tensor_size = tensor_size;
 }
 
 void OpRuntimeInfo::SetOutputInferShape(size_t index, const ShapeVector &shape) {
-  if (index >= output_infer_shape_.size()) {
-    MS_LOG(EXCEPTION) << "Invalid index:" << index << " total output_infer_shape:" << output_infer_shape_.size();
+  if (index >= output_tensors_.size()) {
+    MS_LOG(EXCEPTION) << "Invalid index:" << index << " total output_infer_shape:" << output_tensors_.size();
   }
-  output_infer_shape_[index] = shape;
+  output_tensors_[index].output_infer_shape = shape;
 }
 
 void OpRuntimeInfo::SetOutputDeviceShape(size_t index, const ShapeVector &shape) {
-  if (index >= output_device_shape_.size()) {
-    MS_LOG(EXCEPTION) << "Invalid index:" << index << " total output_infer_shape:" << output_device_shape_.size();
+  if (index >= output_tensors_.size()) {
+    MS_LOG(EXCEPTION) << "Invalid index:" << index << " total output_infer_shape:" << output_tensors_.size();
   }
-  output_device_shape_[index] = shape;
+  output_tensors_[index].output_device_shape = shape;
 }
 
 device::DeviceAddressPtr OpRuntimeInfo::GetOutputDeviceAddress(size_t index) const {
