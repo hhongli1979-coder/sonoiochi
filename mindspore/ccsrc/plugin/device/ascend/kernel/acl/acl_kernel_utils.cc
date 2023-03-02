@@ -112,22 +112,13 @@ void AclOpDesc::ClearResource() {
       output_desc = nullptr;
     }
   }
-  for (auto *input_data : input_tensor_data_) {
-    if (input_data != nullptr) {
-      aclDestroyDataBuffer(input_data);
-      input_data = nullptr;
-    }
-  }
-  for (auto *output_data : output_tensor_data_) {
-    if (output_data != nullptr) {
-      aclDestroyDataBuffer(output_data);
-      output_data = nullptr;
-    }
-  }
   input_tensor_desc_.clear();
   output_tensor_desc_.clear();
-  input_tensor_data_.clear();
-  output_tensor_data_.clear();
+
+  exec_input_tensor_desc_.clear();
+  exec_output_tensor_desc_.clear();
+  exec_input_tensor_data_.clear();
+  exec_output_tensor_data_.clear();
   attr_data_offset_ = 0;
 }
 
@@ -219,11 +210,17 @@ void AclOpDesc::CreateTensorDesc(std::vector<aclTensorDesc *> *acl_tensors_desc,
   }
 }
 
-aclDataBuffer *AclOpDesc::CreateDataBuf(const AddressPtr &address, const size_t op_size) {
+void AclOpDesc::CreateDataBuf(aclDataBuffer **data_buf, const AddressPtr &address, const size_t op_size) {
   MS_EXCEPTION_IF_NULL(address);
-  auto data_buf = aclCreateDataBuffer(address->addr, op_size);
   MS_EXCEPTION_IF_NULL(data_buf);
-  return data_buf;
+  if ((*data_buf) != nullptr) {
+    auto ret = aclUpdateDataBuffer(*data_buf, address->addr, op_size);
+    if (ret != ACL_ERROR_NONE) {
+      MS_LOG(EXCEPTION) << "Failed to update Data Buffer, data size: " << op_size;
+    }
+  }
+  (*data_buf) = aclCreateDataBuffer(address->addr, op_size);
+  MS_EXCEPTION_IF_NULL((*data_buf));
 }
 
 void AclOpDesc::AddTensorDesc(const std::vector<GeTensorDescPtr> &inputs, const std::vector<GeTensorDescPtr> &outputs,
@@ -233,13 +230,37 @@ void AclOpDesc::AddTensorDesc(const std::vector<GeTensorDescPtr> &inputs, const 
   CreateTensorDesc(&output_tensor_desc_, outputs, output_names);
 }
 
+void AclOpDesc::ClearInputTensorData() {
+  for (auto *input_data : input_tensor_data_) {
+    if (input_data != nullptr) {
+      aclDestroyDataBuffer(input_data);
+      input_data = nullptr;
+    }
+  }
+  input_tensor_data_.clear();
+}
+
+void AclOpDesc::ClearOutputTensorData() {
+  for (auto *output_data : output_tensor_data_) {
+    if (output_data != nullptr) {
+      aclDestroyDataBuffer(output_data);
+      output_data = nullptr;
+    }
+  }
+  output_tensor_data_.clear();
+}
+
 void AclOpDesc::AddDataBuf(const std::vector<AddressPtr> &inputs, const std::vector<size_t> &input_size_list,
                            const std::vector<AddressPtr> &outputs, const std::vector<size_t> &output_size_list,
                            const std::vector<std::string> &input_names, const std::vector<std::string> &output_names) {
   auto node = anf_node_.lock();
   MS_EXCEPTION_IF_NULL(node);
-  input_tensor_data_.clear();
-  input_tensor_data_.resize(input_names.size(), nullptr);
+
+  if (input_tensor_data_.size() != input_names.size()) {
+    ClearInputTensorData();
+    input_tensor_data_.resize(input_names.size(), nullptr);
+  }
+
   for (size_t i = 0; i < inputs.size(); i++) {
     auto idx = AclUtils::GetInputKernelIdxByGraphIdx(node, i);
     if (idx < 0) {
@@ -252,14 +273,20 @@ void AclOpDesc::AddDataBuf(const std::vector<AddressPtr> &inputs, const std::vec
     if (input_size_list[idx] == kSizeMax) {
       if (input_tensor_desc_[idx] != nullptr || common::AnfAlgo::IsNoneInput(node, i)) {
         CreateNullAclTensor(idx, true);
+      } else if (input_tensor_data_[idx] != nullptr) {
+        aclDestroyDataBuffer(input_tensor_data_[idx]);
+        input_tensor_data_[idx] = nullptr;
       }
       continue;
     }
-    input_tensor_data_[idx] = CreateDataBuf(inputs[i], input_size_list[idx]);
+    CreateDataBuf(&input_tensor_data_[idx], inputs[i], input_size_list[idx]);
   }
 
-  output_tensor_data_.clear();
-  output_tensor_data_.resize(output_names.size(), aclCreateDataBuffer(nullptr, 0));
+  if (output_tensor_data_.size() != output_names.size()) {
+    ClearOutputTensorData();
+    output_tensor_data_.resize(output_names.size(), nullptr);
+  }
+
   for (size_t i = 0; i < outputs.size(); ++i) {
     auto idx = AclUtils::GetOutputKernelIdxByGraphIdx(node, i);
     if (idx < 0) {
@@ -272,7 +299,7 @@ void AclOpDesc::AddDataBuf(const std::vector<AddressPtr> &inputs, const std::vec
       CreateNullAclTensor(idx, false);
       continue;
     }
-    output_tensor_data_[idx] = CreateDataBuf(outputs[i], output_size_list[idx]);
+    CreateDataBuf(&output_tensor_data_[idx], outputs[i], output_size_list[idx]);
   }
 }
 
@@ -289,12 +316,30 @@ void AclOpDesc::CreateNullAclTensor(const size_t idx, const bool is_input) {
 }
 
 void AclOpDesc::ClearNullTensor() {
-  (void)input_tensor_desc_.erase(std::remove_if(input_tensor_desc_.begin(), input_tensor_desc_.end(),
-                                                [](aclTensorDesc *desc) { return desc == nullptr; }),
-                                 input_tensor_desc_.end());
-  (void)input_tensor_data_.erase(std::remove_if(input_tensor_data_.begin(), input_tensor_data_.end(),
-                                                [](aclDataBuffer *buf) { return buf == nullptr; }),
-                                 input_tensor_data_.end());
+  for (auto *desc : input_tensor_desc_) {
+    if (desc == nullptr) {
+      continue;
+    }
+    exec_input_tensor_desc_.emplace_back(desc);
+  }
+  for (auto *buf : input_tensor_data_) {
+    if (buf == nullptr) {
+      continue;
+    }
+    exec_input_tensor_data_.emplace_back(buf);
+  }
+  for (auto *desc : output_tensor_desc_) {
+    if (desc == nullptr) {
+      continue;
+    }
+    exec_output_tensor_desc_.emplace_back(desc);
+  }
+  for (auto *buf : output_tensor_data_) {
+    if (buf == nullptr) {
+      continue;
+    }
+    exec_output_tensor_data_.emplace_back(buf);
+  }
 }
 
 void AclOpDesc::ProcessAclAttrs(const std::string &attr_name, const ValuePtr &value, const ProcessAttrMode &mode) {

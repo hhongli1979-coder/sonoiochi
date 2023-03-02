@@ -59,17 +59,17 @@ class AclOpDesc {
   void ProcessAclAttrs(const std::string &attr_name, const ValuePtr &value, const ProcessAttrMode &mode);
   void ClearNullTensor();
 
-  std::vector<aclTensorDesc *> input_tensor_desc() const { return input_tensor_desc_; }
-  std::vector<aclTensorDesc *> output_tensor_desc() const { return output_tensor_desc_; }
-  std::vector<aclDataBuffer *> input_tensor_data() const { return input_tensor_data_; }
-  std::vector<aclDataBuffer *> output_tensor_data() const { return output_tensor_data_; }
+  const std::vector<aclTensorDesc *> &exec_input_tensor_desc() const { return exec_input_tensor_desc_; }
+  const std::vector<aclTensorDesc *> &exec_output_tensor_desc() const { return exec_output_tensor_desc_; }
+  const std::vector<aclDataBuffer *> &exec_input_tensor_data() const { return exec_input_tensor_data_; }
+  const std::vector<aclDataBuffer *> &exec_output_tensor_data() const { return exec_output_tensor_data_; }
   aclopAttr *acl_attr() const { return acl_attr_; }
 
  protected:
   aclTensorDesc *CreateTensorDesc(const GeTensorDescPtr &tensor_desc);
   void CreateTensorDesc(std::vector<aclTensorDesc *> *acl_tensors_desc,
                         const std::vector<GeTensorDescPtr> &tensors_desc, const std::vector<std::string> &names);
-  aclDataBuffer *CreateDataBuf(const AddressPtr &address, const size_t op_size);
+  void CreateDataBuf(aclDataBuffer **data_buf, const AddressPtr &address, const size_t op_size);
 
   void GetListAttr(const std::string &attr_name, const ValuePtr &value, const ProcessAttrMode &mode);
   void GetListListAttr(const std::string &attr_name, const ValuePtr &value, const ProcessAttrMode &mode);
@@ -95,6 +95,8 @@ class AclOpDesc {
   void CreateNullAclTensor(const size_t idx, const bool is_input);
 
  private:
+  void ClearInputTensorData();
+  void ClearOutputTensorData();
   AnfNodeWeakPtr anf_node_;
   void *attr_to_input_{nullptr};
   size_t attr_data_offset_{0};
@@ -104,6 +106,11 @@ class AclOpDesc {
   std::vector<aclTensorDesc *> output_tensor_desc_{};
   std::vector<aclDataBuffer *> input_tensor_data_{};
   std::vector<aclDataBuffer *> output_tensor_data_{};
+
+  std::vector<aclTensorDesc *> exec_input_tensor_desc_{};
+  std::vector<aclTensorDesc *> exec_output_tensor_desc_{};
+  std::vector<aclDataBuffer *> exec_input_tensor_data_{};
+  std::vector<aclDataBuffer *> exec_output_tensor_data_{};
 };
 using AclOpDescPtr = std::shared_ptr<AclOpDesc>;
 
