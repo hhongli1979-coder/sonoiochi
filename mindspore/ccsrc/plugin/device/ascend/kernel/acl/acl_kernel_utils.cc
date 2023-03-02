@@ -235,19 +235,19 @@ void AclOpDesc::CreateDataBuf(aclDataBuffer **data_buf, const AddressPtr &addres
 void AclOpDesc::AddTensorDesc(const std::vector<GeTensorDescPtr> &inputs, const std::vector<GeTensorDescPtr> &outputs,
                               const std::vector<std::string> &input_names,
                               const std::vector<std::string> &output_names) {
-  // if (inputs.size() != input_tensor_desc_.size()) {
+   if (inputs.size() != input_tensor_desc_.size()) {
     ClearInputTensorDesc();
     CreateTensorDesc(&input_tensor_desc_, inputs, input_names);
-//  } else {
-//    UpdateTensorDesc(&input_tensor_desc_, inputs, input_names);
-//  }
+  } else {
+    UpdateTensorDesc(&input_tensor_desc_, inputs, input_names);
+  }
 
-//  if (outputs.size() != output_tensor_desc_.size()) {
+  if (outputs.size() != output_tensor_desc_.size()) {
     ClearOutputTensorDesc();
     CreateTensorDesc(&output_tensor_desc_, outputs, output_names);
-//  } else {
-//    UpdateTensorDesc(&output_tensor_desc_, outputs, output_names);
-//  }
+  } else {
+    UpdateTensorDesc(&output_tensor_desc_, outputs, output_names);
+  }
 }
 
 void AclOpDesc::ClearInputTensorDesc() {
