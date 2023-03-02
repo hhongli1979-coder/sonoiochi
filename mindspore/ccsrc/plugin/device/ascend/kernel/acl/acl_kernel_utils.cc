@@ -236,6 +236,7 @@ void AclOpDesc::AddTensorDesc(const std::vector<GeTensorDescPtr> &inputs, const 
                               const std::vector<std::string> &input_names,
                               const std::vector<std::string> &output_names) {
    if (inputs.size() != input_tensor_desc_.size()) {
+    MS_LOG(ERROR) << "wyc input ??? : " << inputs.size() << ", " << input_tensor_desc_.size();
     ClearInputTensorDesc();
     CreateTensorDesc(&input_tensor_desc_, inputs, input_names);
   } else {
@@ -243,6 +244,7 @@ void AclOpDesc::AddTensorDesc(const std::vector<GeTensorDescPtr> &inputs, const 
   }
 
   if (outputs.size() != output_tensor_desc_.size()) {
+    MS_LOG(ERROR) << "wyc output ??? : " << outputs.size() << ", " << output_tensor_desc_.size();
     ClearOutputTensorDesc();
     CreateTensorDesc(&output_tensor_desc_, outputs, output_names);
   } else {
