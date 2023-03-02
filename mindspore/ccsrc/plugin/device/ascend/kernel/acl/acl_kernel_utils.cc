@@ -218,6 +218,7 @@ void AclOpDesc::CreateDataBuf(aclDataBuffer **data_buf, const AddressPtr &addres
     }
     return;
   }
+  MS_LOG(ERROR) << "naotou naotou";
   (*data_buf) = aclCreateDataBuffer(address->addr, op_size);
   MS_EXCEPTION_IF_NULL((*data_buf));
 }
