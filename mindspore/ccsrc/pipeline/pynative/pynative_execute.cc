@@ -132,7 +132,7 @@ py::object PyNativeExecutor::RunOpAsync(const py::args &args) const {
   PyNativeExecutorTry(forward_executor()->RunOpSAsync, op_run_info);
 
   //// TODO(cfb): TEST ASYNC
-  // forward_executor()->WaitForwardTask();
+  forward_executor()->WaitForwardTask();
   // 5. return stub node
   return node.first;
 }
