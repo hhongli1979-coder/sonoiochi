@@ -766,6 +766,8 @@ void GradExecutor::DoGradForCustomBprop(const InputArgsInfoPtr &input_args_info,
   if (!input_args_info->has_custom_bprop || input_args_info->custom_bprop_cell_count != 0) {
     return;
   }
+  // There are tasks to DoOpGrad in another thread.
+  forward()->WaitForwardTask();
   MS_LOG(DEBUG) << "Do grad for custom bprop";
   MS_EXCEPTION_IF_NULL(input_args_info->custom_bprop_prim);
   auto op_run_info = std::make_shared<FrontendOpRunInfo>();

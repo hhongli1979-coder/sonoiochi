@@ -33,6 +33,7 @@ namespace py = pybind11;
 namespace mindspore::device::ascend {
 namespace {
 std::thread g_acl_tdt_print = {};
+std::mutex g_tdt_mutex;
 const size_t kMbufCapacitySize = 128;
 const int32_t kMbufDestroyDelayTime = 500;
 
@@ -421,7 +422,10 @@ void CreateTensorPrintThread(const PrintThreadCrt &ctr) {
   MS_LOG(INFO) << "Success to create acl channel handle, tsd reference = "
                << MsContext::GetInstance()->get_param<uint32_t>(MS_CTX_TSD_REF) << ".";
   std::string print_file_path = MsContext::GetInstance()->get_param<std::string>(MS_CTX_PRINT_FILE_PATH);
-  g_acl_tdt_print = ctr(print_file_path, AclHandle::GetInstance().Get());
+  std::unique_lock<std::mutex> lock(g_tdt_mutex);
+  if (!g_acl_tdt_print.joinable()) {
+    g_acl_tdt_print = ctr(print_file_path, AclHandle::GetInstance().Get());
+  }
 }
 
 void DestroyTensorPrintThread() {
