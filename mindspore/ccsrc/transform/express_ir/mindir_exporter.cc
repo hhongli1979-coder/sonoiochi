@@ -111,7 +111,7 @@ using IrExporterPtr = std::shared_ptr<IrExporter>;
 class IrExportBuilder {
  public:
   explicit IrExportBuilder(const bool &incremental = false)
-      : model_(std::make_shared<mind_ir::ModelProto>()), incremental_(incremental) {}
+    : model_(std::make_shared<mind_ir::ModelProto>()), incremental_(incremental) {}
   ~IrExportBuilder() = default;
   std::string GetProtoString() const;
   void BuildModelInfo();

@@ -231,8 +231,6 @@ int MetaGraphSerializer::Save(const schema::MetaGraphT &graph, const std::string
                               const Byte *key, const size_t key_len, const std::string &enc_mode) {
   MetaGraphSerializer meta_graph_serializer;
   *size = 0;
-  flatbuffers::FlatBufferBuilder builder(kFlatbuffersBuilderInitSize);
-  auto buffer = meta_graph_serializer.GetMetaGraphPackedBuff(&builder, graph, size);
   if (!meta_graph_serializer.InitPath(output_path)) {
     MS_LOG(ERROR) << "Init path failed";
     return RET_ERROR;
@@ -248,6 +246,8 @@ int MetaGraphSerializer::Save(const schema::MetaGraphT &graph, const std::string
     return RET_ERROR;
   }
   if (save_together) {
+    flatbuffers::FlatBufferBuilder builder(kFlatbuffersBuilderInitSize);
+    auto buffer = meta_graph_serializer.GetMetaGraphPackedBuff(&builder, graph, size);
     if (!meta_graph_serializer.SerializeModel(buffer, *size, key, key_len, enc_mode)) {
       MS_LOG(ERROR) << "Serialize graph failed";
       return RET_ERROR;

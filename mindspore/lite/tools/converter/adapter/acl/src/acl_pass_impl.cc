@@ -26,6 +26,7 @@
 #include "tools/converter/optimizer_manager.h"
 #include "tools/converter/adapter/acl/common/utils.h"
 #include "tools/converter/converter_context.h"
+#include "tools/common/tensor_util.h"
 #include "include/registry/pass_registry.h"
 #include "ops/custom.h"
 #include "ops/op_utils.h"
@@ -51,6 +52,7 @@
 #include "tools/converter/quantizer/full_quant_quantizer.h"
 #include "tools/converter/quantizer/insert_quant_node_manager.h"
 #include "tools/converter/parser/unify_format.h"
+#include "tools/lite_exporter/fetch_content.h"
 
 namespace mindspore {
 namespace opt {
@@ -304,10 +306,10 @@ STATUS AclPassImpl::MapperForOrgMindIR(const FuncGraphPtr &func_graph) {
 }
 
 STATUS AclPassImpl::DeparseGraph(const FuncGraphPtr &func_graph, const FuncGraphManagerPtr &manager) {
-  if (fmk_type_ == converter::kFmkTypeMs) {
-    MapperForOrgMindIR(func_graph);
-    return lite::RET_OK;
-  }
+  //  if (fmk_type_ == converter::kFmkTypeMs) {
+  //    MapperForOrgMindIR(func_graph);
+  //    return lite::RET_OK;
+  //  }
   if (RunPrimitiveMapper(func_graph) != lite::RET_OK) {
     MS_LOG(ERROR) << "Run mapper primitive failed.";
     return lite::RET_ERROR;
@@ -743,6 +745,11 @@ STATUS AclPassImpl::ModifyGraphByCustomNode(const FuncGraphPtr &func_graph, cons
 }
 
 STATUS AclPassImpl::PreQuantization(const FuncGraphPtr &func_graph) {
+  auto ret = lite::quant::MarkOriginDataType(func_graph);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "mark origin data type failed.";
+    return ret;
+  }
   auto value = func_graph->get_attr(ops::kFormat);
   if (value == nullptr) {
     auto unify_format = std::make_shared<lite::UnifyFormatToNHWC>(fmk_type_, false, param_->save_type);
@@ -789,6 +796,11 @@ STATUS AclPassImpl::PreQuantization(const FuncGraphPtr &func_graph) {
 }
 
 STATUS AclPassImpl::PostQuantization(const FuncGraphPtr &func_graph) {
+  MS_LOG(ERROR) << "PostQuantization";
+  if (!lite::RunOptimizerPass(func_graph, {kInferShapePass})) {
+    MS_LOG(ERROR) << "Infer shape pass failed.";
+    return lite::RET_ERROR;
+  }
   // Remove QuantDtypeCast & unused format
   for (auto &cnode : func_graph->GetOrderedCnodes()) {
     if (opt::CheckPrimitiveType(cnode, prim::kPrimQuantDTypeCast)) {
@@ -823,6 +835,7 @@ STATUS AclPassImpl::PostQuantization(const FuncGraphPtr &func_graph) {
     if (curr_quant_type != lite::quant::QUANT_ALL) {
       continue;
     }
+    MS_LOG(ERROR) << "PostQuantization";
     lite::quant::InsertQuantNodeManager insert_node_manager;
     auto ret = insert_node_manager.InsertAscendQuantNode(func_graph, cnode);
     if (ret != RET_OK) {
