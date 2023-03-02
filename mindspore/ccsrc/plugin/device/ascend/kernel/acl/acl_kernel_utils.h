@@ -67,6 +67,8 @@ class AclOpDesc {
 
  protected:
   aclTensorDesc *CreateTensorDesc(const GeTensorDescPtr &tensor_desc);
+  void UpdateTensorDesc(std::vector<aclTensorDesc *> *acl_tensors_desc,
+                        const std::vector<GeTensorDescPtr> &tensors_desc, const std::vector<std::string> &names);
   void CreateTensorDesc(std::vector<aclTensorDesc *> *acl_tensors_desc,
                         const std::vector<GeTensorDescPtr> &tensors_desc, const std::vector<std::string> &names);
   void CreateDataBuf(aclDataBuffer **data_buf, const AddressPtr &address, const size_t op_size);
@@ -95,6 +97,8 @@ class AclOpDesc {
   void CreateNullAclTensor(const size_t idx, const bool is_input);
 
  private:
+  void ClearInputTensorDesc();
+  void ClearOutputTensorDesc();
   void ClearInputTensorData();
   void ClearOutputTensorData();
   AnfNodeWeakPtr anf_node_;
