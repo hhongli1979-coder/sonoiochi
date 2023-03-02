@@ -181,20 +181,20 @@ void AclOpDesc::UpdateTensorDesc(std::vector<aclTensorDesc *> *acl_tensors_desc,
     }
     if ((*acl_tensors_desc)[i] == nullptr) {
       (*acl_tensors_desc)[i] = CreateTensorDesc(tensor_desc);
-      continue;
-    }
-    auto ori_shape = tensor_desc->GetOriginShape().GetDims();
-    auto dev_shape = tensor_desc->GetShape().GetDims();
-    auto acl_desc = (*acl_tensors_desc)[i];
-    MS_EXCEPTION_IF_NULL(acl_desc);
-    if (!dev_shape.empty() && aclSetTensorShape(acl_desc, dev_shape.size(), dev_shape.data())) {
-      MS_LOG(EXCEPTION) << "Acl set tensor shape failed!";
-    }
-    if (!ori_shape.empty() && aclSetTensorOriginShape(acl_desc, ori_shape.size(), ori_shape.data())) {
-      MS_LOG(EXCEPTION) << "Acl set tensor origin shape failed!";
+    } else {
+      auto ori_shape = tensor_desc->GetOriginShape().GetDims();
+      auto dev_shape = tensor_desc->GetShape().GetDims();
+      auto acl_desc = (*acl_tensors_desc)[i];
+      MS_EXCEPTION_IF_NULL(acl_desc);
+      if (!dev_shape.empty() && aclSetTensorShape(acl_desc, dev_shape.size(), dev_shape.data())) {
+        MS_LOG(EXCEPTION) << "Acl set tensor shape failed!";
+      }
+      if (!ori_shape.empty() && aclSetTensorOriginShape(acl_desc, ori_shape.size(), ori_shape.data())) {
+        MS_LOG(EXCEPTION) << "Acl set tensor origin shape failed!";
+      }
     }
     if (!names[i].empty()) {
-      aclSetTensorDescName(acl_desc, names[i].c_str());
+      aclSetTensorDescName((*acl_tensors_desc)[i], names[i].c_str());
     }
   }
 }
@@ -208,6 +208,7 @@ void AclOpDesc::CreateTensorDesc(std::vector<aclTensorDesc *> *acl_tensors_desc,
   for (size_t i = 0; i < tensors_desc.size(); i++) {
     auto &tensor_desc = tensors_desc[i];
     if (tensor_desc == nullptr) {
+      acl_tensors_desc->emplace_back(nullptr);
       continue;
     }
     auto acl_desc = CreateTensorDesc(tensor_desc);
