@@ -46,7 +46,12 @@ ValuePtr GetInputStructural(const ValuePtr &input) {
 void ClonePrim(const FrontendOpRunInfoPtr &op_run_info) {
   // Clone a new prim
   MS_EXCEPTION_IF_NULL(op_run_info);
-  op_run_info->op_prim = std::make_shared<Primitive>(*op_run_info->op_prim);
+  auto new_prim = std::make_shared<PrimitivePy>(*(op_run_info->op_prim->cast<PrimitivePyPtr>()));
+  op_run_info->op_prim = new_prim;
+  MS_EXCEPTION_IF_NULL(new_prim->adapter());
+  if (new_prim->adapter()->attached_primitive() == nullptr) {
+    new_prim->adapter()->set_attached_primitive(new_prim);
+  }
 }
 
 std::string GetObjIdFromPython(const py::handle &obj) {
