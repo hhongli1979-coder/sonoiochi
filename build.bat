@@ -63,6 +63,16 @@ IF NOT EXIST "%BUILD_PATH%/mindspore" (
     md "mindspore"
 )
 
+sccache --stop-server 2> NUL
+
+:: Sccache will shut down if a source file takes more than 10 mins to compile
+set SCCACHE_IDLE_TIMEOUT=0
+set SCCACHE_CACHE_SIZE=60G
+set SCCACHE_LOG=quiet
+
+sccache --start-server
+sccache -z
+
 cd %BUILD_PATH%/mindspore
 IF "%1%" == "lite" (
     echo "======Start building MindSpore Lite %VERSION_STR%======"
@@ -124,6 +134,21 @@ IF ON == %ENABLE_MSVC% (
     )
 ) ELSE (
     cmake --build . --target package -- -j%threads%
+)
+
+setlocal enabledelayedexpansion
+
+sccache -s > sccache_summary.txt
+echo    ========================================
+echo    sccache statistical summary ...
+echo    ========================================
+type sccache_summary.txt
+for /f "tokens=2,3" %%i in ('type sccache_summary.txt ^| findstr "requests hits" ^| findstr /V "executed C/C++ CUDA"') do set %%i=%%j
+if %requests% EQU 0 (
+    echo "sccache hit rate: 0%"
+) else (
+    set /a rate=!hits!*10000/!requests!
+    echo "sccache hit rate: !rate:~0,-2!.!rate:~-2!%%"
 )
 
 IF NOT %errorlevel% == 0 (
