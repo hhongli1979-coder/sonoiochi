@@ -109,8 +109,6 @@ void AclOpDesc::ClearResource() {
 }
 
 void AclOpDesc::Init(const std::string &op_type) {
-  ClearInputTensorDesc();
-  ClearOutputTensorDesc();
   ClearResource();
   op_type_ = op_type;
   acl_attr_ = aclopCreateAttr();
