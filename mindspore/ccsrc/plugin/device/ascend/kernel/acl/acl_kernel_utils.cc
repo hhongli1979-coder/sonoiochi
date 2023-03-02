@@ -210,27 +210,7 @@ void AclOpDesc::CreateTensorDesc(std::vector<aclTensorDesc *> *acl_tensors_desc,
     if (tensor_desc == nullptr) {
       continue;
     }
-    auto ori_shape = tensor_desc->GetOriginShape().GetDims();
-    auto dev_shape = tensor_desc->GetShape().GetDims();
-    auto dev_type = tensor_desc->GetDataType();
-    auto dev_format = tensor_desc->GetFormat();
-
-    auto acl_type = AclUtils::ConvertTypeIdToAclType(dev_type);
-    auto acl_format = AclUtils::ConvertFormatToAclFormat(dev_format);
-
-    auto ori_format = tensor_desc->GetOriginFormat();
-    auto acl_ori_format = AclUtils::ConvertFormatToAclFormat(ori_format);
-    auto ori_iter = kMsSpecOriginFormat.find(op_type_);
-    acl_ori_format = (ori_iter == kMsSpecOriginFormat.end()) ? acl_ori_format : ori_iter->second;
-
-    auto acl_desc = aclCreateTensorDesc(acl_type, ori_shape.size(), ori_shape.data(), acl_ori_format);
-    MS_EXCEPTION_IF_NULL(acl_desc);
-    if (!dev_shape.empty() && aclSetTensorShape(acl_desc, dev_shape.size(), dev_shape.data())) {
-      MS_LOG(EXCEPTION) << "Acl set tensor shape failed!";
-    }
-    if (aclSetTensorFormat(acl_desc, acl_format)) {
-      MS_LOG(EXCEPTION) << "Acl set tensor format failed!";
-    }
+    auto acl_desc = CreateTensorDesc(tensor_desc);
     if (!names[i].empty()) {
       aclSetTensorDescName(acl_desc, names[i].c_str());
     }
