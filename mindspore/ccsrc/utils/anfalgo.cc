@@ -1464,12 +1464,14 @@ bool AnfAlgo::IsNodeInputDynamicShape(const CNodePtr &anf_node_ptr) {
                      << " and tuple_shape size:" << tuple_shape->size();
         continue;
       }
-      auto b_shp = (*tuple_shape)[index];
-      if (!b_shp->isa<abstract::Shape>()) {
-        continue;
-      }
-      if (b_shp->IsDynamic()) {
-        return true;
+      for (size_t j = 0; j < tuple_shape->size(); ++j) {
+        auto b_shp = (*tuple_shape)[j];
+        if (!b_shp->isa<abstract::Shape>()) {
+          continue;
+        }
+        if (b_shp->IsDynamic()) {
+          return true;
+        }
       }
     } else if (base_shape->isa<abstract::DynamicSequenceShape>()) {
       return true;
