@@ -101,6 +101,8 @@ class KernelAdjust {
   CNodePtr CreateStreamAssignAddnOP(const std::shared_ptr<session::KernelGraph> &kernel_graph_ptr,
                                     const std::map<std::string, mindspore::ParameterPtr> &switch_loop_input,
                                     bool cur_loop) const;
+  CNodePtr CreateStreamAssignAddForStreamSwitch(const std::shared_ptr<session::KernelGraph> &kernel_graph_ptr,
+                                    const std::map<std::string, mindspore::ParameterPtr> &switch_loop_input) const;
   kernel::KernelBuildInfo::KernelBuildInfoBuilder CreateMngKernelBuilder(const std::vector<std::string> &formats,
                                                                          const std::vector<TypeId> &type_ids) const;
 #ifndef ENABLE_SECURITY
