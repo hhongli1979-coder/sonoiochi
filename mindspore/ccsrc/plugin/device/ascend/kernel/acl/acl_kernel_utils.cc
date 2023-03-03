@@ -86,52 +86,73 @@ const std::map<std::string, std::vector<int>> kOutputOrders = {
   {prim::kPrimApplyFtrl->name(), {0, -1, -1}}};
 }  // namespace
 
-AclOpDesc::AclOpDesc(const AnfNodePtr &anf_node_ptr) {
-  acl_attr_ = aclopCreateAttr();
-  anf_node_ = anf_node_ptr;
-}
-
-void AclOpDesc::ClearResource() {
-  if (acl_attr_ != nullptr) {
-    aclopDestroyAttr(acl_attr_);
-    acl_attr_ = nullptr;
+void AclTensorsDesc::ClearTensorDesc() {
+  for (auto *desc : tensor_desc_) {
+    if (desc != nullptr) {
+      aclDestroyTensorDesc(desc);
+      desc = nullptr;
+    }
   }
-  if (attr_to_input_ != nullptr) {
-    aclrtFreeHost(attr_to_input_);
-    attr_to_input_ = nullptr;
+  tensor_desc_.clear();
+}
+
+void AclTensorsDesc::Init() { exec_tensor_desc_.clear(); }
+
+size_t AclTensorsDesc::Size() const { return tensor_desc_.size(); }
+
+void AclTensorsDesc::EmplaceNullPtr() { tensor_desc_.emplace_back(nullptr); }
+
+void AclTensorsDesc::EmplaceTensorDescFromGe(const GeTensorDescPtr &tensor_desc, const std::string &op_type) {
+  tensor_desc_.emplace_back(CreateTensorDesc(tensor_desc, op_type));
+}
+
+void AclTensorsDesc::SetNullPtr(size_t idx) { Set(idx, nullptr); }
+
+void AclTensorsDesc::SetNullTensorDesc(size_t idx) {
+  Set(idx, aclCreateTensorDesc(ACL_DT_UNDEFINED, 0, nullptr, ACL_FORMAT_UNDEFINED));
+}
+
+void AclTensorsDesc::SetEmptyShapeTensorDesc(size_t idx) {
+  static std::vector<int64_t> empty_shape = {0};
+  Set(idx, aclCreateTensorDesc(ACL_INT64, 0, empty_shape.data(), ACL_FORMAT_ND));
+}
+
+void AclTensorsDesc::SetTensorDescFromGe(size_t idx, const GeTensorDescPtr &tensor_desc, const std::string &op_type) {
+  Set(idx, CreateTensorDesc(tensor_desc, op_type));
+}
+
+aclTensorDesc *AclTensorsDesc::Get(size_t idx) const {
+  if (idx >= tensor_desc_.size()) {
+    MS_LOG(EXCEPTION) << "AclTensorDesc Index Error, idx: " << idx << ", size: " << tensor_desc_.size();
   }
-
-  exec_input_tensor_desc_.clear();
-  exec_output_tensor_desc_.clear();
-  exec_input_tensor_data_.clear();
-  exec_output_tensor_data_.clear();
-  attr_data_offset_ = 0;
+  return tensor_desc_[idx];
 }
 
-void AclOpDesc::Init(const std::string &op_type) {
-  ClearResource();
-  op_type_ = op_type;
-  acl_attr_ = aclopCreateAttr();
-}
+aclTensorDesc *const *AclTensorsDesc::ExecData() const { return exec_tensor_desc_.data(); }
 
-AclOpDesc::~AclOpDesc() {
-  ClearTensorDesc(&input_tensor_desc_);
-  ClearTensorDesc(&output_tensor_desc_);
-  ClearTensorData(&input_tensor_data_);
-  ClearTensorData(&output_tensor_data_);
-  ClearResource();
-}
+size_t AclTensorsDesc::ExecSize() const { return exec_tensor_desc_.size(); }
 
-template <typename T>
-void AclOpDesc::CallFunc(const T &val, const TypeId type, const std::string &attr_name, const ProcessAttrMode &mode) {
-  if (mode == SET_ACL_ATTR) {
-    CallAclAttrFunc<T>(val, type, attr_name);
-  } else {
-    AddConstDescAndBuf<T>(val, type, attr_name);
+void AclTensorsDesc::BuildExec() {
+  for (auto *desc : tensor_desc_) {
+    if (desc == nullptr) {
+      continue;
+    }
+    exec_tensor_desc_.emplace_back(desc);
   }
 }
 
-aclTensorDesc *AclOpDesc::CreateTensorDesc(const GeTensorDescPtr &tensor_desc) {
+void AclTensorsDesc::Set(size_t idx, aclTensorDesc *tensor_desc) {
+  if (idx >= tensor_desc_.size()) {
+    MS_LOG(EXCEPTION) << "AclTensorDesc Index Error, idx: " << idx << ", size: " << tensor_desc_.size();
+  }
+  if (tensor_desc_[idx] != nullptr) {
+    aclDestroyTensorDesc(tensor_desc_[idx]);
+    tensor_desc_[idx] = nullptr;
+  }
+  tensor_desc_[idx] = tensor_desc;
+}
+
+aclTensorDesc *AclTensorsDesc::CreateTensorDesc(const GeTensorDescPtr &tensor_desc, const std::string &op_type) {
   MS_EXCEPTION_IF_NULL(tensor_desc);
   auto ori_shape = tensor_desc->GetOriginShape().GetDims();
   auto dev_shape = tensor_desc->GetShape().GetDims();
@@ -144,7 +165,7 @@ aclTensorDesc *AclOpDesc::CreateTensorDesc(const GeTensorDescPtr &tensor_desc) {
 
   auto ori_format = tensor_desc->GetOriginFormat();
   auto acl_ori_format = AclUtils::ConvertFormatToAclFormat(ori_format);
-  auto ori_iter = kMsSpecOriginFormat.find(op_type_);
+  auto ori_iter = kMsSpecOriginFormat.find(op_type);
   acl_ori_format = (ori_iter == kMsSpecOriginFormat.end()) ? acl_ori_format : ori_iter->second;
 
   auto acl_desc = aclCreateTensorDesc(acl_type, ori_shape.size(), ori_shape.data(), acl_ori_format);
@@ -161,30 +182,70 @@ aclTensorDesc *AclOpDesc::CreateTensorDesc(const GeTensorDescPtr &tensor_desc) {
   return acl_desc;
 }
 
-void AclOpDesc::UpdateTensorDesc(std::vector<aclTensorDesc *> *acl_tensors_desc,
-                                 const std::vector<GeTensorDescPtr> &tensors_desc,
+AclOpDesc::AclOpDesc(const AnfNodePtr &anf_node_ptr) {
+  acl_attr_ = aclopCreateAttr();
+  anf_node_ = anf_node_ptr;
+}
+
+void AclOpDesc::ClearResource() {
+  if (acl_attr_ != nullptr) {
+    aclopDestroyAttr(acl_attr_);
+    acl_attr_ = nullptr;
+  }
+  if (attr_to_input_ != nullptr) {
+    aclrtFreeHost(attr_to_input_);
+    attr_to_input_ = nullptr;
+  }
+
+  exec_input_tensor_data_.clear();
+  exec_output_tensor_data_.clear();
+  attr_data_offset_ = 0;
+}
+
+void AclOpDesc::Init(const std::string &op_type) {
+  ClearResource();
+  input_tensors_desc_.Init();
+  output_tensors_desc_.Init();
+  op_type_ = op_type;
+  acl_attr_ = aclopCreateAttr();
+}
+
+AclOpDesc::~AclOpDesc() {
+  ClearTensorData(&input_tensor_data_);
+  ClearTensorData(&output_tensor_data_);
+  ClearResource();
+}
+
+template <typename T>
+void AclOpDesc::CallFunc(const T &val, const TypeId type, const std::string &attr_name, const ProcessAttrMode &mode) {
+  if (mode == SET_ACL_ATTR) {
+    CallAclAttrFunc<T>(val, type, attr_name);
+  } else {
+    AddConstDescAndBuf<T>(val, type, attr_name);
+  }
+}
+
+void AclOpDesc::UpdateTensorDesc(AclTensorsDesc *acl_tensors_desc, const std::vector<GeTensorDescPtr> &tensors_desc,
                                  const std::vector<std::string> &names) {
   if (tensors_desc.size() != names.size()) {
     MS_LOG(EXCEPTION) << "Tensors_desc size: " << tensors_desc.size() << " not equal to names size: " << names.size();
   }
-  if (acl_tensors_desc->size() != names.size()) {
-    MS_LOG(EXCEPTION) << "acl tensors desc size: " << acl_tensors_desc->size()  << " not equal to names size: " << names.size();
+  if (acl_tensors_desc->Size() != names.size()) {
+    MS_LOG(EXCEPTION) << "acl tensors desc size: " << acl_tensors_desc->Size()
+                      << " not equal to names size: " << names.size();
   }
   for (size_t i = 0; i < tensors_desc.size(); i++) {
     auto &tensor_desc = tensors_desc[i];
     if (tensor_desc == nullptr) {
-      if ((*acl_tensors_desc)[i] != nullptr) {
-        aclDestroyTensorDesc((*acl_tensors_desc)[i]);
-        (*acl_tensors_desc)[i] = nullptr;
-      }
+      acl_tensors_desc->SetNullPtr(i);
       continue;
     }
-    if ((*acl_tensors_desc)[i] == nullptr) {
-      (*acl_tensors_desc)[i] = CreateTensorDesc(tensor_desc);
+    if (acl_tensors_desc->Get(i) == nullptr) {
+      acl_tensors_desc->SetTensorDescFromGe(i, tensor_desc, op_type_);
     } else {
       auto ori_shape = tensor_desc->GetOriginShape().GetDims();
       auto dev_shape = tensor_desc->GetShape().GetDims();
-      auto acl_desc = (*acl_tensors_desc)[i];
+      auto acl_desc = acl_tensors_desc->Get(i);
       MS_EXCEPTION_IF_NULL(acl_desc);
       if (!dev_shape.empty() && aclSetTensorShape(acl_desc, dev_shape.size(), dev_shape.data())) {
         MS_LOG(EXCEPTION) << "Acl set tensor shape failed!";
@@ -194,28 +255,29 @@ void AclOpDesc::UpdateTensorDesc(std::vector<aclTensorDesc *> *acl_tensors_desc,
       }
     }
     if (!names[i].empty()) {
-      aclSetTensorDescName((*acl_tensors_desc)[i], names[i].c_str());
+      aclSetTensorDescName(acl_tensors_desc->Get(i), names[i].c_str());
     }
   }
 }
 
-void AclOpDesc::CreateTensorDesc(std::vector<aclTensorDesc *> *acl_tensors_desc,
-                                 const std::vector<GeTensorDescPtr> &tensors_desc,
+void AclOpDesc::CreateTensorDesc(AclTensorsDesc *acl_tensors_desc, const std::vector<GeTensorDescPtr> &tensors_desc,
                                  const std::vector<std::string> &names) {
   if (tensors_desc.size() != names.size()) {
     MS_LOG(EXCEPTION) << "Tensors_desc size: " << tensors_desc.size() << " not equal to names size: " << names.size();
   }
+  if (acl_tensors_desc->Size() != 0) {
+    MS_LOG(EXCEPTION) << "Acl tensor desc list is not empty!";
+  }
   for (size_t i = 0; i < tensors_desc.size(); i++) {
     auto &tensor_desc = tensors_desc[i];
     if (tensor_desc == nullptr) {
-      acl_tensors_desc->emplace_back(nullptr);
+      acl_tensors_desc->EmplaceNullPtr();
       continue;
     }
-    auto acl_desc = CreateTensorDesc(tensor_desc);
+    acl_tensors_desc->EmplaceTensorDescFromGe(tensor_desc, op_type_);
     if (!names[i].empty()) {
-      aclSetTensorDescName(acl_desc, names[i].c_str());
+      aclSetTensorDescName(acl_tensors_desc->Get(i), names[i].c_str());
     }
-    acl_tensors_desc->emplace_back(acl_desc);
   }
 }
 
@@ -236,32 +298,22 @@ void AclOpDesc::CreateDataBuf(aclDataBuffer **data_buf, const AddressPtr &addres
 void AclOpDesc::AddTensorDesc(const std::vector<GeTensorDescPtr> &inputs, const std::vector<GeTensorDescPtr> &outputs,
                               const std::vector<std::string> &input_names,
                               const std::vector<std::string> &output_names) {
-  if (inputs.size() != input_tensor_desc_.size()) {
-    ClearTensorDesc(&input_tensor_desc_);
-    CreateTensorDesc(&input_tensor_desc_, inputs, input_names);
+  if (inputs.size() != input_tensors_desc_.Size()) {
+    input_tensors_desc_.ClearTensorDesc();
+    CreateTensorDesc(&input_tensors_desc_, inputs, input_names);
   } else {
-    UpdateTensorDesc(&input_tensor_desc_, inputs, input_names);
+    UpdateTensorDesc(&input_tensors_desc_, inputs, input_names);
   }
 
-  if (outputs.size() != output_tensor_desc_.size()) {
-    ClearTensorDesc(&output_tensor_desc_);
-    CreateTensorDesc(&output_tensor_desc_, outputs, output_names);
+  if (outputs.size() != output_tensors_desc_.Size()) {
+    output_tensors_desc_.ClearTensorDesc();
+    CreateTensorDesc(&output_tensors_desc_, outputs, output_names);
   } else {
-    UpdateTensorDesc(&output_tensor_desc_, outputs, output_names);
+    UpdateTensorDesc(&output_tensors_desc_, outputs, output_names);
   }
 }
 
-void AclOpDesc::ClearTensorDesc(std::vector<aclTensorDesc *>* tensor_desc) {
-  for (auto *desc : (*tensor_desc)) {
-    if (desc != nullptr) {
-      aclDestroyTensorDesc(desc);
-      desc = nullptr;
-    }
-  }
-  (*tensor_desc).clear();
-}
-
-void AclOpDesc::ClearTensorData(std::vector<aclDataBuffer *>* tensor_data) {
+void AclOpDesc::ClearTensorData(std::vector<aclDataBuffer *> *tensor_data) {
   for (auto *data : (*tensor_data)) {
     if (data != nullptr) {
       aclDestroyDataBuffer(data);
@@ -292,7 +344,7 @@ void AclOpDesc::AddDataBuf(const std::vector<AddressPtr> &inputs, const std::vec
                         << ", node:" << node->fullname_with_scope();
     }
     if (input_size_list[idx] == kSizeMax) {
-      if (input_tensor_desc_[idx] != nullptr || common::AnfAlgo::IsNoneInput(node, i)) {
+      if (input_tensors_desc_.Get(idx) != nullptr || common::AnfAlgo::IsNoneInput(node, i)) {
         CreateNullAclTensor(idx, true);
       } else if (input_tensor_data_[idx] != nullptr) {
         aclDestroyDataBuffer(input_tensor_data_[idx]);
@@ -325,35 +377,24 @@ void AclOpDesc::AddDataBuf(const std::vector<AddressPtr> &inputs, const std::vec
 }
 
 void AclOpDesc::CreateNullAclTensor(const size_t idx, const bool is_input) {
-  auto null_desc = aclCreateTensorDesc(ACL_DT_UNDEFINED, 0, nullptr, ACL_FORMAT_UNDEFINED);
   auto null_buf = aclCreateDataBuffer(nullptr, 0);
   if (is_input) {
-    input_tensor_desc_[idx] = null_desc;
+    input_tensors_desc_.SetNullTensorDesc(idx);
     input_tensor_data_[idx] = null_buf;
     return;
   }
-  output_tensor_desc_[idx] = null_desc;
+  output_tensors_desc_.SetNullTensorDesc(idx);
   output_tensor_data_[idx] = null_buf;
 }
 
 void AclOpDesc::ClearNullTensor() {
-  for (auto *desc : input_tensor_desc_) {
-    if (desc == nullptr) {
-      continue;
-    }
-    exec_input_tensor_desc_.emplace_back(desc);
-  }
+  input_tensors_desc_.BuildExec();
+  output_tensors_desc_.BuildExec();
   for (auto *buf : input_tensor_data_) {
     if (buf == nullptr) {
       continue;
     }
     exec_input_tensor_data_.emplace_back(buf);
-  }
-  for (auto *desc : output_tensor_desc_) {
-    if (desc == nullptr) {
-      continue;
-    }
-    exec_output_tensor_desc_.emplace_back(desc);
   }
   for (auto *buf : output_tensor_data_) {
     if (buf == nullptr) {
@@ -562,22 +603,6 @@ void AclOpDesc::AddConstDescAndBuf(const T &val, const TypeId type, const std::s
     return;
   }
   attr_data_offset_ += real_size;
-
-  aclTensorDesc *tensor_desc = nullptr;
-  if (is_empty_vec) {
-    std::vector<int64_t> empty_shape = {0};
-    tensor_desc = aclCreateTensorDesc(ACL_INT64, 0, empty_shape.data(), ACL_FORMAT_ND);
-  } else {
-    tensor_desc =
-      CreateTensorDesc(GeOpConvertor::GetTensorDesc(shape, new_type, kOpFormat_DEFAULT, shape, kOpFormat_DEFAULT));
-  }
-
-  // Set host memory flag to const input.
-  ret = aclSetTensorPlaceMent(tensor_desc, ACL_MEMTYPE_HOST);
-  if (ret != ACL_SUCCESS) {
-    MS_LOG(EXCEPTION) << "Set host memory flag failed! ret = " << ret;
-    return;
-  }
   auto data_buf = aclCreateDataBuffer(current_addr, real_size);
 
   // Set by input name
@@ -591,12 +616,25 @@ void AclOpDesc::AddConstDescAndBuf(const T &val, const TypeId type, const std::s
     MS_LOG(EXCEPTION) << "Error input name of " << to_input_name;
   }
   size_t index = LongToSize(iter - input_names.begin());
-  if (index >= input_tensor_desc_.size() || index >= input_tensor_data_.size()) {
+  if (index >= input_tensors_desc_.Size() || index >= input_tensor_data_.size()) {
     MS_LOG(EXCEPTION) << "Index exceed the input tensor desc size, maybe it is a dynamic input index: " << index
                       << ", node:" << node->fullname_with_scope() << ", all anchors: " << input_names;
   }
-  aclSetTensorDescName(tensor_desc, to_input_name.c_str());
-  input_tensor_desc_[index] = tensor_desc;
+
+  if (is_empty_vec) {
+    std::vector<int64_t> empty_shape = {0};
+    input_tensors_desc_.SetEmptyShapeTensorDesc(index);
+  } else {
+    input_tensors_desc_.SetTensorDescFromGe(
+      index, GeOpConvertor::GetTensorDesc(shape, new_type, kOpFormat_DEFAULT, shape, kOpFormat_DEFAULT), op_type_);
+  }
+  aclSetTensorDescName(input_tensors_desc_.Get(index), to_input_name.c_str());
+  // Set host memory flag to const input.
+  ret = aclSetTensorPlaceMent(input_tensors_desc_.Get(index), ACL_MEMTYPE_HOST);
+  if (ret != ACL_SUCCESS) {
+    MS_LOG(EXCEPTION) << "Set host memory flag failed! ret = " << ret;
+    return;
+  }
   if (input_tensor_data_[index] != nullptr) {
     aclDestroyDataBuffer(input_tensor_data_[index]);
     input_tensor_data_[index] = nullptr;
