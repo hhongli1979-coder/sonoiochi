@@ -23,7 +23,9 @@
 #include "plugin/device/ascend/hal/device/kernel_build_ascend.h"
 #include "plugin/device/ascend/hal/device/kernel_adjust.h"
 #include "plugin/device/ascend/hal/device/ascend_stream_assign.h"
+#include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
 #include "plugin/device/ascend/hal/device/ascend_memory_adapter.h"
+#include "acl/acl_rt.h"
 #ifndef ENABLE_SECURITY
 #include "plugin/device/ascend/hal/profiler/memory_profiling.h"
 using mindspore::profiler::ascend::MemoryProfiling;
@@ -243,10 +245,10 @@ bool AscendGraphExecutor::RunGraph(const FuncGraphPtr &graph, const std::vector<
     MS_LOG(WARNING) << warning_message;
   }
   PROF_END(launch_graph);
+
   MS_LOG(INFO) << "Status record: end launch graph. graph id: " << kernel_graph->graph_id();
   return ret;
 }
-
 void AscendGraphExecutor::PreprocessBeforeRun(const KernelGraphPtr &graph) const {
   MS_EXCEPTION_IF_NULL(graph);
   device::ascend::InsertAtomicCleanOps(graph->execution_order(), &node_atomics_);

@@ -39,7 +39,7 @@ class AscendMemAdapter {
 
   uint8_t *MallocStaticDevMem(size_t size, const std::string &tag = "");
   uint8_t *MallocDynamicDevMem(size_t size, const std::string &tag = "");
-  uint8_t *MallocOverflowMem(const CNodePtr &kernel);
+  uint8_t *MallocOverflowMem();
   bool FreeStaticDevMem(void *) const { return true; }
   void ResetDynamicMemory();
 
@@ -76,6 +76,7 @@ class AscendMemAdapter {
 
   // Support overflow case.
   std::mutex overflow_mutex_;
+  std::recursive_mutex recursive_mutex_;
 
   // rts Memory INFO
   size_t device_hbm_total_size_{0};

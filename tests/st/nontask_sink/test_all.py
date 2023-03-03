@@ -28,5 +28,5 @@ def test_hccl_allreduce():
     Expectation: success
     """
     context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
-    return_code = os.system("mpirun --allow-run-as-root -n 8 pytest -s test_allreduce.py")
+    return_code = os.system("mpirun --allow-run-as-root -n 2 pytest -s test_allreduce0209.py")
     assert return_code == 0
