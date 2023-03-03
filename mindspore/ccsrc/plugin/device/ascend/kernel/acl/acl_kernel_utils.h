@@ -97,10 +97,8 @@ class AclOpDesc {
   void CreateNullAclTensor(const size_t idx, const bool is_input);
 
  private:
-  void ClearInputTensorDesc();
-  void ClearOutputTensorDesc();
-  void ClearInputTensorData();
-  void ClearOutputTensorData();
+  static void ClearTensorDesc(std::vector<aclTensorDesc *>* tensor_desc);
+  static void ClearTensorData(std::vector<aclDataBuffer *>* tensor_data);
   AnfNodeWeakPtr anf_node_;
   void *attr_to_input_{nullptr};
   size_t attr_data_offset_{0};

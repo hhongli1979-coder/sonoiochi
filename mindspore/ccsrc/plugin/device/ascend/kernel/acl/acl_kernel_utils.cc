@@ -115,10 +115,10 @@ void AclOpDesc::Init(const std::string &op_type) {
 }
 
 AclOpDesc::~AclOpDesc() {
-  ClearInputTensorDesc();
-  ClearOutputTensorDesc();
-  ClearInputTensorData();
-  ClearOutputTensorData();
+  ClearTensorDesc(&input_tensor_desc_);
+  ClearTensorDesc(&output_tensor_desc_);
+  ClearTensorData(&input_tensor_data_);
+  ClearTensorData(&output_tensor_data_);
   ClearResource();
 }
 
@@ -236,61 +236,39 @@ void AclOpDesc::CreateDataBuf(aclDataBuffer **data_buf, const AddressPtr &addres
 void AclOpDesc::AddTensorDesc(const std::vector<GeTensorDescPtr> &inputs, const std::vector<GeTensorDescPtr> &outputs,
                               const std::vector<std::string> &input_names,
                               const std::vector<std::string> &output_names) {
-   if (inputs.size() != input_tensor_desc_.size()) {
-    MS_LOG(ERROR) << "wyc input ??? : " << inputs.size() << ", " << input_tensor_desc_.size();
-    ClearInputTensorDesc();
+  if (inputs.size() != input_tensor_desc_.size()) {
+    ClearTensorDesc(&input_tensor_desc_);
     CreateTensorDesc(&input_tensor_desc_, inputs, input_names);
   } else {
     UpdateTensorDesc(&input_tensor_desc_, inputs, input_names);
   }
 
   if (outputs.size() != output_tensor_desc_.size()) {
-    MS_LOG(ERROR) << "wyc output ??? : " << outputs.size() << ", " << output_tensor_desc_.size();
-    ClearOutputTensorDesc();
+    ClearTensorDesc(&output_tensor_desc_);
     CreateTensorDesc(&output_tensor_desc_, outputs, output_names);
   } else {
     UpdateTensorDesc(&output_tensor_desc_, outputs, output_names);
   }
 }
 
-void AclOpDesc::ClearInputTensorDesc() {
-  for (auto *input_desc : input_tensor_desc_) {
-    if (input_desc != nullptr) {
-      aclDestroyTensorDesc(input_desc);
-      input_desc = nullptr;
+void AclOpDesc::ClearTensorDesc(std::vector<aclTensorDesc *>* tensor_desc) {
+  for (auto *desc : (*tensor_desc)) {
+    if (desc != nullptr) {
+      aclDestroyTensorDesc(desc);
+      desc = nullptr;
     }
   }
-  input_tensor_desc_.clear();
+  (*tensor_desc).clear();
 }
 
-void AclOpDesc::ClearOutputTensorDesc() {
-  for (auto *output_desc : output_tensor_desc_) {
-    if (output_desc != nullptr) {
-      aclDestroyTensorDesc(output_desc);
-      output_desc = nullptr;
+void AclOpDesc::ClearTensorData(std::vector<aclDataBuffer *>* tensor_data) {
+  for (auto *data : (*tensor_data)) {
+    if (data != nullptr) {
+      aclDestroyDataBuffer(data);
+      data = nullptr;
     }
   }
-  output_tensor_desc_.clear();
-}
-
-void AclOpDesc::ClearInputTensorData() {
-  for (auto *input_data : input_tensor_data_) {
-    if (input_data != nullptr) {
-      aclDestroyDataBuffer(input_data);
-      input_data = nullptr;
-    }
-  }
-  input_tensor_data_.clear();
-}
-
-void AclOpDesc::ClearOutputTensorData() {
-  for (auto *output_data : output_tensor_data_) {
-    if (output_data != nullptr) {
-      aclDestroyDataBuffer(output_data);
-      output_data = nullptr;
-    }
-  }
-  output_tensor_data_.clear();
+  (*tensor_data).clear();
 }
 
 void AclOpDesc::AddDataBuf(const std::vector<AddressPtr> &inputs, const std::vector<size_t> &input_size_list,
@@ -300,7 +278,7 @@ void AclOpDesc::AddDataBuf(const std::vector<AddressPtr> &inputs, const std::vec
   MS_EXCEPTION_IF_NULL(node);
 
   if (input_tensor_data_.size() != input_names.size()) {
-    ClearInputTensorData();
+    ClearTensorData(&input_tensor_data_);
     input_tensor_data_.resize(input_names.size(), nullptr);
   }
 
@@ -326,7 +304,7 @@ void AclOpDesc::AddDataBuf(const std::vector<AddressPtr> &inputs, const std::vec
   }
 
   if (output_tensor_data_.size() != output_names.size()) {
-    ClearOutputTensorData();
+    ClearTensorData(&output_tensor_data_);
     output_tensor_data_.resize(output_names.size(), nullptr);
   }
 
@@ -619,6 +597,10 @@ void AclOpDesc::AddConstDescAndBuf(const T &val, const TypeId type, const std::s
   }
   aclSetTensorDescName(tensor_desc, to_input_name.c_str());
   input_tensor_desc_[index] = tensor_desc;
+  if (input_tensor_data_[index] != nullptr) {
+    aclDestroyDataBuffer(input_tensor_data_[index]);
+    input_tensor_data_[index] = nullptr;
+  }
   input_tensor_data_[index] = data_buf;
 }
 
