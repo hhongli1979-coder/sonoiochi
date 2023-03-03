@@ -444,7 +444,8 @@
     "ACos",
     "TransData",
     "ScatterNdD",
-    "AssignAdd"
+    "AssignAdd",
+    "Assign"
   ],
   "FallbackOps": {
     "DeformableOffsets": [
