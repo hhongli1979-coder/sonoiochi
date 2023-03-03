@@ -492,7 +492,10 @@ void ForwardExecutor::Sync() {
     MS_EXCEPTION_IF_NULL(item.second);
     item.second->SyncStream();
   }
-  op_run_prim_py_list_.clear();
+  {
+    py::gil_scoped_acquire acquire;
+    op_run_prim_py_list_.clear();
+  }
 }
 
 ValuePtr ForwardExecutor::RunOpInMs(const FrontendOpRunInfoPtr &op_run_info) {

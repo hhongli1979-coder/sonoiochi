@@ -33,6 +33,7 @@
 #include "include/common/utils/python_utils.h"
 #include "frontend/operator/ops_front_infer_function.h"
 #include "backend/operator/ops_backend_infer_function.h"
+#include "include/common/utils/python_fallback_running.h"
 
 namespace mindspore::pynative {
 std::shared_ptr<PyNativeExecutor> PyNativeExecutor::executor_ = nullptr;
@@ -91,6 +92,7 @@ bool PyNativeExecutor::EnableAsync(const FrontendOpRunInfoPtr &op_run_info) cons
   return false;
 #else
   return !forward_executor()->IsVmOp(op_run_info->base_op_run_info.op_name) &&
+         op_run_info->op_prim->name() != "Custom" && !ScopedFallbackRunning::on() &&
          !op_run_info->op_prim->HasAttr("side_effect_mem") &&
          (abstract::GetFrontendPrimitiveInferImpl(op_run_info->op_prim).has_value() ||
           abstract::GetBackendPrimitiveInferImpl(op_run_info->op_prim).has_value());
