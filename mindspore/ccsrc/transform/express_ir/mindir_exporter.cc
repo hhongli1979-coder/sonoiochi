@@ -912,9 +912,20 @@ bool IrExportBuilder::SetAbstractToNodeProto(const AbstractBasePtr &abs, mind_ir
   if (type->isa<Tuple>()) {
     attr_proto->set_type(mind_ir::AttributeProto_AttributeType_TUPLE);
     auto tuple_abs = abs->cast<abstract::AbstractTuplePtr>();
-    for (size_t i = 0; i < tuple_abs->size(); i++) {
+    attr_proto->set_is_dyn_len(tuple_abs->dynamic_len());
+
+    auto elem_abs = tuple_abs->dynamic_len_element_abs();
+    if (elem_abs != nullptr) {
+      mind_ir::AttributeProto *tuple_elem_proto = attr_proto->mutable_tuple_elem_item();
+      if (!SetAbstractToNodeProto(elem_abs, tuple_elem_proto)) {
+        return false;
+      }
+    }
+
+    const auto &elems = tuple_abs->elements();
+    for (const auto &item : elems) {
       mind_ir::AttributeProto *attr_values = attr_proto->add_values();
-      if (!SetAbstractToNodeProto((*tuple_abs)[i], attr_values)) {
+      if (!SetAbstractToNodeProto(item, attr_values)) {
         return false;
       }
     }

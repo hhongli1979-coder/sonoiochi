@@ -450,7 +450,15 @@ abstract::AbstractBasePtr MSANFModelParser::GetNodeAbstractFromAttrProtoWithType
         }
         (void)vec.emplace_back(abs);
       }
-      return std::make_shared<abstract::AbstractTuple>(vec);
+      auto tuple_abs = std::make_shared<abstract::AbstractTuple>(vec);
+      if (attr_proto.has_is_dyn_len()) {
+        tuple_abs->set_dynamic_len(attr_proto.is_dyn_len());
+        if (attr_proto.has_tuple_elem_item()) {
+          auto elem_abs = GetNodeAbstractFromAttrProtoWithType(attr_proto);
+          tuple_abs->set_dynamic_len_element_abs(elem_abs);
+        }
+      }
+      return tuple_abs;
     }
     case mind_ir::AttributeProto_AttributeType_UMONAD: {
       return kUMonad->ToAbstract();
