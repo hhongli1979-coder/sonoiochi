@@ -289,11 +289,26 @@ bool AclKernelMod::Launch(const std::vector<AddressPtr> &inputs, const std::vect
     acl_op_desc_ = std::make_shared<AclOpDesc>(node);
   }
   MS_EXCEPTION_IF_NULL(acl_op_desc_);
+  auto acl_op_time_0 = mindspore::GetCurrentUSec();
   acl_op_desc_->Init(op_type_);
+  auto acl_op_time_1 = mindspore::GetCurrentUSec();
+  MsProfile::StatTime("acl Init time: ", acl_op_time_1 - acl_op_time_0);
+
   acl_op_desc_->AddTensorDesc(input_desc_list_, output_desc_list_, input_names, output_names);
+  auto acl_op_time_2 = mindspore::GetCurrentUSec();
+  MsProfile::StatTime("acl AddTensorDesc time: ", acl_op_time_2 - acl_op_time_1);
+
   acl_op_desc_->AddDataBuf(inputs, input_size_list_, outputs, output_size_list_, input_names, output_names);
+  auto acl_op_time_3 = mindspore::GetCurrentUSec();
+  MsProfile::StatTime("acl AddDataBuf time: ", acl_op_time_3 - acl_op_time_2);
+
   ProcessAttribute(acl_op_desc_, input_names);
+  auto acl_op_time_4 = mindspore::GetCurrentUSec();
+  MsProfile::StatTime("acl ProcessAttribute time: ", acl_op_time_4 - acl_op_time_3);
+
   acl_op_desc_->ClearNullTensor();
+  auto acl_op_time_5 = mindspore::GetCurrentUSec();
+  MsProfile::StatTime("acl ClearNullTensor time: ", acl_op_time_5 - acl_op_time_4);
 
   // cppcheck-suppress unreadVariable
   auto lock = device::KernelRuntime::LockRuntime(stream_ptr);
