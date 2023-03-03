@@ -31,7 +31,11 @@
 #include "ops/floor_mod.h"
 #include "ops/squared_difference.h"
 #include "ops/mod.h"
+#include "ops/bias_add.h"
+#include "ops/mul.h"
+#include "ops/fusion/mul_fusion.h"
 
+using mindspore::ops::kNameBiasAdd;
 using mindspore::ops::kNameEqual;
 using mindspore::ops::kNameFloorDiv;
 using mindspore::ops::kNameFloorMod;
@@ -44,6 +48,8 @@ using mindspore::ops::kNameLogicalOr;
 using mindspore::ops::kNameMaximum;
 using mindspore::ops::kNameMinimum;
 using mindspore::ops::kNameMod;
+using mindspore::ops::kNameMul;
+using mindspore::ops::kNameMulFusion;
 using mindspore::ops::kNameNotEqual;
 using mindspore::ops::kNameRealDiv;
 using mindspore::ops::kNameSquaredDifference;
@@ -100,5 +106,8 @@ REG_OPERATOR_POPULATE(kNameFloorDiv, PopulateArithmeticOp)
 REG_OPERATOR_POPULATE(kNameFloorMod, PopulateArithmeticOp)
 REG_OPERATOR_POPULATE(kNameMod, PopulateArithmeticOp)
 REG_OPERATOR_POPULATE(kNameSquaredDifference, PopulateArithmeticOp)
+REG_OPERATOR_POPULATE(kNameBiasAdd, PrimitiveType_BiasAdd, PopulateArithmeticOp)
+REG_OPERATOR_POPULATE(kNameMul, PrimitiveType_MulFusion, PopulateArithmeticOp)
+REG_OPERATOR_POPULATE(kNameMulFusion, PrimitiveType_MulFusion, PopulateArithmeticOp)
 }  // namespace lite
 }  // namespace mindspore
