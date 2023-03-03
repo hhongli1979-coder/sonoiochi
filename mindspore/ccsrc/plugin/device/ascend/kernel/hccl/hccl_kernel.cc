@@ -248,11 +248,10 @@ const std::vector<size_t> &HcclKernel::GetWorkspaceSizeList() const {
   return mutable_workspace_size_list_;
 }
 
-AddressPtr HcclKernel::GetHcclOverflowAddress(const CNodePtr &kernel) {
+AddressPtr HcclKernel::GetHcclOverflowAddress() {
   AddressPtr hccl_overflow_address_ptr = std::make_shared<kernel::Address>();
   constexpr size_t size = 32;
-  auto overflow_mem_ptr =
-    device::ascend::AscendMemAdapter::GetInstance().MallocOverflowMem(anf_node_.lock()->cast<CNodePtr>());
+  auto overflow_mem_ptr = device::ascend::AscendMemAdapter::GetInstance().MallocOverflowMem();
   MS_EXCEPTION_IF_NULL(overflow_mem_ptr);
   hccl_overflow_address_ptr->addr = overflow_mem_ptr;
   hccl_overflow_address_ptr->size = size;
@@ -316,7 +315,7 @@ std::vector<TaskInfoPtr> HcclKernel::GenTask(const std::vector<AddressPtr> &inpu
     }
 
     std::vector<void *> global_workspace_addr;
-    auto hccl_overflow_address_ptr = GetHcclOverflowAddress(anf_node_.lock()->cast<CNodePtr>());
+    auto hccl_overflow_address_ptr = GetHcclOverflowAddress();
     MS_EXCEPTION_IF_NULL(hccl_overflow_address_ptr);
     global_workspace_addr.push_back(hccl_overflow_address_ptr->addr);
     MS_LOG(DEBUG) << "Assign overflow memory for node " << anf_node->fullname_with_scope() << ", addr is "
