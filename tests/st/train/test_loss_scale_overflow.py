@@ -61,7 +61,7 @@ def test_train_one_step_with_loss_scale_cell_overflow(mode):
         Tensor(np.full(shape, 10, np.float16)),
         Tensor(np.full(shape, np.inf, np.float16)),
     ]
-    label = Tensor(np.full([out_features, ], 0, np.float16))
+    label = Tensor(np.full([out_features,], 0, np.float16))
     datasets = list(zip(inputs, [label for _ in range(len(inputs))]))
     scaling_sens = Tensor([8], dtype=mstype.float16)
     train_network = nn.TrainOneStepWithLossScaleCell(
@@ -69,7 +69,7 @@ def test_train_one_step_with_loss_scale_cell_overflow(mode):
     expect_results = [True, False, True, False, True]
     outputs = []
     for x, label in datasets:
-        _, overflow, __ = train_network(x, label)
+        _, overflow, _ = train_network(x, label)
         outputs.append(overflow.asnumpy().tolist())
     assert outputs == expect_results
 
@@ -101,7 +101,7 @@ def test_boost_train_one_step_with_loss_scale_cell_overflow(mode):
         Tensor(np.full(shape, 10, np.float16)),
         Tensor(np.full(shape, np.inf, np.float16)),
     ]
-    label = Tensor(np.full([out_features, ], 0, np.float16))
+    label = Tensor(np.full([out_features,], 0, np.float16))
     datasets = list(zip(inputs, [label for _ in range(len(inputs))]))
     scaling_sens = Tensor([8], dtype=mstype.float16)
     train_network = boost.BoostTrainOneStepWithLossScaleCell(
@@ -109,6 +109,6 @@ def test_boost_train_one_step_with_loss_scale_cell_overflow(mode):
     expect_results = [True, False, True, False, True]
     outputs = []
     for x, label in datasets:
-        _, overflow, __ = train_network(x, label)
+        _, overflow, _ = train_network(x, label)
         outputs.append(overflow)
     assert outputs == expect_results
