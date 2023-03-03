@@ -377,8 +377,9 @@ def test_csr_ops():
     test_ops_graph_dense = jit(test_ops_pynative_dense)
     test_ops_graph_sparse = jit(test_ops_pynative_sparse)
 
-    pynative_res_dense = test_ops_pynative_dense()
+    # TODO(PyTrace): PyTrace async bug.
     graph_res_dense = test_ops_graph_dense()
+    pynative_res_dense = test_ops_pynative_dense()
     expect1 = np.array([[2.], [1.]], dtype=np.float32)
     expect2 = np.array([[2.], [1.]], dtype=np.float32)
     expect3 = np.array([[2., 4.], [1., 2.]], dtype=np.float32)
@@ -389,8 +390,9 @@ def test_csr_ops():
     assert np.allclose(graph_res_dense[1].asnumpy(), expect2)
     assert np.allclose(graph_res_dense[2].asnumpy(), expect3)
 
-    pynative_res_sparse = test_ops_pynative_sparse()
+    # TODO(PyTrace): PyTrace async bug.
     graph_res_sparse = test_ops_graph_sparse()
+    pynative_res_sparse = test_ops_pynative_sparse()
     expect3 = np.array([2., 1.], dtype=np.float32)
     assert np.allclose(pynative_res_sparse[0].values.asnumpy(), expect3)
     assert np.allclose(pynative_res_sparse[1].values.asnumpy(), expect3)
