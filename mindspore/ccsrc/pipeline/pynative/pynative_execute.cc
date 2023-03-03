@@ -95,7 +95,8 @@ bool PyNativeExecutor::EnableAsync(const FrontendOpRunInfoPtr &op_run_info) cons
          op_run_info->op_prim->name() != "Custom" && !ScopedFallbackRunning::on() &&
          !op_run_info->op_prim->HasAttr("side_effect_mem") &&
          (abstract::GetFrontendPrimitiveInferImpl(op_run_info->op_prim).has_value() ||
-          abstract::GetBackendPrimitiveInferImpl(op_run_info->op_prim).has_value());
+          abstract::GetBackendPrimitiveInferImpl(op_run_info->op_prim).has_value()) &&
+         !MsContext::GetInstance()->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_SYNCHRONIZE);
 #endif
 }
 
