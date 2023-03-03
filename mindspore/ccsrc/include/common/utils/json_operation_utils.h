@@ -1,5 +1,5 @@
 /**
- * Copyright 2021-2022 Huawei Technologies Co., Ltd
+ * Copyright 2021-2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -41,7 +41,7 @@ T GetJsonValue(const nlohmann::json &json, const std::string &key) {
   }
 }
 
-COMMON_EXPORT bool ParseJson(const std::string &str, nlohmann::json *des_json);
+COMMON_EXPORT bool ParseJson(const std::string &str, nlohmann::json *des_json, const bool quiet = false);
 
 }  // namespace mindspore
 #endif  // MINDSPORE_INCLUDE_COMMON_UTILS_JSON_OPERATION_UTILS_H
