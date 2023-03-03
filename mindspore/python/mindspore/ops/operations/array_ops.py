@@ -7403,9 +7403,9 @@ class SegmentMax(Primitive):
     r"""
     Computes the maximum along segments of a Tensor.
 
-    Specifically, it generates a new Tensor `output` such that :math:`output_i=max_j(input\_x_j)`
+    Specifically, it generates a new Tensor :math:`output` such that :math:`output_i=max_j(input\_x_j)`
     in which the maximum value is obtained from all elements corresponding
-    to :math:j that meets :math:`segment\_ids[j] == i`.
+    to :math:`j` that meets :math:`segment\_ids[j] == i`.
     If a segment contains no elements for a given segment :math:`i`,
     then the corresponding element in the output Tensor is set to zero: :math:`output[i] = 0`.
 
@@ -7456,9 +7456,9 @@ class SegmentMin(Primitive):
     r"""
     Computes the minimum along segments of a Tensor.
 
-    Specifically, it generates a new Tensor `output` such that :math:`output_i=min_j(input\_x_j)`
+    Specifically, it generates a new Tensor :math:`output` such that :math:`output_i=min_j(input\_x_j)`
     in which the minimum value is obtained from all elements corresponding
-    to :math:j that meets :math:`segment\_ids[j] == i`.
+    to :math:`j` that meets :math:`segment\_ids[j] == i`.
     If a segment contains no elements for a given segment :math:`i`,
     then the corresponding element in the output Tensor is set to zero: :math:`output[i] = 0`.
 
@@ -7509,9 +7509,9 @@ class SegmentSum(Primitive):
     r"""
     Computes the cumulative sum along segments of a Tensor.
 
-    Specifically, it generates a new Tensor `output` such that :math:`output_i = \sum_j input\_x_j`
+    Specifically, it generates a new Tensor :math:`output` such that :math:`output_i = \sum_j input\_x_j`
     in which the cumulative sum is obtained from all elements corresponding
-    to :math:j that meets :math:`segment\_ids[j] == i`.
+    to :math:`j` that meets :math:`segment\_ids[j] == i`.
     If a segment contains no elements for a given segment :math:`i`,
     then the corresponding element in the output Tensor is set to 0: :math:`output[i] = 0`.
 
@@ -7791,9 +7791,9 @@ class SegmentMean(Primitive):
     r"""
     Computes the mean along segments of a Tensor.
 
-    Specifically, it generates a new Tensor `output` such that :math:`output_i=mean_j(input\_x_j)`
+    Specifically, it generates a new Tensor :math:`output` such that :math:`output_i=mean_j(input\_x_j)`
     in which the mean value is obtained from all elements corresponding
-    to :math:j that meets :math:`segment\_ids[j] == i`.
+    to :math:`j` that meets :math:`segment\_ids[j] == i`.
     If a segment contains no elements for a given segment :math:`i`,
     then the corresponding element in the output Tensor is set to zero: :math:`output[i] = 0`.
 
@@ -7848,9 +7848,9 @@ class SegmentProd(Primitive):
     r"""
     Computes the cumulative product along segments of a Tensor.
 
-    Specifically, it generates a new Tensor `output` such that :math:`output_i = \prod_j input\_x_j`
+    Specifically, it generates a new Tensor :math:`output` such that :math:`output_i = \prod_j input\_x_j`
     in which the cumulative product is obtained from all elements corresponding
-    to :math:j that meets :math:`segment\_ids[j] == i`.
+    to :math:`j` that meets :math:`segment\_ids[j] == i`.
     If a segment contains no elements for a given segment :math:`i`,
     then the corresponding element in the output Tensor is set to 1: :math:`output[i] = 1`.
 
