@@ -18,6 +18,8 @@ import mindspore as ms
 from mindspore import Tensor, nn, ops
 from mindspore import dtype as mstype
 from mindspore.communication.management import init
+from mindspore.ops._primitive_cache import _get_cache_prim
+from mindspore.ops.operations.math_ops import NPUGetFloatStatusV2, NPUClearFloatStatusV2
 
 ms.set_context(mode=ms.GRAPH_MODE, device_target="Ascend")
 init()
@@ -26,8 +28,7 @@ init()
 class AllReduceOverflowCheckNet(nn.Cell):
 
     def __init__(self):
-        super().__init__(AllReduceOverflowCheckNet, self).__init__()
-        super().__init__()
+        super(AllReduceOverflowCheckNet, self).__init__()
         self.add = ops.Add()
         self.base0 = Tensor(0, mstype.int32)
         self.reduce_all = ops.ReduceAll(keep_dims=False)
@@ -38,19 +39,19 @@ class AllReduceOverflowCheckNet(nn.Cell):
         status = Tensor([0] * 8, mstype.int32)
         status = ops.depend(status, pre_cond)
         # clear overflow buffer
-        clear_status = ops.NPUClearFloatStatusV2()(status)
+        clear_status = _get_cache_prim(NPUClearFloatStatusV2)()(status)
         compute_input = ops.depend(compute_input, clear_status)
         return status, compute_input
 
     def get_overflow_status(self, status, compute_output):
         status = ops.depend(status, compute_output)
-        get_status = ops.NPUGetFloatStatusV2()(status)
+        get_status = _get_cache_prim(NPUGetFloatStatusV2)()(status)
         # sum overflow flag over devices
-        flag_reduce = self.allreduce(get_status)
+        flag_reduce = self.all_reduce(get_status)
         # get_status not equal to [0]*8 means overflow
         flag = self.equal(self.base0, flag_reduce)
         status = ops.depend(status, flag)
-        clear_status = ops.NPUClearFloatStatusV2()(status)
+        clear_status = _get_cache_prim(NPUClearFloatStatusV2)()(status)
         flag = ops.depend(flag, clear_status)
         overall_finite = self.reduce_all(flag)
         return not overall_finite

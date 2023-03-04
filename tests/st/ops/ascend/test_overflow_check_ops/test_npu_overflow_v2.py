@@ -19,6 +19,8 @@ import numpy as np
 import mindspore as ms
 from mindspore import Tensor, nn, ops
 from mindspore import dtype as mstype
+from mindspore.ops._primitive_cache import _get_cache_prim
+from mindspore.ops.operations.math_ops import NPUGetFloatStatusV2, NPUClearFloatStatusV2
 
 ms.set_context(device_target="Ascend")
 
@@ -56,15 +58,15 @@ class OverflowCheckNet(nn.Cell):
         status = Tensor([0] * 8, mstype.int32)
         status = ops.depend(status, pre_cond)
         # clear overflow buffer
-        clear_status = ops.NPUClearFloatStatusV2()(status)
+        clear_status = _get_cache_prim(NPUClearFloatStatusV2)()(status)
         compute_input = ops.depend(compute_input, clear_status)
         return status, compute_input
 
     def get_overflow_status_v2(self, status, compute_output):
         status = ops.depend(status, compute_output)
-        get_status = ops.NPUGetFloatStatusV2()(status)
+        get_status = _get_cache_prim(NPUGetFloatStatusV2)()(status)
         status = ops.depend(status, get_status)
-        clear_status = ops.NPUClearFloatStatusV2()(status)
+        clear_status = _get_cache_prim(NPUClearFloatStatusV2)()(status)
         get_status = ops.depend(get_status, clear_status)
         flag = self.equal(self.base2, get_status)
         overall_finite = self.reduce_all(flag)
@@ -143,7 +145,9 @@ def test_v2_clear_overflow_get(mode):
     output = net(Tensor(1, mstype.float16), Tensor(65504, mstype.float16))
     assert output
 
-
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
 @pytest.mark.parametrize('mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
 def test_v1_vs_v2_overflow_check(mode):
     """
