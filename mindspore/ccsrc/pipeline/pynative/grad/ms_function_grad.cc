@@ -55,11 +55,13 @@ FrontendOpRunInfoPtr GetOpRunInfo(const py::object &out, const py::args &args, c
   MS_EXCEPTION_IF_NULL(added_out_v);
   // Forward output of op in ms_function graph
   *added_out_v = PyNativeAlgo::DataConvert::PyObjToValue(tuple_out[1]);
+  PyNativeAlgo::Common::SetForwardOutputFlag(*added_out_v);
   auto op_run_info = std::make_shared<FrontendOpRunInfo>();
   PyNativeAlgo::PyParser::ParseOpInputByPythonObj(op_run_info, args);
   op_run_info->base_op_run_info.op_name = graph_phase;
   // Output of ms_function
   op_run_info->out_value = PyNativeAlgo::DataConvert::PyObjToValue(tuple_out[0]);
+  PyNativeAlgo::Common::SetForwardOutputFlag(op_run_info->out_value);
   op_run_info->base_op_run_info.abstract =
     PyNativeAlgo::Common::SetAbstractValueToAnyValue(op_run_info->out_value->ToAbstract());
   op_run_info->grad_flag = true;
