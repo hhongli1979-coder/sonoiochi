@@ -17,9 +17,8 @@
 import pytest
 import numpy as np
 
-from mindspore.amp import all_finite, init_status
-from mindspore import Tensor, Parameter, nn, ops
-from mindspore import Tensor, nn, ops, value_and_grad
+from mindspore.amp import all_finite
+from mindspore import Tensor, Parameter, nn, ops, value_and_grad
 import mindspore as ms
 
 
@@ -33,6 +32,7 @@ class Net(nn.Cell):
     def construct(self, x):
         output = self.matmul(x, self.weight)
         return output
+
 
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
@@ -61,9 +61,8 @@ def test_functional_amp_overflow(mode):
 
     @ms.jit
     def train_step(data, label):
-        status = init_status()
         (loss, _), grads = grad_fn(data, label)
-        is_finite = all_finite(grads, status)
+        is_finite = all_finite(grads)
         return loss, is_finite
 
     shape = (size, in_features)

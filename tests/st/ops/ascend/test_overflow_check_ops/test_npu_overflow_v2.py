@@ -145,6 +145,7 @@ def test_v2_clear_overflow_get(mode):
     output = net(Tensor(1, mstype.float16), Tensor(65504, mstype.float16))
     assert output
 
+
 @pytest.mark.level0
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
