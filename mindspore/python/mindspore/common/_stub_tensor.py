@@ -15,11 +15,26 @@
 """Stub Tensor implementation."""
 
 import inspect
-from functools import reduce
+import os
+from functools import reduce, wraps
 from mindspore.common.tensor import Tensor
 from mindspore.common.dtype import type_size_in_bytes
 from mindspore._c_expression import TensorNode, SequenceNode
 from mindspore.common.api import _convert_python_data
+from mindspore.offline_debug.stub_tracer import record_trace
+
+DEBUG = os.getenv("DEBUG", "0") == "1"
+
+
+def _trace(fn):
+    """record python stacks of fn and dump to certain file"""
+    @wraps(fn)
+    def trace_wrapper(*arg, **kwargs):
+        results = fn(*arg, **kwargs)
+        if DEBUG:
+            record_trace(invoke_func_name=fn.__name__, record_len=2)
+        return results
+    return trace_wrapper
 
 
 def _stub_member(var, init):
@@ -69,6 +84,8 @@ class StubTensor:
     def shape(self):
         """shape stub."""
         if self.stub:
+            if DEBUG:
+                record_trace(record_len=2)
             return self.stub.get_shape()
         return self.tensor.shape
 
@@ -76,6 +93,8 @@ class StubTensor:
     def dtype(self):
         """dtype stub."""
         if self.stub:
+            if DEBUG:
+                record_trace(record_len=2)
             return self.stub.get_dtype()
         return self.tensor.dtype
 
@@ -133,6 +152,7 @@ class StubTensor:
     slice_shape_of_persistent_data = _stub_method(Tensor.slice_shape_of_persistent_data)
     flush_from_cache = _stub_method(Tensor.flush_from_cache)
 
+    @_trace
     def stub_sync(self):
         if self.stub:
             val = self.stub.get_value()
@@ -159,5 +179,7 @@ def _convert_stub(stub):
         return tuple(_convert_stub(e) for e in stub)
     if isinstance(stub, SequenceNode):
         elements = stub.get_elements()
+        if DEBUG:
+            record_trace(record_len=2)
         return tuple(_convert_stub(e) for e in elements)
     return _convert_python_data(stub)
