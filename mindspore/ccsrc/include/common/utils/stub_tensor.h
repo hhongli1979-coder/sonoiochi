@@ -46,6 +46,7 @@ class COMMON_EXPORT StubNode : public Value {
 
   virtual bool SetAbstract(const AbstractBasePtr &abs);
   virtual void SetValue(const ValuePtr &val);
+  virtual void SetException(const std::exception_ptr &e_ptr);
 
   AbstractBasePtr WaitAbstract();
   ValuePtr WaitValue();
@@ -60,6 +61,7 @@ class COMMON_EXPORT StubNode : public Value {
   ValuePtr value_;
   std::atomic<bool> wait_flag_{false};
   StubNodePtr top_node_;
+  std::exception_ptr e_ptr_{};
 };
 
 class TensorNode : public StubNode {
@@ -82,6 +84,7 @@ class SequenceNode : public StubNode {
 
   bool SetAbstract(const AbstractBasePtr &abs) override;
   void SetValue(const ValuePtr &val) override;
+  void SetException(const std::exception_ptr &e_ptr) override;
 
   void SetElement(int i, StubNodePtr node) { elements_[i] = node; }
   std::vector<StubNodePtr> &Elements() { return elements_; }
