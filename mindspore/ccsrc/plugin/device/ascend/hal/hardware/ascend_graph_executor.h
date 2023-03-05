@@ -43,6 +43,7 @@ class AscendGraphExecutor : public GraphExecutor {
                 std::vector<tensor::Tensor> *outputs, const std::map<string, string> &compile_options) override;
   // Adjust kernel graph before run graph, used in Graph Mode.
   void PreprocessBeforeRun(const KernelGraphPtr &graph) const;
+  AddressPtr GetOverflowAddress();
 
  private:
   // compile graph interface

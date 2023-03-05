@@ -246,9 +246,42 @@ bool AscendGraphExecutor::RunGraph(const FuncGraphPtr &graph, const std::vector<
   }
   PROF_END(launch_graph);
 
+  device::ascend::AscendStreamMng::GetInstance().SyncAllStreams();
+  auto overflow_address_ptr = GetOverflowAddress();
+  if (overflow_address_ptr != nullptr) {
+    auto overflow_host_tmp_after = std::vector<int32_t>(((overflow_address_ptr->size) / 4 + 1));
+    auto ret_rt_memcy = aclrtMemcpy(overflow_host_tmp_after.data(), overflow_address_ptr->size,
+                                    overflow_address_ptr->addr, overflow_address_ptr->size, ACL_MEMCPY_DEVICE_TO_HOST);
+    if (ret_rt_memcy != RT_ERROR_NONE) {
+      MS_LOG(ERROR) << "SyncDeviceToHost: aclrtmemcpy mem size[" << overflow_address_ptr->size << "] fail, ret["
+      << ret_rt_memcy << "]";
+      return false;
+    }
+    MS_LOG(ERROR) << "After Overflow Workspace address:: " << (void *)(overflow_address_ptr->addr)
+    << ", Host address: " << (void *)(overflow_host_tmp_after.data())
+    << " value: " << *((int32_t *)overflow_host_tmp_after.data());
+    MS_LOG(ERROR) << "Size: " << overflow_address_ptr->size << " Data: " << overflow_host_tmp_after;
+  }
+
+  MS_LOG(ERROR) << "outputs size " << outputs->size();
+  for (auto &output : *outputs) {
+    MS_LOG(ERROR) << "Output is " << output.ToString();
+  }
+
   MS_LOG(INFO) << "Status record: end launch graph. graph id: " << kernel_graph->graph_id();
   return ret;
 }
+
+AddressPtr AscendGraphExecutor::GetOverflowAddress() {
+  AddressPtr hccl_overflow_address_ptr = std::make_shared<kernel::Address>();
+  constexpr size_t size = 32;
+  auto overflow_mem_ptr = device::ascend::AscendMemAdapter::GetInstance().MallocOverflowMem();
+  MS_EXCEPTION_IF_NULL(overflow_mem_ptr);
+  hccl_overflow_address_ptr->addr = overflow_mem_ptr;
+  hccl_overflow_address_ptr->size = size;
+  return hccl_overflow_address_ptr;
+}
+
 void AscendGraphExecutor::PreprocessBeforeRun(const KernelGraphPtr &graph) const {
   MS_EXCEPTION_IF_NULL(graph);
   device::ascend::InsertAtomicCleanOps(graph->execution_order(), &node_atomics_);
