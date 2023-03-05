@@ -321,7 +321,7 @@ std::vector<TaskInfoPtr> HcclKernel::GenTask(const std::vector<AddressPtr> &inpu
     MS_LOG(DEBUG) << "Assign overflow memory for node " << anf_node->fullname_with_scope() << ", addr is "
                   << hccl_overflow_address_ptr->addr;
     MS_LOG(ERROR) << "Assign overflow memory for node " << anf_node->fullname_with_scope() << ", addr is "
-                  << overflow_memory_ptr->addr;
+                  << hccl_overflow_address_ptr->addr
 
     HcclTaskInfoPtr hcclTaskInfo =
       std::make_shared<HcclTaskInfo>(unique_name_, stream_id, hccl::HcclAdapter::GetHcclType(anf_node), input_data_addr,
