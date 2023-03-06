@@ -33,6 +33,10 @@ class HcclTask : public TaskRepeater<HcclTaskInfo> {
 
   void Distribute() override;
 
+  void *Args() const override { return args_; }
+
+  std::string task_name() const override { return task_info_->op_name(); }
+
  private:
   class StreamGuard;
   void SetSecondaryStream();
@@ -44,6 +48,7 @@ class HcclTask : public TaskRepeater<HcclTaskInfo> {
 
   std::shared_ptr<HcclTaskInfo> task_info_;
   void *stream_;
+  void *args_;
   void *workspace_mem_;
   rtModel_t rt_model_handle_;
   int32_t priority_;
@@ -52,6 +57,9 @@ class HcclTask : public TaskRepeater<HcclTaskInfo> {
   // map<key: model pointer, value: map<key: primary stream id, value: vector<secondary stream pointer>>>
   static std::map<rtModel_t, std::map<uint32_t, std::vector<std::weak_ptr<StreamGuard>>>> model_stream_mapping_;
   static std::mutex model_stream_mapping_mutex_;
+
+  void *proto_dev_mem_ = nullptr;
+  void *proto_size_dev_mem_ = nullptr;
 };
 
 class HcclTask::StreamGuard {

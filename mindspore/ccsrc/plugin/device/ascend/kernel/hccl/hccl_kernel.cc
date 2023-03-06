@@ -316,6 +316,29 @@ std::vector<TaskInfoPtr> HcclKernel::GenTask(const std::vector<AddressPtr> &inpu
                                      private_def, hccl::HcclAdapter::GetInstance().GetHcclOpsKernelInfoStore(),
                                      hccl_count_, root_id_, op_type_, data_type, group_, NeedDump());
     hcclTaskInfo->SetGlobalWorkspaceAddr(global_workspace_addr);
+    hcclTaskInfo->set_input_num(inputs.size());
+    hcclTaskInfo->set_output_num(outputs.size());
+    hcclTaskInfo->set_hccl_kernel_input_shape_list(hccl_kernel_input_shape_list_);
+    hcclTaskInfo->set_hccl_kernel_output_shape_list(hccl_kernel_output_shape_list_);
+    hcclTaskInfo->set_data_format(AnfAlgo::GetOutputFormat(anf_node, 0));
+    hcclTaskInfo->set_input_size_list(GetInputSizeList());
+    hcclTaskInfo->set_output_size_list(GetOutputSizeList());
+    auto cnode = anf_node->cast<CNodePtr>();
+    MS_EXCEPTION_IF_NULL(cnode);
+    FuncGraphPtr f_graph = cnode->func_graph();
+    auto kernel_graph = f_graph->cast<KernelGraphPtr>();
+    auto input_ctrl_tensors = kernel_graph->device_loop_control_tensors();
+    hcclTaskInfo->set_device_loop_ctrl_tensors(input_ctrl_tensors);
+    std::vector<std::vector<int64_t>> hccl_input_infer_shape_list;
+    std::vector<std::vector<int64_t>> hccl_output_infer_shape_list;
+    if (!HcomUtil::GetKernelInputInferShape(anf_node, &hccl_input_infer_shape_list)) {
+      MS_LOG(ERROR) << "GetKernelInputInferShape fail!";
+    }
+    if (!HcomUtil::GetKernelOutputInferShape(anf_node, &hccl_output_infer_shape_list)) {
+      MS_LOG(ERROR) << "GetKernelOutputInferShape fail!";
+    }
+    hcclTaskInfo->set_hccl_host_input_shape_list(hccl_input_infer_shape_list);
+    hcclTaskInfo->set_hccl_host_output_shape_list(hccl_output_infer_shape_list);
     results.emplace_back(hcclTaskInfo);
   }
 

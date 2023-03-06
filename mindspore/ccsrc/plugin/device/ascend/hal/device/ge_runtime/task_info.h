@@ -20,7 +20,10 @@
 #include <memory>
 #include <string>
 #include <vector>
+#include <map>
 #include "external/graph/types.h"
+#include "hccl/hccl_types.h"
+#include "ir/tensor.h"
 
 namespace mindspore::ge::model_runner {
 enum TaskInfoType {
@@ -245,7 +248,7 @@ class HcclTaskInfo : public TaskInfo {
   HcclTaskInfo(const std::string &op_name, uint32_t stream_id, const std::string hccl_type, void *input_data_addr,
                void *output_data_addr, void *workspace_addr, int64_t workspace_size, int64_t hccl_stream_num,
                const std::vector<uint8_t> &private_def, void *ops_kernel_store, int32_t count, int64_t root_id,
-               int64_t op_type, int64_t data_type, const std::string &group, bool dump_flag)
+               int64_t op_type, HcclDataType data_type, const std::string &group, bool dump_flag)
       : TaskInfo(op_name, stream_id, TaskInfoType::HCCL, dump_flag),
         hccl_type_(hccl_type),
         input_data_addr_(input_data_addr),
@@ -273,7 +276,37 @@ class HcclTaskInfo : public TaskInfo {
   int32_t count() const { return count_; }
   int64_t root_id() const { return root_id_; }
   int64_t op_type() const { return op_type_; }
-  int64_t data_type() const { return data_type_; }
+  HcclDataType data_type() const { return data_type_; }
+  size_t input_num() const { return input_num_; }
+  size_t output_num() const { return output_num_; }
+  void set_input_num(size_t input_num) { input_num_ = input_num; }
+  void set_output_num(size_t output_num) { output_num_ = output_num; }
+  std::string data_format() const { return data_format_; }
+  void set_data_format(const std::string &data_format) { data_format_ = data_format; }
+  std::vector<std::vector<int64_t>> hccl_kernel_input_shape_list() const { return hccl_kernel_input_shape_list_; }
+  std::vector<std::vector<int64_t>> hccl_kernel_output_shape_list() const { return hccl_kernel_output_shape_list_; }
+  void set_hccl_kernel_input_shape_list(const std::vector<std::vector<int64_t>> &hccl_kernel_input_shape_list) {
+    hccl_kernel_input_shape_list_ = hccl_kernel_input_shape_list;
+  }
+  void set_hccl_kernel_output_shape_list(const std::vector<std::vector<int64_t>> &hccl_kernel_output_shape_list) {
+    hccl_kernel_output_shape_list_ = hccl_kernel_output_shape_list;
+  }
+  std::vector<std::vector<int64_t>> hccl_host_input_shape_list() const { return hccl_host_input_shape_list_; }
+  std::vector<std::vector<int64_t>> hccl_host_output_shape_list() const { return hccl_host_output_shape_list_; }
+  void set_hccl_host_input_shape_list(const std::vector<std::vector<int64_t>> &hccl_host_input_shape_list) {
+    hccl_host_input_shape_list_ = hccl_host_input_shape_list;
+  }
+  void set_hccl_host_output_shape_list(const std::vector<std::vector<int64_t>> &hccl_host_output_shape_list) {
+    hccl_host_output_shape_list_ = hccl_host_output_shape_list;
+  }
+  std::vector<size_t> input_size_list() const { return input_size_list_; }
+  std::vector<size_t> output_size_list() const { return output_size_list_; }
+  void set_input_size_list(const std::vector<size_t> &input_size_list) { input_size_list_ = input_size_list; }
+  void set_output_size_list(const std::vector<size_t> &output_size_list) { output_size_list_ = output_size_list; }
+  std::map<std::string, tensor::TensorPtr> device_loop_control_tensors() const { return device_loop_ctrl_tensors_; }
+  void set_device_loop_ctrl_tensors(const std::map<std::string, tensor::TensorPtr> &device_loop_ctrl_tensors) {
+    device_loop_ctrl_tensors_ = device_loop_ctrl_tensors;
+  }
   const std::string &group() const { return group_; }
   const std::vector<void *> &global_workspace_addr() const { return global_workspace_addr_; }
 
@@ -293,8 +326,18 @@ class HcclTaskInfo : public TaskInfo {
   int32_t count_;
   int64_t root_id_;
   int64_t op_type_;
-  int64_t data_type_;
+  HcclDataType data_type_;
   std::string group_;
+  size_t input_num_;
+  size_t output_num_;
+  std::string data_format_;
+  std::vector<std::vector<int64_t>> hccl_kernel_input_shape_list_;
+  std::vector<std::vector<int64_t>> hccl_kernel_output_shape_list_;
+  std::vector<std::vector<int64_t>> hccl_host_input_shape_list_;
+  std::vector<std::vector<int64_t>> hccl_host_output_shape_list_;
+  std::vector<size_t> input_size_list_;
+  std::vector<size_t> output_size_list_;
+  std::map<std::string, tensor::TensorPtr> device_loop_ctrl_tensors_;
   // hccl global overflow addr
   std::vector<void *> global_workspace_addr_;
 };

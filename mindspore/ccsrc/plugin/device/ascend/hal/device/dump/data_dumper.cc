@@ -15,15 +15,20 @@
  */
 #include "plugin/device/ascend/hal/device/dump/data_dumper.h"
 
+#include <fstream>
 #include <map>
 #include <memory>
 #include <string>
+#include <algorithm>
+#include <limits>
+#include "utility"
 #include "backend/common/session/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 #include "utils/convert_utils_base.h"
 #include "runtime/dev.h"
 #include "runtime/mem.h"
 #include "acl/acl_rt.h"
+#include "runtime/kernel.h"
 #include "runtime/rt_model.h"
 #include "plugin/device/ascend/hal/device/ge_types_convert.h"
 #include "proto/op_mapping_info.pb.h"
@@ -36,10 +41,16 @@
 #ifdef ENABLE_DEBUGGER
 #include "debug/debugger/debugger.h"
 #endif
+#include "include/common/utils/comm_manager.h"
+#include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
+#include "aicpu/common/aicpu_task_struct.h"
+#include "graph/def_types.h"
+
 
 namespace mindspore {
 namespace device {
 namespace ascend {
+const char *const kDumpKernelsDumpOp = "DumpDataInfo";
 DataDumper::~DataDumper() {
   kernel_graph_ = nullptr;
   ReleaseDevMem(&dev_load_mem_);
@@ -91,6 +102,7 @@ void DataDumper::LoadDumpInfo() {
   for (const auto &kernel : kernels) {
     MS_EXCEPTION_IF_NULL(kernel);
     if (!KernelNeedDump(kernel)) {
+      MS_LOG(INFO) << "not KernelNeedDump for: " << kernel->fullname_with_scope();
       continue;
     }
     if (common::AnfAlgo::IsNonTaskOp(kernel)) {
@@ -100,7 +112,10 @@ void DataDumper::LoadDumpInfo() {
     MS_LOG(INFO) << "[DataDump] LoadDumpInfo kernel:" << kernel->UniqueName();
     (void)dump_kernel_names_.emplace_back(kernel->UniqueName());
     DumpJsonParser::GetInstance().MatchKernel(kernel->fullname_with_scope());
-
+    if (AnfAlgo::GetKernelType(kernel) == HCCL_KERNEL) {
+    MS_LOG(INFO) << "SKIP HCCL KERNEL HERE.";
+    continue;
+    }
     aicpu::dump::Task task;
     ConstructDumpTask(NOT_NULL(kernel), NOT_NULL(&task));
     MS_EXCEPTION_IF_NULL(dump_info.mutable_task());
@@ -337,6 +352,7 @@ void DataDumper::DumpKernelOutput(const CNodePtr &kernel, void *args, NotNull<ai
 
     aicpu::dump::Output output;
     output.set_data_type(static_cast<int>(GeTypesConvert::GetGeDataType(data_type)));
+    MS_LOG(INFO) << "DATA_TYPE, BEFORE CONVERT: " << data_type << ", AFTER CONVERT: " << output.data_type();
     output.set_format(static_cast<int>(GeTypesConvert::GetGeFormat(output_format, output_shape.size())));
     SetDumpShape(output_shape, NOT_NULL(output.mutable_shape()));
     SetDumpShape(output_origin_shape, NOT_NULL(output.mutable_origin_shape()));
