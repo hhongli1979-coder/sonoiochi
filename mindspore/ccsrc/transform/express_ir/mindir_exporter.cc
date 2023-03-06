@@ -36,6 +36,7 @@
 #endif
 #include "abstract/abstract_function.h"
 #include "mindspore/core/utils/file_utils.h"
+#include "pipeline/jit/static_analysis/async_eval_result.h"
 
 namespace mindspore {
 using FloatPtr = std::shared_ptr<Float>;
@@ -118,6 +119,7 @@ class IrExportBuilder {
   bool BuildNodes(const FuncGraphPtr &func_graph, mind_ir::GraphProto *const graph_proto);
   bool BuildOutput(const CNodePtr &node, mind_ir::GraphProto *const graph_proto);
   bool BuildCNode(const CNodePtr &node, mind_ir::GraphProto *const graph_proto);
+  bool BuildValueNode(const ValueNodePtr &node, const std::string &node_name, mind_ir::GraphProto *const graph_proto);
   std::string BuildInputNode(const AnfNodePtr &node, mind_ir::GraphProto *const graph_proto);
 
   bool SetValueInfoProto(const AnfNodePtr &node, mind_ir::ValueInfoProto *const value_proto);
@@ -126,7 +128,7 @@ class IrExportBuilder {
   bool SetCSRTensorToProto(const AbstractBasePtr &abstract, mind_ir::AttributeProto *const attr_proto);
   bool SetCOOTensorToProto(const AbstractBasePtr &abstract, mind_ir::AttributeProto *const attr_proto);
   bool SetAttributeProto(const AnfNodePtr &node, mind_ir::NodeProto *const node_proto);
-  bool SetAbstractToNodeProto(const CNodePtr &node, mind_ir::NodeProto *const node_proto);
+  bool SetAbstractToNodeProto(const AnfNodePtr &node, mind_ir::NodeProto *const node_proto);
   bool SetAbstractToNodeProto(const abstract::AbstractBasePtr &abstract, mind_ir::AttributeProto *const attr_proto);
   bool SetValueToAttributeProto(const ValuePtr &value, mind_ir::AttributeProto *const attr_proto);
   bool SetTypeToAttributeProto(const ValuePtr &value, mind_ir::AttributeProto *const attr_proto);
@@ -190,6 +192,10 @@ bool IrExportBuilder::SetAbstractFuncToAttributeProto(const abstract::AbstractBa
       }
     };
     abstract->cast<abstract::AbstractFunctionPtr>()->Visit(visit_func);
+  } else if (abstract->isa<abstract::AsyncAbstractFuncAtom>()) {
+    auto async_abs = abstract->cast<abstract::AsyncAbstractFuncAtomPtr>();
+    auto real_abs = async_abs->GetUnique();
+    SetAbstractFuncToAttributeProto(real_abs, attr_proto);
   } else {
     MS_LOG(ERROR) << "The parameter abstract is not an abstractFunction: " << abstract->ToString();
     return false;
@@ -506,14 +512,12 @@ bool IrExportBuilder::SetValueInfoProto(const AnfNodePtr &node, mind_ir::ValueIn
     if (!SetTensorProto(node->abstract(), tensor_proto)) {
       return false;
     }
-  } else if (type->isa<Tuple>()) {
+  } else {
     mind_ir::AttributeProto *attribute = value_proto->mutable_attr_info();
     if (!SetAbstractToNodeProto(node->abstract(), attribute)) {
       MS_LOG(ERROR) << "Set shape to Proto for " << node->DebugString() << " failed.";
       return false;
     }
-    attribute->set_name("shape");
-  } else {
     value_proto->set_denotation(type->type_name());
   }
   MS_LOG(DEBUG) << "Value type: " << type->type_name();
@@ -698,6 +702,7 @@ std::string IrExportBuilder::GetOpTypeName(const AnfNodePtr &node) {
 bool IrExportBuilder::SetAbstractToNodeProto(const AbstractBasePtr &abs, mind_ir::AttributeProto *const attr_proto) {
   auto type = abs->BuildType();
   auto shape = abs->BuildShape();
+  attr_proto->set_name("shape");
   if (type->isa<Tuple>()) {
     attr_proto->set_type(mind_ir::AttributeProto_AttributeType_TUPLE);
     auto tuple_abs = abs->cast<abstract::AbstractTuplePtr>();
@@ -748,7 +753,7 @@ bool IrExportBuilder::SetAbstractToNodeProto(const AbstractBasePtr &abs, mind_ir
   return true;
 }
 
-bool IrExportBuilder::SetAbstractToNodeProto(const CNodePtr &node, mind_ir::NodeProto *const node_proto) {
+bool IrExportBuilder::SetAbstractToNodeProto(const AnfNodePtr &node, mind_ir::NodeProto *const node_proto) {
   // Get shape of cnode
   // 1. need to get shape from tuple element
   // 2. save shape in TensorProto
@@ -816,29 +821,32 @@ bool IrExportBuilder::BuildCNode(const CNodePtr &node, mind_ir::GraphProto *cons
   return true;
 }
 
-std::string IrExportBuilder::BuildInputNode(const AnfNodePtr &node, mind_ir::GraphProto *const graph_proto) {
-  // Return the NodeName that the node has been processed.
-  auto iter = node_name_map_.find(node);
-  if (iter != node_name_map_.end()) {
-    return iter->second;
+bool IrExportBuilder::BuildValueNode(const ValueNodePtr &node, const string &node_name,
+                                     mind_ir::GraphProto *const graph_proto) {
+  // FuncGraphNode don't need to be exported to the proto in this step
+  // check the node has been exported before
+  if (IsValueNode<FuncGraph>(node) || nodeName_.count(node_name) > 0) {
+    return true;
   }
+  (void)nodeName_.insert(node_name);
+  // When node input is a ValueNode, need to create a Constant Node
+  mind_ir::NodeProto *node_proto = graph_proto->add_node();
+  node_proto->set_name(node_name);
+  node_proto->add_output(node_name);
+  if (!SetAttributeProto(node, node_proto)) {
+    return false;
+  }
+  return true;
+}
 
+std::string IrExportBuilder::BuildInputNode(const AnfNodePtr &node, mind_ir::GraphProto *const graph_proto) {
   std::string node_name = GetUniqueNodeName(node);
-  // FuncGraph will be added to functions and the input name is the function name.
-  if (IsValueNode<FuncGraph>(node)) {
-    FuncGraphPtr fg = GetValueNode<FuncGraphPtr>(node);
-    todo_.push_back(fg);
-    return fg->ToString();
-  }
   if (node->isa<ValueNode>()) {
-    (void)nodeName_.insert(node_name);
-    // When node input is a ValueNode, need to create a Constant Node
-    mind_ir::NodeProto *node_proto = graph_proto->add_node();
-    node_proto->set_name(node_name);
-    node_proto->add_output(node_name);
-    if (!SetAttributeProto(node, node_proto)) {
+    if (!BuildValueNode(node->cast<ValueNodePtr>(), node_name, graph_proto)) {
+      MS_LOG(ERROR) << "Export ValueNode Failed";
       return "";
     }
+    MS_LOG(DEBUG) << "Export ValueNode " << node->DebugString() << " success";
   }
   return node_name;
 }
@@ -850,19 +858,24 @@ std::string IrExportBuilder::GetUniqueNodeName(const AnfNodePtr &node) {
   auto iter = node_name_map_.find(node);
   if (iter != node_name_map_.end()) {
     return iter->second;
-  } else {
-    std::string node_name = GetNodeName(node);
-    // Compatible before. CNode = FuncGraphName:CNodeName:index ,Parameter = FuncGraphName:ParameterName
-    if (node->isa<CNode>()) {
-      node_name = node_name + ":" + std::to_string(GetUniqueID());
-    }
-    // Avoid duplicate name.
-    while (nodeName_.count(node_name) > 0) {
-      node_name = node_name + "_" + std::to_string(GetUniqueID());
-    }
-    node_name_map_[node] = node_name;
-    return node_name;
   }
+  // FuncGraph will be added to functions and the input name is the function name.
+  if (IsValueNode<FuncGraph>(node)) {
+    FuncGraphPtr fg = GetValueNode<FuncGraphPtr>(node);
+    todo_.push_back(fg);
+    return fg->ToString();
+  }
+  std::string node_name = GetNodeName(node);
+  // Compatible before. CNode = FuncGraphName:CNodeName:index ,Parameter = FuncGraphName:ParameterName
+  if (node->isa<CNode>()) {
+    node_name = node_name + ":" + std::to_string(GetUniqueID());
+  }
+  // Avoid duplicate name.
+  while (nodeName_.count(node_name) > 0) {
+    node_name = node_name + "_" + std::to_string(GetUniqueID());
+  }
+  node_name_map_[node] = node_name;
+  return node_name;
 }
 
 std::string IrExportBuilder::GetNodeName(const AnfNodePtr &node) const {

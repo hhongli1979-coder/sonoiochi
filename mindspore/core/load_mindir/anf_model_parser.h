@@ -110,7 +110,7 @@ class MSANFModelParser {
   bool BuildValueNodeForFuncGraph(const mind_ir::NodeProto &node_proto);
   AnfNodePtr BuildOperatorNode(const mind_ir::NodeProto &node_proto);
   bool SetEmptyTensorProtoCNodeAbstract(const AnfNodePtr &node_ptr);
-  void SetCNodeAbstract(const mind_ir::AttributeProto &attr_proto, const CNodePtr &cnode_ptr);
+  void SetNodeAbstract(const mind_ir::AttributeProto &attr_proto, const AnfNodePtr &node_ptr);
   bool SetNodeAbstractFromAttrProto(const mind_ir::AttributeProto &attr_proto, const AnfNodePtr &node_ptr);
   abstract::AbstractBasePtr GetNodeAbstractFromAttrProtoWithType(const mind_ir::AttributeProto &attr_proto);
   void SetCNodePrimAttrAndAbstract(const mind_ir::NodeProto &node_proto, const CNodePtr &cnode_ptr);
@@ -137,6 +137,7 @@ class MSANFModelParser {
   bool inc_load_ = false;
   bool abstract_valid_ = false;
   mindspore::HashMap<std::string, AnfNodePtr> anfnode_build_map_;
+  mindspore::HashMap<AnfNodePtr, mind_ir::AttributeProto> node_abs_map_;
   std::string mindir_path_;
   const unsigned char *mindir_dec_key_{nullptr};
   size_t mindir_key_size_{0};
