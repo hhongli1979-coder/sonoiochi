@@ -721,10 +721,20 @@ def get_bprop_softmax(self):
 @bprop_getters.register(P.LogSoftmax)
 def get_bprop_log_softmax(self):
     """Grad definition for `LogSoftmax` operation."""
-    logsoftmax_grad = G.LogSoftmaxGrad(self.axis)
+    sub = P.Sub()
+    mul = P.Mul()
+    exp = P.Exp()
+    get_shape = P.Shape()
+    dyn_shape_op = P.TensorShape()
 
     def bprop(x, out, dout):
-        dx = logsoftmax_grad(out, dout)
+        x_shape = get_shape(x)
+        if F.is_sequence_value_unknown(x_shape):
+            x_shape = dyn_shape_op(x)
+        axis = self.axis
+        if axis < 0:
+            axis += len(x_shape)
+        dx = sub(dout, mul(dout, mul(x_shape[axis], exp(out))))
         return (dx,)
 
     return bprop
