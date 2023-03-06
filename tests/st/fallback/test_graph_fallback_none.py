@@ -167,7 +167,6 @@ def test_none_is_default_value_of_parameter():
     assert res1 is None
 
 
-@pytest.mark.skip(reason="No support print x side effect.")
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
@@ -191,7 +190,7 @@ def test_none_is_default_value_of_parameter_2():
     x = [1, 2]
     y = [3, 4]
     res2 = foo(x, y)
-    assert res2 == (3, 4)
+    assert res2 == [3, 4]
 
 
 @pytest.mark.level0
@@ -463,7 +462,6 @@ def test_none_is_input_of_tuple_return_2():
     assert out_me_graph == out_me_pynative
 
 
-@pytest.mark.skip(reason="No support print side effect.")
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
