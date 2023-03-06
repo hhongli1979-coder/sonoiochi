@@ -27,6 +27,7 @@
 #include "ops/core_ops.h"
 #include "utils/anf_utils.h"
 #include "utils/check_convert_utils.h"
+#include "utils/ms_context.h"
 
 namespace mindspore::expander::bprop {
 namespace {
@@ -162,6 +163,12 @@ TypeId GetOutputDtype(TypeId t1, TypeId t2, bool use_complex = false) {
     priority_2 = type_priority_map[t2];
   }
   return (priority_1 > priority_2 ? t1 : t2);
+}
+
+bool IsGraphMode() {
+  auto context_ptr = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context_ptr);
+  return (context_ptr->get_param<int>(MS_CTX_EXECUTION_MODE) == kGraphMode);
 }
 }  // namespace
 
@@ -538,6 +545,14 @@ std::vector<int64_t> GetTransposition(int64_t axis, int64_t rank) {
 
 NodePtr SumGrad(const BpropIRBuilder *ib, const NodePtr &x, const NodePtr &axis, const NodePtr &dout) {
   // Grad definition for `Sum` operation.
+  if (!IsGraphMode()) {
+    auto input_shape = ib->GetShape(x);
+    auto output_shape_kept_dims = ReduceShape(input_shape, GetIntList(axis));
+    auto tile_scaling = TupleDiv(input_shape, output_shape_kept_dims);
+    auto grad = ib->Reshape(dout, output_shape_kept_dims);
+    return ib->Tile(grad, tile_scaling);
+  }
+
   auto shape_func = [](const ShapeArray &inputs) -> ShapeArray {
     auto x_shape = inputs.at(0);
     auto axis_value = inputs.at(1);
@@ -552,6 +567,10 @@ NodePtr SumGrad(const BpropIRBuilder *ib, const NodePtr &x, const NodePtr &axis,
   };
 
   auto calc_res = ib->ShapeCalc({x, axis}, shape_func, infer_func, {1});
+  const size_t cal_num = 2;
+  if (calc_res.size() != cal_num) {
+    MS_LOG(EXCEPTION) << "Number of ShapeCalc should be 2, but got " << calc_res.size();
+  }
   auto output_shape_kept_dims = calc_res[0];
   auto tile_scaling = calc_res[1];
   auto grad = ib->Reshape(dout, output_shape_kept_dims);
