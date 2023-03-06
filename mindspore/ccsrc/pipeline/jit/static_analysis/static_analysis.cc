@@ -924,28 +924,38 @@ std::string JoinBranchesFailedInfo(const AbstractBasePtr &spec, const AbstractBa
                                    const AnfNodePtr &node, const std::string &error_info) {
   constexpr int recursive_level = 2;
   std::ostringstream buffer;
-  buffer << "Cannot join the return values of different branches, perhaps you need to make them equal.\n"
-         << error_info
-         << "#dmsg#Framework Error Message:#dmsg#The abstract type of the return value of the current branch is "
-         << spec->ToString() << ", and that of the previous branch is " << last_spec->ToString() << ".\n"
-         << "The node is " << node->DebugString(recursive_level);
-  if (node->isa<CNode>()) {
-    auto cnode = node->cast_ptr<CNode>()->input(0);
-    if (IsPrimitiveCNode(cnode, prim::kPrimSwitch)) {
-      // {prim::kPrimSwitch, cond, true_branch, false_branch}
-      constexpr int true_index = 2;
-      constexpr int false_index = 3;
-      const auto &inputs = cnode->cast_ptr<CNode>()->inputs();
-      buffer << ", true branch: " << inputs.at(true_index)->ToString()
-             << ", false branch: " << inputs.at(false_index)->ToString();
-    } else if (IsPrimitiveCNode(cnode, prim::kPrimSwitchLayer)) {
-      // {prim::kPrimSwitchLayer, X, {prim::kPrimMakeTuple, branch1, branch2, ...}}
-      constexpr int branch_index = 2;
-      const auto &tuple_node = cnode->cast_ptr<CNode>()->input(branch_index);
-      if (IsPrimitiveCNode(tuple_node, prim::kPrimMakeTuple)) {
-        const auto &tuple_inputs = tuple_node->cast_ptr<CNode>()->inputs();
-        for (size_t i = 1; i < tuple_inputs.size(); i++) {
-          buffer << ", branch" << i << ": " << tuple_inputs.at(i);
+  if (node->func_graph()->has_bool_op_flag()) {
+    // Extract log information based on error_info
+    type_info = error_info.substr(error_info.find(":"), error_info.find("1"));
+    left_info = error_info.substr(error_info.find("1") + 2, error_info.find(","));
+    right_info = error_info.substr(error_info.find("2") + 2, error_info.find(".")) buffer
+                 << "The left and right operands of 'and', 'or' must be consistent with " << type_info
+                 << "in graph mode.\nThe" << type_info << " of left is" << left_info << ", the " << type_info
+                 << " of right is " << right_info;
+  } else {
+    buffer << "Cannot join the return values of different branches, perhaps you need to make them equal.\n"
+           << error_info
+           << "#dmsg#Framework Error Message:#dmsg#The abstract type of the return value of the current branch is "
+           << spec->ToString() << ", and that of the previous branch is " << last_spec->ToString() << ".\n"
+           << "The node is " << node->DebugString(recursive_level);
+    if (node->isa<CNode>()) {
+      auto cnode = node->cast_ptr<CNode>()->input(0);
+      if (IsPrimitiveCNode(cnode, prim::kPrimSwitch)) {
+        // {prim::kPrimSwitch, cond, true_branch, false_branch}
+        constexpr int true_index = 2;
+        constexpr int false_index = 3;
+        const auto &inputs = cnode->cast_ptr<CNode>()->inputs();
+        buffer << ", true branch: " << inputs.at(true_index)->ToString()
+               << ", false branch: " << inputs.at(false_index)->ToString();
+      } else if (IsPrimitiveCNode(cnode, prim::kPrimSwitchLayer)) {
+        // {prim::kPrimSwitchLayer, X, {prim::kPrimMakeTuple, branch1, branch2, ...}}
+        constexpr int branch_index = 2;
+        const auto &tuple_node = cnode->cast_ptr<CNode>()->input(branch_index);
+        if (IsPrimitiveCNode(tuple_node, prim::kPrimMakeTuple)) {
+          const auto &tuple_inputs = tuple_node->cast_ptr<CNode>()->inputs();
+          for (size_t i = 1; i < tuple_inputs.size(); i++) {
+            buffer << ", branch" << i << ": " << tuple_inputs.at(i);
+          }
         }
       }
     }

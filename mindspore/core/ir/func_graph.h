@@ -374,6 +374,9 @@ class MS_CORE_API FuncGraph : public FuncGraphBase, public EffectInfoHolder {
     is_tensor_condition_branch_ = is_tensor_condition_branch;
   }
 
+  bool has_bool_op_flag() const { return has_bool_op_flag_; }
+  void set_bool_op_flag(bool bool_op_flag) { has_bool_op_flag_ = bool_op_flag; }
+
   /// \brief Topological sort a graph from the given end node.
   ///
   /// \param[in] node The end node of the graph to be sorted.
@@ -476,6 +479,8 @@ class MS_CORE_API FuncGraph : public FuncGraphBase, public EffectInfoHolder {
   mindspore::OrderedSet<AnfNodePtr> used_forward_nodes_;
   // If the func_graph is input of switch node, and the condition of switch is AbstractTensor, need set true.
   bool is_tensor_condition_branch_ = false;
+  // Only used for func_graph which node has BoolOp expression.
+  bool has_bool_op_flag_ = false;
   // Corresponding python obj.
   ValuePtr python_obj_ = nullptr;
   std::string phase_;

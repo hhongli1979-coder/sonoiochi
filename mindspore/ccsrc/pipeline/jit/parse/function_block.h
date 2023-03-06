@@ -94,6 +94,8 @@ class FunctionBlock : public std::enable_shared_from_this<FunctionBlock> {
   void SetReturnStatementInside();
   bool is_break_continue_statement_inside() const { return is_break_continue_statement_inside_; }
   void SetBreakContinueStatementInside();
+  bool is_bool_op_expression_in_top_func_graph() const { return is_bool_op_expression_in_top_func_graph_; }
+  void SetBoolOpFlagInTopFuncGraph();
 
   const py::dict &global_py_params() const { return global_py_params_; }
   void set_global_py_params(const py::dict &symbols) { global_py_params_ = symbols; }
@@ -218,6 +220,8 @@ class FunctionBlock : public std::enable_shared_from_this<FunctionBlock> {
   // If inside this block there is a break/continue statement.
   // This flag will propagate beyond outer if/else but not while/for loop, if-by-if;
   bool is_break_continue_statement_inside_{false};
+  // Flags help for determine if BoolOp be parsed in top_func_graph.
+  bool is_bool_op_expression_in_top_func_graph_{false};
 };
 }  // namespace parse
 }  // namespace mindspore
