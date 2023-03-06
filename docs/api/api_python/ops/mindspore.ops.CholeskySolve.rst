@@ -16,7 +16,7 @@ mindspore.ops.CholeskySolve
         c = (uu^{T})^{{-1}}b
 
     参数：
-        - **upper** (bool，可选) - 将Cholesky因子视为下三角矩阵或上三角矩阵的标志。若为True，视为上三角矩阵，反之则为下三角。默认值：False。
+        - **upper** (bool，可选) - 将Cholesky因子视为下三角矩阵或上三角矩阵的标志。若为 ``True``，视为上三角矩阵，反之则为下三角。默认值：``False``。
 
     输入：
         - **x1** (Tensor) - 表示二维或三维矩阵的Tensor。Shape为： :math:`(*, N, M)` ，数据类型为float32或float64。
@@ -28,7 +28,7 @@ mindspore.ops.CholeskySolve
 
     异常：
         - **TypeError** - `upper` 的数据类型不是bool。
-        - **TypeError** - 如果 `x1` 和 `x2` 的dtype不是以下之一：float64，float32。
+        - **TypeError** - 如果 `x1` 和 `x2` 的dtype不是以下之一：float64、float32。
         - **TypeError** - 如果 `x1` 不是Tensor。
         - **TypeError** - 如果 `x2` 不是Tensor。
         - **ValueError** - 如果 `x1` 和 `x2` 具有不同的批大小。
