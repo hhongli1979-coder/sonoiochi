@@ -32,8 +32,6 @@ AclEnvGuard::AclEnvGuard(std::string_view cfg_file) {
   MS_LOG(INFO) << "Acl init success";
 }
 
-AclEnvGuard::~AclEnvGuard() { (void)aclFinalize(); }
-
 std::shared_ptr<AclEnvGuard> AclEnvGuard::GetAclEnv(std::string_view cfg_file) {
   std::shared_ptr<AclEnvGuard> acl_env;
 
