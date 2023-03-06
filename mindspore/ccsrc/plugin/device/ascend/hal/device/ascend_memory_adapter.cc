@@ -183,6 +183,7 @@ uint8_t *AscendMemAdapter::MallocDynamicDevMem(size_t size, const std::string &t
 }
 
 uint8_t *AscendMemAdapter::MallocOverflowMem(const CNodePtr &kernel) {
+  MS_EXCEPTION_IF_NULL(kernel);
   std::lock_guard<std::mutex> locker(overflow_mutex_);
   if (overflow_memory_info_map_.find(kGlobalOverflowWorkspace) != overflow_memory_info_map_.cend()) {
     auto addr = overflow_memory_info_map_.find(kGlobalOverflowWorkspace);
