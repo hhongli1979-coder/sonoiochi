@@ -171,7 +171,6 @@ void ForwardExecutor::Init() {
   compile::SetMindRTEnable();
   python_adapter::set_python_env_flag(true);
   init_ = true;
-  forward_queue_ = std::make_shared<AsyncQueue>();
   runtime::OpExecutor::GetInstance().RegisterForwardCallback([this]() { forward_queue_->Wait(); });
 }
 
