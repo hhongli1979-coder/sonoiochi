@@ -838,3 +838,10 @@ class PyFunc(PrimitiveWithInfer):
         logger.warning("The function output are empty tuple. Add a placeholder instead. "
                        "Do not use it as it could be any uninitialized data.")
         return (mstype.int32,)
+
+
+class _InOperator(Primitive):
+
+    @prim_attr_register
+    def __init__(self):
+        pass

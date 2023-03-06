@@ -149,6 +149,7 @@ std::vector<mindspore::TypePtrList> GetSortedCache(const TypeListMap<py::functio
 const std::tuple<py::function, bool, size_t> MultitypeFuncGraph::SignMatch(const TypePtrList &types) {
   // Exact match
   size_t match_max_idx = 0;
+  py::function func;
   for (auto &item : fn_cache_py_) {
     bool has_extra_u_monad = false;
     TypePtrList sign = item.first;
@@ -167,6 +168,12 @@ const std::tuple<py::function, bool, size_t> MultitypeFuncGraph::SignMatch(const
     if (match_idx == sign.size()) {
       return std::make_tuple(item.second, has_extra_u_monad, sign.size());
     }
+    if (item.first[0] == kDefault) {
+      func = item.second;
+    }
+  }
+  if (func != nullptr) {
+    return std::make_tuple(func, false, match_max_idx);
   }
   return std::make_tuple(py::none(), false, match_max_idx);
 }
