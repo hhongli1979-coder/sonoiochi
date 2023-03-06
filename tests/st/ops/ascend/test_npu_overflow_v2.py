@@ -119,7 +119,9 @@ class OverflowCheckV1vsV2(OverflowCheckNet):
             cond = self.get_overflow_status_v2(status, y2)
         return cond
 
-
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
 @pytest.mark.parametrize('mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
 def test_v2_overflow_get_after_clear(mode):
     """
@@ -132,7 +134,9 @@ def test_v2_overflow_get_after_clear(mode):
     output = net(Tensor(65504, mstype.float16), Tensor(1, mstype.float16))
     assert not output
 
-
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
 @pytest.mark.parametrize('mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
 def test_v2_clear_overflow_get(mode):
     """
