@@ -91,11 +91,15 @@ TypePtr LogInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr
     MS_EXCEPTION_IF_NULL(item);
   }
   std::map<std::string, TypePtr> types;
-  (void)types.emplace("x", input_args[0]->BuildType());
+  auto x_type = input_args[0]->BuildType();
+  (void)types.emplace("x", x_type);
   std::set<TypePtr> valid_params_types = {kTensorType};
   (void)CheckAndConvertUtils::CheckSubClass("x_type", input_args[0]->BuildType(), valid_params_types, op_name);
   (void)CheckAndConvertUtils::CheckTensorTypeSame(types, common_valid_types_with_complex_and_bool, prim->name());
-  return input_args[0]->BuildType();
+  if (x_type->type_id() == kNumberTypeFloat16 || x_type->type_id() == kNumberTypeFloat64) {
+    return input_args[0]->BuildType();
+  }
+  return std::make_shared<TensorType>(kFloat32);
 }
 ValuePtr LogInferValue(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(prim);
