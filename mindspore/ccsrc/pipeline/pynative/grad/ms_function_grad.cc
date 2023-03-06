@@ -37,6 +37,7 @@ const mindspore::HashSet<std::string> kNotRealOP{prim::kPrimMakeTuple->name(),
                                                  prim::kPrimLoad->name(),
                                                  prim::kPrimDepend->name(),
                                                  prim::kPrimReturn->name(),
+                                                 prim::kPrimMirror->name(),
                                                  prim::kPrimNPUAllocFloatStatus->name(),
                                                  prim::kPrimNPUGetFloatStatus->name(),
                                                  prim::kPrimNPUClearFloatStatus->name()};
@@ -474,8 +475,7 @@ py::object MsFunction::GradMsFunction(const py::object &out, const py::args &arg
   }
   ValuePtr added_out_v;
   const auto &op_run_info = GetOpRunInfo(out, args, graph_phase_, &added_out_v);
-  is_not_support_by_expander_ =
-    PyNativeAlgo::Common::IsControlFlowGraph(ms_func_graph) || parallel::IsAutoParallelCareGraph(ms_func_graph);
+  is_not_support_by_expander_ = PyNativeAlgo::Common::IsControlFlowGraph(ms_func_graph);
   MS_LOG(DEBUG) << "Graph is control flow " << PyNativeAlgo::Common::IsControlFlowGraph(ms_func_graph)
                 << ", auto parallel " << parallel::IsAutoParallelCareGraph(ms_func_graph);
   FuncGraphPtr grad_graph = nullptr;

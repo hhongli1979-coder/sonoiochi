@@ -489,9 +489,6 @@ class ReduceScatter(Primitive):
         self.add_prim_attr('fusion', 0)
         self.add_prim_attr('no_eliminate', True)
 
-    def __call__(self, tensor):
-        raise NotImplementedError
-
 
 class _HostReduceScatter(PrimitiveWithInfer):
     """
