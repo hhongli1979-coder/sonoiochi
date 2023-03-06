@@ -118,8 +118,13 @@ void AsyncQueue::Clear() {
     }
     std::queue<std::shared_ptr<AsyncTask>> empty;
     std::swap(tasks_, empty);
-    auto task = std::make_shared<WaitTask>();
-    tasks_.push(task);
+
+    // Avoid to push task after WorkerJoin.
+    if (worker_ != nullptr && worker_->joinable()) {
+      auto task = std::make_shared<WaitTask>();
+      tasks_.push(task);
+    }
+
     task_cond_var_.notify_all();
   }
   // There is still one task in progress
