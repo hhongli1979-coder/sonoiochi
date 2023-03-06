@@ -18,7 +18,7 @@ import pytest
 import numpy as np
 
 from mindspore.amp import all_finite
-from mindspore import Tensor, Parameter, nn, ops, value_and_grad
+from mindspore import Tensor, Parameter, nn, ops
 import mindspore as ms
 
 
@@ -57,7 +57,7 @@ def test_functional_amp_overflow(mode):
         loss = loss_fn(logits, label)
         return loss, logits
 
-    grad_fn = value_and_grad(forward_fn, grad_position=None, weights=net.trainable_params())
+    grad_fn = ops.value_and_grad(forward_fn, grad_position=None, weights=net.trainable_params())
 
     @ms.jit
     def train_step(data, label):
