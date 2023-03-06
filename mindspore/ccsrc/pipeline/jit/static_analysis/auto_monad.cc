@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2022 Huawei Technologies Co., Ltd
+ * Copyright 2020-2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -1476,6 +1476,8 @@ class AutoMonadConverter {
     AddMonadInput(cnode, u);
     if (update_state) {
       u_ = UpdateState(u, cnode);
+      // Need sync the last Updatestate.
+      io_ = u_;
     }
   }
 
@@ -1492,6 +1494,8 @@ class AutoMonadConverter {
     AddMonadInput(cnode, io);
     if (update_state) {
       io_ = UpdateState(io, cnode);
+      // Need sync the last Updatestate.
+      u_ = io_;
     }
   }
 
@@ -1737,6 +1741,9 @@ class AutoMonadConverter {
         u_ = AddMonadParameter(func_graph_, "u", kUMonad->ToAbstract());
       }
     }
+    if (io_ != nullptr && !io_->isa<ValueNode>()) {
+      u_ = io_;
+    }
     return u_;
   }
 
@@ -1748,6 +1755,9 @@ class AutoMonadConverter {
       } else {
         io_ = AddMonadParameter(func_graph_, "io", kIOMonad->ToAbstract());
       }
+    }
+    if (u_ != nullptr && !u_->isa<ValueNode>()) {
+      io_ = u_;
     }
     return io_;
   }

@@ -63,7 +63,6 @@ def test_fallback_side_effect_assign():
     assert output[1].asnumpy() == 30
 
 
-@pytest.mark.skip(reason="No support yet.")
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
