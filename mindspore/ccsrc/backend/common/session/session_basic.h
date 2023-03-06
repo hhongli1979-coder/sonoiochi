@@ -153,10 +153,10 @@ class BACKEND_EXPORT SessionBasic : public KernelGraphMgr, public std::enable_sh
                                          const std::vector<tensor::TensorPtr> &input_tensors,
                                          std::map<tensor::TensorPtr, session::KernelWithIndex> *tensor_to_node,
                                          KernelMapTensor *node_to_tensor);
-
- private:
   void GetParameterIndex(const KernelGraph *graph, const std::vector<tensor::TensorPtr> &inputs,
                          std::map<AnfNodePtr, size_t> *parameter_index) const;
+
+ private:
   void CreateOutputPlaceholder(const KernelGraphPtr &kernel_graph, const std::vector<tensor::TensorPtr> &input_tensors,
                                VectorRef *const outputs,
                                std::map<KernelWithIndex, std::vector<std::vector<size_t>>> *output_indexes) const;

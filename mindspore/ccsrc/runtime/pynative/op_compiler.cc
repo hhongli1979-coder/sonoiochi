@@ -57,6 +57,39 @@ OpCompiler &OpCompiler::GetInstance() {
   return instance;
 }
 
+bool MallocForKernelInput(const std::shared_ptr<runtime::OpRuntimeInfo> &runtime_info,
+                          const device::DeviceContext *device_context, const CNodePtr &node) {
+  auto kernel_mod = AnfAlgo::GetKernelMod(node);
+  MS_EXCEPTION_IF_NULL(runtime_info);
+  MS_EXCEPTION_IF_NULL(device_context);
+  MS_EXCEPTION_IF_NULL(device_context->device_res_manager_);
+  auto input_size = runtime_info->GetInputSize();
+  for (size_t i = 0; i < input_size; ++i) {
+    auto input_address = runtime_info->GetInputDeviceAddress(i);
+    kernel_mod->set_input_user_data(input_address->user_data().get(), i);
+    MS_EXCEPTION_IF_NULL(input_address);
+    if (input_address->GetPtr() == nullptr &&
+        !device_context->device_res_manager_->AllocateMemory(input_address.get())) {
+      return false;
+    }
+  }
+  return true;
+}
+
+kernel::AddressPtrList CreateKernelInputAddress(const std::shared_ptr<runtime::OpRuntimeInfo> &runtime_info) {
+  MS_EXCEPTION_IF_NULL(runtime_info);
+  auto input_size = runtime_info->GetInputSize();
+  kernel::AddressPtrList inputs;
+  for (size_t i = 0; i < input_size; ++i) {
+    auto device_address = runtime_info->GetInputDeviceAddress(i);
+    MS_EXCEPTION_IF_NULL(device_address);
+    (void)inputs.emplace_back(
+            std::make_shared<kernel::Address>(device_address->GetMutablePtr(), device_address->GetSize()));
+    MS_LOG(DEBUG) << "input[" << i << "]:" << inputs.back()->addr << " size:" << inputs.back()->size;
+  }
+  return inputs;
+}
+
 OpCompilerInfoPtr OpCompiler::Compile(const session::BackendOpRunInfoPtr &op_run_info, bool *single_op_cache_hit,
                                       device::DeviceContext *device_context) {
   MS_EXCEPTION_IF_NULL(op_run_info);
@@ -112,6 +145,73 @@ OpCompilerInfoPtr OpCompiler::Compile(const session::BackendOpRunInfoPtr &op_run
 
   auto op_compiler_info =
     std::make_shared<OpCompilerInfo>(graph_info, graph->graph_id(), graph, outputs_with_index, device_context, false);
+
+  const auto &execution_order = graph->execution_order();
+  auto op_run_info_abstract = op_run_info->base_op_run_info.abstract;
+  auto graph_inputs = graph->input_tensors();
+  std::map<AnfNodePtr, size_t> parameter_index;
+  session_->GetParameterIndex(graph.get(), graph_inputs, &parameter_index);
+  for (auto node : execution_order) {
+    auto inputs = std::make_shared<tensor::TensorPtrList>();
+    auto outputs = std::make_shared<tensor::TensorPtrList>();
+    kernel::AddressPtrList inputs_device_address;
+    kernel::AddressPtrList outputs_device_address;
+    // Single Op Graph
+    if (execution_order.size() == 1) {
+      *inputs = graph->input_tensors();
+      if (op_run_info_abstract->isa<abstract::AbstractTuple>()) {
+        auto abstract_tuple = op_run_info_abstract->cast<abstract::AbstractTuplePtr>();
+        for (auto abstract : abstract_tuple->elements()) {
+          outputs->emplace_back(std::make_shared<tensor::Tensor>(abstract->BuildType()->type_id(),
+                                                                 BaseShapeToShape(abstract->BuildShape())));
+        }
+      } else {
+        outputs->emplace_back(std::make_shared<tensor::Tensor>(op_run_info_abstract->BuildType()->type_id(),
+                                                               BaseShapeToShape(op_run_info_abstract->BuildShape())));
+      }
+    } else {
+      // GET ExecuteKernelInfo inputs
+      auto input_size = common::AnfAlgo::GetInputTensorNum(node);
+      for (size_t i = 0; i < input_size; ++i) {
+        auto input_with_index = common::AnfAlgo::GetPrevNodeOutput(node, i, false);
+        auto real_input = input_with_index.first;
+        if (real_input->isa<Parameter>()) {
+          const auto &iter_param = parameter_index.find(real_input);
+          if (iter_param == parameter_index.end()) {
+            MS_LOG(EXCEPTION) << "Can not find parameter input of cnode, parameter = " << node->DebugString();
+          }
+          const size_t index_param = iter_param->second;
+          if (index_param >= graph_inputs.size()) {
+            MS_LOG(EXCEPTION) << "Parameter index is greater than size of graph's input tensor, parameter index = "
+                              << index_param << ", input tensor size = " << graph_inputs.size();
+          }
+          auto input_parameter = graph_inputs[index_param];
+          inputs->emplace_back(input_parameter);
+        } else {
+          auto tensor = real_input->cast<tensor::TensorPtr>();
+          MS_EXCEPTION_IF_NULL(tensor);
+          inputs->emplace_back(tensor);
+        }
+      }
+      // GET ExecuteKernelInfo outputs
+      auto output_size = AnfAlgo::GetOutputTensorNum(node);
+      for (size_t i = 0; i < output_size; ++i) {
+        outputs->emplace_back(std::make_shared<tensor::Tensor>());
+      }
+
+      for (size_t i = 0; i < outputs_with_index.size(); ++i) {
+        auto real_output = outputs_with_index[i].first;
+        auto index = outputs_with_index[i].second;
+        if (real_output->UniqueId() == node->UniqueId()) {
+          auto tensor = output_nodes[i]->cast<tensor::TensorPtr>();
+          (*outputs)[index] = tensor;
+        }
+      }
+    }
+
+    ExecuteKernelInfo execute_kernel_info(inputs, outputs, node);
+    op_compiler_info->execute_kernel_info_list_.emplace_back(execute_kernel_info);
+  }
 
   op_compiler_infos_[graph_info] = op_compiler_info;
   return op_compiler_info;

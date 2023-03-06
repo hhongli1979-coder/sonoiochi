@@ -184,6 +184,7 @@ class WaitEvent : public ExceptionListener {
 class Tensor;
 using TensorPtr = std::shared_ptr<Tensor>;
 using TensorPtrList = std::vector<std::shared_ptr<Tensor>>;
+using TensorPtrListPtr = std::shared_ptr<TensorPtrList>;
 
 // Tensor entity class
 class MS_CORE_API Tensor : public MetaTensor {
