@@ -17,6 +17,7 @@
 #ifndef MINDSPORE_CCSRC_PIPELINE_JIT_FALLBACK_H_
 #define MINDSPORE_CCSRC_PIPELINE_JIT_FALLBACK_H_
 
+#include <vector>
 #include "ir/anf.h"
 
 namespace mindspore {

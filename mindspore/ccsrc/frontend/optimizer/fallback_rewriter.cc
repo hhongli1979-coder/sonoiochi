@@ -1027,7 +1027,10 @@ class CleanAfterOptARewriter : public BaseRewriter {
       MS_EXCEPTION_IF_NULL(value_seq);
       auto values = value_seq->value();
       std::vector<AnfNodePtr> value_seq_inputs{NewValueNode(prim::kPrimMakeTuple)};
-      for (auto inner_value : values) {
+      if (values.empty()) {
+        (void)value_seq_inputs.emplace_back(CreatePyExecuteForEmptyTuple());
+      }
+      for (const auto &inner_value : values) {
         auto inner_value_seq = ProcessValueSequence(inner_value);
         (void)value_seq_inputs.emplace_back(inner_value_seq);
       }
@@ -1040,33 +1043,60 @@ class CleanAfterOptARewriter : public BaseRewriter {
     return NewValueNode(value);
   }
 
-  AnfNodePtr PackDictValue(const ValueDictionaryPtr &dict) {
-    const auto &keys_values = dict->value();
-    std::vector<AnfNodePtr> value_list{NewValueNode(prim::kPrimMakeTuple)};
-    for (const auto &key_value : keys_values) {
-      auto iter_value = ProcessValueSequence(key_value.second);
-      (void)value_list.emplace_back(iter_value);
+  AnfNodePtr CreatePyExecuteForEmptyTuple() {
+    constexpr auto make_tuple_script = "tuple()";
+    auto script_value = MakeValue(make_tuple_script);
+    auto script_node = NewValueNode(script_value);
+    script_node->set_abstract(script_value->ToAbstract());
+
+    auto keys_value = std::make_shared<ValueTuple>(std::vector<ValuePtr>{script_value});
+    auto keys_node = NewValueNode(keys_value);
+    keys_node->set_abstract(keys_value->ToAbstract());
+
+    auto values_node = NewValueNode(keys_value);
+    values_node->set_abstract(keys_value->ToAbstract());
+
+    return root_graph_->NewCNode({NewValueNode(prim::kPrimPyExecute), script_node, keys_node, values_node});
+  }
+
+  AnfNodePtr PackDictKeyNode(const std::vector<ValuePtr> &values) {
+    if (values.empty()) {
+      return CreatePyExecuteForEmptyTuple();
     }
-    auto value_tuple_node = root_graph_->NewCNode(value_list);
+    const auto key_tuple = std::make_shared<ValueTuple>(values);
+    return NewValueNode(key_tuple);
+  }
+
+  AnfNodePtr PackDictValue(const std::vector<ValuePtr> &value_list) {
+    std::vector<AnfNodePtr> node_list{NewValueNode(prim::kPrimMakeTuple)};
+    for (const auto &item : value_list) {
+      auto convert_node = ProcessValueSequence(item);
+      (void)node_list.emplace_back(convert_node);
+    }
+    if (value_list.empty()) {
+      (void)node_list.emplace_back(CreatePyExecuteForEmptyTuple());
+    }
+    auto value_tuple_node = root_graph_->NewCNode(node_list);
     return value_tuple_node;
+  }
+
+  std::pair<AnfNodePtr, AnfNodePtr> PackDictToNode(const ValueDictionaryPtr &dict) {
+    const auto &dict_values = dict->value();
+    std::vector<ValuePtr> key_list;
+    std::vector<ValuePtr> value_list;
+    key_list.reserve(dict_values.size());
+    for (const auto &item : dict_values) {
+      (void)key_list.emplace_back(item.first);
+      (void)value_list.emplace_back(item.second);
+    }
+    auto packed_key = PackDictKeyNode(key_list);
+    auto packed_value = PackDictValue(value_list);
+    return std::make_pair(packed_key, packed_value);
   }
 
   // dict(k0:v0, k1:v1, ...) --> PyExecute('dict(zip(keys, values))', ...)
   AnfNodePtr RebuildValueDict(const ValueNodePtr &value_node, const ValueDictionaryPtr &dict) {
-    const auto &keys_values = dict->value();
-
-    // Local parameters values.
-    // Pack the key tuple.
-    std::vector<ValuePtr> key_list;
-    key_list.reserve(keys_values.size());
-    for (const auto &key_value : keys_values) {
-      (void)key_list.emplace_back(key_value.first);
-    }
-    const auto key_tuple = std::make_shared<ValueTuple>(key_list);
-    auto key_tuple_node = NewValueNode(key_tuple);
-
-    // Pack the value tuple.
-    auto value_tuple_node = PackDictValue(dict);
+    auto [key_tuple_node, value_tuple_node] = PackDictToNode(dict);
 
     // Generate Make Dict PyExecute Node value
     auto make_key_tuple_node = ConstructInternalTupleKeysNode(root_graph_, key_tuple_node);
