@@ -736,6 +736,12 @@ STATUS AclPassImpl::PreQuantization(const FuncGraphPtr &func_graph) {
     MS_LOG(ERROR) << "run op fusion failed.";
     return RET_ERROR;
   }
+  lite::quant::InsertQuantNodeManager quant_manager;
+  if (quant_manager.InsertTransposeNodeForMatMul(func_graph) != lite::RET_OK) {
+    MS_LOG(ERROR) << "InsertTransposeNodeForMatMul failed.";
+    return lite::RET_ERROR;
+  }
+
   if (!lite::RunOptimizerPass(func_graph, {kInferShapePass})) {
     MS_LOG(ERROR) << "Infer shape pass failed.";
     return lite::RET_ERROR;

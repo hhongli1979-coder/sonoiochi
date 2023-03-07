@@ -29,6 +29,7 @@
 #include "tools/common/tensor_util.h"
 #include "tools/converter/quantizer/fse_decoder.h"
 #include "ops/fse_decode.h"
+#include "ops/op_name.h"
 #include "ir/dtype.h"
 
 namespace mindspore::lite::quant {
@@ -838,6 +839,62 @@ int InsertQuantNodeManager::InsertAscendDeQuantNode(const FuncGraphPtr &func_gra
     manager->SetEdge(node_user.first, node_user.second, quant_cast_cnode);
   }
   MS_LOG(INFO) << cnode->fullname_with_scope() << " Insert Ascend DeQuant Node.";
+  return RET_OK;
+}
+
+int InsertQuantNodeManager::InsertTransposeNodeForMatMul(const FuncGraphPtr &func_graph) {
+  auto cnodes = func_graph->GetOrderedCnodes();
+  for (auto &cnode : cnodes) {
+    if (opt::CheckPrimitiveType(cnode, prim::kPrimMatMulFusion)) {
+      auto prim_ptr = GetCNodePrimitive(cnode);
+      CHECK_NULL_RETURN(prim_ptr);
+
+      auto transpose_a = prim_ptr->GetAttr(mindspore::ops::kTransposeA);
+      auto transpose_b = prim_ptr->GetAttr(mindspore::ops::kTransposeB);
+
+      if (transpose_a != nullptr) {
+        MS_LOG(ERROR) << cnode->fullname_with_scope() << " transposeA is " << GetValue<bool>(transpose_a);
+      }
+      if (transpose_b != nullptr) {
+        MS_LOG(ERROR) << cnode->fullname_with_scope() << " transposeB is " << GetValue<bool>(transpose_b);
+      }
+      if (transpose_a != nullptr && GetValue<bool>(transpose_a)) {
+        MS_LOG(ERROR) << cnode->fullname_with_scope() << " transposeA is true.";
+        return RET_ERROR;
+      }
+      if (transpose_b != nullptr && GetValue<bool>(transpose_b)) {
+        MS_LOG(ERROR) << cnode->fullname_with_scope() << ":" << cnode->input(kWeightIndex + kPrimOffset)->type_name();
+        if (cnode->input(kWeightIndex + kPrimOffset)->isa<CNode>()) {
+          MS_LOG(ERROR) << cnode->fullname_with_scope() << " transpose_b is true.";
+          std::vector<int> perm;
+          ShapeVector shape;
+          auto ret = opt::FetchShapeFromAbstract(cnode->input(kWeightIndex + kPrimOffset)->abstract(), &shape);
+          if (ret != RET_OK) {
+            MS_LOG(ERROR) << "Fetch shape from abstract faield.";
+            return RET_OK;
+          }
+          if (shape.size() == 2) {
+            perm = {1, 0};
+          } else if (shape.size() == 3) {
+            perm = {0, 2, 1};
+          } else if (shape.size() == 4) {
+            perm = {0, 1, 3, 2};
+          } else {
+            MS_LOG(ERROR) << shape.size() << " is invalid.";
+            return RET_ERROR;
+          }
+          MS_LOG(ERROR) << perm;
+          auto transpose =
+            opt::GenTransposeNode(func_graph, cnode->input(kWeightIndex + kPrimOffset), perm,
+                                  cnode->input(kWeightIndex + kPrimOffset)->fullname_with_scope() + "-transpose-1");
+          auto manager = Manage(func_graph);
+          MS_ASSERT(manager != nullptr);
+          manager->SetEdge(cnode, kWeightIndex + kPrimOffset, transpose);
+          prim_ptr->set_attr(mindspore::ops::kTransposeB, MakeValue(false));
+        }
+      }
+    }
+  }
   return RET_OK;
 }
 }  // namespace mindspore::lite::quant

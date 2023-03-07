@@ -56,6 +56,8 @@ class InsertQuantNodeManager {
 
   int InsertAscendDeQuantNode(const FuncGraphPtr &func_graph, const CNodePtr &cnode);
 
+  int InsertTransposeNodeForMatMul(const FuncGraphPtr &func_graph);
+
  private:
   int InsertAscendQuantNode(const FuncGraphPtr &func_graph, const CNodePtr &cnode, size_t input_index);
 

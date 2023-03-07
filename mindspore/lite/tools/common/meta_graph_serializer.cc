@@ -240,7 +240,7 @@ int MetaGraphSerializer::Save(const schema::MetaGraphT &graph, const std::string
     tensors_size += tensor->data.size();
   }
 
-  auto save_together = (tensors_size < kModelSizeLimit && *size < kModelSizeLimit);
+  auto save_together = false;
   if (!meta_graph_serializer.Init(graph, save_together)) {
     MS_LOG(ERROR) << "Init MetaGraphSerializer failed";
     return RET_ERROR;

@@ -83,6 +83,21 @@ int DeQuantData(const int8_t *tensor_data, int64_t elements_num, std::vector<min
   return RET_OK;
 }
 
+template <typename T>
+void Transpose2Dim(const T *in_data, T *out_data, const int *strides, const int *perm, const int *output_shape) {
+  const int stride0 = strides[perm[0]];
+  const int stride1 = strides[perm[1]];
+  const int output0 = output_shape[0];
+  const int output1 = output_shape[1];
+  for (int i = 0; i < output0; ++i) {
+    int out_stride0_i = i * output1;
+    int stride0_i = i * 1 * stride0;
+    for (int j = 0; j < output1; ++j) {
+      out_data[out_stride0_i + j] = in_data[stride0_i + j * stride1];
+    }
+  }
+}
+
 std::string NodePrimitiveType(const CNodePtr &cnode);
 
 Status BuildModelByFuncGraph(const std::shared_ptr<mindspore::Model> &model, const FuncGraphPtr &func_graph,
@@ -115,5 +130,8 @@ int ConvertCNodeFp32ToFp16(const CNodePtr &cnode);
 int ConvertCNodeFp16ToFp32(const CNodePtr &cnode);
 
 int MarkOriginDataType(const FuncGraphPtr &func_graph);
+
+int DumpGraph(const FuncGraphPtr &func_graph, const std::shared_ptr<ConverterPara> &param,
+              const std::string &save_path);
 }  // namespace mindspore::lite::quant
 #endif  // MINDSPORE_LITE_TOOLS_CONVERTER_QUANTIZER_QUANTIZE_UTIL_H_

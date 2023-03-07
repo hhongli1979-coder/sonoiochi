@@ -105,17 +105,21 @@ bool QuantStrategy::CheckAscend(const FuncGraphManagerPtr &manager, const CNodeP
   }
 
   if (opt::CheckPrimitiveType(cnode, prim::kPrimMatMulFusion)) {
-    auto input = cnode->input(kWeightIndex + kPrimOffset);
+    auto node_map = manager->node_users();
+    //    if (node_map[cnode].size() > 1) {
+    //      MS_LOG(ERROR) << cnode->fullname_with_scope() << " users is " << node_map[cnode].size();
+    //      return false;
+    //    }
+    auto weight = cnode->input(kWeightIndex + kPrimOffset);
     // activation
-    if (input->isa<CNode>()) {
+    if (weight->isa<CNode>()) {
       MS_LOG(ERROR) << cnode->fullname_with_scope() << " both activation.";
-      return false;
+      return true;
     } else {
       // shared weight
-      auto node_map = manager->node_users();
-      auto node_user = node_map[input];
+      auto node_user = node_map[weight];
       if (node_user.size() > 1) {
-        MS_LOG(ERROR) << input->fullname_with_scope() << " is shared.";
+        MS_LOG(ERROR) << weight->fullname_with_scope() << " is shared.";
         return false;
       }
     }
