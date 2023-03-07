@@ -987,18 +987,6 @@ bool SupportInlinePartial(const AnfNodePtr &input0) {
   return false;
 }
 
-bool HasAbstractFunction(const AbstractBasePtr &abs) {
-  if (abs->isa<abstract::AbstractSequence>() && !abs->isa<abstract::AbstractSparseTensor>()) {
-    auto abs_seq = abs->cast<abstract::AbstractSequencePtr>();
-    if (abs_seq->dynamic_len()) {
-      return HasAbstractFunction(abs_seq->dynamic_len_element_abs());
-    }
-    return std::any_of(abs_seq->elements().cbegin(), abs_seq->elements().cend(), HasAbstractFunction);
-  }
-  // if abs it not AbstractSequence.
-  return abs->isa<abstract::AbstractFunction>();
-}
-
 bool HasIncorporateCall(const std::vector<AnfNodePtr> &all_nodes) {
   for (const auto &node : all_nodes) {
     if (node == nullptr || !node->isa<CNode>()) {
