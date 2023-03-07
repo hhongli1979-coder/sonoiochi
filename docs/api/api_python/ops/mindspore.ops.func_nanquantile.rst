@@ -26,8 +26,8 @@ mindspore.ops.nanquantile
     异常：
         - **TypeError** - `x` 不是Tensor。
         - **TypeError** - `q` 不是Tensor或float类型。
-        - **TypeError** - `x` 的数据类型float32或float64。
-        - **TypeError** - `q` 的数据类型float32或float64。
+        - **TypeError** - `x` 的数据类型不是float32或float64类型。
+        - **TypeError** - `q` 的数据类型不是float32或float64类型。
         - **TypeError** - `x` 和 `q` 的数据类型不一致。
         - **ValueError** - `q` 的值不在[0, 1]范围内。
         - **ValueError** - `axis` 的值不在有效范围内。
