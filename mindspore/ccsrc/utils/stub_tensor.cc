@@ -18,6 +18,7 @@
 #include "utils/ms_exception.h"
 #include "include/common/utils/convert_utils_py.h"
 #include "include/common/utils/stub_tensor.h"
+#include "pybind_api/gil_scoped_long_running.h"
 
 namespace mindspore {
 namespace stub {
@@ -69,30 +70,6 @@ py::object MakeOutput(StubNodePtr node) {
     return out;
   }
 }
-
-class StubException : public ExceptionListener {
- public:
-  StubException() {
-    MsException::Instance().SetExceptionListener(this);
-    MsException::Instance().CheckException();
-  }
-  ~StubException() = default;
-
-  void Finalize() {
-    MsException::Instance().SetExceptionListener(nullptr);
-    MsException::Instance().CheckException();
-  }
-  bool HasException() const { return has_exception_; }
-
-  void OnException() override {
-    has_exception_ = true;
-    std::unique_lock<std::mutex> lock(stub_mutex_);
-    stub_cond_var_.notify_all();
-  }
-
- private:
-  bool has_exception_{false};
-};
 }  // namespace
 
 bool StubNode::SetAbstract(const AbstractBasePtr &abs) {
@@ -112,35 +89,41 @@ void StubNode::SetValue(const ValuePtr &val) {
   }
 }
 
+void StubNode::SetException(const std::exception_ptr &e_ptr) { e_ptr_ = e_ptr; }
+
 AbstractBasePtr StubNode::WaitAbstract() {
+  GilReleaseWithCheck gil_release;
   if (abstract_.get() == nullptr) {
     auto top = top_node_;
     if (top) {
       top->WaitAbstract();
     } else {
-      StubException e;
       wait_flag_.store(true);
       std::unique_lock<std::mutex> lock(stub_mutex_);
-      stub_cond_var_.wait(lock, [this, &e] { return abstract_.get() != nullptr || e.HasException(); });
+      stub_cond_var_.wait(lock, [this] { return abstract_.get() != nullptr || e_ptr_ != nullptr; });
+      if (e_ptr_ != nullptr) {
+        abstract_ = std::make_shared<abstract::AbstractTensor>(std::make_shared<tensor::Tensor>(1));
+      }
       wait_flag_.store(false);
-      e.Finalize();
     }
   }
   return abstract_;
 }
 
 ValuePtr StubNode::WaitValue() {
+  GilReleaseWithCheck gil_release;
   if (value_.get() == nullptr) {
     auto top = top_node_;
     if (top) {
       top->WaitValue();
     } else {
-      StubException e;
       wait_flag_.store(true);
       std::unique_lock<std::mutex> lock(stub_mutex_);
-      stub_cond_var_.wait(lock, [this, &e] { return value_.get() != nullptr || e.HasException(); });
+      stub_cond_var_.wait(lock, [this] { return value_.get() != nullptr || e_ptr_ != nullptr; });
+      if (e_ptr_ != nullptr) {
+        value_ = std::make_shared<tensor::Tensor>(1);
+      }
       wait_flag_.store(false);
-      e.Finalize();
     }
   }
   return value_;
@@ -230,6 +213,14 @@ void SequenceNode::SetValue(const ValuePtr &val) {
     elements_[i]->SetTopNode(nullptr);
   }
   StubNode::SetValue(val);
+}
+
+void SequenceNode::SetException(const std::exception_ptr &e_ptr) {
+  e_ptr_ = e_ptr;
+  for (auto &element : elements_) {
+    element->SetException(e_ptr);
+    // TODO(PyTrace): Check if need to SetTopNode(nullptr).
+  }
 }
 
 std::pair<py::object, StubNodePtr> MakeTopNode(const TypePtr &type) {
