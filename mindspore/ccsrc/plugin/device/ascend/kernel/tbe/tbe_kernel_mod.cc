@@ -188,7 +188,7 @@ AddressPtr TbeKernelMod::GetOverflowAddress() {
     auto overflow_memory_ptr = device::ascend::AscendMemAdapter::GetInstance().MallocOverflowMem();
     MS_EXCEPTION_IF_NULL(overflow_memory_ptr);
     overflow_address_ptr = std::make_shared<kernel::Address>();
-    overflow_address_ptr->addr = overflow_memory_ptr;
+    overflow_address_ptr->addr = reinterpret_cast<void *>(overflow_memory_ptr);
     overflow_address_ptr->size = size;
   }
   return overflow_address_ptr;

@@ -253,7 +253,7 @@ AddressPtr HcclKernel::GetHcclOverflowAddress() {
   constexpr size_t size = 32;
   auto overflow_mem_ptr = device::ascend::AscendMemAdapter::GetInstance().MallocOverflowMem();
   MS_EXCEPTION_IF_NULL(overflow_mem_ptr);
-  hccl_overflow_address_ptr->addr = overflow_mem_ptr;
+  hccl_overflow_address_ptr->addr = reinterpret_cast<void *>(overflow_mem_ptr);
   hccl_overflow_address_ptr->size = size;
   return hccl_overflow_address_ptr;
 }
@@ -319,8 +319,6 @@ std::vector<TaskInfoPtr> HcclKernel::GenTask(const std::vector<AddressPtr> &inpu
     MS_EXCEPTION_IF_NULL(hccl_overflow_address_ptr);
     global_workspace_addr.push_back(hccl_overflow_address_ptr->addr);
     MS_LOG(DEBUG) << "Assign overflow memory for node " << anf_node->fullname_with_scope() << ", addr is "
-                  << hccl_overflow_address_ptr->addr;
-    MS_LOG(ERROR) << "Assign overflow memory for node " << anf_node->fullname_with_scope() << ", addr is "
                   << hccl_overflow_address_ptr->addr;
 
     HcclTaskInfoPtr hcclTaskInfo =

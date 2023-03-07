@@ -247,7 +247,7 @@ bool AscendGraphExecutor::RunGraph(const FuncGraphPtr &graph, const std::vector<
   PROF_END(launch_graph);
 
   device::ascend::AscendStreamMng::GetInstance().SyncAllStreams();
-  auto overflow_address_ptr = GetOverflowAddress();
+  auto overflow_address_ptr = GetOverflowAddress(graph->get_return());
   if (overflow_address_ptr != nullptr) {
     auto overflow_host_tmp_after = std::vector<int32_t>(((overflow_address_ptr->size) / 4 + 1));
     auto ret_rt_memcy = aclrtMemcpy(overflow_host_tmp_after.data(), overflow_address_ptr->size,
@@ -272,7 +272,7 @@ bool AscendGraphExecutor::RunGraph(const FuncGraphPtr &graph, const std::vector<
   return ret;
 }
 
-AddressPtr AscendGraphExecutor::GetOverflowAddress() {
+AddressPtr AscendGraphExecutor::GetOverflowAddress(const CNodePtr &kernel) {
   AddressPtr hccl_overflow_address_ptr = std::make_shared<kernel::Address>();
   constexpr size_t size = 32;
   auto overflow_mem_ptr = device::ascend::AscendMemAdapter::GetInstance().MallocOverflowMem();
