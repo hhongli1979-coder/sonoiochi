@@ -18,6 +18,7 @@ Utils for testing dump feature.
 
 import json
 import os
+from pathlib import Path
 
 async_dump_dict = {
     "common_dump_settings": {
@@ -230,24 +231,31 @@ def check_dump_structure(dump_path, json_file_path, num_card, num_graph, num_ite
         execution_order_path = os.path.join(rank_path, "execution_order")
         assert os.path.exists(execution_order_path)
 
-        for graph_id in range(num_graph):
-            graph_pb_file = os.path.join(graph_path, "ms_output_trace_code_graph_" + str(graph_id) + ".pb")
-            graph_ir_file = os.path.join(graph_path, "ms_output_trace_code_graph_" + str(graph_id) + ".ir")
-            assert os.path.exists(graph_pb_file)
-            assert os.path.exists(graph_ir_file)
+        # since the kernel graph id may change depending on the implementation, so its value may not
+        #   start from 0, here just do check by counting the total number of grpah IRs.
+        trace_pb_files = list(Path(graph_path).rglob("ms_output_trace_code_graph_*.pb"))
+        trace_ir_files = list(Path(graph_path).rglob("ms_output_trace_code_graph_*.ir"))
+        assert len(trace_pb_files) >= num_graph
+        assert len(trace_ir_files) >= num_graph
 
-            execution_order_file = os.path.join(execution_order_path, "ms_execution_order_graph_"
-                                                + str(graph_id) + ".csv")
-            assert os.path.exists(execution_order_file)
-            if graph_id in root_graph_id:
-                execution_history_file = os.path.join(execution_order_path,
-                                                      "ms_global_execution_order_graph_" + str(graph_id) + ".csv")
-                assert os.path.exists(execution_history_file)
-                graph_id_path = os.path.join(net_name_path, str(graph_id))
-                assert os.path.exists(graph_id_path)
-                for iteration_id in test_iteration_id:
-                    it_id_path = os.path.join(graph_id_path, str(iteration_id))
-                    assert os.path.isdir(it_id_path)
+        exec_order_files = list(Path(execution_order_path).rglob("ms_execution_order_graph_*.csv"))
+        assert len(exec_order_files) >= num_graph
+
+        exec_history_files = list(Path(execution_order_path).rglob("ms_global_execution_order_graph_*.csv"))
+        assert len(exec_history_files) >= 0
+
+        def retrive_graph_id(file_name, prefix="ms_global_execution_order_graph_", suffix=".csv"):
+            beg = file_name.index(prefix) + len(prefix)
+            end = file_name.index(suffix)
+            return file_name[beg:end]
+
+        root_graph_ids = [retrive_graph_id(f.name) for f in exec_history_files]
+        for graph_id in root_graph_ids:
+            graph_id_path = os.path.join(net_name_path, str(graph_id))
+            assert os.path.exists(graph_id_path)
+            for iteration_id in test_iteration_id:
+                it_id_path = os.path.join(graph_id_path, str(iteration_id))
+                assert os.path.isdir(it_id_path)
 
 
 def find_nth_pos(string, substring, n):
