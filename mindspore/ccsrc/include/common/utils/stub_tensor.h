@@ -90,7 +90,8 @@ class SequenceNode : public StubNode {
   std::vector<StubNodePtr> elements_;
 };
 
-COMMON_EXPORT std::pair<py::object, StubNodePtr> MakeTopNode(const TypePtr &type);
+COMMON_EXPORT py::object MakeOutput(const StubNodePtr &node);
+COMMON_EXPORT StubNodePtr MakeTopNode(const TypePtr &type);
 COMMON_EXPORT void RegStubNodes(const py::module *m);
 }  // namespace stub
 }  // namespace mindspore

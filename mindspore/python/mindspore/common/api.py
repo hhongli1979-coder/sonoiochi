@@ -1026,7 +1026,7 @@ class _PyNativeExecutor:
         if BROADCAST_PHASE not in phase and _get_parameter_broadcast():
             _parameter_broadcast(obj)
 
-    def real_run_op(self, *args):
+    def run_op(self, *args):
         """
         Run single op.
 
@@ -1036,20 +1036,7 @@ class _PyNativeExecutor:
         Return:
             Tensor, result of run op.
         """
-        return self._executor.real_run_op(*args)
-
-    def run_op_async(self, prim, args):
-        """
-        Run single op async.
-
-        Args:
-            prim (Primitive): Op primitive
-            args (tuple): input arguments.
-
-        Return:
-            StubNode, result of run op.
-        """
-        return self._executor.run_op_async(prim, args)
+        return self._executor.run_op(*args)
 
     def new_graph(self, obj, *args, **kwargs):
         """

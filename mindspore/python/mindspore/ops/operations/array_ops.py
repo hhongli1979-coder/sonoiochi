@@ -1740,7 +1740,7 @@ class TupleToArray(PrimitiveWithInfer):
             args.append(tuple(x))
         else:
             args.append(x)
-        return _run_op(self, self.name, args)
+        return _run_op(self, args)
 
 
 class ScalarToTensor(PrimitiveWithInfer):
@@ -1976,7 +1976,7 @@ class ArgminV2(Primitive):
 
     def __call__(self, x, axis=-1):
         args = [x, axis]
-        output = _run_op(self, self.name, args)
+        output = _run_op(self, args)
         return output
 
 

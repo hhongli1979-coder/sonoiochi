@@ -314,7 +314,7 @@ class Primitive(Primitive_):
                 arg.init_data()
         if should_elim:
             return output
-        return _run_op(self, self.name, args)
+        return _run_op(self, args)
 
     def __getstate__(self):
         return self.__dict__
@@ -877,18 +877,18 @@ def _primexpr(fn=None, get_instance=True, name=None, reuse_result=True):
 _RUN_OP_ASYNC = True
 
 
-def _run_op(obj, op_name, args):
+def _run_op(obj, args):
     """Single op execution function supported by ge in PyNative mode."""
     if _RUN_OP_ASYNC:
-        stub = _pynative_executor.run_op_async(obj, args)
+        stub = _pynative_executor.run_op(obj, args)
         return _convert_stub(stub)
-    return _run_op_sync(obj, op_name, args)
+    return _run_op_sync(obj, args)
 
 
 @_wrap_func
-def _run_op_sync(obj, op_name, args):
+def _run_op_sync(obj, args):
     """Single op execution function in synchronous mode."""
-    output = _pynative_executor.real_run_op(obj, op_name, args)
+    output = _pynative_executor.run_op(obj, args)
     return output
 
 

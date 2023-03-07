@@ -505,7 +505,7 @@ class _Reduce(PrimitiveWithCheck):
 
     def __call__(self, x, axis=()):
         args = [x, axis]
-        output = _run_op(self, self.name, args)
+        output = _run_op(self, args)
         return output
 
     def infer_value(self, input_x, axis):
@@ -828,7 +828,7 @@ class ReduceSum(PrimitiveWithCheck):
 
     def __call__(self, x, axis=()):
         args = [x, axis]
-        output = _run_op(self, self.name, args)
+        output = _run_op(self, args)
         return output
 
     def infer_value(self, input_x, axis):
@@ -1859,7 +1859,7 @@ class InplaceUpdateV2(Primitive):
 
     def __call__(self, x, indices, v):
         args = [x, indices, v]
-        output = _run_op(self, self.name, args)
+        output = _run_op(self, args)
         return output
 
 

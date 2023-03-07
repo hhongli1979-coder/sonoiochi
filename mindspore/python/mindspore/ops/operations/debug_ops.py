@@ -534,11 +534,11 @@ class Assert(PrimitiveWithInfer):
         Traceback (most recent call last):
           File "<stdin>", line 1, in <module>
           File "mindspore/ops/primitive.py", line 294, in __call__
-            return _run_op(self, self.name, args)
+            return _run_op(self, args)
           File "mindspore/common/api.py", line 99, in wrapper
             results = fn(*arg, **kwargs)
           File "mindspore/ops/primitive.py", line 743, in _run_op
-            output = real_run_op(obj, op_name, args)
+            output = real_run_op(obj, args)
         RuntimeError: assert failed
     """
 

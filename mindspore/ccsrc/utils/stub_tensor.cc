@@ -51,25 +51,6 @@ StubNodePtr MakeStubNode(const TypePtr &type) {
   return nullptr;
 }
 
-py::object MakeOutput(StubNodePtr node) {
-  if (node->isa<TensorNode>()) {
-    auto tensor = node->cast<std::shared_ptr<TensorNode>>();
-    return py::cast(tensor);
-  } else {
-    auto seq = node->cast<std::shared_ptr<SequenceNode>>();
-    MS_EXCEPTION_IF_NULL(seq);
-    auto &elements = seq->Elements();
-    if (elements.empty()) {
-      return py::cast(seq);
-    }
-    py::tuple out(elements.size());
-    for (size_t i = 0; i < elements.size(); ++i) {
-      out[i] = MakeOutput(elements[i]);
-    }
-    return out;
-  }
-}
-
 class StubException : public ExceptionListener {
  public:
   StubException() {
@@ -94,6 +75,26 @@ class StubException : public ExceptionListener {
   bool has_exception_{false};
 };
 }  // namespace
+
+py::object MakeOutput(const StubNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(node);
+  if (node->isa<TensorNode>()) {
+    auto tensor = node->cast<std::shared_ptr<TensorNode>>();
+    return py::cast(tensor);
+  } else {
+    auto seq = node->cast<std::shared_ptr<SequenceNode>>();
+    MS_EXCEPTION_IF_NULL(seq);
+    auto &elements = seq->Elements();
+    if (elements.empty()) {
+      return py::cast(seq);
+    }
+    py::tuple out(elements.size());
+    for (size_t i = 0; i < elements.size(); ++i) {
+      out[i] = MakeOutput(elements[i]);
+    }
+    return out;
+  }
+}
 
 bool StubNode::SetAbstract(const AbstractBasePtr &abs) {
   abstract_ = abs;
@@ -232,11 +233,7 @@ void SequenceNode::SetValue(const ValuePtr &val) {
   StubNode::SetValue(val);
 }
 
-std::pair<py::object, StubNodePtr> MakeTopNode(const TypePtr &type) {
-  auto top = MakeStubNode(type);
-  auto ret = MakeOutput(top);
-  return std::make_pair(ret, top);
-}
+StubNodePtr MakeTopNode(const TypePtr &type) { return MakeStubNode(type); }
 
 void RegStubNodes(const py::module *m) {
   (void)py::class_<StubNode, std::shared_ptr<StubNode>>(*m, "StubNode");

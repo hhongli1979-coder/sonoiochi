@@ -16,20 +16,17 @@
 
 #include "pipeline/pynative/pynative_execute.h"
 #include "pipeline/pynative/pynative_utils.h"
-#include "pipeline/pynative/predict_out_type_map.h"
 #include "pipeline/jit/debug/trace.h"
-#include "pybind_api/pybind_patch.h"
 #include "include/common/utils/config_manager.h"
 #include "include/common/pybind_api/api_register.h"
 #include "frontend/optimizer/ad/grad.h"
 #include "pipeline/jit/pass.h"
 #include "runtime/pynative/op_executor.h"
 #include "runtime/pynative/op_compiler.h"
-#include "pipeline/jit/parse/data_converter.h"
 #include "ir/cell.h"
 #include "abstract/utils.h"
-#include "include/common/utils/stub_tensor.h"
 #include "include/common/utils/python_utils.h"
+#include "include/common/utils/stub_tensor.h"
 
 namespace mindspore::pynative {
 std::shared_ptr<PyNativeExecutor> PyNativeExecutor::executor_ = nullptr;
@@ -38,7 +35,6 @@ GradExecutorPtr PyNativeExecutor::grad_executor_ = nullptr;
 std::mutex PyNativeExecutor::instance_lock_;
 
 namespace {
-enum class AsyncRunOpArgsEnum : size_t { PY_PRIM = 0, PY_INPUTS, PY_ARGS_NUM };
 template <typename T, typename... Args>
 T PyNativeExecutorTry(const std::function<T(const Args &...)> &method, const Args &... args) {
   const auto &inst = PyNativeExecutor::GetInstance();
@@ -66,62 +62,14 @@ T PyNativeExecutorTry(const std::function<T(const Args &...)> &method, const Arg
     return res;
   }
 }
-
-TypePtr PredictOutTypeByName(const std::string &op_name) {
-  static PredictOutTypeMap ops_map;
-  const auto iter = ops_map.find(op_name);
-  if (iter != ops_map.end()) {
-    return iter->second;
-  }
-  static auto operator_fns = ops::OperatorRegister::GetInstance().GetOperatorMap();
-  if (operator_fns.find(op_name) == operator_fns.end()) {
-    return ops_map[op_name] = kAnyType;
-  }
-  const auto pre_iter = out_type_prediction.find(op_name);
-  auto type = pre_iter == out_type_prediction.end() ? kTensorType : pre_iter->second;
-  return ops_map[op_name] = type;
-}
 }  // namespace
 
-py::object PyNativeExecutor::RunOpAsync(const py::args &args) const {
-  if (args.size() != static_cast<size_t>(AsyncRunOpArgsEnum::PY_ARGS_NUM)) {
-    MS_LOG(EXCEPTION) << "Two args are needed by RunOp";
-  }
-  auto prim = args[static_cast<size_t>(AsyncRunOpArgsEnum::PY_PRIM)];
-  auto input_args = args[static_cast<size_t>(AsyncRunOpArgsEnum::PY_INPUTS)];
-  const auto &adapter = prim.cast<PrimitivePyAdapterPtr>();
-  auto run_args = py::make_tuple(prim, adapter->name(), input_args);
-  FrontendOpRunInfoPtr op_run_info = forward_executor()->GenerateOpRunInfo(run_args);
-  PyNativeExecutorTry(forward_executor()->RunOpS, op_run_info);
-  // 1. get top_type from Primitive::PredictOutputType
-  auto top_type = PredictOutTypeByName(adapter->name());
-  // 2. if predict failed(kAnyType), return after infer(half-asynchronous) or run(synchronous mode)
-  if (top_type == kAnyType) {
-    return PyNativeAlgo::DataConvert::ValueToPyObj(op_run_info->out_value);
-  }
-  // 3. create top stub node
-  auto node = stub::MakeTopNode(top_type);
-  // 4. set abstract and value in asynchronous thread after infer and run
-  stub::StubNodePtr stub = node.second;
-  const auto &abs = op_run_info->base_op_run_info.abstract;
-  bool success = stub->SetAbstract(abs);
-  if (!success) {
-    MS_EXCEPTION(TypeError) << "The predict type and infer type is not match, predict type is " << top_type
-                            << ", infer type is " << abs->BuildType() << ", the name of operator is ["
-                            << adapter->name()
-                            << "]. Please modify or add predict type of operator in predict_out_type_map.h.";
-  }
-  stub->SetValue(op_run_info->out_value);
-  // 5. return stub node
-  return node.first;
-}
-
-py::object PyNativeExecutor::RealRunOp(const py::args &args) const {
+py::object PyNativeExecutor::RunOp(const py::args &args) const {
   FrontendOpRunInfoPtr op_run_info = forward_executor()->GenerateOpRunInfo(args);
   PyNativeExecutorTry(forward_executor()->RunOpS, op_run_info);
-  if (PyGILState_Check() == 0) {
-    py::gil_scoped_acquire acquire;
-    return PyNativeAlgo::DataConvert::ValueToPyObj(op_run_info->out_value);
+  py::gil_scoped_acquire acquire;
+  if (op_run_info->run_stub_tensor) {
+    return stub::MakeOutput(op_run_info->out_value->cast<stub::StubNodePtr>());
   } else {
     return PyNativeAlgo::DataConvert::ValueToPyObj(op_run_info->out_value);
   }
@@ -276,8 +224,7 @@ void RegPyNativeExecutor(const py::module *m) {
          py::arg("kernel_build_server_dir") = py::str(""), "set kernel build server directory path.")
     .def("set_ms_function_compile_status", &PyNativeExecutor::SetMsFunctionCompileStatus,
          "set ms_funciton compile status.")
-    .def("real_run_op", &PyNativeExecutor::RealRunOp, "Run op pynatively.")
-    .def("run_op_async", &PyNativeExecutor::RunOpAsync, "run op asynchronously")
+    .def("run_op", &PyNativeExecutor::RunOp, "Run op pynatively.")
     .def("constant_folding", &PyNativeExecutor::CallConstantFolding, "Call Constant Folding Primitive");
 }
 }  // namespace mindspore::pynative

@@ -19,6 +19,7 @@
 #include <utility>
 #include <algorithm>
 #include "pipeline/pynative/pynative_utils.h"
+#include "ops/primitive_c.h"
 
 namespace mindspore {
 namespace pynative {
@@ -84,11 +85,34 @@ ValuePtr ScalarToDstDtypeValue(const ValuePtr &src_value, const TypeId &dst_type
     return nullptr;
   }
 }
+
+PrimitivePtr GetPrimCOp(const std::string &op_name, const mindspore::HashMap<std::string, ValuePtr> &attrs) {
+  const auto &op_primc_fns = ops::OpPrimCRegister::GetInstance().GetPrimCMap();
+  const auto iter = op_primc_fns.find(op_name);
+  PrimitivePtr primc = nullptr;
+  if (iter == op_primc_fns.end()) {
+    primc = std::make_shared<ops::PrimitiveC>(op_name);
+    primc->SetAttrs(attrs);
+  } else {
+    primc = iter->second();
+    if (!attrs.empty()) {
+      for (auto &[k, v] : attrs) {
+        primc->set_attr(k, v);
+      }
+    }
+  }
+  return primc;
+}
 }  // namespace
 const char kOpsFunctionModelName[] = "mindspore.ops.functional";
 
 void CastOperation::DoCast(const FrontendOpRunInfoPtr &op_run_info) {
   if (cast_prim_ == nullptr) {
+    // ToDo(zjun): If cast infer is ready, will use GetPrimCOp
+    if (op_run_info != nullptr) {
+      GetPrimCOp("case", mindspore::HashMap<std::string, ValuePtr>{});
+    }
+    py::gil_scoped_acquire acquire;
     const auto &cast_prim = python_adapter::GetPyFn(kOpsFunctionModelName, "cast");
     const auto &adapter = cast_prim.cast<PrimitivePyAdapterPtr>();
     MS_EXCEPTION_IF_NULL(adapter);
@@ -266,6 +290,7 @@ ValuePtr CastOperation::DoAutoCast(const FrontendOpRunInfoPtr &op_run_info, cons
   constexpr auto input_size = 2;
   const auto &cast_run_info = std::make_shared<FrontendOpRunInfo>();
   cast_run_info->grad_flag = op_run_info->grad_flag;
+  cast_run_info->run_in_vm = op_run_info->run_in_vm;
   MS_EXCEPTION_IF_NULL(cast_prim_);
   cast_run_info->op_prim = cast_prim_;
   cast_run_info->base_op_run_info.op_name = prim::kPrimCast->name();
@@ -277,7 +302,7 @@ ValuePtr CastOperation::DoAutoCast(const FrontendOpRunInfoPtr &op_run_info, cons
   (void)cast_run_info->input_value.emplace_back(v);
   (void)cast_run_info->input_value.emplace_back(GetDstType(type_id));
   cast_run_info->input_size = input_size;
-  PyNativeAlgo::Common::GetPyNativeExecutor()->forward_executor()->RunOpForward(cast_run_info);
+  PyNativeAlgo::Common::GetPyNativeExecutor()->forward_executor()->RunOp(cast_run_info);
   return cast_run_info->out_value;
 }
 
