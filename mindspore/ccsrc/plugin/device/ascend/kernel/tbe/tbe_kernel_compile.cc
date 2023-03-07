@@ -298,8 +298,7 @@ void TbeKernelCompileManager::ParseTargetJobStatus(const nlohmann::json &json, T
 std::string TbeKernelCompileManager::ParseOpPattern(const std::string &json_str) const {
   nlohmann::json result;
   if (!ParseJson(json_str, &result)) {
-    MS_LOG(WARNING) << "Parse op pattern json error. Origin result: " << json_str;
-    return kernel::kPatternOpaque;
+    MS_LOG(EXCEPTION) << "Parse op pattern json error. Origin result: " << json_str;
   }
   return GetJsonValue<std::string>(result, "pattern");
 }
