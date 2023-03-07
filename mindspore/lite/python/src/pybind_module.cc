@@ -24,6 +24,7 @@ void ConverterPyBind(const py::module &m);
 void ModelPyBind(const py::module &m);
 void ModelParallelRunnerPyBind(const py::module &m);
 void TensorPyBind(const py::module &m);
+void InferRunnerPyBind(const py::module &m);
 MSTensor create_tensor();
 
 PYBIND11_MODULE(_c_lite_wrapper, m) {
@@ -35,6 +36,7 @@ PYBIND11_MODULE(_c_lite_wrapper, m) {
   ModelPyBind(m);
   ModelParallelRunnerPyBind(m);
   TensorPyBind(m);
+  InferRunnerPyBind(m);
   m.def("create_tensor", &create_tensor);
 }
 }  // namespace mindspore::lite
