@@ -3745,7 +3745,7 @@ class Quantile(Primitive):
         ``GPU`` ``CPU``
 
     Examples:
-        >>> quantile = ops.Quantile()
+        >>> quantile = ops.operations.math_ops.Quantile()
         >>> input = Tensor(np.array([0.0700, -0.5446,  0.9214]), mindspore.float32)
         >>> q = Tensor(np.array([0, 0.5, 1]), mindspore.float32)
         >>> output = quantile(input, q)
