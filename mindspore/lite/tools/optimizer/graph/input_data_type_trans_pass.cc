@@ -39,8 +39,8 @@ STATUS InputDTypeTransPass::HandleGraphInput(const FuncGraphPtr &graph) {
   for (const auto &input : graph_inputs) {
     TypeId input_data_type;
     if (GetDataTypeFromAnfNode(input, &input_data_type) != RET_OK) {
-      MS_LOG(ERROR) << "get input node data type failed." << input->fullname_with_scope();
-      return RET_ERROR;
+      MS_LOG(WARNING) << "get input node data type failed." << input->fullname_with_scope();
+      continue;
     }
     if (input_data_type == static_cast<TypeId>(src_input_data_type_)) {
       auto input_node = input->cast<ParameterPtr>();
