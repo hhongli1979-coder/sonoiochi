@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2021-2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -19,13 +19,15 @@
 #include <nlohmann/json.hpp>
 #include "ir/dtype.h"
 namespace mindspore {
-bool ParseJson(const std::string &str, nlohmann::json *des_json) {
+bool ParseJson(const std::string &str, nlohmann::json *des_json, const bool quiet) {
   try {
     (*des_json) = nlohmann::json::parse(str);
     return true;
   } catch (nlohmann::json::parse_error &e) {
-    MS_LOG(ERROR) << "Json Parse Error, string info: " << str;
-    MS_LOG(ERROR) << "Json Parse Error, error info: " << e.what();
+    if (!quiet) {
+      MS_LOG(ERROR) << "Json Parse Error, string info: " << str;
+      MS_LOG(ERROR) << "Json Parse Error, error info: " << e.what();
+    }
     return false;
   }
 }

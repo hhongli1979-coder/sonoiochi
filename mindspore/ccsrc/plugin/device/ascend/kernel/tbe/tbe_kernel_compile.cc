@@ -1,5 +1,5 @@
 /**
- * Copyright 2021-2022 Huawei Technologies Co., Ltd
+ * Copyright 2021-2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -296,10 +296,10 @@ void TbeKernelCompileManager::ParseTargetJobStatus(const nlohmann::json &json, T
 }
 
 std::string TbeKernelCompileManager::ParseOpPattern(const std::string &json_str) const {
+  // op_pattern field can be a json or a pattern
   nlohmann::json result;
-  if (!ParseJson(json_str, &result)) {
-    MS_LOG(WARNING) << "Parse op pattern json error. Origin result: " << json_str;
-    return kernel::kPatternOpaque;
+  if (!ParseJson(json_str, &result, true)) {
+    return json_str;
   }
   return GetJsonValue<std::string>(result, "pattern");
 }
