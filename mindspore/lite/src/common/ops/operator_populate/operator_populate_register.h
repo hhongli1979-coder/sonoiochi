@@ -28,6 +28,9 @@
 #include "src/common/utils.h"
 #include "src/common/log_util.h"
 #include "ops/base_operator.h"
+#include "mindspore/core/ir/primitive.h"
+#include "ops/primitive_c.h"
+#include "ops/op_name.h"
 
 namespace mindspore {
 namespace lite {
@@ -79,7 +82,35 @@ class Registry {
   ~Registry() = default;
 };
 
+template <typename T>
+OpParameter *PopulateOpParameter(const BaseOperatorPtr &base_operator) {
+  MS_CHECK_TRUE_RET(base_operator != nullptr, nullptr);
+  auto op_parameter_ptr = reinterpret_cast<OpParameter *>(malloc(sizeof(T)));
+  if (op_parameter_ptr == nullptr) {
+    MS_LOG(ERROR) << "Make OpParameter ptr failed";
+    return nullptr;
+  }
+  memset(op_parameter_ptr, 0, sizeof(T));
+  auto name = base_operator->name();
+  auto iter = kOpNameWithPrimitiveType.find(name);
+  if (iter == kOpNameWithPrimitiveType.end()) {
+    MS_LOG(ERROR) << "Can not find ParameterPtrGen : " << name;
+    free(op_parameter_ptr);
+    return nullptr;
+  }
+  op_parameter_ptr->type_ = iter->second;
+  return reinterpret_cast<OpParameter *>(op_parameter_ptr);
+}
+
 #define REG_OPERATOR_POPULATE(name, creator) static Registry g_##name(name, creator);
+
+#define REG_OP_BASE_POPULATE(op)   \
+  using mindspore::ops::kName##op; \
+  REG_OPERATOR_POPULATE(kName##op, PopulateOpParameter<OpParameter>)
+
+#define REG_OP_DEFAULT_POPULATE(op) \
+  using mindspore::ops::kName##op;  \
+  REG_OPERATOR_POPULATE(kName##op, PopulateOpParameter<op##Parameter>)
 }  // namespace lite
 }  // namespace mindspore
 #endif  // MINDSPORE_LITE_SRC_COMMON_OPS_OPERATOR_POPULATE_H_

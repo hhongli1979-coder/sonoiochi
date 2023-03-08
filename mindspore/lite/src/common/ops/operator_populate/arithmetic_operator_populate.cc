@@ -66,6 +66,7 @@ ArithmeticParameter *PopulateArithmeticCommonOpPara(const BaseOperatorPtr &base_
   auto iter = kOpNameWithPrimitiveType.find(name);
   if (iter == kOpNameWithPrimitiveType.end()) {
     MS_LOG(ERROR) << "Can not find ParameterPtrGen : " << name;
+    free(param);
     return nullptr;
   }
 
