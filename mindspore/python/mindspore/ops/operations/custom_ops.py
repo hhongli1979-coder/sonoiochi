@@ -111,11 +111,20 @@ def _compile_aot(file):
                 release_idx = output.index("release") + 1
                 release = output[release_idx].split(".")
                 version_major = release[0]
+                version_idx = release_idx + 1
+                version = output[version_idx].split(".")
+                version_middle = version[1] if len(version) > 1 else 0
+                version_minor = version[2] if len(version) > 2 else 0
 
-                return int(version_major)
+                return int(version_major), int(version_middle), int(version_minor)
 
-            if _get_cuda_bare_metal_version() >= 11:
-                cmd += ["-gencode", "arch=compute_80,code=sm_80"]
+            v_major, v_mid, v_minor = _get_cuda_bare_metal_version()
+            if v_major >= 11:
+                cmd += ["-gencode", "arch=compute_80,code=sm_80", "--expt-extended-lambda"]
+            elif v_major == 10 and not(v_mid >= 1 and v_minor >= 168):
+                logger.warning("The current version of nvcc, V{}.{}.{},  might have unfixed issues with std string, "
+                               "which will lead to errors in aot custom op with attrs."
+                               "The version higher than V10.1.168 is recommended".format(v_major, v_mid, v_minor))
             cmd += [include_file, "-o", func_path, file]
         else:
             raise ValueError("The source file must be a cc/cpp/cu file, but get: {}".format(file))
@@ -711,6 +720,23 @@ class Custom(ops.PrimitiveWithInfer):
             raise TypeError("For '{}', 'func' must be of type function or str, but got {}"
                             .format(self.name, type(self.func)))
 
+    def _update_reg_attrs(self, reg_info):
+        """Update op attrs in reg_info."""
+        for _, item in enumerate(reg_info.get("outputs", [])):
+            output_name_list = []
+            if isinstance(item, dict) and item.get("name"):
+                output_name_list.append(item.get("name"))
+            self.add_prim_attr("output_names", output_name_list)
+
+        if isinstance(reg_info.get("op_name"), str):
+            self.add_prim_attr("reg_op_name", reg_info.get("op_name"))
+
+        if self.func_type == "aot":
+            if reg_info.get("attr") is not None and isinstance(reg_info["attr"], list):
+                for item in reg_info["attr"]:
+                    if isinstance(item, dict) and item.get("value") is not None:
+                        self.add_prim_attr(item["name"], item["value"])
+
     def _register_info(self, info):
         """Register reg_info."""
         reg_info = info
@@ -733,14 +759,7 @@ class Custom(ops.PrimitiveWithInfer):
                     new_dtype_format.append(i + (DataType.I32_Default,))
                 reg_info["dtype_format"] = new_dtype_format
 
-            for _, item in enumerate(reg_info.get("outputs", [])):
-                output_name_list = []
-                if isinstance(item, dict) and item.get("name"):
-                    output_name_list.append(item.get("name"))
-                self.add_prim_attr("output_names", output_name_list)
-
-            if isinstance(reg_info.get("op_name"), str):
-                self.add_prim_attr("reg_op_name", reg_info.get("op_name"))
+            self._update_reg_attrs(reg_info)
 
             target = self._get_target(reg_info)
             # Reg info for func is only registered once for a certain target
@@ -841,11 +860,6 @@ class Custom(ops.PrimitiveWithInfer):
         if reg_info["imply_type"] == "AKG":
             target_to_processor = {"Ascend": "AiCore", "GPU": "CUDA", "CPU": "CPU"}
             reg_info["processor"] = reg_info.get("processor", target_to_processor.get(target))
-        if self.func_type == "aot":
-            if reg_info.get("attr") is not None and isinstance(reg_info["attr"], list):
-                for item in reg_info["attr"]:
-                    if isinstance(item, dict) and item.get("value") is not None:
-                        self.add_prim_attr(item["name"], item["value"])
         return reg_info
 
     def _get_target(self, reg_info):
@@ -889,22 +903,29 @@ class Custom(ops.PrimitiveWithInfer):
             return
         tensor_inputs = reg_info.get("inputs", [])
         attr = reg_info.get("attr", [])
+        tensor_outputs = reg_info.get("outputs", [])
         if not isinstance(tensor_inputs, (list, tuple)):
             tensor_inputs = [tensor_inputs]
         if not isinstance(attr, (list, tuple)):
             attr = [attr]
+        if not isinstance(tensor_outputs, (list, tuple)):
+            tensor_outputs = [tensor_outputs]
         # input_names include tensor input names and attr input names
         input_names = []
         # attr_names only includes attr input names
         attr_names = []
+        output_names = []
         for item in tensor_inputs:
             if isinstance(item, dict) and item.get("name") is not None:
                 input_names.append(item["name"])
+        for item in tensor_outputs:
+            if isinstance(item, dict) and item.get("name") is not None:
+                output_names.append(item["name"])
         for item in attr:
             if isinstance(item, dict) and item.get("name") is not None:
                 input_names.append(item["name"])
                 attr_names.append(item["name"])
-        cur_attr = {"input_names": input_names, "attr_names": attr_names}
+        cur_attr = {"input_names": input_names, "attr_names": attr_names, "output_names": output_names}
         # If func does not have attr, save current attr.
         # Else, check if current attr is same as previous saved one.
         prev_attr_names = attr_names
@@ -964,10 +985,13 @@ class Custom(ops.PrimitiveWithInfer):
         if isinstance(func_attr, dict):
             input_names = func_attr.get("input_names")
             attr_names = func_attr.get("attr_names")
+            output_names = func_attr.get("output_names")
             if input_names:
                 self.add_prim_attr("input_names", input_names)
             if attr_names:
                 self.add_prim_attr("attr_names", attr_names)
+            if output_names:
+                self.add_prim_attr("output_names", output_names)
         self._add_prim_target()
         if callable(self.func) and callable(self.out_shape):
             if hasattr(self.out_shape, "type") and getattr(self.out_shape, "type") == "autodiff":
