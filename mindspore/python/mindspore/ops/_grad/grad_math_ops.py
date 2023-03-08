@@ -1660,3 +1660,23 @@ def get_bprop_inplace_update(self):
         return zeros_like(x), zeros_like(v)
 
     return bprop
+
+
+@bprop_getters.register(P.InplaceAdd)
+def get_bprop_inplace_add(self):
+    """Grad definition for `InplaceAdd` operation."""
+
+    def bprop(x, v, out, dout):
+        return dout, zeros_like(x), zeros_like(v)
+
+    return bprop
+
+
+@bprop_getters.register(P.InplaceSub)
+def get_bprop_inplace_sub(self):
+    """Grad definition for `InplaceSub` operation."""
+
+    def bprop(x, v, out, dout):
+        return dout, zeros_like(x), zeros_like(v)
+
+    return bprop
