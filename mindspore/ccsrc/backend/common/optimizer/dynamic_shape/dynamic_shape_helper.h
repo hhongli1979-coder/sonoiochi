@@ -17,6 +17,7 @@
 #ifndef MINDSPORE_CCSRC_BACKEND_COMMON_OPTIMIZER_DYNAMIC_SHAPE_DYNAMIC_SHAPE_HELPER_H
 #define MINDSPORE_CCSRC_BACKEND_COMMON_OPTIMIZER_DYNAMIC_SHAPE_DYNAMIC_SHAPE_HELPER_H
 
+#include <vector>
 #include "ir/anf.h"
 #include "utils/ms_utils.h"
 #include "backend/common/optimizer/optimizer.h"
@@ -24,6 +25,10 @@
 namespace mindspore::opt::dynamic_shape {
 bool IsRealCNode(const BaseRef &n);
 BACKEND_EXPORT void InferOp(const CNodePtr &node, void *args = nullptr);
+BACKEND_EXPORT void InferOp(const CNodePtr &cnode, const std::vector<device::DeviceAddressPtr> &device_address_list,
+                            const std::vector<tensor::TensorPtr> &input_tensors);
+BACKEND_EXPORT void SetOpArgs(const CNodePtr &cnode, const std::vector<device::DeviceAddressPtr> &device_address_list,
+                              const std::vector<tensor::TensorPtr> &input_tensors);
 AnfNodePtr GenInferNode(const AnfNodePtr &node);
 AnfNodePtr GenInitNode(const AnfNodePtr &node);
 
