@@ -622,6 +622,31 @@ class SequenceAddN(Primitive):
         self.init_prim_io_names(inputs=["inputs"], outputs=["sum"])
 
 
+class SequenceConcat(Primitive):
+    r"""
+    Support sequence Concat operation.
+
+    .. note::
+        This is only for internal used.
+
+    Inputs:
+        - **sequence** (Union[List, Tuple]) - The sequence.
+
+    Outputs:
+        The addition of all input.
+
+    Raises:
+        TypeError: The 'sequence' is not list or tuple.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+    """
+    @prim_attr_register
+    def __init__(self):
+        """Initialize SequenceConcat"""
+        self.init_prim_io_names(inputs=["x"], outputs=["y"])
+
+
 class tuple_greater_than(Primitive):
     r"""
     Support tuple_greater_than operation 'greater_than(target)'.
