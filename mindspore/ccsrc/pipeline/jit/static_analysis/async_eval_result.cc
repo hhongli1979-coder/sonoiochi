@@ -26,6 +26,7 @@ namespace abstract {
 thread_local std::string AnalysisSchedule::thread_id_ = "m";
 
 void AnalysisSchedule::Schedule() {
+  this->thread_id_ = "schedule";
   const auto checkPeriod = std::chrono::seconds(3);
   while (run_ || infer_thread_count_.load() > 0) {
     std::unique_lock<std::mutex> lock(activate_thread_lock_);
@@ -141,11 +142,29 @@ void AnalysisSchedule::SetNextReady() {
     MS_EXCEPTION_IF_NULL(item);
     return item->HasResult();
   });
-  if (it == schedule_list_.end()) {
-    if (IntToSize(infer_thread_count_.load()) >= schedule_list_.size()) {
-      MS_LOG(DEBUG) << "There is some task to be added. Please wait.";
+  while (it == schedule_list_.end()) {
+    if (IntToSize(infer_thread_count_.load()) > schedule_list_.size()) {
+      MS_LOG(DEBUG) << "There is some task to be added. Please wait. "
+                    << " infer_count: " << infer_thread_count_.load() << " schedule: " << schedule_list_.size();
       return;
     }
+
+    (void)std::for_each(schedule_list_.begin(), schedule_list_.end(),
+                        [](const auto &item) { MS_LOG(DEBUG) << "Leave infer thread: " << item->thread_id(); });
+    if (enable_waiting_branch_eval()) {
+      // Try to set one of possible result.
+      auto possible_it = std::find_if(schedule_list_.cbegin(), schedule_list_.cend(), [](const auto &item) {
+        MS_EXCEPTION_IF_NULL(item);
+        return item->SetPossibleResult();
+      });
+      if (possible_it != schedule_list_.end()) {
+        MS_LOG(DEBUG) << "Try to set one branch result from the other branch. " << (*possible_it)->thread_id()
+                      << " result: " << (*possible_it)->HasResult();
+        it = possible_it;
+        break;
+      }
+    }
+
     // Enter endless loop if there is not ready result.
     (void)activate_threads_.insert(schedule_list_.front()->thread_id());
     // Let the first thread to trigger endless loop exception.
@@ -155,6 +174,7 @@ void AnalysisSchedule::SetNextReady() {
     schedule_list_.pop_front();
     return;
   }
+
   auto async_task = *it;
   (void)activate_threads_.insert(async_task->thread_id());
   async_task->SetReady();
@@ -166,6 +186,7 @@ void AnalysisSchedule::SetNextReady() {
 }
 
 AbstractBasePtr AsyncAbstract::GetResult() {
+  ClearPossibleResult();
   auto async_task = AsyncInferTask::MakeShared(shared_from_this());
   MS_LOG(DEBUG) << GetInferThread() << " is waiting for async: " << async_task.get();
   AnalysisSchedule::GetInstance().Add2Schedule(async_task);
@@ -173,10 +194,33 @@ AbstractBasePtr AsyncAbstract::GetResult() {
   MS_LOG(DEBUG) << GetInferThread() << " success to get async result: " << async_task.get() << " " << ret->ToString();
   return ret;
 }
+void AsyncAbstract::ClearPossibleResult() {
+  std::lock_guard<std::mutex> lock(lock_);
+  if (result_ != nullptr && result_->isa<AsyncAbstractFuncAtom>()) {
+    result_ = nullptr;
+  }
+}
+
+bool AsyncAbstract::SetPossibleResult() {
+  std::lock_guard<std::mutex> lock(lock_);
+  if (not_copy_from_other_ && switchAbstract_ != nullptr && switchAbstract_->HasResult()) {
+    result_ = switchAbstract_->TryGetResult();
+    if (HasAbstractFunction(result_)) {
+      auto async = AsyncAbstractFuncAtom::MakeShared(shared_from_this(), std::vector<size_t>{0});
+      async->set_trace_flag(std::string(" SetPossibleResult "));
+      result_ = async;
+    }
+    not_copy_from_other_ = false;
+    return true;
+  }
+  return false;
+}
 
 namespace {
 AbstractFunctionPtr GetAbstractFuncRecursively(const AbstractBasePtr &abs, const std::vector<std::size_t> &index,
                                                const std::size_t offset) {
+  MS_LOG(DEBUG) << GetInferThread() << abs->ToString() << " index: " << mindspore::ToString(index)
+                << " offset: " << offset;
   if (abs->isa<AbstractFuncAtom>()) {
     return abs->cast<AbstractFuncAtomPtr>();
   }
@@ -198,10 +242,23 @@ AbstractFunctionPtr GetAbstractFuncRecursively(const AbstractBasePtr &abs, const
     MS_LOG(DEBUG) << "Return abstract: " << resolved->ToString();
     return resolved;
   }
-  MS_LOG(EXCEPTION) << "AsyncAbstract cannot resolved to AbstractFuncAtom or AbstractSeqeunce, but: "
+  MS_LOG(EXCEPTION) << GetInferThread()
+                    << "AsyncAbstract cannot resolved to AbstractFuncAtom or AbstractSeqeunce, but: "
                     << abs->ToString();
 }
 }  // namespace
+
+bool HasAbstractFunction(const AbstractBasePtr &abs) {
+  if (abs->isa<abstract::AbstractSequence>() && !abs->isa<abstract::AbstractSparseTensor>()) {
+    auto abs_seq = abs->cast<abstract::AbstractSequencePtr>();
+    if (abs_seq->dynamic_len()) {
+      return HasAbstractFunction(abs_seq->dynamic_len_element_abs());
+    }
+    return std::any_of(abs_seq->elements().cbegin(), abs_seq->elements().cend(), HasAbstractFunction);
+  }
+  // if abs it not AbstractSequence.
+  return abs->isa<abstract::AbstractFunction>();
+}
 
 AbstractFunctionPtr AsyncAbstractFuncAtom::GetUnique() {
   if (resolved_ != nullptr) {
@@ -210,21 +267,25 @@ AbstractFunctionPtr AsyncAbstractFuncAtom::GetUnique() {
   // Release GIL for C++;
   py::gil_scoped_release infer_gil_release;
 
-  MS_LOG(DEBUG) << "Try to GetResult from async_abstract: " << async_abstract_->ToString();
+  MS_LOG(DEBUG) << GetInferThread() << "Try to GetResult from async_abstract: " << async_abstract_->ToString()
+                << " index: " << mindspore::ToString(index_);
   const auto &result = async_abstract_->GetResult();
+  MS_LOG(DEBUG) << GetInferThread() << "End to GetResult from async_abstract: " << async_abstract_->ToString()
+                << " index: " << mindspore::ToString(index_);
   resolved_ = GetAbstractFuncRecursively(result, index_, 0);
+  MS_LOG(DEBUG) << GetInferThread() << "End to GetUnique from AsyncAbstractFuncAtom: " << this->ToString();
   return resolved_;
 }
 
 std::string AsyncAbstractFuncAtom::ToString() const {
   if (resolved_ == nullptr) {
-    return "AsyncAbstractFuncAtom(Not Resolved)";
+    return "AsyncAbstractFuncAtom(Not Resolved) " + trace_flag_ + " index: " + mindspore::ToString(index_);
   }
 
   std::ostringstream buffer;
   buffer << "AsyncAbstractFuncAtom(";
   buffer << resolved_->ToString();
-  buffer << ")";
+  buffer << ")" << trace_flag_ << " index: " << mindspore::ToString(index_);
 
   return buffer.str();
 }
@@ -290,7 +351,19 @@ void AnalysisResultCacheMgr::CheckSwitchValueJoinable(const AnfNodeConfigPtr &co
 }
 
 void AnalysisResultCacheMgr::SetSwitchValue(const AnfNodeConfigPtr &conf, const AbstractBasePtr &arg) {
-  SetCacheValue(conf, arg, &switch_cache_);
+  MS_EXCEPTION_IF_NULL(conf);
+  if (arg == nullptr) {
+    MS_LOG(EXCEPTION) << conf->ToString() << " value is nullptr";
+  }
+  std::lock_guard<std::mutex> lock(lock_);
+  AsyncAbstractPtr async_eval_result = switch_cache_.get(conf);
+  if (async_eval_result == nullptr) {
+    async_eval_result = std::make_shared<AsyncAbstract>();
+    async_eval_result->set_result(arg);
+    switch_cache_.set(conf, async_eval_result);
+  } else {
+    async_eval_result->set_result(arg);
+  }
 }
 
 std::string ArgsToString(const AbstractBasePtrList &args_abs_list) {
@@ -300,6 +373,10 @@ std::string ArgsToString(const AbstractBasePtrList &args_abs_list) {
            << item->BuildValue()->ToString() << "\n";
   }
   return buffer.str();
+}
+bool enable_waiting_branch_eval() {
+  static bool enable_waiting_branch_eval_ = common::GetEnv("MS_DEV_NOT_WAIT_BRANCH_EVAL") != "1";
+  return enable_waiting_branch_eval_;
 }
 }  // namespace abstract
 }  // namespace mindspore
