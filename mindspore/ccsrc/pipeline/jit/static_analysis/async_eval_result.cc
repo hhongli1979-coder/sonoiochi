@@ -290,7 +290,19 @@ void AnalysisResultCacheMgr::CheckSwitchValueJoinable(const AnfNodeConfigPtr &co
 }
 
 void AnalysisResultCacheMgr::SetSwitchValue(const AnfNodeConfigPtr &conf, const AbstractBasePtr &arg) {
-  SetCacheValue(conf, arg, &switch_cache_);
+  MS_EXCEPTION_IF_NULL(conf);
+  if (arg == nullptr) {
+    MS_LOG(EXCEPTION) << conf->ToString() << " value is nullptr";
+  }
+  std::lock_guard<std::mutex> lock(lock_);
+  AsyncAbstractPtr async_eval_result = switch_cache_.get(conf);
+  if (async_eval_result == nullptr) {
+    async_eval_result = std::make_shared<AsyncAbstract>();
+    async_eval_result->set_result(arg);
+    switch_cache_.set(conf, async_eval_result);
+  } else {
+    async_eval_result->set_result(arg);
+  }
 }
 
 std::string ArgsToString(const AbstractBasePtrList &args_abs_list) {
