@@ -19,6 +19,7 @@
 #include <algorithm>
 #include "ir/func_graph.h"
 #include "runtime/mem.h"
+#include "acl/acl_rt.h"
 #include "utils/ms_context.h"
 #include "utils/convert_utils_base.h"
 #include "graphengine/inc/external/runtime/rt_error_codes.h"
@@ -184,11 +185,13 @@ uint8_t *AscendMemAdapter::MallocOverflowMem(const CNodePtr &kernel) {
   std::lock_guard<std::mutex> locker(overflow_mutex_);
   auto funcGraph = kernel->func_graph();
   MS_EXCEPTION_IF_NULL(funcGraph);
-  if (overflow_memory_info_map_.find(funcGraph->ToString()) != overflow_memory_info_map_.cend()) {
-    return overflow_memory_info_map_.find(funcGraph->ToString())->second;
+  auto iter = overflow_memory_info_map_.find(funcGraph->ToString());
+  if (iter != overflow_memory_info_map_.cend()) {
+    return iter->second;
   } else {
-    auto overflow_memory_ptr = MallocStaticDevMem(kOverflowAddrSize, "overflow memory ptr");
+    auto overflow_memory_ptr = MallocStaticDevMem(kOverflowAddrSize, "func_graph overflow memory ptr");
     MS_EXCEPTION_IF_NULL(overflow_memory_ptr);
+    (void)aclrtMemset(overflow_memory_ptr, kOverflowAddrSize, 0, kOverflowAddrSize);
     (void)overflow_memory_info_map_.emplace(funcGraph->ToString(), overflow_memory_ptr);
     return overflow_memory_ptr;
   }
