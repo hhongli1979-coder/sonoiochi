@@ -25,6 +25,7 @@ class GpuKernelBuilder : public AkgKernelBuilder {
  public:
   bool CompileJsonsInAnfnodes(const AnfNodePtrList &node_list) override;
   AnfNodePtr CreateCustomOp(const FuncGraphPtr &func_graph, const CNodePtr &cnode) override;
+  void ReadThreadBlockFromJson(std::vector<std::string> &thread_block_info, std::string dir_name);
 
  private:
   std::string dir_path_;
