@@ -45,7 +45,9 @@ bool SingleTbeJsonCreator::GenJson(const AnfNodePtr &anf_node, nlohmann::json *k
   }
   auto core_type = GetCoreType(anf_node);
   soc_info_json[kJCoreType] = core_type;
+  MS_LOG(ERROR) << "wyc debug, op name: " << anf_node->fullname_with_scope();
   soc_info_json[kJOpDebugConfig] = tbe::TbeUtils::GetOpDebugConfig();
+  MS_LOG(ERROR) << "wyc debug, op debug config: " << soc_info_json[kJOpDebugConfig];
   (*kernel_json)[kJSocInfo] = soc_info_json;
   (*kernel_json)[kJOpList] = op_list;
   GenFusionOpName(kernel_json);
