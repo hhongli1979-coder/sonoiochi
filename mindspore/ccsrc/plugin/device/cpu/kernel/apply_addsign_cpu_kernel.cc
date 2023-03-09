@@ -15,7 +15,6 @@
  */
 
 #include "plugin/device/cpu/kernel/apply_addsign_cpu_kernel.h"
-#include <thread>
 #include <vector>
 #include <map>
 

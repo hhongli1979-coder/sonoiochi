@@ -15,7 +15,6 @@
  */
 
 #include "plugin/device/cpu/kernel/apply_proximal_adagrad_cpu_kernel.h"
-#include <algorithm>
 #include "kernel/common_utils.h"
 #include "plugin/device/cpu/kernel/nnacl/op_base.h"
 #include "plugin/device/cpu/kernel/nnacl/fp32_grad/apply_proximal_adagrad_fp32.h"

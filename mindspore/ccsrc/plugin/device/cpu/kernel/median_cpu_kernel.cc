@@ -18,7 +18,6 @@
 
 #include <functional>
 #include <algorithm>
-#include <type_traits>
 
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
 #include "mindspore/core/ops/median.h"

@@ -14,7 +14,6 @@
  * limitations under the License.
  */
 #include "plugin/device/cpu/kernel/sparse_matrix_add_cpu_kernel.h"
-#include <algorithm>
 #include <complex>
 #include <utility>
 #include <set>

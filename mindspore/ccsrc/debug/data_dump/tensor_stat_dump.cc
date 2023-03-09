@@ -17,7 +17,6 @@
 #include "debug/data_dump/tensor_stat_dump.h"
 
 #include <memory>
-#include <map>
 #include "utils/system/env.h"
 #include "utils/system/file_system.h"
 #include "utils/file_utils.h"

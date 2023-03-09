@@ -16,7 +16,6 @@
 
 #include "plugin/device/cpu/kernel/scatter_add_with_axis_cpu_kernel.h"
 
-#include <atomic>
 #include <complex>
 
 #include "kernel/common_utils.h"

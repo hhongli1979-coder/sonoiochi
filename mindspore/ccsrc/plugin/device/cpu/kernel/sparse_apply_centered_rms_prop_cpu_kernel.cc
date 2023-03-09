@@ -16,7 +16,6 @@
 
 #include "plugin/device/cpu/kernel/sparse_apply_centered_rms_prop_cpu_kernel.h"
 
-#include <algorithm>
 #include <utility>
 #include <map>
 

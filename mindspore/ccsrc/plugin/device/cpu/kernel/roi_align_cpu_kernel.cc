@@ -13,8 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
-#include <algorithm>
 #include "plugin/device/cpu/kernel/roi_align_cpu_kernel.h"
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
 

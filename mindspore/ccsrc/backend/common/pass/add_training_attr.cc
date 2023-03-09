@@ -16,9 +16,7 @@
 
 #include "backend/common/pass/add_training_attr.h"
 
-#include <vector>
 #include <memory>
-#include <utility>
 
 #include "utils/hash_map.h"
 #include "utils/hash_set.h"

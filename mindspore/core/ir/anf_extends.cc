@@ -15,9 +15,6 @@
  */
 
 #include "ir/anf.h"
-
-#include <sstream>
-
 #include "utils/hash_map.h"
 #include "ir/visitor.h"
 #include "ir/func_graph.h"

@@ -14,7 +14,6 @@
  * limitations under the License.
  */
 #include "plugin/device/cpu/kernel/reduce_std_cpu_kernel.h"
-#include <thread>
 #include <memory>
 #include <algorithm>
 #include <utility>

@@ -18,8 +18,6 @@
 
 #include "ir/dtype/type.h"
 
-#include <algorithm>
-#include <cstdlib>
 #include <climits>
 
 #include "ir/dtype/number.h"

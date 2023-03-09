@@ -14,9 +14,7 @@
  * limitations under the License.
  */
 
-#include <thread>
 #include <vector>
-#include <algorithm>
 #include <map>
 #include <functional>
 #include "kernel/common_utils.h"

@@ -16,7 +16,6 @@
 
 #include "plugin/device/cpu/kernel/mul_no_nan_cpu_kernel.h"
 
-#include <functional>
 #include <vector>
 #include <complex>
 

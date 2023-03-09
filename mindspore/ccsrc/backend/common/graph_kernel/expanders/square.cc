@@ -14,7 +14,6 @@
  * limitations under the License.
  */
 
-#include <memory>
 #include <vector>
 
 #include "backend/common/graph_kernel/expanders/op_desc_registry.h"

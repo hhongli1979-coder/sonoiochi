@@ -17,7 +17,6 @@
 #include "include/common/utils/recompute_helper.h"
 #include <memory>
 #include <queue>
-#include <list>
 #include <string>
 #include <algorithm>
 #include "mindspore/core/ops/core_ops.h"

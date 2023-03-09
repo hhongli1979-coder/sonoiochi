@@ -17,7 +17,6 @@
 
 #include <vector>
 #include <map>
-#include <set>
 #include "runtime/rt.h"
 #include "ir/tensor.h"
 #include "include/common/utils/anfalgo.h"

@@ -16,7 +16,6 @@
 
 #include "plugin/device/cpu/kernel/sparse_apply_adagrad_da_cpu_kernel.h"
 
-#include <algorithm>
 #include <utility>
 #include <memory>
 #include <map>

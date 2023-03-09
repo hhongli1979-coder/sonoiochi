@@ -19,7 +19,6 @@
 #include <vector>
 #include <memory>
 #include <string>
-#include <algorithm>
 
 #include "include/common/utils/utils.h"
 #include "utils/ms_context.h"

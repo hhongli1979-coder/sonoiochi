@@ -15,10 +15,7 @@
  */
 
 #include "environ/environ_get.h"
-#include <random>
-#include <climits>
 #include <vector>
-#include <algorithm>
 #include <string>
 #include "mindspore/ccsrc/plugin/device/ascend/kernel/aicpu/aicpu_ops/aicpu_sharder/aicpu_sharder.h"
 #include "mindspore/ccsrc/plugin/device/ascend/kernel/aicpu/aicpu_ops/common/tensor.h"

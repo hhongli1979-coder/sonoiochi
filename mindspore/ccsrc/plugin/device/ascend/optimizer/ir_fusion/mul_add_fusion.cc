@@ -17,7 +17,6 @@
 #include <vector>
 #include <memory>
 #include <string>
-#include <utility>
 #include "include/backend/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 #include "frontend/optimizer/opt.h"

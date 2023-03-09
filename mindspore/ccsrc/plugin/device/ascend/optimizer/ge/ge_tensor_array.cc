@@ -17,7 +17,6 @@
 #include "plugin/device/ascend/optimizer/ge/ge_tensor_array.h"
 
 #include <memory>
-#include <utility>
 #include "include/common/utils/anfalgo.h"
 
 namespace mindspore {

@@ -15,9 +15,6 @@
  */
 
 #include "async/uuid_base.h"
-#include <memory.h>
-#include <atomic>
-#include <random>
 
 namespace mindspore {
 namespace uuids {

@@ -15,7 +15,6 @@
  */
 
 #include "plugin/device/cpu/kernel/hshrink_cpu_kernel.h"
-#include <algorithm>
 #include "mindspore/core/ops/hshrink.h"
 #include "plugin/factory/ms_factory.h"
 #include "plugin/device/cpu/kernel/nnacl/errorcode.h"

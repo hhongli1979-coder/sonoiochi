@@ -17,7 +17,6 @@
 #include "plugin/device/cpu/kernel/maxpool_grad_grad_cpu_kernel.h"
 #include <algorithm>
 #include <functional>
-#include <unordered_map>
 #include "utils/ms_utils.h"
 #include "utils/profile.h"
 #include "mindspore/ccsrc/kernel/common_utils.h"

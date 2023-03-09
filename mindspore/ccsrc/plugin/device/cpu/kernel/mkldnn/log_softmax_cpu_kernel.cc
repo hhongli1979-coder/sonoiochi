@@ -15,7 +15,6 @@
  */
 
 #include "plugin/device/cpu/kernel/mkldnn/log_softmax_cpu_kernel.h"
-#include <algorithm>
 #include <memory>
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
 #include "utils/ms_utils.h"

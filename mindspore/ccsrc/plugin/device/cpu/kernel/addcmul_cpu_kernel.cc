@@ -15,11 +15,8 @@
  */
 
 #include <algorithm>
-#include <iostream>
 #include <memory>
 #include <string>
-#include <tuple>
-#include <utility>
 #include <vector>
 #include "plugin/device/cpu/kernel/addcmul_cpu_kernel.h"
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
