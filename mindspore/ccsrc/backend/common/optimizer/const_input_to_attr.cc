@@ -76,7 +76,6 @@ ConstInputToAttrInfoRegistry::ConstInputToAttrInfoRegistry() {
   Register(kSliceOpName, {1, 2});
   Register(kSliceGradOpName, {2, 3});
   Register(kTileOpName, {1});
-  Register(kScatterNdOpName, {2});
   Register(kStridedSliceAssignOpName, {1, 2, 3});
   Register(kStridedSliceOpName, {1, 2, 3});
   Register(kEyeOpName, {0, 1, 2});
