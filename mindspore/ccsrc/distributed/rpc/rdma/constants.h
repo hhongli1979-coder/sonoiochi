@@ -115,6 +115,9 @@ constexpr uint32_t kClientPollingThreadNum = 4;
 // Set URPC buffer to 1GB.
 inline uint32_t kLargeBuffSizes[1] = {1 << 30};
 
+// The request with URPC_SGE_FLAG_RENDEZVOUS flag should have sge number 2. The data is stored in sge[1].
+constexpr uint32_t kRendezvousSgeNum = 2;
+
 // URPC is glabally unique because for each process it could be only initialized once.
 // We need this flag to judge whether URPC is initialized.
 inline bool kURPCInited = false;
