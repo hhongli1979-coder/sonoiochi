@@ -47,6 +47,20 @@ CNodePtr CreateAllGatherCNode(const AnfNodePtr &node, const std::string &group) 
   auto allgather_input = parallel::CreateInput(op, node, "recompute_slice_allgather");
   auto func_graph = node->func_graph();
   CNodePtr new_node = func_graph->NewCNode(allgather_input);
+  auto comm_prim = GetCNodePrimitive(new_node);
+  auto group_name = GetValue<std::string>(comm_prim->GetAttr(parallel::GROUP));
+  if (group_name.find("slice_activation") != std::string::npos) {
+    return new_node;;
+  }
+  auto rank_ids = parallel::g_device_manager->FindRankListByHashName(group_name);
+  auto dev_list = parallel::g_device_manager->CreateDeviceListByRankList(rank_ids);
+  auto new_group_name = group_name + "_slice_activation";
+  parallel::Group cur_device_list;
+  parallel::g_device_manager->CreateGroup(new_group_name, dev_list, &cur_device_list);
+  auto new_comm_prim = comm_prim->Clone();
+  new_comm_prim->SetAttrs(comm_prim->attrs());
+  new_comm_prim->AddAttr(parallel::GROUP, MakeValue<std::string>(new_group_name));
+  new_node->set_input(0, NewValueNode(new_comm_prim));
   return new_node;
 }
 
