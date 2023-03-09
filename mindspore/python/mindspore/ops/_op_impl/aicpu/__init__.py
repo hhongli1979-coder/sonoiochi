@@ -57,6 +57,13 @@ from .bartlett_window import _bartlett_window_aicpu
 from .batch_norm_grad_grad import _batch_norm_grad_grad_aicpu
 from .no_repeat_ngram import _no_repeat_ngram_aicpu
 from .init_data_set_queue import _init_data_set_queue_aicpu
+from .index_fill import _index_fill_aicpu
+from .scatter_nd_update import _scatter_nd_update_aicpu
+from .arg_max import _arg_max_aicpu
+from .embedding_bag import _embedding_bag_aicpu
+from .embedding_bag_dense_grad import _embedding_bag_dense_grad_aicpu
+from .embedding_bag_sparse_grad import _embedding_bag_sparse_grad_aicpu
+from .embedding_bag_per_sample_weights_grad import _embedding_bag_per_sample_weights_grad_aicpu
 from .embedding_lookup import _embedding_lookup_aicpu
 from .padding import _padding_aicpu
 from .gather import _gather_aicpu

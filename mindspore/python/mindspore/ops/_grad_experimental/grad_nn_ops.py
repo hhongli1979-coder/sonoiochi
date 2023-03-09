@@ -68,6 +68,101 @@ from mindspore.ops.operations._grad_ops import FractionalMaxPoolGradWithFixedKsi
 from mindspore.ops.operations.nn_ops import AdaptiveAvgPool3D
 from mindspore.ops.operations.nn_ops import GLU
 from mindspore.ops.operations.nn_ops import AdaptiveMaxPool3D
+from mindspore.ops.operations._grad_ops import EmbeddingBagDenseGrad
+from mindspore.ops.operations._grad_ops import EmbeddingBagSparseGrad
+from mindspore.ops.operations._grad_ops import EmbeddingBagPerSampleWeightsGrad
+
+
+@bprop_getters.register(P.EmbeddingBag)
+def get_bprop_embedding_bag(self):
+    """Grad definition for `EmbeddingBag` operation."""
+    mode = self.mode
+    scale_grad_by_freq = self.scale_grad_by_freq
+    sparse = self.sparse
+    include_last_offset = self.include_last_offset
+
+    get_shape = P.Shape()
+    get_size = P.Size()
+    reshape = P.Reshape()
+    zeros_like = P.ZerosLike()
+    ones = P.Ones()
+    index_fill = P.array_ops.IndexFill()
+    cumsum = P.CumSum()
+    masked_select = P.MaskedSelect()
+    gather = P.Gather()
+    argmax = P.Argmax(axis=0)
+    stack = P.Stack(axis=0)
+    scalar_to_tensor = P.ScalarToTensor()
+    linspace = P.LinSpace()
+
+    def bprop(weight, indices, offsets, per_sample_weights, out, dout):
+        grad_weight = zeros_like(weight)
+        grad_indices = zeros_like(indices)
+        grad_offsets = zeros_like(offsets)
+        grad_psw = zeros_like(per_sample_weights)
+        
+        num_embeddings = get_shape(weight)[0]
+        embedding_dim = get_shape(weight)[1]
+
+        indices_shape = get_shape(indices)
+        if len(indices_shape) == 2:
+            indices_size = get_size(indices)
+            B = indices_shape[0]
+            N = indices_shape[1]
+            indices = reshape(indices, (indices_size, ))
+            per_sample_weights = reshape(per_sample_weights, (indices_size, ))
+            tensor_start = scalar_to_tensor(0, mstype.float32)
+            tensor_end = scalar_to_tensor(indices_size - N, mstype.float32)
+            
+            offsets = linspace(tensor_start, tensor_end, B)
+            offsets = offsets.astype("int32")
+        
+        offset2bag = zeros_like(indices)
+        tensor_one = scalar_to_tensor(1, mstype.int32)
+        offset2bag = index_fill(offset2bag, 0, offsets[1:], tensor_one)
+        offset2bag = cumsum(offset2bag, 0)
+
+        bag_size = zeros_like(offsets)
+        bag_size[:-1] = offsets[1:] - offsets[:-1]
+        bag_size[-1] = indices.shape[0] - offsets[-1]
+        
+        bag_num = offsets.shape[0]
+
+        maximum_indices = []
+        for i in range(bag_num):
+            idx = masked_select(indices, offset2bag == i)
+            weight_bag = gather(weight, idx, 0)
+            max_pos = argmax(weight_bag)
+            max_pos = gather(idx, max_pos, 0)
+            maximum_indices.append(max_pos)
+        maximum_indices = stack(maximum_indices)
+
+        if mode == "sum":
+            embedding_bag_psw_grad = EmbeddingBagPerSampleWeightsGrad(mode=mode)
+            grad_psw = embedding_bag_psw_grad(dout, indices, offsets, offset2bag, weight)
+            grad_psw = reshape(grad_psw, indices_shape)
+        
+        embedding_bag_dense_grad = EmbeddingBagDenseGrad(scale_grad_by_freq=scale_grad_by_freq, mode=mode,
+                                                         num_weights=num_embeddings)
+        embedding_bag_sparse_grad = EmbeddingBagSparseGrad(scale_grad_by_freq=scale_grad_by_freq, mode=mode,
+                                                           num_weights=num_embeddings)
+        if mode == "max":
+            if sparse == False:
+                grad_weight = embedding_bag_dense_grad(dout, indices, offsets, offset2bag, per_sample_weights, bag_size,
+                                                       maximum_indices)
+            elif sparse == True:
+                grad_weight = embedding_bag_sparse_grad(dout, indices, offsets, offset2bag, per_sample_weights,
+                                                        bag_size)
+        else:
+            if sparse == False:
+                grad_weight = embedding_bag_dense_grad(dout, indices, offsets, offset2bag, per_sample_weights, bag_size,
+                                                       bag_size)
+            elif sparse == True:
+                grad_weight = embedding_bag_sparse_grad(dout, indices, offsets, offset2bag, per_sample_weights,
+                                                        bag_size)
+        return (grad_weight, grad_indices, grad_offsets, grad_psw)
+
+    return bprop
 
 
 @bprop_getters.register(P.CTCLossV2)

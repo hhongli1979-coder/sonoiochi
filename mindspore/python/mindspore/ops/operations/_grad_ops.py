@@ -2279,6 +2279,51 @@ class EmbeddingLookupCommGrad(PrimitiveWithInfer):
                 'value': None}
 
 
+class EmbeddingBagDenseGrad(Primitive):
+    """Gradients of EmbeddingBag operation."""
+
+    @prim_attr_register
+    def __init__(self, scale_grad_by_freq=False, mode="mean", num_weights=0):
+        """Initialize EmbeddingBagDenseGrad"""
+        self.init_prim_io_names(
+            inputs=['grad', 'indices', 'offset', 'offset2bag', 'per_sample_weights', 'bag_size', 'maximum_indices'],
+            outputs=['y'])
+        self.mode = validator.check_string(mode, ['mean', 'sum', 'max'], 'mode', self.name)
+        self.add_prim_attr('mode', self.mode)
+        validator.check_value_type("scale_grad_by_freq", scale_grad_by_freq, [bool], self.name)
+        validator.check_value_type('num_weights', num_weights, [int], self.name)
+        self.add_prim_attr("cust_aicpu", self.name)
+
+
+class EmbeddingBagSparseGrad(Primitive):
+    """Gradients of EmbeddingBag operation."""
+
+    @prim_attr_register
+    def __init__(self, scale_grad_by_freq=False, mode="mean", num_weights=0):
+        """Initialize EmbeddingBagSparseGrad"""
+        self.init_prim_io_names(
+            inputs=['grad', 'indices', 'offset', 'offset2bag', 'per_sample_weights', 'bag_size'],
+            outputs=['y'])
+        self.mode = validator.check_string(mode, ['mean', 'sum', 'max'], 'mode', self.name)
+        self.add_prim_attr('mode', self.mode)
+        validator.check_value_type("scale_grad_by_freq", scale_grad_by_freq, [bool], self.name)
+        validator.check_value_type('num_weights', num_weights, [int], self.name)
+        self.add_prim_attr("cust_aicpu", self.name)
+
+
+class EmbeddingBagPerSampleWeightsGrad(Primitive):
+    """Gradients of EmbeddingBag operation."""
+
+    @prim_attr_register
+    def __init__(self, mode="sum"):
+        """Initialize EmbeddingBagPerSampleWeightsGrad"""
+        self.init_prim_io_names(
+            inputs=['grad', 'indices', 'offset', 'offset2bag', 'weight'], outputs=['y'])
+        self.mode = validator.check_string(mode, ['sum'], 'mode', self.name)
+        self.add_prim_attr('mode', self.mode)
+        self.add_prim_attr("cust_aicpu", self.name)
+
+
 class RefToEmbed(Primitive):
     r"""
     Make a key from Ref.

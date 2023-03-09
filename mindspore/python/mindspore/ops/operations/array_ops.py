@@ -1853,6 +1853,7 @@ class Argmax(Primitive):
         validator.check_types_same_and_valid({'output': output_type}, [mstype.int32, mstype.int64], self.name)
         self.axis = axis
         self.add_prim_attr('output_type', output_type)
+        self.add_prim_attr("cust_aicpu", self.name)
 
 
 class Argmin(Primitive):
@@ -4008,6 +4009,7 @@ class ScatterNdUpdate(Primitive):
         validator.check_value_type('use_locking', use_locking, [bool], self.name)
         self.init_prim_io_names(inputs=['input_x', 'indices', 'value'], outputs=['y'])
         self.add_prim_attr('side_effect_mem', True)
+        self.add_prim_attr("cust_aicpu", self.name)
 
 
 class ScatterMax(_ScatterOpDynamic):
@@ -7318,6 +7320,7 @@ class IndexFill(Primitive):
     def __init__(self):
         """Initialize IndexFill"""
         self.init_prim_io_names(inputs=['x', 'dim', 'index', 'value'], outputs=['y'])
+        self.add_prim_attr("cust_aicpu", self.name)
 
 
 class IndexPut(Primitive):

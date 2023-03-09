@@ -1498,6 +1498,15 @@ class NuclearNormNet(nn.Cell):
         return self.nuclearnorm(x)
 
 
+class EmbeddingBagNet(nn.Cell):
+    def __init__(self, mode="mean", scale_grad_by_freq=False, sparse=False, include_last_offset=False):
+        super().__init__()
+        self.embeddingbag = EmbeddingBag(mode=mode, scale_grad_by_freq=scale_grad_by_freq, sparse=sparse, include_last_offset=include_last_offset)
+
+    def construct(self, weight, indices, offsets, per_sample_weights):
+        return self.embeddingbag(weight, indices, offsets, per_sample_weights)
+
+
 class SetSizeNet(nn.Cell):
     def __init__(self, validate_indices=True):
         super(SetSizeNet, self).__init__()
@@ -3641,6 +3650,13 @@ test_case_nn_ops = [
         'block': NuclearNormNet(dim=[1, 2], keepdim=True),
         'desc_inputs': [[2, 3, 4]],
         'skip': ['backward']}),
+    ('EmbeddingBag', {
+        'block': EmbeddingBagNet(mode="sum", scale_grad_by_freq=False, sparse=False, include_last_offset=False),
+        'desc_inputs': [Tensor(np.array([[0.4, 0.5], [0.3, 0.1], [0.5, 1.0]]).astype(np.float32)),
+                        Tensor(np.array([0, 1, 2, 1, 0, 0]).astype(np.int32)),
+                        Tensor(np.array([0, 3]).astype(np.int32)),
+                        Tensor(np.array([1, 2, 2, 1, 3, 3]).astype(np.float32))],
+        'desc_bprop': [[2, 2]]}),
     ('AdaptiveMaxPool3D', {
         'block': AdaptiveMaxPool3D(),
         'desc_inputs': [Tensor(np.random.rand(2, 4, 5, 6), mstype.float32),
