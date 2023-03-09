@@ -161,6 +161,9 @@ std::string TbeUtils::GetOpDebugConfig() {
   MS_EXCEPTION_IF_NULL(ms_context);
   bool is_sink = ms_context->get_param<bool>(MS_CTX_ENABLE_TASK_SINK) &&
                  (ms_context->get_param<int>(MS_CTX_EXECUTION_MODE) == kGraphMode);
+  MS_LOG(ERROR) << "wyc debug, is sink: " << is_sink;
+  MS_LOG(ERROR) << "wyc debug, enable task sink: " << ms_context->get_param<bool>(MS_CTX_ENABLE_TASK_SINK);
+  MS_LOG(ERROR) << "wyc debug, is graph mode: " <<(ms_context->get_param<int>(MS_CTX_EXECUTION_MODE) == kGraphMode);
   auto op_debug_config = common::GetEnv(kCOMPILER_OP_DEBUG_CONFIG);
   std::string ret_op_debug_config;
   auto val_vec = TbeUtils::SplitAndRemoveSpace(op_debug_config, ',');
