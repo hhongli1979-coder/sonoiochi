@@ -35,7 +35,7 @@ from mindspore.ops.operations._inner_ops import DynamicBroadcastGradientArgs, Is
 from mindspore.ops.operations import array_ops as A
 
 shape_op = P.Shape()
-dyn_shape_op = P.TensorShape()
+dyn_shape_op = P.Shape()
 reduce_prod = P.ReduceProd()
 reduce_sum = P.ReduceSum()
 reshape = P.Reshape()
@@ -294,7 +294,7 @@ def _argmin_or_argmax_grad(x, axis, keep_dims, op, out, dout):
         if not x_shape:
             dx = squeeze(dx)
         return dx
-    x_tensor_shape = P.TensorShape()(x)
+    x_tensor_shape = P.Shape()(x)
     depth = x_tensor_shape[axis]
     if not onehot_axis_is_neg:
         onehot = P.OneHot(onehot_axis)

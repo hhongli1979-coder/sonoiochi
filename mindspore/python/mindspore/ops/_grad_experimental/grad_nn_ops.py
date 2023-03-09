@@ -339,7 +339,7 @@ def get_bprop_adaptiveavgpool3d(self):
     grad = G.AdaptiveAvgPool3DGrad()
 
     def bprop(x, out, dout):
-        get_x_shape = P.TensorShape()
+        get_x_shape = P.Shape()
         x_shape = get_x_shape(x).astype(mstype.int32)
         dx = grad(dout, x_shape)
         return (dx,)

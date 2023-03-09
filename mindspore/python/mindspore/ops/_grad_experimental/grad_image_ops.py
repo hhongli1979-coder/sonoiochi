@@ -69,7 +69,7 @@ def get_bprop_crop_and_resize(self):
     allowed_types = [mstype.float16, mstype.float32, mstype.float64]
     gradboxes = CropAndResizeGradBoxes(method="bilinear")
     method_ = self.method
-    dyn_shape = P.TensorShape()
+    dyn_shape = P.Shape()
 
     is_ascend_cpu = context.get_context('device_target') in ("Ascend", "CPU")
     def bprop(x, boxes, box_index, crop_size, out, dout):

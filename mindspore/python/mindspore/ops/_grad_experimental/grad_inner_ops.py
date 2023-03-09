@@ -53,7 +53,7 @@ def get_bprop_virtual_pipeline_end(self):
 def get_bprop_dynamic_resize_nearest_neighbor(self):
     """Generate bprop for DynamicResizeNearestNeighbor"""
     op = G.ResizeNearestNeighborGrad(self.align_corners)
-    tensor_shape = P.TensorShape()
+    tensor_shape = P.Shape()
     shape_op = P.Shape()
 
     def bprop(inputs, size, out, dout):

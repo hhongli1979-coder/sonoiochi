@@ -26,7 +26,7 @@ from mindspore.ops.operations import image_ops as IMG
 from mindspore.ops.composite.multitype_ops.zeros_like_impl import zeros_like
 import mindspore as ms
 
-dyn_shape_op = P.TensorShape()
+dyn_shape_op = P.Shape()
 reshape = P.Reshape()
 
 

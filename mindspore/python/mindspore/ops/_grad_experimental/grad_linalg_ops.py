@@ -30,7 +30,6 @@ from mindspore.ops._grad.grad_base import bprop_getters
 from mindspore.ops._grad.grad_base import dyn_rank
 
 _shape = arrays.Shape()
-_dyn_shape = arrays.TensorShape()
 
 _dtype = arrays.DType()
 _cast = arrays.Cast()
@@ -86,7 +85,7 @@ def _matrix_diag(diagonal):
     """Do matrix diagnoal"""
     diagonal_shape = _shape(diagonal)
     if F.is_sequence_value_unknown(diagonal_shape):
-        diagonal_shape = _dyn_shape(diagonal)
+        diagonal_shape = _shape(diagonal)
         row = P.Cast()(diagonal_shape[-1], mindspore.int32)
         return arrays.MatrixDiagV3()(diagonal, _k_0, row, row, P.Cast()(0, _dtype(diagonal)))
 
@@ -98,7 +97,7 @@ def _mat_mul(x, y):
     """Do matmul"""
     shape = _shape(x)
     if F.is_sequence_value_unknown(shape):
-        shape = _dyn_shape(x)
+        shape = _shape(x)
         tensor_rank = dyn_rank(x)
     else:
         tensor_rank = len(shape)
@@ -126,7 +125,7 @@ def get_bprop_svd(self):
 
         a_shape = _shape(a)
         if F.is_sequence_value_unknown(a_shape):
-            a_shape = _dyn_shape(a)
+            a_shape = _shape(a)
             tensor_rank = dyn_rank(a)
         else:
             tensor_rank = len(a_shape)

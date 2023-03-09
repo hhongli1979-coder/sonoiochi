@@ -72,7 +72,7 @@ def get_bprop_bias_add_grad(self):
     def bprop(dy, out, dout):
         reshape = P.Reshape()
         tile = P.Tile()
-        dyn_shape = P.TensorShape()
+        dyn_shape = P.Shape()
         dy_shape = dy.shape
         dout_shape = dout.shape
         if F.is_sequence_value_unknown(dy_shape) or F.is_sequence_value_unknown(dout_shape):
@@ -102,7 +102,7 @@ def get_bprop_conv3d(self):
         pad=self.pad, stride=self.stride, dilation=self.dilation, group=self.group, data_format=self.data_format
     )
     get_shape = P.Shape()
-    get_dyn_shape = P.TensorShape()
+    get_dyn_shape = P.Shape()
     cast = P.Cast()
     get_dtype = P.DType()
 
@@ -133,7 +133,7 @@ def get_bprop_conv3d_transpose(self):
         out_channel=self.in_channel, kernel_size=self.kernel_size, mode=self.mode, pad_mode="pad",
         pad=pad_list, stride=self.stride, dilation=self.dilation, group=self.group, data_format=self.data_format
     )
-    get_dyn_shape = P.TensorShape()
+    get_dyn_shape = P.Shape()
 
     def bprop(x, w, out, dout):
         if F.is_sequence_value_unknown(F.shape(w)):
@@ -167,7 +167,7 @@ def get_bprop_extract_image_patches(self):
     cast = P.Cast()
     matmul = P.MatMul()
     range_ = P.Range()
-    dyn_shape_op = P.TensorShape()
+    dyn_shape_op = P.Shape()
     ones_like = P.OnesLike()
 
     _, _, ksizes_row, ksizes_col = self.ksizes
@@ -304,7 +304,7 @@ def get_bprop_max_pool_grad_grad(self):
     else:
         raise RuntimeError("MaxPoolGradGrad does not support on CPU!")
     shape_op = P.Shape()
-    dyn_shape_op = P.TensorShape()
+    dyn_shape_op = P.Shape()
     op_range = P.Range()
     dyn_broadcast_op = inner.DynamicBroadcastTo()
 
@@ -439,7 +439,7 @@ def get_bprop_avg_pool_grad(self):
 def get_bprop_adaptive_avg_pool2d_grad(self):
     """Grad definition for `AdaptiveAvgPool2D` operation."""
     adaptive_avgpool_grad = G.AdaptiveAvgPool2DGrad()
-    shape = P.TensorShape()
+    shape = P.Shape()
 
     def bprop(x, out, dout):
         dx = adaptive_avgpool_grad(dout, shape(x))
@@ -465,7 +465,7 @@ def get_bprop_avg_pool_3d_grad(self):
     def bprop(x, out, dout):
         x_shape = F.shape(x)
         if F.is_sequence_value_unknown(x_shape):
-            x_shape = P.TensorShape()(x)
+            x_shape = P.Shape()(x)
         dx = avgpool3d_grad(x_shape, dout)
         return (dx,)
 
@@ -940,7 +940,7 @@ def get_bprop_top_kv2(self):
     scatter = P.ScatterNd()
     expand_dims = P.ExpandDims()
     shape_op = P.Shape()
-    dyn_shape = P.TensorShape()
+    dyn_shape = P.Shape()
     reshape_op = P.Reshape()
     dtype = P.DType()
     cast = P.Cast()
@@ -1216,7 +1216,7 @@ def get_bprop_sigmoid_crossentropy_with_logits(self):
 def get_bprop_pad(self):
     """Grad definition for `Pad` operation."""
     shape_op = P.Shape()
-    dyn_shape_op = P.TensorShape()
+    dyn_shape_op = P.Shape()
     paddings = self.paddings
 
     def bprop(x, out, dout):
@@ -1248,7 +1248,7 @@ def get_bprop_mirror_pad(self):
 def get_bprop_roi_align(self):
     """Grad definition for `ROIAlign` operation."""
     shape_op = P.Shape()
-    dyn_shape = P.TensorShape()
+    dyn_shape = P.Shape()
     pooled_height = self.pooled_height
     pooled_width = self.pooled_width
     spatial_scale = self.spatial_scale
@@ -1279,7 +1279,7 @@ def get_bprop_conv2d_backprop_input(self):
         dilation=self.dilation, stride=self.stride, group=self.group, data_format=self.format
     )
     get_shape = P.Shape()
-    get_dyn_shape = P.TensorShape()
+    get_dyn_shape = P.Shape()
 
     def bprop(x, w, f_sizes, out, dout):
         w_shape = get_shape(w)
@@ -1483,7 +1483,7 @@ def get_bprop_conv2d_backprop_filter(self):
         dilation=self.dilation, stride=self.stride, group=self.group, data_format=self.format
     )
     get_shape = P.Shape()
-    get_dyn_shape = P.TensorShape()
+    get_dyn_shape = P.Shape()
 
     def bprop(dy, x, filter_size, out, dout):
         x_shape = get_shape(x)

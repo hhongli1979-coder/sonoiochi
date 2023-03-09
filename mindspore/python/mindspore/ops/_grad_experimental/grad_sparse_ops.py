@@ -46,7 +46,7 @@ from mindspore.ops._grad.grad_base import bprop_getters
 from mindspore import context
 
 # Unused parameters are placeholders.
-dyn_shape_op = P.TensorShape()
+dyn_shape_op = P.Shape()
 is_sub_class = IsSubClass()
 
 

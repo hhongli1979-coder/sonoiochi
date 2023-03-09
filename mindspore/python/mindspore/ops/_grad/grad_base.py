@@ -24,7 +24,7 @@ from mindspore.ops.operations._inner_ops import DynamicBroadcastTo
 from mindspore.ops import functional as F
 from mindspore.ops.operations import _sequence_ops as seq_op
 import mindspore as ms
-dyn_shape = P.TensorShape()
+dyn_shape = P.Shape()
 cast = P.Cast()
 
 
