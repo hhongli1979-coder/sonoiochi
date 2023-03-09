@@ -17,7 +17,6 @@
 #include "distributed/rpc/tcp/connection.h"
 
 #include <memory>
-#include <utility>
 
 #include "distributed/rpc/tcp/tcp_socket_operation.h"
 #include "distributed/rpc/tcp/ssl_socket_operation.h"

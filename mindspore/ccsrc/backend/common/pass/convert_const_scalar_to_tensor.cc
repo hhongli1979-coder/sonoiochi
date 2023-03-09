@@ -15,7 +15,6 @@
  */
 #include "backend/common/pass/convert_const_scalar_to_tensor.h"
 #include <memory>
-#include <utility>
 #include "include/common/utils/convert_utils.h"
 #include "backend/common/optimizer/helper.h"
 #include "include/backend/anf_runtime_algorithm.h"

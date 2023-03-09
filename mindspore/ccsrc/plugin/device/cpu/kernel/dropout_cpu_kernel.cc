@@ -16,10 +16,8 @@
 
 #include "plugin/device/cpu/kernel/dropout_cpu_kernel.h"
 
-#include <algorithm>
 #include <random>
 #include <map>
-#include <functional>
 #include <utility>
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
 #include "mindspore/core/ops/dropout.h"

@@ -19,7 +19,6 @@
 #include <cmath>
 #include <complex>
 #include <string>
-#include <thread>
 #include <unordered_map>
 #include <utility>
 #include <functional>

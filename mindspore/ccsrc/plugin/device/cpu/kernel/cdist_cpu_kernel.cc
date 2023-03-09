@@ -15,7 +15,6 @@
  */
 
 #include "plugin/device/cpu/kernel/cdist_cpu_kernel.h"
-#include <utility>
 #include <algorithm>
 #include "plugin/device/cpu/kernel/nnacl/op_base.h"
 #include "plugin/device/cpu/kernel/nnacl/fp32/cdist_fp32.h"

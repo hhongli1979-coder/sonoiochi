@@ -16,7 +16,6 @@
 
 #include "plugin/device/cpu/kernel/random_shuffle_cpu_kernel.h"
 #include <algorithm>
-#include <functional>
 #include <complex>
 #include "mindspore/core/ops/random_shuffle.h"
 

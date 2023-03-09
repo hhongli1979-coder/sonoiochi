@@ -15,7 +15,6 @@
  */
 #include <algorithm>
 #include <cmath>
-#include <functional>
 #include <map>
 #include "plugin/device/cpu/kernel/ps_roi_pooling_grad_cpu_kernel.h"
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"

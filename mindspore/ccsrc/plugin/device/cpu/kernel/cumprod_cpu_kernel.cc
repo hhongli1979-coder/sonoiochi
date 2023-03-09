@@ -16,7 +16,6 @@
 
 #include "plugin/device/cpu/kernel/cumprod_cpu_kernel.h"
 
-#include <thread>
 #include "mindspore/core/ops/cumprod.h"
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
 

@@ -18,7 +18,6 @@
 #include <unistd.h>
 #include <sys/wait.h>
 #include <algorithm>
-#include <vector>
 #include <thread>
 #include "mindspore/core/utils/log_adapter.h"
 #include "cxx_api/model/model_converter_utils/shared_memory.h"

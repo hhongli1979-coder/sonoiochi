@@ -14,7 +14,6 @@
  * limitations under the License.
  */
 #include "plugin/device/ascend/optimizer/ir_fission/diag_fission.h"
-#include <algorithm>
 #include <memory>
 #include <vector>
 #include <set>

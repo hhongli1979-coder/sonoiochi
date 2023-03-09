@@ -33,10 +33,6 @@
 #include <event2/util.h>
 
 #include <cstdio>
-#include <cstdlib>
-#include <cstring>
-#include <functional>
-#include <regex>
 
 namespace mindspore {
 namespace ps {

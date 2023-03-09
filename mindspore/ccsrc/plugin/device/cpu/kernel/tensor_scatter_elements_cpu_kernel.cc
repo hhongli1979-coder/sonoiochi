@@ -15,8 +15,6 @@
  */
 
 #include "plugin/device/cpu/kernel/tensor_scatter_elements_cpu_kernel.h"
-#include <algorithm>
-#include <limits>
 #include <functional>
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
 #include "mindspore/core/ops/tensor_scatter_elements.h"

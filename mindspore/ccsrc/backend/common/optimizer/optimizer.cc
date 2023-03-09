@@ -16,7 +16,6 @@
 #include "backend/common/optimizer/optimizer.h"
 
 #include <memory>
-#include <string>
 #include <vector>
 #include <utility>
 

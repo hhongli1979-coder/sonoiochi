@@ -19,7 +19,6 @@
 #include <dirent.h>
 #include <cmath>
 #include <algorithm>
-#include <numeric>
 #include <tuple>
 #include <utility>
 

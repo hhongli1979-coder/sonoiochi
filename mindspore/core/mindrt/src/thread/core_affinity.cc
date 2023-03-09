@@ -16,7 +16,6 @@
 
 #include "thread/core_affinity.h"
 #include <string.h>
-#include <cstdlib>
 #include <string>
 #include <algorithm>
 #ifdef MS_COMPILE_IOS

@@ -15,7 +15,6 @@
  */
 
 #include "plugin/device/cpu/kernel/pack_cpu_kernel.h"
-#include <thread>
 #include <algorithm>
 #include <string>
 #include <map>

@@ -17,7 +17,6 @@
 #include "plugin/device/cpu/kernel/rl/priority_replay_buffer_cpu_kernel.h"
 
 #include <vector>
-#include <algorithm>
 #include <memory>
 #include <functional>
 #include "kernel/kernel.h"

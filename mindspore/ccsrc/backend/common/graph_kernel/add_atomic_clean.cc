@@ -17,8 +17,6 @@
 #include "backend/common/graph_kernel/add_atomic_clean.h"
 
 #include <algorithm>
-#include <functional>
-#include <map>
 #include <memory>
 #include <utility>
 #include <set>

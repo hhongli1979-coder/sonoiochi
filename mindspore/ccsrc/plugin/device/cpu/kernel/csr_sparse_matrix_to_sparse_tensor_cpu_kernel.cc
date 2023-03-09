@@ -14,7 +14,6 @@
  * limitations under the License.
  */
 
-#include <iostream>
 #include "plugin/device/cpu/kernel/csr_sparse_matrix_to_sparse_tensor_cpu_kernel.h"
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
 

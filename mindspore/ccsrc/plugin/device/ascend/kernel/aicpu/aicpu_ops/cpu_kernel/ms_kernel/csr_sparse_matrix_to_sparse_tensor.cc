@@ -16,7 +16,6 @@
 #include "csr_sparse_matrix_to_sparse_tensor.h"
 
 #include <complex>
-#include <iostream>
 
 #include "cpu_kernel_utils.h"
 #include "utils/kernel_util.h"

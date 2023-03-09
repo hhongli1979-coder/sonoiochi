@@ -15,7 +15,6 @@
  */
 
 #include "plugin/device/cpu/kernel/utils/sampling_kernels.h"
-#include <algorithm>
 #include <map>
 
 namespace mindspore {

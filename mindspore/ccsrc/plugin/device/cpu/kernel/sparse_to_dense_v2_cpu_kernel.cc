@@ -15,7 +15,6 @@
  */
 
 #include "plugin/device/cpu/kernel/sparse_to_dense_v2_cpu_kernel.h"
-#include <algorithm>
 #include <utility>
 #include <vector>
 #include <memory>

@@ -15,7 +15,6 @@
  */
 
 #include "plugin/device/cpu/kernel/tile_cpu_kernel.h"
-#include <algorithm>
 #include <map>
 #include <numeric>
 #include <functional>

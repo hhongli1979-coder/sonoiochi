@@ -16,10 +16,8 @@
 
 #include "plugin/device/cpu/kernel/index_put_cpu_kernel.h"
 
-#include <algorithm>
 #include <complex>
 #include <functional>
-#include <iostream>
 
 #include "mindspore/core/ops/index_put.h"
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"

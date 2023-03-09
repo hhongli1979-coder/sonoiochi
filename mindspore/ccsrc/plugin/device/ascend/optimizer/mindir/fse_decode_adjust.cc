@@ -15,7 +15,6 @@
  */
 #include "plugin/device/ascend/optimizer/mindir/fse_decode_adjust.h"
 
-#include <vector>
 #include <memory>
 #include <string>
 

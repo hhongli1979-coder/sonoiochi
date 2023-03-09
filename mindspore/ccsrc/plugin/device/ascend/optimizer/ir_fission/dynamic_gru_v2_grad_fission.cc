@@ -18,7 +18,6 @@
 #include <map>
 #include <memory>
 #include <string>
-#include <algorithm>
 #include "include/backend/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 #include "backend/common/optimizer/helper.h"

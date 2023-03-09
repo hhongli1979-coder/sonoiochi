@@ -18,7 +18,6 @@
 
 #include <limits>
 #include <algorithm>
-#include <functional>
 #include <utility>
 #include <vector>
 #include <map>
