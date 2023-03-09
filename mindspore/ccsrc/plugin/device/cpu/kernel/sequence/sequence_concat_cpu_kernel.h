@@ -27,7 +27,7 @@
 namespace mindspore {
 namespace kernel {
 class SequenceConcatCpuKernelMod : public NativeCpuKernelMod,
-                                 public MatchKernelHelper<SequenceConcatCpuKernelMod, AddressPtr> {
+                                   public MatchKernelHelper<SequenceConcatCpuKernelMod, AddressPtr> {
  public:
   SequenceConcatCpuKernelMod() = default;
   ~SequenceConcatCpuKernelMod() override = default;

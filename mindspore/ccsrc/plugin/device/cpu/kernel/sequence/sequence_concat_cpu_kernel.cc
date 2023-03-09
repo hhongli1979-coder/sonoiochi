@@ -34,14 +34,12 @@ constexpr int kOutputsNum = 1;
 
 using complex64 = std::complex<float>;
 using complex128 = std::complex<double>;
-} // namespace
+}  // namespace
 
 bool SequenceConcatCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
                                       const std::vector<KernelTensorPtr> &outputs) {
   MS_EXCEPTION_IF_NULL(base_operator);
   kernel_name_ = base_operator->name();
-  MS_LOG(WARNING) << "=================  In SequenceConcatCpuKernelMod::Init " << kernel_name_ << " ================";
-  // CHECK_KERNEL_INPUTS_NUM(inputs.size(), kInputsNum, kernel_name_);
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kOutputsNum, kernel_name_);
   auto kernel_ptr = std::dynamic_pointer_cast<ops::SequenceConcat>(base_operator);
   MS_EXCEPTION_IF_NULL(kernel_ptr);
@@ -53,15 +51,11 @@ int SequenceConcatCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, con
                                        const std::vector<KernelTensorPtr> &outputs,
                                        const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost) {
   int ret = KernelMod::Resize(base_operator, inputs, outputs, inputsOnHost);
-  MS_LOG(WARNING) << "=================  In SequenceConcatCpuKernelMod::Resize  ================" << inputs.size();
   if (ret != 0) {
     return ret;
   }
-  
+
   tuple_shape_ = inputs[0]->GetShapeVector();
-  MS_LOG(WARNING) << "outputs size: " << outputs[0]->GetShapeVector();
-  MS_LOG(WARNING) << "tuple shape size: " << tuple_shape_.size();
-  MS_LOG(WARNING) << "=========  In SequenceConcatCpuKernelMod::Resize  ======" << tuple_shape_[0] << tuple_shape_[1] << tuple_shape_[2];
   if (tuple_shape_.empty()) {
     MS_LOG(EXCEPTION) << "For '" << kernel_name_ << " the input tuple size must greater 0";
   }
@@ -69,11 +63,7 @@ int SequenceConcatCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, con
   std::copy(tuple_shape_.begin() + 1, tuple_shape_.end(), std::back_inserter(shape_vec_item));
 
   input_num_ = tuple_shape_[0];
-  MS_LOG(WARNING) << "=================  In SequenceConcatCpuKernelMod::Resize  ==" << input_num_;
   inputs_shape_.clear();
-  // for (size_t i = 0; i < inputs.size(); ++i) {
-  //   inputs_shape_.push_back(inputs[i]->GetShapeVector());
-  // }
   for (size_t i = 0; i < input_num_; ++i) {
     inputs_shape_.push_back(shape_vec_item);
   }
@@ -82,8 +72,7 @@ int SequenceConcatCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, con
   if (axis_ < 0) {
     axis_ = axis_ + SizeToInt(inputs_shape_[0].size());
   }
-  MS_LOG(WARNING) << "=================  Resize  inputs_shape_[0]==" << SizeToInt(inputs_shape_[0].size());
-  MS_LOG(WARNING) << "=================  Resize  axis==" << axis_;
+
   input_flat_shape_list_.clear();
   for (size_t i = 0; i < input_num_; i++) {
     auto input_shape_i = inputs_shape_[i];
@@ -105,14 +94,11 @@ template <typename T>
 bool SequenceConcatCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs,
                                               const std::vector<AddressPtr> &workspace,
                                               const std::vector<AddressPtr> &outputs) {
-  // size_t elements_num = outputs[0]->size / sizeof(T);
-  // MS_LOG(WARNING) << "=================  In LaunchKernel  ==" << elements_num;
   const auto input_addr = GetDeviceAddress<T>(inputs, 0);
   auto *output_addr = reinterpret_cast<T *>(outputs[0]->addr);
 
   size_t element_index_size =
     std::accumulate(tuple_shape_.begin() + 1, tuple_shape_.end(), 1, std::multiplies<int64_t>());
-  MS_LOG(WARNING) << "=================  In SequenceConcatCpuKernelMod::element_index_size  ==" << element_index_size;
 
   std::vector<T *> input_addr_list;
   for (size_t j = 0; j < input_num_; ++j) {
@@ -123,10 +109,7 @@ bool SequenceConcatCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inp
     return true;
   }
 
-  MS_LOG(WARNING) << "=================  In SequenceConcatCpuKernelMod::input_addr_list  ==" << input_addr_list.size();
-  MS_LOG(WARNING) << "=================  In SequenceConcatCpuKernelMod::input_flat_shape_list_  ==" << input_flat_shape_list_.size();
   auto concat_times = LongToSize(input_flat_shape_list_[0][0]) * input_num_;
-  MS_LOG(WARNING) << "=================  In SequenceConcatCpuKernelMod::concat times  ==" << concat_times;
   auto task = [&](size_t start, size_t end) {
     for (size_t pos = start; pos < end; ++pos) {
       size_t i = pos / input_num_;
@@ -149,25 +132,23 @@ bool SequenceConcatCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inp
   return true;
 }
 
-#define SEQUENCE_CONCAT_REG(ms_type, builtin_type)                                                    \
-  {                                                                                                 \
-    KernelAttr().AddInputAttr(kObjectTypeTuple, ms_type).AddOutputAttr(kObjectTypeNumber, ms_type), \
-      &SequenceConcatCpuKernelMod::LaunchKernel<builtin_type>                                         \
-  },                                                                                                \
-  {                                                                                                 \
-    KernelAttr().AddInputAttr(kObjectTypeTuple, ms_type).AddOutputAttr(ms_type),                    \
-      &SequenceConcatCpuKernelMod::LaunchKernel<builtin_type>                                         \
+#define SEQUENCE_CONCAT_REG(ms_type, builtin_type)                                                 \
+  {KernelAttr().AddInputAttr(kObjectTypeTuple, ms_type).AddOutputAttr(kObjectTypeNumber, ms_type), \
+   &SequenceConcatCpuKernelMod::LaunchKernel<builtin_type>},                                       \
+  {                                                                                                \
+    KernelAttr().AddInputAttr(kObjectTypeTuple, ms_type).AddOutputAttr(ms_type),                   \
+      &SequenceConcatCpuKernelMod::LaunchKernel<builtin_type>                                      \
   }
 
 const SequenceConcatCpuKernelMod::FuncList &SequenceConcatCpuKernelMod::GetFuncList() const {
   static const FuncList func_list = {
-    SEQUENCE_CONCAT_REG(kNumberTypeInt8, int8_t),          SEQUENCE_CONCAT_REG(kNumberTypeInt16, int16_t),
-    SEQUENCE_CONCAT_REG(kNumberTypeInt32, int32_t),        SEQUENCE_CONCAT_REG(kNumberTypeInt64, int64_t),
-    SEQUENCE_CONCAT_REG(kNumberTypeUInt8, uint8_t),        SEQUENCE_CONCAT_REG(kNumberTypeUInt16, uint16_t),
-    SEQUENCE_CONCAT_REG(kNumberTypeUInt32, uint32_t),      SEQUENCE_CONCAT_REG(kNumberTypeUInt64, uint64_t),
-    SEQUENCE_CONCAT_REG(kNumberTypeFloat16, float16),      SEQUENCE_CONCAT_REG(kNumberTypeFloat32, float),
-    SEQUENCE_CONCAT_REG(kNumberTypeFloat64, double),       SEQUENCE_CONCAT_REG(kNumberTypeComplex64, complex64),
-    SEQUENCE_CONCAT_REG(kNumberTypeComplex128, complex128),SEQUENCE_CONCAT_REG(kNumberTypeBool, bool)};
+    SEQUENCE_CONCAT_REG(kNumberTypeInt8, int8_t),           SEQUENCE_CONCAT_REG(kNumberTypeInt16, int16_t),
+    SEQUENCE_CONCAT_REG(kNumberTypeInt32, int32_t),         SEQUENCE_CONCAT_REG(kNumberTypeInt64, int64_t),
+    SEQUENCE_CONCAT_REG(kNumberTypeUInt8, uint8_t),         SEQUENCE_CONCAT_REG(kNumberTypeUInt16, uint16_t),
+    SEQUENCE_CONCAT_REG(kNumberTypeUInt32, uint32_t),       SEQUENCE_CONCAT_REG(kNumberTypeUInt64, uint64_t),
+    SEQUENCE_CONCAT_REG(kNumberTypeFloat16, float16),       SEQUENCE_CONCAT_REG(kNumberTypeFloat32, float),
+    SEQUENCE_CONCAT_REG(kNumberTypeFloat64, double),        SEQUENCE_CONCAT_REG(kNumberTypeComplex64, complex64),
+    SEQUENCE_CONCAT_REG(kNumberTypeComplex128, complex128), SEQUENCE_CONCAT_REG(kNumberTypeBool, bool)};
   return func_list;
 }
 MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, SequenceConcat, SequenceConcatCpuKernelMod);

@@ -631,6 +631,9 @@ class SequenceConcat(Primitive):
     .. note::
         This is only for internal used.
 
+    Args:
+        axis (Int): The axis to be concat.    
+
     Inputs:
         - **sequence** (Union[List, Tuple]) - The sequence.
 
@@ -648,13 +651,6 @@ class SequenceConcat(Primitive):
         """Initialize SequenceConcat"""
         self.axis = axis
         validator.check_value_type("axis", axis, [int], self.name)
-
-    # def infer_value(self, input_x):
-    #     """Implement Concat infer value"""
-    #     value = None
-    #     if input_x is not None and None not in input_x:
-    #         value = Tensor(np.concatenate([x.asnumpy() for x in input_x], axis=self.axis))
-    #     return value
 
 
 class tuple_greater_than(Primitive):
