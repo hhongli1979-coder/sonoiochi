@@ -24,6 +24,7 @@
 #include "plugin/device/cpu/kernel/nnacl/errorcode.h"
 #include "utils/ms_utils.h"
 #include "include/common/thread_pool.h"
+#include "mindspore/core/ops/sequence_concat.h"
 
 namespace mindspore {
 namespace kernel {
@@ -39,9 +40,12 @@ bool SequenceConcatCpuKernelMod::Init(const BaseOperatorPtr &base_operator, cons
                                       const std::vector<KernelTensorPtr> &outputs) {
   MS_EXCEPTION_IF_NULL(base_operator);
   kernel_name_ = base_operator->name();
+  MS_LOG(WARNING) << "=================  In SequenceConcatCpuKernelMod::Init " << kernel_name_ << " ================";
   // CHECK_KERNEL_INPUTS_NUM(inputs.size(), kInputsNum, kernel_name_);
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kOutputsNum, kernel_name_);
-  
+  auto kernel_ptr = std::dynamic_pointer_cast<ops::SequenceConcat>(base_operator);
+  MS_EXCEPTION_IF_NULL(kernel_ptr);
+  ori_axis_ = kernel_ptr->get_axis();
   return MatchKernelFunc(base_operator, inputs, outputs);
 }
 
@@ -49,25 +53,37 @@ int SequenceConcatCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, con
                                        const std::vector<KernelTensorPtr> &outputs,
                                        const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost) {
   int ret = KernelMod::Resize(base_operator, inputs, outputs, inputsOnHost);
+  MS_LOG(WARNING) << "=================  In SequenceConcatCpuKernelMod::Resize  ================" << inputs.size();
   if (ret != 0) {
     return ret;
   }
-
+  
   tuple_shape_ = inputs[0]->GetShapeVector();
+  MS_LOG(WARNING) << "outputs size: " << outputs[0]->GetShapeVector();
+  MS_LOG(WARNING) << "tuple shape size: " << tuple_shape_.size();
+  MS_LOG(WARNING) << "=========  In SequenceConcatCpuKernelMod::Resize  ======" << tuple_shape_[0] << tuple_shape_[1] << tuple_shape_[2];
   if (tuple_shape_.empty()) {
     MS_LOG(EXCEPTION) << "For '" << kernel_name_ << " the input tuple size must greater 0";
   }
+  std::vector<int64_t> shape_vec_item;
+  std::copy(tuple_shape_.begin() + 1, tuple_shape_.end(), std::back_inserter(shape_vec_item));
 
-  input_num_ = inputs.size();
+  input_num_ = tuple_shape_[0];
+  MS_LOG(WARNING) << "=================  In SequenceConcatCpuKernelMod::Resize  ==" << input_num_;
   inputs_shape_.clear();
-  for (size_t i = 0; i < inputs.size(); ++i) {
-    inputs_shape_.push_back(inputs[i]->GetShapeVector());
+  // for (size_t i = 0; i < inputs.size(); ++i) {
+  //   inputs_shape_.push_back(inputs[i]->GetShapeVector());
+  // }
+  for (size_t i = 0; i < input_num_; ++i) {
+    inputs_shape_.push_back(shape_vec_item);
   }
+
   axis_ = ori_axis_;
   if (axis_ < 0) {
     axis_ = axis_ + SizeToInt(inputs_shape_[0].size());
   }
-
+  MS_LOG(WARNING) << "=================  Resize  inputs_shape_[0]==" << SizeToInt(inputs_shape_[0].size());
+  MS_LOG(WARNING) << "=================  Resize  axis==" << axis_;
   input_flat_shape_list_.clear();
   for (size_t i = 0; i < input_num_; i++) {
     auto input_shape_i = inputs_shape_[i];
@@ -89,17 +105,28 @@ template <typename T>
 bool SequenceConcatCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs,
                                               const std::vector<AddressPtr> &workspace,
                                               const std::vector<AddressPtr> &outputs) {
+  // size_t elements_num = outputs[0]->size / sizeof(T);
+  // MS_LOG(WARNING) << "=================  In LaunchKernel  ==" << elements_num;
+  const auto input_addr = GetDeviceAddress<T>(inputs, 0);
   auto *output_addr = reinterpret_cast<T *>(outputs[0]->addr);
+
+  size_t element_index_size =
+    std::accumulate(tuple_shape_.begin() + 1, tuple_shape_.end(), 1, std::multiplies<int64_t>());
+  MS_LOG(WARNING) << "=================  In SequenceConcatCpuKernelMod::element_index_size  ==" << element_index_size;
+
   std::vector<T *> input_addr_list;
   for (size_t j = 0; j < input_num_; ++j) {
-    auto *tmp_addr = reinterpret_cast<T *>(inputs[j]->addr);
+    auto *tmp_addr = reinterpret_cast<T *>(input_addr + j * element_index_size);
     (void)input_addr_list.emplace_back(tmp_addr);
   }
   if (input_flat_shape_list_.size() == 0 || input_flat_shape_list_[0].size() == 0) {
     return true;
   }
 
+  MS_LOG(WARNING) << "=================  In SequenceConcatCpuKernelMod::input_addr_list  ==" << input_addr_list.size();
+  MS_LOG(WARNING) << "=================  In SequenceConcatCpuKernelMod::input_flat_shape_list_  ==" << input_flat_shape_list_.size();
   auto concat_times = LongToSize(input_flat_shape_list_[0][0]) * input_num_;
+  MS_LOG(WARNING) << "=================  In SequenceConcatCpuKernelMod::concat times  ==" << concat_times;
   auto task = [&](size_t start, size_t end) {
     for (size_t pos = start; pos < end; ++pos) {
       size_t i = pos / input_num_;

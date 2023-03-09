@@ -56,6 +56,7 @@ AbstractBasePtr SequenceConcatInferInner(const PrimitivePtr &primitive, const st
   if (queue->elements().size() == 0) {
     MS_LOG(EXCEPTION) << "Sequence length should not be 0.";
   }
+  MS_LOG(WARNING) << "queue size: " << queue->elements().size();
   return queue->elements()[0];
 }
 

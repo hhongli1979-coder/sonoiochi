@@ -13,8 +13,10 @@
 # limitations under the License.
 # ============================================================================
 """Operations for sequence"""
+import numpy as np
 
 from mindspore.ops.primitive import Primitive, prim_attr_register
+from mindspore._checkparam import Validator as validator
 
 
 class ListAppend(Primitive):
@@ -633,7 +635,7 @@ class SequenceConcat(Primitive):
         - **sequence** (Union[List, Tuple]) - The sequence.
 
     Outputs:
-        The addition of all input.
+        The concat of all input.
 
     Raises:
         TypeError: The 'sequence' is not list or tuple.
@@ -642,9 +644,17 @@ class SequenceConcat(Primitive):
         ``Ascend`` ``GPU`` ``CPU``
     """
     @prim_attr_register
-    def __init__(self):
+    def __init__(self, axis=0):
         """Initialize SequenceConcat"""
-        self.init_prim_io_names(inputs=["x"], outputs=["y"])
+        self.axis = axis
+        validator.check_value_type("axis", axis, [int], self.name)
+
+    # def infer_value(self, input_x):
+    #     """Implement Concat infer value"""
+    #     value = None
+    #     if input_x is not None and None not in input_x:
+    #         value = Tensor(np.concatenate([x.asnumpy() for x in input_x], axis=self.axis))
+    #     return value
 
 
 class tuple_greater_than(Primitive):

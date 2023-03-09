@@ -21,17 +21,18 @@ from mindspore.common import mutable
 from mindspore.ops.operations._sequence_ops import SequenceConcat
 from sequence_help import context_prepare
 
-context.set_context(mode=context.GRAPH_MODE)
+# context.set_context(device_target="CPU", mode=context.PYNATIVE_MODE, save_graphs=True, save_graphs_path="./graphs")
+context.set_context(device_target="CPU", mode=context.GRAPH_MODE)
 context_prepare()
 
 
 class NetSequenceConcat(nn.Cell):
-    def __init__(self):
+    def __init__(self, axis=0):
         super().__init__()
-        self.op = SequenceConcat()
+        self.op = SequenceConcat(axis=axis)
 
-    def construct(self, seq, axis=0):
-        return self.op(seq, axis)
+    def construct(self, seq):
+        return self.op(seq)
 
 
 @pytest.mark.level0
@@ -63,6 +64,8 @@ def test_seq_tensor_concat1():
     expect = Tensor([[1, 2], [2, 3], [2, 3], [3, 4], [3, 4], [4, 5]])
     net = NetSequenceConcat()
     res = net(seq)
+    print("=====--------- ============")
+    print(res)
     assert np.all(res.asnumpy() == expect.asnumpy())
 
 
