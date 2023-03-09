@@ -75,7 +75,7 @@ class EighGpuKernelMod : public NativeGpuKernelMod {
     is_null_input_ = CHECK_SHAPE_NULL(A_shape, kernel_name_, "input");
     if (is_null_input_) {
       InitSizeLists();
-      return KRET_RESIZE_FAILED;
+      return KRET_OK;
     }
 
     m_ = LongToSizeClipNeg(A_shape[0]);
