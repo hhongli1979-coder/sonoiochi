@@ -43,11 +43,6 @@ class MIND_API ReduceFusion : public Reduce {
   void Init(const bool keep_dims = false, const ReduceMode mode = ReduceMode::Reduce_Mean,
             const bool reduce_to_end = false, const float coeff = 1.0);
 
-  /// \brief Method to set keep_dims attribute.
-  ///
-  /// \param[in] keep_dims Define a boolean value to indicate whether output dimension is kept or not.
-  void set_keep_dims(const bool keep_dims);
-
   /// \brief Method to set mode attribute.
   ///
   /// \param[in] mode Define the concrete reduction mode.
@@ -64,11 +59,6 @@ class MIND_API ReduceFusion : public Reduce {
   /// \param[in] coeff Define a size factor applied to output.
   void set_coeff(const float coeff);
 
-  /// \brief Method to get keep_dims attribute.
-  ///
-  /// \return a boolean value.
-  bool get_keep_dims() const;
-
   /// \brief Method to get mode attribute.
   ///
   /// \return reduction mode.
@@ -84,8 +74,6 @@ class MIND_API ReduceFusion : public Reduce {
   /// \return a size factor applied to output.
   float get_coeff() const;
 };
-abstract::AbstractBasePtr ReduceFusionInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                                            const std::vector<abstract::AbstractBasePtr> &input_args);
 }  // namespace ops
 }  // namespace mindspore
 

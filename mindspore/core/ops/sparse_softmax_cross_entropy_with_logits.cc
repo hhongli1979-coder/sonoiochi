@@ -132,6 +132,5 @@ class MIND_API AGSparseSoftmaxCrossEntropyWithLogitsInfer : public abstract::OpI
 
 REGISTER_PRIMITIVE_OP_INFER_IMPL(SparseSoftmaxCrossEntropyWithLogits, prim::kPrimSparseSoftmaxCrossEntropyWithLogits,
                                  AGSparseSoftmaxCrossEntropyWithLogitsInfer, false);
-// REGISTER_PRIMITIVE_C(kNameSparseSoftmaxCrossEntropyWithLogits, SparseSoftmaxCrossEntropyWithLogits);
 }  // namespace ops
 }  // namespace mindspore

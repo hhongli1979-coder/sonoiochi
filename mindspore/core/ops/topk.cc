@@ -100,11 +100,6 @@ AbstractBasePtr TopKInfer(const abstract::AnalysisEnginePtr &, const PrimitivePt
   return abstract::MakeAbstract(infer_shape, infer_type);
 }
 
-bool TopK::get_attr(const char *attr) const {
-  auto attr_ptr = GetAttr(attr);
-  return GetValue<bool>(attr_ptr);
-}
-
 // AG means auto generated
 class MIND_API AGTopKInfer : public abstract::OpInferBase {
  public:

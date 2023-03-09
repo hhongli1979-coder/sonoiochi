@@ -25,6 +25,8 @@
 #include "ops/base_operator.h"
 #include "mindapi/base/types.h"
 #include "mindapi/base/format.h"
+#include "ir/anf.h"
+#include "abstract/ops/op_infer.h"
 
 namespace mindspore {
 namespace ops {
@@ -77,6 +79,14 @@ class MIND_API MaxPool : public BaseOperator {
   ///
   /// \return round_mode.
   RoundMode get_round_mode() const;
+};
+
+// AG means auto generated
+class MIND_API AGMaxPoolInfer : public abstract::OpInferBase {
+ public:
+  BaseShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override;
+
+  TypePtr InferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override;
 };
 
 MIND_API abstract::AbstractBasePtr MaxPoolInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,

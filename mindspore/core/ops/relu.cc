@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2021 Huawei Technologies Co., Ltd
+ * Copyright 2020-2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -22,6 +22,7 @@
 #include "utils/check_convert_utils.h"
 #include "abstract/ops/primitive_infer_map.h"
 #include "mindapi/src/helper.h"
+#include "ops/fusion/activation.h"
 
 namespace mindspore {
 namespace ops {
@@ -57,5 +58,6 @@ abstract::AbstractBasePtr ReLUInferFunc(const abstract::AnalysisEnginePtr &, con
   return abstract::MakeAbstract(shape, type);
 }
 REGISTER_PRIMITIVE_OP_INFER_IMPL(ReLU, prim::kPrimReLU, ReLUInfer, false);
+REGISTER_PRIMITIVE_OP_INFER_IMPL(Activation, prim::kPrimActivation, ReLUInfer, false);
 }  // namespace ops
 }  // namespace mindspore

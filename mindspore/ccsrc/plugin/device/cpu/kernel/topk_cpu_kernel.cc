@@ -95,7 +95,7 @@ bool TopKCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::vec
   MS_EXCEPTION_IF_NULL(base_operator);
   kernel_name_ = base_operator->name();
   auto kernel_ptr = std::make_shared<ops::TopK>(base_operator->GetPrim());
-  sorted_ = kernel_ptr->get_attr("sorted");
+  sorted_ = kernel_ptr->get_sorted();
   return true;
 }
 
@@ -118,7 +118,7 @@ int TopKCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::ve
   inner_size_ = x_shape_[x_shape_.size() - 1];
 
   auto kernel_ptr = std::make_shared<ops::TopK>(base_operator->GetPrim());
-  sorted_ = kernel_ptr->get_attr("sorted");
+  sorted_ = kernel_ptr->get_sorted();
   dtype_ = inputs[0]->GetDtype();
 
   size_t element_size = outer_size_ * inner_size_;

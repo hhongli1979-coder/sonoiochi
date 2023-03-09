@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2021-2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -24,7 +24,7 @@
 #include <vector>
 #include "backend/common/optimizer/pass.h"
 #include "tools/optimizer/common/format_utils.h"
-#include "tools/optimizer/graph/infershape_pass.h"
+#include "tools/optimizer/graph/node_infershape.h"
 
 using mindspore::converter::FmkType;
 namespace mindspore {

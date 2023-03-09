@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2021 Huawei Technologies Co., Ltd
+ * Copyright 2020-2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -72,6 +72,5 @@ void Activation::Init(const float alpha, const float min_val, const float max_va
   this->set_activation_type(activation_type);
   this->set_approximate(approximate);
 }
-REGISTER_PRIMITIVE_C(kNameActivation, Activation);
 }  // namespace ops
 }  // namespace mindspore

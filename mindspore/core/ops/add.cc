@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2021 Huawei Technologies Co., Ltd
+ * Copyright 2020-2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -22,6 +22,7 @@
 #include "utils/check_convert_utils.h"
 #include "abstract/ops/primitive_infer_map.h"
 #include "mindapi/src/helper.h"
+#include "ops/fusion/add_fusion.h"
 
 namespace mindspore {
 namespace ops {
@@ -47,5 +48,6 @@ AbstractBasePtr AddInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr
   return abstract::MakeAbstract(output_shape, output_type);
 }
 REGISTER_PRIMITIVE_EVAL_IMPL(Add, prim::kPrimAdd, AddInfer, nullptr, false);
+REGISTER_PRIMITIVE_EVAL_IMPL(AddFusion, prim::kPrimAddFusion, AddInfer, nullptr, false);
 }  // namespace ops
 }  // namespace mindspore

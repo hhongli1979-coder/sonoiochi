@@ -26,6 +26,7 @@
 #include "utils/check_convert_utils.h"
 #include "abstract/ops/primitive_infer_map.h"
 #include "mindapi/src/helper.h"
+#include "ops/fusion/exp_fusion.h"
 
 namespace mindspore {
 namespace ops {
@@ -207,5 +208,6 @@ class MIND_API AGExpInfer : public abstract::OpInferBase {
 };
 
 REGISTER_PRIMITIVE_OP_INFER_IMPL(Exp, prim::kPrimExp, AGExpInfer, true);
+REGISTER_PRIMITIVE_OP_INFER_IMPL(ExpFusion, prim::kPrimExpFusion, AGExpInfer, true);
 }  // namespace ops
 }  // namespace mindspore

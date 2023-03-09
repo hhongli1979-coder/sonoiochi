@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2021 Huawei Technologies Co., Ltd
+ * Copyright 2020-2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -36,6 +36,5 @@ ActivationType AddFusion::get_activation_type() const {
 void AddFusion::Init(const ActivationType activation_type) { this->set_activation_type(activation_type); }
 
 MIND_API_OPERATOR_IMPL(AddFusion, Add);
-REGISTER_PRIMITIVE_C(kNameAddFusion, AddFusion);
 }  // namespace ops
 }  // namespace mindspore

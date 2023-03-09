@@ -22,6 +22,7 @@
 #include "mindapi/src/helper.h"
 #include "utils/ms_context.h"
 #include "ops/op_utils.h"
+#include "ops/fusion/prelu_fusion.h"
 
 namespace mindspore {
 namespace ops {
@@ -102,5 +103,6 @@ class MIND_API AGPReLUInfer : public abstract::OpInferBase {
 };
 
 REGISTER_PRIMITIVE_OP_INFER_IMPL(PReLU, prim::kPrimPReLU, AGPReLUInfer, false);
+REGISTER_PRIMITIVE_OP_INFER_IMPL(PReLUFusion, prim::kPrimPReLUFusion, AGPReLUInfer, false);
 }  // namespace ops
 }  // namespace mindspore

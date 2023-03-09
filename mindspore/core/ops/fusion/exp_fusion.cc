@@ -54,7 +54,5 @@ float ExpFusion::get_shift() const {
   MS_EXCEPTION_IF_NULL(value_ptr);
   return GetValue<float>(value_ptr);
 }
-
-REGISTER_PRIMITIVE_C(kNameExpFusion, ExpFusion);
 }  // namespace ops
 }  // namespace mindspore

@@ -54,7 +54,5 @@ int64_t ArgMinFusion::get_top_k() const {
   MS_EXCEPTION_IF_NULL(value_ptr);
   return GetValue<int64_t>(value_ptr);
 }
-
-REGISTER_PRIMITIVE_C(kNameArgMinFusion, ArgMinFusion);
 }  // namespace ops
 }  // namespace mindspore
