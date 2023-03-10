@@ -40,6 +40,7 @@ class ConvTransformFusion : public LitePatternProcessPass {
   int CalNewBiasTensor(float *, int, bool, const float *, const float *) const;
   bool CheckCanFused(const FuncGraphPtr &func_graph, const CNodePtr &conv_node) const;
   bool AdjustActivationType(const CNodePtr &conv_node, const CNodePtr &transform_node) const;
+  void TransFormat(const FuncGraphPtr &func_graph, bool to_nchw) const;
 
  protected:
   FmkType fmk_type_ = converter::kFmkTypeTf;

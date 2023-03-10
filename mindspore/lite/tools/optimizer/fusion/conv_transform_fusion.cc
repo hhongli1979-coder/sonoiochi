@@ -24,6 +24,7 @@
 #include "tools/common/tensor_util.h"
 #include "tools/optimizer/common/gllo_utils.h"
 #include "tools/converter/quantizer/quant_param_holder.h"
+#include "tools/converter/optimizer_manager.h"
 #include "securec/include/securec.h"
 #include "nnacl/op_base.h"
 #include "ops/op_utils.h"
@@ -85,10 +86,10 @@ void GenerateNewWeightConv2DTranspose(float *dst_weight, const float *scale_weig
   auto cin_group = weight_tensor->shape()[0] / group;
   int64_t area_size = weight_tensor->shape()[kNHWC_H] * weight_tensor->shape()[kNHWC_W];
   for (int64_t k = 0; k < cin_group; ++k) {
-    for (int64_t j = 0; j < area_size; j++) {
-      for (int64_t i = 0; i < kernel_num; ++i) {
-        dst_weight[i + j * kernel_num + k * area_size * kernel_num] =
-          weight_data[i + j * kernel_num + k * area_size * kernel_num] * scale_weight[i];
+    for (int64_t i = 0; i < kernel_num; ++i) {   // output channel num -> C
+      for (int64_t j = 0; j < area_size; j++) {  // HW
+        dst_weight[i * area_size + j + k * area_size * kernel_num] =
+          weight_data[i * area_size + j + k * area_size * kernel_num] * scale_weight[i];
       }
     }
   }
@@ -116,17 +117,34 @@ void GenerateNewWeightConv2DTranspose_NCHW(float *dst_weight, const float *scale
 }
 }  // namespace
 
+// this function should be removed after all fusions support NCHW format
+void ConvTransformFusion::TransFormat(const FuncGraphPtr &func_graph, bool to_nchw) const {
+  using ::mindspore::lite::RunOptimizerPass;
+  if (to_nchw && !RunOptimizerPass(func_graph, {"ToNCHWFormat", "DecreaseTransposeAlgo"})) {
+    MS_LOG(ERROR) << "Run ToNCHWFormat pass failed";
+    return;
+  }
+  if (!RunOptimizerPass(func_graph, {"ToNHWCFormat", "DecreaseTransposeAlgo"})) {
+    MS_LOG(ERROR) << "Run ToNHWCFormat pass failed";
+    return;
+  }
+}
+
 const AnfNodePtr ConvTransformFusion::Process(const FuncGraphPtr &func_graph, const AnfNodePtr &node,
                                               const EquivPtr &) const {
+  TransFormat(func_graph, true);
   if (func_graph == nullptr || node == nullptr) {
+    TransFormat(func_graph, false);
     return nullptr;
   }
   // transform node means scale,bn
   auto transform_node = node->cast<CNodePtr>();
   if (transform_node == nullptr || transform_node->size() < kInputSizeTwo) {
+    TransFormat(func_graph, false);
     return nullptr;
   }
   if (IsMarkedTrainOp(transform_node)) {
+    TransFormat(func_graph, false);
     return nullptr;
   }
 
@@ -134,45 +152,53 @@ const AnfNodePtr ConvTransformFusion::Process(const FuncGraphPtr &func_graph, co
   auto conv_node = pre_node->cast<CNodePtr>();
   MS_CHECK_TRUE_RET(conv_node != nullptr, nullptr);
   if (!CheckCanFused(func_graph, conv_node)) {
+    TransFormat(func_graph, false);
     return nullptr;
   }
 
   // Check the activation type of scale.
   if (!AdjustActivationType(conv_node, transform_node)) {
+    TransFormat(func_graph, false);
     return nullptr;
   }
   auto abstr = transform_node->abstract();
   int kernel_nums = static_cast<int>(GetOutChannels(conv_node));
   if (kernel_nums <= 0) {
     MS_LOG(INFO) << "Unsupported conv node, " << conv_node->DebugString();
+    TransFormat(func_graph, false);
     return node;
   }
   auto trans_scale = new (std::nothrow) float[kernel_nums];
   if (trans_scale == nullptr) {
     MS_LOG(ERROR) << "tensor_data is nullptr";
+    TransFormat(func_graph, false);
     return nullptr;
   }
   auto trans_bias = new (std::nothrow) float[kernel_nums];
   if (trans_bias == nullptr) {
     MS_LOG(ERROR) << "tensor_data is nullptr";
     delete[] trans_scale;
+    TransFormat(func_graph, false);
     return nullptr;
   }
   if (GenTransParam(transform_node, kernel_nums, trans_scale, trans_bias) != lite::RET_OK) {
     MS_LOG(DEBUG) << "cannot do fusion.";
     delete[] trans_bias;
     delete[] trans_scale;
+    TransFormat(func_graph, false);
     return nullptr;
   }
   if (GenNewConvTensor(func_graph, conv_node, kernel_nums, trans_scale, trans_bias) != lite::RET_OK) {
     MS_LOG(WARNING) << "generate a new weight tensor failed.";
     delete[] trans_bias;
     delete[] trans_scale;
+    TransFormat(func_graph, false);
     return nullptr;
   }
   delete[] trans_bias;
   delete[] trans_scale;
   pre_node->set_abstract(abstr);
+  TransFormat(func_graph, false);
   return pre_node;
 }
 
