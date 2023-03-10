@@ -51,28 +51,6 @@ FuncGraphPtr MatMulBprop(const PrimitivePtr &primal, const AbstractBasePtrList &
   return fg;
 }
 
-FuncGraphPtr SubBprop(const PrimitivePtr &primal, const AbstractBasePtrList &input_abs) {
-  auto fg = NewGraph(input_abs);
-  // x, y, out, dout
-  constexpr size_t expected_arg_size = 4;
-  const auto &parameters = fg->parameters();
-  CheckArgSize(parameters, input_abs, primal, expected_arg_size);
-
-  auto neg_dout = NewNode(fg, {Neg(), parameters[kIndex3]}, true);
-  fg->set_output(BinopGradCommon(fg, parameters[kIndex0], parameters[kIndex1], parameters[kIndex3], neg_dout));
-  return fg;
-}
-
-FuncGraphPtr AddBprop(const PrimitivePtr &primal, const AbstractBasePtrList &input_abs) {
-  auto fg = NewGraph(input_abs);
-  constexpr size_t expected_arg_size = 4;
-  const auto &parameters = fg->parameters();
-  CheckArgSize(parameters, input_abs, primal, expected_arg_size);
-  fg->set_output(
-    BinopGradCommon(fg, parameters[kIndex0], parameters[kIndex1], parameters[kIndex3], parameters[kIndex3]));
-  return fg;
-}
-
 FuncGraphPtr AssignAddBprop(const PrimitivePtr &primal, const AbstractBasePtrList &input_abs) {
   auto fg = NewGraph(input_abs);
   constexpr size_t expected_arg_size = 4;
@@ -110,8 +88,6 @@ FuncGraphPtr LogicalOrBprop(const PrimitivePtr &primal, const AbstractBasePtrLis
 
 void RegMathOps() {
   REGISTER_PRIMITIVE_BPROP_IMPL(MatMul, MatMulBprop);
-  REGISTER_PRIMITIVE_BPROP_IMPL(Sub, SubBprop);
-  REGISTER_PRIMITIVE_BPROP_IMPL(Add, AddBprop);
   REGISTER_PRIMITIVE_BPROP_IMPL(AssignAdd, AssignAddBprop);
   REGISTER_PRIMITIVE_BPROP_IMPL(Neg, NegBprop);
   REGISTER_PRIMITIVE_BPROP_IMPL(LogicalOr, LogicalOrBprop);
