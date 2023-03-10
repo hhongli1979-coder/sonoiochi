@@ -43,15 +43,19 @@
 
 namespace mindspore {
 namespace ops {
-namespace {
 constexpr size_t kPoolingRatioDim = 4;
-abstract::TupleShapePtr FractionalAvgPoolInferShape(const PrimitivePtr &primitive,
-                                                    const std::vector<AbstractBasePtr> &input_args) {
+abstract::TupleShapePtr FractionalPoolInferShape(const PrimitivePtr &primitive,
+                                                 const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto op_name = primitive->name();
   MS_EXCEPTION_IF_NULL(input_args[0]);
   auto in_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->GetShapeTrack())[kShape];
   const int64_t x_rank = 4;
+  if (IsDynamicRank(in_shape)) {
+    auto s0 = std::make_shared<abstract::Shape>(std::vector<int64_t>(x_rank, abstract::Shape::kShapeDimAny));
+    auto s12 = std::make_shared<abstract::Shape>(std::vector<int64_t>(1, abstract::Shape::kShapeDimAny));
+    return std::make_shared<abstract::TupleShape>(std::vector<abstract::BaseShapePtr>{s0, s12, s12});
+  }
   (void)CheckAndConvertUtils::CheckInteger("x_rank", SizeToLong(in_shape.size()), kEqual, x_rank, op_name);
   auto pooling_ratio = GetValue<std::vector<float>>(primitive->GetAttr(kPoolingRatio));
   if (pooling_ratio.size() != kPoolingRatioDim) {
@@ -85,6 +89,14 @@ abstract::TupleShapePtr FractionalAvgPoolInferShape(const PrimitivePtr &primitiv
 
   int64_t row = out_shape[kInputIndex1] + 1;
   int64_t col = out_shape[kInputIndex2] + 1;
+  if (in_shape[kInputIndex1] == abstract::Shape::kShapeDimAny) {
+    row = abstract::Shape::kShapeDimAny;
+    out_shape[kInputIndex1] = abstract::Shape::kShapeDimAny;
+  }
+  if (in_shape[kInputIndex2] == abstract::Shape::kShapeDimAny) {
+    col = abstract::Shape::kShapeDimAny;
+    out_shape[kInputIndex2] = abstract::Shape::kShapeDimAny;
+  }
   std::vector<int64_t> row_dim = {row};
   std::vector<int64_t> col_dim = {col};
   abstract::ShapePtr output0_shape = std::make_shared<abstract::Shape>(out_shape);
@@ -94,7 +106,7 @@ abstract::TupleShapePtr FractionalAvgPoolInferShape(const PrimitivePtr &primitiv
     std::vector<abstract::BaseShapePtr>{output0_shape, output1_shape, output2_shape});
 }
 
-TuplePtr FractionalAvgPoolInferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+TuplePtr FractionalPoolInferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto op_name = primitive->name();
   auto x_dtype = input_args[0]->BuildType();
@@ -102,14 +114,13 @@ TuplePtr FractionalAvgPoolInferType(const PrimitivePtr &primitive, const std::ve
   auto type = CheckAndConvertUtils::CheckTensorTypeValid("x", x_dtype, valid_types, op_name);
   return std::make_shared<Tuple>(std::vector<TypePtr>{type, kInt64, kInt64});
 }
-}  // namespace
 
 MIND_API_OPERATOR_IMPL(FractionalAvgPool, BaseOperator);
 AbstractBasePtr FractionalAvgPoolInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                        const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
-  auto infer_type = FractionalAvgPoolInferType(primitive, input_args);
-  auto infer_shape = FractionalAvgPoolInferShape(primitive, input_args);
+  auto infer_type = FractionalPoolInferType(primitive, input_args);
+  auto infer_shape = FractionalPoolInferShape(primitive, input_args);
   return abstract::MakeAbstract(infer_shape, infer_type);
 }
 
@@ -178,11 +189,11 @@ class MIND_API AGFractionalAvgPoolInfer : public abstract::OpInferBase {
  public:
   BaseShapePtr InferShape(const PrimitivePtr &primitive,
                           const std::vector<AbstractBasePtr> &input_args) const override {
-    return FractionalAvgPoolInferShape(primitive, input_args);
+    return FractionalPoolInferShape(primitive, input_args);
   }
 
   TypePtr InferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override {
-    return FractionalAvgPoolInferType(primitive, input_args);
+    return FractionalPoolInferType(primitive, input_args);
   }
   AbstractBasePtr InferShapeAndType(const abstract::AnalysisEnginePtr &engine, const PrimitivePtr &primitive,
                                     const std::vector<AbstractBasePtr> &input_args) const override {
