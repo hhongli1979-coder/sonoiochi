@@ -841,8 +841,7 @@ int InsertQuantNodeManager::InsertAscendDeQuantNode(const FuncGraphPtr &func_gra
   MS_LOG(INFO) << cnode->fullname_with_scope() << " Insert Ascend DeQuant Node.";
   return RET_OK;
 }
-
-int InsertQuantNodeManager::InsertTransposeNodeForMatMul(const FuncGraphPtr &func_graph) {
+int InsertQuantNodeManager::AdjustTransposeNodeForMatMul(const FuncGraphPtr &func_graph) {
   auto cnodes = func_graph->GetOrderedCnodes();
   for (auto &cnode : cnodes) {
     if (opt::CheckPrimitiveType(cnode, prim::kPrimMatMulFusion)) {
@@ -865,36 +864,47 @@ int InsertQuantNodeManager::InsertTransposeNodeForMatMul(const FuncGraphPtr &fun
       if (transpose_b != nullptr && GetValue<bool>(transpose_b)) {
         MS_LOG(ERROR) << cnode->fullname_with_scope() << ":" << cnode->input(kWeightIndex + kPrimOffset)->type_name();
         if (cnode->input(kWeightIndex + kPrimOffset)->isa<CNode>()) {
-          MS_LOG(ERROR) << cnode->fullname_with_scope() << " transpose_b is true.";
-          std::vector<int> perm;
-          ShapeVector shape;
-          auto ret = opt::FetchShapeFromAbstract(cnode->input(kWeightIndex + kPrimOffset)->abstract(), &shape);
+          auto ret = InsertTransposeNode(func_graph, cnode, kWeightQuant + kPrimOffset);
           if (ret != RET_OK) {
-            MS_LOG(ERROR) << "Fetch shape from abstract faield.";
-            return RET_OK;
+            MS_LOG(ERROR) << cnode->fullname_with_scope() << " insert transpose node failed";
+            return ret;
           }
-          if (shape.size() == 2) {
-            perm = {1, 0};
-          } else if (shape.size() == 3) {
-            perm = {0, 2, 1};
-          } else if (shape.size() == 4) {
-            perm = {0, 1, 3, 2};
-          } else {
-            MS_LOG(ERROR) << shape.size() << " is invalid.";
-            return RET_ERROR;
-          }
-          MS_LOG(ERROR) << perm;
-          auto transpose =
-            opt::GenTransposeNode(func_graph, cnode->input(kWeightIndex + kPrimOffset), perm,
-                                  cnode->input(kWeightIndex + kPrimOffset)->fullname_with_scope() + "-transpose-1");
-          auto manager = Manage(func_graph);
-          MS_ASSERT(manager != nullptr);
-          manager->SetEdge(cnode, kWeightIndex + kPrimOffset, transpose);
-          prim_ptr->set_attr(mindspore::ops::kTransposeB, MakeValue(false));
         }
       }
     }
   }
+  return RET_OK;
+}
+
+int InsertQuantNodeManager::InsertTransposeNode(const FuncGraphPtr &func_graph, const CNodePtr &cnode, size_t index) {
+  auto prim_ptr = GetCNodePrimitive(cnode);
+  CHECK_NULL_RETURN(prim_ptr);
+  MS_LOG(ERROR) << cnode->fullname_with_scope() << ":" << cnode->input(index)->type_name();
+  MS_LOG(ERROR) << cnode->fullname_with_scope() << " transpose_b is true.";
+  std::vector<int> perm;
+  ShapeVector shape;
+  auto ret = opt::FetchShapeFromAbstract(cnode->input(index)->abstract(), &shape);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Fetch shape from abstract faield.";
+    return RET_OK;
+  }
+  if (shape.size() == 2) {
+    perm = {1, 0};
+  } else if (shape.size() == 3) {
+    perm = {0, 2, 1};
+  } else if (shape.size() == 4) {
+    perm = {0, 1, 3, 2};
+  } else {
+    MS_LOG(ERROR) << shape.size() << " is invalid.";
+    return RET_ERROR;
+  }
+  MS_LOG(ERROR) << perm;
+  auto transpose = opt::GenTransposeNode(func_graph, cnode->input(index), perm,
+                                         cnode->input(index)->fullname_with_scope() + "-transpose-1");
+  auto manager = Manage(func_graph);
+  MS_ASSERT(manager != nullptr);
+  manager->SetEdge(cnode, kWeightIndex + kPrimOffset, transpose);
+  prim_ptr->set_attr(mindspore::ops::kTransposeB, MakeValue(false));
   return RET_OK;
 }
 }  // namespace mindspore::lite::quant

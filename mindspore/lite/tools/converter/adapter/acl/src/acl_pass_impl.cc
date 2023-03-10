@@ -737,7 +737,7 @@ STATUS AclPassImpl::PreQuantization(const FuncGraphPtr &func_graph) {
     return RET_ERROR;
   }
   lite::quant::InsertQuantNodeManager quant_manager;
-  if (quant_manager.InsertTransposeNodeForMatMul(func_graph) != lite::RET_OK) {
+  if (quant_manager.AdjustTransposeNodeForMatMul(func_graph) != lite::RET_OK) {
     MS_LOG(ERROR) << "InsertTransposeNodeForMatMul failed.";
     return lite::RET_ERROR;
   }
