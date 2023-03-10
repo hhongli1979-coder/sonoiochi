@@ -69,6 +69,40 @@ Status GraphSinkSession::Init(const std::shared_ptr<Context> &context) {
   return kSuccess;
 }
 
+Status GraphSinkSession::CompileGraph2(FuncGraphPtr graph, FuncGraphPtr graph_inc) {
+  if (CompileGraph(graph, nullptr, 0) != kSuccess) {
+    MS_LOG(ERROR) << "Compile full graph failed";
+    return kCoreFailed;
+  }
+
+  MS_LOG(ERROR) << "Start compile incremental graph";
+  func_graph_inc_ = graph_inc;
+  std::vector<KernelGraphPtr> all_out_graph_inc;
+  {
+    std::unique_lock<std::mutex> l(kernel_graph_mutex);
+    kernel_graph_inc_ = FuncGraphReuseManager::GetInstance()->GetKernelGraph(config_infos_inc_);
+    if (kernel_graph_inc_ == nullptr) {
+      kernel_graph_inc_ =
+        kernel_graph_utils_->ConstructKernelGraph(graph_inc, &all_out_graph_inc, mindspore::device::DeviceType::kCPU);
+      MS_EXCEPTION_IF_NULL(kernel_graph_inc_);
+      auto &kernel_nodes = kernel_graph_inc_->execution_order();
+      for (const auto &kernel_node : kernel_nodes) {
+        mindspore::infer::SetKernelInfo(kernel_node);
+      }
+      FuncGraphReuseManager::GetInstance()->StoreKernelGraph(config_infos_inc_, kernel_graph_inc_);
+    } else {
+      MS_LOG(INFO) << "the kernel graph is the same as the last time. We do not need to construct, and we can directly "
+                      "use the cached kernel graph.";
+    }
+  }
+  ret = graph_executor_->CompileGraph(kernel_graph_inc_, options_);
+  if (!ret) {
+    MS_LOG(ERROR) << "GraphSinkSession::CompileGraph compile graph failed";
+    return kCoreFailed;
+  }
+  return InitIncGraphInputsOutputs();
+}
+
 Status GraphSinkSession::CompileGraph(FuncGraphPtr graph, const void *data, size_t size) {
   MS_LOG(INFO) << "GraphSinkSession::CompileGraph";
   // This lock can be removed when LiteRT supports concurrent multithreading compilation.
@@ -191,6 +225,77 @@ Status GraphSinkSession::InitGraphInputsOutputs() {
   return kSuccess;
 }
 
+Status GraphSinkSession::InitIncGraphInputsOutputs() {
+  std::vector<tensor::TensorPtr> graph_inputs, graph_outputs;
+  {
+    std::unique_lock<std::mutex> l(kernel_graph_mutex);
+    FuncGraphReuseManager::GetInstance()->GetInOut(config_infos_inc_, &graph_inputs, &graph_outputs, &input_names_inc_,
+                                                   &output_names_inc_);
+    if (graph_inputs.empty() || graph_outputs.empty() || input_names_inc_.empty() || output_names_inc_.empty()) {
+      kernel_graph_utils_->GetModelInputsInfo(kernel_graph_inc_->graph_id(), &graph_inputs, &input_names_inc_);
+      kernel_graph_utils_->GetModelOutputsInfo(kernel_graph_inc_->graph_id(), &graph_outputs, &output_names_inc_);
+      FuncGraphReuseManager::GetInstance()->StoreInOut(config_infos_inc_, graph_inputs, graph_outputs, input_names_inc_,
+                                                       output_names_inc_);
+    } else {
+      MS_LOG(INFO) << "the input and output are the same as the last time. We do not need to construct, and we can "
+                      "directly use the cached input and output info.";
+    }
+  }
+  if (graph_inputs.size() != input_names_inc_.size()) {
+    MS_LOG(ERROR) << "Graph input size " << graph_inputs.size() << " != input names size " << input_names_inc_.size();
+    return kCoreFailed;
+  }
+  if (graph_outputs.size() != output_names_inc_.size()) {
+    MS_LOG(ERROR) << "Graph output size " << graph_outputs.size() << " != output names size " << output_names_inc_.size();
+    return kCoreFailed;
+  }
+  inputs_inc_.clear();
+  auto new_inputs = graph_executor_->GetInputInfos(kernel_graph_inc_);
+  if (new_inputs.empty()) {
+    for (size_t i = 0; i < input_names_inc_.size(); i++) {
+      auto &input = graph_inputs[i];
+      auto data_type = static_cast<enum DataType>(input->data_type());
+      auto impl = std::make_shared<TensorDefaultImpl>(input_names_inc_[i], data_type, input->shape_c());
+      inputs_inc_.push_back(impl);
+    }
+  } else {
+    if (new_inputs.size() != input_names_inc_.size()) {
+      MS_LOG(ERROR) << "Input count " << new_inputs.size() << " get from executor != input names count "
+                    << input_names_inc_.size();
+      return kCoreFailed;
+    }
+    for (size_t i = 0; i < input_names_inc_.size(); i++) {
+      auto &input = new_inputs[i];
+      auto data_type = static_cast<enum DataType>(input.data_type());
+      auto impl = std::make_shared<TensorDefaultImpl>(input_names_inc_[i], data_type, input.shape_c());
+      inputs_inc_.push_back(impl);
+    }
+  }
+  outputs_inc_.clear();
+  auto new_outputs = graph_executor_->GetOutputInfos(kernel_graph_inc_);
+  if (new_outputs.empty()) {
+    for (size_t i = 0; i < output_names_inc_.size(); i++) {
+      auto &output = graph_outputs[i];
+      auto data_type = static_cast<enum DataType>(output->data_type());
+      auto impl = std::make_shared<TensorDefaultImpl>(output_names_inc_[i], data_type, output->shape_c());
+      outputs_inc_.push_back(impl);
+    }
+  } else {
+    if (new_outputs.size() != output_names_inc_.size()) {
+      MS_LOG(ERROR) << "Output count " << new_outputs.size() << " get from executor != output names count "
+                    << output_names_inc_.size();
+      return kCoreFailed;
+    }
+    for (size_t i = 0; i < output_names_inc_.size(); i++) {
+      auto &output = new_outputs[i];
+      auto data_type = static_cast<enum DataType>(output.data_type());
+      auto impl = std::make_shared<TensorDefaultImpl>(output_names_inc_[i], data_type, output.shape_c());
+      outputs_inc_.push_back(impl);
+    }
+  }
+  return kSuccess;
+}
+
 Status GraphSinkSession::RunGraph(const std::vector<tensor::Tensor> &inputs, std::vector<tensor::Tensor> *outputs,
                                   const MSKernelCallBack &before, const MSKernelCallBack &after) {
   MS_LOG(INFO) << "GraphSinkSession::RunGraph";
@@ -207,6 +312,26 @@ Status GraphSinkSession::RunGraph(const std::vector<tensor::Tensor> &inputs, std
     MS_LOG(ERROR) << "GraphSinkSession::RunGraph run graph failed";
     return kCoreFailed;
   }
+
+  for (size_t i = 0; i < 20; i++) {
+    MS_LOG(ERROR) << "GraphSinkSession::RunGraph start running inc graph: " << i;
+    mindspore::MSTensor input_inc;
+    input_inc.SetShape({1, 1});
+    input_inc.SetDataType(DataType::kNumberTypeInt32);
+    void *input_data = new (std::nothrow) char[sizeof(int32_t)]();
+    input_inc.SetData(input_data);
+    std::vector<mindspore::tensor::Tensor> input_inc_tensor = TensorUtils::MSTensorToTensor({input_inc});
+    input_inc_tensor.push_back(inputs[1]);
+    input_inc_tensor.push_back(inputs[2]);
+    input_inc_tensor.push_back(inputs[3]);
+    ret = graph_executor_->RunGraph(kernel_graph_inc_, input_inc_tensor, outputs, options_);
+    if (!ret) {
+      MS_LOG(ERROR) << "GraphSinkSession::RunGraph finish running inc graph.";
+      return kCoreFailed;
+    }
+  }
+  MS_LOG(ERROR) << "GraphSinkSession::RunGraph finish running inc graph.";
+
   return kSuccess;
 }
 

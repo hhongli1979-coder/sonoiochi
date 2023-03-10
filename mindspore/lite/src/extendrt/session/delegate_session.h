@@ -40,6 +40,7 @@ class GraphSinkSession : public InferSession {
 
   Status Init(const std::shared_ptr<Context> &context) override;
   Status CompileGraph(FuncGraphPtr graph, const void *data = nullptr, size_t size = 0) override;
+  Status CompileGraph2(FuncGraphPtr graph, FuncGraphPtr graph_inc) override;
   Status RunGraph(const std::vector<tensor::Tensor> &inputs, std::vector<tensor::Tensor> *outputs,
                   const MSKernelCallBack &before, const MSKernelCallBack &after) override;
   Status RunGraph(const std::vector<tensor::Tensor> &inputs, std::vector<tensor::Tensor> *outputs) override;
@@ -70,6 +71,13 @@ class GraphSinkSession : public InferSession {
   std::vector<std::string> output_names_;
   Status InitGraphInputsOutputs();
   ConfigInfos config_infos_;
+  KernelGraphPtr kernel_graph_inc_;
+  FuncGraphPtr func_graph_inc_;
+  std::vector<MutableTensorImplPtr> inputs_inc_;
+  std::vector<std::string> input_names_inc_;
+  std::vector<MutableTensorImplPtr> outputs_inc_;
+  std::vector<std::string> output_names_inc_;
+  ConfigInfos config_infos_inc_;
 };
 }  // namespace mindspore
 
