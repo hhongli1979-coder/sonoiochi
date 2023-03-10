@@ -86,52 +86,8 @@ STATUS MatMulFusionMapper::QuantMapper(const CNodePtr &cnode) {
   if (transpose_b != nullptr) {
     dst_prim->AddAttr("transpose_x2", transpose_b);
     if (GetValue<bool>(transpose_b)) {
-      auto weight_input = cnode->input(kWeightIndex + 1);
-      MS_LOG(ERROR) << cnode->fullname_with_scope() << " transpose_b is true.";
-      // TODO BatchMatMul dont support transpose.
-      dst_prim->AddAttr("transpose_x2", MakeValue(false));
-      if (weight_input->isa<CNode>()) {
-        MS_LOG(ERROR) << weight_input->fullname_with_scope() << " is Cnode.";
-        return RET_ERROR;
-      } else {
-        ParameterPtr param_node;
-        tensor::TensorPtr tensor_info;
-        quant::GetParameterAndTensor(weight_input, &param_node, &tensor_info);
-        if (tensor_info->shape_c().size() != DIMENSION_2D) {
-          MS_LOG(ERROR) << cnode->fullname_with_scope() << " shape is " << tensor_info->shape_c()
-                        << " is large than 2.";
-          return RET_ERROR;
-        }
-
-        if (tensor_info->data_type_c() != kNumberTypeInt8) {
-          MS_LOG(ERROR) << cnode->fullname_with_scope() << " data type is " << tensor_info->data_type_c();
-          return RET_ERROR;
-        }
-
-        if (tensor_info->shape_c().size() != 2) {
-          MS_LOG(ERROR) << cnode->fullname_with_scope() << " shape size is " << tensor_info->shape_c().size();
-          return RET_ERROR;
-        }
-        int8_t *out_data = new int8_t[tensor_info->DataSize()];
-        CHECK_NULL_RETURN(out_data);
-
-        int strides[2] = {static_cast<int>(tensor_info->shape_c().at(1)), 1};
-        int perm[2] = {1, 0};
-
-        ShapeVector transfer_shape = {tensor_info->shape_c().at(1), tensor_info->shape_c().at(0)};
-        tensor_info->set_shape(transfer_shape);
-        auto abstract = param_node->abstract();
-        abstract->set_shape(std::make_shared<abstract::Shape>(transfer_shape));
-        int8_t *float_data = static_cast<int8_t *>(tensor_info->data_c());
-        lite::quant::Transpose2Dim(float_data, out_data, strides, perm,
-                                   lite::quant::ConvertShapeVectorToInt32(transfer_shape).data());
-        auto mem_ret = memcpy_s(tensor_info->data_c(), tensor_info->Size(), out_data, tensor_info->DataSize());
-        delete out_data;
-        if (mem_ret != EOK) {
-          MS_LOG(ERROR) << cnode->input(kWeightIndex)->fullname_with_scope() << " memcpy failed.";
-          return RET_ERROR;
-        }
-      }
+      MS_LOG(ERROR) << cnode->fullname_with_scope() << " transpose_b dont support true.";
+      return RET_ERROR;
     }
   }
   value_node->set_value(dst_prim);

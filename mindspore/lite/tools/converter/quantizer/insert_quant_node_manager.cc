@@ -862,13 +862,50 @@ int InsertQuantNodeManager::AdjustTransposeNodeForMatMul(const FuncGraphPtr &fun
         return RET_ERROR;
       }
       if (transpose_b != nullptr && GetValue<bool>(transpose_b)) {
+        int ret = RET_ERROR;
         MS_LOG(ERROR) << cnode->fullname_with_scope() << ":" << cnode->input(kWeightIndex + kPrimOffset)->type_name();
         if (cnode->input(kWeightIndex + kPrimOffset)->isa<CNode>()) {
-          auto ret = InsertTransposeNode(func_graph, cnode, kWeightQuant + kPrimOffset);
+          ret = InsertTransposeNode(func_graph, cnode, kWeightQuant + kPrimOffset);
           if (ret != RET_OK) {
             MS_LOG(ERROR) << cnode->fullname_with_scope() << " insert transpose node failed";
             return ret;
           }
+        } else if (cnode->input(kWeightIndex + kPrimOffset)->isa<Parameter>()) {
+          auto weight_input = cnode->input(kWeightIndex + 1);
+          auto dst_prim = GetCNodePrimitive(cnode);
+          MS_LOG(ERROR) << cnode->fullname_with_scope() << " transpose_b is true.";
+          // TODO BatchMatMul dont support transpose.
+          dst_prim->AddAttr(mindspore::ops::kTransposeB, MakeValue(false));
+          if (weight_input->isa<CNode>()) {
+            MS_LOG(ERROR) << weight_input->fullname_with_scope() << " is Cnode.";
+            return RET_ERROR;
+          } else {
+            ParameterPtr param_node;
+            tensor::TensorPtr tensor_info;
+            GetParameterAndTensor(weight_input, &param_node, &tensor_info);
+            if (tensor_info->shape_c().size() != DIMENSION_2D) {
+              MS_LOG(ERROR) << weight_input->fullname_with_scope() << " shape is " << tensor_info->shape_c()
+                            << " is large than 2.";
+              return RET_ERROR;
+            }
+
+            if (tensor_info->data_type_c() == kNumberTypeFloat32) {
+              ret = TransposeData<float>(param_node, tensor_info);
+            } else if (tensor_info->data_type_c() == kNumberTypeFloat16) {
+              ret = TransposeData<Float16>(param_node, tensor_info);
+            } else {
+              MS_LOG(ERROR) << "transpose data only support Float32 or Float16.";
+              return RET_OK;
+            }
+
+            if (ret != RET_OK) {
+              MS_LOG(ERROR) << weight_input->fullname_with_scope() << " transposeData failed.";
+              return ret;
+            }
+          }
+        } else {
+          MS_LOG(ERROR) << "Dont support type is " << cnode->input(kWeightIndex + kPrimOffset)->type_name();
+          return RET_ERROR;
         }
       }
     }
