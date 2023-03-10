@@ -44,6 +44,7 @@ bool AICpuLibSelectPass::Process(const AnfNodePtr &node) const {
                                                       kSequenceAddOpName,
                                                       kSequenceAddNOpName,
                                                       kSequenceAddOffsetOpName,
+                                                      kSequenceConcatOpName,
                                                       kSliceGradOpName,
                                                       kRandomShuffleOpName,
                                                       kRangeOpName,
