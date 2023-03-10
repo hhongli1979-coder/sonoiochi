@@ -2747,6 +2747,9 @@ class RaiseEvaluator : public TransitionPrimEvaluator {
     keys_ = {NewValueNode(prim::kPrimMakeTuple)};
     values_ = {NewValueNode(prim::kPrimMakeTuple)};
     auto node = out_conf->node();
+    if (node->has_user_data("__raise_converted_flag__")) {
+      return nullptr;
+    }
     MS_EXCEPTION_IF_NULL(node);
     auto cur_graph = node->func_graph();
     MS_EXCEPTION_IF_NULL(cur_graph);
@@ -2814,10 +2817,10 @@ class RaiseEvaluator : public TransitionPrimEvaluator {
 
     // Build the PyExecute node for raise error.
     const auto raise_error_node = cur_graph->NewCNode(
-      {NewValueNode(prim::kPrimPyExecute), NewValueNode(script_str), key_value_name_tuple, key_value_tuple});
-    auto none_type = std::make_shared<TypeNone>();
-    raise_error_node->set_user_data<Type>("__py_execute_no_return_type__", none_type);
+      {NewValueNode(prim::kPrimRaise), NewValueNode(script_str), key_value_name_tuple, key_value_tuple});
     cur_graph->ReplaceInOrder(node, raise_error_node);
+    raise_error_node->set_user_data("__raise_converted_flag__", std::make_shared<bool>(true));
+    raise_error_node->set_debug_info(node->debug_info());
 
     // Set isolated side effect flag for raise node.
     const auto &manager = cur_graph->manager();
