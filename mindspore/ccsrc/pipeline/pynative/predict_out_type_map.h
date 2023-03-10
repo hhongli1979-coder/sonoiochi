@@ -95,6 +95,7 @@ inline static PredictOutTypeMap out_type_prediction = {{"ActsULQ", kTupleTensor4
                                                        {"Cummax", kTupleTensor2},
                                                        {"Cummin", kTupleTensor2},
                                                        {"Custom", kAnyType},
+                                                       {"CudnnGRU", kTupleTensor4},
                                                        {"DSDGrad", kTupleTensor3},
                                                        {"DeformableOffsetsGrad", kTupleTensor2},
                                                        {"DenseToCSRSparseMatrix", kTupleTensor5},
