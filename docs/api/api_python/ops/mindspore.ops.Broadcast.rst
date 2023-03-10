@@ -16,7 +16,7 @@
         - **input_x** (Tensor) - Tensor的shape为 :math:`(x_1, x_2, ..., x_R)` 。
 
     输出：
-        Tensor，shape与输入相同，即 :math:`(x_1, x_2, ..., x_R)` 。内容取决于 `root_rank` device的数据。
+        Tuple，元素为1个Tensor且shape与输入相同，即 :math:`(x_1, x_2, ..., x_R)` 。内容取决于 `root_rank` device的数据。
 
     异常：
         - **TypeError** - root_rank不是int或group不是str。
