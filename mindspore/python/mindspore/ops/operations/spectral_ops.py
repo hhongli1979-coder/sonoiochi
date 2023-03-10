@@ -23,7 +23,34 @@ class BartlettWindow(Primitive):
     r"""
     Bartlett window function.
 
-    Refer to :func:`mindspore.ops.bartlett_window` for more details.
+    The input `window_length` is a tensor that datatype must be an integer, which controlling the returned window size.
+    In particular, if `window_length` = 1, the returned window contains a single value 1.
+
+    Attr `periodic` determines whether the returned window trims off the last duplicate value from the symmetric
+    window and is ready to be used as a periodic window with functions. Therefore, if attr `periodic` is true,
+    the "N" in formula is in fact `window_length` + 1.
+
+    .. math::
+
+        w[n] = 1 - \left| \frac{2n}{N-1} - 1 \right| = \begin{cases}
+        \frac{2n}{N - 1} & \text{if } 0 \leq n \leq \frac{N - 1}{2} \\
+        2 - \frac{2n}{N - 1} & \text{if } \frac{N - 1}{2} < n < N \\
+        \end{cases},
+
+        \text{where : N is the full window size.}
+
+    Args:
+        dtype (mindspore.dtype, optional): The desired datatype of returned tensor.
+            Only float16, float32 and float64 are allowed. Default: mstype.float32.
+
+    Inputs:
+        window_length (Tensor): The size of returned window, with data type int32, int64.
+            The input data should be an integer with a value of [0, 1000000].
+        periodic (bool, optional): If True, returns a window to be used as periodic function.
+            If False, return a symmetric window. Default: True.
+
+    Outputs:
+        A 1-D tensor of size `window_length` containing the window. Its datatype is set by the attr `dtype`.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -50,7 +77,31 @@ class BlackmanWindow(Primitive):
     r"""
     Blackman window function.
 
-    Refer to :func:`mindspore.ops.blackman_window` for more details.
+    The input `window_length` is a tensor with datatype int,
+    it determines the returned window size. In particular, if `window_length` is equal to `1`,
+    the returned window contains a single value `1`.
+    Attr `periodic` determines whether the returned window trims off the last duplicate value
+    from the symmetric window and is ready to be used as a periodic window with functions.
+    Therefore, if attr `periodic` is true, the :math:`N` in formula is in fact :math:`window\_length + 1`.
+
+    .. math::
+
+        w[n] = 0.42 - 0.5 cos(\frac{2\pi n}{N - 1}) + 0.08 cos(\frac{4\pi n}{N - 1})
+
+    where N is the full window size, and n is natural number less than N:[0, 1, ..., N-1].
+
+    Args:
+        periodic (bool, optional): If True, returns a window to be used as periodic function.
+            If False, return a symmetric window. Default: True.
+        dtype (mindspore.dtype, optional): the desired data type of returned tensor.
+            Only float16, float32 and float64 is allowed. Default: mstype.float32.
+
+    Inputs:
+        window_length (Tensor): the size of returned window, with data type int32, int64.
+            The input data should be an integer with a value of [0, 1000000].
+        
+    Outputs:
+        A 1-D tensor of size `window_length` containing the window. Its datatype is set by the attr `dtype`.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
