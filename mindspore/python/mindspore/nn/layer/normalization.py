@@ -66,7 +66,10 @@ class _BatchNorm(Cell):
         if momentum < 0 or momentum > 1:
             raise ValueError(f"For '{self.cls_name}', the 'momentum' must be a number in range [0, 1], "
                              f"but got {momentum}.")
-        self.format = validator.check_string(data_format, ['NCHW', 'NHWC'], 'format', self.cls_name)
+        format_set = ['NCHW', 'NHWC']
+        if context.get_context("device_target") == "Ascend":
+            format_set = format_set + ['NCDHW']
+        self.format = validator.check_string(data_format, format_set, 'format', self.cls_name)
         if context.get_context("device_target") != "GPU" and self.format == "NHWC":
             raise ValueError(f"For '{self.cls_name}', the 'NHWC' format only support in GPU target, but got device "
                              f"target {context.get_context('device_target')}.")
@@ -309,6 +312,44 @@ class BatchNorm2d(_BatchNorm):
     """
 
 
+class _BatchNorm3d(Cell):
+    """This layer applies Batch Normalization over a 5D input (a mini-batch of 3D inputs with additional channel
+    dimension) to avoid internal covariate shift."""
+
+    def __init__(self,
+                 num_features,
+                 eps=1e-5,
+                 momentum=0.9,
+                 affine=True,
+                 gamma_init='ones',
+                 beta_init='zeros',
+                 moving_mean_init='zeros',
+                 moving_var_init='ones',
+                 use_batch_statistics=None):
+        """Initialize _BatchNorm3d."""
+        super(_BatchNorm3d, self).__init__()
+        self.bn2d = BatchNorm2d(num_features=num_features,
+                                eps=eps,
+                                momentum=momentum,
+                                affine=affine,
+                                gamma_init=gamma_init,
+                                beta_init=beta_init,
+                                moving_mean_init=moving_mean_init,
+                                moving_var_init=moving_var_init,
+                                use_batch_statistics=use_batch_statistics,
+                                data_format="NCHW")
+        self.shape = P.Shape()
+        self.reshape = P.Reshape()
+        self._is_ascend = (context.get_context("device_target") == "Ascend")
+
+    def construct(self, x):
+        x_shape = self.shape(x)
+        x = self.reshape(x, (x_shape[0], x_shape[1], x_shape[2] * x_shape[3], x_shape[4]))
+        bn2d_out = self.bn2d(x)
+        bn3d_out = self.reshape(bn2d_out, x_shape)
+        return bn3d_out
+
+
 class BatchNorm3d(Cell):
     r"""
     Batch Normalization is widely used in convolutional networks. This layer
@@ -382,26 +423,31 @@ class BatchNorm3d(Cell):
                  use_batch_statistics=None):
         """Initialize BatchNorm3d."""
         super(BatchNorm3d, self).__init__()
-        self.bn2d = BatchNorm2d(num_features=num_features,
-                                eps=eps,
-                                momentum=momentum,
-                                affine=affine,
-                                gamma_init=gamma_init,
-                                beta_init=beta_init,
-                                moving_mean_init=moving_mean_init,
-                                moving_var_init=moving_var_init,
-                                use_batch_statistics=use_batch_statistics,
-                                data_format="NCHW")
-        self.shape = P.Shape()
-        self.reshape = P.Reshape()
 
+        if context.get_context("device_target") == "Ascend":
+            self.bn3d = _BatchNorm(num_features=num_features,
+                                   eps=eps,
+                                   momentum=momentum,
+                                   affine=affine,
+                                   gamma_init=gamma_init,
+                                   beta_init=beta_init,
+                                   moving_mean_init=moving_mean_init,
+                                   moving_var_init=moving_var_init,
+                                   use_batch_statistics=use_batch_statistics,
+                                   data_format="NCDHW")
+        else:
+            self.bn3d = _BatchNorm3d(num_features=num_features,
+                                     eps=eps,
+                                     momentum=momentum,
+                                     affine=affine,
+                                     gamma_init=gamma_init,
+                                     beta_init=beta_init,
+                                     moving_mean_init=moving_mean_init,
+                                     moving_var_init=moving_var_init,
+                                     use_batch_statistics=use_batch_statistics)
 
     def construct(self, x):
-        x_shape = self.shape(x)
-        x = self.reshape(x, (x_shape[0], x_shape[1], x_shape[2] * x_shape[3], x_shape[4]))
-        bn2d_out = self.bn2d(x)
-        bn3d_out = self.reshape(bn2d_out, x_shape)
-        return bn3d_out
+        return self.bn3d(x)
 
 
 SYNCBN_GROUP_DICT = None

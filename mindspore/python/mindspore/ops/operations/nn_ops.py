@@ -1283,7 +1283,10 @@ class BatchNorm(PrimitiveWithInfer):
         validator.check_value_type('is_training', is_training, (bool,), self.name)
         validator.check_float_range(epsilon, 0, 1, Rel.INC_RIGHT, 'epsilon', self.name)
         validator.check_float_range(momentum, 0, 1, Rel.INC_BOTH, 'momentum', self.name)
-        self.format = validator.check_string(data_format, ['NCHW', 'NHWC'], 'format', self.name)
+        format_set = ['NCHW', 'NHWC']
+        if context.get_context("device_target") == "Ascend":
+            format_set = format_set + ['NCDHW']
+        self.format = validator.check_string(data_format, format_set, 'format', self.name)
         if context.get_context("device_target") != "GPU" and self.format == "NHWC":
             raise ValueError(f"For '{self.name}', the 'NHWC' format is only supported in GPU target, "
                              f"but got the 'data_format' is {self.format} and "

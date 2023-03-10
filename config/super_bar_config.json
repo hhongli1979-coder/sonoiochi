@@ -225,6 +225,12 @@
     "BatchNormGrad": {
       "data_format": "format"
     },
+    "BatchNorm3D": {
+      "data_format": "format"
+    },
+    "BatchNorm3DGrad": {
+      "data_format": "format"
+    },
     "ArgMin": {
       "dimension": "axis"
     },

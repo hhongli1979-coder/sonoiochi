@@ -454,7 +454,9 @@ std::vector<T> PaddingShape(const std::vector<T> &shape, const std::string &form
     return PaddingShapeTo5d(shape, pad_index);
   }
 
-  if (shape.size() == 1 && shape[0] == abstract::Shape::kShapeRankAny) {
+  if (shape.size() >= kDim5) {
+    return shape;
+  } else if (shape.size() == 1 && shape[0] == abstract::Shape::kShapeRankAny) {
     return {-1, -1, -1, -1};
   }
   return PaddingShapeTo4d(shape, pad_index);
