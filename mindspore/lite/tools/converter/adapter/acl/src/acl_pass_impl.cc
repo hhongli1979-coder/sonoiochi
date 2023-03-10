@@ -309,10 +309,10 @@ STATUS AclPassImpl::MapperForOrgMindIR(const FuncGraphPtr &func_graph) {
 }
 
 STATUS AclPassImpl::DeparseGraph(const FuncGraphPtr &func_graph, const FuncGraphManagerPtr &manager) {
-  //  if (fmk_type_ == converter::kFmkTypeMs) {
-  //    MapperForOrgMindIR(func_graph);
-  //    return lite::RET_OK;
-  //  }
+  if (!is_ascend_quant_ && fmk_type_ == converter::kFmkTypeMs) {
+    MapperForOrgMindIR(func_graph);
+    return lite::RET_OK;
+  }
   if (RunPrimitiveMapper(func_graph) != lite::RET_OK) {
     MS_LOG(ERROR) << "Run mapper primitive failed.";
     return lite::RET_ERROR;
@@ -836,14 +836,15 @@ bool AclPassImpl::Run(const FuncGraphPtr &func_graph) {
   auto manager = Manage(func_graph, true);
   MS_CHECK_TRUE_MSG(manager != nullptr, false, "manager is nullptr.");
 
+  is_ascend_quant_ = param_->commonQuantParam.quant_type == lite::quant::QUANT_ALL &&
+                     param_->fullQuantParam.target_device == lite::quant::ASCEND;
+
   if (PreProcGraph(func_graph) != lite::RET_OK) {
     MS_LOG(ERROR) << "Pre proc graph failed.";
     return false;
   }
 
-  bool is_ascend_quant = param_->commonQuantParam.quant_type == lite::quant::QUANT_ALL &&
-                         param_->fullQuantParam.target_device == lite::quant::ASCEND;
-  if (is_ascend_quant && Quantization(func_graph) != lite::RET_OK) {
+  if (is_ascend_quant_ && Quantization(func_graph) != lite::RET_OK) {
     MS_LOG(ERROR) << "Quantization failed.";
     return false;
   }
