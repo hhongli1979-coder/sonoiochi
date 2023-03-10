@@ -202,7 +202,7 @@ AnfNodePtr ConvertAllTupleInputsToTensor(const FuncGraphPtr &graph, const CNodeP
       // attr dtype
       auto input_abs = input_node->abstract();
 
-      auto data_type = AnfAlgo::GetOutputInferDataType(input_node, 0);
+      auto data_type = common::AnfAlgo::GetOutputInferDataType(input_node, 0);
       common::AnfAlgo::SetNodeAttr(kAttrDType, TypeIdToType(data_type), tuple_to_tensor);
 
       // set abstract
