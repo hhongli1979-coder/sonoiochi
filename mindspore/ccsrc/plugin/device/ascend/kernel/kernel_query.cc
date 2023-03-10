@@ -104,6 +104,11 @@ void FilterInvalidKernelInfo(const CNodePtr &kernel_node,
       if ((kernel_info->GetInputNum() == unfold_input_tensor_num) &&
           (kernel_info->GetOutputNum() == unfold_output_tensor_num)) {
         (void)filtered_list.emplace_back(kernel_info);
+      } else if ((kernel_info->GetInputNum() == fold_input_tensor_num) &&
+                 (kernel_info->GetOutputNum() == unfold_output_tensor_num)) {
+        // For the condition that node input is tuple and kernel input is tensor, and this condition will insert
+        // TupleToTensor after kernel_select
+        (void)filtered_list.emplace_back(kernel_info);
       } else {
         buffer << "Kernel [ " << info_index << " ] [Unfold]:";
         if (kernel_info->GetOutputNum() != unfold_output_tensor_num) {
