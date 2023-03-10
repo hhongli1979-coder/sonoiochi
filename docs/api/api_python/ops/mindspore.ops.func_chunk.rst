@@ -19,6 +19,6 @@ mindspore.ops.chunk
     异常：
         - **TypeError** - `x` 不是Tensor。
         - **TypeError** - `axis` 不是int类型。
-        - **ValueError** - 参数 `axis` 超出 :math:`(-x.dim, x.dim)` 范围。
+        - **ValueError** - 参数 `axis` 超出 :math:`[-x.dim, x.dim)` 范围。
         - **TypeError** - `chunks` 不是int。
         - **ValueError** - 参数 `chunks` 不是正数。
