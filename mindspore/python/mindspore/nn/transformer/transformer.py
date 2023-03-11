@@ -1201,19 +1201,25 @@ class MultiHeadAttention(Cell):
         r"""Get the batch size from query tensor"""
         batch_size = None
         # For the incremental prediction, the seq length for the input is 1.
-        if len(F.shape(query)) == 2 and self.is_first_iteration:
-            batch_size = F.shape(query)[0] // self.src_seq_length
+        if self.use_past:
+            if len(F.shape(query)) == 2 and self.is_first_iteration:
+                batch_size = F.shape(query)[0] // self.src_seq_length
+            else:
+                batch_size = F.shape(query)[0]
         else:
-            batch_size = F.shape(query)[0]
+            if len(F.shape(query)) == 2:
+                batch_size = F.shape(query)[0] // self.src_seq_length
+            else:
+                batch_size = F.shape(query)[0]
         return batch_size
 
     def _get_seq_length_under_incremental(self, length):
         r"""Return the length of the tensor.
             For the incremental prediction, the seq length for the input is 1.
         """
-        if self.is_first_iteration:
-            return length
-        return 1
+        if self.use_past and not self.is_first_iteration:
+            return 1
+        return length
 
     def _check_inputs(self, query_tensor, key_tensor, value_tensor, attention_mask, key_past=None,
                       value_past=None, batch_valid_length=None):
