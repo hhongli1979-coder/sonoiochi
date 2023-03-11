@@ -124,6 +124,9 @@ bool MatchUnfoldInferOutputDataType(const CNodePtr &cnode, const kernel::KernelB
         ++kernel_input_index;
       }
     }
+    if (!is_fold_node) {
+      ++kernel_input_index;
+    }
   }
 
   // Check output data type
