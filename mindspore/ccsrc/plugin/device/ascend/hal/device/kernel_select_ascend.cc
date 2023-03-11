@@ -107,6 +107,10 @@ bool MatchUnfoldInferOutputDataType(const CNodePtr &cnode, const kernel::KernelB
   // Check input data type
   size_t kernel_input_index = 0;
   size_t fold_input_tensor_num = common::AnfAlgo::GetInputTensorNum(cnode);
+  bool is_fold_node = true;
+  if (fold_input_tensor_num == kernel_build_info->GetInputNum()) {
+    is_fold_node = false;
+  }
   for (size_t input_index = 0; input_index < fold_input_tensor_num; ++input_index) {
     std::vector<TypeId> inputs_type = common::AnfAlgo::GetRealPrevNodesOutputInferDataType(cnode, input_index);
     for (size_t i = 0; i < inputs_type.size(); ++i) {
@@ -116,7 +120,9 @@ bool MatchUnfoldInferOutputDataType(const CNodePtr &cnode, const kernel::KernelB
       if (kernel_build_info->GetInputDeviceType(kernel_input_index) != inputs_type[i]) {
         return false;
       }
-      ++kernel_input_index;
+      if (is_fold_node) {
+        ++kernel_input_index;
+      }
     }
   }
 
