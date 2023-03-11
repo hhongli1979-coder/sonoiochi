@@ -277,9 +277,9 @@ class MS_CORE_API AbstractBase : public Base {
   /// \return A pointer to the Value.
   virtual ValuePtr RealBuildValue() const { return kAnyValue; }
   std::string name_;
+  ValuePtr value_;
 
  private:
-  ValuePtr value_;
   TypePtr type_;
   BaseShapePtr shape_;
   std::string value_desc_;  // store initial value description for error report

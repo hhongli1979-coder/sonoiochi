@@ -13,9 +13,10 @@
 # limitations under the License.
 # ============================================================================
 """ test graph raise """
+import numpy as np
+from mindspore import Tensor, nn, context, ops
+import mindspore as ms
 import pytest
-import mindspore.nn as nn
-from mindspore import Tensor, context
 
 context.set_context(mode=context.GRAPH_MODE)
 
@@ -835,3 +836,50 @@ def test_raise_with_variable_control_flow2():
         print("res:", res)
     assert "The input should not be 1" in str(
         raise_info_joinedstr_tensor.value)
+
+
+def _raise_func(script):
+    raise ValueError(script)
+
+
+def check_test(shp, x):
+    if shp[0] > 3:
+        _raise_func(f"ddddd, {x}.")
+
+
+class Net(nn.Cell):
+    def construct(self, x):
+        shp = x.shape
+        check_test(shp, x)
+        return x
+
+
+class GradNet(nn.Cell):
+    def __init__(self, net):
+        super().__init__()
+        self.net = net
+        self.grad = ops.GradOperation()
+
+    def construct(self, x):
+        func = self.grad(self.net)
+        return func(x)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+def test_raise_with_variable_control_flow3():
+    """
+    Feature: graph raise by JIT Fallback.
+    Description: Test raise.
+    Expectation: No exception.
+    """
+    np_data = np.random.randint(6, size=(4,))
+    data = Tensor(np_data, dtype=ms.float32)
+    dyn_tensor = Tensor(shape=[None], dtype=ms.float32)
+    with pytest.raises(ValueError) as control:
+        net = Net()
+        grad = GradNet(net)
+        grad.set_inputs(dyn_tensor)
+        print(grad(data))
+    assert "('ddddd, ', Tensor(" in str(control.value)
