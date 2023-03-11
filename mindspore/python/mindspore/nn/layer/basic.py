@@ -589,20 +589,20 @@ class Upsample(Cell):
 
 class Flatten(Cell):
     r"""
-    Flatten the dimensions other than the 0th dimension of the input Tensor.
+    Flattens the input Tensor along dimensions from `start` to `end`.
 
     Inputs:
-        - **x** (Tensor) - The input Tensor to be flattened. The data type is
-          `number <https://www.mindspore.cn/docs/en/master/api_python/mindspore.html#mindspore.dtype>`_ .
-          The shape is :math:`(N, *)` , where :math:`*` means any number of additional dimensions
-          and the shape can't be ().
+        - **x** (Tensor) - The input Tensor to be flattened.
+        - **start **(int): The first dim to flatten, `start` should be in the range [-input_x.dim, input_x.dim-1].
+        - **end** (int): The last dim to flatten, `end` should be in the range [-input_x.dim, input_x.dim-1].
 
     Outputs:
-        Tensor, the shape of the output tensor is :math:`(N, X)`, where :math:`X` is
-        the product of the remaining dimensions.
+        Tensor, the flattened Tensor.
 
     Raises:
         TypeError: If `x` is not a subclass of Tensor.
+        TypeError: If `start`and `end` are not int.
+        ValueError: If `start_dim`is greater than `end_dim` after canonicalized.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -624,8 +624,8 @@ class Flatten(Cell):
         """Initialize Flatten."""
         super(Flatten, self).__init__()
 
-    def construct(self, x):
-        return F.reshape(x, (F.shape(x)[0], -1))
+    def construct(self, x, start=0, end=-1):
+        return F.flatten(x, start, end)
 
 
 class Identity(Cell):

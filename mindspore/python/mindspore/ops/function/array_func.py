@@ -1556,20 +1556,24 @@ def reverse_sequence(x, seq_lengths, seq_dim, batch_dim=0):
     return P.ReverseSequence(seq_dim=seq_dim, batch_dim=batch_dim)(x, seq_lengths)
 
 
-def flatten(input_x):
+def flatten(input_x, start=0, end=-1):
     r"""
-    Flattens a tensor without changing its batch size on the 0-th axis.
+    Flattens a tensor along dimensions from `start` to `end`. Note that if no dimensions to
+    flatten, the function will return the original object, otherwise it will return a copy of the
+    flattened tensor.
 
     Args:
-        input_x (Tensor): Tensor of shape :math:`(N, \ldots)` to be flattened, where :math:`N` is batch size.
+        input_x (Tensor): The input Tensor.
+        start (int): The first dim to flatten, `start` should be in the range [-input_x.dim, input_x.dim-1].
+        end (int): The last dim to flatten, `end` should be in the range [-input_x.dim, input_x.dim-1].
 
     Returns:
-        Tensor, the shape of the output tensor is :math:`(N, X)`, where :math:`X` is
-        the product of the remaining dimension.
+        Tensor, the flattened Tensor.
 
     Raises:
         TypeError: If `input_x` is not a Tensor.
-        ValueError: If length of shape of `input_x` is less than 1.
+        TypeError: If `start`and `end` are not int.
+        ValueError: If `start_dim`is greater than `end_dim` after canonicalized.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -1580,8 +1584,33 @@ def flatten(input_x):
         >>> print(output.shape)
         (1, 24)
     """
-    _flatten = _get_cache_prim(P.Flatten)()
-    return _flatten(input_x)
+    if not isinstance(input_x, Tensor):
+        raise TypeError(f"For 'flatten', input `input_x` must be a tensor.")
+    if not (isinstance(start, int) and isinstance(end, int)):
+        raise TypeError(f"For 'flatten', inputs `start` and `end` must be all int.")
+
+    x_rank = rank_(input_x)
+    x_shape = shape_(input_x)
+
+    if x_rank == 0:
+        start_dim = _canonicalize_axis(start, 1)
+        end_dim = _canonicalize_axis(end, 1)
+    else:
+        start_dim = _canonicalize_axis(start, x_rank)
+        end_dim = _canonicalize_axis(end, x_rank)
+
+    if start_dim > end_dim:
+        raise ValueError("For 'flatten', `start` dim cannot come after `end`.")
+    if start_dim == end_dim and x_rank != 0:
+        return input_x
+    if x_rank == 0:
+        return reshape_(input_x, (1,))
+
+    dim_length = 1
+    for idx in np.arange(start_dim, end_dim+1):
+        dim_length *= x_shape[idx]
+    new_shape = x_shape[0:start_dim] + (dim_length,) + x_shape[end_dim+1:]
+    return reshape_(input_x, new_shape)
 
 
 @constexpr
