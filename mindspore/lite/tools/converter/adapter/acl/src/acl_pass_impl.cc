@@ -750,7 +750,6 @@ STATUS AclPassImpl::PreQuantization(const FuncGraphPtr &func_graph) {
 }
 
 STATUS AclPassImpl::PostQuantization(const FuncGraphPtr &func_graph) {
-  MS_LOG(ERROR) << "PostQuantization";
   if (!lite::RunOptimizerPass(func_graph, {kInferShapePass})) {
     MS_LOG(ERROR) << "Infer shape pass failed.";
     return lite::RET_ERROR;
@@ -789,7 +788,6 @@ STATUS AclPassImpl::PostQuantization(const FuncGraphPtr &func_graph) {
     if (curr_quant_type != lite::quant::QUANT_ALL) {
       continue;
     }
-    MS_LOG(ERROR) << "PostQuantization";
     lite::quant::InsertQuantNodeManager insert_node_manager;
     auto ret = insert_node_manager.InsertAscendQuantNode(func_graph, cnode);
     if (ret != RET_OK) {

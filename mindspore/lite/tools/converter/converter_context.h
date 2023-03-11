@@ -101,9 +101,6 @@ class ConverterInnerContext {
     MS_LOG(INFO) << "Update shape of input " << tensor_name << " to " << shape;
   }
   std::vector<int64_t> GetGraphInputTensorShape(const std::string &tensor_name) const {
-    for (auto map : graph_input_tensor_shape_map_) {
-      MS_LOG(ERROR) << map.first;
-    }
     if (graph_input_tensor_shape_map_.find(tensor_name) == graph_input_tensor_shape_map_.end()) {
       return {};
     }

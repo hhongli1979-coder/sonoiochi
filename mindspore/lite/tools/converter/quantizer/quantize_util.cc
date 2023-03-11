@@ -271,7 +271,7 @@ int DumpGraph(const FuncGraphPtr &func_graph, const std::shared_ptr<ConverterPar
     MS_LOG(ERROR) << "Save Large Model Failed: " << status << " " << GetErrorInfo(status);
     return RET_ERROR;
   }
-  MS_LOG(ERROR) << save_path + "/tmp.ms save success";
+  MS_LOG(INFO) << save_path + " save success";
   return RET_OK;
 }
 
@@ -616,7 +616,7 @@ int MarkOriginDataType(const FuncGraphPtr &func_graph) {
       return ret;
     }
     if (type_id != kTypeUnknown) {
-      MS_LOG(ERROR) << cnode->fullname_with_scope() << " origin type is " << type_id;
+      MS_LOG(INFO) << cnode->fullname_with_scope() << " origin type is " << type_id;
       cnode->AddAttr("origin_type", MakeValue(static_cast<int>(type_id)));
     }
   }
@@ -713,7 +713,7 @@ int ConvertCNodeFp16ToFp32(const CNodePtr &cnode) {
     CHECK_NULL_RETURN(tensor_info);
     CHECK_NULL_RETURN(param_node);
     if (tensor_info->data_type() == kNumberTypeFloat16) {
-      MS_LOG(ERROR) << "convert " << input->fullname_with_scope() << " from fp16 to fp32.";
+      MS_LOG(INFO) << "convert " << input->fullname_with_scope() << " from fp16 to fp32.";
       auto data = static_cast<float16 *>(tensor_info->data_c());
       std::vector<float> fp32_data(tensor_info->DataSize());
       for (size_t j = 0; j < tensor_info->DataSize(); j++) {

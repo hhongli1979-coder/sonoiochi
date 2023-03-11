@@ -52,10 +52,8 @@ int QuantParamParser::ParseFilter(const CommonQuantString &common_quant_string, 
     }
   }
   if (!common_quant_string.skip_quant_node.empty()) {
-    MS_LOG(ERROR) << common_quant_string.skip_quant_node;
     std::vector<std::string> nodes = SplitStringToVector(common_quant_string.skip_quant_node, ',');
     for (const auto &node : nodes) {
-      MS_LOG(ERROR) << node;
       common_quant->skip_quant_node.insert(node);
     }
   }

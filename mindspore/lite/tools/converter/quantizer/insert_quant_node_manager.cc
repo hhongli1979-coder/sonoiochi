@@ -703,7 +703,6 @@ ValueNodePtr InsertQuantNodeManager::NewFSEDecodePrimitive(int dst_type, uint64_
 }
 
 int InsertQuantNodeManager::InsertAscendQuantNode(const FuncGraphPtr &func_graph, const CNodePtr &cnode) {
-  MS_LOG(ERROR) << "InsertAscendQuantNode " << cnode->fullname_with_scope();
   for (size_t i = 1; i < cnode->size(); i++) {
     if (cnode->input(i)->isa<CNode>() || IsGraphInput(cnode->input(i))) {
       MS_LOG(ERROR) << cnode->input(i)->fullname_with_scope();
@@ -851,19 +850,13 @@ int InsertQuantNodeManager::AdjustTransposeNodeForMatMul(const FuncGraphPtr &fun
       auto transpose_a = prim_ptr->GetAttr(mindspore::ops::kTransposeA);
       auto transpose_b = prim_ptr->GetAttr(mindspore::ops::kTransposeB);
 
-      if (transpose_a != nullptr) {
-        MS_LOG(ERROR) << cnode->fullname_with_scope() << " transposeA is " << GetValue<bool>(transpose_a);
-      }
-      if (transpose_b != nullptr) {
-        MS_LOG(ERROR) << cnode->fullname_with_scope() << " transposeB is " << GetValue<bool>(transpose_b);
-      }
       if (transpose_a != nullptr && GetValue<bool>(transpose_a)) {
         MS_LOG(ERROR) << cnode->fullname_with_scope() << " transposeA is true.";
         return RET_ERROR;
       }
       if (transpose_b != nullptr && GetValue<bool>(transpose_b)) {
         int ret = RET_ERROR;
-        MS_LOG(ERROR) << cnode->fullname_with_scope() << ":" << cnode->input(kWeightIndex + kPrimOffset)->type_name();
+        MS_LOG(INFO) << cnode->fullname_with_scope() << ":" << cnode->input(kWeightIndex + kPrimOffset)->type_name();
         if (cnode->input(kWeightIndex + kPrimOffset)->isa<CNode>()) {
           ret = InsertTransposeNode(func_graph, cnode, kWeightQuant + kPrimOffset);
           if (ret != RET_OK) {
@@ -873,8 +866,7 @@ int InsertQuantNodeManager::AdjustTransposeNodeForMatMul(const FuncGraphPtr &fun
         } else if (cnode->input(kWeightIndex + kPrimOffset)->isa<Parameter>()) {
           auto weight_input = cnode->input(kWeightIndex + 1);
           auto dst_prim = GetCNodePrimitive(cnode);
-          MS_LOG(ERROR) << cnode->fullname_with_scope() << " transpose_b is true.";
-          // TODO BatchMatMul dont support transpose.
+          MS_LOG(INFO) << cnode->fullname_with_scope() << " transpose_b is true.";
           dst_prim->AddAttr(mindspore::ops::kTransposeB, MakeValue(false));
           if (weight_input->isa<CNode>()) {
             MS_LOG(ERROR) << weight_input->fullname_with_scope() << " is Cnode.";
@@ -916,8 +908,6 @@ int InsertQuantNodeManager::AdjustTransposeNodeForMatMul(const FuncGraphPtr &fun
 int InsertQuantNodeManager::InsertTransposeNode(const FuncGraphPtr &func_graph, const CNodePtr &cnode, size_t index) {
   auto prim_ptr = GetCNodePrimitive(cnode);
   CHECK_NULL_RETURN(prim_ptr);
-  MS_LOG(ERROR) << cnode->fullname_with_scope() << ":" << cnode->input(index)->type_name();
-  MS_LOG(ERROR) << cnode->fullname_with_scope() << " transpose_b is true.";
   std::vector<int> perm;
   ShapeVector shape;
   auto ret = opt::FetchShapeFromAbstract(cnode->input(index)->abstract(), &shape);
@@ -935,9 +925,8 @@ int InsertQuantNodeManager::InsertTransposeNode(const FuncGraphPtr &func_graph, 
     MS_LOG(ERROR) << shape.size() << " is invalid.";
     return RET_ERROR;
   }
-  MS_LOG(ERROR) << perm;
   auto transpose = opt::GenTransposeNode(func_graph, cnode->input(index), perm,
-                                         cnode->input(index)->fullname_with_scope() + "-transpose-1");
+                                         cnode->input(index)->fullname_with_scope() + "-transpose");
   auto manager = Manage(func_graph);
   MS_ASSERT(manager != nullptr);
   manager->SetEdge(cnode, kWeightIndex + kPrimOffset, transpose);

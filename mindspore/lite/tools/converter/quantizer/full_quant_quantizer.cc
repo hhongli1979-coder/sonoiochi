@@ -560,7 +560,7 @@ int FullQuantQuantizer::MarkQuantNode(const FuncGraphPtr &func_graph) {
     auto is_support_op = quant_strategy_->CanOpFullQuantized(func_graph->manager(), cnode, support_int8_ops_,
                                                              skip_check_dtype_ops_, support_activation_);
     if (is_support_op) {
-      MS_LOG(ERROR) << cnode->fullname_with_scope() << " mark quant.";
+      MS_LOG(INFO) << cnode->fullname_with_scope() << " mark quant.";
       auto ret = calibrator_->AddQuantizedOp(cnode);
       if (ret != RET_OK) {
         MS_LOG(ERROR) << cnode->fullname_with_scope() << " add quantized op failed.";
