@@ -37,6 +37,9 @@ constexpr auto kDependName = "Depend";
 constexpr auto kLoadName = "Load";
 constexpr size_t kAvgpoolInputSize = 2;
 const std::set<std::string> kInOutOperatorSet = {kAllReduceOpName, kBroadcastOpName, kMakeTupleName};
+const std::set<std::string> kNeedSetGroupNodes = {
+  kConv2DOpName, kConv2DBackpropInputOpName, kConv2DBackpropFilterOpName,
+  kConv3DOpName, kConv3DBackpropInputOpName, kConv3DBackpropFilterOpName};
 
 int64_t GetAvgpoolGroups(const AnfNodePtr &node, const std::string &node_name) {
   if (node_name == kAvgPoolOpName && common::AnfAlgo::GetInputTensorNum(node) == kAvgpoolInputSize &&
@@ -138,7 +141,8 @@ std::vector<KernelWithIndex> GetCNodeNeighborFraczNodes(const FuncGraphManagerPt
   }
   // traverse input
   for (size_t i = 0; i < input_num; ++i) {
-    if (AnfAlgo::GetInputFormat(cnode, i) == kOpFormat_FRAC_Z) {
+    if (AnfAlgo::GetInputFormat(cnode, i) == kOpFormat_FRAC_Z ||
+        AnfAlgo::GetInputFormat(cnode, i) == kOpFormat_FRACTAL_Z_3D) {
       auto input = cnode->input(i + 1);
       MS_EXCEPTION_IF_NULL(input);
       if (node_name == kTupleGetItemName) {
@@ -156,7 +160,8 @@ std::vector<KernelWithIndex> GetCNodeNeighborFraczNodes(const FuncGraphManagerPt
   }
   // traverse output
   for (size_t i = 0; i < output_num; ++i) {
-    if (AnfAlgo::GetOutputFormat(cnode, i) == kOpFormat_FRAC_Z) {
+    if (AnfAlgo::GetOutputFormat(cnode, i) == kOpFormat_FRAC_Z ||
+        AnfAlgo::GetOutputFormat(cnode, i) == kOpFormat_FRACTAL_Z_3D) {
       auto output = GetOutputItem(manager, cnode, groups, i);
       if (output != nullptr) {
         (void)std::transform(node_user[output].begin(), node_user[output].end(), std::back_inserter(ret),
@@ -277,8 +282,7 @@ bool SetFraczGroupAttr::Run(const FuncGraphPtr &func_graph) {
         continue;
       }
       auto node_name = common::AnfAlgo::GetCNodeName(cnode);
-      if (node_name == kConv2DOpName || node_name == kConv2DBackpropInputOpName ||
-          node_name == kConv2DBackpropFilterOpName) {
+      if (kNeedSetGroupNodes.count(node_name) != 0) {
         changed = SetAttrFraczGroup(func_graph, cnode) || changed;
       }
       if (int64_t avgpool_group = GetAvgpoolGroups(node, node_name); avgpool_group != 1) {

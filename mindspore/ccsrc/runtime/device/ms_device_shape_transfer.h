@@ -242,6 +242,7 @@ class FormatTransfer {
   static bool NCDHW_TO_NDC1HWC0(const FormatArgs &args, void *result);
   static bool NCDHW_TO_FRAC_Z3D(const FormatArgs &args, void *result);
   static bool NCHW_TO_FRAC_Z_WITH_GROPUS(const FormatArgs &args, void *result, bool to_device, int64_t groups);
+  static bool NCDHW_TO_FRACTAL_Z_3D_WITH_GROPUS(const FormatArgs &args, void *result, bool to_device, int64_t groups);
 
   // DEVICE TO HOST
   static bool TO_NCHW(const FormatArgs &args, void *result);
@@ -253,9 +254,11 @@ class FormatTransfer {
   static bool FRAC_Z3D_TO_NCDHW(const FormatArgs &args, void *result);
   static bool NDC1HWC0_TO_NCDHW(const FormatArgs &args, void *result);
   static bool FRAC_Z_TO_NCHW_WITH_GROUPS(const FormatArgs &args, void *result, int64_t groups);
+  static bool FRACTAL_Z_3D_TO_NCDHW_WITH_GROUPS(const FormatArgs &args, void *result, int64_t groups);
 
   // common check_func
   static int64_t Common4DCheck(const FormatArgs &args);
+  static int64_t Common5DCheck(const FormatArgs &args);
 };
 
 /**
