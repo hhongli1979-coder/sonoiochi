@@ -375,6 +375,10 @@ bool MatchObjectType(const kernel::KernelObjectType &node_object, const kernel::
     return true;
   }
 
+  if (node_object == kernel::TUPLE && kernel_object == kernel::TENSOR) {
+    return true;
+  }
+
   MS_LOG(INFO) << "Object mismatch. node object type : " << node_object << ", kernel object type: " << kernel_object;
   return false;
 }
@@ -388,11 +392,16 @@ bool MatchObjectType(const CNodePtr &cnode, const std::shared_ptr<kernel::Kernel
   auto kernel_inputs_object_type = kernel_build_info->GetAllInputKernelObjectTypes();
   auto node_inputs_object_type = kernel::TypeIdToKernelObjectType(AnfAlgo::GetAllInputObjectType(cnode));
 
+  bool is_fold_node = true;
+  if (common::AnfAlgo::GetInputTensorNum(cnode) == kernel_build_info->GetInputNum()) {
+    is_fold_node = false;
+  }
+
   size_t kernel_input_index = 0;
   std::vector<kernel::KernelObjectType> new_input_object_types = {};
   for (size_t input_index = 0; input_index < node_inputs_object_type.size(); ++input_index) {
     if (kernel_inputs_object_type[kernel_input_index] != kernel::KernelObjectType::TUPLE &&
-        node_inputs_object_type[input_index] == kernel::KernelObjectType::TUPLE) {
+        node_inputs_object_type[input_index] == kernel::KernelObjectType::TUPLE && is_fold_node) {
       // tuple_unfold condition
       std::vector<KernelWithIndex> index_inputs = common::AnfAlgo::GetRealPrevNodesOutput(cnode, input_index);
       for (size_t i = 0; i < index_inputs.size(); ++i) {
