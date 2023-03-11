@@ -34,6 +34,7 @@
 #include "plugin/device/ascend/hal/device/kernel_adjust.h"
 #include "plugin/device/cpu/hal/device/kernel_select_cpu.h"
 #include "backend/common/pass/insert_type_transform_op.h"
+#include "plugin/device/ascend/kernel/tbe/tbe_dynamic_shape_util.h"
 
 #ifndef ENABLE_SECURITY
 #include "include/common/debug/anf_ir_dump.h"
@@ -239,6 +240,17 @@ void AscendGraphOptimization::OptimizeSingleOpGraph(const KernelGraphPtr &graph)
   memo_.clear();
 }
 
+static bool HasRef(const std::vector<CNodePtr> &nodes) {
+  for (const auto &node : nodes) {
+    auto op_name = common::AnfAlgo::GetCNodeName(node);
+    auto op_info = kernel::tbe::TbeDynamicShapeUtil::FindOp(op_name, node);
+    if (op_info != nullptr && op_info->is_ref()) {
+      return true;
+    }
+  }
+  return false;
+}
+
 void AscendGraphOptimization::AclOpOptimize(const KernelGraphPtr &graph) {
   MS_EXCEPTION_IF_NULL(graph);
   opt::RunOpAscendBackendIRFusionOptimization(graph);
@@ -253,7 +265,8 @@ void AscendGraphOptimization::AclOpOptimize(const KernelGraphPtr &graph) {
   bool need_change_format = SetDefaultFormatForSpecialAclOp(graph);
   bool has_non_acl_kernel = std::any_of(
     nodes.begin(), nodes.end(), [](const CNodePtr &node) { return AnfAlgo::GetKernelType(node) != ACL_KERNEL; });
-  if (has_non_acl_kernel || need_change_format) {
+  auto has_ref = HasRef(nodes);
+  if (has_non_acl_kernel || has_ref || need_change_format) {
     // Insert Cast and TransData.
     opt::RunOpAscendBackendOptimization(graph);
   } else {
