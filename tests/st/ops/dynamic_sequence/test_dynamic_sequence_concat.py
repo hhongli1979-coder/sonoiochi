@@ -21,7 +21,7 @@ from mindspore.common import mutable
 from mindspore.ops.operations._sequence_ops import SequenceConcat
 from sequence_help import context_prepare
 
-context.set_context(device_target="CPU", mode=context.GRAPH_MODE)
+context.set_context(mode=context.GRAPH_MODE)
 context_prepare()
 
 

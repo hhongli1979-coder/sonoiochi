@@ -86,12 +86,12 @@ uint32_t SequenceConcatCpuKernel::CheckAndInitParams(const CpuKernelContext &ctx
   input_dims_ = input0_shape_ptr->GetDims();
   data_type_ = input0_ptr->GetDataType();
   axis_ = sequence_concat_dim < 0 ? sequence_concat_dim + input_dims_ : sequence_concat_dim;
-  KERNEL_CHECK_FALSE((0 <= axis_ && axis_ < input_dims_), KERNEL_STATUS_PARAM_INVALID,
+  KERNEL_CHECK_FALSE((axis_ >= 0 && axis_ < input_dims_), KERNEL_STATUS_PARAM_INVALID,
                      "Input sequence_concat_dim need in the "
                      "range[%d, %d), but got %lld.",
                      -input_dims_, input_dims_, sequence_concat_dim);
   inputs_flat_dim0_ = 1;
-  for (uint32_t d = 0; d < axis_; ++d) {
+  for (uint32_t d = 0; axis_ > d; ++d) {
     inputs_flat_dim0_ *= input0_shape_ptr->GetDimSize(d);
   }
   return KERNEL_STATUS_OK;
@@ -124,9 +124,9 @@ uint32_t SequenceConcatCpuKernel::Compute(CpuKernelContext &ctx) {
     case DT_UINT64:
       return DoCompute<uint64_t>(ctx);
     case DT_COMPLEX64:
-      return DoCompute<complex<float>>(ctx);
+      return DoCompute<std::complex<float>>(ctx);
     case DT_COMPLEX128:
-      return DoCompute<complex<double>>(ctx);
+      return DoCompute<std::complex<double>>(ctx);
     default:
       KERNEL_LOG_ERROR("unsupported datatype[%d]", DTypeStr(data_type_).c_str());
       return KERNEL_STATUS_PARAM_INVALID;
@@ -135,7 +135,7 @@ uint32_t SequenceConcatCpuKernel::Compute(CpuKernelContext &ctx) {
 
 template <typename T>
 uint32_t SequenceConcatCpuKernel::PrepareInput(
-  const CpuKernelContext &ctx, const std::vector<std::shared_ptr<typename TTypes<T>::ConstMatrix>> &inputs) {
+  CpuKernelContext &ctx, std::vector<std::shared_ptr<typename TTypes<T>::ConstMatrix>> &inputs) {
   inputs.reserve(n_);
   output_sequence_concat_dim_ = 0;
   auto input0_shape_ptr = ctx.Input(1)->GetTensorShape();
@@ -178,8 +178,8 @@ uint32_t SequenceConcatCpuKernel::PrepareInput(
 }
 
 template <typename T>
-uint32_t SequenceConcatCpuKernel::PrepareOutput(const CpuKernelContext &ctx,
-                                                const std::shared_ptr<typename TTypes<T>::Matrix> &output) {
+uint32_t SequenceConcatCpuKernel::PrepareOutput(CpuKernelContext &ctx,
+                                                std::shared_ptr<typename TTypes<T>::Matrix> &output) {
   Tensor *output_ptr = ctx.Output(0);
   KERNEL_CHECK_NULLPTR(output_ptr, KERNEL_STATUS_PARAM_INVALID, "Get output failed.");
   auto output_data_ptr = output_ptr->GetData();
@@ -194,7 +194,7 @@ uint32_t SequenceConcatCpuKernel::PrepareOutput(const CpuKernelContext &ctx,
 
 template <typename T>
 uint32_t SequenceConcatCpuKernel::DoCompute(const CpuKernelContext &ctx) {
-  const std::vector<std::shared_ptr<typename TTypes<T>::ConstMatrix>> inputs;
+  std::vector<std::shared_ptr<typename TTypes<T>::ConstMatrix>> inputs;
   KERNEL_CHECK_FALSE((PrepareInput<T>(ctx, inputs) == KERNEL_STATUS_OK), KERNEL_STATUS_PARAM_INVALID,
                      "PrepareInput failed.");
   std::shared_ptr<typename TTypes<T>::Matrix> output = nullptr;
@@ -208,7 +208,7 @@ uint32_t SequenceConcatCpuKernel::DoCompute(const CpuKernelContext &ctx) {
 
 template <typename T>
 uint32_t SequenceConcatCpuKernel::SequenceConcatCompute(
-  const CpuKernelContext &ctx, const std::vector<std::shared_ptr<typename TTypes<T>::ConstMatrix>> &inputs,
+  CpuKernelContext &ctx, const std::vector<std::shared_ptr<typename TTypes<T>::ConstMatrix>> &inputs,
   std::shared_ptr<typename TTypes<T>::Matrix> &output) {
   size_t num_inputs = inputs.size();
   std::vector<ptrdiff_t> sizes;
