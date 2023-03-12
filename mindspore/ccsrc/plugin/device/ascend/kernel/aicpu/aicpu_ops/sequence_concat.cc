@@ -245,7 +245,7 @@ uint32_t SequenceConcatCpuKernel::SequenceConcatCompute(
           size -= offset;
         }
         size = std::min(size, out_end - out);
-        KERNEL_CHECK_FALSE_EXEC((size > 0), break)
+        KERNEL_CHECK_FALSE_EXEC((size > 0), break);
         size_t copy_size = size * sizeof(T);
         error_t ret = memcpy_s(out, copy_size, inp, copy_size);
         if (ret != EOK) {
