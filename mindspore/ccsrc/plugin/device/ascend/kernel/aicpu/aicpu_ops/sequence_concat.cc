@@ -14,12 +14,10 @@
  * limitations under the License.
  */
 
-#include "sequence_concat.h"
 #include <utility>
 #include <algorithm>
+#include "sequence_concat.h"
 #include "utils/kernel_util.h"
-
-using namespace std;
 
 namespace {
 const char *const SequenceConcat = "SequenceConcat";
@@ -283,7 +281,7 @@ uint32_t SequenceConcatCpuKernel::SequenceConcatCompute(
         }
         out += size;
         inp[j] += size;
-        KERNEL_CHECK_FALSE_EXEC((out != out_end), return );
+        KERNEL_CHECK_FALSE_EXEC((out != out_end), return);
       }
     }
   };
