@@ -1485,21 +1485,20 @@ AnfNodePtr FuncGraphSpecializer::BuildPossibleValueNode(const AnfNodePtr &origin
       return nullptr;
     }
     return BuildValueNodeForAbstractFunction(origin_node, ival, attrs, cnode, abs);
-  } else {
-    ValuePtr val = ival->BuildValue();
-    if (val->isa<AnyValue>()) {
-      return nullptr;
-    }
-    // If node is an AutoMonad node, don't convert the node to value node `U` or `IO` to avoid side-effect op miss.
-    if (val->isa<Monad>()) {
-      return nullptr;
-    }
-    // Keep primitive 'depend' not to be optimized
-    if (IsPrimitiveCNode(origin_node, prim::kPrimDepend)) {
-      return nullptr;
-    }
-    return BuildValueNode(val, ival);
   }
+  ValuePtr val = ival->BuildValue();
+  if (val->isa<AnyValue>()) {
+    return nullptr;
+  }
+  // If node is an AutoMonad node, don't convert the node to value node `U` or `IO` to avoid side-effect op miss.
+  if (val->isa<Monad>()) {
+    return nullptr;
+  }
+  // Keep primitive 'depend' not to be optimized
+  if (IsPrimitiveCNode(origin_node, prim::kPrimDepend)) {
+    return nullptr;
+  }
+  return BuildValueNode(val, ival);
 }
 
 inline AnalysisContextPtr FuncGraphSpecializer::GetAnalysisContext(const AnalysisEnginePtr &engine,

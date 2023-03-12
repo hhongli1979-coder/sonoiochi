@@ -1984,6 +1984,21 @@ EvalResultPtr ConstexprEvaluator::EvalPrim(const AnalysisEnginePtr &engine, cons
   return eval_result;
 }
 
+bool HasAbstractNone(const AbstractBasePtr &abs) {
+  if (abs->isa<AbstractNone>()) {
+    return true;
+  }
+  if (abs->isa<AbstractSparseTensor>()) {
+    return false;
+  }
+  auto abs_seq = abs->cast<AbstractSequencePtr>();
+  if (abs_seq != nullptr && !abs_seq->dynamic_len()) {
+    const auto &elements = abs_seq->elements();
+    return std::any_of(elements.cbegin(), elements.cend(), HasAbstractNone);
+  }
+  return false;
+}
+
 EvalResultPtr MakeTupleEvaluator::EvalPrim(const AnalysisEnginePtr &, const AbstractBasePtrList &args_abs_list,
                                            const ConfigPtr &, const AnfNodeConfigPtr &out_conf) {
   std::shared_ptr<AnfNodeWeakPtrList> sequence_nodes = std::make_shared<AnfNodeWeakPtrList>();
@@ -2002,6 +2017,9 @@ EvalResultPtr MakeTupleEvaluator::EvalPrim(const AnalysisEnginePtr &, const Abst
     }
   }
   auto abs = std::make_shared<AbstractTuple>(args_abs_list, sequence_nodes);
+  if (HasAbstractNone(abs)) {
+    abs->set_value(kAnyValue);
+  }
   auto res = std::make_shared<EvalResult>(abs, std::make_shared<AttrValueMap>());
   evaluator_cache_mgr_->SetValue(args_abs_list, res);
   return res;
@@ -2024,7 +2042,12 @@ EvalResultPtr MakeListEvaluator::EvalPrim(const AnalysisEnginePtr &, const Abstr
       (void)sequence_nodes->emplace_back(AnfNodeWeakPtr(out_conf->node()));
     }
   }
+
   auto abs = std::make_shared<AbstractList>(args_abs_list, sequence_nodes);
+  if (HasAbstractNone(abs)) {
+    abs->set_value(kAnyValue);
+  }
+
   auto res = std::make_shared<EvalResult>(abs, std::make_shared<AttrValueMap>());
   evaluator_cache_mgr_->SetValue(args_abs_list, res);
   return res;

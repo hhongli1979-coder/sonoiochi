@@ -911,6 +911,7 @@ AbstractBasePtr AbstractTuple::Clone() const {
 
 AbstractBasePtr AbstractTuple::Broaden() const {
   auto ret = std::make_shared<AbstractTuple>(ElementsBroaden(), sequence_nodes());
+  ret->set_value(value_);
   ret->set_dynamic_len(dynamic_len_);
   ret->set_dynamic_len_element_abs(dynamic_len_element_abs_);
   return ret;
@@ -918,6 +919,7 @@ AbstractBasePtr AbstractTuple::Broaden() const {
 
 AbstractBasePtr AbstractTuple::PartialBroaden() const {
   auto ret = std::make_shared<AbstractTuple>(ElementsPartialBroaden(), sequence_nodes());
+  ret->set_value(value_);
   ret->set_dynamic_len(dynamic_len_);
   ret->set_dynamic_len_element_abs(dynamic_len_element_abs_);
   return ret;
@@ -1026,6 +1028,7 @@ AbstractBasePtr AbstractList::Clone() const {
 
 AbstractBasePtr AbstractList::Broaden() const {
   auto ret = std::make_shared<AbstractList>(ElementsBroaden(), sequence_nodes());
+  ret->set_value(value_);
   ret->set_dynamic_len(dynamic_len_);
   ret->set_dynamic_len_element_abs(dynamic_len_element_abs_);
   return ret;
@@ -1033,6 +1036,7 @@ AbstractBasePtr AbstractList::Broaden() const {
 
 AbstractBasePtr AbstractList::PartialBroaden() const {
   auto ret = std::make_shared<AbstractList>(ElementsPartialBroaden(), sequence_nodes());
+  ret->set_value(value_);
   ret->set_dynamic_len(dynamic_len_);
   ret->set_dynamic_len_element_abs(dynamic_len_element_abs_);
   return ret;
@@ -1199,7 +1203,6 @@ AbstractBasePtr AbstractTensor::Join(const AbstractBasePtr &other) {
   auto other_type = other->BuildType();
   MS_EXCEPTION_IF_NULL(other_type);
   MS_EXCEPTION_IF_NULL(element_);
-
   // AbstractTensor join with AbstractUndetermined
   if (other_type->type_id() == kObjectTypeUndeterminedType) {
     auto other_undetermined_tensor = dyn_cast_ptr<AbstractUndetermined>(other);
