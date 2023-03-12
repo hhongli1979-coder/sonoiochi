@@ -20,11 +20,11 @@
 #include <memory>
 #include <vector>
 
-#include "cpu_ops_kernel.h"
-#include "cpu_kernel_utils.h"
+#include "inc/cpu_ops_kernel.h"
+#include "common/cpu_kernel_utils.h"
 #include "common/kernel_log.h"
-#include "securec.h"
-#include "status.h"
+#include "securec/include/securec.h"
+#include "common/status.h"
 #include "unsupported/Eigen/CXX11/Tensor"
 
 namespace aicpu {
@@ -48,21 +48,22 @@ class SequenceConcatCpuKernel : public CpuKernel {
   uint32_t Compute(CpuKernelContext &ctx) override;
 
  private:
-  uint32_t CheckAndInitParams(CpuKernelContext &ctx);
+  uint32_t CheckAndInitParams(const CpuKernelContext &ctx);
 
   template <typename T>
-  uint32_t PrepareInput(CpuKernelContext &ctx, std::vector<std::shared_ptr<typename TTypes<T>::ConstMatrix>> &inputs);
+  uint32_t PrepareInput(const CpuKernelContext &ctx,
+                        const std::vector<std::shared_ptr<typename TTypes<T>::ConstMatrix>> &inputs);
 
   template <typename T>
-  uint32_t PrepareOutput(CpuKernelContext &ctx, std::shared_ptr<typename TTypes<T>::Matrix> &output);
+  uint32_t PrepareOutput(const CpuKernelContext &ctx, const std::shared_ptr<typename TTypes<T>::Matrix> &output);
 
   template <typename T>
-  uint32_t DoCompute(CpuKernelContext &ctx);
+  uint32_t DoCompute(const CpuKernelContext &ctx);
 
   template <typename T>
-  uint32_t SequenceConcatCompute(CpuKernelContext &ctx,
+  uint32_t SequenceConcatCompute(const CpuKernelContext &ctx,
                                  const std::vector<std::shared_ptr<typename TTypes<T>::ConstMatrix>> &inputs,
-                                 std::shared_ptr<typename TTypes<T>::Matrix> &output);
+                                 const std::shared_ptr<typename TTypes<T>::Matrix> &output);
 
  private:
   DataType data_type_;
