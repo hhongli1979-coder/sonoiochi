@@ -794,7 +794,10 @@ void MindRTBackend::RunGraphBySingleOp(const GraphCompilerInfo &graph_compiler_i
                                                         &graph_output_info);
         op_run_info->op_prim = std::make_shared<Primitive>(*op_run_info->op_prim);
         AnfAlgo::SetDynamicAttrToPrim(op_run_info->op_prim);
-        RunOpDynamic(op_run_info, &op_outputs);
+        // For heterogeneous scenarios
+        const auto &cur_backend =
+          BackendManager::GetInstance().GetBackend(op_run_info->base_op_run_info.device_target, device_id_);
+        cur_backend->RunOpDynamic(op_run_info, &op_outputs);
       }
 
       graph_compiler_->UpdateRefCount(input_tensor_info.input_kernel, &cnode_ref_count, &op_output_map);
@@ -824,7 +827,7 @@ void MindRTBackend::WaitTaskFinish() const { runtime::OpExecutor::GetInstance().
 
 void MindRTBackend::ClearOpExecutorResource() const { runtime::OpExecutor::GetInstance().Reset(); }
 
-void MindRTBackend::SyncStream() {
+void MindRTBackend::SyncStream() const {
   const auto &device_context =
     device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({device_name_, device_id_});
   MS_EXCEPTION_IF_NULL(device_context);
@@ -1167,5 +1170,27 @@ KernelGraphPtr MindRTBackend::GetGraphById(GraphId graph_id) {
   MS_EXCEPTION_IF_NULL(graph_compiler_);
   return graph_compiler_->Fetch(graph_id);
 }
+
+BackendManager &BackendManager::GetInstance() {
+  static BackendManager instance;
+  return instance;
+}
+
+MindRTBackendPtr BackendManager::GetBackend(const std::string &device_target, uint32_t device_id) {
+  auto iter = backend_map_.find({device_target, device_id});
+  if (iter == backend_map_.end()) {
+    auto backend = std::make_shared<compile::MindRTBackend>("ms", device_target, device_id);
+    MS_EXCEPTION_IF_NULL(backend);
+    auto ret = backend_map_.try_emplace({device_target, device_id}, backend);
+    if (!ret.second) {
+      MS_LOG(EXCEPTION) << "Backend already exist, device_target:" << device_target << " deivce_id:" << device_id;
+    }
+    return backend;
+  } else {
+    return iter->second;
+  }
+}
+
+void BackendManager::Clear() { backend_map_.clear(); }
 }  // namespace compile
 }  // namespace mindspore
