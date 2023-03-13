@@ -123,7 +123,7 @@ tensor::TensorPtr CreateTensorMem(const std::pair<AnfNodePtr, size_t> &input_nod
       type = common::AnfAlgo::GetOutputInferDataType(real_input, real_input_index);
     } else {
       type = AnfAlgo::GetOutputDeviceDataType(real_input, real_input_index);
-      if(type == kMetaTypeAnything){
+      if (type == kMetaTypeAnything) {
         type = kNumberTypeFloat32;
       }
     }
@@ -259,8 +259,7 @@ void InferShape(const CNodePtr &cnode, std::map<uint32_t, tensor::TensorPtr> *de
   auto input_size = common::AnfAlgo::GetInputTensorNum(cnode);
   bool skip_nop_node = !context->get_param<bool>(MS_CTX_ENABLE_MINDRT);
   bool has_py_execute_data = false;
-  for (size_t i = 0; i < input_size;
-       i++) {
+  for (size_t i = 0; i < input_size; i++) {
     auto input_node_with_index = common::AnfAlgo::GetPrevNodeOutput(cnode, i, false);
     auto real_input = input_node_with_index.first;
     auto real_input_index = input_node_with_index.second;

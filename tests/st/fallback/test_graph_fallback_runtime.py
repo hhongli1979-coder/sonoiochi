@@ -936,7 +936,6 @@ def test_resolve_cust_ms_function_call_class():
         net(ms.Tensor(x))
     assert "Nested execution during JIT execution is not supported." in str(err.value)
 
-<<<<<<< HEAD
 
 class PrintPyExecuteNet(ms.nn.Cell):
     def __init__(self, net):
