@@ -133,9 +133,7 @@ bool TensorRtOptimizer::GetMatmulFactor(const AnfNodePtr &pack_input, float *mat
   }
   *sclice_index = begin_vec[0];
   auto slice_input = common::AnfAlgo::GetInputNode(slice_node, kIndex0);
-  if (!common::AnfAlgo::CheckPrimitiveType(slice_input, prim::kPrimShape) &&
-      !common::AnfAlgo::CheckPrimitiveType(slice_input, prim::kPrimTensorShape) &&
-      !common::AnfAlgo::CheckPrimitiveType(slice_input, prim::kPrimDynamicShape)) {
+  if (!common::AnfAlgo::CheckPrimitiveType(slice_input, prim::kPrimShape)) {
     return false;
   }
   auto shape_node = slice_input->cast<CNodePtr>();
