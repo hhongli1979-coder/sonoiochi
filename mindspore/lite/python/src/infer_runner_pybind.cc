@@ -25,13 +25,13 @@ void InferRunnerPyBind(const py::module &m) {
     .def(py::init<>())
     .def("converter",
          py::overload_cast<converter::FmkType, const std::string &, const std::string &, const std::string &>(
-           &Converter::Convert))
+           &InferRunner::Convert))
     .def("build_from_file",
-         py::overload_cast<const std::string &, ModelType, const std::shared_ptr<Context> &>(&Model::Build))
+         py::overload_cast<const std::string &, ModelType, const std::shared_ptr<Context> &>(&InferRunner::Build))
     .def("get_inputs", &InferRunner::GetInputs)
     .def("get_outputs", &InferRunner::GetOutputs)
     .def("predict", py::overload_cast<const std::vector<MSTensor> &, std::vector<MSTensor> *, const MSKernelCallBack &,
-                                      const MSKernelCallBack &>(&Model::Predict));
+                                      const MSKernelCallBack &>(&InferRunner::Predict));
 }
 }
 }  // namespace mindspore::lite
