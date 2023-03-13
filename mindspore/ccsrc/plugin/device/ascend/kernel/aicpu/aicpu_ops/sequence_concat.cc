@@ -24,7 +24,7 @@ const char *const SequenceConcat = "SequenceConcat";
 }
 
 namespace aicpu {
-uint32_t SequenceConcatCpuKernel::CheckAndInitParams(const CpuKernelContext &ctx) {
+uint32_t SequenceConcatCpuKernel::CheckAndInitParams(CpuKernelContext &ctx) {
   if (ctx.GetAttr("N") == nullptr) {
     n_ = 1;
   } else {
@@ -193,7 +193,7 @@ uint32_t SequenceConcatCpuKernel::PrepareOutput(CpuKernelContext &ctx,
 }
 
 template <typename T>
-uint32_t SequenceConcatCpuKernel::DoCompute(const CpuKernelContext &ctx) {
+uint32_t SequenceConcatCpuKernel::DoCompute(CpuKernelContext &ctx) {
   std::vector<std::shared_ptr<typename TTypes<T>::ConstMatrix>> inputs;
   KERNEL_CHECK_FALSE((PrepareInput<T>(ctx, inputs) == KERNEL_STATUS_OK), KERNEL_STATUS_PARAM_INVALID,
                      "PrepareInput failed.");

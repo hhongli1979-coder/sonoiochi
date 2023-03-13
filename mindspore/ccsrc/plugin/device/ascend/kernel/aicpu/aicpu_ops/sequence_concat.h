@@ -48,7 +48,7 @@ class SequenceConcatCpuKernel : public CpuKernel {
   uint32_t Compute(CpuKernelContext &ctx) override;
 
  private:
-  uint32_t CheckAndInitParams(const CpuKernelContext &ctx);
+  uint32_t CheckAndInitParams(CpuKernelContext &ctx);
 
   template <typename T>
   uint32_t PrepareInput(CpuKernelContext &ctx, std::vector<std::shared_ptr<typename TTypes<T>::ConstMatrix>> &inputs);
@@ -57,7 +57,7 @@ class SequenceConcatCpuKernel : public CpuKernel {
   uint32_t PrepareOutput(CpuKernelContext &ctx, std::shared_ptr<typename TTypes<T>::Matrix> &output);
 
   template <typename T>
-  uint32_t DoCompute(const CpuKernelContext &ctx);
+  uint32_t DoCompute(CpuKernelContext &ctx);
 
   template <typename T>
   uint32_t SequenceConcatCompute(CpuKernelContext &ctx,
