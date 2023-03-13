@@ -235,6 +235,7 @@ def test_nlp_compress_data(add_and_remove_nlp_compress_file):
     file_name = os.environ.get('PYTEST_CURRENT_TEST').split(':')[-1].split(' ')[0]
     data_set = ds.MindDataset(
         file_name + "0", None, num_readers, shuffle=False)
+    data_set.perf()
     assert data_set.get_dataset_size() == 16
     num_iter = 0
     for x, item in zip(data, data_set.create_dict_iterator(num_epochs=1, output_numpy=True)):
@@ -412,7 +413,7 @@ def test_cv_minddataset_partition_num_samples_3(add_and_remove_cv_file):
     file_name = os.environ.get('PYTEST_CURRENT_TEST').split(':')[-1].split(' ')[0]
 
     data_set = ds.MindDataset(file_name + "0", columns_list, num_readers, num_shards=1, shard_id=0, num_samples=5)
-
+    data_set.perf()
     assert data_set.get_dataset_size() == 5
     num_iter = 0
     for item in data_set.create_dict_iterator(num_epochs=1, output_numpy=True):

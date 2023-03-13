@@ -38,6 +38,7 @@ import gc
 import time
 import uuid
 import multiprocessing
+from datetime import datetime
 from enum import Enum
 from importlib import import_module
 import sys
@@ -269,6 +270,22 @@ def _set_dataset_permissions(file_name, num_files):
                 os.chmod(index_file, stat.S_IRUSR | stat.S_IWUSR)
 
 
+def _cpu_usage():
+    """get the cpu usage"""
+    user = psutil.cpu_times_percent().user
+    system = psutil.cpu_times_percent().system
+    # idle = psutil.cpu_times_percent().idle
+    return "(user=" + str(user) +", system=" + str(system) + ")"
+
+
+def _memory_usage_of_current_process():
+    """get current process memory usage"""
+    p = psutil.Process(os.getpid())
+    return "(rss=" + "%.3f" % (p.memory_info().rss / 1024 / 1024) + \
+           "MB, vms=" + "%.3f" % (p.memory_info().vms / 1024 / 1024) + "MB, shared=" + \
+           "%.3f" % (p.memory_info().shared / 1024 / 1024) + "MB)"
+
+
 class Dataset:
     """
     Abstract class to represent a dataset in DataEngine's data pipeline.
@@ -347,6 +364,9 @@ class Dataset:
         self._repeat_count = None
         self._class_indexing = None
         self._sync = False
+        self._step_time_analysis = {}
+        self._max_step_time = None
+        self._min_step_time = None
 
     @staticmethod
     def _get_operator_id(dataset):
@@ -1888,6 +1908,125 @@ class Dataset:
             ir_node = ir_node.set_num_workers(self.num_parallel_workers)
 
         return ir_node
+
+    def _statistic(self, cost, step):
+        """Output the statistic"""
+        # Keep 6 decimal places
+        round_cost = round(cost, 6)
+
+        # init the slot
+        if len(self._step_time_analysis) < 9:   # define 10 slot
+            self._step_time_analysis[round_cost] = 1
+            # sorted the dict
+            self._step_time_analysis = {key: self._step_time_analysis[key]
+                                        for key in sorted(self._step_time_analysis.keys())}
+        else:
+            # output statistic like: {(0.0, 0.005]: 3/65, (0.005, 0.10]: 17/65, ..., (2.5, ]: 5/65}
+            for key in self._step_time_analysis:
+                if round_cost <= key:
+                    # belong to the slot, so +1
+                    self._step_time_analysis[key] += 1
+                    break
+
+        # construct the output
+        statistic = {}
+        previous_key = self._min_step_time
+        slot_value_count = 0
+        for key in self._step_time_analysis:
+            statistic["(" + "%.6f" % previous_key + ", " + "%.6f" % key + "]"] = \
+                str(self._step_time_analysis[key]) + "/" + str(step)
+            # count all the values
+            slot_value_count += self._step_time_analysis[key]
+            previous_key = key
+
+        # construct the final slot
+        statistic["(" + "%.6f" % previous_key + ", " + "%.6f" % self._max_step_time + "]"] = \
+            str(step - slot_value_count) + "/" + str(step)
+
+        return statistic
+
+
+    def perf(self):
+        """
+        Run pre-processing of the dataset and output the analysis info.
+
+        Facilitate user performance analysis and problem location.
+
+        Note:
+            The analysis info like below:
+            >>>>>>>>>>>>>>> [Dataset Perf Test] 2023-03-14 00:48:21.712 epoch: 1, step: 62, ppid: 16768 >>>>>>>>>>>>>>>
+            >  1. step time cost: 0.000180s
+            >    1) avg time cost: 0.000192s, min step time: 0.000091s, max step time: 0.000362s
+            >    2) step time analysis: {'(0.000091, 0.000170]': '52/61', '(0.000170, 0.000183]': '1/61', \
+                                         '(0.000183, 0.000193]': '1/61', '(0.000193, 0.000194]': '1/61', \
+                                         '(0.000194, 0.000198]': '1/61', '(0.000198, 0.000206]': '1/61', \
+                                         '(0.000206, 0.000212]': '1/61', '(0.000212, 0.000222]': '1/61', \
+                                         '(0.000222, 0.000244]': '1/61', '(0.000244, 0.000362]': '1/61'}
+            >  2. cpu usage: (user=0.3, system=0.0)
+            >  3. memory usage: (rss=284.687MB, vms=1295.144MB, shared=128.515MB)
+            >  4. shapes: [(2, 22, 24), (1,)], types: [dtype('float64'), dtype('float64')]
+            step time cost: current step time cost
+            avg time cost: average time cost of all steps (excluding the first step)
+            min step time: the minimum step time (excluding the first step)
+            max step time: the maximum step time (excluding the first step)
+            step time analysis: statistics of all steps by time segments (excluding the first step)
+            cpu usage: total CPU usage
+            memory usage: memory usage of current dataset process
+            shapes: shape list of output data
+            types: type list of output data
+        """
+        logger.warning("This is a performance test of the dataset. It will execute the data processing of 3 epochs, "
+                       "and output the time consumption analysis, CPU usage, memory usage and other information of "
+                       "each step.")
+
+        epochs = 3     # total epochs
+        step = 1       # global steps
+        total_cost = 0 # total time cost which skip first step
+        start = time.time()
+        ds_iter = self.create_dict_iterator(output_numpy=True, num_epochs=epochs)
+        for epoch in range(epochs):
+            for item in ds_iter:
+                print(">>>>>>>>>>>>>>> [Dataset Perf Test] {} epoch: {}, step: {}, pid: {} >>>>>>>>>>>>>>>"
+                      .format(datetime.utcnow().strftime('%Y-%m-%d %H:%M:%S.%f')[:-3], epoch + 1, step, os.getpid()),
+                      flush=True)
+                shapes = []
+                types = []
+                for key in item:
+                    # the value maybe np.ndarray or dict
+                    if hasattr(item[key], "shape"):  # column value is np.ndarray
+                        shapes.append(item[key].shape)
+                    else:                            # column value is dict
+                        shapes.append(None)
+
+                    if hasattr(item[key], "dtype"):  # column value is np.ndarray
+                        types.append(item[key].dtype)
+                    else:                            # column value is dict
+                        types.append(None)
+
+                if step == 1:
+                    first_step_cost = time.time() - start
+                    print(">  1. dataset columns: {}".format([key for key in item]), flush=True)
+                    print(">  2. first step time cost: {:.6f}s\n"
+                          ">  3. shapes: {}, types: {}\n"
+                          .format(first_step_cost, shapes, types, flush=True))
+                else:
+                    step_cost = time.time() - start
+                    if self._min_step_time is None or self._min_step_time > step_cost:
+                        self._min_step_time = step_cost  # get the min step time
+                    if self._max_step_time is None or self._max_step_time < step_cost:
+                        self._max_step_time = step_cost  # get the max step time
+                    total_cost += step_cost
+                    print(">  1. step time cost: {:.6f}s\n"
+                          ">    1) avg time cost: {:.6f}s, min step time: {:.6f}s, max step time: {:.6f}s\n"
+                          ">    2) step time analysis: {}\n"
+                          ">  2. cpu usage: {}\n"
+                          ">  3. memory usage: {}\n"
+                          ">  4. shapes: {}, types: {}\n"
+                          .format(step_cost, total_cost / (step - 1), self._min_step_time, self._max_step_time,
+                                  self._statistic(step_cost, step - 1), _cpu_usage(),
+                                  _memory_usage_of_current_process(), shapes, types, flush=True))
+                step += 1
+                start = time.time()
 
 
 class VisionBaseDataset(Dataset):
