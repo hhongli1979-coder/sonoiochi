@@ -30,7 +30,7 @@ if [ $# -gt 0 ]; then
     fi
 else
     echo "Run all ut."
-    
+
     # Run python testcases
     cd ${CURR_PATH}/python
     bash runtest.sh $2
