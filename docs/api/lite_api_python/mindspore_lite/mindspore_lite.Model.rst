@@ -3,7 +3,7 @@ mindspore_lite.Model
 
 .. py:class:: mindspore_lite.Model()
 
-    Model类用于定义MindSpore Lite模型，便于计算图管理。
+    `Model` 类定义MindSpore Lite模型，便于计算图管理。
 
     .. py:method:: build_from_file(model_path, model_type, context=None, config_path="")
 
