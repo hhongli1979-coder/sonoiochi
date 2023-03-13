@@ -35,7 +35,7 @@ def matrix_exp_test(is_dyn_rank):
     tester.test_dynamic_grad_net(x, is_dyn_rank)
 
 
-@pytest.mark.level1
+@pytest.mark.level0
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 def test_matrix_exp_dyn_shape():
