@@ -35,8 +35,6 @@ class GradExecutor;
 using GradExecutorPtr = std::shared_ptr<GradExecutor>;
 using GradExecutorWeakPtr = std::weak_ptr<GradExecutor>;
 
-using MindrtBackendMap = std::map<std::string, std::shared_ptr<compile::MindRTBackend>>;
-
 class ForwardExecutor {
  public:
   ForwardExecutor()
@@ -68,7 +66,6 @@ class ForwardExecutor {
   const NodeAbsCache &NodeAbsMap() const;
   void ClearRes();
   void set_lazy_build(bool lazy_build) { lazy_build_ = lazy_build; }
-  const MindrtBackendMap &mindrt_backend() const { return mindrt_backends_; }
   inline bool IsFirstCell() const { return forward_cell_stack_.empty(); }
   void PushForwardCell(const py::object &cell) { forward_cell_stack_.push(cell.cast<CellPtr>()); }
   void PopForwardCell() { forward_cell_stack_.pop(); }
@@ -97,7 +94,6 @@ class ForwardExecutor {
  private:
   GradExecutorPtr grad() const;
   std::string GetCurrentDeviceTarget(const PrimitivePtr &op_prim);
-  compile::MindRTBackendPtr GetMindRtBackend(const std::string &device_target);
   inline CastOperationPtr cast_operation() const {
     MS_EXCEPTION_IF_NULL(cast_operation_);
     return cast_operation_;
@@ -124,7 +120,6 @@ class ForwardExecutor {
   GradExecutorWeakPtr grad_executor_;
   CastOperationPtr cast_operation_;
   InferOperationPtr infer_operation_;
-  MindrtBackendMap mindrt_backends_;
   bool enable_async_ = false;
   mutable std::vector<PrimitivePtr> op_run_prim_py_list_;
   AsyncQueuePtr forward_queue_;

@@ -81,7 +81,7 @@ class BACKEND_EXPORT MindRTBackend : public MindRTBackendBase {
   void ClearOpExecutorResource() const;
 
   // Sync default stream in PyNative mode.
-  void SyncStream();
+  void SyncStream() const;
 
   KernelGraphPtr GetGraphById(GraphId graph_id);
 
@@ -136,6 +136,22 @@ class BACKEND_EXPORT MindRTBackend : public MindRTBackendBase {
   std::map<std::string, size_t> forward_op_output_tensor_id_;
 };
 using MindRTBackendPtr = std::shared_ptr<compile::MindRTBackend>;
+
+using MindRTBackendMap = std::map<std::pair<std::string, uint32_t>, MindRTBackendPtr>;
+class BACKEND_EXPORT BackendManager {
+ public:
+  static BackendManager &GetInstance();
+  MindRTBackendPtr GetBackend(const std::string &device_target, uint32_t device_id);
+  const MindRTBackendMap &GetBackends() const { return backend_map_; }
+  void Clear();
+
+ private:
+  BackendManager() = default;
+  ~BackendManager() = default;
+  DISABLE_COPY_AND_ASSIGN(BackendManager);
+
+  MindRTBackendMap backend_map_;
+};
 }  // namespace compile
 }  // namespace mindspore
 #endif
