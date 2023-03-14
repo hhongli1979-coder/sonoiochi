@@ -16,7 +16,7 @@
 
 #include "resize_bicubic.h"
 
-#include <securec.h>
+#include "include/securec.h"
 
 #include <vector>
 

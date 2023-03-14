@@ -24,7 +24,7 @@
 #include "common/common.h"
 #include "gtest/gtest.h"
 #include "utils/log_adapter.h"
-#include "securec.h"
+#include "include/securec.h"
 #include "minddata/dataset/util/status.h"
 // #include "pybind11/numpy.h"
 // #include "pybind11/pybind11.h"

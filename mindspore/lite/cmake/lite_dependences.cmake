@@ -10,6 +10,10 @@ if(MSLITE_DEPS_FLATBUFFERS)
     include(${TOP_DIR}/cmake/external_libs/flatbuffers.cmake)
 endif()
 
+if(MSLITE_DEPS_SECUREC)
+    include(${TOP_DIR}/cmake/external_libs/securec.cmake)
+endif()
+
 if(MSLITE_DEPS_OPENCL)
     include(${TOP_DIR}/cmake/external_libs/opencl-headers.cmake)
     include(${TOP_DIR}/cmake/external_libs/opencl-clhpp.cmake)

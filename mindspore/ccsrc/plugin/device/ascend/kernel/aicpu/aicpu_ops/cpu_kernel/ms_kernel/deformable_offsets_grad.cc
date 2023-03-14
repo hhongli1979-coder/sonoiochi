@@ -25,7 +25,7 @@
 #include <thread>
 #include <tuple>
 #include "cpu_kernel_utils.h"
-#include "securec.h"
+#include "include/securec.h"
 #include "utils/kernel_util.h"
 
 namespace aicpu {

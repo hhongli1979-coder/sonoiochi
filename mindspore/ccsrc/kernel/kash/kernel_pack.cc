@@ -16,7 +16,7 @@
 #include <fstream>
 #include <thread>
 #include "nlohmann/json.hpp"
-#include "securec/include/securec.h"
+#include "include/securec.h"
 #include "utils/log_adapter.h"
 #include "include/common/utils/convert_utils.h"
 #include "utils/system/sha256.h"

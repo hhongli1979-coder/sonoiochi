@@ -23,7 +23,7 @@
 #include "cpu_ops_kernel.h"
 #include "cpu_kernel_utils.h"
 #include "kernel_log.h"
-#include "securec.h"
+#include "include/securec.h"
 #include "status.h"
 #include "unsupported/Eigen/CXX11/Tensor"
 

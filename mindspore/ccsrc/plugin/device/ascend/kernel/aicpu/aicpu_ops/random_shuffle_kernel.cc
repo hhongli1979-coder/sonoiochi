@@ -16,7 +16,7 @@
 #include "plugin/device/ascend/kernel/aicpu/aicpu_ops/random_shuffle_kernel.h"
 #include <vector>
 #include <string>
-#include "securec/include/securec.h"
+#include "include/securec.h"
 #include "proto/aicpu_tensor.pb.h"
 #include "google/protobuf/stubs/common.h"
 #include "./kernel_base.h"

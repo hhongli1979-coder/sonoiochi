@@ -23,5 +23,5 @@ set(MSLITE_NNIE_LINK_LIB nnie mpi VoiceEngine upvqe dnvqe)
 
 add_library(mslite_nnie SHARED
         ${COMMON_SRC3})
-target_link_libraries(mslite_nnie ${MSLITE_NNIE_LINK_LIB} securec)
+target_link_libraries(mslite_nnie ${MSLITE_NNIE_LINK_LIB} mindspore::securec)
 

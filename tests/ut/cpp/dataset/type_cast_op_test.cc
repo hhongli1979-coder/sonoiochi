@@ -24,7 +24,7 @@
 #include "minddata/dataset/core/tensor.h"
 #include "minddata/dataset/core/pybind_support.h"
 #include "gtest/gtest.h"
-#include "securec.h"
+#include "include/securec.h"
 
 #define  MAX_INT_PRECISION 16777216  // float int precision is 16777216
 using namespace mindspore::dataset;
