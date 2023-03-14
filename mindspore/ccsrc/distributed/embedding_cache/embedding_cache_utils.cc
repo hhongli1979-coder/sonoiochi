@@ -76,7 +76,7 @@ void EmbeddingCacheTableManager::ReInsertHashTableSize(const std::string &new_pa
   auto iter = hash_tables_.find(cur_param_name);
   if (iter != hash_tables_.end()) {
     (void)hash_tables_.emplace(new_param_name, iter->second);
-    (void)hash_tables_.erase(iter);
+    (void)hash_tables_.erase(cur_param_name);
   } else {
     hash_tables_[new_param_name].cache_vocab_size = cache_vocab_size;
     hash_tables_[new_param_name].embedding_size = embedding_size;
