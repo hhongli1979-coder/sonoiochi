@@ -53,9 +53,12 @@ abstract::AbstractBasePtr TensorShapeInfer(const abstract::AnalysisEnginePtr &, 
   }
   MS_EXCEPTION_IF_NULL(input->shape());
   auto shape = input->shape()->shape();
+  MS_LOG(ERROR) << "TensorShapeInfer  shape: " << shape;
   ShapeVector tensor_shp({static_cast<int64_t>(shape.size())});
   if (IsDynamic(shape)) {
+    MS_LOG(ERROR) << "IsDynamic ----------------- " << shape;
     if (IsDynamicRank(shape)) {
+      MS_LOG(ERROR) << "IsDynamicRank ----------------- " << shape;
       return abstract::MakeAbstract(
         std::make_shared<abstract::Shape>(std::vector<int64_t>{abstract::Shape::kShapeDimAny}), kInt64);
     }
@@ -65,6 +68,7 @@ abstract::AbstractBasePtr TensorShapeInfer(const abstract::AnalysisEnginePtr &, 
     abs_tensor->set_shape_value(shape_value);
     return abs_tensor;
   }
+  MS_LOG(ERROR) << "Value Fload ----------------- " << shape;
   auto shp_buf_size = sizeof(int64_t) * shape.size();
   auto tensor = std::make_shared<tensor::Tensor>(kNumberTypeInt64, tensor_shp, shape.data(), shp_buf_size);
 
