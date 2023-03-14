@@ -13,7 +13,9 @@
 # limitations under the License.
 # ============================================================================
 """Parse ast.ClassDef which is subclass of Cell to SymbolTree."""
+import sys
 import ast
+import inspect
 import astunparse
 from mindspore import log as logger
 from mindspore._extends.parse.namespace import CellNamespace
@@ -21,7 +23,7 @@ from mindspore.rewrite.ast_creator_register import ast_creator_registry
 from ..symbol_tree import SymbolTree
 from ..parser import Parser
 from ..parser_register import ParserRegister, reg_parser
-from ..ast_helpers import AstReplacer
+from ..ast_helpers import AstReplacer, GetPropertyOfObj
 from ..common import error_str
 
 
@@ -185,6 +187,19 @@ class ClassDefParser(Parser):
         for counter, index in enumerate(body_index_to_be_deleted):
             bodies.pop(index - counter)
 
+    def _process_unevaluable_if(self, stree, ast_node, new_node_to_be_inserted):
+        # 取多个分支的合集，然后使用getattr, 在展开多target后处理
+        get_property = GetPropertyOfObj(ast_node)
+        properties = get_property.get()
+        for p in properties:
+            if hasattr(stree._origin_network, p):
+                targets = [ast_creator_registry.get("Attribute")("self."+p)]
+                value = ast.Call(ast.Name('getattr', ast.Load()),
+                                            [ast.Name('obj', ast.Load()),
+                                            ast.Constant(value=p, kind=None)], [])
+                new_assign = ast_creator_registry.get("Assign")(targets=targets, value=value)
+                new_node_to_be_inserted.append(new_assign)
+
     def _replace_ori_field_of_init_func(self, stree: SymbolTree, bodies: [], super_index: int):
         """
         Replace original field in init func to self.XX = getattr(self._handler, "XX").
@@ -221,6 +236,7 @@ class ClassDefParser(Parser):
                     self._replace_ori_field_of_init_func(stree, body.orelse, -1)
                     continue
                 else:
+                    self._process_unevaluable_if(stree, body, new_node_to_be_inserted)
                     logger.info("Ignoring un-eval-able if: %s", astunparse.unparse(body.test))
             if not isinstance(body, ast.Assign):  # if not assign node, delete
                 body_index_to_be_deleted.append(body_index)
@@ -231,6 +247,7 @@ class ClassDefParser(Parser):
             if isinstance(target, ast.Tuple):
                 _handle_tuple(target)
                 body_index_to_be_deleted.append(body_index)
+                continue
             if not isinstance(target, ast.Attribute):  # only keep class member
                 body_index_to_be_deleted.append(body_index)
                 continue
@@ -252,6 +269,21 @@ class ClassDefParser(Parser):
             bodies.append(n)
         ClassDefParser._remove_empty_ast_in_init_func(bodies)
 
+    def handle_father_class(self, stree, node: ast.ClassDef):
+        for base in node.bases:
+            parser: Parser = ParserRegister.instance().get_parser(type(base))
+            father_class = parser.process(stree, base)
+            if "Cell" not in father_class:
+                for k, m in sys.modules.items():
+                        if k ==  "_ast" or k == "ast":
+                            continue
+                        if hasattr(m, father_class):
+                            cls = getattr(m, father_class)
+                            source_code = inspect.getsource(cls)
+                            ast_root: ast.Module = ast.parse(source_code)
+                            stree._father_class_ast.append(ast_root)
+                            break
+
     def process(self, stree: SymbolTree, node: ast.ClassDef):
         """
         Parse init and construct in ast.ClassDef.
@@ -264,7 +296,7 @@ class ClassDefParser(Parser):
         replacer.replace_all(stree.get_ori_cls_name(), stree.get_opt_cls_name())
 
         stree.set_class_ast(node)
-
+        self.handle_father_class(stree, node)
         for body in node.body:
             if isinstance(body, ast.FunctionDef):
                 if body.name == "__init__":
