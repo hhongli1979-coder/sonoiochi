@@ -589,11 +589,27 @@ bool ModelProcess::CheckInputTensors(const std::vector<KernelTensorPtr> &input_t
   return true;
 }
 
+bool ModelProcess::CheckDynamicTensors(const std::vector<KernelTensorPtr> &tensors) {
+  for (size_t i = 0; i < tensors.size(); ++i) {
+    auto &tensor = tensors[i];
+    for (const auto &item : tensor->GetShapeVector()) {
+      if (item < 0) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
 bool ModelProcess::CheckOutputTensors(const std::vector<KernelTensorPtr> &outputs) {
   if (outputs.size() != output_infos_.size()) {
     MS_LOG(ERROR) << "Actual tensor count not match, required count " << output_infos_.size() << ", given count "
                   << outputs.size();
     return false;
+  }
+  if (CheckDynamicTensors(outputs)) {
+    MS_LOG(INFO) << "Tensors have dynamic shape.";
+    return true;
   }
   for (size_t i = 0; i < outputs.size(); ++i) {
     auto &tensor = outputs[i];

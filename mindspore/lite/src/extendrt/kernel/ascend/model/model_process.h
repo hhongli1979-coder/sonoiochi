@@ -81,6 +81,7 @@ class ModelProcess {
   bool CheckAndInitOutput(const std::vector<KernelTensorPtr> &outputs);
   bool CheckInputTensors(const std::vector<KernelTensorPtr> &inputs);
   bool CheckOutputTensors(const std::vector<KernelTensorPtr> &outputs);
+  bool CheckDynamicTensors(const std::vector<KernelTensorPtr> &outputs);
   bool GetOutputs(const std::vector<KernelTensorPtr> &outputs);
 
   bool ResetInputSize(const std::vector<ShapeVector> &new_shapes);

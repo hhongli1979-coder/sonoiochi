@@ -311,7 +311,15 @@ Status SingleOpInferSession::RunGraph(const std::vector<tensor::Tensor> &inputs,
   for (size_t i = 0; i < outputs->size(); i++) {
     auto &output = (*outputs)[i];
     auto &kernel_output = kernel_args_.outputs[i];
-    if (output.Size() != kernel_output->GetSizeInBytes()) {
+    bool negative_flag = false;
+    for (const auto &item : output.shape()) {
+      if (item < 0) {
+        negative_flag = true;
+        MS_LOG(INFO) << "Current model has dynamic shape output data.";
+        break;
+      }
+    }
+    if (!negative_flag && output.Size() != kernel_output->GetSizeInBytes()) {
       MS_LOG(ERROR) << "Byte size of output " << i << " != the size expected, given size " << output.Size()
                     << ", expected size " << kernel_output->GetSizeInBytes()
                     << ", output shape: " << kernel_output->GetShapeVector();
