@@ -63,7 +63,7 @@ ShapePtr SingleElementShapeJoin(const ShapePtr &shape1, const ShapePtr &shape2) 
   if (shape2->shape().size() == 1 && shape2->shape()[0] == 1 && shape1->shape().empty()) {
     return shape2;
   }
-  return nullptr;
+  return std::make_shared<Shape>(ShapeVector({Shape::kShapeRankAny}));
 }
 
 ShapeValueDType SingleShapeValueJoin(const ShapeValueDType &shape_value1, const ShapeValueDType &shape_value2) {

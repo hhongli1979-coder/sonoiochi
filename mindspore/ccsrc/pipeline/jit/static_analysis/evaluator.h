@@ -59,6 +59,9 @@ class Evaluator : public Base {
                                   const AnfNodeConfigPtr &out_conf);
 
   virtual AbstractBasePtrList NormalizeArgs(const AbstractBasePtrList &args_abs_list) const { return args_abs_list; }
+  virtual AbstractBasePtrList NormalizeArgsExtend(const AbstractBasePtrList &args_abs_list) {
+    return NormalizeArgs(args_abs_list);
+  }
 
   virtual AbstractBasePtrList BroadenUndeterminedArgs(const AbstractBasePtrList &args_abs_list,
                                                       const AnalysisEnginePtr &) {
@@ -222,9 +225,16 @@ class BaseFuncGraphEvaluator : public Evaluator {
   }
 
   virtual void SyncFuncGraphIsolatedSideEffectFlag(const FuncGraphPtr &func_graph) = 0;
+  AbstractBasePtrList JoinArgs(const AbstractBasePtrList &args_abs_list);
+  bool func_ignore_value() { return func_ignore_value_; }
+  AbstractBasePtrList NormalizeArgsExtend(const AbstractBasePtrList &args_abs_list) override;
 
  protected:
+  void SetFuncFLagIgnoreValue(bool flag) { func_ignore_value_ = flag; }
+
   AnalysisContextPtr parent_context_;
+  std::vector<AbstractBasePtrList> trace_;
+  bool func_ignore_value_{false};
 
  private:
   // As evaluator can be recursively called, so use a vector to simulate a stack of flags.
@@ -265,7 +275,6 @@ class FuncGraphEvaluator : public BaseFuncGraphEvaluator {
  private:
   FuncGraphPtr func_graph_;
   FuncGraphCacheMap func_graph_cache_;
-  std::vector<AbstractBasePtrList> trace_;
 };
 using FuncGraphEvaluatorPtr = std::shared_ptr<FuncGraphEvaluator>;
 
