@@ -50,6 +50,7 @@ const std::map<std::string, OperatorType> DictOpType{
   {MAX_POOL_WITH_ARGMAX, OperatorType::kRecPooling},
   {SIMPLE_MEAN, OperatorType::kRecPooling},
   {RESHAPE, OperatorType::kRecReshape},
+  {FLATTEN, OperatorType::kRecReshape},
   {BIAS_ADD, OperatorType::kRecBiasAdd},
   {BATCH_NORM, OperatorType::kRecBatchNorm},
   {LAYER_NORM, OperatorType::kRecBatchNorm},
