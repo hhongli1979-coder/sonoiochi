@@ -106,7 +106,6 @@ class AscendKernelRuntime : public KernelRuntime {
   void LaunchDataDump(GraphId graph_id);
 #endif
   static CNodePtr GetErrorNodeName(uint32_t streamid, uint32_t taskid);
-  static std::string GetDumpPath();
 #ifndef ENABLE_SECURITY
   static void DumpTaskExceptionInfo(const session::KernelGraph &graph);
 #endif
