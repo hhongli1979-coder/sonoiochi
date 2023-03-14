@@ -595,6 +595,7 @@ from .image_func import (
 from .spectral_func import (
     blackman_window,
     bartlett_window,
+    istft
 )
 from .vmap_func import (
     vmap,
