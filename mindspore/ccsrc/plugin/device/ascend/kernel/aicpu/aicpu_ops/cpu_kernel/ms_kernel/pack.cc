@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 #include "pack.h"
-#include <securec.h>
+#include "include/securec.h"
 #include "cpu_types.h"
 #include "kernel_log.h"
 #include "status.h"

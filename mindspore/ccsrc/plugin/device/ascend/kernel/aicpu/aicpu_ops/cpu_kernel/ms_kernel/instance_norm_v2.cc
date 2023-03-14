@@ -19,7 +19,7 @@
 #include "Eigen/Dense"
 #include "cpu_kernel_utils.h"
 #include "cpu_types.h"
-#include "securec.h"
+#include "include/securec.h"
 #include "utils/kernel_util.h"
 #include "utils/eigen_tensor.h"
 #include <vector>

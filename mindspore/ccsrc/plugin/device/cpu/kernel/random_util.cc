@@ -15,7 +15,7 @@
  */
 
 #include <random>
-#include "securec/include/securec.h"
+#include "include/securec.h"
 #include "mindspore/ccsrc/plugin/device/cpu/kernel/random_util.h"
 #include "include/common/utils/utils.h"
 

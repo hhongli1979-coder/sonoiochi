@@ -381,7 +381,7 @@ if(CMAKE_SYSTEM_NAME MATCHES "Windows" OR CMAKE_SYSTEM_NAME MATCHES "Darwin")
     target_link_libraries(mindspore_common PRIVATE mindspore::pybind11_module)
 endif()
 
-target_link_libraries(mindspore PUBLIC securec mindspore::flatbuffers)
+target_link_libraries(mindspore PUBLIC mindspore::securec mindspore::flatbuffers)
 
 if(NOT WIN32)
   target_link_libraries(mindspore PUBLIC dl)
@@ -459,7 +459,7 @@ if(CMAKE_SYSTEM_NAME MATCHES "Windows")
 endif()
 
 target_link_libraries(mindspore_backend PRIVATE mindspore_core mindspore_common proto_input mindspore::protobuf)
-target_link_libraries(mindspore_backend PRIVATE securec)
+target_link_libraries(mindspore_backend PRIVATE mindspore::securec)
 
 if(CMAKE_SYSTEM_NAME MATCHES "Darwin")
     set_target_properties(mindspore_backend PROPERTIES MACOSX_RPATH ON)

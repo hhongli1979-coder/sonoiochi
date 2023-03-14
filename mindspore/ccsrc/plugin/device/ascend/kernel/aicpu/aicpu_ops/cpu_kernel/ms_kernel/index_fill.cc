@@ -15,7 +15,7 @@
  */
 #include "index_fill.h"
 
-#include <securec.h>
+#include "include/securec.h"
 
 #include <map>
 

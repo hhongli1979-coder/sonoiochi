@@ -18,7 +18,7 @@
 #include "utils/log.h"
 #include "unsupported/Eigen/CXX11/Tensor"
 #include <random>
-#include <securec.h>
+#include "include/securec.h"
 
 namespace aicpu {
 namespace random {

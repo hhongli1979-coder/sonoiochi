@@ -427,7 +427,7 @@ target_link_libraries(mindspore_converter
         quantizer_mid
         decomposer_mid
         proto_mid
-        ${SECUREC_LIBRARY}
+        mindspore::securec
         mindspore::json
         mindspore_core
         mslite_converter_plugin

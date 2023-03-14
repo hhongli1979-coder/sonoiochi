@@ -15,7 +15,7 @@
  */
 #include "slice.h"
 
-#include "securec.h"
+#include "include/securec.h"
 #include "cpu_kernel_utils.h"
 #include "utils/kernel_util.h"
 #include "unsupported/Eigen/CXX11/Tensor"

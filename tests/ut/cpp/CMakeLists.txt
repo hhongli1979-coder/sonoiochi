@@ -385,4 +385,4 @@ if(USE_GLOG)
     target_link_libraries(ut_tests PRIVATE mindspore::glog)
 endif()
 
-target_link_libraries(ut_tests PRIVATE securec mindspore::grpc++ mindspore::protobuf)
+target_link_libraries(ut_tests PRIVATE mindspore::securec mindspore::grpc++ mindspore::protobuf)

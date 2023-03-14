@@ -16,7 +16,7 @@
 
 #include "sparsefillemptyrows.h"
 
-#include <securec.h>
+#include "include/securec.h"
 #include <algorithm>
 #include <atomic>
 #include <mutex>

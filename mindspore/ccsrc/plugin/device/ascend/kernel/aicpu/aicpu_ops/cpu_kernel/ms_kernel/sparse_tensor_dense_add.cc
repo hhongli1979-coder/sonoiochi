@@ -15,7 +15,7 @@
  */
 #include "sparse_tensor_dense_add.h"
 #include <float.h>
-#include <securec.h>
+#include "include/securec.h"
 #include <complex>
 #include "cpu_kernel_utils.h"
 #include "cpu_types.h"

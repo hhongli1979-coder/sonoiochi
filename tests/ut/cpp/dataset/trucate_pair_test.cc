@@ -18,7 +18,7 @@
 #include "minddata/dataset/core/client.h"
 #include "common/common.h"
 #include "gtest/gtest.h"
-#include "securec.h"
+#include "include/securec.h"
 #include "minddata/dataset/core/tensor.h"
 #include "mindspore/ccsrc/minddata/dataset/text/kernels/truncate_sequence_pair_op.h"
 

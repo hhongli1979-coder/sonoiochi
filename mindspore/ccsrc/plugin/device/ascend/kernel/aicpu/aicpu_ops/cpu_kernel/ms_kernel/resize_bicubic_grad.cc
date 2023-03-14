@@ -1,6 +1,6 @@
 #include "resize_bicubic_grad.h"
 
-#include <securec.h>
+#include "include/securec.h"
 #include <vector>
 
 #include "cpu_kernel_utils.h"

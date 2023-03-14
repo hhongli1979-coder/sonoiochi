@@ -16,7 +16,7 @@
 #include "sparse_reshape.h"
 #include <vector>
 #include "cpu_kernel_utils.h"
-#include "securec.h"
+#include "include/securec.h"
 #include "utils/eigen_tensor.h"
 #include "utils/kernel_util.h"
 

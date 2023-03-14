@@ -15,7 +15,7 @@
  */
 
 #include "reversev2.h"
-#include <securec.h>
+#include "include/securec.h"
 #include <unordered_set>
 #include "Eigen/Core"
 
