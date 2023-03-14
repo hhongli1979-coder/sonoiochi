@@ -109,27 +109,6 @@ def test_and_bool_tensor_2():
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
-def test_and_different_type_variable_tensor():
-    """
-    Feature: graph and syntax
-    Description: Test and syntax in graph mode.
-    Expectation: No exception.
-    """
-    @jit
-    def foo(x, y):
-        print(x and y)
-        return x and y
-
-    with pytest.raises(TypeError) as error_info:
-        foo(Tensor([1]), Tensor([1.0]))
-    assert "Cannot join the return values of different branches" in str(error_info.value)
-
-
-@pytest.mark.level1
-@pytest.mark.platform_x86_gpu_training
-@pytest.mark.platform_arm_ascend_training
-@pytest.mark.platform_x86_ascend_training
-@pytest.mark.env_onecard
 def test_and_different_type_constant_tensor():
     """
     Feature: graph and syntax
@@ -166,28 +145,6 @@ def test_and_constant_and_variable_tensor():
 
     res = foo(Tensor([1]))
     assert res == 2
-
-
-@pytest.mark.level1
-@pytest.mark.platform_x86_gpu_training
-@pytest.mark.platform_arm_ascend_training
-@pytest.mark.platform_x86_ascend_training
-@pytest.mark.env_onecard
-def test_and_constant_and_variable_tensor_2():
-    """
-    Feature: graph and syntax
-    Description: Test and syntax in graph mode.
-    Expectation: No exception.
-    """
-    @jit
-    def foo(x):
-        y = Tensor([2.0])
-        print(x and y)
-        return x and y
-
-    with pytest.raises(TypeError) as error_info:
-        foo(Tensor([1]))
-    assert "Cannot join the return values of different branches" in str(error_info.value)
 
 
 @pytest.mark.level1

@@ -630,6 +630,7 @@ FunctionBlockPtr Parser::ParseDefFunction(const py::object &node, const Function
     }
     function_name = cell_construct + cell_name_split + function_name;
     MS_LOG(DEBUG) << scope->name() << " func name:" << function_name;
+    func_block->SetBoolOpFlagInTopFuncGraph();
   }
   MS_EXCEPTION_IF_NULL(current_fg->debug_info());
   current_fg->debug_info()->set_name(function_name);
@@ -637,6 +638,12 @@ FunctionBlockPtr Parser::ParseDefFunction(const py::object &node, const Function
   py::list deco_list = node.attr("decorator_list");
   if (!deco_list.empty()) {
     current_fg->debug_info()->set_deco_location(GetLocation(deco_list));
+    for (size_t i = 0; i < deco_list.size(); ++i) {
+      std::string node_name = ast_->GetNodeType(node)->node_name();
+      if (node_name == "jit" || node_name == "ms_function") {
+        current_fg->set_bool_op_flag(true);
+      }
+    }
   }
   bool set_flag = UpdateFuncGraphFlags(ast_->function(), current_fg);
   if (!ast_->obj().is(ast_->function())) {
@@ -1581,6 +1588,10 @@ AnfNodePtr Parser::ProcessBoolOpValueList(const FunctionBlockPtr &block, const p
     auto switch_app =
       block_fg->NewCNodeInOrder({NewValueNode(prim::kPrimSwitch), cond_node, NewValueNode(true_block->func_graph()),
                                  NewValueNode(false_block->func_graph())});
+
+    if (block->is_bool_op_expression_in_top_func_graph()) {
+      switch_app->func_graph()->set_bool_op_flag(true);
+    }
 
     std::vector<AnfNodePtr> call_graph_nodes{switch_app};
     auto switch_app_call = block_fg->NewCNodeInOrder(std::move(call_graph_nodes));
