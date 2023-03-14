@@ -159,98 +159,187 @@ class Converter:
         return res
 
     @property
-    def weight_fp16(self):
-        """Get the status whether the model will be saved as the Float16 data type."""
-        return self._converter.get_weight_fp16()
-
-    @weight_fp16.setter
-    def weight_fp16(self, weight_fp16):
+    def decrypt_key(self):
         """
-        Set whether the model will be saved as the Float16 data type.
+        Get the key used to decrypt the encrypted MindIR file.
+
+        Returns:
+            str, the key used to decrypt the encrypted MindIR file, expressed in hexadecimal characters. Only valid when
+                fmk_type is FmkType.MINDIR.
+        """
+        return self._converter.get_decrypt_key()
+
+    @decrypt_key.setter
+    def decrypt_key(self, decrypt_key):
+        """
+        Set the key used to decrypt the encrypted MindIR file
 
         Args:
-            weight_fp16 (bool): If it is True, the const Tensor of the Float32 in the model will be saved as the Float16
-                data type during Converter, and the generated model size will be compressed. Then, according to
-                `DeviceInfo`'s `enable_fp16` parameter determines the inputs' data type to perform inference. The
-                priority of `weight_fp16` is very low. For example, if quantization is enabled, for the weight of the
-                quantized, `weight_fp16` will not take effect again. `weight_fp16` only effective for the const Tensor
-                in Float32 data type.
+            decrypt_key (str): Set the key used to decrypt the encrypted MindIR file, expressed in hexadecimal
+                characters. Only valid when fmk_type is FmkType.MINDIR.
 
         Raises:
-            TypeError: `weight_fp16` is not a bool.
+            TypeError: `decrypt_key` is not a str.
         """
-        check_isinstance("weight_fp16", weight_fp16, bool)
-        self._converter.set_weight_fp16(weight_fp16)
+        check_isinstance("decrypt_key", decrypt_key, str)
+        self._converter.set_decrypt_key(decrypt_key)
 
     @property
-    def input_shape(self):
-        """Get the dimension of the model input."""
-        return self._converter.get_input_shape()
-
-    @input_shape.setter
-    def input_shape(self, input_shape):
+    def decrypt_mode(self):
         """
-        Set the dimension of the model input.
+        Get decryption mode for the encrypted MindIR file.
+
+        Returns:
+            str, decryption mode for the encrypted MindIR file. Only valid when dec_key is set. Options: "AES-GCM" |
+                "AES-CBC".
+        """
+        return self._converter.get_decrypt_mode()
+
+    @decrypt_mode.setter
+    def decrypt_mode(self, decrypt_mode):
+        """
+        Set decryption mode for the encrypted MindIR file.
 
         Args:
-            input_shape (dict{str, list[int]}): Set the dimension of the model input. The order of input dimensions is
-                consistent with the original model. In the following scenarios, users may need to set the parameter.
-                For example, {"inTensor1": [1, 32, 32, 32], "inTensor2": [1, 1, 32, 32]}.
-
-                - Usage 1:The input of the model to be converted is dynamic shape, but prepare to use fixed shape for
-                  inference, then set the parameter to fixed shape. After setting, when inferring on the converted
-                  model, the default input shape is the same as the parameter setting, no need to resize.
-                - Usage 2: No matter whether the original input of the model to be converted is dynamic shape or not,
-                  but prepare to use fixed shape for inference, and the performance of the model is
-                  expected to be optimized as much as possible, then set the parameter to fixed shape. After
-                  setting, the model structure will be further optimized, but the converted model may lose the
-                  characteristics of dynamic shape(some operators strongly related to shape will be merged).
-                - Usage 3: When using the converter function to generate code for Micro inference execution, it is
-                  recommended to set the parameter to reduce the probability of errors during deployment.
-                  When the model contains a Shape ops or the input of the model to be converted is a dynamic
-                  shape, you must set the parameter to fixed shape to support the relevant shape optimization and
-                  code generation.
+            decrypt_mode (str): Set decryption mode for the encrypted MindIR file. Only valid when dec_key is set.
+                Options: "AES-GCM" | "AES-CBC".
 
         Raises:
-            TypeError: `input_shape` is not a dict.
-            TypeError: `input_shape` is a dict, but the keys are not str.
-            TypeError: `input_shape` is a dict, the keys are str, but the values are not list.
-            TypeError: `input_shape` is a dict, the keys are str, the values are list, but the value's elements are not
-                int.
+            TypeError: `decrypt_mode` is not a str.
+            ValueError: `decrypt_mode` is neither "AES-GCM" nor "AES-CBC" when it is a str.
         """
-        check_input_shape("input_shape", input_shape)
-        self._converter.set_input_shape(input_shape)
+        check_isinstance("decrypt_mode", decrypt_mode, str)
+        if decrypt_mode not in ["AES-GCM", "AES-CBC"]:
+            raise ValueError(f"decrypt_mode must be in [AES-GCM, AES-CBC].")
+        self._converter.set_decrypt_mode(decrypt_mode)
 
     @property
-    def input_format(self):
-        """Get the input format of model."""
-        return format_cxx_py_map.get(self._converter.get_input_format())
-
-    @input_format.setter
-    def input_format(self, input_format):
+    def device(self):
         """
-        Set the input format of model.
+        Get target device when converter model.
+
+        Returns:
+            str, target device when converter model. Only valid for Ascend. The use case is when on the Ascend device,
+                if you need to the converted model to have the ability to use Ascend backend to perform inference,
+                you can set the parameter. If it is not set, the converted model will use CPU backend to perform
+                inference by default. Options: "Ascend".
+        """
+        return self._converter.get_device()
+
+    @device.setter
+    def device(self, device):
+        """
+        Set target device when converter model.
 
         Args:
-            input_format (Format): Set the input format of model. Only Valid for 4-dimensional input.The
-                following 2 input formats are supported: Format.NCHW | Format.NHWC. For details,
-                see `Format <https://mindspore.cn/lite/api/en/master/mindspore_lite/mindspore_lite.Format.html>`_ .
-
-                - Format.NCHW: Store tensor data in the order of batch N, channel C, height H and width W.
-                - Format.NHWC: Store tensor data in the order of batch N, height H, width W and channel C.
+            device (str): Set target device when converter model. Only valid for Ascend. The use case is when on the
+                Ascend device, if you need to the converted model to have the ability to use Ascend backend to perform
+                inference, you can set the parameter. If it is not set, the converted model will use CPU backend to
+                perform inference by default. Options: "Ascend".
 
         Raises:
-            TypeError: `input_format` is not a Format.
-            ValueError: `input_format` is neither Format.NCHW nor Format.NHWC when it is a Format.
+            TypeError: `device` is not a str.
+            ValueError: `device` is not "Ascend" when it is a str.
         """
-        check_isinstance("input_format", input_format, Format)
-        if input_format not in [Format.NCHW, Format.NHWC]:
-            raise ValueError(f"input_format must be in [Format.NCHW, Format.NHWC].")
-        self._converter.set_input_format(format_py_cxx_map.get(input_format))
+        check_isinstance("device", device, str)
+        if device not in ["Ascend"]:
+            raise ValueError(f"device must be in [Ascend].")
+        self._converter.set_device(device)
+
+    @property
+    def enable_encryption(self):
+        """
+        Get the status whether to encrypt the model when exporting.
+
+        Returns:
+            bool, whether to encrypt the model when exporting. Export encryption can protect the integrity of the model,
+                but it will increase the initialization time at runtime.
+        """
+        return self._converter.get_enable_encryption()
+
+    @enable_encryption.setter
+    def enable_encryption(self, enable_encryption):
+        """
+        Set whether to encrypt the model when exporting.
+
+        Args:
+            enable_encryption (bool): Whether to encrypt the model when exporting. Export encryption can protect the
+                integrity of the model, but it will increase the initialization time at runtime.
+
+        Raises:
+            TypeError: `enable_encryption` is not a bool.
+        """
+        check_isinstance("enable_encryption", enable_encryption, bool)
+        self._converter.set_enable_encryption(enable_encryption)
+
+    @property
+    def encrypt_key(self):
+        """
+        Get the key used to encrypt the model when exporting.
+
+        Returns:
+            str, the key used to encrypt the model when exporting, expressed in hexadecimal characters. Only support
+                when`decrypt_mode` is "AES-GCM", the key length is 16.
+        """
+        return self._converter.get_encrypt_key()
+
+    @encrypt_key.setter
+    def encrypt_key(self, encrypt_key):
+        """
+        Set the key used to encrypt the model when exporting, expressed in hexadecimal characters.
+
+        Args:
+            encrypt_key (str): Set the key used to encrypt the model when exporting, expressed in hexadecimal
+                characters. Only support when `decrypt_mode` is "AES-GCM", the key length is 16.
+
+        Raises:
+            TypeError: `encrypt_key` is not a str.
+        """
+        check_isinstance("encrypt_key", encrypt_key, str)
+        self._converter.set_encrypt_key(encrypt_key)
+
+    @property
+    def infer(self):
+        """
+        Get the status whether to do pre-inference after Converter.
+
+        Returns:
+            bool, whether to do pre-inference after Converter.
+        """
+        return self._converter.get_infer()
+
+    @infer.setter
+    def infer(self, infer):
+        """
+        Set whether to do pre-inference after Converter.
+
+        Args:
+            infer (bool): Whether to do pre-inference after Converter.
+
+        Raises:
+            TypeError: `infer` is not a bool.
+        """
+        check_isinstance("infer", infer, bool)
+        self._converter.set_infer(infer)
 
     @property
     def input_data_type(self):
-        """Get the data type of the quantization model input Tensor."""
+        """
+        Get the data type of the quantization model input Tensor.
+
+        Returns:
+            DataType, the data type of the quantization model input Tensor. It is only valid when the quantization
+                parameters ( `scale` and `zero point` ) of the model input tensor are available. The following 4
+                DataTypes are supported: DataType.FLOAT32 | DataType.INT8 | DataType.UINT8 | DataType.UNKNOWN.
+                For details, see
+                `DataType <https://mindspore.cn/lite/api/en/master/mindspore_lite/mindspore_lite.DataType.html>`_ .
+
+                - DataType.FLOAT32: 32-bit floating-point number.
+                - DataType.INT8:    8-bit integer.
+                - DataType.UINT8:   unsigned 8-bit integer.
+                - DataType.UNKNOWN: Set the Same DataType as the model input Tensor.
+
+        """
         return data_type_cxx_py_map.get(self._converter.get_input_data_type())
 
     @input_data_type.setter
@@ -282,8 +371,176 @@ class Converter:
         self._converter.set_input_data_type(data_type_py_cxx_map.get(input_data_type))
 
     @property
+    def input_format(self):
+        """
+        Get the input format of model.
+
+        Returns:
+            Format, the input format of model. Only Valid for 4-dimensional input. The following 2 input formats are
+                supported: Format.NCHW | Format.NHWC. For details,
+                see `Format <https://mindspore.cn/lite/api/en/master/mindspore_lite/mindspore_lite.Format.html>`_ .
+
+                - Format.NCHW: Store tensor data in the order of batch N, channel C, height H and width W.
+                - Format.NHWC: Store tensor data in the order of batch N, height H, width W and channel C.
+
+        """
+        return format_cxx_py_map.get(self._converter.get_input_format())
+
+    @input_format.setter
+    def input_format(self, input_format):
+        """
+        Set the input format of model.
+
+        Args:
+            input_format (Format): Set the input format of model. Only Valid for 4-dimensional input.The
+                following 2 input formats are supported: Format.NCHW | Format.NHWC. For details,
+                see `Format <https://mindspore.cn/lite/api/en/master/mindspore_lite/mindspore_lite.Format.html>`_ .
+
+                - Format.NCHW: Store tensor data in the order of batch N, channel C, height H and width W.
+                - Format.NHWC: Store tensor data in the order of batch N, height H, width W and channel C.
+
+        Raises:
+            TypeError: `input_format` is not a Format.
+            ValueError: `input_format` is neither Format.NCHW nor Format.NHWC when it is a Format.
+        """
+        check_isinstance("input_format", input_format, Format)
+        if input_format not in [Format.NCHW, Format.NHWC]:
+            raise ValueError(f"input_format must be in [Format.NCHW, Format.NHWC].")
+        self._converter.set_input_format(format_py_cxx_map.get(input_format))
+
+    @property
+    def input_shape(self):
+        """
+        Get the dimension of the model input.
+
+        Returns:
+            dict{str, list[int]}, the dimension of the model input. The order of input dimensions is consistent with the
+                original model. In the following scenarios, users may need to set the parameter.
+                For example, {"inTensor1": [1, 32, 32, 32], "inTensor2": [1, 1, 32, 32]}.
+
+                - Usage 1:The input of the model to be converted is dynamic shape, but prepare to use fixed shape for
+                  inference, then set the parameter to fixed shape. After setting, when inferring on the converted
+                  model, the default input shape is the same as the parameter setting, no need to resize.
+                - Usage 2: No matter whether the original input of the model to be converted is dynamic shape or not,
+                  but prepare to use fixed shape for inference, and the performance of the model is expected to be
+                  optimized as much as possible, then set the parameter to fixed shape. After setting, the model
+                  structure will be further optimized, but the converted model may lose the characteristics of dynamic
+                  shape(some operators strongly related to shape will be merged).
+                - Usage 3: When using the converter function to generate code for Micro inference execution, it is
+                  recommended to set the parameter to reduce the probability of errors during deployment. When the model
+                  contains a Shape ops or the input of the model to be converted is a dynamic shape, you must set the
+                  parameter to fixed shape to support the relevant shape optimization and code generation.
+
+        """
+        return self._converter.get_input_shape()
+
+    @input_shape.setter
+    def input_shape(self, input_shape):
+        """
+        Set the dimension of the model input.
+
+        Args:
+            input_shape (dict{str, list[int]}): Set the dimension of the model input. The order of input dimensions is
+                consistent with the original model. In the following scenarios, users may need to set the parameter.
+                For example, {"inTensor1": [1, 32, 32, 32], "inTensor2": [1, 1, 32, 32]}.
+
+                - Usage 1:The input of the model to be converted is dynamic shape, but prepare to use fixed shape for
+                  inference, then set the parameter to fixed shape. After setting, when inferring on the converted
+                  model, the default input shape is the same as the parameter setting, no need to resize.
+                - Usage 2: No matter whether the original input of the model to be converted is dynamic shape or not,
+                  but prepare to use fixed shape for inference, and the performance of the model is expected to be
+                  optimized as much as possible, then set the parameter to fixed shape. After setting, the model
+                  structure will be further optimized, but the converted model may lose the characteristics of dynamic
+                  shape(some operators strongly related to shape will be merged).
+                - Usage 3: When using the converter function to generate code for Micro inference execution, it is
+                  recommended to set the parameter to reduce the probability of errors during deployment. When the model
+                  contains a Shape ops or the input of the model to be converted is a dynamic shape, you must set the
+                  parameter to fixed shape to support the relevant shape optimization and code generation.
+
+        Raises:
+            TypeError: `input_shape` is not a dict.
+            TypeError: `input_shape` is a dict, but the keys are not str.
+            TypeError: `input_shape` is a dict, the keys are str, but the values are not list.
+            TypeError: `input_shape` is a dict, the keys are str, the values are list, but the value's elements are not
+                int.
+        """
+        check_input_shape("input_shape", input_shape)
+        self._converter.set_input_shape(input_shape)
+
+    @property
+    def optimize(self):
+        """
+        Get the status whether avoid fusion optimization.
+
+        Note:
+            optimize is used to set the mode of optimization during the offline conversion. If this parameter is set to
+            "none", no relevant graph optimization operations will be performed during the offline conversion phase of
+            the model, and the relevant graph optimization operations will be performed during the execution of the
+            inference phase. The advantage of this parameter is that the converted model can be deployed directly to any
+            CPU/GPU/Ascend hardware backend since it is not optimized in a specific way, while the disadvantage is that
+            the initialization time of the model increases during inference execution. If this parameter is set to
+            "general", general optimization will be performed, such as constant folding and operator fusion (the
+            converted model only supports CPU/GPU hardware backend, not Ascend backend). If this parameter is set to
+            "ascend_oriented", the optimization for Ascend hardware will be performed (the converted model only supports
+            Ascend hardware backend).
+
+            For the MindSpore model, since it is already a `mindir` model, two approaches are suggested:
+
+            - Inference is performed directly without offline conversion.
+            - Setting `optimize` to "general" in CPU/GPU hardware backend and setting `optimize` to
+               "ascend_oriented" in Ascend hardware when using offline conversion. The relevant optimization is done in
+               the offline phase to reduce the initialization time of inference execution.
+
+        Returns:
+            str, whether avoid fusion optimization. Options: "none" | "general" | "ascend_oriented". "none" means fusion
+                optimization is not allowed. "general" and "ascend_oriented" means fusion optimization is allowed.
+        """
+        return self._converter.get_no_fusion()
+
+    @optimize.setter
+    def optimize(self, optimize):
+        """
+        Set whether avoid fusion optimization.
+
+        Args:
+            optimize(str): Whether avoid fusion optimization. Options: "none" | "general" | "ascend_oriented".
+                "none" means fusion optimization is not allowed. "general" and "ascend_oriented" means fusion
+                optimization is allowed.
+
+        Raises:
+            TypeError: `optimize` is not a str.
+            ValueError: `optimize` is not in ["none", "general", "ascend_oriented"] when it is a str.
+        """
+        check_isinstance("optimize", optimize, str)
+        no_fusion = True
+        if optimize == "none":
+            no_fusion = True
+        elif optimize == "general":
+            no_fusion = False
+        elif optimize == "ascend_oriented":
+            no_fusion = False
+        else:
+            raise ValueError(f"optimize must be 'general', 'none' or 'ascend_oriented'.")
+        self._converter.set_no_fusion(no_fusion)
+
+    @property
     def output_data_type(self):
-        """Get the data type of the quantization model output Tensor."""
+        """
+        Get the data type of the quantization model output Tensor.
+
+        Returns:
+            DataType, the data type of the quantization model output Tensor. It is only valid when the quantization
+                parameters ( `scale` and `zero point` ) of the model output tensor are available. The following 4
+                DataTypes are supported: DataType.FLOAT32 | DataType.INT8 | DataType.UINT8 | DataType.UNKNOWN.
+                For details, see
+                `DataType <https://mindspore.cn/lite/api/en/master/mindspore_lite/mindspore_lite.DataType.html>`_ .
+
+                - DataType.FLOAT32: 32-bit floating-point number.
+                - DataType.INT8:    8-bit integer.
+                - DataType.UINT8:   unsigned 8-bit integer.
+                - DataType.UNKNOWN: Set the Same DataType as the model output Tensor.
+
+        """
         return data_type_cxx_py_map.get(self._converter.get_output_data_type())
 
     @output_data_type.setter
@@ -316,7 +573,14 @@ class Converter:
 
     @property
     def save_type(self):
-        """GSet the model type needs to be export."""
+        """
+        Get the model type needs to be export.
+
+        Returns:
+            ModelType, the model type needs to be export. Options: ModelType.MINDIR |  ModelType.MINDIR_LITE.
+                For details, see
+                `ModelType <https://mindspore.cn/lite/api/en/master/mindspore_lite/mindspore_lite.ModelType.html>`_ .
+        """
         return model_type_cxx_py_map.get(self._converter.get_save_type())
 
     @save_type.setter
@@ -336,110 +600,16 @@ class Converter:
         self._converter.set_save_type(model_type_py_cxx_map.get(save_type))
 
     @property
-    def decrypt_key(self):
-        """Get the key used to decrypt the encrypted MindIR file"""
-        return self._converter.get_decrypt_key()
-
-    @decrypt_key.setter
-    def decrypt_key(self, decrypt_key):
-        """
-        Set the key used to decrypt the encrypted MindIR file
-
-        Args:
-            decrypt_key (str): Set the key used to decrypt the encrypted MindIR file, expressed in hexadecimal
-                characters. Only valid when fmk_type is FmkType.MINDIR.
-
-        Raises:
-            TypeError: `decrypt_key` is not a str.
-        """
-        check_isinstance("decrypt_key", decrypt_key, str)
-        self._converter.set_decrypt_key(decrypt_key)
-
-    @property
-    def decrypt_mode(self):
-        """Get decryption mode for the encrypted MindIR file."""
-        return self._converter.get_decrypt_mode()
-
-    @decrypt_mode.setter
-    def decrypt_mode(self, decrypt_mode):
-        """
-        Set decryption mode for the encrypted MindIR file.
-
-        Args:
-            decrypt_mode (str): Set decryption mode for the encrypted MindIR file. Only valid when dec_key is set.
-                Options: "AES-GCM" | "AES-CBC".
-
-        Raises:
-            TypeError: `decrypt_mode` is not a str.
-            ValueError: `decrypt_mode` is neither "AES-GCM" nor "AES-CBC" when it is a str.
-        """
-        check_isinstance("decrypt_mode", decrypt_mode, str)
-        if decrypt_mode not in ["AES-GCM", "AES-CBC"]:
-            raise ValueError(f"decrypt_mode must be in [AES-GCM, AES-CBC].")
-        self._converter.set_decrypt_mode(decrypt_mode)
-
-    @property
-    def enable_encryption(self):
-        """Get the status whether to encrypt the model when exporting."""
-        return self._converter.get_enable_encryption()
-
-    @enable_encryption.setter
-    def enable_encryption(self, enable_encryption):
-        """
-        Set whether to encrypt the model when exporting.
-
-        Args:
-            enable_encryption (bool): Whether to encrypt the model when exporting. Export encryption can protect the
-                integrity of the model, but it will increase the initialization time at runtime.
-
-        Raises:
-            TypeError: `enable_encryption` is not a bool.
-        """
-        check_isinstance("enable_encryption", enable_encryption, bool)
-        self._converter.set_enable_encryption(enable_encryption)
-
-    @property
-    def encrypt_key(self):
-        """Get the key used to encrypt the model when exporting, expressed in hexadecimal characters."""
-        return self._converter.get_encrypt_key()
-
-    @encrypt_key.setter
-    def encrypt_key(self, encrypt_key):
-        """
-        Set the key used to encrypt the model when exporting, expressed in hexadecimal characters.
-
-        Args:
-            encrypt_key (str): Set the key used to encrypt the model when exporting, expressed in hexadecimal
-                characters. Only support when `decrypt_mode` is "AES-GCM", the key length is 16.
-
-        Raises:
-            TypeError: `encrypt_key` is not a str.
-        """
-        check_isinstance("encrypt_key", encrypt_key, str)
-        self._converter.set_encrypt_key(encrypt_key)
-
-    @property
-    def infer(self):
-        """Get the status whether to do pre-inference after Converter."""
-        return self._converter.get_infer()
-
-    @infer.setter
-    def infer(self, infer):
-        """
-        Set whether to do pre-inference after Converter.
-
-        Args:
-            infer (bool): Whether to do pre-inference after Converter.
-
-        Raises:
-            TypeError: `infer` is not a bool.
-        """
-        check_isinstance("infer", infer, bool)
-        self._converter.set_infer(infer)
-
-    @property
     def train_model(self):
-        """Get the status whether the model is going to be trained on device."""
+        """
+        Get the status whether the model is going to be trained on device.
+
+        Note:
+            train_model is not supported to use on MindSpore Lite cloud inference package
+
+        Returns:
+            bool, whether the model is going to be trained on device.
+        """
         if not hasattr(_c_lite_wrapper, "GetTrainModel"):
             raise RuntimeError(f"train_model is not supported to use on MindSpore Lite cloud inference package")
         return self._converter.get_train_model()
@@ -453,7 +623,7 @@ class Converter:
             train_model is not supported to use on MindSpore Lite cloud inference package
 
         Args:
-            train_model (bool):   Whether the model is going to be trained on device. The parameter is
+            train_model (bool):   Whether the model is going to be trained on device.
 
         Raises:
             TypeError: `train_model` is not a bool.
@@ -464,79 +634,38 @@ class Converter:
         self._converter.set_train_model(train_model)
 
     @property
-    def optimize(self):
-        """Get the status whether avoid fusion optimization."""
-        return self._converter.get_no_fusion()
-
-    @optimize.setter
-    def optimize(self, optimize):
+    def weight_fp16(self):
         """
-        Set whether avoid fusion optimization.
+        Get the status whether the model will be saved as the Float16 data type.
 
-        Note:
-            optimize is used to set the mode of optimization during the offline conversion. If this parameter is set to
-            "none", no relevant graph optimization operations will be performed during the offline conversion phase of
-            the model, and the relevant graph optimization operations will be performed during the execution of the
-            inference phase. The advantage of this parameter is that the converted model can be deployed directly to any
-            CPU/GPU/Ascend hardware backend since it is not optimized in a specific way, while the disadvantage is that
-            the initialization time of the model increases during inference execution. If this parameter is set to
-            "general", general optimization will be performed, such as constant folding and operator fusion (the
-            converted model only supports CPU/GPU hardware backend, not Ascend backend). If this parameter is set to
-            "ascend_oriented", the optimization for Ascend hardware will be performed (the converted model only supports
-            Ascend hardware backend).
+        Returns:
+            bool, whether the model will be saved as the Float16 data type. If it is True, the const Tensor of the
+                Float32 in the model will be saved as the Float16 data type during Converter, and the generated model
+                size will be compressed. Then, according to `DeviceInfo`'s `enable_fp16` parameter determines the
+                inputs' data type to perform inference. The priority of `weight_fp16` is very low. For example, if
+                quantization is enabled, for the weight of the quantized, `weight_fp16` will not take effect again.
+                `weight_fp16` only effective for the const Tensor in Float32 data type.
+        """
+        return self._converter.get_weight_fp16()
 
-            For the MindSpore model, since it is already a `mindir` model, two approaches are suggested:
-
-            - Inference is performed directly without offline conversion.
-            - Setting `optimize` to "general" in CPU/GPU hardware backend and setting `optimize` to
-               "ascend_oriented" in Ascend hardware when using offline conversion. The relevant optimization is done in
-               the offline phase to reduce the initialization time of inference execution.
+    @weight_fp16.setter
+    def weight_fp16(self, weight_fp16):
+        """
+        Set whether the model will be saved as the Float16 data type.
 
         Args:
-            optimize(str): Whether avoid fusion optimization. Options: "none" | "general" | "ascend_oriented".
-                "none" means fusion optimization is not allowed. "general" and "ascend_oriented" means fusion
-                optimization is allowed.
+            weight_fp16 (bool): If it is True, the const Tensor of the Float32 in the model will be saved as the Float16
+                data type during Converter, and the generated model size will be compressed. Then, according to
+                `DeviceInfo`'s `enable_fp16` parameter determines the inputs' data type to perform inference. The
+                priority of `weight_fp16` is very low. For example, if quantization is enabled, for the weight of the
+                quantized, `weight_fp16` will not take effect again. `weight_fp16` only effective for the const Tensor
+                in Float32 data type.
 
         Raises:
-            TypeError: `optimize` is not a str.
-            ValueError: `optimize` is not in ["none", "general", "ascend_oriented"] when it is a str.
+            TypeError: `weight_fp16` is not a bool.
         """
-        check_isinstance("optimize", optimize, str)
-        no_fusion = True
-        if optimize == "none":
-            no_fusion = True
-        elif optimize == "general":
-            no_fusion = False
-        elif optimize == "ascend_oriented":
-            no_fusion = False
-        else:
-            raise ValueError(f"optimize must be 'general', 'none' or 'ascend_oriented'.")
-        self._converter.set_no_fusion(no_fusion)
-
-    @property
-    def device(self):
-        """Get target device when converter model."""
-        return self._converter.get_device()
-
-    @device.setter
-    def device(self, device):
-        """
-        Set target device when converter model.
-
-        Args:
-            device (str): Set target device when converter model. Only valid for Ascend. The use case is when on the
-                Ascend device, if you need to the converted model to have the ability to use Ascend backend to perform
-                inference, you can set the parameter. If it is not set, the converted model will use CPU backend to
-                perform inference by default. Options: "Ascend".
-
-        Raises:
-            TypeError: `device` is not a str.
-            ValueError: `device` is not "Ascend" when it is a str.
-        """
-        check_isinstance("device", device, str)
-        if device not in ["Ascend"]:
-            raise ValueError(f"device must be in [Ascend].")
-        self._converter.set_device(device)
+        check_isinstance("weight_fp16", weight_fp16, bool)
+        self._converter.set_weight_fp16(weight_fp16)
 
     def converter(self, fmk_type, model_file, output_file="", weight_file="", config_file=""):
         """

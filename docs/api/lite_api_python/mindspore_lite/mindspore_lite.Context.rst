@@ -3,7 +3,7 @@ mindspore_lite.Context
 
 .. py:class:: mindspore_lite.Context()
 
-    Context用于在执行期间传递环境变量。
+    `Context` 类用于在执行期间传递环境变量。
 
     在运行程序之前，应配置context。如果未配置，将设置cpu为target，并默认自动设置cpu属性。
 
@@ -36,7 +36,8 @@ mindspore_lite.Context
     .. py:method:: target
         :property:
 
-        获取Context的目标设备信息列表。当前支持的target选项：["cpu"] | ["gpu"] | ["ascend"]。
+        获取Context的目标设备信息列表。
+        当前支持的target选项：["cpu"] | ["gpu"] | ["ascend"]。
 
         .. note::
             - gpu添加到target后，将自动地添加cpu作为备份target。因为当检测到gpu不支持某一算子时，系统将尝试cpu是否支持它。此时，需要切换到具有cpu的上下文。
@@ -70,7 +71,7 @@ mindspore_lite.Context
 
         Context.ascend属性：
             - **device_id** (int) - 设备id。
-            - **precision_mode** (str) - 设置混合精度模式。选项： "force_fp16"， "allow_fp32_to_fp16"， "must_keep_origin_dtype" 和 "allow_mix_precision"。
+            - **precision_mode** (str) - 设置混合精度模式。选项： "force_fp16"、 "allow_fp32_to_fp16"、 "must_keep_origin_dtype" 和 "allow_mix_precision"。
 
               - **force_fp16** - 强制设置fp16精度。
               - **allow_fp32_to_fp16** - 允许fp32精度转换为fp16精度。
