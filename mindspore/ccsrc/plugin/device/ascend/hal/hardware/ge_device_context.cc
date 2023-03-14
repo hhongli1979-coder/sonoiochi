@@ -27,12 +27,13 @@
 #include "include/common/debug/draw.h"
 #include "include/common/debug/anf_ir_dump.h"
 #include "include/common/utils/scoped_long_running.h"
+#include "include/backend/debug/data_dump/dump_json_parser.h"
 #include "abstract/abstract_value.h"
-#include "backend/common/session/kernel_graph.h"
+#include "include/backend/kernel_graph.h"
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
 #include "runtime/device/ms_device_shape_transfer.h"
 #include "plugin/device/cpu/hal/device/cpu_memory_manager.h"
-#include "profiler/device/profiling.h"
+#include "include/backend/debug/profiler/profiling.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "plugin/device/ascend/hal/hccl_adapter/hccl_adapter.h"
 #include "plugin/device/ascend/optimizer/ge_optimization.h"
@@ -101,6 +102,13 @@ transform::TensorOrderMap GetParams(const FuncGraphPtr &anf_graph) {
       auto value = para->default_param();
       MS_EXCEPTION_IF_NULL(value);
       auto tensor = value->cast<std::shared_ptr<tensor::Tensor>>();
+      MS_EXCEPTION_IF_NULL(tensor);
+      // need ref shape when auto parallel
+      auto build_shape = para->abstract()->BuildShape();
+      if (build_shape != nullptr) {
+        tensor->set_shape(build_shape->cast<abstract::ShapePtr>()->shape());
+        MS_LOG(INFO) << "ref abstract Parameter: " << para->name() << ", tensor: " << tensor->ToString();
+      }
       res.emplace(para->name(), tensor);
       MS_LOG(INFO) << "Parameter " << para->name() << " has default value.";
     }
@@ -442,11 +450,12 @@ bool GeGraphExecutor::RunGraph(const FuncGraphPtr &graph, const std::vector<tens
       }
       MS_LOG(INFO) << "Zero-copy ge tensor " << reinterpret_cast<uintptr_t>(ge_data) << " as aligned with "
                    << kTensorAlignBytes << " types.";
-      output_addr->set_ptr(ge_data);
-      output_addr->SetSize(tensor->GetSize());
       output_addr->set_is_ptr_persisted(false);
       output_addr->set_from_mem_pool(false);
+      std::static_pointer_cast<::mindspore::device::cpu::CPUDeviceAddress>(output_addr)->DoClearDeviceMemory();
       output_addr->set_deleter(deleter);
+      output_addr->set_ptr(ge_data);
+      output_addr->SetSize(tensor->GetSize());
     } else {
       MS_LOG(EXCEPTION) << "It is not supported that Output node " << output_node->DebugString()
                         << "'s output data's placement is device now.";
@@ -710,6 +719,9 @@ void GeDeviceContext::GetGeOptions(const std::shared_ptr<MsContext> &ms_context_
   if (ms_context_ptr->get_param<bool>(MS_CTX_ENABLE_GE_HETEROGENOUS)) {
     (*ge_options)["ge.socVersion"] = "Ascend310P3";
   }
+
+  // enable overflow detection
+  (*ge_options)["ge.exec.overflow"] = "1";
 
   UseOpDebugConfig(ge_options);
 }

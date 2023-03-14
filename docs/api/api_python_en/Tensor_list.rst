@@ -190,6 +190,7 @@
     mindspore.Tensor.logit
     mindspore.Tensor.logsumexp
     mindspore.Tensor.long
+    mindspore.Tensor.lstsq
     mindspore.Tensor.lt
     mindspore.Tensor.masked_fill
     mindspore.Tensor.masked_select
@@ -222,6 +223,7 @@
     mindspore.Tensor.nelement
     mindspore.Tensor.new_ones
     mindspore.Tensor.new_zeros
+    mindspore.Tensor.nextafter
     mindspore.Tensor.numel
     mindspore.Tensor.numpy
     mindspore.Tensor.nonzero
@@ -232,6 +234,7 @@
     mindspore.Tensor.pow
     mindspore.Tensor.prod
     mindspore.Tensor.ptp
+    mindspore.Tensor.qr
     mindspore.Tensor.rad2deg
     mindspore.Tensor.random_categorical
     mindspore.Tensor.ravel
@@ -271,6 +274,7 @@
     mindspore.Tensor.sinh
     mindspore.Tensor.size
     mindspore.Tensor.slogdet
+    mindspore.Tensor.sort
     mindspore.Tensor.split
     mindspore.Tensor.sqrt
     mindspore.Tensor.square

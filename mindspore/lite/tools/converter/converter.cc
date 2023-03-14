@@ -267,13 +267,17 @@ std::shared_ptr<ConverterPara> CreateConvertParam(const std::map<std::string, st
     {"inputDataFormat", InitModelInputDataFormat},
     {"infer", InitModelInfer},
     {"NoFusion", InitModelNoFusion}};
+  if (model_params.find("fmk") == model_params.end() || model_params.find("modelFile") == model_params.end()) {
+    MS_LOG(ERROR) << "INPUT ILLEGAL: fmk and modelFile must be set in [model_param].";
+    return nullptr;
+  }
   for (auto &pair : model_params) {
     if (parse_funcs.find(pair.first) == parse_funcs.end()) {
-      MS_LOG(ERROR) << pair.first << "is not a valid flag";
+      MS_LOG(ERROR) << "INPUT ILLEGAL: `" << pair.first << "` is not supported in [model_param]";
       return nullptr;
     }
     if (parse_funcs[pair.first](pair.second, parm) != RET_OK) {
-      MS_LOG(ERROR) << pair.first << "'s param is invalid";
+      MS_LOG(ERROR) << "In multi-model scenario, " << pair.first << " is not supported";
       return nullptr;
     }
   }
@@ -479,7 +483,7 @@ int ConverterImpl::InitConfigParam(const std::shared_ptr<ConverterPara> &param,
   auto ret = RET_OK;
   auto parse_map_ret = RET_OK;
   if (!param->config_file.empty()) {
-    ret = config_parser.ParseConfigFile(param->config_file, model_param_infos);
+    ret = config_parser.ParseConfigFile(param->config_file, nullptr);
     parse_map_ret = mindspore::lite::ParseConfigFile(param->config_file, &maps, model_param_infos);
   } else {
     ret = config_parser.ParseConfigParam(&param->config_param);

@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2022 Huawei Technologies Co., Ltd
+ * Copyright 2020-2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,11 +14,11 @@
  * limitations under the License.
  */
 #include "plugin/device/ascend/hal/device/dump/data_dumper.h"
-
+#include <utility>
 #include <map>
 #include <memory>
 #include <string>
-#include "backend/common/session/anf_runtime_algorithm.h"
+#include "include/backend/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 #include "utils/convert_utils_base.h"
 #include "runtime/dev.h"
@@ -30,11 +30,11 @@
 #include "include/common/utils/comm_manager.h"
 #include "utils/ms_context.h"
 #ifndef ENABLE_SECURITY
-#include "debug/data_dump/dump_json_parser.h"
+#include "include/backend/debug/data_dump/dump_json_parser.h"
 #include "plugin/device/ascend/hal/device/dump/dumper_base.h"
 #endif
 #ifdef ENABLE_DEBUGGER
-#include "debug/debugger/debugger.h"
+#include "include/backend/debug/debugger/debugger.h"
 #endif
 
 namespace mindspore {
@@ -100,7 +100,10 @@ void DataDumper::LoadDumpInfo() {
     MS_LOG(INFO) << "[DataDump] LoadDumpInfo kernel:" << kernel->UniqueName();
     (void)dump_kernel_names_.emplace_back(kernel->UniqueName());
     DumpJsonParser::GetInstance().MatchKernel(kernel->fullname_with_scope());
-
+    if (AnfAlgo::GetKernelType(kernel) == HCCL_KERNEL) {
+      MS_LOG(INFO) << "Skip HCCL kernel.";
+      continue;
+    }
     aicpu::dump::Task task;
     ConstructDumpTask(NOT_NULL(kernel), NOT_NULL(&task));
     MS_EXCEPTION_IF_NULL(dump_info.mutable_task());

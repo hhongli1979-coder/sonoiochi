@@ -28,7 +28,7 @@
 #include "include/common/utils/scoped_long_running.h"
 #include "include/common/utils/callbacks.h"
 #ifdef ENABLE_DEBUGGER
-#include "debug/debugger/debugger.h"
+#include "include/backend/debug/debugger/debugger.h"
 #endif
 #if defined(__linux__) && defined(WITH_BACKEND)
 #include "ps/ps_context.h"
@@ -325,7 +325,7 @@ std::vector<std::vector<tensor::TensorPtr>> GetRunGraphInputs(const GraphCompile
     MS_EXCEPTION_IF_NULL(parameter);
     const auto &abs = parameter->abstract();
     MS_EXCEPTION_IF_NULL(abs);
-    if (abs->isa<abstract::AbstractTuple>() && (!common::AnfAlgo::IsDynamicSequence(parameter))) {
+    if (abs->isa<abstract::AbstractSequence>() && (!common::AnfAlgo::IsDynamicSequence(parameter))) {
       MS_LOG(DEBUG) << "Fetch input tensor for tuple parameter:" << parameter->DebugString() << " in control flow.";
       PushTupleTensor(args, origin_parameters, parameter, parameter_with_index.second, &input_tensors);
     } else {
@@ -382,6 +382,21 @@ void MindRTBackendBase::ProcessNotSupportCnode(const FuncGraphPtr &func_graph,
 }
 
 namespace {
+int64_t GetTupleGetItemOutIndex(const CNodePtr &tuple_get_item) {
+  MS_EXCEPTION_IF_NULL(tuple_get_item);
+  if (tuple_get_item->size() != kTupleGetItemInputSize) {
+    MS_LOG(EXCEPTION) << "The node tuple_get_item must have 2 inputs!";
+  }
+  auto output_index_value_node = tuple_get_item->input(kInputNodeOutputIndexInTupleGetItem);
+  MS_EXCEPTION_IF_NULL(output_index_value_node);
+  auto value_node = output_index_value_node->cast<ValueNodePtr>();
+  MS_EXCEPTION_IF_NULL(value_node);
+  auto value = value_node->value();
+  MS_EXCEPTION_IF_NULL(value);
+  auto idx = value->isa<Int64Imm>() ? GetValue<int64_t>(value) : GetValue<int>(value);
+  return idx;
+}
+
 KernelWithIndex VisitRealNodeWithNestLevel(const AnfNodePtr &anf_node, size_t index, size_t *nest_level) {
   if (!anf_node->isa<CNode>()) {
     return {anf_node, index};
@@ -408,7 +423,7 @@ bool NeedConvertToRealTupleGetItem(const CNodePtr &cnode) {
   if (common::AnfAlgo::GetCNodeName(cnode) != prim::kTupleGetItem || cnode->inputs().size() != kTupleGetItemInputSize) {
     return false;
   }
-  if (!cnode->input(kInputNodeOutputIndexInTupleGetItem)->isa<ValueNode>()) {
+  if (!cnode->input(kInputNodeOutputIndexInTupleGetItem)->isa<ValueNode>() || GetTupleGetItemOutIndex(cnode) < 0) {
     return true;
   }
   size_t nest_level = 0;
@@ -956,7 +971,7 @@ void MindRTBackendBase::ConstructOutputs(const AnfNodePtr &output_node,
   auto &output_abstract = output_node->abstract();
   MS_EXCEPTION_IF_NULL(output_abstract);
   // Wrap output to VectorRef if the output is tuple.
-  if (output_abstract->isa<abstract::AbstractTuple>()) {
+  if (output_abstract->isa<abstract::AbstractSequence>()) {
     VectorRef output_tuple;
     for (size_t i = 0; i < outputs_num; ++i) {
       if (*output_position >= output_tensors.size()) {

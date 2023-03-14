@@ -20,6 +20,7 @@
 #include <memory>
 
 #include "utils/hash_map.h"
+#include "ops/base_operator.h"
 #include "base/base.h"
 
 namespace mindspore {
@@ -39,6 +40,8 @@ const TypePtr kTupleTensor8 = std::make_shared<Tuple>(
 const TypePtr kTupleTensor9 = std::make_shared<Tuple>(TypePtrList{
   kTensorType, kTensorType, kTensorType, kTensorType, kTensorType, kTensorType, kTensorType, kTensorType, kTensorType});
 
+// If Abstract of the operator is constant, please add the type kTypeNone, such as "Size".
+// If Abstract of the operator is Tensor and Tuple[Tensor], please add the type kAnyType, such as "Eigh".
 inline static PredictOutTypeMap out_type_prediction = {{"ActsULQ", kTupleTensor4},
                                                        {"Adam", kTupleTensor3},
                                                        {"AdamApplyOne", kTupleTensor3},
@@ -55,13 +58,9 @@ inline static PredictOutTypeMap out_type_prediction = {{"ActsULQ", kTupleTensor4
                                                        {"ApplyAdagradV2", kTupleTensor2},
                                                        {"ApplyAdamWithAmsgrad", kTupleTensor4},
                                                        {"ApplyAddSign", kTupleTensor2},
-                                                       {"ApplyCenteredRMSProp", kTupleTensor4},
-                                                       {"ApplyFtrl", kTupleTensor3},
                                                        {"ApplyKerasMomentum", kTupleTensor2},
-                                                       {"ApplyMomentum", kTupleTensor2},
                                                        {"ApplyPowerSign", kTupleTensor2},
                                                        {"ApplyProximalAdagrad", kTupleTensor2},
-                                                       {"ApplyRMSProp", kTupleTensor3},
                                                        {"ArgMaxWithValue", kTupleTensor2},
                                                        {"ArgMinWithValue", kTupleTensor2},
                                                        {"BNTrainingReduce", kTupleTensor2},
@@ -83,16 +82,18 @@ inline static PredictOutTypeMap out_type_prediction = {{"ActsULQ", kTupleTensor4
                                                        {"BatchNormGradWithAddAndActivation", kTupleTensor4},
                                                        {"BatchNormGradGrad", kTupleTensor3},
                                                        {"BiasDropoutAdd", kTupleTensor2},
+                                                       {"Broadcast", kTuple},
                                                        {"CSRSparseMatrixToSparseTensor", kTupleTensor3},
                                                        {"CTCGreedyDecoder", kTupleTensor4},
                                                        {"CTCLoss", kTupleTensor2},
                                                        {"CTCLossV2", kTupleTensor2},
                                                        {"Coalesce", kTupleTensor3},
-                                                       {"ConcatOffset", kAnyType},
+                                                       {"ConcatOffset", kTypeNone},
                                                        {"CombinedNonMaxSuppression", kTupleTensor4},
                                                        {"ComputeAccidentalHits", kTupleTensor3},
                                                        {"ConfusionMulGrad", kTupleTensor2},
                                                        {"CorrectionMulGradReduce", kTupleTensor3},
+                                                       {"CudnnGRU", kTupleTensor4},
                                                        {"Cummax", kTupleTensor2},
                                                        {"Cummin", kTupleTensor2},
                                                        {"Custom", kAnyType},
@@ -132,16 +133,17 @@ inline static PredictOutTypeMap out_type_prediction = {{"ActsULQ", kTupleTensor4
                                                        {"GRUV2HiddenGrad", kTupleTensor3},
                                                        {"GRUV2HiddenGradCell", kTupleTensor3},
                                                        {"Geqrf", kTupleTensor2},
-                                                       {"GetNext", kAnyType},
+                                                       {"GetNext", kTuple},
                                                        {"GridSampler2DGrad", kTupleTensor2},
                                                        {"GridSampler3D", kTupleTensor2},
                                                        {"GridSampler3DGrad", kTupleTensor2},
                                                        {"IFMR", kTupleTensor2},
+                                                       {"IdentityN", kTuple},
                                                        {"InstanceNorm", kTupleTensor3},
                                                        {"InstanceNormGrad", kTupleTensor3},
                                                        {"InstanceNormV2", kTupleTensor3},
                                                        {"InstanceNormV2Grad", kTupleTensor3},
-                                                       {"InvertPermutation", kAnyType},
+                                                       {"InvertPermutation", kTypeNone},
                                                        {"LSTM", kTupleTensor5},
                                                        {"LSTMGrad", kTupleTensor4},
                                                        {"LSTMGradData", kTupleTensor3},
@@ -165,13 +167,14 @@ inline static PredictOutTypeMap out_type_prediction = {{"ActsULQ", kTupleTensor4
                                                        {"Lu", kTupleTensor2},
                                                        {"LuUnpack", kTupleTensor3},
                                                        {"LuUnpackGrad", kTupleTensor2},
-                                                       {"MakeTuple", kAnyType},
+                                                       {"MakeTuple", kTypeNone},
                                                        {"MapCacheIdx", kTupleTensor4},
                                                        {"MapTensorGetData", kTupleTensor2},
                                                        {"MatmulDDS", kTupleTensor2},
                                                        {"MatmulDDSGrad", kTupleTensor2},
                                                        {"MaxPool3DWithArgmax", kTupleTensor2},
                                                        {"MaxPoolWithArgmax", kTupleTensor2},
+                                                       {"MaxPoolWithArgmaxV2", kTupleTensor2},
                                                        {"MaximumGrad", kTupleTensor2},
                                                        {"MaximumGradGrad", kTupleTensor3},
                                                        {"Median", kTupleTensor2},
@@ -196,26 +199,27 @@ inline static PredictOutTypeMap out_type_prediction = {{"ActsULQ", kTupleTensor4
                                                        {"ReduceStd", kTupleTensor2},
                                                        {"ReservoirReplayBufferDestroy", kTupleTensor4},
                                                        {"SampleDistortedBoundingBoxV2", kTupleTensor3},
-                                                       {"ScalarAdd", kAnyType},
-                                                       {"ScalarBool", kAnyType},
-                                                       {"ScalarDiv", kAnyType},
-                                                       {"ScalarFloordiv", kAnyType},
-                                                       {"ScalarMod", kAnyType},
-                                                       {"ScalarMul", kAnyType},
-                                                       {"ScalarSub", kAnyType},
+                                                       {"ScalarAdd", kTypeNone},
+                                                       {"ScalarBool", kTypeNone},
+                                                       {"ScalarDiv", kTypeNone},
+                                                       {"ScalarFloordiv", kTypeNone},
+                                                       {"ScalarMod", kTypeNone},
+                                                       {"ScalarMul", kTypeNone},
+                                                       {"ScalarSub", kTypeNone},
                                                        {"SelfAdjointEig", kTupleTensor2},
-                                                       {"SequenceAdd", kAnyType},
-                                                       {"SequenceAddN", kAnyType},
-                                                       {"SequenceCount", kAnyType},
-                                                       {"SequenceIndex", kAnyType},
-                                                       {"SequenceMul", kAnyType},
-                                                       {"SequenceMax", kAnyType},
-                                                       {"SequenceMin", kAnyType},
-                                                       {"SequenceSlice", kAnyType},
-                                                       {"SequenceSliceGrad", kAnyType},
-                                                       {"SequenceSliceSetItem", kAnyType},
-                                                       {"SequenceZerosLike", kAnyType},
-                                                       {"Size", kAnyType},
+                                                       {"SequenceAdd", kTypeNone},
+                                                       {"SequenceAddN", kTypeNone},
+                                                       {"SequenceConcat", kTypeNone},
+                                                       {"SequenceCount", kTypeNone},
+                                                       {"SequenceIndex", kTypeNone},
+                                                       {"SequenceMul", kTypeNone},
+                                                       {"SequenceMax", kTypeNone},
+                                                       {"SequenceMin", kTypeNone},
+                                                       {"SequenceSlice", kTypeNone},
+                                                       {"SequenceSliceGrad", kTypeNone},
+                                                       {"SequenceSliceSetItem", kTypeNone},
+                                                       {"SequenceZerosLike", kTypeNone},
+                                                       {"Size", kTypeNone},
                                                        {"SoftmaxCrossEntropyWithLogits", kTupleTensor2},
                                                        {"SoftmaxV2WithDropoutDoMaskV3", kTupleTensor2},
                                                        {"Sort", kTupleTensor2},
@@ -252,27 +256,42 @@ inline static PredictOutTypeMap out_type_prediction = {{"ActsULQ", kTupleTensor4
                                                        {"Sspaddmm", kTupleTensor3},
                                                        {"SubAndFilter", kTupleTensor2},
                                                        {"Svd", kTupleTensor3},
-                                                       {"TensorToList", kAnyType},
-                                                       {"TensorToScalar", kAnyType},
-                                                       {"TensorToTuple", kAnyType},
+                                                       {"TensorToList", kTypeNone},
+                                                       {"TensorToScalar", kTypeNone},
+                                                       {"TensorToTuple", kTypeNone},
                                                        {"TopK", kTupleTensor2},
-                                                       {"TupleGetItem", kAnyType},
+                                                       {"TupleGetItem", kTypeNone},
                                                        {"UniformCandidateSampler", kTupleTensor3},
                                                        {"Unique", kTupleTensor2},
                                                        {"UniqueConsecutive", kTupleTensor3},
                                                        {"UniqueWithPad", kTupleTensor2},
                                                        {"Unpack", kTuple},
                                                        {"Unstack", kTuple},
-                                                       {"bit_and", kAnyType},
-                                                       {"bit_or", kAnyType},
-                                                       {"make_range", kAnyType},
-                                                       {"scalar_eq", kAnyType},
-                                                       {"scalar_ge", kAnyType},
-                                                       {"scalar_gt", kAnyType},
-                                                       {"scalar_le", kAnyType},
-                                                       {"scalar_lt", kAnyType},
-                                                       {"sequence_len", kAnyType},
-                                                       {"tuple_setitem", kAnyType}};
+                                                       {"bit_and", kTypeNone},
+                                                       {"bit_or", kTypeNone},
+                                                       {"make_range", kTypeNone},
+                                                       {"scalar_eq", kTypeNone},
+                                                       {"scalar_ge", kTypeNone},
+                                                       {"scalar_gt", kTypeNone},
+                                                       {"scalar_le", kTypeNone},
+                                                       {"scalar_lt", kTypeNone},
+                                                       {"sequence_len", kTypeNone},
+                                                       {"tuple_setitem", kTypeNone}};
+
+static TypePtr PredictOutTypeByName(const std::string &op_name) {
+  static PredictOutTypeMap ops_map;
+  const auto iter = ops_map.find(op_name);
+  if (iter != ops_map.end()) {
+    return iter->second;
+  }
+  static auto operator_fns = ops::OperatorRegister::GetInstance().GetOperatorMap();
+  if (operator_fns.find(op_name) == operator_fns.end()) {
+    return ops_map[op_name] = kTypeNone;
+  }
+  const auto pre_iter = out_type_prediction.find(op_name);
+  auto type = pre_iter == out_type_prediction.end() ? kTensorType : pre_iter->second;
+  return ops_map[op_name] = type;
+}
 }  // namespace pynative
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_PIPELINE_PYNATIVE_PREDICTOUTTYPEMAP_H_

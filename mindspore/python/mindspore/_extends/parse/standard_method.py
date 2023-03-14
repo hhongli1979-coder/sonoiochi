@@ -57,8 +57,6 @@ _reduce_sum_default = P.ReduceSum()
 _reduce_sum_keepdims = P.ReduceSum(True)
 _mean_keepdims = P.ReduceMean(True)
 _csr_mm = _csr_ops.CSRMM()
-_addcdiv = P.Addcdiv()
-_addcmul = P.Addcmul()
 
 itemsize_map = {mstype.bool_: 1, mstype.int8: 1, mstype.uint8: 1,
                 mstype.float16: 2, mstype.int16: 2, mstype.uint16: 2,
@@ -129,38 +127,38 @@ def prod(x, axis=None, keep_dims=False):
     return F.prod(x, axis, keep_dims)
 
 
-def addcdiv(input_data, x1, x2, value):
+def addcdiv(input, tensor1, tensor2, value=1):
     """
-    Performs the element-wise division of tensor x1 by tensor x2,
+    Performs the element-wise division of tensor tensor1 by tensor tensor2,
     multiply the result by the scalar value and add it to input_data.
 
     Args:
-        input_data (Tensor): The tensor to be added.
-        x1 (Tensor): The numerator tensor.
-        x2 (Tensor): The denominator tensor.
-        value (Tensor): The multiplier for tensor x1/x2.
+        input (Tensor): The tensor to be added.
+        tensor1 (Tensor): The numerator tensor.
+        tensor1 (Tensor): The denominator tensor.
+        value (Union[Tensor, Number]): The multiplier for tensor1/tensor2. Default: 1.
 
     Returns:
-        Tensor, has the same shape and dtype as x1/x2.
+        Tensor, has the same shape and dtype as tensor1 / tensor2.
     """
-    return _addcdiv(input_data, x1, x2, value)
+    return F.addcdiv(input, tensor1, tensor2, value)
 
 
-def addcmul(input_data, x1, x2, value):
+def addcmul(input, tensor1, tensor2, value=1):
     """
-    Performs the element-wise product of tensor x1 and tensor x2,
+    Performs the element-wise product of tensor tensor1 and tensor tensor2,
     multiply the result by the scalar value and add it to input_data.
 
     Args:
-        input_data (Tensor): The tensor to be added.
-        x1 (Tensor): The tensor to be multiplied.
-        x2 (Tensor): The tensor to be multiplied.
-        value (Tensor): The multiplier for tensor x1*x2.
+        input (Tensor): The tensor to be added.
+        tensor1 (Tensor): The tensor to be multiplied.
+        tensor2 (Tensor): The tensor to be multiplied.
+        value (Union[Tensor, Number]): The multiplier for tensor1*tensor2. Default: 1.
 
     Returns:
-        Tensor, has the same shape and dtype as x1*x2.
+        Tensor, has the same shape and dtype as tensor1 * tensor2.
     """
-    return _addcmul(input_data, x1, x2, value)
+    return F.addcmul(input, tensor1, tensor2, value)
 
 
 def all_(x, axis=(), keep_dims=False):
@@ -650,17 +648,21 @@ def ravel(x):
     return reshape(x, (-1,))
 
 
-def flatten(x, order='C'):
+def flatten(x, order='C', *, start_dim=0, end_dim=-1):
     r"""
-    Return a copy of the tensor collapsed into one dimension.
+    Flatten a tensor along dimensions from `start_dim` to `start_dim`.
 
     Args:
-        order (str, optional): Can choose between 'C' and 'F'. 'C' means to
-            flatten in row-major (C-style) order. 'F' means to flatten in column-major
-            (Fortran-style) order. Only 'C' and 'F' are supported. Default: 'C'.
+        x (Tensor): Input tensor.
+        order (str, optional): Only 'C' and 'F' are supported. 'C' means to flatten in row-major (C-style) order.
+            'F' means to flatten in column-major (Fortran-style) order. Default: 'C'.
+
+    Keyword Args:
+        start_dim (int, optional): The first dimension to flatten. Default: 0.
+        end_dim (int, optional): The last dimension to flatten. Default: -1.
 
     Returns:
-        Tensor, has the same data type as input.
+        Tensor. If `x` is a 0-dimensional, a 1-dimensional Tensor will be returned.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -668,6 +670,9 @@ def flatten(x, order='C'):
     Raises:
         TypeError: If `order` is not string type.
         ValueError: If `order` is string type, but not 'C' or 'F'.
+        TypeError: If `start_dim` or `end_dim` is not int.
+        ValueError: If `start_dim` is greater than `end_dim` after canonicalized.
+        ValueError: If `start_dim` or `end_dim` is not in range of [-x.dim, x.dim-1].
 
     Examples:
         >>> import numpy as np
@@ -677,13 +682,7 @@ def flatten(x, order='C'):
         >>> print(output.shape)
         (24,)
     """
-    order = check_flatten_order_const(order)
-    if order == 'C':
-        return F.reshape(x, (-1,))
-
-    perm = F.make_range(0, F.rank(x))
-    new_order = F.tuple_reversed(perm)
-    return F.reshape(F.transpose(x, new_order), (-1,))
+    return F.flatten(x, order, start_dim=start_dim, end_dim=end_dim)
 
 
 def scatter(self, axis, index, src):
@@ -693,11 +692,11 @@ def scatter(self, axis, index, src):
     return F.scatter(self, axis, index, src)
 
 
-def swapaxes(x, axis0, axis1):
+def swapaxes(input, axis0, axis1):
     """
     Interchange two axes of a tensor.
     """
-    return F.swapaxes(x, axis0, axis1)
+    return F.swapaxes(input, axis0, axis1)
 
 
 def swapdims(x, dim0, dim1):
@@ -740,37 +739,9 @@ def squeeze(x, axis=None):
     return F.reshape(x, new_shape)
 
 
-def unbind(x, dim=0):
-    r"""
-    Removes a tensor dimension in specified axis.
-
-    Unstacks a tensor of rank `R` along axis dimension, and output tensors will have rank `(R-1)`.
-
-    Given a tensor of shape :math:`(x_1, x_2, ..., x_R)`. If :math:`0 \le axis`,
-    the shape of tensor in output is :math:`(x_1, x_2, ..., x_{axis}, x_{axis+2}, ..., x_R)`.
-
-    Args:
-        x (Tensor): The shape is :math:`(x_1, x_2, ..., x_R)`.
-            A tensor to be unstacked and the rank of the tensor must be greater than 0.
-        dim (int): Dimension along which to unpack. Negative values wrap around. The range is [-R, R). Default: 0.
-
-    Returns:
-        A tuple of tensors, the shape of each objects is the same.
-
-    Raises:
-        ValueError: If axis is out of the range [-R, R).
-
-    Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
-
-    Examples:
-        >>> x = Tensor(np.array([[1, 2, 3], [4, 5, 6], [7, 8, 9]]))
-        >>> output = x.unbind()
-        >>> print(output)
-        (Tensor(shape=[3], dtype=Int64, value=[1, 2, 3]), Tensor(shape=[3], dtype=Int64, value=[4, 5, 6]),
-        Tensor(shape=[3], dtype=Int64, value=[7, 8, 9]))
-    """
-    return P.Unstack(axis=dim)(x)
+def unbind(input, dim=0):
+    """For details, please refer to :func:`mindspore.ops.unbind`."""
+    return P.Unstack(axis=dim)(input)
 
 
 def argmax(x, axis=None, keepdims=False):
@@ -1128,18 +1099,18 @@ def log(x):
     return F.log(x)
 
 
-def log10(x):
+def log10(input):
     """
     Calculate the base-10 logarithm of Tensor.
     """
-    return F.log10(x)
+    return F.log10(input)
 
 
-def log2(x):
+def log2(input):
     """
     Calculate the base-2 logarithm of Tensor.
     """
-    return F.log2(x)
+    return F.log2(input)
 
 
 def logaddexp(x, other):
@@ -1296,11 +1267,11 @@ def resize(x, *new_shape):
     return res.reshape(new_shape)
 
 
-def det(x):
+def det(input):
     """
     Computes the determinant of one or more square matrices.
     """
-    return F.det(x)
+    return F.det(input)
 
 
 def diagonal(x, offset=0, axis1=0, axis2=1):
@@ -1543,6 +1514,8 @@ def trace(x, offset=0, axis1=0, axis2=1, dtype=None):
         >>> print(x.trace())
         3.0
     """
+    if offset == 0 and axis1 == 0 and axis2 == 1 and dtype is None:
+        return F.trace(x)
     d = x.diagonal(offset, axis1=axis1, axis2=axis2)
     shape = d.shape
     if dtype is None:
@@ -1910,7 +1883,7 @@ def gather_elements(x, dim, index):
     return F.gather_elements(x, dim, index)
 
 
-def sum(x, axis=None, dtype=None, keepdims=False, initial=None):  # pylint: disable=redefined-builtin
+def sum(input, axis=None, dtype=None, keepdims=False, initial=None):  # pylint: disable=redefined-builtin
     """
     Return sum of array elements over a given axis.
 
@@ -1919,7 +1892,7 @@ def sum(x, axis=None, dtype=None, keepdims=False, initial=None):  # pylint: disa
         `extobj` are not supported.
 
     Args:
-        x (Union[int, float, bool, list, tuple, Tensor]): Elements to sum.
+        input (Union[int, float, bool, list, tuple, Tensor]): Elements to sum.
         axis (Union[None, int, tuple(int)]): Axis or axes along which a sum is performed. Default: None.
             If None, sum all of the elements of the input array.
             If axis is negative it counts from the last to the first axis.
@@ -1955,7 +1928,7 @@ def sum(x, axis=None, dtype=None, keepdims=False, initial=None):  # pylint: disa
         >>> print(input_x.sum(axis=1))
         [10. 35.]
     """
-    input_x = x.astype(mstype.int32) if x.dtype == mstype.bool_ else x
+    input_x = input.astype(mstype.int32) if input.dtype == mstype.bool_ else input
     dtype = input_x.dtype if dtype is None else dtype
     dtype = check_astype_dtype_const(dtype)
     if not isinstance(keepdims, int):
@@ -1965,12 +1938,10 @@ def sum(x, axis=None, dtype=None, keepdims=False, initial=None):  # pylint: disa
     if axis is None:
         axis = ()
     else:
-        axis = check_and_canonicalize_axes(axis, x.ndim)
+        axis = check_and_canonicalize_axes(axis, input.ndim)
 
     if not check_type_support(input_x.dtype, 'GPU', (mstype.float64, mstype.float32, mstype.float16)):
         input_x = input_x.astype(mstype.float32)
-    if 0 in x.shape:
-        x = const_utils.make_tensor([0], x.dtype)
     if keepdims:
         res = _reduce_sum_keepdims(input_x, axis)
     else:
@@ -2695,11 +2666,9 @@ def expand_dims(x, axis):
     return P.ExpandDims()(x, axis)
 
 
-def unsqueeze(x, dim):
-    """
-    Insert a dimension of shape 1 at the specified axis of Tensor.
-    """
-    return P.ExpandDims()(x, dim)
+def unsqueeze(input, dim):
+    """For details, please refer to :func:`mindspore.ops.unsqueeze`."""
+    return P.ExpandDims()(input, dim)
 
 
 def masked_fill(x, mask, value):
@@ -2889,9 +2858,9 @@ def cosh(x):
     return F.cosh(x)
 
 
-def ger(x, y):
-    """Ger product of `x1` and `x2`.."""
-    return F.ger(x, y)
+def ger(input, other):
+    """Ger product of `input` and `other`."""
+    return F.ger(input, other)
 
 
 def gt(x, y):
@@ -3160,7 +3129,7 @@ def const_tensor_to_bool(x):
         f"Only tensor which shape is () or (1,) can be converted to bool, but got tensor shape is {x.shape}")
 
 
-@constexpr
+@_primexpr
 def check_view_shape(x):
     """Check view function input shape"""
     if not x:
@@ -3169,16 +3138,11 @@ def check_view_shape(x):
         if len(x) != 1:
             raise ValueError(f"Only one tuple is needed, but got {x}")
         x = x[0]
-    if x is None:
-        x = -2
-    if isinstance(x, (tuple, list)):
-        x = tuple([-1 if i is None else i for i in x])
     return x
 
 
 check_astype_dtype_const = constexpr(validator.check_astype_dtype)
 check_transpose_axis_const = constexpr(validator.check_transpose_axis)
-check_flatten_order_const = constexpr(validator.check_flatten_order)
 max_ = constexpr(validator.max_)
 min_ = constexpr(validator.min_)
 expanded_shape = validator.expanded_shape
@@ -3187,6 +3151,7 @@ empty_compile = validator.empty_compile
 check_type_support = constexpr(validator.check_type_support)
 check_type_name = constexpr(validator.check_type_name)
 check_value_type = constexpr(validator.check_value_type)
+check_bool_type = constexpr(validator.check_bool)
 
 
 def tensor_bool(x):
@@ -3241,11 +3206,11 @@ def str_bool(x):
     return True
 
 
-def matrix_power(x, n):
+def matrix_power(input, n):
     """
     Raises a square matrix to the (integer) power `n` .
     """
-    return F.matrix_power(x, n)
+    return F.matrix_power(input, n)
 
 
 def log1p(x):
@@ -3591,11 +3556,11 @@ def sparse_ndim_(x):
     return F.tuple_len(x.shape)
 
 
-def bernoulli(x, p=0.5, seed=-1):
+def bernoulli(input, p=0.5, seed=None):
     """
     Randomly draws binary numbers from a Bernoulli distribution.
     """
-    return F.bernoulli(x, p, seed)
+    return F.bernoulli(input, p, seed)
 
 
 def gather_nd(input_x, indices):
@@ -3614,45 +3579,45 @@ def gather(input_x, input_indices, axis, batch_dims=0):
     return F.gather(input_x, input_indices, axis, batch_dims)
 
 
-def split(x, split_size_or_sections, axis=0):
+def split(tensor, split_size_or_sections, axis=0):
     """
     Splits the Tensor into chunks along the given axis.
     Refer to :func:`mindspore.ops.split` for more detail.
     """
-    return F.split(x, split_size_or_sections, axis)
+    return F.split(tensor, split_size_or_sections, axis)
 
 
-def tensor_split(x, indices_or_sections, axis=0):
+def tensor_split(input, indices_or_sections, axis=0):
     """
     Splits a tensor into multiple sub-tensors along the given axis.
     Refer to :func:`mindspore.ops.tensor_split` for more detail.
     """
-    return F.tensor_split(x, indices_or_sections, axis=axis)
+    return F.tensor_split(input, indices_or_sections, axis=axis)
 
 
-def vsplit(x, indices_or_sections):
+def vsplit(input, indices_or_sections):
     """
     Splits a tensor into multiple sub-tensors vertically. It is equivalent to `ops.tensor_split` with :math:`axis=0` .
     Refer to :func:`mindspore.ops.vsplit` for more detail.
     """
-    return F.vsplit(x, indices_or_sections)
+    return F.vsplit(input, indices_or_sections)
 
 
-def hsplit(x, indices_or_sections):
+def hsplit(input, indices_or_sections):
     """
     Splits a tensor into multiple sub-tensors horizontally. It is equivalent to `ops.tensor_split` with :math:`axis=1` .
     Refer to :func:`mindspore.ops.hsplit` for more detail.
     """
-    return F.hsplit(x, indices_or_sections)
+    return F.hsplit(input, indices_or_sections)
 
 
-def dsplit(x, indices_or_sections):
+def dsplit(input, indices_or_sections):
     """
     Splits a tensor into multiple sub-tensors along the 3rd axis.
     It is equivalent to `ops.tensor_split` with :math:`axis=2` .
     Refer to :func:`mindspore.ops.tensor_split` for more detail.
     """
-    return F.dsplit(x, indices_or_sections)
+    return F.dsplit(input, indices_or_sections)
 
 
 def xlogy(x, y):
@@ -3989,24 +3954,7 @@ def cumprod(input, dim, dtype=None):
 
 
 def multiply(input, other):
-    r"""
-    Multiplies two tensors element-wise.
-
-    .. math::
-
-        out_{i} = x_{i} * y_{i}
-
-    Refer to :func:`mindspore.ops.mul` for more details.
-
-    Supported platforms:
-        ``Ascend`` ``GPU`` ``CPU``
-
-    Example:
-        >>> x = Tensor(np.array([1.0, 2.0, 3.0]), mindspore.float32)
-        >>> y = Tensor(np.array([4.0, 5.0, 6.0]), mindspore.float32)
-        >>> output = x.multiply(y)
-        [4.0 10.0 18.0]
-    """
+    """For details, please refer to :func:`mindspore.ops.multiply`."""
     return F.multiply(input, other)
 
 
@@ -4214,11 +4162,9 @@ def sort(input, dim=-1, descending=False):
     return F.sort(input, axis=dim, descending=descending)
 
 
-def argsort(input_x, axis=-1, descending=False):
-    r"""
-    Return the indices that sort the input tensor along the given dimension in the specified order.
-    """
-    return F.argsort(input_x, axis, descending)
+def argsort(input, axis=-1, descending=False):
+    """For details, please refer to :func:`mindspore.ops.argsort`."""
+    return F.argsort(input, axis, descending)
 
 
 def trunc(input):
@@ -4276,3 +4222,18 @@ def movedim(x, source, destination):
     For details, please refer to :func:`mindspore.ops.movedim`.
     """
     return F.movedim(x, source, destination)
+
+
+def nextafter(input, other):
+    r"""
+    For details, please refer to :func:`mindspore.ops.nextafter`.
+    """
+    return F.nextafter(input, other)
+
+
+def qr(input, some=True):
+    r"""
+    For details, please refer to :func:`mindspore.ops.qr`.
+    """
+    check_bool_type(some, 'some', 'Tensor.qr')
+    return F.qr(input, 'reduced' if some else 'complete')

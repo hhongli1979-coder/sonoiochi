@@ -24,12 +24,14 @@
 #include <functional>
 #include "runtime/dev.h"
 #include "runtime/mem.h"
-#include "backend/common/session/kernel_graph.h"
+#include "include/backend/kernel_graph.h"
 #include "mindspore/ccsrc/kernel/kernel.h"
 #include "aicpu/common/aicpu_task_struct.h"
-#include "debug/data_dump/overflow_dumper.h"
+#include "plugin/device/ascend/hal/device/ge_runtime/task/task.h"
+#include "include/backend/debug/data_dump/overflow_dumper.h"
 
 using AddressPtr = mindspore::kernel::AddressPtr;
+using mindspore::ge::model_runner::HcclTaskInfo;
 
 namespace aicpu {
 namespace dump {
@@ -62,6 +64,7 @@ class KernelDumper : public debug::OverflowDumper {
   ~KernelDumper();
 
   void OpLoadDumpInfo(const CNodePtr &kernel) override;
+  void DumpHcclOutput(const std::shared_ptr<HcclTaskInfo> &task_info, const rtStream_t stream);
   void Init() override;
   void UnloadDumpInfo();
   void ExecutorDumpOp(const aicpu::dump::OpMappingInfo &op_mapping_info, const rtStream_t stream);
@@ -72,6 +75,7 @@ class KernelDumper : public debug::OverflowDumper {
   static std::map<rtStream_t, std::unique_ptr<OpDebugTask>> op_debug_tasks;
   static std::map<uint32_t, bool> is_data_map;
   static std::map<std::string, std::string> stream_task_graphs;
+  static std::mutex dumper_mutex_;
 
   string dump_path_;
   string net_name_;
@@ -79,7 +83,6 @@ class KernelDumper : public debug::OverflowDumper {
 
  private:
   // Support multi-thread.
-  static std::mutex debug_register_mutex_;
   bool load_flag_;
   uint32_t graph_id_;
   uint32_t task_id_{0U};
@@ -91,13 +94,15 @@ class KernelDumper : public debug::OverflowDumper {
   void *dev_load_mem_ = nullptr;
   void *proto_dev_mem_ = nullptr;
   void *proto_size_dev_mem_ = nullptr;
-  std::mutex register_mutex_;
   std::string overflow_dump_filename = "debug_files";
   void *p2p_debug_addr_ = nullptr;
   void SetOpMappingInfo(NotNull<aicpu::dump::OpMappingInfo *> dump_info, const CNodePtr &kernel);
+  void SetOpMappingInfo(NotNull<aicpu::dump::OpMappingInfo *> dump_info,
+                        const std::shared_ptr<HcclTaskInfo> &task_info);
 
   void ConstructDumpTask(NotNull<const CNodePtr &> kernel, NotNull<aicpu::dump::Task *> dump_task);
   void DumpKernelOutput(const CNodePtr &kernel, NotNull<aicpu::dump::Task *> task);
+  void DumpKernelOutput(const std::shared_ptr<HcclTaskInfo> &task_info, NotNull<aicpu::dump::Task *> task);
   void DumpKernelInput(const CNodePtr &kernel, NotNull<aicpu::dump::Task *> task);
   std::string StripUniqueId(const std::string node_name);
 

@@ -32,7 +32,7 @@
 #include "plugin/device/ascend/kernel/aicpu/aicpu_attr_to_input_registry.h"
 #include "plugin/device/ascend/kernel/aicpu/aicpu_input_to_attr_registry.h"
 #include "plugin/device/ascend/optimizer/ascend_helper.h"
-#include "backend/common/optimizer/helper.h"
+#include "include/backend/optimizer/helper.h"
 #include "include/common/debug/anf_ir_dump.h"
 #include "frontend/operator/ops.h"
 #include "utils/trace_base.h"
@@ -183,6 +183,7 @@ string GetPriorityMatchFormat(const CNodePtr &cnode) {
   bool is_init = false;
   bool need_change_nd = false;
   bool is_5d_input = false;
+  bool is_dyn_rank = common::AnfAlgo::IsDynamicRankNode(cnode);
   size_t input_num = common::AnfAlgo::GetInputTensorNum(cnode);
   for (size_t index = 0; index < input_num; ++index) {
     auto pre_output_format = AnfAlgo::GetPrevNodeOutputFormat(cnode, index);
@@ -194,7 +195,11 @@ string GetPriorityMatchFormat(const CNodePtr &cnode) {
     if (priority_matched_format != pre_output_format && pre_output_format != kOpFormat_DEFAULT) {
       priority_matched_format = kOpFormat_DEFAULT;
     }
-    auto input_shape_size = common::AnfAlgo::GetPrevNodeOutputInferShape(cnode, index).size();
+    const auto &prev_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(cnode, index);
+    if (IsDynamicRank(prev_shape)) {
+      is_dyn_rank = true;
+    }
+    auto input_shape_size = prev_shape.size();
     if (input_shape_size == k5dSize) {
       is_5d_input = true;
     }
@@ -205,6 +210,9 @@ string GetPriorityMatchFormat(const CNodePtr &cnode) {
   }
   if (is_5d_input && priority_matched_format != kOpFormat_FRAC_NZ) {
     priority_matched_format = kOpFormat_NDC1HWC0;
+  }
+  if (is_dyn_rank) {
+    priority_matched_format = kOpFormat_ND;
   }
   common::AnfAlgo::SetNodeAttr(kPriChoosenFormat, MakeValue(priority_matched_format), cnode);
   return priority_matched_format;
@@ -1141,27 +1149,13 @@ void SetDynamicInputSizeAttrBeforeKernelSelect(const CNodePtr &cnode) {
     return;
   }
   std::vector<int64_t> dyn_input_sizes;
-  std::vector<ValuePtr> inputs_structural;
   size_t input_num = cnode->inputs().size() - 1;
-  bool is_dyn_input = false;
   for (size_t i = 0; i < input_num; ++i) {
     auto input_node = common::AnfAlgo::GetInputNode(cnode, i);
-    // Ascend using abstract to charge the node input if is dynamic input.
-    // GPU CPU using the KernelObjectType to charge the node input if is dynamic input.
-    if (common::AnfAlgo::IsTupleOutput(input_node)) {
-      auto [input_structural, input_size, dyn_input] = kernel::CalOutputTupleSize(input_node);
-      is_dyn_input |= dyn_input;
-      dyn_input_sizes.push_back(input_size);
-      (void)inputs_structural.emplace_back(input_structural);
-    } else {
-      is_dyn_input |= false;
-      dyn_input_sizes.push_back(-1);
-      (void)inputs_structural.emplace_back(MakeValue<int64_t>(-1));
-    }
+    dyn_input_sizes.emplace_back(kernel::CalOutputTupleSize(input_node));
   }
-  if (is_dyn_input) {
+  if (std::any_of(dyn_input_sizes.begin(), dyn_input_sizes.end(), [](int64_t s) { return s >= 0; })) {
     common::AnfAlgo::SetNodeAttr(kAttrDynInputSizes, MakeValue(dyn_input_sizes), cnode);
-    common::AnfAlgo::SetNodeAttr(kAttrTupleInputStructural, std::make_shared<ValueTuple>(inputs_structural), cnode);
   }
 }
 
@@ -1183,7 +1177,6 @@ void RefreshDynamicInputSizeAttr(const CNodePtr &cnode) {
     common::AnfAlgo::SetNodeAttr(kAttrDynInputSizes, MakeValue(dyn_input_sizes), cnode);
   } else {
     common::AnfAlgo::EraseNodeAttr(kAttrDynInputSizes, cnode);
-    common::AnfAlgo::EraseNodeAttr(kAttrTupleInputStructural, cnode);
   }
 }
 
@@ -1378,18 +1371,21 @@ void SelectKernelInfoAfterKernelSelect(const std::vector<CNodePtr> &nodes) {
 void HandleKernelSelectFailure(const KernelGraphPtr &graph, const CNodePtr &node,
                                const std::pair<std::string, ExceptionType> &failure_info) {
   // The Pynative_mode and task_sink does not support the backoff ability.
-  if (!AnfAlgo::IsEnableKernelSelectBackoff() || (graph == nullptr) || graph->is_from_single_op() ||
-      graph->is_graph_run_mode()) {
-    MS_EXCEPTION(failure_info.second)
-      << failure_info.first
-      << "\n You can try to set env GRAPH_OP_RUN to 1 to enable back off this operator to CPU platform in graph mode.";
+  if (!AnfAlgo::IsEnableKernelSelectBackoff() || graph == nullptr || graph->is_from_single_op()) {
+    MS_EXCEPTION(failure_info.second) << failure_info.first;
   }
+
+  if (graph->is_graph_run_mode()) {
+    MS_EXCEPTION(failure_info.second) << failure_info.first
+                                      << "\nThe operator is not supported in task sink mode. You can try to export "
+                                         "environment variable GRAPH_OP_RUN to 1 to execute this operator.";
+  }
+
   MS_LOG(INFO) << "Try to use backoff CPU kernel, node:" << node->fullname_with_scope();
   // Erease  kAttrDynInputSizes before cpu kernel select, since cpu may expand it according to kAttrDynInputSizes
   // and make wrong choose, for example, the TupleToTensor op
   if (common::AnfAlgo::HasNodeAttr(kAttrDynInputSizes, node)) {
     common::AnfAlgo::EraseNodeAttr(kAttrDynInputSizes, node);
-    common::AnfAlgo::EraseNodeAttr(kAttrTupleInputStructural, node);
   }
   auto [cpu_msg, cpu_etype] = device::cpu::SetKernelInfoWithMsg(node);
   if (cpu_msg.empty()) {

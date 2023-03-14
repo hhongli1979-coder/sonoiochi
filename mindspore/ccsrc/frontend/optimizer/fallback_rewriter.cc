@@ -205,14 +205,14 @@ class BaseRewriter : protected SimpleRewriter {
 };
 
 // ===========================================================================
-// SimplifyDataStructuresRewriter convert ObjectClass, Dictionary to Tuple.
+// BeforeOptARewriter convert ObjectClass, Dictionary to Tuple.
 // ===========================================================================
-class SimplifyDataStructuresRewriter : public BaseRewriter {
+class BeforeOptARewriter : public BaseRewriter {
  public:
-  using ThisClass = SimplifyDataStructuresRewriter;
-  SimplifyDataStructuresRewriter(const FuncGraphPtr &root_graph, const FuncGraphManagerPtr &manager)
+  using ThisClass = BeforeOptARewriter;
+  BeforeOptARewriter(const FuncGraphPtr &root_graph, const FuncGraphManagerPtr &manager)
       : BaseRewriter(root_graph, manager), is_dict_output_{HasDictOutput()} {}
-  ~SimplifyDataStructuresRewriter() override = default;
+  ~BeforeOptARewriter() override = default;
 
   bool Execute() override {
     bool changed = Run();
@@ -603,73 +603,35 @@ class SimplifyDataStructuresRewriter : public BaseRewriter {
 };
 
 // ==================================================================
-// CleanAfterOptARewriter converts List, Sparse, RowTensor to Tuple.
+// AfterOptARewriter converts List, Sparse, RowTensor to Tuple.
 // ==================================================================
-class CleanAfterOptARewriter : public BaseRewriter {
+class AfterOptARewriter : public BaseRewriter {
  public:
-  using ThisClass = CleanAfterOptARewriter;
-  CleanAfterOptARewriter(const FuncGraphPtr &root_graph, const FuncGraphManagerPtr &manager)
+  using ThisClass = AfterOptARewriter;
+  AfterOptARewriter(const FuncGraphPtr &root_graph, const FuncGraphManagerPtr &manager)
       : BaseRewriter(root_graph, manager) {}
-  ~CleanAfterOptARewriter() override = default;
+  ~AfterOptARewriter() override = default;
+
+  void UpdateAbstracts() {
+    const auto &nodes = manager_->all_nodes();
+    for (const auto &node : nodes) {
+      const auto &abs = node->abstract();
+      if (abs == nullptr) {
+        continue;
+      }
+      // Set flag for convert AbstractNone(PyExecute) to AbstractTensor in next renormalize.
+      if (IsPrimitiveCNode(node, prim::kPrimPyExecute) && abs->isa<abstract::AbstractNone>()) {
+        constexpr auto data_type = "__py_execute_no_return_type__";
+        if (node->has_user_data(data_type)) {
+          auto type = std::make_shared<TypeAnything>();
+          node->set_user_data<Type>(data_type, type);
+          set_need_renormalized(true);
+        }
+      }
+    }
+  }
 
  protected:
-  // From:
-  //   MakeList(arg1, arg2, ...)
-  // To:
-  //   MakeTuple(arg1, arg2, ...)
-  AnfNodePtr ConvertMakeListToMakeTuple(const CNodePtr &node) {
-    MS_EXCEPTION_IF_NULL(node);
-    MS_EXCEPTION_IF_NULL(node->func_graph());
-
-    std::vector<AnfNodePtr> inputs;
-    inputs.reserve(node->size());
-    (void)inputs.emplace_back(NewValueNode(prim::kPrimMakeTuple));
-    // Inputs of node should be [make_list, item1, item2, ...], so offset by 1 to get items;
-    (void)inputs.insert(inputs.cend(), node->inputs().cbegin() + 1, node->inputs().cend());
-    return node->func_graph()->NewCNode(std::move(inputs));
-  }
-
-  // From:
-  //   list_getitem(list, key)
-  // To:
-  //   TupleGetItem(list, key)
-  AnfNodePtr ConvertListGetItemToTupleGetItem(const CNodePtr &node) {
-    MS_EXCEPTION_IF_NULL(node);
-    MS_EXCEPTION_IF_NULL(node->func_graph());
-
-    // Inputs should be [list_getitem, list, item]
-    constexpr size_t expect_input_size = 3;
-    CheckInputsSize(node, expect_input_size);
-    constexpr size_t data_index = 1;
-    constexpr size_t cons_index = 2;
-    const auto &inputs = node->inputs();
-    auto &data = inputs[data_index];
-    auto &key = inputs[cons_index];
-    return node->func_graph()->NewCNode({NewValueNode(prim::kPrimTupleGetItem), data, key});
-  }
-
-  // From:
-  //   ListSetItem(list, index, item)
-  // To:
-  //   TupleSetItem(list, index, item)
-  AnfNodePtr ConvertListSetItemToTupleSetItem(const CNodePtr &node) {
-    MS_EXCEPTION_IF_NULL(node);
-    MS_EXCEPTION_IF_NULL(node->func_graph());
-
-    // Inputs should be [list_setitem, list, index, item]
-    const size_t expect_inputs_size = 4;
-    CheckInputsSize(node, expect_inputs_size);
-
-    const size_t data_index = 1;
-    const size_t cons_index = 2;
-    const size_t value_index = 3;
-    const auto &inputs = node->inputs();
-    auto &data = inputs[data_index];
-    auto &key = inputs[cons_index];
-    auto &value = inputs[value_index];
-    return node->func_graph()->NewCNode({NewValueNode(prim::kPrimTupleSetItem), data, key, value});
-  }
-
   // From:
   //   MakeSparseTensor(indices, values, dense_shape)
   // To:
@@ -922,9 +884,6 @@ class CleanAfterOptARewriter : public BaseRewriter {
   using Converter = AnfNodePtr (ThisClass::*)(const CNodePtr &);
   using ConverterMap = mindspore::HashMap<PrimitivePtr, Converter, PrimitiveHasher, PrimitiveEqual>;
   static inline const ConverterMap converters_{
-    {prim::kPrimMakeList, &ThisClass::ConvertMakeListToMakeTuple},
-    {prim::kPrimListGetItem, &ThisClass::ConvertListGetItemToTupleGetItem},
-    {prim::kPrimListSetItem, &ThisClass::ConvertListSetItemToTupleSetItem},
     // SparseProcess: 1.MakeSparse->MakeTuple 2.SparseGetAttr->TupleGetItem
     {prim::kPrimMakeRowTensor, &ThisClass::ConvertMakeSparseToMakeTuple},
     {prim::kPrimRowTensorGetIndices, &ThisClass::ConvertSparseGetAttrToTupleGetItem},
@@ -957,6 +916,13 @@ class CleanAfterOptARewriter : public BaseRewriter {
     AnfNodePtr none_execute_node =
       func_graph->NewCNodeInOrder({NewValueNode(prim::kPrimPyExecute), script_node, none_tuple_node, none_tuple_node});
     MS_LOG(DEBUG) << "none_execute_node:" << none_execute_node->DebugString();
+
+    // Keep AbstractNone for PyExecute, because the control flow join problem.
+    auto none_type = std::make_shared<TypeNone>();
+    none_execute_node->set_user_data<Type>("__py_execute_no_return_type__", none_type);
+    AbstractBasePtr res = std::make_shared<abstract::AbstractNone>();
+    res->set_value(kAnyValue);
+    none_execute_node->set_abstract(res);
     return none_execute_node;
   }
 
@@ -994,45 +960,60 @@ class CleanAfterOptARewriter : public BaseRewriter {
     return (this->*(iter->second))(cnode);
   }
 
-  static ValuePtr ConvertValueSequenceToValueTuple(const ValuePtr &value, size_t depth, bool *need_convert) {
-    MS_EXCEPTION_IF_NULL(need_convert);
+  AnfNodePtr ValueListConvertPyExecute(const ValuePtr &value, const FuncGraphPtr &func_graph) {
     MS_EXCEPTION_IF_NULL(value);
-    if (depth > kMaxSeqRecursiveDepth) {
-      MS_LOG(EXCEPTION) << "List nesting is not allowed more than " << kMaxSeqRecursiveDepth << " levels.";
-    }
+    MS_EXCEPTION_IF_NULL(func_graph);
+    auto value_list = value->cast<ValueListPtr>();
+    MS_EXCEPTION_IF_NULL(value_list);
+    auto values = value_list->value();
 
-    if (value->isa<ValueSequence>()) {
-      std::vector<ValuePtr> elements;
-      auto value_seq = value->cast<ValueSequencePtr>();
-      (void)std::transform(value_seq->value().begin(), value_seq->value().end(), std::back_inserter(elements),
-                           [&](const ValuePtr &value) -> ValuePtr {
-                             bool is_convert = false;
-                             auto convert_value = ConvertValueSequenceToValueTuple(value, depth + 1, &is_convert);
-                             *need_convert |= is_convert;
-                             return convert_value;
-                           });
-      *need_convert |= value->isa<ValueList>();
-      if (*need_convert) {
-        return std::make_shared<ValueTuple>(elements);
-      }
+    // Script and local parameters keys
+    constexpr auto internal_element_str_prefix = "__internal_list_element_";
+    std::stringstream script_buffer;
+    script_buffer << "list((";
+    std::vector<AnfNodePtr> key_value_names_list{NewValueNode(prim::kPrimMakeTuple)};
+    for (size_t i = 0; i < values.size(); ++i) {
+      std::string element_name_str = internal_element_str_prefix + std::to_string(i) + "__";
+      script_buffer << element_name_str << ", ";
+      const auto element_name = std::make_shared<StringImm>(element_name_str);
+      (void)key_value_names_list.emplace_back(NewValueNode(element_name));
     }
+    script_buffer << "))";
+    const std::string &script = script_buffer.str();
+    const auto script_str = std::make_shared<StringImm>(script);
+    const auto key_value_name_tuple = func_graph->NewCNode(key_value_names_list);
 
-    return value;
+    // Pack the local parameters values, not support list, tuple, or dict.
+    std::vector<AnfNodePtr> key_value_list{NewValueNode(prim::kPrimMakeTuple)};
+    for (auto element : values) {
+      auto converted_element = ProcessValueSequence(element);
+      (void)key_value_list.emplace_back(converted_element);
+    }
+    const auto key_value_tuple = func_graph->NewCNode(key_value_list);
+
+    // Build the new dict node.
+    const auto list_value_node = func_graph->NewCNodeInOrder(
+      {NewValueNode(prim::kPrimPyExecute), NewValueNode(script_str), key_value_name_tuple, key_value_tuple});
+    MS_LOG(DEBUG) << "List value node convert to PyExecute node: " << list_value_node->DebugString();
+    return list_value_node;
   }
 
   AnfNodePtr ProcessValueSequence(const ValuePtr &value) {
     MS_EXCEPTION_IF_NULL(value);
-    if (value->isa<ValueSequence>()) {
-      auto value_seq = value->cast<ValueSequencePtr>();
+    if (value->isa<ValueTuple>()) {
+      auto value_seq = value->cast<ValueTuplePtr>();
       MS_EXCEPTION_IF_NULL(value_seq);
       auto values = value_seq->value();
-      std::vector<AnfNodePtr> value_seq_inputs{NewValueNode(prim::kPrimMakeTuple)};
+      std::vector<AnfNodePtr> value_seq_inputs;
+      (void)value_seq_inputs.emplace_back(NewValueNode(prim::kPrimMakeTuple));
       for (auto inner_value : values) {
         auto inner_value_seq = ProcessValueSequence(inner_value);
         (void)value_seq_inputs.emplace_back(inner_value_seq);
       }
       auto iter_value = root_graph_->NewCNode(value_seq_inputs);
       return iter_value;
+    } else if (value->isa<ValueList>()) {
+      return ValueListConvertPyExecute(value, root_graph_);
     }
     if (value->isa<None>()) {
       return NoneConvertPyExecute(root_graph_);
@@ -1091,59 +1072,13 @@ class CleanAfterOptARewriter : public BaseRewriter {
         return ConvertInterpretedObjectValue(value_node, value->cast<parse::InterpretedObjectPtr>());
       }
     }
-    bool need_convert = false;
-    auto convert_value = ConvertValueSequenceToValueTuple(value, 0, &need_convert);
-    if (need_convert) {
-      return std::make_shared<ValueNode>(convert_value);
-    }
     return nullptr;
   }
 
-  // AbstractSequence, AbstractRowTensor --> AbstractTuple.
+  // AbstractRowTensor --> AbstractTuple.
   static AbstractBasePtr ConvertToAbstractTuple(const AbstractBasePtr &abs, size_t depth) {
     if (depth > kMaxSeqRecursiveDepth) {
       MS_LOG(EXCEPTION) << "List or Dict nesting is not allowed more than " << kMaxSeqRecursiveDepth << " levels.";
-    }
-    // AbstractList --> AbstractTuple.
-    auto abs_seq = abs->cast<AbstractSequencePtr>();
-    if (abs_seq != nullptr) {
-      // Dynamic length sequence do not convert.
-      if (abs_seq->dynamic_len() && abs_seq->isa<AbstractList>()) {
-        auto converted_abs_tuple = std::make_shared<AbstractTuple>(abs_seq->elements(), abs_seq->sequence_nodes());
-        converted_abs_tuple->set_dynamic_len(true);
-        converted_abs_tuple->set_dynamic_len_element_abs(abs_seq->dynamic_len_element_abs());
-        return converted_abs_tuple;
-      }
-      const auto &seq_elements = abs_seq->elements();
-      // First we check if elements should be converted,
-      // changed_elements maps old element to new element.
-      mindspore::HashMap<AbstractBasePtr, AbstractBasePtr> changed_elements;
-      for (const auto &element : seq_elements) {
-        auto new_element = ConvertToAbstractTuple(element, depth + 1);
-        if (new_element != nullptr) {
-          (void)changed_elements.emplace(element, new_element);
-        }
-      }
-      if (changed_elements.empty()) {
-        if (abs->isa<AbstractTuple>()) {
-          // If no elements changed and it is an AbstractTuple, do not convert.
-          return nullptr;
-        }
-        // If no elements changed but it is not an AbstractTuple, convert it by copy elements.
-        return std::make_shared<AbstractTuple>(seq_elements);
-      }
-      // Always make new AbstractTuple when elements changed.
-      std::vector<AbstractBasePtr> elements;
-      elements.reserve(seq_elements.size());
-      for (const auto &element : seq_elements) {
-        auto iter = changed_elements.find(element);
-        if (iter != changed_elements.end()) {
-          (void)elements.emplace_back(iter->second);
-        } else {
-          (void)elements.emplace_back(element);
-        }
-      }
-      return std::make_shared<AbstractTuple>(std::move(elements));
     }
     // AbstractRowTensor --> AbstractTuple.
     auto abs_row_tensor = abs->cast<std::shared_ptr<AbstractRowTensor>>();
@@ -1162,23 +1097,84 @@ class CleanAfterOptARewriter : public BaseRewriter {
 };
 }  // namespace
 
-bool SimplifyDataStructures(const FuncGraphPtr &root, const FuncGraphManagerPtr &manager) {
+bool RewriterBeforeOptA(const FuncGraphPtr &root, const FuncGraphManagerPtr &manager) {
   MS_EXCEPTION_IF_NULL(manager);
   manager->AddFuncGraph(root);
-  SimplifyDataStructuresRewriter rewriter(root, manager);
+  BeforeOptARewriter rewriter(root, manager);
   return rewriter.Execute();
 }
 
-bool CleanAfterOptA(const FuncGraphPtr &root, const pipeline::ResourcePtr &resource) {
+bool RewriterAfterOptA(const FuncGraphPtr &root, const pipeline::ResourcePtr &resource) {
   MS_EXCEPTION_IF_NULL(root);
   MS_EXCEPTION_IF_NULL(resource);
   auto manager = resource->manager();
   MS_EXCEPTION_IF_NULL(manager);
   manager->AddFuncGraph(root);
-  CleanAfterOptARewriter rewriter(root, manager);
+  AfterOptARewriter rewriter(root, manager);
   bool change = rewriter.Execute();
   // Renormalize for new PyExecute node.
+  rewriter.UpdateAbstracts();
   if (rewriter.need_renormalized()) {
+    abstract::AbstractBasePtrList new_args_spec;
+    std::transform(root->parameters().begin(), root->parameters().end(), std::back_inserter(new_args_spec),
+                   [](const AnfNodePtr &param) -> AbstractBasePtr { return param->abstract(); });
+    (void)pipeline::Renormalize(resource, root, new_args_spec);
+  }
+  return change;
+}
+
+static inline bool OrderPyExecuteCNode(const FuncGraphPtr &graph, const FuncGraphManagerPtr &manager) {
+  MS_EXCEPTION_IF_NULL(graph);
+  AnfNodePtr return_node = graph->get_return();
+  MS_EXCEPTION_IF_NULL(return_node);
+  std::vector<AnfNodePtr> all_nodes = TopoSort(return_node);
+  CNodePtr former_node = nullptr;
+  CNodePtr latter_node = nullptr;
+  bool change = false;
+  for (auto &node : all_nodes) {
+    MS_EXCEPTION_IF_NULL(node);
+    if (!IsPrimitiveCNode(node, prim::kPrimPyExecute)) {
+      continue;
+    }
+    if (former_node == nullptr) {
+      former_node = dyn_cast<CNode>(node);
+      continue;
+    } else {
+      latter_node = dyn_cast<CNode>(node);
+    }
+    MS_EXCEPTION_IF_NULL(former_node);
+    MS_EXCEPTION_IF_NULL(latter_node);
+
+    // Make former node as latter node's input.
+    auto tr = manager->Transact();
+    int latest_index = latter_node->size() - 1;
+    const auto &last_input_abs = latter_node->input(latest_index)->abstract();
+    if (last_input_abs != nullptr && last_input_abs->isa<abstract::AbstractMonad>()) {  // Should be IO monad.
+      const auto &monad_node = latter_node->input(latest_index);
+      tr.SetEdge(latter_node, latest_index, former_node);
+      tr.AddEdge(latter_node, monad_node);
+    } else {
+      tr.AddEdge(latter_node, former_node);
+    }
+    tr.Commit();
+
+    former_node = latter_node;
+    change = true;
+  }
+  return change;
+}
+
+bool OrderPyExecuteAfterRewriter(const FuncGraphPtr &root, const pipeline::ResourcePtr &resource) {
+  auto manager = resource->manager();
+  auto func_graphs_used_total = root->func_graphs_used_total();
+  bool change = false;
+  if (!func_graphs_used_total.empty()) {
+    change =
+      std::all_of(func_graphs_used_total.cbegin(), func_graphs_used_total.cend(),
+                  [&manager](const FuncGraphPtr &func_graph) { return OrderPyExecuteCNode(func_graph, manager); });
+  }
+  change |= OrderPyExecuteCNode(root, manager);
+  if (change) {
     abstract::AbstractBasePtrList new_args_spec;
     std::transform(root->parameters().begin(), root->parameters().end(), std::back_inserter(new_args_spec),
                    [](const AnfNodePtr &param) -> AbstractBasePtr { return param->abstract(); });

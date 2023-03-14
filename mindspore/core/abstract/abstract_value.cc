@@ -669,7 +669,8 @@ bool AbstractSequence::PurifyElements() {
 }
 
 void AbstractSequence::CheckAndConvertToDynamicLenSequence() {
-  const size_t input_len = size();
+  // Can not use size() since it will raise error when sequence is already dynamic length.
+  const size_t input_len = elements_.size();
   if (input_len > 1) {
     auto first_element = elements()[0];
     MS_EXCEPTION_IF_NULL(first_element);
@@ -683,7 +684,7 @@ void AbstractSequence::CheckAndConvertToDynamicLenSequence() {
       if (first_element_type_id != cur_element_type_id) {
         MS_EXCEPTION(ValueError) << "In graph mode, the element type of dynamic length array must be the same."
                                  << "The element type do not match, can not convert to dynamic length sequence. "
-                                 << "The first element type is: " << TypeIdToString(first_element_type_id) << "The "
+                                 << "The 0th element type is: " << TypeIdToString(first_element_type_id) << ". The "
                                  << i << "th element type is: " << TypeIdToString(cur_element_type_id);
       }
       auto cur_element_shape = cur_element->BuildShape();
@@ -691,7 +692,7 @@ void AbstractSequence::CheckAndConvertToDynamicLenSequence() {
       if (*first_element_shape != *cur_element_shape) {
         MS_EXCEPTION(ValueError) << "In graph mode, the element shape of dynamic length array must be the same."
                                  << "The element shape do not match, can not convert to dynamic length sequence. "
-                                 << "The first element shape is: " << first_element_shape->ToString() << "The " << i
+                                 << "The 0th element shape is: " << first_element_shape->ToString() << ". The " << i
                                  << "th element shape is: " << cur_element_shape->ToString();
       }
     }
@@ -1552,6 +1553,14 @@ std::string AbstractNone::ToString() const {
   std::ostringstream buffer;
   buffer << type_name() << "(Value: None)";
   return buffer.str();
+}
+
+AbstractBasePtr AbstractNone::Join(const AbstractBasePtr &other) {
+  MS_EXCEPTION_IF_NULL(other);
+  if (!other->isa<AbstractNone>()) {
+    AbstractTypeJoinLogging(shared_from_base<AbstractBase>(), other);
+  }
+  return shared_from_base<AbstractNone>();
 }
 
 ValuePtr AbstractNone::RealBuildValue() const { return kNone; }

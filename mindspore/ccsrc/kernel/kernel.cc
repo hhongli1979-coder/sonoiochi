@@ -20,7 +20,7 @@
 #include <algorithm>
 #include <iterator>
 #include <numeric>
-#include "backend/common/session/anf_runtime_algorithm.h"
+#include "include/backend/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 #include "kernel/common_utils.h"
 using AnfAlgo = mindspore::session::AnfRuntimeAlgorithm;
@@ -212,6 +212,11 @@ std::vector<TypeId> KernelTensor::GetListOrTupleDtype() const {
   } else if (type_ptr->isa<Tuple>()) {
     auto tuple_ptr = type_ptr->cast<TuplePtr>();
     auto elements = tuple_ptr->elements();
+    (void)std::transform(elements.begin(), elements.end(), std::back_inserter(types),
+                         [](const TypePtr &t) { return t->type_id(); });
+  } else if (type_ptr->isa<List>()) {
+    auto list_ptr = type_ptr->cast<ListPtr>();
+    auto elements = list_ptr->elements();
     (void)std::transform(elements.begin(), elements.end(), std::back_inserter(types),
                          [](const TypePtr &t) { return t->type_id(); });
   } else {

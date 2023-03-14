@@ -72,6 +72,7 @@ constexpr auto kConcatOffset = "ConcatOffset";
 constexpr auto kConcatOffsetV1 = "ConcatOffsetV1";
 constexpr auto kRandomChoiceWithMask = "RandomChoiceWithMask";
 constexpr auto kGatherDGradV2 = "GatherDGradV2";
+constexpr auto kGenerateEodMask = "GenerateEodMask";
 constexpr auto kResizeNearestNeighborV2 = "ResizeNearestNeighborV2";
 constexpr auto kResizeNearestNeighborV2Grad = "ResizeNearestNeighborV2Grad";
 constexpr auto kUpdateCache = "UpdateCache";
@@ -87,6 +88,7 @@ constexpr auto kNonMaxSuppressionV3 = "NonMaxSuppressionV3";
 constexpr auto kMaskedSelect = "MaskedSelect";
 constexpr auto kMaskedSelectGrad = "MaskedSelectGrad";
 constexpr auto kDynamicStitch = "DynamicStitch";
+constexpr auto kSort = "Sort";
 constexpr auto kSearchSorted = "SearchSorted";
 constexpr auto kLinSpace = "LinSpace";
 constexpr auto kResizeBilinear = "ResizeBilinear";
@@ -105,6 +107,7 @@ constexpr auto kKLDivLoss = "KLDivLoss";
 constexpr auto kKLDivLossGrad = "KLDivLossGrad";
 constexpr auto kSampleDistortedBoundingBoxV2 = "SampleDistortedBoundingBoxV2";
 constexpr auto kSequenceAdd = "SequenceAdd";
+constexpr auto kSequenceAddN = "SequenceAddN";
 constexpr auto kSequenceAddOffset = "SequenceAddOffset";
 constexpr auto kSparseToDenseV2 = "SparseToDenseV2";
 constexpr auto kSparseSoftmaxCrossEntropyWithLogitsV2 = "SparseSoftmaxCrossEntropyWithLogitsV2";
@@ -125,8 +128,6 @@ constexpr auto kMaxPoolGradV1 = "MaxPoolGradV1";
 constexpr auto kAdaptiveMaxPool2DGrad = "AdaptiveMaxPool2DGrad";
 constexpr auto kAvgPoolV1 = "AvgPoolV1";
 constexpr auto kAvgPoolGradV1 = "AvgPoolGradV1";
-constexpr auto kAdaptiveAvgPool2DV1 = "AdaptiveAvgPool2DV1";
-constexpr auto kAdaptiveAvgPool2DGradV1 = "AdaptiveAvgPool2DGradV1";
 constexpr auto kAdaptiveAvgPool3D = "AdaptiveAvgPool3D";
 constexpr auto kAdaptiveAvgPool3DGrad = "AdaptiveAvgPool3DGrad";
 constexpr auto kUniqueConsecutive = "UniqueConsecutive";
@@ -208,12 +209,15 @@ constexpr auto kQuantDTypeCast = "QuantDTypeCast";
 constexpr auto kFSEDecode = "FSEDecode";
 constexpr auto kSparseSegmentSum = "SparseSegmentSum";
 constexpr auto kRealDiv = "RealDiv";
+constexpr auto kMaskedFill = "MaskedFill";
 constexpr auto kDeformableOffsets = "DeformableOffsets";
 constexpr auto kDeformableOffsetsGrad = "DeformableOffsetsGrad";
 
 const std::set<std::string> kCpuKernelOps{kIdentity,
+                                          kMaskedFill,
                                           kGather,
                                           kDynamicStitch,
+                                          kSort,
                                           kSearchSorted,
                                           kSparseSegmentSum,
                                           kResizeBilinear,
@@ -292,6 +296,7 @@ const std::set<std::string> kCpuKernelBaseOps{kDropoutGenMaskOpName,
                                               kGatherDGradV2,
                                               kConcatOffset,
                                               kSequenceAdd,
+                                              kSequenceAddN,
                                               kSequenceAddOffset,
                                               kSliceGrad,
                                               kRandomShuffle,
@@ -349,8 +354,6 @@ const std::map<std::string, std::string> kOpNameToAicpuOpNameMap{
   {kAvgPoolGradV1, "AvgPoolGrad"},
   {kAdaptiveMaxPool2DGrad, "AdaptiveMaxPool2dGrad"},
   {kConcatOffsetV1, "ConcatOffset"},
-  {kAdaptiveAvgPool2DV1, "AdaptiveAvgPool2d"},
-  {kAdaptiveAvgPool2DGradV1, "AdaptiveAvgPool2dGrad"},
   {kAdaptiveAvgPool3D, "AdaptiveAvgPool3d"},
   {kAdaptiveAvgPool3DGrad, "AdaptiveAvgPool3dGrad"},
   {kTensorScatterElements, "ScatterElements"},

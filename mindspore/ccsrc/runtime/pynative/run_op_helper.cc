@@ -21,8 +21,8 @@
 #include <memory>
 #include <algorithm>
 #include "utils/log_adapter.h"
-#include "backend/common/session/anf_runtime_algorithm.h"
-#include "backend/common/optimizer/dynamic_shape/dynamic_shape_helper.h"
+#include "include/backend/anf_runtime_algorithm.h"
+#include "include/backend/optimizer/helper.h"
 #include "include/common/utils/convert_utils.h"
 #include "runtime/device/ms_device_shape_transfer.h"
 #include "runtime/device/device_address_utils.h"
@@ -31,7 +31,7 @@
 #include "runtime/graph_scheduler/actor/actor_common.h"
 #include "kernel/common_utils.h"
 #ifndef ENABLE_SECURITY
-#include "profiler/device/profiling.h"
+#include "include/backend/debug/profiler/profiling.h"
 using mindspore::profiler::ProfilerManager;
 #endif
 
@@ -94,7 +94,7 @@ void SetDeviceAddress(const AnfNodePtr &input_node, const tensor::TensorPtr &inp
   if (tensor_address == nullptr) {
     input_tensor->set_device_address(node_address);
     input_tensor->set_sync_status(kNeedSyncHostToDeviceImmediately);
-    input_tensor->set_lazy_callback([]() { runtime::OpExecutor::GetInstance().Wait(); });
+    input_tensor->set_lazy_callback([]() { runtime::OpExecutor::GetInstance().WaitAll(); });
     node_address->set_from_persistent_mem(input_tensor->is_parameter());
     node_address->SetNodeIndex(input_node, 0);
   }
@@ -513,7 +513,7 @@ void InferNodeRealShape(const CNodePtr &kernel) {
   if (session::AnfRuntimeAlgorithm::GetKernelType(kernel) == KernelType::AKG_KERNEL) {
     MS_LOG(EXCEPTION) << "Akg kernel do not support dynamic shape: " << kernel->fullname_with_scope();
   }
-  opt::dynamic_shape::InferOp(kernel);
+  opt::InferOp(kernel);
 }
 
 void ResizeNodeInput(const CNodePtr &kernel) {

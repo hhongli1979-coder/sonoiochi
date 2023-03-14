@@ -885,16 +885,7 @@ class AdaptiveAvgPool2DGrad(Primitive):
     @prim_attr_register
     def __init__(self):
         """Initialize AdaptiveAvgPool2DGrad"""
-
-
-class AdaptiveAvgPool2DGradV1(Primitive):
-    """Gradients of the adaptive avg pool 2D V1 operation."""
-
-    @prim_attr_register
-    def __init__(self, orig_input_shape):
-        """Initialize AdaptiveAvgPool2DGradV1"""
-        self.init_prim_io_names(inputs=['input_grad'], outputs=['output_grad'])
-        self.add_prim_attr('orig_input_shape', self.orig_input_shape)
+        self.init_prim_io_names(inputs=['input_grad', 'orig_input_shape'], outputs=['output_grad'])
 
 
 class AdaptiveAvgPool3DGrad(Primitive):
@@ -1891,7 +1882,7 @@ class ResizeLinear1DGrad(Primitive):
 
     Args:
         coordinate_transformation_mode (string): Default is 'align_corners'. Describes how to transform the coordinate
-            in the resized tensor to the coordinate in the original tensor. Other optional: 'half_pixel', 'asymmetric'.
+            in the resized tensor to the coordinate in the original tensor. Other optional: 'half_pixel'.
     """
 
     @prim_attr_register
@@ -1901,7 +1892,7 @@ class ResizeLinear1DGrad(Primitive):
             inputs=['grads', 'input_x'], outputs=['y'])
         validator.check_value_type(
             "coordinate_transformation_mode", coordinate_transformation_mode, [str], self.name)
-        validator.check_string(coordinate_transformation_mode, ["align_corners", "half_pixel", "asymmetric"],
+        validator.check_string(coordinate_transformation_mode, ["align_corners", "half_pixel"],
                                "coordinate_transformation_mode", self.name)
 
 

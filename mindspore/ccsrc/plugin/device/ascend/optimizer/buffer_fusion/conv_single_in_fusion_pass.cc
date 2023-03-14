@@ -18,10 +18,10 @@
 #include <string>
 #include <vector>
 #include "utils/hash_set.h"
-#include "backend/common/session/anf_runtime_algorithm.h"
+#include "include/backend/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 #include "mindspore/core/ops/core_ops.h"
-#include "backend/common/optimizer/fusion_id_allocator.h"
+#include "plugin/device/ascend/optimizer/fusion_id_allocator.h"
 #include "plugin/device/ascend/hal/common/platform_info_util.h"
 
 namespace mindspore {

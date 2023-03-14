@@ -59,6 +59,7 @@ MindSpore中 `mindspore.ops` 接口与上一版本相比，新增、删除和支
     mindspore.ops.binary_cross_entropy_with_logits
     mindspore.ops.cosine_embedding_loss
     mindspore.ops.cross_entropy
+    mindspore.ops.ctc_loss
     mindspore.ops.gaussian_nll_loss
     mindspore.ops.hinge_embedding_loss
     mindspore.ops.huber_loss
@@ -266,6 +267,8 @@ MindSpore中 `mindspore.ops` 接口与上一版本相比，新增、删除和支
     mindspore.ops.nanquantile
     mindspore.ops.neg
     mindspore.ops.negative
+    mindspore.ops.nextafter
+    mindspore.ops.polar
     mindspore.ops.polygamma
     mindspore.ops.positive
     mindspore.ops.pow
@@ -319,6 +322,7 @@ Reduction函数
     mindspore.ops.argmin
     mindspore.ops.cummax
     mindspore.ops.cummin
+    mindspore.ops.cumprod
     mindspore.ops.cumsum
     mindspore.ops.fmax
     mindspore.ops.fmin
@@ -400,7 +404,6 @@ Reduction函数
     mindspore.ops.matrix_exp
     mindspore.ops.matrix_diag
     mindspore.ops.matrix_diag_part
-    mindspore.ops.matrix_power
     mindspore.ops.matrix_set_diag
     mindspore.ops.mm
     mindspore.ops.mv
@@ -583,7 +586,6 @@ Array操作
     mindspore.ops.vstack
     mindspore.ops.where
     mindspore.ops.cross
-    mindspore.ops.cumprod
     mindspore.ops.renorm
 
 类型转换
@@ -659,6 +661,9 @@ Parameter操作函数
 稀疏函数
 ----------------
 
+.. warning::
+    以下是实验性接口，后续可能删除或修改。
+
 .. mscnplatwarnautosummary::
     :toctree: ops
     :nosignatures:
@@ -670,6 +675,9 @@ Parameter操作函数
 
 COO函数
 ^^^^^^^^^^^^^^^^
+
+.. warning::
+    以下是实验性接口，后续可能删除或修改。
 
 .. mscnplatwarnautosummary::
     :toctree: ops
@@ -712,6 +720,9 @@ COO函数
 
 CSR函数
 ^^^^^^^^^^^^^^^^
+
+.. warning::
+    以下是实验性接口，后续可能删除或修改。
 
 .. mscnplatwarnautosummary::
     :toctree: ops

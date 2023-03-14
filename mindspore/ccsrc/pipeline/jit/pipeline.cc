@@ -72,13 +72,13 @@
 #include "include/common/utils/dynamic_obfuscation/registry_opaque_predicate.h"
 #include "mindspore/ccsrc/plugin/device/cpu/kernel/pyexecute/py_execute_cpu_kernel.h"
 #include "distributed/init.h"
-#include "profiler/device/profiling.h"
+#include "include/backend/debug/profiler/profiling.h"
 #include "kernel/akg/akg_kernel_build_manager.h"
 #include "kernel/graph_kernel_info.h"
 #include "include/backend/data_queue/data_queue_mgr.h"
 
 #ifndef ENABLE_SECURITY
-#include "debug/data_dump/dump_json_parser.h"
+#include "include/backend/debug/data_dump/dump_json_parser.h"
 #include "abstract/abstract_value.h"
 #endif
 #if defined(__linux__) && defined(WITH_BACKEND)
@@ -360,7 +360,7 @@ std::pair<py::object, bool> GetPyExecuteOutput(const AnfNodePtr &output, const B
     // Handle multiple input case.
     auto real_output_abs = real_output->abstract();
     MS_EXCEPTION_IF_NULL(real_output_abs);
-    if (real_output_abs->isa<AbstractTuple>() && ContainPyExecuteOutputData(real_output)) {
+    if (real_output_abs->isa<abstract::AbstractSequence>() && ContainPyExecuteOutputData(real_output)) {
       MS_LOG(DEBUG) << "Contains PyExecute output data.";
       if (!utils::isa<VectorRef>(value)) {
         MS_LOG(EXCEPTION) << "When the output is tuple, value should be vector ref.";
@@ -1869,7 +1869,6 @@ void MemoryRecycle() {
   trace::ClearTraceStack();
   pynative::autograd::ClearPyNativeAutoGradStaticRes();
   pynative::PyNativeExecutor::GetInstance()->ClearRes();
-  pynative::PyNativeExecutor::GetInstance()->WorkerJoin();
   ConfigManager::GetInstance().ResetConfig();
   ScopeManager::GetInstance().ClearScope();
   FuncGraphLoopBreaker::Inst().CleanMetaFuncGraphCache();
@@ -1879,6 +1878,7 @@ void MemoryRecycle() {
 void BindDeviceCtx() { device::DeviceContextManager::GetInstance().BindDeviceCtx(); }
 
 void ClearResPart1() {
+  pynative::PyNativeExecutor::GetInstance()->WorkerJoin();
   runtime::OpExecutor::GetInstance().WorkerJoin();
   // When the python process exits, the kernels on the device may not have finished executing.
   device::KernelRuntimeManager::Instance().WaitTaskFinishOnDevice();
@@ -2011,6 +2011,11 @@ void ClearSingleton() {
 
 void ClearResAtexit() {
   MS_LOG(INFO) << "Pipeline clear all resource";
+  try {
+    MsException::Instance().CheckException();
+  } catch (const std::exception &e) {
+    MS_LOG(ERROR) << "Check exception before process exit: " << e.what();
+  }
   ClearResPart1();
   ClearResPart2();
   ClearResPart3();

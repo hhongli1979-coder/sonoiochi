@@ -21,8 +21,8 @@
 #include "ir/anf.h"
 #include "utils/ms_utils.h"
 #include "utils/trace_base.h"
-#include "common/graph_kernel/graph_kernel_flags.h"
-#include "backend/common/session/anf_runtime_algorithm.h"
+#include "backend/common/graph_kernel/graph_kernel_flags.h"
+#include "include/backend/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 #include "plugin/factory/ms_factory.h"
 #include "runtime/device/kernel_runtime.h"
@@ -32,11 +32,11 @@
 #include "plugin/device/cpu/kernel/akg/akg_cpu_kernel_build.h"
 #endif
 #include "plugin/device/cpu/hal/device/kernel_select_cpu.h"
-#include "backend/common/optimizer/optimizer.h"
-#include "backend/common/optimizer/pass_manager.h"
+#include "include/backend/optimizer/optimizer.h"
+#include "include/backend/optimizer/pass_manager.h"
 #include "plugin/device/cpu/optimizer/insert_cast_cpu.h"
 #include "plugin/device/cpu/optimizer/insert_format_transform_op.h"
-#include "common/graph_kernel/adapter/graph_kernel_optimization.h"
+#include "backend/common/graph_kernel/adapter/graph_kernel_optimization.h"
 #include "backend/common/pass/replace_node_by_proxy.h"
 #include "backend/common/pass/erase_visit_attr.h"
 #include "include/common/debug/anf_ir_dump.h"
@@ -44,7 +44,7 @@
 #include "include/common/debug/dump_proto.h"
 #include "kernel/graph_kernel_info.h"
 #ifndef ENABLE_SECURITY
-#include "debug/data_dump/dump_json_parser.h"
+#include "include/backend/debug/data_dump/dump_json_parser.h"
 #endif
 #if defined(__linux__) && defined(WITH_BACKEND)
 #include "ps/util.h"

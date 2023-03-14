@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "backend/common/session/anf_runtime_algorithm.h"
+#include "include/backend/anf_runtime_algorithm.h"
 
 #include <memory>
 #include <algorithm>
@@ -27,9 +27,9 @@
 #include "include/common/utils/parallel_context.h"
 #include "include/common/utils/anfalgo.h"
 #include "include/common/debug/anf_dump_utils.h"
-#include "runtime/device/kernel_info.h"
-#include "runtime/device/device_address.h"
-#include "backend/common/optimizer/helper.h"
+#include "include/backend/kernel_info.h"
+#include "include/backend/device_address.h"
+#include "include/backend/optimizer/helper.h"
 #include "kernel/kernel.h"
 #include "kernel/kernel_build_info.h"
 #include "runtime/device/ms_device_shape_transfer.h"
@@ -139,7 +139,6 @@ tensor::TensorPtr GetForwardOutputTensor(const AnfNodePtr &node) {
   return nullptr;
 }
 
-#ifdef ENABLE_TUPLE_UNFOLD
 size_t GetOutputTensorNumByKernelInfo(const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
   MS_EXCEPTION_IF_NULL(node->kernel_info());
@@ -149,7 +148,27 @@ size_t GetOutputTensorNumByKernelInfo(const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(build_info);
   return build_info->GetAllOutputDeviceTypes().size();
 }
-#endif
+
+bool ContainScalarOut(const AbstractBasePtr &abs) {
+  // Check the output abstract of node whether is scalar.
+  if ((abs != nullptr) && (abs->isa<abstract::AbstractScalar>())) {
+    return true;
+  }
+  // Check the output abstracts of node whether have scalar.
+  if ((abs != nullptr) && (abs->isa<abstract::AbstractSequence>())) {
+    auto abs_seq = abs->cast_ptr<abstract::AbstractSequence>();
+    MS_EXCEPTION_IF_NULL(abs_seq);
+    if (abs_seq->dynamic_len()) {
+      const auto &element_abs = abs_seq->dynamic_len_element_abs();
+      return (element_abs == nullptr) || (element_abs->isa<abstract::AbstractScalar>());
+    }
+    const auto &elements = abs_seq->elements();
+    bool has_scalar_out = std::any_of(elements.begin(), elements.end(),
+                                      [](const AbstractBasePtr &element) { return ContainScalarOut(element); });
+    return has_scalar_out;
+  }
+  return false;
+}
 }  // namespace
 
 AnfNodePtr AnfRuntimeAlgorithm::MakeMonadValueNode(const KernelGraphPtr &kg) {
@@ -196,13 +215,12 @@ void AnfRuntimeAlgorithm::KeepOrder(const KernelGraphPtr &kg, const AnfNodePtr &
 }
 
 size_t AnfRuntimeAlgorithm::GetOutputTensorNum(const AnfNodePtr &node) {
-#ifdef ENABLE_TUPLE_UNFOLD
   MS_EXCEPTION_IF_NULL(node);
   size_t res;
   TypePtr type = node->Type();
   if (type == nullptr) {
     res = 0;
-  } else if (type->isa<Tuple>()) {
+  } else if (type->isa<Tuple>() || type->isa<List>()) {
     const auto &kernel_info = node->kernel_info();
     if (kernel_info == nullptr || (!kernel_info->has_build_info())) {
       return 1;
@@ -225,13 +243,9 @@ size_t AnfRuntimeAlgorithm::GetOutputTensorNum(const AnfNodePtr &node) {
     res = 1;
   }
   return res;
-#else
-  return AnfUtils::GetOutputTensorNum(node);
-#endif
 }
 
 size_t AnfRuntimeAlgorithm::GetOutputNumWithoutKernelInfo(const AnfNodePtr &node) {
-#ifdef ENABLE_TUPLE_UNFOLD
   MS_EXCEPTION_IF_NULL(node);
   const auto &kernel_info = node->kernel_info();
   if (kernel_info != nullptr) {
@@ -242,7 +256,7 @@ size_t AnfRuntimeAlgorithm::GetOutputNumWithoutKernelInfo(const AnfNodePtr &node
   TypePtr type = node->Type();
   if (type == nullptr) {
     res = 0;
-  } else if (type->isa<Tuple>()) {
+  } else if (type->isa<Tuple>() || type->isa<List>()) {
     res = 1;
   } else if (type->isa<TypeNone>()) {
     res = 0;
@@ -261,9 +275,6 @@ size_t AnfRuntimeAlgorithm::GetOutputNumWithoutKernelInfo(const AnfNodePtr &node
     res = 1;
   }
   return res;
-#else
-  return AnfUtils::GetOutputTensorNum(node);
-#endif
 }
 
 namespace {
@@ -561,7 +572,7 @@ std::vector<int64_t> AnfRuntimeAlgorithm::GetOutputDeviceShapeForTbeBuild(const 
   }
 
   // if format is default_format or NC1KHKWHWC0,device shape = original shape
-  if (trans::IsNeedPadding(format, infer_shape.size())) {
+  if (trans::IsNeedPadding(format, infer_shape)) {
     infer_shape = trans::PaddingShape(infer_shape, format, GetOutputReshapeType(node, output_idx), node);
   }
   auto dtype = GetOutputDeviceDataType(node, output_idx);
@@ -580,7 +591,7 @@ ShapeVector AnfRuntimeAlgorithm::GetOutputDeviceShape(const AnfNodePtr &node, si
   }
 
   // if format is default_format or NC1KHKWHWC0,device shape = original shape
-  if (trans::IsNeedPadding(format, infer_shape.size())) {
+  if (trans::IsNeedPadding(format, infer_shape)) {
     infer_shape = trans::PaddingShape(infer_shape, format, GetOutputReshapeType(node, output_idx), node);
   }
   auto dtype = GetOutputDeviceDataType(node, output_idx);
@@ -601,7 +612,7 @@ std::vector<int64_t> AnfRuntimeAlgorithm::GetInputDeviceShapeForTbeBuild(const A
   }
 
   // if format is default_format or NC1KHKWHWC0,device shape = original shape
-  if (trans::IsNeedPadding(format, infer_shape.size())) {
+  if (trans::IsNeedPadding(format, infer_shape)) {
     infer_shape = trans::PaddingShape(infer_shape, format, GetInputReshapeType(node, input_idx), node);
   }
   auto dtype = GetInputDeviceDataType(node, input_idx);
@@ -615,7 +626,7 @@ std::vector<int64_t> AnfRuntimeAlgorithm::GetInputDeviceShape(const AnfNodePtr &
     return infer_shape;
   }
   // if format is default_format or NC1KHKWHWC0,device shape = original shape
-  if (trans::IsNeedPadding(format, infer_shape.size())) {
+  if (trans::IsNeedPadding(format, infer_shape)) {
     infer_shape = trans::PaddingShape(infer_shape, format, GetInputReshapeType(node, input_idx), node);
   }
   auto dtype = GetInputDeviceDataType(node, input_idx);
@@ -1841,31 +1852,12 @@ bool AnfRuntimeAlgorithm::IsScalarConvertToTensor(const AnfNodePtr &input_node, 
     return false;
   }
 
-  bool need_converted = true;
   const auto &abs = node->abstract();
-  // Check the output abstract of node whether is scalar.
-  if ((abs != nullptr) && (abs->isa<abstract::AbstractScalar>())) {
-    need_converted = false;
-  }
-  // Check the output abstracts of node whether have scalar.
-  if ((abs != nullptr) && (abs->isa<abstract::AbstractSequence>())) {
-    auto abs_seq = abs->cast_ptr<abstract::AbstractSequence>();
-    MS_EXCEPTION_IF_NULL(abs_seq);
-    if (abs_seq->dynamic_len()) {
-      const auto &element_abs = abs_seq->dynamic_len_element_abs();
-      need_converted = (element_abs == nullptr) || (!element_abs->isa<abstract::AbstractScalar>());
-    } else {
-      const auto &elements = abs_seq->elements();
-      need_converted = !std::any_of(elements.begin(), elements.end(), [](const AbstractBasePtr &element) {
-        return (element != nullptr) && element->isa<abstract::AbstractScalar>();
-      });
-    }
-  }
-
-  if (!need_converted) {
+  if (ContainScalarOut(abs)) {
     MS_LOG(INFO) << "The input scalar value node:" << input_node->fullname_with_scope()
                  << " of cnode:" << node->fullname_with_scope() << " doesn't need convert to tensor.";
+    return false;
   }
-  return need_converted;
+  return true;
 }
 }  // namespace mindspore::session

@@ -18,10 +18,10 @@
 #include <memory>
 #include <string>
 #include <utility>
-#include "backend/common/session/anf_runtime_algorithm.h"
+#include "include/backend/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 #include "frontend/optimizer/opt.h"
-#include "backend/common/optimizer/helper.h"
+#include "include/backend/optimizer/helper.h"
 #include "common/util/platform_info.h"
 
 namespace mindspore {

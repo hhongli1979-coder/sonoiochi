@@ -10,7 +10,7 @@ set(TOOLS_DIR ${CMAKE_CURRENT_SOURCE_DIR}/..)
 
 set(CCSRC_SRC
         ${CCSRC_DIR}/backend/common/optimizer/pattern_engine.cc
-        ${CCSRC_DIR}/backend/common/optimizer/visit.cc
+        ${CCSRC_DIR}/backend/common/optimizer/visitor.cc
         ${CCSRC_DIR}/backend/common/optimizer/graph_optimizer.cc
         ${CCSRC_DIR}/backend/operator/ops_backend_infer_function.cc
         ${CCSRC_DIR}/kernel/kernel_factory.cc
@@ -57,11 +57,11 @@ if(MSLITE_ENABLE_GRAPH_KERNEL)
     file(GLOB_RECURSE GRAPH_KERNEL_SRC
             ${TOOLS_DIR}/graph_kernel/common/*.cc
             ${TOOLS_DIR}/graph_kernel/converter/*.cc
-            ${CCSRC_DIR}/common/graph_kernel/core/*.cc
-            ${CCSRC_DIR}/common/graph_kernel/expanders/*.cc
-            ${CCSRC_DIR}/common/graph_kernel/model/*.cc
-            ${CCSRC_DIR}/common/graph_kernel/split_model/*.cc
-            ${CCSRC_DIR}/common/graph_kernel/graph_kernel_flags.cc
+            ${CCSRC_DIR}/backend/common/graph_kernel/core/*.cc
+            ${CCSRC_DIR}/backend/common/graph_kernel/expanders/*.cc
+            ${CCSRC_DIR}/backend/common/graph_kernel/model/*.cc
+            ${CCSRC_DIR}/backend/common/graph_kernel/split_model/*.cc
+            ${CCSRC_DIR}/backend/common/graph_kernel/graph_kernel_flags.cc
             ${CCSRC_DIR}/kernel/akg/akg_kernel_json_generator.cc
             )
     set(CCSRC_SRC
@@ -139,7 +139,7 @@ add_subdirectory(micro/coder)
 add_subdirectory(${CORE_DIR} mindspore_core)
 
 if(MSLITE_ENABLE_ACL)
-    include_directories(${TOP_DIR}/graphengine/inc/external)
+    include_directories(${TOP_DIR}/graphengine/910/inc/external)
     set(MODE_ASCEND_ACL ON)
     include(${TOP_DIR}/cmake/dependency_graphengine.cmake)
     add_subdirectory(adapter/acl)
@@ -163,16 +163,15 @@ if(MSLITE_ENABLE_PARALLEL_INFERENCE)
             )
 endif()
 
-file(GLOB RUNTIME_PASS_SRCS
-        ${SRC_DIR}/litert/pass/*.cc)
-
 if(MSLITE_ENABLE_RUNTIME_PASS)
         file(GLOB KERNEL_ONLINE_FUSION_SRC ${SRC_DIR}/litert/pass/online_fusion/*.cc)
 endif()
 
+file(GLOB FORMAT_PASS_SRCS ${SRC_DIR}/litert/pass/format_pass/*.cc)
+
 set(LITE_SRC ${API_SRC}
         ${CXX_API_SRCS}
-        ${RUNTIME_PASS_SRCS}
+        ${FORMAT_PASS_SRCS}
         ${SRC_DIR}/common/ops/ops_def.cc
         ${SRC_DIR}/common/ops/ops_utils.cc
         ${SRC_DIR}/common/ops/anf_utils.cc

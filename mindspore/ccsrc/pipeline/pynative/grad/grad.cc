@@ -23,12 +23,13 @@
 #include "ir/func_graph_cloner.h"
 #include "pipeline/jit/parse/data_converter.h"
 #include "pipeline/jit/debug/trace.h"
-#include "backend/common/optimizer/helper.h"
+#include "include/backend/optimizer/helper.h"
 #include "include/common/utils/convert_utils_py.h"
 #include "frontend/optimizer/ad/grad.h"
 #include "frontend/optimizer/expander.h"
 #include "pipeline/jit/pass.h"
 #include "pipeline/pynative/grad/bprop_expander/bprop.h"
+#include "pybind_api/gil_scoped_long_running.h"
 
 namespace mindspore {
 namespace pynative {
@@ -678,6 +679,11 @@ void GradExecutor::EndGraphInner(const py::object &obj, const py::object &out, c
   }
   const auto input_args_info = input_args_info_stack_.top();
   MS_EXCEPTION_IF_NULL(input_args_info);
+
+  if (input_args_info->cell_id == top_cell()->cell_id()) {
+    forward()->WaitForwardTask();
+  }
+
   UpdateInputArgsInfo(input_args_info, obj, out, args);
   PopInputArgsInfoStack();
 
@@ -760,6 +766,8 @@ void GradExecutor::DoGradForCustomBprop(const InputArgsInfoPtr &input_args_info,
   if (!input_args_info->has_custom_bprop || input_args_info->custom_bprop_cell_count != 0) {
     return;
   }
+  // There are tasks to DoOpGrad in another thread.
+  forward()->WaitForwardTask();
   MS_LOG(DEBUG) << "Do grad for custom bprop";
   MS_EXCEPTION_IF_NULL(input_args_info->custom_bprop_prim);
   auto op_run_info = std::make_shared<FrontendOpRunInfo>();
@@ -905,6 +913,7 @@ TopCellInfoPtr GradExecutor::GetAlreadyRunTopCell(const std::string &already_run
 
 void GradExecutor::GradNetInner(const prim::GradOperationPtr &grad, const py::object &obj, const py::object &weights,
                                 const py::object &grad_position, const py::args &args) {
+  PyNativeAlgo::Common::GetPyNativeExecutor()->forward_executor()->WaitForwardTask();
   MS_EXCEPTION_IF_NULL(top_input_args_info_);
   MS_LOG(DEBUG) << "GradNetInner start " << args.size() << ", cell_id " << top_input_args_info_->cell_id
                 << ", input args info ptr " << top_input_args_info_.get();
@@ -1165,7 +1174,8 @@ void GradExecutor::SetGradOrder(const std::string &obj_id) {
 }
 
 py::object GradExecutor::CheckAlreadyRun(const prim::GradOperationPtr &grad, const py::object &obj,
-                                         const py::object &grad_hash_id, const py::args &args) {
+                                         const py::object &weights, const py::object &grad_hash_id,
+                                         const py::args &args) {
   const auto &obj_id = PyNativeAlgo::PyParser::GetIdByPyObj(obj);
 
   // Check current cell grad order and erase it if in current top cell list
@@ -1175,9 +1185,19 @@ py::object GradExecutor::CheckAlreadyRun(const prim::GradOperationPtr &grad, con
   if (!py::isinstance<py::none>(grad_hash_id)) {
     grad_hash_id_str = std::string(py::str(grad_hash_id));
   }
+
+  std::string weights_obj_id{"_"};
+  if (!py::isinstance<py::none>(weights)) {
+    const auto &weights_tuple = weights.cast<py::tuple>();
+    for (size_t i = 0; i < weights_tuple.size(); ++i) {
+      const auto &v = PyNativeAlgo::DataConvert::PyObjToValue(obj);
+      weights_obj_id += PyNativeAlgo::Common::GetIdByValue(v);
+    }
+  }
+
   grad_operation_ = std::to_string(static_cast<int>(grad->get_all_)) +
                     std::to_string(static_cast<int>(grad->get_by_list_)) +
-                    std::to_string(static_cast<int>(grad->sens_param_)) + grad_hash_id_str;
+                    std::to_string(static_cast<int>(grad->sens_param_)) + grad_hash_id_str + weights_obj_id;
 
   std::string input_args_id;
   for (size_t i = 0; i < args.size(); ++i) {

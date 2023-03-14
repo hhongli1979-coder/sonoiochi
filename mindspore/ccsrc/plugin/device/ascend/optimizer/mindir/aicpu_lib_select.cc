@@ -1,5 +1,5 @@
 /**
- * Copyright 2022 Huawei Technologies Co., Ltd
+ * Copyright 2022-2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -19,7 +19,7 @@
 #include <set>
 #include <string>
 #include "include/common/utils/utils.h"
-#include "backend/common/session/anf_runtime_algorithm.h"
+#include "include/backend/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 
 namespace mindspore {
@@ -42,6 +42,7 @@ bool AICpuLibSelectPass::Process(const AnfNodePtr &node) const {
                                                       kGatherDGradV2OpName,
                                                       kConcatOffsetOpName,
                                                       kSequenceAddOpName,
+                                                      kSequenceAddNOpName,
                                                       kSequenceAddOffsetOpName,
                                                       kSliceGradOpName,
                                                       kRandomShuffleOpName,
@@ -49,8 +50,8 @@ bool AICpuLibSelectPass::Process(const AnfNodePtr &node) const {
                                                       kQuantDTypeCastOpName,
                                                       kFSEDecodeOpName,
                                                       kExpandDimsOpName};
-  static const std::set<std::string> kMigrateAicpuKernelOps = {mindspore::kAdaptiveAvgPool2dOpName,
-                                                               mindspore::kAdaptiveAvgPool2dGradOpName,
+  static const std::set<std::string> kMigrateAicpuKernelOps = {mindspore::kAdaptiveAvgPool2DOpName,
+                                                               mindspore::kAdaptiveAvgPool2DGradOpName,
                                                                mindspore::kBucketizeOpName,
                                                                mindspore::kCauchyOpName,
                                                                mindspore::kChannelShuffleOpName,
@@ -64,6 +65,7 @@ bool AICpuLibSelectPass::Process(const AnfNodePtr &node) const {
                                                                mindspore::kComplexAbsOpName,
                                                                mindspore::kConcatOpName,
                                                                mindspore::kCosOpName,
+                                                               mindspore::kGenerateEodMaskOpName,
                                                                mindspore::kCountNonZeroOpName,
                                                                mindspore::kCumulativeLogsumexpOpName,
                                                                mindspore::kCumProdOpName,

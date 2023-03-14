@@ -1,5 +1,5 @@
 /**
- * Copyright 2021-2022 Huawei Technologies Co., Ltd
+ * Copyright 2021-2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -20,19 +20,15 @@
 #include "utils/trace_base.h"
 #include "include/common/utils/anfalgo.h"
 #include "include/common/utils/comm_manager.h"
-#include "backend/common/optimizer/helper.h"
+#include "include/backend/optimizer/helper.h"
 #include "frontend/parallel/ops_info/ops_utils.h"
-#include "backend/common/session/anf_runtime_algorithm.h"
+#include "include/backend/anf_runtime_algorithm.h"
 
 namespace mindspore {
 namespace opt {
 namespace {
 constexpr size_t kCNodePrimitiveIdx = 0;
 constexpr size_t kAllToAllInputIdx = 1;
-
-inline int64_t NormalizeDim(const ShapeVector &shape, int64_t dim) {
-  return dim < 0 ? SizeToLong(shape.size()) + dim : dim;
-}
 
 void ChangePrimitiveToAllToAllV(const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
@@ -75,16 +71,17 @@ CNodePtr AllToAllUnifyMindIR::CreateSplitNode(const FuncGraphPtr &graph, const C
   MS_EXCEPTION_IF_NULL(split_v);
   auto dtype = common::AnfAlgo::GetOutputInferDataType(all_to_all_input, 0);
   auto shape = common::AnfAlgo::GetOutputInferShape(all_to_all_input, 0);
-  split_dim = NormalizeDim(shape, split_dim);
-  if (SizeToLong(shape.size()) <= split_dim) {
+  auto shape_size = SizeToLong(shape.size());
+  if (split_dim >= shape_size || split_dim < -shape_size) {
     MS_LOG(EXCEPTION) << "Invalid split dim " << split_dim << " is over the shape size " << shape.size()
                       << trace::DumpSourceLines(all_to_all);
   }
-  if (split_count == 0 || shape[LongToSize(split_dim)] % split_count != 0) {
-    MS_LOG(EXCEPTION) << "Invalid split count " << split_count << " cannot be divisible by shape[" << split_dim
-                      << "] = " << shape[LongToSize(split_dim)] << trace::DumpSourceLines(all_to_all);
+  size_t split_idx = split_dim < 0 ? LongToSize(split_dim + shape_size) : LongToSize(split_dim);
+  if (split_count == 0 || shape[split_idx] % split_count != 0) {
+    MS_LOG(EXCEPTION) << "Invalid split count " << split_count << " cannot be divisible by shape[" << split_idx
+                      << "] = " << shape[split_idx] << trace::DumpSourceLines(all_to_all);
   }
-  shape[LongToSize(split_dim)] /= split_count;
+  shape[split_idx] /= split_count;
   std::vector<TypeId> dtypes(split_count, dtype);
   std::vector<ShapeVector> shapes(split_count, shape);
   common::AnfAlgo::SetOutputInferTypeAndShape(dtypes, shapes, split_v.get());
@@ -163,12 +160,13 @@ CNodePtr AllToAllUnifyMindIR::CreateConcatNode(const FuncGraphPtr &graph, const 
   auto concat = NewCNode(concat_input, graph);
   MS_EXCEPTION_IF_NULL(concat);
   auto single_shape = common::AnfAlgo::GetOutputInferShape(all_to_all_v_outputs[0], 0);
-  concat_dim = NormalizeDim(single_shape, concat_dim);
-  if (LongToSize(concat_dim) >= single_shape.size()) {
+  auto shape_size = SizeToLong(single_shape.size());
+  if (concat_dim >= shape_size || concat_dim < -shape_size) {
     MS_LOG(EXCEPTION) << "Invalid concat dim " << concat_dim << " is greater than shape size " << single_shape.size()
                       << trace::DumpSourceLines(all_to_all);
   }
-  single_shape[LongToSize(concat_dim)] *= split_count;
+  size_t concat_idx = concat_dim < 0 ? LongToSize(concat_dim + shape_size) : LongToSize(concat_dim);
+  single_shape[concat_idx] *= split_count;
   common::AnfAlgo::SetOutputInferTypeAndShape({common::AnfAlgo::GetOutputInferDataType(all_to_all_v_outputs[0], 0UL)},
                                               {single_shape}, concat.get());
 

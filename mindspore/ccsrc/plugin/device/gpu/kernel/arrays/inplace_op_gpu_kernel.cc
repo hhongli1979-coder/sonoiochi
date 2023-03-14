@@ -23,8 +23,6 @@ static std::unordered_map<std::string, int> op_type_map = {
   {"InplaceUpdate", INPLACE_OP_TYPE_UPDATE}, {"InplaceAdd", INPLACE_OP_TYPE_ADD}, {"InplaceSub", INPLACE_OP_TYPE_SUB}};
 bool InplaceOpGpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
                                  const std::vector<KernelTensorPtr> &outputs) {
-  //   auto kernel_ptr_ = std::dynamic_pointer_cast<ops::InplaceUpdate>(base_operator);
-  //   kernel_name_ = kernel_ptr_->name();
   kernel_name_ = base_operator->name();
   auto iter = op_type_map.find(kernel_name_);
   if (iter == op_type_map.end()) {
@@ -80,6 +78,7 @@ int InplaceOpGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const st
   for (size_t i = 1; i < input_shape_x.size(); ++i) {
     band_size_ *= input_shape_x[i];
   }
+  first_dimension_ = input_shape_x[kIndex0];
   input_elements_x = std::accumulate(input_shape_x.begin(), input_shape_x.end(), 1, std::multiplies<int64_t>());
   input_elements_v = std::accumulate(input_shape_v.begin(), input_shape_v.end(), 1, std::multiplies<int64_t>());
   size_t input_size_x = input_elements_x * unit_size_;
@@ -127,8 +126,8 @@ bool InplaceOpGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs,
   CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(cudaMemcpyAsync(indices_ptr, indices_.data(), indices_.size() * sizeof(int64_t),
                                                      cudaMemcpyHostToDevice, cuda_stream),
                                      "cudaMemcpyAsync indices variable failed.");
-  CalInplaceOp(input_elements_v, input_v, output, indices_ptr, indices_key_ptr, band_size_, device_id_, kernel_type_,
-               cuda_stream);
+  CalInplaceOp(input_elements_v, input_v, output, indices_ptr, indices_key_ptr, first_dimension_, band_size_,
+               device_id_, kernel_type_, cuda_stream);
   return true;
 }
 

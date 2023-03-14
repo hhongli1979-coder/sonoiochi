@@ -30,6 +30,7 @@
 #include "ir/cell.h"
 #include "include/common/utils/python_adapter.h"
 #include "include/common/utils/anfalgo.h"
+#include "include/common/utils/utils.h"
 #include "abstract/abstract_value.h"
 #include "include/common/utils/parallel_context.h"
 #include "frontend/parallel/graph_util/graph_splitter.h"
@@ -52,8 +53,8 @@
 #include "utils/ms_utils.h"
 #include "backend/graph_compiler/transform.h"
 #include "load_mindir/infer_mindir.h"
-#include "debug/data_dump/dump_json_parser.h"
-#include "common/graph_kernel/graph_kernel_flags.h"
+#include "include/backend/debug/data_dump/dump_json_parser.h"
+#include "backend/common/graph_kernel/graph_kernel_flags.h"
 #if defined(__linux__) && defined(WITH_BACKEND)
 #include "ps/scheduler.h"
 #include "distributed/cluster/cluster_context.h"
@@ -114,12 +115,42 @@ void UpdateFuncGraphParameter(const FuncGraphPtr &func_graph, const std::vector<
 
 bool IsDynamicShapeGraph(const FuncGraphPtr &func_graph) {
   MS_EXCEPTION_IF_NULL(func_graph);
-  std::vector<AnfNodePtr> node_list = TopoSort(func_graph->get_return());
+  std::vector<AnfNodePtr> node_list = TopoSort(func_graph->get_return(), SuccDeeperSimple);
   return std::any_of(node_list.begin(), node_list.end(), [](const AnfNodePtr &node) {
     if (common::AnfAlgo::IsCallNode(node)) {
       return false;
     }
     return common::AnfAlgo::IsDynamicShape(node);
+  });
+}
+
+// Exist ScalarAdd ScalarSub etc OPS which will backoff to CPU
+bool IsNeedBackoffGraph(const FuncGraphPtr &func_graph) {
+  MS_EXCEPTION_IF_NULL(func_graph);
+  std::vector<AnfNodePtr> node_list = TopoSort(func_graph->get_return(), SuccDeeperSimple);
+  return std::any_of(node_list.begin(), node_list.end(), [](const AnfNodePtr &node) {
+    MS_EXCEPTION_IF_NULL(node);
+    if (!node->isa<CNode>()) {
+      MS_LOG(DEBUG) << "Node is not a cnode.";
+      return false;
+    }
+    auto abs = node->abstract();
+    if (abs == nullptr) {
+      MS_LOG(DEBUG) << "Node " << node->fullname_with_scope()
+                    << " has no abstract, Debug String: " << node->DebugString();
+      return false;
+    }
+    auto ret = abs->isa<abstract::AbstractScalar>() && abs->BuildValue() == kAnyValue;
+    if (ret) {
+      auto op_name = common::AnfAlgo::GetCNodeName(node);
+      if (op_name == kDependOpName) {
+        return false;
+      } else {
+        return true;
+      }
+    } else {
+      return false;
+    }
   });
 }
 
@@ -1041,7 +1072,7 @@ bool HasIncorporateCall(const std::vector<AnfNodePtr> &all_nodes) {
       auto input0 = cnode->input(0);
       if (IsPrimitiveCNode(input0, prim::kPrimSwitch) || IsPrimitiveCNode(input0, prim::kPrimSwitchLayer) ||
           IsValueNode<FuncGraph>(input0)) {
-        auto func_graphs = abstract::GetFuncGraphsFromAbs(input0);
+        auto func_graphs = abstract::GetFuncGraphsFromCallNode(cnode);
         auto graph_has_function_output = [](const FuncGraphPtr &fg) {
           return HasAbstractFunction(fg->output()->abstract());
         };
@@ -1137,6 +1168,13 @@ void SetRunMode(const FuncGraphPtr &func_graph, compile::Backend *backend_ptr) {
   // GRAPH | Dynamic Shape : KernelByKernel path in MindRT.
   if (IsDynamicShapeGraph(func_graph)) {
     MS_LOG(INFO) << "Run graph mode with kernel by kernel because graph exist dynamic shape.";
+    set_ctx(false, false, false);
+    return;
+  }
+
+  // GRAPH | Dynamic Scalar : Dynamic scalar ops in graph.
+  if (IsNeedBackoffGraph(func_graph)) {
+    MS_LOG(INFO) << "Run graph mode with kernel by kernel because graph exist dynamic scalar ops.";
     set_ctx(false, false, false);
     return;
   }
@@ -1513,7 +1551,8 @@ static std::vector<ActionItem> CommonPipeline() {
   auto parallel_mode = parallel_context->parallel_mode();
   const bool is_parallel_mode =
     parallel_mode == parallel::kSemiAutoParallel || parallel_mode == parallel::kAutoParallel;
-  if (!is_cluster_initialized && !is_parallel_mode && pipeline::GetJitLevel() != "O0") {
+  static const auto combine_like_graphs = (common::GetEnv("COMBINE_LIKE_GRAPHS") == "1");
+  if (!is_cluster_initialized && (!is_parallel_mode || combine_like_graphs) && pipeline::GetJitLevel() != "O0") {
     (void)actions.emplace_back(std::make_pair("combine_like_graphs", CombineLikeGraphs));
   }
 
