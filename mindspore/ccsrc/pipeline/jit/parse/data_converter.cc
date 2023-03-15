@@ -868,11 +868,12 @@ ValuePtr PyDataToStubNode(const py::object &obj) {
   (void)ConvertStubData(to_convert, &value);
   return value;
 }
-
-void ClearObjectCache() {
-  object_map_.clear();
-  object_graphs_map_.clear();
-}
 }  // namespace data_converter
+
+void ClearParseResource() {
+  data_converter::object_map_.clear();
+  data_converter::object_graphs_map_.clear();
+  Parser::ResetTopFuncGraph();
+}
 }  // namespace parse
 }  // namespace mindspore

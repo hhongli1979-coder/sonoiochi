@@ -411,7 +411,7 @@ void TestGraphEval::SetUp() { engine_ = SetupAnalysisEngine(); }
 void TestGraphEval::TearDown() {
   // destroy resource
   engine_->ClearEvaluatorCache();
-  parse::data_converter::ClearObjectCache();
+  parse::ClearParseResource();
 }
 
 /* skip ut test cases temporarily

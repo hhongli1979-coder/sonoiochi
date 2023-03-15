@@ -673,6 +673,7 @@ void Resource::Clean() {
   if (backend_ == nullptr && backend_future_.valid()) {
     backend_ = backend_future_.get();
   }
+  arguments_.clear();
   // AbstractTensor->elements() will be saved in AbstractBasePtrList
   args_abs_.clear();
   source_input_ = py::none();
@@ -684,8 +685,7 @@ void Resource::Clean() {
   engine_->Clear();
   // Clean cache used for parse. As static variable is released after
   // Python threads is released.
-  parse::data_converter::ClearObjectCache();
-  parse::Parser::CleanParserResource();
+  //parse::ClearParseResource();
   // Clear all graphs' holding for python object(such as Cell),
   // otherwise it will result to circular reference between the func_graph and cell.
   for (auto graph : manager()->func_graphs()) {

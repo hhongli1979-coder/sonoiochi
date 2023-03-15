@@ -148,7 +148,7 @@ class KPrim {
 
   bool CheckCustomVjp(const FuncGraphPtr &bprop_fg) const;
   FuncGraphPtr GetCustomVjpBprop(const FuncGraphPtr &bprop_fg);
-  void clear() {
+  void Clear() {
     bprop_registry_meta_.clear();
     bprop_registry_.clear();
   }

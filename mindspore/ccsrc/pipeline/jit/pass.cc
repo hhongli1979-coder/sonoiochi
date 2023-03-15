@@ -585,12 +585,7 @@ void InitOpt(const ResourcePtr &resource) {
 }
 }  // namespace
 
-void ReclaimOptimizer() {
-  for (auto &opt : g_pass_opts) {
-    opt.second = nullptr;
-  }
-  g_pass_opts.clear();
-}
+void ClearPassOpt() { g_pass_opts.clear(); }
 
 bool OptPassGroup(const ResourcePtr &resource, const std::string &name) {
   MS_EXCEPTION_IF_NULL(resource);

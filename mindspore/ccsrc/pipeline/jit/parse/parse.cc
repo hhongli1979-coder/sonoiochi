@@ -120,12 +120,11 @@ void Parser::BuildMethodMap() {
 void Parser::UpdateTopFuncGraph(const FuncGraphPtr &func_graph) { top_func_graph_ = FuncGraphWeakPtr(func_graph); }
 
 void Parser::InitParserEnvironment(const py::object &obj) {
-  Parser::top_func_graph_ = FuncGraphWeakPtr();
-  ScopeManager::GetInstance().ClearScope();
+  ResetTopFuncGraph();
   (void)python_adapter::CallPyFn(PYTHON_MOD_PARSE_MODULE, PYTHON_PARSE_GENERATE_SCOPE, obj);
 }
 
-void Parser::CleanParserResource() {
+void Parser::ResetTopFuncGraph() {
   Parser::top_func_graph_ = FuncGraphWeakPtr();
   ScopeManager::GetInstance().ClearScope();
 }

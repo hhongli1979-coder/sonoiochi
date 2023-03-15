@@ -1385,11 +1385,10 @@ void GradExecutor::SwitchTopCell() {
 
 void GradExecutor::ClearGlobalRes() {
   abstract::AnalysisContext::ClearContext();
-  parse::data_converter::ClearObjectCache();
-  parse::Parser::CleanParserResource();
+  parse::ClearParseResource();
   trace::ClearTraceStack();
-  ad::CleanRes();
-  pipeline::ReclaimOptimizer();
+  ad::ClearGradResource();
+  pipeline::ClearPassOpt();
 }
 
 void GradExecutor::ClearGradRes() {

@@ -120,7 +120,7 @@ class GraphExecutorPy : public std::enable_shared_from_this<GraphExecutorPy> {
   void DelNetRes(const py::object &source, const py::set &id);
   void ReleaseResourceOnException(const py::object &phase);
   void CleanCompileRes(const ResourcePtr &resource);
-  static void ClearRes();
+  static void ClearExecutor();
   void set_queue_name(const std::string &queue_name) { queue_name_ = queue_name; }
   void set_enable_tuple_broaden(bool enable_tuple_broaden) { enable_tuple_broaden_ = enable_tuple_broaden; }
   void set_compile_cache_dep_files(const py::list &compile_cache_dep_files) {

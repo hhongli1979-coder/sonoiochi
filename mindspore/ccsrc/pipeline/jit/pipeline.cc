@@ -35,6 +35,7 @@
 #include "pipeline/pynative/pynative_execute.h"
 #include "frontend/optimizer/ad/dfunctor.h"
 #include "frontend/optimizer/ad/prim_bprop_optimizer.h"
+#include "frontend/optimizer/ad/grad.h"
 #include "include/common/utils/parallel_context.h"
 #include "frontend/parallel/step_parallel_utils.h"
 #include "frontend/parallel/parameter_manager.h"
@@ -742,7 +743,7 @@ void GraphExecutorPy::DelOneNetRes(const py::handle &py_phase) {
   MS_LOG(INFO) << "Delete one net resource end.";
 }
 
-void GraphExecutorPy::ClearRes() {
+void GraphExecutorPy::ClearExecutor() {
   MS_LOG(INFO) << "Clean executor resource!";
   executor_ = nullptr;
 }
@@ -882,12 +883,19 @@ void GraphExecutorPy::CleanCompileRes(const ResourcePtr &resource) {
   MS_LOG(INFO) << "Clean compile resource start";
   ProcessStatus::GetInstance().RecordStart("pipeline clean");
   abstract::AnalysisContext::ClearContext();
+  // Clean the cache of converting the inputs for net.
   ClearCurConvertInput();
-  ad::PrimBpropOptimizer::GetPrimBpropOptimizerInst().Clear();
-  ad::g_k_prims.clear();
-  ad::DFunctor::Clear();
-  ReclaimOptimizer();
+  // Clear parse cache
+  parse::ClearParseResource();
+  // Clear auto diff cache
+  ad::ClearGradResource();
+  // Different pipelines don't share the same pass optimizer.
+  ClearPassOpt();
+  // Clean the resource
   resource->Clean();
+  // Clean cnode_debug_stack and graph_infer_stack recorded when inferring.
+  trace::ClearTraceStack();
+  // Clean the cache by parsing MetaFuncGraph.
   FuncGraphLoopBreaker::Inst().CleanMetaFuncGraphCache();
   ProcessStatus::GetInstance().RecordEnd();
   MS_LOG(INFO) << "Clean compile resource end";
@@ -1854,23 +1862,20 @@ void MemoryRecycle() {
 #ifdef ENABLE_DUMP_IR
   mindspore::RDR::ResetRecorder();
 #endif
-  ReclaimOptimizer();
+  ClearPassOpt();
   session::ExecutorManager::Instance().ClearDoneTasks();
-  ad::g_k_prims.clear();
-  ad::PrimBpropOptimizer::GetPrimBpropOptimizerInst().Clear();
+  ad::ClearGradResource();
   abstract::AnalysisResultCacheMgr::GetInstance().Clear();
   abstract::AnalysisContext::ClearContext();
   kArgsCache.clear();
   kCellArgsMap.clear();
   // clean static variable to prevent from crash. As static variable is released after
   // Python threads is released.
-  parse::data_converter::ClearObjectCache();
-  parse::Parser::CleanParserResource();
+  parse::ClearParseResource();
   trace::ClearTraceStack();
   pynative::autograd::ClearPyNativeAutoGradStaticRes();
   pynative::PyNativeExecutor::GetInstance()->ClearRes();
   ConfigManager::GetInstance().ResetConfig();
-  ScopeManager::GetInstance().ClearScope();
   FuncGraphLoopBreaker::Inst().CleanMetaFuncGraphCache();
   FuncGraphLoopBreaker::Inst().BreakLoop();
 }
@@ -1878,13 +1883,14 @@ void MemoryRecycle() {
 void BindDeviceCtx() { device::DeviceContextManager::GetInstance().BindDeviceCtx(); }
 
 void ClearResPart1() {
+  RecordExitStatus();
+
   pynative::PyNativeExecutor::GetInstance()->WorkerJoin();
   runtime::OpExecutor::GetInstance().WorkerJoin();
   // When the python process exits, the kernels on the device may not have finished executing.
   device::KernelRuntimeManager::Instance().WaitTaskFinishOnDevice();
   device::DeviceContextManager::GetInstance().WaitTaskFinishOnDevice();
 
-  RecordExitStatus();
 #ifdef ENABLE_DUMP_IR
   mindspore::RDR::Snapshot();
   mindspore::RDR::ResetRecorder();
@@ -1902,14 +1908,14 @@ void ClearResPart1() {
 
   (void)distributed::collective::CollectiveManager::instance()->Finalize();
   PrimitivePy::ClearHookRes();
-  ad::g_k_prims.clear();
+  ad::g_k_prims.Clear();
   ad::PrimBpropOptimizer::GetPrimBpropOptimizerInst().Clear();
 
   abstract::ClearPrimEvaluatorMap();
   pipeline::GetMethodMap().clear();
   pipeline::GetAttrMap().clear();
-  pipeline::GraphExecutorPy::ClearRes();
-  pipeline::ReclaimOptimizer();
+  pipeline::GraphExecutorPy::ClearExecutor();
+  pipeline::ClearPassOpt();
 }
 
 void ClearResPart2() {
@@ -1966,13 +1972,9 @@ void ClearResPart2() {
 void ClearResPart3() {
   // clean static variable to prevent from crash. As static variable is released after
   // Python threads is released.
-  MS_LOG(INFO) << "Start clear ClearObjectCache...";
-  parse::data_converter::ClearObjectCache();
-  MS_LOG(INFO) << "End clear ClearObjectCache...";
-
-  MS_LOG(INFO) << "Start clear Parser...";
-  parse::Parser::CleanParserResource();
-  MS_LOG(INFO) << "End clear Parser...";
+  MS_LOG(INFO) << "Start clear ClearParseResource...";
+  parse::ClearParseResource();
+  MS_LOG(INFO) << "End clear ClearParseResource...";
 
   MS_LOG(INFO) << "Start ClearTraceStack...";
   trace::ClearTraceStack();
