@@ -38,6 +38,11 @@ std::shared_ptr<InferSession> InferSession::CreateSession(const std::shared_ptr<
   return SessionRegistry::GetInstance().GetSession(session_type, context, config_info);
 }
 
+Status InferSession::CompileGraph2(FuncGraphPtr graph, FuncGraphPtr graph_inc) {
+  MS_LOG(ERROR) << "default impl return success";
+  return kSuccess;
+}
+
 void InferSession::HandleContext(const std::shared_ptr<Context> &context) {
   if (!context) {
     return;

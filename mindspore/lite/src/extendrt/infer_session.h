@@ -61,6 +61,8 @@ class InferSession : public std::enable_shared_from_this<InferSession> {
   /// \return Status.
   virtual Status CompileGraph(FuncGraphPtr graph, const void *data = nullptr, size_t size = 0) = 0;
 
+  virtual Status CompileGraph2(FuncGraphPtr graph, FuncGraphPtr graph_inc);
+
   /// \brief Run Model Graph to inference.
   ///
   /// \param[in] inputs A vector where model inputs are arranged in sequence.

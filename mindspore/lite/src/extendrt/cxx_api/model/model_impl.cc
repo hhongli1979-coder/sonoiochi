@@ -162,6 +162,22 @@ Status ModelImpl::BuildByBufferImpl(const void *model_buff, size_t model_size, M
     MS_LOG(ERROR) << "Failed to load MindIR model, please check the validity of the model: " << weight_path;
     return kLiteError;
   }
+
+  // Load incremental mindir with same weight
+  std::string inc_model_file = getenv("TEMP_INC_MODEL_PATH");
+  auto buffer = ReadFile(inc_model_file);
+  if (buffer.DataSize() == 0) {
+    MS_LOG(ERROR) << "Failed to read buffer from model file: " << inc_model_file;
+    return kLiteError;
+  }
+  MindIRLoader mindir_loader_inc(true, nullptr, 0, kDecModeAesGcm, true);
+  FuncGraphPtr func_graph_inc = mindir_loader_inc.LoadMindIR(buffer.Data(), buffer.DataSize(), weight_path);
+  if (func_graph_inc == nullptr) {
+    MS_LOG(ERROR) << "Failed to load func_graph_inc";
+    return kLiteError;
+  }
+  MS_LOG(ERROR) << "Loading inc model sunccess: " << inc_model_file;
+
   // convert and optimize func graph to infer
   ret = ConvertGraphOnline(func_graph, model_context);
   if (ret != kSuccess) {
@@ -174,7 +190,8 @@ Status ModelImpl::BuildByBufferImpl(const void *model_buff, size_t model_size, M
     return ret;
   }
   std::shared_lock<std::shared_mutex> build_lock(g_model_converter_lock);
-  return session_->CompileGraph(func_graph);
+  // return session_->CompileGraph(func_graph);
+  return session_->CompileGraph2(func_graph, func_graph_inc);
 }
 
 Status ModelImpl::Build(const void *model_data, size_t data_size, ModelType model_type,
