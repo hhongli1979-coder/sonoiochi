@@ -109,14 +109,23 @@ AnfNodePtr ArithmeticSimplify2::operator()(const OptimizerPtr &, const AnfNodePt
   }
   PatternNode x, y;
   PConstant zero_(node, false, 0);
+  if(IsPrimitiveCNode(node, prim::kPrimTensorShape)) {
+    MS_LOG(ERROR) << "1";
+  }
 
   // Multiply by zero
   MATCH_REPLACE_IF(node, x * zero_, zero_.WithShapeAs(node),
                    !zero_.CheckFunc(IsParam, node) && !x.CheckFunc(IsLoad, node) &&
                      x.GetNode(node)->func_graph() == node->func_graph());
   auto zero_prim = PPrimitive(prim::kPrimZerosLike, y);
+  if (IsPrimitiveCNode(node, prim::kPrimTensorShape)) {
+    MS_LOG(ERROR) << "2";
+  }
   MATCH_REPLACE_IF(node, x * zero_prim, zero_.WithShapeAs(node),
                    !zero_prim.CheckFunc(IsParam, node) && x.GetNode(node)->func_graph() == node->func_graph());
+  if (IsPrimitiveCNode(node, prim::kPrimTensorShape)) {
+    MS_LOG(ERROR) << "3";
+  }
 
   return nullptr;
 }
