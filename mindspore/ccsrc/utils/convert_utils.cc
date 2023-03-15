@@ -417,9 +417,9 @@ ValuePtr ShallowCopyTensorValue(const ValuePtr &value) {
     auto shallow_tensor = std::make_shared<tensor::Tensor>(*tensor_value);
     shallow_tensor->set_base_shape(tensor_value->base_shape_ptr());
     return shallow_tensor;
-  } else if (value->isa<ValueTuple>()) {
+  } else if (value->isa<ValueSequence>()) {
     std::vector<ValuePtr> values;
-    auto value_tuple = value->cast<ValueTuplePtr>();
+    auto value_tuple = value->cast<ValueSequencePtr>();
     MS_EXCEPTION_IF_NULL(value_tuple);
     (void)std::transform(value_tuple->value().begin(), value_tuple->value().end(), std::back_inserter(values),
                          [](const ValuePtr &elem) { return ShallowCopyTensorValue(elem); });
@@ -506,7 +506,7 @@ std::vector<ShapeVector> BaseShapeToShapeVector(const abstract::BaseShapePtr &ba
     const auto &shape = base_shape->cast<abstract::ShapePtr>();
     MS_EXCEPTION_IF_NULL(shape);
     return {shape->shape()};
-  } else if (base_shape->isa<abstract::TupleShape>()) {
+  } else if (base_shape->isa<abstract::SequenceShape>()) {
     const auto &tuple_shape = base_shape->cast<abstract::SequenceShapePtr>();
     MS_EXCEPTION_IF_NULL(tuple_shape);
     if (tuple_shape->size() == 0) {

@@ -1111,7 +1111,7 @@ def range(start, end, step):
 ##############################
 
 
-def unique(x):
+def unique(input):
     """
     Returns the unique elements of input tensor and also return a tensor containing the index of each value of input
     tensor corresponding to the output unique tensor.
@@ -1123,7 +1123,7 @@ def unique(x):
     To get the same shape between `idx` and `y`, please ref to :class:'mindspore.ops.UniqueWithPad' operator.
 
     Args:
-        x (Tensor): The input tensor.
+        input (Tensor): The input tensor.
             The shape is :math:`(N,*)` where :math:`*` means, any number of additional dimensions.
 
     .. warning::
@@ -1131,12 +1131,12 @@ def unique(x):
 
     Returns:
         Tuple, containing Tensor objects (`y`, `idx`), `y` is a tensor with the
-        same type as `x`, and contains the unique elements in `x`.
+        same type as `input`, and contains the unique elements in `input`.
         `idx` is a tensor containing indices of elements in
-        the input corresponding to the output tensor, have the same shape with `x`.
+        the input corresponding to the output tensor, have the same shape with `input`.
 
     Raises:
-        TypeError: If `x` is not a Tensor.
+        TypeError: If `input` is not a Tensor.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -1161,10 +1161,10 @@ def unique(x):
     unique_op = _get_cache_prim(P.Unique)()
     reshape_op = _get_cache_prim(P.Reshape)()
 
-    shape_x = x.shape
+    shape_x = input.shape
     length_x = get_x_shape(shape_x)
-    x = reshape_op(x, length_x)
-    y, idx = unique_op(x)
+    input = reshape_op(input, length_x)
+    y, idx = unique_op(input)
     idx = reshape_op(idx, shape_x)
     return y, idx
 
@@ -1216,12 +1216,12 @@ def unique_with_pad(x, pad_num):
     return unique_with_pad_(x, pad_num)
 
 
-def unique_consecutive(x, return_idx=False, return_counts=False, axis=None):
+def unique_consecutive(input, return_idx=False, return_counts=False, axis=None):
     """
     Returns the elements that are unique in each consecutive group of equivalent elements in the input tensor.
 
     Args:
-        x (Tensor): The input tensor.
+        input (Tensor): The input tensor.
         return_idx (bool, optional): Whether to return the index of where the element in the original input
             maps to the position in the output. Default: False.
         return_counts (bool, optional): Whether to return the counts of each unique element. Default: False.
@@ -1230,15 +1230,15 @@ def unique_consecutive(x, return_idx=False, return_counts=False, axis=None):
 
     Returns:
         A tensor or a tuple of tensors containing tensor objects (`output`, `idx`, `counts`). `output` has the
-        same type as `x` and is used to represent the output list of unique scalar elements. If `return_idx` is
-        True, there will be an additional returned tensor, `idx`, which has the same shape as `x` and represents
+        same type as `input` and is used to represent the output list of unique scalar elements. If `return_idx` is
+        True, there will be an additional returned tensor, `idx`, which has the same shape as `input` and represents
         the index of where the element in the original input maps to the position in the output. If `return_counts`
         is True, there will be an additional returned tensor, `counts`, which represents the number of occurrences
         for each unique value or tensor.
 
     Raises:
-        TypeError: If `x` is not a Tensor.
-        TypeError: If dtype of `x` is not supported.
+        TypeError: If `input` is not a Tensor.
+        TypeError: If dtype of `input` is not supported.
         TypeError: If `return_idx` is not a bool.
         TypeError: If `return_counts` is not a bool.
         TypeError: If `axis` is not an int.
@@ -1258,10 +1258,10 @@ def unique_consecutive(x, return_idx=False, return_counts=False, axis=None):
         [2 2 1 2 1]
     """
 
-    if not isinstance(x, (Tensor, Tensor_)):
-        raise TypeError("For 'unique_consecutive', 'x' must be Tensor.")
+    if not isinstance(input, (Tensor, Tensor_)):
+        raise TypeError("For 'unique_consecutive', 'input' must be Tensor.")
     unique_consecutive_op = _get_cache_prim(UniqueConsecutive)(return_idx, return_counts, axis)
-    output, idx, counts = unique_consecutive_op(x)
+    output, idx, counts = unique_consecutive_op(input)
     if return_idx and return_counts:
         return output, idx, counts
     if return_idx:
@@ -1315,42 +1315,42 @@ def searchsorted(sorted_sequence, values, *, out_int32=False, right=False):
     return search_sorted_(sorted_sequence, values)
 
 
-def ger(x1, x2):
+def ger(input, other):
     r"""
-    Ger product of `x1` and `x2`. Calculate the outer product of two arrays. If `x1` is a 1D Tensor of
-    shape :math:`(m,)` and `x2` is a 1D Tensor of shape :math:`(n,)`, then `output` must be a 2D Tensor of shape
+    Ger product of `input` and `other`. Calculate the outer product of two arrays. If `input` is a 1D Tensor of
+    shape :math:`(m,)` and `other` is a 1D Tensor of shape :math:`(n,)`, then `output` must be a 2D Tensor of shape
     :math:`(m, n)`.
 
     Note:
         Currently Ascend does not support float64 data input.
 
     Args:
-        x1 (Tensor): input Tensor, with dtype of float16, float32 or float64.
-        x2 (Tensor): input Tensor, with dtype of float16, float32 or float64, must have the same dtype as `x1`.
+        input (Tensor): input Tensor, with dtype of float16, float32 or float64.
+        other (Tensor): input Tensor, with dtype of float16, float32 or float64, must have the same dtype as `input`.
 
     Returns:
-        Tensor, output matrix with the same dtype as inputs. With `x1` shape :math:`(m,)` and
-        `x2` shape of :math:`(n,)`, the `output` has shape :math:`(m, n)`.
+        Tensor, output matrix with the same dtype as inputs. With `input` shape :math:`(m,)` and
+        `other` shape of :math:`(n,)`, the `output` has shape :math:`(m, n)`.
 
     Raises:
-        TypeError: If `x1` or `x2` is not a 1-D Tensor.
-        TypeError: If the dtype of `x1` and `x2` is not float16, float32 or float64.
-        TypeError: If the dtype of `x1` and `x2` are not the same.
+        TypeError: If `input` or `other` is not a 1-D Tensor.
+        TypeError: If the dtype of `input` and `other` is not float16, float32 or float64.
+        TypeError: If the dtype of `input` and `other` are not the same.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
-        >>> x1 = Tensor([1., 2., 3., 4.], mindspore.float32)
-        >>> x2 = Tensor([1., 2., 3.], mindspore.float32)
-        >>> output = ops.ger(x1, x2)
+        >>> input = Tensor([1., 2., 3., 4.], mindspore.float32)
+        >>> other = Tensor([1., 2., 3.], mindspore.float32)
+        >>> output = ops.ger(input, other)
         >>> print(output)
         [[ 1.  2.  3.]
          [ 2.  4.  6.]
          [ 3.  6.  9.]
          [ 4.  8. 12.]]
     """
-    return ger_(x1, x2)
+    return ger_(input, other)
 
 
 def size(input_x):  # pylint: disable=redefined-outer-name
@@ -5001,12 +5001,12 @@ def diag(input):
     return diag_(input)
 
 
-def diagflat(x, offset=0):
+def diagflat(input, offset=0):
     r"""
-    Create a 2-D Tensor which diagonal is the flattened `x` .
+    Create a 2-D Tensor which diagonal is the flattened `input` .
 
     Args:
-        x (Tensor): Input Tensor, which is flattened and set as the diagonal of the output.
+        input (Tensor): Input Tensor, which is flattened and set as the diagonal of the output.
         offset (int, optional): `offset` controls which diagonal to choose. Default: 0.
 
             - When `offset` is zero, the diagonal chosen is the main diagonal.
@@ -5014,10 +5014,10 @@ def diagflat(x, offset=0):
             - When `offset` is a negative integer, the diagonal chosen is down the main diagonal.
 
     Returns:
-        The 2-D Tensor, whose diagonal is the flattened `x`.
+        The 2-D Tensor, whose diagonal is the flattened `input`.
 
     Raises:
-        TypeError: If `x` is not a tensor.
+        TypeError: If `input` is not a tensor.
         TypeError: If `offset` is not an integer.
 
     Supported Platforms:
@@ -5031,18 +5031,18 @@ def diagflat(x, offset=0):
          [0. 0. 2.]
          [0. 0. 0.]]
     """
-    if not isinstance(x, (Tensor, Tensor_)):
-        raise TypeError(f"For diagflat, the input x must be tensor, but got {type(x)}")
+    if not isinstance(input, Tensor):
+        raise TypeError(f"For diagflat, the input x must be tensor, but got {type(input)}")
     if not isinstance(offset, int):
         raise TypeError(f"For diagflat, the offset must be int, but got {type(offset)}")
     offset_abs = abs(offset)
-    if x.size == 0:
-        return zeros((offset_abs, offset_abs), x.dtype)
-    x = x.ravel()
-    res = diag(x)
+    if input.size == 0:
+        return zeros((offset_abs, offset_abs), input.dtype)
+    input = input.ravel()
+    res = diag(input)
     if offset != 0:
-        pad_y = zeros((x.size + offset_abs, offset_abs), x.dtype)
-        pad_x = zeros((offset_abs, x.size), x.dtype)
+        pad_y = zeros((input.size + offset_abs, offset_abs), input.dtype)
+        pad_x = zeros((offset_abs, input.size), input.dtype)
         if offset < 0:
             res = cat((pad_x, res), axis=0)
             res = cat((res, pad_y), axis=1)
@@ -5925,15 +5925,15 @@ def topk(input, k, dim=None, largest=True, sorted=True):
 
 def expand(input_x, size):
     r"""
-    Returns a new view of the self tensor with singleton dimensions expanded to a larger size.
+    Returns a new tensor where the dimension of size is expanded to a larger size.
 
     Note:
-        Passing -1 as the `size` for a dimension means not changing the size of that dimension.
-        Tensor can be also expanded to a larger number of dimensions, and the new ones will be appended at the front.
-        For the new dimensions, the `size` cannot be set to -1.
+        - If the `size` for a dimension is -1, it means no change for the size of that dimension.
+        - When a Tensor is expanded to a larger number of dimensions, the new ones will be appended at
+          the front, and for the new dimensions, the `size` can not be -1.
 
     Args:
-        input_x (Tensor): The shape of tensor is (x_1, x_2, ..., x_R).
+        input_x (Tensor): A Tensor to be expanded. The shape of tensor is (x_1, x_2, ..., x_R).
         size (Tensor): The expanded shape of `input_x`.
 
     Returns:
@@ -5954,13 +5954,13 @@ def expand(input_x, size):
         ``Ascend`` ``CPU``
 
     Examples:
-        >>> input_x = Tensor(np.array([[1], [2], [3]]), mindspore.float32)
+        >>> input_x = Tensor(np.array([[2], [3], [4]]), mindspore.float32)
         >>> size = Tensor(np.array([3,4]), mindspore.int32)
         >>> y = ops.expand(input_x, size)
         >>> print(y)
-        [[1. 1. 1. 1.]
-         [2. 2. 2. 2.]
-         [3. 3. 3. 3.]]
+        [[2. 2. 2. 2.]
+         [3. 3. 3. 3.]
+         [4. 4. 4. 4.]]
     """
     expand_op = _get_cache_prim(Expand)()
     return expand_op(input_x, size)
@@ -6247,7 +6247,7 @@ def lstsq(input, A):
 
 def mvlgamma(input, p):
     r"""
-    Computes the multivariate log-gamma function with dimension `p` element-wise.
+    Returns the results of the multivariate log-gamma function with dimension `p` element-wise.
 
     The mathematical calculation process of Mvlgamma is shown as follows:
 
@@ -6258,7 +6258,7 @@ def mvlgamma(input, p):
     where :math:`C = \log(\pi) \times \frac{p(p-1)}{4}` and :math:`\Gamma(\cdot)` is the Gamma function.
 
     Args:
-        input (Tensor): The tensor to compute the multivariate log-gamma function,
+        input (Tensor): The input tensor of the multivariate log-gamma function,
           which must be one of the following types: float32, float64.
           The shape is :math:`(N,*)`, where :math:`*` means any number of additional dimensions.
           And the value of any element in `input` must be greater than :math:`(p - 1) / 2`.
