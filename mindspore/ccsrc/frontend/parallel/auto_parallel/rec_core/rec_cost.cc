@@ -15,6 +15,7 @@
  */
 
 #include "frontend/parallel/auto_parallel/rec_core/rec_cost.h"
+#include "include/common/utils/parallel_context.h"
 
 #include <algorithm>
 #include <limits>
@@ -39,7 +40,7 @@ double CostRedis(const Graph::NodeType &node,
   // Number of node-in and node-out
   size_t num_node_in = node.node_in.size();
   size_t num_node_out = node.node_out.size();
-
+  
   // Set tensor edge value with original tensor shape and cutting times.
   double input_tensor = node.apply.arguments[0].tensor_shape.shape_n * node.apply.arguments[0].tensor_str.str_n *
                         node.apply.arguments[0].tensor_shape.shape_c * node.apply.arguments[0].tensor_str.str_c *
@@ -50,13 +51,14 @@ double CostRedis(const Graph::NodeType &node,
                          node.tensor_parm.tensor_shape.shape_c * node.tensor_parm.tensor_str.str_c *
                          node.tensor_parm.tensor_shape.shape_h * node.tensor_parm.tensor_str.str_h *
                          node.tensor_parm.tensor_shape.shape_w * node.tensor_parm.tensor_str.str_w;
-
+  
   // For each strategy candidate.
   for (size_t i_strategy = 0; i_strategy < num_strategy; i_strategy++) {
     // Find its forward nodes
     for (size_t i_node = 0; i_node < num_node_in; i_node++) {
       if (graph.nodes[node.node_in[i_node]].name == node_name_to_strategy[i_strategy].first) {
         bool is_search_forward = true;
+        MS_LOG(INFO) << "Node_in, index =  " << i_node << node_name_to_strategy[i_strategy].first;
         cost_redis +=
           CostRedisWithAdjacentNode(node_name_to_strategy, mode, i_strategy, i_node, input_tensor, is_search_forward);
       }
@@ -79,51 +81,32 @@ double CostRedisWithAdjacentNode(const std::vector<std::pair<std::string, Strate
                                  const std::vector<std::vector<float>> &mode, size_t i_strategy, size_t i_node,
                                  double tensor_size, bool search_forward) {
   double new_redis_cost = 0;
-  int64_t counter = 0;
+  bool diff = false;
+
+  auto output_tensor = node_name_to_strategy[i_strategy].second.outputTensor;
+  float output_dims[NDIMS] = { output_tensor.str_n, output_tensor.str_c, output_tensor.str_h, output_tensor.str_w };
+  auto input_tensor = node_name_to_strategy[i_strategy].second.inputTensor[0];
+  float input_dims[NDIMS] = {input_tensor.str_n, input_tensor.str_c, input_tensor.str_h, input_tensor.str_w };
 
   if (search_forward) {
-    if (static_cast<int64_t>(1 / node_name_to_strategy[i_strategy].second.outputTensor.str_n) !=
-        static_cast<int64_t>(1 / mode[i_node][0])) {
-      counter += 1;
-    }
-    if (static_cast<int64_t>(1 / node_name_to_strategy[i_strategy].second.outputTensor.str_c) !=
-        static_cast<int64_t>(1 / mode[i_node][1])) {
-      counter += 1;
-    }
-    if (static_cast<int64_t>(1 / node_name_to_strategy[i_strategy].second.outputTensor.str_h) !=
-        static_cast<int64_t>(1 / mode[i_node][2])) {
-      counter += 1;
-    }
-    if (static_cast<int64_t>(1 / node_name_to_strategy[i_strategy].second.outputTensor.str_w) !=
-        static_cast<int64_t>(1 / mode[i_node][3])) {
-      counter += 1;
+    for(size_t i=0; i<NDIMS; ++i){
+      if (static_cast<int64_t>(1 / output_dims[i]) != static_cast<int64_t>(1 / mode[i_node][i])) {
+        diff = true;
+      }
     }
   } else {
-    if (static_cast<int64_t>(1 / node_name_to_strategy[i_strategy].second.inputTensor[0].str_n) !=
-        static_cast<int64_t>(1 / mode[2][0])) {
-      counter += 1;
-    }
-    if (static_cast<int64_t>(1 / node_name_to_strategy[i_strategy].second.inputTensor[0].str_c) !=
-        static_cast<int64_t>(1 / mode[2][1])) {
-      counter += 1;
-    }
-    if (static_cast<int64_t>(1 / node_name_to_strategy[i_strategy].second.inputTensor[0].str_h) !=
-        static_cast<int64_t>(1 / mode[2][2])) {
-      counter += 1;
-    }
-    if (static_cast<int64_t>(1 / node_name_to_strategy[i_strategy].second.inputTensor[0].str_w) !=
-        static_cast<int64_t>(1 / mode[2][3])) {
-      counter += 1;
+    for(size_t i=0; i<NDIMS; ++i){
+      if (static_cast<int64_t>(1 / input_dims[i]) != static_cast<int64_t>(1 / mode[2][i])) {
+        diff = true;
+      }
     }
   }
 
-  if (counter >= 1) {
+  if (diff) {
     new_redis_cost = tensor_size * REDIS_COEF;
-  } else if (counter == 0) {
-    new_redis_cost = 0;
-  } else {
-    MS_LOG(EXCEPTION) << "Failure: CostRedis failed.";
   }
+
+  MS_LOG(INFO) << "redis_cost = " << new_redis_cost;
 
   return new_redis_cost;
 }
@@ -131,7 +114,8 @@ double CostRedisWithAdjacentNode(const std::vector<std::pair<std::string, Strate
 // Get optimal strategy for MatMul
 StrategyRec CostMatMul::GetOptimalStr(const Graph::NodeType &node,
                                       const std::vector<std::pair<std::string, StrategyRec>> &node_name_to_strategy,
-                                      const Graph &graph) {
+                                      const Graph &graph,
+                                      const bool isTraining) {
   int64_t edge_i =
     static_cast<int64_t>(node.apply.arguments[0].tensor_shape.shape_h * node.apply.arguments[0].tensor_str.str_h);
   int64_t edge_j =
@@ -148,6 +132,7 @@ StrategyRec CostMatMul::GetOptimalStr(const Graph::NodeType &node,
     cost_op.push_back(StrConcatDimI(edge_j, edge_k) + CostRedis(node, node_name_to_strategy, mode, graph));
   }
 
+  // Do not partition the J-axis and K-axis for the same MatMul
   if (edge_j < 2 || edge_j % 2 != 0) {
     cost_op.push_back(DOUBLE_MAX);
   } else {
@@ -160,6 +145,11 @@ StrategyRec CostMatMul::GetOptimalStr(const Graph::NodeType &node,
   } else {
     std::vector<std::vector<float>> mode = {{1, 1, 1, 0.5}, {1, 1, 0.5, 1}, {1, 1, 1, 1}};
     cost_op.push_back(StrReduceDimK(edge_i, edge_j) + CostRedis(node, node_name_to_strategy, mode, graph));
+  }
+
+  if (ParallelContext::GetInstance()->enable_parallel_optimizer() && node.apply.arguments[0].tensor_str.str_h==1 && isTraining) {
+    // If optimizer parallel is enabled, then MatMul must be cut at least once on the DP dimension
+    cost_op[0] = DOUBLE_MIN;
   }
 
   return ChoseStr(cost_op, node.apply.str);

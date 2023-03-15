@@ -23,11 +23,13 @@
 
 #include "frontend/parallel/auto_parallel/rec_core/rec_strategy.h"
 #include "frontend/parallel/auto_parallel/rec_core/rec_tensor.h"
+#include "ir/anf.h"
+
 
 namespace mindspore {
 namespace parallel {
 enum OperatorType {
-  kRecUnkownType,
+  kRecUnknownType,
   kRecMatMul,
   kRecConvolution,
   kRecPooling,
@@ -64,6 +66,7 @@ struct OperatorRec {
   OperatorType op_type;
   TensorParam arguments[MAX_INPUT_NUM];
   StrategyRec str;
+  std::vector<StrategyRec> strs;
 };
 
 // Define simplified dataflow Graph for partitioning
@@ -75,7 +78,9 @@ class Graph {
     std::vector<size_t> node_in;
     // Nodes that point from this node
     std::vector<size_t> node_out;
+    // Nodes that point to this node via auxliliary edges
     std::vector<size_t> node_in_aux;
+
     // Node Type Info: Application or Constant. Defined in enum <InfoType> .
     InfoType info;
     // Operator info. Defined in struct <OperatorRec> .
@@ -83,8 +88,10 @@ class Graph {
     // Tensor info. Defined in tensor.h struct <TensorParam> .
     TensorParam tensor_parm;
   };
+  
+  int64_t batch_size;
 
-  std::vector<Graph::NodeType> nodes;  // Nodes of the graph. Pubic.
+  std::vector<Graph::NodeType> nodes;  // Nodes of the graph. Public.
 };                                     // Define simplified dataflow Graph for partitioning
 }  // namespace parallel
 }  // namespace mindspore
