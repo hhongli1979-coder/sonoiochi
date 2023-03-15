@@ -53,6 +53,7 @@ class BACKEND_EXPORT CPUMemoryManager : public MemoryManager {
   std::vector<void *> MallocContinuousMemFromMemPool(const std::vector<size_t> &size_list) override {
     return CPUMemoryPool::GetInstance().AllocContinuousTensorMem(size_list);
   }
+  void DumpMemPool() override;
 
  protected:
   uint8_t *MallocStaticMem(size_t size, bool communication_mem, uint32_t graph_id) override;

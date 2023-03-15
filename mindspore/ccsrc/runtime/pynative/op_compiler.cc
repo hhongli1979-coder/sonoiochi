@@ -118,6 +118,13 @@ OpCompilerInfoPtr OpCompiler::Compile(const session::BackendOpRunInfoPtr &op_run
   return op_compiler_info;
 }
 
+void OpCompiler::DumpMemPool() {
+  auto ms_context = MsContext::GetInstance();
+  const auto &device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
+    {kGPUDevice, ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
+  device_context->device_res_manager_->DumpMemPool();
+}
+
 void OpCompiler::BatchBuild(const std::vector<KernelGraphPtr> &graphs, const DeviceContext *device_context) {
   MS_EXCEPTION_IF_NULL(device_context);
   // The compilation task may be in a child thread that has not yet set rt_context,

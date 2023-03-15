@@ -60,7 +60,7 @@ class BACKEND_EXPORT MemoryManager {
   virtual bool MallocContinuousMemFromMemPool(const DeviceAddressPtrList &addr_list, size_t total_size,
                                               std::vector<size_t> size_list);
   virtual std::vector<void *> MallocContinuousMemFromMemPool(const std::vector<size_t> &size_list);
-
+  virtual void DumpMemPool();
   static size_t GetCommonAlignSize(size_t input_size);
   static size_t GetCommunicationAlignSize(size_t input_size);
 

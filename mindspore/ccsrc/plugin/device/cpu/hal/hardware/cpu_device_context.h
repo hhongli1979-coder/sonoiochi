@@ -47,6 +47,7 @@ class CPUDeviceResManager : public DeviceResManager {
   // Relevant function to allocate and free device memory of raw ptr.
   void *AllocateMemory(size_t size) const override;
   void FreeMemory(void *ptr) const override;
+  void DumpMemPool() override;
 
  private:
   std::shared_ptr<MemoryManager> mem_manager_;

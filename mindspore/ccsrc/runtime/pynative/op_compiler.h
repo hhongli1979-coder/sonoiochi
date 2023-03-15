@@ -72,6 +72,8 @@ class BACKEND_EXPORT OpCompiler {
   // Clear anf resources before process exit.
   void ClearAllCache();
 
+  void DumpMemPool();
+
  private:
   OpCompiler();
   ~OpCompiler() = default;

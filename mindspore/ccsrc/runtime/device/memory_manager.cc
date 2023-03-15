@@ -165,6 +165,8 @@ void MemoryManager::FreeMemFromMemPool(const DeviceAddressPtr address) {
   address->ptr_ = nullptr;
 }
 
+void MemoryManager::DumpMemPool() {}
+
 void MemoryManager::FreeMemFromMemPool(void *device_ptr) {
   if (device_ptr == nullptr) {
     MS_LOG(ERROR) << "FreeMemFromMemPool device_ptr is null.";

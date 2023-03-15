@@ -109,6 +109,11 @@ void *CPUDeviceResManager::AllocateMemory(size_t size) const {
   return mem_manager_->MallocMemFromMemPool(size, false);
 }
 
+void CPUDeviceResManager::DumpMemPool() {
+  MS_EXCEPTION_IF_NULL(mem_manager_);
+  mem_manager_->DumpMemPool();
+}
+
 void CPUDeviceResManager::FreeMemory(void *ptr) const {
   MS_EXCEPTION_IF_NULL(ptr);
   MS_EXCEPTION_IF_NULL(mem_manager_);

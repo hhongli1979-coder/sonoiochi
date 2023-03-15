@@ -168,6 +168,8 @@ void CPUMemoryManager::DecreaseSummaryRefCount(const session::NamedSummaryOutput
   }
 }
 
+void CPUMemoryManager::DumpMemPool() { CPUMemoryPool::GetInstance().DumpMemPool(); }
+
 void CPUMemoryManager::IncreaseAddressRefCount(const session::KernelGraph *graph) const {
   if (!dynamic_malloc_) {
     return;
