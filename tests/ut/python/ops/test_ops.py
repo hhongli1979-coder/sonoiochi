@@ -483,18 +483,6 @@ class RandpermFunc(nn.Cell):
         return y
 
 
-class Moments(nn.Cell):
-    """Moments net definition"""
-
-    def __init__(self, axis=None, keep_dims=None):
-        super(Moments, self).__init__()
-        self.moments = nn.Moments(axis=axis, keep_dims=keep_dims)
-
-    def construct(self, input_x):
-        mean, variance = self.moments(input_x)
-        return mean, variance
-
-
 class BatchNorm3d(nn.Cell):
     """BatchNorm3d net definition"""
 
@@ -2082,10 +2070,6 @@ test_case_math_ops = [
         'block': EmbeddingLookup(vocab_size=10, embedding_size=3, max_norm=0.01),
         'desc_inputs': [Tensor(np.array([0, 2, 2, 7]).astype(np.int32))],
         'skip': ['backward']}),
-    ('Moments', {
-        'block': Moments(axis=(), keep_dims=False),
-        'desc_inputs': [Tensor(np.random.rand(3, 16, 5, 4).astype(np.float32))],
-        'skip': ['backward']}),
     ('NLLLoss', {
         'block': NLLLoss(reduction="mean"),
         'desc_inputs': [Tensor(np.random.rand(3, 16), mstype.float32),
@@ -3481,10 +3465,6 @@ test_case_nn_ops = [
                         Tensor(np.zeros((1, 1, 2, 2)), mstype.int32)],
         'desc_bprop': [],
         'skip': ['backward']}),
-    ('Roll', {
-        'block': nn.Roll(shift=[1, -2], axis=[0, 1]),
-        'desc_inputs': [Tensor([[0, 1, 2, 3, 4], [5, 6, 7, 8, 9]], mstype.float32)],
-        'desc_bprop': [Tensor([[0, 1, 2, 3, 4], [5, 6, 7, 8, 9]], mstype.float32)]}),
     ('SoftShrink', {
         'block': P.SoftShrink(),
         'desc_inputs': [Tensor(np.array([[0.5297, 0.7871, 1.1754], [0.7836, 0.6218, -1.1542]]), mstype.float32)],

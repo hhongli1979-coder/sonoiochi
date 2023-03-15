@@ -696,42 +696,6 @@ def test_is_equal_one():
     output = net(a)
     assert output == expect
 
-    x = Tensor(np.array([[1, 2, 3, 4],
-                         [5, 6, 7, 8],
-                         [10, 11, 12, 13],
-                         [14, 15, 16, 17]]))
-    expect = [[0, 0, 0, 0],
-              [5, 0, 0, 0],
-              [10, 11, 0, 0],
-              [14, 15, 16, 0]]
-    net = nn.Tril()
-    output = net(x, -1)
-    assert np.allclose(output.asnumpy(), expect)
-
-
-@pytest.mark.level1
-@pytest.mark.platform_x86_cpu
-@pytest.mark.platform_x86_gpu_training
-@pytest.mark.platform_x86_ascend_training
-@pytest.mark.env_onecard
-def test_triu():
-    """
-    Feature: Triu func
-    Description: Verify the result of Triu
-    Expectation: success
-    """
-    x = Tensor(np.array([[1, 2, 3, 4],
-                         [5, 6, 7, 8],
-                         [10, 11, 12, 13],
-                         [14, 15, 16, 17]]))
-    expect = [[0, 0, 3, 4],
-              [0, 0, 0, 8],
-              [0, 0, 0, 0],
-              [0, 0, 0, 0]]
-    net = nn.Triu()
-    output = net(x, 2)
-    assert np.allclose(output.asnumpy(), expect)
-
 
 @pytest.mark.level1
 @pytest.mark.platform_x86_cpu
@@ -753,21 +717,6 @@ def test_resizebilinear():
     resize_bilinear = nn.ResizeBilinear()
     output = resize_bilinear(x, size=(5, 5))
     assert np.allclose(output.asnumpy(), expect)
-
-
-@pytest.mark.level1
-@pytest.mark.platform_x86_ascend_training
-@pytest.mark.env_onecard
-def test_matrixdiag():
-    """
-    Feature: MatrixDiag func
-    Description: Verify the result of MatrixDiag
-    Expectation: success
-    """
-    x = Tensor(np.array([[1, -1, 1], [1, -1, 1]]), ms.float32)
-    matrix_diag = nn.MatrixDiag()
-    output = matrix_diag(x)
-    print(output)
 
 
 @pytest.mark.level1

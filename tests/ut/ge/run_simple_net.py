@@ -13,7 +13,6 @@
 # limitations under the License.
 # ============================================================================
 import numpy as np
-import mindspore.nn as nn
 from mindspore import Tensor
 from mindspore import context
 from mindspore.ops import operations as P
@@ -45,27 +44,5 @@ def test_op_seq_net_ge():
     input_me = Tensor(input_np)
     net(input_me)
 
-
-class TriuNet(nn.Cell):
-    def __init__(self):
-        super(TriuNet, self).__init__()
-        self.value = Tensor([[1, 2, 3], [4, 5, 6], [7, 8, 9]])
-
-    def construct(self):
-        triu = nn.Triu()
-        return triu(self.value, 0)
-
-
-def test_triu_ge():
-    """
-    Feature: unify ge and vm backend
-    Description: test TriuNet with ge backend
-    Expectation: success
-    """
-    net = TriuNet()
-    out = net()
-    assert np.sum(out.asnumpy()) == 26
-
 if __name__ == "__main__":
     test_op_seq_net_ge()
-    test_triu_ge()

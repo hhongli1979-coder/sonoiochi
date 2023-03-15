@@ -34,7 +34,6 @@ __all__ = ['ReduceLogSumExp',
            'LBeta',
            'CosineSimilarity',
            'MatMul',
-           'Moments',
            'MatInverse',
            'MatDet',
            ]
@@ -921,103 +920,6 @@ class CosineSimilarity(Cell):
         n12 = self.maximum(self.mul(w1, w2), self.eps * self.eps).sqrt()
         out = self.div(w12, n12)
         return out
-
-
-class Moments(Cell):
-    """
-    Calculate the mean and variance of the input `x` along the specified `axis`.
-
-    Args:
-        axis (Union[int, tuple(int), None]): Calculates the mean and variance along the specified axis.
-            When the value is None, it means to calculate the mean and variance of all values of `x`. Default: None.
-        keep_dims (Union[bool, None]): If True, the calculation result will retain the dimension of `axis`,
-            and the dimensions of the mean and variance are the same as the input. If False or None,
-            the dimension of `axis` will be reduced. Default: None.
-
-    Inputs:
-        - **x** (Tensor) - Tensor of any dimension used to calculate the mean and variance.
-          Only float16 and float32 are supported.
-
-    Outputs:
-        - **mean** (Tensor) - The mean value of `x` on `axis`, with the same data type as input `x`.
-        - **variance** (Tensor) - The variance of `x` on `axis`, with the same data type as input `x`.
-
-    Raises:
-        TypeError: If `axis` is not one of int, tuple, None.
-        TypeError: If `keep_dims` is neither bool nor None.
-        TypeError: If dtype of `x` is neither float16 nor float32.
-
-    Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
-
-    Examples:
-        >>> # case1: axis = 0, keep_dims=True
-        >>> x = Tensor(np.array([[[1, 2], [3, 4]], [[5, 6], [7, 8]]]), mindspore.float32)
-        >>> net = nn.Moments(axis=0, keep_dims=True)
-        >>> output = net(x)
-        >>> print(output)
-        (Tensor(shape=[1, 2, 2], dtype=Float32, value=
-        [[[ 3.00000000e+00, 4.00000000e+00],
-          [ 5.00000000e+00, 6.00000000e+00]]]), Tensor(shape=[1, 2, 2], dtype=Float32, value=
-        [[[ 4.00000000e+00, 4.00000000e+00],
-          [ 4.00000000e+00, 4.00000000e+00]]]))
-        >>> # case2: axis = 1, keep_dims=True
-        >>> net = nn.Moments(axis=1, keep_dims=True)
-        >>> output = net(x)
-        >>> print(output)
-        (Tensor(shape=[2, 1, 2], dtype=Float32, value=
-        [[[ 2.00000000e+00, 3.00000000e+00]],
-         [[ 6.00000000e+00, 7.00000000e+00]]]), Tensor(shape=[2, 1, 2], dtype=Float32, value=
-        [[[ 1.00000000e+00, 1.00000000e+00]],
-         [[ 1.00000000e+00, 1.00000000e+00]]]))
-        >>> # case3: axis = 2, keep_dims=None(default)
-        >>> net = nn.Moments(axis=2)
-        >>> output = net(x)
-        >>> print(output)
-        (Tensor(shape=[2, 2], dtype=Float32, value=
-        [[ 1.50000000e+00, 3.50000000e+00],
-         [ 5.50000000e+00, 7.50000000e+00]]), Tensor(shape=[2, 2], dtype=Float32, value=
-        [[ 2.50000000e-01, 2.50000000e-01],
-         [ 2.50000000e-01, 2.50000000e-01]]))
-        >>> # case4: axis = None(default), keep_dims=None(default)
-        >>> net = nn.Moments()
-        >>> output = net(x)
-        >>> print(output)
-        (Tensor(shape=[], dtype=Float32, value= 4.5), Tensor(shape=[], dtype=Float32, value= 5.25))
-    """
-
-    def __init__(self, axis=None, keep_dims=None):
-        """Initialize Moments."""
-        super(Moments, self).__init__()
-        if axis is None:
-            axis = ()
-        if isinstance(axis, tuple):
-            for idx, item in enumerate(axis):
-                validator.check_value_type("axis[%d]" % idx, item, [int], self.cls_name)
-        self.axis = validator.check_value_type('axis', axis, [int, tuple], self.cls_name)
-        if keep_dims is None:
-            keep_dims = False
-        self.keep_dims = validator.check_value_type('keep_dims', keep_dims, [bool], self.cls_name)
-        self.cast = P.Cast()
-        self.reduce_mean = P.ReduceMean(keep_dims=True)
-        self.square_diff = P.SquaredDifference()
-        self.squeeze = P.Squeeze(self.axis)
-
-    def construct(self, x):
-        tensor_dtype = F.dtype(x)
-        _check_input_dtype("input x", tensor_dtype, [mstype.float16, mstype.float32], self.cls_name)
-        if tensor_dtype == mstype.float16:
-            x = self.cast(x, mstype.float32)
-        mean = self.reduce_mean(x, self.axis)
-        variance = self.reduce_mean(self.square_diff(x, F.stop_gradient(mean)), self.axis)
-        if not self.keep_dims:
-            mean = self.squeeze(mean)
-            variance = self.squeeze(variance)
-        if tensor_dtype == mstype.float16:
-            mean = self.cast(mean, mstype.float16)
-            variance = self.cast(variance, mstype.float16)
-            return mean, variance
-        return mean, variance
 
 
 class MatInverse(Cell):
