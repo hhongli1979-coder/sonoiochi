@@ -222,6 +222,7 @@ void DynamicTbeKernelMod::CopyTilingToDevice(void *stream_ptr) {
 
 bool DynamicTbeKernelMod::Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
                                  const std::vector<AddressPtr> &outputs, void *stream_ptr) {
+  MS_LOG(WARNING) << "wyc debug, DynamicTbeKernelMod launch 0";
   if (stream_ptr == nullptr) {
     MS_LOG(ERROR) << "The stream_ptr should not be nullptr.";
     return false;

@@ -271,6 +271,7 @@ void AclKernelMod::ProcessAttribute(const std::shared_ptr<AclOpDesc> &op_desc_pt
 
 bool AclKernelMod::Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &,
                           const std::vector<AddressPtr> &outputs, void *stream_ptr) {
+  MS_LOG(WARNING) << "wyc debug, AclKernelMod launch 0";
   if (stream_ptr == nullptr) {
     MS_LOG(ERROR) << "stream_ptr should not be nullptr.";
     return false;
