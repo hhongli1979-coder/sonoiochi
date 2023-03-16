@@ -16,7 +16,7 @@
 """Col2Im op"""
 from mindspore.ops.op_info_register import op_info_register, AiCPURegOp, DataType
 
-col2im_op_info = AiCPURegOp("Col2Im") \
+col2im_op_info = AiCPURegOp("Col2im") \
     .fusion_type("OPAQUE") \
     .input(0, "x", "required") \
     .input(1, "output_size", "required") \

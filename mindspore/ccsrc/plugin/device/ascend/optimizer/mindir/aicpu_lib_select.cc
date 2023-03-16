@@ -60,6 +60,7 @@ bool AICpuLibSelectPass::Process(const AnfNodePtr &node) const {
                                                                mindspore::kCholeskyInverseOpName,
                                                                mindspore::kCholeskySolveOpName,
                                                                mindspore::kCol2ImOpName,
+                                                               mindspore::kCol2imOpName,
                                                                mindspore::kCombinedNonMaxSuppressionOpName,
                                                                mindspore::kComplexOpName,
                                                                mindspore::kComplexAbsOpName,

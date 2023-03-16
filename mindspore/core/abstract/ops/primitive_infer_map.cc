@@ -65,6 +65,7 @@ PrimShapeDependMap &GetInferDependsMap() {
   static const auto &kConv2DBackpropFilter = prim::kPrimConv2DBackpropFilter->name();
   static const auto &kConv2DBackpropInput = prim::kPrimConv2DBackpropInput->name();
   static const auto &kCol2Im = prim::kPrimCol2Im->name();
+  static const auto &kCol2im = prim::kPrimCol2im->name();
   static const auto &kTile = prim::kPrimTile->name();
   static const auto &kTopK = prim::kPrimTopK->name();
   static const auto &kNonDeterministicInts = prim::kPrimNonDeterministicInts->name();
@@ -134,6 +135,7 @@ PrimShapeDependMap &GetInferDependsMap() {
                                     {kConv2DBackpropFilter, ShapeSet{2}},
                                     {kConv2DBackpropInput, ShapeSet{2}},
                                     {kCol2Im, ShapeSet{1}},
+                                    {kCol2im, ShapeSet{1}},
                                     {kAvgPoolGradV1, ShapeSet{0}},
                                     {kOneHot, ShapeSet{1, 3}},
                                     {kDropoutGenMask, ShapeSet{0}},
