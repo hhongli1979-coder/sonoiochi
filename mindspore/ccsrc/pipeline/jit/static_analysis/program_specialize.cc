@@ -1,7 +1,7 @@
 /**
  * This is the C++ adaptation and derivative work of Myia (https://github.com/mila-iqia/myia/).
  *
- * Copyright 2019-2022 Huawei Technologies Co., Ltd
+ * Copyright 2019-2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -446,7 +446,14 @@ AnfNodePtr FuncGraphSpecializer::GetReplicatedNode(const AnfNodePtr &node) {
   std::shared_ptr<FuncGraphSpecializer> specializer = GetTopSpecializer(node);
   auto iter = specializer->cloned_nodes().find(node);
   if (iter != specializer->cloned_nodes().end()) {
-    return iter->second;
+    auto replicated_node = iter->second;
+    // Transmit the flag of side effect node.
+    if (node->isa<CNode>() && node->cast<CNodePtr>()->has_side_effect_node()) {
+      auto replicated_cnode = replicated_node->cast<CNodePtr>();
+      MS_EXCEPTION_IF_NULL(replicated_cnode);
+      replicated_cnode->set_has_side_effect_node(true);
+    }
+    return replicated_node;
   }
   return node;
 }
