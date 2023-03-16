@@ -4,6 +4,7 @@ mindspore_lite.Converter
 .. py:class:: mindspore_lite.Converter()
 
     构造 `Converter` 的类。使用场景是：1. 将第三方模型转换生成MindSpore模型或MindSpore Lite模型；2. 将MindSpore模型转换生成MindSpore Lite模型。
+    关于Converter的方法和参数接口在端侧推理和云侧推理中的各版本支持情况，请参考对应版本教程中端侧工具篇和云侧工具篇中`使用Python接口模型转换`章节。
 
 
     .. note::
