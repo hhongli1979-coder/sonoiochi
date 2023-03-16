@@ -129,7 +129,7 @@ bool NoRepeatNGramCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPt
                             << output_index_j << " .";
           return false;
         }
-        output[output_index_i + output_index_j] = -(std::numeric_limits<T>::max)();
+        output[output_index_i + output_index_j] = -(std::numeric_limits<T>::infinity)();
       }
     }
   }

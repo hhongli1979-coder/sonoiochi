@@ -119,7 +119,7 @@ class NoRepeatNGram(Primitive):
     During beam search, if consecutive `ngram_size` words exist in the generated word sequence,
     the consecutive `ngram_size` words will be avoided during subsequent prediction.
     For example, when `ngram_size` is 3, the generated word sequence is [1, 2, 3, 2, 3],
-    the next predicted word will not be 2 and the value of `log_probs` will be replaced with -FLOAT_MAX.
+    the next predicted word will not be 2 and the value of `log_probs` will be replaced with -inf.
     Because 3 consecutive words [2, 3, 2] do not appear twice in the word sequence.
 
     Args:
@@ -129,7 +129,7 @@ class NoRepeatNGram(Primitive):
         - **state_seq** (Tensor) - n-gram word series, a 3-D tensor with shape: (batch_size, beam_width, m).
         - **log_probs** (Tensor) - Probability of occurrence of n-gram word series, a 3-D
           tensor with shape: (batch_size, beam_width, vocab_size).
-          The value of log_probs will be replaced with -FLOAT_MAX when n-grams repeated.
+          The value of log_probs will be replaced with -inf when n-grams repeated.
 
     Outputs:
         - **log_probs** (Tensor) - The output Tensor with same shape and type as original `log_probs`.
@@ -160,18 +160,18 @@ class NoRepeatNGram(Primitive):
         ...                      [0.5, 0.8, 0.8, 0.7, 0.7, 0.8, 0.2, 0.7, 0.9, 0.7]]], dtype=mindspore.float32)
         >>> output = no_repeat_ngram(state_seq, log_probs)
         >>> print(output)
-        [[[ 6.9999999e-01 -3.4028235e+38  6.0000002e-01  8.9999998e-01
-            2.0000000e-01 -3.4028235e+38  4.0000001e-01  6.0000002e-01
+        [[[ 6.9999999e-01 -inf  6.0000002e-01  8.9999998e-01
+            2.0000000e-01 -inf  4.0000001e-01  6.0000002e-01
             2.0000000e-01  6.9999999e-01]
           [ 4.0000001e-01  5.0000000e-01  6.0000002e-01  6.9999999e-01
             8.0000001e-01  1.0000000e-01  8.9999998e-01  8.0000001e-01
             6.9999999e-01  1.0000000e-01]]
          [[ 8.9999998e-01  6.9999999e-01  6.0000002e-01  3.0000001e-01
-            5.0000000e-01 -3.4028235e+38  5.0000000e-01  4.0000001e-01
+            5.0000000e-01 -inf  5.0000000e-01  4.0000001e-01
             8.0000001e-01  6.0000002e-01]
           [ 5.0000000e-01  8.0000001e-01  8.0000001e-01  6.9999999e-01
             6.9999999e-01  8.0000001e-01  2.0000000e-01  6.9999999e-01
-           -3.4028235e+38  6.9999999e-01]]]
+           -inf  6.9999999e-01]]]
     """
 
     @prim_attr_register

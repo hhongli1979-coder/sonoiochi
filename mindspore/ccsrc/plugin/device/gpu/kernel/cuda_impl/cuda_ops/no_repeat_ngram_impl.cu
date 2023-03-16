@@ -21,12 +21,7 @@
 
 template <typename T>
 __device__ __forceinline__ void max_val_init(T *init_val) {
-  *init_val = std::numeric_limits<T>::max();
-}
-// Handle fp16 differently for assignment
-template <>
-__device__ __forceinline__ void max_val_init(half *init_val) {
-  *init_val = __int2half_rd(65504);  // Max value for Half
+  *init_val = std::numeric_limits<T>::infinity();
 }
 
 template <typename StateType, typename LogProbType>
