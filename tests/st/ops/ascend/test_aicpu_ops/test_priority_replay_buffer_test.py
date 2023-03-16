@@ -47,7 +47,6 @@ class PriorityReplayBuffer(nn.Cell):
         return self.destroy_op()
 
 
-@pytest.mark.skip(reason="fail on run package upgrade")
 def test_priority_replay_buffer_ops():
     """
     Feature: PriorityReplayBuffer used in Reinforcement Learning.
