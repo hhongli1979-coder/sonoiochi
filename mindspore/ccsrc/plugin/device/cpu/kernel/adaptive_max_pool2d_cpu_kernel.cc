@@ -16,11 +16,8 @@
 
 #include "plugin/device/cpu/kernel/adaptive_max_pool2d_cpu_kernel.h"
 #include <algorithm>
-#include <random>
 #include <utility>
-#include <set>
 #include <map>
-#include <functional>
 #include "abstract/utils.h"
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
 #include "mindspore/core/ops/adaptive_max_pool2d.h"

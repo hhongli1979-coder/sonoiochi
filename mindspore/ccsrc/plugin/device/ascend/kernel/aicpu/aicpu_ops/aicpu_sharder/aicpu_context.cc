@@ -19,7 +19,6 @@
 #include <vector>
 #include <memory>
 #include <mutex>
-#include <thread>
 #include <utility>
 
 #include "common/kernel_log.h"

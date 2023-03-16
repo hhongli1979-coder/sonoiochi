@@ -20,7 +20,6 @@
 #include <memory>
 #include <utility>
 #include <map>
-#include <cmath>
 #include <limits>
 
 #include "mindspore/core/ops/no_repeat_ngram.h"

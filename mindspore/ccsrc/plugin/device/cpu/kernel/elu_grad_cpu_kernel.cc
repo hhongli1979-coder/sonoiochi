@@ -15,9 +15,7 @@
  */
 
 #include "plugin/device/cpu/kernel/elu_grad_cpu_kernel.h"
-#include <cmath>
 #include <string>
-#include <thread>
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
 #include "mindspore/core/ops/grad/elu_grad.h"
 

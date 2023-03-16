@@ -15,7 +15,6 @@
  */
 
 #include "plugin/device/cpu/kernel/hsigmoid_cpu_kernel.h"
-#include <algorithm>
 #include <functional>
 #include "mindspore/core/ops/hsigmoid.h"
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"

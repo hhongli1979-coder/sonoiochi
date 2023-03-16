@@ -15,7 +15,6 @@
  */
 #include "backend/common/graph_kernel/adapter/callback_impl.h"
 
-#include <algorithm>
 #include <vector>
 #include <utility>
 #include <memory>

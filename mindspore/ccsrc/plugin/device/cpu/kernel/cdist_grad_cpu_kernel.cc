@@ -15,7 +15,6 @@
  */
 
 #include "plugin/device/cpu/kernel/cdist_grad_cpu_kernel.h"
-#include <utility>
 #include <algorithm>
 #include "plugin/device/cpu/kernel/nnacl/op_base.h"
 namespace mindspore {

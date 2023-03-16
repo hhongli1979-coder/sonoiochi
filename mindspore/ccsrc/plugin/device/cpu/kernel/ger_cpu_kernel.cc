@@ -20,7 +20,6 @@
 #include <vector>
 #include <memory>
 #include <functional>
-#include <algorithm>
 #include <utility>
 
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"

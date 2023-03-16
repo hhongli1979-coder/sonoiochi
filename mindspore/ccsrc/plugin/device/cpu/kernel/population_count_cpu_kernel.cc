@@ -15,7 +15,6 @@
  */
 
 #include "plugin/device/cpu/kernel/population_count_cpu_kernel.h"
-#include <functional>
 #include <type_traits>
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
 

@@ -16,7 +16,6 @@
 
 #include "plugin/device/cpu/kernel/inplace_index_add_cpu_kernel.h"
 
-#include <algorithm>
 #include <map>
 #include <memory>
 #include <utility>

@@ -15,7 +15,6 @@
  */
 
 #include "plugin/device/cpu/kernel/embedding_look_up_comm_grad_cpu_kernel.h"
-#include <thread>
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
 #include "plugin/device/cpu/hal/device/mpi/mpi_interface.h"
 

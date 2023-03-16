@@ -15,9 +15,7 @@
  */
 
 #include "plugin/device/cpu/kernel/sparse_dense_cwise_add_cpu_kernel.h"
-#include <string>
 #include <vector>
-#include <algorithm>
 
 namespace mindspore {
 namespace kernel {

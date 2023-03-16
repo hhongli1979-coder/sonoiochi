@@ -14,9 +14,7 @@
  * limitations under the License.
  */
 
-#include <algorithm>
 #include <map>
-#include <set>
 #include <utility>
 #include "plugin/device/cpu/kernel/sparse_matrix_mul_cpu_kernel.h"
 #include "include/common/thread_pool.h"

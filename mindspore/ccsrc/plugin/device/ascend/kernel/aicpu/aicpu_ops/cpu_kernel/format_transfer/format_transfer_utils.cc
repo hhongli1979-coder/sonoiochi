@@ -16,9 +16,7 @@
 
 #include "cpu_kernel/format_transfer/format_transfer_utils.h"
 
-#include <functional>
 #include <memory>
-#include <numeric>
 
 #include "cpu_kernel/format_transfer/formats_definitions.h"
 #include "utils/kernel_util.h"

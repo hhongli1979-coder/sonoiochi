@@ -16,10 +16,8 @@
 
 #include "plugin/device/cpu/kernel/sparse_tensor_dense_matmul_cpu_kernel.h"
 #include <algorithm>
-#include <functional>
 #include <utility>
 #include <complex>
-#include <type_traits>
 
 namespace mindspore {
 namespace kernel {

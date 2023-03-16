@@ -16,17 +16,12 @@
 
 #include "transform/graph_ir/convert.h"
 
-#include <cinttypes>
 #include <algorithm>
-#include <queue>
-#include <stack>
-#include <unordered_set>
 #include <functional>
 #include "include/common/utils/utils.h"
 #include "include/common/utils/anfalgo.h"
 #include "include/common/debug/anf_ir_dump.h"
 #include "mindspore/core/ops/core_ops.h"
-#include "utils/anf_utils.h"
 #include "utils/log_adapter.h"
 #include "ir/graph_utils.h"
 #include "utils/symbolic.h"

@@ -15,7 +15,6 @@
  */
 
 #include "plugin/device/cpu/kernel/sspaddmm_cpu_kernel.h"
-#include <algorithm>
 #include <complex>
 #include <map>
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"

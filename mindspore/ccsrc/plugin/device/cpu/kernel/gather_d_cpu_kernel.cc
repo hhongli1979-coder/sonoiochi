@@ -14,7 +14,6 @@
  * limitations under the License.
  */
 #include "plugin/device/cpu/kernel/gather_d_cpu_kernel.h"
-#include <algorithm>
 #include <complex>
 #include <utility>
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"

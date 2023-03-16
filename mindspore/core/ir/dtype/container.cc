@@ -16,7 +16,6 @@
 
 #include "ir/dtype/container.h"
 #include <string>
-#include <cstdlib>
 #include <algorithm>
 #include <iostream>
 #include <iterator>

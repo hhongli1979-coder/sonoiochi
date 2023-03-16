@@ -16,7 +16,6 @@
 
 #include "plugin/device/cpu/kernel/is_close_cpu_kernel.h"
 #include <functional>
-#include <algorithm>
 #include <memory>
 #include "mindspore/core/ops/is_close.h"
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"

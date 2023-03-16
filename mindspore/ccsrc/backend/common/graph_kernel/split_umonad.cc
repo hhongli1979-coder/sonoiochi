@@ -16,8 +16,6 @@
 #include "backend/common/graph_kernel/split_umonad.h"
 
 #include <vector>
-#include <string>
-#include <algorithm>
 #include <memory>
 
 #include "mindspore/core/ops/core_ops.h"

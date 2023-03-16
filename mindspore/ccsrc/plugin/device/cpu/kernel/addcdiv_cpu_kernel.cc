@@ -17,9 +17,7 @@
 #include "plugin/device/cpu/kernel/addcdiv_cpu_kernel.h"
 
 #include <limits>
-#include <utility>
 #include <vector>
-#include <cmath>
 
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
 #include "plugin/device/cpu/kernel/arithmetic_cpu_kernel.h"

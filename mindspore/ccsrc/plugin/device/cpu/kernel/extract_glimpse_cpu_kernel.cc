@@ -16,13 +16,8 @@
 #include "plugin/device/cpu/kernel/extract_glimpse_cpu_kernel.h"
 #include <string>
 #include <random>
-#include <iostream>
 #include <algorithm>
 #include <utility>
-#include <functional>
-#include <cmath>
-#include <tuple>
-#include <type_traits>
 #include "utils/ms_utils.h"
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
 #include "mindspore/core/ops/extract_glimpse.h"
