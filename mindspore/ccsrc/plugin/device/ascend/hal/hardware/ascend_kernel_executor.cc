@@ -356,13 +356,16 @@ bool AscendKernelExecutor::GetKernelRealInputs(const CNodePtr &kernel, const vec
 bool AscendKernelExecutor::LaunchKernel(const CNodePtr &kernel, const vector<AddressPtr> &inputs,
                                         const vector<AddressPtr> &workspace, const vector<AddressPtr> &outputs,
                                         size_t stream_id) const {
+  MS_LOG(WARNING) << "wyc debug, Launch begin: " << kernel->DebugString();
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
+  MS_LOG(WARNING) << "wyc debug, 0";
   auto graph_id = AnfAlgo::GetGraphId(kernel.get());
   auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
   KernelType kernel_type = AnfAlgo::GetKernelType(kernel);
   MS_EXCEPTION_IF_NULL(kernel);
   (void)res_manager_->BindDeviceToCurrentThread(false);
+  MS_LOG(WARNING) << "wyc debug, 1";
 
   std::vector<AddressPtr> real_inputs;
   bool ret = GetKernelRealInputs(kernel, inputs, &real_inputs);
@@ -372,6 +375,7 @@ bool AscendKernelExecutor::LaunchKernel(const CNodePtr &kernel, const vector<Add
   }
   auto kernel_mod = AnfAlgo::GetKernelMod(kernel);
   MS_EXCEPTION_IF_NULL(kernel_mod);
+  MS_LOG(WARNING) << "wyc debug, 2";
 
   // Stream id may not be assigned in some scenarios, such as PyNative. Use the default stream in those cases.
   auto stream = AscendStreamMng::GetInstance().GetStream(stream_id);
@@ -379,6 +383,7 @@ bool AscendKernelExecutor::LaunchKernel(const CNodePtr &kernel, const vector<Add
     stream = AscendStreamMng::GetInstance().GetStream(kDefaultStreamIndex);
   }
   MS_EXCEPTION_IF_NULL(stream);
+  MS_LOG(WARNING) << "wyc debug, 3";
 #ifdef ENABLE_DEBUGGER
   if (DumpJsonParser::GetInstance().async_dump_enabled()) {
     auto register_dumper = debug::OverflowDumper::GetInstance(kAscendDevice);
@@ -386,6 +391,7 @@ bool AscendKernelExecutor::LaunchKernel(const CNodePtr &kernel, const vector<Add
     register_dumper->OpDebugRegisterForStream(kernel);
   }
 #endif
+  MS_LOG(WARNING) << "wyc debug, 4";
   bool is_dynamic_shape = common::AnfAlgo::IsDynamicShape(kernel);
   if (!is_dynamic_shape || !(common::AnfAlgo::GetBooleanAttr(kernel, kAttrMSFunction))) {
     auto iter = node_atomics_persistent_cache_.find(kernel);
@@ -398,6 +404,7 @@ bool AscendKernelExecutor::LaunchKernel(const CNodePtr &kernel, const vector<Add
       }
     }
   }
+  MS_LOG(WARNING) << "wyc debug, 5";
 
   // launch kernel
   if (nop_op_to_memcpy_.find(kernel) != nop_op_to_memcpy_.end()) {
@@ -414,12 +421,14 @@ bool AscendKernelExecutor::LaunchKernel(const CNodePtr &kernel, const vector<Add
       return false;
     }
   }
+  MS_LOG(WARNING) << "wyc debug, 6";
 #ifdef ENABLE_DEBUGGER
   if (DumpJsonParser::GetInstance().async_dump_enabled()) {
     auto kernel_dumper = debug::OverflowDumper::GetInstance(kAscendDevice);
     kernel_dumper->OpLoadDumpInfo(kernel);
   }
 #endif
+  MS_LOG(WARNING) << "wyc debug, 7";
 #ifndef ENABLE_SECURITY
   auto ascend_instance = profiler::ascend::AscendProfiler::GetInstance();
   MS_EXCEPTION_IF_NULL(ascend_instance);
@@ -427,6 +436,7 @@ bool AscendKernelExecutor::LaunchKernel(const CNodePtr &kernel, const vector<Add
     ascend_instance->GetNodeTaskIdStreamId(kernel, graph_id, UintToInt(device_id), kernel_type, kernel_mod->task_id());
   }
 #endif
+  MS_LOG(WARNING) << "wyc debug, Launch end";
   return PySyncRuning();
 }
 

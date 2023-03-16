@@ -30,6 +30,7 @@ using tbe::KernelManager;
 bool TbeKernelMod::Launch(const std::vector<mindspore::kernel::AddressPtr> &inputs,
                           const std::vector<mindspore::kernel::AddressPtr> &workspace,
                           const std::vector<mindspore::kernel::AddressPtr> &outputs, void *stream_ptr) {
+  MS_LOG(WARNING) << "wyc debug, TbeKernelMod launch 0";
   if (stream_ptr == nullptr) {
     MS_LOG(ERROR) << "stream_ptr should not be nullptr.";
     return false;
@@ -89,7 +90,10 @@ bool TbeKernelMod::Launch(const std::vector<mindspore::kernel::AddressPtr> &inpu
                          });
   }
 
+  MS_LOG(WARNING) << "wyc debug, is suxin??????";
   AddressPtr overflow_address_ptr = GetOverflowAddress();
+  MS_LOG(WARNING) << "wyc debug, is suxin!!!!!!!";
+
   if (overflow_address_ptr != nullptr) {
     runtimeargs.emplace_back(overflow_address_ptr->addr);
     MS_LOG(DEBUG) << "Assign overflow memory for node " << cnode->fullname_with_scope() << ", addr is "
