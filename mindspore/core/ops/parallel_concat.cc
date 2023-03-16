@@ -64,6 +64,7 @@ abstract::ShapePtr ParallelConcatInferShape(const PrimitivePtr &primitive,
     if (shape_i->IsDynamic()) {
       auto ret_shape = element0_shape;
       ret_shape[axis] = -1;
+      (void)primitive->AddAttr("shape", MakeValue(ret_shape));
       return std::make_shared<abstract::Shape>(ret_shape);
     }
   }
