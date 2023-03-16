@@ -90,7 +90,10 @@ bool TbeKernelMod::Launch(const std::vector<mindspore::kernel::AddressPtr> &inpu
                          });
   }
 
+  MS_LOG(WARNING) << "wyc debug, is suxin??????";
   AddressPtr overflow_address_ptr = GetOverflowAddress();
+  MS_LOG(WARNING) << "wyc debug, is suxin!!!!!!!";
+
   if (overflow_address_ptr != nullptr) {
     runtimeargs.emplace_back(overflow_address_ptr->addr);
     MS_LOG(DEBUG) << "Assign overflow memory for node " << cnode->fullname_with_scope() << ", addr is "
