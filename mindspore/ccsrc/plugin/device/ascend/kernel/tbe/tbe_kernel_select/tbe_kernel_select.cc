@@ -36,6 +36,7 @@ constexpr int64_t kDynamicInvalidNum = -1;
 constexpr size_t kDynamicFirstInputIndex = 0;
 constexpr size_t kMatMulInputSize = 3;
 
+static const std::vector<std::string> AclSupportList = {kCombinedNonMaxSuppressionOpName};
 bool IsSkipStaticImplCheck(const std::string &op_name) {
   const std::set<std::string> only_has_dynamic_impl = {kUnsortedSegmentSumOpName};
   return (only_has_dynamic_impl.count(op_name) != 0);
@@ -230,7 +231,9 @@ void TbeKernelSelect::FilterInvalidKernelInfo() {
       continue;
     }
     // Skip check for ACL op.
-    if (!common::AnfAlgo::HasNodeAttr(kAttrMutableKernel, cnode_ptr_)) {
+    auto node_name = common::AnfAlgo::GetCNodeName(cnode_ptr_);
+    bool check_support = std::find(AclSupportList.begin(), AclSupportList.end(), node_name) != AclSupportList.end();
+    if (check_support || !common::AnfAlgo::HasNodeAttr(kAttrMutableKernel, cnode_ptr_)) {
       if (!TbeCheckSupported(kernel_build_info)) {
         continue;
       }
