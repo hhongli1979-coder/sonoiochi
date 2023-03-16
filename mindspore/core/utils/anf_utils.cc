@@ -17,7 +17,6 @@
 #include "utils/anf_utils.h"
 #include <memory>
 #include <string>
-#include <list>
 #include <algorithm>
 #include "mindspore/core/ops/core_ops.h"
 #include "utils/trace_base.h"

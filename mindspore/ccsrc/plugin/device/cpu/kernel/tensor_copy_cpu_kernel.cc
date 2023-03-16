@@ -16,7 +16,6 @@
 
 #include "plugin/device/cpu/kernel/tensor_copy_cpu_kernel.h"
 
-#include <algorithm>
 #include <complex>
 #include <functional>
 #include <map>

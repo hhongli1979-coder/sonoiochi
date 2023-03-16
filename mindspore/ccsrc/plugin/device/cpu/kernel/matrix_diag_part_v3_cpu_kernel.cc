@@ -16,7 +16,6 @@
 
 #include "plugin/device/cpu/kernel/matrix_diag_part_v3_cpu_kernel.h"
 #include <algorithm>
-#include <iostream>
 #include <memory>
 #include <string>
 #include <tuple>

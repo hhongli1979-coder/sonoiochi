@@ -17,7 +17,6 @@
 #include "distributed/rpc/tcp/tcp_comm.h"
 
 #include <mutex>
-#include <utility>
 #include <memory>
 
 #include "actor/aid.h"

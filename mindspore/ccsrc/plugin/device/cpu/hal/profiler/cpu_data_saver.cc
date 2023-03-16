@@ -14,8 +14,6 @@
  * limitations under the License.
  */
 #include "plugin/device/cpu/hal/profiler/cpu_data_saver.h"
-#include <fstream>
-#include <numeric>
 #include "utils/log_adapter.h"
 #include "utils/ms_utils.h"
 #include "utils/ms_context.h"

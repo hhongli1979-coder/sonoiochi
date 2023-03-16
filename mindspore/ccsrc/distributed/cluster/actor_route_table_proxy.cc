@@ -15,7 +15,6 @@
  */
 
 #include <string>
-#include <vector>
 #include "distributed/cluster/actor_route_table_proxy.h"
 
 namespace mindspore {

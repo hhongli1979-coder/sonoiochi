@@ -15,9 +15,7 @@
  */
 
 #include "plugin/device/cpu/kernel/channel_shuffle_cpu_kernel.h"
-#include <functional>
 #include <vector>
-#include <complex>
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
 
 namespace mindspore {

@@ -18,8 +18,6 @@
 #include <algorithm>
 #include <utility>
 #include <complex>
-#include <functional>
-#include <type_traits>
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
 
 namespace mindspore {

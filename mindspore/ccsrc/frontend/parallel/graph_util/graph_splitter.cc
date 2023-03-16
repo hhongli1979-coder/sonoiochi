@@ -15,7 +15,6 @@
  */
 
 #include "frontend/parallel/graph_util/graph_splitter.h"
-#include <unordered_map>
 #include <set>
 #include <vector>
 #include <string>

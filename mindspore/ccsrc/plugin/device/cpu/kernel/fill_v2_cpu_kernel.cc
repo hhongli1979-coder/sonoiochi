@@ -15,10 +15,7 @@
  */
 
 #include "plugin/device/cpu/kernel/fill_v2_cpu_kernel.h"
-#include <cmath>
 #include <string>
-#include <thread>
-#include <map>
 #include <complex>
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
 

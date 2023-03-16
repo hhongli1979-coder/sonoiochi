@@ -18,9 +18,7 @@
 #include <algorithm>
 #include <ctime>
 #include <functional>
-#include <limits>
 #include <mutex>
-#include <random>
 #include "kernel/common_utils.h"
 #include "mindspore/core/ops/histogram.h"
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"

@@ -15,7 +15,6 @@
  */
 
 #include "plugin/device/cpu/kernel/mkldnn/matmul_cpu_kernel_func.h"
-#include <utility>
 #include <map>
 #include <memory>
 #include <string>

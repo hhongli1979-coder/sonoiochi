@@ -17,7 +17,6 @@
 #include "plugin/device/cpu/kernel/cumulative_logsumexp_cpu_kernel.h"
 #include <cmath>
 #include <string>
-#include <thread>
 #include <map>
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
 #include "plugin/device/cpu/kernel/mkldnn/mkl_cpu_kernel.h"

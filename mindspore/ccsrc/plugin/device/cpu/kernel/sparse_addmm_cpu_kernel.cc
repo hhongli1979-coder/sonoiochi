@@ -16,7 +16,6 @@
 
 #include "plugin/device/cpu/kernel/sparse_addmm_cpu_kernel.h"
 #include <algorithm>
-#include <functional>
 #include <utility>
 
 namespace mindspore {

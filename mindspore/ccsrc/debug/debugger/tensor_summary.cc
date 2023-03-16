@@ -21,7 +21,6 @@
 #include <memory>
 #include <bitset>
 #include <tuple>
-#include <type_traits>
 
 #ifdef OFFLINE_DBG_MODE
 #include "base/float16.h"

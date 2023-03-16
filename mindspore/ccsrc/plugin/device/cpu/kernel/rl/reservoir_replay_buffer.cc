@@ -17,7 +17,6 @@
 #include "plugin/device/cpu/kernel/rl/reservoir_replay_buffer.h"
 
 #include <vector>
-#include <tuple>
 #include <memory>
 #include <algorithm>
 #include "kernel/kernel.h"

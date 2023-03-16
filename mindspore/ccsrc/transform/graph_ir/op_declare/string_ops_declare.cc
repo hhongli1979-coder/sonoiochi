@@ -15,7 +15,6 @@
  */
 
 #include "transform/graph_ir/op_declare/string_ops_declare.h"
-#include <vector>
 
 namespace mindspore::transform {
 INPUT_MAP(StringUpper) = {{1, INPUT_DESC(input)}};

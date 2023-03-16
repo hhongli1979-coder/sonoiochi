@@ -15,7 +15,6 @@
  */
 
 #include "plugin/device/cpu/kernel/data_format_dim_map_cpu_kernel.h"
-#include <algorithm>
 #include <functional>
 #include "mindspore/core/ops/data_format_dim_map.h"
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"

@@ -15,7 +15,6 @@
  */
 
 #include "plugin/device/cpu/kernel/smooth_l1_loss_cpu_kernel.h"
-#include <algorithm>
 #include <utility>
 #include <string>
 #include <map>

@@ -16,17 +16,11 @@
 
 #include "distributed/rpc/tcp/event_loop.h"
 
-#include <arpa/inet.h>
-#include <netinet/in.h>
-#include <netinet/tcp.h>
 #include <sys/eventfd.h>
-#include <sys/socket.h>
 #include <securec.h>
 #include <unistd.h>
 #include <utility>
-#include <atomic>
 #include <string>
-#include <thread>
 
 #include "actor/log.h"
 #include "utils/convert_utils_base.h"

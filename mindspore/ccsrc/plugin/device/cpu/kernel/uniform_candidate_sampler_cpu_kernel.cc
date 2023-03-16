@@ -19,7 +19,6 @@
 #include <functional>
 #include <memory>
 #include <random>
-#include <sstream>
 #include "abstract/utils.h"
 #include "mindspore/core/ops/uniform_candidate_sampler.h"
 #include "mindspore/core/ops/core_ops.h"

@@ -16,7 +16,6 @@
 
 #include "plugin/device/cpu/kernel/slice_grad_cpu_kernel.h"
 
-#include <algorithm>
 #include <string>
 #include <map>
 #include <complex>

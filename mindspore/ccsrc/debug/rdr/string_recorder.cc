@@ -14,7 +14,6 @@
  * limitations under the License.
  */
 #include "debug/rdr/string_recorder.h"
-#include <sys/stat.h>
 #include <fstream>
 #include <utility>
 #include "mindspore/core/utils/log_adapter.h"

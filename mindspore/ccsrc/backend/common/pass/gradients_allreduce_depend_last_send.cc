@@ -15,7 +15,6 @@
  */
 
 #include "backend/common/pass/gradients_allreduce_depend_last_send.h"
-#include <algorithm>
 #include "include/common/utils/anfalgo.h"
 #include "include/common/utils/parallel_context.h"
 

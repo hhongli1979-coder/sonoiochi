@@ -18,7 +18,6 @@
 #include <algorithm>
 #include <random>
 #include <utility>
-#include <set>
 #include <map>
 #include <functional>
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"

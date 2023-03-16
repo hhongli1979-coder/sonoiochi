@@ -16,7 +16,6 @@
 
 #include "plugin/device/cpu/kernel/nextafter_cpu_kernel.h"
 #include <cmath>
-#include <algorithm>
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
 
 namespace mindspore {

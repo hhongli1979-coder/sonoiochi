@@ -16,7 +16,6 @@
 
 #include "plugin/device/cpu/kernel/apply_adagrad_cpu_kernel.h"
 
-#include <thread>
 #include <vector>
 #include <complex>
 

@@ -14,8 +14,6 @@
  * limitations under the License.
  */
 #include "plugin/device/cpu/kernel/fractional_max_pool3d_with_fixed_ksize_cpu_kernel.h"
-#include <algorithm>
-#include <iostream>
 #include <limits>
 #include <utility>
 #include <vector>

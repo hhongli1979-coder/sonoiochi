@@ -23,7 +23,6 @@
 #include <map>
 #include <string>
 #include <algorithm>
-#include <functional>
 #include "abstract/utils.h"
 #include "plugin/device/cpu/hal/device/cpu_common.h"
 #include "utils/file_utils.h"
