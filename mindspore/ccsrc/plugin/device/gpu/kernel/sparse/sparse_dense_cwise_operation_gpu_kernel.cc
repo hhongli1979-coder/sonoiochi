@@ -27,15 +27,6 @@
 
 namespace mindspore {
 namespace kernel {
-#define SPARSE_DENSE_CWISE_OPERATION_GPU_REGISTER(T_DT, T) \
-  KernelAttr()                                             \
-    .AddInputAttr(kNumberTypeInt64)                        \
-    .AddInputAttr(T_DT)                                    \
-    .AddInputAttr(kNumberTypeInt64)                        \
-    .AddInputAttr(T_DT)                                    \
-    .AddOutputAttr(T_DT),                                  \
-    &SparseDenseCwiseOperationGpuKernelMod::LaunchKernel<T>
-
 constexpr int64_t INPUT_DIMS_1 = 1;
 constexpr int64_t INPUT_DIMS_2 = 2;
 
@@ -95,9 +86,7 @@ int SparseDenseCwiseOperationGpuKernelMod::Resize(const BaseOperatorPtr &base_op
     dense_shape_ = std::vector<int64_t>(inputs[kIndex3]->GetDeviceShapeAdaptively().begin(),
                                         inputs[kIndex3]->GetDeviceShapeAdaptively().end());
 
-    dense_num_ =
-      std::accumulate(dense_shape_.begin(), dense_shape_.end(), 1,
-                      std::multiplies<int64_t>());  // dense_dims_ = static_cast<int64_t>(dense_shape_.size());
+    dense_num_ = std::accumulate(dense_shape_.begin(), dense_shape_.end(), 1, std::multiplies<int64_t>());
   }
 
   data_unit_size_ = abstract::TypeIdSize(inputs.at(kIndex1)->GetDtype());
@@ -226,19 +215,97 @@ bool SparseDenseCwiseOperationGpuKernelMod::LaunchKernel(const std::vector<Addre
 
 const SparseDenseCwiseOperationGpuKernelMod::SupportList &SparseDenseCwiseOperationGpuKernelMod::GetFuncList() const {
   static const SparseDenseCwiseOperationGpuKernelMod::SupportList func_list = {
-    {SPARSE_DENSE_CWISE_OPERATION_GPU_REGISTER(kNumberTypeInt8, int8_t)},
-    {SPARSE_DENSE_CWISE_OPERATION_GPU_REGISTER(kNumberTypeInt16, int16_t)},
-    {SPARSE_DENSE_CWISE_OPERATION_GPU_REGISTER(kNumberTypeInt32, int32_t)},
-    {SPARSE_DENSE_CWISE_OPERATION_GPU_REGISTER(kNumberTypeInt64, int64_t)},
-    {SPARSE_DENSE_CWISE_OPERATION_GPU_REGISTER(kNumberTypeUInt8, uint8_t)},
-    {SPARSE_DENSE_CWISE_OPERATION_GPU_REGISTER(kNumberTypeUInt16, uint16_t)},
-    {SPARSE_DENSE_CWISE_OPERATION_GPU_REGISTER(kNumberTypeUInt32, uint32_t)},
-    {SPARSE_DENSE_CWISE_OPERATION_GPU_REGISTER(kNumberTypeUInt64, uint64_t)},
-    {SPARSE_DENSE_CWISE_OPERATION_GPU_REGISTER(kNumberTypeFloat16, half)},
-    {SPARSE_DENSE_CWISE_OPERATION_GPU_REGISTER(kNumberTypeFloat32, float)},
-    {SPARSE_DENSE_CWISE_OPERATION_GPU_REGISTER(kNumberTypeFloat64, double)},
-    {SPARSE_DENSE_CWISE_OPERATION_GPU_REGISTER(kNumberTypeComplex64, utils::Complex<float>)},
-    {SPARSE_DENSE_CWISE_OPERATION_GPU_REGISTER(kNumberTypeComplex128, utils::Complex<double>)}};
+    {KernelAttr()
+       .AddInputAttr(kNumberTypeInt64)
+       .AddInputAttr(kNumberTypeInt8)
+       .AddInputAttr(kNumberTypeInt64)
+       .AddInputAttr(kNumberTypeInt8)
+       .AddOutputAttr(kNumberTypeInt8),
+     &SparseDenseCwiseOperationGpuKernelMod::LaunchKernel<int8_t>},
+    {KernelAttr()
+       .AddInputAttr(kNumberTypeInt64)
+       .AddInputAttr(kNumberTypeInt16)
+       .AddInputAttr(kNumberTypeInt64)
+       .AddInputAttr(kNumberTypeInt16)
+       .AddOutputAttr(kNumberTypeInt16),
+     &SparseDenseCwiseOperationGpuKernelMod::LaunchKernel<int16_t>},
+    {KernelAttr()
+       .AddInputAttr(kNumberTypeInt64)
+       .AddInputAttr(kNumberTypeInt32)
+       .AddInputAttr(kNumberTypeInt64)
+       .AddInputAttr(kNumberTypeInt32)
+       .AddOutputAttr(kNumberTypeInt32),
+     &SparseDenseCwiseOperationGpuKernelMod::LaunchKernel<int32_t>},
+    {KernelAttr()
+       .AddInputAttr(kNumberTypeInt64)
+       .AddInputAttr(kNumberTypeInt64)
+       .AddInputAttr(kNumberTypeInt64)
+       .AddInputAttr(kNumberTypeInt64)
+       .AddOutputAttr(kNumberTypeInt64),
+     &SparseDenseCwiseOperationGpuKernelMod::LaunchKernel<int64_t>},
+    {KernelAttr()
+       .AddInputAttr(kNumberTypeInt64)
+       .AddInputAttr(kNumberTypeUInt8)
+       .AddInputAttr(kNumberTypeInt64)
+       .AddInputAttr(kNumberTypeUInt8)
+       .AddOutputAttr(kNumberTypeUInt8),
+     &SparseDenseCwiseOperationGpuKernelMod::LaunchKernel<uint8_t>},
+    {KernelAttr()
+       .AddInputAttr(kNumberTypeInt64)
+       .AddInputAttr(kNumberTypeUInt16)
+       .AddInputAttr(kNumberTypeInt64)
+       .AddInputAttr(kNumberTypeUInt16)
+       .AddOutputAttr(kNumberTypeUInt16),
+     &SparseDenseCwiseOperationGpuKernelMod::LaunchKernel<uint16_t>},
+    {KernelAttr()
+       .AddInputAttr(kNumberTypeInt64)
+       .AddInputAttr(kNumberTypeUInt32)
+       .AddInputAttr(kNumberTypeInt64)
+       .AddInputAttr(kNumberTypeUInt32)
+       .AddOutputAttr(kNumberTypeUInt32),
+     &SparseDenseCwiseOperationGpuKernelMod::LaunchKernel<uint32_t>},
+    {KernelAttr()
+       .AddInputAttr(kNumberTypeInt64)
+       .AddInputAttr(kNumberTypeUInt64)
+       .AddInputAttr(kNumberTypeInt64)
+       .AddInputAttr(kNumberTypeUInt64)
+       .AddOutputAttr(kNumberTypeUInt64),
+     &SparseDenseCwiseOperationGpuKernelMod::LaunchKernel<uint64_t>},
+    {KernelAttr()
+       .AddInputAttr(kNumberTypeInt64)
+       .AddInputAttr(kNumberTypeFloat16)
+       .AddInputAttr(kNumberTypeInt64)
+       .AddInputAttr(kNumberTypeFloat16)
+       .AddOutputAttr(kNumberTypeFloat16),
+     &SparseDenseCwiseOperationGpuKernelMod::LaunchKernel<half>},
+    {KernelAttr()
+       .AddInputAttr(kNumberTypeInt64)
+       .AddInputAttr(kNumberTypeFloat32)
+       .AddInputAttr(kNumberTypeInt64)
+       .AddInputAttr(kNumberTypeFloat32)
+       .AddOutputAttr(kNumberTypeFloat32),
+     &SparseDenseCwiseOperationGpuKernelMod::LaunchKernel<float>},
+    {KernelAttr()
+       .AddInputAttr(kNumberTypeInt64)
+       .AddInputAttr(kNumberTypeFloat64)
+       .AddInputAttr(kNumberTypeInt64)
+       .AddInputAttr(kNumberTypeFloat64)
+       .AddOutputAttr(kNumberTypeFloat64),
+     &SparseDenseCwiseOperationGpuKernelMod::LaunchKernel<double>},
+    {KernelAttr()
+       .AddInputAttr(kNumberTypeInt64)
+       .AddInputAttr(kNumberTypeComplex64)
+       .AddInputAttr(kNumberTypeInt64)
+       .AddInputAttr(kNumberTypeComplex64)
+       .AddOutputAttr(kNumberTypeComplex64),
+     &SparseDenseCwiseOperationGpuKernelMod::LaunchKernel<utils::Complex<float>>},
+    {KernelAttr()
+       .AddInputAttr(kNumberTypeInt64)
+       .AddInputAttr(kNumberTypeComplex128)
+       .AddInputAttr(kNumberTypeInt64)
+       .AddInputAttr(kNumberTypeComplex128)
+       .AddOutputAttr(kNumberTypeComplex128),
+     &SparseDenseCwiseOperationGpuKernelMod::LaunchKernel<utils::Complex<double>>}};
   return func_list;
 }
 

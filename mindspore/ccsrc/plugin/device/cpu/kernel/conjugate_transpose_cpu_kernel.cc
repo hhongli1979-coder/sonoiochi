@@ -112,7 +112,7 @@ void ConjugateTransposeCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> 
         MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the perm value must be in [-" << perm_size << ", "
                           << (perm_size - 1) << "], but got " << p << " .";
       }
-      axes_.emplace_back(p);
+      axes_.emplace_back(static_cast<size_t>(p));
     }
   } else if (perm_type_ == kNumberTypeInt64) {
     auto perm_addr = static_cast<int64_t *>(inputs[1]->addr);
@@ -124,7 +124,7 @@ void ConjugateTransposeCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> 
         MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the perm value must be in [-" << perm_size << ", "
                           << (perm_size - 1) << "], but got " << p << " .";
       }
-      axes_.emplace_back(p);
+      axes_.emplace_back(static_cast<size_t>(p));
     }
   }
 
@@ -185,7 +185,7 @@ void ConjugateTransposeCpuKernelMod::LaunchComplexKernel(const std::vector<Addre
         MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the perm value must be in [-" << perm_size << ", "
                           << (perm_size - 1) << "], but got " << p << " .";
       }
-      axes_.emplace_back(p);
+      axes_.emplace_back(static_cast<size_t>(p));
     }
   } else if (perm_type_ == kNumberTypeInt64) {
     auto perm_addr = static_cast<int64_t *>(inputs[1]->addr);
@@ -197,7 +197,7 @@ void ConjugateTransposeCpuKernelMod::LaunchComplexKernel(const std::vector<Addre
         MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the perm value must be in [-" << perm_size << ", "
                           << (perm_size - 1) << "], but got " << p << " .";
       }
-      axes_.emplace_back(p);
+      axes_.emplace_back(static_cast<size_t>(p));
     }
   }
 
@@ -287,7 +287,8 @@ int ConjugateTransposeCpuKernelMod::DoTranspose(const T *in_data, T *out_data, c
 
 template <typename T>
 void ConjugateTransposeCpuKernelMod::TransposeDim2(const T *in_data, T *out_data, const int *strides,
-                                                   const int *out_strides, const int *perm, const int *output_shape) {
+                                                   const int *out_strides, const int *perm,
+                                                   const int *output_shape) const {
   const int stride0 = strides[perm[kIndex0]];
   const int stride1 = strides[perm[kIndex1]];
   const int output0 = output_shape[kIndex0];
@@ -303,7 +304,8 @@ void ConjugateTransposeCpuKernelMod::TransposeDim2(const T *in_data, T *out_data
 
 template <typename T>
 void ConjugateTransposeCpuKernelMod::TransposeDim3(const T *in_data, T *out_data, const int *strides,
-                                                   const int *out_strides, const int *perm, const int *output_shape) {
+                                                   const int *out_strides, const int *perm,
+                                                   const int *output_shape) const {
   const int stride0 = strides[perm[kIndex0]];
   const int stride1 = strides[perm[kIndex1]];
   const int stride2 = strides[perm[kIndex2]];
@@ -327,7 +329,8 @@ void ConjugateTransposeCpuKernelMod::TransposeDim3(const T *in_data, T *out_data
 
 template <typename T>
 void ConjugateTransposeCpuKernelMod::TransposeDim4(const T *in_data, T *out_data, const int *strides,
-                                                   const int *out_strides, const int *perm, const int *output_shape) {
+                                                   const int *out_strides, const int *perm,
+                                                   const int *output_shape) const {
   const int stride0 = strides[perm[kIndex0]];
   const int stride1 = strides[perm[kIndex1]];
   const int stride2 = strides[perm[kIndex2]];
@@ -362,7 +365,8 @@ void ConjugateTransposeCpuKernelMod::TransposeDim4(const T *in_data, T *out_data
 
 template <typename T>
 void ConjugateTransposeCpuKernelMod::TransposeDim5(const T *in_data, T *out_data, const int *strides,
-                                                   const int *out_strides, const int *perm, const int *output_shape) {
+                                                   const int *out_strides, const int *perm,
+                                                   const int *output_shape) const {
   const int stride0 = strides[perm[kIndex0]];
   const int stride1 = strides[perm[kIndex1]];
   const int stride2 = strides[perm[kIndex2]];
@@ -401,7 +405,8 @@ void ConjugateTransposeCpuKernelMod::TransposeDim5(const T *in_data, T *out_data
 
 template <typename T>
 void ConjugateTransposeCpuKernelMod::TransposeDim6(const T *in_data, T *out_data, const int *strides,
-                                                   const int *out_strides, const int *perm, const int *output_shape) {
+                                                   const int *out_strides, const int *perm,
+                                                   const int *output_shape) const {
   const int stride0 = strides[perm[kIndex0]];
   const int stride1 = strides[perm[kIndex1]];
   const int stride2 = strides[perm[kIndex2]];
@@ -447,7 +452,8 @@ void ConjugateTransposeCpuKernelMod::TransposeDim6(const T *in_data, T *out_data
 
 template <typename T>
 void ConjugateTransposeCpuKernelMod::TransposeDim7(const T *in_data, T *out_data, const int *strides,
-                                                   const int *out_strides, const int *perm, const int *output_shape) {
+                                                   const int *out_strides, const int *perm,
+                                                   const int *output_shape) const {
   const int stride0 = strides[perm[kIndex0]];
   const int stride1 = strides[perm[kIndex1]];
   const int stride2 = strides[perm[kIndex2]];
@@ -501,7 +507,7 @@ void ConjugateTransposeCpuKernelMod::TransposeDim7(const T *in_data, T *out_data
 
 template <typename T>
 void ConjugateTransposeCpuKernelMod::ParallelRun(const T *input_addr, T *output_addr, const int *output_shape,
-                                                 size_t count, const TransposeParameter *transpose_param) {
+                                                 size_t count, const TransposeParameter *transpose_param) const {
   auto max_thread_num = common::ThreadPool::GetInstance().GetSyncRunThreadNum();
   const float block_size = 128.0;
   const size_t thread_num =
@@ -520,7 +526,7 @@ void ConjugateTransposeCpuKernelMod::ParallelRun(const T *input_addr, T *output_
 template <typename T>
 void ConjugateTransposeCpuKernelMod::TransposeDims(const T *in_data, T *out_data, const int *output_shape,
                                                    const TransposeParameter *transpose_param, int task_id,
-                                                   int thread_num) {
+                                                   int thread_num) const {
   NNACL_CHECK_NULL_RETURN_VOID(in_data);
   NNACL_CHECK_NULL_RETURN_VOID(out_data);
   NNACL_CHECK_NULL_RETURN_VOID(output_shape);
@@ -537,8 +543,9 @@ void ConjugateTransposeCpuKernelMod::TransposeDims(const T *in_data, T *out_data
   if (count <= 0) {
     return;
   }
-  count = MSMIN(offset_size, static_cast<uint32_t>(count));
-  for (int idx = static_cast<int32_t>(task_offset); static_cast<uint32_t>(idx) < task_offset + count; ++idx) {
+  count = static_cast<int32_t>(MSMIN(offset_size, static_cast<uint32_t>(count)));
+  for (int idx = static_cast<int32_t>(task_offset);
+       static_cast<uint32_t>(idx) < task_offset + static_cast<uint32_t>(count); ++idx) {
     int pos = idx;
     int output_idx = 0;
     int input_idx = 0;
