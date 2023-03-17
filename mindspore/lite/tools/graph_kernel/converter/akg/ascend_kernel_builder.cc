@@ -19,6 +19,23 @@
 #include "utils/anf_utils.h"
 
 namespace mindspore::graphkernel {
+namespace {
+void CheckCustomOpIONum(size_t input_num, size_t output_num) {
+  constexpr size_t input_num_min = 1;
+  constexpr size_t input_num_max = 7;
+  constexpr size_t output_num_min = 1;
+  constexpr size_t output_num_max = 5;
+  if (input_num < input_num_min || input_num > input_num_max) {
+    MS_LOG(EXCEPTION) << "Custom op input num should be in range [" << input_num_min << ", " << input_num_max
+                      << "], but got " << input_num;
+  }
+  if (output_num < output_num_min || output_num > output_num_max) {
+    MS_LOG(EXCEPTION) << "Custom op output num should be in range [" << output_num_min << ", " << output_num_max
+                      << "], but got " << output_num;
+  }
+}
+}  // namespace
+
 bool AscendKernelBuilder::CompileJsonsInAnfnodes(const AnfNodePtrList &node_list) {
   dir_path_ = SaveNodesInfo(node_list, "./akg_kernel_meta", AkgKernelBuilder::json_option(), &node_info_map_, nullptr);
   return !dir_path_.empty();
@@ -31,10 +48,13 @@ AnfNodePtr AscendKernelBuilder::CreateCustomOp(const FuncGraphPtr &func_graph, c
   auto inputs = cnode->inputs();
   inputs[0] = NewValueNode(custom_prim);
   auto custom_cnode = func_graph->NewCNode(inputs);
+  custom_prim->EraseAttr("IsFeatureMapInputList");
+  custom_prim->EraseAttr("IsFeatureMapOutput");
 
   auto json_kernel_name = node_info_map_[cnode->cast<AnfNodePtr>()];
   auto input_num = AnfUtils::GetInputTensorNum(cnode);
   auto output_num = AnfUtils::GetOutputTensorNum(cnode);
+  CheckCustomOpIONum(input_num, output_num);
   std::vector<std::string> input_names;
   std::vector<std::string> output_names;
   for (size_t i = 0; i < input_num; ++i) {
@@ -44,7 +64,10 @@ AnfNodePtr AscendKernelBuilder::CreateCustomOp(const FuncGraphPtr &func_graph, c
     output_names.push_back("y" + std::to_string(i));
   }
 
-  custom_prim->set_attr("reg_op_name", MakeValue(json_kernel_name));
+  std::ostringstream oss;
+  oss << "Fused_x" << input_num << "_y" << output_num;
+  std::string op_tye = oss.str();
+  custom_prim->set_attr("reg_op_name", MakeValue(op_tye));
   custom_prim->set_attr("info_path", MakeValue(dir_path_ + "/" + json_kernel_name + ".info"));
   custom_prim->set_attr("input_names", MakeValue(input_names));
   custom_prim->set_attr("output_names", MakeValue(output_names));

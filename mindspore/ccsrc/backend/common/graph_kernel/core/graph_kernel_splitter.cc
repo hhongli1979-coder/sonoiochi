@@ -652,6 +652,11 @@ bool GraphKernelSplitter::Run(const FuncGraphPtr &func_graph) {
   for (auto iter = todos.crbegin(); iter != todos.crend(); ++iter) {
     auto node = (*iter)->cast<CNodePtr>();
     if (node != nullptr && AnfUtils::IsGraphKernel(node)) {
+      // TODO: LayerNorm not split
+      auto scope = node->fullname_with_scope();
+      if (scope.find("ReduceMean") != std::string::npos || scope.find("Assign") != std::string::npos) {
+        continue;
+      }
       changed = TrySplit(node) || changed;
     }
   }
