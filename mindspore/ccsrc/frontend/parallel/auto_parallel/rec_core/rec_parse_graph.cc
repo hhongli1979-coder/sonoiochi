@@ -136,6 +136,7 @@ const std::map<std::string, OperatorType> DictOpType{
   {FLOOR, OperatorType::kRecElmWiseOp},
   {CEIL, OperatorType::kRecElmWiseOp},
   {FLOORDIV, OperatorType::kRecElmWiseOp},
+  {FLATTEN, OperatorType::kRecReshape},
   {"FloorMod", OperatorType::kRecElmWiseOp},
   {GREATER, OperatorType::kRecElmWiseOp},
   {"GreaterEqual", OperatorType::kRecElmWiseOp},
