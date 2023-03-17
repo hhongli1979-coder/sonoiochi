@@ -16,7 +16,6 @@
 
 #include "src/extendrt/delegate/tensorrt/op/shape_tensorrt.h"
 #include "ops/shape.h"
-#include "ops/dynamic_shape.h"
 
 namespace mindspore::lite {
 int ShapeTensorRT::IsSupport(const BaseOperatorPtr &base_operator, const std::vector<TensorInfo> &in_tensors,

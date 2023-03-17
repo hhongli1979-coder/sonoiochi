@@ -143,10 +143,9 @@ class COMMON_EXPORT Emitter {
   NodePtr Shape(const NodePtr &node, bool tensor = false) const {
     auto shape = node->shape();
     if (tensor) {
-      return IsDynamic(shape) ? Emit("TensorShape", {node}) : Tensor(shape);
-    } else {
-      return IsDynamic(shape) ? Emit("Shape", {node}) : Value<ShapeVector>(shape);
+      return Emit("TupleToTensor", {Emit("Shape", {node}), Value(kInt64)});
     }
+    return Emit("Shape", {node});
   }
 
   /// \brief Emit a value node
