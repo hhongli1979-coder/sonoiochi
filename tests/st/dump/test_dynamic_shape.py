@@ -82,6 +82,51 @@ def run_async_dump(test_name):
         del os.environ['MINDSPORE_DUMP_CONFIG']
 
 
+def run_async_dump_pynative(test_name):
+    context.set_context(mode=context.PYNATIVE_MODE, device_target="Ascend")
+    network = Net()
+    dataset = ds.GeneratorDataset(dataset_generator, ['data1', 'data2'])
+    t0 = Tensor(dtype=mindspore.float32, shape=[32, None])
+    t1 = Tensor(dtype=mindspore.float32, shape=[32, None])
+    network.set_inputs(t0, t1)
+    model = Model(network)
+    with tempfile.TemporaryDirectory(dir='/tmp') as tmp_dir:
+        dump_path = os.path.join(tmp_dir, 'async_dump')
+        dump_config_path = os.path.join(tmp_dir, 'async_dump.json')
+        generate_dump_json(dump_path, dump_config_path, test_name)
+        os.environ['MINDSPORE_DUMP_CONFIG'] = dump_config_path
+        if os.path.isdir(dump_path):
+            shutil.rmtree(dump_path)
+        model.train(2, dataset, dataset_sink_mode=True)
+        del os.environ['MINDSPORE_DUMP_CONFIG']
+
+        dump_file_path = os.path.join(dump_path, 'rank_0', 'Net', '0', '0')
+        for _ in range(3):
+            if not os.path.exists(dump_file_path):
+                time.sleep(2)
+        assert len(glob.glob(os.path.join(dump_file_path, "*_add-op*"))) == 18
+        assert len(glob.glob(os.path.join(dump_file_path, "*_GetNext-op*"))) == 18
+        graph_file_path = os.path.join(dump_path, 'rank_0', 'graphs')
+        assert len(glob.glob(os.path.join(graph_file_path, "*_trace_code_graph*.ir"))) == 1
+        assert len(glob.glob(os.path.join(graph_file_path, "*_trace_code_graph*.pb"))) == 1
+        execution_order_file_path = os.path.join(dump_path, 'rank_0', 'execution_order')
+        assert len(glob.glob(os.path.join(execution_order_file_path, "*_execution_order_graph*.csv"))) == 1
+
+
+@pytest.mark.level1
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+@security_off_wrap
+def test_async_dump_pynative():
+    """
+    Feature: async dump on pynative mode
+    Description: test async dump with default file_format value ("bin"), in fact, the tensor file is saved as npy.
+    Expectation: dump data are generated as npy.
+    """
+    run_async_dump_pynative("test_async_dump")
+
+
 @pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
