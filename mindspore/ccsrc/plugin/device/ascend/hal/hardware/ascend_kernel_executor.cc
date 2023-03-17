@@ -142,7 +142,7 @@ void AscendKernelExecutor::AddUnifyMindIRPass(const std::shared_ptr<opt::GraphOp
 }
 
 void AscendKernelExecutor::AddMindIRPass(const KernelGraphPtr &graph) const {
-  AscendGraphOptimization::GetInstance().AscendMindIRPass(opt);
+  AscendGraphOptimization::GetInstance().AscendMindIRPass(graph);
 }
 
 void AscendKernelExecutor::OptimizeGraph(const FuncGraphPtr &graph) const {
