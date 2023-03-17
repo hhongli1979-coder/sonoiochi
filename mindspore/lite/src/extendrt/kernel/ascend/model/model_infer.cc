@@ -107,6 +107,10 @@ bool ModelInfer::Finalize() {
     MS_LOG(ERROR) << "Reset device " << options_->device_id << " failed.";
   }
   MS_LOG(INFO) << "End to reset device " << options_->device_id;
+  rt_ret = aclFinalize();
+  if (rt_ret != ACL_ERROR_NONE) {
+    MS_LOG(ERROR) << "acl Finalize failed.";
+  }
   init_flag_ = false;
   return true;
 }
