@@ -141,6 +141,10 @@ void AscendKernelExecutor::AddUnifyMindIRPass(const std::shared_ptr<opt::GraphOp
   AscendGraphOptimization::GetInstance().AddUnifyMindIRPass(opt);
 }
 
+void AscendKernelExecutor::AddMindIRPass(const KernelGraphPtr &graph) const {
+  AscendGraphOptimization::GetInstance().AscendMindIRPass(opt);
+}
+
 void AscendKernelExecutor::OptimizeGraph(const FuncGraphPtr &graph) const {
   MS_EXCEPTION_IF_NULL(graph);
   auto kernel_graph = graph->cast<KernelGraphPtr>();
