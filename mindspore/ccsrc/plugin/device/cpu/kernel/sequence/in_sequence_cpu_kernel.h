@@ -17,7 +17,6 @@
 #ifndef MINDSPORE_CCSRC_PLUGIN_DEVICE_CPU_KERNEL_IN_SEQUENCE_CPU_KERNEL_H_
 #define MINDSPORE_CCSRC_PLUGIN_DEVICE_CPU_KERNEL_IN_SEQUENCE_CPU_KERNEL_H_
 #include <vector>
-#include <memory>
 #include <utility>
 #include <map>
 #include <string>
