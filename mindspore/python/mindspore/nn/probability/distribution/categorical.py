@@ -32,7 +32,7 @@ from ._utils.custom_ops import exp_generic, log_generic, broadcast_to
 class Categorical(Distribution):
     """
     Categorical distribution.
-    A Categorical Distribution is a discrete distribution with the range {1, 2, ..., k}
+    A Categorical Distribution is a discrete distribution with the range :math:`\{1, 2, ..., k\}`
     and the probability mass function as :math:`P(X = i) = p_i, i = 1, ..., k`.
 
     Args:
