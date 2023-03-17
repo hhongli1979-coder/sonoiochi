@@ -15,7 +15,6 @@
  */
 
 #include "plugin/device/cpu/kernel/random_categorical_cpu_kernel.h"
-#include <algorithm>
 #include <cmath>
 #include <vector>
 #include <map>

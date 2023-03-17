@@ -16,7 +16,6 @@
 #ifdef ENABLE_AKG
 #include "backend/common/graph_kernel/graph_kernel_build.h"
 
-#include <fstream>
 #include <utility>
 #include <string>
 #include <map>

@@ -16,11 +16,7 @@
 
 #include "backend/common/graph_kernel/adapter/graph_kernel_expander_with_py.h"
 
-#include <string>
-#include <utility>
 #include <vector>
-#include <map>
-#include <algorithm>
 
 #include "utils/ms_context.h"
 #include "backend/common/graph_kernel/graph_kernel_flags.h"

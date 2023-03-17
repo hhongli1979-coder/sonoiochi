@@ -16,8 +16,6 @@
 
 #include "plugin/device/cpu/kernel/cast_cpu_kernel.h"
 
-#include <cmath>
-#include <map>
 #include <string>
 #include <utility>
 #include <algorithm>

@@ -16,7 +16,6 @@
 
 #include "plugin/device/cpu/kernel/logit_cpu_kernel.h"
 #include <functional>
-#include <limits>
 #include <algorithm>
 #include <map>
 #include "kernel/common_utils.h"

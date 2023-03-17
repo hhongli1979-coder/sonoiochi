@@ -16,7 +16,6 @@
 #include "backend/common/pass/flatten_concat_fission.h"
 #include <unordered_map>
 #include <vector>
-#include <algorithm>
 #include <utility>
 #include <functional>
 #include <memory>

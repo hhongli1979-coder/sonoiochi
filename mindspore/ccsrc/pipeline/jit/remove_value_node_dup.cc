@@ -13,8 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include <string>
-
 #include "pipeline/jit/remove_value_node_dup.h"
 #include "ir/anf.h"
 #include "ir/func_graph.h"

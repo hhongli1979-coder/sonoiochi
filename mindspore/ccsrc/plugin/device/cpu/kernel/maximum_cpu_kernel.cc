@@ -15,7 +15,6 @@
  */
 
 #include "plugin/device/cpu/kernel/maximum_cpu_kernel.h"
-#include <algorithm>
 #include <utility>
 #include "mindspore/core/ops/maximum.h"
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"

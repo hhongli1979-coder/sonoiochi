@@ -15,7 +15,6 @@
  */
 #include "plugin/device/ascend/hal/hccl_adapter/converter.h"
 #include <map>
-#include <algorithm>
 #include <tuple>
 #define google ascend_private
 #include "register/ops_kernel_builder_registry.h"

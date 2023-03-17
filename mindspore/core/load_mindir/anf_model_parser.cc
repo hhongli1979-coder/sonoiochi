@@ -15,7 +15,6 @@
  */
 
 #include "load_mindir/anf_model_parser.h"
-#include <climits>
 #include <functional>
 #include <map>
 #include <memory>

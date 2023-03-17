@@ -18,7 +18,6 @@
 
 #include <vector>
 #include <string>
-#include <utility>
 #include <algorithm>
 
 #include "ir/graph_utils.h"

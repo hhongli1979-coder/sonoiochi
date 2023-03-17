@@ -15,11 +15,8 @@
  */
 
 #include <algorithm>
-#include <numeric>
 #include <memory>
-#include <iostream>
 #include <vector>
-#include <cmath>
 #include <atomic>
 #include "plugin/device/cpu/kernel/adaptive_max_pool_2d_grad_cpu_kernel.h"
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"

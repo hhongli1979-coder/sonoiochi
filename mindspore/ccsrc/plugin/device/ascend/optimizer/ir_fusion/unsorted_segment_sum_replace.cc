@@ -18,7 +18,6 @@
 #include <string>
 #include <vector>
 #include <memory>
-#include <set>
 #include "utils/hash_set.h"
 #include "backend/common/pass/const_input_to_attr.h"
 #include "kernel/kernel_build_info.h"

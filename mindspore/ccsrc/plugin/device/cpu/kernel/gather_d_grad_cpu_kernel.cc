@@ -15,7 +15,6 @@
  */
 
 #include "plugin/device/cpu/kernel/gather_d_grad_cpu_kernel.h"
-#include <algorithm>
 #include <complex>
 #include <functional>
 #include <utility>

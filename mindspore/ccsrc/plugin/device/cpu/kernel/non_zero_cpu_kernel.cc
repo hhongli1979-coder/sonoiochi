@@ -16,7 +16,6 @@
 
 #include "mindspore/ccsrc/plugin/device/cpu/kernel/non_zero_cpu_kernel.h"
 #include <algorithm>
-#include <typeinfo>
 #include <functional>
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
 

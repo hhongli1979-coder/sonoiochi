@@ -14,7 +14,6 @@
  * limitations under the License.
  */
 #ifndef _MSC_VER
-#include <sched.h>
 #include <unistd.h>
 #endif
 #include "thread/threadpool.h"

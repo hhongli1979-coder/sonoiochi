@@ -15,7 +15,6 @@
  */
 
 #include "plugin/device/cpu/kernel/apply_power_sign_cpu_kernel.h"
-#include <algorithm>
 #include <map>
 #include <functional>
 #include "kernel/common_utils.h"

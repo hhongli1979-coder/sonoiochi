@@ -15,7 +15,6 @@
  */
 
 #include "plugin/device/cpu/kernel/select_cpu_kernel.h"
-#include <algorithm>
 #include <utility>
 #include <complex>
 #include "mindspore/core/ops/select.h"

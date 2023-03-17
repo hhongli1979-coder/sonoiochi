@@ -17,7 +17,6 @@
 #include "plugin/device/cpu/kernel/matrix_band_part_cpu_kernel.h"
 #include <algorithm>
 #include <memory>
-#include <functional>
 #include <complex>
 #include "mindspore/core/ops/matrix_band_part.h"
 

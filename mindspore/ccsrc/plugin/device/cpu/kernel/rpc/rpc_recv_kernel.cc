@@ -15,8 +15,6 @@
  */
 
 #include "plugin/device/cpu/kernel/rpc/rpc_recv_kernel.h"
-#include <map>
-#include <utility>
 #include <algorithm>
 
 namespace mindspore {

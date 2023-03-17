@@ -15,8 +15,6 @@
  */
 
 #include "plugin/device/cpu/kernel/sparse_apply_r_m_s_prop_cpu_kernel.h"
-#include <algorithm>
-#include <iostream>
 #include "kernel/common_utils.h"
 #include "mindspore/core/ops/sparse_apply_r_m_s_prop.h"
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"

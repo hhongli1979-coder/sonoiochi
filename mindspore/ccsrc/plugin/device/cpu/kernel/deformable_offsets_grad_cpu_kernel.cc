@@ -15,7 +15,6 @@
  */
 #include "plugin/device/cpu/kernel/deformable_offsets_grad_cpu_kernel.h"
 #include <utility>
-#include <set>
 #include <map>
 #include <functional>
 #include <tuple>

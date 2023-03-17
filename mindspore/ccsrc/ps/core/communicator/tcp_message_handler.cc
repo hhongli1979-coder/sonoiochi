@@ -17,8 +17,6 @@
 #include "ps/core/communicator/tcp_message_handler.h"
 
 #include <arpa/inet.h>
-#include <iostream>
-#include <utility>
 #include <memory>
 
 namespace mindspore {

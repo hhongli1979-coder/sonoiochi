@@ -17,12 +17,9 @@
 #include "plugin/device/cpu/kernel/sparse_matrix_softmax_cpu_kernel.h"
 
 #include <cmath>
-#include <thread>
 #include <vector>
-#include <algorithm>
 #include <map>
 #include <string>
-#include <functional>
 
 #include "kernel/common_utils.h"
 

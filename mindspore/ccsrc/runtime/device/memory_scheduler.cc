@@ -15,8 +15,6 @@
  */
 
 #include "runtime/device/memory_scheduler.h"
-#include <algorithm>
-#include <queue>
 #include <set>
 #ifdef _MSC_VER
 #include <time.h>

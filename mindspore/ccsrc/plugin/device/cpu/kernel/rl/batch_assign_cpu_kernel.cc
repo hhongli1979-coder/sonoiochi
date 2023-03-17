@@ -14,7 +14,6 @@
  * limitations under the License.
  */
 #include "plugin/device/cpu/kernel/rl/batch_assign_cpu_kernel.h"
-#include <memory>
 #include <functional>
 #include "kernel/common_utils.h"
 namespace mindspore {

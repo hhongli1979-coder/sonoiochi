@@ -15,7 +15,6 @@
  */
 
 #include "plugin/device/cpu/kernel/resize_linear_1d_cpu_kernel.h"
-#include <algorithm>
 #include <functional>
 #include <unordered_map>
 #include "mindspore/core/ops/resize_linear_1d.h"

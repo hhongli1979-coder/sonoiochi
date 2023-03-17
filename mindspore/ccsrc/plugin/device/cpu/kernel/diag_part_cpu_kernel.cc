@@ -17,7 +17,6 @@
 #include "plugin/device/cpu/kernel/diag_part_cpu_kernel.h"
 #include <algorithm>
 #include <utility>
-#include <cmath>
 #include <complex>
 
 namespace mindspore {

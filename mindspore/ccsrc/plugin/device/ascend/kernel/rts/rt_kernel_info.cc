@@ -15,7 +15,6 @@
  */
 
 #include "plugin/device/ascend/kernel/rts/rt_kernel_info.h"
-#include <unordered_map>
 #include <algorithm>
 #include "include/common/utils/convert_utils.h"
 #include "include/common/utils/utils.h"
