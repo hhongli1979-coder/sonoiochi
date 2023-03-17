@@ -2090,7 +2090,7 @@ EvalResultPtr PyExecuteEvaluator::EvalPrim(const AnalysisEnginePtr &, const Abst
     (void)shp.emplace_back(Shape::kShapeRankAny);
     shape = std::make_shared<Shape>(shp);
   }
-  AbstractBasePtr res = std::make_shared<AbstractTensor>(type, shape);
+  AbstractBasePtr res = std::make_shared<AbstractAny>();
   // User data '__py_execute_cnode_flag__' is used by 'IsPyExecuteCNodeData' to check forward PyExecute CNode.
   res->set_user_data("__py_execute_cnode_flag__", std::make_shared<bool>(true));
   auto infer_result = std::make_shared<EvalResult>(res, std::make_shared<AttrValueMap>());
@@ -2473,7 +2473,7 @@ class PyInterpretEvaluator : public TransitionPrimEvaluator {
     if (non_const_err_) {  // Would convert PyInterpret to PyExecute then.
       ShapeVector shp;
       (void)shp.emplace_back(Shape::kShapeDimAny);
-      AbstractBasePtr res = std::make_shared<AbstractTensor>(kInt32, std::make_shared<Shape>(shp));
+      AbstractBasePtr res = std::make_shared<AbstractAny>();
       auto infer_result = std::make_shared<EvalResult>(res, std::make_shared<AttrValueMap>());
       evaluator_cache_mgr_->SetValue(args_abs_list, infer_result);
       return infer_result;

@@ -633,6 +633,7 @@ bool GetSelectKernelObjectTypeResult(const CNodePtr &kernel_node, KernelType ker
 
 std::pair<std::string, ExceptionType> SetKernelInfoWithMsg(const CNodePtr &kernel_node, KernelType kernel_type) {
   MS_EXCEPTION_IF_NULL(kernel_node);
+  bool has_any_type = false;
   if (common::AnfAlgo::IsGraphKernel(kernel_node)) {
     auto func_graph = common::AnfAlgo::GetCNodeFuncGraphPtr(kernel_node);
     MS_EXCEPTION_IF_NULL(func_graph);
@@ -650,7 +651,13 @@ std::pair<std::string, ExceptionType> SetKernelInfoWithMsg(const CNodePtr &kerne
   size_t input_num = common::AnfAlgo::GetInputTensorNum(kernel_node);
   for (size_t input_index = 0; input_index < input_num; ++input_index) {
     inputs_format.emplace_back(kOpFormat_DEFAULT);
-    inputs_type.push_back(common::AnfAlgo::GetPrevNodeOutputInferDataType(kernel_node, input_index));
+    auto type_id = common::AnfAlgo::GetPrevNodeOutputInferDataType(kernel_node, input_index);
+    if (type_id == kMetaTypeAnything) {
+      inputs_type.push_back(kNumberTypeFloat32);
+      has_any_type = true;
+    } else {
+      inputs_type.push_back(common::AnfAlgo::GetPrevNodeOutputInferDataType(kernel_node, input_index));
+    }
   }
 
   std::vector<std::string> outputs_format;
@@ -663,9 +670,13 @@ std::pair<std::string, ExceptionType> SetKernelInfoWithMsg(const CNodePtr &kerne
     size_t output_num = AnfAlgo::GetOutputElementNum(kernel_node);
     for (size_t output_index = 0; output_index < output_num; ++output_index) {
       outputs_format.emplace_back(kOpFormat_DEFAULT);
+      if (has_any_type) {
+        outputs_type.push_back(kNumberTypeFloat32);
+      }
       outputs_type.push_back(common::AnfAlgo::GetOutputInferDataType(kernel_node, output_index));
     }
   }
+
   std::string origin_data_format = kOpFormat_DEFAULT;
   if (IsNeedProcessFormatInfo(kernel_node, inputs_type)) {
     UpdateKernelFormatInfo(kernel_node, inputs_type, &inputs_format, &outputs_format, &origin_data_format);
@@ -682,6 +693,10 @@ std::pair<std::string, ExceptionType> SetKernelInfoWithMsg(const CNodePtr &kerne
   MS_LOG(INFO) << kernel_node->fullname_with_scope() << " kernel attr info: "
                << kernel::FetchPrintInfoByKernelAttr(kernel::GetKernelAttrFromBuildInfo(builder->Build()));
 
+  if (has_any_type) {
+    AnfAlgo::SetSelectKernelBuildInfo(builder->Build(), kernel_node.get());
+    return {};
+  }
   std::vector<std::tuple<size_t, TypeId, TypeId>> input_reduce_index;
   bool result = GetSelectKernelResult(kernel_node, builder, &kernel_type, &input_reduce_index);
   SetTensorDeviceInfo(*(builder->Build()), kernel_node, input_reduce_index);

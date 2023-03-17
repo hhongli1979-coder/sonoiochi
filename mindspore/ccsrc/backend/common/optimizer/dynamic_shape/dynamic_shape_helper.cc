@@ -123,6 +123,9 @@ tensor::TensorPtr CreateTensorMem(const std::pair<AnfNodePtr, size_t> &input_nod
       type = common::AnfAlgo::GetOutputInferDataType(real_input, real_input_index);
     } else {
       type = AnfAlgo::GetOutputDeviceDataType(real_input, real_input_index);
+      if (type == kMetaTypeAnything) {
+        type = kNumberTypeFloat32;
+      }
     }
   } else {
     MS_LOG(EXCEPTION) << "For node:" << real_input->fullname_with_scope() << ", abstract(" << abs->ToString()
@@ -135,6 +138,7 @@ tensor::TensorPtr CreateTensorMem(const std::pair<AnfNodePtr, size_t> &input_nod
 tensor::TensorPtr GetDependValueTensor(const AnfNodePtr &node, size_t i,
                                        const std::pair<AnfNodePtr, size_t> &input_node_with_index, bool skip_nop_node,
                                        void *args) {
+  auto real_input = input_node_with_index.first;
   MS_EXCEPTION_IF_NULL(input_node_with_index.first);
   auto depended_value = CreateTensorMem(input_node_with_index);
   // First use the data of args.
@@ -175,12 +179,6 @@ abstract::AbstractBasePtr MakeNewAbstract(const AnfNodePtr &input, const tensor:
   if (abs->isa<abstract::AbstractTensor>()) {
     new_abs = abs->Clone();
     new_abs->set_value(depended_value);
-
-    // Set user data for PyExecute infer.
-    if (input->has_user_data<kernel::PyExecuteOutputUserData>()) {
-      const auto &output_data = input->user_data<kernel::PyExecuteOutputUserData>();
-      new_abs->set_user_data<kernel::PyExecuteOutputUserData>(output_data);
-    }
   } else if (abs->isa<abstract::AbstractScalar>()) {
     auto type = depended_value->Dtype()->type_id();
     if (type == kNumberTypeInt32) {
@@ -228,6 +226,14 @@ abstract::AbstractBasePtr MakeNewAbstract(const AnfNodePtr &input, const tensor:
     MS_EXCEPTION_IF_CHECK_FAIL((input_index < abstract_seq->elements().size()), "Index is out of range.");
     new_abs = abstract_seq->elements()[input_index]->Clone();
     new_abs->set_value(depended_value);
+  } else if (abs->isa<abstract::AbstractAny>()) {
+    new_abs = std::make_shared<abstract::AbstractAny>();
+    // Set user data for PyExecute infer.
+    if (input->has_user_data<kernel::PyExecuteOutputUserData>()) {
+      const auto &output_data = input->user_data<kernel::PyExecuteOutputUserData>();
+      new_abs->set_user_data<kernel::PyExecuteOutputUserData>(output_data);
+      auto obj = output_data->obj;
+    }
   } else {
     MS_LOG(EXCEPTION) << "Unsupported abstract type:" << abs->ToString();
   }
@@ -264,12 +270,16 @@ void InferShape(const CNodePtr &cnode, std::map<uint32_t, tensor::TensorPtr> *de
     }
 
     if (depend_list.find(i) != depend_list.end()) {
-      auto depended_value = GetDependValueTensor(cnode, i, input_node_with_index, skip_nop_node, args);
-      auto ret2 = depend_tensor_map->try_emplace(i, depended_value);
-      if (!ret2.second) {
-        MS_LOG(EXCEPTION) << "Insert map failed.";
+      auto abs = real_input->abstract();
+      tensor::TensorPtr depended_value = nullptr;
+      if (abs->isa<abstract::AbstractTensor>()) {
+        depended_value = GetDependValueTensor(cnode, i, input_node_with_index, skip_nop_node, args);
+        auto ret2 = depend_tensor_map->try_emplace(i, depended_value);
+        if (!ret2.second) {
+          MS_LOG(EXCEPTION) << "Insert map failed.";
+        }
       }
-
+      // auto updated_abs = MakeNewAbstract(cnode, i, depend_tensor_map);
       auto updated_abs = MakeNewAbstract(real_input, depended_value, real_input_index);
       if (updated_abs->has_user_data<kernel::PyExecuteOutputUserData>()) {
         has_py_execute_data = true;

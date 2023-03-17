@@ -1669,6 +1669,20 @@ class MS_CORE_API AbstractMapTensor final : public AbstractBase {
 };
 using AbstractMapTensorPtr = std::shared_ptr<AbstractMapTensor>;
 
+class AbstractAny final : public AbstractBase {
+ public:
+  AbstractAny() : AbstractBase() { set_type(std::make_shared<mindspore::TypeAnything>()); }
+  ~AbstractAny() override = default;
+  MS_DECLARE_PARENT(AbstractAny, AbstractBase)
+  TypePtr BuildType() const override { return std::make_shared<mindspore::TypeAnything>(); }
+  bool operator==(const AbstractBase &other) const override { return true; };
+  std::string ToString() const override { return "Anything"; };
+  AbstractBasePtr Clone() const override { return std::make_shared<AbstractAny>(); };
+  BaseShapePtr BuildShape() const override { return std::make_shared<mindspore::abstract::Shape>(ShapeVector{-2}); };
+};
+
+using AbstractAnyPtr = std::shared_ptr<AbstractAny>;
+
 MS_CORE_API std::string ExtractLoggingInfo(const std::string &info);
 
 MS_CORE_API void SynchronizeSequenceElementsUseFlagsRecursively(const AbstractSequencePtr &lhs_sequence,

@@ -45,6 +45,8 @@ class MS_CORE_API MetaFuncGraph : public FuncGraphBase {
 
   ~MetaFuncGraph() { subclass_destruct_flag_ = true; }
 
+  void set_node_debug_info(const DebugInfoPtr &debug_info) { node_debug_info_ = debug_info; }
+
   MS_DECLARE_PARENT(MetaFuncGraph, FuncGraphBase);
   // Return normalized versions of the arguments.
   // By default, this returns args unchanged.
@@ -92,6 +94,7 @@ class MS_CORE_API MetaFuncGraph : public FuncGraphBase {
   std::string name_;
   std::vector<Signature> signatures_;
   TypeListMap<FuncGraphPtr> cache_;
+  DebugInfoPtr node_debug_info_{nullptr};
 
  private:
   DebugInfoPtr debug_info_{nullptr};

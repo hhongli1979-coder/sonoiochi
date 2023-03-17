@@ -92,30 +92,44 @@ bool IsSameLabel(const CNodePtr &left, const CNodePtr &right) {
   return false;
 }
 
-void SyncDeviceInfoToValueNode(const ValueNodePtr &value_node, std::vector<std::string> *device_formats,
-                               std::vector<TypeId> *device_types) {
-  MS_EXCEPTION_IF_NULL(value_node);
+void SyncTensorDeviceInfo(const tensor::TensorPtr &tensor, std::vector<std::string> *device_formats,
+                          std::vector<TypeId> *device_types) {
+  auto device_sync = tensor->device_address();
+  if (device_sync != nullptr) {
+    auto device_address = std::dynamic_pointer_cast<device::DeviceAddress>(device_sync);
+    MS_EXCEPTION_IF_NULL(device_address);
+    device_formats->emplace_back(device_address->format());
+    device_types->emplace_back(device_address->type_id());
+  }
+  device_formats->emplace_back(kOpFormat_DEFAULT);
+  device_types->emplace_back(kTypeUnknown);
+}
+
+void SyncDeviceInfoToValue(const ValuePtr &value, std::vector<std::string> *device_formats,
+                           std::vector<TypeId> *device_types) {
+  MS_EXCEPTION_IF_NULL(value);
   MS_EXCEPTION_IF_NULL(device_formats);
   MS_EXCEPTION_IF_NULL(device_types);
-  ValuePtr value = value_node->value();
-  std::vector<tensor::TensorPtr> tensors;
-  TensorValueToTensor(value, &tensors);
-  if (!tensors.empty()) {
-    device_formats->clear();
-    device_types->clear();
-    for (const auto &tensor : tensors) {
-      MS_EXCEPTION_IF_NULL(tensor);
-      auto device_sync = tensor->device_address();
-      if (device_sync != nullptr) {
-        auto device_address = std::dynamic_pointer_cast<device::DeviceAddress>(device_sync);
-        MS_EXCEPTION_IF_NULL(device_address);
-        device_formats->emplace_back(device_address->format());
-        device_types->emplace_back(device_address->type_id());
-        continue;
-      }
-      device_formats->emplace_back(kOpFormat_DEFAULT);
-      device_types->emplace_back(kTypeUnknown);
+  if (value->isa<ValueSequence>()) {
+    auto value_tuple = value->cast<ValueTuplePtr>();
+    MS_EXCEPTION_IF_NULL(value_tuple);
+    for (size_t i = 0; i < value_tuple->size(); ++i) {
+      ValuePtr element = value_tuple->value()[i];
+      SyncDeviceInfoToValue(element, device_formats, device_types);
     }
+  } else if (value->isa<tensor::Tensor>()) {
+    auto tensor = value->cast<tensor::TensorPtr>();
+    MS_EXCEPTION_IF_NULL(tensor);
+    SyncTensorDeviceInfo(tensor, device_formats, device_types);
+  } else if (value->isa<Scalar>()) {
+    auto tensor = ScalarToTensor(value->cast<ScalarPtr>());
+    MS_EXCEPTION_IF_NULL(tensor);
+    device_formats->emplace_back(kOpFormat_DEFAULT);
+    device_types->emplace_back(kTypeUnknown);
+  } else {
+    // Deal with other type such as string or others
+    device_formats->emplace_back(kOpFormat_DEFAULT);
+    device_types->emplace_back(kTypeUnknown);
   }
 }
 
@@ -133,6 +147,73 @@ void SetInternalOutputAttr(const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(cnode);
   cnode->set_input(kAnfPrimitiveIndex, prim_node);
   common::AnfAlgo::SetNodeAttr(kAttrIsInternalOutputNopNode, MakeValue(true), node);
+}
+
+void ResetAssignInputFeatureMapFlag(const CNodePtr &cnode) {
+  if (kOpAssignKernelNameList.find(common::AnfAlgo::GetCNodeName(cnode)) == kOpAssignKernelNameList.end()) {
+    MS_LOG(EXCEPTION) << "Only supported to change the node [Assign , AssignSub, AssignAdd] node's input feature map "
+                         "flag but got the node :"
+                      << cnode->DebugString();
+  }
+  auto input_node = common::AnfAlgo::GetInputNode(cnode, 0);
+  MS_EXCEPTION_IF_NULL(input_node);
+  auto assign_value_node = common::AnfAlgo::GetInputNode(cnode, 1);
+  if (AnfAlgo::IsFeatureMapOutput(input_node)) {
+    return;
+  }
+  if (!AnfAlgo::IsFeatureMapOutput(input_node) && AnfAlgo::IsFeatureMapOutput(assign_value_node)) {
+    auto kernel_info = dynamic_cast<device::KernelInfo *>(input_node->kernel_info());
+    MS_EXCEPTION_IF_NULL(kernel_info);
+    kernel_info->set_feature_map_flag(true);
+  }
+}
+
+void SetPyExecuteKernelInfo(const CNodePtr &node, const std::shared_ptr<device::KernelInfo> &kernel_info) {
+  auto kernel_build_info_builder = std::make_shared<kernel::KernelBuildInfo::KernelBuildInfoBuilder>();
+  kernel_info->set_feature_map_flag(false);
+  common::AnfAlgo::SetNodeAttr(kIsFeatureMapOutput, MakeValue(kernel_info->is_feature_map()), node);
+  std::vector<TypeId> types;
+  std::vector<std::string> formats;
+  (void)formats.emplace_back(kOpFormat_DEFAULT);
+  (void)types.emplace_back(kTypeUnknown);
+  kernel_build_info_builder->SetOutputsKernelObjectType({KernelObjectType::UNKNOWN_TYPE});
+  kernel_build_info_builder->SetOutputsFormat(formats);
+  kernel_build_info_builder->SetOutputsDeviceType(types);
+  AnfAlgo::SetSelectKernelBuildInfo(kernel_build_info_builder->Build(), node.get());
+}
+
+void SetCNodeDeviceInfo(const CNodePtr &node, const std::shared_ptr<device::KernelInfo> &kernel_info) {
+  // For PyExecute ops the output data is on device, it is same as value node, treated as value node
+  if (IsPrimitive(node, prim::kPrimPyExecute)) {
+    SetPyExecuteKernelInfo(node, kernel_info);
+    return;
+  }
+  if (kOpAssignKernelNameList.find(common::AnfAlgo::GetCNodeName(node)) != kOpAssignKernelNameList.end()) {
+    ResetAssignInputFeatureMapFlag(node->cast<CNodePtr>());
+  }
+#if defined(__APPLE__)
+  std::vector<int> feature_map_input_indexs;
+#else
+  std::vector<size_t> feature_map_input_indexs;
+#endif
+  kernel_info->set_feature_map_flag(false);
+  size_t input_num = common::AnfAlgo::GetInputTensorNum(node);
+  for (size_t index = 0; index < input_num; ++index) {
+    if (AnfAlgo::IsFeatureMapInput(node, index)) {
+      kernel_info->set_feature_map_flag(true);
+      feature_map_input_indexs.push_back(index);
+    }
+  }
+  if (common::AnfAlgo::GetInputTensorNum(node) == 0) {
+    kernel_info->set_feature_map_flag(true);
+  }
+  if (AnfUtils::IsRealKernel(node)) {
+    // if the node only has the primitive(such as getNext) or the node's input has a feature map input
+    // then the node's output is a feature map output
+    common::AnfAlgo::SetNodeAttr(kIsFeatureMapOutput, MakeValue(kernel_info->is_feature_map()), node);
+    common::AnfAlgo::SetNodeAttr(kIsFeatureMapInputList, MakeValue(feature_map_input_indexs), node);
+  }
+  return;
 }
 }  // namespace
 
@@ -311,68 +392,25 @@ void KernelGraph::CreateKernelInfoFromNewParameter(const CNodePtr &cnode) const 
   }
 }
 
-void KernelGraph::ResetAssignInputFeatureMapFlag(const CNodePtr &cnode) const {
-  if (kOpAssignKernelNameList.find(common::AnfAlgo::GetCNodeName(cnode)) == kOpAssignKernelNameList.end()) {
-    MS_LOG(EXCEPTION) << "Only supported to change the node [Assign , AssignSub, AssignAdd] node's input feature map "
-                         "flag but got the node :"
-                      << cnode->DebugString();
-  }
-  auto input_node = common::AnfAlgo::GetInputNode(cnode, 0);
-  MS_EXCEPTION_IF_NULL(input_node);
-  auto assign_value_node = common::AnfAlgo::GetInputNode(cnode, 1);
-  if (AnfAlgo::IsFeatureMapOutput(input_node)) {
-    return;
-  }
-  if (!AnfAlgo::IsFeatureMapOutput(input_node) && AnfAlgo::IsFeatureMapOutput(assign_value_node)) {
-    auto kernel_info = dynamic_cast<device::KernelInfo *>(input_node->kernel_info());
-    MS_EXCEPTION_IF_NULL(kernel_info);
-    kernel_info->set_feature_map_flag(true);
-  }
-}
-
 void KernelGraph::SetKernelInfoForNode(const AnfNodePtr &node) const {
   MS_EXCEPTION_IF_NULL(node);
   auto kernel_info = std::make_shared<device::KernelInfo>();
   MS_EXCEPTION_IF_NULL(kernel_info);
   node->set_kernel_info(kernel_info);
   if (node->isa<CNode>()) {
-    if (kOpAssignKernelNameList.find(common::AnfAlgo::GetCNodeName(node)) != kOpAssignKernelNameList.end()) {
-      ResetAssignInputFeatureMapFlag(node->cast<CNodePtr>());
-    }
-#if defined(__APPLE__)
-    std::vector<int> feature_map_input_indexs;
-#else
-    std::vector<size_t> feature_map_input_indexs;
-#endif
-    kernel_info->set_feature_map_flag(false);
-    size_t input_num = common::AnfAlgo::GetInputTensorNum(node);
-    for (size_t index = 0; index < input_num; ++index) {
-      if (AnfAlgo::IsFeatureMapInput(node, index)) {
-        kernel_info->set_feature_map_flag(true);
-        feature_map_input_indexs.push_back(index);
-      }
-    }
-    if (common::AnfAlgo::GetInputTensorNum(node) == 0) {
-      kernel_info->set_feature_map_flag(true);
-    }
-    if (AnfUtils::IsRealKernel(node)) {
-      // if the node only has the primitive(such as getNext) or the node's input has a feature map input
-      // then the node's output is a feature map output
-      common::AnfAlgo::SetNodeAttr(kIsFeatureMapOutput, MakeValue(kernel_info->is_feature_map()), node);
-      common::AnfAlgo::SetNodeAttr(kIsFeatureMapInputList, MakeValue(feature_map_input_indexs), node);
-    }
+    SetCNodeDeviceInfo(dyn_cast<CNode>(node), kernel_info);
     return;
   }
   auto kernel_build_info_builder = std::make_shared<kernel::KernelBuildInfo::KernelBuildInfoBuilder>();
   MS_EXCEPTION_IF_NULL(kernel_build_info_builder);
   // set the format of value_node to DEFAULT_FORMAT
   std::vector<TypeId> types;
-  std::vector<std::string> formats = {kOpFormat_DEFAULT};
+  std::vector<std::string> formats;
   if (node->isa<ValueNode>()) {
     kernel_info->set_feature_map_flag(false);
-    (void)types.emplace_back(kTypeUnknown);
     auto value_node = node->cast<ValueNodePtr>();
-    SyncDeviceInfoToValueNode(value_node, &formats, &types);
+    ValuePtr value = value_node->value();
+    SyncDeviceInfoToValue(value, &formats, &types);
   }
   if (node->isa<Parameter>()) {
     auto parameter = node->cast<ParameterPtr>();
@@ -380,6 +418,7 @@ void KernelGraph::SetKernelInfoForNode(const AnfNodePtr &node) const {
     bool is_weight = common::AnfAlgo::IsParameterWeight(parameter);
     kernel_info->set_feature_map_flag(!is_weight);
     types.push_back(is_weight ? kTypeUnknown : common::AnfAlgo::GetOutputInferDataType(parameter, 0));
+    (void)formats.emplace_back(kOpFormat_DEFAULT);
   }
   // set parameter initaial device data type
   auto abs = node->abstract();

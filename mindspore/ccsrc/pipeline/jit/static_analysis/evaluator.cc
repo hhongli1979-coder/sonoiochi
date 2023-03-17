@@ -461,6 +461,7 @@ FuncGraphPtr MetaFuncGraphEvaluator::GetFuncGraph(AnalysisEnginePtr engine, cons
   FuncGraphPtr generated_func_graph;
   if (this->bound_node() != nullptr) {
     TraceGuard trace_guard(std::make_shared<TraceGenMetaFuncGraph>(bound_node()->debug_info()));
+    meta_func_graph_->set_node_debug_info(bound_node()->debug_info());
     generated_func_graph = meta_func_graph_->GenerateFuncGraph(args_abs_list);
   } else {
     generated_func_graph = meta_func_graph_->GenerateFuncGraph(args_abs_list);
@@ -535,6 +536,11 @@ EvalResultPtr Evaluator::Run(AnalysisEnginePtr engine, const ConfigPtrList &args
 EvalResultPtr TrivialPrimEvaluator::Run(AnalysisEnginePtr engine, const ConfigPtrList &args_conf_list,
                                         const AnfNodeConfigPtr &) {
   AbstractBasePtrList args_abs_list = EvaluateArguments(args_conf_list);
+  auto has_abs_any = std::any_of(args_abs_list.begin(), args_abs_list.end(),
+                                 [](const AbstractBasePtr &arg) -> bool { return arg->isa<AbstractAny>(); });
+  if (has_abs_any) {
+    return std::make_shared<EvalResult>(std::make_shared<AbstractAny>(), std::make_shared<AttrValueMap>());
+  }
   return EvalPrim(engine, args_abs_list);
 }
 

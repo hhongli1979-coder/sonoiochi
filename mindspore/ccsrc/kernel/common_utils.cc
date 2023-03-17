@@ -97,26 +97,27 @@ KernelTensorPtr CreateKernelTensor(const abstract::AbstractBasePtr &cur_abstract
     auto new_abstract = tag_abstract->Clone()->cast<abstract::AbstractScalarPtr>();
     ScalarInfo scalar_info{new_abstract};
     res_tensor->SetScalarInfo(scalar_info);
-    res_tensor->SetMetaType(kObjectTypeNumber);
   } else if (tag_abstract->isa<abstract::AbstractTuple>()) {
     // Tuple
     auto new_abstract = tag_abstract->Clone()->cast<abstract::AbstractTuplePtr>();
     TupleInfo tuple_info{new_abstract};
     res_tensor->SetTupleInfo(tuple_info);
-    res_tensor->SetMetaType(kObjectTypeTuple);
   } else if (tag_abstract->isa<abstract::AbstractList>()) {
     // List
     auto new_abstract = tag_abstract->Clone()->cast<abstract::AbstractListPtr>();
     ListInfo list_info{new_abstract};
     res_tensor->SetListInfo(list_info);
-    res_tensor->SetMetaType(kObjectTypeList);
+  } else if (tag_abstract->isa<abstract::AbstractAny>()) {
+    // AnyType
+    auto new_abstract = tag_abstract->Clone()->cast<abstract::AbstractAnyPtr>();
+    AnyInfo any_info{new_abstract};
+    res_tensor->SetAnyInfo(any_info);
   } else {
     // Tensor
     auto abstract_shape_ptr = GetValidShapeFromAbstract(tag_abstract);
     auto new_abstract = std::make_shared<abstract::AbstractTensor>(tag_type_ptr, abstract_shape_ptr);
     TensorInfo tensor_info{GetFormatFromStrToEnum(format_str), new_abstract, device_shape_adaptively};
     res_tensor->SetTensorInfo(tensor_info);
-    res_tensor->SetMetaType(kObjectTypeTensorType);
   }
   return res_tensor;
 }

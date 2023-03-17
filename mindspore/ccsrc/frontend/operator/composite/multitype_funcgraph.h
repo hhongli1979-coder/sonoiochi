@@ -45,13 +45,13 @@ class MultitypeFuncGraph : public MetaFuncGraph {
   virtual void Register(const TypePtrList &types, specialize_fn s_fn);
   virtual void Register(const TypePtrList &types, const py::function &py_fn);
   virtual void PyRegister(const py::tuple &tuple, const py::function &py_fn);
-
+  FuncGraphPtr GeneratePyExecuteFuncGraph(const TypePtrList &types, const std::string &name);
   FuncGraphPtr GenerateFromTypes(const TypePtrList &types) override;
   size_t GetPyFnCacheSize() const { return fn_cache_py_.size(); }
   const TypeListMap<py::function> &GetPyFunctions() const { return fn_cache_py_; }
 
  private:
-  const std::tuple<py::function, bool, size_t> SignMatch(const TypePtrList &types);
+  const std::tuple<py::function, bool> SignMatch(const TypePtrList &types);
   const std::string PrintMatchFailLog(const TypeListMap<py::function>, const TypePtrList &types, size_t match_max_idx);
   TypeListMap<specialize_fn> fn_cache_;
   TypeListMap<py::function> fn_cache_py_;

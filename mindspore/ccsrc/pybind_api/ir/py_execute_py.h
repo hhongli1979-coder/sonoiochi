@@ -112,28 +112,17 @@ class PyExecuteInitializer {
     const auto &keys_tuple = keys_tuple_abs->BuildValue();
     const auto &keys = dyn_cast<ValueSequence>(keys_tuple);
     if (keys == nullptr) {
-      MS_LOG(DEBUG) << "The keys is not tuple value, but got " << keys_tuple->ToString();
-      const auto &infer_shape = std::make_shared<abstract::Shape>(ShapeVector({1}));
-      return abstract::MakeAbstract(infer_shape, kFloat64);
+      MS_LOG(EXCEPTION) << "The keys is not tuple value, but got " << keys_tuple->ToString();
     }
     constexpr auto number_two = 2;
     const auto &values_tuple_abs = input_args[number_two];
-    const auto &values_tuple = values_tuple_abs->BuildValue();
-    if (values_tuple == kAnyValue) {
-      MS_LOG(EXCEPTION) << "Value tuple should not be anyvalue.";
+    if (!values_tuple_abs->isa<abstract::AbstractSequence>()) {
+      MS_LOG(EXCEPTION) << "The values is not tuple value, but got " << keys_tuple->ToString();
     }
-    const auto &values = dyn_cast<ValueSequence>(values_tuple);
-    if (values == nullptr) {
-      MS_LOG(DEBUG) << "The values is not tuple value, but got " << keys_tuple->ToString();
-      const auto &infer_shape = std::make_shared<abstract::Shape>(ShapeVector({1}));
-      return abstract::MakeAbstract(infer_shape, kFloat64);
-    }
-    MS_LOG(DEBUG) << "The script is: " << script->ToString() << ", keys_tuple: " << keys_tuple->ToString()
-                  << ", values_tuple: " << values_tuple->ToString();
-    if (keys->size() != values->size()) {
-      MS_LOG(EXCEPTION) << "The length of keys(" << keys->size() << ") is not equal of the length of values("
-                        << values->size() << ").";
-    }
+    auto values_abs = values_tuple_abs->cast_ptr<abstract::AbstractSequence>();
+    MS_LOG(DEBUG) << "script: " << script->ToString() << ", keys_tuple: " << keys_tuple->ToString()
+                  << ", values_tuple: " << values_tuple_abs->ToString();
+
     py::gil_scoped_acquire gil_acquire;
     py::dict local_dict;
 
@@ -141,8 +130,6 @@ class PyExecuteInitializer {
       const auto &key = (*keys)[i];
       const auto &key_str = dyn_cast<StringImm>(key);
       MS_EXCEPTION_IF_NULL(key_str);
-      const auto &value = (*values)[i];
-      MS_LOG(DEBUG) << "input[" << i << "], value : " << value->ToString();
       const auto &tuple_abs = values_tuple_abs->cast<abstract::AbstractSequencePtr>();
       const auto &value_abs = (*tuple_abs)[i];
 
@@ -152,6 +139,8 @@ class PyExecuteInitializer {
         MS_LOG(DEBUG) << "input[" << i << "] convert value from user data, obj: " << obj;
         local_dict[py::str(key_str->value())] = obj;
       } else {
+        const auto &value = (*values_abs)[i]->BuildValue();
+        MS_LOG(DEBUG) << "input[" << i << "], value : " << value;
         auto obj = ValueToPyData(value, value_abs);
         local_dict[py::str(key_str->value())] = obj;
         MS_LOG(DEBUG) << "input[" << i << "] convert value from abstract, obj: " << obj;
@@ -175,6 +164,8 @@ class PyExecuteInitializer {
         const auto &tensor = IsStubTensor(output) ? ConvertStubTensor(output) : output.cast<tensor::TensorPtr>();
         const auto &infer_shape = std::make_shared<abstract::Shape>(tensor->shape());
         return abstract::MakeAbstract(infer_shape, tensor->Dtype());
+      } else {
+        return std::make_shared<abstract::AbstractAny>();
       }
     } catch (const py::error_already_set &e) {
       auto error_type_name = py::cast<std::string>(python_adapter::GetPyObjAttr(e.type(), "__name__"));
@@ -187,9 +178,6 @@ class PyExecuteInitializer {
       }
       throw std::runtime_error(py::str(e.value()));
     }
-
-    const auto &infer_shape = std::make_shared<abstract::Shape>(ShapeVector({1}));
-    return abstract::MakeAbstract(infer_shape, kFloat64);
   }
 
   static abstract::AbstractBasePtr CppInferShapeAndTypePy(const CNodePtr &cnode, const PrimitivePtr &primitive,

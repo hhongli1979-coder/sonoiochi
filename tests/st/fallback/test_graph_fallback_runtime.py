@@ -17,6 +17,7 @@ import pytest
 import numpy as np
 
 import mindspore as ms
+from mindspore import ops, Tensor
 from mindspore.common.initializer import TruncatedNormal
 from mindspore import ops
 from mindspore import mutable
@@ -1056,3 +1057,35 @@ def test_pyexecute_with_stub_tensor_3():
     output = net(ms.Tensor(x))
     assert isinstance(output, dict)
     assert output["100"] == 100
+
+
+def test_fallback_anytype():
+    """
+    Feature: runtime fallback any type.
+    Description: Test any type compute.
+    Expectation: AttributeError.
+    """
+
+    from mindspore import context
+    context.set_context(save_graphs = True,save_graphs_path = "./xxx")
+    x1_np = np.arange(3*4).reshape(3, 4).astype(np.float32)
+    x2_np = np.arange(4*5).reshape(4, 5).astype(np.float32)
+    x1 = Tensor(np.arange(3*4).reshape(3, 4), ms.float32)
+    x2 = Tensor(np.arange(4*5).reshape(4, 5), ms.float32)
+    relu = ops.ReLU()
+    @ms.jit
+    def foo(x, y):
+        z = ops.MatMul()(x, y)
+        z_np = z.asnumpy()
+        z_np = z_np + z_np
+        z = Tensor(z_np)
+        return relu(z + z)
+
+    def foo_np(x, y):
+        z = np.matmul(x, y)
+        z = z + z
+        return np.maximum(z + z, 0)
+
+    res = foo(x1, x2)
+    res_np = foo_np(x1_np, x2_np)
+    assert np.allclose(res.asnumpy(), res_np)
