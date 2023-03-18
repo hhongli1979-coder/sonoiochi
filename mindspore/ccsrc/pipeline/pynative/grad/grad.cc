@@ -394,45 +394,46 @@ void SetSensValue(const prim::GradOperationPtr &grad, const InputArgsInfoPtr &in
   input_args_info->has_sens = true;
 }
 
-std::string GetWeightsObjIdsByWeights(const py::object &weights) {
-  auto is_require_grad = [](const ValuePtr &value) {
-    if (!value->isa<tensor::Tensor>()) {
-      return false;
+std::vector<size_t> GetGradPositionArgs(const py::object &grad_position, bool get_by_position) {
+  std::vector<size_t> pos_args;
+  if (!get_by_position) {
+    return pos_args;
+  }
+  if (py::isinstance<py::tuple>(grad_position) || py::isinstance<py::list>(grad_position)) {
+    const auto &tuple = grad_position.cast<py::tuple>();
+    (void)std::transform(tuple.begin(), tuple.end(), std::back_inserter(pos_args),
+                         [](const py::handle &elem) { return elem.cast<int64_t>(); });
+    // Return the gradient;
+    if (pos_args.empty()) {
+      MS_LOG(EXCEPTION) << "grad_position should not be empty when grad by position!";
     }
-    auto t = value->cast<tensor::TensorPtr>();
+    return pos_args;
+  }
+  MS_LOG(EXCEPTION) << "Grad position only support tuple when grad_by_position is set True.";
+}
+
+std::string GetGradOperationUniqueId(const py::object &weights, const py::object &grad_operation) {
+  std::ostringstream buf;
+  auto fn = [&buf](const py::object &w) {
+    const auto &t = w.cast<tensor::TensorPtr>();
     MS_EXCEPTION_IF_NULL(t);
-    if (t->is_parameter() && t->param_info() != nullptr && t->param_info()->requires_grad()) {
-      return true;
-    }
-    return false;
-  };
-
-  std::string weights_obj_id;
-  auto append_weights_info = [&weights_obj_id, is_require_grad](const py::object &obj) {
-    const auto &v = PyNativeAlgo::DataConvert::PyObjToValue(obj);
-    weights_obj_id.append("_").append(PyNativeAlgo::Common::GetIdByValue(v)).append("_");
-    if (is_require_grad(v)) {
-      weights_obj_id.append("1");
-    } else {
-      weights_obj_id.append("0");
+    MS_EXCEPTION_IF_NULL(t->param_info());
+    if (t->is_parameter()) {
+      buf << t->id();
+      buf << (t->param_info()->requires_grad() ? "1" : "0");
     }
   };
 
-  if (py::isinstance<py::tuple>(weights)) {
-    const auto &weights_tuple = weights.cast<py::tuple>();
+  if (py::isinstance<py::tuple>(weights) || py::isinstance<py::list>(weights)) {
+    const auto &weights_tuple = py::cast<py::tuple>(weights);
     for (size_t i = 0; i < weights_tuple.size(); ++i) {
-      append_weights_info(weights_tuple[i]);
-    }
-  } else if (py::isinstance<py::list>(weights)) {
-    const auto &weights_list = weights.cast<py::list>();
-    for (size_t i = 0; i < weights_list.size(); ++i) {
-      append_weights_info(weights_list[i]);
+      fn(weights_tuple[i]);
     }
   } else if (!py::isinstance<py::none>(weights)) {
-    append_weights_info(weights);
+    fn(weights);
   }
-
-  return weights_obj_id;
+  buf << GetGradPositionArgs(grad_operation, true);
+  return buf.str();
 }
 }  // namespace
 
@@ -1107,24 +1108,6 @@ std::vector<AnfNodePtr> GradExecutor::GetWeightsArgs(const py::object &weights, 
   return w_args;
 }
 
-std::vector<size_t> GradExecutor::GetGradPositionArgs(const py::object &grad_position, bool get_by_position) const {
-  std::vector<size_t> pos_args;
-  if (!get_by_position) {
-    return pos_args;
-  }
-  if (py::isinstance<py::tuple>(grad_position)) {
-    const auto &tuple = grad_position.cast<py::tuple>();
-    (void)std::transform(tuple.begin(), tuple.end(), std::back_inserter(pos_args),
-                         [](const py::handle &elem) { return elem.cast<int64_t>(); });
-    // Return the gradient;
-    if (pos_args.empty()) {
-      MS_LOG(EXCEPTION) << "grad_position should not be empty when grad by position!";
-    }
-    return pos_args;
-  }
-  MS_LOG(EXCEPTION) << "Grad position only support tuple when grad_by_position is set True.";
-}
-
 void GradExecutor::CheckParamShapeAndType(const ParameterPtr &param_node, const abstract::AbstractBasePtr &ir_abs,
                                           const abstract::AbstractBasePtr &input_abs) {
   MS_EXCEPTION_IF_NULL(param_node);
@@ -1206,7 +1189,7 @@ FuncGraphPtr GradExecutor::GetBpropGraph(const autograd::GradAttr &grad_attr, co
 void GradExecutor::SetGradOrder(const std::string &obj_id) {
   // top_cell_ == nullptr means call by grad first
   // top_cell_->obj_id_with_grad_order() include obj_id and grad_order
-  // If top_cell_->obj_id_with_grad_order().find(obj_id) == std::string::npos and have cell info stack, means current
+  // If top_cell_->obj_id_with_grad_order().find(obj_id) == std::string::npos, means current
   // cell is not top cell, grad high order come in
   if (top_cell_ == nullptr || top_cell_->obj_id_with_grad_order().find(obj_id + "_") == std::string::npos) {
     IncreaseGradOrder();
@@ -1217,23 +1200,11 @@ void GradExecutor::SetGradOrder(const std::string &obj_id) {
   }
 }
 
-py::object GradExecutor::CheckAlreadyRun(const prim::GradOperationPtr &grad, const py::object &obj,
-                                         const py::object &weights, const py::object &grad_hash_id,
-                                         const py::args &args) {
+py::object GradExecutor::CheckAlreadyRun(const py::object &obj, const py::object &weights,
+                                         const py::object &grad_operation, const py::args &args) {
   const auto &obj_id = PyNativeAlgo::PyParser::GetIdByPyObj(obj);
-
-  // Check current cell grad order and erase it if in current top cell list
   SetGradOrder(obj_id);
-  // Include weight param size and required grad flag
-  std::string grad_hash_id_str;
-  if (!py::isinstance<py::none>(grad_hash_id)) {
-    grad_hash_id_str = std::string(py::str(grad_hash_id));
-  }
-
-  std::string weights_obj_id = GetWeightsObjIdsByWeights(weights);
-  grad_operation_ = std::to_string(static_cast<int>(grad->get_all_)) +
-                    std::to_string(static_cast<int>(grad->get_by_list_)) +
-                    std::to_string(static_cast<int>(grad->sens_param_)) + grad_hash_id_str + weights_obj_id;
+  grad_operation_ = GetGradOperationUniqueId(weights, grad_operation);
 
   std::string input_args_id;
   for (size_t i = 0; i < args.size(); ++i) {
