@@ -3,7 +3,7 @@ mindspore.ops.CheckNumerics
 
 .. py:class:: mindspore.ops.CheckNumerics
 
-    检查Tensor的NaN和Inf值。
+    检查Tensor的NaN和Inf值。如果输入包含 NaN 或 Inf 值，则引发运行时错误。
 
     输入：
         - **x** (Tensor) - 任意维度的Tensor。数据类型为float16、float32或float64。

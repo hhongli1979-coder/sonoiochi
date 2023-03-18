@@ -708,8 +708,7 @@ def adaptive_max_pool3d(input, output_size, return_indices=False):
     That is, for any input size, the size of the specified output is :math:`(D, H, W)`.
 
     Args:
-        input (Tensor): Tensor, with shape :math:`(C, D, H, W)` or :math:`(N, C, D, H, W)`, which support int8, int16,
-            int32, int64, uint8, uint16, uint32, uint64, float16, float32 or float64 data type.
+        input (Tensor): Tensor, with shape :math:`(C, D, H, W)` or :math:`(N, C, D, H, W)`.
         output_size (Union[int, tuple]): The specified output size, which is an integer that represents depth,
             height and width, or a tuple of three int numbers that represent depth, height and width respectively.
             The value must be a positive integer. If it is None, the output size and input size of the corresponding
@@ -725,8 +724,7 @@ def adaptive_max_pool3d(input, output_size, return_indices=False):
     Raises:
         TypeError: If `input` is not a Tensor.
         ValueError: If the dimensions number of `input` is not 4 or 5.
-        TypeError: If dtype of `input` is not int8, int16, int32, int64, uint8, uint16, uint32, uint64,
-                   float16, float32 or float64.
+        TypeError: If dtype of `input` is not supported.
         ValueError: If `output_size` is neither an int nor a tuple with shape (3,).
 
     Supported Platforms:

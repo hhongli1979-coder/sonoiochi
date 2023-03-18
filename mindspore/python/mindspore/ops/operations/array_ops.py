@@ -266,7 +266,7 @@ class DType(Primitive):
 
 class CheckNumerics(Primitive):
     """
-    Checks a tensor for NaN and Inf values.
+    Checks a tensor for NaN and Inf values. A runtime error is raised if input has NaN or Inf values.
 
     Inputs:
         - **x** (Tensor) - Input Tensor of any dimension. The data type is float16, float32 or float64.
