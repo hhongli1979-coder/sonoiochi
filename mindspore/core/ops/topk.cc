@@ -36,7 +36,9 @@ abstract::TupleShapePtr TopKInferShape(const PrimitivePtr &primitive, const std:
   auto prim_name = primitive->name();
   auto shape_map = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex0]->BuildShape());
   auto x_shape = shape_map[kShape];
-  if (IsDynamicRank(x_shape)) {
+  auto input1_value = input_args[kInputIndex1]->BuildValue();
+  MS_EXCEPTION_IF_NULL(input1_value);
+  if (IsDynamicRank(x_shape) || (input1_value->isa<AnyValue>() || input1_value->isa<None>())) {
     abstract::BaseShapePtr out_shape_ptr = std::make_shared<abstract::Shape>(ShapeVector{UNKNOWN_RANK});
     return std::make_shared<abstract::TupleShape>(std::vector<abstract::BaseShapePtr>{out_shape_ptr, out_shape_ptr});
   }
