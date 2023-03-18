@@ -229,11 +229,8 @@ void TbeKernelSelect::FilterInvalidKernelInfo() {
     if (!FilterUnspportedMatMul(kernel_build_info)) {
       continue;
     }
-    // Skip check for ACL op.
-    if (!common::AnfAlgo::HasNodeAttr(kAttrMutableKernel, cnode_ptr_)) {
-      if (!TbeCheckSupported(kernel_build_info)) {
-        continue;
-      }
+    if (!TbeCheckSupported(kernel_build_info)) {
+      continue;
     }
     (void)kernel_info_list.emplace_back(kernel_build_info);
   }
