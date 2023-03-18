@@ -758,7 +758,6 @@ def set_offload_context(offload_config):
     Args:
         offload_config (dict): A dict contains the keys and values for setting the offload context
                         configure.It supports the following keys.
-            enable_offload (bool):  The flag of whether enabling offload. Default: False.
             offload_param (str):  The param for offload destination, cpu or disk.
             offload_path (str):  The path of offload.
             offload_checkpoint (str):  The checkpoint for offload destination, cpu or disk.
