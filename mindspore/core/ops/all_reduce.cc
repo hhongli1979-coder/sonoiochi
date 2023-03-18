@@ -93,7 +93,6 @@ class AllReduceInfer : public abstract::OpInferBase {
     auto shape = InferShape(primitive, input_args);
     return abstract::MakeAbstract(shape, type);
   }
-
 };
 REGISTER_PRIMITIVE_OP_INFER_IMPL(AllReduce, prim::kPrimAllReduce, AllReduceInfer, false);
 }  // namespace ops
