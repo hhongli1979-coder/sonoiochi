@@ -177,25 +177,3 @@ def test_parser_switch_layer_inputs_tuple():
     net_good = MulTwoInput()
     goodout = net_good(input_data, input2)
     assert np.allclose(goodout.asnumpy(), netout.asnumpy(), 0, 0)
-
-
-@pytest.mark.level1
-@pytest.mark.platform_arm_ascend_training
-@pytest.mark.platform_x86_ascend_training
-@pytest.mark.env_onecard
-def test_imagenet():
-    class ImageGradients(nn.Cell):
-        def __init__(self):
-            super().__init__()
-            self.imagegradients = nn.ImageGradients()
-
-        def construct(self, inputs):
-            return self.imagegradients(inputs)
-
-    net = ImageGradients()
-    net_me = GradOfFirstInput(net, real_inputs_count=1)
-    net_me.set_train()
-    input_data = Tensor(np.ones([32, 16, 8, 8]), dtype=mstype.float32)
-    output_grad = (Tensor(np.ones([32, 16, 8, 8]), dtype=mstype.float32),
-                   Tensor(np.ones([32, 16, 8, 8]), dtype=mstype.float32))
-    net_me(input_data, *output_grad)

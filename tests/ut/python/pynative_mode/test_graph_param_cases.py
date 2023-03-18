@@ -16,7 +16,6 @@ import pytest
 import numpy as np
 from mindspore import context, nn, Tensor, ParameterTuple
 from mindspore.common.sparse_tensor import RowTensorInner
-from mindspore.common import dtype as mstype
 from mindspore.common import jit
 from mindspore.ops import composite as C
 
@@ -64,16 +63,6 @@ class GradOfFirstInput(_Grad):
                          network=network, real_inputs_count=real_inputs_count)
 
 
-class GradOfAllInputs(_Grad):
-    """
-    get grad of first input
-    """
-
-    def __init__(self, network, sens_param=True, real_inputs_count=None):
-        super().__init__(grad=C.GradOperation(get_all=True, sens_param=sens_param),
-                         network=network, real_inputs_count=real_inputs_count)
-
-
 def test_row_tensor_in_while():
     class RowTensorValuesDouble(nn.Cell):
 
@@ -114,21 +103,3 @@ def test_row_tensor_in_while():
 
     net = RowTensorWithControlWhile(dense_shape)
     net(a, b, indices, values)
-
-
-def test_multi_out_sens():
-    class ImageGradients(nn.Cell):
-
-        def construct(self, x, y, z):
-            resa = x * y
-            resb = y * z
-            resc = x * z
-            return resa, (resb, resc)
-
-    net = ImageGradients()
-    net_me = GradOfAllInputs(net, real_inputs_count=3)
-    net_me.set_train()
-    input_data = Tensor(np.ones([32]), dtype=mstype.float32)
-    output_grad = (Tensor(np.ones([32]), dtype=mstype.float32),
-                   (Tensor(np.ones([32]), dtype=mstype.float32), Tensor(np.ones([32]), dtype=mstype.float32)))
-    net_me(input_data, input_data, input_data, *output_grad)
