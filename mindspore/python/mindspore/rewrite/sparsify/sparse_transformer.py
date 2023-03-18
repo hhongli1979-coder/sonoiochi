@@ -125,26 +125,32 @@ class SparseTransformer(ast.NodeTransformer):
         return stmt
 
     def has_changed(self):
+        """check if changed."""
         return self._changed
 
     def add_frame(self):
+        """add empty frame."""
         self._frames.append([])
 
     def pop_frame(self):
+        """pop frame."""
         return tuple(self._frames.pop())
 
     def push_onto_frame(self, t):
+        """add to the last frame."""
         if not self._frames:
             raise ValueError("Current frame not initialized!")
         self._frames[-1].append(t)
 
     def push_all_onto_frame(self, t):
+        """add all to the last frame."""
         if not self._frames:
             raise ValueError("Current frame not initialized!")
         for i in t:
             self._frames[-1].append(i)
 
     def clear_stack(self):
+        """to clear frames stack."""
         self._frames.clear()
 
     def make_sparse_func(self, func, node_type, inputs):
@@ -284,16 +290,19 @@ class SparseTransformer(ast.NodeTransformer):
         return self.visit_method(node)
 
     def visit_generic_stmt(self, node):
+        """Visitor for generic statement."""
         self.add_frame()
         node = self.generic_visit(node)
         self.pop_frame()
         return node
 
     def visit_scalar_expr(self, node):
+        """Visitor for scalar expression."""
         self.push_onto_frame(ArgType.NONSPARSE)
         return node
 
     def visit_generic_expr(self, node):
+        """Visitor for generic expression."""
         self.add_frame()
         node = self.generic_visit(node)
         self.pop_frame()
@@ -301,9 +310,11 @@ class SparseTransformer(ast.NodeTransformer):
         return node
 
     def visit_composite_generic_expr(self, node):
+        """Visitor for composite_generic_expr."""
         return self.generic_visit(node)
 
     def visit_partial_expr(self, node):
+        """Visitor for partial expression."""
         return node
 
     def visit_Assign(self, node):     # pylint: disable=invalid-name
@@ -368,7 +379,7 @@ class SparseTransformer(ast.NodeTransformer):
             func = getattr(namespace, func_name, None)
             if func is None:
                 raise ValueError(f"{func_name} not defined in {namespace}!")
-            sparse_func = self.make_sparse_func(func, type(node), arg_types)
+            self.make_sparse_func(func, type(node), arg_types)
             return self.get_sparse_node(node, args, func, arg_types)
 
         if func_scope == "self":
