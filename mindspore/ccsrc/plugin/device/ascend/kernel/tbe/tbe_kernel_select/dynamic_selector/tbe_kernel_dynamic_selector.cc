@@ -17,7 +17,6 @@
 #include "plugin/device/ascend/kernel/tbe/tbe_kernel_select/dynamic_selector/tbe_kernel_dynamic_selector.h"
 
 #include <string>
-#include <map>
 #include <vector>
 #include "include/common/utils/utils.h"
 #include "include/common/utils/json_operation_utils.h"

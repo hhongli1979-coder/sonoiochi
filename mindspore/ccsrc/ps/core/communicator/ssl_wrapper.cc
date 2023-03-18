@@ -23,10 +23,7 @@
 
 #include <cstdio>
 #include <cstring>
-#include <cstdlib>
 #include <vector>
-#include <iomanip>
-#include <sstream>
 
 namespace mindspore {
 namespace ps {

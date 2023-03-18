@@ -21,7 +21,6 @@
 #include <algorithm>
 #include <sstream>
 #include <vector>
-#include <queue>
 
 #include "utils/hash_map.h"
 #include "ir/func_graph.h"

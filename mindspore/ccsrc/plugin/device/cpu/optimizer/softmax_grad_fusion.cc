@@ -16,7 +16,6 @@
 #include "plugin/device/cpu/optimizer/softmax_grad_fusion.h"
 #include <memory>
 #include <vector>
-#include <set>
 #include "include/backend/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 #include "include/common/utils/convert_utils.h"

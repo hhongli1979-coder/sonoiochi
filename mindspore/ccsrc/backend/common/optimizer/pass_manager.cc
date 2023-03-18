@@ -14,7 +14,6 @@
  * limitations under the License.
  */
 #include "include/backend/optimizer/pass_manager.h"
-#include <deque>
 #include <string>
 #include "ir/anf.h"
 #include "utils/ms_context.h"

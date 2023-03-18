@@ -14,7 +14,6 @@
  * limitations under the License.
  */
 #include <random>
-#include <thread>
 #include <memory>
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
 #include "plugin/device/cpu/kernel/standard_laplace_cpu_kernel.h"

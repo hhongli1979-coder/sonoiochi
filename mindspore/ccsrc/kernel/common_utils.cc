@@ -19,12 +19,8 @@
 #include <map>
 #include <set>
 #include <bitset>
-#include <iostream>
 #include <utility>
-#include <fstream>
 #include <algorithm>
-#include <thread>
-#include <tuple>
 #include <cmath>
 #include "nlohmann/json.hpp"
 #include "include/backend/anf_runtime_algorithm.h"

@@ -15,8 +15,6 @@
  */
 
 #include "plugin/device/cpu/kernel/celu_cpu_kernel.h"
-#include <utility>
-#include <algorithm>
 #include "plugin/device/cpu/kernel/nnacl/op_base.h"
 namespace mindspore {
 namespace kernel {

@@ -17,7 +17,6 @@
 #include "plugin/device/cpu/kernel/unique_consecutive_cpu_kernel.h"
 #include <algorithm>
 #include <map>
-#include <set>
 #include <utility>
 #include <complex>
 #include <functional>

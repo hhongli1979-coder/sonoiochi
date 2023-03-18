@@ -15,7 +15,6 @@
  */
 
 #include "plugin/device/cpu/kernel/non_deterministic_ints_cpu_kernel.h"
-#include <cmath>
 #include <ctime>
 #include <limits>
 #include <random>

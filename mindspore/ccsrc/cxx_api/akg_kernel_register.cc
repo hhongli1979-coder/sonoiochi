@@ -20,7 +20,6 @@
 #include <dlfcn.h>
 #endif
 #include <mutex>
-#include <memory>
 #include <string>
 #include <fstream>
 #include "kernel/oplib/oplib.h"

@@ -19,7 +19,6 @@
 #include <utility>
 #include <vector>
 #include <algorithm>
-#include <typeinfo>
 #include <functional>
 #include <set>
 #include <map>

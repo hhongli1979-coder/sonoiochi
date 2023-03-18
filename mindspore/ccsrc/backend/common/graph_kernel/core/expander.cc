@@ -16,7 +16,6 @@
 
 #include "backend/common/graph_kernel/core/expander.h"
 
-#include <string>
 #include "utils/anf_utils.h"
 #include "backend/common/graph_kernel/core/graph_kernel_callback.h"
 #include "backend/common/graph_kernel/core/graph_kernel_utils.h"

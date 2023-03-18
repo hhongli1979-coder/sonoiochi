@@ -14,7 +14,6 @@
  * limitations under the License.
  */
 
-#include <cmath>
 #include <map>
 #include <functional>
 #include "plugin/device/cpu/kernel/apply_ada_max_cpu_kernel.h"

@@ -15,9 +15,6 @@
  */
 
 #include "sampling_kernels.h"
-#include <algorithm>
-#include "kernel_log.h"
-#include "status.h"
 using namespace std;
 
 namespace aicpu {

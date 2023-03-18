@@ -18,7 +18,6 @@
 #include <memory>
 #include <utility>
 #include <algorithm>
-#include <functional>
 #include <fstream>
 
 #include "utils/hash_map.h"

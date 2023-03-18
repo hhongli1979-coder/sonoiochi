@@ -13,7 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include <iostream>
 #include <cmath>
 #include "plugin/device/cpu/kernel/quantile_cpu_kernel.h"
 #include "mindspore/core/ops/quantile.h"

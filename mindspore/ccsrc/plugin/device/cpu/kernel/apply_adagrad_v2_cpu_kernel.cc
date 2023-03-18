@@ -20,7 +20,6 @@
 #include <functional>
 #include <map>
 #include <utility>
-#include <thread>
 #include <vector>
 
 namespace mindspore {

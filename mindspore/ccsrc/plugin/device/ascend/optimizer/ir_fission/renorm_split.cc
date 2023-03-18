@@ -15,7 +15,6 @@
  */
 
 #include "plugin/device/ascend/optimizer/ir_fission/renorm_split.h"
-#include <algorithm>
 #include <memory>
 #include <vector>
 namespace mindspore {

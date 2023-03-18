@@ -15,7 +15,6 @@
  */
 
 #include "frontend/parallel/auto_parallel/costmodel.h"
-#include <cmath>
 #include <numeric>
 #include <utility>
 #include "frontend/parallel/auto_parallel/graph_costmodel.h"

@@ -14,7 +14,6 @@
  * limitations under the License.
  */
 
-#include <cmath>
 #include <string>
 #include <algorithm>
 #include "plugin/device/cpu/kernel/bartlett_window_cpu_kernel.h"

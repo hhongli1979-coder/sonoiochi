@@ -19,7 +19,6 @@
 #include <cmath>
 #include <type_traits>
 #include <memory>
-#include <functional>
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
 #include "utils/ms_utils.h"
 

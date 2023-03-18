@@ -15,9 +15,7 @@
  */
 
 #include "plugin/device/cpu/kernel/sequence/tensor_to_sequence_cpu_kernel.h"
-#include <algorithm>
 #include <utility>
-#include <complex>
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
 #include "utils/ms_utils.h"
 #include "include/common/thread_pool.h"

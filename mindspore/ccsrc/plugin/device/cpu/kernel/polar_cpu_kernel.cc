@@ -15,12 +15,8 @@
  */
 
 #include "plugin/device/cpu/kernel/polar_cpu_kernel.h"
-#include <algorithm>
 #include <complex>
-#include <functional>
 #include <cmath>
-#include <tuple>
-#include <type_traits>
 #include "utils/ms_utils.h"
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
 

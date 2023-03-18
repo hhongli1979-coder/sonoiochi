@@ -18,7 +18,6 @@
 #include <memory>
 #include <algorithm>
 #include <vector>
-#include <string>
 #include <utility>
 
 #include "mindspore/core/ops/core_ops.h"

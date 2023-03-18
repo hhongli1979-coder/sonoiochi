@@ -17,7 +17,6 @@
 #include <cmath>
 #include <functional>
 #include <map>
-#include <type_traits>
 #include <algorithm>
 #include <tuple>
 #include "include/common/thread_pool.h"

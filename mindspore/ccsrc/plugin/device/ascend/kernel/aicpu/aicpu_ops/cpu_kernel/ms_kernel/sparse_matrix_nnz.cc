@@ -14,10 +14,6 @@
  * limitations under the License.
  */
 #include "sparse_matrix_nnz.h"
-#include <securec.h>
-#include <complex>
-#include <numeric>
-#include <string>
 #include "cpu_kernel_utils.h"
 #include "cpu_types.h"
 #include "kernel_log.h"

@@ -21,7 +21,6 @@
 #include <memory>
 #include <mutex>
 #include <chrono>
-#include <unistd.h>
 #include <string>
 #include <map>
 #include "acl/acl.h"

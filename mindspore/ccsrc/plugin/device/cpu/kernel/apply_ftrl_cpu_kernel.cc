@@ -17,7 +17,6 @@
 #include "plugin/device/cpu/kernel/apply_ftrl_cpu_kernel.h"
 #include <map>
 #include <functional>
-#include <algorithm>
 #include "utils/ms_utils.h"
 #include "mindspore/core/ops/apply_ftrl.h"
 #include "ops/apply_ftrl.h"

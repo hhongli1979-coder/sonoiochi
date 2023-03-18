@@ -16,7 +16,6 @@
 
 #include "plugin/device/cpu/kernel/fmin_cpu_kernel.h"
 
-#include <algorithm>
 #include <utility>
 
 #include "mindspore/core/ops/fmin.h"
