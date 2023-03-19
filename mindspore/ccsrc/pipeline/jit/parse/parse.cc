@@ -2433,9 +2433,6 @@ FunctionBlockPtr Parser::ParseListCompIter(const FunctionBlockPtr &block, const 
                                            const py::object &generator_node) {
   // Create a header block.
   MS_EXCEPTION_IF_NULL(block->func_graph());
-  FunctionBlockPtr top_block = GenerateBlock(std::make_shared<TraceListComp>(block->func_graph()->debug_info()));
-  top_block->AddPrevBlock(block);
-  // Handle iter attribute.
   py::object iter_node = python_adapter::GetPyObjAttr(generator_node, "iter");
   AnfNodePtr iter_anf_node = ParseExprNode(block, iter_node);
   MS_EXCEPTION_IF_NULL(iter_anf_node);
@@ -2444,6 +2441,17 @@ FunctionBlockPtr Parser::ParseListCompIter(const FunctionBlockPtr &block, const 
   if (iter_anf_node->interpret() || interpret_without_internal) {
     iter_anf_node = ConvertInterpretIterNodeToList(block, iter_anf_node, iter_node);
   }
+
+  const py::function dyn_len_check = python_adapter::GetPyFn(kStandardMethodModelName, kMsLenWithListCompCheck);
+  auto dyn_len_check_fg = ParsePythonCode(dyn_len_check);
+  auto op_dyn_len_check = NewValueNode(dyn_len_check_fg);
+  CNodePtr scalar_len = block->func_graph()->NewCNodeInOrder({op_dyn_len_check, iter_anf_node});
+
+
+  FunctionBlockPtr top_block = GenerateBlock(std::make_shared<TraceListComp>(block->func_graph()->debug_info()));
+  top_block->AddPrevBlock(block);
+  // Handle iter attribute.
+
 
   // Create header graph.
   FunctionBlockPtr list_header_block =
