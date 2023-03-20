@@ -32,8 +32,8 @@ from mindspore.common.sparse_tensor import RowTensorInner
 from mindspore.ops._utils.utils import range_op, get_1d_shape, generate_shape_index
 from mindspore.ops._grad.grad_base import dyn_rank, convert_to_tensor, dyn_ones, dyn_fill
 from mindspore.ops._grad.grad_base import sum_grad_reduce_axis
-from mindspore.ops.operations._inner_ops import DynamicBroadcastGradientArgs
-from ..operations._inner_ops import DynamicBroadcastGradientArgs, IsSubClass
+from mindspore.ops.operations._inner_ops import DynamicBroadcastGradientArgs, IsSubClass
+from mindspore.ops._utils import utils
 
 reduce_sum = P.ReduceSum()
 unsorted_segment_sum = P.UnsortedSegmentSum()
@@ -299,7 +299,7 @@ def get_bprop_embedding_lookup(self):
     def bprop_sparse(x, indices, offset, out, dout):
         x_shp = shape_op(x)
         if F.is_sequence_value_unknown(x_shp):
-            raise RuntimeError("Now, EmbeddingLookup op's grad don't support Dynamic Sense!")
+            utils.raise_runtime_error("Now, EmbeddingLookup op's grad don't support Dynamic Sense!")
         new_indices = sub_op(indices, offset)
         indices_size = size_op(new_indices)
         if indices_size > 0:
