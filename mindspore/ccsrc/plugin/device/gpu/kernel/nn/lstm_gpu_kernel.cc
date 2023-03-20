@@ -118,7 +118,6 @@ int LstmGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::ve
                              cudnn_data_type_, math_type, input_size_, hidden_size_, hidden_size_, num_layers_,
                              dropout_desc_, 0),
     "set rnn_desc failed");
-  seq_lens_.resize(batch_size_, seq_len_);
 #endif
 
   auto weight_shape = inputs[kIndex3]->GetShapeVector();
