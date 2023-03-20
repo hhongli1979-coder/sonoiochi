@@ -38,6 +38,7 @@ mindspore.Tensor
     mindspore.Tensor.all
     mindspore.Tensor.amax
     mindspore.Tensor.amin
+    mindspore.Tensor.aminmax
     mindspore.Tensor.any
     mindspore.Tensor.angle
     mindspore.Tensor.approximate_equal
@@ -229,12 +230,15 @@ mindspore.Tensor
     mindspore.Tensor.nonzero
     mindspore.Tensor.norm
     mindspore.Tensor.not_equal
+    mindspore.Tensor.outer
+    mindspore.Tensor.orgqr
     mindspore.Tensor.permute
     mindspore.Tensor.positive
     mindspore.Tensor.pow
     mindspore.Tensor.prod
     mindspore.Tensor.ptp
     mindspore.Tensor.qr
+    mindspore.Tensor.quantile
     mindspore.Tensor.rad2deg
     mindspore.Tensor.random_categorical
     mindspore.Tensor.ravel
