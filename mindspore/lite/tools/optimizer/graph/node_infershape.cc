@@ -19,6 +19,7 @@
 #include <memory>
 #include <vector>
 #include <algorithm>
+#include <set>
 #include "src/common/primitive_t_utils.h"
 #include "tools/common/node_util.h"
 #include "tools/common/tensor_util.h"
@@ -31,6 +32,9 @@
 #include "tools/optimizer/graph/lite_tensor_extractor.h"
 #include "nnacl/op_base.h"
 #include "ops/op_utils.h"
+#include "tools/optimizer/format/to_nchw_format.h"
+#include "tools/optimizer/format/to_nhwc_format.h"
+#include "tools/common/graph_util.h"
 
 namespace mindspore {
 namespace opt {
@@ -60,6 +64,26 @@ tensor::TensorPtr NewTensorInfo(const lite::Tensor *tensor) {
   }
   return tensor_info;
 }
+
+tensor::TensorPtr NewTensorInfo(const AbstractBasePtr &abstract) {
+  if (!utils::isa<abstract::AbstractTensor>(abstract)) {
+    MS_LOG(ERROR) << "abstract is not a AbstractTensor";
+    return nullptr;
+  }
+  ShapeVector shape;
+  if (FetchShapeFromAbstract(abstract, &shape) != RET_OK) {
+    MS_LOG(ERROR) << "FetchShapeFromAbstract failed.";
+    return nullptr;
+  }
+  TypeId type = mindspore::lite::GetAbstractTensorDtype(abstract->cast<abstract::AbstractTensorPtr>());
+
+  auto tensor_info = std::make_shared<tensor::Tensor>(type, shape);
+  if (tensor_info == nullptr) {
+    MS_LOG(ERROR) << "new tensor::Tensor failed";
+    return nullptr;
+  }
+  return tensor_info;
+}
 }  // namespace
 
 bool NodeInferShape::JudgeOpSupportInfer(const CNodePtr &cnode) {
@@ -69,6 +93,11 @@ bool NodeInferShape::JudgeOpSupportInfer(const CNodePtr &cnode) {
   }
   auto prim_t = lite::GetPrimitiveT(cnode->input(0));
   if (prim_t == nullptr) {
+    return false;
+  }
+  static const std::set<schema::PrimitiveType> nnacl_to_ops_infer = {schema::PrimitiveType_Resize};
+
+  if (nnacl_to_ops_infer.find(prim_t->value.type) != nnacl_to_ops_infer.end()) {
     return false;
   }
   auto parameter_gen =
@@ -158,6 +187,126 @@ STATUS NodeInferShape::InferShape(const CNodePtr &cnode) {
                        [](const lite::Tensor *output) { return output->format(); });
   (void)anf_prim->AddAttr(kOutputsFormat, MakeValue(outputs_format));
   return ret;
+}
+
+STATUS NodeInferShape::OpsInferShape(const FuncGraphPtr &func_graph, const CNodePtr &cnode,
+                                     const AbstractBasePtrList &abs_list, bool changed, bool invalid) {
+  auto anf_prim = GetValueNode<std::shared_ptr<Primitive>>(cnode->input(0));
+  if (anf_prim == nullptr) {
+    MS_LOG(DEBUG) << "primitive is nullptr";
+    return lite::RET_ERROR;
+  }
+  (void)anf_prim->AddAttr(kInferDone, MakeValue<bool>(false));
+  auto found = abstract::GetPrimitiveInferImpl(anf_prim);
+  if (!found.has_value()) {
+    MS_LOG(ERROR) << "Can't find the infer impl for ops: " << anf_prim->name();
+    return lite::RET_ERROR;
+  }
+  auto infer = found.value();
+  if (!infer.IsImplInferShapeAndType()) {
+    MS_LOG(ERROR) << "For ops: " << anf_prim->name() << ", the InferShapeAndType is not implemented.";
+    return lite::RET_ERROR;
+  }
+
+  AbstractBasePtr result = found->InferShapeAndType(nullptr, anf_prim, abs_list);
+  if (result == nullptr) {
+    MS_LOG(ERROR) << "For ops: " << anf_prim->name() << ", call InferShapeAndType failed.";
+    return lite::RET_ERROR;
+  }
+  // Missing array processing
+  auto tensor_info = NewTensorInfo(result);
+  if (tensor_info == nullptr) {
+    MS_LOG(ERROR) << "new tensor::Tensor failed";
+    return lite::RET_ERROR;
+  }
+  cnode->set_abstract(tensor_info->ToAbstract());
+  if (changed) {
+    if (ConvertAbstractFormatShape(cnode->abstract(), kNCHW2NHWC) != RET_OK) {
+      MS_LOG(ERROR) << "ConvertAbstract failed";
+      return lite::RET_ERROR;
+    }
+  }
+  if (!invalid) {
+    (void)anf_prim->AddAttr(kInferDone, MakeValue<bool>(true));
+  }
+  return RET_OK;
+}
+
+STATUS NodeInferShape::ConvertAbstractListToNCOrNH(const CNodePtr &cnode, AbstractBasePtrList abs_list,
+                                                   FormatTransNodeType perm, bool *changed) {
+  MS_ERROR_IF_NULL_W_RET_VAL(cnode, lite::RET_ERROR);
+  MS_ERROR_IF_NULL_W_RET_VAL(changed, lite::RET_ERROR);
+  std::vector<size_t> insert_index;
+  *changed = false;
+  if (GetFormatSensitiveOpInsertIndex(cnode, &insert_index) != RET_OK) {
+    MS_LOG(ERROR) << "GetFormatSensitiveOpInsertIndex failed.";
+    return RET_ERROR;
+  }
+  if (insert_index.size() == 0) {
+    MS_LOG(DEBUG) << "op don't meet condition.";
+    return lite::RET_OK;
+  }
+  *changed = true;
+  for (auto &index : insert_index) {
+    if ((index < 1) || index > abs_list.size()) {
+      MS_LOG(ERROR) << "index is invalid.";
+      return lite::RET_ERROR;
+    }
+    if (ConvertAbstractFormatShape(abs_list[index - 1], perm) != lite::RET_OK) {
+      MS_LOG(ERROR) << "ConvertAbstract failed.";
+      return lite::RET_ERROR;
+    }
+  }
+  return lite::RET_OK;
+}
+
+STATUS NodeInferShape::InferShapeByNCHW(const FuncGraphPtr &func_graph, const CNodePtr &cnode, bool invalid) {
+  CHECK_NULL_RETURN(cnode);
+  STATUS infer_ret = RET_OK;
+
+  AbstractBasePtrList abs_list;
+  abs_list.reserve(cnode->size());
+  for (size_t index = 1; index < cnode->size(); index++) {
+    auto node = cnode->input(index);
+    auto abs = node->abstract();
+    if (abs == nullptr) {
+      if (node->isa<ValueNode>()) {
+        abs = node->cast<ValueNodePtr>()->value()->ToAbstract();
+      } else {
+        MS_LOG(ERROR) << "abstract is nullptr.";
+        return RET_ERROR;
+      }
+    }
+    abs_list.push_back(abs->Clone());
+  }
+
+  if (LiteTensorExtractor::GetCNodeConstInputToAbstract(cnode, abs_list, fmk_type_, train_flag_) != RET_OK) {
+    MS_LOG(ERROR) << "ConvertAbstractToNCOrNH failed.";
+    return RET_ERROR;
+  }
+  bool changed = false;
+  if (ConvertAbstractListToNCOrNH(cnode, abs_list, kNHWC2NCHW, &changed) != RET_OK) {
+    MS_LOG(ERROR) << "ConvertAbstractToNCOrNH failed.";
+    return RET_ERROR;
+  }
+
+  try {
+    infer_ret = OpsInferShape(func_graph, cnode, abs_list, changed, invalid);
+  } catch (const std::exception &e) {
+    std::cout << e.what() << std::endl;
+    if (invalid) {
+      infer_ret = lite::RET_INFER_INVALID;
+    } else {
+      infer_ret = RET_ERROR;
+    }
+  }
+  if (invalid) {
+    if (infer_ret != RET_OK) {
+      infer_ret = lite::RET_INFER_INVALID;
+    }
+  }
+
+  return infer_ret;
 }
 
 std::vector<int> NodeInferShape::GetInputShape(const CNodePtr &cnode, size_t index) {
