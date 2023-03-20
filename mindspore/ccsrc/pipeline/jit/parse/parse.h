@@ -52,6 +52,7 @@ enum ParseStatusCode : int64_t {
 
 constexpr char kStandardMethodModelName[] = "mindspore._extends.parse.standard_method";
 constexpr char kMsLenWithCheck[] = "ms_len_with_iterable_check";
+constexpr char kMsLenWithListCompCheck[] = "ms_next_with_dyn_input_check";
 
 // Max loop count of for statement, when loop count is less then this value, the for loop will be unrolled, otherwise it
 // will be sunk(i.e. not unrolled)
@@ -426,12 +427,12 @@ class ParseFunctionAst {
   AstSubType GetOpType(const py::object &node);
 
   template <class... T>
-  py::object CallParserObjMethod(const std::string &method, const T &... args) {
+  py::object CallParserObjMethod(const std::string &method, const T &...args) {
     return python_adapter::CallPyObjMethod(parser_, method, args...);
   }
 
   template <class... T>
-  py::object CallParseModFunction(const std::string &function, const T &... args) {
+  py::object CallParseModFunction(const std::string &function, const T &...args) {
     return python_adapter::CallPyModFn(module_, function, args...);
   }
 
