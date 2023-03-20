@@ -4273,6 +4273,7 @@ def qr(input, some=True):
     check_bool_type(some, 'some', 'Tensor.qr')
     return F.qr(input, 'reduced' if some else 'complete')
 
+
 def aminmax(input, *, axis=0, keepdims=False):
     r"""
     For details, please refer to :func:`mindspore.ops.aminmax`.

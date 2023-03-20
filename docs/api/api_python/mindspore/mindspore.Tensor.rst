@@ -122,6 +122,8 @@ mindspore.Tensor
     mindspore.Tensor.float_power
     mindspore.Tensor.floor
     mindspore.Tensor.flush_from_cache
+    mindspore.Tensor.fmax
+    mindspore.Tensor.fmin
     mindspore.Tensor.fmod
     mindspore.Tensor.fold
     mindspore.Tensor.frac
@@ -213,6 +215,7 @@ mindspore.Tensor
     mindspore.Tensor.multiply
     mindspore.Tensor.mvlgamma
     mindspore.Tensor.nan_to_num
+    mindspore.Tensor.nanquantile
     mindspore.Tensor.nansum
     mindspore.Tensor.narrow
     mindspore.Tensor.nbytes

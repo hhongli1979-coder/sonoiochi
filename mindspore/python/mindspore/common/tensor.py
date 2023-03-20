@@ -4276,6 +4276,7 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         """
         self._init_check()
         return tensor_operator_registry.get('nanquantile')(self, q, axis, keepdims)
+
     def orgqr(self, input2):
         r"""
         For details, please refer to :func:`mindspore.ops.orgqr`.
