@@ -24,6 +24,7 @@
 #include <algorithm>
 #include <functional>
 
+#include "include/common/debug/anf_ir_dump.h"
 #include "ir/anf.h"
 #include "ir/func_graph_cloner.h"
 #include "ir/param_info.h"
@@ -117,7 +118,8 @@ void UpdateFuncGraphParameter(const FuncGraphPtr &func_graph, const std::vector<
 
 bool IsDynamicShapeGraph(const FuncGraphPtr &func_graph) {
   MS_EXCEPTION_IF_NULL(func_graph);
-  std::vector<AnfNodePtr> node_list = TopoSort(func_graph->get_return(), SuccDeeperSimple);
+  // std::vector<AnfNodePtr> node_list = TopoSort(func_graph->get_return(), SuccDeeperSimple);
+  std::vector<AnfNodePtr> node_list = TopoSort(func_graph->get_return());
   return std::any_of(node_list.begin(), node_list.end(), [](const AnfNodePtr &node) {
     if (common::AnfAlgo::IsCallNode(node)) {
       return false;
@@ -1149,6 +1151,8 @@ void SetRunMode(const FuncGraphPtr &func_graph, compile::Backend *backend_ptr) {
   MS_EXCEPTION_IF_NULL(context_ptr);
   MS_EXCEPTION_IF_NULL(func_graph);
   MS_EXCEPTION_IF_NULL(backend_ptr);
+  auto fg_name = "SetRunMode" + std::to_string(func_graph->attached_mng_cnt());
+  DumpIR(fg_name + ".ir", func_graph);
   auto set_ctx = [&context_ptr, &backend_ptr](bool task_sink, bool is_multi_graph_sink, bool enable_loop_sink) {
     context_ptr->set_param<bool>(MS_CTX_ENABLE_TASK_SINK, task_sink);
     context_ptr->set_param<bool>(MS_CTX_IS_MULTI_GRAPH_SINK, is_multi_graph_sink);
