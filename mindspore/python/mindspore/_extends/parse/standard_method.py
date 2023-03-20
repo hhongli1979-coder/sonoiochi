@@ -2626,6 +2626,14 @@ def ms_len_with_iterable_check(data):
     return data.__len__()
 
 
+def ms_len_with_listcomps_check(data):
+    """Implementation of `len` with iterable check, used in len of condition."""
+    if isinstance(data, (tuple, list)) and F.is_sequence_shape_unknown(data):
+        const_utils.raise_value_error(
+            "For 'ListComprehension', the dynamic length input is unsupported in graph mode")
+    return None
+
+
 def floor(x):
     """Rounds a tensor down to the closest integer element-wise."""
     return x.__floor__()
