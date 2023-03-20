@@ -136,3 +136,9 @@ def generate_shape_index(out_shape, indices_shape, axis, batch_dims=0):
     index = tuple(range(out_rank))
     perm = index[:batch_dims] + perm_part1 + index[batch_dims:axis] + index[axis + ind_rank - batch_dims:]
     return perm
+
+
+@constexpr
+def raise_runtime_error(info):
+    """Raise RumtimeError"""
+    raise RuntimeError(info)
