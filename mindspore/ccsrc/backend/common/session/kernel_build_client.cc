@@ -19,6 +19,46 @@
 
 namespace mindspore {
 namespace kernel {
+static std::string GetCmdResult(const std::string &cmd) {
+#ifdef _MSC_VER
+  FILE *fpipe = _popen(cmd.c_str(), "r");
+#else
+  FILE *fpipe = popen(cmd.c_str(), "r");
+#endif
+  if (fpipe == nullptr) {
+    MS_LOG(EXCEPTION) << "popen failed, errno: " << errno;
+  }
+  bool start = false;
+  std::string result;
+  char buf[kBufferSize];
+  while (std::fgets(buf, sizeof(buf), fpipe) != nullptr) {
+    auto len = std::strlen(buf);
+    if (len == 0 || len >= kBufferSize) {
+      // Safe check for codedex
+      // Should never reach here
+      MS_LOG(EXCEPTION) << "fgets() failed, len: " << len << ", errno: " << errno;
+    }
+    if (std::strncmp(buf, kTag, std::strlen(kTag)) == 0) {
+      start = true;
+    }
+    // Filter with 'kTAG' and '\n'
+    if (start) {
+      bool line_end = buf[len - 1] == '\n';
+      (void)result.append(buf, line_end ? len - 1 : len);
+      if (line_end) {
+        break;
+      }
+    }
+  }
+#ifdef _MSC_VER
+  (void)_pclose(fpipe);
+#else
+  (void)pclose(fpipe);
+#endif
+  return result;
+}
+
+
 void ReplaceStr(std::string *dest, const std::string &replace, char new_char) {
   std::string::size_type start = 0;
   while ((start = (*dest).find(replace, start)) != std::string::npos) {

@@ -31,7 +31,7 @@ constexpr auto Ascend310 = "Ascend310";
 constexpr auto Ascend910 = "Ascend910";
 constexpr auto kMS = "MS";
 #ifdef __linux__
-MS_API inline enum DeviceType g_device_target = kInvalidDeviceType;
+MS_API inline const enum DeviceType g_device_target = kInvalidDeviceType;
 #else
 inline enum DeviceType g_device_target = kInvalidDeviceType;
 #endif
