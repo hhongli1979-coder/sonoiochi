@@ -39,11 +39,16 @@ class NodeInferShape {
     train_flag_ = train_flag;
   }
   STATUS InferShape(const CNodePtr &cnode);
+  STATUS OpsInferShape(const FuncGraphPtr &func_graph, const CNodePtr &cnode, const AbstractBasePtrList &abs_list,
+                       bool changed, bool invalid);
+  STATUS InferShapeByNCHW(const FuncGraphPtr &func_graph, const CNodePtr &cnode, bool invalid);
   bool JudgeOpSupportInfer(const CNodePtr &cnode);
   std::vector<int> GetInputShape(const CNodePtr &cnode, size_t index);
   std::vector<int> GetIntVecInput(const CNodePtr &cnode, size_t index);
 
  protected:
+  STATUS ConvertAbstractListToNCOrNH(const CNodePtr &cnode, AbstractBasePtrList abs_list, FormatTransNodeType perm,
+                                     bool *changed);
   STATUS SetCNodeAbstract(const std::shared_ptr<CNode> &cnode, const std::vector<lite::Tensor *> &outputs, int status);
   abstract::AbstractBasePtr ConvertLiteTensorToAbstract(lite::Tensor *tensor);
   abstract::AbstractBasePtr ConvertTensorListToAbstract(lite::Tensor *tensor);
