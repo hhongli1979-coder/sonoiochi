@@ -27,10 +27,10 @@ namespace mindspore {
 namespace device {
 struct SwapEvent {
   bool NeedWait() const {
-    return aio_token_ != kInvalidAsyncIOToken || (device_event_ != nullptr && device_event_->NeedWait());
+    return aio_token_ != kInvalidAsyncIOToken || (device_event_ != nullptr && device_event_->NeedSync());
   }
   AsyncIOToken aio_token_{kInvalidAsyncIOToken};
-  std::shared_ptr<DeviceEvent> device_event_{nullptr};
+  DeviceEventPtr device_event_{nullptr};
 };
 using SwapEventPtr = std::shared_ptr<SwapEvent>;
 

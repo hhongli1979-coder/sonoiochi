@@ -57,6 +57,8 @@ class GPUDeviceResManager : public DeviceResManager {
   bool SyncStream(size_t stream_id) const override;
   bool SyncAllStreams() const override;
 
+  DeviceEventPtr CreateDeviceEvent() const override;
+
   bool LoadCollectiveCommLib() override;
 
  protected:

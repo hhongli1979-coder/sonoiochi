@@ -82,15 +82,19 @@ void MemorySwapActor::AllocDeviceContinuousMem(const std::vector<DeviceTensor *>
   const auto &device_ptrs = device_contexts_[0]->device_res_manager_->AllocateContinuousMemory(size_list);
   for (size_t i = 0; i < device_tensors.size(); ++i) {
     MS_EXCEPTION_IF_NULL(device_tensors[i]);
+    const auto origin_status = device_tensors[i]->status();
     device_tensors[i]->set_ptr(device_ptrs[i]);
+    // Recover storage status to ensure that the data on drr/nvme will be copied back to device.
+    device_tensors[i]->set_status(origin_status);
     device_tensors[i]->set_from_mem_pool(true);
+    device_tensors[i]->set_swappable(false);
   }
 }
 
 void MemorySwapActor::Swap(device::StorageType to, const std::vector<DeviceTensor *> &device_tensors) {
   for (const auto &device_tensor : device_tensors) {
     MS_EXCEPTION_IF_NULL(device_tensor);
-    device_tensor->MoveTo(to, false, kDefaultStreamIndex);
+    device_tensor->MoveTo(to, true, stream_id_);
   }
 }
 
@@ -104,6 +108,11 @@ void MemorySwapActor::Run(OpContext<mindspore::runtime::DeviceTensor> *const con
     {device::SwapActionType::kHBM2DISK, device::StorageType::kFile},
     {device::SwapActionType::kDISK2HBM, device::StorageType::kDevice}};
   UpdateDeviceTensors(context);
+  for (const auto &event : dependency_event_) {
+    device_contexts_[0]->device_res_manager_->BindDeviceToCurrentThread(false);
+    event->RecordEvent();
+    event->WaitEvent();
+  }
   for (const auto &action : swap_actions_) {
     const auto action_type = action.first;
     const auto &device_tensor_indexes = action.second;
@@ -118,6 +127,19 @@ void MemorySwapActor::Run(OpContext<mindspore::runtime::DeviceTensor> *const con
   }
   EraseInput(context);
   SendOutput(context);
+}
+
+void MemorySwapActor::AddDependencyStream(size_t dependency_stream_id) {
+  if (dependency_stream_id_.count(dependency_stream_id) != 0) {
+    return;
+  }
+  MS_EXCEPTION_IF_NULL(device_contexts_[0]);
+  const auto &event = device_contexts_[0]->device_res_manager_->CreateDeviceEvent();
+  MS_EXCEPTION_IF_NULL(event);
+  event->set_record_stream(dependency_stream_id);
+  event->set_wait_stream(stream_id_);
+  dependency_stream_id_.insert(dependency_stream_id);
+  dependency_event_.emplace_back(event);
 }
 
 void MemorySwapInActor::Run(OpContext<DeviceTensor> *context) {

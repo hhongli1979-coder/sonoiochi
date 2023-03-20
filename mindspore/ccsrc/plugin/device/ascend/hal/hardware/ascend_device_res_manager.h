@@ -66,6 +66,8 @@ class AscendDeviceResManager : public DeviceResManager {
   bool SyncStream(size_t stream_id) const override;
   bool SyncAllStreams() const override;
 
+  DeviceEventPtr CreateDeviceEvent() const override;
+
   bool LoadCollectiveCommLib() override {
     collective_comm_lib_ = &AscendCollectiveCommLib::GetInstance();
     return true;

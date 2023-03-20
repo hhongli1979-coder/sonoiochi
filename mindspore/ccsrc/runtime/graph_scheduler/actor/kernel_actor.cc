@@ -341,7 +341,7 @@ void KernelActor::SendMemoryAllocReq(OpContext<DeviceTensor> *const context) {
     device_contexts_[0]->device_res_manager_->swap_manager()->SetSwappableBeforeMemAllocate(input_device_tensors_,
                                                                                             output_device_tensors_);
     for (const auto &out_in : kernel_info_->out_in_ref_map()) {
-      const auto &ptr = input_device_tensors_[out_in.second]->GetValidPtr(kDefaultStreamIndex);
+      const auto &ptr = input_device_tensors_[out_in.second]->GetValidPtr(kernel_info_->stream_id());
       if (ptr == nullptr || output_device_tensors_[out_in.first]->GetPtr() != nullptr) {
         continue;
       }

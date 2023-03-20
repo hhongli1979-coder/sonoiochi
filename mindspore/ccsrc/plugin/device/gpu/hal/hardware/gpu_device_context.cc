@@ -39,6 +39,7 @@
 #include "plugin/device/gpu/hal/profiler/gpu_profiling.h"
 #include "plugin/device/gpu/hal/profiler/gpu_profiling_utils.h"
 #include "plugin/device/gpu/optimizer/clip_by_norm_fission.h"
+#include "plugin/device/gpu/hal/device/gpu_event.h"
 #include "include/backend/kernel_graph.h"
 #include "plugin/device/gpu/kernel/gpu_kernel.h"
 #include "plugin/device/gpu/kernel/gpu_kernel_factory.h"
@@ -835,6 +836,8 @@ bool GPUDeviceResManager::SyncAllStreams() const {
 #endif
   return result;
 }
+
+DeviceEventPtr GPUDeviceResManager::CreateDeviceEvent() const { return std::make_shared<GpuEvent>(); }
 
 uint32_t GPUKernelExecutor::GetRankID() const {
   bool collective_inited = distributed::collective::CollectiveManager::instance()->initialized();

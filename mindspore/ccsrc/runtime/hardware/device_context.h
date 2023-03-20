@@ -172,6 +172,9 @@ class BACKEND_EXPORT DeviceResManager {
   virtual bool SyncStream(size_t stream_id) const { return true; }
   virtual bool SyncAllStreams() const { return true; }
 
+  // Create a DeviceEvent for the current device.
+  virtual DeviceEventPtr CreateDeviceEvent() const { return nullptr; }
+
   // Dynamically load collective communication library.
   // Currently, four types are supported: OpenMPI and self developed framework for CPU. NCCL for GPU. HCCL for Ascend.
   virtual bool LoadCollectiveCommLib() { return true; }

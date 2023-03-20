@@ -62,7 +62,7 @@ bool GPUDeviceAddress::SyncDeviceToHost(size_t size, void *host_ptr) const {
     // nccl kernel input and output device address is aligned, may lead to host size is not equal to device size
     MS_LOG(INFO) << "Sync memory size is inconsistent, host size: " << size << ", device size " << size_;
   }
-  MoveToDevice(false);
+  MoveToDevice(false, GPUDeviceManager::GetInstance().default_stream_id());
   std::lock_guard<std::recursive_mutex> lock(ptr_mutex_);
   if (mem_offloaded()) {
     MS_EXCEPTION_IF_NULL(offload_ptr_);
@@ -99,7 +99,7 @@ bool GPUDeviceAddress::SyncHostToDevice(size_t size, const void *host_ptr) const
     }
   }
 
-  MoveToDevice(false);
+  MoveToDevice(false, GPUDeviceManager::GetInstance().default_stream_id());
   std::lock_guard<std::recursive_mutex> lock(ptr_mutex_);
   if (mem_offloaded()) {
     MS_EXCEPTION_IF_NULL(offload_ptr_);
@@ -153,7 +153,7 @@ bool GPUDeviceAddress::SyncHostToDevice(const ShapeVector &, size_t size, TypeId
     return SyncUserDataToDevice(user_data_, host_ptr, size);
   }
 
-  MoveToDevice(false);
+  MoveToDevice(false, GPUDeviceManager::GetInstance().default_stream_id());
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   bool execution_mode = ms_context->get_param<int>(MS_CTX_EXECUTION_MODE);
@@ -213,7 +213,7 @@ bool GPUDeviceAddress::SyncDeviceToDevice(const ShapeVector &, size_t size, Type
     return false;
   }
 
-  MoveToDevice(false);
+  MoveToDevice(false, GPUDeviceManager::GetInstance().default_stream_id());
   MS_EXCEPTION_IF_NULL(src_ptr);
   MS_EXCEPTION_IF_NULL(ptr_);
   auto &stream = GPUDeviceManager::GetInstance().default_stream();
@@ -233,7 +233,7 @@ bool GPUDeviceAddress::SyncDeviceToDevice(const ShapeVector &, size_t size, Type
 bool GPUDeviceAddress::AsyncHostToDevice(const ShapeVector &, size_t size, TypeId, const void *host_ptr,
                                          size_t stream_id) const {
   MS_ERROR_IF_NULL(host_ptr);
-  MoveToDevice(false);
+  MoveToDevice(false, GPUDeviceManager::GetInstance().default_stream_id());
   MS_ERROR_IF_NULL(ptr_);
   const auto stream = GPUDeviceManager::GetInstance().GetStream(stream_id);
   MS_ERROR_IF_NULL(stream);
@@ -246,7 +246,7 @@ bool GPUDeviceAddress::AsyncHostToDevice(const ShapeVector &, size_t size, TypeI
 bool GPUDeviceAddress::AsyncDeviceToHost(const ShapeVector &, size_t size, TypeId, void *host_ptr,
                                          size_t stream_id) const {
   MS_ERROR_IF_NULL(host_ptr);
-  MoveToDevice(false);
+  MoveToDevice(false, GPUDeviceManager::GetInstance().default_stream_id());
   MS_ERROR_IF_NULL(ptr_);
   const auto stream = GPUDeviceManager::GetInstance().GetStream(stream_id);
   MS_ERROR_IF_NULL(stream);

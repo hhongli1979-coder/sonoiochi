@@ -19,6 +19,7 @@
 #include "include/backend/data_queue/data_queue_mgr.h"
 #include "runtime/rt.h"
 #include "include/common/utils/utils.h"
+#include "plugin/device/ascend/hal/device/ascend_event.h"
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
 #include "plugin/device/ascend/hal/device/ascend_pin_mem_pool.h"
 
@@ -44,8 +45,13 @@ void AscendDeviceResManager::Initialize() {
     rank_id_ = GetRankId();
   }
   if (ms_context->get_param<bool>(MS_CTX_ENABLE_MEM_OFFLOAD)) {
-    swap_manager_ = std::make_shared<SwapManager>(kDefaultStreamIndex, &AscendMemoryPool::GetInstance(),
-                                                  &AscendPinMemPool::GetInstance());
+    size_t swap_stream_id;
+    if (!CreateStream(&swap_stream_id)) {
+      MS_LOG(WARNING) << "Creating stream for swapping failed, use default stream.";
+      swap_stream_id = kDefaultStreamIndex;
+    }
+    swap_manager_ =
+      std::make_shared<SwapManager>(swap_stream_id, &AscendMemoryPool::GetInstance(), &AscendPinMemPool::GetInstance());
   }
   MS_LOG(INFO) << "Device resource manager Initialize success.";
 }
@@ -181,6 +187,8 @@ bool AscendDeviceResManager::SyncAllStreams() const {
   runtime_instance_->SetContext();
   return AscendStreamMng::GetInstance().SyncAllStreams();
 }
+
+DeviceEventPtr AscendDeviceResManager::CreateDeviceEvent() const { return std::make_shared<AscendEvent>(); }
 }  // namespace ascend
 }  // namespace device
 }  // namespace mindspore
