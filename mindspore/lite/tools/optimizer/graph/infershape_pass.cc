@@ -21,6 +21,7 @@
 #include "nnacl/op_base.h"
 #include "src/common/log_util.h"
 #include "ops/op_utils.h"
+#include "tools/optimizer/graph/decrease_transpose_algo.h"
 
 namespace mindspore {
 namespace opt {
@@ -171,22 +172,27 @@ bool InferShapePass::Run(const FuncGraphPtr &func_graph) {
     return false;
   }
   sub_inputs_map_ = {};
-  if (!JudgeAllOpsCanInfer(func_graph)) {
-    MS_LOG(WARNING) << "exist op cannot support infer shape.";
-    return false;
-  }
+  // if (!JudgeAllOpsCanInfer(func_graph)) {
+  //   MS_LOG(WARNING) << "exist op cannot support infer shape.";
+  //   return false;
+  // }
   manager_ = Manage(func_graph, true);
   if (manager_ == nullptr) {
     MS_LOG(ERROR) << "generate a manager for func_graph failed.";
     return false;
   }
-  if (InferProcess(func_graph) != lite::RET_OK) {
-    MS_LOG(WARNING) << "infer shape failed.";
-    (void)ResetSubGraphInput();
-    return false;
+  auto ret = InferProcess(func_graph);
+  auto transpose_pass = std::make_shared<opt::DecreaseTransposeAlgo>(fmk_type_, train_flag_);
+  MS_CHECK_TRUE_RET(transpose_pass != nullptr, RET_ERROR);
+  if (!transpose_pass->Run(func_graph)) {
+    MS_LOG(ERROR) << "Run DecreaseTransposeAlgo pass failed";
   }
   if (ResetSubGraphInput() != lite::RET_OK) {
     MS_LOG(ERROR) << "ResetSubGraphInput failed.";
+    return false;
+  }
+  if (ret != lite::RET_OK) {
+    MS_LOG(WARNING) << "infer shape failed.";
     return false;
   }
   return true;
@@ -238,8 +244,54 @@ bool InferShapePass::JudgeAllOpsCanInfer(const FuncGraphPtr &func_graph) {
   return all_op_can_infer;
 }
 
+STATUS InferShapePass::InferProcessSubGraph(const FuncGraphPtr &func_graph, const CNodePtr &cnode) {
+  auto sub_func_graph = GetValueNode<FuncGraphPtr>(cnode->input(1));
+  if (sub_func_graph == nullptr) {
+    lite::ReturnCode::GetSingleReturnCode()->UpdateReturnCode(lite::RET_NULL_PTR);
+    return RET_ERROR;
+  }
+  auto ret = SetSubGraphInput(cnode, sub_func_graph);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "SetSubGraphInput failed: " << ret;
+    return RET_ERROR;
+  }
+  if (InferProcess(sub_func_graph) != lite::RET_OK) {
+    MS_LOG(WARNING) << "subgraph infer shape failed.";
+    return RET_ERROR;
+  }
+  if (SetSubGraphOutput(sub_func_graph) != lite::RET_OK) {
+    MS_LOG(ERROR) << "SetSubGraphOutput failed.";
+    return RET_ERROR;
+  }
+  sub_func_graph = GetValueNode<FuncGraphPtr>(cnode->input(kInputIndexTwo));
+  if (sub_func_graph == nullptr) {
+    lite::ReturnCode::GetSingleReturnCode()->UpdateReturnCode(lite::RET_NULL_PTR);
+    return RET_ERROR;
+  }
+  ret = SetSubGraphInput(cnode, sub_func_graph);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "SetSubGraphInput failed: " << ret;
+    return RET_ERROR;
+  }
+  if (InferProcess(sub_func_graph) != lite::RET_OK) {
+    MS_LOG(WARNING) << "subgraph infer shape failed.";
+    return RET_ERROR;
+  }
+  if (SetSubGraphOutput(sub_func_graph) != lite::RET_OK) {
+    MS_LOG(ERROR) << "SetSubGraphOutput failed.";
+    return RET_ERROR;
+  }
+  ret = SetSubGraphAbstract(cnode, sub_func_graph);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "SetSubGraphAbstract failed: " << ret;
+    return RET_ERROR;
+  }
+  return RET_OK;
+}
+
 STATUS InferShapePass::InferProcess(const FuncGraphPtr &func_graph) {
   MS_ASSERT(func_graph != nullptr);
+  bool invalid = false;
   manager_->AddFuncGraph(func_graph);
   auto node_list = TopoSort(func_graph->get_return());
   for (auto &node : node_list) {
@@ -252,50 +304,23 @@ STATUS InferShapePass::InferProcess(const FuncGraphPtr &func_graph) {
       continue;
     }
     if (opt::CheckPrimitiveType(node, prim::kPrimIf) || opt::CheckPrimitiveType(node, prim::kPrimWhile)) {
-      auto sub_func_graph = GetValueNode<FuncGraphPtr>(cnode->input(1));
-      if (sub_func_graph == nullptr) {
-        lite::ReturnCode::GetSingleReturnCode()->UpdateReturnCode(lite::RET_NULL_PTR);
-        return RET_ERROR;
-      }
-      auto ret = SetSubGraphInput(cnode, sub_func_graph);
+      auto ret = InferProcessSubGraph(func_graph, cnode);
       if (ret != RET_OK) {
-        MS_LOG(ERROR) << "SetSubGraphInput failed: " << ret;
-        return RET_ERROR;
-      }
-      if (InferProcess(sub_func_graph) != lite::RET_OK) {
-        MS_LOG(WARNING) << "subgraph infer shape failed.";
-        return RET_ERROR;
-      }
-      if (SetSubGraphOutput(sub_func_graph) != lite::RET_OK) {
-        MS_LOG(ERROR) << "SetSubGraphOutput failed.";
-        return RET_ERROR;
-      }
-      sub_func_graph = GetValueNode<FuncGraphPtr>(cnode->input(kInputIndexTwo));
-      if (sub_func_graph == nullptr) {
-        lite::ReturnCode::GetSingleReturnCode()->UpdateReturnCode(lite::RET_NULL_PTR);
-        return RET_ERROR;
-      }
-      ret = SetSubGraphInput(cnode, sub_func_graph);
-      if (ret != RET_OK) {
-        MS_LOG(ERROR) << "SetSubGraphInput failed: " << ret;
-        return RET_ERROR;
-      }
-      if (InferProcess(sub_func_graph) != lite::RET_OK) {
-        MS_LOG(WARNING) << "subgraph infer shape failed.";
-        return RET_ERROR;
-      }
-      if (SetSubGraphOutput(sub_func_graph) != lite::RET_OK) {
-        MS_LOG(ERROR) << "SetSubGraphOutput failed.";
-        return RET_ERROR;
-      }
-      ret = SetSubGraphAbstract(cnode, sub_func_graph);
-      if (ret != RET_OK) {
-        MS_LOG(ERROR) << "SetSubGraphAbstract failed: " << ret;
-        return RET_ERROR;
+        MS_LOG(ERROR) << "InferProcessSubGraph failed: " << ret;
+        return ret;
       }
       continue;
     }
-    auto status = node_infer_shape_->InferShape(cnode);
+    auto cur_op_can_infer = node_infer_shape_->JudgeOpSupportInfer(cnode);
+    STATUS status;
+    if (cur_op_can_infer) {
+      status = node_infer_shape_->InferShape(cnode);
+      if (status == lite::RET_INFER_INVALID) {
+        invalid = true;
+      }
+    } else {
+      status = node_infer_shape_->InferShapeByNCHW(func_graph, cnode, invalid);
+    }
     bool infer_failed = (this->take_infer_invalid_as_failure_ && status == lite::RET_INFER_INVALID);
     infer_failed |= (status != lite::RET_OK && status != lite::RET_INFER_INVALID);
     if (infer_failed) {

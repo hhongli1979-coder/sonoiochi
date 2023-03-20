@@ -27,6 +27,28 @@
 using mindspore::lite::NHWC_SHAPE;
 namespace mindspore {
 namespace opt {
+namespace {
+bool IsGoodTransposeNode(AnfNodePtr node, const std::vector<int> &perm) {
+  if (!utils::isa<CNodePtr>(node)) {
+    return false;
+  }
+  auto cnode = node->cast<CNodePtr>();
+  MS_ASSERT(cnode != nullptr);
+  if (!CheckPrimitiveType(cnode, prim::kPrimTranspose)) {
+    return false;
+  }
+  std::vector<int> node_prem;
+  if (GetTransposePerm(cnode, &node_prem) != RET_OK) {
+    MS_LOG(ERROR) << "fetch transpose's perm failed.";
+    return false;
+  }
+  if ((perm == kNH2NC && node_prem == kNC2NH) || (perm == kNC2NH && node_prem == kNH2NC)) {
+    return true;
+  }
+  return false;
+}
+}  // namespace
+
 STATUS ToFormatBase::GenNewInput(const FuncGraphPtr &func_graph, const CNodePtr &cnode, const std::vector<int> &perm,
                                  bool before, size_t index) {
   MS_ERROR_IF_NULL_W_RET_VAL(func_graph, lite::RET_ERROR);
@@ -34,7 +56,39 @@ STATUS ToFormatBase::GenNewInput(const FuncGraphPtr &func_graph, const CNodePtr 
   AnfNodePtr trans_input = before ? cnode->input(index) : cnode;
   std::string trans_name = before ? cnode->fullname_with_scope() + "_pre_" + std::to_string(index - 1)
                                   : cnode->fullname_with_scope() + "_post";
-  auto trans_cnode = opt::GenTransposeNode(func_graph, trans_input, perm, trans_name);
+  CNodePtr trans_cnode;
+
+  if (before) {
+    if (IsGoodTransposeNode(trans_input, perm)) {
+      auto pre_trans_cnode = trans_input->cast<CNodePtr>();
+      MS_CHECK_TRUE_RET(pre_trans_cnode != nullptr, lite::RET_ERROR);
+      manager_->SetEdge(cnode, index, pre_trans_cnode->input(1));
+      return lite::RET_OK;
+    }
+    trans_cnode = opt::GenTransposeNode(func_graph, trans_input, perm, trans_name);
+  } else {
+    auto node_users = manager_->node_users()[cnode];
+    bool good_transpose = true;
+    for (auto &node_user : node_users) {
+      auto post_node = node_user.first;
+      if (!IsGoodTransposeNode(post_node, perm)) {
+        good_transpose = false;
+        break;
+      }
+    }
+    if (good_transpose) {
+      for (auto &node_user : node_users) {
+        auto post_node = node_user.first;
+        if (!manager_->Replace(post_node, cnode)) {
+          MS_LOG(ERROR) << "replace old node failed, please check.";
+          return lite::RET_ERROR;
+        }
+      }
+      return lite::RET_OK;
+    }
+    trans_cnode = opt::GenTransposeNode(func_graph, trans_input, perm, trans_name, true);
+  }
+
   MS_ERROR_IF_NULL_W_RET_VAL(trans_cnode, lite::RET_ERROR);
   if (DecideWhetherInferShapeForNewNode()) {
     auto status = node_infer_shape_->InferShape(trans_cnode);
@@ -58,11 +112,6 @@ STATUS ToFormatBase::GenNewInput(const FuncGraphPtr &func_graph, const CNodePtr 
   MS_ERROR_IF_NULL_W_RET_VAL(manager_, lite::RET_ERROR);
   if (before) {
     manager_->SetEdge(cnode, index, trans_cnode);
-  } else {
-    if (!manager_->Replace(cnode, trans_cnode)) {
-      MS_LOG(ERROR) << "replace old node failed, please check.";
-      return lite::RET_ERROR;
-    }
   }
   return lite::RET_OK;
 }
@@ -501,6 +550,53 @@ STATUS ToFormatBase::ConvWeightFormatTrans(const FuncGraphPtr &graph, std::set<A
     }
   }
   return lite::RET_OK;
+}
+
+STATUS ToFormatBase::NodeConvWeightFormatTrans(const FuncGraphPtr &graph, const CNodePtr &cnode) {
+  MS_ERROR_IF_NULL_W_RET_VAL(graph, lite::RET_ERROR);
+  manager_->AddFuncGraph(graph);
+  if (!IsWeightNodeSensitive(cnode)) {
+    return RET_OK;
+  }
+
+  schema::Format src_format = schema::Format_NUM_OF_FORMAT;
+  schema::Format dst_format = schema::Format_NUM_OF_FORMAT;
+  if (DecideConvWeightSrcAndDstFormat(cnode, &src_format, &dst_format) != lite::RET_OK) {
+    MS_LOG(ERROR) << "weight's src format and dst format get failed.";
+    return lite::RET_ERROR;
+  }
+  std::set<AnfNodePtr> has_visited;
+  auto status = lite::UnifyConvWeightFormat(graph, cnode, src_format, dst_format, &has_visited);
+  if (status != lite::RET_OK) {
+    MS_LOG(ERROR) << "unify conv weight failed, current node name is " << cnode->fullname_with_scope();
+    return status;
+  }
+  return lite::RET_OK;
+}
+
+STATUS ToFormatBase::RunPassOneNode(const FuncGraphPtr &func_graph, const CNodePtr &cnode) {
+  SetSensitiveOps();
+  node_infer_shape_ = std::make_shared<NodeInferShape>(fmk_type_, train_flag_);
+  if (node_infer_shape_ == nullptr) {
+    MS_LOG(ERROR) << "create NodeInferShape object failed.";
+    return false;
+  }
+  manager_ = Manage(func_graph, true);
+  if (manager_ == nullptr) {
+    MS_LOG(ERROR) << "manager is nullptr.";
+    return false;
+  }
+  auto status = NodeConvWeightFormatTrans(func_graph, cnode);
+  if (status != lite::RET_OK) {
+    MS_LOG(ERROR) << "Conv2D weight FormatTrans failed: " << status;
+    return false;
+  }
+  status = HandleGraphNode(func_graph, cnode);
+  if (status != lite::RET_OK && status != lite::RET_NO_CHANGE) {
+    MS_LOG(ERROR) << "handle node failed.";
+    return RET_ERROR;
+  }
+  return RET_OK;
 }
 
 bool ToFormatBase::Run(const FuncGraphPtr &func_graph) {

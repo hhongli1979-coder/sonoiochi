@@ -969,7 +969,7 @@ ParameterPtr BuildFloatVecParameterNode(const FuncGraphPtr &func_graph, const st
 }
 
 CNodePtr GenTransposeNode(const FuncGraphPtr &func_graph, const AnfNodePtr &input_node, const std::vector<int> &perm,
-                          const std::string &cnode_name) {
+                          const std::string &cnode_name, bool repalce) {
   MS_CHECK_TRUE_RET(func_graph != nullptr, nullptr);
   MS_CHECK_TRUE_RET(input_node != nullptr, nullptr);
   auto perm_node = BuildIntVecParameterNode(func_graph, perm, cnode_name + "_perm");
@@ -977,12 +977,23 @@ CNodePtr GenTransposeNode(const FuncGraphPtr &func_graph, const AnfNodePtr &inpu
   ops::Transpose transpose_node;
   auto trans_prim = transpose_node.GetPrim();
   MS_CHECK_TRUE_RET(trans_prim != nullptr, nullptr);
-  auto cnode = func_graph->NewCNode(trans_prim, {input_node, perm_node});
+  ValueNodePtr trans_value_node = NewValueNode(trans_prim);
+  if (trans_value_node == nullptr) {
+    MS_LOG(ERROR) << "NewValueNode Failed.";
+    return nullptr;
+  }
+  auto cnode = func_graph->NewCNode({trans_value_node});
   MS_ASSERT(cnode != nullptr);
   auto manager = Manage(func_graph);
   MS_ASSERT(manager != nullptr);
-  manager->SetEdge(cnode, 1, input_node);
-  manager->SetEdge(cnode, kInputIndexTwo, perm_node);
+  if (repalce) {
+    if (!manager->Replace(input_node, cnode)) {
+      MS_LOG(ERROR) << "replace old node failed.";
+      return nullptr;
+    }
+  }
+  manager->AddEdge(cnode, input_node);
+  manager->AddEdge(cnode, perm_node);
   cnode->set_fullname_with_scope(cnode_name);
   auto quant_params_holder = std::make_shared<lite::QuantParamHolder>(kInputSizeTwo, 1);
   MS_CHECK_TRUE_RET(quant_params_holder != nullptr, nullptr);

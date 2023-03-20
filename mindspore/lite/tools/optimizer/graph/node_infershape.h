@@ -39,6 +39,8 @@ class NodeInferShape {
     train_flag_ = train_flag;
   }
   STATUS InferShape(const CNodePtr &cnode);
+  STATUS OpsInferShape(const FuncGraphPtr &func_graph, const CNodePtr &cnode, bool invalid);
+  STATUS InferShapeByNCHW(const FuncGraphPtr &func_graph, const CNodePtr &cnode, bool invalid);
   bool JudgeOpSupportInfer(const CNodePtr &cnode);
   std::vector<int> GetInputShape(const CNodePtr &cnode, size_t index);
   std::vector<int> GetIntVecInput(const CNodePtr &cnode, size_t index);
