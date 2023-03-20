@@ -822,12 +822,17 @@ bool TbeKernelCompileManager::TbeOpCheckSupported(const CNodePtr &node, nlohmann
   if (!json_creator->GenInputsJson(node, &compute_json)) {
     MS_LOG(ERROR) << "update inputs json failed, node full name:" << node->fullname_with_scope();
   }
+  auto outputs_json_tmp = compute_json[kJOutputDesc];
+  if (!json_creator->GenOutputsJson(node, &compute_json)) {
+    MS_LOG(ERROR) << "update outputs json failed, node full name:" << node->fullname_with_scope();
+  }
   nlohmann::json check_json;
   JsonAssemble(kCheckSupport, *kernel_json, &check_json);
   auto check_ret = DispatchCompileTask(check_json);
   auto json_ret = TurnStrToJson(check_ret);
   std::string check_info = ParseSelectAndCheckResult(json_ret, node);
   compute_json[kJInputDesc] = inputs_json_tmp;
+  compute_json[kJOutputDesc] = outputs_json_tmp;
   return check_info == kFullySupported;
 }
 
