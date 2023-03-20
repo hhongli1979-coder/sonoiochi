@@ -39,7 +39,6 @@ reduce_sum = P.ReduceSum()
 unsorted_segment_sum = P.UnsortedSegmentSum()
 transpose = P.Transpose()
 shape_op = P.Shape()
-dyn_shape_op = P.TensorShape()
 reshape = P.Reshape()
 size_op = P.Size()
 invert_permutation = P.InvertPermutation()
@@ -157,7 +156,7 @@ def get_bprop_reshape(self):
     def bprop(x, shp, out, dout):
         shapex = shape_op(x)
         if F.is_sequence_value_unknown(shapex):
-            shapex = dyn_shape_op(x)
+            shapex = shape_op(x)
         return reshape(dout, shapex), zeros_like(shp)
 
     return bprop
@@ -170,7 +169,7 @@ def get_bprop_expand_dims(self):
     def bprop(x, axis, out, dout):
         shapex = shape_op(x)
         if F.is_sequence_value_unknown(shapex):
-            shapex = dyn_shape_op(x)
+            shapex = shape_op(x)
         return reshape(dout, shapex), zeros_like(axis)
 
     return bprop
@@ -183,7 +182,7 @@ def get_bprop_squeeze(self):
     def bprop(x, out, dout):
         shapex = shape_op(x)
         if F.is_sequence_value_unknown(shapex):
-            shapex = dyn_shape_op(x)
+            shapex = shape_op(x)
         return (reshape(dout, shapex),)
 
     return bprop
@@ -197,7 +196,7 @@ def get_bprop_flatten(self):
     def bprop(x, out, dout):
         shape_x = shape_op(x)
         if F.is_sequence_value_unknown(shape_x):
-            shape_x = dyn_shape_op(x)
+            shape_x = shape_op(x)
         dx = flatten_grad(dout, shape_x)
         return (dx,)
 
@@ -249,23 +248,23 @@ def get_bprop_tile(self):
         r_shape = [2, 20, 3, 30, 4, 40]
         axis = [0, 2, 4]
         """
-        rankr = dyn_shape_op(r_shape)[0]
+        rankr = shape_op(r_shape)[0]
         tmp = range_op(0, 20, 2, mstype.int64)
         return stridedslice(tmp, (0,), F.expand_dims(rankr // 2, 0), (1,))
 
     def bprop(x, multiples, out, dout):
         shapex = shape_op(x)
         if F.is_sequence_value_unknown(shapex):
-            shapex = dyn_shape_op(x)
+            shapex = shape_op(x)
         if isinstance(multiples, tuple) and isinstance(shapex, tuple):
             r_shape = _tile_shape(multiples, shapex)
             # 0 represents the start index, and 2 represents the step
             axis = F.make_range(0, len(r_shape), 2)
         else:
-            shapex = dyn_shape_op(x)
+            shapex = shape_op(x)
             shapey = create_tensor_by_element(multiples)
             rankx = dyn_rank(x)
-            ranky = dyn_shape_op(shapey)[0]
+            ranky = shape_op(shapey)[0]
             offset = F.expand_dims(ranky - rankx + 1, 0)
             shape_x = concat((dyn_ones(offset, mstype.int64), shapex))
             shape_x = shape_x[1:]
@@ -338,7 +337,7 @@ def get_bprop_padding(self):
         shp = shape_op(x)
         begin = ()
         if F.is_sequence_value_unknown(shp):
-            shp = dyn_shape_op(x)
+            shp = shape_op(x)
             begin = make_dynamic_begin(shp)
         else:
             begin = make_begin(shp)
@@ -375,7 +374,7 @@ def get_bprop_concat(self):
         else:
             # for dynamic shape
             for i in range(input_nums):
-                input_shapes = input_shapes + (dyn_shape_op(x[i]),)
+                input_shapes = input_shapes + (shape_op(x[i]),)
             is_uniform = False
 
         if isinstance(x, list):
@@ -433,7 +432,7 @@ def _regenerate_output_shape(x_shp, ind_shp, axis):
 
 def _dyn_regenerate_output_shape(x_shp, ind_shp, axis):
     """Get reshape new_shape"""
-    rank = dyn_shape_op(x_shp)[0]
+    rank = shape_op(x_shp)[0]
     if axis < 0:
         axis += rank
     out_shape = P.Concat(0)((x_shp[:axis], ind_shp, x_shp[axis + 1:]))
@@ -442,8 +441,8 @@ def _dyn_regenerate_output_shape(x_shp, ind_shp, axis):
 
 def _dyn_generate_shape_index(out_shape, indices_shape, axis, batch_dims=0):
     """Get tranpose order"""
-    out_rank = F.reshape(dyn_shape_op(out_shape), ())
-    ind_rank = F.reshape(dyn_shape_op(indices_shape), ())
+    out_rank = F.reshape(shape_op(out_shape), ())
+    ind_rank = F.reshape(shape_op(indices_shape), ())
     if axis < 0:
         axis += out_rank - ind_rank + 1
     perm_part1 = P.Range()(F.cast(0, mstype.int32), F.cast(20, mstype.int32), F.cast(1, mstype.int32))
@@ -456,7 +455,7 @@ def _dyn_generate_shape_index(out_shape, indices_shape, axis, batch_dims=0):
 
 def _dyn_generate_inverse_index(x_shp, axis, batch_dims=0):
     """Get tranpose order"""
-    x_rank = F.reshape(dyn_shape_op(x_shp), ())
+    x_rank = F.reshape(shape_op(x_shp), ())
     index = P.Range()(F.cast(0, mstype.int32), F.cast(x_rank, mstype.int32), F.cast(1, mstype.int32))
     if axis < 0:
         axis += x_rank
@@ -466,7 +465,7 @@ def _dyn_generate_inverse_index(x_shp, axis, batch_dims=0):
 
 def calculate_batch_gather(values, indices, x_shape, axis, batch_dims):
     """Calculate gather grad with batch_dims"""
-    values_shape = dyn_shape_op(values)
+    values_shape = shape_op(values)
     batch_size = F.prod(x_shape[:batch_dims])
     batch_size = F.cast(batch_size, mstype.int32)
     axis_dim = F.cast(x_shape[axis], mstype.int32)
@@ -480,7 +479,7 @@ def calculate_batch_gather(values, indices, x_shape, axis, batch_dims):
     indices = indices + offset
     num_segments = batch_size * axis_dim
     params_grad = unsorted_segment_sum(values, indices, num_segments)
-    grad_shape = dyn_shape_op(params_grad)
+    grad_shape = shape_op(params_grad)
     ret_shape = F.hstack([values_shape[:batch_dims], F.cast(axis_dim, mstype.int64), grad_shape[1:]])
     params_grad = reshape(params_grad, ret_shape)
     return params_grad
@@ -494,9 +493,9 @@ def get_bprop_gather_v2(self):
     def _dyn_bprop_gather_v2(x, indices, axis, dout):
         """dyn shape bprop for GatherV2"""
         orig_indices = indices
-        x_shp = dyn_shape_op(x)
-        ind_shp = dyn_shape_op(indices)
-        out_shp = dyn_shape_op(dout)
+        x_shp = shape_op(x)
+        ind_shp = shape_op(indices)
+        out_shp = shape_op(dout)
         batch_dims = self.batch_dims
         if batch_dims < 0:
             batch_dims += F.reshape(dyn_shape_op(ind_shp), ())
@@ -543,7 +542,7 @@ def get_bprop_gather_v2(self):
         # Example: out_shape:(3,2,3) axis 1 -> (1,0,2)
         perm_1 = generate_shape_index(out_shp, ind_shp, axis, batch_dims)
         values_transpose = transpose(dout, perm_1)
-        dyn_x_sape = dyn_shape_op(x)
+        dyn_x_sape = shape_op(x)
         if batch_dims > 0:
             params_grad = calculate_batch_gather(values_transpose, indices, dyn_x_sape, axis, batch_dims)
         else:
@@ -811,7 +810,7 @@ def get_bprop_strided_slice(self):
     def bprop(x, begin, end, strides, out, dout):
         x_shape = shape_op(x)
         if F.is_sequence_value_unknown(x_shape):
-            x_shape = dyn_shape_op(x)
+            x_shape = shape_op(x)
         dx = input_grad(dout, x_shape, begin, end, strides)
         return dx, zeros_like(begin), zeros_like(end), zeros_like(strides)
 
@@ -879,13 +878,9 @@ def get_bprop_zeroslike(self):
 def get_bprop_resize_nearest_neighbor(self):
     """Generate bprop for ResizeNearestNeighbor"""
     op = G.ResizeNearestNeighborGrad(self.align_corners)
-    tensor_shape = P.TensorShape()
 
     def bprop(inputs, out, dout):
-        if F.is_sequence_value_unknown(shape_op(inputs)) or F.is_sequence_shape_unknown(shape_op(inputs)):
-            shp = tensor_shape(inputs)
-        else:
-            shp = shape_op(inputs)
+        shp = shape_op(inputs)
         # 2 and 3 represent the height and width
         shp = shp[2:]
         return (op(dout, shp),)
@@ -901,7 +896,7 @@ def get_bprop_gather_nd(self):
     def bprop(x, indices, out, dout):
         shp = shape_op(x)
         if F.is_sequence_value_unknown(shp):
-            shp = dyn_shape_op(x)
+            shp = shape_op(x)
         return op(indices, dout, shp), zeros_like(indices)
 
     return bprop
@@ -1084,10 +1079,10 @@ def _gather_drop_negatives(params,
         is_positive_shape = shape_op(is_positive)
         gathered_shape = shape_op(gathered)
         if F.is_sequence_value_unknown(gathered_shape) or F.is_sequence_value_unknown(is_positive_shape):
-            gathered_shape = dyn_shape_op(gathered)
+            gathered_shape = shape_op(gathered)
             rank_gathered = dyn_rank(gathered)
             fill_gathered = dyn_fill(mstype.int64, gathered_shape, 1)
-            is_positive_shape = dyn_shape_op(is_positive)
+            is_positive_shape = shape_op(is_positive)
             rank_positive = dyn_rank(is_positive)
             if rank_gathered - rank_positive > 0:
                 padded_size = F.expand_dims(rank_gathered - rank_positive, 0)
@@ -1274,8 +1269,8 @@ def get_bprop_broadcast_to(self):
                 reduced_grad = reduce_keep_dim(dout, reduction_axes)
             dx = reshape(reduced_grad, x_shape)
         else:
-            x_shape = dyn_shape_op(x)
-            broadcast_shape = dyn_shape_op(out)
+            x_shape = shape_op(x)
+            broadcast_shape = shape_op(out)
             _, reduction_axes = DynamicBroadcastGradientArgs()(broadcast_shape, x_shape)
             if out_type in (ms.int16, ms.int32, ms.int64):
                 dout = P.Cast()(dout, ms.float32)

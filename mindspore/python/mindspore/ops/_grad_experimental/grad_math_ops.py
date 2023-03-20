@@ -81,7 +81,7 @@ from mindspore.ops.operations.array_ops import MatrixBandPart
 from mindspore.ops.operations.array_ops import ConjugateTranspose
 
 transpose = P.Transpose()
-dyn_shape_op = P.TensorShape()
+dyn_shape_op = P.Shape()
 _conj = P.Conj()
 
 
@@ -550,7 +550,7 @@ def get_bprop_matrix_exp(self):
     slice_op = P.Slice()
     range_op = P.Range()
     expand_dims = P.ExpandDims()
-    dyn_shape = P.TensorShape()
+    dyn_shape = P.Shape()
 
     def bprop(x, out, dout):
         if F.is_sequence_value_unknown(x.shape):
@@ -876,7 +876,7 @@ def get_bprop_betainc(self):
     exp = P.Exp()
     log1p = P.Log1p()
     xlogy = P.Xlogy()
-    dyn_shape = P.TensorShape()
+    dyn_shape = P.Shape()
 
     def bprop(input_a, input_b, input_x, out, dout):
         if F.is_sequence_value_unknown(F.shape(input_x)):
@@ -1715,7 +1715,7 @@ def get_bprop_cholesky_solve(self):
 def get_bprop_nextafter(self):
     """Grad definition for 'NextAfter' operation"""
     shape = P.Shape()
-    dyn_shape = P.TensorShape()
+    dyn_shape = P.Shape()
     ones = P.Ones()
     zeros = P.Zeros()
     dtype = P.DType()

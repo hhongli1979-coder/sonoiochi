@@ -1699,13 +1699,13 @@ def kl_div(logits, labels, reduction='mean'):
 
     if reduction == 'batchmean':
         kl_div_sum = P.KLDivLoss(reduction='sum')(logits, labels)
-        shape = P.TensorShape()(logits)
+        shape = P.Shape()(logits)
         batch_size = shape[0]
         return kl_div_sum / batch_size
 
     if reduction == 'mean':
         kl_div_sum = P.KLDivLoss(reduction='sum')(logits, labels)
-        shape = P.TensorShape()(logits)
+        shape = P.Shape()(logits)
         total_size = 1
         for dim in shape:
             total_size = total_size * dim
@@ -5335,7 +5335,7 @@ def multilabel_soft_margin_loss(input, target, weight=None, reduction='mean'):
     exp_op = _get_cache_prim(P.Exp)()
     add_op = _get_cache_prim(P.Add)()
     log_op = _get_cache_prim(P.Log)()
-    dyn_shape = _get_cache_prim(P.TensorShape)()
+    dyn_shape = _get_cache_prim(P.Shape)()
     input_shape = input.shape
     if ops.is_sequence_value_unknown(input_shape):
         input_shape = dyn_shape(input)

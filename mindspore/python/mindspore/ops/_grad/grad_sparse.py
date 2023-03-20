@@ -114,7 +114,7 @@ def get_bprop_sparse_add(self):
     """Generate bprop for SparseAdd"""
     sparse_add_grad = SparseAddGrad()
     shape_op = P.Shape()
-    dyn_shape_op = P.TensorShape()
+    dyn_shape_op = P.Shape()
     reshape = P.Reshape()
 
     def bprop(x1_indices, x1_values, x1_shape, x2_indices, x2_values, x2_shape, thresh, out, dout):

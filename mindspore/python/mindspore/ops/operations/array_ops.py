@@ -672,27 +672,6 @@ class Shape(Primitive):
         raise TypeError(f"For primitive[{self.name}], the input argument must be Tensor, but got {type(x)}.")
 
 
-class TensorShape(Primitive):
-    """
-    Returns the shape of the input tensor.
-
-    Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
-
-    Examples:
-        >>> input_x = Tensor(np.ones(shape=[3, 2, 1]), mindspore.float32)
-        >>> shape = ops.TensorShape()
-        >>> output = shape(input_x)
-        >>> print(output)
-        [3 2 1]
-    """
-
-    @prim_attr_register
-    def __init__(self):
-        """init Shape"""
-        self.init_prim_io_names(inputs=['input_x'], outputs=['output'])
-
-
 class Unsqueeze(PrimitiveWithCheck):
     """Unsqueeze"""
 
@@ -700,23 +679,6 @@ class Unsqueeze(PrimitiveWithCheck):
     def __init__(self, axis):
         self.init_prim_io_names(inputs=['x'], outputs=['y'])
         self.axis = axis
-
-
-class DynamicShape(Primitive):
-    """
-    Same as operator TensorShape. DynamicShape will be deprecated in the future.
-    Please use TensorShape instead.
-
-    Supported Platforms:
-        Deprecated
-    """
-
-    @deprecated("1.7", "TensorShape", True)
-    @prim_attr_register
-    def __init__(self, dtype=9):
-        """init Shape"""
-        self.init_prim_io_names(inputs=['tensor'], outputs=['output'])
-        self.add_prim_attr('is_dynamic_shape', True)
 
 
 class Squeeze(Primitive):

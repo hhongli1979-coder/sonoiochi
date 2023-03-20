@@ -73,7 +73,7 @@ def get_bprop_fill_v2(self):
     """Generate bprop for FillV2"""
     sum_op = P.ReduceSum()
     cast_op = P.Cast()
-    shape_op = P.TensorShape()
+    shape_op = P.Shape()
 
     def bprop(shape, value, out, dout):
         dout_type = F.dtype(dout)
@@ -96,7 +96,7 @@ def get_bprop_fill_v2(self):
 def get_bprop_strided_slice_v2(self):
     """Generate bprop for StridedSliceV2"""
     shape_op = P.Shape()
-    dyn_shape_op = P.TensorShape()
+    dyn_shape_op = P.Shape()
     input_grad = StridedSliceV2Grad(self.begin_mask,
                                     self.end_mask,
                                     self.ellipsis_mask,
@@ -409,7 +409,7 @@ def tensor_scatter_possible_replacement(x, indices, updates, out, dout):
     scatter_nd = P.ScatterNd()
     equal = P.Equal()
     shape = P.Shape()
-    dyn_shape_op = P.TensorShape()
+    dyn_shape_op = P.Shape()
 
     x_indicators = F.cast(equal(x, out), mstype.int32)
     possibly_updated = gather_nd(out, indices)
@@ -544,7 +544,7 @@ def get_bprop_resize_nearest_neighbor_v2(self):
     def bprop(x, size, output, dout):
         x_shape = P.Shape()(x)
         if F.is_sequence_value_unknown(x_shape):
-            x_shape = P.TensorShape()(x)
+            x_shape = P.Shape()(x)
         grad_in_size = x_shape[1:3]
         if data_format == 'NCHW':
             grad_in_size = x_shape[2:4]
@@ -596,7 +596,7 @@ def get_bprop_im2col(self):
         _raise_value_error(
             "Currently, the bprop function of `Im2Col` only supports the `CALCULATED` mode."
         )
-    shape_op = P.TensorShape()
+    shape_op = P.Shape()
     col2im = Col2Im(kernel_size=kernel_size,
                     dilation=dilation,
                     stride=stride,
@@ -625,7 +625,7 @@ def get_bprop_extract_volume_patches(self):
     matmul = P.MatMul()
     _, _, ksize_d, ksize_h, ksize_w = self.kernel_size
     range_ = P.Range()
-    dyn_shape_op = P.TensorShape()
+    dyn_shape_op = P.Shape()
     ones_like = P.OnesLike()
 
     def _dyn_extract_volume_patches(x, out, dout):
@@ -752,7 +752,7 @@ def get_bprop_affinegrid(self):
     linspace = P.LinSpace()
     batmatmul = P.BatchMatMul()
     expend_dims = P.ExpandDims()
-    dyn_shape = P.TensorShape()
+    dyn_shape = P.Shape()
     reducesum = P.ReduceSum(keep_dims=False)
 
     def get_linspace(num):
@@ -1071,7 +1071,7 @@ def get_bprop_segment_mean(self):
     """Generate bprop for SegmentMean"""
     rank = P.Rank()
     shape = P.Shape()
-    dyn_shape = P.TensorShape()
+    dyn_shape = P.Shape()
     fill = P.Fill()
     divide = P.Div()
     segment_sum = SegmentSum()
