@@ -127,11 +127,10 @@ void RDMAClient::SendAsync(std::unique_ptr<MessageBase> &&msg) {
   if (memcpy_s(urpc_msg_buf, msg_size, msg_buf, msg_size) != EOK) {
     MS_LOG(EXCEPTION) << "Failed to memcpy_s data to urpc_msg_buf with size " << msg_size;
   }
-  struct urpc_sgl sgl;
-  sgl.sge[0].addr = reinterpret_cast<uintptr_t>(urpc_msg_buf);
-  sgl.sge[0].length = msg_size;
-  sgl.sge[0].flag = URPC_SGE_FLAG_RENDEZVOUS | URPC_SGE_FLAG_RESERVE_BUF;
-  sgl.sge_num = 1;
+  req_sgl_.sge[0].addr = reinterpret_cast<uintptr_t>(urpc_msg_buf);
+  req_sgl_.sge[0].length = msg_size;
+  req_sgl_.sge[0].flag = URPC_SGE_FLAG_RENDEZVOUS | URPC_SGE_FLAG_RESERVE_BUF;
+  req_sgl_.sge_num = 1;
 
   std::unique_lock<std::mutex> lock(mtx_);
   cb_arg_.rsp_received = false;
@@ -144,7 +143,7 @@ void RDMAClient::SendAsync(std::unique_ptr<MessageBase> &&msg) {
   struct urpc_send_wr send_wr = {};
   send_wr.func_id = msg->func_id_;
   send_wr.send_mode = URPC_SEND_MODE_ASYNC;
-  send_wr.req = &sgl;
+  send_wr.req = &req_sgl_;
   send_wr.async.cb.wo_ctx = urpc_rsp_cb;
   send_wr.async.cb_arg = &cb_arg_;
 

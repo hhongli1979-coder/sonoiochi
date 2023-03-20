@@ -68,6 +68,9 @@ class BACKEND_EXPORT RDMAClient : public RPCClientBase {
   struct urpc_buffer_allocator *urpc_allocator_;
   urpc_session_t *urpc_session_;
 
+  // Sending request urpc_sgl as a memeber to prevent releasing in advance.
+  struct urpc_sgl req_sgl_;
+
   // The variables for synchronization of async messages.
   std::mutex mtx_;
   std::condition_variable cv_;

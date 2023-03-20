@@ -64,14 +64,20 @@ void RDMAServer::urpc_req_handler(struct urpc_sgl *req, void *arg, struct urpc_s
   MessageBase *msg = new (std::nothrow) MessageBase();
   MS_ERROR_IF_NULL_WO_RET_VAL(msg);
   // Pay attention: when client send one message with URPC_SGE_FLAG_RENDEZVOUS, the data is stored in sge[1].
+  if (req->sge_num < kRendezvousSgeNum) {
+    MS_LOG(EXCEPTION) << "The URPC_SGE_FLAG_RENDEZVOUS request should have sge number 2, but got " << req->sge_num;
+  }
   msg->data = reinterpret_cast<void *>(req->sge[1].addr);
   msg->size = req->sge[1].length;
 
   RDMAServer *server = static_cast<RDMAServer *>(arg);
   MessageHandler message_handler = server->message_handler_;
   (void)message_handler(msg);
+  // Free sge[0] data which is not used.
+  server->urpc_allocator()->free(reinterpret_cast<void *>(req->sge[0].addr));
 
   std::string rsp_msg = "Client calls " + std::to_string(server->func_id()) + " function.";
+  MS_LOG(DEBUG) << "RDMAServer responds with message: " << rsp_msg;
   auto rsp_buf = server->urpc_allocator()->alloc(rsp_msg.size());
   if (memcpy_s(rsp_buf, rsp_msg.size(), rsp_msg.c_str(), rsp_msg.size()) != EOK) {
     MS_LOG(EXCEPTION) << "Failed to memcpy_s for response message.";
