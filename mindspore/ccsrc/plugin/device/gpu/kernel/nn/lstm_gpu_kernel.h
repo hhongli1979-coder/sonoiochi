@@ -42,15 +42,15 @@ class LstmGpuKernelMod : public NativeGpuKernelMod {
         dropout_(0),
         weight_size_(0),
         reserved_size_(0),
-        x_desc_(nullptr),
         hx_desc_(nullptr),
         cx_desc_(nullptr),
         w_desc_(nullptr),
         dropout_desc_(nullptr),
-        y_desc_(nullptr),
         hy_desc_(nullptr),
         cy_desc_(nullptr),
         rnn_desc_(nullptr),
+        x_desc_(nullptr),
+        y_desc_(nullptr),
         handle_(nullptr),
         cudnn_data_type_(CUDNN_DATA_FLOAT) {}
   ~LstmGpuKernelMod() override { DestroyResource(); }
@@ -71,6 +71,7 @@ class LstmGpuKernelMod : public NativeGpuKernelMod {
 
  private:
   void DestroyTensorDescGrp() {
+#if CUDNN_VERSION < 8000
     if (x_desc_ != nullptr) {
       for (size_t i = 0; i < IntToSize(seq_len_); ++i) {
         CHECK_CUDNN_RET_WITH_EXCEPT_NOTRACE(cudnnDestroyTensorDescriptor(x_desc_[i]), "destroy x_desc failed");
@@ -81,9 +82,18 @@ class LstmGpuKernelMod : public NativeGpuKernelMod {
         CHECK_CUDNN_RET_WITH_EXCEPT_NOTRACE(cudnnDestroyTensorDescriptor(y_desc_[i]), "destroy y_desc failed");
       }
     }
+#else
+    if (y_desc_.get() != nullptr) {
+      CHECK_CUDNN_RET_WITH_ERROR_NOTRACE(cudnnDestroyRNNDataDescriptor(*(y_desc_.get())), "Destroy y_desc failed");
+    }
+    if (x_desc_.get() != nullptr) {
+      CHECK_CUDNN_RET_WITH_ERROR_NOTRACE(cudnnDestroyRNNDataDescriptor(*(x_desc_.get())), "Destroy x_desc failed");
+    }
+#endif
   }
 
   void CreateTensorDescGrp() {
+#if CUDNN_VERSION < 8000
     int x_dims[3]{batch_size_, input_size_, 1};
     int y_dims[3]{batch_size_, hidden_size_ * (bidirectional_ ? 2 : 1), 1};
 
@@ -101,6 +111,22 @@ class LstmGpuKernelMod : public NativeGpuKernelMod {
         cudnnSetTensorNdDescriptorEx(y_desc_[i], CUDNN_TENSOR_NCHW, cudnn_data_type_, kInputShapeSize, y_dims),
         "set y_desc failed");
     }
+#else
+    x_desc_ = std::make_unique<cudnnRNNDataDescriptor_t>();
+    y_desc_ = std::make_unique<cudnnRNNDataDescriptor_t>();
+    float padding_fill = 0.0f;
+    CHECK_CUDNN_RET_WITH_EXCEPT_NOTRACE(cudnnCreateRNNDataDescriptor(x_desc_.get()), "Create x_desc failed");
+    CHECK_CUDNN_RET_WITH_EXCEPT_NOTRACE(
+      cudnnSetRNNDataDescriptor(*(x_desc_.get()), cudnn_data_type_, CUDNN_RNN_DATA_LAYOUT_SEQ_MAJOR_UNPACKED, seq_len_,
+                                batch_size_, input_size_, seq_lens_.data(), reinterpret_cast<void *>(&padding_fill)),
+      "Set x_desc failed");
+    CHECK_CUDNN_RET_WITH_EXCEPT_NOTRACE(cudnnCreateRNNDataDescriptor(y_desc_.get()), "Create y_desc failed");
+    CHECK_CUDNN_RET_WITH_EXCEPT_NOTRACE(
+      cudnnSetRNNDataDescriptor(*(y_desc_.get()), cudnn_data_type_, CUDNN_RNN_DATA_LAYOUT_SEQ_MAJOR_UNPACKED, seq_len_,
+                                batch_size_, hidden_size_ * (bidirectional_ ? 2 : 1), seq_lens_.data(),
+                                reinterpret_cast<void *>(&padding_fill)),
+      "Set y_desc failed");
+#endif
   }
 
   void DestroyResource() noexcept override {
@@ -137,6 +163,26 @@ class LstmGpuKernelMod : public NativeGpuKernelMod {
     input_size_list_.push_back(h_size);
     input_size_list_.push_back(weight_size_);
 
+    workspace_size_list_.clear();
+    size_t workspace_size = 0;
+#if CUDNN_VERSION < 8000
+    CHECK_CUDNN_RET_WITH_EXCEPT_NOTRACE(
+      cudnnGetRNNTrainingReserveSize(handle_, rnn_desc_, seq_len_, x_desc_.get(), &reserved_size_),
+      "get reserve size failed");
+
+    CHECK_CUDNN_RET_WITH_EXCEPT_NOTRACE(
+      cudnnGetRNNWorkspaceSize(handle_, rnn_desc_, seq_len_, x_desc_.get(), &workspace_size),
+      "get workspace size failed");
+    workspace_size_list_.push_back(workspace_size);
+#else
+    CHECK_CUDNN_RET_WITH_EXCEPT_NOTRACE(cudnnGetRNNTempSpaceSizes(handle_, rnn_desc_, CUDNN_FWD_MODE_TRAINING,
+                                                                  *(x_desc_.get()), &workspace_size, &reserved_size_),
+                                        "Get workspace_size and reserved_size size failed");
+    workspace_size_list_.push_back(workspace_size);
+    size_t seq_len_size = IntToSize(batch_size_) * sizeof(int32_t);
+    workspace_size_list_.push_back(seq_len_size);
+#endif
+
     output_size_list_.clear();
     size_t y_size = IntToSize(seq_len_ * batch_size_ * hidden_size_ * (bidirectional_ ? 2 : 1)) * type_size_;
     output_size_list_.push_back(y_size);
@@ -147,12 +193,6 @@ class LstmGpuKernelMod : public NativeGpuKernelMod {
     CHECK_CUDNN_RET_WITH_EXCEPT_NOTRACE(cudnnDropoutGetStatesSize(handle_, &state_size),
                                         "get dropout states size failed");
     output_size_list_.push_back(state_size);
-
-    size_t workspace_size = 0;
-    CHECK_CUDNN_RET_WITH_EXCEPT_NOTRACE(
-      cudnnGetRNNWorkspaceSize(handle_, rnn_desc_, seq_len_, x_desc_.get(), &workspace_size),
-      "get workspace size failed");
-    workspace_size_list_.push_back(workspace_size);
   }
 
   template <typename T>
@@ -181,16 +221,22 @@ class LstmGpuKernelMod : public NativeGpuKernelMod {
   size_t type_size_ = 0;
 
   // input desc
-  std::unique_ptr<cudnnTensorDescriptor_t[]> x_desc_;
   cudnnTensorDescriptor_t hx_desc_;
   cudnnTensorDescriptor_t cx_desc_;
   cudnnFilterDescriptor_t w_desc_;
   cudnnDropoutDescriptor_t dropout_desc_;
-  std::unique_ptr<cudnnTensorDescriptor_t[]> y_desc_;
   cudnnTensorDescriptor_t hy_desc_;
   cudnnTensorDescriptor_t cy_desc_;
   cudnnRNNDescriptor_t rnn_desc_;
 
+#if CUDNN_VERSION < 8000
+  std::unique_ptr<cudnnTensorDescriptor_t[]> x_desc_;
+  std::unique_ptr<cudnnTensorDescriptor_t[]> y_desc_;
+#else
+  std::unique_ptr<cudnnRNNDataDescriptor_t> x_desc_;
+  std::unique_ptr<cudnnRNNDataDescriptor_t> y_desc_;
+  std::vector<int32_t> seq_lens_;
+#endif
   cudnnHandle_t handle_;
   cudnnDataType_t cudnn_data_type_;
 };
