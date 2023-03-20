@@ -148,6 +148,13 @@ bool TileCpuKernelMod::Launch(const std::vector<kernel::AddressPtr> &inputs, con
 
 template <typename T>
 void TileCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &outputs) {
+  std::cout << "start LaunchKernel" << std<<endl;
+  for (size_t i = 0; i < x_shape_.size(); i++) {
+    std::cout << "x_shape[" << i << "]=" << x_shape_.at(i) << std::endl;
+  }
+  for (size_t i = 0; i < y_shape_.size(); i++) {
+    std::cout << "y_shape[" << i << "]=" << y_shape_.at(i) << std::endl;
+  }
   auto x_addr = reinterpret_cast<T *>(inputs[0]->addr);
   auto y_addr = reinterpret_cast<T *>(outputs[0]->addr);
   multiples_.clear();
