@@ -34,6 +34,7 @@
 #include "frontend/operator/ops_front_infer_function.h"
 #include "backend/operator/ops_backend_infer_function.h"
 #include "include/common/utils/python_fallback_running.h"
+#include "runtime/pynative/async/thread_timeline.h"
 
 namespace mindspore::pynative {
 std::shared_ptr<PyNativeExecutor> PyNativeExecutor::executor_ = nullptr;
@@ -90,7 +91,7 @@ void PyNativeExecutor::StoreAsyncStatus(const FrontendOpRunInfoPtr &op_run_info)
   op_run_info->async_status.is_ms_function_compiling = forward_executor()->is_ms_function_compiling();
 }
 
-py::object PyNativeExecutor::RunOpAsync(const py::args &args) const {
+py::object PyNativeExecutor::RunOpAsyncInner(const py::args &args) const {
   if (args.size() != static_cast<size_t>(AsyncRunOpArgsEnum::PY_ARGS_NUM)) {
     MS_LOG(EXCEPTION) << "Two args are needed by RunOp";
   }
@@ -121,6 +122,15 @@ py::object PyNativeExecutor::RunOpAsync(const py::args &args) const {
   PyNativeExecutorTry(forward_executor()->RunOpSAsync, op_run_info);
   // 5. return stub node
   return node.first;
+}
+
+py::object PyNativeExecutor::RunOpAsync(const py::args &args) const {
+  auto &profile = ThreadTimeline::GetInstance();
+  auto start = ThreadTimeline::GetTime();
+  auto ret = RunOpAsyncInner(args);
+  auto end = ThreadTimeline::GetTime();
+  profile.Record(TimelineObj(kTimelineTid::kPyTask, start, end));
+  return ret;
 }
 
 py::object PyNativeExecutor::RealRunOp(const py::args &args) const {
@@ -177,6 +187,7 @@ void PyNativeExecutor::ClearRes() const {
   ad::CleanRes();
   pipeline::ReclaimOptimizer();
   MS_LOG(DEBUG) << "Clear all res";
+  pynative::ThreadTimeline::GetInstance().Parse();
 }
 
 void PyNativeExecutor::Init() {
@@ -186,6 +197,7 @@ void PyNativeExecutor::Init() {
   grad_executor_ = std::make_shared<GradExecutor>(forward_executor_);
   grad_executor_->Init();
   forward_executor_->set_grad_executor(grad_executor_);
+  pynative::ThreadTimeline::GetInstance().Init();
 }
 
 void PyNativeExecutor::Sync() const { forward_executor()->Sync(); }
