@@ -34,6 +34,7 @@
 #include "frontend/operator/ops_front_infer_function.h"
 #include "backend/operator/ops_backend_infer_function.h"
 #include "include/common/utils/python_fallback_running.h"
+#include "runtime/pynative/async/thread_timeline.h"
 
 namespace mindspore::pynative {
 std::shared_ptr<PyNativeExecutor> PyNativeExecutor::executor_ = nullptr;
@@ -108,6 +109,9 @@ py::object PyNativeExecutor::RunOpAsync(const py::args &args) const {
   auto prim = args[static_cast<size_t>(AsyncRunOpArgsEnum::PY_PRIM)];
   auto input_args = args[static_cast<size_t>(AsyncRunOpArgsEnum::PY_INPUTS)];
   const auto &adapter = prim.cast<PrimitivePyAdapterPtr>();
+
+  pynative::TimelineGuard timeline_guard(adapter->name(), kTimelineType::kTypePyTask);
+
   auto run_args = py::make_tuple(prim, adapter->name(), input_args);
   FrontendOpRunInfoPtr op_run_info = forward_executor()->GenerateOpRunInfo(run_args, true);
   SetCallbackForInputTensor(op_run_info);
@@ -200,6 +204,7 @@ void PyNativeExecutor::Init() {
   grad_executor_ = std::make_shared<GradExecutor>(forward_executor_);
   grad_executor_->Init();
   forward_executor_->set_grad_executor(grad_executor_);
+  pynative::ThreadTimeline::GetInstance().Init();
 }
 
 void PyNativeExecutor::Sync() const { forward_executor()->Sync(); }

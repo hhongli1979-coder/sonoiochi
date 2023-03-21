@@ -15,10 +15,12 @@
  */
 
 #include "runtime/pynative/async/backend_op_task.h"
+#include "runtime/pynative/async/thread_timeline.h"
 
 namespace mindspore {
 namespace pynative {
 void BackendOpRunTask::Run() {
+  pynative::TimelineGuard timeline_guard(name(), kTimelineType::kTypeBackendTask);
   MS_LOG(DEBUG) << "Wait for build";
   auto build_status = future_.get();
   if (!build_status) {

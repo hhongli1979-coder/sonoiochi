@@ -16,9 +16,11 @@
 
 #include "pipeline/pynative/grad/bprop_task.h"
 #include "utils/log_adapter.h"
+#include "runtime/pynative/async/thread_timeline.h"
 namespace mindspore {
 namespace pynative {
 void BpropTask::Run() {
+  pynative::TimelineGuard timeline_guard(name(), kTimelineType::kTypeBpTask);
   MS_LOG(DEBUG) << "run construct bprop task";
   run_task_();
   MS_LOG(DEBUG) << "finish construct bprop task";
