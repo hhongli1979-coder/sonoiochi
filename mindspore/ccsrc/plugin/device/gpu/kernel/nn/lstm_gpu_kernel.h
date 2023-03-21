@@ -114,7 +114,7 @@ class LstmGpuKernelMod : public NativeGpuKernelMod {
 #else
     x_desc_ = std::make_unique<cudnnRNNDataDescriptor_t>();
     y_desc_ = std::make_unique<cudnnRNNDataDescriptor_t>();
-    seq_lens_.resize(batch_size_, seq_len_);
+    seq_lens_.resize(IntToSize(batch_size_), seq_len_);
     float padding_fill = 0.0f;
     CHECK_CUDNN_RET_WITH_EXCEPT_NOTRACE(cudnnCreateRNNDataDescriptor(x_desc_.get()), "Create x_desc failed");
     CHECK_CUDNN_RET_WITH_EXCEPT_NOTRACE(
