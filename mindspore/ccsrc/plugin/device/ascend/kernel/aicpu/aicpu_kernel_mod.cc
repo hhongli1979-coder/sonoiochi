@@ -28,6 +28,7 @@
 #include "plugin/device/ascend/hal/device/ascend_data_queue.h"
 #include "utils/ms_context.h"
 #include "runtime/device/kernel_runtime.h"
+#include "runtime/pynative/op_runtime_info.h"
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
 #include "plugin/device/ascend/hal/device/ascend_memory_manager.h"
 #include "include/backend/data_queue/data_queue_mgr.h"
@@ -458,6 +459,12 @@ void AicpuOpKernelMod::UpdateOutputShapeFromExtInfo(const CNodePtr &cnode) {
   }
 
   common::AnfAlgo::SetOutputInferTypeAndShape(type_ids, shapes, cnode.get());
+  // update runtime cache
+  auto op_runtime_info = node->user_data<runtime::OpRuntimeInfo>();
+  auto cnode = node->cast<CNodePtr>();
+  if (op_runtime_info != nullptr) {
+    op_runtime_info->Resize(node);
+  }
 }
 
 std::vector<TaskInfoPtr> AicpuOpKernelMod::GenTask(const std::vector<AddressPtr> &inputs,
