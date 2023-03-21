@@ -15,10 +15,14 @@
  */
 
 #include "pipeline/pynative/forward/forward_task.h"
+#include "runtime/pynative/async/thread_timeline.h"
 
 namespace mindspore {
 namespace pynative {
-void ForwardTask::Run() { run_func_(op_run_info_); }
+void ForwardTask::Run() {
+  pynative::TimelineGuard timeline_guard(name(), kTimelineType::kTypeFpTask);
+  run_func_(op_run_info_);
+}
 
 void ForwardTask::SetException(const std::exception_ptr &e) { op_run_info_->stub_output->SetException(e); }
 }  // namespace pynative

@@ -56,6 +56,8 @@
 #include "runtime/device/device_address_utils.h"
 #include "backend/common/optimizer/dynamic_shape/dynamic_shape_helper.h"
 
+#include "runtime/pynative/async/thread_timeline.h"
+
 namespace mindspore {
 namespace compile {
 LinConvertResult MsBackend::MsConvert(const GraphSegmentPtr &segment, const std::string &target) {
@@ -725,6 +727,7 @@ void MindRTBackend::RunGraphBySingleOp(const GraphCompilerInfo &graph_compiler_i
 
 void MindRTBackend::RunGraphByCondition(const ActorInfo &actor_info, const GraphCompilerInfo &graph_compiler_info,
                                         const VectorRef &args, VectorRef *outputs) {
+  pynative::TimelineGuard timeline_guard(actor_info, pynative::kTimelineType::kTypeGraphTask);
   bool enable_run_graph_by_single_op =
     std::any_of(graph_compiler_info.graphs_.begin(), graph_compiler_info.graphs_.end(),
                 [](const KernelGraphPtr &graph) { return graph->has_flag(kFlagEnableRunGraphBySingleOp); });
@@ -911,9 +914,12 @@ void MindRTBackend::DispatchOpTask(bool single_op_cache_hit, VectorRef *outputs,
   } else {
     promise.set_value(true);
   }
-  op_executor.PushOpRunTask(std::make_shared<pynative::BackendOpRunTask>(
+
+  auto run_task = std::make_shared<pynative::BackendOpRunTask>(
     run_op_context, [this](const std::shared_ptr<pynative::OpTaskContext> &ctx) { OpRunCallback(ctx); },
-    std::move(future)));
+    std::move(future));
+  run_task->set_name(op_run_info->base_op_run_info.op_name);
+  op_executor.PushOpRunTask(run_task);
 
   op_executor.Register([this]() { BatchBuildCallback(); });
   if (op_executor.BuildQueueFull()) {

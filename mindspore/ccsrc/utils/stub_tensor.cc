@@ -18,6 +18,8 @@
 #include "include/common/utils/stub_tensor.h"
 #include "pybind_api/gil_scoped_long_running.h"
 
+#include "runtime/pynative/async/thread_timeline.h"
+
 namespace mindspore {
 namespace stub {
 namespace {
@@ -96,6 +98,7 @@ void StubNode::SetException(const std::exception_ptr &e_ptr) {
 }
 
 AbstractBasePtr StubNode::WaitAbstract() {
+  pynative::TimelineGuard timeline_guard("", pynative::kTimelineType::kTypeWaitAbsTask);
   // cppcheck-suppress unreadVariable
   GilReleaseWithCheck gil_release;
   std::unique_lock<std::mutex> lock(mutex_);
@@ -105,10 +108,12 @@ AbstractBasePtr StubNode::WaitAbstract() {
     MsException::Instance().CheckException();
     std::rethrow_exception(e_ptr_);
   }
+
   return abstract_;
 }
 
 ValuePtr StubNode::WaitValue() {
+  pynative::TimelineGuard timeline_guard("", pynative::kTimelineType::kTypeWaitValueTask);
   // cppcheck-suppress unreadVariable
   GilReleaseWithCheck gil_release;
   std::unique_lock<std::mutex> lock(mutex_);

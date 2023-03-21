@@ -40,6 +40,10 @@ enum kTimelineType {
   kTypeInferTask,
   kTypeGetOutputTask,
   kTypeOpGradTask,
+  kTypeAsnumpy,
+  kTypeGetItemIndex,
+  kTypeSetItemIndex,
+  kTypePyFn,
 };
 
 struct BACKEND_EXPORT TimelineObj {
