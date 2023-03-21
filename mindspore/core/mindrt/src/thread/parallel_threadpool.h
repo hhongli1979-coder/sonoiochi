@@ -143,9 +143,9 @@ class MS_CORE_API ParallelThreadPool : public ActorThreadPool {
 
   void UseThreadPool(int num);
 
-  inline std::string GetPoolBindRunnerID() { return bind_runner_id_; }
+  inline std::string GetPoolBindRunnerID() const { return bind_runner_id_; }
 
-  inline bool GetEnableShared() { return enable_shared_; }
+  inline bool GetEnableShared() const { return enable_shared_; }
 
  private:
   ParallelThreadPool() {}

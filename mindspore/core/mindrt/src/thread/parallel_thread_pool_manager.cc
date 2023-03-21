@@ -141,7 +141,7 @@ void ParallelThreadPoolManager::ActivatePool(const std::string &runner_id, int m
   if (!enable_shared_thread_pool_[runner_id]) {
     return;
   }
-  auto &pool = runner_id_pools_[runner_id][model_id];
+  auto &pool = runner_id_pools_[runner_id][static_cast<size_t>(model_id)];
   idle_pool_num_[runner_id]--;
   pool->UseThreadPool(1);
   auto &workers = pool_workers_[pool];
@@ -155,7 +155,7 @@ void ParallelThreadPoolManager::SetFreePool(const std::string &runner_id, int mo
   if (!enable_shared_thread_pool_[runner_id]) {
     return;
   }
-  auto &pool = runner_id_pools_[runner_id][model_id];
+  auto &pool = runner_id_pools_[runner_id][static_cast<size_t>(model_id)];
   pool->UseThreadPool(-1);
   idle_pool_num_[runner_id]++;
 }
@@ -166,7 +166,7 @@ ParallelThreadPool *ParallelThreadPoolManager::GetIdleThreadPool(const std::stri
   }
   std::shared_lock<std::shared_mutex> l(pool_manager_mutex_);
   auto &all_pools = runner_id_pools_[runner_id];
-  for (int pool_index = all_pools.size() - 1; pool_index >= 0; pool_index--) {
+  for (size_t pool_index = all_pools.size() - 1; pool_index >= 0; pool_index--) {
     auto &pool = all_pools[pool_index];
     if (pool->IsIdlePool()) {
       auto &workers = pool_workers_[pool];
