@@ -24,6 +24,10 @@
 #include "mindapi/ir/common.h"
 #include "mindapi/ir/value.h"
 
+namespace mindspore {
+class Base;
+}  // namespace mindspore
+
 namespace mindspore::api {
 /// \brief Primitive defines a primitive operator.
 class MIND_API Primitive : public Value {

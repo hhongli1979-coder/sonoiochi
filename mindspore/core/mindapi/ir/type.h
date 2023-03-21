@@ -22,6 +22,10 @@
 #include "mindapi/ir/common.h"
 #include "mindapi/ir/value.h"
 
+namespace mindspore {
+class Base;
+}  // namespace mindspore
+
 namespace mindspore::api {
 /// \brief Type defines the type of a value.
 class MIND_API Type : public Value {

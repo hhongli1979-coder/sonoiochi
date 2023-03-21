@@ -31,6 +31,8 @@
 #include "abstract/abstract_value.h"
 
 namespace mindspore {
+class FuncGraph;
+
 namespace abstract {
 //
 // AnalysisContext represents the context that a func graph is called.

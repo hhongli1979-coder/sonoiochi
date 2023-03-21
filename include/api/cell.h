@@ -19,6 +19,7 @@
 #include <vector>
 #include <map>
 #include <memory>
+
 #include "include/api/status.h"
 #include "include/api/types.h"
 #include "include/api/graph.h"
@@ -26,6 +27,9 @@
 namespace mindspore {
 class InputAndOutput;
 class Context;
+class Graph;
+class MSTensor;
+
 using Input = InputAndOutput;
 using Output = InputAndOutput;
 

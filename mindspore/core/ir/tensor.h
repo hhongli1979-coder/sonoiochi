@@ -41,6 +41,8 @@
 // mindspore namespace is the top level namespace of MindSpore project.
 // Other namespace should be a sub namespace of mindspore namespace in the ME project.
 namespace mindspore {
+class QuantizationParam;
+
 // brief mindspore::tensor namespace
 enum TensorSyncStatus {
   kNoNeedSync,
@@ -182,6 +184,7 @@ class WaitEvent : public ExceptionListener {
 };
 
 class Tensor;
+
 using TensorPtr = std::shared_ptr<Tensor>;
 using TensorPtrList = std::vector<std::shared_ptr<Tensor>>;
 

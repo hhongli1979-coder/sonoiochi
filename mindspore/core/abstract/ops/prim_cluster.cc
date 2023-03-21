@@ -14,12 +14,8 @@
  * limitations under the License.
  */
 
-#include <cmath>
 #include "abstract/ops/infer_functions.h"
 #include "abstract/param_validator.h"
-#include "abstract/utils.h"
-#include "utils/check_convert_utils.h"
-#include "utils/shape_utils.h"
 
 namespace mindspore {
 namespace abstract {

@@ -15,12 +15,14 @@
  */
 
 #include "ps/core/communicator/http_communicator.h"
+
 #include <memory>
-#include "include/common/thread_pool.h"
 
 namespace mindspore {
 namespace ps {
 namespace core {
+class MessageHandler;
+
 bool HttpCommunicator::Start() {
   MS_EXCEPTION_IF_NULL(http_server_);
   MS_LOG(INFO) << "Initialize http server IP:" << ip_ << ", PORT:" << port_;

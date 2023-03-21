@@ -21,6 +21,14 @@
 #include <memory>
 
 namespace mindspore {
+namespace distributed {
+namespace cluster {
+namespace topology {
+class ComputeGraphNode;
+}  // namespace topology
+}  // namespace cluster
+}  // namespace distributed
+
 namespace device {
 namespace cpu {
 namespace {

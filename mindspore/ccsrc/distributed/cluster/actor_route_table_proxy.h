@@ -27,6 +27,10 @@
 namespace mindspore {
 namespace distributed {
 namespace cluster {
+namespace topology {
+class ComputeGraphNode;
+}  // namespace topology
+
 // The timeout in milliseconds for one lookup.
 constexpr uint32_t kDefaultLookupTimeout = 300000;
 

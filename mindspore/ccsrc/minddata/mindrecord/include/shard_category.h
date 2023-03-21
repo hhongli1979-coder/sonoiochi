@@ -22,10 +22,13 @@
 #include <string>
 #include <utility>
 #include <vector>
+
 #include "minddata/mindrecord/include/shard_operator.h"
 
 namespace mindspore {
 namespace mindrecord {
+class ShardTaskList;
+
 class MINDRECORD_API ShardCategory : public ShardOperator {
  public:
   explicit ShardCategory(const std::vector<std::pair<std::string, std::string>> &categories,

@@ -18,7 +18,6 @@
 
 #include "ir/dtype.h"
 #include "utils/log_adapter.h"
-#include "utils/ms_utils.h"
 #include "abstract/param_validator.h"
 #include "abstract/ops/infer_functions.h"
 #include "abstract/utils.h"
@@ -31,7 +30,6 @@
 #include "ops/mul.h"
 #include "ops/sub.h"
 #include "ops/square.h"
-#include "ops/assign.h"
 
 namespace {
 constexpr auto kRankSize = "rank_size";

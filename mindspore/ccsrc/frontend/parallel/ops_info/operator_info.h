@@ -40,6 +40,8 @@
 
 namespace mindspore {
 namespace parallel {
+class Group;
+
 using ForwardOp = OperatorVector;
 using MirrorOps = std::vector<OperatorVector>;
 using Ops = std::vector<OperatorVector>;

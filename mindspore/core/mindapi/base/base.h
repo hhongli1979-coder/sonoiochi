@@ -20,6 +20,7 @@
 #include <cstdint>
 #include <string>
 #include <memory>
+
 #include "mindapi/base/macros.h"
 #include "mindapi/base/type_traits.h"
 #include "mindapi/base/shared_ptr.h"

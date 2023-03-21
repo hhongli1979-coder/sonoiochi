@@ -42,8 +42,12 @@
 #include "base/base_ref.h"
 
 namespace mindspore {
+template <typename T>
+struct PointerHash;
+
 namespace change {
 struct ChangeCounter;
+
 struct Change {
   virtual ~Change() = default;
   virtual void Apply(ChangeCounter *counter) = 0;

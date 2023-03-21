@@ -25,6 +25,10 @@
 #include "mindapi/ir/primitive.h"
 #include "mindapi/ir/value.h"
 
+namespace mindspore {
+class Base;
+}  // namespace mindspore
+
 namespace mindspore::api {
 /// \brief AnfNode is the basic class of the IR graph node.
 class MIND_API AnfNode : public Base {

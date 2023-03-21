@@ -19,11 +19,16 @@
 
 #include <cstdint>
 #include <string>
+
 #include "mindapi/base/base.h"
 #include "mindapi/ir/common.h"
 #include "mindapi/ir/shape.h"
 #include "mindapi/ir/type.h"
 #include "mindapi/ir/value.h"
+
+namespace mindspore {
+class Base;
+}  // namespace mindspore
 
 namespace mindspore::api {
 /// \brief AbstractBase defines base interfaces for abstract of an anf node.

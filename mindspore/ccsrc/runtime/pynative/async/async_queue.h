@@ -28,6 +28,8 @@
 
 namespace mindspore {
 namespace pynative {
+class AsyncTask;
+
 // Create a new thread to execute the tasks in the queue sequentially.
 class BACKEND_EXPORT AsyncQueue {
  public:

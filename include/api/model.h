@@ -21,6 +21,7 @@
 #include <map>
 #include <memory>
 #include <utility>
+
 #include "include/api/status.h"
 #include "include/api/types.h"
 #include "include/api/graph.h"
@@ -36,6 +37,9 @@ class Metrics;
 class Net;
 class Node;
 class Expr;
+class GraphCell;
+class TrainCallBack;
+class TrainCfg;
 
 namespace dataset {
 class Dataset;

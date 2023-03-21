@@ -39,6 +39,11 @@
 #include "mindapi/base/macros.h"
 #include "thread/hqueue.h"
 
+namespace mindspore {
+template <typename T>
+class HQueue;
+}  // namespace mindspore
+
 #define USE_HQUEUE
 namespace mindspore {
 constexpr int kDefaultSpinCount = 300000;
@@ -76,6 +81,7 @@ typedef struct TaskSplit {
 } TaskSplit;
 
 class ThreadPool;
+
 class Worker {
  public:
   explicit Worker(ThreadPool *pool, size_t index) : pool_(pool), worker_id_(index) {}

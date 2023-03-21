@@ -29,6 +29,8 @@
 
 namespace mindspore {
 namespace parallel {
+class OperatorInfo;
+
 static const std::set<OperatorType> ElementWiseOpType = {
   OperatorType::kRecReLU,         OperatorType::kRecLog,        OperatorType::kRecExp,
   OperatorType::kRecAdd,          OperatorType::kRecElmWiseOp,  OperatorType::kRecBiasAdd,

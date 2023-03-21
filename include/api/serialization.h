@@ -27,6 +27,9 @@
 #include "include/api/dual_abi_helper.h"
 
 namespace mindspore {
+class Graph;
+class Model;
+
 /// \brief The Serialization class is used to summarize methods for reading and writing model files.
 class MS_API Serialization {
  public:

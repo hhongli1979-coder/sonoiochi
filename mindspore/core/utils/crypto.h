@@ -19,6 +19,7 @@
 
 #include <string>
 #include <memory>
+
 #include "mindapi/base/macros.h"
 
 typedef unsigned char Byte;

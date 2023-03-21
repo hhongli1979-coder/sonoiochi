@@ -18,12 +18,15 @@
 #define MINDSPORE_CCSRC_PS_CORE_PS_WORKER_NODE_H_
 
 #include <memory>
+
 #include "ps/core/abstract_ps_node.h"
 #include "include/backend/visible.h"
 
 namespace mindspore {
 namespace ps {
 namespace core {
+class TcpClient;
+
 // This class is a derived class of WorkerNode specialized for Parameter Server. It is used to rewrite the logic
 // specific to Parameter Server mode training in WorkerNode. For example, the registration of Parameter Server's Worker
 // node is synchronous.

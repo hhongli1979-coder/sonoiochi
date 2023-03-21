@@ -18,7 +18,6 @@
 
 #include <vector>
 #include <utility>
-#include <algorithm>
 
 #include "utils/flags.h"
 #include "utils/hashing.h"

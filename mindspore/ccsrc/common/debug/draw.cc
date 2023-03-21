@@ -16,7 +16,6 @@
 
 #include "include/common/debug/draw.h"
 
-#include <iostream>
 #include <iterator>
 #include <vector>
 #include <string>

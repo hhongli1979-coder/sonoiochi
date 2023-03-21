@@ -21,10 +21,13 @@
 #include <string>
 #include <utility>
 #include <vector>
+
 #include "minddata/mindrecord/include/shard_sample.h"
 
 namespace mindspore {
 namespace mindrecord {
+class ShardTaskList;
+
 class MINDRECORD_API ShardSequentialSample : public ShardSample {
  public:
   ShardSequentialSample(int64_t n, int64_t offset);

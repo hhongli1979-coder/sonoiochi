@@ -28,6 +28,8 @@
 
 namespace mindspore {
 namespace parallel {
+class Arrangement;
+
 constexpr int64_t MAP_NONE = -1;
 
 class Map : public Array {

@@ -30,6 +30,8 @@
 namespace mindspore {
 namespace ps {
 namespace core {
+class TaskExecutor;
+
 class HttpCommunicator : public CommunicatorBase {
  public:
   explicit HttpCommunicator(const std::string &ip, uint16_t port, const std::shared_ptr<TaskExecutor> &task_executor)
