@@ -440,6 +440,11 @@ void AicpuOpKernelMod::SyncData() {
 
   MS_LOG(INFO) << "Update aicpu kernel output shape from ext_info. Op name: " << cnode->fullname_with_scope();
   UpdateOutputShapeFromExtInfo(cnode);
+  // update runtime cache
+  auto op_runtime_info = node->user_data<runtime::OpRuntimeInfo>();
+  if (op_runtime_info != nullptr) {
+    op_runtime_info->Resize(node);
+  }
 }
 
 void AicpuOpKernelMod::UpdateOutputShapeFromExtInfo(const CNodePtr &cnode) {
@@ -459,12 +464,6 @@ void AicpuOpKernelMod::UpdateOutputShapeFromExtInfo(const CNodePtr &cnode) {
   }
 
   common::AnfAlgo::SetOutputInferTypeAndShape(type_ids, shapes, cnode.get());
-  // update runtime cache
-  auto op_runtime_info = node->user_data<runtime::OpRuntimeInfo>();
-  auto cnode = node->cast<CNodePtr>();
-  if (op_runtime_info != nullptr) {
-    op_runtime_info->Resize(node);
-  }
 }
 
 std::vector<TaskInfoPtr> AicpuOpKernelMod::GenTask(const std::vector<AddressPtr> &inputs,
