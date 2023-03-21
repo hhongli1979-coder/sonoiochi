@@ -21,6 +21,8 @@
 #include "base/base_ref.h"
 
 namespace mindspore {
+class VectorRef;
+
 MS_CORE_API std::vector<tensor::TensorPtr> TransformVectorRefToMultiTensor(const VectorRef &base_ref);
 }  // namespace mindspore
 #endif  // MINDSPORE_CORE_BASE_BASE_REF_UTILS_H

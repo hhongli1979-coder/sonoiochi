@@ -15,7 +15,6 @@
  */
 #include "debug/rdr/mem_address_recorder.h"
 #include <fstream>
-#include <sstream>
 #include <utility>
 #include "kernel/kernel.h"
 #include "include/common/debug/rdr/recorder_manager.h"

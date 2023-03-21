@@ -31,6 +31,7 @@ namespace mindspore {
 class ActorMgr;
 class ActorWorker;
 class ActorThreadPool;
+class MailBox;
 
 // should be at least greater than 1
 constexpr uint32_t MAX_ACTOR_RECORD_SIZE = 3;

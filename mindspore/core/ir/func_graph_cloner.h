@@ -34,6 +34,9 @@
 
 namespace mindspore {
 class Cloner;
+template <typename T>
+struct PointerHash;
+
 using ClonerPtr = std::shared_ptr<Cloner>;
 using NodeToNodeMap = mindspore::HashMap<AnfNodePtr, AnfNodePtr, PointerHash<AnfNodePtr>>;
 

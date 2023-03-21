@@ -19,6 +19,10 @@
 #include <vector>
 #include "utils/log_adapter.h"
 
+namespace mindspore_grpc {
+class Channel;
+}  // namespace mindspore_grpc
+
 using debugger::Chunk;
 using debugger::EventListener;
 using debugger::EventReply;

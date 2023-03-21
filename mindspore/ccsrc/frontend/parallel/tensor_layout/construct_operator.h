@@ -27,6 +27,8 @@
 
 namespace mindspore {
 namespace parallel {
+class Group;
+
 using Args = std::vector<std::int64_t>;
 Operator CreateStridedSliceOp(int64_t value, const Shape &begin, const Shape &end, const Shape &strides);
 class ConstructOperator {

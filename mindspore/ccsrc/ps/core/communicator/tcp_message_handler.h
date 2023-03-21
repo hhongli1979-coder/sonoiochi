@@ -33,6 +33,8 @@
 namespace mindspore {
 namespace ps {
 namespace core {
+class MessageMeta;
+
 using messageReceive =
   std::function<void(const std::shared_ptr<MessageMeta> &, const Protos &, const void *, size_t size)>;
 

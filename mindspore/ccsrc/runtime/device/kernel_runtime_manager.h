@@ -30,6 +30,8 @@
 
 namespace mindspore {
 namespace device {
+class KernelRuntime;
+
 using KernelRuntimeCreator = std::function<std::shared_ptr<KernelRuntime>()>;
 
 class BACKEND_EXPORT KernelRuntimeManager {

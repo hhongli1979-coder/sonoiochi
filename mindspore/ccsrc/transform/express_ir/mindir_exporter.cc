@@ -18,12 +18,10 @@
 #include <memory>
 #include <utility>
 #include <algorithm>
-#include <functional>
 #include <fstream>
 
 #include "utils/hash_map.h"
 #include "ir/tensor.h"
-#include "ir/param_info.h"
 #include "ir/func_graph.h"
 #include "ir/quantization_param.h"
 #include "mindspore/core/ops/core_ops.h"
@@ -94,6 +92,7 @@ static std::set<std::string> g_export_attr_blacklist = {kAttrDump};
 
 // Can build different builder according to format
 class IrExportBuilder;
+
 using IrExportBuilderPtr = std::shared_ptr<IrExportBuilder>;
 
 class IrExporter {

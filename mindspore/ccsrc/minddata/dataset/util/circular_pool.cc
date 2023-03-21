@@ -18,12 +18,13 @@
 #include <algorithm>
 #include <limits>
 #include <utility>
+
 #include "./securec.h"
-#include "minddata/dataset/util/log_adapter.h"
-#include "minddata/dataset/util/system_pool.h"
 
 namespace mindspore {
 namespace dataset {
+class MemoryPool;
+
 Status CircularPool::AddOneArena() {
   Status rc;
   std::shared_ptr<Arena> b;

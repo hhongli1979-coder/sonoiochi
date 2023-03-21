@@ -27,6 +27,9 @@
 
 namespace mindspore {
 namespace kernel {
+class OpIOInfo;
+class OpInfo;
+
 class BACKEND_EXPORT OpLib {
  public:
   OpLib() = default;

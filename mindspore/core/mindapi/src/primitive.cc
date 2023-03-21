@@ -17,7 +17,6 @@
 #include "mindapi/ir/primitive.h"
 #include "mindapi/src/helper.h"
 #include "ir/primitive.h"
-#include "ir/value.h"
 
 namespace mindspore::api {
 using ValueImpl = mindspore::Value;

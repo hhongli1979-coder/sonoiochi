@@ -38,6 +38,12 @@
 #include "frontend/parallel/cache_embedding/ps_embedding_cache_inserter.h"
 
 namespace mindspore {
+namespace distributed {
+namespace cluster {
+class ClusterContext;
+}  // namespace cluster
+}  // namespace distributed
+
 namespace parallel {
 using distributed::cluster::ClusterContext;
 

@@ -16,6 +16,9 @@
 
 #include "ps/core/communicator/http_request_handler.h"
 
+struct bufferevent;
+struct event_base;
+
 namespace mindspore {
 namespace ps {
 namespace core {

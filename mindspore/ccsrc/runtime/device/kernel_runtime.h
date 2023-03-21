@@ -37,6 +37,10 @@
 #include "runtime/device/memory_scheduler.h"
 #include "include/backend/visible.h"
 
+namespace mindspore {
+class DeviceEvent;
+}  // namespace mindspore
+
 using mindspore::tensor::Tensor;
 using std::vector;
 using TensorPtr = std::shared_ptr<Tensor>;

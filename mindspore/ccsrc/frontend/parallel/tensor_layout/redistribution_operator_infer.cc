@@ -18,7 +18,6 @@
 
 #include <utility>
 
-#include "frontend/parallel/device_manager.h"
 #include "include/common/utils/parallel_context.h"
 
 namespace mindspore {

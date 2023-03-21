@@ -22,6 +22,7 @@
 #include <vector>
 #include <map>
 #include <set>
+
 #include "nlohmann/json.hpp"
 #include "ir/anf.h"
 #include "kernel/kernel.h"
@@ -30,6 +31,8 @@
 
 namespace mindspore {
 namespace kernel {
+class KernelBuildClient;
+
 using graphkernel::AkgKernelJsonGenerator;
 using JsonNodePair = std::pair<AkgKernelJsonGenerator, AnfNodePtr>;
 
