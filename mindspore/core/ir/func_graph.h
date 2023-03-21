@@ -388,9 +388,10 @@ class MS_CORE_API FuncGraph : public FuncGraphBase, public EffectInfoHolder {
 
   const std::string &phase() const { return phase_; }
 
+  int attached_mng_cnt() const { return attached_mng_cnt_; }
+
  private:
   // Only used for func_graph manager to control resource free.
-  int attached_mng_cnt() const { return attached_mng_cnt_; }
   void IncAttachedMngCnt() { attached_mng_cnt_++; }
   void DecAttachedMngCnt() { attached_mng_cnt_--; }
   // Clear all info from manager.
