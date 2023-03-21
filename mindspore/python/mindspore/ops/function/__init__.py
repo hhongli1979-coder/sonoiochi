@@ -65,6 +65,7 @@ from .array_func import (
     strided_slice,
     slice,
     scalar_to_tensor,
+    scalar_to_array,
     tuple_to_array,
     expand_dims,
     squeeze,

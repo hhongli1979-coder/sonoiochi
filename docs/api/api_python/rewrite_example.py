@@ -132,11 +132,7 @@ def pattern_replace(stree):
     class ConvReplacement(Replacement):
         """创建新节点类的实现"""
         def build(self, pattern: PatternNode, is_chain_pattern: bool, matched: OrderedDict) -> [Node]:
-            assert is_chain_pattern
-            assert pattern.type() == nn.MaxPool2d
             bn_node: Node = matched.get(pattern.name())
-            assert bn_node is not None
-
             conv = nn.Conv2d(1, 1, 1)
             conv_node = Node.create_call_cell(conv, ['x1'], bn_node.get_args(), bn_node.get_kwargs(),
                                               name="pattern_conv")
@@ -182,7 +178,7 @@ def test_rewrite():
     pattern_replace(stree)
     print(f"after pattern replace node code: {stree.get_code()}")
 
-    inputs = Tensor(np.ones([1, 1, 32, 32]), mindspore.float32) # pylint: disable=E1102
+    inputs = Tensor(np.ones([1, 1, 32, 32]), mindspore.float32)
     new_net = get_net(stree)
     source_code = get_code(stree)
     print(source_code)

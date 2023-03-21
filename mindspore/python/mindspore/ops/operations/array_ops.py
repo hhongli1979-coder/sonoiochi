@@ -8101,3 +8101,18 @@ class CountNonZero(Primitive):
                 validator.check_value_type(f'dims[{i}]', each, [int], "CountNonZero")
         self.dims = dims
         self.add_prim_attr("dims", self.dims)
+
+
+class ScalarToArray(PrimitiveWithInfer):
+    """This class is deprecated, please use ScalarToTensor replace."""
+    @prim_attr_register
+    def __init__(self):
+        pass
+
+    def infer_value(self, x):
+        validator.check_value_type("x", x, [int, float], self.name)
+        if isinstance(x, int):
+            ret = np.array(x, np.int32)
+        else:
+            ret = np.array(x, np.float32)
+        return Tensor(ret)
