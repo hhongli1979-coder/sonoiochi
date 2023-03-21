@@ -30,12 +30,12 @@
 namespace mindspore {
 namespace parallel {
 static const std::set<OperatorType> ElementWiseOpType = {
-  OperatorType::kRecReLU,         OperatorType::kRecLog,        OperatorType::kRecExp,
-  OperatorType::kRecAdd,          OperatorType::kRecElmWiseOp,  OperatorType::kRecBiasAdd,
-  OperatorType::kRecSub,          OperatorType::kRecMul,        OperatorType::kRecDiv,
-  OperatorType::kRecSqueeze,      OperatorType::kRecReduce,     OperatorType::kRecCast,
-  OperatorType::kRecReshape,      OperatorType::kRecGatherV2,   OperatorType::kRecArgWithValue,
-  OperatorType::kRecSoftmax,      OperatorType::kRecOneHot,     OperatorType::kRecExpandDims,
+  OperatorType::kRecReLU,         OperatorType::kRecLog,         OperatorType::kRecExp,
+  OperatorType::kRecAdd,          OperatorType::kRecElmWiseOp,   OperatorType::kRecBiasAdd,
+  OperatorType::kRecSub,          OperatorType::kRecMul,         OperatorType::kRecDiv,
+  OperatorType::kRecSqueeze,      OperatorType::kRecReduce,      OperatorType::kRecCast,
+  OperatorType::kRecReshape,      OperatorType::kRecGatherV2,    OperatorType::kRecArgWithValue,
+  OperatorType::kRecSoftmax,      OperatorType::kRecOneHot,      OperatorType::kRecExpandDims,
   OperatorType::kRecStridedSlice, OperatorType::kRecBatchMatMul};
 
 const TensorParam MakeTensor(int64_t n, int64_t c, int64_t h, int64_t w);
@@ -49,8 +49,9 @@ TensorParam Complete2DInputs(const std::vector<std::shared_ptr<OperatorInfo>> &o
                              const size_t iter_input_tensors, Graph::NodeType NewTensor);
 
 std::shared_ptr<Graph> ParseGraph(const std::vector<std::shared_ptr<OperatorInfo>> &ops,
-                                  const std::vector<std::vector<std::string>> &input_tensor_names);
-
+                                  const std::vector<std::vector<std::string>> &input_tensor_names,
+                                  const FuncGraphPtr &root);
+                                  
 void MakeEdge(const std::vector<std::vector<std::string>> &input_tensor_names, const std::shared_ptr<Graph> &graph);
 
 size_t GetIndexInInputTensorNames(const std::vector<std::vector<std::string>> &input_tensor_name,
