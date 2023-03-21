@@ -3680,8 +3680,6 @@ def less(x, y):
 
     Inputs of `x` and `y` comply with the implicit type conversion rules to make the data types consistent.
     The inputs must be two tensors or one tensor and one scalar.
-    When the inputs are two tensors,
-    dtypes of them cannot be bool at the same time, and the shapes of them could be broadcast.
     When the inputs are one tensor and one scalar,
     the scalar could only be a constant.
 
@@ -3741,8 +3739,6 @@ def le(x, y):
     .. note::
         - Inputs of `x` and `y` comply with the implicit type conversion rules to make the data types consistent.
         - The inputs must be two tensors or one tensor and one scalar.
-        - When the inputs are two tensors,
-          dtypes of them cannot be both bool , and the shapes of them can be broadcast.
         - When the inputs are one tensor and one scalar, the scalar could only be a constant.
 
     Args:
@@ -4474,7 +4470,7 @@ def median(input, axis=-1, keepdims=False):
     return Median(False, axis, keepdims)(input)
 
 
-def orgqr(input, tau):
+def orgqr(input, input2):
     r"""
     Calculates the explicit representation of the orthogonal matrix :math:`Q`
     returned by :class:`mindspore.ops.Geqrf`.
@@ -4497,19 +4493,19 @@ def orgqr(input, tau):
     Args:
         input (Tensor): Tensor of shape :math:`(*, M, N)`, indicating 2D or 3D matrices,
             with float32, float64, complex64 and complex128 data type.
-        tau (Tensor): Tensor of shape :math:`(*, K)`, where `K` is less than or equal to `N`, indicating the
+        input2 (Tensor): Tensor of shape :math:`(*, K)`, where `K` is less than or equal to `N`, indicating the
             reflecting coefficient in Householder transformation, which have the same type as `input`.
 
     Returns:
         Tensor, has the same shape and data type as `input`.
 
     Raises:
-        TypeError: If `input` or `tau` are not Tensors.
-        TypeError: If dtype of `input` and `tau` is not one of: float64, float32, complex64, complex128.
-        ValueError: If `input` and `tau` have different batch size.
+        TypeError: If `input` or `input2` are not Tensors.
+        TypeError: If dtype of `input` and `input2` is not one of: float64, float32, complex64, complex128.
+        ValueError: If `input` and `input2` have different batch size.
         ValueError: If input.shape[-2] < input.shape[-1].
-        ValueError: If input.shape[-1] < tau.shape[-1].
-        ValueError: If rank(input) - rank(tau) != 1.
+        ValueError: If input.shape[-1] < input2.shape[-1].
+        ValueError: If rank(input) - rank(input2) != 1.
         ValueError: If rank(input) != 2 or 3.
 
     Supported Platforms:
@@ -4518,9 +4514,9 @@ def orgqr(input, tau):
     Examples:
         >>> input = Tensor(np.array([[-114.6, 10.9, 1.1], [-0.304, 38.07, 69.38], [-0.45, -0.17, 62.]]),
         ... mindspore.float32)
-        >>> tau = Tensor(np.array([1.55, 1.94, 0.0]), mindspore.float32)
+        >>> input2 = Tensor(np.array([1.55, 1.94, 0.0]), mindspore.float32)
         >>> net = ops.orgqr()
-        >>> y = net(input, tau)
+        >>> y = net(input, input2)
         >>> print(y)
         [[-0.54999995 -0.2128925   0.8137956 ]
          [ 0.47119996 -0.8752807   0.08240613]
@@ -4528,7 +4524,7 @@ def orgqr(input, tau):
     """
 
     orgqr_ = Orgqr()
-    return orgqr_(x, tau)
+    return orgqr_(input, input2)
 
 
 def hypot(input, other):
@@ -4613,13 +4609,13 @@ def histc(input, bins=100, min=0., max=0.):
     The elements are sorted into equal width bins between `min` and `max`.
     If `min` and `max` are both zero, the minimum and maximum values of the data are used.
 
-    Elements lower than min and higher than max are ignored.
+    Elements lower than min or higher than max are ignored.
 
     Args:
         input (Tensor): the input tensor, type support list [float16, float32, int32]
         bins (int, optional): Number of histogram bins, optional. Default 100. If specified, must be positive.
-        min (float, optional): An optional float of the lower end of the range (inclusive). Default value is 0.0.
-        max (float, optional): An optional float of the upper end of the range (inclusive). Default value is 0.0.
+        min (int, float, optional): An optional float of the lower end of the range (inclusive). Default value is 0.0.
+        max (int, float, optional): An optional float of the upper end of the range (inclusive). Default value is 0.0.
 
     Returns:
         Tensor, 1-D Tensor with type int32.
@@ -7117,10 +7113,10 @@ def logsumexp(input, axis, keep_dims=False):
     return input_logsumexp + input_max
 
 
-def amin(input, axis=None, keep_dims=False):
+def amin(input, axis=None, keepdims=False, *, initial=None, where=None):
     r"""
     Reduces all dimensions of a tensor by returning the minimum value in `input`, by default. And also can
-    reduce a dimension of `input` along specified `axis`. `keep_dims` determines whether the dimensions of
+    reduce a dimension of `input` along specified `axis`. `keepdims` determines whether the dimensions of
     output and input are the same.
 
     Args:
@@ -7128,23 +7124,30 @@ def amin(input, axis=None, keep_dims=False):
             :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should be less than 8.
         axis (Union[int, tuple(int), list(int)]): The dimensions to reduce. Default: None, reduce all dimensions.
             Only constant value is allowed. Assume the rank of `x` is r, and the value range is [-r,r)..
-        keep_dims (bool): If true, keep these reduced dimensions and the length is 1. If false, don't keep
+        keepdims (bool): If true, keep these reduced dimensions and the length is 1. If false, don't keep
             these dimensions. Default: False.
+
+    Keyword Args:
+        initial (scalar, optional): The minimum value of an output element. Must be present to allow computation
+            on empty slice. Default: None.
+        where (bool Tensor, optional): A boolean tensor which is broadcasted to match the dimensions of array,
+            and selects elements to include in the reduction. If non-default value is passed,
+            initial must also be provided. Default: True.
 
     Returns:
         Tensor, has the same data type as input tensor.
 
-        - If `axis` is None, and `keep_dims` is False,
+        - If `axis` is None, and `keepdims` is False,
           the output is a 0-D tensor representing the product of all elements in the input tensor.
-        - If `axis` is int, set as 1, and `keep_dims` is False,
+        - If `axis` is int, set as 1, and `keepdims` is False,
           the shape of output is :math:`(x_0, x_2, ..., x_R)`.
-        - If `axis` is tuple(int), set as (1, 2), and `keep_dims` is False,
+        - If `axis` is tuple(int), set as (1, 2), and `keepdims` is False,
           the shape of output is :math:`(x_0, x_3, ..., x_R)`.
 
     Raises:
         TypeError: If `input` is not a Tensor.
         TypeError: If `axis` is not one of the following: int, tuple or list.
-        TypeError: If `keep_dims` is not a bool.
+        TypeError: If `keepdims` is not a bool.
         ValueError: If `axis` is out of range.
 
     Supported Platforms:
@@ -7152,7 +7155,7 @@ def amin(input, axis=None, keep_dims=False):
 
     Examples:
         >>> x = Tensor(np.random.randn(3, 4, 5, 6).astype(np.float32))
-        >>> output = ops.amin(x, 1, keep_dims=True)
+        >>> output = ops.amin(x, 1, keepdims=True)
         >>> result = output.shape
         >>> print(result)
         (3, 1, 5, 6)
@@ -7192,13 +7195,29 @@ def amin(input, axis=None, keep_dims=False):
     """
     if axis is None:
         axis = ()
-    return _get_cache_prim(P.ReduceMin)(keep_dims)(input, axis)
+    input = _init_and_select_elem(input, initial, where, ops.minimum)
+    return _get_cache_prim(P.ReduceMin)(keepdims)(input, axis)
 
 
-def amax(input, axis=None, keep_dims=False):
+def _init_and_select_elem(input, initial, where, cmp_fn):
+    """Initialize the input according to Initial, and select the element according to where."""
+    if initial is not None:
+        initial = ops.fill(input.dtype, input.shape, initial)
+        input = cmp_fn(input, initial)
+
+    if isinstance(where, Tensor):
+        if initial is None:
+            raise ValueError('initial value must be provided for where masks')
+        where = where.broadcast_to(input.shape)
+        initial = initial.broadcast_to(input.shape)
+        input = ops.select(where, input, initial)
+    return input
+
+
+def amax(input, axis=None, keepdims=False, *, initial=None, where=None):
     r"""
     Reduces all dimensions of a tensor by returning the maximum value in `input`, by default. And also can
-    reduce a dimension of `input` along specified `axis`.  `keep_dims` determines whether the dimensions of
+    reduce a dimension of `input` along specified `axis`.  `keepdims` determines whether the dimensions of
     output and input are the same.
 
     Args:
@@ -7206,22 +7225,29 @@ def amax(input, axis=None, keep_dims=False):
             :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should be less than 8.
         axis (Union[int, tuple(int), list(int)]): The dimensions to reduce. Default: None, reduce all dimensions.
             Only constant value is allowed. Assume the rank of `x` is r, and the value range is [-r,r).
-        keep_dims (bool): If true, keep these reduced dimensions and the length is 1. If false, don't keep these
+        keepdims (bool): If true, keep these reduced dimensions and the length is 1. If false, don't keep these
             dimensions. Default: False.
+
+    Keyword Args:
+        initial (scalar, optional): The minimum value of an output element. Must be present to allow computation
+            on empty slice. Default: None.
+        where (bool Tensor, optional): A boolean tensor which is broadcasted to match the dimensions of array,
+            and selects elements to include in the reduction. If non-default value is passed,
+            initial must also be provided. Default: True.
 
     Returns:
         Tensor, has the same data type as input tensor.
 
-        - If `axis` is None, and `keep_dims` is False, the output is a 0-D tensor representing the product of all
+        - If `axis` is None, and `keepdims` is False, the output is a 0-D tensor representing the product of all
             elements in the input tensor.
-        - If `axis` is int, set as 1, and `keep_dims` is False, the shape of output is :math:`(x_0, x_2, ..., x_R)`.
-        - If `axis` is tuple(int), set as (1, 2), and `keep_dims` is False, the shape of output is
+        - If `axis` is int, set as 1, and `keepdims` is False, the shape of output is :math:`(x_0, x_2, ..., x_R)`.
+        - If `axis` is tuple(int), set as (1, 2), and `keepdims` is False, the shape of output is
             :math:`(x_0, x_3, ..., x_R)`.
 
     Raises:
         TypeError: If `input` is not a Tensor.
         TypeError: If `axis` is not one of the following: int, tuple or list.
-        TypeError: If `keep_dims` is not a bool.
+        TypeError: If `keepdims` is not a bool.
         ValueError: If `axis` is out of range.
 
     Supported Platforms:
@@ -7229,7 +7255,7 @@ def amax(input, axis=None, keep_dims=False):
 
     Examples:
         >>> x = Tensor(np.random.randn(3, 4, 5, 6).astype(np.float32))
-        >>> output = ops.amax(x, 1, keep_dims=True)
+        >>> output = ops.amax(x, 1, keepdims=True)
         >>> result = output.shape
         >>> print(result)
         (3, 1, 5, 6)
@@ -7269,7 +7295,8 @@ def amax(input, axis=None, keep_dims=False):
     """
     if axis is None:
         axis = ()
-    return _get_cache_prim(P.ReduceMax)(keep_dims)(input, axis)
+    input = _init_and_select_elem(input, initial, where, ops.maximum)
+    return _get_cache_prim(P.ReduceMax)(keepdims)(input, axis)
 
 
 def mean(x, axis=None, keep_dims=False):
@@ -7772,7 +7799,7 @@ def lu_unpack(LU_data, LU_pivots, unpack_data=True, unpack_pivots=True):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
-        >>> from mindspore.ops import functional as F
+        >>> from mindspore import ops
         >>> LU_data = Tensor(np.array([[[-0.3806, -0.4872,  0.5536],
         ...                             [-0.1287,  0.6508, -0.2396],
         ...                             [ 0.2583,  0.5239,  0.6902]],
@@ -7781,7 +7808,7 @@ def lu_unpack(LU_data, LU_pivots, unpack_data=True, unpack_pivots=True):
         ...                             [ 0.1015, -0.5363,  0.6165]]]), mstype.float64)
         >>> LU_pivots = Tensor(np.array([[1, 3, 3],
         ...                              [2, 3, 3]]), mstype.int32)
-        >>> pivots, L, U = F.lu_unpack(LU_data, LU_pivots)
+        >>> pivots, L, U = ops.lu_unpack(LU_data, LU_pivots)
         >>> print(pivots)
         [[[1. 0. 0.]
           [0. 0. 1.]
@@ -8413,7 +8440,7 @@ def quantile(input, q, axis=None, keepdims=False):
         ValueError: If the `axis` values out of range.
 
     Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
+
 
     Examples:
         >>> x = Tensor(np.array([0.0700, -0.5446,  0.9214]), mindspore.float32)
@@ -8470,7 +8497,7 @@ def nanquantile(input, q, axis=None, keepdims=False):
         ValueError: If the `axis` values out of range.
 
     Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
+
 
     Examples:
         >>> x = Tensor(np.array([0.0700, -0.5446,  0.9214]), mindspore.float32)

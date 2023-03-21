@@ -44,7 +44,7 @@ def eig(A):
         - **eigen_values** (Tensor) - Shape :math:`(*, N)`. eigenvalues of
           the corresponding matrix. The eigenvalues may not have an order.
         - **eigen_vectors** (Tensor) - Shape :math:`(*, N, N)`,columns of eigen vectors represent
-          normalized (unit length) eigenvectors of corresponding eigenvalues.
+        - **normalized** (unit length) eigenvectors of corresponding eigenvalues.
 
     Raises:
         TypeError: If dtype of `A` is not one of: float64, float32, complex64 or complex128.
@@ -82,13 +82,14 @@ def geqrf(input):
             with dtype of float32, float64, complex64, complex128.
 
     Returns:
-        - **y** (Tensor) - Tensor of shape :math:`(*, m, n)`, has the same dtype as the `x`.
-        - **tau** (Tensor) - Tensor of shape :math:`(*, p)` and :math:`p = min(m, n)`, has the same dtype as the `x`.
+        - **y** (Tensor) - Tensor of shape :math:`(*, m, n)`, has the same dtype as the `input`.
+        - **tau** (Tensor) - Tensor of shape :math:`(*, p)` and :math:`p = min(m, n)`,
+          has the same dtype as the `input`.
 
     Raises:
         TypeError: If `input` is not a Tensor.
         TypeError: If the dtype of `input` is neither float32, float64, complex64, complex128.
-        ValueError: If `input` dimension is less than 2
+        ValueError: If `input` dimension is less than 2.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -295,7 +296,7 @@ def qr(input, mode='reduced'):
         ValueError: If the dimension of `input` is less than 2.
 
     Supported Platforms:
-        ``Ascend`` ``CPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> input = Tensor(np.array([[20., -31, 7], [4, 270, -90], [-8, 17, -32]]), mstype.float32)

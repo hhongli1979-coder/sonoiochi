@@ -441,6 +441,7 @@ constexpr auto kInplaceSubOpName = "InplaceSub";
 constexpr auto kInplaceSubDOpName = "InplaceSubD";
 constexpr auto kInplaceUpdateOpName = "InplaceUpdate";
 constexpr auto kInplaceUpdateDOpName = "InplaceUpdateD";
+constexpr auto kInplaceUpdateV2OpName = "InplaceUpdateV2";
 constexpr auto kInstanceNorm = "InstanceNorm";
 constexpr auto kInstanceNormGradOpName = "InstanceNormGrad";
 constexpr auto kInstanceNormV2OpName = "InstanceNormV2";
@@ -1332,6 +1333,8 @@ COMMON_EXPORT bool IsOneOfHWSpecialFormat(const std::string &format);
 COMMON_EXPORT bool IsOneOfFormat(const std::string &format);
 COMMON_EXPORT bool IsOneOfServerFormatC04(const std::string &format);
 COMMON_EXPORT bool IsOneOfDynRankNeedPadShape(const std::string &format);
+
+COMMON_EXPORT size_t GetSystemMemorySize(const std::string &key);
 
 // The map between kernel's output and input ref relationship.
 // Key is the output index while the value is input index which will be used as the reference of output.

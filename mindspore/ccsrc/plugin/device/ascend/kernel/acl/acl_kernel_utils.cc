@@ -77,7 +77,8 @@ static const std::map<std::string, std::vector<int>> kInputOrders = {
   // op_name: {graph_id to kernel_id} . -1 means the the graph id is useless in acl kernel
   {prim::kPrimOneHotD->name(), {0, 2, 3}},     {prim::kPrimAvgPool->name(), {0, -1, -1}},
   {prim::kPrimMaximumGrad->name(), {1, 2, 0}}, {prim::kPrimMinimumGrad->name(), {1, 2, 0}},
-  {prim::kPrimInplaceUpdateD->name(), {0, 2}}, {prim::kPrimDeformableOffsets->name(), {0, 1, -1}}};
+  {prim::kPrimInplaceUpdateD->name(), {0, 2}}, {prim::kPrimDeformableOffsets->name(), {0, 1, -1}},
+  {prim::kPrimInplaceAddD->name(), {0, 2}}};
 
 static const std::map<std::string, std::vector<int>> kOutputOrders = {
   // op_name: {graph_id to kernel_id} . -1 means the the graph id is useless in acl kernel
@@ -440,7 +441,6 @@ void AclOpDesc::AddConstDescAndBuf(const T &val, const TypeId type, const std::s
       new_type = kNumberTypeInt32;
       real_size = sizeof(int32_t);
     }
-    shape.push_back(1);
     ret = aclrtMemcpy(current_addr, kMaxAttrToInputSize - attr_data_offset_, &val, real_size, ACL_MEMCPY_HOST_TO_HOST);
   }
   if (ret != ACL_SUCCESS) {

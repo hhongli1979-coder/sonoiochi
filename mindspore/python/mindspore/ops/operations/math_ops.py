@@ -3754,7 +3754,7 @@ class Quantile(Primitive):
     Refer to :func:`mindspore.ops.quantile` and :func:`mindspore.ops.nanquantile` for more details.
 
     Supported Platforms:
-        ``GPU`` ``CPU``
+
 
     Examples:
         >>> quantile = ops.Quantile()
@@ -3972,7 +3972,8 @@ class Greater(PrimitiveWithCheck):
 
 class GreaterEqual(PrimitiveWithCheck):
     r"""
-    Computes the boolean value of :math:`x >= y` element-wise.
+    Given two Tensors, compares them element-wise to check if each element in the first
+    Tensor is greater than or equal to the corresponding element in the second Tensor.
 
     Refer to :func:`mindspore.ops.ge` for more details.
 
@@ -5120,8 +5121,7 @@ class BesselI0(Primitive):
     Computes BesselI0 of input element-wise.
 
     Inputs:
-        - **x** (Tensor) - The shape of tensor is
-          :math:`(N,*)` where :math:`*` means, any number of additional dimensions.
+        - **x** (Tensor) - The input tensor.
           Data type must be float16, float32 or float64.
 
     Outputs:
@@ -5151,8 +5151,7 @@ class BesselI1(Primitive):
     Computes BesselI1 of input element-wise.
 
     Inputs:
-        - **x** (Tensor) - The shape of tensor is
-          :math:`(N,*)` where :math:`*` means, any number of additional dimensions.
+        - **x** (Tensor) - The input tensor.
           Data type must be float16 or float32.
 
     Outputs:
@@ -5189,8 +5188,7 @@ class BesselI0e(Primitive):
     where bessel_i0 is Bessel function of the first kind with 0 order.
 
     Inputs:
-        - **x** (Tensor) - The shape of tensor is
-          :math:`(N, *)` where :math:`*` means, any number of additional dimensions.
+        - **x** (Tensor) - The input tensor.
           Data type must be float16, float32 or float64.
 
     Outputs:
@@ -5229,8 +5227,7 @@ class BesselI1e(Primitive):
     where bessel_i1 is Bessel function of the first kind with 1 order.
 
     Inputs:
-        - **x** (Tensor) - The shape of tensor is
-          :math:`(N,*)` where :math:`*` means, any number of additional dimensions.
+        - **x** (Tensor) - The input tensor.
           Data type must be float16 or float32, float64.
 
     Outputs:
@@ -5262,8 +5259,7 @@ class BesselK0(Primitive):
     Computes BesselK0 of input element-wise.
 
     Inputs:
-        - **x** (Tensor) - The shape of tensor is
-          :math:`(N,*)` where :math:`*` means, any number of additional dimensions.
+        - **x** (Tensor) - The input tensor.
           Data type must be float16, float32, float64.
 
     Outputs:
@@ -5293,8 +5289,7 @@ class BesselK1(Primitive):
     Computes BesselK1 of input element-wise.
 
     Inputs:
-        - **x** (Tensor) - The shape of tensor is
-          :math:`(N,*)` where :math:`*` means, any number of additional dimensions.
+        - **x** (Tensor) - The input tensor.
           Data type must be float16, float32, float64.
 
     Outputs:
@@ -5324,8 +5319,7 @@ class BesselK0e(Primitive):
     Computes BesselK0e of input element-wise.
 
     Inputs:
-        - **x** (Tensor) - The shape of tensor is
-          :math:`(N,*)` where :math:`*` means, any number of additional dimensions.
+        - **x** (Tensor) - The input tensor.
           Data type must be float16, float32, float64.
 
     Outputs:
@@ -5355,8 +5349,7 @@ class BesselK1e(Primitive):
     Computes BesselK1e of input element-wise.
 
     Inputs:
-        - **x** (Tensor) - The shape of tensor is
-          :math:`(N,*)` where :math:`*` means, any number of additional dimensions.
+        - **x** (Tensor) - The input tensor.
           Data type must be float16, float32, float64.
 
     Outputs:
@@ -5386,8 +5379,7 @@ class BesselJ0(Primitive):
     Computes BesselJ0 of input element-wise.
 
     Inputs:
-        - **x** (Tensor) - The shape of tensor is
-          :math:`(N,*)` where :math:`*` means, any number of additional dimensions.
+        - **x** (Tensor) - The input tensor.
           Data type must be float16, float32 or float64.
 
     Outputs:
@@ -5418,8 +5410,7 @@ class BesselJ1(Primitive):
     Computes BesselJ1 of input element-wise.
 
     Inputs:
-        - **x** (Tensor) - The shape of tensor is
-          :math:`(N,*)` where :math:`*` means, any number of additional dimensions.
+        - **x** (Tensor) - The input tensor.
           Data type must be float16, float32 or float64.
 
     Outputs:
@@ -5450,8 +5441,7 @@ class BesselY0(Primitive):
     Computes BesselY0 of input element-wise.
 
     Inputs:
-        - **x** (Tensor) - The shape of tensor is
-          :math:`(N,*)` where :math:`*` means, any number of additional dimensions.
+        - **x** (Tensor) - The input tensor.
           Data type must be float16, float32 or float64.
 
     Outputs:
@@ -5482,8 +5472,7 @@ class BesselY1(Primitive):
     Computes BesselY1 of input element-wise.
 
     Inputs:
-        - **x** (Tensor) - The shape of tensor is
-          :math:`(N,*)` where :math:`*` means, any number of additional dimensions.
+        - **x** (Tensor) - The input tensor.
           Data type must be float16, float32 or float64.
 
     Outputs:
@@ -5731,7 +5720,7 @@ class MatrixDeterminant(Primitive):
     Refer to :func:`mindspore.ops.det` for more details.
 
     Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
+
 
     Examples:
         >>> input_x = Tensor(np.array([[[-4.5, -1.5], [7.0, 6.0]], [[2.5, 0.5], [3.0, 9.0]]]), mindspore.float32)
@@ -5755,7 +5744,7 @@ class LogMatrixDeterminant(Primitive):
     Refer to :func:`mindspore.ops.slogdet` for more details.
 
     Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
+
 
     Examples:
         >>> input_x = Tensor(np.array([[[-4.5, -1.5], [7.0, 6.0]], [[2.5, 0.5], [3.0, 9.0]]]), mindspore.float32)
@@ -6345,7 +6334,7 @@ class MatrixExp(Primitive):
     Refer to :func:`mindspore.ops.matrix_exp` for more details.
 
     Supported Platforms:
-        ``Ascend`` ``CPU``
+
 
     Examples:
         >>> matrix_exp = ops.MatrixExp()
@@ -6573,7 +6562,7 @@ class LuUnpack(Primitive):
     Refer to :func:`mindspore.ops.lu_unpack` for more details.
 
     Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
+        ``GPU`` ``CPU``
 
     Examples:
         >>> LU_data = Tensor(np.array([[[-0.3806, -0.4872,  0.5536],
@@ -6746,7 +6735,7 @@ class CholeskyInverse(Primitive):
     Refer to :func:`mindspore.ops.cholesky_inverse` for more details.
 
     Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
+        ``Ascend`` ``CPU``
 
     Examples:
         >>> x = Tensor(np.array([[2,0,0], [4,1,0], [-1,1,2]]), mindspore.float32)
@@ -7730,7 +7719,7 @@ class Fmin(Primitive):
     Refer to :func:`mindspore.ops.fmin` for more detail.
 
     Supported Platforms:
-        ``CPU``
+
 
     Examples:
         >>> x1 = Tensor(np.array([1.0, 5.0, 3.0]), mstype.float32)
