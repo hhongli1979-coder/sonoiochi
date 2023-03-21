@@ -813,11 +813,9 @@ void DataConvert::GetInputTensor(const FrontendOpRunInfoPtr &op_run_info, const 
     ConvertValueToTensor(op_run_info, input_object, index, op_prim);
     // -1 indicates input_object is not a dynInput
     if (op_prim->HasAttr(kAttrDynInputSizes)) {
-      if (!MsContext::GetInstance()->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_SYNCHRONIZE)) {
-        // Like addn, prim define in python, but number of inputs change, so the value of kAttrDynInputSizes
-        // changed too. In async, do opgrad may be not complete.
-        ClonePrim(op_run_info);
-      }
+      // Like addn, prim define in python, but number of inputs change, so the value of kAttrDynInputSizes
+      // changed too. In async, do opgrad may be not complete.
+      ClonePrim(op_run_info);
       if (!input_object->isa<ValueSequence>()) {
         auto dyn_v = GetValue<const std::vector<int64_t>>(op_prim->GetAttr(kAttrDynInputSizes));
         (void)dyn_v.emplace_back(-1);
