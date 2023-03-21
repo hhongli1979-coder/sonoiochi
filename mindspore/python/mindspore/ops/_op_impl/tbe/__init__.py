@@ -520,7 +520,6 @@ from .sparse_apply_r_m_s_prop_ds import _sparse_apply_r_m_s_prop_ds_tbe
 from .data_format_dim_map import _data_format_dim_map_tbe
 from .data_format_dim_map_ds import _data_format_dim_map_ds_tbe
 from .histogram_fixed_width import _histogram_fixed_width_tbe
-from .tensor_scatter_update import _tensor_scatter_update_tbe
 from .inplace_update import _inplace_update_tbe
 from .inplace_update_ds import _inplace_update_v2_ds_tbe
 from .split_v import _split_v_tbe
