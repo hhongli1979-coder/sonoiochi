@@ -183,11 +183,11 @@ class MS_CORE_API MapTensor final : public Tensor {
   /// \return The status tensor.
   const TensorPtr &status_tensor() const { return status_tensor_; }
 
-  void set_key_tensor(const TensorPtr key_tensor) { key_tensor_ = key_tensor; }
+  void set_key_tensor(const TensorPtr key_tensor) const { key_tensor_ = key_tensor; }
 
-  void set_value_tensor(const TensorPtr value_tensor) { value_tensor_ = value_tensor; }
+  void set_value_tensor(const TensorPtr value_tensor) const { value_tensor_ = value_tensor; }
 
-  void set_status_tensor(const TensorPtr status_tensor) { status_tensor_ = status_tensor; }
+  void set_status_tensor(const TensorPtr status_tensor) const { status_tensor_ = status_tensor; }
 
   bool CheckData() const;
 
