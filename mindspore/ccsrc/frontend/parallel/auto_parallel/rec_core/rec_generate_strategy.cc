@@ -104,6 +104,32 @@ Strategies PrepareBiasAdd(const std::shared_ptr<Dimensions> &s) {
   return strategies;
 }
 
+Strategies PrepareDataParallel(const std::vector<std::shared_ptr<OperatorInfo>> &ops, const size_t iter_ops) {
+  size_t numDev = g_device_manager->DeviceNum();
+
+  Strategies stra;
+  Dimensions dim;
+
+  if (numDev == 1) {
+    MS_LOG(EXCEPTION) << "The number of devices is 0";
+  }
+
+  for (size_t i = 0; i < ops[iter_ops]->outputs_tensor_info().size(); i++) {
+    dim.clear();
+    if (ops[iter_ops]->inputs_tensor_info()[i].shape()[0] % numDev == 0) {
+      dim.push_back(numDev);
+    } else {
+      dim.push_back(1);
+    }
+    for (size_t j = 1; j < ops[iter_ops]->inputs_tensor_info()[i].shape().size(); j++) {
+      dim.push_back(1);
+    }
+    stra.push_back(dim);
+  }
+
+  return stra;
+}
+
 Strategies PrepareStridedSlice(const std::vector<std::shared_ptr<OperatorInfo>> &ops, const size_t iter_ops,
                                Dimensions basic_stra) {
   Strategies stra;
@@ -1155,6 +1181,9 @@ Strategies GenerateStrategiesFromStrategy(const std::vector<std::shared_ptr<Oper
   }
   if (ops[iter_ops]->type() == SOFTMAX || ops[iter_ops]->type() == LOG_SOFTMAX) {
     return PrepareSoftMax(ops, iter_ops, basic_stra);
+  }
+  if (ops[iter_ops]->type() == FLATTEN) {
+    return PrepareDataParallel(ops, iter_ops);
   }
   return CheckDivisible(ops, iter_ops, basic_stra);
 }
