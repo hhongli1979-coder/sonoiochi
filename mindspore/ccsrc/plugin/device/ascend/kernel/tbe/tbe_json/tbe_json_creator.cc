@@ -20,7 +20,7 @@
 #include <utility>
 #include <algorithm>
 #include "common/util/platform_info.h"
-#include "backend/common/session/anf_runtime_algorithm.h"
+#include "include/backend/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 #include "kernel/common_utils.h"
 #include "plugin/device/ascend/kernel/tbe/tbe_adapter.h"
@@ -437,7 +437,7 @@ void TbeJsonCreator::GenComputeCommonJson(const AnfNodePtr &anf_node, nlohmann::
   auto op_name = common::AnfAlgo::GetCNodeName(cnode);
   auto op_info_ptr = tbe::TbeDynamicShapeUtil::FindOp(op_name, cnode);
   MS_EXCEPTION_IF_NULL(op_info_ptr);
-  auto func_name = op_info_ptr->kernel();
+  auto func_name = op_info_ptr->op_interface();
   (*compute_json)[kJFuncName] = func_name;
   auto python_module_path = op_info_ptr->impl_path();
   if (python_module_path.empty()) {
@@ -453,7 +453,8 @@ void TbeJsonCreator::GenComputeCommonJson(const AnfNodePtr &anf_node, nlohmann::
   (*compute_json)[kJInt64Mode] = false;
   (*compute_json)[kJName] = cnode->fullname_with_scope();
   (*compute_json)[kJPattern] = AnfAlgo::GetFusionType(cnode);
-  (*compute_json)[kJModuleName] = kJModuleNamePrefix + func_name;
+  auto file_name = op_info_ptr->op_file().empty() ? func_name : op_info_ptr->op_file();
+  (*compute_json)[kJModuleName] = kJModuleNamePrefix + file_name;
 }
 
 // node_out_idx: node output index
@@ -487,6 +488,7 @@ void TbeJsonCreator::GenDescJson(const AnfNodePtr &anf_node, size_t node_out_idx
   (*output_desc)[kJFormat] = format;
   (*output_desc)[kJOriFormat] = def_format;
   (*output_desc)[kJOriShape] = ori_shape;
+  shape = tbe::TbeDynamicShapeUtil::UpdateShape(anf_node, (*output_desc)[kJOriFormat], shape, node_out_idx, false);
   (*output_desc)[kJShape] = shape;
   (*output_desc)[kJName] = output_desc_name;
   // !! Note: output_index, only node's output use it

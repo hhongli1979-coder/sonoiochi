@@ -177,6 +177,11 @@ class COMMON_EXPORT AnfAlgo {
   static bool IsNodeInputDynamicShape(const CNodePtr &anf_node_ptr);
   static bool IsNodeOutputDynamicShape(const AnfNodePtr &node);
   static bool IsDynamicShape(const AnfNodePtr &node);
+  static bool IsDynamicRankNode(const AnfNodePtr &node);
+  static bool IsNodeInputDynamicRank(const CNodePtr &anf_node_ptr);
+  static bool IsNodeOutputDynamicRank(const AnfNodePtr &node);
+  static bool IsInputAnchorDynamicRank(const AnfNodePtr &node, size_t idx);
+  static bool IsOutputAnchorDynamicRank(const AnfNodePtr &node, size_t idx);
   static bool HasDynamicShapeFlag(const PrimitivePtr &prim);
   static bool IsCondControlKernel(const CNodePtr &node);
   static bool GetBooleanAttr(const AnfNodePtr &node, const std::string &attr);
@@ -298,6 +303,8 @@ class COMMON_EXPORT AnfAlgo {
 
   // Get the element shape of dynamic sequence shape.
   static abstract::BaseShapePtr GetDynamicSequenceShape(const AnfNodePtr &node, size_t output_idx);
+  // Fetch the sub abstract from the top abstract by the index.
+  static abstract::AbstractBasePtr FetchAbstractByIndex(const AbstractBasePtr &abstract, size_t index);
 };
 }  // namespace common
 }  // namespace mindspore

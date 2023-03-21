@@ -1,4 +1,4 @@
-# Copyright 2020 Huawei Technologies Co., Ltd
+# Copyright 2020-2023 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -268,9 +268,6 @@ class AllGather(PrimitiveWithInfer):
         self.add_prim_attr('mean_flag', False)
         self.add_prim_attr('no_eliminate', True)
 
-    def __call__(self, tensor):
-        raise NotImplementedError
-
     def infer_shape(self, x_shape):
         validator.check_positive_int(len(x_shape), "x shape", self.name)
         if x_shape[0] > 0:
@@ -305,6 +302,7 @@ class _MiniStepAllGather(PrimitiveWithInfer):
         self.grad_accumulation_step = grad_accumulation_step
         self.mean_flag = mean_flag
         self.add_prim_attr('order_enforce_skip', True)
+        self.add_prim_attr('side_effect_backprop_mem', True)
 
     def infer_shape(self, x_shape, z_shape):
         validator.check_positive_int(len(x_shape), "x shape", self.name)
@@ -489,9 +487,6 @@ class ReduceScatter(Primitive):
         self.add_prim_attr('fusion', 0)
         self.add_prim_attr('no_eliminate', True)
 
-    def __call__(self, tensor):
-        raise NotImplementedError
-
 
 class _HostReduceScatter(PrimitiveWithInfer):
     """
@@ -563,7 +558,7 @@ class Broadcast(PrimitiveWithInfer):
         - **input_x** (tuple[Tensor]) - The shape of tensor is :math:`(x_1, x_2, ..., x_R)`.
 
     Outputs:
-        Tensor, has the same shape of the input, i.e., :math:`(x_1, x_2, ..., x_R)`.
+        tuple[Tensor], Tensor has the same shape of the input, i.e., :math:`(x_1, x_2, ..., x_R)`.
         The contents depend on the data of the `root_rank` device.
 
     Raises:
@@ -628,7 +623,7 @@ class Broadcast(PrimitiveWithInfer):
         if not isinstance(x_dtype, tuple):
             raise TypeError(f"For '{self.name}', the 'input_x' must be a tuple, but got {type(x_dtype).__name__}!")
         for _ele in x_dtype:
-            check_collective_target_dtype('x', _ele, self.name)
+            check_collective_target_dtype('input_x', _ele, self.name)
         return x_dtype
 
 
@@ -1030,6 +1025,7 @@ class _MirrorMiniStepOperator(PrimitiveWithInfer):
         self.mean_flag = mean_flag
         self.grad_accumulation_step = grad_accumulation_step
         self.add_prim_attr('order_enforce_skip', True)
+        self.add_prim_attr('side_effect_backprop_mem', True)
 
     def infer_shape(self, x_shape, z_shape):
         return x_shape
@@ -1186,6 +1182,7 @@ class _MirrorMicroStepOperator(PrimitiveWithInfer):
         self.dev_num = dev_num
         self.mean_flag = mean_flag
         self.add_prim_attr('order_enforce_skip', True)
+        self.add_prim_attr('side_effect_backprop_mem', True)
 
     def infer_shape(self, x_shape, z_shape):
         return x_shape

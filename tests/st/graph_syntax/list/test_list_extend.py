@@ -13,10 +13,14 @@
 # limitations under the License.
 # ============================================================================
 """ test_list_extend """
+import pytest
 import numpy as np
 import mindspore as ms
 
 
+@pytest.mark.level0
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
 def test_list_extend_tensor():
     """
     Feature: list extend.

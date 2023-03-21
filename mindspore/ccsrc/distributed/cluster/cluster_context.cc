@@ -18,16 +18,18 @@
 #include <vector>
 #include <string>
 #include <memory>
-#include "distributed/cluster/cluster_context.h"
-#include "distributed/cluster/topology/common.h"
-#include "distributed/recovery/recovery_context.h"
-#include "distributed/cluster/topology/compute_graph_node.h"
+#include "include/backend/distributed/cluster/cluster_context.h"
+#include "include/backend/distributed/cluster/topology/common.h"
+#include "include/backend/distributed/recovery/recovery_context.h"
+#include "include/backend/distributed/cluster/topology/compute_graph_node.h"
 #include "distributed/cluster/topology/meta_server_node.h"
-#include "distributed/collective/collective_manager.h"
+#include "distributed/cluster/actor_route_table_proxy.h"
+#include "include/backend/distributed/collective/collective_manager.h"
 #include "proto/topology.pb.h"
 #include "utils/ms_context.h"
-#include "ps/ps_context.h"
+#include "include/backend/distributed/ps/ps_context.h"
 #include "ps/core/comm_util.h"
+#include "ps/core/cluster_config.h"
 #include "include/common/debug/common.h"
 
 namespace mindspore {
@@ -198,11 +200,13 @@ bool ClusterContext::BuildCluster() {
     std::string port_range_pb = cgn->GetMetadata(kNodePortRange);
     topology::NodePortRanges node_port_ranges;
     (void)node_port_ranges.ParseFromArray(port_range_pb.c_str(), SizeToInt(port_range_pb.size()));
-    auto port_range = node_port_ranges.data().at(node_id);
-    port_range_.first = port_range.min_port();
-    port_range_.second = port_range.max_port();
-    MS_LOG(INFO) << "Port range assigned for this node " << node_id << " is " << port_range_.first << " to "
-                 << port_range_.second;
+    if (node_port_ranges.data().count(node_id) != 0) {
+      auto port_range = node_port_ranges.data().at(node_id);
+      port_range_.first = port_range.min_port();
+      port_range_.second = port_range.max_port();
+      MS_LOG(INFO) << "Port range assigned for this node " << node_id << " is " << port_range_.first << " to "
+                   << port_range_.second;
+    }
   }
   return true;
 }

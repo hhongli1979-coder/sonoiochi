@@ -87,6 +87,16 @@ def get_bprop_index(self):
     return bprop
 
 
+@bprop_getters.register(seq.InSequence)
+def get_bprop_insequence(self):
+    """Generate bprop for InSequence"""
+
+    def bprop(x, y, out, dout):
+        return (zeros_like(x), seq.SequenceZerosLike()(y))
+
+    return bprop
+
+
 @bprop_getters.register("tuple_equal")
 @bprop_getters.register("list_equal")
 def get_bprop_seq_equal(self):
@@ -120,6 +130,28 @@ def get_bprop_lsit_setitem(self):
         d_value = dout[idx]
         d_idx = 0
         return (d_x, zeros_like(d_idx), d_value)
+
+    return bprop
+
+
+@bprop_getters.register(seq.ListAppend)
+def get_bprop_list_append(self):
+    """Generate bprop for ListAppend"""
+
+    def bprop(x, value, out, dout):
+        d_x = seq.ListAppendAndInsertGrad()(dout, -1)
+        return (d_x, zeros_like(value))
+
+    return bprop
+
+
+@bprop_getters.register(seq.ListInsert)
+def get_bprop_list_insert(self):
+    """Generate bprop for ListInsert"""
+
+    def bprop(x, idx, value, out, dout):
+        d_x = seq.ListAppendAndInsertGrad()(dout, idx)
+        return (d_x, zeros_like(idx), zeros_like(value))
 
     return bprop
 

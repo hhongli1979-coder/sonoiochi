@@ -19,7 +19,7 @@
 #include <memory>
 #include <vector>
 #include <string>
-#include "backend/common/optimizer/optimizer.h"
+#include "include/backend/optimizer/optimizer.h"
 #include "plugin/device/ascend/optimizer/ir_fission/dynamic_rnn_grad_fission_v2.h"
 #include "plugin/device/ascend/optimizer/ir_fission/dynamic_gru_v2_grad_fission.h"
 #include "plugin/device/ascend/optimizer/ir_fission/bn_split.h"
@@ -188,6 +188,7 @@
 #include "plugin/device/ascend/optimizer/optimizer_factory.h"
 #include "plugin/device/ascend/hal/common/ascend_utils.h"
 #include "plugin/device/ascend/optimizer/ir_fission/ascend_convert_tuple_input_to_dynamic_input.h"
+#include "plugin/device/ascend/optimizer/format_type/replace_transdata_with_transpose.h"
 
 namespace mindspore {
 namespace opt {
@@ -276,6 +277,7 @@ void AddAscendIRFusionPass(PassManager *ir_fusion_pm) {
   ir_fusion_pm->AddPass(std::make_shared<GatherV2DsFission>());
   ir_fusion_pm->AddPass(std::make_shared<BCEWithLogitsLossFission>());
   ir_fusion_pm->AddPass(std::make_shared<BroadcasttoFission>());
+  ir_fusion_pm->AddPass(std::make_shared<DynamicBroadcastToFission>());
   ir_fusion_pm->AddPass(std::make_shared<ReduceSumFission>());
   ir_fusion_pm->AddPass(std::make_shared<CdistFission>());
   ir_fusion_pm->AddPass(std::make_shared<CdistGradFission>());
@@ -314,6 +316,7 @@ void AscendDataLayout(const std::shared_ptr<session::KernelGraph> &kernel_graph)
   data_layout_pm->AddPass(std::make_shared<CommonSubexpressionElimination>());
   data_layout_pm->AddPass(std::make_shared<RemoveReshapePair>());
   data_layout_pm->AddPass(std::make_shared<EliminateRedundantOp>());
+  data_layout_pm->AddPass(std::make_shared<ReplaceTransDataWithTranspose>());
   if (kernel_graph->has_flag(kFlagPyNativeRunInGraph)) {
     data_layout_pm->AddPass(std::make_shared<EliminateGraphOutputTransdata>());
   }
@@ -477,6 +480,7 @@ void RunOpAscendBackendIRFusionOptimization(const std::shared_ptr<session::Kerne
   ir_fusion_pm->AddPass(std::make_shared<TensorScatterMinFission>());
   ir_fusion_pm->AddPass(std::make_shared<EraseVisitAttr>());
   ir_fusion_pm->AddPass(std::make_shared<BroadcasttoFission>());
+  ir_fusion_pm->AddPass(std::make_shared<DynamicBroadcastToFission>());
   ir_fusion_pm->AddPass(std::make_shared<ReduceSumFission>());
   ir_fusion_pm->AddPass(std::make_shared<CdistFission>());
   ir_fusion_pm->AddPass(std::make_shared<CdistGradFission>());
@@ -518,6 +522,7 @@ void RunOpAscendBackendOptimization(const std::shared_ptr<session::KernelGraph> 
   auto other_pm = std::make_shared<PassManager>("other_pm");
   other_pm->AddPass(std::make_shared<SetFraczGroupAttr>());
   other_pm->AddPass(std::make_shared<PaddUpdateFusion>());
+  other_pm->AddPass(std::make_shared<opt::AICpuLibSelectPass>());
   optimizer->AddPassManager(other_pm);
   (void)optimizer->Optimize(kernel_graph);
   kernel_graph->SetExecOrderByDefault();
@@ -571,6 +576,7 @@ void AscendBackendOptimization(const std::shared_ptr<session::KernelGraph> &kern
   other_pm->AddPass(std::make_shared<SplitOpOptimizer>());
   other_pm->AddPass(std::make_shared<SetFraczGroupAttr>());
   other_pm->AddPass(std::make_shared<PaddUpdateFusion>());
+  other_pm->AddPass(std::make_shared<opt::AICpuLibSelectPass>());
   optimizer->AddPassManager(other_pm);
   (void)optimizer->Optimize(kernel_graph);
   kernel_graph->SetExecOrderByDefault();
@@ -699,7 +705,6 @@ PassManagerPtr GetAscendUnifyMindIRPassManager() {
   unify_mindir_pm->AddPass(std::make_shared<opt::NeighborExchangeV2UnifyMindIR>());
   unify_mindir_pm->AddPass(std::make_shared<opt::NeighborExchangeV2GradUnifyMindIR>());
   unify_mindir_pm->AddPass(std::make_shared<opt::AllToAllUnifyMindIR>());
-  unify_mindir_pm->AddPass(std::make_shared<opt::AICpuLibSelectPass>());
   unify_mindir_pm->AddPass(std::make_shared<opt::QuantDTypeCastAdjust>());
   unify_mindir_pm->AddPass(std::make_shared<opt::FSEDecodeAdjust>());
   return unify_mindir_pm;

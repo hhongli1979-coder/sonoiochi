@@ -48,7 +48,6 @@ bool Im2ColGpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::v
   ksizes_ = kernel_ptr->get_ksizes();
   strides_ = kernel_ptr->get_strides();
   dilations_ = kernel_ptr->get_dilations();
-  padding_mode_ = kernel_ptr->get_pad_mode();
   pads_ = kernel_ptr->get_pads();
 
   auto kernel_attr = GetKernelAttrFromTensors(inputs, outputs);
@@ -83,13 +82,13 @@ bool Im2ColGpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr> &inp
   auto x = GetDeviceAddress<T>(inputs, kIndex0);
   auto y = GetDeviceAddress<T>(outputs, kIndex0);
 
+  const int64_t batches = x_shape_[kIndex0];
   const int64_t x_channel = x_shape_[kIndex1];
   const int64_t x_height = x_shape_[kIndex2];
   const int64_t x_width = x_shape_[kIndex3];
 
-  const int64_t y_channel = y_shape_[kIndex1];
-  const int64_t y_height = y_shape_[kIndex2];
-  const int64_t y_width = y_shape_[kIndex3];
+  const int64_t y_out_plane = y_shape_[kIndex1] * y_shape_[kIndex2];
+  const int64_t total_block = y_shape_[kIndex3];
 
   const int64_t kernel_height = ksizes_.front();
   MS_EXCEPTION_IF_ZERO("kernel_height", kernel_height);
@@ -104,24 +103,25 @@ bool Im2ColGpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr> &inp
   const int64_t dilation_width = dilations_.back();
   MS_EXCEPTION_IF_ZERO("dilation_width", dilation_width);
 
-  // pad distance
-  int64_t pad_height = 0;
-  int64_t pad_width = 0;
-  if (padding_mode_ == "CALCULATED") {
-    if (!pads_.empty() && pads_.size() <= kDim2) {
-      pad_height = pads_.front();
-      pad_width = pads_.back();
-    } else if (!pads_.empty() && pads_.size() == kDim4) {
-      pad_height = pads_[kIndex0];
-      pad_width = pads_[kIndex2];
-    }
-  } else if (padding_mode_ == "SAME") {
-    pad_height = (kernel_height - 1) / kInt64Number2;
-    pad_width = (kernel_width - 1) / kInt64Number2;
-  }  // else VALID no padding
+  int64_t y_height{0}, y_width{0};
+  int64_t pad_height = 0, pad_width = 0;
+  if (!pads_.empty() && (pads_.size() <= kDim2 || pads_.size() == kDim4)) {
+    pad_height = pads_.front();
+    pad_width = pads_.back();
+  } else {
+    MS_EXCEPTION(ValueError) << "For 'Im2Col', the size of pads_ must be 1 or 2, but get " << pads_.size()
+                             << "elements in pads_.";
+  }
+  y_height = (x_height + pad_height + pad_height - (dilation_height * (kernel_height - 1) + 1)) / stride_height + 1;
+  y_width = (x_width + pad_width + pad_width - (dilation_width * (kernel_width - 1) + 1)) / stride_width + 1;
 
-  const int64_t output_size = SizeToLong(SizeOf(y_shape_));
-  CudaIm2Col(output_size, x_channel, x_height, x_width, y_channel, y_height, y_width, kernel_height, kernel_width,
+  if (total_block != y_height * y_width) {
+    MS_EXCEPTION(ValueError) << "For Im2Col, the output shape's last dim must be equal to y_height * y_width"
+                             << "but got total_block = " << total_block << ", [y_height, y_width] = [" << y_height
+                             << ", " << y_width << "].";
+  }
+
+  CudaIm2Col(batches, x_channel, x_height, x_width, y_out_plane, y_height, y_width, kernel_height, kernel_width,
              stride_height, stride_width, dilation_height, dilation_width, pad_height, pad_width, x, y, device_id_,
              reinterpret_cast<cudaStream_t>(stream_ptr));
   CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(cudaGetLastError(), "Im2Col kernel failed.");

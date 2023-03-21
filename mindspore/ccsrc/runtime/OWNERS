@@ -1,6 +1,6 @@
 approvers:
+- limingqi107 #
 - cristoval
-- limingqi107
 - wilfchen
 - jjfeing
 - zhoufeng54
@@ -13,10 +13,7 @@ approvers:
 - hwcaifubi
 
 reviewers:
-- ouwenchang
 - robingrosman
 - yanghaitao1
-- wangyue01
-- wenkai_dist
 - zangqx
 - maning202007

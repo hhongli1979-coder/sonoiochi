@@ -29,7 +29,7 @@ void CheckDictKey(const AbstractBasePtr &key, const std::string &op_name) {
   auto key_value = key->BuildValue();
   MS_EXCEPTION_IF_NULL(key_value);
   if (!(key_value->isa<StringImm>() || key_value->isa<Scalar>() ||
-        (key->isa<abstract::AbstractTensor>() && key_value != kAnyValue) || key->isa<abstract::AbstractTuple>())) {
+        (key->isa<abstract::AbstractTensor>() && key_value != kValueAny) || key->isa<abstract::AbstractTuple>())) {
     MS_LOG(EXCEPTION) << op_name << " evaluator key only supports string, number, constant tensor and tuple, but got "
                       << key->BuildValue()->ToString();
   }
@@ -143,7 +143,7 @@ AbstractBasePtr InferTupleOrListSetItem(const std::string &op_name, const Abstra
     CheckDynamicLengthSequenceSetItem(op_name, queue, target);
     return queue->Clone();
   }
-  if (index_value == kAnyValue) {
+  if (index_value == kValueAny) {
     // If the index is variable and the sequence is constant length, then all of the element within the sequence
     // should have the same type and shape with the target input. The element within the return sequence should
     // be all broadened.
@@ -351,17 +351,24 @@ AbstractBasePtr InferImplMutable(const AnalysisEnginePtr &, const PrimitivePtr &
     }
     variable_len = arg_value->cast<BoolImmPtr>()->value();
   }
+  auto data = args_spec_list[0];
+  MS_EXCEPTION_IF_NULL(data);
   if (!variable_len) {
-    CheckMutableArgAbstract(args_spec_list[0]);
-    return AbstractBroaden(args_spec_list[0]);
+    if (data->isa<abstract::AbstractSequence>() && data->cast<abstract::AbstractSequencePtr>()->dynamic_len()) {
+      MS_LOG(EXCEPTION) << "Can not convert a dynamic length sequence to constant length.";
+    }
+    CheckMutableArgAbstract(data);
+    return AbstractBroaden(data);
   }
-  auto ret = args_spec_list[0]->Clone();
+  auto ret = data->Clone();
   if (!ret->isa<abstract::AbstractSequence>()) {
     MS_EXCEPTION(TypeError) << "For mutable, when the variable_len is True, the first input should be"
                             << " list or tuple, but got: " << ret->ToString();
   }
   auto ret_seq = ret->cast<AbstractSequencePtr>();
-  ret_seq->CheckAndConvertToDynamicLenSequence();
+  if (!ret_seq->dynamic_len()) {
+    ret_seq->CheckAndConvertToDynamicLenSequence();
+  }
   return ret;
 }
 

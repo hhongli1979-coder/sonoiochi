@@ -175,6 +175,7 @@ BuiltInTypeMap &GetMethodMap() {
        {"bincount", std::string("bincount")},                              // bincount
        {"chunk", std::string("chunk")},                                    // chunk
        {"slogdet", std::string("slogdet")},                                // slogdet
+       {"trace", std::string("trace")},                                    // trace
        {"tril", std::string("tril")},                                      // tril
        {"__add__", std::string("add")},                                    // C.add
        {"__sub__", std::string("sub")},                                    // C.sub
@@ -249,7 +250,7 @@ BuiltInTypeMap &GetMethodMap() {
        {"repeat_interleave", std::string("repeat_interleave")},            // repeat_interleave()
        {"copy", std::string("copy")},                                      // copy()
        {"copysign", std::string("copysign")},                              // copysign()
-       {"inplace_update", std::string("inplace_update")},                  // P.InplaceUpdate
+       {"inplace_update", std::string("inplace_update")},                  // P.InplaceUpdateV2
        {"lerp", std::string("lerp")},                                      // lerp()
        {"lcm", std::string("lcm")},                                        // F.lcm()
        {"ldexp", std::string("ldexp")},                                    // F.ldexp()
@@ -423,6 +424,9 @@ BuiltInTypeMap &GetMethodMap() {
        {"divide", std::string("div")},                                     // divide()
        {"equal", std::string("equal")},                                    // equal()
        {"expm1", std::string("expm1")},                                    // expm1()
+       {"eig", std::string("eig")},                                        // eig()
+       {"geqrf", std::string("geqrf")},                                    // geqrf()
+       {"histc", std::string("histc")},                                    // histc()
        {"dim", prim::kPrimRank},                                           // P.Rank()
        {"index_add", std::string("index_add")},                            // index_add()
        {"greater", std::string("greater")},                                // greater()
@@ -467,7 +471,10 @@ BuiltInTypeMap &GetMethodMap() {
        {"frac", std::string("frac")},                                      // frac()
        {"argwhere", std::string("argwhere")},                              // argwhere()
        {"moveaxis", std::string("moveaxis")},                              // moveaxis()
+       {"multinomial", std::string("multinomial")},                        // multinomial()
        {"movedim", std::string("movedim")},                                // movedim()
+       {"nextafter", std::string("nextafter")},                            // nextafter()
+       {"qr", std::string("qr")},                                          // qr()
      }},
     {kObjectTypeRowTensorType,
      {

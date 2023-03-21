@@ -16,14 +16,14 @@
 #include "common/backend_common_test.h"
 #include "common/py_func_graph_fetcher.h"
 #include "plugin/device/ascend/hal/hardware/ascend_session.h"
-#include "backend/common/session/anf_runtime_algorithm.h"
+#include "include/backend/anf_runtime_algorithm.h"
 #include "pipeline/jit/resource.h"
 #include "frontend/operator/ops.h"
 #include "ir/manager.h"
 #include "include/common/debug/anf_ir_dump.h"
 #include "include/common/utils/utils.h"
 #include "kernel/kernel_build_info.h"
-#include "backend/common/optimizer/optimizer.h"
+#include "include/backend/optimizer/optimizer.h"
 #include "plugin/device/ascend/optimizer/enhancer/insert_tensor_move_for_getnext.h"
 
 namespace mindspore {

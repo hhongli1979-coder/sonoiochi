@@ -16,28 +16,19 @@
 
 #include <vector>
 
-#include "extendrt/execution_flow.h"
+#include "src/extendrt/execution_flow.h"
 
-#include "litert/lite_kernel.h"
-#include "litert/kernel_exec_util.h"
-#include "litert/sub_graph_kernel.h"
+#include "src/extendrt/tensor.h"
+#include "src/litert/kernel_exec_util.h"
+#include "src/litert/sub_graph_kernel.h"
 
 namespace mindspore::infer {
 ExecutionFlow::~ExecutionFlow() {
-  for (auto tensor : inputs_) {
-    if (tensor != nullptr) {
-      delete tensor;
-    }
-  }
-  for (auto tensor : outputs_) {
-    if (tensor != nullptr) {
-      delete tensor;
-    }
+  for (auto tensor : tensors_) {
+    delete tensor;
   }
   for (auto kernel : kernels_) {
-    if (kernel != nullptr) {
-      delete kernel;
-    }
+    delete kernel;
   }
 }
 
@@ -62,5 +53,25 @@ abstract::Kernel *ExecutionFlow::ConstructFusionKernel() {
   }
   sub_graph_kernel->set_context(context_.get());
   return sub_graph_kernel;
+}
+
+std::string ExecutionFlow::Dump() const {
+  std::ostringstream oss;
+  oss << "inputs: [" << std::endl;
+  for (const auto &input : inputs_) {
+    oss << input->ToString() << std::endl;
+  }
+  oss << "]" << std::endl;
+  oss << "outputs: [" << std::endl;
+  for (const auto &output : outputs_) {
+    oss << output->ToString() << std::endl;
+  }
+  oss << "]" << std::endl;
+  oss << "kernels: [" << std::endl;
+  for (const auto &kernel : kernels_) {
+    oss << kernel->ToString() << std::endl << std::endl;
+  }
+  oss << "]" << std::endl;
+  return oss.str();
 }
 }  // namespace mindspore::infer

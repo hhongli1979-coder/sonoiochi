@@ -64,13 +64,13 @@ void PrintNodeOutputType(std::ostringstream &dumpbuf, const AnfNodePtr &nd) {
   TypePtr type = dyn_cast<Type>(nd->Type());
   if ((shape != nullptr) && (type != nullptr)) {
     dumpbuf << "<" << type << ", " << shape->ToString();
-    if (tensor_value != nullptr && tensor_value != kAnyValue) {
+    if (tensor_value != nullptr && tensor_value != kValueAny) {
       dumpbuf << ", value=...";
     }
     dumpbuf << ">";
   } else if (type != nullptr) {
     dumpbuf << "<" << type;
-    if (tensor_value != nullptr && tensor_value != kAnyValue) {
+    if (tensor_value != nullptr && tensor_value != kValueAny) {
       dumpbuf << ", value=...";
     }
     dumpbuf << ">";
@@ -463,7 +463,8 @@ void DumpIR(const std::string &filename, const FuncGraphPtr &graph, bool dump_fu
 }  // namespace dumpir
 
 void GraphKernelPassManagerLite::DumpPassIR(const FuncGraphPtr &func_graph, const std::string &pass_fullname) const {
-  if (dump_ir_) {
+  static bool dumpir = (common::GetEnv("MS_DEV_DUMP_GRAPH_KERNEL_IR") == "on");
+  if (dumpir) {
     std::string filename = "verbose_ir_files/" + pass_fullname + ".ir";
     dumpir::DumpIR(filename, func_graph, true);
   }

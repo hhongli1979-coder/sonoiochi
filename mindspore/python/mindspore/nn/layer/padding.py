@@ -460,7 +460,7 @@ class ReflectionPad2d(_ReflectionPadNd):
             If padding is a tuple: uses :math:`(pad\_left, pad\_right, pad\_up, pad\_down)` to pad.
 
     Inputs:
-        - **x** (Tensor) - 3D or 4D, shape: :math:`(C, H_{in}, W_{out})` or :math:`(N, C, H_{out}, W_{out})`.
+        - **x** (Tensor) - 3D or 4D, shape: :math:`(C, H_{in}, W_{in})` or :math:`(N, C, H_{in}, W_{in})`.
 
     Outputs:
         Tensor, after padding. Shape: :math:`(C, H_{out}, W_{out})` or :math:`(N, C, H_{out}, W_{out})`,
@@ -513,11 +513,11 @@ class ReflectionPad3d(_ReflectionPadNd):
     Args:
         padding (union[int, tuple]): The padding size to pad the input tensor.
             If padding is an integer: all directions will be padded with the same size.
-            If padding is a tuple: uses :math:`(pad\_left, pad\_right, pad\_up, pad\_down,
-            pad\_front, pad\_back)` to pad.
+            If padding is a tuple: uses :math:`(pad\_left, pad\_right, pad\_up, pad\_down, pad\_front, pad\_back)`
+            to pad.
 
     Inputs:
-        - **x** (Tensor) - 4D Tensor, shape: :math:`(N, D_{in}, H_{in}, W_{out})`.
+        - **x** (Tensor) - 4D Tensor, shape: :math:`(N, D_{in}, H_{in}, W_{in})`.
 
     Outputs:
         Tensor, after padding. Shape: :math:`(N, D_{out}, H_{out}, W_{out})`,
@@ -638,7 +638,6 @@ class _ReplicationPadNd(Cell):
         self.padding = padding
         self.padv3 = nn_ops.PadV3(mode="edge")
 
-
     @staticmethod
     @constexpr
     def _need_expend_dim(x):
@@ -648,10 +647,10 @@ class _ReplicationPadNd(Cell):
         need_expend_dims = self._need_expend_dim(x)
         if need_expend_dims:
             x = x.expand_dims(0)
-            x = self.padv3(x, self.padding)
+            x = self.padv3(x, self.padding, None)
             x = x.squeeze(0)
         else:
-            x = self.padv3(x, self.padding)
+            x = self.padv3(x, self.padding, None)
         return x
 
 
@@ -689,17 +688,17 @@ class ReplicationPad1d(_ReplicationPadNd):
         >>> pad1d = ReplicationPad1d(2)
         >>> input = Tensor(np.arange(0, 8).reshape(1, 2, 4), mindspore.float32)
         >>> print(input)
-        [[[0., 1., 2., 3.],
-          [4., 5., 6., 7.]]]
+        [[[0. 1. 2. 3.]
+          [4. 5. 6. 7.]]]
         >>> out = pad1d(input)
         >>> print(out)
-        [[[0., 0., 0., 1., 2., 3., 3., 3.],
-          [4., 4., 4., 5., 6., 7., 7., 7.]]]
+        [[[0. 0. 0. 1. 2. 3. 3. 3.]
+          [4. 4. 4. 5. 6. 7. 7. 7.]]]
         >>> pad1d = ReplicationPad1d((3, 1))
         >>> out = pad1d(input)
         >>> print(out)
-        [[[0., 0., 0., 0., 1., 2., 3., 3.],
-          [4., 4., 4., 4., 5., 6., 7., 7.]]]
+        [[[0. 0. 0. 0. 1. 2. 3. 3.]
+          [4. 4. 4. 4. 5. 6. 7. 7.]]]
     """
 
     def __init__(self, padding):
@@ -724,7 +723,7 @@ class ReplicationPad2d(_ReplicationPadNd):
             - If `padding` is a tuple, uses :math:`(pad_{left}, pad_{right}, pad_{up}, pad_{down})` to pad.
 
     Inputs:
-        - **x** (Tensor) - 3D or 4D, shape: :math:`(C, H_{in}, W_{out})` or :math:`(N, C, H_{out}, W_{out})`.
+        - **x** (Tensor) - 3D or 4D, shape: :math:`(C, H_{in}, W_{in})` or :math:`(N, C, H_{in}, W_{in})`.
 
     Outputs:
         Tensor, after padding. Shape: :math:`(C, H_{out}, W_{out})` or :math:`(N, C, H_{out}, W_{out})`,
@@ -747,26 +746,26 @@ class ReplicationPad2d(_ReplicationPadNd):
         >>> pad2d = ReplicationPad2d(2)
         >>> input = Tensor(np.arange(0, 9).reshape(1, 1, 3, 3), mindspore.float32)
         >>> print(input)
-        [[[[0., 1., 2.],
-           [3., 4., 5.],
-           [6., 7., 8.]]]]
+        [[[[0. 1. 2.]
+           [3. 4. 5.]
+           [6. 7. 8.]]]]
         >>> out = pad2d(input)
         >>> print(out)
-        [[[[0., 0., 0., 1., 2., 2., 2.],
-           [0., 0., 0., 1., 2., 2., 2.],
-           [0., 0., 0., 1., 2., 2., 2.],
-           [3., 3., 3., 4., 5., 5., 5.],
-           [6., 6., 6., 7., 8., 8., 8.],
-           [6., 6., 6., 7., 8., 8., 8.],
-           [6., 6., 6., 7., 8., 8., 8.]]]]
+        [[[[0. 0. 0. 1. 2. 2. 2.]
+           [0. 0. 0. 1. 2. 2. 2.]
+           [0. 0. 0. 1. 2. 2. 2.]
+           [3. 3. 3. 4. 5. 5. 5.]
+           [6. 6. 6. 7. 8. 8. 8.]
+           [6. 6. 6. 7. 8. 8. 8.]
+           [6. 6. 6. 7. 8. 8. 8.]]]]
         >>> pad2d = ReplicationPad2d((1, 1, 2, 0))
         >>> out = pad2d(input)
         >>> print(out)
-        [[[[0., 0., 1., 2., 2.],
-           [0., 0., 1., 2., 2.],
-           [0., 0., 1., 2., 2.],
-           [3., 3., 4., 5., 5.],
-           [6., 6., 7., 8., 8.]]]])
+        [[[[0. 0. 1. 2. 2.]
+           [0. 0. 1. 2. 2.]
+           [0. 0. 1. 2. 2.]
+           [3. 3. 4. 5. 5.]
+           [6. 6. 7. 8. 8.]]]]
     """
 
     def __init__(self, padding):
@@ -820,21 +819,21 @@ class ReplicationPad3d(_ReplicationPadNd):
         >>> input = Tensor(np.arange(0, 9).reshape(1, 1, 1, 3, 3), mindspore.float32)
         >>> out = pad3d(input)
         >>> print(out)
-        [[[[[0., 0., 1., 2., 2.],
-             [0., 0., 1., 2., 2.],
-             [3., 3., 4., 5., 5.],
-             [6., 6., 7., 8., 8.],
-             [6., 6., 7., 8., 8.]],
-            [[0., 0., 1., 2., 2.],
-             [0., 0., 1., 2., 2.],
-             [3., 3., 4., 5., 5.],
-             [6., 6., 7., 8., 8.],
-             [6., 6., 7., 8., 8.]],
-            [[0., 0., 1., 2., 2.],
-             [0., 0., 1., 2., 2.],
-             [3., 3., 4., 5., 5.],
-             [6., 6., 7., 8., 8.],
-             [6., 6., 7., 8., 8.]]]]]
+        [[[[[0. 0. 1. 2. 2.]
+            [0. 0. 1. 2. 2.]
+            [3. 3. 4. 5. 5.]
+            [6. 6. 7. 8. 8.]
+            [6. 6. 7. 8. 8.]]
+           [[0. 0. 1. 2. 2.]
+            [0. 0. 1. 2. 2.]
+            [3. 3. 4. 5. 5.]
+            [6. 6. 7. 8. 8.]
+            [6. 6. 7. 8. 8.]]
+           [[0. 0. 1. 2. 2.]
+            [0. 0. 1. 2. 2.]
+            [3. 3. 4. 5. 5.]
+            [6. 6. 7. 8. 8.]
+            [6. 6. 7. 8. 8.]]]]]
     """
 
     def __init__(self, padding):

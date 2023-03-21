@@ -13,8 +13,8 @@
 # limitations under the License.
 # ============================================================================
 """Operations for sequence"""
-
 from mindspore.ops.primitive import Primitive, prim_attr_register
+from mindspore._checkparam import Validator as validator
 
 
 class ListAppend(Primitive):
@@ -46,6 +46,63 @@ class ListAppend(Primitive):
         self.init_prim_io_names(inputs=['input_data', 'target'], outputs=['output_data'])
 
 
+class ListInsert(Primitive):
+    r"""
+    Insert element to the index of list.
+
+    .. note::
+        This operation is used for dynamic length list and this it is only for internal used.
+        This primitive only have 'CPU' implementation, for other platform, it runs using heterogeneous.
+
+    Inputs:
+        - **input_data** (List) - The list for target to append. Must be dynamic length sequence
+        - **index** (Int) - The list for index to insert.
+        - **target** (Any Object) - The target element to be inserted. The shape and type of target must be the same as
+          as the element within 'input_data'.
+
+    Outputs:
+        Dynamic length list after insert.
+
+    Raises:
+        TypeError: The 'input_data' is not dynamic length list.
+        ValueError: The shape or type of 'target' is not the same as the element within 'input_data'.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+    """
+    @prim_attr_register
+    def __init__(self):
+        """Initialize ListInsert"""
+        self.init_prim_io_names(inputs=['input_data', 'index', 'target'], outputs=['output_data'])
+
+
+class ListAppendAndInsertGrad(Primitive):
+    r"""
+    Pop the end of element from list.
+
+    .. note::
+        This operation is used for dynamic length list and this it is only for internal used.
+        This primitive only have 'CPU' implementation, for other platform, it runs using heterogeneous.
+
+    Inputs:
+        - **input_data** (List) - The list for target to pop. Must be dynamic length sequence
+        - **index** (Int) - The list for index to pop.
+
+    Outputs:
+        Dynamic length list after pop and the pop value.
+
+    Raises:
+        TypeError: The 'input_data' is not dynamic length list.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+    """
+    @prim_attr_register
+    def __init__(self):
+        """Initialize ListAppendAndInsertGrad"""
+        self.init_prim_io_names(inputs=['input_data', 'index'], outputs=['output_data'])
+
+
 class SequenceSlice(Primitive):
     r"""
     Sequence slice operation.
@@ -75,6 +132,33 @@ class SequenceSlice(Primitive):
     def __init__(self):
         """Initialize SequenceSlice"""
         self.init_prim_io_names(inputs=['seq', 'start', 'stop', 'step'], outputs=['output_data'])
+
+
+class InSequence(Primitive):
+    r"""
+    element in sequence.
+
+    .. note::
+        This operation is used for dynamic length list and this it is only for internal used.
+        This primitive only have 'CPU' implementation, for other platform, it runs using heterogeneous.
+
+    Inputs:
+        - **element** (Any Object) - The element can be a tensor or scalar
+        - **input_data** (Sequence) - The sequence. Must be dynamic length sequence
+
+    Outputs:
+        element in sequence, True or False.
+
+    Raises:
+        TypeError: The 'input_data' is not dynamic length list.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+    """
+    @prim_attr_register
+    def __init__(self):
+        """Initialize ListAppend"""
+        self.init_prim_io_names(inputs=['element', 'input_data'], outputs=['output_data'])
 
 
 class SequenceSliceSetItem(Primitive):
@@ -620,6 +704,35 @@ class SequenceAddN(Primitive):
     def __init__(self):
         """Initialize SequenceAddN"""
         self.init_prim_io_names(inputs=["inputs"], outputs=["sum"])
+
+
+class SequenceConcat(Primitive):
+    r"""
+    Support sequence Concat operation.
+
+    .. note::
+        This is only for internal used.
+
+    Args:
+        axis (Int): The axis to be concat.
+
+    Inputs:
+        - **sequence** (Union[List, Tuple]) - A sequence of Tensor objects with same shape and type..
+
+    Outputs:
+        The concat of all input.
+
+    Raises:
+        TypeError: The 'sequence' is not list or tuple.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+    """
+    @prim_attr_register
+    def __init__(self, axis=0):
+        """Initialize SequenceConcat"""
+        self.axis = axis
+        validator.check_value_type("axis", axis, [int], self.name)
 
 
 class tuple_greater_than(Primitive):

@@ -27,7 +27,7 @@
 #include <tuple>
 #include <cmath>
 #include "nlohmann/json.hpp"
-#include "backend/common/session/anf_runtime_algorithm.h"
+#include "include/backend/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 #include "include/common/utils/convert_utils.h"
 #include "utils/file_utils.h"
@@ -228,7 +228,7 @@ std::string GetCompilerCachePath() { return Common::GetUserDefineCachePath(); }
 void KernelMeta::Initialize() {
   auto config_path = GetCompilerCachePath();
   kernel_meta_path_ = config_path + std::string(kAkgKernelMeta);
-  FileUtils::CreateNotExistDirs(kernel_meta_path_);
+  FileUtils::CreateNotExistDirs(kernel_meta_path_, true);
   initialized_ = true;
 }
 
@@ -582,7 +582,7 @@ bool ParseMetadata(const CNodePtr &kernel_node, const std::shared_ptr<const OpIn
 
 void SaveJsonInfo(const std::string &json_name, const std::string &info, const std::string &base_path) {
   std::string path = base_path + json_name + kInfoSuffix;
-  auto realpath = Common::CreatePrefixPath(path);
+  auto realpath = Common::CreatePrefixPath(path, true);
   if (!realpath.has_value()) {
     MS_LOG(ERROR) << "Get real path failed, path=" << path;
     return;
@@ -1507,38 +1507,37 @@ void UnfoldKernelBuildInfo(const CNodePtr &kernel_node) {
                      kernel_node);
 }
 
-std::tuple<ValuePtr, int64_t, bool> CalOutputTupleSize(const AnfNodePtr &node) {
+int64_t CalOutputTupleSize(const AnfNodePtr &node) {
   bool is_bprop_cut = common::AnfAlgo::CheckPrimitiveType(node, prim::kPrimBpropCut);
   bool skip = (is_bprop_cut && node->abstract()->isa<abstract::AbstractSparseTensor>());
-  if (skip) {
-    return std::make_tuple(MakeValue<int64_t>(-1), -1, false);
+  if (skip || !common::AnfAlgo::IsTupleOutput(node)) {
+    return -1;
   }
   const auto &real_node = common::AnfAlgo::VisitKernelWithReturnType(node, 0, false, {prim::kPrimTupleGetItem}).first;
   auto build_info = AnfAlgo::GetSelectKernelBuildInfo(real_node);
   if (build_info != nullptr) {
     auto output_object = AnfAlgo::GetOutputKernelObjectType(real_node, 0);
     if (output_object != kernel::KernelObjectType::TUPLE_UNFOLD) {
-      return std::make_tuple(MakeValue<int64_t>(-1), 1, false);
+      return -1;
     }
   }
   auto output_size = AnfAlgo::GetOutputElementNum(node);
   if (node->isa<CNode>() && common::AnfAlgo::CheckPrimitiveType(node, prim::kPrimMakeTuple)) {
-    std::vector<ValuePtr> dyn_input_size;
+    output_size = 0;
     auto make_tuple = node->cast<CNodePtr>();
     size_t tuple_input_num = common::AnfAlgo::GetInputTensorNum(make_tuple);
-    int64_t input_dyn_size = 0;
     for (size_t j = 0; j < tuple_input_num; ++j) {
+      // using for graph kernel
       auto dyn_input_node = common::AnfAlgo::GetInputNode(make_tuple, j);
-      auto [tuple_structual, input_size, is_dyn_input] = CalOutputTupleSize(dyn_input_node);
-      input_dyn_size += input_size;
-      (void)dyn_input_size.emplace_back(tuple_structual);
-      MS_LOG(DEBUG) << "Tuple structural:" << tuple_structual->ToString() << ", input size:" << input_size
-                    << ", is dyn size:" << is_dyn_input;
+      // Handle tuple nested scenes.
+      if (dyn_input_node->isa<CNode>() && common::AnfAlgo::CheckPrimitiveType(dyn_input_node, prim::kPrimMakeTuple)) {
+        output_size += CalOutputTupleSize(dyn_input_node);
+      } else {
+        output_size++;
+      }
     }
-    return std::make_tuple(std::make_shared<ValueTuple>(dyn_input_size), input_dyn_size, true);
   }
-  output_size = output_size == 0 ? 1 : output_size;
-  return std::make_tuple(MakeValue<int64_t>(-1), SizeToLong(output_size), true);
+  return output_size == 0 ? -1 : output_size;
 }
 
 void SetDynamicInputSizeAttr(const CNodePtr &cnode) {
@@ -1547,28 +1546,19 @@ void SetDynamicInputSizeAttr(const CNodePtr &cnode) {
       common::AnfAlgo::CheckPrimitiveType(cnode, prim::kPrimPartial)) {
     return;
   }
-  std::vector<ValuePtr> tuple_placeholder;  // Record Tuple Structural of the node input
-  std::vector<int64_t> dyn_input_size;
+  std::vector<int64_t> dyn_input_sizes;
   auto input_obj_types = AnfAlgo::GetInputKernelObjectTypes(cnode);
   size_t input_num = common::AnfAlgo::GetInputTensorNum(cnode);
-  bool is_dyn_input = false;
   for (size_t i = 0; i < input_num; ++i) {
-    auto input_node = common::AnfAlgo::GetInputNode(cnode, i);
     if (i < input_obj_types.size() && input_obj_types[i] == kernel::KernelObjectType::TUPLE_UNFOLD) {
-      auto [input_structural, input_size, dyn_input] = CalOutputTupleSize(input_node);
-      is_dyn_input |= dyn_input;
-      tuple_placeholder.push_back(input_structural);
-      (void)dyn_input_size.emplace_back(input_size);
+      auto input_node = common::AnfAlgo::GetInputNode(cnode, i);
+      dyn_input_sizes.push_back(CalOutputTupleSize(input_node));
     } else {
-      tuple_placeholder.push_back(MakeValue<int64_t>(-1));
-      (void)dyn_input_size.emplace_back(-1);
+      dyn_input_sizes.push_back(-1);
     }
   }
-  if (is_dyn_input) {
-    auto dyn_input_attr = std::make_shared<ValueTuple>(tuple_placeholder);
-    auto prim = GetCNodePrimitive(cnode);
-    prim->set_attr(kAttrTupleInputStructural, dyn_input_attr);
-    prim->set_attr(kAttrDynInputSizes, MakeValue(dyn_input_size));
+  if (std::any_of(dyn_input_sizes.begin(), dyn_input_sizes.end(), [](int64_t s) { return s >= 0; })) {
+    common::AnfAlgo::SetNodeAttr(kAttrDynInputSizes, MakeValue(dyn_input_sizes), cnode);
   }
 }
 
@@ -1761,6 +1751,11 @@ std::pair<bool, size_t> MatchKernelAttrStrict(const KernelAttr &kernel_attr,
                                               const std::vector<KernelAttr> &kernel_attr_list) {
   auto input_num = kernel_attr.GetInputSize();
   auto output_num = kernel_attr.GetOutputSize();
+  auto AttrMatched = [](const DataType &attr, const DataType &compared_attr) {
+    return (attr.dtype != compared_attr.dtype && attr.dtype != kTypeUnknown) ||
+           (!AnfAlgo::IsEquivalentFormat(attr.format, compared_attr.format)) ||
+           (attr.object_type != compared_attr.object_type && attr.object_type != kTypeUnknown);
+  };
   for (size_t index = 0; index < kernel_attr_list.size(); ++index) {
     const auto &cur_kernel_attr = kernel_attr_list[index];
     // Attr skip indicates that any attr is supported.
@@ -1780,9 +1775,7 @@ std::pair<bool, size_t> MatchKernelAttrStrict(const KernelAttr &kernel_attr,
       MS_EXCEPTION_IF_CHECK_FAIL((kernel_attr.GetInputSize() > i), "The input num is out of range.");
       auto &input_attr = kernel_attr.GetInputAttr(i);
       auto &cur_input_attr = cur_kernel_attr.GetInputAttr(i);
-      if ((input_attr.dtype != cur_input_attr.dtype) ||
-          (!AnfAlgo::IsEquivalentFormat(input_attr.format, cur_input_attr.format)) ||
-          (input_attr.object_type != cur_input_attr.object_type && input_attr.object_type != kTypeUnknown)) {
+      if (AttrMatched(input_attr, cur_input_attr)) {
         mis_match = true;
         break;
       }
@@ -1797,9 +1790,7 @@ std::pair<bool, size_t> MatchKernelAttrStrict(const KernelAttr &kernel_attr,
       MS_EXCEPTION_IF_CHECK_FAIL((kernel_attr.GetOutputSize() > i), "The output num is out of range.");
       auto &output_attr = kernel_attr.GetOutputAttr(i);
       auto &cur_output_attr = cur_kernel_attr.GetOutputAttr(i);
-      if ((output_attr.dtype != cur_output_attr.dtype) ||
-          (!AnfAlgo::IsEquivalentFormat(output_attr.format, cur_output_attr.format)) ||
-          (output_attr.object_type != cur_output_attr.object_type && output_attr.object_type != kTypeUnknown)) {
+      if (AttrMatched(output_attr, cur_output_attr)) {
         mis_match = true;
         break;
       }

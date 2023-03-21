@@ -659,6 +659,56 @@ FuncGraphPtr PyExecuteGradient::GenerateFuncGraph(const AbstractBasePtrList &arg
   return fg;
 }
 
+FuncGraphPtr MutableGradient::GenerateFuncGraph(const AbstractBasePtrList &args_spec_list) {
+  constexpr size_t min_input_size = 1;
+  constexpr size_t max_input_size = 2;
+  int64_t input_size = SizeToLong(args_spec_list.size());
+  if (input_size != min_input_size && input_size != max_input_size) {
+    MS_LOG(EXCEPTION) << "The number of input to mutable must be " << min_input_size << " or " << max_input_size
+                      << ", but got: " << input_size;
+  }
+  std::ostringstream ss;
+  // ▶mutable_
+  ss << "\u25B8mutable_" << input_size;
+  FuncGraphPtr fg = std::make_shared<FuncGraph>();
+  fg->debug_info()->set_name(ss.str());
+
+  std::vector<AnfNodePtr> params;
+  params.push_back(NewValueNode(prim::kPrimMutable));
+  for (int64_t i = 0; i < input_size; ++i) {
+    params.push_back(fg->add_parameter());
+  }
+
+  // Make fprop first result, mutable's forward result.
+  AnfNodePtr out = fg->NewCNodeInOrder(params);
+
+  // Make fprop second result, mutable's backward function.
+  FuncGraphPtr bprop = std::make_shared<FuncGraph>();
+
+  ss.str(std::string());
+  ss.clear();
+  // ◀mutable_
+  ss << "\u25C2mutable_" << input_size;
+  bprop->debug_info()->set_name(ss.str());
+  AnfNodePtr dout = bprop->add_parameter();
+
+  std::vector<AnfNodePtr> grads;
+  grads.push_back(NewValueNode(prim::kPrimMakeTuple));
+  grads.push_back(NewEnviron(bprop));
+  grads.push_back(dout);
+  if (input_size == max_input_size) {
+    grads.push_back(bprop->NewCNodeInOrder({NewValueNode(prim::GetPythonOps("zeros_like")), params[2]}));
+  }
+
+  bprop->set_flag(FUNC_GRAPH_FLAG_CORE, true);
+  bprop->set_output(bprop->NewCNodeInOrder(grads));
+
+  fg->set_flag(FUNC_GRAPH_FLAG_CORE, true);
+  fg->set_output(fg->NewCNodeInOrder({NewValueNode(prim::kPrimMakeTuple), out, NewValueNode(bprop)}));
+  (void)fg->transforms().emplace("primal", FuncGraphTransform(prim::kPrimMutable));
+  return fg;
+}
+
 namespace {
 bool IsTupleAllTensor(const AbstractTuplePtr &tuple_arg) {
   MS_EXCEPTION_IF_NULL(tuple_arg);
@@ -684,7 +734,7 @@ bool EnableGradForScalar(const AbstractBasePtr &abs) {
 bool CanGradArgument(const AbstractTuplePtr &tuple_arg, size_t pos) {
   MS_EXCEPTION_IF_NULL(tuple_arg);
   return tuple_arg->size() > pos && (*tuple_arg)[pos] != nullptr &&
-         ((*tuple_arg)[pos]->BuildValue() == kAnyValue || EnableGradForScalar((*tuple_arg)[pos]));
+         ((*tuple_arg)[pos]->BuildValue() == kValueAny || EnableGradForScalar((*tuple_arg)[pos]));
 }
 
 void GenerateFuncGraphByPosition(const FuncGraphPtr &fg, const AbstractTuplePtr &tuple_arg, const AbstractTuplePtr &pos,
@@ -1119,9 +1169,10 @@ FuncGraphPtr GradOperation::GenerateFuncGraph(const AbstractBasePtrList &args_sp
 
   constexpr size_t fn_index = 0;
   auto fn_abs = args_spec_list[fn_index];
-  constexpr size_t weight_index = 2;
-  if (return_ids_ && args_spec_list.size() >= weight_index) {
-    weight_value_ = args_spec_list[1];
+  constexpr size_t len_with_weight = 2;
+  constexpr size_t weights_index = 1;
+  if (return_ids_ && args_spec_list.size() >= len_with_weight) {
+    weight_value_ = args_spec_list[weights_index];
   }
   MS_EXCEPTION_IF_NULL(fn_abs);
   AbstractFunctionPtr fn = dyn_cast<AbstractFunction>(fn_abs);
@@ -1182,21 +1233,29 @@ FuncGraphPtr GradOperation::GenerateFuncGraph(const AbstractBasePtrList &args_sp
   grad_fg->debug_info()->set_name(ss.str());
   ParameterPtr param_graph = grad_fg->add_parameter();
 
-  bool is_weights_none = false;
+  bool is_weights_empty_or_none = false;
   AnfNodePtr weights = nullptr;
   AnfNodePtr position = nullptr;
+  if (args_spec_list.size() > weights_index) {
+    auto weights_abs = args_spec_list[weights_index];
+    MS_EXCEPTION_IF_NULL(weights_abs);
+    if (weights_abs->isa<AbstractSequence>()) {
+      if (weights_abs->cast<AbstractSequencePtr>()->empty()) {
+        is_weights_empty_or_none = true;
+      }
+    }
+  }
   if (get_by_position_) {
     weights = grad_fg->add_parameter();
     position = grad_fg->add_parameter();
   } else if (get_by_list_) {
     weights = grad_fg->add_parameter();
     // Check if weights is None.
-    constexpr size_t weights_index = 1;
-    if (args_spec_list.size() > weights_index) {
+    if (!is_weights_empty_or_none && args_spec_list.size() > weights_index) {
       auto weights_abs = args_spec_list[weights_index];
       MS_EXCEPTION_IF_NULL(weights_abs);
       if (weights_abs->isa<AbstractNone>()) {
-        is_weights_none = true;
+        is_weights_empty_or_none = true;
       }
     }
   }
@@ -1210,7 +1269,7 @@ FuncGraphPtr GradOperation::GenerateFuncGraph(const AbstractBasePtrList &args_sp
   {
     TraceGuard guard(std::make_shared<TraceGradOperation>(forward_graph->debug_info()));
     k_child = GetGrad(j, weights, position, forward_graph->parameters(),
-                      forward_graph->has_flag("enable_tuple_grad_first"), is_weights_none);
+                      forward_graph->has_flag("enable_tuple_grad_first"), is_weights_empty_or_none);
   }
   grad_fg->set_output(NewValueNode(k_child));
 

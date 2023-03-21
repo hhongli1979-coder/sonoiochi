@@ -20,12 +20,12 @@
 #include <memory>
 #include <vector>
 #include <string>
-#include "backend/common/optimizer/optimizer.h"
-#include "backend/common/optimizer/pattern_engine.h"
+#include "include/backend/optimizer/optimizer.h"
+#include "include/backend/optimizer/pattern_engine.h"
 
 // This pass will split `ClipByNorm` op to smaller ops, such as `square`, `sqrt`, `reducesum` to achieve same function
 namespace mindspore::opt {
-class BACKEND_EXPORT AscendClipByNormFission : public PatternProcessPass {
+class AscendClipByNormFission : public PatternProcessPass {
  public:
   explicit AscendClipByNormFission(bool multigraph = true)
       : PatternProcessPass("ascend_clip_by_norm_fission", multigraph) {}

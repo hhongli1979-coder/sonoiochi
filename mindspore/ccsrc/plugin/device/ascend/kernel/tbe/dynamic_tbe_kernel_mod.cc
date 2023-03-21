@@ -21,10 +21,10 @@
 #include <utility>
 #include "acl/acl_rt.h"
 #include "utils/ms_context.h"
-#include "backend/common/session/anf_runtime_algorithm.h"
+#include "include/backend/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 #include "runtime/device/kernel_runtime.h"
-#include "backend/common/optimizer/helper.h"
+#include "include/backend/optimizer/helper.h"
 #include "framework/common/debug/log.h"
 #include "utils/log_adapter.h"
 #include "utils/convert_utils_base.h"
@@ -287,6 +287,13 @@ bool DynamicTbeKernelMod::Launch(const std::vector<AddressPtr> &inputs, const st
 
   if (!tiling_data_.empty() && tiling_data_ptr_ != nullptr) {
     runtimeargs.push_back(tiling_data_ptr_);
+  }
+
+  AddressPtr overflow_address_ptr = GetOverflowAddress();
+  if (overflow_address_ptr != nullptr) {
+    runtimeargs.emplace_back(overflow_address_ptr->addr);
+    MS_LOG(DEBUG) << "Assign overflow memory for node " << node->fullname_with_scope() << ", addr is "
+                  << overflow_address_ptr->addr;
   }
 
   rtL2Ctrl_t *l2ctrl = nullptr;

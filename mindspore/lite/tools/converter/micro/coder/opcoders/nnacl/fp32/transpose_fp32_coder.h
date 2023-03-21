@@ -21,7 +21,7 @@
 #include "coder/opcoders/op_coder.h"
 #include "nnacl/transpose.h"
 namespace mindspore::lite::micro::nnacl {
-class TransposeFp32Coder final : public OperatorCoder {
+class TransposeFp32Coder : public OperatorCoder {
  public:
   TransposeFp32Coder(const std::vector<Tensor *> &in_tensors, const std::vector<Tensor *> &out_tensors,
                      const LiteGraph::Node *node, size_t node_index, Target target)
@@ -41,7 +41,6 @@ class TransposeFp32Coder final : public OperatorCoder {
   void GetNHNCTransposeFunc();
 
   TransposeParameter *param_{nullptr};
-  int *out_shape_{nullptr};
   std::string NHNCTransposeFunc_;
   int nhnc_param_[3];
   int dims_{0};

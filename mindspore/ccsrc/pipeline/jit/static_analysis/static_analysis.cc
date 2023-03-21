@@ -44,7 +44,9 @@ std::atomic<size_t> function_call_depth;
 std::atomic<size_t> stack_frame_depth;
 
 void ResetFunctionCallDepth() { function_call_depth = 0; }
+
 void IncreaseFunctionCallDepth() { ++function_call_depth; }
+
 void DecreaseFunctionCallDepth() {
   if (function_call_depth == 0) {
     MS_LOG(EXCEPTION) << "Current function call depth is already 0, can not decrease it.";
@@ -55,14 +57,233 @@ void DecreaseFunctionCallDepth() {
 size_t FunctionCallDepth() { return function_call_depth; }
 
 void ResetStackFrameDepth() { stack_frame_depth = 0; }
+
 void IncreaseStackFrameDepth() { ++stack_frame_depth; }
+
 void DecreaseStackFrameDepth() {
   if (stack_frame_depth == 0) {
     MS_LOG(EXCEPTION) << "Current stack frame depth is already 0, can not decrease it.";
   }
   stack_frame_depth--;
 }
+
 size_t StackFrameDepth() { return stack_frame_depth; }
+
+namespace {
+void ExecEvaluator(EvaluatorPtr eval, AnalysisEnginePtr engine, ConfigPtrList args_conf_list, AnfNodeConfigPtr out_conf,
+                   std::string thread_id, AsyncAbstractPtr async_result_branch, AsyncAbstractPtr async_result_main,
+                   AsyncInferTaskPtr async_task, trace::TraceGraphEvalStack graph_evals,
+                   trace::TraceCNodeEvalStack trace_c_node_evals) {
+  AnalysisSchedule::set_thread_id(thread_id);
+  // Restore trace stack for dump stack when there is exception.
+  trace::TraceEvalCNodeStackPrepare(trace_c_node_evals);
+  trace_c_node_evals.clear();
+  trace::TraceGraphEvalStackPrepare(graph_evals);
+  graph_evals.clear();
+
+  try {
+    // Wait for Signal to run
+    MS_LOG(DEBUG) << async_task.get() << "  " << eval->ToString() << " waiting.";
+    (void)async_task->GetResult();
+    MS_LOG(DEBUG) << async_task.get() << "  " << eval->ToString() << " running.";
+
+    // Acquire GIL for eval to callback python.
+    EvalResultPtr result;
+    {
+      MS_LOG(DEBUG) << eval->ToString() << "_" << AnalysisSchedule::thread_id() << " begin.";
+      py::gil_scoped_acquire py_guard;
+      result = eval->Run(engine, args_conf_list, out_conf);
+    }
+    MS_LOG(DEBUG) << eval->ToString() << "_" << AnalysisSchedule::thread_id() << " end.";
+    MS_EXCEPTION_IF_NULL(result);
+    MS_EXCEPTION_IF_NULL(result->abstract());
+
+    // Check the branch value to be compatible with the other branch value.
+    AnalysisResultCacheMgr::GetInstance().CheckSwitchValueJoinable(out_conf, result->abstract());
+    // Broaden the result of switch(c,t,f)()
+    auto broaden_abstract = result->abstract()->Broaden();
+
+    // Notify the thread of waiting for branch value and the main thread to continue.
+    async_result_branch->set_result(broaden_abstract);
+    async_result_main->set_result(broaden_abstract);
+    MS_LOG(DEBUG) << GetInferThread() << " async :" << eval->ToString()
+                  << " asyncResult address = " << async_result_branch.get()
+                  << " value = " << async_result_branch->TryGetResult()->ToString();
+  } catch (const std::exception &ex) {
+    MS_LOG(INFO) << GetInferThread() << "Eval node: " << out_conf->node()->ToString() << "  " << eval->ToString()
+                 << " threw exception: " << ex.what();
+    AnalysisSchedule::GetInstance().HandleException(ex);
+  }
+  trace::ClearTraceStack();
+  ClearThreadLocal();
+  MS_LOG(DEBUG) << AnalysisSchedule::thread_id() << " exited.";
+  // Thread number will be drop when thread exits.
+  AnalysisSchedule::GetInstance().DecreaseThreadCount();
+}
+
+AbstractBasePtr BuildAsyncAbstractRecursively(const AbstractBasePtr &orig_abs,
+                                              const std::vector<AsyncAbstractPtr> &pending_async_abstract_list,
+                                              const std::vector<std::size_t> &index) {
+  auto sequence_abs = dyn_cast_ptr<AbstractSequence>(orig_abs);
+  if (sequence_abs != nullptr) {
+    const auto &orig_elements = sequence_abs->elements();
+    AbstractBasePtrList new_elements;
+    for (size_t i = 0; i < orig_elements.size(); ++i) {
+      if (orig_elements[i]->isa<AbstractFuncAtom>()) {
+        AbstractFuncAtomPtrList abs_func_list{orig_elements[i]->cast<AbstractFuncAtomPtr>()};
+        for (size_t j = 0; j < pending_async_abstract_list.size(); ++j) {
+          std::vector<std::size_t> new_index(index);
+          new_index.push_back(i);
+          auto async_func = AsyncAbstractFuncAtom::MakeShared(pending_async_abstract_list[j], new_index);
+          abs_func_list.push_back(async_func);
+        }
+        new_elements.push_back(AbstractFunction::MakeAbstractFunction(abs_func_list));
+      } else if (orig_elements[i]->isa<AbstractSequence>()) {
+        std::vector<std::size_t> new_index(index);
+        new_index.push_back(i);
+        new_elements.push_back(BuildAsyncAbstractRecursively(orig_elements[i], pending_async_abstract_list, new_index));
+      } else {
+        new_elements.push_back(orig_elements[i]);
+      }
+    }
+    static const auto enable_eliminate_unused_element = (common::GetEnv("MS_DEV_ENABLE_DDE") != "0");
+    AbstractBasePtr new_abs;
+    if (orig_abs->isa<AbstractTuple>()) {
+      new_abs = std::make_shared<AbstractTuple>(
+        new_elements, (enable_eliminate_unused_element ? sequence_abs->sequence_nodes() : nullptr));
+    } else if (orig_abs->isa<AbstractList>()) {
+      new_abs = std::make_shared<AbstractList>(
+        new_elements, (enable_eliminate_unused_element ? sequence_abs->sequence_nodes() : nullptr));
+    } else {
+      MS_LOG(EXCEPTION) << "FirstResult is not AbstractTuple or AbstractList, but: " << orig_abs->ToString();
+    }
+    return new_abs;
+  }
+  MS_LOG(EXCEPTION) << "Orig abstract is not AbstractTuple or AbstractList, but: " << orig_abs->ToString();
+}
+
+void BuildPossibleSpecs(const AbstractBasePtr &first_result,
+                        const std::vector<AsyncAbstractPtr> &branch_async_abstract_list,
+                        AbstractBasePtrList *out_specs) {
+  MS_EXCEPTION_IF_NULL(out_specs);
+  MS_EXCEPTION_IF_NULL(first_result);
+  std::vector<AsyncAbstractPtr> pending_async_abstract_list;
+  std::size_t len = branch_async_abstract_list.size();
+
+  for (size_t i = 0; i < len; ++i) {
+    AbstractBasePtr result;
+    if (enable_waiting_branch_eval()) {
+      result = branch_async_abstract_list[i]->GetResult();
+    } else {
+      result = branch_async_abstract_list[i]->TryGetResult();
+    }
+
+    if (result) {
+      if (result->isa<AsyncAbstractFuncAtom>()) {
+        branch_async_abstract_list[i]->ClearPossibleResult();
+        pending_async_abstract_list.push_back(branch_async_abstract_list[i]);
+        MS_LOG(DEBUG) << "Pending add: " << branch_async_abstract_list[i].get() << "_"
+                      << branch_async_abstract_list[i]->ToString();
+      } else {
+        out_specs->push_back(result);
+      }
+    } else {
+      pending_async_abstract_list.push_back(branch_async_abstract_list[i]);
+      MS_LOG(DEBUG) << "Pending add: " << branch_async_abstract_list[i].get() << "_"
+                    << branch_async_abstract_list[i]->ToString();
+    }
+  }
+
+  if (first_result->isa<AbstractFunction>()) {
+    for (std::size_t j = 0; j < pending_async_abstract_list.size(); ++j) {
+      auto async_func = AsyncAbstractFuncAtom::MakeShared(pending_async_abstract_list[j], std::vector<size_t>{0});
+      out_specs->push_back(async_func);
+      MS_LOG(DEBUG) << "out_specs add: " << async_func.get() << "_" << async_func->ToString();
+    }
+  } else if (first_result->isa<AbstractSequence>()) {
+    const auto &new_first_result =
+      BuildAsyncAbstractRecursively(first_result, pending_async_abstract_list, std::vector<size_t>());
+    MS_LOG(DEBUG) << GetInferThread() << " Try to replace old first with new one, old: " << first_result->ToString()
+                  << ", new: " << new_first_result->ToString();
+    std::replace_if(
+      out_specs->begin(), out_specs->end(), [first_result](const auto &element) { return element == first_result; },
+      new_first_result);
+  } else {
+    MS_LOG(DEBUG) << GetInferThread() << " wait for normal async result";
+  }
+}
+void CheckInterpretedObject(const AbstractBasePtr &abs) {
+  static const auto support_fallback = common::GetEnv("MS_DEV_ENABLE_FALLBACK");
+  static const auto use_fallback = (support_fallback != "0");
+  if (!use_fallback) {
+    return;
+  }
+  auto value = abs->BuildValue();
+  if (value->isa<parse::InterpretedObject>()) {
+    MS_LOG(ERROR) << "Do not support " << value->ToString() << ". "
+                  << "\nIf you are using third-party modules, you can try setting: "
+                  << "'export MS_DEV_SUPPORT_MODULES=module1,module2,...'.";
+  }
+}
+
+EvalResultPtr ConvertClassToFunc(const CNodePtr &cnode, const AbstractBasePtr &abs, const AnfNodeConfigPtr &conf) {
+  auto val = abs->BuildValue();
+  auto class_val = dyn_cast_ptr<parse::ClassType>(val);
+  const auto &class_name = class_val->name();
+  py::module mod = python_adapter::GetPyModule(parse::PYTHON_MOD_PARSE_MODULE);
+  auto py_fn = python_adapter::CallPyModFn(mod, parse::PYTHON_MOD_CONVERT_CLASS_TO_FUNCTION, py::str(class_name));
+  if (py::isinstance<py::none>(py_fn)) {
+    MS_LOG(ERROR) << "Can not cast to a AbstractFunction from " << abs->ToString() << ".";
+    MS_LOG(ERROR) << "It's called at: " << cnode->DebugString();
+    MS_EXCEPTION(ValueError) << "Can not call " << class_name << " to create python object in graph mode. "
+                             << "Try using 'jit_class' to decorate the class?";
+  }
+  auto list_func_fg = parse::ParsePythonCode(py_fn);
+  auto fg = cnode->func_graph();
+  list_func_fg->set_manager(fg->manager());
+
+  auto &inputs = cnode->inputs();
+  std::vector<AnfNodePtr> new_cnode_inputs;
+  (void)new_cnode_inputs.emplace_back(NewValueNode(list_func_fg));
+  for (std::size_t i = 1; i < inputs.size(); ++i) {
+    (void)new_cnode_inputs.emplace_back(inputs[i]);
+  }
+  auto new_cnode = fg->NewCNodeInOrder(new_cnode_inputs);
+  fg->ReplaceInOrder(cnode, new_cnode);
+
+  AnalysisEnginePtr eng = conf->engine();
+  MS_EXCEPTION_IF_NULL(eng);
+  AnfNodeConfigPtr fn_conf = eng->MakeConfig(new_cnode, conf->context(), conf->func_graph());
+  return eng->ForwardConfig(conf, fn_conf);
+}
+
+bool CheckFuncSideEffect(const AbstractFunctionPtr &func) {
+  // Check if func graph contains isolated side-effect, and sync.
+  auto func_graph_abs = dyn_cast_ptr<FuncGraphAbstractClosure>(func);
+  if (func_graph_abs != nullptr) {
+    return func_graph_abs->func_graph()->has_side_effect_node();
+  } else {
+    auto meta_func_graph_abs = dyn_cast_ptr<MetaFuncGraphAbstractClosure>(func);
+    if (meta_func_graph_abs != nullptr) {
+      return meta_func_graph_abs->meta_func_graph()->has_side_effect_node();
+    }
+  }
+  return false;
+}
+
+AbstractFuncAtomPtr GetRealFuncAtom(const AbstractFuncAtomPtr &possible_func) {
+  MS_EXCEPTION_IF_NULL(possible_func);
+  auto real_atom = possible_func;
+  const auto &async_abs_func = possible_func->cast_ptr<AsyncAbstractFuncAtom>();
+  if (async_abs_func != nullptr) {
+    auto real_func = async_abs_func->GetUnique();
+    real_atom = dyn_cast<AbstractFuncAtom>(real_func);
+    MS_EXCEPTION_IF_NULL(real_atom);
+    MS_LOG(DEBUG) << "Real AsyncAbstractFuncAtom is: " << real_atom->ToString();
+  }
+  return real_atom;
+}
+}  // namespace
 
 EvalResultPtr PrimitiveEvalCache::Get(const PrimitivePtr &prim, const AbstractBasePtrList &args) const {
   MS_EXCEPTION_IF_NULL(prim);
@@ -407,51 +628,6 @@ AbstractBasePtr AnalysisEngine::GetCNodeOperatorAbstract(const CNodePtr &cnode, 
   return possible_func;
 }
 
-void CheckInterpretedObject(const AbstractBasePtr &abs) {
-  static const auto support_fallback = common::GetEnv("MS_DEV_ENABLE_FALLBACK");
-  static const auto use_fallback = (support_fallback != "0");
-  if (!use_fallback) {
-    return;
-  }
-  auto value = abs->BuildValue();
-  if (value->isa<parse::InterpretedObject>()) {
-    MS_LOG(ERROR) << "Do not support " << value->ToString() << ". "
-                  << "\nIf you are using third-party modules, you can try setting: "
-                  << "'export MS_DEV_SUPPORT_MODULES=module1,module2,...'.";
-  }
-}
-
-EvalResultPtr ConvertClassToFunc(const CNodePtr &cnode, const AbstractBasePtr &abs, const AnfNodeConfigPtr &conf) {
-  auto val = abs->BuildValue();
-  auto class_val = dyn_cast_ptr<parse::ClassType>(val);
-  const auto &class_name = class_val->name();
-  py::module mod = python_adapter::GetPyModule(parse::PYTHON_MOD_PARSE_MODULE);
-  auto py_fn = python_adapter::CallPyModFn(mod, parse::PYTHON_MOD_CONVERT_CLASS_TO_FUNCTION, py::str(class_name));
-  if (py::isinstance<py::none>(py_fn)) {
-    MS_LOG(ERROR) << "Can not cast to a AbstractFunction from " << abs->ToString() << ".";
-    MS_LOG(ERROR) << "It's called at: " << cnode->DebugString();
-    MS_EXCEPTION(ValueError) << "Can not call " << class_name << " to create python object in graph mode. "
-                             << "Try using 'jit_class' to decorate the class?";
-  }
-  auto list_func_fg = parse::ParsePythonCode(py_fn);
-  auto fg = cnode->func_graph();
-  list_func_fg->set_manager(fg->manager());
-
-  auto &inputs = cnode->inputs();
-  std::vector<AnfNodePtr> new_cnode_inputs;
-  (void)new_cnode_inputs.emplace_back(NewValueNode(list_func_fg));
-  for (std::size_t i = 1; i < inputs.size(); ++i) {
-    (void)new_cnode_inputs.emplace_back(inputs[i]);
-  }
-  auto new_cnode = fg->NewCNodeInOrder(new_cnode_inputs);
-  fg->ReplaceInOrder(cnode, new_cnode);
-
-  AnalysisEnginePtr eng = conf->engine();
-  MS_EXCEPTION_IF_NULL(eng);
-  AnfNodeConfigPtr fn_conf = eng->MakeConfig(new_cnode, conf->context(), conf->func_graph());
-  return eng->ForwardConfig(conf, fn_conf);
-}
-
 EvalResultPtr AnalysisEngine::EvalCNode(const CNodePtr &cnode, const AnfNodeConfigPtr &conf) {
   MS_EXCEPTION_IF_NULL(conf);
   MS_EXCEPTION_IF_NULL(cnode);
@@ -486,7 +662,7 @@ EvalResultPtr AnalysisEngine::EvalCNode(const CNodePtr &cnode, const AnfNodeConf
   }
 
   // Make arguments config list.
-  bool contains_isolated_side_effect = false;
+  bool contains_side_effect = false;
   auto &inputs = cnode->inputs();
   const auto inputs_size = inputs.size();
   ConfigPtrList args_conf_list;
@@ -495,27 +671,19 @@ EvalResultPtr AnalysisEngine::EvalCNode(const CNodePtr &cnode, const AnfNodeConf
   for (std::size_t i = 1; i < inputs_size; ++i) {
     const AnfNodePtr &node = inputs[i];
     (void)args_conf_list.emplace_back(MakeConfig(node, conf->context(), conf->func_graph()));
-    if (check_isolated_side_effect()) {
+    if (check_side_effect()) {
       auto input_cnode = dyn_cast_ptr<CNode>(node);
       if (input_cnode != nullptr) {
-        contains_isolated_side_effect = contains_isolated_side_effect || input_cnode->has_isolated_side_effect_node();
+        contains_side_effect = contains_side_effect || input_cnode->has_side_effect_node();
       }
     }
   }
 
   // Find evaluators.
   std::vector<EvaluatorPtr> evaluators;
-  func->Visit([this, &evaluators, &cnode](const AbstractFuncAtomPtr &poss) {
-    MS_EXCEPTION_IF_NULL(poss);
-    auto resolved_atom = poss;
-    auto async_abs_func = poss->cast_ptr<AsyncAbstractFuncAtom>();
-    if (async_abs_func != nullptr) {
-      auto resolved_func = async_abs_func->GetUnique();
-      resolved_atom = dyn_cast<AbstractFuncAtom>(resolved_func);
-      MS_EXCEPTION_IF_NULL(resolved_atom);
-      MS_LOG(DEBUG) << "Resolved AsyncAbstractFuncAtom is: " << resolved_atom->ToString();
-    }
-    auto evaluator = this->GetEvaluatorFor(resolved_atom);
+  func->Visit([this, &evaluators, &cnode](const AbstractFuncAtomPtr &possible_func) {
+    const auto &real_func_atom = GetRealFuncAtom(possible_func);
+    auto evaluator = this->GetEvaluatorFor(real_func_atom);
     evaluator->set_bound_node(cnode);
     (void)evaluators.emplace_back(std::move(evaluator));
   });
@@ -523,20 +691,17 @@ EvalResultPtr AnalysisEngine::EvalCNode(const CNodePtr &cnode, const AnfNodeConf
   // Run evaluators.
   auto eval_result = ExecuteEvaluators(evaluators, conf, args_conf_list);
   // Check if func graph contains isolated side-effect, and sync.
-  if (check_isolated_side_effect()) {
-    auto func_graph_abs = mindspore::cast<FuncGraphAbstractClosure>(func);
-    if (func_graph_abs != nullptr) {
-      contains_isolated_side_effect =
-        contains_isolated_side_effect || func_graph_abs->func_graph()->has_isolated_side_effect_node();
-    }
-    auto meta_func_graph_abs = mindspore::cast<MetaFuncGraphAbstractClosure>(func);
-    if (meta_func_graph_abs != nullptr) {
-      contains_isolated_side_effect =
-        contains_isolated_side_effect || meta_func_graph_abs->meta_func_graph()->has_isolated_side_effect_node();
-    }
-    if (contains_isolated_side_effect) {
-      cnode->set_has_isolated_side_effect_node(true);
-      conf->func_graph()->set_has_isolated_side_effect_node(true);
+  if (check_side_effect()) {
+    func->Visit([this, &contains_side_effect](const AbstractFuncAtomPtr &possible_func) {
+      const auto &real_func_atom = GetRealFuncAtom(possible_func);
+      contains_side_effect |= CheckFuncSideEffect(real_func_atom);
+    });
+    if (contains_side_effect) {
+      MS_LOG(DEBUG) << "Found side-effect, cnode: " << cnode->DebugString()
+                    << ", func_graph: " << conf->func_graph()->ToString();
+      cnode->set_has_side_effect_node(true);
+      conf->func_graph()->set_has_side_effect_node(true);
+      eval_result->set_has_side_effect_node(true);
     }
   }
   return eval_result;
@@ -777,6 +942,7 @@ EvaluatorPtr AnalysisEngine::_GetEvaluatorFor(const std::shared_ptr<PartialAbstr
 EvaluatorPtr AnalysisEngine::GetEvaluatorFor(const AbstractFunctionPtr &func) {
   MS_EXCEPTION_IF_NULL(func);
   MS_LOG(DEBUG) << "GetEvaluatorFor: " << func->ToString() << " tracking_id: " << func->tracking_id();
+
   if (func->isa<PrimitiveAbstractClosure>()) {
     return _GetEvaluatorFor(std::static_pointer_cast<PrimitiveAbstractClosure>(func));
   }
@@ -804,6 +970,7 @@ EvaluatorPtr AnalysisEngine::GetEvaluatorFor(const AbstractFunctionPtr &func) {
   if (func->isa<PartialAbstractClosure>()) {
     return _GetEvaluatorFor(std::static_pointer_cast<PartialAbstractClosure>(func));
   }
+
   MS_LOG(EXCEPTION) << "Cannot GetEvaluator from " << func->type_name();
 }
 
@@ -996,154 +1163,13 @@ EvalResultPtr AnalysisEngine::ProcessEvalResults(const AbstractBasePtrList &out_
   return std::make_shared<EvalResult>(joined_spec, std::make_shared<AttrValueMap>());
 }
 
-namespace {
-bool NeedWaitForBranches(const AbstractBasePtr &abstract) {
-  MS_EXCEPTION_IF_NULL(abstract);
-  if (abstract->isa<AbstractFunction>()) {
-    return true;
-  }
-  if (abstract->isa<AbstractSequence>()) {
-    auto elements = abstract->cast_ptr<AbstractSequence>()->elements();
-    if (std::any_of(elements.begin(), elements.end(),
-                    [](const AbstractBasePtr &item) { return NeedWaitForBranches(item); })) {
-      return true;
-    }
-  }
-  return false;
-}
-
-void ExecEvaluator(EvaluatorPtr eval, AnalysisEnginePtr engine, ConfigPtrList args_conf_list, AnfNodeConfigPtr out_conf,
-                   std::string thread_id, AsyncAbstractPtr async_result_branch, AsyncAbstractPtr async_result_main,
-                   AsyncInferTaskPtr async_task, trace::TraceGraphEvalStack graph_evals,
-                   trace::TraceCNodeEvalStack trace_c_node_evals) {
-  AnalysisSchedule::set_thread_id(thread_id);
-  // Restore trace stack for dump stack when there is exception.
-  trace::TraceEvalCNodeStackPrepare(trace_c_node_evals);
-  trace_c_node_evals.clear();
-  trace::TraceGraphEvalStackPrepare(graph_evals);
-  graph_evals.clear();
-
-  try {
-    // Wait for Signal to run
-    MS_LOG(DEBUG) << async_task.get() << "  " << eval->ToString() << " waiting.";
-    (void)async_task->GetResult();
-    MS_LOG(DEBUG) << async_task.get() << "  " << eval->ToString() << " running.";
-
-    // Acquire GIL for eval to callback python.
-    EvalResultPtr result;
-    {
-      MS_LOG(DEBUG) << std::this_thread::get_id() << " begin.";
-      py::gil_scoped_acquire py_guard;
-      result = eval->Run(engine, args_conf_list, out_conf);
-    }
-    MS_LOG(DEBUG) << std::this_thread::get_id() << " end.";
-    MS_EXCEPTION_IF_NULL(result);
-    MS_EXCEPTION_IF_NULL(result->abstract());
-
-    // Check the branch value to be compatible with the other branch value.
-    AnalysisResultCacheMgr::GetInstance().CheckSwitchValueJoinable(out_conf, result->abstract());
-    // Broaden the result of switch(c,t,f)()
-    auto broaden_abstract = result->abstract()->Broaden();
-    // Notify the thread of waiting for branch value and the main thread to continue.
-    async_result_branch->set_result(broaden_abstract);
-    async_result_main->set_result(broaden_abstract);
-    MS_LOG(DEBUG) << GetInferThread() << " async :" << eval->ToString()
-                  << " asyncResult address = " << async_result_branch.get()
-                  << " value = " << async_result_branch->TryGetResult()->ToString();
-  } catch (const std::exception &ex) {
-    MS_LOG(INFO) << "Eval node: " << out_conf->node()->ToString() << "  " << eval->ToString() << " threw exception.";
-    AnalysisSchedule::GetInstance().HandleException(ex);
-  }
-  trace::ClearTraceStack();
-  ClearThreadLocal();
-  MS_LOG(DEBUG) << AnalysisSchedule::thread_id() << " exited.";
-  // Thread number will be drop when thread exits.
-  AnalysisSchedule::GetInstance().DecreaseThreadCount();
-}
-
-AbstractBasePtr BuildAsyncAbstractRecursively(const AbstractBasePtr &orig_abs,
-                                              const std::vector<AsyncAbstractPtr> &pending_async_abstract_list,
-                                              const std::vector<std::size_t> &index) {
-  auto sequence_abs = dyn_cast_ptr<AbstractSequence>(orig_abs);
-  if (sequence_abs != nullptr) {
-    const auto &orig_elements = sequence_abs->elements();
-    AbstractBasePtrList new_elements;
-    for (size_t i = 0; i < orig_elements.size(); ++i) {
-      if (orig_elements[i]->isa<AbstractFuncAtom>()) {
-        AbstractFuncAtomPtrList abs_func_list{orig_elements[i]->cast<AbstractFuncAtomPtr>()};
-        for (size_t j = 0; j < pending_async_abstract_list.size(); ++j) {
-          std::vector<std::size_t> new_index(index);
-          new_index.push_back(i);
-          auto async_func = AsyncAbstractFuncAtom::MakeShared(pending_async_abstract_list[j], new_index);
-          abs_func_list.push_back(async_func);
-        }
-        new_elements.push_back(AbstractFunction::MakeAbstractFunction(abs_func_list));
-      } else if (orig_elements[i]->isa<AbstractSequence>()) {
-        std::vector<std::size_t> new_index(index);
-        new_index.push_back(i);
-        new_elements.push_back(BuildAsyncAbstractRecursively(orig_elements[i], pending_async_abstract_list, new_index));
-      } else {
-        new_elements.push_back(orig_elements[i]);
-      }
-    }
-    static const auto enable_eliminate_unused_element = (common::GetEnv("MS_DEV_ENABLE_DDE") != "0");
-    AbstractBasePtr new_abs;
-    if (orig_abs->isa<AbstractTuple>()) {
-      new_abs = std::make_shared<AbstractTuple>(
-        new_elements, (enable_eliminate_unused_element ? sequence_abs->sequence_nodes() : nullptr));
-    } else if (orig_abs->isa<AbstractList>()) {
-      new_abs = std::make_shared<AbstractList>(
-        new_elements, (enable_eliminate_unused_element ? sequence_abs->sequence_nodes() : nullptr));
-    } else {
-      MS_LOG(EXCEPTION) << "FirstResult is not AbstractTuple or AbstractList, but: " << orig_abs->ToString();
-    }
-    return new_abs;
-  }
-  MS_LOG(EXCEPTION) << "Orig abstract is not AbstractTuple or AbstractList, but: " << orig_abs->ToString();
-}
-
-void BuildPossibleSpecs(const AbstractBasePtr &first_result,
-                        const std::vector<AsyncAbstractPtr> &branch_async_abstract_list,
-                        AbstractBasePtrList *out_specs) {
-  MS_EXCEPTION_IF_NULL(out_specs);
-  MS_EXCEPTION_IF_NULL(first_result);
-  std::vector<AsyncAbstractPtr> pending_async_abstract_list;
-  std::size_t len = branch_async_abstract_list.size();
-
-  for (size_t i = 0; i < len; ++i) {
-    auto result = branch_async_abstract_list[i]->TryGetResult();
-    if (result) {
-      out_specs->push_back(result);
-    } else {
-      pending_async_abstract_list.push_back(branch_async_abstract_list[i]);
-    }
-  }
-  if (first_result->isa<AbstractFunction>()) {
-    for (std::size_t j = 0; j < pending_async_abstract_list.size(); ++j) {
-      auto async_func = AsyncAbstractFuncAtom::MakeShared(pending_async_abstract_list[j], std::vector<size_t>{0});
-      out_specs->push_back(async_func);
-    }
-  } else if (first_result->isa<AbstractSequence>()) {
-    const auto &new_first_result =
-      BuildAsyncAbstractRecursively(first_result, pending_async_abstract_list, std::vector<size_t>());
-    MS_LOG(DEBUG) << GetInferThread() << " Try to replace old first with new one, old: " << first_result->ToString()
-                  << ", new: " << new_first_result->ToString();
-    std::replace_if(
-      out_specs->begin(), out_specs->end(), [first_result](const auto &element) { return element == first_result; },
-      new_first_result);
-  } else {
-    MS_LOG(DEBUG) << GetInferThread() << " wait for normal async result";
-  }
-}
-}  // namespace
-
 EvalResultPtr AnalysisEngine::ExecuteMultipleEvaluatorsMultiThread(const std::vector<EvaluatorPtr> &evaluators,
                                                                    const AnfNodeConfigPtr &out_conf,
                                                                    const ConfigPtrList &args_conf_list) {
   MS_EXCEPTION_IF_NULL(out_conf);
   MS_EXCEPTION_IF_NULL(out_conf->node());
   // Release GIL for C++
-  MS_LOG(DEBUG) << std::this_thread::get_id() << " begin.";
+  MS_LOG(DEBUG) << out_conf->func_graph()->ToString() << "_" << std::this_thread::get_id() << " begin.";
   py::gil_scoped_release infer_gil_release;
 
   // Only one thread to run
@@ -1162,6 +1188,9 @@ EvalResultPtr AnalysisEngine::ExecuteMultipleEvaluatorsMultiThread(const std::ve
   MS_EXCEPTION_IF_NULL(possible_parent_fg);
   // Eval result of the main.
   AsyncAbstractPtr async_result_main = std::make_shared<AsyncAbstract>();
+  if (possible_parent_fg->has_flag(FUNC_GRAPH_FLAG_IGNORE_VALUE)) {
+    async_result_main->set_ignore_value(true);
+  }
   // Eval result of the branches
   std::vector<AsyncAbstractPtr> async_result_branches;
   SetUndeterminedFlag(AnalysisSchedule::thread_id(), *possible_parent_fg);
@@ -1169,7 +1198,7 @@ EvalResultPtr AnalysisEngine::ExecuteMultipleEvaluatorsMultiThread(const std::ve
     static std::atomic<int> id_count{0};
     std::string thread_id = AnalysisSchedule::thread_id() + "." + std::to_string(id_count.fetch_add(1));
     MS_EXCEPTION_IF_NULL(evaluator);
-    AsyncAbstractPtr async_result_branch = std::make_shared<AsyncAbstract>();
+    AsyncAbstractPtr async_result_branch = std::make_shared<AsyncAbstract>(async_result_main);
     // Control the order to run.
     AsyncAbstractPtr control_run_order = std::make_shared<AsyncAbstract>();
     control_run_order->set_result(std::make_shared<AbstractScalar>(1));
@@ -1198,11 +1227,19 @@ EvalResultPtr AnalysisEngine::ExecuteMultipleEvaluatorsMultiThread(const std::ve
   AbstractBasePtrList out_specs;
   size_t len = evaluators.size();
   if (NeedWaitForBranches(first_result)) {
+    MS_LOG(DEBUG) << GetInferThread() << " BuildPossibleSpecs.";
     BuildPossibleSpecs(first_result, async_result_branches, &out_specs);
   } else {
     for (size_t i = 0; i < len; ++i) {
-      // Not wait to get the result of branch.
-      auto result = async_result_branches[i]->TryGetResult();
+      AbstractBasePtr result;
+      if (enable_waiting_branch_eval()) {
+        // wait to get the result of branch.
+        result = async_result_branches[i]->GetResult();
+      } else {
+        // Not wait to get the result of branch.
+        result = async_result_branches[i]->TryGetResult();
+      }
+
       if (result) {
         MS_LOG(DEBUG) << "#" << i << ": " << GetInferThread() << " async get " << evaluators[i]->ToString()
                       << ", result: " << result->ToString() << ", args: " << args_conf_list;
@@ -1210,13 +1247,13 @@ EvalResultPtr AnalysisEngine::ExecuteMultipleEvaluatorsMultiThread(const std::ve
       }
     }
   }
-
-  MS_LOG(DEBUG) << std::this_thread::get_id() << " finish.";
+  MS_LOG(DEBUG) << GetInferThread() << " finish.";
   const auto &processed_result = ProcessEvalResults(out_specs, out_conf->node());
   if (processed_result != nullptr) {
     // This is the final switch()() value.
     AnalysisResultCacheMgr::GetInstance().SetSwitchValue(out_conf, processed_result->abstract());
   }
+  MS_LOG(DEBUG) << GetInferThread() << "join finish.";
   return processed_result;
 }
 

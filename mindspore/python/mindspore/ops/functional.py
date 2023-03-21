@@ -19,12 +19,12 @@
 from mindspore.common._register_for_tensor import tensor_operator_registry
 from mindspore.ops import _constants
 from mindspore.ops.function import *
-from mindspore.ops.function.array_func import narrow
+from mindspore.ops.function.array_func import narrow, flatten
 from mindspore.ops import operations as P
 from mindspore.ops.primitive import Primitive
 from mindspore.ops.operations import _grad_ops, _csr_ops, _inner_ops, linalg_ops, _scalar_ops
 from mindspore.ops.operations.math_ops import Median
-from mindspore.ops.operations.array_ops import UniqueConsecutive, Triu
+from mindspore.ops.operations.array_ops import UniqueConsecutive
 from mindspore.ops.operations.nn_ops import AdaptiveMaxPool2D
 from mindspore.ops.operations.math_ops import Roll
 from mindspore.ops.composite.math_ops import mm, dot
@@ -54,7 +54,7 @@ is_dynamic_sequence_element_unknown = Primitive("IsElementUnknown")
 partial = P.Partial()
 # depend: mount a node to another node
 depend = P.Depend()
-identity = P.identity()
+identity = P.Identity()
 # tuple/list/scalar ops
 scalar_div = _scalar_ops.ScalarDiv()
 scalar_mod = _scalar_ops.ScalarMod()
@@ -129,17 +129,20 @@ tensor_operator_registry.register('any', P.ReduceAny)
 tensor_operator_registry.register('atan2', atan2)
 tensor_operator_registry.register('abs', P.Abs)
 tensor_operator_registry.register('baddbmm', baddbmm)
+tensor_operator_registry.register('geqrf', geqrf)
+tensor_operator_registry.register('histc', histc)
 tensor_operator_registry.register('real', real)
 tensor_operator_registry.register('reciprocal', reciprocal)
 tensor_operator_registry.register('rsqrt', rsqrt)
 tensor_operator_registry.register('bincount', bincount)
 tensor_operator_registry.register('slogdet', slogdet)
+tensor_operator_registry.register('trace', trace)
 tensor_operator_registry.register('tril', tril)
 tensor_operator_registry.register('chunk', chunk)
 tensor_operator_registry.register('sqrt', sqrt)
 tensor_operator_registry.register('square', square)
 tensor_operator_registry.register('sub', sub)
-tensor_operator_registry.register('triu', Triu)
+tensor_operator_registry.register('triu', triu)
 tensor_operator_registry.register('tan', P.Tan)
 tensor_operator_registry.register('t', t)
 tensor_operator_registry.register('acos', acos)
@@ -161,7 +164,7 @@ tensor_operator_registry.register('reshape', P.Reshape)
 tensor_operator_registry.register('reverse', P.ReverseV2)
 tensor_operator_registry.register('reverse_sequence', P.ReverseSequence)
 tensor_operator_registry.register('xlogy', P.Xlogy)
-tensor_operator_registry.register('flatten', P.Flatten)
+tensor_operator_registry.register('flatten', flatten)
 tensor_operator_registry.register('transpose', P.Transpose)
 tensor_operator_registry.register('broadcast_to', P.BroadcastTo)
 tensor_operator_registry.register('matmul', matmul)
@@ -239,7 +242,7 @@ tensor_operator_registry.register('diag', P.Diag)
 tensor_operator_registry.register('diagflat', diagflat)
 tensor_operator_registry.register('unique_consecutive', UniqueConsecutive)
 tensor_operator_registry.register('unique_with_pad', P.UniqueWithPad)
-tensor_operator_registry.register('inplace_update', P.InplaceUpdate)
+tensor_operator_registry.register('inplace_update', P.InplaceUpdateV2)
 tensor_operator_registry.register('col2im', col2im)
 tensor_operator_registry.register('standard_laplace', P.StandardLaplace)
 tensor_operator_registry.register('erf', P.Erf)
@@ -273,6 +276,8 @@ tensor_operator_registry.register('greater', greater)
 tensor_operator_registry.register('greater_equal', greater_equal)
 tensor_operator_registry.register('igamma', igamma)
 tensor_operator_registry.register('igammac', igammac)
+tensor_operator_registry.register('nextafter', nextafter)
+tensor_operator_registry.register('qr', qr)
 # ms cannot support Tensor(True) compare
 tensor_operator_registry.register('__eq__', equal)
 tensor_operator_registry.register('__ne__', not_equal)
@@ -346,7 +351,7 @@ tensor_operator_registry.register('tensor_scatter_add', tensor_scatter_add)
 tensor_operator_registry.register('bernoulli', bernoulli)
 tensor_operator_registry.register('poisson', P.Poisson)
 tensor_operator_registry.register('randperm', P.Randperm)
-tensor_operator_registry.register('multinomial', P.Multinomial)
+tensor_operator_registry.register('multinomial', multinomial)
 tensor_operator_registry.register('norm', norm)
 tensor_operator_registry.register('renorm', renorm)
 tensor_operator_registry.register('adaptive_max_pool2d', AdaptiveMaxPool2D)
@@ -384,6 +389,8 @@ tensor_operator_registry.register('logical_xor', logical_xor)
 tensor_operator_registry.register('lstsq', lstsq)
 tensor_operator_registry.register('mvlgamma', mvlgamma)
 tensor_operator_registry.register('maximum', maximum)
+tensor_operator_registry.register('max', max)
+tensor_operator_registry.register('min', min)
 tensor_operator_registry.register('mul', mul)
 tensor_operator_registry.register('multiply', multiply)
 tensor_operator_registry.register('moveaxis', moveaxis)

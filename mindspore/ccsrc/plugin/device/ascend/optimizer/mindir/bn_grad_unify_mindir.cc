@@ -16,7 +16,7 @@
 #include "plugin/device/ascend/optimizer/mindir/bn_grad_unify_mindir.h"
 #include <vector>
 #include <memory>
-#include "backend/common/session/anf_runtime_algorithm.h"
+#include "include/backend/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 
 namespace mindspore {
@@ -65,7 +65,8 @@ bool BatchNormGradUnifyMindIR::CheckMatchedDAG(const PatternMap &, const FuncGra
   auto cnode = node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(cnode);
   if (common::AnfAlgo::HasNodeAttr(kAttrUnifyIRPassed, cnode) ||
-      (func_graph->has_flag(kAttrMutableKernel) && !GetBoolAttr(cnode, kAttrIsTraining))) {
+      (func_graph->has_flag(kAttrMutableKernel) && !GetBoolAttr(cnode, kAttrIsTraining)) ||
+      func_graph->has_flag(kFlagEnableRunGraphBySingleOp)) {
     return false;
   }
   return true;

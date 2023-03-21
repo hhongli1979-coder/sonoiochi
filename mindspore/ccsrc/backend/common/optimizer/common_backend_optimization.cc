@@ -16,10 +16,11 @@
 #include "backend/common/optimizer/common_backend_optimization.h"
 #include <memory>
 #include <string>
-#include "backend/common/optimizer/optimizer.h"
+#include "include/backend/optimizer/optimizer.h"
 #include "backend/common/pass/convert_list_to_tuple.h"
 #include "backend/common/pass/eliminate_func_data_type.h"
 #include "backend/common/pass/convert_const_input_to_attr.h"
+#include "backend/common/pass/add_input_structural_for_py_execute.h"
 #include "backend/common/pass/custom_op_const_input_to_attr.h"
 #include "backend/common/pass/custom_op_reg_info_to_attr.h"
 #include "backend/common/pass/convert_tuple_output_to_maketuple.h"
@@ -55,16 +56,12 @@ PassManagerPtr GetBackendCommonOptimizationPassManagerPtr(const FuncGraphPtr &gr
   common_pm->AddPass(std::make_shared<ConvertTupleOutputToMaketuple>());
   common_pm->AddPass(std::make_shared<ConvertUnusedTupleParaToMakeTuple>());
   common_pm->AddPass(std::make_shared<ConvertConstScalarToTensor>());
-#ifdef ENABLE_TUPLE_UNFOLD
-  MS_LOG(INFO) << "Enable tuple unfold.";
   if (graph->has_flag(kAttrMutableKernel) || graph->has_flag(kFlagEnableRunGraphBySingleOp)) {
     common_pm->AddPass(std::make_shared<ConvertTupleInputToDynamicInput>());
   }
-#else
-  common_pm->AddPass(std::make_shared<ConvertTupleInputToDynamicInput>());
-#endif
   common_pm->AddPass(std::make_shared<FlattenConcatFission>());
   common_pm->AddPass(std::make_shared<AddDropoutAttrs>());
+  common_pm->AddPass(std::make_shared<AddInputStructuralForPyExecute>());
   return common_pm;
 }
 

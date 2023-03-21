@@ -27,15 +27,15 @@
 #include <memory>
 #include "utils/hash_map.h"
 #include "mindrt/include/actor/op_actor.h"
-#include "runtime/device/device_address.h"
-#include "backend/common/session/anf_runtime_algorithm.h"
+#include "include/backend/device_address.h"
+#include "include/backend/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
-#include "backend/common/session/kernel_graph.h"
+#include "include/backend/kernel_graph.h"
 #include "utils/log_adapter.h"
 #include "ir/tensor.h"
 #include "runtime/device/ms_device_shape_transfer.h"
 #include "runtime/hardware/device_context_manager.h"
-#include "common/mem_reuse/mem_dynamic_allocator.h"
+#include "include/backend/mem_reuse/mem_dynamic_allocator.h"
 
 namespace mindspore {
 namespace runtime {
@@ -134,14 +134,14 @@ enum class KernelTransformType {
 
 #define SET_OPCONTEXT_MEMORY_ALLOC_FAIL_BY_STRATEGY(strategy, op_context, device_context, kernel_name, alloc_size) \
   do {                                                                                                             \
-    std::string message = "";                                                                                      \
+    std::string message = "#umsg#Memory not enough:#umsg#";                                                        \
     if ((device_context).device_context_key().device_name_ == "CPU") {                                             \
-      message = "Memory isn't enough and alloc failed, kernel name: " + (kernel_name) +                            \
-                ", alloc size: " + std::to_string(alloc_size) + "B.";                                              \
+      message += "Memory isn't enough and alloc failed, kernel name: " + (kernel_name) +                           \
+                 ", alloc size: " + std::to_string(alloc_size) + "B.";                                             \
     } else {                                                                                                       \
-      message = "Device(id:" + std::to_string((device_context).device_context_key().device_id_) +                  \
-                ") memory isn't enough and alloc failed, kernel name: " + (kernel_name) +                          \
-                ", alloc size: " + std::to_string(alloc_size) + "B.";                                              \
+      message += "Device(id:" + std::to_string((device_context).device_context_key().device_id_) +                 \
+                 ") memory isn't enough and alloc failed, kernel name: " + (kernel_name) +                         \
+                 ", alloc size: " + std::to_string(alloc_size) + "B.";                                             \
     }                                                                                                              \
     if ((strategy) == GraphExecutionStrategy::kStep) {                                                             \
       MS_LOG(EXCEPTION) << message;                                                                                \

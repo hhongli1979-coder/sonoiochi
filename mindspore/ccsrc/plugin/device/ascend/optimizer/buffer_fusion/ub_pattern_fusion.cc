@@ -26,11 +26,11 @@
 
 #include "utils/hash_map.h"
 #include "plugin/device/ascend/kernel/tbe/tbe_kernel_compile.h"
-#include "backend/common/optimizer/helper.h"
+#include "include/backend/optimizer/helper.h"
 #include "abstract/abstract_value.h"
 #include "abstract/dshape.h"
-#include "backend/common/session/anf_runtime_algorithm.h"
-#include "backend/common/session/kernel_graph.h"
+#include "include/backend/anf_runtime_algorithm.h"
+#include "include/backend/kernel_graph.h"
 #include "include/common/utils/anfalgo.h"
 #include "include/common/utils/utils.h"
 #include "include/robin_hood.h"
@@ -53,8 +53,8 @@
 #include "utils/info.h"
 #include "utils/log_adapter.h"
 #include "utils/trace_info.h"
-#include "common/graph_kernel/graph_kernel_flags.h"
-#include "common/graph_kernel/adapter/graph_kernel_optimization.h"
+#include "backend/common/graph_kernel/graph_kernel_flags.h"
+#include "backend/common/graph_kernel/adapter/graph_kernel_optimization.h"
 
 namespace mindspore {
 namespace kernel {

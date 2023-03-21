@@ -481,7 +481,8 @@ int ConfigFileParser::ParseWeightQuantString(const std::map<std::string, std::ma
   if (maps.find(kWeightQuantParam) != maps.end()) {
     const auto &map = maps.at(kWeightQuantParam);
     std::map<std::string, std::string &> parse_map{{"dequant_strategy", weight_quant_string_.dequant_strategy},
-                                                   {"update_mindir", weight_quant_string_.update_mindir}};
+                                                   {"update_mindir", weight_quant_string_.update_mindir},
+                                                   {"max_segments", weight_quant_string_.max_segments}};
     return SetMapData(map, parse_map, kWeightQuantParam);
   }
   return RET_OK;
@@ -492,7 +493,12 @@ int ConfigFileParser::ParseCpuOptionCfgString(const std::map<std::string, std::m
     const auto &map = maps.at(kCpuOptionParam);
     std::map<std::string, std::string &> parse_map{{"architecture", cpu_option_cfg_string_.architecture},
                                                    {"instruction", cpu_option_cfg_string_.instruction}};
-    return SetMapData(map, parse_map, kCpuOptionParam);
+    auto ret = SetMapData(map, parse_map, kCpuOptionParam);
+    if (cpu_option_cfg_string_.architecture.empty() || cpu_option_cfg_string_.instruction.empty()) {
+      MS_LOG(WARNING) << "[cpu_option_cfg_param] set incompletely, the model won't do optimize for cpu, please "
+                         "check the parameter architecture and instruction are correct.";
+    }
+    return ret;
   }
   return RET_OK;
 }

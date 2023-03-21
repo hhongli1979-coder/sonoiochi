@@ -23,12 +23,13 @@
 #include "ir/func_graph_cloner.h"
 #include "pipeline/jit/parse/data_converter.h"
 #include "pipeline/jit/debug/trace.h"
-#include "backend/common/optimizer/helper.h"
+#include "include/backend/optimizer/helper.h"
 #include "include/common/utils/convert_utils_py.h"
 #include "frontend/optimizer/ad/grad.h"
 #include "frontend/optimizer/expander.h"
 #include "pipeline/jit/pass.h"
 #include "pipeline/pynative/grad/bprop_expander/bprop.h"
+#include "pybind_api/gil_scoped_long_running.h"
 
 namespace mindspore {
 namespace pynative {
@@ -77,8 +78,7 @@ std::string GetCellId(const py::object &obj, const py::args &args, const InputAr
     if (it != node_abs_map.end()) {
       fn(it->second);
     } else {
-      auto abs = PyNativeAlgo::DataConvert::PyObjToValue(args[i])->ToAbstract();
-      forward->SetNodeAbsMapById(arg_id, abs);
+      auto abs = PyNativeAlgo::DataConvert::PyObjToValue(args[i], true)->ToAbstract();
       fn(abs);
     }
   }
@@ -393,6 +393,45 @@ void SetSensValue(const prim::GradOperationPtr &grad, const InputArgsInfoPtr &in
   (void)input_args_info->input_arg_value_vec.emplace_back(ShallowCopyTensorValue(sens_tensor));
   input_args_info->has_sens = true;
 }
+
+std::string GetWeightsObjIdsByWeights(const py::object &weights) {
+  auto is_require_grad = [](const ValuePtr &value) {
+    MS_EXCEPTION_IF_NULL(value);
+    if (!value->isa<tensor::Tensor>()) {
+      return false;
+    }
+    auto t = value->cast<tensor::TensorPtr>();
+    MS_EXCEPTION_IF_NULL(t);
+    if (t->is_parameter() && t->param_info() != nullptr && t->param_info()->requires_grad()) {
+      return true;
+    }
+    return false;
+  };
+
+  std::string weights_obj_id;
+  auto append_weights_info = [&weights_obj_id, is_require_grad](const py::object &obj) {
+    const auto &v = PyNativeAlgo::DataConvert::PyObjToValue(obj);
+    if (is_require_grad(v)) {
+      weights_obj_id.append("_").append(PyNativeAlgo::Common::GetIdByValue(v));
+    }
+  };
+
+  if (py::isinstance<py::tuple>(weights)) {
+    const auto &weights_tuple = weights.cast<py::tuple>();
+    for (size_t i = 0; i < weights_tuple.size(); ++i) {
+      append_weights_info(weights_tuple[i]);
+    }
+  } else if (py::isinstance<py::list>(weights)) {
+    const auto &weights_list = weights.cast<py::list>();
+    for (size_t i = 0; i < weights_list.size(); ++i) {
+      append_weights_info(weights_list[i]);
+    }
+  } else if (!py::isinstance<py::none>(weights)) {
+    append_weights_info(weights);
+  }
+
+  return weights_obj_id;
+}
 }  // namespace
 
 ForwardExecutorPtr GradExecutor::forward() const {
@@ -678,6 +717,11 @@ void GradExecutor::EndGraphInner(const py::object &obj, const py::object &out, c
   }
   const auto input_args_info = input_args_info_stack_.top();
   MS_EXCEPTION_IF_NULL(input_args_info);
+
+  if (input_args_info->cell_id == top_cell()->cell_id()) {
+    forward()->WaitForwardTask();
+  }
+
   UpdateInputArgsInfo(input_args_info, obj, out, args);
   PopInputArgsInfoStack();
 
@@ -694,7 +738,9 @@ void GradExecutor::UpdateInputArgsInfo(const InputArgsInfoPtr &input_args_info, 
     grad_flag_ = false;
     obj_order_ = 0;
   }
-  input_args_info->out_value = PyNativeAlgo::DataConvert::PyObjToValue(out);
+  // TopCell need to get real Tensor instead of a StubTensor.
+  input_args_info->out_value =
+    PyNativeAlgo::DataConvert::PyObjToValue(out, input_args_info->cell_id != top_cell()->cell_id());
 }
 
 void GradExecutor::EndGraphImpl(const InputArgsInfoPtr &input_args_info) {
@@ -760,6 +806,8 @@ void GradExecutor::DoGradForCustomBprop(const InputArgsInfoPtr &input_args_info,
   if (!input_args_info->has_custom_bprop || input_args_info->custom_bprop_cell_count != 0) {
     return;
   }
+  // There are tasks to DoOpGrad in another thread.
+  forward()->WaitForwardTask();
   MS_LOG(DEBUG) << "Do grad for custom bprop";
   MS_EXCEPTION_IF_NULL(input_args_info->custom_bprop_prim);
   auto op_run_info = std::make_shared<FrontendOpRunInfo>();
@@ -890,6 +938,7 @@ void GradExecutor::CheckNeedCompileGraph(const InputArgsInfoPtr &input_args_info
     // the graph info of the internal top cell needs to be updated so that the external top cell can perceive it.
     if (!input_args_info->is_grad_topest_cell) {
       pre_top_cell->SetGraphInfoMap(pre_top_cell->fg(), new_top_cell->graph_info_map().at(new_top_cell->fg()));
+      MS_LOG(DEBUG) << "TopCell:graph_info_map get whole map";
     }
     pre_top_cell->set_forward_already_run(true);
   }
@@ -905,6 +954,7 @@ TopCellInfoPtr GradExecutor::GetAlreadyRunTopCell(const std::string &already_run
 
 void GradExecutor::GradNetInner(const prim::GradOperationPtr &grad, const py::object &obj, const py::object &weights,
                                 const py::object &grad_position, const py::args &args) {
+  PyNativeAlgo::Common::GetPyNativeExecutor()->forward_executor()->WaitForwardTask();
   MS_EXCEPTION_IF_NULL(top_input_args_info_);
   MS_LOG(DEBUG) << "GradNetInner start " << args.size() << ", cell_id " << top_input_args_info_->cell_id
                 << ", input args info ptr " << top_input_args_info_.get();
@@ -1046,6 +1096,7 @@ std::vector<AnfNodePtr> GradExecutor::GetWeightsArgs(const py::object &weights, 
     } else {
       MS_LOG(DEBUG) << "No weights passed by python, add all graph_info weights parameters to bprop graph";
       const auto &graph_info = top_cell()->graph_info_map().at(curr_g());
+      MS_LOG(DEBUG) << "TopCell:graph_info_map get weight_params";
       for (auto it : graph_info->weight_params) {
         (void)w_args.emplace_back(it.second);
       }
@@ -1165,7 +1216,8 @@ void GradExecutor::SetGradOrder(const std::string &obj_id) {
 }
 
 py::object GradExecutor::CheckAlreadyRun(const prim::GradOperationPtr &grad, const py::object &obj,
-                                         const py::object &grad_hash_id, const py::args &args) {
+                                         const py::object &weights, const py::object &grad_hash_id,
+                                         const py::args &args) {
   const auto &obj_id = PyNativeAlgo::PyParser::GetIdByPyObj(obj);
 
   // Check current cell grad order and erase it if in current top cell list
@@ -1175,9 +1227,11 @@ py::object GradExecutor::CheckAlreadyRun(const prim::GradOperationPtr &grad, con
   if (!py::isinstance<py::none>(grad_hash_id)) {
     grad_hash_id_str = std::string(py::str(grad_hash_id));
   }
+
+  std::string weights_obj_id = GetWeightsObjIdsByWeights(weights);
   grad_operation_ = std::to_string(static_cast<int>(grad->get_all_)) +
                     std::to_string(static_cast<int>(grad->get_by_list_)) +
-                    std::to_string(static_cast<int>(grad->sens_param_)) + grad_hash_id_str;
+                    std::to_string(static_cast<int>(grad->sens_param_)) + grad_hash_id_str + weights_obj_id;
 
   std::string input_args_id;
   for (size_t i = 0; i < args.size(); ++i) {
@@ -1300,7 +1354,7 @@ void GradExecutor::DoParameterReplace(const FuncGraphPtr &first_grad_fg, const s
   SwitchTopCell();
   auto outer_graph_info = top_cell()->graph_info_map().at(curr_g());
   MS_EXCEPTION_IF_NULL(outer_graph_info);
-
+  MS_LOG(DEBUG) << "TopCell:graph_info_map get input_params";
   // Replace inputs param
   MS_EXCEPTION_IF_NULL(inputs);
   for (const auto &forward_arg : forward_args) {
@@ -1329,6 +1383,7 @@ void GradExecutor::DoParameterReplace(const FuncGraphPtr &first_grad_fg, const s
       (void)inner_graph_used_weights_set.emplace(weight_tensor->id());
     }
   }
+  MS_LOG(DEBUG) << "TopCell:graph_info_map get weight_params";
   for (const auto &weight : inner_graph_info->weight_params) {
     // If weight used in graph, but not need get grad by gradnet, it will be a valuenode, no need replace
     if (inner_graph_used_weights_set.find(weight.first) == inner_graph_used_weights_set.end()) {
@@ -1443,6 +1498,7 @@ AnfNodePtr GradExecutor::GetInput(const ValuePtr &v, const string &obj_id) const
 AnfNodePtr GradExecutor::GetParamInput(const ValuePtr &v, const std::string &id) const {
   const auto &graph_info = top_cell()->graph_info_map().at(curr_g());
   MS_EXCEPTION_IF_NULL(graph_info);
+  MS_LOG(DEBUG) << "TopCell:graph_info_map get input_params and weight_params";
   // Get input param input
   const auto it = graph_info->input_params.find(id);
   if (it != graph_info->input_params.end()) {
@@ -1476,6 +1532,7 @@ AnfNodePtr GradExecutor::GetParamInput(const ValuePtr &v, const std::string &id)
 }
 
 AnfNodePtr GradExecutor::GetOutputNodeAsInput(const std::string &obj_id) const {
+  MS_LOG(DEBUG) << "TopCell:graph_info_map get node_map";
   const auto &graph_info = top_cell()->graph_info_map().at(curr_g());
   MS_EXCEPTION_IF_NULL(graph_info);
   const auto it = graph_info->node_map.find(obj_id);
@@ -2094,6 +2151,7 @@ bool GradExecutor::IsGraphDynamic(const AnfNodePtr &anf_node, const size_t node_
 
 void GradExecutor::CheckGraphDynamic(const AnfNodePtr &anf_node, bool is_ms_function_node,
                                      const std::string &graph_phase) const {
+  std::unique_lock<std::mutex> lock(async_mutex_);
   if (top_cell()->use_dynamic_shape_process()) {
     top_cell()->IncreaseOpIndex();
     return;
@@ -2103,7 +2161,7 @@ void GradExecutor::CheckGraphDynamic(const AnfNodePtr &anf_node, bool is_ms_func
   bool use_dynamic_shape_process = IsGraphDynamic(anf_node, node_idx, is_ms_function_node, graph_phase);
   top_cell()->IncreaseOpIndex();
   if (use_dynamic_shape_process) {
-    MS_LOG(DEBUG) << "Set use_dynamic_shape_process: " << use_dynamic_shape_process;
+    MS_LOG(WARNING) << "Set use_dynamic_shape_process: " << use_dynamic_shape_process;
     top_cell()->set_use_dynamic_shape_process(use_dynamic_shape_process);
     (void)cell_id_with_dynamic_detect_nodes_.erase(top_cell()->obj_id_with_grad_order());
   }

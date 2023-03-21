@@ -16,8 +16,8 @@
 #include "pipeline/pynative/pynative_utils.h"
 #include <algorithm>
 #include <vector>
-#include "backend/common/optimizer/helper.h"
-#include "backend/common/optimizer/op_adaptation_info_factory.h"
+#include "include/backend/optimizer/helper.h"
+#include "include/backend/optimizer/op_adaptation_info_factory.h"
 #include "pybind_api/ir/primitive_py.h"
 #include "utils/ms_context.h"
 #include "ir/cell.h"
@@ -25,30 +25,20 @@
 #include "include/common/utils/convert_utils_py.h"
 #include "include/common/debug/anf_ir_dump.h"
 #include "pipeline/jit/parse/data_converter.h"
+#include "include/common/utils/stub_tensor.h"
 
 namespace mindspore {
 namespace pynative {
 namespace PyNativeAlgo {
 namespace {
-ValuePtr GetInputStructural(const ValuePtr &input) {
-  if (!input->isa<ValueSequence>()) {
-    return MakeValue<int64_t>(-1);
-  }
-  auto seq = input->cast_ptr<ValueSequence>();
-  std::vector<ValuePtr> tuple_structural;
-  for (size_t i = 0; i < seq->size(); ++i) {
-    (void)tuple_structural.emplace_back(GetInputStructural((*seq)[i]));
-  }
-  return std::make_shared<ValueTuple>(tuple_structural);
-}
-
 void ClonePrim(const FrontendOpRunInfoPtr &op_run_info) {
   // Clone a new prim
   MS_EXCEPTION_IF_NULL(op_run_info);
-  op_run_info->op_prim = std::make_shared<PrimitivePy>(*(op_run_info->op_prim));
-  MS_EXCEPTION_IF_NULL(op_run_info->op_prim->adapter());
-  if (op_run_info->op_prim->adapter()->attached_primitive() == nullptr) {
-    op_run_info->op_prim->adapter()->set_attached_primitive(op_run_info->op_prim);
+  auto new_prim = std::make_shared<PrimitivePy>(*(op_run_info->op_prim->cast<PrimitivePyPtr>()));
+  op_run_info->op_prim = new_prim;
+  MS_EXCEPTION_IF_NULL(new_prim->adapter());
+  if (new_prim->adapter()->attached_primitive() == nullptr) {
+    new_prim->adapter()->set_attached_primitive(new_prim);
   }
 }
 
@@ -93,7 +83,7 @@ std::string GetFnInfoByPyObj(const py::object &obj) {
 AbstractBasePtr Common::SetAbstractValueToAnyValue(const AbstractBasePtr &abs) {
   MS_EXCEPTION_IF_NULL(abs);
   if (abs->isa<abstract::AbstractTensor>()) {
-    abs->set_value(kAnyValue);
+    abs->set_value(kValueAny);
   } else if (abs->isa<abstract::AbstractTuple>() || abs->isa<abstract::AbstractList>()) {
     const auto &abs_seq = abs->cast<abstract::AbstractSequencePtr>();
     for (const auto &elem : abs_seq->elements()) {
@@ -111,7 +101,9 @@ AbstractBasePtr Common::SetAbstractValueToAnyValue(const AbstractBasePtr &abs) {
 
 std::string Common::GetIdByValue(const ValuePtr &v) {
   MS_EXCEPTION_IF_NULL(v);
-  if (v->isa<tensor::Tensor>()) {
+  if (v->isa<stub::StubNode>()) {
+    return v->cast<stub::StubNodePtr>()->id();
+  } else if (v->isa<tensor::Tensor>()) {
     return v->cast<tensor::TensorPtr>()->id();
   } else if (v->isa<Cell>()) {
     return v->cast<CellPtr>()->id();
@@ -312,11 +304,53 @@ void Common::ReplaceCNodeWithValueNode(const FuncGraphPtr &bprop_graph) {
   PyNativeAlgo::Common::DumpGraphIR("replace_cnode_with_valuenode.ir", bprop_graph);
 }
 
+ValuePtr StubNodeToValueInner(const ValuePtr &v) {
+  MS_EXCEPTION_IF_NULL(v);
+  if (utils::isa<stub::StubNode>(v)) {
+    auto stub = utils::cast<stub::StubNodePtr>(v);
+    return stub->WaitValue();
+  } else if (utils::isa<ValueSequence>(v)) {
+    const auto &value_seq = utils::cast<ValueSequencePtr>(v);
+    const auto &values = value_seq->value();
+    ValuePtrList value_list;
+    std::transform(values.begin(), values.end(), std::back_inserter(value_list),
+                   [](const ValuePtr &value) { return StubNodeToValueInner(value); });
+    if (utils::isa<ValueTuple>(v)) {
+      return std::make_shared<ValueTuple>(value_list);
+    } else if (utils::isa<ValueList>(v)) {
+      return std::make_shared<ValueList>(value_list);
+    } else {
+      MS_LOG(EXCEPTION) << "Not support ValueSequence " << v->ToString();
+    }
+  } else {
+    return v;
+  }
+}
+
+void Common::StubNodeToValue(const FrontendOpRunInfoPtr &op_run_info) {
+  MS_EXCEPTION_IF_NULL(op_run_info);
+  for (size_t i = 0; i < op_run_info->input_size; i++) {
+    op_run_info->input_value[i] = StubNodeToValueInner(op_run_info->input_value[i]);
+  }
+}
+
+std::string GetIdByStubTensor(const py::object &obj) {
+  const auto &value = PyStubNodeCast(obj);
+  MS_EXCEPTION_IF_NULL(value);
+  if (value->isa<tensor::Tensor>()) {
+    return value->cast<tensor::TensorPtr>()->id();
+  } else if (value->isa<stub::StubNode>()) {
+    return value->cast<stub::StubNodePtr>()->id();
+  } else {
+    MS_LOG(EXCEPTION) << "Not Tensor or StubNode";
+  }
+}
+
 std::string PyParser::GetIdByPyObj(const py::object &obj) {
   if (py::isinstance<tensor::Tensor>(obj)) {
     return obj.cast<tensor::TensorPtr>()->id();
   } else if (IsStubTensor(obj)) {
-    return ConvertStubTensor(obj)->id();
+    return GetIdByStubTensor(obj);
   } else if (py::isinstance<Cell>(obj)) {
     return obj.cast<CellPtr>()->id();
   } else if (py::isinstance<mindspore::Type>(obj)) {
@@ -360,25 +394,43 @@ void PyParser::SetPrim(const FrontendOpRunInfoPtr &op_run_info, const py::object
     MS_LOG(EXCEPTION) << "Pyobj is empty";
   }
   op_run_info->op_prim = prim;
+  op_run_info->signatures = prim->signatures();
 }
 
-void PyParser::ParseOpInputByPythonObj(const FrontendOpRunInfoPtr &op_run_info, const py::list &op_inputs) {
+void PyParser::ParseOpInputByPythonObj(const FrontendOpRunInfoPtr &op_run_info, const py::list &op_inputs, bool stub) {
   MS_EXCEPTION_IF_NULL(op_run_info);
   op_run_info->input_size = op_inputs.size();
   op_run_info->input_value.resize(op_run_info->input_size);
   for (size_t i = 0; i < op_run_info->input_size; ++i) {
-    op_run_info->input_value[i] = PyNativeAlgo::DataConvert::PyObjToValue(op_inputs[i]);
+    op_run_info->input_value[i] = PyNativeAlgo::DataConvert::PyObjToValue(op_inputs[i], stub);
   }
 }
 
 py::object DataConvert::ValueToPyObj(const ValuePtr &v) { return ValueToPyData(v); }
 
-ValuePtr DataConvert::PyObjToValue(const py::object &obj) {
+ValuePtr DataConvert::PyObjToValue(const py::object &obj, bool stub) {
   // In PyNative mode, AdapterTensor is treated as ms.Tensor.
   if (py::hasattr(obj, PYTHON_ADAPTER_TENSOR) && py::getattr(obj, PYTHON_ADAPTER_TENSOR).cast<bool>()) {
     py::setattr(obj, PYTHON_ADAPTER_TENSOR, py::bool_(false));
   }
-  ValuePtr converted_ret = parse::data_converter::PyDataToValue(obj);
+  ValuePtr converted_ret;
+  if (stub) {
+    converted_ret = parse::data_converter::PyDataToStubNode(obj);
+  } else {
+    converted_ret = parse::data_converter::PyDataToValue(obj);
+  }
+  if (converted_ret == nullptr) {
+    MS_LOG(EXCEPTION) << "Attribute convert error with type: " << std::string(py::str(obj));
+  }
+  return converted_ret;
+}
+
+ValuePtr DataConvert::PyObjToStubNode(const py::object &obj) {
+  // In PyNative mode, AdapterTensor is treated as ms.Tensor.
+  if (py::hasattr(obj, PYTHON_ADAPTER_TENSOR) && py::getattr(obj, PYTHON_ADAPTER_TENSOR).cast<bool>()) {
+    py::setattr(obj, PYTHON_ADAPTER_TENSOR, py::bool_(false));
+  }
+  ValuePtr converted_ret = parse::data_converter::PyDataToStubNode(obj);
   if (converted_ret == nullptr) {
     MS_LOG(EXCEPTION) << "Attribute convert error with type: " << std::string(py::str(obj));
   }
@@ -750,8 +802,6 @@ void DataConvert::GetInputTensor(const FrontendOpRunInfoPtr &op_run_info, const 
 
   // Get input tensors.
   op_prim->BeginRecordAddAttr();
-  std::vector<ValuePtr> inputs_structural;
-  bool is_dyn_input = false;
   for (size_t index = 0; index < op_run_info->input_size; ++index) {
     const ValuePtr &input_object = op_run_info->input_value[index];
     // convert const input to attr
@@ -773,15 +823,7 @@ void DataConvert::GetInputTensor(const FrontendOpRunInfoPtr &op_run_info, const 
         (void)dyn_v.emplace_back(-1);
         op_prim->set_attr(kAttrDynInputSizes, MakeValue(dyn_v));
       }
-      auto input_structural = GetInputStructural(input_object);
-      is_dyn_input = true;
-      (void)inputs_structural.emplace_back(input_structural);
-    } else {
-      (void)inputs_structural.emplace_back(MakeValue<int64_t>(-1));
     }
-  }
-  if (is_dyn_input) {
-    op_prim->set_attr(kAttrTupleInputStructural, std::make_shared<ValueTuple>(inputs_structural));
   }
   op_prim->EndRecordAddAttr();
   ReplaceValueNodeWithParameter(op_run_info, device_target);

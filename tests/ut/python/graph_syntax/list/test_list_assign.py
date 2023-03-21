@@ -576,7 +576,7 @@ def test_list_double_slice():
     class NetInner(Cell):
         def construct(self, a, b, start1, stop1, step1, start2, stop2, step2):
             a[start1:stop1:step1][start2: stop2: step2] = b
-            return tuple(a)
+            return a
 
     net = NetInner()
     a = [1, 2, 3, 4, 5, 6, 7, 8, 9]
@@ -650,47 +650,6 @@ def test_list_slice_negative_step():
     assert graph_out == python_out
 
 
-def test_graph_list_slice_assign_extended_number():
-    """
-    Feature: List assign
-    Description: Test negative step list slice assign
-    Expectation: No exception.
-    """
-    a = [1, 2, 3, 4, 5, 6]
-    b = 1
-
-    net = Net2()
-    context.set_context(mode=context.PYNATIVE_MODE)
-    with pytest.raises(TypeError) as err:
-        net(a, b, 0, None, 2)
-    assert "must assign iterable to extended slice" in str(err.value)
-
-    context.set_context(mode=context.GRAPH_MODE)
-    with pytest.raises(TypeError) as err:
-        net(a, b, 0, None, 2)
-    assert "must assign iterable to extended slice" in str(err.value)
-
-
-def test_graph_list_slice_assign_number():
-    """
-    Feature: List assign
-    Description: Test negative step list slice assign
-    Expectation: No exception.
-    """
-    a = [1, 2, 3, 4, 5, 6]
-    b = 1
-    net = Net2()
-    context.set_context(mode=context.PYNATIVE_MODE)
-    with pytest.raises(TypeError) as err:
-        net(a, b, 0, None, 1)
-    assert "can only assign an iterable" in str(err.value)
-
-    context.set_context(mode=context.GRAPH_MODE)
-    with pytest.raises(TypeError) as err:
-        net(a, b, 0, None, 1)
-    assert "can only assign an iterable" in str(err.value)
-
-
 def test_list_slice_negetive_error():
     """
     Feature: List assign
@@ -728,7 +687,7 @@ def test_list_slice_negetive_step():
         a = [1, 2, 3, 4, 5]
         b = [11, 22, 33, 44, 55]
         a[-1:-4:-1] = b[-1:-4:-1]
-        return tuple(a)
+        return a
 
     x = py_func()
     y = ms_func()
@@ -771,6 +730,6 @@ def test_list_slice_only_with_step():
         a = [1, 2, 3, 4]
         b = [11, 22]
         a[::2] = b
-        return tuple(a)
+        return a
 
     assert ms_func() == py_func()

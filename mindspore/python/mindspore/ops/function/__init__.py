@@ -78,6 +78,7 @@ from .array_func import (
     scatter_nd_max,
     scatter_nd_min,
     tril,
+    triu,
     gather,
     gather_d,
     gather_elements,
@@ -408,6 +409,9 @@ from .math_func import (
     quantile,
     tril_indices,
     triu_indices,
+    nextafter,
+    trace,
+    histc
 )
 from .nn_func import (
     adaptive_avg_pool1d,
@@ -419,6 +423,7 @@ from .nn_func import (
     avg_pool1d,
     avg_pool2d,
     avg_pool3d,
+    max_pool2d,
     max_pool3d,
     batch_norm,
     celu,
@@ -442,6 +447,7 @@ from .nn_func import (
     is_floating_point,
     intopk,
     interpolate,
+    upsample,
     kl_div,
     log_softmax,
     lrn,
@@ -498,8 +504,11 @@ from .nn_func import (
     hardsigmoid,
 )
 from .linalg_func import (
+    eig,
+    geqrf,
     svd,
-    pinv
+    pinv,
+    qr
 )
 from .sparse_func import (
     coalesce,

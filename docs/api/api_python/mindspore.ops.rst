@@ -59,6 +59,7 @@ MindSpore中 `mindspore.ops` 接口与上一版本相比，新增、删除和支
     mindspore.ops.binary_cross_entropy_with_logits
     mindspore.ops.cosine_embedding_loss
     mindspore.ops.cross_entropy
+    mindspore.ops.ctc_loss
     mindspore.ops.gaussian_nll_loss
     mindspore.ops.hinge_embedding_loss
     mindspore.ops.huber_loss
@@ -155,6 +156,7 @@ MindSpore中 `mindspore.ops` 接口与上一版本相比，新增、删除和支
     mindspore.ops.padding
     mindspore.ops.pixel_shuffle
     mindspore.ops.pixel_unshuffle
+    mindspore.ops.upsample
 
 数学运算函数
 ----------------
@@ -263,13 +265,13 @@ MindSpore中 `mindspore.ops` 接口与上一版本相比，新增、删除和支
     mindspore.ops.mul
     mindspore.ops.multiply
     mindspore.ops.mvlgamma
-    mindspore.ops.nanquantile
     mindspore.ops.neg
     mindspore.ops.negative
+    mindspore.ops.nextafter
+    mindspore.ops.polar
     mindspore.ops.polygamma
     mindspore.ops.positive
     mindspore.ops.pow
-    mindspore.ops.quantile
     mindspore.ops.rad2deg
     mindspore.ops.ravel
     mindspore.ops.real
@@ -319,9 +321,11 @@ Reduction函数
     mindspore.ops.argmin
     mindspore.ops.cummax
     mindspore.ops.cummin
+    mindspore.ops.cumprod
     mindspore.ops.cumsum
     mindspore.ops.fmax
     mindspore.ops.fmin
+    mindspore.ops.histc
     mindspore.ops.logsumexp
     mindspore.ops.max
     mindspore.ops.mean
@@ -390,8 +394,10 @@ Reduction函数
     mindspore.ops.batch_dot
     mindspore.ops.det
     mindspore.ops.dot
+    mindspore.ops.eig
     mindspore.ops.inner
     mindspore.ops.inverse
+    mindspore.ops.geqrf
     mindspore.ops.ger
     mindspore.ops.kron
     mindspore.ops.lstsq
@@ -400,7 +406,6 @@ Reduction函数
     mindspore.ops.matrix_exp
     mindspore.ops.matrix_diag
     mindspore.ops.matrix_diag_part
-    mindspore.ops.matrix_power
     mindspore.ops.matrix_set_diag
     mindspore.ops.mm
     mindspore.ops.mv
@@ -411,6 +416,8 @@ Reduction函数
     mindspore.ops.tensor_dot
     mindspore.ops.logdet
     mindspore.ops.slogdet
+    mindspore.ops.qr
+    mindspore.ops.trace
 
 谱函数
 ^^^^^^^^^^^^^
@@ -567,6 +574,7 @@ Array操作
     mindspore.ops.tensor_split
     mindspore.ops.tile
     mindspore.ops.tril
+    mindspore.ops.triu
     mindspore.ops.transpose
     mindspore.ops.unbind
     mindspore.ops.unique
@@ -583,7 +591,6 @@ Array操作
     mindspore.ops.vstack
     mindspore.ops.where
     mindspore.ops.cross
-    mindspore.ops.cumprod
     mindspore.ops.renorm
 
 类型转换
@@ -659,6 +666,9 @@ Parameter操作函数
 稀疏函数
 ----------------
 
+.. warning::
+    以下是实验性接口，后续可能删除或修改。
+
 .. mscnplatwarnautosummary::
     :toctree: ops
     :nosignatures:
@@ -670,6 +680,9 @@ Parameter操作函数
 
 COO函数
 ^^^^^^^^^^^^^^^^
+
+.. warning::
+    以下是实验性接口，后续可能删除或修改。
 
 .. mscnplatwarnautosummary::
     :toctree: ops
@@ -712,6 +725,9 @@ COO函数
 
 CSR函数
 ^^^^^^^^^^^^^^^^
+
+.. warning::
+    以下是实验性接口，后续可能删除或修改。
 
 .. mscnplatwarnautosummary::
     :toctree: ops

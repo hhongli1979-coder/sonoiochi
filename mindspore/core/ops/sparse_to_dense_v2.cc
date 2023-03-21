@@ -41,6 +41,11 @@ abstract::ShapePtr SparseToDenseV2InferShape(const PrimitivePtr &primitive,
   auto output_shape_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(output_shape_shape_ptr)[kShape];
   auto values_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(values_shape_ptr)[kShape];
   auto default_value_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(default_value_shape_ptr)[kShape];
+  if (IsDynamic(indices_shape) || IsDynamic(output_shape_shape) || IsDynamic(values_shape) ||
+      IsDynamic(default_value_shape)) {
+    return std::make_shared<abstract::Shape>(ShapeVector{abstract::Shape::kShapeRankAny});
+  }
+
   (void)CheckAndConvertUtils::CheckInteger("indices dimension", static_cast<int64_t>(indices_shape.size()), kLessEqual,
                                            Indiceselement, prim_name);
   (void)CheckAndConvertUtils::CheckInteger("outshape dimension", static_cast<int64_t>(output_shape_shape.size()),
@@ -62,7 +67,7 @@ abstract::ShapePtr SparseToDenseV2InferShape(const PrimitivePtr &primitive,
   auto output_shape_type_element = output_shape_type_id->element();
   MS_EXCEPTION_IF_NULL(output_shape_type_element);
   std::vector<int64_t> y_shape;
-  if (!input_args[1]->BuildValue()->isa<AnyValue>() && !input_args[1]->BuildValue()->isa<None>()) {
+  if (!input_args[1]->BuildValue()->isa<ValueAny>() && !input_args[1]->BuildValue()->isa<None>()) {
     if (indices_shape.size() == 0) {
       if (values_shape.size() != 0 && values_shape[0] != 1) {
         MS_EXCEPTION(ValueError) << "For '" << prim_name << "', the indices_shape[0] is 1"

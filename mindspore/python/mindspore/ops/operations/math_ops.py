@@ -20,6 +20,7 @@ from __future__ import division
 import numpy as np
 
 from mindspore import context
+from mindspore import log as logger
 from mindspore.ops import signature as sig
 from mindspore._checkparam import Validator as validator
 from mindspore._checkparam import Rel
@@ -589,7 +590,7 @@ class ReduceMean(_Reduce):
 
     Inputs:
         - **x** (Tensor[Number]) - The input tensor. The dtype of the tensor to be reduced is number.
-          :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should be less than 8.
+          :math:`(N, *)` where :math:`*` means, any number of additional dimensions, its rank should be less than 8.
         - **axis** (Union[int, tuple(int), list(int)]) - The dimensions to reduce. Default: (), reduce all dimensions.
           Only constant value is allowed. Must be in the range [-r, r).
 
@@ -745,7 +746,7 @@ class ReduceSum(PrimitiveWithCheck):
 
     Inputs:
          - **x** (Tensor[Number]) - The input tensor. The dtype of the tensor to be reduced is number.
-           :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should be less than 8.
+           :math:`(N, *)` where :math:`*` means, any number of additional dimensions, its rank should be less than 8.
          - **axis** (Union[int, tuple(int), list(int)]) - The dimensions to reduce. Default: (), reduce all dimensions
            when skip_mode is false. Only constant value is allowed. Must be in the range [-rank(`x`), rank(`x`)).
 
@@ -972,7 +973,7 @@ class ReduceMax(_Reduce):
 
     Inputs:
          - **x** (Tensor[Number]) - The input tensor. The dtype of the tensor to be reduced is number.
-           :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should be less than 8.
+           :math:`(N, *)` where :math:`*` means, any number of additional dimensions, its rank should be less than 8.
          - **axis** (Union[int, tuple(int), list(int)]) - The dimensions to reduce. Default: (), reduce all dimensions.
            Only constant value is allowed. Must be in the range [-r, r).
 
@@ -1056,7 +1057,7 @@ class ReduceMin(_Reduce):
 
     Inputs:
         - **x** (Tensor[Number]) - The input tensor. The dtype of the tensor to be reduced is number.
-          :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should be less than 8.
+          :math:`(N, *)` where :math:`*` means, any number of additional dimensions, its rank should be less than 8.
         - **axis** (Union[int, tuple(int), list(int)]) - The dimensions to reduce. Default: (), reduce all dimensions.
           Only constant value is allowed. Must be in the range [-r, r).
 
@@ -1179,7 +1180,7 @@ class ReduceProd(_Reduce):
 
     Inputs:
         - **x** (Tensor[Number]) - The input tensor. The dtype of the tensor to be reduced is number.
-          :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should be less than 8.
+          :math:`(N, *)` where :math:`*` means, any number of additional dimensions, its rank should be less than 8.
         - **axis** (Union[int, tuple(int), list(int)]) - The dimensions to reduce. Default: (), reduce all dimensions.
           Only constant value is allowed. Must be in the range [-r, r).
 
@@ -1395,7 +1396,29 @@ class LpNorm(Primitive):
     .. math::
         output = sum(abs(input)**p)**(1/p)
 
-    Refer to :func:`mindspore.ops.norm` for more details.
+    Args:
+        axis(int,list,tuple): Specifies which dimension or dimensions of input to calculate the norm across.
+        p(int, optional): The order of norm. Default: 2.
+        keep_dims(bool, optional): Whether the output tensors have dim retained or not. Default: False.
+        epsilon(float, optional): A value added to the denominator for numerical stability. Default: 1e-12.
+
+    Inputs:
+        - **input** (Tensor) - Input tensor.
+
+    Outputs:
+        Tensor, has the same dtype as `input`, its shape depends on `axis`. For example, if the shape of input
+        is :math:`(2, 3, 4)`, `axis` is :math:`[0, 1]`, output shape will be :math:`(4,)`.
+
+    Raises:
+        TypeError: If `input` is not a Tensor.
+        TypeError: If dtype of `input` is not one of: float16, float32.
+        TypeError: If `p` is not an int.
+        TypeError: If `axis` is not an int, a tuple or a list.
+        TypeError: If `axis` is a tuple or a list, but the element of `axis` is not an int.
+        TypeError: If `keep_dims` is not a bool.
+        ValueError: If the element of `axis` is out of the range :math:`[-r, r)`,
+            where :math:`r` is the rank of `input`.
+        ValueError: If the length of shape of `axis` is bigger than the length of shape of `input`.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -1445,9 +1468,9 @@ class MatMul(PrimitiveWithCheck):
 
     Inputs:
         - **a** (Tensor) - The first tensor to be multiplied. The shape of the tensor is :math:`(N, C)`. If
-          `transpose_a` is True, its shape must be :math:`(N, C)` after transpose.
+          `transpose_a` is True, its shape must be :math:`(C, N)` after transpose.
         - **b** (Tensor) - The second tensor to be multiplied. The shape of the tensor is :math:`(C, M)`. If
-          `transpose_b` is True, its shape must be :math:`(C, M)` after transpose.
+          `transpose_b` is True, its shape must be :math:`(M, C)` after transpose.
 
     Outputs:
         Tensor, the shape of the output tensor is :math:`(N, M)`.
@@ -1817,35 +1840,20 @@ class InplaceUpdateV2(Primitive):
     r"""
     Updates specified rows with values in `v`.
 
-    Note:
-        This operator only supports dynamic shape. As for static shape, please use operator 'InplaceUpdate' instead.
-
-    Args:
-
-    Inputs:
-        - **x** (Tensor) - A tensor which to be inplace updated. It can be one of the following data types:
-          float32, float16 and int32.
-        - **indices** (Union[int, tuple]): Indices into the left-most dimension of `x`, and determines which rows of x
-            to update with v. It is an int or tuple, whose value is in [0, the first dimension size of x).
-        - **v** (Tensor) - A tensor with the same type as `x` and the same dimension size as `x` except
-          the first dimension, which must be the same as the size of `indices`.
-
-    Outputs:
-        Tensor, with the same type and shape as the input `x`.
-
-    Raises:
-        TypeError: If `indices` is neither int nor tuple.
-        TypeError: If `indices` is a tuple and its element is not an int.
+    Refer to :func:`mindspore.ops.inplace_update` for more details.
 
     Supported Platforms:
-        ``Ascend``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import numpy as np
+        >>> import mindspore
+        >>> from mindspore import Tensor, ops
         >>> indices = (0, 1)
         >>> x = Tensor(np.array([[1, 2], [3, 4], [5, 6]]), mindspore.float32)
         >>> v = Tensor(np.array([[0.5, 1.0], [1.0, 1.5]]), mindspore.float32)
-        >>> inplace_update = ops.InplaceUpdate(indices)
-        >>> output = inplace_update(x, v)
+        >>> inplace_update_v2 = ops.InplaceUpdateV2()
+        >>> output = inplace_update_v2(x, indices, v)
         >>> print(output)
         [[0.5 1. ]
          [1.  1.5]
@@ -1865,40 +1873,13 @@ class InplaceUpdateV2(Primitive):
 
 class InplaceUpdate(Primitive):
     r"""
-    Updates specified rows with values in `v`.
-
-    Args:
-        indices (Union[int, tuple]): Indices into the left-most dimension of `x`, and determines which rows of x
-            to update with v. It is an int or tuple, whose value is in [0, the first dimension size of x).
-
-    Inputs:
-        - **x** (Tensor) - A tensor which to be inplace updated. It can be one of the following data types:
-          float32, float16 and int32.
-        - **v** (Tensor) - A tensor with the same type as `x` and the same dimension size as `x` except
-          the first dimension, which must be the same as the size of `indices`.
-
-    Outputs:
-        Tensor, with the same type and shape as the input `x`.
-
-    Raises:
-        TypeError: If `indices` is neither int nor tuple.
-        TypeError: If `indices` is a tuple and its element is not an int.
+    The InplaceUpdate interface is deprecated. Please use the :class:`mindspore.ops.InplaceUpdateV2` instead.
 
     Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
-
-    Examples:
-        >>> indices = (0, 1)
-        >>> x = Tensor(np.array([[1, 2], [3, 4], [5, 6]]), mindspore.float32)
-        >>> v = Tensor(np.array([[0.5, 1.0], [1.0, 1.5]]), mindspore.float32)
-        >>> inplace_update = ops.InplaceUpdate(indices)
-        >>> output = inplace_update(x, v)
-        >>> print(output)
-        [[0.5 1. ]
-         [1.  1.5]
-         [5.  6. ]]
+        Deprecated
     """
 
+    @deprecated("2.0", "ops.InplaceUpdateV2", False)
     @prim_attr_register
     def __init__(self, indices):
         """Initialize InplaceUpdate"""
@@ -1990,7 +1971,7 @@ class InplaceSub(Primitive):
     Refer to :func:`mindspore.ops.inplace_sub` for more details.
 
     Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
+        ``Ascend`` ``CPU``
 
     Examples:
         >>> import numpy as np
@@ -2278,7 +2259,7 @@ class Reciprocal(PrimitiveWithCheck):
 
     Inputs:
         - **x** (Tensor) - The input tensor.
-          :math:`(N,*)` where :math:`*` means, any number of additional dimensions.
+          :math:`(N, *)` where :math:`*` means, any number of additional dimensions.
 
     Outputs:
         Tensor, has the same shape as the `x`.
@@ -2387,18 +2368,16 @@ class Logit(Primitive):
     r"""
     Calculate the logit of a tensor element-wise. Element in `x` is clamped to [eps, 1-eps].
 
-    .. math::
-        \begin{align}
-        y_{i} & = \ln(\frac{z_{i}}{1 - z_{i}}) \\
-        z_{i} & = \begin{cases}
-        x_{i} & \text{if eps is None} \\
-        \text{eps} & \text{if } x_{i} \lt \text{eps} \\
-        x_{i} & \text{if } \text{eps} \leq x_{i} \leq 1 - \text{eps} \\
-        1 - \text{eps} & \text{if } x_{i} \gt 1 - \text{eps}
-        \end{cases}
-        \end{align}
-
     Refer to :func:`mindspore.ops.logit` for more details.
+
+    Args:
+        eps (float, optional): The epsilon. The input clamp bound is defined as [eps, 1-eps]. Default: -1.0.
+
+    Inupts:
+        - **x** (Tensor) - The input tensor.
+
+    Outputs:
+        Tensor, with the same shape and dtype as the `x`.
 
     Supported Platforms:
         ``GPU`` ``CPU``
@@ -2421,10 +2400,33 @@ class Logit(Primitive):
 
 class ReduceStd(Primitive):
     """
-    Returns the standard-deviation and mean of each row of the input tensor in the dimension `axis`.
+    Returns the standard-deviation and mean of each row of the input Tensor in the dimension `axis`.
     If `axis` is a list of dimensions, reduce over all of them.
 
-    Refer to :func:`mindspore.ops.std` for more details.
+    Args:
+        axis (Union[int, tuple(int), list(int)], optional): The dimensions to reduce.
+            Default: (), reduce all dimensions. Only constant value is allowed.
+            Let `r` be rank of `input_x`, it should be in the range :math:`[-r,r)`.
+        unbiased (bool, optional):  Whether to use Bessel’s correction.
+            If True, will use the Bessel correction unbiased estimation.
+            If False, will through the biased estimation to calculate the standard deviation.
+            Default: True.
+        keep_dims (bool, optional): Whether the output Tensor has dim retained or not.
+            If True, keep these reduced dimensions specified by `axis` and the length is 1.
+            If False, don't keep these dimensions.
+            Default: Fasle.
+
+    Inputs:
+        - **input_x** (Tensor[Number]) - The input Tensor, it has dtype Number with shape
+          :math:`(N, *)` where :math:`*` means any number of additional dimensions.
+
+    Outputs:
+        Tuple(output_std, output_mean) containing the standard deviation and mean.
+
+    Raises:
+        TypeError: If `keep_dims` is not a bool.
+        TypeError: If `input_x` is not a Tensor.
+        ValueError: If `axis` is not one of the following: int, tuple or list.
 
     Supported Platforms:
         ``Ascend`` ``CPU``
@@ -2656,7 +2658,7 @@ class Histogram(Primitive):
         max (float, optional): An optional float of the upper end of the range (inclusive). Default value is 0.0.
 
     Inputs:
-        - **x** (Tensor) - the input tensor, type support list [float16, float32, int32]
+        - **x** (Tensor) - the input tensor, type support list :math:`[float16, float32, int32]`.
 
     Outputs:
         Tensor, 1-D Tensor with type int32.
@@ -2702,7 +2704,7 @@ class HistogramFixedWidth(PrimitiveWithInfer):
 
     Inputs:
         - **x** (Tensor) - Numeric Tensor. Must be one of the following types: int32, float32, float16.
-        - **range** (Tensor) - Must have the same data type as `x`, and the shape is (2,).
+        - **range** (Tensor) - Must have the same data type as `x`, and the shape is :math:`(2,)`.
           x <= range[0] will be mapped to histogram[0], x >= range[1] will be mapped to histogram[-1].
 
     Outputs:
@@ -2977,6 +2979,16 @@ class RealDiv(_MathBinaryOp):
     Divides the first input tensor by the second input tensor in floating-point type element-wise.
 
     Refer to :func:`mindspore.ops.div` for more details.
+
+    Inputs:
+        - **x** (Union[Tensor, Number, bool]) - The first input is a number or
+          a bool or a tensor whose data type is number or bool.
+        - **y** (Union[Tensor, Number, bool]) - The second input is a number or
+          a bool when the first input is a tensor or a tensor whose data type is number or bool.
+
+    Outputs:
+        Tensor, the shape is the same as the one after broadcasting,
+        and the data type is the one with higher precision or higher digits among the two inputs.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -3355,7 +3367,7 @@ class Mod(_MathBinaryOp):
         - When the elements of input exceed 2048, the accuracy of operator cannot guarantee the requirement of
           double thousandths in the mini form.
         - Due to different architectures, the calculation results of this operator on NPU and CPU may be inconsistent.
-        - If shape is expressed as :math:`(D1,D2... ,Dn)`, then :math:`D1*D2... *DN<=1000000,n<=8`.
+        - If shape is expressed as :math:`(D1, D2, ..., Dn)`, then :math:`D1*D2... *DN<=1000000,n<=8`.
 
     Inputs:
         - **x** (Union[Tensor, numbers.Number, bool]) - The first input is a number, a bool
@@ -3739,10 +3751,10 @@ class Quantile(Primitive):
     Computes the q-th quantiles of all elements in the input tensor, doing a linear interpolation when the
     q-th quantile lies between two data points.
 
-    Refer to :func:`mindspore.ops.quantile` and :func:`mindspore.ops.nanquantile` for more detail.
+    Refer to :func:`mindspore.ops.quantile` and :func:`mindspore.ops.nanquantile` for more details.
 
     Supported Platforms:
-        ``GPU`` ``CPU``
+
 
     Examples:
         >>> quantile = ops.Quantile()
@@ -3863,12 +3875,12 @@ class EqualCount(PrimitiveWithInfer):
     Inputs:
         - **x** (Tensor) - The first input tensor. If the data type and shape of `y` are determined, then `x`
           must be the same as `y`, and vice versa.
-          :math:`(N,*)` where :math:`*` means, any number of additional dimensions.
+          :math:`(N, *)` where :math:`*` means, any number of additional dimensions.
         - **y** (Tensor) - The second input tensor. If the data type and shape of `x` are determined, then `y`
           must be the same as `x`, and vice versa.
 
     Outputs:
-        Tensor, with the type same as input tensor and shape as (1,).
+        Tensor, with the type same as input tensor and shape as :math:`(1,)`.
 
     Raises:
         TypeError: If `x` or `y` is not a Tensor.
@@ -3960,7 +3972,8 @@ class Greater(PrimitiveWithCheck):
 
 class GreaterEqual(PrimitiveWithCheck):
     r"""
-    Computes the boolean value of :math:`x >= y` element-wise.
+    Given two Tensors, compares them element-wise to check if each element in the first
+    Tensor is greater than or equal to the corresponding element in the second Tensor.
 
     Refer to :func:`mindspore.ops.ge` for more details.
 
@@ -3992,9 +4005,18 @@ class GreaterEqual(PrimitiveWithCheck):
 
 class Lerp(Primitive):
     """
-    Calculate the linear interpolation between two tensors based on the weight parameter.
+    Does a linear interpolation of two tensors start and end based on a float or tensor weight.
 
     Refer to :func:`mindspore.ops.lerp` for more details.
+
+    Inputs:
+        - **start** (Tensor) - The tensor with the starting points. Data type must be float16 or float32.
+        - **end** (Tensor) - The tensor with the ending points. Data type must be the same as `start`.
+        - **weight** (Union[float, Tensor]) - The weight for the interpolation formula. Must be a float
+          or a scalar tensor with float16 or float32 data type.
+
+    Outputs:
+        Tensor, has the same type and shape as input `start`.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -4292,7 +4314,7 @@ class FloatStatus(Primitive):
           :math:`(N,*)` where :math:`*` means, any number of additional dimensions.
 
     Outputs:
-        Tensor, has the shape of `(1,)`, and the dtype is `mindspore.dtype.float32`.
+        Tensor, has the shape of :math:`(1,)`, and the dtype is `mindspore.dtype.float32`.
 
     Raises:
         TypeError: If dtype of `x` is not in [float16, float32, float64].
@@ -4318,13 +4340,13 @@ class NPUAllocFloatStatus(Primitive):
     """
     Allocates a flag to store the overflow status.
 
-    The flag is a tensor whose shape is `(8,)` and data type is `mindspore.dtype.float32`.
+    The flag is a tensor whose shape is :math:`(8,)` and data type is `mindspore.dtype.float32`.
 
     Note:
         Please refer to the Examples of :class:`mindspore.ops.NPUGetFloatStatus`.
 
     Outputs:
-        Tensor, has the shape of `(8,)`.
+        Tensor, has the shape of :math:`(8,)`.
 
     Supported Platforms:
         ``Ascend``
@@ -4339,6 +4361,7 @@ class NPUAllocFloatStatus(Primitive):
     @prim_attr_register
     def __init__(self):
         """Initialize NPUAllocFloatStatus"""
+        logger.warning("The 'NPUAllocFloatStatus' operator will be deprecated in the future. Please don't use it.")
 
 
 class NPUGetFloatStatus(Primitive):
@@ -4348,7 +4371,7 @@ class NPUGetFloatStatus(Primitive):
 
 
     Note:
-        The flag is a tensor whose shape is `(8,)` and data type is `mindspore.dtype.float32`.
+        The flag is a tensor whose shape is :math:`(8,)` and data type is `mindspore.dtype.float32`.
         If the sum of the flag equals to 0, there is no overflow happened. If the sum of the
         flag is bigger than 0, there is overflow happened.
         In addition, there are strict sequencing requirements for use, i.e., before
@@ -4408,6 +4431,7 @@ class NPUGetFloatStatus(Primitive):
     @prim_attr_register
     def __init__(self):
         """Initialize NPUGetFloatStatus"""
+        logger.warning("The 'NPUGetFloatStatus' operator will be deprecated in the future. Please don't use it.")
 
 
 class NPUClearFloatStatus(Primitive):
@@ -4471,6 +4495,173 @@ class NPUClearFloatStatus(Primitive):
     @prim_attr_register
     def __init__(self):
         """Initialize NPUClearFloatStatus"""
+        logger.warning("The 'NPUClearFloatStatus' operator will be deprecated in the future. Please don't use it.")
+
+
+class NPUGetFloatStatusV2(Primitive):
+    """
+    Get the flag for storage overflow status. This flag is located in a register at a
+    fixed address on the `Ascend` device, and overflow information is automatically
+    written to this register.
+    The flag is a one-dimensional Tensor with shape :math:`(8,)` and data type `mindspore.dtype.int32`.
+    If the value of flag is zero, no overflow has occurred, otherwise, overflow.
+    When performing overflow detection on the network, you should first call `NPUClearFloatStatusV2` to
+    reset the register before the detection, and then call `NPUGetFloatStatusV2` to get the register
+    status after the network execution is completed.
+
+    Note:
+        - In order to avoid mis-optimization by the compiler, additional input is added to
+          this operator. The input is defined as a shape of: math:`(8,)` and data type of
+          `mindspore.dtype.int32` Tensor, meaningless.
+        - Since this op lacks contextual dependencies with parameters in the network,
+          :class:`mindspore.ops.Depend` needs to be used to ensure order of execution.
+
+    Inputs:
+        Tensor, an additional input created to avoid compiler optimization, is specified as shape :math:`(8,)`,
+        data type is `mindspore.dtype.int32`, and has no actual meaning.
+        Usually use the output of `NPUClearFloatStatusV2`.
+
+    Outputs:
+        Tensor, shape and data type are the same as input. If all are zero, it means no overflow, otherwise, overflow.
+
+    Raises:
+        TypeError: If `x` is not a Tensor.
+        TypeError: If dtype of `x` is not int32.
+        ValueError: If shape of `x` is not equal to :math:`(8,)`.
+
+    Supported Platforms:
+        ``Ascend``
+
+    Examples:
+        >>> import mindspore as ms
+        >>> import numpy as np
+        >>> from mindspore import ops, nn, Tensor
+        >>> from mindspore.ops.operations.math_ops import NPUGetFloatStatusV2, NPUClearFloatStatusV2
+        >>> class Net(nn.Cell):
+        ...     def __init__(self):
+        ...         super().__init__()
+        ...         self.clear_status = NPUClearFloatStatusV2()
+        ...         self.get_status = NPUGetFloatStatusV2()
+        ...         self.sub = ops.Sub()
+        ...         self.neg = ops.Neg()
+        ...         self.equal = ops.Equal()
+        ...         self.reduce_all = ops.ReduceAll(keep_dims=False)
+        ...         self.base = Tensor([0], dtype=ms.int32)
+        ...
+        ...     def construct(self, x):
+        ...         init = Tensor([0]*8, dtype=ms.int32)
+        ...         clear_status = self.clear_status(init)
+        ...         x = ops.depend(x, clear_status)
+        ...         res = self.sub(x, self.neg(x))
+        ...         init = ops.depend(init, res)
+        ...         get_status = self.get_status(init)
+        ...         flag = self.equal(self.base, get_status)
+        ...         overall_finite = self.reduce_all(flag)
+        ...         overflow = not overall_finite
+        ...         return overflow
+        ...
+        >>> value = 65504
+        >>> data = np.full((2, 3), value, dtype=np.float16)
+        >>> x = Tensor(data, dtype=ms.float16)
+        >>> net = Net()
+        >>> res = net(x)
+        >>> print(res)
+        True
+        >>> value = 10
+        >>> data = np.full((2, 3), value, dtype=np.float16)
+        >>> x = Tensor(data, dtype=ms.float16)
+        >>> net = Net()
+        >>> res = net(x)
+        >>> print(res)
+        False
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        """Initialize NPUGetFloatStatusV2"""
+
+
+
+class NPUClearFloatStatusV2(Primitive):
+    """
+    Clear the flag for storage overflow status. This flag is located in a register at a
+    fixed address on the `Ascend` device, and overflow information is automatically
+    written to this register.
+    The flag is a one-dimensional Tensor with shape :math:`(8,)` and data type `mindspore.dtype.int32`.
+    If the value of flag is zero, no overflow has occurred, otherwise, overflow.
+    When performing overflow detection on the network, you should first call `NPUClearFloatStatusV2` to
+    reset the register before the detection, and then call `NPUGetFloatStatusV2` to get the register
+    status after the network execution is completed.
+
+    Note:
+        - In order to avoid mis-optimization by the compiler, additional input and output are added to
+          this operator. The input and output are defined as a shape of: math:`(8,)` and data type of
+          `mindspore.dtype.int32` Tensor, meaningless.
+        - Since this op lacks contextual dependencies with parameters in the network,
+          :class:`mindspore.ops.Depend` needs to be used to ensure order of execution.
+
+    Inputs:
+        Tensor, an additional input created to avoid compiler optimization, is specified as shape :math:`(8,)`,
+        data type is `mindspore.dtype.int32`, and has no actual meaning.
+
+    Outputs:
+        Tensor, shape and data type are the same as input, meaningless.
+
+    Raises:
+        TypeError: If `x` is not a Tensor.
+        TypeError: If dtype of `x` is not int32.
+        ValueError: If shape of `x` is not equal to :math:`(8,)`.
+
+    Supported Platforms:
+        ``Ascend``
+
+    Examples:
+        >>> import mindspore as ms
+        >>> import numpy as np
+        >>> from mindspore import ops, nn, Tensor
+        >>> from mindspore.ops.operations.math_ops import NPUGetFloatStatusV2, NPUClearFloatStatusV2
+        >>> class Net(nn.Cell):
+        ...     def __init__(self):
+        ...         super().__init__()
+        ...         self.clear_status = NPUClearFloatStatusV2()
+        ...         self.get_status = NPUGetFloatStatusV2()
+        ...         self.sub = ops.Sub()
+        ...         self.neg = ops.Neg()
+        ...         self.equal = ops.Equal()
+        ...         self.reduce_all = ops.ReduceAll(keep_dims=False)
+        ...         self.base = Tensor([0], dtype=ms.int32)
+        ...
+        ...     def construct(self, x):
+        ...         init = Tensor([0]*8, dtype=ms.int32)
+        ...         clear_status = self.clear_status(init)
+        ...         x = ops.depend(x, clear_status)
+        ...         res = self.sub(x, self.neg(x))
+        ...         init = ops.depend(init, res)
+        ...         get_status = self.get_status(init)
+        ...         flag = self.equal(self.base, get_status)
+        ...         overall_finite = self.reduce_all(flag)
+        ...         overflow = not overall_finite
+        ...         return overflow
+        ...
+        >>> value = 65504
+        >>> data = np.full((2, 3), value, dtype=np.float16)
+        >>> x = Tensor(data, dtype=ms.float16)
+        >>> net = Net()
+        >>> res = net(x)
+        >>> print(res)
+        True
+        >>> value = 10
+        >>> data = np.full((2, 3), value, dtype=np.float16)
+        >>> x = Tensor(data, dtype=ms.float16)
+        >>> net = Net()
+        >>> res = net(x)
+        >>> print(res)
+        False
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        """Initialize NPUClearFloatStatusV2"""
 
 
 class Cos(Primitive):
@@ -4677,7 +4868,7 @@ class Sign(Primitive):
 
     Inputs:
         - **x** (Tensor) - The input tensor.
-          :math:`(N,*)` where :math:`*` means, any number of additional dimensions.
+          :math:`(N, *)` where :math:`*` means, any number of additional dimensions.
 
     Outputs:
         Tensor, has the same shape and dtype as the `x`.
@@ -4825,7 +5016,6 @@ class SquareSumAll(Primitive):
     Returns the square sum of a tensor element-wise.
 
     .. math::
-
         \left\{\begin{matrix}out_{x} = {\textstyle \sum_{0}^{N}} (x_{i})^2
         \\out_{y} = {\textstyle \sum_{0}^{N}} (y_{i})^2
         \end{matrix}\right.
@@ -4835,7 +5025,7 @@ class SquareSumAll(Primitive):
 
     Inputs:
         - **x** (Tensor) - The input tensor. The data type must be float16 or float32.
-          :math:`(N,*)` where :math:`*` means, any number of additional dimensions.
+          :math:`(N, *)` where :math:`*` means, any number of additional dimensions.
         - **y** (Tensor) - The input tensor has the same type and shape as the `x`.
 
     Outputs:
@@ -4931,8 +5121,7 @@ class BesselI0(Primitive):
     Computes BesselI0 of input element-wise.
 
     Inputs:
-        - **x** (Tensor) - The shape of tensor is
-          :math:`(N,*)` where :math:`*` means, any number of additional dimensions.
+        - **x** (Tensor) - The input tensor.
           Data type must be float16, float32 or float64.
 
     Outputs:
@@ -4962,8 +5151,7 @@ class BesselI1(Primitive):
     Computes BesselI1 of input element-wise.
 
     Inputs:
-        - **x** (Tensor) - The shape of tensor is
-          :math:`(N,*)` where :math:`*` means, any number of additional dimensions.
+        - **x** (Tensor) - The input tensor.
           Data type must be float16 or float32.
 
     Outputs:
@@ -5000,8 +5188,7 @@ class BesselI0e(Primitive):
     where bessel_i0 is Bessel function of the first kind with 0 order.
 
     Inputs:
-        - **x** (Tensor) - The shape of tensor is
-          :math:`(N,*)` where :math:`*` means, any number of additional dimensions.
+        - **x** (Tensor) - The input tensor.
           Data type must be float16, float32 or float64.
 
     Outputs:
@@ -5040,8 +5227,7 @@ class BesselI1e(Primitive):
     where bessel_i1 is Bessel function of the first kind with 1 order.
 
     Inputs:
-        - **x** (Tensor) - The shape of tensor is
-          :math:`(N,*)` where :math:`*` means, any number of additional dimensions.
+        - **x** (Tensor) - The input tensor.
           Data type must be float16 or float32, float64.
 
     Outputs:
@@ -5073,8 +5259,7 @@ class BesselK0(Primitive):
     Computes BesselK0 of input element-wise.
 
     Inputs:
-        - **x** (Tensor) - The shape of tensor is
-          :math:`(N,*)` where :math:`*` means, any number of additional dimensions.
+        - **x** (Tensor) - The input tensor.
           Data type must be float16, float32, float64.
 
     Outputs:
@@ -5104,8 +5289,7 @@ class BesselK1(Primitive):
     Computes BesselK1 of input element-wise.
 
     Inputs:
-        - **x** (Tensor) - The shape of tensor is
-          :math:`(N,*)` where :math:`*` means, any number of additional dimensions.
+        - **x** (Tensor) - The input tensor.
           Data type must be float16, float32, float64.
 
     Outputs:
@@ -5135,8 +5319,7 @@ class BesselK0e(Primitive):
     Computes BesselK0e of input element-wise.
 
     Inputs:
-        - **x** (Tensor) - The shape of tensor is
-          :math:`(N,*)` where :math:`*` means, any number of additional dimensions.
+        - **x** (Tensor) - The input tensor.
           Data type must be float16, float32, float64.
 
     Outputs:
@@ -5166,8 +5349,7 @@ class BesselK1e(Primitive):
     Computes BesselK1e of input element-wise.
 
     Inputs:
-        - **x** (Tensor) - The shape of tensor is
-          :math:`(N,*)` where :math:`*` means, any number of additional dimensions.
+        - **x** (Tensor) - The input tensor.
           Data type must be float16, float32, float64.
 
     Outputs:
@@ -5197,8 +5379,7 @@ class BesselJ0(Primitive):
     Computes BesselJ0 of input element-wise.
 
     Inputs:
-        - **x** (Tensor) - The shape of tensor is
-          :math:`(N,*)` where :math:`*` means, any number of additional dimensions.
+        - **x** (Tensor) - The input tensor.
           Data type must be float16, float32 or float64.
 
     Outputs:
@@ -5229,8 +5410,7 @@ class BesselJ1(Primitive):
     Computes BesselJ1 of input element-wise.
 
     Inputs:
-        - **x** (Tensor) - The shape of tensor is
-          :math:`(N,*)` where :math:`*` means, any number of additional dimensions.
+        - **x** (Tensor) - The input tensor.
           Data type must be float16, float32 or float64.
 
     Outputs:
@@ -5261,8 +5441,7 @@ class BesselY0(Primitive):
     Computes BesselY0 of input element-wise.
 
     Inputs:
-        - **x** (Tensor) - The shape of tensor is
-          :math:`(N,*)` where :math:`*` means, any number of additional dimensions.
+        - **x** (Tensor) - The input tensor.
           Data type must be float16, float32 or float64.
 
     Outputs:
@@ -5293,8 +5472,7 @@ class BesselY1(Primitive):
     Computes BesselY1 of input element-wise.
 
     Inputs:
-        - **x** (Tensor) - The shape of tensor is
-          :math:`(N,*)` where :math:`*` means, any number of additional dimensions.
+        - **x** (Tensor) - The input tensor.
           Data type must be float16, float32 or float64.
 
     Outputs:
@@ -5516,7 +5694,7 @@ class MatrixPower(Primitive):
         ValueError: If n is negative but got input x has singular matrices.
 
     Supported Platforms:
-        ``Ascend`` ``CPU``
+
 
     Examples:
         >>> x = Tensor([[[0, 1], [-1, 0]], [[1, 0], [0, -1]]], dtype=ms.float32)
@@ -5542,7 +5720,7 @@ class MatrixDeterminant(Primitive):
     Refer to :func:`mindspore.ops.det` for more details.
 
     Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
+
 
     Examples:
         >>> input_x = Tensor(np.array([[[-4.5, -1.5], [7.0, 6.0]], [[2.5, 0.5], [3.0, 9.0]]]), mindspore.float32)
@@ -5566,7 +5744,7 @@ class LogMatrixDeterminant(Primitive):
     Refer to :func:`mindspore.ops.slogdet` for more details.
 
     Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
+
 
     Examples:
         >>> input_x = Tensor(np.array([[[-4.5, -1.5], [7.0, 6.0]], [[2.5, 0.5], [3.0, 9.0]]]), mindspore.float32)
@@ -5769,7 +5947,7 @@ class ComplexAbs(Primitive):
 
     .. math::
 
-        y = \sqrt{a^2+b^2}.
+        y = \sqrt{a^2+b^2}
 
     Inputs:
         - **x** (Tensor) - A Tensor, types: complex64, complex128.
@@ -5956,18 +6134,18 @@ class TridiagonalMatMul(Primitive):
     Inputs:
         - **superdiag** (Tensor) - Superdiagonals of Tridiagonal Matrices to the left of multiplication.
           Data types must be: float16, float32, double, complex64, complex128.
-          The shape is [..., 1, M].
+          The shape is :math:`(..., 1, M)`.
           Last element is ignored.
         - **maindiag** (Tensor) - Maindiagonals of Tridiagonal Matrices to the left of multiplication.
           Data types must be: float16, float32, double, complex64, complex128.
-          The shape is [..., 1, M].
+          The shape is :math:`(..., 1, M)`.
         - **subdiag** (Tensor) - Subdiagonals of Tridiagonal Matrices to the left of multiplication.
           Data types must be: float16, float32, double, complex64, complex128.
-          The shape is [..., 1, M].
+          The shape is :math:`(..., 1, M)`.
           First element is ignored.
         - **rhs** (Tensor) - MxN Matrices to the right of multiplication.
           Data types must be: float16, float32, double, complex64, complex128.
-          The shape is [..., M, N].
+          The shape is :math:`(..., 1, M)`.
 
     Outputs:
         Tensor, with the same shape and data type as the `rhs`.
@@ -5991,7 +6169,7 @@ class TridiagonalMatMul(Primitive):
                     are not same.
 
     Supported Platforms:
-        ``Ascend`` ``CPU``
+        ``CPU``
 
     Examples:
         >>> tridiagonalmatmul = ops.TridiagonalMatMul()
@@ -6156,7 +6334,7 @@ class MatrixExp(Primitive):
     Refer to :func:`mindspore.ops.matrix_exp` for more details.
 
     Supported Platforms:
-        ``Ascend`` ``CPU``
+
 
     Examples:
         >>> matrix_exp = ops.MatrixExp()
@@ -6324,20 +6502,23 @@ class LuSolve(Primitive):
 
     Note:
         The batch dimensions of lu_pivots must match the batch dimensions of lu_data, the size of the dimension and the
-        number of each dimension must be the same. For example, lu_data is (3, 3, 2, 2) lu_pivots is (3, 3, 2),
-        lu_data's batch dimensions is (3, 3), lu_pivots's batch dimensions is (3, 3).
+        number of each dimension must be the same. For example, lu_data is :math:`(3, 3, 2, 2)` lu_pivots is
+        :math:`(3, 3, 2)`,
+        lu_data's batch dimensions is :math:`(3, 3)`, lu_pivots's batch dimensions is :math:`(3, 3)`.
 
         The batch dimensions of lu_data must match the batch dimensions of x, the batch dimensions may have
         different sizes, from right to left, the corresponding dimensions must be equal. For example, lu_data
-        is (3, 3, 2, 2) x is (2, 3, 3, 2, 1), lu_data's batch dimensions is (3, 3), x's batch dimensions is (2, 3, 3).
+        is :math:`(3, 3, 2, 2)` x is :math:`(2, 3, 3, 2, 1)`, lu_data's batch dimensions is
+        :math:`(3, 3)`, x's batch dimensions is :math:`(2, 3, 3)`.
 
     Inputs:
-        - **x** (Tensor) - The input is a tensor of size `(*, m, k)`, where * is batch dimensions, with data type
+        - **x** (Tensor) - The input is a tensor of size :math:`(*, m, k)`, where * is batch dimensions, with data type
           float32, float16.
-        - **lu_data** (Tensor) - The input is a tensor of size `(*, m, m)`, where * is batch dimensions, that can
+        - **lu_data** (Tensor) - The input is a tensor of size :math:`(*, m, m)`, where * is batch dimensions, that can
           be decomposed into an upper
           triangular matrix U and a lower triangular matrix L, with data type float32, float16.
-        - **lu_pivots** (Tensor) - The input is a tensor of size `(*, m)`, where * is batch dimensions, that can
+        - **lu_pivots** (Tensor) - The input is a tensor of size :math:`(*, m)`,
+          where :math:`*` is batch dimensions, that can
           be converted to a permutation matrix P, with data type int32.
 
     Outputs:
@@ -6373,41 +6554,15 @@ class LuSolve(Primitive):
 
 class LuUnpack(Primitive):
     """
-    Unpack the LU_data and LU_pivots from a LU factorization of a tensor.
+    Converts `LU_data` and `LU_pivots` back into P, L and U matrices, where
+    P is a permutation matrix, L is a lower triangular matrix, and U is an
+    upper triangular matrix. Typically, `LU_data` and `LU_pivots` are generated
+    from the LU decomposition of a matrix.
 
-    Args:
-        unpack_data (bool, optional): A flag indicating if the LU_data should be unpacked.
-            If False, then the returned L and U are None. Default: True.
-        unpack_pivots (bool, optional): A flag indicating if the LU_pivots should be unpacked
-            into a permutation matrix P. If False, then the returned P is None. Default: True.
-
-    Inputs:
-        - **LU_data** (Tensor) - The packed LU factorization data. A tensor of size `[*, M, N]`,
-          where * is batch dimensions, with data type int8, uint8, int16, int32, int64, float16,
-          float32, float64. The dims of LU_data must be equal to or greater than 2.
-        - **LU_pivots** (Tensor) - The packed LU factorization pivots. A tensor of size `[*, min(M, N)]`,
-          where * is batch dimensions, with data type int8, uint8, int16, int32, int64.
-
-    Outputs:
-        - **pivots** (Tensor) - The permutation matrix of LU factorization. The shape is `[*, M, M]`,
-          the dtype is same as `LU_data`.
-        - **L** (Tensor) - The L matrix  of LU factorization. The dtype is the same as `LU_data`.
-        - **U** (Tensor) - The U matrix  of LU factorization. The dtype is the same as `LU_data`.
-
-    Raises:
-        TypeError: If the dtype of `LU_data` is not one of the following: int8, uint8, int16, int32,
-                   int64, float16, float32, float64.
-        TypeError: If the dtype of `LU_pivots` is not one of the following: int8, uint8, int16, int32, int64.
-        ValueError: If the dimension of `LU_data` is less than 2.
-        ValueError: If the dimension of `LU_pivots` is less than 1.
-        ValueError: If the size of the last dimension of LU_pivots is not equal to the minimum of the sizes of
-                    the last two dimensions of LU_data.
-        ValueError: If the batch dimensions of LU_data's does not match LU_pivots's batch dimensions.
-        ValueError: On the CPU platform, if the value of `LU_pivots` are out of range[1, LU_data.shape[-2]).
-        RuntimeError: On the Ascend platform, if the value of `LU_pivots` are out of range[1, LU_data.shape[-2]).
+    Refer to :func:`mindspore.ops.lu_unpack` for more details.
 
     Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
+        ``GPU`` ``CPU``
 
     Examples:
         >>> LU_data = Tensor(np.array([[[-0.3806, -0.4872,  0.5536],
@@ -6580,7 +6735,7 @@ class CholeskyInverse(Primitive):
     Refer to :func:`mindspore.ops.cholesky_inverse` for more details.
 
     Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
+        ``Ascend`` ``CPU``
 
     Examples:
         >>> x = Tensor(np.array([[2,0,0], [4,1,0], [-1,1,2]]), mindspore.float32)
@@ -6604,6 +6759,17 @@ class Cross(Primitive):
     Returns the cross product of vectors in dimension `dim` of x1 and x2.
 
     Refer to :func:`mindspore.ops.cross` for more details.
+
+    Args:
+        dim (int): Spefcified dim along which to cumpute cross product with. Default: -65530.
+
+    Inputs:
+        - **x1** (Tensor) - Input Tensor.
+        - **x2** (Tensor) - Another input Tensor, must have the same shape and
+          the same type as `x1`, and the size of their `dim` dimension should be 3.
+
+    Outputs:
+        Tensor, has the same shape and type as inputs.
 
     Supported Platforms:
         ``Ascend`` ``CPU``
@@ -6652,10 +6818,10 @@ class RaggedRange(Primitive):
 
           - if type of the input `starts`, input `limits` and input `deltas`
             are int32 or int64, shape of the output `rt_dense_values` is equal to
-            sum(abs(limits[i] - starts[i]) + abs(deltas[i] - 1) / abs(deltas[i])),
+            :math:`sum(abs(limits[i] - starts[i]) + abs(deltas[i] - 1) / abs(deltas[i]))`.
           - if type of the input `starts`, input `limits` and input `deltas`
             are float32 or float64, shape of the output `rt_dense_values` is equal to
-            sum(ceil(abs((limits[i] - starts[i]) / deltas[i]))).
+            :math:`sum(ceil(abs((limits[i] - starts[i]) / deltas[i])))`.
 
     Raises:
         TypeError: If any input is not Tensor.
@@ -6818,15 +6984,14 @@ class SparseSegmentMean(Primitive):
 
 
 class Zeta(Primitive):
-    """
+    r"""
     Compute the Hurwitz zeta function ζ(x,q) of input Tensor.
 
     .. warning::
         This is an experimental prototype that is subject to change and/or deletion.
 
     .. math::
-
-        \\zeta \\left ( x,q \\right )=  \\textstyle \\sum_{n=0} ^ {\\infty} \\left (  q+n\\right )^{-x}
+        \zeta \left ( x,q \right )=  \textstyle \sum_{n=0} ^ {\infty} \left ( q+n\right )^{-x}
 
     Inputs:
         - **x** (Tensor) - A Tensor, types: float32, float64.
@@ -7138,10 +7303,10 @@ class FFTWithSize(Primitive):
         norm (str, optional): The normalization, optional values: ["backward", "forward", "ortho"].
             Default value: "backward".
 
-            - "backward" has the direct transforms unscaled and the inverse transforms scaled by 1/n,
+            - "backward" has the direct transforms unscaled and the inverse transforms scaled by :math:`1/n`,
               where n is the input x's element numbers.
             - "ortho" has both direct and inverse transforms are scaled by :math:`1/\sqrt(n)`.
-            - "forward" has the direct transforms scaled by 1/n and the inverse transforms unscaled.
+            - "forward" has the direct transforms scaled by :math:`1/n` and the inverse transforms unscaled.
 
         onesided (bool, optional): Controls whether the input is halved to avoid redundancy. Default: True.
         signal_sizes (list, optional): Size of the original signal (the signal before rfft, no batch dimension),
@@ -7216,29 +7381,7 @@ class Polar(Primitive):
     r"""
     Converts polar coordinates to Cartesian coordinates.
 
-    Returns a complex tensor, its elements are Cartesian coordinates constructed with the polar
-    coordinates which is specified by radial distance `abs` and polar angle `angle`.
-
-    .. math::
-
-        y_{i} =  abs_{i} * cos(angle_{i}) + abs_{i} * sin(angle_{i}) * j
-
-    Inputs:
-        - **abs** (Tensor) - Radial distance. The shape of tensor is
-          :math:`(N,*)` where :math:`N` means the batchsize of the input tensor,
-          :math:`*` means, any number of additional dimensions.
-          Must be one of the following types: float32, float64.
-
-        - **angle** (Tensor) - Polar angle. It has the same shape and dtype as `abs`.
-
-    Outputs:
-        Tensor, has the same shape and data type as `abs`.
-
-    Raises:
-        TypeError: If neither `abs` nor `angle` is a Tensor.
-        TypeError: If the dtype of input is not one of: float32, float64.
-        TypeError: If the dtypes of `abs` and `angle` are not the same.
-        ValueError: If `abs`'s shape is not the same as `angle`.
+    Refer to :func:`mindspore.ops.polar` for more details.
 
     Supported Platforms:
         ``GPU`` ``CPU``
@@ -7313,6 +7456,18 @@ class TrilIndices(Primitive):
     and returns them as a 2-by-N Tensor.
 
     Refer to :func:`mindspore.ops.tril_indices` for more details.
+
+    Args:
+        row (int): number of rows in the 2-D matrix.
+        col (int): number of columns in the 2-D matrix.
+        offset (int, optional): diagonal offset from the main diagonal. Default: 0.
+        dtype (:class:`mindspore.dtype`, optional): The specified type of output tensor.
+            An optional data type of `mstype.int32` and `mstype.int64`. Default: `mstype.int32`.
+
+    Outputs:
+        - **y** (Tensor) - indices of the elements in lower triangular part of matrix. The type specified by `dtype`.
+          The shape of output is :math:`(2, tril\_size)`, where :math:`tril\_size` is the number of elements in the
+          lower triangular matrix.
 
     Supported Platforms:
         ``GPU`` ``CPU``
@@ -7521,6 +7676,18 @@ class TriuIndices(Primitive):
 
     Refer to :func:`mindspore.ops.triu_indices` for more details.
 
+    Args:
+        row (int): number of rows in the 2-D matrix.
+        col (int): number of columns in the 2-D matrix.
+        offset (int, optional): diagonal offset from the main diagonal. Default: 0.
+        dtype (:class:`mindspore.dtype`, optional): The specified type of output tensor.
+            An optional data type of `mstype.int32` and `mstype.int64`. Default: `mstype.int32`.
+
+    Outputs:
+        - **y** (Tensor) - indices of the elements in lower triangular part of matrix. The type specified by `dtype`.
+          The shape of output is :math:`(2, tril\_size)`, where :math:`tril\_size` is the number of elements in the
+          lower triangular matrix.
+
     Supported Platforms:
         ``GPU`` ``CPU``
 
@@ -7552,7 +7719,7 @@ class Fmin(Primitive):
     Refer to :func:`mindspore.ops.fmin` for more detail.
 
     Supported Platforms:
-        ``CPU``
+
 
     Examples:
         >>> x1 = Tensor(np.array([1.0, 5.0, 3.0]), mstype.float32)
@@ -7722,16 +7889,16 @@ class Qr(Primitive):
 
     Examples:
         >>> qr_op = ops.Qr(full_matrices=False)
-        >>> x = Tensor([[12., -51, 4], [6, 167, -68], [-4, 24, -41]], mstype.float32)
+        >>> x = Tensor([[20., -31, 7], [4, 270, -90], [-8, 17, -32]], mstype.float32)
         >>> q, r = qr_op(x)
         >>> print(q)
-        [[-0.8571428   0.39428577  0.3314286 ]
-        [-0.42857143 -0.90285724 -0.03428572]
-        [ 0.2857143  -0.17142859  0.94285715]]
+        [[-0.912871    0.16366126  0.37400758]
+         [-0.18257418 -0.9830709  -0.01544376]
+         [ 0.36514837 -0.08238228  0.92729706]]
         >>> print(r)
-        [[ -14.        -21.000008   13.999999]
-        [   0.       -175.         70.000015]
-        [   0.          0.        -34.999996]]
+        [[ -21.908903  -14.788506  -1.6431675]
+        [    0.       -271.9031    92.25824  ]
+        [    0.          0.       -25.665514 ]]
     """
 
     @prim_attr_register
@@ -7850,6 +8017,18 @@ class Roll(Primitive):
     Rolls the elements of a tensor along an axis.
 
     Refer to :func:`mindspore.ops.roll` for more details.
+
+    Args:
+        shift (Union[list(int), tuple(int), int]): Specifies the number of places by which elements are shifted
+            positively (towards larger indices) along the specified dimension. Negative shifts will roll the elements
+            in the opposite direction.
+        axis (Union[list(int), tuple(int), int]): Specifies the dimension indexes of shape to be rolled.
+
+    Inputs:
+        - **input_x** (Tensor) - Input tensor.
+
+    Outputs:
+        Tensor, has the same shape and type as `input_x`.
 
     Supported Platforms:
         ``Ascend`` ``GPU``

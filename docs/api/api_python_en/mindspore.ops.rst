@@ -59,6 +59,7 @@ Loss Functions
     mindspore.ops.binary_cross_entropy_with_logits
     mindspore.ops.cosine_embedding_loss
     mindspore.ops.cross_entropy
+    mindspore.ops.ctc_loss
     mindspore.ops.gaussian_nll_loss
     mindspore.ops.hinge_embedding_loss
     mindspore.ops.huber_loss
@@ -155,6 +156,7 @@ Image Functions
     mindspore.ops.padding
     mindspore.ops.pixel_shuffle
     mindspore.ops.pixel_unshuffle
+    mindspore.ops.upsample
 
 Mathematical Functions
 ----------------------
@@ -263,13 +265,13 @@ Element-wise Operations
     mindspore.ops.mul
     mindspore.ops.multiply
     mindspore.ops.mvlgamma
-    mindspore.ops.nanquantile
     mindspore.ops.neg
     mindspore.ops.negative
+    mindspore.ops.nextafter
+    mindspore.ops.polar
     mindspore.ops.polygamma
     mindspore.ops.positive
     mindspore.ops.pow
-    mindspore.ops.quantile
     mindspore.ops.rad2deg
     mindspore.ops.ravel
     mindspore.ops.real
@@ -319,9 +321,11 @@ Reduction Functions
     mindspore.ops.argmin
     mindspore.ops.cummax
     mindspore.ops.cummin
+    mindspore.ops.cumprod
     mindspore.ops.cumsum
     mindspore.ops.fmax
     mindspore.ops.fmin
+    mindspore.ops.histc
     mindspore.ops.logsumexp
     mindspore.ops.max
     mindspore.ops.mean
@@ -390,8 +394,10 @@ Linear Algebraic Functions
     mindspore.ops.batch_dot
     mindspore.ops.det
     mindspore.ops.dot
+    mindspore.ops.eig
     mindspore.ops.inner
     mindspore.ops.inverse
+    mindspore.ops.geqrf
     mindspore.ops.ger
     mindspore.ops.kron
     mindspore.ops.lstsq
@@ -400,7 +406,6 @@ Linear Algebraic Functions
     mindspore.ops.matrix_exp
     mindspore.ops.matrix_diag
     mindspore.ops.matrix_diag_part
-    mindspore.ops.matrix_power
     mindspore.ops.matrix_set_diag
     mindspore.ops.mm
     mindspore.ops.mv
@@ -411,6 +416,8 @@ Linear Algebraic Functions
     mindspore.ops.tensor_dot
     mindspore.ops.logdet
     mindspore.ops.slogdet
+    mindspore.ops.qr
+    mindspore.ops.trace
 
 Spectral Functions
 ^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -567,6 +574,7 @@ Array Operation
     mindspore.ops.tensor_split
     mindspore.ops.tile
     mindspore.ops.tril
+    mindspore.ops.triu
     mindspore.ops.transpose
     mindspore.ops.unbind
     mindspore.ops.unique
@@ -583,7 +591,6 @@ Array Operation
     mindspore.ops.vstack
     mindspore.ops.where
     mindspore.ops.cross
-    mindspore.ops.cumprod
     mindspore.ops.renorm
 
 Type Cast
@@ -659,6 +666,9 @@ Debugging Functions
 Sparse Functions
 ----------------
 
+.. warning::
+    The following APIs are experimental prototypes that are subject to change.
+
 .. msplatwarnautosummary::
     :toctree: ops
     :nosignatures:
@@ -670,6 +680,9 @@ Sparse Functions
 
 COO Functions
 ^^^^^^^^^^^^^
+
+.. warning::
+    The following APIs are experimental prototypes that are subject to change.
 
 .. msplatwarnautosummary::
     :toctree: ops
@@ -712,6 +725,9 @@ COO Functions
 
 CSR Functions
 ^^^^^^^^^^^^^
+
+.. warning::
+    The following APIs are experimental prototypes that are subject to change.
 
 .. msplatwarnautosummary::
     :toctree: ops

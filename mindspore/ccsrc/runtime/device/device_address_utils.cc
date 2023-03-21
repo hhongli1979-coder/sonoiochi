@@ -21,7 +21,7 @@
 #include <vector>
 #include <memory>
 #include "ir/tensor.h"
-#include "runtime/device/device_address.h"
+#include "include/backend/device_address.h"
 #include "runtime/device/hash_table.h"
 #include "runtime/device/ms_device_shape_transfer.h"
 #include "runtime/hardware/device_context_manager.h"
@@ -390,12 +390,12 @@ void DeviceAddressUtils::UpdateDeviceAddress(const session::AnfWithOutIndex &cur
       MS_LOG(ERROR) << error_info;
       if (AnfAlgo::IsKernelSelectBackoffOp(origin_pair.first)) {
         const auto &backoff_info = AnfAlgo::GetKernelSelectBackoffInfo(origin_pair.first);
-        MS_EXCEPTION(backoff_info.second) << backoff_info.second;
+        MS_EXCEPTION(backoff_info.second) << "#umsg#Kernel select failed:#umsg#" << backoff_info.second;
       } else if (AnfAlgo::IsKernelSelectBackoffOp(cur_pair.first)) {
         const auto &backoff_info = AnfAlgo::GetKernelSelectBackoffInfo(cur_pair.first);
-        MS_EXCEPTION(backoff_info.second) << backoff_info.second;
+        MS_EXCEPTION(backoff_info.second) << "#umsg#Kernel select failed:#umsg#" << backoff_info.second;
       } else {
-        MS_LOG(EXCEPTION) << error_info;
+        MS_LOG(EXCEPTION) << "#dmsg#Runtime error info:#dmsg#" << error_info;
       }
     }
     MS_LOG(INFO) << "Update device address: ref origin kernel is " << origin_pair.first->fullname_with_scope()
@@ -414,6 +414,18 @@ void DeviceAddressUtils::UpdateDeviceAddress(const session::AnfWithOutIndex &cur
   }
 }
 
+namespace {
+// Support the cascade ref node and get the first ref output recursive.
+session::AnfWithOutIndex GetRefNodeRecursive(const KernelGraphPtr &graph, const session::AnfWithOutIndex &out_pair) {
+  MS_EXCEPTION_IF_NULL(graph);
+  if (graph->IsInRefOutputMap(out_pair)) {
+    const auto &origin_pair = graph->GetRefCorrespondOutput(out_pair);
+    return GetRefNodeRecursive(graph, origin_pair);
+  }
+  return out_pair;
+}
+}  // namespace
+
 void DeviceAddressUtils::UpdateDeviceAddressForRefNode(const KernelGraphPtr &graph) {
   MS_EXCEPTION_IF_NULL(graph);
   auto &kernels = graph->execution_order();
@@ -427,7 +439,7 @@ void DeviceAddressUtils::UpdateDeviceAddressForRefNode(const KernelGraphPtr &gra
     for (size_t i = 0; i < output_num; ++i) {
       session::AnfWithOutIndex out_pair(kernel, i);
       if (graph->IsInRefOutputMap(out_pair)) {
-        auto origin_pair = graph->GetRefCorrespondOutput(out_pair);
+        const auto &origin_pair = GetRefNodeRecursive(graph, out_pair);
         UpdateDeviceAddress(out_pair, origin_pair);
       }
     }

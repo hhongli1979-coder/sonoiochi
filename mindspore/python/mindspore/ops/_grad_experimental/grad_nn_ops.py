@@ -53,8 +53,6 @@ from mindspore.ops.operations.nn_ops import PadV3
 from mindspore.ops.operations._grad_ops import PadV3Grad
 from mindspore.ops.operations.nn_ops import AvgPoolV1
 from mindspore.ops.operations._grad_ops import AvgPoolGradV1
-from mindspore.ops.operations.nn_ops import AdaptiveAvgPool2DV1
-from mindspore.ops.operations._grad_ops import AdaptiveAvgPool2DGradV1
 from mindspore.ops.operations.nn_ops import UpsampleNearest3D
 from mindspore.ops.operations._grad_ops import UpsampleNearest3DGrad
 from mindspore.ops.operations.nn_ops import MaxPoolV1
@@ -63,6 +61,7 @@ from mindspore.ops.operations.nn_ops import ReLUV3
 from mindspore.ops.operations._grad_ops import ReluGrad
 from mindspore.ops.operations.image_ops import ResizeLinear1D
 from mindspore.ops.operations.nn_ops import MaxPool3DWithArgmax
+from mindspore.ops.operations.nn_ops import MaxPoolWithArgmaxV2
 from mindspore.ops.operations.nn_ops import FractionalMaxPoolWithFixedKsize
 from mindspore.ops.operations._grad_ops import FractionalMaxPoolGradWithFixedKsize
 from mindspore.ops.operations.nn_ops import AdaptiveAvgPool3D
@@ -349,19 +348,6 @@ def get_bprop_adaptiveavgpool3d(self):
     return bprop
 
 
-@bprop_getters.register(AdaptiveAvgPool2DV1)
-def get_bprop_adaptive_avg_pool_2d_v1(self):
-    """Grad definition for `AdaptiveAvgPool2DV1` operation."""
-
-    shape = P.Shape()
-    def bprop(x, out, dout):
-        adaptive_avgpool_grad = AdaptiveAvgPool2DGradV1(orig_input_shape=shape(x))
-        dx = adaptive_avgpool_grad(dout)
-        return (dx,)
-
-    return bprop
-
-
 @bprop_getters.register(FractionalMaxPool)
 def get_bprop_fractional_max_pool(self):
     """Grad definition for `FractionalMaxPool` operation."""
@@ -535,6 +521,24 @@ def get_bprop_maxpool3dwithargmax(self):
 
     def bprop(x, out, dout):
         dx = maxpool3dwithargmax_grad(x, dout[0], out[1])
+        return (dx,)
+
+    return bprop
+
+
+@bprop_getters.register(MaxPoolWithArgmaxV2)
+def get_bprop_maxpoolwithargmaxv2(self):
+    """Grad definition for `MaxPoolWithArgmaxV2` operation."""
+    maxpoolwithargmaxv2_grad = G.MaxPoolGradWithArgmaxV2(
+        kernel_size=self.kernel_size,
+        strides=self.strides,
+        pads=self.pads,
+        dilation=self.dilation,
+        ceil_mode=self.ceil_mode,
+        argmax_type=self.argmax_type)
+
+    def bprop(x, out, dout):
+        dx = maxpoolwithargmaxv2_grad(x, dout[0], out[1])
         return (dx,)
 
     return bprop

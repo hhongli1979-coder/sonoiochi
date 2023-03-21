@@ -133,7 +133,7 @@ class NaturalExpDecayLR(LearningRateSchedule):
     For current step, the formula of computing decayed learning rate is:
 
     .. math::
-        decayed\_learning\_rate= learning\_rate * e^{-decay\_rate * p}
+        decayed\_learning\_rate = learning\_rate * e^{-decay\_rate * p}
 
     Where :
 
@@ -273,9 +273,8 @@ class CosineDecayLR(LearningRateSchedule):
     For current step, the formula of computing decayed learning rate is:
 
     .. math::
-        decayed\_learning\_rate = min\_lr + 0.5 * (max\_lr - min\_lr) *
-        (1 + cos(\frac{current\_step}{decay\_steps}\pi))
-
+        decayed\_learning\_rate = &min\_lr + 0.5 * (max\_lr - min\_lr) *\\
+        &(1 + cos(\frac{current\_step}{decay\_steps}\pi))
 
     Args:
         min_lr (float): The minimum value of learning rate.
@@ -343,8 +342,9 @@ class PolynomialDecayLR(LearningRateSchedule):
     For current step, the formula of computing decayed learning rate is:
 
     .. math::
-        decayed\_learning\_rate = (learning\_rate - end\_learning\_rate) *
-        (1 - tmp\_step / tmp\_decay\_steps)^{power} + end\_learning\_rate
+        decayed\_learning\_rate = &(learning\_rate - end\_learning\_rate) *\\
+        &(1 - tmp\_step / tmp\_decay\_steps)^{power}\\
+        &+ end\_learning\_rate
 
     Where :
 

@@ -225,12 +225,20 @@ AbstractBasePtr BaseFuncGraphEvaluator::LaunchRecursiveEval(const AnalysisEngine
         static const auto enable_eliminate_unused_element = (common::GetEnv("MS_DEV_ENABLE_DDE") != "0");
         if (enable_eliminate_unused_element) {
           const auto &cnode = node->cast<CNodePtr>();
+          MS_EXCEPTION_IF_NULL(cnode);
           const auto &maybe_func = engine->GetCNodeOperatorAbstract(cnode, context, fg);
           if (maybe_func->isa<abstract::MetaFuncGraphAbstractClosure>() ||
               maybe_func->isa<abstract::FuncGraphAbstractClosure>()) {
             const auto &abs_func_graph = maybe_func->cast<AbstractFunctionPtr>();
             SynchronizeSequenceElementsUseFlagsForFuncGraphArgs(engine, fg, cnode, abs_func_graph, context);
           }
+        }
+        if (engine->check_side_effect() && node_eval_result->has_side_effect_node()) {
+          auto cnode = dyn_cast_ptr<CNode>(node);
+          MS_EXCEPTION_IF_NULL(cnode);
+          MS_LOG(DEBUG) << "Found side-effect, cnode: " << cnode->DebugString() << ", func_graph: " << fg->ToString();
+          cnode->set_has_side_effect_node(true);
+          fg->set_has_side_effect_node(true);
         }
         MS_LOG(DEBUG) << "No need to jump as found result from cache for node_config";
       } else {
@@ -338,7 +346,7 @@ EvalResultPtr BaseFuncGraphEvaluator::Eval(AnalysisEnginePtr engine, const Abstr
   }
   MS_LOG(DEBUG) << GetInferThread() << "} //" << fg->ToString() << " = " << abstract->ToString();
 
-  SyncFuncGraphIsolatedSideEffectFlag(fg);
+  SyncFuncGraphSideEffectFlag(fg);
 
   trace::TraceGraphEvalLeave(context);
   // Decrease the func graph call depth.
@@ -353,7 +361,7 @@ void BroadenArgs(const AbstractBasePtrList &args_abs_list, AbstractBasePtrList *
   MS_EXCEPTION_IF_NULL(broaded_args);
   (void)std::transform(args_abs_list.begin(), args_abs_list.end(), std::back_inserter(*broaded_args),
                        [&broaden_scalar](const AbstractBasePtr &arg) -> AbstractBasePtr {
-                         if (arg->GetValueTrack() != kAnyValue) {
+                         if (arg->GetValueTrack() != kValueAny) {
                            if (broaden_scalar) {
                              return AbstractBroaden(arg);
                            }

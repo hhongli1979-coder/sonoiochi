@@ -114,7 +114,7 @@ std::string AnfExporter::GetNodeType(const AnfNodePtr &nd) {
   std::ostringstream oss;
   if ((shape != nullptr) && (type != nullptr)) {
     oss << "<" << type << ", " << shape->ToString();
-    if (tensor_value != nullptr && tensor_value != kAnyValue) {
+    if (tensor_value != nullptr && tensor_value != kValueAny) {
       oss << ", value=...";
     }
     if (ref_key != nullptr) {
@@ -124,7 +124,7 @@ std::string AnfExporter::GetNodeType(const AnfNodePtr &nd) {
     oss << ">";
   } else if (type != nullptr) {
     oss << "<" << type;
-    if (tensor_value != nullptr && tensor_value != kAnyValue) {
+    if (tensor_value != nullptr && tensor_value != kValueAny) {
       oss << ", value=...";
     }
     if (ref_key != nullptr) {
@@ -224,7 +224,8 @@ inline bool Skip(const MetaFuncGraphPtr &meta_func_graph) {
          meta_func_graph->isa<prim::ZipOperation>() || meta_func_graph->isa<prim::ListAppend>() ||
          meta_func_graph->isa<prim::ListInsert>() || meta_func_graph->isa<prim::DoSignatureMetaFuncGraph>() ||
          meta_func_graph->isa<prim::VmapMatchOutAxis>() || meta_func_graph->isa<prim::VmapGeneralPreprocess>() ||
-         meta_func_graph->isa<prim::GradAux>() || meta_func_graph->isa<prim::PyExecuteGradient>();
+         meta_func_graph->isa<prim::GradAux>() || meta_func_graph->isa<prim::PyExecuteGradient>() ||
+         meta_func_graph->isa<prim::MutableGradient>();
 }
 
 /* inherit relation of MetaFuncGraph
@@ -239,6 +240,7 @@ inline bool Skip(const MetaFuncGraphPtr &meta_func_graph) {
  * ├── MakeTupleGradient
  * ├── MakeListGradient
  * ├── PyExecuteGradient
+ * ├── MutableGradient
  * ├── GradOperation
  * ├── TupleAdd
  * └── SequenceSlice

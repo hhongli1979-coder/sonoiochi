@@ -16,7 +16,7 @@
 #ifndef MINDSPORE_CCSRC_PLUGIN_DEVICE_ASCEND_OPTIMIZER_MINDIR_REG_ASCEND_VM_OP_ADAPTATION_INFO_H_
 #define MINDSPORE_CCSRC_PLUGIN_DEVICE_ASCEND_OPTIMIZER_MINDIR_REG_ASCEND_VM_OP_ADAPTATION_INFO_H_
 
-#include "backend/common/optimizer/op_adaptation_info_factory.h"
+#include "include/backend/optimizer/op_adaptation_info_factory.h"
 #include "plugin/device/ascend/optimizer/mindir/reg_ascend_vm_op_adaptation_funcs.h"
 #include "include/common/utils/utils.h"
 
@@ -84,6 +84,7 @@ REG_ASCEND_VM_OP_ADAPTATION_INFO(kIndexAddOpName).set_backend_op_name(kInplaceIn
 REG_ASCEND_VM_OP_ADAPTATION_INFO(kInplaceAddOpName).set_backend_op_name(kInplaceAddDOpName);
 REG_ASCEND_VM_OP_ADAPTATION_INFO(kInplaceSubOpName).set_backend_op_name(kInplaceSubDOpName);
 REG_ASCEND_VM_OP_ADAPTATION_INFO(kInplaceUpdateOpName).set_backend_op_name(kInplaceUpdateDOpName);
+REG_ASCEND_VM_OP_ADAPTATION_INFO(kInplaceUpdateV2OpName).set_backend_op_name(kInplaceUpdateOpName);
 REG_ASCEND_VM_OP_ADAPTATION_INFO(kIOUOpName).set_backend_op_name(kIouOpName);
 REG_ASCEND_VM_OP_ADAPTATION_INFO(kKLDivLossOpName).set_backend_op_name(kKLDivOpName);
 REG_ASCEND_VM_OP_ADAPTATION_INFO(kLARSUpdateOpName).set_backend_op_name(kLarsV2UpdateOpName);
@@ -174,6 +175,8 @@ REG_ASCEND_VM_OP_ADAPTATION_INFO(kBatchToSpaceOpName)
 REG_ASCEND_VM_OP_ADAPTATION_INFO(kBatchToSpaceNDOpName).set_backend_op_name(kBatchToSpaceNDDOpName);
 
 REG_ASCEND_VM_OP_ADAPTATION_INFO(kCastOpName).set_target_op_name(kCastOpName).set_input_attr_info(1, "int");
+REG_ASCEND_VM_OP_ADAPTATION_INFO(kScalarCastOpName).set_target_op_name(kScalarCastOpName).set_input_attr_info(1, "int");
+
 REG_ASCEND_VM_OP_ADAPTATION_INFO(kScalarToTensorOpName)
   .set_target_op_name(kScalarToTensorOpName)
   .set_input_attr_info(1, "int");

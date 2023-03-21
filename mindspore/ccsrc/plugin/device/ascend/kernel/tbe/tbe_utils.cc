@@ -32,7 +32,7 @@
 #include "ir/dtype/type.h"
 #include "runtime/dev.h"
 #include "plugin/device/ascend/hal/device/lic_manager.h"
-#include "backend/common/session/anf_runtime_algorithm.h"
+#include "include/backend/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 #include "plugin/device/ascend/kernel/tbe/tbe_convert_utils.h"
 #include "plugin/device/ascend/kernel/tbe/tbe_version.h"
@@ -208,6 +208,8 @@ nlohmann::json TbeUtils::GenSocInfo() {
   soc_info_json["op_debug_config"] = GetOpDebugConfig();
   soc_info_json["autoTilingMode"] = context_ptr->get_param<std::string>(MS_CTX_TUNE_MODE);
   soc_info_json["deviceId"] = std::to_string(context_ptr->get_param<uint32_t>(MS_CTX_DEVICE_ID));
+  soc_info_json["status_check"] = "true";
+
   std::string config_path;
   if (!Common::CommonFuncForConfigPath("", common::GetEnv("OP_BANK_PATH"), &config_path)) {
     MS_LOG(EXCEPTION) << "Invalid environment variable 'OP_BANK_PATH', the path is " << common::GetEnv("OP_BANK_PATH")
@@ -237,10 +239,11 @@ void TbeUtils::SaveJsonInfo(const std::string &json_name, const std::string &inf
     MS_LOG(WARNING) << "Save type not supported.";
     return;
   }
-  auto realpath = Common::CreatePrefixPath(path);
+  auto realpath = Common::CreatePrefixPath(path, true);
   if (!realpath.has_value()) {
     MS_LOG(WARNING) << "Invalid environment variable '" << kCOMPILER_CACHE_PATH
-                    << "', the path is: " << realpath.value() << ". Please check (1) whether the path exists, "
+                    << "' and invalid arg compile_cache_path in context, the path is: " << realpath.value()
+                    << ". Please check (1) whether the path exists, "
                     << "(2) whether the path has the access permission, (3) whether the path is too long. ";
     return;
   }

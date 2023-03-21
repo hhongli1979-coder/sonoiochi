@@ -33,11 +33,12 @@
 #include "mindspore/ccsrc/include/common/utils/python_utils.h"
 #include "mindspore/ccsrc/include/common/utils/python_adapter.h"
 #include "mindspore/ccsrc/include/common/utils/python_fallback_running.h"
+#include "mindspore/ccsrc/include/backend/optimizer/helper.h"
 #include "mindspore/ccsrc/pipeline/jit/parse/data_converter.h"
 #include "mindspore/ccsrc/pybind_api/ir/tensor_py.h"
 #include "mindspore/ccsrc/plugin/device/cpu/kernel/pyexecute/py_execute_cpu_kernel.h"
-#include "mindspore/ccsrc/backend/common/optimizer/dynamic_shape/dynamic_shape_helper.h"
 #include "mindspore/ccsrc/pipeline/jit/parse/resolve.h"
+#include "include/common/utils/convert_utils_py.h"
 
 namespace py = pybind11;
 namespace mindspore {
@@ -72,11 +73,31 @@ static py::object CallPythonGetGlobalParams() {
   return python_adapter::CallPyModFn(mod, python_get_dict);
 }
 
+bool ContainStubTensor(const py::object &obj) {
+  if (py::isinstance<py::list>(obj)) {
+    auto list_obj = py::cast<py::list>(obj);
+    return std::any_of(list_obj.begin(), list_obj.end(),
+                       [](const auto &e) { return ContainStubTensor(py::cast<py::object>(e)); });
+  }
+  if (py::isinstance<py::tuple>(obj)) {
+    auto tuple_obj = py::cast<py::tuple>(obj);
+    return std::any_of(tuple_obj.begin(), tuple_obj.end(),
+                       [](const auto &e) { return ContainStubTensor(py::cast<py::object>(e)); });
+  }
+  if (py::isinstance<py::dict>(obj)) {
+    auto dict_obj = py::cast<py::dict>(obj);
+    return std::any_of(dict_obj.begin(), dict_obj.end(), [](const auto &e) {
+      return ContainStubTensor(py::cast<py::object>(e.first)) || ContainStubTensor(py::cast<py::object>(e.second));
+    });
+  }
+  return IsStubTensor(obj);
+}
+
 class PyExecuteInitializer {
  public:
   PyExecuteInitializer() {
     mindspore::ops::PyExecuteInfer::set_infer_handler(PyExecuteInferPy);
-    mindspore::opt::dynamic_shape::set_cpp_infer_py_handler(CppInferShapeAndTypePy);
+    mindspore::opt::SetCppInferPyHanbdler(CppInferShapeAndTypePy);
   }
 
   ~PyExecuteInitializer() = default;
@@ -98,7 +119,7 @@ class PyExecuteInitializer {
     constexpr auto number_two = 2;
     const auto &values_tuple_abs = input_args[number_two];
     const auto &values_tuple = values_tuple_abs->BuildValue();
-    if (values_tuple == kAnyValue) {
+    if (values_tuple == kValueAny) {
       MS_LOG(EXCEPTION) << "Value tuple should not be anyvalue.";
     }
     const auto &values = dyn_cast<ValueSequence>(values_tuple);
@@ -145,8 +166,11 @@ class PyExecuteInitializer {
     try {
       mindspore::ScopedFallbackRunning fallback_running;
       const auto &output = parse::data_converter::CallPythonScript(py_script, params);
+      if (ContainStubTensor(output)) {
+        MS_EXCEPTION(TypeError) << "PyExecute node output can not contain stub tensor.";
+      }
       MS_LOG(DEBUG) << "Python output type: " << py::str(output.get_type()) << ", output: " << output;
-      PushPyExecuteOutput(script_str, output);
+      PushPyExecuteOutput(output);
       if (py::isinstance<tensor::Tensor>(output) || IsStubTensor(output)) {
         const auto &tensor = IsStubTensor(output) ? ConvertStubTensor(output) : output.cast<tensor::TensorPtr>();
         const auto &infer_shape = std::make_shared<abstract::Shape>(tensor->shape());

@@ -9,7 +9,6 @@ if(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE OR MSLITE_ENABLE_CLOUD_INFERENCE)
     endif()
     set(ENABLE_CPU on)
     set(LOAD_PLUGIN_STATIC on)
-    add_compile_definitions(USE_GLOG)
     string(REPLACE "-fno-rtti" "" CMAKE_C_FLAGS ${CMAKE_C_FLAGS})
     string(REPLACE "-fno-rtti" "" CMAKE_CXX_FLAGS ${CMAKE_CXX_FLAGS})
     add_compile_definitions(ENABLE_CLOUD_FUSION_INFERENCE)
@@ -60,6 +59,12 @@ if(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE OR MSLITE_ENABLE_CLOUD_INFERENCE)
         ${CMAKE_CURRENT_SOURCE_DIR}/graph_executor/mindrt_graph_executor.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/execution_flow.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/execution_plan.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/graph_compiler/compile_result.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/graph_compiler/cnode_infer_manager.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/graph_compiler/single_graph_compiler.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/graph_compiler/single_graph_scheduler.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/graph_compiler/compile_result_builder.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/graph_compiler/anfnode_tensor_adapter.cc
         )
     if(MSLITE_ENABLE_BFC_MEMORY)
         set(MSLITE_EXTEND_RUNTIME_SRC ${MSLITE_EXTEND_RUNTIME_SRC}
@@ -73,7 +78,7 @@ if(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE OR MSLITE_ENABLE_CLOUD_INFERENCE)
     list(APPEND MSLITE_PROTO_SRC ${COMM_PROTO_SRCS})
 
     if(NOT ENABLE_SECURITY)
-        include_directories("${CCSRC_DIR}/profiler/device/ascend")
+        include_directories("${CCSRC_DIR}/include/backend/debug/profiler/ascend")
         file(GLOB_RECURSE PROFILER_PROTO_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
             "${CCSRC_DIR}/plugin/device/ascend/hal/profiler/memory_profiling.proto")
         ms_protobuf_generate(PROFILER_MEM_PROTO_SRC PROFILER_MEM_PROTO_HDRS ${PROFILER_PROTO_LIST})
@@ -132,7 +137,7 @@ if(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE OR MSLITE_ENABLE_CLOUD_INFERENCE)
         ${CCSRC_DIR}/common/debug/anf_ir_dump.cc
         ${CCSRC_DIR}/common/debug/common.cc
         ${CCSRC_DIR}/common/debug/env_config_parser.cc
-        ${CCSRC_DIR}/common/mem_reuse/mem_dynamic_allocator.cc
+        ${CCSRC_DIR}/backend/common/mem_reuse/mem_dynamic_allocator.cc
         ${CCSRC_DIR}/common/thread_pool.cc
         ${CCSRC_DIR}/utils/scoped_long_running.cc
         ${CCSRC_DIR}/utils/cse.cc
@@ -140,9 +145,10 @@ if(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE OR MSLITE_ENABLE_CLOUD_INFERENCE)
         ${CCSRC_DIR}/utils/signal_util.cc
         ${CORE_DIR}/utils/status.cc
         )
+
     add_library(mindspore-kernel-graph OBJECT ${KERNEL_GRAPH_SRC})
 
-    add_library(mindspore-extendrt SHARED ${MSLITE_EXTEND_RUNTIME_SRC})
+    add_library(mindspore-extendrt SHARED ${MSLITE_EXTEND_RUNTIME_SRC} ${MSLITE_EXTEND_CPU_RUNTIME_SRC})
     add_dependencies(mindspore-extendrt fbs_inner_src)
     add_dependencies(mindspore-extendrt mindspore-infer-anfalgo)
     add_dependencies(mindspore-extendrt mindspore-kernel-graph)
@@ -171,9 +177,9 @@ if(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE OR MSLITE_ENABLE_CLOUD_INFERENCE)
 
     add_subdirectory(${LITE_DIR}/src/executor unified_executor)
 
-    add_dependencies(mindspore-extendrt lite-unified-executor)
-    target_link_libraries(mindspore-extendrt lite-unified-executor)
-    target_link_libraries(mindspore-extendrt_static lite-unified-executor)
+    # add_dependencies(mindspore-extendrt lite-unified-executor)
+    # target_link_libraries(mindspore-extendrt lite-unified-executor)
+    # target_link_libraries(mindspore-extendrt_static lite-unified-executor)
 
     if(NOT PLATFORM_ARM)
     set(KERNEL_MOD_DEPEND_SRC
@@ -217,7 +223,7 @@ if(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE OR MSLITE_ENABLE_CLOUD_INFERENCE)
     endif()
 
     if(MSLITE_ENABLE_ACL)
-        include_directories(${TOP_DIR}/graphengine/inc/external)
+        include_directories(${TOP_DIR}/graphengine/910/inc/external)
         add_subdirectory(kernel/ascend)
         add_subdirectory(delegate/ascend_ge)
     endif()
@@ -236,6 +242,9 @@ if(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE OR MSLITE_ENABLE_CLOUD_INFERENCE)
         add_subdirectory(${CCSRC_DIR}/plugin/device/gpu/kernel/cuda_impl/cuda_ops cuda_ops)
         target_link_libraries(mindspore-extendrt cuda_lite_kernel_mid cuda_ops)
         target_link_libraries(mindspore-extendrt_static cuda_lite_kernel_mid cuda_ops)
+        if(CMAKE_BUILD_TYPE STREQUAL "Debug")
+            set(CUDA_NVCC_FLAGS ${CUDA_NVCC_FLAGS} -g -G -lineinfo)
+        endif()
     endif()
 
     if(SUPPORT_TENSORRT)
@@ -260,6 +269,9 @@ if(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE OR MSLITE_ENABLE_CLOUD_INFERENCE)
         add_dependencies(cloud_infer_test mindspore-extendrt)
         target_link_libraries(cloud_infer_test mindspore-extendrt)
     endif()
+    add_executable(unify-cpu-infer graph_compiler/main.cc)
+    add_dependencies(unify-cpu-infer mindspore-extendrt)
+    target_link_libraries(unify-cpu-infer mindspore-extendrt)
 else()
     set(MSLITE_EXTEND_RUNTIME_SRC ${MODEL_LOADER_FRAMEWORK_SRC})
     add_library(mindspore-extendrt OBJECT ${MSLITE_EXTEND_RUNTIME_SRC})
@@ -269,4 +281,3 @@ else()
 endif()
 
 set_target_properties(mindspore-extendrt PROPERTIES OUTPUT_NAME "mindspore-lite")
-

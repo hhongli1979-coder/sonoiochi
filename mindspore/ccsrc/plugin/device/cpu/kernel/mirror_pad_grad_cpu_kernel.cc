@@ -59,9 +59,6 @@ int MirrorPadGradCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, cons
   }
   input_shape_ = inputs.at(kIndex0)->GetShapeVector();
   dims_ = int64_t(input_shape_.size());
-  if (dims_ <= 0) {
-    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the dim must greater than 0, but got " << dims_;
-  }
   input_size_ = 1;
   for (auto x : input_shape_) {
     input_size_ *= x;

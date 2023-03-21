@@ -20,11 +20,11 @@
 #include <string>
 #include <utility>
 #include <algorithm>
-#include "backend/common/session/anf_runtime_algorithm.h"
+#include "include/backend/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 #include "ir/primitive.h"
 #include "include/common/utils/utils.h"
-#include "backend/common/optimizer/helper.h"
+#include "include/backend/optimizer/helper.h"
 
 namespace mindspore {
 namespace opt {
@@ -185,6 +185,13 @@ bool PrintReduceFusion::Run(const FuncGraphPtr &graph) {
     common::AnfAlgo::SetNodeAttr("string_value", MakeValue<std::vector<std::string>>(string_value), print_fused);
     common::AnfAlgo::SetNodeAttr("value_type", MakeValue<std::vector<int64_t>>(value_type), print_fused);
     common::AnfAlgo::SetNodeAttr("value_type_pos", MakeValue<std::vector<int64_t>>(value_type_pos), print_fused);
+    auto old_prim = GetCNodePrimitive(cnode);
+    if (old_prim->HasAttr(kFakeTensorListPos)) {
+      auto value_ptr = old_prim->GetAttr(kFakeTensorListPos);
+      auto fake_tensor_list_pos = GetValue<std::vector<int64_t>>(value_ptr);
+      common::AnfAlgo::SetNodeAttr(kFakeTensorListPos, MakeValue<std::vector<int64_t>>(fake_tensor_list_pos),
+                                   print_fused);
+    }
     // set output type and shape
     std::vector<TypeId> types;
     std::vector<BaseShapePtr> shapes;

@@ -19,6 +19,7 @@ import astunparse
 from mindspore.rewrite.api.scoped_value import ScopedValue, ValueType
 from mindspore.rewrite.ast_helpers.ast_modifier import AstModifier
 from mindspore import log as logger
+from mindspore import nn
 from ..symbol_tree import SymbolTree
 from ..parser import Parser
 from ..parser_register import reg_parser
@@ -63,7 +64,7 @@ class ForParser(Parser):
             logger.warning(
                 f"For MindSpore Rewrtie, illegal iteration condition for For node, it must start with{EVAL_WHITE_LIST}")
             return
-        if iter_code.startswith("self"):
+        if "self" in iter_code:
             iter_code = iter_code.replace("self", "stree.get_origin_network()")
         try:
             iter_obj = eval(iter_code)
@@ -77,6 +78,10 @@ class ForParser(Parser):
         iter_var_name = iter_code.split(".")[-1]
         index = stree.get_ast_root().body.index(node) + 1
         if isinstance(iter_obj, list):
+            for obj in iter_obj:
+                if not isinstance(obj, nn.Cell):
+                    stree.try_append_python_node(node, node)
+                    return
             for i, obj in enumerate(iter_obj):
                 ForParser.modify_init_ast(stree, i, obj, iter_var_name)
                 for body in node.body:
@@ -89,13 +94,13 @@ class ForParser(Parser):
             stree.get_ast_root().body.remove(node)
             return
         if isinstance(iter_obj, range):
-            logger.warning("For MindSpore Rewrtie, range not support.")
+            logger.warning("For MindSpore Rewrite, range not support.")
         elif isinstance(iter_obj, zip):
-            logger.warning("For MindSpore Rewrtie, zip not support.")
+            logger.warning("For MindSpore Rewrite, zip not support.")
         elif isinstance(iter_obj, enumerate):
-            logger.warning("For MindSpore Rewrtie, enumerate not support.")
+            logger.warning("For MindSpore Rewrite, enumerate not support.")
         else:
-            logger.warning("For MindSpore Rewrtie, not supported type: ", type(iter_obj))
+            logger.warning(f"For MindSpore Rewrite, not supported type: {type(iter_obj).__name__}")
         stree.try_append_python_node(node, node)
         return
 

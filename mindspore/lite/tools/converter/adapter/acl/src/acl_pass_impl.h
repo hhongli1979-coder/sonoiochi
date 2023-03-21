@@ -21,7 +21,7 @@
 #include <utility>
 #include <vector>
 #include <memory>
-#include "backend/common/optimizer/pass.h"
+#include "include/backend/optimizer/pass.h"
 #include "include/errorcode.h"
 #include "include/api/types.h"
 #include "include/registry/converter_context.h"
@@ -94,6 +94,7 @@ class AclPassImpl {
   AnfNodePtrList graph_outputs_;
   std::vector<size_t> tuple_idx_;
   std::vector<std::vector<int64_t>> graph_output_dims_;
+  bool is_ascend_quant_ = false;
 };
 }  // namespace opt
 }  // namespace mindspore

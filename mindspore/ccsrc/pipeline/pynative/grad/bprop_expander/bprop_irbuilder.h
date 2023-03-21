@@ -20,6 +20,7 @@
 #include <vector>
 #include <string>
 #include <map>
+#include <unordered_set>
 #include <functional>
 
 #include "include/common/expander/core/node.h"
@@ -43,7 +44,8 @@ class BpropIRBuilder : public Emitter {
       : Emitter(func_graph, infer, std::make_shared<Scope>(std::string("Bprop/grad") + name)), name_(name) {}
 
   /// \brief Run irbuilder to generate a graph
-  NodePtrList Run(const NodePtrList &inputs, const DAttr &attrs, const BpropHandle &handle);
+  NodePtrList Run(const NodePtrList &inputs, const DAttr &attrs, const BpropHandle &handle,
+                  const std::string &instance_name);
 
   ValuePtr GetAttr(const std::string &attr) const;
   template <typename S>
@@ -56,12 +58,39 @@ class BpropIRBuilder : public Emitter {
 
   // For node that has single output
   ShapeVector GetShape(const NodePtr &node) const { return node->shape(); }
+  NodePtr DynamicBroadcastGradientArgs(const NodePtr &s0, const NodePtr &s1) const {
+    return Emit("DynamicBroadcastGradientArgs", {s0, s1});
+  }
+
   // For node that has multiple outputs
   std::vector<ShapeVector> GetShapes(const NodePtr &node) const { return node->shapes(); }
   TypePtr GetDtype(const NodePtr &node) const { return node->dtype(); }
   TypeId GetDtypeId(const NodePtr &node) const { return GetDtype(node)->type_id(); }
   ValuePtr GetAttr(const NodePtr &node, const std::string &attr) const;
   int64_t GetSize(const NodePtr &node) const;
+  NodePtr DynSize(const NodePtr &node, const TypePtr &type) const { return Cast(DynSize(node), type); }
+  NodePtr DynSize(const NodePtr &node, TypeId type_id) const { return Cast(DynSize(node), type_id); }
+  NodePtr DynSize(const NodePtr &node) const {
+    if (!IsDynamic(GetShape(node))) {
+      return Value(GetSize(node));
+    }
+    auto shape_func = [](const ShapeArray &inputs) -> ShapeArray {
+      auto shape = inputs.at(0);
+      int64_t size = 1;
+      for (auto &i : shape) {
+        size *= i;
+      }
+      return {{size}};
+    };
+    auto infer_func = [](const ShapeArray &inputs, const std::unordered_set<size_t> &) -> ShapeVector { return {1}; };
+    return ShapeCalc({node}, shape_func, infer_func, {})[0];
+  }
+  NodePtr Range(const NodePtr &limit) const { return Range(Tensor(0, kInt64), limit, Tensor(1, kInt64)); }
+  NodePtr Range(const NodePtr &start, const NodePtr &limit, const NodePtr &delta, int64_t max_len = 1000000) const {
+    return Emit("Range", {start, limit, delta}, {{"maxlen", MakeValue(max_len)}});
+  }
+
+  NodePtr TupleToTensor(const NodePtr &node, const TypePtr &dtype = kInt64) const;
 
   std::string name() const { return name_; }
   std::string GetTargetFromContext() const;
@@ -75,9 +104,11 @@ class BpropIRBuilder : public Emitter {
   // case 2: x[2, ..., 1:3]   => StridedSlice(x, {{0,{2}}, {-1,{1,3}}})
   // case 3: x[..., 0:3:2, 0::2, :]   => StridedSlice(x, {{-3,{0,3,2}}, {-2,{0,LLONG_MAX,2}}})
   NodePtr StridedSlice(const NodePtr &x, const std::map<int64_t, std::vector<int64_t>> &slices) const;
+  std::string GetInstanceName() const { return instance_name_; }
 
  protected:
   std::string name_;
+  std::string instance_name_;
   const NodePtrList *inputs_ptr_{nullptr};
   const DAttr *attrs_ptr_{nullptr};
 };

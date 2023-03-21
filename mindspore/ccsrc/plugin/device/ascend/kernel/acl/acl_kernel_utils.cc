@@ -27,7 +27,7 @@
 #include "include/common/utils/anfalgo.h"
 #include "runtime/device/ms_device_shape_transfer.h"
 #include "runtime/pynative/op_runtime_info.h"
-#include "backend/common/session/anf_runtime_algorithm.h"
+#include "include/backend/anf_runtime_algorithm.h"
 
 #include "plugin/device/ascend/optimizer/ascend_helper.h"
 #include "acl/acl_rt.h"
@@ -68,13 +68,17 @@ static const std::unordered_map<std::string, std::string> kMsNeedPad = {{kTransD
                                                                         {kBNTrainingReduceOpName, kOpFormat_NCHW},
                                                                         {kBNTrainingUpdateOpName, kOpFormat_NCHW},
                                                                         {kBNTrainingReduceGradOpName, kOpFormat_NCHW},
-                                                                        {kBNTrainingUpdateGradOpName, kOpFormat_NCHW}};
+                                                                        {kBNTrainingUpdateGradOpName, kOpFormat_NCHW},
+                                                                        {kBNInferOpName, kOpFormat_NCHW},
+                                                                        {kStridedSliceGradOpName, kOpFormat_NCHW},
+                                                                        {kTensorMoveOpName, kOpFormat_NCHW}};
 
 static const std::map<std::string, std::vector<int>> kInputOrders = {
   // op_name: {graph_id to kernel_id} . -1 means the the graph id is useless in acl kernel
   {prim::kPrimOneHotD->name(), {0, 2, 3}},     {prim::kPrimAvgPool->name(), {0, -1, -1}},
   {prim::kPrimMaximumGrad->name(), {1, 2, 0}}, {prim::kPrimMinimumGrad->name(), {1, 2, 0}},
-  {prim::kPrimInplaceUpdateD->name(), {0, 2}}, {prim::kPrimDeformableOffsets->name(), {0, 1, -1}}};
+  {prim::kPrimInplaceUpdateD->name(), {0, 2}}, {prim::kPrimDeformableOffsets->name(), {0, 1, -1}},
+  {prim::kPrimInplaceAddD->name(), {0, 2}}};
 
 static const std::map<std::string, std::vector<int>> kOutputOrders = {
   // op_name: {graph_id to kernel_id} . -1 means the the graph id is useless in acl kernel
@@ -186,7 +190,8 @@ void AclOpDesc::AddTensorDesc(const std::vector<GeTensorDescPtr> &inputs, const 
 
 void AclOpDesc::AddDataBuf(const std::vector<AddressPtr> &inputs, const std::vector<size_t> &input_size_list,
                            const std::vector<AddressPtr> &outputs, const std::vector<size_t> &output_size_list,
-                           const std::vector<std::string> &input_names, const std::vector<std::string> &output_names) {
+                           const std::vector<std::string> &input_names, const std::vector<std::string> &output_names,
+                           const std::map<int, tensor::TensorPtr> &const_input_list) {
   auto node = anf_node_.lock();
   MS_EXCEPTION_IF_NULL(node);
   input_tensor_data_.clear();
@@ -207,6 +212,10 @@ void AclOpDesc::AddDataBuf(const std::vector<AddressPtr> &inputs, const std::vec
       continue;
     }
     input_tensor_data_[idx] = CreateDataBuf(inputs[i], input_size_list[idx]);
+    if (const_input_list.find(idx) != const_input_list.end()) {
+      const auto &tensor = const_input_list.at(idx);
+      aclSetTensorConst(input_tensor_desc_[idx], tensor->data_c(), tensor->Size());
+    }
   }
 
   output_tensor_data_.clear();
@@ -432,7 +441,6 @@ void AclOpDesc::AddConstDescAndBuf(const T &val, const TypeId type, const std::s
       new_type = kNumberTypeInt32;
       real_size = sizeof(int32_t);
     }
-    shape.push_back(1);
     ret = aclrtMemcpy(current_addr, kMaxAttrToInputSize - attr_data_offset_, &val, real_size, ACL_MEMCPY_HOST_TO_HOST);
   }
   if (ret != ACL_SUCCESS) {

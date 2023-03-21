@@ -11,6 +11,12 @@ set(CMAKE_C_COMPILER ${TOOLCHAIN_PATH}/hcc/bin/aarch64-target-linux-gnu-gcc)
 set(CMAKE_CXX_COMPILER ${TOOLCHAIN_PATH}/hcc/bin/aarch64-target-linux-gnu-g++)
 
 if(EXISTS ${CMAKE_C_COMPILER} AND EXISTS ${CMAKE_CXX_COMPILER})
+    find_program(CCACHE_EXECUTABLE NAMES ccache PATHS /usr/local/ccache/bin)
+    if(CCACHE_EXECUTABLE)
+        message(STATUS "using ccache to compile aicpu kernels")
+        set(CMAKE_CXX_COMPILER_LAUNCHER ${CCACHE_EXECUTABLE})
+        set(CMAKE_C_COMPILER_LAUNCHER ${CCACHE_EXECUTABLE})
+    endif()
     if(ENABLE_SYM_FILE)
         string(REPLACE "-ggdb" " " CMAKE_CXX_FLAGS_RELEASE "${CMAKE_CXX_FLAGS_RELEASE}")
         string(REPLACE "-g" " " CMAKE_CXX_FLAGS_RELEASE "${CMAKE_CXX_FLAGS_RELEASE}")
@@ -45,6 +51,7 @@ if(EXISTS ${CMAKE_C_COMPILER} AND EXISTS ${CMAKE_CXX_COMPILER})
         ${CMAKE_CURRENT_SOURCE_DIR}/concat_offset_kernel.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/drop_out_gen_mask_kernels.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/sequence_add.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/sequence_addn.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/sequence_add_offset.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/slice_grad_kernel.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/random_shuffle_kernel.cc

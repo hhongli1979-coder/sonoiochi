@@ -130,6 +130,7 @@ mindspore.Tensor
     mindspore.Tensor.gather_nd
     mindspore.Tensor.ge
     mindspore.Tensor.ger
+    mindspore.Tensor.geqrf
     mindspore.Tensor.greater
     mindspore.Tensor.greater_equal
     mindspore.Tensor.gt
@@ -138,11 +139,13 @@ mindspore.Tensor
     mindspore.Tensor.hardshrink
     mindspore.Tensor.has_init
     mindspore.Tensor.heaviside
+    mindspore.Tensor.histc
     mindspore.Tensor.hsplit
     mindspore.Tensor.hypot
     mindspore.Tensor.i0
     mindspore.Tensor.igamma
     mindspore.Tensor.igammac
+    mindspore.Tensor.imag
     mindspore.Tensor.index_add
     mindspore.Tensor.index_fill
     mindspore.Tensor.index_select
@@ -187,11 +190,11 @@ mindspore.Tensor
     mindspore.Tensor.logit
     mindspore.Tensor.logsumexp
     mindspore.Tensor.long
+    mindspore.Tensor.lstsq
     mindspore.Tensor.lt
     mindspore.Tensor.masked_fill
     mindspore.Tensor.masked_select
     mindspore.Tensor.matmul
-    mindspore.Tensor.matrix_power
     mindspore.Tensor.max
     mindspore.Tensor.maximum
     mindspore.Tensor.mean
@@ -205,6 +208,7 @@ mindspore.Tensor
     mindspore.Tensor.msort
     mindspore.Tensor.mT
     mindspore.Tensor.mul
+    mindspore.Tensor.multinomial
     mindspore.Tensor.multiply
     mindspore.Tensor.mvlgamma
     mindspore.Tensor.nan_to_num
@@ -219,6 +223,7 @@ mindspore.Tensor
     mindspore.Tensor.nelement
     mindspore.Tensor.new_ones
     mindspore.Tensor.new_zeros
+    mindspore.Tensor.nextafter
     mindspore.Tensor.numel
     mindspore.Tensor.numpy
     mindspore.Tensor.nonzero
@@ -229,6 +234,7 @@ mindspore.Tensor
     mindspore.Tensor.pow
     mindspore.Tensor.prod
     mindspore.Tensor.ptp
+    mindspore.Tensor.qr
     mindspore.Tensor.rad2deg
     mindspore.Tensor.random_categorical
     mindspore.Tensor.ravel
@@ -268,6 +274,7 @@ mindspore.Tensor
     mindspore.Tensor.sinh
     mindspore.Tensor.size
     mindspore.Tensor.slogdet
+    mindspore.Tensor.sort
     mindspore.Tensor.split
     mindspore.Tensor.sqrt
     mindspore.Tensor.square

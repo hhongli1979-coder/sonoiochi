@@ -28,7 +28,7 @@
 #include "include/errorcode.h"
 #include "tools/optimizer/common/gllo_utils.h"
 #include "tools/optimizer/common/helper.h"
-#include "backend/common/optimizer/helper.h"
+#include "include/backend/optimizer/helper.h"
 #include "src/common/log_adapter.h"
 #include "nnacl/op_base.h"
 
@@ -186,7 +186,7 @@ void SlicePreposePass::ClearCNodeAbstractValue(const CNodePtr &cnode) {
   if (!utils::isa<abstract::AbstractTensorPtr>(abstract)) {
     MS_LOG(DEBUG) << "Abstract of cnode is not abstract tensor, " << cnode->fullname_with_scope();
   }
-  abstract->set_value(std::make_shared<AnyValue>());
+  abstract->set_value(std::make_shared<ValueAny>());
 }
 
 STATUS SlicePreposePass::SwapSliceWithPreceed(const FuncGraphPtr &graph, const CNodePtr &slice_cnode,

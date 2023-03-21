@@ -233,11 +233,11 @@ class COOTensor(COOTensor_):
         If the indices contain out-of-bound values, the result will be undefined.
 
     Args:
-        indices (Tensor): A 2-D integer Tensor of shape `[N, ndims]`,
+        indices (Tensor): A 2-D integer Tensor of shape :math:`(N, ndims)`,
             where N and ndims are the number of `values` and number of dimensions in
             the COOTensor, respectively. Currently, `ndims` must be 2.
             Please make sure that the indices are in range of the given shape.
-        values (Tensor): A 1-D tensor of any type and shape `[N]`, which
+        values (Tensor): A 1-D tensor of any type and shape :math:`(N)`, which
             supplies the values for each element in `indices`.
         shape (tuple(int)): An integer tuple of size `ndims`,
             which specifies the dense_shape of the sparse tensor.
@@ -537,9 +537,9 @@ class COOTensor(COOTensor_):
             >>> print(out)
             COOTensor(shape=[3, 4], dtype=Int32, indices=Tensor(shape=[4, 2], dtype=Int64, value=
             [[0 0]
-            [0 1]
-            [1 1]
-            [1 2]]), values=Tensor(shape[4], dtype=Int32, value=[3 1 4 2]))
+             [0 1]
+             [1 1]
+             [1 2]]), values=Tensor(shape[4], dtype=Int32, value=[3 1 4 2]))
         """
         return tensor_operator_registry.get('coo_add')(self, other, thresh)
 
@@ -570,10 +570,10 @@ class CSRTensor(CSRTensor_):
     `indices` are repeated on the same row.
 
     Args:
-        indptr (Tensor): 1-D Tensor of shape `[M]`, which equals to `shape[0] + 1`, which indicates the
+        indptr (Tensor): 1-D Tensor of shape :math:`(M)`, which equals to `shape[0] + 1`, which indicates the
             start and end point for `values` in each row. Default: None. If provided,
             must be int16, int32 or int64.
-        indices (Tensor): 1-D Tensor of shape `[N]`, which has the same length as `values`. `indices`
+        indices (Tensor): 1-D Tensor of shape :math:`(N)`, which has the same length as `values`. `indices`
             indicates the which column `values` should be placed. Default: None. If provided,
             must be int16, int32 or int64.
         values (Tensor): Tensor, which has the same length as `indices` (values.shape[0] == indices.shape[0]).

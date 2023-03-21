@@ -37,7 +37,7 @@ ValuePtr ValueJoin(const ValuePtr &value1, const ValuePtr &value2) {
   if (*value1 == *value2) {
     return value1;
   }
-  return kAnyValue;
+  return kValueAny;
 }
 
 TypePtr TypeJoin(const TypePtr &type1, const TypePtr &type2) {
@@ -46,7 +46,7 @@ TypePtr TypeJoin(const TypePtr &type1, const TypePtr &type2) {
   if (*type1 == *type2) {
     return type1;
   }
-  return kAnyType;
+  return kTypeAny;
 }
 
 bool IsShapesDynamicRank(const std::vector<ShapeVector> &shapes) {
@@ -66,40 +66,11 @@ ShapePtr SingleElementShapeJoin(const ShapePtr &shape1, const ShapePtr &shape2) 
   return nullptr;
 }
 
-// If shape sizes are not equal, but shape1 and shape2 are all dynamic shape, return a dynamic rank.
-ShapePtr DifferentSizeDynShapeJoin(const ShapePtr &shape1, const ShapePtr &shape2) {
-  auto shape_max = shape1->shape();
-  auto shape_min = shape2->shape();
-  if (shape2->shape().size() > shape1->shape().size()) {
-    shape_max = shape2->shape();
-    shape_min = shape1->shape();
-  }
-  // (3, -1) join (3, 4, -1) = Error
-  // (3, -1) join (3, -1, -1) = (-2)
-  for (size_t i = 0; i < shape_max.size(); ++i) {
-    if (i < shape_min.size()) {
-      if (shape_min[i] != shape_max[i]) {
-        return nullptr;
-      }
-      continue;
-    }
-    if (shape_max[i] != Shape::kShapeDimAny) {
-      return nullptr;
-    }
-  }
-  return std::make_shared<Shape>(ShapeVector({Shape::kShapeRankAny}));
-}
-
 ShapeValueDType SingleShapeValueJoin(const ShapeValueDType &shape_value1, const ShapeValueDType &shape_value2) {
   if (shape_value1 == shape_value2) {
     return shape_value1;
   }
-  // (-1, 2) join (1, -1) should be (-1, -1)
-  if (shape_value1 == Shape::kShapeDimAny || shape_value2 == Shape::kShapeDimAny) {
-    return Shape::kShapeDimAny;
-  }
-  // shape_value1 != shape_value2
-  return Shape::kShapeError;
+  return Shape::kShapeDimAny;
 }
 
 ShapePtr ShapeJoin(const ShapePtr &shape1, const ShapePtr &shape2) {
@@ -119,11 +90,7 @@ ShapePtr ShapeJoin(const ShapePtr &shape1, const ShapePtr &shape2) {
     if (joined_shape != nullptr) {
       return joined_shape;
     }
-    joined_shape = DifferentSizeDynShapeJoin(shape1, shape2);
-    if (joined_shape != nullptr) {
-      return joined_shape;
-    }
-    return nullptr;
+    return std::make_shared<Shape>(ShapeVector({Shape::kShapeRankAny}));
   }
   ShapeVector dims(shape1->shape().size());
   for (std::size_t i = 0; i < shape1->shape().size(); i++) {
@@ -210,7 +177,7 @@ AbstractBasePtr AbstractBroaden(const AbstractBasePtr &abs) {
 AbstractBasePtr SensitivityTransform(const AbstractBasePtr &spec) {
   auto f_spec = dyn_cast_ptr<AbstractFunction>(spec);
   if (f_spec != nullptr) {
-    return std::make_shared<AbstractScalar>(kAnyValue, std::make_shared<EnvType>());
+    return std::make_shared<AbstractScalar>(kValueAny, std::make_shared<EnvType>());
   }
   return spec->Clone();
 }
@@ -268,10 +235,10 @@ AbstractBasePtr MakeAbstractTensor(const ShapePtr &shape, const TypePtr &type) {
   if (type->isa<TensorType>()) {
     auto tensor_type = type->cast_ptr<TensorType>();
     MS_EXCEPTION_IF_NULL(tensor_type);
-    auto element = std::make_shared<abstract::AbstractScalar>(kAnyValue, tensor_type->element());
+    auto element = std::make_shared<abstract::AbstractScalar>(kValueAny, tensor_type->element());
     tensor = std::make_shared<abstract::AbstractTensor>(element, ret_shape);
   } else {
-    auto element = std::make_shared<abstract::AbstractScalar>(kAnyValue, type);
+    auto element = std::make_shared<abstract::AbstractScalar>(kValueAny, type);
     tensor = std::make_shared<abstract::AbstractTensor>(element, ret_shape);
   }
   return tensor;
@@ -295,12 +262,12 @@ AbstractBasePtr MakeAbstract(const BaseShapePtr &base_shape, const TypePtr &type
     auto shape_vec = shape->shape();
     // if the size of shape list is empty, return an scalar abstract
     if (shape_vec.empty() && (!type->isa<TensorType>())) {
-      abstract::AbstractScalarPtr abs_scalar = std::make_shared<abstract::AbstractScalar>(kAnyValue, type);
+      abstract::AbstractScalarPtr abs_scalar = std::make_shared<abstract::AbstractScalar>(kValueAny, type);
       return abs_scalar;
     }
     return MakeAbstractTensor(shape, type);
   } else if (base_shape->isa<NoShape>() && type->isa<Number>()) {
-    return std::make_shared<abstract::AbstractScalar>(kAnyValue, type);
+    return std::make_shared<abstract::AbstractScalar>(kValueAny, type);
   } else if (base_shape->isa<TupleShape>() && type->isa<Tuple>()) {
     auto shape_tuple = base_shape->cast_ptr<TupleShape>();
     auto type_tuple = type->cast_ptr<Tuple>();
@@ -335,64 +302,61 @@ AbstractBasePtr MakeAbstract(const BaseShapePtr &base_shape, const TypePtr &type
 }
 
 namespace {
-FuncGraphPtr GetFuncGraphFromAbs(const abstract::AbstractBasePtr &abs, const AnfNodePtr &anf_node) {
-  MS_EXCEPTION_IF_NULL(anf_node);
+FuncGraphPtr GetFuncGraphFromAbs(const abstract::AbstractBasePtr &abs, const AnfNodePtr &call_node) {
+  MS_EXCEPTION_IF_NULL(call_node);
   if (abs == nullptr) {
-    MS_LOG(ERROR) << "Null abstract, current node: " << anf_node->DebugString();
+    MS_LOG(ERROR) << "Null abstract, current node: " << call_node->DebugString();
     return nullptr;
   }
   if (abs->isa<abstract::FuncGraphAbstractClosure>()) {
     auto abs_func_graph = abs->cast<abstract::FuncGraphAbstractClosurePtr>();
     MS_EXCEPTION_IF_NULL(abs_func_graph);
     if (!abs_func_graph->specialized()) {
-      MS_LOG(INFO) << "Unspecilized func graph abstract: " << abs_func_graph->ToString()
-                   << ", node: " << anf_node->DebugString();
+      MS_LOG(INFO) << "Unspecialized func graph abstract: " << abs_func_graph->ToString()
+                   << ", node: " << call_node->DebugString();
     }
     return abs_func_graph->func_graph();
   }
-
   if (abs->isa<abstract::PartialAbstractClosure>()) {
     auto abs_partial_closure = abs->cast<abstract::PartialAbstractClosurePtr>();
     MS_EXCEPTION_IF_NULL(abs_partial_closure);
     auto abs_func = abs_partial_closure->fn();
-    return GetFuncGraphFromAbs(abs_func, anf_node);
+    return GetFuncGraphFromAbs(abs_func, call_node);
   }
-  if (abs->isa<abstract::MetaFuncGraphAbstractClosure>()) {
-    if (!IsValueNode<FuncGraph>(anf_node)) {
-      MS_LOG(EXCEPTION) << "Got unexpected MetaFuncGraphAbstractClosure: " << abs->ToString()
-                        << ", anf node: " << anf_node->DebugString();
-    }
-    return GetValueNode<FuncGraphPtr>(anf_node);
-  }
-  MS_LOG(ERROR) << "Unexpected abs: " << abs->ToString() << ", node: " << anf_node->DebugString();
+  MS_LOG(ERROR) << "Unexpected abs: " << abs->ToString() << ", call node: " << call_node->DebugString();
   return nullptr;
 }
 }  // namespace
 
-std::vector<FuncGraphPtr> GetFuncGraphsFromAbs(const AnfNodePtr &anf_node) {
-  MS_EXCEPTION_IF_NULL(anf_node);
-  if (IsValueNode<FuncGraph>(anf_node)) {
-    return {GetValueNode<FuncGraphPtr>(anf_node)};
+std::vector<FuncGraphPtr> GetFuncGraphsFromCallNode(const CNodePtr &call_node) {
+  MS_EXCEPTION_IF_NULL(call_node);
+  auto func_node = call_node->input(0);
+  if (IsPrimitiveCNode(func_node, prim::kPrimPartial)) {
+    func_node = func_node->cast<CNodePtr>()->input(1);
   }
-  auto abs = anf_node->abstract();
+  if (IsValueNode<FuncGraph>(func_node)) {
+    return {GetValueNode<FuncGraphPtr>(func_node)};
+  }
+  auto abs = func_node->abstract();
+  MS_EXCEPTION_IF_NULL(abs);
   if (abs == nullptr) {
-    MS_LOG(ERROR) << "Null abstract, current node: " << anf_node->DebugString();
+    MS_LOG(ERROR) << "Null abstract, current call node: " << call_node->DebugString();
     return {};
   }
   if (!abs->isa<abstract::AbstractFunction>()) {
-    MS_LOG(ERROR) << "Unexpected abs: " << abs->ToString() << ", anf_node: " << anf_node->DebugString();
+    MS_LOG(ERROR) << "Unexpected abs: " << abs->ToString() << ", call_node: " << call_node->DebugString();
     return {};
   }
   auto abs_func = abs->cast<abstract::AbstractFunctionPtr>();
   MS_EXCEPTION_IF_NULL(abs_func);
   std::vector<FuncGraphPtr> func_graphs;
   if (abs->isa<abstract::AbstractFuncUnion>()) {
-    auto visit_func = [&func_graphs, &anf_node](const abstract::AbstractFuncAtomPtr &poss) {
-      (void)func_graphs.emplace_back(GetFuncGraphFromAbs(poss, anf_node));
+    auto visit_func = [&func_graphs, &call_node](const abstract::AbstractFuncAtomPtr &poss) {
+      (void)func_graphs.emplace_back(GetFuncGraphFromAbs(poss, call_node));
     };
     abs_func->Visit(visit_func);
   } else {
-    (void)func_graphs.emplace_back(GetFuncGraphFromAbs(abs_func, anf_node));
+    (void)func_graphs.emplace_back(GetFuncGraphFromAbs(abs_func, call_node));
   }
   bool exist_null_fg =
     std::any_of(func_graphs.cbegin(), func_graphs.cend(), [](const FuncGraphPtr &fg) { return fg == nullptr; });

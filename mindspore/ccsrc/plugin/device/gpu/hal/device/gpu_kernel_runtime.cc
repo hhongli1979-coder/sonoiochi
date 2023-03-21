@@ -24,10 +24,10 @@
 #include "include/backend/data_queue/data_queue_mgr.h"
 #include "plugin/device/gpu/hal/device/gpu_device_manager.h"
 #include "plugin/device/gpu/hal/device/gpu_memory_allocator.h"
-#include "distributed/init.h"
+#include "include/backend/distributed/init.h"
 #include "include/common/utils/convert_utils.h"
 #include "utils/ms_context.h"
-#include "common/graph_kernel/graph_kernel_flags.h"
+#include "backend/common/graph_kernel/graph_kernel_flags.h"
 #include "runtime/device/kernel_runtime_manager.h"
 #include "plugin/device/gpu/hal/device/gpu_common.h"
 #include "utils/ms_utils.h"
@@ -36,14 +36,14 @@
 #include "plugin/device/gpu/hal/device/gpu_memory_copy_manager.h"
 #include "runtime/device/ms_device_shape_transfer.h"
 #include "ir/dtype.h"
-#include "backend/common/optimizer/dynamic_shape/dynamic_shape_helper.h"
+#include "include/backend/optimizer/helper.h"
 #ifndef ENABLE_SECURITY
 #include "plugin/device/gpu/hal/profiler/gpu_profiling.h"
 #include "plugin/device/gpu/hal/profiler/gpu_profiling_utils.h"
 #endif
 #include "utils/shape_utils.h"
 #ifndef ENABLE_SECURITY
-#include "debug/data_dump/dump_json_parser.h"
+#include "include/backend/debug/data_dump/dump_json_parser.h"
 #endif
 #include "plugin/device/gpu/kernel/gpu_kernel.h"
 #ifdef ENABLE_DEBUGGER
@@ -60,7 +60,7 @@ namespace gpu {
 using mindspore::device::memswap::MemSwapInfoSet;
 using mindspore::device::memswap::MemSwapManager;
 using mindspore::device::memswap::SwapKind;
-static const size_t PARAMETER_OUTPUT_INDEX = 0;
+static const size_t kParameterOutputIndex = 0;
 static thread_local bool cur_thread_device_inited{false};
 
 bool GPUKernelRuntime::SyncStream() {
@@ -169,7 +169,7 @@ void LoadKernelData(Debugger *debugger, const CNodePtr &kernel,
       MS_EXCEPTION_IF_NULL(input_kernel);
       std::string input_kernel_name = GetKernelNodeName(input_kernel);
       auto addr = kernel_inputs[j];
-      auto type = common::AnfAlgo::GetOutputInferDataType(input_kernel, PARAMETER_OUTPUT_INDEX);
+      auto type = common::AnfAlgo::GetOutputInferDataType(input_kernel, kParameterOutputIndex);
       // For example, this happens with the Depend op
       if (type == kMetaTypeNone) {
         continue;
@@ -178,7 +178,7 @@ void LoadKernelData(Debugger *debugger, const CNodePtr &kernel,
       MS_EXCEPTION_IF_NULL(addr);
       auto gpu_addr = std::make_unique<GPUDeviceAddress>(addr->addr, addr->size, format, type);
       string input_tensor_name = input_kernel_name + ':' + "0";
-      ShapeVector int_shapes = trans::GetRuntimePaddingShape(input_kernel, PARAMETER_OUTPUT_INDEX);
+      ShapeVector int_shapes = trans::GetRuntimePaddingShape(input_kernel, kParameterOutputIndex);
       auto ret =
         gpu_addr->LoadMemToHost(input_tensor_name, exec_order, format, int_shapes, type, 0, true, 0, false, true);
       if (!ret) {
@@ -426,8 +426,8 @@ void GPUKernelRuntime::FetchMemUnitSize(const session::KernelGraph *graph) {
     }
   }
   if (max_sum_size > GPUMemoryAllocator::GetInstance().MemAllocUnitSize()) {
-    size_t unit_size = (max_sum_size / DYNAMIC_MEM_ALLOC_UNIT_SIZE + 1) * DYNAMIC_MEM_ALLOC_UNIT_SIZE;
-    if (unit_size < DYNAMIC_MEM_ALLOC_UNIT_SIZE) {
+    size_t unit_size = (max_sum_size / kDynamicMemAllocUnitSize + 1) * kDynamicMemAllocUnitSize;
+    if (unit_size < kDynamicMemAllocUnitSize) {
       MS_LOG(WARNING) << "Current memory unit size [" << unit_size << "] is too small.";
       return;
     }
@@ -769,7 +769,7 @@ bool GPUKernelRuntime::LaunchKernelDynamic(const session::KernelGraph *graph, bo
     }
 
     if (common::AnfAlgo::IsDynamicShape(kernel)) {
-      opt::dynamic_shape::InferOp(kernel);
+      opt::InferOp(kernel);
       auto args = kernel::GetArgsFromCNode(kernel);
       if (gpu_kernel->Resize(args->op, args->inputs, args->outputs, args->depend_tensor_map) ==
           kernel::KRET_RESIZE_FAILED) {
@@ -899,7 +899,7 @@ bool GPUKernelRuntime::RunOpLaunchKernelDynamic(const session::KernelGraph *grap
     }
     // pre-processing for dynamic shape kernel
     if (common::AnfAlgo::IsDynamicShape(kernel)) {
-      opt::dynamic_shape::InferOp(kernel);
+      opt::InferOp(kernel);
       auto args = kernel::GetArgsFromCNode(kernel);
       if (gpu_kernel->Resize(args->op, args->inputs, args->outputs, args->depend_tensor_map) ==
           kernel::KRET_RESIZE_FAILED) {

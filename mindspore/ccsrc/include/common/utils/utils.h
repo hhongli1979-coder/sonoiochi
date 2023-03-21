@@ -46,8 +46,8 @@ constexpr auto kAdamOpName = "Adam";
 constexpr auto kAdamWeightDecayName = "AdamWeightDecay";
 constexpr auto kAdaptiveMaxPool2dOpName = "AdaptiveMaxPool2d";
 constexpr auto kAdaptiveMaxPool2DOpName = "AdaptiveMaxPool2D";
-constexpr auto kAdaptiveAvgPool2dOpName = "AdaptiveAvgPool2d";
-constexpr auto kAdaptiveAvgPool2dGradOpName = "AdaptiveAvgPool2dGrad";
+constexpr auto kAdaptiveAvgPool2DOpName = "AdaptiveAvgPool2D";
+constexpr auto kAdaptiveAvgPool2DGradOpName = "AdaptiveAvgPool2DGrad";
 constexpr auto kAdaptiveMaxPool3DGradOpName = "AdaptiveMaxPool3DGrad";
 constexpr auto kMaxPool3DGradWithArgmaxOpName = "MaxPool3DGradWithArgmax";
 constexpr auto kMaxPool3DWithArgmaxOpName = "MaxPool3DWithArgmax";
@@ -273,6 +273,7 @@ constexpr auto kDeadNodeName = "DeadNode";
 constexpr auto kDenseToCSRSparseMatrixOpName = "DenseToCSRSparseMatrix";
 constexpr auto kDenseToDenseSetOperation = "DenseToDenseSetOperation";
 constexpr auto kDenseToSparseSetOperation = "DenseToSparseSetOperation";
+constexpr auto kDependOpName = "Depend";
 constexpr auto kDepthwiseConv2dNativeBackpropFilterOpName = "DepthwiseConv2dNativeBackpropFilter";
 constexpr auto kDepthwiseConv2dNativeBackpropDFilterOpName = "DepthwiseConv2dNativeBackpropFilterD";
 constexpr auto kDepthwiseConv2dNativeBackpropInputOpName = "DepthwiseConv2dNativeBackpropInput";
@@ -415,6 +416,7 @@ constexpr auto kHSigmoidGradOpName = "HSigmoidGrad";
 constexpr auto kHardSigmoidGradOpName = "HardSigmoidGrad";
 constexpr auto kHammingWindowOpName = "HammingWindow";
 constexpr auto kHSVToRGBOpName = "HSVToRGB";
+constexpr auto kSiLUOpName = "SiLU";
 constexpr auto kHSwishOpName = "HSwish";
 constexpr auto kHardSwishOpName = "HardSwish";
 constexpr auto kHistogramOpName = "Histogram";
@@ -439,6 +441,7 @@ constexpr auto kInplaceSubOpName = "InplaceSub";
 constexpr auto kInplaceSubDOpName = "InplaceSubD";
 constexpr auto kInplaceUpdateOpName = "InplaceUpdate";
 constexpr auto kInplaceUpdateDOpName = "InplaceUpdateD";
+constexpr auto kInplaceUpdateV2OpName = "InplaceUpdateV2";
 constexpr auto kInstanceNorm = "InstanceNorm";
 constexpr auto kInstanceNormGradOpName = "InstanceNormGrad";
 constexpr auto kInstanceNormV2OpName = "InstanceNormV2";
@@ -571,6 +574,8 @@ constexpr auto kNonZeroOpName = "NonZero";
 constexpr auto kNPUAllocFloatStatusOpName = "NPUAllocFloatStatus";
 constexpr auto kNPUClearFloatStatusOpName = "NPUClearFloatStatus";
 constexpr auto kNPUGetFloatStatusOpName = "NPUGetFloatStatus";
+constexpr auto kNPUClearFloatStatusV2OpName = "NPUClearFloatStatusV2";
+constexpr auto kNPUGetFloatStatusV2OpName = "NPUGetFloatStatusV2";
 constexpr auto kNthElementOpName = "NthElement";
 constexpr auto kOneHotOpName = "OneHot";
 constexpr auto kOneHotDOpName = "OneHotD";
@@ -701,6 +706,7 @@ constexpr auto kSegmentSumOpName = "SegmentSum";
 constexpr auto kSequenceAddOpName = "SequenceAdd";
 constexpr auto kSequenceAddOffsetOpName = "SequenceAddOffset";
 constexpr auto kSequenceAddNOpName = "SequenceAddN";
+constexpr auto kSequenceConcatOpName = "SequenceConcat";
 constexpr auto kSelectOpName = "Select";
 constexpr auto kSelfAdjointEigOpName = "SelfAdjointEig";
 constexpr auto kSeLUOpName = "SeLU";
@@ -863,6 +869,7 @@ constexpr auto kSoftsignOpName = "Softsign";
 constexpr auto kScalarToTensorOpName = "ScalarToTensor";
 constexpr auto kTupleToTensorOpName = "TupleToTensor";
 constexpr auto kListToTensorOpName = "ListToTensor";
+constexpr auto kScalarCastOpName = "ScalarCast";
 
 // Communication world group
 constexpr auto kNcclWorldGroup = "nccl_world_group";
@@ -915,6 +922,7 @@ constexpr auto kAttrOriginFormat = "origin_format";
 constexpr auto kAttrReshapeType = "reshape_type";
 constexpr auto kAttrAxis = "axis";
 constexpr auto kAttrAxes = "axes";
+constexpr auto kAttrBatchDims = "batch_dims";
 constexpr auto kAttrKeepDims = "keep_dims";
 constexpr auto kTransposeA = "transpose_a";
 constexpr auto kTransposeB = "transpose_b";
@@ -1028,6 +1036,9 @@ constexpr auto kAttrKsizes = "ksizes";
 constexpr auto kAttrIsKernelDynamicImpl = "is_kernel_dynamic_impl";
 constexpr auto kAttrIsKernelDynamicShape = "is_kernel_dynamic_shape";
 constexpr auto kAttrIsDynamicShape = "is_dynamic_shape";
+constexpr auto kAttrIsDynamicRank = "is_dynamic_rank";
+constexpr auto kAttrInputIsDynamicRank = "input_is_dynamic_rank";
+constexpr auto kAttrOutputIsDynamicRank = "output_is_dynamic_rank";
 constexpr auto kAttrInputIsDynamicShape = "input_is_dynamic_shape";
 constexpr auto kAttrOutputIsDynamicShape = "output_is_dynamic_shape";
 constexpr auto kAttrPynativeNextOpName = "next_op";
@@ -1146,6 +1157,7 @@ constexpr auto kAttrPreKernelGraph = "pre_kernel_graph";
 constexpr auto kAttrNeedInline = "need_inline";
 constexpr auto kAttrOriFusionName = "ori_fusion_name";
 constexpr auto kAttrDynamicLenName = "is_dynamic_len";
+constexpr auto kAttrForFormatChange = "for_format_change";
 
 // FuncGraph Flags
 constexpr auto kFlagIsPynativeBpropGraph = "is_pynative_bprop_graph";
@@ -1155,6 +1167,7 @@ constexpr auto kFlagEnableZeroCopyInGraph = "enable_zero_copy_in_graph";
 constexpr auto kPrimCPrimPyMixed = "primc_primpy_mixed";
 constexpr auto kFlagEnableRunGraphBySingleOp = "enable_run_graph_by_single_op";
 constexpr auto kFlagHasControlFlow = "has_control_flow";
+constexpr auto kFlagGraphGradByExpander = "graph_grad_by_expander";
 // TODO(dsj): for ms_function running in graph_mode. should be delete later
 constexpr auto kAttrMSFunction = "ms_function_graph";
 
@@ -1180,6 +1193,7 @@ constexpr auto kTensorValueIsType = "tensor_value_is_type";
 constexpr auto kTensorValueIsEmpty = "tensor_value_is_empty";
 constexpr auto kTensorUserDataIsSensTensor = "is_sens_tensor";
 constexpr auto kFakeTensorPos = "fake_tensor_pos";
+constexpr auto kFakeTensorListPos = "fake_tensor_list_pos";
 
 // env key
 constexpr auto kGraphOpRun = "GRAPH_OP_RUN";
@@ -1319,6 +1333,9 @@ COMMON_EXPORT bool IsOneOfComputeDepend(const std::string &name);
 COMMON_EXPORT bool IsOneOfHWSpecialFormat(const std::string &format);
 COMMON_EXPORT bool IsOneOfFormat(const std::string &format);
 COMMON_EXPORT bool IsOneOfServerFormatC04(const std::string &format);
+COMMON_EXPORT bool IsOneOfDynRankNeedPadShape(const std::string &format);
+
+COMMON_EXPORT size_t GetSystemMemorySize(const std::string &key);
 
 // The map between kernel's output and input ref relationship.
 // Key is the output index while the value is input index which will be used as the reference of output.

@@ -35,21 +35,23 @@ std::pair<bool, std::vector<int64_t>> GetIntList(const NodePtr &node) {
   if (node->isa<ValueNode>()) {
     value_ptr = node->get<ValueNodePtr>()->value();
     MS_EXCEPTION_IF_NULL(value_ptr);
-    if (value_ptr->isa<ValueSequence>() || value_ptr->isa<Scalar>()) {
-      return std::make_pair(true, CheckAndConvertUtils::CheckIntOrTupleInt("value", value_ptr, "GetIntList"));
-    }
   } else {
     auto abstract = node->get()->abstract();
     if (abstract != nullptr) {
       value_ptr = abstract->BuildValue();
     }
   }
-  if (value_ptr != nullptr && value_ptr->isa<tensor::Tensor>()) {
-    auto tensor = value_ptr->cast<tensor::TensorPtr>();
-    MS_EXCEPTION_IF_NULL(tensor);
-    // In pynative mode, need data sync before get tensor value, otherwise the tensor value may be undefined.
-    tensor->data_sync();
-    return std::make_pair(true, CheckAndConvertUtils::CheckTensorIntValue("value", value_ptr, "GetIntList"));
+  if (value_ptr != nullptr) {
+    if (value_ptr->isa<ValueSequence>() || value_ptr->isa<Scalar>()) {
+      return std::make_pair(true, CheckAndConvertUtils::CheckIntOrTupleInt("value", value_ptr, "GetIntList"));
+    }
+    if (value_ptr->isa<tensor::Tensor>()) {
+      auto tensor = value_ptr->cast<tensor::TensorPtr>();
+      MS_EXCEPTION_IF_NULL(tensor);
+      // In pynative mode, need data sync before get tensor value, otherwise the tensor value may be undefined.
+      tensor->data_sync();
+      return std::make_pair(true, CheckAndConvertUtils::CheckTensorIntValue("value", value_ptr, "GetIntList"));
+    }
   }
   return std::make_pair(false, std::vector<int64_t>{});
 }
@@ -209,7 +211,7 @@ NodePtr Emitter::ZerosLike(const NodePtr &node) const {
     return node;
   } else if (abs->isa<abstract::AbstractSequence>()) {
     auto sequence_abs = abs->cast<abstract::AbstractSequencePtr>();
-    if (sequence_abs->empty()) {
+    if (!sequence_abs->dynamic_len() && sequence_abs->empty()) {
       return node;
     }
     return Emit(prim::kSequenceZerosLike, {node});
@@ -278,40 +280,41 @@ std::pair<bool, ShapeVector> Emitter::NeedReduce(const ShapeVector &shape, const
 }
 
 std::pair<bool, ShapeVector> Emitter::NeedReduce(const NodePtr &shape, const NodePtr &axis, bool keep_dim) const {
-  if (shape->isa<ValueNode>() && axis->isa<ValueNode>()) {
-    auto shape_node = shape->get<ValueNodePtr>();
-    MS_EXCEPTION_IF_NULL(shape_node);
-    auto shape_v = shape_node->value();
-    MS_EXCEPTION_IF_NULL(shape_v);
-    auto shape_value = GetValue<ShapeVector>(shape_v);
-    auto axis_node = axis->get<ValueNodePtr>();
-    MS_EXCEPTION_IF_NULL(axis_node);
-    auto axis_v = axis_node->value();
-    MS_EXCEPTION_IF_NULL(axis_v);
-    auto axis_value = GetValue<ShapeVector>(axis_v);
+  auto [shape_success, shape_value] = GetIntList(shape);
+  auto [axis_success, axis_value] = GetIntList(axis);
+  if (shape_success && axis_success) {
     return NeedReduce(shape_value, axis_value, keep_dim);
   }
   ShapeVector v;
   return std::make_pair(true, v);
 }
 
-NodePtr Emitter::ReduceSum(const NodePtr &x, const ShapeVector &axis, bool keep_dims) const {
+NodePtr Emitter::ReduceSum(const NodePtr &x, const NodePtr &axis, bool keep_dims, bool skip_mode) const {
   MS_EXCEPTION_IF_NULL(x);
-  auto need_reduce = NeedReduce(x->shape(), axis, keep_dims);
+  auto need_reduce = NeedReduce(Shape(x), axis, keep_dims);
   if (!need_reduce.first) {
     return Reshape(x, need_reduce.second);
   }
+  return Emit(prim::kPrimReduceSum->name(), {x, axis},
+              {{"keep_dims", MakeValue(keep_dims)}, {"skip_mode", MakeValue(skip_mode)}});
+}
+
+NodePtr Emitter::ReduceSum(const NodePtr &x, const ShapeVector &axis, bool keep_dims) const {
+  MS_EXCEPTION_IF_NULL(x);
+  auto real_axis = axis;
 #ifdef WITH_BACKEND
   const auto &shape = x->shape();
-  auto real_axis = axis;
-  if (axis.empty()) {
-    for (int64_t i = 0; i < SizeToLong(shape.size()); i++) {
-      (void)real_axis.emplace_back(i);
+  if (real_axis.empty()) {
+    if (IsDynamicRank(shape)) {
+      MS_LOG(DEBUG) << "For ReduceSum, it may wrong with a empty axis for dynamic rank case.";
+    } else {
+      for (int64_t i = 0; i < SizeToLong(shape.size()); i++) {
+        (void)real_axis.emplace_back(i);
+      }
     }
   }
-  return Emit(prim::kPrimReduceSum->name(), {x, Value<ShapeVector>(real_axis)}, {{"keep_dims", MakeValue(keep_dims)}});
 #endif
-  return Emit(prim::kPrimReduceSum->name(), {x, Value<ShapeVector>(axis)}, {{"keep_dims", MakeValue(keep_dims)}});
+  return ReduceSum(x, Value<ShapeVector>(real_axis), keep_dims, false);
 }
 
 NodePtrList Emitter::ShapeCalc(const NodePtrList &inputs, const ops::ShapeFunc &shape_func,
@@ -355,7 +358,7 @@ NodePtrList Emitter::ShapeCalc(const NodePtrList &inputs, const ops::ShapeFunc &
 
   NodePtrList args(inputs.size());
   for (size_t i = 0; i < inputs.size(); ++i) {
-    if (const_args_indices.find(i) != indices.end()) {
+    if (const_args_indices.find(static_cast<int64_t>(i)) != const_args_indices.end()) {
       args[i] = Value(const_args[i]);
     } else if (indices.find(static_cast<int64_t>(i)) == indices.end()) {
       args[i] = Emit("TensorShape", {inputs[i]});
@@ -366,10 +369,8 @@ NodePtrList Emitter::ShapeCalc(const NodePtrList &inputs, const ops::ShapeFunc &
   auto out = Emit(ops::kNameShapeCalc, args,
                   {{ops::kAttrShapeFunc, std::make_shared<ops::ShapeFunction>(shape_func)},
                    {ops::kAttrInferFunc, std::make_shared<ops::InferFunction>(infer_func)},
-                   {ops::kAttrValueDependIndices, MakeValue(value_depend_indices)},
-                   {kAttrPrimitiveTarget, MakeValue("CPU")}});
+                   {ops::kAttrValueDependIndices, MakeValue(value_depend_indices)}});
   MS_EXCEPTION_IF_NULL(out);
-  MS_EXCEPTION_IF_NULL(out->get());
   auto abs = out->abstract();
   MS_EXCEPTION_IF_NULL(abs);
   if (abs->isa<abstract::AbstractTuple>()) {

@@ -65,6 +65,10 @@
       "ksize": "kernel_size",
       "padding": "pad_mode"
     },
+    "MaxPoolWithArgmaxV2": {
+      "ksize": "kernel_size",
+      "dtype": "argmax_type"
+    },
     "SoftmaxGradExt": {
       "axes": "axis",
       "keep_dims": "keepdims"
@@ -118,6 +122,12 @@
     "MaxPoolGradWithArgmax": {
       "ksize": "kernel_size",
       "padding": "pad_mode"
+    },
+    "MaxPoolWithArgmaxV2": {
+      "ksize": "kernel_size"
+    },
+    "MaxPoolGradWithArgmaxV2": {
+      "ksize": "kernel_size"
     },
     "BiasAddGrad": {
       "data_format": "format"
@@ -414,7 +424,6 @@
     "PRelu",
     "Trunc",
     "AccumulateNV2",
-    "SoftmaxCrossEntropyWithLogits",
     "ReduceMeanD",
     "SquareSumV1",
     "SplitVD",
@@ -451,7 +460,8 @@
     "Trace": "Hadn't adapted tbe implementation",
     "AssignAdd": "Frac_nz in pangu not support",
     "Range": "not support dynamic shape with tiling failed",
-    "AtomicAddrClean": "need to clean addr larger than 2G, int32 is not enough"
+    "AtomicAddrClean": "need to clean addr larger than 2G, int32 is not enough",
+    "TensorMove": "not support uint32 in op json"
   },
   "SkipNodes": [
     "Im2col",
@@ -484,7 +494,8 @@
     "AssignAdd",
     "Range",
     "AtomicAddrClean",
-    "Assign"
+    "Assign",
+    "TensorMove"
   ],
   "FallbackOps": {
     "DeformableOffsets": [

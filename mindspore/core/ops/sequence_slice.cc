@@ -72,10 +72,8 @@ AbstractBasePtr SliceInferValue(const abstract::AbstractSequencePtr &seq_abs, in
     if (start >= end) {
       return std::make_shared<abstract::AbstractTuple>(abs);
     }
-    int64_t idx = 0;
     for (int64_t i = start; i < end; i += step) {
       abs.push_back(std::make_shared<abstract::AbstractScalar>(elems[i]->BuildValue(), elems[i]->BuildType()));
-      idx++;
     }
     return std::make_shared<abstract::AbstractTuple>(abs);
   } else {
@@ -93,10 +91,8 @@ AbstractBasePtr SliceInferValue(const abstract::AbstractSequencePtr &seq_abs, in
     if (start <= end) {
       return std::make_shared<abstract::AbstractTuple>(abs);
     }
-    int64_t idx = 0;
     for (int64_t i = start; i > end; i += step) {
       abs.push_back(std::make_shared<abstract::AbstractScalar>(elems[i]->BuildValue(), elems[i]->BuildType()));
-      idx++;
     }
     return std::make_shared<abstract::AbstractTuple>(abs);
   }
@@ -130,8 +126,8 @@ AbstractBasePtr SliceInferInner(const PrimitivePtr &primitive, const std::vector
   MS_EXCEPTION_IF_NULL(step_abs);
 
   // all value is known
-  if (start_abs->BuildValue() != kAnyValue && end_abs->BuildValue() != kAnyValue &&
-      step_abs->BuildValue() != kAnyValue) {
+  if (start_abs->BuildValue() != kValueAny && end_abs->BuildValue() != kValueAny &&
+      step_abs->BuildValue() != kValueAny) {
     int64_t start_v, end_v, step_v;
     const std::string start_str = "start";
     const std::string end_str = "end";

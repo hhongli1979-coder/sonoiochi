@@ -563,7 +563,7 @@ def choice_with_mask(input_x, count=256, seed=None):
 
     Raises:
         TypeError: If `count` is not an int.
-        TypeError: If neither `seed` nor `seed2` is an int.
+        TypeError: If `seed` is not an int.
         TypeError: If `input_x` is not a Tensor.
 
     Supported Platforms:
@@ -620,7 +620,7 @@ def randperm(n, seed=0, offset=0, dtype=mstype.int64):
         ValueError: If `n` is larger than the maximal data of the set dtype.
 
     Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
+        ``Ascend`` ``CPU``
 
     Examples:
         >>> n = 4
@@ -630,16 +630,8 @@ def randperm(n, seed=0, offset=0, dtype=mstype.int64):
         >>> print(output)
         [1 0 2 3]
     """
-    if is_cpu_backend():
-        if isinstance(n, int):
-            n = Tensor(n)
-        randperm_ = _get_cache_prim(RandpermV2)(dtype=dtype)
-        return randperm_(n, seed, offset)
-    if isinstance(n, Tensor):
-        n = int(n)
-    randperm_ = _get_cache_prim(P.Randperm)(max_length=n, dtype=dtype)
-    return randperm_(Tensor((n,)))
-
+    randperm_ = _get_cache_prim(RandpermV2)(dtype=dtype)
+    return randperm_(n, seed, offset)
 
 
 @_function_forbid_reuse
@@ -904,18 +896,18 @@ def rand(*size, dtype=None, seed=None):
 
 
 @_function_forbid_reuse
-def rand_like(x, seed=None, *, dtype=None):
+def rand_like(input, seed=None, *, dtype=None):
     r"""
     Returns a new tensor that fills numbers from the uniform distribution over an interval :math:`[0, 1)`
     based on the given shape and dtype.
 
     Args:
-        x (Tensor): Input Tensor to specify the output shape and its default dtype.
+        input (Tensor): Input Tensor to specify the output shape and its default dtype.
         seed (int, optional): Random seed, must be greater or equal to 0. Default: None, and 0 will be used.
 
     Keyword Args:
         dtype (:class:`mindspore.dtype`, optional): Designated tensor dtype, it must be float type. If None,
-            the same dtype of `x` will be applied. Default: None.
+            the same dtype of `input` will be applied. Default: None.
 
     Returns:
         Tensor, with the designated shape and dtype, filled with random numbers from the uniform distribution on
@@ -938,10 +930,10 @@ def rand_like(x, seed=None, *, dtype=None):
     """
 
     if dtype is None:
-        dtype = x.dtype
+        dtype = input.dtype
     elif dtype not in mstype.float_type:
         raise ValueError(f"For 'rand_like', the 'dtype' must be a float type, but got {dtype}.")
-    shape = x.shape
+    shape = input.shape
     cast_ = P.Cast()
     seed1, seed2 = _get_seed(seed, 'rand_like')
     rand_op = P.UniformReal(seed1, seed2)
@@ -994,13 +986,13 @@ def randn(*size, dtype=None, seed=None):
 
 
 @_function_forbid_reuse
-def randn_like(x, seed=None, *, dtype=None):
+def randn_like(input, seed=None, *, dtype=None):
     r"""
     Returns a new Tensor with given shape and dtype, filled with a sample (or samples) from the standard normal
     distribution.
 
     Args:
-        x (Tensor): Input Tensor to specify the output shape and its default dtype.
+        input (Tensor): Input Tensor to specify the output shape and its default dtype.
         seed (int, optional): Random seed, must be greater or equal to 0. Default: None, and 0 will be used.
 
     Keyword Args:
@@ -1027,10 +1019,10 @@ def randn_like(x, seed=None, *, dtype=None):
          [-0.4287376   1.3054721   0.64747655]]
     """
     if dtype is None:
-        dtype = x.dtype
+        dtype = input.dtype
     elif dtype not in mstype.float_type:
         raise ValueError(f"For 'randn_like', the 'dtype' must be a float type, but got {dtype}.")
-    shape = x.shape
+    shape = input.shape
     cast_ = P.Cast()
     seed1, seed2 = _get_seed(seed, 'randn_like')
     rand_op = P.StandardNormal(seed1, seed2)
@@ -1091,13 +1083,13 @@ def randint(low, high, size, seed=None, *, dtype=None):
 
 
 @_function_forbid_reuse
-def randint_like(x, low, high, seed=None, *, dtype=None):
+def randint_like(input, low, high, seed=None, *, dtype=None):
     r"""
-    Returns a tensor with the same shape as Tensor `x` whose elements are random integers in the range
+    Returns a tensor with the same shape as Tensor `input` whose elements are random integers in the range
     of [ `low` , `high` ) .
 
     Args:
-        x (Tensor): Input Tensor to specify the output shape and its default dtype.
+        input (Tensor): Input Tensor to specify the output shape and its default dtype.
         low(int): Start value of interval.
         high(int): End value of interval.
         seed (int, optional): Random seed, must be greater or equal to 0. Default: None, and 0 will be used.
@@ -1126,12 +1118,12 @@ def randint_like(x, low, high, seed=None, *, dtype=None):
         [9 1 2]]
     """
     if dtype is None:
-        dtype = x.dtype
+        dtype = input.dtype
     elif dtype not in mstype.int_type:
         raise ValueError(f"For 'randint_like', the 'dtype' must be an int type, but got {dtype}.")
     if not isinstance(low, int) or not isinstance(high, int):
         raise TypeError(f"For 'randint_like', 'low' and 'high' must be an int, but got {type(low)} and {type(high)}.")
-    size = x.shape
+    size = input.shape
     seed1, seed2 = _get_seed(seed, 'randint_like')
     rand_op = P.UniformInt(seed1, seed2)
     cast_ = P.Cast()
@@ -1195,7 +1187,7 @@ def poisson(shape, mean, seed=None):
 
 
 @_function_forbid_reuse
-def multinomial(inputs, num_sample, replacement=True, seed=None):
+def multinomial(input, num_samples, replacement=True, seed=None):
     r"""
     Returns a tensor sampled from the multinomial probability distribution located in the corresponding
     row of the input tensor.
@@ -1205,9 +1197,9 @@ def multinomial(inputs, num_sample, replacement=True, seed=None):
         but must be non-negative, finite and have a non-zero sum.
 
     Args:
-        inputs (Tensor): The input tensor containing probabilities, must be 1 or 2 dimensions, with
+        input (Tensor): The input tensor containing probabilities, must be 1 or 2 dimensions, with
           float32 data type.
-        num_sample (int): Number of samples to draw.
+        num_samples (int): Number of samples to draw.
         replacement (bool, optional): Whether to draw with replacement or not, default: True.
         seed (int, optional): Seed is used as entropy source for the random number engines to generate
           pseudo-random numbers, must be non-negative. Default: None.
@@ -1217,20 +1209,20 @@ def multinomial(inputs, num_sample, replacement=True, seed=None):
         The dtype is float32.
 
     Raises:
-        TypeError: If `x` is not a Tensor whose dtype is not float32.
-        TypeError: If `num_sample` is not an int.
+        TypeError: If `input` is not a Tensor whose dtype is not float32.
+        TypeError: If `num_samples` is not an int.
         TypeError: If `seed` is neither an int nor an optional.
 
     Supported Platforms:
-        ``GPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> import mindspore
         >>> from mindspore import Tensor, ops
         >>> from mindspore import dtype as mstype
         >>> # case 1: The output is random, and the length of the output is the same as num_sample.
-        >>> x = Tensor([0, 9, 4, 0], mindspore.float32)
-        >>> output = ops.multinomial(x, 2)
+        >>> input = Tensor([0, 9, 4, 0], mindspore.float32)
+        >>> output = ops.multinomial(input, 2)
         >>> # print(output)
         >>> # [1 2] or [2 1]
         >>> # the case where the result is [2 1] in multiple times.
@@ -1240,37 +1232,37 @@ def multinomial(inputs, num_sample, replacement=True, seed=None):
         >>> # case 2: The output is random, and the length of the output is the same as num_sample.
         >>> # replacement is False(Default).
         >>> # If the extracted value is 0, the index value of 1 will be returned.
-        >>> x = Tensor([0, 9, 4, 0], mstype.float32)
-        >>> output = ops.multinomial(x, 4)
+        >>> input = Tensor([0, 9, 4, 0], mstype.float32)
+        >>> output = ops.multinomial(input, 4)
         >>> print(output)
         [1 1 2 1]
         >>> # case 3: The output is random, num_sample == x_length = 4, and replacement is True,
         >>> # Can extract the same elements。
-        >>> x = Tensor([0, 9, 4, 0], mstype.float32)
-        >>> output = ops.multinomial(x, 4, True)
+        >>> input = Tensor([0, 9, 4, 0], mstype.float32)
+        >>> output = ops.multinomial(input, 4, True)
         >>> print(output)
         [1 1 2 2]
     """
     shape = P.Shape()
     reshape = P.Reshape()
-    const_utils.check_valid_dim(len(shape(inputs)), "multinomial")
+    const_utils.check_valid_dim(len(shape(input)), "multinomial")
     seed1, seed2 = _get_seed(seed, "multinomial")
     if not replacement:
-        if shape(inputs)[-1] < num_sample:
-            const_utils.raise_value_error("For 'multinomial', the 'num_sample' must be less than "
+        if shape(input)[-1] < num_samples:
+            const_utils.raise_value_error("For 'multinomial', the 'num_samples' must be less than "
                                           "the last dimension of input without 'replacement', "
-                                          "but got 'num_sample': {} and "
-                                          "'replacement': {}".format(num_sample, replacement))
+                                          "but got 'num_samples': {} and "
+                                          "'replacement': {}".format(num_samples, replacement))
         n_dist = 1
-        if len(shape(inputs)) > 1:
-            n_dist = shape(inputs)[-2]
-        random_uniform = P.UniformReal(seed1, seed2)((n_dist * shape(inputs)[-1],))
+        if len(shape(input)) > 1:
+            n_dist = shape(input)[-2]
+        random_uniform = P.UniformReal(seed1, seed2)((n_dist * shape(input)[-1],))
         if n_dist != 1:
-            random_uniform = reshape(random_uniform, (n_dist, shape(inputs)[-1]))
-        vals = P.RealDiv()(P.Log()(random_uniform), inputs + 1e-6)
-        _, indices = P.TopK()(vals, num_sample)
+            random_uniform = reshape(random_uniform, (n_dist, shape(input)[-1]))
+        vals = P.RealDiv()(P.Log()(random_uniform), input + 1e-6)
+        _, indices = P.TopK()(vals, num_samples)
         return indices
-    return P.Multinomial(seed1, seed2)(inputs, num_sample)
+    return P.Multinomial(seed1, seed2)(input, num_samples)
 
 
 def _check_shape(input_shape):

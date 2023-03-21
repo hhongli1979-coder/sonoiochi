@@ -638,7 +638,7 @@ class Validator:
             else:
                 addition_error_info = ' ' + addition_error_info
             type_str = (f"type '{type(type_).__name__}'" if isinstance(type_, (tuple, list)) else str(type_))
-            raise TypeError(f"For '{prim_name}', the type of '{arg_name}'"
+            raise TypeError(f"For '{prim_name}', the element of '{arg_name}'"
                             f" must be {'one of ' if len(template_types) > 1 else ''}"
                             f"{', '.join((str(x) for x in template_types))}, but got {type_str}"
                             f"{addition_error_info}.The supported data types depend on the hardware that"
@@ -848,7 +848,6 @@ class Validator:
             raise TypeError(f"For Tensor.flatten, the parameter 'order' must be a string, but got {type(order)}")
         if order not in ('C', 'F'):
             raise ValueError(f"For Tensor.flatten, the parameter 'order' must be 'C' or 'F', but got '{order}'")
-        return order
 
     @staticmethod
     def check_swapaxes_axis(axes, ndim):

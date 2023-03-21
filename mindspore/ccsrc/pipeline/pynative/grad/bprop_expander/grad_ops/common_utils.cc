@@ -27,6 +27,7 @@
 #include "ops/core_ops.h"
 #include "utils/anf_utils.h"
 #include "utils/check_convert_utils.h"
+#include "utils/ms_context.h"
 
 namespace mindspore::expander::bprop {
 namespace {
@@ -39,10 +40,10 @@ NodePtr ReduceSumWithCast(const BpropIRBuilder *ib, const NodePtr &dx, const std
     if (dx_origin_dtype == TypeId::kNumberTypeInt16 || dx_origin_dtype == TypeId::kNumberTypeInt32 ||
         dx_origin_dtype == TypeId::kNumberTypeInt64) {
       auto dx_fp32 = ib->Cast(dx, kFloat32);
-      auto red = ib->Emit("ReduceSum", {dx_fp32, ib->Value(axis)}, {{"keep_dims", MakeValue(false)}});
+      auto red = ib->ReduceSum(dx_fp32, axis);
       reduce_x = ib->Cast(red, dx_origin_dtypeptr);
     } else {
-      reduce_x = ib->Emit("ReduceSum", {dx, ib->Value(axis)}, {{"keep_dims", MakeValue(false)}});
+      reduce_x = ib->ReduceSum(dx, axis);
     }
   }
   return reduce_x;
@@ -52,26 +53,6 @@ static NodePtr ReduceSumWithCast(const BpropIRBuilder *ib, const NodePtr &dx, co
                                  const ShapeVector &shape_x) {
   auto reduce_x = ReduceSumWithCast(ib, dx, axis);
   return ib->Reshape(reduce_x, shape_x);
-}
-
-NodePtr SumGradReduceAxisWithCast(const BpropIRBuilder *ib, const NodePtr &dx, const NodePtr &axis) {
-  MS_EXCEPTION_IF_NULL(ib);
-  MS_EXCEPTION_IF_NULL(dx);
-  auto reduce_dx = dx;
-  auto dx_origin_dtype = dx->dtype();
-  MS_EXCEPTION_IF_NULL(dx_origin_dtype);
-  auto dx_origin_dtype_id = dx_origin_dtype->type_id();
-  bool need_cast = (dx_origin_dtype_id == kNumberTypeInt16 || dx_origin_dtype_id == kNumberTypeInt32 ||
-                    dx_origin_dtype_id == kNumberTypeInt64);
-  if (need_cast) {
-    reduce_dx = ib->Cast(reduce_dx, kFloat32);
-  }
-  reduce_dx =
-    ib->Emit("ReduceSum", {reduce_dx, axis}, {{"keep_dims", MakeValue(false)}, {"skip_mode", MakeValue(true)}});
-  if (need_cast) {
-    reduce_dx = ib->Cast(reduce_dx, dx_origin_dtype_id);
-  }
-  return reduce_dx;
 }
 
 NodePtrList DynBinopGradCommon(const BpropIRBuilder *ib, const NodePtr &x, const NodePtr &y, const NodePtr &dx,
@@ -98,8 +79,8 @@ NodePtrList DynBinopGradCommonWithShift(const BpropIRBuilder *ib, const NodePtr 
   auto brod = ib->Emit("DynamicBroadcastGradientArgs", {broadcast_shape_of_x, broadcast_shape_of_y});
   auto rx = ib->TupleGetItem(brod, 0);
   auto ry = ib->TupleGetItem(brod, 1);
-  auto reduce_dx = ib->Emit("ReduceSum", {dx, rx}, {{"keep_dims", MakeValue(false)}, {"skip_mode", MakeValue(true)}});
-  auto reduce_dy = ib->Emit("ReduceSum", {dy, ry}, {{"keep_dims", MakeValue(false)}, {"skip_mode", MakeValue(true)}});
+  auto reduce_dx = ib->ReduceSum(dx, rx, false, true);
+  auto reduce_dy = ib->ReduceSum(dy, ry, false, true);
   reduce_dx = ib->Reshape(reduce_dx, shape_of_x);
   reduce_dy = ib->Reshape(reduce_dy, shape_of_y);
   return {reduce_dx, reduce_dy};
@@ -165,8 +146,30 @@ TypeId GetOutputDtype(TypeId t1, TypeId t2, bool use_complex = false) {
 }
 }  // namespace
 
+NodePtr SumGradReduceAxisWithCast(const BpropIRBuilder *ib, const NodePtr &dx, const NodePtr &axis) {
+  MS_EXCEPTION_IF_NULL(ib);
+  MS_EXCEPTION_IF_NULL(dx);
+  auto reduce_dx = dx;
+  auto dx_origin_dtype = dx->dtype();
+  MS_EXCEPTION_IF_NULL(dx_origin_dtype);
+  auto dx_origin_dtype_id = dx_origin_dtype->type_id();
+  bool need_cast = (dx_origin_dtype_id == kNumberTypeInt16 || dx_origin_dtype_id == kNumberTypeInt32 ||
+                    dx_origin_dtype_id == kNumberTypeInt64);
+  if (need_cast) {
+    reduce_dx = ib->Cast(reduce_dx, kFloat32);
+  }
+  reduce_dx = ib->ReduceSum(reduce_dx, axis, false, true);
+  if (need_cast) {
+    reduce_dx = ib->Cast(reduce_dx, dx_origin_dtype_id);
+  }
+  return reduce_dx;
+}
+
 std::pair<ShapeVector, ShapeVector> SplitShapeIndex(const ShapeVector &input_shape, const ShapeVector &axis) {
   auto rank = input_shape.size();
+  if (rank == 0) {
+    return {};
+  }
   std::set<int64_t> reduction_indices_set;
   ShapeVector perm;
   int64_t reduced_num = 1;
@@ -177,10 +180,8 @@ std::pair<ShapeVector, ShapeVector> SplitShapeIndex(const ShapeVector &input_sha
     reduced_num *= input_shape[i];
     perm.emplace_back(i);
   }
-  ShapeVector other_indices;
   for (int64_t i = 0; i < (int64_t)rank; i++) {
     if (reduction_indices_set.find(i) == reduction_indices_set.end()) {
-      other_indices.emplace_back(i);
       other_num *= input_shape[i];
       perm.emplace_back(i);
     }
@@ -240,6 +241,9 @@ std::vector<int64_t> TupleDiv(const std::vector<int64_t> &x, const std::vector<i
 }
 
 std::vector<int64_t> ReduceShape(const std::vector<int64_t> &x, const std::vector<int64_t> &axis) {
+  if (x.empty()) {
+    return {};
+  }
   std::vector<int64_t> out;
   if (axis.empty()) {
     return std::vector<int64_t>(x.size(), 1LL);
@@ -426,42 +430,45 @@ NodePtr GetEps(const BpropIRBuilder *ib, const TypePtr &type) {
   }
 }
 
-std::vector<int64_t> GenerateInverseIndex(const std::vector<int64_t> &x_shp, int64_t axis_v) {
+std::vector<int64_t> GenerateInverseIndex(const std::vector<int64_t> &x_shp, int64_t axis_v, int64_t batch_dims) {
   int64_t x_rank = static_cast<int64_t>(x_shp.size());
   auto index = Range(x_rank);
   if (axis_v < 0) {
     axis_v += x_rank;
   }
   std::vector<int64_t> perm;
-  auto start1 = x_rank <= 1 ? index.end() : index.begin() + 1;
+  auto start1 = x_rank <= 1 ? index.end() : index.begin() + batch_dims + 1;
   auto end1 = axis_v + 1 >= x_rank ? index.end() : index.begin() + axis_v + 1;
   auto start2 = axis_v + 1 >= x_rank ? index.end() : index.begin() + axis_v + 1;
+  (void)std::copy(index.begin(), index.begin() + batch_dims, std::back_inserter(perm));
   (void)std::copy(start1, end1, std::back_inserter(perm));
-  perm.push_back(0);
+  perm.push_back(batch_dims);
   (void)std::copy(start2, index.end(), std::back_inserter(perm));
   return perm;
 }
 
 std::vector<int64_t> GenerateShapeIndex(const std::vector<int64_t> &out_shp, const std::vector<int64_t> &ind_shp,
-                                        int64_t axis_v) {
+                                        int64_t axis_v, int64_t batch_dims) {
   int64_t out_rank = static_cast<int64_t>(out_shp.size());
   int64_t ind_rank = static_cast<int64_t>(ind_shp.size());
   if (axis_v < 0) {
     axis_v += out_rank - ind_rank + 1;
   }
-  auto perm_part1 = Range(axis_v, axis_v + ind_rank);
+  auto perm_part1 = Range(axis_v, axis_v + ind_rank - batch_dims);
   auto index = Range(out_rank);
   std::vector<int64_t> perm;
   auto end = axis_v >= out_rank ? out_rank - 1 : axis_v;
-  auto start = axis_v + ind_rank >= out_rank ? index.end() : index.begin() + axis_v + ind_rank;
+  auto start =
+    (axis_v + ind_rank - batch_dims) >= out_rank ? index.end() : (index.begin() + axis_v + ind_rank - batch_dims);
+  (void)std::copy(index.begin(), index.begin() + batch_dims, std::back_inserter(perm));
   (void)std::copy(perm_part1.begin(), perm_part1.end(), std::back_inserter(perm));
-  (void)std::copy(index.begin(), index.begin() + end, std::back_inserter(perm));
+  (void)std::copy(index.begin() + batch_dims, index.begin() + end, std::back_inserter(perm));
   (void)std::copy(start, index.end(), std::back_inserter(perm));
   return perm;
 }
 
 std::vector<int64_t> RegenerateOutputShape(const std::vector<int64_t> &x_shp, const std::vector<int64_t> &ind_shp,
-                                           int64_t axis_v) {
+                                           int64_t axis_v, int64_t batch_dims) {
   int64_t rank = static_cast<int64_t>(x_shp.size());
   if (axis_v < 0) {
     axis_v += rank;
@@ -470,7 +477,7 @@ std::vector<int64_t> RegenerateOutputShape(const std::vector<int64_t> &x_shp, co
   auto end = axis_v >= rank ? rank - 1 : axis_v;
   auto start = axis_v + 1 >= rank ? x_shp.end() : x_shp.begin() + axis_v + 1;
   (void)std::copy(x_shp.begin(), x_shp.begin() + end, std::back_inserter(out_shp));
-  (void)std::copy(ind_shp.begin(), ind_shp.end(), std::back_inserter(out_shp));
+  (void)std::copy(ind_shp.begin() + batch_dims, ind_shp.end(), std::back_inserter(out_shp));
   (void)std::copy(start, x_shp.end(), std::back_inserter(out_shp));
   return out_shp;
 }
@@ -552,6 +559,10 @@ NodePtr SumGrad(const BpropIRBuilder *ib, const NodePtr &x, const NodePtr &axis,
   };
 
   auto calc_res = ib->ShapeCalc({x, axis}, shape_func, infer_func, {1});
+  const size_t cal_num = 2;
+  if (calc_res.size() != cal_num) {
+    MS_LOG(EXCEPTION) << "Number of ShapeCalc should be 2, but got " << calc_res.size();
+  }
   auto output_shape_kept_dims = calc_res[0];
   auto tile_scaling = calc_res[1];
   auto grad = ib->Reshape(dout, output_shape_kept_dims);
@@ -561,16 +572,26 @@ NodePtr SumGrad(const BpropIRBuilder *ib, const NodePtr &x, const NodePtr &axis,
   return ib->Emit("DynamicBroadcastTo", {grad, ib->Value(x->shape())});
 }
 
-NodePtr MinOrMaxGrad(const BpropIRBuilder *ib, const NodePtr &x, const std::vector<int64_t> &axis, const NodePtr &out,
+NodePtr MinOrMaxGrad(const BpropIRBuilder *ib, const NodePtr &x, const NodePtr &axis, const NodePtr &out,
                      const NodePtr &dout) {
   auto input_shape = ib->GetShape(x);
-  auto output_shape_kept_dims = ReduceShape(input_shape, axis);
+  auto shape_func = [](const ShapeArray &inputs) -> ShapeArray {
+    auto input_shape = inputs.at(0);
+    auto axis_value = inputs.at(1);
+    return {ReduceShape(input_shape, axis_value)};
+  };
+
+  auto infer_func = [](const ShapeArray &inputs, const std::unordered_set<size_t> &) -> ShapeVector {
+    return {IsDynamicRank(inputs.at(0)) ? -1 : static_cast<int64_t>(inputs.at(0).size())};
+  };
+
+  auto output_shape_kept_dims = ib->ShapeCalc({x, axis}, shape_func, infer_func, {1})[0];
   auto y = ib->Reshape(out, output_shape_kept_dims);
   auto grad = ib->Reshape(dout, output_shape_kept_dims);
   auto indicators = ib->Cast(ib->Equal(y, x), ib->GetDtype(grad));
   auto minn = 1e-24;
   auto min_num = ib->Tensor(minn, ib->GetDtype(grad));
-  auto num_selected = ib->Reshape(ib->ReduceSum(indicators, axis, false), output_shape_kept_dims) + min_num;
+  auto num_selected = ib->Reshape(ib->ReduceSum(indicators, axis), output_shape_kept_dims) + min_num;
   return indicators / num_selected * grad;
 }
 
@@ -630,7 +651,7 @@ NodePtr LGamma(const BpropIRBuilder *ib, const NodePtr &x) {
   auto lanczos_gamma_plus_one_half = k_lanczos_gamma + 0.5;
   auto log_lanczos_gamma_plus_one_half = log(lanczos_gamma_plus_one_half);
   auto inf = std::numeric_limits<double>::infinity();
-  auto infinity = ib->Fill(inf, ib->GetShape(x), input_dtype->type_id());
+  auto infinity = ib->Fill(inf, ib->Shape(x), input_dtype->type_id());
   auto need_to_reflect = ib->Less(x, one_half);
   auto neg_input = ib->Neg(x);
   auto z = ib->Select(need_to_reflect, neg_input, ib->Sub(x, one));

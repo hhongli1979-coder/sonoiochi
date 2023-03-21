@@ -563,6 +563,9 @@ class FeedForward(Cell):
             self.dropout_4d = nn.Dropout(p=dropout_rate)
             self.dropout_4d.dropout.shard(((dp, ep, 1, 1),))
             self.cast = P.Cast()
+            # for grouped pairwise exchange alltoall method in pass
+            self.mapping.matmul.add_prim_attr("gpea_label", True)
+            self.projection.matmul.add_prim_attr("gpea_label", True)
 
     def construct(self, x):
         _check_input_dtype(F.dtype(x), "x", [mstype.float32, mstype.float16], self.cls_name)
@@ -1199,21 +1202,18 @@ class MultiHeadAttention(Cell):
 
     def _get_batch_size_from_query(self, query):
         r"""Get the batch size from query tensor"""
-        batch_size = None
         # For the incremental prediction, the seq length for the input is 1.
-        if len(F.shape(query)) == 2 and self.is_first_iteration:
-            batch_size = F.shape(query)[0] // self.src_seq_length
-        else:
-            batch_size = F.shape(query)[0]
-        return batch_size
+        if len(F.shape(query)) == 2 and ((self.use_past and self.is_first_iteration) or (not self.use_past)):
+            return F.shape(query)[0] // self.src_seq_length
+        return F.shape(query)[0]
 
     def _get_seq_length_under_incremental(self, length):
         r"""Return the length of the tensor.
             For the incremental prediction, the seq length for the input is 1.
         """
-        if self.is_first_iteration:
-            return length
-        return 1
+        if self.use_past and not self.is_first_iteration:
+            return 1
+        return length
 
     def _check_inputs(self, query_tensor, key_tensor, value_tensor, attention_mask, key_past=None,
                       value_past=None, batch_valid_length=None):

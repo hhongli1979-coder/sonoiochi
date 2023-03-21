@@ -263,7 +263,9 @@ Loss Function
     mindspore.nn.MarginRankingLoss
     mindspore.nn.MSELoss
     mindspore.nn.MultiClassDiceLoss
+    mindspore.nn.MultilabelMarginLoss
     mindspore.nn.MultiLabelSoftMarginLoss
+    mindspore.nn.MultiMarginLoss
     mindspore.nn.NLLLoss
     mindspore.nn.PoissonNLLLoss
     mindspore.nn.RMSELoss

@@ -418,7 +418,7 @@ void Parser::TransformParallelCall() {
       MS_LOG(DEBUG) << "All middle func graph's output contain const scalar, cannot transform to Parallel_If.";
       continue;
     }
-    // After Join, Value in Abstract of PyInterpret CNode will be kAnyValue, it cannot be PyInterpreted again, so
+    // After Join, Value in Abstract of PyInterpret CNode will be kValueAny, it cannot be PyInterpreted again, so
     // ignore the transformation.
     bool is_middle_graphs_output_py_interpret = CheckMiddleGraphOutputPyInterpret(parallel_call_vec);
     if (is_middle_graphs_output_py_interpret) {
@@ -832,6 +832,22 @@ FunctionBlockPtr Parser::ParseExpr(const FunctionBlockPtr &block, const py::obje
     // Make a Expr CNode.
     AnfNodePtr call_node = ParseExprNode(block, value_object);
     if (py::len(expand_info) == expect_size) {
+      // list_x.pop(a) does not write the return value of pop.
+      // -->  list_x = list_x.pop(a) need renew the list_x.
+      if (IsPopOperation(call_node)) {
+        if (ast_->target_type() == PARSE_TARGET_OBJECT_INSTANCE && ast_->IsClassMember(list_pop_target_obj_)) {
+          // self.list_x = [xx, xx]
+          // self.list_x.pop()
+          MS_LOG(DEBUG) << "The variables whose type is not parameter do not support pop operation.";
+        } else {
+          auto func_graph = block->func_graph();
+          MS_EXCEPTION_IF_NULL(func_graph);
+          auto new_list = func_graph->NewCNodeInOrder(
+            {NewValueNode(prim::kPrimTupleGetItem), call_node, NewValueNode(SizeToLong(0))});
+          WriteAssignVars(block, list_pop_target_obj_, new_list);
+          return block;
+        }
+      }
       // Expression that not assigned to any variable.
       // This is usually a call with side effects.
       // e.g.: print(x)
@@ -1812,12 +1828,12 @@ FunctionBlockPtr Parser::ParseAugAssign(const FunctionBlockPtr &block, const py:
   } else if (ast_->IsClassMember(target_object)) {
     target_node = ParseAttribute(block, target_object);
   } else if (ast_type == AST_SUB_TYPE_ATTRIBUTE) {
-    TraceGuard(GetLocation(target_object));
+    TraceGuard trace_guard(GetLocation(target_object));
     MS_EXCEPTION(TypeError) << "Only support augassign to attribute of self, but got attribute of "
                             << py::str(target_object.attr("value").attr("id")) << ".\n"
                             << "More details please refer to syntax support at https://www.mindspore.cn";
   } else {
-    TraceGuard(GetLocation(target_object));
+    TraceGuard trace_guard(GetLocation(target_object));
     MS_EXCEPTION(TypeError) << "Only supported augassign to attribute of self, variable and index value, but got "
                             << target_object.get_type()
                             << ".\nMore details please refer to syntax support at https://www.mindspore.cn";
@@ -2039,7 +2055,7 @@ FunctionBlockPtr Parser::ParseWhile(const FunctionBlockPtr &block, const py::obj
   after_block->Mature();
   py::object orelse_obj = python_adapter::GetPyObjAttr(node, "orelse");
   if (py::len_hint(orelse_obj) != 0) {
-    TraceGuard(GetLocation(orelse_obj));
+    TraceGuard trace_guard(GetLocation(orelse_obj));
     MS_LOG(EXCEPTION) << "The 'while...else...' statement is not supported now.";
   }
   auto &end_block = loop_context.EndBlock();
@@ -2066,7 +2082,7 @@ FunctionBlockPtr Parser::ParseFor(const FunctionBlockPtr &block, const py::objec
   // Check for-else
   py::object orelse_obj = python_adapter::GetPyObjAttr(node, "orelse");
   if (py::len_hint(orelse_obj) != 0) {
-    TraceGuard(GetLocation(orelse_obj));
+    TraceGuard trace_guard(GetLocation(orelse_obj));
     MS_LOG(EXCEPTION) << "The 'for...else...' statement is not supported now.";
   }
   static const auto transform_for_half_unroll_call = (common::GetEnv("MS_DEV_FOR_HALF_UNROLL") == "1");
@@ -2734,12 +2750,12 @@ void Parser::WriteAssignVars(const FunctionBlockPtr &block, const py::object &ta
   } else if (ast_->IsClassMember(target_object)) {
     HandleAssignClassMember(block, target_object, value_node);
   } else if (ast_type == AST_SUB_TYPE_ATTRIBUTE) {
-    TraceGuard(GetLocation(target_object));
+    TraceGuard trace_guard(GetLocation(target_object));
     MS_EXCEPTION(TypeError) << "Only support assign to attribute of self, but got attribute of "
                             << py::str(target_object.attr("value").attr("id")) << ".\n"
                             << "More details please refer to syntax support at https://www.mindspore.cn";
   } else {
-    TraceGuard(GetLocation(target_object));
+    TraceGuard trace_guard(GetLocation(target_object));
     MS_EXCEPTION(TypeError) << "Only supported augassign to attribute of self, variable and index value, but got "
                             << target_object.get_type()
                             << ".\nMore details please refer to syntax support at https://www.mindspore.cn";

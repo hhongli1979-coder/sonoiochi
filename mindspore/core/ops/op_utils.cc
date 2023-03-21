@@ -497,7 +497,7 @@ std::vector<int64_t> GetSequenceValue(const std::string &arg_name, const Abstrac
   std::vector<int64_t> out_shape;
   for (auto element : abs_seq->elements()) {
     auto element_val = element->BuildValue();
-    if (element_val == kAnyValue) {
+    if (element_val == kValueAny) {
       out_shape.push_back(abstract::Shape::kShapeDimAny);
     } else if (element_val->isa<Int64Imm>()) {
       (void)out_shape.emplace_back(GetValue<ShapeValueDType>(element_val));
@@ -679,13 +679,13 @@ AbstractBasePtr TensorToSequenceInfer(const PrimitivePtr &primitive, const std::
   MS_EXCEPTION_IF_NULL(element_type);
   AbstractBasePtrList abs_list;
   if (IsDynamic(x_shape)) {
-    abs_list.push_back(std::make_shared<abstract::AbstractScalar>(kAnyValue, element_type));
+    abs_list.push_back(std::make_shared<abstract::AbstractScalar>(kValueAny, element_type));
     auto abs = std::make_shared<T>(abs_list);
     abs->CheckAndConvertToDynamicLenSequence();
     return abs;
   }
   for (int64_t i = 0; i < x_shape[0]; i++) {
-    abs_list.push_back(std::make_shared<abstract::AbstractScalar>(kAnyValue, element_type));
+    abs_list.push_back(std::make_shared<abstract::AbstractScalar>(kValueAny, element_type));
   }
   auto abs = std::make_shared<T>(abs_list);
   return abs;
@@ -729,7 +729,7 @@ AbstractBasePtr InferSequenceSetItem(const PrimitivePtr &primitive, const Abstra
     CheckDynamicLengthSequenceSetItem(op_name, queue, target);
     return queue->Clone();
   }
-  if (index_value == kAnyValue) {
+  if (index_value == kValueAny) {
     // If the index is variable and the sequence is constant length, then all of the element within the sequence
     // should have the same type and shape with the target input. The element within the return sequence should
     // be all broadened.
@@ -785,6 +785,24 @@ T GetScalarValue(const std::string &op_name, const ValuePtr &elem) {
   } else if (elem->isa<Int32Imm>()) {
     auto elem_value = GetValue<int32_t>(elem);
     res = static_cast<T>(elem_value);
+  } else if (elem->isa<Int16Imm>()) {
+    auto elem_value = GetValue<int16_t>(elem);
+    res = static_cast<T>(elem_value);
+  } else if (elem->isa<Int8Imm>()) {
+    auto elem_value = GetValue<int8_t>(elem);
+    res = static_cast<T>(elem_value);
+  } else if (elem->isa<UInt64Imm>()) {
+    auto elem_value = GetValue<uint64_t>(elem);
+    res = static_cast<T>(elem_value);
+  } else if (elem->isa<UInt32Imm>()) {
+    auto elem_value = GetValue<uint32_t>(elem);
+    res = static_cast<T>(elem_value);
+  } else if (elem->isa<UInt16Imm>()) {
+    auto elem_value = GetValue<uint16_t>(elem);
+    res = static_cast<T>(elem_value);
+  } else if (elem->isa<UInt8Imm>()) {
+    auto elem_value = GetValue<uint8_t>(elem);
+    res = static_cast<T>(elem_value);
   } else if (elem->isa<FP64Imm>()) {
     auto elem_value = GetValue<double>(elem);
     res = static_cast<T>(elem_value);
@@ -803,6 +821,12 @@ T GetScalarValue(const std::string &op_name, const ValuePtr &elem) {
 
 template int64_t GetScalarValue(const std::string &op_name, const ValuePtr &elem);
 template int32_t GetScalarValue(const std::string &op_name, const ValuePtr &elem);
+template int16_t GetScalarValue(const std::string &op_name, const ValuePtr &elem);
+template int8_t GetScalarValue(const std::string &op_name, const ValuePtr &elem);
+template uint64_t GetScalarValue(const std::string &op_name, const ValuePtr &elem);
+template uint32_t GetScalarValue(const std::string &op_name, const ValuePtr &elem);
+template uint16_t GetScalarValue(const std::string &op_name, const ValuePtr &elem);
+template uint8_t GetScalarValue(const std::string &op_name, const ValuePtr &elem);
 template double GetScalarValue(const std::string &op_name, const ValuePtr &elem);
 template float GetScalarValue(const std::string &op_name, const ValuePtr &elem);
 template bool GetScalarValue(const std::string &op_name, const ValuePtr &elem);
@@ -823,13 +847,16 @@ TypePtr HighPriorityType(const TypePtr &x_type, const TypePtr &y_type, const std
   if (x_iter->second < y_iter->second) {
     return x_type;
   }
+  if (x_iter->second == y_iter->second && x_iter->first == kNumberTypeBool) {
+    return kInt32;
+  }
   return y_type;
 }
 
 bool IsValueKnown(const ValuePtr &value) {
   // For now if the Abstract is a container of elements such as AbstractSequence and AbstractDictionary,
-  // the BuildValue returns AnyValue if any one of the elements' value is AnyValue
-  if (value->isa<AnyValue>() || value->isa<None>()) {
+  // the BuildValue returns ValueAny if any one of the elements' value is ValueAny
+  if (value->isa<ValueAny>() || value->isa<None>()) {
     return false;
   }
 

@@ -19,7 +19,7 @@
 #include <memory>
 #include <vector>
 #include <algorithm>
-#include "backend/common/session/anf_runtime_algorithm.h"
+#include "include/backend/anf_runtime_algorithm.h"
 #include "include/common/utils/utils.h"
 #include "include/common/utils/anfalgo.h"
 #include "include/common/utils/convert_utils.h"
@@ -50,7 +50,8 @@ int64_t SplitTupleInputsForInsertType(const FuncGraphPtr &graph, const AnfNodePt
       auto dyn_input_node = common::AnfAlgo::GetInputNode(make_tuple, j);
       MS_EXCEPTION_IF_NULL(dyn_input_node);
       // Handle tuple nested scenes.
-      if (dyn_input_node->isa<CNode>() && common::AnfAlgo::CheckPrimitiveType(dyn_input_node, prim::kPrimMakeTuple)) {
+      if (dyn_input_node->isa<CNode>() && (common::AnfAlgo::CheckPrimitiveType(dyn_input_node, prim::kPrimMakeTuple) ||
+                                           common::AnfAlgo::IsTupleOutput(dyn_input_node))) {
         int64_t dyn_input_size = SplitTupleInputsForInsertType(graph, dyn_input_node, plant_inputs);
         input_size += LongToSize(dyn_input_size);
         continue;
@@ -512,7 +513,8 @@ const AnfNodePtr InsertTypeTransformOp::Process(const FuncGraphPtr &func_graph, 
 bool InsertTypeTransformOp::IsInputUpdated(const AnfNodePtr &origin_input, const AnfNodePtrList &new_input_list) const {
   MS_EXCEPTION_IF_NULL(origin_input);
   if (new_input_list.empty()) {
-    MS_LOG(EXCEPTION) << "The new input list size should be at least 1, but got 0.";
+    MS_LOG(INFO) << "The new input list size should be at least 1, but got 0.";
+    return false;
   }
 
   if (new_input_list.size() == kSizeOne && new_input_list[kIndex0] == origin_input) {

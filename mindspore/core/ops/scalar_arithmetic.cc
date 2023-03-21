@@ -134,7 +134,9 @@ ValuePtr FloorDivImpl(const ValuePtr &x_value, const ValuePtr &y_value, const st
                                << ", y: " << std::to_string(y) << ".";
     }
   }
-  T res = std::floor(x / y);
+  T n = std::floor(static_cast<float>(x) / static_cast<float>(y));
+  T mod = x - n * y;
+  T res = (x - mod) / y;
   return MakeValue(res);
 }
 
@@ -291,7 +293,7 @@ class ScalarArithmeticInfer : public abstract::OpInferBase {
 
     auto x_value = elem_x->BuildValue();
     auto y_value = elem_y->BuildValue();
-    if (x_value == kAnyValue || y_value == kAnyValue) {
+    if (x_value == kValueAny || y_value == kValueAny) {
       return nullptr;
     }
     auto x_type = input_args[x_index]->BuildType();

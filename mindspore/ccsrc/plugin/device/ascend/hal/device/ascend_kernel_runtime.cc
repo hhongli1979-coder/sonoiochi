@@ -32,8 +32,8 @@
 #include "plugin/device/ascend/hal/device/ascend_stream_assign.h"
 #include "plugin/device/ascend/hal/device/ge_runtime/model_runner.h"
 #include "plugin/device/ascend/hal/device/tasksink/task_generator.h"
-#include "backend/common/session/anf_runtime_algorithm.h"
-#include "backend/common/optimizer/dynamic_shape/dynamic_shape_helper.h"
+#include "include/backend/anf_runtime_algorithm.h"
+#include "include/backend/optimizer/helper.h"
 #include "include/common/utils/anfalgo.h"
 #include "backend/common/session/kernel_build_client.h"
 #include "plugin/device/ascend/kernel/aicpu/aicpu_kernel_load.h"
@@ -48,18 +48,18 @@
 #include "plugin/device/ascend/hal/device/ascend_event.h"
 #ifndef ENABLE_SECURITY
 #include "plugin/device/ascend/hal/device/dump/ascend_dump.h"
-#include "debug/data_dump/dump_json_parser.h"
-#include "debug/data_dump/e2e_dump.h"
+#include "include/backend/debug/data_dump/dump_json_parser.h"
+#include "include/backend/debug/data_dump/e2e_dump.h"
 #include "plugin/device/ascend/hal/device/dump/kernel_dumper.h"
 #endif
 #include "toolchain/adx_datadump_server.h"
 #include "utils/trace_base.h"
-#include "graphengine/inc/external/acl/error_codes/rt_error_codes.h"
+#include "external/acl/error_codes/rt_error_codes.h"
 #include "include/common/debug/anf_ir_dump.h"
 #include "include/common/utils/parallel_context.h"
 #include "include/common/utils/comm_manager.h"
 #ifdef MEM_REUSE_DEBUG
-#include "common/mem_reuse/mem_reuse_checker.h"
+#include "backend/common/mem_reuse/mem_reuse_checker.h"
 #include "include/common/debug/env_config_parser.h"
 #endif
 #include "include/common/utils/config_manager.h"
@@ -69,7 +69,7 @@
 #include "include/common/debug/rdr/recorder_manager.h"
 #endif
 
-#include "profiler/device/profiling.h"
+#include "include/backend/debug/profiler/profiling.h"
 #include "kernel/common_utils.h"
 #include "plugin/device/ascend/hal/common/platform_info_util.h"
 #ifndef ENABLE_SECURITY
@@ -999,7 +999,7 @@ bool AscendKernelRuntime::RunDynamicKernelAsync(const session::KernelGraph &grap
     }
 
     if (common::AnfAlgo::IsDynamicShape(kernel)) {
-      opt::dynamic_shape::InferOp(kernel);
+      opt::InferOp(kernel);
       auto args = kernel->user_data<kernel::KernelArgs>();
       MS_EXCEPTION_IF_NULL(args);
       (void)kernel_mod->Resize(args->op, args->inputs, args->outputs, args->depend_tensor_map);
@@ -1186,6 +1186,7 @@ void AscendKernelRuntime::SetRtDevice(uint32_t device_id) {
   MS_LOG(INFO) << "Enter SetRtDevice, current initialize device number:" << initialized_device_set_.size();
   if (initialized_device_set_.find(device_id) != initialized_device_set_.end()) {
     MS_LOG(INFO) << "Device " << device_id << " has been set";
+    return;
   }
 
   int device_count = 0;

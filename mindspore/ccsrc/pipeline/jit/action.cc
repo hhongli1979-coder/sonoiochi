@@ -30,6 +30,7 @@
 #include "ir/cell.h"
 #include "include/common/utils/python_adapter.h"
 #include "include/common/utils/anfalgo.h"
+#include "include/common/utils/utils.h"
 #include "abstract/abstract_value.h"
 #include "include/common/utils/parallel_context.h"
 #include "frontend/parallel/graph_util/graph_splitter.h"
@@ -52,11 +53,13 @@
 #include "utils/ms_utils.h"
 #include "backend/graph_compiler/transform.h"
 #include "load_mindir/infer_mindir.h"
-#include "debug/data_dump/dump_json_parser.h"
-#include "common/graph_kernel/graph_kernel_flags.h"
+#include "include/backend/debug/data_dump/dump_json_parser.h"
+#include "backend/common/graph_kernel/graph_kernel_flags.h"
 #if defined(__linux__) && defined(WITH_BACKEND)
-#include "ps/scheduler.h"
-#include "distributed/cluster/cluster_context.h"
+#include "include/backend/distributed/cluster/cluster_context.h"
+#include "include/backend/distributed/ps/ps_context.h"
+#include "include/backend/distributed/ps/util.h"
+#include "include/backend/distributed/ps/scheduler.h"
 #endif
 
 namespace mindspore {
@@ -103,7 +106,7 @@ void UpdateFuncGraphParameter(const FuncGraphPtr &func_graph, const std::vector<
 
     AbstractBasePtr param_abs = param_node->abstract();
     MS_EXCEPTION_IF_NULL(param_abs);
-    if (param_abs->BuildValue() == kAnyValue || EnableGradForScalar(param_abs) || EnableTupleBroaden(param_abs)) {
+    if (param_abs->BuildValue() == kValueAny || EnableGradForScalar(param_abs) || EnableTupleBroaden(param_abs)) {
       new_paras.push_back(param_node);
     } else {
       MS_LOG(INFO) << "Remove the " << i << "th parameter, since it's passed a constant argument.";
@@ -114,12 +117,42 @@ void UpdateFuncGraphParameter(const FuncGraphPtr &func_graph, const std::vector<
 
 bool IsDynamicShapeGraph(const FuncGraphPtr &func_graph) {
   MS_EXCEPTION_IF_NULL(func_graph);
-  std::vector<AnfNodePtr> node_list = TopoSort(func_graph->get_return());
+  std::vector<AnfNodePtr> node_list = TopoSort(func_graph->get_return(), SuccDeeperSimple);
   return std::any_of(node_list.begin(), node_list.end(), [](const AnfNodePtr &node) {
     if (common::AnfAlgo::IsCallNode(node)) {
       return false;
     }
     return common::AnfAlgo::IsDynamicShape(node);
+  });
+}
+
+// Exist ScalarAdd ScalarSub etc OPS which will backoff to CPU
+bool IsNeedBackoffGraph(const FuncGraphPtr &func_graph) {
+  MS_EXCEPTION_IF_NULL(func_graph);
+  std::vector<AnfNodePtr> node_list = TopoSort(func_graph->get_return(), SuccDeeperSimple);
+  return std::any_of(node_list.begin(), node_list.end(), [](const AnfNodePtr &node) {
+    MS_EXCEPTION_IF_NULL(node);
+    if (!node->isa<CNode>()) {
+      MS_LOG(DEBUG) << "Node is not a cnode.";
+      return false;
+    }
+    auto abs = node->abstract();
+    if (abs == nullptr) {
+      MS_LOG(DEBUG) << "Node " << node->fullname_with_scope()
+                    << " has no abstract, Debug String: " << node->DebugString();
+      return false;
+    }
+    auto ret = abs->isa<abstract::AbstractScalar>() && abs->BuildValue() == kValueAny;
+    if (ret) {
+      auto op_name = common::AnfAlgo::GetCNodeName(node);
+      if (op_name == kDependOpName) {
+        return false;
+      } else {
+        return true;
+      }
+    } else {
+      return false;
+    }
   });
 }
 
@@ -476,7 +509,7 @@ bool IsSideEffectCNode(const AnfNodePtr &node) {
   return false;
 }
 
-bool HasIsolatedSideEffectNode(const FuncGraphPtr &func_graph) {
+bool HasSideEffectNode(const FuncGraphPtr &func_graph) {
   const auto node = func_graph->output();
   if (!IsPrimitiveCNode(node, prim::kPrimDepend)) {
     return false;
@@ -487,11 +520,11 @@ bool HasIsolatedSideEffectNode(const FuncGraphPtr &func_graph) {
   auto sort_rhs_first =
     attr_sort_rhs_first != nullptr && attr_sort_rhs_first->isa<BoolImm>() && GetValue<bool>(attr_sort_rhs_first);
   if (!sort_rhs_first) {
-    // Return false if it's definitely not isolated Depend CNode.
+    // Return false if it's definitely not side-effect Depend CNode.
     return false;
   }
 
-  // To check isolated nodes in {Depend -> StopGradient -> MakeTuple(...)}.
+  // To check side-effect nodes in {Depend -> StopGradient -> MakeTuple(...)}.
   constexpr size_t stop_gradient_pos = 2;
   auto stop_gradient_node = cnode->input(stop_gradient_pos);
   auto stop_gradient_cnode = dyn_cast<CNode>(stop_gradient_node);
@@ -503,7 +536,7 @@ bool HasIsolatedSideEffectNode(const FuncGraphPtr &func_graph) {
     MS_EXCEPTION_IF_NULL(isolated_cnode);
     for (size_t i = 1; i < isolated_cnode->size(); ++i) {
       if (IsSideEffectCNode(isolated_cnode->input(i))) {
-        MS_LOG(DEBUG) << "Multiple isolated side-effect node[" << i << "]: " << isolated_cnode->input(i)->DebugString();
+        MS_LOG(DEBUG) << "Multiple side-effect node[" << i << "]: " << isolated_cnode->input(i)->DebugString();
         return true;
       }
     }
@@ -513,30 +546,31 @@ bool HasIsolatedSideEffectNode(const FuncGraphPtr &func_graph) {
       auto first_input = isolated_node->cast<CNodePtr>()->input(0);
       if (IsValueNode<FuncGraph>(first_input)) {
         auto func = GetValueNode<FuncGraphPtr>(first_input);
-        if (IsSideEffectCNode(func->output()) || HasIsolatedSideEffectNode(func)) {
+        if (IsSideEffectCNode(func->output()) || HasSideEffectNode(func)) {
           return true;
         }
       }
     }
     if (IsSideEffectCNode(isolated_node)) {
-      MS_LOG(DEBUG) << "Single isolated side-effect node: " << isolated_node->DebugString();
+      MS_LOG(DEBUG) << "Single side-effect node: " << isolated_node->DebugString();
       return true;
     }
   }
   return false;
 }
 
-void CheckIsolatedSideEffectNode(const FuncGraphPtr &func_graph) {
-  if (!HasIsolatedSideEffectNode(func_graph)) {
+// Mark the side effect at output and func graph for later constant folding.
+void MarkCertainSideEffect(const FuncGraphPtr &func_graph) {
+  if (!HasSideEffectNode(func_graph)) {
     return;
   }
 
   auto new_return = func_graph->get_return();
-  new_return->set_has_isolated_side_effect_node(true);
-  func_graph->set_has_isolated_side_effect_node(true);
+  new_return->set_has_side_effect_node(true);
+  func_graph->set_has_side_effect_node(true);
   auto output_cnode = dyn_cast<CNode>(func_graph->output());
   if (output_cnode != nullptr) {
-    output_cnode->set_has_isolated_side_effect_node(true);
+    output_cnode->set_has_side_effect_node(true);
   }
   MS_LOG(INFO) << "Set isolated side-effect node flag for " << func_graph->ToString();
 }
@@ -667,11 +701,11 @@ bool SymbolResolveAction(const ResourcePtr &resource) {
   // and check isolated side-effect nodes.
   if (func_graph != nullptr) {
     func_graph->EraseUnusedNodeInOrder();
-    CheckIsolatedSideEffectNode(func_graph);
+    MarkCertainSideEffect(func_graph);
     for (auto fg : func_graph->func_graphs_used_total()) {
       if (fg != nullptr) {
         fg->EraseUnusedNodeInOrder();
-        CheckIsolatedSideEffectNode(fg);
+        MarkCertainSideEffect(fg);
       }
     }
   }
@@ -766,7 +800,7 @@ bool AbstractSpecializeAction(const ResourcePtr &resource) {
   // Abstract analyze
   auto engine = resource->engine();
   MS_EXCEPTION_IF_NULL(engine);
-  engine->set_check_isolated_side_effect(true);
+  engine->set_check_side_effect(true);
   AnalysisResult result = AbstractAnalyze(resource, resource->func_graph(), GetArgsAbs(resource));
 
   // The top graph may be replaced by infer, update the top graph when the infer is done
@@ -775,7 +809,7 @@ bool AbstractSpecializeAction(const ResourcePtr &resource) {
   // Specialize
   FuncGraphPtr new_fg = ProgramSpecialize(resource, result.context->func_graph(), result.context);
   resource->set_func_graph(new_fg);
-  engine->set_check_isolated_side_effect(false);
+  engine->set_check_side_effect(false);
 
   // Remove unused nodes in cnode order list, this is prepared for auto-monad.
   if (new_fg) {
@@ -846,7 +880,10 @@ bool GeOptimizeAction(const ResourcePtr &resource) { return OptimizeAction(resou
 bool VmOptimizeAction(const ResourcePtr &resource) {
 #if defined(__linux__) && defined(WITH_BACKEND)
   if (ps::PSContext::instance()->is_ps_mode()) {
-    (void)kVmPasses.emplace_back(PassItem("server_communication_op_fusion", ps::Util::FuseServerCommOps));
+    (void)kVmPasses.emplace_back(PassItem("server_communication_op_fusion", [](const ResourcePtr &res) -> bool {
+      MS_EXCEPTION_IF_NULL(res);
+      return ps::Util::FuseServerCommOps(res->func_graph());
+    }));
   }
 #endif
   auto ret = OptimizeAction(resource, kVmPasses);
@@ -905,8 +942,10 @@ bool EliminateForwardCNode(const ResourcePtr &resource) {
   auto ms_func_graph = resource->func_graph();
   MS_EXCEPTION_IF_NULL(ms_func_graph);
   // Not exist control flow
-  if (!ExistControlFlow(ms_func_graph) && !parallel::IsAutoParallelCareGraph(ms_func_graph)) {
-    pynative_exec->grad_executor()->ms_function()->ModifyMsFunctionForwardOutput(ms_func_graph);
+  if (!ExistControlFlow(ms_func_graph)) {
+    auto clone_graph = pynative_exec->grad_executor()->ms_function()->ProcessMsFunctionFuncGraph(ms_func_graph);
+    clone_graph->set_flag(kFlagGraphGradByExpander, true);
+    graph_executor->SetGradGraph(clone_graph, phase);
     return true;
   }
 
@@ -1041,7 +1080,7 @@ bool HasIncorporateCall(const std::vector<AnfNodePtr> &all_nodes) {
       auto input0 = cnode->input(0);
       if (IsPrimitiveCNode(input0, prim::kPrimSwitch) || IsPrimitiveCNode(input0, prim::kPrimSwitchLayer) ||
           IsValueNode<FuncGraph>(input0)) {
-        auto func_graphs = abstract::GetFuncGraphsFromAbs(input0);
+        auto func_graphs = abstract::GetFuncGraphsFromCallNode(cnode);
         auto graph_has_function_output = [](const FuncGraphPtr &fg) {
           return HasAbstractFunction(fg->output()->abstract());
         };
@@ -1137,6 +1176,13 @@ void SetRunMode(const FuncGraphPtr &func_graph, compile::Backend *backend_ptr) {
   // GRAPH | Dynamic Shape : KernelByKernel path in MindRT.
   if (IsDynamicShapeGraph(func_graph)) {
     MS_LOG(INFO) << "Run graph mode with kernel by kernel because graph exist dynamic shape.";
+    set_ctx(false, false, false);
+    return;
+  }
+
+  // GRAPH | Dynamic Scalar : Dynamic scalar ops in graph.
+  if (IsNeedBackoffGraph(func_graph)) {
+    MS_LOG(INFO) << "Run graph mode with kernel by kernel because graph exist dynamic scalar ops.";
     set_ctx(false, false, false);
     return;
   }
@@ -1465,7 +1511,7 @@ bool SetMindIRGraphAction(const ResourcePtr &resource) {
   (void)std::transform(args_spec_list.begin(), args_spec_list.end(), std::back_inserter(broaded_args),
                        [](const AbstractBasePtr &arg) -> AbstractBasePtr {
                          MS_EXCEPTION_IF_NULL(arg);
-                         if (arg->GetValueTrack() != kAnyValue) {
+                         if (arg->GetValueTrack() != kValueAny) {
                            return arg->Broaden();
                          }
                          return arg;
@@ -1513,7 +1559,8 @@ static std::vector<ActionItem> CommonPipeline() {
   auto parallel_mode = parallel_context->parallel_mode();
   const bool is_parallel_mode =
     parallel_mode == parallel::kSemiAutoParallel || parallel_mode == parallel::kAutoParallel;
-  if (!is_cluster_initialized && !is_parallel_mode && pipeline::GetJitLevel() != "O0") {
+  static const auto combine_like_graphs = (common::GetEnv("COMBINE_LIKE_GRAPHS") == "1");
+  if (!is_cluster_initialized && (!is_parallel_mode || combine_like_graphs) && pipeline::GetJitLevel() != "O0") {
     (void)actions.emplace_back(std::make_pair("combine_like_graphs", CombineLikeGraphs));
   }
 

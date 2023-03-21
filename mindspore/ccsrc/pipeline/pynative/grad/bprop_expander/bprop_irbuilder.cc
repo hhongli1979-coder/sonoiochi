@@ -26,9 +26,11 @@
 namespace mindspore {
 namespace expander {
 namespace bprop {
-NodePtrList BpropIRBuilder::Run(const NodePtrList &inputs, const DAttr &attrs, const BpropHandle &handle) {
+NodePtrList BpropIRBuilder::Run(const NodePtrList &inputs, const DAttr &attrs, const BpropHandle &handle,
+                                const std::string &instance_name) {
   inputs_ptr_ = &inputs;
   attrs_ptr_ = &attrs;
+  instance_name_ = instance_name;
   return handle.func(this);
 }
 
@@ -133,6 +135,16 @@ NodePtr BpropIRBuilder::StridedSlice(const NodePtr &x, const std::map<int64_t, s
                {kAttrEllipsisMask, zero},
                {kAttrNewAxisMask, zero},
                {kAttrShrinkAxisMask, MakeValue(shrink_axis_mask)}});
+}
+
+NodePtr BpropIRBuilder::TupleToTensor(const NodePtr &node, const TypePtr &dtype) const {
+  if (node->abstract()->isa<abstract::AbstractTuple>()) {
+    if (node->isa<ValueNode>()) {
+      return Tensor(GetIntList(node), dtype);
+    }
+    return Emit(kTupleToTensorOpName, {node, Value(dtype)});
+  }
+  return node;
 }
 }  // namespace bprop
 }  // namespace expander

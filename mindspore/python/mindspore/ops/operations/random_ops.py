@@ -140,6 +140,16 @@ class StandardNormal(Primitive):
 
     Refer to :func:`mindspore.ops.standard_normal` for more details.
 
+    Args:
+        seed (int): Random seed, must be non-negative. Default: 0.
+        seed2 (int): Random seed2, must be non-negative. A second seed to avoid seed collision. Default: 0.
+
+    Inputs:
+        - **shape** (tuple) - The shape of random tensor to be generated. Only constant value is allowed.
+
+    Outputs:
+        Tensor. The shape is the same as the input `shape`. The dtype is float32.
+
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
 
@@ -169,7 +179,7 @@ class StandardLaplace(Primitive):
     It is defined as:
 
     .. math::
-        \text{f}(x) = \frac{1}{2}\exp(-|x|),
+        \text{f}(x) = \frac{1}{2}\exp(-|x|)
 
     Args:
         seed (int): Random seed. Default: 0.
@@ -610,9 +620,9 @@ class UniformInt(Primitive):
 
     Inputs:
         - **shape** (Union[tuple, Tensor]) - The shape of random tensor to be generated. Only constant value is allowed.
-        - **minval** (Tensor) - The distribution parameter, a.
+        - **minval** (Tensor) - The distribution parameter, :math:`a`.
           It defines the minimum possibly generated value, with int32 data type. Only one number is supported.
-        - **maxval** (Tensor) - The distribution parameter, b.
+        - **maxval** (Tensor) - The distribution parameter, :math:`b`.
           It defines the maximum possibly generated value, with int32 data type. Only one number is supported.
 
     Outputs:
@@ -703,6 +713,22 @@ class RandomChoiceWithMask(Primitive):
 
     Refer to :func:`mindspore.ops.choice_with_mask` for more details.
 
+    Args:
+        count (int, optional): Number of items expected to get and the number must be greater than 0. Default: 256.
+        seed (int, optional): Seed is used as entropy source for Random number engines generating
+            pseudo-random numbers. Default: 0.
+        seed2 (int, optional): Second seed to avoid collision. Default: 0.
+
+    Inputs:
+        - **input_x** (Tensor[bool]) - The input tensor.
+          The input tensor rank must be greater than or equal to 1 and less than or equal to 5.
+
+    Outputs:
+        Two tensors, the first one is the index tensor and the other one is the mask tensor.
+
+        - **index** (Tensor) - The output shape is 2-D.
+        - **mask** (Tensor) - The output shape is 1-D.
+
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
 
@@ -729,7 +755,7 @@ class RandomChoiceWithMask(Primitive):
 
 
 class RandomCategorical(PrimitiveWithInfer):
-    """
+    r"""
     Generates random samples from a given categorical distribution tensor.
 
     Args:
@@ -737,7 +763,7 @@ class RandomCategorical(PrimitiveWithInfer):
             mindspore.int32 and mindspore.int64. Default: mindspore.int64.
 
     Inputs:
-        - **logits** (Tensor) - The input tensor. 2-D Tensor with shape [batch_size, num_classes].
+        - **logits** (Tensor) - The input tensor. 2-D Tensor with shape :math:`(batch\_size, num\_classes)`.
         - **num_sample** (int) - Number of sample to be drawn. Only constant values is allowed.
         - **seed** (int) - Random seed. Default: 0. Only constant values is allowed.
 
@@ -797,7 +823,7 @@ class Multinomial(Primitive):
 
     Inputs:
         - **x** (Tensor) - the input tensor containing the cumsum of probabilities, must be 1 or 2
-          dimensions. CPU and GPU supports x 1 or 2 dimensions and Ascend only supports 2 dimensions.
+          dimensions.
         - **num_samples** (int) - number of samples to draw, must be a nonnegative number.
 
     Outputs:
@@ -816,7 +842,7 @@ class Multinomial(Primitive):
         >>> x = Tensor([[0., 9., 4., 0.]], mstype.float32)
         >>> multinomial = ops.Multinomial(seed=10)
         >>> output = multinomial(x, 2)
-        >>> print(output) # run in CPU
+        >>> print(output)
         [[1 1]]
     """
 
@@ -837,6 +863,8 @@ class MultinomialWithReplacement(Primitive):
     r"""
     Returns a tensor where each row contains numsamples indices sampled from the multinomial distribution.
 
+    Refer to :func:`mindspore.ops.multinomial_with_replacement` for more details.
+
     Note:
         The rows of input do not need to sum to one (in which case we use the values as weights),
         but must be non-negative, finite and have a non-zero sum.
@@ -855,8 +883,6 @@ class MultinomialWithReplacement(Primitive):
 
     Outputs:
         Tensor with the same rows as `x`, each row has num_samples sampled indices.
-
-    Refer to :func:`mindspore.ops.multinomial_with_replacement` for more details.
 
     Supported Platforms:
         ``Ascend`` ``CPU``

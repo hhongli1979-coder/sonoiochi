@@ -118,7 +118,7 @@ class BoundingBoxEncode(PrimitiveWithInfer):
         stds (tuple): The standard deviations of deltas calculation. Default: (1.0, 1.0, 1.0, 1.0).
 
     Inputs:
-        - **anchor_box** (Tensor) - Anchor boxes. The shape of anchor_box must be (n, 4).
+        - **anchor_box** (Tensor) - Anchor boxes. The shape of anchor_box must be :math:`(n, 4)`.
         - **groundtruth_box** (Tensor) - Ground truth boxes. Which has the same shape with anchor_box.
 
     Outputs:
@@ -168,7 +168,7 @@ class BoundingBoxDecode(Primitive):
         wh_ratio_clip (float): The limit of width and height ratio for decoding box calculation. Default: 0.016.
 
     Inputs:
-        - **anchor_box** (Tensor) - Anchor boxes. The shape of `anchor_box` must be (n, 4).
+        - **anchor_box** (Tensor) - Anchor boxes. The shape of `anchor_box` must be :math:`(n, 4)`.
         - **deltas** (Tensor) - Delta of boxes. Which has the same shape with `anchor_box`.
 
     Outputs:
@@ -246,8 +246,8 @@ class SampleDistortedBoundingBoxV2(Primitive):
             attempts is exceeded without success, the function will return the entire original image.
             Default: 100.
         use_image_if_no_bounding_boxes (bool, optional): Controls behavior if no bounding boxes supplied.
-            If no bounding boxes supplied (`bounding_boxes` in shape [0, N, 4] or [batch, 0, 4]), and this
-            attribute is set True, then assume an implicit bounding box covering the
+            If no bounding boxes supplied (`bounding_boxes` in shape :math:`(0, N, 4)` or :math:`(batch, 0, 4)`), and
+            this attribute is set True, then assume an implicit bounding box covering the
             whole input, else if this attribute is set False, then raise an error. Default: False.
 
     Inputs:
@@ -343,13 +343,13 @@ class CheckValid(Primitive):
     Returns True if the box is within borders specified by `img_metas`, False if not.
 
     Inputs:
-        - **bboxes** (Tensor) - Bounding boxes tensor with shape (N, 4). "N" indicates the number of
+        - **bboxes** (Tensor) - Bounding boxes tensor with shape :math:`(N, 4)`. :math:`N` indicates the number of
           bounding boxes, the value "4" indicates "x0", "x1", "y0", and "y1". Data type must be float16 or float32.
         - **img_metas** (Tensor) - Raw image size information with the format of (height, width, ratio), specifying
           the valid boundary(height * ratio, width * ratio). Data type must be float16 or float32.
 
     Outputs:
-        Tensor, with shape of (N,) and dtype of bool, specifying whether the bounding boxes is in the image.
+        Tensor, with shape of :math:`(N,)` and dtype of bool, specifying whether the bounding boxes is in the image.
         "True" indicates valid, while "False" indicates invalid.
 
     Raises:
@@ -691,29 +691,6 @@ class Pull(PrimitiveWithInfer):
 
     def infer_dtype(self, key_dtype, weight_dtype):
         return mstype.float32
-
-
-class identity(Primitive):
-    """
-    Makes a identify primitive, used for pynative mode.
-
-    Inputs:
-        - **x** (Any) - identity input value.
-
-    Outputs:
-        The same as input.
-    """
-
-    # Side effect will propagated from the first argument to return value.
-    side_effect_propagate = 1
-
-    @prim_attr_register
-    def __init__(self):
-        """Initialize identity."""
-        self.add_prim_attr('side_effect_propagate', 1)
-
-    def __call__(self, x):
-        return x
 
 
 class PyInterpret(Primitive):

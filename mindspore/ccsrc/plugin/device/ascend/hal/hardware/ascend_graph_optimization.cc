@@ -25,11 +25,11 @@
 #include "plugin/device/ascend/optimizer/ascend_backend_optimization.h"
 #include "plugin/device/ascend/optimizer/ascend_comm_op_reuse.h"
 #include "plugin/device/ascend/hal/common/ascend_utils.h"
-#include "common/graph_kernel/adapter/graph_kernel_optimization.h"
-#include "common/graph_kernel/adapter/expander.h"
-#include "common/graph_kernel/value_graph_binder.h"
+#include "backend/common/graph_kernel/adapter/graph_kernel_optimization.h"
+#include "backend/common/graph_kernel/adapter/expander.h"
+#include "backend/common/graph_kernel/value_graph_binder.h"
 #include "plugin/device/ascend/hal/hardware/ascend_auto_monad.h"
-#include "common/graph_kernel/graph_kernel_flags.h"
+#include "backend/common/graph_kernel/graph_kernel_flags.h"
 #include "plugin/device/ascend/hal/device/kernel_select_ascend.h"
 #include "plugin/device/ascend/hal/device/kernel_adjust.h"
 #include "plugin/device/cpu/hal/device/kernel_select_cpu.h"
@@ -256,6 +256,11 @@ void AscendGraphOptimization::AclOpOptimize(const KernelGraphPtr &graph) {
   if (has_non_acl_kernel || need_change_format) {
     // Insert Cast and TransData.
     opt::RunOpAscendBackendOptimization(graph);
+    // Set dynamic attr again for inserted ops, like reshape
+    nodes = graph->execution_order();
+    for (auto &node : nodes) {
+      AnfAlgo::SetDynamicAttrToPrim(common::AnfAlgo::GetCNodePrimitive(node));
+    }
   } else {
     // Only insert Cast.
     opt::AscendMixPrecision(graph);

@@ -6,9 +6,7 @@ include_directories(${CMAKE_SOURCE_DIR}/mindspore/core/mindrt/include)
 include_directories(${CMAKE_SOURCE_DIR}/mindspore/core/mindrt/src)
 
 # graphengine include directories
-if(ENABLE_D OR ENABLE_ACL OR ENABLE_TESTCASES)
-    include(${CMAKE_SOURCE_DIR}/cmake/graphengine_variables.cmake)
-endif()
+include(${CMAKE_SOURCE_DIR}/cmake/graphengine_variables.cmake)
 
 set(SERVER_FLATBUFFER_OUTPUT "${CMAKE_BINARY_DIR}/schema")
 
@@ -386,16 +384,16 @@ endif()
 
 set(BACKEND_SUB_COMP
         debug
-        profiler
+        debug/profiler
         ps
         distributed
         kernel
-        common/mem_reuse
+        backend/common/mem_reuse
         backend/common/optimizer
         backend/common/pass
         backend/common/session
         backend/common/somas
-        common/graph_kernel
+        backend/common/graph_kernel
         backend/graph_compiler
         backend/operator
         runtime/collective

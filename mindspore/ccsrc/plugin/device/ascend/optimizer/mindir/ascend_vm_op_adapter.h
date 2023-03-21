@@ -1,5 +1,5 @@
 /**
- * Copyright 2022 Huawei Technologies Co., Ltd
+ * Copyright 2022-2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -17,14 +17,13 @@
 #define MINDSPORE_CCSRC_BACKEND_OPTIMIZER_ASCEND_MINDIR_ASCEND_VM_OP_ADAPTER_H_
 #include <string>
 #include <memory>
-#include <vector>
 #include <map>
 
 #include "utils/hash_map.h"
 #include "utils/hash_set.h"
 #include "ir/anf.h"
-#include "backend/common/optimizer/optimizer.h"
-#include "backend/common/optimizer/op_adaptation_info_factory.h"
+#include "include/backend/optimizer/optimizer.h"
+#include "include/backend/optimizer/op_adaptation_info_factory.h"
 
 namespace mindspore {
 namespace opt {

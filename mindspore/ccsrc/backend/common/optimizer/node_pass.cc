@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "backend/common/optimizer/node_pass.h"
+#include "include/backend/optimizer/node_pass.h"
 
 #include <deque>
 #include <utility>
@@ -25,7 +25,7 @@
 #include "ir/manager.h"
 #include "utils/hash_map.h"
 #include "utils/hash_set.h"
-#include "backend/common/session/kernel_graph.h"
+#include "include/backend/kernel_graph.h"
 #include "include/common/utils/anfalgo.h"
 
 namespace mindspore {

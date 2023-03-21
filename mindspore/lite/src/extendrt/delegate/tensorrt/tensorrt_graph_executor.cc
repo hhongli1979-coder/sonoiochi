@@ -26,7 +26,7 @@
 #include <fstream>
 #include "src/extendrt/delegate/delegate_utils.h"
 #include "ccsrc/kernel/common_utils.h"
-#include "ccsrc/backend/common/optimizer/helper.h"
+#include "ccsrc/include/backend/optimizer/helper.h"
 #include "ccsrc/include/common/utils/convert_utils.h"
 #include "src/extendrt/utils/kernel_graph_utils.h"
 #include "common/config_infos.h"
@@ -367,7 +367,11 @@ int TensorRTExecutor::ParseOptimizationProfile() {
   }
   trt_profile_configs_ = profile_configs;
   auto precision_mode = ProfileParser::GetOption(gpu_context, lite::kPrecisionModeKey, "");
-  device_info_->SetPrecisionMode(precision_mode);
+  if (precision_mode.empty()) {
+    device_info_->SetPrecisionMode("enforce_fp32");
+  } else {
+    device_info_->SetPrecisionMode(precision_mode);
+  }
   serialize_path_ = ProfileParser::GetOption(gpu_context, lite::kMSCacheSerializePathKey);
   return RET_OK;
 }

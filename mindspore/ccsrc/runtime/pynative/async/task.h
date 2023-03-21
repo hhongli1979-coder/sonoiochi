@@ -17,14 +17,18 @@
 #ifndef MINDSPORE_MINDSPORE_CCSRC_RUNTIME_PYNATIVE_ASYNC_TASK_H_
 #define MINDSPORE_MINDSPORE_CCSRC_RUNTIME_PYNATIVE_ASYNC_TASK_H_
 
+#include <exception>
+
 namespace mindspore {
 namespace pynative {
-enum TaskType { kUnknownTask = 0, kOpRunTask, kOpBuildTask, kBpropTask, kExitTask, kWaitTask };
+enum TaskType { kUnknownTask = 0, kOpRunTask, kOpBuildTask, kBpropTask, kForwardTask, kExitTask, kWaitTask };
+
 class AsyncTask {
  public:
   explicit AsyncTask(TaskType task_type) : task_type_(task_type) {}
   virtual ~AsyncTask() = default;
   virtual void Run() = 0;
+  virtual void SetException(const std::exception_ptr &e) {}
 
   TaskType task_type() const { return task_type_; }
 

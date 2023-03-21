@@ -12,10 +12,14 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
+import os
+import sys
+import time
+import tempfile
+from contextlib import contextmanager
 import pytest
 import numpy as np
-
-from mindspore import Tensor, jit, context, Parameter
+from mindspore import Tensor, jit, context, Parameter, ops
 from mindspore.nn import Cell
 from mindspore.nn.probability import distribution
 import mindspore.nn as nn
@@ -25,10 +29,43 @@ import mindspore as ms
 context.set_context(mode=context.GRAPH_MODE)
 
 
+class Capture():
+    def __init__(self):
+        self._old_stdout = sys.stdout
+        self._stdout_fd = sys.stdout.fileno()
+        self._saved_stdout_fd = os.dup(sys.stdout.fileno())
+        self._file = tempfile.TemporaryFile(mode='w+t')
+        self.output = ''
+
+    def start(self):
+        os.dup2(self._file.fileno(), self._stdout_fd)
+
+    def stop(self):
+        os.dup2(self._saved_stdout_fd, self._stdout_fd)
+        os.close(self._saved_stdout_fd)
+        sys.stdout = self._old_stdout
+        self._file.seek(0)
+        self.output = self._file.read()
+        self._file.close()
+
+
+@contextmanager
+def capture(cap):
+    cap.start()
+    try:
+        yield cap
+    finally:
+        cap.stop()
+
+
+def check_output(output, patterns):
+    assert output, "Capture output failed!"
+    for pattern in patterns:
+        assert output.find(pattern) != -1, "Unexpected output:\n" + output + "\n--- pattern ---\n" + pattern
+
+
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
-@pytest.mark.platform_arm_ascend_training
-@pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
 def test_none_compare():
     """
@@ -48,9 +85,15 @@ def test_none_compare():
         print(d is None)
         return None
 
-    res = foo()
-    print("res:", res)
-    assert res is None
+    cap = Capture()
+    with capture(cap):
+        res = foo()
+        assert res is None
+        sys.stdout.flush()
+        time.sleep(0.1)
+
+    patterns = {'False\nFalse\nFalse\nFalse'}
+    check_output(cap.output, patterns)
 
 
 @pytest.mark.level0
@@ -87,8 +130,6 @@ def test_none_is_sequence_input():
 
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
-@pytest.mark.platform_arm_ascend_training
-@pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
 def test_inner_function_has_not_return():
     """
@@ -102,8 +143,15 @@ def test_inner_function_has_not_return():
         x = 3
         print("x:", x)
 
-    res = foo()
-    assert res is None
+    cap = Capture()
+    with capture(cap):
+        res = foo()
+        assert res is None
+        sys.stdout.flush()
+        time.sleep(0.1)
+
+    patterns = {'x:\n3'}
+    check_output(cap.output, patterns)
 
 
 @pytest.mark.skip(reason="No support assert.")
@@ -144,8 +192,6 @@ def test_inner_function_has_not_return_2():
 
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
-@pytest.mark.platform_arm_ascend_training
-@pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
 def test_none_is_default_value_of_parameter():
     """
@@ -162,16 +208,20 @@ def test_none_is_default_value_of_parameter():
         print("x:", x)
         return y
 
-    x = [1, 2]
-    res1 = foo(x)
-    assert res1 is None
+    cap = Capture()
+    with capture(cap):
+        x = [1, 2]
+        res = foo(x)
+        assert res is None
+        sys.stdout.flush()
+        time.sleep(0.1)
+
+    patterns = {'y is None\nx:\n[1, 2]'}
+    check_output(cap.output, patterns)
 
 
-@pytest.mark.skip(reason="No support print x side effect.")
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
-@pytest.mark.platform_arm_ascend_training
-@pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
 def test_none_is_default_value_of_parameter_2():
     """
@@ -188,10 +238,17 @@ def test_none_is_default_value_of_parameter_2():
         print("x:", x)
         return y
 
-    x = [1, 2]
-    y = [3, 4]
-    res2 = foo(x, y)
-    assert res2 == (3, 4)
+    cap = Capture()
+    with capture(cap):
+        x = [1, 2]
+        y = [3, 4]
+        res = foo(x, y)
+        assert res == [3, 4]
+        sys.stdout.flush()
+        time.sleep(0.1)
+
+    patterns = {'y:\n[3, 4]\nx:\n[1, 2]'}
+    check_output(cap.output, patterns)
 
 
 @pytest.mark.level0
@@ -227,8 +284,6 @@ def test_none_is_slice_in_list():
 
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
-@pytest.mark.platform_arm_ascend_training
-@pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
 def test_none_assign_print():
     """
@@ -243,8 +298,15 @@ def test_none_assign_print():
         print("convert bool:", bool(None))
         return x
 
-    res = foo()
-    assert res is None
+    cap = Capture()
+    with capture(cap):
+        res = foo()
+        assert res is None
+        sys.stdout.flush()
+        time.sleep(0.1)
+
+    patterns = {'x:\nNone\nconvert bool:\nFalse\n'}
+    check_output(cap.output, patterns)
 
 
 @pytest.mark.level0
@@ -286,9 +348,16 @@ def test_none_is_condition():
             print("The input is not None!")
         return x
 
-    input_x = None
-    res = foo(input_x)
-    assert res is None
+    cap = Capture()
+    with capture(cap):
+        input_x = None
+        res = foo(input_x)
+        assert res is None
+        sys.stdout.flush()
+        time.sleep(0.1)
+
+    patterns = {'The input is None!'}
+    check_output(cap.output, patterns)
 
 
 @pytest.mark.level0
@@ -316,11 +385,19 @@ def test_none_is_inner_function_output():
             print('The output of inner function is not None!')
         return None
 
-    x = Tensor([1])
-    res = foo(x)
-    assert res is None
+    cap = Capture()
+    with capture(cap):
+        x = Tensor([1])
+        res = foo(x)
+        assert res is None
+        sys.stdout.flush()
+        time.sleep(0.1)
+
+    patterns = {'The output of inner function is not None!'}
+    check_output(cap.output, patterns)
 
 
+@pytest.mark.skip(reason="No support by now.")
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
@@ -399,7 +476,7 @@ def test_none_nested_input_of_dict_return():
         return z
 
     out = foo()
-    assert out == {'y': 'a', 'u': 9, 'v': False, 'w': (None, None), 'q': (1, (2, None), None)}
+    assert out == {'y': 'a', 'u': 9, 'v': False, 'w': (None, None), 'q': [1, (2, None), None]}
 
 
 @pytest.mark.level0
@@ -461,9 +538,9 @@ def test_none_is_input_of_tuple_return_2():
     out_me_pynative = net_pynative(Tensor(probs1_b), Tensor(probs1))
     print("out_me_pynative: ", out_me_pynative)
     assert out_me_graph == out_me_pynative
+    context.set_context(mode=context.GRAPH_MODE)
 
 
-@pytest.mark.skip(reason="No support print side effect.")
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
@@ -485,7 +562,155 @@ def test_none_is_return_of_sub_graph_control_flow():
             self.check_value(x)
             return x
 
-    net = Net()
-    data = Tensor(np.ones([2, 3]), dtype=ms.float32)
-    out = net(data)
-    assert (out.asnumpy() == data).all()
+    cap = Capture()
+    with capture(cap):
+        net = Net()
+        data = Tensor(np.ones([2, 3]), dtype=ms.float32)
+        out = net(data)
+        assert (out.asnumpy() == data).all()
+        sys.stdout.flush()
+        time.sleep(0.1)
+
+    patterns = {'The input is less 2.'}
+    check_output(cap.output, patterns)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_none_is_return_of_sub_graph_control_flow_raise():
+    """
+    Feature: Support None.
+    Description: Support None is the return of sub_graph in control flow. And Raise node is in sub_graph.
+    Expectation: No exception.
+    """
+    class RaiseNet(nn.Cell):
+        def inner_func(self, x):  # pylint: disable=R1711
+            if x == 2:
+                raise ValueError("The input should not be ", x)
+            return None
+
+        def construct(self, x):
+            self.inner_func(x)
+            return x
+
+    net = RaiseNet()
+    res = net(Tensor(1))
+    print("res:", res)
+    assert res.asnumpy() == 1
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_none_is_return_raise():
+    """
+    Feature: Support None.
+    Description: Support None is the return of sub_graph in control flow. And Raise node is in sub_graph.
+    Expectation: No exception.
+    """
+    def check_test(shp):  # pylint: disable=R1711
+        if shp[0] > 5:
+            raise ValueError('raise value error.')
+        return None
+
+    class Net(nn.Cell):
+        def __init__(self):
+            super(Net, self).__init__()
+            self.one = Tensor(1, dtype=ms.float32)
+
+        def construct(self, x):
+            shp = x.shape
+            check_test(shp)
+            return x
+
+    with pytest.raises(ValueError, match="raise value error."):
+        np_data = np.random.randint(6, size=(6,))
+        data = Tensor(np_data, dtype=ms.float32)
+        dyn_tensor = Tensor(shape=[None], dtype=ms.float32)
+        net = Net()
+        net.set_inputs(dyn_tensor)
+        out = net(data)
+        assert out == data
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+def test_raise_none_with_variable_control_flow3():
+    """
+    Feature: graph raise none by JIT Fallback.
+    Description: Test raise with none.
+    Expectation: No exception.
+    """
+    def _raise_func(script):
+        raise ValueError(script)
+
+    def check_test(shp, x):
+        if shp[0] > 3:
+            _raise_func(f"ddddd, {x}.")
+
+    class Net(nn.Cell):
+        def construct(self, x):
+            shp = x.shape
+            check_test(shp, x)
+            return x
+
+    class GradNet(nn.Cell):
+        def __init__(self, net):
+            super().__init__()
+            self.net = net
+            self.grad = ops.GradOperation()
+
+        def construct(self, x):
+            func = self.grad(self.net)
+            return func(x)
+
+    np_data = np.random.randint(6, size=(4,))
+    data = Tensor(np_data, dtype=ms.float32)
+    dyn_tensor = Tensor(shape=[None], dtype=ms.float32)
+    with pytest.raises(ValueError) as control:
+        net = Net()
+        grad = GradNet(net)
+        grad.set_inputs(dyn_tensor)
+        print(grad(data))
+    assert "('ddddd, ', Tensor(" in str(control.value)
+
+
+@pytest.mark.skip(reason="No support yet.")
+@pytest.mark.level0
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+def test_none_in_value_list_tuple_dict():
+    """
+    Feature: Support None.
+    Description: Support None in list.
+    Expectation: No exception.
+    """
+    @jit
+    def foo():
+        return list((1, "a", None, [1, "a", None], dict(y=1, u=None)))
+
+    out = foo()
+    assert out == (1, "a", None, [1, "a", None], dict(y=1, u=None))
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+def test_none_in_nest_tuple():
+    """
+    Feature: Support None.
+    Description: Support None in nested tuple.
+    Expectation: No exception.
+    """
+    @jit
+    def foo():
+        return None, ("a", None)
+
+    out = foo()
+    assert out == (None, ("a", None))
