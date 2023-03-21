@@ -15,6 +15,7 @@
  */
 
 #include "pipeline/pynative/forward/forward_task.h"
+#include "runtime/pynative/async/thread_timeline.h"
 
 namespace mindspore {
 namespace pynative {
@@ -23,7 +24,13 @@ ForwardTask::~ForwardTask() {
   op_run_info_ = nullptr;
 }
 
-void ForwardTask::Run() { run_func_(op_run_info_); }
+void ForwardTask::Run() {
+  auto &profile = ThreadTimeline::GetInstance();
+  auto start = ThreadTimeline::GetTime();
+  run_func_(op_run_info_);
+  auto end = ThreadTimeline::GetTime();
+  profile.Record(TimelineObj(name(), std::this_thread::get_id(), kTimelineType::kTypeFpTask, start, end));
+}
 
 void ForwardTask::SetException(const std::exception_ptr &e) { op_run_info_->stub_output->SetException(e); }
 

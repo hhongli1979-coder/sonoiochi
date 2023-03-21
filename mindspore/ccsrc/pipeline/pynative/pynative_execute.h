@@ -55,6 +55,7 @@ class PyNativeExecutor : public std::enable_shared_from_this<PyNativeExecutor> {
   bool DisablePyTraceAsync(const FrontendOpRunInfoPtr &op_run_info) const;
   void StoreAsyncStatus(const FrontendOpRunInfoPtr &op_run_info) const;
   py::object RunOpAsync(const py::args &args) const;
+  py::object RunOpAsyncInner(const py::args &args) const;
   py::object RealRunOp(const py::args &args) const;
   py::object CallConstantFolding(const py::args &args) const;
   bool grad_flag() const;

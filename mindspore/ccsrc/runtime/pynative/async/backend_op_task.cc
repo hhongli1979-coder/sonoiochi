@@ -15,10 +15,13 @@
  */
 
 #include "runtime/pynative/async/backend_op_task.h"
+#include "runtime/pynative/async/thread_timeline.h"
 
 namespace mindspore {
 namespace pynative {
 void BackendOpRunTask::Run() {
+  auto &profile = ThreadTimeline::GetInstance();
+  auto start = ThreadTimeline::GetTime();
   MS_LOG(DEBUG) << "Wait for build";
   auto build_status = future_.get();
   if (!build_status) {
@@ -27,6 +30,8 @@ void BackendOpRunTask::Run() {
   }
   MS_EXCEPTION_IF_NULL(run_func_);
   run_func_(context_);
+  auto end = ThreadTimeline::GetTime();
+  profile.Record(TimelineObj(name(), std::this_thread::get_id(), kTimelineType::kTypeBackendTask, start, end));
 }
 }  // namespace pynative
 }  // namespace mindspore

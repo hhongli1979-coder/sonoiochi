@@ -20,6 +20,8 @@
 #include "include/common/utils/stub_tensor.h"
 #include "pybind_api/gil_scoped_long_running.h"
 
+#include "runtime/pynative/async/thread_timeline.h"
+
 namespace mindspore {
 namespace stub {
 namespace {
@@ -115,6 +117,8 @@ void StubNode::SetException(const std::exception_ptr &e_ptr) {
 }
 
 AbstractBasePtr StubNode::WaitAbstract() {
+  auto &profile = pynative::ThreadTimeline::GetInstance();
+  auto start = pynative::ThreadTimeline::GetTime();
   // cppcheck-suppress unreadVariable
   GilReleaseWithCheck gil_release;
   if (abstract_.get() == nullptr) {
@@ -128,10 +132,21 @@ AbstractBasePtr StubNode::WaitAbstract() {
       std::rethrow_exception(e_ptr_);
     }
   }
+
+  auto end = pynative::ThreadTimeline::GetTime();
+  profile.Record(pynative::TimelineObj("",
+                                       std::this_thread::get_id(),
+                                       pynative::kTimelineType::kTypeWaitAbsTask,
+                                       start,
+                                       end));
+
   return abstract_;
 }
 
 ValuePtr StubNode::WaitValue() {
+  auto &profile = pynative::ThreadTimeline::GetInstance();
+  auto start = pynative::ThreadTimeline::GetTime();
+
   // cppcheck-suppress unreadVariable
   GilReleaseWithCheck gil_release;
   if (value_.get() == nullptr) {
@@ -145,6 +160,13 @@ ValuePtr StubNode::WaitValue() {
       std::rethrow_exception(e_ptr_);
     }
   }
+
+  auto end = pynative::ThreadTimeline::GetTime();
+  profile.Record(pynative::TimelineObj("",
+                                       std::this_thread::get_id(),
+                                       pynative::kTimelineType::kTypeWaitValueTask,
+                                       start,
+                                       end));
   return value_;
 }
 
@@ -205,7 +227,7 @@ void TensorNode::SetValue(const ValuePtr &val) {
 
 py::object SequenceNode::GetElements() {
   if (!is_elements_build_.load()) {
-    (void)WaitAbstract();
+    (void) WaitAbstract();
   }
   py::tuple out(elements_.size());
   for (size_t i = 0; i < elements_.size(); ++i) {
@@ -221,8 +243,8 @@ bool SequenceNode::SetAbstract(const AbstractBasePtr &abs) {
   }
   auto children = seq_abs->elements();
   if (!is_elements_build_.load()) {
-    for (auto child : children) {
-      (void)elements_.emplace_back(MakeStubNode(child->BuildType()));
+    for (auto child: children) {
+      (void) elements_.emplace_back(MakeStubNode(child->BuildType()));
     }
   }
   is_elements_build_ = true;
@@ -247,7 +269,7 @@ void SequenceNode::SetValue(const ValuePtr &val) {
 }
 
 void SequenceNode::SetException(const std::exception_ptr &e_ptr) {
-  for (auto &element : elements_) {
+  for (auto &element: elements_) {
     element->SetException(e_ptr);
   }
   StubNode::SetException(e_ptr);
@@ -256,7 +278,7 @@ void SequenceNode::SetException(const std::exception_ptr &e_ptr) {
 bool AnyTypeNode::SetAbstract(const AbstractBasePtr &abs) {
   real_node_ = MakeStubNode(abs->BuildType());
   auto flag = real_node_->SetAbstract(abs);
-  (void)StubNode::SetAbstract(abs);
+  (void) StubNode::SetAbstract(abs);
   return flag;
 }
 
@@ -266,7 +288,7 @@ void AnyTypeNode::SetValue(const ValuePtr &val) {
 }
 
 py::object AnyTypeNode::GetRealNode() {
-  (void)WaitAbstract();
+  (void) WaitAbstract();
   return py::cast(real_node_);
 }
 
@@ -289,16 +311,16 @@ std::pair<py::object, StubNodePtr> MakeTopNode(const TypePtr &type) {
 }
 
 void RegStubNodes(const py::module *m) {
-  (void)py::class_<StubNode, std::shared_ptr<StubNode>>(*m, "StubNode");
-  (void)py::class_<TensorNode, StubNode, std::shared_ptr<TensorNode>>(*m, "TensorNode")
+  (void) py::class_<StubNode, std::shared_ptr<StubNode>>(*m, "StubNode");
+  (void) py::class_<TensorNode, StubNode, std::shared_ptr<TensorNode>>(*m, "TensorNode")
     .def("get_value", &TensorNode::GetValue, "get output value of async stub.")
     .def("get_shape", &TensorNode::GetShape, "get output shape of async stub.")
     .def("get_dtype", &TensorNode::GetDtype, "get output dtype of async stub.");
-  (void)py::class_<SequenceNode, StubNode, std::shared_ptr<SequenceNode>>(*m, "SequenceNode")
+  (void) py::class_<SequenceNode, StubNode, std::shared_ptr<SequenceNode>>(*m, "SequenceNode")
     .def("get_elements", &SequenceNode::GetElements, "get the elements of async stub_seq.");
-  (void)py::class_<AnyTypeNode, StubNode, std::shared_ptr<AnyTypeNode>>(*m, "AnyTypeNode")
+  (void) py::class_<AnyTypeNode, StubNode, std::shared_ptr<AnyTypeNode>>(*m, "AnyTypeNode")
     .def("get_real_node", &AnyTypeNode::GetRealNode, "get the real StubNode");
-  (void)py::class_<NoneTypeNode, StubNode, std::shared_ptr<NoneTypeNode>>(*m, "NoneTypeNode")
+  (void) py::class_<NoneTypeNode, StubNode, std::shared_ptr<NoneTypeNode>>(*m, "NoneTypeNode")
     .def("get_real_value", &NoneTypeNode::GetRealValue, "get the real value");
 }
 }  // namespace stub

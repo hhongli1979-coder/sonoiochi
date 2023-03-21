@@ -32,6 +32,7 @@
 #include "profiler/device/profiling.h"
 using mindspore::profiler::ProfilerManager;
 #endif
+#include "runtime/pynative/async/thread_timeline.h"
 
 namespace mindspore {
 namespace pynative {
@@ -207,13 +208,21 @@ void ForwardExecutor::Init() {
 }
 
 void ForwardExecutor::RunOpForwardAsyncImpl(const FrontendOpRunInfoPtr &op_run_info) {
+  auto &profile = ThreadTimeline::GetInstance();
+
   MS_EXCEPTION_IF_NULL(op_run_info);
   MS_LOG(DEBUG) << "RunOp name: " << op_run_info->base_op_run_info.op_name;
   PyNativeAlgo::Common::StubNodeToValue(op_run_info);
+  auto cast_start = ThreadTimeline::GetTime();
   // 1.Set cast for inputs
   SetCastForInputs(op_run_info);
+  auto cast_end = ThreadTimeline::GetTime();
   // 2.Infer output abstract
   InferOutputAbstract(op_run_info);
+  auto infer_end = ThreadTimeline::GetTime();
+  profile.Record(TimelineObj(op_run_info->base_op_run_info.op_name, std::this_thread::get_id(), kTimelineType::kTypeDoCastTask, cast_start, cast_end));
+  profile.Record(TimelineObj(op_run_info->base_op_run_info.op_name, std::this_thread::get_id(), kTimelineType::kTypeInferTask, cast_end, infer_end));
+
   if (!op_run_info->base_op_run_info.has_dynamic_output) {
     // Output is dynamic shape, need to SetAbstract after RunOp.
     UpdateStubNodeAbs(op_run_info);
@@ -221,7 +230,10 @@ void ForwardExecutor::RunOpForwardAsyncImpl(const FrontendOpRunInfoPtr &op_run_i
 
   // 3.Run op with selected backend
   if (!op_run_info->output_get_by_infer_value) {
+    auto get_output_start = ThreadTimeline::GetTime();
     GetOutput(op_run_info);
+    auto get_output_end = ThreadTimeline::GetTime();
+    profile.Record(TimelineObj(op_run_info->base_op_run_info.op_name, std::this_thread::get_id(), kTimelineType::kTypeGetOutputTask, get_output_start, get_output_end));
   } else {
     if (op_run_info->stub_output != nullptr) {
       op_run_info->stub_output->SetValue(op_run_info->out_value);
@@ -237,21 +249,30 @@ void ForwardExecutor::RunOpForwardAsyncImpl(const FrontendOpRunInfoPtr &op_run_i
   if (op_run_info->output_get_by_infer_value) {
     return;
   }
+
+  auto op_grad_start = ThreadTimeline::GetTime();
   // 4. Do op grad and record op info
   // If ms function is compile, op info will not be find in second training step
   if (!op_run_info->async_status.is_ms_function_compiling && op_run_info->async_status.custom_bprop_cell_count <= 0) {
     grad()->ProcessOpGradInfo(op_run_info);
   }
+  auto op_grad_end = ThreadTimeline::GetTime();
+  profile.Record(TimelineObj(op_run_info->base_op_run_info.op_name, std::this_thread::get_id(), kTimelineType::kTypeOpGradTask, op_grad_start, op_grad_end));
 }
 
 void ForwardExecutor::RunOpForwardAsync(const FrontendOpRunInfoPtr &op_run_info) {
   Init();
   auto forward_task = std::make_shared<ForwardTask>(
     [this](const FrontendOpRunInfoPtr &op_run_info) { RunOpForwardAsyncImpl(op_run_info); }, op_run_info);
+  forward_task->set_name(op_run_info->base_op_run_info.op_name);
   forward_queue_->Push(forward_task);
 }
 
 void ForwardExecutor::RunOpForward(const FrontendOpRunInfoPtr &op_run_info) {
+  // === profile start ===
+  auto &profile = ThreadTimeline::GetInstance();
+  auto start = ThreadTimeline::GetTime();
+
   Init();
   MS_EXCEPTION_IF_NULL(op_run_info);
   MS_LOG(DEBUG) << "RunOp name: " << op_run_info->base_op_run_info.op_name;
@@ -277,6 +298,10 @@ void ForwardExecutor::RunOpForward(const FrontendOpRunInfoPtr &op_run_info) {
   if (!op_run_info->async_status.is_ms_function_compiling && grad()->custom_bprop_cell_count() <= 0) {
     grad()->ProcessOpGradInfo(op_run_info);
   }
+
+  // === profile end ===
+  auto end = ThreadTimeline::GetTime();
+  profile.Record(TimelineObj(op_run_info->base_op_run_info.op_name, std::this_thread::get_id(), kTimelineType::kTypeFpTask, start, end));
 }
 
 FrontendOpRunInfoPtr ForwardExecutor::GenerateOpRunInfo(const py::args &args, bool stub) const {
