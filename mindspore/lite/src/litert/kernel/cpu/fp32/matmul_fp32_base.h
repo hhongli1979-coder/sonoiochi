@@ -146,6 +146,7 @@ class MatmulFp32BaseCPUKernel : public LiteKernel {
   float *conv1x1_origin_bias_ = nullptr;
   bool is_sharing_pack_ = true;
   bool weight_is_packed_{false};
+  bool is_resize_ok_{false};
 };
 }  // namespace mindspore::kernel
 #endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_CPU_FP32_MATMUL_FP32_BASE_H_
