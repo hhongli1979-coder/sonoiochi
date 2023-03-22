@@ -103,6 +103,10 @@ int MarkOriginDataType(const FuncGraphPtr &func_graph);
 int DumpGraph(const FuncGraphPtr &func_graph, const std::shared_ptr<ConverterPara> &param,
               const std::string &save_path);
 
+int CalBiasQuantParams(const std::vector<schema::QuantParamT> &active_params,
+                       const std::vector<schema::QuantParamT> &weight_params,
+                       std::vector<schema::QuantParamT> *bias_params);
+
 template <typename T>
 int DeQuantData(const int8_t *tensor_data, int64_t elements_num, std::vector<mindspore::QuantParam> quant_params,
                 std::vector<T> *dequant_data) {
