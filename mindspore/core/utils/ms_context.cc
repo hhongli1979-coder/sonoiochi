@@ -365,7 +365,7 @@ void MsContext::CheckEnv(const std::string &device) {
   check_env_(device, "");
 }
 
-std::string MsContext::GetSaveGraphsPath() {
+const std::string MsContext::GetSaveGraphsPath() {
   std::string path = common::GetEnv("MS_DEV_SAVE_GRAPHS_PATH");
   if (!path.empty()) {
     return path;
@@ -374,7 +374,7 @@ std::string MsContext::GetSaveGraphsPath() {
   }
 }
 
-bool MsContext::CanDump(const int &level) {
+const bool MsContext::CanDump(const int &level) {
   int save_graphs = MsContext::GetInstance()->get_param<int>(MS_CTX_SAVE_GRAPHS_FLAG);
   std::string save_env = common::GetEnv("MS_DEV_SAVE_GRAPHS");
   if (save_env.size() == 1) {

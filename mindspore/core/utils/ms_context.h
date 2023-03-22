@@ -166,8 +166,8 @@ class MS_CORE_API MsContext {
   void Refresh();
 
   bool enable_dump_ir() const;
-  std::string GetSaveGraphsPath();
-  bool CanDump(const int &level);
+  const std::string GetSaveGraphsPath();
+  const bool CanDump(const int &level);
   std::string backend_policy() const;
   bool set_backend_policy(const std::string &policy);
   // _comm_helper.py will try to dlopen libhccl.so, and minddata will try to dlopen libdvpp_utils.so. if load ascend
