@@ -233,7 +233,7 @@ def _check_maxpool_padding(padding, nd, cls_name):
         validator.check_non_negative_int_sequence(padding, "padding", cls_name)
         if len(padding) != nd:
             raise ValueError(f"For {cls_name}, the length of padding must equal to {nd}, but got {len(padding)}.")
-        return (0,) * (3 - nd) + padding
+        return (0,) * (3 - nd) + tuple(padding)
     return padding
 
 
@@ -246,6 +246,8 @@ def _cal_dilation(dilation, nd, cls_name):
             return dilation[0]
         if len(dilation) == nd:
             return (3 - nd) * (1,) + dilation
+        if nd == 1:
+            raise ValueError(f"For {cls_name}, the length of 'dilation' must be 1, but got {len(dilation)}.")
         raise ValueError(f"For {cls_name}, the length of 'dilation' must be 1 or {nd}, but got {len(dilation)}.")
     raise ValueError(f"For {cls_name}, the 'dilation' must be int or tuple, but got {type(dilation)}.")
 
@@ -349,6 +351,7 @@ class MaxPool3d(_PoolNd):
         """Initialize MaxPool3d."""
         super(MaxPool3d, self).__init__(kernel_size, stride, pad_mode)
         self.return_indices = return_indices
+        padding = _check_maxpool_padding(padding, 3, self.cls_name)
         _check_3d_int_or_tuple("padding", padding, self.cls_name, greater_zero=False, ret_five=False)
         if dilation != 1 or return_indices:
             self.only_pad = True
@@ -490,7 +493,7 @@ class MaxPool2d(_PoolNd):
             elif isinstance(self.stride, int):
                 stride = (1, self.stride, self.stride)
             self.padding = _check_maxpool_padding(padding, 2, self.cls_name)
-            dilation = _cal_dilation(dilation, 1, self.cls_name)
+            dilation = _cal_dilation(dilation, 2, self.cls_name)
             self.max_pool = P.MaxPool3DWithArgmax(ksize=kernel_size, strides=stride, pads=self.padding,
                                                   dilation=dilation, ceil_mode=ceil_mode)
         else:
@@ -561,7 +564,8 @@ class MaxPool1d(_PoolNd):
             padding can only be an integer or a tuple/list containing a single integer, in which case padding times or
             padding[0] times are padded on both sides of the input.
         dilation (Union(int, tuple[int])): The spacing between the elements of the kernel in convolution,
-            used to increase the receptive field of the pooling operation. Default: 1.
+            used to increase the receptive field of the pooling operation. If it is a tuple, its length can only be 1.
+            Default: 1.
         return_indices (bool): If True, the function will return both the result of max pooling and the indices of the
             max elements. Default: False.
         ceil_mode (bool): If True, use ceil to compute the output shape instead of floor. Default: False.
@@ -1309,31 +1313,30 @@ class AdaptiveMaxPool1d(Cell):
     Applies a 1D adaptive maximum pooling over an input Tensor which can be regarded as
     a composition of 1D input planes.
 
-    Typically, the input is of shape :math:`(N_{in}, C_{in}, L_{in})` or :math:`(C_{in}, L_{in})`,
-    The output is of shape :math:`(N_{in}, C_{in}, L_{out})` or :math:`(C_{in}, L_{out})`,
-    where :math:`L_{out}` is defined by `output_size`.
+    Typically, the input is of shape :math:`(N_{in}, C_{in}, L_{in})`,
+    AdaptiveMaxPool1d outputs regional maximum in the :math:`L_{in}`-dimension. The output is of
+    shape :math:`(N_{in}, C_{in}, L_{out})`, where :math:`L_{out}` is defined by `output_size`.
 
     Note:
-        Ascend platform does not support the `return_indices` parameter.
+        :math:`L_{in}` must be divisible by `output_size`.
 
     Args:
         output_size (int): the target output size :math:`L_{out}`.
-        return_indices (bool): If `return_indices` is True, the indices of max value would be output.
-            Default: False.
 
     Inputs:
-        - **input** (Tensor) - Tensor of shape :math:`(N_{in}, C_{in}, L_{in})` or `(C_{in}, L_{in})`, with
-          float16 or float32 data type.
+        - **x** (Tensor) - Tensor of shape :math:`(N, C_{in}, L_{in})`, with float16 or float32 data type.
 
     Outputs:
-        Tensor of shape :math:`(N_{out}, C_{out}, L_{out})` or :math:`(C_{out}, L_{out})`, has the same type as `input`.
+        Tensor of shape :math:`(N, C_{in}, L_{out})`, has the same type as `x`.
 
     Raises:
-        TypeError: If `input` is not a Tensor.
+        TypeError: If `x` is neither float16 nor float32.
         TypeError: If `output_size` is not an int.
-        TypeError: If `return_indices` is not a bool.
         ValueError: If `output_size` is less than 1.
-        ValueError: If dimension of `input` is not equal to 2 or 3.
+        ValueError: If the last dimension of `x` is smaller than `output_size`.
+        ValueError: If the last dimension of `x` is not divisible by `output_size`.
+        ValueError: If length of shape of `x` is not equal to 3.
+
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -1343,22 +1346,40 @@ class AdaptiveMaxPool1d(Cell):
         >>> from mindspore import Tensor, nn
         >>> import numpy as np
         >>> pool = nn.AdaptiveMaxPool1d(output_size=3)
-        >>> input = Tensor(np.random.randint(0, 10, [1, 3, 6]), mindspore.float32)
-        >>> output = pool(input)
+        >>> x = Tensor(np.random.randint(0, 10, [1, 3, 6]), mindspore.float32)
+        >>> output = pool(x)
         >>> result = output.shape
         >>> print(result)
         (1, 3, 3)
     """
 
-    def __init__(self, output_size, return_indices=False):
+    def __init__(self, output_size):
         """Initialize AdaptiveMaxPool1d."""
         super(AdaptiveMaxPool1d, self).__init__()
+        validator.check_int(output_size, 1, Rel.GE, "output_size", self.cls_name)
+        validator.check_value_type('output_size', output_size, [int], self.cls_name)
+        self.expand = P.ExpandDims()
+        self.squeeze = P.Squeeze(2)
         self.output_size = output_size
-        self.return_indices = return_indices
+        self.shape = F.shape
+        self.dtype = P.DType()
 
-    def construct(self, input):
-        input = ops.adaptive_max_pool1d(input, self.output_size, self.return_indices)
-        return input
+    def construct(self, x):
+        _adaptive_dtype_check(self.dtype(x), self.cls_name)
+
+        _, _, width = self.shape(x)
+        stride = width // self.output_size
+        kernel_size = width - (self.output_size - 1) * stride
+
+        stride = (1, width // self.output_size)
+        kernel_size = (1, kernel_size)
+
+        max_pool = P.MaxPool(kernel_size=kernel_size, strides=stride)
+        x = self.expand(x, 2)
+        x = max_pool(x)
+        x = self.squeeze(x)
+
+        return x
 
 
 class AdaptiveMaxPool2d(Cell):
@@ -1688,14 +1709,14 @@ class FractionalMaxPool3d(Cell):
         >>> x = Tensor(np.array([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16])
         ...            .reshape([1, 1, 2, 2, 4]), mstype.float32)
         >>> _random_samples = Tensor(np.array([0.7, 0.7, 0.7]).reshape([1, 1, 3]), mstype.float32)
-        >>> net = nn.FractionalMaxPool3d(kernel_size=(1.0, 1.0, 1.0), output_size=(1, 1, 3),
+        >>> net = nn.FractionalMaxPool3d(kernel_size=(1, 1, 1), output_size=(1, 1, 3),
         ...                              _random_samples=_random_samples, return_indices=True)
         >>> output, argmax = net(x)
         >>> print(output)
         [[[[[13. 14. 16.]]]]]
         >>> print(argmax)
         [[[[[12 13 15]]]]]
-        >>> net = nn.FractionalMaxPool3d(kernel_size=(1.0, 1.0, 1.0), output_ratio=(0.5, 0.5, 0.5),
+        >>> net = nn.FractionalMaxPool3d(kernel_size=(1, 1, 1), output_ratio=(0.5, 0.5, 0.5),
         ...                              _random_samples=_random_samples, return_indices=True)
         >>> output, argmax = net(x)
         >>> print(output)

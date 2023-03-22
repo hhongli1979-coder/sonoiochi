@@ -19,7 +19,6 @@ from math import pi, log, floor
 import numpy as np
 
 import mindspore.ops as ops
-import mindspore.nn as nn
 from mindspore.ops.primitive import constexpr, _primexpr
 from mindspore.ops import operations as P
 from mindspore.ops.operations import nn_ops as NN_OPS
@@ -550,32 +549,33 @@ def _check_adaptive_max_pool1d_output_size(output_size):
     validator.check_value_type('output_size', output_size, [int], 'adaptive_max_pool1d')
 
 
-def adaptive_max_pool1d(input, output_size, return_indices=False):
+def adaptive_max_pool1d(input, output_size):
     r"""
-    Apply 1D adaptive max pooling to a 1-D signal with batch and channel dimensions.
+    Applies a 1D adaptive maximum pooling over an input Tensor which can be regarded as
+    a composition of 1D input planes.
 
-    Typically, the input is of shape :math:`(N_{in}, C_{in}, L_{in})` or :math:`(C_{in}, L_{in})`.
-    The output is of shape :math:`(N_{in}, C_{in}, L_{out})` or :math:`(C_{in}, L_{out})`,
-    where :math:`L_{out}` is defined by `output_size`.
+    Typically, the input is of shape :math:`(N_{in}, C_{in}, L_{in})`,
+    adaptive_max_pool1d outputs regional maximum in the :math:`L_{in}`-dimension. The output is of
+    shape :math:`(N_{in}, C_{in}, L_{out})`, where :math:`L_{out}` is defined by `output_size`.
 
     Note:
-        Ascend platform does not support the `return_indices` parameter.
+        :math:`L_{in}` must be divisible by `output_size`.
 
     Args:
-        input (Tensor): Tensor of shape :math:`(N, C_{in}, L_{in})` or :math:`(N, C_{in}, L_{in})`.
+        input (Tensor): Tensor of shape :math:`(N, C_{in}, L_{in})`, with float16 or float32 data type.
         output_size (int): the target output size :math:`L_{out}`.
-        return_indices (bool): If `return_indices` is True, the indices of max value would be output.
-            Default: False.
 
     Returns:
-        Tensor of shape :math:`(N_{in}, C_{in}, L_{out})` or :math:`(C_{in}, L_{out})`, has the same type as `input`.
+        Tensor of shape :math:`(N, C_{in}, L_{out})`, has the same type as `input`.
 
     Raises:
-        TypeError: If `input` is not a Tensor.
+        TypeError: If `input` is neither float16 nor float32.
         TypeError: If `output_size` is not an int.
-        TypeError: If `return_indices` is not a bool.
         ValueError: If `output_size` is less than 1.
-        ValueError: If dimension of `input` is not equal to 3 or 2.
+        ValueError: If the last dimension of `input` is smaller than `output_size`.
+        ValueError: If the last dimension of `input` is not divisible by `output_size`.
+        ValueError: If length of shape of `input` is not equal to 3.
+
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -586,28 +586,42 @@ def adaptive_max_pool1d(input, output_size, return_indices=False):
         >>> print(output.shape)
         (1, 3, 2)
     """
-    if not isinstance(input, Tensor):
-        raise TypeError(f"For adaptive_max_pool1d, the type of 'input' must be Tensor, but got {type(input)}.")
+    if not isinstance(input, (Tensor, Tensor_)):
+        raise TypeError("For adaptive_max_pool1d, the input input must be tensor")
+
     _check_adaptive_max_pool1d_output_size(output_size)
-    _check_value_type("return_indices", return_indices, bool, "adaptive_max_pool1d")
-    dim = input.ndim
-    if dim not in (2, 3):
-        raise ValueError("For adaptive_max_pool1d input must have 2 or 3 dim, but got {}.".format(dim))
-    output_size = (output_size, 1)
-    input = input.unsqueeze(-1)
-    if dim == 2:
-        input = input.unsqueeze(0)
-    _adaptive_max_pool2d = _get_cache_prim(NN_OPS.AdaptiveMaxPool2D)(output_size)
-    out, indices = _adaptive_max_pool2d(input)
-    out = out.squeeze(-1)
-    if dim == 2:
-        out = out.squeeze(0)
-    if return_indices:
-        indices = indices.squeeze(-1)
-        if dim == 2:
-            indices = indices.squeeze(0)
-        out = (out, indices)
-    return out
+
+    x_in_shape = input.shape
+    x_dtype = _get_cache_prim(P.DType)()(input)
+
+    if len(x_in_shape) != 3:
+        raise ValueError("For adaptive_max_pool1d input must have 3 dim, but got {}.".format(len(x_in_shape)))
+    if x_in_shape[2] < output_size:
+        raise ValueError("For adaptive_max_pool1d input's last dimension must be greater or equal to "
+                         "output size {}, but got {}.".format(output_size, x_in_shape[2]))
+    if x_in_shape[2] % output_size != 0:
+        raise ValueError("For adaptive_max_pool1d input's last dimension must be divisible by "
+                         "output size {}, but got {}.".format(output_size, x_in_shape[2]))
+    if x_dtype not in [mstype.float16, mstype.float32]:
+        raise TypeError("For adaptive_max_pool1d, the input dtype must be float16 or float32, "
+                        "but got {}.".format(x_dtype))
+
+    expand_ = _get_cache_prim(P.ExpandDims)()
+    squeeze_ = _get_cache_prim(P.Squeeze)(2)
+
+    width = x_in_shape[2]
+    stride = width // output_size
+    kernel_size = width - (output_size - 1) * stride
+
+    stride = (1, stride)
+    kernel_size = (1, kernel_size)
+
+    max_pool_ = _get_cache_prim(P.MaxPool)(kernel_size=kernel_size, strides=stride)
+    input = expand_(input, 2)
+    input = max_pool_(input)
+    input = squeeze_(input)
+
+    return input
 
 
 @constexpr
@@ -2116,8 +2130,7 @@ def interpolate(input, size=None, scale_factor=None, mode="nearest", align_corne
 
     def run_area(x, size, align_corners=None, scale_factor=None):
         if x.ndim == 3:
-            resize = nn.AdaptiveAvgPool1d(output_size=size[0])
-            x = resize(x)
+            x = ops.adaptive_avg_pool1d(x, size[0])
         elif x.ndim == 4:
             x = ops.adaptive_avg_pool2d(x, tuple(size))
         else:
@@ -2653,7 +2666,7 @@ def pdist(input, p=2.0):
     Args:
         input (Tensor): Input tensor of shape :math:`(*B, N, M)`. :math:`*B` is batch size, one-dim or multi-dim.
             dtype: float16, float32 or float64.
-        p (float): The order of norm distance, :math:`p∈[0,∞)`. Default: 2.0.
+        p (float): The order of norm distance, :math:`p∈[0, ∞)`. Default: 2.0.
 
     Returns:
         Tensor, has the same dtype as `input`.
@@ -3054,7 +3067,7 @@ def _innner_log_softmax(inputs, axis):
     return inputs - logsumexp(inputs, axis, True)
 
 
-def cross_entropy(inputs, target, weight=None, ignore_index=-100, reduction='mean', label_smoothing=0.0):
+def cross_entropy(input, target, weight=None, ignore_index=-100, reduction='mean', label_smoothing=0.0):
     r"""
     The cross entropy loss between input and target.
 
@@ -3106,9 +3119,9 @@ def cross_entropy(inputs, target, weight=None, ignore_index=-100, reduction='mea
               \end{cases}
 
     Args:
-        inputs (Tensor): :math:`(N, C)` where `C = number of classes` or :math:`(N, C, H, W)`
+        input (Tensor): :math:`(N, C)` where `C = number of classes` or :math:`(N, C, H, W)`
             in case of 2D Loss, or :math:`(N, C, d_1, d_2, ..., d_K)`.
-            `inputs` is expected to be log-probabilities, data type must be float16 or float32.
+            `input` is expected to be log-probabilities, data type must be float16 or float32.
         target (Tensor): :math:`(N)` or :math:`(N, d_1, d_2, ..., d_K)` for
             high-dimensional loss.
         weight (Tensor): A rescaling weight applied to the loss of each batch element.
@@ -3137,10 +3150,10 @@ def cross_entropy(inputs, target, weight=None, ignore_index=-100, reduction='mea
         >>> target = mindspore.Tensor(np.random.randn(3, 5), mindspore.float32)
         >>> output = ops.cross_entropy(inputs, target)
     """
-    class_dim = 0 if inputs.ndim == 1 else 1
-    if inputs.size == target.size:
-        return _cross_entropy(inputs, target, class_dim, weight, reduction, label_smoothing)
-    return nll_loss(_innner_log_softmax(inputs, class_dim), target, weight, ignore_index, reduction, label_smoothing)
+    class_dim = 0 if input.ndim == 1 else 1
+    if input.size == target.size:
+        return _cross_entropy(input, target, class_dim, weight, reduction, label_smoothing)
+    return nll_loss(_innner_log_softmax(input, class_dim), target, weight, ignore_index, reduction, label_smoothing)
 
 
 def _cross_entropy(inputs, target, target_dim, weight=None, reduction='mean', label_smoothing=0.0):
@@ -3348,7 +3361,7 @@ def l1_loss(input, target, reduction='mean'):
     return _get_loss(loss, reduction, "l1_loss")
 
 
-def smooth_l1_loss(logits, labels, beta=1.0, reduction='none'):
+def smooth_l1_loss(input, target, beta=1.0, reduction='none'):
     r"""
     Computes smooth L1 loss, a robust L1 loss.
 
@@ -3378,22 +3391,22 @@ def smooth_l1_loss(logits, labels, beta=1.0, reduction='none'):
     :math:`\text{beta}>0` , its default value is 1.0. :math:`N` is the batch size.
 
     Args:
-        logits (Tensor): Tensor of shape :math:`(N, *)` where :math:`*` means, any number of additional dimensions.
-        labels (Tensor): Ground truth data, tensor of shape :math:`(N, *)`, same shape and dtype as the `logits`.
+        input (Tensor): Tensor of shape :math:`(N, *)` where :math:`*` means, any number of additional dimensions.
+        target (Tensor): Ground truth data, tensor of shape :math:`(N, *)`, same shape and dtype as the `input`.
         beta (float): A parameter used to control the point where the function will change between
             L1 to L2 loss. The value should be greater than zero. Default: 1.0.
         reduction (str): Apply specific reduction method to the output: 'none', 'mean' or 'sum'. Default: 'none'.
 
     Returns:
-        Tensor, if `reduction` is 'none', then output is a tensor with the same shape as `logits`.
+        Tensor, if `reduction` is 'none', then output is a tensor with the same shape as `input`.
         Otherwise, the shape of output tensor is `(1,)`.
 
     Raises:
         TypeError: If `beta` is not a float.
         ValueError: If `reduction` is not one of 'none', 'mean', 'sum'.
-        TypeError: If dtype of `logits` or `labels` is not one of float16, float32, float64.
+        TypeError: If dtype of `input` or `target` is not one of float16, float32, float64.
         ValueError: If `beta` is less than or equal to 0.
-        ValueError: If shape of `logits` is not the same as `labels`.
+        ValueError: If shape of `input` is not the same as `target`.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -3406,7 +3419,7 @@ def smooth_l1_loss(logits, labels, beta=1.0, reduction='none'):
         [0.  0.  0.5]
     """
     _smooth_l1_loss = _get_cache_prim(P.SmoothL1Loss)(beta, reduction)
-    return _smooth_l1_loss(logits, labels)
+    return _smooth_l1_loss(input, target)
 
 
 def threshold(input, thr, value):
@@ -3876,21 +3889,21 @@ def max_pool3d(x, kernel_size, stride=None, padding=0, dilation=1, ceil_mode=Fal
     return out
 
 
-def grid_sample(input_x, grid, interpolation_mode='bilinear', padding_mode='zeros', align_corners=False):
+def grid_sample(input, grid, mode='bilinear', padding_mode='zeros', align_corners=False):
     """
-    Given an `input_x` and a flow-field `grid`, computes the `output` using `input_x` values and pixel locations from
-    `grid`. Only spatial (4-D) and volumetric (5-D) `input_x` is supported.
+    Given an `input` and a flow-field `grid`, computes the `output` using `input` values and pixel locations from
+    `grid`. Only spatial (4-D) and volumetric (5-D) `input` is supported.
 
-    In the spatial (4-D) case, for `input_x` with shape :math:`(N, C, H_{in}, W_{in})` and `grid` with shape
+    In the spatial (4-D) case, for `input` with shape :math:`(N, C, H_{in}, W_{in})` and `grid` with shape
     :math:`(N, H_{out}, W_{out}, 2)`, the `output` will have shape :math:`(N, C, H_{out}, W_{out})`.
 
-    For each output location `output[n, :, h, w]`, the size-2 vector `grid[n, h, w]` specifies `input_x` pixel
+    For each output location `output[n, :, h, w]`, the size-2 vector `grid[n, h, w]` specifies `input` pixel
     locations `x` and `y`, which are used to interpolate the output value `output[n, :, h, w]`. In the case of 5D
     inputs, `grid[n, d, h, w]`, specifies the `x`, `y`, `z` pixel locations for interpolating
-    `output[n, :, d, h, w]`. And `interpolation_mode` argument specifies "nearest" or "bilinear" or "bicubic"
+    `output[n, :, d, h, w]`. And `mode` argument specifies "nearest" or "bilinear" or "bicubic"
     (supported in 4D case only) interpolation method to sample the input pixels.
 
-    `grid` specifies the sampling pixel locations normalized by the `input_x` spatial dimensions. Therefore, it should
+    `grid` specifies the sampling pixel locations normalized by the `input` spatial dimensions. Therefore, it should
     have most values in the range of :math:`[-1, 1]`.
 
     If `grid` has values outside the range of :math:`[-1, 1]`, the corresponding outputs are handled as defined by
@@ -3900,13 +3913,13 @@ def grid_sample(input_x, grid, interpolation_mode='bilinear', padding_mode='zero
     far away from the border, it will keep being reflected until becoming in bound.
 
     Args:
-        input_x (Tensor): input with shape of :math:`(N, C, H_{in}, W_{in})` (4-D case) or :math:`(N, C, D_{in},
+        input (Tensor): input with shape of :math:`(N, C, H_{in}, W_{in})` (4-D case) or :math:`(N, C, D_{in},
             H_{in}, W_{in})` (5-D case) and dtype of float32 or float64.
         grid (Tensor): flow-field with shape of :math:`(N, H_{out}, W_{out}, 2)` (4-D case) or :math:`(N, D_{out},
-            H_{out}, W_{out}, 3)` (5-D case) and same dtype as `input_x`.
-        interpolation_mode (str): An optional string specifying the interpolation method. The optional values are
+            H_{out}, W_{out}, 3)` (5-D case) and same dtype as `input`.
+        mode (str): An optional string specifying the interpolation method. The optional values are
             "bilinear", "nearest" or "bicubic". Default: "bilinear". Note: `bicubic` supports only 4-D input. When
-            `interpolation_mode="bilinear"` and the input is 5-D, the interpolation mode used internally will actually
+            `mode="bilinear"` and the input is 5-D, the interpolation mode used internally will actually
             be trilinear. However, when the input is 4-D, the interpolation mode will legistimately be bilinear.
         padding_mode (str): An optional string specifying the pad method. The optional values are "zeros", "border" or
             "reflection". Default: "zeros".
@@ -3916,18 +3929,18 @@ def grid_sample(input_x, grid, interpolation_mode='bilinear', padding_mode='zero
             `False`.
 
     Returns:
-        Tensor, dtype is the same as `input_x` and whose shape is :math:`(N, C, H_{out}, W_{out})` (4-D) and
+        Tensor, dtype is the same as `input` and whose shape is :math:`(N, C, H_{out}, W_{out})` (4-D) and
         :math:`(N, C, D_{out}, H_{out}, W_{out})` (5-D).
 
     Raises:
-        TypeError: If `input_x` or `grid` is not a Tensor.
-        TypeError: If the dtypes of `input_x` and `grid` are inconsistent.
-        TypeError: If the dtype of `input_x` or `grid` is not a valid type.
+        TypeError: If `input` or `grid` is not a Tensor.
+        TypeError: If the dtypes of `input` and `grid` are inconsistent.
+        TypeError: If the dtype of `input` or `grid` is not a valid type.
         TypeError: If `align_corners` is not a boolean value.
-        ValueError: If the rank of `input_x` or `grid` is not equal to 4(4-D case) or 5(5-D case).
-        ValueError: If the first dimension of `input_x` is not equal to that of `grid`.
+        ValueError: If the rank of `input` or `grid` is not equal to 4(4-D case) or 5(5-D case).
+        ValueError: If the first dimension of `input` is not equal to that of `grid`.
         ValueError: If the last dimension of `grid` is not equal to 2(4-D case) or 3(5-D case).
-        ValueError: If `interpolation_mode` is not "bilinear", "nearest", "bicubic" or a string value.
+        ValueError: If `mode` is not "bilinear", "nearest", "bicubic" or a string value.
         ValueError: If `padding_mode` is not "zeros", "border", "reflection" or a string value.
 
     Supported Platforms:
@@ -3936,7 +3949,7 @@ def grid_sample(input_x, grid, interpolation_mode='bilinear', padding_mode='zero
     Examples:
         >>> input_x = Tensor(np.arange(16).reshape((2, 2, 2, 2)).astype(np.float32))
         >>> grid = Tensor(np.arange(0.2, 1, 0.1).reshape((2, 2, 1, 2)).astype(np.float32))
-        >>> output = ops.grid_sample(input_x, grid, interpolation_mode='bilinear', padding_mode='zeros',
+        >>> output = ops.grid_sample(input_x, grid, mode='bilinear', padding_mode='zeros',
         ...                          align_corners=True)
         >>> print(output)
         [[[[ 1.9      ]
@@ -3948,11 +3961,11 @@ def grid_sample(input_x, grid, interpolation_mode='bilinear', padding_mode='zero
           [[14.5      ]
            [14.8      ]]]]
     """
-    if input_x.ndim == 4:
-        _grid_sampler_2d = _get_cache_prim(NN_OPS.GridSampler2D)(interpolation_mode, padding_mode, align_corners)
-        return _grid_sampler_2d(input_x, grid)
-    _grid_sampler_3d = _get_cache_prim(NN_OPS.GridSampler3D)(interpolation_mode, padding_mode, align_corners)
-    return _grid_sampler_3d(input_x, grid)
+    if input.ndim == 4:
+        _grid_sampler_2d = _get_cache_prim(NN_OPS.GridSampler2D)(mode, padding_mode, align_corners)
+        return _grid_sampler_2d(input, grid)
+    _grid_sampler_3d = _get_cache_prim(NN_OPS.GridSampler3D)(mode, padding_mode, align_corners)
+    return _grid_sampler_3d(input, grid)
 
 
 @constexpr
@@ -4453,7 +4466,7 @@ def conv2d(inputs, weight, pad_mode="valid", padding=0, stride=1, dilation=1, gr
     return output
 
 
-def hardsigmoid(input_x):
+def hardsigmoid(input):
     r"""
     Hard sigmoid activation function.
 
@@ -4468,15 +4481,15 @@ def hardsigmoid(input_x):
     where :math:`x_i` is an element of the input Tensor.
 
     Args:
-        input_x (Tensor): Tensor of shape :math:`(*)`, where :math:`*` means any number of
+        input (Tensor): Tensor of shape :math:`(*)`, where :math:`*` means any number of
           dimensions, with float16, float32 or float64 data type.
 
     Returns:
-        A Tensor whose dtype and shape are the same as `input_x`.
+        A Tensor whose dtype and shape are the same as `input`.
 
     Raises:
-        TypeError: If `input_x` is not a Tensor.
-        TypeError: If dtype of `input_x` is not float16, float32 or float64.
+        TypeError: If `input` is not a Tensor.
+        TypeError: If dtype of `input` is not float16, float32 or float64.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -4488,7 +4501,7 @@ def hardsigmoid(input_x):
         [0.  0.5 1. ]
     """
     hardsigmoid_ = NN_OPS.HSigmoid()
-    return hardsigmoid_(input_x)
+    return hardsigmoid_(input)
 
 
 def hardtanh(input, min_val=-1.0, max_val=1.0):
@@ -4609,6 +4622,13 @@ def huber_loss(input, target, reduction='mean', delta=1.0):
     return _get_loss(loss, reduction, "huber_loss")
 
 
+@constexpr
+def _check_adaptive_avg_pool1d_output_size(output_size):
+    """Check the output_size value in adaptive_avg_pool1d op."""
+    validator.check_int(output_size, 1, Rel.GE, "output_size", 'adaptive_avg_pool1d')
+    validator.check_value_type('output_size', output_size, [int], 'adaptive_avg_pool1d')
+
+
 def adaptive_avg_pool1d(input, output_size):
     r"""
     Applies a 1D adaptive average pooling over an input Tensor which can be regarded as a composition of 1D input
@@ -4651,8 +4671,7 @@ def adaptive_avg_pool1d(input, output_size):
     x_in_shape = input.shape
     x_dtype = _get_cache_prim(P.DType)()(input)
 
-    validator.check_int(output_size, 1, Rel.GE, "output_size", 'adaptive_avg_pool1d')
-    validator.check_value_type('output_size', output_size, [int], 'adaptive_avg_pool1d')
+    _check_adaptive_avg_pool1d_output_size(output_size)
 
     if len(x_in_shape) != 3:
         raise ValueError("For adaptive_avg_pool1d input must have 3 dim, but got {}.".format(len(x_in_shape)))
@@ -4807,7 +4826,6 @@ def binary_cross_entropy(logits, labels, weight=None, reduction='mean'):
 
     .. warning::
         - The value of `logits` must range from `0` to `l`.
-        - The value of `labels` must be `0` or `l`.
 
     Args:
         logits (Tensor): The predictive value whose data type must be float16 or float32.
@@ -4979,6 +4997,13 @@ def _check_positive_int(arg_value, arg_name=None, prim_name=None):
     validator.check_positive_int(arg_value, arg_name=arg_name, prim_name=prim_name)
 
 
+@_primexpr
+def _check_pxiel_shuffle_valid(num, factor):
+    if num % factor ** 2 != 0:
+        raise ValueError("For 'pixel_shuffle', the length of third to last dimension is not divisible"
+                         "by `upscale_factor` squared.")
+
+
 def pixel_shuffle(input, upscale_factor):
     r"""
     Applies the PixelShuffle operation over input `input` which implements sub-pixel convolutions
@@ -5017,15 +5042,13 @@ def pixel_shuffle(input, upscale_factor):
         (3, 2, 1, 12, 12)
     """
     _check_positive_int(upscale_factor, "upscale_factor")
-    idx = input.shape
+    idx = P.Shape()(input)
     length = len(idx)
     if length < 3:
         raise TypeError(f"For pixel_shuffle, the dimension of `input` should be larger than 2, but got {length}.")
     pre = idx[:-3]
     c, h, w = idx[-3:]
-    if c % upscale_factor ** 2 != 0:
-        raise ValueError("For 'pixel_shuffle', the length of third to last dimension is not divisible"
-                         "by `upscale_factor` squared.")
+    _check_pxiel_shuffle_valid(c, upscale_factor)
     c = c // upscale_factor ** 2
     input_perm = (pre + (c, upscale_factor, upscale_factor, h, w))
     reshape = _get_cache_prim(P.Reshape)()
@@ -5037,6 +5060,13 @@ def pixel_shuffle(input, upscale_factor):
     input = transpose(input, input_perm)
     input = reshape(input, (pre + (c, upscale_factor * h, upscale_factor * w)))
     return input
+
+
+@_primexpr
+def _check_pxiel_unshuffle_valid(num1, num2, factor):
+    if num1 % factor != 0 or num2 % factor != 0:
+        raise ValueError("For 'pixel_unshuffle', the length of second to last 2 dimension should be divisible "
+                         "by downscale_factor.")
 
 
 def pixel_unshuffle(input, downscale_factor):
@@ -5073,15 +5103,13 @@ def pixel_unshuffle(input, downscale_factor):
         (1, 4, 4, 4)
     """
     _check_positive_int(downscale_factor, "downscale_factor")
-    idx = input.shape
+    idx = P.Shape()(input)
     length = len(idx)
     if length < 3:
         raise TypeError(f"For pixel_unshuffle, the dimension of `input` should be larger than 2, but got {length}.")
     pre = idx[:-3]
     c, h, w = idx[-3:]
-    if h % downscale_factor != 0 or w % downscale_factor != 0:
-        raise ValueError("For 'pixel_unshuffle', the length of second to last 2 dimension should be divisible "
-                         "by downscale_factor.")
+    _check_pxiel_unshuffle_valid(h, w, downscale_factor)
     h = h // downscale_factor
     w = w // downscale_factor
     input_perm = (pre + (c, h, downscale_factor, w, downscale_factor))
@@ -5139,7 +5167,7 @@ def glu(x, axis=-1):
     return x * y
 
 
-def multi_margin_loss(inputs, target, p=1, margin=1, weight=None, reduction='mean'):
+def multi_margin_loss(input, target, p=1, margin=1, weight=None, reduction='mean'):
     r"""
     Hinge loss for optimizing a multi-class classification.
 
@@ -5155,7 +5183,7 @@ def multi_margin_loss(inputs, target, p=1, margin=1, weight=None, reduction='mea
     where :math:`i\in \{0,⋯,x.size(0)−1\} \space and \space i \ne y`
 
     Args:
-        inputs (Tensor): Input , with shape :math:`(N, C)`. Data type only support float32, float16 or float64.
+        input (Tensor): Input , with shape :math:`(N, C)`. Data type only support float32, float16 or float64.
             It is :math:`x` in the above formula.
         target (Tensor): Ground truth labels, with shape :math:`(N,)`. Data type only support int64. The
             value of target should be non-negative, less than C. It is :math:`y` in the above formula.
@@ -5178,13 +5206,13 @@ def multi_margin_loss(inputs, target, p=1, margin=1, weight=None, reduction='mea
         TypeError: If dtype of `p` or `target` is not int.
         TypeError: If dtype of `margin` is not int.
         TypeError: If dtype of `reduction` is not str.
-        TypeError: If dtype of `inputs` is not float16, float or float64.
-        TypeError: If dtype of `weight` and `inputs` is not the same.
+        TypeError: If dtype of `input` is not float16, float or float64.
+        TypeError: If dtype of `weight` and `input` is not the same.
         ValueError: If `p` is not 1 or 2.
         ValueError: If `reduction` is not one of {'none','sum','mean'}.
-        ValueError: If shape[0] of `inputs` is not equal to shape[0] of `target`.
-        ValueError: If shape[1] of `inputs` is not equal to shape[0] of `weight`.
-        ValueError: If rank of `weight` is not 1 or  rank of `target` is not 1 or `inputs` is not 2.
+        ValueError: If shape[0] of `input` is not equal to shape[0] of `target`.
+        ValueError: If shape[1] of `input` is not equal to shape[0] of `weight`.
+        ValueError: If rank of `weight` is not 1 or  rank of `target` is not 1 or `input` is not 2.
 
     Supported Platforms:
         ``Ascend``  ``CPU``
@@ -5202,11 +5230,11 @@ def multi_margin_loss(inputs, target, p=1, margin=1, weight=None, reduction='mea
         raise TypeError(f"For 'multi_margin_loss', the type of 'margin' must be int, but got {type(margin)}.")
     margin_ = float(margin)
     loss = _get_cache_prim(P.MultiMarginLoss)(p, margin_, reduction)
-    outputs = loss(inputs, target, weight)
+    outputs = loss(input, target, weight)
     return outputs
 
 
-def multilabel_margin_loss(inputs, target, reduction='mean'):
+def multilabel_margin_loss(input, target, reduction='mean'):
     r"""
     Hinge loss for optimizing a multi-label classification.
 
@@ -5228,9 +5256,9 @@ def multilabel_margin_loss(inputs, target, reduction='mean'):
     This allows for different samples to have variable amounts of target classes.
 
     Args:
-        inputs (Tensor): Predict data. Tensor of shape :math:`(C)` or :math:`(N, C)`, where :math:`N`
+        input (Tensor): Predict data. Tensor of shape :math:`(C)` or :math:`(N, C)`, where :math:`N`
             is the batch size and :math:`C` is the number of classes. Data type must be float16 or float32.
-        target (Tensor): Ground truth data, with the same shape as `inputs`, data type must be int32 and
+        target (Tensor): Ground truth data, with the same shape as `input`, data type must be int32 and
             label targets padded by -1.
         reduction (str, optional): Apply specific reduction method to the output: 'none', 'mean',
             'sum'. Default: 'mean'.
@@ -5244,11 +5272,11 @@ def multilabel_margin_loss(inputs, target, reduction='mean'):
           is :math:`(N)`. Otherwise, a scalar value will be returned.
 
     Raises:
-        TypeError: If `inputs` or `target` is not a Tensor.
-        TypeError: If dtype of `inputs` is neither float16 nor float32.
+        TypeError: If `input` or `target` is not a Tensor.
+        TypeError: If dtype of `input` is neither float16 nor float32.
         TypeError: If dtype of `target` is not int32.
-        ValueError: If length of shape of `inputs` is neither 1 nor 2.
-        ValueError: If shape of `inputs` is not the same as `target`.
+        ValueError: If length of shape of `input` is neither 1 nor 2.
+        ValueError: If shape of `input` is not the same as `target`.
         ValueError: If `reduction` is not one of 'none', 'mean', 'sum'.
 
     Supported Platforms:
@@ -5263,7 +5291,7 @@ def multilabel_margin_loss(inputs, target, reduction='mean'):
     """
 
     loss = _get_cache_prim(P.MultilabelMarginLoss)(reduction)
-    outputs, _ = loss(inputs, target)
+    outputs, _ = loss(input, target)
     return outputs
 
 
@@ -5308,8 +5336,7 @@ def multilabel_soft_margin_loss(input, target, weight=None, reduction='mean'):
         >>> input = Tensor([[0.3, 0.6, 0.6], [0.9, 0.4, 0.2]])
         >>> target = Tensor([[0.0, 0.0, 1.0], [0.0, 0.0, 1.0]])
         >>> loss = ops.multilabel_soft_margin_loss(input, target, reduction='mean')
-        >>> out = loss(input, target)
-        >>> print(out.asnumpy())
+        >>> print(loss.asnumpy())
         0.84693956
     """
     cls_name = "multilabel_soft_margin_loss"
@@ -5649,16 +5676,16 @@ def lp_pool2d(x, norm_type, kernel_size, stride=None, ceil_mode=False):
     return ((sign(out) * ops.relu(ops.abs(out))) * (kw * kh)).pow(1.0 / norm_type)
 
 
-def mse_loss(input_x, target, reduction='mean'):
+def mse_loss(input, target, reduction='mean'):
     r"""
     Calculates the mean squared error between the predicted value and the label value.
 
     For detailed information, please refer to :class:`mindspore.nn.MSELoss`.
 
     Args:
-        input_x (Tensor): Tensor of any dimension.
-        target (Tensor): The input label. Tensor of any dimension, same shape as the `input_x` in common cases.
-            However, it supports that the shape of `input_x` is different from the shape of `target`
+        input (Tensor): Tensor of any dimension.
+        target (Tensor): The input label. Tensor of any dimension, same shape as the `input` in common cases.
+            However, it supports that the shape of `input` is different from the shape of `target`
             and they should be broadcasted to each other.
         reduction (str, optional): Type of reduction to be applied to loss.
             The optional values are "mean", "none" and "sum". Default: "mean".
@@ -5669,7 +5696,7 @@ def mse_loss(input_x, target, reduction='mean'):
 
     Raises:
         ValueError: If `reduction` is not one of 'none', 'mean' or 'sum'.
-        ValueError: If `input_x` and `target` have different shapes and cannot be broadcasted.
+        ValueError: If `input` and `target` have different shapes and cannot be broadcasted.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -5682,14 +5709,14 @@ def mse_loss(input_x, target, reduction='mean'):
         [[0. 1. 4.]
          [0. 0. 1.]]
     """
-    if not isinstance(input_x, (Tensor, Tensor_)):
-        raise TypeError("For ops.mse_loss, the `input_x` must be tensor")
+    if not isinstance(input, (Tensor, Tensor_)):
+        raise TypeError("For ops.mse_loss, the `input` must be tensor")
     if not isinstance(target, (Tensor, Tensor_)):
         raise TypeError("For ops.mse_loss, the `target` must be tensor")
     if reduction not in ['mean', 'none', 'sum']:
         raise ValueError("For ops.mse_loss, `reduction` value should be either 'mean', 'none' or 'sum'.")
 
-    x = _get_cache_prim(P.Square)()(input_x - target)
+    x = _get_cache_prim(P.Square)()(input - target)
     input_dtype = x.dtype
     x = _get_cache_prim(P.Cast)()(x, mstype.float32)
 

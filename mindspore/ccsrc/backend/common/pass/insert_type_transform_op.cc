@@ -50,7 +50,8 @@ int64_t SplitTupleInputsForInsertType(const FuncGraphPtr &graph, const AnfNodePt
       auto dyn_input_node = common::AnfAlgo::GetInputNode(make_tuple, j);
       MS_EXCEPTION_IF_NULL(dyn_input_node);
       // Handle tuple nested scenes.
-      if (dyn_input_node->isa<CNode>() && common::AnfAlgo::CheckPrimitiveType(dyn_input_node, prim::kPrimMakeTuple)) {
+      if (dyn_input_node->isa<CNode>() && (common::AnfAlgo::CheckPrimitiveType(dyn_input_node, prim::kPrimMakeTuple) ||
+                                           common::AnfAlgo::IsTupleOutput(dyn_input_node))) {
         int64_t dyn_input_size = SplitTupleInputsForInsertType(graph, dyn_input_node, plant_inputs);
         input_size += LongToSize(dyn_input_size);
         continue;
@@ -85,6 +86,13 @@ AnfNodePtr CreateNewNode(const FuncGraphPtr &func_graph, const AnfNodePtrList &i
   new_cnode->set_attrs(origin_node->attrs());
   auto kernel_graph = func_graph->cast<KernelGraphPtr>();
   if (kernel_graph != nullptr) {
+    const auto &front_node = kernel_graph->GetFrontAnfByBackendAnf(origin_node);
+    if (front_node != nullptr && front_node->isa<CNode>()) {
+      const auto front_cnode = front_node->cast<CNodePtr>();
+      MS_EXCEPTION_IF_NULL(front_cnode);
+      MS_LOG(INFO) << "Add replace real kernel flag for front node:" << front_node->DebugString();
+      front_cnode->AddAttr(kAttrReplaceRealKernelInBackend, MakeValue(true));
+    }
     kernel_graph->FrontBackendlMapUpdate(origin_node, new_cnode);
   }
 
@@ -512,7 +520,8 @@ const AnfNodePtr InsertTypeTransformOp::Process(const FuncGraphPtr &func_graph, 
 bool InsertTypeTransformOp::IsInputUpdated(const AnfNodePtr &origin_input, const AnfNodePtrList &new_input_list) const {
   MS_EXCEPTION_IF_NULL(origin_input);
   if (new_input_list.empty()) {
-    MS_LOG(EXCEPTION) << "The new input list size should be at least 1, but got 0.";
+    MS_LOG(INFO) << "The new input list size should be at least 1, but got 0.";
+    return false;
   }
 
   if (new_input_list.size() == kSizeOne && new_input_list[kIndex0] == origin_input) {

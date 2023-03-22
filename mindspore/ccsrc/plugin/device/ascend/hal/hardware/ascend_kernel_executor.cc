@@ -197,11 +197,11 @@ void AscendKernelExecutor::PreprocessBeforeRun(const FuncGraphPtr &graph) const 
   MS_EXCEPTION_IF_NULL(graph);
   auto kernel_graph = graph->cast<KernelGraphPtr>();
   MS_EXCEPTION_IF_NULL(kernel_graph);
-  device::KernelAdjust::GetInstance().InsertDeviceLoopCtrl(kernel_graph);
-  device::KernelAdjust::GetInstance().AssignLoopCtrlMemory(*kernel_graph);
   if (kernel_graph->is_from_single_op()) {
     PreprocessBeforeRunSingleOpGraph(kernel_graph);
   } else {
+    device::KernelAdjust::GetInstance().InsertDeviceLoopCtrl(kernel_graph);
+    device::KernelAdjust::GetInstance().AssignLoopCtrlMemory(*kernel_graph);
     PreprocessBeforeRunGraph(kernel_graph);
   }
 }
@@ -218,6 +218,7 @@ void AscendKernelExecutor::PreprocessBeforeRunGraph(const KernelGraphPtr &graph)
       device::ascend::InsertAtomicCleanOps(graph->execution_order(), &node_atomics_);
       SetAtomicCleanToNodes(graph, node_atomics_);  // graph mode may can do it too, instead of update execorder
       AscendStreamAssign::GetInstance().AssignStream(NOT_NULL(graph));
+      graph->PrintGraphExecuteOrder();
       AssignOutputNopNodeDeviceAddress(graph, device_context_);
       LaunchDeviceLibrary();
     } else {

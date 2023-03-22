@@ -22,9 +22,9 @@ from mindspore.ops.function import *
 from mindspore.ops.function.array_func import narrow, flatten
 from mindspore.ops import operations as P
 from mindspore.ops.primitive import Primitive
-from mindspore.ops.operations import _grad_ops, _csr_ops, _inner_ops, linalg_ops, _scalar_ops
+from mindspore.ops.operations import _grad_ops, _csr_ops, _inner_ops, linalg_ops, _scalar_ops, _sequence_ops
 from mindspore.ops.operations.math_ops import Median
-from mindspore.ops.operations.array_ops import UniqueConsecutive, Triu
+from mindspore.ops.operations.array_ops import UniqueConsecutive
 from mindspore.ops.operations.nn_ops import AdaptiveMaxPool2D
 from mindspore.ops.operations.math_ops import Roll
 from mindspore.ops.composite.math_ops import mm, dot
@@ -117,7 +117,7 @@ switch_layer = Primitive('switch_layer')
 # for sum bprop
 reduced_shape = Primitive("reduced_shape")
 # shape_mul:input must be shape multiply elements in tuple(shape)
-shape_mul = Primitive("shape_mul")
+shape_mul = _sequence_ops.shape_mul()
 
 tensor_operator_registry.register('add', P.Add)
 tensor_operator_registry.register('addr', addr)
@@ -142,7 +142,7 @@ tensor_operator_registry.register('chunk', chunk)
 tensor_operator_registry.register('sqrt', sqrt)
 tensor_operator_registry.register('square', square)
 tensor_operator_registry.register('sub', sub)
-tensor_operator_registry.register('triu', Triu)
+tensor_operator_registry.register('triu', triu)
 tensor_operator_registry.register('tan', P.Tan)
 tensor_operator_registry.register('t', t)
 tensor_operator_registry.register('acos', acos)
@@ -351,7 +351,7 @@ tensor_operator_registry.register('tensor_scatter_add', tensor_scatter_add)
 tensor_operator_registry.register('bernoulli', bernoulli)
 tensor_operator_registry.register('poisson', P.Poisson)
 tensor_operator_registry.register('randperm', P.Randperm)
-tensor_operator_registry.register('multinomial', P.Multinomial)
+tensor_operator_registry.register('multinomial', multinomial)
 tensor_operator_registry.register('norm', norm)
 tensor_operator_registry.register('renorm', renorm)
 tensor_operator_registry.register('adaptive_max_pool2d', AdaptiveMaxPool2D)
@@ -389,6 +389,8 @@ tensor_operator_registry.register('logical_xor', logical_xor)
 tensor_operator_registry.register('lstsq', lstsq)
 tensor_operator_registry.register('mvlgamma', mvlgamma)
 tensor_operator_registry.register('maximum', maximum)
+tensor_operator_registry.register('max', max)
+tensor_operator_registry.register('min', min)
 tensor_operator_registry.register('mul', mul)
 tensor_operator_registry.register('multiply', multiply)
 tensor_operator_registry.register('moveaxis', moveaxis)

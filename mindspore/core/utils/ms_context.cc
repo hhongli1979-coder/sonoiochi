@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2021 Huawei Technologies Co., Ltd
+ * Copyright 2019-2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -36,6 +36,7 @@ std::map<std::string, MsBackendPolicy> kPolicyMap = {{"ge", kMsBackendGePrior},
                                                      {"ms", kMsBackendMsPrior},
                                                      {"ge_only", kMsBackendGeOnly},
                                                      {"vm_prior", kMsBackendVmPrior}};
+constexpr auto kDeviceTargetSize2 = 2;
 }  // namespace
 std::atomic<bool> thread_1_must_end(false);
 
@@ -232,7 +233,7 @@ std::map<std::string, std::string> &MsContext::PluginPathMap() {
 }
 
 void MsContext::RegisterInitFunc(const std::string &name, MsContext::InitDeviceTargetAndPolicy func) {
-  InitFuncMap().emplace(name, func);
+  (void)InitFuncMap().emplace(name, func);
   if (GetInstance() != nullptr) {
     GetInstance()->SetDefaultDeviceTarget();
   }
@@ -255,7 +256,7 @@ void MsContext::RegisterInitFunc(const std::string &name, MsContext::InitDeviceT
   }
   plugin_path = std::string(sz_path);
 #endif
-  PluginPathMap().emplace(name, plugin_path);
+  (void)PluginPathMap().emplace(name, plugin_path);
 }
 
 void MsContext::ResisterLoadPluginErrorFunc(MsContext::LoadPluginError func) { load_plugin_error_ = func; }
@@ -277,7 +278,7 @@ void MsContext::SetDefaultDeviceTarget() {
   if (InitFuncMap().size() == 1) {
     // when only cpu in map
     cpu_iter->second(inst_context_.get());
-  } else if (InitFuncMap().size() == 2) {
+  } else if (InitFuncMap().size() == kDeviceTargetSize2) {
     // when cpu and another in map
     for (auto [name, func] : InitFuncMap()) {
       if (name != kCPUDevice) {
@@ -364,7 +365,7 @@ void MsContext::CheckEnv(const std::string &device) {
   check_env_(device, "");
 }
 
-std::string MsContext::GetSaveGraphsPath() {
+std::string MsContext::GetSaveGraphsPath() const {
   std::string path = common::GetEnv("MS_DEV_SAVE_GRAPHS_PATH");
   if (!path.empty()) {
     return path;
@@ -373,7 +374,7 @@ std::string MsContext::GetSaveGraphsPath() {
   }
 }
 
-bool MsContext::CanDump(const int &level) {
+bool MsContext::CanDump(const int &level) const {
   int save_graphs = MsContext::GetInstance()->get_param<int>(MS_CTX_SAVE_GRAPHS_FLAG);
   std::string save_env = common::GetEnv("MS_DEV_SAVE_GRAPHS");
   if (save_env.size() == 1) {

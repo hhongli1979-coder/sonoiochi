@@ -41,8 +41,6 @@ constexpr size_t kNopNodeRealInputIndex = 1;
 const PrimitiveSet expand_prims = {prim::kPrimMakeTuple};
 const std::set<std::string> kNodeTupleOutSet = {prim::kMakeTuple, prim::kGetNext};
 
-enum class ShapeType { kMaxShape, kMinShape };
-
 void GetRealOutputRecursively(const AnfNodePtr &node, size_t output_index, std::vector<KernelWithIndex> *inputs) {
   MS_EXCEPTION_IF_NULL(node);
   if (node->isa<ValueNode>() || node->isa<Parameter>()) {
@@ -252,6 +250,10 @@ KernelWithIndex AnfAlgo::VisitKernelWithReturnType(const AnfNodePtr &anf_node, s
   MS_EXCEPTION_IF_NULL(cnode);
   // TupleGetItem and SparseGetAttr needs to find real input
   if (CheckPrimitiveType(cnode, prim::kPrimTupleGetItem)) {
+    if (cnode->HasAttr(kAttrReplaceRealKernelInBackend)) {
+      MS_LOG(INFO) << "cnode:" << cnode->DebugString() << " has replace flag";
+      return KernelWithIndex(anf_node, index);
+    }
     abstract::AbstractBasePtr abs = nullptr;
     auto item_with_index_tmp = VisitKernelWithReturnType(
       GetTupleGetItemRealInput(cnode), GetTupleGetItemOutIndex(cnode), skip_nop_node, return_types, &abs);
@@ -607,10 +609,10 @@ std::vector<KernelWithIndex> AnfAlgo::GetRealPrevNodesOutput(const AnfNodePtr &a
     auto maketuple_input_num = GetInputTensorNum(input_node);
     for (size_t i = 0; i < maketuple_input_num; ++i) {
       auto inputs_i = GetRealPrevNodesOutput(input_node, i, skip_nop_node);
-      res.insert(res.end(), inputs_i.begin(), inputs_i.end());
+      (void)res.insert(res.end(), inputs_i.begin(), inputs_i.end());
     }
   } else {
-    res.emplace_back(GetPrevNodeOutput(cnode, input_idx, skip_nop_node));
+    (void)res.emplace_back(GetPrevNodeOutput(cnode, input_idx, skip_nop_node));
   }
   return res;
 }
@@ -684,8 +686,8 @@ ShapeVector AnfAlgo::GetOutputInferShape(const AnfNodePtr &node, const abstract:
                    << " is a TupleShape:" << base_shape->ToString();
       return ShapeVector();
     } else if (b_shp->isa<abstract::DynamicSequenceShape>()) {
-      const auto &base_shape = GetDynamicSequenceShape(node, output_idx);
-      return GetOutputInferShape(node, base_shape, 0);
+      const auto &base_seq_shape = GetDynamicSequenceShape(node, output_idx);
+      return GetOutputInferShape(node, base_seq_shape, 0);
     } else {
       MS_LOG(EXCEPTION) << "The output type of ApplyKernel index:" << output_idx
                         << " should be a NoShape , ArrayShape or a TupleShape, but it is " << base_shape->ToString()
@@ -695,8 +697,8 @@ ShapeVector AnfAlgo::GetOutputInferShape(const AnfNodePtr &node, const abstract:
   } else if (base_shape->isa<abstract::NoShape>()) {
     return ShapeVector();
   } else if (base_shape->isa<abstract::DynamicSequenceShape>()) {
-    const auto &base_shape = GetDynamicSequenceShape(node, output_idx);
-    return GetOutputInferShape(node, base_shape, 0);
+    const auto &base_seq_shape = GetDynamicSequenceShape(node, output_idx);
+    return GetOutputInferShape(node, base_seq_shape, 0);
   }
   MS_LOG(EXCEPTION) << "The output type of ApplyKernel should be a NoShape , ArrayShape or a TupleShape, but it is "
                     << base_shape->ToString() << " node : " << node->DebugString() << trace::DumpSourceLines(node);
@@ -886,12 +888,15 @@ void AnfAlgo::SetScalarTupleOutputInferType(const std::vector<TypeId> &types, co
     const auto &sequence_abs = node->abstract()->cast<abstract::AbstractSequencePtr>();
     MS_EXCEPTION_IF_NULL(sequence_abs);
     MS_LOG(DEBUG) << "Check abs:" << sequence_abs->ToString();
-    if (sequence_abs->dynamic_len_element_abs() != nullptr &&
-        sequence_abs->dynamic_len_element_abs()->isa<AbstractTensor>()) {
+    // Fetch element type by dynamic len element abs in dynamic sequence and fetch element type by first element in
+    // static tuple.
+    if ((sequence_abs->dynamic_len_element_abs() != nullptr &&
+         sequence_abs->dynamic_len_element_abs()->isa<AbstractTensor>()) ||
+        ((!sequence_abs->dynamic_len()) && sequence_abs->size() > 0 && sequence_abs->elements()[0] != nullptr &&
+         sequence_abs->elements()[0]->isa<AbstractTensor>())) {
       if (shapes.empty()) {
         MS_LOG(EXCEPTION) << "Invalid shape for node:" << node->fullname_with_scope();
       }
-      MS_LOG(DEBUG) << "Check dynmiac len element abs:" << sequence_abs->dynamic_len_element_abs()->ToString();
       for (size_t i = 0; i < types.size(); ++i) {
         ShapeVector shape = shapes[0];
         auto abstract = std::make_shared<abstract::AbstractTensor>(TypeIdToType(types[i]), shape);

@@ -1,6 +1,6 @@
 # This is the Python adaptation and derivative work of Myia (https://github.com/mila-iqia/myia/).
 #
-# Copyright 2020-2022 Huawei Technologies Co., Ltd
+# Copyright 2020-2023 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -387,7 +387,17 @@ def minimum(x, y):
     return F.minimum(x, y)
 
 
-def tile(x, multiples):
+def multinomial(input, num_samples, replacement=True, seed=None):
+    r"""
+    Returns a tensor sampled from the multinomial probability distribution located in the corresponding
+    row of the input tensor.
+
+    Refer to :func:`mindspore.ops.multinomial` for more detail.
+    """
+    return F.multinomial(input, num_samples, replacement, seed)
+
+
+def tile(x, reps):
     r"""
     Replicates an input tensor with given multiples times.
 
@@ -1007,8 +1017,8 @@ def copy(x):
     return x
 
 
-def max(x, axis=None, keepdims=False, initial=None,  # pylint: disable=redefined-builtin
-        where=True):  # pylint: disable=redefined-outer-name
+def max(input, axis=None, keepdims=False, *, initial=None,  # pylint: disable=redefined-builtin
+        where=True, return_indices=False):  # pylint: disable=redefined-outer-name
     """
     Returns the maximum of a tensor or maximum along an axis.
 
@@ -1022,6 +1032,8 @@ def max(x, axis=None, keepdims=False, initial=None,  # pylint: disable=redefined
             If this is set to True, the axes which are reduced are left in the
             result as dimensions with size one. With this option, the result will
             broadcast correctly against the input array.
+
+    Keyword Args:
         initial (scalar, optional):
             The minimum value of an output element. Must be present to allow
             computation on empty slice.
@@ -1029,6 +1041,8 @@ def max(x, axis=None, keepdims=False, initial=None,  # pylint: disable=redefined
             A boolean array which is broadcasted to match the dimensions of array,
             and selects elements to include in the reduction. If non-default value
             is passed, initial must also be provided.
+        return_indices (bool, optional): Whether to return the index of the minimum value. Default: False.
+                If `axis` is a list or tuple of ints, it must be False.
 
     Returns:
         Tensor or scalar, maximum of input tensor. If `axis` is None, the result is a scalar
@@ -1049,12 +1063,17 @@ def max(x, axis=None, keepdims=False, initial=None,  # pylint: disable=redefined
         >>> print(output)
         3.0
     """
-    return compile_utils.reduce_(x, P.ReduceMax(keepdims), cmp_fn=F.maximum,
-                                 axis=axis, keepdims=keepdims, initial=initial, where=where)
+    if isinstance(axis, (list, tuple)):
+        return compile_utils.reduce_(input, P.ReduceMax(keepdims), cmp_fn=F.maximum,
+                                     axis=axis, keepdims=keepdims, initial=initial, where=where)
+    values, indices = F.max(input, axis, keepdims, initial=initial, where=where)
+    if not return_indices:
+        return values
+    return values, indices
 
 
-def min(x, axis=None, keepdims=False, initial=None,  # pylint: disable=redefined-builtin
-        where=True):  # pylint: disable=redefined-outer-name
+def min(input, axis=None, keepdims=False, *, initial=None,  # pylint: disable=redefined-builtin
+        where=True, return_indices=False):  # pylint: disable=redefined-outer-name
     """
     Returns the minimum of a tensor or minimum along an axis.
 
@@ -1068,6 +1087,8 @@ def min(x, axis=None, keepdims=False, initial=None,  # pylint: disable=redefined
             If this is set to True, the axes which are reduced are left in the
             result as dimensions with size one. With this option, the result will
             broadcast correctly against the input array.
+
+    Keyword Args:
         initial (scalar, optional):
             The maximum value of an output element. Must be present to allow
             computation on empty slice.
@@ -1075,6 +1096,8 @@ def min(x, axis=None, keepdims=False, initial=None,  # pylint: disable=redefined
             A boolean array which is broadcasted to match the dimensions of array,
             and selects elements to include in the reduction. If non-default value
             is passed, initial must also be provided.
+        return_indices (bool, optional): Whether to return the index of the minimum value. Default: False.
+                If `axis` is a list or tuple of ints, it must be False.
 
     Returns:
         Tensor or scalar, minimum of `a`. If axis is None, the result is a scalar
@@ -1095,8 +1118,13 @@ def min(x, axis=None, keepdims=False, initial=None,  # pylint: disable=redefined
         >>> print(output)
         0.0
     """
-    return compile_utils.reduce_(x, P.ReduceMin(keepdims), cmp_fn=F.minimum,
-                                 axis=axis, keepdims=keepdims, initial=initial, where=where)
+    if isinstance(axis, (list, tuple)):
+        return compile_utils.reduce_(input, P.ReduceMin(keepdims), cmp_fn=F.minimum,
+                                     axis=axis, keepdims=keepdims, initial=initial, where=where)
+    values, indices = F.min(input, axis, keepdims, initial=initial, where=where)
+    if not return_indices:
+        return values
+    return values, indices
 
 
 def pow(x, y):  # pylint: disable=redefined-builtin
@@ -2404,14 +2432,14 @@ def exist_tensor(data):
     return False
 
 
-def check_sequence_all_variable_scalar(x, str):
+def check_sequence_all_variable_scalar(x, str_info):
     """Check whether x can be used in SequenceMax and SequenceMin"""
     if F.is_sequence_shape_unknown(x):
         if F.is_dynamic_sequence_element_unknown(x):
-            const_utils.raise_value_error(str + "() arg is an empty sequence.")
+            const_utils.raise_value_error(str_info + "() arg is an empty sequence.")
         if not isinstance(x[0], (int, float)):
             const_utils.raise_value_error(
-                "When the input to " + str + "() is dynamic length sequence, only support scalar type input")
+                "When the input to " + str_info + "() is dynamic length sequence, only support scalar type input")
         return True
     contain_variable_scalar = False
     for i in x:
@@ -2449,6 +2477,9 @@ def ms_max_one_element(x):
         if exist_tensor(x):
             const_utils.raise_type_error(
                 "max() cannot support tensor in list or tuple nested now.")
+    if not F.isconstant(x):
+        const_utils.raise_type_error("The input of max() is not tensor, constant, list or tuple, "
+                                     "it is not supported currently.")
     return max_(x)
 
 
@@ -2472,6 +2503,10 @@ def ms_max(*data):
         if exist_tensor(data):
             const_utils.raise_value_error(
                 "The truth value of an array with more than one element is ambiguous.")
+    for input_data in data:
+        if not F.isconstant(input_data):
+            const_utils.raise_type_error("The input of max() is not tensor, constant, list or tuple, "
+                                         "it is not supported currently.")
     return max_(*data)
 
 
@@ -2529,6 +2564,9 @@ def ms_min_one_element(x):
         if exist_tensor(x):
             const_utils.raise_type_error(
                 "min() cannot support tensor in list or tuple nested now.")
+    if not F.isconstant(x):
+        const_utils.raise_type_error("The input of min() is not tensor, constant, list or tuple, "
+                                     "it is not supported currently.")
     return min_(x)
 
 
@@ -2552,6 +2590,10 @@ def ms_min(*data):
         if exist_tensor(data):
             const_utils.raise_value_error(
                 "The truth value of an array with more than one element is ambiguous.")
+    for input_data in data:
+        if not F.isconstant(input_data):
+            const_utils.raise_type_error("The input of min() is not tensor, constant, list or tuple, "
+                                         "it is not supported currently.")
     return min_(*data)
 
 
@@ -3341,11 +3383,11 @@ def true_divide(divident, divisor):
 
 
 # pylint: disable=redefined-outer-name
-def triu(x, diagonal=0):
+def triu(input, diagonal=0):
     r"""
     Returns the triangular matrix based on the diagonal.
     """
-    return F.Triu(diagonal)(x)
+    return F.triu(input, diagonal)
 
 
 #############
@@ -3409,7 +3451,7 @@ def list_append(self_, list_item):
 
 def list_insert(self_, index, obj):
     """Insert into list"""
-    if F.is_sequence_shape_unknown(self_):
+    if F.is_sequence_shape_unknown(self_) or not F.isconstant(index) or not F.isconstant(obj):
         return ListInsert()(self_, index, obj)
     return _insert(self_, index, obj)
 

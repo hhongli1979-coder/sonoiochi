@@ -441,6 +441,7 @@ constexpr auto kInplaceSubOpName = "InplaceSub";
 constexpr auto kInplaceSubDOpName = "InplaceSubD";
 constexpr auto kInplaceUpdateOpName = "InplaceUpdate";
 constexpr auto kInplaceUpdateDOpName = "InplaceUpdateD";
+constexpr auto kInplaceUpdateV2OpName = "InplaceUpdateV2";
 constexpr auto kInstanceNorm = "InstanceNorm";
 constexpr auto kInstanceNormGradOpName = "InstanceNormGrad";
 constexpr auto kInstanceNormV2OpName = "InstanceNormV2";
@@ -867,6 +868,7 @@ constexpr auto kSoftsignOpName = "Softsign";
 constexpr auto kScalarToTensorOpName = "ScalarToTensor";
 constexpr auto kTupleToTensorOpName = "TupleToTensor";
 constexpr auto kListToTensorOpName = "ListToTensor";
+constexpr auto kScalarCastOpName = "ScalarCast";
 
 // Communication world group
 constexpr auto kNcclWorldGroup = "nccl_world_group";
@@ -1155,6 +1157,7 @@ constexpr auto kAttrNeedInline = "need_inline";
 constexpr auto kAttrOriFusionName = "ori_fusion_name";
 constexpr auto kAttrDynamicLenName = "is_dynamic_len";
 constexpr auto kAttrForFormatChange = "for_format_change";
+constexpr auto kAttrReplaceRealKernelInBackend = "replace_real_kernel_in_backend";
 
 // FuncGraph Flags
 constexpr auto kFlagIsPynativeBpropGraph = "is_pynative_bprop_graph";

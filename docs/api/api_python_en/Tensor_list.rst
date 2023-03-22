@@ -148,6 +148,7 @@
     mindspore.Tensor.i0
     mindspore.Tensor.igamma
     mindspore.Tensor.igammac
+    mindspore.Tensor.imag
     mindspore.Tensor.index_add
     mindspore.Tensor.index_fill
     mindspore.Tensor.index_select
@@ -197,7 +198,6 @@
     mindspore.Tensor.masked_fill
     mindspore.Tensor.masked_select
     mindspore.Tensor.matmul
-    mindspore.Tensor.matrix_power
     mindspore.Tensor.max
     mindspore.Tensor.maximum
     mindspore.Tensor.mean
@@ -211,6 +211,7 @@
     mindspore.Tensor.msort
     mindspore.Tensor.mT
     mindspore.Tensor.mul
+    mindspore.Tensor.multinomial
     mindspore.Tensor.multiply
     mindspore.Tensor.mvlgamma
     mindspore.Tensor.nan_to_num

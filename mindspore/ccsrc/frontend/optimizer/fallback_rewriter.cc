@@ -55,6 +55,11 @@ using mindspore::abstract::AbstractSequence;
 using mindspore::abstract::AbstractSequencePtr;
 using mindspore::abstract::AbstractTuple;
 using mindspore::abstract::AbstractTuplePtr;
+using ClassTypePtr = std::shared_ptr<parse::ClassType>;
+
+constexpr auto kInternalDictSelfStr = "__internal_dict_self__";
+constexpr auto kInternalDictKeyStr = "__internal_dict_key__";
+constexpr auto kInternalDictValueStr = "__internal_dict_value__";
 
 namespace {
 static constexpr size_t kMaxSeqRecursiveDepth = 6;
@@ -516,6 +521,22 @@ class BeforeOptARewriter : public BaseRewriter {
     return (this->*(iter->second))(cnode);
   }
 
+  static void CheckValueSequenceNesting(const ValuePtr &value, size_t depth) {
+    MS_EXCEPTION_IF_NULL(value);
+    if (depth > kMaxSeqRecursiveDepth) {
+      MS_LOG(EXCEPTION) << "List, tuple and dict nesting is not allowed more than " << kMaxSeqRecursiveDepth
+                        << " levels.";
+    }
+
+    if (value->isa<ValueSequence>()) {
+      auto value_seq = value->cast<ValueSequencePtr>();
+      for (auto element : value_seq->value()) {
+        CheckValueSequenceNesting(element, depth + 1);
+      }
+    }
+    return;
+  }
+
   AnfNodePtr ConvertValueNode(const ValueNodePtr &value_node, const ValuePtr &value) override {
     // Convert Dictionary value node.
     if (value->isa<ValueDictionary>()) {
@@ -524,6 +545,7 @@ class BeforeOptARewriter : public BaseRewriter {
         return DictToTuple(value->cast<ValueDictionaryPtr>());
       }
     }
+    CheckValueSequenceNesting(value, 0);
     return nullptr;
   }
 
@@ -538,7 +560,8 @@ class BeforeOptARewriter : public BaseRewriter {
   // AbstractDictionary --> AbstractSequence.
   static AbstractSequencePtr ConvertToAbstractSequence(const AbstractBasePtr &abs, size_t depth) {
     if (depth > kMaxSeqRecursiveDepth) {
-      MS_LOG(EXCEPTION) << "List or Dict nesting is not allowed more than " << kMaxSeqRecursiveDepth << " levels.";
+      MS_LOG(EXCEPTION) << "List, tuple and dict nesting is not allowed more than " << kMaxSeqRecursiveDepth
+                        << " levels.";
     }
     auto abs_seq = abs->cast<AbstractSequencePtr>();
     if (abs_seq != nullptr) {
@@ -705,16 +728,14 @@ class AfterOptARewriter : public BaseRewriter {
     MS_EXCEPTION_IF_NULL(func_graph);
 
     // Script
-    constexpr auto internal_dict_self_str = "__internal_dict_self__";
-    constexpr auto internal_dict_key_str = "__internal_dict_key__";
     std::stringstream script_buffer;
-    script_buffer << internal_dict_self_str << "[" << internal_dict_key_str << "]";
+    script_buffer << kInternalDictSelfStr << "[" << kInternalDictKeyStr << "]";
     const std::string &script = script_buffer.str();
     const auto script_str = std::make_shared<StringImm>(script);
 
     // Pack local parameters keys.
-    const auto script_dict_self_name = std::make_shared<StringImm>(internal_dict_self_str);
-    const auto script_dict_key_name = std::make_shared<StringImm>(internal_dict_key_str);
+    const auto script_dict_self_name = std::make_shared<StringImm>(kInternalDictSelfStr);
+    const auto script_dict_key_name = std::make_shared<StringImm>(kInternalDictKeyStr);
     std::vector<AnfNodePtr> key_value_names_list{NewValueNode(prim::kPrimMakeTuple)};
     (void)key_value_names_list.emplace_back(NewValueNode(script_dict_self_name));
     (void)key_value_names_list.emplace_back(NewValueNode(script_dict_key_name));
@@ -771,19 +792,16 @@ class AfterOptARewriter : public BaseRewriter {
     MS_EXCEPTION_IF_NULL(func_graph);
 
     // Script
-    constexpr auto internal_dict_self_str = "__internal_dict_self__";
-    constexpr auto internal_dict_key_str = "__internal_dict_key__";
-    constexpr auto internal_dict_value_str = "__internal_dict_value__";
     std::stringstream script_buffer;
-    script_buffer << "__import__('mindspore').common._utils.dict_setitem(" << internal_dict_self_str << ", "
-                  << internal_dict_key_str << ", " << internal_dict_value_str << ")";
+    script_buffer << "__import__('mindspore').common._utils.dict_setitem(" << kInternalDictSelfStr << ", "
+                  << kInternalDictKeyStr << ", " << kInternalDictValueStr << ")";
     const std::string &script = script_buffer.str();
     const auto script_str = std::make_shared<StringImm>(script);
 
     // Pack local parameters keys.
-    const auto script_dict_self_name = std::make_shared<StringImm>(internal_dict_self_str);
-    const auto script_dict_key_name = std::make_shared<StringImm>(internal_dict_key_str);
-    const auto script_dict_value_name = std::make_shared<StringImm>(internal_dict_value_str);
+    const auto script_dict_self_name = std::make_shared<StringImm>(kInternalDictSelfStr);
+    const auto script_dict_key_name = std::make_shared<StringImm>(kInternalDictKeyStr);
+    const auto script_dict_value_name = std::make_shared<StringImm>(kInternalDictValueStr);
     std::vector<AnfNodePtr> key_value_names_list{NewValueNode(prim::kPrimMakeTuple)};
     (void)key_value_names_list.emplace_back(NewValueNode(script_dict_self_name));
     (void)key_value_names_list.emplace_back(NewValueNode(script_dict_key_name));
@@ -1006,9 +1024,48 @@ class AfterOptARewriter : public BaseRewriter {
     }
   }
 
+  // Convert ValueNode<ClassType> to PyExecute("type", ("None"), ("None")).
+  AnfNodePtr ClassTypeConvertPyExecute(const FuncGraphPtr &func_graph) {
+    MS_EXCEPTION_IF_NULL(func_graph);
+    auto str_type = std::make_shared<StringImm>("type");
+    auto str_value = std::make_shared<StringImm>("None");
+    auto script_node = NewValueNode(str_type);
+
+    std::vector<ValuePtr> type_value{str_value};
+    const auto type_tuple = std::make_shared<ValueTuple>(type_value);
+    auto type_tuple_node = NewValueNode(type_tuple);
+
+    AnfNodePtr type_execute_node =
+      func_graph->NewCNodeInOrder({NewValueNode(prim::kPrimPyExecute), script_node, type_tuple_node, type_tuple_node});
+    MS_LOG(DEBUG) << "type_execute_node:" << type_execute_node->DebugString();
+
+    return type_execute_node;
+  }
+
+  void CheckCNodeInputsHasClassType(const CNodePtr &cnode) {
+    MS_EXCEPTION_IF_NULL(cnode);
+    const auto support_fallback_runtime = (common::GetEnv("MS_DEV_ENABLE_FALLBACK_RUNTIME") != "0");
+    if (!support_fallback_runtime) {
+      return;
+    }
+    const auto &inputs = cnode->inputs();
+    const auto &cur_func = cnode->func_graph();
+    MS_EXCEPTION_IF_NULL(cur_func);
+    for (auto &input : inputs) {
+      auto class_type = GetValueNode<ClassTypePtr>(input);
+      if (class_type == nullptr) {
+        continue;
+      }
+      auto type_py_execute = ClassTypeConvertPyExecute(cur_func);
+      manager_->Replace(input, type_py_execute);
+      set_need_renormalized(true);
+    }
+  }
+
   AnfNodePtr ConvertPrimitiveCNode(const CNodePtr &cnode, const PrimitivePtr &prim) override {
     // Process None in CNode with JIT Fallback: convert ValueNode<None> to PyExecute("None", (), ()).
     CheckCNodeInputsHasNone(cnode);
+    CheckCNodeInputsHasClassType(cnode);
     // Find cnode converter by primitive.
     auto iter = converters_.find(prim);
     if (iter == converters_.end()) {
@@ -1136,7 +1193,45 @@ class AfterOptARewriter : public BaseRewriter {
   // AbstractRowTensor --> AbstractTuple.
   static AbstractBasePtr ConvertToAbstractTuple(const AbstractBasePtr &abs, size_t depth) {
     if (depth > kMaxSeqRecursiveDepth) {
-      MS_LOG(EXCEPTION) << "List or Dict nesting is not allowed more than " << kMaxSeqRecursiveDepth << " levels.";
+      MS_LOG(EXCEPTION) << "List, tuple and dict nesting is not allowed more than " << kMaxSeqRecursiveDepth
+                        << " levels.";
+    }
+    // Convert RowTensor in AbstractSequence to AbstractTuple.
+    auto abs_seq = abs->cast<AbstractSequencePtr>();
+    if (abs_seq != nullptr) {
+      // Dynamic length sequence do not convert.
+      if (abs_seq->dynamic_len()) {
+        return nullptr;
+      }
+      const auto &seq_elements = abs_seq->elements();
+      // First we check if elements should be converted,
+      // changed_elements maps old element to new element.
+      mindspore::HashMap<AbstractBasePtr, AbstractBasePtr> changed_elements;
+      for (const auto &element : seq_elements) {
+        auto new_element = ConvertToAbstractTuple(element, depth + 1);
+        if (new_element != nullptr) {
+          (void)changed_elements.emplace(element, new_element);
+        }
+      }
+      if (changed_elements.empty()) {
+        // If no RowTensor in sequence is changed, do not convert.
+        return nullptr;
+      }
+      // Make new abstract sequence.
+      std::vector<AbstractBasePtr> elements;
+      elements.reserve(seq_elements.size());
+      for (const auto &element : seq_elements) {
+        auto iter = changed_elements.find(element);
+        if (iter != changed_elements.end()) {
+          (void)elements.emplace_back(iter->second);
+        } else {
+          (void)elements.emplace_back(element);
+        }
+      }
+      if (abs_seq->isa<AbstractList>()) {
+        return std::make_shared<AbstractList>(std::move(elements));
+      }
+      return std::make_shared<AbstractTuple>(std::move(elements));
     }
     // AbstractRowTensor --> AbstractTuple.
     auto abs_row_tensor = abs->cast<std::shared_ptr<AbstractRowTensor>>();

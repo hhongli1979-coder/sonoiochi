@@ -18,6 +18,7 @@ from __future__ import absolute_import
 
 import builtins
 import operator
+import numbers
 import numpy as np
 
 import mindspore as ms
@@ -103,6 +104,8 @@ tensor_select_ = P.Select()
 index_fill_ = IndexFill()
 unsorted_segment_sum_ = P.UnsortedSegmentSum()
 population_count_ = P.PopulationCount()
+reduce_max = P.ReduceMax()
+reduce_min = P.ReduceMin()
 
 
 @_primexpr
@@ -303,7 +306,8 @@ def eye(n, m=None, dtype=None):
         m (int): The number of columns of returned tensor. Constant value only.
             Default: if None, the number of columns is as the same as n.
         dtype (mindspore.dtype): MindSpore's dtype, the data type of the returned tensor.
-            The data type can be Number. Default: if None, the data type of the returned tensor is mindspore.float32.
+            The data type can be bool or Number.
+            Default: None, the data type of the returned tensor is mindspore.float32.
 
     Returns:
         Tensor, a tensor with ones on the diagonal and the rest of elements are zero. The shape of `output` depends on
@@ -432,7 +436,7 @@ def where(condition, x, y):
 
     Examples:
         >>> a = Tensor(np.arange(4).reshape((2, 2)), mstype.float32)
-        >>> b = Tensor(np.ones((2, 2)), mstype.float16)
+        >>> b = Tensor(np.ones((2, 2)), mstype.float32)
         >>> condition = a < 3
         >>> output = ops.where(condition, a, b)
         >>> print(output)
@@ -550,7 +554,7 @@ def matrix_band_part(x, lower, upper):
         ValueError: If the shape of `upper` is not equal to 0D.
 
     Supported Platforms:
-        ``GPU`` ``CPU``
+
 
     Examples:
         >>> x = Tensor(np.ones([2, 4, 4]).astype(np.float32))
@@ -1033,11 +1037,11 @@ def tile(input_x, multiples):
         the dimension of `input_x` is `input_x.dim`, and the shape of `input_x` is :math:`(x_1, x_2, ..., x_S)`.
 
         - If `input_x.dim = d`, then the shape of their corresponding positions can be multiplied, and
-          the shape of Outputs is :math:`(x_1*y_1, x_2*y_2, ..., x_S*y_R)`.
+          the shape of Outputs is :math:`(x_1*y_1, x_2*y_2, ..., x_S*y_S)`.
         - If `input_x.dim < d`, fill in multiple 1 in the length of the shape of `input_x` until their
           lengths are consistent. Such as set the shape of `input_x` as :math:`(1, ..., x_1, x_2, ..., x_S)`,
           then the shape of their corresponding positions can be multiplied, and the shape of Outputs is
-          :math:`(1*y_1, ..., x_S*y_R)`.
+          :math:`(1*y_1, ..., x_S*y_S)`.
 
     Raises:
         TypeError: If `multiples` is not a tuple or its elements are not all int.
@@ -2264,8 +2268,8 @@ def transpose(input_x, input_perm):
     To convert a 1-D array into a 2D column vector please refer the class: mindspore.ops.ExpandDims.
     For a 2-D array, this is a standard matrix transpose. For an n-D array, if axes are given,
     their order indicates how the axes are permuted (see Examples).
-    If axes are not provided and a.shape = (i[0], i[1], ... i[n-2], i[n-1]),
-    then a.transpose().shape = (i[n-1], i[n-2], ... i[1], i[0]).
+    If axes are not provided and a.shape is :math:`(i[0], i[1], ... i[n-2], i[n-1])`,
+    then a.transpose().shape is :math:`(i[n-1], i[n-2], ... i[1], i[0])`.
 
     Note:
         On GPU and CPU, if the value of `input_perm` is negative, its actual value is `input_perm[i] + rank(input_x)`.
@@ -4206,8 +4210,8 @@ def meshgrid(*inputs, indexing='xy'):
             The length of inputs should be greater than 1. The data type is Number.
 
     Keyword Args:
-        indexing ('xy', 'ij', optional): Cartesian ('xy', default) or
-            matrix ('ij') indexing of output. In the 2-D case with
+        indexing (str, optional): Cartesian ('xy', default) or
+            matrix ('ij') indexing of output. Valid options: xy' or 'ij'. In the 2-D case with
             inputs of length `M` and `N`, the outputs are of shape `(N, M)`
             for 'xy' indexing and `(M, N)` for 'ij' indexing. In the 3-D
             case with inputs of length `M`, `N` and `P`, outputs are of shape
@@ -4276,14 +4280,14 @@ def meshgrid(*inputs, indexing='xy'):
     return meshgrid_op(inputs)
 
 
-def affine_grid(theta, output_size, align_corners=False):
+def affine_grid(theta, size, align_corners=False):
     r"""
     Returns a 2D or 3D flow field (sampling grid) based on `theta`, a batch of affine matrices.
 
     Args:
         theta (Tensor): The input tensor of flow field whose dtype is float16, float32.
             Input batch of affine matrices with shape [N, 2, 3] for 2D grid or [N, 3, 4] for 3D grid.
-        output_size (tuple[int]): The target output image size.
+        size (tuple[int]): The target output image size.
             The value of target output with format [N, C, H, W] for 2D grid or [N, C, D, H, W] for 3D grid.
         align_corners (bool, optional): Geometrically, each pixel of input is viewed as a squqre instead of dot.
             If ``True``, consider extremum -1 and 1 referring to the centers of the pixels rather than pixel corners.
@@ -4294,12 +4298,12 @@ def affine_grid(theta, output_size, align_corners=False):
         or [N, D, H, W, 3] for 3D grid.
 
     Raises:
-        TypeError: If `theta` is not a Tensor or `output_size` is not a tuple.
+        TypeError: If `theta` is not a Tensor or `size` is not a tuple.
         ValueError: If the shape of `theta` is not [N, 2, 3] or [N, 3, 4].
-        ValueError: If the size of `output_size` is not 4 or 5.
-        ValueError: If the shape of `theta` is [N, 2, 3], the size of `output_size` is not 4;
-                    If the shape of `theta` is [N, 3, 4], the size of `output_size` is not 5.
-        ValueError: If the output_size[0] is not equal to the shape[0] of theta.
+        ValueError: If the size of `size` is not 4 or 5.
+        ValueError: If the shape of `theta` is [N, 2, 3], the size of `size` is not 4;
+                    If the shape of `theta` is [N, 3, 4], the size of `size` is not 5.
+        ValueError: If the size[0] is not equal to the shape[0] of theta.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -4320,7 +4324,7 @@ def affine_grid(theta, output_size, align_corners=False):
         [ 0.78333336  0.06666666]]]]
     """
     affine_grid_op = AffineGrid(align_corners)
-    return affine_grid_op(theta, output_size)
+    return affine_grid_op(theta, size)
 
 
 def broadcast_to(input, shape): # pylint: disable=redefined-outer-name
@@ -5275,6 +5279,62 @@ def tril(input, diagonal=0): # pylint: disable=redefined-outer-name
     return tril_(input)
 
 
+def triu(input, diagonal=0): # pylint: disable=redefined-outer-name
+    r"""
+    Returns the upper triangle part of 'input' (elements that contain the diagonal and below),
+    and set the other elements to zeros.
+
+    Args:
+        input (Tensor): The input tensor with shape :math:`(N,∗)` where ∗ means any number of additional dimensions.
+        diagonal (int, optional): An optional attribute indicates the diagonal to consider, default: 0,
+            indicating the main diagonal.
+
+    Returns:
+        Tensor, a tensor has the same shape and data type as input.
+
+    Raises:
+        TypeError: If `diagonal` is not an int.
+        TypeError: If `input` is not a Tensor.
+        ValueError: If length of shape of `input` is less than 1.
+
+    Supported Platforms:
+        ``GPU`` ``CPU``
+
+    Examples:
+        >>> x = Tensor(np.array([[ 1,  2,  3,  4],
+        ...                      [ 5,  6,  7,  8],
+        ...                      [10, 11, 12, 13],
+        ...                      [14, 15, 16, 17]]))
+        >>> result = ops.triu(x)
+        >>> print(result)
+        [[ 1  2  3  4]
+         [ 0  6  7  8]
+         [ 0  0 12 13]
+         [ 0  0  0 17]]
+        >>> x = Tensor(np.array([[ 1,  2,  3,  4],
+        ...                      [ 5,  6,  7,  8],
+        ...                      [10, 11, 12, 13],
+        ...                      [14, 15, 16, 17]]))
+        >>> result = ops.triu(x, diagonal=1)
+        >>> print(result)
+        [[ 0  2  3  4]
+         [ 0  0  7  8]
+         [ 0  0  0 13]
+         [ 0  0  0  0]]
+        >>> x = Tensor(np.array([[ 1,  2,  3,  4],
+        ...                      [ 5,  6,  7,  8],
+        ...                      [10, 11, 12, 13],
+        ...                      [14, 15, 16, 17]]))
+        >>> result = ops.triu(x, diagonal=-1)
+        >>> print(result)
+        [[ 1  2  3  4]
+         [ 5  6  7  8]
+         [ 0 11 12 13]
+         [ 0  0 16 17]]
+    """
+    return _get_cache_prim(P.Triu)(diagonal)(input)
+
+
 @constexpr
 def _canonicalize_axis(axis, ndim):
     """
@@ -5552,7 +5612,22 @@ def dsplit(input, indices_or_sections):
     return tensor_split(input, indices_or_sections, 2)
 
 
-def max(x, axis=0, keep_dims=False):
+def _init_and_select_elem(input, initial, where, cmp_fn):    # pylint: disable=redefined-outer-name
+    """Initialize the input according to Initial, and select the element according to where."""
+    if initial is not None:
+        initial = ops.fill(input.dtype, input.shape, initial)
+        input = cmp_fn(input, initial)
+
+    if isinstance(where, Tensor):
+        if initial is None:
+            raise ValueError('initial value must be provided for where masks')
+        where = where.broadcast_to(input.shape)
+        initial = initial.broadcast_to(input.shape)
+        input = ops.select(where, input, initial)
+    return input
+
+
+def max(input, axis=None, keepdims=False, *, initial=None, where=None):    # pylint: disable=redefined-outer-name
     """
     Calculates the maximum value along with the given axis for the input tensor. It returns the maximum values and
     indices.
@@ -5562,47 +5637,63 @@ def max(x, axis=0, keep_dims=False):
 
     .. warning::
         - If there are multiple maximum values, the index of the first maximum value is used.
-        - The value range of "axis" is [-dims, dims - 1]. "dims" is the dimension length of "x".
+        - The value range of "axis" is [-dims, dims - 1]. "dims" is the dimension length of "input".
 
     Also see: :class:`mindspore.ops.ArgMaxWithValue`.
 
     Args:
-        x (Tensor): The input tensor, can be any dimension. Set the shape of input tensor as
-          :math:`(x_1, x_2, ..., x_N)`.
+        input (Tensor): The input tensor, can be any dimension. Set the shape of input tensor as
+          :math:`(input_1, input_2, ..., input_N)`.
         axis (int): The dimension to reduce. Default: 0.
-        keep_dims (bool): Whether to reduce dimension, if true, the output will keep same dimension with the input,
-                          the output will reduce dimension if false. Default: False.
+        keepdims (bool): Whether to reduce dimension, if true, the output will keep same dimension with the input,
+            the output will reduce dimension if false. Default: False.
+
+    Keyword Args:
+        initial (scalar, optional): The minimum value of an output element. Must be present to allow computation
+            on empty slice. Default: None.
+        where (bool Tensor, optional): A boolean tensor which is broadcasted to match the dimensions of array,
+            and selects elements to include in the reduction. If non-default value is passed,
+            initial must also be provided. Default: True.
 
     Returns:
         tuple (Tensor), tuple of 2 tensors, containing the corresponding index and the maximum value of the input
         tensor.
 
-        - index (Tensor) - The index for the maximum value of the input tensor, with dtype int32. If `keep_dims`
+        - values (Tensor) - The maximum value of input tensor, with the same shape as index, and same dtype as x.
+        - index (Tensor) - The index for the maximum value of the input tensor, with dtype int32. If `keepdims`
           is true, the shape of output tensors is :math:`(x_1, x_2, ..., x_{axis-1}, 1, x_{axis+1}, ..., x_N)`.
           Otherwise, the shape is :math:`(x_1, x_2, ..., x_{axis-1}, x_{axis+1}, ..., x_N)` .
-        - values (Tensor) - The maximum value of input tensor, with the same shape as index, and same dtype as x.
 
     Raises:
         TypeError: If `x` is not Tensor.
-        TypeError: If `keep_dims` is not a bool.
+        TypeError: If `keepdims` is not a bool.
         TypeError: If `axis` is not an int.
+        TypeError: If `initial` is not a number.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> x = Tensor(np.array([0.0, 0.4, 0.6, 0.7, 0.1]), mindspore.float32)
-        >>> index, output = ops.max(x)
-        >>> print(index, output)
-        3 0.7
-        >>> index, output = ops.max(x, keep_dims=True)
-        >>> print(index, output)
-        [3] [0.7]
+        >>> output = ops.max(x)
+        >>> print(output)
+        0.7
+        >>> output, index,  = ops.max(x, keepdims=True)
+        >>> print(output, index)
+        [0.7] [3]
     """
-    if not x.shape:
-        return (Tensor(0), x)
-    argmax_with_value_op = ArgMaxWithValue(axis, keep_dims)
-    return argmax_with_value_op(x)
+    if input.shape == ():
+        return (input, Tensor(0))
+    if axis is None:
+        return (reduce_max(input), Tensor(0))
+    if initial is not None and not isinstance(initial, numbers.Number):
+        raise TypeError(f"For 'max', 'initial' must be a scalar, but got {type(initial)}")
+    if axis is not None and not isinstance(axis, int):
+        raise TypeError(f"For 'max', 'axis' must be int, but got {type(axis)}")
+    input = _init_and_select_elem(input, initial, where, ops.maximum)
+    argmax_with_value_op = ArgMaxWithValue(axis, keepdims)
+    indices, values = argmax_with_value_op(input)
+    return values, indices
 
 
 def argmax(input, dim=None, keepdim=False):
@@ -5613,7 +5704,7 @@ def argmax(input, dim=None, keepdim=False):
         input (Tensor): Input tensor.
         dim (Union[int, None]): The dimension to reduce. If `dim` is None, the indices of the maximum
             value within the flattened input will be returned. Default: None.
-        keepdim (bool): Whether the output tensor retains the specified
+        keepdim (bool, optional): Whether the output tensor retains the specified
             dimension. Ignored if `dim` is None. Default: False.
 
     Returns:
@@ -5644,7 +5735,7 @@ def argmax(input, dim=None, keepdim=False):
     return out
 
 
-def min(x, axis=0, keep_dims=False):
+def min(input, axis=None, keepdims=False, *, initial=None, where=None):    # pylint: disable=redefined-outer-name
     """
     Calculates the minimum value along with the given axis for the input tensor. It returns the minimum values and
     indices.
@@ -5660,23 +5751,31 @@ def min(x, axis=0, keep_dims=False):
         x (Tensor) - The input tensor, can be any dimension. Set the shape of input tensor as
           :math:`(x_1, x_2, ..., x_N)` .Complex tensor is not supported.
         axis (int): The dimension to reduce. Default: 0.
-        keep_dims (bool): Whether to reduce dimension, if true the output will keep the same dimension as the input,
-                          the output will reduce dimension if false. Default: False.
+        keepdims (bool): Whether to reduce dimension, if true the output will keep the same dimension as the input,
+            the output will reduce dimension if false. Default: False.
+
+    Keyword Args:
+        initial (scalar, optional): The maximum value of an output element. Must be present to allow computation
+            on empty slice. Default: None.
+        where (bool Tensor, optional): A boolean tensor which is broadcasted to match the dimensions of array,
+            and selects elements to include in the reduction. If non-default value is passed,
+            initial must also be provided. Default: True.
 
     Returns:
         tuple (Tensor), tuple of 2 tensors, containing the corresponding index and the minimum value of the input
         tensor.
 
-        - **index** (Tensor) - The index for the minimum value of the input tensor, with dtype int32. If `keep_dims`
-          is true, the shape of output tensors is :math:`(x_1, x_2, ..., x_{axis-1}, 1, x_{axis+1}, ..., x_N)`.
-          Otherwise, the shape is :math:`(x_1, x_2, ..., x_{axis-1}, x_{axis+1}, ..., x_N)` .
         - **values** (Tensor) - The minimum value of input tensor, with the same
           shape as `index`, and same dtype as `x`.
+        - **index** (Tensor) - The index for the minimum value of the input tensor, with dtype int32. If `keepdims`
+          is true, the shape of output tensors is :math:`(x_1, x_2, ..., x_{axis-1}, 1, x_{axis+1}, ..., x_N)`.
+          Otherwise, the shape is :math:`(x_1, x_2, ..., x_{axis-1}, x_{axis+1}, ..., x_N)` .
 
     Raises:
         TypeError: If `x` is not Tensor.
-        TypeError: If `keep_dims` is not a bool.
+        TypeError: If `keepdims` is not a bool.
         TypeError: If `axis` is not an int.
+        TypeError: If `initial` is not a number.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -5685,15 +5784,23 @@ def min(x, axis=0, keep_dims=False):
         >>> x = Tensor(np.array([0.0, 0.4, 0.6, 0.7, 0.1]), mindspore.float32)
         >>> index, output = ops.min(x)
         >>> print(index, output)
-        0 0.0
-        >>> index, output = ops.min(x, keep_dims=True)
+        0.0
+        >>> index, output = ops.min(x, keepdims=True)
         >>> print(index, output)
-        [0] [0.0]
+        [0.0] [0]
     """
-    if not x.shape:
-        return (Tensor(0), x)
-    argmin_with_value_ = ArgMinWithValue(axis=axis, keep_dims=keep_dims)
-    return argmin_with_value_(x)
+    if input.shape == ():
+        return (input, Tensor(0))
+    if axis is None:
+        return (reduce_min(input), Tensor(0))
+    if initial is not None and not isinstance(initial, numbers.Number):
+        raise TypeError(f"For 'min', 'initial' must be a scalar, but got {type(initial)}")
+    if axis is not None and not isinstance(axis, int):
+        raise TypeError(f"For 'min', 'axis' must be int, but got {type(axis)}")
+    input = _init_and_select_elem(input, initial, where, ops.minimum)
+    argmin_with_value_ = ArgMinWithValue(axis=axis, keep_dims=keepdims)
+    indices, values = argmin_with_value_(input)
+    return values, indices
 
 
 def aminmax(input, *, axis=0, keepdims=False):
@@ -6928,6 +7035,7 @@ __all__ = [
     'scatter_update',
     'select',
     'tril',
+    'triu',
     'nonzero',
     'matrix_diag',
     'matrix_diag_part',
