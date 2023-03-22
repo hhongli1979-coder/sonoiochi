@@ -51,7 +51,7 @@ class EighCpuKernelMod : public NativeCpuKernelMod {
    * @tparam T , input Type
    */
   template <typename T>
-  void InitIOFunc();
+  void InitIOFunc() const;
   template <typename T>
   bool LaunchKernel(const std::vector<kernel::AddressPtr> &inputs, const std::vector<kernel::AddressPtr> &workspace,
                     const std::vector<kernel::AddressPtr> &outputs);
