@@ -34,7 +34,7 @@ void GenerateStrategy(const std::shared_ptr<Graph> &graph, const std::vector<std
                       const std::shared_ptr<std::vector<std::vector<size_t>>> &eli_list,
                       const std::vector<std::vector<std::string>> &input_tensor_names,
                       const std::shared_ptr<std::vector<size_t>> &index_list, bool is_training,
-                      const std::vector<std::vector<size_t>> &param_users_ops_index) {
+                      const std::vector<std::vector<size_t>> &shared_tensors_ops, const FuncGraphPtr &root) {
   MS_EXCEPTION_IF_NULL(graph);
   MS_EXCEPTION_IF_NULL(eli_list);
   MS_EXCEPTION_IF_NULL(index_list);
@@ -47,7 +47,7 @@ void GenerateStrategy(const std::shared_ptr<Graph> &graph, const std::vector<std
   GenerateEliminatedOperatorStrategyForward(graph, ops, input_tensor_names, index_list, no_stra_op_list);
   GenerateEliminatedOperatorStrategyBackward(ops, input_tensor_names, no_stra_op_list);
   GenerateRemainingOperatorStrategy(graph, ops, input_tensor_names, index_list, no_stra_op_list);
-  ModifyParamSharingOpsStrategy(ops, param_users_ops_index);
+  ModifyParamSharingOpsStrategy(ops, shared_tensors_ops);
 
   for (auto &op : ops) {
     // Set user-defined strategy
@@ -102,6 +102,32 @@ Strategies PrepareBiasAdd(const std::shared_ptr<Dimensions> &s) {
   s_biasadd.push_back(s->at(1));
   strategies.push_back(s_biasadd);
   return strategies;
+}
+
+Strategies PrepareDataParallel(const std::vector<std::shared_ptr<OperatorInfo>> &ops, const size_t iter_ops) {
+  size_t numDev = g_device_manager->DeviceNum();
+
+  Strategies stra;
+  Dimensions dim;
+
+  if (numDev == 1) {
+    MS_LOG(EXCEPTION) << "The number of devices is 0";
+  }
+
+  for (size_t i = 0; i < ops[iter_ops]->outputs_tensor_info().size(); i++) {
+    dim.clear();
+    if (ops[iter_ops]->inputs_tensor_info()[i].shape()[0] % numDev == 0) {
+      dim.push_back(numDev);
+    } else {
+      dim.push_back(1);
+    }
+    for (size_t j = 1; j < ops[iter_ops]->inputs_tensor_info()[i].shape().size(); j++) {
+      dim.push_back(1);
+    }
+    stra.push_back(dim);
+  }
+
+  return stra;
 }
 
 Strategies PrepareStridedSlice(const std::vector<std::shared_ptr<OperatorInfo>> &ops, const size_t iter_ops,
@@ -1155,6 +1181,9 @@ Strategies GenerateStrategiesFromStrategy(const std::vector<std::shared_ptr<Oper
   }
   if (ops[iter_ops]->type() == SOFTMAX || ops[iter_ops]->type() == LOG_SOFTMAX) {
     return PrepareSoftMax(ops, iter_ops, basic_stra);
+  }
+  if (ops[iter_ops]->type() == FLATTEN) {
+    return PrepareDataParallel(ops, iter_ops);
   }
   return CheckDivisible(ops, iter_ops, basic_stra);
 }
