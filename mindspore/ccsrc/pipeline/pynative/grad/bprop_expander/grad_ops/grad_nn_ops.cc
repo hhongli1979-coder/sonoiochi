@@ -1070,10 +1070,18 @@ REG_BPROP_BUILDER("SigmoidGrad").SetUnusedInputs({i2}).SetBody(BODYFUNC(ib) {
   return {dy, dgrad};
 });
 
-REG_BPROP_BUILDER("LogSoftmax").SetUnusedInputs({i0}).SetBody(BODYFUNC(ib) {
+REG_BPROP_BUILDER("LogSoftmax").SetBody(BODYFUNC(ib) {
+  auto axis = GetValue<int64_t>(ib->GetAttr("axis"));
+  auto x = ib->GetInput(kIndex0);
   auto out = ib->GetInput(kIndex1);
   auto dout = ib->GetInput(kIndex2);
-  auto dx = ib->Emit("LogSoftmaxGrad", {out, dout}, {{"axis", ib->GetAttr("axis")}});
+  auto shp = ib->GetShape(x);
+  auto rank = SizeToLong(shp.size());
+  if (axis < 0) {
+    axis += rank;
+  }
+  NodePtr k = ib->TupleGetItem(IsDynamic(shp) ? ib->Emit("Shape", {x}) : ib->Value<ShapeVector>(shp), axis);
+  auto dx = ib->Sub(dout, ib->Mul(dout, ib->Mul(k, ib->Exp(out))));
   return {dx};
 });
 
