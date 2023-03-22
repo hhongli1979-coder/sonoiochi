@@ -11,7 +11,7 @@
         当前在Ascend平台上仅支持正数，其余场景计算结果未定义。
 
     参数：
-        - **use_locking** (bool) - 是否对参数更新加锁保护。默认值：False。
+        - **use_locking** (bool) - 是否对参数更新加锁保护。默认值：``False``。
 
     输入：
         - **var** (Parameter) - 要更新的权重。数据类型必须为float16或float32。shape： :math:`(N, *)` ，其中 :math:`*` 表示任意数量的附加维度。
