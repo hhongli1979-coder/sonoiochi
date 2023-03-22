@@ -25,6 +25,8 @@
 
 namespace mindspore {
 namespace parallel {
+class TensorLayout;
+
 class OptParamMgr {
  public:
   virtual ~OptParamMgr() = default;

@@ -18,6 +18,8 @@
 
 namespace mindspore {
 namespace mindrecord {
+class ShardTaskList;
+
 ShardPkSample::ShardPkSample(const std::string &category_field, int64_t num_elements, int64_t num_samples)
     : ShardCategory(category_field, num_elements, std::numeric_limits<int64_t>::max(), true),
       shuffle_(false),

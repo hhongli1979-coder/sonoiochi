@@ -21,6 +21,10 @@
 #include "mindapi/base/shape_vector.h"
 #include "mindapi/ir/common.h"
 
+namespace mindspore {
+class Base;
+}  // namespace mindspore
+
 namespace mindspore::api {
 /// \brief Shape defines dimensions of a tensor.
 class MIND_API Shape : public Base {

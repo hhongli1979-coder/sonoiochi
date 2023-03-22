@@ -38,6 +38,8 @@
 #include "utils/convert_utils_base.h"
 #include "ps/core/cluster_metadata.h"
 
+struct timeval;
+
 namespace mindspore {
 namespace ps {
 namespace core {

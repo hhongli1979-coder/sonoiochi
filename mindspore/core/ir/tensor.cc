@@ -30,7 +30,6 @@
 #include "abstract/abstract_value.h"
 #include "base/complex_storage.h"
 #include "utils/log_adapter.h"
-#include "mindspore/ccsrc/include/common/utils/convert_utils.h"
 #include "utils/ms_utils_secure.h"
 #include "utils/shape_utils.h"
 #include "utils/ordered_set.h"

@@ -17,18 +17,15 @@
 #include "ps/core/communicator/tcp_client.h"
 
 #include <arpa/inet.h>
-#include <event2/buffer.h>
-#include <event2/buffer_compat.h>
 #include <event2/bufferevent.h>
 #include <event2/event.h>
 #include <netinet/in.h>
 #include <netinet/tcp.h>
 #include <sys/socket.h>
-#include <cstdlib>
-#include <cstring>
-#include <iostream>
 #include <string>
 #include <utility>
+
+struct event_base;
 
 namespace mindspore {
 namespace ps {

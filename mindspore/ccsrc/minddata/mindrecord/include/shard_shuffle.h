@@ -18,10 +18,13 @@
 #define MINDSPORE_CCSRC_MINDDATA_MINDRECORD_INCLUDE_SHARD_SHUFFLE_H_
 
 #include <random>
+
 #include "minddata/mindrecord/include/shard_operator.h"
 
 namespace mindspore {
 namespace mindrecord {
+class ShardTaskList;
+
 class MINDRECORD_API ShardShuffle : public ShardOperator {
  public:
   explicit ShardShuffle(uint32_t seed = 0, ShuffleType shuffle_type = kShuffleCategory);

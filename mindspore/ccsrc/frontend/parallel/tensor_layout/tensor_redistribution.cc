@@ -20,9 +20,8 @@
 #include <memory>
 #include <utility>
 #include <string>
-#include "utils/ms_utils.h"
+
 #include "frontend/parallel/status.h"
-#include "frontend/parallel/tensor_layout/shape_util.h"
 
 namespace mindspore {
 namespace parallel {

@@ -24,6 +24,8 @@
 namespace mindspore {
 namespace distributed {
 namespace rpc {
+struct Connection;
+
 class SSLSocketOperation : public SocketOperation {
  public:
   bool Initialize() override;

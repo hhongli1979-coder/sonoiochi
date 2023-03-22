@@ -25,6 +25,11 @@
 #include "load_mindir/anf_model_parser.h"
 #include "proto/mind_ir.pb.h"
 
+namespace mind_ir {
+class GraphProto;
+class ModelProto;
+}  // namespace mind_ir
+
 namespace mindspore {
 class MS_CORE_API MindIRLoader {
  public:

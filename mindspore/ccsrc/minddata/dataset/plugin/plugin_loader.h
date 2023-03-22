@@ -26,6 +26,9 @@
 
 namespace mindspore {
 namespace dataset {
+namespace plugin {
+class PluginManagerBase;
+}  // namespace plugin
 
 // This class manages all MindData's plugins. It serves as the singleton that owns all plugins and bridge the gap
 // between C++ RAII and C style functions

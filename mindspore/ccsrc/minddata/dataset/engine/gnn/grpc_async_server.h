@@ -23,8 +23,13 @@
 
 #include "grpcpp/grpcpp.h"
 #include "grpcpp/impl/codegen/async_unary_call.h"
-
 #include "minddata/dataset/util/status.h"
+
+namespace mindspore_grpc {
+class Server;
+class ServerBuilder;
+class ServerCompletionQueue;
+}  // namespace mindspore_grpc
 
 namespace mindspore {
 namespace dataset {

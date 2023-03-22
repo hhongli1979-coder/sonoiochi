@@ -16,7 +16,6 @@
 
 #include "ir/primitive.h"
 
-#include <utility>
 #include "abstract/abstract_function.h"
 #include "utils/ms_utils.h"
 

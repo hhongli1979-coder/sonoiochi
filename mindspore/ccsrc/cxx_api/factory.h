@@ -27,6 +27,8 @@
 #include "cxx_api/model/model_impl.h"
 
 namespace mindspore {
+class ModelImpl;
+
 constexpr auto Ascend310 = "Ascend310";
 constexpr auto Ascend910 = "Ascend910";
 constexpr auto kMS = "MS";

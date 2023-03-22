@@ -24,6 +24,8 @@
 
 namespace mindspore {
 namespace dataset {
+class SliceOption;
+
 /// Recursive helper function to generate indices based on vector of SliceOptions. It recursively iterates through each
 /// range represented by slice_options to generate a list of indices to be sliced.
 /// \param[out] matrix Generated nested vector of indices

@@ -16,7 +16,6 @@
 
 #include <map>
 #include "pipeline/pynative/grad/bprop_expander/bprop_irbuilder.h"
-#include "pipeline/pynative/grad/bprop_expander/grad_ops/common_utils.h"
 #include "include/common/utils/utils.h"
 
 namespace mindspore::expander::bprop {

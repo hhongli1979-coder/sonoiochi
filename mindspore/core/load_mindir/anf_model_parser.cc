@@ -15,7 +15,6 @@
  */
 
 #include "load_mindir/anf_model_parser.h"
-#include <climits>
 #include <functional>
 #include <map>
 #include <memory>
@@ -33,7 +32,6 @@
 #include "abstract/ops/primitive_infer_map.h"
 #include "utils/hash_map.h"
 #include "utils/log_adapter.h"
-#include "utils/shape_utils.h"
 #include "utils/check_convert_utils.h"
 #include "utils/ms_utils_secure.h"
 #include "abstract/abstract_function.h"

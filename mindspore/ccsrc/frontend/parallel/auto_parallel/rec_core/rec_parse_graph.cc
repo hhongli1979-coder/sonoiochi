@@ -20,8 +20,6 @@
 #include <memory>
 #include <string>
 #include <vector>
-
-#include "ir/value.h"
 #include "frontend/parallel/auto_parallel/rec_core/rec_graph.h"
 #include "frontend/parallel/auto_parallel/rec_core/rec_tensor.h"
 #include "frontend/parallel/ops_info/operator_info.h"

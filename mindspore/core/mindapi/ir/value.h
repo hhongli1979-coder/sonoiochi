@@ -23,6 +23,14 @@
 #include "mindapi/base/base.h"
 #include "mindapi/ir/common.h"
 
+namespace mindspore {
+class Base;
+namespace api {
+template <typename T>
+struct ImmTrait;
+}  // namespace api
+}  // namespace mindspore
+
 namespace mindspore::api {
 template <typename T>
 struct ImmTrait {};

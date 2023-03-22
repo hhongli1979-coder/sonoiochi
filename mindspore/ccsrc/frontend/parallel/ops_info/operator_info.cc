@@ -25,11 +25,9 @@
 #include <unordered_map>
 #include <numeric>
 
-#include "ir/dtype.h"
 #include "ir/tensor.h"
 #include "ir/value.h"
 #include "frontend/parallel/auto_parallel/edge_costmodel.h"
-#include "frontend/parallel/auto_parallel/graph_costmodel.h"
 #include "frontend/parallel/step_parallel_utils.h"
 #include "include/common/utils/parallel_context.h"
 #include "utils/log_adapter.h"

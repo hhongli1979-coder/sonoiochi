@@ -17,16 +17,9 @@
 
 #include "ps/core/communicator/ssl_client.h"
 
-#include <sys/time.h>
 #include <openssl/pem.h>
-#include <openssl/sha.h>
-
-#include <cstdio>
 #include <cstring>
-#include <cstdlib>
 #include <vector>
-#include <iomanip>
-#include <sstream>
 
 namespace mindspore {
 namespace ps {

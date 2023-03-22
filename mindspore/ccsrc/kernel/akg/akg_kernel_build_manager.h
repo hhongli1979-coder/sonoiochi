@@ -25,6 +25,8 @@
 
 namespace mindspore {
 namespace kernel {
+class AkgKernelBuilder;
+
 using AkgKernelBuildCreator = std::function<std::shared_ptr<AkgKernelBuilder>()>;
 
 class BACKEND_EXPORT AkgKernelBuildManager {

@@ -17,8 +17,6 @@
 #include "abstract/param_validator.h"
 #include "abstract/ops/infer_functions.h"
 #include "abstract/abstract_function.h"
-#include "abstract/utils.h"
-#include "utils/symbolic.h"
 
 namespace mindspore {
 namespace abstract {

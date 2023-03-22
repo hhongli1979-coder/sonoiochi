@@ -23,7 +23,6 @@
 #include "minddata/dataset/include/dataset/text.h"
 #include "minddata/dataset/util/status.h"
 #include "utils/file_utils.h"
-#include "minddata/dataset/util/log_adapter.h"
 
 namespace mindspore {
 namespace dataset {

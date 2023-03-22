@@ -23,6 +23,8 @@
 
 // brief provide an asynchronous programming framework as Actor model
 namespace mindspore {
+class ActorMgr;
+
 struct MindrtAddress {
   std::string scheme;
   std::string ip;

@@ -26,8 +26,6 @@
 
 #include "ir/value.h"
 #include "ir/tensor.h"
-#include "ir/param_info.h"
-#include "utils/ms_context.h"
 #include "utils/anf_utils.h"
 #include "include/common/utils/utils.h"
 

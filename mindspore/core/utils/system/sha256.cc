@@ -24,7 +24,6 @@
 #include "securec/include/securec.h"
 #include "utils/log_adapter.h"
 #include "utils/convert_utils_base.h"
-#include "utils/os.h"
 
 namespace mindspore {
 namespace system {

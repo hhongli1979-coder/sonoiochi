@@ -24,6 +24,8 @@
 namespace mindspore {
 namespace ps {
 namespace core {
+class HttpMessageHandler;
+
 constexpr int kHttpSuccess = 200;
 class HttpMsgHandler : public MessageHandler {
  public:

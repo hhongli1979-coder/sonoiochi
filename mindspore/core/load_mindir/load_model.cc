@@ -15,18 +15,15 @@
  */
 
 #include <sys/stat.h>
-#include <sys/types.h>
 #include <cstring>
 #include <string>
 #include <memory>
 #include <algorithm>
 #include <fstream>
-#include <iostream>
 #include <nlohmann/json.hpp>
 
 #include "load_mindir/load_model.h"
 #include "utils/crypto.h"
-#include "utils/os.h"
 #include "include/common/debug/common.h"
 
 using std::string;

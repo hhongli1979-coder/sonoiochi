@@ -33,6 +33,8 @@
 namespace mindspore {
 class ActorBase;
 class IOMgr;
+class ActorThreadPool;
+
 class MS_CORE_API ActorMgr {
  public:
   static inline ActorMgr *GetActorMgrRef() { return &actorMgr; }

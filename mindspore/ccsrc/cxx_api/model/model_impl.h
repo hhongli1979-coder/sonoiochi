@@ -26,6 +26,8 @@
 #include "ir/func_graph.h"
 
 namespace mindspore {
+class GraphCell;
+
 class MS_API ModelImpl {
  public:
   ModelImpl() = default;

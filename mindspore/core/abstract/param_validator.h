@@ -31,6 +31,9 @@
 
 namespace mindspore {
 namespace abstract {
+template <typename T>
+struct ReportNameTraits;
+
 // check if variable's type is an instance of any of accepts or of a subclass of it.
 TypePtr CheckType(TypePtr type, const TypePtrList &accepts, const std::string &error_message_prefix);
 

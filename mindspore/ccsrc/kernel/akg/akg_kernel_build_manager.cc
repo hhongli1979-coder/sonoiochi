@@ -18,6 +18,8 @@
 #include <memory>
 namespace mindspore {
 namespace kernel {
+class AkgKernelBuilder;
+
 AkgKernelBuildManager &AkgKernelBuildManager::Instance() {
   static AkgKernelBuildManager instance{};
   return instance;

@@ -21,6 +21,9 @@
 namespace mindspore {
 namespace ps {
 namespace core {
+class MessageHandler;
+class TcpConnection;
+
 bool TcpCommunicator::Start() {
   if (running_) {
     MS_LOG(INFO) << "The TCP communicator has already started.";

@@ -21,11 +21,15 @@
 #include <string>
 #include <utility>
 #include <vector>
+
 #include "minddata/mindrecord/include/shard_operator.h"
 #include "minddata/mindrecord/include/shard_shuffle.h"
 
 namespace mindspore {
 namespace mindrecord {
+class ShardShuffle;
+class ShardTaskList;
+
 class MINDRECORD_API ShardSample : public ShardOperator {
  public:
   explicit ShardSample(int64_t n);

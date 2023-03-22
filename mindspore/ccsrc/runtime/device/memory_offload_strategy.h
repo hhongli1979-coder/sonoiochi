@@ -27,6 +27,8 @@
 
 namespace mindspore {
 namespace device {
+class DeviceAddress;
+
 enum MemPriority { kMemPriorityLow, kMemPriorityHigh };
 
 enum MemEventType { kInit, kMalloc, kGet, kFree, kSwapIn, kSwapOut };
