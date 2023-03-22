@@ -565,6 +565,7 @@ int MatmulFp32BaseCPUKernel::ReSize() {
     MS_LOG(ERROR) << "InitTmpOutBuffer error!";
     return ret;
   }
+  is_resize_ok_ = true;
   return RET_OK;
 }
 
@@ -824,10 +825,12 @@ int MatmulFp32BaseCPUKernel::Run() {
   MS_CHECK_TRUE_MSG(matrix_a_.pack_ptr != nullptr, RET_ERROR, "matrix-a pack ptr is a nullptr.");
   MS_CHECK_TRUE_MSG(matrix_b_.pack_ptr != nullptr, RET_ERROR, "matrix-b pack ptr is a nullptr.");
 
-  auto ret = ParallelLaunch(this->ms_context_, MatmulRun, this, thread_num_);
-  if (ret != RET_OK) {
-    MS_LOG(ERROR) << "MatmulRun failed in split by batch";
-    return ret;
+  if (is_resize_ok_) {
+    auto ret = ParallelLaunch(this->ms_context_, MatmulRun, this, thread_num_);
+    if (ret != RET_OK) {
+      MS_LOG(ERROR) << "MatmulRun failed in split by batch";
+      return ret;
+    }
   }
 
   if (out_need_aligned_) {
