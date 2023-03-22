@@ -436,7 +436,7 @@ def where(condition, x, y):
 
     Examples:
         >>> a = Tensor(np.arange(4).reshape((2, 2)), mstype.float32)
-        >>> b = Tensor(np.ones((2, 2)), mstype.float16)
+        >>> b = Tensor(np.ones((2, 2)), mstype.float32)
         >>> condition = a < 3
         >>> output = ops.where(condition, a, b)
         >>> print(output)
@@ -4939,7 +4939,7 @@ def masked_select(input, mask):
         >>> print(output)
         [1 3]
     """
-    return masked_select_(x, mask)
+    return masked_select_(input, mask)
 
 
 def masked_fill(input_x, mask, value):
@@ -5705,7 +5705,7 @@ def argmax(input, dim=None, keepdim=False):
         input (Tensor): Input tensor.
         dim (Union[int, None], optional): The dimension to reduce. If `dim` is None, the indices of the maximum
             value within the flattened input will be returned. Default: None.
-        keepdim (bool): Whether the output tensor retains the specified
+        keepdim (bool, optional): Whether the output tensor retains the specified
             dimension. Ignored if `dim` is None. Default: False.
 
     Returns:

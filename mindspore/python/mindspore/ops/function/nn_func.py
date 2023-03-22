@@ -4822,7 +4822,6 @@ def binary_cross_entropy(logits, labels, weight=None, reduction='mean'):
 
     .. warning::
         - The value of `logits` must range from `0` to `l`.
-        - The value of `labels` must be `0` or `l`.
 
     Args:
         logits (Tensor): The predictive value whose data type must be float16 or float32.
@@ -5333,8 +5332,7 @@ def multilabel_soft_margin_loss(input, target, weight=None, reduction='mean'):
         >>> input = Tensor([[0.3, 0.6, 0.6], [0.9, 0.4, 0.2]])
         >>> target = Tensor([[0.0, 0.0, 1.0], [0.0, 0.0, 1.0]])
         >>> loss = ops.multilabel_soft_margin_loss(input, target, reduction='mean')
-        >>> out = loss(input, target)
-        >>> print(out.asnumpy())
+        >>> print(loss.asnumpy())
         0.84693956
     """
     cls_name = "multilabel_soft_margin_loss"

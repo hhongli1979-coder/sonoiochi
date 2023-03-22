@@ -2271,7 +2271,7 @@ def asin(x):
         >>> x = Tensor(np.array([0.74, 0.04, 0.30, 0.56]), mindspore.float32)
         >>> output = ops.asin(x)
         >>> print(output)
-        [0.8330704  0.04001067 0.30469266 0.5943858 ]
+        [0.8330704  0.04001067  0.30469266  0.5943858 ]
     """
     return asin_(x)
 
@@ -4088,7 +4088,7 @@ def isnan(x):
     return isnan_(x)
 
 
-def isclose(x1, x2, rtol=1e-05, atol=1e-08, equal_nan=True):
+def isclose(x1, x2, rtol=1e-05, atol=1e-08, equal_nan=False):
     """
     Returns a new Tensor with boolean elements representing if each element of `x1`
     is “close” to the corresponding element of `x2`. Closeness is defined as:
@@ -9718,8 +9718,6 @@ def less_equal(input, other):
         - Inputs of `input` and `other` comply with the implicit type conversion rules to make the data types
           consistent.
         - The inputs must be two tensors or one tensor and one scalar.
-        - When the inputs are two tensors, dtypes of them cannot be both bool, and the shapes of them
-          can be broadcast.
         - When the inputs are one tensor and one scalar, the scalar could only be a constant.
 
     Args:

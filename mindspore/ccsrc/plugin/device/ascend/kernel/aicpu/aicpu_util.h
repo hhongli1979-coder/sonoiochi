@@ -110,6 +110,7 @@ constexpr auto kSampleDistortedBoundingBoxV2 = "SampleDistortedBoundingBoxV2";
 constexpr auto kSequenceAdd = "SequenceAdd";
 constexpr auto kSequenceAddN = "SequenceAddN";
 constexpr auto kSequenceAddOffset = "SequenceAddOffset";
+constexpr auto kSequenceConcat = "SequenceConcat";
 constexpr auto kSparseToDenseV2 = "SparseToDenseV2";
 constexpr auto kSparseSoftmaxCrossEntropyWithLogitsV2 = "SparseSoftmaxCrossEntropyWithLogitsV2";
 constexpr auto kPriorityReplayBufferCreate = "PriorityReplayBufferCreate";
@@ -176,6 +177,9 @@ constexpr auto kAddcmul = "Addcmul";
 constexpr auto kTriu = "Triu";
 constexpr auto kExpand = "Expand";
 constexpr auto kExpandDims = "ExpandDims";
+constexpr auto kReshape = "Reshape";
+constexpr auto kFlatten = "Flatten";
+constexpr auto kSqueeze = "Squeeze";
 constexpr auto kMatrixDiagPartV3 = "MatrixDiagPartV3";
 constexpr auto kMatrixDiagV3 = "MatrixDiagV3";
 constexpr auto kBetainc = "Betainc";
@@ -301,11 +305,15 @@ const std::set<std::string> kCpuKernelBaseOps{kDropoutGenMaskOpName,
                                               kSequenceAdd,
                                               kSequenceAddN,
                                               kSequenceAddOffset,
+                                              kSequenceConcat,
                                               kSliceGrad,
                                               kRandomShuffle,
                                               kRange,
                                               kQuantDTypeCast,
                                               kFSEDecode,
+                                              kReshape,
+                                              kFlatten,
+                                              kSqueeze,
                                               kExpandDims};
 const std::set<std::string> kDynamicInputOps{kRaggedTensorToTensor,
                                              kSparseCross,

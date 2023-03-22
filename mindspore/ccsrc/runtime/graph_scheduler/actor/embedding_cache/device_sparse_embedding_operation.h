@@ -18,6 +18,7 @@
 #define MINDSPORE_CCSRC_RUNTIME_GRAPH_SCHEDULER_ACTOR_EMBEDDING_CACHE_DEVICE_SPARSE_EMBEDDING_OPERATION_H_
 
 #include <memory>
+#include <vector>
 #include <utility>
 #include "runtime/graph_scheduler/actor/embedding_cache/device_embedding_operation.h"
 #include "include/backend/device_address.h"
@@ -48,6 +49,10 @@ class DeviceSparseEmbeddingOperation : public DeviceEmbeddingOperation {
   // Pull missing embeddings on the device cache from the local host.
   bool PullCacheFromLocalHostToDevice(const HashTableInfo &hash_info) override;
 
+  // Get the id range of each server's embedding table slice.
+  void GetRemoteEmbeddingSliceBound(size_t vocab_size, size_t server_num,
+                                    std::vector<std::pair<size_t, size_t>> *remote_embedding_slice_bounds) override;
+
  protected:
   // Build a CNode of embedding cache look up kernel(operator name: 'MapTensorGet'), which is used to look up local
   // device embedding cache.
@@ -77,11 +82,11 @@ class DeviceSparseEmbeddingOperation : public DeviceEmbeddingOperation {
 
   // Batch preprocess the current batch ids information of cache hitting or exceeding the range of the embedding table
   // slice corresponding to the process.
-  bool CheckCacheHit(const int *batch_ids, const size_t batch_ids_len, bool *in_device, size_t data_step);
+  bool CheckCacheHit(const int *batch_ids, const size_t batch_ids_len, bool *in_device, size_t data_step) const;
 
   // Thread execution function of method 'CheckCacheHitOrOutRange'.
   bool CheckCacheHitFunc(const int *batch_ids, const size_t batch_ids_len, bool *in_device, size_t *hash_hit_count,
-                         size_t data_step);
+                         size_t data_step) const;
 
   // Parse the hit and swap information of the currently preprocessed id in the device cache.
   bool ParseDeviceData(int id, bool *need_swap_device_to_host, bool *need_swap_host_to_device, size_t data_step,

@@ -174,6 +174,20 @@ bool DeviceSparseEmbeddingOperation::PullCacheFromLocalHostToDevice(const HashTa
   return true;
 }
 
+void DeviceSparseEmbeddingOperation::GetRemoteEmbeddingSliceBound(
+  size_t vocab_size, size_t server_num, std::vector<std::pair<size_t, size_t>> *remote_embedding_slice_bounds) {
+  if (server_num != 1) {
+    MS_LOG(EXCEPTION)
+      << "Sparse mode does not support multiple servers currently, so server number should be 1, but got: "
+      << server_num;
+  }
+
+  MS_EXCEPTION_IF_NULL(remote_embedding_slice_bounds);
+  // Sparse mode does not support multiple servers currently, so the id does not need to be split, and the id range is
+  // specified from 0 to INTMAX .
+  remote_embedding_slice_bounds->emplace_back(0, INT32_MAX);
+}
+
 void DeviceSparseEmbeddingOperation::BuildEmbeddingCacheLookupKernel() {
   auto graph = std::make_shared<KernelGraph>();
   MS_EXCEPTION_IF_NULL(graph);
@@ -379,7 +393,7 @@ bool DeviceSparseEmbeddingOperation::EraseDeviceCache(void *ids, size_t ids_num,
 }
 
 bool DeviceSparseEmbeddingOperation::CheckCacheHit(const int *batch_ids, const size_t batch_ids_num, bool *in_device,
-                                                   size_t data_step) {
+                                                   size_t data_step) const {
   MS_ERROR_IF_NULL(batch_ids);
   MS_ERROR_IF_NULL(in_device);
 
@@ -413,7 +427,8 @@ bool DeviceSparseEmbeddingOperation::CheckCacheHit(const int *batch_ids, const s
 }
 
 bool DeviceSparseEmbeddingOperation::CheckCacheHitFunc(const int *batch_ids, const size_t batch_ids_num,
-                                                       bool *in_device, size_t *hash_hit_count, size_t data_step) {
+                                                       bool *in_device, size_t *hash_hit_count,
+                                                       size_t data_step) const {
   MS_ERROR_IF_NULL(batch_ids);
   MS_ERROR_IF_NULL(in_device);
   MS_ERROR_IF_NULL(hash_hit_count);
