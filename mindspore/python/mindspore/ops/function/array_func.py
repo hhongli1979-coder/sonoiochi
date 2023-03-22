@@ -54,7 +54,6 @@ from mindspore.ops.operations.array_ops import (
     Argmax
 )
 from mindspore.ops.operations.array_ops import TensorScatterElements
-from mindspore.ops.function.sparse_func import print_info
 from mindspore.common import Tensor
 from mindspore.ops._primitive_cache import _get_cache_prim
 from mindspore._checkparam import Validator as validator
@@ -92,7 +91,6 @@ tensor_scatter_mul_ = P.TensorScatterMul()
 tensor_scatter_div_ = P.TensorScatterDiv()
 tensor_scatter_min_ = P.TensorScatterMin()
 tensor_scatter_max_ = P.TensorScatterMax()
-scalar_to_array_ = P.ScalarToArray()
 scalar_to_tensor_ = P.ScalarToTensor()
 tuple_to_array_ = P.TupleToArray()
 masked_select_ = P.MaskedSelect()
@@ -4852,9 +4850,7 @@ def scalar_to_array(input_x):
     """
     The  interface is deprecated. Please use the :func:`mindspore.ops.scalar_to_tensor` instead.
     """
-    print_info("WARNING: 'scalar_to_array' is deprecated from version 2.0 and will be removed in a future version. " +
-               "Please use 'scalar_to_tensor' instead.")
-    return scalar_to_array_(input_x)
+    return P.ScalarToArray()(input_x)
 
 
 def scalar_to_tensor(input_x, dtype=mstype.float32):

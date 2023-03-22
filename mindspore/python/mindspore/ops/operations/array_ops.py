@@ -1726,10 +1726,10 @@ class ScalarToArray(PrimitiveWithInfer):
     """
     The `ScalarToArray` primitive  is deprecated. Please use the :class:`mindspore.ops.ScalarToTensor` instead.
     """
+    @deprecated("2.0", "ops.scalar_to_tensor", False)
     @prim_attr_register
     def __init__(self):
-        logger.warning("WARN_DEPRECATED: ScalarToArray is deprecated."
-                       " Please use ScalarToTensor instead.")
+        pass
 
     def infer_value(self, x):
         validator.check_value_type("x", x, [int, float], self.name)
