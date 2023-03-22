@@ -168,7 +168,8 @@ bool LstmGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, const
   auto seq_addr = GetDeviceAddress<int>(workspace, 1);
   // copy seq_lens_ to seq_addr
   CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(
-    cudaMemcpy(seq_addr, seq_lens_.data(), batch_size_ * sizeof(int32_t), cudaMemcpyHostToDevice),
+    cudaMemcpyAsync(seq_addr, seq_lens_.data(), batch_size_ * sizeof(int32_t), cudaMemcpyHostToDevice,
+                    reinterpret_cast<cudaStream_t>(stream_ptr)),
     "cudaMemcpy seq_lengths from host to device failed.");
 #endif
 
