@@ -603,8 +603,15 @@ void TbeJsonCreator::GenInputConstValue(const AnfNodePtr &anf_node, size_t real_
   auto op_io_info = op_info_ptr->inputs_ptr().at(op_info_index);
   MS_EXCEPTION_IF_NULL(op_io_info);
   auto value_depend = op_io_info->value_depend();
-  if (value_depend.empty() || value_depend == kIgnored) {
+  if (value_depend.empty()) {
     return;
+  }
+  if (value_depend == kIgnored) {
+    MS_LOG(WARNING) << "real_input_index: " << real_input_index
+                    << ", value_depend is empty, but value_depend == ignored. "
+                    << "In this situation, it's also necessary to get const value. "
+                    << "It may be caused by the incorrect registration "
+                       "information in Ascend.";
   }
   auto input_node = cnode->inputs()[real_input_index + 1];
   if (common::AnfAlgo::CheckPrimitiveType(input_node, prim::kPrimDepend)) {
