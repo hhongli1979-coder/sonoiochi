@@ -543,13 +543,13 @@ void GradExecutor::InitResourceAndDfBuilder(const InputArgsInfoPtr &input_args_i
     } else if (input_args_info->is_high_order_top_cell) {
       MS_LOG(DEBUG) << "Nested grad graph existed in construct";
       MakeNewTopGraph(input_args_info);
-      // We need wait construct bprop task of outer top cell finish, if main thread run quickly, when it execute gradnet
-      // and clear async_executor queue, bprop task of outer top cell may not finish, it will cause not found cnode
-      // error.
-      {
-        py::gil_scoped_release gil_release;
-        async_executor_->Wait();
-      }
+    }
+    // We need wait construct bprop task of outer top cell finish, if main thread run quickly, when it execute gradnet
+    // and clear async_executor queue, bprop task of outer top cell may not finish, it will cause not found cnode
+    // error.
+    {
+      GilReleaseWithCheck gil_release;
+      async_executor_->Wait();
     }
   }
 
@@ -966,18 +966,13 @@ void GradExecutor::GradNetInner(const prim::GradOperationPtr &grad, const py::ob
   auto already_run_top_cell = already_run_top_cell_.at(top_cell()->already_run_cell_id());
   if (!already_run_top_cell->need_compile_graph()) {
     MS_LOG(DEBUG) << "No need compile graph";
-    // If no need compile, we can clear construct bprop queue.
-    {
-      py::gil_scoped_release gil_release;
-      async_executor_->Clear();
-    }
     set_top_cell(already_run_top_cell);
     top_cell()->UpdateTopCellInfo(false, false, false);
     return;
   }
   MS_LOG(DEBUG) << "Need compile graph";
   {
-    py::gil_scoped_release gil_release;
+    GilReleaseWithCheck gil_release;
     async_executor_->Wait();
   }
   set_top_cell(already_run_top_cell);
