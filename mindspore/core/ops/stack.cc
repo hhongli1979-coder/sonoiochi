@@ -122,6 +122,7 @@ TypePtr StackInferType(const PrimitivePtr &primitive, const std::vector<Abstract
   (void)CheckAndConvertUtils::CheckInteger("stack element num", SizeToLong(elements.size()), kGreaterEqual, 1,
                                            primitive->name());
   primitive->AddAttr("num", MakeValue(SizeToLong(elements.size())));
+  primitive->AddAttr("N", MakeValue(SizeToLong(elements.size())));  // For aicpu.
   auto element0 = elements[0]->cast<abstract::AbstractTensorPtr>();
   MS_EXCEPTION_IF_NULL(element0);
   auto infer_type0 = element0->BuildType();
