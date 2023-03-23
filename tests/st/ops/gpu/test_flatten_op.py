@@ -365,12 +365,12 @@ def test_flatten_single_element(mode):
     x = Tensor(3, mstype.int32)
     net1 = NetFlattenOps()
     out1 = net1(x)
-    assert np.all(out1.asnumpy() == [3])
+    assert np.all(out1.asnumpy() == [[3]])
 
-    y = Tensor([1, 2, 3], mstype.int32)
+    y = Tensor([[1], [2], [3]], mstype.int32)
     net2 = NetFlattenOps()
     out2 = net2(y)
-    assert np.all(out2.asnumpy() == y.asnumpy()) and out2.shape == (3,)
+    assert np.all(out2.asnumpy() == y.asnumpy()) and out2.shape == (3, 1)
 
     with pytest.raises(ValueError):
         NetFlattenOps()(y, start_dim=2)

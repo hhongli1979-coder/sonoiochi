@@ -1623,7 +1623,7 @@ def flatten(input, order='C', *, start_dim=1, end_dim=-1):
     x_shape = shape_(input)
     x_rank = rank_(input)
     if start_dim == 1 and end_dim == -1:
-        if x_rank in (0, 1):
+        if x_rank == 0:
             return reshape_(input, (-1,))
         return _get_cache_prim(P.Flatten)()(input)
 
