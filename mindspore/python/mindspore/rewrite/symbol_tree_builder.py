@@ -28,6 +28,41 @@ from .ast_helpers import AstModifier
 from .ast_helpers import AstFinder
 
 
+class FunctionSymbolTreeBuilder:
+    def __init__(self, network: Cell, ast_root):
+        self._origin_net = network
+        self._ast_root: ast.Module = ast_root
+        self._root_tree: Optional[SymbolTree] = None
+
+    @staticmethod
+    def _ast_transform(ast_root: ast.AST) -> ast.AST:
+        """
+        Optimize ast before parse.
+
+        Args:
+             ast_root (ast.AST): An instance of ast to be optimized.
+
+        Returns:
+             An instance of ast been optimized.
+        """
+        transform_list = [FlattenRecursiveStmt()]
+        for transformer in transform_list:
+            ast_root = transformer.transform(ast_root)
+        return ast_root
+
+    def build(self) -> SymbolTree:
+        """
+        Build SymbolTree.
+
+        Returns:
+             An instance of SymbolTree.
+        """
+        self._ast_root = FunctionSymbolTreeBuilder._ast_transform(self._ast_root)
+        self._root_tree: SymbolTree = SymbolTree(self._origin_net, self._ast_root)
+        self._root_tree.finish_build()
+        return self._root_tree
+
+
 class SymbolTreeBuilder:
     """
     `SymbolTreeBuilder` for building a SymbolTree from network.
