@@ -6512,9 +6512,9 @@ def diff(x, n=1, axis=-1, prepend=None, append=None):
         x = ops.Concat(axis)((x, append))
     elif prepend is not None:
         x = ops.Concat(axis)((prepend, x))
-    a = [i for i in range(x.shape[axis])]
-    a1 = x.gather(Tensor(a[:-1]), axis)
-    a2 = x.gather(Tensor(a[1:]), axis)
+    b = range(x.shape[axis])
+    a1 = x.gather(Tensor(b[:-1]), axis)
+    a2 = x.gather(Tensor(b[1:]), axis)
     return a2 - a1
 
 
