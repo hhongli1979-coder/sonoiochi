@@ -57,8 +57,8 @@ static NodePtr ReduceSumWithCast(const BpropIRBuilder *ib, const NodePtr &dx, co
 
 NodePtrList DynBinopGradCommon(const BpropIRBuilder *ib, const NodePtr &x, const NodePtr &y, const NodePtr &dx,
                                const NodePtr &dy) {
-  auto shape_of_x = ib->Emit("TensorShape", {x});
-  auto shape_of_y = ib->Emit("TensorShape", {y});
+  auto shape_of_x = ib->Shape(x);
+  auto shape_of_y = ib->Shape(y);
   auto brod = ib->Emit("DynamicBroadcastGradientArgs", {shape_of_x, shape_of_y});
   auto rx = ib->TupleGetItem(brod, 0);
   auto ry = ib->TupleGetItem(brod, 1);
@@ -71,8 +71,8 @@ NodePtrList DynBinopGradCommon(const BpropIRBuilder *ib, const NodePtr &x, const
 
 NodePtrList DynBinopGradCommonWithShift(const BpropIRBuilder *ib, const NodePtr &x, const NodePtr &y, const NodePtr &dx,
                                         const NodePtr &dy, size_t shift) {
-  auto shape_of_x = ib->Emit("TensorShape", {x});
-  auto shape_of_y = ib->Emit("TensorShape", {y});
+  auto shape_of_x = ib->Shape(x);
+  auto shape_of_y = ib->Shape(y);
   auto neg_shift = SizeToLong(shift);
   auto broadcast_shape_of_x = ib->StridedSlice(shape_of_x, {{0, {0, -neg_shift}}});
   auto broadcast_shape_of_y = ib->StridedSlice(shape_of_y, {{0, {0, -neg_shift}}});

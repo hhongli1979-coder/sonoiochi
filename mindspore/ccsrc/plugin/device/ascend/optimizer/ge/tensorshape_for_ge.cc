@@ -39,7 +39,7 @@ const AnfNodePtr TensorShapeForGE::Process(const FuncGraphPtr &graph, const AnfN
   auto cnode = node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(cnode);
 
-  static const PrimitiveSet need_dtype_attr_nodes = {prim::kPrimShape, prim::kPrimTensorShape, prim::kPrimDynamicShape};
+  static const PrimitiveSet need_dtype_attr_nodes = {prim::kPrimShape};
   PrimitivePtr prim = common::AnfAlgo::GetCNodePrimitive(cnode);
   MS_EXCEPTION_IF_NULL(prim);
   if (need_dtype_attr_nodes.find(prim) == need_dtype_attr_nodes.end()) {
