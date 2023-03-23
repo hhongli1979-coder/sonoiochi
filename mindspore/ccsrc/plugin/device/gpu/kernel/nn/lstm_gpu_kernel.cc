@@ -164,28 +164,27 @@ bool LstmGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, const
   auto states_addr = GetDeviceAddress<T>(outputs, 4);
   void *workspace_addr = GetPossiblyNullDeviceAddress<T>(workspace, 0);
 
-#if CUDNN_VERSION >= 8000
-  auto seq_addr = GetDeviceAddress<int>(workspace, 1);
-  // copy seq_lens_ to seq_addr
-  CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(
-    cudaMemcpyAsync(seq_addr, seq_lens_.data(), batch_size_ * sizeof(int32_t), cudaMemcpyHostToDevice,
-                    reinterpret_cast<cudaStream_t>(stream_ptr)),
-    "cudaMemcpy seq_lengths from host to device failed.");
-#endif
-
   if (!states_init_) {
     CHECK_CUDNN_RET_WITH_EXCEPT_NOTRACE(
       cudnnSetDropoutDescriptor(dropout_desc_, handle_, dropout_, states_addr, output_size_list_[kIndex4], 0),
       "set dropout descriptor failed. Possible reasons: the GPU is out of memory.");
     states_init_ = true;
   }
+
 #if CUDNN_VERSION < 8000
+
   CHECK_CUDNN_RET_WITH_EXCEPT_NOTRACE(
     cudnnRNNForwardTraining(handle_, rnn_desc_, seq_len_, x_desc_.get(), x_addr, hx_desc_, hx_addr, cx_desc_, cx_addr,
                             w_desc_, w_addr, y_desc_.get(), y_addr, hy_desc_, hy_addr, cy_desc_, cy_addr,
                             workspace_addr, workspace_size_list_[0], reserved_addr, reserved_size_),
     "launch lstm kernel failed");
 #else
+  auto seq_addr = GetDeviceAddress<int>(workspace, 1);
+  // copy seq_lens_ to seq_addr
+  CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(
+    cudaMemcpyAsync(seq_addr, seq_lens_.data(), batch_size_ * sizeof(int32_t), cudaMemcpyHostToDevice,
+                    reinterpret_cast<cudaStream_t>(stream_ptr)),
+    "cudaMemcpy seq_lengths from host to device failed.");
   CHECK_CUDNN_RET_WITH_EXCEPT_NOTRACE(
     cudnnRNNForward(handle_, rnn_desc_, CUDNN_FWD_MODE_TRAINING, reinterpret_cast<const int *>(seq_addr),
                     *(x_desc_.get()), x_addr, *(y_desc_.get()), y_addr, hx_desc_, hx_addr, hy_addr, cx_desc_, cx_addr,
