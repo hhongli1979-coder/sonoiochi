@@ -3,6 +3,7 @@ import numpy as np
 import mindspore.context as context
 import mindspore.nn as nn
 from mindspore import Tensor
+import mindspore.ops.operations as P
 
 context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
 
@@ -10,7 +11,7 @@ context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
 class Net(nn.Cell):
     def __init__(self, transpose_x1, transpose_x2):
         super(Net, self).__init__()
-        self.matmul = nn.MatMul(transpose_x1, transpose_x2)
+        self.matmul = P.MatMul(transpose_x1, transpose_x2)
 
     def construct(self, x1, x2):
         return self.matmul(x1, x2)

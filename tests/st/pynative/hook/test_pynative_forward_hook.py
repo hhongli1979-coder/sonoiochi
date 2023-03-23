@@ -21,6 +21,17 @@ from mindspore.ops import GradOperation
 from mindspore.common import ParameterTuple
 from mindspore.common.api import jit
 from mindspore import ops as P
+from mindspore.nn.cell import Cell
+
+
+class MatMul(Cell):
+    def __init__(self):
+        """Initialize MatMul."""
+        super(MatMul, self).__init__()
+        self.matmul = P.MatMul()
+
+    def construct(self, x1, x2):
+        return self.matmul(x1, x2)
 
 
 def forward_pre_hook_fn_bn(cell_id, inp):
@@ -245,11 +256,11 @@ class CompareSingleNet5(nn.Cell):
 class MultiNet(nn.Cell):
     def __init__(self):
         super(MultiNet, self).__init__()
-        self.mul1 = nn.MatMul()
+        self.mul1 = MatMul()
         self.handle1 = self.mul1.register_forward_pre_hook(forward_pre_hook_fn_multi_add)
         self.handle2 = self.mul1.register_forward_hook(forward_hook_fn_conv)
         self.bn = nn.BatchNorm2d(2, momentum=0.99, eps=0.00001, gamma_init="ones")
-        self.mul2 = nn.MatMul()
+        self.mul2 = MatMul()
         self.handle3 = self.mul2.register_forward_pre_hook(forward_pre_hook_fn_multi_relu)
         self.handle4 = self.mul2.register_forward_hook(forward_hook_fn_add)
 
@@ -263,7 +274,7 @@ class MultiNet(nn.Cell):
 class CompareMultiNet1(nn.Cell):
     def __init__(self):
         super(CompareMultiNet1, self).__init__()
-        self.mul = nn.MatMul()
+        self.mul = MatMul()
         self.conv = nn.Conv2d(2, 2, kernel_size=2, stride=1, padding=0, weight_init="ones", pad_mode="valid")
         self.bn = nn.BatchNorm2d(2, momentum=0.99, eps=0.00001, gamma_init="ones")
         self.relu = nn.ReLU()
@@ -282,7 +293,7 @@ class CompareMultiNet1(nn.Cell):
 class CompareMultiNet2(nn.Cell):
     def __init__(self):
         super(CompareMultiNet2, self).__init__()
-        self.mul = nn.MatMul()
+        self.mul = MatMul()
         self.conv = nn.Conv2d(2, 2, kernel_size=2, stride=1, padding=0, weight_init="ones", pad_mode="valid")
         self.bn = nn.BatchNorm2d(2, momentum=0.99, eps=0.00001, gamma_init="ones")
         self.relu = nn.ReLU()
