@@ -27,6 +27,8 @@
 namespace mindspore {
 namespace device {
 namespace cpu {
+class TopologyNode;
+
 // The timeout for server collective communication in case of network jitter.
 constexpr uint32_t kCollectiveCommTimeout = 30;
 // The max timeout for server collective communication, used in disaster recovery to prevent networking flapping.

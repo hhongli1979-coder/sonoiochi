@@ -19,6 +19,8 @@
 namespace mindspore {
 namespace ps {
 namespace core {
+struct ClusterConfig;
+
 bool RecoveryBase::Initialize(const std::string &config_json) {
   std::unique_lock<std::mutex> lock(recovery_mtx_);
   nlohmann::json recovery_config;

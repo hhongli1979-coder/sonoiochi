@@ -31,6 +31,8 @@
 #endif
 namespace mindspore {
 class ActorThreadPool;
+class ActorBase;
+
 class ActorWorker : public Worker {
  public:
   explicit ActorWorker(ThreadPool *pool, size_t index) : Worker(pool, index) {}

@@ -18,7 +18,6 @@
 #include "frontend/operator/graph_bprop/utils.h"
 #include "frontend/operator/graph_bprop/ops_utils.h"
 #include "include/common/utils/utils.h"
-#include "utils/check_convert_utils.h"
 
 namespace mindspore {
 namespace graph_bprop {

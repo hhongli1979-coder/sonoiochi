@@ -27,6 +27,8 @@
 #include "utils/any.h"
 
 namespace mindspore {
+class AnfNode;
+
 namespace trace {
 constexpr auto kSectionPrefix = " - ";
 

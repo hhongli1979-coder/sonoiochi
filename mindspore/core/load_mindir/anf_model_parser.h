@@ -27,7 +27,20 @@
 #include "proto/mind_ir.pb.h"
 #include "utils/crypto.h"
 
+namespace mind_ir {
+class AttributeProto;
+class GraphProto;
+class MapTensorProto;
+class ModelProto;
+class NodeProto;
+class PrimitiveProto;
+class TensorProto;
+class ValueInfoProto;
+}  // namespace mind_ir
+
 namespace mindspore {
+class QuantizationParam;
+
 using int32 = int32_t;
 using int64 = int64_t;
 using uint64 = uint64_t;

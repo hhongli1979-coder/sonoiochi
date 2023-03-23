@@ -32,6 +32,9 @@
 #include "abstract/ops/op_infer.h"
 
 namespace mindspore {
+struct PrimitiveEqual;
+struct PrimitiveHasher;
+
 namespace abstract {
 using InferAbstractImpl = AbstractBasePtr (*)(const abstract::AnalysisEnginePtr &, const PrimitivePtr &,
                                               const AbstractBasePtrList &);

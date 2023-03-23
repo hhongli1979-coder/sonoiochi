@@ -43,6 +43,11 @@
 #endif
 
 namespace mindspore {
+class UserData;
+namespace ops {
+class BaseOperator;
+}  // namespace ops
+
 enum KernelType : int {
   UNKNOWN_KERNEL_TYPE = 0,
   AKG_KERNEL,
@@ -236,6 +241,7 @@ using TensorInfoPtr = std::shared_ptr<TensorInfo>;
 using BaseOperatorPtr = std::shared_ptr<ops::BaseOperator>;
 
 class KernelAttr;
+
 // we extend KernelTensor to represent tensor/map_tensor/list/tuple/scalar data type.
 class BACKEND_EXPORT KernelTensor {
  public:

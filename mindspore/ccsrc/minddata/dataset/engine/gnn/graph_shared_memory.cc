@@ -17,9 +17,9 @@
 #include "minddata/dataset/engine/gnn/graph_shared_memory.h"
 
 #include <string>
+
 #include "utils/file_utils.h"
 #include "utils/ms_utils.h"
-#include "minddata/dataset/util/log_adapter.h"
 
 namespace mindspore {
 namespace dataset {

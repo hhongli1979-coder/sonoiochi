@@ -17,9 +17,10 @@
 #include "include/api/context.h"
 #include "cxx_api/model/model_impl.h"
 #include "cxx_api/factory.h"
-#include "include/common/utils/utils.h"
 
 namespace mindspore {
+class TrainCfg;
+
 Status Model::Build(GraphCell graph_cell, const std::shared_ptr<Context> &model_context,
                     const std::shared_ptr<TrainCfg> &) {
   if (graph_cell.GetGraph() == nullptr) {

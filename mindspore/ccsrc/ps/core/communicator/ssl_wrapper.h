@@ -24,7 +24,6 @@
 #include <assert.h>
 #include <openssl/pkcs12.h>
 #include <openssl/bio.h>
-
 #include <iostream>
 #include <string>
 #include <memory>

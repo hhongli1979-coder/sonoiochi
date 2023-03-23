@@ -33,6 +33,11 @@
 namespace mindspore {
 namespace ps {
 namespace core {
+class HttpMessageHandler;
+class MessageHandler;
+class MessageMeta;
+class TcpConnection;
+
 enum class TcpUserCommand { kPush, kPull };
 
 // CommunicatorBase is used to receive request and send response for server.

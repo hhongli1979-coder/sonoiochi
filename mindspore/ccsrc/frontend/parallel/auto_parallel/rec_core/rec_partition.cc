@@ -21,7 +21,6 @@
 #include <utility>
 #include <vector>
 
-#include "ir/anf.h"
 #include "frontend/parallel/status.h"
 #include "frontend/parallel/ops_info/ops_utils.h"
 

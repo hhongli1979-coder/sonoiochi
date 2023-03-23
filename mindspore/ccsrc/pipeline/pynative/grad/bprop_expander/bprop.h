@@ -21,11 +21,14 @@
 #include <utility>
 #include <string>
 #include <memory>
+
 #include "ir/anf.h"
 #include "pipeline/pynative/grad/bprop_expander/bprop_irbuilder.h"
 
 namespace mindspore {
 namespace expander {
+class CppInfer;
+
 namespace bprop {
 using UserType = mindspore::HashMap<AnfNodePtr, std::vector<std::pair<std::weak_ptr<CNode>, int>>>;
 class BpropExpander {

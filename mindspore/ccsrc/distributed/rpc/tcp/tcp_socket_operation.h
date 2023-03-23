@@ -23,6 +23,8 @@
 namespace mindspore {
 namespace distributed {
 namespace rpc {
+struct Connection;
+
 class TCPSocketOperation : public SocketOperation {
  public:
   ssize_t ReceivePeek(Connection *connection, char *recvBuf, uint32_t recvLen) override;

@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 #include "include/api/cell.h"
-#include "include/api/context.h"
+
 #include "cxx_api/factory.h"
 #include "cxx_api/graph/graph_impl.h"
 

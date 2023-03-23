@@ -15,12 +15,16 @@
  */
 
 #include "ps/core/communicator/tcp_msg_handler.h"
+
 #include <memory>
 #include <utility>
 
 namespace mindspore {
 namespace ps {
 namespace core {
+class MessageMeta;
+class TcpConnection;
+
 TcpMsgHandler::TcpMsgHandler(AbstractNode *abstract_node, const std::shared_ptr<core::TcpConnection> &conn,
                              const std::shared_ptr<MessageMeta> &meta, DataPtr data, size_t size)
     : abstract_node_(abstract_node), tcp_conn_(conn), meta_(meta), data_(nullptr), len_(size) {

@@ -15,28 +15,14 @@
  */
 
 #include "ps/core/communicator/http_server.h"
-#include "ps/core/communicator/http_message_handler.h"
+
 #include "ps/core/comm_util.h"
 
 #ifdef WIN32
 #include <WinSock2.h>
 #endif
 #include <arpa/inet.h>
-#include <event.h>
-#include <event2/buffer.h>
-#include <event2/bufferevent.h>
-#include <event2/bufferevent_compat.h>
-#include <event2/http.h>
-#include <event2/http_compat.h>
-#include <event2/http_struct.h>
-#include <event2/listener.h>
-#include <event2/util.h>
-
 #include <cstdio>
-#include <cstdlib>
-#include <cstring>
-#include <functional>
-#include <regex>
 
 namespace mindspore {
 namespace ps {

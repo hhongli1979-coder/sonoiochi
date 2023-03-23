@@ -22,6 +22,7 @@
 #include <mutex>
 #include <string>
 #include <vector>
+
 #include "minddata/dataset/util/system_pool.h"
 #include "minddata/dataset/util/buddy.h"
 #include "minddata/dataset/util/path.h"
@@ -31,6 +32,9 @@
 namespace mindspore {
 namespace dataset {
 class StorageManager;
+class BuddySpace;
+class ReadableSlice;
+class WritableSlice;
 
 class StorageContainer {
  public:

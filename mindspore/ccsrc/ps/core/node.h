@@ -43,6 +43,8 @@
 namespace mindspore {
 namespace ps {
 namespace core {
+class TcpClient;
+
 constexpr int kTimeoutInSeconds = 30;
 constexpr int kCommTimeoutInSeconds = 10;
 constexpr int kCommTimeoutInThreeSeconds = 3;

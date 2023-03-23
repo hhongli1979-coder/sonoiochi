@@ -17,7 +17,7 @@
  */
 
 #include "ir/meta_func_graph.h"
-#include "utils/ms_context.h"
+
 #include "abstract/abstract_function.h"
 #include "mindspore/core/ops/core_ops.h"
 

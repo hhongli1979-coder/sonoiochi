@@ -35,6 +35,8 @@
 #include "include/common/visible.h"
 
 namespace mindspore {
+class BaseRef;
+
 namespace tensor {
 class Tensor;
 }  // namespace tensor

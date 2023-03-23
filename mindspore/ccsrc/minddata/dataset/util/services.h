@@ -22,9 +22,17 @@
 #include <mutex>
 #include <string>
 #include <vector>
+
 #include "minddata/dataset/util/memory_pool.h"
 #include "minddata/dataset/util/allocator.h"
 #include "minddata/dataset/util/service.h"
+
+namespace mindspore {
+namespace dataset {
+class MemoryPool;
+class Service;
+}  // namespace dataset
+}  // namespace mindspore
 
 #define UNIQUEID_LEN 36
 #define UNIQUEID_LIST_LIMITS 1024

@@ -15,17 +15,20 @@
  */
 #include "include/api/serialization.h"
 #include <fstream>
-#include <sstream>
 #include "cxx_api/graph/graph_data.h"
 #include "utils/log_adapter.h"
 #include "mindspore/core/load_mindir/load_model.h"
 #if !defined(_WIN32) && !defined(_WIN64)
 #include "cxx_api/dlutils.h"
-#include "minddata/dataset/include/dataset/execute.h"
 #endif
 #include "utils/crypto.h"
 
 namespace mindspore {
+class Model;
+namespace dataset {
+class Execute;
+}  // namespace dataset
+
 static Status RealPath(const std::string &file, std::string *realpath_str) {
   MS_EXCEPTION_IF_NULL(realpath_str);
   char real_path_mem[PATH_MAX] = {0};

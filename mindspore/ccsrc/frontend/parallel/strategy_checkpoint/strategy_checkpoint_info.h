@@ -30,6 +30,8 @@
 
 namespace mindspore {
 namespace parallel {
+class TensorLayout;
+
 using StrategyMap = mindspore::HashMap<std::string, StrategyPtr>;
 using TensorLayoutPtr = std::shared_ptr<TensorLayout>;
 using TensorInfoMap = mindspore::HashMap<std::string, TensorLayoutPtr>;

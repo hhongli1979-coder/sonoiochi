@@ -42,6 +42,14 @@ using mindspore::profiler::ascend::NodeMemory;
 using mindspore::profiler::ascend::TensorMemory;
 #endif
 namespace mindspore {
+namespace profiler {
+namespace ascend {
+class MemoryProfiling;
+class NodeMemory;
+class TensorMemory;
+}  // namespace ascend
+}  // namespace profiler
+
 namespace somas {
 constexpr auto kRetryIntervalSeconds = 500;
 constexpr auto kRefNodeTensorNum = 2;
