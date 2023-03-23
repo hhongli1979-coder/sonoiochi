@@ -23,6 +23,7 @@
 #include "utils/ms_utils.h"
 #include "include/common/utils/utils.h"
 #include "utils/convert_utils_base.h"
+#include "include/common/utils/offload_context.h"
 #if defined(_WIN32) || defined(_WIN64)
 #include <windows.h>
 #else
@@ -183,6 +184,11 @@ void MsContext::RefreshMemoryOffload() {
     MS_LOG(WARNING) << "Memory offload is not available when GRAPH_OP_RUN is not set to 1.";
     set_param(MS_CTX_ENABLE_MEM_OFFLOAD, false);
     return;
+  }
+  auto offload_context = OffloadContext::GetInstance();
+  if (target == kAscendDevice && offload_context->enable_aio() && offload_context->enable_pinned_mem()) {
+    MS_LOG(WARNING) << "Anable aio and enable pinned mem cannot be turned on at the same time.";
+    offload_context->set_enable_aio(false);
   }
   if (get_param<int>(MS_CTX_MEMORY_OPTIMIZE_LEVEL) == kOptimizeO1) {
     MS_LOG(WARNING) << "Memory offload is not available when memory_optimize_level is set to O1.";
