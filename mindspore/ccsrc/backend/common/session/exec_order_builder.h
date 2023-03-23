@@ -44,7 +44,9 @@ class ExecOrderBuilder {
 
   void FindIndependentNodes();
 
-  std::vector<CNodePtr> Build();
+  std::vector<CNodePtr> BFSBuild();
+
+  std::vector<CNodePtr> DFSBuild();
 
   void EnqueueReadyNodes(const AnfNodePtr &node, std::deque<AnfNodePtr> *visit_queue, bool comm_first = true);
 
