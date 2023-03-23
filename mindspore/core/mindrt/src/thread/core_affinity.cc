@@ -220,7 +220,7 @@ float CoreAffinity::GetServerFrequency() {
   // The CPU cores in the server of the numa architecture are the same.
   // The main frequency of the first core is obtained.
 #ifdef _MSC_VER
-  FILE *fp = _popen("cat /proc/cpuinfo|grep cpu\\ MHz | sed -e 's/.*:[^0-9]//'", "r");
+  FILE *fp = _popen("cat /proc/cpuinfo | grep 'cpu MHz' | sed -e 's/.*: //'", "r");
 #else
   FILE *fp = popen("cat /proc/cpuinfo|grep cpu\\ MHz | sed -e 's/.*:[^0-9]//'", "r");
 #endif
