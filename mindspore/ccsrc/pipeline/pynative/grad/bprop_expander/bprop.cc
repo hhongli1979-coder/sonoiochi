@@ -275,8 +275,8 @@ class GraphModeBuilder : public BpropIRBuilder {
     return outputs;
   }
 
- private:
-  NodePtr EmitOp(const PrimitivePtr &prim, const NodePtrList &inputs, const DAttr &attrs) const {
+ protected:
+  NodePtr EmitOp(const PrimitivePtr &prim, const NodePtrList &inputs) const {
     if (prim->name() == "Switch") {
       has_ctrl_flow_ = true;
     }
@@ -300,8 +300,8 @@ class GraphModeBuilder : public BpropIRBuilder {
 };
 
 bool ExpandBpropInGraphMode(const BpropHandle *handle, const PrimitivePtr &prim, const FuncGraphPtr &graph) {
-  static bool use_imm_infer = (common::GetEnv("MS_DEV_BPROP_IMM_INFER") == "on");
-  static bool dump_result = (common::GetEnv("MS_DEV_DUMP_BPROP") == "on");
+  static const bool use_imm_infer = (common::GetEnv("MS_DEV_BPROP_IMM_INFER") == "on");
+  static const bool dump_result = (common::GetEnv("MS_DEV_DUMP_BPROP") == "on");
   auto name = prim->name();
   if (handle == nullptr) {
     MS_LOG(DEBUG) << "Bprop IRBuilder [" << name << "] is not registered in bprop expander.";
