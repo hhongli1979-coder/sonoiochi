@@ -1,5 +1,5 @@
 /**
- * Copyright 2022 Huawei Technologies Co., Ltd
+ * Copyright 2022-2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -160,7 +160,7 @@ ShapeArray RegenerateOutputShapeFunc(const ShapeArray &inputs) {
   MS_EXCEPTION_IF_CHECK_FAIL(axis.size() == 1, "axis should be a scalar.");
   auto axis_value = axis[0];
   if (axis_value < 0) {
-    axis_value += x_shape.size();
+    axis_value += SizeToLong(x_shape.size());
   }
 
   auto batch_dims = inputs.at(3);
@@ -168,8 +168,8 @@ ShapeArray RegenerateOutputShapeFunc(const ShapeArray &inputs) {
   auto batch_dims_value = batch_dims[0];
 
   std::vector<int64_t> out_shape(x_shape.begin(), x_shape.begin() + axis_value);
-  out_shape.insert(out_shape.end(), indices_shape.begin() + batch_dims_value, indices_shape.end());
-  out_shape.insert(out_shape.end(), x_shape.begin() + axis_value + 1, x_shape.end());
+  (void)out_shape.insert(out_shape.end(), indices_shape.begin() + batch_dims_value, indices_shape.end());
+  (void)out_shape.insert(out_shape.end(), x_shape.begin() + axis_value + 1, x_shape.end());
   return {out_shape};
 }
 
