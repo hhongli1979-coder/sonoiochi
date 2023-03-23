@@ -17,7 +17,6 @@
 
 import numpy as np
 import mindspore as ms
-from mindspore import nn
 from mindspore.common import Tensor
 from mindspore.common import dtype as mstype
 from mindspore.ops import functional as F
@@ -345,8 +344,8 @@ def get_bprop_tensor_add(self):
 @bprop_getters.register(P.MatrixInverse)
 def get_bprop_matrix_inverse(self):
     """Grad definition for `MatrixInverse` operation."""
-    matmul_x1 = nn.MatMul(transpose_x1=True)
-    matmul_x2 = nn.MatMul(transpose_x2=True)
+    matmul_x1 = P.MatMul(transpose_a=True)
+    matmul_x2 = P.MatMul(transpose_b=True)
     neg = P.Neg()
 
     def bprop(x, out, dout):

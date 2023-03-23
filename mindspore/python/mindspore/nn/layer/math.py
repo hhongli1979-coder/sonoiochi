@@ -19,7 +19,6 @@ import numpy as np
 
 from mindspore.ops import operations as P
 from mindspore.common.tensor import Tensor
-from mindspore.common._decorator import deprecated
 from mindspore.ops.primitive import constexpr, _primexpr
 from mindspore.ops import functional as F
 from mindspore.nn.cell import Cell
@@ -33,7 +32,6 @@ __all__ = ['ReduceLogSumExp',
            'IGamma',
            'LBeta',
            'CosineSimilarity',
-           'MatMul',
            'Moments',
            'MatInverse',
            'MatDet',
@@ -802,60 +800,6 @@ def matmul_op_select(x1_shape, x2_shape, transpose_x1, transpose_x2):
     return matmul_op
 
 
-class MatMul(Cell):
-    r"""
-    The nn.MatMul interface is deprecated, please use the :class:`mindspore.ops.matmul` instead.
-
-    Supported Platforms:
-        deprecated
-    """
-
-    @deprecated('1.2', 'ops.matmul', False)
-    def __init__(self, transpose_x1=False, transpose_x2=False):
-        """Initialize MatMul."""
-        super(MatMul, self).__init__()
-
-        validator.check_value_type('transpose_x1', transpose_x1, [bool], self.cls_name)
-        validator.check_value_type('transpose_x2', transpose_x2, [bool], self.cls_name)
-        self.transpose_x1 = transpose_x1
-        self.transpose_x2 = transpose_x2
-        self.shape_op = P.Shape()
-        self.expand_op = P.ExpandDims()
-        self.squeeze_left_op = P.Squeeze(-2)
-        self.squeeze_right_op = P.Squeeze(-1)
-        self.reduce_sum_op = P.ReduceSum(keep_dims=False)
-
-    def construct(self, x1, x2):
-        x1_shape = self.shape_op(x1)
-        x2_shape = self.shape_op(x2)
-        matmul_op = matmul_op_select(x1_shape, x2_shape, self.transpose_x1, self.transpose_x2)
-
-        x1_dim, x2_dim = len(x1_shape), len(x2_shape)
-        if x1_dim == x2_dim and x2_dim == 1:
-            return self.reduce_sum_op(matmul_op(x1, x2), -1)
-        if x1_dim == 1:
-            x1 = self.expand_op(x1, 0)
-            x1_shape = self.shape_op(x1)
-        if x2_dim == 1:
-            x2 = self.expand_op(x2, 1)
-            x2_shape = self.shape_op(x2)
-
-        x1_broadcast_shape, x2_broadcast_shape = get_broadcast_matmul_shape(x1_shape, x2_shape)
-        if x1_broadcast_shape != x1_shape:
-            x1 = F.broadcast_to(x1, x1_broadcast_shape)
-        if x2_broadcast_shape != x2_shape:
-            x2 = F.broadcast_to(x2, x2_broadcast_shape)
-
-        matmul_broadcast = matmul_op(x1, x2)
-
-        if x1_dim == 1:
-            matmul_broadcast = self.squeeze_left_op(matmul_broadcast)
-        if x2_dim == 1:
-            matmul_broadcast = self.squeeze_right_op(matmul_broadcast)
-
-        return matmul_broadcast
-
-
 class CosineSimilarity(Cell):
     r"""
     Computes cosine similarity.
@@ -1048,7 +992,7 @@ class MatInverse(Cell):
         super(MatInverse, self).__init__()
         self.dtype = P.DType()
         self.choleskytrsm = P.CholeskyTrsm()
-        self.matmul = MatMul(transpose_x1=True)
+        self.matmul = P.MatMul(transpose_a=True)
 
     def construct(self, a):
         input_dtype = self.dtype(a)

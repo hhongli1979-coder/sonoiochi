@@ -71,6 +71,7 @@ class HookHandle:
             >>> import mindspore.nn as nn
             >>> from mindspore import Tensor
             >>> from mindspore.ops import GradOperation
+            >>> import mindspore.ops.operations as P
             >>> ms.set_context(mode=ms.PYNATIVE_MODE)
             >>> def forward_pre_hook_fn(cell_id, inputs):
             ...     print("forward inputs: ", inputs)
@@ -78,7 +79,7 @@ class HookHandle:
             >>> class Net(nn.Cell):
             ...     def __init__(self):
             ...         super(Net, self).__init__()
-            ...         self.mul = nn.MatMul()
+            ...         self.mul = P.MatMul()
             ...         self.handle = self.mul.register_forward_pre_hook(forward_pre_hook_fn)
             ...
             ...     def construct(self, x, y):

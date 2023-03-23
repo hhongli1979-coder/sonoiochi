@@ -19,6 +19,18 @@ from mindspore import Tensor
 from mindspore import context
 from mindspore.ops import GradOperation
 from mindspore.common import ParameterTuple
+import mindspore.ops.operations as P
+from mindspore.nn.cell import Cell
+
+
+class MatMul(Cell):
+    def __init__(self):
+        """Initialize MatMul."""
+        super(MatMul, self).__init__()
+        self.matmul = P.MatMul()
+
+    def construct(self, x1, x2):
+        return self.matmul(x1, x2)
 
 
 def forward_pre_hook_fn_add(cell_id, inp):
@@ -60,7 +72,7 @@ def backward_hook_fn4(cell_id, grad_inp, grad_outp):
 class Net(nn.Cell):
     def __init__(self):
         super(Net, self).__init__()
-        self.mul = nn.MatMul()
+        self.mul = MatMul()
         self.handle = self.mul.register_backward_hook(backward_hook_fn)
 
     def construct(self, x, y):
