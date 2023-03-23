@@ -1137,9 +1137,8 @@ class ResizeBilinear(Cell):
     def construct(self, x, size=None, scale_factor=None, align_corners=False):
         shape = bilinear(x.shape, size, scale_factor,
                          align_corners, self.cls_name)
-        resize_bilinear = P.ResizeBilinear(
-            shape, align_corners, self.half_pixel_centers)
-        return resize_bilinear(x)
+        resize_bilinear = P.ResizeBilinearV2(align_corners, self.half_pixel_centers)
+        return resize_bilinear(x, shape)
 
 
 class Unfold(Cell):
