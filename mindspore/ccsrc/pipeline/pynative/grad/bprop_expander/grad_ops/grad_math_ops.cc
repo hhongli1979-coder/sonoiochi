@@ -126,6 +126,33 @@ NodePtrList MinimumMaximumGrad(const BpropIRBuilder *ib, const NodePtr &x, const
   return BinopGradCommon(ib, x, y, grad_x, grad_y);
 }
 
+NodePtrList BpropMatrixDeterminantCommon(const BpropIRBuilder *ib, const std::string &op_name) {
+  auto x = ib->GetInput(kIndex0);
+  auto out = ib->GetInput(kIndex1);
+  auto dout = ib->GetInput(kIndex2);
+  auto x_adj_inv = ib->Emit("MatrixInverse", {x}, {{"adjoint", MakeValue(true)}});
+  auto shape_func = [](const ShapeArray &inputs) -> ShapeArray {
+    auto new_shape = inputs.at(0);
+    new_shape.push_back(1);
+    new_shape.push_back(1);
+    return {new_shape};
+  };
+  auto infer_func = [](const ShapeArray &inputs, const std::unordered_set<size_t> &) -> ShapeVector {
+    auto new_shape = inputs.at(0);
+    return {IsDynamicRank(new_shape) ? -1 : static_cast<int64_t>(new_shape.size()) + 2};
+  };
+  NodePtr multipliers = nullptr;
+  if (op_name == "LogMatrixDeterminant") {
+    auto res = ib->ShapeCalc({ib->TupleGetItem(out, 1)}, shape_func, infer_func, {})[0];
+    multipliers = ib->Reshape(ib->TupleGetItem(dout, 1), res);
+  } else {
+    auto res = ib->ShapeCalc({out}, shape_func, infer_func, {})[0];
+    multipliers = ib->Reshape(ib->Mul(dout, out), res);
+  }
+  auto dx = ib->Mul(multipliers, x_adj_inv);
+  return {dx};
+}
+
 REG_BPROP_BUILDERS_BEGIN(GradMathOps)
 REG_BPROP_BUILDER("MatMul").SetUnusedInputs({i2}).SetBody(BODYFUNC(ib) {
   auto ta = ib->GetAttr<bool>("transpose_a");
@@ -1165,45 +1192,11 @@ REG_BPROP_BUILDER("Betainc").SetUnusedInputs({i3}).SetBody(BODYFUNC(ib) {
 });
 
 REG_BPROP_BUILDER("LogMatrixDeterminant").SetUnusedInputs({i1}).SetBody(BODYFUNC(ib) {
-  auto x = ib->GetInput(kIndex0);
-  auto out = ib->GetInput(kIndex1);
-  auto dout = ib->GetInput(kIndex2);
-  auto x_adj_inv = ib->Emit("MatrixInverse", {x}, {{"adjoint", MakeValue(true)}});
-  auto shape_func = [](const ShapeArray &inputs) -> ShapeArray {
-    auto new_shape = inputs.at(0);
-    new_shape.push_back(1);
-    new_shape.push_back(1);
-    return {new_shape};
-  };
-  auto infer_func = [](const ShapeArray &inputs, const std::unordered_set<size_t> &) -> ShapeVector {
-    auto new_shape = inputs.at(0);
-    return {IsDynamicRank(new_shape) ? -1 : static_cast<int64_t>(new_shape.size()) + 2};
-  };
-  auto res = ib->ShapeCalc({ib->TupleGetItem(out, 1)}, shape_func, infer_func, {})[0];
-  auto multipliers = ib->Reshape(ib->TupleGetItem(dout, 1), res);
-  auto dx = ib->Mul(multipliers, x_adj_inv);
-  return {dx};
+  return BpropMatrixDeterminantCommon(ib, "LogMatrixDeterminant");
 });
 
 REG_BPROP_BUILDER("MatrixDeterminant").SetBody(BODYFUNC(ib) {
-  auto x = ib->GetInput(kIndex0);
-  auto out = ib->GetInput(kIndex1);
-  auto dout = ib->GetInput(kIndex2);
-  auto x_adj_inv = ib->Emit("MatrixInverse", {x}, {{"adjoint", MakeValue(true)}});
-  auto shape_func = [](const ShapeArray &inputs) -> ShapeArray {
-    auto new_shape = inputs.at(0);
-    new_shape.push_back(1);
-    new_shape.push_back(1);
-    return {new_shape};
-  };
-  auto infer_func = [](const ShapeArray &inputs, const std::unordered_set<size_t> &) -> ShapeVector {
-    auto new_shape = inputs.at(0);
-    return {IsDynamicRank(new_shape) ? -1 : static_cast<int64_t>(new_shape.size()) + 2};
-  };
-  auto res = ib->ShapeCalc({out}, shape_func, infer_func, {})[0];
-  auto multipliers = ib->Reshape(ib->Mul(dout, out), res);
-  auto dx = ib->Mul(multipliers, x_adj_inv);
-  return {dx};
+  return BpropMatrixDeterminantCommon(ib, "MatrixDeterminant");
 });
 
 REG_BPROP_BUILDER("MatrixPower").SetUnusedInputs({i1}).SetBody(BODYFUNC(ib) {
@@ -1695,7 +1688,7 @@ REG_BPROP_BUILDER("LpNorm").SetBody(BODYFUNC(ib) {
 });
 
 REG_BPROP_BUILDER("Renorm").SetUnusedInputs({i1}).SetBody(BODYFUNC(ib) {
-  auto p = GetValue<float>(ib->GetAttr("p"));
+  auto p = static_cast<int64_t>(GetValue<float>(ib->GetAttr("p")));
   float ext = 1e-07;
   auto dim = GetIntList(ib->GetAttr("dim"))[0];
   auto max_norm = GetValue<float>(ib->GetAttr("maxnorm"));
