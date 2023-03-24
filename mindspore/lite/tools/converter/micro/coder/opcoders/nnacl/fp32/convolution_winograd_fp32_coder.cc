@@ -80,31 +80,23 @@ const std::array<std::string, kEight> OutputTransFuncRelu6List8 = {"",
 int ConvolutionWinogradFP32Coder::WinogradFilterTransform(const float *weight_data, float *matrix_g,
                                                           const float *matrix_gt, int oc_block) {
   MS_CHECK_TRUE(oc_block, "Divide by zero!");
-  return WinogradWeightTransform(weight_data, trans_weight_, matrix_g, matrix_gt, oc_block, input_unit_, kernel_unit_,
-                                 conv_param_->input_channel_, conv_param_->output_channel_, true);
+  return WinogradWeightTransform(weight_data, static_cast<float *>(trans_weight_), matrix_g, matrix_gt, oc_block,
+                                 input_unit_, kernel_unit_, conv_param_->input_channel_, conv_param_->output_channel_,
+                                 true);
 }
 
 int ConvolutionWinogradFP32Coder::InitTmpBuffer() {
   int channel_out = conv_param_->output_channel_;
   int oc8 = UP_DIV(channel_out, C8NUM);
-  int tile_num = C12NUM;
-  tile_buffer_size_ = thread_num_ * tile_num * input_unit_ * input_unit_ * conv_param_->input_channel_ * sizeof(float);
-  trans_input_ = reinterpret_cast<float *>(allocator_->Malloc(kNumberTypeFloat32, tile_buffer_size_, kWorkspace));
-  gemm_out_size_ = thread_num_ * tile_num * input_unit_ * input_unit_ * oc8 * C8NUM * sizeof(float);
-  gemm_out_ = reinterpret_cast<float *>(allocator_->Malloc(kNumberTypeFloat32, gemm_out_size_, kWorkspace));
-  tmp_data_size_ = thread_num_ * C4NUM * input_unit_ * input_unit_ * sizeof(float);
-  tmp_data_ = reinterpret_cast<float *>(allocator_->Malloc(kNumberTypeFloat32, tmp_data_size_, kWorkspace));
-  col_buffer_size_ = thread_num_ * tile_num * conv_param_->input_channel_ * sizeof(float);
-  col_buffer_ = reinterpret_cast<float *>(allocator_->Malloc(kNumberTypeFloat32, col_buffer_size_, kWorkspace));
-  return RET_OK;
-}
-
-int ConvolutionWinogradFP32Coder::ReSize() {
-  // malloc tmp buffer
-  int ret = ConfigInputOutput();
-  MS_CHECK_RET_CODE(ret, "ConfigInputOutput failed.");
-  ret = InitTmpBuffer();
-  MS_CHECK_RET_CODE(ret, "Init tmp buffer failed.");
+  tile_buffer_size_ =
+    thread_num_ * row_tile_ * input_unit_ * input_unit_ * conv_param_->input_channel_ * DataTypeSize(data_type_);
+  trans_input_ = allocator_->Malloc(data_type_, tile_buffer_size_, kWorkspace);
+  gemm_out_size_ = thread_num_ * row_tile_ * input_unit_ * input_unit_ * oc8 * col_tile_ * DataTypeSize(data_type_);
+  gemm_out_ = allocator_->Malloc(data_type_, gemm_out_size_, kWorkspace);
+  tmp_data_size_ = thread_num_ * C4NUM * input_unit_ * input_unit_ * DataTypeSize(data_type_);
+  tmp_data_ = allocator_->Malloc(data_type_, tmp_data_size_, kWorkspace);
+  col_buffer_size_ = thread_num_ * row_tile_ * conv_param_->input_channel_ * DataTypeSize(data_type_);
+  col_buffer_ = allocator_->Malloc(data_type_, col_buffer_size_, kWorkspace);
   return RET_OK;
 }
 
@@ -115,12 +107,18 @@ int ConvolutionWinogradFP32Coder::Prepare(CoderContext *const context) {
   input_unit_ = output_unit_ + kernel_unit_ - 1;
   conv_param_->input_unit_ = input_unit_;
   conv_param_->output_unit_ = output_unit_;
-  ret = InitWeightBias();
+  ret = InitWeightBias(context);
   MS_CHECK_RET_CODE(ret, "Init weight bias failed.");
-  return ReSize();
-}  // namespace micro
+  ret = ConfigInputOutput();
+  MS_CHECK_RET_CODE(ret, "ConfigInputOutput failed.");
+  conv_param_->out_format_ = output_tensor_->format();
+  // malloc tmp buffer
+  ret = InitTmpBuffer();
+  MS_CHECK_RET_CODE(ret, "Init tmp buffer failed.");
+  return RET_OK;
+}
 
-int ConvolutionWinogradFP32Coder::InitWeightBias() {
+int ConvolutionWinogradFP32Coder::InitWeightBias(CoderContext *const context) {
   int in_channel = filter_tensor_->Channel();
   int out_channel = filter_tensor_->Batch();
   MS_CHECK_TRUE(in_channel > 0, "invalid in channel size");
@@ -128,15 +126,13 @@ int ConvolutionWinogradFP32Coder::InitWeightBias() {
   conv_param_->input_channel_ = in_channel;
   conv_param_->output_channel_ = out_channel;
 
-  int oc4 = UP_DIV(out_channel, C4NUM);
-  const int oc_block = C8NUM;
   int oc_block_num = UP_DIV(out_channel, C8NUM);
   // init weight
-  int trans_matrix_data_size = input_unit_ * input_unit_ * in_channel * oc_block_num * oc_block;
-  trans_weight_ = reinterpret_cast<float *>(
-    allocator_->Malloc(kNumberTypeFloat32, trans_matrix_data_size * sizeof(float), kOfflinePackWeight));
+  int trans_matrix_data_size = input_unit_ * input_unit_ * in_channel * oc_block_num * col_tile_;
+  trans_weight_ = allocator_->Malloc(data_type_, trans_matrix_data_size * DataTypeSize(data_type_), kOfflinePackWeight);
   MS_CHECK_PTR(trans_weight_);
-  int ret = memset_s(trans_weight_, trans_matrix_data_size * sizeof(float), 0, trans_matrix_data_size * sizeof(float));
+  int ret = memset_s(trans_weight_, trans_matrix_data_size * DataTypeSize(data_type_), 0,
+                     trans_matrix_data_size * DataTypeSize(data_type_));
   MS_CHECK_RET_CODE(ret, "memset_s failed!");
   float matrix_g[k64];
   float matrix_gt[k64];
@@ -153,20 +149,19 @@ int ConvolutionWinogradFP32Coder::InitWeightBias() {
   auto out_channel_size = static_cast<size_t>(out_channel);
   auto weight_data = reinterpret_cast<float *>(filter_tensor_->data());
   MS_CHECK_PTR(weight_data);
-  ret = WinogradFilterTransform(weight_data, matrix_g, matrix_gt, oc_block);
+  ret = WinogradFilterTransform(weight_data, matrix_g, matrix_gt, col_tile_);
   MS_CHECK_RET_CODE(ret, "winograd filter transform failed!");
   // init bias
-  int new_bias_ele_num = oc4 * C4NUM;
-  auto new_bias_ele_size = static_cast<size_t>(new_bias_ele_num * sizeof(float));
-  new_bias_ = reinterpret_cast<float *>(allocator_->Malloc(kNumberTypeFloat32, new_bias_ele_size, kOfflinePackWeight));
+  int new_bias_ele_num = UP_DIV(out_channel, C4NUM) * C4NUM;
+  auto new_bias_ele_size = static_cast<size_t>(new_bias_ele_num * DataTypeSize(data_type_));
+  new_bias_ = allocator_->Malloc(data_type_, new_bias_ele_size, kOfflinePackWeight);
   MS_CHECK_PTR(new_bias_);
   ret = memset_s(new_bias_, new_bias_ele_size, 0, new_bias_ele_size);
   MS_CHECK_RET_CODE(ret, "memset_s failed!");
   if (input_tensors_.size() == kInputSize2) {
-    auto ori_bias_addr = reinterpret_cast<float *>(bias_tensor_->data());
-    MS_CHECK_PTR(ori_bias_addr);
-    MS_CHECK_RET_CODE(memcpy_s(new_bias_, new_bias_ele_size, ori_bias_addr, out_channel_size * sizeof(float)),
-                      "memcpy_s failed!");
+    MS_CHECK_RET_CODE(
+      memcpy_s(new_bias_, new_bias_ele_size, bias_tensor_->data(), out_channel_size * DataTypeSize(data_type_)),
+      "memcpy_s failed!");
   } else {
     MS_CHECK_RET_CODE(memset_s(new_bias_, new_bias_ele_size, 0, new_bias_ele_size), "memset_s failed!");
   }
@@ -217,28 +212,7 @@ std::string ConvolutionWinogradFP32Coder::GetOutputTransFunc(int input_unit, int
   }
 }
 
-int ConvolutionWinogradFP32Coder::DoCode(CoderContext *const context) {
-  Collect(context,
-          {
-            "nnacl/fp32/conv_winograd_fp32.h",
-            "nnacl/common_func.h",
-          },
-          {
-            "common_func.c",
-            "conv_int8.c",
-            "matmul_int8.c",
-            "pack_fp32.c",
-            "conv_winograd_fp32.c",
-            "winograd_transform.c",
-            "common_func_fp32.c",
-            "fixed_point.c",
-            "winograd_utils.c",
-            "conv_common_base.c",
-            "minimal_filtering_generator.c",
-          });
-  if (support_parallel_) {
-    Collect(context, {"wrapper/fp32/conv_winograd_fp32_wrapper.h"}, {"conv_winograd_fp32_wrapper.c"});
-  }
+void ConvolutionWinogradFP32Coder::CollectFilesForFunc(CoderContext *const context) {
   if (target_ == kARM32) {
     Collect(context, {}, {},
             {
@@ -264,6 +238,31 @@ int ConvolutionWinogradFP32Coder::DoCode(CoderContext *const context) {
               "MatmulInt8.S",
             });
   }
+  Collect(context,
+          {
+            "nnacl/fp32/conv_winograd_fp32.h",
+            "nnacl/common_func.h",
+          },
+          {
+            "common_func.c",
+            "conv_int8.c",
+            "matmul_int8.c",
+            "pack_fp32.c",
+            "conv_winograd_fp32.c",
+            "winograd_transform.c",
+            "common_func_fp32.c",
+            "fixed_point.c",
+            "winograd_utils.c",
+            "conv_common_base.c",
+            "minimal_filtering_generator.c",
+          });
+  if (support_parallel_) {
+    Collect(context, {"wrapper/fp32/conv_winograd_fp32_wrapper.h"}, {"conv_winograd_fp32_wrapper.c"});
+  }
+}
+
+int ConvolutionWinogradFP32Coder::DoCode(CoderContext *const context) {
+  CollectFilesForFunc(context);
 
   NNaclFp32Serializer code;
   // call the op function
@@ -271,18 +270,21 @@ int ConvolutionWinogradFP32Coder::DoCode(CoderContext *const context) {
   code.CodeFunction("memset", gemm_out_, "0", gemm_out_size_);
   code.CodeFunction("memset", tmp_data_, "0", tmp_data_size_);
   code.CodeFunction("memset", col_buffer_, "0", col_buffer_size_);
-  code << "    float *tmp_buffer_address_list[4] = {" << allocator_->GetRuntimeAddr(trans_input_) << ", "
-       << allocator_->GetRuntimeAddr(gemm_out_) << ", " << allocator_->GetRuntimeAddr(tmp_data_) << ", "
-       << allocator_->GetRuntimeAddr(col_buffer_) << "};\n";
+  code << "    float *tmp_buffer_address_list[4] = {" << allocator_->GetRuntimeAddr(static_cast<float *>(trans_input_))
+       << ", " << allocator_->GetRuntimeAddr(static_cast<float *>(gemm_out_)) << ", "
+       << allocator_->GetRuntimeAddr(static_cast<float *>(tmp_data_)) << ", "
+       << allocator_->GetRuntimeAddr(static_cast<float *>(col_buffer_)) << "};\n";
   code.CodeStruct("conv_parameter", *conv_param_);
   code.CodeStruct("trans_func", trans_func_str_);
+  auto trans_weight_str = MemoryAllocator::GetInstance()->GetRuntimeAddr(static_cast<float *>(trans_weight_));
+  auto new_bias_str = MemoryAllocator::GetInstance()->GetRuntimeAddr(static_cast<float *>(new_bias_));
   if (support_parallel_) {
-    code.CodeBaseStruct("ConvWinogradFp32Args", kRunArgs, input_tensor_, trans_weight_, new_bias_, output_tensor_,
+    code.CodeBaseStruct("ConvWinogradFp32Args", kRunArgs, input_tensor_, trans_weight_str, new_bias_str, output_tensor_,
                         "tmp_buffer_address_list", "&conv_parameter", "trans_func");
     code.CodeFunction(kParallelLaunch, "ConvWinogradFp32Run", kRunArgsAddr, "conv_parameter.thread_num_");
   } else {
     // code operator func
-    code.CodeFunction("ConvWinogardFp32", input_tensor_, trans_weight_, new_bias_, output_tensor_,
+    code.CodeFunction("ConvWinogardFp32", input_tensor_, trans_weight_str, new_bias_str, output_tensor_,
                       "tmp_buffer_address_list", kDefaultTaskId, "&conv_parameter", "trans_func");
   }
   context->AppendCode(code.str());

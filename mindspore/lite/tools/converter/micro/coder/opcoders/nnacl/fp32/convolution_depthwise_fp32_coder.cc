@@ -24,27 +24,28 @@
 namespace mindspore::lite::micro::nnacl {
 int ConvolutionDepthwiseFP32Coder::Prepare(CoderContext *const context) {
   MS_CHECK_RET_CODE(Conv2DBaseCoder::Init(), "Conv2DBaseCoder::Init() failed!");
-  MS_CHECK_RET_CODE(InitWeightBias(), "dwconvolution do init weightbais failed");
-  conv_param_->thread_num_ = MSMIN(thread_num_, conv_param_->output_h_);
+  MS_CHECK_RET_CODE(InitWeightBias(context), "dwconvolution do init weightbais failed");
+  if (data_type_ == kNumberTypeFloat32) {
+    conv_param_->thread_num_ = MSMIN(thread_num_, conv_param_->output_h_);
+  }
   return RET_OK;
 }
 
-int ConvolutionDepthwiseFP32Coder::InitWeightBias() {
+int ConvolutionDepthwiseFP32Coder::InitWeightBias(CoderContext *const context) {
   auto *origin_weight = reinterpret_cast<float *>(filter_tensor_->data());
   MS_CHECK_PTR(origin_weight);
   int channel = filter_tensor_->Batch();
   size_t pack_weight_size = filter_tensor_->Batch() * filter_tensor_->Height() * filter_tensor_->Width();
-  size_t packed_weight_data_size = pack_weight_size * sizeof(float);
-  packed_weight_ =
-    reinterpret_cast<float *>(allocator_->Malloc(kNumberTypeFloat32, packed_weight_data_size, kOfflinePackWeight));
+  size_t packed_weight_data_size = pack_weight_size * DataTypeSize(data_type_);
+  packed_weight_ = allocator_->Malloc(data_type_, packed_weight_data_size, kOfflinePackWeight);
   MS_CHECK_PTR(packed_weight_);
   MS_CHECK_RET_CODE(memset_s(packed_weight_, packed_weight_data_size, 0, packed_weight_data_size),
                     "memset packed weight failed!");
-  PackNCHWToNHWCFp32(origin_weight, packed_weight_, 1, filter_tensor_->Height() * filter_tensor_->Width(), channel,
-                     kDefaultTaskId, 0);
+  PackNCHWToNHWCFp32(origin_weight, reinterpret_cast<float *>(packed_weight_), 1,
+                     filter_tensor_->Height() * filter_tensor_->Width(), channel, kDefaultTaskId, 0);
 
-  auto bias_size = static_cast<size_t>(channel * sizeof(float));
-  bias_ = reinterpret_cast<float *>(allocator_->Malloc(kNumberTypeFloat32, bias_size, kOfflinePackWeight));
+  auto bias_size = static_cast<size_t>(channel * DataTypeSize(data_type_));
+  bias_ = allocator_->Malloc(data_type_, bias_size, kOfflinePackWeight);
   MS_CHECK_PTR(bias_);
   MS_CHECK_RET_CODE(memset_s(bias_, bias_size, 0, bias_size), "memset bias failed!");
   // init bias
@@ -56,10 +57,7 @@ int ConvolutionDepthwiseFP32Coder::InitWeightBias() {
   return RET_OK;
 }
 
-int ConvolutionDepthwiseFP32Coder::DoCode(CoderContext *const context) {
-  MS_CHECK_TRUE(conv_param_->input_channel_ == conv_param_->output_channel_,
-                "Only support input channel equals output channel.");
-  // generate code .h .c
+void ConvolutionDepthwiseFP32Coder::CollectFilesForFunc(CoderContext *const context) {
   if (target_ != kX86) {
     Collect(context, {}, {},
             {
@@ -78,6 +76,13 @@ int ConvolutionDepthwiseFP32Coder::DoCode(CoderContext *const context) {
             "activation_fp32.c",
           },
           {});
+}
+
+int ConvolutionDepthwiseFP32Coder::DoCode(CoderContext *const context) {
+  MS_CHECK_TRUE(conv_param_->input_channel_ == conv_param_->output_channel_,
+                "Only support input channel equals output channel.");
+  // generate code .h .c
+  CollectFilesForFunc(context);
   nnacl::NNaclFp32Serializer code;
   // call the op function
   std::string param_name = "conv_parameter";
@@ -86,7 +91,10 @@ int ConvolutionDepthwiseFP32Coder::DoCode(CoderContext *const context) {
     code << "    " << param_name << ".op_parameter_.thread_num_ = 1;\n";
     code << "    " << param_name << ".thread_num_ = 1;\n";
   }
-  code.CodeFunction("ConvDw", output_tensor_, input_tensor_, packed_weight_, bias_, "&" + param_name, kDefaultTaskId);
+  auto packed_weight_str = "(float *)" + MemoryAllocator::GetInstance()->GetRuntimeAddr(packed_weight_);
+  auto bias_str = "(float *)" + MemoryAllocator::GetInstance()->GetRuntimeAddr(bias_);
+  code.CodeFunction("ConvDw", output_tensor_, input_tensor_, packed_weight_str, bias_str, "&" + param_name,
+                    kDefaultTaskId);
   context->AppendCode(code.str());
   return RET_OK;
 }

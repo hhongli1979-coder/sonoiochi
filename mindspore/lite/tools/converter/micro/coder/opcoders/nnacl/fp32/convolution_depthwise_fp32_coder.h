@@ -22,7 +22,7 @@
 #include "src/litert/kernel/cpu/fp32/convolution_depthwise_fp32.h"
 
 namespace mindspore::lite::micro::nnacl {
-class ConvolutionDepthwiseFP32Coder final : public Conv2DBaseCoder {
+class ConvolutionDepthwiseFP32Coder : public Conv2DBaseCoder {
  public:
   ConvolutionDepthwiseFP32Coder(const std::vector<Tensor *> &in_tensors, const std::vector<Tensor *> &out_tensors,
                                 const LiteGraph::Node *node, size_t node_index, Target target)
@@ -33,10 +33,12 @@ class ConvolutionDepthwiseFP32Coder final : public Conv2DBaseCoder {
 
   int DoCode(CoderContext *const context) override;
 
- private:
-  int InitWeightBias();
-  float *packed_weight_{nullptr};
-  float *bias_{nullptr};
+ protected:
+  virtual int InitWeightBias(CoderContext *const context);
+  virtual void CollectFilesForFunc(CoderContext *const context);
+  void *packed_weight_{nullptr};
+  void *bias_{nullptr};
+  TypeId data_type_{kNumberTypeFloat32};
 };
 }  // namespace mindspore::lite::micro::nnacl
 #endif  // MINDSPORE_LITE_TOOLS_CONVERTER_MICRO_CODER_OPCODERS_NNACL_FP32_CONVOLUTION_DEPTHWISE_FP32_CODER_H_
