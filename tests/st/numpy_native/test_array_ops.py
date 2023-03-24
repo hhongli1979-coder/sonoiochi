@@ -1388,7 +1388,8 @@ def test_tensor_reshape():
     with pytest.raises(TypeError):
         tensor_list = tensor_list.reshape({0, 1, 2})
     with pytest.raises(ValueError):
-        tensor_list = tensor_list.reshape(1, 2, 3)
+        tensor_list_error = tensor_list.reshape(1, 2, 3)
+        print(tensor_list_error)
     assert tensor_list.reshape([-1, 4]).shape == (2, 4)
     assert tensor_list.reshape(1, -1, 4).shape == (1, 2, 4)
 
