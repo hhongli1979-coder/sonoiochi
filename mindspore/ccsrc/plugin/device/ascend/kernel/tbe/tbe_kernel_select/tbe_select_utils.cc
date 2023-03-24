@@ -51,8 +51,8 @@ bool HostCheck::CheckValidDeviceShape(const AnfNodePtr &node) {
   for (size_t i = 0; i < real_input_num; i++) {
     auto format = AnfAlgo::GetInputFormat(node, i);
     if (!CheckValidInOutDeviceShape(node, i, false, format)) {
-      MS_LOG(WARNING) << "TBE Host check input device shape failed, node:" << node->fullname_with_scope()
-                      << ", format:" << format;
+      MS_LOG(DEBUG) << "TBE Host check input device shape failed, node:" << node->fullname_with_scope()
+                    << ", format:" << format;
       return false;
     }
   }
@@ -61,8 +61,8 @@ bool HostCheck::CheckValidDeviceShape(const AnfNodePtr &node) {
   for (size_t i = 0; i < real_output_num; i++) {
     auto format = AnfAlgo::GetOutputFormat(node, i);
     if (!CheckValidInOutDeviceShape(node, i, true, format)) {
-      MS_LOG(WARNING) << "TBE Host check output device shape failed, node:" << node->fullname_with_scope()
-                      << ", format:" << format;
+      MS_LOG(DEBUG) << "TBE Host check output device shape failed, node:" << node->fullname_with_scope()
+                    << ", format:" << format;
       return false;
     }
   }
