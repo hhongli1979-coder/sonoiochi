@@ -491,6 +491,7 @@ class GraphSplitter {
 
   // Eliminate nodes which are on other machine's graphs and add control edges for nodes of this process's graph.
   void SplitGraph(const std::vector<SplitGraphSegment> &segments, const InterProcessOpEdgesInfo &comm_edges);
+  void SplitGraph(const InterProcessOpEdgesInfo &comm_edges);
   void SplitGraph(const FusedInterProcessOpPairMap &fused_inter_process_op_pairs);
 
   /**
@@ -590,9 +591,11 @@ class GraphSplitter {
 
   // Replace nodes inputs with Recv nodes.
   void ReplaceOriginNodesWithRecv(const FusedInterProcessOpPairMap &fused_inter_process_op_pairs);
+  void ReplaceOriginNodesWithRecv(const InterProcessOpEdgesInfo &comm_edges);
 
   // Add outputs edges for send nodes so that they won't be optimized out.
   void AddDependencyForSend(const FusedInterProcessOpPairMap &fused_inter_process_op_pairs);
+  void AddDependencyForSend(const InterProcessOpEdgesInfo &comm_edges);
 
   // Judge whether two nodes have the same distributed label.
   bool IsNodesWithSameLabel(const AnfNodePtr &node1, const AnfNodePtr &node2);
