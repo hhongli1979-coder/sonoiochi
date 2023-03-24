@@ -387,6 +387,7 @@ void AscendGraphOptimization::HardWareOptimization(const KernelGraphPtr &graph) 
     graphkernel::GraphKernelOptimize(graph);
     graph->SetExecOrderByDefault();
   }
+
   MS_LOG(INFO) << "Status record: end hardware optimize. graph id: " << graph->graph_id();
 }
 

@@ -24,39 +24,8 @@
 namespace mindspore {
 namespace opt {
 void InsertRecomputedNodes(const FuncGraphPtr &graph) {
-  MS_EXCEPTION_IF_NULL(graph);
-  auto mng = graph->manager();
-  MS_EXCEPTION_IF_NULL(mng);
   std::list<CNodePtr> orders = graph->GetOrderedCnodes();
-  std::vector<CNodePtr> origin_nodes_topological(orders.cbegin(), orders.cend());
-  SetRecomputedAttr(graph, origin_nodes_topological);
-  // Get candidate origin recomputed nodes which have no grad inputs and output to at least one grad node directly.
-  std::vector<CNodePtr> candidate_recomputed_nodes = FindCandidateRecomputedNodes(mng, origin_nodes_topological);
-  mindspore::HashSet<CNodePtr> visited_nodes;
-  for (const auto &candidate_recomputed_node : candidate_recomputed_nodes) {
-    if (visited_nodes.find(candidate_recomputed_node) != visited_nodes.end()) {
-      continue;
-    }
-    mindspore::HashSet<CNodePtr> max_recomputed_sub_graph = {candidate_recomputed_node};
-    // Get max continuous recomputed sub-graph.
-    GetMaxSubGraph(mng, &max_recomputed_sub_graph, true, true);
-    visited_nodes.insert(max_recomputed_sub_graph.cbegin(), max_recomputed_sub_graph.cend());
-    // Get the origin recomputed nodes which directly output to the grad nodes.
-    mindspore::HashSet<CNodePtr> origin_recomputed_nodes;
-    mindspore::HashSet<CNodePtr> target_nodes;
-    GetOriginRecomputeAndTargetNodes(mng, max_recomputed_sub_graph, &origin_recomputed_nodes, &target_nodes);
-    // Also get the inputs of origin recomputed nodes which eventually output to the grad nodes.
-    GetMaxSubGraph(mng, &origin_recomputed_nodes, true, false);
-
-    // Get the inputs of the first target node in the topological sequence. The duplicated recomputed nodes should
-    // not be executed until these inputs are ready.
-    std::vector<AnfNodePtr> first_target_inputs =
-      GetFirstTargetInputs(origin_nodes_topological, origin_recomputed_nodes, target_nodes);
-    mindspore::HashMap<CNodePtr, CNodePtr> origin_to_recomputed_nodes;
-    // Begin duplicate origin recomputed nodes with each target node.
-    DuplicateRecomputedNodes(graph, target_nodes, origin_recomputed_nodes, first_target_inputs,
-                             &origin_to_recomputed_nodes);
-  }
+  (void)InsertCommonRecomputedNodes(graph);
   // Set need cse attr for doing cse after recompute.
   for (const auto &node : orders) {
     if (WithRecomputedScope(node)) {

@@ -81,6 +81,8 @@ class TbeKernelCompileManager {
   std::pair<std::vector<CNodePtr>, std::vector<CNodePtr>> TbeSingleOpCompile(const std::vector<CNodePtr> &node_list);
   // fusion op compile
   JsonNameMap TbeFusionOpCompile(const std::vector<FusionScopeInfo> &fusion_scopes);
+
+  void ReuseJsonNameForDuplicateNode(const std::string &origin_full_name, const std::string &duplicate_full_name);
   void ClearFailedLog() { failed_log_.clear(); }
   std::string failed_log() { return failed_log_; }
 
