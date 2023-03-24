@@ -2,12 +2,6 @@ set(3RD_DIR ${TOP_DIR}/third_party)
 set(LITE_DIR ${TOP_DIR}/mindspore/lite)
 set(MICRO_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../)
 
-if(MSLITE_ENABLE_CONVERTER AND NOT MACHINE_LINUX_ARM64)
-    set(CODEGEN_PATH ${CMAKE_BINARY_DIR}/micro/coder/codegen)
-else()
-    set(CODEGEN_PATH ${CMAKE_BINARY_DIR}/coder/codegen)
-endif()
-
 #include 3rd
 include_directories(${3RD_DIR})
 

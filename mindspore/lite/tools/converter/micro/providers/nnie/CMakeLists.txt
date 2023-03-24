@@ -18,7 +18,7 @@ elseif(${MSLITE_REGISTRY_DEVICE}  STREQUAL "Hi3559A")
     link_directories(${THIRD_PATRY_PATH}/hi3559_sdk/lib)
 endif()
 
-include_directories(${PKG_PATH}/tools/codegen/include)
+include_directories(${PKG_PATH}/tools/micro/include)
 include_directories(${PKG_PATH}/runtime/)
 include_directories(${LITE_DIR}/providers/nnie)
 include_directories(${LITE_DIR}/providers/nnie_proposal)

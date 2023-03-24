@@ -16,7 +16,7 @@
 
 ## Android编译部署
 
-本教程以MobileNetv2在安卓手机编译部署为例，使用用户快速了解codegen在安卓平台生成代码、工程构建以及部署的一系列流程。关于converter、codegen的获取以及详细参数介绍可参考mindspore的[编译构建介绍](https://www.mindspore.cn/lite/docs/zh-CN/master/use/build.html)。
+本教程以MobileNetv2在安卓手机编译部署为例，使用用户快速了解micro在安卓平台生成代码、工程构建以及部署的一系列流程。关于converter、micro的获取以及详细参数介绍可参考mindspore的[编译构建介绍](https://www.mindspore.cn/lite/docs/zh-CN/master/use/build.html)。
 
 ### 编译依赖
 
@@ -35,12 +35,12 @@
 bash mobilenetv2.sh -r ${dir}/mindspore-lite-${VERSION_STR}-linux-x64.tar.gz
 ```
 
-codegen编译[MobileNetv2模型](https://download.mindspore.cn/model_zoo/official/lite/quick_start/micro/mobilenetv2.tar.gz)，生成对应的模型推理代码。具体命令如下：
+micro编译[MobileNetv2模型](https://download.mindspore.cn/model_zoo/official/lite/quick_start/micro/mobilenetv2.tar.gz)，生成对应的模型推理代码。具体命令如下：
 ```shell
 ./converter_lite --fmk=TFLITE --modelFile=${model_dir}/mnist.tflite --outputFile=${SOURCE_CODE_DIR} --configFile=${COFIG_FILE}
 ```
 
-关于codegen的更多使用命令说明，可参见[codegen工具的详细介绍](https://www.mindspore.cn/lite/docs/zh-CN/master/use/downloads.html)
+关于micro的更多使用命令说明，可参见[micro工具的详细介绍](https://www.mindspore.cn/lite/docs/zh-CN/master/use/downloads.html)
 
 #### 生成代码工程说明
 
@@ -71,7 +71,7 @@ mindspore-lite-{version}-inference-android-{arch}
 └── tools
     ├── benchmark # 基准测试工具
     │   └── benchmark
-    └── codegen   # 代码生成工具
+    └── micro   # 代码生成工具
         ├── include  # 算子头文件
         └── lib      # 算子静态库
 ```

@@ -53,7 +53,7 @@ name: Softmax-7, DataType: 43, Size: 40, Shape: [1 10], Data:
 ======run success=======
 ```
 
-也可以按照**详细步骤**从生成代码开始逐步完成使用codegen编译一个MNIST分类模型的全流程。
+也可以按照**详细步骤**从生成代码开始逐步完成使用micro编译一个MNIST分类模型的全流程。
 
 ## 详细步骤
 
@@ -62,12 +62,12 @@ name: Softmax-7, DataType: 43, Size: 40, Shape: [1 10], Data:
 ```text
   mindspore-lite-{version}-linux-x64
  └── tools
-     └── codegen # 代码生成工具
+     └── micro # 代码生成工具
          ├── include                # 推理框架头文件
          │   ├── nnacl              # nnacl 算子头文件
          │   └── wrapper
          ├── lib
-         │   └── libwrapper.a       # MindSpore Lite CodeGen生成代码依赖的部分算子静态库
+         │   └── libwrapper.a       # MindSpore Lite Micro生成代码依赖的部分算子静态库
          └── third_party
              ├── include
              │   └── CMSIS          # ARM CMSIS NN 算子头文件
@@ -78,14 +78,14 @@ name: Softmax-7, DataType: 43, Size: 40, Shape: [1 10], Data:
 ### 生成代码
 
 **模型编译体验**第二步中会先下载[MNIST分类网络](https://download.mindspore.cn/model_zoo/official/lite/quick_start/micro/mnist.tar.gz)，  模型及输入输出标杆数据解压在 quick_start_micro/models 目录下。
-使用 Release 包中的 codegen 编译 MNIST 分类模型，生成对应的 x86 平台推理代码，具体命令如下：
+使用 Release 包中的 micro 编译 MNIST 分类模型，生成对应的 x86 平台推理代码，具体命令如下：
 
 ```shell
 ./converter_lite --fmk=TFLITE --modelFile=${model_dir}/mnist.tflite --outputFile=${SOURCE_CODE_DIR} --configFile=${COFIG_FILE}
 ```
 
 outputFile 指定micro代码生成目录，当前脚本目录下将生成source_code目录，其中包含了可编译构建的mnist分类模型的代码src和benchmark用例。
-> 关于codegen的更多使用命令说明，可参见[codegen使用说明](https://www.mindspore.cn/lite/docs/zh-CN/master/use/micro.html#自动生成的代码部署时依赖的头文件和lib的目录结构)。
+> 关于micro的更多使用命令说明，可参见[micro使用说明](https://www.mindspore.cn/lite/docs/zh-CN/master/use/micro.html#自动生成的代码部署时依赖的头文件和lib的目录结构)。
 
 ### 部署应用
 
@@ -177,7 +177,7 @@ outputFile 指定micro代码生成目录，当前脚本目录下将生成source_
 
 #### 编写推理代码示例
 
-本教程中的`benchmark`内部实现主要用于指导用户如何编写以及调用codegen编译的模型推理代码接口。以下为接口调用的详细介绍，
+本教程中的`benchmark`内部实现主要用于指导用户如何编写以及调用micro编译的模型推理代码接口。以下为接口调用的详细介绍，
 详情代码可以参见[examples/quick_start_micro/mnist_x86](https://gitee.com/mindspore/mindspore/tree/master/mindspore/lite/examples/quick_start_micro/mnist_x86)下的示例代码示例：
 
 1. **构建推理的上下文以及会话**
