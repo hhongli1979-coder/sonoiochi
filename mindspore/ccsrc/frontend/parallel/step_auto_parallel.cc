@@ -673,9 +673,9 @@ void ApplyApproximationForGraphs() {
   }
 }
 
-static void CreateEdgeAccrossMakeList(CNodePtr *prev_cnode, ValueNodePtr *prev_prim_anf_node, PrimitivePtr *prev_prim,
-                                      size_t *edge_count, const CNodePtr &cnode, const PrimitivePtr &prim,
-                                      const OperatorInfoPtr &node_op_info) {
+static void CreateEdgeAccrossMakeList(const CNodePtr &cnode, const PrimitivePtr &prim,
+                                      const OperatorInfoPtr &node_op_info, CNodePtr *prev_cnode,
+                                      ValueNodePtr *prev_prim_anf_node, PrimitivePtr *prev_prim, size_t *edge_count) {
   const auto &sub_inputs = (*prev_cnode)->inputs();
   for (size_t j = 1; j < sub_inputs.size(); ++j) {
     *prev_cnode = sub_inputs[j]->cast<CNodePtr>();
@@ -720,7 +720,7 @@ static void ConstructCNodeCostGraphEdges(const mindspore::CNodePtr &cnode) {
         break;
       } else if (prev_prim->name() == MAKE_LIST) {
         MS_LOG(INFO) << "Creating edges across the 'make_list' operator.";
-        CreateEdgeAccrossMakeList(&prev_cnode, &prev_prim_anf_node, &prev_prim, &edge_count, cnode, prim, node_op_info);
+        CreateEdgeAccrossMakeList(cnode, prim, node_op_info, &prev_cnode, &prev_prim_anf_node, &prev_prim, &edge_count);
         MS_LOG(INFO) << "Successfully created edges across the 'make_list' operator.";
         break;
       } else if (prev_prim->name() == prim::kTupleGetItem) {

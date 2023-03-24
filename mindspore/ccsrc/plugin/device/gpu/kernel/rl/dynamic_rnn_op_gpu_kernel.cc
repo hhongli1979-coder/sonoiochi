@@ -178,6 +178,9 @@ bool DynamicRnnOpBaseMod::LaunchKernel(const std::vector<AddressPtr> &inputs, co
   auto states_addr = GetPossiblyNullDeviceAddress<T>(outputs, outputs_states_index_);
   void *workspace_addr = GetPossiblyNullDeviceAddress<T>(workspace, 0);
 
+  CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(cudaStreamSynchronize(reinterpret_cast<cudaStream_t>(stream_ptr)),
+                                     "stream synchronize failed.");
+
   // copy seq_lens_ from seq_addr
   CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(
     cudaMemcpy(seq_lens_.data(), seq_addr, batch_size_ * sizeof(int32_t), cudaMemcpyDeviceToHost),
