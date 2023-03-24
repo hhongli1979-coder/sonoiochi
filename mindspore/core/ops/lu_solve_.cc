@@ -159,6 +159,20 @@ abstract::ShapePtr LuSolveInferShape(const PrimitivePtr &primitive, const std::v
     }
   }
 
+  if (x_shape.size() < 2 || lu_data_shape.size() < 2 || lu_pivots_shape.size() < 1) {
+    std::string error_msg = "Invalid shape: ";
+    if (x_shape.size() < 2) {
+      error_msg += "x should be at least 2 dimensions. ";
+    }
+    if (lu_data_shape.size() < 2) {
+      error_msg += "lu_data should be at least 2 dimensions. ";
+    }
+    if (lu_pivots_shape.size() < 2) {
+      error_msg += "lu_pivots should be at least 2 dimensions. ";
+    }
+    MS_EXCEPTION(ValueError) << error_msg;
+  } 
+  
   auto dim_vector = lu_data_shape;
   if (x_shape.size() >= lu_data_shape.size()) {
     return std::make_shared<abstract::Shape>(x_shape);
