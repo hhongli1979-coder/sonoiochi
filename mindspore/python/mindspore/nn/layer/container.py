@@ -42,11 +42,13 @@ def _valid_cell(cell, op_name=None):
     raise TypeError(f'{msg_prefix} each cell must be subclass of Cell, but got {type(cell).__name__}.')
 
 
-def _get_prefix_and_index(cells):
+def _get_prefix_and_index(cells, _prefix_listname=None):
     """get prefix and index of parameter name in sequential cell or cell list."""
     prefix = ""
     index = 0
     if not cells:
+        if _prefix_listname is not None:
+            prefix = _prefix_listname + "." + prefix
         return prefix, index
 
     cell_list = list(cells.items())
@@ -66,6 +68,8 @@ def _get_prefix_and_index(cells):
         break
 
     if first_param is None:
+        if _prefix_listname is not None:
+            prefix = _prefix_listname + "." + prefix
         return prefix, index
 
     split_names = first_param.name.split(".")
@@ -76,6 +80,8 @@ def _get_prefix_and_index(cells):
             index = idx
             if second_param is not None and second_param.name.split(".")[idx] == second_key:
                 break
+    if _prefix_listname is not None:
+        prefix = _prefix_listname + "." + prefix
     return prefix, index
 
 
@@ -203,7 +209,7 @@ class SequentialCell(Cell):
     def __setitem__(self, index, cell):
         cls_name = self.__class__.__name__
         if _valid_cell(cell, cls_name):
-            prefix, _ = _get_prefix_and_index(self._cells)
+            prefix, _ = _get_prefix_and_index(self._cells, self._prefix_listname)
             index = _valid_index(len(self), index, cls_name)
             key = list(self._cells.keys())[index]
             self._cells[key] = cell
@@ -225,7 +231,7 @@ class SequentialCell(Cell):
         else:
             raise TypeError(f"For '{cls_name}', the type of index must be int type or slice type, "
                             f"but got {type(index).__name__}")
-        prefix, key_index = _get_prefix_and_index(self._cells)
+        prefix, key_index = _get_prefix_and_index(self._cells, self._prefix_listname)
         temp_dict = OrderedDict()
         for idx, key in enumerate(self._cells.keys()):
             cell = self._cells[key]
@@ -276,7 +282,7 @@ class SequentialCell(Cell):
                [26.999863 26.999863]]]]
         """
         if _valid_cell(cell, self.__class__.__name__):
-            prefix, _ = _get_prefix_and_index(self._cells)
+            prefix, _ = _get_prefix_and_index(self._cells, self._prefix_listname)
             cell.update_parameters_name(prefix + str(len(self)) + ".")
             self._is_dynamic_name.append(True)
             self._cells[str(len(self))] = cell
@@ -299,7 +305,7 @@ class SequentialCell(Cell):
         idx = _valid_index(len(self), index, cls_name)
         _valid_cell(cell, cls_name)
         length = len(self)
-        prefix, key_index = _get_prefix_and_index(self._cells)
+        prefix, key_index = _get_prefix_and_index(self._cells, self._prefix_listname)
         while length > idx:
             if self._auto_prefix:
                 tmp_cell = self._cells[str(length-1)]
@@ -354,6 +360,7 @@ class CellList(_CellListBase, Cell):
         Cell.__init__(self, auto_prefix)
         if len(args) == 1:
             self.extend(args[0])
+        self._prefix_listname = None
 
     def __getitem__(self, index):
         cls_name = self.__class__.__name__
@@ -372,7 +379,7 @@ class CellList(_CellListBase, Cell):
                             f"but got {type(index).__name__}.")
         index = _valid_index(len(self), index, cls_name)
         if self._auto_prefix:
-            prefix, _ = _get_prefix_and_index(self._cells)
+            prefix, _ = _get_prefix_and_index(self._cells, self._prefix_listname)
             cell.update_parameters_name(prefix + str(index) + ".")
         self._cells[str(index)] = cell
 
@@ -389,7 +396,7 @@ class CellList(_CellListBase, Cell):
             raise TypeError(f"For '{cls_name}', the type of 'index' must be int or slice, "
                             f"but got {type(index).__name__}.")
         # adjust orderedDict
-        prefix, key_index = _get_prefix_and_index(self._cells)
+        prefix, key_index = _get_prefix_and_index(self._cells, self._prefix_listname)
         temp_dict = OrderedDict()
         for idx, cell in enumerate(self._cells.values()):
             if self._auto_prefix:
@@ -423,7 +430,7 @@ class CellList(_CellListBase, Cell):
         idx = _valid_index(len(self), index, cls_name)
         _valid_cell(cell, cls_name)
         length = len(self)
-        prefix, key_index = _get_prefix_and_index(self._cells)
+        prefix, key_index = _get_prefix_and_index(self._cells, self._prefix_listname)
         while length > idx:
             if self._auto_prefix:
                 tmp_cell = self._cells[str(length-1)]
@@ -449,7 +456,7 @@ class CellList(_CellListBase, Cell):
         if not isinstance(cells, list):
             raise TypeError(f"For '{cls_name}', the new cells wanted to append "
                             f"should be instance of list, but got {type(cells).__name__}.")
-        prefix, _ = _get_prefix_and_index(self._cells)
+        prefix, _ = _get_prefix_and_index(self._cells, self._prefix_listname)
         for cell in cells:
             if _valid_cell(cell, cls_name):
                 if self._auto_prefix:
@@ -466,7 +473,7 @@ class CellList(_CellListBase, Cell):
         """
         if _valid_cell(cell, self.__class__.__name__):
             if self._auto_prefix:
-                prefix, _ = _get_prefix_and_index(self._cells)
+                prefix, _ = _get_prefix_and_index(self._cells, self._prefix_listname)
                 cell.update_parameters_name(prefix + str(len(self)) + ".")
             self._cells[str(len(self))] = cell
 

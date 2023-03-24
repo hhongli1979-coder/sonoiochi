@@ -802,6 +802,7 @@ class Cell(Cell_):
             self._set_attr_for_parameter_in_list_or_tuple(name, value)
         elif isinstance(value, Cell):
             self._set_attr_for_cell(name, value)
+            value._prefix_listname = name
         elif params and name in params:
             self._set_attr_for_params(name, value)
         elif cells and name in cells:
@@ -1050,6 +1051,7 @@ class Cell(Cell_):
         if not isinstance(child_cell, Cell) and child_cell is not None:
             raise TypeError(f"For 'insert_child_to_cell', the argument 'child_cell' must be 'Cell' if not None, "
                             f"but got type {type(child_cell)}.")
+        child_cell.update_parameters_name(prefix=child_name + ".")
         self._cells[child_name] = child_cell
 
     def construct(self, *args, **kwargs):
