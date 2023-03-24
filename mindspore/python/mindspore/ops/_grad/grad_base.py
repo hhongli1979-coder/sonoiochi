@@ -17,7 +17,7 @@
 
 from mindspore.ops._register_for_op import Registry
 from mindspore.ops.primitive import Primitive
-from mindspore.common import Tensor
+from mindspore.ops.composite import base
 from mindspore.ops import operations as P
 from mindspore.common import dtype as mstype
 from mindspore.ops.operations._inner_ops import DynamicBroadcastTo
@@ -88,34 +88,6 @@ def get_taylor_fprop_fn(prim):
     return taylor_fprops.get(prim, None)
 
 
-def convert_to_tensor(data):
-    """convert mutable data to tensor"""
-    if isinstance(data, Tensor):
-        return True, data
-
-    if isinstance(data, list):
-        if F.is_sequence_value_unknown(data):
-            data_tensor = seq_op.ListToTensor()(data, ms.int64)
-            return True, data_tensor
-        return False, data
-    if isinstance(data, tuple):
-        if F.is_sequence_value_unknown(data):
-            data_tensor = seq_op.TupleToTensor()(data, ms.int64)
-            return True, data_tensor
-        return False, data
-    if isinstance(data, int):
-        if not F.isconstant(data):
-            data_tensor = F.scalar_to_tensor(data, ms.int64)
-            return True, data_tensor
-        return False, data
-    if isinstance(data, float):
-        if not F.isconstant(data):
-            data_tensor = F.scalar_to_tensor(data, ms.float32)
-            return True, data_tensor
-        return False, data
-    return False, data
-
-
 def dyn_rank(tensor):
     """get the rank of tensor"""
     out_rank = dyn_shape(dyn_shape(tensor))
@@ -173,3 +145,76 @@ def dyn_ones(shape, value_type):
 def sum_grad_reduce_axis(x, rx, keep_dims=False):
     """sum the grad_reduce_axis. when rx is an empty tensor and skip_mode is True, we need skip this reduce"""
     return P.ReduceSum(keep_dims=keep_dims, skip_mode=True)(x, rx)
+
+
+convert_to_tensor = base.MultitypeFuncGraph('convert_to_tensor', True)
+"""`convert_to_tensor` is a metafuncgraph object which will convert input to tensor"""
+
+
+@convert_to_tensor.register("Tensor")
+def _convert_tensor_to_tensor(data):
+    """
+    Convert tensor to tensor.
+
+    Args:
+        data (Tensor): tensor to convert
+
+    Returns:
+        Bool, indicate whether the output is mutable
+        Tensor, the result of convert.
+    """
+    return True, data
+
+
+@convert_to_tensor.register("List")
+def _convert_list_to_tensor(data):
+    """
+    Convert list to tensor.
+
+    Args:
+        data (List): list to convert
+
+    Returns:
+        Bool, indicate whether the output is mutable
+        Tensor, the result of convert.
+    """
+    if F.is_sequence_value_unknown(data):
+        data_tensor = seq_op.ListToTensor()(data, ms.int64)
+        return True, data_tensor
+    return False, data
+
+
+@convert_to_tensor.register("Tuple")
+def _convert_tuple_to_tensor(data):
+    """
+    Convert tuple to tensor.
+
+    Args:
+        data (Tuple): tuple to convert
+
+    Returns:
+        Bool, indicate whether the output is mutable
+        Tensor, the result of convert.
+    """
+    if F.is_sequence_value_unknown(data):
+        data_tensor = seq_op.TupleToTensor()(data, ms.int64)
+        return True, data_tensor
+    return False, data
+
+
+@convert_to_tensor.register("Number")
+def _convert_number_to_tensor(data):
+    """
+    Convert tuple to tensor.
+
+    Args:
+        data (Tuple): tuple to convert
+
+    Returns:
+        Bool, indicate whether the output is mutable
+        Tensor, the result of convert.
+    """
+    if not F.isconstant(data):
+        data_tensor = F.scalar_to_tensor(data, ms.int64)
+        return True, data_tensor
+    return False, data
