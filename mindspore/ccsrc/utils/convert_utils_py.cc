@@ -138,10 +138,13 @@ py::object TensorToPyData(const tensor::TensorPtr &tensor, const AbstractBasePtr
 }
 
 py::object ScalarPtrToPyData(const ScalarPtr &value) {
+  constexpr double eps = 1e-6;
   py::int_ int_v;
   py::float_ float_v;
   py::bool_ bool_v;
   TypeId scalar_type = value->type()->type_id();
+  float float_value;
+  double doubel_value;
   switch (scalar_type) {
     case kNumberTypeUInt8:
       MS_LOG(DEBUG) << "uint8";
@@ -177,7 +180,13 @@ py::object ScalarPtrToPyData(const ScalarPtr &value) {
       return int_v;
     case kNumberTypeFloat32:
       MS_LOG(DEBUG) << "float";
-      float_v = value->cast<FP32ImmPtr>()->value();
+      float_value = value->cast<FP32ImmPtr>()->value();
+      doubel_value = value->cast<FP32ImmPtr>()->prim_value();
+      if (std::abs(float_value - doubel_value) < eps) {
+        float_v = doubel_value;
+      } else {
+        float_v = float_value;
+      }
       return float_v;
     case kNumberTypeFloat64:
       MS_LOG(DEBUG) << "double";
@@ -782,5 +791,29 @@ ValuePtr PyStubNodeCast(const py::handle &obj) {
     return py::getattr(obj, stub::PY_ATTR_TENSOR).cast<tensor::TensorPtr>();
   }
   return stub;
+}
+
+ValuePtr ShallowCopyTensorValue(const ValuePtr &value) {
+  MS_EXCEPTION_IF_NULL(value);
+  if (value->isa<tensor::Tensor>()) {
+    auto tensor_value = value->cast<tensor::TensorPtr>();
+    MS_EXCEPTION_IF_NULL(tensor_value);
+    auto shallow_tensor = std::make_shared<tensor::Tensor>(*tensor_value);
+    shallow_tensor->set_base_shape(tensor_value->base_shape_ptr());
+    return shallow_tensor;
+  } else if (value->isa<ValueSequence>()) {
+    std::vector<ValuePtr> values;
+    const auto &value_seq = value->cast<ValueSequencePtr>();
+    MS_EXCEPTION_IF_NULL(value_seq);
+    (void)std::transform(value_seq->value().begin(), value_seq->value().end(), std::back_inserter(values),
+                         [](const ValuePtr &elem) { return ShallowCopyTensorValue(elem); });
+    return std::make_shared<ValueTuple>(values);
+  } else if (value->isa<stub::StubNode>()) {
+    auto stub_node = value->cast<stub::StubNodePtr>();
+    MS_EXCEPTION_IF_NULL(stub_node);
+    return ShallowCopyTensorValue(stub_node->WaitValue());
+  } else {
+    return value;
+  }
 }
 }  // namespace mindspore

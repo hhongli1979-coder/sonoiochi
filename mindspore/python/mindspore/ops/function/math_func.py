@@ -570,7 +570,7 @@ def neg(input):
         out_{i} = - input_{i}
 
     Args:
-        input (Tensor): The input tensor with a dtype of Number, its rank must be in [0, 7] inclusive.
+        input (Tensor): The input tensor with a dtype of Number.
 
     Returns:
         Tensor, has the same shape and dtype as input.
@@ -881,7 +881,10 @@ def mul(input, other):
 
 def multiply(input, other):
     r"""
-    Refer to :func:`mindspore.ops.mul` for more details.
+    Alias for :func:`mindspore.ops.asinh`.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
     """
     return tensor_mul(input, other)
 
@@ -1407,7 +1410,7 @@ def inplace_add(x, v, indices):
 
     Args:
         x (Tensor): The first input is a tensor whose data type is float16, float32, float64 or int32.
-            :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should be less than 8.
+            Its rank should be less than 8.
         v (Tensor): The second input is a tensor that has the same dimension sizes as `x` except
             the first dimension, which must be the same as indices' size. It has the same data type with `x`.
         indices (Union[int, tuple]): Indices into the left-most dimension of `x`, and determines which rows of `x`
@@ -2423,8 +2426,7 @@ def tanh(input):
     where :math:`x_i` is an element of the input Tensor.
 
     Args:
-        input (Tensor): Tensor of shape :math:`(N, *)`, where :math:`*` means, any number of
-            additional dimensions, with float16 or float32 data type.
+        input (Tensor): Input of Tanh, with float16 or float32 data type.
 
     Returns:
         Tensor, with the same type and shape as the `input`.
@@ -3948,9 +3950,9 @@ def ne(x, y):
     .. math::
 
         out_{i} =\begin{cases}
-            & \text{True,    if } x_{i} \ne y_{i} \\
-            & \text{False,   if } x_{i} = y_{i}
-            \end{cases}
+        & \text{True,    if } x_{i} \ne y_{i} \\
+        & \text{False,   if } x_{i} = y_{i}
+        \end{cases}
 
     Args:
         x (Union[Tensor, Number, bool]): The first input is a number or
@@ -4669,7 +4671,7 @@ def histc(input, bins=100, min=0., max=0.):
     Elements lower than min or higher than max are ignored.
 
     Args:
-        input (Tensor): the input tensor, type support list [float16, float32, int32]
+        input (Tensor): the input tensor, type support list :math:`[float16, float32, int32]`.
         bins (int, optional): Number of histogram bins, optional. Default 100. If specified, must be positive.
         min (int, float, optional): An optional float of the lower end of the range (inclusive). Default value is 0.0.
         max (int, float, optional): An optional float of the upper end of the range (inclusive). Default value is 0.0.
@@ -5259,8 +5261,8 @@ def square(input):
 
 def outer(x1, x2):
     """
-    Return outer product of `x1` and `x2`. If `x1` is a vector of size n and `x2` is a vector of size m,
-    then output must be a matrix of size n x m.
+    Return outer product of `x1` and `x2`. If `x1` is a vector of size :math:`n`
+    and `x2` is a vector of size :math:`m` , then output must be a matrix of shape :math:`(n, m)` .
 
     Note:
         This function does not broadcast.
@@ -6388,9 +6390,8 @@ def atleast_1d(inputs):
 
 def dstack(inputs):
     r"""
-    Stacks tensors in sequence depth wise.
+    Stacks tensors along the third axis.
 
-    This is equivalent to concatenation along the third axis.
     1-D tensors :math:`(N,)` should be reshaped to :math:`(1,N,1)`.
     2-D tensors :math:`(M,N)` should be reshaped to :math:`(M,N,1)` before concatenation.
 
@@ -6400,7 +6401,7 @@ def dstack(inputs):
             1-D or 2-D tensors must have the same shape.
 
     Returns:
-        Tensor, formed by stacking the given tensors, will be at least 3-D.
+        Stacked Tensor, will be at least 3-D.
         The output shape is similar to the output of `numpy.dstack()` function.
 
     Raises:
@@ -6691,9 +6692,9 @@ def cartesian_prod(*inputs):
 
 def atleast_3d(inputs):
     r"""
-    Reshapes Tensor in `inputs`, every Tensor has at least 2 dimension after this operation.
+    Reshapes Tensor in `inputs`, every Tensor has at least 3 dimension after this operation.
 
-    Scalar, 1-D or 2-D Tensor is converted to 2-D Tensor,
+    Scalar, 1-D or 2-D Tensor is converted to 3-D Tensor,
     tensor with higher dimensions will be returned as it is.
 
     Args:
@@ -7583,6 +7584,12 @@ def _check_dtype(d1, d2):
     raise ValueError('the dtype is not supported.')
 
 
+@_primexpr
+def _check_last_dim_shape_eq(a, b):
+    if a.shape[-1] != b.shape[-1]:
+        raise ValueError('shapes are not aligned')
+
+
 def dot(a, b):
     """dot function"""
     res_dtype = _check_dtype(a.dtype, b.dtype)
@@ -7594,8 +7601,7 @@ def dot(a, b):
         perm = perm[:-2] + (perm[-1],) + (perm[-2],)
         b = ops.transpose(b, perm)
 
-    if a.shape[-1] != b.shape[-1]:
-        raise ValueError('shapes are not aligned')
+    _check_last_dim_shape_eq(a, b)
     a_aligned = a.reshape(-1, a.shape[-1]).astype(mstype.float32)
     output_aligned = b.reshape(-1, b.shape[-1]).astype(mstype.float32)
 
@@ -7742,11 +7748,11 @@ def norm(A, ord=None, dim=None, keepdim=False, *, dtype=None):
             if ord == 1:
                 if col_axis > row_axis:
                     col_axis -= 1
-                ret = A.abs().sum(row_axis).max(axis=col_axis)
+                ret = ops.max(A.abs().sum(row_axis), axis=col_axis)[0]
             elif ord == -1:
                 if col_axis > row_axis:
                     col_axis -= 1
-                ret = A.abs().sum(row_axis).min(axis=col_axis)
+                ret = ops.min(A.abs().sum(row_axis), axis=col_axis)[0]
             elif ord == 2:
                 ret = _multi_svd_norm(A, row_axis, col_axis, 'amax')
             elif ord == -2:
@@ -7768,9 +7774,9 @@ def norm(A, ord=None, dim=None, keepdim=False, *, dtype=None):
             return ops.sum(ops.abs(A).pow(ord), dim=dim, keepdim=keepdim).pow(1.0 / ord)
     if len(dim) == 1:
         if ord == float('inf'):
-            return ops.abs(A).max(dim, keepdim)
+            return ops.max(ops.abs(A), axis=dim[0], keepdims=keepdim)[0]
         if ord == -float('inf'):
-            return ops.abs(A).min(dim, keepdim)
+            return ops.min(ops.abs(A), axis=dim[0], keepdims=keepdim)[0]
         if ord == 0:
             # Zero norm
             return (A != 0).astype(A.dtype).sum(axis=dim, keepdims=keepdim)
@@ -7800,11 +7806,11 @@ def norm(A, ord=None, dim=None, keepdim=False, *, dtype=None):
         if ord == float('inf'):
             if row_axis > col_axis:
                 row_axis -= 1
-            ret = ops.reduce_sum(abs(A), col_axis).max(row_axis)
+            ret = ops.max(ops.reduce_sum(abs(A), col_axis), axis=row_axis)[0]
         elif ord == -float('inf'):
             if row_axis > col_axis:
                 row_axis -= 1
-            ret = ops.reduce_sum(abs(A), col_axis).min(row_axis)
+            ret = ops.min(ops.reduce_sum(abs(A), col_axis), axis=row_axis)[0]
         elif ord == 'fro':
             ret = ops.sqrt(ops.reduce_sum((ops.conj(A) * A), dim))
         elif ord == 'nuc':
@@ -9139,7 +9145,7 @@ def remainder(input, other):
 
     .. math::
 
-        out_{i} = input_{i} \text{ % } other_{i}
+        remainder(input, other) == input - input.div(other, rounding_mode="floor") * other
 
     .. warning::
         - When the elements of input exceed 2048, there might be accuracy problems.
@@ -9567,12 +9573,14 @@ def conj(input):
 def cross(input, other, dim=None):
     r"""
     Computes the cross product of `input` and `other` in dimension `dim`.
+    `input` and `other` must have the same shape, and the size of their `dim` dimension should be `3`.
+    If `dim` is not specified, it is set to be the first dimension found with the size `3`.
 
     Args:
         input (Tensor): input is a tensor.
         other (Tensor):  The other Tensor, `other` must have the same shape and type as input `input`, and
             the size of their `dim` dimension should be `3`.
-        dim (int): dimension to apply cross product in. if `dim` is None, it is set to be the first dimension
+        dim (int, optional): dimension to apply cross product in. if `dim` is None, it is set to be the first dimension
             found with the size `3`. Default: None.
 
     Returns:

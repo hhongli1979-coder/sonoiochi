@@ -25,6 +25,7 @@ from mindspore.ops import operations as P
 from mindspore.ops.operations import nn_ops as NN_OPS
 import mindspore.common.dtype as mstype
 from mindspore.ops.function.math_func import logsumexp
+from mindspore.ops.function.random_func import _get_seed
 from mindspore.common.tensor import Tensor
 from mindspore._c_expression import Tensor as Tensor_
 from mindspore.ops._primitive_cache import _get_cache_prim
@@ -1170,7 +1171,7 @@ def binary_cross_entropy_with_logits(logits, label, weight, pos_weight, reductio
     return bce_with_logits_loss_op(logits, label, weight, pos_weight)
 
 
-def dropout(input, p=0.5, training=True):
+def dropout(input, p=0.5, training=True, seed=None):
     """
     During training, randomly zeroes some of the elements of the input tensor
     with probability `p` from a Bernoulli distribution. It plays the role of
@@ -1182,6 +1183,8 @@ def dropout(input, p=0.5, training=True):
         p (float, optional): The dropping rate, between 0 and 1, e.g. p = 0.1,
             means dropping out 10% of input units. Default: 0.5.
         training (bool): Apply dropout if is True. Default: True.
+        seed (int, optional): Seed is used as entropy source for Random number engines generating pseudo-random numbers.
+            Default: None, which will be treated as 0.
 
     Returns:
         - **output** (Tensor) - Zeroed tensor, with the same shape and data type as `input`.
@@ -1200,10 +1203,12 @@ def dropout(input, p=0.5, training=True):
         >>> print(output.shape)
         (2, 2)
     """
+    check_bool_const(training, "training", "dropout")
     if training is False:
         return input
     keep_prob = 1 - p
-    out, _ = P.Dropout(keep_prob=keep_prob)(input)
+    seed0, seed1 = _get_seed(seed, "dropout")
+    out, _ = P.Dropout(keep_prob=keep_prob, Seed0=seed0, Seed1=seed1)(input)
     return out
 
 
@@ -1220,7 +1225,7 @@ def celu(x, alpha=1.0):
 
     Args:
         x (Tensor): The input of celu with data type of float16 or float32.
-        alpha (float): The :math:`\alpha` value for the Celu formulation. Default: 1.0
+        alpha (float, optional): The :math:`\alpha` value for the Celu formulation. Default: 1.0
 
     Returns:
         Tensor, has the same data type and shape as the input.
@@ -1296,7 +1301,7 @@ def dropout1d(input, p=0.5, training=True):
 
     if not isinstance(input, Tensor):
         raise TypeError(f"For dropout1d, 'input' must be Tensor, but got type {type(input)}.")
-
+    check_bool_const(training, "training", "dropout1d")
     if training is False:
         return input
     dropout_2d_op = NN_OPS.Dropout2D(1.0 - p)
@@ -1361,6 +1366,7 @@ def dropout2d(input, p=0.5, training=True):
         >>> print(output.shape)
         (2, 1, 2, 3)
     """
+    check_bool_const(training, "training", "dropout2d")
     if training is False:
         return input
     dropout_2d_op = NN_OPS.Dropout2D(1.0 - p)
@@ -1409,6 +1415,7 @@ def dropout3d(input, p=0.5, training=True):
         >>> print(output.shape)
         (2, 1, 2, 1, 2)
     """
+    check_bool_const(training, "training", "dropout3d")
     if training is False:
         return input
     dropout_3d_op = NN_OPS.Dropout3D(1.0 - p)
@@ -1870,7 +1877,7 @@ def flipud(input):
         input (Tensor): Input array.
 
     Returns:
-        Tensor.
+        Tensor after the flip.
 
     Raises:
         TypeError: If the input is not a tensor.
@@ -1901,7 +1908,7 @@ def fliplr(input):
         input (Tensor): Input tensor.
 
     Returns:
-        Tensor.
+        Tensor after the flip.
 
     Raises:
         TypeError: If the input is not a tensor.
@@ -1962,7 +1969,7 @@ def hardswish(x):
 
     .. math::
 
-        \text{hswish}(x_{i}) = x_{i} * \frac{ReLU6(x_{i} + 3)}{6},
+        \text{hswish}(x_{i}) = x_{i} * \frac{ReLU6(x_{i} + 3)}{6}
 
     where :math:`x_i` is an element of the input Tensor.
 
@@ -2916,13 +2923,13 @@ def prelu(x, weight):
     where :math:`x_i` is an element of a channel of the input, `w` is the weight of the channel.
 
     Note:
-        Scalar or 1-D input x is not supported on Ascend.
+        Scalar or 1-D Tensor is not supported on Ascend.
 
     Args:
         x (Tensor): The input Tensor of the activation function. The data type is float16 or float32.
           The shape is :math:`(N, *)` where :math:`*` means, any number of additional dimensions.
         weight (Tensor):  Weight Tensor. The data type is float16 or float32.
-          The weight can only be a vector, and the length is the same as the number of channels C of the `input_x`.
+          The weight can only be a Tensor, and the length is the same as the number of channels C of the `input_x`.
           On GPU devices, when the input is a scalar, the shape is (1,).
 
     Returns:
@@ -3597,7 +3604,7 @@ def lrn(x, depth_radius=5, bias=1.0, alpha=1.0, beta=0.5, norm_region="ACROSS_CH
         b_{c} = a_{c}\left(k + \frac{\alpha}{n}
         \sum_{c'=\max(0, c-n/2)}^{\min(N-1,c+n/2)}a_{c'}^2\right)^{-\beta}
 
-    where the :math:`a_{c}` indicates the specific value of the pixel corresponding to c in feature map;
+    where the :math:`a_{c}` indicates the specific value of the pixel corresponding to :math:`c` in feature map;
     where the :math:`n/2` indicates the `depth_radius`; where the :math:`k` indicates the `bias`;
     where the :math:`\alpha` indicates the `alpha`; where the :math:`\beta` indicates the `beta`.
 
@@ -3774,8 +3781,8 @@ def cosine_embedding_loss(input1, input2, target, margin=0.0, reduction="mean"):
         input2 (Tensor): Tensor of shape :math:`(N, *)`, same shape and dtype as `input1`.
         target (Tensor): Contains value 1 or -1. Suppose the shape of `input1` is
           :math:`(x_1, x_2, x_3, ..., x_R)`, then the shape of `target` must be :math:`(x_1, x_3, x_4, ..., x_R)`.
-        margin (float): Should be in [-1.0, 1.0]. Default 0.0.
-        reduction (str): Specifies which reduction to be applied to the output. It must be one of
+        margin (float, optional): Should be in [-1.0, 1.0]. Default 0.0.
+        reduction (str, optional): Specifies which reduction to be applied to the output. It must be one of
           "none", "mean", and "sum", meaning no reduction, reduce mean and sum on output, respectively. Default "mean".
 
     Returns:
@@ -3987,19 +3994,29 @@ def ctc_loss(log_probs, targets, input_lengths, target_lengths, blank=0, reducti
     """
     Calculates the CTC (Connectionist Temporal Classification) loss and the gradient.
 
+    CTC is a loss function in sequence labeling problems, which is mainly used to deal with the alignment of input
+    and output labels in sequence labeling problems.
+    While traditional sequence labeling algorithms require the input and output symbols to be perfectly aligned at
+    each moment, CTC expands the label collection and adds empty elements.
+    After labeling the sequence using the extended label set, all the prediction sequences that can be converted
+    into real sequences by the mapping function are correct prediction results, that is, the predicted sequence
+    can be obtained without data alignment processing.
+    Its objective function is to maximize the sum of probabilities of all correct prediction sequences.
+
     The CTC algorithm is proposed in `Connectionist Temporal Classification: Labeling Unsegmented Sequence Data with
     Recurrent Neural Networks <http://www.cs.toronto.edu/~graves/icml_2006.pdf>`_.
 
     Args:
         log_probs (Tensor): A tensor of shape (T, N, C), where T is input length, N is batch size and C is
             number of classes (including blank).
-        targets (Tensor): A tensor of shape (N, S), where S is max target length, means the target sequences.
-        input_lengths (Union(tuple, Tensor)): A tuple or Tensor of shape(N). It means the lengths of the input.
-        target_lengths (Union(tuple, Tensor)): A tuple or Tensor of shape(N). It means the lengths of the target.
-        blank (int): The blank label. Default: 0.
-        reduction (str): Implements the reduction method to the output with 'none', 'mean', or 'sum'.
-            Default: 'mean'.
-        zero_infinity (bool): Whether to set infinite loss and correlation gradient to 0. Default: False.
+        targets (Tensor): Target sequences. A tensor of shape (N, S), where S is max target length.
+        input_lengths (Union(tuple, Tensor)): Lengths of the input. A tuple or Tensor of shape(N).
+        target_lengths (Union(tuple, Tensor)): Lengths of the target. A tuple or Tensor of shape(N).
+        blank (int, optional): The blank label. Default: 0.
+        reduction (str, optional): Implements the reduction method to the output with 'none', 'mean', or 'sum',
+            respectively indicate that no calculation is specified, that the mean is used, and that is calculated
+            using summation. Default: 'mean'.
+        zero_infinity (bool, optional): Whether to set infinite loss and correlation gradient to 0. Default: False.
 
     Returns:
         neg_log_likelihood (Tensor), A loss value with shape :math:`(N)` , which is differentiable with respect to
@@ -4171,7 +4188,6 @@ def hinge_embedding_loss(inputs, targets, margin=1.0, reduction='mean'):
 
     Args:
         inputs (Tensor): Predicted values, represented as :math:`x` in the formula.
-            Tensor of shape :math:`(*)` where :math:`*` means any number of dimensions.
         targets (Tensor): Label values, represented as :math:`y` in the formula.
             Has the same shape as `inputs`, contains -1 or 1.
         margin (float, int): Threshold defined by Hinge Embedding Loss :math:`margin`.
@@ -4180,7 +4196,7 @@ def hinge_embedding_loss(inputs, targets, margin=1.0, reduction='mean'):
             Default: 'mean'.
 
     Returns:
-        Tensor or Tensor scalar, the computed loss depending on `reduction`.
+        Tensor or Tensor scalar, the computed loss depending on :math:`reduction`.
 
     Raises:
         TypeError: If `inputs` is not a Tensor.
@@ -4902,7 +4918,7 @@ def conv3d(inputs, weight, pad_mode="valid", padding=0, stride=1, dilation=1, gr
 
     Note:
         On Ascend platform, only group convolution in depthwise convolution scenarios is supported.
-        That is, when `group>1`, condition `C_{in}` = `C_{out}` = `group` must be satisfied.
+        That is, when `group>1`, condition :math:`C_{in} = C_{out} = group` must be satisfied.
 
     Args:
         inputs (Tensor): Tensor of shape :math:`(N, C_{in}, D_{in}, H_{in}, W_{in})`.
@@ -4925,10 +4941,10 @@ def conv3d(inputs, weight, pad_mode="valid", padding=0, stride=1, dilation=1, gr
             - pad: Implicit paddings on both sides of the input in depth, height and width. The number of `pad` will
               be padded to the input Tensor borders. `pad` must be greater than or equal to 0.
 
-        padding (Union[int, tuple[int]], optional): The pad value to be filled. Default: 0. If `pad` is an integer,
+        padding (Union[int, tuple[int]], optional): The pad value to be filled. If `pad` is an integer,
             the paddings of head, tail, top, bottom, left and right are the same, equal to pad.
             If `pad` is a tuple of six integers, the padding of head, tail, top, bottom,
-            left and right equal to pad[0], pad[1], pad[2], pad[3], pad[4] and pad[5] correspondingly.
+            left and right equal to pad[0], pad[1], pad[2], pad[3], pad[4] and pad[5] correspondingly. Default: 0.
         stride (Union[int, tuple[int]], optional): The distance of kernel moving, an int number that represents
             the height and width of movement are both strides, or a tuple of two int numbers that
             represent height and width of movement respectively. Default: 1.
@@ -5317,10 +5333,10 @@ def multilabel_soft_margin_loss(input, target, weight=None, reduction='mean'):
         \sum_{j = 1}^{C}\left(output_{ij}\log\frac{1}{1 + e^{- input_{ij}}} + \left( 1 - output_{ij}
         \right)\log\frac{e^{-input_{ij}}}{1 + e^{-input_{ij}}} \right)
 
-    where :math:`input{ij}` represents the predicted score of sample :math:`i` for class :math:`j`.
-    :math:`output{ij}` represents the binary label of sample :math:`i` for class :math:`j`, where
+    where :math:`input_{ij}` represents the predicted score of sample :math:`i` for class :math:`j`.
+    :math:`output_{ij}` represents the binary label of sample :math:`i` for class :math:`j`, where
     sample :math:`i` belongs to class :math:`j` if :math:`output{ij}=1` , and sample :math:`i` does
-    not belong to class :math:`j` if :math:`output{ij}=0`. For a multi-label classification task, each
+    not belong to class :math:`j` if :math:`output_{ij}=0`. For a multi-label classification task, each
     sample may have multiple labels with a value of 1 in the binary label :math:`output`. `weight` will
     multiply to the loss of each class if given.
 

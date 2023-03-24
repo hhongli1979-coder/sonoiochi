@@ -244,10 +244,10 @@ def cat(tensors, axis=0):
     r"""
     Connect input tensors along with the given axis.
 
-    The input data is a tuple of tensors. These tensors have the same rank :math:`R`. Set the given axis as :math:`m`,
-    and :math:`0 \le m < R`. Set the number of input tensors as :math:`N`. For the :math:`i`-th tensor :math:`t_i`,
-    it has the shape of :math:`(x_1, x_2, ..., x_{mi}, ..., x_R)`. :math:`x_{mi}` is the :math:`m`-th dimension of the
-    :math:`t_i`. Then, the shape of the output tensor is
+    The input data is a tuple or a list of tensors. These tensors have the same rank :math:`R`.
+    Set the given axis as :math:`m`, and :math:`0 \le m < R`. Set the number of input tensors as :math:`N`.
+    For the :math:`i`-th tensor :math:`t_i`, it has the shape of :math:`(x_1, x_2, ..., x_{mi}, ..., x_R)`.
+    :math:`x_{mi}` is the :math:`m`-th dimension of the :math:`t_i`. Then, the shape of the output tensor is
 
     .. math::
 
@@ -259,6 +259,7 @@ def cat(tensors, axis=0):
             To perform `concat` in the axis 0 direction, except for the :math:`0`-th axis,
             all other dimensions should be equal, that is,
             :math:`t1.shape[1] = t2.shape[1], t1.shape[2] = t2.shape[2], ..., t1.shape[R-1] = t2.shape[R-1]`,
+            where :math:`R` represents the rank of tensor.
         axis (int): The specified axis, whose value is in range :math:`[-R, R)`. Default: 0.
 
     Returns:
@@ -420,7 +421,7 @@ def where(condition, x, y):
     Args:
         condition (Tensor[bool]): If True, yield `x`, otherwise yield `y`.
         x (Union[Tensor, Scalar]): When `condition` is True, values to select from.
-        y (Union[Tensor, Scalar]): When `condition` is Fasle, values to select from.
+        y (Union[Tensor, Scalar]): When `condition` is False, values to select from.
 
     Returns:
         Tensor, elements are selected from `x` and `y`.
@@ -471,7 +472,7 @@ def reverse(x, axis):
 
     Args:
         x (Tensor): The target tensor. The data type is Number except float64.
-            The shape is :math:`(N,*)` where :math:`*` means, any number of additional dimensions.
+            The shape is :math:`(N, *)` where :math:`*` means, any number of additional dimensions.
         axis (Union[tuple(int), list(int)]): The indices of the dimensions to reverse.
 
     Outputs:
@@ -501,7 +502,7 @@ def reverse(x, axis):
 
 def ravel(input):
     """
-    Return a contiguous flattened tensor.
+    Expand the multidimensional Tensor into 1D along the 0 axis direction.
 
     Args:
         input (Tensor): A tensor to be flattened.
@@ -806,7 +807,7 @@ def chunk(input, chunks, axis=0):
     Args:
         input (Tensor): A Tensor to be cut.
         chunks (int): Number of sub-tensors to cut.
-        axis (int): Specify the dimensions that you want to split. Default: 0.
+        axis (int, optional): Specify the dimensions that you want to split. Default: 0.
 
     Returns:
         A tuple of sub-tensors.
@@ -1425,10 +1426,10 @@ def dyn_shape(input_x):
     Returns the shape of the input tensor.
 
     Args:
-        input_x (Tensor): The shape of tensor is :math:`(x_1, x_2, ..., x_R)`.
+        input_x (Tensor): The input Tensor.
 
     Returns:
-        Tensor[int], 1-dim Tensor of type int32
+        Tensor, the shape of `input_x` .
 
     Raises:
         TypeError: If `input_x` is not a Tensor.
@@ -3708,8 +3709,7 @@ def tensor_scatter_elements(input_x, indices, updates, axis=0, reduction="none")
         the corresponding `updates` will not be updated to `input_x`.
 
     Args:
-        input_x (Tensor): The target tensor.
-          The shape is :math:`(N,*)` where :math:`*` means,any number of additional dimensions.
+        input_x (Tensor): The target tensor. The rank of `input` must be at least 1.
         indices (Tensor): The index to do add operation whose data type must be mindspore.int32 or
           mindspore.int64. Same rank as input_x. And accepted range is [-s, s) where s is the size along axis.
         updates (Tensor): The tensor doing the add operation with `input_x`, has the same type as input_x,
@@ -3751,8 +3751,7 @@ def scatter(input, axis, index, src):
     Refer to :func:`mindspore.ops.tensor_scatter_elements` for more details.
 
     Args:
-        input (Tensor): The target tensor.
-            The shape is :math:`(N,*)` where :math:`*` means any number of additional dimensions.
+        input (Tensor): The target tensor. The rank of `input` must be at least 1.
         axis (int): Which axis to scatter. Accepted range is [-r, r) where r = rank(input).
         index (Tensor): The index to do update operation whose data type must be mindspore.int32 or
             mindspore.int64. Same rank as `input` . And accepted range is [-s, s) where s is the size along axis.
@@ -4358,7 +4357,7 @@ def broadcast_to(input, shape): # pylint: disable=redefined-outer-name
     input shape :math:`(1, 5, 9)`, the filled input shape will be :math:`(1, 1, 1, 1, 5, 9)` and thus the
     output shape is :math:`(3, 1, 4, 1, 5, 9)`.
 
-    If the first :math:`*` dims of output shape have -1 in it, it implies this -1 is conrresponding to
+    If the first :math:`*` dims of output shape have -1 in it, it implies this -1 is corresponding to
     a non-existing dim so they're not broadcastable. With target shape :math:`(3, -1, 4, 1, 5, 9)`,
     input shape :math:`(1, 5, 9)`, instead of operating the dim-filling process first, it raises errors directly.
 
@@ -4840,6 +4839,13 @@ def tensor_scatter_div(input_x, indices, updates):
          [ 0.4   0.5  -3.2 ]]
     """
     return tensor_scatter_div_(input_x, indices, updates)
+
+
+def scalar_to_array(input_x):
+    """
+    The  interface is deprecated. Please use the :func:`mindspore.ops.scalar_to_tensor` instead.
+    """
+    return P.ScalarToArray()(input_x)
 
 
 def scalar_to_tensor(input_x, dtype=mstype.float32):
@@ -5670,17 +5676,14 @@ def max(input, axis=None, keepdims=False, *, initial=None, where=None):    # pyl
 
     Examples:
         >>> x = Tensor(np.array([0.0, 0.4, 0.6, 0.7, 0.1]), mindspore.float32)
-        >>> output = ops.max(x)
-        >>> print(output)
-        0.7
         >>> output, index,  = ops.max(x, keepdims=True)
         >>> print(output, index)
-        [0.7] [3]
+        0.7 0
     """
     if not input.shape:
-        return (input, Tensor(0))
+        return (input, Tensor(0, dtype=input.dtype))
     if axis is None:
-        return (reduce_max(input), Tensor(0))
+        return (reduce_max(input), Tensor(0, dtype=input.dtype))
     if initial is not None and not isinstance(initial, numbers.Number):
         raise TypeError(f"For 'max', 'initial' must be a scalar, but got {type(initial)}")
     if axis is not None and not isinstance(axis, int):
@@ -5776,17 +5779,14 @@ def min(input, axis=None, keepdims=False, *, initial=None, where=None):    # pyl
 
     Examples:
         >>> x = Tensor(np.array([0.0, 0.4, 0.6, 0.7, 0.1]), mindspore.float32)
-        >>> index, output = ops.min(x)
-        >>> print(index, output)
-        0.0
         >>> index, output = ops.min(x, keepdims=True)
         >>> print(index, output)
-        [0.0] [0]
+        0.0 0
     """
     if not input.shape:
-        return (input, Tensor(0))
+        return (input, Tensor(0, dtype=input.dtype))
     if axis is None:
-        return (reduce_min(input), Tensor(0))
+        return (reduce_min(input), Tensor(0, dtype=input.dtype))
     if initial is not None and not isinstance(initial, numbers.Number):
         raise TypeError(f"For 'min', 'initial' must be a scalar, but got {type(initial)}")
     if axis is not None and not isinstance(axis, int):
@@ -6219,9 +6219,8 @@ def diagonal(input, offset=0, dim1=0, dim2=1):
     If `input` is 2-D, returns the diagonal of `input` with the given offset.
     If `input` has more than two
     dimensions, then the axes specified by `dim1` and `dim2` are used to determine
-    the 2-D sub-array whose diagonal is returned. The shape of the resulting
-    array can be determined by removing `dim1` and `dim2` and appending an index
-    to the right equal to the size of the resulting diagonals.
+    the 2-D sub-array whose diagonal is returned. In this case, remove the `dim1` and `dim2` dimensions of `input`
+    and insert the last dimension of `input` by the diagonal elements determined by `dim1` and `dim2`.
 
     Args:
         input (Tensor): Array from which the diagonals are taken.
@@ -6365,7 +6364,7 @@ def mvlgamma(input, p):
 
     .. math::
 
-        \log (\Gamma_{p}(a))=C+\sum_{i=1}^{p} \log (\Gamma(a-\frac{i-1}{2}))
+        \log (\Gamma_{p}(input))=C+\sum_{i=1}^{p} \log (\Gamma(input-\frac{i-1}{2}))
 
     where :math:`C = \log(\pi) \times \frac{p(p-1)}{4}` and :math:`\Gamma(\cdot)` is the Gamma function.
 
@@ -6949,6 +6948,7 @@ __all__ = [
     'unstack',
     'is_tensor',
     'scalar_cast',
+    'scalar_to_array',
     'scalar_to_tensor',
     'space_to_batch_nd',
     'batch_to_space_nd',

@@ -53,8 +53,7 @@ int SequenceSliceCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, cons
 }
 
 template <typename T, typename D0, typename D1, typename D2>
-bool SequenceSliceCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs,
-                                             const std::vector<AddressPtr> &workspace,
+bool SequenceSliceCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &,
                                              const std::vector<AddressPtr> &outputs) {
   const auto seq_addr = GetDeviceAddress<T>(inputs, 0);
   const auto start_addr = GetDeviceAddress<D0>(inputs, 1);
@@ -104,7 +103,7 @@ bool SequenceSliceCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inpu
 
     int64_t idx = 0;
     for (int64_t i = start; i > stop; i += step) {
-      output_addr[idx] = seq_addr[i];
+      output_addr[idx] = seq_addr[i + len];
       idx++;
     }
     return true;

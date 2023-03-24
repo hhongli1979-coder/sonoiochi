@@ -1657,13 +1657,10 @@ REG_BPROP_BUILDER("FractionalAvgPool").SetUnusedInputs({i0}).SetBody(BODYFUNC(ib
   auto x = ib->GetInput(kIndex0);
   auto out = ib->GetInput(kIndex1);
   auto dout = ib->GetInput(kIndex2);
-  auto x_shape = ib->GetShape(x);
-
+  auto x_shape = ib->Shape(x, true);
   auto dx = ib->Emit("FractionalAvgPoolGrad",
-                     {ib->Cast(ib->Tensor(x_shape), kInt64), ib->TupleGetItem(dout, 0), ib->TupleGetItem(out, 1),
-                      ib->TupleGetItem(out, 2)},
+                     {x_shape, ib->TupleGetItem(dout, 0), ib->TupleGetItem(out, 1), ib->TupleGetItem(out, 2)},
                      {{"overlapping", ib->GetAttr("overlapping")}, {"max_length", MakeValue<int64_t>(1000000)}});
-
   return {dx};
 });
 
@@ -1676,8 +1673,12 @@ REG_BPROP_BUILDER("PSROIPooling").SetUnusedInputs({i0, i2}).SetBody(BODYFUNC(ib)
   auto dout = ib->GetInput(kIndex3);
   auto shape = ib->GetShape(x);
   ShapeVector input_size;
-  for (size_t i = 2; i < shape.size(); i++) {
-    input_size.push_back(shape[i]);
+  if (IsDynamicRank(shape)) {
+    input_size = shape;
+  } else {
+    for (size_t i = 2; i < shape.size(); i++) {
+      input_size.push_back(shape[i]);
+    }
   }
   auto dx = ib->Emit("PSROIPoolingGrad", {dout, rois},
                      {
@@ -1820,20 +1821,23 @@ REG_BPROP_BUILDER("PadV3").SetUnusedInputs({i0, i1, i3}).SetBody(BODYFUNC(ib) {
   auto dout = ib->GetInput(kIndex4);
   auto mode = GetValue<std::string>(ib->GetAttr("mode"));
   NodePtr dx;
-  auto pad = paddings->abstract()->BuildValue();
-  MS_EXCEPTION_IF_NULL(pad);
-  std::vector<int64_t> pad_value;
-  if (pad->isa<tensor::Tensor>()) {
-    pad_value = CheckAndConvertUtils::CheckTensorIntValue("paddings value", pad, "PadV3");
-  } else {
-    pad_value = CheckAndConvertUtils::CheckTupleInt("paddings tuple value", pad, "PadV3");
-  }
+
   if (mode == "constant") {
+    MS_EXCEPTION_IF_NULL(paddings);
+    MS_EXCEPTION_IF_NULL(paddings->abstract());
+    auto pad = paddings->abstract()->BuildValue();
+    MS_EXCEPTION_IF_NULL(pad);
+    std::vector<int64_t> pad_value;
+    if (pad->isa<tensor::Tensor>()) {
+      pad_value = CheckAndConvertUtils::CheckTensorIntValue("paddings value", pad, "PadV3");
+    } else {
+      pad_value = CheckAndConvertUtils::CheckTupleInt("paddings tuple value", pad, "PadV3");
+    }
     (void)std::transform(pad_value.begin(), pad_value.end(), pad_value.begin(), [](const int64_t &c) { return -c; });
     dx = ib->Emit("PadV3", {dout, ib->Tensor(pad_value), ib->ZerosLike(constant_values)},
                   {{"mode", ib->GetAttr("mode")}, {"paddings_contiguous", ib->GetAttr("paddings_contiguous")}});
   } else {
-    dx = ib->Emit("PadV3Grad", {dout, ib->Tensor(pad_value)},
+    dx = ib->Emit("PadV3Grad", {dout, paddings},
                   {{"mode", ib->GetAttr("mode")}, {"paddings_contiguous", ib->GetAttr("paddings_contiguous")}});
   }
   return {dx, ib->ZerosLike(paddings), ib->ZerosLike(constant_values)};
