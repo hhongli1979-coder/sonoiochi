@@ -17,6 +17,7 @@ import pytest
 import mindspore as ms
 from mindspore import Tensor, ops, nn
 from mindspore import context
+import mindspore.ops.operations as P
 context.set_context(mode=context.GRAPH_MODE)
 
 
@@ -817,7 +818,7 @@ def test_matmul_2():
     Description: Verify the result of MatMul
     Expectation: success
     """
-    net = nn.MatMul()
+    net = P.MatMul()
     a = Tensor(np.arange(1, 17).reshape((4, 4)), ms.float32)
     b = Tensor(np.arange(1, 17).reshape((4, 4)), ms.float32)
     expect = [[90., 100., 110., 120.],
