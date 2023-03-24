@@ -112,7 +112,8 @@ TypePtr TypeIdToType(TypeId id) {
                                                                 {kObjectTypeCSRTensorType, kCSRTensorType},
                                                                 {kObjectTypeCOOTensorType, kCOOTensorType},
                                                                 {kObjectTypeRowTensorType, kRowTensorType},
-                                                                {kObjectTypeMapTensorType, kMapTensorType}};
+                                                                {kObjectTypeMapTensorType, kMapTensorType},
+                                                                {kDefaultType, kDefault}};
   const auto &it = type_id_to_type.find(id);
   if (it == type_id_to_type.end()) {
     MS_LOG(EXCEPTION) << "Not support the type: " << GetExcptionTypeString(id);
@@ -419,7 +420,8 @@ TypePtr GetTypeByFullString(const std::string &type_name) {
                                                     {"Problem", std::make_shared<Problem>()},
                                                     {"mstype", std::make_shared<TypeType>()},
                                                     {"UMonad", kUMonadType},
-                                                    {"IOMonad", kIOMonadType}};
+                                                    {"IOMonad", kIOMonadType},
+                                                    {"default", kDefault}};
 
   auto iter = type_map.find(type_name);
   return iter == type_map.end() ? nullptr : iter->second;

@@ -503,6 +503,7 @@ constexpr auto kTupleGreaterThan = "tuple_greater_than";
 constexpr auto kTupleGreaterEqual = "tuple_greater_equal";
 constexpr auto kListGreaterThan = "list_greater_than";
 constexpr auto kListGreaterEqual = "list_greater_equal";
+constexpr auto kInOperator = "_InOperator";
 
 GVAR_DEF(PrimitivePtr, kPrimExtractGlimpse, std::make_shared<Primitive>(kExtractGlimpse));
 //
@@ -1791,6 +1792,7 @@ GVAR_DEF(PrimitivePtr, kPrimBroadcastGradientArgs, std::make_shared<Primitive>("
 GVAR_DEF(PrimitivePtr, kPrimDynamicBroadcastGradientArgs, std::make_shared<Primitive>(kDynamicBroadcastGradientArgs));
 GVAR_DEF(PrimitivePtr, kPrimConvertToAdapterTensor, std::make_shared<Primitive>("ConvertToAdapterTensor"));
 GVAR_DEF(PrimitivePtr, kPrimConvertToMsTensor, std::make_shared<Primitive>("ConvertToMsTensor"));
+GVAR_DEF(PrimitivePtr, kPrimInOperator, std::make_shared<Primitive>(kInOperator));
 
 // Random
 GVAR_DEF(PrimitivePtr, kPrimStandardLaplace, std::make_shared<Primitive>("StandardLaplace"));
