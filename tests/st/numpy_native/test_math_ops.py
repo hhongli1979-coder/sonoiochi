@@ -1824,8 +1824,9 @@ def test_lcm():
 @pytest.mark.env_onecard
 def test_exception_innner():
     with pytest.raises(ValueError):
-        mnp.inner(to_tensor(test_case.arrs[0]),
-                  to_tensor(test_case.arrs[1]))
+        res = mnp.inner(to_tensor(test_case.arrs[0]),
+                        to_tensor(test_case.arrs[1]))
+        print(res)
 
 
 @pytest.mark.level1
@@ -1836,7 +1837,8 @@ def test_exception_innner():
 @pytest.mark.env_onecard
 def test_exception_add():
     with pytest.raises(ValueError):
-        mnp.add(to_tensor(test_case.arrs[1]), to_tensor(test_case.arrs[2]))
+        res = mnp.add(to_tensor(test_case.arrs[1]), to_tensor(test_case.arrs[2]))
+        print(res)
 
 
 def mnp_nanmax(x):
