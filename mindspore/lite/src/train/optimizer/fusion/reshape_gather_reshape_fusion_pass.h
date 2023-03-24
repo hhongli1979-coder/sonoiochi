@@ -23,6 +23,7 @@
 #include <algorithm>
 #include <utility>
 #include "tools/converter/legacy_optimizer/fusion/fusion_pass.h"
+#include "securec.h"
 
 namespace mindspore {
 namespace lite {
