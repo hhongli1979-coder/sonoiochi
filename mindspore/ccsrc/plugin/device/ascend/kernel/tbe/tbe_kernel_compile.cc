@@ -823,6 +823,7 @@ void TbeKernelCompileManager::TbePreBuild(const KernelGraphPtr &kernel_graph) {
     return;
   }
   DistributeCompileTask(node_list, kPreCompile);
+  MS_LOG(ERROR) << "wyc naotou naotou, TbePreBuild";
   Query(kPreCompile);
   UpdateFusionTypeAndOutputDataDesc(node_list);
   (void)gettimeofday(&end_time, nullptr);
@@ -837,6 +838,7 @@ std::pair<std::vector<CNodePtr>, std::vector<CNodePtr>> TbeKernelCompileManager:
   MS_LOG(INFO) << "Single op parallel build start.";
   auto job_type = is_tune_flag_ ? kTune : kCompile;
   DistributeCompileTask(node_list, job_type);
+  MS_LOG(ERROR) << "wyc naotou naotou, TbeSingleOpCompile";
   Query(job_type);
   auto ret = GenKernelMod(node_list);
   ClearOldTask();
@@ -889,6 +891,7 @@ JsonNameMap TbeKernelCompileManager::TbeFusionOpCompile(const std::vector<Fusion
     auto task_id = GetJsonValue<int>(json_obj, kJobId);
     SaveTaskInfo(false, build_json, json_name, full_name, task_id, fusion_scope_iter.scope_id);
   }
+  MS_LOG(ERROR) << "wyc naotou naotou, TbeFusionOpCompile";
   Query(job_type);
   // only fusion op compile succeed can be return
   return GetAllSuccessFusion();
