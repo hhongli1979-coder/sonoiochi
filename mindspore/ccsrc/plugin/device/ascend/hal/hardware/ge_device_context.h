@@ -26,6 +26,7 @@
 #include "utils/ms_context.h"
 #include "include/transform/graph_ir/types.h"
 #include "plugin/device/ascend/hal/hardware/ascend_collective_comm_lib.h"
+#include "plugin/device/ascend/hal/hardware/ge_kernel_executor.h"
 
 namespace mindspore {
 namespace device {
@@ -75,7 +76,7 @@ class GeGraphExecutor : public GraphExecutor {
   void AllocOutputHostMemory(const KernelGraphPtr &kernel_graph) const;
 };
 
-class GeDeviceContext : public DeviceInterface<GeGraphExecutor, GeDeviceResManager> {
+class GeDeviceContext : public DeviceInterface<GeGraphExecutor, GeKernelExecutor, GeDeviceResManager> {
  public:
   explicit GeDeviceContext(const DeviceContextKey &device_context_key)
       : DeviceInterface(device_context_key), initialized_(false) {}
