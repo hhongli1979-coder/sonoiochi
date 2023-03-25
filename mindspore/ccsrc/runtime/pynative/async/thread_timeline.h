@@ -16,11 +16,11 @@
 namespace mindspore {
 namespace pynative {
 enum kTimelinePh { kTimelineBegin = 0, kTimelineEnd };
-enum kTimelineTid { kPyTask = 0, kFpTask, kBpTask, kBackendTask };
+enum kThreadName { kThreadPy, kThreadForward, kThreadBprop, kThreadBackend };
 struct BACKEND_EXPORT TimelineObj {
-  TimelineObj(kTimelineTid tid, uint64_t ts_start, uint64_t ts_end);
-  uint64_t id_;
-  kTimelineTid tid_;
+  TimelineObj(std::string name, , uint64_t ts_start, uint64_t ts_end);
+  std::string name_;
+
   uint64_t ts_start_;
   uint64_t ts_end_;
 };
@@ -40,7 +40,7 @@ class BACKEND_EXPORT ThreadTimeline {
 
   void DumpJson(const std::string &json) const;
 
-  std::unordered_map<kTimelineTid, std::vector<TimelineObj>> timeline_data_map_;
+  std::vector<TimelineObj> timeline_datas_;
   uint64_t start_{0};
 };
 }  // namespace pynative

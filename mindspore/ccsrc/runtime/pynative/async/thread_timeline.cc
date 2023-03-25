@@ -2,10 +2,13 @@
 // Created by jojo on 2023/3/21.
 //
 
-#include "thread_timeline.h"
+#include "runtime/pynative/async/thread_timeline.h"
+
+#include <utility>
 
 #include "nlohmann/json.hpp"
 #include "include/common/debug/common.h"
+#include "runtime/pynative/async/task.h"
 
 namespace mindspore {
 namespace pynative {
@@ -21,12 +24,12 @@ std::string GetPhString(kTimelinePh ph) {
   return kPhMap.find(ph)->second;
 }
 
-std::string GetTidString(kTimelineTid tid) {
-  static const std::map<kTimelineTid, std::string> kTidMap = {{kTimelineTid::kPyTask, "1py_task"},
-                                                              {kTimelineTid::kFpTask, "2fp_task"},
-                                                              {kTimelineTid::kBpTask, "4bp_task"},
-                                                              {kTimelineTid::kBackendTask, "3backend_task"}};
-  return kTidMap.find(tid)->second;
+std::string GetTaskType(TaskType type) {
+  static const std::map<TaskType, std::string> kTaskTypeMap = {{TaskType::kPyTask, "python_task"},
+                                                              {TaskType::kForwardTask, "forward_task"},
+                                                              {TaskType::kBpropTask, "bprop_task"},
+                                                              {TaskType::kOpRunTask, "backend_task"}};
+  return kTaskTypeMap.find(type)->second;
 }
 
 static uint64_t MakeId() {
@@ -42,8 +45,8 @@ uint64_t ThreadTimeline::GetTime() {
   return static_cast<uint64_t>(us);
 }
 
-TimelineObj::TimelineObj(kTimelineTid tid, uint64_t ts_start, uint64_t ts_end)
-    : id_(MakeId()), tid_(tid), ts_start_(ts_start), ts_end_(ts_end) {}
+TimelineObj::TimelineObj(std::string name, std::__thread_id tid, uint64_t ts_start, uint64_t ts_end)
+  : name_(std::move(name)), tid_(tid), ts_start_(ts_start), ts_end_(ts_end) {}
 
 ThreadTimeline &ThreadTimeline::GetInstance() {
   static ThreadTimeline instance;
@@ -52,49 +55,43 @@ ThreadTimeline &ThreadTimeline::GetInstance() {
 
 void ThreadTimeline::Init() {
   start_ = ThreadTimeline::GetTime();
-  if (timeline_data_map_.empty()) {
-    timeline_data_map_ = {{kTimelineTid::kPyTask, std::vector<TimelineObj>()},
-                          {kTimelineTid::kFpTask, std::vector<TimelineObj>()},
-                          {kTimelineTid::kBpTask, std::vector<TimelineObj>()},
-                          {kTimelineTid::kBackendTask, std::vector<TimelineObj>()}};
-  }
 }
 
-void ThreadTimeline::Record(const TimelineObj &obj) { timeline_data_map_[obj.tid_].emplace_back(obj); }
+void ThreadTimeline::Record(const TimelineObj &obj) {
+  (void) timeline_datas_.emplace_back(obj);
+}
 
 void ThreadTimeline::Parse() {
-  if (timeline_data_map_.empty()) {
+  if (timeline_datas_.empty()) {
     return;
   }
   nlohmann::json out;
-  for (auto &timeline_data : timeline_data_map_) {
-    for (auto &item : timeline_data.second) {
-      nlohmann::json record_start;
-      // TODO(caifubi): add op name.
-      record_start[kStrName] = "task" + std::to_string(item.id_);
-      record_start[kStrPh] = GetPhString(kTimelinePh::kTimelineBegin);
-      record_start[kStrPid] = std::to_string(getpid());
-      record_start[kStrTid] = GetTidString(item.tid_);
-      record_start[kStrTs] = item.ts_start_ - start_;
+  for (auto &item: timeline_datas_) {
+    nlohmann::json record_start;
+    // TODO(caifubi): add op name.
+    record_start[kStrName] = "task_" + item.name_;
+    record_start[kStrPh] = GetPhString(kTimelinePh::kTimelineBegin);
+    record_start[kStrPid] = std::to_string(getpid());
+    record_start[kStrTid] = GetTaskType(item.tid_);
+    record_start[kStrTs] = item.ts_start_ - start_;
 
-      nlohmann::json record_end;
-      record_end[kStrName] = "task" + std::to_string(item.id_);
-      record_end[kStrPh] = GetPhString(kTimelinePh::kTimelineEnd);
-      record_end[kStrPid] = std::to_string(getpid());
-      record_end[kStrTid] = GetTidString(item.tid_);
-      record_end[kStrTs] = item.ts_end_ - start_;
+    nlohmann::json record_end;
+    record_end[kStrName] = "task_" + item.name_;
+    record_end[kStrPh] = GetPhString(kTimelinePh::kTimelineEnd);
+    record_end[kStrPid] = std::to_string(getpid());
+    record_end[kStrTid] = GetTidString(item.tid_);
+    record_end[kStrTs] = item.ts_end_ - start_;
 
-      out.emplace_back(record_start);
-      out.emplace_back(record_end);
-    }
+    out.emplace_back(record_start);
+    out.emplace_back(record_end);
   }
   DumpJson(out.dump());
-  timeline_data_map_.clear();
+  timeline_datas_.clear();
 }
 
 void ThreadTimeline::DumpJson(const std::string &json) const {
   std::string filename = "async_timeline.json";
-  (void)Common::SaveStringToFile(filename, json);
+  (void) Common::SaveStringToFile(filename, json);
 }
 }  // namespace pynative
 }  // namespace mindspore
