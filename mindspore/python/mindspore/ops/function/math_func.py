@@ -1843,6 +1843,47 @@ def sinc(input):
     return sinc_(input)
 
 
+def corrcoef(input):
+    r"""
+    Returns Pearson product-moment correlation coefficients.
+
+    Please refer to the documentation for cov for more detail. The relationship
+    between the correlation coefficient matrix, R, and the covariance matrix, C, is
+    :math:`R_{ij} = \frac{ C_{ij} } { \sqrt{ C_{ii} * C_{jj} } }`
+    The values of R are between -1 and 1, inclusive.
+
+    Note:
+        Currently, complex numbers are not supported.
+
+    Args:
+        input (Union[int, float, bool, tuple, list, Tensor]): A 1-D or 2-D array containing
+            multiple variables and observations. Each row of `input` represents a variable,
+            and each column a single observation of all those variables.
+
+    Returns:
+        Tensor, The correlation coefficient matrix of the variables.
+
+    Raises:
+        TypeError: If the inputs have types not specified above.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> output = ops.corrcoef(Tensor([[2., 3., 4., 5.], [0., 2., 3., 4.], [7., 8., 9., 10.]]))
+        >>> print(output)
+        [[1.         0.9827076  1.        ]
+        [0.9827077  0.99999994 0.9827077 ]
+        [1.         0.9827076  1.        ]]
+    """
+    c = cov(input)
+    d = ops.diagonal(c)
+    stddev = sqrt(d)
+    c /= ops.expand_dims(stddev, -1)
+    c /= ops.expand_dims(stddev, 0)
+    return ops.clamp(c, -1, 1)
+
+
 def cos(input):
     r"""
     Computes cosine of input element-wise.
@@ -10804,6 +10845,7 @@ __all__ = [
     'cholesky',
     'cholesky_inverse',
     'conj',
+    'corrcoef',
     'cosine_similarity',
     'cov',
     'cross',

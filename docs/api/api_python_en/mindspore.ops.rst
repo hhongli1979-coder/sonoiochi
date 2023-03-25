@@ -390,6 +390,7 @@ Linear Algebraic Functions
     mindspore.ops.adjoint
     mindspore.ops.cholesky
     mindspore.ops.cholesky_inverse
+    mindspore.ops.corrcoef
     mindspore.ops.batch_dot
     mindspore.ops.det
     mindspore.ops.dot
@@ -563,6 +564,7 @@ Array Operation
     mindspore.ops.sum
     mindspore.ops.swapaxes
     mindspore.ops.swapdims
+    mindspore.ops.take_along_dim
     mindspore.ops.tensor_scatter_add
     mindspore.ops.tensor_scatter_div
     mindspore.ops.tensor_scatter_max

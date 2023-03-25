@@ -1012,7 +1012,103 @@ def zeros_like(input, *, dtype=None):
     return output
 
 
-def tile(input, reps):
+@constexpr
+def _tuple_slice(tup, start, end):
+    """get sliced tuple from start and end."""
+    return tup[start:end]
+
+
+def _tile_size(shape_cur, out_shape, ndim):
+    """Returns tile_size such that shape*tile_size = out_shape"""
+    out_size = [1] * ndim
+    for idx, (i, j) in enumerate(zip(shape_cur, out_shape)):
+        if i != j:
+            out_size[idx] = j
+    return tuple(out_size)
+
+
+def _broadcast_to(x, shape_cur, shape_to, ndim_to):
+    """Broadcasts x from shape_cur to shape_to."""
+    out_size = _tile_size(shape_cur, shape_to, ndim_to)
+    return tile_(x, out_size)
+
+
+def _check_input_tensor(*tensors):
+    for tensor in tensors:
+        if not isinstance(tensor, Tensor):
+            raise TypeError(f'expect Tensor, but got ', type(tensor))
+    return True
+
+
+@constexpr
+def _check_axis_in_range(axis, ndim):
+    """Checks axes are with the bounds of ndim"""
+    if not isinstance(axis, int):
+        raise TypeError(f'axes should be integers, not {type(axis)}')
+    if not -ndim <= axis < ndim:
+        raise ValueError(f'axis {axis} is out of bounds for array of dimension {ndim}')
+    return axis % ndim
+
+
+def take_along_dim(input, indices, axis):
+    """
+    Takes values from the input array by matching 1d index and data slices.
+
+    This iterates over matching 1d slices oriented along the specified axis in the
+    index and data arrays, and uses the former to look up values in the latter.
+    These slices can be different lengths.
+
+    Args:
+        input (Tensor): Source array with shape `(Ni…, M, Nk…)`.
+        indices (Tensor): Indices with shape `(Ni…, J, Nk…)` to take along each 1d
+            slice of `arr`. This must match the dimension of `arr`, but dimensions `Ni`
+            and `Nj` only need to broadcast against `arr`.
+        axis (int): The axis to take 1d slices along. If `axis` is None, the input
+            array is treated as if it had first been flattened to 1d.
+
+    Returns:
+        Tensor, the indexed result, with shape `(Ni…, J, Nk…)`.
+
+    Raises:
+        ValueError: If input and indices have different number of dimensions.
+        TypeError: If the input is not a Tensor.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU``
+
+    Example:
+        >>> from mindspore import Tensor, ops
+        >>> import mindspore.numpy as np
+        >>> x = Tensor(np.arange(12).reshape(3, 4))
+        >>> indices = Tensor(np.arange(3).reshape(1, 3))
+        >>> output = ops.take_along_axis(x, indices, 1)
+        >>> print(output)
+        [[ 0  1  2]
+        [ 4  5  6]
+        [ 8  9 10]]
+    """
+    _check_input_tensor(input, indices)
+    if input is None:
+        input = input.ravel()
+        axis = 0
+    ndim = rank_(input)
+    if ndim != rank_(indices):
+        raise ValueError(f"`indices` and `arr` must have the same number of dimensions")
+    axis = _check_axis_in_range(axis, ndim)
+
+    shape_op = P.Shape()
+    shape_arr = shape_op(input)
+    shape_indices = shape_op(indices)
+    # broadcasts indices against the shape of arr except at axis
+    indices = _broadcast_to(indices, _tuple_slice(shape_indices, None, axis),
+                            _tuple_slice(shape_arr, None, axis), ndim)
+    indices = _broadcast_to(indices, _tuple_slice(shape_arr, None, axis + 1) +
+                            _tuple_slice(shape_indices, axis + 1, None), shape_arr, ndim)
+    input = _broadcast_to(input, shape_arr, indices.shape, ndim)
+    return _get_cache_prim(P.GatherD)()(input, axis, indices)
+
+
+def tile(input_x, multiples):
     r"""
     Replicates an input tensor with given reps times.
 
@@ -6593,7 +6689,7 @@ def movedim(x, source, destination):
         >>> print(output.shape)
         (4, 5, 3)
     """
-    ndim = F.rank(x)
+    ndim = rank_(x)
     source = _check_axis_valid(source, ndim)
     destination = _check_axis_valid(destination, ndim)
     if len(source) != len(destination):
@@ -6965,6 +7061,7 @@ __all__ = [
     'scatter_nd_div',
     'scatter_nd_max',
     'scatter_nd_min',
+    'take_along_dim',
     'tensor_scatter_add',
     'tensor_scatter_sub',
     'tensor_scatter_mul',

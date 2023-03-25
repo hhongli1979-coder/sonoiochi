@@ -87,6 +87,7 @@
     mindspore.Tensor.conj
     mindspore.Tensor.copy
     mindspore.Tensor.copysign
+    mindspore.Tensor.corrcoef
     mindspore.Tensor.cos
     mindspore.Tensor.cosh
     mindspore.Tensor.cov
@@ -294,6 +295,7 @@
     mindspore.Tensor.T
     mindspore.Tensor.t
     mindspore.Tensor.take
+    mindspore.Tensor.take_along_dim
     mindspore.Tensor.tan
     mindspore.Tensor.tanh
     mindspore.Tensor.tensor_split
