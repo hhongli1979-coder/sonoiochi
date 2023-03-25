@@ -202,33 +202,39 @@ void KLDivLossGrad(const int &input_size, const ReductionMode &reduction, const 
 template <typename T>
 __global__ void BinaryCrossEntropyLossKernel(const int input_size, const ReductionMode reduction, const T *input_x,
                                              const T *input_y, const T *weight, T *loss, T *tmp_loss) {
-  T epsilon = 1e-12;
   T zero = static_cast<T>(0);
   T one = static_cast<T>(1);
+  T neg_hundred = static_cast<T>(-100);
   if (reduction == ReductionMode::kNone && weight != nullptr) {
     for (int i = blockIdx.x * blockDim.x + threadIdx.x; i < input_size; i += blockDim.x * gridDim.x) {
       CUDA_KERNEL_ASSERT(input_x[i] >= zero && input_x[i] <= one);
-      T value =
-        -weight[i] * (input_y[i] * logT(input_x[i] + epsilon) + (one - input_y[i]) * logT(one - input_x[i] + epsilon));
+      auto log_first = maxT(logT(input_x[i]), neg_hundred);
+      auto log_second = maxT(logT(one - input_x[i]), neg_hundred);
+      T value = -weight[i] * (input_y[i] * log_first + (one - input_y[i]) * log_second);
       loss[i] = value;
     }
   } else if (reduction == ReductionMode::kNone && weight == nullptr) {
     for (int i = blockIdx.x * blockDim.x + threadIdx.x; i < input_size; i += blockDim.x * gridDim.x) {
       CUDA_KERNEL_ASSERT(input_x[i] >= zero && input_x[i] <= one);
-      T value = -(input_y[i] * logT(input_x[i] + epsilon) + (one - input_y[i]) * logT(one - input_x[i] + epsilon));
+      auto log_first = maxT(logT(input_x[i]), neg_hundred);
+      auto log_second = maxT(logT(one - input_x[i]), neg_hundred);
+      T value = -(input_y[i] * log_first + (one - input_y[i]) * log_second);
       loss[i] = value;
     }
   } else if (reduction != ReductionMode::kNone && weight != nullptr) {
     for (int i = blockIdx.x * blockDim.x + threadIdx.x; i < input_size; i += blockDim.x * gridDim.x) {
       CUDA_KERNEL_ASSERT(input_x[i] >= zero && input_x[i] <= one);
-      T value =
-        -weight[i] * (input_y[i] * logT(input_x[i] + epsilon) + (one - input_y[i]) * logT(one - input_x[i] + epsilon));
+      auto log_first = maxT(logT(input_x[i]), neg_hundred);
+      auto log_second = maxT(logT(one - input_x[i]), neg_hundred);
+      T value = -weight[i] * (input_y[i] * log_first + (one - input_y[i]) * log_second);
       tmp_loss[i] = value;
     }
   } else {
     for (int i = blockIdx.x * blockDim.x + threadIdx.x; i < input_size; i += blockDim.x * gridDim.x) {
       CUDA_KERNEL_ASSERT(input_x[i] >= zero && input_x[i] <= one);
-      T value = -(input_y[i] * logT(input_x[i] + epsilon) + (one - input_y[i]) * logT(one - input_x[i] + epsilon));
+      auto log_first = maxT(logT(input_x[i]), neg_hundred);
+      auto log_second = maxT(logT(one - input_x[i]), neg_hundred);
+      T value = -(input_y[i] * log_first + (one - input_y[i]) * log_second);
       tmp_loss[i] = value;
     }
   }
