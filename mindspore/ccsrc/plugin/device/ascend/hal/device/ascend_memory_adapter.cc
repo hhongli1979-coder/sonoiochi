@@ -190,7 +190,11 @@ uint8_t *AscendMemAdapter::MallocOverflowMem() {
   } else {
     auto overflow_memory_ptr = MallocStaticDevMem(kOverflowAddrSize, "global overflow memory ptr");
     MS_EXCEPTION_IF_NULL(overflow_memory_ptr);
-    (void)aclrtMemset(overflow_memory_ptr, kOverflowAddrSize, 0, kOverflowAddrSize);
+    auto acl_ret = aclrtMemset(overflow_memory_ptr, kOverflowAddrSize, 0, kOverflowAddrSize);
+    if (acl_ret != ACL_RT_SUCCESS) {
+      MS_LOG(EXCEPTION) << "Clear overflow_memory_ptr failed, aclrtMemset size = " << kOverflowAddrSize
+                        << ", ret = " << acl_ret;
+    }
     (void)overflow_memory_info_map_.emplace(kGlobalOverflowWorkspace, overflow_memory_ptr);
     return overflow_memory_ptr;
   }
