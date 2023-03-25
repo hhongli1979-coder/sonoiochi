@@ -496,7 +496,7 @@ void TbeKernelCompileManager::QueryProcess(const std::string &type, const std::s
     if (!ParseJson(GetJsonValue<std::string>(json_obj, kResult), &query_obj)) {
       MS_LOG(EXCEPTION) << "Parse query result error.";
     }
-    MS_LOG(ERROR) << "wyc naotou, type: " << type << ", result: " << GetJsonValue<std::string>(json_obj, kResult);
+//    MS_LOG(ERROR) << "wyc naotou, type: " << type << ", result: " << GetJsonValue<std::string>(json_obj, kResult);
     auto kernel_name = GetJsonValue<std::string>(query_obj, kFusionOpName);
     struct TargetJobStatus target_status;
     ParseTargetJobStatus(json_obj, &target_status);
@@ -543,9 +543,9 @@ void TbeKernelCompileManager::Query(const std::string &type) {
       auto task_info = iter->second;
       auto kernel_json = task_info.build_json;
       JsonAssemble(kQuery, kernel_json, &query_json);
-      MS_LOG(ERROR) << "wyc debug, query_json: " << query_json << ", build json: " << kernel_json;
+      MS_LOG(ERROR) << "wyc debug, query_json: " << query_json << ", type: " << type;
       auto job_result = DispatchCompileTask(query_json);
-      MS_LOG(ERROR) << "wyc debug, job result: " << job_result;
+      MS_LOG(ERROR) << "wyc debug, job result: " << job_result << ", type: " << type;
       query_cnt++;
       QueryProcess(type, job_result, &success_job, &failed_job);
       (void)iter++;
