@@ -899,6 +899,22 @@ class AfterOptARewriter : public BaseRewriter {
     return new_dict_node;
   }
 
+  // raise(string, keys, values) --> PyExecute(string, keys, values)
+  AnfNodePtr ConvertRaise(const CNodePtr &node) {
+    const auto &fg = node->func_graph();
+    MS_EXCEPTION_IF_NULL(fg);
+    auto cnode = node->cast_ptr<CNode>();
+    MS_EXCEPTION_IF_NULL(cnode);
+    auto inputs = cnode->inputs();
+    // Local parameters values.
+    // Get the key tuple.
+    const auto raise_node = fg->NewCNodeInOrder(
+      {NewValueNode(prim::kPrimPyExecute), inputs[1], inputs[2], inputs[3]});
+    raise_node->set_debug_info(node->debug_info());
+    MS_LOG(DEBUG) << "raise node: " << raise_node->DebugString();
+    return raise_node;
+  }
+
   using Converter = AnfNodePtr (ThisClass::*)(const CNodePtr &);
   using ConverterMap = mindspore::HashMap<PrimitivePtr, Converter, PrimitiveHasher, PrimitiveEqual>;
   static inline const ConverterMap converters_{
@@ -919,6 +935,7 @@ class AfterOptARewriter : public BaseRewriter {
     {prim::kPrimDictGetItem, &ThisClass::ConvertDictGetItem},
     {prim::kPrimDictSetItem, &ThisClass::ConvertDictSetItem},
     {prim::kPrimMakeDict, &ThisClass::ConvertMakeDict},
+    {prim::kPrimRaise, &ThisClass::ConvertRaise},
   };
 
   // Convert ValueNode<None> to PyExecute("None", ("None"), ("None")).
