@@ -543,7 +543,7 @@ void TbeKernelCompileManager::Query(const std::string &type) {
       auto task_info = iter->second;
       auto kernel_json = task_info.build_json;
       JsonAssemble(kQuery, kernel_json, &query_json);
-      MS_LOG(ERROR) << "wyc debug, query_json: " << query_json;
+      MS_LOG(ERROR) << "wyc debug, query_json: " << query_json << ", build json: " << kernel_json;
       auto job_result = DispatchCompileTask(query_json);
       MS_LOG(ERROR) << "wyc debug, job result: " << job_result;
       query_cnt++;
