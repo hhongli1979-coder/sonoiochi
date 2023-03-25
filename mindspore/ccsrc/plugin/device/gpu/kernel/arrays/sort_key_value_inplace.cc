@@ -18,7 +18,16 @@
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/sort_fixed_size.cuh"
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/broadcast_impl.cuh"
 #include "plugin/device/gpu/hal/device/gpu_common.h"
+#include <cuda_runtime.h>
+#include <cub/cub.cuh>
 
+#if __CUDA_ARCH__ == 750
+constexpr uint32_t tmp = 1024;
+#elif __CUDA_ARCH__ == 860 || __CUDA_ARCH__ == 870
+constexpr uint32_t tmp = 1536;
+#else
+constexpr uint32_t tmp = 2048;
+#endif
 constexpr int MAX_DIMS = 8;
 
 // Returns 2^(ceil(lg(n)) from Stanford bit twiddling hacks
@@ -48,7 +57,7 @@ bool SegSort(const TensorLayoutHelper &key_info, K *key_data, int64_t key_slices
              int64_t key_slice_stride, const TensorLayoutHelper &value_info, V *value_data, int64_t value_slice_stride,
              bool descending, cudaStream_t stream) {
   int64_t ceil_power_of2 = NextHighestPowerOf2(key_slice_size);
-
+  MS_LOG(ERROR) <<"@@@ tmp" << tmp << "@@@@@";
 #define HANDLE_CASE(SIZE, ITEMS_PER_THREAD)                                                                           \
   return SortFixedSize<A, SIZE, ITEMS_PER_THREAD, K, V>(key_info, key_data, key_slices, key_slice_size,               \
                                                         key_slice_stride, value_info, value_data, value_slice_stride, \
