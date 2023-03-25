@@ -15,7 +15,9 @@
  */
 
 #include "frontend/optimizer/ad/grad.h"
+#include <memory>
 #include "frontend/optimizer/ad/dfunctor.h"
+#include "frontend/optimizer/ad/prim_bprop_optimizer.h"
 #include "frontend/optimizer/irpass.h"
 #include "ir/func_graph_cloner.h"
 #include "utils/ms_context.h"
@@ -228,6 +230,10 @@ MetaFuncGraphPtr Kmeta(const PrimitivePtr &prim, const pipeline::ResourceBasePtr
   return fg;
 }
 
-void CleanRes() { DFunctor::Clear(); }
+void ClearGradResource() {
+  DFunctor::Clear();
+  g_k_prims.Clear();
+  PrimBpropOptimizer::GetPrimBpropOptimizerInst().Clear();
+}
 }  // namespace ad
 }  // namespace mindspore

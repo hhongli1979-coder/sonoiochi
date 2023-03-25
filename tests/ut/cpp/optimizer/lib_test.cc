@@ -41,7 +41,7 @@ class TestOptLib : public UT::Common {
   TestOptLib() : getPyFun("gtest_input.optimizer.opt_test", true), irpass() {}
   void SetUp() {
     UT::InitPythonPath();
-    parse::data_converter::ClearObjectCache();
+    parse::ClearParseResource();
     auto ms_context = MsContext::GetInstance();
     MS_EXCEPTION_IF_NULL(ms_context);
     ms_context->set_param<int>(MS_CTX_EXECUTION_MODE, kGraphMode);

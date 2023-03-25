@@ -174,8 +174,8 @@ void PyNativeExecutor::ClearRes() const {
   if (grad_executor_ != nullptr) {
     grad_executor_->ClearRes();
   }
-  ad::CleanRes();
-  pipeline::ReclaimOptimizer();
+  ad::ClearGradResource();
+  pipeline::ClearPassOpt();
   MS_LOG(DEBUG) << "Clear all res";
 }
 
