@@ -543,9 +543,11 @@ void TbeKernelCompileManager::Query(const std::string &type) {
       auto task_info = iter->second;
       auto kernel_json = task_info.build_json;
       JsonAssemble(kQuery, kernel_json, &query_json);
-      MS_LOG(ERROR) << "wyc debug, query_json: " << query_json << ", type: " << type;
+      static int naotou_cnt = 0;
+      int tmp_naotou = naotou_cnt ++;
+      MS_LOG(ERROR) << "wyc debug, query_json: " << query_json << ", type: " << type << ", naotou: " << tmp_naotou;
       auto job_result = DispatchCompileTask(query_json);
-      MS_LOG(ERROR) << "wyc debug, job result: " << job_result << ", type: " << type;
+      MS_LOG(ERROR) << "wyc debug, job result: " << job_result << ", type: " << type << ", naotou: " << tmp_naotou;
       query_cnt++;
       QueryProcess(type, job_result, &success_job, &failed_job);
       (void)iter++;
