@@ -2067,18 +2067,6 @@ EvalResultPtr PyExecuteEvaluator::EvalPrim(const AnalysisEnginePtr &, const Abst
   // Call python script string.
   MS_LOG(DEBUG) << "Call script: " << script << ", args: " << args_abs_list;
 
-  // when return value should be none
-  constexpr auto data_type = "__py_execute_no_return_type__";
-  if (current_interpret_node->has_user_data(data_type)) {
-    auto type = current_interpret_node->user_data<Type>(data_type);
-    if (type->isa<TypeNone>()) {
-      AbstractBasePtr res = std::make_shared<abstract::AbstractNone>();
-      res->set_value(kValueAny);
-      auto infer_result = std::make_shared<EvalResult>(res, std::make_shared<AttrValueMap>());
-      evaluator_cache_mgr_->SetValue(args_abs_list, infer_result);
-      return infer_result;
-    }
-  }
   AbstractBasePtr res = nullptr;
   if (current_interpret_node->has_user_data("__py_execute_tensor_type__") &&
       current_interpret_node->has_user_data("__py_execute_tensor_shape__")) {
@@ -2747,6 +2735,15 @@ class RaiseEvaluator : public TransitionPrimEvaluator {
     keys_ = {NewValueNode(prim::kPrimMakeTuple)};
     values_ = {NewValueNode(prim::kPrimMakeTuple)};
     auto node = out_conf->node();
+    AnalysisEnginePtr eng = out_conf->engine();
+    MS_EXCEPTION_IF_NULL(eng);
+    if (node->has_user_data("__raise_flag__")) {
+      AbstractBasePtr res = std::make_shared<abstract::AbstractNone>();
+      res->set_user_data("has_side_effect", MakeValue(true));
+      auto infer_result = std::make_shared<EvalResult>(res, nullptr);
+      evaluator_cache_mgr_->SetValue(args_abs_list, infer_result);
+      return infer_result;
+    }
     MS_EXCEPTION_IF_NULL(node);
     auto cur_graph = node->func_graph();
     MS_EXCEPTION_IF_NULL(cur_graph);
@@ -2813,17 +2810,29 @@ class RaiseEvaluator : public TransitionPrimEvaluator {
     const auto script_str = std::make_shared<StringImm>(error_msg);
 
     // Pack local parameter keys
-    const auto key_value_name_tuple = cur_graph->NewCNodeInOrder(keys_);
+    const auto key_value_name_tuple = cur_graph->NewCNode(keys_);
 
     // Pack local parameter values
-    const auto key_value_tuple = cur_graph->NewCNodeInOrder(values_);
+    const auto key_value_tuple = cur_graph->NewCNode(values_);
+
+    // Set flag for make tuple, do not eliminated by DDE.
+    std::vector<bool> key_flags(keys_.size() - 1, true);
+    std::vector<bool> value_flags(values_.size() - 1, true);
+    SetSequenceNodeElementsUseFlags(key_value_name_tuple, std::make_shared<std::vector<bool>>(key_flags));
+    SetSequenceNodeElementsUseFlags(key_value_tuple, std::make_shared<std::vector<bool>>(value_flags));
+    key_value_name_tuple->set_user_data("__no_eliminate__", std::make_shared<bool>(true));
+    key_value_tuple->set_user_data("__no_eliminate__", std::make_shared<bool>(true));
 
     // Build the PyExecute node for raise error.
-    const auto raise_error_node = cur_graph->NewCNode(
-      {NewValueNode(prim::kPrimPyExecute), NewValueNode(script_str), key_value_name_tuple, key_value_tuple});
-    auto none_type = std::make_shared<TypeNone>();
-    raise_error_node->set_user_data<Type>("__py_execute_no_return_type__", none_type);
+    auto prim = prim::kPrimRaise;
+    prim->AddAttr(GRAPH_FLAG_SIDE_EFFECT_IO, MakeValue(true));
+    const auto raise_error_node =
+      cur_graph->NewCNode({NewValueNode(prim), NewValueNode(script_str), key_value_name_tuple, key_value_tuple});
     cur_graph->ReplaceInOrder(node, raise_error_node);
+
+    // Avoid entering the Evaluator process multiple times.
+    raise_error_node->set_user_data("__raise_flag__", std::make_shared<bool>(true));
+    raise_error_node->set_debug_info(node->debug_info());
 
     // Set isolated side effect flag for raise node.
     const auto &manager = cur_graph->manager();
@@ -2831,9 +2840,6 @@ class RaiseEvaluator : public TransitionPrimEvaluator {
     raise_error_node->set_has_side_effect_node(true);
     cur_graph->set_has_side_effect_node(true);
     MS_LOG(DEBUG) << "Found Side Effect Primitive CNode: " << raise_error_node->DebugString();
-
-    AnalysisEnginePtr eng = out_conf->engine();
-    MS_EXCEPTION_IF_NULL(eng);
     AnfNodeConfigPtr fn_conf = eng->MakeConfig(raise_error_node, out_conf->context(), out_conf->func_graph());
     return eng->ForwardConfig(out_conf, fn_conf, false);
   }
@@ -3176,6 +3182,11 @@ class JoinedStrEvaluator : public TransitionPrimEvaluator {
       std::vector<AnfNodePtr> new_inputs{NewValueNode(prim::kPrimMakeTuple)};
       (void)new_inputs.insert(new_inputs.end(), cnode_inputs.begin() + 1, cnode_inputs.end());
       new_node = cur_graph->NewCNode(new_inputs);
+
+      // Set flag for make tuple, do not eliminated by DDE.
+      std::vector<bool> flags(cnode_inputs.size() - 1, true);
+      SetSequenceNodeElementsUseFlags(new_node, std::make_shared<std::vector<bool>>(flags));
+      new_node->set_user_data("__no_eliminate__", std::make_shared<bool>(true));
     } else {
       std::string res;
       for (const auto &arg : args_abs_list) {
