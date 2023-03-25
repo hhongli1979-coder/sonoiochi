@@ -496,7 +496,7 @@ void TbeKernelCompileManager::QueryProcess(const std::string &type, const std::s
     if (!ParseJson(GetJsonValue<std::string>(json_obj, kResult), &query_obj)) {
       MS_LOG(EXCEPTION) << "Parse query result error.";
     }
-    MS_LOG(ERROR) << "wyc naotou, result: " << GetJsonValue<std::string>(json_obj, kResult);
+//    MS_LOG(ERROR) << "wyc naotou, result: " << GetJsonValue<std::string>(json_obj, kResult);
     auto kernel_name = GetJsonValue<std::string>(query_obj, kFusionOpName);
     struct TargetJobStatus target_status;
     ParseTargetJobStatus(json_obj, &target_status);
