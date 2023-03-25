@@ -3913,7 +3913,7 @@ class ScatterUpdate(Primitive):
         - **indices** (Tensor) - The index of input tensor. With int32 data type.
           If there are duplicates in indices, the order for updating is undefined.
         - **updates** (Tensor) - The tensor to update the input tensor, has the same type as input,
-          and updates.shape = indices.shape + input_x.shape[1:].
+          and updates.shape =  :math:`(indices.shape + input_x.shape[1:])` .
 
     Outputs:
         Tensor, has the same shape and type as `input_x`.
@@ -3921,7 +3921,7 @@ class ScatterUpdate(Primitive):
     Raises:
         TypeError: If `use_locking` is not a bool.
         TypeError: If `indices` is not an int32.
-        ValueError: If the shape of `updates` is not equal to `indices.shape + input_x.shape[1:]`.
+        ValueError: If the shape of `updates` is not equal to  :math:`(indices.shape + input_x.shape[1:])` .
         RuntimeError: If the data type of `input_x` and `updates` conversion of Parameter
                       is required when data type conversion of Parameter is not supported.
 
@@ -3981,7 +3981,7 @@ class ScatterNdUpdate(Primitive):
           The shape is :math:`(N, *)` where :math:`*` means,any number of additional dimensions.
         - **indices** (Tensor) - The index of input tensor, with int32 or int64 data type.
         - **updates** (Tensor) - N-D(2D or 3D) Tensor The tensor to be updated to the input tensor,
-          has the same type as input. The shape is `indices.shape[:-1] + x.shape[indices.shape[-1]:]`.
+          has the same type as input. The shape is  :math:`(indices.shape[:-1] + x.shape[indices.shape[-1]:])` .
 
     Outputs:
         Tensor, has the same shape and type as `input_x`.
@@ -4049,7 +4049,7 @@ class ScatterMax(_ScatterOpDynamic):
         - **indices** (Tensor) - The index to do max operation whose data type must be mindspore.int32 or
           mindspore.int64.
         - **updates** (Tensor) - The tensor that performs the maximum operation with `input_x`,
-          the data type is the same as `input_x`, the shape is `indices.shape + input_x.shape[1:]`.
+          the data type is the same as `input_x`, the shape is  :math:`(indices.shape + input_x.shape[1:])`.
 
     Outputs:
         Tensor, the updated `input_x`, has the same shape and type as `input_x`.
@@ -4057,7 +4057,7 @@ class ScatterMax(_ScatterOpDynamic):
     Raises:
         TypeError: If `use_locking` is not a bool.
         TypeError: If `indices` is not an int32 or an int64.
-        ValueError: If the shape of `updates` is not equal to `indices.shape + x.shape[1:]`.
+        ValueError: If the shape of `updates` is not equal to  :math:`(indices.shape + input_x.shape[1:])` .
         RuntimeError: If the data type of `input_x` and `updates` conversion of Parameter
                       is required when data type conversion of Parameter is not supported.
         RuntimeError: On the Ascend platform, the input data dimension of `input_x` , `indices`
@@ -4107,7 +4107,7 @@ class ScatterMin(_ScatterOpDynamic):
         - **indices** (Tensor) - The index to do min operation whose data type must be mindspore.int32 or
           mindspore.int64.
         - **updates** (Tensor) - The tensor doing the min operation with `input_x`,
-          the data type is same as `input_x`, the shape is `indices.shape + input_x.shape[1:]`.
+          the data type is same as `input_x`, the shape is  :math:`(indices.shape + input_x.shape[1:])`.
 
     Outputs:
         Tensor, the updated `input_x`, has the same shape and type as `input_x`.
@@ -4115,7 +4115,7 @@ class ScatterMin(_ScatterOpDynamic):
     Raises:
         TypeError: If `use_locking` is not a bool.
         TypeError: If `indices` is not an int32 or an int64.
-        ValueError: If the shape of `updates` is not equal to `indices.shape + input_x.shape[1:]`.
+        ValueError: If the shape of `updates` is not equal to :math:`(indices.shape + input_x.shape[1:])`.
         RuntimeError: If the data type of `input_x` and `updates` conversion of Parameter
                       is required when data type conversion of Parameter is not supported.
         RuntimeError: On the Ascend platform, the input data dimension of `input_x` , `indices`
@@ -4168,7 +4168,7 @@ class ScatterAdd(Primitive):
         - **indices** (Tensor) - The index to do min operation whose data type must be mindspore.int32 or
           mindspore.int64.
         - **updates** (Tensor) - The tensor doing the min operation with `input_x`,
-          the data type is same as `input_x`, the shape is `indices.shape + x.shape[1:]`.
+          the data type is same as `input_x`, the shape is  :math:`(indices.shape + x.shape[1:])` .
 
     Outputs:
         Tensor, the updated `input_x`, has the same shape and type as `input_x`.
@@ -4176,7 +4176,7 @@ class ScatterAdd(Primitive):
     Raises:
         TypeError: If `use_locking` is not a bool.
         TypeError: If `indices` is not an int32 or an int64.
-        ValueError: If the shape of `updates` is not equal to `indices.shape + x.shape[1:]`.
+        ValueError: If the shape of `updates` is not equal to  :math:`(indices.shape + x.shape[1:])` .
         RuntimeError: If the data type of `input_x` and `updates` conversion of Parameter
                       is required when data type conversion of Parameter is not supported.
 
@@ -4284,7 +4284,7 @@ class ScatterSub(Primitive):
         - **indices** (Tensor) - The index to do min operation whose data type must be mindspore.int32 or
           mindspore.int64.
         - **updates** (Tensor) - The tensor doing the min operation with `input_x`,
-          the data type is same as `input_x`, the shape is `indices_shape + x_shape[1:]`.
+          the data type is same as `input_x`, the shape is  :math:`(indices_shape + x_shape[1:])`.
 
     Outputs:
         Tensor, the updated `input_x`, has the same shape and type as `input_x`.
@@ -4292,7 +4292,7 @@ class ScatterSub(Primitive):
     Raises:
         TypeError: If `use_locking` is not a bool.
         TypeError: If `indices` is not an int32.
-        ValueError: If the shape of `updates` is not equal to `indices_shape + x_shape[1:]`.
+        ValueError: If the shape of `updates` is not equal to  :math:`(indices_shape + x_shape[1:])`.
         RuntimeError: If the data type of `input_x` and `updates` conversion of Parameter
                       is required when data type conversion of Parameter is not supported.
 
@@ -4469,7 +4469,7 @@ class ScatterMul(_ScatterOpDynamic):
         - **indices** (Tensor) - The index to do multiply operation whose data type must be mstype.int32 or
           mstype.int64.
         - **updates** (Tensor) - The tensor doing the multiply operation with `input_x`,
-          the data type is same as `input_x`, the shape is `indices.shape + input_x.shape[1:]`.
+          the data type is same as `input_x`, the shape is  :math:`(indices.shape + x.shape[1:])`.
 
     Outputs:
         Tensor, the updated `input_x`, has the same shape and type as `input_x`.
@@ -4477,7 +4477,7 @@ class ScatterMul(_ScatterOpDynamic):
     Raises:
         TypeError: If `use_locking` is not a bool.
         TypeError: If `indices` is not an int32 or an int64.
-        ValueError: If the shape of `updates` is not equal to `indices.shape + input_x.shape[1:]`.
+        ValueError: If the shape of `updates` is not equal to  :math:`(indices.shape + x.shape[1:])`.
         RuntimeError: If the data type of `input_x` and `updates` conversion of Parameter
                       is required when data type conversion of Parameter is not supported.
 
@@ -4574,7 +4574,7 @@ class ScatterDiv(_ScatterOpDynamic):
         - **indices** (Tensor) - The index to do divide operation whose data type must be mstype.int32 or
           mstype.int64.
         - **updates** (Tensor) - The tensor doing the divide operation with `input_x`,
-          the data type is same as `input_x`, the shape is `indices.shape + input_x.shape[1:]`.
+          the data type is same as `input_x`, the shape is  :math:`(indices.shape + input_x.shape[1:])`.
 
     Outputs:
         Tensor, the updated `input_x`, has the same shape and type as `input_x`.
@@ -4582,7 +4582,7 @@ class ScatterDiv(_ScatterOpDynamic):
     Raises:
         TypeError: If `use_locking` is not a bool.
         TypeError: If `indices` is not an int32 or an int64.
-        ValueError: If the shape of `updates` is not equal to `indices.shape + input_x.shape[1:]`.
+        ValueError: If the shape of `updates` is not equal to  :math:`(indices.shape + input_x.shape[1:])`.
         RuntimeError: If the data type of `input_x` and `updates` conversion of Parameter
                       is required when data type conversion of Parameter is not supported.
         RuntimeError: On the Ascend platform, the input data dimension of `input_x` , `indices`
@@ -4992,7 +4992,7 @@ class ScatterNonAliasingAdd(Primitive):
         - **input_x** (Parameter) - The target parameter. The data type must be float16, float32 or int32.
         - **indices** (Tensor) - The index to perform the addition operation whose data type must be mindspore.int32.
         - **updates** (Tensor) - The tensor that performs the addition operation with `input_x`,
-          the data type is the same as `input_x`, the shape is `indices.shape[:-1] + x.shape[indices.shape[-1]:]`.
+          the data type is the same as `input_x`, the shape is  :math:`(indices.shape[:-1] + x.shape[indices.shape[-1]:])`.
 
     Outputs:
         Parameter, the updated `input_x`.
@@ -5000,7 +5000,7 @@ class ScatterNonAliasingAdd(Primitive):
     Raises:
         TypeError: If dtype of `indices` is not int32.
         TypeError: If dtype of `input_x` is not one of float16, float32, int32.
-        ValueError: If the shape of `updates` is not equal to `indices.shape[:-1] + x.shape[indices.shape[-1]:]`.
+        ValueError: If the shape of `updates` is not equal to  :math:`(indices.shape[:-1] + x.shape[indices.shape[-1]:])`.
         RuntimeError: If the data type of `input_x` and `updates` conversion of Parameter
                       is required when data type conversion of Parameter is not supported.
 

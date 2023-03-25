@@ -5,16 +5,16 @@ mindspore.ops.FractionalMaxPoolWithFixedKsize
 
     此运算对由多个输入平面组成的输入信号进行2D分数最大池化。最大池化操作通过由目标输出大小确定的随机步长在 `kH x kW` 区域中进行。
 
-    对于任何输入大小，指定输出的大小为 `H x W` 。输出特征的数量等于输入平面的数量。
+    对于任何输入大小，指定输出的大小为 :math:`(H, W)`。输出特征的数量等于输入平面的数量。
 
     详细内容请参考论文 `Fractional Max-Pooling <https://arxiv.org/pdf/1412.6071>`_ 。
 
     参数：
-        - **ksize** (Union[int, tuple[int]]) - 用于取最大值的内核窗口的大小。目标 ksize 为 `H x W` 。ksize 可以是元组，也可以是 `K x K` 的单个K。
-          指明了输入Tensor的窗口大小 `(H, W)` 。
+        - **ksize** (Union[int, tuple[int]]) - 用于取最大值的内核窗口的大小。目标 ksize 为  :math:`(H, W)` 。ksize 可以是元组，也可以是  :math:`(K, K)` 的单个K。
+          指明了输入Tensor的窗口大小  :math:`(H, W)` 。
 
-        - **output_shape** (Union[int, tuple[int]]) - 目标输出shape为 `H x W` ，输出shape可以是一个元组，或者 `H x H` 的单个H。
-          指明了输出tensor的大小 `(H, W)` 。
+        - **output_shape** (Union[int, tuple[int]]) - 目标输出shape为  :math:`(H, W)` ，输出shape可以是一个元组，或者  :math:`(H, H)` 的单个H。
+          指明了输出tensor的大小  :math:`(H, W)`。
 
         - **data_format** (str，可选) - 可选的数据格式值，当前支持 `NCHW` ，默认为 `NCHW` 。
 

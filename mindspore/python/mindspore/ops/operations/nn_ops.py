@@ -10295,18 +10295,18 @@ class FractionalMaxPoolWithFixedKsize(Primitive):
     r"""
     Applies a 2D fractional max pooling to an input signal composed of multiple input planes.
     The max-pooling operation is applied in kH × kW regions by a stochastic step size determined by
-    the target output size. For any input size, the size of the specified output is H x W. The number
+    the target output size. For any input size, the size of the specified output is  :math:`(H, W)`. The number
     of output features is equal to the number of input planes.
 
     Fractional MaxPooling is described in the paper `Fractional Max-Pooling <https://arxiv.org/pdf/1412.6071>`_.
 
     Args:
         ksize (Union[int, tuple[int]]): The size of kernel window used to take the maximum value.
-            The target ksize is H x W. ksize can be a tuple, or a single K for K x K.
-            specifying the window size (H, W) of the input tensor.
-        output_shape (Union[int, tuple[int]]): The target output size is H x W.
-            output_shape can be a tuple, or a single H for H x H.
-            specifying the size (H, W) of the output tensor.
+            The target ksize is  :math:`(H, W)`. ksize can be a tuple, or a single K for :math:`(K, K)`.
+            specifying the window size  :math:`(H, W)` of the input tensor.
+        output_shape (Union[int, tuple[int]]): The target output size is  :math:`(H, W)`.
+            output_shape can be a tuple, or a single H for  :math:`(H, H)`.
+            specifying the size  :math:`(H, W)` of the output tensor.
         data_format (str, optional): The optional value for data format, is 'NCHW'.
             Default: "NCHW".
 
