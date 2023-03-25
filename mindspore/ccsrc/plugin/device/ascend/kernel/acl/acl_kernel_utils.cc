@@ -20,6 +20,7 @@
 #include <algorithm>
 #include <iterator>
 #include <optional>
+#include <tuple>
 #include <unordered_map>
 
 #include "ir/value.h"
@@ -64,6 +65,10 @@ static const std::map<::ge::Format, aclFormat> kMsFormatToAclFormat = {
 
 static const std::map<std::string, aclFormat> kMsSpecOriginFormat = {{"BatchMatMul", ACL_FORMAT_ND},
                                                                      {"MatMul", ACL_FORMAT_ND}};
+
+static const std::unordered_map<std::string, std::set<std::tuple<bool, std::string, size_t>>> kMsNoNeedPad = {
+  // {op_name, {is_input, format, index}}
+  {kBiasAddOpName, {{true, kOpFormat_NC1HWC0, 1}}}};
 
 static const std::map<std::string, std::vector<int>> kInputOrders = {
   // op_name: {graph_id to kernel_id} . -1 means the the graph id is useless in acl kernel
@@ -693,6 +698,33 @@ aclFormat AclUtils::ConvertFormatToAclFormat(const ::ge::Format &format) {
   return iter->second;
 }
 
+void AclUtils::PadACLOriginShape(const CNodePtr &node, size_t input_index, std::string *input_format,
+                                 ShapeVector *ori_shape) {
+  if (!common::AnfAlgo::HasNodeAttr(kACLInputNeedPad, node)) {
+    return;
+  }
+  auto input_indexes = common::AnfAlgo::GetNodeAttr<std::vector<size_t>>(node, kACLInputNeedPad);
+  const bool is_find = std::any_of(input_indexes.cbegin(), input_indexes.cend(),
+                                   [&input_index](const auto &index) { return index == input_index; });
+  if (!is_find) {
+    return;
+  }
+  *input_format = kOpFormat_NCHW;
+  *ori_shape = trans::PaddingShape(*ori_shape, *input_format, AnfAlgo::GetInputReshapeType(node, input_index), node);
+  MS_LOG(DEBUG) << "Padded " << input_index << "th input of node: " << node->fullname_with_scope() << " to "
+                << ori_shape;
+}
+
+bool AclUtils::NoNeedPadShapeNode(const std::string &node_name, const std::string &format, size_t index,
+                                  bool is_input) {
+  auto iter = kMsNoNeedPad.find(node_name);
+  if (iter == kMsNoNeedPad.end()) {
+    return false;
+  }
+  auto tmp_tuple = std::make_tuple(is_input, format, index);
+  return iter->second.count(tmp_tuple) != 0;
+}
+
 bool AclUtils::UpdateTensorDesc(const AnfNodePtr &anf_node, std::vector<GeTensorDescPtr> *inputs,
                                 std::vector<GeTensorDescPtr> *outputs) {
   MS_EXCEPTION_IF_NULL(anf_node);
@@ -715,6 +747,7 @@ std::vector<GeTensorDescPtr> AclUtils::GetInputTensorDesc(const AnfNodePtr &anf_
   size_t input_num = common::AnfAlgo::GetInputTensorNum(anf_node);
   const auto &input_names = AclUtils::GetOpInputAnchorNames(anf_node);
   std::vector<GeTensorDescPtr> res(input_names.size(), nullptr);
+  auto op_name = common::AnfAlgo::GetCNodeName(anf_node);
   for (size_t i = 0; i < input_num; ++i) {
     auto index = AclUtils::GetInputKernelIdxByGraphIdx(anf_node, i);
     if (index < 0) {
@@ -741,8 +774,11 @@ std::vector<GeTensorDescPtr> AclUtils::GetInputTensorDesc(const AnfNodePtr &anf_
       MS_LOG_DEBUG << "Set format of " << anf_node->fullname_with_scope() << " to origin format";
       input_shape = ori_shape;
       input_format = ori_format;
-    } else {
+    } else if (!NoNeedPadShapeNode(op_name, input_format, i, true)) {
       ori_shape = trans::GetRuntimePaddingShape(input, idx);
+    }
+    if (auto cnode = anf_node->cast<CNodePtr>(); cnode != nullptr) {
+      PadACLOriginShape(cnode, i, &input_format, &ori_shape);
     }
     auto input_desc = GeOpConvertor::GetTensorDesc(input_shape, input_type, input_format, ori_shape, ori_format);
     MS_EXCEPTION_IF_NULL(input_desc);

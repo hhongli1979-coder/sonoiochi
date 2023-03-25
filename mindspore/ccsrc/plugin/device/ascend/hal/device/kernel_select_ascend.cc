@@ -51,6 +51,7 @@ constexpr int kWeightInitScore = 2;
 constexpr int kFeatureMapBaseScore = 10;
 constexpr auto kPriChoosenFormat = "pri_format";
 constexpr auto kOriSelectFormat = "ori_select_format";
+constexpr auto kACLInputNeedPad = "acl_input_need_pad";
 enum MatchCountPriority : size_t {
   MATCH_COUNT_PRIORITY_BEGIN = 0,
   MATCH_DTYPE_COUNT = MATCH_COUNT_PRIORITY_BEGIN,
@@ -1148,17 +1149,90 @@ void RestoreCastOpFormat(const CNodePtr &kernel_node, const KernelBuildInfoBuild
   auto ori_format = common::AnfAlgo::GetNodeAttr<std::string>(kernel_node, kOriSelectFormat);
   builder->SetInputsFormat({ori_format});
   builder->SetOutputsFormat({ori_format});
-  MS_LOG(INFO) << "Restore the format of Cast op: " << kernel_node->fullname_with_scope() << " to " << ori_format;
+  MS_LOG(DEBUG) << "Restore the format of Cast op: " << kernel_node->fullname_with_scope() << " to " << ori_format;
   common::AnfAlgo::EraseNodeAttr(kOriSelectFormat, kernel_node);
 }
 
-void UpdateOutputForBNTrainingUpdateOp(const CNodePtr &kernel_node, const KernelBuildInfoBuilderPtr &builder) {
-  if (common::AnfAlgo::GetCNodeName(kernel_node) != prim::kPrimBNTrainingUpdate->name()) {
+bool IsGroupConv2DLikeOp(const CNodePtr &kernel_node, const std::string &node_name) {
+  return common::AnfAlgo::GetCNodeName(kernel_node) == node_name &&
+         common::AnfAlgo::HasNodeAttr(kAttrGroup, kernel_node) &&
+         common::AnfAlgo::GetNodeAttr<int64_t>(kernel_node, kAttrGroup) > 1;
+}
+
+void SetNodeOutputFormat(const AnfNodePtr &kernel_node, const KernelBuildInfoBuilderPtr &builder,
+                         const std::string &format, size_t index) {
+  builder->SetOutputFormat(format, index);
+  MS_LOG(DEBUG) << "Set " << index << "th output's format of op: " << kernel_node->fullname_with_scope() << " to "
+                << format;
+}
+
+void SetNodeInputFormat(const AnfNodePtr &kernel_node, const KernelBuildInfoBuilderPtr &builder,
+                        const std::string &format, size_t index) {
+  builder->SetInputFormat(format, index);
+  MS_LOG(DEBUG) << "Set " << index << "th input's format of op: " << kernel_node->fullname_with_scope() << " to "
+                << format;
+  auto [input, input_node_index] = common::AnfAlgo::GetPrevNodeOutput(kernel_node, index);
+  auto input_builder =
+    std::make_shared<kernel::KernelBuildInfo::KernelBuildInfoBuilder>(AnfAlgo::GetSelectKernelBuildInfo(input));
+  MS_EXCEPTION_IF_NULL(input_builder);
+  SetNodeOutputFormat(input, input_builder, format, input_node_index);
+  AnfAlgo::SetSelectKernelBuildInfo(input_builder->Build(), input.get());
+  std::vector<size_t> input_indexes;
+  auto cnode = kernel_node->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(cnode);
+  if (common::AnfAlgo::HasNodeAttr(kACLInputNeedPad, cnode)) {
+    input_indexes = common::AnfAlgo::GetNodeAttr<std::vector<size_t>>(cnode, kACLInputNeedPad);
+  }
+  (void)input_indexes.emplace_back(index);
+  common::AnfAlgo::SetNodeAttr(kACLInputNeedPad, MakeValue(input_indexes), cnode);
+}
+
+void UpdateInputForConv2DOp(const CNodePtr &kernel_node, const KernelBuildInfoBuilderPtr &builder) {
+  if (!IsGroupConv2DLikeOp(kernel_node, prim::kPrimConv2D->name())) {
     return;
   }
-  builder->SetOutputFormat(kOpFormat_NCHW, 0);
-  MS_LOG(INFO) << "Set the first output's format of BNTrainingUpdate op: " << kernel_node->fullname_with_scope()
-               << " to " << kOpFormat_NCHW;
+  SetNodeInputFormat(kernel_node, builder, kOpFormat_NCHW, kIndex1);
+}
+
+void UpdateInputForConv2DBackpropInputOp(const CNodePtr &kernel_node, const KernelBuildInfoBuilderPtr &builder) {
+  if (!IsGroupConv2DLikeOp(kernel_node, prim::kPrimConv2DBackpropInput->name())) {
+    return;
+  }
+  SetNodeInputFormat(kernel_node, builder, kOpFormat_NCHW, kIndex1);
+}
+
+void UpdateOutputForConv2DBackpropFilterOp(const CNodePtr &kernel_node, const KernelBuildInfoBuilderPtr &builder) {
+  if (!IsGroupConv2DLikeOp(kernel_node, prim::kPrimConv2DBackpropFilter->name())) {
+    return;
+  }
+  SetNodeOutputFormat(kernel_node, builder, kOpFormat_NCHW, kIndex0);
+}
+
+void UpdateKernelInfoForGroupConv2DLikeOp(const CNodePtr &kernel_node, const KernelBuildInfoBuilderPtr &builder) {
+  UpdateInputForConv2DOp(kernel_node, builder);
+  UpdateInputForConv2DBackpropInputOp(kernel_node, builder);
+  UpdateOutputForConv2DBackpropFilterOp(kernel_node, builder);
+}
+
+void UpdateKernelInfoByReshapeType(const CNodePtr &kernel_node, const KernelBuildInfoBuilderPtr &builder) {
+  static const std::unordered_set<std::string> known_reshape_type = {"NC", "NCH"};
+  auto build_info = AnfAlgo::GetSelectKernelBuildInfo(kernel_node);
+  auto input_size = build_info->GetInputNum();
+  for (size_t i = 0; i < input_size; ++i) {
+    auto reshape_type = build_info->GetInputReshapeType(i);
+    if (known_reshape_type.find(reshape_type) == known_reshape_type.cend()) {
+      continue;
+    }
+    SetNodeInputFormat(kernel_node, builder, kOpFormat_NCHW, i);
+  }
+  auto output_size = build_info->GetOutputNum();
+  for (size_t i = 0; i < output_size; ++i) {
+    auto reshape_type = build_info->GetOutputReshapeType(i);
+    if (known_reshape_type.find(reshape_type) == known_reshape_type.cend()) {
+      continue;
+    }
+    SetNodeOutputFormat(kernel_node, builder, kOpFormat_NCHW, i);
+  }
 }
 
 void SetAclKernelInfo(const CNodePtr &kernel_node) {
@@ -1199,9 +1273,11 @@ void SetAclKernelInfo(const CNodePtr &kernel_node) {
   UpdateInputForHighPrecisionOp(kernel_node, new_builder);
   // Restore the device format of cast op to original value if it has been modified according to conv2d
   RestoreCastOpFormat(kernel_node, new_builder);
-  // The reshape type of first output of BNTrainingUpdate is NCH
-  // Set the first output's format of BNTrainingUpdate to NCHW to avoid discontinuity between device shapes
-  UpdateOutputForBNTrainingUpdateOp(kernel_node, new_builder);
+  // For the input/output who has a reshape type, set format to NCHW to avoid discontinuity between device shapes
+  UpdateKernelInfoByReshapeType(kernel_node, new_builder);
+  // For the group related input/output of group conv2d
+  // set format to NCHW to avoid discontinuity between device shapes
+  UpdateKernelInfoForGroupConv2DLikeOp(kernel_node, new_builder);
 
   AnfAlgo::SetSelectKernelBuildInfo(new_builder->Build(), kernel_node.get());
 }

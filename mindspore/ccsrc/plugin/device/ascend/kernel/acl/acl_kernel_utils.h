@@ -38,6 +38,7 @@ using GeDataType = transform::GeDataType;
 using GeFormat = transform::GeFormat;
 using GeShape = transform::GeShape;
 constexpr auto kSizeMax = SIZE_MAX;
+constexpr auto kACLInputNeedPad = "acl_input_need_pad";
 
 template <typename T>
 inline constexpr bool is_vector = false;
@@ -110,6 +111,9 @@ class AclUtils {
 
   static aclFormat ConvertFormatToAclFormat(const ::ge::Format &format);
 
+  static void PadACLOriginShape(const CNodePtr &node, size_t input_index, std::string *input_format,
+                                ShapeVector *ori_shape);
+
   static bool UpdateTensorDesc(const AnfNodePtr &anf_node, std::vector<GeTensorDescPtr> *inputs,
                                std::vector<GeTensorDescPtr> *outputs);
 
@@ -122,6 +126,9 @@ class AclUtils {
   static int GetInputGraphIdxByKernelIdx(const AnfNodePtr &node, size_t ori_idx);
 
   static std::vector<GeTensorDescPtr> GetOutputTensorDesc(const AnfNodePtr &anf_node);
+
+  static bool NoNeedPadShapeNode(const std::string &node_name, const std::string &format, size_t index,
+                                 bool is_input = false);
 
   static std::vector<std::string> GetOpInputAnchorNames(const AnfNodePtr &node);
 
