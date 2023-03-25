@@ -15,12 +15,13 @@
  */
 #ifndef MINDSPORE_LITE_SRC_EXTENDRT_DELEGATE_TENSORRT_OP_TENSORRT_OP_H_
 #define MINDSPORE_LITE_SRC_EXTENDRT_DELEGATE_TENSORRT_OP_TENSORRT_OP_H_
-
+#include <experimental/any>
 #include <utility>
 #include <NvInfer.h>
 #include <string>
 #include <vector>
 #include <memory>
+#include <map>
 #include "include/api/kernel.h"
 #include "src/common/log_adapter.h"
 #include "include/errorcode.h"
@@ -28,7 +29,8 @@
 #include "src/extendrt/delegate/tensorrt/tensorrt_utils.h"
 #include "src/extendrt/delegate/tensorrt/op_registration_factory.h"
 #include "src/extendrt/delegate/tensorrt/tensor_info.h"
-// #include "src/extendrt/delegate/tensorrt/cuda_impl/cublas_utils.h"
+#include "src/extendrt/delegate/tensorrt/tensorrt_runtime.h"
+#include "src/extendrt/delegate/tensorrt/op/print_plugin.h"
 #include "src/common/log_util.h"
 #include "ops/base_operator.h"
 #include "ops/op_name.h"
@@ -59,8 +61,6 @@ struct DynamicShapeParams {
   bool support_dynamic_{true};
   bool support_hw_dynamic_{true};
 };
-
-class TensorRTRuntime;
 
 using BaseOperatorPtr = std::shared_ptr<ops::BaseOperator>;
 
@@ -113,6 +113,7 @@ class TensorRTOp {
   const std::vector<TensorRTOp *> &out_ops() const;
 
   void SetRuntime(TensorRTRuntime *runtime);
+  void SetDumpInfo(std::map<std::string, std::experimental::any> dump_info);
   cublasHandle_t GetCublasHandle() { return runtime_ ? runtime_->GetCublasHandle() : nullptr; }
   cublasLtHandle_t GetCublasLtHandle() { return runtime_ ? runtime_->GetCublasLtHandle() : nullptr; }
 
@@ -163,6 +164,8 @@ class TensorRTOp {
   std::vector<BindingHelper> op_binding_tensor_;
 
   TensorRTRuntime *runtime_{nullptr};
+
+  std::map<std::string, std::experimental::any> dump_info_;
 
   DynamicShapeParams dynamic_shape_params_;
 

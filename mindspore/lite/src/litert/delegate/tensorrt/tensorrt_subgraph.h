@@ -16,6 +16,7 @@
 #ifndef MINDSPORE_LITE_SRC_LITERT_DELEGATE_TENSORRT_TENSORRT_SUBGRAPH_H_
 #define MINDSPORE_LITE_SRC_LITERT_DELEGATE_TENSORRT_TENSORRT_SUBGRAPH_H_
 #include <experimental/optional>
+#include <experimental/any>
 #include <utility>
 #include <set>
 #include <map>
@@ -23,11 +24,13 @@
 #include <vector>
 #include <memory>
 #include <unordered_map>
+#include <nlohmann/json.hpp>
 #include "include/api/kernel.h"
 #include "src/litert/delegate/tensorrt/tensorrt_runtime.h"
 #include "src/litert/delegate/tensorrt/tensorrt_utils.h"
 #include "src/litert/delegate/tensorrt/tensorrt_serializer.h"
 #include "src/litert/delegate/tensorrt/op/tensorrt_op.h"
+#include "src/litert/delegate/tensorrt/op/print_plugin.h"
 #include "src/litert/delegate/parameter_cache/embedding_cache_manager.h"
 #include "include/api/context.h"
 
@@ -38,6 +41,17 @@ struct CacheTensorInfo {
   std::vector<mindspore::MSTensor> network_input_tensor_;
   bool front_op_can_cache_;
 };
+
+namespace dump {
+constexpr auto kConfigPath = "MINDSPORE_DUMP_CONFIG";
+constexpr auto kSettings = "common_dump_settings";
+constexpr auto kMode = "dump_mode";
+constexpr auto kPath = "path";
+constexpr auto kNetName = "net_name";
+constexpr auto kInputOutput = "input_output";
+constexpr auto kKernels = "kernels";
+constexpr int ONLY_PRINT_OUTPUT_MODE = 2;
+}  // namespace dump
 
 class TensorRTSubGraph : public kernel::Kernel {
  public:
@@ -104,6 +118,9 @@ class TensorRTSubGraph : public kernel::Kernel {
 
   int MarkOutputs();
 
+  int addDumpPrint(TensorRTOp *cur_op);
+  int parseDumpParam();
+
   bool FixSizeOutputNeedTranspose(ITensorHelper output_helper, const mindspore::MSTensor &out_tensor);
   bool DynamicSizeOutputNeedTranspose(ITensorHelper output_helper, const mindspore::MSTensor &out_tensor);
 
@@ -159,6 +176,8 @@ class TensorRTSubGraph : public kernel::Kernel {
   int output_batchsize_index_{0};
   int input_hw_index_{0};
   bool using_input_ranges_{false};
+  bool print_flag_{false};
+  std::map<std::string, std::experimental::any> dump_info_;
 
   std::map<std::string, std::vector<mindspore::MSTensor>> model_input_to_cache_tensors_;
 

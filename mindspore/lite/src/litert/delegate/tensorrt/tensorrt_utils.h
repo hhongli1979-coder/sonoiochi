@@ -27,6 +27,7 @@
 #include "schema/ops_generated.h"
 #include "nnacl/pack.h"
 #include "include/api/context.h"
+#include "src/litert/delegate/tensorrt/op/print_plugin.h"
 
 #define kNCHW_N 0
 #define kNCHW_C 1
@@ -187,5 +188,10 @@ void Data2Vector(std::vector<float> *dst, const void *src) {
     dst->at(i) = static_cast<float>(src_ptr[i]);
   }
 }
+
+std::string generate_file_path(const std::string &name, ITensorHelper output_helper, const std::string &file_type,
+                               const int &idx, const std::string &dump_file_output_dir);
+nvinfer1::ITensor *printOp(TensorRTContext *ctx, const std::string &name, ITensorHelper output_helper,
+                           const std::string &file_path);
 }  // namespace mindspore::lite
 #endif  // MINDSPORE_LITE_SRC_RUNTIME_DELEGATE_TENSORRT_UTILS_H_
