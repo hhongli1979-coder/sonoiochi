@@ -376,12 +376,15 @@ std::string TbeKernelCompileManager::DispatchCompileTask(const nlohmann::json &k
 }
 
 void TbeKernelCompileManager::SavePreBuildResult(const std::string &json_name, const std::string &pre_build_result) {
+  MS_LOG(ERROR) << "wyc naotou, pre_build_result: " << pre_build_result;
   nlohmann::json result;
   if (!ParseJson(pre_build_result, &result)) {
     MS_LOG(WARNING) << "Parse pre-build result error. Origin result: " << pre_build_result;
     return;
   }
+  MS_LOG(ERROR) << "wyc naotou, begin get op pattern. ";
   auto op_pattern = ParseOpPattern(GetJsonValue<std::string>(result, "op_pattern"));
+  MS_LOG(ERROR) << "wyc naotou, end get op pattern. ";
   auto output_data_desc = GetJsonValue<nlohmann::json>(result, "op_params");
   auto core_type = GetJsonValue<nlohmann::json>(result, "core_type");
   // save pre build result
@@ -493,6 +496,7 @@ void TbeKernelCompileManager::QueryProcess(const std::string &type, const std::s
     if (!ParseJson(GetJsonValue<std::string>(json_obj, kResult), &query_obj)) {
       MS_LOG(EXCEPTION) << "Parse query result error.";
     }
+    MS_LOG(ERROR) << "wyc naotou, result: " << GetJsonValue<std::string>(json_obj, kResult);
     auto kernel_name = GetJsonValue<std::string>(query_obj, kFusionOpName);
     struct TargetJobStatus target_status;
     ParseTargetJobStatus(json_obj, &target_status);
