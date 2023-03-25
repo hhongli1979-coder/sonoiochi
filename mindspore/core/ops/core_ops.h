@@ -465,6 +465,7 @@ constexpr auto kVmap = "Vmap";
 constexpr auto kTaylor = "Taylor";
 
 // Others
+constexpr auto kStopGradient = "stop_gradient";
 constexpr auto kSwitch = "Switch";
 constexpr auto kLoad = "Load";
 constexpr auto kUpdateState = "UpdateState";
