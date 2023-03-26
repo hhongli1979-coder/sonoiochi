@@ -16,6 +16,7 @@
  */
 
 #include "plugin/device/ascend/hal/hardware/ascend_device_res_manager.h"
+#include "distributed/init.h"
 #include "include/backend/data_queue/data_queue_mgr.h"
 #include "runtime/rt.h"
 #include "include/common/utils/utils.h"
@@ -38,9 +39,9 @@ void AscendDeviceResManager::Initialize() {
   mem_manager_ = runtime_instance_->GetMemoryManager();
   MS_EXCEPTION_IF_NULL(mem_manager_);
 
-  if (ms_context->get_param<bool>(MS_CTX_ENABLE_HCCL)) {
-    // get actual rank id if it's distribution training case.
-    rank_id_ = GetRankId();
+  if (ms_context->get_param<bool>(MS_CTX_ENABLE_HCCL) &&
+      distributed::collective::CollectiveManager::instance()->need_init()) {
+    rank_id_ = device_context_->device_context_key().device_id_;
   }
   if (ms_context->get_param<bool>(MS_CTX_ENABLE_MEM_OFFLOAD)) {
     auto_mem_offload_ =

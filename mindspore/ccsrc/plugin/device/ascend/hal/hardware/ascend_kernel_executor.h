@@ -60,7 +60,7 @@ class AscendKernelExecutor : public DeprecatedKernelExecutor {
   void UnifyMindIR(const KernelGraphPtr &graph) const override;
 
   // Get rank id for distributed training.
-  uint32_t GetRankID() const override { return res_manager_->rank_id_; }
+  uint32_t GetRankID() const override;
 
  private:
   // Launch device aicpu library
