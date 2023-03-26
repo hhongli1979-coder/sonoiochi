@@ -377,6 +377,10 @@ distributed::DistExecutionMode GenerateStrategy() {
     strategy = distributed::DistExecutionMode::kParallelMode;
   } else {
     strategy = distributed::DistExecutionMode::kGeneralMode;
+    // If this device is Ascend, we launch graph using KernelByKernel to avoid cycle between sub-graphs.
+    if (MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kAscendDevice) {
+      (void)common::SetEnv(kGraphOpRun, "1");
+    }
   }
   MS_LOG(INFO) << "Generated distributed strategy is " << strategy;
   return strategy;
