@@ -27,6 +27,7 @@
 #include "pipeline/jit/resource.h"
 #include "frontend/optimizer/ad/adjoint.h"
 #include "frontend/operator/ops.h"
+#include "frontend/operator/composite/composite.h"
 #include "utils/symbolic.h"
 #include "utils/ms_context.h"
 #include "pipeline/jit/action.h"
@@ -360,6 +361,16 @@ AdjointPtr DFunctor::MapMorphism(const AnfNodePtr &morph) {
     AnfNodePtr k = node_adjoint->k();
     if (k == nullptr) {
       MS_LOG(EXCEPTION) << "MapMorphism adjoint node does not exist, input[" << i << "] " << node->ToString() << ".";
+    }
+    // Process MakeTuple use flag.
+    if (i == 0) {
+      auto make_tuple_meta = GetValueNode<prim::MakeTupleGradientPtr>(k);
+      if (make_tuple_meta != nullptr) {
+        auto flags = GetSequenceNodeElementsUseFlags(cnode_morph);
+        if (flags != nullptr && cnode_morph->has_user_data("__no_eliminate__")) {
+          make_tuple_meta->set_make_tuple_use_flag(true);
+        }
+      }
     }
     inputs.push_back(k);
     param_adjoints.push_back(node_adjoint);

@@ -1,7 +1,7 @@
 /**
  * This is the C++ adaptation and derivative work of Myia (https://github.com/mila-iqia/myia/).
  *
- * Copyright 2019-2022 Huawei Technologies Co., Ltd
+ * Copyright 2019-2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -131,6 +131,11 @@ class MakeTupleGradient : public MetaFuncGraph {
   MS_DECLARE_PARENT(MakeTupleGradient, MetaFuncGraph)
   FuncGraphPtr GenerateFuncGraph(const AbstractBasePtrList &args_spec_list) override;
   friend bool operator==(const MakeTupleGradient &lhs, const MakeTupleGradient &rhs) { return lhs.name_ == rhs.name_; }
+  void set_make_tuple_use_flag(bool flag) { make_tuple_use_flag_ = flag; }
+  bool get_make_tuple_use_flag() { return make_tuple_use_flag_; }
+
+ private:
+  bool make_tuple_use_flag_ = false;
 };
 using MakeTupleGradientPtr = std::shared_ptr<MakeTupleGradient>;
 
