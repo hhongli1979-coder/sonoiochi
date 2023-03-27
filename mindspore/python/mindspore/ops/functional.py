@@ -208,6 +208,7 @@ tensor_operator_registry.register('log_matrix_determinant', log_matrix_determina
 tensor_operator_registry.register('matrix_determinant', matrix_determinant)
 tensor_operator_registry.register('ceil', P.Ceil)
 tensor_operator_registry.register('fill', P.Fill)
+tensor_operator_registry.register('fill_func', fill)
 tensor_operator_registry.register('tile', P.Tile)
 tensor_operator_registry.register('logit', logit)
 tensor_operator_registry.register('sum', P.ReduceSum)

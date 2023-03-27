@@ -59,6 +59,7 @@ from mindspore._checkparam import Validator as validator
 from mindspore._checkparam import Rel
 from mindspore._c_expression import Tensor as Tensor_
 
+cast_ = P.Cast()
 eye_ = P.Eye()
 fill_ = P.Fill()
 ones_ = P.Ones()
@@ -709,7 +710,10 @@ def fill(type, shape, value):  # pylint: disable=redefined-outer-name
          [0. 0. 0.]
          [0. 0. 0.]]
     """
-    return fill_(type, shape, value)
+    shape = Tensor(shape)
+    value = Tensor(value)
+    value = cast_(value, type)
+    return fillv2_(shape, value)
 
 
 def full(size, fill_value, *, dtype=None): # pylint: disable=redefined-outer-name
