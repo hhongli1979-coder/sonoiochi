@@ -2965,12 +2965,6 @@ class RaiseEvaluator : public TransitionPrimEvaluator {
         exception_str += "[";
       }
     }
-    auto cnode = input->cast_ptr<CNode>();
-    if (arg_tuple_elements.size() >= cnode->inputs().size()) {
-      MS_LOG(EXCEPTION) << "size of cnode should be greater than arg_tuple_elements. "
-                        << "but got cnode size: " << cnode->inputs().size()
-                        << " arg_tuple_elements size: " << arg_tuple_elements.size();
-    }
     bool not_variable = !has_variable_;
     if (has_variable_) {
       not_variable = (arg->BuildValue() != kAnyValue) || IsValueNode<prim::DoSignaturePrimitive>(cnode->input(0));
@@ -2979,6 +2973,11 @@ class RaiseEvaluator : public TransitionPrimEvaluator {
       auto &element = arg_tuple_elements[index];
       if (has_variable_) {
         auto inputs = cnode->inputs();
+        if (arg_tuple_elements.size() >= cnode->inputs().size()) {
+          MS_LOG(EXCEPTION) << "size of cnode should be greater than arg_tuple_elements. "
+                            << "but got cnode size: " << cnode->inputs().size()
+                            << " arg_tuple_elements size: " << arg_tuple_elements.size();
+        }
         auto inputs_in_tuple = inputs[index + 1];
         exception_str += GetExceptionString(element, inputs_in_tuple, node, need_comma, need_symbol);
       } else {
