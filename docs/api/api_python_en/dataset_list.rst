@@ -94,6 +94,7 @@ Others
 
 
     mindspore.dataset.Dataset.device_que
+    mindspore.dataset.Dataset.perf
     mindspore.dataset.Dataset.sync_update
     mindspore.dataset.Dataset.sync_wait
     mindspore.dataset.Dataset.to_json
@@ -189,6 +190,7 @@ Others
 
 
     mindspore.dataset.Dataset.device_que
+    mindspore.dataset.Dataset.perf
     mindspore.dataset.Dataset.sync_update
     mindspore.dataset.Dataset.sync_wait
     mindspore.dataset.Dataset.to_json
@@ -285,6 +287,7 @@ Others
 
 
     mindspore.dataset.Dataset.device_que
+    mindspore.dataset.Dataset.perf
     mindspore.dataset.Dataset.sync_update
     mindspore.dataset.Dataset.sync_wait
     mindspore.dataset.Dataset.to_json
@@ -381,6 +384,7 @@ Others
 
 
     mindspore.dataset.Dataset.device_que
+    mindspore.dataset.Dataset.perf
     mindspore.dataset.Dataset.sync_update
     mindspore.dataset.Dataset.sync_wait
     mindspore.dataset.Dataset.to_json
