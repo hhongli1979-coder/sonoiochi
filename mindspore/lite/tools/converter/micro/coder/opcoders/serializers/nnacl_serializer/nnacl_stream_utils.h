@@ -40,7 +40,7 @@ std::ostream &operator<<(std::ostream &code, RoundMode round_mode);
 
 std::ostream &operator<<(std::ostream &code, RoundingMode rounding_mode);
 
-std::ostream &operator<<(std::ostream &code, PadMode pad_mode);
+std::ostream &operator<<(std::ostream &code, PadType pad_mode);
 
 std::ostream &operator<<(std::ostream &code, ActType act_type);
 

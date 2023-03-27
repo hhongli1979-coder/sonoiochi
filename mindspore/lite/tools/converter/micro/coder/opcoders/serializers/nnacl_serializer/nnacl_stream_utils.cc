@@ -65,8 +65,8 @@ std::ostream &operator<<(std::ostream &code, RoundingMode rounding_mode) {
   return code;
 }
 
-std::ostream &operator<<(std::ostream &code, PadMode pad_mode) {
-  code << "(PadMode)"
+std::ostream &operator<<(std::ostream &code, PadType pad_mode) {
+  code << "(PadType)"
        << "(" << static_cast<int>(pad_mode) << ")";
   return code;
 }

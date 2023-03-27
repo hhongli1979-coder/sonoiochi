@@ -40,7 +40,7 @@ PoolingM::PoolingM(const PoolingConfig &cfg) : Node() {
     MS_LOG(ERROR) << "bad pad mode";
     return;
   }
-  pool_param->pad_mode_ = static_cast<PadMode>(pad_mode + Pad_pad);
+  pool_param->pad_mode_ = static_cast<PadType>(pad_mode + Pad_pad);
   pool_param->round_mode_ = RoundMode_Floor;
   pool_param->act_type_ = ActType_No;
 }

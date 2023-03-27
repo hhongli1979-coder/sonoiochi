@@ -628,6 +628,13 @@ if(SUPPORT_CUDA AND NOT (MSLITE_ENABLE_CLOUD_FUSION_INFERENCE OR MSLITE_ENABLE_C
     target_link_libraries(mindspore-lite cuda_lite_kernel_mid cuda_ops mindspore_core)
 endif()
 
+if(MSLITE_ENABLE_MULTI_LAYOUT)
+    add_compile_definitions(ENABLE_MULTI_LAYOUT)
+    add_compile_definitions(ENABLE_BOLT)
+    target_link_libraries(mindspore-lite bolt_kernel_mid)
+    target_link_libraries(mindspore-lite_static bolt_kernel_mid)
+endif()
+
 if(MSLITE_ENABLE_RUNTIME_GLOG)
     target_link_libraries(mindspore-lite mindspore::glog)
     target_link_libraries(mindspore-lite_static mindspore::glog)
