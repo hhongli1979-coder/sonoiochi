@@ -507,6 +507,41 @@ bool NeedConvertToRealTupleGetItem(const CNodePtr &cnode) {
   }
   return false;
 }
+
+void TransSequenceToDynamicLen(const AnfNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(node);
+  if (!common::AnfAlgo::IsCallNode(node)) {
+    return;
+  }
+
+  const auto &cnode = node->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(cnode);
+  const auto &func_graphs = abstract::GetFuncGraphsFromCallNode(cnode);
+  if (func_graphs.empty()) {
+    MS_LOG(EXCEPTION) << "Get func graphs from abstract failed.";
+  }
+  for (auto func_graph : func_graphs) {
+    const auto &output = func_graph->output();
+    MS_EXCEPTION_IF_NULL(output);
+    const auto &parameter_abs = output->abstract();
+    const auto &argument_abs = node->abstract();
+    MS_EXCEPTION_IF_NULL(parameter_abs);
+    MS_EXCEPTION_IF_NULL(argument_abs);
+    if ((!parameter_abs->isa<abstract::AbstractSequence>()) || (!argument_abs->isa<abstract::AbstractSequence>())) {
+      continue;
+    }
+    auto parameter_sequence_abs = parameter_abs->cast<abstract::AbstractSequencePtr>();
+    const auto &argument_sequence_abs = argument_abs->cast<abstract::AbstractSequencePtr>();
+    MS_EXCEPTION_IF_NULL(parameter_sequence_abs);
+    MS_EXCEPTION_IF_NULL(argument_sequence_abs);
+    if (!parameter_sequence_abs->dynamic_len() && parameter_sequence_abs->size() == 0 &&
+        argument_sequence_abs->dynamic_len()) {
+      MS_LOG(INFO) << "Set dynamic len flag to output node:" << output->DebugString()
+                   << " abs:" << parameter_sequence_abs->ToString();
+      parameter_sequence_abs->set_dynamic_len(true);
+    }
+  }
+}
 }  // namespace
 
 const ActorInfo &MindRTBackendBase::CompileGraphs(const FuncGraphPtr &func_graph) {
@@ -600,6 +635,9 @@ void MindRTBackendBase::UnifyMindIR(const FuncGraphPtr &root_graph) const {
     for (const auto &node : nodes) {
       if (node == nullptr || (!node->isa<CNode>())) {
         continue;
+      }
+      if (common::AnfAlgo::IsCallNode(node)) {
+        TransSequenceToDynamicLen(node);
       }
       const auto &cnode = node->cast<CNodePtr>();
       MS_EXCEPTION_IF_NULL(cnode);
