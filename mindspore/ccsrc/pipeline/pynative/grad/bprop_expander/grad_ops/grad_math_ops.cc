@@ -1740,7 +1740,10 @@ REG_BPROP_BUILDER("Renorm").SetUnusedInputs({i1}).SetBody(BODYFUNC(ib) {
 });
 
 REG_BPROP_BUILDER("ReduceStd").SetBody(BODYFUNC(ib) {
+  MS_LOG(INFO) << "111111111111111111111111";
   auto axis = GetIntList(ib->GetAttr("axis"));
+    MS_LOG(INFO) << "axis-------" << axis;
+
   auto keep_dims = GetValue<bool>(ib->GetAttr("keep_dims"));
   auto unbiased = GetValue<bool>(ib->GetAttr("unbiased"));
   auto x = ib->GetInput(kIndex0);
@@ -1750,8 +1753,9 @@ REG_BPROP_BUILDER("ReduceStd").SetBody(BODYFUNC(ib) {
   auto std = ib->TupleGetItem(out, 0);
   auto mean_d = ib->TupleGetItem(dout, 1);
   auto mean = ib->TupleGetItem(out, 1);
-  auto shape_func = [&axis](const ShapeArray &inputs) -> ShapeArray {
+  auto shape_func = [axis](const ShapeArray &inputs) -> ShapeArray {
     auto new_axis = axis;
+    MS_LOG(INFO) << "new_axis----before----" << new_axis;
     auto x_shape = inputs.at(0);
     if (new_axis.empty() && !x_shape.empty()) {
       for (int64_t i = 0; i < SizeToLong(x_shape.size()); i++) {
@@ -1774,9 +1778,12 @@ REG_BPROP_BUILDER("ReduceStd").SetBody(BODYFUNC(ib) {
     // input_x:[2,3,4,5]  new_axis:   [0, 2]
     // reduce: [3,5]      reshape:[1,3,1,5]
     auto reshape = x_shape;
+    MS_LOG(INFO) << "new_axis---after-----" << new_axis;
+    MS_LOG(INFO) << "reshape----before----" << reshape;
     for (auto &i : new_axis) {
       reshape[i] = 1;
     }
+    MS_LOG(INFO) << "reshape----after----" << reshape;
     int64_t num = 1;
     for (const auto &i : new_axis) {
       num *= x_shape[LongToSize(i)];
@@ -1789,12 +1796,12 @@ REG_BPROP_BUILDER("ReduceStd").SetBody(BODYFUNC(ib) {
     return {rank, 1, 1};
   };
   auto res = ib->ShapeCalc({x}, shape_func, infer_func, {});
-  if (res[1]->abstract()->isa<abstract::AbstractTuple>()) {
-    res[1] = ib->Emit("TupleToTensor", {res[1], ib->Value(kInt64)});
-  }
-  if (res[2]->abstract()->isa<abstract::AbstractTuple>()) {
-    res[2] = ib->Emit("TupleToTensor", {res[2], ib->Value(kInt64)});
-  }
+//  if (res[1]->abstract()->isa<abstract::AbstractTuple>()) {
+  res[1] = ib->TupleToTensor(res[1]);
+//  }
+//  if (res[2]->abstract()->isa<abstract::AbstractTuple>()) {
+  res[2] = ib->TupleToTensor(res[2]);
+//  }
   if (!keep_dims && !ib->GetShape(x).empty()) {
     std_d = ib->Reshape(std_d, res[0]);
     std = ib->Reshape(std, res[0]);

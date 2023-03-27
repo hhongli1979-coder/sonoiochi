@@ -52,6 +52,7 @@ int64_t Stack::get_axis() const { return GetValue<int64_t>(GetAttr(kAxis)); }
 void Stack::Init(const int64_t axis) { this->set_axis(axis); }
 namespace {
 abstract::ShapePtr StackInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+   MS_LOG(INFO) << "11111111111111111111111111111111";
   MS_EXCEPTION_IF_NULL(primitive);
   if (input_args.size() < 1) {
     MS_LOG(ERROR) << "Invalid input size " << input_args.size();
@@ -66,7 +67,7 @@ abstract::ShapePtr StackInferShape(const PrimitivePtr &primitive, const std::vec
   }
   (void)CheckAndConvertUtils::CheckInteger("stack element num", SizeToLong(elements.size()), kGreaterEqual, 1,
                                            primitive->name());
-
+     MS_LOG(INFO) << "22222222222222222222222222222";
   bool has_rank_valid_shape = false;
   ShapeVector input_shape;
   size_t element_rank = 0;
@@ -96,7 +97,7 @@ abstract::ShapePtr StackInferShape(const PrimitivePtr &primitive, const std::vec
       }
     }
   }
-
+     MS_LOG(INFO) << "333333333333333333333333333333333";
   if (!has_rank_valid_shape) {
     return std::make_shared<abstract::Shape>(ShapeVector{kUnknownRank});
   }
