@@ -980,7 +980,8 @@ void MindRTBackend::DispatchOpTask(bool single_op_cache_hit, VectorRef *outputs,
 }
 
 void MindRTBackend::RunOpImplCheckInput(const OpCompilerInfoPtr &op_compiler_info,
-                                        const session::BackendOpRunInfoPtr &op_run_info, VectorRef *outputs) const {
+                                        const session::BackendOpRunInfoPtr &op_run_info,
+                                        const VectorRef *outputs) const {
   MS_EXCEPTION_IF_NULL(op_run_info);
   MS_EXCEPTION_IF_NULL(op_compiler_info);
   MS_EXCEPTION_IF_NULL(op_compiler_info->graph_);
