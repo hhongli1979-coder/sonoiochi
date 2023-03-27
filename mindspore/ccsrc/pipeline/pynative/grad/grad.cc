@@ -30,6 +30,7 @@
 #include "pipeline/jit/pass.h"
 #include "pipeline/pynative/grad/bprop_expander/bprop.h"
 #include "pybind_api/gil_scoped_long_running.h"
+#include "runtime/pynative/op_executor.h"
 
 namespace mindspore {
 namespace pynative {
@@ -1869,10 +1870,7 @@ void GradExecutor::UpdatePreTensorInfo(const tensor::TensorPtr &new_tensor,
       pre_tensor->set_device_address(new_tensor->device_address());
       continue;
     }
-    for (const auto &item : PyNativeAlgo::Common::GetPyNativeExecutor()->forward_executor()->mindrt_backend()) {
-      MS_EXCEPTION_IF_NULL(item.second);
-      item.second->WaitTaskFinish();
-    }
+    runtime::OpExecutor::GetInstance().Wait();
     // Replace data in device address when run in CPU device.
     if (pre_tensor->device_address() != nullptr) {
       // If tensor is dynamic shape, Just replace device address.

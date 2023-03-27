@@ -344,19 +344,6 @@ void ForwardExecutor::GetOutput(const FrontendOpRunInfoPtr &op_run_info) {
   }
 }
 
-compile::MindRTBackendPtr ForwardExecutor::GetMindRtBackend(const std::string &device_target) {
-  auto iter = mindrt_backends_.find(device_target);
-  if (iter == mindrt_backends_.end()) {
-    std::lock_guard<std::mutex> guard(pipeline::Resource::GetBackendInitMutex());
-    auto backend = std::make_shared<compile::MindRTBackend>("ms", device_target, device_id_);
-    MS_EXCEPTION_IF_NULL(backend);
-    mindrt_backends_[device_target] = backend;
-    return backend;
-  } else {
-    return iter->second;
-  }
-}
-
 ValuePtr ForwardExecutor::RunOpWithBackendPolicy(const FrontendOpRunInfoPtr &op_run_info) {
   MS_EXCEPTION_IF_NULL(op_run_info);
   ValuePtr result;
@@ -521,10 +508,12 @@ std::string ForwardExecutor::GetCurrentDeviceTarget(const PrimitivePtr &op_prim)
 void ForwardExecutor::Sync() {
   ExecuteLazyTask();
 
-  for (auto &item : mindrt_backends_) {
-    MS_EXCEPTION_IF_NULL(item.second);
-    item.second->SyncStream();
+  const auto &backends = compile::BackendManager::GetInstance().GetBackends();
+  for (const auto &backend : backends) {
+    MS_EXCEPTION_IF_NULL(backend.second);
+    backend.second->SyncStream();
   }
+
   {
     py::gil_scoped_acquire acquire;
     op_run_prim_py_list_.clear();
@@ -560,7 +549,7 @@ ValuePtr ForwardExecutor::RunOpInMsInner(const FrontendOpRunInfoPtr &op_run_info
 #endif
 
   VectorRef outputs;
-  const auto &cur_mind_rt_backend = GetMindRtBackend(cur_target);
+  const auto &cur_mind_rt_backend = compile::BackendManager::GetInstance().GetBackend(cur_target, device_id_);
   MS_EXCEPTION_IF_NULL(cur_mind_rt_backend);
   bool use_dynamic_shape_process = op_run_info->base_op_run_info.use_dynamic_shape_process;
   if (use_dynamic_shape_process) {
@@ -585,10 +574,7 @@ void ForwardExecutor::ClearRes() {
     GilReleaseWithCheck gil_release;
     forward_queue_->Clear();
   }
-  for (const auto &item : mindrt_backends_) {
-    MS_EXCEPTION_IF_NULL(item.second);
-    item.second->ClearOpExecutorResource();
-  }
+  runtime::OpExecutor::GetInstance().Reset();
   init_ = false;
   lazy_build_ = false;
   is_ms_function_compiling_ = false;
@@ -596,7 +582,7 @@ void ForwardExecutor::ClearRes() {
   infer_operation()->ClearPrimAbsList();
   infer_operation()->ClearConstFlagPrimCache();
   std::stack<CellPtr>().swap(forward_cell_stack_);
-  mindrt_backends_.clear();
+  compile::BackendManager::GetInstance().Clear();
   op_run_prim_py_list_.clear();
 }
 }  // namespace pynative

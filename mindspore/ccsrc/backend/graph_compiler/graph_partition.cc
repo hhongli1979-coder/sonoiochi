@@ -658,6 +658,10 @@ std::vector<GraphSegmentPtr> GraphPartition::Partition(const FuncGraphPtr &graph
   auto nodes = TopoSort(graph->get_return());
   MS_LOG(DEBUG) << "Split all nodes size:" << nodes.size();
   bool contain_multi_target = ContainMultiTarget(nodes);
+  if (graph->has_flag(kFlagEnableRunGraphBySingleOp)) {
+    // No need to split graph for PyNative bprop_graph. Heterogeneous scenarios are naturally supported.
+    contain_multi_target = false;
+  }
   if (multi_target != nullptr) {
     *multi_target = contain_multi_target;
   }
