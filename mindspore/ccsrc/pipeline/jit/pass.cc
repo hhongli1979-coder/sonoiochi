@@ -46,6 +46,7 @@
 #include "frontend/parallel/pass/micro_interleaved_order_control.h"
 #include "frontend/parallel/pass/overlap_opt_shard_in_pipeline.h"
 #include "frontend/parallel/pass/handle_group_info.h"
+#include "frontend/parallel/pass/overlap_recompute_and_grad_model_parallel.h"
 #include "frontend/optimizer/recompute.h"
 #include "frontend/optimizer/slice_activation_in_recompute.h"
 #include "frontend/optimizer/comm_op_attrs.h"
@@ -695,6 +696,12 @@ bool HandleGroupInfoPass(const ResourcePtr &resource) {
   return true;
 }
 
+bool OverlapRecomputeAndGradModelParallel(const ResourcePtr &resource) {
+  MS_EXCEPTION_IF_NULL(resource);
+  parallel::OverlapRecomputeAndGradModelParallel(resource->func_graph());
+  return true;
+}
+
 bool AddCacheEmbeddingPass(const ResourcePtr &resource) {
   MS_EXCEPTION_IF_NULL(resource);
 #if defined(__linux__) && defined(WITH_BACKEND)
@@ -919,6 +926,7 @@ std::vector<PassItem> kVmPasses = {{"py_interpret_to_execute", PyInterpretToExec
                                    {"comm_op_add_attrs", CommOpAddAttrs},
                                    {"add_comm_op_reuse_tag", AddCommOpReusePass},
                                    {"overlap_opt_shard_in_pipeline", OverlapOptShardInPipelinePass},
+                                   {"overlap_recompute_and_grad_model_parallel", OverlapRecomputeAndGradModelParallel},
                                    // The pass cache hccl group, so the hccl group should be created before the pass
                                    {"handle_group_info", HandleGroupInfoPass}};
 
