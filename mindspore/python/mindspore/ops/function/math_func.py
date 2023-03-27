@@ -8008,8 +8008,6 @@ def gumbel_softmax(logits, tau=1, hard=False, dim=-1):
     """
     if not isinstance(logits, (Tensor, Tensor_)):
         raise TypeError("The input logits must be tensor")
-    if logits.shape == ():
-        raise ValueError("For gumbel_softmax, the 0-D input is not supported.")
     logits_dtype = _get_cache_prim(P.DType)()(logits)
     _check_input_dtype("logits", logits_dtype, [mstype.float16, mstype.float32], "gumbel_softmax")
     _check_attr_dtype("tau", tau, [float], "gumbel_softmax")
