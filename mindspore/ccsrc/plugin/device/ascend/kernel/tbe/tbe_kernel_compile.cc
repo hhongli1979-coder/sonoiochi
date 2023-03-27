@@ -376,12 +376,15 @@ std::string TbeKernelCompileManager::DispatchCompileTask(const nlohmann::json &k
 }
 
 void TbeKernelCompileManager::SavePreBuildResult(const std::string &json_name, const std::string &pre_build_result) {
+  MS_LOG(ERROR) << "wyc naotou, pre_build_result: " << pre_build_result;
   nlohmann::json result;
   if (!ParseJson(pre_build_result, &result)) {
     MS_LOG(WARNING) << "Parse pre-build result error. Origin result: " << pre_build_result;
     return;
   }
+  MS_LOG(ERROR) << "wyc naotou, begin get op pattern. ";
   auto op_pattern = ParseOpPattern(GetJsonValue<std::string>(result, "op_pattern"));
+  MS_LOG(ERROR) << "wyc naotou, end get op pattern. ";
   auto output_data_desc = GetJsonValue<nlohmann::json>(result, "op_params");
   auto core_type = GetJsonValue<nlohmann::json>(result, "core_type");
   // save pre build result
@@ -493,6 +496,7 @@ void TbeKernelCompileManager::QueryProcess(const std::string &type, const std::s
     if (!ParseJson(GetJsonValue<std::string>(json_obj, kResult), &query_obj)) {
       MS_LOG(EXCEPTION) << "Parse query result error.";
     }
+    //    MS_LOG(ERROR) << "wyc naotou, type: " << type << ", result: " << GetJsonValue<std::string>(json_obj, kResult);
     auto kernel_name = GetJsonValue<std::string>(query_obj, kFusionOpName);
     struct TargetJobStatus target_status;
     ParseTargetJobStatus(json_obj, &target_status);
@@ -530,6 +534,8 @@ void TbeKernelCompileManager::Query(const std::string &type) {
   size_t query_cnt = 0;
   size_t last_sleep = 0;
   size_t sleep_time = 0;
+  static int sm_cnt = 0;
+  int tmp_sm = sm_cnt++;
   while (!task_map_.empty()) {
     std::vector<int> success_job;
     std::vector<int> failed_job;
@@ -539,7 +545,13 @@ void TbeKernelCompileManager::Query(const std::string &type) {
       auto task_info = iter->second;
       auto kernel_json = task_info.build_json;
       JsonAssemble(kQuery, kernel_json, &query_json);
+      static int naotou_cnt = 0;
+      int tmp_naotou = naotou_cnt++;
+      MS_LOG(ERROR) << "wyc debug, query_json: " << query_json << ", type: " << type << ", naotou: " << tmp_naotou
+                    << ", sm: " << tmp_sm;
       auto job_result = DispatchCompileTask(query_json);
+      MS_LOG(ERROR) << "wyc debug, job result: " << job_result << ", type: " << type << ", naotou: " << tmp_naotou
+                    << ", sm: " << tmp_sm;
       query_cnt++;
       QueryProcess(type, job_result, &success_job, &failed_job);
       (void)iter++;
@@ -811,6 +823,7 @@ void TbeKernelCompileManager::TbePreBuild(const KernelGraphPtr &kernel_graph) {
     return;
   }
   DistributeCompileTask(node_list, kPreCompile);
+  MS_LOG(ERROR) << "wyc naotou naotou, TbePreBuild";
   Query(kPreCompile);
   UpdateFusionTypeAndOutputDataDesc(node_list);
   (void)gettimeofday(&end_time, nullptr);
@@ -825,6 +838,7 @@ std::pair<std::vector<CNodePtr>, std::vector<CNodePtr>> TbeKernelCompileManager:
   MS_LOG(INFO) << "Single op parallel build start.";
   auto job_type = is_tune_flag_ ? kTune : kCompile;
   DistributeCompileTask(node_list, job_type);
+  MS_LOG(ERROR) << "wyc naotou naotou, TbeSingleOpCompile";
   Query(job_type);
   auto ret = GenKernelMod(node_list);
   ClearOldTask();
@@ -877,6 +891,7 @@ JsonNameMap TbeKernelCompileManager::TbeFusionOpCompile(const std::vector<Fusion
     auto task_id = GetJsonValue<int>(json_obj, kJobId);
     SaveTaskInfo(false, build_json, json_name, full_name, task_id, fusion_scope_iter.scope_id);
   }
+  MS_LOG(ERROR) << "wyc naotou naotou, TbeFusionOpCompile";
   Query(job_type);
   // only fusion op compile succeed can be return
   return GetAllSuccessFusion();

@@ -57,6 +57,7 @@ bool GetGatherDimValue(const AbstractBasePtr dim_ptr, int64_t *dim_v) {
   auto dim_type_ptr = dim_ptr->BuildType();
   MS_EXCEPTION_IF_NULL(dim_type_ptr);
   bool dim_value_type_error = false;
+  MS_LOG(ERROR) << "value ptr: " << dim_value_ptr->ToString();
   if (dim_value_ptr->isa<tensor::Tensor>()) {
     auto dim_tensor = dim_value_ptr->cast<tensor::TensorPtr>();
     MS_EXCEPTION_IF_NULL(dim_tensor);
@@ -132,6 +133,7 @@ abstract::ShapePtr GatherDInferShape(const PrimitivePtr &primitive, const std::v
   }
   int64_t x_rank = SizeToLong(x_shape.size());
   int64_t dim_v = 0;
+  MS_LOG(ERROR) << "input_args[kInputIndex1]: " << input_args[kInputIndex1]->ToString();
   if (!GetGatherDimValue(input_args[kInputIndex1], &dim_v)) {
     return std::make_shared<abstract::Shape>(std::vector<int64_t>{abstract::Shape::kShapeRankAny});
   }
