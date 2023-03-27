@@ -41,6 +41,7 @@
     mindspore.Tensor.all
     mindspore.Tensor.amax
     mindspore.Tensor.amin
+    mindspore.Tensor.aminmax
     mindspore.Tensor.any
     mindspore.Tensor.angle
     mindspore.Tensor.approximate_equal
@@ -125,6 +126,8 @@
     mindspore.Tensor.floor
     mindspore.Tensor.flush_from_cache
     mindspore.Tensor.fold
+    mindspore.Tensor.fmax
+    mindspore.Tensor.fmin
     mindspore.Tensor.fmod
     mindspore.Tensor.frac
     mindspore.Tensor.from_numpy
@@ -215,6 +218,7 @@
     mindspore.Tensor.multiply
     mindspore.Tensor.mvlgamma
     mindspore.Tensor.nan_to_num
+    mindspore.Tensor.nanquantile
     mindspore.Tensor.nansum
     mindspore.Tensor.narrow
     mindspore.Tensor.nbytes
@@ -232,12 +236,15 @@
     mindspore.Tensor.nonzero
     mindspore.Tensor.norm
     mindspore.Tensor.not_equal
+    mindspore.Tensor.outer
+    mindspore.Tensor.orgqr
     mindspore.Tensor.permute
     mindspore.Tensor.positive
     mindspore.Tensor.pow
     mindspore.Tensor.prod
     mindspore.Tensor.ptp
     mindspore.Tensor.qr
+    mindspore.Tensor.quantile
     mindspore.Tensor.rad2deg
     mindspore.Tensor.random_categorical
     mindspore.Tensor.ravel

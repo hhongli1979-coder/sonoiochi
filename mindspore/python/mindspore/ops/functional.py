@@ -19,7 +19,7 @@
 from mindspore.common._register_for_tensor import tensor_operator_registry
 from mindspore.ops import _constants
 from mindspore.ops.function import *
-from mindspore.ops.function.array_func import narrow, flatten
+from mindspore.ops.function.array_func import narrow, flatten, aminmax
 from mindspore.ops import operations as P
 from mindspore.ops.primitive import Primitive
 from mindspore.ops.operations import _grad_ops, _csr_ops, _inner_ops, linalg_ops, _scalar_ops, _sequence_ops
@@ -157,6 +157,7 @@ tensor_operator_registry.register('pow', P.Pow)
 tensor_operator_registry.register('negative', neg)
 tensor_operator_registry.register('amin', amin)
 tensor_operator_registry.register('amax', amax)
+tensor_operator_registry.register('aminmax', aminmax)
 tensor_operator_registry.register('mean', P.ReduceMean)
 tensor_operator_registry.register('prod', prod)
 tensor_operator_registry.register('round', P.Round)
@@ -186,6 +187,8 @@ tensor_operator_registry.register('flip', flip)
 tensor_operator_registry.register('fliplr', fliplr)
 tensor_operator_registry.register('flipud', flipud)
 tensor_operator_registry.register('float_power', float_power)
+tensor_operator_registry.register('fmax', fmax)
+tensor_operator_registry.register('fmin', fmin)
 tensor_operator_registry.register('fmod', fmod)
 tensor_operator_registry.register('is_floating_point', is_floating_point)
 tensor_operator_registry.register('bitwise_and', bitwise_and)
@@ -202,6 +205,7 @@ tensor_operator_registry.register('minimum', P.Minimum)
 tensor_operator_registry.register('matrix_power', matrix_power)
 tensor_operator_registry.register('det', det)
 tensor_operator_registry.register('dot', dot)
+tensor_operator_registry.register('outer', outer)
 tensor_operator_registry.register('log1p', log1p)
 tensor_operator_registry.register('logdet', logdet)
 tensor_operator_registry.register('log_matrix_determinant', log_matrix_determinant)
@@ -281,6 +285,9 @@ tensor_operator_registry.register('igamma', igamma)
 tensor_operator_registry.register('igammac', igammac)
 tensor_operator_registry.register('nextafter', nextafter)
 tensor_operator_registry.register('qr', qr)
+tensor_operator_registry.register('quantile', quantile)
+tensor_operator_registry.register('nanquantile', nanquantile)
+tensor_operator_registry.register('orgqr', orgqr)
 # ms cannot support Tensor(True) compare
 tensor_operator_registry.register('__eq__', equal)
 tensor_operator_registry.register('__ne__', not_equal)

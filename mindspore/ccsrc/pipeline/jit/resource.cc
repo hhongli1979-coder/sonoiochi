@@ -351,6 +351,8 @@ BuiltInTypeMap &GetMethodMap() {
        {"fliplr", std::string("fliplr")},                                  // fliplr
        {"flipud", std::string("flipud")},                                  // flipud
        {"float_power", std::string("float_power")},                        // F.float_power
+       {"fmax", std::string("fmax")},                                      // fmax()
+       {"fmin", std::string("fmin")},                                      // fmin()
        {"fmod", std::string("fmod")},                                      // F.fmod
        {"hardshrink", std::string("hardshrink")},                          // P.hshrink
        {"heaviside", std::string("heaviside")},                            // F.heaviside
@@ -480,6 +482,11 @@ BuiltInTypeMap &GetMethodMap() {
        {"movedim", std::string("movedim")},                                // movedim()
        {"nextafter", std::string("nextafter")},                            // nextafter()
        {"qr", std::string("qr")},                                          // qr()
+       {"aminmax", std::string("aminmax")},                                // aminmax()
+       {"quantile", std::string("quantile")},                              // quantile()
+       {"nanquantile", std::string("nanquantile")},                        // nanquantile()
+       {"orgqr", std::string("orgqr")},                                    // orgqr()
+       {"outer", std::string("outer")},                                    // outer()
      }},
     {kObjectTypeRowTensorType,
      {
