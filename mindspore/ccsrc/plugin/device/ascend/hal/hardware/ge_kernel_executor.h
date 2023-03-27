@@ -27,7 +27,6 @@
 #include "plugin/device/ascend/hal/device/ascend_kernel_runtime.h"
 #include "plugin/device/ascend/hal/device/ascend_device_address.h"
 #include "plugin/device/ascend/hal/hardware/ge_device_context.h"
-#include "plugin/device/ascend/hal/hardware/ascend_graph_executor.h"
 #include "plugin/device/ascend/hal/hardware/ascend_somas.h"
 
 namespace mindspore {
