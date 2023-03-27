@@ -106,10 +106,12 @@ bool ResizeLinear1DGradGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> 
   float *grad_work = GetDeviceAddress<float>(workspace, kIndex0);
   MS_ERROR_IF_NULL_W_RET_VAL(grad_work, false);
 
-  CHECK_CUDA_RET_WITH_ERROR_NOTRACE(cudaMemset(grad_input, 0, outputs.at(kIndex0)->size),
-                                    "For ResizeLinear1DGradGpuKernelMod failed to cudaMemset grad_input.");
-  CHECK_CUDA_RET_WITH_ERROR_NOTRACE(cudaMemset(grad_work, 0, workspace.at(kIndex0)->size),
-                                    "For ResizeLinear1DGradGpuKernelMod failed to cudaMemset grad_work.");
+  CHECK_CUDA_RET_WITH_ERROR_NOTRACE(
+    cudaMemsetAsync(grad_input, 0, outputs.at(kIndex0)->size, reinterpret_cast<cudaStream_t>(stream_ptr)),
+    "For ResizeLinear1DGradGpuKernelMod failed to cudaMemset grad_input.");
+  CHECK_CUDA_RET_WITH_ERROR_NOTRACE(
+    cudaMemsetAsync(grad_work, 0, workspace.at(kIndex0)->size, reinterpret_cast<cudaStream_t>(stream_ptr)),
+    "For ResizeLinear1DGradGpuKernelMod failed to cudaMemset grad_work.");
 
   ResizeLinear1DGrad(mode_, batch_, channel_, in_width_, out_width_, grad_output, grad_input, grad_work, device_id_,
                      reinterpret_cast<cudaStream_t>(stream_ptr));

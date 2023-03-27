@@ -110,9 +110,9 @@ bool SparseTensorToCSRSparseMatrixGpuKernelMod::LaunchKernel(const std::vector<A
 
   cudaMemcpyAsync(x_dense_shape_ptr_test.data(), x_dense_shape_ptr, elements[kTwo] * sizeof(IndiceType),
                   cudaMemcpyDeviceToHost, stream);
-  cudaStreamSynchronize(stream);
   SparseTensorToCSRSparseMatrix<IndiceType>(x_indices_ptr, x_row_indices_ptr, y_col_indices_ptr, y_batch_pointers_ptr,
                                             elements[kOne], elements[kTwo], stream, device_id_);
+  cudaStreamSynchronize(stream);
   if (elements[kTwo] == kRankWithoutBatch) {
     row_num = x_dense_shape_ptr_test[kZero];
     cusparseXcoo2csr(handle_, x_row_indices_ptr, elements[kOne], row_num, y_row_pointers_ptr, CUSPARSE_INDEX_BASE_ZERO);
@@ -134,13 +134,10 @@ bool SparseTensorToCSRSparseMatrixGpuKernelMod::LaunchKernel(const std::vector<A
     }
     cudaMemcpyAsync(y_batch_pointers_ptr, y_batch_pointers_ptr_test.data(), (batch_size + 1) * sizeof(IndiceType),
                     cudaMemcpyHostToDevice, stream);
-    cudaStreamSynchronize(stream);
   }
   cudaMemcpyAsync(y_dense_shape_ptr, x_dense_shape_ptr, elements[kTwo] * sizeof(DataType), cudaMemcpyDeviceToDevice,
                   stream);
-  cudaStreamSynchronize(stream);
   cudaMemcpyAsync(y_value_ptr, x_value_ptr, elements[kOne] * sizeof(DataType), cudaMemcpyDeviceToDevice, stream);
-  cudaStreamSynchronize(stream);
   return true;
 }
 

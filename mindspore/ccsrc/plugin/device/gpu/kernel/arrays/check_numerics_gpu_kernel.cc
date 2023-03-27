@@ -78,6 +78,7 @@ bool CheckNumericsGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inpu
   CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(
     cudaMemcpyAsync(flag_host, flag_device, kNumber2 * sizeof(int32_t), cudaMemcpyDeviceToHost, stream),
     "flag_host cudaMemcpy failed.");
+  cudaStreamSynchronize(stream);
   if (flag_host[0] == 1 && flag_host[1] == 1) {
     MS_EXCEPTION(ValueError) << ": Tensor had Inf and NaN values [Op" << kernel_name_ << "].";
   } else if (flag_host[0] == 1 && flag_host[1] == 0) {

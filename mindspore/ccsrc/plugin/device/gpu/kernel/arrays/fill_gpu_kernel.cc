@@ -39,6 +39,7 @@ T FillGpuKernelMod::GetInputDataFromDevice(const std::vector<AddressPtr> &inputs
   CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(
     cudaMemcpyAsync(&original_value, value_ptr, sizeof(T), cudaMemcpyDeviceToHost, cuda_stream),
     "cudaMemcpy value variable failed.");
+  cudaStreamSynchronize(cuda_stream);
   return original_value;
 }
 

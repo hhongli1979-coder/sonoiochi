@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 #include <cuda_runtime.h>
-#include "einsum_impl.cuh"
+#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/einsum_impl.cuh"
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/util.cuh"
 template <typename T>
 __global__ void Diagonal(const size_t out_size, const T *input, const size_t *inp_shape, const size_t shape_size,
@@ -267,8 +267,9 @@ void CalDot(const size_t size, T *input_a, const T *input_b, T *output, cudaStre
   int share_mem_size = GET_THREADS * sizeof(double);
   double *cur_out;
   cudaMalloc(&cur_out, sizeof(double));
-  cudaMemset(cur_out, 0, sizeof(double) * 1);
+  cudaMemsetAsync(cur_out, 0, sizeof(double) * 1, cuda_stream);
   Dot<<<GET_BLOCKS(size), GET_THREADS, share_mem_size, cuda_stream>>>(size, input_a, input_b, cur_out, output);
+  cudaStreamSynchronize(cuda_stream);
   cudaFree(cur_out);
 }
 

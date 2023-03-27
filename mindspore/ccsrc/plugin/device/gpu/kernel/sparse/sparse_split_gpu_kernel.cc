@@ -128,6 +128,7 @@ bool SparseSplitGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs
   CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(
     cudaMemcpyAsync(&h_split_dim, split_dim_ptr, sizeof(IndexType), cudaMemcpyDeviceToHost, cuda_stream),
     "For SparseSplit, cudaMemcpyAsync failed.");
+  CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(cudaStreamSynchronize(cuda_stream), "cudaStreamSynchronize failed.");
   h_block[0] = 0;
   int base_range = h_shape[h_split_dim] / num_split;
   size_t res = h_shape[h_split_dim] - base_range * num_split;

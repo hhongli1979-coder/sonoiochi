@@ -114,6 +114,7 @@ bool SparseSegmentGradOpsGpuKernelMod::LaunchKernel(const std::vector<AddressPtr
   CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(cudaMemcpyAsync(segment_ids_host.data(), segment_ids_ptr,
                                                      idx_seg_elements_ * sizeof(S), cudaMemcpyDeviceToHost, stream),
                                      "cudaMemcpy failed.");
+  cudaStreamSynchronize(stream);
   for (size_t i = 1; i < idx_seg_elements_; i++) {
     if (segment_ids_host[i] < segment_ids_host[i - 1]) {
       MS_EXCEPTION(ValueError) << "For '" << kernel_name_ << "', segment_ids should be sorted.";
@@ -127,7 +128,7 @@ bool SparseSegmentGradOpsGpuKernelMod::LaunchKernel(const std::vector<AddressPtr
       MS_EXCEPTION(ValueError) << "For '" << kernel_name_ << "', segment_ids out of range of grad's first shape.";
     }
   }
-  cudaMemset(y_ptr, 0, output_elements_ * unit_grad_size_);
+  cudaMemsetAsync(y_ptr, 0, output_elements_ * unit_grad_size_, stream);
   CalSparseSegmentGradCombination(kernel_type_, grad_ptr, segment_ids_ptr, indices_ptr, segment_pos_ptr, outer_size_,
                                   inner_size_, idx_seg_elements_, output_dim0_, y_ptr, device_id_, stream);
   return true;

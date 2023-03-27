@@ -36,7 +36,7 @@ int CalListDiff(size_t x_size, size_t y_size, const T *x, const T *y, T *out, S 
                 bool *workspace_flag, const uint32_t &device_id, cudaStream_t cuda_stream) {
   int count_out = 0;
   auto policy = thrust::cuda::par.on(cuda_stream);
-  cudaMemcpy(workspace_y, y, y_size * sizeof(T), cudaMemcpyDeviceToDevice);
+  cudaMemcpyAsync(workspace_y, y, y_size * sizeof(T), cudaMemcpyDeviceToDevice, cuda_stream);
   thrust::sequence(policy, thrust::device_pointer_cast(workspace_xidx),
                    thrust::device_pointer_cast(workspace_xidx) + x_size);
   thrust::stable_sort(policy, thrust::device_pointer_cast(workspace_y),

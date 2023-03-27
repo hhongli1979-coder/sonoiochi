@@ -113,6 +113,7 @@ bool FillsGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, cons
   CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(
     cudaMemcpyAsync(&value, value_ptr, sizeof(float), cudaMemcpyDeviceToHost, cuda_stream),
     "cudaMemcpy value variable failed.");
+  cudaStreamSynchronize(cuda_stream);
   if (overflows<T>(value)) {
     MS_LOG(ERROR) << "For '" << kernel_name_ << "', value cannot be converted to type " << x_type_str_
                   << " without overflow: " << value;

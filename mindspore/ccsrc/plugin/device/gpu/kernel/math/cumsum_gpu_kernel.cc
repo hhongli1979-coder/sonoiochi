@@ -102,13 +102,17 @@ bool CumSumGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, con
   MS_EXCEPTION_IF_NULL(axis_addr);
   if (axis_addr->size == sizeof(int)) {
     int axis_tmp;
-    CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(cudaMemcpy(&axis_tmp, axis_addr->addr, axis_addr->size, cudaMemcpyDeviceToHost),
-                                       "For '" << kernel_name_ << "', cudaMemcpy input 'axis' device to host failed.");
+    CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(
+      cudaMemcpyAsync(&axis_tmp, axis_addr->addr, axis_addr->size, cudaMemcpyDeviceToHost, cuda_stream),
+      "For '" << kernel_name_ << "', cudaMemcpy input 'axis' device to host failed.");
+    cudaStreamSynchronize(cuda_stream);
     axis_ = axis_tmp;
   } else if (inputs.at(kIndex1)->size == sizeof(int64_t)) {
     int64_t axis_tmp;
-    CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(cudaMemcpy(&axis_tmp, axis_addr->addr, axis_addr->size, cudaMemcpyDeviceToHost),
-                                       "For '" << kernel_name_ << "', cudaMemcpy input 'axis' device to host failed.");
+    CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(
+      cudaMemcpyAsync(&axis_tmp, axis_addr->addr, axis_addr->size, cudaMemcpyDeviceToHost, cuda_stream),
+      "For '" << kernel_name_ << "', cudaMemcpy input 'axis' device to host failed.");
+    cudaStreamSynchronize(cuda_stream);
     axis_ = static_cast<int>(axis_tmp);
   } else {
     MS_LOG(ERROR) << "The dtype of 'axis' should be int or int64";

@@ -138,12 +138,12 @@ CUDA_LIB_EXPORT void Quantile(const T *input, const T *q, T *out, T *sort, const
                               const int z, const int each_q_elements, const int output_elements, int *flag_in,
                               int *ret_flag_device, int *nan_flags, const bool ignorenan_, const uint32_t &device_id,
                               cudaStream_t cuda_stream) {
-  (void)cudaMemset(ret_flag_device, 0, sizeof(int));
+  (void)cudaMemsetAsync(ret_flag_device, 0, sizeof(int), cuda_stream);
   QuantileKernelCheckQ<<<CUDA_BLOCKS(device_id, output_elements), CUDA_THREADS(device_id), 0, cuda_stream>>>(
     output_elements / each_q_elements, q, ret_flag_device);
+  (void)cudaMemcpyAsync(flag_in, ret_flag_device, sizeof(int), cudaMemcpyDeviceToHost, cuda_stream);
   cudaStreamSynchronize(reinterpret_cast<cudaStream_t>(cuda_stream));
-  (void)cudaMemcpy(flag_in, ret_flag_device, sizeof(int), cudaMemcpyDeviceToHost);
-  (void)cudaMemset(nan_flags, 0, sizeof(int));
+  (void)cudaMemsetAsync(nan_flags, 0, sizeof(int), cuda_stream);
   CheckNanInit<<<CUDA_BLOCKS(device_id, x * z), CUDA_THREADS(device_id), 0, cuda_stream>>>(x, y, z, x * z, input,
                                                                                            nan_flags);
   if (ignorenan_) {

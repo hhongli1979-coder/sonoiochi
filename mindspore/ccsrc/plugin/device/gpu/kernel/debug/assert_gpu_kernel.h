@@ -62,9 +62,9 @@ class AssertGpuKernelMod : public NativeGpuKernelMod {
     CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(cudaMemcpyAsync(&cond, cond_device, sizeof(bool), cudaMemcpyDeviceToHost,
                                                        reinterpret_cast<cudaStream_t>(cuda_stream)),
                                        "copy condition failed");
+    CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(cudaStreamSynchronize(reinterpret_cast<cudaStream_t>(cuda_stream)),
+                                       "assert cudaStreamSynchronized failed");
     if (!cond) {
-      CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(cudaStreamSynchronize(reinterpret_cast<cudaStream_t>(cuda_stream)),
-                                         "assert cudaStreamSynchronized failed");
       MS_LOG(EXCEPTION) << "assert failed";
     }
 

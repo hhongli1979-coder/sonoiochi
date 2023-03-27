@@ -16,7 +16,7 @@
 
 // #include <algorithm>
 #include <cub/cub.cuh>
-#include "bincount_impl.cuh"
+#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/bincount_impl.cuh"
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/util.cuh"
 
 template <typename T>
@@ -86,8 +86,9 @@ template <typename T>
 void CalBincount(const int32_t *array, const int32_t *size, const T *weight, T *bins, const bool has_weights,
                  const int64_t threads_size, const int64_t outer_size, const uint32_t &device_id,
                  cudaStream_t cuda_stream) {
-  cudaMemsetAsync(bins, 0, sizeof(T) * outer_size);
+  cudaMemsetAsync(bins, 0, sizeof(T) * outer_size, cuda_stream);
   if (!has_weights) {
+    cudaStreamSynchronize(cuda_stream);
     BincountNoWeight(array, size, bins, threads_size, outer_size);
     return;
   }

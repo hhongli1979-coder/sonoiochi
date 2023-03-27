@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 #include <cuda_runtime.h>
-#include "space_to_batch_nd_impl.cuh"
+#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/space_to_batch_nd_impl.cuh"
 
 __constant__ int64_t con_paddings_start[8];
 __constant__ int64_t con_block_shape[8];
@@ -63,7 +63,7 @@ void CalSpaceToBatchND(const T *input, const int64_t *paddings_start, const int6
                        const int64_t *input_shape, const size_t input_shape_size, const int64_t *stride,
                        const int64_t *on_stride, const size_t off_set, const size_t input_size_,
                        const size_t output_size_, T *output, const uint32_t &device_id, cudaStream_t cuda_stream) {
-  cudaMemset(output, 0, output_size_ * sizeof(T));
+  cudaMemsetAsync(output, 0, output_size_ * sizeof(T), cuda_stream);
   cudaMemcpyToSymbol(con_input_shape, input_shape, sizeof(int64_t) * input_shape_size);
   cudaMemcpyToSymbol(con_block_shape, block_shape, sizeof(int64_t) * (input_shape_size - off_set));
   cudaMemcpyToSymbol(con_paddings_start, paddings_start, sizeof(int64_t) * (input_shape_size - off_set));

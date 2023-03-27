@@ -107,6 +107,7 @@ void NonZero(const DataType *input_ptr, IndexType *output_ptr, size_t *output_si
 
   // Since cudaGetLastError can return the last error from a runtime call,
   // we catch the error in Launch function.
+  cudaStreamSynchronize(cuda_stream);
   (void)cudaFree(d_temp_storage);
 }
 

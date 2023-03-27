@@ -161,6 +161,7 @@ void OrgqrGpuKernelMod::CheckResult(int *dev_info) {
     cudaMemcpyAsync(info_gpu.data(), dev_info, sizeof(int) * batch_size_, cudaMemcpyDeviceToHost,
                     reinterpret_cast<cudaStream_t>(cuda_stream_)),
     "Copy device result failed");
+  cudaStreamSynchronize(reinterpret_cast<cudaStream_t>(cuda_stream_));
   for (size_t i = 0; i < info_gpu.size(); ++i) {
     if (info_gpu[i] != 0) {
       MS_LOG(INFO) << "For '" << kernel_name_ << "', the compute result has wrong value. The " << -info_gpu[i]

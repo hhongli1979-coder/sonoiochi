@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "resize_bicubic_grad_impl.cuh"
+#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/resize_bicubic_grad_impl.cuh"
 #include <limits>
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/util.cuh"
 
@@ -194,7 +194,7 @@ void CalResizeBicubicGrad(const T *input, const int n, const int c, const int gr
   const int chw = c * hw;
   const int nchw = n * chw;
   const int origin_size = n * c * origin_h * origin_w;
-  cudaMemset(static_cast<void *>(output), 0, sizeof(S) * origin_size);
+  cudaMemsetAsync(static_cast<void *>(output), 0, sizeof(S) * origin_size, cuda_stream);
   if (origin_h == grad_h && origin_w == grad_w) {
     ResizeBicubicGradSame<<<CUDA_BLOCKS(device_id, nchw), CUDA_THREADS(device_id), 0, cuda_stream>>>(input, output,
                                                                                                      nchw);

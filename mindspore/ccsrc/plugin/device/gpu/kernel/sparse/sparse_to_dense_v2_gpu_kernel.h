@@ -41,7 +41,8 @@ class SparseToDenseV2GpuKernelMod : public NativeGpuKernelMod {
 
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs, void *stream_ptr) override {
-    return kernel_func_(this, inputs, workspace, outputs, stream_ptr);
+    cuda_stream_ = reinterpret_cast<cudaStream_t>(stream_ptr);
+    return kernel_func_(this, inputs, workspace, outputs);
   }
 
   bool Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
@@ -56,7 +57,7 @@ class SparseToDenseV2GpuKernelMod : public NativeGpuKernelMod {
   void ResetResource() noexcept;
   template <typename I, typename T>
   bool LaunchKernel(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
-                    const std::vector<AddressPtr> &outputs, void *stream_ptr);
+                    const std::vector<AddressPtr> &outputs);
   template <typename I, typename T>
   void CheckValidateOneDim(const std::vector<kernel::AddressPtr> &inputs,
                            const std::vector<kernel::AddressPtr> &workspace,
@@ -68,7 +69,7 @@ class SparseToDenseV2GpuKernelMod : public NativeGpuKernelMod {
 
   using SparseToDenseV2LaunchFunc =
     std::function<bool(SparseToDenseV2GpuKernelMod *, const std::vector<AddressPtr> &, const std::vector<AddressPtr> &,
-                       const std::vector<AddressPtr> &, void *)>;
+                       const std::vector<AddressPtr> &)>;
   static std::vector<std::pair<KernelAttr, SparseToDenseV2LaunchFunc>> func_list_;
   SparseToDenseV2LaunchFunc kernel_func_{};
   size_t indice_size_{1};
@@ -80,7 +81,7 @@ class SparseToDenseV2GpuKernelMod : public NativeGpuKernelMod {
   int ndims;
   int num_elems;
   bool is_null_input_{false};
-  void *cuda_stream_{nullptr};
+  cudaStream_t cuda_stream_{nullptr};
   bool validate_indices_{true};
   std::vector<size_t> indices_shape_;
   std::vector<size_t> output_shape_;

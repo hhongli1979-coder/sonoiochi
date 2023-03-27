@@ -203,6 +203,7 @@ bool SparseFillEmptyRowsGpuKernelMod::LaunchKernel(const std::vector<AddressPtr>
     cudaMemcpyAsync(&real_output_size_, workspace_final_shape_addr, sizeof(int64_t), cudaMemcpyDeviceToHost,
                     reinterpret_cast<cudaStream_t>(cuda_stream_)),
     "SparseFillEmptyRows cudaMemcpyAsync failed.");
+  cudaStreamSynchronize(reinterpret_cast<cudaStream_t>(cuda_stream_));
   return true;
 }
 

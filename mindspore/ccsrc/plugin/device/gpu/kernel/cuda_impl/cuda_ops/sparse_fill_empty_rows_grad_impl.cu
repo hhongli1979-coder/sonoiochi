@@ -15,7 +15,7 @@
  */
 
 #include <algorithm>
-#include "sparse_fill_empty_rows_grad_impl.cuh"
+#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/sparse_fill_empty_rows_grad_impl.cuh"
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/complex.h"
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/util.cuh"
 
@@ -199,8 +199,8 @@ template <typename T>
 void CalFillRowsGrad(const size_t map_num, const size_t values_num, const int64_t *reverse_map, const T *grad_values,
                      T *d_values, T *d_default_value, bool *workspace_flag, void *workspace_sum_val,
                      const uint32_t &device_id, cudaStream_t cuda_stream) {
-  cudaMemset(d_default_value, 0, sizeof(T));
-  cudaMemset(workspace_flag, true, values_num * sizeof(bool));
+  cudaMemsetAsync(d_default_value, 0, sizeof(T), cuda_stream);
+  cudaMemsetAsync(workspace_flag, true, values_num * sizeof(bool), cuda_stream);
   int thread_num_map_num = 256 < map_num ? 256 : map_num;
   cudaDeviceProp prop;
   (void)cudaGetDeviceProperties(&prop, device_id);

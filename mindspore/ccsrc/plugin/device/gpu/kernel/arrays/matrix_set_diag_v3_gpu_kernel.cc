@@ -111,7 +111,7 @@ bool MatrixSetDiagV3GpuKernelMod::LaunchKernel(const std::vector<kernel::Address
     cudaMemcpyAsync(host_k_vec.data(), k_device_address, k->size, cudaMemcpyDeviceToHost,
                     reinterpret_cast<cudaStream_t>(cuda_stream_)),
     "MatrixSetDiagV3GpuKernelMod cuda copy device to host Fail");
-
+  cudaStreamSynchronize(reinterpret_cast<cudaStream_t>(cuda_stream_));
   lower_ = host_k_vec.at(kIndex0);
   upper_ = host_k_vec.at(kIndex0);
   if (!is_single_diag_ && k_length > 1) {
@@ -148,7 +148,8 @@ bool MatrixSetDiagV3GpuKernelMod::LaunchKernel(const std::vector<kernel::Address
 
   // Copy input to output first, then set diagonal value to output.
   CHECK_CUDA_RET_WITH_ERROR_NOTRACE(
-    cudaMemcpy(output_device_address, input_device_address, input->size, cudaMemcpyDeviceToDevice),
+    cudaMemcpyAsync(output_device_address, input_device_address, input->size, cudaMemcpyDeviceToDevice,
+                    reinterpret_cast<cudaStream_t>(cuda_stream_)),
     "MatrixSetDiagV3GpuKernelMod cuda copy input to output Fail");
   bool right_align_super_diagonal = (alignment_.first == MatrixDiag::RIGHT);
   bool right_align_sub_diagonal = (alignment_.second == MatrixDiag::RIGHT);

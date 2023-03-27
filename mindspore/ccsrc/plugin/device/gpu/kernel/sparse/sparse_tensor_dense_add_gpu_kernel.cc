@@ -200,21 +200,20 @@ bool SparseTensorDenseAddGpuKernelMod::LaunchKernel(const std::vector<kernel::Ad
   T *y_addr = GetDeviceAddress<T>(outputs, 0);
 
   size_t *x2_shape = GetDeviceAddress<size_t>(workspace, 0);
-  CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(cudaMemcpyAsync(x2_shape, &x2_shape_[0], workspace_size_, cudaMemcpyHostToDevice,
-                                                     reinterpret_cast<cudaStream_t>(cuda_stream_)),
-                                     "cudaMemcpyAsync x2_shape failed");
+  CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(
+    cudaMemcpyAsync(x2_shape, &x2_shape_[0], workspace_size_, cudaMemcpyHostToDevice, cuda_stream_),
+    "cudaMemcpyAsync x2_shape failed");
   constexpr int X1_SHAPE_INDICES = 2;
   std::vector<I> x1_shape(inputs[X1_SHAPE_INDICES]->size / sizeof(I));
-  CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(
-    cudaMemcpyAsync(x1_shape.data(), x1_shape_addr, inputs[X1_SHAPE_INDICES]->size, cudaMemcpyDeviceToHost,
-                    reinterpret_cast<cudaStream_t>(cuda_stream_)),
-    "cudaMemcpyAsync x1_shape failed");
+  CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(cudaMemcpyAsync(x1_shape.data(), x1_shape_addr, inputs[X1_SHAPE_INDICES]->size,
+                                                     cudaMemcpyDeviceToHost, cuda_stream_),
+                                     "cudaMemcpyAsync x1_shape failed");
 
   std::vector<I> x1_indices_host(inputs[0]->size / sizeof(I));
   CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(
-    cudaMemcpyAsync(x1_indices_host.data(), x1_indices_addr, inputs[0]->size, cudaMemcpyDeviceToHost,
-                    reinterpret_cast<cudaStream_t>(cuda_stream_)),
+    cudaMemcpyAsync(x1_indices_host.data(), x1_indices_addr, inputs[0]->size, cudaMemcpyDeviceToHost, cuda_stream_),
     "cudaMemcpyAsync x1_indices failed");
+  CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(cudaStreamSynchronize(cuda_stream_), "cudaStreamSynchronize failed.");
 
   if (x1_shape.size() != x2_shape_.size()) {
     MS_LOG(ERROR) << "For 'SparseTensorDenseAdd', the input x1_shape size does not equal x2_shape size! "
@@ -235,12 +234,11 @@ bool SparseTensorDenseAddGpuKernelMod::LaunchKernel(const std::vector<kernel::Ad
     }
   }
   CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(
-    cudaMemcpyAsync(y_addr, x2_values_addr, output_elements_ * sizeof(T), cudaMemcpyDeviceToDevice,
-                    reinterpret_cast<cudaStream_t>(cuda_stream_)),
+    cudaMemcpyAsync(y_addr, x2_values_addr, output_elements_ * sizeof(T), cudaMemcpyDeviceToDevice, cuda_stream_),
     "Cuda memcopy input to output Fail");
   SparseTensorDenseAddKernel(static_cast<size_t>(input_elements_), static_cast<size_t>(rank_), x2_shape,
                              x1_indices_addr, x1_values_addr, x1_shape_addr, x2_values_addr, y_addr, device_id_,
-                             reinterpret_cast<cudaStream_t>(cuda_stream_));
+                             cuda_stream_);
 
   return true;
 }

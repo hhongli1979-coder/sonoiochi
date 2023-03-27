@@ -114,6 +114,7 @@ bool DynamicBroadcastGradientArgsGpuKernelMod::LaunchKernel(const std::vector<ke
     CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(
       cudaMemcpyAsync(&x0_value[0], s0_addr, input_size_list_[0], cudaMemcpyDeviceToHost, cuda_stream_),
       "DynamicBroadcastGradientArgs copy s0 value failed");
+    cudaStreamSynchronize(cuda_stream_);
     for (size_t j = 0; j < ranks[0]; j++) {
       reverse_shapes[0].push_back(x0_value[ranks[0] - j - 1]);
     }
@@ -126,6 +127,7 @@ bool DynamicBroadcastGradientArgsGpuKernelMod::LaunchKernel(const std::vector<ke
     CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(
       cudaMemcpyAsync(&x1_value[0], s1_addr, input_size_list_[1], cudaMemcpyDeviceToHost, cuda_stream_),
       "DynamicBroadcastGradientArgs copy s1 value failed");
+    cudaStreamSynchronize(cuda_stream_);
     for (size_t j = 0; j < ranks[1]; j++) {
       reverse_shapes[1].push_back(x1_value[ranks[1] - j - 1]);
     }

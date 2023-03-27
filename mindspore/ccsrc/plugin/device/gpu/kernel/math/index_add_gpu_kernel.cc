@@ -159,6 +159,7 @@ bool IndexAddGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, c
   CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(
     cudaMemcpyAsync(&host_index_mismatch, device_flag, sizeof(int), cudaMemcpyDeviceToHost, cuda_stream),
     "cudaMemcpyAsync output failed");
+  cudaStreamSynchronize(cuda_stream);
   if (host_index_mismatch) {
     MS_LOG(ERROR) << "For '" << kernel_name_ << "', the indices out of range with input_shape: " << input_shapes_
                   << ".";

@@ -63,12 +63,12 @@ CUDA_LIB_EXPORT bool SparseReorder(const int num_elems, const int num_dims, cons
     return true;
   }
   int thread_num = num_elems > 128 ? 128 : num_elems;
-  cudaMemset(check_flag, 0, sizeof(int32_t));
+  cudaMemsetAsync(check_flag, 0, sizeof(int32_t), cuda_stream);
   IndicesFlattenKernel<<<CUDA_BLOCKS_CAL(device_id, num_elems, thread_num), thread_num, 0, cuda_stream>>>(
     num_elems, num_dims, indices, shape, flat_indices, check_flag);
-  cudaStreamSynchronize(cuda_stream);
   int32_t check_flag_host = 0;
-  cudaMemcpy(&check_flag_host, check_flag, sizeof(int32_t), cudaMemcpyDeviceToHost);
+  cudaMemcpyAsync(&check_flag_host, check_flag, sizeof(int32_t), cudaMemcpyDeviceToHost, cuda_stream);
+  cudaStreamSynchronize(cuda_stream);
   if (check_flag_host == 1) {
     return false;
   }

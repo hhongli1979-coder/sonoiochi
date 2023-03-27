@@ -100,10 +100,11 @@ int Coalesce(int64_t *origin_indices, int64_t *unique_indices, const size_t shap
   size_t allelement = indices_num * values_num;
   int *ret_flag_device = nullptr;
   (void)cudaMalloc(&ret_flag_device, sizeof(int));
-  (void)cudaMemset(ret_flag_device, 0, sizeof(int));
+  (void)cudaMemsetAsync(ret_flag_device, 0, sizeof(int), cuda_stream);
   CoalesceKernelCheck<<<CUDA_BLOCKS(device_id, allelement), CUDA_THREADS(device_id), 0, cuda_stream>>>(
     input_indices, input_shape, indices_num, values_num, ret_flag_device);
-  (void)cudaMemcpy(ret_flag_host, ret_flag_device, sizeof(int), cudaMemcpyDeviceToHost);
+  (void)cudaMemcpyAsync(ret_flag_host, ret_flag_device, sizeof(int), cudaMemcpyDeviceToHost, cuda_stream);
+  cudaStreamSynchronize(cuda_stream);
   (void)cudaFree(ret_flag_device);
   if (*ret_flag_host != 0) {
     return -1;

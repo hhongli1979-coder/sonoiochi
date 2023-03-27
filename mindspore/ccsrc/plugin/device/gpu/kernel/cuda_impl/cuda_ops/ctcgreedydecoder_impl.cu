@@ -14,16 +14,14 @@
  * limitations under the License.
  */
 
-#include "ctcgreedydecoder_impl.cuh"
+#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/ctcgreedydecoder_impl.cuh"
 #include <cub/cub.cuh>
 #include <algorithm>
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/util.cuh"
 template <typename T>
-__global__ void CTCGreedyDecoder(const T *input, const int bound, const size_t outer_size,
-                                 const size_t batch_size, int64_t *decoded_values_temp,
-                                 T *log_probability) {
-  for (size_t pos = blockIdx.x * blockDim.x + threadIdx.x; pos < outer_size;
-       pos += gridDim.x * blockDim.x) {
+__global__ void CTCGreedyDecoder(const T *input, const int bound, const size_t outer_size, const size_t batch_size,
+                                 int64_t *decoded_values_temp, T *log_probability) {
+  for (size_t pos = blockIdx.x * blockDim.x + threadIdx.x; pos < outer_size; pos += gridDim.x * blockDim.x) {
     int idx = 0;
     size_t input_offset = pos * bound;
     T max_data = input[input_offset];
@@ -42,12 +40,10 @@ __global__ void CTCGreedyDecoder(const T *input, const int bound, const size_t o
 }
 
 template <typename T>
-__global__ void values_merge(int64_t *decoded_values_temp, const int32_t *sequence_length,
-                             const size_t batch_size, const int bound, const bool merge_ok,
-                             T *log_probability, int64_t *nums_count) {
+__global__ void values_merge(int64_t *decoded_values_temp, const int32_t *sequence_length, const size_t batch_size,
+                             const int bound, const bool merge_ok, T *log_probability, int64_t *nums_count) {
   const int blank_idx = bound - 1;
-  for (size_t pos = blockIdx.x * blockDim.x + threadIdx.x; pos < batch_size;
-       pos += gridDim.x * blockDim.x) {
+  for (size_t pos = blockIdx.x * blockDim.x + threadIdx.x; pos < batch_size; pos += gridDim.x * blockDim.x) {
     if (sequence_length[pos] <= 0) {
       nums_count[pos] = 0;
       log_probability[pos] = 0;
@@ -59,8 +55,8 @@ __global__ void values_merge(int64_t *decoded_values_temp, const int32_t *sequen
       if (idx != pos) {
         log_probability[pos] += log_probability[idx];
       }
-      if (decoded_values_temp[idx] == blank_idx || merge_ok && idx != pos
-          && decoded_values_temp[idx] == decoded_values_temp[idx - batch_size]) {
+      if (decoded_values_temp[idx] == blank_idx ||
+          merge_ok && idx != pos && decoded_values_temp[idx] == decoded_values_temp[idx - batch_size]) {
         continue;
       }
       decoded_values_temp[cnt * batch_size + pos] = decoded_values_temp[idx];
@@ -76,17 +72,16 @@ __global__ void indicesCompute(const int64_t *decoded_values_temp, const int64_t
                                int64_t *nums_count_pre_sum) {
   for (size_t batch_pos = blockIdx.y * blockDim.y + threadIdx.y; batch_pos < batch_size;
        batch_pos += gridDim.y * blockDim.y) {
-        for (size_t nums_count_pos = threadIdx.x; nums_count_pos < nums_count[batch_pos];
-             nums_count_pos += blockDim.x) {
-          decoded_indices[(nums_count_pre_sum[batch_pos] + nums_count_pos) * 2] = batch_pos;
-          decoded_indices[(nums_count_pre_sum[batch_pos] + nums_count_pos) * 2 + 1] = nums_count_pos;
-          decoded_values[nums_count_pre_sum[batch_pos] + nums_count_pos]
-          = decoded_values_temp[nums_count_pos * batch_size + batch_pos];
-        }
-        if (threadIdx.x == 0) {
-          MsAtomicMax(decoded_shape + 1, nums_count[batch_pos]);
-        }
-      }
+    for (size_t nums_count_pos = threadIdx.x; nums_count_pos < nums_count[batch_pos]; nums_count_pos += blockDim.x) {
+      decoded_indices[(nums_count_pre_sum[batch_pos] + nums_count_pos) * 2] = batch_pos;
+      decoded_indices[(nums_count_pre_sum[batch_pos] + nums_count_pos) * 2 + 1] = nums_count_pos;
+      decoded_values[nums_count_pre_sum[batch_pos] + nums_count_pos] =
+        decoded_values_temp[nums_count_pos * batch_size + batch_pos];
+    }
+    if (threadIdx.x == 0) {
+      MsAtomicMax(decoded_shape + 1, nums_count[batch_pos]);
+    }
+  }
   decoded_shape[0] = batch_size;
 }
 
@@ -110,13 +105,13 @@ void Calmerge(int64_t *decoded_values_temp, const int32_t *sequence_length, cons
 }
 
 int64_t Calindices(const int64_t *decoded_values_temp, const int64_t *nums_count, const size_t batch_size,
-                   int64_t *decoded_indices, int64_t *decoded_values, int64_t *decoded_shape,
-                   const uint32_t &device_id, cudaStream_t cuda_stream) {
+                   int64_t *decoded_indices, int64_t *decoded_values, int64_t *decoded_shape, const uint32_t &device_id,
+                   cudaStream_t cuda_stream) {
   size_t temp_storage_bytes = 0;
   int64_t *nums_count_pre_sum = nullptr;
   cudaMalloc(&nums_count_pre_sum, sizeof(int64_t) * (batch_size + 1));
-  cudaMemset(nums_count_pre_sum, 0, sizeof(int64_t) * (batch_size + 1));
-  cudaMemset(decoded_shape, 0, sizeof(int64_t) * 2);
+  cudaMemsetAsync(nums_count_pre_sum, 0, sizeof(int64_t) * (batch_size + 1), cuda_stream);
+  cudaMemsetAsync(decoded_shape, 0, sizeof(int64_t) * 2, cuda_stream);
   (void)cub::DeviceScan::InclusiveSum(nullptr, temp_storage_bytes, nums_count, nums_count_pre_sum + 1,
                                       static_cast<int64_t>(batch_size), cuda_stream);
   void *d_temp_storage = nullptr;
@@ -128,7 +123,9 @@ int64_t Calindices(const int64_t *decoded_values_temp, const int64_t *nums_count
   (void)cudaFree(d_temp_storage);
 
   int64_t sum_num_count = 0;
-  cudaMemcpy(&sum_num_count, nums_count_pre_sum + batch_size, sizeof(int64_t), cudaMemcpyDeviceToHost);
+  cudaMemcpyAsync(&sum_num_count, nums_count_pre_sum + batch_size, sizeof(int64_t), cudaMemcpyDeviceToHost,
+                  cuda_stream);
+  cudaStreamSynchronize(cuda_stream);
   int64_t avg_num_count = sum_num_count / batch_size == 0 ? 1 : sum_num_count / batch_size;
   size_t thread_x_num = avg_num_count > 32 ? 32 : avg_num_count;
   size_t thread_y_num = 512 / thread_x_num;
@@ -140,8 +137,9 @@ int64_t Calindices(const int64_t *decoded_values_temp, const int64_t *nums_count
   int block_num =
     min(static_cast<int>(((avg_num_count * batch_size - 1) / (thread_x_num * thread_y_num)) + 1), max_blocks);
 
-  indicesCompute<<<block_num, thread_num, 0, cuda_stream>>>(decoded_values_temp, nums_count, batch_size,
-                   decoded_indices, decoded_values, decoded_shape, nums_count_pre_sum);
+  indicesCompute<<<block_num, thread_num, 0, cuda_stream>>>(
+    decoded_values_temp, nums_count, batch_size, decoded_indices, decoded_values, decoded_shape, nums_count_pre_sum);
+  cudaStreamSynchronize(cuda_stream);
   cudaFree(nums_count_pre_sum);
   return sum_num_count;
 }

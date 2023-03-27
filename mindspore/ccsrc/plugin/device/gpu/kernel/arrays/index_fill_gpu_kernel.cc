@@ -74,11 +74,13 @@ bool IndexFillGpuKernelMod::GetSizeInfo(const AddressPtr &address_ptr, int64_t &
     CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(
       cudaMemcpyAsync(&dim, dim_ptr, address_ptr->size, cudaMemcpyDeviceToHost, cuda_stream),
       "In IndexFill kernel, cudaMemcpyAsync input 'dim' device to host failed.");
+    cudaStreamSynchronize(cuda_stream);
   } else {
     int64_t dim_tmp;
     CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(
       cudaMemcpyAsync(&dim_tmp, dim_ptr, address_ptr->size, cudaMemcpyDeviceToHost, cuda_stream),
       "In IndexFill kernel, cudaMemcpyAsync input 'dim' device to host failed.");
+    cudaStreamSynchronize(cuda_stream);
     dim = static_cast<int>(dim_tmp);
   }
   if (dim < -rank || dim >= rank) {
