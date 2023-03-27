@@ -76,7 +76,7 @@ void LuSolveCpuKernelMod::LuSolve(const std::vector<kernel::AddressPtr> &inputs,
   for (size_t i = 0; i < LongToSize(input_0_shape_[b_dim - kDimNum]); i++) {
     size_t pivots_i = *(pivots_working_ptr + i) - 1;
     if ((pivots_i > LongToSize(input_0_shape_[b_dim - kDimNum])) || (pivots_i >= IntToSize(matrix_b.rows())) ||
-        (i >= IntToSize(matrix_b.rows()))) { 
+        (i >= IntToSize(matrix_b.rows()))) {
       MS_EXCEPTION(ValueError) << "lu_pivots values out of index of lu_data. ";
     }
     matrix_b.row(i).swap(matrix_b.row(pivots_i));
