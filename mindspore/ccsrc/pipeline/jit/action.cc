@@ -621,6 +621,8 @@ void ReplaceWithReusingGraph(const FuncGraphPtr &reusing_graph, const FuncGraphP
   }
   (void)new_node_inputs.insert(new_node_inputs.cend(), fvs.cbegin(), fvs.cend());
   AnfNodePtr out = origin_graph->NewCNodeBefore(origin_graph->get_return(), new_node_inputs);
+  // Move the STAGE attribute to the CNode that calls the reusing graph.
+  out->cast<CNodePtr>()->AddAttr(FUNC_GRAPH_FLAG_PIPELINE_STAGE, MakeValue(origin_graph->stage()));
   origin_graph->set_output(out);
   MS_LOG(DEBUG) << "The original graph's new out: " << out->DebugString();
   origin_graph->erase_flag(FUNC_GRAPH_FLAG_NO_INLINE);
