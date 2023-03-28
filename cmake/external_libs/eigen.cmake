@@ -3,7 +3,7 @@ set(Eigen3_CFLAGS "-D_FORTIFY_SOURCE=2 -O2")
 
 
 set(REQ_URL "https://gitlab.com/libeigen/eigen/-/archive/3.4.0/eigen-3.4.0.tar.gz")
-set(SHA256 "8586084f71f9bde545ee7fa6d00288b264a2b7ac3607b974e54d13e7162c1c72")
+set(SHA256 "0c8c490764f9c2a793133491adca0cd073b73e0bde965c68cbe58d91b5ed4261")
 
 
 mindspore_add_pkg(Eigen3
